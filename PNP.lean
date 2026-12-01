@@ -182,6 +182,10 @@ import PNP.BitPigeonholeCPLowerBound
 import PNP.BlackboardFregeSpaceCore
 import PNP.BlackboardProofSpaceCore
 import PNP.BlackboardSpaceSimulations
+import PNP.BogdanovTrevisanAMDerandCore
+import PNP.BogdanovTrevisanBlackBoxBarrier
+import PNP.BogdanovTrevisanMatrixIP2
+import PNP.BogdanovTrevisanReductionCore
 import PNP.BonetPitassiRazCRTModExp
 import PNP.BonetPitassiRazCRTPow
 import PNP.BonetPitassiRazCRTRecon
@@ -378,6 +382,10 @@ import PNP.HeytingFPBinaryBridge
 import PNP.HeytingFPBinaryBridgeCore
 import PNP.HeytingKleeneSlash
 import PNP.HeytingRefutationLattice
+import PNP.HiraharaBerlekampWelchCore
+import PNP.HiraharaNonBlackBoxGapKt
+import PNP.HiraharaRSHadamardCodec
+import PNP.HiraharaUnivInterpCore
 import PNP.HofmannLFPLCharacterization
 import PNP.HofmannLFPLCore
 import PNP.HofmannLFPLCostAndMachine
@@ -391,7 +399,9 @@ import PNP.IRMStrategySoundness
 import PNP.IdealProofSystemAndValiant
 import PNP.IdealProofSystemCore
 import PNP.IdealProofSystemSimulations
+import PNP.ImpagliazzoFiveWorldsCore
 import PNP.ImpagliazzoHardcoreCore
+import PNP.ImpagliazzoLevinFiveWorlds
 import PNP.ImplicationalNaturalDeductionCore
 import PNP.Incompleteness
 import PNP.IndexedBoolReader
@@ -871,7 +881,9 @@ import PNP.WitnessBoundedTrigger
 import PNP.Witnesses
 import PNP.WordCertificates
 import PNP.WordNormalization
+import PNP.WorstToAverageMetaComplexityAtlas
 import PNP.YaoXORAndImpagliazzoHardcore
+import PNP.YapThirdLevelCollapseCore
 /-!
 # `PNP` — Root Library Index
 This root module re-exports every proof module in the `PNP` Lean 4 library

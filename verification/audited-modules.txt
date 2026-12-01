@@ -183,6 +183,10 @@ PNP.BitPigeonholeCPLowerBound
 PNP.BlackboardFregeSpaceCore
 PNP.BlackboardProofSpaceCore
 PNP.BlackboardSpaceSimulations
+PNP.BogdanovTrevisanAMDerandCore
+PNP.BogdanovTrevisanBlackBoxBarrier
+PNP.BogdanovTrevisanMatrixIP2
+PNP.BogdanovTrevisanReductionCore
 PNP.BonetPitassiRazCRTModExp
 PNP.BonetPitassiRazCRTPow
 PNP.BonetPitassiRazCRTRecon
@@ -379,6 +383,10 @@ PNP.HeytingFPBinaryBridge
 PNP.HeytingFPBinaryBridgeCore
 PNP.HeytingKleeneSlash
 PNP.HeytingRefutationLattice
+PNP.HiraharaBerlekampWelchCore
+PNP.HiraharaNonBlackBoxGapKt
+PNP.HiraharaRSHadamardCodec
+PNP.HiraharaUnivInterpCore
 PNP.HofmannLFPLCharacterization
 PNP.HofmannLFPLCore
 PNP.HofmannLFPLCostAndMachine
@@ -392,7 +400,9 @@ PNP.IRMStrategySoundness
 PNP.IdealProofSystemAndValiant
 PNP.IdealProofSystemCore
 PNP.IdealProofSystemSimulations
+PNP.ImpagliazzoFiveWorldsCore
 PNP.ImpagliazzoHardcoreCore
+PNP.ImpagliazzoLevinFiveWorlds
 PNP.ImplicationalNaturalDeductionCore
 PNP.Incompleteness
 PNP.IndexedBoolReader
@@ -872,4 +882,6 @@ PNP.WitnessBoundedTrigger
 PNP.Witnesses
 PNP.WordCertificates
 PNP.WordNormalization
+PNP.WorstToAverageMetaComplexityAtlas
 PNP.YaoXORAndImpagliazzoHardcore
+PNP.YapThirdLevelCollapseCore

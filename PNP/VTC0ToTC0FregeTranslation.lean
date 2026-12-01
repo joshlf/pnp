@@ -61,6 +61,78 @@ private theorem pow3_ge_8 {B : Nat} (hB : 2 ≤ B) : 8 ≤ B ^ 3 :=
 private theorem pow4_ge_16 {B : Nat} (hB : 2 ≤ B) : 16 ≤ B ^ 4 :=
   Nat.pow_le_pow_left hB 4
 
+private theorem pow_pos_of_ge2 {B : Nat} (hB : 2 ≤ B) (e : Nat) : 1 ≤ B ^ e :=
+  Nat.pow_pos (Nat.lt_of_lt_of_le (by decide) hB)
+
+private theorem pow_mul_le_pow_mul {B S a b : Nat} (hB : 2 ≤ B) (hab : a ≤ b) :
+    B ^ a * S ≤ B ^ b * S :=
+  Nat.mul_le_mul_right S (Nat.pow_le_pow_right (Nat.le_trans (by decide) hB) hab)
+
+private theorem mul_pow_le_add {B S m k e : Nat} (hm : m ≤ B ^ k) :
+    m * (B ^ e * S) ≤ B ^ (e + k) * S := by
+  calc m * (B ^ e * S) ≤ B ^ k * (B ^ e * S) := Nat.mul_le_mul_right _ hm
+    _ = B ^ (e + k) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ k), ← Nat.pow_add]
+
+private theorem mul_pow_le_add_one {B m k e : Nat} (hm : m ≤ B ^ k) :
+    m * B ^ e ≤ B ^ (e + k) := by
+  calc m * B ^ e ≤ B ^ k * B ^ e := Nat.mul_le_mul_right _ hm
+    _ = B ^ (e + k) := by rw [Nat.mul_comm (B ^ k), ← Nat.pow_add]
+
+private theorem pkt_seq_depth_le {N B D S d : Nat} {ρ : Nat → Nat} {E : Nat → List (PKTFormula N)}
+    (hE : PKTEnvBounded B D S E) {Γ Δ : List SigmaB0Form}
+    (h1 : pktListQDepth Γ ≤ d) (h2 : pktListQDepth Δ ≤ d) :
+    (pktSequent ρ E Γ Δ).depth ≤ D + d := by
+  have hL := maxDepth_map_pktTranslate_le hE ρ Γ
+  have hR := maxDepth_map_pktTranslate_le hE ρ Δ
+  dsimp only [pktSequent, PKTSequent.depth]; clear * - hL hR h1 h2; omega
+
+private theorem pkt_seq_size_le {N B D S e : Nat} (hB : 2 ≤ B) (hS : 1 ≤ S)
+    {ρ : Nat → Nat} {E : Nat → List (PKTFormula N)} (hρ : ∀ x, ρ x ≤ B) (hE : PKTEnvBounded B D S E)
+    {Γ Δ : List SigmaB0Form} (h1 : pktListSizeExp Γ ≤ e) (h2 : pktListSizeExp Δ ≤ e) :
+    (pktSequent ρ E Γ Δ).size ≤ B ^ (e + 3) * S := by
+  have hL := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Γ
+  have hR := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Δ
+  have h1m := pow_mul_le_pow_mul (S := S) hB h1
+  have h2m := pow_mul_le_pow_mul (S := S) hB h2
+  have hpos : 1 ≤ B ^ e * S := Nat.mul_pos (pow_pos_of_ge2 hB e) hS
+  have h8 : 8 * (B ^ e * S) ≤ B ^ (e + 3) * S := mul_pow_le_add (pow3_ge_8 hB)
+  dsimp only [pktSequent, PKTSequent.size]; clear * - hL hR h1m h2m hpos h8; omega
+
+private theorem pkt_bQuant_steps_bound {B eb k₁ m : Nat} (hB : 2 ≤ B) (hm : m ≤ B ^ eb) :
+    ((B ^ eb) ^ k₁ + 5) * m + 1 ≤ B ^ (eb * k₁ + eb + 4) := by
+  have h16 : 16 ≤ B ^ 4 := pow4_ge_16 hB
+  have hpow : (B ^ eb) ^ k₁ = B ^ (eb * k₁) := (Nat.pow_mul B eb k₁).symm
+  have hpos1 : 1 ≤ B ^ (eb * k₁) := pow_pos_of_ge2 hB _
+  have hpos2 : 1 ≤ B ^ (eb * k₁ + eb) := pow_pos_of_ge2 hB _
+  have hmul : ((B ^ eb) ^ k₁ + 5) * m ≤ 6 * B ^ (eb * k₁ + eb) := by
+    have hle1 : (B ^ eb) ^ k₁ + 5 ≤ 6 * B ^ (eb * k₁) := by rw [hpow]; clear * - hpos1; omega
+    have hle2 := Nat.mul_le_mul hle1 hm
+    have heq : 6 * B ^ (eb * k₁) * B ^ eb = 6 * B ^ (eb * k₁ + eb) := by
+      rw [Nat.mul_assoc, ← Nat.pow_add]
+    clear * - hle2 heq; omega
+  have h4 := mul_pow_le_add_one (e := eb * k₁ + eb) h16
+  clear * - hmul hpos2 h4; omega
+
+private theorem pkt_negL_U {N d w k U : Nat} {c : PKTFormula N} {Γ Δ : List (PKTFormula N)}
+    (hd : PKTDerives ([] : CNF N) [] d w ⟨Γ, c :: Δ⟩ k)
+    (hcD : c.depth + 2 ≤ d) (hΓD : PKTFormula.depth.maxDepth Γ ≤ d) (hΔD : PKTFormula.depth.maxDepth Δ ≤ d)
+    (hcS : c.size ≤ U) (hΓS : PKTFormula.size.sumSize Γ ≤ U) (hΔS : PKTFormula.size.sumSize Δ ≤ U)
+    (hU : 64 * U ≤ w) (hpos : 1 ≤ U) :
+    PKTDerives ([] : CNF N) [] d w ⟨.neg c :: Γ, Δ⟩ (k + 1) :=
+  PKTDerives.negL c hd
+    (by dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth]; clear * - hcD hΓD hΔD; omega)
+    (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]; clear * - hcS hΓS hΔS hU hpos; omega)
+
+private theorem pkt_negR_U {N d w k U : Nat} {c : PKTFormula N} {Γ Δ : List (PKTFormula N)}
+    (hd : PKTDerives ([] : CNF N) [] d w ⟨c :: Γ, Δ⟩ k)
+    (hcD : c.depth + 2 ≤ d) (hΓD : PKTFormula.depth.maxDepth Γ ≤ d) (hΔD : PKTFormula.depth.maxDepth Δ ≤ d)
+    (hcS : c.size ≤ U) (hΓS : PKTFormula.size.sumSize Γ ≤ U) (hΔS : PKTFormula.size.sumSize Δ ≤ U)
+    (hU : 64 * U ≤ w) (hpos : 1 ≤ U) :
+    PKTDerives ([] : CNF N) [] d w ⟨Γ, .neg c :: Δ⟩ (k + 1) :=
+  PKTDerives.negR c hd
+    (by dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth]; clear * - hcD hΓD hΔD; omega)
+    (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]; clear * - hcS hΓS hΔS hU hpos; omega)
+
 /-! ## Section 1: Multi-String `PKT` Compilation of `V0Proof` and `V0ExtProof` -/
 
 private theorem pkt_constFalse_mem {N d w : Nat} {Γ Δ : List (PKTFormula N)}
@@ -74,6 +146,10 @@ private theorem pkt_constTrue_mem {N d w : Nat} {Γ Δ : List (PKTFormula N)}
     (hw : (⟨Γ, Δ⟩ : PKTSequent N).size ≤ w) :
     PKTDerives ([] : CNF N) [] d w ⟨Γ, Δ⟩ 3 :=
   (PKTDerives.constTrueR hmem hd hw).steps_le (by omega)
+
+private theorem pkt_constTrue_singleton {N d w : Nat} (hw : 8 ≤ w) :
+    PKTDerives ([] : CNF N) [] d w ⟨[], [.const true]⟩ 2 :=
+  PKTDerives.constTrueR List.mem_cons_self (by vpkt_depth) (by vpkt_size)
 
 private theorem pktTranslate_arithAtom {N : Nat} (ρ : Nat → Nat) (E : Nat → List (PKTFormula N))
     (φ : SigmaB0Form) (ha : φ.isArithAtom = true) :
@@ -264,38 +340,24 @@ private theorem pkt_bAllL_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : Nu
   let d₀ := max d₁ (max (pktListQDepth (.lt s b :: .bAll x b φ :: Γ)) (pktListQDepth Δ))
   let eM := max e₁ (max (pktListSizeExp (.lt s b :: .bAll x b φ :: Γ)) (pktListSizeExp Δ))
   refine ⟨d₀, eM + 3, k₁ + 3, fun N B D S hB hS ρ E hρ hE => ?_⟩
-  have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
   have hW1 : B ^ e₁ * S ≤ B ^ (eM + 3) * S :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-  have hdp_seq : (pktSequent ρ E (.lt s b :: .bAll x b φ :: Γ) Δ).depth ≤ D + d₀ := by
-    have hL := maxDepth_map_pktTranslate_le hE ρ (.lt s b :: .bAll x b φ :: Γ)
-    have hR := maxDepth_map_pktTranslate_le hE ρ Δ
-    dsimp only [pktSequent, PKTSequent.depth, d₀]; omega
-  have hsz_seq : (pktSequent ρ E (.lt s b :: .bAll x b φ :: Γ) Δ).size ≤ B ^ (eM + 3) * S := by
-    have hL := sumSize_map_pktTranslate_le hB hS ρ E hρ hE (.lt s b :: .bAll x b φ :: Γ)
-    have hR := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Δ
-    have h1m : B ^ pktListSizeExp (.lt s b :: .bAll x b φ :: Γ) * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have h2m : B ^ pktListSizeExp Δ * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hpos : 1 ≤ B ^ eM * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-    have hfin : 8 * (B ^ eM * S) ≤ B ^ (eM + 3) * S := by
-      calc 8 * (B ^ eM * S) ≤ B ^ 3 * (B ^ eM * S) := Nat.mul_le_mul_right _ h8
-        _ = B ^ (eM + 3) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-    dsimp only [pktSequent, PKTSequent.size]; omega
-  have hposK : 1 ≤ B ^ k₁ := Nat.pow_pos (by omega)
-  have hK8 : 8 * B ^ k₁ ≤ B ^ (k₁ + 3) := by
-    calc 8 * B ^ k₁ ≤ B ^ 3 * B ^ k₁ := Nat.mul_le_mul_right _ h8
-      _ = B ^ (k₁ + 3) := by rw [Nat.mul_comm, ← Nat.pow_add]
+    pow_mul_le_pow_mul hB (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ 3))
+  have hdp_seq : (pktSequent ρ E (.lt s b :: .bAll x b φ :: Γ) Δ).depth ≤ D + d₀ :=
+    pkt_seq_depth_le hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hsz_seq : (pktSequent ρ E (.lt s b :: .bAll x b φ :: Γ) Δ).size ≤ B ^ (eM + 3) * S :=
+    pkt_seq_size_le hB hS hρ hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hposK : 1 ≤ B ^ k₁ := pow_pos_of_ge2 hB k₁
+  have hK8 : 8 * B ^ k₁ ≤ B ^ (k₁ + 3) := mul_pow_le_add_one (pow3_ge_8 hB)
   let k := s.evalLen ρ (fun U => (E U).length)
   let m := b.evalLen ρ (fun U => (E U).length)
   by_cases hkm : k < m
   · have hp := (h1 N B D S hB hS ρ E hρ hE).mono (fun _ ha => ha)
-      (d' := D + d₀) (by dsimp only [d₀]; omega) hW1 (Nat.le_refl _)
+      (d' := D + d₀) (Nat.add_le_add_left (Nat.le_max_left _ _) D) hW1 (Nat.le_refl _)
     let fs := (List.range m).map fun i => pktTranslate (updateEnv ρ x i) E φ
     have hfs_get : fs.getD k (.const false) = pktTranslate ρ E (φ.substNum x s) := by
-      rw [pktTranslate_substNum]
-      dsimp only [fs]
+      rw [pktTranslate_substNum]; dsimp only [fs]
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hkm,
         Option.map_some, Option.getD_some]
     have hp' : PKTDerives ([] : CNF N) [] (D + d₀) (B ^ (eM + 3) * S)
@@ -304,18 +366,19 @@ private theorem pkt_bAllL_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : Nu
     have hdp_mid : (⟨PKTFormula.andList fs :: Γ.map (pktTranslate ρ E),
         Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).depth ≤ D + d₀ := by
       dsimp only [pktSequent, PKTSequent.depth, List.map, pktTranslate,
-        PKTFormula.depth.maxDepth, fs, m] at hdp_seq ⊢; omega
+        PKTFormula.depth.maxDepth, fs, m] at hdp_seq ⊢; clear * - hdp_seq; omega
     have hsz_mid : (⟨PKTFormula.andList fs :: Γ.map (pktTranslate ρ E),
         Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).size ≤ B ^ (eM + 3) * S := by
       dsimp only [pktSequent, PKTSequent.size, List.map, pktTranslate,
-        PKTFormula.size.sumSize, fs, m] at hsz_seq ⊢; omega
+        PKTFormula.size.sumSize, fs, m] at hsz_seq ⊢; clear * - hsz_seq; omega
     have hand := PKTDerives.andL k fs (by simp [fs, hkm]) hp' hdp_mid hsz_mid
     exact (PKTDerives.struct hand
-      (fun a ha => List.mem_cons_of_mem _ ha) (fun a ha => ha) hdp_seq hsz_seq).steps_le (by omega)
+      (fun a ha => List.mem_cons_of_mem _ ha) (fun a ha => ha) hdp_seq hsz_seq).steps_le
+      (by clear * - hposK hK8; omega)
   · have hmem : .const false ∈ (pktSequent ρ E (.lt s b :: .bAll x b φ :: Γ) Δ).lhs := by
       dsimp only [pktSequent, pktTranslate, List.map]
       rw [decide_eq_false hkm]; exact List.mem_cons_self
-    exact (pkt_constFalse_mem hmem hdp_seq hsz_seq).steps_le (by omega)
+    exact (pkt_constFalse_mem hmem hdp_seq hsz_seq).steps_le (by clear * - hposK hK8; omega)
 
 private theorem pkt_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : NumTerm) (φ : SigmaB0Form)
     (hih : ∃ (d₁ e₁ k₁ : Nat), ∀ (N B D S : Nat), 2 ≤ B → 1 ≤ S →
@@ -332,38 +395,24 @@ private theorem pkt_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : Num
   let d₀ := max d₁ (max (pktListQDepth (.lt s b :: Γ)) (pktListQDepth (.bEx x b φ :: Δ)))
   let eM := max e₁ (max (pktListSizeExp (.lt s b :: Γ)) (pktListSizeExp (.bEx x b φ :: Δ)))
   refine ⟨d₀, eM + 3, k₁ + 3, fun N B D S hB hS ρ E hρ hE => ?_⟩
-  have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
   have hW1 : B ^ e₁ * S ≤ B ^ (eM + 3) * S :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-  have hdp_seq : (pktSequent ρ E (.lt s b :: Γ) (.bEx x b φ :: Δ)).depth ≤ D + d₀ := by
-    have hL := maxDepth_map_pktTranslate_le hE ρ (.lt s b :: Γ)
-    have hR := maxDepth_map_pktTranslate_le hE ρ (.bEx x b φ :: Δ)
-    dsimp only [pktSequent, PKTSequent.depth, d₀]; omega
-  have hsz_seq : (pktSequent ρ E (.lt s b :: Γ) (.bEx x b φ :: Δ)).size ≤ B ^ (eM + 3) * S := by
-    have hL := sumSize_map_pktTranslate_le hB hS ρ E hρ hE (.lt s b :: Γ)
-    have hR := sumSize_map_pktTranslate_le hB hS ρ E hρ hE (.bEx x b φ :: Δ)
-    have h1m : B ^ pktListSizeExp (.lt s b :: Γ) * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have h2m : B ^ pktListSizeExp (.bEx x b φ :: Δ) * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hpos : 1 ≤ B ^ eM * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-    have hfin : 8 * (B ^ eM * S) ≤ B ^ (eM + 3) * S := by
-      calc 8 * (B ^ eM * S) ≤ B ^ 3 * (B ^ eM * S) := Nat.mul_le_mul_right _ h8
-        _ = B ^ (eM + 3) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-    dsimp only [pktSequent, PKTSequent.size]; omega
-  have hposK : 1 ≤ B ^ k₁ := Nat.pow_pos (by omega)
-  have hK8 : 8 * B ^ k₁ ≤ B ^ (k₁ + 3) := by
-    calc 8 * B ^ k₁ ≤ B ^ 3 * B ^ k₁ := Nat.mul_le_mul_right _ h8
-      _ = B ^ (k₁ + 3) := by rw [Nat.mul_comm, ← Nat.pow_add]
+    pow_mul_le_pow_mul hB (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ 3))
+  have hdp_seq : (pktSequent ρ E (.lt s b :: Γ) (.bEx x b φ :: Δ)).depth ≤ D + d₀ :=
+    pkt_seq_depth_le hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hsz_seq : (pktSequent ρ E (.lt s b :: Γ) (.bEx x b φ :: Δ)).size ≤ B ^ (eM + 3) * S :=
+    pkt_seq_size_le hB hS hρ hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hposK : 1 ≤ B ^ k₁ := pow_pos_of_ge2 hB k₁
+  have hK8 : 8 * B ^ k₁ ≤ B ^ (k₁ + 3) := mul_pow_le_add_one (pow3_ge_8 hB)
   let k := s.evalLen ρ (fun U => (E U).length)
   let m := b.evalLen ρ (fun U => (E U).length)
   by_cases hkm : k < m
   · have hp := (h1 N B D S hB hS ρ E hρ hE).mono (fun _ ha => ha)
-      (d' := D + d₀) (by dsimp only [d₀]; omega) hW1 (Nat.le_refl _)
+      (d' := D + d₀) (Nat.add_le_add_left (Nat.le_max_left _ _) D) hW1 (Nat.le_refl _)
     let fs := (List.range m).map fun i => pktTranslate (updateEnv ρ x i) E φ
     have hfs_get : fs.getD k (.const false) = pktTranslate ρ E (φ.substNum x s) := by
-      rw [pktTranslate_substNum]
-      dsimp only [fs]
+      rw [pktTranslate_substNum]; dsimp only [fs]
       rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hkm,
         Option.map_some, Option.getD_some]
     have hp' : PKTDerives ([] : CNF N) [] (D + d₀) (B ^ (eM + 3) * S)
@@ -372,18 +421,19 @@ private theorem pkt_bExR_compile {Γ Δ : List SigmaB0Form} (x : Nat) (b s : Num
     have hdp_mid : (⟨Γ.map (pktTranslate ρ E),
         PKTFormula.orList fs :: Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).depth ≤ D + d₀ := by
       dsimp only [pktSequent, PKTSequent.depth, List.map, pktTranslate,
-        PKTFormula.depth.maxDepth, fs, m] at hdp_seq ⊢; omega
+        PKTFormula.depth.maxDepth, fs, m] at hdp_seq ⊢; clear * - hdp_seq; omega
     have hsz_mid : (⟨Γ.map (pktTranslate ρ E),
         PKTFormula.orList fs :: Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).size ≤ B ^ (eM + 3) * S := by
       dsimp only [pktSequent, PKTSequent.size, List.map, pktTranslate,
-        PKTFormula.size.sumSize, fs, m] at hsz_seq ⊢; omega
+        PKTFormula.size.sumSize, fs, m] at hsz_seq ⊢; clear * - hsz_seq; omega
     have hor := PKTDerives.orR k fs (by simp [fs, hkm]) hp' hdp_mid hsz_mid
     exact (PKTDerives.struct hor
-      (fun a ha => List.mem_cons_of_mem _ ha) (fun a ha => ha) hdp_seq hsz_seq).steps_le (by omega)
+      (fun a ha => List.mem_cons_of_mem _ ha) (fun a ha => ha) hdp_seq hsz_seq).steps_le
+      (by clear * - hposK hK8; omega)
   · have hmem : .const false ∈ (pktSequent ρ E (.lt s b :: Γ) (.bEx x b φ :: Δ)).lhs := by
       dsimp only [pktSequent, pktTranslate, List.map]
       rw [decide_eq_false hkm]; exact List.mem_cons_self
-    exact (pkt_constFalse_mem hmem hdp_seq hsz_seq).steps_le (by omega)
+    exact (pkt_constFalse_mem hmem hdp_seq hsz_seq).steps_le (by clear * - hposK hK8; omega)
 
 private theorem pkt_bAllR_compile {Γ Δ : List SigmaB0Form} (x z : Nat) (b : NumTerm)
     (φ φ' : SigmaB0Form)
@@ -414,29 +464,20 @@ private theorem pkt_bAllR_compile {Γ Δ : List SigmaB0Form} (x z : Nat) (b : Nu
   let m := b.evalLen ρ (fun U => (E U).length)
   have hm_le : m ≤ B₁ :=
     Nat.le_trans (NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 b)
-      (Nat.pow_le_pow_right (by omega) (Nat.le_max_right 1 b.polyExp))
-  have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-  have hW1 : B₁ ^ e₁ * S ≤ B ^ (eM + 3) * S := by
-    have hpow : B₁ ^ e₁ = B ^ (eb * e₁) := (Nat.pow_mul B eb e₁).symm
-    rw [hpow]
-    exact Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-  have hdp_seq : (pktSequent ρ E Γ (.bAll x b φ :: Δ)).depth ≤ D + d₀ := by
-    have hL := maxDepth_map_pktTranslate_le hE ρ Γ
-    have hR := maxDepth_map_pktTranslate_le hE ρ (.bAll x b φ :: Δ)
-    dsimp only [pktSequent, PKTSequent.depth, d₀]; omega
-  have hsz_seq : (pktSequent ρ E Γ (.bAll x b φ :: Δ)).size ≤ B ^ (eM + 3) * S := by
-    have hL := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Γ
-    have hR := sumSize_map_pktTranslate_le hB hS ρ E hρ hE (.bAll x b φ :: Δ)
-    have h1m : B ^ pktListSizeExp Γ * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have h2m : B ^ pktListSizeExp (.bAll x b φ :: Δ) * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hpos : 1 ≤ B ^ eM * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-    have hfin : 8 * (B ^ eM * S) ≤ B ^ (eM + 3) * S := by
-      calc 8 * (B ^ eM * S) ≤ B ^ 3 * (B ^ eM * S) := Nat.mul_le_mul_right _ h8
-        _ = B ^ (eM + 3) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-    dsimp only [pktSequent, PKTSequent.size]; omega
-  have hposB : 1 ≤ B ^ (eM + 3) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+      (Nat.pow_le_pow_right (Nat.le_trans (by decide) hB) (Nat.le_max_right 1 b.polyExp))
+  have hW1 : B₁ ^ e₁ * S ≤ B ^ (eM + 3) * S :=
+    (Nat.pow_mul B eb e₁).symm ▸ pow_mul_le_pow_mul hB
+      (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ 3))
+  have hdp_seq : (pktSequent ρ E Γ (.bAll x b φ :: Δ)).depth ≤ D + d₀ :=
+    pkt_seq_depth_le hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hsz_seq : (pktSequent ρ E Γ (.bAll x b φ :: Δ)).size ≤ B ^ (eM + 3) * S :=
+    pkt_seq_size_le hB hS hρ hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hposB : 8 ≤ B ^ (eM + 3) * S :=
+    Nat.le_trans (pow3_ge_8 hB) (Nat.le_trans
+      (Nat.pow_le_pow_right (Nat.le_trans (by decide) hB) (Nat.le_add_left 3 eM))
+      (Nat.le_mul_of_pos_right _ hS))
   let fs := (List.range m).map fun i => pktTranslate (updateEnv ρ x i) E φ
   have hbr : PKTDerivesL ([] : CNF N) [] (D + d₀) (B ^ (eM + 3) * S)
       (fs.map fun f => ⟨Γ.map (pktTranslate ρ E), f :: Δ.map (pktTranslate ρ E)⟩)
@@ -450,70 +491,45 @@ private theorem pkt_bAllR_compile {Γ Δ : List SigmaB0Form} (x z : Nat) (b : Nu
         have hilt : i < m := List.mem_range.mp hi
         have hρi : ∀ y, updateEnv ρ z i y ≤ B₁ := fun y => by
           by_cases hy : y = z
-          · subst hy; rw [updateEnv_same]; omega
+          · subst hy; rw [updateEnv_same]; clear * - hilt hm_le; omega
           · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hB1_ge
-        have hpi := (h1 N B₁ D S hB1 hS (updateEnv ρ z i) E hρi hE1).mono (fun _ ha => ha) (d' := D + d₀)
-          (by dsimp only [d₀]; omega) hW1 (Nat.le_refl _)
+        have hpi := (h1 N B₁ D S hB1 hS (updateEnv ρ z i) E hρi hE1).mono (fun _ ha => ha)
+          (d' := D + d₀) (Nat.add_le_add_left (Nat.le_max_left _ _) D) hW1 (Nat.le_refl _)
         have hΓeq : Γ.map (pktTranslate (updateEnv ρ z i) E) = Γ.map (pktTranslate ρ E) :=
           List.map_congr_left fun γ hγ => pktTranslate_update_above E γ ρ z i (hΓz γ hγ)
         have hΔeq : Δ.map (pktTranslate (updateEnv ρ z i) E) = Δ.map (pktTranslate ρ E) :=
           List.map_congr_left fun δ hδ => pktTranslate_update_above E δ ρ z i (hΔz δ hδ)
         have hlt_eq : pktTranslate (updateEnv ρ z i) E (.lt (.var z) b) = .const true := by
-          dsimp only [m] at hilt
-          dsimp only [pktTranslate, NumTerm.evalLen]
+          dsimp only [m] at hilt; dsimp only [pktTranslate, NumTerm.evalLen]
           simp only [updateEnv_same, evalLen_update_above b ρ _ z i hbz, hilt, decide_true]
         have hpi' : PKTDerives ([] : CNF N) [] (D + d₀) (B ^ (eM + 3) * S)
             ⟨.const true :: Γ.map (pktTranslate ρ E),
              pktTranslate (updateEnv ρ x i) E φ :: Δ.map (pktTranslate ρ E)⟩ (B₁ ^ k₁) := by
           dsimp only [pktSequent] at hpi
-          rw [List.map_cons, List.map_cons, hlt_eq, hΓeq, hΔeq, hφ' N ρ E i] at hpi
-          exact hpi
+          rw [List.map_cons, List.map_cons, hlt_eq, hΓeq, hΔeq, hφ' N ρ E i] at hpi; exact hpi
         have hct : PKTDerives ([] : CNF N) [] (D + d₀) (B ^ (eM + 3) * S) ⟨[], [.const true]⟩ 2 :=
-          PKTDerives.constTrueR List.mem_cons_self (by vpkt_depth) (by
-            have : 8 ≤ B ^ (eM + 3) * S := Nat.le_trans h8
-              (Nat.le_trans (Nat.pow_le_pow_right (by omega) (by omega))
-                (Nat.le_mul_of_pos_right _ hS))
-            vpkt_size)
+          pkt_constTrue_singleton hposB
+        have hfmem : pktTranslate (updateEnv ρ x i) E φ ∈ fs := List.mem_map.mpr ⟨i, hi, rfl⟩
+        have hfdp := PKTFormula.depth_le_maxDepth_of_mem hfmem
+        have hfsz := PKTFormula.size_le_sumSize_of_mem hfmem
         have hdp_i : (⟨Γ.map (pktTranslate ρ E),
             pktTranslate (updateEnv ρ x i) E φ :: Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).depth ≤
             D + d₀ := by
-          have hfmem : pktTranslate (updateEnv ρ x i) E φ ∈ fs :=
-            List.mem_map.mpr ⟨i, hi, rfl⟩
-          have hfdp := PKTFormula.depth_le_maxDepth_of_mem hfmem
           dsimp only [pktSequent, PKTSequent.depth, List.map, pktTranslate,
             PKTFormula.depth.maxDepth, PKTFormula.depth, fs, m] at hfdp hdp_seq ⊢
-          omega
+          clear * - hfdp hdp_seq; omega
         have hsz_i : (⟨Γ.map (pktTranslate ρ E),
             pktTranslate (updateEnv ρ x i) E φ :: Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).size +
             (PKTFormula.const true : PKTFormula N).size ≤ B ^ (eM + 3) * S := by
-          have hfmem : pktTranslate (updateEnv ρ x i) E φ ∈ fs :=
-            List.mem_map.mpr ⟨i, hi, rfl⟩
-          have hfsz := PKTFormula.size_le_sumSize_of_mem hfmem
           dsimp only [pktSequent, PKTSequent.size, List.map, pktTranslate,
             PKTFormula.size.sumSize, PKTFormula.size, fs, m] at hfsz hsz_seq ⊢
-          omega
+          clear * - hfsz hsz_seq; omega
         exact (PKTDerives.cutGen (.const true) hct hpi'
           (fun _ ha => by cases ha) (fun _ ha => by cases ha)
           (fun _ ha => ha) (fun _ ha => ha)
-          (Nat.zero_le _) hdp_i hsz_i).steps_le (by omega))
+          (Nat.zero_le _) hdp_i hsz_i).steps_le (by clear * -; omega))
     rwa [List.length_range] at hfa
-  have hand : PKTDerives ([] : CNF N) [] (D + d₀) (B ^ (eM + 3) * S)
-      (pktSequent ρ E Γ (.bAll x b φ :: Δ)) ((B₁ ^ k₁ + 5) * m + 1) :=
-    PKTDerives.andR fs hbr hdp_seq hsz_seq
-  refine hand.steps_le ?_
-  have h16 : 16 ≤ B ^ 4 := pow4_ge_16 hB
-  have hpow : B₁ ^ k₁ = B ^ (eb * k₁) := (Nat.pow_mul B eb k₁).symm
-  have hpos1 : 1 ≤ B ^ (eb * k₁) := Nat.pow_pos (by omega)
-  have hpos2 : 1 ≤ B ^ (eb * k₁ + eb) := Nat.pow_pos (by omega)
-  have hmul : (B₁ ^ k₁ + 5) * m ≤ 6 * B ^ (eb * k₁ + eb) := by
-    have hle1 : B₁ ^ k₁ + 5 ≤ 6 * B ^ (eb * k₁) := by rw [hpow]; omega
-    have hle2 := Nat.mul_le_mul hle1 hm_le
-    have heq : 6 * B ^ (eb * k₁) * B₁ = 6 * B ^ (eb * k₁ + eb) := by
-      dsimp only [B₁]; rw [Nat.mul_assoc, ← Nat.pow_add]
-    omega
-  calc (B₁ ^ k₁ + 5) * m + 1 ≤ 16 * B ^ (eb * k₁ + eb) := by omega
-    _ ≤ B ^ 4 * B ^ (eb * k₁ + eb) := Nat.mul_le_mul_right _ h16
-    _ = B ^ (eb * k₁ + eb + 4) := by rw [Nat.mul_comm, ← Nat.pow_add]
+  exact (PKTDerives.andR fs hbr hdp_seq hsz_seq).steps_le (pkt_bQuant_steps_bound hB hm_le)
 
 private theorem pkt_bExL_compile {Γ Δ : List SigmaB0Form} (x z : Nat) (b : NumTerm)
     (φ φ' : SigmaB0Form)
@@ -544,28 +560,20 @@ private theorem pkt_bExL_compile {Γ Δ : List SigmaB0Form} (x z : Nat) (b : Num
   let m := b.evalLen ρ (fun U => (E U).length)
   have hm_le : m ≤ B₁ :=
     Nat.le_trans (NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 b)
-      (Nat.pow_le_pow_right (by omega) (Nat.le_max_right 1 b.polyExp))
-  have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-  have hW1 : B₁ ^ e₁ * S ≤ B ^ (eM + 3) * S := by
-    have hpow : B₁ ^ e₁ = B ^ (eb * e₁) := (Nat.pow_mul B eb e₁).symm
-    rw [hpow]
-    exact Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-  have hdp_seq : (pktSequent ρ E (.bEx x b φ :: Γ) Δ).depth ≤ D + d₀ := by
-    have hL := maxDepth_map_pktTranslate_le hE ρ (.bEx x b φ :: Γ)
-    have hR := maxDepth_map_pktTranslate_le hE ρ Δ
-    dsimp only [pktSequent, PKTSequent.depth, d₀]; omega
-  have hsz_seq : (pktSequent ρ E (.bEx x b φ :: Γ) Δ).size ≤ B ^ (eM + 3) * S := by
-    have hL := sumSize_map_pktTranslate_le hB hS ρ E hρ hE (.bEx x b φ :: Γ)
-    have hR := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Δ
-    have h1m : B ^ pktListSizeExp (.bEx x b φ :: Γ) * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have h2m : B ^ pktListSizeExp Δ * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hpos : 1 ≤ B ^ eM * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-    have hfin : 8 * (B ^ eM * S) ≤ B ^ (eM + 3) * S := by
-      calc 8 * (B ^ eM * S) ≤ B ^ 3 * (B ^ eM * S) := Nat.mul_le_mul_right _ h8
-        _ = B ^ (eM + 3) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-    dsimp only [pktSequent, PKTSequent.size]; omega
+      (Nat.pow_le_pow_right (Nat.le_trans (by decide) hB) (Nat.le_max_right 1 b.polyExp))
+  have hW1 : B₁ ^ e₁ * S ≤ B ^ (eM + 3) * S :=
+    (Nat.pow_mul B eb e₁).symm ▸ pow_mul_le_pow_mul hB
+      (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ 3))
+  have hdp_seq : (pktSequent ρ E (.bEx x b φ :: Γ) Δ).depth ≤ D + d₀ :=
+    pkt_seq_depth_le hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hsz_seq : (pktSequent ρ E (.bEx x b φ :: Γ) Δ).size ≤ B ^ (eM + 3) * S :=
+    pkt_seq_size_le hB hS hρ hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hposB : 8 ≤ B ^ (eM + 3) * S :=
+    Nat.le_trans (pow3_ge_8 hB) (Nat.le_trans
+      (Nat.pow_le_pow_right (Nat.le_trans (by decide) hB) (Nat.le_add_left 3 eM))
+      (Nat.le_mul_of_pos_right _ hS))
   let fs := (List.range m).map fun i => pktTranslate (updateEnv ρ x i) E φ
   have hbr : PKTDerivesL ([] : CNF N) [] (D + d₀) (B ^ (eM + 3) * S)
       (fs.map fun f => ⟨f :: Γ.map (pktTranslate ρ E), Δ.map (pktTranslate ρ E)⟩)
@@ -579,69 +587,44 @@ private theorem pkt_bExL_compile {Γ Δ : List SigmaB0Form} (x z : Nat) (b : Num
         have hilt : i < m := List.mem_range.mp hi
         have hρi : ∀ y, updateEnv ρ z i y ≤ B₁ := fun y => by
           by_cases hy : y = z
-          · subst hy; rw [updateEnv_same]; omega
+          · subst hy; rw [updateEnv_same]; clear * - hilt hm_le; omega
           · rw [updateEnv_ne _ _ hy]; exact Nat.le_trans (hρ y) hB1_ge
-        have hpi := (h1 N B₁ D S hB1 hS (updateEnv ρ z i) E hρi hE1).mono (fun _ ha => ha) (d' := D + d₀)
-          (by dsimp only [d₀]; omega) hW1 (Nat.le_refl _)
+        have hpi := (h1 N B₁ D S hB1 hS (updateEnv ρ z i) E hρi hE1).mono (fun _ ha => ha)
+          (d' := D + d₀) (Nat.add_le_add_left (Nat.le_max_left _ _) D) hW1 (Nat.le_refl _)
         have hΓeq : Γ.map (pktTranslate (updateEnv ρ z i) E) = Γ.map (pktTranslate ρ E) :=
           List.map_congr_left fun γ hγ => pktTranslate_update_above E γ ρ z i (hΓz γ hγ)
         have hΔeq : Δ.map (pktTranslate (updateEnv ρ z i) E) = Δ.map (pktTranslate ρ E) :=
           List.map_congr_left fun δ hδ => pktTranslate_update_above E δ ρ z i (hΔz δ hδ)
         have hlt_eq : pktTranslate (updateEnv ρ z i) E (.lt (.var z) b) = .const true := by
-          dsimp only [m] at hilt
-          dsimp only [pktTranslate, NumTerm.evalLen]
+          dsimp only [m] at hilt; dsimp only [pktTranslate, NumTerm.evalLen]
           simp only [updateEnv_same, evalLen_update_above b ρ _ z i hbz, hilt, decide_true]
         have hpi' : PKTDerives ([] : CNF N) [] (D + d₀) (B ^ (eM + 3) * S)
             ⟨.const true :: pktTranslate (updateEnv ρ x i) E φ :: Γ.map (pktTranslate ρ E),
              Δ.map (pktTranslate ρ E)⟩ (B₁ ^ k₁) := by
           dsimp only [pktSequent] at hpi
-          rw [List.map_cons, List.map_cons, hlt_eq, hΓeq, hΔeq, hφ' N ρ E i] at hpi
-          exact hpi
+          rw [List.map_cons, List.map_cons, hlt_eq, hΓeq, hΔeq, hφ' N ρ E i] at hpi; exact hpi
         have hct : PKTDerives ([] : CNF N) [] (D + d₀) (B ^ (eM + 3) * S) ⟨[], [.const true]⟩ 2 :=
-          PKTDerives.constTrueR List.mem_cons_self (by vpkt_depth) (by
-            have : 8 ≤ B ^ (eM + 3) * S := Nat.le_trans h8
-              (Nat.le_trans (Nat.pow_le_pow_right (by omega) (by omega))
-                (Nat.le_mul_of_pos_right _ hS))
-            vpkt_size)
+          pkt_constTrue_singleton hposB
+        have hfmem : pktTranslate (updateEnv ρ x i) E φ ∈ fs := List.mem_map.mpr ⟨i, hi, rfl⟩
+        have hfdp := PKTFormula.depth_le_maxDepth_of_mem hfmem
+        have hfsz := PKTFormula.size_le_sumSize_of_mem hfmem
         have hdp_i : (⟨pktTranslate (updateEnv ρ x i) E φ :: Γ.map (pktTranslate ρ E),
             Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).depth ≤ D + d₀ := by
-          have hfmem : pktTranslate (updateEnv ρ x i) E φ ∈ fs :=
-            List.mem_map.mpr ⟨i, hi, rfl⟩
-          have hfdp := PKTFormula.depth_le_maxDepth_of_mem hfmem
           dsimp only [pktSequent, PKTSequent.depth, List.map, pktTranslate,
             PKTFormula.depth.maxDepth, PKTFormula.depth, fs, m] at hfdp hdp_seq ⊢
-          omega
+          clear * - hfdp hdp_seq; omega
         have hsz_i : (⟨pktTranslate (updateEnv ρ x i) E φ :: Γ.map (pktTranslate ρ E),
             Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).size +
             (PKTFormula.const true : PKTFormula N).size ≤ B ^ (eM + 3) * S := by
-          have hfmem : pktTranslate (updateEnv ρ x i) E φ ∈ fs :=
-            List.mem_map.mpr ⟨i, hi, rfl⟩
-          have hfsz := PKTFormula.size_le_sumSize_of_mem hfmem
           dsimp only [pktSequent, PKTSequent.size, List.map, pktTranslate,
             PKTFormula.size.sumSize, PKTFormula.size, fs, m] at hfsz hsz_seq ⊢
-          omega
+          clear * - hfsz hsz_seq; omega
         exact (PKTDerives.cutGen (.const true) hct hpi'
           (fun _ ha => by cases ha) (fun _ ha => by cases ha)
           (fun _ ha => ha) (fun _ ha => ha)
-          (Nat.zero_le _) hdp_i hsz_i).steps_le (by omega))
+          (Nat.zero_le _) hdp_i hsz_i).steps_le (by clear * -; omega))
     rwa [List.length_range] at hfa
-  have hor : PKTDerives ([] : CNF N) [] (D + d₀) (B ^ (eM + 3) * S)
-      (pktSequent ρ E (.bEx x b φ :: Γ) Δ) ((B₁ ^ k₁ + 5) * m + 1) :=
-    PKTDerives.orL fs hbr hdp_seq hsz_seq
-  refine hor.steps_le ?_
-  have h16 : 16 ≤ B ^ 4 := pow4_ge_16 hB
-  have hpow : B₁ ^ k₁ = B ^ (eb * k₁) := (Nat.pow_mul B eb k₁).symm
-  have hpos1 : 1 ≤ B ^ (eb * k₁) := Nat.pow_pos (by omega)
-  have hpos2 : 1 ≤ B ^ (eb * k₁ + eb) := Nat.pow_pos (by omega)
-  have hmul : (B₁ ^ k₁ + 5) * m ≤ 6 * B ^ (eb * k₁ + eb) := by
-    have hle1 : B₁ ^ k₁ + 5 ≤ 6 * B ^ (eb * k₁) := by rw [hpow]; omega
-    have hle2 := Nat.mul_le_mul hle1 hm_le
-    have heq : 6 * B ^ (eb * k₁) * B₁ = 6 * B ^ (eb * k₁ + eb) := by
-      dsimp only [B₁]; rw [Nat.mul_assoc, ← Nat.pow_add]
-    omega
-  calc (B₁ ^ k₁ + 5) * m + 1 ≤ 16 * B ^ (eb * k₁ + eb) := by omega
-    _ ≤ B ^ 4 * B ^ (eb * k₁ + eb) := Nat.mul_le_mul_right _ h16
-    _ = B ^ (eb * k₁ + eb + 4) := by rw [Nat.mul_comm, ← Nat.pow_add]
+  exact (PKTDerives.orL fs hbr hdp_seq hsz_seq).steps_le (pkt_bQuant_steps_bound hB hm_le)
 
 private theorem pkt_ind_chain {N d w sBase sStep : Nat}
     {Γ Δ : List (PKTFormula N)} (P : Nat → PKTFormula N)
@@ -807,36 +790,22 @@ private theorem pkt_struct_compile {Γ Γ' Δ Δ' : List SigmaB0Form}
   let d₀ := max d₁ (max (pktListQDepth Γ') (pktListQDepth Δ'))
   let eM := max e₁ (max (pktListSizeExp Γ') (pktListSizeExp Δ'))
   refine ⟨d₀, eM + 3, k₁ + 2, fun N B D S hB hS ρ E hρ hE => ?_⟩
-  have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-  have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
   have hW1 : B ^ e₁ * S ≤ B ^ (eM + 3) * S :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-  have hdp : (pktSequent ρ E Γ' Δ').depth ≤ D + d₀ := by
-    have h1d := maxDepth_map_pktTranslate_le hE ρ Γ'
-    have h2d := maxDepth_map_pktTranslate_le hE ρ Δ'
-    dsimp only [pktSequent, PKTSequent.depth, d₀]; omega
-  have hsz : (pktSequent ρ E Γ' Δ').size ≤ B ^ (eM + 3) * S := by
-    have h1s := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Γ'
-    have h2s := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Δ'
-    have h1m : B ^ pktListSizeExp Γ' * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have h2m : B ^ pktListSizeExp Δ' * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hpos : 1 ≤ B ^ eM * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-    have hfin : 8 * (B ^ eM * S) ≤ B ^ (eM + 3) * S := by
-      calc 8 * (B ^ eM * S) ≤ B ^ 3 * (B ^ eM * S) := Nat.mul_le_mul_right _ h8
-        _ = B ^ (eM + 3) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-    dsimp only [pktSequent, PKTSequent.size]; omega
+    pow_mul_le_pow_mul hB (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ 3))
+  have hdp : (pktSequent ρ E Γ' Δ').depth ≤ D + d₀ :=
+    pkt_seq_depth_le hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hsz : (pktSequent ρ E Γ' Δ').size ≤ B ^ (eM + 3) * S :=
+    pkt_seq_size_le hB hS hρ hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
   have hp := (h1 N B D S hB hS ρ E hρ hE).mono (fun _ ha => ha)
-    (d' := D + d₀) (by dsimp only [d₀]; omega) hW1 (Nat.le_refl _)
-  have hposK : 1 ≤ B ^ k₁ := Nat.pow_pos (by omega)
-  have hK4 : 4 * B ^ k₁ ≤ B ^ (k₁ + 2) := by
-    calc 4 * B ^ k₁ ≤ B ^ 2 * B ^ k₁ := Nat.mul_le_mul_right _ h4
-      _ = B ^ (k₁ + 2) := by rw [Nat.mul_comm, ← Nat.pow_add]
+    (d' := D + d₀) (Nat.add_le_add_left (Nat.le_max_left _ _) D) hW1 (Nat.le_refl _)
+  have hposK : 1 ≤ B ^ k₁ := pow_pos_of_ge2 hB k₁
+  have hK4 := mul_pow_le_add_one (e := k₁) (Nat.pow_le_pow_left hB 2)
   exact (PKTDerives.struct hp
     (fun a ha => by obtain ⟨φ, hφ, rfl⟩ := List.mem_map.mp ha; exact List.mem_map_of_mem (hL φ hφ))
     (fun a ha => by obtain ⟨ψ, hψ, rfl⟩ := List.mem_map.mp ha; exact List.mem_map_of_mem (hR ψ hψ))
-    hdp hsz).steps_le (by omega)
+    hdp hsz).steps_le (by clear * - hposK hK4; omega)
 
 private theorem pkt_cut_compile {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form)
     (hih1 : ∃ (d₁ e₁ k₁ : Nat), ∀ (N B D S : Nat), 2 ≤ B → 1 ≤ S →
@@ -857,46 +826,44 @@ private theorem pkt_cut_compile {Γ Δ : List SigmaB0Form} (φ : SigmaB0Form)
   let eM := max (max e₁ e₂) (max (pktSizeExp φ) (max (pktListSizeExp Γ) (pktListSizeExp Δ)))
   let kM := max k₁ k₂
   refine ⟨d₀, eM + 3, kM + 3, fun N B D S hB hS ρ E hρ hE => ?_⟩
-  have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-  let W := B ^ (eM + 3) * S
-  have hW1 : B ^ e₁ * S ≤ W :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-  have hW2 : B ^ e₂ * S ≤ W :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
+  have hW1 : B ^ e₁ * S ≤ B ^ (eM + 3) * S := pow_mul_le_pow_mul hB
+    (Nat.le_trans (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)) (Nat.le_add_right _ 3))
+  have hW2 : B ^ e₂ * S ≤ B ^ (eM + 3) * S := pow_mul_le_pow_mul hB
+    (Nat.le_trans (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)) (Nat.le_add_right _ 3))
   have hp1 := (h1 N B D S hB hS ρ E hρ hE).mono (fun _ ha => ha)
-    (d' := D + d₀) (by dsimp only [d₀]; omega) hW1 (Nat.le_refl _)
+    (d' := D + d₀) (Nat.add_le_add_left (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)) D)
+    hW1 (Nat.le_refl _)
   have hp2 := (h2 N B D S hB hS ρ E hρ hE).mono (fun _ ha => ha)
-    (d' := D + d₀) (by dsimp only [d₀]; omega) hW2 (Nat.le_refl _)
+    (d' := D + d₀) (Nat.add_le_add_left (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)) D)
+    hW2 (Nat.le_refl _)
   have hdp_φ : (pktTranslate ρ E φ).depth ≤ D + d₀ := by
-    have := depth_pktTranslate_le hE φ ρ; dsimp only [d₀]; omega
-  have hdp : (pktSequent ρ E Γ Δ).depth ≤ D + d₀ := by
-    have hL := maxDepth_map_pktTranslate_le hE ρ Γ
-    have hR := maxDepth_map_pktTranslate_le hE ρ Δ
-    dsimp only [pktSequent, PKTSequent.depth, d₀]; omega
-  have hsz : (pktSequent ρ E Γ Δ).size + (pktTranslate ρ E φ).size ≤ W := by
+    have h0 := depth_pktTranslate_le hE φ ρ
+    have h1d : φ.qdepth ≤ d₀ := Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _)
+    clear * - h0 h1d; omega
+  have hdp : (pktSequent ρ E Γ Δ).depth ≤ D + d₀ := pkt_seq_depth_le hE
+    (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
+    (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
+  have hsz : (pktSequent ρ E Γ Δ).size + (pktTranslate ρ E φ).size ≤ B ^ (eM + 3) * S := by
     have hL := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Γ
     have hR := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Δ
     have hP := size_pktTranslate_le φ B D S hB hS ρ E hρ hE
-    have hLm : B ^ pktListSizeExp Γ * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hRm : B ^ pktListSizeExp Δ * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hPm : B ^ pktSizeExp φ * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hpos : 1 ≤ B ^ eM * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-    have hfin : 8 * (B ^ eM * S) ≤ W := by
-      calc 8 * (B ^ eM * S) ≤ B ^ 3 * (B ^ eM * S) := Nat.mul_le_mul_right _ h8
-        _ = W := by dsimp only [W]; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-    dsimp only [pktSequent, PKTSequent.size]; omega
-  have hk1 : B ^ k₁ ≤ B ^ kM := Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _)
-  have hk2 : B ^ k₂ ≤ B ^ kM := Nat.pow_le_pow_right (by omega) (Nat.le_max_right _ _)
-  have hposK : 1 ≤ B ^ kM := Nat.pow_pos (by omega)
-  have hK8 : 8 * B ^ kM ≤ B ^ (kM + 3) := by
-    calc 8 * B ^ kM ≤ B ^ 3 * B ^ kM := Nat.mul_le_mul_right _ h8
-      _ = B ^ (kM + 3) := by rw [Nat.mul_comm, ← Nat.pow_add]
+    have hLm : B ^ pktListSizeExp Γ * S ≤ B ^ eM * S := pow_mul_le_pow_mul hB
+      (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
+    have hRm : B ^ pktListSizeExp Δ * S ≤ B ^ eM * S := pow_mul_le_pow_mul hB
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
+    have hPm : B ^ pktSizeExp φ * S ≤ B ^ eM * S := pow_mul_le_pow_mul hB
+      (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+    have hpos : 1 ≤ B ^ eM * S := Nat.mul_pos (pow_pos_of_ge2 hB eM) hS
+    have hfin := mul_pow_le_add (S := S) (e := eM) (pow3_ge_8 hB)
+    dsimp only [pktSequent, PKTSequent.size]; clear * - hL hR hP hLm hRm hPm hpos hfin; omega
+  have hBpos : 1 ≤ B := Nat.le_trans (by decide) hB
+  have hk1 : B ^ k₁ ≤ B ^ kM := Nat.pow_le_pow_right hBpos (Nat.le_max_left _ _)
+  have hk2 : B ^ k₂ ≤ B ^ kM := Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)
+  have hposK : 1 ≤ B ^ kM := pow_pos_of_ge2 hB kM
+  have hK8 := mul_pow_le_add_one (e := kM) (pow3_ge_8 hB)
   exact (PKTDerives.cutGen (pktTranslate ρ E φ) hp1 hp2
     (fun _ ha => ha) (fun _ ha => ha) (fun _ ha => ha) (fun _ ha => ha)
-    hdp_φ hdp hsz).steps_le (by omega)
+    hdp_φ hdp hsz).steps_le (by clear * - hk1 hk2 hposK hK8; omega)
 
 private theorem pkt_unary_prop_compile {Γ₁ Δ₁ Γ₂ Δ₂ : List SigmaB0Form}
     (hstep : ∀ (N d w k : Nat) (ρ : Nat → Nat) (E : Nat → List (PKTFormula N)),
@@ -916,33 +883,20 @@ private theorem pkt_unary_prop_compile {Γ₁ Δ₁ Γ₂ Δ₂ : List SigmaB0Fo
   let d₀ := max d₁ (max (pktListQDepth Γ₂) (pktListQDepth Δ₂))
   let eM := max e₁ (max (pktListSizeExp Γ₂) (pktListSizeExp Δ₂))
   refine ⟨d₀, eM + 3, k₁ + 2, fun N B D S hB hS ρ E hρ hE => ?_⟩
-  have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-  have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
   have hW1 : B ^ e₁ * S ≤ B ^ (eM + 3) * S :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-  have hdp : (pktSequent ρ E Γ₂ Δ₂).depth ≤ D + d₀ := by
-    have hL := maxDepth_map_pktTranslate_le hE ρ Γ₂
-    have hR := maxDepth_map_pktTranslate_le hE ρ Δ₂
-    dsimp only [pktSequent, PKTSequent.depth, d₀]; omega
-  have hsz : (pktSequent ρ E Γ₂ Δ₂).size ≤ B ^ (eM + 3) * S := by
-    have hL := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Γ₂
-    have hR := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Δ₂
-    have hLm : B ^ pktListSizeExp Γ₂ * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hRm : B ^ pktListSizeExp Δ₂ * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hpos : 1 ≤ B ^ eM * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-    have hfin : 8 * (B ^ eM * S) ≤ B ^ (eM + 3) * S := by
-      calc 8 * (B ^ eM * S) ≤ B ^ 3 * (B ^ eM * S) := Nat.mul_le_mul_right _ h8
-        _ = B ^ (eM + 3) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-    dsimp only [pktSequent, PKTSequent.size]; omega
+    pow_mul_le_pow_mul hB (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ 3))
+  have hdp : (pktSequent ρ E Γ₂ Δ₂).depth ≤ D + d₀ :=
+    pkt_seq_depth_le hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hsz : (pktSequent ρ E Γ₂ Δ₂).size ≤ B ^ (eM + 3) * S :=
+    pkt_seq_size_le hB hS hρ hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
   have hp := (h1 N B D S hB hS ρ E hρ hE).mono (fun _ ha => ha)
-    (d' := D + d₀) (by dsimp only [d₀]; omega) hW1 (Nat.le_refl _)
-  have hposK : 1 ≤ B ^ k₁ := Nat.pow_pos (by omega)
-  have hK4 : 4 * B ^ k₁ ≤ B ^ (k₁ + 2) := by
-    calc 4 * B ^ k₁ ≤ B ^ 2 * B ^ k₁ := Nat.mul_le_mul_right _ h4
-      _ = B ^ (k₁ + 2) := by rw [Nat.mul_comm, ← Nat.pow_add]
-  exact (hstep N (D + d₀) (B ^ (eM + 3) * S) (B ^ k₁) ρ E hp hdp hsz).steps_le (by omega)
+    (d' := D + d₀) (Nat.add_le_add_left (Nat.le_max_left _ _) D) hW1 (Nat.le_refl _)
+  have hposK : 1 ≤ B ^ k₁ := pow_pos_of_ge2 hB k₁
+  have hK4 := mul_pow_le_add_one (e := k₁) (Nat.pow_le_pow_left hB 2)
+  exact (hstep N (D + d₀) (B ^ (eM + 3) * S) (B ^ k₁) ρ E hp hdp hsz).steps_le
+    (by clear * - hposK hK4; omega)
 
 private theorem pkt_binary_prop_compile {Γ₁ Δ₁ Γ₂ Δ₂ Γ₃ Δ₃ : List SigmaB0Form}
     (hstep : ∀ (N d w k₁ k₂ : Nat) (ρ : Nat → Nat) (E : Nat → List (PKTFormula N)),
@@ -969,39 +923,29 @@ private theorem pkt_binary_prop_compile {Γ₁ Δ₁ Γ₂ Δ₂ Γ₃ Δ₃ : L
   let eM := max (max e₁ e₂) (max (pktListSizeExp Γ₃) (pktListSizeExp Δ₃))
   let kM := max k₁ k₂
   refine ⟨d₀, eM + 3, kM + 2, fun N B D S hB hS ρ E hρ hE => ?_⟩
-  have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-  have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
-  have hW1 : B ^ e₁ * S ≤ B ^ (eM + 3) * S :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-  have hW2 : B ^ e₂ * S ≤ B ^ (eM + 3) * S :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-  have hdp : (pktSequent ρ E Γ₃ Δ₃).depth ≤ D + d₀ := by
-    have hL := maxDepth_map_pktTranslate_le hE ρ Γ₃
-    have hR := maxDepth_map_pktTranslate_le hE ρ Δ₃
-    dsimp only [pktSequent, PKTSequent.depth, d₀]; omega
-  have hsz : (pktSequent ρ E Γ₃ Δ₃).size ≤ B ^ (eM + 3) * S := by
-    have hL := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Γ₃
-    have hR := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Δ₃
-    have hLm : B ^ pktListSizeExp Γ₃ * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hRm : B ^ pktListSizeExp Δ₃ * S ≤ B ^ eM * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eM]; omega))
-    have hpos : 1 ≤ B ^ eM * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-    have hfin : 8 * (B ^ eM * S) ≤ B ^ (eM + 3) * S := by
-      calc 8 * (B ^ eM * S) ≤ B ^ 3 * (B ^ eM * S) := Nat.mul_le_mul_right _ h8
-        _ = B ^ (eM + 3) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-    dsimp only [pktSequent, PKTSequent.size]; omega
+  have hW1 : B ^ e₁ * S ≤ B ^ (eM + 3) * S := pow_mul_le_pow_mul hB
+    (Nat.le_trans (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)) (Nat.le_add_right _ 3))
+  have hW2 : B ^ e₂ * S ≤ B ^ (eM + 3) * S := pow_mul_le_pow_mul hB
+    (Nat.le_trans (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)) (Nat.le_add_right _ 3))
+  have hdp : (pktSequent ρ E Γ₃ Δ₃).depth ≤ D + d₀ :=
+    pkt_seq_depth_le hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hsz : (pktSequent ρ E Γ₃ Δ₃).size ≤ B ^ (eM + 3) * S :=
+    pkt_seq_size_le hB hS hρ hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
   have hp1 := (h1 N B D S hB hS ρ E hρ hE).mono (fun _ ha => ha)
-    (d' := D + d₀) (by dsimp only [d₀]; omega) hW1 (Nat.le_refl _)
+    (d' := D + d₀) (Nat.add_le_add_left (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)) D)
+    hW1 (Nat.le_refl _)
   have hp2 := (h2 N B D S hB hS ρ E hρ hE).mono (fun _ ha => ha)
-    (d' := D + d₀) (by dsimp only [d₀]; omega) hW2 (Nat.le_refl _)
-  have hk1 : B ^ k₁ ≤ B ^ kM := Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _)
-  have hk2 : B ^ k₂ ≤ B ^ kM := Nat.pow_le_pow_right (by omega) (Nat.le_max_right _ _)
-  have hposK : 1 ≤ B ^ kM := Nat.pow_pos (by omega)
-  have hK4 : 4 * B ^ kM ≤ B ^ (kM + 2) := by
-    calc 4 * B ^ kM ≤ B ^ 2 * B ^ kM := Nat.mul_le_mul_right _ h4
-      _ = B ^ (kM + 2) := by rw [Nat.mul_comm, ← Nat.pow_add]
-  exact (hstep N (D + d₀) (B ^ (eM + 3) * S) (B ^ k₁) (B ^ k₂) ρ E hp1 hp2 hdp hsz).steps_le (by omega)
+    (d' := D + d₀) (Nat.add_le_add_left (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)) D)
+    hW2 (Nat.le_refl _)
+  have hBpos : 1 ≤ B := Nat.le_trans (by decide) hB
+  have hk1 : B ^ k₁ ≤ B ^ kM := Nat.pow_le_pow_right hBpos (Nat.le_max_left _ _)
+  have hk2 : B ^ k₂ ≤ B ^ kM := Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)
+  have hposK : 1 ≤ B ^ kM := pow_pos_of_ge2 hB kM
+  have hK4 := mul_pow_le_add_one (e := kM) (Nat.pow_le_pow_left hB 2)
+  exact (hstep N (D + d₀) (B ^ (eM + 3) * S) (B ^ k₁) (B ^ k₂) ρ E hp1 hp2 hdp hsz).steps_le
+    (by clear * - hk1 hk2 hposK hK4; omega)
 
 private theorem pkt_ax_compile (φ : SigmaB0Form) :
     ∃ (d₀ eP eK : Nat), ∀ (N B D S : Nat), 2 ≤ B → 1 ≤ S →
@@ -1636,6 +1580,440 @@ theorem sumSize_pktTranslateS1List_le {N B D D_W eW S : Nat}
             Nat.add_mul, Nat.one_mul]
           dsimp only [eB1, eM] at h1' h2' ⊢; omega
 
+private theorem pkt_s1_ite_congr_s0 (φ : SigmaB0Form) (Δ : List SigmaB1Form)
+    (dR eR : Nat)
+    (hR : ∀ (N B D D_W eW dCe eCe S d w : Nat),
+      2 ≤ B → 1 ≤ S → D ≤ D_W →
+      ∀ (ρ : Nat → Nat) (E : Nat → List (PKTFormula N))
+        (c : PKTFormula N) (Γ : List (PKTFormula N)) (W₁ W₂ : PKTWitList N Δ),
+        (∀ x, ρ x ≤ B) → PKTEnvBounded B D S E →
+        c.depth ≤ D_W + dCe → c.size ≤ B ^ eCe * S →
+        PKTWitOk B D_W eW S ρ E Δ W₁ → PKTWitOk B D_W eW S ρ E Δ W₂ →
+        max (PKTFormula.depth.maxDepth Γ) (D_W + dCe + dR) ≤ d →
+        PKTFormula.size.sumSize Γ + B ^ (max 1 (pktS1ListSizeExp Δ) * (max eW eCe + eR)) * S + 32 ≤ w →
+        (∀ p ∈ (pktTranslateS1List ρ E Δ W₁).zip
+            (pktTranslateS1List ρ E Δ (PKTWitList.ite c Δ W₁ W₂)),
+          PKTDerives ([] : CNF N) [] d w ⟨p.1 :: c :: Γ, [p.2]⟩
+            (B ^ (max 1 (pktS1ListSizeExp Δ) * eR + 4))) ∧
+        (∀ p ∈ (pktTranslateS1List ρ E Δ W₂).zip
+            (pktTranslateS1List ρ E Δ (PKTWitList.ite c Δ W₁ W₂)),
+          PKTDerives ([] : CNF N) [] d w ⟨p.1 :: .neg c :: Γ, [p.2]⟩
+            (B ^ (max 1 (pktS1ListSizeExp Δ) * eR + 4)))) :
+    ∃ (dC eC : Nat), ∀ (N B D D_W eW dCe eCe S d w : Nat),
+      2 ≤ B → 1 ≤ S → D ≤ D_W →
+      ∀ (ρ : Nat → Nat) (E : Nat → List (PKTFormula N))
+        (c : PKTFormula N) (Γ : List (PKTFormula N)) (W₁ W₂ : PKTWitList N (.s0 φ :: Δ)),
+        (∀ x, ρ x ≤ B) → PKTEnvBounded B D S E →
+        c.depth ≤ D_W + dCe → c.size ≤ B ^ eCe * S →
+        PKTWitOk B D_W eW S ρ E (.s0 φ :: Δ) W₁ → PKTWitOk B D_W eW S ρ E (.s0 φ :: Δ) W₂ →
+        max (PKTFormula.depth.maxDepth Γ) (D_W + dCe + dC) ≤ d →
+        PKTFormula.size.sumSize Γ +
+          B ^ (max 1 (pktS1ListSizeExp (.s0 φ :: Δ)) * (max eW eCe + eC)) * S + 32 ≤ w →
+        (∀ p ∈ (pktTranslateS1List ρ E (.s0 φ :: Δ) W₁).zip
+            (pktTranslateS1List ρ E (.s0 φ :: Δ) (PKTWitList.ite c (.s0 φ :: Δ) W₁ W₂)),
+          PKTDerives ([] : CNF N) [] d w ⟨p.1 :: c :: Γ, [p.2]⟩
+            (B ^ (max 1 (pktS1ListSizeExp (.s0 φ :: Δ)) * eC + 4))) ∧
+        (∀ p ∈ (pktTranslateS1List ρ E (.s0 φ :: Δ) W₂).zip
+            (pktTranslateS1List ρ E (.s0 φ :: Δ) (PKTWitList.ite c (.s0 φ :: Δ) W₁ W₂)),
+          PKTDerives ([] : CNF N) [] d w ⟨p.1 :: .neg c :: Γ, [p.2]⟩
+            (B ^ (max 1 (pktS1ListSizeExp (.s0 φ :: Δ)) * eC + 4))) := by
+  refine ⟨max dR (φ.qdepth + 2), max eR (pktSizeExp φ + 4),
+    fun N B D D_W eW dCe eCe S d w hB hS hDD ρ E c Γ W₁ W₂
+      hρ hE hcD hcS hW1 hW2 hd hw => ?_⟩
+  let eM := max 1 (pktS1ListSizeExp (.s0 φ :: Δ))
+  let eT := max 1 (pktS1ListSizeExp Δ)
+  have hw' : PKTFormula.size.sumSize Γ +
+      B ^ (eM * (max eW eCe + max eR (pktSizeExp φ + 4))) * S + 32 ≤ w := hw
+  have heM_pos : 1 ≤ eM := Nat.le_max_left _ _
+  have heTM : eT ≤ eM := by dsimp only [eT, eM, pktS1ListSizeExp]; omega
+  have h1d : max (PKTFormula.depth.maxDepth Γ) (D_W + dCe + dR) ≤ d := by
+    clear * - hd; omega
+  have h1w : PKTFormula.size.sumSize Γ +
+      B ^ (eT * (max eW eCe + eR)) * S + 32 ≤ w := by
+    have hpow : B ^ (eT * (max eW eCe + eR)) * S ≤
+        B ^ (eM * (max eW eCe + max eR (pktSizeExp φ + 4))) * S :=
+      pow_mul_le_pow_mul hB
+        (Nat.mul_le_mul heTM (Nat.add_le_add_left (Nat.le_max_left _ _) (max eW eCe)))
+    clear * - hw' hpow; omega
+  obtain ⟨hr1, hr2⟩ := hR N B D D_W eW dCe eCe S d w hB hS hDD ρ E c Γ W₁ W₂
+    hρ hE hcD hcS hW1 hW2 h1d h1w
+  have hstep_le : B ^ (eT * eR + 4) ≤ B ^ (eM * max eR (pktSizeExp φ + 4) + 4) :=
+    Nat.pow_le_pow_right (Nat.le_trans (by decide) hB)
+      (Nat.add_le_add_right (Nat.mul_le_mul heTM (Nat.le_max_left _ _)) 4)
+  have hφ_dp : (pktTranslate ρ E φ).depth ≤ d := by
+    have h0 := depth_pktTranslate_le hE φ ρ
+    clear * - h0 hDD hd; omega
+  have hMexp : 1 * (max eW eCe + max eR (pktSizeExp φ + 4)) ≤
+      eM * (max eW eCe + max eR (pktSizeExp φ + 4)) :=
+    Nat.mul_le_mul_right _ heM_pos
+  have hφ_sz : (pktTranslate ρ E φ).size ≤
+      B ^ (eM * (max eW eCe + max eR (pktSizeExp φ + 4))) * S := by
+    have h1 := size_pktTranslate_le φ B D S hB hS ρ E hρ hE
+    have hle : pktSizeExp φ ≤ eM * (max eW eCe + max eR (pktSizeExp φ + 4)) := by
+      clear * - hMexp; omega
+    exact Nat.le_trans h1 (pow_mul_le_pow_mul hB hle)
+  have hax_sz_le : 2 * (pktTranslate ρ E φ).size + c.size + 4 ≤
+      B ^ (eM * (max eW eCe + max eR (pktSizeExp φ + 4))) * S + 32 := by
+    have hφ3 : 2 * (pktTranslate ρ E φ).size ≤ B ^ (pktSizeExp φ + 1) * S :=
+      Nat.le_trans (Nat.mul_le_mul hB (size_pktTranslate_le φ B D S hB hS ρ E hρ hE))
+        (by rw [← Nat.mul_assoc, Nat.mul_comm B, ← Nat.pow_succ])
+    have ha : 2 * (B ^ (pktSizeExp φ + 1) * S) ≤ B ^ (pktSizeExp φ + 2) * S :=
+      mul_pow_le_add (m := 2) (k := 1) (by rw [Nat.pow_one]; exact hB)
+    have hb : 2 * (B ^ eCe * S) ≤ B ^ (eCe + 1) * S :=
+      mul_pow_le_add (m := 2) (k := 1) (by rw [Nat.pow_one]; exact hB)
+    have ha' := Nat.le_trans ha (pow_mul_le_pow_mul (S := S) hB
+      (show pktSizeExp φ + 2 ≤ eM * (max eW eCe + max eR (pktSizeExp φ + 4)) by
+        clear * - hMexp; omega))
+    have hb' := Nat.le_trans hb (pow_mul_le_pow_mul (S := S) hB
+      (show eCe + 1 ≤ eM * (max eW eCe + max eR (pktSizeExp φ + 4)) by
+        clear * - hMexp; omega))
+    clear * - hφ3 hcS ha' hb'; omega
+  have hax : PKTDerives ([] : CNF N) [] d w ⟨[pktTranslate ρ E φ], [pktTranslate ρ E φ]⟩ 1 :=
+    PKTDerives.axRaw _ hφ_dp (by clear * - hax_sz_le hw'; omega)
+  have h16 : 16 ≤ B ^ (eM * max eR (pktSizeExp φ + 4) + 4) :=
+    Nat.le_trans (pow4_ge_16 hB) (Nat.pow_le_pow_right (Nat.le_trans (by decide) hB)
+      (Nat.le_add_left 4 _))
+  have mkHead : ∀ (cond : PKTFormula N), cond.depth ≤ d → cond.size ≤ c.size + 1 →
+      PKTDerives ([] : CNF N) [] d w ⟨pktTranslate ρ E φ :: cond :: Γ, [pktTranslate ρ E φ]⟩
+        (B ^ (eM * max eR (pktSizeExp φ + 4) + 4)) := by
+    intro cond hcond_d hcond_s
+    have hΓd : PKTFormula.depth.maxDepth Γ ≤ d := by clear * - hd; omega
+    refine (PKTDerives.struct hax
+      (fun _ hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
+      (fun _ hx => hx)
+      (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth]
+          clear * - hφ_dp hcond_d hΓd; omega)
+      (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize]
+          clear * - hax_sz_le hcond_s hw'; omega)).steps_le (by clear * - h16; omega)
+  have hc_d1 : c.depth ≤ d := by clear * - hcD hd; omega
+  have hnc_d1 : (PKTFormula.neg c).depth ≤ d := by
+    dsimp only [PKTFormula.depth]; clear * - hcD hd; omega
+  have hnc_s1 : (PKTFormula.neg c).size ≤ c.size + 1 := by
+    dsimp only [PKTFormula.size]; omega
+  refine ⟨fun p hp => ?_, fun p hp => ?_⟩
+  · dsimp only [pktTranslateS1List, PKTWitList.ite] at hp
+    rcases List.mem_cons.mp hp with rfl | hrest
+    · exact mkHead c hc_d1 (Nat.le_succ _)
+    · exact (hr1 p hrest).steps_le hstep_le
+  · dsimp only [pktTranslateS1List, PKTWitList.ite] at hp
+    rcases List.mem_cons.mp hp with rfl | hrest
+    · exact mkHead (.neg c) hnc_d1 hnc_s1
+    · exact (hr2 p hrest).steps_le hstep_le
+
+private theorem pkt_s1_ite_bit {N B D_W eW dCe eCe S d w : Nat} (Y : Nat)
+    (pos : Bool)
+    (E : Nat → List (PKTFormula N))
+    (c : PKTFormula N) (Γ : List (PKTFormula N))
+    (F₁ F₂ : List (PKTFormula N))
+    (D₁ S₁ dHere : Nat) (B₁ ePhi : Nat)
+    (hD1 : D₁ = D_W + dCe + 2)
+    (hl12 : F₁.length = F₂.length)
+    (hcD : c.depth ≤ D_W + dCe) (hcS : c.size ≤ B ^ eCe * S)
+    (hF1d : ∀ f ∈ F₁, f.depth ≤ D_W ∧ f.size ≤ B ^ eW * S)
+    (hF2d : ∀ f ∈ F₂, f.depth ≤ D_W ∧ f.size ≤ B ^ eW * S)
+    (hF_b : ∀ f ∈ pktIteList c F₁ F₂, f.depth ≤ D₁ ∧ f.size ≤ S₁)
+    (hEbase : PKTEnvBounded B₁ D₁ S₁ E)
+    (hd : max (PKTFormula.depth.maxDepth Γ) (D_W + dCe + dHere) ≤ d)
+    (hdHere : 4 ≤ dHere)
+    (hS1_le_big : S₁ ≤ B₁ ^ ePhi * S₁)
+    (hBigW : PKTFormula.size.sumSize Γ + 4 * c.size + 1 + 2 * (B₁ ^ ePhi * S₁) + 20 ≤ w)
+    (h8S : 8 * (B ^ max eW eCe * S) ≤ S₁)
+    (h1m : B ^ eW * S ≤ B ^ max eW eCe * S) :
+    let F := pktIteList c F₁ F₂
+    let Fb := cond pos F₁ F₂
+    let condF := cond pos c (.neg c)
+    ∀ U k, k < (updateEnv E Y Fb U).length →
+      PKTDerives ([] : CNF N) [] d w
+        ⟨(updateEnv E Y Fb U).getD k (.const false) :: condF :: Γ,
+         [(updateEnv E Y F U).getD k (.const false)]⟩ 16 ∧
+      PKTDerives ([] : CNF N) [] d w
+        ⟨(updateEnv E Y F U).getD k (.const false) :: condF :: Γ,
+         [(updateEnv E Y Fb U).getD k (.const false)]⟩ 16 := by
+  intro F Fb condF U k hk
+  have hΓd : PKTFormula.depth.maxDepth Γ ≤ d := by clear * - hd; omega
+  have hcond_d : condF.depth ≤ d := by
+    cases pos <;> dsimp only [condF, cond, PKTFormula.depth] <;> clear * - hcD hd hdHere <;> omega
+  have hcond_s : condF.size ≤ c.size + 1 := by
+    cases pos <;> dsimp only [condF, cond, PKTFormula.size] <;> omega
+  by_cases hUY : U = Y
+  · subst hUY
+    simp only [updateEnv_same] at hk ⊢
+    have hk1 : k < F₁.length := by
+      cases pos <;> dsimp only [Fb, cond] at hk <;> clear * - hk hl12 <;> omega
+    have hk2 : k < F₂.length := by clear * - hk1 hl12; omega
+    have hkF : k < F.length := by
+      dsimp only [F, pktIteList]; rw [List.length_map, List.length_zip, ← hl12, Nat.min_self]; exact hk1
+    let f₁ := F₁.getD k (.const false)
+    let f₂ := F₂.getD k (.const false)
+    let fI := pktIte c f₁ f₂
+    have hgetF : F.getD k (.const false) = fI := pktIteList_getD c F₁ F₂ hl12 k hk1
+    have ha := hF1d f₁ (by
+      dsimp only [f₁]; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk1, Option.getD_some]
+      exact List.getElem_mem hk1)
+    have hb := hF2d f₂ (by
+      dsimp only [f₂]; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk2, Option.getD_some]
+      exact List.getElem_mem hk2)
+    have hIte_b := hF_b (F.getD k (.const false)) (by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hkF, Option.getD_some]
+      exact List.getElem_mem hkF)
+    have hIte_dp : fI.depth ≤ D₁ := by rw [← hgetF]; exact hIte_b.1
+    have hIte_sz : fI.size ≤ S₁ := by rw [← hgetF]; exact hIte_b.2
+    have hIteW : 4 * c.size + 4 * f₁.size + 4 * f₂.size + 20 ≤ w := by
+      have ha2 := ha.2; have hb2 := hb.2
+      clear * - ha2 hb2 hcS h1m h8S hS1_le_big hBigW; omega
+    have hd_ite : max c.depth (max f₁.depth f₂.depth) + 2 ≤ d := by
+      have ha1 := ha.1; have hb1 := hb.1
+      clear * - ha1 hb1 hcD hd hdHere; omega
+    let fb := cond pos f₁ f₂
+    have hfb_d : fb.depth ≤ D₁ := by
+      have ha1 := ha.1; have hb1 := hb.1
+      cases pos <;> dsimp only [fb, cond] <;> clear * - hD1 ha1 hb1 <;> omega
+    have hfb_s : fb.size ≤ S₁ := by
+      have ha2 := ha.2; have hb2 := hb.2
+      cases pos <;> dsimp only [fb, cond] <;> clear * - ha2 hb2 h1m h8S <;> omega
+    have hd_s1 : (⟨fb :: condF :: Γ, [fI]⟩ : PKTSequent N).depth ≤ d := by
+      dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth]
+      clear * - hD1 hfb_d hIte_dp hcond_d hΓd hd hdHere; omega
+    have hs_s1 : (⟨fb :: condF :: Γ, [fI]⟩ : PKTSequent N).size ≤ w := by
+      dsimp only [PKTSequent.size, PKTFormula.size.sumSize]
+      clear * - hfb_s hIte_sz hcond_s hS1_le_big hBigW; omega
+    have hd_s2 : (⟨fI :: condF :: Γ, [fb]⟩ : PKTSequent N).depth ≤ d := by
+      dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth]
+      clear * - hD1 hfb_d hIte_dp hcond_d hΓd hd hdHere; omega
+    have hs_s2 : (⟨fI :: condF :: Γ, [fb]⟩ : PKTSequent N).size ≤ w := by
+      dsimp only [PKTSequent.size, PKTFormula.size.sumSize]
+      clear * - hfb_s hIte_sz hcond_s hS1_le_big hBigW; omega
+    rw [hgetF]
+    cases pos <;> dsimp only [Fb, condF, fb, cond] at hd_s1 hs_s1 hd_s2 hs_s2 ⊢
+    · exact ⟨(PKTDerives.struct
+          (pkt_ite_false_intro (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w) c f₁ f₂ hd_ite hIteW)
+          (fun x hx => by
+            rcases List.mem_cons.mp hx with rfl | hx'
+            · exact List.mem_cons_of_mem _ List.mem_cons_self
+            · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
+          (fun _ hx => hx) hd_s1 hs_s1).steps_le (by omega),
+        (PKTDerives.struct
+          (pkt_ite_false_elim (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w) c f₁ f₂ hd_ite hIteW)
+          (fun x hx => by
+            rcases List.mem_cons.mp hx with rfl | hx'
+            · exact List.mem_cons_of_mem _ List.mem_cons_self
+            · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
+          (fun _ hx => hx) hd_s2 hs_s2).steps_le (by omega)⟩
+    · exact ⟨(PKTDerives.struct
+          (pkt_ite_true_intro (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w) c f₁ f₂ hd_ite hIteW)
+          (fun x hx => by
+            rcases List.mem_cons.mp hx with rfl | hx'
+            · exact List.mem_cons_of_mem _ List.mem_cons_self
+            · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
+          (fun _ hx => hx) hd_s1 hs_s1).steps_le (by omega),
+        (PKTDerives.struct
+          (pkt_ite_true_elim (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w) c f₁ f₂ hd_ite hIteW)
+          (fun x hx => by
+            rcases List.mem_cons.mp hx with rfl | hx'
+            · exact List.mem_cons_of_mem _ List.mem_cons_self
+            · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
+          (fun _ hx => hx) hd_s2 hs_s2).steps_le (by omega)⟩
+  · simp only [updateEnv_ne _ _ hUY] at hk ⊢
+    have ⟨hb1, hb2⟩ := hEbase.2 U ((E U).getD k (.const false)) (by
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
+      exact List.getElem_mem hk)
+    have hax := PKTDerives.axRaw ((E U).getD k (.const false))
+      (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
+      (by clear * - hD1 hd hdHere hb1; omega)
+      (by clear * - hb2 hS1_le_big hBigW; omega)
+    have hst : PKTDerives ([] : CNF N) [] d w
+        ⟨(E U).getD k (.const false) :: condF :: Γ, [(E U).getD k (.const false)]⟩ 16 :=
+      (PKTDerives.struct hax
+        (fun _ hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
+        (fun _ hx => hx)
+        (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth]
+            clear * - hD1 hd hdHere hb1 hcond_d hΓd; omega)
+        (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize]
+            clear * - hb2 hcond_s hS1_le_big hBigW; omega)).steps_le (by omega)
+    exact ⟨hst, hst⟩
+
+private theorem pkt_s1_ite_congr_bExStr (Y : Nat) (t : NumTerm) (φ : SigmaB0Form) (Δ : List SigmaB1Form)
+    (dR eR : Nat)
+    (hR : ∀ (N B D D_W eW dCe eCe S d w : Nat),
+      2 ≤ B → 1 ≤ S → D ≤ D_W →
+      ∀ (ρ : Nat → Nat) (E : Nat → List (PKTFormula N))
+        (c : PKTFormula N) (Γ : List (PKTFormula N)) (W₁ W₂ : PKTWitList N Δ),
+        (∀ x, ρ x ≤ B) → PKTEnvBounded B D S E →
+        c.depth ≤ D_W + dCe → c.size ≤ B ^ eCe * S →
+        PKTWitOk B D_W eW S ρ E Δ W₁ → PKTWitOk B D_W eW S ρ E Δ W₂ →
+        max (PKTFormula.depth.maxDepth Γ) (D_W + dCe + dR) ≤ d →
+        PKTFormula.size.sumSize Γ + B ^ (max 1 (pktS1ListSizeExp Δ) * (max eW eCe + eR)) * S + 32 ≤ w →
+        (∀ p ∈ (pktTranslateS1List ρ E Δ W₁).zip
+            (pktTranslateS1List ρ E Δ (PKTWitList.ite c Δ W₁ W₂)),
+          PKTDerives ([] : CNF N) [] d w ⟨p.1 :: c :: Γ, [p.2]⟩
+            (B ^ (max 1 (pktS1ListSizeExp Δ) * eR + 4))) ∧
+        (∀ p ∈ (pktTranslateS1List ρ E Δ W₂).zip
+            (pktTranslateS1List ρ E Δ (PKTWitList.ite c Δ W₁ W₂)),
+          PKTDerives ([] : CNF N) [] d w ⟨p.1 :: .neg c :: Γ, [p.2]⟩
+            (B ^ (max 1 (pktS1ListSizeExp Δ) * eR + 4)))) :
+    ∃ (dC eC : Nat), ∀ (N B D D_W eW dCe eCe S d w : Nat),
+      2 ≤ B → 1 ≤ S → D ≤ D_W →
+      ∀ (ρ : Nat → Nat) (E : Nat → List (PKTFormula N))
+        (c : PKTFormula N) (Γ : List (PKTFormula N)) (W₁ W₂ : PKTWitList N (.bExStr Y t φ :: Δ)),
+        (∀ x, ρ x ≤ B) → PKTEnvBounded B D S E →
+        c.depth ≤ D_W + dCe → c.size ≤ B ^ eCe * S →
+        PKTWitOk B D_W eW S ρ E (.bExStr Y t φ :: Δ) W₁ →
+        PKTWitOk B D_W eW S ρ E (.bExStr Y t φ :: Δ) W₂ →
+        max (PKTFormula.depth.maxDepth Γ) (D_W + dCe + dC) ≤ d →
+        PKTFormula.size.sumSize Γ +
+          B ^ (max 1 (pktS1ListSizeExp (.bExStr Y t φ :: Δ)) * (max eW eCe + eC)) * S + 32 ≤ w →
+        (∀ p ∈ (pktTranslateS1List ρ E (.bExStr Y t φ :: Δ) W₁).zip
+            (pktTranslateS1List ρ E (.bExStr Y t φ :: Δ)
+              (PKTWitList.ite c (.bExStr Y t φ :: Δ) W₁ W₂)),
+          PKTDerives ([] : CNF N) [] d w ⟨p.1 :: c :: Γ, [p.2]⟩
+            (B ^ (max 1 (pktS1ListSizeExp (.bExStr Y t φ :: Δ)) * eC + 4))) ∧
+        (∀ p ∈ (pktTranslateS1List ρ E (.bExStr Y t φ :: Δ) W₂).zip
+            (pktTranslateS1List ρ E (.bExStr Y t φ :: Δ)
+              (PKTWitList.ite c (.bExStr Y t φ :: Δ) W₁ W₂)),
+          PKTDerives ([] : CNF N) [] d w ⟨p.1 :: .neg c :: Γ, [p.2]⟩
+            (B ^ (max 1 (pktS1ListSizeExp (.bExStr Y t φ :: Δ)) * eC + 4))) := by
+  obtain ⟨dPhi, ePhi, hPhi⟩ := pkt_env_congr φ
+  let dHere := max dR (dPhi + 4)
+  let eHere := max eR (ePhi + 8)
+  refine ⟨dHere, eHere,
+    fun N B D D_W eW dCe eCe S d w hB hS hDD ρ E c Γ W₁ W₂
+      hρ hE hcD hcS hW1 hW2 hd hw => ?_⟩
+  rcases W₁ with ⟨F₁, W₁'⟩
+  rcases W₂ with ⟨F₂, W₂'⟩
+  rcases hW1 with ⟨hl1, hF1, hrW1⟩
+  rcases hW2 with ⟨hl2, hF2, hrW2⟩
+  let eM := max 1 (pktS1ListSizeExp (.bExStr Y t φ :: Δ))
+  let eT := max 1 (pktS1ListSizeExp Δ)
+  have hw' : PKTFormula.size.sumSize Γ + B ^ (eM * (max eW eCe + eHere)) * S + 32 ≤ w := hw
+  have heM_pos : 1 ≤ eM := Nat.le_max_left _ _
+  have heTM : eT ≤ eM := by dsimp only [eT, eM, pktS1ListSizeExp]; omega
+  have hdHere4 : 4 ≤ dHere := Nat.le_trans (Nat.le_add_left 4 dPhi) (Nat.le_max_right _ _)
+  have h1d : max (PKTFormula.depth.maxDepth Γ) (D_W + dCe + dR) ≤ d := by
+    have hRle : dR ≤ dHere := Nat.le_max_left _ _
+    clear * - hd hRle; omega
+  have h1w : PKTFormula.size.sumSize Γ +
+      B ^ (eT * (max eW eCe + eR)) * S + 32 ≤ w := by
+    have hpow : B ^ (eT * (max eW eCe + eR)) * S ≤ B ^ (eM * (max eW eCe + eHere)) * S :=
+      pow_mul_le_pow_mul hB
+        (Nat.mul_le_mul heTM (Nat.add_le_add_left (Nat.le_max_left eR _) (max eW eCe)))
+    clear * - hw' hpow; omega
+  obtain ⟨hr1, hr2⟩ := hR N B D D_W eW dCe eCe S d w hB hS hDD ρ E c Γ W₁' W₂'
+    hρ hE hcD hcS hrW1 hrW2 h1d h1w
+  have hstep_r : B ^ (eT * eR + 4) ≤ B ^ (eM * eHere + 4) :=
+    Nat.pow_le_pow_right (Nat.le_trans (by decide) hB)
+      (Nat.add_le_add_right (Nat.mul_le_mul heTM (Nat.le_max_left _ _)) 4)
+  let F := pktIteList c F₁ F₂
+  have hFlen : F.length = t.evalLen ρ (fun U => (E U).length) := by
+    dsimp only [F, pktIteList]; rw [List.length_map, List.length_zip, hl1, hl2, Nat.min_self]
+  let B₁ := B ^ eM
+  have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by clear * - heM_pos; omega) B
+  have hB1 : 2 ≤ B₁ := Nat.le_trans hB hB1_ge
+  have hFL_le : F.length ≤ B₁ := by
+    rw [hFlen]
+    exact Nat.le_trans (NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 t)
+      (Nat.pow_le_pow_right (Nat.le_trans (by decide) hB)
+        (by dsimp only [eM, pktS1ListSizeExp]; omega))
+  let D₁ := D_W + dCe + 2
+  let eW1 := max eW eCe + 3
+  let S₁ := B ^ eW1 * S
+  have hS1 : 1 ≤ S₁ := Nat.mul_pos (pow_pos_of_ge2 hB eW1) hS
+  have h1m : B ^ eW * S ≤ B ^ max eW eCe * S := pow_mul_le_pow_mul hB (Nat.le_max_left _ _)
+  have h2m : B ^ eCe * S ≤ B ^ max eW eCe * S := pow_mul_le_pow_mul hB (Nat.le_max_right _ _)
+  have h8S : 8 * (B ^ max eW eCe * S) ≤ S₁ := mul_pow_le_add (pow3_ge_8 hB)
+  have hposM : 1 ≤ B ^ max eW eCe * S := Nat.mul_pos (pow_pos_of_ge2 hB _) hS
+  have hF_b : ∀ f ∈ F, f.depth ≤ D₁ ∧ f.size ≤ S₁ := by
+    intro f hf
+    dsimp only [F, pktIteList] at hf
+    obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hf
+    have ha := hF1 a (List.of_mem_zip hab).1
+    have hb := hF2 b (List.of_mem_zip hab).2
+    have hdp := depth_pktIte_le c a b
+    have hsz := size_pktIte_le c a b
+    exact ⟨by dsimp only; clear * - hdp hcD ha hb; omega,
+      by dsimp only; clear * - hsz hcS ha hb h1m h2m h8S hposM; omega⟩
+  have hEbase : PKTEnvBounded B₁ D₁ S₁ E :=
+    hE.mono hB1_ge (by clear * - hDD; omega)
+      (Nat.le_mul_of_pos_left S (pow_pos_of_ge2 hB eW1))
+  have mkFb : ∀ {Fs : List (PKTFormula N)},
+      (∀ f ∈ Fs, f.depth ≤ D_W ∧ f.size ≤ B ^ eW * S) →
+      ∀ f ∈ Fs, f.depth ≤ D₁ ∧ f.size ≤ S₁ := fun hFs f hf =>
+    let ⟨hd1, hs1⟩ := hFs f hf
+    ⟨by clear * - hd1; omega, by clear * - hs1 h1m h8S; omega⟩
+  have hE1 : PKTEnvBounded B₁ D₁ S₁ (updateEnv E Y F₁) :=
+    pktEnvBounded_update hEbase Y F₁ (by rw [hl1, ← hFlen]; exact hFL_le) (mkFb hF1)
+  have hE2 : PKTEnvBounded B₁ D₁ S₁ (updateEnv E Y F₂) :=
+    pktEnvBounded_update hEbase Y F₂ (by rw [hl2, ← hFlen]; exact hFL_le) (mkFb hF2)
+  have hEF : PKTEnvBounded B₁ D₁ S₁ (updateEnv E Y F) :=
+    pktEnvBounded_update hEbase Y F hFL_le hF_b
+  have hBigW : PKTFormula.size.sumSize Γ + 4 * c.size + 1 + 2 * (B₁ ^ ePhi * S₁) + 20 ≤ w := by
+    have hpow : B₁ ^ ePhi * S₁ = B ^ (eM * ePhi + eW1) * S := by
+      dsimp only [B₁, S₁]; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
+    have he5 : eW1 + 2 ≤ max eW eCe + 5 := by dsimp only [eW1]; omega
+    have heM5 : max eW eCe + 5 ≤ eM * (max eW eCe + 5) := Nat.le_mul_of_pos_left _ heM_pos
+    have heHerePhi : ePhi + (max eW eCe + 5) ≤ max eW eCe + eHere := by
+      have h0 : ePhi + 8 ≤ eHere := Nat.le_max_right _ _
+      clear * - h0; omega
+    have hMadd : eM * ePhi + eM * (max eW eCe + 5) = eM * (ePhi + (max eW eCe + 5)) :=
+      (Nat.mul_add _ _ _).symm
+    have hExp1 : eM * ePhi + eW1 + 2 ≤ eM * (max eW eCe + eHere) :=
+      Nat.le_trans (Nat.add_le_add_left (Nat.le_trans he5 heM5) _)
+        (hMadd ▸ Nat.mul_le_mul_left eM heHerePhi)
+    have hExpC : eCe + 3 ≤ eM * (max eW eCe + eHere) := by
+      have h0 : ePhi + 8 ≤ eHere := Nat.le_max_right _ _
+      have h1 : eCe + 3 ≤ 1 * (max eW eCe + eHere) := by clear * - h0; omega
+      exact Nat.le_trans h1 (Nat.mul_le_mul_right _ heM_pos)
+    have h4 : 4 ≤ B ^ 2 := Nat.pow_le_pow_left hB 2
+    have hA : 4 * (B₁ ^ ePhi * S₁) ≤ B ^ (eM * (max eW eCe + eHere)) * S :=
+      hpow ▸ Nat.le_trans (mul_pow_le_add h4) (pow_mul_le_pow_mul hB hExp1)
+    have hC : 8 * c.size ≤ B ^ (eM * (max eW eCe + eHere)) * S :=
+      Nat.le_trans (Nat.mul_le_mul (pow3_ge_8 hB) hcS)
+        (Nat.le_trans (mul_pow_le_add (Nat.le_refl (B ^ 3))) (pow_mul_le_pow_mul hB hExpC))
+    clear * - hw' hA hC; omega
+  have hstep_c : B₁ ^ ePhi * 16 ≤ B ^ (eM * eHere + 4) := by
+    have hpow : B₁ ^ ePhi = B ^ (eM * ePhi) := (Nat.pow_mul B eM ePhi).symm
+    rw [hpow, Nat.mul_comm]
+    refine Nat.le_trans (mul_pow_le_add_one (pow4_ge_16 hB)) ?_
+    exact Nat.pow_le_pow_right (Nat.le_trans (by decide) hB)
+      (Nat.add_le_add_right (Nat.mul_le_mul_left eM
+        (Nat.le_trans (Nat.le_add_right ePhi 8) (Nat.le_max_right eR _))) 4)
+  have hS1_le_big : S₁ ≤ B₁ ^ ePhi * S₁ :=
+    Nat.le_mul_of_pos_left S₁ (pow_pos_of_ge2 hB1 ePhi)
+  have hbit_T := pkt_s1_ite_bit Y true E c Γ F₁ F₂ D₁ S₁ dHere B₁ ePhi rfl
+    (hl1.trans hl2.symm) hcD hcS hF1 hF2 hF_b hEbase hd hdHere4 hS1_le_big hBigW h8S h1m
+  have hbit_F := pkt_s1_ite_bit Y false E c Γ F₁ F₂ D₁ S₁ dHere B₁ ePhi rfl
+    (hl1.trans hl2.symm) hcD hcS hF1 hF2 hF_b hEbase hd hdHere4 hS1_le_big hBigW h8S h1m
+  dsimp only [cond] at hbit_T hbit_F
+  have hPhiD : D₁ + dPhi ≤ d := by
+    have h0 : dPhi + 4 ≤ dHere := Nat.le_max_right _ _
+    clear * - hd h0; omega
+  have hcongrT := (hPhi N B₁ D₁ S₁ 16 d w hB1 hS1 (by decide) ρ
+    (updateEnv E Y F₁) (updateEnv E Y F) (c :: Γ)
+    (fun x => Nat.le_trans (hρ x) hB1_ge) hE1 hEF
+    (fun U => by by_cases hUY : U = Y <;> simp [updateEnv, hUY, hl1, hFlen])
+    hbit_T
+    (by dsimp only [PKTFormula.depth.maxDepth]
+        have hΓd : PKTFormula.depth.maxDepth Γ ≤ d := by clear * - hd; omega
+        clear * - hPhiD hcD hd hdHere4 hΓd; omega)
+    (by dsimp only [PKTFormula.size.sumSize]; clear * - hBigW; omega)).1
+  have hcongrF := (hPhi N B₁ D₁ S₁ 16 d w hB1 hS1 (by decide) ρ
+    (updateEnv E Y F₂) (updateEnv E Y F) (.neg c :: Γ)
+    (fun x => Nat.le_trans (hρ x) hB1_ge) hE2 hEF
+    (fun U => by by_cases hUY : U = Y <;> simp [updateEnv, hUY, hl2, hFlen])
+    hbit_F
+    (by dsimp only [PKTFormula.depth.maxDepth, PKTFormula.depth]
+        have hΓd : PKTFormula.depth.maxDepth Γ ≤ d := by clear * - hd; omega
+        clear * - hPhiD hcD hd hdHere4 hΓd; omega)
+    (by dsimp only [PKTFormula.size.sumSize, PKTFormula.size]; clear * - hBigW; omega)).1
+  refine ⟨fun p hp => ?_, fun p hp => ?_⟩
+  · dsimp only [pktTranslateS1List, PKTWitList.ite] at hp
+    rcases List.mem_cons.mp hp with rfl | hrest
+    · exact hcongrT.steps_le hstep_c
+    · exact (hr1 p hrest).steps_le hstep_r
+  · dsimp only [pktTranslateS1List, PKTWitList.ite] at hp
+    rcases List.mem_cons.mp hp with rfl | hrest
+    · exact hcongrF.steps_le hstep_c
+    · exact (hr2 p hrest).steps_le hstep_r
+
 /-- Pointwise congruence rewriting `pktTranslateS1List ρ E Δ W₁` (under `c :: Γ`) and
 `pktTranslateS1List ρ E Δ W₂` (under `.neg c :: Γ`) into `pktTranslateS1List ρ E Δ (ite c Δ W₁ W₂)`. -/
 private theorem pkt_s1_ite_congr (Δ : List SigmaB1Form) :
@@ -1643,12 +2021,9 @@ private theorem pkt_s1_ite_congr (Δ : List SigmaB1Form) :
       2 ≤ B → 1 ≤ S → D ≤ D_W →
       ∀ (ρ : Nat → Nat) (E : Nat → List (PKTFormula N))
         (c : PKTFormula N) (Γ : List (PKTFormula N)) (W₁ W₂ : PKTWitList N Δ),
-        (∀ x, ρ x ≤ B) →
-        PKTEnvBounded B D S E →
-        c.depth ≤ D_W + dCe →
-        c.size ≤ B ^ eCe * S →
-        PKTWitOk B D_W eW S ρ E Δ W₁ →
-        PKTWitOk B D_W eW S ρ E Δ W₂ →
+        (∀ x, ρ x ≤ B) → PKTEnvBounded B D S E →
+        c.depth ≤ D_W + dCe → c.size ≤ B ^ eCe * S →
+        PKTWitOk B D_W eW S ρ E Δ W₁ → PKTWitOk B D_W eW S ρ E Δ W₂ →
         max (PKTFormula.depth.maxDepth Γ) (D_W + dCe + dC) ≤ d →
         PKTFormula.size.sumSize Γ + B ^ (max 1 (pktS1ListSizeExp Δ) * (max eW eCe + eC)) * S + 32 ≤ w →
         (∀ p ∈ (pktTranslateS1List ρ E Δ W₁).zip
@@ -1667,463 +2042,9 @@ private theorem pkt_s1_ite_congr (Δ : List SigmaB1Form) :
   | cons δ Δ ih =>
       obtain ⟨dR, eR, hR⟩ := ih
       cases δ with
-      | s0 φ =>
-          refine ⟨max dR (φ.qdepth + 2), max eR (pktSizeExp φ + 4),
-            fun N B D D_W eW dCe eCe S d w hB hS hDD ρ E c Γ W₁ W₂
-              hρ hE hcD hcS hW1 hW2 hd hw => ?_⟩
-          let eM := max 1 (pktS1ListSizeExp (.s0 φ :: Δ))
-          let eT := max 1 (pktS1ListSizeExp Δ)
-          have hw' : PKTFormula.size.sumSize Γ +
-              B ^ (eM * (max eW eCe + max eR (pktSizeExp φ + 4))) * S + 32 ≤ w := hw
-          have heTM : eT ≤ eM := by dsimp only [eT, eM, pktS1ListSizeExp]; omega
-          have h1d : max (PKTFormula.depth.maxDepth Γ) (D_W + dCe + dR) ≤ d := by omega
-          have h1w : PKTFormula.size.sumSize Γ +
-              B ^ (eT * (max eW eCe + eR)) * S + 32 ≤ w := by
-            have hle : eT * (max eW eCe + eR) ≤
-                eM * (max eW eCe + max eR (pktSizeExp φ + 4)) :=
-              Nat.mul_le_mul heTM (by omega)
-            have hpow := Nat.mul_le_mul_right S (Nat.pow_le_pow_right (n := B) (by omega) hle)
-            omega
-          obtain ⟨hr1, hr2⟩ := hR N B D D_W eW dCe eCe S d w hB hS hDD ρ E c Γ W₁ W₂
-            hρ hE hcD hcS hW1 hW2 h1d h1w
-          have hstep_le : B ^ (eT * eR + 4) ≤ B ^ (eM * max eR (pktSizeExp φ + 4) + 4) :=
-            Nat.pow_le_pow_right (by omega) (by
-              have := Nat.mul_le_mul heTM (Nat.le_max_left eR (pktSizeExp φ + 4)); omega)
-          have hφ_dp : (pktTranslate ρ E φ).depth ≤ d := by
-            have := depth_pktTranslate_le hE φ ρ; omega
-          have hφ_sz : (pktTranslate ρ E φ).size ≤ B ^ (eM * (max eW eCe + max eR (pktSizeExp φ + 4))) * S := by
-            have h1 := size_pktTranslate_le φ B D S hB hS ρ E hρ hE
-            have hle : pktSizeExp φ ≤ eM * (max eW eCe + max eR (pktSizeExp φ + 4)) := by
-              have h1e : pktSizeExp φ ≤ max eW eCe + max eR (pktSizeExp φ + 4) := by omega
-              have h2e : max eW eCe + max eR (pktSizeExp φ + 4) ≤
-                  eM * (max eW eCe + max eR (pktSizeExp φ + 4)) :=
-                Nat.le_mul_of_pos_left _ (by dsimp only [eM]; omega)
-              omega
-            exact Nat.le_trans h1 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) hle))
-          have hc_sz' : c.size ≤ B ^ (eM * (max eW eCe + max eR (pktSizeExp φ + 4))) * S := by
-            have hle : eCe ≤ eM * (max eW eCe + max eR (pktSizeExp φ + 4)) := by
-              have h1e : eCe ≤ max eW eCe + max eR (pktSizeExp φ + 4) := by omega
-              have h2e : max eW eCe + max eR (pktSizeExp φ + 4) ≤
-                  eM * (max eW eCe + max eR (pktSizeExp φ + 4)) :=
-                Nat.le_mul_of_pos_left _ (by dsimp only [eM]; omega)
-              omega
-            exact Nat.le_trans hcS (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) hle))
-          have hposB : 1 ≤ B ^ (eM * (max eW eCe + max eR (pktSizeExp φ + 4))) * S :=
-            Nat.mul_pos (Nat.pow_pos (by omega)) hS
-          --Wait: `2 * φ.size + c.size` needs `3 * B^(...)` -> handle directly with `PKTDerives.axRaw` + `struct`!
-          have hax_sz_le : 2 * (pktTranslate ρ E φ).size + c.size + 4 ≤
-              B ^ (eM * (max eW eCe + max eR (pktSizeExp φ + 4))) * S + 32 := by
-            -- Note `pktSizeExp φ + 3 ≤ max eR (pktSizeExp φ + 4)` and `1 ≤ eM`!
-            have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
-            have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-            have hφ3 : 2 * (pktTranslate ρ E φ).size ≤
-                B ^ (pktSizeExp φ + 1) * S := by
-              have h1 := size_pktTranslate_le φ B D S hB hS ρ E hρ hE
-              calc 2 * (pktTranslate ρ E φ).size ≤ B * (B ^ pktSizeExp φ * S) :=
-                    Nat.mul_le_mul hB h1
-                _ = B ^ (pktSizeExp φ + 1) * S := by
-                    rw [← Nat.mul_assoc, Nat.mul_comm B, ← Nat.pow_succ]
-            have hle1 : pktSizeExp φ + 2 ≤ eM * (max eW eCe + max eR (pktSizeExp φ + 4)) := by
-              have h1e : pktSizeExp φ + 2 ≤ max eW eCe + max eR (pktSizeExp φ + 4) := by omega
-              exact Nat.le_trans h1e (Nat.le_mul_of_pos_left _ (by dsimp only [eM]; omega))
-            have hle2 : eCe + 1 ≤ eM * (max eW eCe + max eR (pktSizeExp φ + 4)) := by
-              have h1e : eCe + 1 ≤ max eW eCe + max eR (pktSizeExp φ + 4) := by omega
-              exact Nat.le_trans h1e (Nat.le_mul_of_pos_left _ (by dsimp only [eM]; omega))
-            have hsum : B ^ (pktSizeExp φ + 1) * S + B ^ eCe * S ≤
-                B ^ (eM * (max eW eCe + max eR (pktSizeExp φ + 4))) * S := by
-              have ha : 2 * (B ^ (pktSizeExp φ + 1) * S) ≤
-                  B ^ (pktSizeExp φ + 2) * S := by
-                calc 2 * (B ^ (pktSizeExp φ + 1) * S) ≤ B * (B ^ (pktSizeExp φ + 1) * S) :=
-                      Nat.mul_le_mul_right _ hB
-                  _ = B ^ (pktSizeExp φ + 2) * S := by
-                      rw [← Nat.mul_assoc, Nat.mul_comm B, ← Nat.pow_succ]
-              have hb : 2 * (B ^ eCe * S) ≤ B ^ (eCe + 1) * S := by
-                calc 2 * (B ^ eCe * S) ≤ B * (B ^ eCe * S) := Nat.mul_le_mul_right _ hB
-                  _ = B ^ (eCe + 1) * S := by rw [← Nat.mul_assoc, Nat.mul_comm B, ← Nat.pow_succ]
-              have ha' := Nat.le_trans ha (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) hle1))
-              have hb' := Nat.le_trans hb (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) hle2))
-              omega
-            omega
-          have hax : PKTDerives ([] : CNF N) [] d w
-              ⟨[pktTranslate ρ E φ], [pktTranslate ρ E φ]⟩ 1 :=
-            PKTDerives.axRaw _ hφ_dp (by omega)
-          have h16 : 16 ≤ B ^ (eM * max eR (pktSizeExp φ + 4) + 4) :=
-            Nat.le_trans (pow4_ge_16 hB) (Nat.pow_le_pow_right (by omega) (by omega))
-          constructor
-          · intro p hp
-            dsimp only [pktTranslateS1List, PKTWitList.ite] at hp
-            rcases List.mem_cons.mp hp with rfl | hrest
-            · exact (PKTDerives.struct hax
-                (fun _ hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-                (fun _ hx => hx) (by dsimp only; vpkt_depth)
-                (by dsimp only; vpkt_size)).steps_le (by dsimp only [eM] at h16; omega)
-            · exact (hr1 p hrest).steps_le hstep_le
-          · intro p hp
-            dsimp only [pktTranslateS1List, PKTWitList.ite] at hp
-            rcases List.mem_cons.mp hp with rfl | hrest
-            · exact (PKTDerives.struct hax
-                (fun _ hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-                (fun _ hx => hx) (by dsimp only; vpkt_depth)
-                (by dsimp only; vpkt_size)).steps_le (by dsimp only [eM] at h16; omega)
-            · exact (hr2 p hrest).steps_le hstep_le
-      | bExStr Y t φ =>
-          obtain ⟨dPhi, ePhi, hPhi⟩ := pkt_env_congr φ
-          let dHere := max dR (dPhi + 4)
-          let eHere := max eR (ePhi + 8)
-          refine ⟨dHere, eHere,
-            fun N B D D_W eW dCe eCe S d w hB hS hDD ρ E c Γ W₁ W₂
-              hρ hE hcD hcS hW1 hW2 hd hw => ?_⟩
-          rcases W₁ with ⟨F₁, W₁'⟩
-          rcases W₂ with ⟨F₂, W₂'⟩
-          rcases hW1 with ⟨hl1, hF1, hrW1⟩
-          rcases hW2 with ⟨hl2, hF2, hrW2⟩
-          let eM := max 1 (pktS1ListSizeExp (.bExStr Y t φ :: Δ))
-          let eT := max 1 (pktS1ListSizeExp Δ)
-          have hw' : PKTFormula.size.sumSize Γ + B ^ (eM * (max eW eCe + eHere)) * S + 32 ≤ w := hw
-          have heTM : eT ≤ eM := by dsimp only [eT, eM, pktS1ListSizeExp]; omega
-          have h1d : max (PKTFormula.depth.maxDepth Γ) (D_W + dCe + dR) ≤ d := by
-            dsimp only [dHere] at hd; omega
-          have h1w : PKTFormula.size.sumSize Γ +
-              B ^ (eT * (max eW eCe + eR)) * S + 32 ≤ w := by
-            have hle : eT * (max eW eCe + eR) ≤ eM * (max eW eCe + eHere) :=
-              Nat.mul_le_mul heTM (by dsimp only [eHere]; omega)
-            have hpow := Nat.mul_le_mul_right S (Nat.pow_le_pow_right (n := B) (by omega) hle)
-            omega
-          obtain ⟨hr1, hr2⟩ := hR N B D D_W eW dCe eCe S d w hB hS hDD ρ E c Γ W₁' W₂'
-            hρ hE hcD hcS hrW1 hrW2 h1d h1w
-          have hstep_r : B ^ (eT * eR + 4) ≤ B ^ (eM * eHere + 4) :=
-            Nat.pow_le_pow_right (by omega) (by
-              have := Nat.mul_le_mul heTM (Nat.le_max_left eR (ePhi + 8)); dsimp only [eHere]; omega)
-          -- Apply `pkt_env_congr φ` to `E[Y ↦ F₁]` / `E[Y ↦ F₂]` vs `E[Y ↦ pktIteList c F₁ F₂]`!
-          let F := pktIteList c F₁ F₂
-          have hFlen : F.length = t.evalLen ρ (fun U => (E U).length) := by
-            dsimp only [F, pktIteList]; rw [List.length_map, List.length_zip, hl1, hl2, Nat.min_self]
-          let B₁ := B ^ eM
-          have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eM]; omega) B
-          have hB1 : 2 ≤ B₁ := Nat.le_trans hB hB1_ge
-          have hFL_le : F.length ≤ B₁ := by
-            rw [hFlen]
-            exact Nat.le_trans (NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 t)
-              (Nat.pow_le_pow_right (by omega) (by dsimp only [eM, pktS1ListSizeExp]; omega))
-          let D₁ := D_W + dCe + 2
-          let eW1 := max eW eCe + 3
-          let S₁ := B ^ eW1 * S
-          have hS1 : 1 ≤ S₁ := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-          have hF_b : ∀ f ∈ F, f.depth ≤ D₁ ∧ f.size ≤ S₁ := by
-            intro f hf
-            dsimp only [F, pktIteList] at hf
-            obtain ⟨⟨a, b⟩, hab, rfl⟩ := List.mem_map.mp hf
-            have ⟨ha1, ha2⟩ := hF1 a (List.of_mem_zip hab).1
-            have ⟨hb1, hb2⟩ := hF2 b (List.of_mem_zip hab).2
-            have hdp := depth_pktIte_le c a b
-            have hsz := size_pktIte_le c a b
-            have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-            have h1m : B ^ eW * S ≤ B ^ max eW eCe * S :=
-              Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _))
-            have h2m : B ^ eCe * S ≤ B ^ max eW eCe * S :=
-              Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (Nat.le_max_right _ _))
-            have hpos : 1 ≤ B ^ max eW eCe * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-            have hfin : 8 * (B ^ max eW eCe * S) ≤ S₁ := by
-              calc 8 * (B ^ max eW eCe * S) ≤ B ^ 3 * (B ^ max eW eCe * S) := Nat.mul_le_mul_right _ h8
-                _ = S₁ := by dsimp only [S₁, eW1]; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-            dsimp only; exact ⟨by dsimp only [D₁]; omega, by omega⟩
-          have hEbase : PKTEnvBounded B₁ D₁ S₁ E :=
-            hE.mono hB1_ge (by dsimp only [D₁]; omega)
-              (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))
-          have hF1_b : ∀ f ∈ F₁, f.depth ≤ D₁ ∧ f.size ≤ S₁ := fun f hf =>
-            let ⟨hd1, hs1⟩ := hF1 f hf
-            ⟨by dsimp only [D₁]; omega,
-             Nat.le_trans hs1 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
-               (by dsimp only [eW1]; omega)))⟩
-          have hF2_b : ∀ f ∈ F₂, f.depth ≤ D₁ ∧ f.size ≤ S₁ := fun f hf =>
-            let ⟨hd2, hs2⟩ := hF2 f hf
-            ⟨by dsimp only [D₁]; omega,
-             Nat.le_trans hs2 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega)
-               (by dsimp only [eW1]; omega)))⟩
-          have hE1 : PKTEnvBounded B₁ D₁ S₁ (updateEnv E Y F₁) :=
-            pktEnvBounded_update hEbase Y F₁ (by rw [hl1, ← hFlen]; exact hFL_le) hF1_b
-          have hE2 : PKTEnvBounded B₁ D₁ S₁ (updateEnv E Y F₂) :=
-            pktEnvBounded_update hEbase Y F₂ (by rw [hl2, ← hFlen]; exact hFL_le) hF2_b
-          have hEF : PKTEnvBounded B₁ D₁ S₁ (updateEnv E Y F) :=
-            pktEnvBounded_update hEbase Y F hFL_le hF_b
-          have hBigW : PKTFormula.size.sumSize Γ + 4 * c.size + 1 + 2 * (B₁ ^ ePhi * S₁) + 20 ≤ w := by
-            have hpow : B₁ ^ ePhi * S₁ = B ^ (eM * ePhi + eW1) * S := by
-              dsimp only [B₁, S₁]; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
-            have hExp1 : eM * ePhi + eW1 + 2 ≤ eM * (max eW eCe + eHere) := by
-              have h1e : eW1 + 2 ≤ eM * (max eW eCe + 5) :=
-                Nat.le_trans (by dsimp only [eW1]; omega)
-                  (Nat.le_mul_of_pos_left _ (by dsimp only [eM]; omega))
-              have h2e : eM * ePhi + eM * (max eW eCe + 5) = eM * (ePhi + max eW eCe + 5) := by
-                rw [← Nat.mul_add]; congr 1
-              have h3e : eM * (ePhi + max eW eCe + 5) ≤ eM * (max eW eCe + eHere) :=
-                Nat.mul_le_mul_left eM (by dsimp only [eHere]; omega)
-              omega
-            have hExpC : eCe + 3 ≤ eM * (max eW eCe + eHere) :=
-              Nat.le_trans (by dsimp only [eHere]; omega)
-                (Nat.le_mul_of_pos_left _ (by dsimp only [eM]; omega))
-            have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
-            have hA : 4 * (B₁ ^ ePhi * S₁) ≤ B ^ (eM * (max eW eCe + eHere)) * S := by
-              rw [hpow]
-              calc 4 * (B ^ (eM * ePhi + eW1) * S) ≤ B ^ 2 * (B ^ (eM * ePhi + eW1) * S) :=
-                    Nat.mul_le_mul_right _ h4
-                _ = B ^ (eM * ePhi + eW1 + 2) * S := by
-                    rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 2), ← Nat.pow_add]
-                _ ≤ B ^ (eM * (max eW eCe + eHere)) * S :=
-                    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) hExp1)
-            have hC : 8 * c.size ≤ B ^ (eM * (max eW eCe + eHere)) * S := by
-              calc 8 * c.size ≤ B ^ 3 * (B ^ eCe * S) := Nat.mul_le_mul (pow3_ge_8 hB) hcS
-                _ = B ^ (eCe + 3) * S := by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-                _ ≤ B ^ (eM * (max eW eCe + eHere)) * S :=
-                    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) hExpC)
-            omega
-          have hstep_c : B₁ ^ ePhi * 16 ≤ B ^ (eM * eHere + 4) := by
-            have h16 : 16 ≤ B ^ 4 := pow4_ge_16 hB
-            have hpow : B₁ ^ ePhi = B ^ (eM * ePhi) := (Nat.pow_mul B eM ePhi).symm
-            rw [hpow]
-            calc B ^ (eM * ePhi) * 16 ≤ B ^ (eM * ePhi) * B ^ 4 := Nat.mul_le_mul_left _ h16
-              _ = B ^ (eM * ePhi + 4) := (Nat.pow_add B _ 4).symm
-              _ ≤ B ^ (eM * eHere + 4) := Nat.pow_le_pow_right (by omega) (by
-                  have := Nat.mul_le_mul_left eM (show ePhi ≤ eHere by dsimp only [eHere]; omega)
-                  omega)
-          have hS1_pos : 1 ≤ S₁ := hS1
-          have hB1Phi : 1 ≤ B₁ ^ ePhi := Nat.pow_pos (by omega)
-          have hS1_le_big : S₁ ≤ B₁ ^ ePhi * S₁ := Nat.le_mul_of_pos_left S₁ hB1Phi
-          -- Pointwise bit equivalences under `c :: Γ` and `.neg c :: Γ`
-          have hbit_T : ∀ U k, k < (updateEnv E Y F₁ U).length →
-              PKTDerives ([] : CNF N) [] d w
-                ⟨(updateEnv E Y F₁ U).getD k (.const false) :: c :: Γ,
-                 [(updateEnv E Y F U).getD k (.const false)]⟩ 16 ∧
-              PKTDerives ([] : CNF N) [] d w
-                ⟨(updateEnv E Y F U).getD k (.const false) :: c :: Γ,
-                 [(updateEnv E Y F₁ U).getD k (.const false)]⟩ 16 := fun U k hk => by
-            by_cases hUY : U = Y
-            · subst hUY; simp only [updateEnv_same] at hk ⊢
-              have hgetF : F.getD k (.const false) =
-                  pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false)) :=
-                pktIteList_getD c F₁ F₂ (hl1.trans hl2.symm) k hk
-              rw [hgetF]
-              have ⟨ha1, ha2⟩ := hF1_b (F₁.getD k (.const false)) (by
-                rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-                exact List.getElem_mem hk)
-              have ⟨hb1, hb2⟩ := hF2_b (F₂.getD k (.const false)) (by
-                have hk2 : k < F₂.length := by omega
-                rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk2, Option.getD_some]
-                exact List.getElem_mem hk2)
-              have hIte_b := hF_b (F.getD k (.const false)) (by
-                have hkF : k < F.length := by omega
-                rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hkF, Option.getD_some]
-                exact List.getElem_mem hkF)
-              have hIte_dp : (pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false))).depth ≤ D₁ := by
-                rw [← hgetF]; exact hIte_b.1
-              have hIte_sz : (pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false))).size ≤ S₁ := by
-                rw [← hgetF]; exact hIte_b.2
-              have hIteW : 4 * c.size + 4 * (F₁.getD k (.const false)).size +
-                  4 * (F₂.getD k (.const false)).size + 20 ≤ w := by
-                have ha0 := (hF1 (F₁.getD k (.const false)) (by
-                  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-                  exact List.getElem_mem hk)).2
-                have hb0 := (hF2 (F₂.getD k (.const false)) (by
-                  have hk2 : k < F₂.length := by omega
-                  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk2, Option.getD_some]
-                  exact List.getElem_mem hk2)).2
-                have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-                have h1m : B ^ eW * S ≤ B ^ max eW eCe * S :=
-                  Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _))
-                have h8S : 8 * (B ^ max eW eCe * S) ≤ S₁ := by
-                  calc 8 * (B ^ max eW eCe * S) ≤ B ^ 3 * (B ^ max eW eCe * S) := Nat.mul_le_mul_right _ h8
-                    _ = S₁ := by dsimp only [S₁, eW1]; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-                omega
-              have hd_ite : max c.depth (max (F₁.getD k (.const false)).depth
-                  (F₂.getD k (.const false)).depth) + 2 ≤ d := by
-                have ha0 := (hF1 (F₁.getD k (.const false)) (by
-                  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-                  exact List.getElem_mem hk)).1
-                have hb0 := (hF2 (F₂.getD k (.const false)) (by
-                  have hk2 : k < F₂.length := by omega
-                  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk2, Option.getD_some]
-                  exact List.getElem_mem hk2)).1
-                dsimp only [dHere] at hd; omega
-              have hintro := pkt_ite_true_intro (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
-                c (F₁.getD k (.const false)) (F₂.getD k (.const false)) hd_ite hIteW
-              have helim := pkt_ite_true_elim (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
-                c (F₁.getD k (.const false)) (F₂.getD k (.const false)) hd_ite hIteW
-              have hd_s1 : (⟨F₁.getD k (.const false) :: c :: Γ,
-                  [pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false))]⟩ : PKTSequent N).depth ≤ d := by
-                dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, D₁, dHere] at hd hIte_dp ha1 ⊢
-                clear * - hd hIte_dp ha1 hcD; omega
-              have hs_s1 : (⟨F₁.getD k (.const false) :: c :: Γ,
-                  [pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false))]⟩ : PKTSequent N).size ≤ w := by
-                dsimp only [PKTSequent.size, PKTFormula.size.sumSize]
-                clear * - ha2 hIte_sz hS1_le_big hBigW; omega
-              have hd_s2 : (⟨pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false)) :: c :: Γ,
-                  [F₁.getD k (.const false)]⟩ : PKTSequent N).depth ≤ d := by
-                dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, D₁, dHere] at hd hIte_dp ha1 ⊢
-                clear * - hd hIte_dp ha1 hcD; omega
-              have hs_s2 : (⟨pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false)) :: c :: Γ,
-                  [F₁.getD k (.const false)]⟩ : PKTSequent N).size ≤ w := by
-                dsimp only [PKTSequent.size, PKTFormula.size.sumSize]
-                clear * - ha2 hIte_sz hS1_le_big hBigW; omega
-              refine ⟨(PKTDerives.struct hintro
-                (fun x hx => by
-                  rcases List.mem_cons.mp hx with rfl | hx'
-                  · exact List.mem_cons_of_mem _ List.mem_cons_self
-                  · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
-                (fun _ hx => hx) hd_s1 hs_s1).steps_le (by omega),
-                (PKTDerives.struct helim
-                (fun x hx => by
-                  rcases List.mem_cons.mp hx with rfl | hx'
-                  · exact List.mem_cons_of_mem _ List.mem_cons_self
-                  · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
-                (fun _ hx => hx) hd_s2 hs_s2).steps_le (by omega)⟩
-            · simp only [updateEnv_ne _ _ hUY] at hk ⊢
-              have ⟨hb1, hb2⟩ := hEbase.2 U ((E U).getD k (.const false)) (by
-                rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-                exact List.getElem_mem hk)
-              have hax := PKTDerives.axRaw ((E U).getD k (.const false))
-                (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
-                (by dsimp only [D₁, dHere] at hd hb1 ⊢; clear * - hd hb1; omega)
-                (by clear * - hb2 hS1_le_big hBigW; omega)
-              have hst : PKTDerives ([] : CNF N) [] d w
-                  ⟨(E U).getD k (.const false) :: c :: Γ, [(E U).getD k (.const false)]⟩ 16 :=
-                (PKTDerives.struct hax
-                  (fun _ hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-                  (fun _ hx => hx)
-                  (by dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, D₁, dHere] at hd hb1 ⊢
-                      clear * - hd hb1 hcD; omega)
-                  (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]
-                      clear * - hb2 hS1_le_big hBigW; omega)).steps_le (by omega)
-              exact ⟨hst, hst⟩
-          have hbit_F : ∀ U k, k < (updateEnv E Y F₂ U).length →
-              PKTDerives ([] : CNF N) [] d w
-                ⟨(updateEnv E Y F₂ U).getD k (.const false) :: .neg c :: Γ,
-                 [(updateEnv E Y F U).getD k (.const false)]⟩ 16 ∧
-              PKTDerives ([] : CNF N) [] d w
-                ⟨(updateEnv E Y F U).getD k (.const false) :: .neg c :: Γ,
-                 [(updateEnv E Y F₂ U).getD k (.const false)]⟩ 16 := fun U k hk => by
-            by_cases hUY : U = Y
-            · subst hUY; simp only [updateEnv_same] at hk ⊢
-              have hk1 : k < F₁.length := by omega
-              have hgetF : F.getD k (.const false) =
-                  pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false)) :=
-                pktIteList_getD c F₁ F₂ (hl1.trans hl2.symm) k hk1
-              rw [hgetF]
-              have ⟨ha1, ha2⟩ := hF1_b (F₁.getD k (.const false)) (by
-                rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk1, Option.getD_some]
-                exact List.getElem_mem hk1)
-              have ⟨hb1, hb2⟩ := hF2_b (F₂.getD k (.const false)) (by
-                rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-                exact List.getElem_mem hk)
-              have hIte_b := hF_b (F.getD k (.const false)) (by
-                have hkF : k < F.length := by omega
-                rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hkF, Option.getD_some]
-                exact List.getElem_mem hkF)
-              have hIte_dp : (pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false))).depth ≤ D₁ := by
-                rw [← hgetF]; exact hIte_b.1
-              have hIte_sz : (pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false))).size ≤ S₁ := by
-                rw [← hgetF]; exact hIte_b.2
-              have hIteW : 4 * c.size + 4 * (F₁.getD k (.const false)).size +
-                  4 * (F₂.getD k (.const false)).size + 20 ≤ w := by
-                have ha0 := (hF1 (F₁.getD k (.const false)) (by
-                  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk1, Option.getD_some]
-                  exact List.getElem_mem hk1)).2
-                have hb0 := (hF2 (F₂.getD k (.const false)) (by
-                  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-                  exact List.getElem_mem hk)).2
-                have h8 : 8 ≤ B ^ 3 := pow3_ge_8 hB
-                have h1m : B ^ eW * S ≤ B ^ max eW eCe * S :=
-                  Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _))
-                have h8S : 8 * (B ^ max eW eCe * S) ≤ S₁ := by
-                  calc 8 * (B ^ max eW eCe * S) ≤ B ^ 3 * (B ^ max eW eCe * S) := Nat.mul_le_mul_right _ h8
-                    _ = S₁ := by dsimp only [S₁, eW1]; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-                omega
-              have hd_ite : max c.depth (max (F₁.getD k (.const false)).depth
-                  (F₂.getD k (.const false)).depth) + 2 ≤ d := by
-                have ha0 := (hF1 (F₁.getD k (.const false)) (by
-                  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk1, Option.getD_some]
-                  exact List.getElem_mem hk1)).1
-                have hb0 := (hF2 (F₂.getD k (.const false)) (by
-                  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-                  exact List.getElem_mem hk)).1
-                dsimp only [dHere] at hd; omega
-              have hintro := pkt_ite_false_intro (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
-                c (F₁.getD k (.const false)) (F₂.getD k (.const false)) hd_ite hIteW
-              have helim := pkt_ite_false_elim (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
-                c (F₁.getD k (.const false)) (F₂.getD k (.const false)) hd_ite hIteW
-              have hd_s1 : (⟨F₂.getD k (.const false) :: .neg c :: Γ,
-                  [pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false))]⟩ : PKTSequent N).depth ≤ d := by
-                dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth,
-                  D₁, dHere] at hd hIte_dp hb1 ⊢
-                clear * - hd hIte_dp hb1 hcD; omega
-              have hs_s1 : (⟨F₂.getD k (.const false) :: .neg c :: Γ,
-                  [pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false))]⟩ : PKTSequent N).size ≤ w := by
-                dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]
-                clear * - hb2 hIte_sz hS1_le_big hBigW; omega
-              have hd_s2 : (⟨pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false)) :: .neg c :: Γ,
-                  [F₂.getD k (.const false)]⟩ : PKTSequent N).depth ≤ d := by
-                dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth,
-                  D₁, dHere] at hd hIte_dp hb1 ⊢
-                clear * - hd hIte_dp hb1 hcD; omega
-              have hs_s2 : (⟨pktIte c (F₁.getD k (.const false)) (F₂.getD k (.const false)) :: .neg c :: Γ,
-                  [F₂.getD k (.const false)]⟩ : PKTSequent N).size ≤ w := by
-                dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]
-                clear * - hb2 hIte_sz hS1_le_big hBigW; omega
-              refine ⟨(PKTDerives.struct hintro
-                (fun x hx => by
-                  rcases List.mem_cons.mp hx with rfl | hx'
-                  · exact List.mem_cons_of_mem _ List.mem_cons_self
-                  · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
-                (fun _ hx => hx) hd_s1 hs_s1).steps_le (by omega),
-                (PKTDerives.struct helim
-                (fun x hx => by
-                  rcases List.mem_cons.mp hx with rfl | hx'
-                  · exact List.mem_cons_of_mem _ List.mem_cons_self
-                  · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
-                (fun _ hx => hx) hd_s2 hs_s2).steps_le (by omega)⟩
-            · simp only [updateEnv_ne _ _ hUY] at hk ⊢
-              have ⟨hb1, hb2⟩ := hEbase.2 U ((E U).getD k (.const false)) (by
-                rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk, Option.getD_some]
-                exact List.getElem_mem hk)
-              have hax := PKTDerives.axRaw ((E U).getD k (.const false))
-                (cnf := ([] : CNF N)) (avail := []) (d := d) (w := w)
-                (by dsimp only [D₁, dHere] at hd hb1 ⊢; clear * - hd hb1; omega)
-                (by clear * - hb2 hS1_le_big hBigW; omega)
-              have hst : PKTDerives ([] : CNF N) [] d w
-                  ⟨(E U).getD k (.const false) :: .neg c :: Γ, [(E U).getD k (.const false)]⟩ 16 :=
-                (PKTDerives.struct hax
-                  (fun _ hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-                  (fun _ hx => hx)
-                  (by dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, D₁, dHere] at hd hb1 ⊢
-                      clear * - hd hb1 hcD; omega)
-                  (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]
-                      clear * - hb2 hS1_le_big hBigW; omega)).steps_le (by omega)
-              exact ⟨hst, hst⟩
-          have hcongrT := (hPhi N B₁ D₁ S₁ 16 d w hB1 hS1 (by decide) ρ
-            (updateEnv E Y F₁) (updateEnv E Y F) (c :: Γ)
-            (fun x => Nat.le_trans (hρ x) hB1_ge) hE1 hEF
-            (fun U => by by_cases hUY : U = Y <;> simp [updateEnv, hUY, hl1, hFlen])
-            hbit_T
-            (by dsimp only [D₁, dHere, PKTFormula.depth.maxDepth] at hd ⊢; omega)
-            (by dsimp only [PKTFormula.size.sumSize]; omega)).1
-          have hcongrF := (hPhi N B₁ D₁ S₁ 16 d w hB1 hS1 (by decide) ρ
-            (updateEnv E Y F₂) (updateEnv E Y F) (.neg c :: Γ)
-            (fun x => Nat.le_trans (hρ x) hB1_ge) hE2 hEF
-            (fun U => by by_cases hUY : U = Y <;> simp [updateEnv, hUY, hl2, hFlen])
-            hbit_F
-            (by dsimp only [D₁, dHere, PKTFormula.depth.maxDepth, PKTFormula.depth] at hd ⊢; omega)
-            (by dsimp only [PKTFormula.size.sumSize, PKTFormula.size]; omega)).1
-          constructor
-          · intro p hp
-            dsimp only [pktTranslateS1List, PKTWitList.ite] at hp
-            rcases List.mem_cons.mp hp with rfl | hrest
-            · exact hcongrT.steps_le hstep_c
-            · exact (hr1 p hrest).steps_le hstep_r
-          · intro p hp
-            dsimp only [pktTranslateS1List, PKTWitList.ite] at hp
-            rcases List.mem_cons.mp hp with rfl | hrest
-            · exact hcongrF.steps_le hstep_c
-            · exact (hr2 p hrest).steps_le hstep_r
+      | s0 φ => exact pkt_s1_ite_congr_s0 φ Δ dR eR hR
+      | bExStr Y t φ => exact pkt_s1_ite_congr_bExStr Y t φ Δ dR eR hR
 
-set_option maxHeartbeats 400000 in
 private theorem pkt_combine_cut_ite (Γ : List SigmaB0Form) (Δ : List SigmaB1Form)
     (dW₁ eW₁ dP₁ eP₁ eK₁ dW₂ eW₂ dP₂ eP₂ eK₂ dC eC : Nat) :
     ∃ (dW eW dP eP eK : Nat), ∀ (N B D S : Nat), 2 ≤ B → 1 ≤ S →
@@ -2157,14 +2078,20 @@ private theorem pkt_combine_cut_ite (Γ : List SigmaB0Form) (Δ : List SigmaB1Fo
   let eK := kM + Δ.length + 6
   refine ⟨dW, eW, dP, eP, eK,
     fun N B D S hB hS ρ E c W₁ W₂ hρ hE hcD hcS hW1 hW2 hder1 hder2 => ?_⟩
+  have hdW1 : dW₁ ≤ dW0 := Nat.le_max_left _ _
+  have hdW2 : dW₂ ≤ dW0 := Nat.le_max_right _ _
   have hW1' : PKTWitOk B (D + dW0) eW0 S ρ E Δ W₁ :=
-    hW1.mono (Nat.le_refl B) (by dsimp only [dW0]; omega) (Nat.le_max_left _ _) (Nat.le_refl S) (by omega)
+    hW1.mono (Nat.le_refl B) (by clear * - hdW1; omega) (Nat.le_max_left _ _) (Nat.le_refl S)
+      (Nat.le_trans (by decide) hB)
   have hW2' : PKTWitOk B (D + dW0) eW0 S ρ E Δ W₂ :=
-    hW2.mono (Nat.le_refl B) (by dsimp only [dW0]; omega) (Nat.le_max_right _ _) (Nat.le_refl S) (by omega)
+    hW2.mono (Nat.le_refl B) (by clear * - hdW2; omega) (Nat.le_max_right _ _) (Nat.le_refl S)
+      (Nat.le_trans (by decide) hB)
   have hWite : PKTWitOk B (D + dW) eW S ρ E Δ (PKTWitList.ite c Δ W₂ W₁) := by
     have h := PKTWitOk_ite hB hS (D_W := D + dW0) (dC := dC) (eW := eW0) (eC := eC)
-      (by omega) hcS hW2' hW1'
-    simpa only [dW, eW, Nat.add_assoc] using h
+      (by clear * - hcD; omega) hcS hW2' hW1'
+    dsimp only [dW, eW]
+    rw [← Nat.add_assoc D (dW0 + dC) 2, ← Nat.add_assoc D dW0 dC]
+    exact h
   refine ⟨hWite, ?_⟩
   let W := B ^ eP * S
   let d := D + dP
@@ -2172,109 +2099,154 @@ private theorem pkt_combine_cut_ite (Γ : List SigmaB0Form) (Δ : List SigmaB1Fo
   let Δ₁' := pktTranslateS1List ρ E Δ W₁
   let Δ₂' := pktTranslateS1List ρ E Δ W₂
   let ΔI' := pktTranslateS1List ρ E Δ (PKTWitList.ite c Δ W₂ W₁)
-  have hW1_le : B ^ eP₁ * S ≤ W :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eP, eBase]; omega))
-  have hW2_le : B ^ eP₂ * S ≤ W :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eP, eBase]; omega))
-  have hΓ_dp : PKTFormula.depth.maxDepth Γ' ≤ D + pktListQDepth Γ :=
-    maxDepth_map_pktTranslate_le hE ρ Γ
-  have hΔ1_dp : PKTFormula.depth.maxDepth Δ₁' ≤ D + dW + pktS1ListQDepth Δ := by
-    have := maxDepth_pktTranslateS1List_le hE (by omega : D ≤ D + dW0) hW1'
-    dsimp only [Δ₁', dW]; omega
-  have hΔ2_dp : PKTFormula.depth.maxDepth Δ₂' ≤ D + dW + pktS1ListQDepth Δ := by
-    have := maxDepth_pktTranslateS1List_le hE (by omega : D ≤ D + dW0) hW2'
-    dsimp only [Δ₂', dW]; omega
-  have hΔI_dp : PKTFormula.depth.maxDepth ΔI' ≤ D + dW + pktS1ListQDepth Δ :=
-    maxDepth_pktTranslateS1List_le hE (by omega : D ≤ D + dW) hWite
-  have hLenPow : Δ.length + 1 ≤ B ^ (Δ.length + 1) := by
-    have h2 : Δ.length + 1 ≤ 2 ^ (Δ.length + 1) := Nat.le_of_lt (Nat.lt_two_pow_self)
-    exact Nat.le_trans h2 (Nat.pow_le_pow_left hB _)
-  have hU_ge : 64 * (B ^ (eBase + Δ.length + 1) * S) ≤ W := by
-    have h64 : 64 ≤ B ^ 6 := Nat.pow_le_pow_left hB 6
-    calc 64 * (B ^ (eBase + Δ.length + 1) * S)
-          ≤ B ^ 6 * (B ^ (eBase + Δ.length + 1) * S) := Nat.mul_le_mul_right _ h64
-      _ = W := by
-          dsimp only [W, eP]; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 6), ← Nat.pow_add]
-  have hPosU : 1 ≤ B ^ (eBase + Δ.length + 1) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-  have hΓ_sz : PKTFormula.size.sumSize Γ' ≤ B ^ (eBase + Δ.length + 1) * S :=
+  let U := B ^ (eBase + Δ.length + 1) * S
+  have heP1_le : eP₁ ≤ eP :=
+    Nat.le_trans (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+      (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _))
+  have heP2_le : eP₂ ≤ eP :=
+    Nat.le_trans (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+      (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _))
+  have hW1_le : B ^ eP₁ * S ≤ W := pow_mul_le_pow_mul hB heP1_le
+  have hW2_le : B ^ eP₂ * S ≤ W := pow_mul_le_pow_mul hB heP2_le
+  have hd1_le : D + dP₁ ≤ d :=
+    Nat.add_le_add_left (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _)) D
+  have hd2_le : D + dP₂ ≤ d :=
+    Nat.add_le_add_left (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _)) D
+  have hc_dp : c.depth + 2 ≤ d := by
+    have h0 : dW0 + dC + 2 ≤ dP :=
+      Nat.le_trans (Nat.add_le_add_right (Nat.le_add_right (dW0 + dC) dCong) 2)
+        (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+    dsimp only [d]; clear * - hcD h0; omega
+  have hΓ_dp : PKTFormula.depth.maxDepth Γ' ≤ d := by
+    have h0 := maxDepth_map_pktTranslate_le hE ρ Γ
+    have h1 : pktListQDepth Γ ≤ dP :=
+      Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+    dsimp only [d, Γ'] at h0 ⊢; clear * - h0 h1; omega
+  have hdW_le : dW + pktS1ListQDepth Δ ≤ dP :=
+    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+  have hΔ1_dp : PKTFormula.depth.maxDepth Δ₁' ≤ d := by
+    have h0 := maxDepth_pktTranslateS1List_le hE (Nat.le_add_right D dW0) hW1'
+    have h1 : dW0 ≤ dW := by dsimp only [dW]; clear * -; omega
+    dsimp only [d, Δ₁'] at h0 ⊢; clear * - h0 h1 hdW_le; omega
+  have hΔ2_dp : PKTFormula.depth.maxDepth Δ₂' ≤ d := by
+    have h0 := maxDepth_pktTranslateS1List_le hE (Nat.le_add_right D dW0) hW2'
+    have h1 : dW0 ≤ dW := by dsimp only [dW]; clear * -; omega
+    dsimp only [d, Δ₂'] at h0 ⊢; clear * - h0 h1 hdW_le; omega
+  have hΔI_dp : PKTFormula.depth.maxDepth ΔI' ≤ d := by
+    have h0 := maxDepth_pktTranslateS1List_le hE (Nat.le_add_right D dW) hWite
+    dsimp only [d, ΔI'] at h0 ⊢; clear * - h0 hdW_le; omega
+  have hLenPow : Δ.length + 1 ≤ B ^ (Δ.length + 1) :=
+    Nat.le_trans (Nat.le_of_lt Nat.lt_two_pow_self) (Nat.pow_le_pow_left hB _)
+  have hU_ge : 64 * U ≤ W := by
+    have h0 := mul_pow_le_add (S := S) (e := eBase + Δ.length + 1) (Nat.pow_le_pow_left hB 6)
+    have hEq : eBase + Δ.length + 1 + 6 = eP := rfl
+    rwa [hEq] at h0
+  have hPosU : 1 ≤ U := Nat.mul_pos (pow_pos_of_ge2 hB _) hS
+  have heBase_Γ : pktListSizeExp Γ ≤ eBase :=
+    Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+  have heBase_C : eC ≤ eBase :=
+    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+  have heBase_S1 : eS1 * pktS1ListSizeExp Δ + eW ≤ eBase :=
+    Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have heBase_Cong : eS1 * (max eW0 eC + eCong) ≤ eBase :=
+    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have hΓ_sz : PKTFormula.size.sumSize Γ' ≤ U :=
     Nat.le_trans (sumSize_map_pktTranslate_le hB hS ρ E hρ hE Γ)
-      (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega)))
-  have hc_sz : c.size ≤ B ^ (eBase + Δ.length + 1) * S :=
-    Nat.le_trans hcS (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega)))
+      (pow_mul_le_pow_mul hB (Nat.le_trans heBase_Γ (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_succ _))))
+  have hc_sz : c.size ≤ U := Nat.le_trans hcS
+    (pow_mul_le_pow_mul hB (Nat.le_trans heBase_C (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_succ _))))
   have hΔ_sz_bound : ∀ {W0 : PKTWitList N Δ}, PKTWitOk B (D + dW) eW S ρ E Δ W0 →
-      PKTFormula.size.sumSize (pktTranslateS1List ρ E Δ W0) ≤ B ^ (eBase + Δ.length + 1) * S :=
-    fun {W0} hW0 => by
-      have h1 := sumSize_pktTranslateS1List_le hB hS hρ hE (by omega : D ≤ D + dW) hW0
-      have h2 : B ^ (eS1 * pktS1ListSizeExp Δ + eW) * S ≤ B ^ eBase * S :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-      calc PKTFormula.size.sumSize (pktTranslateS1List ρ E Δ W0)
-            ≤ Δ.length * (B ^ (eS1 * pktS1ListSizeExp Δ + eW) * S) := h1
-        _ ≤ B ^ (Δ.length + 1) * (B ^ eBase * S) := Nat.mul_le_mul (by omega) h2
-        _ = B ^ (eBase + Δ.length + 1) * S := by
-            rw [← Nat.mul_assoc, Nat.mul_comm (B ^ (Δ.length + 1)), ← Nat.pow_add, Nat.add_assoc]
-  have hΔ1_sz : PKTFormula.size.sumSize Δ₁' ≤ B ^ (eBase + Δ.length + 1) * S :=
-    hΔ_sz_bound (hW1'.mono (Nat.le_refl B) (by dsimp only [dW]; omega) (by dsimp only [eW]; omega)
-      (Nat.le_refl S) (by omega))
-  have hΔ2_sz : PKTFormula.size.sumSize Δ₂' ≤ B ^ (eBase + Δ.length + 1) * S :=
-    hΔ_sz_bound (hW2'.mono (Nat.le_refl B) (by dsimp only [dW]; omega) (by dsimp only [eW]; omega)
-      (Nat.le_refl S) (by omega))
-  have hΔI_sz : PKTFormula.size.sumSize ΔI' ≤ B ^ (eBase + Δ.length + 1) * S := hΔ_sz_bound hWite
+      PKTFormula.size.sumSize (pktTranslateS1List ρ E Δ W0) ≤ U := fun {W0} hW0 =>
+    Nat.le_trans (sumSize_pktTranslateS1List_le hB hS hρ hE (Nat.le_add_right D dW) hW0)
+      (Nat.le_trans (Nat.mul_le_mul (Nat.le_trans (Nat.le_succ _) hLenPow)
+          (pow_mul_le_pow_mul (S := S) hB heBase_S1))
+        (by rw [← Nat.mul_assoc, Nat.mul_comm (B ^ (Δ.length + 1)), ← Nat.pow_add, ← Nat.add_assoc eBase Δ.length 1]))
+  have hW_mono : ∀ {W0 : PKTWitList N Δ}, PKTWitOk B (D + dW0) eW0 S ρ E Δ W0 →
+      PKTWitOk B (D + dW) eW S ρ E Δ W0 := fun hW0 =>
+    hW0.mono (Nat.le_refl B) (by dsimp only [dW]; clear * -; omega) (by dsimp only [eW]; clear * -; omega)
+      (Nat.le_refl S) (Nat.le_trans (by decide) hB)
+  have hΔ1_sz : PKTFormula.size.sumSize Δ₁' ≤ U := hΔ_sz_bound (hW_mono hW1')
+  have hΔ2_sz : PKTFormula.size.sumSize Δ₂' ≤ U := hΔ_sz_bound (hW_mono hW2')
+  have hΔI_sz : PKTFormula.size.sumSize ΔI' ≤ U := hΔ_sz_bound hWite
   have hCongW : PKTFormula.size.sumSize Γ' + B ^ (eS1 * (max eW0 eC + eCong)) * S + 32 ≤ W := by
-    have h1 : B ^ (eS1 * (max eW0 eC + eCong)) * S ≤ B ^ (eBase + Δ.length + 1) * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-    dsimp only [eS1] at h1 ⊢; omega
-  obtain ⟨hPairT, hPairF⟩ := hCong N B D (D + dW0) eW0 dC eC S d W hB hS (by omega)
-    ρ E c Γ' W₂ W₁ hρ hE (by omega) hcS hW2' hW1'
-    (by dsimp only [d, dP]; omega) hCongW
-  have hd1 := hder1.mono (fun _ ha => ha) (d' := d) (by dsimp only [d, dP]; omega) hW1_le (Nat.le_refl _)
-  have hd2 := hder2.mono (fun _ ha => ha) (d' := d) (by dsimp only [d, dP]; omega) hW2_le (Nat.le_refl _)
+    have h1 : B ^ (eS1 * (max eW0 eC + eCong)) * S ≤ U :=
+      pow_mul_le_pow_mul hB
+        (Nat.le_trans heBase_Cong (Nat.le_trans (Nat.le_add_right eBase Δ.length) (Nat.le_add_right _ 1)))
+    clear * - hΓ_sz h1 hU_ge hPosU; omega
+  have hdCong : max (PKTFormula.depth.maxDepth Γ') (D + dW0 + dC + dCong) ≤ d := by
+    have h1 : dW0 + dC + dCong + 2 ≤ dP := Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
+    dsimp only [d]; clear * - hΓ_dp h1; omega
+  obtain ⟨hPairT, hPairF⟩ := hCong N B D (D + dW0) eW0 dC eC S d W hB hS (Nat.le_add_right D dW0)
+    ρ E c Γ' W₂ W₁ hρ hE (by clear * - hcD; omega) hcS hW2' hW1' hdCong hCongW
+  have hd1 := hder1.mono (fun _ ha => ha) hd1_le hW1_le (Nat.le_refl _)
+  have hd2 := hder2.mono (fun _ ha => ha) hd2_le hW2_le (Nat.le_refl _)
   have hd1_neg : PKTDerives ([] : CNF N) [] d W ⟨.neg c :: Γ', Δ₁'⟩ (B ^ eK₁ + 1) :=
-    PKTDerives.negL c hd1 (by dsimp only [d, dP]; vpkt_depth) (by vpkt_size)
+    PKTDerives.negL c hd1
+      (by dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth]
+          clear * - hc_dp hΓ_dp hΔ1_dp; omega)
+      (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]
+          clear * - hc_sz hΓ_sz hΔ1_sz hU_ge hPosU; omega)
   have hrew1 := pkt_map_rhs_under_hyp (by rw [pktTranslateS1List_length, pktTranslateS1List_length]) hd1_neg hPairF
-    (by
-      change (⟨.neg c :: Γ', Δ₁' ++ ΔI'⟩ : PKTSequent N).depth ≤ d
-      rw [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.depth, PKTFormula.maxDepth_append]
-      dsimp only [d, dP]; omega)
-    (by
-      change (⟨.neg c :: Γ', Δ₁' ++ ΔI'⟩ : PKTSequent N).size ≤ W
-      rw [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.size, PKTFormula.sumSize_append]; omega)
+    (by dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, Γ', Δ₁', ΔI']
+          at hΓ_dp hΔ1_dp hΔI_dp ⊢
+        rw [PKTFormula.maxDepth_append]; clear * - hc_dp hΓ_dp hΔ1_dp hΔI_dp; omega)
+    (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize, Γ', Δ₁', ΔI'] at hΓ_sz hΔ1_sz hΔI_sz ⊢
+        rw [PKTFormula.sumSize_append]; clear * - hc_sz hΓ_sz hΔ1_sz hΔI_sz hU_ge hPosU; omega)
   have hrew2 := pkt_map_rhs_under_hyp (by rw [pktTranslateS1List_length, pktTranslateS1List_length]) hd2 hPairT
-    (by
-      change (⟨c :: Γ', Δ₂' ++ ΔI'⟩ : PKTSequent N).depth ≤ d
-      rw [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.maxDepth_append]
-      dsimp only [d, dP]; omega)
-    (by
-      change (⟨c :: Γ', Δ₂' ++ ΔI'⟩ : PKTSequent N).size ≤ W
-      rw [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.sumSize_append]; omega)
+    (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, Γ', Δ₂', ΔI'] at hΓ_dp hΔ2_dp hΔI_dp ⊢
+        rw [PKTFormula.maxDepth_append]; clear * - hc_dp hΓ_dp hΔ2_dp hΔI_dp; omega)
+    (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize, Γ', Δ₂', ΔI'] at hΓ_sz hΔ2_sz hΔI_sz ⊢
+        rw [PKTFormula.sumSize_append]; clear * - hc_sz hΓ_sz hΔ2_sz hΔI_sz hU_ge hPosU; omega)
   have hrew2_neg : PKTDerives ([] : CNF N) [] d W ⟨Γ', .neg c :: ΔI'⟩
       (B ^ eK₂ + 1 + Δ₂'.length * (B ^ (eS1 * eCong + 4) + 5) + 1) :=
-    PKTDerives.negR c hrew2 (by dsimp only [d, dP]; vpkt_depth) (by vpkt_size)
+    PKTDerives.negR c hrew2
+      (by dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth, Γ', ΔI'] at hΓ_dp hΔI_dp ⊢
+          clear * - hc_dp hΓ_dp hΔI_dp; omega)
+      (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize, Γ', ΔI'] at hΓ_sz hΔI_sz ⊢
+          clear * - hc_sz hΓ_sz hΔI_sz hU_ge hPosU; omega)
   have hcut := PKTDerives.cutGen (.neg c) hrew2_neg hrew1
     (fun _ ha => ha) (fun _ ha => ha) (fun _ ha => ha) (fun _ ha => ha)
-    (by dsimp only [d, dP, PKTFormula.depth]; omega)
-    (by dsimp only [d, dP]; vpkt_depth)
-    (by dsimp only [PKTSequent.size, PKTFormula.size]; omega)
+    (by dsimp only [PKTFormula.depth]; clear * - hc_dp; omega)
+    (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth]
+        clear * - hΓ_dp hΔI_dp; omega)
+    (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]
+        clear * - hc_sz hΓ_sz hΔI_sz hU_ge hPosU; omega)
   refine hcut.steps_le ?_
   have hL1 : Δ₁'.length = Δ.length := pktTranslateS1List_length ρ E Δ W₁
   have hL2 : Δ₂'.length = Δ.length := pktTranslateS1List_length ρ E Δ W₂
   rw [hL1, hL2]
-  have hk1_le : B ^ eK₁ ≤ B ^ kM := Nat.pow_le_pow_right (by omega) (by dsimp only [kM]; omega)
-  have hk2_le : B ^ eK₂ ≤ B ^ kM := Nat.pow_le_pow_right (by omega) (by dsimp only [kM]; omega)
-  have hkc_le : B ^ (eS1 * eCong + 4) ≤ B ^ kM :=
-    Nat.pow_le_pow_right (by omega) (Nat.le_max_right _ _)
-  have hposM : 1 ≤ B ^ kM := Nat.pow_pos (by omega)
-  have hposL : 1 ≤ B ^ (kM + Δ.length + 1) := Nat.pow_pos (by omega)
+  have hBpos : 1 ≤ B := Nat.le_trans (by decide) hB
+  have hk1_le : B ^ eK₁ ≤ B ^ kM :=
+    Nat.pow_le_pow_right hBpos (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+  have hk2_le : B ^ eK₂ ≤ B ^ kM :=
+    Nat.pow_le_pow_right hBpos (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+  have hkc_le : B ^ (eS1 * eCong + 4) ≤ B ^ kM := Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)
+  have hposM : 1 ≤ B ^ kM := pow_pos_of_ge2 hB kM
+  have hMle : B ^ kM ≤ B ^ (kM + Δ.length + 1) :=
+    Nat.pow_le_pow_right hBpos (Nat.le_trans (Nat.le_add_right _ _) (Nat.le_succ _))
   have hmul : Δ.length * (B ^ (eS1 * eCong + 4) + 5) ≤ 6 * B ^ (kM + Δ.length + 1) := by
-    have h1 := Nat.mul_le_mul (show Δ.length ≤ B ^ (Δ.length + 1) by omega)
-      (show B ^ (eS1 * eCong + 4) + 5 ≤ 6 * B ^ kM by omega)
+    have h1 := Nat.mul_le_mul (show Δ.length ≤ B ^ (Δ.length + 1) by clear * - hLenPow; omega)
+      (show B ^ (eS1 * eCong + 4) + 5 ≤ 6 * B ^ kM by clear * - hkc_le hposM; omega)
     have heq : B ^ (Δ.length + 1) * (6 * B ^ kM) = 6 * B ^ (kM + Δ.length + 1) := by
       rw [Nat.mul_left_comm, Nat.mul_comm (B ^ (Δ.length + 1)), ← Nat.pow_add, Nat.add_assoc]
-    omega
-  have hMle : B ^ kM ≤ B ^ (kM + Δ.length + 1) := Nat.pow_le_pow_right (by omega) (by omega)
-  have h32 : 32 ≤ B ^ 5 := Nat.pow_le_pow_left hB 5
-  calc _ ≤ 32 * B ^ (kM + Δ.length + 1) := by dsimp only [eS1] at hmul ⊢; omega
-    _ ≤ B ^ 5 * B ^ (kM + Δ.length + 1) := Nat.mul_le_mul_right _ h32
-    _ = B ^ eK := by dsimp only [eK]; rw [Nat.mul_comm, ← Nat.pow_add]
+    clear * - h1 heq; omega
+  have h32 := mul_pow_le_add_one (e := kM + Δ.length + 1) (Nat.pow_le_pow_left hB 5)
+  have hk2' := Nat.le_trans hk2_le hMle
+  have hk1' := Nat.le_trans hk1_le hMle
+  have hposL : 1 ≤ B ^ (kM + Δ.length + 1) := Nat.le_trans hposM hMle
+  have hterm : B ^ eK₂ + 1 + Δ.length * (B ^ (eS1 * eCong + 4) + 5) + 1 ≤
+      9 * B ^ (kM + Δ.length + 1) := by
+    clear * - hk2' hposL hmul; omega
+  have hterm1 : B ^ eK₁ + 1 + 1 + Δ.length * (B ^ (eS1 * eCong + 4) + 5) ≤
+      10 * B ^ (kM + Δ.length + 1) := by
+    clear * - hk1' hposL hmul; omega
+  have hfin : (B ^ eK₂ + 1 + Δ.length * (B ^ (eS1 * eCong + 4) + 5) + 1) +
+      (B ^ eK₁ + 1 + 1 + Δ.length * (B ^ (eS1 * eCong + 4) + 5)) + 3 ≤ 32 * B ^ (kM + Δ.length + 1) := by
+    have hsum := Nat.add_le_add_right (Nat.add_le_add hterm hterm1) 3
+    clear * - hsum hposL; omega
+  dsimp only [eS1, eK]
+  rw [show kM + Δ.length + 6 = kM + Δ.length + 1 + 5 from Nat.add_assoc (kM + Δ.length) 1 5]
+  exact Nat.le_trans hfin h32
 
 private theorem pktTranslateS1List_updateStr_unused {N : Nat} (Z : Nat) (F : List (PKTFormula N))
     (ρ : Nat → Nat) (E : Nat → List (PKTFormula N)) :
@@ -2449,18 +2421,21 @@ private theorem compileVTC0_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
         (max 1 (pktS1ListSizeExp (.s0 φ :: Δ)) * pktS1ListSizeExp (.s0 φ :: Δ) + eW))
       refine ⟨dW, eW, dP', eBase + Δ.length + 5, eK + 1, fun N B D S hB hS ρ E hρ hE hLen => ?_⟩
       obtain ⟨W, hW, hder⟩ := h N B D S hB hS ρ E hρ hE hLen
-      have ⟨hdp, hsz⟩ := pkt_s1_seq_bounds hB hS hρ hE (by omega : D ≤ D + dW) (Δ := .s0 φ :: Δ) hW
+      have ⟨hdp, hsz⟩ := pkt_s1_seq_bounds hB hS hρ hE (Nat.le_add_right D dW) (Δ := .s0 φ :: Δ) hW
         (Γ := Γ) (d := D + dP') (eBase := eBase) (by dsimp only [dP']; omega)
         (by dsimp only [eBase]; omega) (by dsimp only [eBase]; omega)
-      have hW_le : B ^ eP * S ≤ B ^ (eBase + Δ.length + 5) * S :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
+      have hsz' : (⟨Γ.map (pktTranslate ρ E), pktTranslateS1List ρ E (.s0 φ :: Δ) W⟩ : PKTSequent N).size ≤
+          B ^ (eBase + Δ.length + 5) * S := by
+        dsimp only [pktTranslateS1List] at hsz ⊢
+        rwa [show eBase + (.s0 φ :: Δ).length + 4 = eBase + Δ.length + 5 by
+          rw [List.length_cons]; omega] at hsz
+      have hW_le := pow_mul_le_pow_mul (S := S) hB (show eP ≤ eBase + Δ.length + 5 by dsimp only [eBase]; omega)
       have hd' := hder.mono (fun _ ha => ha) (d' := D + dP') (by dsimp only [dP']; omega) hW_le (Nat.le_refl _)
-      have hposK : 1 ≤ B ^ eK := Nat.pow_pos (by omega)
-      have hK2 : 2 * B ^ eK ≤ B ^ (eK + 1) := by
-        calc _ ≤ B * B ^ eK := Nat.mul_le_mul_right _ hB
-          _ = B ^ (eK + 1) := by rw [Nat.mul_comm, ← Nat.pow_succ]
-      refine ⟨W, hW, (PKTDerives.struct hd' (fun _ ha => ha) (fun x hx => ?_) hdp
-        (by simpa [List.length_cons, Nat.add_assoc] using hsz)).steps_le (by omega)⟩
+      have hposK : 1 ≤ B ^ eK := pow_pos_of_ge2 hB eK
+      have hK2 : 2 * B ^ eK ≤ B ^ (eK + 1) :=
+        mul_pow_le_add_one (m := 2) (k := 1) (by rw [Nat.pow_one]; exact hB)
+      refine ⟨W, hW, (PKTDerives.struct hd' (fun _ ha => ha) (fun x hx => ?_) hdp hsz').steps_le
+        (by clear * - hposK hK2; omega)⟩
       rcases List.mem_cons.mp hx with rfl | hx'
       · exact List.mem_cons_self
       · exact hx'
@@ -2484,15 +2459,15 @@ private theorem compileVTC0_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
       let c₂ := pktTranslate ρ (updateEnv E Y F₂) φ
       let F := pktIteList c F₁ F₂
       let B₁ := B ^ eT
-      have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by dsimp only [eT]; omega) B
+      have hB1_ge : B ≤ B₁ := Nat.le_self_pow (by clear * -; dsimp only [eT]; omega) B
       have hB1 : 2 ≤ B₁ := Nat.le_trans hB hB1_ge
-      have hS1 : 1 ≤ B ^ eW * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+      have hS1 : 1 ≤ B ^ eW * S := Nat.mul_pos (pow_pos_of_ge2 hB eW) hS
       have hF1L : F₁.length ≤ B₁ := by
         rw [hl1]; exact Nat.le_trans (NumTerm.evalLen_le_pow B hB ρ _ hρ hE.1 t)
-          (Nat.pow_le_pow_right (by omega) (by dsimp only [eT]; omega))
+          (Nat.pow_le_pow_right (Nat.le_trans (by decide) hB) (Nat.le_max_right _ _))
       have hF2L : F₂.length ≤ B₁ := by rw [hl2, ← hl1]; exact hF1L
       have hEbase : PKTEnvBounded B₁ (D + dW) (B ^ eW * S) E :=
-        hE.mono hB1_ge (by omega) (Nat.le_mul_of_pos_left S (Nat.pow_pos (by omega)))
+        hE.mono hB1_ge (Nat.le_add_right D dW) (Nat.le_mul_of_pos_left S (pow_pos_of_ge2 hB eW))
       have hE1 : PKTEnvBounded B₁ (D + dW) (B ^ eW * S) (updateEnv E Y F₁) :=
         pktEnvBounded_update hEbase Y F₁ hF1L hF1
       have hE2 : PKTEnvBounded B₁ (D + dW) (B ^ eW * S) (updateEnv E Y F₂) :=
@@ -2501,11 +2476,11 @@ private theorem compileVTC0_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
       have hc2D : c₂.depth ≤ (D + dW) + φ.qdepth := depth_pktTranslate_le hE2 φ ρ
       have hpowC : B₁ ^ pktSizeExp φ * (B ^ eW * S) = B ^ eC * S := by
         dsimp only [B₁, eC]; rw [← Nat.pow_mul, ← Nat.mul_assoc, ← Nat.pow_add]
-      have hcS : c.size ≤ B ^ eC * S := by
-        rw [← hpowC]; exact size_pktTranslate_le φ B₁ (D + dW) (B ^ eW * S) hB1 hS1 ρ
+      have hcS : c.size ≤ B ^ eC * S :=
+        hpowC ▸ size_pktTranslate_le φ B₁ (D + dW) (B ^ eW * S) hB1 hS1 ρ
           (updateEnv E Y F₁) (fun x => Nat.le_trans (hρ x) hB1_ge) hE1
-      have hc2S : c₂.size ≤ B ^ eC * S := by
-        rw [← hpowC]; exact size_pktTranslate_le φ B₁ (D + dW) (B ^ eW * S) hB1 hS1 ρ
+      have hc2S : c₂.size ≤ B ^ eC * S :=
+        hpowC ▸ size_pktTranslate_le φ B₁ (D + dW) (B ^ eW * S) hB1 hS1 ρ
           (updateEnv E Y F₂) (fun x => Nat.le_trans (hρ x) hB1_ge) hE2
       have hOne1 : PKTWitOk B (D + dW) eW S ρ E [.bExStr Y t φ] (F₁, PUnit.unit) := ⟨hl1, hF1, trivial⟩
       have hOne2 : PKTWitOk B (D + dW) eW S ρ E [.bExStr Y t φ] (F₂, PUnit.unit) := ⟨hl2, hF2, trivial⟩
@@ -2516,7 +2491,7 @@ private theorem compileVTC0_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
         simpa only [dW', eW', hmx, Nat.add_assoc, PKTWitList.ite, F] using hi
       have hWt' : PKTWitOk B (D + dW') eW' S ρ E Δ W_t :=
         hWt.mono (Nat.le_refl B) (by dsimp only [dW']; omega) (by dsimp only [eW', eC]; omega)
-          (Nat.le_refl S) (by omega)
+          (Nat.le_refl S) (Nat.le_trans (by decide) hB)
       have hWout : PKTWitOk B (D + dW') eW' S ρ E (.bExStr Y t φ :: Δ) (F, W_t) :=
         ⟨hOneIte.1, hOneIte.2.1, hWt'⟩
       refine ⟨(F, W_t), hWout, ?_⟩
@@ -2525,33 +2500,53 @@ private theorem compileVTC0_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
       let Γ' := Γ.map (pktTranslate ρ E)
       let Δt' := pktTranslateS1List ρ E Δ W_t
       let cF := pktTranslate ρ (updateEnv E Y F) φ
-      have ⟨hseqD, hseqS⟩ := pkt_s1_seq_bounds hB hS hρ hE (by omega : D ≤ D + dW') hWout
+      have ⟨hseqD, hseqS⟩ := pkt_s1_seq_bounds hB hS hρ hE (Nat.le_add_right D dW') hWout
         (Γ := Γ) (d := d) (eBase := eBase) (by dsimp only [d, dP']; omega)
         (by dsimp only [eBase]; omega) (by dsimp only [eBase, eS1]; omega)
-      have hposU : 1 ≤ B ^ (eBase + Δ.length + 5) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-      have hU64 : 64 * (B ^ (eBase + Δ.length + 5) * S) ≤ w := by
-        calc _ ≤ B ^ 6 * (B ^ (eBase + Δ.length + 5) * S) := Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hB 6)
-          _ = w := by dsimp only [w, eP']; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 6), ← Nat.pow_add]
-      have hseqS' : (⟨Γ', cF :: Δt'⟩ : PKTSequent N).size ≤ B ^ (eBase + Δ.length + 5) * S := by
-        simpa [Γ', cF, Δt', pktTranslateS1List, List.length_cons, Nat.add_assoc] using hseqS
-      have hcS' : c.size ≤ B ^ (eBase + Δ.length + 5) * S :=
-        Nat.le_trans hcS (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega)))
-      have hc2S' : c₂.size ≤ B ^ (eBase + Δ.length + 5) * S :=
-        Nat.le_trans hc2S (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega)))
-      have hcF_le : cF.size ≤ B ^ (eBase + Δ.length + 5) * S := by
-        dsimp only [PKTSequent.size, PKTFormula.size.sumSize] at hseqS'; omega
+      let U := B ^ (eBase + Δ.length + 5) * S
+      have hposU : 1 ≤ U := Nat.mul_pos (pow_pos_of_ge2 hB _) hS
+      have hU64 : 64 * U ≤ w := by
+        have h0 := mul_pow_le_add (S := S) (e := eBase + Δ.length + 5) (Nat.pow_le_pow_left hB 6)
+        have hEq : eBase + Δ.length + 5 + 6 = eP' := rfl
+        rwa [hEq] at h0
+      have hseqS' : (⟨Γ', cF :: Δt'⟩ : PKTSequent N).size ≤ U := by
+        dsimp only [pktTranslateS1List] at hseqS
+        rwa [show eBase + (.bExStr Y t φ :: Δ).length + 4 = eBase + Δ.length + 5 by
+          rw [List.length_cons]; omega] at hseqS
+      have hcS' : c.size ≤ U := Nat.le_trans hcS (pow_mul_le_pow_mul hB (by dsimp only [eBase]; omega))
+      have hc2S' : c₂.size ≤ U := Nat.le_trans hc2S (pow_mul_le_pow_mul hB (by dsimp only [eBase]; omega))
+      have hc_dp : c.depth + 2 ≤ d := by dsimp only [d, dP']; clear * - hcD; omega
+      have hc2_dp : c₂.depth + 2 ≤ d := by dsimp only [d, dP']; clear * - hc2D; omega
       have hcF_d : cF.depth ≤ d := by
         dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, pktTranslateS1List] at hseqD
-        dsimp only [cF]; omega
+        clear * - hseqD; exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_right _ _) hseqD)
+      have hΓ_dp : PKTFormula.depth.maxDepth Γ' ≤ d := by
+        dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, pktTranslateS1List] at hseqD
+        clear * - hseqD; exact Nat.le_trans (Nat.le_max_left _ _) hseqD
+      have hΔt_dp : PKTFormula.depth.maxDepth Δt' ≤ d := by
+        dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, pktTranslateS1List] at hseqD
+        clear * - hseqD; exact Nat.le_trans (Nat.le_max_right _ _) (Nat.le_trans (Nat.le_max_right _ _) hseqD)
+      have hcF_le : cF.size ≤ U := by
+        dsimp only [PKTSequent.size, PKTFormula.size.sumSize] at hseqS'
+        clear * - hseqS'; omega
+      have hΓ_sz : PKTFormula.size.sumSize Γ' ≤ U := by
+        dsimp only [PKTSequent.size, PKTFormula.size.sumSize] at hseqS'
+        clear * - hseqS'; omega
+      have hΔt_sz : PKTFormula.size.sumSize Δt' ≤ U := by
+        dsimp only [PKTSequent.size, PKTFormula.size.sumSize] at hseqS'
+        clear * - hseqS'; omega
       have hCongW : PKTFormula.size.sumSize ([] : List (PKTFormula N)) +
           B ^ (eOne * (max eW eC + eCong)) * S + 32 ≤ w := by
         have hmx : max eW eC = eC := Nat.max_eq_right (by dsimp only [eC]; omega)
-        have h1 : B ^ (eOne * (max eW eC + eCong)) * S ≤ B ^ (eBase + Δ.length + 5) * S := by
-          rw [hmx]; exact Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-        dsimp only [PKTFormula.size.sumSize]; omega
-      obtain ⟨hT, hF⟩ := hCong N B D (D + dW) eW φ.qdepth eC S d w hB hS (by omega)
-        ρ E c [] (F₁, PUnit.unit) (F₂, PUnit.unit) hρ hE hcD hcS hOne1 hOne2
-        (by dsimp only [d, dP', PKTFormula.depth.maxDepth]; omega) hCongW
+        have h1 : B ^ (eOne * (max eW eC + eCong)) * S ≤ U := by
+          rw [hmx]; exact pow_mul_le_pow_mul hB (by dsimp only [eBase]; omega)
+        dsimp only [PKTFormula.size.sumSize]; clear * - h1 hU64 hposU; omega
+      have hdCong : max (PKTFormula.depth.maxDepth ([] : List (PKTFormula N))) (D + dW + φ.qdepth + dCong) ≤ d := by
+        dsimp only [PKTFormula.depth.maxDepth, d]
+        have h0 : dW + φ.qdepth + dCong + 2 ≤ dP' := by dsimp only [dP']; omega
+        clear * - h0; omega
+      obtain ⟨hT, hF⟩ := hCong N B D (D + dW) eW φ.qdepth eC S d w hB hS (Nat.le_add_right D dW)
+        ρ E c [] (F₁, PUnit.unit) (F₂, PUnit.unit) hρ hE hcD hcS hOne1 hOne2 hdCong hCongW
       have hT0 : PKTDerives ([] : CNF N) [] d w ⟨[c, c], [cF]⟩ (B ^ (eOne * eCong + 4)) :=
         hT (c, cF) List.mem_cons_self
       have hF0 : PKTDerives ([] : CNF N) [] d w ⟨[c₂, .neg c], [cF]⟩ (B ^ (eOne * eCong + 4)) :=
@@ -2562,9 +2557,17 @@ private theorem compileVTC0_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
             rcases List.mem_cons.mp hx with rfl | hx'
             · exact List.mem_cons_self
             · exact hx')
-          (fun _ hx => hx) (by dsimp only [d, dP']; vpkt_depth) (by vpkt_size)
+          (fun _ hx => hx)
+          (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth]
+              clear * - hc_dp hcF_d; omega)
+          (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize]
+              clear * - hcS' hcF_le hU64 hposU; omega)
       have h1_neg : PKTDerives ([] : CNF N) [] d w ⟨[], [.neg c, cF]⟩ (B ^ (eOne * eCong + 4) + 2) :=
-        PKTDerives.negR c h1 (by dsimp only [d, dP']; vpkt_depth) (by vpkt_size)
+        PKTDerives.negR c h1
+          (by dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth]
+              clear * - hc_dp hcF_d; omega)
+          (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]
+              clear * - hcS' hcF_le hU64 hposU; omega)
       have h2 : PKTDerives ([] : CNF N) [] d w ⟨[c₂], [cF]⟩
           ((B ^ (eOne * eCong + 4) + 2) + (B ^ (eOne * eCong + 4) + 1) + 3) :=
         PKTDerives.cutGen (.neg c) h1_neg
@@ -2573,14 +2576,18 @@ private theorem compileVTC0_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
               rcases List.mem_cons.mp hx with rfl | hx'
               · exact List.mem_cons_of_mem _ List.mem_cons_self
               · rw [List.mem_singleton.mp hx']; exact List.mem_cons_self)
-            (fun _ hx => hx) (by dsimp only [d, dP']; vpkt_depth) (by vpkt_size))
+            (fun _ hx => hx)
+            (by dsimp only [PKTSequent.depth, PKTFormula.depth, PKTFormula.depth.maxDepth]
+                clear * - hc_dp hc2_dp hcF_d; omega)
+            (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]
+                clear * - hcS' hc2S' hcF_le hU64 hposU; omega))
           (fun _ h => by cases h) (fun _ h => h) (fun _ h => h) (fun _ h => h)
-          (by dsimp only [d, dP', PKTFormula.depth]; omega)
-          (by dsimp only [d, dP']; vpkt_depth)
-          (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]; omega)
-        |>.steps_le (by omega)
-      have hW_le : B ^ eP * S ≤ w :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eP', eBase]; omega))
+          (by dsimp only [PKTFormula.depth]; clear * - hc_dp; omega)
+          (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth]
+              clear * - hc2_dp hcF_d; omega)
+          (by dsimp only [PKTSequent.size, PKTFormula.size, PKTFormula.size.sumSize]
+              clear * - hcS' hc2S' hcF_le hU64 hposU; omega)
+      have hW_le : B ^ eP * S ≤ w := pow_mul_le_pow_mul hB (by dsimp only [eP', eBase]; omega)
       have hd0 : PKTDerives ([] : CNF N) [] d w ⟨Γ', c :: c₂ :: Δt'⟩ (B ^ eK) :=
         hder.mono (fun _ ha => ha) (d' := d) (by dsimp only [d, dP']; omega) hW_le (Nat.le_refl _)
       have hcut1 : PKTDerives ([] : CNF N) [] d w ⟨Γ', c₂ :: cF :: Δt'⟩
@@ -2593,23 +2600,25 @@ private theorem compileVTC0_contrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
             · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx'))
           (fun _ hx => by cases hx)
           (fun x hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_of_mem _ List.mem_cons_self)
-          (by dsimp only [d, dP']; omega)
-          (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, pktTranslateS1List,
-                Γ', cF, Δt'] at hseqD ⊢; dsimp only [d, dP']; omega)
-          (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize] at hseqS' ⊢; omega)
+          (by clear * - hc_dp; omega)
+          (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth]
+              clear * - hΓ_dp hc2_dp hcF_d hΔt_dp; omega)
+          (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize]
+              clear * - hΓ_sz hcS' hc2S' hcF_le hΔt_sz hU64 hposU; omega)
       have hcut2 : PKTDerives ([] : CNF N) [] d w ⟨Γ', cF :: Δt'⟩ _ :=
         PKTDerives.cutGen c₂ hcut1 h2
           (fun _ hx => hx) (fun _ hx => hx) (fun _ hx => by cases hx)
           (fun _ hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-          (by dsimp only [d, dP']; omega) hseqD (by omega)
+          (by clear * - hc2_dp; omega) hseqD
+          (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize] at hseqS' ⊢
+              clear * - hseqS' hc2S' hU64 hposU; omega)
       refine hcut2.steps_le ?_
-      have hk1 : B ^ eK ≤ B ^ kM := Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _)
-      have hk2 : B ^ (eOne * eCong + 4) ≤ B ^ kM := Nat.pow_le_pow_right (by omega) (Nat.le_max_right _ _)
-      have hposM : 1 ≤ B ^ kM := Nat.pow_pos (by omega)
-      have h32 : 32 * B ^ kM ≤ B ^ (kM + 5) := by
-        calc _ ≤ B ^ 5 * B ^ kM := Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hB 5)
-          _ = B ^ (kM + 5) := by rw [Nat.mul_comm, ← Nat.pow_add]
-      omega
+      have hBpos : 1 ≤ B := Nat.le_trans (by decide) hB
+      have hk1 : B ^ eK ≤ B ^ kM := Nat.pow_le_pow_right hBpos (Nat.le_max_left _ _)
+      have hk2 : B ^ (eOne * eCong + 4) ≤ B ^ kM := Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)
+      have hposM : 1 ≤ B ^ kM := pow_pos_of_ge2 hB kM
+      have h32 := mul_pow_le_add_one (e := kM) (Nat.pow_le_pow_left hB 5)
+      clear * - hk1 hk2 hposM h32; omega
 
 private theorem compileVTC0_exStrR (L : List (Nat × NumTerm)) (Γ : List SigmaB0Form)
     (Δ : List SigmaB1Form) (Y : Nat) (t : NumTerm) (φ : SigmaB0Form)
@@ -2654,41 +2663,44 @@ private theorem compileVTC0_exStrR (L : List (Nat × NumTerm)) (Γ : List SigmaB
   refine ⟨(G, W), hW', ?_⟩
   let d := D + dP'
   let w := B ^ eP' * S
-  have ⟨hseqD, hseqS⟩ := pkt_s1_seq_bounds hB hS hρ hE (by omega : D ≤ D + dW') hW'
+  have ⟨hseqD, hseqS⟩ := pkt_s1_seq_bounds hB hS hρ hE (Nat.le_add_right D dW') hW'
     (Γ := Γ) (d := d) (eBase := eBase) (by dsimp only [d, dP']; omega)
     (by dsimp only [eBase]; omega) (by dsimp only [eBase, eS1]; omega)
-  have hposU : 1 ≤ B ^ (eBase + Δ.length + 5) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-  have hU64 : 64 * (B ^ (eBase + Δ.length + 5) * S) ≤ w := by
-    calc _ ≤ B ^ 6 * (B ^ (eBase + Δ.length + 5) * S) := Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hB 6)
-      _ = w := by dsimp only [w, eP']; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 6), ← Nat.pow_add]
+  let U := B ^ (eBase + Δ.length + 5) * S
+  have hposU : 1 ≤ U := Nat.mul_pos (pow_pos_of_ge2 hB _) hS
+  have hU64 : 64 * U ≤ w := by
+    have h0 := mul_pow_le_add (S := S) (e := eBase + Δ.length + 5) (Nat.pow_le_pow_left hB 6)
+    have hEq : eBase + Δ.length + 5 + 6 = eP' := rfl
+    rwa [hEq] at h0
   have hsubD : (pktTranslate ρ E (φ.substStr Y F)).depth ≤ d :=
     Nat.le_trans (depth_pktTranslate_le hE (φ.substStr Y F) ρ) (by dsimp only [d, dP']; omega)
-  have hsubS : (pktTranslate ρ E (φ.substStr Y F)).size ≤ B ^ (eBase + Δ.length + 5) * S :=
+  have hsubS : (pktTranslate ρ E (φ.substStr Y F)).size ≤ U :=
     Nat.le_trans (size_pktTranslate_le (φ.substStr Y F) B D S hB hS ρ E hρ hE)
-      (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega)))
+      (pow_mul_le_pow_mul hB (by dsimp only [eBase]; omega))
   have hseqS' : (⟨Γ.map (pktTranslate ρ E), pktTranslateS1List ρ E (.bExStr Y t φ :: Δ) (G, W)⟩ :
-      PKTSequent N).size ≤ B ^ (eBase + Δ.length + 5) * S := by
-    simpa [List.length_cons, Nat.add_assoc] using hseqS
+      PKTSequent N).size ≤ U := by
+    rwa [show eBase + (.bExStr Y t φ :: Δ).length + 4 = eBase + Δ.length + 5 by
+      rw [List.length_cons]; omega] at hseqS
   have hImpW : B ^ eImp * S + 16 ≤ w := by
-    have h1 : B ^ eImp * S ≤ B ^ (eBase + Δ.length + 5) * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-    omega
+    have h1 : B ^ eImp * S ≤ U := pow_mul_le_pow_mul hB (by dsimp only [eBase]; omega)
+    clear * - h1 hU64 hposU; omega
   have himp := hImp N B D S d w hB hS ρ E hρ hE (by dsimp only [d, dP']; omega) hImpW
-  have hW_le : B ^ eP * S ≤ w :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eP', eBase]; omega))
+  have hW_le : B ^ eP * S ≤ w := pow_mul_le_pow_mul hB (by dsimp only [eP', eBase]; omega)
   have hcut := PKTDerives.cutGen (pktTranslate ρ E (φ.substStr Y F))
     (hder.mono (fun _ ha => ha) (d' := d) (by dsimp only [d, dP']; omega) hW_le (Nat.le_refl _)) himp
     (fun _ hx => hx) (fun _ hx => List.mem_cons_of_mem _ hx)
     (fun _ hx => by cases hx) (fun _ hx => by rw [List.mem_singleton.mp hx]; exact List.mem_cons_self)
-    hsubD hseqD (by dsimp only [pktTranslateS1List] at hseqS' ⊢; omega)
+    hsubD hseqD (by
+      dsimp only [pktTranslateS1List] at hseqS' ⊢
+      dsimp only [PKTSequent.size, PKTFormula.size.sumSize] at hseqS' ⊢
+      clear * - hseqS' hsubS hU64 hposU; omega)
   refine hcut.steps_le ?_
-  have hk1 : B ^ eK ≤ B ^ kM := Nat.pow_le_pow_right (by omega) (Nat.le_max_left _ _)
-  have hk2 : B ^ eImp ≤ B ^ kM := Nat.pow_le_pow_right (by omega) (Nat.le_max_right _ _)
-  have hposM : 1 ≤ B ^ kM := Nat.pow_pos (by omega)
-  have h8 : 8 * B ^ kM ≤ B ^ (kM + 3) := by
-    calc _ ≤ B ^ 3 * B ^ kM := Nat.mul_le_mul_right _ (pow3_ge_8 hB)
-      _ = B ^ (kM + 3) := by rw [Nat.mul_comm, ← Nat.pow_add]
-  omega
+  have hBpos : 1 ≤ B := Nat.le_trans (by decide) hB
+  have hk1 : B ^ eK ≤ B ^ kM := Nat.pow_le_pow_right hBpos (Nat.le_max_left _ _)
+  have hk2 : B ^ eImp ≤ B ^ kM := Nat.pow_le_pow_right hBpos (Nat.le_max_right _ _)
+  have hposM : 1 ≤ B ^ kM := pow_pos_of_ge2 hB kM
+  have h8 := mul_pow_le_add_one (e := kM) (pow3_ge_8 hB)
+  clear * - hk1 hk2 hposM h8; omega
 
 private theorem compileVTC0_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0Form)
     (Δ : List SigmaB1Form) (Y : Nat) (t : NumTerm) (ψ : SigmaB0Form) (x : Nat)
@@ -2738,16 +2750,19 @@ private theorem compileVTC0_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
   refine ⟨(F, W_tail), hW, ?_⟩
   let d := D + dP
   let w := B ^ eP * S
-  have ⟨hseqD, hseqS⟩ := pkt_s1_seq_bounds hB hS hρ hE (by omega : D ≤ D + dW) hW
+  have ⟨hseqD, hseqS⟩ := pkt_s1_seq_bounds hB hS hρ hE (Nat.le_add_right D dW) hW
     (Γ := Γ) (d := d) (eBase := eBase) (by dsimp only [d, dP]; omega)
     (by dsimp only [eBase]; omega) (by dsimp only [eBase, eS1]; omega)
-  have hposU : 1 ≤ B ^ (eBase + Δ.length + 5) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-  have hU64 : 64 * (B ^ (eBase + Δ.length + 5) * S) ≤ w := by
-    calc _ ≤ B ^ 6 * (B ^ (eBase + Δ.length + 5) * S) := Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hB 6)
-      _ = w := by dsimp only [w, eP]; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 6), ← Nat.pow_add]
+  let U := B ^ (eBase + Δ.length + 5) * S
+  have hposU : 1 ≤ U := Nat.mul_pos (pow_pos_of_ge2 hB _) hS
+  have hU64 : 64 * U ≤ w := by
+    have h0 := mul_pow_le_add (S := S) (e := eBase + Δ.length + 5) (Nat.pow_le_pow_left hB 6)
+    have hEq : eBase + Δ.length + 5 + 6 = eP := rfl
+    rwa [hEq] at h0
   have hseqS' : (⟨Γ.map (pktTranslate ρ E), pktTranslateS1List ρ E (.bExStr Y t φComp :: Δ) (F, W_tail)⟩ :
-      PKTSequent N).size ≤ B ^ (eBase + Δ.length + 5) * S := by
-    simpa [List.length_cons, Nat.add_assoc] using hseqS
+      PKTSequent N).size ≤ U := by
+    rwa [show eBase + (.bExStr Y t φComp :: Δ).length + 4 = eBase + Δ.length + 5 by
+      rw [List.length_cons]; omega] at hseqS
   have ht_eq : t.evalLen ρ (fun U => (updateEnv E Y F U).length) = m := by
     have hL : (fun U => (updateEnv E Y F U).length) = updateEnv (fun U => (E U).length) Y F.length := by
       funext U; by_cases hU : U = Y <;> simp [updateEnv, hU]
@@ -2773,29 +2788,35 @@ private theorem compileVTC0_comp (L : List (Nat × NumTerm)) (Γ : List SigmaB0F
     rw [hfs_iff i hilt]
     let g := pktTranslate (updateEnv ρ x i) E ψ
     have ⟨hg1, hg2⟩ := hF_b g (List.mem_map.mpr ⟨i, hi, rfl⟩)
-    have hgS : g.size ≤ B ^ (eBase + Δ.length + 5) * S :=
-      Nat.le_trans hg2 (Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega)))
-    exact pkt_iff_refl g (by dsimp only [d, dP, dW] at hg1 ⊢; vpkt_depth) (by vpkt_size)
+    have hgS : g.size ≤ U := Nat.le_trans hg2 (pow_mul_le_pow_mul hB (by dsimp only [eBase]; omega))
+    have hgd : g.depth + 3 ≤ d := by dsimp only [d, dP, dW] at hg1 ⊢; clear * - hg1; omega
+    exact pkt_iff_refl g
+      (by dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, PKTFormula.iff, PKTFormula.imp,
+            PKTFormula.depth]
+          clear * - hgd; omega)
+      (by dsimp only [PKTSequent.size, PKTFormula.size.sumSize, PKTFormula.iff, PKTFormula.imp,
+            PKTFormula.size]
+          clear * - hgS hU64 hposU; omega)
   have hL_all := PKTDerivesL.of_forall_mem fs (fun f => ⟨[], [f]⟩) 15 hfor
   have handR_d : (⟨[], [.andList fs]⟩ : PKTSequent N).depth ≤ d := by
     dsimp only [PKTSequent.depth, PKTFormula.depth.maxDepth, pktTranslateS1List] at hseqD ⊢
-    rw [hcomp_eq] at hseqD; omega
+    rw [hcomp_eq] at hseqD; clear * - hseqD; omega
   have handR_s : (⟨[], [.andList fs]⟩ : PKTSequent N).size ≤ w := by
     dsimp only [PKTSequent.size, PKTFormula.size.sumSize, pktTranslateS1List] at hseqS' ⊢
-    rw [hcomp_eq] at hseqS'; omega
+    rw [hcomp_eq] at hseqS'; clear * - hseqS' hU64 hposU; omega
   have handR : PKTDerives ([] : CNF N) [] d w ⟨[], [pktTranslate ρ (updateEnv E Y F) φComp]⟩
       (15 * fs.length + 1) := by
     rw [hcomp_eq]; exact PKTDerives.andR fs hL_all handR_d handR_s
   have hst := PKTDerives.struct handR (fun _ h => by cases h)
-    (fun _ h => by rw [List.mem_singleton.mp h]; exact List.mem_cons_self) hseqD (by omega)
+    (fun _ h => by rw [List.mem_singleton.mp h]; exact List.mem_cons_self) hseqD
+    (by clear * - hseqS' hU64 hposU; omega)
   refine hst.steps_le ?_
   have hfslen : fs.length = m := by dsimp only [fs]; rw [List.length_map, List.length_range]
   rw [hfslen]
-  have h32 : 32 ≤ B ^ 5 := Nat.pow_le_pow_left hB 5
-  have hposT : 1 ≤ B₁ := Nat.pow_pos (by omega)
-  calc 15 * m + 1 + 1 ≤ 32 * B₁ := by omega
-    _ ≤ B ^ 5 * B₁ := Nat.mul_le_mul_right _ h32
-    _ = B ^ (eT + 5) := by dsimp only [B₁]; rw [Nat.mul_comm, ← Nat.pow_add]
+  have h32 := mul_pow_le_add_one (e := eT) (Nat.pow_le_pow_left hB 5)
+  have hposT : 1 ≤ B₁ := pow_pos_of_ge2 hB eT
+  dsimp only [B₁] at hm_le hposT
+  clear * - hm_le hposT h32; omega
 
 private theorem compileVTC0_cutSigmaB1 (L : List (Nat × NumTerm)) (Γ : List SigmaB0Form)
     (Δ : List SigmaB1Form) (Y Z : Nat) (t : NumTerm) (φ : SigmaB0Form)
@@ -2934,6 +2955,59 @@ private theorem compileVTC0_numOnesAx (L : List (Nat × NumTerm)) (Γ : List Sig
     (fun _ h => by rw [List.mem_singleton.mp h]; exact List.mem_cons_self) hseqD
     (by simpa [eP, List.length_cons, Nat.add_assoc] using hseqS)).steps_le (by omega)
 
+private theorem pkt_s1_struct_wrap {N B D S dW eW dP eP eK dP' eBase : Nat}
+    (hB : 2 ≤ B) (hS : 1 ≤ S) {ρ : Nat → Nat} {E : Nat → List (PKTFormula N)}
+    (hρ : ∀ x, ρ x ≤ B) (hE : PKTEnvBounded B D S E)
+    {Γ₁ Γ₂ : List SigmaB0Form} {Δ₁ Δ₂ : List SigmaB1Form}
+    {W₁ : PKTWitList N Δ₁} {W₂ : PKTWitList N Δ₂}
+    (hder : PKTDerives ([] : CNF N) [] (D + dP) (B ^ eP * S)
+      ⟨Γ₁.map (pktTranslate ρ E), pktTranslateS1List ρ E Δ₁ W₁⟩ (B ^ eK))
+    (hW₂ : PKTWitOk B (D + dW) eW S ρ E Δ₂ W₂)
+    (hdP : dP ≤ dP') (hd_l : pktListQDepth Γ₂ ≤ dP') (hd_r : dW + pktS1ListQDepth Δ₂ ≤ dP')
+    (heP : eP ≤ eBase) (he_l : pktListSizeExp Γ₂ ≤ eBase)
+    (he_r : max 1 (pktS1ListSizeExp Δ₂) * pktS1ListSizeExp Δ₂ + eW ≤ eBase)
+    (hL : ∀ a ∈ Γ₁.map (pktTranslate ρ E), a ∈ Γ₂.map (pktTranslate ρ E))
+    (hR : ∀ a ∈ pktTranslateS1List ρ E Δ₁ W₁, a ∈ pktTranslateS1List ρ E Δ₂ W₂) :
+    PKTDerives ([] : CNF N) [] (D + dP') (B ^ (eBase + Δ₂.length + 4) * S)
+      ⟨Γ₂.map (pktTranslate ρ E), pktTranslateS1List ρ E Δ₂ W₂⟩ (B ^ (eK + 1)) := by
+  have ⟨hdp, hsz⟩ := pkt_s1_seq_bounds hB hS hρ hE (Nat.le_add_right D dW) hW₂
+    (Γ := Γ₂) (d := D + dP') (eBase := eBase)
+    (by have h1 := Nat.add_le_add_left hd_l D; have h2 := Nat.add_le_add_left hd_r D; clear * - h1 h2; omega)
+    he_l he_r
+  have hW_le := pow_mul_le_pow_mul (S := S) hB
+    (Nat.le_trans heP (Nat.le_trans (Nat.le_add_right _ Δ₂.length) (Nat.le_add_right _ 4)))
+  have hposK : 1 ≤ B ^ eK := pow_pos_of_ge2 hB eK
+  have hK2 : 2 * B ^ eK ≤ B ^ (eK + 1) := mul_pow_le_add_one (by rw [Nat.pow_one]; exact hB)
+  exact (PKTDerives.struct
+    (hder.mono (fun _ ha => ha) (d' := D + dP') (Nat.add_le_add_left hdP D) hW_le (Nat.le_refl _))
+    hL hR hdp hsz).steps_le (by clear * - hposK hK2; omega)
+
+private theorem pkt_s1_left_struct {L : List (Nat × NumTerm)}
+    {Γ₁ Γ₂ : List SigmaB0Form} {Δ : List SigmaB1Form} {dW eW dP eP eK : Nat}
+    (h : ∀ (N B D S : Nat), 2 ≤ B → 1 ≤ S → ∀ (ρ : Nat → Nat) (E : Nat → List (PKTFormula N)),
+      (∀ x, ρ x ≤ B) → PKTEnvBounded B D S E → PKTEnvMatchesLen ρ E L →
+      ∃ W : PKTWitList N Δ, PKTWitOk B (D + dW) eW S ρ E Δ W ∧
+        PKTDerives ([] : CNF N) [] (D + dP) (B ^ eP * S)
+          ⟨Γ₁.map (pktTranslate ρ E), pktTranslateS1List ρ E Δ W⟩ (B ^ eK))
+    (hL : ∀ {N : Nat} (ρ : Nat → Nat) (E : Nat → List (PKTFormula N)) (a : PKTFormula N),
+      a ∈ Γ₁.map (pktTranslate ρ E) → a ∈ Γ₂.map (pktTranslate ρ E)) :
+    ∃ (dW' eW' dP' eP' eK' : Nat), ∀ (N B D S : Nat), 2 ≤ B → 1 ≤ S →
+      ∀ (ρ : Nat → Nat) (E : Nat → List (PKTFormula N)),
+        (∀ x, ρ x ≤ B) → PKTEnvBounded B D S E → PKTEnvMatchesLen ρ E L →
+        ∃ W : PKTWitList N Δ, PKTWitOk B (D + dW') eW' S ρ E Δ W ∧
+          PKTDerives ([] : CNF N) [] (D + dP') (B ^ eP' * S)
+            ⟨Γ₂.map (pktTranslate ρ E), pktTranslateS1List ρ E Δ W⟩ (B ^ eK') := by
+  let dP' := max dP (max (pktListQDepth Γ₂) (dW + pktS1ListQDepth Δ))
+  let eBase := max eP (max (pktListSizeExp Γ₂) (max 1 (pktS1ListSizeExp Δ) * pktS1ListSizeExp Δ + eW))
+  refine ⟨dW, eW, dP', eBase + Δ.length + 4, eK + 1, fun N B D S hB hS ρ E hρ hE hLen => ?_⟩
+  obtain ⟨W, hW, hder⟩ := h N B D S hB hS ρ E hρ hE hLen
+  exact ⟨W, hW, pkt_s1_struct_wrap hB hS hρ hE hder hW
+    (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+    (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+    (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+    (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+    (hL ρ E) (fun _ ha => ha)⟩
+
 /-- **Simultaneous Constant-Depth Witness Extraction & `PKT` Compilation of `VTC0Proof`
 (`compileVTC0Proof`):** every `VTC0Proof L Γ Δ` compiles into constant-depth, polynomial-size
 `PKTFormula` string witnesses `W : PKTWitList N Δ` and a constant-depth, polynomial-size `PKT`
@@ -2966,53 +3040,34 @@ theorem compileVTC0Proof {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ
       let W := PKTWitList.dummy ρ E Δc
       have hWok : PKTWitOk B (D + 0) 0 S ρ E Δc W := PKTWitOk_dummy (by omega) hS ρ E Δc
       refine ⟨W, hWok, ?_⟩
-      have htrue : .const true ∈
-          pktTranslateS1List ρ E (.s0 (.eq (.len X) t) :: Δc) W := by
+      have htrue : .const true ∈ pktTranslateS1List ρ E (.s0 (.eq (.len X) t) :: Δc) W := by
         have heq := hLen (X, t) hL
-        dsimp only [pktTranslateS1List, pktTranslate, NumTerm.evalLen]
-        simp [heq]
+        dsimp only [pktTranslateS1List, pktTranslate, NumTerm.evalLen]; simp [heq]
       have h4 : 4 ≤ B ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hB hB
       have ⟨hdp0, hsz0⟩ := pkt_s1_seq_bounds hB hS hρ hE (Nat.le_refl D) hWok
         (Γ := Γc) (d := D + d₀) (eBase := eBase) (by dsimp only [d₀]; omega)
         (by dsimp only [eBase]; omega) (by dsimp only [eBase, eS1]; omega)
-      have hpos : 1 ≤ B ^ (eBase + Δc.length + 4) * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
+      have hpos : 1 ≤ B ^ (eBase + Δc.length + 4) * S := Nat.mul_pos (pow_pos_of_ge2 hB _) hS
       have h2m : 2 * (B ^ (eBase + Δc.length + 4) * S) ≤ B ^ (eBase + Δc.length + 5) * S := by
-        calc _ ≤ B * (B ^ (eBase + Δc.length + 4) * S) := Nat.mul_le_mul_right _ hB
-          _ = B ^ (eBase + Δc.length + 5) * S := by
-              rw [← Nat.mul_assoc, Nat.mul_comm B, ← Nat.pow_succ]
+        rw [show eBase + Δc.length + 5 = eBase + Δc.length + 4 + 1 from rfl]
+        exact mul_pow_le_add (k := 1) (show 2 ≤ B ^ 1 by rw [Nat.pow_one]; exact hB)
       have hdp : (⟨Γc.map (pktTranslate ρ E),
           pktTranslateS1List ρ E (.s0 (.eq (.len X) t) :: Δc) W⟩ : PKTSequent N).depth ≤ D + d₀ := by
         dsimp only [pktTranslateS1List, pktTranslate, PKTSequent.depth,
-          PKTFormula.depth.maxDepth, PKTFormula.depth] at hdp0 ⊢; omega
+          PKTFormula.depth.maxDepth, PKTFormula.depth] at hdp0 ⊢; clear * - hdp0; omega
       have hsz : (⟨Γc.map (pktTranslate ρ E),
           pktTranslateS1List ρ E (.s0 (.eq (.len X) t) :: Δc) W⟩ : PKTSequent N).size ≤
           B ^ (eBase + Δc.length + 5) * S := by
         dsimp only [pktTranslateS1List, pktTranslate, PKTSequent.size,
-          PKTFormula.size.sumSize, PKTFormula.size] at hsz0 ⊢; omega
-      exact (pkt_constTrue_mem htrue hdp hsz).steps_le (by omega)
+          PKTFormula.size.sumSize, PKTFormula.size] at hsz0 ⊢; clear * - hsz0 hpos h2m; omega
+      exact (pkt_constTrue_mem htrue hdp hsz).steps_le (by clear * - h4; omega)
   | weakLen _ _ ih =>
       obtain ⟨dW, eW, dP, eP, eK, h⟩ := ih
       exact ⟨dW, eW, dP, eP, eK, fun N B D S hB hS ρ E hρ hE hLen =>
         h N B D S hB hS ρ E hρ hE fun p hp => hLen p (List.mem_cons_of_mem _ hp)⟩
   | @weakL Lc Γc Δc φ _ ih =>
-      obtain ⟨dW, eW, dP, eP, eK, h⟩ := ih
-      let dP' := max dP (max (pktListQDepth (φ :: Γc)) (dW + pktS1ListQDepth Δc))
-      let eBase := max eP (max (pktListSizeExp (φ :: Γc))
-        (max 1 (pktS1ListSizeExp Δc) * pktS1ListSizeExp Δc + eW))
-      refine ⟨dW, eW, dP', eBase + Δc.length + 4, eK + 1, fun N B D S hB hS ρ E hρ hE hLen => ?_⟩
-      obtain ⟨W, hW, hder⟩ := h N B D S hB hS ρ E hρ hE hLen
-      have ⟨hdp, hsz⟩ := pkt_s1_seq_bounds hB hS hρ hE (by omega : D ≤ D + dW) hW
-        (Γ := φ :: Γc) (d := D + dP') (eBase := eBase) (by dsimp only [dP']; omega)
-        (by dsimp only [eBase]; omega) (by dsimp only [eBase]; omega)
-      have hW_le : B ^ eP * S ≤ B ^ (eBase + Δc.length + 4) * S :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-      have hposK : 1 ≤ B ^ eK := Nat.pow_pos (by omega)
-      have hK2 : 2 * B ^ eK ≤ B ^ (eK + 1) := by
-        calc _ ≤ B * B ^ eK := Nat.mul_le_mul_right _ hB
-          _ = B ^ (eK + 1) := by rw [Nat.mul_comm, ← Nat.pow_succ]
-      exact ⟨W, hW, (PKTDerives.struct
-        (hder.mono (fun _ ha => ha) (d' := D + dP') (by dsimp only [dP']; omega) hW_le (Nat.le_refl _))
-        (fun _ ha => List.mem_cons_of_mem _ ha) (fun _ ha => ha) hdp hsz).steps_le (by omega)⟩
+      obtain ⟨_, _, _, _, _, h⟩ := ih
+      exact pkt_s1_left_struct h fun _ _ _ ha => List.mem_cons_of_mem _ ha
   | @weakR Lc Γc Δc δ _ ih =>
       obtain ⟨dW, eW, dP, eP, eK, h⟩ := ih
       let dP' := max dP (max (pktListQDepth Γc) (dW + pktS1ListQDepth (δ :: Δc)))
@@ -3020,78 +3075,36 @@ theorem compileVTC0Proof {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ
         (max 1 (pktS1ListSizeExp (δ :: Δc)) * pktS1ListSizeExp (δ :: Δc) + eW))
       refine ⟨dW, eW, dP', eBase + (δ :: Δc).length + 4, eK + 1, fun N B D S hB hS ρ E hρ hE hLen => ?_⟩
       obtain ⟨W, hW, hder⟩ := h N B D S hB hS ρ E hρ hE hLen
-      have hW_le : B ^ eP * S ≤ B ^ (eBase + (δ :: Δc).length + 4) * S :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-      have hd' := hder.mono (fun _ ha => ha) (d' := D + dP') (by dsimp only [dP']; omega) hW_le (Nat.le_refl _)
-      have hposK : 1 ≤ B ^ eK := Nat.pow_pos (by omega)
-      have hK2 : 2 * B ^ eK ≤ B ^ (eK + 1) := by
-        calc _ ≤ B * B ^ eK := Nat.mul_le_mul_right _ hB
-          _ = B ^ (eK + 1) := by rw [Nat.mul_comm, ← Nat.pow_succ]
       cases δ with
       | s0 φ =>
-          have ⟨hdp, hsz⟩ := pkt_s1_seq_bounds hB hS hρ hE (by omega : D ≤ D + dW) hW
-            (Γ := Γc) (Δ := .s0 φ :: Δc) (d := D + dP') (eBase := eBase)
-            (by dsimp only [dP']; omega) (by dsimp only [eBase]; omega) (by dsimp only [eBase]; omega)
-          exact ⟨W, hW, (PKTDerives.struct hd' (fun _ ha => ha)
-            (fun _ ha => List.mem_cons_of_mem _ ha) hdp hsz).steps_le (by omega)⟩
+          exact ⟨W, hW, pkt_s1_struct_wrap hB hS hρ hE hder hW
+            (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+            (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+            (fun _ ha => ha) (fun _ ha => List.mem_cons_of_mem _ ha)⟩
       | bExStr Y t φ =>
           let F : List (PKTFormula N) := List.replicate (t.evalLen ρ (fun U => (E U).length)) (.const false)
           have hW' : PKTWitOk B (D + dW) eW S ρ E (.bExStr Y t φ :: Δc) (F, W) :=
             ⟨List.length_replicate, fun f hf => by
               obtain ⟨_, rfl⟩ := List.mem_replicate.mp hf
-              exact ⟨Nat.zero_le _, Nat.mul_pos (Nat.pow_pos (by omega)) hS⟩, hW⟩
-          have ⟨hdp, hsz⟩ := pkt_s1_seq_bounds hB hS hρ hE (by omega : D ≤ D + dW) hW'
-            (Γ := Γc) (d := D + dP') (eBase := eBase) (by dsimp only [dP']; omega)
-            (by dsimp only [eBase]; omega) (by dsimp only [eBase]; omega)
-          exact ⟨(F, W), hW', (PKTDerives.struct hd' (fun _ ha => ha)
-            (fun _ ha => List.mem_cons_of_mem _ ha) hdp hsz).steps_le (by omega)⟩
+              exact ⟨Nat.zero_le _, Nat.mul_pos (pow_pos_of_ge2 hB _) hS⟩, hW⟩
+          exact ⟨(F, W), hW', pkt_s1_struct_wrap hB hS hρ hE hder hW'
+            (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+            (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+            (fun _ ha => ha) (fun _ ha => List.mem_cons_of_mem _ ha)⟩
   | @contrL Lc Γc Δc φ _ ih =>
-      obtain ⟨dW, eW, dP, eP, eK, h⟩ := ih
-      let dP' := max dP (max (pktListQDepth (φ :: Γc)) (dW + pktS1ListQDepth Δc))
-      let eBase := max eP (max (pktListSizeExp (φ :: Γc))
-        (max 1 (pktS1ListSizeExp Δc) * pktS1ListSizeExp Δc + eW))
-      refine ⟨dW, eW, dP', eBase + Δc.length + 4, eK + 1, fun N B D S hB hS ρ E hρ hE hLen => ?_⟩
-      obtain ⟨W, hW, hder⟩ := h N B D S hB hS ρ E hρ hE hLen
-      have ⟨hdp, hsz⟩ := pkt_s1_seq_bounds hB hS hρ hE (by omega : D ≤ D + dW) hW
-        (Γ := φ :: Γc) (d := D + dP') (eBase := eBase) (by dsimp only [dP']; omega)
-        (by dsimp only [eBase]; omega) (by dsimp only [eBase]; omega)
-      have hW_le : B ^ eP * S ≤ B ^ (eBase + Δc.length + 4) * S :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-      have hposK : 1 ≤ B ^ eK := Nat.pow_pos (by omega)
-      have hK2 : 2 * B ^ eK ≤ B ^ (eK + 1) := by
-        calc _ ≤ B * B ^ eK := Nat.mul_le_mul_right _ hB
-          _ = B ^ (eK + 1) := by rw [Nat.mul_comm, ← Nat.pow_succ]
-      refine ⟨W, hW, (PKTDerives.struct
-        (hder.mono (fun _ ha => ha) (d' := D + dP') (by dsimp only [dP']; omega) hW_le (Nat.le_refl _))
-        (fun _ ha => by
-          rcases List.mem_cons.mp ha with rfl | h1
-          · exact List.mem_cons_self
-          · exact h1)
-        (fun _ ha => ha) hdp hsz).steps_le (by omega)⟩
+      obtain ⟨_, _, _, _, _, h⟩ := ih
+      exact pkt_s1_left_struct h fun _ _ _ ha => (List.mem_cons.mp ha).elim (fun e => e ▸ List.mem_cons_self) id
   | @contrR Lc Γc Δc δ _ ih =>
       obtain ⟨dW, eW, dP, eP, eK, h⟩ := ih
       exact compileVTC0_contrR Lc Γc Δc δ dW eW dP eP eK h
   | @exchL Lc Γ₁ Γ₂ Δc φ ψ _ ih =>
-      obtain ⟨dW, eW, dP, eP, eK, h⟩ := ih
-      let Γout := Γ₁ ++ ψ :: φ :: Γ₂
-      let dP' := max dP (max (pktListQDepth Γout) (dW + pktS1ListQDepth Δc))
-      let eBase := max eP (max (pktListSizeExp Γout)
-        (max 1 (pktS1ListSizeExp Δc) * pktS1ListSizeExp Δc + eW))
-      refine ⟨dW, eW, dP', eBase + Δc.length + 4, eK + 1, fun N B D S hB hS ρ E hρ hE hLen => ?_⟩
-      obtain ⟨W, hW, hder⟩ := h N B D S hB hS ρ E hρ hE hLen
-      have ⟨hdp, hsz⟩ := pkt_s1_seq_bounds hB hS hρ hE (by omega : D ≤ D + dW) hW
-        (Γ := Γout) (d := D + dP') (eBase := eBase) (by dsimp only [dP']; omega)
-        (by dsimp only [eBase]; omega) (by dsimp only [eBase]; omega)
-      have hW_le : B ^ eP * S ≤ B ^ (eBase + Δc.length + 4) * S :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-      have hposK : 1 ≤ B ^ eK := Nat.pow_pos (by omega)
-      have hK2 : 2 * B ^ eK ≤ B ^ (eK + 1) := by
-        calc _ ≤ B * B ^ eK := Nat.mul_le_mul_right _ hB
-          _ = B ^ (eK + 1) := by rw [Nat.mul_comm, ← Nat.pow_succ]
-      refine ⟨W, hW, (PKTDerives.struct
-        (hder.mono (fun _ ha => ha) (d' := D + dP') (by dsimp only [dP']; omega) hW_le (Nat.le_refl _))
-        (fun x hx => ?_) (fun _ ha => ha) hdp hsz).steps_le (by omega)⟩
-      dsimp only [Γout]; simp only [List.map_append, List.map_cons, List.mem_append, List.mem_cons] at hx ⊢
+      obtain ⟨_, _, _, _, _, h⟩ := ih
+      refine pkt_s1_left_struct h fun _ _ x hx => ?_
+      simp only [List.map_append, List.map_cons, List.mem_append, List.mem_cons] at hx ⊢
       exact hx.elim Or.inl fun h1 => h1.elim (fun e => Or.inr (Or.inr (Or.inl e)))
         fun h2 => h2.elim (fun e => Or.inr (Or.inl e)) (Or.inr ∘ Or.inr ∘ Or.inr)
   | @exchR Lc Γc Δ₁ Δ₂ δ₁ δ₂ _ ih =>
@@ -3107,20 +3120,14 @@ theorem compileVTC0Proof {L : List (Nat × NumTerm)} {Γ : List SigmaB0Form} {Δ
         (PKTWitList.swapHead δ₁ δ₂ (PKTWitList.split Δ₁ W).2)
       have hW' : PKTWitOk B (D + dW) eW S ρ E Δout W' :=
         PKTWitOk_append Δ₁ _ _ hW1 (PKTWitOk_swapHead δ₁ δ₂ _ hWr)
-      have ⟨hdp, hsz⟩ := pkt_s1_seq_bounds hB hS hρ hE (by omega : D ≤ D + dW) hW'
-        (Γ := Γc) (d := D + dP') (eBase := eBase) (by dsimp only [dP']; omega)
-        (by dsimp only [eBase]; omega) (by dsimp only [eBase]; omega)
-      have hW_le : B ^ eP * S ≤ B ^ (eBase + Δout.length + 4) * S :=
-        Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-      have hposK : 1 ≤ B ^ eK := Nat.pow_pos (by omega)
-      have hK2 : 2 * B ^ eK ≤ B ^ (eK + 1) := by
-        calc _ ≤ B * B ^ eK := Nat.mul_le_mul_right _ hB
-          _ = B ^ (eK + 1) := by rw [Nat.mul_comm, ← Nat.pow_succ]
       obtain ⟨a, b, rest, hpre, hpost⟩ :=
         pktTranslateS1List_swapHead ρ E δ₁ δ₂ (PKTWitList.split Δ₁ W).2
-      refine ⟨W', hW', (PKTDerives.struct
-        (hder.mono (fun _ ha => ha) (d' := D + dP') (by dsimp only [dP']; omega) hW_le (Nat.le_refl _))
-        (fun _ ha => ha) (fun x hx => ?_) hdp hsz).steps_le (by omega)⟩
+      refine ⟨W', hW', pkt_s1_struct_wrap hB hS hρ hE hder hW'
+        (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+        (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+        (Nat.le_max_left _ _) (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+        (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+        (fun _ ha => ha) (fun x hx => ?_)⟩
       rw [pktTranslateS1List_split ρ E Δ₁ W, hpre] at hx
       rw [pktTranslateS1List_append ρ E Δ₁, hpost]
       simp only [List.mem_append, List.mem_cons] at hx ⊢
@@ -3190,42 +3197,26 @@ theorem vtc0_proof_translates_to_poly_pkt_env {L : List (Nat × NumTerm)}
   obtain ⟨W, _, hder⟩ := h N B D S hB hS ρ E hρ hE hLen
   rw [pktTranslateS1List_ofS0] at hder
   have hW_le : B ^ eP * S ≤ B ^ eW' * S :=
-    Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eW', eBase]; omega))
-  have hd' := hder.mono (fun _ ha => ha) (d' := D + d) (by dsimp only [d]; omega) hW_le (Nat.le_refl _)
-  have htarget_d : (⟨Γ.map (pktTranslate ρ E), Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).depth ≤
-      D + d := by
-    have h1 := maxDepth_map_pktTranslate_le hE ρ Γ
-    have h2 := maxDepth_map_pktTranslate_le hE ρ Δ
-    dsimp only [PKTSequent.depth, d]; omega
-  have htarget_s : (⟨Γ.map (pktTranslate ρ E), Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).size ≤
-      B ^ eW' * S := by
-    have h1 := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Γ
-    have h2 := sumSize_map_pktTranslate_le hB hS ρ E hρ hE Δ
-    have h1m : B ^ pktListSizeExp Γ * S ≤ B ^ eBase * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-    have h2m : B ^ pktListSizeExp Δ * S ≤ B ^ eBase * S :=
-      Nat.mul_le_mul_right S (Nat.pow_le_pow_right (by omega) (by dsimp only [eBase]; omega))
-    have hpos : 1 ≤ B ^ eBase * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-    have h8 : 8 * (B ^ eBase * S) ≤ B ^ eW' * S := by
-      calc _ ≤ B ^ 3 * (B ^ eBase * S) := Nat.mul_le_mul_right _ (pow3_ge_8 hB)
-        _ = B ^ eW' * S := by dsimp only [eW']; rw [← Nat.mul_assoc, Nat.mul_comm (B ^ 3), ← Nat.pow_add]
-    dsimp only [PKTSequent.size]; omega
+    pow_mul_le_pow_mul hB (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ 3))
+  have hd' := hder.mono (fun _ ha => ha) (d' := D + d)
+    (Nat.add_le_add_left (Nat.le_max_left _ _) D) hW_le (Nat.le_refl _)
+  have htarget_d : (⟨Γ.map (pktTranslate ρ E), Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).depth ≤ D + d :=
+    pkt_seq_depth_le hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  have htarget_s : (⟨Γ.map (pktTranslate ρ E), Δ.map (pktTranslate ρ E)⟩ : PKTSequent N).size ≤ B ^ eW' * S :=
+    pkt_seq_size_le (e := eBase) hB hS hρ hE (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
+      (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
   obtain ⟨D_pkt, hsteps, hsym⟩ := PKTDerives.toDerivation hd' htarget_d htarget_s
   refine ⟨D_pkt, hsteps, ?_⟩
-  have hposK : 1 ≤ B ^ eK := Nat.pow_pos (by omega)
-  have hposW : 1 ≤ B ^ eW' * S := Nat.mul_pos (Nat.pow_pos (by omega)) hS
-  have hmul : (B ^ eK + 1) * (B ^ eW' * S) + 1 ≤ 3 * (B ^ eK * (B ^ eW' * S)) := by
+  have hposK : 1 ≤ B ^ eK := pow_pos_of_ge2 hB eK
+  have hposW : 1 ≤ B ^ eW' * S := Nat.mul_pos (pow_pos_of_ge2 hB eW') hS
+  have h1 : B ^ eW' * S ≤ B ^ eK * (B ^ eW' * S) := Nat.le_mul_of_pos_left _ hposK
+  have h2 : 1 ≤ B ^ eK * (B ^ eW' * S) := Nat.mul_pos hposK hposW
+  have hmul : (B ^ eK + 1) * (B ^ eW' * S) + 1 ≤ 3 * (B ^ (eK + eW') * S) := by
     rw [Nat.add_mul, Nat.one_mul]
-    have h1 : B ^ eW' * S ≤ B ^ eK * (B ^ eW' * S) := Nat.le_mul_of_pos_left _ hposK
-    have h2 : 1 ≤ B ^ eK * (B ^ eW' * S) := Nat.mul_pos hposK hposW
-    omega
-  have hfin : 3 * (B ^ eK * (B ^ eW' * S)) ≤ B ^ eSz * S := by
-    calc _ ≤ B ^ 3 * (B ^ eK * (B ^ eW' * S)) := Nat.mul_le_mul_right _ (by have := pow3_ge_8 hB; omega)
-      _ = B ^ eSz * S := by
-          dsimp only [eSz]
-          rw [← Nat.mul_assoc, ← Nat.mul_assoc, Nat.mul_comm (B ^ 3), Nat.mul_assoc (B ^ eK),
-            Nat.mul_comm (B ^ 3), ← Nat.mul_assoc, ← Nat.pow_add, ← Nat.pow_add]
-  exact Nat.le_trans hsym (Nat.le_trans hmul hfin)
+    rw [← Nat.mul_assoc, ← Nat.pow_add] at h1 h2 ⊢; clear * - h1 h2; omega
+  exact Nat.le_trans hsym (Nat.le_trans hmul
+    (Nat.le_trans (Nat.mul_le_mul_right _ (by decide : 3 ≤ 8)) (mul_pow_le_add (e := eK + eW') (pow3_ge_8 hB))))
 
 /-- Canonical `n`-bit atomic `PKTFormula` string environment mapping every string variable to the
 `n` propositional input bits `var 0, …, var (n - 1)`. -/
