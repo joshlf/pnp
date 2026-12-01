@@ -1,8 +1,8 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, snapshot `fc03287`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, snapshot `f7e04a6`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
 
-## 1. Audited Module Inventory (22 Modules, 38,414 LoC)
+## 1. Audited Module Inventory (26 Modules, 42,524 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -20,25 +20,30 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `KRWMonotoneVsNonMonotoneBarrier.lean` | 768 | 140 | 122 | 70 | 108 | 32 | 140 | 0 |
 | *Subtotal (KRW Composition Core)* | *7,624* | *1,594* | *1,198* | *806* | *1,378* | *216* | *1,594* | *0* |
 | `PredictabilityAndDeficiencyCore.lean` | 1,410 | 149 | 129 | 3 | 65 | 84 | 149 | 0 |
-| `SemiMonotoneKRWComposition.lean` | 3,331 | 554 | 444 | 199 | 360 | 194 | 546 | 8 |
+| `SemiMonotoneKRWComposition.lean` | 3,331 | 553 | 443 | 199 | 360 | 193 | 545 | 8 |
 | `DinurMeirTopDownFormulaDepth.lean` | 2,044 | 262 | 188 | 35 | 104 | 158 | 248 | 14 |
 | `KRWFormulaDepthHorizonAtlas.lean` | 561 | 76 | 76 | 5 | 13 | 63 | 76 | 0 |
-| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,346* | *1,041* | *837* | *242* | *542* | *499* | *1,019* | *22* |
-| `RectangleDAGCore.lean` | 3,110 | 747 | 471 | 358 | 627 | 120 | 746 | 1 |
+| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,346* | *1,040* | *836* | *242* | *542* | *498* | *1,018* | *22* |
+| `RectangleDAGCore.lean` | 3,110 | 745 | 469 | 356 | 625 | 120 | 744 | 1 |
 | `GGKSResolutionLifting.lean` | 2,256 | 465 | 213 | 129 | 392 | 73 | 465 | 0 |
 | `MonotoneCircuitFromResolutionLB.lean` | 1,056 | 133 | 104 | 16 | 102 | 31 | 133 | 0 |
 | `CommunicationLiftingGrandAtlas.lean` | 363 | 66 | 66 | 0 | 19 | 47 | 66 | 0 |
-| *Subtotal (DAG-Like GGKS Lifting & Atlas)* | *6,785* | *1,411* | *854* | *503* | *1,140* | *271* | *1,410* | *1* |
-| `AlogtimeAndBFVPCore.lean` | 1,945 | 1,048 | 968 | 767 | 1,026 | 22 | 1,048 | 0 |
+| *Subtotal (DAG-Like GGKS Lifting & Atlas)* | *6,785* | *1,409* | *852* | *501* | *1,138* | *271* | *1,408* | *1* |
+| `AlogtimeAndBFVPCore.lean` | 1,945 | 1,042 | 962 | 767 | 1,020 | 22 | 1,042 | 0 |
 | `BussFormulaPebblingCore.lean` | 2,370 | 490 | 439 | 177 | 454 | 36 | 490 | 0 |
 | `BFVPNC1Completeness.lean` | 1,917 | 641 | 554 | 375 | 591 | 50 | 641 | 0 |
 | `FormulaEvalAndNC1Atlas.lean` | 281 | 4 | 4 | 0 | 0 | 4 | 4 | 0 |
-| *Subtotal (Buss `BFVP ∈ ALOGTIME = NC^1` & `CVP` Collapse)* | *6,513* | *2,183* | *1,965* | *1,319* | *2,071* | *112* | *2,183* | *0* |
-| **Total (All 22 Modules)** | **38,414** | **8,515** | **6,305** | **3,540** | **6,899** | **1,616** | **8,492** | **23** |
+| *Subtotal (Buss `BFVP ∈ ALOGTIME = NC^1` & `CVP` Collapse)* | *6,513* | *2,177* | *1,959* | *1,319* | *2,065* | *112* | *2,177* | *0* |
+| `STConnMonotoneKWGameCore.lean` | 2,086 | 405 | 292 | 68 | 378 | 27 | 405 | 0 |
+| `KWPathCutRoundElimination.lean` | 1,085 | 132 | 79 | 5 | 70 | 62 | 132 | 0 |
+| `STConnMonotoneDepthLowerBound.lean` | 614 | 86 | 58 | 0 | 69 | 17 | 86 | 0 |
+| `MonotoneDepthConnectivityAtlas.lean` | 325 | 48 | 48 | 0 | 18 | 30 | 48 | 0 |
+| *Subtotal (`STCONN` KW $\Theta(\log^2 N)$ Depth & `mNC^1 ⊊ mNL`)* | *4,110* | *671* | *477* | *73* | *535* | *136* | *671* | *0* |
+| **Total (All 26 Modules)** | **42,524** | **9,177** | **6,773** | **3,611** | **7,426** | **1,751** | **9,154** | **23** |
 
 ## 2. Exact Inventory of `noncomputable` Declarations (`23` Total)
 
-All `8,492 / 8,515` (`99.73%`) declarations are computable. The `23` (`0.27%`) `noncomputable` declarations are confined strictly to three earlier modules (`AlogtimeAndBFVPCore`, `BussFormulaPebblingCore`, `BFVPNC1Completeness`, and `FormulaEvalAndNC1Atlas` are all `100.0%` computable):
+All `9,154 / 9,177` (`99.75%`) declarations are computable. The `23` (`0.25%`) `noncomputable` declarations are confined strictly to three earlier modules (all four `AlogtimeAndBFVPCore`--`FormulaEvalAndNC1Atlas` modules and all four `STConnMonotoneKWGameCore`--`MonotoneDepthConnectivityAtlas` modules are `100.0%` computable):
 
 - **`SemiMonotoneKRWComposition.lean` (8 exported):** `minMonoDepth` (L244), `minMonoLeafSize` (L250), `restrictPartial` (L848), `packSupportVec` (L1869), `leafVecA` (L1891), `leafGadgetProto` (L1917), `simProtoRec` (L1932), `leafBudget` (L1964).
 - **`DinurMeirTopDownFormulaDepth.lean` (11 exported, 3 private):** `rectEdgeSum` (L258), `weightedKhrapchenkoPotential` (L264), `weightedKhrapchenkoTopDown` (L353), `hammingOnePairs` (L506), `khrapchenkoPotential` (L556), `khrapchenkoTopDownPotential` (L604), `liftCompSet` (L709), `liftVertexMass` (L753), `liftEdgeWeight` (L759), `liftCompEdges` (L796), `maskParitySet` (L1792), plus private helpers `compFiber` (L931), `liftedEdgeSlice` (L1030), `maskedBlockFiber` (L1798).
@@ -83,3 +88,8 @@ All `8,492 / 8,515` (`99.73%`) declarations are computable. The `23` (`0.27%`) `
 | `ProjReduces`, `NC1Reduces`, & unconditional `NC^1`-completeness of `bfvpWord` | `BFVPNC1Completeness.lean` | `ProjReduces`, `NC1Reduces`, `projReduces_to_nc1Reduces`, `inNC1_of_nc1Reduces`, `bfvpWord`, `bfvpWord_in_nc1`, `nc1_reduces_to_bfvp`, `unbalanced_formula_to_bfvpWord`, `bfvp_is_nc1_complete` | L196, L203, L262, L376, L622, L687, L884, L915, L948 | `[propext]` (`ProjReduces`/`NC1Reduces`/`bfvpWord`), `[propext, Quot.sound]` (`bfvpWord_in_nc1`), Choice (`bfvp_is_nc1_complete`) |
 | `CVP` `P`-completeness, 4-way `CVP <=_{NC^1} BFVP <-> P = NC^1` collapse, & `KRW` block | `BFVPNC1Completeness.lean` | `CVPGate`, `cvpWord`, `cvp_in_BM_P`, `boolFormula_to_cvp`, `bfvp_reduces_to_cvp`, `inPPoly_reduces_to_cvp`, `inBM_P_reduces_to_cvp`, `cvp_is_p_complete`, `cvp_reduces_to_bfvp_iff_p_eq_nc1`, `uniform_p_eq_nc1_implies_cvp_reduces_to_bfvp`, `krw_implies_cvp_not_reduces_to_bfvp` | L965, L1083, L1253, L1665, L1740, L1791, L1868, L1872, L1880, L1902, L1910 | `[]` (`cvpWord`), `[propext, Classical.choice, Quot.sound]` (theorems) |
 | Seven-tier `U-ALOGTIME` tower, `VNC^1 = V^1` transfer, `KRW` barrier, & Grand Atlas | `FormulaEvalAndNC1Atlas.lean` | `alogtime_seven_tier_complexity_tower`, `vnc1_eq_v1_implies_cvp_reduces_to_bfvp`, `krw_implies_vnc1_strictly_below_v1_and_cvp_not_reduces`, `alogtime_bfvp_nc1_grand_atlas` | L75, L99, L119, L159 | `[propext, Classical.choice, Quot.sound]` |
+| Directed & undirected `s-t` connectivity, `mNL ⊆ mNC^2`, Savitch `O(log^2 n)` upper bounds | `STConnMonotoneKWGameCore.lean` | `stConnFn`, `undirSTConnFn`, `stConnFamily_in_mNL`, `undirSTConnFamily_in_mNL`, `stConn_savitch_monoFormula_ub`, `undirSTConn_savitch_monoFormula_ub` | L148, L170, L796, L815, L1124, L1139 | `[propext, Quot.sound]` (`*Fn`); Choice (`*_in_mNL`, `savitch_*_ub`) |
+| Layered `STCONN`, KW path--cut games, & formula/circuit compilation | `STConnMonotoneKWGameCore.lean` | `layeredSTConn`, `SolvesDirPathCut`, `SolvesUndirPathCut`, `monotone_formula_depth_ge_pathCut_cc`, `stConn_monoFormula_to_dirPathCut`, `undirSTConn_monoFormula_to_undirPathCut`, `stConn_monotoneCircuit_to_dirPathCut`, `undirSTConn_monotoneCircuit_to_undirPathCut` | L1293, L1805, L1814, L1927, L1967, L2017, L2059, L2075 | `[]` (`Solves*PathCut`); `[propext, Quot.sound]` (`stConn_*`); Choice (`undir*`, `monotone_formula_depth_ge_pathCut_cc`) |
+| Adversarial `foldGap`, `PathCutDARTState`, & KW `Ω(log L · log W)` round elimination | `KWPathCutRoundElimination.lean` | `foldGap`, `advLayerColors`, `PathCutDARTState`, `pathCut_leaf_contradiction`, `pathCut_dart_step_preservation`, `kw_pathCut_round_elimination`, `kw_dirPathCut_round_elimination`, `kw_pathCut_omega_log_sq` | L87, L163, L172, L284, L920, L1048, L1060, L1071 | `[propext, Classical.choice, Quot.sound]` |
+| `Ω(log^2 N)` depth (`N >= 2^47`), `N^{Ω(log N)}` size (`N >= 2^52`), & `mNC^1 ⊊ mNL` | `STConnMonotoneDepthLowerBound.lean` | `layeredSTConn_monotone_formula_depth_lb`, `layeredSTConn_monotone_circuit_depth_lb`, `layeredSTConn_monotone_leafSize_lb`, `stConn_monotone_formula_depth_lb`, `undirSTConn_monotone_formula_depth_lb`, `stConn_monotone_circuit_depth_lb`, `undirSTConn_monotone_circuit_depth_lb`, `stConn_monotone_leafSize_lb`, `undirSTConn_monotone_leafSize_lb`, `stConn_not_in_mNC1`, `undirSTConn_not_in_mNC1`, `stConn_separates_mNC1_from_mNL`, `undirSTConn_separates_mNC1_from_mNL` | L226, L261, L295, L335, L365, L389, L414, L438, L470, L549, L568, L587, L602 | `[propext, Classical.choice, Quot.sound]` |
+| Tight `Θ(log^2 N)` `STCONN` package, unified hierarchy, & Grand Connectivity Atlas | `MonotoneDepthConnectivityAtlas.lean` | `stConn_tight_depth_package`, `monotone_hierarchy_with_stConn_package`, `monotone_depth_connectivity_grand_atlas`, `stConn_theta_log_sq_and_mNC1_lt_mNL_summary` | L161, L215, L254, L270 | `[propext, Classical.choice, Quot.sound]` |
