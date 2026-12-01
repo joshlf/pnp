@@ -386,6 +386,7 @@ import PNP.DualLightAffineSoundCore
 import PNP.DualLightAffineSoundImp
 import PNP.DualLightAffineSoundMid
 import PNP.DualLightAffineUnstratSep
+import PNP.DynamicalSatisfiabilityResKSpace
 import PNP.EFAutomatabilityBarrier
 import PNP.EFReflectionPrinciple
 import PNP.EFReflectionPrincipleCore
@@ -1019,6 +1020,9 @@ import PNP.TreeEvalCatalyticSpace
 import PNP.TreeRefAndBlockDegreeLB
 import PNP.TreeRefFormulaAndSatUB
 import PNP.TreeResBeamePitassiAutomator
+import PNP.TreeResKAndDynamicalSpaceAtlas
+import PNP.TreeResKAndSpaceCore
+import PNP.TreeResKStrictSizeHierarchy
 import PNP.TreeResXorAndAtlas
 import PNP.UltimateKarpLiptonOM
 import PNP.UnaryVsBinaryPigeonholeDichotomy

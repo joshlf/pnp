@@ -1234,6 +1234,16 @@ private theorem rcpStep_isContradiction_of_add_negSlab {n : Nat} (q : CPLineq n)
     (q.add (negSlab q)).isContradiction = true :=
   add_negSlab_isContradiction q
 
+private theorem splitCheck_mem_target {n : Nat} {g l : CPLineq n} {tar : CPClause n}
+    (h : cpClauseSplitCheck [g] l tar = true) (hneq : cplineqBeq g l ≠ true) : g ∈ tar := by
+  rcases (cpClauseSplitCheck_iff [g] l tar).mp h g List.mem_cons_self with heq | hm
+  · exact absurd ((cplineqBeq_iff g l).mpr heq) hneq
+  · exact hm
+
+private theorem splitCheck_singleton_nil {n : Nat} {g l : CPLineq n}
+    (h : cpClauseSplitCheck [g] l [] = true) : g = l :=
+  (cpClauseSplitCheck_iff [g] l []).mp h g List.mem_cons_self |>.elim id (fun hmem => nomatch hmem)
+
 private def stepRCPToCP {n : Nat} {cnf : CNF n} {pref : List (RCPStep n)}
     (st : RCPToCPState cnf pref) (s : RCPStep n)
     (hv : s.isValid cnf (pref.map RCPStep.clause) = true)
@@ -1308,31 +1318,36 @@ private def stepRCPToCP {n : Nat} {cnf : CNF n} {pref : List (RCPStep n)}
           rw [hsteps', List.length_append, List.length_singleton, hidx']; omega
         rw [hlast_idx, hineq']
         exact hcon
-      have keepExisting : ∀ (j : Nat) (l : CPLineq n)
+      have keepFromMem : ∀ (j : Nat) (l : CPLineq n) (tar : CPClause n)
           (hj_map : j < b.steps.length ∧ b.run.getD j (.zero n) = l)
-          (hcl : s.clause = [l]),
+          (hmem : l ∈ tar) (htw : tar.length ≤ 1) (hcl : s.clause = tar),
           RCPToCPState cnf (pref ++ [s]) := by
-        intro j l ⟨hj1, hj2⟩ hcl
-        have hbp := s.bitSize_pos
-        have hup := s.unarySize_pos
-        refine .active b (idxMap ++ [j])
-          (by rw [List.length_append, List.length_singleton, List.length_append, List.length_singleton, hlen])
-          (by rw [List.length_append, List.length_singleton]; omega)
-          (by rw [rcpPrefBit_snoc]; omega)
-          (by rw [rcpPrefUnary_snoc]; omega)
-          (fun i hi => ?_)
-        rw [List.length_append, List.length_singleton] at hi
-        by_cases hlt : i < pref.length
-        · rw [List.getElem_append_left hlt]
-          obtain ⟨l₀, j', hcl_i, hj1', hj2', hj3'⟩ := hinv i hlt
-          refine ⟨l₀, j', hcl_i, ?_, hj2', hj3'⟩
-          rw [List.getElem?_append_left (by rw [hlen]; exact hlt)]
-          exact hj1'
-        · have hieq : i = pref.length := by omega
-          subst hieq
-          simp only [List.getElem_append_right (Nat.le_refl _), Nat.sub_self, List.getElem_cons_zero, hcl]
-          refine ⟨l, j, rfl, ?_, hj1, hj2⟩
-          rw [List.getElem?_append_right (by rw [hlen]), hlen, Nat.sub_self, List.getElem?_cons_zero]
+        intro j l tar ⟨hj1, hj2⟩ hmem htw hcl
+        cases tar with
+        | nil => exact False.elim (List.not_mem_nil hmem)
+        | cons t₀ ts₀ =>
+            cases ts₀ with
+            | cons _ _ => simp only [List.length_cons] at htw; omega
+            | nil =>
+                have heq : l = t₀ := List.mem_singleton.mp hmem
+                subst heq
+                have hbp := s.bitSize_pos; have hup := s.unarySize_pos
+                refine .active b (idxMap ++ [j])
+                  (by rw [List.length_append, List.length_singleton, List.length_append, List.length_singleton, hlen])
+                  (by rw [List.length_append, List.length_singleton]; omega)
+                  (by rw [rcpPrefBit_snoc]; omega) (by rw [rcpPrefUnary_snoc]; omega) (fun i hi => ?_)
+                rw [List.length_append, List.length_singleton] at hi
+                by_cases hlt : i < pref.length
+                · rw [List.getElem_append_left hlt]
+                  obtain ⟨l₀, j', hcl_i, hj1', hj2', hj3'⟩ := hinv i hlt
+                  exact ⟨l₀, j', hcl_i,
+                    by rw [List.getElem?_append_left (by rw [hlen]; exact hlt)]; exact hj1', hj2', hj3'⟩
+                · have hieq : i = pref.length := by omega
+                  subst hieq
+                  simp only [List.getElem_append_right (Nat.le_refl _), Nat.sub_self, List.getElem_cons_zero, hcl]
+                  exact ⟨l, j, rfl,
+                    by rw [List.getElem?_append_right (by rw [hlen]), hlen, Nat.sub_self, List.getElem?_cons_zero],
+                    hj1, hj2⟩
       cases s with
       | axClause c =>
           have hv' : (CPStep.axiomClause c).isValid cnf b.run = true :=
@@ -1363,17 +1378,7 @@ private def stepRCPToCP {n : Nat} {cnf : CNF n} {pref : List (RCPStep n)}
               rw [hget] at hv
               obtain ⟨l₀, j, ⟨rfl, _, hj1, hj2⟩⟩ := lookup_idx hget
               have hmem_tar : l₀ ∈ target := (cpClauseSubset_iff [l₀] target).mp hv l₀ List.mem_cons_self
-              dsimp only [RCPStep.clause] at hwid
-              cases target with
-              | nil => exact False.elim (List.not_mem_nil hmem_tar)
-              | cons t₀ ts₀ =>
-                  cases ts₀ with
-                  | nil =>
-                      have heq : l₀ = t₀ := List.mem_singleton.mp hmem_tar
-                      subst heq
-                      exact keepExisting j l₀ ⟨hj1, hj2⟩ rfl
-                  | cons _ _ =>
-                      simp only [List.length_cons] at hwid; omega
+              exact keepFromMem j l₀ target ⟨hj1, hj2⟩ hmem_tar hwid rfl
       | elimContra idx l target =>
           dsimp only [RCPStep.isValid] at hv
           cases hget : cl[idx]? with
@@ -1395,32 +1400,13 @@ private def stepRCPToCP {n : Nat} {cnf : CNF n} {pref : List (RCPStep n)}
                 have hrun_len : j < b.run.length := by rw [b.run_length]; exact hj1
                 refine finishWith (.scale 1 j) (decide_eq_true hrun_len) ?_ ?_ ?_
                 · dsimp only [CPStep.ineq]; rw [hj2, cplineq_scale_one]; exact hv.1
-                · dsimp only [cpStepBitSize, RCPStep.bitSize]
-                  rw [hj2, cplineq_scale_one]
+                · dsimp only [cpStepBitSize, RCPStep.bitSize]; rw [hj2, cplineq_scale_one]
                   have hlog : Nat.log2 2 = 1 := by decide
-                  rw [hlog]
-                  have hpos := lineqBitSize_pos l₀
-                  omega
-                · dsimp only [cpStepUnarySize, RCPStep.unarySize]
-                  rw [hj2, cplineq_scale_one]
-                  have hpos := cplineqUnaryWeight_pos l₀
-                  omega
+                  rw [hlog]; have hpos := lineqBitSize_pos l₀; omega
+                · dsimp only [cpStepUnarySize, RCPStep.unarySize]; rw [hj2, cplineq_scale_one]
+                  have hpos := cplineqUnaryWeight_pos l₀; omega
               else
-                have hmt : l₀ ∈ target := by
-                  rcases (cpClauseSplitCheck_iff [l₀] l target).mp hv.2 l₀ List.mem_cons_self with heq | hm
-                  · exfalso; exact hc ((cplineqBeq_iff l₀ l).mpr heq)
-                  · exact hm
-                dsimp only [RCPStep.clause] at hwid
-                cases target with
-                | nil => exact False.elim (List.not_mem_nil hmt)
-                | cons t₀ ts₀ =>
-                    cases ts₀ with
-                    | nil =>
-                        have heq : l₀ = t₀ := List.mem_singleton.mp hmt
-                        subst heq
-                        exact keepExisting j l₀ ⟨hj1, hj2⟩ rfl
-                    | cons _ _ =>
-                        simp only [List.length_cons] at hwid; omega
+                exact keepFromMem j l₀ target ⟨hj1, hj2⟩ (splitCheck_mem_target hv.2 hc) hwid rfl
       | add i₁ i₂ l₁ l₂ target =>
           dsimp only [RCPStep.clause] at hwid
           cases target with
@@ -1440,14 +1426,8 @@ private def stepRCPToCP {n : Nat} {cnf : CNF n} {pref : List (RCPStep n)}
                       simp only [Bool.and_eq_true] at hv
                       obtain ⟨g₁, j₁, ⟨rfl, _, hj1a, hj1b⟩⟩ := lookup_idx h1
                       obtain ⟨g₂, j₂, ⟨rfl, _, hj2a, hj2b⟩⟩ := lookup_idx h2
-                      have heq1 : g₁ = l₁ := by
-                        rcases (cpClauseSplitCheck_iff [g₁] l₁ []).mp hv.1 g₁ List.mem_cons_self with h | h
-                        · exact h
-                        · cases h
-                      have heq2 : g₂ = l₂ := by
-                        rcases (cpClauseSplitCheck_iff [g₂] l₂ []).mp hv.2 g₂ List.mem_cons_self with h | h
-                        · exact h
-                        · cases h
+                      have heq1 : g₁ = l₁ := splitCheck_singleton_nil hv.1
+                      have heq2 : g₂ = l₂ := splitCheck_singleton_nil hv.2
                       subst heq1; subst heq2
                       have hval : (CPStep.add j₁ j₂).isValid cnf b.run = true := by
                         dsimp only [CPStep.isValid]
@@ -1471,10 +1451,7 @@ private def stepRCPToCP {n : Nat} {cnf : CNF n} {pref : List (RCPStep n)}
               | some G =>
                   rw [hget] at hv
                   obtain ⟨g, j, ⟨rfl, _, hja, hjb⟩⟩ := lookup_idx hget
-                  have heq : g = l := by
-                    rcases (cpClauseSplitCheck_iff [g] l []).mp hv g List.mem_cons_self with h | h
-                    · exact h
-                    · cases h
+                  have heq : g = l := splitCheck_singleton_nil hv
                   subst heq
                   have hval : (CPStep.scale k j).isValid cnf b.run = true := by
                     dsimp only [CPStep.isValid]; rw [b.run_length]; exact decide_eq_true hja
@@ -1499,10 +1476,7 @@ private def stepRCPToCP {n : Nat} {cnf : CNF n} {pref : List (RCPStep n)}
                   rw [hget] at hv
                   simp only [Bool.and_eq_true, decide_eq_true_eq] at hv
                   obtain ⟨g, j, ⟨rfl, _, hja, hjb⟩⟩ := lookup_idx hget
-                  have heq : g = l := by
-                    rcases (cpClauseSplitCheck_iff [g] l []).mp hv.2 g List.mem_cons_self with h | h
-                    · exact h
-                    · cases h
+                  have heq : g = l := splitCheck_singleton_nil hv.2
                   subst heq
                   have hdiv' := (cplineqDivisible_iff d g).mp hv.1.2
                   have hval : (CPStep.div d j).isValid cnf b.run = true := by
@@ -1551,37 +1525,9 @@ private def stepRCPToCP {n : Nat} {cnf : CNF n} {pref : List (RCPStep n)}
                         have hln := cplineqUnaryWeight_add_negSlab g₁
                         omega
                     else
-                      have ht2 : g₂ ∈ target := by
-                        rcases (cpClauseSplitCheck_iff [g₂] (negSlab q) target).mp hv.2 g₂ List.mem_cons_self with h | h
-                        · exfalso; exact hc2 ((cplineqBeq_iff g₂ (negSlab q)).mpr h)
-                        · exact h
-                      dsimp only [RCPStep.clause] at hwid
-                      cases target with
-                      | nil => exact False.elim (List.not_mem_nil ht2)
-                      | cons t₀ ts₀ =>
-                          cases ts₀ with
-                          | nil =>
-                              have heq : g₂ = t₀ := List.mem_singleton.mp ht2
-                              subst heq
-                              exact keepExisting j₂ g₂ ⟨hj2a, hj2b⟩ rfl
-                          | cons _ _ =>
-                              simp only [List.length_cons] at hwid; omega
+                      exact keepFromMem j₂ g₂ target ⟨hj2a, hj2b⟩ (splitCheck_mem_target hv.2 hc2) hwid rfl
                   else
-                    have ht1 : g₁ ∈ target := by
-                      rcases (cpClauseSplitCheck_iff [g₁] q target).mp hv.1 g₁ List.mem_cons_self with h | h
-                      · exfalso; exact hc1 ((cplineqBeq_iff g₁ q).mpr h)
-                      · exact h
-                    dsimp only [RCPStep.clause] at hwid
-                    cases target with
-                    | nil => exact False.elim (List.not_mem_nil ht1)
-                    | cons t₀ ts₀ =>
-                        cases ts₀ with
-                        | nil =>
-                            have heq : g₁ = t₀ := List.mem_singleton.mp ht1
-                            subst heq
-                            exact keepExisting j₁ g₁ ⟨hj1a, hj1b⟩ rfl
-                        | cons _ _ =>
-                            simp only [List.length_cons] at hwid; omega
+                    exact keepFromMem j₁ g₁ target ⟨hj1a, hj1b⟩ (splitCheck_mem_target hv.1 hc1) hwid rfl
 
 private def runRCPToCP {n : Nat} {cnf : CNF n} :
     ∀ (pref rest : List (RCPStep n)),
@@ -1951,144 +1897,158 @@ private theorem peel_single_le (n m : Nat) :
   have hpos : 1 ≤ n + 1 := Nat.succ_pos n
   omega
 
-private def rcpPeelClause {n : Nat} {cnf : CNF n} (orig : Clause n)
-    (b : RCPBuilder cnf) (idxCur : Nat) (pref rest : Clause n)
-    (hcur : b.derived[idxCur]? = some (clauseToCPLineq rest :: pref.map litToCPLineq))
-    (hperm : (rest ++ pref).Perm orig) :
-    { p : RCPBuilder cnf × Nat //
-      RCPExtBound b p.1 (2 * rest.length + 1) (peelUnit n orig.length) ∧
-      p.2 < p.1.steps.length ∧
-      p.1.derived[p.2]? = some (orig.map litToCPLineq) } :=
-  match rest with
-  | [] => by
-      let target := orig.map litToCPLineq
-      let s0 := RCPStep.elimContra idxCur (clauseToCPLineq []) target
-      have hval : s0.isValid cnf b.derived = true := by
-        dsimp only [s0, RCPStep.isValid]; rw [hcur, Bool.and_eq_true]
-        refine ⟨clauseToCPLineq_nil_isContradiction, (cpClauseSplitCheck_iff _ _ _).mpr fun m hm => ?_⟩
-        rcases List.mem_cons.mp hm with rfl | hm'
-        · exact Or.inl rfl
-        · obtain ⟨lt, hlt_mem, rfl⟩ := List.mem_map.mp hm'
-          exact Or.inr (List.mem_map_of_mem (hperm.subset (List.mem_append_right [] hlt_mem)))
-      obtain ⟨⟨b', idx'⟩, hst', hidx', hder'⟩ := b.push s0 hval
-      have hs0 : s0.bitSize ≤ peelUnit n orig.length ∧ s0.unarySize ≤ peelUnit n orig.length := by
-        dsimp only [s0, RCPStep.bitSize, RCPStep.unarySize, target, peelUnit]
-        have hb0 := lineqBitSize_le_of_bound (clauseToCPLineq ([] : Clause n)) (orig.length + 1)
-          (fun v => Nat.le_trans (clauseToCPLineq_coeff_le [] v) (Nat.zero_le _))
-          (Nat.le_trans (clauseToCPLineq_rhs_le []) (by simp only [List.length_nil]; omega))
-        have hu0 := cplineqUnaryWeight_le_of_bound (clauseToCPLineq ([] : Clause n)) (orig.length + 1)
-          (fun v => Nat.le_trans (clauseToCPLineq_coeff_le [] v) (Nat.zero_le _))
-          (Nat.le_trans (clauseToCPLineq_rhs_le []) (by simp only [List.length_nil]; omega))
-        have hmb := cplineq_foldl_bitSize_map_lit orig
-        have hmu := cplineq_foldl_unary_map_lit orig
-        have hmul_b : orig.length * (2 * (n + 1)) ≤ orig.length * (2 * (n + 1) + 1) :=
-          Nat.mul_le_mul_left _ (by omega)
-        have hmul_le := peel_single_le n orig.length
-        omega
-      refine ⟨(b', idx'), (RCPExtBound.of_push hst' hs0).mono_len (by simp),
-        by rw [hst', List.length_append, List.length_singleton, hidx']; exact Nat.lt_succ_self _, hder'⟩
-  | [lt] => by
-      let target := orig.map litToCPLineq
-      let s0 := RCPStep.weaken idxCur target
-      have hval : s0.isValid cnf b.derived = true := by
-        dsimp only [s0, RCPStep.isValid]; rw [hcur]
-        refine (cpClauseSubset_iff _ _).mpr fun m hm => ?_
-        rw [clauseToCPLineq_singleton] at hm
-        rcases List.mem_cons.mp hm with rfl | hm'
-        · exact List.mem_map_of_mem (hperm.subset List.mem_cons_self)
-        · obtain ⟨lt', hlt', rfl⟩ := List.mem_map.mp hm'
-          exact List.mem_map_of_mem (hperm.subset (List.mem_cons_of_mem _ hlt'))
-      obtain ⟨⟨b', idx'⟩, hst', hidx', hder'⟩ := b.push s0 hval
-      have hs0 : s0.bitSize ≤ peelUnit n orig.length ∧ s0.unarySize ≤ peelUnit n orig.length := by
-        dsimp only [s0, RCPStep.bitSize, RCPStep.unarySize, target, peelUnit]
-        have hmb := cplineq_foldl_bitSize_map_lit orig
-        have hmu := cplineq_foldl_unary_map_lit orig
-        have hmul_b : orig.length * (2 * (n + 1)) ≤ orig.length * (2 * (n + 1) + 1) :=
-          Nat.mul_le_mul_left _ (by omega)
-        omega
-      refine ⟨(b', idx'), (RCPExtBound.of_push hst' hs0).mono_len (by simp),
-        by rw [hst', List.length_append, List.length_singleton, hidx']; exact Nat.lt_succ_self _, hder'⟩
-  | lt :: r :: rs' => by
-      have horig_len : (lt :: r :: rs').length + pref.length = orig.length := by
-        rw [← List.length_append]; exact hperm.length_eq
+private theorem rcpPeel_leaf_bounds {n : Nat} (orig : Clause n) :
+    let target := orig.map litToCPLineq
+    ((RCPStep.elimContra 0 (clauseToCPLineq []) target).bitSize ≤ peelUnit n orig.length ∧
+     (RCPStep.elimContra 0 (clauseToCPLineq []) target).unarySize ≤ peelUnit n orig.length) ∧
+    ((RCPStep.weaken 0 target).bitSize ≤ peelUnit n orig.length ∧
+     (RCPStep.weaken 0 target).unarySize ≤ peelUnit n orig.length) := by
+  have hmb := cplineq_foldl_bitSize_map_lit orig
+  have hmu := cplineq_foldl_unary_map_lit orig
+  have hmul_b : orig.length * (2 * (n + 1)) ≤ orig.length * (2 * (n + 1) + 1) :=
+    Nat.mul_le_mul_left _ (by omega)
+  have hb0 := lineqBitSize_le_of_bound (clauseToCPLineq ([] : Clause n)) (orig.length + 1)
+    (fun v => Nat.le_trans (clauseToCPLineq_coeff_le [] v) (Nat.zero_le _))
+    (Nat.le_trans (clauseToCPLineq_rhs_le []) (by simp only [List.length_nil]; omega))
+  have hu0 := cplineqUnaryWeight_le_of_bound (clauseToCPLineq ([] : Clause n)) (orig.length + 1)
+    (fun v => Nat.le_trans (clauseToCPLineq_coeff_le [] v) (Nat.zero_le _))
+    (Nat.le_trans (clauseToCPLineq_rhs_le []) (by simp only [List.length_nil]; omega))
+  have hmul_le := peel_single_le n orig.length
+  dsimp only [RCPStep.bitSize, RCPStep.unarySize, peelUnit]
+  exact ⟨⟨by omega, by omega⟩, ⟨by omega, by omega⟩⟩
+
+private theorem rcpPeel_step_bounds {n : Nat} (orig pref rest : Clause n) (lt : Lit n)
+    (hperm : ((lt :: rest) ++ pref).Perm orig) :
+    let q := litToCPLineq lt
+    let s1 : RCPStep n := .axSplit q
+    let s2 : RCPStep n := .add 0 0 (clauseToCPLineq (lt :: rest)) (negSlab q) (q :: pref.map litToCPLineq)
+    (s1.bitSize ≤ peelUnit n orig.length ∧ s1.unarySize ≤ peelUnit n orig.length) ∧
+    (s2.bitSize ≤ peelUnit n orig.length ∧ s2.unarySize ≤ peelUnit n orig.length) := by
+  have horig_len : (lt :: rest).length + pref.length = orig.length := by
+    rw [← List.length_append]; exact hperm.length_eq
+  have horig : (lt :: rest).length ≤ orig.length := by simp only [List.length_cons] at horig_len ⊢; omega
+  have hs1 : (RCPStep.axSplit (litToCPLineq lt)).bitSize ≤ peelUnit n orig.length ∧
+      (RCPStep.axSplit (litToCPLineq lt)).unarySize ≤ peelUnit n orig.length := by
+    dsimp only [RCPStep.bitSize, RCPStep.unarySize, peelUnit]; rw [negSlab_litToCPLineq]
+    have ha := lineqBitSize_litToCPLineq lt; have hb := lineqBitSize_litToCPLineq (negLit lt)
+    have hc := cplineqUnaryWeight_litToCPLineq lt; have hd := cplineqUnaryWeight_litToCPLineq (negLit lt)
+    have hm := Nat.le_mul_of_pos_right (4 * (n + 1)) (show 1 ≤ orig.length + 3 by omega)
+    omega
+  have hco : ∀ v, ((clauseToCPLineq (lt :: rest)).coeffs v).natAbs ≤ orig.length :=
+    fun v => Nat.le_trans (clauseToCPLineq_coeff_le _ v) horig
+  have hrh : (clauseToCPLineq (lt :: rest)).rhs.natAbs ≤ orig.length + 1 :=
+    Nat.le_trans (clauseToCPLineq_rhs_le _) (by omega)
+  have hco2 : ∀ v, (((clauseToCPLineq (lt :: rest)).add (negSlab (litToCPLineq lt))).coeffs v).natAbs ≤
+      orig.length := fun v => by
+    rw [clauseToCPLineq_cons_add_negLit]
+    exact Nat.le_trans (clauseToCPLineq_coeff_le _ v) (by simp only [List.length_cons] at horig ⊢; omega)
+  have hrh2 : ((clauseToCPLineq (lt :: rest)).add (negSlab (litToCPLineq lt))).rhs.natAbs ≤
+      orig.length + 1 := by
+    rw [clauseToCPLineq_cons_add_negLit]
+    exact Nat.le_trans (clauseToCPLineq_rhs_le _) (by simp only [List.length_cons] at horig ⊢; omega)
+  have hb1 := lineqBitSize_le_of_bound (clauseToCPLineq (lt :: rest)) (orig.length + 1)
+    (fun v => by have := hco v; omega) hrh
+  have hu1 := cplineqUnaryWeight_le_of_bound (clauseToCPLineq (lt :: rest)) (orig.length + 1)
+    (fun v => by have := hco v; omega) hrh
+  have hb2 : lineqBitSize (negSlab (litToCPLineq lt)) ≤ 2 * (n + 1) := by
+    rw [negSlab_litToCPLineq]; exact lineqBitSize_litToCPLineq (negLit lt)
+  have hu2 : cplineqUnaryWeight (negSlab (litToCPLineq lt)) ≤ 2 * (n + 1) + 1 := by
+    rw [negSlab_litToCPLineq]; exact cplineqUnaryWeight_litToCPLineq (negLit lt)
+  have hb3 := lineqBitSize_le_of_bound
+    ((clauseToCPLineq (lt :: rest)).add (negSlab (litToCPLineq lt))) (orig.length + 1)
+    (fun v => Nat.le_trans (hco2 v) (Nat.le_succ _)) hrh2
+  have hu3 := cplineqUnaryWeight_le_of_bound
+    ((clauseToCPLineq (lt :: rest)).add (negSlab (litToCPLineq lt))) (orig.length + 1)
+    (fun v => Nat.le_trans (hco2 v) (Nat.le_succ _)) hrh2
+  have hb4 := lineqBitSize_litToCPLineq lt; have hu4 := cplineqUnaryWeight_litToCPLineq lt
+  have hm_pref_b := cplineq_foldl_bitSize_map_lit pref
+  have hm_pref_u := cplineq_foldl_unary_map_lit pref
+  have hm_orig_b : pref.length * (2 * (n + 1)) ≤ orig.length * (2 * (n + 1) + 1) :=
+    Nat.mul_le_mul (by simp only [List.length_cons] at horig_len; omega) (by omega)
+  have hm_orig_u : pref.length * (2 * (n + 1) + 1) ≤ orig.length * (2 * (n + 1) + 1) :=
+    Nat.mul_le_mul_right _ (by simp only [List.length_cons] at horig_len; omega)
+  have hmul_c := peel_mul_le n orig.length
+  refine ⟨hs1, ?_⟩
+  dsimp only [RCPStep.bitSize, RCPStep.unarySize, List.foldl_cons, peelUnit]
+  rw [foldl_add_const_eq lineqBitSize (pref.map litToCPLineq) (0 + lineqBitSize (litToCPLineq lt)),
+    foldl_add_const_eq cplineqUnaryWeight (pref.map litToCPLineq) (0 + cplineqUnaryWeight (litToCPLineq lt))]
+  omega
+
+private theorem rcpPeel_nil_val {n : Nat} {cnf : CNF n} (orig pref : Clause n)
+    (b : RCPBuilder cnf) (idxCur : Nat)
+    (hcur : b.derived[idxCur]? = some (clauseToCPLineq ([] : Clause n) :: pref.map litToCPLineq))
+    (hperm : (([] : Clause n) ++ pref).Perm orig) :
+    (RCPStep.elimContra idxCur (clauseToCPLineq []) (orig.map litToCPLineq)).isValid cnf b.derived = true := by
+  dsimp only [RCPStep.isValid]; rw [hcur, Bool.and_eq_true]
+  refine ⟨clauseToCPLineq_nil_isContradiction, (cpClauseSplitCheck_iff _ _ _).mpr fun m hm => ?_⟩
+  rcases List.mem_cons.mp hm with rfl | hm'
+  · exact Or.inl rfl
+  · obtain ⟨lt, hlt_mem, rfl⟩ := List.mem_map.mp hm'
+    exact Or.inr (List.mem_map_of_mem (hperm.subset (List.mem_append_right [] hlt_mem)))
+
+private theorem rcpPeel_single_val {n : Nat} {cnf : CNF n} (orig pref : Clause n) (lt : Lit n)
+    (b : RCPBuilder cnf) (idxCur : Nat)
+    (hcur : b.derived[idxCur]? = some (clauseToCPLineq [lt] :: pref.map litToCPLineq))
+    (hperm : ([lt] ++ pref).Perm orig) :
+    (RCPStep.weaken idxCur (orig.map litToCPLineq)).isValid cnf b.derived = true := by
+  dsimp only [RCPStep.isValid]; rw [hcur]
+  refine (cpClauseSubset_iff _ _).mpr fun m hm => ?_
+  rw [clauseToCPLineq_singleton] at hm
+  rcases List.mem_cons.mp hm with rfl | hm'
+  · exact List.mem_map_of_mem (hperm.subset List.mem_cons_self)
+  · obtain ⟨lt', hlt', rfl⟩ := List.mem_map.mp hm'
+    exact List.mem_map_of_mem (hperm.subset (List.mem_cons_of_mem _ hlt'))
+
+private theorem rcpPeel_step_perm {n : Nat} (orig pref rest : Clause n) (lt : Lit n)
+    (hperm : ((lt :: rest) ++ pref).Perm orig) :
+    (rest ++ (lt :: pref)).Perm orig := by
+  have hmid : (lt :: rest) ++ pref = lt :: (rest ++ pref) := rfl
+  have hsw : (lt :: (rest ++ pref)).Perm (rest ++ (lt :: pref)) :=
+    (List.perm_middle (l₁ := rest) (l₂ := pref) (a := lt)).symm
+  exact hsw.symm.trans (hmid ▸ hperm)
+
+private def rcpPeelClause {n : Nat} {cnf : CNF n} (orig : Clause n) :
+    ∀ (rest : Clause n) (b : RCPBuilder cnf) (idxCur : Nat) (pref : Clause n),
+      b.derived[idxCur]? = some (clauseToCPLineq rest :: pref.map litToCPLineq) →
+      (rest ++ pref).Perm orig →
+      { p : RCPBuilder cnf × Nat //
+        RCPExtBound b p.1 (2 * rest.length + 1) (peelUnit n orig.length) ∧
+        p.2 < p.1.steps.length ∧
+        p.1.derived[p.2]? = some (orig.map litToCPLineq) }
+  | [], b, idxCur, pref, hcur, hperm =>
+      let pr := b.push (.elimContra idxCur (clauseToCPLineq []) (orig.map litToCPLineq))
+        (rcpPeel_nil_val orig pref b idxCur hcur hperm)
+      ⟨pr.1, (RCPExtBound.of_push pr.2.1 (rcpPeel_leaf_bounds orig).1).mono_len (Nat.le_refl _),
+        by rw [pr.2.1, List.length_append, List.length_singleton, pr.2.2.1]; exact Nat.lt_succ_self _, pr.2.2.2⟩
+  | [lt], b, idxCur, pref, hcur, hperm =>
+      let pr := b.push (.weaken idxCur (orig.map litToCPLineq)) (rcpPeel_single_val orig pref lt b idxCur hcur hperm)
+      ⟨pr.1, (RCPExtBound.of_push pr.2.1 (rcpPeel_leaf_bounds orig).2).mono_len (Nat.le_add_left 1 _),
+        by rw [pr.2.1, List.length_append, List.length_singleton, pr.2.2.1]; exact Nat.lt_succ_self _, pr.2.2.2⟩
+  | lt :: r :: rs', b, idxCur, pref, hcur, hperm => by
       let q := litToCPLineq lt
-      let s1 := RCPStep.axSplit q
-      obtain ⟨⟨b1, idx1⟩, hst1, _, hder1⟩ := b.push s1 rfl
+      obtain ⟨⟨b1, idx1⟩, hst1, _, hder1⟩ := b.push (.axSplit q) rfl
       have hcur1 := b.get_mono hst1 hcur
       let s2 := RCPStep.add idxCur idx1 (clauseToCPLineq (lt :: r :: rs')) (negSlab q)
         (q :: pref.map litToCPLineq)
-      have hval2 : s2.isValid cnf b1.derived = true := by
+      obtain ⟨⟨b2, idx2⟩, hst2, _, hder2⟩ := b1.push s2 (by
         dsimp only [s2, RCPStep.isValid]; rw [hcur1, hder1, Bool.and_eq_true]
-        refine ⟨(cpClauseSplitCheck_iff _ _ _).mpr fun m hm =>
+        exact ⟨(cpClauseSplitCheck_iff _ _ _).mpr fun m hm =>
             (List.mem_cons.mp hm).elim Or.inl (fun h => Or.inr (List.mem_cons_of_mem _ h)),
           (cpClauseSplitCheck_iff _ _ _).mpr fun m hm =>
             (List.mem_cons.mp hm).elim (fun h => h ▸ Or.inr List.mem_cons_self)
-              (fun h => (List.mem_singleton.mp h) ▸ Or.inl rfl)⟩
-      obtain ⟨⟨b2, idx2⟩, hst2, _, hder2⟩ := b1.push s2 hval2
+              (fun h => (List.mem_singleton.mp h) ▸ Or.inl rfl)⟩)
       have hder2' : b2.derived[idx2]? =
           some (clauseToCPLineq (r :: rs') :: (lt :: pref).map litToCPLineq) := by
         rw [hder2]; dsimp only [s2, RCPStep.clause, q]
         rw [clauseToCPLineq_cons_add_negLit lt (r :: rs'), List.map_cons]
-      have hperm' : ((r :: rs') ++ (lt :: pref)).Perm orig := by
-        have hmid : (lt :: (r :: rs')) ++ pref = lt :: ((r :: rs') ++ pref) := rfl
-        have hsw : (lt :: ((r :: rs') ++ pref)).Perm ((r :: rs') ++ (lt :: pref)) :=
-          (List.perm_middle (l₁ := r :: rs') (l₂ := pref) (a := lt)).symm
-        exact hsw.symm.trans (hmid ▸ hperm)
-      let recRes := rcpPeelClause orig b2 idx2 (lt :: pref) (r :: rs') hder2' hperm'
-      have hs1 : s1.bitSize ≤ peelUnit n orig.length ∧ s1.unarySize ≤ peelUnit n orig.length := by
-        dsimp only [s1, RCPStep.bitSize, RCPStep.unarySize, q, peelUnit]; rw [negSlab_litToCPLineq]
-        have ha := lineqBitSize_litToCPLineq lt; have hb := lineqBitSize_litToCPLineq (negLit lt)
-        have hc := cplineqUnaryWeight_litToCPLineq lt; have hd := cplineqUnaryWeight_litToCPLineq (negLit lt)
-        have hm := Nat.le_mul_of_pos_right (4 * (n + 1)) (show 1 ≤ orig.length + 3 by omega)
-        omega
-      have hs2 : s2.bitSize ≤ peelUnit n orig.length ∧ s2.unarySize ≤ peelUnit n orig.length := by
-        have horig : (lt :: r :: rs').length ≤ orig.length := by
-          simp only [List.length_cons] at horig_len ⊢; omega
-        have hco : ∀ v, ((clauseToCPLineq (lt :: r :: rs')).coeffs v).natAbs ≤ orig.length :=
-          fun v => Nat.le_trans (clauseToCPLineq_coeff_le _ v) horig
-        have hrh : (clauseToCPLineq (lt :: r :: rs')).rhs.natAbs ≤ orig.length + 1 :=
-          Nat.le_trans (clauseToCPLineq_rhs_le _) (by omega)
-        have hco2 : ∀ v, (((clauseToCPLineq (lt :: r :: rs')).add (negSlab q)).coeffs v).natAbs ≤ orig.length :=
-          fun v => by
-            dsimp only [q]; rw [clauseToCPLineq_cons_add_negLit]
-            exact Nat.le_trans (clauseToCPLineq_coeff_le _ v) (by simp only [List.length_cons] at horig ⊢; omega)
-        have hrh2 : ((clauseToCPLineq (lt :: r :: rs')).add (negSlab q)).rhs.natAbs ≤ orig.length + 1 := by
-          dsimp only [q]; rw [clauseToCPLineq_cons_add_negLit]
-          exact Nat.le_trans (clauseToCPLineq_rhs_le _) (by simp only [List.length_cons] at horig ⊢; omega)
-        have hb1 := lineqBitSize_le_of_bound (clauseToCPLineq (lt :: r :: rs')) (orig.length + 1)
-          (fun v => by have := hco v; omega) hrh
-        have hu1 := cplineqUnaryWeight_le_of_bound (clauseToCPLineq (lt :: r :: rs')) (orig.length + 1)
-          (fun v => by have := hco v; omega) hrh
-        have hb2 : lineqBitSize (negSlab (litToCPLineq lt)) ≤ 2 * (n + 1) := by
-          rw [negSlab_litToCPLineq]; exact lineqBitSize_litToCPLineq (negLit lt)
-        have hu2 : cplineqUnaryWeight (negSlab (litToCPLineq lt)) ≤ 2 * (n + 1) + 1 := by
-          rw [negSlab_litToCPLineq]; exact cplineqUnaryWeight_litToCPLineq (negLit lt)
-        have hb3 := lineqBitSize_le_of_bound
-          ((clauseToCPLineq (lt :: r :: rs')).add (negSlab (litToCPLineq lt)))
-          (orig.length + 1) (fun v => by have := hco2 v; dsimp only [q] at this; omega)
-          (by dsimp only [q] at hrh2; exact hrh2)
-        have hu3 := cplineqUnaryWeight_le_of_bound
-          ((clauseToCPLineq (lt :: r :: rs')).add (negSlab (litToCPLineq lt)))
-          (orig.length + 1) (fun v => by have := hco2 v; dsimp only [q] at this; omega)
-          (by dsimp only [q] at hrh2; exact hrh2)
-        have hb4 := lineqBitSize_litToCPLineq lt
-        have hu4 := cplineqUnaryWeight_litToCPLineq lt
-        have hm_pref_b := cplineq_foldl_bitSize_map_lit pref
-        have hm_pref_u := cplineq_foldl_unary_map_lit pref
-        have hm_orig_b : pref.length * (2 * (n + 1)) ≤ orig.length * (2 * (n + 1) + 1) :=
-          Nat.mul_le_mul (by simp only [List.length_cons] at horig_len; omega) (by omega)
-        have hm_orig_u : pref.length * (2 * (n + 1) + 1) ≤ orig.length * (2 * (n + 1) + 1) :=
-          Nat.mul_le_mul_right _ (by simp only [List.length_cons] at horig_len; omega)
-        have hmul_c := peel_mul_le n orig.length
-        dsimp only [s2, RCPStep.bitSize, RCPStep.unarySize, List.foldl_cons, q, peelUnit]
-        rw [foldl_add_const_eq lineqBitSize (pref.map litToCPLineq) (0 + lineqBitSize (litToCPLineq lt)),
-          foldl_add_const_eq cplineqUnaryWeight (pref.map litToCPLineq) (0 + cplineqUnaryWeight (litToCPLineq lt))]
-        omega
+      have recRes := rcpPeelClause orig (r :: rs') b2 idx2 (lt :: pref) hder2'
+        (rcpPeel_step_perm orig pref (r :: rs') lt hperm)
+      have hbnds := rcpPeel_step_bounds orig pref (r :: rs') lt hperm
+      have hl : (lt :: r :: rs').length = (r :: rs').length + 1 := rfl
       have htot : RCPExtBound b recRes.1.1 (2 * (lt :: r :: rs').length + 1) (peelUnit n orig.length) :=
-        (((RCPExtBound.of_push hst1 hs1).trans (RCPExtBound.of_push hst2 hs2)).trans recRes.2.1).mono_len
-          (by simp only [List.length_cons]; omega)
+        (((RCPExtBound.of_push hst1 hbnds.1).trans (RCPExtBound.of_push hst2 hbnds.2)).trans
+          recRes.2.1).mono_len (by rw [hl]; omega)
       exact ⟨recRes.1, htot, recRes.2.2.1, recRes.2.2.2⟩
-termination_by rest.length
 
 private theorem mul_pow_add (p q : Nat) {a b c d Z : Nat}
     (h1 : a ≤ b * Z ^ p) (h2 : c ≤ d * Z ^ q) :
@@ -2643,26 +2603,304 @@ private theorem resKSim_axClause_le {n M : Nat} (c : Clause n) (hc : c.length �
     Nat.le_mul_of_pos_left _ (by omega)
   dsimp only [RCPStep.bitSize, RCPStep.unarySize, resKSimUnit]; have ⟨_, _⟩ := hcb; omega
 
+private abbrev SimDNFBounded {n : Nat} (M : Nat) (F : ResKDNF n) : Prop :=
+  F.length ≤ M ∧ ∀ t ∈ F, t.length ≤ M
+
+private abbrev SimIdxInv {n : Nat} {cnf : CNF n} (b : RCPBuilder cnf)
+    (prev : List (ResKDNF n)) (idxMap : List Nat) : Prop :=
+  ∀ i, i < prev.length → ∃ j, idxMap[i]? = some j ∧ j < b.steps.length ∧
+    b.derived[j]? = some (dnfToCPClause (prev.getD i []))
+
 private theorem simLookupDNF {n : Nat} {cnf : CNF n} {b : RCPBuilder cnf}
-    {prev : List (ResKDNF n)} {idxMap : List Nat}
-    (hinv : ∀ i, i < prev.length → ∃ j, idxMap[i]? = some j ∧ j < b.steps.length ∧
-      b.derived[j]? = some (dnfToCPClause (prev.getD i [])))
+    {prev : List (ResKDNF n)} {idxMap : List Nat} (hinv : SimIdxInv b prev idxMap)
     {i : Nat} {G : ResKDNF n} (hget : prev[i]? = some G) :
     b.derived[idxMap[i]?.getD 0]? = some (dnfToCPClause G) := by
   obtain ⟨j, hj1, _, hj3⟩ := hinv i (List.getElem?_eq_some_iff.mp hget).1
   have hc : prev.getD i [] = G := by rw [List.getD_eq_getElem?_getD, hget, Option.getD_some]
   rw [hj1, Option.getD_some, ← hc]; exact hj3
 
+private abbrev SimStepOut {n : Nat} (cnf : CNF n) (M : Nat) (b : RCPBuilder cnf) (s : ResKStep n) :=
+  { pr : RCPBuilder cnf × Nat //
+    (∃ ext, pr.1.steps = b.steps ++ ext) ∧
+    pr.2 < pr.1.steps.length ∧
+    pr.1.derived[pr.2]? = some (dnfToCPClause s.dnf) ∧
+    pr.1.steps.length ≤ b.steps.length + resKSimK M ∧
+    pr.1.steps.foldl (fun acc x => acc + x.bitSize) 0 ≤
+      b.steps.foldl (fun acc x => acc + x.bitSize) 0 + resKSimK M * resKSimUnit n M ∧
+    pr.1.steps.foldl (fun acc x => acc + x.unarySize) 0 ≤
+      b.steps.foldl (fun acc x => acc + x.unarySize) 0 + resKSimK M * resKSimUnit n M }
+
+private theorem simResK_costBounded_dnf {n : Nat} (M : Nat) (F : ResKDNF n)
+    (hFT : ∀ t ∈ F, t.length ≤ M) : ∀ m ∈ dnfToCPClause F, CostBoundedLineq n M m := by
+  intro m hm
+  obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
+  exact costBounded_term u (Nat.le_trans (hFT u hu) (by omega))
+
+private theorem resKSim_weaken_cons_dnf {n : Nat} {M : Nat} (j : Nat) (u : ResKTerm n)
+    (F : ResKDNF n) (hu : u.length ≤ 2 * M) (hFLen : F.length ≤ M)
+    (hFcp : ∀ m ∈ dnfToCPClause F, CostBoundedLineq n M m) :
+    (RCPStep.weaken j (termToCPLineq u :: dnfToCPClause F)).bitSize ≤ resKSimUnit n M ∧
+    (RCPStep.weaken j (termToCPLineq u :: dnfToCPClause F)).unarySize ≤ resKSimUnit n M :=
+  resKSim_weaken_le (M := M) j (termToCPLineq u :: dnfToCPClause F)
+    (by dsimp only [dnfToCPClause, List.length_cons]; rw [List.length_map]; omega)
+    (fun m hm => (List.mem_cons.mp hm).elim (· ▸ costBounded_term u hu) (hFcp m))
+
+private theorem simResK_len_bounds {M len tlen len12 : Nat} (hM1 : 1 ≤ M)
+    (h : len ≤ M) (ht : tlen ≤ M) (h12 : len12 ≤ 2 * M) :
+    6 * (M + 2) ^ 2 ≤ resKSimK M ∧ 1 + (2 * len + 1) ≤ resKSimK M ∧
+    1 + len * (5 * (M + 2) ^ 2) ≤ resKSimK M ∧
+    1 + 1 + 1 + 1 + ((tlen + 1) * (2 * len12 + 2) + 1) ≤ resKSimK M ∧
+    1 + 1 + len * (2 * M + 1) ≤ resKSimK M := by
+  have hK_sq : 6 * (M + 2) ^ 2 ≤ resKSimK M := by
+    dsimp only [resKSimK]; rw [Nat.pow_succ (M + 2) 2, ← Nat.mul_assoc 6]; exact Nat.le_mul_of_pos_right _ (by omega)
+  have hax : 1 + (2 * len + 1) ≤ resKSimK M := by
+    have h6m : 2 * (M + 2) ≤ 6 * (M + 2) ^ 2 := by
+      rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (Nat.le_mul_of_pos_right _ (by omega))
+    exact Nat.le_trans (Nat.le_trans (by omega) h6m) hK_sq
+  have hwk : 1 + len * (5 * (M + 2) ^ 2) ≤ resKSimK M := by
+    have hm := Nat.mul_le_mul_right (5 * (M + 2) ^ 2) h
+    have heq : M * (5 * (M + 2) ^ 2) ≤ 5 * (M + 2) ^ 3 := by
+      rw [Nat.mul_comm M, Nat.mul_assoc 5, Nat.pow_succ (M + 2) 2]
+      exact Nat.mul_le_mul_left 5 (Nat.mul_le_mul_left _ (by omega))
+    dsimp only [resKSimK]; have hpos3 : 1 ≤ (M + 2) ^ 3 := Nat.pow_pos (by omega); omega
+  have hand : 1 + 1 + 1 + 1 + ((tlen + 1) * (2 * len12 + 2) + 1) ≤ resKSimK M := by
+    have hp1 := Nat.mul_le_mul (show tlen + 1 ≤ M + 2 by omega) (show 2 * len12 + 2 ≤ 4 * (M + 2) by omega)
+    have heq : (M + 2) * (4 * (M + 2)) = 4 * (M + 2) ^ 2 := by
+      rw [Nat.mul_comm (M + 2), Nat.mul_assoc 4, ← Nat.pow_two]
+    have hpos : 9 ≤ (M + 2) ^ 2 := by
+      rw [Nat.pow_two]; exact Nat.mul_le_mul (show 3 ≤ M + 2 by omega) (show 3 ≤ M + 2 by omega)
+    exact Nat.le_trans (by omega) hK_sq
+  have hcut : 1 + 1 + len * (2 * M + 1) ≤ resKSimK M := by
+    have hp := Nat.mul_le_mul h (show 2 * M + 1 ≤ 2 * (M + 2) by omega)
+    have hm : M * (2 * (M + 2)) ≤ 2 * (M + 2) ^ 2 := by
+      rw [Nat.mul_comm M, Nat.mul_assoc 2, Nat.pow_two]; exact Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _ (by omega))
+    have hpos : 1 ≤ (M + 2) ^ 2 := Nat.pow_pos (by omega); exact Nat.le_trans (by omega) hK_sq
+  exact ⟨hK_sq, hax, hwk, hand, hcut⟩
+
+private def simOneResKStepToRCP {n k : Nat} {cnf : CNF n} (M : Nat) (hM1 : 1 ≤ M)
+    (hcnfM : ∀ c ∈ cnf, c.length ≤ M) (prev : List (ResKDNF n)) (b : RCPBuilder cnf)
+    (idxMap : List Nat) (hprevB : ∀ G ∈ prev, SimDNFBounded M G) (hinv : SimIdxInv b prev idxMap)
+    (s : ResKStep n) (hval : s.isValid k cnf prev = true) (hSB : SimDNFBounded M s.dnf) :
+    SimStepOut cnf M b s :=
+  match s with
+  | .axiomClause c => by
+      have hc : c ∈ cnf := of_decide_eq_true ((Bool.and_eq_true _ _).mp hval).2
+      have hcM : c.length ≤ M := hcnfM c hc
+      obtain ⟨⟨b1, idx1⟩, hst1, _, hder1⟩ := b.push (.axClause c) ((cnfMemBool_iff c cnf).mpr hc)
+      have hcur1 : b1.derived[idx1]? = some (clauseToCPLineq c :: ([] : Clause n).map litToCPLineq) := by
+        dsimp only [RCPStep.clause, List.map_nil] at hder1 ⊢; exact hder1
+      have hpeel := rcpPeelClause c c b1 idx1 [] hcur1 (by simp only [List.append_nil]; exact List.Perm.refl c)
+      have hder_dnf : hpeel.1.1.derived[hpeel.1.2]? = some (dnfToCPClause (ResKStep.axiomClause c).dnf) := by
+        dsimp only [ResKStep.dnf]; rw [dnfToCPClause_clauseToDNF]; exact hpeel.2.2.2
+      have hlen := (simResK_len_bounds hM1 hcM hcM (Nat.le_trans hcM (by omega))).2.1
+      have htot := ((RCPExtBound.of_push hst1 (resKSim_axClause_le c hcM)).trans
+        (hpeel.2.1.mono_cost (peelUnit_le_resKSimUnit hcM))).mono_len hlen
+      have hm := htot.to_metrics
+      exact ⟨hpeel.1, htot.exists_ext, hpeel.2.2.1, hder_dnf, hm.1, hm.2.1, hm.2.2⟩
+  | .weaken idx F => by
+      have hFB : F.length ≤ M ∧ ∀ t ∈ F, t.length ≤ M := hSB
+      dsimp only [ResKStep.isValid] at hval
+      let j0 := idxMap[idx]?.getD 0
+      cases hget : prev[idx]? with
+      | none => rw [hget] at hval; cases hval
+      | some G =>
+          rw [hget] at hval
+          have hG_sub : ∀ t ∈ G, ∃ s ∈ F, termSubBool s t = true := fun t ht =>
+            List.any_eq_true.mp (List.all_eq_true.mp ((Bool.and_eq_true _ _).mp hval).2 t ht)
+          have hj3 := simLookupDNF hinv hget; have hGB := hprevB G (List.mem_of_getElem? hget)
+          let tar0 := G.map termToCPLineq ++ dnfToCPClause F
+          obtain ⟨⟨b1, idx1⟩, hst1, _, hder1⟩ := b.push (.weaken j0 tar0) (by
+            dsimp only [RCPStep.isValid]; rw [hj3]
+            exact (cpClauseSubset_iff _ _).mpr fun m hm => List.mem_append_left _ hm)
+          have htarCost : ∀ m ∈ tar0, CostBoundedLineq n M m := fun m hm =>
+            (List.mem_append.mp hm).elim (simResK_costBounded_dnf M G hGB.2 m)
+              (simResK_costBounded_dnf M F hFB.2 m)
+          have hwk0B := resKSim_weaken_le (M := M) j0 tar0 (by
+            have hFL := hFB.1; have hGL := hGB.1; dsimp only [tar0, dnfToCPClause]
+            rw [List.length_append, List.length_map, List.length_map]; omega)
+            htarCost
+          have wRes := rcpWeakenDNF M F hFB.1 hFB.2 G b1 idx1 hGB.1 hGB.2 hG_sub hder1
+          have hlen := (simResK_len_bounds hM1 hGB.1 hGB.1 (Nat.le_trans hGB.1 (by omega))).2.2.1
+          have htot := ((RCPExtBound.of_push hst1 hwk0B).trans wRes.2.1).mono_len hlen
+          have hm := htot.to_metrics
+          exact ⟨wRes.1, htot.exists_ext, wRes.2.2.1, wRes.2.2.2, hm.1, hm.2.1, hm.2.2⟩
+  | .andIntro i₁ i₂ t₁ t₂ t F => by
+      have hFB : F.length ≤ M ∧ ∀ t ∈ F, t.length ≤ M := hSB
+      dsimp only [ResKStep.isValid] at hval
+      cases h1 : prev[i₁]? with
+      | none => rw [h1] at hval; cases hval
+      | some G₁ =>
+          cases h2 : prev[i₂]? with
+          | none => rw [h1, h2] at hval; cases hval
+          | some G₂ =>
+              have hval' : t₁ ∈ G₁ ∧ t₂ ∈ G₂ ∧ t ∈ F ∧ (∀ l ∈ t, l ∈ t₁ ∨ l ∈ t₂) ∧
+                  (∀ s ∈ G₁, s = t₁ ∨ s ∈ F) ∧ (∀ s ∈ G₂, s = t₂ ∨ s ∈ F) := by
+                rw [h1, h2] at hval
+                simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true] at hval
+                exact ⟨hval.1.1.1.1.1.2, hval.1.1.1.1.2, hval.1.1.1.2, hval.1.1.2, hval.1.2, hval.2⟩
+              have hG1B := hprevB G₁ (List.mem_of_getElem? h1); have hG2B := hprevB G₂ (List.mem_of_getElem? h2)
+              let j₁ := idxMap[i₁]?.getD 0; let j₂ := idxMap[i₂]?.getD 0
+              have hj1c := simLookupDNF hinv h1; have hj2c := simLookupDNF hinv h2
+              let Fcp := dnfToCPClause F
+              have hFcp : ∀ m ∈ Fcp, CostBoundedLineq n M m := simResK_costBounded_dnf M F hFB.2
+              have hFFcp : ∀ m ∈ Fcp ++ Fcp, CostBoundedLineq n M m :=
+                fun m hm => (List.mem_append.mp hm).elim (hFcp m) (hFcp m)
+              obtain ⟨⟨b1, idx1⟩, hst1, _, hder1⟩ := b.push (.weaken j₁ (termToCPLineq t₁ :: Fcp)) (by
+                dsimp only [RCPStep.isValid]; rw [hj1c]
+                refine (cpClauseSubset_iff _ _).mpr fun m hm => ?_
+                obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
+                exact (hval'.2.2.2.2.1 u hu).elim (· ▸ List.mem_cons_self)
+                  (fun hmem => List.mem_cons_of_mem _ (List.mem_map_of_mem hmem)))
+              obtain ⟨⟨b2, idx2⟩, hst2, _, hder2⟩ := b1.push (.weaken j₂ (termToCPLineq t₂ :: Fcp)) (by
+                dsimp only [RCPStep.isValid]; rw [b.get_mono hst1 hj2c]
+                refine (cpClauseSubset_iff _ _).mpr fun m hm => ?_
+                obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
+                exact (hval'.2.2.2.2.2 u hu).elim (· ▸ List.mem_cons_self)
+                  (fun hmem => List.mem_cons_of_mem _ (List.mem_map_of_mem hmem)))
+              let sAdd := RCPStep.add idx1 idx2 (termToCPLineq t₁) (termToCPLineq t₂) (Fcp ++ Fcp)
+              obtain ⟨⟨b3, idx3⟩, hst3, _, hder3⟩ := b2.push sAdd (by
+                dsimp only [sAdd, RCPStep.isValid]; rw [b1.get_mono hst2 hder1, hder2, Bool.and_eq_true]
+                exact ⟨cpClauseSplitCheck_cons_append_left, cpClauseSplitCheck_cons_append_right⟩)
+              obtain ⟨⟨b4, idx4⟩, hst4, _, hder4⟩ :=
+                b3.push (.weaken idx3 (termToCPLineq (t₁ ++ t₂) :: Fcp)) (by
+                  dsimp only [RCPStep.isValid]; rw [hder3]; dsimp only [sAdd, RCPStep.clause]
+                  rw [termToCPLineq_append]
+                  refine (cpClauseSubset_iff _ _).mpr fun m hm =>
+                    (List.mem_cons.mp hm).elim (· ▸ List.mem_cons_self) fun hm' =>
+                      (List.mem_append.mp hm').elim (List.mem_cons_of_mem _) (List.mem_cons_of_mem _))
+              have ht1Len : t₁.length ≤ M := hG1B.2 t₁ hval'.1
+              have ht2Len : t₂.length ≤ M := hG2B.2 t₂ hval'.2.1
+              have hFLen := hFB.1
+              have hbt := rcpBuildTerm M b4 idx4 (t₁ ++ t₂) Fcp (by rw [List.length_append]; omega)
+                (by dsimp only [Fcp, dnfToCPClause]; rw [List.length_map]; omega) hFcp hder4 t
+                (Nat.le_trans (hFB.2 t hval'.2.2.1) (by omega))
+                (fun lt hlt => List.mem_append.mpr (hval'.2.2.2.1 lt hlt))
+              obtain ⟨⟨bf, idxf⟩, hstf, hidxf, hderf⟩ := hbt.1.1.push (.weaken hbt.1.2 Fcp) (by
+                dsimp only [RCPStep.isValid]; rw [hbt.2.2.2]
+                exact (cpClauseSubset_iff _ _).mpr fun m hm =>
+                  (List.mem_cons.mp hm).elim (· ▸ List.mem_map_of_mem hval'.2.2.1) id)
+              have hB1 := resKSim_weaken_cons_dnf j₁ t₁ F (by omega) hFB.1 hFcp
+              have hB2 := resKSim_weaken_cons_dnf j₂ t₂ F (by omega) hFB.1 hFcp
+              have hBAdd := resKSim_add_le (M := M) idx1 idx2
+                (termToCPLineq t₁) (termToCPLineq t₂) (Fcp ++ Fcp)
+                (costBounded_term t₁ (by omega)) (costBounded_term t₂ (by omega))
+                (by rw [← termToCPLineq_append]; exact costBounded_term (t₁ ++ t₂) (by rw [List.length_append]; omega))
+                (by dsimp only [Fcp, dnfToCPClause]; rw [List.length_append, List.length_map]; omega) hFFcp
+              have hB3 := resKSim_weaken_cons_dnf idx3 (t₁ ++ t₂) F (by rw [List.length_append]; omega) hFB.1 hFcp
+              have hB4 := resKSim_weaken_le (M := M) hbt.1.2 Fcp
+                (by dsimp only [Fcp, dnfToCPClause]; rw [List.length_map]; omega) hFcp
+              have htot0 := ((((RCPExtBound.of_push hst1 hB1).trans (RCPExtBound.of_push hst2 hB2)).trans
+                (RCPExtBound.of_push hst3 hBAdd)).trans (RCPExtBound.of_push hst4 hB3)).trans
+                (hbt.2.1.trans (RCPExtBound.of_push hstf hB4))
+              have hlen := (simResK_len_bounds hM1 hFB.1 (hFB.2 t hval'.2.2.1)
+                (len12 := (t₁ ++ t₂).length) (by rw [List.length_append]; omega)).2.2.2.1
+              have htot := htot0.mono_len hlen; have hm := htot.to_metrics
+              exact ⟨(bf, idxf), htot.exists_ext,
+                by rw [hstf, List.length_append, List.length_singleton, hidxf]; exact Nat.lt_succ_self _,
+                hderf, hm.1, hm.2.1, hm.2.2⟩
+  | .cut i₁ i₂ t F => by
+      have hFB : F.length ≤ M ∧ ∀ t ∈ F, t.length ≤ M := hSB
+      dsimp only [ResKStep.isValid] at hval
+      cases h1 : prev[i₁]? with
+      | none => rw [h1] at hval; cases hval
+      | some G₁ =>
+          cases h2 : prev[i₂]? with
+          | none => rw [h1, h2] at hval; cases hval
+          | some G₂ =>
+              have hval' : (∀ s ∈ G₁, s = t ∨ s ∈ F) ∧
+                  (∀ s ∈ G₂, t.any (fun l => decide (s = [negLit l])) = true ∨ s ∈ F) := by
+                rw [h1, h2] at hval
+                simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true] at hval
+                exact ⟨hval.1.2, hval.2⟩
+              have hG1B := hprevB G₁ (List.mem_of_getElem? h1); have hG2B := hprevB G₂ (List.mem_of_getElem? h2)
+              let j₁ := idxMap[i₁]?.getD 0; let j₂ := idxMap[i₂]?.getD 0
+              have hj1c := simLookupDNF hinv h1; have hj2c := simLookupDNF hinv h2
+              let Fcp := dnfToCPClause F
+              have hFcp : ∀ m ∈ Fcp, CostBoundedLineq n M m := simResK_costBounded_dnf M F hFB.2
+              if htG1 : decide (t ∈ G₁) = true then
+                have htLen : t.length ≤ M := hG1B.2 t (of_decide_eq_true htG1)
+                obtain ⟨⟨b1, idx1⟩, hst1, _, hder1⟩ := b.push (.weaken j₁ (termToCPLineq t :: Fcp)) (by
+                  dsimp only [RCPStep.isValid]; rw [hj1c]
+                  refine (cpClauseSubset_iff _ _).mpr fun m hm => ?_
+                  obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
+                  exact (hval'.1 u hu).elim (· ▸ List.mem_cons_self)
+                    (fun hmem => List.mem_cons_of_mem _ (List.mem_map_of_mem hmem)))
+                obtain ⟨⟨b2, idx2⟩, hst2, _, hder2⟩ := b1.push (.weaken j₂ (G₂.map termToCPLineq ++ Fcp)) (by
+                  dsimp only [RCPStep.isValid]; rw [b.get_mono hst1 hj2c]
+                  exact (cpClauseSubset_iff _ _).mpr fun m hm => List.mem_append_left _ hm)
+                have cRes := rcpCutG2 M F t idx1 htLen hFB.1 hFB.2 G₂ b2 idx2 hG2B.1
+                  (fun u hu => hval'.2 u hu) (b1.get_mono hst2 hder1) hder2
+                have hB1 := resKSim_weaken_cons_dnf j₁ t F (by omega) hFB.1 hFcp
+                have hB2 := resKSim_weaken_le (M := M) j₂ (G₂.map termToCPLineq ++ Fcp) (by
+                  have hFL := hFB.1; have hGL := hG2B.1; dsimp only [Fcp, dnfToCPClause]
+                  rw [List.length_append, List.length_map, List.length_map]; omega)
+                  (fun m hm => (List.mem_append.mp hm).elim (simResK_costBounded_dnf M G₂ hG2B.2 m) (hFcp m))
+                have hlen := (simResK_len_bounds hM1 hG2B.1 hFB.1 (Nat.le_trans hFB.1 (by omega))).2.2.2.2
+                have htot := (((RCPExtBound.of_push hst1 hB1).trans
+                  (RCPExtBound.of_push hst2 hB2)).trans cRes.2.1).mono_len hlen
+                have hm := htot.to_metrics
+                exact ⟨cRes.1, htot.exists_ext, cRes.2.2.1, cRes.2.2.2, hm.1, hm.2.1, hm.2.2⟩
+              else
+                obtain ⟨⟨bf, idxf⟩, hstf, hidxf, hderf⟩ := b.push (.weaken j₁ Fcp) (by
+                  dsimp only [RCPStep.isValid]; rw [hj1c]
+                  refine (cpClauseSubset_iff _ _).mpr fun m hm => ?_
+                  obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
+                  exact (hval'.1 u hu).elim (fun hu' => absurd (decide_eq_true (hu' ▸ hu)) htG1)
+                    (fun hmem => List.mem_map_of_mem hmem))
+                have hB := resKSim_weaken_le (M := M) j₁ Fcp
+                  (by have hFL := hFB.1; dsimp only [Fcp, dnfToCPClause]; rw [List.length_map]; omega) hFcp
+                have htot := (RCPExtBound.of_push hstf hB).mono_len (Nat.le_trans (by omega) (resKSimK_ge_six M))
+                have hm := htot.to_metrics
+                exact ⟨(bf, idxf), htot.exists_ext,
+                  by rw [hstf, List.length_append, List.length_singleton, hidxf]; exact Nat.lt_succ_self _,
+                  hderf, hm.1, hm.2.1, hm.2.2⟩
+
+private theorem simResK_inv_next {n : Nat} {cnf : CNF n} (prev : List (ResKDNF n))
+    (b bNext : RCPBuilder cnf) (idxMap : List Nat) (idxNew : Nat) (dnfS : ResKDNF n)
+    (hlen : idxMap.length = prev.length) (hinv : SimIdxInv b prev idxMap)
+    (hext : ∃ ext, bNext.steps = b.steps ++ ext) (hltNew : idxNew < bNext.steps.length)
+    (hderNew : bNext.derived[idxNew]? = some (dnfToCPClause dnfS)) :
+    SimIdxInv bNext (prev ++ [dnfS]) (idxMap ++ [idxNew]) := by
+  intro i hi; rw [List.length_append, List.length_singleton] at hi
+  by_cases hlt : i < prev.length
+  · obtain ⟨j, hj1, hj2, hj3⟩ := hinv i hlt; obtain ⟨ext, hext'⟩ := hext
+    refine ⟨j, by rw [List.getElem?_append_left (by rw [hlen]; exact hlt)]; exact hj1,
+      by rw [hext', List.length_append]; omega, ?_⟩
+    rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt, ← List.getD_eq_getElem?_getD]
+    exact b.get_mono hext' hj3
+  · have heq : i = prev.length := by omega
+    subst heq
+    refine ⟨idxNew,
+      by rw [List.getElem?_append_right (by rw [hlen]), hlen, Nat.sub_self, List.getElem?_cons_zero],
+      hltNew, ?_⟩
+    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
+      Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+    exact hderNew
+
+private theorem simResK_step_split {n k : Nat} {cnf : CNF n} {M : Nat} {prev : List (ResKDNF n)}
+    {s : ResKStep n} {ss : List (ResKStep n)}
+    (hv : resKStepsValid k cnf prev (s :: ss) = true)
+    (hszAll : (s :: ss).all (fun x => decide (x.dnf.length ≤ M && x.dnf.all (fun t => decide (t.length ≤ M)))) = true) :
+    (s.isValid k cnf prev = true ∧ resKStepsValid k cnf (prev ++ [s.dnf]) ss = true) ∧
+    (SimDNFBounded M s.dnf ∧
+      ss.all (fun x => decide (x.dnf.length ≤ M && x.dnf.all (fun t => decide (t.length ≤ M)))) = true) := by
+  have hv' : s.isValid k cnf prev = true ∧ resKStepsValid k cnf (prev ++ [s.dnf]) ss = true := by
+    simpa only [resKStepsValid, Bool.and_eq_true] using hv
+  simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hszAll
+  exact ⟨hv', ⟨hszAll.1, by simp only [List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq]; exact hszAll.2⟩⟩
+
+private theorem simResK_combine_tail {a b d len stepCost : Nat}
+    (hr : a ≤ b + len * stepCost) (hs : b ≤ d + stepCost) :
+    a ≤ d + (len + 1) * stepCost := by
+  have hm : (len + 1) * stepCost = len * stepCost + stepCost := by rw [Nat.add_mul, Nat.one_mul]
+  omega
+
 /-- Simulate a sequence of valid `Res(k)` proof steps into `RCPBuilder`. -/
 private def simResKStepsToRCP {n k : Nat} {cnf : CNF n} (M : Nat) (hM1 : 1 ≤ M)
     (hcnfM : ∀ c ∈ cnf, c.length ≤ M) :
     ∀ (steps : List (ResKStep n)) (prev : List (ResKDNF n))
       (b : RCPBuilder cnf) (idxMap : List Nat),
-      idxMap.length = prev.length →
-      (∀ G ∈ prev, G.length ≤ M ∧ ∀ t ∈ G, t.length ≤ M) →
-      (∀ (i : Nat), i < prev.length →
-        ∃ j, idxMap[i]? = some j ∧ j < b.steps.length ∧
-          b.derived[j]? = some (dnfToCPClause (prev.getD i []))) →
+      idxMap.length = prev.length → (∀ G ∈ prev, SimDNFBounded M G) → SimIdxInv b prev idxMap →
       resKStepsValid k cnf prev steps = true →
       steps.all (fun s => decide (s.dnf.length ≤ M && s.dnf.all (fun t => decide (t.length ≤ M)))) = true →
       { p : RCPBuilder cnf × List Nat //
@@ -2682,316 +2920,22 @@ private def simResKStepsToRCP {n k : Nat} {cnf : CNF n} (M : Nat) (hM1 : 1 ≤ M
         intro i hi; simp only [List.map_nil, List.append_nil, List.length_nil, Nat.add_zero] at hi ⊢
         exact hinv i hi, by simp, by simp, by simp⟩
   | s :: ss, prev, b, idxMap, hlen, hprevB, hinv, hv, hszAll => by
-      have hv' : s.isValid k cnf prev = true ∧ resKStepsValid k cnf (prev ++ [s.dnf]) ss = true := by
-        simpa only [resKStepsValid, Bool.and_eq_true] using hv
-      have hsAll' : (s.dnf.length ≤ M ∧ ∀ t ∈ s.dnf, t.length ≤ M) ∧
-          ss.all (fun x =>
-            decide (x.dnf.length ≤ M && x.dnf.all (fun t => decide (t.length ≤ M)))) = true := by
-        simp only [List.all_cons, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true] at hszAll
-        exact ⟨hszAll.1, by simp only [List.all_eq_true, Bool.and_eq_true, decide_eq_true_eq]; exact hszAll.2⟩
-      have hK_sq : 6 * (M + 2) ^ 2 ≤ resKSimK M := by
-        dsimp only [resKSimK]; rw [Nat.pow_succ (M + 2) 2, ← Nat.mul_assoc 6]
-        exact Nat.le_mul_of_pos_right _ (by omega)
-      let stepRes :
-          { pr : RCPBuilder cnf × Nat //
-            (∃ ext, pr.1.steps = b.steps ++ ext) ∧
-            pr.2 < pr.1.steps.length ∧
-            pr.1.derived[pr.2]? = some (dnfToCPClause s.dnf) ∧
-            pr.1.steps.length ≤ b.steps.length + resKSimK M ∧
-            pr.1.steps.foldl (fun acc x => acc + x.bitSize) 0 ≤
-              b.steps.foldl (fun acc x => acc + x.bitSize) 0 + resKSimK M * resKSimUnit n M ∧
-            pr.1.steps.foldl (fun acc x => acc + x.unarySize) 0 ≤
-              b.steps.foldl (fun acc x => acc + x.unarySize) 0 + resKSimK M * resKSimUnit n M } :=
-        match hs_eq : s with
-        | .axiomClause c => by
-            have hvc : (ResKStep.axiomClause c).isValid k cnf prev = true := hs_eq ▸ hv'.1
-            have hc : c ∈ cnf := of_decide_eq_true ((Bool.and_eq_true _ _).mp hvc).2
-            have hcM : c.length ≤ M := hcnfM c hc
-            let sAx := RCPStep.axClause c
-            obtain ⟨⟨b1, idx1⟩, hst1, _, hder1⟩ := b.push sAx ((cnfMemBool_iff c cnf).mpr hc)
-            have hcur1 : b1.derived[idx1]? = some (clauseToCPLineq c :: ([] : Clause n).map litToCPLineq) := by
-              dsimp only [sAx, RCPStep.clause, List.map_nil] at hder1 ⊢; exact hder1
-            have hpeel := rcpPeelClause c b1 idx1 [] c hcur1
-              (by simp only [List.append_nil]; exact List.Perm.refl c)
-            have hder_dnf :
-                hpeel.1.1.derived[hpeel.1.2]? = some (dnfToCPClause (ResKStep.axiomClause c).dnf) := by
-              dsimp only [ResKStep.dnf]; rw [dnfToCPClause_clauseToDNF]; exact hpeel.2.2.2
-            have hc1_le : 1 + (2 * c.length + 1) ≤ resKSimK M := by
-              have h2m : 1 + (2 * c.length + 1) ≤ 2 * (M + 2) := by omega
-              have h6m : 2 * (M + 2) ≤ 6 * (M + 2) ^ 2 := by
-                rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (Nat.le_mul_of_pos_right _ (by omega))
-              exact Nat.le_trans (Nat.le_trans h2m h6m) hK_sq
-            have htot := ((RCPExtBound.of_push hst1 (resKSim_axClause_le c hcM)).trans
-              (hpeel.2.1.mono_cost (peelUnit_le_resKSimUnit hcM))).mono_len hc1_le
-            have hm := htot.to_metrics
-            exact ⟨hpeel.1, htot.exists_ext, hpeel.2.2.1, hder_dnf, hm.1, hm.2.1, hm.2.2⟩
-        | .weaken idx F => by
-            have hval : (ResKStep.weaken idx F).isValid k cnf prev = true := hs_eq ▸ hv'.1
-            dsimp only [ResKStep.isValid] at hval
-            let j0 := idxMap[idx]?.getD 0
-            cases hget : prev[idx]? with
-            | none => rw [hget] at hval; cases hval
-            | some G =>
-                rw [hget] at hval
-                have hG_sub : ∀ t ∈ G, ∃ s ∈ F, termSubBool s t = true := fun t ht =>
-                  List.any_eq_true.mp (List.all_eq_true.mp ((Bool.and_eq_true _ _).mp hval).2 t ht)
-                have hj3 := simLookupDNF hinv hget
-                have hGB := hprevB G (List.mem_of_getElem? hget)
-                have hFB : F.length ≤ M ∧ ∀ t ∈ F, t.length ≤ M := hsAll'.1
-                let tar0 := G.map termToCPLineq ++ dnfToCPClause F
-                let sWk0 := RCPStep.weaken j0 tar0
-                obtain ⟨⟨b1, idx1⟩, hst1, _, hder1⟩ := b.push sWk0 (by
-                  dsimp only [sWk0, RCPStep.isValid]; rw [hj3]
-                  exact (cpClauseSubset_iff _ _).mpr fun m hm => List.mem_append_left _ hm)
-                have htarCost : ∀ m ∈ tar0, CostBoundedLineq n M m := fun m hm => by
-                  rcases List.mem_append.mp hm with h1 | h2
-                  · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp h1
-                    exact costBounded_term u (Nat.le_trans (hGB.2 u hu) (by omega))
-                  · obtain ⟨u, hu, rfl⟩ := List.mem_map.mp h2
-                    exact costBounded_term u (Nat.le_trans (hFB.2 u hu) (by omega))
-                have hwk0B := resKSim_weaken_le (M := M) j0 tar0 (by
-                  dsimp only [tar0, dnfToCPClause]; rw [List.length_append, List.length_map, List.length_map]; omega)
-                  htarCost
-                have wRes := rcpWeakenDNF M F hFB.1 hFB.2 G b1 idx1 hGB.1 hGB.2 hG_sub hder1
-                have hlen_K : 1 + G.length * (5 * (M + 2) ^ 2) ≤ resKSimK M := by
-                  have hpos3 : 1 ≤ (M + 2) ^ 3 := Nat.pow_pos (by omega)
-                  have hm := Nat.mul_le_mul_right (5 * (M + 2) ^ 2) hGB.1
-                  have heq : M * (5 * (M + 2) ^ 2) ≤ 5 * (M + 2) ^ 3 := by
-                    calc M * (5 * (M + 2) ^ 2) = 5 * ((M + 2) ^ 2 * M) := by
-                          rw [Nat.mul_left_comm M 5, Nat.mul_comm M ((M + 2) ^ 2)]
-                      _ ≤ 5 * ((M + 2) ^ 2 * (M + 2)) :=
-                          Nat.mul_le_mul_left 5 (Nat.mul_le_mul_left _ (by omega))
-                      _ = 5 * (M + 2) ^ 3 := by rw [← Nat.pow_succ (M + 2) 2]
-                  dsimp only [resKSimK]; omega
-                have htot := ((RCPExtBound.of_push hst1 hwk0B).trans wRes.2.1).mono_len hlen_K
-                have hm := htot.to_metrics
-                exact ⟨wRes.1, htot.exists_ext, wRes.2.2.1, wRes.2.2.2, hm.1, hm.2.1, hm.2.2⟩
-        | .andIntro i₁ i₂ t₁ t₂ t F => by
-            have hval : (ResKStep.andIntro i₁ i₂ t₁ t₂ t F).isValid k cnf prev = true := hs_eq ▸ hv'.1
-            dsimp only [ResKStep.isValid] at hval
-            cases h1 : prev[i₁]? with
-            | none => rw [h1] at hval; cases hval
-            | some G₁ =>
-                cases h2 : prev[i₂]? with
-                | none => rw [h1, h2] at hval; cases hval
-                | some G₂ =>
-                    have hval' : t₁ ∈ G₁ ∧ t₂ ∈ G₂ ∧ t ∈ F ∧
-                        (∀ l ∈ t, l ∈ t₁ ∨ l ∈ t₂) ∧
-                        (∀ s ∈ G₁, s = t₁ ∨ s ∈ F) ∧ (∀ s ∈ G₂, s = t₂ ∨ s ∈ F) := by
-                      rw [h1, h2] at hval
-                      simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true] at hval
-                      exact ⟨hval.1.1.1.1.1.2, hval.1.1.1.1.2, hval.1.1.1.2, hval.1.1.2, hval.1.2, hval.2⟩
-                    have hFB : F.length ≤ M ∧ ∀ t ∈ F, t.length ≤ M := hsAll'.1
-                    have hG1B := hprevB G₁ (List.mem_of_getElem? h1)
-                    have hG2B := hprevB G₂ (List.mem_of_getElem? h2)
-                    let j₁ := idxMap[i₁]?.getD 0
-                    let j₂ := idxMap[i₂]?.getD 0
-                    have hj1c := simLookupDNF hinv h1
-                    have hj2c := simLookupDNF hinv h2
-                    let Fcp := dnfToCPClause F
-                    have hFcp : ∀ m ∈ Fcp, CostBoundedLineq n M m := fun m hm => by
-                      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
-                      exact costBounded_term u (Nat.le_trans (hFB.2 u hu) (by omega))
-                    have hFFcp : ∀ m ∈ Fcp ++ Fcp, CostBoundedLineq n M m := fun m hm =>
-                      (List.mem_append.mp hm).elim (hFcp m) (hFcp m)
-                    let sWk1 := RCPStep.weaken j₁ (termToCPLineq t₁ :: Fcp)
-                    obtain ⟨⟨b1, idx1⟩, hst1, _, hder1⟩ := b.push sWk1 (by
-                      dsimp only [sWk1, RCPStep.isValid]; rw [hj1c]
-                      refine (cpClauseSubset_iff _ _).mpr fun m hm => ?_
-                      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
-                      exact (hval'.2.2.2.2.1 u hu).elim (· ▸ List.mem_cons_self)
-                        (fun hmem => List.mem_cons_of_mem _ (List.mem_map_of_mem hmem)))
-                    let sWk2 := RCPStep.weaken j₂ (termToCPLineq t₂ :: Fcp)
-                    obtain ⟨⟨b2, idx2⟩, hst2, _, hder2⟩ := b1.push sWk2 (by
-                      dsimp only [sWk2, RCPStep.isValid]; rw [b.get_mono hst1 hj2c]
-                      refine (cpClauseSubset_iff _ _).mpr fun m hm => ?_
-                      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
-                      exact (hval'.2.2.2.2.2 u hu).elim (· ▸ List.mem_cons_self)
-                        (fun hmem => List.mem_cons_of_mem _ (List.mem_map_of_mem hmem)))
-                    let sAdd := RCPStep.add idx1 idx2 (termToCPLineq t₁) (termToCPLineq t₂) (Fcp ++ Fcp)
-                    obtain ⟨⟨b3, idx3⟩, hst3, _, hder3⟩ := b2.push sAdd (by
-                      dsimp only [sAdd, RCPStep.isValid]; rw [b1.get_mono hst2 hder1, hder2, Bool.and_eq_true]
-                      exact ⟨cpClauseSplitCheck_cons_append_left, cpClauseSplitCheck_cons_append_right⟩)
-                    let sWk3 := RCPStep.weaken idx3 (termToCPLineq (t₁ ++ t₂) :: Fcp)
-                    obtain ⟨⟨b4, idx4⟩, hst4, _, hder4⟩ := b3.push sWk3 (by
-                      dsimp only [sWk3, RCPStep.isValid]; rw [hder3]
-                      dsimp only [sAdd, RCPStep.clause]; rw [termToCPLineq_append]
-                      refine (cpClauseSubset_iff _ _).mpr fun m hm =>
-                        (List.mem_cons.mp hm).elim (· ▸ List.mem_cons_self) fun hm' =>
-                          (List.mem_append.mp hm').elim (List.mem_cons_of_mem _) (List.mem_cons_of_mem _))
-                    have ht1Len : t₁.length ≤ M := hG1B.2 t₁ hval'.1
-                    have ht2Len : t₂.length ≤ M := hG2B.2 t₂ hval'.2.1
-                    have hFLen := hFB.1
-                    have hbt := rcpBuildTerm M b4 idx4 (t₁ ++ t₂) Fcp (by rw [List.length_append]; omega)
-                      (by dsimp only [Fcp, dnfToCPClause]; rw [List.length_map]; omega) hFcp hder4 t
-                      (Nat.le_trans (hFB.2 t hval'.2.2.1) (by omega))
-                      (fun lt hlt => List.mem_append.mpr (hval'.2.2.2.1 lt hlt))
-                    let sWk4 := RCPStep.weaken hbt.1.2 Fcp
-                    obtain ⟨⟨bf, idxf⟩, hstf, hidxf, hderf⟩ := hbt.1.1.push sWk4 (by
-                      dsimp only [sWk4, RCPStep.isValid]; rw [hbt.2.2.2]
-                      exact (cpClauseSubset_iff _ _).mpr fun m hm =>
-                        (List.mem_cons.mp hm).elim (· ▸ List.mem_map_of_mem hval'.2.2.1) id)
-                    have hB1 := resKSim_weaken_le (M := M) j₁ (termToCPLineq t₁ :: Fcp)
-                      (by dsimp only [Fcp, dnfToCPClause, List.length_cons]; rw [List.length_map]; omega)
-                      (fun m hm => (List.mem_cons.mp hm).elim (· ▸ costBounded_term t₁ (by omega)) (hFcp m))
-                    have hB2 := resKSim_weaken_le (M := M) j₂ (termToCPLineq t₂ :: Fcp)
-                      (by dsimp only [Fcp, dnfToCPClause, List.length_cons]; rw [List.length_map]; omega)
-                      (fun m hm => (List.mem_cons.mp hm).elim (· ▸ costBounded_term t₂ (by omega)) (hFcp m))
-                    have hBAdd := resKSim_add_le (M := M) idx1 idx2
-                      (termToCPLineq t₁) (termToCPLineq t₂) (Fcp ++ Fcp)
-                      (costBounded_term t₁ (by omega)) (costBounded_term t₂ (by omega))
-                      (by rw [← termToCPLineq_append]
-                          exact costBounded_term (t₁ ++ t₂) (by rw [List.length_append]; omega))
-                      (by dsimp only [Fcp, dnfToCPClause]; rw [List.length_append, List.length_map]; omega) hFFcp
-                    have hB3 := resKSim_weaken_le (M := M) idx3 (termToCPLineq (t₁ ++ t₂) :: Fcp)
-                      (by dsimp only [Fcp, dnfToCPClause, List.length_cons]; rw [List.length_map]; omega)
-                      (fun m hm => (List.mem_cons.mp hm).elim
-                        (· ▸ costBounded_term (t₁ ++ t₂) (by rw [List.length_append]; omega)) (hFcp m))
-                    have hB4 := resKSim_weaken_le (M := M) hbt.1.2 Fcp
-                      (by dsimp only [Fcp, dnfToCPClause]; rw [List.length_map]; omega) hFcp
-                    have htot0 := ((((RCPExtBound.of_push hst1 hB1).trans (RCPExtBound.of_push hst2 hB2)).trans
-                      (RCPExtBound.of_push hst3 hBAdd)).trans (RCPExtBound.of_push hst4 hB3)).trans
-                      (hbt.2.1.trans (RCPExtBound.of_push hstf hB4))
-                    have hlen_K : 1 + 1 + 1 + 1 + ((t.length + 1) * (2 * (t₁ ++ t₂).length + 2) + 1) ≤ resKSimK M := by
-                      have htM := hFB.2 t hval'.2.2.1
-                      have h12 : (t₁ ++ t₂).length ≤ 2 * M := by rw [List.length_append]; omega
-                      have hp1 := Nat.mul_le_mul (show t.length + 1 ≤ M + 2 by omega)
-                        (show 2 * (t₁ ++ t₂).length + 2 ≤ 4 * (M + 2) by omega)
-                      have heq : (M + 2) * (4 * (M + 2)) = 4 * (M + 2) ^ 2 := by
-                        rw [Nat.mul_comm (M + 2) (4 * (M + 2)), Nat.mul_assoc 4 (M + 2) (M + 2), ← Nat.pow_two]
-                      have hpos : 9 ≤ (M + 2) ^ 2 := by
-                        rw [Nat.pow_two]; exact Nat.mul_le_mul (show 3 ≤ M + 2 by omega) (show 3 ≤ M + 2 by omega)
-                      exact Nat.le_trans (by omega) hK_sq
-                    have htot := htot0.mono_len hlen_K
-                    have hm := htot.to_metrics
-                    exact ⟨(bf, idxf), htot.exists_ext,
-                      by rw [hstf, List.length_append, List.length_singleton, hidxf]; exact Nat.lt_succ_self _,
-                      hderf, hm.1, hm.2.1, hm.2.2⟩
-        | .cut i₁ i₂ t F => by
-            have hval : (ResKStep.cut i₁ i₂ t F).isValid k cnf prev = true := hs_eq ▸ hv'.1
-            dsimp only [ResKStep.isValid] at hval
-            cases h1 : prev[i₁]? with
-            | none => rw [h1] at hval; cases hval
-            | some G₁ =>
-                cases h2 : prev[i₂]? with
-                | none => rw [h1, h2] at hval; cases hval
-                | some G₂ =>
-                    have hval' : (∀ s ∈ G₁, s = t ∨ s ∈ F) ∧
-                        (∀ s ∈ G₂, t.any (fun l => decide (s = [negLit l])) = true ∨ s ∈ F) := by
-                      rw [h1, h2] at hval
-                      simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true] at hval
-                      exact ⟨hval.1.2, hval.2⟩
-                    have hFB : F.length ≤ M ∧ ∀ t ∈ F, t.length ≤ M := hsAll'.1
-                    have hG1B := hprevB G₁ (List.mem_of_getElem? h1)
-                    have hG2B := hprevB G₂ (List.mem_of_getElem? h2)
-                    let j₁ := idxMap[i₁]?.getD 0
-                    let j₂ := idxMap[i₂]?.getD 0
-                    have hj1c := simLookupDNF hinv h1
-                    have hj2c := simLookupDNF hinv h2
-                    let Fcp := dnfToCPClause F
-                    have hFcp : ∀ m ∈ Fcp, CostBoundedLineq n M m := fun m hm => by
-                      obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
-                      exact costBounded_term u (Nat.le_trans (hFB.2 u hu) (by omega))
-                    if htG1 : decide (t ∈ G₁) = true then
-                      have htLen : t.length ≤ M := hG1B.2 t (of_decide_eq_true htG1)
-                      let sWk1 := RCPStep.weaken j₁ (termToCPLineq t :: Fcp)
-                      obtain ⟨⟨b1, idx1⟩, hst1, _, hder1⟩ := b.push sWk1 (by
-                        dsimp only [sWk1, RCPStep.isValid]; rw [hj1c]
-                        refine (cpClauseSubset_iff _ _).mpr fun m hm => ?_
-                        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
-                        exact (hval'.1 u hu).elim (· ▸ List.mem_cons_self)
-                          (fun hmem => List.mem_cons_of_mem _ (List.mem_map_of_mem hmem)))
-                      let sWk2 := RCPStep.weaken j₂ (G₂.map termToCPLineq ++ Fcp)
-                      obtain ⟨⟨b2, idx2⟩, hst2, _, hder2⟩ := b1.push sWk2 (by
-                        dsimp only [sWk2, RCPStep.isValid]; rw [b.get_mono hst1 hj2c]
-                        exact (cpClauseSubset_iff _ _).mpr fun m hm => List.mem_append_left _ hm)
-                      have cRes := rcpCutG2 M F t idx1 htLen hFB.1 hFB.2 G₂ b2 idx2 hG2B.1
-                        (fun u hu => hval'.2 u hu) (b1.get_mono hst2 hder1) hder2
-                      have hB1 := resKSim_weaken_le (M := M) j₁ (termToCPLineq t :: Fcp)
-                        (by dsimp only [Fcp, dnfToCPClause, List.length_cons]; rw [List.length_map]; omega)
-                        (fun m hm => (List.mem_cons.mp hm).elim (· ▸ costBounded_term t (by omega)) (hFcp m))
-                      have hB2 := resKSim_weaken_le (M := M) j₂ (G₂.map termToCPLineq ++ Fcp)
-                        (by dsimp only [Fcp, dnfToCPClause]
-                            rw [List.length_append, List.length_map, List.length_map]; omega)
-                        (fun m hm => (List.mem_append.mp hm).elim
-                          (fun h => by
-                            obtain ⟨u, hu, rfl⟩ := List.mem_map.mp h
-                            exact costBounded_term u (by have := hG2B.2 u hu; omega))
-                          (hFcp m))
-                      have hlen_K : 1 + 1 + G₂.length * (2 * M + 1) ≤ resKSimK M := by
-                        have hpos : 1 ≤ (M + 2) ^ 2 := Nat.pow_pos (by omega)
-                        have hp := Nat.mul_le_mul hG2B.1 (show 2 * M + 1 ≤ 2 * (M + 2) by omega)
-                        have hm : M * (2 * (M + 2)) ≤ 2 * (M + 2) ^ 2 := by
-                          calc M * (2 * (M + 2)) = 2 * ((M + 2) * M) := by
-                                rw [Nat.mul_comm M (2 * (M + 2)), Nat.mul_assoc 2 (M + 2) M]
-                            _ ≤ 2 * ((M + 2) * (M + 2)) := Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _ (by omega))
-                            _ = 2 * (M + 2) ^ 2 := by rw [← Nat.pow_two]
-                        exact Nat.le_trans (by omega) hK_sq
-                      have htot := (((RCPExtBound.of_push hst1 hB1).trans
-                        (RCPExtBound.of_push hst2 hB2)).trans cRes.2.1).mono_len hlen_K
-                      have hm := htot.to_metrics
-                      exact ⟨cRes.1, htot.exists_ext, cRes.2.2.1, cRes.2.2.2, hm.1, hm.2.1, hm.2.2⟩
-                    else
-                      let sWk := RCPStep.weaken j₁ Fcp
-                      obtain ⟨⟨bf, idxf⟩, hstf, hidxf, hderf⟩ := b.push sWk (by
-                        dsimp only [sWk, RCPStep.isValid]; rw [hj1c]
-                        refine (cpClauseSubset_iff _ _).mpr fun m hm => ?_
-                        obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hm
-                        exact (hval'.1 u hu).elim (fun hu' => absurd (decide_eq_true (hu' ▸ hu)) htG1)
-                          (fun hmem => List.mem_map_of_mem hmem))
-                      have hB := resKSim_weaken_le (M := M) j₁ Fcp
-                        (by dsimp only [Fcp, dnfToCPClause]; rw [List.length_map]; omega) hFcp
-                      have htot := (RCPExtBound.of_push hstf hB).mono_len
-                        (Nat.le_trans (by omega) (resKSimK_ge_six M))
-                      have hm := htot.to_metrics
-                      exact ⟨(bf, idxf), htot.exists_ext,
-                        by rw [hstf, List.length_append, List.length_singleton, hidxf]; exact Nat.lt_succ_self _,
-                        hderf, hm.1, hm.2.1, hm.2.2⟩
-      let bNext := stepRes.1.1
-      let idxNew := stepRes.1.2
-      let idxNext := idxMap ++ [idxNew]
-      have hinvNext : ∀ i, i < (prev ++ [s.dnf]).length →
-          ∃ j, idxNext[i]? = some j ∧ j < bNext.steps.length ∧
-            bNext.derived[j]? = some (dnfToCPClause ((prev ++ [s.dnf]).getD i [])) := by
-        intro i hi; rw [List.length_append, List.length_singleton] at hi
-        by_cases hlt : i < prev.length
-        · obtain ⟨j, hj1, hj2, hj3⟩ := hinv i hlt; obtain ⟨ext, hext⟩ := stepRes.2.1
-          refine ⟨j, by dsimp only [idxNext]; rw [List.getElem?_append_left (by rw [hlen]; exact hlt)]; exact hj1,
-            by dsimp only [bNext]; rw [hext, List.length_append]; omega, ?_⟩
-          rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hlt, ← List.getD_eq_getElem?_getD]
-          exact b.get_mono hext hj3
-        · have heq : i = prev.length := by omega
-          subst heq
-          refine ⟨idxNew,
-            by dsimp only [idxNext]
-               rw [List.getElem?_append_right (by rw [hlen]), hlen, Nat.sub_self, List.getElem?_cons_zero],
-            stepRes.2.2.1, ?_⟩
-          rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
-            Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-          exact stepRes.2.2.2.1
-      have hrec := simResKStepsToRCP M hM1 hcnfM ss (prev ++ [s.dnf]) bNext idxNext
-        (by dsimp only [idxNext]; simp only [List.length_append, List.length_singleton, hlen])
-        (fun G hG => (List.mem_append.mp hG).elim (hprevB G) (fun h => (List.mem_singleton.mp h) ▸ hsAll'.1))
-        hinvNext hv'.2 hsAll'.2
-      refine ⟨hrec.1, ?_, ?_, ?_, ?_, ?_⟩
+      have sp := simResK_step_split hv hszAll
+      have stepRes := simOneResKStepToRCP M hM1 hcnfM prev b idxMap hprevB hinv s sp.1.1 sp.2.1
+      have hrec := simResKStepsToRCP M hM1 hcnfM ss (prev ++ [s.dnf]) stepRes.1.1 (idxMap ++ [stepRes.1.2])
+        (by simp only [List.length_append, List.length_singleton, hlen])
+        (fun G hG => (List.mem_append.mp hG).elim (hprevB G) (fun h => (List.mem_singleton.mp h) ▸ sp.2.1))
+        (simResK_inv_next prev b stepRes.1.1 idxMap stepRes.1.2 s.dnf hlen hinv
+          stepRes.2.1 stepRes.2.2.1 stepRes.2.2.2.1)
+        sp.1.2 sp.2.2
+      refine ⟨hrec.1, ?_, ?_,
+        simResK_combine_tail hrec.2.2.2.1 stepRes.2.2.2.2.1,
+        simResK_combine_tail hrec.2.2.2.2.1 stepRes.2.2.2.2.2.1,
+        simResK_combine_tail hrec.2.2.2.2.2 stepRes.2.2.2.2.2.2⟩
       · have h := hrec.2.1; simp only [List.length_append, List.length_cons, List.length_nil] at h ⊢; omega
       · intro i hi
         have h := hrec.2.2.1 i (by simp only [List.length_append, List.length_cons, List.length_nil] at hi ⊢; omega)
         simpa only [List.map_cons, List.append_assoc, List.singleton_append] using h
-      · have hr := hrec.2.2.2.1; have hs := stepRes.2.2.2.2.1; dsimp only [bNext] at hr
-        have hm : (s :: ss).length * resKSimK M = ss.length * resKSimK M + resKSimK M := by
-          rw [List.length_cons, Nat.add_mul, Nat.one_mul]
-        clear * - hr hs hm; omega
-      · have hr := hrec.2.2.2.2.1; have hs := stepRes.2.2.2.2.2.1; dsimp only [bNext] at hr
-        have hm : (s :: ss).length * (resKSimK M * resKSimUnit n M) =
-            ss.length * (resKSimK M * resKSimUnit n M) + resKSimK M * resKSimUnit n M := by
-          rw [List.length_cons, Nat.add_mul, Nat.one_mul]
-        clear * - hr hs hm; omega
-      · have hr := hrec.2.2.2.2.2; have hs := stepRes.2.2.2.2.2.2; dsimp only [bNext] at hr
-        have hm : (s :: ss).length * (resKSimK M * resKSimUnit n M) =
-            ss.length * (resKSimK M * resKSimUnit n M) + resKSimK M * resKSimUnit n M := by
-          rw [List.length_cons, Nat.add_mul, Nat.one_mul]
-        clear * - hr hs hm; omega
 
 /-- Compile any `Res(k)` refutation `π : ResKProof k cnf` uniformly into `RCPProof cnf`. -/
 def resK_to_rcp {k n : Nat} {cnf : CNF n} (π : ResKProof k cnf) :
@@ -3276,15 +3220,21 @@ private theorem treeRCP_binary_step {n : Nat} {cnf : CNF n}
     by rw [hst, List.foldl_append, List.foldl_cons, List.foldl_nil, hb2, hb1, htb]; omega,
     by rw [hst, List.foldl_append, List.foldl_cons, List.foldl_nil, hu2, hu1, htu]; omega⟩
 
+private abbrev TreeRCPOut {n : Nat} {cnf : CNF n} (b : RCPBuilder cnf)
+    (cl : CPClause n) (sz bs us : Nat) :=
+  { pr : RCPBuilder cnf × Nat //
+    (∃ ext, pr.1.steps = b.steps ++ ext) ∧
+    pr.2 < pr.1.steps.length ∧
+    pr.1.derived[pr.2]? = some cl ∧
+    pr.1.steps.length = b.steps.length + sz ∧
+    pr.1.steps.foldl (fun acc s => acc + s.bitSize) 0 =
+      b.steps.foldl (fun acc s => acc + s.bitSize) 0 + bs ∧
+    pr.1.steps.foldl (fun acc s => acc + s.unarySize) 0 =
+      b.steps.foldl (fun acc s => acc + s.unarySize) 0 + us }
+
 private def treeRCP_leaf_step {n : Nat} {cnf : CNF n} (b : RCPBuilder cnf) (s : RCPStep n)
     (hval : s.isValid cnf b.derived = true) :
-    { pr : RCPBuilder cnf × Nat //
-      (∃ ext, pr.1.steps = b.steps ++ ext) ∧ pr.2 < pr.1.steps.length ∧
-      pr.1.derived[pr.2]? = some s.clause ∧ pr.1.steps.length = b.steps.length + 1 ∧
-      pr.1.steps.foldl (fun acc x => acc + x.bitSize) 0 =
-        b.steps.foldl (fun acc x => acc + x.bitSize) 0 + s.bitSize ∧
-      pr.1.steps.foldl (fun acc x => acc + x.unarySize) 0 =
-        b.steps.foldl (fun acc x => acc + x.unarySize) 0 + s.unarySize } :=
+    TreeRCPOut b s.clause 1 s.bitSize s.unarySize :=
   let ⟨⟨b1, idx1⟩, hst1, hidx1, hder1⟩ := b.push s hval
   ⟨(b1, idx1), ⟨[s], hst1⟩,
     by rw [hst1, List.length_append, List.length_singleton, hidx1]; exact Nat.lt_succ_self _,
@@ -3292,20 +3242,37 @@ private def treeRCP_leaf_step {n : Nat} {cnf : CNF n} (b : RCPBuilder cnf) (s : 
     by rw [hst1, List.foldl_append, List.foldl_cons, List.foldl_nil],
     by rw [hst1, List.foldl_append, List.foldl_cons, List.foldl_nil]⟩
 
+private def treeRCP_unary_push {n : Nat} {cnf : CNF n} {b : RCPBuilder cnf}
+    {cl1 : CPClause n} {s1 b1 u1 tc tb tu : Nat} {cl : CPClause n}
+    (r1 : TreeRCPOut b cl1 s1 b1 u1) (s : RCPStep n)
+    (hval : s.isValid cnf r1.1.1.derived = true) (hcl : s.clause = cl)
+    (htl : tc = 1 + s1) (htb : tb = b1 + s.bitSize) (htu : tu = u1 + s.unarySize) :
+    TreeRCPOut b cl tc tb tu :=
+  let ⟨⟨b2, idx2⟩, hst2, hidx2, hder2⟩ := r1.1.1.push s hval
+  have hst := treeRCP_unary_step r1.2.1 hst2 r1.2.2.2.2.1 r1.2.2.2.2.2.1 r1.2.2.2.2.2.2 htl htb htu
+  ⟨(b2, idx2), hst.1,
+    by rw [hst2, List.length_append, List.length_singleton, hidx2]; exact Nat.lt_succ_self _,
+    hcl ▸ hder2, hst.2.1, hst.2.2.1, hst.2.2.2⟩
+
+private def treeRCP_binary_push {n : Nat} {cnf : CNF n} {b : RCPBuilder cnf}
+    {cl1 cl2 : CPClause n} {s1 b1 u1 s2 b2 u2 tc tb tu : Nat} {cl : CPClause n}
+    (r1 : TreeRCPOut b cl1 s1 b1 u1) (r2 : TreeRCPOut r1.1.1 cl2 s2 b2 u2) (s : RCPStep n)
+    (hval : s.isValid cnf r2.1.1.derived = true) (hcl : s.clause = cl)
+    (htl : tc = 1 + s1 + s2) (htb : tb = b1 + b2 + s.bitSize) (htu : tu = u1 + u2 + s.unarySize) :
+    TreeRCPOut b cl tc tb tu :=
+  let ⟨⟨bf, idxf⟩, hstf, hidxf, hderf⟩ := r2.1.1.push s hval
+  have hst := treeRCP_binary_step r1.2.1 r2.2.1 hstf r1.2.2.2.2.1 r2.2.2.2.2.1
+    r1.2.2.2.2.2.1 r2.2.2.2.2.2.1 r1.2.2.2.2.2.2 r2.2.2.2.2.2.2 htl htb htu
+  ⟨(bf, idxf), hst.1,
+    by rw [hstf, List.length_append, List.length_singleton, hidxf]; exact Nat.lt_succ_self _,
+    hcl ▸ hderf, hst.2.1, hst.2.2.1, hst.2.2.2⟩
+
 /-- Exact postorder flattening of any valid `TreeRCPTree` into `RCPBuilder`, adding `t.size`
 steps with exact `bitSize` and `unarySize` preservation. -/
 private def treeRCPToBuilder {n : Nat} {cnf : CNF n} :
     ∀ (t : TreeRCPTree n) (b : RCPBuilder cnf),
       t.isValid cnf = true →
-      { pr : RCPBuilder cnf × Nat //
-        (∃ ext, pr.1.steps = b.steps ++ ext) ∧
-        pr.2 < pr.1.steps.length ∧
-        pr.1.derived[pr.2]? = some t.clause ∧
-        pr.1.steps.length = b.steps.length + t.size ∧
-        pr.1.steps.foldl (fun acc s => acc + s.bitSize) 0 =
-          b.steps.foldl (fun acc s => acc + s.bitSize) 0 + treeRCPBitSize t ∧
-        pr.1.steps.foldl (fun acc s => acc + s.unarySize) 0 =
-          b.steps.foldl (fun acc s => acc + s.unarySize) 0 + treeRCPUnarySize t }
+      TreeRCPOut b t.clause t.size (treeRCPBitSize t) (treeRCPUnarySize t)
   | .axClause c, b, hv =>
       treeRCP_leaf_step b (.axClause c)
         (by dsimp only [RCPStep.isValid]; exact (cnfMemBool_iff c cnf).mpr (of_decide_eq_true hv))
@@ -3316,27 +3283,19 @@ private def treeRCPToBuilder {n : Nat} {cnf : CNF n} :
       have hv' : sub.isValid cnf = true ∧ ∀ m ∈ sub.clause, cpClauseMem m target = true := by
         simp only [TreeRCPTree.isValid, Bool.and_eq_true, List.all_eq_true] at hv; exact hv
       have r1 := treeRCPToBuilder sub b hv'.1
-      let s := RCPStep.weaken r1.1.2 target
-      obtain ⟨⟨b2, idx2⟩, hst2, hidx2, hder2⟩ := r1.1.1.push s (by
-        dsimp only [s, RCPStep.isValid]; rw [r1.2.2.2.1]
+      exact treeRCP_unary_push r1 (.weaken r1.1.2 target) (by
+        dsimp only [RCPStep.isValid]; rw [r1.2.2.2.1]
         exact (cpClauseSubset_iff _ _).mpr fun m hm => (cpClauseMem_iff m target).mp (hv'.2 m hm))
-      have hst := treeRCP_unary_step r1.2.1 hst2 r1.2.2.2.2.1 r1.2.2.2.2.2.1 r1.2.2.2.2.2.2 rfl rfl rfl
-      exact ⟨(b2, idx2), hst.1,
-        by rw [hst2, List.length_append, List.length_singleton, hidx2]; exact Nat.lt_succ_self _,
-        hder2, hst.2.1, hst.2.2.1, hst.2.2.2⟩
+        rfl rfl rfl rfl
   | .elimContra l Γ sub, b, hv => by
       have hv' : sub.isValid cnf = true ∧ sub.clause = l :: Γ ∧ l.isContradiction = true := by
         simp only [TreeRCPTree.isValid, Bool.and_eq_true] at hv
         exact ⟨hv.1.1, (cpClauseBeq_iff _ _).mp hv.1.2, hv.2⟩
       have r1 := treeRCPToBuilder sub b hv'.1
-      let s := RCPStep.elimContra r1.1.2 l Γ
-      obtain ⟨⟨b2, idx2⟩, hst2, hidx2, hder2⟩ := r1.1.1.push s (by
-        dsimp only [s, RCPStep.isValid]; rw [r1.2.2.2.1, Bool.and_eq_true]
+      exact treeRCP_unary_push r1 (.elimContra r1.1.2 l Γ) (by
+        dsimp only [RCPStep.isValid]; rw [r1.2.2.2.1, Bool.and_eq_true]
         exact ⟨hv'.2.2, cpClauseSplitCheck_of_eq_cons hv'.2.1 fun _ h => h⟩)
-      have hst := treeRCP_unary_step r1.2.1 hst2 r1.2.2.2.2.1 r1.2.2.2.2.2.1 r1.2.2.2.2.2.2 rfl rfl rfl
-      exact ⟨(b2, idx2), hst.1,
-        by rw [hst2, List.length_append, List.length_singleton, hidx2]; exact Nat.lt_succ_self _,
-        hder2, hst.2.1, hst.2.2.1, hst.2.2.2⟩
+        rfl rfl rfl rfl
   | .add l₁ l₂ Γ₁ Γ₂ t₁ t₂, b, hv => by
       have hv' : t₁.isValid cnf = true ∧ t₂.isValid cnf = true ∧
           t₁.clause = l₁ :: Γ₁ ∧ t₂.clause = l₂ :: Γ₂ := by
@@ -3344,45 +3303,31 @@ private def treeRCPToBuilder {n : Nat} {cnf : CNF n} :
         exact ⟨hv.1.1.1, hv.1.1.2, (cpClauseBeq_iff _ _).mp hv.1.2, (cpClauseBeq_iff _ _).mp hv.2⟩
       have r1 := treeRCPToBuilder t₁ b hv'.1
       have r2 := treeRCPToBuilder t₂ r1.1.1 hv'.2.1
-      let s := RCPStep.add r1.1.2 r2.1.2 l₁ l₂ (Γ₁ ++ Γ₂)
-      obtain ⟨⟨bf, idxf⟩, hstf, hidxf, hderf⟩ := r2.1.1.push s (by
-        obtain ⟨e2, he2⟩ := r2.2.1
-        dsimp only [s, RCPStep.isValid]
+      exact treeRCP_binary_push r1 r2 (.add r1.1.2 r2.1.2 l₁ l₂ (Γ₁ ++ Γ₂)) (by
+        obtain ⟨e2, he2⟩ := r2.2.1; dsimp only [RCPStep.isValid]
         rw [r1.1.1.get_mono he2 r1.2.2.2.1, r2.2.2.2.1, Bool.and_eq_true]
         exact ⟨cpClauseSplitCheck_of_eq_cons hv'.2.2.1 fun m hm => List.mem_append_left _ hm,
           cpClauseSplitCheck_of_eq_cons hv'.2.2.2 fun m hm => List.mem_append_right _ hm⟩)
-      have hst := treeRCP_binary_step r1.2.1 r2.2.1 hstf r1.2.2.2.2.1 r2.2.2.2.2.1
-        r1.2.2.2.2.2.1 r2.2.2.2.2.2.1 r1.2.2.2.2.2.2 r2.2.2.2.2.2.2 rfl rfl rfl
-      exact ⟨(bf, idxf), hst.1,
-        by rw [hstf, List.length_append, List.length_singleton, hidxf]; exact Nat.lt_succ_self _,
-        hderf, hst.2.1, hst.2.2.1, hst.2.2.2⟩
+        rfl rfl rfl rfl
   | .scale k l Γ sub, b, hv => by
       have hv' : sub.isValid cnf = true ∧ sub.clause = l :: Γ := by
         simp only [TreeRCPTree.isValid, Bool.and_eq_true] at hv
         exact ⟨hv.1, (cpClauseBeq_iff _ _).mp hv.2⟩
       have r1 := treeRCPToBuilder sub b hv'.1
-      let s := RCPStep.scale k r1.1.2 l Γ
-      obtain ⟨⟨b2, idx2⟩, hst2, hidx2, hder2⟩ := r1.1.1.push s (by
-        dsimp only [s, RCPStep.isValid]; rw [r1.2.2.2.1]
+      exact treeRCP_unary_push r1 (.scale k r1.1.2 l Γ) (by
+        dsimp only [RCPStep.isValid]; rw [r1.2.2.2.1]
         exact cpClauseSplitCheck_of_eq_cons hv'.2 fun _ h => h)
-      have hst := treeRCP_unary_step r1.2.1 hst2 r1.2.2.2.2.1 r1.2.2.2.2.2.1 r1.2.2.2.2.2.2 rfl rfl rfl
-      exact ⟨(b2, idx2), hst.1,
-        by rw [hst2, List.length_append, List.length_singleton, hidx2]; exact Nat.lt_succ_self _,
-        hder2, hst.2.1, hst.2.2.1, hst.2.2.2⟩
+        rfl rfl rfl rfl
   | .div d l Γ sub, b, hv => by
       have hv' : sub.isValid cnf = true ∧ sub.clause = l :: Γ ∧ 0 < d ∧ ∀ v, l.coeffs v % (d : Int) = 0 := by
         simp only [TreeRCPTree.isValid, Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, beq_iff_eq] at hv
         exact ⟨hv.1.1.1, (cpClauseBeq_iff _ _).mp hv.1.1.2, hv.1.2, fun v => hv.2 v (List.mem_finRange v)⟩
       have r1 := treeRCPToBuilder sub b hv'.1
-      let s := RCPStep.div d r1.1.2 l Γ
-      obtain ⟨⟨b2, idx2⟩, hst2, hidx2, hder2⟩ := r1.1.1.push s (by
-        dsimp only [s, RCPStep.isValid]; rw [r1.2.2.2.1, Bool.and_eq_true, Bool.and_eq_true]
+      exact treeRCP_unary_push r1 (.div d r1.1.2 l Γ) (by
+        dsimp only [RCPStep.isValid]; rw [r1.2.2.2.1, Bool.and_eq_true, Bool.and_eq_true]
         exact ⟨⟨decide_eq_true hv'.2.2.1, (cplineqDivisible_iff d l).mpr hv'.2.2.2⟩,
           cpClauseSplitCheck_of_eq_cons hv'.2.1 fun _ h => h⟩)
-      have hst := treeRCP_unary_step r1.2.1 hst2 r1.2.2.2.2.1 r1.2.2.2.2.2.1 r1.2.2.2.2.2.2 rfl rfl rfl
-      exact ⟨(b2, idx2), hst.1,
-        by rw [hst2, List.length_append, List.length_singleton, hidx2]; exact Nat.lt_succ_self _,
-        hder2, hst.2.1, hst.2.2.1, hst.2.2.2⟩
+        rfl rfl rfl rfl
   | .cut q Γ₁ Γ₂ t₁ t₂, b, hv => by
       have hv' : t₁.isValid cnf = true ∧ t₂.isValid cnf = true ∧
           t₁.clause = q :: Γ₁ ∧ t₂.clause = negSlab q :: Γ₂ := by
@@ -3390,18 +3335,12 @@ private def treeRCPToBuilder {n : Nat} {cnf : CNF n} :
         exact ⟨hv.1.1.1, hv.1.1.2, (cpClauseBeq_iff _ _).mp hv.1.2, (cpClauseBeq_iff _ _).mp hv.2⟩
       have r1 := treeRCPToBuilder t₁ b hv'.1
       have r2 := treeRCPToBuilder t₂ r1.1.1 hv'.2.1
-      let s := RCPStep.cut r1.1.2 r2.1.2 q (Γ₁ ++ Γ₂)
-      obtain ⟨⟨bf, idxf⟩, hstf, hidxf, hderf⟩ := r2.1.1.push s (by
-        obtain ⟨e2, he2⟩ := r2.2.1
-        dsimp only [s, RCPStep.isValid]
+      exact treeRCP_binary_push r1 r2 (.cut r1.1.2 r2.1.2 q (Γ₁ ++ Γ₂)) (by
+        obtain ⟨e2, he2⟩ := r2.2.1; dsimp only [RCPStep.isValid]
         rw [r1.1.1.get_mono he2 r1.2.2.2.1, r2.2.2.2.1, Bool.and_eq_true]
         exact ⟨cpClauseSplitCheck_of_eq_cons hv'.2.2.1 fun m hm => List.mem_append_left _ hm,
           cpClauseSplitCheck_of_eq_cons hv'.2.2.2 fun m hm => List.mem_append_right _ hm⟩)
-      have hst := treeRCP_binary_step r1.2.1 r2.2.1 hstf r1.2.2.2.2.1 r2.2.2.2.2.1
-        r1.2.2.2.2.2.1 r2.2.2.2.2.2.1 r1.2.2.2.2.2.2 r2.2.2.2.2.2.2 rfl rfl rfl
-      exact ⟨(bf, idxf), hst.1,
-        by rw [hstf, List.length_append, List.length_singleton, hidxf]; exact Nat.lt_succ_self _,
-        hderf, hst.2.1, hst.2.2.1, hst.2.2.2⟩
+        rfl rfl rfl rfl
 
 /-- Postorder compilation of any `TreeRCPProof cnf` into a DAG `RCPProof cnf` with exact linear
 line-count, binary bit-size, and unary-weight preservation. -/

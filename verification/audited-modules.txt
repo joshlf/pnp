@@ -385,6 +385,7 @@ PNP.DualLightAffineSoundCore
 PNP.DualLightAffineSoundImp
 PNP.DualLightAffineSoundMid
 PNP.DualLightAffineUnstratSep
+PNP.DynamicalSatisfiabilityResKSpace
 PNP.EFAutomatabilityBarrier
 PNP.EFReflectionPrinciple
 PNP.EFReflectionPrincipleCore
@@ -1018,6 +1019,9 @@ PNP.TreeEvalCatalyticSpace
 PNP.TreeRefAndBlockDegreeLB
 PNP.TreeRefFormulaAndSatUB
 PNP.TreeResBeamePitassiAutomator
+PNP.TreeResKAndDynamicalSpaceAtlas
+PNP.TreeResKAndSpaceCore
+PNP.TreeResKStrictSizeHierarchy
 PNP.TreeResXorAndAtlas
 PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
