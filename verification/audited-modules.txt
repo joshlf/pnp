@@ -17,6 +17,7 @@ PNP.AC0FregeTseitinSeparations
 PNP.AC0ModPFregeCountingCore
 PNP.AC0ModPFregeCountingSeparations
 PNP.AC0ParityLowerBound
+PNP.AC0ReducibleTFNPCore
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
 PNP.APC1WitnessingAndPPLS
@@ -539,6 +540,7 @@ PNP.IntuitionisticFregeLowerBounds
 PNP.IntuitionisticS12Core
 PNP.IntuitionisticVsClassicalFregeSeparation
 PNP.JerrumSnirMonotoneSeparations
+PNP.KNTConservationAndVTC0Search
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
 PNP.KRWBlockCompositionCore
@@ -947,6 +949,7 @@ PNP.SecondOrderPHHierarchyCore
 PNP.SecondOrderPSpaceExpArith
 PNP.SecondOrderPSpaceExpArithCore
 PNP.SecondOrderPSpaceExpArithDefinability
+PNP.SecondOrderTFNPWitnessingAtlas
 PNP.SelectedDispatchCandidate
 PNP.SelectedListDecoder
 PNP.SelectorCost
@@ -1064,7 +1067,9 @@ PNP.UniformOUPCore
 PNP.UniformSATRefuter
 PNP.UniversalMachineNKt
 PNP.UniversalRelationKRWLowerBound
+PNP.V0AndV1LocalSearchWitnessing
 PNP.V0ExtSubstCong
+PNP.V0V1SearchPrincipleExtensions
 PNP.VLAndVNLCharacterizations
 PNP.VLAndVNLCompletenessCompilers
 PNP.VLAndVNLGraphPacking

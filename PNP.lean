@@ -17,6 +17,7 @@ import PNP.AC0FregeTseitinSeparations
 import PNP.AC0ModPFregeCountingCore
 import PNP.AC0ModPFregeCountingSeparations
 import PNP.AC0ParityLowerBound
+import PNP.AC0ReducibleTFNPCore
 import PNP.APC1ApproxCountingCore
 import PNP.APC1RandomizedComplexity
 import PNP.APC1WitnessingAndPPLS
@@ -538,6 +539,7 @@ import PNP.IntuitionisticFregeLowerBounds
 import PNP.IntuitionisticS12Core
 import PNP.IntuitionisticVsClassicalFregeSeparation
 import PNP.JerrumSnirMonotoneSeparations
+import PNP.KNTConservationAndVTC0Search
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore
 import PNP.KRWBlockCompositionCore
@@ -946,6 +948,7 @@ import PNP.SecondOrderPHHierarchyCore
 import PNP.SecondOrderPSpaceExpArith
 import PNP.SecondOrderPSpaceExpArithCore
 import PNP.SecondOrderPSpaceExpArithDefinability
+import PNP.SecondOrderTFNPWitnessingAtlas
 import PNP.SelectedDispatchCandidate
 import PNP.SelectedListDecoder
 import PNP.SelectorCost
@@ -1063,7 +1066,9 @@ import PNP.UniformOUPCore
 import PNP.UniformSATRefuter
 import PNP.UniversalMachineNKt
 import PNP.UniversalRelationKRWLowerBound
+import PNP.V0AndV1LocalSearchWitnessing
 import PNP.V0ExtSubstCong
+import PNP.V0V1SearchPrincipleExtensions
 import PNP.VLAndVNLCharacterizations
 import PNP.VLAndVNLCompletenessCompilers
 import PNP.VLAndVNLGraphPacking
