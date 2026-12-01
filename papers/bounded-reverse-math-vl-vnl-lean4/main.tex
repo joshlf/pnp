@@ -1,0 +1,522 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,IsEmpty,Nonempty,cases,rcases,intro},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.65em,
+  belowskip=0.65em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1
+    {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {·}{{$\cdot$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1
+    {ρ}{{$\rho$}}1 {σ}{{$\sigma$}}1 {π}{{$\pi$}}1 {δ}{{$\delta$}}1
+    {Γ}{{$\Gamma$}}1 {Δ}{{$\Delta$}}1
+    {Σ}{{$\Sigma$}}1 {Π}{{$\Pi$}}1 {×}{{$\times$}}1 {⇒}{{$\Rightarrow$}}2
+}
+
+\newcommand{\PVone}{\mathsf{PV}_1}
+\newcommand{\Vzero}{V^0}
+\newcommand{\VTCz}{\mathrm{VTC}^0}
+\newcommand{\VNCone}{\mathrm{VNC}^1}
+\newcommand{\VL}{\mathrm{VL}}
+\newcommand{\VNL}{\mathrm{VNL}}
+\newcommand{\VNCtwo}{\mathrm{VNC}^2}
+\newcommand{\Vone}{V^1}
+\newcommand{\Uonetwo}{U^1_2}
+\newcommand{\Vonetwo}{V^1_2}
+\newcommand{\ACz}{\mathsf{AC}^0}
+\newcommand{\TCz}{\mathsf{TC}^0}
+\newcommand{\NCone}{\mathsf{NC}^1}
+\newcommand{\NCtwo}{\mathsf{NC}^2}
+\newcommand{\LogS}{\mathsf{L}}
+\newcommand{\NLogS}{\mathsf{NL}}
+\newcommand{\coNL}{\mathsf{coNL}}
+\newcommand{\PClass}{\mathsf{P}}
+\newcommand{\PSPACE}{\mathsf{PSPACE}}
+\newcommand{\EXP}{\mathsf{EXP}}
+\newcommand{\FL}{\mathsf{FL}}
+\newcommand{\SigmaB}[1]{\Sigma^B_{#1}}
+\newcommand{\PiB}[1]{\Pi^B_{#1}}
+\newcommand{\PATH}{\mathrm{PATH}}
+\newcommand{\CONN}{\mathrm{CONN}}
+\newcommand{\MATPOW}{\mathrm{MATPOW}}
+\newcommand{\NUMONES}{\mathrm{NUMONES}}
+\newcommand{\BFV}{\mathrm{BFV}}
+\newcommand{\STCONN}{\mathrm{STCONN}}
+\newcommand{\coSTCONN}{\mathrm{coSTCONN}}
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-}
+\makeatother
+\emergencystretch=1.5em
+
+\title{\textbf{Bounded Reverse Mathematics for Logspace, Nondeterministic Logspace, and $\mathsf{NC}^2$ in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a 100\%-computable Lean~4 formalization of \citet{cook2010logical}'s second-order bounded reverse mathematics for deterministic logspace ($\VL = \Vzero + \PATH$), nondeterministic logspace ($\VNL = \Vzero + \CONN$), and Savitch repeated-squaring $\NCtwo$ ($\VNCtwo = \Vzero + \MATPOW$), integrated into a nine-tier bounded-arithmetic and complexity tower:
+\begin{align*}
+  \Vzero\;(\ACz) &\subsetneq \VTCz\;(\TCz) \subseteq \VNCone\;(\NCone) \subseteq \VL\;(\LogS) \subseteq \VNL\;(\NLogS = \coNL) \\
+  &\subseteq \VNCtwo\;(\subseteq \NCtwo) \subseteq \Vone\;(\PClass) \subseteq \Uonetwo\;(\PSPACE) \subseteq \Vonetwo\;(\EXP).
+\end{align*}
+Across 29 self-contained modules in \texttt{joshlf/pnp} (commit \texttt{f7be32c}, 72,789 lines, 25,149 Lean~4.34.0 kernel declarations, 81.7\% choice-free, 100.0\% computable, zero \texttt{sorry}s, zero custom axioms), we define a pure-syntactic seven-theory sequent calculus \id{CookNguyenProof} with zero semantic oracle rules and construct every syntactic inclusion constructively: stackless deterministic tree-walk compilation of balanced formula evaluation for $\VNCone \subseteq \VL$, layered-DAG unary counting and binary halving for $\VTCz \subseteq \VNL$, time-layered functional graphs for $\VL \subseteq \VNL$, Savitch repeated Boolean matrix squaring for $\VNL \subseteq \VNCtwo$, and bottom-up $\SigmaB{1}$-induction for $\VNCtwo \subseteq \Vone$. Inside $\VNL$, we mechanize the proof-theoretic Immerman--Szelepcs\'enyi theorem---deriving dual reachability/non-reachability certificates, $\Vzero$-provable arbitrary-length path refutation, $\PiB{1}$ $\coSTCONN$ reflection, and negation closure of $\VNL$-definable $\SigmaB{1}$ languages. Combining unified witness DAG extraction with concrete $O(\log n)$-bit register machines (\id{LSMachine}, \id{NLMachine}) and fan-in-2 Boolean DAG circuits (\id{NC2Circuit}), we prove exact characterizations $\VL \leftrightarrow \LogS$, $\VNL \leftrightarrow \NLogS$, and $\VNCtwo \leftrightarrow \id{InNC2}$, yielding verified reverse-mathematics collapse transfers ($\VL \vdash \CONN \Rightarrow \LogS = \NLogS$, $\VL = \VNL \Rightarrow \LogS = \NLogS$, $\VNL = \Vone \Rightarrow \NLogS = \PClass$, $\VL = \Vone \Rightarrow \LogS = \PClass$, $\VNCtwo = \Vone \Rightarrow \NCtwo = \PClass$). While machine-level logspace inclusions, Savitch's theorem, and model-theoretic $\NLogS = \coNL$ have been formalized independently in \id{cslib-frontier} and \id{PierreSenellart/descriptive-complexity}, the syntactic $\VL$/$\VNL$/$\VNCtwo$ calculi, internal $\VNL$ inductive counting, witnessing characterizations, and reverse-mathematics collapses are first mechanizations in any proof assistant. We explicitly document our modeling boundaries: Boolean \id{MATPOW} versus Cook--Nguyen \S IX.5.2 $\mathrm{MCV}_{\log^2}$, theory-certified uniformity in \id{InNC2}, and bounded register machines versus multi-tape Turing machines.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Bounded reverse mathematics, developed by \citet{zambella1996notes}, \citet{cook2001second,cook2004second}, \citet{kolokolova2005closure}, \citet{nguyen2006theories}, \citet{nguyen2008bounded}, and \citet{cook2010logical}, classifies theorems of finite combinatorics and theoretical computer science by the minimal computational complexity required to verify their proofs. Each sub-polynomial complexity class $\mathcal{C} \in \{\ACz, \TCz, \NCone, \LogS, \NLogS, \NCtwo, \PClass\}$ is paired with a finitely axiomatized two-sorted second-order bounded-arithmetic theory $V\mathcal{C} = \Vzero + \mathrm{AX}_{\mathcal{C}}$ whose $\SigmaB{1}$-provably total string functions coincide exactly with $\mathrm{F}\mathcal{C}$. Under this correspondence, proving a combinatorial principle such as directed $s$--$t$ connectivity ($\CONN$) inside $\VL$ collapses $\NLogS$ to $\LogS$, whereas separating $\LogS$ from $\NLogS$ is equivalent to showing $\VL \nvdash \CONN$.
+
+Recent Lean~4 efforts have mechanized substantial machine-level and descriptive-complexity foundations for logarithmic space. In particular, \id{cslib-frontier} \citep{barrett2026cslib} formalizes multi-tape Turing-machine $\LogS \subseteq \NLogS \subseteq \PClass$, Immerman--Szelepcs\'enyi $\NLogS = \coNL$, Savitch's theorem $\NLogS \subseteq \mathsf{DSPACE}(\log^2 n)$, repeated-squaring inclusions $\NLogS \subseteq \mathsf{AC}^1 \subseteq \NCtwo$, first-order transitive-closure logics, and Reingold's undirected connectivity algorithm \citep{reingold2008undirected}; independently, \citet{senellart2026descriptive} (\id{PierreSenellart/descriptive-complexity}) mechanize model-theoretic finite-structure characterizations of $\LogS$, $\NLogS$, Savitch's theorem, and $\mathrm{FO}(\mathrm{TC})$ Immerman--Szelepcs\'enyi. What remained completely unformalized in Lean~4, Rocq/Coq, Isabelle/HOL, HOL4, and Agda is the \emph{proof-theoretic} half of the correspondence: pure syntactic sequent calculi for $\VL$, $\VNL$, and $\VNCtwo$, constructive proof translations linking the entire tower from $\Vzero$ to $\Vonetwo$, a formal proof of Immerman--Szelepcs\'enyi \emph{inside the object theory} $\VNL$, constructive $\SigmaB{1}$ witnessing compilers between proof derivations and logspace/$\NCtwo$ computational models, and machine-checked reverse-mathematics collapse transfers.
+
+\paragraph{Contributions.}
+Built in Lean~4.34.0 \citep{moura2021lean4} over Mathlib \citep{mathlib2020lean} as 29 published modules in \texttt{joshlf/pnp} (commit \texttt{f7be32c}, 72,789 lines, 25,149 kernel-audited declarations, 100.0\% computable, zero \texttt{sorry}s, zero custom axioms), our formalization makes four main contributions:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Pure-syntactic seven-tier sequent calculus and soundness (\cref{sec:calculi}).} We encode $\PATH$ (\id{pathForm}), $\CONN$ (\id{connForm}), and Savitch repeated Boolean matrix squaring $\MATPOW$ (\id{matPowForm}) as pure $\SigmaB{0}$ formulas, unify all seven theories $\{\Vzero, \VTCz, \VNCone, \VL, \VNL, \VNCtwo, \Vone\}$ in one inductive sequent calculus \id{CookNguyenProof} with zero semantic oracle axioms, and verify standard-model soundness (\cref{thm:soundness}).
+  \item \emph{Constructive syntactic proof translations across all tiers (\cref{sec:inclusions}).} We compile every proof along $\Vzero \subseteq \VTCz \subseteq \VNCone \subseteq \VL \subseteq \VNL \subseteq \VNCtwo \subseteq \Vone$ (\cref{thm:tower}), including a 10-module stackless deterministic tree-walk simulation of balanced formula evaluation ($\BFV$) inside $\VL$ (\texttt{VNC1ToVL*} and \texttt{VLMulti*}), a time-layered functional-graph translation for $\VL \subseteq \VNL$, a downward $\SigmaB{0}$-induction Savitch repeated-squaring derivation for $\VNL \subseteq \VNCtwo$, and bottom-up $\SigmaB{1}$-induction for $\VNCtwo \subseteq \Vone$.
+  \item \emph{Proof-theoretic Immerman--Szelepcs\'enyi inside $\VNL$ (\cref{sec:is}).} Via general layered-DAG recursion, we derive $\NUMONES$ inside $\VNL$ ($\VTCz \subseteq \VNL$), construct packed reachability and inductive-counting non-reachability certificates, prove in $\Vzero$ that any non-reachability certificate refutes directed paths of arbitrary length, derive $\STCONN \lor \coSTCONN$ and $\PiB{1}$ $\coSTCONN$ reflection inside $\VNL$, and establish complement closure of $\VNL$-definable $\SigmaB{1}$ languages (\cref{thm:is}).
+  \item \emph{Exact witnessing, characterizations, and nine-tier collapse atlas (\cref{sec:witnessing,sec:atlas}).} Over concrete $O(\log n)$-bit register machines (\id{LSMachine}, \id{NLMachine}) and fan-in-2 Boolean DAG circuits (\id{NC2Circuit}), we prove unified witness DAG extraction (\id{extractSOWitnessCN}), exact characterizations $\VL \leftrightarrow \LogS$, $\VNL \leftrightarrow \NLogS$, and $\VNCtwo \leftrightarrow \id{InNC2}$ (\cref{thm:witnessing}), and nine-tier bounded reverse-mathematics collapse transfers uniting our seven-tier lattice with Buss's $\Vone \subseteq \Uonetwo \subseteq \Vonetwo$ (\cref{thm:collapses}).
+\end{enumerate}
+
+\begin{table}[htbp]
+\centering
+\caption{Main results in \texttt{namespace PNP.VLVNLSecondOrder}, verified Lean~4 declarations, and kernel-audited axioms (\texttt{p}: \texttt{propext}, \texttt{q}: \texttt{Quot.sound}, \texttt{c}: \texttt{Classical.choice}). Zero \texttt{sorry}s, zero custom axioms, and zero \texttt{noncomputable} declarations occur across all 29 modules.}
+\label{tab:claims}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.04}
+\begin{tabular}{@{}p{2.35cm}p{4.8cm}p{5.55cm}c@{}}
+\toprule
+\textbf{Area} & \textbf{Formal Theorem} & \textbf{Lean~4 Declaration} & \textbf{Axioms} \\
+\midrule
+Ch.~IX axioms & Validity of $\PATH$, $\CONN$, $\MATPOW$ & \id{pathUniversalSOForm_valid}, \id{connUniversalSOForm_valid}, \id{matPowUniversalSOForm_valid} & \texttt{p,c,q} \\
+Soundness & Standard-model soundness (7 theories) & \id{cookNguyenProof_sound}, \id{vl_sound}, \id{vnl_sound}, \id{vnc2_sound} & \texttt{p,c,q} \\
+$\Vzero \subseteq \VTCz$ & Constructive lower embedding & \id{v0_sub_vtc0} & \texttt{p,q} \\
+$\VNCone \subseteq \VL$ & Stackless tree-walk $\VL \vdash \BFV$ & \id{vl_derives_bfv}, \id{vnc1_sub_vl} & \texttt{p,c,q} \\
+$\VL \subseteq \VNL$ & Layered functional-graph $\VNL \vdash \PATH$ & \id{vl_derives_path_in_vnl}, \id{vl_sub_vnl} & \texttt{p,c,q} \\
+$\VNL \subseteq \VNCtwo$ & Savitch squaring $\VNCtwo \vdash \CONN$ & \id{vnc2_derives_conn}, \id{vnl_sub_vnc2} & \texttt{p,c,q} \\
+$\VNCtwo \subseteq \Vone$ & Bottom-up $\SigmaB{1}$-$\mathrm{IND}$ $\Vone \vdash \MATPOW$ & \id{v1_derives_matPow}, \id{vnc2_to_v1Proof} & \texttt{p,c,q} \\
+7-tier core & Syntactic chain \& monotonicity & \id{cook_nguyen_seven_tier_syntactic_core} & \texttt{p,c,q} \\
+$\VTCz \subseteq \VNL$ & Layered-DAG counting $\VNL \vdash \NUMONES$ & \id{vnl_derives_numOnes}, \id{vtc0_sub_vnl} & \texttt{p,c,q} \\
+$\Vzero$ refutation & Non-reachability refutes any path & \id{v0_nonReachCert_refutes_any_path}, \id{v0_reachCert_and_nonReachCert_disjoint} & \texttt{p,c,q} \\
+$\VNL \vdash \mathrm{IS}$ & Inductive counting \& $\PiB{1}$ reflection & \id{vnl_proves_immerman_szelepcsenyi}, \id{vnl_proves_coSTCONN_reflection} & \texttt{p,c,q} \\
+Negation closure & $\VNL$ $\SigmaB{1}$ closure \& $\NLogS = \coNL$ & \id{vnl_sigmaB1_closed_under_negation}, \id{inNL_eq_coNL} & \texttt{p,c,q} \\
+$\SigmaB{1}$ witnessing & $\VL \to \FL$, $\VNL \to \FL^{\NLogS}$, $\VNCtwo \to \NCtwo$ & \id{vl_sigmaB1_witnessing_in_L}, \id{vnl_sigmaB1_witnessing_in_NL}, \id{vnc2_sigmaB1_witnessing_in_NC2} & \texttt{p,c,q} \\
+Characterizations & $\VL \leftrightarrow \LogS$, $\VNL \leftrightarrow \NLogS$, $\VNCtwo \leftrightarrow \id{InNC2}$ & \id{vl_characterizes_L}, \id{vnl_characterizes_NL}, \id{vnc2_defines_iff_inNC2} & \texttt{p,c,q} \\
+Uniform chain & $\NCone \subseteq \LogS \subseteq \NLogS = \coNL \subseteq \NCtwo \subseteq \PClass$ & \id{vl_vnl_vnc2_witnessing_synthesis} & \texttt{p,c,q} \\
+Collapses & $\VL \vdash \CONN \Rightarrow \LogS = \NLogS$; $\VL/\VNL/\VNCtwo = \Vone$ & \id{vl_proves_conn_implies_l_eq_nl}, \id{vl_eq_vnl_implies_l_eq_nl}, \id{vnl_eq_v1_implies_nl_eq_p}, \id{vnc2_eq_v1_implies_nc2_eq_p} & \texttt{p,c,q} \\
+9-tier atlas & Complete $\Vzero \dots \Vonetwo$ grand synthesis & \id{cook_nguyen_seven_tier_lattice_atlas} & \texttt{p,c,q} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\section{Architecture and Verification Ledger}
+\label{sec:arch}
+
+Our 29 modules extend the two-sorted base layer in \texttt{joshlf/pnp} (\id{SecondOrderBoundedArithCore}, \id{Calculi}, \id{Inclusions}, \id{CarrySave}, \id{Witnessing}, \id{Hierarchy}, and \id{SecondOrderPSpaceExpArith}) without modifying a single upstream declaration. \Cref{fig:lattice} depicts the nine-tier proof-theoretic and complexity hierarchy and the dependency routes between syntactic translations, internal inductive counting, and collapse transfers.
+
+\begin{figure}[htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  tier/.style={rectangle,rounded corners=2pt,draw=black!65,fill=blue!4,minimum width=1.22cm,minimum height=0.84cm,align=center,font=\scriptsize,inner sep=2.5pt},
+  mid/.style={rectangle,rounded corners=2pt,draw=blue!60!black,fill=blue!11,minimum width=1.34cm,minimum height=0.84cm,align=center,font=\scriptsize\bfseries,inner sep=2.5pt},
+  box/.style={rectangle,rounded corners=2pt,draw=black!55,fill=gray!6,text width=4.45cm,minimum height=0.82cm,align=center,font=\scriptsize,inner sep=4pt},
+  arr/.style={-{Stealth[length=4pt]},semithick,draw=black!75},
+  darr/.style={-{Stealth[length=4pt]},semithick,dashed,draw=blue!60!black},
+]
+  \node[tier] (v0)   at (0.0, 2.35) {$\Vzero$\\$\ACz$};
+  \node[tier] (vtc)  at (1.82, 2.35) {$\VTCz$\\$\TCz$};
+  \node[tier] (vnc1) at (3.64, 2.35) {$\VNCone$\\$\NCone$};
+  \node[mid]  (vl)   at (5.54, 2.35) {$\VL$\\$\LogS$};
+  \node[mid]  (vnl)  at (7.52, 2.35) {$\VNL$\\$\NLogS = \coNL$};
+  \node[mid]  (vnc2) at (9.50, 2.35) {$\VNCtwo$\\$\subseteq \NCtwo$};
+  \node[tier] (v1)   at (11.38,2.35) {$\Vone$\\$\PClass$};
+  \node[tier] (u12)  at (13.18,2.35) {$\Uonetwo$\\$\PSPACE$};
+  \node[tier] (v12)  at (14.98,2.35) {$\Vonetwo$\\$\EXP$};
+
+  \draw[arr] (v0)   -- node[above,font=\tiny]{$\subsetneq$} (vtc);
+  \draw[arr] (vtc)  -- node[above,font=\tiny]{CS} (vnc1);
+  \draw[arr] (vnc1) -- node[above,font=\tiny]{walk} (vl);
+  \draw[arr] (vl)   -- node[above,font=\tiny]{DAG} (vnl);
+  \draw[arr] (vnl)  -- node[above,font=\tiny]{Sav.} (vnc2);
+  \draw[arr] (vnc2) -- node[above,font=\tiny]{$\SigmaB{1}$} (v1);
+  \draw[arr] (v1)   -- (u12);
+  \draw[arr] (u12)  -- (v12);
+
+  \draw[arr,bend left=22] (vtc.north) to node[above,font=\tiny]{layered-DAG $\NUMONES$ (\texttt{vtc0\_sub\_vnl})} (vnl.north);
+
+  \node[box] (is)  at (2.35, 0.42) {\textbf{Internal $\VNL$ Inductive Counting}\\$\VNL \vdash \STCONN \lor \coSTCONN$, $\Vzero$ path refutation};
+  \node[box] (wit) at (7.52, 0.42) {\textbf{Exact $\SigmaB{1}$ Witnessing \& Models}\\\texttt{LSMachine}, \texttt{NLMachine}, \texttt{NC2Circuit}};
+  \node[box] (col) at (12.69,0.42) {\textbf{Reverse-Math Collapse Atlas}\\$\VL \vdash \CONN \Rightarrow \LogS = \NLogS$, $\VNL = \Vone \Rightarrow \NLogS = \PClass$};
+
+  \draw[darr] (vnl.south west) -- (is.north east);
+  \draw[darr] (vl.south) -- (wit.north west);
+  \draw[darr] (vnl.south) -- (wit.north);
+  \draw[darr] (vnc2.south) -- (wit.north east);
+  \draw[darr] (wit.east) -- (col.west);
+  \draw[darr] (v1.south) -- (col.north);
+\end{tikzpicture}}
+\caption{Nine-tier bounded-arithmetic and complexity lattice formalized in \texttt{PNP/}. Shaded nodes ($\VL$, $\VNL$, $\VNCtwo$) denote the 29 new modules; solid arrows denote constructive syntactic proof translations (\texttt{CS}: carry-save $\BFV$, \texttt{walk}: stackless tree-walk $\PATH$, \texttt{DAG}: time-layered functional DAG, \texttt{Sav.}: Savitch repeated squaring, $\SigmaB{1}$: bottom-up $\SigmaB{1}$-induction).}
+\label{fig:lattice}
+\end{figure}
+
+Every module was audited against the Lean~4.34.0 kernel environment loaded at \id{PNP.CookNguyenSevenTierLatticeAtlas} using \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} (zero \texttt{sorry}s, zero custom axioms, zero \texttt{noncomputable} declarations). \Cref{tab:modules} summarizes the eight module clusters across all 29 files (a full 29-row per-file table appears in \texttt{ARTIFACT\_MAP.md}).
+
+\begin{table}[htbp]
+\centering
+\caption{Kernel-audited metrics across the 29 published modules in Lean~4.34.0 (\texttt{joshlf/pnp} commit \texttt{f7be32c}). Zero \texttt{sorry}s, zero custom axioms, and zero \texttt{noncomputable} declarations appear in any module (100.0\% computable).}
+\label{tab:modules}
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+\textbf{Module Cluster (\texttt{PNP/})} & \textbf{Files} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{Choice-free} & \textbf{Choice} & \textbf{Comp.} \\
+\midrule
+\texttt{VLVNLSecondOrder\{Axioms,Core\}} & 2 & 1,780 & 450 & 438 & 140 & 418 & 32 & 450 \\
+\texttt{VLMulti\{RunCore,JobEngine,JobExtractors\}} & 3 & 7,481 & 2,693 & 979 & 541 & 2,571 & 122 & 2,693 \\
+\texttt{VNC1ToVL\{Walk*,TreeWalk*\}} & 7 & 20,297 & 7,794 & 5,697 & 1,126 & 5,018 & 2,776 & 7,794 \\
+\texttt{VNLToVNC2*}, \texttt{VLVNLUpperInclusions} & 3 & 6,556 & 2,760 & 455 & 763 & 2,664 & 96 & 2,760 \\
+\texttt{VNLLayeredDag*}, \texttt{VTC0ToVNL*}, \texttt{VNLImmerman*} & 4 & 12,565 & 4,782 & 2,105 & 1,076 & 4,648 & 134 & 4,782 \\
+\texttt{VLAndVNL\{Machine*,WitnessBase,SavitchNC2\}} & 4 & 12,686 & 3,968 & 2,988 & 661 & 2,908 & 1,060 & 3,968 \\
+\texttt{VLAndVNL\{Witness*,Comp*,Graph*,Char*\}} & 5 & 11,039 & 2,691 & 691 & 631 & 2,325 & 366 & 2,691 \\
+\texttt{CookNguyenSevenTierLatticeAtlas} & 1 & 385 & 11 & 11 & 0 & 4 & 7 & 11 \\
+\midrule
+\textbf{Total} & \textbf{29} & \textbf{72,789} & \textbf{25,149} & \textbf{13,364} & \textbf{4,938} & \textbf{20,556} & \textbf{4,593} & \textbf{25,149} \\
+\bottomrule
+\end{tabular}
+\end{table}
+\FloatBarrier
+
+\section{Unified Seven-Tier Sequent Calculus and Canonical Axioms}
+\label{sec:calculi}
+
+Following \citet{cook2010logical} (Chapter~V and Chapter~IX, \S IX.5--\S IX.6), two-sorted bounded arithmetic uses number variables $x, y, \dots$ ranging over $\mathbb{N}$ (polynomial-size indices) and finite binary string variables $X, Y, \dots$ ranging over \texttt{Word := List Bool}. Number terms (\id{NumTerm}) are generated by $0$, $1$, number variables, string lengths $|X|$, $+$, and $\times$; $\SigmaB{0}$ formulas (\id{SigmaB0Form}) allow atomic comparisons, bit lookups $t \in X$, Boolean connectives, and bounded number quantifiers $\forall x < t$, $\exists x < t$; and $\SigmaB{1}$ formulas (\id{SigmaB1Form}) extend $\SigmaB{0}$ with a single bounded existential string quantifier $\exists Y \le t.\,\varphi$.
+
+\begin{definition}[Canonical Chapter~IX Axioms: $\PATH$, $\CONN$, and $\MATPOW$]
+\label{def:axioms}
+Over vertex set $[0, a)$ (\id{VLVNLSecondOrderAxioms}), let $E$ denote an adjacency matrix string indexed at $u \cdot a + v$. We define three pure $\SigmaB{0}$ defining formulas:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{$\PATH$ ($\VL$ axiom, \id{pathForm}):} Let \id{detEdgeForm}$(E, a, u, v)$ hold iff either $v$ is the least out-neighbor of $u$ in $E$ ($E[u a + v] \land \forall w < v.\,\neg E[u a + w]$), or $u$ has no out-neighbor $< a$ and $v = u$. On out-degree-$\le 1$ functional graphs (\id{isFunctionalGraphForm}) without sinks, \id{detEdgeForm} agrees identically with $E$. Formula \id{pathForm}$(E, Y, a, s)$ specifies that string $Y$ of length $(s + 1) \cdot a$ encodes the one-hot deterministic trace $P(t, v)$ starting at $0$:
+  \[
+    \bigl(\forall v < a.\, P(0, v) \leftrightarrow v = 0\bigr) \;\land\;
+    \bigl(\forall t < s.\,\forall v < a.\, P(t+1, v) \leftrightarrow \exists u < a.\, P(t, u) \land \mathrm{detEdge}(E, a, u, v)\bigr).
+  \]
+  \item \emph{$\CONN$ ($\VNL$ axiom, \id{connForm}):} Formula \id{connForm}$(E, Y, a, s)$ specifies that string $Y$ of length $(s + 1) \cdot a$ encodes the bounded breadth-first reachability matrix $R(d, v)$ from vertex $0$:
+  \[
+    \bigl(\forall v < a.\, R(0, v) \leftrightarrow v = 0\bigr) \;\land\;
+    \bigl(\forall d < s.\,\forall v < a.\, R(d+1, v) \leftrightarrow R(d, v) \lor \exists u < a.\, R(d, u) \land E[u a + v]\bigr).
+  \]
+  \item \emph{$\MATPOW$ ($\VNCtwo$ axiom, \id{matPowForm}):} Formula \id{matPowForm}$(E, Y, a, q)$ specifies that string $Y$ of length $2 q a^2$ encodes heap-indexed Boolean matrices $M(p, u, v)$ for $1 \le p < 2q$, where base layers $q \le p < 2q$ hold the reflexive adjacency matrix $u = v \lor E[u a + v]$ and internal layers $1 \le p < q$ square layer $2p$:
+  \[
+    M(p, u, v) \;\leftrightarrow\; \exists w < a.\, M(2p, u, w) \land M(2p, w, v).
+  \]
+\end{enumerate}
+Constructive evaluators \id{evalPath}, \id{evalConn}, and \id{evalMatPow} witness standard-model validity of the closed \id{SOForm} universal sentences (\id{pathUniversalSOForm_valid}, \id{connUniversalSOForm_valid}, \id{matPowUniversalSOForm_valid}).
+\end{definition}
+
+Totalizing $\PATH$ via least-out-neighbor \id{detEdgeForm} avoids side-conditions on graph out-degree inside the axiom constructor while preserving exact semantics on functional graphs. Similarly, indexing $\MATPOW$ by binary-heap nodes $1 \le p < 2q$ eliminates explicit logarithm or exponentiation terms from $\SigmaB{0}$ syntax: doubling $p \mapsto 2p$ stays linear in \id{NumTerm}, and layer $p = 1$ computes $\le 2^{\lceil \log_2 q \rceil}$-step all-pairs reachability in $O(\log q)$ squaring rounds.
+
+\begin{definition}[Unified Seven-Tier Sequent Calculus \id{CookNguyenProof}]
+\label{def:calculus}
+In \id{VLVNLSecondOrderAxioms}, \id{CookNguyenTheory} enumerates all seven theories $\{\Vzero, \VTCz, \VNCone, \VL, \VNL, \VNCtwo, \Vone\}$. A derivation \texttt{CookNguyenProof T L $\Gamma$ $\Delta$} proves a sequent with string-length context $L : \mathrm{List}\ (\mathbb{N} \times \id{NumTerm})$, $\SigmaB{0}$ antecedents $\Gamma$, and $\SigmaB{1}$ succedents $\Delta$ using base $\Vzero$ derivations (\id{ofV0}, \id{ofV0Ext}), structural rules, $\SigmaB{0}$-comprehension (\id{comp}), $\SigmaB{0}$- and $\SigmaB{1}$-cut (\id{cutSigmaB0}, \id{cutSigmaB1}), and exactly one theory-specific axiom schema gated by equality on $T$: \id{numOnesAx} ($\VTCz$), \id{bfvAx} ($\VNCone$), \id{pathAx} ($\VL$), \id{connAx} ($\VNL$), \id{matPowAx} ($\VNCtwo$), or \id{indSigmaB1} ($\Vone$).
+\end{definition}
+
+\begin{figure}[htbp]
+\begin{lstlisting}
+inductive CookNguyenProof (T : CookNguyenTheory) :
+    List (Nat × NumTerm) → List SigmaB0Form → List SigmaB1Form → Type where
+  | ofV0    : V0Proof Γ Δ → CookNguyenProof T L Γ (Δ.map .s0)
+  | ofV0Ext : V0ExtProof Γ Δ → CookNguyenProof T L Γ (Δ.map .s0)
+  | comp    : ... → CookNguyenProof T L Γ (.bExStr Y t (.bAll x t (.iff (.mem (.var x) Y) ψ)) :: Δ)
+  | cutSigmaB1 : ... → CookNguyenProof T L Γ (.bExStr Y t φ :: Δ) →
+      CookNguyenProof T ((Z, t) :: L) (sigmaB0RenameStr Y Z φ :: Γ) Δ → CookNguyenProof T L Γ Δ
+  | numOnesAx (hT : T = .vtc0) ... : CookNguyenProof T L Γ (.bExStr Y ... (numOnesForm ...) :: Δ)
+  | bfvAx     (hT : T = .vnc1) ... : CookNguyenProof T L Γ (.bExStr Y ... (bfvForm ...) :: Δ)
+  | pathAx    (hT : T = .vl)   ... : CookNguyenProof T L Γ (.bExStr Y (pathLenTerm a s) (pathForm E Y a s) :: Δ)
+  | connAx    (hT : T = .vnl)  ... : CookNguyenProof T L Γ (.bExStr Y (pathLenTerm a s) (connForm E Y a s) :: Δ)
+  | matPowAx  (hT : T = .vnc2) ... : CookNguyenProof T L Γ (.bExStr Y (matPowLenTerm a q) (matPowForm E Y a q) :: Δ)
+  | indSigmaB1 (hT : T = .v1)  ... : ... → CookNguyenProof T L Γ (.bExStr Y ... :: Δ)
+\end{lstlisting}
+\caption{Excerpt of the unified pure-syntactic seven-tier calculus \texttt{CookNguyenProof} in \texttt{PNP/VLVNLSecondOrderAxioms.lean} (L990--L1060). Every theory axiom is a finitary syntactic schema with zero semantic oracle constructors.}
+\label{fig:calc-code}
+\end{figure}
+
+\begin{theorem}[Standard-Model Soundness and Lossless Embeddings]
+\label{thm:soundness}
+Every derivation $\pi : \id{CookNguyenProof}\ T\ L\ \Gamma\ \Delta$ is sound in the standard two-sorted model (\id{cookNguyenProof_sound}): for all environments $\rho : \mathbb{N} \to \mathbb{N}$ and $\sigma : \mathbb{N} \to \id{Word}$ satisfying the length constraints in $L$ and all $\SigmaB{0}$ formulas in $\Gamma$, some $\delta \in \Delta$ holds under $(\rho, \sigma)$. Specializing $T$ yields \id{vl_sound}, \id{vnl_sound}, and \id{vnc2_sound}. For $T \in \{\Vzero, \VTCz, \VNCone, \Vone\}$, \id{CookNguyenProof} is losslessly inter-translatable with the base 4-theory calculus \id{SecondOrderProof} (\id{secondOrderProof_to_cookNguyen}, \id{cookNguyen_to_secondOrder}), inducing exact equivalence on \id{ProvablyDefinesLangCN}.
+\end{theorem}
+
+\section{Constructive Syntactic Inclusions Across the Seven-Tier Tower}
+\label{sec:inclusions}
+
+Each step of $\Vzero \subseteq \VTCz \subseteq \VNCone \subseteq \VL \subseteq \VNL \subseteq \VNCtwo \subseteq \Vone$ is proved as a total computable proof-term compiler on sequent derivations, never via semantic model theory. While $\Vzero \subseteq \VTCz$ (\id{v0_sub_vtc0}) is a direct lifting and $\VTCz \subseteq \VNCone$ (\id{vtc0_sub_vnc1}) reuses our published carry-save $\BFV$ compiler, the four new inclusions bridging $\VNCone$, $\VL$, $\VNL$, $\VNCtwo$, and $\Vone$ occupy 13 modules (34,334 lines).
+
+\subsection{Multi-Job \texorpdfstring{$\VL$}{VL} Engine and Stackless Tree-Walk \texorpdfstring{$\VNCone \subseteq \VL$}{VNC1 <= VL}}
+\label{subsec:vnc1-vl}
+
+In \citet{cook2010logical} (\S IX.6.4), proving $\VNCone \subseteq \VL$ requires deriving the balanced Boolean formula evaluation axiom $\BFV$ (\id{bfvForm}) from deterministic graph path tracing $\PATH$ (\id{pathForm}). Because a single $\PATH$ instance follows one trajectory from vertex $0$, evaluating all internal nodes of a balanced binary tree simultaneously in $\VL$ requires two layers of infrastructure:
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Multi-job engine (\id{VLMultiRunCore}, \id{VLMultiJobEngine}, \id{VLMultiJobExtractors}; 3 files, 7,481 LoC):} Given a family of $J$ independent deterministic transition systems parameterized by job index $j < J$, \id{vl_multi_run} packs all $J$ trajectories into a single disjoint-union functional graph with reset transitions jumping from the halted state of job $j$ to the initial state of job $j + 1$. A single application of \id{pathAx} traces all $J$ jobs sequentially, and $\SigmaB{0}$-induction recovers per-job step preservation, halted persistence, and state uniqueness for every job $j$ simultaneously.
+  \item \emph{Stackless deterministic tree-walk simulation of $\BFV$ (\id{VNC1ToVLWalkCore}, \id{WalkExec}, \id{TreeWalkCore}, \id{TreeWalkExec}, \id{TreeWalkLockstep}, \id{TreeWalkInd}, \id{TreeWalk}; 7 files, 20,297 LoC):} A \id{BFVSpec} evaluates a heap-indexed balanced binary tree on nodes $1 \le m < 2a$ with width parameter $W$ and 7-tap gate selectors at each node. To evaluate node $(m, j)$ in deterministic logspace without an unbounded recursion stack, we formalize a two-stage deterministic walk following \citet{cook1987problems} and \citet{cook2010logical}: first a traversal job \id{walkJobSpec} computes local tree-navigation pointers, and then a constant-memory depth-first evaluation automaton \id{dfsJobSpec} maintains only the current heap node, parent-direction flag, and return-value register packed into a polynomial vertex index \id{dfsPack}. Lockstep step-correspondence lemmas (\id{VNC1ToVLTreeWalkLockstep}) and bottom-up $\SigmaB{0}$-induction over $k \le 2a$ (\id{VNC1ToVLTreeWalkInd}, \id{v0_all_nodes_dfsRunGood}) prove in $\Vzero$ that every node $(m, j)$ reaches its halted output cell with the exact Boolean value dictated by \id{bfvNodeMJ}. Comprehending the halted output bits via \id{cnCompCut} yields \id{vl_derives_bfv}, which lifts structurally over derivations to \id{vnc1_sub_vl} and \id{vnc1_sub_vl_cn}.
+\end{enumerate}
+
+\subsection{Upper Syntactic Inclusions \texorpdfstring{$\VL \subseteq \VNL \subseteq \VNCtwo \subseteq \Vone$}{VL <= VNL <= VNC2 <= V1}}
+\label{subsec:upper}
+
+Three modules (\id{VNLToVNC2GraphCore}, \id{VNLToVNC2Savitch}, \id{VLVNLUpperInclusions}; 6,556 LoC) complete the upper syntactic tower:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{$\VL \subseteq \VNL$ (\id{vl_derives_path_in_vnl}, \id{vl_sub_vnl}):} Given a graph $E$ on $[0, a)$ and step bound $s$, we define the $(s + 1)a$-vertex time-layered functional DAG $E_L$ with edges $(t, u) \to (t + 1, v)$ iff $\id{detEdgeForm}(E, a, u, v)$. Applying \id{connAx} to $E_L$ produces the BFS reachability table $R(d, (t, v))$. By $\SigmaB{0}$-induction on $d \le s$, we prove inside $\Vzero$ that $R(d, (t, v)) \to t \le d$ and $R(d, (t, v)) \leftrightarrow R(t, (t, v))$ for $t \le d$; projecting the diagonal $P(t, v) := R(t, (t, v))$ via $\SigmaB{0}$-comprehension satisfies \id{pathForm}$(E, P, a, s)$.
+  \item \emph{$\VNL \subseteq \VNCtwo$ (\id{vnc2_derives_conn}, \id{vnl_sub_vnc2}):} To derive $\CONN(E, R, a, s)$ from Savitch repeated Boolean matrix squaring \citep{savitch1970relationships}, we build the reflexive time-layered DAG $E_L$ on $(s + 1)a$ vertices with edges $(t, u) \to (t + 1, v)$ whenever $u = v \lor E[u a + v]$, and invoke \id{matPowAx} with scale parameter $q = s + 1$. Using a 4-tuple parametric $\Vzero$ quantifier combinator (\id{BndParamPred4}), downward $\SigmaB{0}$-induction across heap scales $1 \le p < 2q$ establishes three invariants simultaneously for every power of two $C$ satisfying $q \le p \cdot C < 2q$: span bound ($M(p, (t_1, u), (t_2, v)) \to t_1 \le t_2 \le t_1 + C$), zero-step identity ($M(p, (t, u), (t, v)) \leftrightarrow u = v$), and left/right single-step splitting across layer $2p$. Evaluating root layer $p = 1$ at $t_1 = 0$ recovers $R(d, v) := M(1, (0, 0), (d, v))$ satisfying \id{connForm}$(E, R, a, s)$.
+  \item \emph{$\VNCtwo \subseteq \Vone$ (\id{v1_derives_matPow}, \id{vnc2_sub_v1}, \id{vnc2_to_v1Proof}):} Inside $\Vone$, a single bottom-up $\SigmaB{1}$-induction (\id{indSigmaB1}) over $k \le 2q$ constructs a string $Y$ whose layers $p \ge 2q - k$ satisfy the \id{matPowForm} base and squaring equations, updating layer $p = 2q - (k + 1)$ from its already-populated child layer $2p > p$ via $\SigmaB{0}$-comprehension.
+\end{itemize}
+
+\begin{theorem}[Seven-Tier Syntactic Tower and Monotonicity]
+\label{thm:tower}
+Unified in \id{cook_nguyen_seven_tier_syntactic_core} (\id{VLVNLSecondOrderCore}), every derivation compiles constructively along
+\[
+  \Vzero \;\subseteq\; \VTCz \;\subseteq\; \VNCone \;\subseteq\; \VL \;\subseteq\; \VNL \;\subseteq\; \VNCtwo \;\subseteq\; \Vone,
+\]
+with direct translation \id{vnc2_to_v1Proof} into \id{V1Proof}, and \id{ProvablyDefinesLangCN} is monotone across all six steps (\id{provablyDefinesLangCN_mono}).
+\end{theorem}
+
+\section{Proof-Theoretic Immerman--Szelepcs\'enyi Inside \texorpdfstring{$\VNL$}{VNL}}
+\label{sec:is}
+
+A central milestone of bounded reverse mathematics \citep{cook2004second,kolokolova2005closure,cook2010logical} is proving the \citet{immerman1988nondeterministic}--\citet{szelepcsenyi1988method} theorem \emph{inside $\VNL$} itself by deriving a $\SigmaB{1}$ non-reachability certificate schema and $\PiB{1}$ path-refutation soundness directly inside the sequent calculus \id{VNLProof}. Four modules (\id{VNLLayeredDagCore}, \id{VTC0ToVNLCounting}, \id{VNLImmermanSzelepcsenyiCore}, \id{VNLImmermanSzelepcsenyi}; 12,565 LoC, 4,782 declarations, 97.2\% choice-free, 100.0\% computable) carry out the entire proof.
+
+\subsection{Layered-DAG Recursion and Direct \texorpdfstring{$\VTCz \subseteq \VNL$}{VTC0 <= VNL}}
+\label{subsec:vtc0-vnl}
+
+Inductive counting requires exact cardinalities of reachability layers inside $\VNL$. Although $\VTCz \subseteq \VNCone \subseteq \VL \subseteq \VNL$ already follows by composition, proving $\VTCz \subseteq \VNL$ directly via \id{CONN} (\id{VTC0ToVNLCounting}) produces clean, reusable counting tables inside $\VNL$ without detouring through tree-walk $\BFV$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{General layered-DAG recursion (\id{VNLLayeredDagCore}):} A \id{LayeredDagSpec} specifies a $\SigmaB{0}$ edge transition between consecutive layers $\ell \to \ell + 1$ of width $W$. Applying \id{connAx} to the layered DAG derives the reachability table $T(\ell, q)$ across all layers in a single $\VNL$ step.
+  \item \emph{Unary prefix counting (\id{countDagSpec}, \id{unaryCountForm}, \id{vnl_proves_unary_count}):} Instantiating \id{LayeredDagSpec} on $(i, c) \in [0, n]^2$ with transitions $(i, p) \to (i + 1, p + X[i])$ derives the unary count matrix $C(i, c) \leftrightarrow c = |\{j < i \mid X[j]\}|$ inside $\VNL$, with existence and uniqueness $\forall i \le n.\,\exists! c \le i.\, C(i, c)$ proved in $\Vzero$ (\id{v0_unaryCount_unique}).
+  \item \emph{Simultaneous binary halving (\id{halvingForm}, \id{vnl_proves_halving}):} A second layered DAG on $(k, c, m)$ with transitions $(k, c, m) \to (k + 1, c, \lfloor m/2 \rfloor)$ extracts every binary bit of every count $c \le n$. Comprehending $Y[i \cdot w + k] \leftrightarrow \exists c \le n.\, C(i, c) \land \exists m \le n.\, H(k, c, m) \land \mathrm{Odd}(m)$ derives \id{numOnesForm} inside $\VNL$ (\id{vnl_derives_numOnes}) and lifts to \id{vtc0_sub_vnl}.
+\end{enumerate}
+
+\subsection{Packed Certificates, \texorpdfstring{$\Vzero$}{V0} Path Refutation, and \texorpdfstring{$\VNL$}{VNL} Complement Closure}
+\label{subsec:co-stconn}
+
+For a directed graph $E$ on $[0, a)$ and terminals $s, t < a$, we formalize the dual reachability / non-reachability certification inside \id{VNLImmermanSzelepcsenyiCore} and \id{VNLImmermanSzelepcsenyi}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{General directed paths and packed certificates:} Formula \id{isPathForm}$(E, P, a, \ell, s, t)$ specifies a directed walk trace $P$ of arbitrary bounded length $\ell$ from $s$ to $t$. Positive certificate \id{reachCertForm}$(E, W, a, s, t)$ is \id{isPathForm} at length $\ell = a$. Negative certificate \id{nonReachCertForm}$(E, W, a, s, t)$ packs into a single string $W$ of length $\id{certLenTerm}(a) = (a + 1)a + (a + 2)(a + 1)^2$ two slices: (i) a BFS reachability table $R(d, v)$ for $0 \le d \le a$ and $v < a$ with $\neg R(a, t)$, and (ii) the inductive-counting table $N(d, i, c)$ certifying that $R(d, \cdot)$ counts the exact number of vertices reachable from $s$ within $d$ steps, forcing depth-$a$ edge closure $R(a, u) \land E(u, v) \to R(a, v)$ via a $\Vzero$ pigeonhole fixed-point argument (\id{VNLImmermanSzelepcsenyiCore}).
+  \item \emph{Constructive $\Vzero$ arbitrary-length path refutation:} By 1-step $\SigmaB{0}$-induction on $i \le \ell$ inside \id{V0ExtProof}, every vertex visited at step $i$ of any path $P$ satisfies $R(a, v)$ by edge closure of $R(a, \cdot)$; hence $\neg R(a, t)$ contradicts $P(\ell, t)$ for \emph{every} path string $P$ and \emph{every} length bound $\ell$ (\id{v0_nonReachCert_refutes_any_path}). Specializing $\ell = a$ yields disjointness of positive and negative certificates (\id{v0_reachCert_and_nonReachCert_disjoint}).
+  \item \emph{Internal inductive counting and $\PiB{1}$ reflection:} Inside $\VNL$, \id{connAx} builds the BFS table $R$ from $s$, and layered-DAG unary counting builds the inductive-counting slice $N$ simultaneously across all depths $d \le a$, yielding \id{vnl_proves_immerman_szelepcsenyi} and the dual-certificate theorem \id{vnl_proves_stconn_or_nonreach}. Lifting \id{v0_nonReachCert_refutes_any_path} into $\VNL$ establishes $\PiB{1}$ non-reachability reflection (\id{vnl_proves_coSTCONN_reflection}).
+  \item \emph{Complement closure of $\VNL$-definable $\SigmaB{1}$ languages:} Using \id{vnl_proves_immerman_szelepcsenyi} and \id{vnl_proves_coSTCONN_reflection}, we prove that whenever a language $L$ is $\SigmaB{1}$-provably definable in $\VNL$, its Boolean complement $\neg L$ is also $\SigmaB{1}$-provably definable in $\VNL$ (\id{vnl_sigmaB1_closed_under_negation}). In particular, both directed reachability \id{stconnQueryLang} and non-reachability \id{coStconnQueryLang} are provably defined in $\VNL$ (\id{vnl_provablyDefinesLang_stconnQuery}, \id{vnl_provablyDefinesLang_coStconnQuery}).
+\end{itemize}
+
+\begin{theorem}[Proof-Theoretic Immerman--Szelepcs\'enyi Inside $\VNL$]
+\label{thm:is}
+Unified in \id{vnl_immerman_szelepcsenyi_synthesis} (\id{VNLImmermanSzelepcsenyi}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every $\VTCz$ sequent derivation compiles constructively into $\VNL$ (\id{vtc0_sub_vnl}).
+  \item For all $a, s, t$ with $s < a$ and $t < a$, $\VNL$ derives the existence of a packed certificate $W$ of length $\id{certLenTerm}(a)$ satisfying $\id{reachCertForm}(E, W, a, s, t) \lor \id{nonReachCertForm}(E, W, a, s, t)$ (\id{vnl_proves_immerman_szelepcsenyi}), and $\Vzero$ proves that $\id{nonReachCertForm}$ refutes any directed path of arbitrary length $\ell$ (\id{v0_nonReachCert_refutes_any_path}, \id{vnl_proves_coSTCONN_reflection}).
+  \item $\VNL$-provable $\SigmaB{1}$ language definability is closed under complement (\id{vnl_sigmaB1_closed_under_negation}), and machine-level nondeterministic logspace satisfies $\id{InNL}\ L \leftrightarrow \id{InNL}\ (\neg L)$ (\id{inNL_eq_coNL}).
+\end{enumerate}
+\end{theorem}
+
+\section{Concrete Logspace/\texorpdfstring{$\NCtwo$}{NC2} Models, Exact Witnessing, and Characterizations}
+\label{sec:witnessing}
+
+Nine modules (\id{VLAndVNLMachineCore} through \id{VLAndVNLWitnessingCore}; 23,725 LoC, 6,659 declarations, 100.0\% computable) connect the syntactic calculi $\VL$, $\VNL$, and $\VNCtwo$ bi-directionally to concrete computational models for $\LogS$, $\NLogS$, and $\NCtwo$.
+
+\begin{definition}[$O(\log n)$-Bit Register Machines and Fan-in-2 Boolean DAG Circuits]
+\label{def:models}
+On input word $x \in \{0, 1\}^n$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Deterministic logspace register machines (\id{VLAndVNLMachineCore}):} An \id{LSMachine} consists of a register count $r$, space exponent $k \ge 1$ fixing register modulus $B = (n + 2)^k$ ($O(\log n)$ bits per register), and a finite instruction list over \id{LSInstr} (\id{setConst}, \id{setLen}, \id{copy}, \id{inc}, \id{dec}, \id{add}, \id{mul}, \id{divMod} modulo $B$, \id{branchEq}, \id{branchLt}, read-only \id{branchInput}, and \id{halt}). Configurations $(\mathrm{pc}, \mathrm{regs})$ bijectively encode into $[0, V)$ with $V = |\mathrm{prog}| \cdot B^r$ via mixed-radix \id{encodeCfg}/\id{decodeRegs}. A language $L$ lies in \id{InL} iff some well-formed \id{LSMachine} halts with output $L(x)$ within $V$ steps from configuration $0$; a string function $G$ is \id{LogSpaceWitnessable} iff a well-formed \id{LSMachine} computes bit $(G(x))_i$ starting with $i$ in register $0$.
+  \item \emph{Nondeterministic logspace register machines (\id{VLAndVNLMachineCore}):} An \id{NLMachine} extends \id{LSInstr} by a single binary choice instruction \id{NLInstr.nondetBranch}. Its explicit configuration graph \id{nlStep} on $V$ vertices satisfies constructive finite-pigeonhole cycle elimination (\id{nlReachIn_cycle_elim}), so reachability within $V$ steps matches unbounded reachability. \id{InNL} requires existence of an accepting path from configuration $0$, and \id{NLWitnessable} requires paired positive/negative \id{NLMachine} oracles for every output bit $(G(x))_i$.
+  \item \emph{Fan-in-2 Boolean DAG circuits (\id{VLAndVNLSavitchNC2}, \id{VLAndVNLWitnessingCore}):} An \id{NC2Circuit} is a topologically ordered list of fan-in-2 gates (\id{NC2Gate}: \id{const}, \id{input}, \id{notGate}, \id{andGate}, \id{orGate}) with wire sharing. \id{InNC2Circuit} captures polynomial-size, $O(\log^2 n)$-depth circuit families ($|\mathrm{gates}| \le A (n + 2)^k$, $\mathrm{depth} \le c \lfloor \log_2(n + 2) \rfloor^2 + d$), and \id{NC2Witnessable} lifts this bit-by-bit to multi-bit string functions. Matching \id{InUniformAC0}, \id{InUniformTC0}, and \id{InUniformNC1} in the base stack, we define the theory-uniform class
+  \[
+    \id{InNC2}\ L \;:=\; \id{InNC2Circuit}\ L \;\land\; \id{ProvablyDefinesLangCN}\ \texttt{.vnc2}\ L.
+  \]
+\end{enumerate}
+\end{definition}
+
+Note the deliberate structural distinction in \cref{def:models}: \id{InL} and \id{InNL} are pure machine classes whose equivalence with $\VL$ and $\VNL$ requires two-way compilation (proof-to-machine witnessing AND machine-to-proof $\SigmaB{0}$ configuration-graph encoding), whereas \id{InNC2} incorporates $\VNCtwo$-uniformity directly (see \cref{sec:limitations} for full discussion).
+
+\paragraph{Unified Witness DAG Extraction and Forward Compilers.}
+In \id{VLAndVNLWitnessExtraction}, we extend witness DAGs to \texttt{SOWitCN~$T$}, adding constructors \id{path} ($\VL$), \id{conn} ($\VNL$), and \id{matPow} ($\VNCtwo$) alongside comprehension, conditional branching, and \id{letStr} composition. Structural induction on \id{CookNguyenProof} extracts a computable witness DAG tuple \id{extractSOWitnessCN} witnessing every derived $\SigmaB{1}$ sequent. We then compile \id{SOWitCN} DAGs cleanly into each target model:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{$\VL \to \FL$ (\id{VLAndVNLWitnessExtraction}):} Closed \id{NumTerm}s, bounded \id{SigmaB0Form}s, and \texttt{SOWitCN .vl} DAGs compile into composable, frame-isolated \id{LSNatOracle}/\id{LSBitOracle} subroutines using an $O(\log n)$-space \id{lsEvalPathBlock} evaluator, proving \id{vl_witnessing_in_L} and \id{vl_defines_to_inL}.
+  \item \emph{$\VNL \to \FL^{\NLogS}$ (\id{VLAndVNLCompletenessCompilers}):} Using the machine-level inductive-counting complement machine \id{complementNL_correct} (\id{inNL_eq_coNL} in \id{VLAndVNLWitnessingBase}), every \texttt{SOWitCN .vnl} DAG compiles into self-certifying paired positive/negative \id{NLBitOracle} blocks via \id{nlEvalConnOracle}, proving \id{vnl_witnessing_in_NL} and \id{vnl_defines_to_inNL}.
+  \item \emph{$\VNCtwo \to \NCtwo$ (\id{VLAndVNLSavitchNC2}, \id{VLAndVNLCompletenessCompilers}):} Balanced binary reduction trees (\id{nc2ReduceTree}) and Savitch repeated Boolean matrix-squaring DAGs (\id{nc2MatPowGraph}, \id{nc2MatPowTable}) compile both \id{InNL} (\id{inNL_subset_inNC2Circuit}, following \citet{borodin1977relating}) and arbitrary \texttt{SOWitCN .vnc2} DAGs into polynomial-size $O(\log^2 n)$-depth \id{NC2Circuit} families (\id{vnc2_witnessing_in_NC2}, \id{vnc2_defines_to_inNC2Circuit}).
+\end{itemize}
+
+\paragraph{Converse Configuration-Graph Compilers.}
+Two dedicated modules (\id{VLAndVNLGraphPacking}, \id{VLAndVNLCharacterizations}) encode mixed-radix register bounds $B = (|X| + 2)^k$, configuration count $V = |\mathrm{prog}| \cdot B^r$, \id{pcOf}, \id{decodeRegs}, all twelve \id{LSInstr} operations, and \id{NLInstr.nondetBranch} directly as pure $\SigmaB{0}$ formulas agreeing identically with \id{lsStepCfg} and \id{nlStep}. Packing the resulting configuration graph into \id{pathAx} (via \id{vl_pack_path_proof}) and \id{connAx} (via \id{vnl_pack_conn_proof}) yields the converse characterizations \id{inL_to_provablyDefinesLang_vl} and \id{inNL_to_provablyDefinesLang_vnl}.
+
+\begin{theorem}[Exact $\SigmaB{1}$ Witnessing, Characterizations, and Uniform Inclusion Chain]
+\label{thm:witnessing}
+Unified in \id{vl_vnl_vnc2_witnessing_synthesis} (\id{VLAndVNLWitnessingCore}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Proof-level $\SigmaB{1}$ witnessing:} Every closed derivation of $\exists Y \le t.\,\varphi(X, Y)$ in $\VL$, $\VNL$, or $\VNCtwo$ extracts a witness function $G : \id{Word} \to \id{Word}$ of length $t(|x|)$ satisfying \id{LogSpaceWitnessable}, \id{NLWitnessable}, or \id{NC2Witnessable}, respectively (\id{vl_sigmaB1_witnessing_in_L}, \id{vnl_sigmaB1_witnessing_in_NL}, \id{vnc2_sigmaB1_witnessing_in_NC2}).
+  \item \emph{Exact definability characterizations:} For every language $L : \id{Word} \to \id{Bool}$,
+  \begin{align*}
+    \text{\small\texttt{InL}}\ L &\;\leftrightarrow\; \text{\small\texttt{ProvablyDefinesLangCN}}\ \text{\small\texttt{.vl}}\ L && (\text{\small\texttt{vl\_characterizes\_L}}),\\
+    \text{\small\texttt{InNL}}\ L &\;\leftrightarrow\; \text{\small\texttt{ProvablyDefinesLangCN}}\ \text{\small\texttt{.vnl}}\ L && (\text{\small\texttt{vnl\_characterizes\_NL}}),\\
+    \text{\small\texttt{InNC2}}\ L &\;\leftrightarrow\; \text{\small\texttt{ProvablyDefinesLangCN}}\ \text{\small\texttt{.vnc2}}\ L && (\text{\small\texttt{vnc2\_defines\_iff\_inNC2}}).
+  \end{align*}
+  \item \emph{Uniform inclusion chain:} Combining the syntactic translations (\cref{thm:tower}), characterizations, and Savitch's theorem yields
+  \[
+    \id{InUniformNC1} \;\subseteq\; \id{InL} \;\subseteq\; \id{InNL} = \coNL \;\subseteq\; \id{InNC2} \;\subseteq\; \id{InNC2Circuit} \;\subseteq\; \id{InBM_P}
+  \]
+  (\id{inUniformNC1_subset_inL}, \id{inL_subset_inNL}, \id{inNL_eq_coNL}, \id{inNL_subset_inNC2}, \id{inNC2_subset_inBM_P}).
+\end{enumerate}
+\end{theorem}
+
+\section{Nine-Tier Bounded Reverse Mathematics Atlas and Collapse Transfers}
+\label{sec:atlas}
+
+\id{CookNguyenSevenTierLatticeAtlas} unites the seven-tier Cook--Nguyen lattice with our previously published lower separation $\Vzero \subsetneq \VTCz$ (via Ajtai/Furst--Saxe--Sipser parity lower bounds \citep{furst1984parity,ajtai1988complexity,ajtai1990parity}) and Buss's higher second-order theories $\Vone \subseteq \Uonetwo \subseteq \Vonetwo$ \citep{buss1986bounded} for $\PSPACE$ and $\EXP$. Structural induction on \id{VNLProof} (\id{vnl_to_vl_of_conn}) immediately lifts any $\VL$-proof of the $\CONN$ axiom into a full proof translation $\VNL \subseteq \VL$, collapsing $\NLogS$ to $\LogS$ (\cref{fig:atlas-code}).
+
+\begin{figure}[htbp]
+\begin{lstlisting}
+theorem vl_eq_vnl_implies_l_eq_nl
+    (hEq : ∀ (lenTerm : NumTerm) (φ : SigmaB0Form),
+      Nonempty (VNLProof [] [] [.bExStr 1 lenTerm φ]) →
+      Nonempty (VLProof [] [] [.bExStr 1 lenTerm φ])) :
+    ∀ L : Word → Bool, InNL L → InL L := by
+  intro L hL
+  obtain ⟨lenTerm, outTerm, φ, h1, h2, h3, h4, hπ, hcorr⟩ := inNL_to_provablyDefinesLang_vnl hL
+  exact vl_defines_to_inL ⟨lenTerm, outTerm, φ, h1, h2, h3, h4, hEq lenTerm φ hπ, hcorr⟩
+
+theorem vl_proves_conn_implies_l_eq_nl
+    (hCONN : ∀ (E Y : Nat) (aTerm sTerm : NumTerm),
+      Y ≠ E → aTerm.hasStrVar Y = false → sTerm.hasStrVar Y = false →
+      Nonempty (VLProof [] [] [.bExStr Y (pathLenTerm aTerm sTerm) (connForm E Y aTerm sTerm)])) :
+    ∀ L : Word → Bool, InNL L → InL L :=
+  vl_eq_vnl_implies_l_eq_nl fun _ _ ⟨π⟩ => vnl_to_vl_of_conn hCONN π
+\end{lstlisting}
+\caption{Exact reverse-mathematics collapse transfers $\VL =_{\SigmaB{1}} \VNL \Rightarrow \LogS = \NLogS$ and $\VL \vdash \CONN \Rightarrow \LogS = \NLogS$ in \texttt{PNP/CookNguyenSevenTierLatticeAtlas.lean} (L96--L113).}
+\label{fig:atlas-code}
+\end{figure}
+
+\begin{theorem}[Nine-Tier Bounded Reverse Mathematics Atlas]
+\label{thm:collapses}
+The grand atlas theorems \id{cook_nguyen_seven_tier_complexity_tower} and \id{cook_nguyen_seven_tier_lattice_atlas} (in \id{CookNguyenSevenTierLatticeAtlas}) establish:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Complete nine-level syntactic and complexity tower:} All syntactic inclusions and soundness hold across $\Vzero \subsetneq \VTCz \subseteq \VNCone \subseteq \VL \subseteq \VNL \subseteq \VNCtwo \subseteq \Vone \subseteq \Uonetwo \subseteq \Vonetwo$, together with the uniform complexity tower $\id{InUniformAC0} \subsetneq \id{InUniformTC0} \subseteq \id{InUniformNC1} \subseteq \id{InL} \subseteq \id{InNL} = \coNL \subseteq \id{InNC2} \subseteq \id{InBM_P}$ (witnessed strictly at the base by \id{parityWord}).
+  \item \emph{New intermediate reverse-mathematics collapse transfers:}
+  \begin{itemize}[leftmargin=1.3em]
+    \item $\VL \vdash \CONN \;\Longrightarrow\; \NLogS \subseteq \LogS$ (\id{vl_proves_conn_implies_l_eq_nl});
+    \item $\VL =_{\SigmaB{1}} \VNL \;\Longrightarrow\; \NLogS \subseteq \LogS$ (\id{vl_eq_vnl_implies_l_eq_nl});
+    \item $\VNL =_{\SigmaB{1}} \Vone \;\Longrightarrow\; \PClass \subseteq \NLogS$ (\id{vnl_eq_v1_implies_nl_eq_p});
+    \item $\VL =_{\SigmaB{1}} \Vone \;\Longrightarrow\; \PClass \subseteq \LogS$ (\id{vl_eq_v1_implies_l_eq_p});
+    \item $\VNCtwo =_{\SigmaB{1}} \Vone \;\Longrightarrow\; \PClass \subseteq \id{InNC2} \cap \id{InNC2Circuit}$ (\id{vnc2_eq_v1_implies_nc2_eq_p}).
+  \end{itemize}
+  \item \emph{Integration with lower and upper tiers:} These five new transfers join the companion collapses $\VTCz =_{\SigmaB{1}} \VNCone \Rightarrow \NCone = \TCz$, $\VTCz =_{\SigmaB{1}} \Vone \Rightarrow \PClass = \TCz$, $\VNCone =_{\SigmaB{1}} \Vone \Rightarrow \PClass = \NCone$, $\Vone =_{\SigmaB{1}} \Uonetwo \Rightarrow \mathrm{TQBF} \in \PClass$, and $\Uonetwo =_{\SigmaB{1}} \Vonetwo \Rightarrow \EXP = \PSPACE$ inside one unified theorem.
+\end{enumerate}
+\end{theorem}
+
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Classical Bounded Reverse Mathematics and Logspace Complexity.}
+The two-sorted bounded-arithmetic framework originates with \citet{buss1986bounded}, \citet{krajicek1995bounded}, the RSUV isomorphism of \citet{razborov1993equivalence} and \citet{takeuti1993rsuv}, and \citet{zambella1996notes}'s $\Vzero$--$\Vone$ notation. Theories capturing $\TCz$, $\NCone$, $\LogS$, $\NLogS$, and $\NCtwo$ were developed by \citet{cook2001second,cook2004second}, \citet{kolokolova2005closure}, \citet{cook2005quantified}, \citet{nguyen2006theories}, and \citet{nguyen2008bounded}, and synthesized in \citet{cook2010logical} (Chapter~IX, specifically \S IX.5.2 for $\VNCtwo$, \S IX.6.1 for $\VNL$, and \S IX.6.4 for $\VL$). Recently, \citet{buss2025logspace} proved $\VL = \mathrm{VSL}$ by formalizing \citet{reingold2008undirected}'s undirected connectivity algorithm inside $\VL$. On the complexity-theoretic side, our constructions draw directly on \citet{savitch1970relationships}, \citet{borodin1977relating}, \citet{ruzzo1981uniform}, \citet{cook1987problems}, \citet{immerman1988nondeterministic}, \citet{szelepcsenyi1988method}, and \citet{barrington1989bounded}.
+
+\paragraph{Formalized Logspace, Descriptive Complexity, and Bounded Arithmetic in Lean~4.}
+Two active Lean~4 libraries already mechanize substantial machine-level and finite-model-theoretic logspace results, which we credit explicitly:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{\id{cslib-frontier} \citep{barrett2026cslib}:} Formalizes multi-tape Turing-machine $\LogS \subseteq \NLogS$ and $\LogS \subseteq \PClass$ (\id{Classes/LogSpace.lean}), machine-level Immerman--Szelepcs\'enyi $\NLogS = \coNL$ via $\mathsf{NSPACE} = \mathsf{coNSPACE}$ (\id{LogSpace/Complement.lean}, \id{LogSpace/Counting.lean}), Savitch's theorem $\NLogS \subseteq \mathsf{DSPACE}(\log^2 n)$ (\id{LogSpace/Savitch.lean}), logspace-uniform repeated Boolean matrix squaring $\NLogS \subseteq \mathsf{AC}^1 \subseteq \NCtwo$ (\id{LogSpace/Circuit.lean}, \id{RepeatedSquaring/LogSpace.lean}), first-order transitive-closure logics $\mathrm{FO}(\mathrm{DTC})$ and $\mathrm{FO}(\mathrm{TC})$ (\id{LogSpace/FirstOrder/*}), Reingold's $\mathrm{USTCON} \in \LogS$ (\id{LogSpace/USTCON.lean}), and semantic $\TCz \subseteq \NCone$ and Spira formula balancing (\id{CarrySave*}, \id{TCSubsetNC}, \id{Spira.lean}).
+  \item \emph{\id{PierreSenellart/descriptive-complexity} \citep{senellart2026descriptive}:} Mechanizes finite-model-theoretic descriptive complexity in Lean~4 over Mathlib's \id{ModelTheory}, including model-theoretic Immerman--Szelepcs\'enyi for $\mathrm{FO}(\mathrm{TC})$ (\id{ImmermanSzelepcsenyi.lean}), deterministic and nondeterministic logspace (\id{DetLogSpace.lean}, \id{LogSpace.lean}), Savitch's theorem (\id{Savitch.lean}), and Krom/transitive-closure characterizations (\id{KromAndTransitiveClosure.lean}).
+\end{itemize}
+Other adjacent Lean~4 efforts include \id{FormalizedFormalLogic/Foundation} \citep{saitou2026mechanizing} (first-order logic, $I\Sigma_1$, $\mathsf{PA}$, and incompleteness), \id{ruplet/formalization-of-bounded-arithmetic} \citep{balawender2025bounded} (early axioms of $I\Delta_0$, with $\Vzero$--$\Vone$, $\VL$, and $\VNL$ unformalized), and \id{open-goat/pequalnp-proofs} \citep{mantinband2026pequalnp} (circuit and propositional proof complexity, with zero bounded arithmetic). Neither \id{cslib-frontier}, \id{descriptive-complexity}, \id{Foundation}, \id{ruplet}, \id{pequalnp-proofs}, nor any library in Rocq/Coq, Isabelle/HOL, HOL4, or Agda formalizes the Cook--Nguyen sequent calculi $\VL$, $\VNL$, and $\VNCtwo$, syntactic proof translations across $\Vzero \dots \Vonetwo$, proof-theoretic Immerman--Szelepcs\'enyi inside $\VNL$, constructive $\SigmaB{1}$ witnessing and characterizations $\VL \leftrightarrow \LogS$ and $\VNL \leftrightarrow \NLogS$, or bounded reverse-mathematics collapse transfers.
+
+\paragraph{Companion Modules in \texttt{joshlf/pnp}.}
+At commit \texttt{f7be32c}, companion published modules in our repository extend this bounded-arithmetic stack to first-order Cobham $\PVone$, Buss's $S^1_2$/$T^1_2$/$S^2_2$, the RSUV isomorphism ($\Vzero \simeq S^1_1$, $\Vone \simeq S^1_2$), $\VTCz \leftrightarrow \mathsf{PKT}$ and $\VNCone \leftrightarrow \NCone$-Frege propositional translations and reflection principles, higher bounded arithmetic $S^i_2$/$T^i_2$ and $\mathsf{APC}_2$, and $\Uonetwo$/$\Vonetwo$ quantified propositional translations.
+
+\section{Formalization Boundaries, Limitations, and Conclusion}
+\label{sec:limitations}
+
+An accurate accounting of our 29 modules requires highlighting six formalization boundaries:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Boolean $\MATPOW$ axiomatization of $\VNCtwo$ versus Cook--Nguyen \S IX.5.2 $\mathrm{MCV}_{\log^2}$.} In \id{VLVNLSecondOrderAxioms}, our theory \texttt{.vnc2} is axiomatized by Savitch repeated Boolean matrix squaring (\id{matPowForm}), which captures iterated matrix multiplication ($\NLogS \subseteq \mathsf{AC}^1 \subseteq \NCtwo$) and yields clean syntactic inclusions $\VNL \subseteq \VNCtwo \subseteq \Vone$. By contrast, \citet{cook2010logical} (\S IX.5.2) axiomatize full $\VNCtwo$ via $O(\log^2 n)$-depth monotone circuit evaluation $\mathrm{MCV}_{\log^2}$, which is conjectured to be strictly stronger than $\mathsf{AC}^1$.
+  \item \emph{Theory-certified uniformity in \id{InNC2}.} In \id{VLAndVNLWitnessingCore}, $\id{InNC2}\ L$ is defined as $\id{InNC2Circuit}\ L \land \id{ProvablyDefinesLangCN}\ \texttt{.vnc2}\ L$, matching \id{InUniformAC0}, \id{InUniformTC0}, and \id{InUniformNC1} in our base layer. Therefore, \id{vnc2_defines_iff_inNC2} characterizes $\VNCtwo$-uniform $\NCtwo$ circuits; it does not establish a converse compilation from logspace- or $\mathsf{DLOGTIME}$-uniform $\NCtwo$ circuit descriptions \citep{ruzzo1981uniform} into $\VNCtwo$. By contrast, \id{InL} and \id{InNL} are pure machine-defined classes with genuine two-way characterizations (\id{vl_characterizes_L}, \id{vnl_characterizes_NL}).
+  \item \emph{$O(\log n)$-bit register machines versus multi-tape binary Turing machines.} Our logspace classes \id{InL} and \id{InNL} (\id{VLAndVNLMachineCore}) are defined over finite-program $O(\log n)$-bit register/pointer machines (\id{LSMachine}, \id{NLMachine}) with register modulus $B = (n + 2)^k$ and unit-step \id{add}, \id{mul}, and \id{divMod} modulo $B$. Although mixed-radix arithmetic modulo $(n + 2)^k$ is standardly $O(\log n)$-space equivalent to multi-tape binary work tapes, these 29 modules do not include a multi-tape Turing-machine head-simulation compiler into \id{LSMachine} or \id{NLMachine} (while \id{InBM_P} uses clocked one-tape \id{BinaryMachine}).
+  \item \emph{Restricted $\SigmaB{1}$ sequent format and standard-model witnessing.} Like the base four-theory calculus, \id{CookNguyenProof} operates on sequents with $\SigmaB{0}$ antecedents and $\SigmaB{1}$ succedents (without unrestricted higher-quantifier $\SigmaB{2}$ cuts), and \cref{thm:witnessing} verifies witness satisfaction in the standard two-sorted model (\id{satSigmaB0}) alongside \id{V0ExtProof}/\id{CookNguyenProof} soundness.
+  \item \emph{Scope of open problems and future extensions.} No open complexity separation ($\LogS$ vs.\ $\NLogS$, $\NLogS$ vs.\ $\NCtwo$, $\NCtwo$ vs.\ $\PClass$, or $\LogS$ vs.\ $\PClass$) is resolved. Natural next milestones include mechanizing \citet{buss2025logspace}'s $\VL = \mathrm{VSL}$ proof of \citet{reingold2008undirected}'s theorem inside $\VL$, axiomatizing $\mathrm{MCV}_{\log^2}$ for full $\VNCtwo$, and compiling \id{LSMachine}/\id{NLMachine} to multi-tape binary Turing machines.
+  \item \emph{Axiom, computability, and compilation footprint.} Auditing all 29 modules together in the Lean~4.34.0 kernel environment at \id{CookNguyenSevenTierLatticeAtlas} yields 25,149 environment declarations (summing single-module validations yields 24,844): 13,364 exported, 4,938 with zero axioms (\texttt{\#[]}), 20,556 (81.7\%) choice-free, 4,593 inheriting \texttt{Classical.choice} (primarily in classical case-splits and witnessing wrappers, while \id{v0_sub_vtc0} uses only \texttt{[propext, Quot.sound]}), and 25,149 (100.0\%) computable with zero \texttt{noncomputable} declarations, zero \texttt{sorry}s, and zero custom axioms. The compiled \texttt{.olean} artifact totals 371.66~MiB (with \id{VNC1ToVLTreeWalkExec} at 41.97~MB and \id{VTC0ToVNLCounting} at 37.52~MB), leaving clear targets for proof-term compression.
+\end{enumerate}
+
+Even with these boundaries, this formalization shows that the proof-theoretic core of Cook and Nguyen's bounded reverse mathematics---pure syntactic $\VL$, $\VNL$, and $\VNCtwo$ sequent calculi, constructive tree-walk and Savitch proof translations, internal $\VNL$ Immerman--Szelepcs\'enyi inductive counting, exact $\SigmaB{1}$ witnessing, and nine-tier collapse transfers---can be mechanized end-to-end as 100\%-computable, kernel-checked Lean~4 code.
+
+\paragraph{Acknowledgments and AI Authorship Disclosure.}
+This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf; all theorem statements, definitions, and axiom footprints were mechanically verified in Lean~4.34.0.
+
+\bibliographystyle{abbrvnat}
+\bibliography{references}
+
+\end{document}
