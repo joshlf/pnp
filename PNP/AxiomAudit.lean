@@ -472,6 +472,9 @@ import PNP.KnapsackCPVsSoSIncomparability
 import PNP.KnapsackSymmetricPseudoExpCore
 import PNP.KrajicekRandomForcingCore
 import PNP.KrajicekRandomForcingModels
+import PNP.KrajicekResKWPHPExpanderCore
+import PNP.KrajicekResKWPHPLowerBoundCore
+import PNP.KrajicekResKWPHPSwitchCore
 import PNP.KreiselNCI
 import PNP.LJPropositional
 import PNP.LSPlusProtectionAndPHPLowerBound
@@ -627,6 +630,8 @@ import PNP.PV1ToExtendedFregeVectorAlgebra
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.ParisWilkieAC0FregeCore
 import PNP.ParisWilkieAC0FregeIndependence
+import PNP.ParisWilkieWoodsHalvingCompiler
+import PNP.ParisWilkieWoodsHalvingCore
 import PNP.PartialDerivMatrixRankBounds
 import PNP.PatternLanguage
 import PNP.PebblingDAGAndBWCore
@@ -646,6 +651,7 @@ import PNP.PichSanthanamMetaComplexity
 import PNP.PichSanthanamUnprovCore
 import PNP.PichVTC0AndVNC1Unprovability
 import PNP.PigeonDanceReduction
+import PNP.PigeonholeSurplusPhaseTransitionAtlas
 import PNP.PigeonholeTreeResolution
 import PNP.PolyTimeTransducerBridge
 import PNP.PolynomialCalculusPHPCore
@@ -694,6 +700,8 @@ import PNP.QuantifiedFregeBlockCombinators
 import PNP.QuantifiedFregeG0AndG1Star
 import PNP.QuantifiedFregeGCore
 import PNP.QuantifiedFregeGEquiv
+import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
+import PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
 import PNP.ROABPAndEvalDimensionCore
 import PNP.RRefExponentialLowerBound
 import PNP.RRefReflectionCore
@@ -1000,6 +1008,7 @@ import PNP.ViSubstExtCong
 import PNP.ViSubstExtCore
 import PNP.ViToQuantifiedFregeGi
 import PNP.ViWitnessingCore
+import PNP.WeakPigeonholeCompositionCore
 import PNP.WeakPigeonholeTFNPSubclasses
 import PNP.WhiteBoxTableauDiagonal
 import PNP.WilkieParisExpIndependence

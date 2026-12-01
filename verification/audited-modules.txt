@@ -471,6 +471,9 @@ PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
 PNP.KrajicekRandomForcingCore
 PNP.KrajicekRandomForcingModels
+PNP.KrajicekResKWPHPExpanderCore
+PNP.KrajicekResKWPHPLowerBoundCore
+PNP.KrajicekResKWPHPSwitchCore
 PNP.KreiselNCI
 PNP.LJPropositional
 PNP.LSPlusProtectionAndPHPLowerBound
@@ -626,6 +629,8 @@ PNP.PV1ToExtendedFregeVectorAlgebra
 PNP.ParallelKtAndWeakProofBarrier
 PNP.ParisWilkieAC0FregeCore
 PNP.ParisWilkieAC0FregeIndependence
+PNP.ParisWilkieWoodsHalvingCompiler
+PNP.ParisWilkieWoodsHalvingCore
 PNP.PartialDerivMatrixRankBounds
 PNP.PatternLanguage
 PNP.PebblingDAGAndBWCore
@@ -645,6 +650,7 @@ PNP.PichSanthanamMetaComplexity
 PNP.PichSanthanamUnprovCore
 PNP.PichVTC0AndVNC1Unprovability
 PNP.PigeonDanceReduction
+PNP.PigeonholeSurplusPhaseTransitionAtlas
 PNP.PigeonholeTreeResolution
 PNP.PolyTimeTransducerBridge
 PNP.PolynomialCalculusPHPCore
@@ -693,6 +699,8 @@ PNP.QuantifiedFregeBlockCombinators
 PNP.QuantifiedFregeG0AndG1Star
 PNP.QuantifiedFregeGCore
 PNP.QuantifiedFregeGEquiv
+PNP.QuasiPolyAC0FregeAndResPolylogWPHP
+PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
 PNP.ROABPAndEvalDimensionCore
 PNP.RRefExponentialLowerBound
 PNP.RRefReflectionCore
@@ -999,6 +1007,7 @@ PNP.ViSubstExtCong
 PNP.ViSubstExtCore
 PNP.ViToQuantifiedFregeGi
 PNP.ViWitnessingCore
+PNP.WeakPigeonholeCompositionCore
 PNP.WeakPigeonholeTFNPSubclasses
 PNP.WhiteBoxTableauDiagonal
 PNP.WilkieParisExpIndependence

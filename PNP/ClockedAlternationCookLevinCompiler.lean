@@ -29,6 +29,43 @@ open PNP.ClockedAlternationPureTables
 open PNP.ClockedAlternationCookLevin
 open BinaryMachine (Program Symbol)
 
+private theorem caNatNe {a b : Nat} (h : Nat.beq a b = false) : a ≠ b :=
+  fun heq => by subst heq; simp at h
+private theorem caFinNe {a b : Fin 16} (h : Nat.beq a.val b.val = false) : a ≠ b :=
+  fun heq => caNatNe h (congrArg Fin.val heq)
+private theorem caLe {a b : Nat} (h : Nat.ble a b = true) : a ≤ b := Nat.le_of_ble_eq_true h
+private theorem caLt {a b : Nat} (h : Nat.ble (a + 1) b = true) : a < b := Nat.le_of_ble_eq_true h
+private theorem caUpdNe {st : SBState 16} {a b : Fin 16} {w : Word}
+    (h : Nat.beq b.val a.val = false) : sbUpd st a w b = st b := sbUpd_ne st (caFinNe h) w
+private theorem caBanyCons {a x : Nat} {xs : List Nat} (h : (x :: xs).any (Nat.beq a) = false) :
+    Nat.beq a x = false ∧ xs.any (Nat.beq a) = false := by
+  simpa [List.any_cons, Bool.or_eq_false_iff] using h
+private theorem caClean3 {P : Fin 16 → Prop} {x1 x2 x3 : Fin 16}
+    (h : ∀ r : Fin 16, r ≠ x1 → r ≠ x2 → r ≠ x3 → P r) (r : Fin 16)
+    (hb : [x1.val, x2.val, x3.val].any (Nat.beq r.val) = false) : P r := by
+  obtain ⟨h1, hb⟩ := caBanyCons hb; obtain ⟨h2, hb⟩ := caBanyCons hb; obtain ⟨h3, _⟩ := caBanyCons hb
+  exact h r (caFinNe h1) (caFinNe h2) (caFinNe h3)
+private theorem caClean7 {P : Fin 16 → Prop} {x1 x2 x3 x4 x5 x6 x7 : Fin 16}
+    (h : ∀ r : Fin 16, r ≠ x1 → r ≠ x2 → r ≠ x3 → r ≠ x4 → r ≠ x5 → r ≠ x6 → r ≠ x7 → P r)
+    (r : Fin 16) (hb : [x1.val, x2.val, x3.val, x4.val, x5.val, x6.val, x7.val].any (Nat.beq r.val) = false) :
+    P r := by
+  obtain ⟨h1, hb⟩ := caBanyCons hb; obtain ⟨h2, hb⟩ := caBanyCons hb; obtain ⟨h3, hb⟩ := caBanyCons hb
+  obtain ⟨h4, hb⟩ := caBanyCons hb; obtain ⟨h5, hb⟩ := caBanyCons hb; obtain ⟨h6, hb⟩ := caBanyCons hb
+  obtain ⟨h7, _⟩ := caBanyCons hb
+  exact h r (caFinNe h1) (caFinNe h2) (caFinNe h3) (caFinNe h4) (caFinNe h5) (caFinNe h6) (caFinNe h7)
+private theorem caLin (a b c x : Nat) : a * (b * x + c) = b * (a * x) + a * c := by
+  rw [Nat.mul_add, Nat.mul_left_comm a b x]
+private theorem caQuad (a b c N : Nat) : a * N * (b * N + c) = a * b * N ^ 2 + a * c * N := by
+  simp only [Nat.mul_add, Nat.pow_two]; ac_rfl
+private theorem caQuadLin (a b c Q N : Nat) : a * Q * (b * N + c) = (a * b) * (Q * N) + (a * c) * Q := by
+  simp only [Nat.mul_add]; ac_rfl
+private theorem caAddMul (a b Q X : Nat) : (a * Q + b) * X = a * (Q * X) + b * X := by
+  rw [Nat.add_mul, Nat.mul_assoc]
+private theorem caMulNV (a b c N V : Nat) : a * (N * (b * V + c)) = (a * b) * (N * V) + (a * c) * N := by
+  simp only [Nat.mul_add]; ac_rfl
+private theorem caLinSq (a b N : Nat) : N * (a * N + b) = a * N ^ 2 + b * N := by
+  rw [Nat.mul_add, Nat.mul_left_comm N a N, ← Nat.pow_two, Nat.mul_comm N b]
+
 /-! ## Section 4C.3A: Register-Shifted Lifting & Formula-Emission Combinators -/
 
 /-- Shifts every register index in a `StackBlock k m` by fixed offset `off`, embedding it into a
@@ -241,37 +278,37 @@ theorem sb_shift {k K m : Nat} (off : Nat) (hk : off + k ≤ K) {B : StackBlock 
 /-! ### 16-Register Tableau Compiler Layout & Generic Emitters -/
 
 /-- Input word register (`0`) of the 16-register Cook–Levin compiler. -/
-def rX : Fin 16 := ⟨0, by decide⟩
+def rX : Fin 16 := ⟨0, caLt rfl⟩
 /-- Unary witness-length register (`1`) of the 16-register Cook–Levin compiler. -/
-def rM : Fin 16 := ⟨1, by decide⟩
+def rM : Fin 16 := ⟨1, caLt rfl⟩
 /-- Unary clock-bound register (`2`) of the 16-register Cook–Levin compiler. -/
-def rT : Fin 16 := ⟨2, by decide⟩
+def rT : Fin 16 := ⟨2, caLt rfl⟩
 /-- Unary tape-window width register (`3`) of the 16-register Cook–Levin compiler. -/
-def rW : Fin 16 := ⟨3, by decide⟩
+def rW : Fin 16 := ⟨3, caLt rfl⟩
 /-- Unary per-slice frame-size register (`4`) of the 16-register Cook–Levin compiler. -/
-def rF : Fin 16 := ⟨4, by decide⟩
+def rF : Fin 16 := ⟨4, caLt rfl⟩
 /-- Unary current-slice base-offset register (`5`) of the 16-register Cook–Levin compiler. -/
-def rBase : Fin 16 := ⟨5, by decide⟩
+def rBase : Fin 16 := ⟨5, caLt rfl⟩
 /-- Unary remaining-time-steps counter register (`6`) of the 16-register Cook–Levin compiler. -/
-def rRem : Fin 16 := ⟨6, by decide⟩
+def rRem : Fin 16 := ⟨6, caLt rfl⟩
 /-- Unary outer loop-countdown register (`7`) of the 16-register Cook–Levin compiler. -/
-def rDown : Fin 16 := ⟨7, by decide⟩
+def rDown : Fin 16 := ⟨7, caLt rfl⟩
 /-- Unary outer loop-index register (`8`) of the 16-register Cook–Levin compiler. -/
-def rIdx : Fin 16 := ⟨8, by decide⟩
+def rIdx : Fin 16 := ⟨8, caLt rfl⟩
 /-- Unary inner loop-countdown register (`9`) of the 16-register Cook–Levin compiler. -/
-def rSubDn : Fin 16 := ⟨9, by decide⟩
+def rSubDn : Fin 16 := ⟨9, caLt rfl⟩
 /-- Unary inner loop-index register (`10`) of the 16-register Cook–Levin compiler. -/
-def rSubIx : Fin 16 := ⟨10, by decide⟩
+def rSubIx : Fin 16 := ⟨10, caLt rfl⟩
 /-- Scratch/table register (`11`) of the 16-register Cook–Levin compiler. -/
-def rTbl : Fin 16 := ⟨11, by decide⟩
+def rTbl : Fin 16 := ⟨11, caLt rfl⟩
 /-- Auxiliary working register (`12`) of the 16-register Cook–Levin compiler. -/
-def rAux : Fin 16 := ⟨12, by decide⟩
+def rAux : Fin 16 := ⟨12, caLt rfl⟩
 /-- Auxiliary symbol/bit register (`13`) of the 16-register Cook–Levin compiler. -/
-def rSBit : Fin 16 := ⟨13, by decide⟩
+def rSBit : Fin 16 := ⟨13, caLt rfl⟩
 /-- Copy/transfer scratch register (`14`) of the 16-register Cook–Levin compiler. -/
-def rScr : Fin 16 := ⟨14, by decide⟩
+def rScr : Fin 16 := ⟨14, caLt rfl⟩
 /-- Reversed-output accumulator register (`15`) of the 16-register Cook–Levin compiler. -/
-def rAcc : Fin 16 := ⟨15, by decide⟩
+def rAcc : Fin 16 := ⟨15, caLt rfl⟩
 
 /-- Reverses concatenation into an accumulator stack: `v.reverse ++ (u.reverse ++ acc)`. -/
 theorem rev_concat_acc (u v acc : Word) :
@@ -369,8 +406,8 @@ private theorem emits_pushOnes {r : Fin 16} (hrA : r ≠ rAcc) (hrS : r ≠ rScr
     Emits (sbPushLenOnes 16 r rAcc rScr) st (List.replicate (st r).length true)
       (7 * (st r).length + 7) := by
   intro acc
-  have h1 := sb_pushLenOnes hrA hrS (by decide : rAcc ≠ rScr) (sbUpd st rAcc acc)
-    (by rw [sbUpd_ne _ (by decide : rScr ≠ rAcc) acc]; exact hscr)
+  have h1 := sb_pushLenOnes hrA hrS (caFinNe rfl : rAcc ≠ rScr) (sbUpd st rAcc acc)
+    (by rw [caUpdNe rfl]; exact hscr)
   rw [sbUpd_ne _ hrA acc, sbUpd_override, sbUpd_self] at h1
   simpa [List.reverse_replicate] using h1
 
@@ -468,7 +505,7 @@ private theorem emits_pushWMult (m : Nat) (st : SBState 16) (hscr : st rScr = []
   | zero =>
       simpa [sbEmitPushWMult] using emits_nop st
   | succ k ih =>
-      have h1 := emits_seq (emits_pushOnes (by decide : rW ≠ rAcc) (by decide : rW ≠ rScr) st hscr) ih
+      have h1 := emits_seq (emits_pushOnes (caFinNe rfl : rW ≠ rAcc) (caFinNe rfl : rW ≠ rScr) st hscr) ih
       have heq : List.replicate (st rW).length true ++ List.replicate (k * (st rW).length) true =
           List.replicate ((k + 1) * (st rW).length) true := by
         rw [← List.replicate_add, Nat.succ_mul, Nat.add_comm]
@@ -480,9 +517,9 @@ private theorem emits_idxOnes (mode : IdxMode) (st : SBState 16) (hscr : st rScr
       (7 * idxModeVal st mode + 10) := by
   cases mode with
   | none => exact emits_weaken (emits_nop st) (by simp)
-  | idx => exact emits_weaken (emits_pushOnes (by decide) (by decide) st hscr) (by simp [idxModeVal])
+  | idx => exact emits_weaken (emits_pushOnes (caFinNe rfl) (caFinNe rfl) st hscr) (by simp [idxModeVal])
   | idxSucc =>
-      have h := emits_seq (emits_pushOnes (by decide : rIdx ≠ rAcc) (by decide : rIdx ≠ rScr) st hscr)
+      have h := emits_seq (emits_pushOnes (caFinNe rfl : rIdx ≠ rAcc) (caFinNe rfl : rIdx ≠ rScr) st hscr)
         (emits_const [true] st)
       have heq : List.replicate (st rIdx).length true ++ [true] =
           List.replicate ((st rIdx).length + 1) true := by
@@ -494,7 +531,7 @@ private theorem emits_idxOnes (mode : IdxMode) (st : SBState 16) (hscr : st rScr
       cases hidx : st rIdx with
       | nil =>
           have h0 : (sbUpd st rAcc acc) rIdx = [] := by
-            rw [sbUpd_ne _ (by decide : rIdx ≠ rAcc) acc, hidx]
+            rw [caUpdNe rfl, hidx]
           have hs := sb_ifPop_empty (B0 := .nop)
             (Bf := sbSeq1 (sbPushLenOnes 16 rIdx rAcc rScr) (.push rIdx false))
             (Bt := sbSeq1 (sbPushLenOnes 16 rIdx rAcc rScr) (.push rIdx true))
@@ -506,16 +543,15 @@ private theorem emits_idxOnes (mode : IdxMode) (st : SBState 16) (hscr : st rScr
           exact sb_weaken hs (by simp [idxModeVal, hidx])
       | cons b tl =>
           have h0 : (sbUpd st rAcc acc) rIdx = b :: tl := by
-            rw [sbUpd_ne _ (by decide : rIdx ≠ rAcc) acc, hidx]
-          have hne : rAcc ≠ rIdx := by decide
+            rw [caUpdNe rfl, hidx]
+          have hne : rAcc ≠ rIdx := caFinNe rfl
           let s1 := sbUpd (sbUpd st rAcc acc) rIdx tl
           have hs1_idx : s1 rIdx = tl := sbUpd_self _ _ _
           have hs1_scr : s1 rScr = [] := by
             dsimp only [s1]
-            rw [sbUpd_ne _ (by decide : rScr ≠ rIdx), sbUpd_ne _ (by decide : rScr ≠ rAcc)]
-            exact hscr
-          have hp := sb_pushLenOnes (by decide : rIdx ≠ rAcc) (by decide : rIdx ≠ rScr)
-            (by decide : rAcc ≠ rScr) s1 hs1_scr
+            rw [caUpdNe rfl, caUpdNe rfl]; exact hscr
+          have hp := sb_pushLenOnes (caFinNe rfl : rIdx ≠ rAcc) (caFinNe rfl : rIdx ≠ rScr)
+            (caFinNe rfl : rAcc ≠ rScr) s1 hs1_scr
           rw [hs1_idx] at hp
           have heq1 : sbUpd s1 rAcc (List.replicate tl.length true ++ s1 rAcc) =
               sbUpd (sbUpd st rIdx tl) rAcc (List.replicate tl.length true ++ acc) := by
@@ -539,11 +575,11 @@ private theorem emits_idxOnes (mode : IdxMode) (st : SBState 16) (hscr : st rScr
           · exact sb_weaken (sb_ifPop_false h0 hseq) (by simp [idxModeVal, hidx]; omega)
           · exact sb_weaken (sb_ifPop_true h0 hseq) (by simp [idxModeVal, hidx]; omega)
   | subIdx =>
-      exact emits_weaken (emits_pushOnes (by decide) (by decide) st hscr) (by simp [idxModeVal])
+      exact emits_weaken (emits_pushOnes (caFinNe rfl) (caFinNe rfl) st hscr) (by simp [idxModeVal])
   | aux =>
-      exact emits_weaken (emits_pushOnes (by decide) (by decide) st hscr) (by simp [idxModeVal])
+      exact emits_weaken (emits_pushOnes (caFinNe rfl) (caFinNe rfl) st hscr) (by simp [idxModeVal])
   | sbit =>
-      exact emits_weaken (emits_pushOnes (by decide) (by decide) st hscr) (by simp [idxModeVal])
+      exact emits_weaken (emits_pushOnes (caFinNe rfl) (caFinNe rfl) st hscr) (by simp [idxModeVal])
 
 private theorem emits_offsetVar (cfg : OffsetVarCfg) (hw : cfg.wMult ≤ 3)
     (st : SBState 16) (hscr : st rScr = []) :
@@ -555,13 +591,13 @@ private theorem emits_offsetVar (cfg : OffsetVarCfg) (hw : cfg.wMult ≤ 3)
       (7 * (if cfg.useBase then (st rBase).length else 0) + 7) := by
     cases cfg.useBase
     · simpa using emits_weaken (emits_nop st) (by omega)
-    · simpa using emits_pushOnes (by decide : rBase ≠ rAcc) (by decide : rBase ≠ rScr) st hscr
+    · simpa using emits_pushOnes (caFinNe rfl : rBase ≠ rAcc) (caFinNe rfl : rBase ≠ rScr) st hscr
   have hb2 : Emits (if cfg.addFrame then sbPushLenOnes 16 rF rAcc rScr else .nop) st
       (List.replicate (if cfg.addFrame then (st rF).length else 0) true)
       (7 * (if cfg.addFrame then (st rF).length else 0) + 7) := by
     cases cfg.addFrame
     · simpa using emits_weaken (emits_nop st) (by omega)
-    · simpa using emits_pushOnes (by decide : rF ≠ rAcc) (by decide : rF ≠ rScr) st hscr
+    · simpa using emits_pushOnes (caFinNe rfl : rF ≠ rAcc) (caFinNe rfl : rF ≠ rScr) st hscr
   have hb3 := emits_const (List.replicate cfg.constOff true) st
   have hb4 := emits_pushWMult cfg.wMult st hscr
   have hb5 := emits_idxOnes cfg.idxMode st hscr
@@ -985,9 +1021,9 @@ private theorem sb_andLoop_finish (ws : List Word) (sPre : SBState 16) (m : Nat)
   let s3 := sbUpd sMid rAcc ((encAndListWord ws).reverse ++ acc)
   have eClr := sb_clear rIdx s3
   have hs3_i : s3 rIdx = List.replicate m true := by
-    dsimp only [s3, sMid]; rw [sbUpd_ne _ (by decide), sbUpd_self]
+    dsimp only [s3, sMid]; rw [caUpdNe rfl, sbUpd_self]
   rw [hs3_i, List.length_replicate] at eClr
-  have hAI : rAcc ≠ rIdx := by decide
+  have hAI : rAcc ≠ rIdx := caFinNe rfl
   have heq_fin : sbUpd s3 rIdx [] = sbUpd sPre rAcc ((encAndListWord ws).reverse ++ acc) := by
     funext i; dsimp only [s3, sMid, sbUpd]
     by_cases ha : i = rAcc
@@ -995,7 +1031,7 @@ private theorem sb_andLoop_finish (ws : List Word) (sPre : SBState 16) (m : Nat)
     · by_cases hi' : i = rIdx
       · subst hi'; simp [hAI.symm, hi]
       · by_cases hd' : i = rDown
-        · subst hd'; simp [(by decide : rDown ≠ rAcc), (by decide : rDown ≠ rIdx), hd]
+        · subst hd'; simp [(caFinNe rfl : rDown ≠ rAcc), (caFinNe rfl : rDown ≠ rIdx), hd]
         · simp [ha, hi', hd']
   rw [heq_fin] at eClr
   exact sb_weaken (sb_seq1 eEnd eClr) (by simp)
@@ -1013,9 +1049,9 @@ private theorem sb_orLoop_finish (ws : List Word) (sPre : SBState 16) (m : Nat) 
   let s3 := sbUpd sMid rAcc ((encOrListWord ws).reverse ++ acc)
   have eClr := sb_clear rIdx s3
   have hs3_i : s3 rIdx = List.replicate m true := by
-    dsimp only [s3, sMid]; rw [sbUpd_ne _ (by decide), sbUpd_self]
+    dsimp only [s3, sMid]; rw [caUpdNe rfl, sbUpd_self]
   rw [hs3_i, List.length_replicate] at eClr
-  have hAI : rAcc ≠ rIdx := by decide
+  have hAI : rAcc ≠ rIdx := caFinNe rfl
   have heq_fin : sbUpd s3 rIdx [] = sbUpd sPre rAcc ((encOrListWord ws).reverse ++ acc) := by
     funext i; dsimp only [s3, sMid, sbUpd]
     by_cases ha : i = rAcc
@@ -1023,7 +1059,7 @@ private theorem sb_orLoop_finish (ws : List Word) (sPre : SBState 16) (m : Nat) 
     · by_cases hi' : i = rIdx
       · subst hi'; simp [hAI.symm, hi]
       · by_cases hd' : i = rDown
-        · subst hd'; simp [(by decide : rDown ≠ rAcc), (by decide : rDown ≠ rIdx), hd]
+        · subst hd'; simp [(caFinNe rfl : rDown ≠ rAcc), (caFinNe rfl : rDown ≠ rIdx), hd]
         · simp [ha, hi', hd']
   rw [heq_fin] at eClr
   exact sb_weaken (sb_seq1 eEnd eClr) (by simp)
@@ -1047,24 +1083,24 @@ private theorem emits_wrapAndFromReg {rSrc : Fin 16} (h1 : rSrc ≠ rDown) (h2 :
   intro acc
   let s0 := sbUpd st rAcc acc
   have hs0_src : s0 rSrc = List.replicate n true := by dsimp only [s0]; rw [sbUpd_ne _ hSA, hsrc]
-  have hs0_scr : s0 rScr = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hscr]
-  have hs0_d : s0 rDown = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hd]
-  have eCopy := sb_copyWord h1 h2 (by decide : rDown ≠ rScr) s0 hs0_scr
+  have hs0_scr : s0 rScr = [] := by dsimp only [s0]; rw [caUpdNe rfl, hscr]
+  have hs0_d : s0 rDown = [] := by dsimp only [s0]; rw [caUpdNe rfl, hd]
+  have eCopy := sb_copyWord h1 h2 (caFinNe rfl : rDown ≠ rScr) s0 hs0_scr
   rw [hs0_src, hs0_d, List.length_replicate, List.append_nil] at eCopy
   let s1 := sbUpd s0 rDown (List.replicate n true)
   have hs1_d : s1 rDown = List.replicate n true := sbUpd_self _ _ _
   have hs1_i : s1 rIdx = List.replicate 0 true := by
-    dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hi]; rfl
+    dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, hi]; rfl
   have hs1_acc : s1 rAcc = acc := by
-    dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_self]
-  have eLoop := sb_emitAndLoop (by decide : rDown ≠ rAcc) (by decide : rIdx ≠ rAcc)
-    (by decide : rDown ≠ rIdx) Body f bd n 0 s1 hs1_d hs1_i fun m rem s hsum _ hm2 hsd hsi hsoth =>
+    dsimp only [s1, s0]; rw [caUpdNe rfl, sbUpd_self]
+  have eLoop := sb_emitAndLoop (caFinNe rfl : rDown ≠ rAcc) (caFinNe rfl : rIdx ≠ rAcc)
+    (caFinNe rfl : rDown ≠ rIdx) Body f bd n 0 s1 hs1_d hs1_i fun m rem s hsum _ hm2 hsd hsi hsoth =>
       hbody m rem s (by omega) (by omega) hsd hsi fun i hi1 hi2 hi3 => by
         rw [hsoth i hi1 hi2 hi3]
         dsimp only [s1, s0]
         rw [sbUpd_ne _ hi1, sbUpd_ne _ hi3]
   rw [hs1_acc] at eLoop
-  have hs0_i : s0 rIdx = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hi]
+  have hs0_i : s0 rIdx = [] := by dsimp only [s0]; rw [caUpdNe rfl, hi]
   have eFin := sb_andLoop_finish ((List.range n).map f) s0 n acc hs0_d hs0_i
   have heq_in : sbUpd (sbUpd (sbUpd s1 rDown []) rIdx (List.replicate (0 + n) true)) rAcc
       ((encAndPrefixWord ((List.range n).map (fun k => f (0 + k)))).reverse ++ acc) =
@@ -1095,26 +1131,26 @@ private theorem emits_wrapOrFromW (Body : StackBlock 16 1) (f : Nat → Word) (b
       (7 * n + 5 + (n * (bd + 13) + 2) + 3 + (2 * n + 2)) := by
   intro acc
   let s0 := sbUpd st rAcc acc
-  have hs0_w : s0 rW = List.replicate n true := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hw]
-  have hs0_scr : s0 rScr = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hscr]
-  have hs0_d : s0 rDown = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hd]
-  have eCopy := sb_copyWord (by decide : rW ≠ rDown) (by decide : rW ≠ rScr)
-    (by decide : rDown ≠ rScr) s0 hs0_scr
+  have hs0_w : s0 rW = List.replicate n true := by dsimp only [s0]; rw [caUpdNe rfl, hw]
+  have hs0_scr : s0 rScr = [] := by dsimp only [s0]; rw [caUpdNe rfl, hscr]
+  have hs0_d : s0 rDown = [] := by dsimp only [s0]; rw [caUpdNe rfl, hd]
+  have eCopy := sb_copyWord (caFinNe rfl : rW ≠ rDown) (caFinNe rfl : rW ≠ rScr)
+    (caFinNe rfl : rDown ≠ rScr) s0 hs0_scr
   rw [hs0_w, hs0_d, List.length_replicate, List.append_nil] at eCopy
   let s1 := sbUpd s0 rDown (List.replicate n true)
   have hs1_d : s1 rDown = List.replicate n true := sbUpd_self _ _ _
   have hs1_i : s1 rIdx = List.replicate 0 true := by
-    dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hi]; rfl
+    dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, hi]; rfl
   have hs1_acc : s1 rAcc = acc := by
-    dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_self]
-  have eLoop := sb_emitOrLoop (by decide : rDown ≠ rAcc) (by decide : rIdx ≠ rAcc)
-    (by decide : rDown ≠ rIdx) Body f bd n 0 s1 hs1_d hs1_i fun m rem s hsum _ hm2 hsd hsi hsoth =>
+    dsimp only [s1, s0]; rw [caUpdNe rfl, sbUpd_self]
+  have eLoop := sb_emitOrLoop (caFinNe rfl : rDown ≠ rAcc) (caFinNe rfl : rIdx ≠ rAcc)
+    (caFinNe rfl : rDown ≠ rIdx) Body f bd n 0 s1 hs1_d hs1_i fun m rem s hsum _ hm2 hsd hsi hsoth =>
       hbody m rem s (by omega) (by omega) hsd hsi fun i hi1 hi2 hi3 => by
         rw [hsoth i hi1 hi2 hi3]
         dsimp only [s1, s0]
         rw [sbUpd_ne _ hi1, sbUpd_ne _ hi3]
   rw [hs1_acc] at eLoop
-  have hs0_i : s0 rIdx = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hi]
+  have hs0_i : s0 rIdx = [] := by dsimp only [s0]; rw [caUpdNe rfl, hi]
   have eFin := sb_orLoop_finish ((List.range n).map f) s0 n acc hs0_d hs0_i
   have heq_in : sbUpd (sbUpd (sbUpd s1 rDown []) rIdx (List.replicate (0 + n) true)) rAcc
       ((encOrPrefixWord ((List.range n).map (fun k => f (0 + k)))).reverse ++ acc) =
@@ -1146,22 +1182,22 @@ private theorem emits_wrapAndConst (n off : Nat) (Body : StackBlock 16 1) (f : N
       (n + 1 + (off + 1) + (n * (bd + 6) + 2) + 5 + (2 * (off + n) + 2)) := by
   intro acc
   let s0 := sbUpd st rAcc acc
-  have hs0_d : s0 rDown = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hd]
+  have hs0_d : s0 rDown = [] := by dsimp only [s0]; rw [caUpdNe rfl, hd]
   have eD := sb_pushWord rDown (List.replicate n true) s0
   rw [hs0_d, List.append_nil, List.length_replicate] at eD
   let s1 := sbUpd s0 rDown (List.replicate n true)
   have eI := sb_pushWord rIdx (List.replicate off true) s1
   have hs1_i : s1 rIdx = [] := by
-    dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hi]
+    dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, hi]
   rw [hs1_i, List.append_nil, List.length_replicate] at eI
   let s2 := sbUpd s1 rIdx (List.replicate off true)
   have hs2_d : s2 rDown = List.replicate n true := by
-    dsimp only [s2]; rw [sbUpd_ne _ (by decide)]; simp [s1]
+    dsimp only [s2]; rw [caUpdNe rfl]; simp [s1]
   have hs2_i : s2 rIdx = List.replicate off true := sbUpd_self _ _ _
   have hs2_acc : s2 rAcc = acc := by
-    dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]
-  have eLoop := sb_emitAndLoop (by decide : rDown ≠ rAcc) (by decide : rIdx ≠ rAcc)
-    (by decide : rDown ≠ rIdx) Body f bd n off s2 hs2_d hs2_i fun m rem s hsum hm1 hm2 hsd hsi hsoth =>
+    dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, sbUpd_self]
+  have eLoop := sb_emitAndLoop (caFinNe rfl : rDown ≠ rAcc) (caFinNe rfl : rIdx ≠ rAcc)
+    (caFinNe rfl : rDown ≠ rIdx) Body f bd n off s2 hs2_d hs2_i fun m rem s hsum hm1 hm2 hsd hsi hsoth =>
       hbody m rem s hsum hm1 hm2 hsd hsi fun i hi1 hi2 hi3 => by
         rw [hsoth i hi1 hi2 hi3]
         dsimp only [s2, s1, s0]
@@ -1176,9 +1212,9 @@ private theorem emits_wrapAndConst (n off : Nat) (Body : StackBlock 16 1) (f : N
     by_cases ha : i = rAcc
     · subst ha; simp
     · by_cases hii : i = rIdx
-      · subst hii; simp [(by decide : rIdx ≠ rAcc)]
+      · subst hii; simp [(caFinNe rfl : rIdx ≠ rAcc)]
       · by_cases hdi : i = rDown
-        · subst hdi; simp [(by decide : rDown ≠ rAcc), (by decide : rDown ≠ rIdx)]
+        · subst hdi; simp [(caFinNe rfl : rDown ≠ rAcc), (caFinNe rfl : rDown ≠ rIdx)]
         · simp [ha, hii, hdi]
   have eFin := sb_andLoop_finish ((List.range n).map (fun k => f (off + k))) st (off + n) acc hd hi
   rw [← hs2_r] at eFin
@@ -1250,7 +1286,7 @@ private theorem classifyTrans_bounds' (p : Program) (q : Nat) (sym : Symbol) (hq
       (SATCertificate.classifyTrans p q sym).2 < 6 := by
   dsimp only [SATCertificate.classifyTrans]
   cases BinaryMachine.lookup p q sym with
-  | none => dsimp only [bmTabQ] at hq ⊢; exact ⟨hq, by decide⟩
+  | none => dsimp only [bmTabQ] at hq ⊢; exact ⟨hq, caLt rfl⟩
   | some ins =>
       rcases ins with ⟨q', op⟩
       dsimp only
@@ -1268,7 +1304,7 @@ private theorem classifyTrans_bounds' (p : Program) (q : Nat) (sym : Symbol) (hq
           · simp [SATCertificate.validActionOp] at hvalid
         dsimp only [bmTabQ]; exact ⟨by omega, hop⟩
       · simp only [hvalid, Bool.false_eq_true, ↓reduceIte]
-        dsimp only [bmTabQ] at hq ⊢; exact ⟨hq, by decide⟩
+        dsimp only [bmTabQ] at hq ⊢; exact ⟨hq, caLt rfl⟩
 
 private def sbEmitSymCond (p : Program) (s : Nat) : StackBlock 16 1 :=
   match s with
@@ -1293,7 +1329,7 @@ private theorem emits_headSymOne (p : Program) (x : Word) (m T t s : Nat) (ht : 
   let V := 8 * bmTabN p x.length m T + 60
   have hsbd := sliceBase_add_frame_le p x m T t ht
   have hL : Emits (sbEmitOffsetVar (hsymVarCfg p s)) st (encHsymVar p x.length m T t s) V := by
-    have h := emits_offsetVar (hsymVarCfg p s) (by dsimp [hsymVarCfg]; decide) st env.hscr
+    have h := emits_offsetVar (hsymVarCfg p s) (caLe rfl) st env.hscr
     have hval : offsetVal st (hsymVarCfg p s) =
         sliceBase m (bmTabFrame p x.length m T) t + 2 * bmTabQ p + 3 * bmTabW x.length m T + s := by
       simp [offsetVal, hsymVarCfg, idxModeVal, env.hbase, env.hw]; omega
@@ -1309,13 +1345,13 @@ private theorem emits_headSymOne (p : Program) (x : Word) (m T t s : Nat) (ht : 
     refine emits_wrapOrFromW body _ (3 * V + 9) (bmTabW x.length m T) st env.hw env.hdown env.hidx
       env.hscr ?_
     intro i rem st' hsum hi hdn hix hoth
-    have hscr' : st' rScr = [] := by rw [hoth rScr (by decide) (by decide) (by decide), env.hscr]
+    have hscr' : st' rScr = [] := by rw [caClean3 hoth rScr rfl, env.hscr]
     have hbase' : st' rBase = List.replicate (sliceBase m (bmTabFrame p x.length m T) t) true := by
-      rw [hoth rBase (by decide) (by decide) (by decide), env.hbase]
+      rw [caClean3 hoth rBase rfl, env.hbase]
     have hw' : st' rW = List.replicate (bmTabW x.length m T) true := by
-      rw [hoth rW (by decide) (by decide) (by decide), env.hw]
+      rw [caClean3 hoth rW rfl, env.hw]
     have hh : Emits (sbEmitOffsetVar (hVarCfg p false 0 .idx)) st' (encHVar p x.length m T t i) V := by
-      have h := emits_offsetVar (hVarCfg p false 0 .idx) (by dsimp [hVarCfg]; decide) st' hscr'
+      have h := emits_offsetVar (hVarCfg p false 0 .idx) (caLe rfl) st' hscr'
       have hval : offsetVal st' (hVarCfg p false 0 .idx) =
           sliceBase m (bmTabFrame p x.length m T) t + 2 * bmTabQ p + i := by
         simp [offsetVal, hVarCfg, idxModeVal, hbase', hix]
@@ -1324,7 +1360,7 @@ private theorem emits_headSymOne (p : Program) (x : Word) (m T t s : Nat) (ht : 
       simpa [encHVar, hval, Nat.add_assoc] using emits_weaken h (by dsimp only [V]; omega)
     have his : Emits (sbEmitOffsetVar (isVarCfg p false .idx)) st'
         (encIsVar p x.length m T t i) V := by
-      have h := emits_offsetVar (isVarCfg p false .idx) (by dsimp [isVarCfg]; decide) st' hscr'
+      have h := emits_offsetVar (isVarCfg p false .idx) (caLe rfl) st' hscr'
       have hval : offsetVal st' (isVarCfg p false .idx) =
           sliceBase m (bmTabFrame p x.length m T) t + 2 * bmTabQ p + bmTabW x.length m T + i := by
         simp [offsetVal, isVarCfg, idxModeVal, hbase', hw', hix]
@@ -1332,7 +1368,7 @@ private theorem emits_headSymOne (p : Program) (x : Word) (m T t s : Nat) (ht : 
         rw [hval]; dsimp only [bmTabFrame] at hsbd ⊢; omega
       simpa [encIsVar, hval, Nat.add_assoc] using emits_weaken h (by dsimp only [V]; omega)
     have hb : Emits (sbEmitOffsetVar (bVarCfg p false .idx)) st' (encBVar p x.length m T t i) V := by
-      have h := emits_offsetVar (bVarCfg p false .idx) (by dsimp [bVarCfg]; decide) st' hscr'
+      have h := emits_offsetVar (bVarCfg p false .idx) (caLe rfl) st' hscr'
       have hval : offsetVal st' (bVarCfg p false .idx) =
           sliceBase m (bmTabFrame p x.length m T) t + 2 * bmTabQ p + 2 * bmTabW x.length m T + i := by
         simp [offsetVal, bVarCfg, idxModeVal, hbase', hw', hix]
@@ -1351,10 +1387,12 @@ private theorem emits_headSymOne (p : Program) (x : Word) (m T t s : Nat) (ht : 
     have h1 : 2 * (3 * V + 22) + 18 ≤ 60 * (8 * bmTabN p x.length m T + 100) := by
       dsimp only [V]; omega
     calc 2 * (bmTabW x.length m T * (3 * V + 22)) + 18 * bmTabW x.length m T
-        = bmTabW x.length m T * (2 * (3 * V + 22) + 18) := by ring
+        = bmTabW x.length m T * (2 * (3 * V + 22) + 18) := by
+          rw [Nat.mul_left_comm 2, Nat.mul_comm 18, ← Nat.mul_add]
       _ ≤ bmTabW x.length m T * (60 * (8 * bmTabN p x.length m T + 100)) :=
           Nat.mul_le_mul_left _ h1
-      _ = 60 * bmTabW x.length m T * (8 * bmTabN p x.length m T + 100) := by ring
+      _ = 60 * bmTabW x.length m T * (8 * bmTabN p x.length m T + 100) := by
+          rw [Nat.mul_left_comm _ 60, Nat.mul_assoc]
   dsimp only [sbEmitHeadSymOne]
   refine emits_weaken hIff ?_
   dsimp only [V] at hmul ⊢
@@ -1373,14 +1411,14 @@ private theorem emits_headSym (p : Program) (x : Word) (m T t : Nat) (ht : t ≤
     Emits (sbEmitHeadSym p) st (encHeadSymWord p x.length m T t)
       (200 * bmTabW x.length m T * (8 * bmTabN p x.length m T + 100) +
         50 * bmTabN p x.length m T + 700) := by
-  have e0 := emits_headSymOne p x m T t 0 ht (by decide) st env
-  have e1 := emits_headSymOne p x m T t 1 ht (by decide) st env
-  have e2 := emits_headSymOne p x m T t 2 ht (by decide) st env
+  have e0 := emits_headSymOne p x m T t 0 ht (caLt rfl) st env
+  have e1 := emits_headSymOne p x m T t 1 ht (caLt rfl) st env
+  have e2 := emits_headSymOne p x m T t 2 ht (caLt rfl) st env
   have hall := emits_seq (emits_const [true, false] st)
     (emits_seq e0 (emits_seq (emits_const [true, false] st)
       (emits_seq e1 (emits_seq (emits_const [true, false] st)
         (emits_seq e2 (emits_const [false, true, false, false] st))))))
-  have hr3 : List.range 3 = [0, 1, 2] := by decide
+  have hr3 : List.range 3 = [0, 1, 2] := rfl
   have henc : [true, false] ++ (SATCertificate.encIffBody (encHsymVar p x.length m T t 0)
         (encOrListWord ((List.range (bmTabW x.length m T)).map fun i =>
           SATCertificate.encConjBody (encHVar p x.length m T t i) (encSymCondWord p x.length m T t i 0))) ++
@@ -1396,11 +1434,8 @@ private theorem emits_headSym (p : Program) (x : Word) (m T t : Nat) (ht : t ≤
   rw [henc] at hall
   have h180 : 3 * (60 * bmTabW x.length m T * (8 * bmTabN p x.length m T + 100)) ≤
       200 * bmTabW x.length m T * (8 * bmTabN p x.length m T + 100) := by
-    calc 3 * (60 * bmTabW x.length m T * (8 * bmTabN p x.length m T + 100))
-        = 180 * (bmTabW x.length m T * (8 * bmTabN p x.length m T + 100)) := by ring
-      _ ≤ 200 * (bmTabW x.length m T * (8 * bmTabN p x.length m T + 100)) :=
-          Nat.mul_le_mul_right _ (by omega)
-      _ = 200 * bmTabW x.length m T * (8 * bmTabN p x.length m T + 100) := by ring
+    rw [← Nat.mul_assoc 3, ← Nat.mul_assoc 3 60]
+    exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by omega))
   refine emits_weaken hall ?_
   simp only [List.length_cons, List.length_nil]
   omega
@@ -1446,7 +1481,7 @@ private theorem emits_actAtMostOne (p : Program) (x : Word) (m T t : Nat) (ht : 
   have hact : ∀ op, op < 6 → Emits (sbEmitOffsetVar (actVarCfg p op .none)) st
       (encActVar p x.length m T t op) V := by
     intro op hop
-    have h := emits_offsetVar (actVarCfg p op .none) (by dsimp [actVarCfg]; decide) st env.hscr
+    have h := emits_offsetVar (actVarCfg p op .none) (caLe rfl) st env.hscr
     have hval : offsetVal st (actVarCfg p op .none) =
         sliceBase m (bmTabFrame p x.length m T) t + 2 * bmTabQ p +
           3 * bmTabW x.length m T + 3 + op := by
@@ -1474,7 +1509,7 @@ private theorem emits_actAtMostOne (p : Program) (x : Word) (m T t : Nat) (ht : 
               rw [List.mem_range] at hb
               exact emits_weaken (emits_neg (emits_conj (hact b (by omega)) (hact a ha))) (by omega))
         simp only [List.length_map, List.length_range] at hinner
-        exact emits_weaken hinner (by nlinarith))
+        exact emits_weaken hinner (by have ha' := Nat.mul_le_mul_right (2 * V + 6 + 3) (by omega : a ≤ 6); omega))
   simp only [List.length_map, List.length_range] at houter
   simpa [sbEmitActAtMostOne, encActAtMostOneWord] using
     emits_weaken houter (by dsimp only [V]; omega)
@@ -1506,7 +1541,7 @@ private theorem emits_stateAtMostOne (p : Program) (x : Word) (m T t : Nat) (ht 
         s (encPVar p x.length m T (t + 1) q) V := by
     intro s q offQ hscr' hf' hbase' hq hle hix'
     have h := emits_offsetVar (pVarCfg p true (q - offQ) (if offQ = 0 then .none else .idx))
-      (by dsimp [pVarCfg]; decide) s hscr'
+      (caLe rfl) s hscr'
     have hval : offsetVal s (pVarCfg p true (q - offQ) (if offQ = 0 then .none else .idx)) =
         sliceBase m (bmTabFrame p x.length m T) (t + 1) + bmTabQ p + q := by
       rw [sliceBase_succ]
@@ -1522,7 +1557,7 @@ private theorem emits_stateAtMostOne (p : Program) (x : Word) (m T t : Nat) (ht 
     hpv st 0 0 env.hscr env.hf env.hbase hQ1 (Nat.zero_le _) env.hidx
   have hqq0 : Emits (sbEmitOffsetVar (qVarCfg true 0 .none)) st
       (encQVar p x.length m T (t + 1) 0) V := by
-    have h := emits_offsetVar (qVarCfg true 0 .none) (by dsimp [qVarCfg]; decide) st env.hscr
+    have h := emits_offsetVar (qVarCfg true 0 .none) (caLe rfl) st env.hscr
     have hval : offsetVal st (qVarCfg true 0 .none) =
         sliceBase m (bmTabFrame p x.length m T) (t + 1) + 0 := by
       rw [sliceBase_succ]; simp [offsetVal, qVarCfg, idxModeVal, env.hbase, env.hf]
@@ -1544,16 +1579,16 @@ private theorem emits_stateAtMostOne (p : Program) (x : Word) (m T t : Nat) (ht 
       (SATCertificate.encNegBody (SATCertificate.encConjBody
         (encPVar p x.length m T (t + 1) q) (encQVar p x.length m T (t + 1) (q + 1)))))
     (8 * V + 80) st env.hdown env.hidx fun q rem st' hsum _ hq _ hix' hoth => by
-      have hscr' : st' rScr = [] := by rw [hoth rScr (by decide) (by decide) (by decide), env.hscr]
+      have hscr' : st' rScr = [] := by rw [caClean3 hoth rScr rfl, env.hscr]
       have hf' : st' rF = List.replicate (bmTabFrame p x.length m T) true := by
-        rw [hoth rF (by decide) (by decide) (by decide), env.hf]
+        rw [caClean3 hoth rF rfl, env.hf]
       have hbase' : st' rBase = List.replicate (sliceBase m (bmTabFrame p x.length m T) t) true := by
-        rw [hoth rBase (by decide) (by decide) (by decide), env.hbase]
+        rw [caClean3 hoth rBase rfl, env.hbase]
       have hq1_lt : q + 1 < bmTabQ p := by dsimp [bmTabQ] at hq ⊢; omega
       have hq0_lt : q < bmTabQ p := by omega
       have hpa : Emits (sbEmitOffsetVar (pVarCfg p true 1 .idx)) st'
           (encPVar p x.length m T (t + 1) (q + 1)) V := by
-        have h := emits_offsetVar (pVarCfg p true 1 .idx) (by dsimp [pVarCfg]; decide) st' hscr'
+        have h := emits_offsetVar (pVarCfg p true 1 .idx) (caLe rfl) st' hscr'
         have hval : offsetVal st' (pVarCfg p true 1 .idx) =
             sliceBase m (bmTabFrame p x.length m T) (t + 1) + bmTabQ p + (q + 1) := by
           rw [sliceBase_succ]; simp [offsetVal, pVarCfg, idxModeVal, hbase', hf', hix']; omega
@@ -1562,7 +1597,7 @@ private theorem emits_stateAtMostOne (p : Program) (x : Word) (m T t : Nat) (ht 
         simpa [encPVar, hval, Nat.add_assoc] using emits_weaken h (by dsimp only [V]; omega)
       have hpb : Emits (sbEmitOffsetVar (pVarCfg p true 0 .idx)) st'
           (encPVar p x.length m T (t + 1) q) V := by
-        have h := emits_offsetVar (pVarCfg p true 0 .idx) (by dsimp [pVarCfg]; decide) st' hscr'
+        have h := emits_offsetVar (pVarCfg p true 0 .idx) (caLe rfl) st' hscr'
         have hval : offsetVal st' (pVarCfg p true 0 .idx) =
             sliceBase m (bmTabFrame p x.length m T) (t + 1) + bmTabQ p + q := by
           rw [sliceBase_succ]; simp [offsetVal, pVarCfg, idxModeVal, hbase', hf', hix']
@@ -1571,7 +1606,7 @@ private theorem emits_stateAtMostOne (p : Program) (x : Word) (m T t : Nat) (ht 
         simpa [encPVar, hval, Nat.add_assoc] using emits_weaken h (by dsimp only [V]; omega)
       have hqa : Emits (sbEmitOffsetVar (qVarCfg true 1 .idx)) st'
           (encQVar p x.length m T (t + 1) (q + 1)) V := by
-        have h := emits_offsetVar (qVarCfg true 1 .idx) (by dsimp [qVarCfg]; decide) st' hscr'
+        have h := emits_offsetVar (qVarCfg true 1 .idx) (caLe rfl) st' hscr'
         have hval : offsetVal st' (qVarCfg true 1 .idx) =
             sliceBase m (bmTabFrame p x.length m T) (t + 1) + (q + 1) := by
           rw [sliceBase_succ]; simp [offsetVal, qVarCfg, idxModeVal, hbase', hf', hix']; omega
@@ -1586,7 +1621,7 @@ private theorem emits_stateAtMostOne (p : Program) (x : Word) (m T t : Nat) (ht 
     have h1 : 8 * V + 86 ≤ 10 * (8 * bmTabN p x.length m T + 100) := by dsimp only [V]; omega
     calc p.length * (8 * V + 80 + 6)
         ≤ bmTabQ p * (10 * (8 * bmTabN p x.length m T + 100)) := Nat.mul_le_mul hQ h1
-      _ = bmTabQ p * (8 * bmTabN p x.length m T + 100) * 10 := by ring
+      _ = bmTabQ p * (8 * bmTabN p x.length m T + 100) * 10 := by rw [← Nat.mul_assoc, Nat.mul_right_comm _ 10]
   have hplenN : p.length ≤ bmTabN p x.length m T := by
     have h1 : bmTabQ p ≤ bmTabFrame p x.length m T := by dsimp [bmTabFrame]; omega
     have h2 : bmTabFrame p x.length m T ≤ bmTabN p x.length m T := by
@@ -1598,7 +1633,7 @@ private theorem emits_stateAtMostOne (p : Program) (x : Word) (m T t : Nat) (ht 
         = 1 * bmTabN p x.length m T := (Nat.one_mul _).symm
       _ ≤ bmTabQ p * (8 * bmTabN p x.length m T + 100) := Nat.mul_le_mul hQ1' (by omega)
   have hqj : 100 * (bmTabQ p * (8 * bmTabN p x.length m T + 100)) =
-      100 * bmTabQ p * (8 * bmTabN p x.length m T + 100) := by ring
+      100 * bmTabQ p * (8 * bmTabN p x.length m T + 100) := (Nat.mul_assoc 100 _ _).symm
   exact emits_weaken (emits_conj hc0 hcStep) (by dsimp only [V] at hmul hN1 hqj ⊢; omega)
 
 /-! #### Step-Transition, Tape, and Slice Emitters -/
@@ -1659,53 +1694,47 @@ private theorem sb_emitTransOneSym (p : Program) (x : Word) (m T t q s : Nat) (h
   have hbd_t1 := sliceBase_add_frame_le p x m T (t + 1) ht
   have htbl' : st rTbl = SATCertificate.unary qo.1 ++ (SATCertificate.unary qo.2 ++ rest) := by
     simpa [qo, List.append_assoc] using htbl
-  have eP1 := sb_parseUnary_some (by decide : rTbl ≠ rAux) (by decide : rTbl ≠ rScr)
-    (by decide : rAux ≠ rScr) st htbl' hscr
+  have eP1 := sb_parseUnary_some (caFinNe rfl : rTbl ≠ rAux) (caFinNe rfl : rTbl ≠ rScr)
+    (caFinNe rfl : rAux ≠ rScr) st htbl' hscr
   let s1 := sbUpd (sbUpd st rTbl (SATCertificate.unary qo.2 ++ rest)) rAux
     (List.replicate qo.1 true ++ st rAux)
   have hs1_tbl : s1 rTbl = SATCertificate.unary qo.2 ++ rest := by
-    dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_self]
+    dsimp only [s1]; rw [caUpdNe rfl, sbUpd_self]
   have hs1_scr : s1 rScr = [] := by
-    dsimp only [s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hscr]
-  have eP2 := sb_parseUnary_some (by decide : rTbl ≠ rSBit) (by decide : rTbl ≠ rScr)
-    (by decide : rSBit ≠ rScr) s1 hs1_tbl hs1_scr
+    dsimp only [s1]; rw [caUpdNe rfl, caUpdNe rfl, hscr]
+  have eP2 := sb_parseUnary_some (caFinNe rfl : rTbl ≠ rSBit) (caFinNe rfl : rTbl ≠ rScr)
+    (caFinNe rfl : rSBit ≠ rScr) s1 hs1_tbl hs1_scr
   let s2 := sbUpd (sbUpd s1 rTbl rest) rSBit (List.replicate qo.2 true ++ s1 rSBit)
   have hs2_scr : s2 rScr = [] := by
     dsimp only [s2, s1]
-    rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      sbUpd_ne _ (by decide), hscr]
+    rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hscr]
   have hs2_base : s2 rBase = List.replicate (sliceBase m (bmTabFrame p x.length m T) t) true := by
     dsimp only [s2, s1]
-    rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      sbUpd_ne _ (by decide), hbase]
+    rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hbase]
   have hs2_f : s2 rF = List.replicate (bmTabFrame p x.length m T) true := by
     dsimp only [s2, s1]
-    rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      sbUpd_ne _ (by decide), hf]
+    rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hf]
   have hs2_w : s2 rW = List.replicate (bmTabW x.length m T) true := by
     dsimp only [s2, s1]
-    rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      sbUpd_ne _ (by decide), hw]
+    rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hw]
   have hs2_ix : s2 rIdx = List.replicate q true := by
     dsimp only [s2, s1]
-    rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      sbUpd_ne _ (by decide), hix]
+    rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hix]
   have hs2_aux : s2 rAux = List.replicate qo.1 true := by
     dsimp only [s2, s1]
-    rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self, haux, List.append_nil]
+    rw [caUpdNe rfl, caUpdNe rfl, sbUpd_self, haux, List.append_nil]
   have hs2_sbit : s2 rSBit = List.replicate qo.2 true := by
     dsimp only [s2, s1]
-    rw [sbUpd_self, sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hsbit, List.append_nil]
+    rw [sbUpd_self, caUpdNe rfl, caUpdNe rfl, hsbit, List.append_nil]
   have hs2_acc : s2 rAcc = acc := by
     dsimp only [s2, s1]
-    rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      sbUpd_ne _ (by decide), hacc]
+    rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hacc]
   let V := 8 * bmTabN p x.length m T + 60
   have hqf : bmTabQ p ≤ bmTabFrame p x.length m T := by dsimp only [bmTabFrame]; omega
   have h3w : 2 * bmTabQ p + 3 * bmTabW x.length m T + 9 ≤ bmTabFrame p x.length m T := by
     dsimp only [bmTabFrame]; omega
   have hqv0 : Emits (sbEmitOffsetVar (qVarCfg false 0 .idx)) s2 (encQVar p x.length m T t q) V := by
-    have h := emits_offsetVar (qVarCfg false 0 .idx) (by dsimp [qVarCfg]; decide) s2 hs2_scr
+    have h := emits_offsetVar (qVarCfg false 0 .idx) (caLe rfl) s2 hs2_scr
     have hval : offsetVal s2 (qVarCfg false 0 .idx) =
         sliceBase m (bmTabFrame p x.length m T) t + q := by
       simp [offsetVal, qVarCfg, idxModeVal, hs2_base, hs2_ix]
@@ -1713,7 +1742,7 @@ private theorem sb_emitTransOneSym (p : Program) (x : Word) (m T t q s : Nat) (h
       rw [hval]; omega
     simpa [encQVar, hval, Nat.add_assoc] using emits_weaken h (by dsimp only [V]; omega)
   have hhs0 : Emits (sbEmitOffsetVar (hsymVarCfg p s)) s2 (encHsymVar p x.length m T t s) V := by
-    have h := emits_offsetVar (hsymVarCfg p s) (by dsimp [hsymVarCfg]; decide) s2 hs2_scr
+    have h := emits_offsetVar (hsymVarCfg p s) (caLe rfl) s2 hs2_scr
     have hval : offsetVal s2 (hsymVarCfg p s) =
         sliceBase m (bmTabFrame p x.length m T) t + 2 * bmTabQ p + 3 * bmTabW x.length m T + s := by
       simp [offsetVal, hsymVarCfg, idxModeVal, hs2_base, hs2_w]; omega
@@ -1722,7 +1751,7 @@ private theorem sb_emitTransOneSym (p : Program) (x : Word) (m T t q s : Nat) (h
     simpa [encHsymVar, hval, Nat.add_assoc] using emits_weaken h (by dsimp only [V]; omega)
   have hqv1 : Emits (sbEmitOffsetVar (qVarCfg true 0 .aux)) s2
       (encQVar p x.length m T (t + 1) qo.1) V := by
-    have h := emits_offsetVar (qVarCfg true 0 .aux) (by dsimp [qVarCfg]; decide) s2 hs2_scr
+    have h := emits_offsetVar (qVarCfg true 0 .aux) (caLe rfl) s2 hs2_scr
     have hval : offsetVal s2 (qVarCfg true 0 .aux) =
         sliceBase m (bmTabFrame p x.length m T) (t + 1) + qo.1 := by
       rw [sliceBase_succ]; simp [offsetVal, qVarCfg, idxModeVal, hs2_base, hs2_f, hs2_aux]
@@ -1731,7 +1760,7 @@ private theorem sb_emitTransOneSym (p : Program) (x : Word) (m T t q s : Nat) (h
     simpa [encQVar, hval, Nat.add_assoc] using emits_weaken h (by dsimp only [V]; omega)
   have hact0 : Emits (sbEmitOffsetVar (actVarCfg p 0 .sbit)) s2
       (encActVar p x.length m T t qo.2) V := by
-    have h := emits_offsetVar (actVarCfg p 0 .sbit) (by dsimp [actVarCfg]; decide) s2 hs2_scr
+    have h := emits_offsetVar (actVarCfg p 0 .sbit) (caLe rfl) s2 hs2_scr
     have hval : offsetVal s2 (actVarCfg p 0 .sbit) =
         sliceBase m (bmTabFrame p x.length m T) t + 2 * bmTabQ p +
           3 * bmTabW x.length m T + 3 + qo.2 := by
@@ -1749,21 +1778,21 @@ private theorem sb_emitTransOneSym (p : Program) (x : Word) (m T t q s : Nat) (h
   let s3 := sbUpd s2 rAcc (w.reverse ++ acc)
   have eCA := sb_clear rAux s3
   have hs3_aux : (s3 rAux).length = qo.1 := by
-    dsimp only [s3]; rw [sbUpd_ne _ (by decide), hs2_aux, List.length_replicate]
+    dsimp only [s3]; rw [caUpdNe rfl, hs2_aux, List.length_replicate]
   rw [hs3_aux] at eCA
   let s4 := sbUpd s3 rAux []
   have eCS := sb_clear rSBit s4
   have hs4_sbit : (s4 rSBit).length = qo.2 := by
-    dsimp only [s4, s3]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hs2_sbit, List.length_replicate]
+    dsimp only [s4, s3]; rw [caUpdNe rfl, caUpdNe rfl, hs2_sbit, List.length_replicate]
   rw [hs4_sbit] at eCS
   have heq_fin : sbUpd s4 rSBit [] = sbUpd (sbUpd st rTbl rest) rAcc (w.reverse ++ acc) := by
     funext i; dsimp only [s4, s3, s2, s1, sbUpd]
     by_cases ha : i = rAcc
-    · subst ha; simp [(by decide : rAcc ≠ rSBit), (by decide : rAcc ≠ rAux)]
+    · subst ha; simp [(caFinNe rfl : rAcc ≠ rSBit), (caFinNe rfl : rAcc ≠ rAux)]
     · by_cases hsbi : i = rSBit
-      · subst hsbi; simp [(by decide : rSBit ≠ rAcc), (by decide : rSBit ≠ rTbl), hsbit]
+      · subst hsbi; simp [(caFinNe rfl : rSBit ≠ rAcc), (caFinNe rfl : rSBit ≠ rTbl), hsbit]
       · by_cases hax : i = rAux
-        · subst hax; simp [(by decide : rAux ≠ rAcc), (by decide : rAux ≠ rSBit), (by decide : rAux ≠ rTbl), haux]
+        · subst hax; simp [(caFinNe rfl : rAux ≠ rAcc), (caFinNe rfl : rAux ≠ rSBit), (caFinNe rfl : rAux ≠ rTbl), haux]
         · by_cases htb : i = rTbl
           · subst htb; simp [ha, hsbi, hax]
           · simp [ha, hsbi, hax, htb]
@@ -1804,7 +1833,7 @@ private theorem sb_emitTransOneQ (p : Program) (x : Word) (m T t q : Nat) (ht : 
           (encActVar p x.length m T t qo.2)))
     SB (sbEmitTransOneQ p) st 0 (sbUpd (sbUpd st rTbl rest) rAcc (wQ.reverse ++ acc))
       (130 * bmTabN p x.length m T + 1300) := by
-  have hr3 : List.range 3 = [0, 1, 2] := by decide
+  have hr3 : List.range 3 = [0, 1, 2] := rfl
   have hrow : tabTransRowWord p q =
       (SATCertificate.unary (SATCertificate.classifyTrans p q (bmSymOfIdx 0)).1 ++
         SATCertificate.unary (SATCertificate.classifyTrans p q (bmSymOfIdx 0)).2) ++
@@ -1828,15 +1857,15 @@ private theorem sb_emitTransOneQ (p : Program) (x : Word) (m T t q : Nat) (ht : 
   have htbl0 : s0a rTbl =
       SATCertificate.unary (SATCertificate.classifyTrans p q (bmSymOfIdx 0)).1 ++
         SATCertificate.unary (SATCertificate.classifyTrans p q (bmSymOfIdx 0)).2 ++ r1 := by
-    dsimp only [s0a]; rw [sbUpd_ne _ (by decide), htbl]; simp [r1, List.append_assoc]
-  have e0 := sb_emitTransOneSym p x m T t q 0 ht hq (by decide) r1 ([true, false].reverse ++ acc)
-    s0a (by dsimp only [s0a]; rw [sbUpd_ne _ (by decide), hscr])
-    (by dsimp only [s0a]; rw [sbUpd_ne _ (by decide), haux])
-    (by dsimp only [s0a]; rw [sbUpd_ne _ (by decide), hsbit])
-    (by dsimp only [s0a]; rw [sbUpd_ne _ (by decide), hf])
-    (by dsimp only [s0a]; rw [sbUpd_ne _ (by decide), hw])
-    (by dsimp only [s0a]; rw [sbUpd_ne _ (by decide), hbase])
-    (by dsimp only [s0a]; rw [sbUpd_ne _ (by decide), hix])
+    dsimp only [s0a]; rw [caUpdNe rfl, htbl]; simp [r1, List.append_assoc]
+  have e0 := sb_emitTransOneSym p x m T t q 0 ht hq (caLt rfl) r1 ([true, false].reverse ++ acc)
+    s0a (by dsimp only [s0a]; rw [caUpdNe rfl, hscr])
+    (by dsimp only [s0a]; rw [caUpdNe rfl, haux])
+    (by dsimp only [s0a]; rw [caUpdNe rfl, hsbit])
+    (by dsimp only [s0a]; rw [caUpdNe rfl, hf])
+    (by dsimp only [s0a]; rw [caUpdNe rfl, hw])
+    (by dsimp only [s0a]; rw [caUpdNe rfl, hbase])
+    (by dsimp only [s0a]; rw [caUpdNe rfl, hix])
     htbl0 (sbUpd_self _ _ _)
   let c0 := encImpWord
     (SATCertificate.encConjBody (encQVar p x.length m T t q) (encHsymVar p x.length m T t 0))
@@ -1853,7 +1882,7 @@ private theorem sb_emitTransOneQ (p : Program) (x : Word) (m T t q : Nat) (ht : 
     by_cases ha : i = rAcc
     · subst ha; simp
     · by_cases htb : i = rTbl
-      · subst htb; simp [(by decide : rTbl ≠ rAcc)]
+      · subst htb; simp [(caFinNe rfl : rTbl ≠ rAcc)]
       · simp [ha, htb]
   rw [hs1_eq] at e0'
   let s1d := sbUpd (sbUpd st rTbl r1) rAcc (([true, false] ++ c0).reverse ++ acc)
@@ -1864,15 +1893,15 @@ private theorem sb_emitTransOneQ (p : Program) (x : Word) (m T t q : Nat) (ht : 
   have htbl1 : s1a rTbl =
       SATCertificate.unary (SATCertificate.classifyTrans p q (bmSymOfIdx 1)).1 ++
         SATCertificate.unary (SATCertificate.classifyTrans p q (bmSymOfIdx 1)).2 ++ r2 := by
-    dsimp only [s1a]; rw [sbUpd_ne _ (by decide), sbUpd_self]
-  have e1 := sb_emitTransOneSym p x m T t q 1 ht hq (by decide) r2 acc1 s1a
-    (by dsimp only [s1a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hscr])
-    (by dsimp only [s1a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), haux])
-    (by dsimp only [s1a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hsbit])
-    (by dsimp only [s1a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hf])
-    (by dsimp only [s1a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hw])
-    (by dsimp only [s1a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hbase])
-    (by dsimp only [s1a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hix])
+    dsimp only [s1a]; rw [caUpdNe rfl, sbUpd_self]
+  have e1 := sb_emitTransOneSym p x m T t q 1 ht hq (caLt rfl) r2 acc1 s1a
+    (by dsimp only [s1a]; rw [caUpdNe rfl, caUpdNe rfl, hscr])
+    (by dsimp only [s1a]; rw [caUpdNe rfl, caUpdNe rfl, haux])
+    (by dsimp only [s1a]; rw [caUpdNe rfl, caUpdNe rfl, hsbit])
+    (by dsimp only [s1a]; rw [caUpdNe rfl, caUpdNe rfl, hf])
+    (by dsimp only [s1a]; rw [caUpdNe rfl, caUpdNe rfl, hw])
+    (by dsimp only [s1a]; rw [caUpdNe rfl, caUpdNe rfl, hbase])
+    (by dsimp only [s1a]; rw [caUpdNe rfl, caUpdNe rfl, hix])
     htbl1 (sbUpd_self _ _ _)
   let c1 := encImpWord
     (SATCertificate.encConjBody (encQVar p x.length m T t q) (encHsymVar p x.length m T t 1))
@@ -1889,7 +1918,7 @@ private theorem sb_emitTransOneQ (p : Program) (x : Word) (m T t q : Nat) (ht : 
     by_cases ha : i = rAcc
     · subst ha; simp [List.append_assoc]
     · by_cases htb : i = rTbl
-      · subst htb; simp [(by decide : rTbl ≠ rAcc)]
+      · subst htb; simp [(caFinNe rfl : rTbl ≠ rAcc)]
       · simp [ha, htb]
   rw [hs1a_eq] at e1'
   let acc2p := (([true, false] ++ c0) ++ [true, false] ++ c1).reverse ++ acc
@@ -1900,15 +1929,15 @@ private theorem sb_emitTransOneQ (p : Program) (x : Word) (m T t q : Nat) (ht : 
   have htbl2 : s2a rTbl =
       SATCertificate.unary (SATCertificate.classifyTrans p q (bmSymOfIdx 2)).1 ++
         SATCertificate.unary (SATCertificate.classifyTrans p q (bmSymOfIdx 2)).2 ++ rest := by
-    dsimp only [s2a]; rw [sbUpd_ne _ (by decide), sbUpd_self]
-  have e2 := sb_emitTransOneSym p x m T t q 2 ht hq (by decide) rest acc2 s2a
-    (by dsimp only [s2a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hscr])
-    (by dsimp only [s2a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), haux])
-    (by dsimp only [s2a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hsbit])
-    (by dsimp only [s2a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hf])
-    (by dsimp only [s2a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hw])
-    (by dsimp only [s2a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hbase])
-    (by dsimp only [s2a]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hix])
+    dsimp only [s2a]; rw [caUpdNe rfl, sbUpd_self]
+  have e2 := sb_emitTransOneSym p x m T t q 2 ht hq (caLt rfl) rest acc2 s2a
+    (by dsimp only [s2a]; rw [caUpdNe rfl, caUpdNe rfl, hscr])
+    (by dsimp only [s2a]; rw [caUpdNe rfl, caUpdNe rfl, haux])
+    (by dsimp only [s2a]; rw [caUpdNe rfl, caUpdNe rfl, hsbit])
+    (by dsimp only [s2a]; rw [caUpdNe rfl, caUpdNe rfl, hf])
+    (by dsimp only [s2a]; rw [caUpdNe rfl, caUpdNe rfl, hw])
+    (by dsimp only [s2a]; rw [caUpdNe rfl, caUpdNe rfl, hbase])
+    (by dsimp only [s2a]; rw [caUpdNe rfl, caUpdNe rfl, hix])
     htbl2 (sbUpd_self _ _ _)
   let c2 := encImpWord
     (SATCertificate.encConjBody (encQVar p x.length m T t q) (encHsymVar p x.length m T t 2))
@@ -1926,7 +1955,7 @@ private theorem sb_emitTransOneQ (p : Program) (x : Word) (m T t q : Nat) (ht : 
     by_cases ha : i = rAcc
     · subst ha; simp [wPre, List.append_assoc]
     · by_cases htb : i = rTbl
-      · subst htb; simp [(by decide : rTbl ≠ rAcc)]
+      · subst htb; simp [(caFinNe rfl : rTbl ≠ rAcc)]
       · simp [ha, htb]
   rw [hs2a_eq] at e2'
   have ed := emits_const [false, true, false, false] (sbUpd st rTbl rest) (wPre.reverse ++ acc)
@@ -1990,10 +2019,10 @@ private theorem emits_stepTrans (p : Program) (x : Word) (m T t : Nat) (ht : t <
             rAcc ((encAndPrefixWord ((List.range 0).map (fun k => f (off + k)))).reverse ++ s0 rAcc) = s0 := by
           funext i; dsimp only [sbUpd]
           by_cases ha : i = rAcc; · subst ha; simp [encAndPrefixWord]
-          by_cases hii : i = rIdx; · subst hii; simp [(by decide : rIdx ≠ rAcc), hix, show off = bmTabQ p by omega]
-          by_cases hdi : i = rDown; · subst hdi; simp [(by decide : rDown ≠ rAcc), (by decide : rDown ≠ rIdx), hd]
+          by_cases hii : i = rIdx; · subst hii; simp [(caFinNe rfl : rIdx ≠ rAcc), hix, show off = bmTabQ p by omega]
+          by_cases hdi : i = rDown; · subst hdi; simp [(caFinNe rfl : rDown ≠ rAcc), (caFinNe rfl : rDown ≠ rIdx), hd]
           by_cases hti : i = rTbl
-          · subst hti; simp [(by decide : rTbl ≠ rAcc), (by decide : rTbl ≠ rIdx), (by decide : rTbl ≠ rDown),
+          · subst hti; simp [(caFinNe rfl : rTbl ≠ rAcc), (caFinNe rfl : rTbl ≠ rIdx), (caFinNe rfl : rTbl ≠ rDown),
             htb, htb0]
           simp [ha, hii, hdi, hti]
         rw [heq]
@@ -2002,21 +2031,21 @@ private theorem emits_stepTrans (p : Program) (x : Word) (m T t : Nat) (ht : t <
         intro off s0 hsum hd hix htb hscr haux hsbit hf hw hbase
         let s1 := sbUpd s0 rDown (List.replicate n true)
         have ec := emits_const [true, false] s1 (s0 rAcc)
-        have hs1_acc : s1 rAcc = s0 rAcc := sbUpd_ne _ (by decide) _
+        have hs1_acc : s1 rAcc = s0 rAcc := caUpdNe rfl
         rw [← hs1_acc, sbUpd_eq_self] at ec
         let s2 := sbUpd s1 rAcc ([true, false].reverse ++ s0 rAcc)
         have htbl' : s2 rTbl = tabTransRowWord p off ++ tabTransTailWord p (off + 1) := by
           dsimp only [s2, s1]
-          rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), htb, tabTransTailWord_split p (by omega)]
+          rw [caUpdNe rfl, caUpdNe rfl, htb, tabTransTailWord_split p (by omega)]
         have eQ := sb_emitTransOneQ p x m T t off ht (by omega)
           (tabTransTailWord p (off + 1)) ([true, false].reverse ++ s0 rAcc) s2
-          (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hscr])
-          (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), haux])
-          (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hsbit])
-          (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hf])
-          (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hw])
-          (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hbase])
-          (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hix])
+          (by dsimp only [s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, hscr])
+          (by dsimp only [s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, haux])
+          (by dsimp only [s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, hsbit])
+          (by dsimp only [s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, hf])
+          (by dsimp only [s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, hw])
+          (by dsimp only [s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, hbase])
+          (by dsimp only [s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, hix])
           htbl' (sbUpd_self _ _ _)
         have eQ' : SB (sbEmitTransOneQ p) s2 0
             (sbUpd (sbUpd s2 rTbl (tabTransTailWord p (off + 1))) rAcc
@@ -2029,41 +2058,35 @@ private theorem emits_stepTrans (p : Program) (x : Word) (m T t : Nat) (ht : t <
         have hp := sb_push rIdx true s3
         have hp_eq : sbUpd s3 rIdx (true :: s3 rIdx) = s4 := by
           dsimp only [s4, s3, s2, s1]
-          rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-            sbUpd_ne _ (by decide), hix, List.replicate_succ]
+          rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hix, List.replicate_succ]
         rw [hp_eq] at hp
         have hiter := sb_seq1 ec (sb_seq1 eQ' (sb_seq1 hp (sb_ret (1 : Fin 2) s4)))
         have hrec := ih (off + 1) s4 (by omega)
-          (by dsimp only [s4, s3, s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-            sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self])
+          (by dsimp only [s4, s3, s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, sbUpd_self])
           (sbUpd_self _ _ _)
-          (by dsimp only [s4, s3]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self])
-          (by dsimp only [s4, s3, s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-            sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hscr])
-          (by dsimp only [s4, s3, s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-            sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), haux])
-          (by dsimp only [s4, s3, s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-            sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hsbit])
-          (by dsimp only [s4, s3, s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-            sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hf])
-          (by dsimp only [s4, s3, s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-            sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hw])
-          (by dsimp only [s4, s3, s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-            sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hbase])
+          (by dsimp only [s4, s3]; rw [caUpdNe rfl, caUpdNe rfl, sbUpd_self])
+          (by dsimp only [s4, s3, s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hscr])
+          (by dsimp only [s4, s3, s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, haux])
+          (by dsimp only [s4, s3, s2, s1]; rw [caUpdNe rfl, caUpdNe rfl,
+            caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hsbit])
+          (by dsimp only [s4, s3, s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hf])
+          (by dsimp only [s4, s3, s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hw])
+          (by dsimp only [s4, s3, s2, s1]; rw [caUpdNe rfl, caUpdNe rfl,
+            caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hbase])
         have heq_fin : sbUpd (sbUpd (sbUpd (sbUpd s4 rTbl []) rDown []) rIdx (List.replicate (bmTabQ p) true)) rAcc
             ((encAndPrefixWord ((List.range n).map (fun k => f (off + 1 + k)))).reverse ++ s4 rAcc) =
             sbUpd (sbUpd (sbUpd (sbUpd s0 rTbl []) rDown []) rIdx (List.replicate (bmTabQ p) true)) rAcc
             ((encAndPrefixWord ((List.range (n + 1)).map (fun k => f (off + k)))).reverse ++ s0 rAcc) := by
           have hs4_acc : s4 rAcc = ([true, false] ++ f off).reverse ++ s0 rAcc := by
-            dsimp only [s4, s3]; rw [sbUpd_ne _ (by decide), sbUpd_self]
+            dsimp only [s4, s3]; rw [caUpdNe rfl, sbUpd_self]
           rw [hs4_acc, rev_concat_acc, range_map_shift f off n]
           simp only [encAndPrefixWord, List.append_assoc]
           funext i; dsimp only [s4, s3, s2, s1, sbUpd]
           by_cases ha : i = rAcc; · subst ha; simp
-          by_cases hii : i = rIdx; · subst hii; simp [(by decide : rIdx ≠ rAcc)]
-          by_cases hdi : i = rDown; · subst hdi; simp [(by decide : rDown ≠ rAcc), (by decide : rDown ≠ rIdx)]
-          by_cases hti : i = rTbl; · subst hti; simp [(by decide : rTbl ≠ rAcc), (by decide : rTbl ≠ rIdx),
-            (by decide : rTbl ≠ rDown)]
+          by_cases hii : i = rIdx; · subst hii; simp [(caFinNe rfl : rIdx ≠ rAcc)]
+          by_cases hdi : i = rDown; · subst hdi; simp [(caFinNe rfl : rDown ≠ rAcc), (caFinNe rfl : rDown ≠ rIdx)]
+          by_cases hti : i = rTbl; · subst hti; simp [(caFinNe rfl : rTbl ≠ rAcc), (caFinNe rfl : rTbl ≠ rIdx),
+            (caFinNe rfl : rTbl ≠ rDown)]
           simp [ha, hii, hdi, hti]
         rw [heq_fin] at hrec
         exact sb_weaken
@@ -2072,29 +2095,24 @@ private theorem emits_stepTrans (p : Program) (x : Word) (m T t : Nat) (ht : t <
   intro acc
   let s0 := sbUpd st rAcc acc
   have eT := sb_pushWord rTbl (tabTransWord p) s0
-  have hs0_tb : s0 rTbl = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), env.htbl]
+  have hs0_tb : s0 rTbl = [] := by dsimp only [s0]; rw [caUpdNe rfl, env.htbl]
   rw [hs0_tb, List.append_nil] at eT
   let s1 := sbUpd s0 rTbl (tabTransWord p)
   have eD := sb_pushWord rDown (List.replicate (bmTabQ p) true) s1
-  have hs1_d : s1 rDown = [] := by dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.hdown]
+  have hs1_d : s1 rDown = [] := by dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, env.hdown]
   rw [hs1_d, List.append_nil, List.length_replicate] at eD
   let s2 := sbUpd s1 rDown (List.replicate (bmTabQ p) true)
   have hl := hloop (bmTabQ p) 0 s2 (by omega) (sbUpd_self _ _ _)
-    (by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      env.hidx]; rfl)
-    (by dsimp only [s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_self]; rfl)
-    (by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      env.hscr])
-    (by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      env.haux])
-    (by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      env.hsbit])
-    (by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.hf])
-    (by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.hw])
-    (by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-      env.hbase])
+    (by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hidx]; rfl)
+    (by dsimp only [s2, s1]; rw [caUpdNe rfl, sbUpd_self]; rfl)
+    (by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hscr])
+    (by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.haux])
+    (by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hsbit])
+    (by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hf])
+    (by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hw])
+    (by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hbase])
   have hs2_acc : s2 rAcc = acc := by
-    dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]
+    dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, sbUpd_self]
   rw [hs2_acc] at hl
   have heq_in : sbUpd (sbUpd (sbUpd (sbUpd s2 rTbl []) rDown []) rIdx (List.replicate (bmTabQ p) true)) rAcc
       ((encAndPrefixWord ((List.range (bmTabQ p)).map (fun k => f (0 + k)))).reverse ++ acc) =
@@ -2103,15 +2121,15 @@ private theorem emits_stepTrans (p : Program) (x : Word) (m T t : Nat) (ht : t <
     simp only [Nat.zero_add]
     funext i; dsimp only [s2, s1, s0, sbUpd]
     by_cases ha : i = rAcc; · subst ha; simp
-    by_cases hii : i = rIdx; · subst hii; simp [(by decide : rIdx ≠ rAcc)]
-    by_cases hdi : i = rDown; · subst hdi; simp [(by decide : rDown ≠ rAcc), (by decide : rDown ≠ rIdx)]
-    by_cases htb : i = rTbl; · subst htb; simp [(by decide : rTbl ≠ rAcc), (by decide : rTbl ≠ rIdx),
-      (by decide : rTbl ≠ rDown), env.htbl]
+    by_cases hii : i = rIdx; · subst hii; simp [(caFinNe rfl : rIdx ≠ rAcc)]
+    by_cases hdi : i = rDown; · subst hdi; simp [(caFinNe rfl : rDown ≠ rAcc), (caFinNe rfl : rDown ≠ rIdx)]
+    by_cases htb : i = rTbl; · subst htb; simp [(caFinNe rfl : rTbl ≠ rAcc), (caFinNe rfl : rTbl ≠ rIdx),
+      (caFinNe rfl : rTbl ≠ rDown), env.htbl]
     simp [ha, hii, hdi, htb]
   rw [heq_in] at hl
   have eFin := sb_andLoop_finish ((List.range (bmTabQ p)).map f) s0 (bmTabQ p) acc
-    (by dsimp only [s0]; rw [sbUpd_ne _ (by decide), env.hdown])
-    (by dsimp only [s0]; rw [sbUpd_ne _ (by decide), env.hidx])
+    (by dsimp only [s0]; rw [caUpdNe rfl, env.hdown])
+    (by dsimp only [s0]; rw [caUpdNe rfl, env.hidx])
   have heq_out : sbUpd s0 rAcc ((encAndListWord ((List.range (bmTabQ p)).map f)).reverse ++ acc) =
       sbUpd st rAcc ((encStepTransWord p x.length m T t).reverse ++ acc) := by
     simp [s0, sbUpd_override, encStepTransWord, f]
@@ -2227,7 +2245,7 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
       s rBase = List.replicate (sliceBase m F t) true →
       ∀ op, op < 6 → Emits (sbActVar p op) s (encActVar p x.length m T t op) V := by
     intro s hscr hw hbase op hop
-    have h := emits_offsetVar (actVarCfg p op .none) (by dsimp [actVarCfg]; decide) s hscr
+    have h := emits_offsetVar (actVarCfg p op .none) (caLe rfl) s hscr
     have hval : offsetVal s (actVarCfg p op .none) =
         sliceBase m F t + 2 * bmTabQ p + 3 * W + 3 + op := by
       simp [offsetVal, actVarCfg, idxModeVal, hbase, hw]; omega
@@ -2244,13 +2262,13 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
     intro s hscr hw hbase
     have ha := hact_s s hscr hw hbase
     exact emits_orListConst_aux _ _ s V
-      (.cons (ha 0 (by decide)) (.cons (ha 3 (by decide))
-        (.cons (ha 4 (by decide)) (.cons (ha 5 (by decide)) .nil))))
+      (.cons (ha 0 (caLt rfl)) (.cons (ha 3 (caLt rfl))
+        (.cons (ha 4 (caLt rfl)) (.cons (ha 5 (caLt rfl)) .nil))))
   have hws_s : ∀ s : SBState 16, s rScr = [] → s rW = List.replicate W true →
       s rBase = List.replicate (sliceBase m F t) true →
       Emits (sbWriteSome p) s (encDisjWord (encActVar p x.length m T t 4) (encActVar p x.length m T t 5))
         (2 * V + 15) := fun s hscr hw hbase =>
-    emits_weaken (emits_disj (hact_s s hscr hw hbase 4 (by decide)) (hact_s s hscr hw hbase 5 (by decide)))
+    emits_weaken (emits_disj (hact_s s hscr hw hbase 4 (caLt rfl)) (hact_s s hscr hw hbase 5 (caLt rfl)))
       (by omega)
   have hwk_s : ∀ s : SBState 16, s rScr = [] → s rW = List.replicate W true →
       s rBase = List.replicate (sliceBase m F t) true →
@@ -2261,14 +2279,14 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
     intro s hscr hw hbase
     have ha := hact_s s hscr hw hbase
     exact emits_orListConst_aux _ _ s V
-      (.cons (ha 0 (by decide)) (.cons (ha 1 (by decide)) (.cons (ha 2 (by decide)) .nil)))
+      (.cons (ha 0 (caLt rfl)) (.cons (ha 1 (caLt rfl)) (.cons (ha 2 (caLt rfl)) .nil)))
   have hH_s : ∀ (nextT : Bool) (s : SBState 16), s rScr = [] →
       s rF = List.replicate F true → s rBase = List.replicate (sliceBase m F t) true →
       ∀ (i : Nat), i < W → s rIdx = List.replicate i true →
       Emits (sbEmitOffsetVar (hVarCfg p nextT 0 .idx)) s
         (encHVar p x.length m T (if nextT then t + 1 else t) i) V := by
     intro nextT s hscr hf hbase i hi hix
-    have h := emits_offsetVar (hVarCfg p nextT 0 .idx) (by dsimp [hVarCfg]; decide) s hscr
+    have h := emits_offsetVar (hVarCfg p nextT 0 .idx) (caLe rfl) s hscr
     cases nextT
     · have hval : offsetVal s (hVarCfg p false 0 .idx) = sliceBase m F t + 2 * bmTabQ p + i := by
         simp [offsetVal, hVarCfg, idxModeVal, hbase, hix]
@@ -2294,13 +2312,13 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
           (if 0 < i then [SATCertificate.encConjBody (encHVar p x.length m T t (i - 1)) mvR] else [])
         SATCertificate.encIffBody (encHVar p x.length m T (t + 1) i) (encOrListWord terms)))
       (7 * W + 5 + (W * (bdy + 6) + 2) + 5 + (2 * W + 2)) := by
-    refine emits_wrapAndFromReg (by decide) (by decide) (by decide) (by decide)
+    refine emits_wrapAndFromReg (caFinNe rfl) (caFinNe rfl) (caFinNe rfl) (caFinNe rfl)
       (sbHNextBody p) _ bdy W st env.hw env.hdown env.hidx env.hscr ?_
     intro i rem s hsum hiW hsd hsi hsoth
-    have hscr := hsoth rScr (by decide) (by decide) (by decide) |>.trans env.hscr
-    have hw' := hsoth rW (by decide) (by decide) (by decide) |>.trans env.hw
-    have hf' := hsoth rF (by decide) (by decide) (by decide) |>.trans env.hf
-    have hbase' := hsoth rBase (by decide) (by decide) (by decide) |>.trans env.hbase
+    have hscr := caClean3 hsoth rScr rfl |>.trans env.hscr
+    have hw' := caClean3 hsoth rW rfl |>.trans env.hw
+    have hf' := caClean3 hsoth rF rfl |>.trans env.hf
+    have hbase' := caClean3 hsoth rBase rfl |>.trans env.hbase
     have h0H : Emits (sbEmitOffsetVar (hVarCfg p false 0 .idx)) s
         (encHVar p x.length m T t i) V := by
       simpa using hH_s false s hscr hf' hbase' i hiW hsi
@@ -2309,7 +2327,7 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
         (SATCertificate.encConjBody (encHVar p x.length m T t (i - 1)) (encActVar p x.length m T t 2))
         (2 * V + 3) := by
       intro hip
-      have h := emits_offsetVar (hVarCfg p false 0 .idxPred) (by dsimp [hVarCfg]; decide) s hscr
+      have h := emits_offsetVar (hVarCfg p false 0 .idxPred) (caLe rfl) s hscr
       have hval : offsetVal s (hVarCfg p false 0 .idxPred) =
           sliceBase m F t + 2 * bmTabQ p + (i - 1) := by
         simp [offsetVal, hVarCfg, idxModeVal, hbase', hsi, F]
@@ -2319,12 +2337,12 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
       have hV : Emits (sbEmitOffsetVar (hVarCfg p false 0 .idxPred)) s
           (encHVar p x.length m T t (i - 1)) V := by
         simpa [encHVar, Nat.add_assoc] using emits_weaken h (by dsimp only [V]; omega)
-      exact emits_weaken (emits_conj hV (hact_s s hscr hw' hbase' 2 (by decide))) (by omega)
+      exact emits_weaken (emits_conj hV (hact_s s hscr hw' hbase' 2 (caLt rfl))) (by omega)
     have et1 : i + 1 < W → Emits (sbEmitConj (sbEmitOffsetVar (hVarCfg p false 0 .idxSucc)) (sbActVar p 1)) s
         (SATCertificate.encConjBody (encHVar p x.length m T t (i + 1)) (encActVar p x.length m T t 1))
         (2 * V + 3) := by
       intro hi1W
-      have h := emits_offsetVar (hVarCfg p false 0 .idxSucc) (by dsimp [hVarCfg]; decide) s hscr
+      have h := emits_offsetVar (hVarCfg p false 0 .idxSucc) (caLe rfl) s hscr
       have hval : offsetVal s (hVarCfg p false 0 .idxSucc) =
           sliceBase m F t + 2 * bmTabQ p + (i + 1) := by
         simp [offsetVal, hVarCfg, idxModeVal, hbase', hsi, F]
@@ -2334,7 +2352,7 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
       have hV : Emits (sbEmitOffsetVar (hVarCfg p false 0 .idxSucc)) s
           (encHVar p x.length m T t (i + 1)) V := by
         simpa [encHVar, Nat.add_assoc] using emits_weaken h (by dsimp only [V]; omega)
-      exact emits_weaken (emits_conj hV (hact_s s hscr hw' hbase' 1 (by decide))) (by omega)
+      exact emits_weaken (emits_conj hV (hact_s s hscr hw' hbase' 1 (caLt rfl))) (by omega)
     let opt2 := if 0 < i then [SATCertificate.encConjBody (encHVar p x.length m T t (i - 1))
       (encActVar p x.length m T t 2)] else []
     let opt1 := if i + 1 < W then [SATCertificate.encConjBody (encHVar p x.length m T t (i + 1))
@@ -2345,12 +2363,12 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
       cases i with
       | zero =>
           simpa [opt2, encOrListWord] using emits_weaken
-            (emits_ifElseNonEmpty_nil (by decide : rIdx ≠ rAcc)
+            (emits_ifElseNonEmpty_nil (caFinNe rfl : rIdx ≠ rAcc)
               _ _ s [false, false] 3 (by simpa using hsi) (emits_const [false, false] s))
             (by omega)
       | succ i' =>
           have ed := emits_disj (et2 (by omega)) (emits_const [false, false] s)
-          simpa [opt2, encOrListWord] using emits_ifElseNonEmpty_cons (by decide : rIdx ≠ rAcc)
+          simpa [opt2, encOrListWord] using emits_ifElseNonEmpty_cons (caFinNe rfl : rIdx ≠ rAcc)
             _ _ s true (List.replicate i' true) _ _ (by simpa [List.replicate_succ] using hsi)
             (emits_weaken ed (by simp))
     have etail12 : Emits (sbIfElseNonEmpty rDown
@@ -2366,13 +2384,13 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
       | zero =>
           have hni : ¬ i + 1 < W := by omega
           simpa [opt1, hni] using emits_weaken
-            (emits_ifElseNonEmpty_nil (by decide : rDown ≠ rAcc)
+            (emits_ifElseNonEmpty_nil (caFinNe rfl : rDown ≠ rAcc)
               _ _ s (encOrListWord opt2) (2 * V + 25) (by simpa using hsd) etail2)
             (by omega)
       | succ r' =>
           have hi1 : i + 1 < W := by omega
           have ed := emits_disj (et1 hi1) etail2
-          simpa [opt1, hi1, encOrListWord] using emits_ifElseNonEmpty_cons (by decide : rDown ≠ rAcc)
+          simpa [opt1, hi1, encOrListWord] using emits_ifElseNonEmpty_cons (caFinNe rfl : rDown ≠ rAcc)
             _ _ s true (List.replicate r' true) _ _ (by simpa [List.replicate_succ] using hsd)
             (emits_weaken ed (by omega))
     have eRhs := emits_disj et0 etail12
@@ -2399,18 +2417,18 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
                   encActVar p x.length m T t 2]))
               (encIsVar p x.length m T t i)))))
       (7 * W + 5 + (W * (bdy + 6) + 2) + 5 + (2 * W + 2)) := by
-    refine emits_wrapAndFromReg (by decide) (by decide) (by decide) (by decide)
+    refine emits_wrapAndFromReg (caFinNe rfl) (caFinNe rfl) (caFinNe rfl) (caFinNe rfl)
       (sbIsNextBody p) _ bdy W st env.hw env.hdown env.hidx env.hscr ?_
     intro i rem s hsum hiW hsd hsi hsoth
-    have hscr := hsoth rScr (by decide) (by decide) (by decide) |>.trans env.hscr
-    have hw' := hsoth rW (by decide) (by decide) (by decide) |>.trans env.hw
-    have hf' := hsoth rF (by decide) (by decide) (by decide) |>.trans env.hf
-    have hbase' := hsoth rBase (by decide) (by decide) (by decide) |>.trans env.hbase
+    have hscr := caClean3 hsoth rScr rfl |>.trans env.hscr
+    have hw' := caClean3 hsoth rW rfl |>.trans env.hw
+    have hf' := caClean3 hsoth rF rfl |>.trans env.hf
+    have hbase' := caClean3 hsoth rBase rfl |>.trans env.hbase
     have hisVar : ∀ (nextT : Bool),
         Emits (sbEmitOffsetVar (isVarCfg p nextT .idx)) s
           (encIsVar p x.length m T (if nextT then t + 1 else t) i) V := by
       intro nextT
-      have h := emits_offsetVar (isVarCfg p nextT .idx) (by dsimp [isVarCfg]; decide) s hscr
+      have h := emits_offsetVar (isVarCfg p nextT .idx) (caLe rfl) s hscr
       cases nextT
       · have hval : offsetVal s (isVarCfg p false .idx) =
             sliceBase m F t + 2 * bmTabQ p + W + i := by
@@ -2442,18 +2460,18 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
                   encActVar p x.length m T t 2]))
               (encBVar p x.length m T t i)))))
       (7 * W + 5 + (W * (bdy + 6) + 2) + 5 + (2 * W + 2)) := by
-    refine emits_wrapAndFromReg (by decide) (by decide) (by decide) (by decide)
+    refine emits_wrapAndFromReg (caFinNe rfl) (caFinNe rfl) (caFinNe rfl) (caFinNe rfl)
       (sbBNextBody p) _ bdy W st env.hw env.hdown env.hidx env.hscr ?_
     intro i rem s hsum hiW hsd hsi hsoth
-    have hscr := hsoth rScr (by decide) (by decide) (by decide) |>.trans env.hscr
-    have hw' := hsoth rW (by decide) (by decide) (by decide) |>.trans env.hw
-    have hf' := hsoth rF (by decide) (by decide) (by decide) |>.trans env.hf
-    have hbase' := hsoth rBase (by decide) (by decide) (by decide) |>.trans env.hbase
+    have hscr := caClean3 hsoth rScr rfl |>.trans env.hscr
+    have hw' := caClean3 hsoth rW rfl |>.trans env.hw
+    have hf' := caClean3 hsoth rF rfl |>.trans env.hf
+    have hbase' := caClean3 hsoth rBase rfl |>.trans env.hbase
     have hbVar : ∀ (nextT : Bool),
         Emits (sbEmitOffsetVar (bVarCfg p nextT .idx)) s
           (encBVar p x.length m T (if nextT then t + 1 else t) i) V := by
       intro nextT
-      have h := emits_offsetVar (bVarCfg p nextT .idx) (by dsimp [bVarCfg]; decide) s hscr
+      have h := emits_offsetVar (bVarCfg p nextT .idx) (caLe rfl) s hscr
       cases nextT
       · have hval : offsetVal s (bVarCfg p false .idx) =
             sliceBase m F t + 2 * bmTabQ p + 2 * W + i := by
@@ -2472,15 +2490,21 @@ private theorem emits_stepTape (p : Program) (x : Word) (m T t : Nat) (ht : t < 
     have hH0 := hH_s false s hscr hf' hbase' i hiW hsi
     exact emits_weaken
       (emits_iff (hbVar true)
-        (emits_disj (emits_conj hH0 (hact_s s hscr hw' hbase' 5 (by decide)))
+        (emits_disj (emits_conj hH0 (hact_s s hscr hw' hbase' 5 (caLt rfl)))
           (emits_conj (emits_disj (emits_neg hH0) (hwk_s s hscr hw' hbase')) (hbVar false))))
       (by dsimp only [bdy]; omega)
   have hmul : W * (bdy + 6) ≤ N * (130 * V + 1606) := by
     have : bdy + 6 = 130 * V + 1606 := rfl
     rw [this]; exact Nat.mul_le_mul_right _ hW_le_N
   have hall := emits_conj hhNext (emits_conj hisNext hbNext)
+  have hnv := caMulNV 3 130 1606 N V
+  have h450 : 450 * N * V = 450 * (N * V) := Nat.mul_assoc 450 N V
+  have h3m := Nat.mul_le_mul_left 3 hmul
+  have h390 : 390 * (N * V) ≤ 450 * (N * V) := Nat.mul_le_mul_right _ (by omega)
   simpa [sbEmitStepTape, encStepTapeWord, W] using
-    emits_weaken hall (by dsimp only [N, V, bdy] at hmul hW_le_N ⊢; nlinarith)
+    emits_weaken hall (by
+      dsimp only [N, V, bdy] at h3m hnv h450 h390 hW_le_N ⊢
+      linarith only [h3m, hW_le_N, hnv, h450, h390])
 
 /-- Emits the complete step-transition slice formula for time step `t`. -/
 def sbEmitStepSlice (p : Program) : StackBlock 16 1 :=
@@ -2532,16 +2556,21 @@ theorem emits_stepSlice (p : Program) (x : Word) (m T t : Nat) (ht : t < T)
   have eSO := emits_stateAtMostOne p x m T t ht st env
   have eTP := emits_stepTape p x m T t ht st env
   have hall := emits_conj (emits_conj eHS eAO) (emits_conj (emits_conj eST eSO) eTP)
+  have hQN := Nat.mul_le_mul_left Q hN_sq
   have h1 : 200 * bmTabW x.length m T * (8 * N + 100) ≤ 1600 * N ^ 2 + 20000 * N := by
-    nlinarith [hW_le_N, hN_sq]
-  have h2 : Q * (130 * N + 1310) ≤ 130 * Q * N ^ 2 + 1310 * N := by
-    have : Q * (130 * N + 1310) = 130 * Q * N + 1310 * Q := by ring
-    rw [this]; nlinarith [hQ_le_N, hN_sq]
-  have h3 : 100 * Q * (8 * N + 100) ≤ 800 * Q * N ^ 2 + 10000 * Q := by
-    nlinarith [hN_sq]
-  have h4 : 450 * N * (8 * N + 60) = 3600 * N ^ 2 + 27000 * N := by ring
+    linarith only [Nat.mul_le_mul_right (8 * N + 100) (Nat.mul_le_mul_left 200 hW_le_N), caQuad 200 8 100 N]
+  have h2 : Q * (130 * N + 1310) ≤ 130 * (Q * N ^ 2) + 1310 * N := by
+    linarith only [Nat.mul_le_mul_left 130 hQN, caLin Q 130 1310 N, hQ_le_N]
+  have h3 : 100 * Q * (8 * N + 100) ≤ 800 * (Q * N ^ 2) + 10000 * Q := by
+    linarith only [Nat.mul_le_mul_left 800 hQN, caQuadLin 100 8 100 Q N]
+  have h4 := caQuad 450 8 60 N
+  have hqn := caAddMul 1200 6000 Q (N ^ 2)
+  have hq930 : 930 * (Q * N ^ 2) ≤ 1200 * (Q * N ^ 2) := Nat.mul_le_mul_right _ (by omega)
+  have hn5200 : 5200 * N ^ 2 ≤ 6000 * N ^ 2 := Nat.mul_le_mul_right _ (by omega)
   simpa [sbEmitStepSlice, encStepSliceWord] using
-    emits_weaken hall (by dsimp only [bmStepSliceBound, N, Q] at h1 h2 h3 h4 ⊢; nlinarith [hQ_le_N, hN_sq])
+    emits_weaken hall (by
+      dsimp only [bmStepSliceBound, N, Q] at h1 h2 h3 h4 hqn hq930 hn5200 ⊢
+      linarith only [h1, h2, h3, h4, hQ_le_N, hN_sq, hqn, hq930, hn5200])
 
 /-- Emits the final-slice acceptance formula for time `T`. -/
 def sbEmitAcceptSlice (p : Program) : StackBlock 16 1 :=
@@ -2581,7 +2610,7 @@ theorem emits_acceptSlice (p : Program) (x : Word) (m T : Nat)
       st V fun q hq => by
         rw [List.mem_range] at hq
         split
-        · have h := emits_offsetVar (qVarCfg false q .none) (by dsimp [qVarCfg]; decide) st env.hscr
+        · have h := emits_offsetVar (qVarCfg false q .none) (caLe rfl) st env.hscr
           have hval : offsetVal st (qVarCfg false q .none) = sliceBase m F T + q := by
             simp [offsetVal, qVarCfg, idxModeVal, env.hbase, F]
           rw [hval] at h
@@ -2591,7 +2620,7 @@ theorem emits_acceptSlice (p : Program) (x : Word) (m T : Nat)
         · exact emits_weaken (emits_const [false, false] st) (by dsimp only [V]; simp)
     simpa [List.length_map, List.length_range] using emits_orListConst_aux _ _ st V hf2
   have hhs2 : Emits (sbEmitOffsetVar (hsymVarCfg p 2)) st (encHsymVar p x.length m T T 2) V := by
-    have h := emits_offsetVar (hsymVarCfg p 2) (by dsimp [hsymVarCfg]; decide) st env.hscr
+    have h := emits_offsetVar (hsymVarCfg p 2) (caLe rfl) st env.hscr
     have hval : offsetVal st (hsymVarCfg p 2) =
         sliceBase m F T + 2 * Q + 3 * bmTabW x.length m T + 2 := by
       simp [offsetVal, hsymVarCfg, idxModeVal, env.hbase, env.hw, Q, F]; omega
@@ -2602,11 +2631,18 @@ theorem emits_acceptSlice (p : Program) (x : Word) (m T : Nat)
   have eHS := emits_headSym p x m T T (le_refl T) st env
   have hall := emits_conj eHS (emits_conj hhs2 haccSt)
   have h1 : 200 * bmTabW x.length m T * (8 * N + 100) ≤ 1600 * N ^ 2 + 20000 * N := by
-    nlinarith [hW_le_N, hN_sq]
-  have h2 : Q * (V + 16) ≤ 8 * Q * N ^ 2 + 76 * Q := by
-    dsimp only [V]; nlinarith [hN_sq]
+    linarith only [Nat.mul_le_mul_right (8 * N + 100) (Nat.mul_le_mul_left 200 hW_le_N), caQuad 200 8 100 N]
+  have h2 : Q * (V + 16) ≤ 8 * (Q * N ^ 2) + 76 * Q := by
+    have hb : Q * (V + 16) = 8 * (Q * N) + 76 * Q := by dsimp only [V]; rw [Nat.add_assoc, caLin, Nat.mul_comm Q 76]
+    linarith only [Nat.mul_le_mul_left 8 (Nat.mul_le_mul_left Q hN_sq), hb]
+  have hqn := caAddMul 1200 6000 Q (N ^ 2)
+  have hqnn : Q ≤ Q * N ^ 2 := by simpa using Nat.mul_le_mul_left Q (le_trans hNpos hN_sq)
+  have hq8 : 8 * (Q * N ^ 2) ≤ 1200 * (Q * N ^ 2) := Nat.mul_le_mul_right _ (by omega)
+  have hn16 : 1600 * N ^ 2 ≤ 6000 * N ^ 2 := Nat.mul_le_mul_right _ (by omega)
   simpa [sbEmitAcceptSlice, encAcceptSliceWord] using
-    emits_weaken hall (by dsimp only [bmStepSliceBound, N, Q, V] at h1 h2 ⊢; nlinarith [hNpos, hN_sq])
+    emits_weaken hall (by
+      dsimp only [bmStepSliceBound, N, Q, V] at h1 h2 hqn hqnn hq8 hn16 ⊢
+      linarith only [h1, h2, hqn, hqnn, hq8, hn16, hN_sq, hNpos])
 
 /-! #### Initial Slice & Stateful Cursor-Loop Emitters -/
 
@@ -2632,7 +2668,7 @@ private theorem sb_emitAndStepLoop (Body : StackBlock 16 1) (f : Nat → Word) (
       have heq : sbUpd (sbUpd (sbUpd st rDown []) rIdx (List.replicate (off + 0) true)) rAcc
           ((encAndPrefixWord ((List.range 0).map (fun k => f (off + k)))).reverse ++ st rAcc) = st := by
         simpa [encAndPrefixWord] using
-          sbUpd_loop3_nil rDown rIdx (by decide) (by decide) (by decide) st
+          sbUpd_loop3_nil rDown rIdx (caFinNe rfl) (caFinNe rfl) (caFinNe rfl) st
             (List.replicate off true) hd hi
       rw [heq]
       exact sb_weaken (sb_loop_exit (sb_ifPop_empty hd (sb_ret (0 : Fin 2) st))) (by simp)
@@ -2642,8 +2678,8 @@ private theorem sb_emitAndStepLoop (Body : StackBlock 16 1) (f : Nat → Word) (
       have hs1_inv : Inv off s1 := hInv_upd off st rDown _ (Or.inl rfl) hInv
       have hs1_d : s1 rDown = List.replicate n true := sbUpd_self _ _ _
       have hs1_i : s1 rIdx = List.replicate off true := by
-        dsimp only [s1]; rw [sbUpd_ne _ (by decide), hi]
-      have hs1_acc : s1 rAcc = st rAcc := sbUpd_ne st (by decide) _
+        dsimp only [s1]; rw [caUpdNe rfl, hi]
+      have hs1_acc : s1 rAcc = st rAcc := caUpdNe rfl
       have eC1 := emits_run (emits_const [true, false] s1)
       rw [hs1_acc] at eC1
       obtain ⟨s', hB, hs'_d, hs'_i, hInv'⟩ :=
@@ -2655,19 +2691,19 @@ private theorem sb_emitAndStepLoop (Body : StackBlock 16 1) (f : Nat → Word) (
       have hpush := sb_push rIdx true s2
       have hpush_eq : sbUpd s2 rIdx (true :: s2 rIdx) = s3 := by
         dsimp only [s3, s2]
-        rw [sbUpd_ne _ (by decide) (([true, false] ++ f off).reverse ++ st rAcc), hs'_i,
+        rw [caUpdNe rfl, hs'_i,
           List.replicate_succ]
       rw [hpush_eq] at hpush
       have hiter := sb_seq1 eC1 (sb_seq1 hB (sb_seq1 hpush (sb_ret (1 : Fin 2) s3)))
       have hs3_d : s3 rDown = List.replicate n true := by
-        dsimp only [s3, s2]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hs'_d]
+        dsimp only [s3, s2]; rw [caUpdNe rfl, caUpdNe rfl, hs'_d]
       have hs3_i : s3 rIdx = List.replicate (off + 1) true := sbUpd_self _ _ _
       have hs3_inv : Inv (off + 1) s3 :=
         hInv_upd (off + 1) s2 rIdx _ (Or.inr (Or.inl rfl))
           (hInv_upd (off + 1) s' rAcc _ (Or.inr (Or.inr rfl)) hInv')
       obtain ⟨sFin, hrec, hInvFin⟩ := ih (off + 1) s3 (by omega) hs3_d hs3_i hs3_inv
       have hs3_acc : s3 rAcc = ([true, false] ++ f off).reverse ++ st rAcc := by
-        dsimp only [s3, s2]; rw [sbUpd_ne _ (by decide), sbUpd_self]
+        dsimp only [s3, s2]; rw [caUpdNe rfl, sbUpd_self]
       rw [hs3_acc, rev_concat_acc] at hrec
       have heq_rhs : sbUpd (sbUpd (sbUpd sFin rDown []) rIdx (List.replicate (off + 1 + n) true)) rAcc
           ((([true, false] ++ f off ++ encAndPrefixWord ((List.range n).map fun k => f (off + 1 + k)))).reverse ++
@@ -2708,19 +2744,19 @@ private theorem emits_wrapAndFromRegInv (Body : StackBlock 16 1) (f : Nat → Wo
       (7 * n + 5 + (n * (bd + 6) + 2) + 5 + (2 * n + 2)) ∧ Inv n sFin := by
   let s0 := sbUpd st rAcc acc
   have hs0_inv : Inv 0 s0 := hInv_upd 0 st rAcc acc (Or.inr (Or.inr rfl)) hInv0
-  have hs0_w : s0 rW = List.replicate n true := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hw]
-  have hs0_scr : s0 rScr = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hscr]
-  have hs0_d : s0 rDown = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hd]
-  have eCopy := sb_copyWord (by decide : rW ≠ rDown) (by decide : rW ≠ rScr)
-    (by decide : rDown ≠ rScr) s0 hs0_scr
+  have hs0_w : s0 rW = List.replicate n true := by dsimp only [s0]; rw [caUpdNe rfl, hw]
+  have hs0_scr : s0 rScr = [] := by dsimp only [s0]; rw [caUpdNe rfl, hscr]
+  have hs0_d : s0 rDown = [] := by dsimp only [s0]; rw [caUpdNe rfl, hd]
+  have eCopy := sb_copyWord (caFinNe rfl : rW ≠ rDown) (caFinNe rfl : rW ≠ rScr)
+    (caFinNe rfl : rDown ≠ rScr) s0 hs0_scr
   rw [hs0_w, hs0_d, List.length_replicate, List.append_nil] at eCopy
   let s1 := sbUpd s0 rDown (List.replicate n true)
   have hs1_inv : Inv 0 s1 := hInv_upd 0 s0 rDown _ (Or.inl rfl) hs0_inv
   have hs1_d : s1 rDown = List.replicate n true := sbUpd_self _ _ _
   have hs1_i : s1 rIdx = List.replicate 0 true := by
-    dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hi]; rfl
+    dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, hi]; rfl
   have hs1_acc : s1 rAcc = acc := by
-    dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_self]
+    dsimp only [s1, s0]; rw [caUpdNe rfl, sbUpd_self]
   obtain ⟨sFin, eLoop, hInvFin⟩ := sb_emitAndStepLoop Body f bd n Inv hInv_upd
     hStep n 0 s1 (Nat.zero_add n) hs1_d hs1_i hs1_inv
   rw [hs1_acc] at eLoop
@@ -2748,12 +2784,12 @@ private theorem emits_wrapAndFromRegInv (Body : StackBlock 16 1) (f : Nat → Wo
   have eClr := sb_clear rIdx s3
   have hs3_ix : (s3 rIdx).length = n := by
     dsimp only [s3, s2]
-    rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self, List.length_replicate]
+    rw [caUpdNe rfl, caUpdNe rfl, sbUpd_self, List.length_replicate]
   rw [hs3_ix] at eClr
   have heq_clr : sbUpd s3 rIdx [] = sbUpd (sbUpd (sbUpd sFin rDown []) rIdx []) rAcc
       ((encAndListWord ws).reverse ++ acc) := by
     funext r; dsimp only [s3, s2, sbUpd]
-    by_cases ha : r = rAcc; · subst ha; simp [(by decide : rAcc ≠ rIdx)]
+    by_cases ha : r = rAcc; · subst ha; simp [(caFinNe rfl : rAcc ≠ rIdx)]
     by_cases hi : r = rIdx; · subst hi; simp [ha]
     simp [ha, hi]
   rw [heq_clr] at eClr
@@ -2857,9 +2893,9 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
     rw [← hf0]
     refine emits_wrapAndConst Q 0 sbQInitBody fq (2 * V + 40) st env.hdown env.hidx ?_
     intro q rem s hsum _ hq _ hsi hsoth
-    have hscr := hsoth rScr (by decide) (by decide) (by decide) |>.trans env.hscr
-    have hbase' := hsoth rBase (by decide) (by decide) (by decide) |>.trans env.hbase
-    have h := emits_offsetVar (qVarCfg false 0 .idx) (by dsimp [qVarCfg]; decide) s hscr
+    have hscr := caClean3 hsoth rScr rfl |>.trans env.hscr
+    have hbase' := caClean3 hsoth rBase rfl |>.trans env.hbase
+    have h := emits_offsetVar (qVarCfg false 0 .idx) (caLe rfl) s hscr
     have hval : offsetVal s (qVarCfg false 0 .idx) = sliceBase m F 0 + q := by
       simp [offsetVal, qVarCfg, idxModeVal, hbase', hsi, F]
     rw [hval] at h
@@ -2871,10 +2907,10 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
         (encBoolLitWord (decide (q = 0))) 8 := by
       cases q with
       | zero =>
-          simpa using emits_weaken (emits_ifElseNonEmpty_nil (by decide : rIdx ≠ rAcc) _ _ s _ 5
+          simpa using emits_weaken (emits_ifElseNonEmpty_nil (caFinNe rfl : rIdx ≠ rAcc) _ _ s _ 5
             (by simpa using hsi) (emits_boolLit true s)) (by omega)
       | succ q' =>
-          simpa using emits_ifElseNonEmpty_cons (by decide : rIdx ≠ rAcc) _ _ s true
+          simpa using emits_ifElseNonEmpty_cons (caFinNe rfl : rIdx ≠ rAcc) _ _ s true
             (List.replicate q' true) _ 5 (by simpa [List.replicate_succ] using hsi)
             (emits_boolLit false s)
     simpa only [fq, sbQInitBody] using emits_weaken (emits_iff hqv hdec) (by omega)
@@ -2883,15 +2919,15 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
         SATCertificate.encIffBody (encHVar p x.length m T 0 i)
           (encBoolLitWord (decide (i = T)))))
       (7 * W + 5 + (W * (2 * V + 40 * N + 90 + 6) + 2) + 5 + (2 * W + 2)) := by
-    refine emits_wrapAndFromReg (by decide) (by decide) (by decide) (by decide)
+    refine emits_wrapAndFromReg (caFinNe rfl) (caFinNe rfl) (caFinNe rfl) (caFinNe rfl)
       (sbHInitBody p) _ (2 * V + 40 * N + 90) W st env.hw env.hdown env.hidx env.hscr ?_
     intro i rem s _ hiW _ hsi hsoth
-    have hscr := hsoth rScr (by decide) (by decide) (by decide) |>.trans env.hscr
-    have haux := hsoth rAux (by decide) (by decide) (by decide) |>.trans env.haux
-    have hsbit := hsoth rSBit (by decide) (by decide) (by decide) |>.trans env.hsbit
-    have ht' := hsoth rT (by decide) (by decide) (by decide) |>.trans env.ht
-    have hbase' := hsoth rBase (by decide) (by decide) (by decide) |>.trans env.hbase
-    have h := emits_offsetVar (hVarCfg p false 0 .idx) (by dsimp [hVarCfg]; decide) s hscr
+    have hscr := caClean3 hsoth rScr rfl |>.trans env.hscr
+    have haux := caClean3 hsoth rAux rfl |>.trans env.haux
+    have hsbit := caClean3 hsoth rSBit rfl |>.trans env.hsbit
+    have ht' := caClean3 hsoth rT rfl |>.trans env.ht
+    have hbase' := caClean3 hsoth rBase rfl |>.trans env.hbase
+    have h := emits_offsetVar (hVarCfg p false 0 .idx) (caLe rfl) s hscr
     have hval : offsetVal s (hVarCfg p false 0 .idx) = sliceBase m F 0 + 2 * Q + i := by
       simp [offsetVal, hVarCfg, idxModeVal, hbase', hsi, F, Q]
     rw [hval] at h
@@ -2904,34 +2940,31 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
         (encBoolLitWord (decide (i = T))) (20 * N + 30) := by
       intro acc
       let s0 := sbUpd s rAcc acc
-      have hs0_scr : s0 rScr = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hscr]
-      have hs0_ix : s0 rIdx = List.replicate i true := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), hsi]
-      have hs0_aux : s0 rAux = [] := by dsimp only [s0]; rw [sbUpd_ne _ (by decide), haux]
-      have eC1 := sb_copyWord (by decide : rIdx ≠ rAux) (by decide : rIdx ≠ rScr)
-        (by decide : rAux ≠ rScr) s0 hs0_scr
+      have hs0_scr : s0 rScr = [] := by dsimp only [s0]; rw [caUpdNe rfl, hscr]
+      have hs0_ix : s0 rIdx = List.replicate i true := by dsimp only [s0]; rw [caUpdNe rfl, hsi]
+      have hs0_aux : s0 rAux = [] := by dsimp only [s0]; rw [caUpdNe rfl, haux]
+      have eC1 := sb_copyWord (caFinNe rfl : rIdx ≠ rAux) (caFinNe rfl : rIdx ≠ rScr)
+        (caFinNe rfl : rAux ≠ rScr) s0 hs0_scr
       rw [hs0_ix, hs0_aux, List.length_replicate, List.append_nil] at eC1
       let s1 := sbUpd s0 rAux (List.replicate i true)
-      have hs1_scr : s1 rScr = [] := by dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hscr]
-      have hs1_t : s1 rT = List.replicate T true := by dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide),
-        sbUpd_ne _ (by decide), ht']
-      have hs1_sb : s1 rSBit = [] := by dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        hsbit]
-      have eC2 := sb_copyWord (by decide : rT ≠ rSBit) (by decide : rT ≠ rScr)
-        (by decide : rSBit ≠ rScr) s1 hs1_scr
+      have hs1_scr : s1 rScr = [] := by dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, hscr]
+      have hs1_t : s1 rT = List.replicate T true := by dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, ht']
+      have hs1_sb : s1 rSBit = [] := by dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, hsbit]
+      have eC2 := sb_copyWord (caFinNe rfl : rT ≠ rSBit) (caFinNe rfl : rT ≠ rScr)
+        (caFinNe rfl : rSBit ≠ rScr) s1 hs1_scr
       rw [hs1_t, hs1_sb, List.length_replicate, List.append_nil] at eC2
       let s2 := sbUpd s1 rSBit (List.replicate T true)
-      have hs2_aux : s2 rAux = List.replicate i true := by dsimp only [s2]; rw [sbUpd_ne _ (by decide)]; simp [s1]
+      have hs2_aux : s2 rAux = List.replicate i true := by dsimp only [s2]; rw [caUpdNe rfl]; simp [s1]
       have hs2_sb : s2 rSBit = List.replicate T true := sbUpd_self _ _ _
-      have hs2_scr : s2 rScr = [] := by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide),
-        sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hscr]
-      have eEq := sb_eqLen (by decide : rAux ≠ rSBit) (by decide : rAux ≠ rScr)
-        (by decide : rSBit ≠ rScr) s2 hs2_scr
+      have hs2_scr : s2 rScr = [] := by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, hscr]
+      have eEq := sb_eqLen (caFinNe rfl : rAux ≠ rSBit) (caFinNe rfl : rAux ≠ rScr)
+        (caFinNe rfl : rSBit ≠ rScr) s2 hs2_scr
       rw [hs2_aux, hs2_sb, List.length_replicate, List.length_replicate] at eEq
       have hs2_rst : sbUpd (sbUpd (sbUpd s2 rAux []) rSBit []) rScr [] = s0 := by
         funext r; dsimp only [s2, s1, s0, sbUpd]
-        by_cases hrc : r = rScr; · subst hrc; simp [(by decide : rScr ≠ rAcc), hscr]
-        by_cases hrs : r = rSBit; · subst hrs; simp [hrc, (by decide : rSBit ≠ rAcc), hsbit]
-        by_cases hra : r = rAux; · subst hra; simp [hrc, hrs, (by decide : rAux ≠ rAcc), haux]
+        by_cases hrc : r = rScr; · subst hrc; simp [(caFinNe rfl : rScr ≠ rAcc), hscr]
+        by_cases hrs : r = rSBit; · subst hrs; simp [hrc, (caFinNe rfl : rSBit ≠ rAcc), hsbit]
+        by_cases hra : r = rAux; · subst hra; simp [hrc, hrs, (caFinNe rfl : rAux ≠ rAcc), haux]
         simp [hrc, hrs, hra]
       rw [hs2_rst] at eEq
       have hT_le_N : T ≤ N := by dsimp only [N, W, bmTabW] at hW_le_N ⊢; omega
@@ -2960,27 +2993,24 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
       (30 * N + W * (2 * V + 60) + 100) := by
     intro acc
     let s0 := sbUpd st rAcc acc
-    have eCT := sb_copyWord (by decide : rT ≠ rTbl) (by decide : rT ≠ rScr)
-      (by decide : rTbl ≠ rScr) s0 (by dsimp only [s0]; rw [sbUpd_ne _ (by decide), env.hscr])
-    rw [show s0 rT = List.replicate T true by dsimp only [s0]; rw [sbUpd_ne _ (by decide), env.ht],
-      show s0 rTbl = [] by dsimp only [s0]; rw [sbUpd_ne _ (by decide), env.htbl],
+    have eCT := sb_copyWord (caFinNe rfl : rT ≠ rTbl) (caFinNe rfl : rT ≠ rScr)
+      (caFinNe rfl : rTbl ≠ rScr) s0 (by dsimp only [s0]; rw [caUpdNe rfl, env.hscr])
+    rw [show s0 rT = List.replicate T true by dsimp only [s0]; rw [caUpdNe rfl, env.ht],
+      show s0 rTbl = [] by dsimp only [s0]; rw [caUpdNe rfl, env.htbl],
       List.length_replicate, List.append_nil] at eCT
     let s1 := sbUpd s0 rTbl (List.replicate T true)
-    have ePX := sb_pushLenOnes (by decide : rX ≠ rAux) (by decide : rX ≠ rScr)
-      (by decide : rAux ≠ rScr) s1
-      (by dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.hscr])
-    rw [show s1 rX = x by dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hx],
-      show s1 rAux = [] by dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.haux],
+    have ePX := sb_pushLenOnes (caFinNe rfl : rX ≠ rAux) (caFinNe rfl : rX ≠ rScr) (caFinNe rfl : rAux ≠ rScr) s1
+      (by dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, env.hscr])
+    rw [show s1 rX = x by dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, hx],
+      show s1 rAux = [] by dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, env.haux],
       List.append_nil] at ePX
     let s2 := sbUpd s1 rAux (List.replicate x.length true)
     have hs2_aux : s2 rAux = List.replicate x.length true := by
       dsimp only [s2]; rw [sbUpd_self]
-    have eCM := sb_copyWord (by decide : rM ≠ rAux) (by decide : rM ≠ rScr)
-      (by decide : rAux ≠ rScr) s2
-      (by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        env.hscr])
-    rw [show s2 rM = List.replicate m true by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide),
-      sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.hm],
+    have eCM := sb_copyWord (caFinNe rfl : rM ≠ rAux) (caFinNe rfl : rM ≠ rScr) (caFinNe rfl : rAux ≠ rScr) s2
+      (by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hscr])
+    rw [show s2 rM = List.replicate m true by dsimp only [s2, s1, s0]; rw [caUpdNe rfl,
+      caUpdNe rfl, caUpdNe rfl, env.hm],
       hs2_aux, List.length_replicate, ← List.replicate_add, show m + x.length = x.length + m by omega] at eCM
     let s3 := sbUpd s2 rAux (List.replicate (x.length + m) true)
     let Inv : Nat → SBState 16 → Prop := fun k s =>
@@ -2992,24 +3022,22 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
       rw [sbUpd_ne _ h5, sbUpd_ne _ h5, sbUpd_ne _ h4, sbUpd_ne _ h3]
     have hInv3 : Inv 0 s3 := by
       refine ⟨?_, ?_, ?_, ?_, hStatic_s3⟩
-      · dsimp only [s3, s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]; simp
+      · dsimp only [s3, s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, sbUpd_self]; simp
       · dsimp only [s3]; rw [sbUpd_self]; simp
       · dsimp only [s3, s2, s1, s0]
-        rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.hsbit]
+        rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hsbit]
       · dsimp only [s3, s2, s1, s0]
-        rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-          env.hsubix]
+        rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hsubix]
     have hs3_w : s3 rW = List.replicate W true :=
-      (hStatic_s3 rW (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans env.hw
+      (caClean7 hStatic_s3 rW rfl).trans env.hw
     have hs3_d : s3 rDown = [] := by
       dsimp only [s3, s2, s1, s0]
-      rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.hdown]
+      rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hdown]
     have hs3_i : s3 rIdx = [] := by
       dsimp only [s3, s2, s1, s0]
-      rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.hidx]
+      rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hidx]
     have hs3_scr : s3 rScr = [] :=
-      (hStatic_s3 rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
-        env.hscr
+      (caClean7 hStatic_s3 rScr rfl).trans env.hscr
     let bdI := 2 * V + 50
     obtain ⟨sFin, eLoop, hInvFin⟩ := emits_wrapAndFromRegInv (sbIsInitBody p)
       (fun i => SATCertificate.encIffBody (encIsVar p x.length m T 0 i)
@@ -3017,10 +3045,10 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
       bdI W Inv
       (fun k s r w hr h => by
         refine ⟨?_, ?_, ?_, ?_, hStatic_upd s r w h.2.2.2.2 (by rcases hr with rfl|rfl|rfl <;> simp)⟩
-        · rcases hr with rfl|rfl|rfl <;> rw [sbUpd_ne _ (by decide), h.1]
-        · rcases hr with rfl|rfl|rfl <;> rw [sbUpd_ne _ (by decide), h.2.1]
-        · rcases hr with rfl|rfl|rfl <;> rw [sbUpd_ne _ (by decide), h.2.2.1]
-        · rcases hr with rfl|rfl|rfl <;> rw [sbUpd_ne _ (by decide), h.2.2.2.1])
+        · rcases hr with rfl|rfl|rfl <;> rw [caUpdNe rfl, h.1]
+        · rcases hr with rfl|rfl|rfl <;> rw [caUpdNe rfl, h.2.1]
+        · rcases hr with rfl|rfl|rfl <;> rw [caUpdNe rfl, h.2.2.1]
+        · rcases hr with rfl|rfl|rfl <;> rw [caUpdNe rfl, h.2.2.2.1])
       (fun k rem s acc' hsum hkW hk hsd hsi => by
         obtain ⟨htbl', haux', hsbit', hsubix', hS⟩ := hk
         have mkIff : ∀ (s1 : SBState 16) (b : Bool),
@@ -3031,7 +3059,7 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
               (sbUpd s1 rAcc ((SATCertificate.encIffBody (encIsVar p x.length m T 0 k)
                 (encBoolLitWord b)).reverse ++ acc')) (2 * V + 40) := by
           intro s1 b hb' hw' hi' hs'
-          have h := emits_offsetVar (isVarCfg p false .idx) (by dsimp [isVarCfg]; decide) s1 hs'
+          have h := emits_offsetVar (isVarCfg p false .idx) (caLe rfl) s1 hs'
           have hval : offsetVal s1 (isVarCfg p false .idx) = sliceBase m F 0 + 2 * Q + W + k := by
             simp [offsetVal, isVarCfg, idxModeVal, hb', hw', hi', F, Q]
           rw [hval] at h
@@ -3042,82 +3070,66 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
           exact sb_weaken (emits_iff he (emits_boolLit b s1) acc') (by omega)
         by_cases hkT : k < T
         · have hpop : (sbUpd s rAcc acc') rTbl = true :: List.replicate (T - (k + 1)) true := by
-            rw [sbUpd_ne _ (by decide), htbl', show T - k = (T - (k + 1)) + 1 by omega, List.replicate_succ]
+            rw [caUpdNe rfl, htbl', show T - k = (T - (k + 1)) + 1 by omega, List.replicate_succ]
           let s' := sbUpd s rTbl (List.replicate (T - (k + 1)) true)
           have hdec : decide (T ≤ k ∧ k < T + x.length + m) = false := decide_eq_false (by omega)
           have hb := mkIff s' false
             (by
-              dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-              exact (hS rBase (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                (by decide)).trans env.hbase)
+              dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rBase rfl).trans env.hbase)
             (by
-              dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-              exact (hS rW (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                (by decide)).trans env.hw)
-            (by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsi])
+              dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rW rfl).trans env.hw)
+            (by dsimp only [s']; rw [caUpdNe rfl, hsi])
             (by
-              dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-              exact (hS rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                (by decide)).trans env.hscr)
+              dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rScr rfl).trans env.hscr)
           dsimp only [s'] at hb
-          rw [sbUpd_comm s (by decide : rTbl ≠ rAcc) _ acc'] at hb
+          rw [sbUpd_comm s (caFinNe rfl : rTbl ≠ rAcc) _ acc'] at hb
           rw [show encBoolLitWord false = encBoolLitWord (decide (T ≤ k ∧ k < T + x.length + m)) by
             rw [hdec]] at hb
           refine ⟨s', sb_weaken (sb_ifPop_true hpop hb) (by dsimp only [bdI]; omega),
-            by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsd],
-            by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsi],
+            by dsimp only [s']; rw [caUpdNe rfl, hsd],
+            by dsimp only [s']; rw [caUpdNe rfl, hsi],
             sbUpd_self _ _ _, ?_, ?_, ?_, hStatic_upd s rTbl _ hS (by simp)⟩
-          · dsimp only [s']; rw [sbUpd_ne _ (by decide), haux', show k - T = 0 by omega, show k + 1 - T = 0 by omega]
-          · dsimp only [s']; rw [sbUpd_ne _ (by decide), hsbit']
-          · dsimp only [s']; rw [sbUpd_ne _ (by decide), hsubix']
+          · dsimp only [s']; rw [caUpdNe rfl, haux', show k - T = 0 by omega, show k + 1 - T = 0 by omega]
+          · dsimp only [s']; rw [caUpdNe rfl, hsbit']
+          · dsimp only [s']; rw [caUpdNe rfl, hsubix']
         · have hpopT : (sbUpd s rAcc acc') rTbl = [] := by
-            rw [sbUpd_ne _ (by decide), htbl', show T - k = 0 by omega]; rfl
+            rw [caUpdNe rfl, htbl', show T - k = 0 by omega]; rfl
           by_cases hkM : k < T + x.length + m
           · have hpopA : (sbUpd s rAcc acc') rAux =
                 true :: List.replicate (x.length + m - (k + 1 - T)) true := by
-              rw [sbUpd_ne _ (by decide), haux',
+              rw [caUpdNe rfl, haux',
                 show x.length + m - (k - T) = (x.length + m - (k + 1 - T)) + 1 by omega,
                 List.replicate_succ]
             let s' := sbUpd s rAux (List.replicate (x.length + m - (k + 1 - T)) true)
             have hdec : decide (T ≤ k ∧ k < T + x.length + m) = true := decide_eq_true ⟨by omega, hkM⟩
             have hb := mkIff s' true
               (by
-                dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-                exact (hS rBase (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                  (by decide)).trans env.hbase)
+                dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rBase rfl).trans env.hbase)
               (by
-                dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-                exact (hS rW (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                  (by decide)).trans env.hw)
-              (by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsi])
+                dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rW rfl).trans env.hw)
+              (by dsimp only [s']; rw [caUpdNe rfl, hsi])
               (by
-                dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-                exact (hS rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                  (by decide)).trans env.hscr)
+                dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rScr rfl).trans env.hscr)
             dsimp only [s'] at hb
-            rw [sbUpd_comm s (by decide : rAux ≠ rAcc) _ acc'] at hb
+            rw [sbUpd_comm s (caFinNe rfl : rAux ≠ rAcc) _ acc'] at hb
             rw [show encBoolLitWord true = encBoolLitWord (decide (T ≤ k ∧ k < T + x.length + m)) by
               rw [hdec]] at hb
             refine ⟨s', sb_weaken (sb_ifPop_empty hpopT (sb_ifPop_true hpopA hb))
                 (by dsimp only [bdI]; omega),
-              by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsd],
-              by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsi],
+              by dsimp only [s']; rw [caUpdNe rfl, hsd],
+              by dsimp only [s']; rw [caUpdNe rfl, hsi],
               ?_, sbUpd_self _ _ _, ?_, ?_, hStatic_upd s rAux _ hS (by simp)⟩
-            · dsimp only [s']; rw [sbUpd_ne _ (by decide), htbl', show T - k = 0 by omega, show T - (k + 1) = 0 by
+            · dsimp only [s']; rw [caUpdNe rfl, htbl', show T - k = 0 by omega, show T - (k + 1) = 0 by
               omega]
-            · dsimp only [s']; rw [sbUpd_ne _ (by decide), hsbit']
-            · dsimp only [s']; rw [sbUpd_ne _ (by decide), hsubix']
+            · dsimp only [s']; rw [caUpdNe rfl, hsbit']
+            · dsimp only [s']; rw [caUpdNe rfl, hsubix']
           · have hpopA : (sbUpd s rAcc acc') rAux = [] := by
-              rw [sbUpd_ne _ (by decide), haux', show x.length + m - (k - T) = 0 by omega]; rfl
+              rw [caUpdNe rfl, haux', show x.length + m - (k - T) = 0 by omega]; rfl
             have hdec : decide (T ≤ k ∧ k < T + x.length + m) = false := decide_eq_false (by omega)
             have hb := mkIff s false
-              ((hS rBase (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                  (by decide)).trans env.hbase)
-              ((hS rW (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
-                env.hw)
+              ((caClean7 hS rBase rfl).trans env.hbase) ((caClean7 hS rW rfl).trans env.hw)
               hsi
-              ((hS rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
-                env.hscr)
+              ((caClean7 hS rScr rfl).trans env.hscr)
             rw [show encBoolLitWord false = encBoolLitWord (decide (T ≤ k ∧ k < T + x.length + m)) by
               rw [hdec]] at hb
             refine ⟨s, sb_weaken (sb_ifPop_empty hpopT (sb_ifPop_empty hpopA hb))
@@ -3156,27 +3168,23 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
       (30 * N + W * (4 * V + 90) + 120) := by
     intro acc
     let s0 := sbUpd st rAcc acc
-    have eCT := sb_copyWord (by decide : rT ≠ rTbl) (by decide : rT ≠ rScr)
-      (by decide : rTbl ≠ rScr) s0 (by dsimp only [s0]; rw [sbUpd_ne _ (by decide), env.hscr])
-    rw [show s0 rT = List.replicate T true by dsimp only [s0]; rw [sbUpd_ne _ (by decide), env.ht],
-      show s0 rTbl = [] by dsimp only [s0]; rw [sbUpd_ne _ (by decide), env.htbl],
+    have eCT := sb_copyWord (caFinNe rfl : rT ≠ rTbl) (caFinNe rfl : rT ≠ rScr)
+      (caFinNe rfl : rTbl ≠ rScr) s0 (by dsimp only [s0]; rw [caUpdNe rfl, env.hscr])
+    rw [show s0 rT = List.replicate T true by dsimp only [s0]; rw [caUpdNe rfl, env.ht],
+      show s0 rTbl = [] by dsimp only [s0]; rw [caUpdNe rfl, env.htbl],
       List.length_replicate, List.append_nil] at eCT
     let s1 := sbUpd s0 rTbl (List.replicate T true)
-    have eCX := sb_copyWord (by decide : rX ≠ rAux) (by decide : rX ≠ rScr)
-      (by decide : rAux ≠ rScr) s1
-      (by dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.hscr])
-    rw [show s1 rX = x by dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hx],
-      show s1 rAux = [] by dsimp only [s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.haux],
+    have eCX := sb_copyWord (caFinNe rfl : rX ≠ rAux) (caFinNe rfl : rX ≠ rScr) (caFinNe rfl : rAux ≠ rScr) s1
+      (by dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, env.hscr])
+    rw [show s1 rX = x by dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, hx],
+      show s1 rAux = [] by dsimp only [s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, env.haux],
       List.append_nil] at eCX
     let s2 := sbUpd s1 rAux x
-    have eCM := sb_copyWord (by decide : rM ≠ rSBit) (by decide : rM ≠ rScr)
-      (by decide : rSBit ≠ rScr) s2
-      (by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        env.hscr])
-    rw [show s2 rM = List.replicate m true by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide),
-      sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), env.hm],
-      show s2 rSBit = [] by dsimp only [s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        sbUpd_ne _ (by decide), env.hsbit],
+    have eCM := sb_copyWord (caFinNe rfl : rM ≠ rSBit) (caFinNe rfl : rM ≠ rScr) (caFinNe rfl : rSBit ≠ rScr) s2
+      (by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hscr])
+    rw [show s2 rM = List.replicate m true by dsimp only [s2, s1, s0]; rw [caUpdNe rfl,
+      caUpdNe rfl, caUpdNe rfl, env.hm],
+      show s2 rSBit = [] by dsimp only [s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hsbit],
       List.length_replicate, List.append_nil] at eCM
     let s3 := sbUpd s2 rSBit (List.replicate m true)
     let BInv : Nat → SBState 16 → Prop := fun k s =>
@@ -3190,39 +3198,35 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
       rw [sbUpd_ne _ h6, sbUpd_ne _ h5, sbUpd_ne _ h4, sbUpd_ne _ h3]
     have hBInv3 : BInv 0 s3 := by
       refine ⟨?_, ?_, ?_, ?_, hStatic_s3⟩
-      · dsimp only [s3, s2, s1]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_self]; simp
-      · dsimp only [s3, s2]; rw [sbUpd_ne _ (by decide), sbUpd_self]; simp
+      · dsimp only [s3, s2, s1]; rw [caUpdNe rfl, caUpdNe rfl, sbUpd_self]; simp
+      · dsimp only [s3, s2]; rw [caUpdNe rfl, sbUpd_self]; simp
       · dsimp only [s3]; rw [sbUpd_self]; simp
-      · dsimp only [s3, s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        sbUpd_ne _ (by decide), env.hsubix]; simp
+      · dsimp only [s3, s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hsubix]; simp
     have hs3_w : s3 rW = List.replicate W true :=
-      (hStatic_s3 rW (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans env.hw
+      (caClean7 hStatic_s3 rW rfl).trans env.hw
     have hs3_d : s3 rDown = [] := by
-      dsimp only [s3, s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        sbUpd_ne _ (by decide), env.hdown]
+      dsimp only [s3, s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hdown]
     have hs3_i : s3 rIdx = [] := by
-      dsimp only [s3, s2, s1, s0]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
-        sbUpd_ne _ (by decide), env.hidx]
+      dsimp only [s3, s2, s1, s0]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, caUpdNe rfl, env.hidx]
     have hs3_scr : s3 rScr = [] :=
-      (hStatic_s3 rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
-        env.hscr
+      (caClean7 hStatic_s3 rScr rfl).trans env.hscr
     let bdB := 4 * V + 70
     obtain ⟨sFin, eLoop, hBInvFin⟩ := emits_wrapAndFromRegInv (sbBInitBody p)
       (fun i => SATCertificate.encIffBody (encBVar p x.length m T 0 i) (encInitBitWord x m T i))
       bdB W BInv
       (fun k s r w hr h => by
         refine ⟨?_, ?_, ?_, ?_, hStatic_upd s r w h.2.2.2.2 (by rcases hr with rfl|rfl|rfl <;> simp)⟩
-        · rcases hr with rfl|rfl|rfl <;> rw [sbUpd_ne _ (by decide), h.1]
-        · rcases hr with rfl|rfl|rfl <;> rw [sbUpd_ne _ (by decide), h.2.1]
-        · rcases hr with rfl|rfl|rfl <;> rw [sbUpd_ne _ (by decide), h.2.2.1]
-        · rcases hr with rfl|rfl|rfl <;> rw [sbUpd_ne _ (by decide), h.2.2.2.1])
+        · rcases hr with rfl|rfl|rfl <;> rw [caUpdNe rfl, h.1]
+        · rcases hr with rfl|rfl|rfl <;> rw [caUpdNe rfl, h.2.1]
+        · rcases hr with rfl|rfl|rfl <;> rw [caUpdNe rfl, h.2.2.1]
+        · rcases hr with rfl|rfl|rfl <;> rw [caUpdNe rfl, h.2.2.2.1])
       (fun k rem s acc' hsum hkW hk hsd hsi => by
         obtain ⟨htbl', haux', hsbit', hsubix', hS⟩ := hk
         have mkB : ∀ (s1 : SBState 16), s1 rBase = List.replicate (sliceBase m F 0) true →
             s1 rW = List.replicate W true → s1 rIdx = List.replicate k true → s1 rScr = [] →
             Emits (sbEmitOffsetVar (bVarCfg p false .idx)) s1 (encBVar p x.length m T 0 k) V := by
           intro s1 hb' hw' hi' hs'
-          have h := emits_offsetVar (bVarCfg p false .idx) (by dsimp [bVarCfg]; decide) s1 hs'
+          have h := emits_offsetVar (bVarCfg p false .idx) (caLe rfl) s1 hs'
           have hval : offsetVal s1 (bVarCfg p false .idx) = sliceBase m F 0 + 2 * Q + 2 * W + k := by
             simp [offsetVal, bVarCfg, idxModeVal, hb', hw', hi', F, Q]
           rw [hval] at h
@@ -3231,64 +3235,52 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
           exact emits_weaken (by simpa [encBVar, hval, Nat.add_assoc, W] using h) (by dsimp only [V]; omega)
         by_cases hkT : k < T
         · have hpop : (sbUpd s rAcc acc') rTbl = true :: List.replicate (T - (k + 1)) true := by
-            rw [sbUpd_ne _ (by decide), htbl', show T - k = (T - (k + 1)) + 1 by omega, List.replicate_succ]
+            rw [caUpdNe rfl, htbl', show T - k = (T - (k + 1)) + 1 by omega, List.replicate_succ]
           let s' := sbUpd s rTbl (List.replicate (T - (k + 1)) true)
           have hb := emits_iff
             (mkB s' (by
-              dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-              exact (hS rBase (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                (by decide)).trans env.hbase)
+              dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rBase rfl).trans env.hbase)
               (by
-                dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-                exact (hS rW (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                  (by decide)).trans env.hw)
-              (by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsi])
+                dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rW rfl).trans env.hw)
+              (by dsimp only [s']; rw [caUpdNe rfl, hsi])
               (by
-                dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-                exact (hS rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                  (by decide)).trans env.hscr))
+                dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rScr rfl).trans env.hscr))
             (emits_const [false, false] s') acc'
           dsimp only [s'] at hb
-          rw [sbUpd_comm s (by decide : rTbl ≠ rAcc) _ acc'] at hb
+          rw [sbUpd_comm s (caFinNe rfl : rTbl ≠ rAcc) _ acc'] at hb
           have hbit : encInitBitWord x m T k = [false, false] := by simp [encInitBitWord, hkT]
           rw [show SATCertificate.encIffBody (encBVar p x.length m T 0 k) [false, false] =
               SATCertificate.encIffBody (encBVar p x.length m T 0 k) (encInitBitWord x m T k) by
                 rw [hbit]] at hb
           refine ⟨s', sb_weaken (sb_ifPop_true hpop hb)
               (by dsimp only [bdB]; simp only [List.length_cons, List.length_nil]; omega),
-            by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsd],
-            by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsi],
+            by dsimp only [s']; rw [caUpdNe rfl, hsd],
+            by dsimp only [s']; rw [caUpdNe rfl, hsi],
             sbUpd_self _ _ _,
-            by dsimp only [s']; rw [sbUpd_ne _ (by decide), haux', show k - T = 0 by omega, show k + 1 - T = 0 by
+            by dsimp only [s']; rw [caUpdNe rfl, haux', show k - T = 0 by omega, show k + 1 - T = 0 by
               omega],
-            by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsbit', show k - (T + x.length) = 0 by omega,
+            by dsimp only [s']; rw [caUpdNe rfl, hsbit', show k - (T + x.length) = 0 by omega,
               show k + 1 - (T + x.length) = 0 by omega],
-            by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsubix', show k - (T + x.length) = 0 by omega,
+            by dsimp only [s']; rw [caUpdNe rfl, hsubix', show k - (T + x.length) = 0 by omega,
               show k + 1 - (T + x.length) = 0 by omega],
             hStatic_upd s rTbl _ hS (by simp)⟩
         · have hpopT : (sbUpd s rAcc acc') rTbl = [] := by
-            rw [sbUpd_ne _ (by decide), htbl', show T - k = 0 by omega]; rfl
+            rw [caUpdNe rfl, htbl', show T - k = 0 by omega]; rfl
           by_cases hkX : k < T + x.length
           · have hdrop := word_drop_getD_cons x (k - T) (by omega)
             have hpopA : (sbUpd s rAcc acc') rAux = x[k - T]?.getD false :: x.drop (k + 1 - T) := by
-              rw [sbUpd_ne _ (by decide), haux', hdrop, show k - T + 1 = k + 1 - T by omega]
+              rw [caUpdNe rfl, haux', hdrop, show k - T + 1 = k + 1 - T by omega]
             let s' := sbUpd s rAux (x.drop (k + 1 - T))
             have hbit : encInitBitWord x m T k = encBoolLitWord (x[k - T]?.getD false) := by
               simp [encInitBitWord, hkT, hkX]
             have hBV := mkB s'
               (by
-                dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-                exact (hS rBase (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                  (by decide)).trans env.hbase)
+                dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rBase rfl).trans env.hbase)
               (by
-                dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-                exact (hS rW (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                  (by decide)).trans env.hw)
-              (by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsi])
+                dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rW rfl).trans env.hw)
+              (by dsimp only [s']; rw [caUpdNe rfl, hsi])
               (by
-                dsimp only [s']; rw [sbUpd_ne _ (by decide)]
-                exact (hS rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                  (by decide)).trans env.hscr)
+                dsimp only [s']; rw [caUpdNe rfl]; exact (caClean7 hS rScr rfl).trans env.hscr)
             have hstep' : SB (sbIfPop rAux (sbIfPop rSBit (sbEmitIff (sbEmitOffsetVar (bVarCfg p false .idx))
                 (sbEmitConst [false, false]))
                 (sbSeq1 (sbEmitIff (sbEmitOffsetVar (bVarCfg p false .idx)) (sbEmitOffsetVar witVarCfg)) (.push
@@ -3304,31 +3296,31 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
               cases hbval : x[k - T]?.getD false
               · have hb := emits_iff hBV (emits_boolLit false s') acc'
                 dsimp only [s'] at hb
-                rw [sbUpd_comm s (by decide : rAux ≠ rAcc) _ acc'] at hb
+                rw [sbUpd_comm s (caFinNe rfl : rAux ≠ rAcc) _ acc'] at hb
                 rw [hbval] at hpopA
                 exact sb_weaken (sb_ifPop_false hpopA (by simpa [hbit, hbval] using hb)) (by omega)
               · have hb := emits_iff hBV (emits_boolLit true s') acc'
                 dsimp only [s'] at hb
-                rw [sbUpd_comm s (by decide : rAux ≠ rAcc) _ acc'] at hb
+                rw [sbUpd_comm s (caFinNe rfl : rAux ≠ rAcc) _ acc'] at hb
                 rw [hbval] at hpopA
                 exact sb_weaken (sb_ifPop_true hpopA (by simpa [hbit, hbval] using hb)) (by omega)
             refine ⟨s', sb_weaken (sb_ifPop_empty hpopT hstep') (by dsimp only [bdB]; omega),
-              by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsd],
-              by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsi],
-              by dsimp only [s']; rw [sbUpd_ne _ (by decide), htbl', show T - k = 0 by omega,
+              by dsimp only [s']; rw [caUpdNe rfl, hsd],
+              by dsimp only [s']; rw [caUpdNe rfl, hsi],
+              by dsimp only [s']; rw [caUpdNe rfl, htbl', show T - k = 0 by omega,
                 show T - (k + 1) = 0 by omega],
               sbUpd_self _ _ _,
-              by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsbit', show k - (T + x.length) = 0 by omega,
+              by dsimp only [s']; rw [caUpdNe rfl, hsbit', show k - (T + x.length) = 0 by omega,
                 show k + 1 - (T + x.length) = 0 by omega],
-              by dsimp only [s']; rw [sbUpd_ne _ (by decide), hsubix', show k - (T + x.length) = 0 by omega,
+              by dsimp only [s']; rw [caUpdNe rfl, hsubix', show k - (T + x.length) = 0 by omega,
                 show k + 1 - (T + x.length) = 0 by omega],
               hStatic_upd s rAux _ hS (by simp)⟩
           · have hpopA : (sbUpd s rAcc acc') rAux = [] := by
-              rw [sbUpd_ne _ (by decide), haux', List.drop_eq_nil_of_le (by omega)]
+              rw [caUpdNe rfl, haux', List.drop_eq_nil_of_le (by omega)]
             by_cases hkM : k < T + x.length + m
             · have hpopS : (sbUpd s rAcc acc') rSBit =
                   true :: List.replicate (m - (k + 1 - (T + x.length))) true := by
-                rw [sbUpd_ne _ (by decide), hsbit',
+                rw [caUpdNe rfl, hsbit',
                   show m - (k - (T + x.length)) = (m - (k + 1 - (T + x.length))) + 1 by omega,
                   List.replicate_succ]
               let s1' := sbUpd s rSBit (List.replicate (m - (k + 1 - (T + x.length))) true)
@@ -3336,13 +3328,11 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
               have hmin_k : min (k - (T + x.length)) m = k - (T + x.length) := Nat.min_eq_left (by omega)
               have hmin_k1 : min (k + 1 - (T + x.length)) m = k + 1 - (T + x.length) := Nat.min_eq_left (by omega)
               have hs1'_sub : s1' rSubIx = List.replicate (k - (T + x.length)) true := by
-                dsimp only [s1']; rw [sbUpd_ne _ (by decide : rSubIx ≠ rSBit), hsubix', hmin_k]
+                dsimp only [s1']; rw [caUpdNe rfl, hsubix', hmin_k]
               have hwit : Emits (sbEmitOffsetVar witVarCfg) s1' (encVarIdxWord (k - (T + x.length))) V := by
-                have h := emits_offsetVar witVarCfg (by dsimp [witVarCfg]; decide) s1'
+                have h := emits_offsetVar witVarCfg (caLe rfl) s1'
                   (by
-                    dsimp only [s1']; rw [sbUpd_ne _ (by decide)]
-                    exact (hS rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                      (by decide)).trans env.hscr)
+                    dsimp only [s1']; rw [caUpdNe rfl]; exact (caClean7 hS rScr rfl).trans env.hscr)
                 have hval : offsetVal s1' witVarCfg = k - (T + x.length) := by
                   simp [offsetVal, witVarCfg, idxModeVal, hs1'_sub]
                 rw [hval] at h
@@ -3351,18 +3341,12 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
                 exact emits_weaken (by simpa [encVarIdxWord, hval] using h) (by dsimp only [V]; omega)
               have hBV := mkB s1'
                 (by
-                  dsimp only [s1']; rw [sbUpd_ne _ (by decide)]
-                  exact (hS rBase (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                    (by decide)).trans env.hbase)
+                  dsimp only [s1']; rw [caUpdNe rfl]; exact (caClean7 hS rBase rfl).trans env.hbase)
                 (by
-                  dsimp only [s1']; rw [sbUpd_ne _ (by decide)]
-                  exact (hS rW (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                    (by decide)).trans env.hw)
-                (by dsimp only [s1']; rw [sbUpd_ne _ (by decide), hsi])
+                  dsimp only [s1']; rw [caUpdNe rfl]; exact (caClean7 hS rW rfl).trans env.hw)
+                (by dsimp only [s1']; rw [caUpdNe rfl, hsi])
                 (by
-                  dsimp only [s1']; rw [sbUpd_ne _ (by decide)]
-                  exact (hS rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                    (by decide)).trans env.hscr)
+                  dsimp only [s1']; rw [caUpdNe rfl]; exact (caClean7 hS rScr rfl).trans env.hscr)
               have hbit : encInitBitWord x m T k = encVarIdxWord (k - (T + x.length)) := by
                 simp [encInitBitWord, hkT, hkX, hkM]
               have eIff := emits_iff hBV hwit acc'
@@ -3381,35 +3365,31 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
                 funext r; dsimp only [s', sbUpd]
                 by_cases hr : r = rSubIx
                 · subst hr
-                  simp only [ite_true, (by decide : rSubIx ≠ rAcc), ite_false, hs1'_sub, hmin_k1]
+                  simp only [ite_true, (caFinNe rfl : rSubIx ≠ rAcc), ite_false, hs1'_sub, hmin_k1]
                   rw [show k + 1 - (T + x.length) = (k - (T + x.length)) + 1 by omega, List.replicate_succ]
                 · by_cases ha : r = rAcc; · subst ha; simp [hr]
                   simp [hr, ha]
               rw [hep_eq] at ep
               dsimp only [s1'] at eIff
-              rw [sbUpd_comm s (by decide : rSBit ≠ rAcc) _ acc'] at eIff
+              rw [sbUpd_comm s (caFinNe rfl : rSBit ≠ rAcc) _ acc'] at eIff
               refine ⟨s', sb_weaken (sb_ifPop_empty hpopT (sb_ifPop_empty hpopA (sb_ifPop_true hpopS
                 (sb_seq1 eIff ep)))) (by dsimp only [bdB]; omega),
-                by dsimp only [s', s1']; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hsd],
-                by dsimp only [s', s1']; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), hsi],
-                by dsimp only [s', s1']; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), htbl',
+                by dsimp only [s', s1']; rw [caUpdNe rfl, caUpdNe rfl, hsd],
+                by dsimp only [s', s1']; rw [caUpdNe rfl, caUpdNe rfl, hsi],
+                by dsimp only [s', s1']; rw [caUpdNe rfl, caUpdNe rfl, htbl',
                   show T - k = 0 by omega, show T - (k + 1) = 0 by omega],
-                by dsimp only [s', s1']; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), haux',
+                by dsimp only [s', s1']; rw [caUpdNe rfl, caUpdNe rfl, haux',
                   List.drop_eq_nil_of_le (by omega), List.drop_eq_nil_of_le (by omega)],
-                by dsimp only [s', s1']; rw [sbUpd_ne _ (by decide), sbUpd_self],
+                by dsimp only [s', s1']; rw [caUpdNe rfl, sbUpd_self],
                 sbUpd_self _ _ _,
                 hStatic_upd s1' rSubIx _ (hStatic_upd s rSBit _ hS (by simp)) (by simp)⟩
             · have hpopS : (sbUpd s rAcc acc') rSBit = [] := by
-                rw [sbUpd_ne _ (by decide), hsbit', show m - (k - (T + x.length)) = 0 by omega]; rfl
+                rw [caUpdNe rfl, hsbit', show m - (k - (T + x.length)) = 0 by omega]; rfl
               have hbit : encInitBitWord x m T k = [false, false] := by simp [encInitBitWord, hkT, hkX, hkM]
               have hBV := mkB s
-                ((hS rBase (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                    (by decide)).trans env.hbase)
-                ((hS rW (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans
-                  env.hw)
+                ((caClean7 hS rBase rfl).trans env.hbase) ((caClean7 hS rW rfl).trans env.hw)
                 hsi
-                ((hS rScr (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) 
-                    (by decide)).trans env.hscr)
+                ((caClean7 hS rScr rfl).trans env.hscr)
               have hb := emits_iff hBV (emits_const [false, false] s) acc'
               rw [show SATCertificate.encIffBody (encBVar p x.length m T 0 k) [false, false] =
                   SATCertificate.encIffBody (encBVar p x.length m T 0 k) (encInitBitWord x m T k) by
@@ -3435,12 +3415,12 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
     let sFinPre := sbUpd (sbUpd (sbUpd sFin rDown []) rIdx []) rAcc (wB.reverse ++ acc)
     have eClrS := sb_clear rSubIx sFinPre
     have hsf_ix : (sFinPre rSubIx).length = m := by
-      dsimp only [sFinPre]; rw [sbUpd_ne _ (by decide), sbUpd_ne _ (by decide), sbUpd_ne _ (by decide),
+      dsimp only [sFinPre]; rw [caUpdNe rfl, caUpdNe rfl, caUpdNe rfl,
         hsiF, hSiM, List.length_replicate]
     rw [hsf_ix] at eClrS
     have heq_fin : sbUpd sFinPre rSubIx [] = sbUpd st rAcc (wB.reverse ++ acc) := by
       funext r; dsimp only [sFinPre, sbUpd]
-      by_cases hsu : r = rSubIx; · subst hsu; simp [(by decide : rSubIx ≠ rAcc), env.hsubix]
+      by_cases hsu : r = rSubIx; · subst hsu; simp [(caFinNe rfl : rSubIx ≠ rAcc), env.hsubix]
       by_cases ha : r = rAcc; · subst ha; simp [hsu]
       by_cases hi : r = rIdx; · subst hi; simp [hsu, ha, env.hidx]
       by_cases hd : r = rDown; · subst hd; simp [hsu, ha, hi, env.hdown]
@@ -3455,18 +3435,32 @@ theorem emits_initSlice (p : Program) (x : Word) (m T : Nat)
     exact sb_weaken (sb_seq1 eCT (sb_seq1 eCX (sb_seq1 eCM (sb_seq1 eLoop eClrS))))
       (by omega)
   have hall := emits_conj (emits_conj eqInit ehInit) (emits_conj eisInit ebInit)
-  have h1 : Q * (2 * V + 46) ≤ 16 * Q * N ^ 2 + 166 * Q := by
-    dsimp only [V]; nlinarith [hN_sq]
+  have h1 : Q * (2 * V + 46) ≤ 16 * (Q * N ^ 2) + 166 * Q := by
+    have hb : Q * (2 * V + 46) = 16 * (Q * N) + 166 * Q := by
+      dsimp only [V]
+      rw [Nat.mul_add 2, ← Nat.mul_assoc 2, Nat.add_assoc, show 2 * 8 = 16 from rfl,
+        show 2 * 60 + 46 = 166 from rfl, caLin, Nat.mul_comm Q 166]
+    linarith only [Nat.mul_le_mul_left 16 (Nat.mul_le_mul_left Q hN_sq), hb]
   have h2 : W * (2 * V + 40 * N + 96) ≤ 56 * N ^ 2 + 216 * N := by
-    dsimp only [V]; nlinarith [hW_le_N, hN_sq]
+    have hb : N * (2 * V + 40 * N + 96) = 56 * N ^ 2 + 216 * N := by
+      dsimp only [V]; rw [show 2 * (8 * N + 60) + 40 * N + 96 = 56 * N + 216 by omega, caLinSq]
+    linarith only [Nat.mul_le_mul_right (2 * V + 40 * N + 96) hW_le_N, hb]
   have h3 : W * (2 * V + 60) ≤ 16 * N ^ 2 + 180 * N := by
-    dsimp only [V]; nlinarith [hW_le_N, hN_sq]
+    have hb : N * (2 * V + 60) = 16 * N ^ 2 + 180 * N := by
+      dsimp only [V]; rw [show 2 * (8 * N + 60) + 60 = 16 * N + 180 by omega, caLinSq]
+    linarith only [Nat.mul_le_mul_right (2 * V + 60) hW_le_N, hb]
   have h4 : W * (4 * V + 90) ≤ 32 * N ^ 2 + 330 * N := by
-    dsimp only [V]; nlinarith [hW_le_N, hN_sq]
+    have hb : N * (4 * V + 90) = 32 * N ^ 2 + 330 * N := by
+      dsimp only [V]; rw [show 4 * (8 * N + 60) + 90 = 32 * N + 330 by omega, caLinSq]
+    linarith only [Nat.mul_le_mul_right (4 * V + 90) hW_le_N, hb]
+  have hqn := caAddMul 1200 6000 Q (N ^ 2)
+  have hqnn : Q ≤ Q * N ^ 2 := by simpa using Nat.mul_le_mul_left Q (le_trans hNpos hN_sq)
+  have hq16 : 16 * (Q * N ^ 2) ≤ 1200 * (Q * N ^ 2) := Nat.mul_le_mul_right _ (by omega)
+  have hn104 : 104 * N ^ 2 ≤ 6000 * N ^ 2 := Nat.mul_le_mul_right _ (by omega)
   simpa [sbEmitInitSlice, encInitSliceWord] using
     emits_weaken hall (by
-      dsimp only [bmStepSliceBound, N, Q, V] at h1 h2 h3 h4 hQ_le_N hW_le_N hN_sq hNpos ⊢
-      nlinarith)
+      dsimp only [bmStepSliceBound, N, Q, V] at h1 h2 h3 h4 hqn hqnn hq16 hn104 ⊢
+      linarith only [h1, h2, h3, h4, hQ_le_N, hW_le_N, hN_sq, hNpos, hqn, hqnn, hq16, hn104])
 
 
 end PNP.ClockedAlternationCookLevinCompiler

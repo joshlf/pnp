@@ -13,7 +13,6 @@ separation (`vi0_sigmaB1_witnessing_in_ac0`, `vi0_cannot_prove_parity`, `vi0_str
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -67,6 +66,65 @@ private theorem firstIdx0_spec_loc (bound : Nat) (P : Nat → Bool)
       rw [hPm] at hn; exact absurd rfl hn
   | some k =>
       exact ⟨List.mem_range.mp (List.mem_of_find?_eq_some hf), List.find?_some hf, trivial⟩
+
+private theorem maxR {a b c : Nat} (h : a ≤ c) : a ≤ max b c :=
+  Nat.le_trans h (Nat.le_max_right _ _)
+
+private theorem inSlots_maxNumVar_lt {Γ Δ : List SOFormula} {z : Nat}
+    (hΓ : ∀ γ ∈ Γ, γ.maxNumVar < z) (hΔ : ∀ δ ∈ Δ, δ.maxNumVar < z) :
+    ∀ p ∈ inSlots Γ Δ, p.2.maxNumVar < z := by
+  intro p hpIn
+  simp only [inSlots, List.mem_append, List.mem_filterMap] at hpIn
+  rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
+  · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq; exact hΓ γ hγ
+  · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq; exact hΔ δ hδ
+
+private theorem outSlots_maxNumVar_lt {Γ Δ : List SOFormula} {z : Nat}
+    (hΓ : ∀ γ ∈ Γ, γ.maxNumVar < z) (hΔ : ∀ δ ∈ Δ, δ.maxNumVar < z) :
+    ∀ p ∈ outSlots Γ Δ, p.2.maxNumVar < z := by
+  intro p hpOut
+  simp only [outSlots, List.mem_append, List.mem_filterMap] at hpOut
+  rcases hpOut with ⟨δ, hδ, heq⟩ | ⟨γ, hγ, heq⟩
+  · dsimp only [outRightSlot] at heq; split_ifs at heq; cases heq; exact hΔ δ hδ
+  · dsimp only [outLeftSlot] at heq; split_ifs at heq; cases heq; exact hΓ γ hγ
+
+private theorem inSlots_hasFreeStrVar_false {Γ Δ : List SOFormula} {Z : Nat}
+    (hΓ : ∀ γ ∈ Γ, γ.hasFreeStrVar Z = false) (hΔ : ∀ δ ∈ Δ, δ.hasFreeStrVar Z = false) :
+    ∀ p ∈ inSlots Γ Δ, p.2.hasFreeStrVar Z = false := by
+  intro p hpIn
+  simp only [inSlots, List.mem_append, List.mem_filterMap] at hpIn
+  rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
+  · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq; exact hΓ γ hγ
+  · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq; exact hΔ δ hδ
+
+private theorem outSlots_hasFreeStrVar_false {Γ Δ : List SOFormula} {Z : Nat}
+    (hΓ : ∀ γ ∈ Γ, γ.hasFreeStrVar Z = false) (hΔ : ∀ δ ∈ Δ, δ.hasFreeStrVar Z = false) :
+    ∀ p ∈ outSlots Γ Δ, p.2.hasFreeStrVar Z = false := by
+  intro p hpOut
+  simp only [outSlots, List.mem_append, List.mem_filterMap] at hpOut
+  rcases hpOut with ⟨δ, hδ, heq⟩ | ⟨γ, hγ, heq⟩
+  · dsimp only [outRightSlot] at heq; split_ifs at heq; cases heq; exact hΔ δ hδ
+  · dsimp only [outLeftSlot] at heq; split_ifs at heq; cases heq; exact hΓ γ hγ
+
+private theorem satSO_update3_subst {x z z' m oldz : Nat} {φ : SOFormula} {ρ : Nat → Nat} {σ : Nat → Word}
+    (hxz : φ.maxNumVar < z) (hzz' : z < z') :
+    satSO (updateEnv (updateEnv (updateEnv ρ z' oldz) z m) x m) σ φ ↔
+      satSO (updateEnv ρ x m) σ φ := by
+  by_cases hxz' : x = z'
+  · have heq : updateEnv (updateEnv (updateEnv ρ z' oldz) z m) x m =
+        updateEnv (updateEnv ρ x m) z m := by
+      funext u; dsimp only [updateEnv]; split_ifs <;> first | rfl | (exfalso; omega)
+    rw [heq, satSO_updateNum_fresh z m _ σ φ hxz]
+  · by_cases hxz_eq : x = z
+    · have heq : updateEnv (updateEnv (updateEnv ρ z' oldz) z m) x m =
+          updateEnv (updateEnv ρ x m) z' oldz := by
+        funext u; dsimp only [updateEnv]; split_ifs <;> first | rfl | (exfalso; omega)
+      rw [heq, satSO_updateNum_fresh z' oldz _ σ φ (Nat.lt_trans hxz hzz')]
+    · have heq : updateEnv (updateEnv (updateEnv ρ z' oldz) z m) x m =
+          updateEnv (updateEnv (updateEnv ρ x m) z' oldz) z m := by
+        funext u; dsimp only [updateEnv]; split_ifs <;> first | rfl | (exfalso; omega)
+      rw [heq, satSO_updateNum_fresh z m _ σ φ hxz,
+        satSO_updateNum_fresh z' oldz _ σ φ (Nat.lt_trans hxz hzz')]
 
 private theorem zip_map_exists {α β : Type _} (f : β → β) :
     ∀ {xs : List α} {ys : List β} {p : α × β},
@@ -574,6 +632,21 @@ theorem existsCheckH0_bQuant_nonStrict_tail_or_all {ρ : Nat → Nat} {σ : Nat 
     ∀ m < b.eval ρ σ,
       ¬ ExistsCheckH0 (updateEnv (updateEnv ρ z' (ρ z)) z m) σ outTs wsRest := by
   intro wsWrapped cond
+  have hz'z'' : z' < z'' := Nat.lt_of_le_of_lt (Nat.le_max_left _ _) hz''
+  have hzz'' : z < z'' := Nat.lt_trans hzz' hz'z''
+  have hc_z'' : maxCheckH0Num outTs wsRest < z'' :=
+    Nat.lt_of_le_of_lt (maxR (Nat.le_max_right _ _)) hz''
+  have hcongr_fn : ∀ (pol : Bool) (ψ : SOFormula) (w₀ : HVal0) (m : Nat),
+      (checkH0 pol ψ w₀).maxVar < z'' → ∀ y, y ≤ (checkH0 pol ψ w₀).maxVar →
+        updateEnv (updateEnv (updateEnv ρ z'' m) z' ((updateEnv ρ z'' m) z)) z ((updateEnv ρ z'' m) z'') y =
+          updateEnv (updateEnv ρ z' (ρ z)) z m y := by
+    intro pol ψ w₀ m hm_le y hy
+    have hyz'' : y ≠ z'' := Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hm_le)
+    by_cases hyz : y = z
+    · subst hyz; simp [updateEnv]
+    · by_cases hyz' : y = z'
+      · subst hyz'; simp [updateEnv, hyz, Nat.ne_of_lt hzz'']
+      · simp [updateEnv, hyz, hyz', hyz'']
   have hcond_iff : ∀ m : Nat,
       evalSymBool0 (updateEnv ρ z'' m) σ cond = true ↔
         ExistsCheckH0 (updateEnv (updateEnv ρ z' (ρ z)) z m) σ outTs wsRest := by
@@ -589,21 +662,11 @@ theorem existsCheckH0_bQuant_nonStrict_tail_or_all {ρ : Nat → Nat} {σ : Nat 
       have hpz' : soHasFreeNumVar z' p.2 = false :=
         soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans (hz_out p hp_mem) hzz')
       rw [checkH0_wrapSaveNumBind p.1 p.2 z z' z'' w₀ (updateEnv ρ z'' m) σ hpz hpz'
-        (Nat.ne_of_lt hzz') (Nat.ne_of_gt (by omega))] at hchk
+        (Nat.ne_of_lt hzz') (Nat.ne_of_gt hz'z'')] at hchk
       have hm_le : (checkH0 p.1 p.2 w₀).maxVar < z'' :=
-        Nat.lt_of_le_of_lt (checkH0_maxVar_le_maxCheckH0Num hw₀) (by omega)
-      have hcongr := evalSymBool0_congr_envs (checkH0 p.1 p.2 w₀)
-        (updateEnv (updateEnv (updateEnv ρ z'' m) z' ((updateEnv ρ z'' m) z)) z ((updateEnv ρ z'' m) z''))
-        (updateEnv (updateEnv ρ z' (ρ z)) z m) σ σ
-        (fun y hy => by
-          have hyz'' : y ≠ z'' := Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hm_le)
-          by_cases hyz : y = z
-          · subst hyz; simp [updateEnv]
-          · by_cases hyz' : y = z'
-            · subst hyz'; simp [updateEnv, hyz, Nat.ne_of_lt (by omega : z < z'')]
-            · simp [updateEnv, hyz, hyz', hyz''])
-        (fun _ _ => rfl)
-      rw [hcongr] at hchk
+        Nat.lt_of_le_of_lt (checkH0_maxVar_le_maxCheckH0Num hw₀) hc_z''
+      rw [evalSymBool0_congr_envs (checkH0 p.1 p.2 w₀) _ _ σ σ
+        (hcongr_fn p.1 p.2 w₀ m hm_le) (fun _ _ => rfl)] at hchk
       exact ⟨(p, w₀), hw₀, hchk⟩
     · rintro ⟨⟨p, w₀⟩, hw₀, hchk⟩
       have hp_mem : p ∈ outTs := (List.of_mem_zip hw₀).1
@@ -614,21 +677,11 @@ theorem existsCheckH0_bQuant_nonStrict_tail_or_all {ρ : Nat → Nat} {σ : Nat 
         mem_zip_map (wrapSaveNumBind z z' z'') hlen hw₀
       refine ⟨(p, wrapSaveNumBind z z' z'' w₀), hmem, ?_⟩
       rw [checkH0_wrapSaveNumBind p.1 p.2 z z' z'' w₀ (updateEnv ρ z'' m) σ hpz hpz'
-        (Nat.ne_of_lt hzz') (Nat.ne_of_gt (by omega))]
+        (Nat.ne_of_lt hzz') (Nat.ne_of_gt hz'z'')]
       have hm_le : (checkH0 p.1 p.2 w₀).maxVar < z'' :=
-        Nat.lt_of_le_of_lt (checkH0_maxVar_le_maxCheckH0Num hw₀) (by omega)
-      have hcongr := evalSymBool0_congr_envs (checkH0 p.1 p.2 w₀)
-        (updateEnv (updateEnv (updateEnv ρ z'' m) z' ((updateEnv ρ z'' m) z)) z ((updateEnv ρ z'' m) z''))
-        (updateEnv (updateEnv ρ z' (ρ z)) z m) σ σ
-        (fun y hy => by
-          have hyz'' : y ≠ z'' := Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hm_le)
-          by_cases hyz : y = z
-          · subst hyz; simp [updateEnv]
-          · by_cases hyz' : y = z'
-            · subst hyz'; simp [updateEnv, hyz, Nat.ne_of_lt (by omega : z < z'')]
-            · simp [updateEnv, hyz, hyz', hyz''])
-        (fun _ _ => rfl)
-      rw [hcongr]
+        Nat.lt_of_le_of_lt (checkH0_maxVar_le_maxCheckH0Num hw₀) hc_z''
+      rw [evalSymBool0_congr_envs (checkH0 p.1 p.2 w₀) _ _ σ σ
+        (hcongr_fn p.1 p.2 w₀ m hm_le) (fun _ _ => rfl)]
       exact hchk
   by_cases hex : ∃ m < b.eval ρ σ,
       ExistsCheckH0 (updateEnv (updateEnv ρ z' (ρ z)) z m) σ outTs wsRest
@@ -657,26 +710,16 @@ theorem existsCheckH0_bQuant_nonStrict_tail_or_all {ρ : Nat → Nat} {σ : Nat 
       have hpz' : soHasFreeNumVar z' p.2 = false :=
         soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans hp_lt_z hzz')
       have hpz'' : soHasFreeNumVar z'' p.2 = false :=
-        soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans hp_lt_z (by omega))
+        soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans hp_lt_z hzz'')
       rw [checkH0.eq_def]
       simp only [hnsf, hpz'', Bool.false_eq_true, ↓reduceIte, evalSymBool0]
       change evalSymBool0 (updateEnv ρ z'' k) σ (checkH0 p.1 p.2 (wrapSaveNumBind z z' z'' w₀)) = true
       rw [checkH0_wrapSaveNumBind p.1 p.2 z z' z'' w₀ (updateEnv ρ z'' k) σ hpz hpz'
-        (Nat.ne_of_lt hzz') (Nat.ne_of_gt (by omega))]
+        (Nat.ne_of_lt hzz') (Nat.ne_of_gt hz'z'')]
       have hm_le : (checkH0 p.1 p.2 w₀).maxVar < z'' :=
-        Nat.lt_of_le_of_lt (checkH0_maxVar_le_maxCheckH0Num hw₀) (by omega)
-      have hcongr := evalSymBool0_congr_envs (checkH0 p.1 p.2 w₀)
-        (updateEnv (updateEnv (updateEnv ρ z'' k) z' ((updateEnv ρ z'' k) z)) z ((updateEnv ρ z'' k) z''))
-        (updateEnv (updateEnv ρ z' (ρ z)) z k) σ σ
-        (fun y hy => by
-          have hyz'' : y ≠ z'' := Nat.ne_of_lt (Nat.lt_of_le_of_lt hy hm_le)
-          by_cases hyz : y = z
-          · subst hyz; simp [updateEnv]
-          · by_cases hyz' : y = z'
-            · subst hyz'; simp [updateEnv, hyz, Nat.ne_of_lt (by omega : z < z'')]
-            · simp [updateEnv, hyz, hyz', hyz''])
-        (fun _ _ => rfl)
-      rw [hcongr]
+        Nat.lt_of_le_of_lt (checkH0_maxVar_le_maxCheckH0Num hw₀) hc_z''
+      rw [evalSymBool0_congr_envs (checkH0 p.1 p.2 w₀) _ _ σ σ
+        (hcongr_fn p.1 p.2 w₀ k hm_le) (fun _ _ => rfl)]
       exact hchk
   · right
     intro m hm hexm
@@ -712,6 +755,51 @@ theorem vi0_extract_sound_comp {L : List (Nat × NumTerm)} {Γ Δ : List SOFormu
     dsimp only [F]
     rw [decide_eq_true hk, Bool.true_and]
   rw [hlu, satSigmaB0_updateStr_unused Y (F.eval ρ σ) σ ψ (updateEnv ρ x k) hYψ, beq_self_eq_true]
+
+private theorem vi0_num_elim_setup (pol : Bool) {L : List (Nat × NumTerm)} {Γ Δ : List SOFormula}
+    {x z : Nat} {b : NumTerm} {φ : SOFormula}
+    (hfresh : (∀ p ∈ L, p.2.maxVar < z) ∧ b.maxVar < z ∧ φ.maxNumVar < z ∧
+      (∀ γ ∈ Γ, γ.maxNumVar < z) ∧ (∀ δ ∈ Δ, δ.maxNumVar < z))
+    {h' : HVal0} {hsSide : List HVal0} {ρ' : Nat → Nat} {σ' : Nat → Word}
+    (hL' : satSOLenCtx ρ' σ' L) (hSide' : AllCheckH0 ρ' σ' (inSlots Γ Δ) hsSide)
+    (hchk2 : let r := (elimNum0 h').2; let v := max x (max φ.maxNumVar r.maxVar) + 1
+      evalSymBool0 (updateEnv ρ' v (evalSymNum0 ρ' σ' (elimNum0 h').1)) σ'
+        (checkH0 pol (φ.substNum x (.var v)) r) = true) :
+    let n := (elimNum0 h').1
+    let r := (elimNum0 h').2
+    let v := max x (max φ.maxNumVar r.maxVar) + 1
+    let z' := max z (max v (max h'.maxVar (max (maxListHVar hsSide) (maxCheckH0Num (inSlots Γ Δ) hsSide)))) + 1
+    z < z' ∧ n.maxVar < z' ∧
+      satSOLenCtx (updateEnv (updateEnv ρ' z' (ρ' z)) z (evalSymNum0 ρ' σ' n)) σ' L ∧
+      AllCheckH0 (updateEnv (updateEnv ρ' z' (ρ' z)) z (evalSymNum0 ρ' σ' n)) σ' (inSlots Γ Δ)
+        (((inSlots Γ Δ).zip hsSide).map fun p => adaptInputNumSave p.1.2 z z' p.2) ∧
+      evalSymBool0 (updateEnv (updateEnv ρ' z' (ρ' z)) z (evalSymNum0 ρ' σ' n)) σ'
+        (checkH0 pol (φ.substNum x (.var z)) (adaptSubstNumVarSave x v z z' φ r)) = true := by
+  set n := (elimNum0 h').1
+  set r := (elimNum0 h').2
+  set v := max x (max φ.maxNumVar r.maxVar) + 1
+  set z' := max z (max v (max h'.maxVar (max (maxListHVar hsSide) (maxCheckH0Num (inSlots Γ Δ) hsSide)))) + 1
+  have hzz' : z < z' := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have hvz' : v < z' := Nat.lt_succ_of_le (maxR (Nat.le_max_left _ _))
+  have hhz' : h'.maxVar < z' := Nat.lt_succ_of_le (maxR (maxR (Nat.le_max_left _ _)))
+  have hhs' : maxListHVar hsSide < z' := Nat.lt_succ_of_le (maxR (maxR (maxR (Nat.le_max_left _ _))))
+  have hnz' : n.maxVar < z' := Nat.lt_of_le_of_lt (elimNum0_maxVar_le h').1 hhz'
+  have hrz' : r.maxVar < z' := Nat.lt_of_le_of_lt (elimNum0_maxVar_le h').2 hhz'
+  have hφv : φ.maxNumVar < v := Nat.lt_succ_of_le (maxR (Nat.le_max_left _ _))
+  let ρ₂ := updateEnv (updateEnv ρ' z' (ρ' z)) z (evalSymNum0 ρ' σ' n)
+  have hL₂ : satSOLenCtx ρ₂ σ' L :=
+    satSOLenCtx_updateNum_fresh' (satSOLenCtx_updateNum_fresh' hL' (fun p hpL =>
+      Nat.lt_trans (hfresh.1 p hpL) hzz')) hfresh.1
+  have hz_in := inSlots_maxNumVar_lt hfresh.2.2.2.1 hfresh.2.2.2.2
+  have hSide_adapt : AllCheckH0 ρ₂ σ' (inSlots Γ Δ)
+      (((inSlots Γ Δ).zip hsSide).map fun p => adaptInputNumSave p.1.2 z z' p.2) :=
+    allCheckH0_adaptInputNumSave hSide'
+      (fun p hp => soHasFreeNumVar_of_maxNumVar_lt (hz_in p hp))
+      (fun p hp => soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans (hz_in p hp) hzz'))
+      (Nat.ne_of_lt hzz') hhs'
+  have hr_adapt := checkH0_adaptSubstNumVarSave pol x v z z' (evalSymNum0 ρ' σ' n) φ r ρ' σ'
+    hφv hfresh.2.2.1 hzz' hrz' hchk2
+  exact ⟨hzz', hnz', hL₂, hSide_adapt, hr_adapt⟩
 
 /-- Soundness helper for `ViProof.bAllR` at level `0`. -/
 theorem vi0_extract_sound_bAllR {L : List (Nat × NumTerm)} {Γ Δ : List SOFormula}
@@ -758,54 +846,17 @@ theorem vi0_extract_sound_bAllR {L : List (Nat × NumTerm)} {Γ Δ : List SOForm
           rw [hlen]; simp [outSlots, hp', hltf_out]), hlen]
         simp [outSlots, hp', hltf_out])
       (fun ρ' σ' h' hL' hSide' hn1 hn2 hn3 hn4 hchk' => by
-        set n := (elimNum0 h').1
-        set r := (elimNum0 h').2
         have helim := checkH0_elimNum0 (pol := false) (x := x) (b := b) (ψ := φ) (h := h')
           (ρ := ρ') (σ := σ') (by simp [hasNoStrQuant, hnsφ]) hn1 hn2 hn3 hn4 (by simpa using hchk')
-        set v := max x (max φ.maxNumVar r.maxVar) + 1
         set hsSide := removeAt (Γ.filterMap inLeftSlot).length hsIn
-        set z' := max z (max v (max h'.maxVar
-          (max (maxListHVar hsSide) (maxCheckH0Num (inSlots Γ Δ) hsSide)))) + 1
-        have hzz' : z < z' := by dsimp only [z']; omega
-        have hrz' : r.maxVar < z' := by
-          have hrle : r.maxVar ≤ h'.maxVar := (elimNum0_maxVar_le h').2
-          dsimp only [z']; omega
-        have hnz' : n.maxVar < z' := by
-          have hnle : n.maxVar ≤ h'.maxVar := (elimNum0_maxVar_le h').1
-          dsimp only [z']; omega
-        let ρ₂ := updateEnv (updateEnv ρ' z' (ρ' z)) z (evalSymNum0 ρ' σ' n)
-        have hL₂ : satSOLenCtx ρ₂ σ' L :=
-          satSOLenCtx_updateNum_fresh' (satSOLenCtx_updateNum_fresh' hL' (fun p hpL =>
-            Nat.lt_trans (hfresh.1 p hpL) hzz')) hfresh.1
-        have hSide_adapt : AllCheckH0 ρ₂ σ' (inSlots Γ Δ)
-            (((inSlots Γ Δ).zip hsSide).map fun p => adaptInputNumSave p.1.2 z z' p.2) := by
-          refine allCheckH0_adaptInputNumSave hSide' ?_ ?_ (Nat.ne_of_lt hzz') (by dsimp only [z']; omega)
-          · intro p hpIn
-            have hlt : p.2.maxNumVar < z := by
-              have hle := slots_maxNumVar_le (Γ := Γ) (Δ := Δ) (Or.inl hpIn)
-              simp only [inSlots, List.mem_append, List.mem_filterMap] at hpIn
-              rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
-              · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq
-                exact hfresh.2.2.2.1 γ hγ
-              · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq
-                exact hfresh.2.2.2.2 δ hδ
-            exact soHasFreeNumVar_of_maxNumVar_lt hlt
-          · intro p hpIn
-            have hlt : p.2.maxNumVar < z' := by
-              simp only [inSlots, List.mem_append, List.mem_filterMap] at hpIn
-              rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
-              · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq
-                exact Nat.lt_trans (hfresh.2.2.2.1 γ hγ) hzz'
-              · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq
-                exact Nat.lt_trans (hfresh.2.2.2.2 δ hδ) hzz'
-            exact soHasFreeNumVar_of_maxNumVar_lt hlt
-        have hr_adapt : evalSymBool0 ρ₂ σ'
-            (checkH0 false (φ.substNum x (.var z)) (adaptSubstNumVarSave x v z z' φ r)) = true :=
-          checkH0_adaptSubstNumVarSave false x v z z' (evalSymNum0 ρ' σ' n) φ r ρ' σ'
-            (by dsimp only [v]; omega) hfresh.2.2.1 hzz' hrz' helim.2
+        set v := max x (max φ.maxNumVar (elimNum0 h').2.maxVar) + 1
+        set z' := max z (max v (max h'.maxVar (max (maxListHVar hsSide) (maxCheckH0Num (inSlots Γ Δ) hsSide)))) + 1
+        obtain ⟨hzz', hnz', hL₂, hSide_adapt, hr_adapt⟩ :=
+          vi0_num_elim_setup false hfresh hL' hSide' helim.2
+        let ρ₂ := updateEnv (updateEnv ρ' z' (ρ' z)) z (evalSymNum0 ρ' σ' (elimNum0 h').1)
         have hIn_prem : AllCheckH0 ρ₂ σ'
             (inSlots (.s0 (.lt (.var z) b) :: Γ) (φ.substNum x (.var z) :: Δ))
-            (insertAt (Γ.filterMap inLeftSlot).length (adaptSubstNumVarSave x v z z' φ r)
+            (insertAt (Γ.filterMap inLeftSlot).length (adaptSubstNumVarSave x v z z' φ (elimNum0 h').2)
               (((inSlots Γ Δ).zip hsSide).map fun p => adaptInputNumSave p.1.2 z z' p.2)) := by
           simp only [inSlots, filterMap_inLeftSlot_cons, filterMap_inRightSlot_cons,
             hltf_in, hp', Bool.false_eq_true, ↓reduceIte, List.nil_append, List.singleton_append,
@@ -816,7 +867,7 @@ theorem vi0_extract_sound_bAllR {L : List (Nat × NumTerm)} {Γ Δ : List SOForm
           hp', hltf_out, Bool.false_eq_true, ↓reduceIte, List.nil_append, List.singleton_append,
           List.append_assoc] at hprem
         have hprem_len : (vi0_extract d (insertAt (Γ.filterMap inLeftSlot).length
-            (adaptSubstNumVarSave x v z z' φ r)
+            (adaptSubstNumVarSave x v z z' φ (elimNum0 h').2)
             (((inSlots Γ Δ).zip hsSide).map fun p => adaptInputNumSave p.1.2 z z' p.2))).length =
             (Δ.filterMap outRightSlot ++ (false, .s0 (.lt (.var z) b)) :: Γ.filterMap outLeftSlot).length := by
           rw [hlen]; simp [outSlots, hp', hltf_out]
@@ -824,7 +875,7 @@ theorem vi0_extract_sound_bAllR {L : List (Nat × NumTerm)} {Γ Δ : List SOForm
         · exfalso
           refine checkH0_false_of_hasNoStrQuant_eq (pol := false) (φ := .s0 (.lt (.var z) b)) rfl _ ?_ hlt_chk
           dsimp only [satSO, satSigmaB0, ρ₂]
-          rw [SecondOrderPSpaceExpArith.eval_update_fresh z (evalSymNum0 ρ' σ' n) _ σ' b hfresh.2.1,
+          rw [SecondOrderPSpaceExpArith.eval_update_fresh z (evalSymNum0 ρ' σ' (elimNum0 h').1) _ σ' b hfresh.2.1,
             SecondOrderPSpaceExpArith.eval_update_fresh z' (ρ' z) ρ' σ' b (Nat.lt_trans hfresh.2.1 hzz')]
           have helim1 := helim.1
           simp only [NumTerm.eval] at helim1
@@ -832,16 +883,9 @@ theorem vi0_extract_sound_bAllR {L : List (Nat × NumTerm)} {Γ Δ : List SOForm
             decide_eq_true_eq]
           exact helim1
         · refine existsCheckH0_map_wrapSaveNumVal (Nat.ne_of_lt hzz') hnz' ?_ hrest
-          intro p hpOut
-          have hlt : p.2.maxNumVar < z := by
-            simp only [outSlots, List.mem_append, List.mem_filterMap] at hpOut
-            rcases hpOut with ⟨δ, hδ, heq⟩ | ⟨γ, hγ, heq⟩
-            · dsimp only [outRightSlot] at heq; split_ifs at heq; cases heq
-              exact hfresh.2.2.2.2 δ hδ
-            · dsimp only [outLeftSlot] at heq; split_ifs at heq; cases heq
-              exact hfresh.2.2.2.1 γ hγ
-          exact ⟨soHasFreeNumVar_of_maxNumVar_lt hlt,
-            soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans hlt hzz')⟩)
+          have hz_out := outSlots_maxNumVar_lt hfresh.2.2.2.1 hfresh.2.2.2.2
+          exact fun p hpOut => ⟨soHasFreeNumVar_of_maxNumVar_lt (hz_out p hpOut),
+            soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans (hz_out p hpOut) hzz')⟩)
       ρ σ hL hSide hchk
   · have hpf : isStrictPiB1 (.bAll x b φ) = false := Bool.eq_false_iff.mpr hp
     have hpf' : isStrictPiB1 (φ.substNum x (.var z)) = false := by
@@ -857,23 +901,13 @@ theorem vi0_extract_sound_bAllR {L : List (Nat × NumTerm)} {Γ Δ : List SOForm
     set wsRest := removeAt outΔLen (wsPrem.drop 1)
     set z'' := max z' (max b.maxVar
       (max (maxCheckH0Num inTs hsIn') (maxCheckH0Num (outSlots Γ Δ) wsRest))) + 1
-    have hzz' : z < z' := by dsimp only [z']; omega
-    have hz_out : ∀ p ∈ outSlots Γ Δ, p.2.maxNumVar < z := by
-      intro p hpOut
-      simp only [outSlots, List.mem_append, List.mem_filterMap] at hpOut
-      rcases hpOut with ⟨δ, hδ, heq⟩ | ⟨γ, hγ, heq⟩
-      · dsimp only [outRightSlot] at heq; split_ifs at heq; cases heq
-        exact hfresh.2.2.2.2 δ hδ
-      · dsimp only [outLeftSlot] at heq; split_ifs at heq; cases heq
-        exact hfresh.2.2.2.1 γ hγ
-    have hz_in : ∀ p ∈ inTs, p.2.maxNumVar < z := by
-      intro p hpIn
-      simp only [inTs, inSlots, List.mem_append, List.mem_filterMap] at hpIn
-      rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
-      · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq
-        exact hfresh.2.2.2.1 γ hγ
-      · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq
-        exact hfresh.2.2.2.2 δ hδ
+    have hzz' : z < z' := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+    have hhs_z' : maxListHVar hsIn < z' := Nat.lt_succ_of_le (maxR (Nat.le_max_left _ _))
+    have hz''_bnd : max z' (max b.maxVar (maxCheckH0Num (outSlots Γ Δ) wsRest)) < z'' :=
+      Nat.lt_succ_of_le (Nat.max_le.mpr ⟨Nat.le_max_left _ _,
+        Nat.max_le.mpr ⟨maxR (Nat.le_max_left _ _), maxR (maxR (Nat.le_max_right _ _))⟩⟩)
+    have hz_out := outSlots_maxNumVar_lt hfresh.2.2.2.1 hfresh.2.2.2.2
+    have hz_in := inSlots_maxNumVar_lt hfresh.2.2.2.1 hfresh.2.2.2.2
     have hprem_len : wsPrem.length =
         ((true, φ.substNum x (.var z)) ::
           (Δ.filterMap outRightSlot ++ (false, .s0 (.lt (.var z) b)) :: Γ.filterMap outLeftSlot)).length := by
@@ -886,7 +920,7 @@ theorem vi0_extract_sound_bAllR {L : List (Nat × NumTerm)} {Γ Δ : List SOForm
         List.length_drop, hprem_len]
       simp [outSlots]
     rcases existsCheckH0_bQuant_nonStrict_tail_or_all (ρ := ρ) (σ := σ) (z'' := z'')
-        hwsRest_len hz_out hfresh.2.1 hzz' (by omega) with htail | hall_neg
+        hwsRest_len hz_out hfresh.2.1 hzz' hz''_bnd with htail | hall_neg
     · exact existsCheckH0_cons_of_tail htail
     · refine existsCheckH0_cons_of_head ?_
       have hall_m : ∀ m < b.eval ρ σ,
@@ -904,7 +938,7 @@ theorem vi0_extract_sound_bAllR {L : List (Nat × NumTerm)} {Γ Δ : List SOForm
           exact allCheckH0_adaptInputNumSave hIn
             (fun p hpIn => soHasFreeNumVar_of_maxNumVar_lt (hz_in p hpIn))
             (fun p hpIn => soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans (hz_in p hpIn) hzz'))
-            (Nat.ne_of_lt hzz') (by dsimp only [z']; omega)
+            (Nat.ne_of_lt hzz') hhs_z'
         have hprem := ih ρ₂ σ hL₂ hIn₂
         simp only [outSlots, filterMap_outRightSlot_cons, filterMap_outLeftSlot_cons,
           hpf', hltf_out, Bool.false_eq_true, ↓reduceIte, List.nil_append, List.singleton_append,
@@ -935,25 +969,7 @@ theorem vi0_extract_sound_bAllR {L : List (Nat × NumTerm)} {Γ Δ : List SOForm
         have heq_m : (NumTerm.var z).eval (updateEnv (updateEnv ρ z' (ρ z)) z m) σ = m := by
           simp [NumTerm.eval, updateEnv_same]
         rw [heq_m] at hsat
-        have hz_lt : φ.maxNumVar < z := hfresh.2.2.1
-        by_cases hxz' : x = z'
-        · have heq : updateEnv (updateEnv (updateEnv ρ z' (ρ z)) z m) x m =
-              updateEnv (updateEnv ρ x m) z m := by
-            funext u; dsimp only [updateEnv]; split_ifs <;> first | rfl | (exfalso; omega)
-          rw [heq, satSO_updateNum_fresh z m _ σ φ hz_lt] at hsat
-          exact hsat
-        · by_cases hxz : x = z
-          · have heq : updateEnv (updateEnv (updateEnv ρ z' (ρ z)) z m) x m =
-                updateEnv (updateEnv ρ x m) z' (ρ z) := by
-              funext u; dsimp only [updateEnv]; split_ifs <;> first | rfl | (exfalso; omega)
-            rw [heq, satSO_updateNum_fresh z' (ρ z) _ σ φ (Nat.lt_trans hz_lt hzz')] at hsat
-            exact hsat
-          · have heq : updateEnv (updateEnv (updateEnv ρ z' (ρ z)) z m) x m =
-                updateEnv (updateEnv (updateEnv ρ x m) z' (ρ z)) z m := by
-              funext u; dsimp only [updateEnv]; split_ifs <;> first | rfl | (exfalso; omega)
-            rw [heq, satSO_updateNum_fresh z m _ σ φ hz_lt,
-              satSO_updateNum_fresh z' (ρ z) _ σ φ (Nat.lt_trans hz_lt hzz')] at hsat
-            exact hsat
+        exact (satSO_update3_subst hfresh.2.2.1 hzz').mp hsat
       · have hnsfφ : hasNoStrQuant φ = false := Bool.eq_false_iff.mpr hnsφ
         simp only [hnsfφ, Bool.false_eq_true, ↓reduceIte]
         have hz'_free : soHasFreeNumVar z' (.bAll x b φ) = false := by
@@ -967,15 +983,13 @@ theorem vi0_extract_sound_bAllR {L : List (Nat × NumTerm)} {Γ Δ : List SOForm
         change evalSymBool0 (updateEnv ρ z' (ρ z)) σ
           (checkH0 true (.bAll x b φ) (.lamBAll z (wsPrem.headD .unit))) = true
         have hz_guard : ((soHasFreeNumVar z φ && decide (z ≠ x)) || numTermHasVar z b) = false := by
-          have h1 : soHasFreeNumVar z φ = false := soHasFreeNumVar_of_maxNumVar_lt hfresh.2.2.1
-          have h2 : numTermHasVar z b = false := numTermHasVar_of_maxVar_lt hfresh.2.1
-          simp [h1, h2]
+          simp [soHasFreeNumVar_of_maxNumVar_lt hfresh.2.2.1, numTermHasVar_of_maxVar_lt hfresh.2.1]
         rw [checkH0.eq_def]
         simp only [hasNoStrQuant, hnsfφ, Bool.false_eq_true, ↓reduceIte, hz_guard]
         set sub := checkH0 true (φ.substNum x (.var z)) (wsPrem.headD .unit)
         set v := max z (max x (max φ.maxNumVar (max b.maxVar sub.maxVar))) + 1
-        rw [evalSymBool0_bAll_renameVar0 z v b sub (by dsimp only [v]; omega)
-          (by dsimp only [v]; omega) (updateEnv ρ z' (ρ z)) σ]
+        rw [evalSymBool0_bAll_renameVar0 z v b sub (Nat.lt_succ_of_le (Nat.le_max_left _ _))
+          (Nat.lt_succ_of_le (maxR (maxR (maxR (maxR (Nat.le_refl _)))))) (updateEnv ρ z' (ρ z)) σ]
         intro m hm
         rw [SecondOrderPSpaceExpArith.eval_update_fresh z' (ρ z) ρ σ b
           (Nat.lt_trans hfresh.2.1 hzz')] at hm
@@ -1022,53 +1036,17 @@ theorem vi0_extract_sound_bExL {L : List (Nat × NumTerm)} {Γ Δ : List SOFormu
           rw [hlen]; simp [outSlots, hs', hltf]), hlen]
         simp [outSlots, hs', hltf, List.length_append])
       (fun ρ' σ' h' hL' hSide' hn1 hn2 hn3 hn4 hchk' => by
-        set n := (elimNum0 h').1
-        set r := (elimNum0 h').2
         have helim := checkH0_elimNum0 (pol := true) (x := x) (b := b) (ψ := φ) (h := h')
           (ρ := ρ') (σ := σ') (by simp [hasNoStrQuant, hnsφ]) hn1 hn2 hn3 hn4 (by simpa using hchk')
-        set v := max x (max φ.maxNumVar r.maxVar) + 1
         set hsSide := hsIn.drop 1
-        set z' := max z (max v (max h'.maxVar
-          (max (maxListHVar hsSide) (maxCheckH0Num (inSlots Γ Δ) hsSide)))) + 1
-        have hzz' : z < z' := by dsimp only [z']; omega
-        have hrz' : r.maxVar < z' := by
-          have hrle : r.maxVar ≤ h'.maxVar := (elimNum0_maxVar_le h').2
-          dsimp only [z']; omega
-        have hnz' : n.maxVar < z' := by
-          have hnle : n.maxVar ≤ h'.maxVar := (elimNum0_maxVar_le h').1
-          dsimp only [z']; omega
-        let ρ₂ := updateEnv (updateEnv ρ' z' (ρ' z)) z (evalSymNum0 ρ' σ' n)
-        have hL₂ : satSOLenCtx ρ₂ σ' L :=
-          satSOLenCtx_updateNum_fresh' (satSOLenCtx_updateNum_fresh' hL' (fun p hpL =>
-            Nat.lt_trans (hfresh.1 p hpL) hzz')) hfresh.1
-        have hSide_adapt : AllCheckH0 ρ₂ σ' (inSlots Γ Δ)
-            (((inSlots Γ Δ).zip hsSide).map fun p => adaptInputNumSave p.1.2 z z' p.2) := by
-          refine allCheckH0_adaptInputNumSave hSide' ?_ ?_ (Nat.ne_of_lt hzz') (by dsimp only [z']; omega)
-          · intro p hpIn
-            have hlt : p.2.maxNumVar < z := by
-              simp only [inSlots, List.mem_append, List.mem_filterMap] at hpIn
-              rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
-              · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq
-                exact hfresh.2.2.2.1 γ hγ
-              · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq
-                exact hfresh.2.2.2.2 δ hδ
-            exact soHasFreeNumVar_of_maxNumVar_lt hlt
-          · intro p hpIn
-            have hlt : p.2.maxNumVar < z' := by
-              simp only [inSlots, List.mem_append, List.mem_filterMap] at hpIn
-              rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
-              · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq
-                exact Nat.lt_trans (hfresh.2.2.2.1 γ hγ) hzz'
-              · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq
-                exact Nat.lt_trans (hfresh.2.2.2.2 δ hδ) hzz'
-            exact soHasFreeNumVar_of_maxNumVar_lt hlt
-        have hr_adapt : evalSymBool0 ρ₂ σ'
-            (checkH0 true (φ.substNum x (.var z)) (adaptSubstNumVarSave x v z z' φ r)) = true :=
-          checkH0_adaptSubstNumVarSave true x v z z' (evalSymNum0 ρ' σ' n) φ r ρ' σ'
-            (by dsimp only [v]; omega) hfresh.2.2.1 hzz' hrz' helim.2
+        set v := max x (max φ.maxNumVar (elimNum0 h').2.maxVar) + 1
+        set z' := max z (max v (max h'.maxVar (max (maxListHVar hsSide) (maxCheckH0Num (inSlots Γ Δ) hsSide)))) + 1
+        obtain ⟨hzz', hnz', hL₂, hSide_adapt, hr_adapt⟩ :=
+          vi0_num_elim_setup true hfresh hL' hSide' helim.2
+        let ρ₂ := updateEnv (updateEnv ρ' z' (ρ' z)) z (evalSymNum0 ρ' σ' (elimNum0 h').1)
         have hIn_prem : AllCheckH0 ρ₂ σ'
             (inSlots (.s0 (.lt (.var z) b) :: φ.substNum x (.var z) :: Γ) Δ)
-            (adaptSubstNumVarSave x v z z' φ r ::
+            (adaptSubstNumVarSave x v z z' φ (elimNum0 h').2 ::
               (((inSlots Γ Δ).zip hsSide).map fun p => adaptInputNumSave p.1.2 z z' p.2)) := by
           simp only [inSlots_cons_left, hltf, hs', Bool.false_eq_true, ↓reduceIte, List.nil_append,
             List.singleton_append]
@@ -1077,7 +1055,7 @@ theorem vi0_extract_sound_bExL {L : List (Nat × NumTerm)} {Γ Δ : List SOFormu
         simp only [outSlots, filterMap_outRightSlot_cons, filterMap_outLeftSlot_cons, hltf, hs',
           Bool.false_eq_true, ↓reduceIte, List.nil_append, List.singleton_append,
           List.append_assoc] at hprem
-        have hprem_len : (vi0_extract d (adaptSubstNumVarSave x v z z' φ r ::
+        have hprem_len : (vi0_extract d (adaptSubstNumVarSave x v z z' φ (elimNum0 h').2 ::
             (((inSlots Γ Δ).zip hsSide).map fun p => adaptInputNumSave p.1.2 z z' p.2))).length =
             (Δ.filterMap outRightSlot ++ (false, .s0 (.lt (.var z) b)) :: Γ.filterMap outLeftSlot).length := by
           rw [hlen]; simp [outSlots, hltf, hs', List.append_assoc]
@@ -1085,7 +1063,7 @@ theorem vi0_extract_sound_bExL {L : List (Nat × NumTerm)} {Γ Δ : List SOFormu
         · exfalso
           refine checkH0_false_of_hasNoStrQuant_eq (pol := false) (φ := .s0 (.lt (.var z) b)) rfl _ ?_ hlt_chk
           dsimp only [satSO, satSigmaB0, ρ₂]
-          rw [SecondOrderPSpaceExpArith.eval_update_fresh z (evalSymNum0 ρ' σ' n) _ σ' b hfresh.2.1,
+          rw [SecondOrderPSpaceExpArith.eval_update_fresh z (evalSymNum0 ρ' σ' (elimNum0 h').1) _ σ' b hfresh.2.1,
             SecondOrderPSpaceExpArith.eval_update_fresh z' (ρ' z) ρ' σ' b (Nat.lt_trans hfresh.2.1 hzz')]
           have helim1 := helim.1
           simp only [NumTerm.eval] at helim1
@@ -1093,16 +1071,9 @@ theorem vi0_extract_sound_bExL {L : List (Nat × NumTerm)} {Γ Δ : List SOFormu
             decide_eq_true_eq]
           exact helim1
         · refine existsCheckH0_map_wrapSaveNumVal (Nat.ne_of_lt hzz') hnz' ?_ hrest
-          intro p hpOut
-          have hlt : p.2.maxNumVar < z := by
-            simp only [outSlots, List.mem_append, List.mem_filterMap] at hpOut
-            rcases hpOut with ⟨δ, hδ, heq⟩ | ⟨γ, hγ, heq⟩
-            · dsimp only [outRightSlot] at heq; split_ifs at heq; cases heq
-              exact hfresh.2.2.2.2 δ hδ
-            · dsimp only [outLeftSlot] at heq; split_ifs at heq; cases heq
-              exact hfresh.2.2.2.1 γ hγ
-          exact ⟨soHasFreeNumVar_of_maxNumVar_lt hlt,
-            soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans hlt hzz')⟩)
+          have hz_out := outSlots_maxNumVar_lt hfresh.2.2.2.1 hfresh.2.2.2.2
+          exact fun p hpOut => ⟨soHasFreeNumVar_of_maxNumVar_lt (hz_out p hpOut),
+            soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans (hz_out p hpOut) hzz')⟩)
       ρ σ hL hSide hchk
   · have hsf : isStrictSigmaB1 (.bEx x b φ) = false := Bool.eq_false_iff.mpr hs
     have hsf' : isStrictSigmaB1 (φ.substNum x (.var z)) = false := by
@@ -1119,23 +1090,13 @@ theorem vi0_extract_sound_bExL {L : List (Nat × NumTerm)} {Γ Δ : List SOFormu
     set wsRest := removeAt outΔLen (removeAt outΔLen wsPrem)
     set z'' := max z' (max b.maxVar
       (max (maxCheckH0Num inTs hsIn') (maxCheckH0Num (outSlots Γ Δ) wsRest))) + 1
-    have hzz' : z < z' := by dsimp only [z']; omega
-    have hz_out : ∀ p ∈ outSlots Γ Δ, p.2.maxNumVar < z := by
-      intro p hpOut
-      simp only [outSlots, List.mem_append, List.mem_filterMap] at hpOut
-      rcases hpOut with ⟨δ, hδ, heq⟩ | ⟨γ, hγ, heq⟩
-      · dsimp only [outRightSlot] at heq; split_ifs at heq; cases heq
-        exact hfresh.2.2.2.2 δ hδ
-      · dsimp only [outLeftSlot] at heq; split_ifs at heq; cases heq
-        exact hfresh.2.2.2.1 γ hγ
-    have hz_in : ∀ p ∈ inTs, p.2.maxNumVar < z := by
-      intro p hpIn
-      simp only [inTs, inSlots, List.mem_append, List.mem_filterMap] at hpIn
-      rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
-      · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq
-        exact hfresh.2.2.2.1 γ hγ
-      · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq
-        exact hfresh.2.2.2.2 δ hδ
+    have hzz' : z < z' := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+    have hhs_z' : maxListHVar hsIn < z' := Nat.lt_succ_of_le (maxR (Nat.le_max_left _ _))
+    have hz''_bnd : max z' (max b.maxVar (maxCheckH0Num (outSlots Γ Δ) wsRest)) < z'' :=
+      Nat.lt_succ_of_le (Nat.max_le.mpr ⟨Nat.le_max_left _ _,
+        Nat.max_le.mpr ⟨maxR (Nat.le_max_left _ _), maxR (maxR (Nat.le_max_right _ _))⟩⟩)
+    have hz_out := outSlots_maxNumVar_lt hfresh.2.2.2.1 hfresh.2.2.2.2
+    have hz_in := inSlots_maxNumVar_lt hfresh.2.2.2.1 hfresh.2.2.2.2
     have hprem_len : wsPrem.length =
         (Δ.filterMap outRightSlot ++
           (false, .s0 (.lt (.var z) b)) :: (false, φ.substNum x (.var z)) :: Γ.filterMap outLeftSlot).length := by
@@ -1151,7 +1112,7 @@ theorem vi0_extract_sound_bExL {L : List (Nat × NumTerm)} {Γ Δ : List SOFormu
       rw [removeAt_length _ _ (by rw [hrm1_len]; simp [outΔLen]), hrm1_len]
       simp [outSlots, outΔLen]
     rcases existsCheckH0_bQuant_nonStrict_tail_or_all (ρ := ρ) (σ := σ) (z'' := z'')
-        hwsRest_len hz_out hfresh.2.1 hzz' (by omega) with htail | hall_neg
+        hwsRest_len hz_out hfresh.2.1 hzz' hz''_bnd with htail | hall_neg
     · exact existsCheckH0_insertAt (a := Δ.filterMap outRightSlot) (b := Γ.filterMap outLeftSlot)
         (by rw [List.length_map, hwsRest_len, outSlots, List.length_append]) (Or.inr htail)
     · have hws_map_len :
@@ -1176,7 +1137,7 @@ theorem vi0_extract_sound_bExL {L : List (Nat × NumTerm)} {Γ Δ : List SOFormu
           exact allCheckH0_adaptInputNumSave hIn
             (fun p hpIn => soHasFreeNumVar_of_maxNumVar_lt (hz_in p hpIn))
             (fun p hpIn => soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans (hz_in p hpIn) hzz'))
-            (Nat.ne_of_lt hzz') (by dsimp only [z']; omega)
+            (Nat.ne_of_lt hzz') hhs_z'
         have hprem := ih ρ₂ σ hL₂ hIn₂
         simp only [outSlots, filterMap_outRightSlot_cons, filterMap_outLeftSlot_cons, hltf, hsf',
           Bool.false_eq_true, ↓reduceIte, List.nil_append, List.singleton_append,
@@ -1214,25 +1175,7 @@ theorem vi0_extract_sound_bExL {L : List (Nat × NumTerm)} {Γ Δ : List SOFormu
         have heq_m : (NumTerm.var z).eval (updateEnv (updateEnv ρ z' (ρ z)) z m) σ = m := by
           simp [NumTerm.eval, updateEnv_same]
         rw [heq_m] at hnot
-        have hz_lt : φ.maxNumVar < z := hfresh.2.2.1
-        by_cases hxz' : x = z'
-        · have heq : updateEnv (updateEnv (updateEnv ρ z' (ρ z)) z m) x m =
-              updateEnv (updateEnv ρ x m) z m := by
-            funext u; dsimp only [updateEnv]; split_ifs <;> first | rfl | (exfalso; omega)
-          rw [heq, satSO_updateNum_fresh z m _ σ φ hz_lt] at hnot
-          exact hnot hsatm
-        · by_cases hxz : x = z
-          · have heq : updateEnv (updateEnv (updateEnv ρ z' (ρ z)) z m) x m =
-                updateEnv (updateEnv ρ x m) z' (ρ z) := by
-              funext u; dsimp only [updateEnv]; split_ifs <;> first | rfl | (exfalso; omega)
-            rw [heq, satSO_updateNum_fresh z' (ρ z) _ σ φ (Nat.lt_trans hz_lt hzz')] at hnot
-            exact hnot hsatm
-          · have heq : updateEnv (updateEnv (updateEnv ρ z' (ρ z)) z m) x m =
-                updateEnv (updateEnv (updateEnv ρ x m) z' (ρ z)) z m := by
-              funext u; dsimp only [updateEnv]; split_ifs <;> first | rfl | (exfalso; omega)
-            rw [heq, satSO_updateNum_fresh z m _ σ φ hz_lt,
-              satSO_updateNum_fresh z' (ρ z) _ σ φ (Nat.lt_trans hz_lt hzz')] at hnot
-            exact hnot hsatm
+        exact hnot ((satSO_update3_subst hfresh.2.2.1 hzz').mpr hsatm)
       · have hnsfφ : hasNoStrQuant φ = false := Bool.eq_false_iff.mpr hnsφ
         simp only [hnsfφ, Bool.false_eq_true, ↓reduceIte]
         have hz'_free : soHasFreeNumVar z' (.bEx x b φ) = false := by
@@ -1246,19 +1189,100 @@ theorem vi0_extract_sound_bExL {L : List (Nat × NumTerm)} {Γ Δ : List SOFormu
         change evalSymBool0 (updateEnv ρ z' (ρ z)) σ
           (checkH0 false (.bEx x b φ) (.lamBAll z (wsPrem.getD (outΔLen + 1) .unit))) = true
         have hz_guard : ((soHasFreeNumVar z φ && decide (z ≠ x)) || numTermHasVar z b) = false := by
-          have h1 : soHasFreeNumVar z φ = false := soHasFreeNumVar_of_maxNumVar_lt hfresh.2.2.1
-          have h2 : numTermHasVar z b = false := numTermHasVar_of_maxVar_lt hfresh.2.1
-          simp [h1, h2]
+          simp [soHasFreeNumVar_of_maxNumVar_lt hfresh.2.2.1, numTermHasVar_of_maxVar_lt hfresh.2.1]
         rw [checkH0.eq_def]
         simp only [hasNoStrQuant, hnsfφ, Bool.false_eq_true, ↓reduceIte, hz_guard]
         set sub := checkH0 false (φ.substNum x (.var z)) (wsPrem.getD (outΔLen + 1) .unit)
         set v := max z (max x (max φ.maxNumVar (max b.maxVar sub.maxVar))) + 1
-        rw [evalSymBool0_bAll_renameVar0 z v b sub (by dsimp only [v]; omega)
-          (by dsimp only [v]; omega) (updateEnv ρ z' (ρ z)) σ]
+        rw [evalSymBool0_bAll_renameVar0 z v b sub (Nat.lt_succ_of_le (Nat.le_max_left _ _))
+          (Nat.lt_succ_of_le (maxR (maxR (maxR (maxR (Nat.le_refl _)))))) (updateEnv ρ z' (ρ z)) σ]
         intro m hm
         rw [SecondOrderPSpaceExpArith.eval_update_fresh z' (ρ z) ρ σ b
           (Nat.lt_trans hfresh.2.1 hzz')] at hm
         exact hall_m m hm
+
+private theorem vi0_str_elim_setup (pol : Bool) {L : List (Nat × NumTerm)} {Γ Δ : List SOFormula}
+    {Y Z : Nat} {t : NumTerm} {φ : SOFormula}
+    (hZL : ∀ p ∈ L, p.1 ≠ Z ∧ p.2.hasStrVar Z = false) (hZt : t.hasStrVar Z = false)
+    (hZΓ : ∀ γ ∈ Γ, γ.hasFreeStrVar Z = false) (hZΔ : ∀ δ ∈ Δ, δ.hasFreeStrVar Z = false)
+    (hZφ : Z = Y ∨ φ.hasStrVar Z = false)
+    {h' : HVal0} {hsSide : List HVal0} {ρ' : Nat → Nat} {σ' : Nat → Word}
+    (hL' : satSOLenCtx ρ' σ' L) (hSide' : AllCheckH0 ρ' σ' (inSlots Γ Δ) hsSide)
+    (helim : (evalSymStr0 ρ' σ' (elimStr0 h').1).length = t.eval ρ' σ' ∧
+      evalSymBool0 ρ' (updateEnv σ' Y (evalSymStr0 ρ' σ' (elimStr0 h').1))
+        (checkH0 pol φ (elimStr0 h').2) = true) :
+    let g := (elimStr0 h').1
+    let r := (elimStr0 h').2
+    let inSide := inSlots Γ Δ
+    let Z' := max Z (max Y (max (max (maxLenCtxStr L) (numTermMaxStrVar t))
+      (max φ.strCap (max (maxListStrCap Γ) (max (maxListStrCap Δ)
+        (max h'.maxStrVar (max r.maxStrVar
+          (max (maxListHStr hsSide) (maxCheckH0Str inSide hsSide))))))))) + 1
+    Z < Z' ∧ g.maxStrVar < Z' ∧
+      satSOLenCtx ρ' (updateEnv (updateEnv σ' Z' (σ' Z)) Z (evalSymStr0 ρ' σ' g)) ((Z, t) :: L) ∧
+      AllCheckH0 ρ' (updateEnv (updateEnv σ' Z' (σ' Z)) Z (evalSymStr0 ρ' σ' g)) inSide
+        ((inSide.zip hsSide).map fun p => adaptInputStrSave p.1.2 Z Z' p.2) ∧
+      evalSymBool0 ρ' (updateEnv (updateEnv σ' Z' (σ' Z)) Z (evalSymStr0 ρ' σ' g))
+        (checkH0 pol (φ.renameStr Y Z) (adaptRenameStrSave φ Y Z Z' r)) = true ∧
+      ∀ p ∈ outSlots Γ Δ, p.2.hasFreeStrVar Z = false ∧ p.2.hasFreeStrVar Z' = false := by
+  set g := (elimStr0 h').1
+  set r := (elimStr0 h').2
+  set inSide := inSlots Γ Δ
+  set Z' := max Z (max Y (max (max (maxLenCtxStr L) (numTermMaxStrVar t))
+    (max φ.strCap (max (maxListStrCap Γ) (max (maxListStrCap Δ)
+      (max h'.maxStrVar (max r.maxStrVar
+        (max (maxListHStr hsSide) (maxCheckH0Str inSide hsSide))))))))) + 1
+  have hZZ' : Z < Z' := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have hYZ' : Y < Z' := Nat.lt_succ_of_le (maxR (Nat.le_max_left _ _))
+  have hLZ' : maxLenCtxStr L < Z' :=
+    Nat.lt_succ_of_le (maxR (maxR (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))))
+  have htZ' : numTermMaxStrVar t < Z' :=
+    Nat.lt_succ_of_le (maxR (maxR (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))))
+  have hφZ' : φ.strCap < Z' := Nat.lt_succ_of_le (maxR (maxR (maxR (Nat.le_max_left _ _))))
+  have hZ'_cap : max (maxListStrCap Γ) (maxListStrCap Δ) < Z' :=
+    Nat.lt_succ_of_le (maxR (maxR (maxR (maxR (Nat.max_le.mpr
+      ⟨Nat.le_max_left _ _, maxR (Nat.le_max_left _ _)⟩)))))
+  have hhZ' : h'.maxStrVar < Z' :=
+    Nat.lt_succ_of_le (maxR (maxR (maxR (maxR (maxR (maxR (Nat.le_max_left _ _)))))))
+  have hhsZ' : maxListHStr hsSide < Z' :=
+    Nat.lt_succ_of_le (maxR (maxR (maxR (maxR (maxR (maxR (maxR (maxR (Nat.le_max_left _ _)))))))))
+  have hgZ' : g.maxStrVar < Z' := Nat.lt_of_le_of_lt (elimStr0_maxStrVar_le h').1 hhZ'
+  have hrmZ' : r.maxStrVar < Z' := Nat.lt_of_le_of_lt (elimStr0_maxStrVar_le h').2 hhZ'
+  let σ₂ := updateEnv (updateEnv σ' Z' (σ' Z)) Z (evalSymStr0 ρ' σ' g)
+  have hL₂ : satSOLenCtx ρ' σ₂ ((Z, t) :: L) := by
+    intro p hpL
+    rw [List.mem_cons] at hpL
+    rcases hpL with rfl | htail
+    · simp only [σ₂, updateEnv_same]
+      rw [SecondOrderPSpaceExpArith.eval_updateStr_unused Z (evalSymStr0 ρ' σ' g) ρ' _ t hZt,
+        SecondOrderPSpaceExpArith.eval_updateStr_unused Z' (σ' Z) ρ' σ' t (numTerm_hasStrVar_of_gt t htZ')]
+      exact helim.1
+    · obtain ⟨hpZ, hpZt⟩ := hZL p htail
+      have hmp : max p.1 (numTermMaxStrVar p.2) ≤ maxLenCtxStr L := le_listMaxNat (List.mem_map_of_mem htail)
+      have hpZ' : p.1 ≠ Z' := Nat.ne_of_lt (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_left _ _) hmp) hLZ')
+      have hpZ't : p.2.hasStrVar Z' = false :=
+        numTerm_hasStrVar_of_gt p.2 (Nat.lt_of_le_of_lt (Nat.le_trans (Nat.le_max_right _ _) hmp) hLZ')
+      dsimp only [σ₂]
+      rw [updateEnv_ne _ _ hpZ, updateEnv_ne _ _ hpZ',
+        SecondOrderPSpaceExpArith.eval_updateStr_unused Z _ ρ' _ p.2 hpZt,
+        SecondOrderPSpaceExpArith.eval_updateStr_unused Z' _ ρ' σ' p.2 hpZ't]
+      exact hL' p htail
+  have hSide_adapt : AllCheckH0 ρ' σ₂ inSide
+      ((inSide.zip hsSide).map fun p => adaptInputStrSave p.1.2 Z Z' p.2) :=
+    allCheckH0_adaptInputStrSave hSide' (inSlots_hasFreeStrVar_false hZΓ hZΔ)
+      (fun p hpIn => soHasFreeStrVar_of_strCap_lt
+        (Nat.lt_of_le_of_lt (slots_strCap_le (Γ := Γ) (Δ := Δ) (Or.inl hpIn)) hZ'_cap))
+      (Nat.ne_of_lt hZZ') hhsZ'
+  have hr_adapt : evalSymBool0 ρ' σ₂
+      (checkH0 pol (φ.renameStr Y Z) (adaptRenameStrSave φ Y Z Z' r)) = true :=
+    checkH0_adaptRenameStrSave pol φ Y Z Z' (evalSymStr0 ρ' σ' g) r ρ' σ'
+      hZφ (soHasFreeStrVar_of_strCap_lt hφZ') (Nat.ne_of_lt hYZ') (Nat.ne_of_lt hZZ') hrmZ' helim.2
+  have hOut_fresh : ∀ p ∈ outSlots Γ Δ,
+      p.2.hasFreeStrVar Z = false ∧ p.2.hasFreeStrVar Z' = false := by
+    have hZ_out := outSlots_hasFreeStrVar_false hZΓ hZΔ
+    exact fun p hpOut => ⟨hZ_out p hpOut,
+      soHasFreeStrVar_of_strCap_lt (Nat.lt_of_le_of_lt (slots_strCap_le (Or.inr hpOut)) hZ'_cap)⟩
+  exact ⟨hZZ', hgZ', hL₂, hSide_adapt, hr_adapt, hOut_fresh⟩
 
 /-- Soundness helper for `ViProof.exStrL` at level `0`. -/
 theorem vi0_extract_sound_exStrL {L : List (Nat × NumTerm)} {Γ Δ : List SOFormula}
@@ -1304,73 +1328,20 @@ theorem vi0_extract_sound_exStrL {L : List (Nat × NumTerm)} {Γ Δ : List SOFor
         rw [removeAt_length _ _ (by rw [hlen]; simp [outSlots, hsf]), hlen]
         simp [outSlots, hsf, List.length_append]; try omega)
     (fun ρ' σ' h' hL' hSide' hn1 hn2 hn3 hn4 hchk' => by
-      set g := (elimStr0 h').1
-      set r := (elimStr0 h').2
       have helim := checkH0_elimStr0 (pol := true) (Y := Y) (t := t) (ψ := φ) (h := h')
         (ρ := ρ') (σ := σ') hn1 hn2 hn3 hn4 (by simpa using hchk')
       set hsSide := hsIn.drop 1
       set inSide := inSlots Γ Δ
       set Z' := max Z (max Y (max (max (maxLenCtxStr L) (numTermMaxStrVar t))
         (max φ.strCap (max (maxListStrCap Γ) (max (maxListStrCap Δ)
-          (max h'.maxStrVar (max r.maxStrVar
+          (max h'.maxStrVar (max (elimStr0 h').2.maxStrVar
             (max (maxListHStr hsSide) (maxCheckH0Str inSide hsSide))))))))) + 1
-      have hZZ' : Z < Z' := by dsimp only [Z']; omega
-      have hgZ' : g.maxStrVar < Z' := by
-        have hle := (elimStr0_maxStrVar_le h').1; dsimp only [g, Z'] at hle ⊢; omega
-      have hrZ' : r.maxStrVar < Z' := by
-        have hle := (elimStr0_maxStrVar_le h').2; dsimp only [r, Z'] at hle ⊢; omega
-      let σ₂ := updateEnv (updateEnv σ' Z' (σ' Z)) Z (evalSymStr0 ρ' σ' g)
-      have hL₂ : satSOLenCtx ρ' σ₂ ((Z, t) :: L) := by
-        intro p hpL
-        rw [List.mem_cons] at hpL
-        rcases hpL with rfl | htail
-        · simp only [σ₂, updateEnv_same]
-          rw [SecondOrderPSpaceExpArith.eval_updateStr_unused Z (evalSymStr0 ρ' σ' g) ρ' _ t hZt,
-            SecondOrderPSpaceExpArith.eval_updateStr_unused Z' (σ' Z) ρ' σ' t
-              (numTerm_hasStrVar_of_gt t (by dsimp only [Z']; omega))]
-          exact helim.1
-        · obtain ⟨hpZ, hpZt⟩ := hZL p htail
-          have hmp : max p.1 (numTermMaxStrVar p.2) ≤ maxLenCtxStr L :=
-            le_listMaxNat (List.mem_map_of_mem htail)
-          have hpZ' : p.1 ≠ Z' := Nat.ne_of_lt (by dsimp only [Z']; omega)
-          have hpZ't : p.2.hasStrVar Z' = false :=
-            numTerm_hasStrVar_of_gt p.2 (by dsimp only [Z']; omega)
-          dsimp only [σ₂]
-          rw [updateEnv_ne _ _ hpZ, updateEnv_ne _ _ hpZ',
-            SecondOrderPSpaceExpArith.eval_updateStr_unused Z _ ρ' _ p.2 hpZt,
-            SecondOrderPSpaceExpArith.eval_updateStr_unused Z' _ ρ' σ' p.2 hpZ't]
-          exact hL' p htail
-      have hSide_adapt : AllCheckH0 ρ' σ₂ inSide
-          ((inSide.zip hsSide).map fun p => adaptInputStrSave p.1.2 Z Z' p.2) := by
-        refine allCheckH0_adaptInputStrSave hSide' ?_ ?_ (Nat.ne_of_lt hZZ') (by dsimp only [Z']; omega)
-        · intro p hpIn
-          simp only [inSide, inSlots, List.mem_append, List.mem_filterMap] at hpIn
-          rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
-          · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq; exact hZΓ γ hγ
-          · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq; exact hZΔ δ hδ
-        · intro p hpIn
-          have hle := slots_strCap_le (Γ := Γ) (Δ := Δ) (Or.inl hpIn)
-          exact soHasFreeStrVar_of_strCap_lt (Nat.lt_of_le_of_lt hle (by dsimp only [Z']; omega))
-      have hr_adapt : evalSymBool0 ρ' σ₂
-          (checkH0 true (φ.renameStr Y Z) (adaptRenameStrSave φ Y Z Z' r)) = true :=
-        checkH0_adaptRenameStrSave true φ Y Z Z' (evalSymStr0 ρ' σ' g) r ρ' σ'
-          hZφ (soHasFreeStrVar_of_strCap_lt (by dsimp only [Z']; omega))
-          (by dsimp only [Z']; omega) (Nat.ne_of_lt hZZ') hrZ' helim.2
-      have hOut_fresh : ∀ p ∈ outSlots Γ Δ,
-          p.2.hasFreeStrVar Z = false ∧ p.2.hasFreeStrVar Z' = false := by
-        intro p hpOut
-        have hZ_p : p.2.hasFreeStrVar Z = false := by
-          simp only [outSlots, List.mem_append, List.mem_filterMap] at hpOut
-          rcases hpOut with ⟨δ, hδ, heq⟩ | ⟨γ, hγ, heq⟩
-          · dsimp only [outRightSlot] at heq; split_ifs at heq; cases heq; exact hZΔ δ hδ
-          · dsimp only [outLeftSlot] at heq; split_ifs at heq; cases heq; exact hZΓ γ hγ
-        have hZ'_p : p.2.hasFreeStrVar Z' = false :=
-          soHasFreeStrVar_of_strCap_lt
-            (Nat.lt_of_le_of_lt (slots_strCap_le (Or.inr hpOut)) (by dsimp only [Z']; omega))
-        exact ⟨hZ_p, hZ'_p⟩
+      obtain ⟨hZZ', hgZ', hL₂, hSide_adapt, hr_adapt, hOut_fresh⟩ :=
+        vi0_str_elim_setup true hZL hZt hZΓ hZΔ hZφ hL' hSide' helim
+      let σ₂ := updateEnv (updateEnv σ' Z' (σ' Z)) Z (evalSymStr0 ρ' σ' (elimStr0 h').1)
       by_cases hs_sub : isStrictSigmaB1 (φ.renameStr Y Z) = true
       · have hIn_prem : AllCheckH0 ρ' σ₂ (inSlots (φ.renameStr Y Z :: Γ) Δ)
-            (adaptRenameStrSave φ Y Z Z' r ::
+            (adaptRenameStrSave φ Y Z Z' (elimStr0 h').2 ::
               ((inSide.zip hsSide).map fun p => adaptInputStrSave p.1.2 Z Z' p.2)) := by
           simp only [inSlots_cons_left, hs_sub, ↓reduceIte, List.singleton_append]
           exact allCheckH0_cons_mk hr_adapt hSide_adapt
@@ -1450,73 +1421,20 @@ theorem vi0_extract_sound_allStrR {L : List (Nat × NumTerm)} {Γ Δ : List SOFo
         simp only [hpf, Bool.false_eq_true, ↓reduceIte]
         rw [List.length_drop, hlen]; simp [outSlots, hpf])
     (fun ρ' σ' h' hL' hSide' hn1 hn2 hn3 hn4 hchk' => by
-      set g := (elimStr0 h').1
-      set r := (elimStr0 h').2
       have helim := checkH0_elimStr0 (pol := false) (Y := Y) (t := t) (ψ := φ) (h := h')
         (ρ := ρ') (σ := σ') hn1 hn2 hn3 hn4 (by simpa using hchk')
       set hsSide := removeAt (Γ.filterMap inLeftSlot).length hsIn
       set inSide := inSlots Γ Δ
       set Z' := max Z (max Y (max (max (maxLenCtxStr L) (numTermMaxStrVar t))
         (max φ.strCap (max (maxListStrCap Γ) (max (maxListStrCap Δ)
-          (max h'.maxStrVar (max r.maxStrVar
+          (max h'.maxStrVar (max (elimStr0 h').2.maxStrVar
             (max (maxListHStr hsSide) (maxCheckH0Str inSide hsSide))))))))) + 1
-      have hZZ' : Z < Z' := by dsimp only [Z']; omega
-      have hgZ' : g.maxStrVar < Z' := by
-        have hle := (elimStr0_maxStrVar_le h').1; dsimp only [g, Z'] at hle ⊢; omega
-      have hrZ' : r.maxStrVar < Z' := by
-        have hle := (elimStr0_maxStrVar_le h').2; dsimp only [r, Z'] at hle ⊢; omega
-      let σ₂ := updateEnv (updateEnv σ' Z' (σ' Z)) Z (evalSymStr0 ρ' σ' g)
-      have hL₂ : satSOLenCtx ρ' σ₂ ((Z, t) :: L) := by
-        intro p hpL
-        rw [List.mem_cons] at hpL
-        rcases hpL with rfl | htail
-        · simp only [σ₂, updateEnv_same]
-          rw [SecondOrderPSpaceExpArith.eval_updateStr_unused Z (evalSymStr0 ρ' σ' g) ρ' _ t hZt,
-            SecondOrderPSpaceExpArith.eval_updateStr_unused Z' (σ' Z) ρ' σ' t
-              (numTerm_hasStrVar_of_gt t (by dsimp only [Z']; omega))]
-          exact helim.1
-        · obtain ⟨hpZ, hpZt⟩ := hZL p htail
-          have hmp : max p.1 (numTermMaxStrVar p.2) ≤ maxLenCtxStr L :=
-            le_listMaxNat (List.mem_map_of_mem htail)
-          have hpZ' : p.1 ≠ Z' := Nat.ne_of_lt (by dsimp only [Z']; omega)
-          have hpZ't : p.2.hasStrVar Z' = false :=
-            numTerm_hasStrVar_of_gt p.2 (by dsimp only [Z']; omega)
-          dsimp only [σ₂]
-          rw [updateEnv_ne _ _ hpZ, updateEnv_ne _ _ hpZ',
-            SecondOrderPSpaceExpArith.eval_updateStr_unused Z _ ρ' _ p.2 hpZt,
-            SecondOrderPSpaceExpArith.eval_updateStr_unused Z' _ ρ' σ' p.2 hpZ't]
-          exact hL' p htail
-      have hSide_adapt : AllCheckH0 ρ' σ₂ inSide
-          ((inSide.zip hsSide).map fun p => adaptInputStrSave p.1.2 Z Z' p.2) := by
-        refine allCheckH0_adaptInputStrSave hSide' ?_ ?_ (Nat.ne_of_lt hZZ') (by dsimp only [Z']; omega)
-        · intro p hpIn
-          simp only [inSide, inSlots, List.mem_append, List.mem_filterMap] at hpIn
-          rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
-          · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq; exact hZΓ γ hγ
-          · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq; exact hZΔ δ hδ
-        · intro p hpIn
-          have hle := slots_strCap_le (Γ := Γ) (Δ := Δ) (Or.inl hpIn)
-          exact soHasFreeStrVar_of_strCap_lt (Nat.lt_of_le_of_lt hle (by dsimp only [Z']; omega))
-      have hr_adapt : evalSymBool0 ρ' σ₂
-          (checkH0 false (φ.renameStr Y Z) (adaptRenameStrSave φ Y Z Z' r)) = true :=
-        checkH0_adaptRenameStrSave false φ Y Z Z' (evalSymStr0 ρ' σ' g) r ρ' σ'
-          hZφ (soHasFreeStrVar_of_strCap_lt (by dsimp only [Z']; omega))
-          (by dsimp only [Z']; omega) (Nat.ne_of_lt hZZ') hrZ' helim.2
-      have hOut_fresh : ∀ p ∈ outSlots Γ Δ,
-          p.2.hasFreeStrVar Z = false ∧ p.2.hasFreeStrVar Z' = false := by
-        intro p hpOut
-        have hZ_p : p.2.hasFreeStrVar Z = false := by
-          simp only [outSlots, List.mem_append, List.mem_filterMap] at hpOut
-          rcases hpOut with ⟨δ, hδ, heq⟩ | ⟨γ, hγ, heq⟩
-          · dsimp only [outRightSlot] at heq; split_ifs at heq; cases heq; exact hZΔ δ hδ
-          · dsimp only [outLeftSlot] at heq; split_ifs at heq; cases heq; exact hZΓ γ hγ
-        have hZ'_p : p.2.hasFreeStrVar Z' = false :=
-          soHasFreeStrVar_of_strCap_lt
-            (Nat.lt_of_le_of_lt (slots_strCap_le (Or.inr hpOut)) (by dsimp only [Z']; omega))
-        exact ⟨hZ_p, hZ'_p⟩
+      obtain ⟨hZZ', hgZ', hL₂, hSide_adapt, hr_adapt, hOut_fresh⟩ :=
+        vi0_str_elim_setup false hZL hZt hZΓ hZΔ hZφ hL' hSide' helim
+      let σ₂ := updateEnv (updateEnv σ' Z' (σ' Z)) Z (evalSymStr0 ρ' σ' (elimStr0 h').1)
       by_cases hpi_sub : isStrictPiB1 (φ.renameStr Y Z) = true
       · have hIn_prem : AllCheckH0 ρ' σ₂ (inSlots Γ (φ.renameStr Y Z :: Δ))
-            (insertAt (Γ.filterMap inLeftSlot).length (adaptRenameStrSave φ Y Z Z' r)
+            (insertAt (Γ.filterMap inLeftSlot).length (adaptRenameStrSave φ Y Z Z' (elimStr0 h').2)
               ((inSide.zip hsSide).map fun p => adaptInputStrSave p.1.2 Z Z' p.2)) := by
           simp only [inSlots, filterMap_inLeftSlot_cons, filterMap_inRightSlot_cons,
             hpi_sub, ↓reduceIte, List.singleton_append, List.append_assoc]
@@ -1616,7 +1534,12 @@ theorem vi0_extract_sound_ind {L : List (Nat × NumTerm)} {Γ Δ : List SOFormul
     (.not (.form (φ.substNum x (.add (.var x) .one)).toSigmaB0))
   set wsComb := List.zipWith (fun wB wS =>
     HVal0.ite cond₀ wB (.letNum x' (.term (.var x)) (.letMin x t condStep wS))) wsBase wsStep
-  have hxx' : x < x' := by dsimp only [x']; omega
+  have hxx' : x < x' := Nat.lt_succ_of_le (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+  have htx' : t.maxVar < x' :=
+    Nat.lt_succ_of_le (Nat.le_trans (maxR (Nat.le_max_left _ _)) (Nat.le_max_left _ _))
+  have hφx' : φ.maxNumVar < x' :=
+    Nat.lt_succ_of_le (Nat.le_trans (maxR (Nat.le_max_right _ _)) (Nat.le_max_left _ _))
+  have hhx' : maxListHVar hsIn < x' := Nat.lt_succ_of_le (maxR (maxR (Nat.le_max_left _ _)))
   have hwB_len : wsBase.length = (outSlots Γ Δ).length := by
     dsimp only [wsBase]; rw [List.length_drop, hlenB]; simp [outSlots, hp0]
   have hStep_raw_len : (vi0_extract dStep hsIn').length =
@@ -1636,18 +1559,8 @@ theorem vi0_extract_sound_ind {L : List (Nat × NumTerm)} {Γ Δ : List SOFormul
     dsimp only [wsStep]
     rw [removeAt_length _ _ (by rw [hrm1_len]; simp [outΔLen]), hrm1_len]
     simp [outSlots, outΔLen]
-  have hx_out : ∀ p ∈ outSlots Γ Δ, p.2.maxNumVar < x := by
-    intro p hpOut
-    simp only [outSlots, List.mem_append, List.mem_filterMap] at hpOut
-    rcases hpOut with ⟨δ, hδ, heq⟩ | ⟨γ, hγ, heq⟩
-    · dsimp only [outRightSlot] at heq; split_ifs at heq; cases heq; exact hfresh.2.2.2 δ hδ
-    · dsimp only [outLeftSlot] at heq; split_ifs at heq; cases heq; exact hfresh.2.2.1 γ hγ
-  have hx_in : ∀ p ∈ inTs, p.2.maxNumVar < x := by
-    intro p hpIn
-    simp only [inTs, inSlots, List.mem_append, List.mem_filterMap] at hpIn
-    rcases hpIn with ⟨γ, hγ, heq⟩ | ⟨δ, hδ, heq⟩
-    · dsimp only [inLeftSlot] at heq; split_ifs at heq; cases heq; exact hfresh.2.2.1 γ hγ
-    · dsimp only [inRightSlot] at heq; split_ifs at heq; cases heq; exact hfresh.2.2.2 δ hδ
+  have hx_out := outSlots_maxNumVar_lt hfresh.2.2.1 hfresh.2.2.2
+  have hx_in := inSlots_maxNumVar_lt hfresh.2.2.1 hfresh.2.2.2
   by_cases hsatt : satSO ρ σ (φ.substNum x t)
   · exact existsCheckH0_cons_of_head ((checkH0_hasNoStrQuant_iff hnst .unit ρ σ).mpr hsatt)
   · refine existsCheckH0_cons_of_tail ?_
@@ -1677,7 +1590,7 @@ theorem vi0_extract_sound_ind {L : List (Nat × NumTerm)} {Γ Δ : List SOFormul
             · subst hux; simp [updateEnv, Nat.ne_of_lt hxx']
             · simp [ρ₁, updateEnv, hux]
           rw [hc]
-          exact satSO_updateNum_fresh x' (ρ x) (updateEnv ρ x m') σ φ (by dsimp only [x']; omega)
+          exact satSO_updateNum_fresh x' (ρ x) (updateEnv ρ x m') σ φ hφx'
         have h2 : satSO (updateEnv (updateEnv ρ₁ x m') x
               ((NumTerm.add (.var x) .one).eval (updateEnv ρ₁ x m') σ)) σ φ ↔
             satSO (updateEnv ρ x (m' + 1)) σ φ := by
@@ -1689,10 +1602,10 @@ theorem vi0_extract_sound_ind {L : List (Nat × NumTerm)} {Γ Δ : List SOFormul
             · subst hux; simp [updateEnv, Nat.ne_of_lt hxx']
             · simp [ρ₁, updateEnv, hux]
           rw [hev, hc]
-          exact satSO_updateNum_fresh x' (ρ x) (updateEnv ρ x (m' + 1)) σ φ (by dsimp only [x']; omega)
+          exact satSO_updateNum_fresh x' (ρ x) (updateEnv ρ x (m' + 1)) σ φ hφx'
         simp [h1, h2]
       have ht₁ : t.eval ρ₁ σ = t.eval ρ σ :=
-        SecondOrderPSpaceExpArith.eval_update_fresh x' (ρ x) ρ σ t (by dsimp only [x']; omega)
+        SecondOrderPSpaceExpArith.eval_update_fresh x' (ρ x) ρ σ t htx'
       have hex_cond : ∃ m' < t.eval ρ₁ σ, evalSymBool0 (updateEnv ρ₁ x m') σ condStep = true :=
         ⟨m, by rw [ht₁]; exact hm_lt, (hcondStep_eq m).mpr ⟨hpm, hnpm⟩⟩
       set k := firstIdx0 (t.eval ρ₁ σ) (fun m' => evalSymBool0 (updateEnv ρ₁ x m') σ condStep)
@@ -1712,7 +1625,7 @@ theorem vi0_extract_sound_ind {L : List (Nat × NumTerm)} {Γ Δ : List SOFormul
         exact allCheckH0_adaptInputNumSave hIn
           (fun p hpIn => soHasFreeNumVar_of_maxNumVar_lt (hx_in p hpIn))
           (fun p hpIn => soHasFreeNumVar_of_maxNumVar_lt (Nat.lt_trans (hx_in p hpIn) hxx'))
-          (Nat.ne_of_lt hxx') (by dsimp only [x']; omega)
+          (Nat.ne_of_lt hxx') hhx'
       have hstep := ihStep ρ₂ σ hL₂ hIn₂
       simp only [outSlots, filterMap_outRightSlot_cons, filterMap_outLeftSlot_cons,
         hp1, hltf, hsf, Bool.false_eq_true, ↓reduceIte, List.nil_append, List.singleton_append,
@@ -1730,8 +1643,7 @@ theorem vi0_extract_sound_ind {L : List (Nat × NumTerm)} {Γ Δ : List SOFormul
             by_cases hux : u = x
             · subst hux; simp [updateEnv, Nat.ne_of_lt hxx']
             · simp [ρ₂, ρ₁, updateEnv, hux]
-          rw [hev, hc, satSO_updateNum_fresh x' (ρ x) (updateEnv ρ x (k + 1)) σ φ
-            (by dsimp only [x']; omega)]
+          rw [hev, hc, satSO_updateNum_fresh x' (ρ x) (updateEnv ρ x (k + 1)) σ φ hφx']
           exact hpk_pair.2
         · rcases existsCheckH0_mid_or_removeAt hdrop_len hdrop with hlt_chk | hrm1
           · exfalso
@@ -1747,8 +1659,7 @@ theorem vi0_extract_sound_ind {L : List (Nat × NumTerm)} {Γ Δ : List SOFormul
                 by_cases hux : u = x
                 · subst hux; simp [ρ₂, updateEnv, Nat.ne_of_lt hxx']
                 · simp [ρ₂, ρ₁, updateEnv, hux]
-              rw [hc, satSO_updateNum_fresh x' (ρ x) (updateEnv ρ x k) σ φ
-                (by dsimp only [x']; omega)]
+              rw [hc, satSO_updateNum_fresh x' (ρ x) (updateEnv ρ x k) σ φ hφx']
               exact hpk_pair.1
             · exact hrest
       rcases hstep_Ex with ⟨⟨p, wS⟩, hp_step, hchk_S⟩
