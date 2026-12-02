@@ -523,6 +523,7 @@ import PNP.DualLightAffineSoundCore
 import PNP.DualLightAffineSoundImp
 import PNP.DualLightAffineSoundMid
 import PNP.DualLightAffineUnstratSep
+import PNP.DualWeakPHPAndPseudoSurjectivityAtlas
 import PNP.DynamicalSatisfiabilityResKSpace
 import PNP.EFAutomatabilityBarrier
 import PNP.EFReflectionPrinciple
@@ -771,9 +772,12 @@ import PNP.KrajicekCommInterpolationAtlas
 import PNP.KrajicekCommInterpolationCore
 import PNP.KrajicekDOMInterpolationAndIndependence
 import PNP.KrajicekDOMToCPTranslation
+import PNP.KrajicekDWPHPCircuitLBAndHardness
+import PNP.KrajicekDWPHPStudentTeacherEngine
 import PNP.KrajicekDepthDVsDPlusOneSeparation
 import PNP.KrajicekDiagonalizationHierarchy
 import PNP.KrajicekImplicitRamseyHardness
+import PNP.KrajicekPseudoSurjectiveCore
 import PNP.KrajicekPudlakGiWitnessingTheorem
 import PNP.KrajicekPudlakQPCWitnessCore
 import PNP.KrajicekPudlakReflectionAndCollapse

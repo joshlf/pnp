@@ -522,6 +522,7 @@ PNP.DualLightAffineSoundCore
 PNP.DualLightAffineSoundImp
 PNP.DualLightAffineSoundMid
 PNP.DualLightAffineUnstratSep
+PNP.DualWeakPHPAndPseudoSurjectivityAtlas
 PNP.DynamicalSatisfiabilityResKSpace
 PNP.EFAutomatabilityBarrier
 PNP.EFReflectionPrinciple
@@ -770,9 +771,12 @@ PNP.KrajicekCommInterpolationAtlas
 PNP.KrajicekCommInterpolationCore
 PNP.KrajicekDOMInterpolationAndIndependence
 PNP.KrajicekDOMToCPTranslation
+PNP.KrajicekDWPHPCircuitLBAndHardness
+PNP.KrajicekDWPHPStudentTeacherEngine
 PNP.KrajicekDepthDVsDPlusOneSeparation
 PNP.KrajicekDiagonalizationHierarchy
 PNP.KrajicekImplicitRamseyHardness
+PNP.KrajicekPseudoSurjectiveCore
 PNP.KrajicekPudlakGiWitnessingTheorem
 PNP.KrajicekPudlakQPCWitnessCore
 PNP.KrajicekPudlakReflectionAndCollapse
