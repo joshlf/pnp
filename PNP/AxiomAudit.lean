@@ -12,6 +12,9 @@ import PNP.ABSRWAC0PHPLowerBounds
 import PNP.ABSRWBoundaryExpansion
 import PNP.ABSRWGeneratorCore
 import PNP.ABSRWGeneratorLowerBounds
+import PNP.ABSRWGeneratorTautologyCore
+import PNP.ABSRWNWPolynomialCalculusLB
+import PNP.ABSRWNWResolutionWidthSizeLB
 import PNP.ABSRWPCMonomialSpaceAndFregeSpace
 import PNP.ABSRWResolutionClauseSpaceLowerBounds
 import PNP.ABSRWUnifiedProofSpaceCore
@@ -1002,6 +1005,7 @@ import PNP.PCRSizeSpaceTradeoffAllFields
 import PNP.PCXORSubstitutionCore
 import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
+import PNP.PRGProofComplexityABSRWAtlas
 import PNP.PRSimulatesInER
 import PNP.PRWithoutNewVarsEquiv
 import PNP.PTCOmegaNOverLogNPebblingLB

@@ -11,6 +11,9 @@ PNP.ABSRWAC0PHPLowerBounds
 PNP.ABSRWBoundaryExpansion
 PNP.ABSRWGeneratorCore
 PNP.ABSRWGeneratorLowerBounds
+PNP.ABSRWGeneratorTautologyCore
+PNP.ABSRWNWPolynomialCalculusLB
+PNP.ABSRWNWResolutionWidthSizeLB
 PNP.ABSRWPCMonomialSpaceAndFregeSpace
 PNP.ABSRWResolutionClauseSpaceLowerBounds
 PNP.ABSRWUnifiedProofSpaceCore
@@ -1001,6 +1004,7 @@ PNP.PCRSizeSpaceTradeoffAllFields
 PNP.PCXORSubstitutionCore
 PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
+PNP.PRGProofComplexityABSRWAtlas
 PNP.PRSimulatesInER
 PNP.PRWithoutNewVarsEquiv
 PNP.PTCOmegaNOverLogNPebblingLB
