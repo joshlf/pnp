@@ -1,4 +1,7 @@
-ℹ [4491/4735] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4468/4616] Replayed PNP.KayalShiftedPDDetPermLB
+info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
+  [apply] rwa [Nat.mul_comm]
+ℹ [4494/4616] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1835,22 +1838,14 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4744/4797] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4754/4801] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4785/4797] Built PNP.ShiftedPartialDerivativesCore (5.6s)
-ℹ [4786/4797] Built PNP.KayalShiftedPDDetPermLB (19s)
-info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
-  [apply] rwa [Nat.mul_comm]
-✔ [4787/4797] Built PNP.GKKSDepth4ChasmFrontier (16s)
-✔ [4788/4797] Built PNP.ShiftedPartialDerivativesAtlas (5.4s)
-✔ [4789/4797] Built PNP.RazTzameretMultilinearPHPCore (69s)
-✔ [4790/4797] Built PNP.UrquhartAsymmetricSymResLowerBounds (9.7s)
-✔ [4791/4797] Built PNP.SymmetryProofComplexityAtlas (4.4s)
-✔ [4792/4797] Built PNP.RazTzameretMultilinearPHPProof (45s)
-✔ [4793/4797] Built PNP.MultilinearTseitinAndSeparations (537s)
-✔ [4794/4797] Built PNP.MultilinearAlgebraicProofAtlas (4.3s)
-✔ [4795/4797] Built PNP (6.6s)
-ℹ [4796/4797] Built PNP.AxiomAudit (285s)
-info: PNP/AxiomAudit.lean:1328:0: AXIOM_AUDIT_OK declarations=547894 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4797 jobs).
+✔ [4795/4801] Built PNP.AlgebraicGraphColoringEncodingCore (30s)
+✔ [4796/4801] Built PNP.LN17KColoringReductionFromXORCSP (78s)
+✔ [4797/4801] Built PNP.LauriaNordstromColoringGroebnerLB (5.4s)
+✔ [4798/4801] Built PNP.AlgebraicGraphColoringAtlas (4.6s)
+✔ [4799/4801] Built PNP (4.0s)
+ℹ [4800/4801] Built PNP.AxiomAudit (276s)
+info: PNP/AxiomAudit.lean:1332:0: AXIOM_AUDIT_OK declarations=548965 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4801 jobs).

@@ -51,6 +51,8 @@ PNP.AlgebraicF2PolyWordCore
 PNP.AlgebraicFactorClosureAtlas
 PNP.AlgebraicFormulaVsMonomialGrandAtlas
 PNP.AlgebraicGradientAndSuperlinearAtlas
+PNP.AlgebraicGraphColoringAtlas
+PNP.AlgebraicGraphColoringEncodingCore
 PNP.AlgebraicMonomialSpaceFrameworkAtlas
 PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
@@ -649,11 +651,13 @@ PNP.KrajicekS22IndependenceBridge
 PNP.KreiselNCI
 PNP.KrishnamurthySymResUpperBounds
 PNP.LJPropositional
+PNP.LN17KColoringReductionFromXORCSP
 PNP.LSAndLSPlusDAGProofCore
 PNP.LSPlusExponentialSizeLowerBounds
 PNP.LSPlusProtectionAndPHPLowerBound
 PNP.LSPlusSemidefiniteCore
 PNP.LanguageTransport
+PNP.LauriaNordstromColoringGroebnerLB
 PNP.LeastNumberPrincipleSeparations
 PNP.LeivantMarionTieredPSpace
 PNP.LeivantMarionTieredPSpaceBridge

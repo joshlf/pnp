@@ -51,6 +51,8 @@ import PNP.AlgebraicF2PolyWordCore
 import PNP.AlgebraicFactorClosureAtlas
 import PNP.AlgebraicFormulaVsMonomialGrandAtlas
 import PNP.AlgebraicGradientAndSuperlinearAtlas
+import PNP.AlgebraicGraphColoringAtlas
+import PNP.AlgebraicGraphColoringEncodingCore
 import PNP.AlgebraicMonomialSpaceFrameworkAtlas
 import PNP.AlgebraicNaturalProofsBarrier
 import PNP.AlgebraicNaturalProofsCore
@@ -648,11 +650,13 @@ import PNP.KrajicekS22IndependenceBridge
 import PNP.KreiselNCI
 import PNP.KrishnamurthySymResUpperBounds
 import PNP.LJPropositional
+import PNP.LN17KColoringReductionFromXORCSP
 import PNP.LSAndLSPlusDAGProofCore
 import PNP.LSPlusExponentialSizeLowerBounds
 import PNP.LSPlusProtectionAndPHPLowerBound
 import PNP.LSPlusSemidefiniteCore
 import PNP.LanguageTransport
+import PNP.LauriaNordstromColoringGroebnerLB
 import PNP.LeastNumberPrincipleSeparations
 import PNP.LeivantMarionTieredPSpace
 import PNP.LeivantMarionTieredPSpaceBridge
