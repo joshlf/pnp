@@ -659,6 +659,9 @@ import PNP.IPSPCSizeDegreeTradeoff
 import PNP.IPSSuperlinearTC0WireLowerBound
 import PNP.IPSSymmetricPolynomialReductionCore
 import PNP.IPSWireEliminationSwitching
+import PNP.IPZSERFReductionsAndETHSETH
+import PNP.IPZSparsificationCore
+import PNP.IPZSparsificationLemmaBounds
 import PNP.IRCalcCore
 import PNP.IRMCalcCore
 import PNP.IRMCircuitExtraction
@@ -1245,6 +1248,7 @@ import PNP.SoftLinearLogicFPEquiv
 import PNP.SoftLinearLogicNorm
 import PNP.SoftLinearLogicSound
 import PNP.SoftLinearLogicTokens
+import PNP.SparsificationAndFineGrainedETHAtlas
 import PNP.SpiraFormulaBalancing
 import PNP.SquareClockedFamily
 import PNP.SquareCompiler

@@ -48,7 +48,6 @@ Krajíček, Skelley, & Thapen, *J. Symbolic Logic* 72(2):649–672, 2007):
   arithmetic*, J. Symbolic Logic 72(2), 649–672 (2007).
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 set_option linter.unnecessarySeqFocus false
@@ -150,6 +149,26 @@ private theorem pv1Term_rename_liftRen_succ_rename_succ' {ctx : Nat} (t : PV1Ter
   rw [pv1Term_rename_rename_pub, pv1Term_rename_rename_pub, pv1Term_rename_rename_pub,
     pv1Term_rename_rename_pub]; rfl
 
+private theorem lkb_mem_ins1 {α : Type} {x a : α} {xs : List α} :
+    ∀ δ ∈ (x :: xs), δ ∈ (x :: a :: xs) := fun _ h =>
+  (List.mem_cons.mp h).elim (fun h => h ▸ List.mem_cons_self)
+    fun h => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)
+
+private theorem lkb_mem_swap2 {α : Type} {a b : α} {xs : List α} :
+    ∀ γ ∈ (a :: b :: xs), γ ∈ (b :: a :: xs) := fun _ h =>
+  (List.mem_cons.mp h).elim (fun h => h ▸ List.mem_cons_of_mem _ List.mem_cons_self)
+    fun h => (List.mem_cons.mp h).elim (fun h => h ▸ List.mem_cons_self)
+      fun h => List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h)
+
+private theorem lkb_mem_repl {α : Type} {a : α} {xs ys : List α}
+    (ha : a ∈ ys) (hxs : ∀ x ∈ xs, x ∈ ys) : ∀ δ ∈ a :: xs, δ ∈ ys := fun _ h =>
+  (List.mem_cons.mp h).elim (· ▸ ha) fun hm => hxs _ hm
+
+private theorem vi_s0_swap2 {a b : SigmaB0Form} :
+    ∀ γ ∈ [a, b], SOFormula.s0 γ ∈ [SOFormula.s0 b, SOFormula.s0 a] := fun _ h =>
+  (List.mem_cons.mp h).elim (fun h => h ▸ List.mem_cons_of_mem _ List.mem_cons_self)
+    fun h => (List.mem_singleton.mp h) ▸ List.mem_cons_self
+
 private theorem lkb_leTrans' {mode : IndMode} {fLvl indLvl ctx : Nat}
     {Γ Δ : List (BussForm ctx)} (hΔ : AllSigmaKb fLvl Δ)
     (a b c : PV1Term false ctx)
@@ -159,20 +178,14 @@ private theorem lkb_leTrans' {mode : IndMode} {fLvl indLvl ctx : Nat}
   have hImpl : LKBProof mode fLvl indLvl Γ
       (.impl (.conj (.le a b) (.le b c)) (.le a c) :: .le a c :: Δ) :=
     .basicAx (.leTrans a b c) List.mem_cons_self
+  have h0 : IsSigmaKb fLvl (.le a b) := isSigmaKb_of_isSigma0b fLvl rfl
+  have h0c : IsSigmaKb fLvl (.le b c) := isSigmaKb_of_isSigma0b fLvl rfl
   apply LKBProof.cut (.impl (.conj (.le a b) (.le b c)) (.le a c))
     (isSigmaKb_of_isSigma0b fLvl rfl) hImpl
   apply LKBProof.implL (isLowerKb_of_isSigma0b fLvl rfl)
   · apply LKBProof.conjR (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ)
-    · exact .weaken (fun _ h => h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))
-        (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) h1
-    · exact .weaken (fun _ h => h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))
-        (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) h2
+    · exact .weaken (fun _ h => h) lkb_mem_ins1 (allSigmaKb_cons h0 hΔ) h1
+    · exact .weaken (fun _ h => h) lkb_mem_ins1 (allSigmaKb_cons h0c hΔ) h2
   · exact .ax List.mem_cons_self List.mem_cons_self (isSigmaKb_of_isSigma0b fLvl rfl)
 
 /-- Right-hand equality substitution inside an inequality `a ≤ b` in `LKBProof`. -/
@@ -192,26 +205,13 @@ theorem lkb_eqSubst_le_right {mode : IndMode} {fLvl indLvl ctx : Nat}
     exact .eqSubst b c φ (isSigmaKb_of_isSigma0b fLvl rfl)
   have hΔ' : AllSigmaKb fLvl (.le a c :: Δ) := allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ
   have heq' : LKBProof mode fLvl indLvl Γ (.eq b c :: .le a c :: Δ) :=
-    .weaken (fun _ h => h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))
-      (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) heq
+    .weaken (fun _ h => h) lkb_mem_ins1 (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) heq
   have hle' : LKBProof mode fLvl indLvl (.eq b c :: Γ) (.le a b :: .le a c :: Δ) :=
-    .weaken (fun _ h => List.mem_cons_of_mem _ h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))
+    .weaken (fun _ h => List.mem_cons_of_mem _ h) lkb_mem_ins1
       (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) hle
   exact .cut (.eq b c) (isSigmaKb_of_isSigma0b fLvl rfl) heq'
     (.cut (.le a b) (isSigmaKb_of_isSigma0b fLvl rfl) hle'
-      (.weaken (fun γ h => by
-          rcases List.mem_cons.mp h with rfl | h'
-          · exact List.mem_cons_of_mem _ List.mem_cons_self
-          · rcases List.mem_cons.mp h' with rfl | h''
-            · exact List.mem_cons_self
-            · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h''))
-        (fun _ h => h) hΔ' h1))
+      (.weaken lkb_mem_swap2 (fun _ h => h) hΔ' h1))
 
 private theorem lkb_eqSubst_le_left {mode : IndMode} {fLvl indLvl ctx : Nat}
     {Γ Δ : List (BussForm ctx)} (hΔ : AllSigmaKb fLvl Δ)
@@ -229,26 +229,13 @@ private theorem lkb_eqSubst_le_left {mode : IndMode} {fLvl indLvl ctx : Nat}
     exact .eqSubst a b φ (isSigmaKb_of_isSigma0b fLvl rfl)
   have hΔ' : AllSigmaKb fLvl (.le b c :: Δ) := allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ
   have heq' : LKBProof mode fLvl indLvl Γ (.eq a b :: .le b c :: Δ) :=
-    .weaken (fun _ h => h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))
-      (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) heq
+    .weaken (fun _ h => h) lkb_mem_ins1 (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) heq
   have hle' : LKBProof mode fLvl indLvl (.eq a b :: Γ) (.le a c :: .le b c :: Δ) :=
-    .weaken (fun _ h => List.mem_cons_of_mem _ h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))
+    .weaken (fun _ h => List.mem_cons_of_mem _ h) lkb_mem_ins1
       (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) hle
   exact .cut (.eq a b) (isSigmaKb_of_isSigma0b fLvl rfl) heq'
     (.cut (.le a c) (isSigmaKb_of_isSigma0b fLvl rfl) hle'
-      (.weaken (fun γ h => by
-          rcases List.mem_cons.mp h with rfl | h'
-          · exact List.mem_cons_of_mem _ List.mem_cons_self
-          · rcases List.mem_cons.mp h' with rfl | h''
-            · exact List.mem_cons_self
-            · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h''))
-        (fun _ h => h) hΔ' h1))
+      (.weaken lkb_mem_swap2 (fun _ h => h) hΔ' h1))
 
 private theorem lkb_addMonoLeft {mode : IndMode} {fLvl indLvl ctx : Nat}
     {Γ Δ : List (BussForm ctx)} (hΔ : AllSigmaKb fLvl Δ)
@@ -256,11 +243,7 @@ private theorem lkb_addMonoLeft {mode : IndMode} {fLvl indLvl ctx : Nat}
     (hle : LKBProof mode fLvl indLvl Γ (.le a b :: Δ)) :
     LKBProof mode fLvl indLvl Γ (.le (addTerm a c) (addTerm b c) :: Δ) := by
   have hle' : LKBProof mode fLvl indLvl Γ (.le a b :: .le (addTerm a c) (addTerm b c) :: Δ) :=
-    .weaken (fun _ h => h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))
-      (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) hle
+    .weaken (fun _ h => h) lkb_mem_ins1 (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) hle
   apply LKBProof.cut (.impl (.le a b) (.le (addTerm a c) (addTerm b c)))
     (isSigmaKb_of_isSigma0b fLvl rfl) (.arithAx (.addMonoLeft a b c) List.mem_cons_self)
   exact .implL (isLowerKb_of_isSigma0b fLvl rfl) hle'
@@ -278,23 +261,13 @@ private theorem lkb_eqSym {mode : IndMode} {fLvl indLvl ctx : Nat}
     simp only [φ, BussForm.subst, pv1Term_substOne_rename_pub]; rfl
   have hΔ' : AllSigmaKb fLvl (.eq b a :: Δ) := allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ
   have heq' : LKBProof mode fLvl indLvl Γ (.eq a b :: .eq b a :: Δ) :=
-    .weaken (fun _ h => h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))
-      (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) heq
+    .weaken (fun _ h => h) lkb_mem_ins1 (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) heq
   have hSub : LKBProof mode fLvl indLvl (.eq a b :: .eq a a :: Γ) (.eq b a :: Δ) := by
     rw [← hs1, ← hs2]
     exact .eqSubst a b φ (isSigmaKb_of_isSigma0b fLvl rfl)
   apply LKBProof.cut (.eq a b) (isSigmaKb_of_isSigma0b fLvl rfl) heq'
   apply LKBProof.cut (.eq a a) (isSigmaKb_of_isSigma0b fLvl rfl) (.eqRefl a List.mem_cons_self)
-  exact .weaken (fun γ h => by
-      rcases List.mem_cons.mp h with rfl | h'
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-      · rcases List.mem_cons.mp h' with rfl | h''
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h''))
-    (fun _ h => h) hΔ' hSub
+  exact .weaken lkb_mem_swap2 (fun _ h => h) hΔ' hSub
 
 private theorem lkb_substOne_of_eq {mode : IndMode} {fLvl indLvl ctx : Nat}
     {Γ Δ : List (BussForm ctx)} (hΔ : AllSigmaKb fLvl Δ)
@@ -306,28 +279,14 @@ private theorem lkb_substOne_of_eq {mode : IndMode} {fLvl indLvl ctx : Nat}
   have hφb : IsSigmaKb fLvl (φ.subst (substOne b)) = true := by rw [isSigmaKb_subst]; exact hφ
   have hΔ' : AllSigmaKb fLvl (φ.subst (substOne b) :: Δ) := allSigmaKb_cons hφb hΔ
   have heq' : LKBProof mode fLvl indLvl Γ (.eq a b :: φ.subst (substOne b) :: Δ) :=
-    .weaken (fun _ h => h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))
-      (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) heq
+    .weaken (fun _ h => h) lkb_mem_ins1 (allSigmaKb_cons (isSigmaKb_of_isSigma0b fLvl rfl) hΔ) heq
   have h1' : LKBProof mode fLvl indLvl (.eq a b :: Γ) (φ.subst (substOne a) :: φ.subst (substOne b) :: Δ) :=
-    .weaken (fun _ h => List.mem_cons_of_mem _ h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h'))
-      (allSigmaKb_cons hφa hΔ) h1
+    .weaken (fun _ h => List.mem_cons_of_mem _ h) lkb_mem_ins1 (allSigmaKb_cons hφa hΔ) h1
   have hSub : LKBProof mode fLvl indLvl (.eq a b :: φ.subst (substOne a) :: Γ)
       (φ.subst (substOne b) :: Δ) := .eqSubst a b φ hφ
   apply LKBProof.cut (.eq a b) (isSigmaKb_of_isSigma0b fLvl rfl) heq'
   apply LKBProof.cut (φ.subst (substOne a)) hφa h1'
-  exact .weaken (fun γ h => by
-      rcases List.mem_cons.mp h with rfl | h'
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-      · rcases List.mem_cons.mp h' with rfl | h''
-        · exact List.mem_cons_self
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ h''))
-    (fun _ h => h) hΔ' hSub
+  exact .weaken lkb_mem_swap2 (fun _ h => h) hΔ' hSub
 
 private theorem lkb_addSucc_le {mode : IndMode} {fLvl indLvl ctx : Nat}
     {Γ Δ : List (BussForm ctx)} (hΔ : AllSigmaKb fLvl Δ)
@@ -349,23 +308,20 @@ private theorem lkb_addSucc_le {mode : IndMode} {fLvl indLvl ctx : Nat}
       (lkb_eqSym hΔ _ _ (.arithAx (.addOneSucc v₂) List.mem_cons_self)) (ha ▸ h1)
   have h3 : LKBProof mode fLvl indLvl Γ (.le (addTerm v₂ (addTerm oneTerm i)) b :: Δ) :=
     lkb_eqSubst_le_left hΔ _ _ b (.arithAx (.addAssoc v₂ oneTerm i) List.mem_cons_self) h2
-  have h4 : LKBProof mode fLvl indLvl Γ (.le (addTerm v₂ (addTerm i oneTerm)) b :: Δ) := by
+  have h4φ : ∀ t₁ t₂, LKBProof mode fLvl indLvl Γ (.eq t₁ t₂ :: Δ) →
+      LKBProof mode fLvl indLvl Γ (.le (addTerm v₂ t₁) b :: Δ) →
+      LKBProof mode fLvl indLvl Γ (.le (addTerm v₂ t₂) b :: Δ) := by
+    intro t₁ t₂ heq hpre
     let φ : BussForm (ctx + 1) := .le (addTerm (v₂.rename Fin.succ) (.var 0)) (b.rename Fin.succ)
-    have ha : φ.subst (substOne (addTerm oneTerm i)) = .le (addTerm v₂ (addTerm oneTerm i)) b := by
+    have ha : φ.subst (substOne t₁) = .le (addTerm v₂ t₁) b := by
       simp only [φ, BussForm.subst, pv1Term_subst_addTerm', pv1Term_substOne_rename_pub]; rfl
-    have hb : φ.subst (substOne (addTerm i oneTerm)) = .le (addTerm v₂ (addTerm i oneTerm)) b := by
+    have hb : φ.subst (substOne t₂) = .le (addTerm v₂ t₂) b := by
       simp only [φ, BussForm.subst, pv1Term_subst_addTerm', pv1Term_substOne_rename_pub]; rfl
     rw [← hb]
-    exact lkb_substOne_of_eq hΔ (addTerm oneTerm i) (addTerm i oneTerm) φ
-      (isSigmaKb_of_isSigma0b fLvl rfl) (.arithAx (.addComm oneTerm i) List.mem_cons_self) (ha ▸ h3)
-  let φ : BussForm (ctx + 1) := .le (addTerm (v₂.rename Fin.succ) (.var 0)) (b.rename Fin.succ)
-  have ha : φ.subst (substOne (addTerm i oneTerm)) = .le (addTerm v₂ (addTerm i oneTerm)) b := by
-    simp only [φ, BussForm.subst, pv1Term_subst_addTerm', pv1Term_substOne_rename_pub]; rfl
-  have hb : φ.subst (substOne (succTerm i)) = .le (addTerm v₂ (succTerm i)) b := by
-    simp only [φ, BussForm.subst, pv1Term_subst_addTerm', pv1Term_substOne_rename_pub]; rfl
-  rw [← hb]
-  exact lkb_substOne_of_eq hΔ (addTerm i oneTerm) (succTerm i) φ
-    (isSigmaKb_of_isSigma0b fLvl rfl) (.arithAx (.addOneSucc i) List.mem_cons_self) (ha ▸ h4)
+    exact lkb_substOne_of_eq hΔ t₁ t₂ φ (isSigmaKb_of_isSigma0b fLvl rfl) heq (ha ▸ hpre)
+  have h4 := h4φ (addTerm oneTerm i) (addTerm i oneTerm)
+    (.arithAx (.addComm oneTerm i) List.mem_cons_self) h3
+  exact h4φ (addTerm i oneTerm) (succTerm i) (.arithAx (.addOneSucc i) List.mem_cons_self) h4
 
 /-! ### `T¹₂` / `S²₂` Provability of `LMIN` and `LLI` -/
 
@@ -410,7 +366,7 @@ theorem t12_proves_lmin {ctx : Nat} (I : PV1LMinInstance ctx) :
           exact pv1Term_rename_id_pub I.val
         · exact pv1Term_rename_zeroTerm' Fin.succ
       rw [hsub0]
-      apply LKBProof.exBR I.init (by omega) hΔ
+      apply LKBProof.exBR I.init le_rfl hΔ
       · exact lkb_minLeRight hΔ I.initRaw I.aBound
       · have hsubI : (BussForm.le (addTerm I.val zeroTerm) (I.bBound.rename Fin.succ)).subst
             (substOne I.init) = .le (addTerm (I.val.subst (substOne I.init)) zeroTerm) I.bBound := by
@@ -427,7 +383,7 @@ theorem t12_proves_lmin {ctx : Nat} (I : PV1LMinInstance ctx) :
     · -- Step `Φ(k), k + 1 ≤ b + 1 ⊢ Φ(k + 1) :: Δ↑`:
       let Δ1 := Δ.map (·.rename Fin.succ)
       have hΔ1 : AllSigmaKb 1 Δ1 := allSigmaKb_map_rename Fin.succ hΔ
-      apply LKBProof.exBL (by omega)
+      apply LKBProof.exBL le_rfl
       -- Context `ctx + 2`: `var 0 = x`, `var 1 = k`, tail `= ρ`.
       let Δ2 := Δ1.map (·.rename Fin.succ)
       have hΔ2 : AllSigmaKb 1 Δ2 := allSigmaKb_map_rename Fin.succ hΔ1
@@ -447,11 +403,8 @@ theorem t12_proves_lmin {ctx : Nat} (I : PV1LMinInstance ctx) :
         have hΦ2 : IsSigmaKb 1 ((Φ.subst (substZeroInPlace (succTerm (.var 0)))).rename Fin.succ) = true := by
           rw [isSigmaKb_rename, isSigmaKb_subst]; exact hΦ
         change Ti2Proof 1 _ ((Φ.subst (substZeroInPlace (succTerm (.var 0)))).rename Fin.succ :: Δ2)
-        refine .weaken (fun _ h => h) (fun δ hδ => ?_)
+        refine .weaken (fun _ h => h) (lkb_mem_repl (List.mem_cons_of_mem _ hT_mem) fun _ h => h)
           (allSigmaKb_cons hT_ok (allSigmaKb_cons hΦ2 hΔ2)) ?_
-        · rcases List.mem_cons.mp hδ with rfl | h'
-          · exact List.mem_cons_of_mem _ hT_mem
-          · exact h'
         · have hTren : (I.totalityBussForm.rename Fin.succ).rename Fin.succ =
               .exB a2 (.le (I.val.subst (Fin.cases (.var 0) (fun j => .var j.succ.succ.succ)))
                 ((I.val.subst (substZeroInPlace I.step)).subst
@@ -463,7 +416,7 @@ theorem t12_proves_lmin {ctx : Nat} (I : PV1LMinInstance ctx) :
             · rw [pv1Term_rename_rename_pub, ← pv1Term_subst_var_pub (r := liftRen Fin.succ ∘ liftRen Fin.succ)]
               congr 1; funext j; cases j using Fin.cases <;> rfl
           rw [hTren]
-          apply LKBProof.exBR (.var 0) (by omega) (allSigmaKb_cons hΦ2 hΔ2)
+          apply LKBProof.exBR (.var 0) le_rfl (allSigmaKb_cons hΦ2 hΔ2)
           · exact .ax (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self
               (isSigmaKb_of_isSigma0b 1 rfl)
           · have hsub0 : (BussForm.le (I.val.subst (Fin.cases (.var 0) (fun j => .var j.succ.succ.succ)))
@@ -494,7 +447,7 @@ theorem t12_proves_lmin {ctx : Nat} (I : PV1LMinInstance ctx) :
           congr 1; funext j; cases j using Fin.cases <;> rfl
         change Ti2Proof 1 _ ((Φ.subst (substZeroInPlace (succTerm (.var 0)))).rename Fin.succ :: Δ2)
         rw [hGoal]
-        apply LKBProof.exBR xStep (by omega) hΔ2
+        apply LKBProof.exBR xStep le_rfl hΔ2
         · have hxEq : xStep = minTerm (I.stepRaw.subst (Fin.cases (.var 0) p2)) a2 := by
             simp only [xStep, PV1LMinInstance.step, pv1Term_subst_minTerm', a2, a1]
             congr 1; rw [pv1Term_subst_rename_pub, pv1Term_rename_rename_pub,
@@ -529,7 +482,7 @@ theorem t12_proves_lmin {ctx : Nat} (I : PV1LMinInstance ctx) :
     rw [hid, pv1Term_subst_var_pub (r := id)]
     exact pv1Term_rename_id_pub I.val
   rw [hsubEnd]
-  apply LKBProof.exBL (by omega)
+  apply LKBProof.exBL le_rfl
   let Δ1 := Δ.map (·.rename Fin.succ)
   have hΔ1 : AllSigmaKb 1 Δ1 := allSigmaKb_map_rename Fin.succ hΔ
   let b1 := I.bBound.rename Fin.succ
@@ -632,6 +585,21 @@ private theorem lli_stepAt_rename {ctx c₁ c₂ : Nat} (I : PV1LLIInstance ctx)
   simpa only [pv1Term_subst_var_pub] using
     lli_stepAt_subst I pMap i x (fun q => .var (r q))
 
+/-- Clean disjunctive packing of a 3-formula sequent `[A, B, C]` into `[.disj A (.disj B C)]`. -/
+private theorem lkb_packDisj3 {mode : IndMode} {fLvl indLvl ctx : Nat}
+    {Γ : List (BussForm ctx)} {A B C : BussForm ctx}
+    (hA : IsSigmaKb fLvl A = true) (hB : IsSigmaKb fLvl B = true) (hC : IsSigmaKb fLvl C = true)
+    (h : LKBProof mode fLvl indLvl Γ [A, B, C]) :
+    LKBProof mode fLvl indLvl Γ [.disj A (.disj B C)] := by
+  have hBC : IsSigmaKb fLvl (.disj B C) = true := by rw [isSigmaKb_disj_eq, hB, hC]; rfl
+  have h2 : LKBProof mode fLvl indLvl Γ [.disj B C, A] :=
+    .disjR (.weaken (fun _ hm => hm) (fun δ hδ => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hδ ⊢
+      rcases hδ with rfl | rfl | rfl <;> [exact Or.inr (Or.inr rfl); exact Or.inl rfl; exact Or.inr (Or.inl rfl)])
+      (allSigmaKb_cons hA (allSigmaKb_cons hB (allSigmaKb_cons hC (allSigmaKb_nil fLvl ctx)))) h)
+  exact .disjR (.weaken (fun _ hm => hm) lkb_mem_swap2
+    (allSigmaKb_cons hBC (allSigmaKb_cons hA (allSigmaKb_nil fLvl ctx))) h2)
+
 /-- **First-Order `T¹₂` Provability of `LLI` (`t12_proves_lli`):**
 Every `PV1LLIInstance` is provably total in `T¹₂` (`Ti2Proof 1 [] [I.totalityBussForm]`) via
 linear `Σ₁ᵇ-IND` on `Φ(i) := ∃ x ≤ b, good(i, x)`. -/
@@ -653,7 +621,7 @@ theorem t12_proves_lli {ctx : Nat} (I : PV1LLIInstance ctx) :
         congr 1; congr 1
         exact pv1Term_rename_zeroTerm' Fin.succ
       rw [hsub0]
-      apply LKBProof.exBR I.init (by omega) hΔ
+      apply LKBProof.exBR I.init le_rfl hΔ
       · exact lkb_minLeRight hΔ I.initRaw I.bBound
       · have hsubI : (I.goodBuss (fun j => .var j.succ) zeroTerm (.var 0)).subst
             (substOne I.init) = I.goodBuss PV1Term.var zeroTerm I.init := by
@@ -664,18 +632,15 @@ theorem t12_proves_lli {ctx : Nat} (I : PV1LLIInstance ctx) :
               I.goodBuss PV1Term.var zeroTerm I.init :: Δ) :=
           .negR (isLowerKb_of_isSigma0b 1 rfl)
             (.ax List.mem_cons_self List.mem_cons_self (isSigmaKb_of_isSigma0b 1 rfl))
-        exact .weaken (fun _ h => h) (fun δ hδ => by
-            rcases List.mem_cons.mp hδ with rfl | h'
-            · exact List.mem_cons_of_mem _ List.mem_cons_self
-            · rcases List.mem_cons.mp h' with rfl | h''
-              · exact List.mem_cons_self
-              · exact List.mem_cons_of_mem _ h'')
+        exact .weaken (fun _ h => h)
+          (lkb_mem_repl (List.mem_cons_of_mem _ List.mem_cons_self)
+            (lkb_mem_repl List.mem_cons_self fun _ h => List.mem_cons_of_mem _ h))
           (allSigmaKb_cons (isSigmaKb_of_isSigma0b 1 rfl)
             (allSigmaKb_cons (isSigmaKb_of_isSigma0b 1 rfl) hΔ)) hNeg
     · -- Inductive step `Φ(i), i + 1 ≤ a ⊢ Φ(i + 1) :: Δ↑`:
       let Δ1 := Δ.map (·.rename Fin.succ)
       have hΔ1 : AllSigmaKb 1 Δ1 := allSigmaKb_map_rename Fin.succ hΔ
-      apply LKBProof.exBL (by omega)
+      apply LKBProof.exBL le_rfl
       let Δ2 := Δ1.map (·.rename Fin.succ)
       have hΔ2 : AllSigmaKb 1 Δ2 := allSigmaKb_map_rename Fin.succ hΔ1
       let a2 := (I.aBound.rename Fin.succ).rename Fin.succ
@@ -688,7 +653,7 @@ theorem t12_proves_lli {ctx : Nat} (I : PV1LLIInstance ctx) :
         rfl
       change Ti2Proof 1 _ ((Φ.subst (substZeroInPlace (succTerm (.var 0)))).rename Fin.succ :: Δ2)
       rw [hGoal]
-      apply LKBProof.exBR xNext (by omega) hΔ2
+      apply LKBProof.exBR xNext le_rfl hΔ2
       · have hxEq : xNext = minTerm (I.stepRaw.subst (Fin.cases (.var 0) (Fin.cases (.var 1) p2))) b2 := by
           simp only [xNext, PV1LLIInstance.stepAt, PV1LLIInstance.step, pv1Term_subst_minTerm', b2]
           congr 1; rw [pv1Term_subst_rename_pub, pv1Term_subst_rename_pub,
@@ -709,20 +674,17 @@ theorem t12_proves_lli {ctx : Nat} (I : PV1LLIInstance ctx) :
             (.ax List.mem_cons_self List.mem_cons_self (isSigmaKb_of_isSigma0b 1 rfl))
         · have hΔ2' : AllSigmaKb 1 (I.goodBuss p2 (succTerm (.var 1)) xNext :: Δ2) :=
             allSigmaKb_cons (isSigmaKb_of_isSigma0b 1 rfl) hΔ2
-          refine .weaken (fun _ h => h) (fun δ hδ => ?_) (allSigmaKb_cons hT2_ok hΔ2') ?_
-          · rcases List.mem_cons.mp hδ with rfl | h'
-            · exact List.mem_cons_of_mem _ hT2_mem
-            · exact h'
-          · have hT2_ren : (I.type2Buss.rename Fin.succ).rename Fin.succ =
+          refine .weaken (fun _ h => h) (lkb_mem_repl (List.mem_cons_of_mem _ hT2_mem) fun _ h => h)
+            (allSigmaKb_cons hT2_ok hΔ2') ?_
+          · let p3 : Fin ctx → PV1Term false (ctx + 3) := fun j => .var j.succ.succ.succ
+            let p4 : Fin ctx → PV1Term false (ctx + 4) := fun j => .var j.succ.succ.succ.succ
+            have hT2_ren : (I.type2Buss.rename Fin.succ).rename Fin.succ =
                 .exB a2 (.exB (b2.rename Fin.succ)
                   (.conj (.le (succTerm (.var 1)) ((a2.rename Fin.succ).rename Fin.succ))
-                    (.conj (I.goodBuss (fun j => .var j.succ.succ.succ.succ) (.var 1) (.var 0))
-                      (.neg (I.goodBuss (fun j => .var j.succ.succ.succ.succ)
-                        (succTerm (.var 1)) (I.stepAt (fun j => .var j.succ.succ.succ.succ)
-                          (.var 1) (.var 0))))))) := by
+                    (.conj (I.goodBuss p4 (.var 1) (.var 0))
+                      (.neg (I.goodBuss p4 (succTerm (.var 1)) (I.stepAt p4 (.var 1) (.var 0))))))) := by
               simp only [PV1LLIInstance.type2Buss, BussForm.rename, lli_goodBuss_rename,
-                lli_stepAt_rename, pv1Term_rename_succTerm', a2, b2, pv1Term_rename_rename_pub]
-              rfl
+                lli_stepAt_rename, pv1Term_rename_succTerm', a2, b2, pv1Term_rename_rename_pub]; rfl
             rw [hT2_ren]
             let Δ2' := I.goodBuss p2 (succTerm (.var 1)) xNext :: Δ2
             have hi_le_a2 : Ti2Proof 1
@@ -737,30 +699,26 @@ theorem t12_proves_lli {ctx : Nat} (I : PV1LLIInstance ctx) :
                   (by simp only [List.map_cons, BussForm.rename, pv1Term_rename_succTerm', a2]
                       exact List.mem_cons_self))))
                   List.mem_cons_self (isSigmaKb_of_isSigma0b 1 rfl)
-            apply LKBProof.exBR (.var 1) (by omega) hΔ2' hi_le_a2
+            apply LKBProof.exBR (.var 1) le_rfl hΔ2' hi_le_a2
             have hsub1 : (BussForm.exB (b2.rename Fin.succ)
                 (.conj (.le (succTerm (.var 1)) ((a2.rename Fin.succ).rename Fin.succ))
-                  (.conj (I.goodBuss (fun j => .var j.succ.succ.succ.succ) (.var 1) (.var 0))
-                    (.neg (I.goodBuss (fun j => .var j.succ.succ.succ.succ)
-                      (succTerm (.var 1)) (I.stepAt (fun j => .var j.succ.succ.succ.succ)
-                        (.var 1) (.var 0))))))).subst (substOne (.var 1)) =
+                  (.conj (I.goodBuss p4 (.var 1) (.var 0))
+                    (.neg (I.goodBuss p4 (succTerm (.var 1)) (I.stepAt p4 (.var 1) (.var 0))))))).subst
+                (substOne (.var 1)) =
                 .exB b2 (.conj (.le (succTerm (.var 2)) (a2.rename Fin.succ))
-                  (.conj (I.goodBuss (fun j => .var j.succ.succ.succ) (.var 2) (.var 0))
-                    (.neg (I.goodBuss (fun j => .var j.succ.succ.succ)
-                      (succTerm (.var 2)) (I.stepAt (fun j => .var j.succ.succ.succ)
-                        (.var 2) (.var 0)))))) := by
+                  (.conj (I.goodBuss p3 (.var 2) (.var 0))
+                    (.neg (I.goodBuss p3 (succTerm (.var 2)) (I.stepAt p3 (.var 2) (.var 0)))))) := by
               simp only [BussForm.subst, lli_goodBuss_subst, lli_stepAt_subst,
                 pv1Term_subst_succTerm', pv1Term_substOne_rename_pub,
                 pv1Term_subst_lift_substOne_rename2']; rfl
             rw [hsub1]
-            apply LKBProof.exBR (.var 0) (by omega) hΔ2'
+            apply LKBProof.exBR (.var 0) le_rfl hΔ2'
             · exact .ax (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self
                 (isSigmaKb_of_isSigma0b 1 rfl)
             · have hsub2 : (BussForm.conj (.le (succTerm (.var 2)) (a2.rename Fin.succ))
-                  (.conj (I.goodBuss (fun j => .var j.succ.succ.succ) (.var 2) (.var 0))
-                    (.neg (I.goodBuss (fun j => .var j.succ.succ.succ)
-                      (succTerm (.var 2)) (I.stepAt (fun j => .var j.succ.succ.succ)
-                        (.var 2) (.var 0)))))).subst (substOne (.var 0)) =
+                  (.conj (I.goodBuss p3 (.var 2) (.var 0))
+                    (.neg (I.goodBuss p3 (succTerm (.var 2)) (I.stepAt p3 (.var 2) (.var 0)))))).subst
+                  (substOne (.var 0)) =
                   .conj (.le (succTerm (.var 1)) a2)
                     (.conj (I.goodBuss p2 (.var 1) (.var 0))
                       (.neg (I.goodBuss p2 (succTerm (.var 1)) xNext))) := by
@@ -780,32 +738,12 @@ theorem t12_proves_lli {ctx : Nat} (I : PV1LLIInstance ctx) :
     simp only [Φ, PV1LLIInstance.type3Buss, BussForm.subst, lli_goodBuss_subst,
       pv1Term_substOne_rename_pub]; rfl
   rw [hsubA] at hInd
-  have hClean : Ti2Proof 1 [] Δ :=
-    .weaken (fun _ h => h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-        · exact h') (allSigmaKb_cons (hΔ _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
-          List.mem_cons_self))) hΔ) hInd
-  have hStep1 : Ti2Proof 1 [] [I.type2Buss, I.type3Buss, I.type1Buss] :=
-    .weaken (fun _ h => h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
-        · rcases List.mem_cons.mp h' with rfl | h''
-          · exact List.mem_cons_self
-          · rcases List.mem_cons.mp h'' with rfl | h'''
-            · exact List.mem_cons_of_mem _ List.mem_cons_self
-            · cases h''') hΔ hClean
-  have hStep2 : Ti2Proof 1 [] [.disj I.type2Buss I.type3Buss, I.type1Buss] := .disjR hStep1
-  have hStep3 : Ti2Proof 1 [] [I.type1Buss, .disj I.type2Buss I.type3Buss] :=
-    .weaken (fun _ h => h) (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_cons.mp h' with rfl | h''
-          · exact List.mem_cons_self
-          · cases h'')
-      (allSigmaKb_cons (by rw [isSigmaKb_one]; rfl) (allSigmaKb_cons (by rw [isSigmaKb_one]; rfl)
-        (allSigmaKb_nil 1 ctx))) hStep2
-  exact .disjR hStep3
+  have ht1 := hΔ _ List.mem_cons_self
+  have ht2 := hΔ _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have ht3 := hΔ _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+  exact lkb_packDisj3 ht1 ht2 ht3
+    (.weaken (fun _ h => h) (lkb_mem_repl (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      fun _ h => h) (allSigmaKb_cons ht3 hΔ) hInd)
 
 /-- **First-Order `S²₂` Provability of `LLI` (`s22_proves_lli`):**
 Every `PV1LLIInstance` is provably total in `S²₂` (`Si2Proof 2`) via `T¹₂ ⊆ S²₂`. -/
@@ -953,28 +891,6 @@ private theorem pv1Term_subst_lift2_substOne_rename3' {ctx : Nat}
     pv1Term_rename_rename_pub, ← pv1Term_subst_var_pub (r := Fin.succ ∘ Fin.succ)]
   rfl
 
-/-- Clean disjunctive packing of a 3-formula sequent `[A, B, C]` into `[.disj A (.disj B C)]`. -/
-private theorem lkb_packDisj3 {mode : IndMode} {fLvl indLvl ctx : Nat}
-    {Γ : List (BussForm ctx)} {A B C : BussForm ctx}
-    (hA : IsSigmaKb fLvl A = true) (hB : IsSigmaKb fLvl B = true) (hC : IsSigmaKb fLvl C = true)
-    (h : LKBProof mode fLvl indLvl Γ [A, B, C]) :
-    LKBProof mode fLvl indLvl Γ [.disj A (.disj B C)] := by
-  have hBC : IsSigmaKb fLvl (.disj B C) = true := by rw [isSigmaKb_disj_eq, hB, hC]; rfl
-  have h2 : LKBProof mode fLvl indLvl Γ [.disj B C, A] :=
-    .disjR (.weaken (fun _ hm => hm) (fun δ hδ => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hδ ⊢
-      rcases hδ with rfl | rfl | rfl
-      · exact Or.inr (Or.inr rfl)
-      · exact Or.inl rfl
-      · exact Or.inr (Or.inl rfl))
-      (allSigmaKb_cons hA (allSigmaKb_cons hB (allSigmaKb_cons hC (allSigmaKb_nil fLvl ctx)))) h)
-  exact .disjR (.weaken (fun _ hm => hm) (fun δ hδ => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hδ ⊢
-      rcases hδ with rfl | rfl
-      · exact Or.inr rfl
-      · exact Or.inl rfl)
-      (allSigmaKb_cons hBC (allSigmaKb_cons hA (allSigmaKb_nil fLvl ctx))) h2)
-
 /-- **First-Order `T²₂` Provability of 2D `LI` (`t22_proves_li`):**
 Every 2-dimensional `PV1LIInstance` is provably total in `T²₂` (`Ti2Proof 2 [] [I.totalityBussForm]`)
 via linear `Σ₂ᵇ-IND` on `Φ(i) := ∃ x ≤ b, ∀ y ≤ c, board(i, x, y)`. -/
@@ -1005,7 +921,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
         change ((zeroTerm (b := false) (ctx := ctx)).rename Fin.succ).rename Fin.succ = zeroTerm
         simp only [pv1Term_rename_zeroTerm']
       rw [hsub0]
-      apply LKBProof.exBR I.initX (by omega) hΔ
+      apply LKBProof.exBR I.initX (by decide) hΔ
       · exact lkb_minLeRight hΔ I.initXRaw I.bBound
       · have hsubX : (BussForm.allB (I.cBound.rename Fin.succ)
             (I.boardBuss (fun j => .var j.succ.succ) zeroTerm (.var 1) (.var 0))).subst
@@ -1015,7 +931,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
           simp only [BussForm.subst, li_boardBuss_subst, pv1Term_substOne_rename_pub,
             pv1Term_subst_zeroTerm']; rfl
         rw [hsubX]
-        apply LKBProof.allBR (by omega) rfl hΔ
+        apply LKBProof.allBR (by decide) rfl hΔ
         let Δ1 := Δ.map (·.rename Fin.succ)
         have hΔ1 : AllSigmaKb 2 Δ1 := allSigmaKb_map_rename Fin.succ hΔ
         have hT1_mem : I.type1Buss.rename Fin.succ ∈ Δ1 := List.mem_map_of_mem List.mem_cons_self
@@ -1026,11 +942,8 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
         apply LKBProof.cut (.neg b0) (isSigmaKb_of_isSigma0b 2 rfl)
         · exact .negR (isLowerKb_of_isSigma0b 2 rfl)
             (.ax List.mem_cons_self List.mem_cons_self hb0)
-        · refine .weaken (fun _ h => h) (fun δ hδ => ?_)
+        · refine .weaken (fun _ h => h) (lkb_mem_repl (List.mem_cons_of_mem _ hT1_mem) fun _ h => h)
             (allSigmaKb_cons hT1_ok (allSigmaKb_cons hb0 hΔ1)) ?_
-          · rcases List.mem_cons.mp hδ with rfl | h'
-            · exact List.mem_cons_of_mem _ hT1_mem
-            · exact h'
           · have hT1_ren : I.type1Buss.rename Fin.succ =
                 .exB (I.cBound.rename Fin.succ)
                   (.neg (I.boardBuss (fun j => .var j.succ.succ) zeroTerm
@@ -1038,7 +951,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
               simp only [PV1LIInstance.type1Buss, BussForm.rename, li_boardBuss_rename,
                 pv1Term_rename_zeroTerm', pv1Term_rename_rename_pub]; rfl
             rw [hT1_ren]
-            apply LKBProof.exBR (.var 0) (by omega) (allSigmaKb_cons hb0 hΔ1)
+            apply LKBProof.exBR (.var 0) (by decide) (allSigmaKb_cons hb0 hΔ1)
             · exact .ax (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self
                 (isSigmaKb_of_isSigma0b 2 rfl)
             · have hsubY : (BussForm.neg (I.boardBuss (fun j => .var j.succ.succ) zeroTerm
@@ -1051,7 +964,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
     · -- Inductive step `Φ(i), i + 1 ≤ a ⊢ Φ(i + 1) :: Δ↑`:
       let Δ1 := Δ.map (·.rename Fin.succ)
       have hΔ1 : AllSigmaKb 2 Δ1 := allSigmaKb_map_rename Fin.succ hΔ
-      apply LKBProof.exBL (by omega)
+      apply LKBProof.exBL (by decide)
       -- Context `ctx + 2`: `var 0 = x`, `var 1 = i`, tail `= ρ`.
       let p2 : Fin ctx → PV1Term false (ctx + 2) := fun j => .var j.succ.succ
       let a2 := (I.aBound.rename Fin.succ).rename Fin.succ
@@ -1069,7 +982,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
         rfl
       change Ti2Proof 2 _ ((Φ.subst (substZeroInPlace (succTerm (.var 0)))).rename Fin.succ :: Δ2)
       rw [hGoal_eq]
-      apply LKBProof.exBR xNext (by omega) hΔ2
+      apply LKBProof.exBR xNext (by decide) hΔ2
       · have hstep_eq : xNext = minTerm (I.stepXRaw.subst (Fin.cases (.var 0) (Fin.cases (.var 1) p2))) b2 := by
           simp only [xNext, PV1LIInstance.stepXAt, PV1LIInstance.stepX, pv1Term_subst_minTerm', b2]
           congr 1
@@ -1083,7 +996,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
           simp only [BussForm.subst, li_boardBuss_subst, pv1Term_substOne_rename_pub,
             pv1Term_subst_succTerm']; rfl
         rw [hsubN]
-        apply LKBProof.allBR (by omega) rfl hΔ2
+        apply LKBProof.allBR (by decide) rfl hΔ2
         -- Context `ctx + 3`: `var 0 = y`, `var 1 = x`, `var 2 = i`, tail `= ρ`.
         let Δ3 := Δ2.map (·.rename Fin.succ)
         have hΔ3 : AllSigmaKb 2 Δ3 := allSigmaKb_map_rename Fin.succ hΔ2
@@ -1120,20 +1033,16 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
                 (List.mem_cons_of_mem _ List.mem_cons_self)))
             have hT2_ok : IsSigmaKb 2 (((I.type2Buss.rename Fin.succ).rename Fin.succ).rename Fin.succ) = true := by
               simp only [isSigmaKb_rename]; exact hΔ _ (List.mem_cons_of_mem _ List.mem_cons_self)
-            refine .weaken (fun _ h => h) (fun δ hδ => ?_) (allSigmaKb_cons hT2_ok hΔ3') ?_
-            · rcases List.mem_cons.mp hδ with rfl | h'
-              · exact List.mem_cons_of_mem _ hT2_mem
-              · exact h'
-            · have hT2_ren : ((I.type2Buss.rename Fin.succ).rename Fin.succ).rename Fin.succ =
+            refine .weaken (fun _ h => h) (lkb_mem_repl (List.mem_cons_of_mem _ hT2_mem) fun _ h => h)
+              (allSigmaKb_cons hT2_ok hΔ3') ?_
+            · let p4 : Fin ctx → PV1Term false (ctx + 4) := fun j => .var j.succ.succ.succ.succ
+              let p5 : Fin ctx → PV1Term false (ctx + 5) := fun j => .var j.succ.succ.succ.succ.succ
+              let p6 : Fin ctx → PV1Term false (ctx + 6) := fun j => .var j.succ.succ.succ.succ.succ.succ
+              have hT2_ren : ((I.type2Buss.rename Fin.succ).rename Fin.succ).rename Fin.succ =
                   .exB a3 (.exB (b3.rename Fin.succ) (.exB ((c3.rename Fin.succ).rename Fin.succ)
                     (.conj (.le (succTerm (.var 2)) (((a3.rename Fin.succ).rename Fin.succ).rename Fin.succ))
-                      (.conj (I.boardBuss (fun j => .var j.succ.succ.succ.succ.succ.succ)
-                          (.var 2) (.var 1)
-                          (I.stepYAt (fun j => .var j.succ.succ.succ.succ.succ.succ) (.var 2) (.var 1) (.var 0)))
-                        (.neg (I.boardBuss (fun j => .var j.succ.succ.succ.succ.succ.succ)
-                          (succTerm (.var 2))
-                          (I.stepXAt (fun j => .var j.succ.succ.succ.succ.succ.succ) (.var 2) (.var 1))
-                          (.var 0))))))) := by
+                      (.conj (I.boardBuss p6 (.var 2) (.var 1) (I.stepYAt p6 (.var 2) (.var 1) (.var 0)))
+                        (.neg (I.boardBuss p6 (succTerm (.var 2)) (I.stepXAt p6 (.var 2) (.var 1)) (.var 0))))))) := by
                 simp only [PV1LIInstance.type2Buss, BussForm.rename, li_boardBuss_rename,
                   li_stepXAt_rename, li_stepYAt_rename, pv1Term_rename_succTerm', a3, a2, b3, b2,
                   c3, c2, pv1Term_rename_rename_pub]; rfl
@@ -1151,30 +1060,21 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
                     exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _
                       (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
                   exact .ax hmem List.mem_cons_self (isSigmaKb_of_isSigma0b 2 rfl)
-              apply LKBProof.exBR (.var 2) (by omega) hΔ3' hi_le_a3
+              apply LKBProof.exBR (.var 2) (by decide) hΔ3' hi_le_a3
               have hsub1 : (BussForm.exB (b3.rename Fin.succ) (.exB ((c3.rename Fin.succ).rename Fin.succ)
                   (.conj (.le (succTerm (.var 2)) (((a3.rename Fin.succ).rename Fin.succ).rename Fin.succ))
-                    (.conj (I.boardBuss (fun j => .var j.succ.succ.succ.succ.succ.succ)
-                        (.var 2) (.var 1)
-                        (I.stepYAt (fun j => .var j.succ.succ.succ.succ.succ.succ) (.var 2) (.var 1) (.var 0)))
-                      (.neg (I.boardBuss (fun j => .var j.succ.succ.succ.succ.succ.succ)
-                        (succTerm (.var 2))
-                        (I.stepXAt (fun j => .var j.succ.succ.succ.succ.succ.succ) (.var 2) (.var 1))
+                    (.conj (I.boardBuss p6 (.var 2) (.var 1) (I.stepYAt p6 (.var 2) (.var 1) (.var 0)))
+                      (.neg (I.boardBuss p6 (succTerm (.var 2)) (I.stepXAt p6 (.var 2) (.var 1))
                         (.var 0))))))).subst (substOne (.var 2)) =
                   .exB b3 (.exB (c3.rename Fin.succ)
                     (.conj (.le (succTerm (.var 4)) ((a3.rename Fin.succ).rename Fin.succ))
-                      (.conj (I.boardBuss (fun j => .var j.succ.succ.succ.succ.succ)
-                          (.var 4) (.var 1)
-                          (I.stepYAt (fun j => .var j.succ.succ.succ.succ.succ) (.var 4) (.var 1) (.var 0)))
-                        (.neg (I.boardBuss (fun j => .var j.succ.succ.succ.succ.succ)
-                          (succTerm (.var 4))
-                          (I.stepXAt (fun j => .var j.succ.succ.succ.succ.succ) (.var 4) (.var 1))
-                          (.var 0)))))) := by
+                      (.conj (I.boardBuss p5 (.var 4) (.var 1) (I.stepYAt p5 (.var 4) (.var 1) (.var 0)))
+                        (.neg (I.boardBuss p5 (succTerm (.var 4)) (I.stepXAt p5 (.var 4) (.var 1)) (.var 0)))))) := by
                 simp only [BussForm.subst, li_boardBuss_subst, li_stepXAt_subst, li_stepYAt_subst,
                   pv1Term_subst_succTerm', pv1Term_substOne_rename_pub,
                   pv1Term_subst_lift_substOne_rename2', pv1Term_subst_lift2_substOne_rename3']; rfl
               rw [hsub1]
-              apply LKBProof.exBR (.var 1) (by omega) hΔ3'
+              apply LKBProof.exBR (.var 1) (by decide) hΔ3'
               · have hmem : BussForm.le (.var 1) b3 ∈
                     (.neg (I.boardBuss p3 (succTerm (.var 2)) (xNext.rename Fin.succ) (.var 0)) ::
                       I.boardBuss p3 (.var 2) (.var 1) yPrev :: Γ3) := by
@@ -1184,35 +1084,22 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
                 exact .ax hmem List.mem_cons_self (isSigmaKb_of_isSigma0b 2 rfl)
               · have hsub2 : (BussForm.exB (c3.rename Fin.succ)
                     (.conj (.le (succTerm (.var 4)) ((a3.rename Fin.succ).rename Fin.succ))
-                      (.conj (I.boardBuss (fun j => .var j.succ.succ.succ.succ.succ)
-                          (.var 4) (.var 1)
-                          (I.stepYAt (fun j => .var j.succ.succ.succ.succ.succ) (.var 4) (.var 1) (.var 0)))
-                        (.neg (I.boardBuss (fun j => .var j.succ.succ.succ.succ.succ)
-                          (succTerm (.var 4))
-                          (I.stepXAt (fun j => .var j.succ.succ.succ.succ.succ) (.var 4) (.var 1))
+                      (.conj (I.boardBuss p5 (.var 4) (.var 1) (I.stepYAt p5 (.var 4) (.var 1) (.var 0)))
+                        (.neg (I.boardBuss p5 (succTerm (.var 4)) (I.stepXAt p5 (.var 4) (.var 1))
                           (.var 0)))))).subst (substOne (.var 1)) =
                     .exB c3 (.conj (.le (succTerm (.var 3)) (a3.rename Fin.succ))
-                      (.conj (I.boardBuss (fun j => .var j.succ.succ.succ.succ)
-                          (.var 3) (.var 2)
-                          (I.stepYAt (fun j => .var j.succ.succ.succ.succ) (.var 3) (.var 2) (.var 0)))
-                        (.neg (I.boardBuss (fun j => .var j.succ.succ.succ.succ)
-                          (succTerm (.var 3))
-                          (I.stepXAt (fun j => .var j.succ.succ.succ.succ) (.var 3) (.var 2))
-                          (.var 0))))) := by
+                      (.conj (I.boardBuss p4 (.var 3) (.var 2) (I.stepYAt p4 (.var 3) (.var 2) (.var 0)))
+                        (.neg (I.boardBuss p4 (succTerm (.var 3)) (I.stepXAt p4 (.var 3) (.var 2)) (.var 0))))) := by
                   simp only [BussForm.subst, li_boardBuss_subst, li_stepXAt_subst, li_stepYAt_subst,
                     pv1Term_subst_succTerm', pv1Term_substOne_rename_pub,
                     pv1Term_subst_lift_substOne_rename2']; rfl
                 rw [hsub2]
-                apply LKBProof.exBR (.var 0) (by omega) hΔ3'
+                apply LKBProof.exBR (.var 0) (by decide) hΔ3'
                 · exact .ax (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
                     List.mem_cons_self (isSigmaKb_of_isSigma0b 2 rfl)
                 · have hsub3 : (BussForm.conj (.le (succTerm (.var 3)) (a3.rename Fin.succ))
-                      (.conj (I.boardBuss (fun j => .var j.succ.succ.succ.succ)
-                          (.var 3) (.var 2)
-                          (I.stepYAt (fun j => .var j.succ.succ.succ.succ) (.var 3) (.var 2) (.var 0)))
-                        (.neg (I.boardBuss (fun j => .var j.succ.succ.succ.succ)
-                          (succTerm (.var 3))
-                          (I.stepXAt (fun j => .var j.succ.succ.succ.succ) (.var 3) (.var 2))
+                      (.conj (I.boardBuss p4 (.var 3) (.var 2) (I.stepYAt p4 (.var 3) (.var 2) (.var 0)))
+                        (.neg (I.boardBuss p4 (succTerm (.var 3)) (I.stepXAt p4 (.var 3) (.var 2))
                           (.var 0))))).subst (substOne (.var 0)) =
                       .conj (.le (succTerm (.var 2)) a3)
                         (.conj (I.boardBuss p3 (.var 2) (.var 1) yPrev)
@@ -1236,7 +1123,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
             (.allB c3 (I.boardBuss (fun j => .var j.succ.succ.succ.succ) (.var 3) (.var 2) (.var 0)) :: Γ3)
             Δ3' := by
           apply LKBProof.allBL (φ := I.boardBuss (fun j => .var j.succ.succ.succ.succ)
-            (.var 3) (.var 2) (.var 0)) yPrev (by omega) rfl hΔ3'
+            (.var 3) (.var 2) (.var 0)) yPrev (by decide) rfl hΔ3'
           · have hyEq : yPrev = minTerm (I.stepYRaw.subst
                 (Fin.cases (.var 0) (Fin.cases (.var 1) (Fin.cases (.var 2) p3)))) c3 := by
               simp only [yPrev, PV1LIInstance.stepYAt, PV1LIInstance.stepY, pv1Term_subst_minTerm', c3, c2]
@@ -1250,11 +1137,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
                 I.boardBuss p3 (.var 2) (.var 1) yPrev := by
               simp only [li_boardBuss_subst]; rfl
             rw [hsubY]; exact hFromPrev
-        exact .weaken (fun γ h => by
-            rcases List.mem_cons.mp h with rfl | h'
-            · exact hAll_mem
-            · exact h')
-          (fun _ h => h) hΔ3' hAllPrev
+        exact .weaken (lkb_mem_repl hAll_mem fun _ h => h) (fun _ h => h) hΔ3' hAllPrev
   -- Terminal `i = a`: cut `Φ(a)` into `Δ` via `allBL` at `termY(x)`, witnessing `type3Buss ∈ Δ`!
   apply LKBProof.cut (Φ.subst (substOne I.aBound)) (by rw [isSigmaKb_subst]; exact hΦ) hInd
   have hsubA : Φ.subst (substOne I.aBound) =
@@ -1264,7 +1147,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
     simp only [Φ, BussForm.subst, li_boardBuss_subst, pv1Term_substOne_rename_pub,
       pv1Term_subst_lift_substOne_rename2']; rfl
   rw [hsubA]
-  apply LKBProof.exBL (by omega)
+  apply LKBProof.exBL (by decide)
   let Δ1 := Δ.map (·.rename Fin.succ)
   have hΔ1 : AllSigmaKb 2 Δ1 := allSigmaKb_map_rename Fin.succ hΔ
   let p1 : Fin ctx → PV1Term false (ctx + 1) := fun j => .var j.succ
@@ -1283,7 +1166,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
             (.var 1) (.var 0)) :: [])
       Δ1 := by
     apply LKBProof.allBL (φ := I.boardBuss (fun j => .var j.succ.succ)
-      ((I.aBound.rename Fin.succ).rename Fin.succ) (.var 1) (.var 0)) yTerm (by omega) rfl hΔ1
+      ((I.aBound.rename Fin.succ).rename Fin.succ) (.var 1) (.var 0)) yTerm (by decide) rfl hΔ1
     · have hyEq : yTerm = minTerm (I.termYRaw.subst (Fin.cases (.var 0) p1)) (I.cBound.rename Fin.succ) := by
         simp only [yTerm, PV1LIInstance.termYAt, PV1LIInstance.termY, pv1Term_subst_minTerm']
         congr 1; rw [pv1Term_subst_rename_pub, ← pv1Term_subst_var_pub (r := Fin.succ)]; rfl
@@ -1293,10 +1176,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
           I.boardBuss p1 (I.aBound.rename Fin.succ) (.var 0) yTerm := by
         simp only [li_boardBuss_subst, pv1Term_substOne_rename_pub]; rfl
       rw [hsubY]
-      refine .weaken (fun _ h => h) (fun δ hδ => ?_) (allSigmaKb_cons hT3_ok hΔ1) ?_
-      · rcases List.mem_cons.mp hδ with rfl | h'
-        · exact hT3_mem
-        · exact h'
+      refine .weaken (fun _ h => h) (lkb_mem_repl hT3_mem fun _ h => h) (allSigmaKb_cons hT3_ok hΔ1) ?_
       · have hT3_ren : I.type3Buss.rename Fin.succ =
             .exB (I.bBound.rename Fin.succ)
               (I.boardBuss (fun j => .var j.succ.succ) ((I.aBound.rename Fin.succ).rename Fin.succ)
@@ -1304,7 +1184,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
           simp only [PV1LIInstance.type3Buss, BussForm.rename, li_boardBuss_rename,
             li_termYAt_rename, pv1Term_rename_rename_pub]; rfl
         rw [hT3_ren]
-        apply LKBProof.exBR (.var 0) (by omega) hΔ1
+        apply LKBProof.exBR (.var 0) (by decide) hΔ1
         · exact .ax (List.mem_cons_of_mem _ List.mem_cons_self) List.mem_cons_self
             (isSigmaKb_of_isSigma0b 2 rfl)
         · have hsubX : (I.boardBuss (fun j => .var j.succ.succ)
@@ -1314,10 +1194,7 @@ theorem t22_proves_li {ctx : Nat} (I : PV1LIInstance ctx) :
             simp only [li_boardBuss_subst, li_termYAt_subst, pv1Term_substOne_rename_pub, yTerm]; rfl
           rw [hsubX]
           exact .ax List.mem_cons_self List.mem_cons_self (isSigmaKb_of_isSigma0b 2 rfl)
-  exact .weaken (fun γ h => by
-      rcases List.mem_cons.mp h with rfl | h'
-      · exact List.mem_cons_of_mem _ List.mem_cons_self
-      · exact h')
+  exact .weaken (lkb_mem_repl (List.mem_cons_of_mem _ List.mem_cons_self) fun _ h => h)
     (fun _ h => h) hΔ1 hAllTerm
 
 /-- **First-Order `S³₂` Provability of 2D `LI` (`s32_proves_li`):**
@@ -1586,7 +1463,8 @@ private theorem sameArithShapeEnv_freshen_substStr_substNum (Y x : Nat) (s : Num
           env₁ env₂ ρ L (hLen ρ L) (fun u hu => hsEnv u hu ρ L) (fun v hv => hEnv v hv ρ L) t hfr
       have hCore : SameArithShapeEnv [] env₁ env₂
           ((SigmaB0Form.mem (t.mapVar ren₁) Z).substStrRaw Y F)
-          ((SigmaB0Form.mem ((if doSub then (t.mapVar ren₂).substNum x s else t.mapVar ren₂).mapVar ren₃) Z).substStrRaw
+          ((SigmaB0Form.mem
+            ((if doSub then (t.mapVar ren₂).substNum x s else t.mapVar ren₂).mapVar ren₃) Z).substStrRaw
             Y (strDefSubstNum F x s)) := by
         dsimp only [SigmaB0Form.substStrRaw]
         by_cases hZ : Z = Y
@@ -1741,6 +1619,11 @@ private theorem sameArithShapeEnv_freshen_substStr_substNum (Y x : Nat) (s : Num
           · simp only [hnx, ne_eq, not_false_eq_true, decide_true, ↓reduceIte] at hBody ⊢
             exact ⟨fun ρ L _ => hBd ρ L, hBody⟩
 
+private theorem substTermMap_var_id : ∀ u : NumTerm, substTermMap NumTerm.var u = u
+  | .var _ | .zero | .one | .len _ => rfl
+  | .add a b => by dsimp only [substTermMap]; rw [substTermMap_var_id a, substTermMap_var_id b]
+  | .mul a b => by dsimp only [substTermMap]; rw [substTermMap_var_id a, substTermMap_var_id b]
+
 /-- **Constructive `V0ExtProof` Commutation of `substStr` and `substNum` (`v0Ext_substStr_substNum_iff`):**
 For any `φ : SigmaB0Form` with free numeric variables in `[x]`, any `Y : Nat`, `F : SigmaB0StrDef`,
 and `s : NumTerm` with `s.hasStrVar Y = false`, `(φ.substStr Y F).substNum x s` and
@@ -1752,14 +1635,7 @@ def v0Ext_substStr_substNum_iff (Y x : Nat) (s : NumTerm) (hYs : s.hasStrVar Y =
   refine v0ShapeEq _ _ ?_
   refine sameArithShapeEnv_substNum_any x s (φ.substStr Y F)
     ((φ.substNum x s).substStr Y (strDefSubstNum F x s)) NumTerm.var NumTerm.var ?_
-  have hsb : substTermMap NumTerm.var s = s := by
-    have aux : ∀ u : NumTerm, substTermMap NumTerm.var u = u := by
-      intro u; induction u with
-      | var _ | zero | one | len _ => rfl
-      | add _ _ ih1 ih2 => simp [substTermMap, ih1, ih2]
-      | mul _ _ ih1 ih2 => simp [substTermMap, ih1, ih2]
-    exact aux s
-  rw [hsb]
+  rw [substTermMap_var_id s]
   dsimp only [SigmaB0Form.substStr, SigmaB0Form.substNum]
   have hfm : max F.maxVar (max x s.maxVar) < (strDefSubstNum F x s).maxVar := by
     dsimp only [strDefSubstNum, SigmaB0StrDef.maxVar]; omega
@@ -1905,12 +1781,8 @@ def v0Ext_substNum_comp_var (x y : Nat) (t : NumTerm) (φ : SigmaB0Form) (hy : �
   refine sameArithShapeEnv_substNum_any x t φ φ NumTerm.var _ ?_
   refine sameArithShapeEnv_self [] φ _ _ fun v hv ρ L _ => ?_
   have hvy : v ≠ y := by omega
-  have hst : ∀ u : NumTerm, substTermMap NumTerm.var u = u := by
-    intro u; induction u with
-    | var _ | zero | one | len _ => rfl
-    | add _ _ i1 i2 | mul _ _ i1 i2 => simp [substTermMap, i1, i2]
   by_cases hvx : v = x
-  · subst hvx; simp only [updateEnv_same, substTermMap, hst, evalSub, NumTerm.evalLen]
+  · subst hvx; simp only [updateEnv_same, substTermMap, substTermMap_var_id, evalSub, NumTerm.evalLen]
   · simp only [updateEnv_ne _ _ hvx, updateEnv_ne _ _ hvy]
 
 private theorem evalSub_freeVarsIn_self_bb (env₁ env₂ : Nat → NumTerm) (ρ L : Nat → Nat) :
@@ -2212,15 +2084,47 @@ private def v0Ext_closedStrDef_substNum (Y x : Nat) (s : NumTerm) (F : SigmaB0St
           (sameArithShapeEnv_substNum_any F.bitVar u F.bitForm F.bitForm NumTerm.var _ ?_)
         refine sameArithShapeEnv_freeVarsIn_self [F.bitVar] F.bitForm _ _ hbit fun v hv ρ L => ?_
         rcases List.mem_singleton.mp hv with rfl
-        have hst : ∀ w : NumTerm, substTermMap NumTerm.var w = w := by
-          intro w; induction w with
-          | var _ | zero | one | len _ => rfl
-          | add _ _ i1 i2 | mul _ _ i1 i2 => simp [substTermMap, i1, i2]
         have hne : b' ≠ x := by omega
-        simp [substTermMap, updateEnv, hst, hne, evalSub]
+        simp [substTermMap, updateEnv, substTermMap_var_id, hne, evalSub]
       exact v0w_ (v0IffR _ _ (v0ShapeEq _ _ hsh).1 (v0ShapeEq _ _ hsh).2)) φ
 
 /-! ### `V¹` Provability of `LLI` (`v1_proves_lli_exact`) -/
+
+private theorem lt_add2_of_le {a b : Nat} (h : a ≤ b) : a < b + 2 :=
+  Nat.lt_of_le_of_lt h (Nat.lt_add_of_pos_right (by decide : 0 < 2))
+
+private def v1LLIStageVar (I : LLIAC0Instance) : Nat :=
+  max I.stageIdxVar (max I.exactLenVer.maxVar (max I.initMap.maxVar
+    (max I.stepMap.maxVar (max I.stageBound.maxVar (max I.stateLen.maxVar I.goodForm.maxVar))))) + 2
+
+private theorem v1LLI_lt_exactLen (I : LLIAC0Instance) : I.exactLenVer.maxVar < v1LLIStageVar I :=
+  lt_add2_of_le (le_trans (le_max_left _ _) (le_max_right _ _))
+
+private theorem v1LLI_lt_stageBound (I : LLIAC0Instance) : I.stageBound.maxVar < v1LLIStageVar I :=
+  lt_add2_of_le (le_trans (le_max_left _ _) (le_trans (le_max_right _ _)
+    (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _)))))
+
+private theorem v1LLI_lt_stateLen (I : LLIAC0Instance) : I.stateLen.maxVar < v1LLIStageVar I :=
+  lt_add2_of_le (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _)
+    (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _))))))
+
+private theorem v1LLI_lt_goodForm (I : LLIAC0Instance) : I.goodForm.maxVar < v1LLIStageVar I :=
+  lt_add2_of_le (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _)
+    (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _))))))
+
+private theorem lli_st_hasStrVar (I : LLIAC0Instance) {Y : Nat} (hY : 0 < Y) :
+    I.stateLen.hasStrVar Y = false :=
+  numTerm_hasStrVar_of_gt _ (by rw [I.stateLen_str0]; exact hY)
+
+private theorem lli_sb_hasStrVar (I : LLIAC0Instance) {Y : Nat} (hY : 0 < Y) :
+    I.stageBound.hasStrVar Y = false :=
+  numTerm_hasStrVar_of_gt _ (by rw [I.stageBound_str0]; exact hY)
+
+private theorem lli_sub_phi (I : LLIAC0Instance) (sV : Nat) (t : NumTerm) (ht : t.hasStrVar 1 = false) :
+    (SOFormula.exStr 1 I.stateLen (.s0 (I.goodForm.substNum I.sVar (.var sV)))).substNum sV t =
+      .exStr 1 I.stateLen (.s0 ((I.goodForm.substNum I.sVar (.var sV)).substNum sV t)) := by
+  dsimp only [SOFormula.substNum]
+  rw [ht, numTerm_substNum_closed I.stateLen I.stateLen_closed sV t]; rfl
 
 /-- **Second-Order `V¹` Provability of `LLI` (`v1_proves_lli_exact`):**
 Every second-order `AC⁰` Linear Local Improvement instance `I : LLIAC0Instance` is provably total
@@ -2228,51 +2132,39 @@ in Cook–Nguyen `V¹` (`ViProof 1`) by a single `Σ^B_1`-induction on
 `∃ Y (|Y| = stateLen), goodForm(s, Y)`. -/
 def v1_proves_lli_exact (I : LLIAC0Instance) :
     ViProof 1 [] [] [.exStr 1 I.stateLen (.s0 I.exactLenVer)] := by
+  let sV := v1LLIStageVar I
   let tot : SOFormula := .exStr 1 I.stateLen (.s0 I.exactLenVer)
-  let sV : Nat := max I.stageIdxVar (max I.exactLenVer.maxVar (max I.initMap.maxVar
-    (max I.stepMap.maxVar (max I.stageBound.maxVar (max I.stateLen.maxVar I.goodForm.maxVar))))) + 2
   let φ : SOFormula := .exStr 1 I.stateLen (.s0 (I.goodForm.substNum I.sVar (.var sV)))
-  have hst0 : ∀ Y, 0 < Y → I.stateLen.hasStrVar Y = false := fun Y hY =>
-    numTerm_hasStrVar_of_gt _ (by rw [I.stateLen_str0]; exact hY)
-  have hsb0 : ∀ Y, 0 < Y → I.stageBound.hasStrVar Y = false := fun Y hY =>
-    numTerm_hasStrVar_of_gt _ (by rw [I.stageBound_str0]; exact hY)
-  have hsubφ : ∀ t : NumTerm, t.hasStrVar 1 = false →
-      φ.substNum sV t = .exStr 1 I.stateLen (.s0 ((I.goodForm.substNum I.sVar (.var sV)).substNum sV t)) := by
-    intro t ht; dsimp only [φ, SOFormula.substNum]
-    rw [ht, numTerm_substNum_closed I.stateLen I.stateLen_closed sV t]; rfl
-  -- Base case `sV = 0`: comprehension `Z = 1` for `I.initMap`.
-  have hbase : ViProof 1 [] [] [φ.substNum sV .zero, tot] := by
-    rw [hsubφ .zero rfl]
+  let st1 := lli_st_hasStrVar I (Y := 1) (by decide)
+  let st2 := lli_st_hasStrVar I (Y := 2) (by decide)
+  let sb1 := lli_sb_hasStrVar I (Y := 1) (by decide)
+  let sb2 := lli_sb_hasStrVar I (Y := 2) (by decide)
+  let htot1 : tot.hasFreeStrVar 1 = false := Eq.trans (congrArg₂ Bool.or st1 rfl) rfl
+  have hBase : ViProof 1 [] [] [φ.substNum sV .zero, tot] := by
+    rw [lli_sub_phi I sV .zero rfl]
     let jV : Nat := max I.initMap.maxVar I.stateLen.maxVar + 1
     let psiI := I.initMap.bitForm.substNum I.initMap.bitVar (.var jV)
     have hpsiI1 : psiI.hasStrVar 1 = false :=
-      sigmaB0_hasStrVar_substNum 1 _ _ rfl _ (sigmaB0_hasStrVar_of_gt _ (by
-        have := I.initMap_str0; unfold strDefMaxStrVar at this; omega))
+      sigmaB0_hasStrVar_substNum 1 _ _ rfl _ (sigmaB0_hasStrVar_of_gt _
+        (lt_of_le_of_lt (le_trans (le_max_right _ _) (le_of_eq I.initMap_str0)) Nat.zero_lt_one))
     let def1 := SigmaB0Form.bAll jV I.stateLen (.iff (.mem (.var jV) 1) psiI)
     refine viCut1 (.exStr 1 I.stateLen (.s0 def1)) (by rfl)
-      (.comp 1 I.stateLen psiI jV (by omega) (hst0 1 (by omega)) hpsiI1) ?_
-    refine .exStrL 1 1 I.stateLen (.s0 def1) (fun _ h => by cases h) (hst0 1 (by omega))
-      (fun _ h => by cases h) (fun δ hδ => by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hδ
-        rcases hδ with rfl | rfl <;> simp [tot, SOFormula.hasFreeStrVar, hst0 1 (by omega)]) (Or.inl rfl) ?_
+      (.comp 1 I.stateLen psiI jV (Nat.lt_succ_of_le (le_max_right _ _)) st1 hpsiI1) ?_
+    refine .exStrL 1 1 I.stateLen (.s0 def1) (fun _ h => nomatch h) st1
+      (fun _ h => nomatch h) (fun δ hδ => by
+        rcases List.mem_cons.mp hδ with rfl | h'
+        · simp [SOFormula.hasFreeStrVar, st1]
+        · rcases List.mem_singleton.mp h' with rfl; exact htot1) (Or.inl rfl) ?_
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
     refine viCut1 (.s0 (.eq (.len 1) I.stateLen)) (by rfl) (.lenAx 1 I.stateLen List.mem_cons_self) ?_
     refine .exStrRename 1 1 I.stateLen _ List.mem_cons_self (Or.inl rfl) ?_
-    refine viStructR (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_singleton.mp h' with rfl; exact List.mem_cons_self)
-      (.exStrRename 1 1 I.stateLen _ List.mem_cons_self (Or.inl rfl) ?_)
+    refine viStructR lkb_mem_swap2 (.exStrRename 1 1 I.stateLen _ List.mem_cons_self (Or.inl rfl) ?_)
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self, sigmaB0RenameStr_self]
     refine viV0Ext (Γ := [def1, .eq (.len 1) I.stateLen])
       (Δ := [I.exactLenVer, (I.goodForm.substNum I.sVar (.var sV)).substNum sV .zero]) ?_
-      (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | h'
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_singleton.mp h' with rfl; exact List.mem_cons_self)
-      (fun δ hδ => List.mem_map.mpr ⟨δ, hδ, rfl⟩)
-    have hcomp := v0Ext_substNum_comp_var I.sVar sV .zero I.goodForm (by omega)
-    have hren := v0Ext_substStr_rename_gen 1 1 jV I.stateLen I.initMap I.initMap_len (by omega)
+      vi_s0_swap2 (fun δ hδ => List.mem_map.mpr ⟨δ, hδ, rfl⟩)
+    have hcomp := v0Ext_substNum_comp_var I.sVar sV .zero I.goodForm (v1LLI_lt_goodForm I)
+    have hren := v0Ext_substStr_rename_gen 1 1 jV I.stateLen I.initMap I.initMap_len (Nat.lt_succ_self _)
       (I.goodForm.substNum I.sVar .zero)
     rw [sigmaB0RenameStr_self] at hren
     have hcomm := v0Ext_substStr_substNum_iff 1 I.sVar .zero rfl I.initMap I.goodForm I.goodForm_closed
@@ -2291,66 +2183,56 @@ def v1_proves_lli_exact (I : LLIAC0Instance) :
             (I.goodForm.substNum I.sVar .zero).substStr 1 I.initMap, I.goodForm.substNum I.sVar .zero]) 3
             [.atom 0, .iff (.atom 0) (.atom 1), .iff (.atom 1) (.atom 2)] [.atom 2] rfl))
           (v0w_ hcomp.2)))))
-  -- Step case `sV → sV + 1`: unpack `φ(sV)` (`Z = 1`), comprehend `Z = 2 := step(sV + 1, 1)`.
-  have hstep : ViProof 1 [] [.s0 (.lt (.var sV) I.stageBound), φ] [φ.substNum sV (.add (.var sV) .one), tot] := by
-    rw [hsubφ (.add (.var sV) .one) rfl]
-    refine viStructL (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | h'
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_singleton.mp h' with rfl; exact List.mem_cons_self)
-      (.exStrL 1 1 I.stateLen _ (fun _ h => by cases h) (hst0 1 (by omega))
+  have hStep : ViProof 1 [] [.s0 (.lt (.var sV) I.stageBound), φ]
+      [φ.substNum sV (.add (.var sV) .one), tot] := by
+    rw [lli_sub_phi I sV (.add (.var sV) .one) rfl]
+    refine viStructL lkb_mem_swap2
+      (.exStrL 1 1 I.stateLen _ (fun _ h => nomatch h) st1
         (fun γ hγ => by
           rcases List.mem_singleton.mp hγ with rfl
-          simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hsb0 1 (by omega)])
+          simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, sb1])
         (fun δ hδ => by
           rcases List.mem_cons.mp hδ with rfl | h'
-          · simp [SOFormula.hasFreeStrVar, hst0 1 (by omega)]
-          · rcases List.mem_singleton.mp h' with rfl
-            simp [tot, SOFormula.hasFreeStrVar, hst0 1 (by omega)])
-        (Or.inl rfl) ?_)
+          · simp [SOFormula.hasFreeStrVar, st1]
+          · rcases List.mem_singleton.mp h' with rfl; exact htot1) (Or.inl rfl) ?_)
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
     let Fstep := strDefSubstNum I.stepMap I.sVar (.add (.var sV) .one)
     let jV : Nat := max Fstep.maxVar I.stateLen.maxVar + 1
     have hFstep_len : Fstep.lenTerm = I.stateLen := by
       simp [Fstep, strDefSubstNum, I.stepMap_len, numTerm_substNum_closed I.stateLen I.stateLen_closed]
-    have hFstep_mv : max Fstep.maxVar I.stateLen.maxVar < jV := Nat.lt_succ_self _
     let psiS := Fstep.bitForm.substNum Fstep.bitVar (.var jV)
     have hpsiS2 : psiS.hasStrVar 2 = false :=
       sigmaB0_hasStrVar_substNum 2 _ (.var jV) rfl _
         (sigmaB0_hasStrVar_substNum 2 _ (.add (.var sV) .one) rfl _
           (sigmaB0_hasStrVar_substNum 2 _ (.var _) rfl _
-            (sigmaB0_hasStrVar_of_gt _ (by have := I.stepMap_str01; unfold strDefMaxStrVar at this; omega))))
+            (sigmaB0_hasStrVar_of_gt _ (lt_of_le_of_lt (le_trans (le_max_right _ _) I.stepMap_str01) (by decide)))))
     let def2 := SigmaB0Form.bAll jV I.stateLen (.iff (.mem (.var jV) 2) psiS)
     refine viCut1 (.exStr 2 I.stateLen (.s0 def2)) (by rfl)
-      (.comp 2 I.stateLen psiS jV (by omega) (hst0 2 (by omega)) hpsiS2) ?_
+      (.comp 2 I.stateLen psiS jV (Nat.lt_succ_of_le (le_max_right _ _)) st2 hpsiS2) ?_
     refine .exStrL 2 2 I.stateLen (.s0 def2)
-      (fun p hp => by rcases List.mem_singleton.mp hp with rfl; exact ⟨by simp, hst0 2 (by omega)⟩)
-      (hst0 2 (by omega))
+      (fun p hp => by rcases List.mem_singleton.mp hp with rfl; exact ⟨by simp, st2⟩) st2
       (fun γ hγ => by
         rcases List.mem_cons.mp hγ with rfl | h'
         · exact sigmaB0_hasStrVar_substNum 2 I.sVar (.var sV) rfl I.goodForm
-            (sigmaB0_hasStrVar_of_gt _ (by have := I.goodForm_str01; omega))
+            (sigmaB0_hasStrVar_of_gt _ (lt_of_le_of_lt I.goodForm_str01 (by decide)))
         · rcases List.mem_singleton.mp h' with rfl
-          simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hsb0 2 (by omega)])
+          simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, sb2])
       (fun δ hδ => by
         rcases List.mem_cons.mp hδ with rfl | h'
-        · simp [SOFormula.hasFreeStrVar, hst0 2 (by omega),
+        · simp [SOFormula.hasFreeStrVar, st2,
             sigmaB0_hasStrVar_substNum 2 sV (.add (.var sV) .one) rfl _
               (sigmaB0_hasStrVar_substNum 2 I.sVar (.var sV) rfl I.goodForm
-                (sigmaB0_hasStrVar_of_gt _ (by have := I.goodForm_str01; omega)))]
+                (sigmaB0_hasStrVar_of_gt _ (lt_of_le_of_lt I.goodForm_str01 (by decide))))]
         · rcases List.mem_singleton.mp h' with rfl
-          simp [tot, SOFormula.hasFreeStrVar, hst0 2 (by omega),
-            @sigmaB0_hasStrVar_of_gt 2 I.exactLenVer (by have := I.exactLenVer_str01; omega)])
-      (Or.inl rfl) ?_
+          exact Eq.trans (congrArg₂ Bool.or st2
+            (sigmaB0_hasStrVar_of_gt I.exactLenVer (Nat.lt_of_le_of_lt I.exactLenVer_str01 (Nat.lt_succ_self 1)))) rfl)
+        (Or.inl rfl) ?_
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
     refine viCut1 (.s0 (.eq (.len 1) I.stateLen)) (by rfl)
       (.lenAx 1 I.stateLen (List.mem_cons_of_mem _ List.mem_cons_self)) ?_
     refine viCut1 (.s0 (.eq (.len 2) I.stateLen)) (by rfl) (.lenAx 2 I.stateLen List.mem_cons_self) ?_
     refine .exStrRename 1 2 I.stateLen _ List.mem_cons_self (Or.inr rfl) ?_
-    refine viStructR (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_singleton.mp h' with rfl; exact List.mem_cons_self)
+    refine viStructR lkb_mem_swap2
       (.exStrRename 1 1 I.stateLen _ (List.mem_cons_of_mem _ List.mem_cons_self) (Or.inl rfl) ?_)
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
     refine viV0Ext (Γ := [def2, .eq (.len 2) I.stateLen, .eq (.len 1) I.stateLen,
@@ -2359,14 +2241,15 @@ def v1_proves_lli_exact (I : LLIAC0Instance) :
         ((I.goodForm.substNum I.sVar (.var sV)).substNum sV (.add (.var sV) .one))]) ?_
       (fun γ hγ => by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hγ ⊢
-        rcases hγ with rfl | rfl | rfl | rfl | rfl <;> simp)
+        rcases hγ with rfl | rfl | rfl | rfl | rfl <;> simp [sV])
       (fun δ hδ => List.mem_map.mpr ⟨δ, hδ, rfl⟩)
     let nx := (I.goodForm.substStr 1 I.stepMap).substNum I.sVar (.add (.var sV) .one)
     have hcomp := v0Ext_substNum_comp_var I.sVar sV (.add (.var sV) .one)
-      (sigmaB0RenameStr 1 2 I.goodForm) (by rw [sigmaB0RenameStr_maxVar_bb]; omega)
-    have hren := v0Ext_substStr_rename_gen 1 2 jV I.stateLen Fstep hFstep_len hFstep_mv
+      (sigmaB0RenameStr 1 2 I.goodForm) (by rw [sigmaB0RenameStr_maxVar_bb]; exact v1LLI_lt_goodForm I)
+    have hren := v0Ext_substStr_rename_gen 1 2 jV I.stateLen Fstep hFstep_len (Nat.lt_succ_self _)
       (I.goodForm.substNum I.sVar (.add (.var sV) .one))
-    have hcomm := v0Ext_substStr_substNum_iff 1 I.sVar (.add (.var sV) .one) rfl I.stepMap I.goodForm I.goodForm_closed
+    have hcomm := v0Ext_substStr_substNum_iff 1 I.sVar (.add (.var sV) .one) rfl
+      I.stepMap I.goodForm I.goodForm_closed
     have hrnEq : sigmaB0RenameStr 1 2 ((I.goodForm.substNum I.sVar (.var sV)).substNum sV (.add (.var sV) .one)) =
         ((sigmaB0RenameStr 1 2 I.goodForm).substNum I.sVar (.var sV)).substNum sV (.add (.var sV) .one) := by
       rw [sigmaB0RenameStr_substNum_bb 1 2 _ _ rfl, sigmaB0RenameStr_substNum_bb 1 2 _ _ rfl]
@@ -2400,46 +2283,45 @@ def v1_proves_lli_exact (I : LLIAC0Instance) :
         (.and (I.goodForm.substNum I.sVar (.var sV)) (.neg nx))
         ⟨sameArithShapeEnv_substNum_any I.sVar (.var I.stageIdxVar) I.goodForm _ _ _ (sameArithShapeEnv_symm_pub
           (sameArithShapeEnv_substNum_any I.sVar (.var sV) I.goodForm I.goodForm _ _
-            (sameArithShapeEnv_freeVarsIn_self [I.sVar] I.goodForm _ _ I.goodForm_closed fun v hv _ _ => by
-              rcases List.mem_singleton.mp hv with rfl; simp [substTermMap, updateEnv, evalSub]))),
+            (sameArithShapeEnv_freeVarsIn_self [I.sVar] I.goodForm _ _ I.goodForm_closed fun _ hv _ _ => by
+              rcases List.mem_singleton.mp hv with rfl
+              simp only [substTermMap, updateEnv_same, evalSub, NumTerm.evalLen]))),
          sameArithShapeEnv_substNum_any I.sVar (.add (.var I.stageIdxVar) .one)
           (I.goodForm.substStr 1 I.stepMap) _ _ _ (sameArithShapeEnv_symm_pub
           (sameArithShapeEnv_substNum_any I.sVar (.add (.var sV) .one)
             (I.goodForm.substStr 1 I.stepMap) (I.goodForm.substStr 1 I.stepMap) _ _
-            (sameArithShapeEnv_freeVarsIn_self [I.sVar] (I.goodForm.substStr 1 I.stepMap) _ _ hsf fun v hv _ _ => by
-              rcases List.mem_singleton.mp hv with rfl; simp [substTermMap, updateEnv, evalSub])))⟩
+            (sameArithShapeEnv_freeVarsIn_self [I.sVar] (I.goodForm.substStr 1 I.stepMap) _ _ hsf
+              fun _ hv _ _ => by
+                rcases List.mem_singleton.mp hv with rfl
+                simp only [substTermMap, updateEnv_same, evalSub, NumTerm.evalLen])))⟩
       exact v0Cut1 (.and (I.goodForm.substNum I.sVar (.var sV)) (.neg nx))
         (.andR _ _ (v0w_ (.ax (I.goodForm.substNum I.sVar (.var sV)))) (v0w_ (.ax (.neg nx))))
         (v0w_ hsub.2)
     exact .cut nx
       (.cut (.neg nx) (v0w_ (buildV0ExtTT (v0EnvOf [nx]) 1 [] [.neg (.atom 0), .atom 0] rfl)) (v0w_ hstepFail))
       (v0w_ hnxToGoal)
-  -- Conclude via `Σ^B_1-IND` on `sV ≤ I.stageBound` and `termFail`.
   have hind : ViProof 1 [] [] [φ.substNum sV I.stageBound, tot] :=
     .ind sV I.stageBound φ rfl rfl (by simp [AllSigmaOrPiB, IsSigmaOrPiB, tot, isSigmaB_succ_exStr])
-      ⟨(fun _ h => by cases h), (by omega), (fun _ h => by cases h),
-       (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; dsimp only [tot, SOFormula.maxNumVar]; omega)⟩
-      hbase hstep
-  rw [hsubφ I.stageBound (hsb0 1 (by omega))] at hind
+      ⟨(fun _ h => nomatch h), v1LLI_lt_stageBound I, (fun _ h => nomatch h),
+       (fun δ hδ => by
+        rcases List.mem_singleton.mp hδ with rfl
+        simp only [tot, SOFormula.maxNumVar, Nat.max_lt]
+        exact ⟨v1LLI_lt_stateLen I, v1LLI_lt_exactLen I⟩)⟩ hBase hStep
+  rw [lli_sub_phi I sV I.stageBound sb1] at hind
   refine .cut _ (by rfl) hind ?_
-  refine .exStrL 1 1 I.stateLen _ (fun _ h => by cases h) (hst0 1 (by omega))
-    (fun _ h => by cases h) (fun δ hδ => by
-      rcases List.mem_singleton.mp hδ with rfl; simp [tot, SOFormula.hasFreeStrVar, hst0 1 (by omega)])
-    (Or.inl rfl) ?_
+  refine .exStrL 1 1 I.stateLen _ (fun _ h => nomatch h) st1 (fun _ h => nomatch h)
+    (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; exact htot1) (Or.inl rfl) ?_
   dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
   refine viCut1 (.s0 (.eq (.len 1) I.stateLen)) (by rfl) (.lenAx 1 I.stateLen List.mem_cons_self) ?_
   refine .exStrRename 1 1 I.stateLen _ List.mem_cons_self (Or.inl rfl) ?_
   dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
   refine viV0Ext (Γ := [.eq (.len 1) I.stateLen, (I.goodForm.substNum I.sVar (.var sV)).substNum sV I.stageBound])
     (Δ := [I.exactLenVer]) ?_
-    (fun γ hγ => by
-      rcases List.mem_cons.mp hγ with rfl | h'
-      · exact List.mem_cons_self
-      · rcases List.mem_singleton.mp h' with rfl; exact List.mem_cons_of_mem _ List.mem_cons_self)
-    (fun δ hδ => List.mem_map.mpr ⟨δ, hδ, rfl⟩)
+    (fun γ hγ => List.mem_map.mpr ⟨γ, hγ, rfl⟩) (fun δ hδ => List.mem_map.mpr ⟨δ, hδ, rfl⟩)
   dsimp only [LLIAC0Instance.exactLenVer]
   exact .andR _ _ (v0w_ (.ax _))
-    (v0Cut1 _ (v0w_ (v0Ext_substNum_comp_var I.sVar sV I.stageBound I.goodForm (by omega)).1) (v0w_ v0Or33))
+    (v0Cut1 _ (v0w_ (v0Ext_substNum_comp_var I.sVar sV I.stageBound I.goodForm (v1LLI_lt_goodForm I)).1)
+      (v0w_ v0Or33))
 
 /-! ### `V²` Provability of 2D `LI` (`v2_proves_li_exact`) -/
 
@@ -2465,117 +2347,147 @@ private theorem sigmaB0_hasStrVar_substStr_self_bb (Y : Nat) (F : SigmaB0StrDef)
     | bAll _ _ _ ih | bEx _ _ _ ih => simp [SigmaB0Form.substStrRaw, SigmaB0Form.hasStrVar, hT, ih]
   intro φ; exact hR _
 
+private def v2LIStageVar (I : LIAC0Instance) : Nat :=
+  max I.stageIdxVar (max I.verForm.maxVar (max I.initXMap.maxVar
+    (max I.stepXMap.maxVar (max I.stepYMap.maxVar (max I.termYMap.maxVar
+      (max I.stageBound.maxVar (max I.xLen.maxVar (max I.yLen.maxVar I.boardForm.maxVar)))))))) + 2
+
+private theorem v2LI_lt_ver (I : LIAC0Instance) : I.verForm.maxVar < v2LIStageVar I :=
+  lt_add2_of_le (le_trans (le_max_left _ _) (le_max_right _ _))
+
+private theorem v2LI_lt_sb (I : LIAC0Instance) : I.stageBound.maxVar < v2LIStageVar I :=
+  lt_add2_of_le (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _)
+    (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _)))))))
+
+private theorem v2LI_lt_xLen (I : LIAC0Instance) : I.xLen.maxVar < v2LIStageVar I :=
+  lt_add2_of_le (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _)
+    (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _)
+      (le_trans (le_max_right _ _) (le_max_right _ _))))))))
+
+private theorem v2LI_lt_yLen (I : LIAC0Instance) : I.yLen.maxVar < v2LIStageVar I :=
+  lt_add2_of_le (le_trans (le_max_left _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _)
+    (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _)
+      (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _)))))))))
+
+private theorem v2LI_lt_board (I : LIAC0Instance) : I.boardForm.maxVar < v2LIStageVar I :=
+  lt_add2_of_le (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _)
+    (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_trans (le_max_right _ _)
+      (le_trans (le_max_right _ _) (le_trans (le_max_right _ _) (le_max_right _ _)))))))))
+
+private theorem li_x_hasStrVar (I : LIAC0Instance) {Y : Nat} (hY : 0 < Y) :
+    I.xLen.hasStrVar Y = false :=
+  numTerm_hasStrVar_of_gt _ (by rw [I.xLen_str0]; exact hY)
+
+private theorem li_y_hasStrVar (I : LIAC0Instance) {Y : Nat} (hY : 0 < Y) :
+    I.yLen.hasStrVar Y = false :=
+  numTerm_hasStrVar_of_gt _ (by rw [I.yLen_str0]; exact hY)
+
+private theorem li_sb_hasStrVar (I : LIAC0Instance) {Y : Nat} (hY : 0 < Y) :
+    I.stageBound.hasStrVar Y = false :=
+  numTerm_hasStrVar_of_gt _ (by rw [I.stageBound_str0]; exact hY)
+
+private theorem li_sub_phi (I : LIAC0Instance) (sV : Nat) (t : NumTerm)
+    (ht1 : t.hasStrVar 1 = false) (ht2 : t.hasStrVar 2 = false) :
+    (SOFormula.exStr 1 I.xLen (.allStr 2 I.yLen (.s0 (I.boardForm.substNum I.sVar (.var sV))))).substNum sV t =
+      .exStr 1 I.xLen (.allStr 2 I.yLen (.s0 ((I.boardForm.substNum I.sVar (.var sV)).substNum sV t))) := by
+  dsimp only [SOFormula.substNum]
+  rw [ht1, ht2, numTerm_substNum_closed I.xLen I.xLen_closed sV t,
+    numTerm_substNum_closed I.yLen I.yLen_closed sV t]; rfl
+
 /-- **Second-Order `V²` Provability of 2D `LI` (`v2_proves_li_exact`):**
 Every second-order `AC⁰` 2-dimensional Local Improvement instance `I : LIAC0Instance` is provably
 total in Cook–Nguyen `V²` (`ViProof 2 [] [] [I.totalitySO]`) via genuine `Σ^B_2`-induction on
 `∃ X (|X| = xLen), ∀ Y (|Y| = yLen), boardForm(s, X, Y)`. -/
 def v2_proves_li_exact (I : LIAC0Instance) :
     ViProof 2 [] [] [I.totalitySO] := by
-  let tot : SOFormula := I.totalitySO
-  let sV : Nat := max I.stageIdxVar (max I.verForm.maxVar (max I.initXMap.maxVar
-    (max I.stepXMap.maxVar (max I.stepYMap.maxVar (max I.termYMap.maxVar
-      (max I.stageBound.maxVar (max I.xLen.maxVar (max I.yLen.maxVar I.boardForm.maxVar)))))))) + 2
+  let sV := v2LIStageVar I
   let φ : SOFormula := .exStr 1 I.xLen (.allStr 2 I.yLen (.s0 (I.boardForm.substNum I.sVar (.var sV))))
-  have hx0 : ∀ Y, 0 < Y → I.xLen.hasStrVar Y = false := fun Y hY =>
-    numTerm_hasStrVar_of_gt _ (by rw [I.xLen_str0]; exact hY)
-  have hy0 : ∀ Y, 0 < Y → I.yLen.hasStrVar Y = false := fun Y hY =>
-    numTerm_hasStrVar_of_gt _ (by rw [I.yLen_str0]; exact hY)
-  have hsb0 : ∀ Y, 0 < Y → I.stageBound.hasStrVar Y = false := fun Y hY =>
-    numTerm_hasStrVar_of_gt _ (by rw [I.stageBound_str0]; exact hY)
-  have hsubφ : ∀ t : NumTerm, t.hasStrVar 1 = false → t.hasStrVar 2 = false →
-      φ.substNum sV t = .exStr 1 I.xLen (.allStr 2 I.yLen
-        (.s0 ((I.boardForm.substNum I.sVar (.var sV)).substNum sV t))) := by
-    intro t ht1 ht2; dsimp only [φ, SOFormula.substNum]
-    rw [ht1, ht2, numTerm_substNum_closed I.xLen I.xLen_closed sV t,
-      numTerm_substNum_closed I.yLen I.yLen_closed sV t]; rfl
-  have hver_str02 : sigmaB0MaxStrVar I.verForm ≤ 2 := by
-    have h1 := sigmaB0MaxStrVar_substNum (I.boardForm.substStr 1 I.initXMap) I.sVar .zero
-    have h2 := sigmaB0MaxStrVar_substStr I.boardForm 1 I.initXMap
-    have h3 := sigmaB0MaxStrVar_substNum (I.boardForm.substStr 2 I.stepYMap) I.sVar (.var I.stageIdxVar)
-    have h4 := sigmaB0MaxStrVar_substStr I.boardForm 2 I.stepYMap
-    have h5 := sigmaB0MaxStrVar_substNum (I.boardForm.substStr 1 I.stepXMap) I.sVar (.add (.var I.stageIdxVar) .one)
-    have h6 := sigmaB0MaxStrVar_substStr I.boardForm 1 I.stepXMap
-    have h7 := sigmaB0MaxStrVar_substNum (I.boardForm.substStr 2 I.termYMap) I.sVar I.stageBound
-    have h8 := sigmaB0MaxStrVar_substStr I.boardForm 2 I.termYMap
-    have hb := I.boardForm_str02; have hi := I.initXMap_str0; have hsx := I.stepXMap_str01
-    have hsy := I.stepYMap_str02; have ht := I.termYMap_str01; have hsb := I.stageBound_str0
-    simp only [numTermMaxStrVar, hsb] at h1 h3 h5 h7
-    dsimp only [LIAC0Instance.verForm]; simp only [sigmaB0MaxStrVar, numTermMaxStrVar, hsb]; omega
-  -- Base case `sV = 0`: comprehension `Z = 3 := initX`, `Z = 2 := Y`, excluded middle on `board[0, initX, Y]`.
-  have hbase : ViProof 2 [] [] [φ.substNum sV .zero, tot] := by
-    rw [hsubφ .zero rfl rfl]
+  let hx1 := li_x_hasStrVar I (Y := 1) (by decide)
+  let hx2 := li_x_hasStrVar I (Y := 2) (by decide)
+  let hx3 := li_x_hasStrVar I (Y := 3) (by decide)
+  let hy1 := li_y_hasStrVar I (Y := 1) (by decide)
+  let hy2 := li_y_hasStrVar I (Y := 2) (by decide)
+  let hy3 := li_y_hasStrVar I (Y := 3) (by decide)
+  let hsb1 := li_sb_hasStrVar I (Y := 1) (by decide)
+  let hsb2 := li_sb_hasStrVar I (Y := 2) (by decide)
+  let hsb3 := li_sb_hasStrVar I (Y := 3) (by decide)
+  let htot1 : I.totalitySO.hasFreeStrVar 1 = false := Eq.trans (congrArg₂ Bool.or hx1 rfl) rfl
+  let htot2 : I.totalitySO.hasFreeStrVar 2 = false := Eq.trans (congrArg₂ Bool.or hx2 (congrArg₂ Bool.or hy2 rfl)) rfl
+  have hBase : ViProof 2 [] [] [φ.substNum sV .zero, I.totalitySO] := by
+    rw [li_sub_phi I sV .zero rfl rfl]
     let jV : Nat := max I.initXMap.maxVar I.xLen.maxVar + 1
     let psiI := I.initXMap.bitForm.substNum I.initXMap.bitVar (.var jV)
     have hpsiI : ∀ Z, 0 < Z → psiI.hasStrVar Z = false := fun Z hZ =>
-      sigmaB0_hasStrVar_substNum Z _ _ rfl _ (sigmaB0_hasStrVar_of_gt _ (by
-        have := I.initXMap_str0; unfold strDefMaxStrVar at this; omega))
+      sigmaB0_hasStrVar_substNum Z _ _ rfl _ (sigmaB0_hasStrVar_of_gt _
+        (lt_of_le_of_lt (le_trans (le_max_right _ _) (le_of_eq I.initXMap_str0)) hZ))
     let def3 := SigmaB0Form.bAll jV I.xLen (.iff (.mem (.var jV) 3) psiI)
     refine viCut1 (.exStr 3 I.xLen (.s0 def3)) (by rfl)
-      (.comp 3 I.xLen psiI jV (by omega) (hx0 3 (by omega)) (hpsiI 3 (by omega))) ?_
-    refine .exStrL 3 3 I.xLen (.s0 def3) (fun _ h => by cases h) (hx0 3 (by omega))
-      (fun _ h => by cases h) (fun δ hδ => by
+      (.comp 3 I.xLen psiI jV (Nat.lt_succ_of_le (le_max_right _ _)) hx3 (hpsiI 3 (Nat.succ_pos _))) ?_
+    refine .exStrL 3 3 I.xLen (.s0 def3) (fun _ h => nomatch h) hx3
+      (fun _ h => nomatch h) (fun δ hδ => by
         rcases List.mem_cons.mp hδ with rfl | h'
-        · simp [SOFormula.hasFreeStrVar, hx0 3 (by omega), hy0 3 (by omega),
-            sigmaB0_hasStrVar_substNum 3 sV .zero rfl _
-              (sigmaB0_hasStrVar_substNum 3 I.sVar (.var sV) rfl I.boardForm
-                (sigmaB0_hasStrVar_of_gt _ (by have := I.boardForm_str02; omega)))]
+        · simp [SOFormula.hasFreeStrVar, hx3, hy3, sigmaB0_hasStrVar_substNum 3 sV .zero rfl _
+            (sigmaB0_hasStrVar_substNum 3 I.sVar (.var sV) rfl I.boardForm
+              (sigmaB0_hasStrVar_of_gt _ (lt_of_le_of_lt I.boardForm_str02 (by decide))))]
         · rcases List.mem_singleton.mp h' with rfl
-          simp [tot, LIAC0Instance.totalitySO, SOFormula.hasFreeStrVar, hx0 3 (by omega),
-            hy0 3 (by omega), @sigmaB0_hasStrVar_of_gt 3 I.verForm (by omega)])
-      (Or.inl rfl) ?_
+          have hVer : sigmaB0MaxStrVar I.verForm ≤ 2 :=
+            Nat.max_le.mpr ⟨Nat.le_trans (sigmaB0MaxStrVar_substNum _ I.sVar .zero)
+              (Nat.max_le.mpr ⟨Nat.le_trans (sigmaB0MaxStrVar_substStr I.boardForm 1 I.initXMap)
+                (Nat.max_le.mpr ⟨I.boardForm_str02, I.initXMap_str0 ▸ Nat.zero_le 2⟩), Nat.zero_le 2⟩),
+              Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨I.stageBound_str0 ▸ Nat.zero_le 2, Nat.max_le.mpr
+                ⟨Nat.le_trans (sigmaB0MaxStrVar_substNum _ I.sVar (.var I.stageIdxVar))
+                  (Nat.max_le.mpr ⟨Nat.le_trans (sigmaB0MaxStrVar_substStr I.boardForm 2 I.stepYMap)
+                    (Nat.max_le.mpr ⟨I.boardForm_str02, I.stepYMap_str02⟩), Nat.zero_le 2⟩),
+                 Nat.le_trans (sigmaB0MaxStrVar_substNum _ I.sVar (.add (.var I.stageIdxVar) .one))
+                  (Nat.max_le.mpr ⟨Nat.le_trans (sigmaB0MaxStrVar_substStr I.boardForm 1 I.stepXMap)
+                    (Nat.max_le.mpr ⟨I.boardForm_str02, Nat.le_trans I.stepXMap_str01 (Nat.le_succ 1)⟩),
+                    Nat.zero_le 2⟩)⟩⟩,
+                Nat.le_trans (sigmaB0MaxStrVar_substNum _ I.sVar I.stageBound)
+                  (Nat.max_le.mpr ⟨Nat.le_trans (sigmaB0MaxStrVar_substStr I.boardForm 2 I.termYMap)
+                    (Nat.max_le.mpr ⟨I.boardForm_str02, Nat.le_trans I.termYMap_str01 (Nat.le_succ 1)⟩),
+                    I.stageBound_str0 ▸ Nat.zero_le 2⟩)⟩⟩
+          exact Eq.trans (congrArg₂ Bool.or hx3 (congrArg₂ Bool.or hy3
+            (sigmaB0_hasStrVar_of_gt I.verForm (Nat.lt_succ_of_le hVer)))) rfl) (Or.inl rfl) ?_
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
     refine viCut1 (.s0 (.eq (.len 3) I.xLen)) (by rfl) (.lenAx 3 I.xLen List.mem_cons_self) ?_
     refine .exStrRename 1 3 I.xLen _ List.mem_cons_self (Or.inr rfl) ?_
-    dsimp only [SOFormula.renameStr]
-    rw [numTermRenameStr_unused 1 3 I.yLen (hy0 1 (by omega))]
+    dsimp only [SOFormula.renameStr]; rw [numTermRenameStr_unused 1 3 I.yLen hy1]
     simp only [show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
     refine .allStrR 2 2 I.yLen _
-      (fun p hp => by rcases List.mem_singleton.mp hp with rfl; exact ⟨by simp, hx0 2 (by omega)⟩)
-      (hy0 2 (by omega))
+      (fun p hp => by rcases List.mem_singleton.mp hp with rfl; exact ⟨by simp, hx2⟩) hy2
       (fun γ hγ => by
         rcases List.mem_cons.mp hγ with rfl | h'
-        · simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hx0 2 (by omega)]
+        · simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hx2]
         · rcases List.mem_singleton.mp h' with rfl
           simp [def3, SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, SigmaB0Form.iff, SigmaB0Form.imp,
-            NumTerm.hasStrVar, hx0 2 (by omega), hpsiI 2 (by omega)])
-      (fun δ hδ => by
-        rcases List.mem_singleton.mp hδ with rfl
-        simp [tot, LIAC0Instance.totalitySO, SOFormula.hasFreeStrVar, hx0 2 (by omega), hy0 2 (by omega)])
-      (Or.inl rfl) ?_
+            NumTerm.hasStrVar, hx2, hpsiI 2 (Nat.succ_pos _)])
+      (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; exact htot2) (Or.inl rfl) ?_
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
-    refine viStructR (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_singleton.mp h' with rfl; exact List.mem_cons_self)
+    refine viStructR lkb_mem_swap2
       (.exStrRename 1 3 I.xLen _ (List.mem_cons_of_mem _ List.mem_cons_self) (Or.inr rfl) ?_)
-    dsimp only [SOFormula.renameStr]
-    rw [numTermRenameStr_unused 1 3 I.yLen (hy0 1 (by omega))]
+    dsimp only [SOFormula.renameStr]; rw [numTermRenameStr_unused 1 3 I.yLen hy1]
     simp only [show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
     refine .exStrRename 2 2 I.yLen _ List.mem_cons_self (Or.inl rfl) ?_
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
     refine viV0Ext (Γ := [def3, .eq (.len 3) I.xLen])
       (Δ := [sigmaB0RenameStr 1 3 I.verForm,
         sigmaB0RenameStr 1 3 ((I.boardForm.substNum I.sVar (.var sV)).substNum sV .zero)]) ?_
-      (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | h'
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_singleton.mp h' with rfl; exact List.mem_cons_self)
-      (fun δ hδ => List.mem_map.mpr ⟨δ, hδ, rfl⟩)
+      vi_s0_swap2 (fun δ hδ => List.mem_map.mpr ⟨δ, hδ, rfl⟩)
     let g0 := (I.boardForm.substStr 1 I.initXMap).substNum I.sVar .zero
     have hg0_no1 : g0.hasStrVar 1 = false :=
       sigmaB0_hasStrVar_substNum 1 _ _ rfl _ (sigmaB0_hasStrVar_substStr_self_bb 1 I.initXMap
-        (I.initXMap_len ▸ hx0 1 (by omega))
-        (sigmaB0_hasStrVar_of_gt _ (by have := I.initXMap_str0; unfold strDefMaxStrVar at this; omega)) I.boardForm)
+        (I.initXMap_len ▸ hx1) (sigmaB0_hasStrVar_of_gt _
+          (lt_of_le_of_lt (le_trans (le_max_right _ _) (le_of_eq I.initXMap_str0)) Nat.zero_lt_one))
+        I.boardForm)
     have hrenVer : sigmaB0RenameStr 1 3 I.verForm =
         .or (.neg g0) (sigmaB0RenameStr 1 3 (.or (.bEx I.stageIdxVar I.stageBound
           (.and ((I.boardForm.substStr 2 I.stepYMap).substNum I.sVar (.var I.stageIdxVar))
             (.neg ((I.boardForm.substStr 1 I.stepXMap).substNum I.sVar (.add (.var I.stageIdxVar) .one)))))
           ((I.boardForm.substStr 2 I.termYMap).substNum I.sVar I.stageBound))) := by
-      dsimp only [LIAC0Instance.verForm, sigmaB0RenameStr]
-      rw [sigmaB0RenameStr_unused 1 3 g0 hg0_no1]
+      dsimp only [LIAC0Instance.verForm, sigmaB0RenameStr]; rw [sigmaB0RenameStr_unused 1 3 g0 hg0_no1]
     have hcomp := v0Ext_substNum_comp_var I.sVar sV .zero (sigmaB0RenameStr 1 3 I.boardForm)
-      (by rw [sigmaB0RenameStr_maxVar_bb]; omega)
-    have hren := v0Ext_substStr_rename_gen 1 3 jV I.xLen I.initXMap I.initXMap_len (by omega)
+      (by rw [sigmaB0RenameStr_maxVar_bb]; exact v2LI_lt_board I)
+    have hren := v0Ext_substStr_rename_gen 1 3 jV I.xLen I.initXMap I.initXMap_len (Nat.lt_succ_self _)
       (I.boardForm.substNum I.sVar .zero)
     have hcomm := v0Ext_substStr_substNum_iff 1 I.sVar .zero rfl I.initXMap I.boardForm I.boardForm_closed
     have hcl := v0Ext_closedStrDef_substNum 1 I.sVar .zero I.initXMap
@@ -2592,24 +2504,19 @@ def v2_proves_li_exact (I : LIAC0Instance) :
             sigmaB0RenameStr 1 3 (I.boardForm.substNum I.sVar .zero)]) 3
             [.atom 0, .iff (.atom 0) (.atom 1), .iff (.atom 1) (.atom 2)] [.atom 2] rfl))
           (by rw [sigmaB0RenameStr_substNum_bb 1 3 _ _ rfl]; exact v0w_ hcomp.2)))))
-  -- Step case `sV → sV + 1`: unpack `X = 1`, comprehend `Z = 3 := stepX(sV + 1, 1)`, introduce `Y = 2`,
-  -- instantiate `∀ Y` with `F_Y := stepY(sV, 1, 2)`, and split on `nextBoard`.
-  have hstep : ViProof 2 [] [.s0 (.lt (.var sV) I.stageBound), φ] [φ.substNum sV (.add (.var sV) .one), tot] := by
-    rw [hsubφ (.add (.var sV) .one) rfl rfl]
-    refine viStructL (fun γ hγ => by
-        rcases List.mem_cons.mp hγ with rfl | h'
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_singleton.mp h' with rfl; exact List.mem_cons_self)
-      (.exStrL 1 1 I.xLen _ (fun _ h => by cases h) (hx0 1 (by omega))
+  have hStep : ViProof 2 [] [.s0 (.lt (.var sV) I.stageBound), φ]
+      [φ.substNum sV (.add (.var sV) .one), I.totalitySO] := by
+    rw [li_sub_phi I sV (.add (.var sV) .one) rfl rfl]
+    refine viStructL lkb_mem_swap2
+      (.exStrL 1 1 I.xLen _ (fun _ h => nomatch h) hx1
         (fun γ hγ => by
           rcases List.mem_singleton.mp hγ with rfl
-          simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hsb0 1 (by omega)])
+          simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hsb1])
         (fun δ hδ => by
-          rcases List.mem_cons.mp hδ with rfl | h' <;> [skip; rcases List.mem_singleton.mp h' with rfl] <;>
-            simp [tot, LIAC0Instance.totalitySO, SOFormula.hasFreeStrVar, hx0 1 (by omega)])
-        (Or.inl rfl) ?_)
-    dsimp only [SOFormula.renameStr]
-    rw [numTermRenameStr_unused 1 1 I.yLen (hy0 1 (by omega))]
+          rcases List.mem_cons.mp hδ with rfl | h'
+          · simp [SOFormula.hasFreeStrVar, hx1]
+          · rcases List.mem_singleton.mp h' with rfl; exact htot1) (Or.inl rfl) ?_)
+    dsimp only [SOFormula.renameStr]; rw [numTermRenameStr_unused 1 1 I.yLen hy1]
     simp only [show (2 : Nat) ≠ 1 by decide, ↓reduceIte, sigmaB0RenameStr_self]
     let FX := strDefSubstNum I.stepXMap I.sVar (.add (.var sV) .one)
     let FY := strDefSubstNum I.stepYMap I.sVar (.var sV)
@@ -2623,69 +2530,73 @@ def v2_proves_li_exact (I : LIAC0Instance) :
       sigmaB0_hasStrVar_substNum Z _ (.var jV) rfl _
         (sigmaB0_hasStrVar_substNum Z _ (.add (.var sV) .one) rfl _
           (sigmaB0_hasStrVar_substNum Z _ (.var _) rfl _
-            (sigmaB0_hasStrVar_of_gt _ (by have := I.stepXMap_str01; unfold strDefMaxStrVar at this; omega))))
+            (sigmaB0_hasStrVar_of_gt _ (lt_of_le_of_lt (le_trans (le_max_right _ _) I.stepXMap_str01) hZ))))
     let def3 := SigmaB0Form.bAll jV I.xLen (.iff (.mem (.var jV) 3) psiX)
     refine viCut1 (.exStr 3 I.xLen (.s0 def3)) (by rfl)
-      (.comp 3 I.xLen psiX jV (by omega) (hx0 3 (by omega)) (hpsiX 3 (by omega))) ?_
+      (.comp 3 I.xLen psiX jV (Nat.lt_succ_of_le (le_max_right _ _)) hx3 (hpsiX 3 (by decide))) ?_
     refine .exStrL 3 3 I.xLen (.s0 def3)
-      (fun p hp => by rcases List.mem_singleton.mp hp with rfl; exact ⟨by simp, hx0 3 (by omega)⟩)
-      (hx0 3 (by omega))
+      (fun p hp => by rcases List.mem_singleton.mp hp with rfl; exact ⟨by simp, hx3⟩) hx3
       (fun γ hγ => by
         rcases List.mem_cons.mp hγ with rfl | h'
-        · simp [SOFormula.hasFreeStrVar, hy0 3 (by omega),
-            sigmaB0_hasStrVar_substNum 3 I.sVar (.var sV) rfl I.boardForm
-              (sigmaB0_hasStrVar_of_gt _ (by have := I.boardForm_str02; omega))]
+        · simp [sV, SOFormula.hasFreeStrVar, hy3, sigmaB0_hasStrVar_substNum 3 I.sVar (.var sV) rfl
+            I.boardForm (sigmaB0_hasStrVar_of_gt _ (lt_of_le_of_lt I.boardForm_str02 (by decide)))]
         · rcases List.mem_singleton.mp h' with rfl
-          simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hsb0 3 (by omega)])
+          simp [sV, SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hsb3])
       (fun δ hδ => by
         rcases List.mem_cons.mp hδ with rfl | h'
-        · simp [SOFormula.hasFreeStrVar, hx0 3 (by omega), hy0 3 (by omega),
+        · simp [SOFormula.hasFreeStrVar, hx3, hy3,
             sigmaB0_hasStrVar_substNum 3 sV (.add (.var sV) .one) rfl _
               (sigmaB0_hasStrVar_substNum 3 I.sVar (.var sV) rfl I.boardForm
-                (sigmaB0_hasStrVar_of_gt _ (by have := I.boardForm_str02; omega)))]
+                (sigmaB0_hasStrVar_of_gt _ (lt_of_le_of_lt I.boardForm_str02 (by decide))))]
         · rcases List.mem_singleton.mp h' with rfl
-          simp [tot, LIAC0Instance.totalitySO, SOFormula.hasFreeStrVar, hx0 3 (by omega),
-            hy0 3 (by omega), @sigmaB0_hasStrVar_of_gt 3 I.verForm (by omega)])
-      (Or.inl rfl) ?_
+          have hVer : sigmaB0MaxStrVar I.verForm ≤ 2 :=
+            Nat.max_le.mpr ⟨Nat.le_trans (sigmaB0MaxStrVar_substNum _ I.sVar .zero)
+              (Nat.max_le.mpr ⟨Nat.le_trans (sigmaB0MaxStrVar_substStr I.boardForm 1 I.initXMap)
+                (Nat.max_le.mpr ⟨I.boardForm_str02, I.initXMap_str0 ▸ Nat.zero_le 2⟩), Nat.zero_le 2⟩),
+              Nat.max_le.mpr ⟨Nat.max_le.mpr ⟨I.stageBound_str0 ▸ Nat.zero_le 2, Nat.max_le.mpr
+                ⟨Nat.le_trans (sigmaB0MaxStrVar_substNum _ I.sVar (.var I.stageIdxVar))
+                  (Nat.max_le.mpr ⟨Nat.le_trans (sigmaB0MaxStrVar_substStr I.boardForm 2 I.stepYMap)
+                    (Nat.max_le.mpr ⟨I.boardForm_str02, I.stepYMap_str02⟩), Nat.zero_le 2⟩),
+                 Nat.le_trans (sigmaB0MaxStrVar_substNum _ I.sVar (.add (.var I.stageIdxVar) .one))
+                  (Nat.max_le.mpr ⟨Nat.le_trans (sigmaB0MaxStrVar_substStr I.boardForm 1 I.stepXMap)
+                    (Nat.max_le.mpr ⟨I.boardForm_str02, Nat.le_trans I.stepXMap_str01 (Nat.le_succ 1)⟩),
+                    Nat.zero_le 2⟩)⟩⟩,
+                Nat.le_trans (sigmaB0MaxStrVar_substNum _ I.sVar I.stageBound)
+                  (Nat.max_le.mpr ⟨Nat.le_trans (sigmaB0MaxStrVar_substStr I.boardForm 2 I.termYMap)
+                    (Nat.max_le.mpr ⟨I.boardForm_str02, Nat.le_trans I.termYMap_str01 (Nat.le_succ 1)⟩),
+                    I.stageBound_str0 ▸ Nat.zero_le 2⟩)⟩⟩
+          exact Eq.trans (congrArg₂ Bool.or hx3 (congrArg₂ Bool.or hy3
+            (sigmaB0_hasStrVar_of_gt I.verForm (Nat.lt_succ_of_le hVer)))) rfl) (Or.inl rfl) ?_
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
     refine viCut1 (.s0 (.eq (.len 3) I.xLen)) (by rfl) (.lenAx 3 I.xLen List.mem_cons_self) ?_
     refine .exStrRename 1 3 I.xLen _ List.mem_cons_self (Or.inr rfl) ?_
-    dsimp only [SOFormula.renameStr]
-    rw [numTermRenameStr_unused 1 3 I.yLen (hy0 1 (by omega))]
+    dsimp only [SOFormula.renameStr]; rw [numTermRenameStr_unused 1 3 I.yLen hy1]
     simp only [show (2 : Nat) ≠ 1 by decide, ↓reduceIte]
     refine .allStrR 2 2 I.yLen _
       (fun p hp => by
         rcases List.mem_cons.mp hp with rfl | h'
-        · exact ⟨by simp, hx0 2 (by omega)⟩
-        · rcases List.mem_singleton.mp h' with rfl; exact ⟨by simp, hx0 2 (by omega)⟩)
-      (hy0 2 (by omega))
+        · exact ⟨by simp, hx2⟩
+        · rcases List.mem_singleton.mp h' with rfl; exact ⟨by simp, hx2⟩) hy2
       (fun γ hγ => by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hγ
         rcases hγ with rfl | rfl | rfl | rfl
-        · simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hx0 2 (by omega)]
+        · simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hx2]
         · simp [def3, SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, SigmaB0Form.iff, SigmaB0Form.imp,
-            NumTerm.hasStrVar, hx0 2 (by omega), hpsiX 2 (by omega)]
-        · simp [SOFormula.hasFreeStrVar, hy0 2 (by omega)]
-        · simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hsb0 2 (by omega)])
-      (fun δ hδ => by
-        rcases List.mem_singleton.mp hδ with rfl
-        simp [tot, LIAC0Instance.totalitySO, SOFormula.hasFreeStrVar, hx0 2 (by omega), hy0 2 (by omega)])
-      (Or.inl rfl) ?_
+            NumTerm.hasStrVar, hx2, hpsiX 2 (by decide)]
+        · simp [SOFormula.hasFreeStrVar, hy2]
+        · simp [SOFormula.hasFreeStrVar, SigmaB0Form.hasStrVar, NumTerm.hasStrVar, hsb2])
+      (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; exact htot2) (Or.inl rfl) ?_
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
     refine viStructL (Γ₁ := [.allStr 2 I.yLen (.s0 (I.boardForm.substNum I.sVar (.var sV))),
         .s0 (.eq (.len 3) I.xLen), .s0 def3, .s0 (.lt (.var sV) I.stageBound)])
       (fun γ hγ => by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hγ ⊢
-        rcases hγ with rfl | rfl | rfl | rfl <;> simp)
+        rcases hγ with rfl | rfl | rfl | rfl <;> simp [sV])
       (.allStrL 2 I.yLen _ FY hFY_len ?_)
     dsimp only [SOFormula.substStr]
-    refine viStructR (fun δ hδ => by
-        rcases List.mem_cons.mp hδ with rfl | h'
-        · exact List.mem_cons_of_mem _ List.mem_cons_self
-        · rcases List.mem_singleton.mp h' with rfl; exact List.mem_cons_self)
+    refine viStructR lkb_mem_swap2
       (.exStrRename 1 1 I.xLen _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)) (Or.inl rfl) ?_)
-    dsimp only [SOFormula.renameStr]
-    rw [numTermRenameStr_unused 1 1 I.yLen (hy0 1 (by omega))]
+    dsimp only [SOFormula.renameStr]; rw [numTermRenameStr_unused 1 1 I.yLen hy1]
     simp only [show (2 : Nat) ≠ 1 by decide, ↓reduceIte, sigmaB0RenameStr_self]
     refine .exStrRename 2 2 I.yLen _ List.mem_cons_self (Or.inl rfl) ?_
     dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
@@ -2695,7 +2606,7 @@ def v2_proves_li_exact (I : LIAC0Instance) :
         sigmaB0RenameStr 1 3 ((I.boardForm.substNum I.sVar (.var sV)).substNum sV (.add (.var sV) .one))]) ?_
       (fun γ hγ => by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hγ ⊢
-        rcases hγ with rfl | rfl | rfl | rfl <;> simp)
+        rcases hγ with rfl | rfl | rfl | rfl <;> simp [sV])
       (fun δ hδ => List.mem_map.mpr ⟨δ, hδ, rfl⟩)
     let pr := (I.boardForm.substStr 2 I.stepYMap).substNum I.sVar (.var sV)
     let nx := (I.boardForm.substStr 1 I.stepXMap).substNum I.sVar (.add (.var sV) .one)
@@ -2705,7 +2616,7 @@ def v2_proves_li_exact (I : LIAC0Instance) :
     have hrenX := v0Ext_substStr_rename_gen 1 3 jV I.xLen FX hFX_len (Nat.lt_succ_self _)
       (I.boardForm.substNum I.sVar (.add (.var sV) .one))
     have hcompX := v0Ext_substNum_comp_var I.sVar sV (.add (.var sV) .one) (sigmaB0RenameStr 1 3 I.boardForm)
-      (by rw [sigmaB0RenameStr_maxVar_bb]; omega)
+      (by rw [sigmaB0RenameStr_maxVar_bb]; exact v2LI_lt_board I)
     have hnxToGoal : V0ExtProof [def3, .eq (.len 3) I.xLen, nx]
         [sigmaB0RenameStr 1 3 ((I.boardForm.substNum I.sVar (.var sV)).substNum sV (.add (.var sV) .one))] := by
       rw [sigmaB0RenameStr_substNum_bb 1 3 _ _ rfl, sigmaB0RenameStr_substNum_bb 1 3 _ _ rfl]
@@ -2719,14 +2630,7 @@ def v2_proves_li_exact (I : LIAC0Instance) :
     have hstepFail : V0ExtProof [pr, .lt (.var sV) I.stageBound, .neg nx] [I.verForm] := by
       dsimp only [LIAC0Instance.verForm]
       refine .orR₂ _ _ (.orR₁ _ _ ?_)
-      refine .struct (fun γ hγ => by
-          rcases List.mem_cons.mp hγ with rfl | h'
-          · exact List.mem_cons_of_mem _ List.mem_cons_self
-          · rcases List.mem_cons.mp h' with rfl | h''
-            · exact List.mem_cons_self
-            · rcases List.mem_singleton.mp h'' with rfl
-              exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
-        (fun _ h => h) (.bExR I.stageIdxVar I.stageBound (.var sV) _ ?_)
+      refine .struct lkb_mem_swap2 (fun _ h => h) (.bExR I.stageIdxVar I.stageBound (.var sV) _ ?_)
       have hsfY := sigmaB0FreeVarsIn_substStr_bb 2 I.stepYMap (I.stepYMap_len ▸ I.yLen_closed) [I.sVar]
         I.stepYMap_closed I.boardForm [I.sVar] (fun _ h => h) I.boardForm_closed
       have hsfX := sigmaB0FreeVarsIn_substStr_bb 1 I.stepXMap (I.stepXMap_len ▸ I.xLen_closed) [I.sVar]
@@ -2737,65 +2641,59 @@ def v2_proves_li_exact (I : LIAC0Instance) :
         (.and pr (.neg nx))
         ⟨sameArithShapeEnv_substNum_any I.sVar (.var I.stageIdxVar) (I.boardForm.substStr 2 I.stepYMap) _ _ _
           (sameArithShapeEnv_symm_pub (sameArithShapeEnv_substNum_any I.sVar (.var sV) _ _ _ _
-            (sameArithShapeEnv_freeVarsIn_self [I.sVar] _ _ _ hsfY fun v hv _ _ => by
-              rcases List.mem_singleton.mp hv with rfl; simp [substTermMap, updateEnv, evalSub]))),
+            (sameArithShapeEnv_freeVarsIn_self [I.sVar] (I.boardForm.substStr 2 I.stepYMap) _ _ hsfY
+              fun _ hv _ _ => by
+                rcases List.mem_singleton.mp hv with rfl
+                simp only [substTermMap, updateEnv_same, evalSub, NumTerm.evalLen]))),
          sameArithShapeEnv_substNum_any I.sVar (.add (.var I.stageIdxVar) .one)
           (I.boardForm.substStr 1 I.stepXMap) _ _ _
           (sameArithShapeEnv_symm_pub (sameArithShapeEnv_substNum_any I.sVar (.add (.var sV) .one) _ _ _ _
-            (sameArithShapeEnv_freeVarsIn_self [I.sVar] _ _ _ hsfX fun v hv _ _ => by
-              rcases List.mem_singleton.mp hv with rfl; simp [substTermMap, updateEnv, evalSub])))⟩
-      exact v0Cut1 (.and pr (.neg nx))
-        (.andR _ _ (v0w_ (.ax pr)) (v0w_ (.ax (.neg nx)))) (v0w_ hsub.2)
+            (sameArithShapeEnv_freeVarsIn_self [I.sVar] (I.boardForm.substStr 1 I.stepXMap) _ _ hsfX
+              fun _ hv _ _ => by
+                rcases List.mem_singleton.mp hv with rfl
+                simp only [substTermMap, updateEnv_same, evalSub, NumTerm.evalLen])))⟩
+      exact v0Cut1 (.and pr (.neg nx)) (.andR _ _ (v0w_ (.ax pr)) (v0w_ (.ax (.neg nx)))) (v0w_ hsub.2)
     exact v0Cut1 pr (v0w_ hcommY.2) (.cut nx
       (.cut (.neg nx) (v0w_ (buildV0ExtTT (v0EnvOf [nx]) 1 [] [.neg (.atom 0), .atom 0] rfl))
         (v0w_ hstepFail)) (v0w_ hnxToGoal))
-  -- Apply `Σ^B_2-IND` on `sV` up to `I.stageBound`, then extract `termFail`:
-  have hind : ViProof 2 [] [] [φ.substNum sV I.stageBound, tot] :=
+  have hind : ViProof 2 [] [] [φ.substNum sV I.stageBound, I.totalitySO] :=
     .ind sV I.stageBound φ rfl rfl
-      (by simp [AllSigmaOrPiB, IsSigmaOrPiB, tot, LIAC0Instance.totalitySO, isSigmaB_succ_exStr])
-      ⟨(fun _ h => by cases h), (by omega), (fun _ h => by cases h),
+      rfl
+      ⟨(fun _ h => nomatch h), v2LI_lt_sb I, (fun _ h => nomatch h),
        (fun δ hδ => by
         rcases List.mem_singleton.mp hδ with rfl
-        dsimp only [tot, LIAC0Instance.totalitySO, SOFormula.maxNumVar]; omega)⟩
-      hbase hstep
-  rw [hsubφ I.stageBound (hsb0 1 (by omega)) (hsb0 2 (by omega))] at hind
+        simp only [LIAC0Instance.totalitySO, SOFormula.maxNumVar, Nat.max_lt, and_assoc]
+        exact ⟨v2LI_lt_xLen I, v2LI_lt_yLen I, v2LI_lt_ver I⟩)⟩ hBase hStep
+  rw [li_sub_phi I sV I.stageBound hsb1 (li_sb_hasStrVar I (by decide : 0 < 2))] at hind
   refine .cut _ (by rfl) hind ?_
-  refine .exStrL 1 1 I.xLen _ (fun _ h => by cases h) (hx0 1 (by omega))
-    (fun _ h => by cases h) (fun δ hδ => by
-      rcases List.mem_singleton.mp hδ with rfl
-      simp [tot, LIAC0Instance.totalitySO, SOFormula.hasFreeStrVar, hx0 1 (by omega)])
-    (Or.inl rfl) ?_
-  dsimp only [SOFormula.renameStr]
-  rw [numTermRenameStr_unused 1 1 I.yLen (hy0 1 (by omega))]
+  refine .exStrL 1 1 I.xLen _ (fun _ h => nomatch h) hx1
+    (fun _ h => nomatch h) (fun δ hδ => by
+      rcases List.mem_singleton.mp hδ with rfl; exact htot1) (Or.inl rfl) ?_
+  dsimp only [SOFormula.renameStr]; rw [numTermRenameStr_unused 1 1 I.yLen hy1]
   simp only [show (2 : Nat) ≠ 1 by decide, ↓reduceIte, sigmaB0RenameStr_self]
   let jV : Nat := max I.termYMap.maxVar I.yLen.maxVar + 1
   let psiT := I.termYMap.bitForm.substNum I.termYMap.bitVar (.var jV)
   have hpsiT2 : psiT.hasStrVar 2 = false :=
-    sigmaB0_hasStrVar_substNum 2 _ (.var jV) rfl _ (sigmaB0_hasStrVar_of_gt _ (by
-      have := I.termYMap_str01; unfold strDefMaxStrVar at this; omega))
+    sigmaB0_hasStrVar_substNum 2 _ (.var jV) rfl _ (sigmaB0_hasStrVar_of_gt _
+      (lt_of_le_of_lt (le_trans (le_max_right _ _) I.termYMap_str01) (by decide)))
   let def2 := SigmaB0Form.bAll jV I.yLen (.iff (.mem (.var jV) 2) psiT)
   refine viCut1 (.exStr 2 I.yLen (.s0 def2)) (by rfl)
-    (.comp 2 I.yLen psiT jV (by omega) (hy0 2 (by omega)) hpsiT2) ?_
+    (.comp 2 I.yLen psiT jV (Nat.lt_succ_of_le (le_max_right _ _)) hy2 hpsiT2) ?_
   refine .exStrL 2 2 I.yLen (.s0 def2)
-    (fun p hp => by rcases List.mem_singleton.mp hp with rfl; exact ⟨by simp, hx0 2 (by omega)⟩)
-    (hy0 2 (by omega))
-    (fun γ hγ => by rcases List.mem_singleton.mp hγ with rfl; simp [SOFormula.hasFreeStrVar, hy0 2 (by omega)])
-    (fun δ hδ => by
-      rcases List.mem_singleton.mp hδ with rfl
-      simp [tot, LIAC0Instance.totalitySO, SOFormula.hasFreeStrVar, hx0 2 (by omega), hy0 2 (by omega)])
-    (Or.inl rfl) ?_
+    (fun p hp => by rcases List.mem_singleton.mp hp with rfl; exact ⟨by simp, hx2⟩) hy2
+    (fun γ hγ => by rcases List.mem_singleton.mp hγ with rfl; simp [SOFormula.hasFreeStrVar, hy2])
+    (fun δ hδ => by rcases List.mem_singleton.mp hδ with rfl; exact htot2) (Or.inl rfl) ?_
   dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
   refine viCut1 (.s0 (.eq (.len 2) I.yLen)) (by rfl) (.lenAx 2 I.yLen List.mem_cons_self) ?_
   refine viStructL (Γ₁ := [.allStr 2 I.yLen (.s0 ((I.boardForm.substNum I.sVar (.var sV)).substNum sV I.stageBound)),
       .s0 (.eq (.len 2) I.yLen), .s0 def2])
     (fun γ hγ => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hγ ⊢
-      rcases hγ with rfl | rfl | rfl <;> simp)
+      rcases hγ with rfl | rfl | rfl <;> simp [sV])
     (.allStrRename 2 2 I.yLen _ List.mem_cons_self (Or.inl rfl) ?_)
   dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
   refine .exStrRename 1 1 I.xLen _ (List.mem_cons_of_mem _ List.mem_cons_self) (Or.inl rfl) ?_
-  dsimp only [SOFormula.renameStr]
-  rw [numTermRenameStr_unused 1 1 I.yLen (hy0 1 (by omega))]
+  dsimp only [SOFormula.renameStr]; rw [numTermRenameStr_unused 1 1 I.yLen hy1]
   simp only [show (2 : Nat) ≠ 1 by decide, ↓reduceIte, sigmaB0RenameStr_self]
   refine .exStrRename 2 2 I.yLen _ List.mem_cons_self (Or.inl rfl) ?_
   dsimp only [SOFormula.renameStr]; rw [sigmaB0RenameStr_self]
@@ -2803,24 +2701,21 @@ def v2_proves_li_exact (I : LIAC0Instance) :
       (I.boardForm.substNum I.sVar (.var sV)).substNum sV I.stageBound]) (Δ := [I.verForm]) ?_
     (fun γ hγ => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hγ ⊢
-      rcases hγ with rfl | rfl | rfl <;> simp)
+      rcases hγ with rfl | rfl | rfl <;> simp [sV])
     (fun δ hδ => List.mem_map.mpr ⟨δ, hδ, rfl⟩)
-  have hcomp := v0Ext_substNum_comp_var I.sVar sV I.stageBound I.boardForm (by omega)
-  have hren := v0Ext_substStr_rename_gen 2 2 jV I.yLen I.termYMap I.termYMap_len (by omega)
-    (I.boardForm.substNum I.sVar I.stageBound)
+  let bFin := I.boardForm.substNum I.sVar I.stageBound
+  have hcomp := v0Ext_substNum_comp_var I.sVar sV I.stageBound I.boardForm (v2LI_lt_board I)
+  have hren := v0Ext_substStr_rename_gen 2 2 jV I.yLen I.termYMap I.termYMap_len (Nat.lt_succ_self _) bFin
   rw [sigmaB0RenameStr_self] at hren
   have hcl := v0Ext_closedStrDef_substNum 2 I.sVar I.stageBound I.termYMap
-    (I.termYMap_len ▸ I.yLen_closed) I.termYMap_closed (I.boardForm.substNum I.sVar I.stageBound)
-  have hcomm := v0Ext_substStr_substNum_iff 2 I.sVar I.stageBound (hsb0 2 (by omega))
-    I.termYMap I.boardForm I.boardForm_closed
+    (I.termYMap_len ▸ I.yLen_closed) I.termYMap_closed bFin
+  have hcomm := v0Ext_substStr_substNum_iff 2 I.sVar I.stageBound hsb2 I.termYMap I.boardForm I.boardForm_closed
   dsimp only [LIAC0Instance.verForm]
-  exact v0Cut1 (I.boardForm.substNum I.sVar I.stageBound) (v0w_ hcomp.1)
+  exact v0Cut1 bFin (v0w_ hcomp.1)
     (v0Cut1 _ (v0w_ hren) (v0Cut1 _ (v0w_ hcl)
-      (v0Cut1 ((I.boardForm.substNum I.sVar I.stageBound).substStr 2 (strDefSubstNum I.termYMap I.sVar I.stageBound))
+      (v0Cut1 (bFin.substStr 2 (strDefSubstNum I.termYMap I.sVar I.stageBound))
         (v0w_ (buildV0ExtTT (v0EnvOf [
-          I.boardForm.substNum I.sVar I.stageBound,
-          (I.boardForm.substNum I.sVar I.stageBound).substStr 2 I.termYMap,
-          (I.boardForm.substNum I.sVar I.stageBound).substStr 2 (strDefSubstNum I.termYMap I.sVar I.stageBound)]) 3
+          bFin, bFin.substStr 2 I.termYMap, bFin.substStr 2 (strDefSubstNum I.termYMap I.sVar I.stageBound)]) 3
           [.atom 0, .iff (.atom 1) (.atom 0), .iff (.atom 2) (.atom 1)] [.atom 2] rfl))
         (v0Cut1 _ (v0w_ hcomm.2) (v0w_ v0Or33)))))
 

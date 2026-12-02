@@ -658,6 +658,9 @@ PNP.IPSPCSizeDegreeTradeoff
 PNP.IPSSuperlinearTC0WireLowerBound
 PNP.IPSSymmetricPolynomialReductionCore
 PNP.IPSWireEliminationSwitching
+PNP.IPZSERFReductionsAndETHSETH
+PNP.IPZSparsificationCore
+PNP.IPZSparsificationLemmaBounds
 PNP.IRCalcCore
 PNP.IRMCalcCore
 PNP.IRMCircuitExtraction
@@ -1244,6 +1247,7 @@ PNP.SoftLinearLogicFPEquiv
 PNP.SoftLinearLogicNorm
 PNP.SoftLinearLogicSound
 PNP.SoftLinearLogicTokens
+PNP.SparsificationAndFineGrainedETHAtlas
 PNP.SpiraFormulaBalancing
 PNP.SquareClockedFamily
 PNP.SquareCompiler
