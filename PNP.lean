@@ -595,6 +595,9 @@ import PNP.FLMNVPCRVsPCSeparation
 import PNP.FLMSShiftedPDIMMLowerBound
 import PNP.FLMSTavenasOptimalityAndChasm
 import PNP.FPHPROABPIPSUpperBound
+import PNP.FPPRMonotoneRealCircuitInterpolationCore
+import PNP.FPPRRandomCNFCuttingPlanesLB
+import PNP.FPPRRandomThetaLogNCNFCore
 import PNP.FactoringAndModularRootsAtlas
 import PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 import PNP.FiniteAutomata
@@ -1183,6 +1186,7 @@ import PNP.RamseyBoundedArithAndTFNP
 import PNP.RamseyFregeUpperBounds
 import PNP.RamseyProofComplexityAtlas
 import PNP.RamseyResolutionAndFregeBounds
+import PNP.RandomCNFCuttingPlanesFPPRAtlas
 import PNP.RandomKCNFExpansionConcentrationCore
 import PNP.RandomResolutionAtlas
 import PNP.RandomResolutionCore

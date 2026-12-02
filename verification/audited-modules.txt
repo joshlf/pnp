@@ -596,6 +596,9 @@ PNP.FLMNVPCRVsPCSeparation
 PNP.FLMSShiftedPDIMMLowerBound
 PNP.FLMSTavenasOptimalityAndChasm
 PNP.FPHPROABPIPSUpperBound
+PNP.FPPRMonotoneRealCircuitInterpolationCore
+PNP.FPPRRandomCNFCuttingPlanesLB
+PNP.FPPRRandomThetaLogNCNFCore
 PNP.FactoringAndModularRootsAtlas
 PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 PNP.FiniteAutomata
@@ -1184,6 +1187,7 @@ PNP.RamseyBoundedArithAndTFNP
 PNP.RamseyFregeUpperBounds
 PNP.RamseyProofComplexityAtlas
 PNP.RamseyResolutionAndFregeBounds
+PNP.RandomCNFCuttingPlanesFPPRAtlas
 PNP.RandomKCNFExpansionConcentrationCore
 PNP.RandomResolutionAtlas
 PNP.RandomResolutionCore
