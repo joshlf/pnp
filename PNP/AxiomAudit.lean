@@ -853,6 +853,7 @@ import PNP.MonicShiftAndMultiplicityElimCore
 import PNP.MonotoneAlgebraicCore
 import PNP.MonotoneCircuitFromResolutionLB
 import PNP.MonotoneDepthConnectivityAtlas
+import PNP.MonotoneKCliqueRandomGraphAtlas
 import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MonotoneNCHierarchyCore
 import PNP.MonotoneNCHierarchySeparations
@@ -1198,6 +1199,9 @@ import PNP.ResolutionTimeSpaceTradeoffAtlas
 import PNP.ResolutionWidthGameAndSAAtlas
 import PNP.RestrictedVsGeneralIPSSeparations
 import PNP.RiisCombinatorialGapTheorem
+import PNP.RossmanAverageCaseKCliqueMonotoneLB
+import PNP.RossmanQuasiSunflowersAndBoundedApprox
+import PNP.RossmanThresholdGraphPatternCore
 import PNP.S12AndT12ToGProofCompiler
 import PNP.S12FreeCutElimination
 import PNP.S12FreeCutEliminationCore

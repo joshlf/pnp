@@ -852,6 +852,7 @@ PNP.MonicShiftAndMultiplicityElimCore
 PNP.MonotoneAlgebraicCore
 PNP.MonotoneCircuitFromResolutionLB
 PNP.MonotoneDepthConnectivityAtlas
+PNP.MonotoneKCliqueRandomGraphAtlas
 PNP.MonotoneKWAndRazborovBarrier
 PNP.MonotoneNCHierarchyCore
 PNP.MonotoneNCHierarchySeparations
@@ -1197,6 +1198,9 @@ PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
 PNP.RiisCombinatorialGapTheorem
+PNP.RossmanAverageCaseKCliqueMonotoneLB
+PNP.RossmanQuasiSunflowersAndBoundedApprox
+PNP.RossmanThresholdGraphPatternCore
 PNP.S12AndT12ToGProofCompiler
 PNP.S12FreeCutElimination
 PNP.S12FreeCutEliminationCore
