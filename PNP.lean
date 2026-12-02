@@ -73,6 +73,7 @@ import PNP.AllenderKouckySelfReducibilityCore
 import PNP.AllenderKouckyTC0Amplification
 import PNP.AllenderKouckyTC0CompositionCore
 import PNP.AlogtimeAndBFVPCore
+import PNP.AlonBoppanaSunflowerApproxCore
 import PNP.AnnotatedHeytingChecker
 import PNP.AnnotatedLJChecker
 import PNP.ArithmeticApplication
@@ -459,6 +460,7 @@ import PNP.DegreeKThresholdAndCCProofCore
 import PNP.DeletionAndSubstitutionRedundancyCore
 import PNP.Depth3HomogeneousCircuitAndPDCore
 import PNP.Depth3TC0AndPRFFrontier
+import PNP.Depth4IMMLowerBoundAtlas
 import PNP.DeterministicLiftingAndPartitionAtlas
 import PNP.DeterministicQueryLiftingCore
 import PNP.DiagonalReduction
@@ -548,6 +550,8 @@ import PNP.FGIPRTWStabbingToCuttingPlanesSim
 import PNP.FHL16SeparationAndKSemCP
 import PNP.FLMNVOrderingAndPebblingPCLB
 import PNP.FLMNVPCRVsPCSeparation
+import PNP.FLMSShiftedPDIMMLowerBound
+import PNP.FLMSTavenasOptimalityAndChasm
 import PNP.FPHPROABPIPSUpperBound
 import PNP.FactoringAndModularRootsAtlas
 import PNP.FeasibleDisjunctionAndConstructiveProofAtlas
@@ -699,6 +703,7 @@ import PNP.IntuitionisticFregeLowerBounds
 import PNP.IntuitionisticS12Core
 import PNP.IntuitionisticSequentLJAndHarropCore
 import PNP.IntuitionisticVsClassicalFregeSeparation
+import PNP.IteratedMatrixMultCore
 import PNP.JerabekAPC1FactoringAndSqrtWitness
 import PNP.JerabekModSqrtToFactoringReduction
 import PNP.JerrumSnirMonotoneSeparations
@@ -827,6 +832,7 @@ import PNP.MonotoneNCHierarchySeparations
 import PNP.MonotoneSequentMLKCore
 import PNP.MonotoneTFNPDualityAtlas
 import PNP.MonotoneUnsatCertificateCore
+import PNP.MonotoneVsNonMonotoneGapAtlas
 import PNP.MonotoneVsNonMonotoneProofsAtlas
 import PNP.MorgensternBoundedCoeffLinearLB
 import PNP.MovingPacketActions
@@ -1282,6 +1288,8 @@ import PNP.TFNPBoundedArithLattice
 import PNP.TFNPProofComplexityGrandAtlas
 import PNP.TFNPSubclassesCore
 import PNP.TFNPUniversalQ4
+import PNP.TardosLovaszThetaMonotoneFunction
+import PNP.TardosNonMonotonePolyCircuitAndGap
 import PNP.TextbookHAEquivalence
 import PNP.ThresholdAndNaturalProofsFrontier
 import PNP.ThresholdGateRestrictionCore

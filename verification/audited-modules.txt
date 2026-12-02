@@ -73,6 +73,7 @@ PNP.AllenderKouckySelfReducibilityCore
 PNP.AllenderKouckyTC0Amplification
 PNP.AllenderKouckyTC0CompositionCore
 PNP.AlogtimeAndBFVPCore
+PNP.AlonBoppanaSunflowerApproxCore
 PNP.AnnotatedHeytingChecker
 PNP.AnnotatedLJChecker
 PNP.ArithmeticApplication
@@ -460,6 +461,7 @@ PNP.DegreeKThresholdAndCCProofCore
 PNP.DeletionAndSubstitutionRedundancyCore
 PNP.Depth3HomogeneousCircuitAndPDCore
 PNP.Depth3TC0AndPRFFrontier
+PNP.Depth4IMMLowerBoundAtlas
 PNP.DeterministicLiftingAndPartitionAtlas
 PNP.DeterministicQueryLiftingCore
 PNP.DiagonalReduction
@@ -549,6 +551,8 @@ PNP.FGIPRTWStabbingToCuttingPlanesSim
 PNP.FHL16SeparationAndKSemCP
 PNP.FLMNVOrderingAndPebblingPCLB
 PNP.FLMNVPCRVsPCSeparation
+PNP.FLMSShiftedPDIMMLowerBound
+PNP.FLMSTavenasOptimalityAndChasm
 PNP.FPHPROABPIPSUpperBound
 PNP.FactoringAndModularRootsAtlas
 PNP.FeasibleDisjunctionAndConstructiveProofAtlas
@@ -700,6 +704,7 @@ PNP.IntuitionisticFregeLowerBounds
 PNP.IntuitionisticS12Core
 PNP.IntuitionisticSequentLJAndHarropCore
 PNP.IntuitionisticVsClassicalFregeSeparation
+PNP.IteratedMatrixMultCore
 PNP.JerabekAPC1FactoringAndSqrtWitness
 PNP.JerabekModSqrtToFactoringReduction
 PNP.JerrumSnirMonotoneSeparations
@@ -828,6 +833,7 @@ PNP.MonotoneNCHierarchySeparations
 PNP.MonotoneSequentMLKCore
 PNP.MonotoneTFNPDualityAtlas
 PNP.MonotoneUnsatCertificateCore
+PNP.MonotoneVsNonMonotoneGapAtlas
 PNP.MonotoneVsNonMonotoneProofsAtlas
 PNP.MorgensternBoundedCoeffLinearLB
 PNP.MovingPacketActions
@@ -1283,6 +1289,8 @@ PNP.TFNPBoundedArithLattice
 PNP.TFNPProofComplexityGrandAtlas
 PNP.TFNPSubclassesCore
 PNP.TFNPUniversalQ4
+PNP.TardosLovaszThetaMonotoneFunction
+PNP.TardosNonMonotonePolyCircuitAndGap
 PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier
 PNP.ThresholdGateRestrictionCore

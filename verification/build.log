@@ -1,7 +1,7 @@
-ℹ [4561/4847] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4554/4811] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4680/4847] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4697/4811] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,31 +1838,18 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4901/4964] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4922/4972] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4941/4964] Built PNP.ConsFreeLogSpaceMachine (6.4s)
-✔ [4942/4964] Built PNP.StructuredPHPCore (6.8s)
-✔ [4943/4964] Built PNP.MultipartyNOFAndLSProtocolCore (11s)
-✔ [4944/4964] Built PNP.KrajicekPullbackAndIterability (7.9s)
-✔ [4945/4964] Built PNP.ConsFreeLogSpaceCompiler (20s)
-✔ [4946/4964] Built PNP.BPSNOFDiscrepancyAndGIPBounds (21s)
-✔ [4947/4964] Built PNP.BPSLovaszSchrijverLowerBounds (7.8s)
-✔ [4948/4964] Built PNP.LovaszSchrijverNOFLowerBoundsAtlas (5.2s)
-✔ [4949/4964] Built PNP.ConsFreeProgramsCore (19s)
-✔ [4950/4964] Built PNP.ConsFreePointerMachine (6.9s)
-✔ [4951/4964] Built PNP.ExtendedPolynomialCalculusEquiv (54s)
-✔ [4952/4964] Built PNP.KrajicekImplicitRamseyHardness (40s)
-✔ [4953/4964] Built PNP.StructuredPHPAndHardTautologiesAtlas (4.4s)
-✔ [4954/4964] Built PNP.AlgebraicFormulaVsMonomialGrandAtlas (7.8s)
-✔ [4955/4964] Built PNP.ConsFreeLogSpaceSimulation (11s)
-✔ [4956/4964] Built PNP.ConsFreeFirstOrderMemoization (13s)
-✔ [4957/4964] Built PNP.ConsFreeFirstOrderPTimeEquiv (32s)
-✔ [4958/4964] Built PNP.ConsFreeHigherOrderMemoization (16s)
-✔ [4959/4964] Built PNP.ConsFreeHigherOrderSoundness (22s)
-✔ [4960/4964] Built PNP.ConsFreeHigherOrderExpTimeEquiv (32s)
-✔ [4961/4964] Built PNP.ConsFreeDataOrderHierarchyAtlas (16s)
-✔ [4962/4964] Built PNP (4.5s)
-ℹ [4963/4964] Built PNP.AxiomAudit (286s)
-info: PNP/AxiomAudit.lean:1464:0: AXIOM_AUDIT_OK declarations=585919 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4964 jobs).
+✔ [4962/4972] Built PNP.IteratedMatrixMultCore (4.5s)
+✔ [4963/4972] Built PNP.AlonBoppanaSunflowerApproxCore (5.7s)
+✔ [4964/4972] Built PNP.TardosLovaszThetaMonotoneFunction (6.2s)
+✔ [4965/4972] Built PNP.FLMSShiftedPDIMMLowerBound (7.8s)
+✔ [4966/4972] Built PNP.FLMSTavenasOptimalityAndChasm (4.2s)
+✔ [4967/4972] Built PNP.Depth4IMMLowerBoundAtlas (4.7s)
+✔ [4968/4972] Built PNP.TardosNonMonotonePolyCircuitAndGap (12s)
+✔ [4969/4972] Built PNP.MonotoneVsNonMonotoneGapAtlas (5.9s)
+✔ [4970/4972] Built PNP (5.5s)
+ℹ [4971/4972] Built PNP.AxiomAudit (290s)
+info: PNP/AxiomAudit.lean:1472:0: AXIOM_AUDIT_OK declarations=586964 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4972 jobs).
