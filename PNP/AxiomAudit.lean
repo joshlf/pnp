@@ -218,6 +218,9 @@ import PNP.BeckmannBussSecondOrderLIK
 import PNP.BeckmannBussV2LIProvability
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
+import PNP.BenOrCleveFormulaToSL3Compiler
+import PNP.BenOrCleveThreeRegisterCore
+import PNP.BenOrCleveWidth3ABPEquivalence
 import PNP.BenSassonDAGSizeSpaceTradeoffs
 import PNP.BenSassonImpagliazzoRandomPCRLB
 import PNP.BenSassonTreeSpaceLowerBounds
@@ -491,6 +494,7 @@ import PNP.ConstDepthMultilinearAtlas
 import PNP.ConstDepthMultilinearCircuitCore
 import PNP.ConstantDepthProofHierarchyAtlas
 import PNP.ConstantFormulaSpaceFregeAndAC0
+import PNP.ConstantRegisterAlgebraicBC92Atlas
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
 import PNP.CookKrajicekKPTAdviceCollapse

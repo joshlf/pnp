@@ -217,6 +217,9 @@ PNP.BeckmannBussSecondOrderLIK
 PNP.BeckmannBussV2LIProvability
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
+PNP.BenOrCleveFormulaToSL3Compiler
+PNP.BenOrCleveThreeRegisterCore
+PNP.BenOrCleveWidth3ABPEquivalence
 PNP.BenSassonDAGSizeSpaceTradeoffs
 PNP.BenSassonImpagliazzoRandomPCRLB
 PNP.BenSassonTreeSpaceLowerBounds
@@ -490,6 +493,7 @@ PNP.ConstDepthMultilinearAtlas
 PNP.ConstDepthMultilinearCircuitCore
 PNP.ConstantDepthProofHierarchyAtlas
 PNP.ConstantFormulaSpaceFregeAndAC0
+PNP.ConstantRegisterAlgebraicBC92Atlas
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
 PNP.CookKrajicekKPTAdviceCollapse
