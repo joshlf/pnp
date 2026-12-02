@@ -1,8 +1,8 @@
-# Bounded-Depth, Modular, Monotone, and Unrestricted Frege Separations, Pigeonhole Phase Transitions, Hajós / Tree Contraction / $VNC^1$, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
+# Bounded-Depth, Modular, Deep-Inference, Monotone, and Unrestricted Frege Separations, Pigeonhole Phase Transitions, Hajós / PRGs / Tree Contraction / $VNC^1$, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
 
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
 - **Target Venues:** ITP / CPP / LICS / ECCC
-- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `9f2f15a`, Lean `v4.34.0`)
+- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `b5094bd4`, Lean `v4.34.0`)
 - **Artifact Mapping:** See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the complete 1-to-1 correspondence between definitions/theorems in `main.tex` and Lean 4 declarations.
 
 > *Authored by an AI agent acting on joshlf's behalf.* Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance; all theorem statements, definitions, and axiom profiles were mechanically verified in Lean 4 (`0` `sorry`s, `0` custom axioms).
@@ -23,7 +23,7 @@ In the [`joshlf/pnp`](https://github.com/joshlf/pnp) repository:
 ./scripts/check.sh
 ```
 
-The ninety-two modules audited in this paper (`158,178` lines, `38,232` declarations, `22,106` exported, `8,590` `#[]` zero-axiom, `33,190` choice-free [`86.81%`], `38,165` computable [`99.82%`], `67` `noncomputable` declarations [`34` across the onto/bijective pigeonhole and BKZ pillars plus `33` across SBI04 (`5`), Håstad21 (`3`), and BIKPRS96 (`25`)], `37/92` `maxHeartbeats`, `0` `sorry`s, `0` custom axioms) are:
+The 108 modules audited in this paper (`179,775` lines, `43,380` declarations, `25,580` exported, `10,127` `#[]` zero-axiom, `37,566` choice-free [`86.60%`], `43,304` computable [`99.82%`], `76` `noncomputable` declarations [`28` in onto/bijective PHP, `6` in BKZ-I, `5` in SBI04, `3` in Håstad21, `25` in BIKPRS96, `5` in PRST16, `1` in BKZ-II, and `3` in Razborov15], `40/108` `maxHeartbeats`, `9/108` direct Mathlib imports, `0` `sorry`s, `0` custom axioms) are:
 
 ### Core Bounded Arithmetic, $\mathrm{AC}^0$-Frege, Tseitin, Modular Frege, Depth Hierarchy, & BBR94 (`27` modules, `59,922` LoC)
 - `PNP/ParisWilkieAC0FregeCore.lean` (`2,830` LoC)
@@ -146,3 +146,36 @@ The ninety-two modules audited in this paper (`158,178` lines, `38,232` declarat
 - `PNP/CookMoriokaVNC1FregeTranslation.lean` (`1,223` LoC)
 - `PNP/CookMoriokaVNC1HierarchyAndWitness.lean` (`919` LoC)
 - `PNP/VNC1AndQuantifiedPropAtlas.lean` (`138` LoC)
+
+### PRST16 Expander Switching & $\mathrm{AC}^0$-Frege Tseitin Bounds (`4` modules, `2,460` LoC)
+- `PNP/ExpanderRestrictionAndTseitinCore.lean` (`346` LoC)
+- `PNP/PRSTExpanderSwitchingLemmaCore.lean` (`1,129` LoC)
+- `PNP/PRSTPolylogFregeTseitinLB.lean` (`822` LoC)
+- `PNP/ExpanderSwitchingFregeAtlas.lean` (`163` LoC)
+
+### Jeřábek09 / BG09 Deep Inference (`SKS` $\equiv_p \mathrm{Frege}$ & Cut-Free `KS⁺` Quasipolynomial Simulation) (`4` modules, `10,605` LoC)
+- `PNP/DeepInferenceCalculusOfStructuresCore.lean` (`2,890` LoC)
+- `PNP/BruscoliGuglielmiSKSEquivFrege.lean` (`2,879` LoC)
+- `PNP/JerabekCutFreeKSQuasiPolySim.lean` (`3,499` LoC)
+- `PNP/DeepInferenceProofComplexityAtlas.lean` (`1,337` LoC)
+
+### BKZ15 Prime-Power / Radical Counting Collapse & Seeded Depth-3 Collapse (`4` modules, `6,968` LoC)
+- `PNP/BKZModularCountingAxiomsCore.lean` (`3,482` LoC)
+- `PNP/BKZBoundedDepthModPCollapse.lean` (`2,590` LoC)
+- `PNP/BKZBoundedArithmeticV0ModPCollapse.lean` (`637` LoC)
+- `PNP/ModularCountingCollapseBKZAtlas.lean` (`259` LoC)
+
+### Razborov15 PRG Closure Operator & `Res(k)` / `PCR` Hardness (`4` modules, `1,564` LoC)
+- `PNP/RazborovPRGClosureOperatorCore.lean` (`612` LoC)
+- `PNP/RazborovPRGResKLowerBound.lean` (`549` LoC)
+- `PNP/RazborovPRGPCRLowerBound.lean` (`255` LoC)
+- `PNP/PRGHardForResKAndPCRAtlas.lean` (`148` LoC)
+
+## Scope & Formalization Boundaries
+
+Key formalization boundaries are documented explicitly in Section 28 of `main.tex` and in `ARTIFACT_MAP.md`, including:
+- **PRST16:** `prst_switching_lemma` proves Razborov-style switching for independent random edge restrictions $R_\ell$ (leaving PRST's expander-preserving distribution unformalized), and `prst_ac0_frege_tseitin_lb` / `prst_superconstant_depth_lb` route by fixing `mgtGraph` overlay edges into `benSassonGraph` (reaching superpolynomial separation up to depth $\Theta(\log \log n)$ via PBI $5^{-d}$ instead of PRST's $\Theta(\sqrt{\log n})$).
+- **Jeřábek09 / BG09:** Quasipolynomial simulation is proved for analytic cut-free `KS⁺ = KS + ac↑` (polynomially equivalent to Jeřábek's `KSg + c↑`), whereas quasipolynomial simulation by pure co-contraction-free `KS` remains open.
+- **BKZ15 (Part II):** Unconditional fixed depth-$3$ quasipolynomial collapse (`bkz_unconditional_depth3_quasipoly_collapse`) targets the $< 1/2$-error seeded system `bkzSeededDepth3System p hp`, while deterministic unextended `flatAC0ModPFregeSystem` collapse continues to parameterize on `BKZQuasipolyGateRealizability`.
+- **Razborov15:** Exponential `Res(k)` bounds target SBI XOR-lifted formulas `liftedTau G f b (4(k²+1)+16)` (whose $n(K+1) > 2n$ variables exceed the generator outputs under base stretch $m = 2n$), `PCR_F` bounds require $(2 : F) \ne 0$ for parity predicates, and bounded-arithmetic corollaries are omitted.
+- **Prior Baseline Parameters:** Explicit unproved parameters `RazborovCoreBound`, `BIKPRSSwitchingTranslation` (`AC0CountKEval`), and Paris--Wilkie `PWConstResKTranslation` / `PWRLog*Translation` remain isolated as named `Prop` hypotheses alongside `Hastad21` PBI $5^{-d}$ pullback scope and external repository credits (`cslib-frontier`, `astrogirlnim/SATurday`, `open-goat/pequalnp-proofs`, `mcmorrod-web/lean-complexity-theory`, `Quantyra/*`, and `Mintpath/kw-games-lean`).
