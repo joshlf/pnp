@@ -472,6 +472,8 @@ import PNP.CookUrquhartPVOmegaCore
 import PNP.CountMV0Independence
 import PNP.CounterexampleSearch
 import PNP.CountingAxiomsVsGatesAtlas
+import PNP.CriticalBlockSensitivityAtlas
+import PNP.CriticalBlockSensitivityCore
 import PNP.CuttingPlanesAutomatabilityHardness
 import PNP.CuttingPlanesFirstOrderDOMAtlas
 import PNP.CuttingPlanesFixedDivisorCore
@@ -633,6 +635,8 @@ import PNP.GameInductionAndKTurnSearchCore
 import PNP.GeneralFregeSystemsAndBasesCore
 import PNP.GodelProofLengthAndSkeletonCore
 import PNP.GodelSpeedupAndProofLengthAtlas
+import PNP.GoosPitassiCBSLiftingEngine
+import PNP.GoosPitassiTseitinAndTreeCPLB
 import PNP.GrandBarrierSynthesis
 import PNP.GraphBijectivePHPExpanderResLB
 import PNP.GraphBranchWidthAndTreeWidthCore

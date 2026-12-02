@@ -473,6 +473,8 @@ PNP.CookUrquhartPVOmegaCore
 PNP.CountMV0Independence
 PNP.CounterexampleSearch
 PNP.CountingAxiomsVsGatesAtlas
+PNP.CriticalBlockSensitivityAtlas
+PNP.CriticalBlockSensitivityCore
 PNP.CuttingPlanesAutomatabilityHardness
 PNP.CuttingPlanesFirstOrderDOMAtlas
 PNP.CuttingPlanesFixedDivisorCore
@@ -634,6 +636,8 @@ PNP.GameInductionAndKTurnSearchCore
 PNP.GeneralFregeSystemsAndBasesCore
 PNP.GodelProofLengthAndSkeletonCore
 PNP.GodelSpeedupAndProofLengthAtlas
+PNP.GoosPitassiCBSLiftingEngine
+PNP.GoosPitassiTseitinAndTreeCPLB
 PNP.GrandBarrierSynthesis
 PNP.GraphBijectivePHPExpanderResLB
 PNP.GraphBranchWidthAndTreeWidthCore
