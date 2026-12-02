@@ -1,8 +1,8 @@
-# Bounded-Depth, Modular, Monotone, and Unrestricted Frege Separations, Pigeonhole Phase Transitions, Deletion-Based Interference Systems, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
+# Bounded-Depth, Modular, Monotone, and Unrestricted Frege Separations, Pigeonhole Phase Transitions, Hajós / Tree Contraction / $VNC^1$, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
 
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
 - **Target Venues:** ITP / CPP / LICS / ECCC
-- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `3b3788a`, Lean `v4.34.0`)
+- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `9f2f15a`, Lean `v4.34.0`)
 - **Artifact Mapping:** See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the complete 1-to-1 correspondence between definitions/theorems in `main.tex` and Lean 4 declarations.
 
 > *Authored by an AI agent acting on joshlf's behalf.* Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance; all theorem statements, definitions, and axiom profiles were mechanically verified in Lean 4 (`0` `sorry`s, `0` custom axioms).
@@ -23,7 +23,7 @@ In the [`joshlf/pnp`](https://github.com/joshlf/pnp) repository:
 ./scripts/check.sh
 ```
 
-The sixty modules audited in this paper (`118,854` lines, `27,719` declarations, `15,649` exported, `6,246` `#[]` zero-axiom, `24,001` choice-free [`86.59%`], `27,685` computable [`99.88%`], `34` `noncomputable` declarations [`28` Mathlib `MvPolynomial`-backed algebraic proof builders in the onto/bijective pigeonhole pillar plus `6` `Fintype`/`Polynomial ℤ` definitions in the BKZ modular-collapse pillar], `0` `sorry`s, `0` custom axioms) are:
+The ninety-two modules audited in this paper (`158,178` lines, `38,232` declarations, `22,106` exported, `8,590` `#[]` zero-axiom, `33,190` choice-free [`86.81%`], `38,165` computable [`99.82%`], `67` `noncomputable` declarations [`34` across the onto/bijective pigeonhole and BKZ pillars plus `33` across SBI04 (`5`), Håstad21 (`3`), and BIKPRS96 (`25`)], `37/92` `maxHeartbeats`, `0` `sorry`s, `0` custom axioms) are:
 
 ### Core Bounded Arithmetic, $\mathrm{AC}^0$-Frege, Tseitin, Modular Frege, Depth Hierarchy, & BBR94 (`27` modules, `59,922` LoC)
 - `PNP/ParisWilkieAC0FregeCore.lean` (`2,830` LoC)
@@ -98,3 +98,51 @@ The sixty modules audited in this paper (`118,854` lines, `27,719` declarations,
 - `PNP/BKZTodaCollapseBoundedArith.lean` (`947` LoC)
 - `PNP/BKZFlatAC0ModPFregeCollapse.lean` (`1,714` LoC)
 - `PNP/ModularCountingCollapseAtlas.lean` (`447` LoC)
+
+### Atserias–Müller–Oliva Relativized `WPHP` in `Res(k)` (`4` modules, `6,821` LoC)
+- `PNP/RelativizedWPHPRestingCore.lean` (`1,340` LoC)
+- `PNP/AMORelWPHPSwitchingLemma.lean` (`3,314` LoC)
+- `PNP/AMORelWPHPDNFRefutationLB.lean` (`1,896` LoC)
+- `PNP/RelativizedWPHPDNFAtlas.lean` (`271` LoC)
+
+### Segerlind–Buss–Impagliazzo Small-Restriction $k$-DNF Switching (`4` modules, `2,661` LoC)
+- `PNP/SBISmallRestrictionCore.lean` (`772` LoC)
+- `PNP/SBISmallRestrictionSwitchingLemma.lean` (`470` LoC)
+- `PNP/SBIKDNFResolutionLowerBounds.lean` (`1,244` LoC)
+- `PNP/SmallRestrictionSwitchingAtlas.lean` (`175` LoC)
+
+### Håstad Torus Grid Tseitin $\mathrm{AC}^0_d$-Frege Lower Bounds (`4` modules, `2,553` LoC)
+- `PNP/GridTseitinBlockAndKTreeCore.lean` (`635` LoC)
+- `PNP/HastadGridTseitinSwitchingCore.lean` (`1,084` LoC)
+- `PNP/HastadGridTseitinLowerBound.lean` (`709` LoC)
+- `PNP/GridTseitinAC0FregeAtlas.lean` (`125` LoC)
+
+### BIKPRS Algebraic Modular Counting & $\mathrm{AC}^0[p]$-Frege Bridge (`4` modules, `3,528` LoC)
+- `PNP/BIKPRSModularCountingNSBasisCore.lean` (`939` LoC)
+- `PNP/BIKPRSCrossModulusDesignLowerBound.lean` (`993` LoC)
+- `PNP/BIKPRSAC0ModPFregeTranslationBridge.lean` (`1,200` LoC)
+- `PNP/AlgebraicModularCountingBIKPRSAtlas.lean` (`396` LoC)
+
+### Pitassi–Urquhart Hajós Calculus $\equiv_p \mathrm{ER} \equiv_p \mathrm{EF}$ (`4` modules, `10,714` LoC)
+- `PNP/HajosCalculusCore.lean` (`2,943` LoC)
+- `PNP/ExtendedFregeSimulatesHajos.lean` (`3,246` LoC)
+- `PNP/HajosSimulatesExtendedFrege.lean` (`3,039` LoC)
+- `PNP/GraphColoringAndHajosEFAtlas.lean` (`1,486` LoC)
+
+### Buss Parallel Tree Contraction, $\mathrm{BFVP} \in \mathrm{NC}^1$, & Formula Balancing (`4` modules, `4,945` LoC)
+- `PNP/TreeContractionAndRakeCompressCore.lean` (`1,258` LoC)
+- `PNP/BussTreeContractionFormulaEval.lean` (`1,564` LoC)
+- `PNP/BussBalancedFormulaAndFregeBridge.lean` (`1,789` LoC)
+- `PNP/TreeContractionAndBFVPAtlas.lean` (`334` LoC)
+
+### Krajíček $R(\log)$ `WPHP` Upper Bounds & Quasipolynomial Separations (`4` modules, `3,025` LoC)
+- `PNP/KrajicekRLogAndWPHPCore.lean` (`1,158` LoC)
+- `PNP/KrajicekRLogWPHPUpperBounds.lean` (`938` LoC)
+- `PNP/KrajicekWPHPBoundedArithAndSeparations.lean` (`615` LoC)
+- `PNP/WeakPigeonholeRLogAtlas.lean` (`314` LoC)
+
+### Cook–Morioka $VNC^1$, $\mathrm{TreeRec}$, & $G_0 \equiv_p \mathrm{Frege}$ (`4` modules, `5,077` LoC)
+- `PNP/CookMoriokaTreeRecVNC1Core.lean` (`2,797` LoC)
+- `PNP/CookMoriokaVNC1FregeTranslation.lean` (`1,223` LoC)
+- `PNP/CookMoriokaVNC1HierarchyAndWitness.lean` (`919` LoC)
+- `PNP/VNC1AndQuantifiedPropAtlas.lean` (`138` LoC)

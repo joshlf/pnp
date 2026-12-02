@@ -2,9 +2,9 @@
 
 > *Authored by an AI agent acting on joshlf's behalf.*
 
-This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `3b3788a`, Lean `v4.34.0`).
+This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `9f2f15a`, Lean `v4.34.0`).
 
-All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), `24,001/27,719` (`86.59%`) choice-free declarations, and `27,685/27,719` (`99.88%`) computable definitions (including `100.0%` of all `36` baseline modules, all `7` Buss–Thapen modules, all `4` weak-PHP resolution modules, and all `5` Atserias–Galesi–Pudlák monotone `MLK`/`MEF` modules). The `34` `noncomputable` declarations occur exclusively in two pillars:
+All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), `33,190/38,232` (`86.81%`) choice-free declarations, and `38,165/38,232` (`99.82%`) computable definitions (including `100.0%` of 81 of the 92 modules: `54/60` baseline modules—all `36` core/weak-PHP modules, all `7` Buss–Thapen modules, all `4` weak-PHP resolution modules, all `5` AGP monotone `MLK`/`MEF` modules, and `2/4` BKZ modules—plus `27/32` new modules—all `20` across AMO15, Pitassi–Urquhart95, Buss93, Krajíček01, and Cook–Morioka05, plus `3/4` SBI04, `3/4` Håstad21, and `1/4` BIKPRS96). All `67` (`0.18%`) `noncomputable` declarations across all 92 modules occur in five pillars:
 - **Onto/Bijective PHP (`28`):**
   - `PNP/OntoAndBijectivePHPCore.lean` (`18`: `6` public algebraic lifters/constructors `nsProof_lift_subset`, `pcProof_lift_subset`, `algPCRProof_lift_subset`, `nsProof_graphBijectivePHP`, `pcProof_graphBijectivePHP`, `ontoFPHPAxioms_ns_linear`, plus `12` private `GraphPCTrace`/`pcTraceEmit*` helpers);
   - `PNP/GraphBijectivePHPExpanderResLB.lean` (`3`: private `monoOfFinset`, `mlExp`, `mlMapDomain`);
@@ -13,14 +13,24 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 - **BKZ Modular Counting Collapse (`6`):**
   - `PNP/BKZModularApproximateCountingCore.lean` (`4`: public `Fintype` instances `fintypeCircuitSeed`, `instFintypeCircuitSeed`, `fintypeCircuitSeedList`, `instFintypeCircuitSeedList`);
   - `PNP/BKZTodaCollapseBoundedArith.lean` (`2`: public Mathlib `Polynomial ℤ` definitions `todaStepPoly`, `todaPoly`).
+- **SBI04 Small-Restriction Switching (`5`):**
+  - `PNP/SBISmallRestrictionCore.lean` (`5`: `greedyDisjoint`, `consistentPart`, `termCodes`, `greedyAux`, `cnt`).
+- **Håstad21 Grid Tseitin (`3`):**
+  - `PNP/HastadGridTseitinSwitchingCore.lean` (`3`: `routingClauseDerivation`, `trailRouting_ac0Frege_pullback`, `routing_ac0Frege_pullback`).
+- **BIKPRS96 Algebraic Modular Counting (`25`):**
+  - `PNP/BIKPRSModularCountingNSBasisCore.lean` (`8`: `boolIdealDegSubmodule`, `countIdealDegSubmodule`, `ModQSpecDesign.toBIKPPDesign`, `countQPolySystem`, `multilinReduce`, `modQDesign_zero`, `sqfreeExponent`, private `countNSCombSubmodule`);
+  - `PNP/BIKPRSCrossModulusDesignLowerBound.lean` (`12`: `clusterUnliftEdge`, `clusterPullbackHom`, `charZero_modQDesign`, `SymmetricModQDesign.toMatchingDesign`, `modQDesign_of_symmetric`, `symmetricModQDesign_of_choose_ne_zero`, `clusterPullbackVar`, `clusterPullbackModQDesign`, `lucas_symmetric_modQDesign`, `clusterPullback_pcProof`, `clusterLiftEdge`, private `clusterPullbackPCStep`);
+  - `PNP/BIKPRSAC0ModPFregeTranslationBridge.lean` (`5`: `blockRefineHom`, `blockRefineVar`, `blocksRefiningEdge`, `blockRefineChunkEdge`, private `finsetIndicatorExp`).
 
-**Explicit Named Hypotheses:** Two conditional results isolate unproved steps as explicit `Prop` parameters (zero axioms):
-- `PNP/RazRazborovWPHPDAGResLB.lean`: `RazborovCoreBound c` (L224) isolates Razborov's (*TCS* 2003) `2^(n / (c * (log₂ |U| + 1)²))` bound on relativized `fwphpOn U n`.
+**Explicit Named Hypotheses:** Conditional results isolate unproved steps as explicit `Prop` parameters (zero axioms):
+- `PNP/RazRazborovWPHPDAGResLB.lean`: `RazborovCoreBound c` (L224) isolates Razborov's (*TCS* 2003) `2^(n / (c * (log₂ |U| + 1)²))` bound on relativized `fwphpOn U n` (also reused by `dagRes_strictly_qp_below_rLogVar_of_razborovCore` in `KrajicekRLogWPHPUpperBounds.lean`, L873).
 - `PNP/BKZFlatAC0ModPFregeCollapse.lean`: `BKZQuasipolyGateRealizability p d` (L1542) isolates the BKZ (2015, §§5–6) propositional gate-witness internalization step for flat depth-`3` `AC⁰[p]`-Frege collapse.
+- `PNP/BIKPRSAC0ModPFregeTranslationBridge.lean`: `BIKPRSSwitchingTranslation p` (`AC0CountKEval`, L408) isolates the switching compilation from arbitrary constant-depth `AC⁰_d`-Frege + `Count_p` proofs to `IS01TreeRefutation p`; unconditional `¬ PSimulates` holds on `is01TreeRefutationSystem p`.
+- `PNP/KrajicekWPHPBoundedArithAndSeparations.lean`: `PWConstResKTranslation` (L516), `PWRLogStrictPHPTranslation`, `PWRLogStrictRelWPHPTranslation`, and `PWGrowingKRelWPHP2nTranslation` isolate scoped Paris–Wilkie `Res(k)`/`R(log)` translation hypotheses.
 
 ---
 
-## Module Summary (Audited Metrics at `3b3788a`)
+## Module Summary (Audited Metrics at `9f2f15a`)
 
 | Lean Module | LoC | Total Decls | Exported | `#[]` Zero-Axiom | Choice-Free | Uses `Classical.choice` | Computable | NC |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -49,9 +59,9 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | `PNP/AC0FregeDepthHierarchyAtlas.lean` | 366 | 29 | 22 | 2 | 26 | 3 | 29 | 0 |
 | `PNP/CompositeModulusPolynomialCore.lean` | 1,238 | 146 | 108 | 9 | 58 | 88 | 146 | 0 |
 | `PNP/BBR94Mod6DegreeUpperBound.lean` | 1,137 | 148 | 95 | 14 | 80 | 68 | 148 | 0 |
-| `PNP/CompositeModularFregeAndV0m.lean` | 3,429 | 781 | 192 | 68 | 745 | 36 | 781 | 0 |
+| `PNP/CompositeModularFregeAndV0m.lean` | 3,429 | 781 | 192 | 69 | 745 | 36 | 781 | 0 |
 | `PNP/PrimeVsCompositeACC0BarrierAtlas.lean` | 354 | 4 | 4 | 0 | 0 | 4 | 4 | 0 |
-| **Subtotal (Core 27 Modules)** | **59,922** | **16,456** | **8,462** | **3,292** | **14,934** | **1,522** | **16,456** | **0** |
+| **Subtotal (Core 27 Modules)** | **59,922** | **16,456** | **8,462** | **3,293** | **14,934** | **1,522** | **16,456** | **0** |
 | `PNP/WeakPigeonholeCompositionCore.lean` | 3,241 | 607 | 417 | 154 | 563 | 44 | 607 | 0 |
 | `PNP/ParisWilkieWoodsHalvingCore.lean` | 2,982 | 484 | 443 | 49 | 370 | 114 | 484 | 0 |
 | `PNP/ParisWilkieWoodsHalvingCompiler.lean` | 2,783 | 598 | 444 | 76 | 449 | 149 | 598 | 0 |
@@ -86,12 +96,54 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | `PNP/AGPMonotoneSimulationOfLK.lean` | 2,709 | 522 | 266 | 157 | 459 | 63 | 522 | 0 |
 | `PNP/MonotoneVsNonMonotoneProofsAtlas.lean` | 1,091 | 143 | 96 | 9 | 128 | 15 | 143 | 0 |
 | **Subtotal (AGP Monotone `MLK`/`MEF`: 5 Modules)** | **11,947** | **3,037** | **2,389** | **1,213** | **2,848** | **189** | **3,037** | **0** |
-| `PNP/BKZModularApproximateCountingCore.lean` | 2,039 | 294 | 275 | 37 | 154 | 140 | 290 | 4 |
+| `PNP/BKZModularApproximateCountingCore.lean` | 2,039 | 294 | 275 | 38 | 156 | 138 | 290 | 4 |
 | `PNP/BKZTodaCollapseBoundedArith.lean` | 947 | 139 | 122 | 51 | 77 | 62 | 137 | 2 |
 | `PNP/BKZFlatAC0ModPFregeCollapse.lean` | 1,714 | 450 | 180 | 122 | 434 | 16 | 450 | 0 |
 | `PNP/ModularCountingCollapseAtlas.lean` | 447 | 6 | 6 | 0 | 1 | 5 | 6 | 0 |
-| **Subtotal (BKZ Modular Counting Collapse: 4 Modules)** | **5,147** | **889** | **583** | **210** | **666** | **223** | **883** | **6** |
-| **Grand Total (60 Modules)** | **118,854** | **27,719** | **15,649** | **6,246** | **24,001** | **3,718** | **27,685** | **34** |
+| **Subtotal (BKZ Modular Counting Collapse: 4 Modules)** | **5,147** | **889** | **583** | **211** | **668** | **221** | **883** | **6** |
+| **Baseline Subtotal (60 Modules)** | **118,854** | **27,719** | **15,649** | **6,248** | **24,003** | **3,716** | **27,685** | **34** |
+| `PNP/RelativizedWPHPRestingCore.lean` | 1,340 | 250 | 221 | 93 | 235 | 15 | 250 | 0 |
+| `PNP/AMORelWPHPSwitchingLemma.lean` | 3,314 | 422 | 302 | 151 | 327 | 95 | 422 | 0 |
+| `PNP/AMORelWPHPDNFRefutationLB.lean` | 1,896 | 200 | 136 | 57 | 166 | 34 | 200 | 0 |
+| `PNP/RelativizedWPHPDNFAtlas.lean` | 271 | 6 | 6 | 0 | 1 | 5 | 6 | 0 |
+| **Subtotal (AMO15 Relativized `WPHP` `Res(k)`: 4 Modules)** | **6,821** | **878** | **665** | **301** | **729** | **149** | **878** | **0** |
+| `PNP/SBISmallRestrictionCore.lean` | 772 | 165 | 165 | 45 | 69 | 96 | 160 | 5 |
+| `PNP/SBISmallRestrictionSwitchingLemma.lean` | 470 | 81 | 64 | 40 | 64 | 17 | 81 | 0 |
+| `PNP/SBIKDNFResolutionLowerBounds.lean` | 1,244 | 227 | 201 | 61 | 166 | 61 | 227 | 0 |
+| `PNP/SmallRestrictionSwitchingAtlas.lean` | 175 | 5 | 5 | 0 | 0 | 5 | 5 | 0 |
+| **Subtotal (SBI04 Small-Restriction `k`-DNF Switching: 4 Modules)** | **2,661** | **478** | **435** | **146** | **299** | **179** | **473** | **5** |
+| `PNP/GridTseitinBlockAndKTreeCore.lean` | 635 | 133 | 133 | 25 | 126 | 7 | 133 | 0 |
+| `PNP/HastadGridTseitinSwitchingCore.lean` | 1,084 | 260 | 254 | 79 | 238 | 22 | 257 | 3 |
+| `PNP/HastadGridTseitinLowerBound.lean` | 709 | 244 | 244 | 3 | 217 | 27 | 244 | 0 |
+| `PNP/GridTseitinAC0FregeAtlas.lean` | 125 | 3 | 3 | 0 | 1 | 2 | 3 | 0 |
+| **Subtotal (Håstad21 Grid Tseitin `AC⁰_d`-Frege: 4 Modules)** | **2,553** | **640** | **634** | **107** | **582** | **58** | **637** | **3** |
+| `PNP/BIKPRSModularCountingNSBasisCore.lean` | 939 | 120 | 88 | 0 | 6 | 114 | 112 | 8 |
+| `PNP/BIKPRSCrossModulusDesignLowerBound.lean` | 993 | 115 | 99 | 2 | 44 | 71 | 103 | 12 |
+| `PNP/BIKPRSAC0ModPFregeTranslationBridge.lean` | 1,200 | 161 | 108 | 18 | 60 | 101 | 156 | 5 |
+| `PNP/AlgebraicModularCountingBIKPRSAtlas.lean` | 396 | 6 | 6 | 0 | 1 | 5 | 6 | 0 |
+| **Subtotal (BIKPRS96 Algebraic Modular Counting: 4 Modules)** | **3,528** | **402** | **301** | **20** | **111** | **291** | **377** | **25** |
+| `PNP/HajosCalculusCore.lean` | 2,943 | 839 | 563 | 94 | 824 | 15 | 839 | 0 |
+| `PNP/ExtendedFregeSimulatesHajos.lean` | 3,246 | 2,109 | 985 | 366 | 1,966 | 143 | 2,109 | 0 |
+| `PNP/HajosSimulatesExtendedFrege.lean` | 3,039 | 1,161 | 585 | 78 | 1,136 | 25 | 1,161 | 0 |
+| `PNP/GraphColoringAndHajosEFAtlas.lean` | 1,486 | 782 | 113 | 139 | 730 | 52 | 782 | 0 |
+| **Subtotal (Pitassi–Urquhart95 Hajós `≡_p ER ≡_p EF`: 4 Modules)** | **10,714** | **4,891** | **2,246** | **677** | **4,656** | **235** | **4,891** | **0** |
+| `PNP/TreeContractionAndRakeCompressCore.lean` | 1,258 | 565 | 539 | 386 | 562 | 3 | 565 | 0 |
+| `PNP/BussTreeContractionFormulaEval.lean` | 1,564 | 288 | 256 | 77 | 267 | 21 | 288 | 0 |
+| `PNP/BussBalancedFormulaAndFregeBridge.lean` | 1,789 | 413 | 249 | 55 | 362 | 51 | 413 | 0 |
+| `PNP/TreeContractionAndBFVPAtlas.lean` | 334 | 4 | 4 | 0 | 1 | 3 | 4 | 0 |
+| **Subtotal (Buss93 Parallel Tree Contraction & `BFVP ∈ NC¹`: 4 Modules)** | **4,945** | **1,270** | **1,048** | **518** | **1,192** | **78** | **1,270** | **0** |
+| `PNP/KrajicekRLogAndWPHPCore.lean` | 1,158 | 230 | 168 | 38 | 201 | 29 | 230 | 0 |
+| `PNP/KrajicekRLogWPHPUpperBounds.lean` | 938 | 231 | 152 | 57 | 208 | 23 | 231 | 0 |
+| `PNP/KrajicekWPHPBoundedArithAndSeparations.lean` | 615 | 80 | 51 | 0 | 65 | 15 | 80 | 0 |
+| `PNP/WeakPigeonholeRLogAtlas.lean` | 314 | 8 | 8 | 0 | 1 | 7 | 8 | 0 |
+| **Subtotal (Krajíček01 `R(log)` `WPHP` & Separations: 4 Modules)** | **3,025** | **549** | **379** | **95** | **475** | **74** | **549** | **0** |
+| `PNP/CookMoriokaTreeRecVNC1Core.lean` | 2,797 | 977 | 549 | 362 | 775 | 202 | 977 | 0 |
+| `PNP/CookMoriokaVNC1FregeTranslation.lean` | 1,223 | 352 | 146 | 107 | 312 | 40 | 352 | 0 |
+| `PNP/CookMoriokaVNC1HierarchyAndWitness.lean` | 919 | 73 | 51 | 9 | 56 | 17 | 73 | 0 |
+| `PNP/VNC1AndQuantifiedPropAtlas.lean` | 138 | 3 | 3 | 0 | 0 | 3 | 3 | 0 |
+| **Subtotal (Cook–Morioka05 `VNC¹`, `TreeRec`, & `G_0 ≡_p Frege`: 4 Modules)** | **5,077** | **1,405** | **749** | **478** | **1,143** | **262** | **1,405** | **0** |
+| **Subtotal (8 New Pillars: 32 Modules)** | **39,324** | **10,513** | **6,457** | **2,342** | **9,187** | **1,326** | **10,480** | **33** |
+| **Grand Total (92 Modules)** | **158,178** | **38,232** | **22,106** | **8,590** | **33,190** | **5,042** | **38,165** | **67** |
 
 ---
 
@@ -210,3 +262,51 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 |---|---|---|---:|---|
 | Thm. 14.1 (`V⁰(p) + sWPHP`, `APC₁` approx.\ counting, `𝔽_p` hashing, VV isolation, pointwise Smolensky, & Toda collapse) | `PNP/BKZModularApproximateCountingCore.lean`, `PNP/BKZTodaCollapseBoundedArith.lean`, `PNP/ModularCountingCollapseAtlas.lean` | `bkzSWPHPForm`, `BKZArithProof`, `bkzArith_sound`, `bkzArith_consistent`, `bkz_modP_approxCard_exists`, `bkz_sWPHP_refutes_overcount`, `bkz_sWPHP_stretch_amplification`, `bkz_or_hash_exact_false_neg`, `bkz_vv_isolation_modP`, `bkz_pointwise_smolensky_prob`, `bkz_exact_seed_on_finite_domain`, `todaStepPoly`, `todaPoly`, `todaPoly_natDegree_le`, `bkz_toda_sum_modP_amplification`, `polyToFlatModPCircuit`, `bkz_nested_modP_collapse`, `bkz_sigmaB0ModP_prob_flat_collapse`, `bkz_toda_existential_to_modP_collapse`, `bkz_toda_universal_to_modP_collapse`, `bkz_toda_bounded_arith_synthesis`, `pillar1_bkz_approx_counting_and_hashing`, `pillar2_bkz_toda_bounded_arith_collapse` | L249, L381, L408, L471, L513, L526, L540, L679, L904, L1432, L1917 (`Core`) / L70, L89, L94, L175, L422, L574, L729, L825, L874, L911 (`Toda`) / L98, L159 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
 | Thm. 14.2 & Fig. 10 (Flat depth-`3` compiler, explicit `BKZQuasipolyGateRealizability`, `Count_m^N` boundary, prime-vs-composite dichotomy, & grand atlas) | `PNP/BKZFlatAC0ModPFregeCollapse.lean`, `PNP/ModularCountingCollapseAtlas.lean` | `IsFlatDepth2ModP`, `IsFlatDepth3ModP`, `flatAC0ModPFregeSystem`, `QuasiPSimulates`, `LocalFlatGateWitnesses`, `bkz_compile_to_flat_depth3_refutation`, `bkz_proof_formulas_quasipoly_flat`, `BKZQuasipolyGateRealizability`, `bkz_quasipoly_depth_collapse`, `bkz_paris_wilkie_v0ModP_bridge`, `bkz_depth2_algNS_boundary`, `bkz_depth3_lb_equivalence`, `pillar3_bkz_flat_frege_collapse_and_lb_equiv`, `pillar4_prime_vs_composite_collapse_dichotomy`, `modular_counting_collapse_grand_atlas` | L140, L179, L213, L241, L380, L1316, L1446, L1542, L1555, L1585, L1610, L1650 (`Flat`) / L227, L308, L365 (`Atlas`) | `[propext]` (`BKZQuasipolyGateRealizability`) / `[propext, Quot.sound]` (`bkz_compile_to_flat_depth3_refutation`) / `[propext, Classical.choice, Quot.sound]` |
+
+### Section 15 --- Atserias–Müller–Oliva Relativized `WPHP` in `Res(k)` (`AMO15`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 15.1 (Resting-layer core, AMO `k`-DNF switching, shallow-DT adversary, growing-`k` / all-`k` `Res(k)` LBs, & Atlas) | `PNP/RelativizedWPHPRestingCore.lean`, `PNP/AMORelWPHPSwitchingLemma.lean`, `PNP/AMORelWPHPDNFRefutationLB.lean`, `PNP/RelativizedWPHPDNFAtlas.lean` | `relWPHPCNF`, `relWPHPCNF_unsat_iff`, `amoCanonical`, `amo_kdNf_switching_lemma`, `amo_resK_to_shallow_tree`, `amo_resK_to_narrow_dagRes`, `amo_shallow_dt_refutation_lb`, `amo_relWPHP_resK_exp_lb`, `amo_relWPHP_resK_const_k_exp_lb`, `amo_strictRelWPHP_resK_all_k_exp_lb`, `relativized_wphp_dnf_grand_atlas` | L270, L528, L1175 (`Core`) / L3082, L3150, L3216 (`Switch`) / L1045, L1629, L1670, L1737 (`LB`) / L235 (`Atlas`) | `[propext, Quot.sound]` (`relWPHPCNF`, `amoCanonical`) / `[propext, Classical.choice, Quot.sound]` |
+
+### Section 16 --- Segerlind–Buss–Impagliazzo Small-Restriction $k$-DNF Switching (`SBI04`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 16.1 (`SBIRegular`, covering number, `sbi_switching_lemma`, lifted Ord/Tseitin `2^{√n-2}` `Res(k)` LBs, & Atlas) | `PNP/SBISmallRestrictionCore.lean`, `PNP/SBISmallRestrictionSwitchingLemma.lean`, `PNP/SBIKDNFResolutionLowerBounds.lean`, `PNP/SmallRestrictionSwitchingAtlas.lean` | `SBIRegular`, `bernoulliRes`, `bernoulli_sbiRegular`, `sbi_covering_number_lemma`, `sbi_switching_lemma`, `sbiHeight_lt`, `sbi_resK_to_narrow_dagRes`, `sbi_resK_lifted_ord_exp_lb_sqrt`, `sbi_resK_tseitin_exp_lb_sqrt`, `sbi_resK_not_p_simulates`, `dense_restriction_spoils_blocks`, `small_restriction_switching_grand_atlas` | L152, L510, L656, L420 (`Core`) / L344, L368, L461 (`Switch`) / L856, L1233, L934, L1024 (`LB`) / L153 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 17 --- Håstad Torus Grid Tseitin $\mathrm{AC}^0_d$-Frege Lower Bounds (`Håstad21`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 17.1 (Torus isoperimetry, coarsening, trail-routing pullback, `2^{N^{1/5^{d+5}}}` `AC⁰_d`-Frege LB, `AC⁰[2]`/`SP` UBs, & Atlas) | `PNP/GridTseitinBlockAndKTreeCore.lean`, `PNP/HastadGridTseitinSwitchingCore.lean`, `PNP/HastadGridTseitinLowerBound.lean`, `PNP/GridTseitinAC0FregeAtlas.lean` | `torus2D`, `grid2DTseitinCNF`, `torus2D_expansion`, `torus_coarsened_charge_odd`, `routing_ac0Frege_pullback`, `trailRouting_ac0Frege_pullback`, `grid2DTseitin_dagRes_width_lb`, `grid2DTseitin_treeRes_size_lb`, `grid2DTseitin_ac0Frege_lower_bound`, `grid2DTseitin_ac02_poly_refutation`, `grid2DTseitin_sp_quasipoly`, `torus_kConsistency`, `gridTseitin_ac0Frege_grand_atlas` | L242, L288, L440, L629 (`Core`) / L729, L978 (`Switch`) / L61, L69, L590, L649, L683 (`LB`) / L52, L67 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 18 --- BIKPRS Algebraic Modular Counting & $\mathrm{AC}^0[p]$-Frege Bridge (`BIKPRS96`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 18.1 (`Count_q` basis & duality, Lucas/char-`0`/cluster `ModQDesign`, `Ω(N/q²)` `NS`/`PC` LBs, `IS01Tree`/`Count_6` contrast, & Atlas) | `PNP/BIKPRSModularCountingNSBasisCore.lean`, `PNP/BIKPRSCrossModulusDesignLowerBound.lean`, `PNP/BIKPRSAC0ModPFregeTranslationBridge.lean`, `PNP/AlgebraicModularCountingBIKPRSAtlas.lean` | `countQPolySystem`, `countQ_unsat_iff_not_dvd`, `bikprs_complete_design_duality`, `ns_countP_exact_deg_one_over_charP`, `lucas_symmetric_modQDesign`, `charZero_modQDesign`, `clusterPullbackModQDesign`, `bikprs_ns_countQ_degree_lb`, `bikprs_prime_field_ns_incomparable`, `BIKPRSSwitchingTranslation`, `bikprs_is01_tree_countQ_lb`, `bikprs_unconditional_cross_modulus_non_simulation_atlas`, `bikprs_count6_mod2_vs_mod3_contrast`, `algebraic_modular_counting_bikprs_atlas` | L70, L161, L854, L913 (`Basis`) / L219, L230, L541, L760, L969 (`Design`) / L408, L430, L610, L1165 (`Bridge`) / L319 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 19 --- Pitassi–Urquhart Hajós Calculus $\equiv_p \mathrm{ER} \equiv_p \mathrm{EF}$ (`Pitassi–Urquhart95`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 19.1 (Hajós soundness/completeness, `Hajós ≡_p ER ≡_p EF`, `DAGFrege` simulation, DH non-interpolation barrier, & Atlas) | `PNP/HajosCalculusCore.lean`, `PNP/ExtendedFregeSimulatesHajos.lean`, `PNP/HajosSimulatesExtendedFrege.lean`, `PNP/GraphColoringAndHajosEFAtlas.lean` | `HajosGraph`, `HajosDAGProof`, `hajos_sound_and_complete`, `threeColorCNF`, `hajosToER`, `er_p_simulates_hajos`, `ef_p_simulates_hajos`, `hajosCNFSystem`, `hajos_p_simulates_er`, `hajos_p_simulates_ef`, `er_p_simulates_dagFrege`, `hajos_non_interpolation_barrier`, `graph_coloring_and_hajos_ef_grand_atlas` | L86, L766, L2690, L2733 (`Core`) / L3181, L3187, L3234 (`EFSimHajos`) / L2974, L3013, L3018 (`HajosSimEF`) / L1174, L1366, L1470 (`Atlas`) | `[propext, Quot.sound]` (core/compilers) / `[propext, Classical.choice, Quot.sound]` |
+
+### Section 20 --- Buss Parallel Tree Contraction, $\mathrm{BFVP} \in \mathrm{NC}^1$, & Formula Balancing (`Buss93`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 20.1 (`RAKE`+`COMPRESS` `3/4` shrink, `O(log N)`/`O(N)` `BFVP` circuits, `balanceFormula`, Frege & `VNC¹` bridge, & Atlas) | `PNP/TreeContractionAndRakeCompressCore.lean`, `PNP/BussTreeContractionFormulaEval.lean`, `PNP/BussBalancedFormulaAndFregeBridge.lean`, `PNP/TreeContractionAndBFVPAtlas.lean` | `LinearSummary`, `rakeCompress_eval_eq`, `rakeCompress_size_shrink`, `rakeCompress_terminates_log`, `rakeCompressTotalWork_le`, `evalByTreeContraction`, `treeContractionToNC1Circuit`, `bfvp_in_nc1_via_tree_contraction`, `balanceFormula`, `frege_proves_balanceFormula_iff`, `logDepthFrege_p_simulates_via_balanceFormula`, `vnc1_proof_translates_to_treeContraction_frege`, `buss93_tree_contraction_bfvp_grand_atlas` | L80, L648, L971, L1031, L1198 (`Core`) / L79, L1355, L1506 (`Eval`) / L170, L905, L1528, L1715 (`Bridge`) / L223 (`Atlas`) | `#[]` / `[propext, Quot.sound]` (core) / `[propext, Classical.choice, Quot.sound]` |
+
+### Section 21 --- Krajíček $R(\log)$ `WPHP` Upper Bounds & Quasipolynomial Separations (`Krajíček01`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 21.1 (`rLogSizeSystem`/`rLogVarSystem`, tournament `WPHP^{n²}_n`/`WPHP^{2n}_n` UBs, `DAGRes ⊊_{qp} R(log) ⊊_{qp} TC⁰`-Frege, cond.\ `RazborovCoreBound`, & Atlas) | `PNP/KrajicekRLogAndWPHPCore.lean`, `PNP/KrajicekRLogWPHPUpperBounds.lean`, `PNP/KrajicekWPHPBoundedArithAndSeparations.lean`, `PNP/WeakPigeonholeRLogAtlas.lean` | `rLogSize_sound`, `rLogVarSystem`, `rLogSizeSystem`, `resK_wphp_variant_diamond`, `buildTournamentTree`, `krajicek_wphpSq_rLogVar_ub`, `krajicek_expRootWphp_rLog_sublinear_ub`, `krajicek_wphp2n_rLogSize_ub`, `dagRes_strictly_qp_below_rLogVar_of_razborovCore`, `full_rLog_qp_separation_chain`, `ba_unconditional_wphp_and_hierarchy_bridge`, `PWConstResKTranslation`, `weak_pigeonhole_rLog_conditional_wphpSq_separation`, `weak_pigeonhole_rLog_grand_atlas` | L119, L123, L135, L1042 (`Core`) / L121, L253, L406, L483, L873 (`UB`) / L470, L494, L516 (`Sep`) / L256, L268 (`Atlas`) | `[propext, Quot.sound]` (`rLogSize_sound`) / `[propext, Classical.choice, Quot.sound]` |
+
+### Section 22 --- Cook–Morioka $VNC^1$, $\mathrm{TreeRec}$, & $G_0 \equiv_p \mathrm{Frege}$ (`Cook–Morioka05`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 22.1 (`TreeRec` core, `VNC¹ ↔ Frege / NC¹-Frege / G_0` translation & reflection, `NC¹`/`ALOGTIME` witnessing, 10-tier chain, & Atlas) | `PNP/CookMoriokaTreeRecVNC1Core.lean`, `PNP/CookMoriokaVNC1FregeTranslation.lean`, `PNP/CookMoriokaVNC1HierarchyAndWitness.lean`, `PNP/VNC1AndQuantifiedPropAtlas.lean` | `treeEvalTrace_exists_unique`, `v0_proves_treeRec_unique`, `VNC1TreeRecProof`, `vnc1_derives_treeRec`, `vnc1TreeRec_to_vnc1`, `nc1_closed_under_ac0_comp`, `propTranslate`, `g0OfDAGFrege`, `cook_morioka_vnc1_frege_correspondence`, `g0_superpoly_lb_implies_vnc1_unprovable`, `uniform_treeRec_fn_witnessed_and_definable`, `vnc1_bfvp_and_nc1_completeness`, `v0_strictly_below_v0ModP_strictly_below_vnc1`, `cook_morioka_second_order_chain`, `vnc1_and_quantified_prop_grand_atlas` | L179, L1057, L1280, L2054, L2131, L2785 (`Core`) / L80, L878, L1168, L1143 (`Trans`) / L286, L365, L790, L836 (`Witness`) / L124 (`Atlas`) | `[propext, Quot.sound]` (core) / `[propext, Classical.choice, Quot.sound]` |
