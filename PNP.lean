@@ -494,6 +494,7 @@ import PNP.DeficiencyLowerBoundsAndAutarkyDuality
 import PNP.DeficiencyMUAndTreeResUB
 import PNP.DegreeKThresholdAndCCProofCore
 import PNP.DeletionAndSubstitutionRedundancyCore
+import PNP.Depth3CharZeroArithmeticAtlas
 import PNP.Depth3HomogeneousCircuitAndPDCore
 import PNP.Depth3TC0AndPRFFrontier
 import PNP.Depth4IMMLowerBoundAtlas
@@ -1290,6 +1291,7 @@ import PNP.SBISmallRestrictionSwitchingLemma
 import PNP.SOToQBFTranslation
 import PNP.STConnMonotoneDepthLowerBound
 import PNP.STConnMonotoneKWGameCore
+import PNP.SWPartialDerivativeLinearRankCore
 import PNP.SanthanamMA1LowerBound
 import PNP.SchwartzZippelAndPITCore
 import PNP.SecondOrderBoundedArithCalculi
@@ -1323,6 +1325,8 @@ import PNP.SheraliAdamsCountingLogicAtlas
 import PNP.SheraliAdamsPHPLowerBound
 import PNP.ShiftedPartialDerivativesAtlas
 import PNP.ShiftedPartialDerivativesCore
+import PNP.ShpilkaWigdersonDepth3CircuitCore
+import PNP.ShpilkaWigdersonQuadraticDepth3LB
 import PNP.Sigma2bNormalForm
 import PNP.SimplexDAGLiftingCore
 import PNP.SingletonAutomata
