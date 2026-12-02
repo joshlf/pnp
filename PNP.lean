@@ -446,6 +446,8 @@ import PNP.CoNPQuestionsAndKPT
 import PNP.CodedClockedFamily
 import PNP.CodedTableMachine
 import PNP.ColoredPLSAndT22Core
+import PNP.CommunicationComplexityClassesCore
+import PNP.CommunicationLandscapeGPWAtlas
 import PNP.CommunicationLiftingGrandAtlas
 import PNP.CompositeModularFregeAndV0m
 import PNP.CompositeModulusPolynomialCore
@@ -652,6 +654,8 @@ import PNP.GKRSTFNPBlackBoxAndMonotoneSeps
 import PNP.GLMWZExtensionComplexityAndLogRankSep
 import PNP.GLMWZRectangleToJuntaCore
 import PNP.GPWBlockMinEntropyDensityRestore
+import PNP.GPWCommunicationSeparations
+import PNP.GPWQueryToCommClassLiftingCore
 import PNP.GPWQueryToCommLiftingTheorem
 import PNP.GalesiKolodziejczykThapenPCRSpace
 import PNP.GalesiLauriaPCDegreeOptimalityLB
@@ -1049,6 +1053,7 @@ import PNP.PCRSizeSpaceTradeoffAllFields
 import PNP.PCXORSubstitutionCore
 import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
+import PNP.PRGHardForResKAndPCRAtlas
 import PNP.PRGProofComplexityABSRWAtlas
 import PNP.PRSTExpanderSwitchingLemmaCore
 import PNP.PRSTPolylogFregeTseitinLB
@@ -1247,6 +1252,9 @@ import PNP.RazborovLinearBarrierTheorem
 import PNP.RazborovMatrixMeasureCore
 import PNP.RazborovMonotoneMatrixRankLB
 import PNP.RazborovPCPHPLowerBound
+import PNP.RazborovPRGClosureOperatorCore
+import PNP.RazborovPRGPCRLowerBound
+import PNP.RazborovPRGResKLowerBound
 import PNP.RazborovPRGToUnprovabilityEngine
 import PNP.RazborovPseudoWidthWPHPCore
 import PNP.RazborovSplitBAAndNaturalProofsBridge

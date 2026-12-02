@@ -447,6 +447,8 @@ PNP.CoNPQuestionsAndKPT
 PNP.CodedClockedFamily
 PNP.CodedTableMachine
 PNP.ColoredPLSAndT22Core
+PNP.CommunicationComplexityClassesCore
+PNP.CommunicationLandscapeGPWAtlas
 PNP.CommunicationLiftingGrandAtlas
 PNP.CompositeModularFregeAndV0m
 PNP.CompositeModulusPolynomialCore
@@ -653,6 +655,8 @@ PNP.GKRSTFNPBlackBoxAndMonotoneSeps
 PNP.GLMWZExtensionComplexityAndLogRankSep
 PNP.GLMWZRectangleToJuntaCore
 PNP.GPWBlockMinEntropyDensityRestore
+PNP.GPWCommunicationSeparations
+PNP.GPWQueryToCommClassLiftingCore
 PNP.GPWQueryToCommLiftingTheorem
 PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiLauriaPCDegreeOptimalityLB
@@ -1050,6 +1054,7 @@ PNP.PCRSizeSpaceTradeoffAllFields
 PNP.PCXORSubstitutionCore
 PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
+PNP.PRGHardForResKAndPCRAtlas
 PNP.PRGProofComplexityABSRWAtlas
 PNP.PRSTExpanderSwitchingLemmaCore
 PNP.PRSTPolylogFregeTseitinLB
@@ -1248,6 +1253,9 @@ PNP.RazborovLinearBarrierTheorem
 PNP.RazborovMatrixMeasureCore
 PNP.RazborovMonotoneMatrixRankLB
 PNP.RazborovPCPHPLowerBound
+PNP.RazborovPRGClosureOperatorCore
+PNP.RazborovPRGPCRLowerBound
+PNP.RazborovPRGResKLowerBound
 PNP.RazborovPRGToUnprovabilityEngine
 PNP.RazborovPseudoWidthWPHPCore
 PNP.RazborovSplitBAAndNaturalProofsBridge
