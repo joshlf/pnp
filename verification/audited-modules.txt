@@ -21,6 +21,7 @@ PNP.AC0ModPFregeCountingCore
 PNP.AC0ModPFregeCountingSeparations
 PNP.AC0ParityLowerBound
 PNP.AC0ReducibleTFNPCore
+PNP.AGPMonotoneSimulationOfLK
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
 PNP.APC1WitnessingAndPPLS
@@ -116,6 +117,8 @@ PNP.BCEIPBlackBoxTFNPCore
 PNP.BCEIPBlackBoxTFNPSeparations
 PNP.BCEIPBlackBoxTseitinModQCore
 PNP.BCIPPebblingNSVsPCExponentialSep
+PNP.BCMMRandomGraphKColorLB
+PNP.BCMMSubcriticalColoringWidthLB
 PNP.BFVPNC1Completeness
 PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
@@ -126,6 +129,7 @@ PNP.BKZModularApproximateCountingCore
 PNP.BKZTodaCollapseBoundedArith
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
+PNP.BatcherMonotoneThresholdProofs
 PNP.BaurStrassenReverseGradientCore
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
@@ -488,6 +492,8 @@ PNP.GameInductionAndKTurnSearchCore
 PNP.GrandBarrierSynthesis
 PNP.GraphBijectivePHPExpanderResLB
 PNP.GraphBranchWidthAndTreeWidthCore
+PNP.GraphColoringProofComplexityAtlas
+PNP.GraphKColoringCNFCore
 PNP.GraphOrderingPrincipleCore
 PNP.GrigorievHirschPHPFormulaProof
 PNP.GrigorievKnapsackSoSLowerBound
@@ -639,6 +645,7 @@ PNP.LocalCorrectness
 PNP.LongDistanceQResCore
 PNP.LovaszSchrijverPSDCore
 PNP.LovaszThetaSDPInterpolation
+PNP.MEFMonotoneThresholdCircuits
 PNP.MachineAlgebrizationBarrier
 PNP.MachineAlgebrizationCore
 PNP.MaltsevLinearCSPLowerBounds
@@ -670,7 +677,9 @@ PNP.MonotoneDepthConnectivityAtlas
 PNP.MonotoneKWAndRazborovBarrier
 PNP.MonotoneNCHierarchyCore
 PNP.MonotoneNCHierarchySeparations
+PNP.MonotoneSequentMLKCore
 PNP.MonotoneUnsatCertificateCore
+PNP.MonotoneVsNonMonotoneProofsAtlas
 PNP.MorgensternBoundedCoeffLinearLB
 PNP.MovingPacketActions
 PNP.MovingPacketBlocks

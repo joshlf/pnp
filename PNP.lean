@@ -21,6 +21,7 @@ import PNP.AC0ModPFregeCountingCore
 import PNP.AC0ModPFregeCountingSeparations
 import PNP.AC0ParityLowerBound
 import PNP.AC0ReducibleTFNPCore
+import PNP.AGPMonotoneSimulationOfLK
 import PNP.APC1ApproxCountingCore
 import PNP.APC1RandomizedComplexity
 import PNP.APC1WitnessingAndPPLS
@@ -115,6 +116,8 @@ import PNP.BCEIPBlackBoxTFNPCore
 import PNP.BCEIPBlackBoxTFNPSeparations
 import PNP.BCEIPBlackBoxTseitinModQCore
 import PNP.BCIPPebblingNSVsPCExponentialSep
+import PNP.BCMMRandomGraphKColorLB
+import PNP.BCMMSubcriticalColoringWidthLB
 import PNP.BFVPNC1Completeness
 import PNP.BIKPPAllPrimeAlgebraicIncomparability
 import PNP.BIKPPNullstellensatzDesignCore
@@ -125,6 +128,7 @@ import PNP.BKZModularApproximateCountingCore
 import PNP.BKZTodaCollapseBoundedArith
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
+import PNP.BatcherMonotoneThresholdProofs
 import PNP.BaurStrassenReverseGradientCore
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
@@ -487,6 +491,8 @@ import PNP.GameInductionAndKTurnSearchCore
 import PNP.GrandBarrierSynthesis
 import PNP.GraphBijectivePHPExpanderResLB
 import PNP.GraphBranchWidthAndTreeWidthCore
+import PNP.GraphColoringProofComplexityAtlas
+import PNP.GraphKColoringCNFCore
 import PNP.GraphOrderingPrincipleCore
 import PNP.GrigorievHirschPHPFormulaProof
 import PNP.GrigorievKnapsackSoSLowerBound
@@ -638,6 +644,7 @@ import PNP.LocalCorrectness
 import PNP.LongDistanceQResCore
 import PNP.LovaszSchrijverPSDCore
 import PNP.LovaszThetaSDPInterpolation
+import PNP.MEFMonotoneThresholdCircuits
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
 import PNP.MaltsevLinearCSPLowerBounds
@@ -669,7 +676,9 @@ import PNP.MonotoneDepthConnectivityAtlas
 import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MonotoneNCHierarchyCore
 import PNP.MonotoneNCHierarchySeparations
+import PNP.MonotoneSequentMLKCore
 import PNP.MonotoneUnsatCertificateCore
+import PNP.MonotoneVsNonMonotoneProofsAtlas
 import PNP.MorgensternBoundedCoeffLinearLB
 import PNP.MovingPacketActions
 import PNP.MovingPacketBlocks

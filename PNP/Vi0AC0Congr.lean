@@ -19,7 +19,6 @@ Constructs the capture-avoiding `HVal0` variable-adaptation engine `adaptH0Vars`
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -65,8 +64,7 @@ theorem sameStrBinders_trans :
     ∀ {φ₁ φ₂ φ₃ : SOFormula},
       SameStrBinders φ₁ φ₂ → SameStrBinders φ₂ φ₃ → SameStrBinders φ₁ φ₃
   | .s0 _, .s0 _, .s0 _, _, _ => trivial
-  | .neg φ₁, .neg φ₂, .neg φ₃, h1, h2 =>
-      sameStrBinders_trans (φ₁ := φ₁) (φ₂ := φ₂) (φ₃ := φ₃) h1 h2
+  | .neg φ₁, .neg φ₂, .neg φ₃, h1, h2 => sameStrBinders_trans (φ₁ := φ₁) (φ₂ := φ₂) (φ₃ := φ₃) h1 h2
   | .and _ _, .and _ _, .and _ _, h1, h2 | .or _ _, .or _ _, .or _ _, h1, h2 |
     .imp _ _, .imp _ _, .imp _ _, h1, h2 =>
       ⟨sameStrBinders_trans h1.1 h2.1, sameStrBinders_trans h1.2 h2.2⟩
@@ -150,37 +148,59 @@ def HVal0.numBinders : HVal0 → Nat
 private theorem sameStrBinders_hasNoStrQuant {φ₁ φ₂ : SOFormula}
     (h : SameStrBinders φ₁ φ₂) : hasNoStrQuant φ₁ = hasNoStrQuant φ₂ := by
   induction φ₁ generalizing φ₂ with
-  | s0 _ => cases φ₂ <;> first | rfl | exact False.elim h
-  | neg a₁ ih => cases φ₂ with
-    | neg a₂ => exact ih (φ₂ := a₂) h
-    | _ => exact False.elim h
-  | and a₁ b₁ iha ihb => cases φ₂ with
-    | and a₂ b₂ => dsimp only [hasNoStrQuant]; rw [iha h.1, ihb h.2]
-    | _ => exact False.elim h
-  | or a₁ b₁ iha ihb => cases φ₂ with
-    | or a₂ b₂ => dsimp only [hasNoStrQuant]; rw [iha h.1, ihb h.2]
-    | _ => exact False.elim h
-  | imp a₁ b₁ iha ihb => cases φ₂ with
-    | imp a₂ b₂ => dsimp only [hasNoStrQuant]; rw [iha h.1, ihb h.2]
-    | _ => exact False.elim h
-  | bAll _ _ ψ₁ ih => cases φ₂ with
-    | bAll _ _ ψ₂ => exact ih (φ₂ := ψ₂) h
-    | _ => exact False.elim h
-  | bEx _ _ ψ₁ ih => cases φ₂ with
-    | bEx _ _ ψ₂ => exact ih (φ₂ := ψ₂) h
-    | _ => exact False.elim h
-  | exStr _ _ _ => cases φ₂ <;> first | rfl | exact False.elim h
-  | allStr _ _ _ => cases φ₂ <;> first | rfl | exact False.elim h
+  | s0 _ | exStr _ _ _ | allStr _ _ _ => cases φ₂ <;> first | rfl | exact False.elim h
+  | neg _ ih => cases φ₂ with | neg ψ₂ => exact ih (φ₂ := ψ₂) h | _ => exact False.elim h
+  | bAll _ _ _ ih => cases φ₂ with | bAll _ _ ψ₂ => exact ih (φ₂ := ψ₂) h | _ => exact False.elim h
+  | bEx _ _ _ ih => cases φ₂ with | bEx _ _ ψ₂ => exact ih (φ₂ := ψ₂) h | _ => exact False.elim h
+  | and _ _ iha ihb | or _ _ iha ihb | imp _ _ iha ihb =>
+      cases φ₂ <;> first | exact False.elim h | (dsimp only [hasNoStrQuant]; rw [iha h.1, ihb h.2])
+
+private theorem le_maxL {a b c : Nat} (h : a ≤ b) : a ≤ max b c := Nat.le_trans h (Nat.le_max_left _ _)
+private theorem le_maxR {a b c : Nat} (h : a ≤ c) : a ≤ max b c := Nat.le_trans h (Nat.le_max_right _ _)
+private theorem le_maxRL {a b c d : Nat} (h : a ≤ c) : a ≤ max b (max c d) := le_maxR (le_maxL h)
+private theorem le_maxRR {a b c d : Nat} (h : a ≤ d) : a ≤ max b (max c d) := le_maxR (le_maxR h)
+private theorem borL {a b : Bool} (h : (a || b) = false) : a = false := (Bool.or_eq_false_iff.mp h).1
+private theorem borR {a b : Bool} (h : (a || b) = false) : b = false := (Bool.or_eq_false_iff.mp h).2
+private theorem if_ne_true {a b : Nat} {c : Bool} (h : (if a = b then false else c) = true) : c = true := by
+  split at h
+  · cases h
+  · exact h
+private theorem or2_max {a b c : Nat} {p q : Bool} (h : (p || q) = true)
+    (f : p = true → a ≤ b) (g : q = true → a ≤ c) : a ≤ max b c := by
+  rcases (Bool.or_eq_true _ _).mp h with h1 | h2
+  · exact le_maxL (f h1)
+  · exact le_maxR (g h2)
+private theorem or3_max {a b c d : Nat} {p q r : Bool} (h : (p || q || r) = true)
+    (f1 : p = true → a ≤ b) (f2 : q = true → a ≤ c) (f3 : r = true → a ≤ d) : a ≤ max b (max c d) := by
+  simp only [Bool.or_eq_true] at h
+  rcases h with (h1 | h2) | h3
+  · exact le_maxL (f1 h1)
+  · exact le_maxRL (f2 h2)
+  · exact le_maxRR (f3 h3)
+private theorem updateEnv_ne_le {f : Nat → Nat} {x v u m : Nat} (hne : u ≠ x)
+    (h : updateEnv f x v u ≤ m) : f u ≤ m := by
+  dsimp only [updateEnv] at h; split at h <;> first | exact absurd ‹_› hne | exact h
+private theorem str_fresh_false {f : Nat → Bool} {a b s : Nat}
+    (hl : ∀ W, f W = true → b ≤ W ∧ W < s) (hlt : a < b) : f a = false := by
+  cases hq : f a with | false => rfl | true => exact absurd (hl a hq).1 (Nat.not_le_of_gt hlt)
+
+local macro "cf2r" x:ident h:ident : tactic => `(tactic| (cases $x:ident <;> first | exact False.elim $h:ident | rfl))
+local macro "cf2" x:ident h:ident t:tacticSeq : tactic =>
+  `(tactic| (cases $x:ident <;> first | exact False.elim $h:ident | ($t)))
+local macro "borAt" f:ident h:ident : tactic => `(tactic| simp only [$f:ident, Bool.or_eq_true] at $h:ident)
+local macro "borOr" h:ident : tactic => `(tactic| simp only [Bool.or_eq_true] at $h:ident)
+local macro "hN_neg" hN:ident : tactic => `(tactic| (simp only [SOFormula.astDepth] at $hN:ident; omega))
+local macro "hN_c" c:ident hN:ident : tactic =>
+  `(tactic| (simp only [SOFormula.astDepth, $c:ident] at $hN:ident ⊢; omega))
 
 private theorem numTermHasVar_le_maxVar' {x : Nat} :
     ∀ {t : NumTerm}, numTermHasVar x t = true → x ≤ t.maxVar
-  | .var y, h => by
-      simp only [numTermHasVar, decide_eq_true_eq] at h; subst h; simp [NumTerm.maxVar]
+  | .var y, h => by simp only [numTermHasVar, decide_eq_true_eq] at h; subst h; simp [NumTerm.maxVar]
   | .add a b, h | .mul a b, h => by
       simp only [numTermHasVar, Bool.or_eq_true] at h
       rcases h with ha | hb
-      · exact Nat.le_trans (numTermHasVar_le_maxVar' ha) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (numTermHasVar_le_maxVar' hb) (Nat.le_max_right _ _)
+      · exact le_maxL (numTermHasVar_le_maxVar' ha)
+      · exact le_maxR (numTermHasVar_le_maxVar' hb)
 
 private theorem astDepth_substNumRaw' (x : Nat) (s : NumTerm) :
     ∀ φ : SOFormula, (φ.substNumRaw x s).astDepth = φ.astDepth
@@ -234,133 +254,187 @@ decreasing_by
     | (apply Prod.Lex.right; decreasing_tactic)
     | (apply Prod.Lex.left; simp [SOFormula.astDepth, astDepth_substNum', astDepth_substNumRaw']; try omega)
 
+private theorem hval0_sizeOf_pos (h : HVal0) : 0 < sizeOf h := by
+  cases h <;> simp only [HVal0.unit.sizeOf_spec, HVal0.pair.sizeOf_spec, HVal0.num.sizeOf_spec,
+    HVal0.str.sizeOf_spec, HVal0.ite.sizeOf_spec, HVal0.letNum.sizeOf_spec,
+    HVal0.letMin.sizeOf_spec, HVal0.letStr.sizeOf_spec, HVal0.lamBAll.sizeOf_spec] <;> omega
+
+private theorem and2_eq_true {a b : Bool} (ha : a = true) (hb : b = true) : (a && b) = true := by rw [ha, hb]; rfl
+private theorem and3_eq_true {a b c : Bool} (ha : a = true) (hb : b = true) (hc : c = true) :
+    (a && b && c) = true := by rw [ha, hb, hc]; rfl
+
+private theorem bnum_pair {f n1 n2 u : Nat} {h1 h2 : Bool} (hh : (h1 || h2) = true)
+    (p1 : h1 = true → f ≤ u ∧ u < f + n1) (p2 : h2 = true → f + n1 ≤ u ∧ u < f + n1 + n2) :
+    f ≤ u ∧ u < f + (n1 + n2) := by
+  rcases (Bool.or_eq_true _ _).mp hh with ha | hb
+  · exact ⟨(p1 ha).1, Nat.lt_of_lt_of_le (p1 ha).2 (Nat.add_le_add_left (Nat.le_add_right _ _) _)⟩
+  · exact ⟨Nat.le_trans (Nat.le_add_right _ _) (p2 hb).1,
+      Nat.lt_of_lt_of_le (p2 hb).2 (Nat.le_of_eq (Nat.add_assoc _ _ _))⟩
+
+private theorem bnum_bind {f n u : Nat} {hb : Bool} (hh : (decide (f + n = u) || hb) = true)
+    (p : hb = true → f ≤ u ∧ u < f + n) : f ≤ u ∧ u < f + (n + 1) := by
+  rcases (Bool.or_eq_true _ _).mp hh with h1 | h2
+  · have h1 := of_decide_eq_true h1; subst h1; exact ⟨Nat.le_add_right _ _, Nat.lt_succ_self _⟩
+  · exact ⟨(p h2).1, Nat.lt_succ_of_lt (p h2).2⟩
+
+private theorem bstr_join {f s1 s2 W : Nat} {h1 h2 : Bool} (hh : (h1 || h2) = true)
+    (hs1 : f ≤ s1) (hs2 : s1 ≤ s2)
+    (p1 : h1 = true → f ≤ W ∧ W < s1) (p2 : h2 = true → s1 ≤ W ∧ W < s2) :
+    f ≤ W ∧ W < s2 := by
+  rcases (Bool.or_eq_true _ _).mp hh with ha | hb
+  · exact ⟨(p1 ha).1, Nat.lt_of_lt_of_le (p1 ha).2 hs2⟩
+  · exact ⟨Nat.le_trans hs1 (p2 hb).1, (p2 hb).2⟩
+
+private abbrev sNum1 (x : Nat) (ψ : SOFormula) (r : HVal0) : SOFormula :=
+  ψ.substNum x (.var (max x (max ψ.maxNumVar r.maxVar) + 1))
+
+private abbrev sNum2 (x : Nat) (ψ : SOFormula) (freshN symN : Nat) : SOFormula :=
+  ψ.substNum x (.var (max x (max ψ.maxNumVar (max freshN symN)) + 1))
+
+private theorem usedFreeNumVar_congr_shape_aux :
+    ∀ (N : Nat) {φ₁ φ₂ : SOFormula} {u : Nat} {h : HVal0},
+      φ₁.astDepth + sizeOf h ≤ N →
+      SameStrBinders φ₁ φ₂ → h.usedFreeNumVar φ₁ u = h.usedFreeNumVar φ₂ u
+  | 0, _, _, _, h, hN, _ => by have := hval0_sizeOf_pos h; omega
+  | N + 1, φ₁, φ₂, u, h, hN, hs => by
+      rw [HVal0.usedFreeNumVar.eq_def, HVal0.usedFreeNumVar.eq_def (φ := φ₂)]
+      by_cases hnq : hasNoStrQuant φ₁ = true
+      · simp only [hnq, (sameStrBinders_hasNoStrQuant hs).symm.trans hnq, ↓reduceIte]
+      · have hnq1 : hasNoStrQuant φ₁ = false := Bool.eq_false_iff.mpr hnq
+        simp only [hnq1, (sameStrBinders_hasNoStrQuant hs).symm.trans hnq1, Bool.false_eq_true, ↓reduceIte]
+        cases h with
+        | unit => rfl
+        | ite c a b =>
+            dsimp only; simp only [HVal0.ite.sizeOf_spec] at hN
+            rw [usedFreeNumVar_congr_shape_aux N (by omega) hs, usedFreeNumVar_congr_shape_aux N (by omega) hs]
+        | letNum x n body =>
+            dsimp only; simp only [HVal0.letNum.sizeOf_spec] at hN
+            rw [usedFreeNumVar_congr_shape_aux N (by omega) hs]
+        | letMin x t cond body =>
+            dsimp only; simp only [HVal0.letMin.sizeOf_spec] at hN
+            rw [usedFreeNumVar_congr_shape_aux N (by omega) hs]
+        | letStr Z g body =>
+            dsimp only; simp only [HVal0.letStr.sizeOf_spec] at hN
+            rw [usedFreeNumVar_congr_shape_aux N (by omega) hs]
+        | pair ha hb =>
+            dsimp only
+            cases φ₁ with
+            | neg ψ₁ => cf2 φ₂ hs (exact usedFreeNumVar_congr_shape_aux N (by hN_neg hN) hs)
+            | and a₁ b₁ | or a₁ b₁ | imp a₁ b₁ =>
+                cf2 φ₂ hs (
+                  simp only [HVal0.pair.sizeOf_spec, SOFormula.astDepth] at hN
+                  exact congrArg₂ (· || ·) (usedFreeNumVar_congr_shape_aux N (by omega) hs.1)
+                    (usedFreeNumVar_congr_shape_aux N (by omega) hs.2))
+            | _ => cf2r φ₂ hs
+        | num n r =>
+            dsimp only
+            cases φ₁ with
+            | neg ψ₁ => cf2 φ₂ hs (exact usedFreeNumVar_congr_shape_aux N (by hN_neg hN) hs)
+            | bAll x₁ _ ψ₁ | bEx x₁ _ ψ₁ =>
+                cf2 φ₂ hs (
+                  simp only [HVal0.num.sizeOf_spec, SOFormula.astDepth] at hN
+                  exact congrArg (n.hasFreeNumVar u || ·) (usedFreeNumVar_congr_shape_aux N
+                    (by rw [astDepth_substNum']; omega) (sameStrBinders_substNum_var_congr _ _ _ _ hs)))
+            | _ => cf2r φ₂ hs
+        | str g r =>
+            dsimp only
+            cases φ₁ with
+            | neg ψ₁ => cf2 φ₂ hs (exact usedFreeNumVar_congr_shape_aux N (by hN_neg hN) hs)
+            | exStr _ _ ψ₁ | allStr _ _ ψ₁ =>
+                cf2 φ₂ hs (
+                  simp only [HVal0.str.sizeOf_spec, SOFormula.astDepth] at hN
+                  exact congrArg (g.hasFreeNumVar u || ·) (usedFreeNumVar_congr_shape_aux N (by omega) hs))
+            | _ => cf2r φ₂ hs
+        | lamBAll z body =>
+            dsimp only
+            cases φ₁ with
+            | neg ψ₁ => cf2 φ₂ hs (exact usedFreeNumVar_congr_shape_aux N (by hN_neg hN) hs)
+            | bAll x₁ _ ψ₁ | bEx x₁ _ ψ₁ =>
+                cf2 φ₂ hs (
+                  simp only [HVal0.lamBAll.sizeOf_spec, SOFormula.astDepth] at hN
+                  exact congrArg (decide (u ≠ z) && ·) (usedFreeNumVar_congr_shape_aux N
+                    (by rw [astDepth_substNum']; omega) (sameStrBinders_substNum_var_congr _ _ _ _ hs)))
+            | _ => cf2r φ₂ hs
+
 private theorem usedFreeNumVar_congr_shape :
     ∀ {φ₁ φ₂ : SOFormula} (u : Nat) (h : HVal0),
       SameStrBinders φ₁ φ₂ → h.usedFreeNumVar φ₁ u = h.usedFreeNumVar φ₂ u
-  | φ₁, φ₂, u, h, hs => by
-      rw [HVal0.usedFreeNumVar.eq_def, HVal0.usedFreeNumVar.eq_def φ₂ u h]
-      rw [sameStrBinders_hasNoStrQuant hs]
-      split
-      · rfl
-      · cases h with
-        | unit => rfl
+  | φ₁, _, _, h, hs => usedFreeNumVar_congr_shape_aux (φ₁.astDepth + sizeOf h) le_rfl hs
+
+private theorem usedFreeNumVar_le_maxVar_aux :
+    ∀ (N : Nat) {φ : SOFormula} {u : Nat} {h : HVal0},
+      φ.astDepth + sizeOf h ≤ N → h.usedFreeNumVar φ u = true → u ≤ h.maxVar
+  | 0, _, _, h, hN, _ => by have := hval0_sizeOf_pos h; omega
+  | N + 1, φ, u, h, hN, hu => by
+      rw [HVal0.usedFreeNumVar.eq_def] at hu
+      by_cases hnq : hasNoStrQuant φ = true
+      · simp only [hnq, ↓reduceIte] at hu; cases hu
+      · simp only [Bool.eq_false_iff.mpr hnq, Bool.false_eq_true, ↓reduceIte] at hu
+        cases h with
+        | unit => cases hu
         | ite c a b =>
-            dsimp only
-            rw [usedFreeNumVar_congr_shape u a hs, usedFreeNumVar_congr_shape u b hs]
-        | letNum x n body => dsimp only; rw [usedFreeNumVar_congr_shape u body hs]
-        | letMin x t cond body => dsimp only; rw [usedFreeNumVar_congr_shape u body hs]
-        | letStr Z g body => dsimp only; rw [usedFreeNumVar_congr_shape u body hs]
+            dsimp only [HVal0.maxVar]; simp only [HVal0.ite.sizeOf_spec] at hN
+            exact or3_max hu (symBool0_hasFreeNumVar_le_maxVar c)
+              (usedFreeNumVar_le_maxVar_aux N (h := a) (by omega))
+              (usedFreeNumVar_le_maxVar_aux N (h := b) (by omega))
+        | letNum _ n body =>
+            dsimp only [HVal0.maxVar]; simp only [HVal0.letNum.sizeOf_spec] at hN
+            exact le_maxR (or2_max hu (symNum0_hasFreeNumVar_le_maxVar n)
+              fun h => usedFreeNumVar_le_maxVar_aux N (by omega) (Bool.and_eq_true _ _ |>.mp h).2)
+        | letMin _ t cond body =>
+            dsimp only [HVal0.maxVar]; simp only [HVal0.letMin.sizeOf_spec] at hN
+            simp only [Bool.or_eq_true, Bool.and_eq_true] at hu
+            rcases hu with ht | ⟨_, hc | hb⟩
+            · exact le_maxRL (numTermHasVar_le_maxVar' ht)
+            · exact le_maxR (le_maxRL (symBool0_hasFreeNumVar_le_maxVar cond hc))
+            · exact le_maxR (le_maxRR (usedFreeNumVar_le_maxVar_aux N (by omega) hb))
+        | letStr _ g body =>
+            dsimp only [HVal0.maxVar]; simp only [HVal0.letStr.sizeOf_spec] at hN
+            exact or2_max hu (symStr0_hasFreeNumVar_le_maxVar g)
+              (usedFreeNumVar_le_maxVar_aux N (h := body) (by omega))
         | pair ha hb =>
-            cases φ₁ <;> cases φ₂ <;> first | (exact False.elim hs) | rfl | skip
-            · dsimp only; exact usedFreeNumVar_congr_shape u (HVal0.pair ha hb) hs
-            all_goals
-              dsimp only
-              rw [usedFreeNumVar_congr_shape u ha hs.1, usedFreeNumVar_congr_shape u hb hs.2]
+            dsimp only [HVal0.maxVar]
+            cases φ with
+            | neg ψ => exact usedFreeNumVar_le_maxVar_aux N (by hN_neg hN) hu
+            | and a b | or a b | imp a b =>
+                simp only [HVal0.pair.sizeOf_spec, SOFormula.astDepth] at hN
+                exact or2_max hu (usedFreeNumVar_le_maxVar_aux N (h := ha) (by omega))
+                  (usedFreeNumVar_le_maxVar_aux N (h := hb) (by omega))
+            | _ => cases hu
         | num n r =>
-            cases φ₁ <;> cases φ₂ <;> first | (exact False.elim hs) | rfl | skip
-            · dsimp only; exact usedFreeNumVar_congr_shape u (HVal0.num n r) hs
-            all_goals
-              dsimp only
-              exact congrArg (n.hasFreeNumVar u || ·)
-                (usedFreeNumVar_congr_shape u r (sameStrBinders_substNum_var_congr _ _ _ _ hs))
+            dsimp only [HVal0.maxVar]
+            cases φ with
+            | neg ψ => exact usedFreeNumVar_le_maxVar_aux N (by hN_neg hN) hu
+            | bAll x _ ψ | bEx x _ ψ =>
+                simp only [HVal0.num.sizeOf_spec, SOFormula.astDepth] at hN
+                exact or2_max hu (symNum0_hasFreeNumVar_le_maxVar n)
+                  fun hr => usedFreeNumVar_le_maxVar_aux N (by rw [astDepth_substNum']; omega) hr
+            | _ => cases hu
         | str g r =>
-            cases φ₁ <;> cases φ₂ <;> first | (exact False.elim hs) | rfl | skip
-            · dsimp only; exact usedFreeNumVar_congr_shape u (HVal0.str g r) hs
-            all_goals
-              dsimp only
-              exact congrArg (g.hasFreeNumVar u || ·) (usedFreeNumVar_congr_shape u r hs)
+            dsimp only [HVal0.maxVar]
+            cases φ with
+            | neg ψ => exact usedFreeNumVar_le_maxVar_aux N (by hN_neg hN) hu
+            | exStr _ _ ψ | allStr _ _ ψ =>
+                simp only [HVal0.str.sizeOf_spec, SOFormula.astDepth] at hN
+                exact or2_max hu (symStr0_hasFreeNumVar_le_maxVar g)
+                  (usedFreeNumVar_le_maxVar_aux N (h := r) (by omega))
+            | _ => cases hu
         | lamBAll z body =>
-            cases φ₁ <;> cases φ₂ <;> first | (exact False.elim hs) | rfl | skip
-            · dsimp only; exact usedFreeNumVar_congr_shape u (HVal0.lamBAll z body) hs
-            all_goals
-              dsimp only
-              exact congrArg (decide (u ≠ z) && ·)
-                (usedFreeNumVar_congr_shape u body (sameStrBinders_substNum_var_congr _ _ _ _ hs))
-termination_by φ₁ _ _ h _ => (φ₁.astDepth, sizeOf h)
-decreasing_by
-  all_goals first
-    | (apply Prod.Lex.right; decreasing_tactic)
-    | (apply Prod.Lex.left; simp_all [SOFormula.astDepth, astDepth_substNum', astDepth_substNumRaw']; try omega)
+            dsimp only [HVal0.maxVar]
+            cases φ with
+            | neg ψ => exact usedFreeNumVar_le_maxVar_aux N (by hN_neg hN) hu
+            | bAll x _ ψ | bEx x _ ψ =>
+                simp only [HVal0.lamBAll.sizeOf_spec, SOFormula.astDepth] at hN
+                have hd : (ψ.substNum x (.var (ψ.maxNumVar + 1))).astDepth + sizeOf body ≤ N := by
+                  rw [astDepth_substNum']; omega
+                exact le_maxR (usedFreeNumVar_le_maxVar_aux N hd (Bool.and_eq_true _ _ |>.mp hu).2)
+            | _ => cases hu
 
 /-- Every used free numeric variable of `h` under `φ` is bounded by `h.maxVar`. -/
 theorem usedFreeNumVar_le_maxVar :
     ∀ {φ : SOFormula} {u : Nat} {h : HVal0},
       h.usedFreeNumVar φ u = true → u ≤ h.maxVar
-  | φ, u, h, hu => by
-      rw [HVal0.usedFreeNumVar.eq_def] at hu
-      split at hu
-      · cases hu
-      · cases h with
-        | unit => cases hu
-        | ite c a b =>
-            dsimp only [HVal0.maxVar]
-            rcases Bool.or_eq_true _ _ |>.mp hu with hc | hb
-            · rcases Bool.or_eq_true _ _ |>.mp hc with hc | ha
-              · exact Nat.le_trans (symBool0_hasFreeNumVar_le_maxVar c hc) (Nat.le_max_left _ _)
-              · exact Nat.le_trans (usedFreeNumVar_le_maxVar ha)
-                  (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-            · exact Nat.le_trans (usedFreeNumVar_le_maxVar hb)
-                (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-        | letNum x n body =>
-            dsimp only [HVal0.maxVar]
-            rcases Bool.or_eq_true _ _ |>.mp hu with hn | hb
-            · exact Nat.le_trans (symNum0_hasFreeNumVar_le_maxVar n hn)
-                (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-            · exact Nat.le_trans (usedFreeNumVar_le_maxVar (Bool.and_eq_true _ _ |>.mp hb).2)
-                (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-        | letMin x t cond body =>
-            dsimp only [HVal0.maxVar]
-            rcases Bool.or_eq_true _ _ |>.mp hu with ht | hb
-            · exact Nat.le_trans (numTermHasVar_le_maxVar' ht)
-                (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-            · rcases Bool.or_eq_true _ _ |>.mp (Bool.and_eq_true _ _ |>.mp hb).2 with hc | hbody
-              · exact Nat.le_trans (symBool0_hasFreeNumVar_le_maxVar cond hc)
-                  (Nat.le_trans (Nat.le_max_left _ _)
-                    (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
-              · exact Nat.le_trans (usedFreeNumVar_le_maxVar hbody)
-                  (Nat.le_trans (Nat.le_max_right _ _)
-                    (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
-        | letStr Z g body =>
-            dsimp only [HVal0.maxVar]
-            rcases Bool.or_eq_true _ _ |>.mp hu with hg | hbody
-            · exact Nat.le_trans (symStr0_hasFreeNumVar_le_maxVar g hg) (Nat.le_max_left _ _)
-            · exact Nat.le_trans (usedFreeNumVar_le_maxVar hbody) (Nat.le_max_right _ _)
-        | pair ha hb =>
-            cases φ <;> first | (cases hu) | skip
-            · exact usedFreeNumVar_le_maxVar hu
-            all_goals
-              dsimp only [HVal0.maxVar]
-              rcases Bool.or_eq_true _ _ |>.mp hu with h1 | h2
-              · exact Nat.le_trans (usedFreeNumVar_le_maxVar h1) (Nat.le_max_left _ _)
-              · exact Nat.le_trans (usedFreeNumVar_le_maxVar h2) (Nat.le_max_right _ _)
-        | num n r =>
-            cases φ <;> first | (cases hu) | skip
-            · exact usedFreeNumVar_le_maxVar hu
-            all_goals
-              dsimp only [HVal0.maxVar]
-              rcases Bool.or_eq_true _ _ |>.mp hu with hn | hr
-              · exact Nat.le_trans (symNum0_hasFreeNumVar_le_maxVar n hn) (Nat.le_max_left _ _)
-              · exact Nat.le_trans (usedFreeNumVar_le_maxVar hr) (Nat.le_max_right _ _)
-        | str g r =>
-            cases φ <;> first | (cases hu) | skip
-            · exact usedFreeNumVar_le_maxVar hu
-            all_goals
-              dsimp only [HVal0.maxVar]
-              rcases Bool.or_eq_true _ _ |>.mp hu with hg | hr
-              · exact Nat.le_trans (symStr0_hasFreeNumVar_le_maxVar g hg) (Nat.le_max_left _ _)
-              · exact Nat.le_trans (usedFreeNumVar_le_maxVar hr) (Nat.le_max_right _ _)
-        | lamBAll z body =>
-            cases φ <;> first | (cases hu) | skip
-            · exact usedFreeNumVar_le_maxVar hu
-            all_goals
-              dsimp only [HVal0.maxVar]
-              exact Nat.le_trans (usedFreeNumVar_le_maxVar (Bool.and_eq_true _ _ |>.mp hu).2)
-                (Nat.le_max_right _ _)
-termination_by φ _ h _ => (φ.astDepth, sizeOf h)
-decreasing_by
-  all_goals first
-    | (apply Prod.Lex.right; decreasing_tactic)
-    | (apply Prod.Lex.left; simp_all [SOFormula.astDepth, astDepth_substNum', astDepth_substNumRaw']; try omega)
+  | φ, _, h, hu => usedFreeNumVar_le_maxVar_aux (φ.astDepth + sizeOf h) le_rfl hu
 
 /-- Thread variable-renaming adaptation of an `HVal0` witness from `φ₁` to `φ₂`, returning
     `(h', symN', freshS')` with fresh `HVal0` binders in `[freshN, freshN + h.numBinders)`,
@@ -443,6 +517,29 @@ def adaptH0Vars (φ₁ φ₂ : SOFormula) (renN renS : Nat → Nat)
     (freshN symN freshS : Nat) (h : HVal0) : HVal0 :=
   (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1
 
+private abbrev BndLt (φ₁ φ₂ : SOFormula) (renN renS : Nat → Nat)
+    (freshN symN freshS : Nat) (h : HVal0) (B : Nat) : Prop :=
+  ∀ u, (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.hasBinderNumVar u = true → u < B
+
+local macro "unfoldAC" h:ident : tactic =>
+  `(tactic| (rw [adaptH0VarsCore.eq_def]; simp only [$h:ident, Bool.false_eq_true, ↓reduceIte]))
+
+local macro "unfoldAC2" h:ident : tactic => `(tactic| (
+  rw [adaptH0VarsCore.eq_def, adaptH0VarsCore.eq_def]
+  try simp only [$h:ident, Bool.false_eq_true, ↓reduceIte]))
+
+local macro "unfoldACAt" h:ident loc:ident : tactic => `(tactic| (
+  try dsimp only [BndLt] at $loc:ident
+  rw [adaptH0VarsCore.eq_def] at $loc:ident
+  simp only [$h:ident, Bool.false_eq_true, ↓reduceIte] at $loc:ident))
+
+local macro "prepCR" hnq:ident hlt:ident hsym:ident hN:ident c:ident : tactic => `(tactic| (
+  unfoldACAt $hnq:ident $hlt:ident
+  borAt HVal0.hasBinderNumVar $hlt:ident
+  dsimp only [HVal0.numBinders] at $hsym:ident
+  simp only [$c:ident] at $hN:ident
+  unfoldAC2 $hnq:ident))
+
 /-- Decidable check for whether numeric variable `y` occurs as a bound `bAll`/`bEx` quantifier
     variable in `φ`. -/
 def SOFormula.hasBoundNumVar (y : Nat) : SOFormula → Bool
@@ -513,17 +610,15 @@ private theorem soHasBoundNumVar_le_maxNumVar {y : Nat} {φ : SOFormula}
   | neg φ ih => exact ih h
   | and a b iha ihb | or a b iha ihb | imp a b iha ihb =>
       dsimp only [SOFormula.hasBoundNumVar, SOFormula.maxNumVar] at h ⊢
-      rcases Bool.or_eq_true _ _ |>.mp h with ha | hb
-      · exact Nat.le_trans (iha ha) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (ihb hb) (Nat.le_max_right _ _)
+      exact or2_max h iha ihb
   | bAll z _ ψ ih | bEx z _ ψ ih =>
       dsimp only [SOFormula.hasBoundNumVar, SOFormula.maxNumVar] at h ⊢
       rcases Bool.or_eq_true _ _ |>.mp h with hz | hψ
       · simp only [decide_eq_true_eq] at hz; subst hz; exact Nat.le_max_left _ _
-      · exact Nat.le_trans (ih hψ) (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+      · exact le_maxR (le_maxR (ih hψ))
   | exStr _ _ ψ ih | allStr _ _ ψ ih =>
       dsimp only [SOFormula.hasBoundNumVar, SOFormula.maxNumVar] at h ⊢
-      exact Nat.le_trans (ih h) (Nat.le_max_right _ _)
+      exact le_maxR (ih h)
 
 private theorem soHasBoundNumVar_substNum_gt (y₀ x v : Nat) :
     ∀ φ : SOFormula,
@@ -532,39 +627,24 @@ private theorem soHasBoundNumVar_substNum_gt (y₀ x v : Nat) :
   | .s0 _, _, _, _ => rfl
   | .neg φ, h, w, hw => soHasBoundNumVar_substNum_gt y₀ x v φ h w hw
   | .and a b, h, w, hw | .or a b, h, w, hw | .imp a b, h, w, hw => by
-      dsimp only [SOFormula.substNum, SOFormula.hasBoundNumVar]
-      simp only [Bool.or_eq_false_iff]
-      exact ⟨soHasBoundNumVar_substNum_gt y₀ x v a (fun u hu => by
-          have := h u hu; simp only [SOFormula.hasBoundNumVar, Bool.or_eq_false_iff] at this; exact this.1) w hw,
-        soHasBoundNumVar_substNum_gt y₀ x v b (fun u hu => by
-          have := h u hu; simp only [SOFormula.hasBoundNumVar, Bool.or_eq_false_iff] at this; exact this.2) w hw⟩
-  | .bAll z b ψ, h, w, hw | .bEx z b ψ, h, w, hw => by
-      have hzw : z ≠ w := by
-        intro heq; subst heq
-        have hfalse := h z hw
-        simp [SOFormula.hasBoundNumVar] at hfalse
-      have hz_gt : y₀ < z := by
-        by_contra hle
-        have := h z (Nat.not_lt.mp hle)
-        simp [SOFormula.hasBoundNumVar] at this
-      have hψ : ∀ u ≤ y₀, ψ.hasBoundNumVar u = false := fun u hu => by
-        have := h u hu
-        simp only [SOFormula.hasBoundNumVar, Bool.or_eq_false_iff] at this
-        exact this.2
+      dsimp only [SOFormula.substNum, SOFormula.hasBoundNumVar]; simp only [Bool.or_eq_false_iff]
+      exact ⟨soHasBoundNumVar_substNum_gt y₀ x v a (fun u hu => borL (h u hu)) w hw,
+        soHasBoundNumVar_substNum_gt y₀ x v b (fun u hu => borR (h u hu)) w hw⟩
+  | .bAll z _ ψ, h, w, hw | .bEx z _ ψ, h, w, hw => by
+      have hz : y₀ < z := Nat.lt_of_not_le fun hle => by have := h z hle; simp [SOFormula.hasBoundNumVar] at this
+      have hψ : ∀ u ≤ y₀, ψ.hasBoundNumVar u = false := fun u hu => borR (h u hu)
       dsimp only [SOFormula.substNum]
       by_cases hxz : z = x
       · subst hxz
-        simp only [↓reduceIte, SOFormula.hasBoundNumVar, decide_eq_false hzw, Bool.false_or]
+        simp only [↓reduceIte, SOFormula.hasBoundNumVar, decide_eq_false (by omega : z ≠ w), Bool.false_or]
         exact hψ w hw
       · simp only [hxz, ↓reduceIte]
-        split
-        · dsimp only [SOFormula.hasBoundNumVar]
-          rw [decide_eq_false (by omega), Bool.false_or, soHasBoundNumVar_substNumRaw]
+        split <;> dsimp only [SOFormula.hasBoundNumVar]
+        · rw [decide_eq_false (by omega), Bool.false_or, soHasBoundNumVar_substNumRaw]
           exact soHasBoundNumVar_freshen_lt w ψ _ id _ _ (by omega)
-        · dsimp only [SOFormula.hasBoundNumVar]
-          rw [decide_eq_false hzw, Bool.false_or]
+        · rw [decide_eq_false (by omega), Bool.false_or]
           exact soHasBoundNumVar_substNum_gt y₀ x v ψ hψ w hw
-  | .exStr X t ψ, h, w, hw | .allStr X t ψ, h, w, hw => by
+  | .exStr X _ ψ, h, w, hw | .allStr X _ ψ, h, w, hw => by
       have hs : NumTerm.hasStrVar X (.var v) = false := rfl
       simp only [SOFormula.substNum, hs, Bool.false_eq_true, ↓reduceIte, SOFormula.hasBoundNumVar]
       exact soHasBoundNumVar_substNum_gt y₀ x v ψ h w hw
@@ -623,14 +703,12 @@ private theorem sigmaB0MapStr_freshen (rs rn : Nat → Nat) :
       have ihp := sigmaB0MapStr_freshen rs rn p next
       have ihq := sigmaB0MapStr_freshen rs rn q (p.freshen rn next).2
       dsimp only [SigmaB0Form.freshen, sigmaB0MapStr]
-      rw [ihp.1]
-      exact ⟨by rw [← ihp.1]; exact ihq.1, congrArg₂ SigmaB0Form.and ihp.2 (by rw [← ihp.1]; exact ihq.2)⟩
+      rw [← ihp.1]; exact ⟨ihq.1, congrArg₂ SigmaB0Form.and ihp.2 ihq.2⟩
   | .or p q, next => by
       have ihp := sigmaB0MapStr_freshen rs rn p next
       have ihq := sigmaB0MapStr_freshen rs rn q (p.freshen rn next).2
       dsimp only [SigmaB0Form.freshen, sigmaB0MapStr]
-      rw [ihp.1]
-      exact ⟨by rw [← ihp.1]; exact ihq.1, congrArg₂ SigmaB0Form.or ihp.2 (by rw [← ihp.1]; exact ihq.2)⟩
+      rw [← ihp.1]; exact ⟨ihq.1, congrArg₂ SigmaB0Form.or ihp.2 ihq.2⟩
   | .bAll y b p, next => by
       have ih := sigmaB0MapStr_freshen rs (updateEnv rn y next) p (next + 1)
       dsimp only [SigmaB0Form.freshen, sigmaB0MapStr]
@@ -666,6 +744,22 @@ private theorem sigmaB0MapStr_substNum_var (rs : Nat → Nat) (x v : Nat) (p : S
   dsimp only [SigmaB0Form.substNum]
   rw [sigmaB0MapStr_substNumRaw_var, (sigmaB0MapStr_freshen rs id p (max p.maxVar (NumTerm.var v).maxVar + 1)).2,
     sigmaB0MapStr_maxVar]
+
+private theorem ntms_sub (rs : Nat → Nat) (x v : Nat) (b : NumTerm) :
+    numTermMaxStrVar (numTermMapStr rs (b.substNum x (.var v))) = numTermMaxStrVar (numTermMapStr rs b) := by
+  rw [numTermMapStr_substNum_var, numTermMaxStrVar_substNum_var]
+
+private theorem ntms_map (rs rn : Nat → Nat) (t : NumTerm) :
+    numTermMaxStrVar (numTermMapStr rs (t.mapVar rn)) = numTermMaxStrVar (numTermMapStr rs t) := by
+  rw [numTermMapStr_mapVar_comm, numTermMaxStrVar_mapVar]
+
+private theorem sbms_sub (rs : Nat → Nat) (x v : Nat) (p : SigmaB0Form) :
+    sigmaB0MaxStrVar (sigmaB0MapStr rs (p.substNum x (.var v))) = sigmaB0MaxStrVar (sigmaB0MapStr rs p) := by
+  rw [sigmaB0MapStr_substNum_var, sigmaB0MaxStrVar_substNum_var]
+
+private theorem sub_freshen_hb {w x v m s : Nat} {ψ : SOFormula} {rn : Nat → Nat} (hw : w < m) :
+    (SOFormula.substNumRaw x (.var v) (ψ.freshen rn id m s).1).hasBoundNumVar w = false := by
+  rw [soHasBoundNumVar_substNumRaw]; exact soHasBoundNumVar_freshen_lt w ψ rn id m s hw
 
 /-- Strict monotonicity of bound numeric variables across an `SOFormula`. -/
 def SOFormula.strictMonotoneBounds : SOFormula → Prop
@@ -714,9 +808,7 @@ private theorem soStrictMonotone_substNum_var (x v : Nat) (φ : SOFormula)
       · subst hxz; simp only [↓reduceIte]; exact h
       · simp only [hxz, ↓reduceIte]
         split
-        · exact ⟨fun w hw => by
-              rw [soHasBoundNumVar_substNumRaw]
-              exact soHasBoundNumVar_freshen_lt w ψ _ id _ _ (by omega),
+        · exact ⟨fun _ hw => sub_freshen_hb (by omega),
             soStrictMonotone_substNumRaw x (.var v) _ (soStrictMonotone_freshen _ id ψ _ _)⟩
         · exact ⟨fun w hw => soHasBoundNumVar_substNum_gt z x v ψ h.1 w hw, ih h.2⟩
   | exStr X _ _ ih | allStr X _ _ ih =>
@@ -746,33 +838,14 @@ def SameStrSkeleton : SOFormula → SOFormula → Prop
 private theorem sameStrSkeleton_maxStrVar (φ₁ φ₂ : SOFormula) (h : SameStrSkeleton φ₁ φ₂) :
     φ₁.maxStrVar = φ₂.maxStrVar := by
   induction φ₁ generalizing φ₂ with
-  | s0 _ => cases φ₂ with
-    | s0 _ => exact by simpa [SOFormula.maxStrVar, sigmaB0MapStr_id] using h id
-    | _ => exact False.elim h
+  | s0 _ => cf2 φ₂ h (exact by simpa [SOFormula.maxStrVar, sigmaB0MapStr_id] using h id)
   | neg _ ih => cases φ₂ with | neg ψ₂ => exact ih ψ₂ h | _ => exact False.elim h
-  | and _ _ iha ihb => cases φ₂ with | and _ _ => exact congrArg₂ max (iha _ h.1) (ihb _ h.2) | _ => exact False.elim h
-  | or _ _ iha ihb => cases φ₂ with | or _ _ => exact congrArg₂ max (iha _ h.1) (ihb _ h.2) | _ => exact False.elim h
-  | imp _ _ iha ihb => cases φ₂ with | imp _ _ => exact congrArg₂ max (iha _ h.1) (ihb _ h.2) | _ => exact False.elim h
-  | bAll _ b₁ _ ih =>
-      cases φ₂ with
-      | bAll _ b₂ _ =>
-          exact congrArg₂ max (by simpa [numTermMapStr_id] using h.1 id) (ih _ h.2)
-      | _ => exact False.elim h
-  | bEx _ b₁ _ ih =>
-      cases φ₂ with
-      | bEx _ b₂ _ =>
-          exact congrArg₂ max (by simpa [numTermMapStr_id] using h.1 id) (ih _ h.2)
-      | _ => exact False.elim h
-  | exStr _ t₁ _ ih =>
-      cases φ₂ with
-      | exStr _ t₂ _ =>
-          exact congrArg₂ max h.1 (congrArg₂ max (by simpa [numTermMapStr_id] using h.2.1 id) (ih _ h.2.2))
-      | _ => exact False.elim h
-  | allStr _ t₁ _ ih =>
-      cases φ₂ with
-      | allStr _ t₂ _ =>
-          exact congrArg₂ max h.1 (congrArg₂ max (by simpa [numTermMapStr_id] using h.2.1 id) (ih _ h.2.2))
-      | _ => exact False.elim h
+  | and _ _ iha ihb | or _ _ iha ihb | imp _ _ iha ihb =>
+      cf2 φ₂ h (exact congrArg₂ max (iha _ h.1) (ihb _ h.2))
+  | bAll _ _ _ ih | bEx _ _ _ ih =>
+      cf2 φ₂ h (exact congrArg₂ max (by simpa [numTermMapStr_id] using h.1 id) (ih _ h.2))
+  | exStr _ _ _ ih | allStr _ _ _ ih =>
+      cf2 φ₂ h (exact congrArg₂ max h.1 (congrArg₂ max (by simpa [numTermMapStr_id] using h.2.1 id) (ih _ h.2.2)))
 
 private theorem sameStrSkeleton_freshen_lockstep {φ₁ φ₂ : SOFormula}
     (renN₁ renN₂ renS : Nat → Nat) (nextN₁ nextN₂ nextS : Nat) (h : SameStrSkeleton φ₁ φ₂) :
@@ -781,178 +854,115 @@ private theorem sameStrSkeleton_freshen_lockstep {φ₁ φ₂ : SOFormula}
       (φ₂.freshen renN₂ renS nextN₂ nextS).1 := by
   induction φ₁ generalizing φ₂ renN₁ renN₂ renS nextN₁ nextN₂ nextS with
   | s0 _ =>
-      cases φ₂ with
-      | s0 _ =>
-          dsimp only [SOFormula.freshen, SameStrSkeleton]
-          refine ⟨rfl, fun rs => ?_⟩
-          rw [(sigmaB0MapStr_freshen rs renN₁ (sigmaB0MapStr renS _) nextN₁).2,
-            (sigmaB0MapStr_freshen rs renN₂ (sigmaB0MapStr renS _) nextN₂).2,
-            sigmaB0MaxStrVar_freshen, sigmaB0MaxStrVar_freshen, sigmaB0MapStr_comp, sigmaB0MapStr_comp]
-          exact h (rs ∘ renS)
-      | _ => exact False.elim h
-  | neg _ ih => cases φ₂ with | neg _ => exact ih renN₁ renN₂ renS nextN₁ nextN₂ nextS h | _ => exact False.elim h
-  | and a₁ _ iha ihb | or a₁ _ iha ihb | imp a₁ _ iha ihb =>
-      cases φ₂ <;> first | exact False.elim h | (
-        rename_i a₂ _
+      cf2 φ₂ h (
         dsimp only [SOFormula.freshen, SameStrSkeleton]
+        refine ⟨rfl, fun rs => ?_⟩
+        rw [(sigmaB0MapStr_freshen rs renN₁ (sigmaB0MapStr renS _) nextN₁).2,
+          (sigmaB0MapStr_freshen rs renN₂ (sigmaB0MapStr renS _) nextN₂).2,
+          sigmaB0MaxStrVar_freshen, sigmaB0MaxStrVar_freshen, sigmaB0MapStr_comp, sigmaB0MapStr_comp]
+        exact h (rs ∘ renS))
+  | neg _ ih => cf2 φ₂ h (exact ih renN₁ renN₂ renS nextN₁ nextN₂ nextS h)
+  | and a₁ _ iha ihb | or a₁ _ iha ihb | imp a₁ _ iha ihb =>
+      cf2 φ₂ h (
+        rename_i a₂ _; dsimp only [SOFormula.freshen, SameStrSkeleton]
         have ha := iha renN₁ renN₂ renS nextN₁ nextN₂ nextS h.1
         have hb := ihb renN₁ renN₂ renS (a₁.freshen renN₁ renS nextN₁ nextS).2.1
           (a₂.freshen renN₂ renS nextN₂ nextS).2.1 (a₁.freshen renN₁ renS nextN₁ nextS).2.2 h.2
         rw [ha.1] at hb ⊢; exact ⟨hb.1, ⟨ha.2, hb.2⟩⟩)
   | bAll x₁ _ _ ih | bEx x₁ _ _ ih =>
-      cases φ₂ <;> first | exact False.elim h | (
-        rename_i x₂ _ _
-        dsimp only [SOFormula.freshen, SameStrSkeleton]
+      cf2 φ₂ h (
+        rename_i x₂ _ _; dsimp only [SOFormula.freshen, SameStrSkeleton]
         have hψ := ih (updateEnv renN₁ x₁ nextN₁) (updateEnv renN₂ x₂ nextN₂)
           renS (nextN₁ + 1) (nextN₂ + 1) nextS h.2
-        refine ⟨hψ.1, fun rs => ?_, hψ.2⟩
-        rw [numTermMapStr_mapVar_comm, numTermMapStr_mapVar_comm, numTermMaxStrVar_mapVar,
-          numTermMaxStrVar_mapVar, numTermMapStr_comp, numTermMapStr_comp]
-        exact h.1 (rs ∘ renS))
+        exact ⟨hψ.1,
+          fun rs => by
+            rw [ntms_map, ntms_map, numTermMapStr_comp, numTermMapStr_comp]; exact h.1 (rs ∘ renS),
+          hψ.2⟩)
   | exStr X₁ _ _ ih | allStr X₁ _ _ ih =>
-      cases φ₂ <;> first | exact False.elim h | (
+      cf2 φ₂ h (
         dsimp only [SOFormula.freshen, SameStrSkeleton]
         have hX : X₁ = _ := h.1; subst hX
         have hψ := ih renN₁ renN₂ (updateEnv renS X₁ nextS) nextN₁ nextN₂ (nextS + 1) h.2.2
-        refine ⟨hψ.1, rfl, fun rs => ?_, hψ.2⟩
-        rw [numTermMapStr_mapVar_comm, numTermMapStr_mapVar_comm, numTermMaxStrVar_mapVar,
-          numTermMaxStrVar_mapVar, numTermMapStr_comp, numTermMapStr_comp]
-        exact h.2.1 (rs ∘ renS))
+        exact ⟨hψ.1, rfl,
+          fun rs => by
+            rw [ntms_map, ntms_map, numTermMapStr_comp, numTermMapStr_comp]; exact h.2.1 (rs ∘ renS),
+          hψ.2⟩)
 
 private theorem sameStrSkeleton_substNumRaw_var (x₁ x₂ v₁ v₂ : Nat) {φ₁ φ₂ : SOFormula}
     (h : SameStrSkeleton φ₁ φ₂) (hx1 : φ₁.hasBoundNumVar x₁ = false) (hx2 : φ₂.hasBoundNumVar x₂ = false) :
     SameStrSkeleton (φ₁.substNumRaw x₁ (.var v₁)) (φ₂.substNumRaw x₂ (.var v₂)) := by
   induction φ₁ generalizing φ₂ with
-  | s0 _ =>
-      cases φ₂ with
-      | s0 _ =>
-          intro rs
-          rw [sigmaB0MapStr_substNum_var, sigmaB0MapStr_substNum_var,
-            sigmaB0MaxStrVar_substNum_var, sigmaB0MaxStrVar_substNum_var]
-          exact h rs
-      | _ => exact False.elim h
-  | neg _ ih => cases φ₂ with | neg _ => exact ih h hx1 hx2 | _ => exact False.elim h
+  | s0 _ => cf2 φ₂ h (intro rs; rw [sbms_sub, sbms_sub]; exact h rs)
+  | neg _ ih => cf2 φ₂ h (exact ih h hx1 hx2)
   | and _ _ iha ihb | or _ _ iha ihb | imp _ _ iha ihb =>
-      cases φ₂ <;> first | exact False.elim h | (
+      cf2 φ₂ h (
         simp only [SOFormula.hasBoundNumVar, Bool.or_eq_false_iff] at hx1 hx2
         exact ⟨iha h.1 hx1.1 hx2.1, ihb h.2 hx1.2 hx2.2⟩)
   | bAll _ _ _ ih | bEx _ _ _ ih =>
-      cases φ₂ <;> first | exact False.elim h | (
+      cf2 φ₂ h (
         simp only [SOFormula.hasBoundNumVar, Bool.or_eq_false_iff, decide_eq_false_iff_not] at hx1 hx2
         dsimp only [SOFormula.substNumRaw]; simp only [hx1.1, hx2.1, ↓reduceIte, SameStrSkeleton]
-        refine ⟨fun rs => ?_, ih h.2 hx1.2 hx2.2⟩
-        rw [numTermMapStr_substNum_var, numTermMapStr_substNum_var,
-          numTermMaxStrVar_substNum_var, numTermMaxStrVar_substNum_var]
-        exact h.1 rs)
+        exact ⟨fun rs => by rw [ntms_sub, ntms_sub]; exact h.1 rs, ih h.2 hx1.2 hx2.2⟩)
   | exStr _ _ _ ih | allStr _ _ _ ih =>
-      cases φ₂ <;> first | exact False.elim h | (
+      cf2 φ₂ h (
         dsimp only [SOFormula.substNumRaw, SameStrSkeleton]
-        refine ⟨h.1, fun rs => ?_, ih h.2.2 hx1 hx2⟩
-        rw [numTermMapStr_substNum_var, numTermMapStr_substNum_var,
-          numTermMaxStrVar_substNum_var, numTermMaxStrVar_substNum_var]
-        exact h.2.1 rs)
+        exact ⟨h.1, fun rs => by rw [ntms_sub, ntms_sub]; exact h.2.1 rs, ih h.2.2 hx1 hx2⟩)
 
-private theorem sameStrSkeleton_noCollide_bin {B x₁ x₂ v₁ v₂ : Nat} {a₁ b₁ a₂ b₂ : SOFormula}
-    (iha : SameStrSkeleton a₁ a₂ → a₁.hasBoundNumVar x₁ = false → a₂.hasBoundNumVar x₂ = false →
-      (∀ w < B, a₁.hasBoundNumVar w = false) → (∀ w < B, a₂.hasBoundNumVar w = false) →
-      ((a₁.maxNumVar < v₁ ∧ a₂.maxNumVar < v₂) ∨
-        ((∀ w ≤ v₁, a₁.hasBoundNumVar w = false) ∧ (∀ w ≤ v₂, a₂.hasBoundNumVar w = false))) →
-      SameStrSkeleton (a₁.substNum x₁ (.var v₁)) (a₂.substNum x₂ (.var v₂)))
-    (ihb : SameStrSkeleton b₁ b₂ → b₁.hasBoundNumVar x₁ = false → b₂.hasBoundNumVar x₂ = false →
-      (∀ w < B, b₁.hasBoundNumVar w = false) → (∀ w < B, b₂.hasBoundNumVar w = false) →
-      ((b₁.maxNumVar < v₁ ∧ b₂.maxNumVar < v₂) ∨
-        ((∀ w ≤ v₁, b₁.hasBoundNumVar w = false) ∧ (∀ w ≤ v₂, b₂.hasBoundNumVar w = false))) →
-      SameStrSkeleton (b₁.substNum x₁ (.var v₁)) (b₂.substNum x₂ (.var v₂)))
-    (h : SameStrSkeleton a₁ a₂ ∧ SameStrSkeleton b₁ b₂)
-    (hx1 : (a₁.hasBoundNumVar x₁ || b₁.hasBoundNumVar x₁) = false)
-    (hx2 : (a₂.hasBoundNumVar x₂ || b₂.hasBoundNumVar x₂) = false)
-    (hb1 : ∀ w < B, (a₁.hasBoundNumVar w || b₁.hasBoundNumVar w) = false)
-    (hb2 : ∀ w < B, (a₂.hasBoundNumVar w || b₂.hasBoundNumVar w) = false)
-    (hmode : (max a₁.maxNumVar b₁.maxNumVar < v₁ ∧ max a₂.maxNumVar b₂.maxNumVar < v₂) ∨
-      ((∀ w ≤ v₁, (a₁.hasBoundNumVar w || b₁.hasBoundNumVar w) = false) ∧
-       (∀ w ≤ v₂, (a₂.hasBoundNumVar w || b₂.hasBoundNumVar w) = false))) :
-    SameStrSkeleton (a₁.substNum x₁ (.var v₁)) (a₂.substNum x₂ (.var v₂)) ∧
-    SameStrSkeleton (b₁.substNum x₁ (.var v₁)) (b₂.substNum x₂ (.var v₂)) := by
-  simp only [Bool.or_eq_false_iff] at hx1 hx2
-  exact ⟨iha h.1 hx1.1 hx2.1 (fun w hw => (Bool.or_eq_false_iff.mp (hb1 w hw)).1)
-      (fun w hw => (Bool.or_eq_false_iff.mp (hb2 w hw)).1)
-      (hmode.imp (fun hm => ⟨by omega, by omega⟩)
-        (fun hm => ⟨fun w hw => (Bool.or_eq_false_iff.mp (hm.1 w hw)).1,
-          fun w hw => (Bool.or_eq_false_iff.mp (hm.2 w hw)).1⟩)),
-    ihb h.2 hx1.2 hx2.2 (fun w hw => (Bool.or_eq_false_iff.mp (hb1 w hw)).2)
-      (fun w hw => (Bool.or_eq_false_iff.mp (hb2 w hw)).2)
-      (hmode.imp (fun hm => ⟨by omega, by omega⟩)
-        (fun hm => ⟨fun w hw => (Bool.or_eq_false_iff.mp (hm.1 w hw)).2,
-          fun w hw => (Bool.or_eq_false_iff.mp (hm.2 w hw)).2⟩))⟩
+private abbrev NoCollideOK (B x₁ x₂ v₁ v₂ : Nat) (φ₁ φ₂ : SOFormula) : Prop :=
+  SameStrSkeleton φ₁ φ₂ → φ₁.hasBoundNumVar x₁ = false → φ₂.hasBoundNumVar x₂ = false →
+  (∀ w < B, φ₁.hasBoundNumVar w = false) → (∀ w < B, φ₂.hasBoundNumVar w = false) →
+  ((φ₁.maxNumVar < v₁ ∧ φ₂.maxNumVar < v₂) ∨
+    ((∀ w ≤ v₁, φ₁.hasBoundNumVar w = false) ∧ (∀ w ≤ v₂, φ₂.hasBoundNumVar w = false))) →
+  SameStrSkeleton (φ₁.substNum x₁ (.var v₁)) (φ₂.substNum x₂ (.var v₂))
 
-private theorem sameStrSkeleton_substNum_var_noCollide (B x₁ x₂ v₁ v₂ : Nat) {φ₁ φ₂ : SOFormula}
-    (h : SameStrSkeleton φ₁ φ₂)
-    (hx1 : φ₁.hasBoundNumVar x₁ = false) (hx2 : φ₂.hasBoundNumVar x₂ = false)
-    (hb1 : ∀ w < B, φ₁.hasBoundNumVar w = false) (hb2 : ∀ w < B, φ₂.hasBoundNumVar w = false)
-    (hmode : (φ₁.maxNumVar < v₁ ∧ φ₂.maxNumVar < v₂) ∨
-      ((∀ w ≤ v₁, φ₁.hasBoundNumVar w = false) ∧ (∀ w ≤ v₂, φ₂.hasBoundNumVar w = false))) :
-    SameStrSkeleton (φ₁.substNum x₁ (.var v₁)) (φ₂.substNum x₂ (.var v₂)) := by
+private theorem sameStrSkeleton_substNum_var_noCollide (B x₁ x₂ v₁ v₂ : Nat) {φ₁ φ₂ : SOFormula} :
+    NoCollideOK B x₁ x₂ v₁ v₂ φ₁ φ₂ := fun h hx1 hx2 hb1 hb2 hmode => by
   induction φ₁ generalizing φ₂ with
-  | s0 _ =>
-      cases φ₂ with
-      | s0 _ =>
-          intro rs
-          rw [sigmaB0MapStr_substNum_var, sigmaB0MapStr_substNum_var,
-            sigmaB0MaxStrVar_substNum_var, sigmaB0MaxStrVar_substNum_var]
-          exact h rs
-      | _ => exact False.elim h
-  | neg _ ih => cases φ₂ with | neg _ => exact ih h hx1 hx2 hb1 hb2 hmode | _ => exact False.elim h
+  | s0 _ => cf2 φ₂ h (intro rs; rw [sbms_sub, sbms_sub]; exact h rs)
+  | neg _ ih => cf2 φ₂ h (exact ih h hx1 hx2 hb1 hb2 hmode)
   | and _ _ iha ihb | or _ _ iha ihb | imp _ _ iha ihb =>
-      cases φ₂ <;> first | exact False.elim h |
-        exact sameStrSkeleton_noCollide_bin iha ihb h hx1 hx2 hb1 hb2 hmode
+      cf2 φ₂ h (
+        simp only [SOFormula.hasBoundNumVar, Bool.or_eq_false_iff] at hx1 hx2
+        exact ⟨iha h.1 hx1.1 hx2.1 (fun w hw => borL (hb1 w hw)) (fun w hw => borL (hb2 w hw))
+            (hmode.imp (fun hm => by dsimp only [SOFormula.maxNumVar] at hm; exact ⟨by omega, by omega⟩)
+              (fun hm => ⟨fun w hw => borL (hm.1 w hw), fun w hw => borL (hm.2 w hw)⟩)),
+          ihb h.2 hx1.2 hx2.2 (fun w hw => borR (hb1 w hw)) (fun w hw => borR (hb2 w hw))
+            (hmode.imp (fun hm => by dsimp only [SOFormula.maxNumVar] at hm; exact ⟨by omega, by omega⟩)
+              (fun hm => ⟨fun w hw => borR (hm.1 w hw), fun w hw => borR (hm.2 w hw)⟩))⟩)
   | bAll y₁ b₁ ψ₁ ih | bEx y₁ b₁ ψ₁ ih =>
-      cases φ₂ <;> first | exact False.elim h | (
+      cf2 φ₂ h (
         rename_i y₂ b₂ ψ₂
-        simp only [SOFormula.hasBoundNumVar, Bool.or_eq_false_iff,
-          decide_eq_false_iff_not] at hx1 hx2
-        dsimp only [SOFormula.substNum]; simp only [hx1.1, hx2.1, ↓reduceIte]
+        simp only [SOFormula.hasBoundNumVar, Bool.or_eq_false_iff, decide_eq_false_iff_not] at hx1 hx2
+        dsimp only [SOFormula.substNum, NumTerm.maxVar]; simp only [hx1.1, hx2.1, ↓reduceIte]
         have hb_fn : ∀ rs, numTermMaxStrVar (numTermMapStr rs (b₁.substNum x₁ (.var v₁))) =
-            numTermMaxStrVar (numTermMapStr rs (b₂.substNum x₂ (.var v₂))) := fun rs => by
-          rw [numTermMapStr_substNum_var, numTermMapStr_substNum_var,
-            numTermMaxStrVar_substNum_var, numTermMaxStrVar_substNum_var]
-          exact h.1 rs
+            numTermMaxStrVar (numTermMapStr rs (b₂.substNum x₂ (.var v₂))) :=
+          fun rs => by rw [ntms_sub, ntms_sub]; exact h.1 rs
         rcases hmode with ⟨hm1, hm2⟩ | ⟨hgt1, hgt2⟩
-        · dsimp only [SOFormula.maxNumVar, NumTerm.maxVar] at hm1 hm2
-          have hy1 : y₁ ≤ (NumTerm.var v₁).maxVar := by dsimp only [NumTerm.maxVar]; omega
-          have hy2 : y₂ ≤ (NumTerm.var v₂).maxVar := by dsimp only [NumTerm.maxVar]; omega
+        · dsimp only [SOFormula.maxNumVar] at hm1 hm2
+          have hy1 : y₁ ≤ v₁ := by omega
+          have hy2 : y₂ ≤ v₂ := by omega
           simp only [hy1, hy2, ↓reduceIte, numTermMaxStrVar, Nat.max_zero, SameStrSkeleton]
-          have hf := sameStrSkeleton_freshen_lockstep
-            (updateEnv id y₁ (max ψ₁.maxNumVar (max x₁ (max y₁ (NumTerm.var v₁).maxVar)) + 1))
-            (updateEnv id y₂ (max ψ₂.maxNumVar (max x₂ (max y₂ (NumTerm.var v₂).maxVar)) + 1))
-            id (max ψ₁.maxNumVar (max x₁ (max y₁ (NumTerm.var v₁).maxVar)) + 1 + 1)
-            (max ψ₂.maxNumVar (max x₂ (max y₂ (NumTerm.var v₂).maxVar)) + 1 + 1)
-            (ψ₁.maxStrVar + 1) h.2
+          let m₁ := max ψ₁.maxNumVar (max x₁ (max y₁ v₁)) + 1
+          let m₂ := max ψ₂.maxNumVar (max x₂ (max y₂ v₂)) + 1
+          have hf := sameStrSkeleton_freshen_lockstep (updateEnv id y₁ m₁) (updateEnv id y₂ m₂)
+            id (m₁ + 1) (m₂ + 1) (ψ₁.maxStrVar + 1) h.2
           rw [sameStrSkeleton_maxStrVar _ _ h.2] at hf ⊢
           exact ⟨hb_fn, sameStrSkeleton_substNumRaw_var x₁ x₂ v₁ v₂ hf.2
-            (soHasBoundNumVar_freshen_lt x₁ ψ₁ _ id _ _ (by dsimp only [NumTerm.maxVar]; omega))
-            (soHasBoundNumVar_freshen_lt x₂ ψ₂ _ id _ _ (by dsimp only [NumTerm.maxVar]; omega))⟩
-        · have hy1 : ¬(y₁ ≤ (NumTerm.var v₁).maxVar) := fun hy => by
-            have := hgt1 y₁ hy; simp [SOFormula.hasBoundNumVar] at this
-          have hy2 : ¬(y₂ ≤ (NumTerm.var v₂).maxVar) := fun hy => by
-            have := hgt2 y₂ hy; simp [SOFormula.hasBoundNumVar] at this
+            (soHasBoundNumVar_freshen_lt x₁ ψ₁ _ id _ _ (by omega))
+            (soHasBoundNumVar_freshen_lt x₂ ψ₂ _ id _ _ (by omega))⟩
+        · have hy1 : ¬(y₁ ≤ v₁) := fun hy => by have := hgt1 y₁ hy; simp [SOFormula.hasBoundNumVar] at this
+          have hy2 : ¬(y₂ ≤ v₂) := fun hy => by have := hgt2 y₂ hy; simp [SOFormula.hasBoundNumVar] at this
           simp only [hy1, hy2, ↓reduceIte, numTermMaxStrVar, Nat.max_zero, SameStrSkeleton]
-          exact ⟨hb_fn, ih h.2 hx1.2 hx2.2
-            (fun w hw => (Bool.or_eq_false_iff.mp (hb1 w hw)).2)
-            (fun w hw => (Bool.or_eq_false_iff.mp (hb2 w hw)).2)
-            (Or.inr ⟨fun w hw => (Bool.or_eq_false_iff.mp (hgt1 w hw)).2,
-              fun w hw => (Bool.or_eq_false_iff.mp (hgt2 w hw)).2⟩)⟩)
+          exact ⟨hb_fn, ih h.2 hx1.2 hx2.2 (fun w hw => borR (hb1 w hw)) (fun w hw => borR (hb2 w hw))
+            (Or.inr ⟨fun w hw => borR (hgt1 w hw), fun w hw => borR (hgt2 w hw)⟩)⟩)
   | exStr X₁ _ _ ih | allStr X₁ _ _ ih =>
-      cases φ₂ <;> first | exact False.elim h | (
+      cf2 φ₂ h (
         rename_i X₂ _ _
         have hs1 : NumTerm.hasStrVar X₁ (.var v₁) = false := rfl
         have hs2 : NumTerm.hasStrVar X₂ (.var v₂) = false := rfl
         simp only [SOFormula.substNum, hs1, hs2, Bool.false_eq_true, ↓reduceIte, SameStrSkeleton]
-        refine ⟨h.1, fun rs => ?_, ih h.2.2 hx1 hx2 hb1 hb2
-          (hmode.imp (fun hm => ⟨by dsimp only [SOFormula.maxNumVar] at hm; omega,
-            by dsimp only [SOFormula.maxNumVar] at hm; omega⟩) id)⟩
-        rw [numTermMapStr_substNum_var, numTermMapStr_substNum_var,
-          numTermMaxStrVar_substNum_var, numTermMaxStrVar_substNum_var]
-        exact h.2.1 rs)
+        exact ⟨h.1, fun rs => by rw [ntms_sub, ntms_sub]; exact h.2.1 rs, ih h.2.2 hx1 hx2 hb1 hb2
+          (hmode.imp (fun hm => by dsimp only [SOFormula.maxNumVar] at hm; exact ⟨by omega, by omega⟩) id)⟩)
 
 /-- Alpha-equivalence above numeric threshold `B`: either identical quantifier structure up to
     `maxStrVar`, or strictly monotone `≥ B` binders matching on string skeleton. -/
@@ -1011,10 +1021,8 @@ private theorem sameNumShape_of_freshened {B : Nat} {φ₁ φ₂ : SOFormula}
   | neg _ ih => cases φ₂ with | neg _ => exact ih hb1 hb2 sm1 sm2 hs | _ => exact False.elim hs
   | and _ _ iha ihb | or _ _ iha ihb | imp _ _ iha ihb =>
       cases φ₂ <;> first | exact False.elim hs | exact ⟨
-        iha (fun w hw => (Bool.or_eq_false_iff.mp (hb1 w hw)).1)
-          (fun w hw => (Bool.or_eq_false_iff.mp (hb2 w hw)).1) sm1.1 sm2.1 hs.1,
-        ihb (fun w hw => (Bool.or_eq_false_iff.mp (hb1 w hw)).2)
-          (fun w hw => (Bool.or_eq_false_iff.mp (hb2 w hw)).2) sm1.2 sm2.2 hs.2⟩
+        iha (fun w hw => borL (hb1 w hw)) (fun w hw => borL (hb2 w hw)) sm1.1 sm2.1 hs.1,
+        ihb (fun w hw => borR (hb1 w hw)) (fun w hw => borR (hb2 w hw)) sm1.2 sm2.2 hs.2⟩
   | bAll _ _ _ | bEx _ _ _ =>
       cases φ₂ <;> first | exact False.elim hs | exact ⟨hs.1, Or.inr ⟨hb1, hb2, sm1, sm2, hs.2⟩⟩
   | exStr _ _ _ ih | allStr _ _ _ ih =>
@@ -1030,10 +1038,7 @@ private theorem sameStrSkeleton_refl : ∀ φ : SOFormula, SameStrSkeleton φ φ
 private theorem sameNumShape_substNum_same (B x v₁ v₂ : Nat) :
     ∀ (φ : SOFormula), B ≤ v₁ → B ≤ v₂ → φ.maxNumVar < v₁ → φ.maxNumVar < v₂ →
       SameNumShape B (φ.substNum x (.var v₁)) (φ.substNum x (.var v₂))
-  | .s0 _, _, _, _, _ => by
-      intro rs
-      rw [sigmaB0MapStr_substNum_var, sigmaB0MapStr_substNum_var,
-        sigmaB0MaxStrVar_substNum_var, sigmaB0MaxStrVar_substNum_var]
+  | .s0 _, _, _, _, _ => fun rs => by rw [sbms_sub, sbms_sub]
   | .neg φ, hv1, hv2, hm1, hm2 => sameNumShape_substNum_same B x v₁ v₂ φ hv1 hv2 hm1 hm2
   | .and a b, hv1, hv2, hm1, hm2 | .or a b, hv1, hv2, hm1, hm2 |
     .imp a b, hv1, hv2, hm1, hm2 => by
@@ -1041,52 +1046,37 @@ private theorem sameNumShape_substNum_same (B x v₁ v₂ : Nat) :
       exact ⟨sameNumShape_substNum_same B x v₁ v₂ a hv1 hv2 (by omega) (by omega),
         sameNumShape_substNum_same B x v₁ v₂ b hv1 hv2 (by omega) (by omega)⟩
   | .bAll y b ψ, hv1, hv2, hm1, hm2 | .bEx y b ψ, hv1, hv2, hm1, hm2 => by
-      dsimp only [SOFormula.maxNumVar] at hm1 hm2
-      dsimp only [SOFormula.substNum]
+      dsimp only [SOFormula.maxNumVar] at hm1 hm2; dsimp only [SOFormula.substNum, NumTerm.maxVar]
       have hb_fn : ∀ rs, numTermMaxStrVar (numTermMapStr rs (b.substNum x (.var v₁))) =
-          numTermMaxStrVar (numTermMapStr rs (b.substNum x (.var v₂))) := fun rs => by
-        rw [numTermMapStr_substNum_var, numTermMapStr_substNum_var,
-          numTermMaxStrVar_substNum_var, numTermMaxStrVar_substNum_var]
+          numTermMaxStrVar (numTermMapStr rs (b.substNum x (.var v₂))) :=
+        fun rs => by rw [ntms_sub, ntms_sub]
       by_cases hyx : y = x
-      · simp only [hyx, ↓reduceIte, SameNumShape]
-        exact ⟨hb_fn, Or.inl ⟨trivial, trivial⟩⟩
-      · have hy1 : y ≤ (NumTerm.var v₁).maxVar := by dsimp only [NumTerm.maxVar]; omega
-        have hy2 : y ≤ (NumTerm.var v₂).maxVar := by dsimp only [NumTerm.maxVar]; omega
+      · simp only [hyx, ↓reduceIte, SameNumShape]; exact ⟨hb_fn, Or.inl ⟨trivial, trivial⟩⟩
+      · have hy1 : y ≤ v₁ := by omega
+        have hy2 : y ≤ v₂ := by omega
         simp only [hyx, hy1, hy2, ↓reduceIte, numTermMaxStrVar, Nat.max_zero]
-        have hf := sameStrSkeleton_freshen_lockstep
-          (updateEnv id y (max ψ.maxNumVar (max x (max y (NumTerm.var v₁).maxVar)) + 1))
-          (updateEnv id y (max ψ.maxNumVar (max x (max y (NumTerm.var v₂).maxVar)) + 1))
-          id (max ψ.maxNumVar (max x (max y (NumTerm.var v₁).maxVar)) + 1 + 1)
-          (max ψ.maxNumVar (max x (max y (NumTerm.var v₂).maxVar)) + 1 + 1)
-          (ψ.maxStrVar + 1) (sameStrSkeleton_refl ψ)
-        refine ⟨hb_fn, Or.inr ⟨?_, ?_, ?_, ?_, ?_⟩⟩
-        · intro w hw
-          dsimp only [SOFormula.hasBoundNumVar, NumTerm.maxVar] at hw ⊢
-          rw [decide_eq_false (by omega), Bool.false_or, soHasBoundNumVar_substNumRaw]
-          exact soHasBoundNumVar_freshen_lt w ψ _ id _ _ (by omega)
-        · intro w hw
-          dsimp only [SOFormula.hasBoundNumVar, NumTerm.maxVar] at hw ⊢
-          rw [decide_eq_false (by omega), Bool.false_or, soHasBoundNumVar_substNumRaw]
-          exact soHasBoundNumVar_freshen_lt w ψ _ id _ _ (by omega)
-        · exact ⟨fun w hw => by
-              rw [soHasBoundNumVar_substNumRaw]
-              exact soHasBoundNumVar_freshen_lt w ψ _ id _ _ (by omega),
-            soStrictMonotone_substNumRaw x (.var v₁) _ (soStrictMonotone_freshen _ id ψ _ _)⟩
-        · exact ⟨fun w hw => by
-              rw [soHasBoundNumVar_substNumRaw]
-              exact soHasBoundNumVar_freshen_lt w ψ _ id _ _ (by omega),
-            soStrictMonotone_substNumRaw x (.var v₂) _ (soStrictMonotone_freshen _ id ψ _ _)⟩
-        · exact sameStrSkeleton_substNumRaw_var x x v₁ v₂ hf.2
-            (soHasBoundNumVar_freshen_lt x ψ _ id _ _ (by dsimp only [NumTerm.maxVar]; omega))
-            (soHasBoundNumVar_freshen_lt x ψ _ id _ _ (by dsimp only [NumTerm.maxVar]; omega))
+        let m₁ := max ψ.maxNumVar (max x (max y v₁)) + 1
+        let m₂ := max ψ.maxNumVar (max x (max y v₂)) + 1
+        have hf := sameStrSkeleton_freshen_lockstep (updateEnv id y m₁) (updateEnv id y m₂)
+          id (m₁ + 1) (m₂ + 1) (ψ.maxStrVar + 1) (sameStrSkeleton_refl ψ)
+        refine ⟨hb_fn, Or.inr ⟨?_, ?_,
+          ⟨fun _ hw => sub_freshen_hb (by omega),
+           soStrictMonotone_substNumRaw x (.var v₁) _ (soStrictMonotone_freshen _ id ψ _ _)⟩,
+          ⟨fun _ hw => sub_freshen_hb (by omega),
+           soStrictMonotone_substNumRaw x (.var v₂) _ (soStrictMonotone_freshen _ id ψ _ _)⟩,
+          sameStrSkeleton_substNumRaw_var x x v₁ v₂ hf.2
+            (soHasBoundNumVar_freshen_lt x ψ _ id _ _ (by omega))
+            (soHasBoundNumVar_freshen_lt x ψ _ id _ _ (by omega))⟩⟩
+        · intro w hw; dsimp only [SOFormula.hasBoundNumVar, NumTerm.maxVar] at hw ⊢
+          rw [decide_eq_false (by omega), Bool.false_or]; exact sub_freshen_hb (by omega)
+        · intro w hw; dsimp only [SOFormula.hasBoundNumVar, NumTerm.maxVar] at hw ⊢
+          rw [decide_eq_false (by omega), Bool.false_or]; exact sub_freshen_hb (by omega)
   | .exStr X t ψ, hv1, hv2, hm1, hm2 | .allStr X t ψ, hv1, hv2, hm1, hm2 => by
       dsimp only [SOFormula.maxNumVar] at hm1 hm2
       have hs1 : NumTerm.hasStrVar X (.var v₁) = false := rfl
       have hs2 : NumTerm.hasStrVar X (.var v₂) = false := rfl
       simp only [SOFormula.substNum, hs1, hs2, Bool.false_eq_true, ↓reduceIte, SameNumShape]
-      refine ⟨trivial, fun rs => by
-        rw [numTermMapStr_substNum_var, numTermMapStr_substNum_var,
-          numTermMaxStrVar_substNum_var, numTermMaxStrVar_substNum_var],
+      exact ⟨trivial, fun rs => by rw [ntms_sub, ntms_sub],
         sameNumShape_substNum_same B x v₁ v₂ ψ hv1 hv2 (by omega) (by omega)⟩
 
 /-- Substituting fresh variables above `B` into quantifier bodies preserves `SameNumShape B`. -/
@@ -1113,23 +1103,15 @@ theorem sameNumShape_bQuant_substNum_var {B_outer B_rec x₁ x₂ v₁ v₂ : Na
     · exact sameNumShape_refl B_rec _
     · exact sameNumShape_substNum_same B_rec x₁ v₁ v₂ ψ₁ hBv1 hBv2 hm1 hm2
   · have hx1_gt : B_outer ≤ x₁ := by
-      by_contra hlt
-      have := hb1 x₁ (Nat.not_le.mp hlt)
-      simp [SOFormula.hasBoundNumVar] at this
+      by_contra hlt; have := hb1 x₁ (Nat.not_le.mp hlt); simp [SOFormula.hasBoundNumVar] at this
     have hx2_gt : B_outer ≤ x₂ := by
-      by_contra hlt
-      have := hb2 x₂ (Nat.not_le.mp hlt)
-      simp [SOFormula.hasBoundNumVar] at this
-    have hb1' : ∀ w < B_rec, ψ₁.hasBoundNumVar w = false := fun w hw =>
-      (Bool.or_eq_false_iff.mp (hb1 w (by omega))).2
-    have hb2' : ∀ w < B_rec, ψ₂.hasBoundNumVar w = false := fun w hw =>
-      (Bool.or_eq_false_iff.mp (hb2 w (by omega))).2
+      by_contra hlt; have := hb2 x₂ (Nat.not_le.mp hlt); simp [SOFormula.hasBoundNumVar] at this
+    have hb1' : ∀ w < B_rec, ψ₁.hasBoundNumVar w = false := fun w hw => borR (hb1 w (by omega))
+    have hb2' : ∀ w < B_rec, ψ₂.hasBoundNumVar w = false := fun w hw => borR (hb2 w (by omega))
     have hno1 : ∀ w ≤ x₁, ψ₁.hasBoundNumVar w = false := sm1.1
     have hno2 : ∀ w ≤ x₂, ψ₂.hasBoundNumVar w = false := sm2.1
-    have hsm1' : (ψ₁.substNum x₁ (.var v₁)).strictMonotoneBounds :=
-      soStrictMonotone_substNum_var x₁ v₁ ψ₁ sm1.2
-    have hsm2' : (ψ₂.substNum x₂ (.var v₂)).strictMonotoneBounds :=
-      soStrictMonotone_substNum_var x₂ v₂ ψ₂ sm2.2
+    have hsm1' := soStrictMonotone_substNum_var x₁ v₁ ψ₁ sm1.2
+    have hsm2' := soStrictMonotone_substNum_var x₂ v₂ ψ₂ sm2.2
     have hb1_sub : ∀ w < B_rec, (ψ₁.substNum x₁ (.var v₁)).hasBoundNumVar w = false :=
       fun w hw => soHasBoundNumVar_substNum_gt x₁ x₁ v₁ ψ₁ hno1 w (by omega)
     have hb2_sub : ∀ w < B_rec, (ψ₂.substNum x₂ (.var v₂)).hasBoundNumVar w = false :=
@@ -1144,84 +1126,216 @@ theorem sameNumShape_bQuant_substNum_var {B_outer B_rec x₁ x₂ v₁ v₂ : Na
         (hno1 x₁ le_rfl) (hno2 x₂ le_rfl) hb1' hb2' hskel_mode)
 
 
+private abbrev CoreSpec (freshN symN freshS : Nat) (h : HVal0) (res : HVal0 × Nat × Nat) : Prop :=
+  (symN ≤ res.2.1 ∧ freshS ≤ res.2.2) ∧
+  (∀ u, res.1.hasBinderNumVar u = true → freshN ≤ u ∧ u < freshN + h.numBinders) ∧
+  res.1.wfLam ∧
+  (res.1.distinctLetStr = true ∧ ∀ W, res.1.hasBinderStrVar W = true → freshS ≤ W ∧ W < res.2.2)
+
+private theorem coreSpec_unit {f sN sS : Nat} {h : HVal0} : CoreSpec f sN sS h (.unit, sN, sS) :=
+  ⟨⟨le_rfl, le_rfl⟩, (fun _ hu => by cases hu), trivial, rfl, (fun _ hw => by cases hw)⟩
+
+local macro "cUnit" x:ident t:tacticSeq : tactic => `(tactic| (cases $x:ident <;> first | exact coreSpec_unit | ($t)))
+local macro "cUnitR" x:ident : tactic => `(tactic| (cases $x:ident <;> exact coreSpec_unit))
+
+private theorem adaptH0VarsCore_spec_aux :
+    ∀ (N : Nat) (φ₁ : SOFormula) {φ₂ : SOFormula} (renN renS : Nat → Nat)
+      (freshN symN freshS : Nat) (h : HVal0),
+      φ₁.astDepth + sizeOf h ≤ N →
+      CoreSpec freshN symN freshS h (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h)
+  | 0, _, _, _, _, _, _, _, h, _ => by have := hval0_sizeOf_pos h; omega
+  | N + 1, φ₁, φ₂, renN, renS, freshN, symN, freshS, h, hN => by
+      by_cases hnq : hasNoStrQuant φ₁ = true
+      · rw [adaptH0VarsCore.eq_def]; simp only [hnq, ↓reduceIte]; exact coreSpec_unit
+      · have hnq1 : hasNoStrQuant φ₁ = false := Bool.eq_false_iff.mpr hnq
+        cases h with
+        | unit => unfoldAC hnq1; exact coreSpec_unit
+        | ite c a b =>
+            unfoldAC hnq1; simp only [HVal0.ite.sizeOf_spec] at hN
+            let pc := c.mapVars renN renS symN freshS
+            let ra := adaptH0VarsCore φ₁ φ₂ renN renS freshN pc.2.1 pc.2.2 a
+            have gc := symBool0_mapVars_snd_ge c renN renS symN freshS
+            have hc := symBool0_mapVars_letStr_spec c renN renS symN freshS
+            have ia := adaptH0VarsCore_spec_aux N φ₁ (φ₂ := φ₂) renN renS freshN pc.2.1 pc.2.2 a (by omega)
+            have ib := adaptH0VarsCore_spec_aux N φ₁ (φ₂ := φ₂) renN renS
+              (freshN + a.numBinders) ra.2.1 ra.2.2 b (by omega)
+            exact ⟨⟨Nat.le_trans gc.1 (Nat.le_trans ia.1.1 ib.1.1), Nat.le_trans gc.2 (Nat.le_trans ia.1.2 ib.1.2)⟩,
+              fun u hu => bnum_pair hu (ia.2.1 u) (ib.2.1 u), ⟨ia.2.2.1, ib.2.2.1⟩,
+              ⟨and3_eq_true hc.1 ia.2.2.2.1 ib.2.2.2.1,
+               fun W hW => bstr_join hW (Nat.le_trans gc.2 ia.1.2) ib.1.2
+                 (fun h12 => bstr_join h12 gc.2 ia.1.2 (hc.2 W) (ia.2.2.2.2 W)) (ib.2.2.2.2 W)⟩⟩
+        | letNum x n body =>
+            unfoldAC hnq1; simp only [HVal0.letNum.sizeOf_spec] at hN
+            let pn := n.mapVars renN renS symN freshS
+            have gn := symNum0_mapVars_snd_ge n renN renS symN freshS
+            have hn := symNum0_mapVars_letStr_spec n renN renS symN freshS
+            have ib := adaptH0VarsCore_spec_aux N φ₁ (φ₂ := φ₂) (updateEnv renN x (freshN + body.numBinders))
+              renS freshN pn.2.1 pn.2.2 body (by omega)
+            exact ⟨⟨Nat.le_trans gn.1 ib.1.1, Nat.le_trans gn.2 ib.1.2⟩,
+              fun u hu => by dsimp only [HVal0.hasBinderNumVar] at hu; exact bnum_bind hu (ib.2.1 u),
+              ib.2.2.1, ⟨and2_eq_true hn.1 ib.2.2.2.1, fun W hW => bstr_join hW gn.2 ib.1.2 (hn.2 W) (ib.2.2.2.2 W)⟩⟩
+        | letMin x t cond body =>
+            unfoldAC hnq1; simp only [HVal0.letMin.sizeOf_spec] at hN
+            let ren' := updateEnv renN x (freshN + body.numBinders)
+            let pc := cond.mapVars ren' renS symN freshS
+            have gc := symBool0_mapVars_snd_ge cond ren' renS symN freshS
+            have hc := symBool0_mapVars_letStr_spec cond ren' renS symN freshS
+            have ib := adaptH0VarsCore_spec_aux N φ₁ (φ₂ := φ₂) ren' renS freshN pc.2.1 pc.2.2 body (by omega)
+            exact ⟨⟨Nat.le_trans gc.1 ib.1.1, Nat.le_trans gc.2 ib.1.2⟩,
+              fun u hu => by dsimp only [HVal0.hasBinderNumVar] at hu; exact bnum_bind hu (ib.2.1 u),
+              ib.2.2.1, ⟨and2_eq_true hc.1 ib.2.2.2.1, fun W hW => bstr_join hW gc.2 ib.1.2 (hc.2 W) (ib.2.2.2.2 W)⟩⟩
+        | letStr Z g body =>
+            unfoldAC hnq1; simp only [HVal0.letStr.sizeOf_spec] at hN
+            let pg := g.mapVars renN renS symN freshS; let Z' := pg.2.2
+            let rb := adaptH0VarsCore φ₁ φ₂ renN (updateEnv renS Z Z') freshN pg.2.1 (Z' + 1) body
+            have gg := symStr0_mapVars_snd_ge g renN renS symN freshS
+            have hg := symStr0_mapVars_letStr_spec g renN renS symN freshS
+            have ib := adaptH0VarsCore_spec_aux N φ₁ (φ₂ := φ₂) renN (updateEnv renS Z Z')
+              freshN pg.2.1 (Z' + 1) body (by omega)
+            have hnb := str_fresh_false (f := fun W => rb.1.hasBinderStrVar W) ib.2.2.2.2 (Nat.lt_succ_self _)
+            exact ⟨⟨Nat.le_trans gg.1 ib.1.1, Nat.le_trans (Nat.le_trans gg.2 (Nat.le_succ _)) ib.1.2⟩,
+              ib.2.1, ib.2.2.1, ⟨and3_eq_true (hnb ▸ rfl) hg.1 ib.2.2.2.1,
+               fun W hW => bstr_join hW (Nat.le_trans gg.2 (Nat.le_succ _)) ib.1.2
+                 (fun h1 => by
+                   rcases (Bool.or_eq_true _ _).mp h1 with he | h1
+                   · exact ⟨of_decide_eq_true he ▸ gg.2, of_decide_eq_true he ▸ Nat.lt_succ_self _⟩
+                   · exact ⟨(hg.2 W h1).1, Nat.lt_succ_of_lt (hg.2 W h1).2⟩)
+                 (ib.2.2.2.2 W)⟩⟩
+        | pair ha hb =>
+            unfoldAC hnq1; simp only [HVal0.pair.sizeOf_spec] at hN
+            have pair_ok (a₁ b₁ : SOFormula) {a₂ b₂ : SOFormula} (da : a₁.astDepth + sizeOf ha ≤ N)
+                (db : b₁.astDepth + sizeOf hb ≤ N) :
+                CoreSpec freshN symN freshS (.pair ha hb)
+                  (let ra := adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha
+                   let rb := adaptH0VarsCore b₁ b₂ renN renS (freshN + ha.numBinders) ra.2.1 ra.2.2 hb
+                   (.pair ra.1 rb.1, rb.2.1, rb.2.2)) := by
+              let ra := adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha
+              have i1 := adaptH0VarsCore_spec_aux N a₁ (φ₂ := a₂) renN renS freshN symN freshS ha da
+              have i2 := adaptH0VarsCore_spec_aux N b₁ (φ₂ := b₂) renN renS (freshN + ha.numBinders) ra.2.1 ra.2.2 hb db
+              exact ⟨⟨Nat.le_trans i1.1.1 i2.1.1, Nat.le_trans i1.1.2 i2.1.2⟩,
+                fun u hu => bnum_pair hu (i1.2.1 u) (i2.2.1 u), ⟨i1.2.2.1, i2.2.2.1⟩,
+                ⟨and2_eq_true i1.2.2.2.1 i2.2.2.2.1,
+                 fun W hW => bstr_join hW i1.1.2 i2.1.2 (i1.2.2.2.2 W) (i2.2.2.2.2 W)⟩⟩
+            cases φ₁ with
+            | neg ψ₁ => cUnit φ₂ (
+                exact adaptH0VarsCore_spec_aux N ψ₁ renN renS freshN symN freshS
+                  (.pair ha hb) (by hN_c HVal0.pair.sizeOf_spec hN))
+            | and a₁ b₁ | or a₁ b₁ | imp a₁ b₁ =>
+                cUnit φ₂ (simp only [SOFormula.astDepth] at hN; exact pair_ok a₁ b₁ (by omega) (by omega))
+            | _ => cUnitR φ₂
+        | num n r =>
+            unfoldAC hnq1; simp only [HVal0.num.sizeOf_spec] at hN
+            let pn := n.mapVars renN renS symN freshS
+            have gn := symNum0_mapVars_snd_ge n renN renS symN freshS
+            have hn := symNum0_mapVars_letStr_spec n renN renS symN freshS
+            have num_ok (x₁ : Nat) (ψ₁ : SOFormula) {x₂ : Nat} {ψ₂ : SOFormula} (dψ : ψ₁.astDepth + sizeOf r ≤ N) :
+                CoreSpec freshN symN freshS (.num n r)
+                  (let rr := adaptH0VarsCore (sNum1 x₁ ψ₁ r) (sNum2 x₂ ψ₂ freshN symN) renN renS freshN pn.2.1 pn.2.2 r
+                   (.num pn.1 rr.1, rr.2.1, rr.2.2)) := by
+              have hd : (sNum1 x₁ ψ₁ r).astDepth + sizeOf r ≤ N := by rw [sNum1, astDepth_substNum']; omega
+              have ir := adaptH0VarsCore_spec_aux N (sNum1 x₁ ψ₁ r) (φ₂ := sNum2 x₂ ψ₂ freshN symN)
+                renN renS freshN pn.2.1 pn.2.2 r hd
+              exact ⟨⟨Nat.le_trans gn.1 ir.1.1, Nat.le_trans gn.2 ir.1.2⟩, ir.2.1, ir.2.2.1,
+                ⟨and2_eq_true hn.1 ir.2.2.2.1, fun W hW => bstr_join hW gn.2 ir.1.2 (hn.2 W) (ir.2.2.2.2 W)⟩⟩
+            cases φ₁ with
+            | neg ψ₁ => cUnit φ₂ (
+                exact adaptH0VarsCore_spec_aux N ψ₁ renN renS freshN symN freshS
+                  (.num n r) (by hN_c HVal0.num.sizeOf_spec hN))
+            | bAll x₁ _ ψ₁ | bEx x₁ _ ψ₁ =>
+                cUnit φ₂ (simp only [SOFormula.astDepth] at hN; exact num_ok x₁ ψ₁ (by omega))
+            | _ => cUnitR φ₂
+        | str g r =>
+            unfoldAC hnq1; simp only [HVal0.str.sizeOf_spec] at hN
+            let Z' := freshS; let pg := g.mapVars renN renS symN (Z' + 1)
+            have gg : symN ≤ pg.2.1 ∧ Z' + 1 ≤ pg.2.2 := symStr0_mapVars_snd_ge g renN renS symN (Z' + 1)
+            have hg := symStr0_mapVars_letStr_spec g renN renS symN (Z' + 1)
+            have hng := str_fresh_false (f := fun W => pg.1.hasLetStrBinder W) hg.2 (Nat.lt_succ_self _)
+            have str_ok (X₁ : Nat) (ψ₁ : SOFormula) {X₂ : Nat} {ψ₂ : SOFormula} (dψ : ψ₁.astDepth + sizeOf r ≤ N) :
+                CoreSpec freshN symN freshS (.str g r)
+                  (let renS' : Nat → Nat := fun W => if W = X₁ then X₂ else if renS W = X₂ then Z' else renS W
+                   let rr := adaptH0VarsCore ψ₁ ψ₂ renN renS' freshN pg.2.1 pg.2.2 r
+                   (.letStr Z' (copyStr0 X₂) (.str pg.1 rr.1), rr.2.1, rr.2.2)) := by
+              let renS' : Nat → Nat := fun W => if W = X₁ then X₂ else if renS W = X₂ then Z' else renS W
+              let rr := adaptH0VarsCore ψ₁ ψ₂ renN renS' freshN pg.2.1 pg.2.2 r
+              have ir := adaptH0VarsCore_spec_aux N ψ₁ (φ₂ := ψ₂) renN renS' freshN pg.2.1 pg.2.2 r dψ
+              have hnr := str_fresh_false (f := fun W => rr.1.hasBinderStrVar W) ir.2.2.2.2
+                (Nat.lt_of_lt_of_le (Nat.lt_succ_self _) gg.2)
+              refine ⟨⟨Nat.le_trans gg.1 ir.1.1, Nat.le_trans (Nat.le_succ _) (Nat.le_trans gg.2 ir.1.2)⟩,
+                ir.2.1, ir.2.2.1,
+                ⟨by dsimp only [HVal0.distinctLetStr, HVal0.hasBinderStrVar, copyStr0,
+                      SymStr0.distinctLetStr, SymStr0.hasLetStrBinder]
+                    rw [hng, hnr, hg.1, ir.2.2.2.1]; rfl,
+                 fun W hW => by
+                   simp only [HVal0.hasBinderStrVar, copyStr0, SymStr0.hasLetStrBinder,
+                     Bool.or_eq_true, decide_eq_true_eq, Bool.false_eq_true, false_or, or_false] at hW
+                   rcases hW with rfl | h1 | h2
+                   · exact ⟨le_rfl, Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_trans gg.2 ir.1.2)⟩
+                   · have h1' := hg.2 W h1
+                     exact ⟨Nat.le_trans (Nat.le_succ _) h1'.1, Nat.lt_of_lt_of_le h1'.2 ir.1.2⟩
+                   · have h2' := ir.2.2.2.2 W h2
+                     exact ⟨Nat.le_trans (Nat.le_trans (Nat.le_succ _) gg.2) h2'.1, h2'.2⟩⟩⟩
+            cases φ₁ with
+            | neg ψ₁ => cUnit φ₂ (
+                exact adaptH0VarsCore_spec_aux N ψ₁ renN renS freshN symN freshS
+                  (.str g r) (by hN_c HVal0.str.sizeOf_spec hN))
+            | exStr X₁ _ ψ₁ | allStr X₁ _ ψ₁ =>
+                cUnit φ₂ (simp only [SOFormula.astDepth] at hN; exact str_ok X₁ ψ₁ (by omega))
+            | _ => cUnitR φ₂
+        | lamBAll z body =>
+            unfoldAC hnq1; simp only [HVal0.lamBAll.sizeOf_spec] at hN
+            let z' := freshN + body.numBinders
+            have lam_ok (x₁ : Nat) (ψ₁ : SOFormula) {x₂ : Nat} {ψ₂ : SOFormula}
+                (dψ : ψ₁.astDepth + sizeOf body ≤ N) :
+                CoreSpec freshN symN freshS (.lamBAll z body)
+                  (let rb := adaptH0VarsCore (ψ₁.substNum x₁ (.var z)) (ψ₂.substNum x₂ (.var z'))
+                     (updateEnv renN z z') renS freshN symN freshS body
+                   (.lamBAll z' rb.1, rb.2.1, rb.2.2)) := by
+              have hd : (ψ₁.substNum x₁ (.var z)).astDepth + sizeOf body ≤ N := by rw [astDepth_substNum']; omega
+              have ib := adaptH0VarsCore_spec_aux N (ψ₁.substNum x₁ (.var z))
+                (φ₂ := ψ₂.substNum x₂ (.var z')) (updateEnv renN z z') renS freshN symN freshS body hd
+              exact ⟨ib.1, fun u hu => by dsimp only [HVal0.hasBinderNumVar] at hu; exact bnum_bind hu (ib.2.1 u),
+                ⟨fun u hu => (ib.2.1 u hu).2, ib.2.2.1⟩, ib.2.2.2⟩
+            cases φ₁ with
+            | neg ψ₁ => cUnit φ₂ (
+                exact adaptH0VarsCore_spec_aux N ψ₁ renN renS freshN symN freshS
+                  (.lamBAll z body) (by hN_c HVal0.lamBAll.sizeOf_spec hN))
+            | bAll x₁ _ ψ₁ | bEx x₁ _ ψ₁ =>
+                cUnit φ₂ (simp only [SOFormula.astDepth] at hN; exact lam_ok x₁ ψ₁ (by omega))
+            | _ => cUnitR φ₂
+
 /-- Watermark monotonicity for `adaptH0VarsCore`: output numeric and string watermarks
     never decrease below `symN` and `freshS`. -/
 theorem adaptH0VarsCore_snd_ge :
     ∀ (φ₁ φ₂ : SOFormula) (renN renS : Nat → Nat) (freshN symN freshS : Nat) (h : HVal0),
       symN ≤ (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).2.1 ∧
       freshS ≤ (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).2.2
-  | φ₁, φ₂, renN, renS, freshN, symN, freshS, h => by
-      rw [adaptH0VarsCore.eq_def]
-      split
-      · exact ⟨le_rfl, le_rfl⟩
-      · cases h with
-        | unit => exact ⟨le_rfl, le_rfl⟩
-        | ite c a b =>
-            dsimp only
-            have hc := symBool0_mapVars_snd_ge c renN renS symN freshS
-            have ha := adaptH0VarsCore_snd_ge φ₁ φ₂ renN renS freshN
-              (c.mapVars renN renS symN freshS).2.1 (c.mapVars renN renS symN freshS).2.2 a
-            have hb := adaptH0VarsCore_snd_ge φ₁ φ₂ renN renS (freshN + a.numBinders)
-              (adaptH0VarsCore φ₁ φ₂ renN renS freshN
-                (c.mapVars renN renS symN freshS).2.1 (c.mapVars renN renS symN freshS).2.2 a).2.1
-              (adaptH0VarsCore φ₁ φ₂ renN renS freshN
-                (c.mapVars renN renS symN freshS).2.1 (c.mapVars renN renS symN freshS).2.2 a).2.2 b
-            omega
-        | letNum x n body =>
-            dsimp only
-            have hn := symNum0_mapVars_snd_ge n renN renS symN freshS
-            have hb := adaptH0VarsCore_snd_ge φ₁ φ₂ (updateEnv renN x (freshN + body.numBinders))
-              renS freshN (n.mapVars renN renS symN freshS).2.1 (n.mapVars renN renS symN freshS).2.2 body
-            omega
-        | letMin x t cond body =>
-            dsimp only
-            have hc := symBool0_mapVars_snd_ge cond (updateEnv renN x (freshN + body.numBinders))
-              renS symN freshS
-            have hb := adaptH0VarsCore_snd_ge φ₁ φ₂ (updateEnv renN x (freshN + body.numBinders))
-              renS freshN (cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).2.1
-              (cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).2.2 body
-            omega
-        | letStr Z g body =>
-            dsimp only
-            have hg := symStr0_mapVars_snd_ge g renN renS symN freshS
-            have hb := adaptH0VarsCore_snd_ge φ₁ φ₂ renN
-              (updateEnv renS Z (g.mapVars renN renS symN freshS).2.2) freshN
-              (g.mapVars renN renS symN freshS).2.1 ((g.mapVars renN renS symN freshS).2.2 + 1) body
-            omega
-        | pair ha hb =>
-            cases φ₁ <;> cases φ₂ <;> first | exact ⟨le_rfl, le_rfl⟩ | skip
-            · dsimp only; exact adaptH0VarsCore_snd_ge _ _ renN renS freshN symN freshS (HVal0.pair ha hb)
-            all_goals dsimp only; exact ⟨
-              Nat.le_trans (adaptH0VarsCore_snd_ge _ _ _ _ _ _ _ ha).1 (adaptH0VarsCore_snd_ge _ _ _ _ _ _ _ hb).1,
-              Nat.le_trans (adaptH0VarsCore_snd_ge _ _ _ _ _ _ _ ha).2 (adaptH0VarsCore_snd_ge _ _ _ _ _ _ _ hb).2⟩
-        | num n r =>
-            cases φ₁ <;> cases φ₂ <;> first | exact ⟨le_rfl, le_rfl⟩ | skip
-            · dsimp only; exact adaptH0VarsCore_snd_ge _ _ renN renS freshN symN freshS (HVal0.num n r)
-            all_goals dsimp only; exact ⟨
-              Nat.le_trans (symNum0_mapVars_snd_ge n renN renS symN freshS).1
-                (adaptH0VarsCore_snd_ge _ _ _ _ _ _ _ r).1,
-              Nat.le_trans (symNum0_mapVars_snd_ge n renN renS symN freshS).2
-                (adaptH0VarsCore_snd_ge _ _ _ _ _ _ _ r).2⟩
-        | str g r =>
-            cases φ₁ <;> cases φ₂ <;> first | exact ⟨le_rfl, le_rfl⟩ | skip
-            · dsimp only; exact adaptH0VarsCore_snd_ge _ _ renN renS freshN symN freshS (HVal0.str g r)
-            all_goals dsimp only; exact ⟨
-              Nat.le_trans (symStr0_mapVars_snd_ge g renN renS symN (freshS + 1)).1
-                (adaptH0VarsCore_snd_ge _ _ _ _ _ _ _ r).1,
-              Nat.le_trans (Nat.le_succ _) (Nat.le_trans (symStr0_mapVars_snd_ge g renN renS symN (freshS + 1)).2
-                (adaptH0VarsCore_snd_ge _ _ _ _ _ _ _ r).2)⟩
-        | lamBAll z body =>
-            cases φ₁ <;> cases φ₂ <;> first | exact ⟨le_rfl, le_rfl⟩ | skip
-            · dsimp only; exact adaptH0VarsCore_snd_ge _ _ renN renS freshN symN freshS (HVal0.lamBAll z body)
-            all_goals (
-              dsimp only
-              exact adaptH0VarsCore_snd_ge _ _ (updateEnv renN z (freshN + body.numBinders))
-                renS freshN symN freshS body)
-termination_by φ₁ _ _ _ _ _ _ h => (φ₁.astDepth, sizeOf h)
-decreasing_by
-  all_goals first
-    | (apply Prod.Lex.right; decreasing_tactic)
-    | (apply Prod.Lex.left; simp_all [SOFormula.astDepth, astDepth_substNum']; try omega)
+  | φ₁, _, renN, renS, freshN, symN, freshS, h =>
+      (adaptH0VarsCore_spec_aux (φ₁.astDepth + sizeOf h) φ₁ renN renS freshN symN freshS h le_rfl).1
+
+/-- All `HVal0` numeric binders emitted by `adaptH0VarsCore` lie in `[freshN, freshN + h.numBinders)`. -/
+theorem adaptH0VarsCore_binderNum_range :
+    ∀ (φ₁ φ₂ : SOFormula) (renN renS : Nat → Nat) (freshN symN freshS : Nat) (h : HVal0),
+      ∀ u, (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.hasBinderNumVar u = true →
+      freshN ≤ u ∧ u < freshN + h.numBinders
+  | φ₁, _, renN, renS, freshN, symN, freshS, h, u, hu =>
+      (adaptH0VarsCore_spec_aux (φ₁.astDepth + sizeOf h) φ₁ renN renS freshN symN freshS h le_rfl).2.1 u hu
+
+/-- Every `adaptH0VarsCore` output satisfies `HVal0.wfLam`. -/
+theorem adaptH0VarsCore_wfLam :
+    ∀ (φ₁ φ₂ : SOFormula) (renN renS : Nat → Nat) (freshN symN freshS : Nat) (h : HVal0),
+      (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.wfLam
+  | φ₁, _, renN, renS, freshN, symN, freshS, h =>
+      (adaptH0VarsCore_spec_aux (φ₁.astDepth + sizeOf h) φ₁ renN renS freshN symN freshS h le_rfl).2.2.1
+
+/-- All `letStr` binders emitted by `adaptH0VarsCore` lie in `[freshS, res.2.2)` and
+    `adaptH0VarsCore` preserves `distinctLetStr = true`. -/
+theorem adaptH0VarsCore_binderStr_spec :
+    ∀ (φ₁ φ₂ : SOFormula) (renN renS : Nat → Nat) (freshN symN freshS : Nat) (h : HVal0),
+      (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.distinctLetStr = true ∧
+      ∀ W, (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.hasBinderStrVar W = true →
+        freshS ≤ W ∧ W < (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).2.2
+  | φ₁, _, renN, renS, freshN, symN, freshS, h =>
+      (adaptH0VarsCore_spec_aux (φ₁.astDepth + sizeOf h) φ₁ renN renS freshN symN freshS h le_rfl).2.2.2
 
 private theorem mono_add_left (f a b : Nat) :
     (if a = 0 then 0 else f + a) ≤ (if a + b = 0 then 0 else f + (a + b)) := by
@@ -1251,23 +1365,12 @@ def HVal0.binderBound : HVal0 → Nat
 /-- Every `hasBinderNumVar` variable of `h` lies strictly below `h.binderBound`. -/
 theorem hVal0_hasBinderNumVar_lt_binderBound {u : Nat} :
     ∀ {h : HVal0}, h.hasBinderNumVar u = true → u < h.binderBound
-  | .pair a b, h => by
-      simp only [HVal0.hasBinderNumVar, Bool.or_eq_true] at h
-      rcases h with ha | hb
-      · exact Nat.lt_of_lt_of_le (hVal0_hasBinderNumVar_lt_binderBound ha) (Nat.le_max_left _ _)
-      · exact Nat.lt_of_lt_of_le (hVal0_hasBinderNumVar_lt_binderBound hb) (Nat.le_max_right _ _)
-  | .ite _ a b, h => by
-      simp only [HVal0.hasBinderNumVar, Bool.or_eq_true] at h
-      rcases h with ha | hb
-      · exact Nat.lt_of_lt_of_le (hVal0_hasBinderNumVar_lt_binderBound ha) (Nat.le_max_left _ _)
-      · exact Nat.lt_of_lt_of_le (hVal0_hasBinderNumVar_lt_binderBound hb) (Nat.le_max_right _ _)
+  | .pair _ _, h | .ite _ _ _, h =>
+      or2_max h hVal0_hasBinderNumVar_lt_binderBound hVal0_hasBinderNumVar_lt_binderBound
   | .num _ r, h | .str _ r, h => hVal0_hasBinderNumVar_lt_binderBound (h := r) h
-  | .letNum x _ body, h | .letMin x _ _ body, h | .lamBAll x body, h => by
-      simp only [HVal0.hasBinderNumVar, Bool.or_eq_true, decide_eq_true_eq] at h
-      dsimp only [HVal0.binderBound]
-      rcases h with rfl | hb
-      · exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_max_left _ _)
-      · exact Nat.lt_of_lt_of_le (hVal0_hasBinderNumVar_lt_binderBound hb) (Nat.le_max_right _ _)
+  | .letNum _ _ _, h | .letMin _ _ _ _, h | .lamBAll _ _, h =>
+      or2_max h (fun he => Nat.succ_le_succ (Nat.le_of_eq (of_decide_eq_true he).symm))
+        hVal0_hasBinderNumVar_lt_binderBound
   | .letStr _ _ body, h => hVal0_hasBinderNumVar_lt_binderBound (h := body) h
 
 /-- Conversely, if every binder of `h` lies in `[freshN, bound)` (`u < bound`), `h.binderBound ≤ bound`. -/
@@ -1287,151 +1390,251 @@ theorem hVal0_binderBound_le {bound : Nat} :
   | .letStr _ _ body, h =>
       hVal0_binderBound_le (h := body) fun u hu => h u (by simpa [HVal0.hasBinderNumVar] using hu)
 
-/-- All `HVal0` numeric binders emitted by `adaptH0VarsCore` lie in `[freshN, freshN + h.numBinders)`. -/
-theorem adaptH0VarsCore_binderNum_range :
-    ∀ (φ₁ φ₂ : SOFormula) (renN renS : Nat → Nat) (freshN symN freshS : Nat) (h : HVal0),
-      ∀ u, (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.hasBinderNumVar u = true →
-      freshN ≤ u ∧ u < freshN + h.numBinders
-  | φ₁, φ₂, renN, renS, freshN, symN, freshS, h => by
-      intro u hu
-      rw [adaptH0VarsCore.eq_def] at hu
-      split at hu
-      · cases hu
-      · cases h with
-        | unit => cases hu
-        | ite c a b =>
-            simp only [HVal0.hasBinderNumVar, Bool.or_eq_true] at hu
-            dsimp only [HVal0.numBinders]
-            rcases hu with ha | hb
-            · have := adaptH0VarsCore_binderNum_range φ₁ φ₂ renN renS freshN
-                (c.mapVars renN renS symN freshS).2.1 (c.mapVars renN renS symN freshS).2.2 a u ha
-              omega
-            · have := adaptH0VarsCore_binderNum_range φ₁ φ₂ renN renS (freshN + a.numBinders) _ _ b u hb
-              omega
-        | letNum x n body =>
-            simp only [HVal0.hasBinderNumVar, Bool.or_eq_true, decide_eq_true_eq] at hu
-            dsimp only [HVal0.numBinders]
-            rcases hu with rfl | hb
-            · omega
-            · have := adaptH0VarsCore_binderNum_range φ₁ φ₂
-                (updateEnv renN x (freshN + body.numBinders)) renS freshN
-                (n.mapVars renN renS symN freshS).2.1 (n.mapVars renN renS symN freshS).2.2 body u hb
-              omega
-        | letMin x t cond body =>
-            simp only [HVal0.hasBinderNumVar, Bool.or_eq_true, decide_eq_true_eq] at hu
-            dsimp only [HVal0.numBinders]
-            rcases hu with rfl | hb
-            · omega
-            · have := adaptH0VarsCore_binderNum_range φ₁ φ₂
-                (updateEnv renN x (freshN + body.numBinders)) renS freshN
-                (cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).2.1
-                (cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).2.2
-                body u hb
-              omega
-        | letStr Z g body =>
-            dsimp only [HVal0.numBinders]
-            exact adaptH0VarsCore_binderNum_range φ₁ φ₂ renN
-              (updateEnv renS Z (g.mapVars renN renS symN freshS).2.2) freshN
-              (g.mapVars renN renS symN freshS).2.1 ((g.mapVars renN renS symN freshS).2.2 + 1)
-              body u hu
-        | pair ha hb =>
-            cases φ₁ <;> cases φ₂ <;> first | (cases hu) | skip
-            · exact adaptH0VarsCore_binderNum_range _ _ renN renS freshN symN freshS
-                (HVal0.pair ha hb) u hu
-            all_goals
-              simp only [HVal0.hasBinderNumVar, Bool.or_eq_true] at hu
-              dsimp only [HVal0.numBinders]
-              rcases hu with h1 | h2
-              · have := adaptH0VarsCore_binderNum_range _ _ renN renS freshN symN freshS ha u h1
-                omega
-              · have := adaptH0VarsCore_binderNum_range _ _ renN renS (freshN + ha.numBinders) _ _ hb u h2
-                omega
-        | num n r =>
-            cases φ₁ <;> cases φ₂ <;> first | (cases hu) | skip
-            · exact adaptH0VarsCore_binderNum_range _ _ renN renS freshN symN freshS
-                (HVal0.num n r) u hu
-            all_goals
-              exact adaptH0VarsCore_binderNum_range _ _ renN renS freshN
-                (n.mapVars renN renS symN freshS).2.1 (n.mapVars renN renS symN freshS).2.2 r u hu
-        | str g r =>
-            cases φ₁ <;> cases φ₂ <;> first | (cases hu) | skip
-            · exact adaptH0VarsCore_binderNum_range _ _ renN renS freshN symN freshS
-                (HVal0.str g r) u hu
-            all_goals
-              exact adaptH0VarsCore_binderNum_range _ _ renN _ freshN _ _ r u hu
-        | lamBAll z body =>
-            cases φ₁ <;> cases φ₂ <;> first | (cases hu) | skip
-            · exact adaptH0VarsCore_binderNum_range _ _ renN renS freshN symN freshS
-                (HVal0.lamBAll z body) u hu
-            all_goals
-              simp only [HVal0.hasBinderNumVar, Bool.or_eq_true, decide_eq_true_eq] at hu
-              dsimp only [HVal0.numBinders]
-              rcases hu with rfl | hb
-              · omega
-              · have := adaptH0VarsCore_binderNum_range _ _
-                  (updateEnv renN z (freshN + body.numBinders)) renS freshN symN freshS body u hb
-                omega
-termination_by φ₁ _ _ _ _ _ _ h => (φ₁.astDepth, sizeOf h)
-decreasing_by
-  all_goals first
-    | (apply Prod.Lex.right; decreasing_tactic)
-    | (apply Prod.Lex.left; simp_all [SOFormula.astDepth, astDepth_substNum']; try omega)
+private def negArm {α : Type} (d : α) (f : SOFormula → α) : SOFormula → α
+  | .neg ψ => f ψ
+  | _ => d
 
-/-- Every `adaptH0VarsCore` output satisfies `HVal0.wfLam`. -/
-theorem adaptH0VarsCore_wfLam :
-    ∀ (φ₁ φ₂ : SOFormula) (renN renS : Nat → Nat) (freshN symN freshS : Nat) (h : HVal0),
-      (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.wfLam
-  | φ₁, φ₂, renN, renS, freshN, symN, freshS, h => by
-      rw [adaptH0VarsCore.eq_def]
-      split
-      · trivial
-      · cases h with
-        | unit => trivial
+private def binArm (k : Nat) {α : Type} (d : α) (f : SOFormula → SOFormula → α) : SOFormula → α
+  | .and a b => if k = 0 then f a b else d
+  | .or a b => if k = 1 then f a b else d
+  | .imp a b => if k = 2 then f a b else d
+  | _ => d
+
+private def bqArm (b : Bool) {α : Type} (d : α) (f : Nat → NumTerm → SOFormula → α) : SOFormula → α
+  | .bAll x t ψ => cond b (f x t ψ) d
+  | .bEx x t ψ => cond b d (f x t ψ)
+  | _ => d
+
+private def sqArm (b : Bool) {α : Type} (d : α) (f : Nat → NumTerm → SOFormula → α) : SOFormula → α
+  | .exStr X t ψ => cond b (f X t ψ) d
+  | .allStr X t ψ => cond b d (f X t ψ)
+  | _ => d
+
+local macro "acCase" h:ident : term => `(fun φ => by unfoldAC $h:ident; cases φ <;> rfl)
+
+private theorem congr_neg_step {ψ₁ φ₂ φ₂' : SOFormula} {renN renS : Nat → Nat}
+    {freshN symN freshS B : Nat} {h : HVal0} (hs : SameNumShape B φ₂ φ₂')
+    (heq : ∀ φ, adaptH0VarsCore (.neg ψ₁) φ renN renS freshN symN freshS h =
+      negArm (.unit, symN, freshS) (fun ψ₂ => adaptH0VarsCore ψ₁ ψ₂ renN renS freshN symN freshS h) φ)
+    (hbnd : BndLt (.neg ψ₁) φ₂ renN renS freshN symN freshS h B)
+    (ih : ∀ ψ₂ ψ₂', SameNumShape B ψ₂ ψ₂' → BndLt ψ₁ ψ₂ renN renS freshN symN freshS h B →
+      adaptH0VarsCore ψ₁ ψ₂ renN renS freshN symN freshS h =
+        adaptH0VarsCore ψ₁ ψ₂' renN renS freshN symN freshS h) :
+    adaptH0VarsCore (.neg ψ₁) φ₂ renN renS freshN symN freshS h =
+      adaptH0VarsCore (.neg ψ₁) φ₂' renN renS freshN symN freshS h := by
+  dsimp only [BndLt] at hbnd; rw [heq] at hbnd; rw [heq, heq]
+  cases φ₂ <;> cases φ₂' <;> first | exact False.elim hs | rfl |
+    (dsimp only [negArm] at hbnd; exact ih _ _ hs hbnd)
+
+private theorem congr_bin_step {B freshN symN freshS : Nat} {φ₁' φ₂ φ₂' : SOFormula}
+    {renN renS : Nat → Nat} {h : HVal0} (k : Nat) (f : SOFormula → SOFormula → HVal0 × Nat × Nat)
+    (hs : SameNumShape B φ₂ φ₂')
+    (heq : ∀ φ, adaptH0VarsCore φ₁' φ renN renS freshN symN freshS h = binArm k (.unit, symN, freshS) f φ)
+    (hbnd : BndLt φ₁' φ₂ renN renS freshN symN freshS h B)
+    (hf : ∀ a₂ b₂ a₂' b₂', (∀ u, (f a₂ b₂).1.hasBinderNumVar u = true → u < B) →
+      SameNumShape B a₂ a₂' → SameNumShape B b₂ b₂' → f a₂ b₂ = f a₂' b₂') :
+    adaptH0VarsCore φ₁' φ₂ renN renS freshN symN freshS h =
+      adaptH0VarsCore φ₁' φ₂' renN renS freshN symN freshS h := by
+  dsimp only [BndLt] at hbnd; rw [heq] at hbnd; rw [heq, heq]
+  cases φ₂ <;> cases φ₂' <;> first | exact False.elim hs | rfl |
+    (simp only [binArm] at hbnd ⊢; split
+     · rename_i hk; simp only [hk, ↓reduceIte] at hbnd; exact hf _ _ _ _ hbnd hs.1 hs.2
+     · rfl)
+
+private theorem congr_bq_step {B freshN symN freshS : Nat} {φ₁' φ₂ φ₂' : SOFormula}
+    {renN renS : Nat → Nat} {h : HVal0} (b : Bool) (f : Nat → NumTerm → SOFormula → HVal0 × Nat × Nat)
+    (hs : SameNumShape B φ₂ φ₂')
+    (heq : ∀ φ, adaptH0VarsCore φ₁' φ renN renS freshN symN freshS h = bqArm b (.unit, symN, freshS) f φ)
+    (hbnd : BndLt φ₁' φ₂ renN renS freshN symN freshS h B)
+    (hf : ∀ x₂ t₂ ψ₂ x₂' t₂' ψ₂', (∀ u, (f x₂ t₂ ψ₂).1.hasBinderNumVar u = true → u < B) →
+      SameNumShape B (.bAll x₂ t₂ ψ₂) (.bAll x₂' t₂' ψ₂') → f x₂ t₂ ψ₂ = f x₂' t₂' ψ₂') :
+    adaptH0VarsCore φ₁' φ₂ renN renS freshN symN freshS h =
+      adaptH0VarsCore φ₁' φ₂' renN renS freshN symN freshS h := by
+  dsimp only [BndLt] at hbnd; rw [heq] at hbnd; rw [heq, heq]
+  cases b <;> cases φ₂ <;> cases φ₂' <;> first | exact False.elim hs | rfl |
+    (simp only [bqArm, cond] at hbnd; exact hf _ _ _ _ _ _ hbnd hs)
+
+private theorem congr_sq_step {B freshN symN freshS : Nat} {φ₁' φ₂ φ₂' : SOFormula}
+    {renN renS : Nat → Nat} {h : HVal0} (b : Bool) (f : Nat → NumTerm → SOFormula → HVal0 × Nat × Nat)
+    (hs : SameNumShape B φ₂ φ₂')
+    (heq : ∀ φ, adaptH0VarsCore φ₁' φ renN renS freshN symN freshS h = sqArm b (.unit, symN, freshS) f φ)
+    (hbnd : BndLt φ₁' φ₂ renN renS freshN symN freshS h B)
+    (hf : ∀ X₂ t₂ ψ₂ X₂' t₂' ψ₂', (∀ u, (f X₂ t₂ ψ₂).1.hasBinderNumVar u = true → u < B) →
+      X₂ = X₂' → SameNumShape B ψ₂ ψ₂' → f X₂ t₂ ψ₂ = f X₂' t₂' ψ₂') :
+    adaptH0VarsCore φ₁' φ₂ renN renS freshN symN freshS h =
+      adaptH0VarsCore φ₁' φ₂' renN renS freshN symN freshS h := by
+  dsimp only [BndLt] at hbnd; rw [heq] at hbnd; rw [heq, heq]
+  cases b <;> cases φ₂ <;> cases φ₂' <;> first | exact False.elim hs | rfl |
+    (simp only [sqArm, cond] at hbnd; exact hf _ _ _ _ _ _ hbnd hs.1 hs.2.2)
+
+local macro "congrNeg" rec:ident N:ident ψ₁:ident renN:ident renS:ident freshN:ident symN:ident freshS:ident
+    hs:ident hnq1:ident hbnd:ident hN:ident hsym:ident hBsym:ident c:ident h:term : tactic =>
+  `(tactic| exact congr_neg_step $hs:ident (acCase $hnq1:ident) $hbnd:ident
+    (fun _ _ hψ hlt => $rec:ident $N:ident $ψ₁:ident $renN:ident $renS:ident
+      $freshN:ident $symN:ident $freshS:ident $h (by hN_c $c:ident $hN:ident) $hsym:ident $hBsym:ident hlt hψ))
+
+private theorem adaptH0VarsCore_congr_shape_right_aux :
+    ∀ (N : Nat) (φ₁ : SOFormula) {φ₂ φ₂' : SOFormula} (renN renS : Nat → Nat)
+      (freshN symN freshS : Nat) (h : HVal0) {B : Nat},
+      φ₁.astDepth + sizeOf h ≤ N → freshN + h.numBinders ≤ symN → B ≤ symN →
+      BndLt φ₁ φ₂ renN renS freshN symN freshS h B →
+      SameNumShape B φ₂ φ₂' →
+      adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h =
+        adaptH0VarsCore φ₁ φ₂' renN renS freshN symN freshS h
+  | 0, _, _, _, _, _, _, _, _, h, _, hN, _, _, _, _ => by have := hval0_sizeOf_pos h; omega
+  | N + 1, φ₁, φ₂, φ₂', renN, renS, freshN, symN, freshS, h, B, hN, hsym, hBsym, hbnd, hs => by
+      by_cases hnq : hasNoStrQuant φ₁ = true
+      · rw [adaptH0VarsCore.eq_def, adaptH0VarsCore.eq_def]; simp only [hnq, ↓reduceIte]
+      · have hnq1 : hasNoStrQuant φ₁ = false := Bool.eq_false_iff.mpr hnq
+        cases h with
+        | unit => unfoldAC2 hnq1
         | ite c a b =>
-            exact ⟨adaptH0VarsCore_wfLam φ₁ φ₂ renN renS freshN
-                (c.mapVars renN renS symN freshS).2.1 (c.mapVars renN renS symN freshS).2.2 a,
-              adaptH0VarsCore_wfLam φ₁ φ₂ renN renS (freshN + a.numBinders) _ _ b⟩
+            have hlt := hbnd; prepCR hnq1 hlt hsym hN HVal0.ite.sizeOf_spec
+            let pc := c.mapVars renN renS symN freshS
+            have hc : symN ≤ pc.2.1 := (symBool0_mapVars_snd_ge c renN renS symN freshS).1
+            have ha := adaptH0VarsCore_congr_shape_right_aux N φ₁ renN renS freshN pc.2.1 pc.2.2 a
+              (by omega) (by omega) (by omega) (fun u hu => hlt u (Or.inl hu)) hs
+            let ra := adaptH0VarsCore φ₁ φ₂ renN renS freshN pc.2.1 pc.2.2 a
+            have hga : pc.2.1 ≤ ra.2.1 := (adaptH0VarsCore_snd_ge φ₁ φ₂ renN renS freshN pc.2.1 pc.2.2 a).1
+            have hb := adaptH0VarsCore_congr_shape_right_aux N φ₁ renN renS (freshN + a.numBinders)
+              ra.2.1 ra.2.2 b (by omega) (by omega) (by omega) (fun u hu => hlt u (Or.inr hu)) hs
+            dsimp only [ra] at hb; rw [ha] at hb ⊢; rw [hb]
         | letNum x n body =>
-            exact adaptH0VarsCore_wfLam φ₁ φ₂ (updateEnv renN x (freshN + body.numBinders)) renS
-              freshN (n.mapVars renN renS symN freshS).2.1 (n.mapVars renN renS symN freshS).2.2 body
+            have hlt := hbnd; prepCR hnq1 hlt hsym hN HVal0.letNum.sizeOf_spec
+            let pn := n.mapVars renN renS symN freshS
+            have hn : symN ≤ pn.2.1 := (symNum0_mapVars_snd_ge n renN renS symN freshS).1
+            rw [adaptH0VarsCore_congr_shape_right_aux N φ₁ (updateEnv renN x (freshN + body.numBinders))
+              renS freshN pn.2.1 pn.2.2 body (by omega) (by omega) (by omega) (fun u hu => hlt u (Or.inr hu)) hs]
         | letMin x t cond body =>
-            exact adaptH0VarsCore_wfLam φ₁ φ₂ (updateEnv renN x (freshN + body.numBinders)) renS
-              freshN (cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).2.1
-              (cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).2.2 body
+            have hlt := hbnd; prepCR hnq1 hlt hsym hN HVal0.letMin.sizeOf_spec
+            let ren' := updateEnv renN x (freshN + body.numBinders)
+            let pc := cond.mapVars ren' renS symN freshS
+            have hc : symN ≤ pc.2.1 := (symBool0_mapVars_snd_ge cond ren' renS symN freshS).1
+            rw [adaptH0VarsCore_congr_shape_right_aux N φ₁ ren' renS freshN pc.2.1 pc.2.2 body
+              (by omega) (by omega) (by omega) (fun u hu => hlt u (Or.inr hu)) hs]
         | letStr Z g body =>
-            exact adaptH0VarsCore_wfLam φ₁ φ₂ renN
-              (updateEnv renS Z (g.mapVars renN renS symN freshS).2.2) freshN
-              (g.mapVars renN renS symN freshS).2.1 ((g.mapVars renN renS symN freshS).2.2 + 1) body
+            have hlt := hbnd; unfoldACAt hnq1 hlt; dsimp only [HVal0.hasBinderNumVar] at hlt
+            dsimp only [HVal0.numBinders] at hsym; simp only [HVal0.letStr.sizeOf_spec] at hN; unfoldAC2 hnq1
+            let pg := g.mapVars renN renS symN freshS
+            have hg : symN ≤ pg.2.1 := (symStr0_mapVars_snd_ge g renN renS symN freshS).1
+            rw [adaptH0VarsCore_congr_shape_right_aux N φ₁ renN (updateEnv renS Z pg.2.2) freshN
+              pg.2.1 (pg.2.2 + 1) body (by omega) (by omega) (by omega) hlt hs]
         | pair ha hb =>
-            cases φ₁ <;> cases φ₂ <;> first | trivial | skip
-            · exact adaptH0VarsCore_wfLam _ _ renN renS freshN symN freshS (HVal0.pair ha hb)
-            all_goals
-              exact ⟨adaptH0VarsCore_wfLam _ _ renN renS freshN symN freshS ha,
-                adaptH0VarsCore_wfLam _ _ renN renS (freshN + ha.numBinders) _ _ hb⟩
+            dsimp only [HVal0.numBinders] at hsym; simp only [HVal0.pair.sizeOf_spec] at hN
+            let pairBody (a₁ b₁ a₂ b₂ : SOFormula) :=
+              let ra := adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha
+              let rb := adaptH0VarsCore b₁ b₂ renN renS (freshN + ha.numBinders) ra.2.1 ra.2.2 hb
+              (HVal0.pair ra.1 rb.1, rb.2.1, rb.2.2)
+            cases φ₁ with
+            | neg ψ₁ => congrNeg adaptH0VarsCore_congr_shape_right_aux N ψ₁ renN renS freshN symN freshS
+                hs hnq1 hbnd hN hsym hBsym HVal0.pair.sizeOf_spec (.pair ha hb)
+            | and a₁ b₁ | or a₁ b₁ | imp a₁ b₁ =>
+                simp only [SOFormula.astDepth] at hN
+                have step (k : Nat) (φ₁' : SOFormula)
+                    (heq : ∀ φ, adaptH0VarsCore φ₁' φ renN renS freshN symN freshS (.pair ha hb) =
+                      binArm k (.unit, symN, freshS) (pairBody a₁ b₁) φ)
+                    (hlt' : BndLt φ₁' φ₂ renN renS freshN symN freshS (.pair ha hb) B) :=
+                  congr_bin_step k _ hs heq hlt' fun a₂ b₂ a₂' b₂' hbu ha2 hb2 => by
+                    dsimp only [pairBody, HVal0.hasBinderNumVar] at hbu ⊢; borOr hbu
+                    let ra := adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha
+                    have iha := adaptH0VarsCore_congr_shape_right_aux N a₁ renN renS freshN symN freshS
+                      ha (by omega) (by omega) hBsym (fun u hu => hbu u (Or.inl hu)) ha2
+                    have hga : symN ≤ ra.2.1 := (adaptH0VarsCore_snd_ge a₁ a₂ renN renS freshN symN freshS ha).1
+                    have ihb := adaptH0VarsCore_congr_shape_right_aux N b₁ renN renS
+                      (freshN + ha.numBinders) ra.2.1 ra.2.2 hb (by omega) (by omega) (by omega)
+                      (fun u hu => hbu u (Or.inr hu)) hb2
+                    dsimp only [ra] at ihb; rw [iha] at ihb ⊢; rw [ihb]
+                first
+                | exact step 0 (.and a₁ b₁) (acCase hnq1) hbnd
+                | exact step 1 (.or a₁ b₁) (acCase hnq1) hbnd
+                | exact step 2 (.imp a₁ b₁) (acCase hnq1) hbnd
+            | _ => unfoldAC2 hnq1
         | num n r =>
-            cases φ₁ <;> cases φ₂ <;> first | trivial | skip
-            · exact adaptH0VarsCore_wfLam _ _ renN renS freshN symN freshS (HVal0.num n r)
-            all_goals
-              exact adaptH0VarsCore_wfLam _ _ renN renS freshN
-                (n.mapVars renN renS symN freshS).2.1 (n.mapVars renN renS symN freshS).2.2 r
+            dsimp only [HVal0.numBinders] at hsym; simp only [HVal0.num.sizeOf_spec] at hN
+            have hn := (symNum0_mapVars_snd_ge n renN renS symN freshS).1
+            let numBody (x₁ : Nat) (ψ₁ : SOFormula) (x₂ : Nat) (_ : NumTerm) (ψ₂ : SOFormula) :=
+              let pn := n.mapVars renN renS symN freshS
+              let rr := adaptH0VarsCore (sNum1 x₁ ψ₁ r) (sNum2 x₂ ψ₂ freshN symN) renN renS freshN pn.2.1 pn.2.2 r
+              (HVal0.num pn.1 rr.1, rr.2.1, rr.2.2)
+            cases φ₁ with
+            | neg ψ₁ => congrNeg adaptH0VarsCore_congr_shape_right_aux N ψ₁ renN renS freshN symN freshS
+                hs hnq1 hbnd hN hsym hBsym HVal0.num.sizeOf_spec (.num n r)
+            | bAll x₁ t₁ ψ₁ | bEx x₁ t₁ ψ₁ =>
+                simp only [SOFormula.astDepth] at hN
+                have step (b : Bool) (φ₁' : SOFormula)
+                    (heq : ∀ φ, adaptH0VarsCore φ₁' φ renN renS freshN symN freshS (.num n r) =
+                      bqArm b (.unit, symN, freshS) (numBody x₁ ψ₁) φ)
+                    (hlt' : BndLt φ₁' φ₂ renN renS freshN symN freshS (.num n r) B) :=
+                  congr_bq_step b _ hs heq hlt' fun x₂ _ ψ₂ x₂' _ ψ₂' hbu hsb => by
+                    dsimp only [numBody, HVal0.hasBinderNumVar] at hbu ⊢
+                    have hd : (sNum1 x₁ ψ₁ r).astDepth + sizeOf r ≤ N := by rw [sNum1, astDepth_substNum']; omega
+                    rw [adaptH0VarsCore_congr_shape_right_aux N (sNum1 x₁ ψ₁ r)
+                      (φ₂ := sNum2 x₂ ψ₂ freshN symN) (φ₂' := sNum2 x₂' ψ₂' freshN symN)
+                      renN renS freshN _ _ r hd (by omega) (by omega) hbu
+                      (sameNumShape_bQuant_substNum_var true le_rfl hsb (by omega) (by omega)
+                        (Or.inr ⟨by omega, by omega⟩))]
+                first
+                | exact step true (.bAll x₁ t₁ ψ₁) (acCase hnq1) hbnd
+                | exact step false (.bEx x₁ t₁ ψ₁) (acCase hnq1) hbnd
+            | _ => unfoldAC2 hnq1
         | str g r =>
-            cases φ₁ <;> cases φ₂ <;> first | trivial | skip
-            · exact adaptH0VarsCore_wfLam _ _ renN renS freshN symN freshS (HVal0.str g r)
-            all_goals
-              exact adaptH0VarsCore_wfLam _ _ renN _ freshN _ _ r
+            dsimp only [HVal0.numBinders] at hsym; simp only [HVal0.str.sizeOf_spec] at hN
+            have hg := (symStr0_mapVars_snd_ge g renN renS symN (freshS + 1)).1
+            let strBody (X₁ : Nat) (ψ₁ : SOFormula) (X₂ : Nat) (_ : NumTerm) (ψ₂ : SOFormula) :=
+              let Z' := freshS; let pg := g.mapVars renN renS symN (Z' + 1)
+              let renS' : Nat → Nat := fun W => if W = X₁ then X₂ else if renS W = X₂ then Z' else renS W
+              let rr := adaptH0VarsCore ψ₁ ψ₂ renN renS' freshN pg.2.1 pg.2.2 r
+              (HVal0.letStr Z' (copyStr0 X₂) (.str pg.1 rr.1), rr.2.1, rr.2.2)
+            cases φ₁ with
+            | neg ψ₁ => congrNeg adaptH0VarsCore_congr_shape_right_aux N ψ₁ renN renS freshN symN freshS
+                hs hnq1 hbnd hN hsym hBsym HVal0.str.sizeOf_spec (.str g r)
+            | exStr X₁ t₁ ψ₁ | allStr X₁ t₁ ψ₁ =>
+                simp only [SOFormula.astDepth] at hN
+                have step (b : Bool) (φ₁' : SOFormula)
+                    (heq : ∀ φ, adaptH0VarsCore φ₁' φ renN renS freshN symN freshS (.str g r) =
+                      sqArm b (.unit, symN, freshS) (strBody X₁ ψ₁) φ)
+                    (hlt' : BndLt φ₁' φ₂ renN renS freshN symN freshS (.str g r) B) :=
+                  congr_sq_step b _ hs heq hlt' fun X₂ _ ψ₂ X₂' _ ψ₂' hbu hX hψ => by
+                    subst hX; dsimp only [strBody, HVal0.hasBinderNumVar] at hbu ⊢
+                    rw [adaptH0VarsCore_congr_shape_right_aux N ψ₁ renN _ freshN _ _ r
+                      (by omega) (by omega) (by omega) hbu hψ]
+                first
+                | exact step true (.exStr X₁ t₁ ψ₁) (acCase hnq1) hbnd
+                | exact step false (.allStr X₁ t₁ ψ₁) (acCase hnq1) hbnd
+            | _ => unfoldAC2 hnq1
         | lamBAll z body =>
-            cases φ₁ <;> cases φ₂ <;> first | trivial | skip
-            · exact adaptH0VarsCore_wfLam _ _ renN renS freshN symN freshS (HVal0.lamBAll z body)
-            all_goals
-              refine ⟨fun u hu => (adaptH0VarsCore_binderNum_range _ _
-                (updateEnv renN z (freshN + body.numBinders)) renS freshN symN freshS body u hu).2, ?_⟩
-              exact adaptH0VarsCore_wfLam _ _ (updateEnv renN z (freshN + body.numBinders))
-                renS freshN symN freshS body
-termination_by φ₁ _ _ _ _ _ _ h => (φ₁.astDepth, sizeOf h)
-decreasing_by
-  all_goals first
-    | (apply Prod.Lex.right; decreasing_tactic)
-    | (apply Prod.Lex.left; simp_all [SOFormula.astDepth, astDepth_substNum']; try omega)
+            dsimp only [HVal0.numBinders] at hsym; simp only [HVal0.lamBAll.sizeOf_spec] at hN
+            let z' := freshN + body.numBinders
+            let lamBody (x₁ : Nat) (ψ₁ : SOFormula) (x₂ : Nat) (_ : NumTerm) (ψ₂ : SOFormula) :=
+              let rb := adaptH0VarsCore (ψ₁.substNum x₁ (.var z)) (ψ₂.substNum x₂ (.var z'))
+                (updateEnv renN z z') renS freshN symN freshS body
+              (HVal0.lamBAll z' rb.1, rb.2.1, rb.2.2)
+            cases φ₁ with
+            | neg ψ₁ => congrNeg adaptH0VarsCore_congr_shape_right_aux N ψ₁ renN renS freshN symN freshS
+                hs hnq1 hbnd hN hsym hBsym HVal0.lamBAll.sizeOf_spec (.lamBAll z body)
+            | bAll x₁ t₁ ψ₁ | bEx x₁ t₁ ψ₁ =>
+                simp only [SOFormula.astDepth] at hN
+                have step (b : Bool) (φ₁' : SOFormula)
+                    (heq : ∀ φ, adaptH0VarsCore φ₁' φ renN renS freshN symN freshS (.lamBAll z body) =
+                      bqArm b (.unit, symN, freshS) (lamBody x₁ ψ₁) φ)
+                    (hlt' : BndLt φ₁' φ₂ renN renS freshN symN freshS (.lamBAll z body) B) :=
+                  congr_bq_step b _ hs heq hlt' fun x₂ _ ψ₂ x₂' _ ψ₂' hbu hsb => by
+                    dsimp only [lamBody] at hbu ⊢
+                    simp only [HVal0.hasBinderNumVar, Bool.or_eq_true, decide_eq_true_eq] at hbu
+                    have hzB : z' < B := hbu _ (Or.inl rfl)
+                    have hb_sub : BndLt (ψ₁.substNum x₁ (.var z)) (ψ₂.substNum x₂ (.var z'))
+                        (updateEnv renN z z') renS freshN symN freshS body z' :=
+                      fun _ hu => (adaptH0VarsCore_binderNum_range _ _ _ _ _ _ _ body _ hu).2
+                    have hd : (ψ₁.substNum x₁ (.var z)).astDepth + sizeOf body ≤ N := by
+                      rw [astDepth_substNum']; omega
+                    rw [adaptH0VarsCore_congr_shape_right_aux N (ψ₁.substNum x₁ (.var z))
+                      (updateEnv renN z z') renS freshN symN freshS body
+                      hd (by omega) (by omega) hb_sub
+                      (sameNumShape_bQuant_substNum_var true (by omega) hsb le_rfl le_rfl (Or.inl ⟨rfl, hzB⟩))]
+                first
+                | exact step true (.bAll x₁ t₁ ψ₁) (acCase hnq1) hbnd
+                | exact step false (.bEx x₁ t₁ ψ₁) (acCase hnq1) hbnd
+            | _ => unfoldAC2 hnq1
 
 /-- Right-formula alpha-equivalence congruence for `adaptH0VarsCore` above threshold `B`. -/
 theorem adaptH0VarsCore_congr_shape_right :
@@ -1444,267 +1647,9 @@ theorem adaptH0VarsCore_congr_shape_right :
       SameNumShape B φ₂ φ₂' →
       adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h =
         adaptH0VarsCore φ₁ φ₂' renN renS freshN symN freshS h
-  | φ₁, φ₂, φ₂', renN, renS, freshN, symN, freshS, h => by
-      intro B hsym hBsym hbnd hs
-      rw [adaptH0VarsCore.eq_def, adaptH0VarsCore.eq_def φ₁ φ₂']
-      split
-      · rfl
-      · rename_i hnq
-        cases h with
-        | unit => rfl
-        | ite c a b =>
-            have hlt : ∀ u,
-                (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS (.ite c a b)).1.hasBinderNumVar u = true →
-                u < B := hbnd
-            rw [adaptH0VarsCore.eq_def] at hlt
-            simp only [hnq, Bool.false_eq_true, ↓reduceIte, HVal0.hasBinderNumVar, Bool.or_eq_true] at hlt
-            dsimp only [HVal0.numBinders] at hsym ⊢
-            have hc := symBool0_mapVars_snd_ge c renN renS symN freshS
-            have ha := adaptH0VarsCore_congr_shape_right φ₁ φ₂ φ₂' renN renS freshN
-              (c.mapVars renN renS symN freshS).2.1 (c.mapVars renN renS symN freshS).2.2 a B
-              (by omega) (by omega) (fun u hu => hlt u (Or.inl hu)) hs
-            have hga := (adaptH0VarsCore_snd_ge φ₁ φ₂ renN renS freshN
-              (c.mapVars renN renS symN freshS).2.1 (c.mapVars renN renS symN freshS).2.2 a).1
-            have hb := adaptH0VarsCore_congr_shape_right φ₁ φ₂ φ₂' renN renS (freshN + a.numBinders)
-              (adaptH0VarsCore φ₁ φ₂ renN renS freshN
-                (c.mapVars renN renS symN freshS).2.1 (c.mapVars renN renS symN freshS).2.2 a).2.1
-              (adaptH0VarsCore φ₁ φ₂ renN renS freshN
-                (c.mapVars renN renS symN freshS).2.1 (c.mapVars renN renS symN freshS).2.2 a).2.2 b B
-              (by omega) (by omega) (fun u hu => hlt u (Or.inr hu)) hs
-            rw [ha] at hb ⊢
-            rw [hb]
-        | letNum x n body =>
-            have hlt := hbnd
-            rw [adaptH0VarsCore.eq_def] at hlt
-            simp only [hnq, Bool.false_eq_true, ↓reduceIte, HVal0.hasBinderNumVar, Bool.or_eq_true] at hlt
-            dsimp only [HVal0.numBinders] at hsym ⊢
-            have hn := (symNum0_mapVars_snd_ge n renN renS symN freshS).1
-            rw [adaptH0VarsCore_congr_shape_right φ₁ φ₂ φ₂'
-              (updateEnv renN x (freshN + body.numBinders)) renS freshN
-              (n.mapVars renN renS symN freshS).2.1 (n.mapVars renN renS symN freshS).2.2 body B
-              (by omega) (by omega) (fun u hu => hlt u (Or.inr hu)) hs]
-        | letMin x t cond body =>
-            have hlt := hbnd
-            rw [adaptH0VarsCore.eq_def] at hlt
-            simp only [hnq, Bool.false_eq_true, ↓reduceIte, HVal0.hasBinderNumVar, Bool.or_eq_true] at hlt
-            dsimp only [HVal0.numBinders] at hsym ⊢
-            have hc := (symBool0_mapVars_snd_ge cond
-              (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).1
-            rw [adaptH0VarsCore_congr_shape_right φ₁ φ₂ φ₂'
-              (updateEnv renN x (freshN + body.numBinders)) renS freshN
-              (cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).2.1
-              (cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).2.2
-              body B (by omega) (by omega) (fun u hu => hlt u (Or.inr hu)) hs]
-        | letStr Z g body =>
-            have hlt := hbnd
-            rw [adaptH0VarsCore.eq_def] at hlt
-            simp only [hnq, Bool.false_eq_true, ↓reduceIte, HVal0.hasBinderNumVar] at hlt
-            dsimp only [HVal0.numBinders] at hsym ⊢
-            have hg := (symStr0_mapVars_snd_ge g renN renS symN freshS).1
-            rw [adaptH0VarsCore_congr_shape_right φ₁ φ₂ φ₂' renN
-              (updateEnv renS Z (g.mapVars renN renS symN freshS).2.2) freshN
-              (g.mapVars renN renS symN freshS).2.1 ((g.mapVars renN renS symN freshS).2.2 + 1) body B
-              (by omega) (by omega) hlt hs]
-        | pair ha hb =>
-            have hlt := hbnd
-            rw [adaptH0VarsCore.eq_def] at hlt
-            simp only [hnq, Bool.false_eq_true, ↓reduceIte] at hlt
-            dsimp only [HVal0.numBinders] at hsym; dsimp only
-            cases φ₁ with
-            | neg ψ₁ =>
-                cases φ₂ <;> cases φ₂' <;>
-                  first
-                  | exact False.elim hs
-                  | rfl
-                  | exact adaptH0VarsCore_congr_shape_right ψ₁ _ _ renN renS freshN symN freshS
-                      (HVal0.pair ha hb) B hsym hBsym (by simpa using hlt) hs
-            | and a₁ b₁ =>
-                cases φ₂ with
-                | and a₂ b₂ => cases φ₂' with
-                  | and a₂' b₂' =>
-                      simp only [HVal0.hasBinderNumVar, Bool.or_eq_true] at hlt
-                      dsimp only
-                      have iha := adaptH0VarsCore_congr_shape_right a₁ a₂ a₂' renN renS freshN symN freshS
-                        ha B (by omega) hBsym (fun u hu => hlt u (Or.inl hu)) hs.1
-                      have hga := (adaptH0VarsCore_snd_ge a₁ a₂ renN renS freshN symN freshS ha).1
-                      have ihb := adaptH0VarsCore_congr_shape_right b₁ b₂ b₂' renN renS (freshN + ha.numBinders)
-                        (adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha).2.1
-                        (adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha).2.2 hb B
-                        (by omega) (by omega) (fun u hu => hlt u (Or.inr hu)) hs.2
-                      rw [iha] at ihb ⊢
-                      rw [ihb]
-                  | _ => exact False.elim hs
-                | _ => cases φ₂' <;> dsimp only [SameNumShape] at hs ⊢
-            | or a₁ b₁ =>
-                cases φ₂ with
-                | or a₂ b₂ => cases φ₂' with
-                  | or a₂' b₂' =>
-                      simp only [HVal0.hasBinderNumVar, Bool.or_eq_true] at hlt
-                      dsimp only
-                      have iha := adaptH0VarsCore_congr_shape_right a₁ a₂ a₂' renN renS freshN symN freshS
-                        ha B (by omega) hBsym (fun u hu => hlt u (Or.inl hu)) hs.1
-                      have hga := (adaptH0VarsCore_snd_ge a₁ a₂ renN renS freshN symN freshS ha).1
-                      have ihb := adaptH0VarsCore_congr_shape_right b₁ b₂ b₂' renN renS (freshN + ha.numBinders)
-                        (adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha).2.1
-                        (adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha).2.2 hb B
-                        (by omega) (by omega) (fun u hu => hlt u (Or.inr hu)) hs.2
-                      rw [iha] at ihb ⊢
-                      rw [ihb]
-                  | _ => exact False.elim hs
-                | _ => cases φ₂' <;> dsimp only [SameNumShape] at hs ⊢
-            | imp a₁ b₁ =>
-                cases φ₂ with
-                | imp a₂ b₂ => cases φ₂' with
-                  | imp a₂' b₂' =>
-                      simp only [HVal0.hasBinderNumVar, Bool.or_eq_true] at hlt
-                      dsimp only
-                      have iha := adaptH0VarsCore_congr_shape_right a₁ a₂ a₂' renN renS freshN symN freshS
-                        ha B (by omega) hBsym (fun u hu => hlt u (Or.inl hu)) hs.1
-                      have hga := (adaptH0VarsCore_snd_ge a₁ a₂ renN renS freshN symN freshS ha).1
-                      have ihb := adaptH0VarsCore_congr_shape_right b₁ b₂ b₂' renN renS (freshN + ha.numBinders)
-                        (adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha).2.1
-                        (adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha).2.2 hb B
-                        (by omega) (by omega) (fun u hu => hlt u (Or.inr hu)) hs.2
-                      rw [iha] at ihb ⊢
-                      rw [ihb]
-                  | _ => exact False.elim hs
-                | _ => cases φ₂' <;> dsimp only [SameNumShape] at hs ⊢
-            | _ => dsimp only; try rfl
-        | num n r =>
-            have hlt := hbnd
-            rw [adaptH0VarsCore.eq_def] at hlt
-            simp only [hnq, Bool.false_eq_true, ↓reduceIte] at hlt
-            dsimp only [HVal0.numBinders] at hsym; dsimp only
-            cases φ₁ with
-            | neg ψ₁ =>
-                cases φ₂ <;> cases φ₂' <;>
-                  first
-                  | exact False.elim hs
-                  | rfl
-                  | exact adaptH0VarsCore_congr_shape_right ψ₁ _ _ renN renS freshN symN freshS
-                      (HVal0.num n r) B hsym hBsym (by simpa using hlt) hs
-            | bAll x₁ _ ψ₁ =>
-                cases φ₂ <;> cases φ₂' <;>
-                  first | exact False.elim hs | rfl | (
-                    rename_i x₂ _ ψ₂ x₂' _ ψ₂'
-                    dsimp only [HVal0.hasBinderNumVar] at hlt
-                    dsimp only
-                    have hn := (symNum0_mapVars_snd_ge n renN renS symN freshS).1
-                    have hB1 : B ≤ max x₂ (max ψ₂.maxNumVar (max freshN symN)) + 1 := by omega
-                    have hB2 : B ≤ max x₂' (max ψ₂'.maxNumVar (max freshN symN)) + 1 := by omega
-                    rw [adaptH0VarsCore_congr_shape_right
-                      (ψ₁.substNum x₁ (.var (max x₁ (max ψ₁.maxNumVar r.maxVar) + 1))) _ _
-                      renN renS freshN _ _ r B (by omega) (by omega) hlt
-                      (sameNumShape_bQuant_substNum_var true le_rfl hs hB1 hB2 (Or.inr ⟨by omega, by omega⟩))])
-            | bEx x₁ _ ψ₁ =>
-                cases φ₂ <;> cases φ₂' <;>
-                  first | exact False.elim hs | rfl | (
-                    rename_i x₂ _ ψ₂ x₂' _ ψ₂'
-                    dsimp only [HVal0.hasBinderNumVar] at hlt
-                    dsimp only
-                    have hn := (symNum0_mapVars_snd_ge n renN renS symN freshS).1
-                    have hB1 : B ≤ max x₂ (max ψ₂.maxNumVar (max freshN symN)) + 1 := by omega
-                    have hB2 : B ≤ max x₂' (max ψ₂'.maxNumVar (max freshN symN)) + 1 := by omega
-                    rw [adaptH0VarsCore_congr_shape_right
-                      (ψ₁.substNum x₁ (.var (max x₁ (max ψ₁.maxNumVar r.maxVar) + 1))) _ _
-                      renN renS freshN _ _ r B (by omega) (by omega) hlt
-                      (sameNumShape_bQuant_substNum_var false le_rfl hs hB1 hB2 (Or.inr ⟨by omega, by omega⟩))])
-            | _ => dsimp only; try rfl
-        | str g r =>
-            have hlt := hbnd
-            rw [adaptH0VarsCore.eq_def] at hlt
-            simp only [hnq, Bool.false_eq_true, ↓reduceIte] at hlt
-            dsimp only [HVal0.numBinders] at hsym; dsimp only
-            cases φ₁ with
-            | neg ψ₁ =>
-                cases φ₂ <;> cases φ₂' <;>
-                  first
-                  | exact False.elim hs
-                  | rfl
-                  | exact adaptH0VarsCore_congr_shape_right ψ₁ _ _ renN renS freshN symN freshS
-                      (HVal0.str g r) B hsym hBsym (by simpa using hlt) hs
-            | exStr X₁ _ ψ₁ =>
-                cases φ₂ <;> cases φ₂' <;>
-                  first | exact False.elim hs | rfl | (
-                    rename_i X₂ _ ψ₂ X₂' _ ψ₂'
-                    dsimp only [HVal0.hasBinderNumVar] at hlt
-                    dsimp only [SameNumShape] at hs
-                    dsimp only
-                    rcases hs with ⟨hX, _, hs2⟩
-                    subst hX
-                    have hg := (symStr0_mapVars_snd_ge g renN renS symN (freshS + 1)).1
-                    rw [adaptH0VarsCore_congr_shape_right ψ₁ ψ₂ ψ₂' renN _ freshN _ _ r B
-                      (by omega) (by omega) hlt hs2])
-            | allStr X₁ _ ψ₁ =>
-                cases φ₂ <;> cases φ₂' <;>
-                  first | exact False.elim hs | rfl | (
-                    rename_i X₂ _ ψ₂ X₂' _ ψ₂'
-                    dsimp only [HVal0.hasBinderNumVar] at hlt
-                    dsimp only [SameNumShape] at hs
-                    dsimp only
-                    rcases hs with ⟨hX, _, hs2⟩
-                    subst hX
-                    have hg := (symStr0_mapVars_snd_ge g renN renS symN (freshS + 1)).1
-                    rw [adaptH0VarsCore_congr_shape_right ψ₁ ψ₂ ψ₂' renN _ freshN _ _ r B
-                      (by omega) (by omega) hlt hs2])
-            | _ => dsimp only; try rfl
-        | lamBAll z body =>
-            have hlt := hbnd
-            rw [adaptH0VarsCore.eq_def] at hlt
-            simp only [hnq, Bool.false_eq_true, ↓reduceIte] at hlt
-            dsimp only [HVal0.numBinders] at hsym; dsimp only
-            cases φ₁ with
-            | neg ψ₁ =>
-                cases φ₂ <;> cases φ₂' <;>
-                  first
-                  | exact False.elim hs
-                  | rfl
-                  | exact adaptH0VarsCore_congr_shape_right ψ₁ _ _ renN renS freshN symN freshS
-                      (HVal0.lamBAll z body) B hsym hBsym (by simpa using hlt) hs
-            | bAll x₁ _ ψ₁ =>
-                cases φ₂ <;> cases φ₂' <;>
-                  first | exact False.elim hs | rfl | (
-                    rename_i x₂ _ ψ₂ x₂' _ ψ₂'
-                    simp only [HVal0.hasBinderNumVar, Bool.or_eq_true, decide_eq_true_eq] at hlt
-                    dsimp only
-                    have hzB : freshN + body.numBinders < B := hlt _ (Or.inl rfl)
-                    have hb_sub : ∀ u, (adaptH0VarsCore (ψ₁.substNum x₁ (.var z))
-                        (ψ₂.substNum x₂ (.var (freshN + body.numBinders)))
-                        (updateEnv renN z (freshN + body.numBinders)) renS freshN symN freshS
-                        body).1.hasBinderNumVar u = true →
-                        u < freshN + body.numBinders :=
-                      fun u hu => (adaptH0VarsCore_binderNum_range _ _ _ _ _ _ _ body u hu).2
-                    rw [adaptH0VarsCore_congr_shape_right (ψ₁.substNum x₁ (.var z))
-                      (ψ₂.substNum x₂ (.var (freshN + body.numBinders)))
-                      (ψ₂'.substNum x₂' (.var (freshN + body.numBinders)))
-                      (updateEnv renN z (freshN + body.numBinders)) renS freshN symN freshS body
-                      (freshN + body.numBinders) (by omega) (by omega) hb_sub
-                      (sameNumShape_bQuant_substNum_var true (by omega) hs le_rfl le_rfl (Or.inl ⟨rfl, hzB⟩))])
-            | bEx x₁ _ ψ₁ =>
-                cases φ₂ <;> cases φ₂' <;>
-                  first | exact False.elim hs | rfl | (
-                    rename_i x₂ _ ψ₂ x₂' _ ψ₂'
-                    simp only [HVal0.hasBinderNumVar, Bool.or_eq_true, decide_eq_true_eq] at hlt
-                    dsimp only
-                    have hzB : freshN + body.numBinders < B := hlt _ (Or.inl rfl)
-                    have hb_sub : ∀ u, (adaptH0VarsCore (ψ₁.substNum x₁ (.var z))
-                        (ψ₂.substNum x₂ (.var (freshN + body.numBinders)))
-                        (updateEnv renN z (freshN + body.numBinders)) renS freshN symN freshS
-                        body).1.hasBinderNumVar u = true →
-                        u < freshN + body.numBinders :=
-                      fun u hu => (adaptH0VarsCore_binderNum_range _ _ _ _ _ _ _ body u hu).2
-                    rw [adaptH0VarsCore_congr_shape_right (ψ₁.substNum x₁ (.var z))
-                      (ψ₂.substNum x₂ (.var (freshN + body.numBinders)))
-                      (ψ₂'.substNum x₂' (.var (freshN + body.numBinders)))
-                      (updateEnv renN z (freshN + body.numBinders)) renS freshN symN freshS body
-                      (freshN + body.numBinders) (by omega) (by omega) hb_sub
-                      (sameNumShape_bQuant_substNum_var false (by omega) hs le_rfl le_rfl (Or.inl ⟨rfl, hzB⟩))])
-            | _ => dsimp only; try rfl
-termination_by φ₁ _ _ _ _ _ _ _ h => (φ₁.astDepth, sizeOf h)
-decreasing_by
-  all_goals first
-    | (apply Prod.Lex.right; decreasing_tactic)
-    | (apply Prod.Lex.left; simp_all [SOFormula.astDepth, astDepth_substNum']; try omega)
+  | φ₁, _, _, renN, renS, freshN, symN, freshS, h, _, hsym, hBsym, hbnd, hs =>
+      adaptH0VarsCore_congr_shape_right_aux (φ₁.astDepth + sizeOf h) φ₁
+        renN renS freshN symN freshS h le_rfl hsym hBsym hbnd hs
 
 /-- Check whether numeric variable `u` occurs free inside `HVal0`. -/
 def HVal0.hasFreeNumVar (u : Nat) : HVal0 → Bool
@@ -1722,441 +1667,102 @@ def HVal0.hasFreeNumVar (u : Nat) : HVal0 → Bool
 /-- Any free numeric variable of `h : HVal0` is bounded by `h.maxVar`. -/
 theorem hVal0_hasFreeNumVar_le_maxVar {u : Nat} :
     ∀ {h : HVal0}, h.hasFreeNumVar u = true → u ≤ h.maxVar
-  | .pair a b, h => by
-      simp only [HVal0.hasFreeNumVar, Bool.or_eq_true] at h
-      rcases h with ha | hb
-      · exact Nat.le_trans (hVal0_hasFreeNumVar_le_maxVar ha) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (hVal0_hasFreeNumVar_le_maxVar hb) (Nat.le_max_right _ _)
-  | .num n r, h => by
-      simp only [HVal0.hasFreeNumVar, Bool.or_eq_true] at h
-      rcases h with hn | hr
-      · exact Nat.le_trans (symNum0_hasFreeNumVar_le_maxVar n hn) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (hVal0_hasFreeNumVar_le_maxVar hr) (Nat.le_max_right _ _)
-  | .str s r, h => by
-      simp only [HVal0.hasFreeNumVar, Bool.or_eq_true] at h
-      rcases h with hs | hr
-      · exact Nat.le_trans (symStr0_hasFreeNumVar_le_maxVar s hs) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (hVal0_hasFreeNumVar_le_maxVar hr) (Nat.le_max_right _ _)
-  | .ite c a b, h => by
-      simp only [HVal0.hasFreeNumVar, Bool.or_eq_true] at h
-      rcases h with (hc | ha) | hb
-      · exact Nat.le_trans (symBool0_hasFreeNumVar_le_maxVar c hc) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (hVal0_hasFreeNumVar_le_maxVar ha)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · exact Nat.le_trans (hVal0_hasFreeNumVar_le_maxVar hb)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  | .letNum x n body, h => by
-      simp only [HVal0.hasFreeNumVar, Bool.or_eq_true] at h
-      dsimp only [HVal0.maxVar]
-      rcases h with hn | hb
-      · exact Nat.le_trans (symNum0_hasFreeNumVar_le_maxVar n hn)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · by_cases hxu : x = u
-        · simp [hxu] at hb
-        · simp only [hxu, ↓reduceIte] at hb
-          exact Nat.le_trans (hVal0_hasFreeNumVar_le_maxVar hb)
-            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  | .letMin x t cond body, h => by
-      simp only [HVal0.hasFreeNumVar, Bool.or_eq_true] at h
-      dsimp only [HVal0.maxVar]
-      rcases h with ht | hcb
-      · exact Nat.le_trans (numTermHasVar_le_maxVar' ht)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · by_cases hxu : x = u
-        · simp [hxu] at hcb
-        · simp only [hxu, ↓reduceIte, Bool.or_eq_true] at hcb
-          rcases hcb with hc | hb
-          · exact Nat.le_trans (symBool0_hasFreeNumVar_le_maxVar cond hc)
-              (Nat.le_trans (Nat.le_max_left _ _)
-                (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
-          · exact Nat.le_trans (hVal0_hasFreeNumVar_le_maxVar hb)
-              (Nat.le_trans (Nat.le_max_right _ _)
-                (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
-  | .letStr _ g body, h => by
-      simp only [HVal0.hasFreeNumVar, Bool.or_eq_true] at h
-      rcases h with hg | hb
-      · exact Nat.le_trans (symStr0_hasFreeNumVar_le_maxVar g hg) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (hVal0_hasFreeNumVar_le_maxVar hb) (Nat.le_max_right _ _)
-  | .lamBAll z body, h => by
-      dsimp only [HVal0.hasFreeNumVar, HVal0.maxVar] at h ⊢
-      by_cases hzu : z = u
-      · simp [hzu] at h
-      · simp only [hzu, ↓reduceIte] at h
-        exact Nat.le_trans (hVal0_hasFreeNumVar_le_maxVar h) (Nat.le_max_right _ _)
+  | .pair _ _, h => or2_max h hVal0_hasFreeNumVar_le_maxVar hVal0_hasFreeNumVar_le_maxVar
+  | .num n _, h => or2_max h (symNum0_hasFreeNumVar_le_maxVar n) hVal0_hasFreeNumVar_le_maxVar
+  | .str s _, h => or2_max h (symStr0_hasFreeNumVar_le_maxVar s) hVal0_hasFreeNumVar_le_maxVar
+  | .ite c _ _, h =>
+      or3_max h (symBool0_hasFreeNumVar_le_maxVar c) hVal0_hasFreeNumVar_le_maxVar hVal0_hasFreeNumVar_le_maxVar
+  | .letNum _ n _, h =>
+      le_maxR (or2_max h (symNum0_hasFreeNumVar_le_maxVar n) fun hb => hVal0_hasFreeNumVar_le_maxVar (if_ne_true hb))
+  | .letMin _ _ cond _, h =>
+      le_maxR (or2_max h numTermHasVar_le_maxVar'
+        fun hcb => or2_max (if_ne_true hcb) (symBool0_hasFreeNumVar_le_maxVar cond) hVal0_hasFreeNumVar_le_maxVar)
+  | .letStr _ g _, h => or2_max h (symStr0_hasFreeNumVar_le_maxVar g) hVal0_hasFreeNumVar_le_maxVar
+  | .lamBAll _ _, h => le_maxR (hVal0_hasFreeNumVar_le_maxVar (if_ne_true h))
 
 private theorem numTerm_hasStrVar_le_maxStrVar {W : Nat} :
     ∀ {t : NumTerm}, t.hasStrVar W = true → W ≤ numTermMaxStrVar t
   | .len Z, h => by simp only [NumTerm.hasStrVar, decide_eq_true_eq] at h; subst h; exact le_rfl
-  | .add a b, h | .mul a b, h => by
-      simp only [NumTerm.hasStrVar, Bool.or_eq_true] at h
-      rcases h with ha | hb
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar ha) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar hb) (Nat.le_max_right _ _)
+  | .add _ _, h | .mul _ _, h => or2_max h numTerm_hasStrVar_le_maxStrVar numTerm_hasStrVar_le_maxStrVar
 
 private theorem sigmaB0_hasStrVar_le_maxStrVar {W : Nat} :
     ∀ {φ : SigmaB0Form}, φ.hasStrVar W = true → W ≤ sigmaB0MaxStrVar φ
-  | .eq a b, h | .le a b, h | .lt a b, h => by
-      simp only [SigmaB0Form.hasStrVar, Bool.or_eq_true] at h
-      rcases h with ha | hb
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar ha) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar hb) (Nat.le_max_right _ _)
+  | .eq _ _, h | .le _ _, h | .lt _ _, h => or2_max h numTerm_hasStrVar_le_maxStrVar numTerm_hasStrVar_le_maxStrVar
   | .mem t Z, h => by
       simp only [SigmaB0Form.hasStrVar, Bool.or_eq_true, decide_eq_true_eq] at h
       rcases h with ht | rfl
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar ht) (Nat.le_max_left _ _)
+      · exact le_maxL (numTerm_hasStrVar_le_maxStrVar ht)
       · exact Nat.le_max_right _ _
   | .neg φ, h => sigmaB0_hasStrVar_le_maxStrVar (φ := φ) h
-  | .and φ ψ, h | .or φ ψ, h => by
-      simp only [SigmaB0Form.hasStrVar, Bool.or_eq_true] at h
-      rcases h with h1 | h2
-      · exact Nat.le_trans (sigmaB0_hasStrVar_le_maxStrVar h1) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (sigmaB0_hasStrVar_le_maxStrVar h2) (Nat.le_max_right _ _)
-  | .bAll _ b φ, h | .bEx _ b φ, h => by
-      simp only [SigmaB0Form.hasStrVar, Bool.or_eq_true] at h
-      rcases h with hb | hφ
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar hb) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (sigmaB0_hasStrVar_le_maxStrVar hφ) (Nat.le_max_right _ _)
+  | .and _ _, h | .or _ _, h => or2_max h sigmaB0_hasStrVar_le_maxStrVar sigmaB0_hasStrVar_le_maxStrVar
+  | .bAll _ _ _, h | .bEx _ _ _, h => or2_max h numTerm_hasStrVar_le_maxStrVar sigmaB0_hasStrVar_le_maxStrVar
 
 mutual
-private theorem symNum0_hasFreeStrVar_le_maxStrVar (W : Nat) :
+private theorem symNum0_hasFreeStrVar_le_maxStrVar {W : Nat} :
     ∀ (e : SymNum0), e.hasFreeStrVar W = true → W ≤ e.maxStrVar
-  | .term t, h => numTerm_hasStrVar_le_maxStrVar h
-  | .ite c a b, h => by
-      simp only [SymNum0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with (hc | ha) | hb
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W c hc) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W a ha)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W b hb)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  | .letNum _ n body, h => by
-      simp only [SymNum0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hn | hb
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W n hn) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W body hb) (Nat.le_max_right _ _)
-  | .letMin _ t cond body, h => by
-      simp only [SymNum0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with (ht | hc) | hb
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar ht) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W cond hc)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W body hb)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  | .letStr Z g body, h => by
-      simp only [SymNum0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hg | hb
-      · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W g hg)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · by_cases hZW : Z = W
-        · simp [hZW] at hb
-        · simp only [hZW, ↓reduceIte] at hb
-          exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W body hb)
-            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  | .term _, h => numTerm_hasStrVar_le_maxStrVar h
+  | .ite c a b, h =>
+      or3_max h (symBool0_hasFreeStrVar_le_maxStrVar c)
+        (symNum0_hasFreeStrVar_le_maxStrVar a) (symNum0_hasFreeStrVar_le_maxStrVar b)
+  | .letNum _ n body, h => or2_max h (symNum0_hasFreeStrVar_le_maxStrVar n) (symNum0_hasFreeStrVar_le_maxStrVar body)
+  | .letMin _ _ cond body, h =>
+      or3_max h numTerm_hasStrVar_le_maxStrVar
+        (symBool0_hasFreeStrVar_le_maxStrVar cond) (symNum0_hasFreeStrVar_le_maxStrVar body)
+  | .letStr _ g body, h =>
+      le_maxR (or2_max h (symStr0_hasFreeStrVar_le_maxStrVar g)
+        fun hb => symNum0_hasFreeStrVar_le_maxStrVar body (if_ne_true hb))
 
-private theorem symStr0_hasFreeStrVar_le_maxStrVar (W : Nat) :
+private theorem symStr0_hasFreeStrVar_le_maxStrVar {W : Nat} :
     ∀ (e : SymStr0), e.hasFreeStrVar W = true → W ≤ e.maxStrVar
-  | .ofDef F, h => by
-      simp only [SymStr0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hl | hb
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar hl) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (sigmaB0_hasStrVar_le_maxStrVar hb) (Nat.le_max_right _ _)
-  | .ite c a b, h => by
-      simp only [SymStr0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with (hc | ha) | hb
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W c hc) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W a ha)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W b hb)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  | .letNum _ n body, h => by
-      simp only [SymStr0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hn | hb
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W n hn) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W body hb) (Nat.le_max_right _ _)
-  | .letMin _ t cond body, h => by
-      simp only [SymStr0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with (ht | hc) | hb
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar ht) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W cond hc)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W body hb)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  | .letStr Z g body, h => by
-      simp only [SymStr0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hg | hb
-      · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W g hg)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · by_cases hZW : Z = W
-        · simp [hZW] at hb
-        · simp only [hZW, ↓reduceIte] at hb
-          exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W body hb)
-            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  | .ofDef _, h => or2_max h numTerm_hasStrVar_le_maxStrVar sigmaB0_hasStrVar_le_maxStrVar
+  | .ite c a b, h =>
+      or3_max h (symBool0_hasFreeStrVar_le_maxStrVar c)
+        (symStr0_hasFreeStrVar_le_maxStrVar a) (symStr0_hasFreeStrVar_le_maxStrVar b)
+  | .letNum _ n body, h => or2_max h (symNum0_hasFreeStrVar_le_maxStrVar n) (symStr0_hasFreeStrVar_le_maxStrVar body)
+  | .letMin _ _ cond body, h =>
+      or3_max h numTerm_hasStrVar_le_maxStrVar
+        (symBool0_hasFreeStrVar_le_maxStrVar cond) (symStr0_hasFreeStrVar_le_maxStrVar body)
+  | .letStr _ g body, h =>
+      le_maxR (or2_max h (symStr0_hasFreeStrVar_le_maxStrVar g)
+        fun hb => symStr0_hasFreeStrVar_le_maxStrVar body (if_ne_true hb))
 
-private theorem symBool0_hasFreeStrVar_le_maxStrVar (W : Nat) :
+private theorem symBool0_hasFreeStrVar_le_maxStrVar {W : Nat} :
     ∀ (e : SymBool0), e.hasFreeStrVar W = true → W ≤ e.maxStrVar
-  | .form φ, h => sigmaB0_hasStrVar_le_maxStrVar h
-  | .not a, h => symBool0_hasFreeStrVar_le_maxStrVar W a h
-  | .and a b, h | .or a b, h => by
-      simp only [SymBool0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with ha | hb
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W a ha) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W b hb) (Nat.le_max_right _ _)
-  | .bAll _ b body, h | .bEx _ b body, h => by
-      simp only [SymBool0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hb | hbd
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar hb) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W body hbd) (Nat.le_max_right _ _)
-  | .ltNum a b, h => by
-      simp only [SymBool0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with ha | hb
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W a ha) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W b hb) (Nat.le_max_right _ _)
-  | .lenEq g t, h => by
-      simp only [SymBool0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hg | ht
-      · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W g hg) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar ht) (Nat.le_max_right _ _)
-  | .letNum _ n body, h => by
-      simp only [SymBool0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hn | hb
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W n hn) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W body hb) (Nat.le_max_right _ _)
-  | .letMin _ t cond body, h => by
-      simp only [SymBool0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with (ht | hc) | hb
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar ht) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W cond hc)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W body hb)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  | .letStr Z g body, h => by
-      simp only [SymBool0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hg | hb
-      · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W g hg)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · by_cases hZW : Z = W
-        · simp [hZW] at hb
-        · simp only [hZW, ↓reduceIte] at hb
-          exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W body hb)
-            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  | .form _, h => sigmaB0_hasStrVar_le_maxStrVar h
+  | .not a, h => symBool0_hasFreeStrVar_le_maxStrVar a h
+  | .and a b, h | .or a b, h =>
+      or2_max h (symBool0_hasFreeStrVar_le_maxStrVar a) (symBool0_hasFreeStrVar_le_maxStrVar b)
+  | .bAll _ _ body, h | .bEx _ _ body, h =>
+      or2_max h numTerm_hasStrVar_le_maxStrVar (symBool0_hasFreeStrVar_le_maxStrVar body)
+  | .ltNum a b, h => or2_max h (symNum0_hasFreeStrVar_le_maxStrVar a) (symNum0_hasFreeStrVar_le_maxStrVar b)
+  | .lenEq g _, h => or2_max h (symStr0_hasFreeStrVar_le_maxStrVar g) numTerm_hasStrVar_le_maxStrVar
+  | .letNum _ n body, h => or2_max h (symNum0_hasFreeStrVar_le_maxStrVar n) (symBool0_hasFreeStrVar_le_maxStrVar body)
+  | .letMin _ _ cond body, h =>
+      or3_max h numTerm_hasStrVar_le_maxStrVar
+        (symBool0_hasFreeStrVar_le_maxStrVar cond) (symBool0_hasFreeStrVar_le_maxStrVar body)
+  | .letStr _ g body, h =>
+      le_maxR (or2_max h (symStr0_hasFreeStrVar_le_maxStrVar g)
+        fun hb => symBool0_hasFreeStrVar_le_maxStrVar body (if_ne_true hb))
 end
 
 /-- Any free string variable of `h : HVal0` is bounded by `h.maxStrVar`. -/
 theorem hVal0_hasFreeStrVar_le_maxStrVar {W : Nat} :
     ∀ {h : HVal0}, h.hasFreeStrVar W = true → W ≤ h.maxStrVar
   | .unit, h => by cases h
-  | .pair a b, h => by
-      simp only [HVal0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with ha | hb
-      · exact Nat.le_trans (hVal0_hasFreeStrVar_le_maxStrVar ha) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (hVal0_hasFreeStrVar_le_maxStrVar hb) (Nat.le_max_right _ _)
-  | .num n r, h => by
-      simp only [HVal0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hn | hr
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W n hn) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (hVal0_hasFreeStrVar_le_maxStrVar hr) (Nat.le_max_right _ _)
-  | .str s r, h => by
-      simp only [HVal0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hs | hr
-      · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W s hs) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (hVal0_hasFreeStrVar_le_maxStrVar hr) (Nat.le_max_right _ _)
-  | .ite c a b, h => by
-      simp only [HVal0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with (hc | ha) | hb
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W c hc) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (hVal0_hasFreeStrVar_le_maxStrVar ha)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · exact Nat.le_trans (hVal0_hasFreeStrVar_le_maxStrVar hb)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  | .letNum _ n body, h => by
-      simp only [HVal0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hn | hb
-      · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W n hn) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (hVal0_hasFreeStrVar_le_maxStrVar hb) (Nat.le_max_right _ _)
-  | .letMin _ t cond body, h => by
-      simp only [HVal0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with (ht | hc) | hb
-      · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar ht) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W cond hc)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · exact Nat.le_trans (hVal0_hasFreeStrVar_le_maxStrVar hb)
-          (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  | .letStr Z g body, h => by
-      simp only [HVal0.hasFreeStrVar, Bool.or_eq_true] at h
-      rcases h with hg | hb
-      · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W g hg)
-          (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-      · by_cases hZW : Z = W
-        · simp [hZW] at hb
-        · simp only [hZW, ↓reduceIte] at hb
-          exact Nat.le_trans (hVal0_hasFreeStrVar_le_maxStrVar hb)
-            (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
+  | .pair _ _, h => or2_max h hVal0_hasFreeStrVar_le_maxStrVar hVal0_hasFreeStrVar_le_maxStrVar
+  | .num n _, h => or2_max h (symNum0_hasFreeStrVar_le_maxStrVar n) hVal0_hasFreeStrVar_le_maxStrVar
+  | .str s _, h => or2_max h (symStr0_hasFreeStrVar_le_maxStrVar s) hVal0_hasFreeStrVar_le_maxStrVar
+  | .ite c _ _, h =>
+      or3_max h (symBool0_hasFreeStrVar_le_maxStrVar c)
+        hVal0_hasFreeStrVar_le_maxStrVar hVal0_hasFreeStrVar_le_maxStrVar
+  | .letNum _ n _, h => or2_max h (symNum0_hasFreeStrVar_le_maxStrVar n) hVal0_hasFreeStrVar_le_maxStrVar
+  | .letMin _ _ cond _, h =>
+      or3_max h numTerm_hasStrVar_le_maxStrVar
+        (symBool0_hasFreeStrVar_le_maxStrVar cond) hVal0_hasFreeStrVar_le_maxStrVar
+  | .letStr _ g _, h =>
+      le_maxR (or2_max h (symStr0_hasFreeStrVar_le_maxStrVar g)
+        fun hb => hVal0_hasFreeStrVar_le_maxStrVar (if_ne_true hb))
   | .lamBAll _ body, h => hVal0_hasFreeStrVar_le_maxStrVar (h := body) h
-
-/-- All `letStr` binders emitted by `adaptH0VarsCore` lie in `[freshS, res.2.2)` and
-    `adaptH0VarsCore` preserves `distinctLetStr = true`. -/
-theorem adaptH0VarsCore_binderStr_spec :
-    ∀ (φ₁ φ₂ : SOFormula) (renN renS : Nat → Nat) (freshN symN freshS : Nat) (h : HVal0),
-      (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.distinctLetStr = true ∧
-      ∀ W, (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.hasBinderStrVar W = true →
-        freshS ≤ W ∧ W < (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).2.2
-  | φ₁, φ₂, renN, renS, freshN, symN, freshS, h => by
-      rw [adaptH0VarsCore.eq_def]
-      split
-      · exact ⟨rfl, fun _ hw => by cases hw⟩
-      · cases h with
-        | unit => exact ⟨rfl, fun _ hw => by cases hw⟩
-        | ite c a b =>
-            dsimp only [HVal0.distinctLetStr, HVal0.hasBinderStrVar]
-            set pc := c.mapVars renN renS symN freshS
-            set ra := adaptH0VarsCore φ₁ φ₂ renN renS freshN pc.2.1 pc.2.2 a
-            set rb := adaptH0VarsCore φ₁ φ₂ renN renS (freshN + a.numBinders) ra.2.1 ra.2.2 b
-            have hc := symBool0_mapVars_letStr_spec c renN renS symN freshS
-            have ha := adaptH0VarsCore_binderStr_spec φ₁ φ₂ renN renS freshN pc.2.1 pc.2.2 a
-            have hb := adaptH0VarsCore_binderStr_spec φ₁ φ₂ renN renS (freshN + a.numBinders)
-              ra.2.1 ra.2.2 b
-            have gc := symBool0_mapVars_snd_ge c renN renS symN freshS
-            have ga := adaptH0VarsCore_snd_ge φ₁ φ₂ renN renS freshN pc.2.1 pc.2.2 a
-            have gb := adaptH0VarsCore_snd_ge φ₁ φ₂ renN renS (freshN + a.numBinders) ra.2.1 ra.2.2 b
-            refine ⟨by simp [pc, ra, rb, hc.1, ha.1, hb.1], fun W hW => ?_⟩
-            simp only [Bool.or_eq_true] at hW
-            rcases hW with (h1 | h2) | h3
-            · have := hc.2 W h1; try dsimp only [pc, ra, rb] at *; omega
-            · have := ha.2 W h2; try dsimp only [pc, ra, rb] at *; omega
-            · have := hb.2 W h3; try dsimp only [pc, ra, rb] at *; omega
-        | letNum x n body =>
-            dsimp only [HVal0.distinctLetStr, HVal0.hasBinderStrVar]
-            set pn := n.mapVars renN renS symN freshS
-            set rb := adaptH0VarsCore φ₁ φ₂ (updateEnv renN x (freshN + body.numBinders))
-              renS freshN pn.2.1 pn.2.2 body
-            have hn := symNum0_mapVars_letStr_spec n renN renS symN freshS
-            have hb := adaptH0VarsCore_binderStr_spec φ₁ φ₂
-              (updateEnv renN x (freshN + body.numBinders)) renS freshN pn.2.1 pn.2.2 body
-            have gn := symNum0_mapVars_snd_ge n renN renS symN freshS
-            have gb := adaptH0VarsCore_snd_ge φ₁ φ₂
-              (updateEnv renN x (freshN + body.numBinders)) renS freshN pn.2.1 pn.2.2 body
-            refine ⟨by simp [pn, rb, hn.1, hb.1], fun W hW => ?_⟩
-            simp only [Bool.or_eq_true] at hW
-            rcases hW with h1 | h2
-            · have := hn.2 W h1; try dsimp only [pn, rb] at *; omega
-            · have := hb.2 W h2; try dsimp only [pn, rb] at *; omega
-        | letMin x t cond body =>
-            dsimp only [HVal0.distinctLetStr, HVal0.hasBinderStrVar]
-            set pc := cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS
-            set rb := adaptH0VarsCore φ₁ φ₂ (updateEnv renN x (freshN + body.numBinders))
-              renS freshN pc.2.1 pc.2.2 body
-            have hc := symBool0_mapVars_letStr_spec cond
-              (updateEnv renN x (freshN + body.numBinders)) renS symN freshS
-            have hb := adaptH0VarsCore_binderStr_spec φ₁ φ₂
-              (updateEnv renN x (freshN + body.numBinders)) renS freshN pc.2.1 pc.2.2 body
-            have gc := symBool0_mapVars_snd_ge cond
-              (updateEnv renN x (freshN + body.numBinders)) renS symN freshS
-            have gb := adaptH0VarsCore_snd_ge φ₁ φ₂
-              (updateEnv renN x (freshN + body.numBinders)) renS freshN pc.2.1 pc.2.2 body
-            refine ⟨by simp [pc, rb, hc.1, hb.1], fun W hW => ?_⟩
-            simp only [Bool.or_eq_true] at hW
-            rcases hW with h1 | h2
-            · have := hc.2 W h1; try dsimp only [pc, rb] at *; omega
-            · have := hb.2 W h2; try dsimp only [pc, rb] at *; omega
-        | letStr Z g body =>
-            dsimp only [HVal0.distinctLetStr, HVal0.hasBinderStrVar]
-            set pg := g.mapVars renN renS symN freshS
-            set Z' := pg.2.2
-            set rb := adaptH0VarsCore φ₁ φ₂ renN (updateEnv renS Z Z') freshN pg.2.1 (Z' + 1) body
-            have hg := symStr0_mapVars_letStr_spec g renN renS symN freshS
-            have hb := adaptH0VarsCore_binderStr_spec φ₁ φ₂ renN (updateEnv renS Z Z')
-              freshN pg.2.1 (Z' + 1) body
-            have gg := symStr0_mapVars_snd_ge g renN renS symN freshS
-            have gb := adaptH0VarsCore_snd_ge φ₁ φ₂ renN (updateEnv renS Z Z')
-              freshN pg.2.1 (Z' + 1) body
-            have hnb : rb.1.hasBinderStrVar Z' = false := by
-              cases hq : rb.1.hasBinderStrVar Z'
-              · rfl
-              · have := hb.2 Z' hq; try dsimp only [Z', pg, rb] at *; omega
-            refine ⟨by simp [pg, rb, hnb, hg.1, hb.1], fun W hW => ?_⟩
-            simp only [Bool.or_eq_true, decide_eq_true_eq] at hW
-            rcases hW with (rfl | h1) | h2
-            · try dsimp only [Z', pg, rb] at *; omega
-            · have := hg.2 W h1; try dsimp only [Z', pg, rb] at *; omega
-            · have := hb.2 W h2; try dsimp only [Z', pg, rb] at *; omega
-        | pair ha hb =>
-            cases φ₁ <;> cases φ₂ <;> first | exact ⟨rfl, fun _ hw => by cases hw⟩ | skip
-            · exact adaptH0VarsCore_binderStr_spec _ _ renN renS freshN symN freshS (HVal0.pair ha hb)
-            all_goals
-              rename_i a₁ b₁ _ a₂ b₂
-              dsimp only [HVal0.distinctLetStr, HVal0.hasBinderStrVar]
-              set ra := adaptH0VarsCore a₁ a₂ renN renS freshN symN freshS ha
-              set rb := adaptH0VarsCore b₁ b₂ renN renS (freshN + ha.numBinders) ra.2.1 ra.2.2 hb
-              have h1 := adaptH0VarsCore_binderStr_spec a₁ a₂ renN renS freshN symN freshS ha
-              have h2 := adaptH0VarsCore_binderStr_spec b₁ b₂ renN renS (freshN + ha.numBinders) ra.2.1 ra.2.2 hb
-              have g1 := adaptH0VarsCore_snd_ge a₁ a₂ renN renS freshN symN freshS ha
-              have g2 := adaptH0VarsCore_snd_ge b₁ b₂ renN renS (freshN + ha.numBinders) ra.2.1 ra.2.2 hb
-              refine ⟨by simp [ra, rb, h1.1, h2.1], fun W hW => ?_⟩
-              simp only [Bool.or_eq_true] at hW
-              rcases hW with ha' | hb'
-              · have := h1.2 W ha'; try dsimp only [ra, rb] at *; omega
-              · have := h2.2 W hb'; try dsimp only [ra, rb] at *; omega
-        | num n r =>
-            cases φ₁ <;> cases φ₂ <;> first | exact ⟨rfl, fun _ hw => by cases hw⟩ | skip
-            · exact adaptH0VarsCore_binderStr_spec _ _ renN renS freshN symN freshS (HVal0.num n r)
-            all_goals
-              rename_i x₁ _ ψ₁ _ x₂ _ ψ₂
-              dsimp only [HVal0.distinctLetStr, HVal0.hasBinderStrVar]
-              set pn := n.mapVars renN renS symN freshS
-              let φ₁' := ψ₁.substNum x₁ (.var (max x₁ (max ψ₁.maxNumVar r.maxVar) + 1))
-              let φ₂' := ψ₂.substNum x₂ (.var (max x₂ (max ψ₂.maxNumVar (max freshN symN)) + 1))
-              set rr := adaptH0VarsCore φ₁' φ₂' renN renS freshN pn.2.1 pn.2.2 r
-              have hn := symNum0_mapVars_letStr_spec n renN renS symN freshS
-              have hr := adaptH0VarsCore_binderStr_spec φ₁' φ₂' renN renS freshN pn.2.1 pn.2.2 r
-              have gn := symNum0_mapVars_snd_ge n renN renS symN freshS
-              have gr := adaptH0VarsCore_snd_ge φ₁' φ₂' renN renS freshN pn.2.1 pn.2.2 r
-              refine ⟨by simp [pn, rr, hn.1, hr.1], fun W hW => ?_⟩
-              simp only [Bool.or_eq_true] at hW
-              rcases hW with h1 | h2
-              · have := hn.2 W h1; try dsimp only [pn, rr] at *; omega
-              · have := hr.2 W h2; try dsimp only [pn, rr] at *; omega
-        | str g r =>
-            cases φ₁ <;> cases φ₂ <;> first | exact ⟨rfl, fun _ hw => by cases hw⟩ | skip
-            · exact adaptH0VarsCore_binderStr_spec _ _ renN renS freshN symN freshS (HVal0.str g r)
-            all_goals
-              rename_i X₁ _ ψ₁ _ X₂ _ ψ₂
-              dsimp only [HVal0.distinctLetStr, HVal0.hasBinderStrVar, copyStr0,
-                SymStr0.distinctLetStr, SymStr0.hasLetStrBinder]
-              set Z' := freshS
-              set pg := g.mapVars renN renS symN (Z' + 1)
-              let renS' : Nat → Nat := fun W =>
-                if W = X₁ then X₂ else if renS W = X₂ then Z' else renS W
-              set rr := adaptH0VarsCore ψ₁ ψ₂ renN renS' freshN pg.2.1 pg.2.2 r
-              have hg := symStr0_mapVars_letStr_spec g renN renS symN (Z' + 1)
-              have hr := adaptH0VarsCore_binderStr_spec ψ₁ ψ₂ renN renS' freshN pg.2.1 pg.2.2 r
-              have gg := symStr0_mapVars_snd_ge g renN renS symN (Z' + 1)
-              have gr := adaptH0VarsCore_snd_ge ψ₁ ψ₂ renN renS' freshN pg.2.1 pg.2.2 r
-              have hng : pg.1.hasLetStrBinder Z' = false := by
-                cases hq : pg.1.hasLetStrBinder Z'
-                · rfl
-                · have := hg.2 Z' hq; try dsimp only [Z', pg] at *; omega
-              have hnr : rr.1.hasBinderStrVar Z' = false := by
-                cases hq : rr.1.hasBinderStrVar Z'
-                · rfl
-                · have := hr.2 Z' hq; try dsimp only [Z', pg, rr] at *; omega
-              refine ⟨by simp [Z', pg, rr, hng, hnr, hg.1, hr.1], fun W hW => ?_⟩
-              simp only [Bool.or_eq_true, decide_eq_true_eq, Bool.false_eq_true, false_or, or_false] at hW
-              rcases hW with rfl | h1 | h2
-              · try dsimp only [Z', pg, rr] at *; omega
-              · have := hg.2 W h1; try dsimp only [Z', pg, rr] at *; omega
-              · have := hr.2 W h2; try dsimp only [Z', pg, rr] at *; omega
-        | lamBAll z body =>
-            cases φ₁ <;> cases φ₂ <;> first | exact ⟨rfl, fun _ hw => by cases hw⟩ | skip
-            · exact adaptH0VarsCore_binderStr_spec _ _ renN renS freshN symN freshS (HVal0.lamBAll z body)
-            all_goals
-              dsimp only [HVal0.distinctLetStr, HVal0.hasBinderStrVar]
-              exact adaptH0VarsCore_binderStr_spec _ _
-                (updateEnv renN z (freshN + body.numBinders)) renS freshN symN freshS body
-termination_by φ₁ _ _ _ _ _ _ h => (φ₁.astDepth, sizeOf h)
-decreasing_by
-  all_goals first
-    | (apply Prod.Lex.right; decreasing_tactic)
-    | (apply Prod.Lex.left; simp [SOFormula.astDepth, astDepth_substNum']; try omega)
 
 private theorem numTerm_hasVar_mapVar_le_local (t : NumTerm) (renN : Nat → Nat) (u : Nat)
     (hu : numTermHasVar u t = true) : renN u ≤ (t.mapVar renN).maxVar := by
@@ -2180,6 +1786,123 @@ theorem usedFreeNumVar_substNum_var_irrel (x₁ x₂ v₁ v₂ u : Nat) (ψ : SO
   rw [usedFreeNumVar_congr_shape u r (sameStrBinders_substNum_var_congr x₂ x₁ _ _ (sameStrBinders_refl ψ))]
   exact h
 
+local macro "ufnNeg" rec:ident N:ident ψ₁:ident φ₂:ident renN:ident renS:ident freshN:ident symN:ident freshS:ident
+    hsame:ident hN:ident hu:ident h:term : tactic =>
+  `(tactic| cf2 $φ₂:ident $hsame:ident
+    (exact $rec:ident $N:ident $ψ₁:ident $renN:ident $renS:ident $freshN:ident $symN:ident $freshS:ident
+      $h (by hN_neg $hN:ident) $hsame:ident $hu:ident))
+
+private theorem adaptH0VarsCore_usedFreeNumVar_le_aux :
+    ∀ (N : Nat) (φ₁ : SOFormula) {φ₂ : SOFormula} (renN renS : Nat → Nat)
+      (freshN symN freshS : Nat) (h : HVal0) {u : Nat},
+      φ₁.astDepth + sizeOf h ≤ N →
+      SameStrBinders φ₁ φ₂ →
+      h.usedFreeNumVar φ₁ u = true →
+      renN u ≤ (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.maxVar
+  | 0, _, _, _, _, _, _, _, h, _, hN, _, _ => by have := hval0_sizeOf_pos h; omega
+  | N + 1, φ₁, φ₂, renN, renS, freshN, symN, freshS, h, u, hN, hsame, hu => by
+      rw [HVal0.usedFreeNumVar.eq_def] at hu
+      by_cases hnq : hasNoStrQuant φ₁ = true
+      · simp only [hnq, ↓reduceIte] at hu; cases hu
+      · have hnq1 : hasNoStrQuant φ₁ = false := Bool.eq_false_iff.mpr hnq
+        simp only [hnq1, Bool.false_eq_true, ↓reduceIte] at hu; unfoldAC hnq1
+        cases h with
+        | unit => cases hu
+        | ite c a b =>
+            simp only [HVal0.ite.sizeOf_spec, Bool.or_eq_true] at hN hu; dsimp only [HVal0.maxVar]
+            rcases hu with (hc | ha) | hb
+            · exact le_maxL (symBool0_mapVars_free_le u c renN renS symN freshS hc)
+            · exact le_maxRL (adaptH0VarsCore_usedFreeNumVar_le_aux N φ₁ renN renS freshN _ _ a (by omega) hsame ha)
+            · exact le_maxRR (adaptH0VarsCore_usedFreeNumVar_le_aux N φ₁ renN renS
+                (freshN + a.numBinders) _ _ b (by omega) hsame hb)
+        | letNum x n body =>
+            simp only [HVal0.letNum.sizeOf_spec, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hN hu
+            dsimp only [HVal0.maxVar]
+            rcases hu with hn | ⟨hne, hb⟩
+            · exact le_maxRL (symNum0_mapVars_free_le u n renN renS symN freshS hn)
+            · let pn := n.mapVars renN renS symN freshS
+              exact le_maxRR (updateEnv_ne_le hne (adaptH0VarsCore_usedFreeNumVar_le_aux N φ₁ (φ₂ := φ₂)
+                (updateEnv renN x (freshN + body.numBinders)) renS freshN pn.2.1 pn.2.2 body (by omega) hsame hb))
+        | letMin x t cond body =>
+            simp only [HVal0.letMin.sizeOf_spec, Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hN hu
+            dsimp only [HVal0.maxVar]; let ren' := updateEnv renN x (freshN + body.numBinders)
+            rcases hu with ht | ⟨hne, hc | hb⟩
+            · have hle := numTerm_hasVar_mapVar_le_local (numTermMapStr renS t) renN u
+                (by rwa [numTermHasVar_numTermMapStr'])
+              rw [← numTermMapStr_mapVar_comm] at hle; exact le_maxRL hle
+            · exact le_maxRR (le_maxL (updateEnv_ne_le hne (symBool0_mapVars_free_le u cond ren' renS symN freshS hc)))
+            · let pc := cond.mapVars ren' renS symN freshS
+              exact le_maxRR (le_maxR (updateEnv_ne_le hne (adaptH0VarsCore_usedFreeNumVar_le_aux N φ₁ (φ₂ := φ₂)
+                ren' renS freshN pc.2.1 pc.2.2 body (by omega) hsame hb)))
+        | letStr Z g body =>
+            simp only [HVal0.letStr.sizeOf_spec, Bool.or_eq_true] at hN hu; dsimp only [HVal0.maxVar]
+            rcases hu with hg | hb
+            · exact le_maxL (symStr0_mapVars_free_le u g renN renS symN freshS hg)
+            · exact le_maxR (adaptH0VarsCore_usedFreeNumVar_le_aux N φ₁ renN
+                (updateEnv renS Z (g.mapVars renN renS symN freshS).2.2) freshN _ _ body (by omega) hsame hb)
+        | pair ha hb =>
+            cases φ₁ with
+            | neg ψ₁ => ufnNeg adaptH0VarsCore_usedFreeNumVar_le_aux N ψ₁ φ₂ renN renS freshN symN freshS
+                hsame hN hu (.pair ha hb)
+            | and a₁ b₁ | or a₁ b₁ | imp a₁ b₁ =>
+                cf2 φ₂ hsame (
+                  simp only [HVal0.pair.sizeOf_spec, SOFormula.astDepth, Bool.or_eq_true] at hN hu
+                  dsimp only [HVal0.maxVar]
+                  rcases hu with h1 | h2
+                  · exact le_maxL (adaptH0VarsCore_usedFreeNumVar_le_aux N a₁ renN renS freshN symN freshS
+                      ha (by omega) hsame.1 h1)
+                  · exact le_maxR (adaptH0VarsCore_usedFreeNumVar_le_aux N b₁ renN renS
+                      (freshN + ha.numBinders) _ _ hb (by omega) hsame.2 h2))
+            | _ => cases hu
+        | num n r =>
+            cases φ₁ with
+            | neg ψ₁ => ufnNeg adaptH0VarsCore_usedFreeNumVar_le_aux N ψ₁ φ₂ renN renS freshN symN freshS
+                hsame hN hu (.num n r)
+            | bAll x₁ _ ψ₁ | bEx x₁ _ ψ₁ =>
+                cf2 φ₂ hsame (
+                  simp only [HVal0.num.sizeOf_spec, SOFormula.astDepth, Bool.or_eq_true] at hN hu
+                  dsimp only [HVal0.maxVar]
+                  rcases hu with hn | hr
+                  · exact le_maxL (symNum0_mapVars_free_le u n renN renS symN freshS hn)
+                  · have hd : (sNum1 x₁ ψ₁ r).astDepth + sizeOf r ≤ N := by rw [astDepth_substNum']; omega
+                    exact le_maxR (adaptH0VarsCore_usedFreeNumVar_le_aux N _ renN renS freshN _ _ r hd
+                        (sameStrBinders_substNum_var_congr _ _ _ _ hsame)
+                        (usedFreeNumVar_substNum_var_irrel x₁ x₁ (ψ₁.maxNumVar + 1) _ u ψ₁ r hr)))
+            | _ => cases hu
+        | str g r =>
+            cases φ₁ with
+            | neg ψ₁ => ufnNeg adaptH0VarsCore_usedFreeNumVar_le_aux N ψ₁ φ₂ renN renS freshN symN freshS
+                hsame hN hu (.str g r)
+            | exStr X₁ _ ψ₁ | allStr X₁ _ ψ₁ =>
+                cf2 φ₂ hsame (
+                  simp only [HVal0.str.sizeOf_spec, SOFormula.astDepth, Bool.or_eq_true] at hN hu
+                  dsimp only [HVal0.maxVar]
+                  rcases hu with hg | hr
+                  · exact le_maxRL (symStr0_mapVars_free_le u g renN renS symN (freshS + 1) hg)
+                  · exact le_maxRR (adaptH0VarsCore_usedFreeNumVar_le_aux N ψ₁ renN _ freshN _ _
+                        r (by omega) hsame hr))
+            | _ => cases hu
+        | lamBAll z body =>
+            cases φ₁ with
+            | neg ψ₁ => ufnNeg adaptH0VarsCore_usedFreeNumVar_le_aux N ψ₁ φ₂ renN renS freshN symN freshS
+                hsame hN hu (.lamBAll z body)
+            | bAll x₁ _ ψ₁ | bEx x₁ _ ψ₁ =>
+                cases φ₂ with
+                | bAll x₂ _ ψ₂ | bEx x₂ _ ψ₂ =>
+                    first | exact False.elim hsame | (
+                      simp only [HVal0.lamBAll.sizeOf_spec, SOFormula.astDepth, Bool.and_eq_true,
+                        decide_eq_true_eq] at hN hu; dsimp only [HVal0.maxVar]
+                      have hd : (ψ₁.substNum x₁ (.var z)).astDepth + sizeOf body ≤ N := by
+                        rw [astDepth_substNum']; omega
+                      exact le_maxR (updateEnv_ne_le hu.1
+                        (adaptH0VarsCore_usedFreeNumVar_le_aux N (ψ₁.substNum x₁ (.var z))
+                        (φ₂ := ψ₂.substNum x₂ (.var (freshN + body.numBinders)))
+                        (updateEnv renN z (freshN + body.numBinders)) renS freshN symN freshS body hd
+                        (sameStrBinders_substNum_var_congr _ _ _ _ hsame)
+                        (usedFreeNumVar_substNum_var_irrel x₁ x₁ (ψ₁.maxNumVar + 1) z u ψ₁ body hu.2))))
+                | _ => exact False.elim hsame
+            | _ => cases hu
+
 /-- Every used free numeric variable `u` in `h` under `φ₁` has `renN u ≤ h'.maxVar` when
     `SameStrBinders φ₁ φ₂`. -/
 theorem adaptH0VarsCore_usedFreeNumVar_le :
@@ -2188,140 +1911,9 @@ theorem adaptH0VarsCore_usedFreeNumVar_le :
       SameStrBinders φ₁ φ₂ →
       h.usedFreeNumVar φ₁ u = true →
       renN u ≤ (adaptH0VarsCore φ₁ φ₂ renN renS freshN symN freshS h).1.maxVar
-  | φ₁, φ₂, renN, renS, freshN, symN, freshS, h => by
-      intro u hsame hu
-      rw [HVal0.usedFreeNumVar.eq_def] at hu
-      rw [adaptH0VarsCore.eq_def]
-      split
-      · rename_i hnq; simp [hnq] at hu
-      · rename_i hnq; simp only [hnq, Bool.false_eq_true, ↓reduceIte] at hu
-        cases h with
-        | unit => cases hu
-        | ite c a b =>
-            simp only [Bool.or_eq_true] at hu
-            dsimp only [HVal0.maxVar]
-            rcases hu with (hc | ha) | hb
-            · exact Nat.le_trans (symBool0_mapVars_free_le u c renN renS symN freshS hc)
-                (Nat.le_max_left _ _)
-            · exact Nat.le_trans (adaptH0VarsCore_usedFreeNumVar_le φ₁ φ₂ renN renS freshN
-                  (c.mapVars renN renS symN freshS).2.1 (c.mapVars renN renS symN freshS).2.2
-                  a u hsame ha)
-                (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-            · exact Nat.le_trans (adaptH0VarsCore_usedFreeNumVar_le φ₁ φ₂ renN renS
-                  (freshN + a.numBinders) _ _ b u hsame hb)
-                (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-        | letNum x n body =>
-            simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hu
-            dsimp only [HVal0.maxVar]
-            rcases hu with hn | ⟨hne, hb⟩
-            · exact Nat.le_trans (symNum0_mapVars_free_le u n renN renS symN freshS hn)
-                (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-            · have ih := adaptH0VarsCore_usedFreeNumVar_le φ₁ φ₂
-                (updateEnv renN x (freshN + body.numBinders)) renS freshN
-                (n.mapVars renN renS symN freshS).2.1 (n.mapVars renN renS symN freshS).2.2
-                body u hsame hb
-              simp only [updateEnv, hne, ↓reduceIte] at ih
-              exact Nat.le_trans ih (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-        | letMin x t cond body =>
-            simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at hu
-            dsimp only [HVal0.maxVar]
-            rcases hu with ht | ⟨hne, hcb⟩
-            · have hle := numTerm_hasVar_mapVar_le_local (numTermMapStr renS t) renN u
-                (by rwa [numTermHasVar_numTermMapStr'])
-              rw [← numTermMapStr_mapVar_comm] at hle
-              exact Nat.le_trans hle (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-            · rcases hcb with hc | hb
-              · have ih := symBool0_mapVars_free_le u cond
-                  (updateEnv renN x (freshN + body.numBinders)) renS symN freshS hc
-                simp only [updateEnv, hne, ↓reduceIte] at ih
-                exact Nat.le_trans ih (Nat.le_trans (Nat.le_max_left _ _)
-                  (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
-              · have ih := adaptH0VarsCore_usedFreeNumVar_le φ₁ φ₂
-                  (updateEnv renN x (freshN + body.numBinders)) renS freshN
-                  (cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).2.1
-                  (cond.mapVars (updateEnv renN x (freshN + body.numBinders)) renS symN freshS).2.2
-                  body u hsame hb
-                simp only [updateEnv, hne, ↓reduceIte] at ih
-                exact Nat.le_trans ih (Nat.le_trans (Nat.le_max_right _ _)
-                  (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)))
-        | letStr Z g body =>
-            simp only [Bool.or_eq_true] at hu
-            dsimp only [HVal0.maxVar]
-            rcases hu with hg | hb
-            · exact Nat.le_trans (symStr0_mapVars_free_le u g renN renS symN freshS hg)
-                (Nat.le_max_left _ _)
-            · exact Nat.le_trans (adaptH0VarsCore_usedFreeNumVar_le φ₁ φ₂ renN
-                  (updateEnv renS Z (g.mapVars renN renS symN freshS).2.2) freshN
-                  (g.mapVars renN renS symN freshS).2.1
-                  ((g.mapVars renN renS symN freshS).2.2 + 1) body u hsame hb)
-                (Nat.le_max_right _ _)
-        | pair ha hb =>
-            cases φ₁ <;> cases φ₂ <;> first | (exact False.elim hsame) | (cases hu) | skip
-            · exact adaptH0VarsCore_usedFreeNumVar_le _ _ renN renS freshN symN freshS
-                (HVal0.pair ha hb) u hsame hu
-            all_goals
-              simp only [Bool.or_eq_true] at hu
-              dsimp only [HVal0.maxVar]
-              rcases hu with h1 | h2
-              · exact Nat.le_trans (adaptH0VarsCore_usedFreeNumVar_le _ _ renN renS freshN symN freshS
-                    ha u hsame.1 h1) (Nat.le_max_left _ _)
-              · exact Nat.le_trans (adaptH0VarsCore_usedFreeNumVar_le _ _ renN renS
-                    (freshN + ha.numBinders) _ _ hb u hsame.2 h2) (Nat.le_max_right _ _)
-        | num n r =>
-            cases φ₁ <;> cases φ₂ <;> first | (exact False.elim hsame) | (cases hu) | skip
-            · exact adaptH0VarsCore_usedFreeNumVar_le _ _ renN renS freshN symN freshS
-                (HVal0.num n r) u hsame hu
-            all_goals
-              rename_i x₁ _ ψ₁ x₂ _ ψ₂
-              simp only [Bool.or_eq_true] at hu
-              dsimp only [HVal0.maxVar]
-              rcases hu with hn | hr
-              · exact Nat.le_trans (symNum0_mapVars_free_le u n renN renS symN freshS hn)
-                  (Nat.le_max_left _ _)
-              · exact Nat.le_trans (adaptH0VarsCore_usedFreeNumVar_le
-                    (ψ₁.substNum x₁ (.var (max x₁ (max ψ₁.maxNumVar r.maxVar) + 1)))
-                    (ψ₂.substNum x₂ (.var (max x₂ (max ψ₂.maxNumVar (max freshN symN)) + 1)))
-                    renN renS freshN (n.mapVars renN renS symN freshS).2.1
-                    (n.mapVars renN renS symN freshS).2.2
-                    r u (sameStrBinders_substNum_var_congr _ _ _ _ hsame)
-                    (usedFreeNumVar_substNum_var_irrel x₁ x₁ (ψ₁.maxNumVar + 1)
-                      (max x₁ (max ψ₁.maxNumVar r.maxVar) + 1) u ψ₁ r hr))
-                  (Nat.le_max_right _ _)
-        | str g r =>
-            cases φ₁ <;> cases φ₂ <;> first | (exact False.elim hsame) | (cases hu) | skip
-            · exact adaptH0VarsCore_usedFreeNumVar_le _ _ renN renS freshN symN freshS
-                (HVal0.str g r) u hsame hu
-            all_goals
-              rename_i X₁ t₁ ψ₁ X₂ t₂ ψ₂
-              simp only [Bool.or_eq_true] at hu
-              dsimp only [HVal0.maxVar]
-              rcases hu with hg | hr
-              · exact Nat.le_trans (symStr0_mapVars_free_le u g renN renS symN (freshS + 1) hg)
-                  (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-              · exact Nat.le_trans (adaptH0VarsCore_usedFreeNumVar_le ψ₁ ψ₂ renN _ freshN _ _
-                    r u hsame hr)
-                  (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-        | lamBAll z body =>
-            cases φ₁ <;> cases φ₂ <;> first | (exact False.elim hsame) | (cases hu) | skip
-            · exact adaptH0VarsCore_usedFreeNumVar_le _ _ renN renS freshN symN freshS
-                (HVal0.lamBAll z body) u hsame hu
-            all_goals
-              rename_i x₁ _ ψ₁ x₂ _ ψ₂
-              simp only [Bool.and_eq_true, decide_eq_true_eq] at hu
-              dsimp only [HVal0.maxVar]
-              have ih := adaptH0VarsCore_usedFreeNumVar_le
-                (ψ₁.substNum x₁ (.var z))
-                (ψ₂.substNum x₂ (.var (freshN + body.numBinders)))
-                (updateEnv renN z (freshN + body.numBinders)) renS freshN symN freshS
-                body u (sameStrBinders_substNum_var_congr _ _ _ _ hsame)
-                (usedFreeNumVar_substNum_var_irrel x₁ x₁ (ψ₁.maxNumVar + 1) z u ψ₁ body hu.2)
-              simp only [updateEnv, hu.1, ↓reduceIte] at ih
-              exact Nat.le_trans ih (Nat.le_max_right _ _)
-termination_by φ₁ _ _ _ _ _ _ h => (φ₁.astDepth, sizeOf h)
-decreasing_by
-  all_goals first
-    | (apply Prod.Lex.right; decreasing_tactic)
-    | (apply Prod.Lex.left; simp_all [SOFormula.astDepth, astDepth_substNum']; try omega)
+  | φ₁, _, renN, renS, freshN, symN, freshS, h, _, hsame, hu =>
+      adaptH0VarsCore_usedFreeNumVar_le_aux (φ₁.astDepth + sizeOf h) φ₁
+        renN renS freshN symN freshS h le_rfl hsame hu
 
 /-- String variables free in `HVal0` expressions along active non-`Σ^B_0` paths of `φ`. -/
 def HVal0.usedFreeStrVar (φ : SOFormula) (W : Nat) (h : HVal0) : Bool :=
@@ -2362,84 +1954,75 @@ decreasing_by
     | (apply Prod.Lex.right; decreasing_tactic)
     | (apply Prod.Lex.left; simp [SOFormula.astDepth, astDepth_substNum']; try omega)
 
+private theorem usedFreeStrVar_le_maxStrVar_aux :
+    ∀ {W : Nat} (N : Nat) {φ : SOFormula} {h : HVal0},
+      φ.astDepth + sizeOf h ≤ N → h.usedFreeStrVar φ W = true → W ≤ h.maxStrVar
+  | _, 0, _, h, hN, _ => by have := hval0_sizeOf_pos h; omega
+  | W, N + 1, φ, h, hN, hu => by
+      rw [HVal0.usedFreeStrVar.eq_def] at hu
+      by_cases hnq : hasNoStrQuant φ = true
+      · simp only [hnq, ↓reduceIte] at hu; cases hu
+      · simp only [Bool.eq_false_iff.mpr hnq, Bool.false_eq_true, ↓reduceIte] at hu
+        cases h with
+        | unit => cases hu
+        | ite c a b =>
+            dsimp only [HVal0.maxStrVar]; simp only [HVal0.ite.sizeOf_spec] at hN
+            exact or3_max hu (symBool0_hasFreeStrVar_le_maxStrVar c)
+              (usedFreeStrVar_le_maxStrVar_aux N (h := a) (by omega))
+              (usedFreeStrVar_le_maxStrVar_aux N (h := b) (by omega))
+        | letNum _ n body =>
+            dsimp only [HVal0.maxStrVar]; simp only [HVal0.letNum.sizeOf_spec] at hN
+            exact or2_max hu (symNum0_hasFreeStrVar_le_maxStrVar n)
+              (usedFreeStrVar_le_maxStrVar_aux N (h := body) (by omega))
+        | letMin _ t cond body =>
+            dsimp only [HVal0.maxStrVar]; simp only [HVal0.letMin.sizeOf_spec] at hN
+            exact or3_max hu numTerm_hasStrVar_le_maxStrVar
+              (symBool0_hasFreeStrVar_le_maxStrVar cond)
+              (usedFreeStrVar_le_maxStrVar_aux N (h := body) (by omega))
+        | letStr _ g body =>
+            dsimp only [HVal0.maxStrVar]; simp only [HVal0.letStr.sizeOf_spec] at hN
+            exact le_maxR (or2_max hu (symStr0_hasFreeStrVar_le_maxStrVar g)
+              fun h => usedFreeStrVar_le_maxStrVar_aux N (by omega) (Bool.and_eq_true _ _ |>.mp h).2)
+        | pair ha hb =>
+            dsimp only [HVal0.maxStrVar]
+            cases φ with
+            | neg ψ => exact usedFreeStrVar_le_maxStrVar_aux N (by hN_neg hN) hu
+            | and a b | or a b | imp a b =>
+                simp only [HVal0.pair.sizeOf_spec, SOFormula.astDepth] at hN
+                exact or2_max hu (usedFreeStrVar_le_maxStrVar_aux N (h := ha) (by omega))
+                  (usedFreeStrVar_le_maxStrVar_aux N (h := hb) (by omega))
+            | _ => cases hu
+        | num n r =>
+            dsimp only [HVal0.maxStrVar]
+            cases φ with
+            | neg ψ => exact usedFreeStrVar_le_maxStrVar_aux N (by hN_neg hN) hu
+            | bAll x _ ψ | bEx x _ ψ =>
+                simp only [HVal0.num.sizeOf_spec, SOFormula.astDepth] at hN
+                exact or2_max hu (symNum0_hasFreeStrVar_le_maxStrVar n)
+                  fun hr => usedFreeStrVar_le_maxStrVar_aux N (by rw [astDepth_substNum']; omega) hr
+            | _ => cases hu
+        | str g r =>
+            dsimp only [HVal0.maxStrVar]
+            cases φ with
+            | neg ψ => exact usedFreeStrVar_le_maxStrVar_aux N (by hN_neg hN) hu
+            | exStr _ _ ψ | allStr _ _ ψ =>
+                simp only [HVal0.str.sizeOf_spec, SOFormula.astDepth] at hN
+                exact or2_max hu (symStr0_hasFreeStrVar_le_maxStrVar g)
+                  fun h => usedFreeStrVar_le_maxStrVar_aux N (by omega) (Bool.and_eq_true _ _ |>.mp h).2
+            | _ => cases hu
+        | lamBAll z body =>
+            cases φ with
+            | neg ψ => exact usedFreeStrVar_le_maxStrVar_aux N (by hN_neg hN) hu
+            | bAll x _ ψ | bEx x _ ψ =>
+                simp only [HVal0.lamBAll.sizeOf_spec, SOFormula.astDepth] at hN
+                have hd : (ψ.substNum x (.var z)).astDepth + sizeOf body ≤ N := by rw [astDepth_substNum']; omega
+                exact usedFreeStrVar_le_maxStrVar_aux N (h := body) hd hu
+            | _ => cases hu
+
 /-- Any used free string variable of `h` under `φ` is bounded by `h.maxStrVar`. -/
 theorem usedFreeStrVar_le_maxStrVar (W : Nat) :
     ∀ (φ : SOFormula) (h : HVal0), h.usedFreeStrVar φ W = true → W ≤ h.maxStrVar
-  | φ, h, hu => by
-      rw [HVal0.usedFreeStrVar.eq_def] at hu
-      split at hu
-      · cases hu
-      · cases h with
-        | unit => cases hu
-        | ite c a b =>
-            simp only [Bool.or_eq_true] at hu
-            dsimp only [HVal0.maxStrVar]
-            rcases hu with (hc | ha) | hb
-            · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W c hc) (Nat.le_max_left _ _)
-            · exact Nat.le_trans (usedFreeStrVar_le_maxStrVar W φ a ha)
-                (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-            · exact Nat.le_trans (usedFreeStrVar_le_maxStrVar W φ b hb)
-                (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-        | letNum _ n body =>
-            simp only [Bool.or_eq_true] at hu
-            dsimp only [HVal0.maxStrVar]
-            rcases hu with hn | hb
-            · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W n hn) (Nat.le_max_left _ _)
-            · exact Nat.le_trans (usedFreeStrVar_le_maxStrVar W φ body hb) (Nat.le_max_right _ _)
-        | letMin _ t cond body =>
-            simp only [Bool.or_eq_true] at hu
-            dsimp only [HVal0.maxStrVar]
-            rcases hu with (ht | hc) | hb
-            · exact Nat.le_trans (numTerm_hasStrVar_le_maxStrVar ht) (Nat.le_max_left _ _)
-            · exact Nat.le_trans (symBool0_hasFreeStrVar_le_maxStrVar W cond hc)
-                (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-            · exact Nat.le_trans (usedFreeStrVar_le_maxStrVar W φ body hb)
-                (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-        | letStr _ g body =>
-            simp only [Bool.or_eq_true, Bool.and_eq_true] at hu
-            dsimp only [HVal0.maxStrVar]
-            rcases hu with hg | ⟨_, hb⟩
-            · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W g hg)
-                (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_right _ _))
-            · exact Nat.le_trans (usedFreeStrVar_le_maxStrVar W φ body hb)
-                (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-        | pair ha hb =>
-            cases φ <;> try cases hu
-            · exact usedFreeStrVar_le_maxStrVar W _ (HVal0.pair ha hb) hu
-            all_goals
-              simp only [Bool.or_eq_true] at hu
-              dsimp only [HVal0.maxStrVar]
-              rcases hu with h1 | h2
-              · exact Nat.le_trans (usedFreeStrVar_le_maxStrVar W _ ha h1) (Nat.le_max_left _ _)
-              · exact Nat.le_trans (usedFreeStrVar_le_maxStrVar W _ hb h2) (Nat.le_max_right _ _)
-        | num n r =>
-            cases φ <;> try cases hu
-            · exact usedFreeStrVar_le_maxStrVar W _ (HVal0.num n r) hu
-            all_goals
-              simp only [Bool.or_eq_true] at hu
-              dsimp only [HVal0.maxStrVar]
-              rcases hu with hn | hr
-              · exact Nat.le_trans (symNum0_hasFreeStrVar_le_maxStrVar W n hn) (Nat.le_max_left _ _)
-              · exact Nat.le_trans (usedFreeStrVar_le_maxStrVar W _ r hr) (Nat.le_max_right _ _)
-        | str g r =>
-            cases φ <;> try cases hu
-            · exact usedFreeStrVar_le_maxStrVar W _ (HVal0.str g r) hu
-            all_goals
-              simp only [Bool.or_eq_true, Bool.and_eq_true] at hu
-              dsimp only [HVal0.maxStrVar]
-              rcases hu with hg | ⟨_, hr⟩
-              · exact Nat.le_trans (symStr0_hasFreeStrVar_le_maxStrVar W g hg) (Nat.le_max_left _ _)
-              · exact Nat.le_trans (usedFreeStrVar_le_maxStrVar W _ r hr) (Nat.le_max_right _ _)
-        | lamBAll z body =>
-            cases φ <;> try cases hu
-            · exact usedFreeStrVar_le_maxStrVar W _ (HVal0.lamBAll z body) hu
-            all_goals
-              exact usedFreeStrVar_le_maxStrVar W _ body hu
-termination_by φ h _ => (φ.astDepth, sizeOf h)
-decreasing_by
-  all_goals first
-    | (apply Prod.Lex.right; decreasing_tactic)
-    | (apply Prod.Lex.left; simp_all [SOFormula.astDepth, astDepth_substNum']; try omega)
+  | φ, h, hu => usedFreeStrVar_le_maxStrVar_aux (φ.astDepth + sizeOf h) le_rfl hu
 
 /-- Formula relation implies agreement of quantifier shapes above `Σ^B_0` leaves. -/
 theorem formulaRel_sameStrBinders {ρ₁ ρ₂ : Nat → Nat} {σ₁ σ₂ : Nat → Word}
@@ -2459,10 +2042,9 @@ theorem soStrCap_bin_left (a b : SOFormula) :
     a.strCap ≤ max a.maxStrVar b.maxStrVar + 2 * (a.bAllCount + b.bAllCount) *
       (a.strQuantCount + b.strQuantCount) := by
   dsimp only [SOFormula.strCap]
-  have h1 : a.maxStrVar ≤ max a.maxStrVar b.maxStrVar := Nat.le_max_left _ _
-  have h2 : 2 * a.bAllCount * a.strQuantCount ≤
-      2 * (a.bAllCount + b.bAllCount) * (a.strQuantCount + b.strQuantCount) :=
-    Nat.mul_le_mul (Nat.mul_le_mul_left 2 (Nat.le_add_right _ _)) (Nat.le_add_right _ _)
+  have := le_maxL (a := a.maxStrVar) (c := b.maxStrVar) le_rfl
+  have := Nat.mul_le_mul (Nat.mul_le_mul_left 2 (Nat.le_add_right a.bAllCount b.bAllCount))
+    (Nat.le_add_right a.strQuantCount b.strQuantCount)
   omega
 
 /-- Right-child bound for `SOFormula.strCap` inside binary connectives. -/
@@ -2470,31 +2052,25 @@ theorem soStrCap_bin_right (a b : SOFormula) :
     b.strCap ≤ max a.maxStrVar b.maxStrVar + 2 * (a.bAllCount + b.bAllCount) *
       (a.strQuantCount + b.strQuantCount) := by
   dsimp only [SOFormula.strCap]
-  have h1 : b.maxStrVar ≤ max a.maxStrVar b.maxStrVar := Nat.le_max_right _ _
-  have h2 : 2 * b.bAllCount * b.strQuantCount ≤
-      2 * (a.bAllCount + b.bAllCount) * (a.strQuantCount + b.strQuantCount) :=
-    Nat.mul_le_mul (Nat.mul_le_mul_left 2 (Nat.le_add_left _ _)) (Nat.le_add_left _ _)
+  have := le_maxR (a := b.maxStrVar) (b := a.maxStrVar) le_rfl
+  have := Nat.mul_le_mul (Nat.mul_le_mul_left 2 (Nat.le_add_left b.bAllCount a.bAllCount))
+    (Nat.le_add_left b.strQuantCount a.strQuantCount)
+  omega
+
+private theorem soStrCap_str_aux {X : Nat} {t : NumTerm} {ψ : SOFormula} :
+    ψ.strCap ≤ max X (max (numTermMaxStrVar t) ψ.maxStrVar) + 2 * ψ.bAllCount * (ψ.strQuantCount + 1) := by
+  dsimp only [SOFormula.strCap]
+  have := le_maxRR (a := ψ.maxStrVar) (b := X) (c := numTermMaxStrVar t) le_rfl
+  have := Nat.mul_le_mul_left (2 * ψ.bAllCount) (Nat.le_add_right ψ.strQuantCount 1)
   omega
 
 /-- Body bound for `SOFormula.strCap` inside `exStr`. -/
 theorem soStrCap_exStr_child (X : Nat) (t : NumTerm) (ψ : SOFormula) :
-    ψ.strCap ≤ (SOFormula.exStr X t ψ).strCap := by
-  dsimp only [SOFormula.strCap, SOFormula.maxStrVar, SOFormula.bAllCount, SOFormula.strQuantCount]
-  have h1 : ψ.maxStrVar ≤ max X (max (numTermMaxStrVar t) ψ.maxStrVar) :=
-    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
-  have h2 : 2 * ψ.bAllCount * ψ.strQuantCount ≤ 2 * ψ.bAllCount * (ψ.strQuantCount + 1) :=
-    Nat.mul_le_mul_left _ (Nat.le_succ _)
-  omega
+    ψ.strCap ≤ (SOFormula.exStr X t ψ).strCap := soStrCap_str_aux
 
 /-- Body bound for `SOFormula.strCap` inside `allStr`. -/
 theorem soStrCap_allStr_child (X : Nat) (t : NumTerm) (ψ : SOFormula) :
-    ψ.strCap ≤ (SOFormula.allStr X t ψ).strCap := by
-  dsimp only [SOFormula.strCap, SOFormula.maxStrVar, SOFormula.bAllCount, SOFormula.strQuantCount]
-  have h1 : ψ.maxStrVar ≤ max X (max (numTermMaxStrVar t) ψ.maxStrVar) :=
-    Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_right _ _)
-  have h2 : 2 * ψ.bAllCount * ψ.strQuantCount ≤ 2 * ψ.bAllCount * (ψ.strQuantCount + 1) :=
-    Nat.mul_le_mul_left _ (Nat.le_succ _)
-  omega
+    ψ.strCap ≤ (SOFormula.allStr X t ψ).strCap := soStrCap_str_aux
 
 /-- Eliminates `hasAnyNumVar u = false` on a `bAll` formula. -/
 theorem soHasAnyNumVar_bAll_elim {u x : Nat} {b : NumTerm} {ψ : SOFormula}
@@ -2532,23 +2108,18 @@ theorem formulaRel_substNum_var_both {x₁ x₂ v₁ v₂ m : Nat}
     (hb : FormulaRel (updateEnv ρ₁ x₁ m) (updateEnv ρ₂ x₂ m) σ₁ σ₂ ψ₁ ψ₂) :
     FormulaRel (updateEnv ρ₁ v₁ m) (updateEnv ρ₂ v₂ m) σ₁ σ₂
       (ψ₁.substNum x₁ (.var v₁)) (ψ₂.substNum x₂ (.var v₂)) := by
+  have comm (x v : Nat) (ρ : Nat → Nat) :
+      updateEnv (updateEnv ρ x m) v m = updateEnv (updateEnv ρ v m) x m :=
+    funext fun y => by by_cases h1 : y = x <;> by_cases h2 : y = v <;> simp [updateEnv, h1, h2]
   have h1 := formulaRel_substNum_left x₁ (.var v₁) ψ₁ (updateEnv ρ₁ v₁ m) σ₁
-  simp only [NumTerm.eval, NumTerm.evalLen, updateEnv_same] at h1
+  have h2 := formulaRel_substNum_right x₂ (.var v₂) ψ₂ (updateEnv ρ₂ v₂ m) σ₂
+  simp only [NumTerm.eval, NumTerm.evalLen, updateEnv_same] at h1 h2
   have hbL := formulaRel_updateNum_unused_left v₁ m
     (soHasFreeNumVar_false_of_hasAnyNumVar_false ψ₁ (soHasAnyNumVar_of_gt ψ₁ hv₁)) hb
-  have hcomm1 : updateEnv (updateEnv ρ₁ x₁ m) v₁ m = updateEnv (updateEnv ρ₁ v₁ m) x₁ m := by
-    funext y
-    by_cases hy1 : y = x₁ <;> by_cases hy2 : y = v₁ <;> simp [updateEnv, hy1, hy2]
-  rw [hcomm1] at hbL
-  have h12 := formulaRel_trans h1 hbL
-  have h2 := formulaRel_substNum_right x₂ (.var v₂) ψ₂ (updateEnv ρ₂ v₂ m) σ₂
-  simp only [NumTerm.eval, NumTerm.evalLen, updateEnv_same] at h2
+  rw [comm] at hbL
   have h12R := formulaRel_updateNum_unused_right v₂ m
-    (soHasFreeNumVar_false_of_hasAnyNumVar_false ψ₂ (soHasAnyNumVar_of_gt ψ₂ hv₂)) h12
-  have hcomm2 : updateEnv (updateEnv ρ₂ x₂ m) v₂ m = updateEnv (updateEnv ρ₂ v₂ m) x₂ m := by
-    funext y
-    by_cases hy1 : y = x₂ <;> by_cases hy2 : y = v₂ <;> simp [updateEnv, hy1, hy2]
-  rw [hcomm2] at h12R
+    (soHasFreeNumVar_false_of_hasAnyNumVar_false ψ₂ (soHasAnyNumVar_of_gt ψ₂ hv₂)) (formulaRel_trans h1 hbL)
+  rw [comm] at h12R
   exact formulaRel_trans h12R h2
 
 end PNP.SecondOrderPHHierarchy
