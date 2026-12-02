@@ -144,6 +144,8 @@ PNP.BKPSSuperlinearResolutionLB
 PNP.BKZFlatAC0ModPFregeCollapse
 PNP.BKZModularApproximateCountingCore
 PNP.BKZTodaCollapseBoundedArith
+PNP.BPTParityGameLowerBoundsAndHierarchy
+PNP.BPTParityGameUpperBounds
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
 PNP.BalancedTreeFregeDivConq
@@ -314,6 +316,8 @@ PNP.BoundedWitnessSearch
 PNP.BranchWidthResolutionDichotomyAtlas
 PNP.BrokenMosquitoScreenRealLB
 PNP.BussArbitraryHierarchyGrandAtlas
+PNP.BussCloteCPConnectivityAndNormForm
+PNP.BussCloteCPDivisorEquiv
 PNP.BussFormulaPebblingCore
 PNP.BussFregePHPCountingCore
 PNP.BussFregePHPPolyProof
@@ -399,8 +403,11 @@ PNP.CountMV0Independence
 PNP.CounterexampleSearch
 PNP.CountingAxiomsVsGatesAtlas
 PNP.CuttingPlanesAutomatabilityHardness
+PNP.CuttingPlanesFirstOrderDOMAtlas
+PNP.CuttingPlanesFixedDivisorCore
 PNP.CuttingPlanesRealInterpolationAtlas
 PNP.CuttingPlanesRealInterpolationCore
+PNP.CuttingPlanesRobustnessAndThresholdAtlas
 PNP.CuttingPlanesTimeSpaceTradeoffs
 PNP.CuttingPlanesVerifierCore
 PNP.CuttingPlanesWordArith
@@ -421,6 +428,7 @@ PNP.DeterministicLiftingAndPartitionAtlas
 PNP.DeterministicQueryLiftingCore
 PNP.DiagonalReduction
 PNP.DinurMeirTopDownFormulaDepth
+PNP.DiscretelyOrderedModulesCore
 PNP.DisjNPAndFiniteConsistencyAtlas
 PNP.DisjointNPPairsCore
 PNP.DisjunctionFreeMonotoneInterpolation
@@ -640,6 +648,8 @@ PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
 PNP.KrajicekCommInterpolationAtlas
 PNP.KrajicekCommInterpolationCore
+PNP.KrajicekDOMInterpolationAndIndependence
+PNP.KrajicekDOMToCPTranslation
 PNP.KrajicekDiagonalizationHierarchy
 PNP.KrajicekRandomForcingCore
 PNP.KrajicekRandomForcingModels
@@ -855,7 +865,9 @@ PNP.ParisWilkieAC0FregeCore
 PNP.ParisWilkieAC0FregeIndependence
 PNP.ParisWilkieWoodsHalvingCompiler
 PNP.ParisWilkieWoodsHalvingCore
+PNP.ParityGamePropositionalCore
 PNP.ParityGameUPCoUPAndWitnessing
+PNP.ParityGamesProofComplexityAtlas
 PNP.PartialDerivMatrixRankBounds
 PNP.PartialDerivativeDepth3BarrierAtlas
 PNP.PatternLanguage
@@ -987,9 +999,11 @@ PNP.RazShpilkaDeterministicNCPIT
 PNP.RazTzameretMultilinearPHPCore
 PNP.RazTzameretMultilinearPHPProof
 PNP.RazborovCompletePMResLB
+PNP.RazborovHardnessCompressionCore
 PNP.RazborovKernelGeneratorAtlas
 PNP.RazborovPCPHPLowerBound
 PNP.RazborovPseudoWidthWPHPCore
+PNP.RazborovSupercriticalSeparations
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
 PNP.ReadingTranslation
@@ -1132,6 +1146,8 @@ PNP.SubResolutionHierarchyCore
 PNP.SubsetSumROABPIPSLowerBound
 PNP.SubstructuralICCGrandAtlas
 PNP.SumOfSquaresCoreAndDuality
+PNP.SupercriticalResolutionCore
+PNP.SupercriticalTradeoffsAtlas
 PNP.SymmetricAlternationKannan
 PNP.SymmetryProofComplexityAtlas
 PNP.SymmetryRuleResolutionCore
