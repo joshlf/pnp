@@ -453,6 +453,7 @@ import PNP.ComprehensionReduction
 import PNP.ComputablePeanoProof
 import PNP.ComputableTableCompiler
 import PNP.ConcreteBoundedArithSNARG
+import PNP.ConicalJuntaAndNonnegRankCore
 import PNP.ConsFreeDataOrderHierarchyAtlas
 import PNP.ConsFreeFirstOrderMemoization
 import PNP.ConsFreeFirstOrderPTimeEquiv
@@ -647,6 +648,8 @@ import PNP.GKKSFischerDepth3Chasm
 import PNP.GKMPDagLiftingAndRRefLB
 import PNP.GKRSMonotoneCircuitFromTFNP
 import PNP.GKRSTFNPBlackBoxAndMonotoneSeps
+import PNP.GLMWZExtensionComplexityAndLogRankSep
+import PNP.GLMWZRectangleToJuntaCore
 import PNP.GPWBlockMinEntropyDensityRestore
 import PNP.GPWQueryToCommLiftingTheorem
 import PNP.GalesiKolodziejczykThapenPCRSpace
@@ -972,6 +975,7 @@ import PNP.NonCommDivisionAndCircuitAtlas
 import PNP.NonCommDivisionCircuitsCore
 import PNP.NonCommutativeFormulaAndABPCore
 import PNP.NonCommutativeFormulaIPSAndEFSim
+import PNP.NonnegativeJuntasGLMWZAtlas
 import PNP.NordstromClauseSpaceProjectionEngine
 import PNP.NordstromHastadLConfigPebblingCore
 import PNP.NordstromHastadNearOptimalSpaceSeparation

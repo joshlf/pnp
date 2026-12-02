@@ -454,6 +454,7 @@ PNP.ComprehensionReduction
 PNP.ComputablePeanoProof
 PNP.ComputableTableCompiler
 PNP.ConcreteBoundedArithSNARG
+PNP.ConicalJuntaAndNonnegRankCore
 PNP.ConsFreeDataOrderHierarchyAtlas
 PNP.ConsFreeFirstOrderMemoization
 PNP.ConsFreeFirstOrderPTimeEquiv
@@ -648,6 +649,8 @@ PNP.GKKSFischerDepth3Chasm
 PNP.GKMPDagLiftingAndRRefLB
 PNP.GKRSMonotoneCircuitFromTFNP
 PNP.GKRSTFNPBlackBoxAndMonotoneSeps
+PNP.GLMWZExtensionComplexityAndLogRankSep
+PNP.GLMWZRectangleToJuntaCore
 PNP.GPWBlockMinEntropyDensityRestore
 PNP.GPWQueryToCommLiftingTheorem
 PNP.GalesiKolodziejczykThapenPCRSpace
@@ -973,6 +976,7 @@ PNP.NonCommDivisionAndCircuitAtlas
 PNP.NonCommDivisionCircuitsCore
 PNP.NonCommutativeFormulaAndABPCore
 PNP.NonCommutativeFormulaIPSAndEFSim
+PNP.NonnegativeJuntasGLMWZAtlas
 PNP.NordstromClauseSpaceProjectionEngine
 PNP.NordstromHastadLConfigPebblingCore
 PNP.NordstromHastadNearOptimalSpaceSeparation
