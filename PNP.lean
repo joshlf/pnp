@@ -912,6 +912,7 @@ import PNP.MatrixProofComplexityAtlas
 import PNP.MatrixRankBarrierAtlas
 import PNP.MemoizedDPLLAndCachingAtlas
 import PNP.MerlinArthurProofSystemsAndCollapse
+import PNP.MethodOfApproximationsBarrierAtlas
 import PNP.MinskyPartrec
 import PNP.ModalFregeCalculiCore
 import PNP.ModalMonotoneFeasibleInterpolation
@@ -1254,6 +1255,8 @@ import PNP.RazTzameretMultilinearPHPCore
 import PNP.RazTzameretMultilinearPHPProof
 import PNP.RazYehudayoffExpLBAndHierarchy
 import PNP.RazYehudayoffProductDecompositionCore
+import PNP.RazborovApproxBarrierVsMonotoneEscape
+import PNP.RazborovApproximationModelCore
 import PNP.RazborovCircuitLowerBoundFormulaCore
 import PNP.RazborovCompletePMResLB
 import PNP.RazborovHardnessCompressionCore
@@ -1269,6 +1272,7 @@ import PNP.RazborovPRGToUnprovabilityEngine
 import PNP.RazborovPseudoWidthWPHPCore
 import PNP.RazborovSplitBAAndNaturalProofsBridge
 import PNP.RazborovSupercriticalSeparations
+import PNP.RazborovSymmetricAndArbitraryBarrier
 import PNP.RazborovUnprovabilityBarrier
 import PNP.RazborovUnprovabilityCore
 import PNP.RazborovWigdersonDepth3ThresholdLB

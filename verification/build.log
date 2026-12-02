@@ -1,9 +1,22 @@
-ℹ [4336/4667] Replayed PNP.BISRandomGraphExtensionCore
+ℹ [4339/4637] Replayed PNP.BISRandomGraphExtensionCore
 info: PNP/BISRandomGraphExtensionCore.lean:1348:0: Error in Linarith.normalizeDenominatorsLHS: Expr.rewrite may not produce subgoals.
-ℹ [4666/5181] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4669/5135] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4920/5181] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4904/5135] Replayed PNP.HHLAffineSubspaceFourierCore
+info: PNP/HHLAffineSubspaceFourierCore.lean:2022:38: Try this:
+  [apply] ring_nf
+  
+  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
+    
+  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
+info: PNP/HHLAffineSubspaceFourierCore.lean:2023:39: Try this:
+  [apply] ring_nf
+  
+  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
+    
+  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
+ℹ [4926/5135] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1840,30 +1853,14 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [5145/5181] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [5156/5190] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [5173/5183] Built PNP.BFNWSubexpDerandomizationCore (4.2s)
-✔ [5174/5183] Built PNP.BFNWLowDegreeExtensionCore (4.6s)
-✔ [5175/5183] Built PNP.XORCommFourierSparsityCore (6.8s)
-✔ [5176/5183] Built PNP.BFNWPublishableProofsCollapse (4.5s)
-✔ [5177/5183] Built PNP.PublishableProofsBFNWAtlas (3.0s)
-ℹ [5178/5183] Built PNP.HHLAffineSubspaceFourierCore (13s)
-info: PNP/HHLAffineSubspaceFourierCore.lean:2022:38: Try this:
-  [apply] ring_nf
-  
-  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
-    
-  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-info: PNP/HHLAffineSubspaceFourierCore.lean:2023:39: Try this:
-  [apply] ring_nf
-  
-  The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
-    
-  Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-✔ [5179/5183] Built PNP.HHLXORProtocolToPDTReduction (13s)
-✔ [5180/5183] Built PNP.XORProtocolsHHLAtlas (4.7s)
-✔ [5181/5183] Built PNP (6.0s)
-ℹ [5182/5183] Built PNP.AxiomAudit (334s)
-info: PNP/AxiomAudit.lean:1664:0: AXIOM_AUDIT_OK declarations=627171 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (5183 jobs).
+✔ [5184/5190] Built PNP.RazborovApproximationModelCore (3.8s)
+✔ [5185/5190] Built PNP.RazborovSymmetricAndArbitraryBarrier (4.1s)
+✔ [5186/5190] Built PNP.RazborovApproxBarrierVsMonotoneEscape (6.4s)
+✔ [5187/5190] Built PNP.MethodOfApproximationsBarrierAtlas (4.4s)
+✔ [5188/5190] Built PNP (5.4s)
+ℹ [5189/5190] Built PNP.AxiomAudit (311s)
+info: PNP/AxiomAudit.lean:1668:0: AXIOM_AUDIT_OK declarations=627622 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (5190 jobs).

@@ -913,6 +913,7 @@ PNP.MatrixProofComplexityAtlas
 PNP.MatrixRankBarrierAtlas
 PNP.MemoizedDPLLAndCachingAtlas
 PNP.MerlinArthurProofSystemsAndCollapse
+PNP.MethodOfApproximationsBarrierAtlas
 PNP.MinskyPartrec
 PNP.ModalFregeCalculiCore
 PNP.ModalMonotoneFeasibleInterpolation
@@ -1255,6 +1256,8 @@ PNP.RazTzameretMultilinearPHPCore
 PNP.RazTzameretMultilinearPHPProof
 PNP.RazYehudayoffExpLBAndHierarchy
 PNP.RazYehudayoffProductDecompositionCore
+PNP.RazborovApproxBarrierVsMonotoneEscape
+PNP.RazborovApproximationModelCore
 PNP.RazborovCircuitLowerBoundFormulaCore
 PNP.RazborovCompletePMResLB
 PNP.RazborovHardnessCompressionCore
@@ -1270,6 +1273,7 @@ PNP.RazborovPRGToUnprovabilityEngine
 PNP.RazborovPseudoWidthWPHPCore
 PNP.RazborovSplitBAAndNaturalProofsBridge
 PNP.RazborovSupercriticalSeparations
+PNP.RazborovSymmetricAndArbitraryBarrier
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
 PNP.RazborovWigdersonDepth3ThresholdLB
