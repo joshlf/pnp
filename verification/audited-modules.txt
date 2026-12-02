@@ -127,12 +127,15 @@ PNP.ArithmeticTranslation
 PNP.AsymmetricProverDelayerCore
 PNP.AtseriasBonetWeakAutomEquivalence
 PNP.AtseriasDalmauWidthDuality
+PNP.AtseriasEvenCoverAnd3XORCore
 PNP.AtseriasHakoniemiSizeDegree
+PNP.AtseriasHighDensityRandom3SATCore
 PNP.AtseriasManevaCFISheraliAdamsLowerBound
 PNP.AtseriasManevaSAToCountingLogicSandwich
 PNP.AtseriasOchremiakCSPLowerBounds
 PNP.AtseriasOchremiakCSPReductionCore
 PNP.AtseriasOchremiakProofSimulations
+PNP.AtseriasPolynomialRefutationThreshold
 PNP.AuditSupport
 PNP.AutarkyAndDeficiencyResolutionAtlas
 PNP.AutarkyAndLeanKernelCore
@@ -1277,6 +1280,7 @@ PNP.RamseyProofComplexityAtlas
 PNP.RamseyResolutionAndFregeBounds
 PNP.RandomCNFCuttingPlanesFPPRAtlas
 PNP.RandomFormulaSpaceBSGAtlas
+PNP.RandomFormulaUnsatCertAtseriasAtlas
 PNP.RandomGraphIndSetResolutionAtlas
 PNP.RandomKCNFExpansionConcentrationCore
 PNP.RandomResolutionAtlas

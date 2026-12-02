@@ -128,12 +128,15 @@ import PNP.ArithmeticTranslation
 import PNP.AsymmetricProverDelayerCore
 import PNP.AtseriasBonetWeakAutomEquivalence
 import PNP.AtseriasDalmauWidthDuality
+import PNP.AtseriasEvenCoverAnd3XORCore
 import PNP.AtseriasHakoniemiSizeDegree
+import PNP.AtseriasHighDensityRandom3SATCore
 import PNP.AtseriasManevaCFISheraliAdamsLowerBound
 import PNP.AtseriasManevaSAToCountingLogicSandwich
 import PNP.AtseriasOchremiakCSPLowerBounds
 import PNP.AtseriasOchremiakCSPReductionCore
 import PNP.AtseriasOchremiakProofSimulations
+import PNP.AtseriasPolynomialRefutationThreshold
 import PNP.AuditSupport
 import PNP.AutarkyAndDeficiencyResolutionAtlas
 import PNP.AutarkyAndLeanKernelCore
@@ -1278,6 +1281,7 @@ import PNP.RamseyProofComplexityAtlas
 import PNP.RamseyResolutionAndFregeBounds
 import PNP.RandomCNFCuttingPlanesFPPRAtlas
 import PNP.RandomFormulaSpaceBSGAtlas
+import PNP.RandomFormulaUnsatCertAtseriasAtlas
 import PNP.RandomGraphIndSetResolutionAtlas
 import PNP.RandomKCNFExpansionConcentrationCore
 import PNP.RandomResolutionAtlas
