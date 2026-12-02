@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Modular Counting, Superlinear Circuit Bounds, Polynomial Factoring, Depth Chasms, Matrix Identities, Non-Commutative IPS, and PIT Lower Bounds in Lean 4
+# Algebraic Proof Complexity, Formula-vs.-Monomial Hierarchies, Multilinear Proofs, Non-Commutative Division Circuits, Modular Counting, Superlinear Bounds, Polynomial Factoring, Depth Chasms, Matrix Identities, and PIT Lower Bounds in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `c1617b0`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `60e8e06`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -74,7 +74,7 @@
   - `PNP/BIKPPNullstellensatzDesignLB.lean` (`1,686` LoC)
   - `PNP/BIKPPAllPrimeAlgebraicIncomparability.lean` (`1,792` LoC)
   - `PNP/AC0ModPFregeCountingCore.lean` (`1,663` LoC)
-  - `PNP/CountMV0Independence.lean` (`3,404` LoC)
+  - `PNP/CountMV0Independence.lean` (`3,115` LoC)
   - `PNP/AC0ModPFregeCountingSeparations.lean` (`1,510` LoC)
   - `PNP/ModularCountingProofComplexityAtlas.lean` (`357` LoC)
   - `PNP/BaurStrassenReverseGradientCore.lean` (`2,140` LoC)
@@ -89,6 +89,24 @@
   - `PNP/MultivariateHenselFactorLifting.lean` (`2,256` LoC)
   - `PNP/KaltofenVPFactorClosureTheorem.lean` (`1,099` LoC)
   - `PNP/AlgebraicFactorClosureAtlas.lean` (`801` LoC)
+  - `PNP/AlgebraicEquationalFregeDefs.lean` (`2,019` LoC)
+  - `PNP/AlgebraicEquationalFregeCore.lean` (`3,481` LoC)
+  - `PNP/GrigorievHirschPHPFormulaProof.lean` (`3,096` LoC)
+  - `PNP/ExtendedPolynomialCalculusCore.lean` (`2,521` LoC)
+  - `PNP/ExtendedPolynomialCalculusBridge.lean` (`2,807` LoC)
+  - `PNP/ExtendedPolynomialCalculusZ3.lean` (`3,375` LoC)
+  - `PNP/ExtendedPolynomialCalculusEquiv.lean` (`3,078` LoC)
+  - `PNP/AlgebraicFormulaVsMonomialGrandAtlas.lean` (`1,533` LoC)
+  - `PNP/SyntacticMultilinearCalculusCore.lean` (`3,464` LoC)
+  - `PNP/RazTzameretMultilinearPHPCore.lean` (`3,219` LoC)
+  - `PNP/RazTzameretMultilinearPHPProof.lean` (`2,164` LoC)
+  - `PNP/MultilinearTseitinAndSeparations.lean` (`3,367` LoC)
+  - `PNP/MultilinearAlgFregeSimulation.lean` (`1,020` LoC)
+  - `PNP/MultilinearAlgebraicProofAtlas.lean` (`190` LoC)
+  - `PNP/NonCommDivisionCircuitsCore.lean` (`2,830` LoC)
+  - `PNP/HigmanLinearizationAndMatrixInvUB.lean` (`3,484` LoC)
+  - `PNP/HrubesWigdersonMatrixInvFormulaLB.lean` (`2,558` LoC)
+  - `PNP/NonCommDivisionAndCircuitAtlas.lean` (`2,728` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -108,7 +126,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all eighty-six modules (`179,986` LoC, `37,648` audited declarations [`18,526` exported], `22,940` choice-free [`60.9%`], `37,020` computable [`98.33%`], `628` noncomputable, `0` `sorry`s, `0` custom axioms).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 104 modules (`226,631` LoC, `52,590` audited declarations [`23,985` exported], `29,194` choice-free [`55.51%`], `51,773` computable [`98.45%`], `817` noncomputable, `0` `sorry`s, `0` custom axioms).
 
 ## Disclosure of AI Assistance
 

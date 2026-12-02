@@ -1,6 +1,6 @@
-# Artifact Map — Paper 6 (`algebraic-ips-complexity`, v7)
+# Artifact Map — Paper 6 (`algebraic-ips-complexity`, v8)
 
-Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 4 (`v4.34.0`) declarations in `https://github.com/joshlf/pnp` (audited at public commit `c1617b0`, zero `sorry`s, zero custom axioms; all 86 modules total `179,986` LoC, `37,648` audited `.olean` declarations [`18,526` exported], `7,877` `#[]`, `22,940` choice-free [`60.9%`], `14,708` using `Classical.choice`, `37,020` computable [`98.33%`], `628` `noncomputable`).
+Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 4 (`v4.34.0`) declarations in `https://github.com/joshlf/pnp` (audited at public commit `60e8e06`, zero `sorry`s, zero custom axioms; all 104 modules total `226,631` LoC, `52,590` audited `.olean` declarations [`23,985` exported], `9,655` `#[]` [`18.36%`], `29,194` choice-free [`55.51%`], `23,396` using `Classical.choice`, `51,773` computable [`98.45%`], `817` `noncomputable`).
 
 | Paper Element | Lean 4 Module (`PNP/`) | Verified Lean Declaration(s) | Axioms / Computability |
 |---|---|---|---|
@@ -58,8 +58,14 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | Thm. 16.2 (BCIP all-field exponential `AlgNS_F ⊊_p PC_F ≤_p PCR_F` & phase-transition Atlas) | `BCIPPebblingNSVsPCExponentialSep.lean`, `StaticVsDynamicAlgebraicAtlas.lean` | `pebCNF`, `pyrPeb_revPeb_lower_bound`, `pyrLiftCNF`, `pyrLiftCNF_ns_linear_deg_lb`, `pyrLiftCNF_ns_exp_size_lb`, `pyrLiftCNF_pc_deg6_poly_size`, `algNS_strictly_p_dominated_by_pc_all_fields`, `chainInd_static_vs_dynamic_summary`, `bcip_static_vs_dynamic_algebraic_sep`, `master_static_vs_dynamic_algebraic_atlas` | `[propext, Classical.choice, Quot.sound]`; `Atlas` `100%` computable (`nc=0`); `428/442` comp. in `BCIP*` |
 | Sec. 17.1 & Thm. 17.1 (Monic affine shift, char-$0$ multiplicity elim., & multivariate Hensel lifting) | `MonicShiftAndMultiplicityElimCore.lean`, `MultivariateHenselFactorLifting.lean` | `monicShiftHom`, `exists_coprime_eval_point`, `unpreprocessFactorCircuit`, `monic_shift_and_multiplicity_elim`, `monic_shift_coprime_elim`, `henselFactorGateBound`, `hensel_monic_factor_circuit` | `[propext, Classical.choice, Quot.sound]`; `356/372` computable |
 | Thm. 17.2 (Kaltofen–CKS factor circuits, $\VP$ power-root closure, Frobenius barrier, HSG, & Atlas) | `KaltofenVPFactorClosureTheorem.lean`, `AlgebraicFactorClosureAtlas.lean` | `kaltofen_irreducible_factor_circuit`, `kaltofen_factor_circuit`, `kaltofen_factor_circuit_of_pow_dvd`, `kaltofen_inVP_of_dvd_zeroPreserving`, `kaltofen_inVP_pow_const_iff`, `permanent_pow_inVP_iff_permanent_inVP`, `frobenius_linear_power_collapse`, `kaltofen_factor_with_gradient`, `kaltofenFactoringBound`, `kaltofen_algNW_hardness_to_hittingSet`, `permanent_pow_and_kabanets_impagliazzo_atlas`, `kaltofen_vp_factor_closure_atlas` | `[propext, Classical.choice, Quot.sound]`; `153/154` & `93/95` computable |
+| Def. 18.1 & Thm. 18.2 (Grigoriev–Hirsch `AlgFrege` soundness, simulations, char-$0$ `PHP_n`, & `PC_F ⊊_p AlgFrege_F`) | `AlgebraicEquationalFregeDefs.lean`, `AlgebraicEquationalFregeCore.lean`, `GrigorievHirschPHPFormulaProof.lean` | `AlgFormula`, `AlgRingAx`, `AlgEqRule`, `AlgFregeProof`, `algFrege_cnf_sound`, `pcr_p_simulates_in_algFrege`, `pc_p_simulates_in_algFrege`, `dagFrege_p_simulates_in_algFrege`, `algFrege_p_simulates_in_ips`, `grigoriev_hirsch_php_poly_algFrege`, `pc_strictly_p_dominated_by_algFrege_charZero` | `1,934/2,991` choice-free; `28` `noncomputable` (`2,963/2,991` comp.) |
+| Thm. 18.3 (`ExtPC_R`, `ExtPC_{ZMod 2} ≡_p EF`, all-field `NS_F ⊊_p PC_F ≤_p PCR_F ⊊_p ExtPC_F ≤_p IPS_LIN,F ≤_p IPS_F`, & Grand Atlas) | `ExtendedPolynomialCalculus{Core,Bridge,Z3,Equiv}.lean`, `AlgebraicFormulaVsMonomialGrandAtlas.lean` | `ExtPCProof`, `extPC_sound`, `pcr_p_simulates_in_extPC`, `er_p_simulates_in_extPC`, `ef_p_simulates_in_extPC`, `extPC_zmod2_p_simulates_in_ef`, `extPC_zmod2_p_equiv_ef`, `universalExpanderKCNF_poly_ef`, `universalExpanderKCNF_poly_extPC`, `pc_strictly_p_dominated_by_extPC_all_fields`, `ips_lin_p_simulates_extPC`, `ips_p_simulates_extPC`, `algebraic_formula_vs_monomial_grand_atlas` | `Bridge` & `Atlas` `100%` computable (`nc=0`); `62` `nc` across `Core`/`Z3`/`Equiv` |
+| Def. 19.1 & Thm. 19.2 (Raz–Tzameret `fMC_F` soundness, lower sims., `PHP_n` poly/quasipoly, Tseitin, & separations) | `SyntacticMultilinearCalculusCore.lean`, `RazTzameretMultilinearPHP{Core,Proof}.lean`, `MultilinearTseitinAndSeparations.lean` | `SynMultilinearForm`, `fMCProof`, `fmc_p_simulates_pc`, `fmc_p_simulates_algNS`, `SymOracle`, `raz_tzameret_php_poly_of_infinite`, `raz_tzameret_php_poly_of_charZero`, `raz_tzameret_php_poly_rat`, `fmc_quasipoly_php_all_rings`, `fmc_expanderMod2_poly_all_fields`, `ns_pc_strictly_below_fmc_all_fields`, `dagRes_strictly_below_fmc_all_fields`, `pcr_cannot_p_simulate_fmc_of_two_ne_zero`, `ac0Frege_cannot_p_simulate_fmc_all_fields`, `ac0Frege_vs_fmc_php_separation` | `[propext, Classical.choice, Quot.sound]`; `74` `noncomputable` across 4 core/sep modules |
+| Thm. 19.3 (Raz barrier vs. Berkowitz `VNC^2`/`VP`, `fMC_F^honest` upward chain to `AlgFrege`/`IPS`, & Atlas) | `MultilinearTseitinAndSeparations.lean`, `MultilinearAlgFregeSimulation.lean`, `MultilinearAlgebraicProofAtlas.lean` | `raz_det_synML_superpoly_lb`, `raz_partial_deriv_barrier_vs_berkowitz_vp_vnc2`, `fmcHonestCNFSystem`, `fmc_p_simulates_fmcHonest`, `algFrege_p_simulates_fmcHonest`, `fmc_algFrege_ips_chain`, `multilinear_algebraic_proof_complexity_atlas` | `MultilinearAlgFregeSimulation` & `Atlas` `100%` computable (`nc=0`) |
+| Def. 20.1 & Thm. 20.2 (Non-commutative division syntax, Schur complements, Higman linearization, & $O(n^3)$ matrix inverse) | `NonCommDivisionCircuitsCore.lean`, `HigmanLinearizationAndMatrixInvUB.lean` | `NCDivFormula`, `NCDivCircuit`, `MultiOutNCDivCircuit`, `TruncNCSeries`, `schurInvBlock_isUnit`, `LinearPencil`, `higmanDim_le_two_mul_size`, `higmanLinearize_spec`, `higmanToEABP_spec`, `SchurInvertible`, `matrixInverseMultiCircuit_spec`, `matrixInverseMultiCircuit_oneSubTrunc` | `872/1,184` choice-free (`510` `#[]`); `5` `noncomputable` (`1,179/1,184` comp.) |
+| Thm. 20.3 (Hrubeš–Wigderson exp. `NCDivFormula` LBs, `NCFormula ⊊ NCDivFormula ⊊ NCDivCircuit`, RIT, Strassen elim., & Atlas) | `HrubesWigdersonMatrixInvFormulaLB.lean`, `NonCommDivisionAndCircuitAtlas.lean` | `ncPerm_ncDivFormula_exp_lb`, `ncDet_ncDivFormula_exp_lb`, `recPalCircuit_spec`, `recPal_ncDivFormula_exp_lb`, `ncDivFormula_strict_subset_ncDivCircuit`, `ncFormula_strict_subset_ncDivFormula`, `augPencil_isUnit_iff`, `rit_matrix_zero_iff_augPencil_rank_le`, `rit_trunc_iff_razShpilka_all_slices`, `strassen_comm_division_elimination`, `commutator_inv_undefined_scalar_defined_matrix`, `strassen_commDiv_to_vsbr_depth_reduction_bridge`, `hrubes_wigderson_noncomm_division_grand_atlas` | `Atlas` `100%` computable (`nc=0`); `LB` `335/344` comp. (`9` `nc`) |
 
-## Audited Module Totals (`https://github.com/joshlf/pnp@c1617b0`)
+## Audited Module Totals (`https://github.com/joshlf/pnp@60e8e06`)
 
 | Module (`PNP/`) | LoC | Decls | `#[]` | C-Free | Choice | Comp. | Noncomp. |
 |---|---:|---:|---:|---:|---:|---:|---:|
@@ -102,7 +108,7 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `HardMatrixIdentitiesF2IPS` | 1,570 | 265 | 75 | 157 | 108 | 265 | 0 |
 | `HardMatrixIdentitiesERCore` | 2,497 | 1,136 | 199 | 880 | 256 | 1,136 | 0 |
 | `HardMatrixIdentitiesER` | 1,958 | 991 | 19 | 630 | 361 | 991 | 0 |
-| `HardMatrixIdentitiesIPSAndLA` | 3,014 | 1,266 | 39 | 714 | 552 | 1,266 | 0 |
+| `HardMatrixIdentitiesIPSAndLA` | 3,014 | 1,266 | 38 | 714 | 552 | 1,266 | 0 |
 | `MatrixProofComplexityAtlas` | 491 | 26 | 0 | 4 | 22 | 26 | 0 |
 | `SchwartzZippelAndPITCore` | 1,414 | 311 | 66 | 222 | 89 | 310 | 1 |
 | `AlgebraicNisanWigdersonHSG` | 3,134 | 379 | 78 | 149 | 230 | 363 | 16 |
@@ -134,7 +140,7 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `BIKPPNullstellensatzDesignLB` | 1,686 | 53 | 3 | 8 | 45 | 53 | 0 |
 | `BIKPPAllPrimeAlgebraicIncomparability` | 1,792 | 146 | 14 | 56 | 90 | 143 | 3 |
 | `AC0ModPFregeCountingCore` | 1,663 | 408 | 30 | 207 | 201 | 402 | 6 |
-| `CountMV0Independence` | 3,404 | 948 | 252 | 580 | 368 | 939 | 9 |
+| `CountMV0Independence` | 3,115 | 1,081 | 270 | 715 | 366 | 1,061 | 20 |
 | `AC0ModPFregeCountingSeparations` | 1,510 | 438 | 21 | 211 | 227 | 438 | 0 |
 | `ModularCountingProofComplexityAtlas` | 357 | 6 | 0 | 0 | 6 | 6 | 0 |
 | `BaurStrassenReverseGradientCore` | 2,140 | 533 | 294 | 444 | 89 | 528 | 5 |
@@ -149,4 +155,22 @@ Every definition, theorem, and claim in `main.tex` maps 1-to-1 to verified Lean 
 | `MultivariateHenselFactorLifting` | 2,256 | 240 | 59 | 102 | 138 | 230 | 10 |
 | `KaltofenVPFactorClosureTheorem` | 1,099 | 154 | 34 | 110 | 44 | 153 | 1 |
 | `AlgebraicFactorClosureAtlas` | 801 | 95 | 28 | 66 | 29 | 93 | 2 |
-| **Total (86 modules)** | **179,986** | **37,648** | **7,877** | **22,940** | **14,708** | **37,020** | **628** |
+| `AlgebraicEquationalFregeDefs` | 2,019 | 914 | 331 | 756 | 158 | 913 | 1 |
+| `AlgebraicEquationalFregeCore` | 3,481 | 1,191 | 118 | 614 | 577 | 1,168 | 23 |
+| `GrigorievHirschPHPFormulaProof` | 3,096 | 886 | 42 | 564 | 322 | 882 | 4 |
+| `ExtendedPolynomialCalculusCore` | 2,521 | 657 | 39 | 280 | 377 | 644 | 13 |
+| `ExtendedPolynomialCalculusBridge` | 2,807 | 1,243 | 124 | 725 | 518 | 1,243 | 0 |
+| `ExtendedPolynomialCalculusZ3` | 3,375 | 1,804 | 116 | 530 | 1,274 | 1,771 | 33 |
+| `ExtendedPolynomialCalculusEquiv` | 3,078 | 957 | 27 | 403 | 554 | 941 | 16 |
+| `AlgebraicFormulaVsMonomialGrandAtlas` | 1,533 | 180 | 30 | 142 | 38 | 180 | 0 |
+| `SyntacticMultilinearCalculusCore` | 3,464 | 1,393 | 92 | 256 | 1,137 | 1,384 | 9 |
+| `RazTzameretMultilinearPHPCore` | 3,219 | 1,409 | 25 | 121 | 1,288 | 1,380 | 29 |
+| `RazTzameretMultilinearPHPProof` | 2,164 | 832 | 39 | 163 | 669 | 804 | 28 |
+| `MultilinearTseitinAndSeparations` | 3,367 | 940 | 45 | 128 | 812 | 932 | 8 |
+| `MultilinearAlgFregeSimulation` | 1,020 | 461 | 38 | 130 | 331 | 461 | 0 |
+| `MultilinearAlgebraicProofAtlas` | 190 | 6 | 0 | 0 | 6 | 6 | 0 |
+| `NonCommDivisionCircuitsCore` | 2,830 | 806 | 443 | 637 | 169 | 802 | 4 |
+| `HigmanLinearizationAndMatrixInvUB` | 3,484 | 378 | 67 | 235 | 143 | 377 | 1 |
+| `HrubesWigdersonMatrixInvFormulaLB` | 2,558 | 344 | 31 | 189 | 155 | 335 | 9 |
+| `NonCommDivisionAndCircuitAtlas` | 2,728 | 408 | 154 | 246 | 162 | 408 | 0 |
+| **Total (104 modules)** | **226,631** | **52,590** | **9,655** | **29,194** | **23,396** | **51,773** | **817** |
