@@ -632,6 +632,8 @@ PNP.FPPRRandomCNFCuttingPlanesLB
 PNP.FPPRRandomThetaLogNCNFCore
 PNP.FactoringAndModularRootsAtlas
 PNP.FeasibleDisjunctionAndConstructiveProofAtlas
+PNP.FeigenbaumFortnowAMProtocolCore
+PNP.FeigenbaumFortnowPHCollapseTheorem
 PNP.FiniteAutomata
 PNP.FiniteComprehension
 PNP.FiniteCover
@@ -1261,6 +1263,8 @@ PNP.RandomResolutionAtlas
 PNP.RandomResolutionCore
 PNP.RandomSATDensityPhaseAtlas
 PNP.RandomSATProofComplexityAtlas
+PNP.RandomSelfReducibilityAtlas
+PNP.RandomSelfReducibilityCore
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax

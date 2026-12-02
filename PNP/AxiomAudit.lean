@@ -633,6 +633,8 @@ import PNP.FPPRRandomCNFCuttingPlanesLB
 import PNP.FPPRRandomThetaLogNCNFCore
 import PNP.FactoringAndModularRootsAtlas
 import PNP.FeasibleDisjunctionAndConstructiveProofAtlas
+import PNP.FeigenbaumFortnowAMProtocolCore
+import PNP.FeigenbaumFortnowPHCollapseTheorem
 import PNP.FiniteAutomata
 import PNP.FiniteComprehension
 import PNP.FiniteCover
@@ -1262,6 +1264,8 @@ import PNP.RandomResolutionAtlas
 import PNP.RandomResolutionCore
 import PNP.RandomSATDensityPhaseAtlas
 import PNP.RandomSATProofComplexityAtlas
+import PNP.RandomSelfReducibilityAtlas
+import PNP.RandomSelfReducibilityCore
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
