@@ -330,6 +330,8 @@ PNP.BoundedReplacementSchemaCore
 PNP.BoundedTranslation
 PNP.BoundedWidthCSPResolutionAndSA
 PNP.BoundedWitnessSearch
+PNP.BranchAndCutProofComplexityAtlas
+PNP.BranchAndCutSlabGeometryCore
 PNP.BranchWidthResolutionDichotomyAtlas
 PNP.BrokenMosquitoScreenRealLB
 PNP.BussArbitraryHierarchyGrandAtlas
@@ -495,6 +497,8 @@ PNP.ElementaryLinearLogicNorm
 PNP.ElementaryLinearLogicRoundStep
 PNP.ElementaryLinearLogicSoundness
 PNP.ElementaryLinearLogicSoundnessCore
+PNP.ElusiveFunctionsArithmeticAtlas
+PNP.ElusivePolynomialMapsCore
 PNP.EqualityTransport
 PNP.EstebanToranStrahlerTreeSpace
 PNP.ExistentialClockErasure
@@ -527,6 +531,8 @@ PNP.ExternalParserBounds
 PNP.ExternalParserCases
 PNP.ExternalRotationCopyNodes
 PNP.ExtractorNumeral
+PNP.FGIPRTWBoundedSPExpLowerBounds
+PNP.FGIPRTWStabbingToCuttingPlanesSim
 PNP.FHL16SeparationAndKSemCP
 PNP.FLMNVOrderingAndPebblingPCLB
 PNP.FLMNVPCRVsPCSeparation
@@ -569,6 +575,9 @@ PNP.GPWQueryToCommLiftingTheorem
 PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiLauriaPCDegreeOptimalityLB
 PNP.GalesiPudlakThapenCPSpace
+PNP.GalesiThapenDelayerLowerBounds
+PNP.GalesiThapenGameUpperBoundsAndSearch
+PNP.GalesiThapenPebbleGameCore
 PNP.GameInductionAndKTurnSearchCore
 PNP.GeneralFregeSystemsAndBasesCore
 PNP.GodelProofLengthAndSkeletonCore
@@ -585,6 +594,10 @@ PNP.GridTseitinAC0FregeAtlas
 PNP.GridTseitinBlockAndKTreeCore
 PNP.GrigorievHirschPHPFormulaProof
 PNP.GrigorievKnapsackSoSLowerBound
+PNP.GrigorievLinearNSAndPCLowerBound
+PNP.GrigorievPositivstellensatzAndCharSep
+PNP.GrigorievTseitinAlgebraicAtlas
+PNP.GrigorievTseitinFourierCosetCore
 PNP.GroebnerMonomialOrderCore
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
@@ -1056,6 +1069,8 @@ PNP.RandomSATProofComplexityAtlas
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
+PNP.RazElusiveExistenceAndDepthReduction
+PNP.RazElusiveToCircuitLowerBounds
 PNP.RazMcKenzieLiftingTheorem
 PNP.RazPermanentDeterminantMultilinearLB
 PNP.RazRazborovWPHPDAGResLB
@@ -1114,6 +1129,7 @@ PNP.ResolutionAutomatabilityHardness
 PNP.ResolutionBlackboardSpaceCore
 PNP.ResolutionDepthAndSearchTreeCore
 PNP.ResolutionDepthComplexityAtlas
+PNP.ResolutionPebbleGameEquivAtlas
 PNP.ResolutionSpaceTimeGrandAtlas
 PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas
