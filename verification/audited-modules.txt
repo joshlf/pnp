@@ -49,6 +49,7 @@ PNP.AlgebraicNaturalProofsCore
 PNP.AlgebraicNisanWigdersonHSG
 PNP.AlgebraicPCRVerifier
 PNP.AlgebraicPebblingSpaceCore
+PNP.AlgebraicProofAutomationAtlas
 PNP.AlgebraicProofCore
 PNP.AlgebraicProofSimulations
 PNP.AlgebraicProofSpaceTradeoffAtlas
@@ -304,6 +305,8 @@ PNP.BussThapenPRToSPRDiscrepancy
 PNP.BussThapenRATNoDeletionLowerBound
 PNP.CDCLAssertingLearningCore
 PNP.CDCLRestartsEquivDAGRes
+PNP.CEIDegreeBoundedGroebnerAlg
+PNP.CEIResWidthToPCDegreeAndAutom
 PNP.CSPProofComplexityCore
 PNP.CSPProofComplexityDichotomyAtlas
 PNP.CanonicalGraphWidthFamilies
@@ -427,6 +430,7 @@ PNP.ExistentialPebbleConsistencyCore
 PNP.ExpanderCNFProofComplexityAtlas
 PNP.ExpanderCosetROperatorCore
 PNP.ExpanderNWGeneratorTauCore
+PNP.ExpanderOddMatchingResLB
 PNP.ExpanderSoSLowerBounds
 PNP.ExplicitDisperserLinearBounds
 PNP.ExponentialDomination
@@ -487,6 +491,7 @@ PNP.GraphBranchWidthAndTreeWidthCore
 PNP.GraphOrderingPrincipleCore
 PNP.GrigorievHirschPHPFormulaProof
 PNP.GrigorievKnapsackSoSLowerBound
+PNP.GroebnerMonomialOrderCore
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
 PNP.HFSWordTable
@@ -788,6 +793,8 @@ PNP.PartialDerivMatrixRankBounds
 PNP.PatternLanguage
 PNP.PebblingDAGAndBWCore
 PNP.PebblingSubstitutionTimeSpace
+PNP.PerfectMatchingPrincipleCore
+PNP.PerfectMatchingProofComplexityAtlas
 PNP.PhysicalTMArithmetizedTFNP
 PNP.PhysicalTMPPPVerifier
 PNP.PhysicalTMPrimitives
@@ -899,6 +906,7 @@ PNP.RazPermanentDeterminantMultilinearLB
 PNP.RazShpilkaDeterministicNCPIT
 PNP.RazTzameretMultilinearPHPCore
 PNP.RazTzameretMultilinearPHPProof
+PNP.RazborovCompletePMResLB
 PNP.RazborovKernelGeneratorAtlas
 PNP.RazborovPCPHPLowerBound
 PNP.RazborovUnprovabilityBarrier

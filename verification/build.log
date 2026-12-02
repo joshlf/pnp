@@ -1,18 +1,4 @@
-ℹ [4630/4689] Replayed PNP.UniformOUHCanonicalOptP
-info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
-  [apply] rwa [upd_ne _ _ rfl]
-✔ [4670/4691] Built PNP.GraphBranchWidthAndTreeWidthCore (10s)
-✔ [4671/4691] Built PNP.BKZModularApproximateCountingCore (10s)
-✔ [4672/4691] Built PNP.NonCommDivisionCircuitsCore (15s)
-✔ [4673/4691] Built PNP.BKZTodaCollapseBoundedArith (5.4s)
-✔ [4674/4691] Built PNP.CanonicalGraphWidthFamilies (11s)
-✔ [4675/4691] Built PNP.BKZFlatAC0ModPFregeCollapse (9.9s)
-✔ [4676/4691] Built PNP.ModularCountingCollapseAtlas (4.6s)
-✔ [4677/4691] Built PNP.BoundedBranchWidthFPTResolution (11s)
-✔ [4678/4691] Built PNP.AlekhnovichRazborovTseitinWidthLB (7.9s)
-✔ [4679/4691] Built PNP.BranchWidthResolutionDichotomyAtlas (4.0s)
-✔ [4680/4691] Built PNP.SyntacticMultilinearCalculusCore (48s)
-ℹ [4681/4691] Built PNP.HigmanLinearizationAndMatrixInvUB (34s)
+ℹ [4397/4703] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1849,14 +1835,18 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-✔ [4682/4691] Built PNP.HrubesWigdersonMatrixInvFormulaLB (8.5s)
-✔ [4683/4691] Built PNP.MultilinearAlgFregeSimulation (16s)
-✔ [4684/4691] Built PNP.NonCommDivisionAndCircuitAtlas (33s)
-✔ [4685/4691] Built PNP.RazTzameretMultilinearPHPCore (83s)
-✔ [4686/4691] Built PNP.RazTzameretMultilinearPHPProof (41s)
-✔ [4687/4691] Built PNP.MultilinearTseitinAndSeparations (468s)
-✔ [4688/4691] Built PNP.MultilinearAlgebraicProofAtlas (3.5s)
-✔ [4689/4691] Built PNP (4.4s)
-ℹ [4690/4691] Built PNP.AxiomAudit (243s)
-info: PNP/AxiomAudit.lean:1229:0: AXIOM_AUDIT_OK declarations=515757 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4691 jobs).
+ℹ [4655/4703] Replayed PNP.UniformOUHCanonicalOptP
+info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
+  [apply] rwa [upd_ne _ _ rfl]
+✔ [4694/4704] Built PNP.PerfectMatchingPrincipleCore (4.0s)
+✔ [4695/4704] Built PNP.ExpanderOddMatchingResLB (4.2s)
+✔ [4696/4704] Built PNP.GroebnerMonomialOrderCore (8.5s)
+✔ [4697/4704] Built PNP.RazborovCompletePMResLB (3.5s)
+✔ [4698/4704] Built PNP.PerfectMatchingProofComplexityAtlas (4.7s)
+✔ [4699/4704] Built PNP.CEIDegreeBoundedGroebnerAlg (13s)
+✔ [4700/4704] Built PNP.CEIResWidthToPCDegreeAndAutom (13s)
+✔ [4701/4704] Built PNP.AlgebraicProofAutomationAtlas (4.2s)
+✔ [4702/4704] Built PNP (4.7s)
+ℹ [4703/4704] Built PNP.AxiomAudit (275s)
+info: PNP/AxiomAudit.lean:1237:0: AXIOM_AUDIT_OK declarations=516695 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4704 jobs).

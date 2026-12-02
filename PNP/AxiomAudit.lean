@@ -50,6 +50,7 @@ import PNP.AlgebraicNaturalProofsCore
 import PNP.AlgebraicNisanWigdersonHSG
 import PNP.AlgebraicPCRVerifier
 import PNP.AlgebraicPebblingSpaceCore
+import PNP.AlgebraicProofAutomationAtlas
 import PNP.AlgebraicProofCore
 import PNP.AlgebraicProofSimulations
 import PNP.AlgebraicProofSpaceTradeoffAtlas
@@ -305,6 +306,8 @@ import PNP.BussThapenPRToSPRDiscrepancy
 import PNP.BussThapenRATNoDeletionLowerBound
 import PNP.CDCLAssertingLearningCore
 import PNP.CDCLRestartsEquivDAGRes
+import PNP.CEIDegreeBoundedGroebnerAlg
+import PNP.CEIResWidthToPCDegreeAndAutom
 import PNP.CSPProofComplexityCore
 import PNP.CSPProofComplexityDichotomyAtlas
 import PNP.CanonicalGraphWidthFamilies
@@ -428,6 +431,7 @@ import PNP.ExistentialPebbleConsistencyCore
 import PNP.ExpanderCNFProofComplexityAtlas
 import PNP.ExpanderCosetROperatorCore
 import PNP.ExpanderNWGeneratorTauCore
+import PNP.ExpanderOddMatchingResLB
 import PNP.ExpanderSoSLowerBounds
 import PNP.ExplicitDisperserLinearBounds
 import PNP.ExponentialDomination
@@ -488,6 +492,7 @@ import PNP.GraphBranchWidthAndTreeWidthCore
 import PNP.GraphOrderingPrincipleCore
 import PNP.GrigorievHirschPHPFormulaProof
 import PNP.GrigorievKnapsackSoSLowerBound
+import PNP.GroebnerMonomialOrderCore
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
 import PNP.HFSWordTable
@@ -789,6 +794,8 @@ import PNP.PartialDerivMatrixRankBounds
 import PNP.PatternLanguage
 import PNP.PebblingDAGAndBWCore
 import PNP.PebblingSubstitutionTimeSpace
+import PNP.PerfectMatchingPrincipleCore
+import PNP.PerfectMatchingProofComplexityAtlas
 import PNP.PhysicalTMArithmetizedTFNP
 import PNP.PhysicalTMPPPVerifier
 import PNP.PhysicalTMPrimitives
@@ -900,6 +907,7 @@ import PNP.RazPermanentDeterminantMultilinearLB
 import PNP.RazShpilkaDeterministicNCPIT
 import PNP.RazTzameretMultilinearPHPCore
 import PNP.RazTzameretMultilinearPHPProof
+import PNP.RazborovCompletePMResLB
 import PNP.RazborovKernelGeneratorAtlas
 import PNP.RazborovPCPHPLowerBound
 import PNP.RazborovUnprovabilityBarrier
