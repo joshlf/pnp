@@ -507,6 +507,8 @@ PNP.DeletionAndSubstitutionRedundancyCore
 PNP.Depth3CharZeroArithmeticAtlas
 PNP.Depth3HomogeneousCircuitAndPDCore
 PNP.Depth3TC0AndPRFFrontier
+PNP.Depth3ThresholdCircuitCore
+PNP.Depth3ThresholdRW93Atlas
 PNP.Depth4IMMLowerBoundAtlas
 PNP.DeterministicLiftingAndPartitionAtlas
 PNP.DeterministicQueryLiftingCore
@@ -945,6 +947,7 @@ PNP.MultilinearTseitinAndSeparations
 PNP.MultipartyNOFAndLSProtocolCore
 PNP.MultiplexorAndKRWToPNotInNC1
 PNP.MultivariateHenselFactorLifting
+PNP.NOFThresholdSimulationCore
 PNP.NPInPPolyProvabilityAtlas
 PNP.NarrowProofsMaximallyLongAtlas
 PNP.NarrowSpaciousPebblingCore
@@ -1234,6 +1237,7 @@ PNP.RazborovSplitBAAndNaturalProofsBridge
 PNP.RazborovSupercriticalSeparations
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
+PNP.RazborovWigdersonDepth3ThresholdLB
 PNP.ReadingTranslation
 PNP.RealCommunicationAndDAGProtocolCore
 PNP.RealCommunicationLiftingSpaceAtlas
