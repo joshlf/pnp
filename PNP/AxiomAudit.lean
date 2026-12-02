@@ -628,6 +628,8 @@ import PNP.FinitisticConsistencyAndRefCore
 import PNP.FirstOrderTreeVsDAGResolutionAtlas
 import PNP.FormulaCachingAndFBDDCore
 import PNP.FormulaEvalAndNC1Atlas
+import PNP.FractionalCoversKKNAtlas
+import PNP.FractionalRectangleCoverCore
 import PNP.FramedCallCandidate
 import PNP.FramedCallLayout
 import PNP.FramedCallTableFacts
@@ -773,6 +775,8 @@ import PNP.JerabekAPC1FactoringAndSqrtWitness
 import PNP.JerabekCutFreeKSQuasiPolySim
 import PNP.JerabekModSqrtToFactoringReduction
 import PNP.JerrumSnirMonotoneSeparations
+import PNP.KKNDirectSumAndIntegralityGapCore
+import PNP.KKNFormulaSizeDualityAndBounds
 import PNP.KNTConservationAndVTC0Search
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore

@@ -627,6 +627,8 @@ PNP.FinitisticConsistencyAndRefCore
 PNP.FirstOrderTreeVsDAGResolutionAtlas
 PNP.FormulaCachingAndFBDDCore
 PNP.FormulaEvalAndNC1Atlas
+PNP.FractionalCoversKKNAtlas
+PNP.FractionalRectangleCoverCore
 PNP.FramedCallCandidate
 PNP.FramedCallLayout
 PNP.FramedCallTableFacts
@@ -772,6 +774,8 @@ PNP.JerabekAPC1FactoringAndSqrtWitness
 PNP.JerabekCutFreeKSQuasiPolySim
 PNP.JerabekModSqrtToFactoringReduction
 PNP.JerrumSnirMonotoneSeparations
+PNP.KKNDirectSumAndIntegralityGapCore
+PNP.KKNFormulaSizeDualityAndBounds
 PNP.KNTConservationAndVTC0Search
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
