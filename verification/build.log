@@ -1,7 +1,7 @@
-ℹ [4484/4636] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4516/4830] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4509/4636] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4541/4830] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,28 +1838,9 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4756/4817] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4788/4830] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4797/4817] Built PNP.SupercriticalResolutionCore (4.8s)
-✔ [4798/4817] Built PNP.ParityGamePropositionalCore (5.7s)
-✔ [4799/4817] Built PNP.DiscretelyOrderedModulesCore (5.0s)
-✔ [4800/4817] Built PNP.CuttingPlanesFixedDivisorCore (9.8s)
-✔ [4801/4817] Built PNP.RazborovHardnessCompressionCore (5.7s)
-✔ [4802/4817] Built PNP.BPTParityGameUpperBounds (5.1s)
-✔ [4803/4817] Built PNP.KrajicekDOMToCPTranslation (7.9s)
-✔ [4804/4817] Built PNP.RazborovSupercriticalSeparations (4.5s)
-✔ [4805/4817] Built PNP.BPTParityGameLowerBoundsAndHierarchy (4.8s)
-✔ [4806/4817] Built PNP.ParityGamesProofComplexityAtlas (3.2s)
-✔ [4807/4817] Built PNP.KrajicekDOMInterpolationAndIndependence (4.9s)
-✔ [4808/4817] Built PNP.SupercriticalTradeoffsAtlas (5.4s)
-✔ [4809/4817] Built PNP.CuttingPlanesFirstOrderDOMAtlas (5.3s)
-✔ [4810/4817] Built PNP.BussCloteCPDivisorEquiv (18s)
-✔ [4811/4817] Built PNP.GrigorievHirschPHPFormulaProof (29s)
-✔ [4812/4817] Built PNP.AlgebraicFormulaVsMonomialGrandAtlas (9.7s)
-✔ [4813/4817] Built PNP.BussCloteCPConnectivityAndNormForm (34s)
-✔ [4814/4817] Built PNP.CuttingPlanesRobustnessAndThresholdAtlas (5.4s)
-✔ [4815/4817] Built PNP (5.1s)
-ℹ [4816/4817] Built PNP.AxiomAudit (272s)
-info: PNP/AxiomAudit.lean:1348:0: AXIOM_AUDIT_OK declarations=553036 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4817 jobs).
+ℹ [4829/4830] Replayed PNP.AxiomAudit
+info: PNP/AxiomAudit.lean:1361:0: AXIOM_AUDIT_OK declarations=556966 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4830 jobs).

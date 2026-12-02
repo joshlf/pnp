@@ -28,6 +28,8 @@ PNP.AGPMonotoneSimulationOfLK
 PNP.ALNRandomRestrictionCliqueLB
 PNP.ALNRelativizedCliqueCNFCore
 PNP.ALNWidthSizeTightnessAndHierarchy
+PNP.AMORelWPHPDNFRefutationLB
+PNP.AMORelWPHPSwitchingLemma
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
 PNP.APC1WitnessingAndPPLS
@@ -116,6 +118,9 @@ PNP.AutarkyAndDeficiencyResolutionAtlas
 PNP.AutarkyAndLeanKernelCore
 PNP.AvoidAndIntuitionisticBounds
 PNP.BBCPFregeForallRedDichotomy
+PNP.BBIClauseVsTotalSpaceHierarchy
+PNP.BBIKWaySubspaceAndTotalSpaceCore
+PNP.BBISuperlinearSpaceLowerBound
 PNP.BBR94Mod6DegreeUpperBound
 PNP.BCEIPBlackBoxLonelyCore
 PNP.BCEIPBlackBoxPLSSeparationsCore
@@ -153,6 +158,10 @@ PNP.BasisFormulaBalancing
 PNP.BatcherMonotoneThresholdProofs
 PNP.BaurStrassenReverseGradientCore
 PNP.BeameCookHooverTC0Division
+PNP.BeckmannBussImprovedWitnessing
+PNP.BeckmannBussLocalImprovementCore
+PNP.BeckmannBussSecondOrderLIK
+PNP.BeckmannBussV2LIProvability
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
 PNP.BenSassonImpagliazzoRandomPCRLB
@@ -707,6 +716,7 @@ PNP.LightLinearLogicTokens
 PNP.LinearAlgebraProofSystemCore
 PNP.LinearAndInputResSeparations
 PNP.LocalCorrectness
+PNP.LocalImprovementBoundedArithAtlas
 PNP.LongDistanceQResCore
 PNP.LovaszSchrijverPSDCore
 PNP.LovaszThetaSDPInterpolation
@@ -1031,6 +1041,8 @@ PNP.RelativizedSipserCollapseCore
 PNP.RelativizedSipserCollapseDriver
 PNP.RelativizedT12PLSWitnessing
 PNP.RelativizedT12VsT22Separation
+PNP.RelativizedWPHPDNFAtlas
+PNP.RelativizedWPHPRestingCore
 PNP.ReplacementInWeakArithmeticAtlas
 PNP.Res2ProvesResolutionReflection
 PNP.ResCPExponentialLowerBounds
@@ -1047,6 +1059,7 @@ PNP.ResXorLinearAlgebraCore
 PNP.ResolutionAutomatabilityHardness
 PNP.ResolutionBlackboardSpaceCore
 PNP.ResolutionSpaceTimeGrandAtlas
+PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
 PNP.RiisCombinatorialGapTheorem
