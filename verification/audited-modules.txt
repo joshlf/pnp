@@ -1006,10 +1006,14 @@ PNP.PhysicalTMUniversalSim
 PNP.PhysicalTMWordLib
 PNP.PhysicalTMWordVM
 PNP.Pi2AdviceVsSigma2Uniform
+PNP.PichBoundedArithCircuitLBAtlas
+PNP.PichBoundedArithCircuitLBCore
 PNP.PichCircuitLBFormulasCore
 PNP.PichCircuitLBTTFormulas
 PNP.PichSanthanamMetaComplexity
 PNP.PichSanthanamUnprovCore
+PNP.PichTNC1FormulaApproxBarrier
+PNP.PichV0UnconditionalUnprovability
 PNP.PichVTC0AndVNC1Unprovability
 PNP.PigeonDanceReduction
 PNP.PigeonholeSurplusPhaseTransitionAtlas

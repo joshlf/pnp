@@ -1007,10 +1007,14 @@ import PNP.PhysicalTMUniversalSim
 import PNP.PhysicalTMWordLib
 import PNP.PhysicalTMWordVM
 import PNP.Pi2AdviceVsSigma2Uniform
+import PNP.PichBoundedArithCircuitLBAtlas
+import PNP.PichBoundedArithCircuitLBCore
 import PNP.PichCircuitLBFormulasCore
 import PNP.PichCircuitLBTTFormulas
 import PNP.PichSanthanamMetaComplexity
 import PNP.PichSanthanamUnprovCore
+import PNP.PichTNC1FormulaApproxBarrier
+import PNP.PichV0UnconditionalUnprovability
 import PNP.PichVTC0AndVNC1Unprovability
 import PNP.PigeonDanceReduction
 import PNP.PigeonholeSurplusPhaseTransitionAtlas
