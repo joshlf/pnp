@@ -168,8 +168,11 @@ PNP.BIKPRSCrossModulusDesignLowerBound
 PNP.BIKPRSModularCountingNSBasisCore
 PNP.BIPSFBDDAndCachingLowerBounds
 PNP.BIPSFormulaCachingSeparations
+PNP.BISIndependentSetCNFCore
 PNP.BISIndependentSetWidthAndSizeLB
+PNP.BISRandomGraphExtensionCore
 PNP.BISRandomGraphIndSetConcentration
+PNP.BISResolutionCliqueAndISLowerBounds
 PNP.BKPSDPLLOrderedAverageCase
 PNP.BKPSDenseRandomKCNFExpansionCore
 PNP.BKPSSuperlinearResolutionLB
@@ -1197,6 +1200,7 @@ PNP.RamseyFregeUpperBounds
 PNP.RamseyProofComplexityAtlas
 PNP.RamseyResolutionAndFregeBounds
 PNP.RandomCNFCuttingPlanesFPPRAtlas
+PNP.RandomGraphIndSetResolutionAtlas
 PNP.RandomKCNFExpansionConcentrationCore
 PNP.RandomResolutionAtlas
 PNP.RandomResolutionCore
