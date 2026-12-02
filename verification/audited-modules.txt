@@ -157,6 +157,8 @@ PNP.BKPSSuperlinearResolutionLB
 PNP.BKZFlatAC0ModPFregeCollapse
 PNP.BKZModularApproximateCountingCore
 PNP.BKZTodaCollapseBoundedArith
+PNP.BPSLovaszSchrijverLowerBounds
+PNP.BPSNOFDiscrepancyAndGIPBounds
 PNP.BPTParityGameLowerBoundsAndHierarchy
 PNP.BPTParityGameUpperBounds
 PNP.BSWWidthBoundedResAutomator
@@ -413,6 +415,17 @@ PNP.ComprehensionReduction
 PNP.ComputablePeanoProof
 PNP.ComputableTableCompiler
 PNP.ConcreteBoundedArithSNARG
+PNP.ConsFreeDataOrderHierarchyAtlas
+PNP.ConsFreeFirstOrderMemoization
+PNP.ConsFreeFirstOrderPTimeEquiv
+PNP.ConsFreeHigherOrderExpTimeEquiv
+PNP.ConsFreeHigherOrderMemoization
+PNP.ConsFreeHigherOrderSoundness
+PNP.ConsFreeLogSpaceCompiler
+PNP.ConsFreeLogSpaceMachine
+PNP.ConsFreeLogSpaceSimulation
+PNP.ConsFreePointerMachine
+PNP.ConsFreeProgramsCore
 PNP.ConsistencySwitch
 PNP.ConstantFormulaSpaceFregeAndAC0
 PNP.ConstructiveKarpLipton
@@ -716,6 +729,8 @@ PNP.KrajicekCommInterpolationCore
 PNP.KrajicekDOMInterpolationAndIndependence
 PNP.KrajicekDOMToCPTranslation
 PNP.KrajicekDiagonalizationHierarchy
+PNP.KrajicekImplicitRamseyHardness
+PNP.KrajicekPullbackAndIterability
 PNP.KrajicekRandomForcingCore
 PNP.KrajicekRandomForcingModels
 PNP.KrajicekResAndCPCommInterp
@@ -774,6 +789,7 @@ PNP.LinearAndInputResSeparations
 PNP.LocalCorrectness
 PNP.LocalImprovementBoundedArithAtlas
 PNP.LongDistanceQResCore
+PNP.LovaszSchrijverNOFLowerBoundsAtlas
 PNP.LovaszSchrijverPSDCore
 PNP.LovaszThetaSDPInterpolation
 PNP.MEFMonotoneThresholdCircuits
@@ -838,6 +854,7 @@ PNP.MultilinearAlgebraicProofAtlas
 PNP.MultilinearCircuitVsFormulaAtlas
 PNP.MultilinearFormulaAndLogProdCore
 PNP.MultilinearTseitinAndSeparations
+PNP.MultipartyNOFAndLSProtocolCore
 PNP.MultiplexorAndKRWToPNotInNC1
 PNP.MultivariateHenselFactorLifting
 PNP.NarrowProofsMaximallyLongAtlas
@@ -1233,6 +1250,8 @@ PNP.StaticVsDynamicAlgebraicAtlas
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas
 PNP.StrassenDegreeGeometrySuperlinearLB
+PNP.StructuredPHPAndHardTautologiesAtlas
+PNP.StructuredPHPCore
 PNP.SubPSPACEGameHierarchyAtlas
 PNP.SubResolutionGrandAtlas
 PNP.SubResolutionHierarchyCore

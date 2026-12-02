@@ -57,10 +57,17 @@ open PNP.BoundaryExpanderKCNFCore
 
 /-! ### Part A: Zero-Extension Closed Schemas (`ClosedFregeSchema`) & Size Bounds -/
 
+private abbrev z2_mBd (SM D K : Nat) : Nat := SM * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20))
+
+private abbrev z2_axBd (D SL : Nat) : Nat := (D + 1) * (10 * (SL + 4) + (D + 3) * (SL + 3)) + 20 * (SL + 3)
+
+private def z2_stepBd (D K SL : Nat) : Nat :=
+  K * ((24 * K * K + 16 * K + D + 16) * (SL + 3)) + (D + 1) * (10 * (SL + 4) + (D + 3) * (SL + 3)) + 30 * (SL + 4)
+
 private def z2_emitLitImp {N m : Nat} {hyps : List (FregeFormula N)}
     {extDefs : List (FregeFormula (N + m))} (S : Z2Schemas) (D K Bline : Nat)
     (l : Lit (N + m)) (b : EFBuilder hyps extDefs) (hb : z2_efMaxForm b Bline)
-    (hK : 1 ≤ K) (hMσ : S.M * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20)) ≤ Bline) :
+    (hK : 1 ≤ K) (hMσ : z2_mBd S.M D K ≤ Bline) :
     Z2StepOut b (2 * (S.L + 3)) Bline
       ((z2_pcrVarToFrege (pcrLitIdx l)).imp (litToFrege l).neg) :=
   have hBt := (z2_bt_ge (D := D) hK).1
@@ -104,7 +111,7 @@ private theorem z2_clauseToFrege_formSize_le {N : Nat} :
 
 private def z2_emitClauseImpNotMon (S : Z2Schemas) {N m : Nat} {hyps : List (FregeFormula N)}
     {extDefs : List (FregeFormula (N + m))} (D K Bline : Nat)
-    (hMσ : S.M * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20)) ≤ Bline) :
+    (hMσ : z2_mBd S.M D K ≤ Bline) :
     ∀ (c : Clause (N + m)) (b : EFBuilder hyps extDefs),
       z2_efMaxForm b Bline → c.length + 1 ≤ D → 1 ≤ K →
       Z2StepOut b ((c.length + 1) * (8 * (S.L + 4))) Bline
@@ -133,8 +140,9 @@ private def z2_emitClauseImpNotMon (S : Z2Schemas) {N m : Nat} {hyps : List (Fre
   | l :: l2 :: ls, b, hb, hD, hK =>
       have hBt := (z2_bt_ge (D := D) hK).1
       have hBt30 : 30 ≤ (8 * (D + 1) + 5) * (K ^ 3 + 1) := by
-        have : 3 ≤ D := by simp only [List.length_cons] at hD; omega
-        nlinarith
+        have hD3 : 3 ≤ D := by simp only [List.length_cons] at hD; omega
+        exact le_trans (by omega : 30 ≤ (8 * (D + 1) + 5) * 1)
+          (Nat.mul_le_mul_left _ (Nat.succ_pos _))
       let Bt := (8 * (D + 1) + 5) * (K ^ 3 + 1); let c' := l2 :: ls
       let A := (litToFrege l).neg; let B := clauseToFrege c'
       let A' := z2_pcrVarToFrege (pcrLitIdx l); let M := z2_monToFrege (c'.map pcrLitIdx)
@@ -152,9 +160,10 @@ private def z2_emitClauseImpNotMon (S : Z2Schemas) {N m : Nat} {hyps : List (Fre
           (z2_sigma3_bd (B := 10 * Bt + 20) (by dsimp only [Bt]; omega) (by dsimp only [Bt]; omega)
             (by simp only [FregeFormula.neg, FregeFormula.formSize]; dsimp only [Bt]; omega)) hmax1 le_rfl hMσ
         have hSM := Nat.mul_le_mul_right (1 + (10 * Bt + 20)) S.M_pos
+        have hMσ0 : S.M * (1 + (10 * Bt + 20)) ≤ Bline := hMσ
         have hflip_bd : 3 * (A.imp B).formSize + 2 * (B.imp M.neg).formSize +
             2 * (A.imp M.neg).formSize + 10 ≤ Bline := by
-          simp only [FregeFormula.formSize, FregeFormula.neg] at hA5 hB hM ⊢; dsimp only [Bt] at hSM ⊢; omega
+          simp only [FregeFormula.formSize, FregeFormula.neg] at hA5 hB hM ⊢; dsimp only [Bt] at hSM hMσ0 ⊢; omega
         let sFlip := z2_erFlip sTrSch.out sTrSch.maxF (A.imp B) (B.imp M.neg) (A.imp M.neg)
           (sTrSch.out.lines.length - 1) sTrSch.last (b1.lines.length - 1) (sTrSch.mono _ _ hRec) hflip_bd
         let sL := z2_emitLitImp S D K Bline l sFlip.out sFlip.maxF hK hMσ
@@ -189,7 +198,8 @@ private def z2_emitClauseImpNotMon (S : Z2Schemas) {N m : Nat} {hyps : List (Fre
             have h1 := sTrSch.up; have h2 := sFlip.up; have h3 := sL.up; have h4 := sCmp.up; have h5 := sIdF.up
             have h6 := sNN.up; have h7 := sCh1.up; have h8 := sCh2.up; have hL := S.L_pos
             have hsum : (c'.length + 1) * (8 * (S.L + 4)) + 8 * (S.L + 4) =
-                ((l :: l2 :: ls).length + 1) * (8 * (S.L + 4)) := by simp only [c', List.length_cons]; ring
+                ((l :: l2 :: ls).length + 1) * (8 * (S.L + 4)) := by
+              simp only [c', List.length_cons, Nat.add_mul, Nat.one_mul, Nat.add_assoc]
             omega,
           maxF := sCh2.maxF,
           mono := fun i χ hi => sCh2.mono i χ (sCh1.mono i χ (sNN.mono i χ (sIdF.mono i χ
@@ -252,14 +262,13 @@ private theorem z2_pcrTwin_canon {N : Nat} (v : Fin N) :
 
 private noncomputable def z2_emitBaseAxiomClause (S : Z2Schemas) {n m : Nat} (cnf : CNF n)
     (defs : List (ERExtDef (n + m))) (D K Bline : Nat) (hcD : ∀ c ∈ cnf, c.length + 1 ≤ D) (hK1 : 1 ≤ K)
-    (hMσ : S.M * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20)) ≤ Bline)
+    (hMσ : z2_mBd S.M D K ≤ Bline)
     (b : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege)) (hb : z2_efMaxForm b Bline)
     (idx : Nat) (h1 : idx < cnf.length) (hidx : idx < (extPCAxioms (ZMod 2) cnf defs).length)
     (linePoly : SparsePoly (ZMod 2) (2 * (n + m)))
     (hax_eq : z2_canonTerms linePoly = z2_canonTerms (PNP.PolynomialCalculusPHP.mvPolyToSparsePoly
       (GetElem.getElem (extPCAxioms (ZMod 2) cnf defs) idx hidx).toMvPoly)) :
-    Z2StepOut b ((D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 20 * (S.L + 3)) Bline
-      (z2_polyToFrege (z2_canonTerms linePoly)).neg :=
+    Z2StepOut b (z2_axBd D S.L) Bline (z2_polyToFrege (z2_canonTerms linePoly)).neg :=
   let Bt := (8 * (D + 1) + 5) * (K ^ 3 + 1); have hBt := (z2_bt_ge (D := D) hK1).1
   let c := cnf[idx]'h1; have hc_mem : c ∈ cnf := List.getElem_mem h1
   let lc := PNP.ExtendedResAndPR.liftClause m c
@@ -272,16 +281,17 @@ private noncomputable def z2_emitBaseAxiomClause (S : Z2Schemas) {n m : Nat} (cn
     unfold PNP.ExtendedResAndPR.liftCNF; rw [List.getElem_map]
   have hcan : z2_canonTerms linePoly = [z2_normMon (lc.map pcrLitIdx)] := by rw [hax_eq, hax_item, z2_pcrClause_canon]
   have hSM := Nat.mul_le_mul_right (1 + (10 * Bt + 20)) S.M_pos
+  have hMσ0 : S.M * (1 + (10 * Bt + 20)) ≤ Bline := hMσ
   have hcf_sz : (liftFormula m (clauseToFrege c)).formSize ≤ Bline := by
     rw [z2_clauseToFrege_lift]
     have := le_trans (z2_clauseToFrege_formSize_le lc)
       (le_trans (Nat.mul_le_mul_left 8 hD_c) (le_trans (by omega : 8 * D ≤ 8 * (D + 1)) hBt))
-    dsimp only [lc] at this; dsimp only [Bt] at hSM ⊢; omega
+    dsimp only [lc] at this; dsimp only [Bt] at hSM hMσ0 ⊢; omega
   let sH := z2StepHyp b hb (clauseToFrege c) (List.mem_map.mpr ⟨c, hc_mem, rfl⟩) hcf_sz
   let sImp := z2_emitClauseImpNotMon S D K Bline hMσ lc sH.out sH.maxF hD_c hK1
   have hneg_sz : (z2_monToFrege (lc.map pcrLitIdx)).neg.formSize ≤ Bline := by
     have := z2_monSize_of_len D (lc.map pcrLitIdx) (by rw [List.length_map]; omega)
-    simp only [FregeFormula.neg, FregeFormula.formSize]; dsimp only [Bt] at hSM ⊢; omega
+    simp only [FregeFormula.neg, FregeFormula.formSize]; dsimp only [Bt] at hSM hMσ0 ⊢; omega
   let sMP := z2StepMP sImp.out sImp.maxF (sH.out.lines.length - 1) (sImp.out.lines.length - 1)
     (sImp.mono _ _ (z2_clauseToFrege_lift (m := m) c ▸ sH.last)) sImp.last hneg_sz
   let sNorm := z2_emitNormMonIff S D K Bline (lc.map pcrLitIdx) sMP.out sMP.maxF
@@ -307,23 +317,22 @@ private noncomputable def z2_emitBaseAxiomClause (S : Z2Schemas) {n m : Nat} (cn
         (lc.map pcrLitIdx).length + 1 ≤ D + 1)
       have h3 := Nat.mul_le_mul (by omega : D ≤ D + 1) (by omega : 8 * (S.L + 4) ≤ 10 * (S.L + 4))
       have h4 : (D + 1) * (10 * (S.L + 4)) + (D + 1) * ((D + 3) * (S.L + 3)) =
-          (D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) := by ring
-      omega,
+          (D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) := (Nat.mul_add _ _ _).symm
+      dsimp only [z2_axBd]; omega,
     maxF := sNeg.maxF,
     mono := fun i χ hi => sNeg.mono i χ (sNorm.mono i χ (sMP.mono i χ (sImp.mono i χ (sH.mono i χ hi)))),
     last := by rw [← hgoal]; simpa only [substFormula, z2_sigma2, FregeFormula.neg] using sNeg.last }
 
 private noncomputable def z2_emitBaseAxiomTwin (S : Z2Schemas) {n m : Nat} (cnf : CNF n)
     (defs : List (ERExtDef (n + m))) (D K Bline : Nat) (hK1 : 1 ≤ K)
-    (hMσ : S.M * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20)) ≤ Bline)
+    (hMσ : z2_mBd S.M D K ≤ Bline)
     (b : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege)) (hb : z2_efMaxForm b Bline)
     (idx : Nat) (hn1 : ¬ idx < cnf.length) (h2 : idx < cnf.length + (n + m))
     (hidx : idx < (extPCAxioms (ZMod 2) cnf defs).length)
     (linePoly : SparsePoly (ZMod 2) (2 * (n + m)))
     (hax_eq : z2_canonTerms linePoly = z2_canonTerms (PNP.PolynomialCalculusPHP.mvPolyToSparsePoly
       (GetElem.getElem (extPCAxioms (ZMod 2) cnf defs) idx hidx).toMvPoly)) :
-    Z2StepOut b ((D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 20 * (S.L + 3)) Bline
-      (z2_polyToFrege (z2_canonTerms linePoly)).neg :=
+    Z2StepOut b (z2_axBd D S.L) Bline (z2_polyToFrege (z2_canonTerms linePoly)).neg :=
   let v : Fin (n + m) := ⟨idx - cnf.length, by omega⟩
   have hax_item : GetElem.getElem (extPCAxioms (ZMod 2) cnf defs) idx hidx = pcrTwinCircuit (ZMod 2) v := by
     dsimp only [extPCAxioms] at hidx ⊢
@@ -356,20 +365,19 @@ private noncomputable def z2_emitBaseAxiomTwin (S : Z2Schemas) {n m : Nat} (cnf 
       dsimp only [z2_monToFrege]; rw [z2_pcrVarToFrege_pcrVar]; rfl
     rw [hT, hvT, hvF]; rfl
   z2StepCast sTwin (by
-    have := S.L_pos
+    dsimp only [z2_axBd]; have := S.L_pos
     have := Nat.zero_le ((D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)))
     omega) hgoal
 
 private noncomputable def z2_emitBaseAxiomExt (S : Z2Schemas) {n m : Nat} (cnf : CNF n)
     (defs : List (ERExtDef (n + m))) (hextLen : defs.length = m) (hextVal : erExtDefsValid n m 0 defs = true)
-    (D K Bline : Nat) (hK1 : 1 ≤ K) (hMσ : S.M * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20)) ≤ Bline)
+    (D K Bline : Nat) (hK1 : 1 ≤ K) (hMσ : z2_mBd S.M D K ≤ Bline)
     (b : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege)) (hb : z2_efMaxForm b Bline)
     (idx : Nat) (hn12 : ¬ idx < cnf.length + (n + m)) (hidx : idx < (extPCAxioms (ZMod 2) cnf defs).length)
     (linePoly : SparsePoly (ZMod 2) (2 * (n + m)))
     (hax_eq : z2_canonTerms linePoly = z2_canonTerms (PNP.PolynomialCalculusPHP.mvPolyToSparsePoly
       (GetElem.getElem (extPCAxioms (ZMod 2) cnf defs) idx hidx).toMvPoly)) :
-    Z2StepOut b ((D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 20 * (S.L + 3)) Bline
-      (z2_polyToFrege (z2_canonTerms linePoly)).neg :=
+    Z2StepOut b (z2_axBd D S.L) Bline (z2_polyToFrege (z2_canonTerms linePoly)).neg :=
   let Bt := (8 * (D + 1) + 5) * (K ^ 3 + 1); have hBt := (z2_bt_ge (D := D) hK1).1
   let j := idx - cnf.length - (n + m)
   have hlen_tot : (extPCAxioms (ZMod 2) cnf defs).length = cnf.length + (n + m) + m := by
@@ -398,11 +406,12 @@ private noncomputable def z2_emitBaseAxiomExt (S : Z2Schemas) {n m : Nat} (cnf :
   let w2 := PNP.AlgebraicProofCore.pcrVar d.lit2.var d.lit2.sign
   have hlt_ext := z2_erExtDefs_lt n m 0 defs hextVal j hj_defs hj_defs
   have hSM := Nat.mul_le_mul_right (1 + (10 * Bt + 20)) S.M_pos
+  have hMσ0 : S.M * (1 + (10 * Bt + 20)) ≤ Bline := hMσ
   have hget : (defs.map z2_erDefToFrege).getD j .falsum = z2_erDefToFrege d := by
     simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hj_defs,
       Option.map_some, Option.getD_some, d]
   have hbd_f : (z2_erDefToFrege d).formSize + 10 ≤ Bline := by
-    have := z2_erDefToFrege_formSize d; dsimp only [Bt] at hSM ⊢; omega
+    have := z2_erDefToFrege_formSize d; dsimp only [Bt] at hSM hMσ0 ⊢; omega
   let sFwd := z2StepExt b hb (by rw [List.length_map]; exact hextLen) j (by omega) true
     (by rw [hget]; simp only [↓reduceIte, FregeFormula.formSize]; omega)
   let sBwd := z2StepExt sFwd.out sFwd.maxF (by rw [List.length_map]; exact hextLen) j (by omega) false
@@ -419,10 +428,10 @@ private noncomputable def z2_emitBaseAxiomExt (S : Z2Schemas) {n m : Nat} (cnf :
     have h := sBwd.mono _ _ sFwd.last; simp only [↓reduceIte, hget] at h; exact h
   have hBwdL : sBwd.out.HasLine (sBwd.out.lines.length - 1) ((z2_erDefToFrege d).imp (FregeFormula.var vz)) := by
     have h := sBwd.last; simp only [Bool.false_eq_true, ↓reduceIte, hget] at h; exact h
-  have hup_ext : ∀ k, k ≤ S.L + 3 → sBwd.out.lines.length + k ≤ b.lines.length +
-      ((D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 20 * (S.L + 3)) := fun k hk =>
-    le_trans (by have h1 := sFwd.up; have h2 := sBwd.up; have hL := S.L_pos; omega :
-        sBwd.out.lines.length + k ≤ b.lines.length + 20 * (S.L + 3)) (Nat.add_le_add_left (Nat.le_add_left _ _) _)
+  have hup_ext : ∀ k, k ≤ S.L + 3 → sBwd.out.lines.length + k ≤ b.lines.length + z2_axBd D S.L :=
+    fun k hk => le_trans (by have h1 := sFwd.up; have h2 := sBwd.up; have hL := S.L_pos; omega :
+        sBwd.out.lines.length + k ≤ b.lines.length + 20 * (S.L + 3))
+      (by dsimp only [z2_axBd]; exact Nat.add_le_add_left (Nat.le_add_left _ _) _)
   if heq12 : w1 = w2 then
     have hl12 : d.lit1 = d.lit2 := by
       obtain ⟨hv, hs⟩ := z2_pcrVar_inj heq12
@@ -507,15 +516,13 @@ private noncomputable def z2_emitBaseAxiomExt (S : Z2Schemas) {n m : Nat} (cnf :
 private noncomputable def z2_emitBaseAxiom (S : Z2Schemas) {n m : Nat} (cnf : CNF n)
     (defs : List (ERExtDef (n + m))) (hextLen : defs.length = m)
     (hextVal : erExtDefsValid n m 0 defs = true) (D K Bline : Nat)
-    (hcD : ∀ c ∈ cnf, c.length + 1 ≤ D) (hK4 : 4 ≤ K)
-    (hMσ : S.M * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20)) ≤ Bline)
+    (hcD : ∀ c ∈ cnf, c.length + 1 ≤ D) (hK4 : 4 ≤ K) (hMσ : z2_mBd S.M D K ≤ Bline)
     (b : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege)) (hb : z2_efMaxForm b Bline)
     (idx : Nat) (hidx : idx < (extPCAxioms (ZMod 2) cnf defs).length)
     (linePoly : SparsePoly (ZMod 2) (2 * (n + m)))
     (hpoly : PNP.PolynomialCalculusPHP.sparsePolyToMvPoly linePoly =
       (GetElem.getElem (extPCAxioms (ZMod 2) cnf defs) idx hidx).toMvPoly) :
-    Z2StepOut b ((D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 20 * (S.L + 3)) Bline
-      (z2_polyToFrege (z2_canonTerms linePoly)).neg :=
+    Z2StepOut b (z2_axBd D S.L) Bline (z2_polyToFrege (z2_canonTerms linePoly)).neg :=
   have hax_eq : z2_canonTerms linePoly = z2_canonTerms (PNP.PolynomialCalculusPHP.mvPolyToSparsePoly
       (GetElem.getElem (extPCAxioms (ZMod 2) cnf defs) idx hidx).toMvPoly) := by
     refine z2_canon_of_evalEq _ _ (z2_canonTerms_sorted _).1 (z2_canonTerms_sorted _).2.1 (fun x => ?_)
@@ -528,15 +535,12 @@ private noncomputable def z2_emitBaseAxiom (S : Z2Schemas) {n m : Nat} (cnf : CN
     z2_emitBaseAxiomExt S cnf defs hextLen hextVal D K Bline (by omega) hMσ b hb idx h2 hidx linePoly hax_eq
 
 private noncomputable def z2_pcStepZero (S : Z2Schemas) {n m : Nat} {cnf : CNF n}
-    {defs : List (ERExtDef (n + m))} {D K Bline : Nat} (hK4 : 4 ≤ K)
-    (hMσ : S.M * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20)) ≤ Bline)
+    {defs : List (ERExtDef (n + m))} {D K Bline : Nat} (hK4 : 4 ≤ K) (hMσ : z2_mBd S.M D K ≤ Bline)
     (b : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege)) (hb : z2_efMaxForm b Bline)
     (p : SparsePoly (ZMod 2) (2 * (n + m))) (hp : z2_canonTerms p = []) :
     Σ' q : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege) × Nat,
       b.lines.length ≤ q.1.lines.length ∧
-      q.1.lines.length ≤ b.lines.length +
-        (K * ((24 * K * K + 16 * K + D + 16) * (S.L + 3)) +
-          (D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 30 * (S.L + 4)) ∧
+      q.1.lines.length ≤ b.lines.length + z2_stepBd D K S.L ∧
       z2_efMaxForm q.1 Bline ∧ (∀ i χ, b.HasLine i χ → q.1.HasLine i χ) ∧
       q.1.HasLine q.2 (z2_polyToFrege (z2_canonTerms p)).neg :=
   have hBt := (z2_bt_ge (D := D) (by omega : 1 ≤ K)).1
@@ -546,7 +550,7 @@ private noncomputable def z2_pcStepZero (S : Z2Schemas) {n m : Nat} {cnf : CNF n
     rw [hp, z2_polyToFrege_nil]; rfl
   ⟨(sZ.out, sZ.out.lines.length - 1), le_of_lt sZ.lt,
     by
-      dsimp only
+      dsimp only [z2_stepBd]
       have h1 := sZ.up
       have h2 : S.L ≤ 30 * (S.L + 4) := by omega
       exact le_trans h1 (Nat.add_le_add_left (le_trans h2 (Nat.le_add_left _ _)) _),
@@ -554,7 +558,7 @@ private noncomputable def z2_pcStepZero (S : Z2Schemas) {n m : Nat} {cnf : CNF n
 
 private noncomputable def z2_pcStepLinComb (S : Z2Schemas) {n m : Nat} {cnf : CNF n}
     {defs : List (ERExtDef (n + m))} (D K Bline : Nat) (hD2N : 2 * (n + m) + 1 ≤ D) (hK4 : 4 ≤ K)
-    (hMσ : S.M * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20)) ≤ Bline)
+    (hMσ : z2_mBd S.M D K ≤ Bline)
     (prev : List (SparsePoly (ZMod 2) (2 * (n + m))))
     (hPrevLen : ∀ p ∈ prev, 2 * ((z2_canonTerms p).length + 1) ≤ K)
     (b : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege)) (hb : z2_efMaxForm b Bline)
@@ -567,9 +571,7 @@ private noncomputable def z2_pcStepLinComb (S : Z2Schemas) {n m : Nat} {cnf : CN
       MvPolynomial.C cb * PNP.PolynomialCalculusPHP.sparsePolyToMvPoly (prev[j]'hj)) :
     Σ' q : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege) × Nat,
       b.lines.length ≤ q.1.lines.length ∧
-      q.1.lines.length ≤ b.lines.length +
-        (K * ((24 * K * K + 16 * K + D + 16) * (S.L + 3)) +
-          (D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 30 * (S.L + 4)) ∧
+      q.1.lines.length ≤ b.lines.length + z2_stepBd D K S.L ∧
       z2_efMaxForm q.1 Bline ∧ (∀ i χ, b.HasLine i χ → q.1.HasLine i χ) ∧
       q.1.HasLine q.2 (z2_polyToFrege (z2_canonTerms linePoly)).neg :=
   have hz2 : ∀ z : ZMod 2, z = 0 ∨ z = 1 := by decide
@@ -628,7 +630,7 @@ private noncomputable def z2_pcStepLinComb (S : Z2Schemas) {n m : Nat} {cnf : CN
       S.negXorNeg_bd.1 S.negXorNeg_bd.2 (z2_sigma3_bd (le_trans hP1 (by omega))
         (le_trans hP2 (by omega)) (le_trans hPsum (by omega))) sSym.maxF le_rfl hMσ
     ⟨(sNeg.out, sNeg.out.lines.length - 1), le_of_lt (Nat.lt_trans sSym.lt sNeg.lt),
-      by dsimp only
+      by dsimp only [z2_stepBd]
          have h1 := sSym.up; have h2 := sNeg.up; have hL := S.L_pos
          have hm := Nat.mul_le_mul_right ((24 * K + 8) * (S.L + 3)) hKL
          have hk2 : 24 * K ≤ 24 * K * K := by simpa using Nat.mul_le_mul_left (24 * K) (by omega : 1 ≤ K)
@@ -642,7 +644,7 @@ private noncomputable def z2_pcStepLinComb (S : Z2Schemas) {n m : Nat} {cnf : CN
 
 private noncomputable def z2_pcStepMulVar (S : Z2Schemas) {n m : Nat} {cnf : CNF n}
     {defs : List (ERExtDef (n + m))} (D K Bline : Nat) (hD2N : 2 * (n + m) + 1 ≤ D) (hK4 : 4 ≤ K)
-    (hMσ : S.M * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20)) ≤ Bline)
+    (hMσ : z2_mBd S.M D K ≤ Bline)
     (prev : List (SparsePoly (ZMod 2) (2 * (n + m))))
     (hPrevLen : ∀ p ∈ prev, 2 * ((z2_canonTerms p).length + 1) ≤ K)
     (b : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege)) (hb : z2_efMaxForm b Bline)
@@ -653,9 +655,7 @@ private noncomputable def z2_pcStepMulVar (S : Z2Schemas) {n m : Nat} {cnf : CNF
       MvPolynomial.X v * PNP.PolynomialCalculusPHP.sparsePolyToMvPoly (prev[i]'hi)) :
     Σ' q : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege) × Nat,
       b.lines.length ≤ q.1.lines.length ∧
-      q.1.lines.length ≤ b.lines.length +
-        (K * ((24 * K * K + 16 * K + D + 16) * (S.L + 3)) +
-          (D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 30 * (S.L + 4)) ∧
+      q.1.lines.length ≤ b.lines.length + z2_stepBd D K S.L ∧
       z2_efMaxForm q.1 Bline ∧ (∀ i χ, b.HasLine i χ → q.1.HasLine i χ) ∧
       q.1.HasLine q.2 (z2_polyToFrege (z2_canonTerms linePoly)).neg :=
   have hnorm_len : ∀ s ∈ z2_canonTerms (prev[i]'hi), s.length ≤ D :=
@@ -685,7 +685,7 @@ private noncomputable def z2_pcStepMulVar (S : Z2Schemas) {n m : Nat} {cnf : CNF
     (z2_sigma2_bd (by rw [z2_fregeAnd_formSize]; have := z2_pcrVarToFrege_formSize v; omega) (by omega))
     sMul.maxF le_rfl hMσ
   ⟨(sNeg.out, sNeg.out.lines.length - 1), le_of_lt (Nat.lt_trans sAnd.lt (Nat.lt_trans sMul.lt sNeg.lt)),
-    by dsimp only
+    by dsimp only [z2_stepBd]
        have h1 := sAnd.up; have h2 := sMul.up; have h3 := sNeg.up; have hL := S.L_pos
        have hm := Nat.mul_le_mul_right ((24 * K * K + 16 * K + D + 16) * (S.L + 3))
          (by have := hPrevLen _ (List.getElem_mem hi); omega : (z2_canonTerms (prev[i]'hi)).length + 1 ≤ K)
@@ -699,7 +699,7 @@ private noncomputable def z2_pcLinesLoop (S : Z2Schemas) {n m : Nat} (cnf : CNF 
     (defs : List (ERExtDef (n + m))) (hextLen : defs.length = m)
     (hextVal : erExtDefsValid n m 0 defs = true) (D K Bline : Nat)
     (hD2N : 2 * (n + m) + 1 ≤ D) (hcD : ∀ c ∈ cnf, c.length + 1 ≤ D) (hK4 : 4 ≤ K)
-    (hMσ : S.M * (1 + (10 * ((8 * (D + 1) + 5) * (K ^ 3 + 1)) + 20)) ≤ Bline) :
+    (hMσ : z2_mBd S.M D K ≤ Bline) :
     ∀ (lines : List (PNP.PolynomialCalculusPHP.PCLine (ZMod 2) (2 * (n + m))))
       (prev : List (SparsePoly (ZMod 2) (2 * (n + m)))),
       (∀ p ∈ prev, 2 * ((z2_canonTerms p).length + 1) ≤ K) →
@@ -714,9 +714,7 @@ private noncomputable def z2_pcLinesLoop (S : Z2Schemas) {n m : Nat} (cnf : CNF 
             b.HasLine prevLast (z2_polyToFrege (z2_canonTerms (prev.getLast hne))).neg) →
           Σ' res : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege) × Nat,
             b.lines.length ≤ res.1.lines.length ∧
-            res.1.lines.length ≤ b.lines.length + lines.length *
-              (K * ((24 * K * K + 16 * K + D + 16) * (S.L + 3)) +
-                (D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 30 * (S.L + 4)) ∧
+            res.1.lines.length ≤ b.lines.length + lines.length * z2_stepBd D K S.L ∧
             z2_efMaxForm res.1 Bline ∧
             (∀ i χ, b.HasLine i χ → res.1.HasLine i χ) ∧
             ∀ hne : (prev ++ lines.map PNP.PolynomialCalculusPHP.PCLine.poly) ≠ [],
@@ -727,8 +725,7 @@ private noncomputable def z2_pcLinesLoop (S : Z2Schemas) {n m : Nat} (cnf : CNF 
       ⟨(b, prevLast), le_rfl, by simp, hb, fun _ _ h => h, fun hne => by
         simp only [List.map_nil, List.append_nil] at hne ⊢; exact hPrevLast hne⟩
   | line :: rest, prev, hPrevLen, hLinesLen, hVal, b, hb, idxMap, hMap, _prevLast, _ =>
-      let perBd := K * ((24 * K * K + 16 * K + D + 16) * (S.L + 3)) +
-        (D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 30 * (S.L + 4)
+      let perBd := z2_stepBd D K S.L
       have hLineLen : 2 * ((z2_canonTerms line.poly).length + 1) ≤ K := hLinesLen line List.mem_cons_self
       let stepRes : Σ' p : EFBuilder (cnf.map clauseToFrege) (defs.map z2_erDefToFrege) × Nat,
           b.lines.length ≤ p.1.lines.length ∧ p.1.lines.length ≤ b.lines.length + perBd ∧
@@ -760,7 +757,7 @@ private noncomputable def z2_pcLinesLoop (S : Z2Schemas) {n m : Nat} (cnf : CNF 
               let sA := z2_emitBaseAxiom S cnf defs hextLen hextVal D K Bline hcD hK4 hMσ
                 b hb idx hidx line.poly (Exists.elim hax' fun _ h => h)
               ⟨(sA.out, sA.out.lines.length - 1), le_of_lt sA.lt,
-                by dsimp only [perBd]; have := sA.up; have := S.L_pos; omega,
+                by have h := sA.up; dsimp only [perBd, z2_stepBd, z2_axBd] at *; have := S.L_pos; omega,
                 sA.maxF, sA.mono, sA.last⟩
             else False.elim (Exists.elim hax' fun h _ => hidx h)
         | .linCombStep ca cb i j =>
@@ -815,7 +812,7 @@ private noncomputable def z2_pcLinesLoop (S : Z2Schemas) {n m : Nat} (cnf : CNF 
         by
           have h1 := stepRes.2.2.1; have h2 := sRest.2.2.1
           have hlen : (line :: rest).length * perBd = perBd + rest.length * perBd := by
-            simp only [List.length_cons]; ring
+            simp only [List.length_cons, Nat.succ_mul]; rw [Nat.add_comm]
           change sRest.1.1.lines.length ≤ b.lines.length + (line :: rest).length * perBd
           rw [hlen]
           have hstep : stepRes.1.1.lines.length ≤ b.lines.length + perBd := h1
@@ -875,57 +872,96 @@ private theorem z2_extPC_arith (SL SM Z D K Bt Bline outLen : Nat)
     (hBt : Bt = (8 * (D + 1) + 5) * (K ^ 3 + 1))
     (hBl : Bline = SM * (1 + (10 * Bt + 20)) + 64)
     (hlen_lines : Nat) (hlz : hlen_lines ≤ Z)
-    (hout : outLen ≤ 0 + hlen_lines *
-      (K * ((24 * K * K + 16 * K + D + 16) * (SL + 3)) +
-        (D + 1) * (10 * (SL + 4) + (D + 3) * (SL + 3)) + 30 * (SL + 4)) + (SL + 1)) :
+    (hout : outLen ≤ 0 + hlen_lines * z2_stepBd D K SL + (SL + 1)) :
     11 * Z + outLen * Bline ≤ (SM + 100) * (SL + 10) * 650000 * Z ^ 8 := by
   have hZ1 : ∀ k : Nat, 1 ≤ Z ^ k := fun k => Nat.one_le_pow k Z (by omega)
+  have hZ2p : 4 ≤ Z ^ 2 := by rw [Nat.pow_succ, Nat.pow_one]; exact Nat.mul_le_mul hZ2 hZ2
+  have hZ3p : 8 ≤ Z ^ 3 := by rw [Nat.pow_succ]; exact Nat.mul_le_mul hZ2p hZ2
+  have hZ3_sq : Z * Z ^ 2 = Z ^ 3 := (Nat.mul_comm Z (Z ^ 2)).trans (Nat.pow_succ Z 2).symm
+  have hZ4_sq : Z * Z ^ 3 = Z ^ 4 := (Nat.mul_comm Z (Z ^ 3)).trans (Nat.pow_succ Z 3).symm
+  have hZ8_sq : Z ^ 4 * Z ^ 4 = Z ^ 8 := (Nat.pow_add Z 4 4).symm
+  have h2Z_sq : 2 * Z ≤ Z ^ 2 := by rw [Nat.pow_succ, Nat.pow_one]; exact Nat.mul_le_mul_right Z hZ2
+  have hZ2_Z3 : Z ^ 2 ≤ Z ^ 3 := Nat.pow_le_pow_right (by omega) (by decide)
   have hBt_bd : Bt ≤ 225 * Z ^ 4 := by
-    have hK3 : K ^ 3 ≤ 8 * Z ^ 3 := le_trans (Nat.pow_le_pow_left hK_le 3) (le_of_eq (by ring))
+    have hK3 : K ^ 3 ≤ 8 * Z ^ 3 := by simpa [Nat.mul_pow] using Nat.pow_le_pow_left hK_le 3
     have hK3p : K ^ 3 + 1 ≤ 9 * Z ^ 3 := by have := hZ1 3; omega
     calc Bt = (8 * (D + 1) + 5) * (K ^ 3 + 1) := hBt
       _ ≤ (25 * Z) * (9 * Z ^ 3) := Nat.mul_le_mul (by omega) hK3p
-      _ = 225 * Z ^ 4 := by ring
+      _ = 225 * Z ^ 4 := by
+          rw [← hZ4_sq]; show _ = (25 * 9) * (Z * Z ^ 3); ac_rfl
   have hBline_bd : Bline ≤ (SM + 100) * 2300 * Z ^ 4 := by
-    have hm := Nat.mul_le_mul_left SM (by omega : 1 + (10 * Bt + 20) ≤ 2250 * Z ^ 4 + 21)
-    have h4 := hZ1 4; rw [hBl]; nlinarith
+    have h4 := hZ1 4
+    have hm : SM * (1 + (10 * Bt + 20)) ≤ SM * (2300 * Z ^ 4) := Nat.mul_le_mul_left SM (by omega)
+    have h64 : 64 ≤ 100 * (2300 * Z ^ 4) := by omega
+    calc Bline = SM * (1 + (10 * Bt + 20)) + 64 := hBl
+      _ ≤ SM * (2300 * Z ^ 4) + 100 * (2300 * Z ^ 4) := Nat.add_le_add hm h64
+      _ = (SM + 100) * 2300 * Z ^ 4 := by rw [← Nat.add_mul, Nat.mul_assoc]
   have hper_bd : K * ((24 * K * K + 16 * K + D + 16) * (SL + 3)) +
       (D + 1) * (10 * (SL + 4) + (D + 3) * (SL + 3)) + 30 * (SL + 4) ≤ 280 * Z ^ 3 * (SL + 4) := by
-    have hK2 : K * K ≤ 4 * Z * Z := by nlinarith
-    have hZ4sq : 4 ≤ Z ^ 2 := by nlinarith
-    have h1 : 24 * K * K + 16 * K + D + 16 ≤ 120 * Z ^ 2 := by nlinarith
-    have h2 : K * ((24 * K * K + 16 * K + D + 16) * (SL + 3)) ≤ (2 * Z) * (120 * Z ^ 2 * (SL + 4)) :=
-      Nat.mul_le_mul hK_le (Nat.mul_le_mul h1 (by omega))
-    have h3 : (D + 1) * (10 * (SL + 4) + (D + 3) * (SL + 3)) ≤ (3 * Z) * ((5 * Z + 10) * (SL + 4)) :=
-      Nat.mul_le_mul (by omega) (by nlinarith)
-    have hZcu : Z ^ 3 = Z * Z * Z := by ring
-    have h4a : 3 * Z * (5 * Z + 10) ≤ 30 * Z ^ 3 := by nlinarith
-    have h4 : (3 * Z) * ((5 * Z + 10) * (SL + 4)) ≤ 30 * Z ^ 3 * (SL + 4) := by nlinarith
-    have h8z3 : 8 ≤ Z ^ 3 := by nlinarith
-    have h5 : 30 * (SL + 4) ≤ 8 * Z ^ 3 * (SL + 4) := by nlinarith
-    have h2' : (2 * Z) * (120 * Z ^ 2 * (SL + 4)) = 240 * Z ^ 3 * (SL + 4) := by ring
-    nlinarith
+    have hK2 : K * K ≤ 4 * Z ^ 2 :=
+      le_trans (Nat.mul_le_mul hK_le hK_le) (le_of_eq (by rw [Nat.pow_succ, Nat.pow_one]; ac_rfl))
+    have h1 : 24 * K * K + 16 * K + D + 16 ≤ 120 * Z ^ 2 := by
+      have h24 : 24 * K * K ≤ 96 * Z ^ 2 := by
+        rw [Nat.mul_assoc]
+        exact le_trans (Nat.mul_le_mul_left 24 hK2) (le_of_eq (by rw [← Nat.mul_assoc]))
+      omega
+    have h2 : K * ((24 * K * K + 16 * K + D + 16) * (SL + 3)) ≤ 240 * Z ^ 3 * (SL + 4) := by
+      refine le_trans (Nat.mul_le_mul hK_le (Nat.mul_le_mul h1 (Nat.add_le_add_left (by decide : 3 ≤ 4) SL))) ?_
+      rw [← hZ3_sq]
+      exact le_of_eq (by show 2 * Z * (120 * Z ^ 2 * (SL + 4)) = (2 * 120) * (Z * Z ^ 2) * (SL + 4); ac_rfl)
+    have h3 : (D + 1) * (10 * (SL + 4) + (D + 3) * (SL + 3)) ≤ 30 * Z ^ 3 * (SL + 4) := by
+      have ha : (D + 3) * (SL + 3) ≤ 4 * Z * (SL + 4) := Nat.mul_le_mul (by omega) (by omega)
+      have hb : 10 * (SL + 4) ≤ 5 * Z * (SL + 4) := Nat.mul_le_mul_right _ (by omega)
+      have hc : 10 * (SL + 4) + (D + 3) * (SL + 3) ≤ 9 * Z * (SL + 4) := by
+        have := Nat.add_le_add hb ha
+        rw [Nat.mul_assoc 5, Nat.mul_assoc 4, ← Nat.add_mul] at this
+        exact le_trans this (le_of_eq (by rw [show 5 + 4 = 9 from rfl, Nat.mul_assoc]))
+      calc (D + 1) * (10 * (SL + 4) + (D + 3) * (SL + 3))
+          ≤ (3 * Z) * (9 * Z * (SL + 4)) := Nat.mul_le_mul (by omega) hc
+        _ = 27 * Z ^ 2 * (SL + 4) := by
+            rw [Nat.pow_succ, Nat.pow_one]; show _ = (3 * 9) * (Z * Z) * (SL + 4); ac_rfl
+        _ ≤ 30 * Z ^ 3 * (SL + 4) :=
+            Nat.mul_le_mul_right _ (Nat.mul_le_mul (by decide) hZ2_Z3)
+    have h5 : 30 * (SL + 4) ≤ 8 * Z ^ 3 * (SL + 4) := Nat.mul_le_mul_right _ (by omega)
+    calc K * ((24 * K * K + 16 * K + D + 16) * (SL + 3)) +
+          (D + 1) * (10 * (SL + 4) + (D + 3) * (SL + 3)) + 30 * (SL + 4)
+        ≤ 240 * Z ^ 3 * (SL + 4) + 30 * Z ^ 3 * (SL + 4) + 8 * Z ^ 3 * (SL + 4) :=
+          Nat.add_le_add (Nat.add_le_add h2 h3) h5
+      _ = 278 * Z ^ 3 * (SL + 4) := by
+          rw [Nat.mul_assoc 240, Nat.mul_assoc 30, Nat.mul_assoc 8, ← Nat.add_mul, ← Nat.add_mul, ← Nat.mul_assoc]
+      _ ≤ 280 * Z ^ 3 * (SL + 4) := Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide))
   have hlines_tot : outLen ≤ 281 * Z ^ 4 * (SL + 4) := by
-    have hZ4 := hZ1 4
+    have h4 := hZ1 4
     have hlp := Nat.mul_le_mul hlz hper_bd
-    have hsl : SL + 1 ≤ Z ^ 4 * (SL + 4) := by nlinarith
-    have hzr : Z * (280 * Z ^ 3 * (SL + 4)) = 280 * Z ^ 4 * (SL + 4) := by ring
+    have hsl : SL + 1 ≤ Z ^ 4 * (SL + 4) := by
+      have := Nat.mul_le_mul_right (SL + 4) h4; omega
+    have hzr : Z * (280 * Z ^ 3 * (SL + 4)) = 280 * Z ^ 4 * (SL + 4) := by rw [← hZ4_sq]; ac_rfl
+    dsimp only [z2_stepBd] at hout
     calc outLen
         ≤ 0 + hlen_lines * (K * ((24 * K * K + 16 * K + D + 16) * (SL + 3)) +
             (D + 1) * (10 * (SL + 4) + (D + 3) * (SL + 3)) + 30 * (SL + 4)) + (SL + 1) := hout
-      _ ≤ 0 + Z * (280 * Z ^ 3 * (SL + 4)) + Z ^ 4 * (SL + 4) := by omega
-      _ = 281 * Z ^ 4 * (SL + 4) := by rw [Nat.zero_add, hzr]; ring
+      _ ≤ 0 + Z * (280 * Z ^ 3 * (SL + 4)) + Z ^ 4 * (SL + 4) :=
+          Nat.add_le_add (Nat.add_le_add_left hlp 0) hsl
+      _ = 281 * Z ^ 4 * (SL + 4) := by
+          rw [Nat.zero_add, hzr, Nat.mul_assoc 280, ← Nat.succ_mul, ← Nat.mul_assoc]
   have hmul_tot := Nat.mul_le_mul hlines_tot hBline_bd
-  have hZ8 := hZ1 8
-  have hZZ8 : Z ≤ Z ^ 8 := Nat.le_self_pow (by omega) Z
   have hexp_eq : (281 * Z ^ 4 * (SL + 4)) * ((SM + 100) * 2300 * Z ^ 4) =
-      (SM + 100) * (SL + 4) * 646300 * Z ^ 8 := by ring
-  have h11 : 11 * Z ≤ (SM + 100) * (SL + 10) * 3700 * Z ^ 8 := by nlinarith
+      (SM + 100) * (SL + 4) * 646300 * Z ^ 8 := by
+    rw [← hZ8_sq]; show _ = (SM + 100) * (SL + 4) * (281 * 2300) * (Z ^ 4 * Z ^ 4); ac_rfl
+  rw [hexp_eq] at hmul_tot
   have hmain : (SM + 100) * (SL + 4) * 646300 * Z ^ 8 ≤
-      (SM + 100) * (SL + 10) * 646300 * Z ^ 8 := by nlinarith
-  have hC : (SM + 100) * (SL + 10) * 650000 * Z ^ 8 =
-      (SM + 100) * (SL + 10) * 3700 * Z ^ 8 +
-      (SM + 100) * (SL + 10) * 646300 * Z ^ 8 := by ring
+      (SM + 100) * (SL + 10) * 646300 * Z ^ 8 :=
+    Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (by omega)))
+  have hZZ8 : Z ≤ Z ^ 8 := Nat.le_self_pow (by decide) Z
+  have h11 : 11 * Z ≤ (SM + 100) * (SL + 10) * 3700 * Z ^ 8 := by
+    have hpos : 1 ≤ (SM + 100) * (SL + 10) := Nat.mul_pos (by omega) (by omega)
+    have h37 : 11 ≤ (SM + 100) * (SL + 10) * 3700 := by
+      have := Nat.mul_le_mul_right 3700 hpos; omega
+    exact Nat.mul_le_mul h37 hZZ8
+  have hsum := Nat.add_le_add h11 (le_trans hmul_tot hmain)
+  have hC : (SM + 100) * (SL + 10) * 3700 * Z ^ 8 + (SM + 100) * (SL + 10) * 646300 * Z ^ 8 =
+      (SM + 100) * (SL + 10) * 650000 * Z ^ 8 := by
+    rw [Nat.mul_assoc _ 3700, Nat.mul_assoc _ 646300, ← Nat.mul_add, ← Nat.add_mul, ← Nat.mul_assoc]
   omega
 
 private noncomputable def z2_compileExtPC (S : Z2Schemas) {n : Nat} {cnf : CNF n}
@@ -955,7 +991,8 @@ private noncomputable def z2_compileExtPC (S : Z2Schemas) {n : Nat} {cnf : CNF n
     have h4 : π.pcProof.size ≤ π.size := Nat.le_add_left _ _; dsimp only [K]; omega
   let b0 : EFBuilder (cnf.map clauseToFrege) (π.extDefs.map z2_erDefToFrege) := EFBuilder.empty _ _
   let loop := z2_pcLinesLoop S cnf π.extDefs π.extLen π.extValid D K Bline (by dsimp only [D]; omega) hcD
-    (by dsimp only [K]; omega) (by dsimp only [Bline, Bt]; omega) π.pcProof.lines [] (fun _ h => nomatch h) hLinesLen
+    (by dsimp only [K]; omega) (by dsimp only [Bline, Bt, z2_mBd]; omega) π.pcProof.lines []
+    (fun _ h => nomatch h) hLinesLen
     π.pcProof.valid b0 (fun _ h => nomatch h) (fun _ => 0) (fun _ h => nomatch h) 0 (fun h => absurd rfl h)
   have hne : ([] ++ π.pcProof.lines.map PNP.PolynomialCalculusPHP.PCLine.poly) ≠ [] := by simp [π.pcProof.nonempty]
   have hlast := loop.2.2.2.2.2 hne
@@ -988,20 +1025,13 @@ private noncomputable def z2_compileExtPC (S : Z2Schemas) {n : Nat} {cnf : CNF n
     have hsz_lines : fregeListFormSize (efRun πEF.extDefs [] πEF.steps) ≤ sBot.out.lines.length * Bline := by
       rw [show efRun πEF.extDefs [] πEF.steps = sBot.out.lines from sBot.out.lines_eq.symm]
       exact z2_fregeListFormSize_le sBot.out.lines Bline (fun φ hφ => sBot.maxF φ hφ)
-    have hout_bd : sBot.out.lines.length ≤ 0 + π.pcProof.lines.length *
-        (K * ((24 * K * K + 16 * K + D + 16) * (S.L + 3)) +
-          (D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 30 * (S.L + 4)) + (S.L + 1) := by
+    have hout_bd : sBot.out.lines.length ≤ 0 + π.pcProof.lines.length * z2_stepBd D K S.L + (S.L + 1) := by
       have hb0_len : b0.lines.length = 0 := rfl
       calc sBot.out.lines.length
           ≤ loop.1.1.lines.length + (S.L + 1) := sBot.up
-        _ ≤ (b0.lines.length + π.pcProof.lines.length *
-              (K * ((24 * K * K + 16 * K + D + 16) * (S.L + 3)) +
-                (D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 30 * (S.L + 4))) + (S.L + 1) :=
+        _ ≤ (b0.lines.length + π.pcProof.lines.length * z2_stepBd D K S.L) + (S.L + 1) :=
             Nat.add_le_add_right loop.2.2.1 _
-        _ = 0 + π.pcProof.lines.length *
-              (K * ((24 * K * K + 16 * K + D + 16) * (S.L + 3)) +
-                (D + 1) * (10 * (S.L + 4) + (D + 3) * (S.L + 3)) + 30 * (S.L + 4)) + (S.L + 1) := by
-            rw [hb0_len]
+        _ = 0 + π.pcProof.lines.length * z2_stepBd D K S.L + (S.L + 1) := by rw [hb0_len]
     have har := z2_extPC_arith S.L S.M Z D K Bt Bline sBot.out.lines.length
       S.L_pos S.M_pos (by dsimp only [Z]; omega) hD_le hK_le rfl rfl π.pcProof.lines.length hlen_lines hout_bd
     dsimp only [EFProof.symbolSize, EFDeriv.symbolSize, Z] at *
@@ -1390,7 +1420,7 @@ theorem expanderMod2CNF_poly_ef :
   have hZ : (PNP.AlgebraicProofCore.pcrCNFSystem (ZMod 2)).size πp +
       cnfSize (expanderMod2CNF n) + n + 2 ≤ A * (n + 2) ^ d2 := by
     have : C2 * (n + 2) ^ d2 + 4608 * (n + 2) ^ d2 + (n + 2) ^ d2 + (n + 2) ^ d2 =
-        A * (n + 2) ^ d2 := by dsimp only [A]; ring
+        A * (n + 2) ^ d2 := by simp only [A, Nat.add_mul, Nat.one_mul, Nat.add_assoc, ← Nat.two_mul]
     omega
   have hZ1 : 1 ≤ (PNP.AlgebraicProofCore.pcrCNFSystem (ZMod 2)).size πp +
       cnfSize (expanderMod2CNF n) + n + 2 := by omega
@@ -1458,6 +1488,23 @@ private noncomputable def z3EmitAllNegColsValid (S : Z3Schemas) {n B0 Mlen Bσ B
 private def z3SignedRow {K : Nat} (u : ZMod 3) (xs : List (Z3Pair K)) : List (Z3Pair K) :=
   if u = 0 then [] else if u = 1 then xs else xs.map z3Neg
 
+@[irreducible] private noncomputable def z3EqSymm (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat}
+    (hc : Z3Ctx S.M B0 Mlen Bσ Bline)
+    (b : EFBuilder ((expanderMod3CNF n).map clauseToFrege) ([] : List (FregeFormula (2 * n + 0))))
+    (hb : z2_efMaxForm b Bline) (a₁ a₂ : Z3Pair (2 * n + 0))
+    (ha₁ : z3PairMax a₁ ≤ Bσ) (ha₂ : z3PairMax a₂ ≤ Bσ) (i : Nat) (hi : b.HasLine i (z3Eq a₁ a₂)) :
+    Z2StepOut b (S.L + 1) Bline (z3Eq a₂ a₁) :=
+  z3EmitEqSymm S hc b hb a₁ a₂ ha₁ ha₂ i hi
+
+@[irreducible] private noncomputable def z3EqTrans (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat}
+    (hc : Z3Ctx S.M B0 Mlen Bσ Bline)
+    (b : EFBuilder ((expanderMod3CNF n).map clauseToFrege) ([] : List (FregeFormula (2 * n + 0))))
+    (hb : z2_efMaxForm b Bline) (a₁ a₂ a₃ : Z3Pair (2 * n + 0))
+    (ha₁ : z3PairMax a₁ ≤ Bσ) (ha₂ : z3PairMax a₂ ≤ Bσ) (ha₃ : z3PairMax a₃ ≤ Bσ)
+    (i₁ i₂ : Nat) (h₁ : b.HasLine i₁ (z3Eq a₁ a₂)) (h₂ : b.HasLine i₂ (z3Eq a₂ a₃)) :
+    Z2StepOut b (S.L + 2) Bline (z3Eq a₁ a₃) :=
+  z3EmitEqTrans S hc b hb a₁ a₂ a₃ ha₁ ha₂ ha₃ i₁ i₂ h₁ h₂
+
 private noncomputable def z3EmitOneSignedRow (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat}
     (hn : 1 ≤ n) (hc : Z3Ctx S.M B0 Mlen Bσ Bline) (hB0 : 200 ≤ B0) (hMlen : 16 ≤ Mlen)
     (b : EFBuilder ((expanderMod3CNF n).map clauseToFrege) ([] : List (FregeFormula (2 * n + 0))))
@@ -1515,14 +1562,14 @@ private noncomputable def z3EmitOneSignedRow (S : Z3Schemas) {n B0 Mlen Bσ Blin
         obtain ⟨j, _, rfl⟩ := List.mem_map.mp hP; let w := hValCols j
         exact ⟨Classical.choose w,
           sCN.mono _ _ (sNeg.mono _ _ (sRow.mono _ _ (Classical.choose_spec w)))⟩
-    let sSym := z3EmitEqSymm S hc sMap.out sMap.maxF (z3Neg (z3BalSum xs))
+    let sSym := z3EqSymm S hc sMap.out sMap.maxF (z3Neg (z3BalSum xs))
       (z3BalSum (xs.map z3Neg)) hneg_bσ hmap_bσ (sMap.out.lines.length - 1) sMap.last
-    let sT1 := z3EmitEqTrans S hc sSym.out sSym.maxF (z3BalSum (xs.map z3Neg))
+    let sT1 := z3EqTrans S hc sSym.out sSym.maxF (z3BalSum (xs.map z3Neg))
       (z3Neg (z3BalSum xs)) (z3Neg (z3Const t)) hmap_bσ hneg_bσ
       (by rw [z3_pairMax_comm]; exact ht_bσ)
       (sSym.out.lines.length - 1) (sNeg.out.lines.length - 1)
       sSym.last (sSym.mono _ _ (sMap.mono _ _ (sCN.mono _ _ sNeg.last)))
-    let sT2 := z3EmitEqTrans S hc sT1.out sT1.maxF (z3BalSum (xs.map z3Neg))
+    let sT2 := z3EqTrans S hc sT1.out sT1.maxF (z3BalSum (xs.map z3Neg))
       (z3Neg (z3Const t)) (z3Const (-t)) hmap_bσ (by rw [z3_pairMax_comm]; exact ht_bσ) hnt_bσ
       (sT1.out.lines.length - 1) (sCN.out.lines.length - 1)
       sT1.last (sT1.mono _ _ (sSym.mono _ _ (sMap.mono _ _ sCN.last)))
@@ -1539,7 +1586,7 @@ private noncomputable def z3EmitOneSignedRow (S : Z3Schemas) {n B0 Mlen Bσ Blin
         have hm := Nat.mul_le_mul_left 10 hsq
         have hm2 := Nat.mul_le_mul_right (S.L + 6) hm
         have h650 : 10 * (xs.length ^ 2 + 1) * (S.L + 6) ≤ 650 * (S.L + 6) :=
-          le_trans hm2 (by ring_nf; omega)
+          le_trans hm2 (Nat.mul_le_mul_right (S.L + 6) (by decide))
         omega
       maxF := sT2.maxF
       mono := fun a χ ha => sT2.mono a χ (sT1.mono a χ (sSym.mono a χ (sMap.mono a χ
@@ -1668,7 +1715,9 @@ private theorem z3_colCount_flat {n : Nat} (u : Fin (2 * n) → ZMod 3) (j : Fin
       calc ((r1.count (z3Col j) : Nat) : ZMod 3) + (r2.count (z3Col j) : Nat) +
             (2 * (r1.count (z3Neg (z3Col j)) : Nat) + 2 * (r2.count (z3Neg (z3Col j)) : Nat))
           = ((r1.count (z3Col j) : Nat) : ZMod 3) + 2 * (r1.count (z3Neg (z3Col j)) : Nat) +
-              ((r2.count (z3Col j) : Nat) + 2 * (r2.count (z3Neg (z3Col j)) : Nat)) := by ring
+              ((r2.count (z3Col j) : Nat) + 2 * (r2.count (z3Neg (z3Col j)) : Nat)) := by
+              rw [add_assoc ((r1.count (z3Col j) : Nat) : ZMod 3),
+                add_left_comm ((r2.count (z3Col j) : Nat) : ZMod 3), ← add_assoc]
         _ = u i * (if explicitExpanderMat n i j then 1 else 0) +
               (rs.map fun k => u k * (if explicitExpanderMat n k j then 1 else 0)).sum := by
             rw [h1, ih.2.2]
@@ -1723,6 +1772,30 @@ private theorem z3_sum_map_eq_single {α : Type} [DecidableEq α] (j : α) (g : 
         rw [ha, zero_add]
         exact z3_sum_map_eq_single j g l hnd.2 hjl fun k hk hne => hz k (List.mem_cons_of_mem _ hk) hne
 
+private theorem list_map_flatten {α β : Type} (l : List α) (f : α → List β) :
+    (l.map f).flatten = l.flatMap f := by
+  induction l with | nil => rfl | cons _ _ ih => simp [List.flatMap_cons, ih]
+
+private theorem z3_colBlock_count_col {n : Nat} (pos neg : Fin n → Nat)
+    (j k : Fin n) (negate : Bool) :
+    (z3ColBlock n (pos k) (neg k) k).count (if negate then z3Neg (z3Col j) else z3Col j) =
+      if k = j then
+        min (pos j) (neg j) +
+          (if (if negate then ! (neg j ≤ pos j) else (neg j ≤ pos j))
+            then 3 * ((max (pos j) (neg j) - min (pos j) (neg j)) / 3) else 0)
+      else 0 := by
+  dsimp only [z3ColBlock]
+  rw [List.count_append, z3_pairs_count _ (z3_z3Col_ne_neg k k), z3_triples_count]
+  by_cases hkj : k = j
+  · subst hkj; have hneq := z3_z3Col_ne_neg k k
+    cases negate <;> simp only [Bool.false_eq_true, ↓reduceIte] <;>
+      by_cases hqp : neg k ≤ pos k <;> simp [hqp, hneq, hneq.symm]
+  · have he1 : z3Col j ≠ z3Col k := fun h => hkj (z3_z3Col_inj h).symm
+    have he2 : z3Col j ≠ z3Neg (z3Col k) := z3_z3Col_ne_neg j k
+    have he3 : z3Neg (z3Col j) ≠ z3Col k := (z3_z3Col_ne_neg k j).symm
+    have he4 : z3Neg (z3Col j) ≠ z3Neg (z3Col k) := fun h => hkj (z3_z3Col_inj (z3_neg_inj h)).symm
+    cases negate <;> simp [hkj] <;> split_ifs <;> simp_all
+
 private theorem z3_blocks_perm {n : Nat} (u : Fin (2 * n) → ZMod 3)
     (hker : ∀ j : Fin n, zmodColEval (explicitExpanderMat n) u j = 0) :
     let blocks := (List.finRange (2 * n)).map fun i =>
@@ -1734,53 +1807,33 @@ private theorem z3_blocks_perm {n : Nat} (u : Fin (2 * n) → ZMod 3)
   refine List.perm_iff_count.mpr fun x => ?_
   classical
   have hlhs_eq : blocks.flatten = (List.finRange (2 * n)).flatMap fun i =>
-      z3SignedRow (u i) ((rowSupport (explicitExpanderMat n) i).map z3Col) := by
-    have haux : ∀ (l : List (Fin (2 * n))) (f : Fin (2 * n) → List (Z3Pair (2 * n + 0))),
-        (l.map f).flatten = l.flatMap f := fun l f => by
-      induction l with | nil => rfl | cons a l ih => simp [List.flatMap_cons, ih]
-    exact haux _ _
+      z3SignedRow (u i) ((rowSupport (explicitExpanderMat n) i).map z3Col) :=
+    list_map_flatten _ _
   rw [z3_count_flatMap]
   by_cases hC : ∃ j : Fin n, x = z3Col j
   · obtain ⟨j, rfl⟩ := hC
     rw [z3_sum_map_eq_single j _ (List.finRange n) (List.nodup_finRange n) (List.mem_finRange j)
-      (fun k _ hne => by
-        dsimp only [z3ColBlock]
-        rw [List.count_append, z3_pairs_count _ (z3_z3Col_ne_neg k k), z3_triples_count]
-        have he1 : z3Col j ≠ z3Col k := fun h => hne (z3_z3Col_inj h).symm
-        have he2 : z3Col j ≠ z3Neg (z3Col k) := z3_z3Col_ne_neg j k
-        split_ifs <;> simp_all)]
+      (fun k _ hne => by simpa [hne] using z3_colBlock_count_col pos neg j k false)]
     have hcc := (z3_colCount_flat u j (List.finRange (2 * n))).2.2
     rw [← hlhs_eq] at hcc
-    have hd := z3_zmod3_diff_div (pos j) (neg j) (hcc.trans (hker j))
-    dsimp only [z3ColBlock, pos, neg] at hd ⊢
-    rw [List.count_append, z3_pairs_count _ (z3_z3Col_ne_neg j j), z3_triples_count]
-    have hneq := z3_z3Col_ne_neg j j
-    by_cases hqp : blocks.flatten.count (z3Neg (z3Col j)) ≤ blocks.flatten.count (z3Col j) <;>
-      · simp [hqp, hneq, hneq.symm] at hd ⊢; try omega
+    have hd := (z3_zmod3_diff_div (pos j) (neg j) (hcc.trans (hker j))).1
+    have hc := z3_colBlock_count_col pos neg j j false
+    simp only [↓reduceIte, Bool.false_eq_true, decide_eq_true_eq] at hc
+    dsimp only [pos, neg] at hd hc; rw [hc]; exact hd
   · by_cases hN : ∃ j : Fin n, x = z3Neg (z3Col j)
     · obtain ⟨j, rfl⟩ := hN
       rw [z3_sum_map_eq_single j _ (List.finRange n) (List.nodup_finRange n) (List.mem_finRange j)
-        (fun k _ hne => by
-          dsimp only [z3ColBlock]
-          rw [List.count_append, z3_pairs_count _ (z3_z3Col_ne_neg k k), z3_triples_count]
-          have he1 : z3Neg (z3Col j) ≠ z3Col k := (z3_z3Col_ne_neg k j).symm
-          have he2 : z3Neg (z3Col j) ≠ z3Neg (z3Col k) :=
-            fun h => hne (z3_z3Col_inj (z3_neg_inj h)).symm
-          split_ifs <;> simp_all)]
+        (fun k _ hne => by simpa [hne] using z3_colBlock_count_col pos neg j k true)]
       have hcc := (z3_colCount_flat u j (List.finRange (2 * n))).2.2
       rw [← hlhs_eq] at hcc
-      have hd := z3_zmod3_diff_div (pos j) (neg j) (hcc.trans (hker j))
-      dsimp only [z3ColBlock, pos, neg] at hd ⊢
-      rw [List.count_append, z3_pairs_count _ (z3_z3Col_ne_neg j j), z3_triples_count]
-      have hneq := (z3_z3Col_ne_neg j j).symm
-      by_cases hqp : blocks.flatten.count (z3Neg (z3Col j)) ≤ blocks.flatten.count (z3Col j) <;>
-        · simp [hqp, hneq, hneq.symm] at hd ⊢; try omega
+      have hd := (z3_zmod3_diff_div (pos j) (neg j) (hcc.trans (hker j))).2
+      have hc := z3_colBlock_count_col pos neg j j true
+      simp only [↓reduceIte, Bool.not_eq_true', decide_eq_false_iff_not, not_le] at hc
+      dsimp only [pos, neg] at hd hc; rw [hc]; split_ifs at hd ⊢ <;> omega
     · have hl : blocks.flatten.count x = 0 := List.count_eq_zero.mpr fun hm => by
         obtain ⟨bs, hbs, hx⟩ := List.mem_flatten.mp hm
         obtain ⟨i, _, rfl⟩ := List.mem_map.mp hbs
-        obtain ⟨j, hj | hj⟩ := z3_row_mem i (u i) hx
-        · exact hC ⟨j, hj⟩
-        · exact hN ⟨j, hj⟩
+        obtain ⟨j, hj | hj⟩ := z3_row_mem i (u i) hx <;> [exact hC ⟨j, hj⟩; exact hN ⟨j, hj⟩]
       have hr : (List.map (fun j => (z3ColBlock n (pos j) (neg j) j).count x)
           (List.finRange n)).sum = 0 := List.sum_eq_zero fun v hv => by
         obtain ⟨j, _, rfl⟩ := List.mem_map.mp hv
@@ -1798,10 +1851,46 @@ private theorem z3_mod3_row_valid {S : Z3Schemas} {n B0 Mlen Bσ Bline : Nat}
   le_trans (z3BalSum_max_le xs.length xs 3 le_rfl hX)
     (le_trans (Nat.mul_le_mul_left 43 (Nat.add_le_add_right (Nat.pow_le_pow_left hlen 4) 1)) hB0_bal)
 
+private theorem z3EmitColZero_up_bd {b0 l1 l2 l3 l4 l5 l6 l7 l8 m t Mlen SL T5 : Nat}
+    (hSL : 1 ≤ SL) (hMlen : 16 ≤ Mlen) (hm : m ≤ Mlen) (ht : t ≤ Mlen)
+    (h1 : l1 ≤ b0 + (m + 1) * (5 * ((12 * Mlen + 1) * (10 * (SL + 6)))))
+    (h2 : l2 ≤ l1 + (t + 1) * (6 * ((12 * Mlen + 1) * (10 * (SL + 6)))))
+    (h3 : l3 ≤ l2 + z3TreeBd (4 * (SL + 6)) 2) (h4 : l4 ≤ l3 + z3TreeBd (6 * (SL + 6)) 2)
+    (h5 : l5 ≤ l4 + T5)
+    (h6 : l6 ≤ l5 + (SL + 1)) (h7 : l7 ≤ l6 + (SL + 2)) (h8 : l8 ≤ l7 + (SL + 2)) :
+    l8 ≤ b0 + (12 * (Mlen + 2) * ((12 * Mlen + 1) * (10 * (SL + 6))) + 5 * T5 + 20 * (SL + 6)) := by
+  let stepW := (12 * Mlen + 1) * (10 * (SL + 6))
+  have hp : (m + 1) * (5 * stepW) ≤ 5 * (Mlen + 1) * stepW :=
+    le_trans (Nat.mul_le_mul_right (5 * stepW) (by omega : m + 1 ≤ Mlen + 1)) (le_of_eq (by ac_rfl))
+  have htb : (t + 1) * (6 * stepW) ≤ 6 * (Mlen + 1) * stepW :=
+    le_trans (Nat.mul_le_mul_right (6 * stepW) (by omega : t + 1 ≤ Mlen + 1)) (le_of_eq (by ac_rfl))
+  have h11 : (m + 1) * (5 * stepW) + (t + 1) * (6 * stepW) ≤ 11 * (Mlen + 2) * stepW :=
+    le_trans (Nat.add_le_add hp htb) (by rw [← Nat.add_mul]; exact Nat.mul_le_mul_right stepW (by omega))
+  have hM1 : 3474 ≤ (Mlen + 2) * (12 * Mlen + 1) :=
+    Nat.mul_le_mul (by omega : 18 ≤ Mlen + 2) (by omega : 193 ≤ 12 * Mlen + 1)
+  have hT1 : z3TreeBd (4 * (SL + 6)) 2 ≤ 12 * (SL + 6) := by
+    rw [z3TreeBd]; simp only [Nat.max_eq_right (by decide : 1 ≤ 2)]; omega
+  have hT2 : z3TreeBd (6 * (SL + 6)) 2 ≤ 18 * (SL + 6) := by
+    rw [z3TreeBd]; simp only [Nat.max_eq_right (by decide : 1 ≤ 2)]; omega
+  have hm' : 3474 * (10 * (SL + 6)) ≤ (Mlen + 2) * stepW := by
+    dsimp only [stepW]
+    exact le_trans (Nat.mul_le_mul_right (10 * (SL + 6)) hM1)
+      (le_of_eq (Nat.mul_assoc (Mlen + 2) (12 * Mlen + 1) (10 * (SL + 6))))
+  have htail : z3TreeBd (4 * (SL + 6)) 2 + z3TreeBd (6 * (SL + 6)) 2 +
+      (SL + 1 + (SL + 2) + (SL + 2)) ≤ 20 * (SL + 6) + (Mlen + 2) * stepW := by
+    have h12 : z3TreeBd (4 * (SL + 6)) 2 + z3TreeBd (6 * (SL + 6)) 2 ≤ 30 * (SL + 6) := by omega
+    have h35 : 30 * (SL + 6) + (SL + 1 + (SL + 2) + (SL + 2)) ≤ 20 * (SL + 6) + 3474 * (10 * (SL + 6)) :=
+      le_trans (Nat.add_le_add_left (by omega : SL + 1 + (SL + 2) + (SL + 2) ≤ 5 * (SL + 6)) (30 * (SL + 6)))
+        (by rw [← Nat.add_mul, ← Nat.mul_assoc, ← Nat.add_mul]; exact Nat.mul_le_mul_right _ (by decide))
+    exact le_trans (Nat.add_le_add_right h12 _) (le_trans h35 (Nat.add_le_add_left hm' (20 * (SL + 6))))
+  have h12 : 11 * (Mlen + 2) * stepW + (Mlen + 2) * stepW = 12 * (Mlen + 2) * stepW := by
+    rw [Nat.mul_assoc 11, ← Nat.succ_mul 11, ← Nat.mul_assoc]
+  dsimp only [stepW] at *; omega
+
 private noncomputable def z3EmitColZero (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat}
     (_hn : 1 ≤ n) (hc : Z3Ctx S.M B0 Mlen Bσ Bline)
     (hB0_bal : 43 * (Mlen ^ 4 + 1) ≤ B0) (hMlen : 16 ≤ Mlen) (j : Fin n) (p q : Nat)
-    (hpq : ((p : Nat) : ZMod 3) + 2 * (q : Nat) = 0)
+    (_hpq : ((p : Nat) : ZMod 3) + 2 * (q : Nat) = 0)
     (hpM : 2 * p ≤ Mlen) (hqM : 2 * q ≤ Mlen)
     (b : EFBuilder ((expanderMod3CNF n).map clauseToFrege) ([] : List (FregeFormula (2 * n + 0))))
     (hb : z2_efMaxForm b Bline) (hv : ∃ idx, b.HasLine idx (z3Valid (z3Col j)))
@@ -1905,15 +1994,15 @@ private noncomputable def z3EmitColZero (S : Z3Schemas) {n B0 Mlen Bσ Bline : N
       rcases List.mem_cons.mp hR with rfl | h1 <;> [exact hz0; (rw [List.mem_singleton.mp h1]; exact hz0)])
   have hC0_bσ : z3PairMax (z3Const (N := 2 * n + 0) 0) ≤ Bσ :=
     le_trans (Z3Ctx.const_le_bp 0) hc.bp_le_bσ
-  let sSym := z3EmitEqSymm S hc sFl.out sFl.maxF (z3BalSum ([P, T].map z3BalSum))
+  let sSym := z3EqSymm S hc sFl.out sFl.maxF (z3BalSum ([P, T].map z3BalSum))
     (z3BalSum (z3ColBlock n p q j)) hLs_bσ hBl_bσ (sFl.out.lines.length - 1)
     (z3_hasLine_cast (by rw [hFl_eq]) sFl.last)
-  let sT1 := z3EmitEqTrans S hc sSym.out sSym.maxF (z3BalSum (z3ColBlock n p q j))
+  let sT1 := z3EqTrans S hc sSym.out sSym.maxF (z3BalSum (z3ColBlock n p q j))
     (z3BalSum [z3BalSum P, z3BalSum T]) (z3BalSum [(.falsum, .falsum), (.falsum, .falsum)])
     hBl_bσ hLs_bσ hZ2_bσ (sSym.out.lines.length - 1) (sCg.out.lines.length - 1)
     sSym.last (sSym.mono (sCg.out.lines.length - 1) _
       (sFl.mono (sCg.out.lines.length - 1) _ (sCE.mono (sCg.out.lines.length - 1) _ sCg.last)))
-  let sT2 := z3EmitEqTrans S hc sT1.out sT1.maxF (z3BalSum (z3ColBlock n p q j))
+  let sT2 := z3EqTrans S hc sT1.out sT1.maxF (z3BalSum (z3ColBlock n p q j))
     (z3BalSum [(.falsum, .falsum), (.falsum, .falsum)]) (z3Const 0) hBl_bσ hZ2_bσ hC0_bσ
     (sT1.out.lines.length - 1) (sCE.out.lines.length - 1)
     sT1.last (sT1.mono (sCE.out.lines.length - 1) _ (sSym.mono (sCE.out.lines.length - 1) _
@@ -1921,117 +2010,8 @@ private noncomputable def z3EmitColZero (S : Z3Schemas) {n B0 Mlen Bσ Bline : N
   { out := sT2.out
     lt := Nat.lt_trans sP.lt (Nat.lt_trans sT.lt (Nat.lt_trans sCg.lt (Nat.lt_trans sCE.lt
       (Nat.lt_trans sFl.lt (Nat.lt_trans sSym.lt (Nat.lt_trans sT1.lt sT2.lt))))))
-    up := by
-      have := sP.up; have := sT.up; have := sCg.up; have := sCE.up
-      have := sFl.up; have := sSym.up; have := sT1.up; have := sT2.up
-      have htb1 : z3TreeBd (4 * (S.L + 6)) 2 ≤ 12 * (S.L + 6) := by
-        rw [z3TreeBd]; simp only [Nat.max_eq_right (by decide : 1 ≤ 2)]; omega
-      have htb2 : z3TreeBd (6 * (S.L + 6)) 2 ≤ 18 * (S.L + 6) := by
-        rw [z3TreeBd]; simp only [Nat.max_eq_right (by decide : 1 ≤ 2)]; omega
-      have hm_le_M : m + 1 ≤ Mlen + 1 := by omega
-      have ht_le_M : t + 1 ≤ Mlen + 1 := by omega
-      let stepW := (12 * Mlen + 1) * (10 * (S.L + 6))
-      have hp_bd : (m + 1) * (5 * stepW) ≤ 5 * (Mlen + 1) * stepW := by
-        have h := Nat.mul_le_mul_right (5 * stepW) hm_le_M
-        exact le_trans h (le_of_eq (by ring))
-      have ht_bd : (t + 1) * (6 * stepW) ≤ 6 * (Mlen + 1) * stepW := by
-        have h := Nat.mul_le_mul_right (6 * stepW) ht_le_M
-        exact le_trans h (le_of_eq (by ring))
-      have hM1_le : Mlen + 1 ≤ Mlen + 2 := by omega
-      have h11 : 11 * (Mlen + 1) * stepW ≤ 11 * (Mlen + 2) * stepW :=
-        Nat.mul_le_mul_right stepW (Nat.mul_le_mul_left 11 hM1_le)
-      have hSL : 3 * (S.L + 1) + 30 * (S.L + 6) + 4 ≤ 20 * (S.L + 6) + (Mlen + 2) * stepW := by
-        have h18 : 18 ≤ Mlen + 2 := by omega
-        have h193 : 193 ≤ 12 * Mlen + 1 := by omega
-        have hM1 : 3474 ≤ (Mlen + 2) * (12 * Mlen + 1) := Nat.mul_le_mul h18 h193
-        have hm := Nat.mul_le_mul_right (10 * (S.L + 6)) hM1
-        have hSL_le : 3 * (S.L + 1) + 30 * (S.L + 6) + 4 ≤ 20 * (S.L + 6) + 3474 * (10 * (S.L + 6)) := by
-          have := S.L_pos; omega
-        calc 3 * (S.L + 1) + 30 * (S.L + 6) + 4
-            ≤ 20 * (S.L + 6) + 3474 * (10 * (S.L + 6)) := hSL_le
-          _ ≤ 20 * (S.L + 6) + ((Mlen + 2) * (12 * Mlen + 1)) * (10 * (S.L + 6)) := Nat.add_le_add_left hm _
-          _ = 20 * (S.L + 6) + (Mlen + 2) * stepW := by dsimp only [stepW]; ring
-      have hd := hpq
-      have hall_up : sT2.out.lines.length ≤
-          b.lines.length + ((m + 1) * (5 * stepW) + (t + 1) * (6 * stepW) +
-            z3TreeBd (4 * (S.L + 6)) 2 + z3TreeBd (6 * (S.L + 6)) 2 +
-            z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 +
-            (3 * (S.L + 1) + 4)) := by
-        have h1 : sP.out.lines.length ≤ b.lines.length + (m + 1) * (5 * stepW) := sP.up
-        have h2 : sT.out.lines.length ≤ sP.out.lines.length + (t + 1) * (6 * stepW) := sT.up
-        have h3 := sCg.up
-        have h4 := sCE.up
-        have h5 := sFl.up
-        have h6 := sSym.up
-        have h7 := sT1.up
-        have h8 := sT2.up
-        have h3sl : (S.L + 1) + (S.L + 2) + (S.L + 2) ≤ 3 * (S.L + 1) + 4 := by omega
-        calc sT2.out.lines.length
-            ≤ sT1.out.lines.length + (S.L + 2) := h8
-          _ ≤ sSym.out.lines.length + (S.L + 2) + (S.L + 2) := Nat.add_le_add_right h7 _
-          _ ≤ sFl.out.lines.length + (S.L + 1) + (S.L + 2) + (S.L + 2) :=
-              Nat.add_le_add_right (Nat.add_le_add_right h6 _) _
-          _ ≤ sCE.out.lines.length + z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 +
-                (S.L + 1) + (S.L + 2) + (S.L + 2) :=
-              Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right h5 _) _) _
-          _ ≤ sCg.out.lines.length + z3TreeBd (6 * (S.L + 6)) 2 +
-                z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 +
-                (S.L + 1) + (S.L + 2) + (S.L + 2) :=
-              Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right
-                (Nat.add_le_add_right h4 _) _) _) _
-          _ ≤ sT.out.lines.length + z3TreeBd (4 * (S.L + 6)) 2 + z3TreeBd (6 * (S.L + 6)) 2 +
-                z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 +
-                (S.L + 1) + (S.L + 2) + (S.L + 2) :=
-              Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right
-                (Nat.add_le_add_right (Nat.add_le_add_right h3 _) _) _) _) _
-          _ ≤ sP.out.lines.length + (t + 1) * (6 * stepW) +
-                z3TreeBd (4 * (S.L + 6)) 2 + z3TreeBd (6 * (S.L + 6)) 2 +
-                z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 +
-                (S.L + 1) + (S.L + 2) + (S.L + 2) :=
-              Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right
-                (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right h2 _) _) _) _) _) _
-          _ ≤ b.lines.length + (m + 1) * (5 * stepW) + (t + 1) * (6 * stepW) +
-                z3TreeBd (4 * (S.L + 6)) 2 + z3TreeBd (6 * (S.L + 6)) 2 +
-                z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 +
-                (S.L + 1) + (S.L + 2) + (S.L + 2) :=
-              Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right
-                (Nat.add_le_add_right (Nat.add_le_add_right (Nat.add_le_add_right
-                (Nat.add_le_add_right h1 _) _) _) _) _) _) _
-          _ ≤ b.lines.length + ((m + 1) * (5 * stepW) + (t + 1) * (6 * stepW) +
-                z3TreeBd (4 * (S.L + 6)) 2 + z3TreeBd (6 * (S.L + 6)) 2 +
-                z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 +
-                (3 * (S.L + 1) + 4)) := by
-              set X := b.lines.length + (m + 1) * (5 * stepW) + (t + 1) * (6 * stepW) +
-                z3TreeBd (4 * (S.L + 6)) 2 + z3TreeBd (6 * (S.L + 6)) 2 +
-                z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2
-              have hX : X + (S.L + 1) + (S.L + 2) + (S.L + 2) ≤ X + (3 * (S.L + 1) + 4) := by omega
-              dsimp only [X] at hX
-              refine le_trans hX (le_of_eq ?_)
-              ring
-      have hfl5 : z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 ≤
-          5 * z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 := by omega
-      have h11' : 5 * (Mlen + 1) * stepW + 6 * (Mlen + 1) * stepW ≤ 11 * (Mlen + 2) * stepW := by
-        calc 5 * (Mlen + 1) * stepW + 6 * (Mlen + 1) * stepW
-            = 11 * (Mlen + 1) * stepW := by ring
-          _ ≤ 11 * (Mlen + 2) * stepW := h11
-      calc sT2.out.lines.length
-          ≤ b.lines.length + (5 * (Mlen + 1) * stepW + 6 * (Mlen + 1) * stepW +
-              12 * (S.L + 6) + 18 * (S.L + 6) +
-              5 * z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 +
-              (3 * (S.L + 1) + 4)) := by
-            refine le_trans hall_up (Nat.add_le_add_left ?_ _)
-            refine Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add
-              (Nat.add_le_add hp_bd ht_bd) htb1) htb2) hfl5) (le_refl _)
-        _ = b.lines.length + ((5 * (Mlen + 1) * stepW + 6 * (Mlen + 1) * stepW) +
-              5 * z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 +
-              (3 * (S.L + 1) + 30 * (S.L + 6) + 4)) := by ring
-        _ ≤ b.lines.length + (11 * (Mlen + 2) * stepW +
-              5 * z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 +
-              (20 * (S.L + 6) + (Mlen + 2) * stepW)) := by
-            exact Nat.add_le_add_left (Nat.add_le_add (Nat.add_le_add_right h11' _) hSL) _
-        _ = b.lines.length + (12 * (Mlen + 2) * ((12 * Mlen + 1) * (10 * (S.L + 6))) +
-              5 * z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 + 20 * (S.L + 6)) := by
-            dsimp only [stepW]; ring
+    up := z3EmitColZero_up_bd S.L_pos hMlen (by dsimp only [m]; omega) (by dsimp only [t, m]; omega)
+      sP.up sT.up sCg.up sCE.up sFl.up sSym.up sT1.up sT2.up
     maxF := sT2.maxF
     mono := fun a χ ha => sT2.mono a χ (sT1.mono a χ (sSym.mono a χ (sFl.mono a χ
       (sCE.mono a χ (sCg.mono a χ (sT.mono a χ (sP.mono a χ ha)))))))
@@ -2097,17 +2077,19 @@ private theorem z3_mod3_poly_arith (SM SL n B0 Mlen Bσ Bline linesLen : Nat)
   have h12M_le : 12 * Mlen + 1 ≤ 193 * Z := by dsimp only [Z]; omega
   have hM4 : Mlen ^ 4 + 1 ≤ 65537 * Z ^ 4 := by
     have hpow := Nat.pow_le_pow_left hM_le 4
-    have h16 : (16 * Z) ^ 4 = 65536 * Z ^ 4 := by ring
+    rw [Nat.mul_pow] at hpow
+    have h16 : (16 : Nat) ^ 4 = 65536 := rfl
     have hz4 : 1 ≤ Z ^ 4 := Nat.one_le_pow 4 Z hZ1
     omega
   have hB0_le : B0 ≤ 2818091 * Z ^ 4 := by
-    rw [hB0]; exact le_trans (Nat.mul_le_mul_left 43 hM4) (le_of_eq (by ring))
+    rw [hB0]; exact le_trans (Nat.mul_le_mul_left 43 hM4) (by rw [← Nat.mul_assoc])
   have hB0_40 : B0 + 40 ≤ 2818131 * Z ^ 4 := by
     have hz4 : 1 ≤ Z ^ 4 := Nat.one_le_pow 4 Z hZ1; omega
   have hBσ_le : Bσ ≤ 9234793000000 * Z ^ 8 := by
     rw [hBσ]
     have hm := Nat.mul_le_mul hB0_40 hM4
-    have hr : (2818131 * Z ^ 4) * (65537 * Z ^ 4) = 184691851347 * Z ^ 8 := by ring
+    have hr : (2818131 * Z ^ 4) * (65537 * Z ^ 4) = 184691851347 * Z ^ 8 := by
+      rw [Nat.mul_mul_mul_comm, ← Nat.pow_add]
     rw [hr] at hm
     have hz8 : 1 ≤ Z ^ 8 := Nat.one_le_pow 8 Z hZ1
     omega
@@ -2116,19 +2098,19 @@ private theorem z3_mod3_poly_arith (SM SL n B0 Mlen Bσ Bline linesLen : Nat)
     have hz8 : 1 ≤ Z ^ 8 := Nat.one_le_pow 8 Z hZ1
     have h1B : 1 + Bσ ≤ 9234793000001 * Z ^ 8 := by omega
     have hm : 20 * SM * (1 + Bσ) ≤ 184695860000020 * (SM * Z ^ 8) :=
-      le_trans (Nat.mul_le_mul_left _ h1B) (le_of_eq (by ring))
+      le_trans (Nat.mul_le_mul_left _ h1B)
+        (le_of_eq (by show _ = (20 * 9234793000001) * (SM * Z ^ 8); ac_rfl))
     have hsm : 50000 ≤ 50000 * (SM * Z ^ 8) :=
       Nat.le_mul_of_pos_right 50000 (Nat.mul_pos hSM hz8)
     calc 20 * SM * (1 + Bσ) + 50000
         ≤ 184695860000020 * (SM * Z ^ 8) + 50000 * (SM * Z ^ 8) := Nat.add_le_add hm hsm
-      _ = 184695860050020 * (SM * Z ^ 8) := by ring
-      _ ≤ 2 * 10 ^ 14 * SM * Z ^ 8 :=
-          le_trans (Nat.mul_le_mul_right (SM * Z ^ 8) (by decide : 184695860050020 ≤ 2 * 10 ^ 14))
-            (le_of_eq (by ring))
+      _ = 184695860050020 * (SM * Z ^ 8) := by rw [← Nat.add_mul]
+      _ ≤ 2 * 10 ^ 14 * SM * Z ^ 8 := by
+          rw [Nat.mul_assoc (2 * 10 ^ 14) SM]
+          exact Nat.mul_le_mul_right (SM * Z ^ 8) (by decide : 184695860050020 ≤ 2 * 10 ^ 14)
   have htb : ∀ C k, k ≤ 2 * Z → z3TreeBd C k ≤ 5 * Z * C := fun C k hk => by
     dsimp only [z3TreeBd]
-    have hm := Nat.mul_le_mul_right C (by omega : 2 * max 1 k - 1 ≤ 5 * Z)
-    exact le_trans hm (le_of_eq (by ring))
+    exact Nat.mul_le_mul_right C (by omega : 2 * max 1 k - 1 ≤ 5 * Z)
   have hlen_le : linesLen ≤ 5 * 10 ^ 11 * (SL + 6) * Z ^ 4 := by
     have h1 := htb (4 * (SL + 6)) (2 * n) (by dsimp only [Z]; omega)
     have h2 := htb (6 * (SL + 6)) (2 * n) (by dsimp only [Z]; omega)
@@ -2140,9 +2122,9 @@ private theorem z3_mod3_poly_arith (SM SL n B0 Mlen Bσ Bline linesLen : Nat)
         3 * (14 * (Mlen + 1) ^ 2 * (10 * (SL + 6))) := by
       dsimp only [z3TreeBd]; simp only [Nat.max_eq_right (by decide : 1 ≤ 2)]; omega
     have hm2 : (Mlen + 1) ^ 2 ≤ 289 * Z ^ 2 := by
-      have h := Nat.pow_le_pow_left hM1_le 2; exact le_trans h (le_of_eq (by ring))
+      have h := Nat.pow_le_pow_left hM1_le 2; rw [Nat.mul_pow] at h; exact h
     have hm3 : (Mlen + 1) ^ 3 ≤ 4913 * Z ^ 3 := by
-      have h := Nat.pow_le_pow_left hM1_le 3; exact le_trans h (le_of_eq (by ring))
+      have h := Nat.pow_le_pow_left hM1_le 3; rw [Nat.mul_pow] at h; exact h
     have hz4 : 1 ≤ Z ^ 4 := Nat.one_le_pow 4 Z hZ1
     have hz2 : 1 ≤ Z ^ 2 := Nat.one_le_pow 2 Z hZ1
     have hn_le : n ≤ Z := by dsimp only [Z]; omega
@@ -2150,18 +2132,21 @@ private theorem z3_mod3_poly_arith (SM SL n B0 Mlen Bσ Bline linesLen : Nat)
     have hZ3_le : Z ^ 3 ≤ Z ^ 4 := Nat.pow_le_pow_right hZ1 (by decide)
     have hZ_Z4 : Z ≤ Z ^ 4 := Nat.le_self_pow (by decide) Z
     have hZ_Z3 : Z ≤ Z ^ 3 := Nat.le_self_pow (by decide) Z
+    have hZ3_sq : Z * Z ^ 2 = Z ^ 3 := (Nat.mul_comm Z (Z ^ 2)).trans (Nat.pow_succ Z 2).symm
     have hterm_M3 : 20 * (Mlen + 1) ^ 3 * (10 * (SL + 6)) ≤ 982600 * ((SL + 6) * Z ^ 4) := by
       calc 20 * (Mlen + 1) ^ 3 * (10 * (SL + 6))
           ≤ 20 * (4913 * Z ^ 3) * (10 * (SL + 6)) :=
             Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 20 hm3)
-        _ = 982600 * ((SL + 6) * Z ^ 3) := by ring
+        _ = 982600 * ((SL + 6) * Z ^ 3) := by
+            show _ = (20 * 4913 * 10) * ((SL + 6) * Z ^ 3); ac_rfl
         _ ≤ 982600 * ((SL + 6) * Z ^ 4) :=
             Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hZ3_le)
     have hterm_tree : 5 * Z * (14 * (Mlen + 1) ^ 2 * (10 * (SL + 6))) ≤ 202300 * ((SL + 6) * Z ^ 4) := by
       calc 5 * Z * (14 * (Mlen + 1) ^ 2 * (10 * (SL + 6)))
           ≤ 5 * Z * (14 * (289 * Z ^ 2) * (10 * (SL + 6))) :=
             Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 14 hm2))
-        _ = 202300 * ((SL + 6) * Z ^ 3) := by ring
+        _ = 202300 * ((SL + 6) * Z ^ 3) := by
+            rw [← hZ3_sq]; show _ = (5 * 14 * 289 * 10) * ((SL + 6) * (Z * Z ^ 2)); ac_rfl
         _ ≤ 202300 * ((SL + 6) * Z ^ 4) :=
             Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hZ3_le)
     have hterm_col : n * (12 * (Mlen + 2) * ((12 * Mlen + 1) * (10 * (SL + 6))) +
@@ -2172,15 +2157,20 @@ private theorem z3_mod3_poly_arith (SM SL n B0 Mlen Bσ Bline linesLen : Nat)
         have h12 : 12 * (Mlen + 2) ≤ 216 * Z := by omega
         have h19 : (12 * Mlen + 1) * (10 * (SL + 6)) ≤ (193 * Z) * (10 * (SL + 6)) :=
           Nat.mul_le_mul_right _ h12M_le
-        exact le_trans (Nat.mul_le_mul h12 h19) (le_of_eq (by ring))
+        calc 12 * (Mlen + 2) * ((12 * Mlen + 1) * (10 * (SL + 6)))
+            ≤ (216 * Z) * ((193 * Z) * (10 * (SL + 6))) := Nat.mul_le_mul h12 h19
+          _ = 416880 * (SL + 6) * Z ^ 2 := by
+              rw [Nat.pow_succ, Nat.pow_one]
+              show _ = (216 * 193 * 10) * (SL + 6) * (Z * Z); ac_rfl
       have hb : 5 * (3 * (14 * (Mlen + 1) ^ 2 * (10 * (SL + 6)))) ≤ 606900 * (SL + 6) * Z ^ 2 := by
-        have h14 : 14 * (Mlen + 1) ^ 2 ≤ 4046 * Z ^ 2 :=
-          le_trans (Nat.mul_le_mul_left 14 hm2) (le_of_eq (by ring))
+        have h14 : 14 * (Mlen + 1) ^ 2 ≤ 4046 * Z ^ 2 := by
+          have := Nat.mul_le_mul_left 14 hm2; rw [← Nat.mul_assoc] at this; exact this
         calc 5 * (3 * (14 * (Mlen + 1) ^ 2 * (10 * (SL + 6))))
-            = 15 * ((14 * (Mlen + 1) ^ 2) * (10 * (SL + 6))) := by ring
-          _ ≤ 15 * ((4046 * Z ^ 2) * (10 * (SL + 6))) :=
-              Nat.mul_le_mul_left 15 (Nat.mul_le_mul_right (10 * (SL + 6)) h14)
-          _ = 606900 * (SL + 6) * Z ^ 2 := by ring
+            ≤ 15 * ((4046 * Z ^ 2) * (10 * (SL + 6))) := by
+              rw [← Nat.mul_assoc 5 3]
+              exact Nat.mul_le_mul_left 15 (Nat.mul_le_mul_right (10 * (SL + 6)) h14)
+          _ = 606900 * (SL + 6) * Z ^ 2 := by
+              show _ = (15 * 4046 * 10) * (SL + 6) * Z ^ 2; ac_rfl
       have hc : 20 * (SL + 6) ≤ 20 * (SL + 6) * Z ^ 2 := by
         calc 20 * (SL + 6) = 20 * (SL + 6) * 1 := (Nat.mul_one _).symm
           _ ≤ 20 * (SL + 6) * Z ^ 2 := Nat.mul_le_mul_left _ hz2
@@ -2189,37 +2179,29 @@ private theorem z3_mod3_poly_arith (SM SL n B0 Mlen Bσ Bline linesLen : Nat)
           1023800 * (SL + 6) * Z ^ 2 := by
         calc _ ≤ 416880 * (SL + 6) * Z ^ 2 + 606900 * (SL + 6) * Z ^ 2 + 20 * (SL + 6) * Z ^ 2 :=
               Nat.add_le_add (Nat.add_le_add ha hb) hc
-          _ = 1023800 * (SL + 6) * Z ^ 2 := by ring
+          _ = 1023800 * (SL + 6) * Z ^ 2 := by simp only [← Nat.add_mul]
       calc n * (12 * (Mlen + 2) * ((12 * Mlen + 1) * (10 * (SL + 6))) +
             5 * (3 * (14 * (Mlen + 1) ^ 2 * (10 * (SL + 6)))) + 20 * (SL + 6))
           ≤ Z * (1023800 * (SL + 6) * Z ^ 2) := Nat.mul_le_mul hn_le hsum3
-        _ = 1023800 * ((SL + 6) * Z ^ 3) := by ring
-        _ ≤ 4200000 * ((SL + 6) * Z ^ 4) := by
-            refine le_trans (Nat.mul_le_mul_left 1023800 (Nat.mul_le_mul_left _ hZ3_le)) ?_
-            exact Nat.mul_le_mul_right _ (by decide)
-    have hterm_row : (2 * n) * (15001000 * (SL + 6)) ≤ 30002000 * ((SL + 6) * Z ^ 4) := by
-      have h2n : 2 * n ≤ 2 * Z := by omega
-      calc (2 * n) * (15001000 * (SL + 6))
-          ≤ (2 * Z) * (15001000 * (SL + 6)) := Nat.mul_le_mul_right _ h2n
-        _ = 30002000 * ((SL + 6) * Z) := by ring
-        _ ≤ 30002000 * ((SL + 6) * Z ^ 4) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hZ_Z4)
-    have ht1 : n * (3 * SL + 4) ≤ 4 * ((SL + 6) * Z ^ 4) := by
-      calc n * (3 * SL + 4) ≤ Z * (4 * (SL + 6)) := Nat.mul_le_mul hn_le (by omega)
-        _ = 4 * ((SL + 6) * Z) := by ring
-        _ ≤ 4 * ((SL + 6) * Z ^ 4) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hZ_Z4)
-    have ht2 : n * (SL + 1) ≤ 1 * ((SL + 6) * Z ^ 4) := by
-      calc n * (SL + 1) ≤ Z * (SL + 6) := Nat.mul_le_mul hn_le (by omega)
-        _ = 1 * ((SL + 6) * Z) := by ring
-        _ ≤ 1 * ((SL + 6) * Z ^ 4) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hZ_Z4)
-    have htr1 : 5 * Z * (4 * (SL + 6)) ≤ 20 * ((SL + 6) * Z ^ 4) := by
-      calc 5 * Z * (4 * (SL + 6)) = 20 * ((SL + 6) * Z) := by ring
-        _ ≤ 20 * ((SL + 6) * Z ^ 4) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hZ_Z4)
-    have htr2 : 5 * Z * (6 * (SL + 6)) ≤ 30 * ((SL + 6) * Z ^ 4) := by
-      calc 5 * Z * (6 * (SL + 6)) = 30 * ((SL + 6) * Z) := by ring
-        _ ≤ 30 * ((SL + 6) * Z ^ 4) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hZ_Z4)
-    have h100 : 100 * (SL + 6) ≤ 100 * ((SL + 6) * Z ^ 4) := by
-      calc 100 * (SL + 6) = 100 * ((SL + 6) * 1) := by ring
-        _ ≤ 100 * ((SL + 6) * Z ^ 4) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hz4)
+        _ = 1023800 * ((SL + 6) * Z ^ 3) := by rw [← hZ3_sq]; ac_rfl
+        _ ≤ 4200000 * ((SL + 6) * Z ^ 4) :=
+            Nat.mul_le_mul (by decide) (Nat.mul_le_mul_left _ hZ3_le)
+    have hm4 : ∀ a b, a ≤ b * ((SL + 6) * Z) → a ≤ b * ((SL + 6) * Z ^ 4) := fun _ _ h =>
+      le_trans h (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hZ_Z4))
+    have hterm_row : (2 * n) * (15001000 * (SL + 6)) ≤ 30002000 * ((SL + 6) * Z ^ 4) :=
+      hm4 _ _ (le_trans (Nat.mul_le_mul_right _ (by omega : 2 * n ≤ 2 * Z))
+        (le_of_eq (by show _ = (2 * 15001000) * ((SL + 6) * Z); ac_rfl)))
+    have ht1 : n * (3 * SL + 4) ≤ 4 * ((SL + 6) * Z ^ 4) :=
+      hm4 _ _ (le_trans (Nat.mul_le_mul hn_le (by omega : 3 * SL + 4 ≤ 4 * (SL + 6))) (le_of_eq (by ac_rfl)))
+    have ht2 : n * (SL + 1) ≤ 1 * ((SL + 6) * Z ^ 4) :=
+      hm4 _ _ (le_trans (Nat.mul_le_mul hn_le (by omega : SL + 1 ≤ SL + 6))
+        (le_of_eq (by rw [Nat.one_mul, Nat.mul_comm])))
+    have htr1 : 5 * Z * (4 * (SL + 6)) ≤ 20 * ((SL + 6) * Z ^ 4) :=
+      hm4 _ _ (le_of_eq (by show _ = (5 * 4) * ((SL + 6) * Z); ac_rfl))
+    have htr2 : 5 * Z * (6 * (SL + 6)) ≤ 30 * ((SL + 6) * Z ^ 4) :=
+      hm4 _ _ (le_of_eq (by show _ = (5 * 6) * ((SL + 6) * Z); ac_rfl))
+    have h100 : 100 * (SL + 6) ≤ 100 * ((SL + 6) * Z ^ 4) :=
+      Nat.mul_le_mul_left _ (le_trans (Nat.mul_one _).symm.le (Nat.mul_le_mul_left _ hz4))
     have hlin_sum : linesLen ≤
         (4 + 1 + 30002000 + 20 + 30 + 202300 + 982600 + 4200000 +
           20 + 30 + 202300 + 982600 + 100) * ((SL + 6) * Z ^ 4) := by
@@ -2248,13 +2230,17 @@ private theorem z3_mod3_poly_arith (SM SL n B0 Mlen Bσ Bline linesLen : Nat)
               (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add ht1 ht2) hterm_row)
               (le_trans h1 htr1)) (le_trans h2 htr2)) (le_trans h3 hterm_tree)) hterm_M3) hc7)
               (le_trans h4 htr1)) (le_trans h5 htr2)) (le_trans h6 hterm_tree)) hterm_M3) h100
-        _ = _ := by ring
+        _ = _ := by simp only [← Nat.add_mul]
     exact le_trans hlin_sum (le_trans (Nat.mul_le_mul_right _
       (by decide : 4 + 1 + 30002000 + 20 + 30 + 202300 + 982600 + 4200000 +
-        20 + 30 + 202300 + 982600 + 100 ≤ 5 * 10 ^ 11)) (le_of_eq (by ring)))
+        20 + 30 + 202300 + 982600 + 100 ≤ 5 * 10 ^ 11))
+      (le_of_eq (by ac_rfl)))
   have hm := Nat.mul_le_mul hlen_le hBline_le
   have htot : (5 * 10 ^ 11 * (SL + 6) * Z ^ 4) * (2 * 10 ^ 14 * SM * Z ^ 8) =
-      10 ^ 26 * (SM * (SL + 6)) * Z ^ 12 := by ring
+      10 ^ 26 * (SM * (SL + 6)) * Z ^ 12 := by
+    rw [show Z ^ 12 = Z ^ 4 * Z ^ 8 from Nat.pow_add Z 4 8,
+      show (10 ^ 26 : Nat) = 5 * 10 ^ 11 * (2 * 10 ^ 14) from by decide]
+    ac_rfl
   exact le_trans hm (le_of_eq htot)
 
 private theorem expanderMod3CNF_poly_ef_noext :
@@ -2314,6 +2300,11 @@ private theorem expanderMod3CNF_poly_ef_noext :
     let rhss := (List.finRange (2 * n)).map fun i => u i * expanderMod3RHS n i
     have hbl_len : blocks.length = 2 * n := by simp [blocks]
     have hrh_len : rhss.length = 2 * n := by simp [rhss]
+    have h2n_M : 2 * n ≤ Mlen := by dsimp only [Mlen]; omega
+    have hn_M : n ≤ Mlen := by omega
+    have h3_B0 : 3 ≤ B0 := hc.b0_ge3
+    have hconst_B0 : ∀ t : ZMod 3, z3PairMax (z3Const (N := 2 * n + 0) t) ≤ B0 := fun t =>
+      le_trans (Z3Ctx.const_le_bp (B0 := 0) (Mlen := 0) t) (by omega)
     have hflat_le : blocks.flatten.length ≤ Mlen := by
       have haux : ∀ (l : List (Fin (2 * n))),
           (l.map fun i => z3SignedRow (u i) ((rowSupport (explicitExpanderMat n) i).map z3Col)).flatten.length ≤
@@ -2337,16 +2328,13 @@ private theorem expanderMod3CNF_poly_ef_noext :
       obtain ⟨i, _, rfl⟩ := List.mem_map.mp hxs
       obtain ⟨j, hj | hj⟩ := z3_row_mem i (u i) hP <;>
         [rw [hj, z3Col_max]; rw [hj, z3_pairMax_comm, z3Col_max]] <;> omega
-    have hbl_sum_B0 : ∀ xs ∈ blocks, z3PairMax (z3BalSum xs) ≤ B0 := fun xs hxs => by
-      have hlen_xs : xs.length ≤ Mlen :=
-        le_trans (List.Sublist.length_le (List.sublist_flatten_of_mem hxs)) hflat_le
-      exact z3_mod3_row_valid hc le_rfl xs hlen_xs (hbl_elem3 xs hxs)
+    have hbl_sum_B0 : ∀ xs ∈ blocks, z3PairMax (z3BalSum xs) ≤ B0 := fun xs hxs =>
+      z3_mod3_row_valid hc le_rfl xs
+        (le_trans (List.Sublist.length_le (List.sublist_flatten_of_mem hxs)) hflat_le) (hbl_elem3 xs hxs)
     let sRCg := z3EmitBalCongr S hc (2 * n) (blocks.map z3BalSum) (rhss.map z3Const) sRows.1
-      (by simp [blocks]) sRows.2.2.1 (by simp [blocks, rhss]) (by simp [blocks, Mlen]; omega)
+      (by simp [blocks]) sRows.2.2.1 (by simp [blocks, rhss]) (by simpa [blocks] using h2n_M)
       (fun R hR => by obtain ⟨xs, hxs, rfl⟩ := List.mem_map.mp hR; exact hbl_sum_B0 xs hxs)
-      (fun R hR => by
-        obtain ⟨t, _, rfl⟩ := List.mem_map.mp hR
-        exact le_trans (Z3Ctx.const_le_bp (B0 := 0) (Mlen := 0) t) (by omega))
+      (fun R hR => by obtain ⟨t, _, rfl⟩ := List.mem_map.mp hR; exact hconst_B0 t)
       (fun k hk => by
         have hk2 : k < 2 * n := by simp [blocks] at hk; exact hk
         let fi : Fin (2 * n) := ⟨k, hk2⟩
@@ -2354,12 +2342,12 @@ private theorem expanderMod3CNF_poly_ef_noext :
         refine ⟨idx, z3_hasLine_cast (by
           simp [blocks, rhss, List.getElem_map, List.getElem_finRange]; rfl) hidx⟩)
     let sRCE := z3EmitBalConstEval S hc (2 * n) rhss sRCg.out (by simp [rhss])
-      (by dsimp only [rhss, Mlen]; simp; omega) sRCg.maxF
+      (by simpa [rhss] using h2n_M) sRCg.maxF
     have hrh_sum : rhss.sum = 1 := by
       change zmodInner u (expanderMod3RHS n) = 1; exact hrhs
     let sRFl := z3EmitFlatten S hc (2 * n) blocks sRCE.out (le_of_eq hbl_len) sRCE.maxF
-      (by dsimp only [Mlen]; omega) hflat_le
-      (fun xs hxs P hP => le_trans (hbl_elem3 xs hxs P hP) (by omega)) hbl_sum_B0
+      (by simpa [blocks] using h2n_M) hflat_le
+      (fun xs hxs P hP => le_trans (hbl_elem3 xs hxs P hP) h3_B0) hbl_sum_B0
       fun xs hxs P hP => by
         obtain ⟨i, _, rfl⟩ := List.mem_map.mp hxs
         obtain ⟨j, rfl | rfl⟩ := z3_row_mem i (u i) hP
@@ -2370,21 +2358,18 @@ private theorem expanderMod3CNF_poly_ef_noext :
     let pos := fun j : Fin n => blocks.flatten.count (z3Col j)
     let neg := fun j : Fin n => blocks.flatten.count (z3Neg (z3Col j))
     let colBlocks := (List.finRange n).map fun j => z3ColBlock n (pos j) (neg j) j
-    have hcb_eq : colBlocks.flatten = (List.finRange n).flatMap fun j => z3ColBlock n (pos j) (neg j) j := by
-      have haux : ∀ (l : List (Fin n)) (f : Fin n → List (Z3Pair (2 * n + 0))),
-          (l.map f).flatten = l.flatMap f := fun l f => by
-        induction l with | nil => rfl | cons a l ih => simp [List.flatMap_cons, ih]
-      exact haux _ _
+    have hcb_eq : colBlocks.flatten = (List.finRange n).flatMap fun j => z3ColBlock n (pos j) (neg j) j :=
+      list_map_flatten _ _
+    have hperm_zb := z3BalFlatten_perm (2 * n) blocks (le_of_eq hbl_len)
+    have hperm_blk := z3_blocks_perm u hker
     have hperm_cb : (z3BalFlatten blocks).Perm colBlocks.flatten :=
-      (z3BalFlatten_perm (2 * n) blocks (le_of_eq hbl_len)).trans
-        (by rw [hcb_eq]; exact z3_blocks_perm u hker)
-    have hbl_fl_len : (z3BalFlatten blocks).length ≤ Mlen := by
-      rw [hperm_cb.length_eq, hcb_eq, ← (z3_blocks_perm u hker).length_eq]; exact hflat_le
+      hperm_zb.trans (by rw [hcb_eq]; exact hperm_blk)
     have hcb_flat_len : colBlocks.flatten.length ≤ Mlen := by
-      rw [hcb_eq, ← (z3_blocks_perm u hker).length_eq]; exact hflat_le
+      rw [hcb_eq, ← hperm_blk.length_eq]; exact hflat_le
+    have hbl_fl_len : (z3BalFlatten blocks).length ≤ Mlen := by
+      rw [hperm_cb.length_eq]; exact hcb_flat_len
     have hfl_val : ∀ P ∈ z3BalFlatten blocks, ∃ idx, sRFl.out.HasLine idx (z3Valid P) := fun P hP => by
-      have hm := (z3BalFlatten_perm (2 * n) blocks (le_of_eq hbl_len)).mem_iff.mp hP
-      obtain ⟨xs, hxs, hPx⟩ := List.mem_flatten.mp hm
+      obtain ⟨xs, hxs, hPx⟩ := List.mem_flatten.mp (hperm_zb.mem_iff.mp hP)
       obtain ⟨i, _, rfl⟩ := List.mem_map.mp hxs
       obtain ⟨j, rfl | rfl⟩ := z3_row_mem i (u i) hPx
       · exact ⟨Classical.choose (hVC j), sRFl.mono _ _ (sRCE.mono _ _ (sRCg.mono _ _
@@ -2392,9 +2377,8 @@ private theorem expanderMod3CNF_poly_ef_noext :
       · exact ⟨Classical.choose (hVNC j), sRFl.mono _ _ (sRCE.mono _ _ (sRCg.mono _ _
           (sRows.2.2.2.1 _ _ (Classical.choose_spec (hVNC j)))))⟩
     have hfl_b0 : ∀ P ∈ z3BalFlatten blocks, z3PairMax P ≤ B0 := fun P hP => by
-      have hm := (z3BalFlatten_perm (2 * n) blocks (le_of_eq hbl_len)).mem_iff.mp hP
-      obtain ⟨xs, hxs, hPx⟩ := List.mem_flatten.mp hm
-      exact le_trans (hbl_elem3 xs hxs P hPx) (by omega)
+      obtain ⟨xs, hxs, hPx⟩ := List.mem_flatten.mp (hperm_zb.mem_iff.mp hP)
+      exact le_trans (hbl_elem3 xs hxs P hPx) h3_B0
     let sP1 := z3EmitPermList S hc (z3BalFlatten blocks) colBlocks.flatten hperm_cb sRFl.out sRFl.maxF
       hbl_fl_len hfl_b0 hfl_val
     have hP1_vc : ∀ j : Fin n, ∃ idx, sP1.out.HasLine idx (z3Valid (z3Col j)) := fun j =>
@@ -2407,51 +2391,32 @@ private theorem expanderMod3CNF_poly_ef_noext :
         (sRCg.mono _ _ (sRows.2.2.2.1 _ _ (Classical.choose_spec w)))))⟩
     have hcol_ker : ∀ j : Fin n, ((pos j : Nat) : ZMod 3) + 2 * (neg j : Nat) = 0 := fun j => by
       have hcc := (z3_colCount_flat u j (List.finRange (2 * n))).2.2
-      have heq_f : blocks.flatten = (List.finRange (2 * n)).flatMap fun i =>
-          z3SignedRow (u i) ((rowSupport (explicitExpanderMat n) i).map z3Col) := by
-        have haux : ∀ (l : List (Fin (2 * n))) (f : Fin (2 * n) → List (Z3Pair (2 * n + 0))),
-            (l.map f).flatten = l.flatMap f := fun l f => by
-          induction l with | nil => rfl | cons a l ih => simp [List.flatMap_cons, ih]
-        exact haux _ _
-      dsimp only [pos, neg]; rw [heq_f]; exact hcc.trans (hker j)
+      dsimp only [pos, neg]; rw [list_map_flatten]; exact hcc.trans (hker j)
     have hpos_M : ∀ j : Fin n, 2 * pos j ≤ Mlen := fun j => by
       have hcc := (z3_colCount_flat u j (List.finRange (2 * n))).1
-      have heq_f : blocks.flatten = (List.finRange (2 * n)).flatMap fun i =>
-          z3SignedRow (u i) ((rowSupport (explicitExpanderMat n) i).map z3Col) := by
-        have haux : ∀ (l : List (Fin (2 * n))) (f : Fin (2 * n) → List (Z3Pair (2 * n + 0))),
-            (l.map f).flatten = l.flatMap f := fun l f => by
-          induction l with | nil => rfl | cons a l ih => simp [List.flatMap_cons, ih]
-        exact haux _ _
-      dsimp only [pos]; rw [heq_f]; rw [List.length_finRange] at hcc; dsimp only [Mlen]; omega
+      dsimp only [pos]; rw [list_map_flatten]; rw [List.length_finRange] at hcc; dsimp only [Mlen]; omega
     have hneg_M : ∀ j : Fin n, 2 * neg j ≤ Mlen := fun j => by
       have hcc := (z3_colCount_flat u j (List.finRange (2 * n))).2.1
-      have heq_f : blocks.flatten = (List.finRange (2 * n)).flatMap fun i =>
-          z3SignedRow (u i) ((rowSupport (explicitExpanderMat n) i).map z3Col) := by
-        have haux : ∀ (l : List (Fin (2 * n))) (f : Fin (2 * n) → List (Z3Pair (2 * n + 0))),
-            (l.map f).flatten = l.flatMap f := fun l f => by
-          induction l with | nil => rfl | cons a l ih => simp [List.flatMap_cons, ih]
-        exact haux _ _
-      dsimp only [neg]; rw [heq_f]; rw [List.length_finRange] at hcc; dsimp only [Mlen]; omega
+      dsimp only [neg]; rw [list_map_flatten]; rw [List.length_finRange] at hcc; dsimp only [Mlen]; omega
     let sCBs := z3EmitAllColsZero S hn hc le_rfl hMlen16 pos neg hcol_ker hpos_M hneg_M
       (List.finRange n) sP1.out sP1.maxF hP1_vc hP1_vnc
+    have hcb_mem : ∀ xs ∈ colBlocks, ∀ P ∈ xs, ∃ j : Fin n, P = z3Col j ∨ P = z3Neg (z3Col j) :=
+      fun xs hxs P hP => by
+        obtain ⟨j, _, rfl⟩ := List.mem_map.mp hxs
+        rcases List.mem_append.mp hP with h1 | h2
+        · exact ⟨j, z3PairsList_mem _ _ h1⟩
+        · rw [z3TriplesList_mem _ _ h2]; split_ifs <;> [exact ⟨j, Or.inl rfl⟩; exact ⟨j, Or.inr rfl⟩]
     have hcb_elem3 : ∀ xs ∈ colBlocks, ∀ P ∈ xs, z3PairMax P ≤ 3 := fun xs hxs P hP => by
-      obtain ⟨j, _, rfl⟩ := List.mem_map.mp hxs
-      rcases List.mem_append.mp hP with h1 | h2
-      · rcases z3PairsList_mem _ _ h1 with rfl | rfl <;>
-          [rw [z3Col_max]; rw [z3_pairMax_comm, z3Col_max]] <;> omega
-      · rw [z3TriplesList_mem _ _ h2]; split_ifs <;>
-          [rw [z3Col_max]; rw [z3_pairMax_comm, z3Col_max]] <;> omega
-    have hcb_sum_B0 : ∀ xs ∈ colBlocks, z3PairMax (z3BalSum xs) ≤ B0 := fun xs hxs => by
-      have hlen_xs : xs.length ≤ Mlen :=
-        le_trans (List.Sublist.length_le (List.sublist_flatten_of_mem hxs)) hcb_flat_len
-      exact z3_mod3_row_valid hc le_rfl xs hlen_xs (hcb_elem3 xs hxs)
+      obtain ⟨j, rfl | rfl⟩ := hcb_mem xs hxs P hP <;>
+        [rw [z3Col_max]; rw [z3_pairMax_comm, z3Col_max]] <;> omega
+    have hcb_sum_B0 : ∀ xs ∈ colBlocks, z3PairMax (z3BalSum xs) ≤ B0 := fun xs hxs =>
+      z3_mod3_row_valid hc le_rfl xs
+        (le_trans (List.Sublist.length_le (List.sublist_flatten_of_mem hxs)) hcb_flat_len) (hcb_elem3 xs hxs)
     let sCCg := z3EmitBalCongr S hc n (colBlocks.map z3BalSum)
       ((List.replicate n (0 : ZMod 3)).map z3Const) sCBs.1
-      (by simp [colBlocks]) sCBs.2.2.1 (by simp [colBlocks]) (by dsimp only [colBlocks, Mlen]; simp; omega)
+      (by simp [colBlocks]) sCBs.2.2.1 (by simp [colBlocks]) (by simpa [colBlocks] using hn_M)
       (fun R hR => by obtain ⟨xs, hxs, rfl⟩ := List.mem_map.mp hR; exact hcb_sum_B0 xs hxs)
-      (fun R hR => by
-        obtain ⟨t, _, rfl⟩ := List.mem_map.mp hR
-        exact le_trans (Z3Ctx.const_le_bp (B0 := 0) (Mlen := 0) t) (by omega))
+      (fun R hR => by obtain ⟨t, _, rfl⟩ := List.mem_map.mp hR; exact hconst_B0 t)
       (fun k hk => by
         have hkn : k < n := by simp [colBlocks] at hk; exact hk
         let fj : Fin n := ⟨k, hkn⟩
@@ -2459,18 +2424,13 @@ private theorem expanderMod3CNF_poly_ef_noext :
         refine ⟨idx, z3_hasLine_cast (by
           simp [colBlocks, List.getElem_map, List.getElem_finRange, List.getElem_replicate]; rfl) hidx⟩)
     let sCCE := z3EmitBalConstEval S hc n (List.replicate n (0 : ZMod 3)) sCCg.out (by simp)
-      (by simp [Mlen]; omega) sCCg.maxF
+      (by simpa using hn_M) sCCg.maxF
     have hrep_sum : (List.replicate n (0 : ZMod 3)).sum = 0 := by simp
     let sCFl := z3EmitFlatten S hc n colBlocks sCCE.out (by simp [colBlocks]) sCCE.maxF
-      (by simp [colBlocks, Mlen]; omega) hcb_flat_len
-      (fun xs hxs P hP => le_trans (hcb_elem3 xs hxs P hP) (by omega)) hcb_sum_B0
+      (by simpa [colBlocks] using hn_M) hcb_flat_len
+      (fun xs hxs P hP => le_trans (hcb_elem3 xs hxs P hP) h3_B0) hcb_sum_B0
       fun xs hxs P hP => by
-        obtain ⟨j, _, rfl⟩ := List.mem_map.mp hxs
-        have helem : P = z3Col j ∨ P = z3Neg (z3Col j) := by
-          rcases List.mem_append.mp hP with h1 | h2
-          · exact z3PairsList_mem _ _ h1
-          · rw [z3TriplesList_mem _ _ h2]; split_ifs <;> [exact Or.inl rfl; exact Or.inr rfl]
-        rcases helem with rfl | rfl
+        obtain ⟨j, rfl | rfl⟩ := hcb_mem xs hxs P hP
         · let w := hP1_vc j
           exact ⟨Classical.choose w,
             sCCE.mono _ _ (sCCg.mono _ _ (sCBs.2.2.2.1 _ _ (Classical.choose_spec w)))⟩
@@ -2483,100 +2443,84 @@ private theorem expanderMod3CNF_poly_ef_noext :
       sCFl.out sCFl.maxF hcb_flat_len
       (fun P hP => by
         obtain ⟨xs, hxs, hPx⟩ := List.mem_flatten.mp hP
-        exact le_trans (hcb_elem3 xs hxs P hPx) (by omega))
+        exact le_trans (hcb_elem3 xs hxs P hPx) h3_B0)
       (fun P hP => by
         obtain ⟨xs, hxs, hPx⟩ := List.mem_flatten.mp hP
-        obtain ⟨j, _, rfl⟩ := List.mem_map.mp hxs
-        have helem : P = z3Col j ∨ P = z3Neg (z3Col j) := by
-          rcases List.mem_append.mp hPx with h1 | h2
-          · exact z3PairsList_mem _ _ h1
-          · rw [z3TriplesList_mem _ _ h2]; split_ifs <;> [exact Or.inl rfl; exact Or.inr rfl]
-        rcases helem with rfl | rfl
+        obtain ⟨j, rfl | rfl⟩ := hcb_mem xs hxs P hPx
         · let w := hP1_vc j
           exact ⟨Classical.choose w, sCFl.mono _ _ (sCCE.mono _ _ (sCCg.mono _ _
             (sCBs.2.2.2.1 _ _ (Classical.choose_spec w))))⟩
         · let w := hP1_vnc j
           exact ⟨Classical.choose w, sCFl.mono _ _ (sCCE.mono _ _ (sCCg.mono _ _
             (sCBs.2.2.2.1 _ _ (Classical.choose_spec w))))⟩)
+    have hconst_list_bσ : ∀ l : List (ZMod 3), l.length ≤ Mlen →
+        z3PairMax (z3BalSum (l.map (z3Const (N := 2 * n + 0)))) ≤ Bσ := fun l hl =>
+      hc.bal_le_bσ _ (by simpa using hl)
+        (fun R hR => by obtain ⟨t, _, rfl⟩ := List.mem_map.mp hR; exact hconst_B0 t)
     have hb_fl_bσ : z3PairMax (z3BalSum (z3BalFlatten blocks)) ≤ Bσ :=
       hc.bal_le_bσ _ hbl_fl_len hfl_b0
     have hb_map_bσ : z3PairMax (z3BalSum (blocks.map z3BalSum)) ≤ Bσ :=
-      hc.bal_le_bσ _ (by simp [blocks, Mlen]; omega)
+      hc.bal_le_bσ _ (by simpa [blocks] using h2n_M)
         (fun R hR => by obtain ⟨xs, hxs, rfl⟩ := List.mem_map.mp hR; exact hbl_sum_B0 xs hxs)
-    have hr_bσ : z3PairMax (z3BalSum (rhss.map z3Const)) ≤ Bσ :=
-      hc.bal_le_bσ _ (by simp [rhss, Mlen]; omega)
-        (fun R hR => by
-          obtain ⟨t, _, rfl⟩ := List.mem_map.mp hR
-          have h40 : z3PairMax (z3Const (N := 2 * n + 0) t) ≤ 40 := by
-            simpa using Z3Ctx.const_le_bp (B0 := 0) (Mlen := 0) t
-          exact le_trans h40 (by omega))
+    have hr_bσ : z3PairMax (z3BalSum (rhss.map z3Const)) ≤ Bσ := hconst_list_bσ rhss (by simpa [rhss] using h2n_M)
     have hc1_bσ : z3PairMax (z3Const (N := 2 * n + 0) 1) ≤ Bσ :=
       le_trans (Z3Ctx.const_le_bp 1) hc.bp_le_bσ
     have hcb_fl_bσ : z3PairMax (z3BalSum colBlocks.flatten) ≤ Bσ :=
       hc.bal_le_bσ _ hcb_flat_len fun P hP => by
         obtain ⟨xs, hxs, hPx⟩ := List.mem_flatten.mp hP
-        exact le_trans (hcb_elem3 xs hxs P hPx) (by omega)
+        exact le_trans (hcb_elem3 xs hxs P hPx) h3_B0
     have hcb_zfl_bσ : z3PairMax (z3BalSum (z3BalFlatten colBlocks)) ≤ Bσ :=
       hc.bal_le_bσ _ (by rw [← hperm_cfl.length_eq]; exact hcb_flat_len) fun P hP => by
-        have hm := hperm_cfl.symm.mem_iff.mp hP
-        obtain ⟨xs, hxs, hPx⟩ := List.mem_flatten.mp hm
-        exact le_trans (hcb_elem3 xs hxs P hPx) (by omega)
+        obtain ⟨xs, hxs, hPx⟩ := List.mem_flatten.mp (hperm_cfl.symm.mem_iff.mp hP)
+        exact le_trans (hcb_elem3 xs hxs P hPx) h3_B0
     have hcb_map_bσ : z3PairMax (z3BalSum (colBlocks.map z3BalSum)) ≤ Bσ :=
-      hc.bal_le_bσ _ (by simp [colBlocks, Mlen]; omega)
+      hc.bal_le_bσ _ (by simpa [colBlocks] using hn_M)
         (fun R hR => by obtain ⟨xs, hxs, rfl⟩ := List.mem_map.mp hR; exact hcb_sum_B0 xs hxs)
     have hrep_bσ : z3PairMax (z3BalSum ((List.replicate n (0 : ZMod 3)).map z3Const)) ≤ Bσ :=
-      hc.bal_le_bσ _ (by simp [Mlen]; omega)
-        (fun R hR => by
-          obtain ⟨t, _, rfl⟩ := List.mem_map.mp hR
-          have h40 : z3PairMax (z3Const (N := 2 * n + 0) t) ≤ 40 := by
-            simpa using Z3Ctx.const_le_bp (B0 := 0) (Mlen := 0) t
-          exact le_trans h40 (by omega))
+      hconst_list_bσ _ (by simpa using hn_M)
     have hc0_bσ : z3PairMax (z3Const (N := 2 * n + 0) 0) ≤ Bσ :=
       le_trans (Z3Ctx.const_le_bp 0) hc.bp_le_bσ
-    let sRS := z3EmitEqSymm S hc sP2.out sP2.maxF (z3BalSum (blocks.map z3BalSum))
+    let sRS := z3EqSymm S hc sP2.out sP2.maxF (z3BalSum (blocks.map z3BalSum))
       (z3BalSum (z3BalFlatten blocks)) hb_map_bσ hb_fl_bσ (sRFl.out.lines.length - 1)
-      (sP2.mono _ _ (sCFl.mono _ _ (sCCE.mono _ _ (sCCg.mono _ _ (sCBs.2.2.2.1 _ _
-        (sP1.mono _ _ sRFl.last))))))
-    let sRT1 := z3EmitEqTrans S hc sRS.out sRS.maxF (z3BalSum (z3BalFlatten blocks))
+      (sP2.mono _ _ (sCFl.mono _ _ (sCCE.mono _ _ (sCCg.mono _ _ (sCBs.2.2.2.1 _ _ (sP1.mono _ _ sRFl.last))))))
+    let sRT1 := z3EqTrans S hc sRS.out sRS.maxF (z3BalSum (z3BalFlatten blocks))
       (z3BalSum (blocks.map z3BalSum)) (z3BalSum (rhss.map z3Const)) hb_fl_bσ hb_map_bσ hr_bσ
       (sRS.out.lines.length - 1) (sRCg.out.lines.length - 1) sRS.last
-      (sRS.mono _ _ (sP2.mono _ _ (sCFl.mono _ _ (sCCE.mono _ _ (sCCg.mono _ _ (sCBs.2.2.2.1 _ _
-        (sP1.mono _ _ (sRFl.mono _ _ (sRCE.mono _ _ sRCg.last)))))))))
-    let sEq1 := z3EmitEqTrans S hc sRT1.out sRT1.maxF (z3BalSum (z3BalFlatten blocks))
+      (sRS.mono _ _ (sP2.mono _ _ (sCFl.mono _ _ (sCCE.mono _ _ (sCCg.mono _ _
+        (sCBs.2.2.2.1 _ _ (sP1.mono _ _ (sRFl.mono _ _ (sRCE.mono _ _ sRCg.last)))))))))
+    let sEq1 := z3EqTrans S hc sRT1.out sRT1.maxF (z3BalSum (z3BalFlatten blocks))
       (z3BalSum (rhss.map z3Const)) (z3Const 1) hb_fl_bσ hr_bσ hc1_bσ
       (sRT1.out.lines.length - 1) (sRCE.out.lines.length - 1) sRT1.last
       (sRT1.mono _ _ (sRS.mono _ _ (sP2.mono _ _ (sCFl.mono _ _ (sCCE.mono _ _ (sCCg.mono _ _
-        (sCBs.2.2.2.1 _ _ (sP1.mono _ _ (sRFl.mono _ _
-          (z3_hasLine_cast (by rw [hrh_sum]) sRCE.last))))))))))
-    let sCS := z3EmitEqSymm S hc sEq1.out sEq1.maxF (z3BalSum (colBlocks.map z3BalSum))
+        (sCBs.2.2.2.1 _ _ (sP1.mono _ _ (sRFl.mono _ _ (z3_hasLine_cast (by rw [hrh_sum]) sRCE.last))))))))))
+    let sCS := z3EqSymm S hc sEq1.out sEq1.maxF (z3BalSum (colBlocks.map z3BalSum))
       (z3BalSum (z3BalFlatten colBlocks)) hcb_map_bσ hcb_zfl_bσ (sCFl.out.lines.length - 1)
       (sEq1.mono _ _ (sRT1.mono _ _ (sRS.mono _ _ (sP2.mono _ _ sCFl.last))))
-    let sCT0 := z3EmitEqTrans S hc sCS.out sCS.maxF (z3BalSum (z3BalFlatten colBlocks))
+    let sCT0 := z3EqTrans S hc sCS.out sCS.maxF (z3BalSum (z3BalFlatten colBlocks))
       (z3BalSum (colBlocks.map z3BalSum)) (z3BalSum ((List.replicate n (0 : ZMod 3)).map z3Const))
       hcb_zfl_bσ hcb_map_bσ hrep_bσ (sCS.out.lines.length - 1) (sCCg.out.lines.length - 1) sCS.last
-      (sCS.mono _ _ (sEq1.mono _ _ (sRT1.mono _ _ (sRS.mono _ _ (sP2.mono _ _ (sCFl.mono _ _
-        (sCCE.mono _ _ sCCg.last)))))))
-    let sCT1 := z3EmitEqTrans S hc sCT0.out sCT0.maxF (z3BalSum (z3BalFlatten colBlocks))
+      (sCS.mono _ _ (sEq1.mono _ _ (sRT1.mono _ _ (sRS.mono _ _ (sP2.mono _ _
+        (sCFl.mono _ _ (sCCE.mono _ _ sCCg.last)))))))
+    let sCT1 := z3EqTrans S hc sCT0.out sCT0.maxF (z3BalSum (z3BalFlatten colBlocks))
       (z3BalSum ((List.replicate n (0 : ZMod 3)).map z3Const)) (z3Const 0) hcb_zfl_bσ hrep_bσ hc0_bσ
       (sCT0.out.lines.length - 1) (sCCE.out.lines.length - 1) sCT0.last
       (sCT0.mono _ _ (sCS.mono _ _ (sEq1.mono _ _ (sRT1.mono _ _ (sRS.mono _ _ (sP2.mono _ _
         (sCFl.mono _ _ (z3_hasLine_cast (by rw [hrep_sum]) sCCE.last))))))))
-    let sCT2 := z3EmitEqTrans S hc sCT1.out sCT1.maxF (z3BalSum colBlocks.flatten)
+    let sCT2 := z3EqTrans S hc sCT1.out sCT1.maxF (z3BalSum colBlocks.flatten)
       (z3BalSum (z3BalFlatten colBlocks)) (z3Const 0) hcb_fl_bσ hcb_zfl_bσ hc0_bσ
       (sP2.out.lines.length - 1) (sCT1.out.lines.length - 1)
       (sCT1.mono _ _ (sCT0.mono _ _ (sCS.mono _ _ (sEq1.mono _ _ (sRT1.mono _ _ (sRS.mono _ _ sP2.last))))))
       sCT1.last
-    let sEq0 := z3EmitEqTrans S hc sCT2.out sCT2.maxF (z3BalSum (z3BalFlatten blocks))
+    let sEq0 := z3EqTrans S hc sCT2.out sCT2.maxF (z3BalSum (z3BalFlatten blocks))
       (z3BalSum colBlocks.flatten) (z3Const 0) hb_fl_bσ hcb_fl_bσ hc0_bσ
       (sP1.out.lines.length - 1) (sCT2.out.lines.length - 1)
       (sCT2.mono _ _ (sCT1.mono _ _ (sCT0.mono _ _ (sCS.mono _ _ (sEq1.mono _ _ (sRT1.mono _ _
         (sRS.mono _ _ (sP2.mono _ _ (sCFl.mono _ _ (sCCE.mono _ _ (sCCg.mono _ _
-          (sCBs.2.2.2.1 _ _ sP1.last))))))))))))
-      sCT2.last
-    let sEq1S := z3EmitEqSymm S hc sEq0.out sEq0.maxF (z3BalSum (z3BalFlatten blocks))
+          (sCBs.2.2.2.1 _ _ sP1.last)))))))))))) sCT2.last
+    let sEq1S := z3EqSymm S hc sEq0.out sEq0.maxF (z3BalSum (z3BalFlatten blocks))
       (z3Const 1) hb_fl_bσ hc1_bσ (sEq1.out.lines.length - 1)
       (sEq0.mono _ _ (sCT2.mono _ _ (sCT1.mono _ _ (sCT0.mono _ _ (sCS.mono _ _ sEq1.last)))))
-    let sOneZero := z3EmitEqTrans S hc sEq1S.out sEq1S.maxF (z3Const 1)
+    let sOneZero := z3EqTrans S hc sEq1S.out sEq1S.maxF (z3Const 1)
       (z3BalSum (z3BalFlatten blocks)) (z3Const 0) hc1_bσ hb_fl_bσ hc0_bσ
       (sEq1S.out.lines.length - 1) (sEq0.out.lines.length - 1) sEq1S.last (sEq1S.mono _ _ sEq0.last)
     let sBot := z2StepCast (z2StepMP1 sOneZero.out S.oneNeZero Fin.elim0 (sOneZero.out.lines.length - 1)
@@ -2601,31 +2545,55 @@ private theorem expanderMod3CNF_poly_ef_noext :
         z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) n +
         20 * (Mlen + 1) ^ 3 * (10 * (S.L + 6)) + 100 * (S.L + 6) := by
       have hb0_len : b0.lines.length = 0 := rfl
-      have hsC := sCols.2.1; have hsN := sNegs.2.1; have hsR := sRows.2.1
-      have hs1 := sRCg.up; have hs2 := sRCE.up; have hs3 := sRFl.up; have hs4 := sP1.up
-      have hs5 := sCBs.2.1; have hs6 := sCCg.up; have hs7 := sCCE.up; have hs8 := sCFl.up
-      have hs9 := sP2.up; have hs10 := sRS.up; have hs11 := sRT1.up; have hs12 := sEq1.up
-      have hs13 := sCS.up; have hs14 := sCT0.up; have hs15 := sCT1.up; have hs16 := sCT2.up
-      have hs17 := sEq0.up; have hs18 := sEq1S.up; have hs19 := sOneZero.up; have hs20 := sBot.up
-      simp only [List.length_finRange, List.length_replicate, blocks, rhss, colBlocks, List.length_map]
-        at hsC hsN hsR hs1 hs2 hs3 hs4 hs5 hs6 hs7 hs8 hs9
-      have hp1 : (z3BalFlatten blocks).length + 1 ≤ Mlen + 1 := by omega
-      have hp2 : colBlocks.flatten.length + 1 ≤ Mlen + 1 := by omega
-      have hc1 : 20 * ((z3BalFlatten blocks).length + 1) ^ 3 * (10 * (S.L + 6)) ≤
-          20 * (Mlen + 1) ^ 3 * (10 * (S.L + 6)) :=
-        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 20 (Nat.pow_le_pow_left hp1 3))
-      have hc2 : 20 * (colBlocks.flatten.length + 1) ^ 3 * (10 * (S.L + 6)) ≤
-          20 * (Mlen + 1) ^ 3 * (10 * (S.L + 6)) :=
-        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 20 (Nat.pow_le_pow_left hp2 3))
-      have hSL_big : 11 * S.L + 18 ≤ 100 * (S.L + 6) := by have := S.L_pos; omega
-      linarith [hsC, hsN, hsR, hs1, hs2, hs3, hs4, hs5, hs6, hs7, hs8, hs9,
-        hs10, hs11, hs12, hs13, hs14, hs15, hs16, hs17, hs18, hs19, hs20, hc1, hc2, hSL_big, hb0_len]
+      have hbl_len' : blocks.length = 2 * n := hbl_len
+      have hrh_len : rhss.length = 2 * n := by simp [rhss]
+      have hcbl_len : colBlocks.length = n := by simp [colBlocks]
+      have hsC : sCols.1.lines.length ≤ n * (3 * S.L + 4) := by
+        simpa [hb0_len, List.length_finRange] using sCols.2.1
+      have hsN : sNegs.1.lines.length ≤ sCols.1.lines.length + n * (S.L + 1) := by
+        simpa [List.length_finRange] using sNegs.2.1
+      have hsR : sRows.1.lines.length ≤ sNegs.1.lines.length + (2 * n) * (15001000 * (S.L + 6)) := by
+        simpa [List.length_finRange] using sRows.2.1
+      have hs1 : sRCg.out.lines.length ≤ sRows.1.lines.length + z3TreeBd (4 * (S.L + 6)) (2 * n) := by
+        simpa only [List.length_map, hbl_len'] using sRCg.up
+      have hs2 : sRCE.out.lines.length ≤ sRCg.out.lines.length + z3TreeBd (6 * (S.L + 6)) (2 * n) := by
+        simpa only [hrh_len] using sRCE.up
+      have hs3 : sRFl.out.lines.length ≤
+          sRCE.out.lines.length + z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) (2 * n) := by
+        simpa only [hbl_len'] using sRFl.up
+      have hs4 : sP1.out.lines.length ≤ sRFl.out.lines.length + 20 * (Mlen + 1) ^ 3 * (10 * (S.L + 6)) :=
+        le_trans sP1.up (Nat.add_le_add_left (Nat.mul_le_mul_right _
+          (Nat.mul_le_mul_left 20 (Nat.pow_le_pow_left (by omega : (z3BalFlatten blocks).length + 1 ≤ Mlen + 1) 3))) _)
+      have hs5 : sCBs.1.lines.length ≤ sP1.out.lines.length +
+          n * (12 * (Mlen + 2) * ((12 * Mlen + 1) * (10 * (S.L + 6))) +
+            5 * z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) 2 + 20 * (S.L + 6)) := by
+        simpa [List.length_finRange] using sCBs.2.1
+      have hs6 : sCCg.out.lines.length ≤ sCBs.1.lines.length + z3TreeBd (4 * (S.L + 6)) n := by
+        simpa only [List.length_map, hcbl_len] using sCCg.up
+      have hs7 : sCCE.out.lines.length ≤ sCCg.out.lines.length + z3TreeBd (6 * (S.L + 6)) n := by
+        simpa only [List.length_replicate] using sCCE.up
+      have hs8 : sCFl.out.lines.length ≤
+          sCCE.out.lines.length + z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) n := by
+        simpa only [hcbl_len] using sCFl.up
+      have hs9 : sP2.out.lines.length ≤ sCFl.out.lines.length + 20 * (Mlen + 1) ^ 3 * (10 * (S.L + 6)) :=
+        le_trans sP2.up (Nat.add_le_add_left (Nat.mul_le_mul_right _
+          (Nat.mul_le_mul_left 20 (Nat.pow_le_pow_left (by omega : colBlocks.flatten.length + 1 ≤ Mlen + 1) 3))) _)
+      have htail11 : sBot.out.lines.length ≤ sP2.out.lines.length + 100 * (S.L + 6) := by
+        have := sRS.up; have := sRT1.up; have := sEq1.up; have := sCS.up; have := sCT0.up
+        have := sCT1.up; have := sCT2.up; have := sEq0.up; have := sEq1S.up; have := sOneZero.up
+        have := sBot.up; have := S.L_pos; omega
+      exact le_trans htail11 (Nat.add_le_add_right (le_trans hs9 (Nat.add_le_add_right (le_trans hs8
+        (Nat.add_le_add_right (le_trans hs7 (Nat.add_le_add_right (le_trans hs6 (Nat.add_le_add_right
+          (le_trans hs5 (Nat.add_le_add_right (le_trans hs4 (Nat.add_le_add_right (le_trans hs3
+            (Nat.add_le_add_right (le_trans hs2 (Nat.add_le_add_right (le_trans hs1
+              (Nat.add_le_add_right (le_trans hsR (Nat.add_le_add_right (le_trans hsN
+                (Nat.add_le_add_right hsC _)) _)) _)) _)) _)) _)) _)) _)) _)) _)) _)) _)
     have har := z3_mod3_poly_arith S.M S.L n B0 Mlen Bσ Bline sBot.out.lines.length
       hn S.L_pos S.M_pos rfl rfl rfl rfl hout_len
     have hext : fregeListFormSize π.extDefs = 0 := rfl
     dsimp only [EFProof.symbolSize, EFDeriv.symbolSize] at *
     rw [hext, Nat.zero_add]
-    exact le_trans hsz_lines (le_trans har (Nat.mul_le_mul_right _ (by dsimp only [C]; omega)))
+    exact le_trans hsz_lines (le_trans har (Nat.mul_le_mul_right _ (Nat.le_add_right _ 1)))
 
 /-- **Polynomial-Size `EF` Refutation of `expanderMod3CNF` (`expanderMod3CNF_poly_ef`):**
 balanced `ZMod 3` binary summation trees over dual-rail encodings yield polynomial-size
@@ -2746,9 +2714,9 @@ theorem universalExpanderKCNF_poly_ef :
     rw [hsv]
     have h19 : 19 ≤ 19 * M₂ := Nat.le_mul_of_pos_right 19 hM1
     calc 3 * 3 + 4 * max pi2.symbolSize pi3.symbolSize + 10
-        = 19 + 4 * max pi2.symbolSize pi3.symbolSize := by ring
+        = 19 + 4 * max pi2.symbolSize pi3.symbolSize := by omega
       _ ≤ 19 * M₂ + 4 * (C2 + C3) * M₂ := Nat.add_le_add h19 h4max
-      _ = (4 * (C2 + C3) + 19) * M₂ := by ring
+      _ = (4 * (C2 + C3) + 19) * M₂ := by rw [← Nat.add_mul, Nat.add_comm 19]
       _ ≤ Bline := hB
   let g2 := z2_guardEFProof univMod2Var 0 pi2 hoff₂ extDefs₂
     (fun i hi => by
@@ -2783,11 +2751,10 @@ theorem universalExpanderKCNF_poly_ef :
         rw [hψ_eq]; simp [guardMod2Clause, clauseToFrege, litToFrege, FregeFormula.neg, liftFormula, selV]
       have hψ_M2 : ψ.formSize ≤ 40000 * M₂ := by
         have h1 : 8 * (4608 * Z + 1) ≤ 36872 * Z := by
-          have h46 : 4608 * Z + 1 ≤ 4609 * Z := by
-            have h1Z : 1 ≤ Z := hZ1
-            calc 4608 * Z + 1 ≤ 4608 * Z + Z := Nat.add_le_add_left h1Z _
-              _ = 4609 * Z := by ring
-          exact le_trans (Nat.mul_le_mul_left 8 h46) (le_of_eq (by ring))
+          have h1Z : 8 ≤ 8 * Z := Nat.le_mul_of_pos_right 8 hZ1
+          rw [Nat.mul_add, ← Nat.mul_assoc]
+          have : 8 * 4608 * Z + 8 * Z = 36872 * Z := by rw [← Nat.add_mul]
+          exact le_trans (Nat.add_le_add_left h1Z _) (le_of_eq this)
         exact le_trans hψ_sz (le_trans h1 (le_trans (Nat.mul_le_mul_left 36872 hZ_M2)
           (Nat.mul_le_mul_right M₂ (by decide : 36872 ≤ 40000))))
       have hhyp_sz : (liftFormula pi2.extCount (clauseToFrege (guardMod2Clause c))).formSize ≤ Bline := by
@@ -2801,7 +2768,7 @@ theorem universalExpanderKCNF_poly_ef :
       have hBσ_m : S.M * (1 + 40000 * M₂) ≤ Bline := by
         have h1M : 1 + 40000 * M₂ ≤ 50000 * M₂ := by omega
         calc S.M * (1 + 40000 * M₂) ≤ S.M * (50000 * M₂) := Nat.mul_le_mul_left S.M h1M
-          _ = (50000 * S.M) * M₂ := by ring
+          _ = (50000 * S.M) * M₂ := by ac_rfl
           _ ≤ B0 * M₂ := Nat.mul_le_mul_right M₂ hB0_sm
       let s2 := z2StepMP1 s1.out S.guard2Adj (z3_sigma2 selV ψ) (s1.out.lines.length - 1)
         (by rw [(z3_subst_guard2Adj selV ψ).1, ← hhyp_eq]; exact s1.last)
@@ -2877,23 +2844,16 @@ theorem universalExpanderKCNF_poly_ef :
   let π : EFProof (universalExpanderKCNF n) := sGE.out.toDeriv hext₂Len hext₂Val hne
     (z3_hasLine_cast (by simp [substFormula, liftFormula]) sGE.last)
   refine ⟨π, ?_⟩
-  have hsteps₂ : pi2.steps.length ≤ pi2.symbolSize := by
-    have hlen : pi2.steps.length = (efRun pi2.extDefs [] pi2.steps).length := by
-      rw [efRun_length, List.length_nil, Nat.zero_add]
-    have hl := z2_length_le_fregeListFormSize (efRun pi2.extDefs [] pi2.steps)
-    rw [EFProof.symbolSize, EFDeriv.symbolSize]
-    exact le_trans (le_of_eq hlen) (le_trans hl (Nat.le_add_left _ _))
-  have hsteps₃ : pi3.steps.length ≤ pi3.symbolSize := by
-    have hlen : pi3.steps.length = (efRun pi3.extDefs [] pi3.steps).length := by
-      rw [efRun_length, List.length_nil, Nat.zero_add]
-    have hl := z2_length_le_fregeListFormSize (efRun pi3.extDefs [] pi3.steps)
-    rw [EFProof.symbolSize, EFDeriv.symbolSize]
-    exact le_trans (le_of_eq hlen) (le_trans hl (Nat.le_add_left _ _))
+  have hsteps_le : ∀ {K : Nat} {c : CNF K} (π₀ : EFProof c), π₀.steps.length ≤ π₀.symbolSize := by
+    intro K c π₀
+    have hl := z2_length_le_fregeListFormSize (efRun π₀.extDefs [] π₀.steps)
+    rw [efRun_length, List.length_nil, Nat.zero_add] at hl
+    exact le_trans hl (by dsimp [EFProof.symbolSize, EFDeriv.symbolSize]; omega)
   have hout_len : sGE.out.lines.length ≤ pi2.symbolSize * Hbd + pi3.symbolSize * 3 + (S.L + 2) := by
     have hb0_len : b0.lines.length = 0 := rfl
     have h1 := g2.2.1; have h2 := g3.2.1; have h3 := sGE.up
-    have h1m : pi2.steps.length * Hbd ≤ pi2.symbolSize * Hbd := Nat.mul_le_mul_right Hbd hsteps₂
-    have h3m : pi3.steps.length * 3 ≤ pi3.symbolSize * 3 := by omega
+    have h1m : pi2.steps.length * Hbd ≤ pi2.symbolSize * Hbd := Nat.mul_le_mul_right Hbd (hsteps_le pi2)
+    have h3m : pi3.steps.length * 3 ≤ pi3.symbolSize * 3 := Nat.mul_le_mul_right 3 (hsteps_le pi3)
     omega
   have hsz_ext : fregeListFormSize π.extDefs ≤ pi2.symbolSize := by
     have hfl : ∀ {K₁ K₂ : Nat} (g : FregeFormula K₁ → FregeFormula K₂)
@@ -2912,40 +2872,37 @@ theorem universalExpanderKCNF_poly_ef :
   have h1 : pi2.symbolSize ≤ C2 * M₂ := le_trans hpi2 (Nat.mul_le_mul_left C2 hZ_d2)
   have h2 : pi3.symbolSize ≤ C3 * M₂ := le_trans hpi3 (Nat.mul_le_mul_left C3 hZ_d3)
   have hM1 : 1 ≤ M₂ := Nat.one_le_pow _ Z hZ1
-  have hpow_d : M₂ * M₂ ≤ Z ^ d := by
-    have hle : max d2 d3 + max d2 d3 ≤ d := by dsimp only [d]; omega
-    calc M₂ * M₂ = Z ^ (max d2 d3 + max d2 d3) := by rw [← Nat.pow_add]
-      _ ≤ Z ^ d := Nat.pow_le_pow_right hZ1 hle
+  have hpow_d : M₂ * M₂ ≤ Z ^ d :=
+    (Nat.pow_add Z _ _).symm.le.trans (Nat.pow_le_pow_right hZ1 (by dsimp only [d]; omega))
   have hout_M2 : sGE.out.lines.length ≤ (C2 * Hbd + C3 * 3 + (S.L + 2)) * M₂ := by
-    have hSL_M : S.L + 2 ≤ (S.L + 2) * M₂ := Nat.le_mul_of_pos_right _ hM1
     calc sGE.out.lines.length
         ≤ pi2.symbolSize * Hbd + pi3.symbolSize * 3 + (S.L + 2) := hout_len
       _ ≤ (C2 * M₂) * Hbd + (C3 * M₂) * 3 + (S.L + 2) * M₂ :=
-          Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_right Hbd h1) (Nat.mul_le_mul_right 3 h2)) hSL_M
-      _ = (C2 * Hbd + C3 * 3 + (S.L + 2)) * M₂ := by ring
-  have hB0_c2 : C2 ≤ B0 := by dsimp only [B0]; nlinarith [S.M_pos]
-  have hsub1 : C2 * Hbd + C3 * 3 + (S.L + 2) ≤ (Hbd + 10) * (C2 + C3 + S.L + 10) := by nlinarith
+          Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_right Hbd h1) (Nat.mul_le_mul_right 3 h2))
+            (Nat.le_mul_of_pos_right _ hM1)
+      _ = (C2 * Hbd + C3 * 3 + (S.L + 2)) * M₂ := by
+          rw [Nat.mul_right_comm C2, Nat.mul_right_comm C3, ← Nat.add_mul, ← Nat.add_mul]
+  have hB0_c2 : C2 ≤ B0 := by
+    have hsm : 10 ≤ S.M + 10 := by omega
+    have h1 := Nat.mul_le_mul (Nat.mul_le_mul_left 100 (by omega : C2 ≤ C2 + C3 + 4608 + 100)) hsm
+    dsimp only [B0]; omega
+  have hsub1 : C2 * Hbd + C3 * 3 + (S.L + 2) ≤ (Hbd + 10) * (C2 + C3 + S.L + 10) := by
+    have hs := Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left C2 (by omega : Hbd ≤ Hbd + 10))
+      (Nat.mul_le_mul_left C3 (by omega : 3 ≤ Hbd + 10)))
+      (le_trans (by omega : S.L + 2 ≤ (S.L + 10) * 1) (Nat.mul_le_mul_left _ (by omega : 1 ≤ Hbd + 10)))
+    rw [← Nat.add_mul, ← Nat.add_mul] at hs; exact le_trans hs (le_of_eq (Nat.mul_comm _ _))
   have hB0_pos : 1 ≤ B0 := by omega
-  have hcoef : C2 + (C2 * Hbd + C3 * 3 + (S.L + 2)) * B0 ≤
-      B0 * (Hbd + 10) * 100 * (C2 + C3 + S.L + 10) := by
-    have h100 : 2 * B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10)) ≤
-        B0 * (Hbd + 10) * 100 * (C2 + C3 + S.L + 10) := by
-      rw [show B0 * (Hbd + 10) * 100 * (C2 + C3 + S.L + 10) =
-        100 * B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10)) by ring]
-      exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right B0 (by decide : 2 ≤ 100))
-    have hmul : (C2 * Hbd + C3 * 3 + (S.L + 2)) * B0 ≤
-        B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10)) :=
+  have hcoef : C2 + (C2 * Hbd + C3 * 3 + (S.L + 2)) * B0 ≤ B0 * (Hbd + 10) * 100 * (C2 + C3 + S.L + 10) := by
+    have hP := B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10))
+    have hmul : (C2 * Hbd + C3 * 3 + (S.L + 2)) * B0 ≤ B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10)) :=
       Nat.mul_le_mul_right B0 hsub1 |>.trans (le_of_eq (mul_comm _ _))
-    have hC2' : C2 ≤ B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10)) := by
-      have hpos : 1 ≤ (Hbd + 10) * (C2 + C3 + S.L + 10) := Nat.mul_pos (by omega) (by omega)
-      calc C2 ≤ B0 := hB0_c2
-        _ = B0 * 1 := (Nat.mul_one _).symm
-        _ ≤ B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10)) := Nat.mul_le_mul_left B0 hpos
+    have hC2' : C2 ≤ B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10)) :=
+      le_trans hB0_c2 (le_trans (Nat.mul_one _).symm.le
+        (Nat.mul_le_mul_left B0 (Nat.mul_pos (by omega) (by omega))))
     calc C2 + (C2 * Hbd + C3 * 3 + (S.L + 2)) * B0
-        ≤ B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10)) + B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10)) :=
-          Nat.add_le_add hC2' hmul
-      _ = 2 * B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10)) := by ring
-      _ ≤ B0 * (Hbd + 10) * 100 * (C2 + C3 + S.L + 10) := h100
+        ≤ 2 * (B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10))) := by omega
+      _ ≤ 100 * (B0 * ((Hbd + 10) * (C2 + C3 + S.L + 10))) := Nat.mul_le_mul_right _ (by decide)
+      _ = B0 * (Hbd + 10) * 100 * (C2 + C3 + S.L + 10) := by ac_rfl
   dsimp only [EFProof.symbolSize, EFDeriv.symbolSize]
   calc fregeListFormSize π.extDefs + fregeListFormSize (efRun π.extDefs [] π.steps)
       ≤ C2 * M₂ + (C2 * Hbd + C3 * 3 + (S.L + 2)) * M₂ * (B0 * M₂) :=
@@ -2953,8 +2910,8 @@ theorem universalExpanderKCNF_poly_ef :
           (le_trans hsz_lines (Nat.mul_le_mul_right Bline hout_M2))
     _ ≤ C2 * (M₂ * M₂) + (C2 * Hbd + C3 * 3 + (S.L + 2)) * B0 * (M₂ * M₂) := by
         have hCM : C2 * M₂ ≤ C2 * (M₂ * M₂) := Nat.mul_le_mul_left C2 (Nat.le_mul_of_pos_right M₂ hM1)
-        exact Nat.add_le_add hCM (le_of_eq (by ring))
-    _ = (C2 + (C2 * Hbd + C3 * 3 + (S.L + 2)) * B0) * (M₂ * M₂) := by ring
+        exact Nat.add_le_add hCM (le_of_eq (by ac_rfl))
+    _ = (C2 + (C2 * Hbd + C3 * 3 + (S.L + 2)) * B0) * (M₂ * M₂) := (Nat.add_mul _ _ _).symm
     _ ≤ (B0 * (Hbd + 10) * 100 * (C2 + C3 + S.L + 10)) * (M₂ * M₂) :=
         Nat.mul_le_mul_right (M₂ * M₂) hcoef
     _ ≤ (B0 * (Hbd + 10) * 100 * (C2 + C3 + S.L + 10)) * (n + 2) ^ d :=
@@ -2982,9 +2939,8 @@ theorem universalExpanderKCNF_poly_extPC (R : Type) [CommRing R] [Nontrivial R] 
   have h2 : 2 ≤ (n + 2) ^ d0 := le_trans (by omega) h1_pow
   have hZ : πef.symbolSize + cnfSize (universalExpanderKCNF n) + (3 * n + 1) + 2 ≤
       A * (n + 2) ^ d0 := by
-    rw [show A * (n + 2) ^ d0 = C0 * (n + 2) ^ d0 + 245500 * (n + 2) ^ d0 +
-        4 * (n + 2) ^ d0 + (n + 2) ^ d0 by dsimp only [A]; ring]
-    omega
+    have hA : A = C0 + 245500 + 4 + 1 := rfl
+    rw [hA]; simp only [Nat.add_mul, Nat.one_mul]; omega
   have hZ1 : 1 ≤ πef.symbolSize + cnfSize (universalExpanderKCNF n) + (3 * n + 1) + 2 := by omega
   have hZk : (πef.symbolSize + cnfSize (universalExpanderKCNF n) + (3 * n + 1) + 2) ^ k ≤
       (πef.symbolSize + cnfSize (universalExpanderKCNF n) + (3 * n + 1) + 2) ^ K :=
@@ -3016,17 +2972,24 @@ private theorem not_pSimulates_of_exp_div_const {S T : CNFProofSystem} {N_fn : N
   have h1 : (n + 2) ^ K ≤ (n + 2) ^ P := Nat.pow_le_pow_right (by omega) (le_max_left _ _)
   have h2 : (n + 2) ^ ds ≤ (n + 2) ^ P := Nat.pow_le_pow_right (by omega) (le_max_right _ _)
   have hZ : T.size πT + cnfSize (f n) + N_fn n + 2 ≤ A * (n + 2) ^ P := by
-    have := hsf n
-    have : C * (n + 2) ^ P + Cs * (n + 2) ^ P ≤ A * (n + 2) ^ P := by
-      dsimp only [A]; ring_nf; omega
-    nlinarith
+    have hA : C * (n + 2) ^ P + Cs * (n + 2) ^ P ≤ A * (n + 2) ^ P := by
+      rw [← Nat.add_mul]
+      exact Nat.mul_le_mul_right _ (by dsimp only [A]; omega)
+    have hp1 : T.size πT ≤ C * (n + 2) ^ P := le_trans hπT (Nat.mul_le_mul_left C h1)
+    have hp2 : cnfSize (f n) + N_fn n + 2 ≤ Cs * (n + 2) ^ P := le_trans (hsf n) (Nat.mul_le_mul_left Cs h2)
+    omega
   have hS_ub : S.size πS ≤ c * A ^ k * (n + 2) ^ (k * P) := by
     calc S.size πS
         ≤ c * (T.size πT + cnfSize (f n) + N_fn n + 2) ^ k := hπS
       _ ≤ c * (A * (n + 2) ^ P) ^ k := Nat.mul_le_mul_left c (Nat.pow_le_pow_left hZ k)
-      _ = c * A ^ k * (n + 2) ^ (k * P) := by rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm P k]; ring
+      _ = c * A ^ k * (n + 2) ^ (k * P) := by
+          rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm P k, Nat.mul_assoc]
   have hn_le : n + 2 ≤ C_lb * (n0 + 1) * (m + 2) := by
-    have hmul_le : m + n0 + 2 ≤ (n0 + 1) * (m + 2) := by nlinarith
+    have hmul_le : m + n0 + 2 ≤ (n0 + 1) * (m + 2) := by
+      rw [Nat.add_mul, Nat.one_mul, Nat.mul_add, Nat.mul_two]
+      have hm1 : 0 < m := by omega
+      have : n0 ≤ n0 * m := Nat.le_mul_of_pos_right n0 hm1
+      omega
     have hclb : C_lb * (m + n0) + 2 ≤ C_lb * (m + n0 + 2) := by
       have h2le : 2 ≤ C_lb * 2 := by omega
       calc C_lb * (m + n0) + 2 ≤ C_lb * (m + n0) + C_lb * 2 := by omega
@@ -3041,7 +3004,8 @@ private theorem not_pSimulates_of_exp_div_const {S T : CNFProofSystem} {N_fn : N
         ≤ c * A ^ k * (n + 2) ^ (k * P) := hS_ub
       _ ≤ c * A ^ k * (C_lb * (n0 + 1) * (m + 2)) ^ (k * P) :=
           Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hn_le _)
-      _ = c * A ^ k * (C_lb * (n0 + 1)) ^ (k * P) * (m + 2) ^ (k * P) := by rw [Nat.mul_pow]; ring
+      _ = c * A ^ k * (C_lb * (n0 + 1)) ^ (k * P) * (m + 2) ^ (k * P) := by
+          rw [Nat.mul_pow]; ac_rfl
       _ < 2 ^ m := hm
   exact absurd (le_trans hpow hS_lb) (not_le_of_gt hcontr)
 
