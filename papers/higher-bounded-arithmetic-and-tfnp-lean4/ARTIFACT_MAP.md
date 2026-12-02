@@ -1,11 +1,11 @@
-# Artifact Correspondence Map — Higher Bounded Arithmetic, Approximate Counting, Syntactic TFNP, and Black-Box TFNP Separations in Lean 4
+# Artifact Correspondence Map for Higher Bounded Arithmetic, Uniform TC0 Arithmetic, Local Improvement, and TFNP–Monotone Duality in Lean 4
 
 > *Authored by an AI agent acting on joshlf's behalf.*
 
-- **Audited Public Snapshot:** `https://github.com/joshlf/pnp` commit `74f278c` (Lean `v4.34.0`)
-- **Audit Summary (`Lean.collectAxioms`, `Lean.isNoncomputable`):** `43` modules, `94,514` LoC, `18,022` prebuilt `.olean` declarations (`5,451` in the `14` Query-`TFNP`/pentagram modules; `5,305` under `--sync-elab`), `10,129` exported, `3,802` (`21.1%`) `#[]` zero-axiom, `14,443` choice-free (`80.1%`), `17,956/18,022` computable (`99.63%`), `66` `noncomputable` (`PNP.APC2HigherApproxCounting.amAcceptCoins` plus `65` classical/real/choice helpers across Pillar 7; `0` in Pillar 8), `0` `sorry`, `0` custom axioms, `290,837,728` B `.olean`, `23/43` modules setting `maxHeartbeats` (`14/24` in Pillars 1–6, `9/14` setting `1,600,000` in Pillar 7, `0/5` in Pillar 8).
+- **Audited Public Snapshot:** `https://github.com/joshlf/pnp` commit `a2683157aaaa452333648a63bcadb8569b8b851f` (Lean `v4.34.0`)
+- **Audit Summary (`Lean.collectAxioms`, `Lean.isNoncomputable`):** `65` modules across `13` pillars, `141,371` logical LoC (`141,370` `wc -l`, because `RelativizedAPC1VsAPC2Separation.lean` omits a trailing newline), `28,880` prebuilt `.olean` declarations, `16,677` non-private, `6,228` (`21.6%`) `#[]` zero-axiom, `23,109` (`80.0%`) choice-free, `28,792/28,880` (`99.70%`) computable, `88` `noncomputable` (`1` in Pillar 4, `65` in Pillar 7, `8` in Pillar 11, `14` in Pillar 13; `0` in Pillars 1–3, 5–6, 8–10, and 12), `0` `sorryAx`, `0` custom axioms, `494,451,080` bytes (`471.5` MiB) `.olean`, `37/65` modules setting `maxHeartbeats` (cap `1,600,000`), `4/65` direct Mathlib imports (`0/22` in Pillars 9–13).
 
-## 1. Colored `PLS` (`CPLS`) and $T^2_2$ Witnessing (`6` Modules — `17,550` LoC, `2,095` Decls, `100.0%` Comp)
+## 1. Colored `PLS` (`CPLS`) and $T^2_2$ Witnessing (`6` Modules, `17,550` LoC, `2,095` Decls, `100.0%` Comp)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms |
 | :--- | :--- | :--- | :--- |
@@ -18,16 +18,16 @@
 | Sequential `CPLS` bounded & sharp quantifier rules | `scplsAllBL`, `scplsAllSharpL`, `scplsAllBR`, `scplsAllSharpR`, `scplsExBL`, `scplsExSharpR` | [`SeqCPLSQuantifiers.lean`](../../PNP/SeqCPLSQuantifiers.lean#L199) (`#L199`–`#L2761`) | — |
 | $T^2_2$ $\forall\Sigma^b_1$-witnessing & Buss `S²₂` vs. `T²₂` boundary | `t22_sigma1b_witnessed_by_cpls`, `t22_sigma0b_manyOneReduces_to_cpls`, `t22_iff_pv1_plus_cpls_sigma1b`, `s22_vs_t22_buss_boundary` | [`T22WitnessingCPLS.lean`](../../PNP/T22WitnessingCPLS.lean#L2113) (`#L2113`, `#L2190`, `#L2338`, `#L2748`) | `#[propext, Classical.choice, Quot.sound]` |
 
-## 2. Relativized Lower Bounds & Five-Level Hierarchy (`3` Modules — `8,648` LoC, `1,962` Decls, `100.0%` Comp)
+## 2. Relativized Lower Bounds & Five-Level Hierarchy (`3` Modules, `8,648` LoC, `1,962` Decls, `100.0%` Comp)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms |
 | :--- | :--- | :--- | :--- |
-| Relativized $T^1_2(\alpha) \to \PLS^\alpha$ witnessing | `RelPV1PLSInstance`, `relPlsSeqCompose`, `relPlsIndCompose`, `t12Alpha_sequent_witnessing_relPLS` | [`RelativizedT12PLSWitnessing.lean`](../../PNP/RelativizedT12PLSWitnessing.lean) | `#[propext, Classical.choice, Quot.sound]` |
+| Relativized $T^1_2(\alpha) \to \mathsf{PLS}^\alpha$ witnessing | `RelPV1PLSInstance`, `relPlsSeqCompose`, `relPlsIndCompose`, `t12Alpha_sequent_witnessing_relPLS` | [`RelativizedT12PLSWitnessing.lean`](../../PNP/RelativizedT12PLSWitnessing.lean) | `#[propext, Classical.choice, Quot.sound]` |
 | Relativized $S^2_2(\alpha)$ / $T^2_2(\alpha)$ calculi & provability | `RelS22AlphaProof`, `RelT22AlphaProof`, `t22_proves_relativized_cpls`, `s22_proves_relativized_logCpls` | [`RelativizedS22AndT22Calculi.lean`](../../PNP/RelativizedS22AndT22Calculi.lean#L459) (`#L459`, `#L463`, `#L2824`, `#L2838`) | `#[propext, Classical.choice, Quot.sound]` |
 | Black-box query lower bounds & $T^1_2(\alpha) \subsetneq T^2_2(\alpha)$ | `pls_cannot_reduce_cpls_blackbox`, `t12_cannot_prove_relativized_cpls`, `fp_cannot_reduce_pls_blackbox` | [`RelativizedT12VsT22Separation.lean`](../../PNP/RelativizedT12VsT22Separation.lean#L2030) (`#L2030`, `#L2158`, `#L2472`) | `#[propext, Classical.choice, Quot.sound]` |
 | Relativized chains & conditional collapse | `relativized_tfnp_fp_pls_cpls_strict_chain`, `t12Alpha_strictly_below_t22Alpha`, `t12_eq_t22_sigma1b_implies_cpls_in_pls`, `five_level_relativized_ba_strict_chain` | [`RelativizedT12VsT22Separation.lean`](../../PNP/RelativizedT12VsT22Separation.lean#L2668) (`#L2668`, `#L2689`, `#L2701`, `#L2721`) | `#[propext, Classical.choice, Quot.sound]` |
 
-## 3. Weak-Pigeonhole `TFNP` Lattice & `APC₁` Witnessing (`3` Modules — `6,095` LoC, `1,348` Decls, `100.0%` Comp)
+## 3. Weak-Pigeonhole `TFNP` Lattice & `APC₁` Witnessing (`3` Modules, `6,095` LoC, `1,348` Decls, `100.0%` Comp)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms |
 | :--- | :--- | :--- | :--- |
@@ -36,7 +36,7 @@
 | `APC₁` adaptive `dWPHP` witnessing | `DWPHPQueryTree`, `APC1WitnessProof`, `apc1_sigma1b_witnessed_by_dwphp` | [`APC1WitnessingCore.lean`](../../PNP/APC1WitnessingCore.lean#L255) (`#L255`, `#L583`, `#L1961`) | `#[propext, Classical.choice, Quot.sound]` |
 | $T^1_2 + \mathrm{WPHP} \equiv \mathrm{PPLS}$ & query LB | `t12_plus_wphp_iff_ppls`, `DetQueryTree`, `dwphp_deterministic_query_lower_bound`, `apc1_witnessing_and_ppls_synthesis` | [`APC1WitnessingAndPPLS.lean`](../../PNP/APC1WitnessingAndPPLS.lean#L2037) (`#L2037`, `#L2089`, `#L2146`, `#L2172`) | `#[propext, Classical.choice, Quot.sound]` |
 
-## 4. `APC₂`, Stockmeyer `#NP`, & `APC₁(α) ⊊ APC₂(α)` (`5` Modules — `8,378` LoC, `2,349` Decls, `1` NC Def)
+## 4. `APC₂`, Stockmeyer `#NP`, & `APC₁(α) ⊊ APC₂(α)` (`5` Modules, `8,379` LoC, `2,349` Decls, `1` NC Def)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
 | :--- | :--- | :--- | :--- |
@@ -47,15 +47,15 @@
 | Birthday-paradox separation `APC₁(α) ⊊ APC₂(α)` | `relAPC1_unprovable_wphp`, `apc1Alpha_strictly_below_apc2Alpha` | [`RelativizedAPC1VsAPC2Separation.lean`](../../PNP/RelativizedAPC1VsAPC2Separation.lean#L614) (`#L614`, `#L702`) | `#[propext, Classical.choice, Quot.sound]` |
 | Stockmeyer `#NP` isolation & unified atlas | `stockmeyerIsolate`, `stockmeyer_approx_sharp_np`, `stockmeyer_amplified_sharp_np`, `stockmeyer_in_fp_sigma2`, `apc1_subseteq_apc2_and_s32_witnessing`, `relativized_apc1_strictly_below_apc2`, `jerabek_apc1_apc2_tfnp_counting_atlas` | [`StockmeyerApproxSharpNPAndAtlas.lean`](../../PNP/StockmeyerApproxSharpNPAndAtlas.lean#L87) (`#L87`, `#L229`, `#L418`, `#L728`, `#L772`, `#L807`, `#L854`) | `#[propext, Classical.choice, Quot.sound]` |
 
-## 5. Constructive Lower Bounds & `APC₁` PRF Phase Transition (`2` Modules — `2,871` LoC, `271` Decls, `100.0%` Comp)
+## 5. Constructive Lower Bounds & `APC₁` PRF Phase Transition (`2` Modules, `2,871` LoC, `271` Decls, `100.0%` Comp)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms |
 | :--- | :--- | :--- | :--- |
-| `PV₁`, `PV₁ + tt`, and succinct `APC₁` lower bounds | `pv1_proves_depth2_parity_lb`, `pv1_tt_proves_ac0_parity_lb`, `pv1_tt_proves_monotone_clique_lb`, `apc1_succinct_proves_ac0_parity_lb`, `apc1_succinct_proves_monotone_lb`, `muller_pich_provable_lb_core_synthesis` | [`MullerPichProvableLBCore.lean`](../../PNP/MullerPichProvableLBCore.lean#L677) (`#L677`, `#L1061`, `#L1707`, `#L2143`, `#L2195`, `#L2245`) | `apc1_succinct_proves_ac0_parity_lb`: `#[propext, Quot.sound]` (choice-free); others: `#[propext, Classical.choice, Quot.sound]` |
-| Refuter extraction & unconditional PRF separation | `apc1_extracts_ac0_parity_refuter`, `apc1_extracts_monotone_clique_refuter`, `no_ac0_prf_unconditional`, `no_monotone_prf_unconditional` | [`MullerPichBoundedArithPhaseTransition.lean`](../../PNP/MullerPichBoundedArithPhaseTransition.lean#L76) (`#L76`, `#L112`, `#L149`, `#L358`) | `no_ac0_prf_unconditional`: `#[propext, Quot.sound]` (choice-free); others: `#[propext, Classical.choice, Quot.sound]` |
+| `PV₁`, `PV₁ + tt`, and succinct `APC₁` lower bounds | `pv1_proves_depth2_parity_lb`, `pv1_tt_proves_ac0_parity_lb`, `pv1_tt_proves_monotone_clique_lb`, `apc1_succinct_proves_ac0_parity_lb`, `apc1_succinct_proves_monotone_lb`, `muller_pich_provable_lb_core_synthesis` | [`MullerPichProvableLBCore.lean`](../../PNP/MullerPichProvableLBCore.lean#L677) (`#L677`, `#L1061`, `#L1707`, `#L2143`, `#L2195`, `#L2245`) | `apc1_succinct_proves_ac0_parity_lb`: `#[propext, Quot.sound]`; others: `#[propext, Classical.choice, Quot.sound]` |
+| Refuter extraction & unconditional PRF separation | `apc1_extracts_ac0_parity_refuter`, `apc1_extracts_monotone_clique_refuter`, `no_ac0_prf_unconditional`, `no_monotone_prf_unconditional` | [`MullerPichBoundedArithPhaseTransition.lean`](../../PNP/MullerPichBoundedArithPhaseTransition.lean#L76) (`#L76`, `#L112`, `#L149`, `#L358`) | `no_ac0_prf_unconditional`: `#[propext, Quot.sound]`; others: `#[propext, Classical.choice, Quot.sound]` |
 | Bounded-arithmetic & `tt` phase transitions | `muller_pich_bounded_arithmetic_phase_transition`, `muller_pich_tt_proof_complexity_phase_transition`, `muller_pich_grand_synthesis` | [`MullerPichBoundedArithPhaseTransition.lean`](../../PNP/MullerPichBoundedArithPhaseTransition.lean#L433) (`#L433`, `#L513`, `#L564`) | `#[propext, Classical.choice, Quot.sound]` |
 
-## 6. Propositional Ramsey Proof Complexity & `RAMSEY ⊈ PLS` (`5` Modules — `8,339` LoC, `1,551` Decls, `100.0%` Comp)
+## 6. Propositional Ramsey Proof Complexity & `RAMSEY ⊈ PLS` (`5` Modules, `8,339` LoC, `1,551` Decls, `100.0%` Comp)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms |
 | :--- | :--- | :--- | :--- |
@@ -65,7 +65,7 @@
 | Succinct `RAMSEY`, syntactic `PV₁` pullback, `BA` landscape | `SuccinctRamseyInstance`, `succinctRamsey_total`, `pv1WPHPPullbackRamsey`, `pv1_ramsey_extracts_wphp_collision`, `ramsey_bounded_arith_landscape` | [`RamseyBoundedArithAndTFNP.lean`](../../PNP/RamseyBoundedArithAndTFNP.lean#L101) (`#L101`, `#L380`, `#L559`, `#L578`, `#L777`) | `pv1_ramsey_extracts_wphp_collision`: `#[propext, Quot.sound]`; others: `#[propext, Classical.choice, Quot.sound]` |
 | Unconditional black-box `RAMSEY ⊈ PLS` & master atlas | `queryRamsey_decision_tree_exp_lb`, `queryRamsey_not_reducible_to_pls`, `ramsey_proof_complexity_and_tfnp_atlas` | [`RamseyBoundedArithAndTFNP.lean`](../../PNP/RamseyBoundedArithAndTFNP.lean#L1134) (`#L1134`, `#L1297`), [`RamseyProofComplexityAtlas.lean`](../../PNP/RamseyProofComplexityAtlas.lean#L319) (`#L319`) | `#[propext, Classical.choice, Quot.sound]` |
 
-## 7. Query-`TFNP` ↔ Proof-Complexity Dictionary & Black-Box Pentagram Separations (`14` Modules — `32,893` LoC, `5,451` Prebuilt `.olean` [`5,305` `--sync-elab`] Decls, `65` NC)
+## 7. Query-`TFNP` ↔ Proof-Complexity Dictionary & Black-Box Pentagram (`14` Modules, `32,893` LoC, `5,451` Decls, `65` NC)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
 | :--- | :--- | :--- | :--- |
@@ -78,7 +78,7 @@
 | Complete black-box dictionary & `TFNP` pentagram synthesis | `bceip_query_tfnp_dictionary`, `ppad_strict_subset_ppads`, `ppads_strict_subset_ppp`, `ppad_strict_subset_ppa`, `lonely_not_in_ppp`, `pigeon_not_in_ppap`, `ppap_incomparable_of_ne_prime`, `ppa_incomparable_ppap_odd_prime`, `sod_not_in_ppp`, `tfnp_blackbox_pentagram_separations` | [`BCEIPBlackBoxTFNPSeparations.lean`](../../PNP/BCEIPBlackBoxTFNPSeparations.lean#L175) (`#L175`, `#L257`–`#L775`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
 | Unified white-box + black-box `TFNP` & BA grand atlas | `phpCNF_solvesDT_degree_lower_bound`, `tfnp_pentagram_degree_separation_summary`, `tfnp_whitebox_and_relativized_ba_landscape`, `tfnp_pentagram_and_proof_complexity_grand_atlas` | [`TFNPProofComplexityGrandAtlas.lean`](../../PNP/TFNPProofComplexityGrandAtlas.lean#L83) (`#L83`, `#L93`, `#L149`, `#L233`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
 
-## 8. Second-Order `AC⁰`-Reducible `TFNP` & Forward `V¹` Local-Search Witnessing (`5` Modules — `9,740` LoC, `2,995` Decls, `100.0%` Comp, `0/5` `maxHeartbeats`)
+## 8. Second-Order `AC⁰`-Reducible `TFNP` & Forward `V¹` Local-Search Witnessing (`5` Modules, `9,740` LoC, `2,995` Decls, `100.0%` Comp)
 
 | Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
 | :--- | :--- | :--- | :--- |
@@ -89,7 +89,56 @@
 | `V⁰+LOCAL-SEARCH`/`V⁰+SoD` `FP` witnessing, `V⁰ ⊊ V¹` parity, & search tower | `v0LocalSearch_to_v1_closed`, `v0LocalSearch_sigmaB1_witnessing_in_bm_fp`, `v0Sod_sigmaB1_witnessing_in_bm_fp`, `localSearchAC0_solvable_in_bm_fp`, `localSearchAC0_exactLen_solvable_in_bm_fp`, `v0_strictly_below_v1_on_parity`, `knt_second_order_search_tower` | [`KNTConservationAndVTC0Search.lean`](../../PNP/KNTConservationAndVTC0Search.lean#L45) (`#L45`, `#L70`, `#L79`, `#L90`, `#L99`, `#L122`, `#L133`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
 | Unified first- and second-order `TFNP` witnessing atlas | `second_order_tfnp_witnessing_atlas` | [`SecondOrderTFNPWitnessingAtlas.lean`](../../PNP/SecondOrderTFNPWitnessingAtlas.lean#L38) (`#L38`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
 
-### Open Scope Boundaries for Pillar 8 (`KNT`)
+## 9. Uniform `TC⁰` Division, Iterated Multiplication, & `VTC⁰` Bootstrapping (`5` Modules, `14,037` LoC, `3,364` Decls, `100.0%` Comp)
 
-- **Open converse KNT witnessing and conservation:** The converse inclusion `∀Σ^B_1(V¹) ⊆ ∀Σ^B_1(V⁰ + LOCAL-SEARCH)` (witnessing arbitrary `V¹` proofs by `AC⁰` many-one reductions to `LOCAL-SEARCH` via the Binary-Machine tableau construction) and the resulting `V¹` `∀Σ^B_1`-conservation over `V⁰ + LOCAL-SEARCH` are **not** formalized.
-- **Open `VTC⁰`/`VNC¹` search characterizations & `EoL` vs. `LOCAL-SEARCH` separation:** Beyond re-exporting existing `TC⁰`/`NC¹` witnessing for `VTC⁰`/`VNC¹`, search-problem characterizations for `VTC⁰`/`VNC¹` and oracle separations between `V⁰ + EoL` and `V⁰ + LOCAL-SEARCH` are **not** formalized.
+| Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
+| :--- | :--- | :--- | :--- |
+| Small-prime CRT & discrete-log `TC⁰` iterated modular product | `iterModProd_eq_powMod_dlogSum`, `crtReconNat_spec`, `crtReconNat_unique`, `iterModMulPrimeTC0_spec` | [`SmallPrimeCRTAndLogTableCore.lean`](../../PNP/SmallPrimeCRTAndLogTableCore.lean#L394) (`#L394`, `#L529`, `#L569`, `#L3246`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Beame–Cook–Hoover CRT reconstruction & truncated power-series `TC⁰` division | `crtReconTC0_spec`, `bchRecipSum_telescoping`, `divModTC0_spec` | [`BeameCookHooverTC0Division.lean`](../../PNP/BeameCookHooverTC0Division.lean#L379) (`#L379`, `#L2119`, `#L3035`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Barrington–Immerman–Straubing `FOM = Uniform-TC⁰` & HAB two-level CRT | `fom_eq_uniform_tc0`, `habTwoLevelCRT_spec`, `smallCRTWord_in_fom`, `fom_computes_small_crt_and_div` | [`HesseAllenderBarringtonUniformIMUL.lean`](../../PNP/HesseAllenderBarringtonUniformIMUL.lean#L2026) (`#L2026`, `#L2360`, `#L2919`, `#L3050`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Uniform `TC⁰` `IMUL`/`POW`/`DIV`, `AC⁰`/`AC⁰[p]` exclusions, & `TC⁰`-completeness | `uniformTC0_computes_imul_pow_div`, `imul_not_in_ac0`, `div_not_in_ac0`, `imul_not_in_ac0ModP`, `div_not_in_ac0ModP`, `mod_not_in_ac0ModP`, `div_and_majority_complete_for_tc0_arith` | [`UniformTC0ArithmeticLowerBounds.lean`](../../PNP/UniformTC0ArithmeticLowerBounds.lean#L476) (`#L476`, `#L1349`–`#L1381`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Jeřábek `VTC⁰` binary arithmetic, `IMUL`/`DIV` uniqueness, `TC⁰`-Frege translation, & grand atlas | `vtc0_proves_binSum_algebra`, `vtc0_proves_mul_uniqueness`, `vtc0_proves_iter_prod_recurrence`, `vtc0_proves_exact_div_uniqueness`, `vtc0_imul_translates_to_tc0Frege`, `tc0_division_and_vtc0_imul_grand_atlas` | [`VTC0IteratedMultAndDivisionAtlas.lean`](../../PNP/VTC0IteratedMultAndDivisionAtlas.lean#L2129) (`#L2129`, `#L2146`, `#L2178`, `#L2332`, `#L2420`, `#L2528`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+
+## 10. Cook–Thapen Bounded Replacement in Weak Arithmetic (`4` Modules, `7,918` LoC, `2,198` Decls, `100.0%` Comp)
+
+| Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
+| :--- | :--- | :--- | :--- |
+| First- and second-order `BB` schemas, soundness, prenex normal form, & embeddings into `S¹₂` / `V¹` | `relPV1BBProof_to_s12Alpha`, `relPV1BBProof_sound`, `counting_replacement_boundary_summary`, `v1_proves_bbSigmaB0`, `v1_proves_bbSigmaB1`, `v0BBProof_to_v1`, `sharpClosedSigma1b_prenex_normal_form`, `so_prenex_normal_form_iff_bb` | [`BoundedReplacementSchemaCore.lean`](../../PNP/BoundedReplacementSchemaCore.lean#L1411) (`#L1411`, `#L1444`, `#L1552`, `#L2571`, `#L3161`, `#L3245`, `#L3408`, `#L3460`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| KPT student–teacher witnessing & unconditional `V⁰ ⊊ V⁰ + BB(Σ^B_0) ⊆ V⁰ + BB(Σ^B_1) ⊆ V¹` | `pv1_kpt_witnessing_refinement`, `v0_kpt_ac0_student_refinement`, `bb_kpt_iff_parallelKPT`, `v0_unprovable_bbSigmaB0_parity`, `v0_strictly_below_v0BB0_to_v1` | [`CookThapenKPTWitnessingCore.lean`](../../PNP/CookThapenKPTWitnessingCore.lean#L84) (`#L84`, `#L144`, `#L295`, `#L1555`, `#L1980`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Relativized `PV₁(α) ⊊ PV₁(α) + BB(Σ^b_0(α))` & conditional `OneWayBijection`/`RSR` `PV₁` barriers | `bbNeedlePrenex_unprovable_in_pv1Alpha`, `pv1Alpha_strictly_below_bb0_to_s12Alpha`, `bb_kpt_student_inverts_bijection_zpp_and_fppoly`, `pv1_bb_student_refuted_of_oneWayBijection`, `rsa_bb_kpt_yields_worst_case_fppoly`, `dlog_bb_kpt_yields_worst_case_fppoly`, `hardFactoring_bb_kpt_factors_modulus`, `pv1_cryptographic_replacement_barrier_summary` | [`CookThapenPVReplacementBarrier.lean`](../../PNP/CookThapenPVReplacementBarrier.lean#L685) (`#L685`, `#L697`, `#L1232`, `#L1382`, `#L1967`, `#L2157`, `#L2188`, `#L2212`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Replacement in weak arithmetic master atlas | `first_order_replacement_lattice`, `second_order_replacement_lattice`, `cook_thapen_kpt_and_cryptographic_barrier`, `replacement_in_weak_arithmetic_atlas` | [`ReplacementInWeakArithmeticAtlas.lean`](../../PNP/ReplacementInWeakArithmeticAtlas.lean#L65) (`#L65`, `#L102`, `#L142`, `#L168`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+
+## 11. Impagliazzo–Segerlind Counting Axioms vs. Counting Gates (`4` Modules, `6,812` LoC, `1,626` Decls, `8` NC)
+
+| Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
+| :--- | :--- | :--- | :--- |
+| `AC⁰_d-Frege + Count_p` soundness, strict dominance over `AC⁰-Frege`, simulation by `AC⁰[p]-Frege`, & `V⁰ ⊊ V⁰ + Count_p ⊊ V⁰(p)` | `ac0CountFrege_sound`, `ac0ModPFrege_p_simulates_ac0CountFrege`, `ac0CountFrege_strictly_p_dominates_ac0Frege`, `v0PlusCountProof_sound`, `v0_strictly_below_v0PlusCount`, `v0PlusCount_sigma11_witnessing_in_ac0`, `v0PlusCount_cannot_prove_modP_comprehension`, `v0_strictly_below_v0PlusCount_strictly_below_v0ModP` | [`AC0FregeWithCountingAxiomsCore.lean`](../../PNP/AC0FregeWithCountingAxiomsCore.lean#L293) (`#L293`, `#L2361`, `#L2742`, `#L2838`, `#L2876`, `#L2887`, `#L2908`, `#L3054`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| `is01TreeRefutationSystem` → algebraic `NS` compilation, `AC0CountKEval`-conditional syntactic compilation, & `PHP`/`pyramidCNF` height LBs | `is01TreeRefutation_compiles_to_algNS`, `ac0CountFrege_with_keval_compiles_to_algNS`, `algNS_to_nsProof_direct_degree_le`, `is01TreeRefutation_php_linear_height_lb`, `pyramid_ns_linear_deg_lb`, `is01TreeRefutation_pyramid_linear_height_lb` | [`IS01NullstellensatzOverAC0Trees.lean`](../../PNP/IS01NullstellensatzOverAC0Trees.lean#L770) (`#L770`, `#L1007`, `#L1131`, `#L1196`, `#L1908`, `#L1981`) | `8` `noncomputable` polynomial/design helpers (`bTreeToPoly`, `pathPoly`, `queryPoly`, `pyrMonoSupp`, `pyrDesignWeight`, `pyrDesignEval`, `algNS_to_nsProof_direct`, `countCNF_is01TreeRefutation_const_height`) |
+| `pyramidCNF` polynomial upper bounds vs. `is01TreeRefutationSystem` exponential LB & cross-prime separation | `pyramidCNF_dagRes_linear_refutation`, `pyramidCNF_ac0ModPFrege_poly_refutation`, `pyramidCNF_ac0Frege_poly_refutation`, `is01TreeRefutation_pyramid_exp_size_lb`, `is01TreeRefutation_cannot_p_simulate_same_prime_dynamic`, `is01TreeRefutation_cannot_p_simulate_cross_prime_ns`, `is01_counting_axioms_strictly_weaker_than_gates` | [`IS01CountingAxiomsVsGatesSep.lean`](../../PNP/IS01CountingAxiomsVsGatesSep.lean#L258) (`#L258`, `#L322`, `#L342`, `#L384`, `#L396`, `#L1043`, `#L1131`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Counting axioms vs. gates grand atlas | `pillar1_syntactic_ac0_count_chain`, `pillar2_bounded_arith_axioms_vs_gates`, `pillar3_is01_tree_compilation_and_obstructions`, `counting_axioms_vs_gates_grand_atlas` | [`CountingAxiomsVsGatesAtlas.lean`](../../PNP/CountingAxiomsVsGatesAtlas.lean#L86) (`#L86`, `#L110`, `#L143`, `#L184`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+
+## 12. Beckmann–Buss Local Improvement Principles & `V^k` Witnessing (`5` Modules, `11,963` LoC, `2,826` Decls, `100.0%` Comp)
+
+| Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
+| :--- | :--- | :--- | :--- |
+| `LMIN`, `LLI`, `LI`, `PLI`, `LI_k`, `GI_k` definitions, totality, & equivalences (`LI_k ≡_m GI_k`, `LI_1 ≡_m LLI`) | `PV1LMinInstance.compiles_to_bm`, `PV1LLIInstance.compiles_to_bm`, `PV1LIInstance.compiles_to_bm`, `PV1PLIInstance.toSearchProblem_isSolution_iff`, `liK_equiv_giK`, `li1_equiv_lli` | [`BeckmannBussLocalImprovementCore.lean`](../../PNP/BeckmannBussLocalImprovementCore.lean#L566) (`#L566`, `#L737`, `#L952`, `#L1126`, `#L2331`, `#L2347`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| First-order provability `T¹₂ ⊢ LMIN/LLI`, `T²₂ ⊢ LI`, `S³₂ ⊢ LI`, & sound extensions `PV₁ + {LMIN, LLI, LI}` | `t12_proves_lmin`, `s22_proves_lmin`, `t12_proves_lli`, `t22_proves_li`, `s32_proves_li`, `pv1PlusLMin_to_t12`, `pv1PlusLLI_to_t12`, `pv1PlusLI_to_t22`, `pv1PlusLI_sound` | [`BeckmannBussV2LIProvability.lean`](../../PNP/BeckmannBussV2LIProvability.lean#L384) (`#L384`, `#L556`, `#L638`, `#L981`, `#L1325`, `#L2984`, `#L3011`, `#L3038`, `#L3070`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Second-order `LIKAC0Instance` & `V⁰ + LI_k ⊆ V^k` | `LIKAC0Instance`, `LIKAC0Instance.totalitySO_isSigmaB1`, `vk_proves_liK_exact`, `V0PlusLIKProof`, `v0PlusLIK_subseteq_vk`, `v0PlusLIK_sound` | [`BeckmannBussSecondOrderLIK.lean`](../../PNP/BeckmannBussSecondOrderLIK.lean#L65) (`#L65`, `#L204`, `#L1276`, `#L2224`, `#L2247`, `#L2266`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Bidirectional `T¹₂ ↔ PV₁ + LLI`, `T²₂ ↔ PV₁ + LI`, `LI ≡_m CPLS`, `PV₁ + LI_k ⊆ T^k_2`, `V^k` multi-cut witnessing, & oracle hierarchy | `tk2_proves_liK`, `sk12_proves_liK`, `pv1PlusLIK_to_tk2`, `t12_iff_pv1_plus_lli_sigma1b`, `li_equiv_cpls`, `gi2_equiv_cpls`, `t22_iff_pv1_plus_li_sigma1b`, `vk_multicut_sigmaB_witnessing`, `li1_strictly_below_li2_oracle`, `liK_strictly_below_succ_oracle`, `liK_strictly_below_pspace_oracle` | [`BeckmannBussImprovedWitnessing.lean`](../../PNP/BeckmannBussImprovedWitnessing.lean#L1340) (`#L1340`, `#L1442`, `#L1494`, `#L1609`, `#L1898`, `#L1908`, `#L1925`, `#L2938`, `#L2957`, `#L2988`, `#L3027`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| Local improvement bounded-arithmetic grand atlas | `pillar1_local_improvement_totality_and_reductions_atlas`, `pillar2_bounded_arith_provability_and_upward_chain_atlas`, `pillar3_improved_witnessing_and_cpls_bridge_atlas`, `pillar4_blackbox_hierarchy_and_cross_atlas_bridges`, `local_improvement_bounded_arith_grand_atlas` | [`LocalImprovementBoundedArithAtlas.lean`](../../PNP/LocalImprovementBoundedArithAtlas.lean#L93) (`#L93`, `#L154`, `#L201`, `#L231`, `#L252`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+
+## 13. GKRS Query-`TFNP`, Proof-Complexity, & Monotone Circuit Duality (`4` Modules, `6,126` LoC, `844` Decls, `14` NC)
+
+| Paper Claim | Lean 4 Declaration | Module & Line | Axioms / Comp |
+| :--- | :--- | :--- | :--- |
+| Two-way `FP^{dt} ↔ TreeRes`, `PLS^{dt} ↔ DAGRes`, & `PPA_p^{dt} ↔ NS_{𝔽_p}` | `gkrs_tfnp_dt_containment_diagram`, `fp_dt_iff_treeRes_depth`, `pls_dt_iff_dagRes`, `ppa_p_dt_iff_ns_degree`, `ppa_dt_iff_ns_f2_degree`, `gkrs_query_tfnp_proof_duality_summary` | [`QueryTFNPAndProofDualityCore.lean`](../../PNP/QueryTFNPAndProofDualityCore.lean#L149) (`#L149`, `#L173`, `#L699`, `#L2000`, `#L2015`, `#L2066`) | `9` `noncomputable` `NS_{𝔽_p} → ModPCount` helpers (`nsExpandedTerms` .. `ns_to_modPCount_reduction`) |
+| Canonical `gkrsGenFn`, `KW` ↔ `DetComm`, compilers (`TreeRes → MonoFormula`, `DAGRes`/`PLS^{dt} → MonotoneCircuit`, `CP → MonotoneRealCircuit`), & lifting | `gkrsGenFn_monotone_and_separates`, `treeRes_to_lifted_monoFormula`, `dagRes_to_lifted_monotoneCircuit`, `pls_to_lifted_monotoneCircuit`, `cp_to_lifted_monotoneRealCircuit`, `gkrs_proof_to_monotone_model`, `gkrs_gpw_formula_depth_lb`, `gkrs_lifting_to_monotone_lb` | [`GKRSMonotoneCircuitFromTFNP.lean`](../../PNP/GKRSMonotoneCircuitFromTFNP.lean#L148) (`#L148`, `#L638`, `#L1436`, `#L1517`, `#L1836`, `#L1863`, `#L1899`, `#L1993`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+| `NS_{𝔽_p} → MonotoneSpanProgram (ZMod p)` compiler, black-box separations, & exponential `mSP_{𝔽₂}` vs. `mP` separation | `gkrs_blackbox_tfnp_separations`, `gridTseitin_ns_f2_degree_le_8`, `mspEvalBool_monotone`, `ns_to_monotoneSpanProgram_spec`, `liftedTseitin_msp_poly_vs_monotoneCircuit_exp`, `gkrs_monotone_landscape_corollaries` | [`GKRSTFNPBlackBoxAndMonotoneSeps.lean`](../../PNP/GKRSTFNPBlackBoxAndMonotoneSeps.lean#L190) (`#L190`, `#L558`, `#L650`, `#L991`, `#L1407`, `#L1495`) | `5` `noncomputable` `NS → MSP` helpers (`ns_to_monotoneSpanProgram`, `nsMSPRowList`, `mspEvalBool`, `nsMSPColList`, `restrictNSRowToClause`) |
+| GKRS monotone `TFNP` duality grand atlas & four-row table | `gkrs_query_tfnp_duality_package`, `gkrs_monotone_compiler_and_lifting_package`, `gkrs_blackbox_and_monotone_seps_package`, `gkrs_monotone_tfnp_duality_grand_atlas`, `gkrs_monotone_tfnp_four_row_summary` | [`MonotoneTFNPDualityAtlas.lean`](../../PNP/MonotoneTFNPDualityAtlas.lean#L162) (`#L162`, `#L233`, `#L322`, `#L365`, `#L378`) | `[propext, Classical.choice, Quot.sound]`, `100.0%` comp |
+
+## Open Scope Boundaries
+
+- **Pillar 8 (`KNT`):** The converse inclusion `∀Σ^B_1(V¹) ⊆ ∀Σ^B_1(V⁰ + LOCAL-SEARCH)` via the Binary-Machine tableau construction, search-problem characterizations for `VTC⁰`/`VNC¹`, and oracle separations between `V⁰ + EoL` and `V⁰ + LOCAL-SEARCH` remain open.
+- **Pillar 10 (Cook–Thapen `BB`):** While `V⁰ ⊊ V⁰ + BB(Σ^B_0)` and relativized `PV₁(α) ⊊ PV₁(α) + BB(Σ^b_0(α))` are unconditional, the unrelativized `PV₁ ⊬ BB(Σ^b_0)` barrier is explicitly conditional on `OneWayBijection` / `RandomSelfReducibleBijection` (RSA, DLOG, or factoring hardness).
+- **Pillar 11 (`IS01`):** Unrestricted syntactic `AC0CountFregeRefutation` satisfies `AC⁰_d-Frege ⊊_p AC⁰_d-Frege + Count_p ≤_p AC⁰[p]-Frege` unconditionally, and its compilation to algebraic Nullstellensatz takes `AC0CountKEval` as an explicit hypothesis; the unconditional `¬ PSimulates` separation holds on `is01TreeRefutationSystem p` (where `DAGRes` and `PC (ZMod p)` already beat it on `pyramidCNF`), whereas the two-sorted chain `V⁰ ⊊ V⁰ + Count_p ⊊ V⁰(p) ⊊ VTC⁰` is unconditional.
+- **Pillar 12 (Beckmann–Buss `LI`):** Direct `V⁰`-backed `AC⁰` local-improvement compilation covers single-induction `BBV1IndSpec`/`BBV2IndSpec`; multi-cut `V² → LI_AC0` and first-order `k ≥ 3` bidirectional `T^k_2 ↔ PV₁ + LI_k` remain open (arbitrary multi-cut `V^k` derivations are witnessed unconditionally in `FP^{Σ^p_{k-1}}`).
