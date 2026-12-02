@@ -877,6 +877,7 @@ PNP.MaltsevLinearCSPLowerBounds
 PNP.MaltsevLinearCSPSeparations
 PNP.MaltsevLinearCSPSeparationsCore
 PNP.MatrixProofComplexityAtlas
+PNP.MatrixRankBarrierAtlas
 PNP.MemoizedDPLLAndCachingAtlas
 PNP.MerlinArthurProofSystemsAndCollapse
 PNP.MinskyPartrec
@@ -1216,6 +1217,9 @@ PNP.RazborovCircuitLowerBoundFormulaCore
 PNP.RazborovCompletePMResLB
 PNP.RazborovHardnessCompressionCore
 PNP.RazborovKernelGeneratorAtlas
+PNP.RazborovLinearBarrierTheorem
+PNP.RazborovMatrixMeasureCore
+PNP.RazborovMonotoneMatrixRankLB
 PNP.RazborovPCPHPLowerBound
 PNP.RazborovPRGToUnprovabilityEngine
 PNP.RazborovPseudoWidthWPHPCore

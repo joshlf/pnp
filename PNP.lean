@@ -876,6 +876,7 @@ import PNP.MaltsevLinearCSPLowerBounds
 import PNP.MaltsevLinearCSPSeparations
 import PNP.MaltsevLinearCSPSeparationsCore
 import PNP.MatrixProofComplexityAtlas
+import PNP.MatrixRankBarrierAtlas
 import PNP.MemoizedDPLLAndCachingAtlas
 import PNP.MerlinArthurProofSystemsAndCollapse
 import PNP.MinskyPartrec
@@ -1215,6 +1216,9 @@ import PNP.RazborovCircuitLowerBoundFormulaCore
 import PNP.RazborovCompletePMResLB
 import PNP.RazborovHardnessCompressionCore
 import PNP.RazborovKernelGeneratorAtlas
+import PNP.RazborovLinearBarrierTheorem
+import PNP.RazborovMatrixMeasureCore
+import PNP.RazborovMonotoneMatrixRankLB
 import PNP.RazborovPCPHPLowerBound
 import PNP.RazborovPRGToUnprovabilityEngine
 import PNP.RazborovPseudoWidthWPHPCore
