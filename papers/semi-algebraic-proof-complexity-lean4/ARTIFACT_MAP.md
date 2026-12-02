@@ -1,13 +1,13 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, commit `6dbaff2`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`, `bad = 0`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, commit [`99576e95`](https://github.com/joshlf/pnp/commit/99576e95cd06397b69b64234c9cbab8920618361)), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`, `bad = 0`).
 
-## 1. Audited Module Inventory (68 Modules, 142,146 LoC)
+## 1. Audited Module Inventory (80 Modules, 161,971 LoC)
 
 | Pillar / Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomp |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| **Sherali--Adams & Lovász--Schrijver (2 mods)** | **6,110** | **1,422** | **1,032** | **557** | **1,266** | **156** | **1,422** | **0** |
-| `SheraliAdamsCore.lean` | 3,494 | 987 | 782 | 391 | 872 | 115 | 987 | 0 |
+| **Sherali--Adams & Lovász--Schrijver (2 mods)** | **6,110** | **1,422** | **1,032** | **563** | **1,274** | **148** | **1,422** | **0** |
+| `SheraliAdamsCore.lean` | 3,494 | 987 | 782 | 397 | 880 | 107 | 987 | 0 |
 | `SheraliAdamsPHPLowerBound.lean` | 2,616 | 435 | 250 | 166 | 394 | 41 | 435 | 0 |
 | **Chvátal--Gomory Closure & Rank (2 mods)** | **4,941** | **634** | **448** | **133** | **468** | **166** | **634** | **0** |
 | `ChvatalGomoryRankCore.lean` | 1,826 | 319 | 234 | 92 | 262 | 57 | 319 | 0 |
@@ -40,16 +40,16 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `SoSWordVerifier.lean` | 1,444 | 91 | 45 | 3 | 32 | 59 | 89 | 2 |
 | `ODonnellSoSBitComplexity.lean` | 3,157 | 354 | 216 | 22 | 175 | 179 | 341 | 13 |
 | `SoSAndSheraliAdamsAtlas.lean` | 1,435 | 126 | 64 | 7 | 73 | 53 | 126 | 0 |
-| **Semidefinite Lovász--Schrijver (`LS₊`) (4 mods)** | **7,572** | **1,245** | **943** | **355** | **547** | **698** | **1,243** | **2** |
-| `LovaszSchrijverPSDCore.lean` | 2,645 | 690 | 537 | 212 | 303 | 387 | 689 | 1 |
+| **Semidefinite Lovász--Schrijver (`LS₊`) (4 mods)** | **7,572** | **1,245** | **943** | **360** | **547** | **698** | **1,243** | **2** |
+| `LovaszSchrijverPSDCore.lean` | 2,645 | 690 | 537 | 217 | 303 | 387 | 689 | 1 |
 | `CliqueCardinalityLSPlusSeparation.lean` | 2,412 | 377 | 276 | 142 | 209 | 168 | 376 | 1 |
 | `LSPlusProtectionAndPHPLowerBound.lean` | 2,069 | 166 | 118 | 1 | 33 | 133 | 166 | 0 |
 | `LiftAndProjectGrandAtlas.lean` | 446 | 12 | 12 | 0 | 2 | 10 | 12 | 0 |
-| **Knapsack SoS & Semi-Algebraic Incomp. (4 mods)** | **7,319** | **892** | **654** | **50** | **290** | **602** | **887** | **5** |
+| **Knapsack SoS & Semi-Algebraic Incomp. (4 mods)** | **7,319** | **892** | **654** | **51** | **291** | **601** | **887** | **5** |
 | `KnapsackSymmetricPseudoExpCore.lean` | 1,497 | 236 | 231 | 7 | 73 | 163 | 234 | 2 |
 | `GrigorievKnapsackSoSLowerBound.lean` | 2,087 | 206 | 151 | 4 | 80 | 126 | 204 | 2 |
 | `KnapsackCPVsSoSIncomparability.lean` | 3,251 | 381 | 203 | 39 | 132 | 249 | 380 | 1 |
-| `SemiAlgebraicIncomparabilityAtlas.lean` | 484 | 69 | 69 | 0 | 5 | 64 | 69 | 0 |
+| `SemiAlgebraicIncomparabilityAtlas.lean` | 484 | 69 | 69 | 1 | 6 | 63 | 69 | 0 |
 | **Krajíček Disjunctive Cutting Planes `R(CP)` (4 mods)** | **13,324** | **3,234** | **1,041** | **605** | **2,692** | **542** | **3,234** | **0** |
 | `DisjunctiveCuttingPlanesCore.lean` | 3,400 | 1,321 | 495 | 263 | 1,088 | 233 | 1,321 | 0 |
 | `ResCPFeasibleInterpolationCore.lean` | 3,497 | 727 | 330 | 262 | 633 | 94 | 727 | 0 |
@@ -60,7 +60,7 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `ChvatalSzemerediRandomResLB.lean` | 640 | 74 | 55 | 4 | 38 | 36 | 74 | 0 |
 | `BenSassonImpagliazzoRandomPCRLB.lean` | 3,014 | 327 | 169 | 2 | 31 | 296 | 311 | 16 |
 | `RandomSATProofComplexityAtlas.lean` | 2,117 | 253 | 90 | 43 | 124 | 129 | 248 | 5 |
-| **Baseline Subtotal (44 Modules)** | **108,802** | **19,713** | **9,271** | **3,530** | **12,499** | **7,214** | **19,593** | **120** |
+| **Baseline Subtotal (44 Modules)** | **108,802** | **19,713** | **9,271** | **3,542** | **12,508** | **7,205** | **19,593** | **120** |
 | **dRNV Real-Comm Lifting & CP Space (4 mods)** | **5,547** | **1,138** | **619** | **455** | **917** | **221** | **1,138** | **0** |
 | `RealCommunicationAndDAGProtocolCore.lean` | 1,848 | 529 | 343 | 294 | 486 | 43 | 529 | 0 |
 | `DRNVRealCommRoundLifting.lean` | 2,264 | 476 | 177 | 159 | 363 | 113 | 476 | 0 |
@@ -71,18 +71,18 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `BussCloteCPDivisorEquiv.lean` | 2,313 | 357 | 286 | 35 | 332 | 25 | 357 | 0 |
 | `BussCloteCPConnectivityAndNormForm.lean` | 3,435 | 662 | 271 | 21 | 517 | 145 | 662 | 0 |
 | `CuttingPlanesRobustnessAndThresholdAtlas.lean` | 386 | 59 | 59 | 0 | 16 | 43 | 59 | 0 |
-| **Krajíček `DOM` & Shepherdson Model (4 mods)** | **3,775** | **1,084** | **956** | **565** | **906** | **178** | **1,084** | **0** |
+| **Krajíček `DOM` & Shepherdson Model (4 mods)** | **3,775** | **1,084** | **956** | **569** | **911** | **173** | **1,084** | **0** |
 | `DiscretelyOrderedModulesCore.lean` | 1,710 | 333 | 328 | 158 | 275 | 58 | 333 | 0 |
 | `KrajicekDOMToCPTranslation.lean` | 1,264 | 617 | 500 | 407 | 584 | 33 | 617 | 0 |
-| `KrajicekDOMInterpolationAndIndependence.lean` | 468 | 80 | 74 | 0 | 47 | 33 | 80 | 0 |
-| `CuttingPlanesFirstOrderDOMAtlas.lean` | 333 | 54 | 54 | 0 | 0 | 54 | 54 | 0 |
+| `KrajicekDOMInterpolationAndIndependence.lean` | 468 | 80 | 74 | 3 | 47 | 33 | 80 | 0 |
+| `CuttingPlanesFirstOrderDOMAtlas.lean` | 333 | 54 | 54 | 1 | 5 | 49 | 54 | 0 |
 | **FGIPRTW Branch-and-Cut & `SP* ≤_{qp} CP` (4 mods)** | **5,878** | **1,311** | **836** | **241** | **1,059** | **252** | **1,311** | **0** |
 | `BranchAndCutSlabGeometryCore.lean` | 1,815 | 666 | 462 | 195 | 620 | 46 | 666 | 0 |
 | `FGIPRTWStabbingToCuttingPlanesSim.lean` | 2,055 | 348 | 194 | 41 | 250 | 98 | 348 | 0 |
 | `FGIPRTWBoundedSPExpLowerBounds.lean` | 1,501 | 230 | 113 | 3 | 174 | 56 | 230 | 0 |
 | `BranchAndCutProofComplexityAtlas.lean` | 507 | 67 | 67 | 2 | 15 | 52 | 67 | 0 |
-| **BPS NOF `Tree-LS`/`Tree-LS₊` & `Th(k)` (4 mods)** | **5,022** | **764** | **714** | **70** | **530** | **234** | **762** | **2** |
-| `MultipartyNOFAndLSProtocolCore.lean` | 1,193 | 349 | 322 | 47 | 324 | 25 | 349 | 0 |
+| **BPS NOF `Tree-LS`/`Tree-LS₊` & `Th(k)` (4 mods)** | **5,022** | **764** | **714** | **76** | **530** | **234** | **762** | **2** |
+| `MultipartyNOFAndLSProtocolCore.lean` | 1,193 | 349 | 322 | 53 | 324 | 25 | 349 | 0 |
 | `BPSNOFDiscrepancyAndGIPBounds.lean` | 2,873 | 309 | 297 | 22 | 166 | 143 | 307 | 2 |
 | `BPSLovaszSchrijverLowerBounds.lean` | 653 | 57 | 46 | 1 | 39 | 18 | 57 | 0 |
 | `LovaszSchrijverNOFLowerBoundsAtlas.lean` | 303 | 49 | 49 | 0 | 1 | 48 | 49 | 0 |
@@ -91,11 +91,27 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `TardosLovaszThetaMonotoneFunction.lean` | 957 | 88 | 65 | 1 | 17 | 71 | 85 | 3 |
 | `TardosNonMonotonePolyCircuitAndGap.lean` | 2,506 | 430 | 271 | 109 | 312 | 118 | 426 | 4 |
 | `MonotoneVsNonMonotoneGapAtlas.lean` | 459 | 67 | 67 | 0 | 1 | 66 | 67 | 0 |
-| **New Pillars Subtotal (24 Modules)** | **33,344** | **6,853** | **4,928** | **1,781** | **5,363** | **1,490** | **6,844** | **9** |
-| **Grand Total (68 Modules)** | **142,146** | **26,566** | **14,199** | **5,311** | **17,862** | **8,704** | **26,437** | **129** |
+| **Pillars 11--16 Subtotal (24 Modules)** | **33,344** | **6,853** | **4,928** | **1,791** | **5,368** | **1,485** | **6,844** | **9** |
+| **AM13 `SA` <-> `C^k` <-> `k`-OWL & `CFI` (4 mods)** | **7,959** | **1,184** | **1,082** | **328** | **843** | **341** | **1,176** | **8** |
+| `BijectivePebbleGameAndCountingLogicCore.lean` | 2,688 | 547 | 484 | 264 | 518 | 29 | 547 | 0 |
+| `AtseriasManevaSAToCountingLogicSandwich.lean` | 2,139 | 213 | 184 | 27 | 69 | 144 | 207 | 6 |
+| `AtseriasManevaCFISheraliAdamsLowerBound.lean` | 2,739 | 414 | 404 | 37 | 255 | 159 | 412 | 2 |
+| `SheraliAdamsCountingLogicAtlas.lean` | 393 | 10 | 10 | 0 | 1 | 9 | 10 | 0 |
+| **PS12 Tree-Like `LS`/`LS₊` & Gaps (4 mods)** | **10,199** | **1,959** | **1,403** | **393** | **1,058** | **901** | **1,956** | **3** |
+| `TreeLikeLSAndProtectionMatrixCore.lean` | 2,921 | 608 | 523 | 257 | 367 | 241 | 608 | 0 |
+| `PitassiSegerlindDecisionTreeToLSLift.lean` | 3,411 | 733 | 578 | 94 | 386 | 347 | 733 | 0 |
+| `PitassiSegerlindTreeLSExpLBAndGaps.lean` | 3,448 | 564 | 248 | 42 | 305 | 259 | 561 | 3 |
+| `TreeLikeLovaszSchrijverGapsAtlas.lean` | 419 | 54 | 54 | 0 | 0 | 54 | 54 | 0 |
+| **FPPR Random `Theta(log n)`-CNF `CP`/`SemCP` (4 mods)** | **1,667** | **223** | **220** | **26** | **84** | **139** | **221** | **2** |
+| `FPPRRandomThetaLogNCNFCore.lean` | 394 | 68 | 68 | 12 | 23 | 45 | 67 | 1 |
+| `FPPRMonotoneRealCircuitInterpolationCore.lean` | 675 | 104 | 101 | 13 | 39 | 65 | 104 | 0 |
+| `FPPRRandomCNFCuttingPlanesLB.lean` | 392 | 46 | 46 | 1 | 22 | 24 | 45 | 1 |
+| `RandomCNFCuttingPlanesFPPRAtlas.lean` | 206 | 5 | 5 | 0 | 0 | 5 | 5 | 0 |
+| **Pillars 17--19 Subtotal (12 Modules)** | **19,825** | **3,366** | **2,705** | **747** | **1,985** | **1,381** | **3,353** | **13** |
+| **Grand Total (80 Modules)** | **161,971** | **29,932** | **16,904** | **6,080** | **19,861** | **10,071** | **29,790** | **142** |
 
-- **Choice-free rate:** `17,862 / 26,566` (`67.24%`).
-- **Computability rate:** `26,437 / 26,566` (`99.51%`). Pillars 1, 2, 3, 9, 11, 12, 13, and 14 (`27` modules), plus 16 additional individual modules across the remaining pillars (`43/68` modules total), are `100.0%` computable (`0` `noncomputable`). All `129` (`0.49%`) `noncomputable` declarations across all 68 `.olean`s are enumerated completely below:
+- **Choice-free rate:** `19,861 / 29,932` (`66.35%`).
+- **Computability rate:** `29,790 / 29,932` (`99.53%`). Pillars 1, 2, 3, 9, 11, 12, 13, and 14 (`27` modules), plus 23 additional individual modules across the remaining pillars (`50/80` modules total), are `100.0%` computable (`0` `noncomputable`). All `142` (`0.47%`) `noncomputable` declarations across all 80 `.olean`s are enumerated completely below:
   - `Bit-PHP` & `SemCP` (`18`): `MonotoneUnsatCertificateCore` (`1`: `projWireMapHP9`); `BitPigeonholeCPLowerBound` (`10`: `graphClosure`, `graphComp`, `combineGraphApprox`, `graphRank`, `graphComps`, `GraphApprox.evalComp`, `GraphApprox.evalMono`, `truncateRank`, and private `pluckOneStep`, `approxPotential`); `UnaryVsBinaryPigeonholeDichotomy` (`1`: private `bphpInjectivityDeriv`); `SemanticVsSyntacticCPSeparation` (`4`: `fhl16_lemma10_S_to_F`, `fhl16_lemma10_F_to_S_sem`, `fhl16_lemma10_F_to_S`, and private `collectLookup`); `FHL16SeparationAndKSemCP` (`2`: private `splitFHL16T`, `fhl16SplitEquivS`).
   - `Blackboard Proof Space` (`49`): generic `[Field F]` `PCR` polynomial/support measures over Mathlib `Finset` / `MvPolynomial`: `BlackboardProofSpaceCore` (`16`: `pcrSpace_to_pcrProof`, `pcrMonomialSpace`, `cfgPCRMonomialSpace`, `PCRSpaceStep.Valid`, `pcrTraceMonomialSpace`, `pcrSpaceValid`, `pcrPolyMonomials`, `pcrTraceTermSpace`, `pcrTermSpace`, `cfgPCRTermSpace`, `pcrPolyTerms`, and private `pcrSwapClauseAux`, `pcrCompileAux`, `pcrMulByTwinVars`, `pcrRenameEmbed`, `pcrMulByLitList`); `BlackboardSpaceSimulations` (`11`: `pcr_simulates_res_preserving_space`, `pcr_worst_case_linear_monomial_space`, and private `pcrSimWeaken`, `pcrSimAddNewClause`, `pcrSimAxiomClause`, `pcrReduceDupList`, `pcrSimulateResAux`, `pcrPermRewrite`, `pcrSimResolve`, `pcrMulClauseList`, `pcrSpaceMulVarLoop`); `GalesiKolodziejczykThapenPCRSpace` (`4`: `nzTerms`, `cfgTerms`, `evalForced`, `paCard`); `PCRShadowLocalityAndMatching` (`2`: `cfgAllMonos`, `monoBaseVars`); `AlgebraicVsSemiAlgebraicSpaceAtlas` (`16`: `cfgPCRMaxDegree`, `pcrSpaceMaxDegree`, `pcrTraceMaxDegree`, `pcr_f2_refutes_expanderTseitin3CNF`, `pcrPolyDegree`, and private `pcrF2ScaleXorSum`, `pcrF2DeriveXorAux`, `pcrF2DeriveXorAux._unary`, `pcrF2DeriveRowLinear`, `pcrF2DeriveXor_cons`, `tsRowLinearMv`, `pcrF2MulWrap`, `pcrWrapMv`, `pcrF2DeriveXor_tail`, `pcrF2AccumRows`, `pcrXorMv`).
   - `SoS Size--Degree` & `O'Donnell` (`22`): `ExpanderSoSLowerBounds` (`5`: `boundaryExpander_sos_pseudoExpectation`, `explicitExpander_sos_pseudoExpectation`, and private `gsChiExp`, `gsMono`, `qHat`); `SAAndSoSWordVerifiers` (`2`: `saVerifier`, `saSystem`); `SoSWordVerifier` (`2`: `sosVerifier`, `sosSystem`); `ODonnellSoSBitComplexity` (`13`: `RealSoSRefutation.degree`, `odonnellBallIneq`, `odonnellEqs`, `decodeBinaryRatTerms`, `sumSq`, `twoPowSqWitness`, `polyL1Norm`, `odonnellEq0`, `odonnellTargetIneq`, `idealDot`, `odonnellEqStep`, and private `odonnellWeight`, `odonnellGapPoly`).
@@ -104,7 +120,10 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
   - `Random k-SAT Lower Bounds` (`24`): `RandomKCNFExpansionConcentrationCore` (`3`: `badVertexExpKCNFs` L454, private `badSliceKCNFs` L543, `goodRandomKCNFs` L1502); `BenSassonImpagliazzoRandomPCRLB` (`16`: `kcnfPotential` L111, private `candSets` L216, private `minPotVal` L220, private `minPotSets` L227, `kcnfClosure` L234, `kcnfClosureVars` L566, `evalMV` L923, `unitVec` L928, `monoOfFinset` L988, `toMLCoeffs` L1054, `fromMLCoeffs` L1059, `remVec` L1523, `remLin` L1573, `kcnfROpMV` L1985, `kcnfROp` L1991, `goodRandomPCKCNFs` L2662); `RandomSATProofComplexityAtlas` (`5`: private `kcnfQHat` L421, private `kcnfGSChiExp` L601, private `kcnfGSMu` L624, private `kcnfGSEval` L628, `fracBoundary_kcnf_sos_pseudoExpectation` L1330).
   - `BPS NOF Tree-LS/Tree-LS₊ & Th(k)` (`2`): `BPSNOFDiscrepancyAndGIPBounds` (`2`: `blockTupleEquiv`, `indToDisjCoord` L2776).
   - `Tardos Lovász-ϑ & mP ⊊ P/poly` (`7`): `TardosLovaszThetaMonotoneFunction` (`3`: `lovaszThetaVal`, `tardosFn` L659, `tardosRealFn` L702); `TardosNonMonotonePolyCircuitAndGap` (`4`: `tardosLinearMSP`, `tardosLinearFn` L1557, `tardosLinearCircuit`, `tardosLinearFamily`).
-- **Elaboration budget:** `55 / 68` modules (`36/44` baseline, `19/24` new; `0/4` in Pillar 16) set `maxHeartbeats` (`1,200,000`–`2,400,000`).
+  - `AM13 SA <-> C^k <-> k-OWL & CFI` (`8`): `AtseriasManevaSAToCountingLogicSandwich` (`6`: `finBijOfInjective` L263, `orbitG` L639, `extDegG` L645, `orbitSAWeight` L790, `saLevel_gives_blockLocalDist` L1720, `saLevel_gives_saPseudoExpectation` L2101); `AtseriasManevaCFISheraliAdamsLowerBound` (`2`: `compOf` L78, `explicitCubicExpander_hasGiantEscape` L2612).
+  - `PS12 Tree-Like LS/LS₊ & Gaps` (`3`): `PitassiSegerlindTreeLSExpLBAndGaps` (`3` private `DAGResBuilder` helpers: `deriveXor3HalfProp` L2195, `deriveXor3SinglePos` L2226, `deriveXor3Vertex` L2258).
+  - `FPPR Random Theta(log n)-CNF CP/SemCP` (`2`): `FPPRRandomThetaLogNCNFCore` (`1`: `canonicalUnsatCert` L183); `FPPRRandomCNFCuttingPlanesLB` (`1`: `fpprExceptional` L302).
+- **Elaboration budget:** `63 / 80` modules (`36/44` baseline, `19/24` Pillars 11--16, `8/12` Pillars 17--19) set `maxHeartbeats` (`1,200,000`--`2,400,000`; all 4 modules in Pillar 16 and all 4 modules in Pillar 19 compile with default heartbeats).
 
 ## 2. Claim-to-Theorem Correspondence
 
@@ -157,6 +176,14 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | Choice-free Erdős--Rado sunflower & sharp Alon--Boppana Clique--Coloring monotone LB | `AlonBoppanaSunflowerApproxCore.lean` | `ab_erdos_rado_sunflower`, `ABApproximator`, `abVertexThreshold`, `alon_boppana_clique_coloring_monotone_lb`, `alon_boppana_any_monotone_separator_lb` | L63, L84, L744, L773, L909 | `[propext, Classical.choice, Quot.sound]` |
 | Lovász sandwich `omega <= theta <= chi` & exact/perturbed Tardos `2^t` monotone circuit LBs | `TardosLovaszThetaMonotoneFunction.lean` | `lovaszThetaMSDPQ`, `lovasz_theta_sandwich`, `tardosFn` (NC), `tardosRealFn` (NC), `tardosApproxFn` | L322, L642, L659, L702, L795 | `[propext, Classical.choice, Quot.sound]` |
 | Constructive `F_2` Gauss `mP ⊊ P/poly`, `O(n^2)` `MonotoneSDPCircuit` gap, ellipsoid bridge, & Atlas | `TardosNonMonotonePolyCircuitAndGap.lean`, `MonotoneVsNonMonotoneGapAtlas.lean` | `mspToGeneralCircuit`, `tardosLinearFn` (NC), `tardos_unconditional_mP_vs_PPoly_exp_gap`, `mP_strict_subset_generalPPoly`, `tardos_msdp_vs_monotoneCircuit_exp_gap`, `PolyTimeLovaszThetaApprox`, `tardos_theta_gap_of_sdp_poly`; `monotone_vs_nonmonotone_gap_grand_atlas` | L1419, L1557, L1864, L2225, L2244, L2267, L2349; L404 | `[propext, Classical.choice, Quot.sound]` |
+| `C^k <-> BijPebble_k <-> k-OWL` equivalence & characteristic formulas | `BijectivePebbleGameAndCountingLogicCore.lean` | `FinBij`, `GraphIso`, `CountingFormula`, `DuplicatorWinsBijPebble`, `CountingLogicEquiv`, `KWLIndistinguishable`, `charFormula`, `wlColor`, `evalCfg_charFormula_iff`, `wlColor_eq_iff_duplicatorWinsRounds`, `countingLogic_bijPebble_kwl_equiv` | L67, L123, L605, L452, L664, L2121, L935, L2068, L1129, L2218, L2682 | `#[]` (`FinBij`/`GraphIso`/`CountingFormula`); `[propext, Quot.sound]` (`KWL`); Choice (theorems) |
+| Atserias--Maneva `SA_k <-> C^k` sandwich, `SALinearIso` `±1` sandwich, & `graphIsoCNF` `SA` bridge | `AtseriasManevaSAToCountingLogicSandwich.lean` | `SALevelSolution`, `SALinearIsoSolution`, `doubly_stochastic_has_pos_bijection`, `saLevel_implies_bijPebble`, `bijPebble_implies_saLevel`, `atserias_maneva_sandwich_theorem`, `graphIsoCNF`, `graphIsoCNF_sat_iff_iso`, `saLevel_gives_saPseudoExpectation` (NC), `bijPebble_blocks_saProof` | L106, L121, L273, L421, L862, L1225, L1308, L1312, L2101, L2130 | `[propext]` (`graphIsoCNF`); `[propext, Classical.choice, Quot.sound]` (others) |
+| 3-regularized explicit CFI expander, `Omega(N)` `SA`/`DAGRes` CFI LBs, & Grand Atlas | `AtseriasManevaCFISheraliAdamsLowerBound.lean`, `SheraliAdamsCountingLogicAtlas.lean` | `cubicGraph`, `cfiGraph`, `cfiGraph_not_iso_of_parity_ne`, `HasGiantEscape`, `cfiGraph_bijPebble_win_of_giantEscape`, `explicitCubicExpander`, `atserias_maneva_cfi_linear_sa_lower_bound`; `am13_pillar1_counting_pebble_wl_equiv`, `am13_pillar2_sa_counting_sandwich_and_cnf_bridge`, `cfi_graphIso_dagRes_width_lb`, `am13_pillar3_cfi_linear_lower_bounds`, `sherali_adams_counting_logic_grand_atlas` | L486, L1118, L1704, L1965, L2297, L2569, L2693; L151, L197, L244, L259, L311 | `[propext, Classical.choice, Quot.sound]` |
+| Exact `ℚ` protection matrices `N_+^r <= N^r <= N_0^r` & syntactic/branching `Tree-LS`/`Tree-LS₊` | `TreeLikeLSAndProtectionMatrixCore.lean` | `ls_protection_chain`, `TreeLSPlusTree`, `TreeLSProof`, `TreeLSPlusProof`, `TreeLS0Proof`, `treeLSPlusProof_sound`, `treeLS_simulation_chain`, `TreeLSPlusBranchProof`, `TreeLSBranchProof` | L242, L411, L729, L720, L734, L1695, L2206, L2318, L2325 | `#[]` (`TreeLSPlusTree`, `TreeLSProof`, `TreeLSBranchProof`); Choice (others) |
+| `SA`/`SoS`-to-branch Prover--Delayer lifts, centroid `RealProtocol`, & FGLSS Vertex Cover | `PitassiSegerlindDecisionTreeToLSLift.lean` | `sosPseudo_to_treeLSPlusBranch_exp_lb`, `saPseudo_to_treeLSBranch_exp_lb`, `singleVarLift_to_realProtocol`, `fglssGraph`, `fglss_treeLSPlusBranch_vc_gap_lb` | L444, L808, L1907, L2205, L3227 | `[propext, Classical.choice, Quot.sound]` |
+| `Tree-LS`/`Tree-LS₊` vs `DAG` separations, `12/11` `MAX-8-XOR`, `1+1/1530` FGLSS VC, `7/6 - ε/3` transfer, & Atlas | `PitassiSegerlindTreeLSExpLBAndGaps.lean`, `TreeLikeLovaszSchrijverGapsAtlas.lean` | `explicitExpander_treeLSPlusBranch_linear_rounds_exp_lb`, `php_treeLSBranch_exp_lb`, `php_treeLSPlusBranch_one_leaf`, `php_treeLS0_poly_size`, `pebIndCNF_singleVarLift_exp_lb`, `pebPyr3XOR_treeLSPlusBranch1_exp_lb`, `expander_max8xor_treeLSPlus_integrality_gap`, `expander_fglss_vc_treeLSPlus_integrality_gap`, `pitassi_segerlind_7_6_vc_and_2_max3xor_transfer`, `completeGraph_linear_ls_vc_gap`; `tree_like_lovasz_schrijver_gaps_atlas`, `pitassi_segerlind_2012_headline` | L161, L382, L983, L1190, L1592, L2862, L3073, L3129, L3179, L3406; L244, L318 | `[propext, Classical.choice, Quot.sound]` |
+| FPPR `UnsatCert` duality, first-moment `O(2^{-k})` whp, & semantic `CP` interpolation | `FPPRRandomThetaLogNCNFCore.lean`, `FPPRMonotoneRealCircuitInterpolationCore.lean` | `fppr_unsat_iff_split_intersect`, `IsUnsatCertSeparator`, `canonicalUnsatCert` (NC), `fppr_unsat_iff_monotone_sep`, `cspSat`, `cspSat_kcnfTable_iff`, `fppr_random_unsat_whp`; `fppr_line_split`, `fppr_semCP_bridge_lift`, `fppr_semCP_to_monoRealCircuit`, `fppr_cp_to_monoRealCircuit`, `monoReal_approx_step` | L142, L176, L183, L244, L268, L311, L363; L67, L484, L532, L571, L656 | `#[]` (`cspSat`); `[propext, Quot.sound]` (`IsUnsatCertSeparator`, `cspSat_kcnfTable_iff`); Choice (others) |
+| Random `Theta(log n)`-CNF `CP`/`SemCP` `2^{t-1}` LBs, `SP_W` size--depth trade-off, & Atlas | `FPPRRandomCNFCuttingPlanesLB.lean`, `RandomCNFCuttingPlanesFPPRAtlas.lean` | `fppr_param_bounds`, `fppr_goodKCNF_unsatCert_mrc_lb`, `fppr_goodKCNF_semCP_lb`, `fppr_goodKCNF_cp_lb`, `fpprExceptional` (NC), `fppr_random_theta_log_n_cp_exp_lb`, `fppr_exists_hard_unsat_kcnf`; `fppr_random_cnf_stabbing_planes_tradeoff`, `fppr_main_theorem_explicit`, `random_cnf_cutting_planes_fppr17_grand_atlas` | L205, L130, L280, L291, L302, L317, L345; L121, L138, L164 | `[propext, Quot.sound]` (`fppr_param_bounds`); `[propext, Classical.choice, Quot.sound]` (others) |
 
 ## AI Authorship Disclosure
 
