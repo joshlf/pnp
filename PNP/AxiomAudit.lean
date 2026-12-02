@@ -2,6 +2,8 @@
 import PNP.ABERes2BottleneckCore
 import PNP.ABERes2RandomAndExpanderLB
 import PNP.ABERes2WeakPHPLowerBound
+import PNP.ABKMRGeneratorDistinguisherFromRK
+import PNP.ABKMRPSPACEAndNEXPInRK
 import PNP.ABRWAlgebraicGeneratorLowerBound
 import PNP.ABRWAllFieldGeneratorLowerBound
 import PNP.ABRWDAGResGeneratorLowerBound
@@ -692,6 +694,8 @@ import PNP.IdealProofSystemSimulations
 import PNP.ImpagliazzoFiveWorldsCore
 import PNP.ImpagliazzoHardcoreCore
 import PNP.ImpagliazzoLevinFiveWorlds
+import PNP.ImperativeGarlandICCAtlas
+import PNP.ImperativeStackProgramCore
 import PNP.ImplicationalNaturalDeductionCore
 import PNP.ImplicitComplexityGrandAtlas
 import PNP.ImplicitEFAndQuantifiedGBridge
@@ -748,6 +752,7 @@ import PNP.KannanTheorem
 import PNP.KayalShiftedPDDetPermLB
 import PNP.KnapsackCPVsSoSIncomparability
 import PNP.KnapsackSymmetricPseudoExpCore
+import PNP.KolmogorovRandomStringsCore
 import PNP.KrajicekCommInterpolationAtlas
 import PNP.KrajicekCommInterpolationCore
 import PNP.KrajicekDOMInterpolationAndIndependence
@@ -755,6 +760,9 @@ import PNP.KrajicekDOMToCPTranslation
 import PNP.KrajicekDepthDVsDPlusOneSeparation
 import PNP.KrajicekDiagonalizationHierarchy
 import PNP.KrajicekImplicitRamseyHardness
+import PNP.KrajicekPudlakGiWitnessingTheorem
+import PNP.KrajicekPudlakQPCWitnessCore
+import PNP.KrajicekPudlakReflectionAndCollapse
 import PNP.KrajicekPullbackAndIterability
 import PNP.KrajicekRLogAndWPHPCore
 import PNP.KrajicekRLogWPHPUpperBounds
@@ -769,6 +777,8 @@ import PNP.KrajicekSipserAndDepthHierarchyCore
 import PNP.KrajicekWPHPBoundedArithAndSeparations
 import PNP.KreiselNCI
 import PNP.KrishnamurthySymResUpperBounds
+import PNP.KristiansenNigglMuZeroCompleteness
+import PNP.KristiansenNigglMuZeroSoundness
 import PNP.KumarSarafHomogDepth4IMMLowerBound
 import PNP.KumarSarafSupportRestrictionCore
 import PNP.LJPropositional
@@ -1031,6 +1041,7 @@ import PNP.PoolResBeatsRegularRes
 import PNP.PoolResLemmaExtract
 import PNP.PoolResStageElim
 import PNP.PoolResolutionCore
+import PNP.PowerFromRandomStringsAtlas
 import PNP.PredictabilityAndDeficiencyCore
 import PNP.PrimeVsCompositeACC0BarrierAtlas
 import PNP.PrimitiveDiagonal
@@ -1092,6 +1103,7 @@ import PNP.QuantifiedFregeBlockCombinators
 import PNP.QuantifiedFregeG0AndG1Star
 import PNP.QuantifiedFregeGCore
 import PNP.QuantifiedFregeGEquiv
+import PNP.QuantifiedPropBoundedArithKP90Atlas
 import PNP.QuantifiedRATProofSystemCore
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore

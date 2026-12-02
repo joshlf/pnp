@@ -1,6 +1,8 @@
 PNP.ABERes2BottleneckCore
 PNP.ABERes2RandomAndExpanderLB
 PNP.ABERes2WeakPHPLowerBound
+PNP.ABKMRGeneratorDistinguisherFromRK
+PNP.ABKMRPSPACEAndNEXPInRK
 PNP.ABRWAlgebraicGeneratorLowerBound
 PNP.ABRWAllFieldGeneratorLowerBound
 PNP.ABRWDAGResGeneratorLowerBound
@@ -691,6 +693,8 @@ PNP.IdealProofSystemSimulations
 PNP.ImpagliazzoFiveWorldsCore
 PNP.ImpagliazzoHardcoreCore
 PNP.ImpagliazzoLevinFiveWorlds
+PNP.ImperativeGarlandICCAtlas
+PNP.ImperativeStackProgramCore
 PNP.ImplicationalNaturalDeductionCore
 PNP.ImplicitComplexityGrandAtlas
 PNP.ImplicitEFAndQuantifiedGBridge
@@ -747,6 +751,7 @@ PNP.KannanTheorem
 PNP.KayalShiftedPDDetPermLB
 PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
+PNP.KolmogorovRandomStringsCore
 PNP.KrajicekCommInterpolationAtlas
 PNP.KrajicekCommInterpolationCore
 PNP.KrajicekDOMInterpolationAndIndependence
@@ -754,6 +759,9 @@ PNP.KrajicekDOMToCPTranslation
 PNP.KrajicekDepthDVsDPlusOneSeparation
 PNP.KrajicekDiagonalizationHierarchy
 PNP.KrajicekImplicitRamseyHardness
+PNP.KrajicekPudlakGiWitnessingTheorem
+PNP.KrajicekPudlakQPCWitnessCore
+PNP.KrajicekPudlakReflectionAndCollapse
 PNP.KrajicekPullbackAndIterability
 PNP.KrajicekRLogAndWPHPCore
 PNP.KrajicekRLogWPHPUpperBounds
@@ -768,6 +776,8 @@ PNP.KrajicekSipserAndDepthHierarchyCore
 PNP.KrajicekWPHPBoundedArithAndSeparations
 PNP.KreiselNCI
 PNP.KrishnamurthySymResUpperBounds
+PNP.KristiansenNigglMuZeroCompleteness
+PNP.KristiansenNigglMuZeroSoundness
 PNP.KumarSarafHomogDepth4IMMLowerBound
 PNP.KumarSarafSupportRestrictionCore
 PNP.LJPropositional
@@ -1030,6 +1040,7 @@ PNP.PoolResBeatsRegularRes
 PNP.PoolResLemmaExtract
 PNP.PoolResStageElim
 PNP.PoolResolutionCore
+PNP.PowerFromRandomStringsAtlas
 PNP.PredictabilityAndDeficiencyCore
 PNP.PrimeVsCompositeACC0BarrierAtlas
 PNP.PrimitiveDiagonal
@@ -1091,6 +1102,7 @@ PNP.QuantifiedFregeBlockCombinators
 PNP.QuantifiedFregeG0AndG1Star
 PNP.QuantifiedFregeGCore
 PNP.QuantifiedFregeGEquiv
+PNP.QuantifiedPropBoundedArithKP90Atlas
 PNP.QuantifiedRATProofSystemCore
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore

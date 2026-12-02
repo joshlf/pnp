@@ -1,7 +1,7 @@
-ℹ [4633/4659] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4635/4655] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4755/5021] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4756/5029] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,14 +1838,22 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4987/5021] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4990/5029] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [5015/5021] Built PNP.PichBoundedArithCircuitLBCore (8.6s)
-✔ [5016/5021] Built PNP.PichV0UnconditionalUnprovability (5.2s)
-✔ [5017/5021] Built PNP.PichTNC1FormulaApproxBarrier (5.1s)
-✔ [5018/5021] Built PNP.PichBoundedArithCircuitLBAtlas (4.9s)
-✔ [5019/5021] Built PNP (5.1s)
-ℹ [5020/5021] Built PNP.AxiomAudit (294s)
-info: PNP/AxiomAudit.lean:1520:0: AXIOM_AUDIT_OK declarations=595693 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (5021 jobs).
+✔ [5019/5033] Built PNP.KrajicekPudlakQPCWitnessCore (3.4s)
+✔ [5020/5033] Built PNP.KolmogorovRandomStringsCore (4.4s)
+✔ [5021/5033] Built PNP.ImperativeStackProgramCore (6.8s)
+✔ [5022/5033] Built PNP.KrajicekPudlakGiWitnessingTheorem (8.4s)
+✔ [5023/5033] Built PNP.ABKMRGeneratorDistinguisherFromRK (8.6s)
+✔ [5024/5033] Built PNP.KrajicekPudlakReflectionAndCollapse (2.0s)
+✔ [5025/5033] Built PNP.ABKMRPSPACEAndNEXPInRK (4.5s)
+✔ [5026/5033] Built PNP.QuantifiedPropBoundedArithKP90Atlas (3.0s)
+✔ [5027/5033] Built PNP.KristiansenNigglMuZeroSoundness (12s)
+✔ [5028/5033] Built PNP.PowerFromRandomStringsAtlas (3.5s)
+✔ [5029/5033] Built PNP.KristiansenNigglMuZeroCompleteness (8.6s)
+✔ [5030/5033] Built PNP.ImperativeGarlandICCAtlas (8.1s)
+✔ [5031/5033] Built PNP (5.9s)
+ℹ [5032/5033] Built PNP.AxiomAudit (297s)
+info: PNP/AxiomAudit.lean:1532:0: AXIOM_AUDIT_OK declarations=598446 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (5033 jobs).
