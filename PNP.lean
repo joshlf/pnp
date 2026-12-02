@@ -1117,6 +1117,7 @@ import PNP.ParityGamesProofComplexityAtlas
 import PNP.PartialDerivMatrixRankBounds
 import PNP.PartialDerivativeDepth3BarrierAtlas
 import PNP.PatternLanguage
+import PNP.PatternMatrixMethodSherstovAtlas
 import PNP.PebblingDAGAndBWCore
 import PNP.PebblingSubstitutionTimeSpace
 import PNP.PerfectMatchingPrincipleCore
@@ -1434,6 +1435,9 @@ import PNP.SeqCPLSQuantifiers
 import PNP.SheraliAdamsCore
 import PNP.SheraliAdamsCountingLogicAtlas
 import PNP.SheraliAdamsPHPLowerBound
+import PNP.SherstovApproxDegreeDualCore
+import PNP.SherstovDiscrepancyAndCommLB
+import PNP.SherstovPatternMatrixSpectrumCore
 import PNP.ShiftedPartialDerivativesAtlas
 import PNP.ShiftedPartialDerivativesCore
 import PNP.ShpilkaWigdersonDepth3CircuitCore

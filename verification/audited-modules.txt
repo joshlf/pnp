@@ -1118,6 +1118,7 @@ PNP.ParityGamesProofComplexityAtlas
 PNP.PartialDerivMatrixRankBounds
 PNP.PartialDerivativeDepth3BarrierAtlas
 PNP.PatternLanguage
+PNP.PatternMatrixMethodSherstovAtlas
 PNP.PebblingDAGAndBWCore
 PNP.PebblingSubstitutionTimeSpace
 PNP.PerfectMatchingPrincipleCore
@@ -1435,6 +1436,9 @@ PNP.SeqCPLSQuantifiers
 PNP.SheraliAdamsCore
 PNP.SheraliAdamsCountingLogicAtlas
 PNP.SheraliAdamsPHPLowerBound
+PNP.SherstovApproxDegreeDualCore
+PNP.SherstovDiscrepancyAndCommLB
+PNP.SherstovPatternMatrixSpectrumCore
 PNP.ShiftedPartialDerivativesAtlas
 PNP.ShiftedPartialDerivativesCore
 PNP.ShpilkaWigdersonDepth3CircuitCore
