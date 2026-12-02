@@ -732,6 +732,7 @@ PNP.HomogeneousFormulaDecompCore
 PNP.HrubesModalFregeLowerBounds
 PNP.HrubesPudlakRandomCNFCPLB
 PNP.HrubesWigdersonMatrixInvFormulaLB
+PNP.HypergraphEntropyFormulaAtlas
 PNP.IPSKnapsackPCDegreeLowerBound
 PNP.IPSPCSizeDegreeTradeoff
 PNP.IPSSuperlinearTC0WireLowerBound
@@ -820,6 +821,7 @@ PNP.KayalShiftedPDDetPermLB
 PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
 PNP.KolmogorovRandomStringsCore
+PNP.KornerHypergraphEntropyCore
 PNP.KrajicekCommInterpolationAtlas
 PNP.KrajicekCommInterpolationCore
 PNP.KrajicekDOMInterpolationAndIndependence
@@ -983,6 +985,8 @@ PNP.NaturalProofsBarrier
 PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates
 PNP.NegativeTranslation
+PNP.NewmanWigdersonFormulaCoverCore
+PNP.NewmanWigdersonFormulaSizeLB
 PNP.NisanWigdersonDetPermDepth3LB
 PNP.NisanWigdersonESymDepth3LB
 PNP.NonClassicalFregeFrontierAtlas

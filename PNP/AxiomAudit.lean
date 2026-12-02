@@ -733,6 +733,7 @@ import PNP.HomogeneousFormulaDecompCore
 import PNP.HrubesModalFregeLowerBounds
 import PNP.HrubesPudlakRandomCNFCPLB
 import PNP.HrubesWigdersonMatrixInvFormulaLB
+import PNP.HypergraphEntropyFormulaAtlas
 import PNP.IPSKnapsackPCDegreeLowerBound
 import PNP.IPSPCSizeDegreeTradeoff
 import PNP.IPSSuperlinearTC0WireLowerBound
@@ -821,6 +822,7 @@ import PNP.KayalShiftedPDDetPermLB
 import PNP.KnapsackCPVsSoSIncomparability
 import PNP.KnapsackSymmetricPseudoExpCore
 import PNP.KolmogorovRandomStringsCore
+import PNP.KornerHypergraphEntropyCore
 import PNP.KrajicekCommInterpolationAtlas
 import PNP.KrajicekCommInterpolationCore
 import PNP.KrajicekDOMInterpolationAndIndependence
@@ -984,6 +986,8 @@ import PNP.NaturalProofsBarrier
 import PNP.NearMaxCircuitAndLinearBounds
 import PNP.NegativeCertificates
 import PNP.NegativeTranslation
+import PNP.NewmanWigdersonFormulaCoverCore
+import PNP.NewmanWigdersonFormulaSizeLB
 import PNP.NisanWigdersonDetPermDepth3LB
 import PNP.NisanWigdersonESymDepth3LB
 import PNP.NonClassicalFregeFrontierAtlas
