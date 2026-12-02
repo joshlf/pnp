@@ -1,7 +1,7 @@
 # Checked snapshot
 
 These records preserve the successful `./scripts/check.sh` run for the current
-proof sources: 4,912 build jobs, 571,204 owned declarations in 1414 proof/support
+proof sources: 4,920 build jobs, 573,149 owned declarations in 1422 proof/support
 modules, and eight audit regressions. Only `propext`, `Classical.choice` and
 `Quot.sound` occur in the transitive axiom closure. `check-stamp.json` records
 hashes of every proof input.

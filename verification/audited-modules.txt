@@ -334,6 +334,7 @@ PNP.BranchWidthResolutionDichotomyAtlas
 PNP.BrokenMosquitoScreenRealLB
 PNP.BussArbitraryHierarchyGrandAtlas
 PNP.BussArithmeticalSpeedupSeparations
+PNP.BussBalancedFormulaAndFregeBridge
 PNP.BussCloteCPConnectivityAndNormForm
 PNP.BussCloteCPDivisorEquiv
 PNP.BussFormulaPebblingCore
@@ -358,6 +359,7 @@ PNP.BussThapenDPRToDRATCore
 PNP.BussThapenDeletionCollapseAndPolyProofs
 PNP.BussThapenPRToSPRDiscrepancy
 PNP.BussThapenRATNoDeletionLowerBound
+PNP.BussTreeContractionFormulaEval
 PNP.CDCLAssertingLearningCore
 PNP.CDCLClauseLearning1UIPCore
 PNP.CDCLRestartsEquivDAGRes
@@ -526,6 +528,8 @@ PNP.ExternalParserCases
 PNP.ExternalRotationCopyNodes
 PNP.ExtractorNumeral
 PNP.FHL16SeparationAndKSemCP
+PNP.FLMNVOrderingAndPebblingPCLB
+PNP.FLMNVPCRVsPCSeparation
 PNP.FPHPROABPIPSUpperBound
 PNP.FactoringAndModularRootsAtlas
 PNP.FeasibleDisjunctionAndConstructiveProofAtlas
@@ -895,6 +899,7 @@ PNP.PCRMultilinearizationCore
 PNP.PCRShadowLocalityAndMatching
 PNP.PCRSizeDegreeTradeoff
 PNP.PCRSizeSpaceTradeoffAllFields
+PNP.PCXORSubstitutionCore
 PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
 PNP.PRSimulatesInER
@@ -944,6 +949,7 @@ PNP.PigeonholeVariantsAndTFNPAtlas
 PNP.PitassiSanthanamAutomAndQBFBridge
 PNP.PitassiSanthanamEffectiveSeparations
 PNP.PolyTimeTransducerBridge
+PNP.PolynomialCalculusLiftingAtlas
 PNP.PolynomialCalculusPHPCore
 PNP.PoolResBeatsRegularRes
 PNP.PoolResLemmaExtract
@@ -1246,6 +1252,8 @@ PNP.TranslationErasure
 PNP.TreeCPCommunicationCore
 PNP.TreeCPDensityCore
 PNP.TreeCPVsDAGCP
+PNP.TreeContractionAndBFVPAtlas
+PNP.TreeContractionAndRakeCompressCore
 PNP.TreeEvalCatalyticSpace
 PNP.TreeRefAndBlockDegreeLB
 PNP.TreeRefFormulaAndSatUB

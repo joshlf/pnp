@@ -1,7 +1,7 @@
-ℹ [4543/4701] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4551/4865] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4612/4701] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4619/4865] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,17 +1838,18 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4863/4912] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4870/4920] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4903/4912] Built PNP.FiniteDomainIncompletenessConjecturesCore (3.4s)
-✔ [4904/4912] Built PNP.PudlakFiniteConsistencyTower (3.5s)
-✔ [4905/4912] Built PNP.PudlakCryptographicAndOracleSeparations (3.4s)
-✔ [4906/4912] Built PNP.FiniteDomainIncompletenessAtlas (3.4s)
-✔ [4907/4912] Built PNP.ExtendedPolynomialCalculusZ3 (36s)
-✔ [4908/4912] Built PNP.ExtendedPolynomialCalculusEquiv (77s)
-✔ [4909/4912] Built PNP.AlgebraicFormulaVsMonomialGrandAtlas (8.8s)
-✔ [4910/4912] Built PNP (4.9s)
-ℹ [4911/4912] Built PNP.AxiomAudit (306s)
-info: PNP/AxiomAudit.lean:1417:0: AXIOM_AUDIT_OK declarations=571204 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4912 jobs).
+✔ [4910/4920] Built PNP.TreeContractionAndRakeCompressCore (4.6s)
+✔ [4911/4920] Built PNP.BussTreeContractionFormulaEval (10s)
+✔ [4912/4920] Built PNP.PCXORSubstitutionCore (16s)
+✔ [4913/4920] Built PNP.BussBalancedFormulaAndFregeBridge (17s)
+✔ [4914/4920] Built PNP.TreeContractionAndBFVPAtlas (4.2s)
+✔ [4915/4920] Built PNP.FLMNVPCRVsPCSeparation (34s)
+✔ [4916/4920] Built PNP.FLMNVOrderingAndPebblingPCLB (14s)
+✔ [4917/4920] Built PNP.PolynomialCalculusLiftingAtlas (5.6s)
+✔ [4918/4920] Built PNP (5.8s)
+ℹ [4919/4920] Built PNP.AxiomAudit (284s)
+info: PNP/AxiomAudit.lean:1425:0: AXIOM_AUDIT_OK declarations=573149 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4920 jobs).
