@@ -177,8 +177,11 @@ import PNP.BISResolutionCliqueAndISLowerBounds
 import PNP.BKPSDPLLOrderedAverageCase
 import PNP.BKPSDenseRandomKCNFExpansionCore
 import PNP.BKPSSuperlinearResolutionLB
+import PNP.BKZBoundedArithmeticV0ModPCollapse
+import PNP.BKZBoundedDepthModPCollapse
 import PNP.BKZFlatAC0ModPFregeCollapse
 import PNP.BKZModularApproximateCountingCore
+import PNP.BKZModularCountingAxiomsCore
 import PNP.BKZTodaCollapseBoundedArith
 import PNP.BPSLovaszSchrijverLowerBounds
 import PNP.BPSNOFDiscrepancyAndGIPBounds
@@ -901,6 +904,7 @@ import PNP.ModalMonotoneFeasibleInterpolation
 import PNP.ModularBoundedArithCore
 import PNP.ModularBoundedArithSeparations
 import PNP.ModularCountingCollapseAtlas
+import PNP.ModularCountingCollapseBKZAtlas
 import PNP.ModularCountingPrinciplesCore
 import PNP.ModularCountingProofComplexityAtlas
 import PNP.ModularFregeCore

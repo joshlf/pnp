@@ -176,8 +176,11 @@ PNP.BISResolutionCliqueAndISLowerBounds
 PNP.BKPSDPLLOrderedAverageCase
 PNP.BKPSDenseRandomKCNFExpansionCore
 PNP.BKPSSuperlinearResolutionLB
+PNP.BKZBoundedArithmeticV0ModPCollapse
+PNP.BKZBoundedDepthModPCollapse
 PNP.BKZFlatAC0ModPFregeCollapse
 PNP.BKZModularApproximateCountingCore
+PNP.BKZModularCountingAxiomsCore
 PNP.BKZTodaCollapseBoundedArith
 PNP.BPSLovaszSchrijverLowerBounds
 PNP.BPSNOFDiscrepancyAndGIPBounds
@@ -900,6 +903,7 @@ PNP.ModalMonotoneFeasibleInterpolation
 PNP.ModularBoundedArithCore
 PNP.ModularBoundedArithSeparations
 PNP.ModularCountingCollapseAtlas
+PNP.ModularCountingCollapseBKZAtlas
 PNP.ModularCountingPrinciplesCore
 PNP.ModularCountingProofComplexityAtlas
 PNP.ModularFregeCore
