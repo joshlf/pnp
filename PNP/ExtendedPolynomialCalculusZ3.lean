@@ -14,7 +14,6 @@ balanced binary summation trees over dual-rail `ZMod 3` encodings (`z3BalSum`, `
 `z3Emit*`), keeping module sizes strictly below the `3,500`-line threshold.
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 set_option linter.constructorNameAsVariable false
@@ -128,57 +127,41 @@ decreasing_by
     have h := z3_evensOdds_length (B :: rest)
     simp only [List.length_cons] at h ⊢; omega
 
-private theorem z3_quart_arith (m1 m2 : Nat) (hpos2 : 1 ≤ m2)
+private theorem z3_quart_arith (m1 m2 : Nat) (_hpos2 : 1 ≤ m2)
     (hdiff1 : m1 ≤ m2 + 1) (hdiff2 : m2 ≤ m1) :
     4 * (m1 ^ 4 + 1) + 4 * (m2 ^ 4 + 1) + 1 ≤ (m1 + m2) ^ 4 + 1 := by
-  have hz : m2 = 1 ∨ m2 = 2 ∨ 3 ≤ m2 := by omega
-  rcases hz with rfl | rfl | hm2
+  rcases (by omega : m2 = 1 ∨ m2 = 2 ∨ m2 = 3 ∨ 4 ≤ m2) with rfl | rfl | rfl | hm2
   · rcases (by omega : m1 = 1 ∨ m1 = 2) with rfl | rfl <;> decide
   · rcases (by omega : m1 = 2 ∨ m1 = 3) with rfl | rfl <;> decide
-  · have hm1_ub : m1 ^ 4 ≤ m2 ^ 4 + 4 * m2 ^ 3 + 6 * m2 ^ 2 + 4 * m2 + 1 := by
-      have hp : m1 ^ 4 ≤ (m2 + 1) ^ 4 := Nat.pow_le_pow_left hdiff1 4
-      have he : (m2 + 1) ^ 4 = m2 ^ 4 + 4 * m2 ^ 3 + 6 * m2 ^ 2 + 4 * m2 + 1 := by ring
-      omega
-    have hc1 : m2 ^ 4 ≤ m1 * m2 ^ 3 := by
-      have : m2 * m2 ^ 3 ≤ m1 * m2 ^ 3 := Nat.mul_le_mul_right (m2 ^ 3) hdiff2
-      have : m2 ^ 4 = m2 * m2 ^ 3 := by ring
-      omega
-    have hc2 : m2 ^ 4 ≤ m1 ^ 2 * m2 ^ 2 := by
-      have : m2 ^ 2 * m2 ^ 2 ≤ m1 ^ 2 * m2 ^ 2 :=
-        Nat.mul_le_mul_right (m2 ^ 2) (Nat.pow_le_pow_left hdiff2 2)
-      have : m2 ^ 4 = m2 ^ 2 * m2 ^ 2 := by ring
-      omega
-    have hc3 : m2 ^ 4 ≤ m1 ^ 3 * m2 := by
-      have : m2 ^ 3 * m2 ≤ m1 ^ 3 * m2 :=
-        Nat.mul_le_mul_right m2 (Nat.pow_le_pow_left hdiff2 3)
-      have : m2 ^ 4 = m2 ^ 3 * m2 := by ring
-      omega
-    have h2sq : 9 ≤ m2 ^ 2 := by
-      have : 9 ≤ m2 * m2 := Nat.mul_le_mul hm2 hm2
+  · rcases (by omega : m1 = 3 ∨ m1 = 4) with rfl | rfl <;> decide
+  · have hm1 : m1 ^ 4 ≤ (m2 + 1) ^ 4 := Nat.pow_le_pow_left hdiff1 4
+    have hm1e : (m2 + 1) ^ 4 = m2 ^ 4 + 4 * m2 ^ 3 + 6 * m2 ^ 2 + 4 * m2 + 1 := by ring
+    have hsum : (2 * m2) ^ 4 ≤ (m1 + m2) ^ 4 := Nat.pow_le_pow_left (by omega) 4
+    have hsum_e : (2 * m2) ^ 4 = 16 * m2 ^ 4 := by ring
+    have hsq : 16 ≤ m2 ^ 2 := by
+      have := Nat.mul_le_mul hm2 hm2
       have : m2 ^ 2 = m2 * m2 := by ring
       omega
-    have h2cu : 27 ≤ m2 ^ 3 := by
-      have : 27 ≤ m2 * m2 ^ 2 := Nat.mul_le_mul hm2 h2sq
+    have hcu : 64 ≤ m2 ^ 3 := by
+      have := Nat.mul_le_mul hm2 hsq
       have : m2 ^ 3 = m2 * m2 ^ 2 := by ring
       omega
-    have h2qt : 81 ≤ m2 ^ 4 := by
-      have : 81 ≤ m2 * m2 ^ 3 := Nat.mul_le_mul hm2 h2cu
+    have hqt : 256 ≤ m2 ^ 4 := by
+      have := Nat.mul_le_mul hm2 hcu
       have : m2 ^ 4 = m2 * m2 ^ 3 := by ring
       omega
-    have h_c3 : 12 * m2 ^ 3 ≤ 4 * m2 ^ 4 := by
-      have : 3 * m2 ^ 3 ≤ m2 * m2 ^ 3 := Nat.mul_le_mul_right (m2 ^ 3) hm2
+    have h3 : 4 * m2 ^ 3 ≤ m2 ^ 4 := by
+      have := Nat.mul_le_mul_right (m2 ^ 3) hm2
       have : m2 * m2 ^ 3 = m2 ^ 4 := by ring
       omega
-    have h_c2 : 18 * m2 ^ 2 ≤ 2 * m2 ^ 4 := by
-      have : 9 * m2 ^ 2 ≤ m2 ^ 2 * m2 ^ 2 := Nat.mul_le_mul_right (m2 ^ 2) h2sq
+    have h2 : 16 * m2 ^ 2 ≤ m2 ^ 4 := by
+      have := Nat.mul_le_mul_right (m2 ^ 2) hsq
       have : m2 ^ 2 * m2 ^ 2 = m2 ^ 4 := by ring
       omega
-    have h_c1 : 12 * m2 ≤ m2 ^ 4 := by
-      have : 12 * m2 ≤ m2 ^ 3 * m2 := Nat.mul_le_mul_right m2 (by omega)
+    have h1 : 64 * m2 ≤ m2 ^ 4 := by
+      have := Nat.mul_le_mul_right m2 hcu
       have : m2 ^ 3 * m2 = m2 ^ 4 := by ring
       omega
-    have hexp : (m1 + m2) ^ 4 = m1 ^ 4 + 4 * (m1 ^ 3 * m2) + 6 * (m1 ^ 2 * m2 ^ 2) +
-        4 * (m1 * m2 ^ 3) + m2 ^ 4 := by ring
     omega
 
 /-- Quartic AST size bound on balanced `z3BalSum` trees. -/
@@ -189,7 +172,9 @@ theorem z3BalSum_max_le {N : Nat} :
   | _, [], _, _, _ => by simp [z3BalSum, z3PairMax, FregeFormula.formSize]
   | _, [A], B, _, hxs => by
       have hA := hxs A List.mem_cons_self
-      simp only [z3BalSum, List.length_singleton, Nat.one_pow]; nlinarith
+      simp only [z3BalSum, List.length_singleton, Nat.one_pow]
+      have hB : B ≤ (B + 40) * (1 + 1) := by omega
+      exact le_trans hA hB
   | 0, _ :: _ :: _, _, hk, _ => by simp at hk
   | k + 1, A :: B0 :: rest, B, hk, hxs => by
       let p := z2_evensOdds (B0 :: rest); have hp := z3_evensOdds_length (B0 :: rest)
@@ -474,103 +459,66 @@ theorem z3Schemas_exists : ∃ _S : Z3Schemas, True := by
   let msC : List Nat := [m18, m19, m20, m21, mh0, mh1, mh2, m22, m23, m24, m25, m26, m27, m28, m29, m30]
   let L := lsA.sum + lsB.sum + lsC.sum + 1
   let M := msA.sum + msB.sum + msC.sum + 1
-  have mkA : ∀ {k} {φ : FregeFormula k} {s : ClosedFregeSchema k φ} {l m : Nat},
-      Z2Bd s l m → l ∈ lsA → m ∈ msA → Z2Bd s L M := fun h hl hm =>
-    ⟨le_trans h.1 (le_trans (z3_mem_sum_le hl) (by omega)),
-      fun χ hχ => le_trans (h.2 χ hχ) (le_trans (z3_mem_sum_le hm) (by omega))⟩
-  have mkB : ∀ {k} {φ : FregeFormula k} {s : ClosedFregeSchema k φ} {l m : Nat},
-      Z2Bd s l m → l ∈ lsB → m ∈ msB → Z2Bd s L M := fun h hl hm =>
-    ⟨le_trans h.1 (le_trans (z3_mem_sum_le hl) (by omega)),
-      fun χ hχ => le_trans (h.2 χ hχ) (le_trans (z3_mem_sum_le hm) (by omega))⟩
-  have mkC : ∀ {k} {φ : FregeFormula k} {s : ClosedFregeSchema k φ} {l m : Nat},
-      Z2Bd s l m → l ∈ lsC → m ∈ msC → Z2Bd s L M := fun h hl hm =>
-    ⟨le_trans h.1 (le_trans (z3_mem_sum_le hl) (by omega)),
-      fun χ hχ => le_trans (h.2 χ hχ) (le_trans (z3_mem_sum_le hm) (by omega))⟩
+  have mk (ls ms : List Nat) (hL : ls.sum ≤ L) (hM : ms.sum ≤ M)
+      {k} {φ : FregeFormula k} {s : ClosedFregeSchema k φ} {l m : Nat}
+      (h : Z2Bd s l m) (hl : l ∈ ls) (hm : m ∈ ms) : Z2Bd s L M :=
+    ⟨le_trans h.1 (le_trans (z3_mem_sum_le hl) hL),
+      fun χ hχ => le_trans (h.2 χ hχ) (le_trans (z3_mem_sum_le hm) hM)⟩
+  let mkA {k} {φ : FregeFormula k} {s : ClosedFregeSchema k φ} {l m : Nat}
+      (h : Z2Bd s l m) (hl : l ∈ lsA := by simp [lsA]) (hm : m ∈ msA := by simp [msA]) :=
+    mk lsA msA (by omega) (by omega) h hl hm
+  let mkB {k} {φ : FregeFormula k} {s : ClosedFregeSchema k φ} {l m : Nat}
+      (h : Z2Bd s l m) (hl : l ∈ lsB := by simp [lsB]) (hm : m ∈ msB := by simp [msB]) :=
+    mk lsB msB (by omega) (by omega) h hl hm
+  let mkC {k} {φ : FregeFormula k} {s : ClosedFregeSchema k φ} {l m : Nat}
+      (h : Z2Bd s l m) (hl : l ∈ lsC := by simp [lsC]) (hm : m ∈ msC := by simp [msC]) :=
+    mk lsC msC (by omega) (by omega) h hl hm
   have hz3 : ∀ t : ZMod 3, t ≠ 0 → t ≠ 1 → t = 2 := by decide
-  let mkCV : (t : ZMod 3) → ClosedFregeSchema 0 (z3Valid (z3Const t)) := fun t =>
-    if h0 : t = 0 then h0 ▸ sv0 else if h1' : t = 1 then h1' ▸ sv1 else (hz3 t h0 h1') ▸ sv2
-  let mkCN : (t : ZMod 3) → ClosedFregeSchema 0 (z3Eq (z3Neg (z3Const t)) (z3Const (-t))) := fun t =>
-    if h0 : t = 0 then h0 ▸ sn0 else if h1' : t = 1 then h1' ▸ sn1 else (hz3 t h0 h1') ▸ sn2
-  let mkCH : (t : ZMod 3) → ClosedFregeSchema 3
-      ((fregeAnd (fv 0) (z3H t (fv 1) (fv 2))).imp (z3Eq (fv 1, fv 2) (z3Const t))) := fun t =>
-    if h0 : t = 0 then h0 ▸ sh0 else if h1' : t = 1 then h1' ▸ sh1 else (hz3 t h0 h1') ▸ sh2
-  let mkCA : (t₁ t₂ : ZMod 3) →
-      ClosedFregeSchema 0 (z3Eq (z3Add (z3Const t₁) (z3Const t₂)) (z3Const (t₁ + t₂))) := fun t₁ t₂ =>
-    if h10 : t₁ = 0 then h10 ▸ (if h20 : t₂ = 0 then h20 ▸ sa00
-      else if h21 : t₂ = 1 then h21 ▸ sa01 else (hz3 t₂ h20 h21) ▸ sa02)
-    else if h11 : t₁ = 1 then h11 ▸ (if h20 : t₂ = 0 then h20 ▸ sa10
-      else if h21 : t₂ = 1 then h21 ▸ sa11 else (hz3 t₂ h20 h21) ▸ sa12)
-    else (hz3 t₁ h10 h11) ▸ (if h20 : t₂ = 0 then h20 ▸ sa20
-      else if h21 : t₂ = 1 then h21 ▸ sa21 else (hz3 t₂ h20 h21) ▸ sa22)
+  let sel3 {P : ZMod 3 → Type} (f0 : P 0) (f1 : P 1) (f2 : P 2) (t : ZMod 3) : P t :=
+    if h0 : t = 0 then h0 ▸ f0 else if h1' : t = 1 then h1' ▸ f1 else (hz3 t h0 h1') ▸ f2
+  have bd3Q : ∀ (P : ZMod 3 → Type) (Q : ∀ {t}, P t → Prop)
+      {f0 : P 0} {f1 : P 1} {f2 : P 2}, Q f0 → Q f1 → Q f2 → ∀ t, Q (sel3 f0 f1 f2 t) := by
+    intro P Q f0 f1 f2 b0 b1 b2 t; dsimp only [sel3]; split_ifs with h0 h1'
+    · subst h0; exact b0
+    · subst h1'; exact b1
+    · have h2' := hz3 t h0 h1'; subst h2'; exact b2
+  let CA_P (t₁ : ZMod 3) : Type :=
+    (t₂ : ZMod 3) → ClosedFregeSchema 0 (z3Eq (z3Add (z3Const t₁) (z3Const t₂)) (z3Const (t₁ + t₂)))
+  let bd3A (t₁ : ZMod 3) {f0 f1 f2} (b0 : Z2Bd f0 L M) (b1 : Z2Bd f1 L M) (b2 : Z2Bd f2 L M) :=
+    bd3Q (fun t₂ => ClosedFregeSchema 0 (z3Eq (z3Add (z3Const t₁) (z3Const t₂)) (z3Const (t₁ + t₂))))
+      (fun s => Z2Bd s L M) b0 b1 b2
   exact ⟨{
     L := L, M := M, L_pos := Nat.succ_pos _, M_pos := Nat.succ_pos _,
     exclToValid := s1, eqRefl := s2, eqSymm := s3, eqTrans := s4, addValid := s5,
     addCongrL := s6, addCongrR := s7, addZeroR := s8, addZeroL := s9, addAssoc := s10,
     consStep := s11, swap3 := s12, negValid := s13, negCongr := s14, negAdd := s15,
-    negCancel := s16, tripleCancel := s17, constValid := mkCV, constAdd := mkCA, constNeg := mkCN,
-    caseSplitP := s18, stripL0 := s19, stripL1 := s20, stripL2 := s21, constOfH := mkCH,
+    negCancel := s16, tripleCancel := s17,
+    constValid := sel3 sv0 sv1 sv2,
+    constAdd := sel3 (P := CA_P) (sel3 sa00 sa01 sa02) (sel3 sa10 sa11 sa12) (sel3 sa20 sa21 sa22),
+    constNeg := sel3 sn0 sn1 sn2,
+    caseSplitP := s18, stripL0 := s19, stripL1 := s20, stripL2 := s21,
+    constOfH := sel3 sh0 sh1 sh2,
     oneNeZero := s22, guardElim := s23, guard2Adj := s24, impExFalso := s25,
     impTrans := s26, andProjL := s27, peel0 := s28, peel1 := s29, peel2 := s30,
-    exclToValid_bd := mkA h1 (by simp [lsA]) (by simp [msA]),
-    eqRefl_bd := mkA h2 (by simp [lsA]) (by simp [msA]),
-    eqSymm_bd := mkA h3 (by simp [lsA]) (by simp [msA]),
-    eqTrans_bd := mkA h4 (by simp [lsA]) (by simp [msA]),
-    addValid_bd := mkA h5 (by simp [lsA]) (by simp [msA]),
-    addCongrL_bd := mkA h6 (by simp [lsA]) (by simp [msA]),
-    addCongrR_bd := mkA h7 (by simp [lsA]) (by simp [msA]),
-    addZeroR_bd := mkA h8 (by simp [lsA]) (by simp [msA]),
-    addZeroL_bd := mkA h9 (by simp [lsA]) (by simp [msA]),
-    addAssoc_bd := mkA h10 (by simp [lsA]) (by simp [msA]),
-    consStep_bd := mkA h11 (by simp [lsA]) (by simp [msA]),
-    swap3_bd := mkA h12 (by simp [lsA]) (by simp [msA]),
-    negValid_bd := mkA h13 (by simp [lsA]) (by simp [msA]),
-    negCongr_bd := mkA h14 (by simp [lsA]) (by simp [msA]),
-    negAdd_bd := mkA h15 (by simp [lsA]) (by simp [msA]),
-    negCancel_bd := mkA h16 (by simp [lsA]) (by simp [msA]),
-    tripleCancel_bd := mkA h17 (by simp [lsA]) (by simp [msA]),
-    constValid_bd := fun t => by
-      dsimp only [mkCV]
-      split_ifs with h0 h1'
-      · subst h0; exact mkB hv0 (by simp [lsB]) (by simp [msB])
-      · subst h1'; exact mkB hv1 (by simp [lsB]) (by simp [msB])
-      · have h2' := hz3 t h0 h1'; subst h2'; exact mkB hv2 (by simp [lsB]) (by simp [msB]),
-    constAdd_bd := fun t₁ t₂ => by
-      dsimp only [mkCA]; split_ifs with h10 h20 h21 h11 h20' h21' h20'' h21''
-      · subst h10; subst h20; exact mkB ha00 (by simp [lsB]) (by simp [msB])
-      · subst h10; subst h21; exact mkB ha01 (by simp [lsB]) (by simp [msB])
-      · subst h10; have h22 := hz3 t₂ h20 h21; subst h22; exact mkB ha02 (by simp [lsB]) (by simp [msB])
-      · subst h11; subst h20'; exact mkB ha10 (by simp [lsB]) (by simp [msB])
-      · subst h11; subst h21'; exact mkB ha11 (by simp [lsB]) (by simp [msB])
-      · subst h11; have h22 := hz3 t₂ h20' h21'; subst h22; exact mkB ha12 (by simp [lsB]) (by simp [msB])
-      · have h12 := hz3 t₁ h10 h11; subst h12; subst h20''; exact mkB ha20 (by simp [lsB]) (by simp [msB])
-      · have h12 := hz3 t₁ h10 h11; subst h12; subst h21''; exact mkB ha21 (by simp [lsB]) (by simp [msB])
-      · have h12 := hz3 t₁ h10 h11; subst h12; have h22 := hz3 t₂ h20'' h21''; subst h22
-        exact mkB ha22 (by simp [lsB]) (by simp [msB]),
-    constNeg_bd := fun t => by
-      dsimp only [mkCN]
-      split_ifs with h0 h1'
-      · subst h0; exact mkB hn0 (by simp [lsB]) (by simp [msB])
-      · subst h1'; exact mkB hn1 (by simp [lsB]) (by simp [msB])
-      · have h2' := hz3 t h0 h1'; subst h2'; exact mkB hn2 (by simp [lsB]) (by simp [msB]),
-    caseSplitP_bd := mkC h18 (by simp [lsC]) (by simp [msC]),
-    stripL0_bd := mkC h19 (by simp [lsC]) (by simp [msC]),
-    stripL1_bd := mkC h20 (by simp [lsC]) (by simp [msC]),
-    stripL2_bd := mkC h21 (by simp [lsC]) (by simp [msC]),
-    constOfH_bd := fun t => by
-      dsimp only [mkCH]
-      split_ifs with h0 h1'
-      · subst h0; exact mkC hh0 (by simp [lsC]) (by simp [msC])
-      · subst h1'; exact mkC hh1 (by simp [lsC]) (by simp [msC])
-      · have h2' := hz3 t h0 h1'; subst h2'; exact mkC hh2 (by simp [lsC]) (by simp [msC]),
-    oneNeZero_bd := mkC h22 (by simp [lsC]) (by simp [msC]),
-    guardElim_bd := mkC h23 (by simp [lsC]) (by simp [msC]),
-    guard2Adj_bd := mkC h24 (by simp [lsC]) (by simp [msC]),
-    impExFalso_bd := mkC h25 (by simp [lsC]) (by simp [msC]),
-    impTrans_bd := mkC h26 (by simp [lsC]) (by simp [msC]),
-    andProjL_bd := mkC h27 (by simp [lsC]) (by simp [msC]),
-    peel0_bd := mkC h28 (by simp [lsC]) (by simp [msC]),
-    peel1_bd := mkC h29 (by simp [lsC]) (by simp [msC]),
-    peel2_bd := mkC h30 (by simp [lsC]) (by simp [msC]) }, trivial⟩
+    exclToValid_bd := mkA h1, eqRefl_bd := mkA h2, eqSymm_bd := mkA h3, eqTrans_bd := mkA h4,
+    addValid_bd := mkA h5, addCongrL_bd := mkA h6, addCongrR_bd := mkA h7, addZeroR_bd := mkA h8,
+    addZeroL_bd := mkA h9, addAssoc_bd := mkA h10, consStep_bd := mkA h11, swap3_bd := mkA h12,
+    negValid_bd := mkA h13, negCongr_bd := mkA h14, negAdd_bd := mkA h15,
+    negCancel_bd := mkA h16, tripleCancel_bd := mkA h17,
+    constValid_bd := bd3Q (fun t => ClosedFregeSchema 0 (z3Valid (z3Const t)))
+      (fun s => Z2Bd s L M) (mkB hv0) (mkB hv1) (mkB hv2),
+    constAdd_bd := bd3Q CA_P (fun f => ∀ t₂, Z2Bd (f t₂) L M)
+      (bd3A 0 (mkB ha00) (mkB ha01) (mkB ha02)) (bd3A 1 (mkB ha10) (mkB ha11) (mkB ha12))
+      (bd3A 2 (mkB ha20) (mkB ha21) (mkB ha22)),
+    constNeg_bd := bd3Q (fun t => ClosedFregeSchema 0 (z3Eq (z3Neg (z3Const t)) (z3Const (-t))))
+      (fun s => Z2Bd s L M) (mkB hn0) (mkB hn1) (mkB hn2),
+    caseSplitP_bd := mkC h18, stripL0_bd := mkC h19, stripL1_bd := mkC h20, stripL2_bd := mkC h21,
+    constOfH_bd := bd3Q
+      (fun t => ClosedFregeSchema 3 ((fregeAnd (fv 0) (z3H t (fv 1) (fv 2))).imp (z3Eq (fv 1, fv 2) (z3Const t))))
+      (fun s => Z2Bd s L M) (mkC hh0) (mkC hh1) (mkC hh2),
+    oneNeZero_bd := mkC h22, guardElim_bd := mkC h23, guard2Adj_bd := mkC h24,
+    impExFalso_bd := mkC h25, impTrans_bd := mkC h26, andProjL_bd := mkC h27,
+    peel0_bd := mkC h28, peel1_bd := mkC h29, peel2_bd := mkC h30 }, trivial⟩
 
 /-- Negation preserves `z3PairMax`. -/
 theorem z3_pairMax_comm {N : Nat} (A : Z3Pair N) : z3PairMax (z3Neg A) = z3PairMax A := by
@@ -711,7 +659,9 @@ structure Z3Ctx (SM B0 Mlen Bσ Bline : Nat) : Prop where
 /-- Derives `SM * (1 + Bσ) ≤ Bline` from `Z3Ctx`. -/
 theorem Z3Ctx.mσ {SM B0 Mlen Bσ Bline : Nat}
     (hc : Z3Ctx SM B0 Mlen Bσ Bline) : SM * (1 + Bσ) ≤ Bline := by
-  have := hc.bline_le; have := hc.sm_pos; nlinarith
+  have h1 := hc.bline_le
+  have h2 := Nat.mul_le_mul_right (1 + Bσ) (Nat.le_mul_of_pos_left SM (by decide : 0 < 20))
+  omega
 
 /-- Derives `(B0 + 40) * (Mlen ^ 4 + 1) ≤ Bσ` from `Z3Ctx`. -/
 theorem Z3Ctx.bp_le_bσ {SM B0 Mlen Bσ Bline : Nat}
@@ -719,9 +669,20 @@ theorem Z3Ctx.bp_le_bσ {SM B0 Mlen Bσ Bline : Nat}
   have := hc.bp_le; omega
 
 /-- Upper bound `B0 ≤ (B0 + 40) * (Mlen ^ 4 + 1)`. -/
-theorem Z3Ctx.b0_le_bp {B0 Mlen : Nat} : B0 ≤ (B0 + 40) * (Mlen ^ 4 + 1) := by
-  have h1 : 1 ≤ Mlen ^ 4 + 1 := Nat.succ_pos _
-  nlinarith
+theorem Z3Ctx.b0_le_bp {B0 Mlen : Nat} : B0 ≤ (B0 + 40) * (Mlen ^ 4 + 1) :=
+  le_trans (Nat.le_add_right B0 40) (Nat.le_mul_of_pos_right _ (Nat.succ_pos _))
+
+private theorem Z3Ctx.le_bσ_of_le_2650 {SM B0 Mlen Bσ Bline : Nat}
+    (hc : Z3Ctx SM B0 Mlen Bσ Bline) {a : Nat} (ha : a ≤ 2650) : a ≤ Bσ := by
+  have h1 := hc.b0_ge3; have h2 := hc.bp_le
+  have hmul := Nat.mul_le_mul (by omega : 43 ≤ B0 + 40) (by omega : 1 ≤ Mlen ^ 4 + 1)
+  omega
+
+private theorem Z3Ctx.le_bline_of_le_bσ {SM B0 Mlen Bσ Bline : Nat}
+    (hc : Z3Ctx SM B0 Mlen Bσ Bline) {a : Nat} (ha : a ≤ 20 * Bσ + 50020) : a ≤ Bline := by
+  have h1 := hc.bline_le
+  have h2 := Nat.mul_le_mul_right (1 + Bσ) (Nat.mul_le_mul_left 20 hc.sm_pos)
+  omega
 
 private theorem Z3Ctx.bal_le {SM B0 Mlen Bσ Bline N : Nat}
     (_hc : Z3Ctx SM B0 Mlen Bσ Bline) (xs : List (Z3Pair N)) (hlen : xs.length ≤ Mlen)
@@ -738,35 +699,37 @@ theorem Z3Ctx.bal_le_bσ {SM B0 Mlen Bσ Bline N : Nat}
 
 private theorem Z3Ctx.valid_le {SM B0 Mlen Bσ Bline N : Nat}
     (hc : Z3Ctx SM B0 Mlen Bσ Bline) {A : Z3Pair N} (hA : z3PairMax A ≤ Bσ) :
-    (z3Valid A).formSize ≤ Bline := by
-  have h1 := z3Valid_formSize A; have h2 := hc.bline_le; have h3 := hc.sm_pos; nlinarith
+    (z3Valid A).formSize ≤ Bline :=
+  hc.le_bline_of_le_bσ (le_trans (z3Valid_formSize A) (by omega))
 
 private theorem Z3Ctx.valid_ten_le {SM B0 Mlen Bσ Bline N : Nat}
     (hc : Z3Ctx SM B0 Mlen Bσ Bline) {A : Z3Pair N} (hA : z3PairMax A ≤ B0) :
-    10 * (z3Valid A).formSize + 10 ≤ Bline := by
-  have h1 := z3Valid_formSize A; have h2 := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen)
-  have h3 := hc.bp_le; have h4 := hc.bline_le; have h5 := hc.sm_pos; nlinarith
+    10 * (z3Valid A).formSize + 10 ≤ Bline :=
+  have h1 := z3Valid_formSize A
+  have h2 : B0 ≤ Bσ := le_trans Z3Ctx.b0_le_bp hc.bp_le_bσ
+  hc.le_bline_of_le_bσ (by omega)
 
 private theorem Z3Ctx.eq_ten_le {SM B0 Mlen Bσ Bline N : Nat}
     (hc : Z3Ctx SM B0 Mlen Bσ Bline) {A B : Z3Pair N}
     (hA : z3PairMax A ≤ B0) (hB : z3PairMax B ≤ B0) :
-    10 * (z3Eq A B).formSize + 10 ≤ Bline := by
-  have h1 := z3Eq_formSize A B; have h2 := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen)
-  have h3 := hc.bp_le; have h4 := hc.bline_le; have h5 := hc.sm_pos; nlinarith
+    10 * (z3Eq A B).formSize + 10 ≤ Bline :=
+  have h1 := z3Eq_formSize A B
+  have h2 := Nat.mul_le_mul_left 50 (Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen))
+  have h3 := hc.bp_le
+  hc.le_bline_of_le_bσ (by omega)
 
 /-- AST line-size bound `(z3Eq A B).formSize ≤ Bline` when `A, B` are bounded by `Bσ`. -/
 theorem Z3Ctx.eq_le {SM B0 Mlen Bσ Bline N : Nat}
     (hc : Z3Ctx SM B0 Mlen Bσ Bline) {A B : Z3Pair N}
     (hA : z3PairMax A ≤ Bσ) (hB : z3PairMax B ≤ Bσ) :
-    (z3Eq A B).formSize ≤ Bline := by
-  have h1 := z3Eq_formSize A B; have h2 := hc.bline_le; have h3 := hc.sm_pos; nlinarith
+    (z3Eq A B).formSize ≤ Bline :=
+  hc.le_bline_of_le_bσ (le_trans (z3Eq_formSize A B) (by omega))
 
 /-- Substitution bound for `z3Const t` against the `Z3Ctx` threshold `(B0 + 40) * (Mlen ^ 4 + 1)`. -/
 theorem Z3Ctx.const_le_bp {B0 Mlen : Nat} (t : ZMod 3) {N : Nat} :
-    z3PairMax (z3Const (N := N) t) ≤ (B0 + 40) * (Mlen ^ 4 + 1) := by
-  have h := z3Const_max_le (N := N) t
-  have h1 : 1 ≤ Mlen ^ 4 + 1 := Nat.succ_pos _
-  nlinarith
+    z3PairMax (z3Const (N := N) t) ≤ (B0 + 40) * (Mlen ^ 4 + 1) :=
+  le_trans (z3Const_max_le (N := N) t)
+    (le_trans (by omega : 3 ≤ B0 + 40) (Nat.le_mul_of_pos_right _ (Nat.succ_pos _)))
 
 private theorem Z3Ctx.add_le_bσ {SM B0 Mlen Bσ Bline N : Nat}
     (hc : Z3Ctx SM B0 Mlen Bσ Bline) {A B : Z3Pair N}
@@ -903,7 +866,7 @@ private theorem z3TreeBd_le_two_add_one (C n : Nat) : z3TreeBd C n ≤ (2 * n + 
   dsimp only [z3TreeBd]
   rcases Nat.eq_zero_or_pos n with rfl | hpos
   · simp
-  · rw [max_eq_right hpos]; have := Nat.sub_le (2 * n) 1; nlinarith
+  · rw [max_eq_right hpos]; exact Nat.mul_le_mul_right C (by omega)
 
 /-- Composes two cumulative line-length bounds `a1 ≤ b0 + c1` and `a2 ≤ a1 + c2`. -/
 theorem z3_up_step {b0 a1 a2 c1 c2 rhs : Nat} (h1 : a1 ≤ b0 + c1)
@@ -916,17 +879,20 @@ private theorem z3_cons_arith {L p1 p2 n : Nat} (hp1 : 1 ≤ p1) (hsum : p1 + p2
     (4 * p2 + 1) * (10 * (L + 6)) + (L + 1) + z3TreeBd (L + 6) p1 + z3TreeBd (L + 6) p2 +
       (L + 3) + (L + 2) ≤ (4 * n + 1) * (10 * (L + 6)) := by
   have hbd1 : z3TreeBd (L + 6) p1 ≤ 2 * p1 * (L + 6) := by
-    rw [z3TreeBd_pos _ _ hp1]; have := Nat.sub_le (2 * p1) 1; nlinarith
+    rw [z3TreeBd_pos _ _ hp1]; exact Nat.mul_le_mul_right (L + 6) (Nat.sub_le _ 1)
   have hbd2 := z3TreeBd_le_two_add_one (L + 6) p2
   have hc_eq : (4 * p2 + 1) * (10 * (L + 6)) ≤ (2 * n + 1) * (10 * (L + 6)) :=
     Nat.mul_le_mul_right _ (by omega)
-  have hl6 : 1 ≤ L + 6 := by omega
-  have hrem : (L + 1) + 2 * p1 * (L + 6) + (2 * p2 + 1) * (L + 6) + (L + 3) + (L + 2) ≤
-      2 * n * (10 * (L + 6)) := by
-    nlinarith
-  nlinarith
+  have hrem1 : 2 * p1 * (L + 6) + (2 * p2 + 1) * (L + 6) + 3 * (L + 6) ≤ 2 * n * (10 * (L + 6)) := by
+    have := Nat.mul_le_mul_right (L + 6) (by omega : 2 * p1 + (2 * p2 + 1) + 3 ≤ 20 * n)
+    calc 2 * p1 * (L + 6) + (2 * p2 + 1) * (L + 6) + 3 * (L + 6)
+        = (2 * p1 + (2 * p2 + 1) + 3) * (L + 6) := by ring
+      _ ≤ 20 * n * (L + 6) := this
+      _ = 2 * n * (10 * (L + 6)) := by ring
+  have hrhs : (2 * n + 1) * (10 * (L + 6)) + 2 * n * (10 * (L + 6)) = (4 * n + 1) * (10 * (L + 6)) := by ring
+  omega
 
-private theorem z3_erase_arith {L k ys er idx : Nat} (hL : 1 ≤ L) (her : er ≤ ys)
+private theorem z3_erase_arith {L k ys er idx : Nat} (_hL : 1 ≤ L) (her : er ≤ ys)
     (_hidx : idx ≤ k) :
     (4 * ys + 1) * (10 * (L + 6)) + (k + 1) * ((12 * ys + 1) * (10 * (L + 6))) + (L + 1) +
       (L + 2) + z3TreeBd (L + 6) er + (L + 3) + (L + 2) + (4 * er + 1) * (10 * (L + 6)) +
@@ -939,13 +905,19 @@ private theorem z3_erase_arith {L k ys er idx : Nat} (hL : 1 ≤ L) (her : er �
     Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ (by omega))
   have hmul2 : (4 * ys + 1) * (10 * (L + 6)) + (4 * er + 1) * (10 * (L + 6)) +
       (2 * ys + 1) * (L + 6) + 8 * (L + 6) ≤ (12 * (ys + 1) + 1) * (10 * (L + 6)) := by
-    nlinarith
+    have := Nat.mul_le_mul_right (L + 6) (by omega :
+      (4 * ys + 1) * 10 + (4 * er + 1) * 10 + (2 * ys + 1) + 8 ≤ (12 * (ys + 1) + 1) * 10)
+    calc (4 * ys + 1) * (10 * (L + 6)) + (4 * er + 1) * (10 * (L + 6)) + (2 * ys + 1) * (L + 6) +
+          8 * (L + 6)
+        = ((4 * ys + 1) * 10 + (4 * er + 1) * 10 + (2 * ys + 1) + 8) * (L + 6) := by ring
+      _ ≤ ((12 * (ys + 1) + 1) * 10) * (L + 6) := this
+      _ = (12 * (ys + 1) + 1) * (10 * (L + 6)) := by ring
   have hmul3 : (k + 1 + 1) * ((12 * (ys + 1) + 1) * (10 * (L + 6))) =
       (k + 1) * ((12 * (ys + 1) + 1) * (10 * (L + 6))) +
         (12 * (ys + 1) + 1) * (10 * (L + 6)) := by ring
   omega
 
-private theorem z3_perm_arith {L xs idx ys : Nat} (hL : 1 ≤ L) (hy : ys = xs + 1)
+private theorem z3_perm_arith {L xs idx ys : Nat} (_hL : 1 ≤ L) (hy : ys = xs + 1)
     (hidx : idx + 1 ≤ xs + 1) :
     (4 * xs + 1) * (10 * (L + 6)) + 20 * (xs + 1) ^ 3 * (10 * (L + 6)) + (L + 1) +
       (idx + 1) * ((12 * ys + 1) * (10 * (L + 6))) + (L + 1) + (L + 2) + (L + 2) ≤
@@ -953,16 +925,32 @@ private theorem z3_perm_arith {L xs idx ys : Nat} (hL : 1 ≤ L) (hy : ys = xs +
   subst hy
   have her_le : (idx + 1) * ((12 * (xs + 1) + 1) * (10 * (L + 6))) ≤
       (xs + 1) * ((12 * (xs + 1) + 1) * (10 * (L + 6))) := Nat.mul_le_mul_right _ hidx
+  have h12 : (xs + 1) * (12 * (xs + 1) + 1) = 12 * (xs + 1) ^ 2 + (xs + 1) := by ring
+  have hsq : xs + 1 ≤ (xs + 1) ^ 2 := Nat.le_self_pow (by decide : 2 ≠ 0) _
+  have hexp : 20 * (xs + 1 + 1) ^ 3 =
+      20 * (xs + 1) ^ 3 + 60 * (xs + 1) ^ 2 + 60 * (xs + 1) + 20 := by ring
   have hcube : 20 * (xs + 1) ^ 3 + (4 * xs + 1) + (xs + 1) * (12 * (xs + 1) + 1) + 1 ≤
-      20 * (xs + 1 + 1) ^ 3 := by nlinarith
-  nlinarith
+      20 * (xs + 1 + 1) ^ 3 := by omega
+  have hm := Nat.mul_le_mul_right (10 * (L + 6)) hcube
+  have h4 : (L + 1) + (L + 1) + (L + 2) + (L + 2) ≤ 1 * (10 * (L + 6)) := by omega
+  have her_le' : (idx + 1) * ((12 * (xs + 1) + 1) * (10 * (L + 6))) ≤
+      ((xs + 1) * (12 * (xs + 1) + 1)) * (10 * (L + 6)) := by
+    rw [Nat.mul_assoc]; exact her_le
+  have hsum : (4 * xs + 1) * (10 * (L + 6)) + 20 * (xs + 1) ^ 3 * (10 * (L + 6)) +
+      ((xs + 1) * (12 * (xs + 1) + 1)) * (10 * (L + 6)) + 1 * (10 * (L + 6)) =
+      (20 * (xs + 1) ^ 3 + (4 * xs + 1) + (xs + 1) * (12 * (xs + 1) + 1) + 1) *
+        (10 * (L + 6)) := by ring
+  omega
 
-private theorem z3_append0_arith {L ys : Nat} (hL : 1 ≤ L) :
+private theorem z3_append0_arith {L ys : Nat} (_hL : 1 ≤ L) :
     z3TreeBd (L + 6) ys + (L + 1) ≤ (0 + 1) * ((12 * (0 + ys) + 1) * (10 * (L + 6))) := by
   have hbd := z3TreeBd_le_two_add_one (L + 6) ys
-  nlinarith
+  have hm := Nat.mul_le_mul_right (L + 6) (by omega : 2 * ys + 1 + 1 ≤ (12 * ys + 1) * 10)
+  have hlin : (12 * ys + 1) * 10 * (L + 6) = (0 + 1) * ((12 * (0 + ys) + 1) * (10 * (L + 6))) := by ring
+  have hadd : (2 * ys + 1) * (L + 6) + (L + 6) = (2 * ys + 1 + 1) * (L + 6) := by ring
+  omega
 
-private theorem z3_append_arith {L xs ys : Nat} (hL : 1 ≤ L) :
+private theorem z3_append_arith {L xs ys : Nat} (_hL : 1 ≤ L) :
     (4 * xs + 1) * (10 * (L + 6)) + (L + 1) + z3TreeBd (L + 6) xs + z3TreeBd (L + 6) ys +
       (L + 3) + (xs + 1) * ((12 * (xs + ys) + 1) * (10 * (L + 6))) + (L + 1) +
       (4 * (xs + ys) + 1) * (10 * (L + 6)) + (L + 1) + (L + 2) + (L + 2) + (L + 2) ≤
@@ -974,13 +962,22 @@ private theorem z3_append_arith {L xs ys : Nat} (hL : 1 ≤ L) :
     Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ (by omega))
   have htail : (4 * xs + 1) * (10 * (L + 6)) + (2 * xs + 1) * (L + 6) +
       (2 * ys + 1) * (L + 6) + (4 * (xs + ys) + 1) * (10 * (L + 6)) + 10 * (L + 6) ≤
-      (12 * (xs + 1 + ys) + 1) * (10 * (L + 6)) := by nlinarith
+      (12 * (xs + 1 + ys) + 1) * (10 * (L + 6)) := by
+    have hm := Nat.mul_le_mul_right (L + 6) (by omega :
+      (4 * xs + 1) * 10 + (2 * xs + 1) + (2 * ys + 1) + (4 * (xs + ys) + 1) * 10 + 10 ≤
+        (12 * (xs + 1 + ys) + 1) * 10)
+    calc (4 * xs + 1) * (10 * (L + 6)) + (2 * xs + 1) * (L + 6) +
+          (2 * ys + 1) * (L + 6) + (4 * (xs + ys) + 1) * (10 * (L + 6)) + 10 * (L + 6)
+        = ((4 * xs + 1) * 10 + (2 * xs + 1) + (2 * ys + 1) + (4 * (xs + ys) + 1) * 10 + 10) *
+            (L + 6) := by ring
+      _ ≤ (12 * (xs + 1 + ys) + 1) * 10 * (L + 6) := hm
+      _ = (12 * (xs + 1 + ys) + 1) * (10 * (L + 6)) := by ring
   have hmul : (xs + 1 + 1) * ((12 * (xs + 1 + ys) + 1) * (10 * (L + 6))) =
       (xs + 1) * ((12 * (xs + 1 + ys) + 1) * (10 * (L + 6))) +
         (12 * (xs + 1 + ys) + 1) * (10 * (L + 6)) := by ring
   omega
 
-private theorem z3_flatten_arith {L Mlen flL flR a b' : Nat} (hL : 1 ≤ L) (ha : 1 ≤ a)
+private theorem z3_flatten_arith {L Mlen flL flR a b' : Nat} (_hL : 1 ≤ L) (ha : 1 ≤ a)
     (hb : 1 ≤ b') (hflL : flL ≤ Mlen) (hflLR : flL + flR ≤ Mlen) :
     z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (L + 6))) a +
       z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (L + 6))) b' + (L + 1) + (L + 1) +
@@ -988,12 +985,16 @@ private theorem z3_flatten_arith {L Mlen flL flR a b' : Nat} (hL : 1 ≤ L) (ha 
       z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (L + 6))) (a + b') := by
   have hm1 : (flL + 1) * (12 * (flL + flR) + 1) ≤ (Mlen + 1) * (12 * Mlen + 1) :=
     Nat.mul_le_mul (by omega) (by omega)
-  have hm2 : (Mlen + 1) * (12 * Mlen + 1) ≤ 13 * (Mlen + 1) ^ 2 := by nlinarith
+  have hm2 : (Mlen + 1) * (12 * Mlen + 1) ≤ 13 * (Mlen + 1) ^ 2 := by
+    have : 12 * Mlen + 1 ≤ 13 * (Mlen + 1) := by omega
+    calc (Mlen + 1) * (12 * Mlen + 1) ≤ (Mlen + 1) * (13 * (Mlen + 1)) := Nat.mul_le_mul_left _ this
+      _ = 13 * (Mlen + 1) ^ 2 := by ring
   have hm12 := Nat.mul_le_mul_right (10 * (L + 6)) (le_trans hm1 hm2)
   have hm_assoc : (flL + 1) * ((12 * (flL + flR) + 1) * (10 * (L + 6))) ≤
       13 * (Mlen + 1) ^ 2 * (10 * (L + 6)) := by simpa only [Nat.mul_assoc] using hm12
-  have h1 : 1 ≤ (Mlen + 1) ^ 2 := by nlinarith
-  have h4 : 4 * L + 6 ≤ (Mlen + 1) ^ 2 * (10 * (L + 6)) := by nlinarith
+  have h1 : 1 ≤ (Mlen + 1) ^ 2 := Nat.one_le_pow 2 _ (by omega)
+  have h4 : 4 * L + 6 ≤ (Mlen + 1) ^ 2 * (10 * (L + 6)) :=
+    le_trans (by omega) (Nat.le_mul_of_pos_left (10 * (L + 6)) h1)
   have h14 : 13 * (Mlen + 1) ^ 2 * (10 * (L + 6)) + (Mlen + 1) ^ 2 * (10 * (L + 6)) =
       14 * (Mlen + 1) ^ 2 * (10 * (L + 6)) := by ring
   have hm3 : (flL + 1) * ((12 * (flL + flR) + 1) * (10 * (L + 6))) + (L + 1) + (L + 1) +
@@ -1015,17 +1016,19 @@ private theorem z3_mapNeg_arith {L a b' n : Nat} (ha1 : 1 ≤ a) (hb1 : 1 ≤ b'
     exact Nat.mul_le_mul_right _ (Nat.sub_le (2 * b') 1)
   have h3 : (L + 2) + (L + 1) + (L + 1) + (L + 2) + (L + 2) ≤ 5 * (L + 6) := by omega
   have hab1 : a + b' ≤ a * b' + 1 := by
-    have : (a - 1) * (b' - 1) ≥ 0 := Nat.zero_le _; nlinarith
+    obtain ⟨a', rfl⟩ := Nat.exists_eq_add_of_le' ha1
+    obtain ⟨b0, rfl⟩ := Nat.exists_eq_add_of_le' hb1
+    have : (a' + 1) * (b0 + 1) = a' * b0 + a' + b0 + 1 := by ring
+    omega
   have hab2 : 18 ≤ 18 * (a * b') := Nat.le_mul_of_pos_right 18 (Nat.mul_pos ha1 hb1)
   have hex : (a + b') ^ 2 = a ^ 2 + 2 * (a * b') + b' ^ 2 := by ring
   have halg : 2 * a + 2 * b' + 10 * (a ^ 2 + 1) + 10 * (b' ^ 2 + 1) + 5 ≤
-      10 * ((a + b') ^ 2 + 1) := by
-    nlinarith only [hab1, hab2, hex]
+      10 * ((a + b') ^ 2 + 1) := by omega
   have hm := Nat.mul_le_mul_right (L + 6) halg
   calc z3TreeBd (L + 6) a + z3TreeBd (L + 6) b' + 10 * (a ^ 2 + 1) * (L + 6) +
         10 * (b' ^ 2 + 1) * (L + 6) + (L + 2) + (L + 1) + (L + 1) + (L + 2) + (L + 2)
       ≤ 2 * a * (L + 6) + 2 * b' * (L + 6) + 10 * (a ^ 2 + 1) * (L + 6) +
-          10 * (b' ^ 2 + 1) * (L + 6) + 5 * (L + 6) := by linarith only [h1, h2, h3]
+          10 * (b' ^ 2 + 1) * (L + 6) + 5 * (L + 6) := by omega
     _ = (2 * a + 2 * b' + 10 * (a ^ 2 + 1) + 10 * (b' ^ 2 + 1) + 5) * (L + 6) := by ring
     _ ≤ (10 * ((a + b') ^ 2 + 1)) * (L + 6) := hm
     _ = 10 * ((a + b') ^ 2 + 1) * (L + 6) := rfl
@@ -1123,7 +1126,7 @@ private noncomputable def z3EmitConsAux (S : Z3Schemas) {N m B0 Mlen Bσ Bline :
       have hp1_mlen : p.1.length ≤ Mlen := by simp only [List.length_cons] at hMlen hp ⊢; omega
       have hp2_b0 : ∀ P ∈ p.2, z3PairMax P ≤ B0 := fun P hP => hB0 P (hmem.2 P hP)
       have hp1_b0 : ∀ P ∈ p.1, z3PairMax P ≤ B0 := fun P hP => hB0 P (hmem.1 P hP)
-      let sRec := z3EmitConsAux S hc k p.2 A b hp2_len hb hp2_mlen hA0 hp2_b0 hvalA
+      have sRec := z3EmitConsAux S hc k p.2 A b hp2_len hb hp2_mlen hA0 hp2_b0 hvalA
         fun P hP => hvalYs P (hmem.2 P hP)
       let P1 := z3BalSum p.1; let P2 := z3BalSum p.2
       let Ap2 := z3BalSum (A :: p.2); let AddAp2 := z3Add A P2
@@ -1133,20 +1136,20 @@ private noncomputable def z3EmitConsAux (S : Z3Schemas) {N m B0 Mlen Bσ Bline :
         (List.mem_cons.mp hP).elim (fun h => h ▸ hA0) fun h => hp2_b0 P h
       have hA_bσ := le_trans hA_bp hc.bp_le_bσ; have hP1_bσ := le_trans hP1_bp hc.bp_le_bσ
       have hP2_bσ := le_trans hP2_bp hc.bp_le_bσ; have hAp2_bσ := le_trans hAp2_bp hc.bp_le_bσ
-      let sCg := z3EmitAddCongrL S hc sRec.out sRec.maxF Ap2 AddAp2 P1
+      have sCg := z3EmitAddCongrL S hc sRec.out sRec.maxF Ap2 AddAp2 P1
         hAp2_bσ (hc.add_le_bσ hA_bp hP2_bp) hP1_bσ (sRec.out.lines.length - 1) sRec.last
-      let sV1 := z3EmitBalValid S hc p.1.length p.1 sCg.out le_rfl sCg.maxF hp1_mlen hp1_b0
+      have sV1 := z3EmitBalValid S hc p.1.length p.1 sCg.out le_rfl sCg.maxF hp1_mlen hp1_b0
         fun P hP => let w := hvalYs P (hmem.1 P hP)
           ⟨Classical.choose w, sCg.mono _ _ (sRec.mono _ _ (Classical.choose_spec w))⟩
-      let sV2 := z3EmitBalValid S hc p.2.length p.2 sV1.out le_rfl sV1.maxF (by omega) hp2_b0
+      have sV2 := z3EmitBalValid S hc p.2.length p.2 sV1.out le_rfl sV1.maxF (by omega) hp2_b0
         fun P hP => let w := hvalYs P (hmem.2 P hP)
           ⟨Classical.choose w, sV1.mono _ _ (sCg.mono _ _ (sRec.mono _ _ (Classical.choose_spec w)))⟩
-      let sStep := z2StepMP3 sV2.out S.consStep (z3_sigma6 A.1 A.2 P1.1 P1.2 P2.1 P2.2)
+      have sStep := z2StepMP3 sV2.out S.consStep (z3_sigma6 A.1 A.2 P1.1 P1.2 P2.1 P2.2)
         (Classical.choose hvalA) (sV1.out.lines.length - 1) (sV2.out.lines.length - 1)
         (sV2.mono _ _ (sV1.mono _ _ (sCg.mono _ _ (sRec.mono _ _ (Classical.choose_spec hvalA)))))
         (sV2.mono _ _ sV1.last) sV2.last S.consStep_bd.1 S.consStep_bd.2
         (z3_sigma6_pair hA_bσ hP1_bσ hP2_bσ) sV2.maxF le_rfl hc.mσ
-      let sTr := z3EmitEqTrans S hc sStep.out sStep.maxF
+      have sTr := z3EmitEqTrans S hc sStep.out sStep.maxF
         (z3Add Ap2 P1) (z3Add AddAp2 P1) (z3Add A (z3Add P1 P2))
         (hc.add_le_bσ hAp2_bp hP1_bp) (hc.addL_le_bσ hA_bp hP2_bp hP1_bp)
         (hc.addR_le_bσ hA_bp hP1_bp hP2_bp) (sCg.out.lines.length - 1) (sStep.out.lines.length - 1)
@@ -1174,16 +1177,6 @@ private noncomputable def z3EmitConsAux (S : Z3Schemas) {N m B0 Mlen Bσ Bline :
             dsimp only [P1, P2]; rw [hpq1, hpq2]; rw [z3BalSum]
           rw [h1, h2]; exact sTr.last }
 
-private noncomputable def z3EmitCons (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
-    (hc : Z3Ctx S.M B0 Mlen Bσ Bline) {hyps : List (FregeFormula N)}
-    {extDefs : List (FregeFormula (N + m))} (b : EFBuilder hyps extDefs)
-    (hb : z2_efMaxForm b Bline) (A : Z3Pair (N + m)) (ys : List (Z3Pair (N + m)))
-    (hMlen : ys.length + 1 ≤ Mlen) (hA0 : z3PairMax A ≤ B0) (hYs0 : ∀ P ∈ ys, z3PairMax P ≤ B0)
-    (hvalA : ∃ i, b.HasLine i (z3Valid A)) (hvalYs : ∀ P ∈ ys, ∃ i, b.HasLine i (z3Valid P)) :
-    Z2StepOut b ((4 * ys.length + 1) * (10 * (S.L + 6))) Bline
-      (z3Eq (z3BalSum (A :: ys)) (z3Add A (z3BalSum ys))) :=
-  z3EmitConsAux S hc ys.length ys A b le_rfl hb hMlen hA0 hYs0 hvalA hvalYs
-
 private noncomputable def z3EmitEraseAt (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
     (hc : Z3Ctx S.M B0 Mlen Bσ Bline) {hyps : List (FregeFormula N)}
     {extDefs : List (FregeFormula (N + m))} :
@@ -1195,7 +1188,7 @@ private noncomputable def z3EmitEraseAt (S : Z3Schemas) {N m B0 Mlen Bσ Bline :
   | [], _, hi, _, _, _, _, _ => absurd hi (Nat.not_lt_zero _)
   | x :: ys, 0, _, b, hb, hMlen, hB0, hval =>
       z2StepCast
-        (z3EmitCons S hc b hb x ys hMlen (hB0 x List.mem_cons_self)
+        (z3EmitConsAux S hc ys.length ys x b le_rfl hb hMlen (hB0 x List.mem_cons_self)
           (fun P hP => hB0 P (List.mem_cons_of_mem _ hP))
           (hval x List.mem_cons_self) (fun P hP => hval P (List.mem_cons_of_mem _ hP)))
         (by rw [List.length_cons, Nat.zero_add, Nat.one_mul]
@@ -1231,30 +1224,24 @@ private noncomputable def z3EmitEraseAt (S : Z3Schemas) {N m B0 Mlen Bσ Bline :
         hc.bal_le_bσ (x :: ys) hMlen hB0
       have hXer_bσ : z3PairMax (z3BalSum (x :: ys.eraseIdx k)) ≤ Bσ :=
         le_trans hXer_bp hc.bp_le_bσ
-      have hA_xy_bσ : z3PairMax (z3Add x (z3BalSum ys)) ≤ Bσ := by
-        have := z3Add_max_le x (z3BalSum ys); have := hc.bp_le; omega
-      have hA_ykEr_bσ : z3PairMax (z3Add yk er) ≤ Bσ := by
-        have := z3Add_max_le yk er; have := hc.bp_le; omega
-      have hA_xYkEr_bσ : z3PairMax (z3Add x (z3Add yk er)) ≤ Bσ := by
-        have := z3Add_max_le x (z3Add yk er); have := z3Add_max_le yk er; have := hc.bp_le; omega
-      have hA_xEr_bσ : z3PairMax (z3Add x er) ≤ Bσ := by
-        have := z3Add_max_le x er; have := hc.bp_le; omega
-      have hA_ykXEr_bσ : z3PairMax (z3Add yk (z3Add x er)) ≤ Bσ := by
-        have := z3Add_max_le yk (z3Add x er); have := z3Add_max_le x er; have := hc.bp_le; omega
-      have hA_ykXer_bσ : z3PairMax (z3Add yk (z3BalSum (x :: ys.eraseIdx k))) ≤ Bσ := by
-        have := z3Add_max_le yk (z3BalSum (x :: ys.eraseIdx k)); have := hc.bp_le; omega
-      let s1 := z3EmitCons S hc b hb x ys hMlen (hB0 x List.mem_cons_self) hYs_b0
+      have hA_xy_bσ := hc.add_le_bσ hX_bp hYs_bp
+      have hA_ykEr_bσ := hc.add_le_bσ hYk_bp hEr_bp
+      have hA_xYkEr_bσ := hc.addR_le_bσ hX_bp hYk_bp hEr_bp
+      have hA_xEr_bσ := hc.add_le_bσ hX_bp hEr_bp
+      have hA_ykXEr_bσ := hc.addR_le_bσ hYk_bp hX_bp hEr_bp
+      have hA_ykXer_bσ := hc.add_le_bσ hYk_bp hXer_bp
+      have s1 := z3EmitConsAux S hc ys.length ys x b le_rfl hb hMlen (hB0 x List.mem_cons_self) hYs_b0
         (hval x List.mem_cons_self) (fun P hP => hval P (List.mem_cons_of_mem _ hP))
-      let s2 := z3EmitEraseAt S hc ys k hk' s1.out s1.maxF hYs_mlen hYs_b0
+      have s2 := z3EmitEraseAt S hc ys k hk' s1.out s1.maxF hYs_mlen hYs_b0
         fun P hP => let w := hval P (List.mem_cons_of_mem _ hP)
                     ⟨Classical.choose w, s1.mono _ _ (Classical.choose_spec w)⟩
-      let s3 := z3EmitAddCongrR S hc s2.out s2.maxF x (z3BalSum ys) (z3Add yk er)
+      have s3 := z3EmitAddCongrR S hc s2.out s2.maxF x (z3BalSum ys) (z3Add yk er)
         hX_bσ hYs_bσ hA_ykEr_bσ (s2.out.lines.length - 1) s2.last
-      let s4 := z3EmitEqTrans S hc s3.out s3.maxF
+      have s4 := z3EmitEqTrans S hc s3.out s3.maxF
         (z3BalSum (x :: ys)) (z3Add x (z3BalSum ys)) (z3Add x (z3Add yk er))
         hXys_bσ hA_xy_bσ hA_xYkEr_bσ (s1.out.lines.length - 1) (s3.out.lines.length - 1)
         (s3.mono _ _ (s2.mono _ _ s1.last)) s3.last
-      let sVEr := z3EmitBalValid S hc (ys.eraseIdx k).length (ys.eraseIdx k) s4.out le_rfl s4.maxF
+      have sVEr := z3EmitBalValid S hc (ys.eraseIdx k).length (ys.eraseIdx k) s4.out le_rfl s4.maxF
         (by omega) hEr_b0 fun P hP =>
           let w := hval P (List.mem_cons_of_mem _ (List.mem_of_mem_eraseIdx hP))
           ⟨Classical.choose w, s4.mono _ _ (s3.mono _ _ (s2.mono _ _ (s1.mono _ _ (Classical.choose_spec w))))⟩
@@ -1264,25 +1251,25 @@ private noncomputable def z3EmitEraseAt (S : Z3Schemas) {N m B0 Mlen Bσ Bline :
         sVEr.mono _ _ (s4.mono _ _ (s3.mono _ _ (s2.mono _ _ (s1.mono _ _ (Classical.choose_spec wX)))))
       have hiYk : sVEr.out.HasLine (Classical.choose wYk) (z3Valid yk) :=
         sVEr.mono _ _ (s4.mono _ _ (s3.mono _ _ (s2.mono _ _ (s1.mono _ _ (Classical.choose_spec wYk)))))
-      let sSw := z2StepMP3 sVEr.out S.swap3 (z3_sigma6 x.1 x.2 yk.1 yk.2 er.1 er.2)
+      have sSw := z2StepMP3 sVEr.out S.swap3 (z3_sigma6 x.1 x.2 yk.1 yk.2 er.1 er.2)
         (Classical.choose wX) (Classical.choose wYk) (sVEr.out.lines.length - 1)
         hiX hiYk sVEr.last S.swap3_bd.1 S.swap3_bd.2
         (z3_sigma6_pair hX_bσ hYk_bσ hEr_bσ) sVEr.maxF le_rfl hc.mσ
-      let s5 := z3EmitEqTrans S hc sSw.out sSw.maxF
+      have s5 := z3EmitEqTrans S hc sSw.out sSw.maxF
         (z3BalSum (x :: ys)) (z3Add x (z3Add yk er)) (z3Add yk (z3Add x er))
         hXys_bσ hA_xYkEr_bσ hA_ykXEr_bσ (s4.out.lines.length - 1) (sSw.out.lines.length - 1)
         (sSw.mono _ _ (sVEr.mono _ _ s4.last)) sSw.last
-      let sC2 := z3EmitCons S hc s5.out s5.maxF x (ys.eraseIdx k) hEr_mlen
+      have sC2 := z3EmitConsAux S hc (ys.eraseIdx k).length (ys.eraseIdx k) x s5.out le_rfl s5.maxF hEr_mlen
         (hB0 x List.mem_cons_self) hEr_b0
         ⟨Classical.choose wX, s5.mono _ _ (sSw.mono _ _ hiX)⟩
         fun P hP => let w := hval P (List.mem_cons_of_mem _ (List.mem_of_mem_eraseIdx hP))
           ⟨Classical.choose w, s5.mono _ _ (sSw.mono _ _ (sVEr.mono _ _
             (s4.mono _ _ (s3.mono _ _ (s2.mono _ _ (s1.mono _ _ (Classical.choose_spec w)))))))⟩
-      let sSy := z3EmitEqSymm S hc sC2.out sC2.maxF
+      have sSy := z3EmitEqSymm S hc sC2.out sC2.maxF
         (z3BalSum (x :: ys.eraseIdx k)) (z3Add x er) hXer_bσ hA_xEr_bσ (sC2.out.lines.length - 1) sC2.last
-      let sCgR := z3EmitAddCongrR S hc sSy.out sSy.maxF yk (z3Add x er)
+      have sCgR := z3EmitAddCongrR S hc sSy.out sSy.maxF yk (z3Add x er)
         (z3BalSum (x :: ys.eraseIdx k)) hYk_bσ hA_xEr_bσ hXer_bσ (sSy.out.lines.length - 1) sSy.last
-      let sFin := z3EmitEqTrans S hc sCgR.out sCgR.maxF
+      have sFin := z3EmitEqTrans S hc sCgR.out sCgR.maxF
         (z3BalSum (x :: ys)) (z3Add yk (z3Add x er)) (z3Add yk (z3BalSum (x :: ys.eraseIdx k)))
         hXys_bσ hA_ykXEr_bσ hA_ykXer_bσ (s5.out.lines.length - 1) (sCgR.out.lines.length - 1)
         (sCgR.mono _ _ (sSy.mono _ _ (sC2.mono _ _ s5.last))) sCgR.last
@@ -1353,26 +1340,26 @@ noncomputable def z3EmitPermList (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
       have hEr_bσ := le_trans hEr_bp hc.bp_le_bσ
       have hXxs'_bσ := hc.bal_le_bσ (x :: xs') hMlen hB0
       have hYs_bσ := hc.bal_le_bσ ys hYs_mlen hYs_b0
-      let sCons := z3EmitCons S hc b hb x xs' hMlen (hB0 x List.mem_cons_self) hXs'_b0
+      have sCons := z3EmitConsAux S hc xs'.length xs' x b le_rfl hb hMlen (hB0 x List.mem_cons_self) hXs'_b0
         (hval x List.mem_cons_self) (fun P hP => hval P (List.mem_cons_of_mem _ hP))
-      let sRec := z3EmitPermList S hc xs' (ys.eraseIdx idx) hp_rest sCons.out sCons.maxF
+      have sRec := z3EmitPermList S hc xs' (ys.eraseIdx idx) hp_rest sCons.out sCons.maxF
         hXs'_mlen hXs'_b0 fun P hP =>
           let w := hval P (List.mem_cons_of_mem _ hP); ⟨Classical.choose w, sCons.mono _ _ (Classical.choose_spec w)⟩
-      let sCg := z3EmitAddCongrR S hc sRec.out sRec.maxF x (z3BalSum xs')
+      have sCg := z3EmitAddCongrR S hc sRec.out sRec.maxF x (z3BalSum xs')
         (z3BalSum (ys.eraseIdx idx)) hX_bσ hXs'_bσ hEr_bσ (sRec.out.lines.length - 1) sRec.last
-      let sEr := z3EmitEraseAt S hc ys idx hk sCg.out sCg.maxF hYs_mlen hYs_b0 fun P hP =>
+      have sEr := z3EmitEraseAt S hc ys idx hk sCg.out sCg.maxF hYs_mlen hYs_b0 fun P hP =>
         let w := hval P (hp.mem_iff.mpr hP)
         ⟨Classical.choose w, sCg.mono _ _ (sRec.mono _ _ (sCons.mono _ _ (Classical.choose_spec w)))⟩
-      let sErS := z3EmitEqSymm S hc sEr.out sEr.maxF (z3BalSum ys)
+      have sErS := z3EmitEqSymm S hc sEr.out sEr.maxF (z3BalSum ys)
         (z3Add x (z3BalSum (ys.eraseIdx idx))) hYs_bσ (hc.add_le_bσ hX_bp hEr_bp)
         (sEr.out.lines.length - 1) (by simpa only [hxk] using sEr.last)
-      let sTr1 := z3EmitEqTrans S hc sErS.out sErS.maxF
+      have sTr1 := z3EmitEqTrans S hc sErS.out sErS.maxF
         (z3BalSum (x :: xs')) (z3Add x (z3BalSum xs')) (z3Add x (z3BalSum (ys.eraseIdx idx)))
         hXxs'_bσ (hc.add_le_bσ hX_bp hXs'_bp) (hc.add_le_bσ hX_bp hEr_bp)
         (sCons.out.lines.length - 1) (sCg.out.lines.length - 1)
         (sErS.mono _ _ (sEr.mono _ _ (sCg.mono _ _ (sRec.mono _ _ sCons.last))))
         (sErS.mono _ _ (sEr.mono _ _ sCg.last))
-      let sTr2 := z3EmitEqTrans S hc sTr1.out sTr1.maxF
+      have sTr2 := z3EmitEqTrans S hc sTr1.out sTr1.maxF
         (z3BalSum (x :: xs')) (z3Add x (z3BalSum (ys.eraseIdx idx))) (z3BalSum ys)
         hXxs'_bσ (hc.add_le_bσ hX_bp hEr_bp) hYs_bσ (sTr1.out.lines.length - 1)
         (sErS.out.lines.length - 1) sTr1.last (sTr1.mono _ _ sErS.last)
@@ -1431,36 +1418,36 @@ private noncomputable def z3EmitAppend (S : Z3Schemas) {N m B0 Mlen Bσ Bline : 
         (List.mem_cons.mp hP).elim (fun h => h ▸ hX_b0) (fun h => hXys_b0 P h)
       have hX_bσ := le_trans hX_bp hc.bp_le_bσ; have hXs'_bσ := le_trans hXs'_bp hc.bp_le_bσ
       have hYs_bσ := le_trans hYs_bp hc.bp_le_bσ; have hXs'Ys_bσ := le_trans hXs'Ys_bp hc.bp_le_bσ
-      let sC1 := z3EmitCons S hc b hb x xs' (Nat.le_of_add_right_le hMlen) hX_b0 hXs'_b0
+      have sC1 := z3EmitConsAux S hc xs'.length xs' x b le_rfl hb (Nat.le_of_add_right_le hMlen) hX_b0 hXs'_b0
         (hvalXs x List.mem_cons_self) (fun P hP => hvalXs P (List.mem_cons_of_mem _ hP))
-      let sCgL := z3EmitAddCongrL S hc sC1.out sC1.maxF (z3BalSum (x :: xs'))
+      have sCgL := z3EmitAddCongrL S hc sC1.out sC1.maxF (z3BalSum (x :: xs'))
         (z3Add x (z3BalSum xs')) (z3BalSum ys) (le_trans hXxs'_bp hc.bp_le_bσ)
         (hc.add_le_bσ hX_bp hXs'_bp) hYs_bσ (sC1.out.lines.length - 1) sC1.last
-      let sV1 := z3EmitBalValid S hc xs'.length xs' sCgL.out le_rfl sCgL.maxF (by omega) hXs'_b0
+      have sV1 := z3EmitBalValid S hc xs'.length xs' sCgL.out le_rfl sCgL.maxF (by omega) hXs'_b0
         fun P hP => let w := hvalXs P (List.mem_cons_of_mem _ hP)
           ⟨Classical.choose w, sCgL.mono _ _ (sC1.mono _ _ (Classical.choose_spec w))⟩
-      let sV2 := z3EmitBalValid S hc ys.length ys sV1.out le_rfl sV1.maxF (by omega) hYs0
+      have sV2 := z3EmitBalValid S hc ys.length ys sV1.out le_rfl sV1.maxF (by omega) hYs0
         fun P hP => let w := hvalYs P hP
           ⟨Classical.choose w, sV1.mono _ _ (sCgL.mono _ _ (sC1.mono _ _ (Classical.choose_spec w)))⟩
       let wX := hvalXs x List.mem_cons_self
       have hiX : sV2.out.HasLine (Classical.choose wX) (z3Valid x) :=
         sV2.mono _ _ (sV1.mono _ _ (sCgL.mono _ _ (sC1.mono _ _ (Classical.choose_spec wX))))
-      let sAs := z2StepMP3 sV2.out S.addAssoc
+      have sAs := z2StepMP3 sV2.out S.addAssoc
         (z3_sigma6 x.1 x.2 (z3BalSum xs').1 (z3BalSum xs').2 (z3BalSum ys).1 (z3BalSum ys).2)
         (Classical.choose wX) (sV1.out.lines.length - 1) (sV2.out.lines.length - 1)
         hiX (sV2.mono _ _ sV1.last) sV2.last S.addAssoc_bd.1 S.addAssoc_bd.2
         (z3_sigma6_pair hX_bσ hXs'_bσ hYs_bσ) sV2.maxF le_rfl hc.mσ
-      let sRec := z3EmitAppend S hc xs' ys sAs.out sAs.maxF hXs'Ys_mlen hXs'_b0 hYs0
+      have sRec := z3EmitAppend S hc xs' ys sAs.out sAs.maxF hXs'Ys_mlen hXs'_b0 hYs0
         (fun P hP => let w := hvalXs P (List.mem_cons_of_mem _ hP)
           ⟨Classical.choose w, sAs.mono _ _ (sV2.mono _ _ (sV1.mono _ _
             (sCgL.mono _ _ (sC1.mono _ _ (Classical.choose_spec w)))))⟩)
         (fun P hP => let w := hvalYs P hP
           ⟨Classical.choose w, sAs.mono _ _ (sV2.mono _ _ (sV1.mono _ _
             (sCgL.mono _ _ (sC1.mono _ _ (Classical.choose_spec w)))))⟩)
-      let sCgR := z3EmitAddCongrR S hc sRec.out sRec.maxF x (z3Add (z3BalSum xs') (z3BalSum ys))
+      have sCgR := z3EmitAddCongrR S hc sRec.out sRec.maxF x (z3Add (z3BalSum xs') (z3BalSum ys))
         (z3BalSum (xs' ++ ys)) hX_bσ (hc.add_le_bσ hXs'_bp hYs_bp) hXs'Ys_bσ
         (sRec.out.lines.length - 1) sRec.last
-      let sC2 := z3EmitCons S hc sCgR.out sCgR.maxF x (xs' ++ ys) hXys_mlen hX_b0 hXys_b0
+      have sC2 := z3EmitConsAux S hc (xs' ++ ys).length (xs' ++ ys) x sCgR.out le_rfl sCgR.maxF hXys_mlen hX_b0 hXys_b0
         ⟨Classical.choose wX, sCgR.mono _ _ (sRec.mono _ _ (sAs.mono _ _ hiX))⟩
         fun P hP => (List.mem_append.mp hP).elim
           (fun h1 => let w := hvalXs P (List.mem_cons_of_mem _ h1)
@@ -1469,10 +1456,10 @@ private noncomputable def z3EmitAppend (S : Z3Schemas) {N m B0 Mlen Bσ Bline : 
           (fun h2 => let w := hvalYs P h2
                      ⟨Classical.choose w, sCgR.mono _ _ (sRec.mono _ _ (sAs.mono _ _
                        (sV2.mono _ _ (sV1.mono _ _ (sCgL.mono _ _ (sC1.mono _ _ (Classical.choose_spec w)))))))⟩)
-      let sC2S := z3EmitEqSymm S hc sC2.out sC2.maxF (z3BalSum (x :: xs' ++ ys))
+      have sC2S := z3EmitEqSymm S hc sC2.out sC2.maxF (z3BalSum (x :: xs' ++ ys))
         (z3Add x (z3BalSum (xs' ++ ys))) (le_trans hAll_bp hc.bp_le_bσ)
         (hc.add_le_bσ hX_bp hXs'Ys_bp) (sC2.out.lines.length - 1) sC2.last
-      let sTr1 := z3EmitEqTrans S hc sC2S.out sC2S.maxF
+      have sTr1 := z3EmitEqTrans S hc sC2S.out sC2S.maxF
         (z3Add (z3BalSum (x :: xs')) (z3BalSum ys))
         (z3Add (z3Add x (z3BalSum xs')) (z3BalSum ys))
         (z3Add x (z3Add (z3BalSum xs') (z3BalSum ys)))
@@ -1481,14 +1468,14 @@ private noncomputable def z3EmitAppend (S : Z3Schemas) {N m B0 Mlen Bσ Bline : 
         (sC2S.mono _ _ (sC2.mono _ _ (sCgR.mono _ _ (sRec.mono _ _ (sAs.mono _ _
           (sV2.mono _ _ (sV1.mono _ _ sCgL.last)))))))
         (sC2S.mono _ _ (sC2.mono _ _ (sCgR.mono _ _ (sRec.mono _ _ sAs.last))))
-      let sTr2 := z3EmitEqTrans S hc sTr1.out sTr1.maxF
+      have sTr2 := z3EmitEqTrans S hc sTr1.out sTr1.maxF
         (z3Add (z3BalSum (x :: xs')) (z3BalSum ys))
         (z3Add x (z3Add (z3BalSum xs') (z3BalSum ys)))
         (z3Add x (z3BalSum (xs' ++ ys)))
         (hc.add_le_bσ hXxs'_bp hYs_bp) (hc.addR_le_bσ hX_bp hXs'_bp hYs_bp) (hc.add_le_bσ hX_bp hXs'Ys_bp)
         (sTr1.out.lines.length - 1) (sCgR.out.lines.length - 1)
         sTr1.last (sTr1.mono _ _ (sC2S.mono _ _ (sC2.mono _ _ sCgR.last)))
-      let sTr3 := z3EmitEqTrans S hc sTr2.out sTr2.maxF
+      have sTr3 := z3EmitEqTrans S hc sTr2.out sTr2.maxF
         (z3Add (z3BalSum (x :: xs')) (z3BalSum ys))
         (z3Add x (z3BalSum (xs' ++ ys)))
         (z3BalSum (x :: xs' ++ ys))
@@ -1518,6 +1505,47 @@ private noncomputable def z3EmitAppend (S : Z3Schemas) {N m B0 Mlen Bσ Bline : 
         last := z3_hasLine_cast (by rw [List.cons_append]) sTr3.last }
 
 /-- Emit a Frege proof lifting pointwise list congruences `z3Eq xs[k] ys[k]` to `z3Eq (z3BalSum xs) (z3BalSum ys)`. -/
+private theorem z3_evensOdds_len_eq {α : Type} :
+    ∀ (l1 l2 : List α), l1.length = l2.length →
+      (z2_evensOdds l1).1.length = (z2_evensOdds l2).1.length ∧
+      (z2_evensOdds l1).2.length = (z2_evensOdds l2).2.length
+  | [], [], _ => ⟨rfl, rfl⟩
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | _ :: as, _ :: bs, h => by
+      have ih := z3_evensOdds_len_eq as bs (by simpa using h)
+      dsimp only [z2_evensOdds]; simp [ih.1, ih.2]
+
+private theorem z3_evensOdds_get {α : Type} :
+    ∀ (l1 l2 : List α) (hl : l1.length = l2.length),
+      (∀ u (hu : u < (z2_evensOdds l1).1.length),
+        ∃ v, ∃ hv : v < l1.length,
+          (z2_evensOdds l1).1[u]'hu = l1[v]'hv ∧
+          (z2_evensOdds l2).1[u]'(by rw [← (z3_evensOdds_len_eq l1 l2 hl).1]; exact hu) = l2[v]'(by omega)) ∧
+      (∀ u (hu : u < (z2_evensOdds l1).2.length),
+        ∃ v, ∃ hv : v < l1.length,
+          (z2_evensOdds l1).2[u]'hu = l1[v]'hv ∧
+          (z2_evensOdds l2).2[u]'(by rw [← (z3_evensOdds_len_eq l1 l2 hl).2]; exact hu) = l2[v]'(by omega))
+  | [], [], _ => ⟨fun _ hu => by simp [z2_evensOdds] at hu, fun _ hu => by simp [z2_evensOdds] at hu⟩
+  | [], _ :: _, hl => by simp at hl
+  | _ :: _, [], hl => by simp at hl
+  | _ :: as, _ :: cs, hl => by
+      obtain ⟨ih1, ih2⟩ := z3_evensOdds_get as cs (by simpa using hl)
+      refine ⟨fun u hu => ?_, fun u hu => ?_⟩
+      · cases u with
+        | zero => exact ⟨0, by simp, rfl, rfl⟩
+        | succ u' =>
+            have hu' : u' < (z2_evensOdds as).2.length := by simpa [z2_evensOdds] using hu
+            obtain ⟨v, hv, h1, h2⟩ := ih2 u' hu'
+            exact ⟨v + 1, Nat.succ_lt_succ hv, by simpa [z2_evensOdds] using h1,
+              by simpa [z2_evensOdds] using h2⟩
+      · have hu' : u < (z2_evensOdds as).1.length := by simpa [z2_evensOdds] using hu
+        obtain ⟨v, hv, h1, h2⟩ := ih1 u hu'
+        exact ⟨v + 1, Nat.succ_lt_succ hv, by simpa [z2_evensOdds] using h1,
+          by simpa [z2_evensOdds] using h2⟩
+
+/-- Emit balanced-tree congruence proving `z3Eq (z3BalSum xs) (z3BalSum ys)` from elementwise
+dual-rail equalities. -/
 noncomputable def z3EmitBalCongr (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
     (hc : Z3Ctx S.M B0 Mlen Bσ Bline) {hyps : List (FregeFormula N)}
     {extDefs : List (FregeFormula (N + m))} :
@@ -1530,7 +1558,8 @@ noncomputable def z3EmitBalCongr (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
       Z2StepOut b (z3TreeBd (4 * (S.L + 6)) xs.length) Bline (z3Eq (z3BalSum xs) (z3BalSum ys))
   | _, [], [], b, _, hb, _, _, _, _, _ =>
       let z : Z3Pair (N + m) := (.falsum, .falsum)
-      have hz : z3PairMax z ≤ Bσ := by have : z3PairMax z = 1 := rfl; have := hc.bp_le; omega
+      have hz : z3PairMax z ≤ Bσ := hc.le_bσ_of_le_2650 (by
+        dsimp only [z3PairMax, z, FregeFormula.formSize]; decide)
       z2StepCast (z2StepSch b S.eqRefl (z3_sigma2 z.1 z.2) S.eqRefl_bd.1 S.eqRefl_bd.2
         (z3_sigma2_bd hz) hb le_rfl hc.mσ)
         (by rw [List.length_nil, z3TreeBd_zero]; omega) (by rw [z3BalSum]; rfl)
@@ -1550,25 +1579,10 @@ noncomputable def z3EmitBalCongr (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
       have hp1 : p1.1.length + p1.2.length = (B1 :: r1).length ∧
           p1.2.length ≤ p1.1.length ∧ p1.1.length ≤ p1.2.length + 1 := z3_evensOdds_length _
       have hm1 := z3_evensOdds_mem (B1 :: r1); have hm2 := z3_evensOdds_mem (B2 :: r2)
-      have hlen12 : p1.1.length = p2.1.length ∧ p1.2.length = p2.2.length ∧
-          ∀ l₁ l₂ : List (Z3Pair (N + m)), l₁.length = l₂.length →
-            (z2_evensOdds l₁).1.length = (z2_evensOdds l₂).1.length ∧
-            (z2_evensOdds l₁).2.length = (z2_evensOdds l₂).2.length := by
-        have haux : ∀ (l1 l2 : List (Z3Pair (N + m))), l1.length = l2.length →
-            (z2_evensOdds l1).1.length = (z2_evensOdds l2).1.length ∧
-            (z2_evensOdds l1).2.length = (z2_evensOdds l2).2.length := by
-          intro l1
-          induction l1 with
-          | nil => intro l2 hl; cases l2 with | nil => exact ⟨rfl, rfl⟩ | cons => simp at hl
-          | cons a as ih =>
-              intro l2 hl
-              cases l2 with
-              | nil => simp at hl
-              | cons b bs =>
-                  have := ih bs (by simpa using hl)
-                  dsimp only [z2_evensOdds]; simp [this.1, this.2]
-        have := haux (B1 :: r1) (B2 :: r2) (by simp only [List.length_cons] at hlen ⊢; omega)
-        exact ⟨this.1, this.2, haux⟩
+      have hlen_sub : (B1 :: r1).length = (B2 :: r2).length := by simp only [List.length_cons] at hlen ⊢; omega
+      have hlen12 : p1.1.length = p2.1.length ∧ p1.2.length = p2.2.length :=
+        z3_evensOdds_len_eq (B1 :: r1) (B2 :: r2) hlen_sub
+      have hEO := z3_evensOdds_get (B1 :: r1) (B2 :: r2) hlen_sub
       have hL_len : (A1 :: p1.2).length ≤ k := by simp only [List.length_cons] at hk hp1 ⊢; omega
       have hR_len : p1.1.length ≤ k := by simp only [List.length_cons] at hk hp1; omega
       have hL_mlen : (A1 :: p1.2).length ≤ Mlen := by simp only [List.length_cons] at hMlen hp1 ⊢; omega
@@ -1583,71 +1597,25 @@ noncomputable def z3EmitBalCongr (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
         hXs0 P (List.mem_cons_of_mem _ (hm1.1 P hP))
       have hR2_b0 : ∀ P ∈ p2.1, z3PairMax P ≤ B0 := fun P hP =>
         hYs0 P (List.mem_cons_of_mem _ (hm2.1 P hP))
-      -- Indexed correspondence for evensOdds:
-      have hEO_get : ∀ (l1 l2 : List (Z3Pair (N + m))) (hl : l1.length = l2.length),
-          (∀ u (hu : u < (z2_evensOdds l1).1.length),
-            ∃ v, ∃ hv : v < l1.length,
-              (z2_evensOdds l1).1[u]'hu = l1[v]'hv ∧
-              (z2_evensOdds l2).1[u]'(by rw [← (hlen12.2.2 l1 l2 hl).1]; exact hu) = l2[v]'(by omega)) ∧
-          (∀ u (hu : u < (z2_evensOdds l1).2.length),
-            ∃ v, ∃ hv : v < l1.length,
-              (z2_evensOdds l1).2[u]'hu = l1[v]'hv ∧
-              (z2_evensOdds l2).2[u]'(by rw [← (hlen12.2.2 l1 l2 hl).2]; exact hu) = l2[v]'(by omega)) := by
-        intro l1
-        induction l1 with
-        | nil =>
-            intro l2 hl
-            cases l2 with
-            | nil => exact ⟨fun _ hu => by simp [z2_evensOdds] at hu, fun _ hu => by simp [z2_evensOdds] at hu⟩
-            | cons => simp at hl
-        | cons a as ih =>
-            intro l2 hl
-            cases l2 with
-            | nil => simp at hl
-            | cons c cs =>
-                obtain ⟨ih1, ih2⟩ := ih cs (by simpa using hl)
-                refine ⟨fun u hu => ?_, fun u hu => ?_⟩
-                · cases u with
-                  | zero => exact ⟨0, by simp, rfl, rfl⟩
-                  | succ u' =>
-                      have hu' : u' < (z2_evensOdds as).2.length := by simpa [z2_evensOdds] using hu
-                      obtain ⟨v, hv, h1, h2⟩ := ih2 u' hu'
-                      exact ⟨v + 1, Nat.succ_lt_succ hv, by simpa [z2_evensOdds] using h1,
-                        by simpa [z2_evensOdds] using h2⟩
-                · have hu' : u < (z2_evensOdds as).1.length := by simpa [z2_evensOdds] using hu
-                  obtain ⟨v, hv, h1, h2⟩ := ih1 u hu'
-                  exact ⟨v + 1, Nat.succ_lt_succ hv, by simpa [z2_evensOdds] using h1,
-                    by simpa [z2_evensOdds] using h2⟩
-      have hEO := hEO_get (B1 :: r1) (B2 :: r2) (by simp only [List.length_cons] at hlen ⊢; omega)
-      let sL := z3EmitBalCongr S hc k (A1 :: p1.2) (A2 :: p2.2) b hL_len hb
-        (by simp [hlen12.2.1]) hL_mlen hL1_b0 hL2_b0 fun u hu => by
+      have sL := z3EmitBalCongr S hc k (A1 :: p1.2) (A2 :: p2.2) b hL_len hb
+        (by simp [hlen12.2]) hL_mlen hL1_b0 hL2_b0 fun u hu => by
           cases u with
           | zero => exact heq 0 (by simp)
           | succ u' =>
               have hu' : u' < p1.2.length := by simpa using hu
               obtain ⟨v, hv, h1, h2⟩ := hEO.2 u' hu'
               obtain ⟨idx, hidx⟩ := heq (v + 1) (Nat.succ_lt_succ hv)
-              let b1r1 := B1 :: r1; let b2r2 := B2 :: r2
-              have hv2 : v < b2r2.length := by
-                dsimp only [b2r2]; simp only [List.length_cons] at hlen hv ⊢; omega
-              have hidx' : b.HasLine idx (z3Eq (b1r1[v]'hv) (b2r2[v]'hv2)) := hidx
-              have hc : b.HasLine idx (z3Eq (p1.2[u']'hu')
-                  (p2.2[u']'(by rw [← hlen12.2.1]; exact hu'))) :=
-                z3_hasLine_cast (congrArg₂ z3Eq h1.symm h2.symm) hidx'
-              exact ⟨idx, hc⟩
-      let sR := z3EmitBalCongr S hc k p1.1 p2.1 sL.out hR_len sL.maxF hlen12.1 hR_mlen hR1_b0 hR2_b0
+              have hv2 : v < (B2 :: r2).length := hlen_sub ▸ hv
+              exact ⟨idx, z3_hasLine_cast (congrArg₂ z3Eq h1.symm h2.symm) hidx⟩
+      have sR := z3EmitBalCongr S hc k p1.1 p2.1 sL.out hR_len sL.maxF hlen12.1 hR_mlen hR1_b0 hR2_b0
         fun u hu => by
           obtain ⟨v, hv, h1, h2⟩ := hEO.1 u hu
           obtain ⟨idx, hidx⟩ := heq (v + 1) (Nat.succ_lt_succ hv)
-          let b1r1 := B1 :: r1; let b2r2 := B2 :: r2
-          have hv2 : v < b2r2.length := by
-            dsimp only [b2r2]; simp only [List.length_cons] at hlen hv ⊢; omega
-          have hidx' : b.HasLine idx (z3Eq (b1r1[v]'hv) (b2r2[v]'hv2)) := hidx
-          exact ⟨idx, sL.mono _ _ (z3_hasLine_cast (congrArg₂ z3Eq h1.symm h2.symm) hidx')⟩
+          exact ⟨idx, sL.mono _ _ (z3_hasLine_cast (congrArg₂ z3Eq h1.symm h2.symm) hidx)⟩
       let L1 := z3BalSum (A1 :: p1.2); let L2 := z3BalSum (A2 :: p2.2)
       let R1 := z3BalSum p1.1; let R2 := z3BalSum p2.1
       have hL2_mlen : (A2 :: p2.2).length ≤ Mlen := by
-        simp only [List.length_cons, ← hlen12.2.1]; exact hL_mlen
+        simp only [List.length_cons, ← hlen12.2]; exact hL_mlen
       have hR2_mlen : p2.1.length ≤ Mlen := by rw [← hlen12.1]; exact hR_mlen
       have hL1_bp := hc.bal_le (A1 :: p1.2) hL_mlen hL1_b0
       have hL2_bp := hc.bal_le (A2 :: p2.2) hL2_mlen hL2_b0
@@ -1658,11 +1626,11 @@ noncomputable def z3EmitBalCongr (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
       have hAdd1_bσ : z3PairMax (z3Add L1 R1) ≤ Bσ := hc.add_le_bσ hL1_bp hR1_bp
       have hAdd2_bσ : z3PairMax (z3Add L2 R1) ≤ Bσ := hc.add_le_bσ hL2_bp hR1_bp
       have hAdd3_bσ : z3PairMax (z3Add L2 R2) ≤ Bσ := hc.add_le_bσ hL2_bp hR2_bp
-      let sCg1 := z3EmitAddCongrL S hc sR.out sR.maxF L1 L2 R1 hL1_bσ hL2_bσ hR1_bσ
+      have sCg1 := z3EmitAddCongrL S hc sR.out sR.maxF L1 L2 R1 hL1_bσ hL2_bσ hR1_bσ
         (sL.out.lines.length - 1) (sR.mono _ _ sL.last)
-      let sCg2 := z3EmitAddCongrR S hc sCg1.out sCg1.maxF L2 R1 R2 hL2_bσ hR1_bσ hR2_bσ
+      have sCg2 := z3EmitAddCongrR S hc sCg1.out sCg1.maxF L2 R1 R2 hL2_bσ hR1_bσ hR2_bσ
         (sR.out.lines.length - 1) (sCg1.mono _ _ sR.last)
-      let sTr := z3EmitEqTrans S hc sCg2.out sCg2.maxF (z3Add L1 R1) (z3Add L2 R1) (z3Add L2 R2)
+      have sTr := z3EmitEqTrans S hc sCg2.out sCg2.maxF (z3Add L1 R1) (z3Add L2 R1) (z3Add L2 R2)
         hAdd1_bσ hAdd2_bσ hAdd3_bσ (sCg1.out.lines.length - 1) (sCg2.out.lines.length - 1)
         (sCg2.mono _ _ sCg1.last) sCg2.last
       have hsum : (A1 :: p1.2).length + p1.1.length = (A1 :: B1 :: r1).length := by
@@ -1675,7 +1643,7 @@ noncomputable def z3EmitBalCongr (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
           (by simp only [List.length_cons] at hp1; omega : 1 ≤ p1.1.length) (by omega)
       have hup' : z3TreeBd (4 * (S.L + 6)) (A1 :: p1.2).length +
           z3TreeBd (4 * (S.L + 6)) p1.1.length + (S.L + 1) + (S.L + 1) + (S.L + 2) ≤
-          z3TreeBd (4 * (S.L + 6)) (A1 :: B1 :: r1).length := by linarith only [hup]
+          z3TreeBd (4 * (S.L + 6)) (A1 :: B1 :: r1).length := by omega
       { out := sTr.out
         lt := Nat.lt_trans sL.lt (Nat.lt_trans sR.lt (Nat.lt_trans sCg1.lt (Nat.lt_trans sCg2.lt sTr.lt)))
         up := z3_up_step (z3_up_step (z3_up_step (z3_up_step sL.up sR.up le_rfl) sCg1.up le_rfl)
@@ -1686,6 +1654,16 @@ noncomputable def z3EmitBalCongr (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
           have e1 : z3BalSum (A1 :: B1 :: r1) = z3Add L1 R1 := by rw [z3BalSum]
           have e2 : z3BalSum (A2 :: B2 :: r2) = z3Add L2 R2 := by rw [z3BalSum]
           rw [e1, e2]; exact sTr.last }
+
+private theorem z3_evensOdds_map {α β : Type} (f : α → β) :
+    ∀ l : List α,
+      (z2_evensOdds (l.map f)).1 = (z2_evensOdds l).1.map f ∧
+      (z2_evensOdds (l.map f)).2 = (z2_evensOdds l).2.map f
+  | [] => ⟨rfl, rfl⟩
+  | x :: xs => by
+      have ih := z3_evensOdds_map f xs
+      rw [List.map_cons, z2_evensOdds, z2_evensOdds]
+      exact ⟨congrArg (f x :: ·) ih.2, ih.1⟩
 
 /-- Emit a Frege proof evaluating `z3BalSum (ts.map z3Const)` to `z3Const ts.sum`. -/
 noncomputable def z3EmitBalConstEval (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
@@ -1717,8 +1695,8 @@ noncomputable def z3EmitBalConstEval (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Na
       have hR_len : p.1.length ≤ k := by simp only [List.length_cons] at hk hp; omega
       have hL_m : (t1 :: p.2).length ≤ Mlen := by simp only [List.length_cons] at hMlen hp ⊢; omega
       have hR_m : p.1.length ≤ Mlen := by simp only [List.length_cons] at hMlen hp ⊢; omega
-      let sL := z3EmitBalConstEval S hc k (t1 :: p.2) b hL_len hL_m hb
-      let sR := z3EmitBalConstEval S hc k p.1 sL.out hR_len hR_m sL.maxF
+      have sL := z3EmitBalConstEval S hc k (t1 :: p.2) b hL_len hL_m hb
+      have sR := z3EmitBalConstEval S hc k p.1 sL.out hR_len hR_m sL.maxF
       let s1 := (t1 :: p.2).sum; let s2 := p.1.sum
       let L := z3BalSum ((t1 :: p.2).map z3Const); let R := z3BalSum (p.1.map z3Const)
       have hc0 : ∀ l : List (ZMod 3), ∀ P ∈ l.map (z3Const (N := N + m)), z3PairMax P ≤ B0 := fun l P hP => by
@@ -1732,72 +1710,51 @@ noncomputable def z3EmitBalConstEval (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Na
       have hs2_bσ : z3PairMax (z3Const (N := N + m) s2) ≤ Bσ := le_trans (Z3Ctx.const_le_bp s2) hc.bp_le_bσ
       have hs12_bσ : z3PairMax (z3Const (N := N + m) (s1 + s2)) ≤ Bσ :=
         le_trans (Z3Ctx.const_le_bp (s1 + s2)) hc.bp_le_bσ
-      let sCg1 := z3EmitAddCongrL S hc sR.out sR.maxF L (z3Const s1) R hL_bσ hs1_bσ hR_bσ
+      have sCg1 := z3EmitAddCongrL S hc sR.out sR.maxF L (z3Const s1) R hL_bσ hs1_bσ hR_bσ
         (sL.out.lines.length - 1) (sR.mono _ _ sL.last)
-      let sCg2 := z3EmitAddCongrR S hc sCg1.out sCg1.maxF (z3Const s1) R (z3Const s2) hs1_bσ hR_bσ hs2_bσ
+      have sCg2 := z3EmitAddCongrR S hc sCg1.out sCg1.maxF (z3Const s1) R (z3Const s2) hs1_bσ hR_bσ hs2_bσ
         (sR.out.lines.length - 1) (sCg1.mono _ _ sR.last)
-      let sTr1 := z3EmitEqTrans S hc sCg2.out sCg2.maxF (z3Add L R) (z3Add (z3Const s1) R)
+      have sTr1 := z3EmitEqTrans S hc sCg2.out sCg2.maxF (z3Add L R) (z3Add (z3Const s1) R)
         (z3Add (z3Const s1) (z3Const s2)) (hc.add_le_bσ hL_bp hR_bp)
         (hc.add_le_bσ (Z3Ctx.const_le_bp s1) hR_bp)
         (hc.add_le_bσ (Z3Ctx.const_le_bp s1) (Z3Ctx.const_le_bp s2))
         (sCg1.out.lines.length - 1) (sCg2.out.lines.length - 1)
         (sCg2.mono _ _ sCg1.last) sCg2.last
-      let sCA := z2StepCast (z2StepSch sTr1.out (S.constAdd s1 s2) Fin.elim0
+      have sCA := z2StepCast (z2StepSch sTr1.out (S.constAdd s1 s2) Fin.elim0
         (S.constAdd_bd s1 s2).1 (S.constAdd_bd s1 s2).2 (fun i => Fin.elim0 i) sTr1.maxF le_rfl hc.mσ)
         le_rfl (z3_subst_constAdd s1 s2)
-      let sTr2 := z3EmitEqTrans S hc sCA.out sCA.maxF (z3Add L R)
+      have sTr2 := z3EmitEqTrans S hc sCA.out sCA.maxF (z3Add L R)
         (z3Add (z3Const s1) (z3Const s2)) (z3Const (s1 + s2))
         (hc.add_le_bσ hL_bp hR_bp) (hc.add_le_bσ (Z3Ctx.const_le_bp s1) (Z3Ctx.const_le_bp s2)) hs12_bσ
         (sTr1.out.lines.length - 1) (sCA.out.lines.length - 1) (sCA.mono _ _ sTr1.last) sCA.last
       have hsum : (t1 :: p.2).length + p.1.length = (t1 :: t2 :: rest).length := by
         simp only [List.length_cons] at hp ⊢; omega
       have hup : z3TreeBd (6 * (S.L + 6)) (t1 :: p.2).length +
-          z3TreeBd (6 * (S.L + 6)) p.1.length +
-          ((S.L + 1) + (S.L + 1) + (S.L + 2) + S.L + (S.L + 2)) ≤
-          z3TreeBd (6 * (S.L + 6)) (t1 :: t2 :: rest).length := by
-        rw [← hsum]
-        exact z3TreeBd_split (by simp : 1 ≤ (t1 :: p.2).length)
-          (by simp only [List.length_cons] at hp; omega : 1 ≤ p.1.length) (by omega)
-      have hup' : z3TreeBd (6 * (S.L + 6)) (t1 :: p.2).length +
           z3TreeBd (6 * (S.L + 6)) p.1.length + (S.L + 1) + (S.L + 1) + (S.L + 2) + S.L + (S.L + 2) ≤
           z3TreeBd (6 * (S.L + 6)) (t1 :: t2 :: rest).length := by
-        linarith only [hup]
+        rw [← hsum]
+        calc _ ≤ z3TreeBd (6 * (S.L + 6)) (t1 :: p.2).length +
+            z3TreeBd (6 * (S.L + 6)) p.1.length + (6 * (S.L + 6)) := by omega
+          _ ≤ z3TreeBd (6 * (S.L + 6)) ((t1 :: p.2).length + p.1.length) :=
+            z3TreeBd_split (by simp : 1 ≤ (t1 :: p.2).length)
+              (by simp only [List.length_cons] at hp; omega : 1 ≤ p.1.length) le_rfl
       { out := sTr2.out
         lt := Nat.lt_trans sL.lt (Nat.lt_trans sR.lt (Nat.lt_trans sCg1.lt
           (Nat.lt_trans sCg2.lt (Nat.lt_trans sTr1.lt (Nat.lt_trans sCA.lt sTr2.lt)))))
         up := z3_up_step (z3_up_step (z3_up_step (z3_up_step (z3_up_step (z3_up_step
           sL.up sR.up le_rfl) sCg1.up le_rfl) sCg2.up le_rfl) sTr1.up le_rfl) sCA.up le_rfl)
-          sTr2.up (Nat.add_le_add_left hup' _)
+          sTr2.up (Nat.add_le_add_left hup _)
         maxF := sTr2.maxF
         mono := fun i χ hi => sTr2.mono i χ (sCA.mono i χ (sTr1.mono i χ
           (sCg2.mono i χ (sCg1.mono i χ (sR.mono i χ (sL.mono i χ hi))))))
         last := by
-          have haux : ∀ (l : List (ZMod 3)),
-              (z2_evensOdds (l.map (z3Const (N := N + m)))).1 = (z2_evensOdds l).1.map z3Const ∧
-              (z2_evensOdds (l.map (z3Const (N := N + m)))).2 = (z2_evensOdds l).2.map z3Const := by
-            intro l; induction l with
-            | nil => exact ⟨rfl, rfl⟩
-            | cons u us ih =>
-                rw [List.map_cons, z2_evensOdds, z2_evensOdds]
-                exact ⟨congrArg (z3Const u :: ·) ih.2, ih.1⟩
-          have hm := haux (t2 :: rest)
+          have hm := z3_evensOdds_map (z3Const (N := N + m)) (t2 :: rest)
           have heq1 : z3BalSum ((t1 :: t2 :: rest).map (z3Const (N := N + m))) = z3Add L R := by
             simp only [List.map_cons] at hm ⊢
             rw [z3BalSum]; dsimp only [L, R]; rw [hm.1, hm.2]; rfl
           have heq2 : s1 + s2 = (t1 :: t2 :: rest).sum := by
-            have := z3_evensOdds_sum_zmod3 id t1 t2 rest
-            simpa only [List.map_id] using this
+            simpa only [List.map_id] using z3_evensOdds_sum_zmod3 id t1 t2 rest
           exact z3_hasLine_cast (by rw [heq1, ← heq2]) sTr2.last }
-
-private theorem z3_evensOdds_map {α β : Type} (f : α → β) :
-    ∀ l : List α,
-      (z2_evensOdds (l.map f)).1 = (z2_evensOdds l).1.map f ∧
-      (z2_evensOdds (l.map f)).2 = (z2_evensOdds l).2.map f
-  | [] => ⟨rfl, rfl⟩
-  | x :: xs => by
-      have ih := z3_evensOdds_map f xs
-      rw [List.map_cons, z2_evensOdds, z2_evensOdds]
-      exact ⟨congrArg (f x :: ·) ih.2, ih.1⟩
 
 /-- Emit a Frege proof distributing `z3Neg` across a balanced `z3BalSum`. -/
 noncomputable def z3EmitMapNeg (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
@@ -1835,54 +1792,50 @@ noncomputable def z3EmitMapNeg (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
         (List.mem_cons.mp hP).elim (fun h => h ▸ hXs0 A List.mem_cons_self)
           fun h => hXs0 P (List.mem_cons_of_mem _ (hm.2 P h))
       have hR_b0 : ∀ P ∈ p.1, z3PairMax P ≤ B0 := fun P hP => hXs0 P (List.mem_cons_of_mem _ (hm.1 P hP))
-      let sVL := z3EmitBalValid S hc k (A :: p.2) b hL_len hb hL_m hL_b0 fun P hP =>
+      have sVL := z3EmitBalValid S hc k (A :: p.2) b hL_len hb hL_m hL_b0 fun P hP =>
         (List.mem_cons.mp hP).elim (fun h => h ▸ hval A List.mem_cons_self)
           fun h => hval P (List.mem_cons_of_mem _ (hm.2 P h))
-      let sVR := z3EmitBalValid S hc k p.1 sVL.out hR_len sVL.maxF hR_m hR_b0 fun P hP =>
+      have sVR := z3EmitBalValid S hc k p.1 sVL.out hR_len sVL.maxF hR_m hR_b0 fun P hP =>
         let w := hval P (List.mem_cons_of_mem _ (hm.1 P hP))
         ⟨Classical.choose w, sVL.mono _ _ (Classical.choose_spec w)⟩
-      let sL := z3EmitMapNeg S hc k (A :: p.2) sVR.out hL_len hL_m sVR.maxF hL_b0 fun P hP =>
+      have sL := z3EmitMapNeg S hc k (A :: p.2) sVR.out hL_len hL_m sVR.maxF hL_b0 fun P hP =>
         (List.mem_cons.mp hP).elim (fun h => let w := hval A List.mem_cons_self; ⟨Classical.choose w,
             sVR.mono _ _ (sVL.mono _ _ (by rw [h]; exact Classical.choose_spec w))⟩)
           fun h => let w := hval P (List.mem_cons_of_mem _ (hm.2 P h)); ⟨Classical.choose w,
             sVR.mono _ _ (sVL.mono _ _ (Classical.choose_spec w))⟩
-      let sR := z3EmitMapNeg S hc k p.1 sL.out hR_len hR_m sL.maxF hR_b0 fun P hP =>
+      have sR := z3EmitMapNeg S hc k p.1 sL.out hR_len hR_m sL.maxF hR_b0 fun P hP =>
         let w := hval P (List.mem_cons_of_mem _ (hm.1 P hP)); ⟨Classical.choose w,
           sL.mono _ _ (sVR.mono _ _ (sVL.mono _ _ (Classical.choose_spec w)))⟩
       let L := z3BalSum (A :: p.2); let R := z3BalSum p.1
       let NL := z3BalSum ((A :: p.2).map z3Neg); let NR := z3BalSum (p.1.map z3Neg)
       have hL_bp := hc.bal_le (A :: p.2) hL_m hL_b0; have hR_bp := hc.bal_le p.1 hR_m hR_b0
-      have hNL_bp : z3PairMax NL ≤ (B0 + 40) * (Mlen ^ 4 + 1) := hc.bal_le ((A :: p.2).map z3Neg)
-        (by rw [List.length_map]; exact hL_m) fun P hP => by
-          obtain ⟨Q, hQ, rfl⟩ := List.mem_map.mp hP; rw [z3_pairMax_comm]; exact hL_b0 Q hQ
-      have hNR_bp : z3PairMax NR ≤ (B0 + 40) * (Mlen ^ 4 + 1) := hc.bal_le (p.1.map z3Neg)
-        (by rw [List.length_map]; exact hR_m) fun P hP => by
-          obtain ⟨Q, hQ, rfl⟩ := List.mem_map.mp hP; rw [z3_pairMax_comm]; exact hR_b0 Q hQ
+      have hNL_single : z3PairMax (z3Neg L) ≤ (B0 + 40) * (Mlen ^ 4 + 1) := by rw [z3_pairMax_comm]; exact hL_bp
+      have hNR_single : z3PairMax (z3Neg R) ≤ (B0 + 40) * (Mlen ^ 4 + 1) := by rw [z3_pairMax_comm]; exact hR_bp
+      have hNL_bp := hc.bal_le ((A :: p.2).map z3Neg) (by rw [List.length_map]; exact hL_m) fun P hP => by
+        obtain ⟨Q, hQ, rfl⟩ := List.mem_map.mp hP; rw [z3_pairMax_comm]; exact hL_b0 Q hQ
+      have hNR_bp := hc.bal_le (p.1.map z3Neg) (by rw [List.length_map]; exact hR_m) fun P hP => by
+        obtain ⟨Q, hQ, rfl⟩ := List.mem_map.mp hP; rw [z3_pairMax_comm]; exact hR_b0 Q hQ
       have hL_bσ := le_trans hL_bp hc.bp_le_bσ; have hR_bσ := le_trans hR_bp hc.bp_le_bσ
       have hNL_bσ := le_trans hNL_bp hc.bp_le_bσ; have hNR_bσ := le_trans hNR_bp hc.bp_le_bσ
-      let sNA := z2StepMP2 sR.out S.negAdd (z3_sigma4 L.1 L.2 R.1 R.2)
+      have sNA := z2StepMP2 sR.out S.negAdd (z3_sigma4 L.1 L.2 R.1 R.2)
         (sVL.out.lines.length - 1) (sVR.out.lines.length - 1)
         (sR.mono _ _ (sL.mono _ _ (sVR.mono _ _ sVL.last))) (sR.mono _ _ (sL.mono _ _ sVR.last))
         S.negAdd_bd.1 S.negAdd_bd.2 (z3_sigma4_pair hL_bσ hR_bσ) sR.maxF le_rfl hc.mσ
-      let sC1 := z3EmitAddCongrL S hc sNA.out sNA.maxF (z3Neg L) NL (z3Neg R)
+      have sC1 := z3EmitAddCongrL S hc sNA.out sNA.maxF (z3Neg L) NL (z3Neg R)
         (hc.neg_le_bσ hL_bp) hNL_bσ (hc.neg_le_bσ hR_bp)
         (sL.out.lines.length - 1) (sNA.mono _ _ (sR.mono _ _ sL.last))
-      let sC2 := z3EmitAddCongrR S hc sC1.out sC1.maxF NL (z3Neg R) NR
+      have sC2 := z3EmitAddCongrR S hc sC1.out sC1.maxF NL (z3Neg R) NR
         hNL_bσ (hc.neg_le_bσ hR_bp) hNR_bσ
         (sR.out.lines.length - 1) (sC1.mono _ _ (sNA.mono _ _ sR.last))
       have hLR_bp : z3PairMax (z3Add L R) ≤ (B0 + 40) * (Mlen ^ 4 + 1) := by
         have h := hc.bal_le (A :: B0' :: rest) hMlen hXs0
         rwa [z3BalSum] at h
-      let sT1 := z3EmitEqTrans S hc sC2.out sC2.maxF (z3Neg (z3Add L R)) (z3Add (z3Neg L) (z3Neg R))
-        (z3Add NL (z3Neg R)) (hc.neg_le_bσ hLR_bp)
-        (hc.add_le_bσ (le_trans (by rw [z3_pairMax_comm]; exact hL_bp) le_rfl)
-          (by rw [z3_pairMax_comm]; exact hR_bp))
-        (hc.add_le_bσ hNL_bp (by rw [z3_pairMax_comm]; exact hR_bp))
-        (sNA.out.lines.length - 1) (sC1.out.lines.length - 1)
+      have sT1 := z3EmitEqTrans S hc sC2.out sC2.maxF (z3Neg (z3Add L R)) (z3Add (z3Neg L) (z3Neg R))
+        (z3Add NL (z3Neg R)) (hc.neg_le_bσ hLR_bp) (hc.add_le_bσ hNL_single hNR_single)
+        (hc.add_le_bσ hNL_bp hNR_single) (sNA.out.lines.length - 1) (sC1.out.lines.length - 1)
         (sC2.mono _ _ (sC1.mono _ _ sNA.last)) (sC2.mono _ _ sC1.last)
-      let sT2 := z3EmitEqTrans S hc sT1.out sT1.maxF (z3Neg (z3Add L R)) (z3Add NL (z3Neg R)) (z3Add NL NR)
-        (hc.neg_le_bσ hLR_bp)
-        (hc.add_le_bσ hNL_bp (by rw [z3_pairMax_comm]; exact hR_bp)) (hc.add_le_bσ hNL_bp hNR_bp)
+      have sT2 := z3EmitEqTrans S hc sT1.out sT1.maxF (z3Neg (z3Add L R)) (z3Add NL (z3Neg R)) (z3Add NL NR)
+        (hc.neg_le_bσ hLR_bp) (hc.add_le_bσ hNL_bp hNR_single) (hc.add_le_bσ hNL_bp hNR_bp)
         (sT1.out.lines.length - 1) (sC2.out.lines.length - 1) sT1.last (sT1.mono _ _ sC2.last)
       have ha1 : 1 ≤ (A :: p.2).length := by simp
       have hb1 : 1 ≤ p.1.length := by simp only [List.length_cons] at hp; omega
@@ -2009,11 +1962,11 @@ noncomputable def z3EmitFlatten (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
           fun h => hBs zs (List.mem_cons_of_mem _ (hm.2 zs h))
       have hR_bs : ∀ zs ∈ p.1, z3PairMax (z3BalSum zs) ≤ B0 := fun zs hzs =>
         hBs zs (List.mem_cons_of_mem _ (hm.1 zs hzs))
-      let sL := z3EmitFlatten S hc k (xs :: p.2) b hL_len hb hL_bm hL_fl hL_b0 hL_bs
+      have sL := z3EmitFlatten S hc k (xs :: p.2) b hL_len hb hL_bm hL_fl hL_b0 hL_bs
         fun zs hzs P hP => (List.mem_cons.mp hzs).elim
           (fun h => hval xs List.mem_cons_self P (h ▸ hP))
           fun h => hval zs (List.mem_cons_of_mem _ (hm.2 zs h)) P hP
-      let sR := z3EmitFlatten S hc k p.1 sL.out hR_len sL.maxF hR_bm hR_fl hR_b0 hR_bs
+      have sR := z3EmitFlatten S hc k p.1 sL.out hR_len sL.maxF hR_bm hR_fl hR_b0 hR_bs
         fun zs hzs P hP => let w := hval zs (List.mem_cons_of_mem _ (hm.1 zs hzs)) P hP
           ⟨Classical.choose w, sL.mono _ _ (Classical.choose_spec w)⟩
       let flL := z3BalFlatten (xs :: p.2); let flR := z3BalFlatten p.1
@@ -2049,20 +2002,20 @@ noncomputable def z3EmitFlatten (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
       have hfL_bσ := le_trans hfL_bp hc.bp_le_bσ; have hfR_bσ := le_trans hfR_bp hc.bp_le_bσ
       have hfLR_bσ := hc.bal_le_bσ (flL ++ flR) (by rw [List.length_append]; exact hflLR_m)
         fun P hP => (List.mem_append.mp hP).elim (fun h => hflL_b0 P h) (fun h => hflR_b0 P h)
-      let sCg1 := z3EmitAddCongrL S hc sR.out sR.maxF bL fL bR hbL_bσ hfL_bσ hbR_bσ
+      have sCg1 := z3EmitAddCongrL S hc sR.out sR.maxF bL fL bR hbL_bσ hfL_bσ hbR_bσ
         (sL.out.lines.length - 1) (sR.mono _ _ sL.last)
-      let sCg2 := z3EmitAddCongrR S hc sCg1.out sCg1.maxF fL bR fR hfL_bσ hbR_bσ hfR_bσ
+      have sCg2 := z3EmitAddCongrR S hc sCg1.out sCg1.maxF fL bR fR hfL_bσ hbR_bσ hfR_bσ
         (sR.out.lines.length - 1) (sCg1.mono _ _ sR.last)
-      let sApp := z3EmitAppend S hc flL flR sCg2.out sCg2.maxF hflLR_m hflL_b0 hflR_b0
+      have sApp := z3EmitAppend S hc flL flR sCg2.out sCg2.maxF hflLR_m hflL_b0 hflR_b0
         (fun P hP => let w := hflL_val P hP; ⟨Classical.choose w,
           sCg2.mono _ _ (sCg1.mono _ _ (Classical.choose_spec w))⟩)
         (fun P hP => let w := hflR_val P hP; ⟨Classical.choose w,
           sCg2.mono _ _ (sCg1.mono _ _ (Classical.choose_spec w))⟩)
-      let sT1 := z3EmitEqTrans S hc sApp.out sApp.maxF (z3Add bL bR) (z3Add fL bR) (z3Add fL fR)
+      have sT1 := z3EmitEqTrans S hc sApp.out sApp.maxF (z3Add bL bR) (z3Add fL bR) (z3Add fL fR)
         (hc.add_le_bσ hbL_bp hbR_bp) (hc.add_le_bσ hfL_bp hbR_bp) (hc.add_le_bσ hfL_bp hfR_bp)
         (sCg1.out.lines.length - 1) (sCg2.out.lines.length - 1)
         (sApp.mono _ _ (sCg2.mono _ _ sCg1.last)) (sApp.mono _ _ sCg2.last)
-      let sT2 := z3EmitEqTrans S hc sT1.out sT1.maxF (z3Add bL bR) (z3Add fL fR)
+      have sT2 := z3EmitEqTrans S hc sT1.out sT1.maxF (z3Add bL bR) (z3Add fL fR)
         (z3BalSum (flL ++ flR)) (hc.add_le_bσ hbL_bp hbR_bp) (hc.add_le_bσ hfL_bp hfR_bp)
         hfLR_bσ (sT1.out.lines.length - 1) (sApp.out.lines.length - 1) sT1.last (sT1.mono _ _ sApp.last)
       have hup : z3TreeBd (14 * (Mlen + 1) ^ 2 * (10 * (S.L + 6))) (xs :: p.2).length +
@@ -2092,6 +2045,27 @@ noncomputable def z3EmitFlatten (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
           have e2 : z3BalFlatten (xs :: ys :: rest) = flL ++ flR := by rw [z3BalFlatten]
           rw [e1, e2]; exact sT2.last }
 
+private theorem Z3Ctx.falsum_pair_bp {SM B0 Mlen Bσ Bline N : Nat} (hc : Z3Ctx SM B0 Mlen Bσ Bline) :
+    z3PairMax ((.falsum, .falsum) : Z3Pair N) ≤ (B0 + 40) * (Mlen ^ 4 + 1) := by
+  have : z3PairMax ((.falsum, .falsum) : Z3Pair N) = 1 := rfl
+  have := hc.b0_ge3; have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); omega
+
+private theorem z3_k_step_zero {Mlen SL c : Nat} (hc : 1 ≤ c) :
+    SL ≤ c * ((12 * Mlen + 1) * (10 * (SL + 6))) :=
+  calc SL ≤ 10 * (SL + 6) := by omega
+    _ ≤ (12 * Mlen + 1) * (10 * (SL + 6)) := Nat.le_mul_of_pos_left _ (Nat.succ_pos _)
+    _ ≤ c * ((12 * Mlen + 1) * (10 * (SL + 6))) := Nat.le_mul_of_pos_left _ hc
+
+private theorem z3_k_step_succ {k c c' a Mlen SL : Nat}
+    (ha : a ≤ (12 * Mlen + 1) * (10 * (SL + 6))) (hsum : c' + 1 = c) :
+    (k + 1) * (c * ((12 * Mlen + 1) * (10 * (SL + 6)))) + a +
+      c' * ((12 * Mlen + 1) * (10 * (SL + 6))) ≤
+      (k + 1 + 1) * (c * ((12 * Mlen + 1) * (10 * (SL + 6)))) := by
+  set W := (12 * Mlen + 1) * (10 * (SL + 6))
+  have h1 : (k + 1 + 1) * (c * W) = (k + 1) * (c * W) + c * W := by ring
+  have h2 : c * W = W + c' * W := by subst hsum; ring
+  omega
+
 private noncomputable def z3EmitCancelPrefix (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
     (hc : Z3Ctx S.M B0 Mlen Bσ Bline) {hyps : List (FregeFormula N)}
     {extDefs : List (FregeFormula (N + m))} (hd tl : List (Z3Pair (N + m)))
@@ -2104,57 +2078,52 @@ private noncomputable def z3EmitCancelPrefix (S : Z3Schemas) {N m B0 Mlen Bσ Bl
     Z2StepOut b ((hd.length + 2) * ((12 * Mlen + 1) * (10 * (S.L + 6)))) Bline
       (z3Eq (z3BalSum (hd ++ tl)) (.falsum, .falsum)) :=
   let z : Z3Pair (N + m) := (.falsum, .falsum)
-  have hz_bp : z3PairMax z ≤ (B0 + 40) * (Mlen ^ 4 + 1) := by
-    have : z3PairMax z = 1 := rfl; have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen)
-    have := hc.b0_ge3; omega
+  have hz_bp := hc.falsum_pair_bp (N := N + m)
   have hHd_bp := hc.bal_le hd (Nat.le_of_add_right_le hLen) hHd0
   have hTl_bp := hc.bal_le tl (Nat.le_of_add_left_le hLen) hTl0
   have hAll_bp := hc.bal_le (hd ++ tl) (by rw [List.length_append]; exact hLen)
     fun P hP => (List.mem_append.mp hP).elim (fun h => hHd0 P h) (fun h => hTl0 P h)
   have hz_bσ := le_trans hz_bp hc.bp_le_bσ; have hHd_bσ := le_trans hHd_bp hc.bp_le_bσ
   have hTl_bσ := le_trans hTl_bp hc.bp_le_bσ; have hAll_bσ := le_trans hAll_bp hc.bp_le_bσ
-  let sApp := z3EmitAppend S hc hd tl b hb hLen hHd0 hTl0 hValHd hValTl
-  let sAppS := z3EmitEqSymm S hc sApp.out sApp.maxF (z3Add (z3BalSum hd) (z3BalSum tl))
+  have sApp := z3EmitAppend S hc hd tl b hb hLen hHd0 hTl0 hValHd hValTl
+  have sAppS := z3EmitEqSymm S hc sApp.out sApp.maxF (z3Add (z3BalSum hd) (z3BalSum tl))
     (z3BalSum (hd ++ tl)) (hc.add_le_bσ hHd_bp hTl_bp) hAll_bσ (sApp.out.lines.length - 1) sApp.last
-  let sCgL := z3EmitAddCongrL S hc sAppS.out sAppS.maxF (z3BalSum hd) z (z3BalSum tl)
+  have sCgL := z3EmitAddCongrL S hc sAppS.out sAppS.maxF (z3BalSum hd) z (z3BalSum tl)
     hHd_bσ hz_bσ hTl_bσ iHd (sAppS.mono _ _ (sApp.mono _ _ hEqHd))
-  let sVtl := z3EmitBalValid S hc tl.length tl sCgL.out le_rfl sCgL.maxF (by omega) hTl0
+  have sVtl := z3EmitBalValid S hc tl.length tl sCgL.out le_rfl sCgL.maxF (by omega) hTl0
     fun P hP => let w := hValTl P hP
       ⟨Classical.choose w, sCgL.mono _ _ (sAppS.mono _ _ (sApp.mono _ _ (Classical.choose_spec w)))⟩
-  let sZL := z2StepMP1 sVtl.out S.addZeroL (z3_sigma2 (z3BalSum tl).1 (z3BalSum tl).2)
+  have sZL := z2StepMP1 sVtl.out S.addZeroL (z3_sigma2 (z3BalSum tl).1 (z3BalSum tl).2)
     (sVtl.out.lines.length - 1) sVtl.last S.addZeroL_bd.1 S.addZeroL_bd.2
     (z3_sigma2_bd hTl_bσ) sVtl.maxF le_rfl hc.mσ
-  let sT1 := z3EmitEqTrans S hc sZL.out sZL.maxF (z3BalSum (hd ++ tl))
+  have sT1 := z3EmitEqTrans S hc sZL.out sZL.maxF (z3BalSum (hd ++ tl))
     (z3Add (z3BalSum hd) (z3BalSum tl)) (z3Add z (z3BalSum tl))
     hAll_bσ (hc.add_le_bσ hHd_bp hTl_bp) (hc.add_le_bσ hz_bp hTl_bp)
     (sAppS.out.lines.length - 1) (sCgL.out.lines.length - 1)
     (sZL.mono _ _ (sVtl.mono _ _ (sCgL.mono _ _ sAppS.last))) (sZL.mono _ _ (sVtl.mono _ _ sCgL.last))
-  let sT2 := z3EmitEqTrans S hc sT1.out sT1.maxF (z3BalSum (hd ++ tl))
+  have sT2 := z3EmitEqTrans S hc sT1.out sT1.maxF (z3BalSum (hd ++ tl))
     (z3Add z (z3BalSum tl)) (z3BalSum tl) hAll_bσ (hc.add_le_bσ hz_bp hTl_bp) hTl_bσ
     (sT1.out.lines.length - 1) (sZL.out.lines.length - 1) sT1.last (sT1.mono _ _ sZL.last)
-  let sT3 := z3EmitEqTrans S hc sT2.out sT2.maxF (z3BalSum (hd ++ tl)) (z3BalSum tl) z
+  have sT3 := z3EmitEqTrans S hc sT2.out sT2.maxF (z3BalSum (hd ++ tl)) (z3BalSum tl) z
     hAll_bσ hTl_bσ hz_bσ (sT2.out.lines.length - 1) iTl sT2.last
     (sT2.mono _ _ (sT1.mono _ _ (sZL.mono _ _ (sVtl.mono _ _ (sCgL.mono _ _ (sAppS.mono _ _ (sApp.mono _ _ hEqTl)))))))
-  have hup1 : (hd.length + 1) * ((12 * (hd.length + tl.length) + 1) * (10 * (S.L + 6))) ≤
-      (hd.length + 1) * ((12 * Mlen + 1) * (10 * (S.L + 6))) :=
-    Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ (by omega))
-  have hup2 : z3TreeBd (S.L + 6) tl.length ≤ (2 * Mlen + 1) * (S.L + 6) := by
-    dsimp only [z3TreeBd]; exact Nat.mul_le_mul_right _ (by omega)
-  have hup3 : (2 * Mlen + 1) * (S.L + 6) + (S.L + 1) + (S.L + 1) + (S.L + 1) +
-      (S.L + 2) + (S.L + 2) + (S.L + 2) ≤ (12 * Mlen + 1) * (10 * (S.L + 6)) := by
-    have h1 : (2 * Mlen + 10) ≤ (12 * Mlen + 1) * 10 := by omega
+  have hup3 : (2 * Mlen + 1) * (S.L + 6) + 9 * (S.L + 6) ≤ (12 * Mlen + 1) * (10 * (S.L + 6)) := by
+    have h1 : 2 * Mlen + 10 ≤ (12 * Mlen + 1) * 10 := by omega
     have h2 := Nat.mul_le_mul_right (S.L + 6) h1
     have h3 : (2 * Mlen + 10) * (S.L + 6) = (2 * Mlen + 1) * (S.L + 6) + 9 * (S.L + 6) := by ring
     have h4 : (12 * Mlen + 1) * 10 * (S.L + 6) = (12 * Mlen + 1) * (10 * (S.L + 6)) := by ring
     omega
-  have hup4 : (hd.length + 1) * ((12 * Mlen + 1) * (10 * (S.L + 6))) +
-      (12 * Mlen + 1) * (10 * (S.L + 6)) =
-      (hd.length + 2) * ((12 * Mlen + 1) * (10 * (S.L + 6))) := by ring
   have hup : (hd.length + 1) * ((12 * (hd.length + tl.length) + 1) * (10 * (S.L + 6))) +
       (S.L + 1) + (S.L + 1) + z3TreeBd (S.L + 6) tl.length +
       (S.L + 1) + (S.L + 2) + (S.L + 2) + (S.L + 2) ≤
       (hd.length + 2) * ((12 * Mlen + 1) * (10 * (S.L + 6))) := by
-    linarith only [hup1, hup2, hup3, hup4]
+    have hup1 := Nat.mul_le_mul_left (hd.length + 1)
+      (Nat.mul_le_mul_right (10 * (S.L + 6)) (by omega : 12 * (hd.length + tl.length) + 1 ≤ 12 * Mlen + 1))
+    have hup2 : z3TreeBd (S.L + 6) tl.length ≤ (2 * Mlen + 1) * (S.L + 6) := by
+      dsimp only [z3TreeBd]; exact Nat.mul_le_mul_right _ (by omega)
+    have hup4 : (hd.length + 1) * ((12 * Mlen + 1) * (10 * (S.L + 6))) +
+        (12 * Mlen + 1) * (10 * (S.L + 6)) = (hd.length + 2) * ((12 * Mlen + 1) * (10 * (S.L + 6))) := by ring
+    omega
   { out := sT3.out
     lt := Nat.lt_trans sApp.lt (Nat.lt_trans sAppS.lt (Nat.lt_trans sCgL.lt (Nat.lt_trans sVtl.lt
       (Nat.lt_trans sZL.lt (Nat.lt_trans sT1.lt (Nat.lt_trans sT2.lt sT3.lt))))))
@@ -2175,27 +2144,21 @@ private noncomputable def z3EmitZero (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Na
         (z3Eq (z3BalSum (List.replicate k ((.falsum, .falsum) : Z3Pair (N + m)))) (.falsum, .falsum))
   | 0, b, hb, _ =>
       let z : Z3Pair (N + m) := (.falsum, .falsum)
-      have hz : z3PairMax z ≤ Bσ := by
-        have : z3PairMax z = 1 := rfl
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
       z2StepCast (z2StepSch b S.eqRefl (z3_sigma2 z.1 z.2) S.eqRefl_bd.1 S.eqRefl_bd.2
-        (z3_sigma2_bd hz) hb le_rfl hc.mσ)
-        (by have := Nat.le_mul_of_pos_left (10 * (S.L + 6)) (by omega : 0 < 4 * (12 * Mlen + 1))
-            have h1 : S.L ≤ 10 * (S.L + 6) := by omega
-            have h2 : 4 * ((12 * Mlen + 1) * (10 * (S.L + 6))) =
-                4 * (12 * Mlen + 1) * (10 * (S.L + 6)) := by ring
-            omega) (by rw [List.replicate_zero, z3BalSum]; rfl)
+        (z3_sigma2_bd (le_trans hc.falsum_pair_bp hc.bp_le_bσ)) hb le_rfl hc.mσ)
+        (by rw [Nat.zero_add, Nat.one_mul]; exact z3_k_step_zero (by decide))
+        (by rw [List.replicate_zero, z3BalSum]; rfl)
   | k + 1, b, hb, hMlen =>
       let z : Z3Pair (N + m) := (.falsum, .falsum)
       have hz0 : z3PairMax z ≤ B0 := by have : z3PairMax z = 1 := rfl; have := hc.b0_ge3; omega
-      have hzσ : z3PairMax z ≤ Bσ := le_trans hz0 (le_trans Z3Ctx.b0_le_bp hc.bp_le_bσ)
-      let sRec := z3EmitZero S hc k b hb (by omega)
-      let sVz := z2StepCast (z2StepSch sRec.out (S.constValid 0) Fin.elim0 (S.constValid_bd 0).1
+      have hzσ := le_trans hc.falsum_pair_bp hc.bp_le_bσ
+      have sRec := z3EmitZero S hc k b hb (by omega)
+      have sVz := z2StepCast (z2StepSch sRec.out (S.constValid 0) Fin.elim0 (S.constValid_bd 0).1
         (S.constValid_bd 0).2 (fun i => Fin.elim0 i) sRec.maxF le_rfl hc.mσ)
         le_rfl (by rw [z3_subst_constValid, z3_const_zero])
-      let sEq := z2StepSch sVz.out S.eqRefl (z3_sigma2 z.1 z.2) S.eqRefl_bd.1 S.eqRefl_bd.2
+      have sEq := z2StepSch sVz.out S.eqRefl (z3_sigma2 z.1 z.2) S.eqRefl_bd.1 S.eqRefl_bd.2
         (z3_sigma2_bd hzσ) sVz.maxF le_rfl hc.mσ
-      let sCp := z3EmitCancelPrefix S hc [z] (List.replicate k z) sEq.out sEq.maxF
+      have sCp := z3EmitCancelPrefix S hc [z] (List.replicate k z) sEq.out sEq.maxF
         (by rw [List.length_singleton, List.length_replicate]; omega)
         (fun P hP => by rw [List.mem_singleton.mp hP]; exact hz0)
         (fun P hP => by rw [(List.mem_replicate.mp hP).2]; exact hz0)
@@ -2203,23 +2166,12 @@ private noncomputable def z3EmitZero (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Na
         (fun P hP => ⟨sVz.out.lines.length - 1, sEq.mono _ _ (by rw [(List.mem_replicate.mp hP).2]; exact sVz.last)⟩)
         (sEq.out.lines.length - 1) (sRec.out.lines.length - 1)
         (z3_hasLine_cast (by rw [z3BalSum]; rfl) sEq.last) (sEq.mono _ _ (sVz.mono _ _ sRec.last))
-      have hup : S.L + S.L + 3 * ((12 * Mlen + 1) * (10 * (S.L + 6))) ≤
-          4 * ((12 * Mlen + 1) * (10 * (S.L + 6))) := by
-        have : S.L + S.L ≤ (12 * Mlen + 1) * (10 * (S.L + 6)) := by
-          have := Nat.le_mul_of_pos_left (10 * (S.L + 6)) (by omega : 0 < 12 * Mlen + 1); omega
-        omega
-      have hup_all : (k + 1) * (4 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) + S.L + S.L +
-          ((List.singleton z).length + 2) * ((12 * Mlen + 1) * (10 * (S.L + 6))) ≤
-          (k + 1 + 1) * (4 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) := by
-        rw [show (List.singleton z).length = 1 from rfl]
-        have hsucc : (k + 1 + 1) * (4 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) =
-            (k + 1) * (4 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) +
-              4 * ((12 * Mlen + 1) * (10 * (S.L + 6))) := by ring
-        linarith only [hup, hsucc]
+      have hup_all := z3_k_step_succ (k := k) (c := 4) (c' := 3) (Mlen := Mlen) (SL := S.L)
+        (le_trans (by omega : S.L + S.L ≤ 10 * (S.L + 6)) (Nat.le_mul_of_pos_left _ (by omega))) rfl
       { out := sCp.out
         lt := Nat.lt_trans sRec.lt (Nat.lt_trans sVz.lt (Nat.lt_trans sEq.lt sCp.lt))
-        up := z3_up_step (z3_up_step (z3_up_step sRec.up sVz.up le_rfl) sEq.up le_rfl)
-          sCp.up (Nat.add_le_add_left hup_all _)
+        up := z3_up_step (z3_up_step (z3_up_step sRec.up sVz.up le_rfl) sEq.up le_rfl) sCp.up
+          (by simpa only [List.length_singleton, Nat.add_assoc] using Nat.add_le_add_left hup_all _)
         maxF := sCp.maxF
         mono := fun i χ hi => sCp.mono i χ (sEq.mono i χ (sVz.mono i χ (sRec.mono i χ hi)))
         last := z3_hasLine_cast (by rw [List.replicate_succ, List.singleton_append]) sCp.last }
@@ -2239,11 +2191,11 @@ theorem z3PairsList_mem {N : Nat} (P : Z3Pair N) :
     ∀ (m : Nat) {Q : Z3Pair N}, Q ∈ z3PairsList P m → Q = P ∨ Q = z3Neg P
   | 0, _, h => nomatch h
   | m + 1, _, h => by
-      rcases List.mem_cons.mp h with rfl | h1
+      simp only [z3PairsList, List.mem_cons] at h
+      rcases h with rfl | rfl | h2
       · exact Or.inl rfl
-      · rcases List.mem_cons.mp h1 with rfl | h2
-        · exact Or.inr rfl
-        · exact z3PairsList_mem P m h2
+      · exact Or.inr rfl
+      · exact z3PairsList_mem P m h2
 
 /-- Emit a Frege proof cancelling `z3PairsList P k` to `(.falsum, .falsum)`. -/
 noncomputable def z3EmitPairs (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
@@ -2255,66 +2207,44 @@ noncomputable def z3EmitPairs (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
         (z3Eq (z3BalSum (z3PairsList P k)) (.falsum, .falsum))
   | 0, b, hb, _, _ =>
       let z : Z3Pair (N + m) := (.falsum, .falsum)
-      have hz : z3PairMax z ≤ Bσ := by
-        have : z3PairMax z = 1 := rfl
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
       z2StepCast (z2StepSch b S.eqRefl (z3_sigma2 z.1 z.2) S.eqRefl_bd.1 S.eqRefl_bd.2
-        (z3_sigma2_bd hz) hb le_rfl hc.mσ)
-        (by have := Nat.le_mul_of_pos_left (10 * (S.L + 6)) (by omega : 0 < 5 * (12 * Mlen + 1))
-            have h1 : S.L ≤ 10 * (S.L + 6) := by omega
-            have h2 : 5 * ((12 * Mlen + 1) * (10 * (S.L + 6))) =
-                5 * (12 * Mlen + 1) * (10 * (S.L + 6)) := by ring
-            omega) (by rw [z3PairsList, z3BalSum]; rfl)
+        (z3_sigma2_bd (le_trans hc.falsum_pair_bp hc.bp_le_bσ)) hb le_rfl hc.mσ)
+        (by rw [Nat.zero_add, Nat.one_mul]; exact z3_k_step_zero (by decide))
+        (by rw [z3PairsList, z3BalSum]; rfl)
   | k + 1, b, hb, hMlen, hvP =>
       let NP := z3Neg P; let rest := z3PairsList P k
       have hNP0 : z3PairMax NP ≤ B0 := by rw [z3_pairMax_comm]; exact hP0
       have hP_bσ : z3PairMax P ≤ Bσ := le_trans hP0 (le_trans Z3Ctx.b0_le_bp hc.bp_le_bσ)
-      let sRec := z3EmitPairs S hc P hP0 k b hb (by omega) hvP
+      have sRec := z3EmitPairs S hc P hP0 k b hb (by omega) hvP
       let iP := Classical.choose hvP
-      let sVNP := z2StepMP1 sRec.out S.negValid (z3_sigma2 P.1 P.2) iP
+      have sVNP := z2StepMP1 sRec.out S.negValid (z3_sigma2 P.1 P.2) iP
         (sRec.mono _ _ (Classical.choose_spec hvP)) S.negValid_bd.1 S.negValid_bd.2
         (z3_sigma2_bd hP_bσ) sRec.maxF le_rfl hc.mσ
-      let sNC := z2StepMP1 sVNP.out S.negCancel (z3_sigma2 P.1 P.2) iP
+      have sNC := z2StepMP1 sVNP.out S.negCancel (z3_sigma2 P.1 P.2) iP
         (sVNP.mono _ _ (sRec.mono _ _ (Classical.choose_spec hvP))) S.negCancel_bd.1 S.negCancel_bd.2
         (z3_sigma2_bd hP_bσ) sVNP.maxF le_rfl hc.mσ
       have hHd : ∀ Q ∈ [P, NP], z3PairMax Q ≤ B0 := fun Q hQ => by
-        rcases List.mem_cons.mp hQ with rfl | h1
-        · exact hP0
-        · rw [List.mem_singleton.mp h1]; exact hNP0
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hQ; rcases hQ with rfl | rfl <;> assumption
       have hTl : ∀ Q ∈ rest, z3PairMax Q ≤ B0 := fun Q hQ =>
         (z3PairsList_mem P k hQ).elim (fun h => h ▸ hP0) (fun h => h ▸ hNP0)
       have hv : ∀ {Q} (h : Q = P ∨ Q = NP), ∃ idx, sNC.out.HasLine idx (z3Valid Q)
         | _, Or.inl rfl => ⟨iP, sNC.mono _ _ (sVNP.mono _ _ (sRec.mono _ _ (Classical.choose_spec hvP)))⟩
         | _, Or.inr rfl => ⟨sVNP.out.lines.length - 1, sNC.mono _ _ sVNP.last⟩
-      let sCp := z3EmitCancelPrefix S hc [P, NP] rest sNC.out sNC.maxF
+      have sCp := z3EmitCancelPrefix S hc [P, NP] rest sNC.out sNC.maxF
         (by rw [show ([P, NP] : List (Z3Pair (N + m))).length = 2 from rfl,
               show rest.length = 2 * k from z3PairsList_length P k]; omega) hHd hTl
-        (fun Q hQ => hv (by
-          rcases List.mem_cons.mp hQ with rfl | h1
-          · exact Or.inl rfl
-          · exact Or.inr (List.mem_singleton.mp h1)))
+        (fun Q hQ => hv (by simpa only [List.mem_cons, List.not_mem_nil, or_false] using hQ))
         (fun Q hQ => hv (z3PairsList_mem P k hQ))
         (sNC.out.lines.length - 1) (sRec.out.lines.length - 1)
         (by rw [show z3BalSum [P, NP] = z3Add P NP by rw [z3BalSum]; simp [z2_evensOdds, z3BalSum]]
             exact sNC.last)
         (sNC.mono _ _ (sVNP.mono _ _ sRec.last))
-      have hup : (S.L + 1) + (S.L + 1) + 4 * ((12 * Mlen + 1) * (10 * (S.L + 6))) ≤
-          5 * ((12 * Mlen + 1) * (10 * (S.L + 6))) := by
-        have : (S.L + 1) + (S.L + 1) ≤ (12 * Mlen + 1) * (10 * (S.L + 6)) := by
-          have := Nat.le_mul_of_pos_left (10 * (S.L + 6)) (by omega : 0 < 12 * Mlen + 1); omega
-        omega
-      have hup_all : (k + 1) * (5 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) +
-          (S.L + 1) + (S.L + 1) + ([P, NP].length + 2) * ((12 * Mlen + 1) * (10 * (S.L + 6))) ≤
-          (k + 1 + 1) * (5 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) := by
-        rw [show ([P, NP] : List (Z3Pair (N + m))).length = 2 from rfl]
-        have hsucc : (k + 1 + 1) * (5 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) =
-            (k + 1) * (5 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) +
-              5 * ((12 * Mlen + 1) * (10 * (S.L + 6))) := by ring
-        linarith only [hup, hsucc]
+      have hup_all := z3_k_step_succ (k := k) (c := 5) (c' := 4) (Mlen := Mlen) (SL := S.L)
+        (le_trans (by omega : (S.L + 1) + (S.L + 1) ≤ 10 * (S.L + 6)) (Nat.le_mul_of_pos_left _ (by omega))) rfl
       { out := sCp.out
         lt := Nat.lt_trans sRec.lt (Nat.lt_trans sVNP.lt (Nat.lt_trans sNC.lt sCp.lt))
-        up := z3_up_step (z3_up_step (z3_up_step sRec.up sVNP.up le_rfl) sNC.up le_rfl)
-          sCp.up (Nat.add_le_add_left hup_all _)
+        up := z3_up_step (z3_up_step (z3_up_step sRec.up sVNP.up le_rfl) sNC.up le_rfl) sCp.up
+          (by simpa only [List.length_cons, List.length_nil, Nat.add_assoc] using Nat.add_le_add_left hup_all _)
         maxF := sCp.maxF
         mono := fun i χ hi => sCp.mono i χ (sNC.mono i χ (sVNP.mono i χ (sRec.mono i χ hi)))
         last := sCp.last }
@@ -2334,13 +2264,9 @@ theorem z3TriplesList_mem {N : Nat} (P : Z3Pair N) :
     ∀ (m : Nat) {Q : Z3Pair N}, Q ∈ z3TriplesList P m → Q = P
   | 0, _, h => nomatch h
   | m + 1, _, h => by
-      rcases List.mem_cons.mp h with rfl | h1
-      · rfl
-      · rcases List.mem_cons.mp h1 with rfl | h2
-        · rfl
-        · rcases List.mem_cons.mp h2 with rfl | h3
-          · rfl
-          · exact z3TriplesList_mem P m h3
+      simp only [z3TriplesList, List.mem_cons] at h
+      rcases h with rfl | rfl | rfl | h3
+      exacts [rfl, rfl, rfl, z3TriplesList_mem P m h3]
 
 /-- Emit a Frege proof cancelling `z3TriplesList P k` to `(.falsum, .falsum)`. -/
 noncomputable def z3EmitTriples (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
@@ -2352,72 +2278,49 @@ noncomputable def z3EmitTriples (S : Z3Schemas) {N m B0 Mlen Bσ Bline : Nat}
         (z3Eq (z3BalSum (z3TriplesList P k)) (.falsum, .falsum))
   | 0, b, hb, _, _ =>
       let z : Z3Pair (N + m) := (.falsum, .falsum)
-      have hz : z3PairMax z ≤ Bσ := by
-        have : z3PairMax z = 1 := rfl
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
       z2StepCast (z2StepSch b S.eqRefl (z3_sigma2 z.1 z.2) S.eqRefl_bd.1 S.eqRefl_bd.2
-        (z3_sigma2_bd hz) hb le_rfl hc.mσ)
-        (by have := Nat.le_mul_of_pos_left (10 * (S.L + 6)) (by omega : 0 < 6 * (12 * Mlen + 1))
-            have h1 : S.L ≤ 10 * (S.L + 6) := by omega
-            have h2 : 6 * ((12 * Mlen + 1) * (10 * (S.L + 6))) =
-                6 * (12 * Mlen + 1) * (10 * (S.L + 6)) := by ring
-            omega) (by rw [z3TriplesList, z3BalSum]; rfl)
+        (z3_sigma2_bd (le_trans hc.falsum_pair_bp hc.bp_le_bσ)) hb le_rfl hc.mσ)
+        (by rw [Nat.zero_add, Nat.one_mul]; exact z3_k_step_zero (by decide))
+        (by rw [z3TriplesList, z3BalSum]; rfl)
   | k + 1, b, hb, hMlen, hvP =>
       let rest := z3TriplesList P k; let z : Z3Pair (N + m) := (.falsum, .falsum)
-      have hz_bp : z3PairMax z ≤ (B0 + 40) * (Mlen ^ 4 + 1) := by
-        have : z3PairMax z = 1 := rfl
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; omega
+      have hz_bp := hc.falsum_pair_bp (N := N + m)
       have hP_bp : z3PairMax P ≤ (B0 + 40) * (Mlen ^ 4 + 1) := le_trans hP0 Z3Ctx.b0_le_bp
       have hP_bσ := le_trans hP_bp hc.bp_le_bσ
-      let sRec := z3EmitTriples S hc P hP0 k b hb (by omega) hvP
+      have sRec := z3EmitTriples S hc P hP0 k b hb (by omega) hvP
       let iP := Classical.choose hvP
       have hiP : sRec.out.HasLine iP (z3Valid P) := sRec.mono _ _ (Classical.choose_spec hvP)
-      let sAs := z2StepMP3 sRec.out S.addAssoc (z3_sigma6 P.1 P.2 P.1 P.2 P.1 P.2)
+      have sAs := z2StepMP3 sRec.out S.addAssoc (z3_sigma6 P.1 P.2 P.1 P.2 P.1 P.2)
         iP iP iP hiP hiP hiP S.addAssoc_bd.1 S.addAssoc_bd.2 (z3_sigma6_pair hP_bσ hP_bσ hP_bσ)
         sRec.maxF le_rfl hc.mσ
-      let sTC := z2StepMP1 sAs.out S.tripleCancel (z3_sigma2 P.1 P.2) iP (sAs.mono _ _ hiP)
+      have sTC := z2StepMP1 sAs.out S.tripleCancel (z3_sigma2 P.1 P.2) iP (sAs.mono _ _ hiP)
         S.tripleCancel_bd.1 S.tripleCancel_bd.2 (z3_sigma2_bd hP_bσ) sAs.maxF le_rfl hc.mσ
-      let sTr := z3EmitEqTrans S hc sTC.out sTC.maxF (z3Add (z3Add P P) P) (z3Add P (z3Add P P)) z
+      have sTr := z3EmitEqTrans S hc sTC.out sTC.maxF (z3Add (z3Add P P) P) (z3Add P (z3Add P P)) z
         (hc.addL_le_bσ hP_bp hP_bp hP_bp) (hc.addR_le_bσ hP_bp hP_bp hP_bp) (le_trans hz_bp hc.bp_le_bσ)
         (sAs.out.lines.length - 1) (sTC.out.lines.length - 1) (sTC.mono _ _ sAs.last) sTC.last
-      let sCp := z3EmitCancelPrefix S hc [P, P, P] rest sTr.out sTr.maxF
+      have sCp := z3EmitCancelPrefix S hc [P, P, P] rest sTr.out sTr.maxF
         (by rw [show ([P, P, P] : List (Z3Pair (N + m))).length = 3 from rfl,
               show rest.length = 3 * k from z3TriplesList_length P k]; omega)
         (fun Q hQ => by
-          rcases List.mem_cons.mp hQ with rfl | h1
-          · exact hP0
-          · rcases List.mem_cons.mp h1 with rfl | h2
-            · exact hP0
-            · rw [List.mem_singleton.mp h2]; exact hP0)
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hQ; rcases hQ with rfl | rfl | rfl <;> exact hP0)
         (fun Q hQ => (z3TriplesList_mem P k hQ) ▸ hP0)
         (fun Q hQ => ⟨iP, sTr.mono _ _ (sTC.mono _ _ (sAs.mono _ _ (by
-          rcases List.mem_cons.mp hQ with rfl | h1; exact hiP
-          rcases List.mem_cons.mp h1 with rfl | h2; exact hiP
-          rw [List.mem_singleton.mp h2]; exact hiP)))⟩)
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at hQ
+          rcases hQ with rfl | rfl | rfl <;> exact hiP)))⟩)
         (fun Q hQ => ⟨iP, sTr.mono _ _ (sTC.mono _ _ (sAs.mono _ _ ((z3TriplesList_mem P k hQ) ▸ hiP)))⟩)
         (sTr.out.lines.length - 1) (sRec.out.lines.length - 1)
         (by rw [show z3BalSum [P, P, P] = z3Add (z3Add P P) P by
               rw [z3BalSum]; simp [z2_evensOdds, z3BalSum]]
             exact sTr.last)
         (sTr.mono _ _ (sTC.mono _ _ (sAs.mono _ _ sRec.last)))
-      have hup : (S.L + 3) + (S.L + 1) + (S.L + 2) + 5 * ((12 * Mlen + 1) * (10 * (S.L + 6))) ≤
-          6 * ((12 * Mlen + 1) * (10 * (S.L + 6))) := by
-        have : (S.L + 3) + (S.L + 1) + (S.L + 2) ≤ (12 * Mlen + 1) * (10 * (S.L + 6)) := by
-          have := Nat.le_mul_of_pos_left (10 * (S.L + 6)) (by omega : 0 < 12 * Mlen + 1); omega
-        omega
-      have hup_all : (k + 1) * (6 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) +
-          (S.L + 3) + (S.L + 1) + (S.L + 2) +
-          ([P, P, P].length + 2) * ((12 * Mlen + 1) * (10 * (S.L + 6))) ≤
-          (k + 1 + 1) * (6 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) := by
-        rw [show ([P, P, P] : List (Z3Pair (N + m))).length = 3 from rfl]
-        have hsucc : (k + 1 + 1) * (6 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) =
-            (k + 1) * (6 * ((12 * Mlen + 1) * (10 * (S.L + 6)))) +
-              6 * ((12 * Mlen + 1) * (10 * (S.L + 6))) := by ring
-        linarith only [hup, hsucc]
+      have hup_all := z3_k_step_succ (k := k) (c := 6) (c' := 5) (Mlen := Mlen) (SL := S.L)
+        (le_trans (by omega : (S.L + 3) + (S.L + 1) + (S.L + 2) ≤ 10 * (S.L + 6))
+          (Nat.le_mul_of_pos_left _ (by omega))) rfl
       { out := sCp.out
         lt := Nat.lt_trans sRec.lt (Nat.lt_trans sAs.lt (Nat.lt_trans sTC.lt (Nat.lt_trans sTr.lt sCp.lt)))
         up := z3_up_step (z3_up_step (z3_up_step (z3_up_step sRec.up sAs.up le_rfl)
-          sTC.up le_rfl) sTr.up le_rfl) sCp.up (Nat.add_le_add_left hup_all _)
+          sTC.up le_rfl) sTr.up le_rfl) sCp.up
+          (by simpa only [List.length_cons, List.length_nil, Nat.add_assoc] using Nat.add_le_add_left hup_all _)
         maxF := sCp.maxF
         mono := fun i χ hi => sCp.mono i χ (sTr.mono i χ (sTC.mono i χ (sAs.mono i χ (sRec.mono i χ hi))))
         last := sCp.last }
@@ -2470,6 +2373,47 @@ private theorem z3_efRun_mem_aux {N m : Nat} (extDefs : List (FregeFormula (N + 
       z3_efRun_mem_aux extDefs rest (acc ++ [s.formula extDefs acc])
         (List.mem_append_left _ h)
 
+private theorem z3_guardReplay_mp_hdj {N : Nat} {hyps₁ : List (FregeFormula N)}
+    {s : EFStep N 0} {acc : List (FregeFormula (N + 0))} {i j : Nat}
+    (hs : s = .mp i j) (hval : s.isValid hyps₁ [] acc = true) :
+    ∃ (hi : i < acc.length) (hj : j < acc.length),
+      acc[j]'hj = (acc[i]'hi).imp (s.formula [] acc) := by
+  subst hs
+  simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at hval
+  have hi : i < acc.length := hval.1.1
+  have hj : j < acc.length := hval.1.2
+  have hdi : acc.getD i .falsum = acc[i]'hi := by
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
+  have hdj : acc.getD j .falsum = acc[j]'hj := by
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
+  refine ⟨hi, hj, ?_⟩
+  have hv2 := hval.2
+  dsimp only [EFStep.formula]
+  rw [hdj] at hv2 ⊢
+  cases hjf : acc[j]'hj with
+  | var _ => rw [hjf] at hv2; cases hv2
+  | falsum => rw [hjf] at hv2; cases hv2
+  | imp α β => rw [hjf, hdi, decide_eq_true_eq] at hv2; rw [hv2]
+
+private theorem z3_guardReplay_hMap' {N : Nat} {hyps : List (FregeFormula N)}
+    {b : EFBuilder hyps ([] : List (FregeFormula (N + 0)))}
+    (A ψ : FregeFormula (N + 0)) (acc : List (FregeFormula (N + 0)))
+    (lineMap : Nat → Nat) (hMap : ∀ k (hk : k < acc.length), b.HasLine (lineMap k) (A.imp (acc[k]'hk)))
+    (hLast : b.HasLine (b.lines.length - 1) (A.imp ψ)) :
+    ∀ k (hk : k < (acc ++ [ψ]).length),
+      b.HasLine (if k = acc.length then b.lines.length - 1 else lineMap k)
+        (A.imp (GetElem.getElem (acc ++ [ψ]) k hk)) := by
+  intro k hk
+  by_cases hlt : k < acc.length
+  · have hne : k ≠ acc.length := by omega
+    simp only [hne, ↓reduceIte, List.getElem_append_left hlt]
+    exact hMap k hlt
+  · simp only [List.length_append, List.length_singleton] at hk
+    have hkeq : k = acc.length := by omega
+    subst hkeq
+    simp only [↓reduceIte, List.getElem_append_right (le_refl _), Nat.sub_self, List.getElem_cons_zero]
+    exact hLast
+
 private noncomputable def z3GuardReplayLoop {N : Nat} {hyps₁ hyps₂ : List (FregeFormula N)}
     (A : FregeFormula (N + 0)) (Hbd Bmax Bline : Nat) (hHbd : 3 ≤ Hbd)
     (b0 : EFBuilder hyps₂ ([] : List (FregeFormula (N + 0))))
@@ -2505,89 +2449,53 @@ private noncomputable def z3GuardReplayLoop {N : Nat} {hyps₁ hyps₂ : List (F
       have hpushAx : ∀ (sNew : EFStep N 0),
           sNew.isValid hyps₂ [] b.lines = true → sNew.formula [] b.lines = ψ →
           Z2StepOut b Hbd Bline (A.imp ψ) := fun sNew hNew hfNew =>
-        let s1 := z2StepPushRaw b hb sNew hNew hfNew (by omega)
-        let s2 := z2StepPushRaw s1.out s1.maxF (.axK ψ A) rfl rfl
+        have s1 := z2StepPushRaw b hb sNew hNew hfNew (by omega)
+        have s2 := z2StepPushRaw s1.out s1.maxF (.axK ψ A) rfl rfl
           (by dsimp only [EFStep.formula]; simp only [FregeFormula.formSize]; omega)
-        let s3 := z2StepMP s2.out s2.maxF (s1.out.lines.length - 1) (s2.out.lines.length - 1)
+        have s3 := z2StepMP s2.out s2.maxF (s1.out.lines.length - 1) (s2.out.lines.length - 1)
           (s2.mono _ _ s1.last) s2.last (by simp only [FregeFormula.formSize]; omega)
         { out := s3.out, lt := Nat.lt_trans s1.lt (Nat.lt_trans s2.lt s3.lt),
           up := by have := s1.up; have := s2.up; have := s3.up; omega,
           maxF := s3.maxF,
           mono := fun i χ hi => s3.mono i χ (s2.mono i χ (s1.mono i χ hi)),
           last := s3.last }
-      let stepOut : Z2StepOut b Hbd Bline (A.imp ψ) :=
+      have stepOut : Z2StepOut b Hbd Bline (A.imp ψ) :=
         match hs : s with
-        | .hyp φ =>
-            have hmem : φ ∈ hyps₁ := of_decide_eq_true hval2.1
-            have hψ_eq : ψ = liftFormula 0 φ := by dsimp only [ψ]; rw [hs]; rfl
-            z2StepCast (emitHyp b hb hMono φ hmem) le_rfl (by rw [hψ_eq])
-        | .axK α β =>
-            have hψ_eq : ψ = α.imp (β.imp α) := by dsimp only [ψ]; rw [hs]; rfl
-            hpushAx (.axK α β) rfl (by rw [hψ_eq]; rfl)
-        | .axS α β γ =>
-            have hψ_eq : ψ = (α.imp (β.imp γ)).imp ((α.imp β).imp (α.imp γ)) := by
-              dsimp only [ψ]; rw [hs]; rfl
-            hpushAx (.axS α β γ) rfl (by rw [hψ_eq]; rfl)
-        | .axDN α =>
-            have hψ_eq : ψ = α.neg.neg.imp α := by dsimp only [ψ]; rw [hs]; rfl
-            hpushAx (.axDN α) rfl (by rw [hψ_eq]; rfl)
-        | .extFwd i => absurd (by
+        | .hyp φ => z2StepCast (emitHyp b hb hMono φ (of_decide_eq_true hval2.1)) le_rfl
+            (by dsimp only [ψ]; rw [hs]; rfl)
+        | .axK α β => hpushAx (.axK α β) rfl (by dsimp only [ψ]; rw [hs]; rfl)
+        | .axS α β γ => hpushAx (.axS α β γ) rfl (by dsimp only [ψ]; rw [hs]; rfl)
+        | .axDN α => hpushAx (.axDN α) rfl (by dsimp only [ψ]; rw [hs]; rfl)
+        | .extFwd i | .extBwd i => absurd (by
             have hv := hval2.1
             simp only [EFStep.isValid, List.length_nil, Bool.and_eq_true, decide_eq_true_eq] at hv
             exact hv.1) (Nat.not_lt_zero i)
-        | .extBwd i => absurd (by
-            have hv := hval2.1
-            simp only [EFStep.isValid, List.length_nil, Bool.and_eq_true, decide_eq_true_eq] at hv
-            exact hv.1) (Nat.not_lt_zero i)
-        | .mp i j => by
-            have hv := hval2.1
-            simp only [EFStep.isValid, Bool.and_eq_true, decide_eq_true_eq] at hv
-            have hi : i < acc.length := hv.1.1
-            have hj : j < acc.length := hv.1.2
-            have hdi : acc.getD i .falsum = acc[i]'hi := by
-              simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some]
+        | .mp i j =>
+            have hm := z3_guardReplay_mp_hdj (s := EFStep.mp i j) rfl hval2.1
+            have hi : i < acc.length := hm.1
+            have hj : j < acc.length := hm.2.1
             have hdj_eq : acc[j]'hj = (acc[i]'hi).imp ψ := by
-              have hv2 := hv.2
-              have hdj : acc.getD j .falsum = acc[j]'hj := by
-                simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj, Option.getD_some]
-              dsimp only [ψ]; rw [hs, EFStep.formula, hdj]; rw [hdj] at hv2
-              cases hjf : acc[j]'hj with
-              | var _ => rw [hjf] at hv2; cases hv2
-              | falsum => rw [hjf] at hv2; cases hv2
-              | imp α β => rw [hjf, hdi, decide_eq_true_eq] at hv2; rw [hv2]
+              have h := hm.2.2; dsimp only [ψ]; rw [hs]; exact h
             have hi_sz : (acc[i]'hi).formSize ≤ Bmax :=
               hBmax _ (z3_efRun_mem_aux [] (EFStep.mp i j :: rest) acc (List.getElem_mem hi))
             have hLi : b.HasLine (lineMap i) (A.imp (acc[i]'hi)) := hMap i hi
-            have hLj : b.HasLine (lineMap j) (A.imp ((acc[i]'hi).imp ψ)) := by
-              have h := hMap j hj; rwa [hdj_eq] at h
-            let s1 := z2StepPushRaw b hb (.axS A (acc[i]'hi) ψ) rfl rfl
+            have hLj : b.HasLine (lineMap j) (A.imp ((acc[i]'hi).imp ψ)) := hdj_eq ▸ hMap j hj
+            have s1 := z2StepPushRaw b hb (.axS A (acc[i]'hi) ψ) rfl rfl
               (by dsimp only [EFStep.formula]; simp only [FregeFormula.formSize]; omega)
-            let s2 := z2StepMP s1.out s1.maxF (lineMap j) (s1.out.lines.length - 1)
+            have s2 := z2StepMP s1.out s1.maxF (lineMap j) (s1.out.lines.length - 1)
               (s1.mono _ _ hLj) s1.last (by simp only [FregeFormula.formSize]; omega)
-            let s3 := z2StepMP s2.out s2.maxF (lineMap i) (s2.out.lines.length - 1)
+            have s3 := z2StepMP s2.out s2.maxF (lineMap i) (s2.out.lines.length - 1)
               (s2.mono _ _ (s1.mono _ _ hLi)) s2.last (by simp only [FregeFormula.formSize]; omega)
-            exact ({
-              out := s3.out
-              lt := Nat.lt_trans s1.lt (Nat.lt_trans s2.lt s3.lt)
-              up := by have := s1.up; have := s2.up; have := s3.up; omega
-              maxF := s3.maxF
-              mono := fun u χ hu => s3.mono u χ (s2.mono u χ (s1.mono u χ hu))
-              last := s3.last } : Z2StepOut b Hbd Bline (A.imp ψ))
+            { out := s3.out, lt := Nat.lt_trans s1.lt (Nat.lt_trans s2.lt s3.lt),
+              up := by have := s1.up; have := s2.up; have := s3.up; omega,
+              maxF := s3.maxF, mono := fun u χ hu => s3.mono u χ (s2.mono u χ (s1.mono u χ hu)),
+              last := s3.last }
       let acc' := acc ++ [ψ]
       let lineMap' := fun k => if k = acc.length then stepOut.out.lines.length - 1 else lineMap k
-      have hMap' : ∀ k (hk : k < acc'.length),
-          stepOut.out.HasLine (lineMap' k) (A.imp (acc'[k]'hk)) := fun k hk => by
-        by_cases hlt : k < acc.length
-        · have hne : k ≠ acc.length := by omega
-          simp only [acc', lineMap', hne, ↓reduceIte, List.getElem_append_left hlt]
-          exact stepOut.mono _ _ (hMap k hlt)
-        · simp only [acc', List.length_append, List.length_singleton] at hk
-          have hkeq : k = acc.length := by omega
-          subst hkeq
-          simp only [acc', lineMap', ↓reduceIte, List.getElem_append_right (le_refl _),
-            Nat.sub_self, List.getElem_cons_zero]
-          exact stepOut.last
-      let recRes := z3GuardReplayLoop A Hbd Bmax Bline hHbd b0 emitHyp rest acc' hval2.2
+      have hMap' : ∀ k (hk : k < acc'.length), stepOut.out.HasLine (lineMap' k) (A.imp (acc'[k]'hk)) :=
+        z3_guardReplay_hMap' A ψ acc lineMap
+          (fun k hk => stepOut.mono _ _ (hMap k hk)) stepOut.last
+      have recRes := z3GuardReplayLoop A Hbd Bmax Bline hHbd b0 emitHyp rest acc' hval2.2
         (by simpa only [efRun] using hBmax) hBl stepOut.out stepOut.maxF
         (fun i χ hi => stepOut.mono i χ (hMono i χ hi)) lineMap' hMap'
       ⟨recRes.1,
@@ -2680,20 +2588,16 @@ private noncomputable def z3EmitColValid (S : Z3Schemas) {n B0 Mlen Bσ Bline : 
   have hhyp : clauseToFrege (mod3ExclClause j) ∈ (expanderMod3CNF n).map clauseToFrege :=
     List.mem_map.mpr ⟨_, hcl_mem, rfl⟩
   let u := (z3Col j).1; let v := (z3Col j).2
-  have hsz_u : u.formSize ≤ Bσ := le_trans (by simp [u, z3Col, FregeFormula.formSize]; have := hc.b0_ge3; omega)
-    (le_trans Z3Ctx.b0_le_bp hc.bp_le_bσ)
-  have hsz_v : v.formSize ≤ Bσ := le_trans (by simp [v, z3Col, FregeFormula.formSize]; have := hc.b0_ge3; omega)
-    (le_trans Z3Ctx.b0_le_bp hc.bp_le_bσ)
+  have hsz_u : u.formSize ≤ Bσ := hc.le_bσ_of_le_2650 (by simp [u, z3Col, FregeFormula.formSize])
+  have hsz_v : v.formSize ≤ Bσ := hc.le_bσ_of_le_2650 (by simp [v, z3Col, FregeFormula.formSize])
   have hsz_bot : (FregeFormula.falsum : FregeFormula (2 * n + 0)).formSize ≤ Bσ :=
-    le_trans (by simp [FregeFormula.formSize]; have := hc.b0_ge3; omega)
-      (le_trans Z3Ctx.b0_le_bp hc.bp_le_bσ)
-  have hcol_le : z3PairMax (z3Col j) ≤ Bσ := by
-    have := z3Col_max j; have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
+    hc.le_bσ_of_le_2650 (by dsimp only [FregeFormula.formSize]; decide)
+  have hcol_le : z3PairMax (z3Col j) ≤ Bσ :=
+    hc.le_bσ_of_le_2650 (by rw [z3Col_max j]; decide)
   let sH := z2StepCast (z2StepHyp b hb (clauseToFrege (mod3ExclClause j)) hhyp
-    (by rw [z3_liftFormula_zero]; have := hc.bline_le; have := hc.sm_pos; have := hc.bp_le
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3
-        simp [mod3ExclClause, clauseToFrege, litToFrege, FregeFormula.neg, FregeFormula.formSize]
-        nlinarith))
+    (by rw [z3_liftFormula_zero]
+        exact hc.le_bline_of_le_bσ (by
+          simp [mod3ExclClause, clauseToFrege, litToFrege, FregeFormula.neg, FregeFormula.formSize])))
     le_rfl (z3_liftFormula_zero _)
   let sG := z2StepSch sH.out S.guard2Adj (z3_sigma2 v .falsum) S.guard2Adj_bd.1 S.guard2Adj_bd.2
     (z3_sigma2_bd (A := (v, .falsum)) (max_le hsz_v hsz_bot)) sH.maxF le_rfl hc.mσ
@@ -2701,15 +2605,9 @@ private noncomputable def z3EmitColValid (S : Z3Schemas) {n B0 Mlen Bσ Bline : 
     (sH.out.lines.length - 1) (sG.out.lines.length - 1) (sG.mono _ _ sH.last) sG.last
     S.impTrans_bd.1 S.impTrans_bd.2
     (z3_sigma3_bd
-      (by simp [u, z3Col, FregeFormula.neg, FregeFormula.formSize]
-          have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen)
-          have := hc.b0_ge3; have := hc.bp_le; omega)
-      (by simp [v, z3Col, FregeFormula.neg, FregeFormula.formSize]
-          have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen)
-          have := hc.b0_ge3; have := hc.bp_le; omega)
-      (by simp [v, z3Col, FregeFormula.neg, FregeFormula.formSize]
-          have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen)
-          have := hc.b0_ge3; have := hc.bp_le; omega))
+      (hc.le_bσ_of_le_2650 (by simp [u, z3Col, FregeFormula.neg, FregeFormula.formSize]))
+      (hc.le_bσ_of_le_2650 (by simp [v, z3Col, FregeFormula.neg, FregeFormula.formSize]))
+      (hc.le_bσ_of_le_2650 (by simp [v, z3Col, FregeFormula.neg, FregeFormula.formSize])))
     sG.maxF le_rfl hc.mσ
   let sV := z2StepMP1 sTr.out S.exclToValid (z3_sigma2 u v) (sTr.out.lines.length - 1)
     sTr.last S.exclToValid_bd.1 S.exclToValid_bd.2 (z3_sigma2_bd hcol_le) sTr.maxF le_rfl hc.mσ
@@ -2774,6 +2672,25 @@ private theorem z3_clause_formSize_le {N : Nat} :
       have ih := z3_clause_formSize_le ls
       simp only [clauseToFrege, FregeFormula.neg, FregeFormula.formSize, List.length_cons]; omega
 
+private theorem z3_forbidTuple_len_aux {n : Nat} :
+    ∀ (l1 : List (Fin n)) (l2 : List (ZMod 3)), l2.length = l1.length →
+      (forbidMod3TupleClause l1 l2).length ≤ 2 * l1.length
+  | [], _, _ => by simp [forbidMod3TupleClause]
+  | _ :: _, [], hl => by simp at hl
+  | a :: as, b :: bs, hl => by
+      simp only [forbidMod3TupleClause, List.length_append, List.length_cons]
+      have hs1 : (forbidMod3StateLits a b).length ≤ 2 := by
+        dsimp only [forbidMod3StateLits]; split_ifs <;> simp
+      have := z3_forbidTuple_len_aux as bs (by simpa using hl)
+      omega
+
+private theorem z3_forbidTuple_len_le {n : Nat} (rest : List (Fin n × ZMod 3)) (hlen : rest.length ≤ 7) :
+    (clauseToFrege (forbidMod3TupleClause (rest.map Prod.fst) (rest.map Prod.snd))).formSize ≤ 100 := by
+  have h1 := z3_forbidTuple_len_aux (rest.map Prod.fst) (rest.map Prod.snd) (by simp)
+  simp only [List.length_map] at h1
+  have h2 := z3_clause_formSize_le (forbidMod3TupleClause (rest.map Prod.fst) (rest.map Prod.snd))
+  omega
+
 private noncomputable def z3PeelTuple (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat}
     (hc : Z3Ctx S.M B0 Mlen Bσ Bline) {hyps : List (FregeFormula (2 * n))} :
     ∀ (chosen : List (Fin n × ZMod 3))
@@ -2784,35 +2701,18 @@ private noncomputable def z3PeelTuple (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat
       b.HasLine iCl (clauseToFrege (forbidMod3TupleClause (chosen.map Prod.fst) (chosen.map Prod.snd))) →
       Z2StepOut b ((chosen.length + 1) * (S.L + 6)) Bline .falsum
   | [], b, hb, _, _, iCl, hCl =>
-      z2StepCast (z3StepRepeat b hb .falsum iCl hCl (by
-        simp [FregeFormula.formSize]; have := hc.bline_le; have := hc.sm_pos
-        have := hc.bp_le; have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; nlinarith))
+      z2StepCast (z3StepRepeat b hb .falsum iCl hCl
+        (hc.le_bline_of_le_bσ (by simp [FregeFormula.formSize])))
         (by simp) rfl
   | (j, t) :: rest, b, hb, hlen, hEqs, iCl, hCl =>
       let C := clauseToFrege (forbidMod3TupleClause (rest.map Prod.fst) (rest.map Prod.snd))
-      have hC_sz : C.formSize ≤ Bσ := by
-        have hlen_c : (forbidMod3TupleClause (rest.map Prod.fst) (rest.map Prod.snd)).length ≤ 16 := by
-          have aux : ∀ (l1 : List (Fin n)) (l2 : List (ZMod 3)), l2.length = l1.length →
-              (forbidMod3TupleClause l1 l2).length ≤ 2 * l1.length := by
-            intro l1; induction l1 with
-            | nil => intro l2 _; simp [forbidMod3TupleClause]
-            | cons a as iha =>
-                intro l2 hl; cases l2 with | nil => simp at hl | cons b bs =>
-                  simp only [forbidMod3TupleClause, List.length_append, List.length_cons]
-                  have hs1 : (forbidMod3StateLits a b).length ≤ 2 := by
-                    dsimp only [forbidMod3StateLits]; split_ifs <;> simp
-                  have := iha bs (by simpa using hl); omega
-          have := aux (rest.map Prod.fst) (rest.map Prod.snd) (by simp)
-          simp only [List.length_map] at this; simp only [List.length_cons] at hlen; omega
-        have h1 : C.formSize ≤ 6 * (forbidMod3TupleClause (rest.map Prod.fst) (rest.map Prod.snd)).length + 1 :=
-          z3_clause_formSize_le _
-        have h2 : C.formSize ≤ 100 := by omega
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
-      have hcol_sz : (z3Col j).1.formSize ≤ Bσ ∧ (z3Col j).2.formSize ≤ Bσ := by
-        simp [z3Col, FregeFormula.formSize]
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
+      have hC_sz : C.formSize ≤ Bσ := hc.le_bσ_of_le_2650 (le_trans
+        (z3_forbidTuple_len_le rest (by simp only [List.length_cons] at hlen; omega)) (by decide))
+      have hcol_sz : (z3Col j).1.formSize ≤ Bσ ∧ (z3Col j).2.formSize ≤ Bσ :=
+        ⟨hc.le_bσ_of_le_2650 (by simp [z3Col, FregeFormula.formSize]),
+         hc.le_bσ_of_le_2650 (by simp [z3Col, FregeFormula.formSize])⟩
       let wEq := hEqs (j, t) List.mem_cons_self
-      let sStep : Z2StepOut b (S.L + 2) Bline C :=
+      have sStep : Z2StepOut b (S.L + 2) Bline C :=
         if h0 : t = 0 then
           let s := z2StepMP2 b S.peel0 (z3_sigma3 (z3Col j).1 (z3Col j).2 C)
             (Classical.choose wEq) iCl
@@ -2833,8 +2733,7 @@ private noncomputable def z3PeelTuple (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat
           z2StepCast s le_rfl (z3_subst_fv2 _ _ _)
         else
           have h2 : t = 2 := by
-            have := z3_zmod3_cases t
-            rcases this with e | e | e <;> [exact absurd e h0; exact absurd e h1; exact e]
+            rcases z3_zmod3_cases t with e | e | e <;> [exact absurd e h0; exact absurd e h1; exact e]
           let s := z2StepMP2 b S.peel2 (z3_sigma3 (z3Col j).1 (z3Col j).2 C)
             (Classical.choose wEq) iCl
             (by rw [z3_subst_eqConst]; subst h2; exact Classical.choose_spec wEq)
@@ -2845,7 +2744,7 @@ private noncomputable def z3PeelTuple (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat
                   clauseToFrege, litToFrege, FregeFormula.neg, C] using hCl)
             S.peel2_bd.1 S.peel2_bd.2 (z3_sigma3_bd hcol_sz.1 hcol_sz.2 hC_sz) hb le_rfl hc.mσ
           z2StepCast s le_rfl (z3_subst_fv2 _ _ _)
-      let sRec := z3PeelTuple S hc rest sStep.out sStep.maxF (by simp only [List.length_cons] at hlen; omega)
+      have sRec := z3PeelTuple S hc rest sStep.out sStep.maxF (by simp only [List.length_cons] at hlen; omega)
         (fun p hp =>
           let w := hEqs p (List.mem_cons_of_mem _ hp)
           ⟨Classical.choose w, sStep.mono _ _ (Classical.choose_spec w)⟩)
@@ -2872,25 +2771,21 @@ private noncomputable def z3LiftEqList (S : Z3Schemas) {n B0 Mlen Bσ Bline : Na
         (∀ q ∈ ps, ∃ idx, p.HasLine idx (At.imp (z3Eq (z3Col q.1) (z3Const q.2)))) }
   | [], b, hb, _ => ⟨b, le_rfl, by simp, hb, fun _ _ h => h, fun _ h => nomatch h⟩
   | q :: qs, b, hb, hEqs =>
-      have hA_bσ : A.formSize ≤ Bσ := by
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
-      have hH_bσ : H.formSize ≤ Bσ := by
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
-      have hAt_bσ : At.formSize ≤ Bσ := by
-        rw [hAt]; simp only [fregeAnd, FregeFormula.neg, FregeFormula.formSize]
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
-      have hEq_bσ : (z3Eq (z3Col q.1) (z3Const q.2)).formSize ≤ Bσ := by
+      have hA_bσ : A.formSize ≤ Bσ := hc.le_bσ_of_le_2650 (by omega)
+      have hH_bσ : H.formSize ≤ Bσ := hc.le_bσ_of_le_2650 (by omega)
+      have hAt_bσ : At.formSize ≤ Bσ := hc.le_bσ_of_le_2650 (by
+        rw [hAt]; simp only [fregeAnd, FregeFormula.neg, FregeFormula.formSize]; omega)
+      have hEq_bσ : (z3Eq (z3Col q.1) (z3Const q.2)).formSize ≤ Bσ := hc.le_bσ_of_le_2650 (by
         have := z3Eq_formSize (z3Col q.1) (z3Const (N := 2 * n + 0) q.2)
-        have := z3Col_max q.1; have := z3Const_max_le (N := 2 * n + 0) q.2
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
-      let sPr := z2StepSch b S.andProjL (z3_sigma2 A H) S.andProjL_bd.1 S.andProjL_bd.2
+        have := z3Col_max q.1; have := z3Const_max_le (N := 2 * n + 0) q.2; omega)
+      have sPr := z2StepSch b S.andProjL (z3_sigma2 A H) S.andProjL_bd.1 S.andProjL_bd.2
         (z3_sigma2_bd (A := (A, H)) (max_le hA_bσ hH_bσ)) hb le_rfl hc.mσ
       let wq := hEqs q List.mem_cons_self
-      let sTr := z2StepMP2 sPr.out S.impTrans (z3_sigma3 At A (z3Eq (z3Col q.1) (z3Const q.2)))
+      have sTr := z2StepMP2 sPr.out S.impTrans (z3_sigma3 At A (z3Eq (z3Col q.1) (z3Const q.2)))
         (sPr.out.lines.length - 1) (Classical.choose wq) (by rw [hAt]; exact sPr.last)
         (sPr.mono _ _ (Classical.choose_spec wq)) S.impTrans_bd.1 S.impTrans_bd.2
         (z3_sigma3_bd hAt_bσ hA_bσ hEq_bσ) sPr.maxF le_rfl hc.mσ
-      let sRec := z3LiftEqList S hc A At H hAt hAsz hHsz qs sTr.out sTr.maxF
+      have sRec := z3LiftEqList S hc A At H hAt hAsz hHsz qs sTr.out sTr.maxF
         fun p hp => let w := hEqs p (List.mem_cons_of_mem _ hp)
           ⟨Classical.choose w, sTr.mono _ _ (sPr.mono _ _ (Classical.choose_spec w))⟩
       ⟨sRec.1,
@@ -2923,35 +2818,34 @@ private noncomputable def z3StepCaseSplit (S : Z3Schemas) {n B0 Mlen Bσ Bline :
     (hc : Z3Ctx S.M B0 Mlen Bσ Bline) {hyps : List (FregeFormula (2 * n))}
     (b : EFBuilder hyps ([] : List (FregeFormula (2 * n + 0)))) (hb : z2_efMaxForm b Bline)
     (A R : FregeFormula (2 * n + 0)) (j : Fin n)
-    (_hAsz : A.formSize ≤ 200) (hRsz : R.formSize ≤ Bσ)
+    (hAsz : A.formSize ≤ 200) (hRsz : R.formSize ≤ Bσ)
     (iV i0 i1 i2 : Nat)
     (hV : b.HasLine iV (z3Valid (z3Col j)))
     (h0 : b.HasLine i0 ((fregeAnd A (z3H 0 (z3Col j).1 (z3Col j).2)).imp R))
     (h1 : b.HasLine i1 ((fregeAnd A (z3H 1 (z3Col j).1 (z3Col j).2)).imp R))
     (h2 : b.HasLine i2 ((fregeAnd A (z3H 2 (z3Col j).1 (z3Col j).2)).imp R)) :
     Z2StepOut b (S.L + 4) Bline (A.imp R) :=
-  have hBσ : A.formSize ≤ Bσ ∧ (z3Col j).1.formSize ≤ Bσ ∧ (z3Col j).2.formSize ≤ Bσ ∧ R.formSize ≤ Bσ := by
-    have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le
-    simp [z3Col, FregeFormula.formSize]; omega
-  let s0 := z2StepCast (z2StepSch b S.caseSplitP (z3_sigma4 A (z3Col j).1 (z3Col j).2 R)
+  have hBσ : A.formSize ≤ Bσ ∧ (z3Col j).1.formSize ≤ Bσ ∧ (z3Col j).2.formSize ≤ Bσ ∧ R.formSize ≤ Bσ :=
+    ⟨hc.le_bσ_of_le_2650 (by omega), hc.le_bσ_of_le_2650 (by simp [z3Col, FregeFormula.formSize]),
+     hc.le_bσ_of_le_2650 (by simp [z3Col, FregeFormula.formSize]), hRsz⟩
+  have s0 := z2StepCast (z2StepSch b S.caseSplitP (z3_sigma4 A (z3Col j).1 (z3Col j).2 R)
     S.caseSplitP_bd.1 S.caseSplitP_bd.2
     (z3_sigma4_bd hBσ.1 hBσ.2.1 hBσ.2.2.1 hBσ.2.2.2) hb le_rfl hc.mσ)
     le_rfl (z3_subst_caseSplitP A (z3Col j).1 (z3Col j).2 R)
   have hsz_ok : ∀ φ : FregeFormula (2 * n + 0),
-      φ.formSize ≤ 10 * (A.formSize + R.formSize + 200) → φ.formSize ≤ Bline := fun φ hφ => by
-    have := hc.bline_le; have := hc.sm_pos; have := hc.bp_le
-    have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; nlinarith
+      φ.formSize ≤ 10 * (A.formSize + R.formSize + 200) → φ.formSize ≤ Bline := fun φ hφ =>
+    hc.le_bline_of_le_bσ (by omega)
   have hH0 := z3H_formSize (0 : ZMod 3) (z3Col j).1 (z3Col j).2
   have hH1 := z3H_formSize (1 : ZMod 3) (z3Col j).1 (z3Col j).2
   have hH2 := z3H_formSize (2 : ZMod 3) (z3Col j).1 (z3Col j).2
   have huv : (z3Col j).1.formSize = 1 ∧ (z3Col j).2.formSize = 1 := by simp [z3Col, FregeFormula.formSize]
-  let s1 := z2StepMP s0.out s0.maxF iV (s0.out.lines.length - 1) (s0.mono _ _ hV) s0.last
+  have s1 := z2StepMP s0.out s0.maxF iV (s0.out.lines.length - 1) (s0.mono _ _ hV) s0.last
     (hsz_ok _ (by simp only [fregeAnd, FregeFormula.neg, FregeFormula.formSize]; omega))
-  let s2 := z2StepMP s1.out s1.maxF i0 (s1.out.lines.length - 1) (s1.mono _ _ (s0.mono _ _ h0)) s1.last
+  have s2 := z2StepMP s1.out s1.maxF i0 (s1.out.lines.length - 1) (s1.mono _ _ (s0.mono _ _ h0)) s1.last
     (hsz_ok _ (by simp only [fregeAnd, FregeFormula.neg, FregeFormula.formSize]; omega))
-  let s3 := z2StepMP s2.out s2.maxF i1 (s2.out.lines.length - 1) (s2.mono _ _ (s1.mono _ _ (s0.mono _ _ h1))) s2.last
+  have s3 := z2StepMP s2.out s2.maxF i1 (s2.out.lines.length - 1) (s2.mono _ _ (s1.mono _ _ (s0.mono _ _ h1))) s2.last
     (hsz_ok _ (by simp only [fregeAnd, FregeFormula.neg, FregeFormula.formSize]; omega))
-  let s4 := z2StepMP s3.out s3.maxF i2 (s3.out.lines.length - 1)
+  have s4 := z2StepMP s3.out s3.maxF i2 (s3.out.lines.length - 1)
     (s3.mono _ _ (s2.mono _ _ (s1.mono _ _ (s0.mono _ _ h2)))) s3.last
     (hsz_ok _ (by simp only [fregeAnd, FregeFormula.neg, FregeFormula.formSize]; omega))
   { out := s4.out, lt := Nat.lt_trans s0.lt (Nat.lt_trans s1.lt (Nat.lt_trans s2.lt (Nat.lt_trans s3.lt s4.lt))),
@@ -3012,6 +2906,50 @@ private noncomputable def z3Find? {α : Type} (P : α → Prop) :
         have r := z3Find? P xs h'
         exact ⟨r.1, List.mem_cons_of_mem _ r.2.1, r.2.2⟩
 
+private theorem z3_leaf_eq_step_bd {SL vsLen tLen sLen : Nat}
+    (hvs : vsLen ≤ 8) (ht : tLen = vsLen) (hl : sLen ≤ 16 + z3TreeBd (4 * (SL + 6)) vsLen +
+      z3TreeBd (6 * (SL + 6)) tLen + (SL + 2)) : sLen ≤ 156 * (SL + 6) := by
+  have htb1 : z3TreeBd (4 * (SL + 6)) vsLen ≤ 60 * (SL + 6) := by
+    rcases Nat.eq_zero_or_pos vsLen with rfl | hp
+    · rw [z3TreeBd_zero]; omega
+    · rw [z3TreeBd_pos _ _ hp]
+      have := Nat.mul_le_mul_right (4 * (SL + 6)) (by omega : 2 * vsLen - 1 ≤ 15)
+      calc (2 * vsLen - 1) * (4 * (SL + 6)) ≤ 15 * (4 * (SL + 6)) := this
+        _ = 60 * (SL + 6) := by ring
+  have htb2 : z3TreeBd (6 * (SL + 6)) tLen ≤ 90 * (SL + 6) := by
+    rw [ht]
+    rcases Nat.eq_zero_or_pos vsLen with rfl | hp
+    · rw [z3TreeBd_zero]; omega
+    · rw [z3TreeBd_pos _ _ hp]
+      have := Nat.mul_le_mul_right (6 * (SL + 6)) (by omega : 2 * vsLen - 1 ≤ 15)
+      calc (2 * vsLen - 1) * (6 * (SL + 6)) ≤ 15 * (6 * (SL + 6)) := this
+        _ = 90 * (SL + 6) := by ring
+  omega
+
+private theorem z3_leaf_cl_mem {n : Nat} (hn : 1 ≤ n) (i : Fin (2 * n)) (chosen : List (Fin n × ZMod 3))
+    (hvs : chosen.map Prod.fst = rowSupport (explicitExpanderMat n) i)
+    (hsum : (chosen.map Prod.snd).sum ≠ expanderMod3RHS n i) :
+    forbidMod3TupleClause (rowSupport (explicitExpanderMat n) i) (chosen.map Prod.snd) ∈ expanderMod3CNF n := by
+  have hn0 : n ≠ 0 := by omega
+  simp only [expanderMod3CNF, hn0, ↓reduceIte, mod3LinearSystemCNF]
+  refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, List.mem_finRange i, ?_⟩)
+  dsimp only [mod3RowClauses]
+  refine List.mem_map.mpr ⟨chosen.map Prod.snd, List.mem_filter.mpr ⟨(mem_allZMod3Tuples_iff _).mpr ?_,
+    decide_eq_true hsum⟩, rfl⟩
+  rw [← hvs]; simp
+
+private theorem z3_leaf_cl_fs {n : Nat} (i : Fin (2 * n)) (chosen : List (Fin n × ZMod 3))
+    (hvs : chosen.map Prod.fst = rowSupport (explicitExpanderMat n) i) (hlen8 : chosen.length ≤ 8) :
+    (clauseToFrege (forbidMod3TupleClause (rowSupport (explicitExpanderMat n) i)
+      (chosen.map Prod.snd))).formSize ≤ 100 := by
+  have hvs_len : (rowSupport (explicitExpanderMat n) i).length ≤ 8 := by
+    rw [← hvs, List.length_map]; exact hlen8
+  have hl : (chosen.map Prod.snd).length = (rowSupport (explicitExpanderMat n) i).length := by
+    rw [← hvs, List.length_map, List.length_map]
+  have hc_len : (forbidMod3TupleClause (rowSupport (explicitExpanderMat n) i) (chosen.map Prod.snd)).length ≤ 16 :=
+    le_trans (forbidMod3TupleClause_spec (rowSupport_nodup _ i) hl).2.1 (by omega)
+  exact le_trans (z3_clause_formSize_le _) (by omega)
+
 private noncomputable def z3EmitRowLeaf (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat}
     (hn : 1 ≤ n) (hc : Z3Ctx S.M B0 Mlen Bσ Bline) (hB0 : 200 ≤ B0) (hMlen : 16 ≤ Mlen)
     (b : EFBuilder ((expanderMod3CNF n).map clauseToFrege) ([] : List (FregeFormula (2 * n + 0))))
@@ -3035,17 +2973,32 @@ private noncomputable def z3EmitRowLeaf (S : Z3Schemas) {n B0 Mlen Bσ Bline : N
     (z3_leaf_ctx_arith hc hB0 hMlen hAsz (sz := 0) (Nat.zero_le _)).1
   have hLine_wrap : ∀ sz, sz ≤ 2000 → 10 * sz + 10 ≤ Bline := fun _ hsz =>
     (z3_leaf_ctx_arith hc hB0 hMlen hAsz hsz).2
+  have hEq_fs : ∀ p : Fin n × ZMod 3, (z3Eq (z3Col p.1) (z3Const (N := 2 * n + 0) p.2)).formSize ≤ B_l :=
+    fun p => by
+      have := z3Eq_formSize (z3Col p.1) (z3Const (N := 2 * n + 0) p.2)
+      have := z3Col_max p.1; have := z3Const_max_le (N := 2 * n + 0) p.2
+      dsimp only [B_l, Bσ_l, B0_l, Mlen_l]; omega
+  let replayEq : ∀ (b' : EFBuilder _ _) (_ : z2_efMaxForm b' Bline)
+      (_ : ∀ u χ, b.HasLine u χ → b'.HasLine u χ) (φ : FregeFormula (2 * n + 0)),
+      φ ∈ chosen.map (fun p => z3Eq (z3Col p.1) (z3Const p.2)) →
+      Z2StepOut b' 6 Bline (A.imp φ) := fun b' hb' hMono φ hInEq =>
+    have r := z3Find? (fun p => z3Eq (z3Col p.1) (z3Const p.2) = φ) chosen (List.mem_map.mp hInEq)
+    let w := hEqs r.1 r.2.1
+    z2StepCast (z3StepRepeat b' hb' (A.imp φ) (Classical.choose w)
+      (z3_hasLine_cast (congrArg (A.imp ·) r.2.2) (hMono _ _ (Classical.choose_spec w)))
+      (by have := hLine_wrap (A.formSize + φ.formSize + 1) (by
+            have := z3Eq_formSize (z3Col r.1.1) (z3Const (N := 2 * n + 0) r.1.2)
+            have := z3Col_max r.1.1; have := z3Const_max_le (N := 2 * n + 0) r.1.2
+            rw [← r.2.2]; omega)
+          simp only [FregeFormula.formSize]; omega)) (by omega) rfl
   if hsum : τ.sum = rhs then
     let eqHyps := chosen.map fun p => z3Eq (z3Col p.1) (z3Const p.2)
     let valHyps := vs.map fun j => z3Valid (z3Col j)
     let leafHyps := eqHyps ++ valHyps
     let b0 : EFBuilder leafHyps ([] : List (FregeFormula (2 * n + 0))) := EFBuilder.empty leafHyps []
-    let sHyps := z3EmitHypList leafHyps b0 (fun _ h => nomatch h) (fun _ h => h) fun φ hφ => by
+    have sHyps := z3EmitHypList leafHyps b0 (fun _ h => nomatch h) (fun _ h => h) fun φ hφ => by
       rcases List.mem_append.mp hφ with heq | hval
-      · obtain ⟨p, _, rfl⟩ := List.mem_map.mp heq
-        have := z3Eq_formSize (z3Col p.1) (z3Const (N := 2 * n + 0) p.2)
-        have := z3Col_max p.1; have := z3Const_max_le (N := 2 * n + 0) p.2
-        dsimp only [B_l, Bσ_l, B0_l, Mlen_l]; omega
+      · obtain ⟨p, _, rfl⟩ := List.mem_map.mp heq; exact hEq_fs p
       · obtain ⟨j, _, rfl⟩ := List.mem_map.mp hval
         have := z3Valid_formSize (z3Col j); have := z3Col_max j
         dsimp only [B_l, Bσ_l, B0_l, Mlen_l]; omega
@@ -3055,31 +3008,28 @@ private noncomputable def z3EmitRowLeaf (S : Z3Schemas) {n B0 Mlen Bσ Bline : N
       obtain ⟨j, _, rfl⟩ := List.mem_map.mp hP; rw [z3Col_max]; omega
     have hτ_b0 : ∀ P ∈ τ.map (z3Const (N := 2 * n + 0)), z3PairMax P ≤ B0_l := fun P hP => by
       obtain ⟨t, _, rfl⟩ := List.mem_map.mp hP; exact le_trans (z3Const_max_le t) (by omega)
-    have hvs_eq_ch : vs.length = chosen.length := by
-      dsimp only [vs]; rw [← hvs, List.length_map]
-    let sCg := z3EmitBalCongr S hcL chosen.length (vs.map z3Col) (τ.map z3Const) sHyps.1
+    have hvs_eq_ch : vs.length = chosen.length := by dsimp only [vs]; rw [← hvs, List.length_map]
+    have sCg := z3EmitBalCongr S hcL chosen.length (vs.map z3Col) (τ.map z3Const) sHyps.1
       (by simp [hvs_eq_ch]) sHyps.2.2.1 (by simp [hτ_len, hvs_eq_ch])
       (by simp [hvs_len]) hvs_b0 hτ_b0
       fun k hk => by
         have hk_vs : k < vs.length := by rw [List.length_map] at hk; exact hk
         have hk_ch : k < chosen.length := hvs_eq_ch ▸ hk_vs
-        have hmem_k : chosen[k]'hk_ch ∈ chosen := List.getElem_mem hk_ch
         have h_in : z3Eq (z3Col (chosen[k]'hk_ch).1) (z3Const (chosen[k]'hk_ch).2) ∈ leafHyps :=
-          List.mem_append_left _ (List.mem_map.mpr ⟨_, hmem_k, rfl⟩)
+          List.mem_append_left _ (List.mem_map.mpr ⟨_, List.getElem_mem hk_ch, rfl⟩)
         obtain ⟨idx, hidx⟩ := sHyps.2.2.2.2 _ h_in
         rw [z3_liftFormula_zero] at hidx
         have h_el : vs[k]'hk_vs = (chosen[k]'hk_ch).1 := by
           let fstCh := chosen.map Prod.fst
-          have hget : fstCh[k]'(by dsimp only [fstCh]; rw [List.length_map]; exact hk_ch) =
-              vs[k]'hk_vs :=
+          have hget : fstCh[k]'(by dsimp only [fstCh]; rw [List.length_map]; exact hk_ch) = vs[k]'hk_vs :=
             List.getElem_of_eq hvs (by rw [List.length_map]; exact hk_ch)
           rw [← hget, List.getElem_map]
         refine ⟨idx, z3_hasLine_cast (Eq.symm (by
           rw [List.getElem_map (f := z3Col), h_el]
           dsimp only [τ]
           rw [List.getElem_map (f := z3Const), List.getElem_map (f := Prod.snd)])) hidx⟩
-    let sCE := z3EmitBalConstEval S hcL τ.length τ sCg.out le_rfl (by omega) sCg.maxF
-    let sTr := z3EmitEqTrans S hcL sCE.out sCE.maxF (z3BalSum (vs.map z3Col))
+    have sCE := z3EmitBalConstEval S hcL τ.length τ sCg.out le_rfl (by omega) sCg.maxF
+    have sTr := z3EmitEqTrans S hcL sCE.out sCE.maxF (z3BalSum (vs.map z3Col))
       (z3BalSum (τ.map z3Const)) (z3Const τ.sum)
       (hcL.bal_le_bσ _ (by simp [hvs_len]) hvs_b0)
       (hcL.bal_le_bσ _ (by rw [List.length_map]; omega) hτ_b0)
@@ -3087,34 +3037,20 @@ private noncomputable def z3EmitRowLeaf (S : Z3Schemas) {n B0 Mlen Bσ Bline : N
       (sCg.out.lines.length - 1) (sCE.out.lines.length - 1)
       (sCE.mono _ _ sCg.last) sCE.last
     have hLeafSteps : sTr.out.steps.length ≤ 156 * (S.L + 6) := by
-      have := sHyps.2.1; have := sCg.up; have := sCE.up; have := sTr.up
-      have hb0_len : b0.lines.length = 0 := by rw [b0.lines_length]; rfl
+      have h1 := sHyps.2.1; have h2 := sCg.up; have h3 := sCE.up; have h4 := sTr.up
+      have hb0 : b0.lines.length = 0 := by rw [b0.lines_length]; rfl
       have hlen_l : leafHyps.length ≤ 16 := by simp [leafHyps, eqHyps, valHyps, ← hvs]; omega
-      have htb1 : z3TreeBd (4 * (S.L + 6)) (vs.map z3Col).length ≤ 60 * (S.L + 6) := by
-        rw [List.length_map]; dsimp only [z3TreeBd]
-        have := Nat.mul_le_mul_right (4 * (S.L + 6)) (by omega : 2 * max 1 vs.length - 1 ≤ 15)
-        nlinarith [S.L_pos]
-      have htb2 : z3TreeBd (6 * (S.L + 6)) τ.length ≤ 90 * (S.L + 6) := by
-        dsimp only [z3TreeBd]
-        have := Nat.mul_le_mul_right (6 * (S.L + 6)) (by omega : 2 * max 1 τ.length - 1 ≤ 15)
-        nlinarith [S.L_pos]
-      rw [← sTr.out.lines_length]; omega
-    let sRep := z3GuardReplay sTr.out B_l sTr.maxF
+      have hmap_len : (vs.map z3Col).length = vs.length := List.length_map _
+      exact z3_leaf_eq_step_bd (by omega : (vs.map z3Col).length ≤ 8)
+        (by omega : τ.length = (vs.map z3Col).length)
+        (by rw [← sTr.out.lines_length]; omega)
+    have sRep := z3GuardReplay sTr.out B_l sTr.maxF
       (fun hnil => by have := sTr.lt; rw [sTr.out.lines_length, hnil, List.length_nil] at this; omega)
       (z3_hasLine_cast (by rw [hsum]) sTr.last) b hb A 6 (by omega) hB_l_bl
       fun b' hb' hMono φ hφ => by
         rw [z3_liftFormula_zero]
         by_cases hInEq : φ ∈ eqHyps
-        · have r := z3Find? (fun p => z3Eq (z3Col p.1) (z3Const p.2) = φ) chosen
-            (List.mem_map.mp hInEq)
-          let w := hEqs r.1 r.2.1
-          exact z2StepCast (z3StepRepeat b' hb' (A.imp φ) (Classical.choose w)
-            (z3_hasLine_cast (congrArg (A.imp ·) r.2.2) (hMono _ _ (Classical.choose_spec w)))
-            (by have := hLine_wrap (A.formSize + φ.formSize + 1) (by
-                  have := z3Eq_formSize (z3Col r.1.1) (z3Const (N := 2 * n + 0) r.1.2)
-                  have := z3Col_max r.1.1; have := z3Const_max_le (N := 2 * n + 0) r.1.2
-                  rw [← r.2.2]; omega)
-                simp only [FregeFormula.formSize]; omega)) (by omega) rfl
+        · exact replayEq b' hb' hMono φ hInEq
         · have hInVal : φ ∈ valHyps := (List.mem_append.mp hφ).resolve_left hInEq
           have r := z3Find? (fun j => z3Valid (z3Col j) = φ) vs (List.mem_map.mp hInVal)
           let w := hValCols r.1
@@ -3126,35 +3062,19 @@ private noncomputable def z3EmitRowLeaf (S : Z3Schemas) {n B0 Mlen Bσ Bline : N
     z2StepCast sRep (by have := sRep.up; omega) rfl
   else
     let c := forbidMod3TupleClause vs τ
-    have hcl_mem : c ∈ expanderMod3CNF n := by
-      have hn0 : n ≠ 0 := by omega
-      simp only [expanderMod3CNF, hn0, ↓reduceIte, mod3LinearSystemCNF]
-      refine List.mem_append_right _ (List.mem_flatMap.mpr ⟨i, List.mem_finRange i, ?_⟩)
-      dsimp only [mod3RowClauses]
-      refine List.mem_map.mpr ⟨τ, List.mem_filter.mpr ⟨(mem_allZMod3Tuples_iff τ).mpr ?_,
-        decide_eq_true hsum⟩, rfl⟩
-      dsimp only [τ, vs]; rw [← hvs]; simp
     have hc_hyp : clauseToFrege c ∈ (expanderMod3CNF n).map clauseToFrege :=
-      List.mem_map.mpr ⟨c, hcl_mem, rfl⟩
+      List.mem_map.mpr ⟨c, z3_leaf_cl_mem hn i chosen hvs hsum, rfl⟩
     let leafHyps := clauseToFrege c :: chosen.map fun p => z3Eq (z3Col p.1) (z3Const p.2)
     let b0 : EFBuilder leafHyps ([] : List (FregeFormula (2 * n + 0))) := EFBuilder.empty leafHyps []
-    have hc_fs : (clauseToFrege c).formSize ≤ 100 := by
-      have hnd : vs.Nodup := rowSupport_nodup _ i
-      have hvs_len : vs.length = chosen.length := by dsimp only [vs]; rw [← hvs, List.length_map]
-      have hl : τ.length = vs.length := by dsimp only [τ]; rw [List.length_map, hvs_len]
-      have hc_len : c.length ≤ 16 := le_trans (forbidMod3TupleClause_spec hnd hl).2.1 (by omega)
-      exact le_trans (z3_clause_formSize_le c) (by omega)
-    let sHyps := z3EmitHypList leafHyps b0 (fun _ h => nomatch h) (fun _ h => h) fun φ hφ => by
+    have hc_fs : (clauseToFrege c).formSize ≤ 100 := z3_leaf_cl_fs i chosen hvs hlen8
+    have sHyps := z3EmitHypList leafHyps b0 (fun _ h => nomatch h) (fun _ h => h) fun φ hφ => by
       rcases List.mem_cons.mp hφ with rfl | htl
       · dsimp only [B_l, Bσ_l, B0_l, Mlen_l]; omega
-      · obtain ⟨p, _, rfl⟩ := List.mem_map.mp htl
-        have := z3Eq_formSize (z3Col p.1) (z3Const (N := 2 * n + 0) p.2)
-        have := z3Col_max p.1; have := z3Const_max_le (N := 2 * n + 0) p.2
-        dsimp only [B_l, Bσ_l, B0_l, Mlen_l]; omega
+      · obtain ⟨p, _, rfl⟩ := List.mem_map.mp htl; exact hEq_fs p
     have hCl_idx : ∃ idx, sHyps.1.HasLine idx (clauseToFrege c) := by
       obtain ⟨idx, hidx⟩ := sHyps.2.2.2.2 _ List.mem_cons_self
       rw [z3_liftFormula_zero] at hidx; exact ⟨idx, hidx⟩
-    let sPeel := z3PeelTuple S hcL chosen sHyps.1 sHyps.2.2.1 hlen8
+    have sPeel := z3PeelTuple S hcL chosen sHyps.1 sHyps.2.2.1 hlen8
       (fun p hp => by
         obtain ⟨idx, hidx⟩ := sHyps.2.2.2.2 _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨p, hp, rfl⟩))
         rw [z3_liftFormula_zero] at hidx; exact ⟨idx, hidx⟩)
@@ -3166,47 +3086,31 @@ private noncomputable def z3EmitRowLeaf (S : Z3Schemas) {n B0 Mlen Bσ Bline : N
       have hlen_l : leafHyps.length ≤ 9 := by simp [leafHyps]; omega
       have hcm : (chosen.length + 1) * (S.L + 6) ≤ 9 * (S.L + 6) := Nat.mul_le_mul_right _ (by omega)
       rw [← sPeel.out.lines_length]; omega
-    let sRep := z3GuardReplay sPeel.out B_l sPeel.maxF
+    have sRep := z3GuardReplay sPeel.out B_l sPeel.maxF
       (fun hnil => by have := sPeel.lt; rw [sPeel.out.lines_length, hnil, List.length_nil] at this; omega)
       sPeel.last b hb A 6 (by omega) hB_l_bl
       fun b' hb' hMono φ hφ => by
         rw [z3_liftFormula_zero]
         by_cases hEqC : φ = clauseToFrege c
         · subst hEqC
-          let s1 := z2StepHyp b' hb' (clauseToFrege c) hc_hyp
+          have s1 := z2StepHyp b' hb' (clauseToFrege c) hc_hyp
             (by rw [z3_liftFormula_zero]; have := hLine_wrap _ (le_trans hc_fs (by decide)); omega)
-          let s2 := z3StepWeak s1.out s1.maxF A (clauseToFrege c) (s1.out.lines.length - 1)
+          have s2 := z3StepWeak s1.out s1.maxF A (clauseToFrege c) (s1.out.lines.length - 1)
             (z3_hasLine_cast (z3_liftFormula_zero _) s1.last)
             (by have := hLine_wrap _ (le_trans hc_fs (by decide)); omega)
           exact {
-            out := s2.out
-            lt := Nat.lt_trans s1.lt s2.lt
+            out := s2.out, lt := Nat.lt_trans s1.lt s2.lt
             up := (by have := s1.up; have := s2.up; omega)
-            maxF := s2.maxF
-            mono := fun u χ hu => s2.mono u χ (s1.mono u χ hu)
-            last := s2.last
-          }
-        · have hInEq : φ ∈ chosen.map fun p => z3Eq (z3Col p.1) (z3Const p.2) :=
-            (List.mem_cons.mp hφ).resolve_left hEqC
-          have r := z3Find? (fun p => z3Eq (z3Col p.1) (z3Const p.2) = φ) chosen
-            (List.mem_map.mp hInEq)
-          let w := hEqs r.1 r.2.1
-          exact z2StepCast (z3StepRepeat b' hb' (A.imp φ) (Classical.choose w)
-            (z3_hasLine_cast (congrArg (A.imp ·) r.2.2) (hMono _ _ (Classical.choose_spec w)))
-            (by have := hLine_wrap (A.formSize + φ.formSize + 1) (by
-                  have := z3Eq_formSize (z3Col r.1.1) (z3Const (N := 2 * n + 0) r.1.2)
-                  have := z3Col_max r.1.1; have := z3Const_max_le (N := 2 * n + 0) r.1.2
-                  rw [← r.2.2]; omega)
-                simp only [FregeFormula.formSize]; omega)) (by omega) rfl
-    have hA_bσ : A.formSize ≤ Bσ := by
-      have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
+            maxF := s2.maxF, mono := fun u χ hu => s2.mono u χ (s1.mono u χ hu), last := s2.last }
+        · exact replayEq b' hb' hMono φ ((List.mem_cons.mp hφ).resolve_left hEqC)
+    have hA_bσ : A.formSize ≤ Bσ := hc.le_bσ_of_le_2650 (by omega)
     have hR_bσ : R.formSize ≤ Bσ := by
       have h1 := z3Eq_formSize (z3BalSum (vs.map z3Col)) (z3Const (N := 2 * n + 0) rhs)
       have hbal := hc.bal_le (vs.map z3Col) (by dsimp only [vs]; rw [List.length_map, ← hvs, List.length_map]; omega)
         (fun P hP => by obtain ⟨j, _, rfl⟩ := List.mem_map.mp hP; rw [z3Col_max]; omega)
       have h2 := hc.bp_le; have h3 := Z3Ctx.const_le_bp (B0 := B0) (Mlen := Mlen) (N := 2 * n + 0) rhs
       dsimp only [R]; omega
-    let sEx := z2StepMP1 sRep.out S.impExFalso (z3_sigma2 A R) (sRep.out.lines.length - 1) sRep.last
+    have sEx := z2StepMP1 sRep.out S.impExFalso (z3_sigma2 A R) (sRep.out.lines.length - 1) sRep.last
       S.impExFalso_bd.1 S.impExFalso_bd.2 (z3_sigma2_bd (A := (A, R)) (max_le hA_bσ hR_bσ))
       sRep.maxF le_rfl hc.mσ
     { out := sEx.out, lt := Nat.lt_trans sRep.lt sEx.lt,
@@ -3239,6 +3143,70 @@ private theorem z3_rowSplit_arith3 (SL k : Nat) :
       = 3 * (16 * (SL + 1) + SL + (3 ^ k * 2 - 1) * (1000 * (SL + 6))) + (SL + 4) := by ring
     _ ≤ (3 ^ (k + 1) * 2 - 1) * (1000 * (SL + 6)) := z3_rowSplit_arith SL k
 
+private theorem z3_rowSplit_branch_up {SL chLen remLen k0 k1 k2 k3 : Nat}
+    (h1 : k1 ≤ k0 + chLen * (2 * SL + 2))
+    (h2 : k2 ≤ k1 + SL)
+    (h3 : k3 ≤ k2 + (3 ^ remLen * 2 - 1) * (1000 * (SL + 6)))
+    (hch : chLen ≤ 8) :
+    k3 ≤ k0 + (16 * (SL + 1) + SL + (3 ^ remLen * 2 - 1) * (1000 * (SL + 6))) := by
+  have hml := Nat.mul_le_mul_right (2 * SL + 2) hch
+  have h16 : 8 * (2 * SL + 2) = 16 * (SL + 1) := by ring
+  omega
+
+private theorem z3_rowSplit_hRsz {SM B0 Mlen Bσ Bline n : Nat}
+    (hc : Z3Ctx SM B0 Mlen Bσ Bline) (hB0 : 200 ≤ B0) (hMlen : 16 ≤ Mlen)
+    (i : Fin (2 * n)) (chLen remLen : Nat)
+    (hlen : chLen + (remLen + 1) ≤ 8) (hlen_r : (rowSupport (explicitExpanderMat n) i).length ≤ chLen + (remLen + 1)) :
+    (z3Eq (z3BalSum ((rowSupport (explicitExpanderMat n) i).map z3Col))
+      (z3Const (expanderMod3RHS n i))).formSize ≤ Bσ := by
+  have hlen8 : (rowSupport (explicitExpanderMat n) i).length ≤ 8 := le_trans hlen_r hlen
+  have hbal := hc.bal_le ((rowSupport (explicitExpanderMat n) i).map z3Col)
+    (by rw [List.length_map]; exact le_trans hlen8 (by omega))
+    (fun P hP => by obtain ⟨q, _, rfl⟩ := List.mem_map.mp hP; rw [z3Col_max]; omega)
+  have h1 := z3Eq_formSize (z3BalSum ((rowSupport (explicitExpanderMat n) i).map z3Col))
+    (z3Const (N := 2 * n + 0) (expanderMod3RHS n i))
+  have h2 := hc.bp_le; have h3 := Z3Ctx.const_le_bp (B0 := B0) (Mlen := Mlen) (N := 2 * n + 0)
+    (expanderMod3RHS n i)
+  omega
+
+private noncomputable def z3RowSplitPrep (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat}
+    (hc : Z3Ctx S.M B0 Mlen Bσ Bline)
+    (j : Fin n) (t : ZMod 3) (chosen : List (Fin n × ZMod 3))
+    (A : FregeFormula (2 * n + 0)) (hlen : chosen.length ≤ 8)
+    (hAsz : A.formSize ≤ 3 + chosen.length * 16)
+    (bCur : EFBuilder ((expanderMod3CNF n).map clauseToFrege) ([] : List (FregeFormula (2 * n + 0))))
+    (hbCur : z2_efMaxForm bCur Bline)
+    (hEC : ∀ p ∈ chosen, ∃ idx, bCur.HasLine idx (A.imp (z3Eq (z3Col p.1) (z3Const p.2)))) :
+    { bOut : EFBuilder ((expanderMod3CNF n).map clauseToFrege) ([] : List (FregeFormula (2 * n + 0))) //
+      bCur.lines.length ≤ bOut.lines.length ∧
+      bOut.lines.length ≤ bCur.lines.length + chosen.length * (2 * S.L + 2) + S.L ∧
+      z2_efMaxForm bOut Bline ∧
+      (∀ a χ, bCur.HasLine a χ → bOut.HasLine a χ) ∧
+      (∀ q ∈ chosen ++ [(j, t)],
+        ∃ idx, bOut.HasLine idx ((fregeAnd A (z3H t (z3Col j).1 (z3Col j).2)).imp
+          (z3Eq (z3Col q.1) (z3Const q.2)))) } :=
+  let u := (z3Col j).1; let v := (z3Col j).2
+  have hHsz : (z3H t u v).formSize ≤ 11 := by
+    have := z3H_formSize t u v; dsimp only [u, v, z3Col, FregeFormula.formSize] at this ⊢; omega
+  have sL := z3LiftEqList S hc A (fregeAnd A (z3H t u v)) (z3H t u v) rfl (by omega)
+    (by omega) chosen bCur hbCur hEC
+  have hA_bσ : A.formSize ≤ Bσ := hc.le_bσ_of_le_2650 (by omega)
+  have huv_bσ : u.formSize ≤ Bσ ∧ v.formSize ≤ Bσ :=
+    ⟨hc.le_bσ_of_le_2650 (by simp [u, z3Col, FregeFormula.formSize]),
+     hc.le_bσ_of_le_2650 (by simp [v, z3Col, FregeFormula.formSize])⟩
+  have sC := z2StepCast (z2StepSch sL.1 (S.constOfH t) (z3_sigma3 A u v)
+    (S.constOfH_bd t).1 (S.constOfH_bd t).2 (z3_sigma3_bd hA_bσ huv_bσ.1 huv_bσ.2)
+    sL.2.2.2.1 le_rfl hc.mσ) le_rfl (z3_subst_constOfH t A u v)
+  ⟨sC.out, le_trans sL.2.1 sC.lt.le,
+    by have := sL.2.2.1; have := sC.up; omega,
+    sC.maxF, fun a χ ha => sC.mono a χ (sL.2.2.2.2.1 a χ ha),
+    fun p hp => by
+      rcases List.mem_append.mp hp with hp0 | hp1
+      · obtain ⟨idx, hidx⟩ := sL.2.2.2.2.2 p hp0
+        exact ⟨idx, sC.mono _ _ hidx⟩
+      · rw [List.mem_singleton.mp hp1]
+        exact ⟨sC.out.lines.length - 1, sC.last⟩⟩
+
 private noncomputable def z3EmitRowSplitGo (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat}
     (hn : 1 ≤ n) (hc : Z3Ctx S.M B0 Mlen Bσ Bline) (hB0 : 200 ≤ B0) (hMlen : 16 ≤ Mlen)
     (i : Fin (2 * n)) :
@@ -3256,75 +3224,49 @@ private noncomputable def z3EmitRowSplitGo (S : Z3Schemas) {n B0 Mlen Bσ Bline 
       z2StepCast (z3EmitRowLeaf S hn hc hB0 hMlen b hb i chosen (by simpa using hvs)
         (by simp at hlen; exact hlen) A (by omega) hValCols hEqs) (by simp) rfl
   | j :: rest, chosen, A, b, hvs, hlen, hAsz, hb, hValCols, hEqs =>
-      let u := (z3Col j).1; let v := (z3Col j).2
       let branch : ∀ (t : ZMod 3)
           (bCur : EFBuilder ((expanderMod3CNF n).map clauseToFrege) ([] : List (FregeFormula (2 * n + 0)))),
           z2_efMaxForm bCur Bline →
           (∀ k : Fin n, ∃ idx, bCur.HasLine idx (z3Valid (z3Col k))) →
           (∀ p ∈ chosen, ∃ idx, bCur.HasLine idx (A.imp (z3Eq (z3Col p.1) (z3Const p.2)))) →
           Z2StepOut bCur (16 * (S.L + 1) + S.L + (3 ^ rest.length * 2 - 1) * (1000 * (S.L + 6))) Bline
-            ((fregeAnd A (z3H t u v)).imp
+            ((fregeAnd A (z3H t (z3Col j).1 (z3Col j).2)).imp
               (z3Eq (z3BalSum ((rowSupport (explicitExpanderMat n) i).map z3Col))
                 (z3Const (expanderMod3RHS n i)))) := fun t bCur hbCur hVC hEC =>
-        have hHsz : (z3H t u v).formSize ≤ 11 := by
-          have := z3H_formSize t u v; dsimp only [u, v, z3Col, FregeFormula.formSize] at this ⊢; omega
-        have hAt_sz : (fregeAnd A (z3H t u v)).formSize ≤ 3 + (chosen ++ [(j, t)]).length * 16 := by
-          simp only [fregeAnd, FregeFormula.neg, FregeFormula.formSize, List.length_append,
-            List.length_singleton]; omega
-        let sL := z3LiftEqList S hc A (fregeAnd A (z3H t u v)) (z3H t u v) rfl (by omega)
-          (by omega) chosen bCur hbCur hEC
-        have hA_bσ : A.formSize ≤ Bσ := by
-          have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
-        have huv_bσ : u.formSize ≤ Bσ ∧ v.formSize ≤ Bσ := by
-          simp [u, v, z3Col, FregeFormula.formSize]
-          have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; have := hc.bp_le; omega
-        let sC := z2StepCast (z2StepSch sL.1 (S.constOfH t) (z3_sigma3 A u v)
-          (S.constOfH_bd t).1 (S.constOfH_bd t).2 (z3_sigma3_bd hA_bσ huv_bσ.1 huv_bσ.2)
-          sL.2.2.2.1 le_rfl hc.mσ) le_rfl (z3_subst_constOfH t A u v)
-        let sR := z3EmitRowSplitGo S hn hc hB0 hMlen i rest (chosen ++ [(j, t)])
-          (fregeAnd A (z3H t u v)) sC.out
+        have hch : chosen.length ≤ 8 := by simp only [List.length_cons] at hlen; omega
+        have sP := z3RowSplitPrep S hc j t chosen A hch hAsz bCur hbCur hEC
+        have hAt_sz : (fregeAnd A (z3H t (z3Col j).1 (z3Col j).2)).formSize ≤
+            3 + (chosen ++ [(j, t)]).length * 16 := by
+          have := z3H_formSize t (z3Col j).1 (z3Col j).2
+          simp only [fregeAnd, FregeFormula.neg, FregeFormula.formSize, z3Col, List.length_append,
+            List.length_singleton] at this ⊢; omega
+        have sR := z3EmitRowSplitGo S hn hc hB0 hMlen i rest (chosen ++ [(j, t)])
+          (fregeAnd A (z3H t (z3Col j).1 (z3Col j).2)) sP.1
           (by simpa [List.append_assoc] using hvs)
-          (by rw [List.length_append, List.length_singleton]
-              have hlen' : chosen.length + (rest.length + 1) ≤ 8 := hlen
-              omega)
-          hAt_sz sC.maxF
-          (fun k => let w := hVC k; ⟨Classical.choose w, sC.mono _ _ (sL.2.2.2.2.1 _ _ (Classical.choose_spec w))⟩)
-          (fun p hp => by
-            rcases List.mem_append.mp hp with hp0 | hp1
-            · obtain ⟨idx, hidx⟩ := sL.2.2.2.2.2 p hp0
-              exact ⟨idx, sC.mono _ _ hidx⟩
-            · rw [List.mem_singleton.mp hp1]
-              exact ⟨sC.out.lines.length - 1, sC.last⟩)
-        { out := sR.out, lt := Nat.lt_of_le_of_lt (le_trans sL.2.1 sC.lt.le) sR.lt
-          up := (by
-            have h1 := sL.2.2.1; have h2 := sC.up; have h3 := sR.up
-            have hch : chosen.length ≤ 8 := by simp only [List.length_cons] at hlen; omega
-            have hml : chosen.length * (2 * S.L + 2) ≤ 16 * (S.L + 1) := by nlinarith
-            omega),
-          maxF := sR.maxF, mono := fun a χ ha => sR.mono a χ (sC.mono a χ (sL.2.2.2.2.1 a χ ha)), last := sR.last }
-      let s0 := branch 0 b hb hValCols hEqs
-      let s1 := branch 1 s0.out s0.maxF
+          (by rw [List.length_append, List.length_singleton]; simp only [List.length_cons] at hlen; omega)
+          hAt_sz sP.2.2.2.1
+          (fun k => let w := hVC k; ⟨Classical.choose w, sP.2.2.2.2.1 _ _ (Classical.choose_spec w)⟩)
+          sP.2.2.2.2.2
+        { out := sR.out, lt := Nat.lt_of_le_of_lt sP.2.1 sR.lt
+          up := by
+            have hupP := sP.2.2.1; have hupR := sR.up
+            have hml := Nat.mul_le_mul_right (2 * S.L + 2) hch
+            have h16 : 8 * (2 * S.L + 2) = 16 * (S.L + 1) := by ring
+            omega
+          maxF := sR.maxF, mono := fun a χ ha => sR.mono a χ (sP.2.2.2.2.1 a χ ha), last := sR.last }
+      have s0 := branch 0 b hb hValCols hEqs
+      have s1 := branch 1 s0.out s0.maxF
         (fun k => let w := hValCols k; ⟨Classical.choose w, s0.mono _ _ (Classical.choose_spec w)⟩)
         (fun p hp => let w := hEqs p hp; ⟨Classical.choose w, s0.mono _ _ (Classical.choose_spec w)⟩)
-      let s2 := branch 2 s1.out s1.maxF
+      have s2 := branch 2 s1.out s1.maxF
         (fun k => let w := hValCols k; ⟨Classical.choose w, s1.mono _ _ (s0.mono _ _ (Classical.choose_spec w))⟩)
         (fun p hp => let w := hEqs p hp; ⟨Classical.choose w, s1.mono _ _ (s0.mono _ _ (Classical.choose_spec w))⟩)
       let wVj := hValCols j
-      have hRsz : (z3Eq (z3BalSum ((rowSupport (explicitExpanderMat n) i).map z3Col))
-          (z3Const (expanderMod3RHS n i))).formSize ≤ Bσ := by
-        have hlen_r : (rowSupport (explicitExpanderMat n) i).length ≤ 8 := by
-          have : (chosen.map Prod.fst ++ j :: rest).length ≤ 8 := by
-            simp only [List.length_append, List.length_map, List.length_cons] at hlen ⊢; exact hlen
-          rwa [hvs] at this
-        have hbal := hc.bal_le ((rowSupport (explicitExpanderMat n) i).map z3Col)
-          (by rw [List.length_map]; exact le_trans hlen_r (by omega))
-          (fun P hP => by obtain ⟨q, _, rfl⟩ := List.mem_map.mp hP; rw [z3Col_max]; omega)
-        have h1 := z3Eq_formSize (z3BalSum ((rowSupport (explicitExpanderMat n) i).map z3Col))
-          (z3Const (N := 2 * n + 0) (expanderMod3RHS n i))
-        have h2 := hc.bp_le; have h3 := Z3Ctx.const_le_bp (B0 := B0) (Mlen := Mlen) (N := 2 * n + 0)
-          (expanderMod3RHS n i)
-        omega
-      let sCS := z3StepCaseSplit S hc s2.out s2.maxF A _ j (by omega) hRsz
+      have hRsz := z3_rowSplit_hRsz hc hB0 hMlen i chosen.length rest.length hlen (by
+        have hlen_r : (chosen.map Prod.fst ++ j :: rest).length ≤ chosen.length + (rest.length + 1) := by
+          simp only [List.length_append, List.length_map, List.length_cons, le_refl]
+        rwa [hvs] at hlen_r)
+      have sCS := z3StepCaseSplit S hc s2.out s2.maxF A _ j (by omega) hRsz
         (Classical.choose wVj) (s0.out.lines.length - 1) (s1.out.lines.length - 1) (s2.out.lines.length - 1)
         (s2.mono _ _ (s1.mono _ _ (s0.mono _ _ (Classical.choose_spec wVj))))
         (s2.mono _ _ (s1.mono _ _ s0.last)) (s2.mono _ _ s1.last) s2.last
@@ -3335,6 +3277,20 @@ private noncomputable def z3EmitRowSplitGo (S : Z3Schemas) {n B0 Mlen Bσ Bline 
         maxF := sCS.maxF
         mono := fun a χ ha => sCS.mono a χ (s2.mono a χ (s1.mono a χ (s0.mono a χ ha)))
         last := sCS.last }
+
+private theorem z3_rowEq_up {SL b0 a1 a2 a3 w : Nat}
+    (h1 : a1 ≤ b0 + 5)
+    (h2 : a2 ≤ a1 + (3 ^ w * 2 - 1) * (1000 * (SL + 6)))
+    (h3 : a3 ≤ a2 + 1)
+    (hw : w ≤ 8) :
+    a3 ≤ b0 + 15000000 * (SL + 6) := by
+  have hpow : 3 ^ w ≤ 3 ^ 8 := Nat.pow_le_pow_right (by decide) hw
+  have h14k : 3 ^ w * 2 - 1 ≤ 14000 := by
+    have : (3 : Nat) ^ 8 = 6561 := by decide
+    omega
+  have hm := Nat.mul_le_mul_right (1000 * (SL + 6)) h14k
+  have h14m : 14000 * (1000 * (SL + 6)) = 14000000 * (SL + 6) := by ring
+  omega
 
 /-- Emit balanced row-sum equation `z3BalSum ((rowSupport _ i).map z3Col) = expanderMod3RHS n i`
 for row `i` of `expanderMod3CNF n`. -/
@@ -3351,25 +3307,19 @@ noncomputable def z3EmitRowEq (S : Z3Schemas) {n B0 Mlen Bσ Bline : Nat}
     · exact explicitExpanderMat_rowWeight_le_8 n hn8 i
     · have := List.length_filter_le (fun j => explicitExpanderMat n i j) (List.finRange n)
       dsimp only [rowSupport]; rw [List.length_finRange] at this; omega
-  let sTop := z3StepId b hb (.falsum : FregeFormula (2 * n + 0))
-    (by simp [FregeFormula.formSize]; have := hc.bline_le; have := hc.sm_pos; have := hc.bp_le
-        have := Z3Ctx.b0_le_bp (B0 := B0) (Mlen := Mlen); have := hc.b0_ge3; nlinarith)
-  let sSp := z3EmitRowSplitGo S hn hc hB0 hMlen i (rowSupport (explicitExpanderMat n) i) [] fregeTop
+  have sTop := z3StepId b hb (.falsum : FregeFormula (2 * n + 0))
+    (hc.le_bline_of_le_bσ (by simp [FregeFormula.formSize]))
+  have sSp := z3EmitRowSplitGo S hn hc hB0 hMlen i (rowSupport (explicitExpanderMat n) i) [] fregeTop
     sTop.out rfl (by simpa using hwt8) (by simp [fregeTop, FregeFormula.formSize]) sTop.maxF
     (fun j => let w := hValCols j; ⟨Classical.choose w, sTop.mono _ _ (Classical.choose_spec w)⟩)
     (fun _ h => nomatch h)
-  let sMP := z2StepMP sSp.out sSp.maxF (sTop.out.lines.length - 1) (sSp.out.lines.length - 1)
+  have sMP := z2StepMP sSp.out sSp.maxF (sTop.out.lines.length - 1) (sSp.out.lines.length - 1)
     (sSp.mono _ _ sTop.last) sSp.last
     (hc.eq_le (hc.bal_le_bσ _ (by rw [List.length_map]; exact le_trans hwt8 (by omega))
       (fun P hP => by obtain ⟨q, _, rfl⟩ := List.mem_map.mp hP; rw [z3Col_max]; omega))
       (le_trans (Z3Ctx.const_le_bp _) hc.bp_le_bσ))
-  have hpow8 : (3 ^ (rowSupport (explicitExpanderMat n) i).length * 2 - 1) ≤ 14000 := by
-    have : 3 ^ (rowSupport (explicitExpanderMat n) i).length ≤ 3 ^ 8 := Nat.pow_le_pow_right (by decide) hwt8
-    have : (3 : Nat) ^ 8 = 6561 := by decide
-    omega
   { out := sMP.out, lt := Nat.lt_trans sTop.lt (Nat.lt_trans sSp.lt sMP.lt),
-    up := z3_up_step (z3_up_step sTop.up sSp.up le_rfl) sMP.up
-      (Nat.add_le_add_left (by nlinarith [S.L_pos, hpow8]) _),
+    up := z3_rowEq_up sTop.up sSp.up sMP.up hwt8,
     maxF := sMP.maxF, mono := fun a χ ha => sMP.mono a χ (sSp.mono a χ (sTop.mono a χ ha)), last := sMP.last }
 
 end PNP.ExtendedPolynomialCalculus

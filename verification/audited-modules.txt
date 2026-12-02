@@ -533,6 +533,8 @@ PNP.FiniteAutomata
 PNP.FiniteComprehension
 PNP.FiniteCover
 PNP.FiniteDiagonal
+PNP.FiniteDomainIncompletenessAtlas
+PNP.FiniteDomainIncompletenessConjecturesCore
 PNP.FiniteObstruction
 PNP.FiniteOracleStages
 PNP.FiniteSearch
@@ -961,9 +963,11 @@ PNP.ProofComplexityGeneratorsCore
 PNP.ProofHardnessAmplificationAtlas
 PNP.PropositionalLiarGamesCore
 PNP.PropositionalRamseyCore
+PNP.PudlakCryptographicAndOracleSeparations
 PNP.PudlakCuttingPlanesLowerBound
 PNP.PudlakDashLSFeasibleInterpolation
 PNP.PudlakFiniteConsistencyBounds
+PNP.PudlakFiniteConsistencyTower
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakFinitisticSecondIncompleteness
 PNP.PudlakRealMonotoneCore

@@ -534,6 +534,8 @@ import PNP.FiniteAutomata
 import PNP.FiniteComprehension
 import PNP.FiniteCover
 import PNP.FiniteDiagonal
+import PNP.FiniteDomainIncompletenessAtlas
+import PNP.FiniteDomainIncompletenessConjecturesCore
 import PNP.FiniteObstruction
 import PNP.FiniteOracleStages
 import PNP.FiniteSearch
@@ -962,9 +964,11 @@ import PNP.ProofComplexityGeneratorsCore
 import PNP.ProofHardnessAmplificationAtlas
 import PNP.PropositionalLiarGamesCore
 import PNP.PropositionalRamseyCore
+import PNP.PudlakCryptographicAndOracleSeparations
 import PNP.PudlakCuttingPlanesLowerBound
 import PNP.PudlakDashLSFeasibleInterpolation
 import PNP.PudlakFiniteConsistencyBounds
+import PNP.PudlakFiniteConsistencyTower
 import PNP.PudlakFinitisticConsistencyBounds
 import PNP.PudlakFinitisticSecondIncompleteness
 import PNP.PudlakRealMonotoneCore
