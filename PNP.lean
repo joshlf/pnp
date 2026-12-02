@@ -129,6 +129,9 @@ import PNP.BIKPPAllPrimeAlgebraicIncomparability
 import PNP.BIKPPNullstellensatzDesignCore
 import PNP.BIKPPNullstellensatzDesignLB
 import PNP.BIKPPWBijectivePHPAC0FregeLB
+import PNP.BKPSDPLLOrderedAverageCase
+import PNP.BKPSDenseRandomKCNFExpansionCore
+import PNP.BKPSSuperlinearResolutionLB
 import PNP.BKZFlatAC0ModPFregeCollapse
 import PNP.BKZModularApproximateCountingCore
 import PNP.BKZTodaCollapseBoundedArith
@@ -943,6 +946,7 @@ import PNP.RamseyFregeUpperBounds
 import PNP.RamseyProofComplexityAtlas
 import PNP.RamseyResolutionAndFregeBounds
 import PNP.RandomKCNFExpansionConcentrationCore
+import PNP.RandomSATDensityPhaseAtlas
 import PNP.RandomSATProofComplexityAtlas
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal

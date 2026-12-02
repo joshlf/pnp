@@ -130,6 +130,9 @@ PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
 PNP.BIKPPNullstellensatzDesignLB
 PNP.BIKPPWBijectivePHPAC0FregeLB
+PNP.BKPSDPLLOrderedAverageCase
+PNP.BKPSDenseRandomKCNFExpansionCore
+PNP.BKPSSuperlinearResolutionLB
 PNP.BKZFlatAC0ModPFregeCollapse
 PNP.BKZModularApproximateCountingCore
 PNP.BKZTodaCollapseBoundedArith
@@ -944,6 +947,7 @@ PNP.RamseyFregeUpperBounds
 PNP.RamseyProofComplexityAtlas
 PNP.RamseyResolutionAndFregeBounds
 PNP.RandomKCNFExpansionConcentrationCore
+PNP.RandomSATDensityPhaseAtlas
 PNP.RandomSATProofComplexityAtlas
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
