@@ -420,6 +420,8 @@ PNP.CDCLRestartsEquivDAGRes
 PNP.CDCLWidthAndRestartsAtlas
 PNP.CEIDegreeBoundedGroebnerAlg
 PNP.CEIResWidthToPCDegreeAndAutom
+PNP.CFKMPLowDiscrepancyLiftingTheorem
+PNP.CFKMPTwoSidedDensityRestoreCore
 PNP.CSPProofComplexityCore
 PNP.CSPProofComplexityDichotomyAtlas
 PNP.CanonicalGraphWidthFamilies
@@ -920,6 +922,8 @@ PNP.LovaszThetaSDPInterpolation
 PNP.LovettDiscrepancyAndRankCore
 PNP.LovettLargeMonochromaticRectCore
 PNP.LovettRootRankProtocolTheorem
+PNP.LowDiscrepancyGadgetCore
+PNP.LowDiscrepancyLiftingCFKMPAtlas
 PNP.MEFMonotoneThresholdCircuits
 PNP.MachineAlgebrizationBarrier
 PNP.MachineAlgebrizationCore

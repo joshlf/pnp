@@ -421,6 +421,8 @@ import PNP.CDCLRestartsEquivDAGRes
 import PNP.CDCLWidthAndRestartsAtlas
 import PNP.CEIDegreeBoundedGroebnerAlg
 import PNP.CEIResWidthToPCDegreeAndAutom
+import PNP.CFKMPLowDiscrepancyLiftingTheorem
+import PNP.CFKMPTwoSidedDensityRestoreCore
 import PNP.CSPProofComplexityCore
 import PNP.CSPProofComplexityDichotomyAtlas
 import PNP.CanonicalGraphWidthFamilies
@@ -921,6 +923,8 @@ import PNP.LovaszThetaSDPInterpolation
 import PNP.LovettDiscrepancyAndRankCore
 import PNP.LovettLargeMonochromaticRectCore
 import PNP.LovettRootRankProtocolTheorem
+import PNP.LowDiscrepancyGadgetCore
+import PNP.LowDiscrepancyLiftingCFKMPAtlas
 import PNP.MEFMonotoneThresholdCircuits
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
