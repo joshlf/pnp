@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Formula-vs.-Monomial Hierarchies, Multilinear Proofs, Non-Commutative Division Circuits, Partial-Derivative Barriers, Graph Coloring Gröbner Bounds, and Homogeneous Formulas in Lean 4
+# Algebraic Proof Complexity, PRG Proof Bounds, Formula-vs.-Monomial Hierarchies, Multilinear and Non-Commutative Circuits, Partial-Derivative and Depth-3 Quadratic Bounds, Graph Coloring Gröbner Bounds, and Regular/Homogeneous Formula Hierarchies in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `585eafcd2346e7d69b815a025cfac3af38fa9def`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `151c730c81071583155597281ed4e9e33df10c8d`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -95,12 +95,12 @@
   - `PNP/ExtendedPolynomialCalculusCore.lean` (`2,521` LoC)
   - `PNP/ExtendedPolynomialCalculusBridge.lean` (`2,807` LoC)
   - `PNP/ExtendedPolynomialCalculusZ3.lean` (`3,325` LoC)
-  - `PNP/ExtendedPolynomialCalculusEquiv.lean` (`3,078` LoC)
+  - `PNP/ExtendedPolynomialCalculusEquiv.lean` (`3,042` LoC)
   - `PNP/AlgebraicFormulaVsMonomialGrandAtlas.lean` (`1,533` LoC)
   - `PNP/SyntacticMultilinearCalculusCore.lean` (`3,464` LoC)
   - `PNP/RazTzameretMultilinearPHPCore.lean` (`3,169` LoC)
   - `PNP/RazTzameretMultilinearPHPProof.lean` (`2,164` LoC)
-  - `PNP/MultilinearTseitinAndSeparations.lean` (`3,367` LoC)
+  - `PNP/MultilinearTseitinAndSeparations.lean` (`3,322` LoC)
   - `PNP/MultilinearAlgFregeSimulation.lean` (`1,020` LoC)
   - `PNP/MultilinearAlgebraicProofAtlas.lean` (`190` LoC)
   - `PNP/NonCommDivisionCircuitsCore.lean` (`2,830` LoC)
@@ -123,6 +123,22 @@
   - `PNP/HYElementarySymmetricFormulaLB.lean` (`2,470` LoC)
   - `PNP/HYHomogeneousVsNonHomogeneousSeps.lean` (`472` LoC)
   - `PNP/HomogeneousFormulaComplexityAtlas.lean` (`300` LoC)
+  - `PNP/ABSRWGeneratorTautologyCore.lean` (`1,337` LoC)
+  - `PNP/ABSRWNWResolutionWidthSizeLB.lean` (`816` LoC)
+  - `PNP/ABSRWNWPolynomialCalculusLB.lean` (`1,689` LoC)
+  - `PNP/PRGProofComplexityABSRWAtlas.lean` (`204` LoC)
+  - `PNP/ShpilkaWigdersonDepth3CircuitCore.lean` (`669` LoC)
+  - `PNP/SWPartialDerivativeLinearRankCore.lean` (`2,232` LoC)
+  - `PNP/ShpilkaWigdersonQuadraticDepth3LB.lean` (`1,384` LoC)
+  - `PNP/Depth3CharZeroArithmeticAtlas.lean` (`199` LoC)
+  - `PNP/KSSRegularArithmeticFormulaCore.lean` (`545` LoC)
+  - `PNP/KSSFormulaToDepth4ReductionCore.lean` (`418` LoC)
+  - `PNP/KSSRegularFormulaSuperpolyLB.lean` (`417` LoC)
+  - `PNP/RegularArithmeticFormulasKSSAtlas.lean` (`285` LoC)
+  - `PNP/ConstDepthMultilinearCircuitCore.lean` (`2,264` LoC)
+  - `PNP/RazYehudayoffProductDecompositionCore.lean` (`1,229` LoC)
+  - `PNP/RazYehudayoffExpLBAndHierarchy.lean` (`3,222` LoC)
+  - `PNP/ConstDepthMultilinearAtlas.lean` (`269` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -142,7 +158,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 120 modules (`247,456` logical LoC / `247,453` `wc -l`, `55,815` audited `.olean` declarations [`26,453` exported], `10,120` `#[]` [`18.13%`], `30,986` choice-free [`55.52%`], `54,933` computable [`98.42%`], `882` noncomputable, `0` `sorry`s, `0` custom axioms).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 136 modules (`264,554` logical LoC / `264,551` `wc -l`, `57,878` audited `.olean` declarations [`28,305` exported], `10,647` `#[]` [`18.40%`], `32,290` choice-free [`55.79%`], `56,945` computable [`98.39%`], `933` noncomputable, `0` `sorry`s, `0` custom axioms).
 
 ## Disclosure of AI Assistance
 
