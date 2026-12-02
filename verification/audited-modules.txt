@@ -17,6 +17,7 @@ PNP.AC0FregePHPLowerBound
 PNP.AC0FregePHPSwitchingCore
 PNP.AC0FregeTseitinCore
 PNP.AC0FregeTseitinSeparations
+PNP.AC0FregeWithCountingAxiomsCore
 PNP.AC0ModPFregeCountingCore
 PNP.AC0ModPFregeCountingSeparations
 PNP.AC0ParityLowerBound
@@ -394,6 +395,7 @@ PNP.CookUrquhartIPVOmegaRealizability
 PNP.CookUrquhartPVOmegaCore
 PNP.CountMV0Independence
 PNP.CounterexampleSearch
+PNP.CountingAxiomsVsGatesAtlas
 PNP.CuttingPlanesAutomatabilityHardness
 PNP.CuttingPlanesRealInterpolationAtlas
 PNP.CuttingPlanesRealInterpolationCore
@@ -572,6 +574,8 @@ PNP.IRMCircuitExtraction
 PNP.IRMRoundInv
 PNP.IRMStrategyExtraction
 PNP.IRMStrategySoundness
+PNP.IS01CountingAxiomsVsGatesSep
+PNP.IS01NullstellensatzOverAC0Trees
 PNP.IS12PolyTimeWitnessing
 PNP.IdealProofSystemAndValiant
 PNP.IdealProofSystemCore

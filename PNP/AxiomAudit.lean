@@ -18,6 +18,7 @@ import PNP.AC0FregePHPLowerBound
 import PNP.AC0FregePHPSwitchingCore
 import PNP.AC0FregeTseitinCore
 import PNP.AC0FregeTseitinSeparations
+import PNP.AC0FregeWithCountingAxiomsCore
 import PNP.AC0ModPFregeCountingCore
 import PNP.AC0ModPFregeCountingSeparations
 import PNP.AC0ParityLowerBound
@@ -395,6 +396,7 @@ import PNP.CookUrquhartIPVOmegaRealizability
 import PNP.CookUrquhartPVOmegaCore
 import PNP.CountMV0Independence
 import PNP.CounterexampleSearch
+import PNP.CountingAxiomsVsGatesAtlas
 import PNP.CuttingPlanesAutomatabilityHardness
 import PNP.CuttingPlanesRealInterpolationAtlas
 import PNP.CuttingPlanesRealInterpolationCore
@@ -573,6 +575,8 @@ import PNP.IRMCircuitExtraction
 import PNP.IRMRoundInv
 import PNP.IRMStrategyExtraction
 import PNP.IRMStrategySoundness
+import PNP.IS01CountingAxiomsVsGatesSep
+import PNP.IS01NullstellensatzOverAC0Trees
 import PNP.IS12PolyTimeWitnessing
 import PNP.IdealProofSystemAndValiant
 import PNP.IdealProofSystemCore

@@ -1,4 +1,4 @@
-ℹ [4471/4624] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4480/4736] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1835,22 +1835,14 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4732/4787] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4744/4791] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4773/4787] Built PNP.KrajicekCommInterpolationCore (4.5s)
-✔ [4774/4787] Built PNP.DegreeKThresholdAndCCProofCore (7.6s)
-✔ [4775/4787] Built PNP.KrajicekResAndCPCommInterp (6.7s)
-✔ [4776/4787] Built PNP.BHPLiftingTreeResToThKRank (5.0s)
-✔ [4777/4787] Built PNP.KrajicekS22IndependenceBridge (5.1s)
-✔ [4778/4787] Built PNP.BHPThKStrictHierarchyAndGaps (4.8s)
-✔ [4779/4787] Built PNP.KrajicekCommInterpolationAtlas (3.8s)
-✔ [4780/4787] Built PNP.ProofHardnessAmplificationAtlas (5.1s)
-✔ [4781/4787] Built PNP.BDGMPRedundantArithmeticAC0Core (28s)
-✔ [4782/4787] Built PNP.BDGMPDiffieHellmanAC0FregeProofs (32s)
-✔ [4783/4787] Built PNP.BDGMPAC0FregeNonInterpAndNonAutom (8.5s)
-✔ [4784/4787] Built PNP.BoundedDepthAutomatabilityBarrierAtlas (5.4s)
-✔ [4785/4787] Built PNP (5.2s)
-ℹ [4786/4787] Built PNP.AxiomAudit (280s)
-info: PNP/AxiomAudit.lean:1320:0: AXIOM_AUDIT_OK declarations=545733 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4787 jobs).
+✔ [4785/4791] Built PNP.AC0FregeWithCountingAxiomsCore (21s)
+✔ [4786/4791] Built PNP.IS01NullstellensatzOverAC0Trees (19s)
+✔ [4787/4791] Built PNP.IS01CountingAxiomsVsGatesSep (15s)
+✔ [4788/4791] Built PNP.CountingAxiomsVsGatesAtlas (4.3s)
+✔ [4789/4791] Built PNP (5.6s)
+ℹ [4790/4791] Built PNP.AxiomAudit (292s)
+info: PNP/AxiomAudit.lean:1324:0: AXIOM_AUDIT_OK declarations=547355 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4791 jobs).
