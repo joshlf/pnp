@@ -188,6 +188,9 @@ import PNP.BPTParityGameUpperBounds
 import PNP.BSIWExpTreeVsLinearDAGSeparation
 import PNP.BSIWGraphPebblingHardDAGCore
 import PNP.BSIWNearOptimalDAGToTreeSim
+import PNP.BSNOptimalNOverLogNSeparation
+import PNP.BSNSubstitutionPebblingCore
+import PNP.BSNUniversalSpaceProjectionCore
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BalancedTreeFregeDivConq
@@ -1018,6 +1021,7 @@ import PNP.OntoAndBijectivePHPCore
 import PNP.OpenInduction
 import PNP.OptimalProofSystems
 import PNP.OptimalResolutionSpaceSeparationAtlas
+import PNP.OptimalSpaceLengthBSNAtlas
 import PNP.OracleCircuit
 import PNP.OracleCircuitBounds
 import PNP.OracleCircuitFresh
