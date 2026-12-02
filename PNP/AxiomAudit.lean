@@ -1501,6 +1501,7 @@ import PNP.SoftLinearLogicTokens
 import PNP.SpaceBoundedPRGNisanZuckermanAtlas
 import PNP.SparsificationAndFineGrainedETHAtlas
 import PNP.SpiraFormulaBalancing
+import PNP.SqrtSpaceTimeSimulationRW25Atlas
 import PNP.SquareClockedFamily
 import PNP.SquareCompiler
 import PNP.SquareShell
@@ -1727,7 +1728,10 @@ import PNP.WilliamsBinaryInstantiationCore
 import PNP.WilliamsBinaryInstantiationDiag
 import PNP.WilliamsBinaryInstantiationHierarchy
 import PNP.WilliamsBinaryInstantiationMacros
+import PNP.WilliamsBlockRespectingTMCore
+import PNP.WilliamsCompGraphToTreeEvalCore
 import PNP.WilliamsPolynomialMethod
+import PNP.WilliamsSqrtSpaceSimulationTheorem
 import PNP.WilliamsTC0AndNonUniformBarrier
 import PNP.WindowCollapseAndMetaComplexity
 import PNP.WitnessBoundedSwitch

@@ -1500,6 +1500,7 @@ PNP.SoftLinearLogicTokens
 PNP.SpaceBoundedPRGNisanZuckermanAtlas
 PNP.SparsificationAndFineGrainedETHAtlas
 PNP.SpiraFormulaBalancing
+PNP.SqrtSpaceTimeSimulationRW25Atlas
 PNP.SquareClockedFamily
 PNP.SquareCompiler
 PNP.SquareShell
@@ -1726,7 +1727,10 @@ PNP.WilliamsBinaryInstantiationCore
 PNP.WilliamsBinaryInstantiationDiag
 PNP.WilliamsBinaryInstantiationHierarchy
 PNP.WilliamsBinaryInstantiationMacros
+PNP.WilliamsBlockRespectingTMCore
+PNP.WilliamsCompGraphToTreeEvalCore
 PNP.WilliamsPolynomialMethod
+PNP.WilliamsSqrtSpaceSimulationTheorem
 PNP.WilliamsTC0AndNonUniformBarrier
 PNP.WindowCollapseAndMetaComplexity
 PNP.WitnessBoundedSwitch
