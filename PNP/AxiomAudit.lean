@@ -476,6 +476,8 @@ import PNP.EFTFNPCanonicalPairCore
 import PNP.EFTFNPCanonicalPairReflection
 import PNP.EFTFNPCanonicalPairSplit
 import PNP.EasyWitnessWilliamsBridge
+import PNP.EffectivePSimulationCore
+import PNP.EffectiveSimulationComplexityAtlas
 import PNP.EffectiveWitnessSearch
 import PNP.ElementaryLinearLogicCombinators
 import PNP.ElementaryLinearLogicComplete
@@ -922,6 +924,8 @@ import PNP.PigeonDanceReduction
 import PNP.PigeonholeSurplusPhaseTransitionAtlas
 import PNP.PigeonholeTreeResolution
 import PNP.PigeonholeVariantsAndTFNPAtlas
+import PNP.PitassiSanthanamAutomAndQBFBridge
+import PNP.PitassiSanthanamEffectiveSeparations
 import PNP.PolyTimeTransducerBridge
 import PNP.PolynomialCalculusPHPCore
 import PNP.PoolResBeatsRegularRes
@@ -1115,6 +1119,9 @@ import PNP.SATPerturbation
 import PNP.SATQuestions
 import PNP.SATTimeSpaceTradeoff
 import PNP.SATUniversalSearch
+import PNP.SBIKDNFResolutionLowerBounds
+import PNP.SBISmallRestrictionCore
+import PNP.SBISmallRestrictionSwitchingLemma
 import PNP.SOToQBFTranslation
 import PNP.STConnMonotoneDepthLowerBound
 import PNP.STConnMonotoneKWGameCore
@@ -1158,6 +1165,7 @@ import PNP.SipserDepthTautologiesCore
 import PNP.SkelleyThapenGIHierarchyBounds
 import PNP.SlowProgram
 import PNP.SmallPrimeCRTAndLogTableCore
+import PNP.SmallRestrictionSwitchingAtlas
 import PNP.SoSAndSheraliAdamsAtlas
 import PNP.SoSWordVerifier
 import PNP.SoftLinearLogicComplete

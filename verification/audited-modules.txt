@@ -475,6 +475,8 @@ PNP.EFTFNPCanonicalPairCore
 PNP.EFTFNPCanonicalPairReflection
 PNP.EFTFNPCanonicalPairSplit
 PNP.EasyWitnessWilliamsBridge
+PNP.EffectivePSimulationCore
+PNP.EffectiveSimulationComplexityAtlas
 PNP.EffectiveWitnessSearch
 PNP.ElementaryLinearLogicCombinators
 PNP.ElementaryLinearLogicComplete
@@ -921,6 +923,8 @@ PNP.PigeonDanceReduction
 PNP.PigeonholeSurplusPhaseTransitionAtlas
 PNP.PigeonholeTreeResolution
 PNP.PigeonholeVariantsAndTFNPAtlas
+PNP.PitassiSanthanamAutomAndQBFBridge
+PNP.PitassiSanthanamEffectiveSeparations
 PNP.PolyTimeTransducerBridge
 PNP.PolynomialCalculusPHPCore
 PNP.PoolResBeatsRegularRes
@@ -1114,6 +1118,9 @@ PNP.SATPerturbation
 PNP.SATQuestions
 PNP.SATTimeSpaceTradeoff
 PNP.SATUniversalSearch
+PNP.SBIKDNFResolutionLowerBounds
+PNP.SBISmallRestrictionCore
+PNP.SBISmallRestrictionSwitchingLemma
 PNP.SOToQBFTranslation
 PNP.STConnMonotoneDepthLowerBound
 PNP.STConnMonotoneKWGameCore
@@ -1157,6 +1164,7 @@ PNP.SipserDepthTautologiesCore
 PNP.SkelleyThapenGIHierarchyBounds
 PNP.SlowProgram
 PNP.SmallPrimeCRTAndLogTableCore
+PNP.SmallRestrictionSwitchingAtlas
 PNP.SoSAndSheraliAdamsAtlas
 PNP.SoSWordVerifier
 PNP.SoftLinearLogicComplete
