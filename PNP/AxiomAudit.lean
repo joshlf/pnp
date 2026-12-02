@@ -163,6 +163,9 @@ import PNP.BPSLovaszSchrijverLowerBounds
 import PNP.BPSNOFDiscrepancyAndGIPBounds
 import PNP.BPTParityGameLowerBoundsAndHierarchy
 import PNP.BPTParityGameUpperBounds
+import PNP.BSIWExpTreeVsLinearDAGSeparation
+import PNP.BSIWGraphPebblingHardDAGCore
+import PNP.BSIWNearOptimalDAGToTreeSim
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BalancedTreeFregeDivConq
@@ -433,6 +436,9 @@ import PNP.ConsistencySwitch
 import PNP.ConstantFormulaSpaceFregeAndAC0
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
+import PNP.CookMoriokaTreeRecVNC1Core
+import PNP.CookMoriokaVNC1FregeTranslation
+import PNP.CookMoriokaVNC1HierarchyAndWitness
 import PNP.CookNguyenSevenTierLatticeAtlas
 import PNP.CookThapenKPTWitnessingCore
 import PNP.CookThapenPVReplacementBarrier
@@ -1321,6 +1327,7 @@ import PNP.TreeResKAndDynamicalSpaceAtlas
 import PNP.TreeResKAndSpaceCore
 import PNP.TreeResKStrictSizeHierarchy
 import PNP.TreeResXorAndAtlas
+import PNP.TreeVsDAGNearOptimalResolutionAtlas
 import PNP.UltimateKarpLiptonOM
 import PNP.UnaryVsBinaryPigeonholeDichotomy
 import PNP.UnextractableInvariants
@@ -1380,6 +1387,7 @@ import PNP.VLMultiRunCore
 import PNP.VLVNLSecondOrderAxioms
 import PNP.VLVNLSecondOrderCore
 import PNP.VLVNLUpperInclusions
+import PNP.VNC1AndQuantifiedPropAtlas
 import PNP.VNC1FregeReflection
 import PNP.VNC1FregeReflectionCore
 import PNP.VNC1FregeReflectionProof

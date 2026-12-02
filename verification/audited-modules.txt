@@ -162,6 +162,9 @@ PNP.BPSLovaszSchrijverLowerBounds
 PNP.BPSNOFDiscrepancyAndGIPBounds
 PNP.BPTParityGameLowerBoundsAndHierarchy
 PNP.BPTParityGameUpperBounds
+PNP.BSIWExpTreeVsLinearDAGSeparation
+PNP.BSIWGraphPebblingHardDAGCore
+PNP.BSIWNearOptimalDAGToTreeSim
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
 PNP.BalancedTreeFregeDivConq
@@ -432,6 +435,9 @@ PNP.ConsistencySwitch
 PNP.ConstantFormulaSpaceFregeAndAC0
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
+PNP.CookMoriokaTreeRecVNC1Core
+PNP.CookMoriokaVNC1FregeTranslation
+PNP.CookMoriokaVNC1HierarchyAndWitness
 PNP.CookNguyenSevenTierLatticeAtlas
 PNP.CookThapenKPTWitnessingCore
 PNP.CookThapenPVReplacementBarrier
@@ -1320,6 +1326,7 @@ PNP.TreeResKAndDynamicalSpaceAtlas
 PNP.TreeResKAndSpaceCore
 PNP.TreeResKStrictSizeHierarchy
 PNP.TreeResXorAndAtlas
+PNP.TreeVsDAGNearOptimalResolutionAtlas
 PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
 PNP.UnextractableInvariants
@@ -1379,6 +1386,7 @@ PNP.VLMultiRunCore
 PNP.VLVNLSecondOrderAxioms
 PNP.VLVNLSecondOrderCore
 PNP.VLVNLUpperInclusions
+PNP.VNC1AndQuantifiedPropAtlas
 PNP.VNC1FregeReflection
 PNP.VNC1FregeReflectionCore
 PNP.VNC1FregeReflectionProof

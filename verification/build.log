@@ -1,7 +1,7 @@
-ℹ [4562/4596] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4589/4726] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4701/4981] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4723/4993] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,22 +1838,18 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4932/4981] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4956/4993] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4971/4985] Built PNP.KrajicekRLogAndWPHPCore (5.8s)
-✔ [4972/4985] Built PNP.KrajicekRLogWPHPUpperBounds (7.0s)
-✔ [4973/4985] Built PNP.RazborovCircuitLowerBoundFormulaCore (17s)
-✔ [4974/4985] Built PNP.KrajicekWPHPBoundedArithAndSeparations (5.3s)
-✔ [4975/4985] Built PNP.RazborovPRGToUnprovabilityEngine (4.6s)
-✔ [4976/4985] Built PNP.WeakPigeonholeRLogAtlas (4.5s)
-✔ [4977/4985] Built PNP.RazborovSplitBAAndNaturalProofsBridge (3.8s)
-✔ [4978/4985] Built PNP.BeameCookHooverTC0Division (27s)
-✔ [4979/4985] Built PNP.CircuitLowerBoundUnprovabilityAtlas (3.6s)
-✔ [4980/4985] Built PNP.HesseAllenderBarringtonUniformIMUL (17s)
-✔ [4981/4985] Built PNP.UniformTC0ArithmeticLowerBounds (15s)
-✔ [4982/4985] Built PNP.VTC0IteratedMultAndDivisionAtlas (103s)
-✔ [4983/4985] Built PNP (5.0s)
-ℹ [4984/4985] Built PNP.AxiomAudit (280s)
-info: PNP/AxiomAudit.lean:1484:0: AXIOM_AUDIT_OK declarations=589045 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4985 jobs).
+✔ [4983/4993] Built PNP.BSIWGraphPebblingHardDAGCore (4.0s)
+✔ [4984/4993] Built PNP.BSIWNearOptimalDAGToTreeSim (7.4s)
+✔ [4985/4993] Built PNP.BSIWExpTreeVsLinearDAGSeparation (6.3s)
+✔ [4986/4993] Built PNP.CookMoriokaTreeRecVNC1Core (21s)
+✔ [4987/4993] Built PNP.TreeVsDAGNearOptimalResolutionAtlas (4.8s)
+✔ [4988/4993] Built PNP.CookMoriokaVNC1FregeTranslation (21s)
+✔ [4989/4993] Built PNP.CookMoriokaVNC1HierarchyAndWitness (5.4s)
+✔ [4990/4993] Built PNP.VNC1AndQuantifiedPropAtlas (3.6s)
+✔ [4991/4993] Built PNP (5.3s)
+ℹ [4992/4993] Built PNP.AxiomAudit (286s)
+info: PNP/AxiomAudit.lean:1492:0: AXIOM_AUDIT_OK declarations=590930 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4993 jobs).
