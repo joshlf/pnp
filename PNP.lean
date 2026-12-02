@@ -156,6 +156,9 @@ import PNP.BFNWLowDegreeExtensionCore
 import PNP.BFNWPublishableProofsCollapse
 import PNP.BFNWSubexpDerandomizationCore
 import PNP.BFVPNC1Completeness
+import PNP.BGHMPChvatalGomoryProtectionCore
+import PNP.BGHMPIntegralityGapsAndLSRank
+import PNP.BGHMPTseitinAndKCnfRankLB
 import PNP.BGIPBinomialExpansionDegreeLB
 import PNP.BGIPBinomialIdealAndModPTseitinCore
 import PNP.BGIPDistinctPrimesLinearGapAndSizeLB
@@ -501,6 +504,7 @@ import PNP.CriticalBlockSensitivityCore
 import PNP.CuttingPlanesAutomatabilityHardness
 import PNP.CuttingPlanesFirstOrderDOMAtlas
 import PNP.CuttingPlanesFixedDivisorCore
+import PNP.CuttingPlanesRankGapsBGHMPAtlas
 import PNP.CuttingPlanesRealInterpolationAtlas
 import PNP.CuttingPlanesRealInterpolationCore
 import PNP.CuttingPlanesRobustnessAndThresholdAtlas
