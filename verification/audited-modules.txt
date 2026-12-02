@@ -562,7 +562,9 @@ PNP.ExpanderCNFProofComplexityAtlas
 PNP.ExpanderCosetROperatorCore
 PNP.ExpanderNWGeneratorTauCore
 PNP.ExpanderOddMatchingResLB
+PNP.ExpanderRestrictionAndTseitinCore
 PNP.ExpanderSoSLowerBounds
+PNP.ExpanderSwitchingFregeAtlas
 PNP.ExplicitDisperserLinearBounds
 PNP.ExponentialDomination
 PNP.ExtendedAndSubstitutionFregeBasis
@@ -1016,6 +1018,8 @@ PNP.PCXORSubstitutionCore
 PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
 PNP.PRGProofComplexityABSRWAtlas
+PNP.PRSTExpanderSwitchingLemmaCore
+PNP.PRSTPolylogFregeTseitinLB
 PNP.PRSimulatesInER
 PNP.PRWithoutNewVarsEquiv
 PNP.PTCOmegaNOverLogNPebblingLB

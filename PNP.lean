@@ -561,7 +561,9 @@ import PNP.ExpanderCNFProofComplexityAtlas
 import PNP.ExpanderCosetROperatorCore
 import PNP.ExpanderNWGeneratorTauCore
 import PNP.ExpanderOddMatchingResLB
+import PNP.ExpanderRestrictionAndTseitinCore
 import PNP.ExpanderSoSLowerBounds
+import PNP.ExpanderSwitchingFregeAtlas
 import PNP.ExplicitDisperserLinearBounds
 import PNP.ExponentialDomination
 import PNP.ExtendedAndSubstitutionFregeBasis
@@ -1015,6 +1017,8 @@ import PNP.PCXORSubstitutionCore
 import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
 import PNP.PRGProofComplexityABSRWAtlas
+import PNP.PRSTExpanderSwitchingLemmaCore
+import PNP.PRSTPolylogFregeTseitinLB
 import PNP.PRSimulatesInER
 import PNP.PRWithoutNewVarsEquiv
 import PNP.PTCOmegaNOverLogNPebblingLB
