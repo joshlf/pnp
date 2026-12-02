@@ -1,16 +1,16 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, pinned commit [`a06b4009ea2fc30a3046c3bb207452c24f03a655`](https://github.com/joshlf/pnp/commit/a06b4009ea2fc30a3046c3bb207452c24f03a655)), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, pinned commit [`b23f0a149aad47509c3e37726ed81ad3365c26cf`](https://github.com/joshlf/pnp/commit/b23f0a149aad47509c3e37726ed81ad3365c26cf)), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
 
 *Authored by an AI agent acting on Josh Liebow-Feeser's behalf under human architectural direction and automated Lean 4 kernel verification.*
 
-## 1. Audited Module Inventory (52 Modules, 73,756 LoC)
+## 1. Audited Module Inventory (84 Modules, 114,614 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `MonotoneKWAndRazborovBarrier.lean` | 3,487 | 555 | 456 | 207 | 380 | 175 | 555 | 0 |
+| `MonotoneKWAndRazborovBarrier.lean` | 3,487 | 555 | 456 | 207 | 381 | 174 | 555 | 0 |
 | `SpiraFormulaBalancing.lean` | 1,960 | 727 | 462 | 245 | 682 | 45 | 727 | 0 |
-| *Subtotal (KW, Barriers, & Spira)* | *5,447* | *1,282* | *918* | *452* | *1,062* | *220* | *1,282* | *0* |
+| *Subtotal (KW, Barriers, & Spira)* | *5,447* | *1,282* | *918* | *452* | *1,063* | *219* | *1,282* | *0* |
 | `MonotoneNCHierarchyCore.lean` | 2,788 | 635 | 288 | 165 | 450 | 185 | 635 | 0 |
 | `PyramidPebblingAndDARTCore.lean` | 890 | 161 | 116 | 41 | 107 | 54 | 161 | 0 |
 | `RazMcKenzieLiftingTheorem.lean` | 210 | 28 | 28 | 0 | 18 | 10 | 28 | 0 |
@@ -24,18 +24,18 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `PredictabilityAndDeficiencyCore.lean` | 1,410 | 149 | 129 | 3 | 65 | 84 | 149 | 0 |
 | `SemiMonotoneKRWComposition.lean` | 3,331 | 554 | 444 | 199 | 360 | 194 | 546 | 8 |
 | `DinurMeirTopDownFormulaDepth.lean` | 2,044 | 262 | 188 | 35 | 104 | 158 | 248 | 14 |
-| `KRWFormulaDepthHorizonAtlas.lean` | 561 | 76 | 76 | 0 | 4 | 72 | 76 | 0 |
-| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,346* | *1,041* | *837* | *237* | *533* | *508* | *1,019* | *22* |
+| `KRWFormulaDepthHorizonAtlas.lean` | 561 | 76 | 76 | 5 | 13 | 63 | 76 | 0 |
+| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,346* | *1,041* | *837* | *242* | *542* | *499* | *1,019* | *22* |
 | `RectangleDAGCore.lean` | 3,110 | 747 | 471 | 358 | 627 | 120 | 746 | 1 |
 | `GGKSResolutionLifting.lean` | 2,256 | 465 | 213 | 129 | 392 | 73 | 465 | 0 |
 | `MonotoneCircuitFromResolutionLB.lean` | 1,056 | 133 | 104 | 16 | 102 | 31 | 133 | 0 |
 | `CommunicationLiftingGrandAtlas.lean` | 363 | 66 | 66 | 0 | 19 | 47 | 66 | 0 |
 | *Subtotal (DAG-Like GGKS Lifting & Atlas)* | *6,785* | *1,411* | *854* | *503* | *1,140* | *271* | *1,410* | *1* |
-| `AlogtimeAndBFVPCore.lean` | 1,945 | 1,048 | 968 | 763 | 1,026 | 22 | 1,048 | 0 |
+| `AlogtimeAndBFVPCore.lean` | 1,945 | 1,048 | 968 | 767 | 1,026 | 22 | 1,048 | 0 |
 | `BussFormulaPebblingCore.lean` | 2,370 | 490 | 439 | 177 | 454 | 36 | 490 | 0 |
 | `BFVPNC1Completeness.lean` | 1,917 | 641 | 554 | 375 | 591 | 50 | 641 | 0 |
 | `FormulaEvalAndNC1Atlas.lean` | 281 | 4 | 4 | 0 | 0 | 4 | 4 | 0 |
-| *Subtotal (Buss `BFVP ∈ ALOGTIME = NC^1` & `CVP` Collapse)* | *6,513* | *2,183* | *1,965* | *1,315* | *2,071* | *112* | *2,183* | *0* |
+| *Subtotal (Buss `BFVP ∈ ALOGTIME = NC^1` & `CVP` Collapse)* | *6,513* | *2,183* | *1,965* | *1,319* | *2,071* | *112* | *2,183* | *0* |
 | `STConnMonotoneKWGameCore.lean` | 2,086 | 405 | 292 | 68 | 378 | 27 | 405 | 0 |
 | `KWPathCutRoundElimination.lean` | 1,085 | 132 | 79 | 5 | 70 | 62 | 132 | 0 |
 | `STConnMonotoneDepthLowerBound.lean` | 614 | 86 | 58 | 0 | 69 | 17 | 86 | 0 |
@@ -58,7 +58,7 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `GPWQueryToCommLiftingTheorem.lean` | 861 | 158 | 26 | 14 | 64 | 94 | 158 | 0 |
 | `DeterministicLiftingAndPartitionAtlas.lean` | 1,797 | 275 | 107 | 66 | 209 | 66 | 275 | 0 |
 | *Subtotal (Göös--Pitassi--Watson Deterministic Lifting & Partitions)* | *4,896* | *994* | *437* | *385* | *755* | *239* | *994* | *0* |
-| *Baseline Subtotal (40 Modules)* | *62,295* | *12,582* | *8,963* | *4,611* | *10,196* | *2,386* | *12,559* | *23* |
+| *Baseline Subtotal (40 Modules)* | *62,295* | *12,582* | *8,963* | *4,620* | *10,206* | *2,376* | *12,559* | *23* |
 | `RossmanThresholdGraphPatternCore.lean` | 2,624 | 293 | 272 | 36 | 104 | 189 | 286 | 7 |
 | `RossmanQuasiSunflowersAndBoundedApprox.lean` | 2,045 | 142 | 121 | 23 | 35 | 107 | 133 | 9 |
 | `RossmanAverageCaseKCliqueMonotoneLB.lean` | 1,666 | 227 | 215 | 89 | 193 | 34 | 225 | 2 |
@@ -74,14 +74,55 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `PitassiRobereStronglyExpMonoLB.lean` | 803 | 105 | 103 | 1 | 24 | 81 | 103 | 2 |
 | `StronglyExpMonotoneSpanAtlas.lean` | 301 | 36 | 36 | 0 | 1 | 35 | 36 | 0 |
 | *Subtotal (Pitassi--Robere 2017 & RPRC 2016 Monotone Span Programs)* | *2,738* | *394* | *372* | *39* | *132* | *262* | *387* | *7* |
-| *New Additions Subtotal (12 Modules)* | *11,461* | *1,395* | *1,313* | *233* | *618* | *777* | *1,359* | *36* |
-| **Total (All 52 Modules)** | **73,756** | **13,977** | **10,276** | **4,844** | **10,814** | **3,163** | **13,918** | **59** |
+| *Prior v8 Subtotal (52 Modules)* | *73,756* | *13,977* | *10,276* | *4,853* | *10,824* | *3,153* | *13,918* | *59* |
+| `FractionalRectangleCoverCore.lean` | 1,219 | 166 | 139 | 46 | 89 | 77 | 158 | 8 |
+| `KKNDirectSumAndIntegralityGapCore.lean` | 1,107 | 85 | 52 | 5 | 34 | 51 | 84 | 1 |
+| `KKNFormulaSizeDualityAndBounds.lean` | 1,612 | 110 | 86 | 6 | 61 | 49 | 109 | 1 |
+| `FractionalCoversKKNAtlas.lean` | 258 | 21 | 21 | 0 | 0 | 21 | 21 | 0 |
+| *Subtotal (KKN95 Fractional Covers & Formula Size)* | *4,196* | *382* | *298* | *57* | *184* | *198* | *372* | *10* |
+| `ConicalJuntaAndNonnegRankCore.lean` | 2,605 | 333 | 232 | 126 | 231 | 102 | 331 | 2 |
+| `GLMWZRectangleToJuntaCore.lean` | 2,459 | 238 | 113 | 18 | 184 | 54 | 237 | 1 |
+| `GLMWZExtensionComplexityAndLogRankSep.lean` | 1,808 | 238 | 121 | 42 | 139 | 99 | 237 | 1 |
+| `NonnegativeJuntasGLMWZAtlas.lean` | 442 | 64 | 61 | 0 | 0 | 64 | 64 | 0 |
+| *Subtotal (GLMWZ16 Conical Juntas & Nonnegative Rank)* | *7,314* | *873* | *527* | *186* | *554* | *319* | *869* | *4* |
+| `RossmanDistConnCircuitCore.lean` | 790 | 159 | 85 | 40 | 146 | 13 | 159 | 0 |
+| `RossmanPathsetFormulaMeasureCore.lean` | 409 | 61 | 57 | 19 | 38 | 23 | 60 | 1 |
+| `RossmanDistConnFormulaLowerBound.lean` | 688 | 165 | 155 | 95 | 145 | 20 | 165 | 0 |
+| `DistanceConnectivityFormulasAtlas.lean` | 250 | 44 | 44 | 0 | 15 | 29 | 44 | 0 |
+| *Subtotal (Rossman18 Distance-Connectivity Formulas vs. Circuits)* | *2,137* | *429* | *341* | *154* | *344* | *85* | *428* | *1* |
+| `KornerHypergraphEntropyCore.lean` | 2,035 | 239 | 230 | 2 | 34 | 205 | 229 | 10 |
+| `NewmanWigdersonFormulaCoverCore.lean` | 1,527 | 359 | 293 | 68 | 135 | 224 | 358 | 1 |
+| `NewmanWigdersonFormulaSizeLB.lean` | 1,205 | 204 | 168 | 11 | 100 | 104 | 202 | 2 |
+| `HypergraphEntropyFormulaAtlas.lean` | 639 | 89 | 76 | 4 | 6 | 83 | 89 | 0 |
+| *Subtotal (NW95 Körner Hypergraph Entropy Formula LBs)* | *5,406* | *891* | *767* | *85* | *275* | *616* | *878* | *13* |
+| `XORCommFourierSparsityCore.lean` | 1,267 | 269 | 220 | 93 | 146 | 123 | 267 | 2 |
+| `HHLAffineSubspaceFourierCore.lean` | 2,431 | 183 | 141 | 4 | 19 | 164 | 170 | 13 |
+| `HHLXORProtocolToPDTReduction.lean` | 3,206 | 337 | 106 | 67 | 129 | 208 | 326 | 11 |
+| `XORProtocolsHHLAtlas.lean` | 482 | 70 | 69 | 0 | 1 | 69 | 70 | 0 |
+| *Subtotal (HHL18 XOR Protocols & Fourier Sparsity)* | *7,386* | *859* | *536* | *164* | *295* | *564* | *833* | *26* |
+| `LovettDiscrepancyAndRankCore.lean` | 2,136 | 323 | 122 | 34 | 135 | 188 | 320 | 3 |
+| `LovettLargeMonochromaticRectCore.lean` | 1,572 | 113 | 76 | 2 | 42 | 71 | 113 | 0 |
+| `LovettRootRankProtocolTheorem.lean` | 934 | 175 | 123 | 44 | 122 | 53 | 175 | 0 |
+| `RootOfRankCommunicationAtlas.lean` | 447 | 35 | 35 | 0 | 0 | 35 | 35 | 0 |
+| *Subtotal (Lovett16 Communication Bounded by Root of Rank)* | *5,089* | *646* | *356* | *80* | *299* | *347* | *643* | *3* |
+| `LowDiscrepancyGadgetCore.lean` | 890 | 133 | 124 | 22 | 33 | 100 | 133 | 0 |
+| `CFKMPTwoSidedDensityRestoreCore.lean` | 420 | 30 | 30 | 0 | 7 | 23 | 28 | 2 |
+| `CFKMPLowDiscrepancyLiftingTheorem.lean` | 798 | 75 | 75 | 0 | 23 | 52 | 75 | 0 |
+| `LowDiscrepancyLiftingCFKMPAtlas.lean` | 202 | 28 | 28 | 0 | 6 | 22 | 28 | 0 |
+| *Subtotal (CFKMP21 Low-Discrepancy `IP_b` Lifting)* | *2,310* | *266* | *257* | *22* | *69* | *197* | *264* | *2* |
+| `SherstovApproxDegreeDualCore.lean` | 2,250 | 197 | 178 | 7 | 54 | 143 | 192 | 5 |
+| `SherstovPatternMatrixSpectrumCore.lean` | 1,128 | 88 | 81 | 8 | 36 | 52 | 83 | 5 |
+| `SherstovDiscrepancyAndCommLB.lean` | 3,322 | 213 | 128 | 34 | 91 | 122 | 212 | 1 |
+| `PatternMatrixMethodSherstovAtlas.lean` | 320 | 56 | 56 | 0 | 2 | 54 | 56 | 0 |
+| *Subtotal (Sherstov11 Pattern Matrix Method)* | *7,020* | *554* | *443* | *49* | *183* | *371* | *543* | *11* |
+| *New v9 Additions Subtotal (32 Modules)* | *40,858* | *4,900* | *3,525* | *797* | *2,203* | *2,697* | *4,830* | *70* |
+| **Total (All 84 Modules)** | **114,614** | **18,877** | **13,801** | **5,650** | **13,027** | **5,850** | **18,748** | **129** |
 
-*Note:* All 52 modules compile cleanly with zero `sorry`s and zero custom axioms (`197,410,440` B total compiled `.olean`: `173,026,544` B across the 40 baseline modules plus `24,383,896` B across the 12 new modules [`15,512,176` B for Rossman '14, `3,534,728` B for Rossman '08, and `5,336,992` B for Pitassi--Robere '17 / RPRC '16]). Across all 52 modules, `24/52` set `maxHeartbeats` (`21/40` baseline modules plus `3/12` new modules in Rossman '14 at `1600000`, `0/4` in Rossman '08, and `0/4` in Pitassi--Robere '17), and `13/52` carry direct `import Mathlib` declarations (`8/40` baseline modules plus `5/12` new modules: `3/4` in Rossman '14, `1/4` in Rossman '08, and `1/4` in Pitassi--Robere '17). Across the 6 Allender--Koucký modules (`0/6` `maxHeartbeats`), prebuilt `.olean` inspection counts `1,832` module-owned declarations (`1,760` under `--sync-elab`).
+*Note:* All 84 modules compile cleanly with zero `sorry`s and zero custom axioms (`284,584,168` B [`271.40` MiB] total compiled `.olean`: `197,410,440` B [`188.27` MiB] across the 52 prior modules plus `87,173,728` B [`83.14` MiB] across the 32 new modules [`7,122,344` B for KKN95, `17,793,496` B for GLMWZ16, `6,296,304` B for Rossman18, `9,686,296` B for NW95, `13,571,840` B for HHL18, `14,279,608` B for Lovett16, `4,849,512` B for CFKMP21, and `13,574,328` B for Sherstov11]). Across all 84 modules, `51/84` set `maxHeartbeats` (`24/52` baseline modules plus `27/32` new modules: `0/4` in NW95, `3/4` in Sherstov11 [`0` on its atlas], and `4/4` across each of KKN95, GLMWZ16, Rossman18, HHL18, Lovett16, and CFKMP21), and `34/84` carry direct `import Mathlib` declarations (`13/52` baseline modules plus `21/32` new modules; `50/84` [`59.5%`] contain zero direct `import Mathlib` lines). Across the 6 Allender--Koucký modules (`0/6` `maxHeartbeats`), prebuilt `.olean` inspection counts `1,832` module-owned declarations (`1,760` under `--sync-elab`).
 
-## 2. Exact Inventory of `noncomputable` Declarations (`59` Total)
+## 2. Exact Inventory of `noncomputable` Declarations (`129` Total)
 
-All `13,918 / 13,977` (`99.58%`) declarations are computable, and `41 / 52` modules are `100.0%` computable (including all `4` modules in `AlogtimeAndBFVPCore`--`FormulaEvalAndNC1Atlas`, all `4` in `STConnMonotoneKWGameCore`--`MonotoneDepthConnectivityAtlas`, all `6` `AllenderKoucky*`/`TC0*` modules, all `4` IPS97 modules, all `4` GPW modules, and the 4 atlas/bound modules `MonotoneKCliqueRandomGraphAtlas`, `RossmanAC0KCliqueLowerBound`, `AC0KCliqueLowerBoundAtlas`, and `StronglyExpMonotoneSpanAtlas`). The `59` (`0.42%`) `noncomputable` declarations occur in the following `11` modules (`23` baseline + `36` new):
+All `18,748 / 18,877` (`99.32%`) declarations are computable, and `55 / 84` modules are `100.0%` computable (all `41 / 52` baseline computable modules plus `14 / 32` new modules: all `8` new atlas modules, `RossmanDistConnCircuitCore`, `RossmanDistConnFormulaLowerBound`, `LovettLargeMonochromaticRectCore`, `LovettRootRankProtocolTheorem`, `LowDiscrepancyGadgetCore`, and `CFKMPLowDiscrepancyLiftingTheorem`). The `129` (`0.68%`) `noncomputable` declarations occur in the following `29` modules (`59` baseline across `11` modules + `70` new across `18` modules):
 
 - **`SemiMonotoneKRWComposition.lean` (8 exported):** `minMonoDepth` (L244), `minMonoLeafSize` (L250), `restrictPartial` (L848), `packSupportVec` (L1869), `leafVecA` (L1891), `leafGadgetProto` (L1917), `simProtoRec` (L1932), `leafBudget` (L1964).
 - **`DinurMeirTopDownFormulaDepth.lean` (11 exported, 3 private):** `rectEdgeSum` (L258), `weightedKhrapchenkoPotential` (L264), `weightedKhrapchenkoTopDown` (L353), `hammingOnePairs` (L506), `khrapchenkoPotential` (L556), `khrapchenkoTopDownPotential` (L604), `liftCompSet` (L709), `liftVertexMass` (L753), `liftEdgeWeight` (L759), `liftCompEdges` (L796), `maskParitySet` (L1792), plus private helpers `compFiber` (L931), `liftedEdgeSlice` (L1030), `maskedBlockFiber` (L1798).
@@ -94,6 +135,24 @@ All `13,918 / 13,977` (`99.58%`) declarations are computable, and `41 / 52` modu
 - **`MonotoneSpanProgramAndKWCore.lean` (1 exported):** `NormSpanProgram.toMSP` (L454).
 - **`PitassiRobereNSLiftingCore.lean` (4 exported):** `aliceInput` (L133), `bobInput` (L137), `liftedFn` (L155), `restrictionRank` (L237).
 - **`PitassiRobereStronglyExpMonoLB.lean` (2 exported):** `TypedSpanProgram.toMSP` (L101), `nsSpanProgram` (L195).
+- **`FractionalRectangleCoverCore.lean` (8 exported):** `coverNumLP` (L77), `fracCoverLP` (L124), `fracDualLP` (L128), `instFintypeRect` (L600), `coverNum` (L659), `fracCover` (L664), `fracDual` (L669), `leafSize` (L828).
+- **`KKNDirectSumAndIntegralityGapCore.lean` (1 exported):** `nondetCommBits` (L878).
+- **`KKNFormulaSizeDualityAndBounds.lean` (1 exported):** `parityDual` (L329).
+- **`ConicalJuntaAndNonnegRankCore.lean` (2 exported):** `assignmentFinEquiv` (L277), `nonnegRank` (L2045).
+- **`GLMWZRectangleToJuntaCore.lean` (1 private):** `maxListF` (L1624).
+- **`GLMWZExtensionComplexityAndLogRankSep.lean` (1 exported):** `andLiftedPolytope` (L505).
+- **`RossmanPathsetFormulaMeasureCore.lean` (1 exported):** `pathCutComplexity` (L162).
+- **`KornerHypergraphEntropyCore.lean` (10 exported):** `FinDist.uniform` (L87), `FinDist.finsetUniform` (L107), `shannonEntropy` (L123), `klDiv` (L167), `binaryEntropy` (L320), `indVec` (L469), `hypergraphEntropy` (L723), `AdmissibleChannel.outMarginal` (L852), `channelMutualInfo` (L857), `mutualInfoHypergraphEntropy` (L864).
+- **`NewmanWigdersonFormulaCoverCore.lean` (1 exported):** `restrictDeMorganNeg` (L1378).
+- **`NewmanWigdersonFormulaSizeLB.lean` (2 exported):** `khrapchenkoRatio` (L954), `khrapchenkoMeasure` (L960).
+- **`XORCommFourierSparsityCore.lean` (2 exported):** `fourierSupport` (L635), `fourierSparsity` (L640).
+- **`HHLAffineSubspaceFourierCore.lean` (11 exported, 2 private):** `subspaceDim` (L115), `subspaceCodim` (L119), `subspaceLinearEquiv` (L230), `subspaceEmbed` (L309), `adjointProj` (L359), `cosetComplement` (L504), `cosetLinearEquiv` (L512), `cosetRep` (L519), `subspaceSplitEquiv` (L525), `restrictFn` (L580), `fourierL1` (L705), plus private helpers `adjointProjLinear` (L444) and `xorSumFinset` (L1825).
+- **`HHLXORProtocolToPDTReduction.lean` (1 exported, 10 private):** `subspaceIndFn` (L2669), plus private helpers `splitZModEquiv` (L146), `cosetCoordLinear` (L198), `cosetQueryVec` (L203), `subspaceCoordLinear` (L223), `liftSubspaceVec` (L228), `liftSubspacePDT` (L251), `cosetOuterPDT` (L272), `composeSubspace` (L1142), `sqrtLogPhi` (L1493), `fracStepPhi` (L1762).
+- **`LovettDiscrepancyAndRankCore.lean` (3 exported):** `matRank` (L79), `signedRank` (L83), `subMatRank` (L87).
+- **`CFKMPTwoSidedDensityRestoreCore.lean` (2 exported):** `goodSum` (L288), `goodPart` (L293).
+- **`SherstovApproxDegreeDualCore.lean` (5 exported):** `fourierCoeff` (L210), `polySubmodule` (L299), `amp3Poly` (L844), `parityDual` (L1343), `descPoly` (L1460).
+- **`SherstovPatternMatrixSpectrumCore.lean` (5 exported):** `pmEigVal` (L330), `gramProj` (L462), `sherstovSpectralMax` (L784), `sherstovNormBound` (L789), `pmDualMatrix` (L982).
+- **`SherstovDiscrepancyAndCommLB.lean` (1 private):** `forsterRatio` (L1782).
 
 ## 3. Claim-to-Theorem Correspondence
 
@@ -165,3 +224,22 @@ All `13,918 / 13,977` (`99.58%`) declarations are computable, and `41 / 52` modu
 | Index-gadget rank lifting, gap-to-MSP/formula/depth lifting, & NS degree barrier | `PitassiRobereNSLiftingCore.lean` | `kw_answer_solves_lifted_search`, `rank_pattern_le_size_mul_of_separates`, `rank_pattern_index_ge`, `gap_lifting_of_separates`, `gap_degree_le_of_nsRefutation` | L197, L325, L549, L694, L960 | `[propext, Classical.choice, Quot.sound]` |
 | `NSCert → MSP`, `𝔽₂` Tseitin upper bound, non-explicit counting LB, & conditional gap bounds (`AlgebraicGapWitness` / `NSGapStep` explicit) | `PitassiRobereStronglyExpMonoLB.lean` | `ns_upper_bound`, `tseitin_f2_upper_bound`, `tseitin_f2_gap_degree_le`, `gap_lifting_ind3`, `strongly_exponential_of_gap`, `strongly_exponential_formula_of_gap`, `tseitin_characteristic_contrast`, `msp_lb_of_ns_degree`, `exists_monotone_msp_size_gt_of_le` | L296, L426, L438, L455, L492, L502, L538, L567, L787 | `[propext, Classical.choice, Quot.sound]` |
 | KW depth lifting, `𝔽₂` circuit simulation, expander Tseitin UB, & Pitassi--Robere Atlas | `StronglyExpMonotoneSpanAtlas.lean` | `rank_le_two_pow_kw_depth_mul`, `gap_lifting_kw_depth`, `f2_msp_general_circuit`, `explicit_expander_lifted_tseitin`, `pitassi_robere_atlas` | L93, L106, L128, L209, L282 | `[propext, Classical.choice, Quot.sound]` |
+| Fractional rectangle covers, LP strong duality, & KW formula-size sandwich | `FractionalRectangleCoverCore.lean` | `Rect`, `CommRel`, `lp_strong_duality`, `kkn_lp_duality_fracCover`, `fracCover_le_coverNum_le_leafSize`, `kwCommRel_fracCover_le_minDeMorganLeafSize`, `monoKWCommRel_fracCover_le_minMonoLeafSize` | L586, L610, L416, L681, L955, L1068, L1113 | `[]` (`CommRel`), `[propext, Quot.sound]` (`Rect`), Choice (theorems) |
+| KKN direct-sum multiplicativity, Lovász integrality gap, & Theorem 3.1 amortized limit | `KKNDirectSumAndIntegralityGapCore.lean` | `kkn_fracCover_directSum_mul`, `kkn_fracCover_pow`, `lovasz_setCover_integrality_gap`, `kkn_coverNum_le_log_mul_fracCover`, `kkn_amortized_nondet_eq_log_fracCover` | L537, L618, L752, L842, L1064 | `[propext, Classical.choice, Quot.sound]` |
+| `2n` cover barrier, Khrapchenko parity separation, exact `EQ_n`/`DISJ_n`/`NEQ_n` gap, & KKN Atlas | `KKNFormulaSizeDualityAndBounds.lean`, `FractionalCoversKKNAtlas.lean` | `kkn_nonmonotone_fracCover_le_2n`, `kkn_parity_fracCover_eq`, `kkn_khrapchenko_partition_lb`, `kkn_parity_quadratic_separation`, `kkn_eq_fracCover_exact`, `kkn_disj_fracCover_exact`, `kkn_neq_tight_integrality_gap`, `fractional_covers_kkn95_grand_atlas` | L115, L337, L533, L779, L875, L1008, L1567; L225 | `[propext, Classical.choice, Quot.sound]` |
+| Conical juntas, Farkas cone dichotomy, & rank / nonnegative-rank hierarchy | `ConicalJuntaAndNonnegRankCore.lean` | `ConicalJunta`, `farkas_cone_dichotomy`, `hasConicalDeg_iff_no_dual_witness`, `dual_witness_blocks_approx_conicalDeg`, `hasConicalDeg_rat_iff_real`, `matrix_rank_le_nonnegRank`, `log2_nonnegRank_le_ccCost`, `conicalJunta_lift_nonnegRank` | L537, L1697, L1851, L1898, L1977, L2165, L2359, L2544 | `[]` (`ConicalJunta`), `[propext, Classical.choice, Quot.sound]` (theorems) |
+| Two-sided moment bounds, rectangle-to-junta lemma, & `m = M^5` nonnegative-rank lifting | `GLMWZRectangleToJuntaCore.lean` | `two_sided_moment_fiber_bound`, `carveRectLoop_spec`, `glmwz_rectangle_to_conical_junta`, `glmwz_nonneg_rank_lifting`, `glmwz_nonneg_rank_lb_of_dual`, `glmwz_nonneg_rank_upper_of_conicalDeg` | L635, L908, L1459, L1879, L2429, L2453 | `[propext, Classical.choice, Quot.sound]` |
+| Yannakakis LP extension complexity, iterated Kushilevitz `log₃ 6` / `5/4` gaps, Kaibel--Weltge, & GLMWZ Atlas | `GLMWZExtensionComplexityAndLogRankSep.lean`, `NonnegativeJuntasGLMWZAtlas.lean` | `yannakakis_nonnegRank_le_extComplexity`, `glmwz_extension_complexity_lb`, `iterK6_dt_lb`, `glmwz_superlinear_log_rank_gap`, `glmwz_log_rank_vs_cc_8_5`, `glmwz_log_nonnegRank_vs_cc_gap`, `nonnegRank_exp_vs_rank`, `corrPolytope_extComplexity_lb`, `nonnegative_juntas_glmwz16_grand_atlas` | L203, L528, L769, L1153, L1301, L1316, L1649, L1801; L384 | `[propext, Classical.choice, Quot.sound]` |
+| Distance-`k` connectivity Savitch formulas, `O(n³ log k)` circuits, & path--cut measure | `RossmanDistConnCircuitCore.lean`, `RossmanPathsetFormulaMeasureCore.lean` | `distConnFn`, `distConn_formula_ub`, `distConn_circuit_ub`, `pathCutComplexity` (NC), `pathCutComplexity_union`, `pathCutComplexity_cover_le` | L93, L400, L767; L162, L202, L386 | `[propext, Quot.sound]` (`distConnFn`), Choice (theorems/`pathCutComplexity`) |
+| Unconditional `n^{Ω(log k)}` monotone formula LB, depth-2 DNF LB, conditional `AC^0` interface, & Rossman18 Atlas | `RossmanDistConnFormulaLowerBound.lean`, `DistanceConnectivityFormulasAtlas.lean` | `distConn_monotone_depth_lb_asymp`, `distConn_monotone_leafSize_lb_asymp`, `dnf_term_count_lb`, `RossmanBoundedDepthDistConnLB`, `rossmanBoundedDepth_negationFree`, `distConn_formula_circuit_gap`, `distConn_log_regime`, `rossman_interface_superpoly`, `distance_connectivity_formulas_grand_atlas` | L298, L315, L545, L605, L636; L137, L179, L204, L242 | `[propext, Quot.sound]` (`RossmanBoundedDepthDistConnLB`), Choice (theorems) |
+| Körner hypergraph entropy, packing-polytope vs. mutual-information equivalence, & union subadditivity | `KornerHypergraphEntropyCore.lean` | `Hypergraph`, `hypergraphEntropy_eq_mutualInfoHypergraphEntropy`, `hypergraphEntropy_union_le`, `hypergraphEntropy_completeKHypergraph_uniform`, `hypergraphEntropy_bipartite_eq_binaryEntropy`, `hypergraphEntropy_isKPartiteOn_le` | L411, L901, L779, L1306, L1468, L1926 | `[propext, Classical.choice, Quot.sound]` |
+| Hansel / Fredman--Komlós covering bounds, tight `Θ(n log n)` monotone `Th^n_2`, Khrapchenko, Razborov `4n` barrier, & NW95 Atlas | `NewmanWigdersonFormulaCoverCore.lean`, `NewmanWigdersonFormulaSizeLB.lean`, `HypergraphEntropyFormulaAtlas.lean` | `hansel_lemma`, `fredman_komlos_kPartite_bound`, `deMorgan_boundedNeg_th2_lb`, `minMonoLeafSize_th2_tight`, `minMonoLeafSize_th2_pow_two_eq`, `minDeMorganLeafSize_thFn_khrapchenko`, `razborov_submodular_barrier_4n`, `complexity_measures_break_4n_barrier`, `hypergraph_entropy_newman_wigderson_grand_atlas` | L272, L343, L1444; L447, L458, L526, L862, L1158; L551 | `[propext, Classical.choice, Quot.sound]` |
+| XOR spectral rank `rank = \|supp(f̂)\|`, `PDT` simulation, affine restriction, Sparsity Halving, Chang, & Bogolyubov `2A + 2A` | `XORCommFourierSparsityCore.lean`, `HHLAffineSubspaceFourierCore.lean` | `ParityDT`, `xorMatrix_rank_eq_fourierSparsity`, `hasCCCost_xorLift_le_two_mul_pdt`, `log2_fourierSparsity_le_ccCost`, `fourierCoeff_restrictFn`, `sparsity_halving_of_const_coset`, `f2Deg_le_ccCost`, `changs_lemma`, `bogolyubov_subspace_2A2A`, `bogolyubov_subspace_chang` | L804, L735, L940, L1100; L605, L801, L1267, L2089, L2345, L2397 | `[]` (`ParityDT`), `[propext, Classical.choice, Quot.sound]` (theorems) |
+| Unconditional `O(√rank · log rank)` `PDT`/`D^{cc}`, concrete witnesses, explicit `O(c⁶)` hypotheses, & HHL18 Atlas | `HHLXORProtocolToPDTReduction.lean`, `XORProtocolsHHLAtlas.lean` | `hasPDTDepth_uncond_sqrt_sparsity_nat`, `ccCost_xorLift_le_uncond_sqrt_rank`, `SandersBogolyubovSpec`, `HHLMonoSubspaceSpec`, `HHLQuasiPolyStepSpec`, `hhl_pdt_le_pow6_of_monoSubspace`, `parityFn_spec`, `innerProductFn_spec`, `xor_protocols_hhl_grand_atlas`, `xor_protocols_hhl_conditional_o6_package` | L1648, L1675, L1923, L1936, L1947, L1959, L2389, L2541; L422, L463 | `[propext, Classical.choice, Quot.sound]` |
+| Mehlhorn--Schmidt, Nisan--Wigderson rank-halving, orthonormal `L²` factorization, & Gaussian bias reduction | `LovettDiscrepancyAndRankCore.lean`, `LovettLargeMonochromaticRectCore.lean` | `mehlhorn_schmidt_log2_rank_le_ccCost`, `nisan_wigderson_protocol_of_rect_density`, `rowspace_orthonormal_factorization`, `zero_error_cleanup_of_sparse`, `stdGaussian_inter_halfSpace_ortho_ge`, `lovett_bias_reduction_step`, `lovett_large_monochromatic_rectangle` | L470, L1323, L1886, L1977; L273, L653, L1553 | `[propext, Classical.choice, Quot.sound]` |
+| Lovett `O(√r · log r)` protocols, `2^{O(√r)}` partitions, `EQ`/`DISJ`/`GT`/`IP` ranks, & Lovett16 Atlas | `LovettRootRankProtocolTheorem.lean`, `RootOfRankCommunicationAtlas.lean` | `lovett_root_rank_upper_bound`, `lovett_partition_number_upper_bound`, `lovett_cover_number_upper_bound`, `eqMatrix_rank_eq`, `disjMatrix_rank_eq`, `gtMatrix_rank_eq`, `ipMatrix_ranks_eq`, `LogRankConjecture`, `root_of_rank_communication_lovett16_grand_atlas` | L159, L307, L359, L640, L663, L705, L861; L115, L374 | `[propext, Classical.choice, Quot.sound]` |
+| Lindsey's lemma, `IP_b` discrepancy, log-`b` rate-`3/4` hitting, & two-sided density restoration | `LowDiscrepancyGadgetCore.lean`, `CFKMPTwoSidedDensityRestoreCore.lean` | `lindsey_sq`, `ip_discrepancy_sq`, `ip_rate_three_quarters_hits_all`, `liftedIPRel_cc_upper_bound`, `max_violation`, `good_filter`, `restore_step` | L197, L213, L673, L801; L113, L305, L406 | `[propext, Classical.choice, Quot.sound]` |
+| Linear-`b` `IP_b` lifting, exact `PARITY_n ∘ IP_b^n`, `TreeRes` / `cbs` bridges, & CFKMP21 Atlas | `CFKMPLowDiscrepancyLiftingTheorem.lean`, `LowDiscrepancyLiftingCFKMPAtlas.lean` | `ip_lifting_linear_gadget`, `ip_lifting_two_sided`, `parity_ip_cc_lower_bound`, `ip_lifting_explicit`, `block_length_comparison`, `ip_lifted_cnf_treeRes_lifting`, `ip_lifting_cbs_lower_bound`, `innerProductLiftingAtlas` | L613, L646, L781; L66, L74, L85, L118, L181 | `[propext, Classical.choice, Quot.sound]` |
+| Approximate/threshold-degree LP duality, Markov Brothers' inequality, Nisan--Szegedy `OR`/`AND`, & Minsky--Papert | `SherstovApproxDegreeDualCore.lean` | `approxDeg_gt_iff_exists_dual`, `thresholdDeg_gt_iff_exists_dual`, `approxDeg_two_thirds_le_81_mul_one_third`, `markov_deriv_bound`, `or_not_hasApproxDegLe_of_eight_sq_lt`, `parity_deg_exact_lb`, `minskyPapert_thresholdDeg_lb` | L618, L723, L975, L1046, L1575, L1393, L2016 | `[propext, Classical.choice, Quot.sound]` |
+| Pattern-matrix Gram eigendecomposition, spectral norm attainment, & dual spectral bound | `SherstovPatternMatrixSpectrumCore.lean` | `patternMatrix_eq_sum_walsh`, `patternMatrix_gram_decomp`, `patternMatrix_spectralNorm_le`, `patternMatrix_spectralNorm_attained`, `patternMatrix_frobenius_sq`, `patternMatrix_dual_spectral_bound` | L126, L487, L818, L895, L951, L988 | `[propext, Classical.choice, Quot.sound]` |
+| Generalized discrepancy, `R_{1/3}^{cc}` / approx-rank lifting, Paturi--Simon private `PP^{cc}`, Forster balancing, smooth sign-rank, & Sherstov11 Atlas | `SherstovDiscrepancyAndCommLB.lean`, `PatternMatrixMethodSherstovAtlas.lean` | `randComm_generalized_discrepancy_lb`, `randProtocol_majority_amp`, `sherstov_patternMatrix_approxRank_oneThird_lb`, `sherstov_patternMatrix_randComm_oneThird_lb`, `paturi_simon_signRank_le_two_pow_pp`, `forster_subspace_balancing`, `generalized_forster_signRank_lb`, `sherstov_patternMatrix_smooth_signRank_and_pp_lb`, `or_patternMatrix_unconditional_lb`, `parity_patternMatrix_unconditional_lb`, `pattern_matrix_method_sherstov_grand_atlas` | L295, L528, L1176, L1225, L1289, L2412, L2868, L3116, L3247, L3284; L174 | `[propext, Classical.choice, Quot.sound]` |
