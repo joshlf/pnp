@@ -21,6 +21,8 @@ PNP.AC0ModPFregeCountingCore
 PNP.AC0ModPFregeCountingSeparations
 PNP.AC0ParityLowerBound
 PNP.AC0ReducibleTFNPCore
+PNP.AFTBoundedTreeWidthAndRestartBounds
+PNP.AFTBoundedWidthCDCLSimulation
 PNP.AGPMonotoneSimulationOfLK
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
@@ -45,6 +47,7 @@ PNP.AlgebraicF2PolyWordCore
 PNP.AlgebraicFactorClosureAtlas
 PNP.AlgebraicFormulaVsMonomialGrandAtlas
 PNP.AlgebraicGradientAndSuperlinearAtlas
+PNP.AlgebraicMonomialSpaceFrameworkAtlas
 PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
 PNP.AlgebraicNisanWigdersonHSG
@@ -239,6 +242,9 @@ PNP.BogdanovTrevisanAMDerandCore
 PNP.BogdanovTrevisanBlackBoxBarrier
 PNP.BogdanovTrevisanMatrixIP2
 PNP.BogdanovTrevisanReductionCore
+PNP.BonacinaGalesiMatchingFamiliesCore
+PNP.BonacinaGalesiPHPAndGraphSpaceLB
+PNP.BonacinaGalesiRandomKCNFSpaceLB
 PNP.BonacinaTotalSpaceLowerBounds
 PNP.BonetGalesiWidthOptimalityLB
 PNP.BonetPitassiRazCRTModExp
@@ -297,6 +303,8 @@ PNP.BussHierarchyBBAndMax
 PNP.BussHierarchyConservationBB
 PNP.BussHierarchyOracleAlgebra
 PNP.BussHierarchyWitnessingCore
+PNP.BussMintsExistentialPropertyAndPLS
+PNP.BussMintsLocalSearchDPAlgorithm
 PNP.BussPudlakFregeGameEquiv
 PNP.BussPudlakGameToFrege
 PNP.BussPudlakLiarGameCore
@@ -308,7 +316,9 @@ PNP.BussThapenDeletionCollapseAndPolyProofs
 PNP.BussThapenPRToSPRDiscrepancy
 PNP.BussThapenRATNoDeletionLowerBound
 PNP.CDCLAssertingLearningCore
+PNP.CDCLClauseLearning1UIPCore
 PNP.CDCLRestartsEquivDAGRes
+PNP.CDCLWidthAndRestartsAtlas
 PNP.CEIDegreeBoundedGroebnerAlg
 PNP.CEIResWidthToPCDegreeAndAutom
 PNP.CSPProofComplexityCore
@@ -460,6 +470,7 @@ PNP.ExternalRotationCopyNodes
 PNP.ExtractorNumeral
 PNP.FHL16SeparationAndKSemCP
 PNP.FPHPROABPIPSUpperBound
+PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 PNP.FiniteAutomata
 PNP.FiniteComprehension
 PNP.FiniteCover
@@ -569,6 +580,7 @@ PNP.IntuitionisticBoundedArithAtlas
 PNP.IntuitionisticFregeAndExtCore
 PNP.IntuitionisticFregeLowerBounds
 PNP.IntuitionisticS12Core
+PNP.IntuitionisticSequentLJAndHarropCore
 PNP.IntuitionisticVsClassicalFregeSeparation
 PNP.JerrumSnirMonotoneSeparations
 PNP.KNTConservationAndVTC0Search
@@ -846,8 +858,10 @@ PNP.PudlakFiniteConsistencyBounds
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakRealMonotoneCore
 PNP.PyramidPebblingAndDARTCore
+PNP.QBFBlackboardSpaceCore
 PNP.QBFCapacityQResLowerBounds
 PNP.QBFCostAndCapacityCore
+PNP.QBFExistentialSpaceBridge
 PNP.QBFExpansionAndLDQResBounds
 PNP.QBFFregeAC0Compile
 PNP.QBFFregeCircuitStrategy
@@ -862,10 +876,15 @@ PNP.QBFKBKFLqCore
 PNP.QBFKBKFLqLowerBound
 PNP.QBFLatticeCompleteSeparations
 PNP.QBFProofComplexityCore
+PNP.QBFProofSpaceGrandAtlas
+PNP.QBFQuantifierGatedSpaceLB
 PNP.QBFSemanticHardFamilies
 PNP.QBFSemanticLowerBoundGrandAtlas
+PNP.QBFSpaceHierarchyAndTradeoffs
 PNP.QBFStrategyAndSeparations
+PNP.QBFStrategyCapacitySpaceLB
 PNP.QBFStrategyLowerBounds
+PNP.QBFTreeStrahlerSpaceCore
 PNP.QParityFregeForallRedUpperBound
 PNP.QRATAndDQBFGrandAtlas
 PNP.QRATSimulatesQEFAndSeparations
@@ -912,12 +931,14 @@ PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
 PNP.RazMcKenzieLiftingTheorem
 PNP.RazPermanentDeterminantMultilinearLB
+PNP.RazRazborovWPHPDAGResLB
 PNP.RazShpilkaDeterministicNCPIT
 PNP.RazTzameretMultilinearPHPCore
 PNP.RazTzameretMultilinearPHPProof
 PNP.RazborovCompletePMResLB
 PNP.RazborovKernelGeneratorAtlas
 PNP.RazborovPCPHPLowerBound
+PNP.RazborovPseudoWidthWPHPCore
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
 PNP.ReadingTranslation
@@ -1219,6 +1240,8 @@ PNP.ViToQuantifiedFregeGi
 PNP.ViWitnessingCore
 PNP.WeakAutomatabilityAndReflectionCore
 PNP.WeakPigeonholeCompositionCore
+PNP.WeakPigeonholeResArbitraryMCore
+PNP.WeakPigeonholeResolutionAtlas
 PNP.WeakPigeonholeTFNPSubclasses
 PNP.WeakVsStrongAutomatabilityAtlas
 PNP.WhiteBoxTableauDiagonal

@@ -22,8 +22,6 @@ level `i ≥ 1` (Krajíček–Pudlák–Takeuti, *APAL* 52 (1991); Zambella, *JS
      `T^i_2(α) ⊢ maxSipserForm i`, and `S^i_2(α) ⊬ maxSipserForm i`.
 -/
 
-set_option maxHeartbeats 1600000
-set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
 namespace PNP.RelativizedBussSi2VsTi2Separation
@@ -53,138 +51,100 @@ private theorem mem_collectFormTasks {d : Nat} {P : PolyBound} {ctx : Nat}
   refine List.mem_filterMap.mpr ⟨A, hm, ?_⟩
   simp [hS]
 
-private def collectProofOPVs (d : Nat) :
-    ∀ {r h ctx : Nat} {Γ Δ : List (RelBussForm ctx)},
-      PolyBound → BoundedRelLKBProof .pind (d + 1) (d + 1) r h Γ Δ → List (OPV1Task d)
-  | _, _, _, Γ, Δ, P, π =>
-      let base := collectFormTasks d P Γ ++ collectFormTasks d P Δ
-      match π with
-      | .ax _ _ | .basicAx _ _ | .botL _ | .topR _ | .eqRefl _ _ | .eqSubst _ _ _ _ => base
-      | .weaken _ _ sub | .negL sub | .conjL sub | .disjR sub =>
-          base ++ collectProofOPVs d P sub
-      | .negR (φ := φ) sub | .implR (φ := φ) sub =>
-          base ++ [checkTask d φ P] ++ collectProofOPVs d P sub
-      | .conjR (φ := φ) (ψ := ψ) d₁ d₂ | .disjL (φ := φ) (ψ := ψ) d₁ d₂
-      | .implL (φ := φ) (ψ := ψ) d₁ d₂ =>
-          base ++ [checkTask d φ P, checkTask d ψ P] ++
-            collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
-      | .cut A _ d₁ d₂ =>
-          base ++ [checkTask d A P] ++ collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
-      | .exBL (t := t) (φ := φ) sub =>
-          let P' := P.max ((relLenPoly t.toFunc).comp P)
-          base ++
-            [checkTask d (.le (.var 0) (t.rename Fin.succ)) P', checkTask d φ P'] ++
-            collectProofOPVs d P' sub
-      | .exBR (t := t) (φ := φ) u d₁ d₂ =>
-          let P' := P.max ((relLenPoly u.toFunc).comp P)
-          base ++
-            [checkTask d (.le u t) P, checkTask d (φ.subst (relSubstOne u)) P,
-             checkTask d (.eq (.var 0) (u.rename Fin.succ)) P'] ++
-            collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
-      | .allBL (t := t) u d₁ d₂ =>
-          base ++ [checkTask d (.le u t) P] ++
-            collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
-      | .allBR (t := t) (φ := φ) sub =>
-          let P' := P.max ((relLenPoly t.toFunc).comp P)
-          base ++
-            [checkTask d (.le (.var 0) (t.rename Fin.succ)) P', dualNegCheckTask d φ P'] ++
-            collectProofOPVs d P' sub
-      | .exSharpL (t := t) (φ := φ) sub =>
-          let P' := P.max ((relLenPoly t.toFunc).comp P)
-          base ++
-            [checkTask d (.le (.var 0) (relBitLenTerm (t.rename Fin.succ))) P',
-             checkTask d φ P'] ++
-            collectProofOPVs d P' sub
-      | .exSharpR (t := t) (φ := φ) u d₁ d₂ =>
-          base ++
-            [checkTask d (.le u (relBitLenTerm t)) P,
-             checkTask d (φ.subst (relSubstOne u)) P] ++
-            collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
-      | .allSharpL (t := t) u d₁ d₂ =>
-          base ++ [checkTask d (.le u (relBitLenTerm t)) P] ++
-            collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
-      | .allSharpR (t := t) (φ := φ) sub =>
-          let P' := P.max ((relLenPoly t.toFunc).comp P)
-          base ++
-            [checkTask d (.eq (.var 0) (t.rename Fin.succ)) P',
-             checkTask d (.le (.var 0) (relBitLenTerm (t.rename Fin.succ))) P',
-             checkTask d φ P'] ++
-            collectProofOPVs d P' sub
-      | .pind φ t _ _ d₀ ds =>
-          let P' := P.max ((relLenPoly t.toFunc).comp P)
-          base ++
-            [checkTask d (.eq (.var 0) (t.rename Fin.succ)) P',
-             checkTask d (φ.subst (relSubstOne t)) P,
-             checkTask d (φ.subst (relSubstOne relZeroTerm)) P,
-             checkTask d φ P'] ++
-            collectProofOPVs d P d₀ ++ collectProofOPVs d P' ds
-      | .ind _ _ h _ _ _ => absurd h (by decide)
+private def collectProofOPVs (d : Nat) {r h ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (P : PolyBound) (π : BoundedRelLKBProof .pind (d + 1) (d + 1) r h Γ Δ) : List (OPV1Task d) :=
+  let base := collectFormTasks d P Γ ++ collectFormTasks d P Δ
+  match π with
+  | .ax _ _ | .basicAx _ _ | .botL _ | .topR _ | .eqRefl _ _ | .eqSubst _ _ _ _ => base
+  | .weaken _ _ sub | .negL sub | .conjL sub | .disjR sub => base ++ collectProofOPVs d P sub
+  | .negR (φ := φ) sub | .implR (φ := φ) sub => base ++ [checkTask d φ P] ++ collectProofOPVs d P sub
+  | .conjR (φ := φ) (ψ := ψ) d₁ d₂ | .disjL (φ := φ) (ψ := ψ) d₁ d₂
+  | .implL (φ := φ) (ψ := ψ) d₁ d₂ =>
+      base ++ [checkTask d φ P, checkTask d ψ P] ++ collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
+  | .cut A _ d₁ d₂ => base ++ [checkTask d A P] ++ collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
+  | .exBL (t := t) (φ := φ) sub =>
+      let P' := P.max ((relLenPoly t.toFunc).comp P)
+      base ++ [checkTask d (.le (.var 0) (t.rename Fin.succ)) P', checkTask d φ P'] ++
+        collectProofOPVs d P' sub
+  | .exBR (t := t) (φ := φ) u d₁ d₂ =>
+      let P' := P.max ((relLenPoly u.toFunc).comp P)
+      base ++ [checkTask d (.le u t) P, checkTask d (φ.subst (relSubstOne u)) P,
+          checkTask d (.eq (.var 0) (u.rename Fin.succ)) P'] ++
+        collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
+  | .allBL (t := t) u d₁ d₂ =>
+      base ++ [checkTask d (.le u t) P] ++ collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
+  | .allBR (t := t) (φ := φ) sub =>
+      let P' := P.max ((relLenPoly t.toFunc).comp P)
+      base ++ [checkTask d (.le (.var 0) (t.rename Fin.succ)) P', dualNegCheckTask d φ P'] ++
+        collectProofOPVs d P' sub
+  | .exSharpL (t := t) (φ := φ) sub =>
+      let P' := P.max ((relLenPoly t.toFunc).comp P)
+      base ++ [checkTask d (.le (.var 0) (relBitLenTerm (t.rename Fin.succ))) P',
+          checkTask d φ P'] ++ collectProofOPVs d P' sub
+  | .exSharpR (t := t) (φ := φ) u d₁ d₂ =>
+      base ++ [checkTask d (.le u (relBitLenTerm t)) P,
+          checkTask d (φ.subst (relSubstOne u)) P] ++
+        collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
+  | .allSharpL (t := t) u d₁ d₂ =>
+      base ++ [checkTask d (.le u (relBitLenTerm t)) P] ++
+        collectProofOPVs d P d₁ ++ collectProofOPVs d P d₂
+  | .allSharpR (t := t) (φ := φ) sub =>
+      let P' := P.max ((relLenPoly t.toFunc).comp P)
+      base ++ [checkTask d (.eq (.var 0) (t.rename Fin.succ)) P',
+          checkTask d (.le (.var 0) (relBitLenTerm (t.rename Fin.succ))) P', checkTask d φ P'] ++
+        collectProofOPVs d P' sub
+  | .pind φ t _ _ d₀ ds =>
+      let P' := P.max ((relLenPoly t.toFunc).comp P)
+      base ++ [checkTask d (.eq (.var 0) (t.rename Fin.succ)) P',
+          checkTask d (φ.subst (relSubstOne t)) P,
+          checkTask d (φ.subst (relSubstOne relZeroTerm)) P, checkTask d φ P'] ++
+        collectProofOPVs d P d₀ ++ collectProofOPVs d P' ds
+  | .ind _ _ h _ _ _ => nomatch h
 
-private def rowsBound :
-    ∀ {d r h ctx : Nat} {Γ Δ : List (RelBussForm ctx)},
-      PolyBound → BoundedRelLKBProof .pind (d + 1) (d + 1) r h Γ Δ → PolyBound
-  | _, _, _, _, _, _, _, .ax _ _ | _, _, _, _, _, _, _, .basicAx _ _
-  | _, _, _, _, _, _, _, .botL _ | _, _, _, _, _, _, _, .topR _
-  | _, _, _, _, _, _, _, .eqRefl _ _ | _, _, _, _, _, _, _, .eqSubst _ _ _ _ =>
-      PolyBound.const 0
-  | _, _, _, _, _, _, P, .weaken _ _ sub | _, _, _, _, _, _, P, .negL sub
-  | _, _, _, _, _, _, P, .negR sub | _, _, _, _, _, _, P, .conjL sub
-  | _, _, _, _, _, _, P, .disjR sub | _, _, _, _, _, _, P, .implR sub =>
-      rowsBound P sub
-  | _, _, _, _, _, _, P, .conjR d₁ d₂ | _, _, _, _, _, _, P, .implL d₁ d₂
-  | _, _, _, _, _, _, P, .cut _ _ d₁ d₂ | _, _, _, _, _, _, P, .exBR _ d₁ d₂
-  | _, _, _, _, _, _, P, .allBL _ d₁ d₂ | _, _, _, _, _, _, P, .exSharpR _ d₁ d₂
-  | _, _, _, _, _, _, P, .allSharpL _ d₁ d₂ =>
-      (rowsBound P d₁).add (rowsBound P d₂)
-  | _, _, _, _, _, _, P, .disjL d₁ d₂ => (rowsBound P d₁).max (rowsBound P d₂)
-  | _, _, _, _, _, _, P, .exBL (t := t) sub
-  | _, _, _, _, _, _, P, .exSharpL (t := t) sub =>
-      rowsBound (P.max ((relLenPoly t.toFunc).comp P)) sub
-  | _, _, _, _, _, _, P, .allBR (t := t) sub =>
-      (rowsBound (P.max ((relLenPoly t.toFunc).comp P)) sub).add (PolyBound.const 1)
-  | _, _, _, _, _, _, P, .allSharpR (t := t) sub =>
+private def rowsBound {d r h ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (P : PolyBound) (π : BoundedRelLKBProof .pind (d + 1) (d + 1) r h Γ Δ) : PolyBound :=
+  match π with
+  | .ax _ _ | .basicAx _ _ | .botL _ | .topR _ | .eqRefl _ _ | .eqSubst _ _ _ _ => PolyBound.const 0
+  | .weaken _ _ sub | .negL sub | .negR sub | .conjL sub | .disjR sub | .implR sub => rowsBound P sub
+  | .conjR d₁ d₂ | .implL d₁ d₂ | .cut _ _ d₁ d₂ | .exBR _ d₁ d₂ | .allBL _ d₁ d₂
+  | .exSharpR _ d₁ d₂ | .allSharpL _ d₁ d₂ => (rowsBound P d₁).add (rowsBound P d₂)
+  | .disjL d₁ d₂ => (rowsBound P d₁).max (rowsBound P d₂)
+  | .exBL (t := t) sub | .exSharpL (t := t) sub => rowsBound (P.max ((relLenPoly t.toFunc).comp P)) sub
+  | .allBR (t := t) sub => (rowsBound (P.max ((relLenPoly t.toFunc).comp P)) sub).add (PolyBound.const 1)
+  | .allSharpR (t := t) sub =>
       let L := (relLenPoly t.toFunc).comp P
       (L.add (PolyBound.const 1)).mul (rowsBound (P.max L) sub)
-  | _, _, _, _, _, _, P, .pind _ t _ _ d₀ ds =>
+  | .pind _ t _ _ d₀ ds =>
       let L := (relLenPoly t.toFunc).comp P
       (rowsBound P d₀).add (L.mul (rowsBound (P.max L) ds))
-  | _, _, _, _, _, _, _, .ind _ _ h _ _ _ => absurd h (by decide)
+  | .ind _ _ h _ _ _ => nomatch h
 
-private def dtCallsBound :
-    ∀ {d r h ctx : Nat} {Γ Δ : List (RelBussForm ctx)},
-      PolyBound → BoundedRelLKBProof .pind (d + 1) (d + 1) r h Γ Δ → PolyBound
-  | _, _, _, _, _, _, _, .ax _ _ | _, _, _, _, _, _, _, .basicAx _ _
-  | _, _, _, _, _, _, _, .botL _ | _, _, _, _, _, _, _, .topR _
-  | _, _, _, _, _, _, _, .eqRefl _ _ | _, _, _, _, _, _, _, .eqSubst _ _ _ _ =>
-      PolyBound.const 0
-  | _, _, _, _, _, _, P, .weaken _ _ sub | _, _, _, _, _, _, P, .negL sub
-  | _, _, _, _, _, _, P, .conjL sub | _, _, _, _, _, _, P, .disjR sub =>
-      dtCallsBound P sub
-  | _, _, _, _, _, _, P, .negR sub | _, _, _, _, _, _, P, .implR sub =>
-      (dtCallsBound P sub).add (PolyBound.const 1)
-  | _, _, _, _, _, _, P, .conjR d₁ d₂ | _, _, _, _, _, _, P, .exBR _ d₁ d₂ =>
-      (dtCallsBound P d₁).add ((dtCallsBound P d₂).add (PolyBound.const 4))
-  | _, _, _, _, _, _, P, .disjL d₁ d₂ =>
-      ((dtCallsBound P d₁).max (dtCallsBound P d₂)).add (PolyBound.const 1)
-  | _, _, _, _, _, _, P, .implL d₁ d₂ | _, _, _, _, _, _, P, .exSharpR _ d₁ d₂ =>
-      (dtCallsBound P d₁).add ((dtCallsBound P d₂).add (PolyBound.const 3))
-  | _, _, _, _, _, _, P, .cut _ _ d₁ d₂ | _, _, _, _, _, _, P, .allBL _ d₁ d₂
-  | _, _, _, _, _, _, P, .allSharpL _ d₁ d₂ =>
-      (dtCallsBound P d₁).add ((dtCallsBound P d₂).add (PolyBound.const 2))
-  | _, _, _, _, _, _, P, .exBL (t := t) sub
-  | _, _, _, _, _, _, P, .exSharpL (t := t) sub =>
+private def dtCallsBound {d r h ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (P : PolyBound) (π : BoundedRelLKBProof .pind (d + 1) (d + 1) r h Γ Δ) : PolyBound :=
+  match π with
+  | .ax _ _ | .basicAx _ _ | .botL _ | .topR _ | .eqRefl _ _ | .eqSubst _ _ _ _ => PolyBound.const 0
+  | .weaken _ _ sub | .negL sub | .conjL sub | .disjR sub => dtCallsBound P sub
+  | .negR sub | .implR sub => (dtCallsBound P sub).add (PolyBound.const 1)
+  | .disjL d₁ d₂ => ((dtCallsBound P d₁).max (dtCallsBound P d₂)).add (PolyBound.const 1)
+  | .implL d₁ d₂ | .exSharpR _ d₁ d₂ =>
+      ((dtCallsBound P d₁).add (dtCallsBound P d₂)).add (PolyBound.const 3)
+  | .cut _ _ d₁ d₂ | .allBL _ d₁ d₂ | .allSharpL _ d₁ d₂ =>
+      ((dtCallsBound P d₁).add (dtCallsBound P d₂)).add (PolyBound.const 2)
+  | .conjR d₁ d₂ | .exBR _ d₁ d₂ =>
+      ((dtCallsBound P d₁).add (dtCallsBound P d₂)).add (PolyBound.const 4)
+  | .exBL (t := t) sub | .exSharpL (t := t) sub =>
       (dtCallsBound (P.max ((relLenPoly t.toFunc).comp P)) sub).add (PolyBound.const 2)
-  | _, _, _, _, _, _, P, .allBR (t := t) sub =>
+  | .allBR (t := t) sub =>
       (dtCallsBound (P.max ((relLenPoly t.toFunc).comp P)) sub).add (PolyBound.const 3)
-  | _, _, _, _, _, _, P, .allSharpR (t := t) sub =>
+  | .allSharpR (t := t) sub =>
       let L := (relLenPoly t.toFunc).comp P
       (PolyBound.const 1).add
         ((L.add (PolyBound.const 1)).mul ((dtCallsBound (P.max L) sub).add (PolyBound.const 3)))
-  | _, _, _, _, _, _, P, .pind _ t _ _ d₀ ds =>
+  | .pind _ t _ _ d₀ ds =>
       let L := (relLenPoly t.toFunc).comp P
       (dtCallsBound P d₀).add
         ((L.mul ((dtCallsBound (P.max L) ds).add (PolyBound.const 2))).add (PolyBound.const 4))
-  | _, _, _, _, _, _, _, .ind _ _ h _ _ _ => absurd h (by decide)
+  | .ind _ _ h _ _ _ => nomatch h
 
 private theorem relTerm_bitLen_le_poly {m : Nat} (α : Oracle) {ctx : Nat} (ρ : Fin ctx → Nat)
     (P : PolyBound) (hρ : maxBitLen ρ ≤ P.eval m) (t : RelPV1Term ctx) :
@@ -308,6 +268,196 @@ private noncomputable def liftRenamedOut
       rw [← hw₀_eq, relSat_rename] at h
       simpa only [consEnv_succ] using h⟩
 
+private theorem mem_app_l1r {α : Type} {x : α} {a b c : List α} (h : x ∈ b) :
+    x ∈ (a ++ b) ++ c := List.mem_append_left _ (List.mem_append_right _ h)
+
+private theorem mem_app_l2r {α : Type} {x : α} {a b c d : List α} (h : x ∈ b) :
+    x ∈ ((a ++ b) ++ c) ++ d := List.mem_append_left _ (mem_app_l1r h)
+
+private theorem mem_app_l3r {α : Type} {x : α} {a b c d e : List α} (h : x ∈ b) :
+    x ∈ (((a ++ b) ++ c) ++ d) ++ e := List.mem_append_left _ (mem_app_l2r h)
+
+private theorem gamma_cons_mono {d m B ctx : Nat} {dec : Nat → Option (Sum Bool (Fin (2 ^ m * B)))}
+    {st st' : AdvState m B} (hle : st.le st') {ρ : Fin ctx → Nat} {a : RelBussForm ctx}
+    {Γ : List (RelBussForm ctx)}
+    (ha : IsRelSigmaKb (d + 1) a = true ∧ LockedTrue dec st' ρ a)
+    (hΓ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue dec st ρ γ) :
+    ∀ γ ∈ a :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue dec st' ρ γ :=
+  fun _ hm => (List.mem_cons.mp hm).elim (fun h => h ▸ ha) fun h =>
+    ⟨(hΓ _ h).1, lockedTrue_mono hle (hΓ _ h).2⟩
+
+private theorem delta_cons_ok {d m B ctx : Nat} {dec : Nat → Option (Sum Bool (Fin (2 ^ m * B)))}
+    {st : AdvState m B} {ρ : Fin ctx → Nat} {a : RelBussForm ctx} {Δ : List (RelBussForm ctx)}
+    (ha : DeltaFormulaOK (d := d) dec st ρ a)
+    (hΔ : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) dec st ρ δ) :
+    ∀ δ ∈ a :: Δ, DeltaFormulaOK (d := d) dec st ρ δ :=
+  fun _ hm => (List.mem_cons.mp hm).elim (fun h => h ▸ ha) fun h => hΔ _ h
+
+private theorem gammaRenameOK {d m B ctx : Nat} {dec : Nat → Option (Sum Bool (Fin (2 ^ m * B)))}
+    {st st' : AdvState m B} (hle : st.le st') {ρ : Fin ctx → Nat} (v : Nat)
+    {Γ : List (RelBussForm ctx)}
+    (hΓ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue dec st ρ γ) :
+    ∀ γ ∈ Γ.map (·.rename Fin.succ),
+      IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue dec st' (consEnv v ρ) γ := by
+  intro γ hm
+  rcases List.mem_map.mp hm with ⟨γ₀, hγ₀, rfl⟩
+  exact ⟨by rw [isRelSigmaKb_rename]; exact (hΓ γ₀ hγ₀).1, fun y hy => by
+    simp only [relSat_rename, consEnv_succ]; exact (hΓ γ₀ hγ₀).2 y (envMatch_of_advLe hle hy)⟩
+
+private theorem deltaRenameOK {d m B ctx : Nat} {dec : Nat → Option (Sum Bool (Fin (2 ^ m * B)))}
+    {st : AdvState m B} {ρ : Fin ctx → Nat} (v : Nat) {Δ : List (RelBussForm ctx)}
+    (hΔ : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) dec st ρ δ) :
+    ∀ δ ∈ Δ.map (·.rename Fin.succ), DeltaFormulaOK (d := d) dec st (consEnv v ρ) δ := by
+  intro δ hm
+  rcases List.mem_map.mp hm with ⟨δ₀, hδ₀, rfl⟩
+  exact deltaFormulaOK_rename_succ (hΔ δ₀ hδ₀)
+
+private noncomputable def walkOutLiftRename
+    {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
+    (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly)
+    {st₀ st' : AdvState W.m W.B} (hle₀ : st₀.le st') {rB qB : Nat}
+    {ctx : Nat} {v : Nat} {ρ : Fin ctx → Nat}
+    {Δ : List (RelBussForm ctx)} {w : RelBussForm (ctx + 1)}
+    (hm : w ∈ Δ.map (·.rename Fin.succ))
+    (hR : st'.T_rows ≤ st₀.T_rows + rB) (hq : st'.queried.length ≤ st₀.queried.length + qB)
+    (hS : IsRelSigmaKb (d + 1) w = true) (hl : LockedTrue W.dec st' (consEnv v ρ) w) :
+    WalkOut W st₀ rB qB ρ Δ :=
+  let ⟨w₀, hw₀_mem, hw₀_eq⟩ := mapMemUnpack hm
+  ⟨(st', w₀), hle₀, hR, hq, hw₀_mem,
+    by rw [← isRelSigmaKb_rename (d + 1) Fin.succ w₀, hw₀_eq]; exact hS,
+    fun y hy => by have h := hl y hy; rw [← hw₀_eq, relSat_rename] at h; simpa only [consEnv_succ] using h⟩
+
+private theorem unary_q_lt {q₀ q1 qS qP H rS B : Nat}
+    (h1 : q1 ≤ q₀ + H) (hq : qS * H + 1 * H ≤ qP * H) (hQ : q₀ + qP * H + rS < B) :
+    q1 + qS * H + rS < B := by omega
+
+private theorem unary_q_exit {q₀ q1 q' qS qP H rS : Nat}
+    (h1 : q1 ≤ q₀ + H) (hq' : q' ≤ q1 + (qS * H + rS)) (hq : qS * H + 1 * H ≤ qP * H) :
+    q' ≤ q₀ + (qP * H + rS) := by omega
+
+private theorem bin_row_lt₁ {r0 r1 r2 rP M : Nat} (hr : r1 + r2 ≤ rP) (hR : r0 + rP < M) :
+    r0 + r1 < M := by omega
+
+private theorem bin_row_lt₂ {r0 r1 r2 rP M : Nat} (hr : r1 + r2 ≤ rP) (hR : r0 + rP < M) :
+    r0 + r2 < M := by omega
+
+private theorem bin_row_lt₂_after {r0 r1_st r1 r2 rP M : Nat}
+    (hR1 : r1_st ≤ r0 + r1) (hr : r1 + r2 ≤ rP) (hR : r0 + rP < M) :
+    r1_st + r2 < M := by omega
+
+private theorem bin_q_lt₁ {q0 q1 q2 k qP H r1 r2 rP B : Nat}
+    (hr : r1 + r2 ≤ rP) (hq : q1 * H + q2 * H + k * H ≤ qP * H) (hQ : q0 + qP * H + rP < B) :
+    q0 + q1 * H + r1 < B := by omega
+
+private theorem bin_q_lt₂ {q0 q1 q2 k qP H r1 r2 rP B q₀ : Nat}
+    (h1 : q0 ≤ q₀ + H) (hr : r1 + r2 ≤ rP) (hq : q1 * H + q2 * H + k * H ≤ qP * H)
+    (hk : 1 ≤ k) (hQ : q₀ + qP * H + rP < B) : q0 + q2 * H + r2 < B := by
+  have hH : 1 * H ≤ k * H := Nat.mul_le_mul_right H hk
+  rw [Nat.one_mul] at hH; omega
+
+private theorem bin_q_lt₂_after {q₀ q1_st q1 q2 k qP H r1 r2 rP B : Nat}
+    (hq1 : q1_st ≤ q₀ + (q1 * H + r1)) (hr : r1 + r2 ≤ rP)
+    (hq : q1 * H + q2 * H + k * H ≤ qP * H) (hQ : q₀ + qP * H + rP < B) :
+    q1_st + q2 * H + r2 < B := by omega
+
+private theorem bin_q_exit_lock {q₀ q' q0 q1 q2 k qP H rP : Nat}
+    (h1 : q0 ≤ q₀ + H) (h2 : q' ≤ q0 + H) (hq : q1 * H + q2 * H + k * H ≤ qP * H)
+    (hk : 2 ≤ k) : q' ≤ q₀ + (qP * H + rP) := by
+  have hH : 2 * H ≤ k * H := Nat.mul_le_mul_right H hk
+  rw [Nat.two_mul] at hH; omega
+
+private theorem bin_q_exit₂ {q₀ q0 q' q1 q2 k qP H r1 r2 rP : Nat}
+    (h1 : q0 ≤ q₀ + H) (hq' : q' ≤ q0 + (q2 * H + r2))
+    (hr : r1 + r2 ≤ rP) (hq : q1 * H + q2 * H + k * H ≤ qP * H) (hk : 1 ≤ k) :
+    q' ≤ q₀ + (qP * H + rP) := by
+  have hH : 1 * H ≤ k * H := Nat.mul_le_mul_right H hk
+  rw [Nat.one_mul] at hH; omega
+
+private theorem bin_finish_bd {r1 r2 rP q1 q2 k qP H : Nat}
+    (hr : r1 + r2 ≤ rP) (hq : q1 * H + q2 * H + k * H ≤ qP * H) (hk : 1 ≤ k) :
+    r1 ≤ rP ∧ q1 * H + r1 ≤ qP * H + rP ∧ r1 + r2 ≤ rP ∧
+      (q1 * H + r1) + (q2 * H + r2) ≤ qP * H + rP ∧ q1 * H + r1 + H ≤ qP * H + rP := by
+  have hH : 1 * H ≤ k * H := Nat.mul_le_mul_right H hk
+  rw [Nat.one_mul] at hH; omega
+
+private theorem bin_finish_bd_ex {r1 r2 rP q1 q2 k qP H : Nat}
+    (hr : r1 + r2 ≤ rP) (hq : q1 * H + q2 * H + k * H ≤ qP * H) (hk : 2 ≤ k) :
+    r1 ≤ rP ∧ q1 * H + r1 ≤ qP * H + rP ∧ r1 + r2 ≤ rP ∧
+      (q1 * H + r1) + (q2 * H + r2 + H) ≤ qP * H + rP ∧ q1 * H + r1 + H ≤ qP * H + rP := by
+  have hH : 2 * H ≤ k * H := Nat.mul_le_mul_right H hk
+  rw [Nat.two_mul] at hH; omega
+
+private theorem sharp_q_lr {q₀ q' rem dt bnd H rS : Nat} (hq : q' ≤ q₀ + (bnd + 1) * H) :
+    q' ≤ q₀ + ((rem * (dt + 2) + (bnd + 1)) * H + rem * rS) := by
+  rw [Nat.add_mul]; omega
+
+private theorem loop_row_lt {r0 r' rS M : Nat} (h : r0 + (r' + 1) * rS < M) : r0 + rS < M := by
+  rw [Nat.succ_mul] at h; omega
+
+private theorem loop_row_rec {r0 r' rS M : Nat} (h : r0 + (r' + 1) * rS < M) : r0 + r' * rS < M := by
+  rw [Nat.succ_mul] at h; omega
+
+private theorem loop_row_exit {r' rS rF r0 r1 : Nat} (h1 : rF ≤ r1 + r' * rS) (h0 : r1 ≤ r0 + rS) :
+    rF ≤ r0 + (r' + 1) * rS := by rw [Nat.succ_mul]; omega
+
+private theorem loop_row_exit_scan {r' rS rF r0 : Nat} (h : rF ≤ r0 + rS) :
+    rF ≤ r0 + (r' + 1) * rS := by rw [Nat.succ_mul]; omega
+
+private theorem loop_row_rec₂ {r0 r1 r' rS M : Nat} (h1 : r1 ≤ r0 + rS)
+    (h : r0 + (r' + 1) * rS < M) : r1 + r' * rS < M := by rw [Nat.succ_mul] at h; omega
+
+private theorem sharp_q_sub {q₀ r' dt bnd H rS B : Nat}
+    (h : q₀ + ((r' + 1) * (dt + 2) + (bnd + 1)) * H + (r' + 1) * rS < B) :
+    q₀ + H + dt * H + rS < B := by
+  simp only [Nat.succ_mul, Nat.add_mul] at h; omega
+
+private theorem sharp_q_rec {q1 q2 r' dt bnd H rS B : Nat} (h2 : q2 ≤ q1 + H + (dt * H + rS))
+    (h : q1 + ((r' + 1) * (dt + 2) + (bnd + 1)) * H + (r' + 1) * rS < B) :
+    q2 + (r' * (dt + 2) + (bnd + 1)) * H + r' * rS < B := by
+  simp only [Nat.succ_mul, Nat.add_mul] at h ⊢; omega
+
+private theorem sharp_q_exit_scan {q1 q2 q3 r' dt bnd H rS : Nat}
+    (h2 : q2 ≤ q1 + (dt * H + rS)) (h3 : q3 ≤ q2 + H) :
+    q3 ≤ q1 + ((r' * (dt + 2) + dt + 1 + (bnd + 1)) * H + (r' + 1) * rS) := by
+  simp only [Nat.succ_mul, Nat.add_mul]; omega
+
+private theorem sharp_q_exit_rec {q1 q2 qF r' dt bnd H rS : Nat}
+    (h2 : q2 ≤ q1 + (dt * H + rS)) (hF : qF ≤ q2 + ((r' * (dt + 2) + (bnd + 1)) * H + r' * rS)) :
+    qF ≤ q1 + ((r' * (dt + 2) + dt + 1 + (bnd + 1)) * H + (r' + 1) * rS) := by
+  simp only [Nat.succ_mul, Nat.add_mul] at hF ⊢; omega
+
+private theorem sharp_q_exit_top {q₀ q1 qF r' dt bnd H rS : Nat}
+    (h1 : q1 ≤ q₀ + H) (hF : qF ≤ q1 + ((r' * (dt + 2) + dt + 1 + (bnd + 1)) * H + (r' + 1) * rS)) :
+    qF ≤ q₀ + (((r' + 1) * (dt + 2) + (bnd + 1)) * H + (r' + 1) * rS) := by
+  simp only [Nat.succ_mul, Nat.add_mul] at hF ⊢; omega
+
+private theorem pind_q_rec₁ {q₀ q1 r' dt H rS B : Nat} (h1 : q1 ≤ q₀ + H)
+    (h : q₀ + ((r' + 1) * (dt + 2) + 1) * H + (r' + 1) * rS < B) :
+    q1 + (r' * (dt + 2) + 1) * H + r' * rS < B := by
+  simp only [Nat.succ_mul, Nat.add_mul] at h ⊢; omega
+
+private theorem pind_q_exit₁ {q₀ q1 qF r' dt H rS : Nat}
+    (h1 : q1 ≤ q₀ + H) (hF : qF ≤ q1 + ((r' * (dt + 2) + 1) * H + r' * rS)) :
+    qF ≤ q₀ + (((r' + 1) * (dt + 2) + 1) * H + (r' + 1) * rS) := by
+  simp only [Nat.succ_mul, Nat.add_mul] at hF ⊢; omega
+
+private theorem pind_q_sub {q₀ r' dt H rS B : Nat}
+    (h : q₀ + ((r' + 1) * (dt + 2) + 1) * H + (r' + 1) * rS < B) : q₀ + dt * H + rS < B := by
+  simp only [Nat.succ_mul, Nat.add_mul] at h; omega
+
+private theorem pind_q_bd {r' dt H rS : Nat} :
+    rS ≤ (r' + 1) * rS ∧ dt * H + rS ≤ ((r' + 1) * (dt + 2) + 1) * H + (r' + 1) * rS ∧
+      rS + r' * rS ≤ (r' + 1) * rS ∧
+      (dt * H + rS) + ((r' * (dt + 2) + 1) * H + r' * rS) ≤
+        ((r' + 1) * (dt + 2) + 1) * H + (r' + 1) * rS ∧
+      dt * H + rS + H ≤ ((r' + 1) * (dt + 2) + 1) * H + (r' + 1) * rS := by
+  simp only [Nat.succ_mul, Nat.add_mul]; omega
+
+private theorem pind_q_exit_scan {q₀ q1 q2 r' dt H rS : Nat}
+    (h1 : q1 ≤ q₀ + (dt * H + rS)) (h2 : q2 ≤ q1 + H) :
+    q2 ≤ q₀ + (((r' + 1) * (dt + 2) + 1) * H + (r' + 1) * rS) := by
+  simp only [Nat.succ_mul, Nat.add_mul]; omega
+
 private noncomputable def walkAllSharpLoop
     {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
     (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly)
@@ -361,7 +511,7 @@ private noncomputable def walkAllSharpLoop
             rw [lr.2.2.1]; exact Nat.le_add_right _ _
           have hQLr : lr.1.queried.length ≤
               st.queried.length + ((rem * (dtStep + 2) + (bound + 1)) * W.Hmax + rem * rowStep) :=
-            Nat.le_trans lr.2.2.2.2.1 (by simp only [Nat.add_mul, Nat.one_mul]; omega)
+            sharp_q_lr lr.2.2.2.2.1
           ⟨(lr.1, .allSharp t φ), lr.2.1, hRLr, hQLr,
             List.mem_cons_self, by rw [isRelSigmaKb_allSharp_eq]; exact hφS,
             fun y hy => by
@@ -388,10 +538,10 @@ private noncomputable def walkAllSharpLoop
               let st₁ := lkLe.1
               have hR1 : st₁.T_rows = st.T_rows := lkLe.2.2.1
               have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lkLe.2.2.2.2.1
-              have hRow₁ : st₁.T_rows + rowStep < 2 ^ W.m - 1 := by
-                rw [hR1]; rw [Nat.succ_mul] at hRowS; omega
-              have hQ₁ : st₁.queried.length + dtStep * W.Hmax + rowStep < W.B := by
-                simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul] at hQS; omega
+              have hRow₁ : st₁.T_rows + rowStep < 2 ^ W.m - 1 :=
+                hR1 ▸ loop_row_lt hRowS
+              have hQ₁ : st₁.queried.length + dtStep * W.Hmax + rowStep < W.B :=
+                Nat.lt_of_le_of_lt (by clear * - h1; omega) (sharp_q_sub hQS)
               have hvNot₁ : ¬ RelSat (refOracle W.dec (witnessEnv st₁.queried)) (consEnv v ρ) φ := by
                 rw [lkLe.2.2.2.1]; exact hvNot
               have hΔ₁ : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ :=
@@ -403,7 +553,7 @@ private noncomputable def walkAllSharpLoop
                   (r' + 1) * rowStep)
                 (fun _ h => .tail _ h)
                 ⟨by rw [Nat.succ_mul]; omega,
-                 by simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul]; omega⟩
+                 by simp only [Nat.succ_mul, Nat.add_mul]; omega⟩
                 (walkSub st₁ (AdvState.le_trans hBase lkLe.2.1) v hvBd hRow₁ hQ₁
                   lkLe.2.2.2.2.2 hvNot₁ hΔ₁)
                 fun st₂ hle₂ hR₂ hq₂ _ hlφ => by
@@ -412,12 +562,12 @@ private noncomputable def walkAllSharpLoop
                         (AdvState.le_trans lkLe.2.1 hle₂) (hΔ δ hm) hsf) with
                   | PSum.inr ⟨⟨st₃, w0⟩, hle₃, hR₃, hq₃, hm₃, hS₃, hl₃⟩ =>
                       dsimp only at hR₂ hq₂ hR₃ hq₃
-                      have hR3' : st₃.T_rows ≤ st₁.T_rows + (r' + 1) * rowStep := by
-                        rw [hR₃, Nat.succ_mul]; omega
+                      have hR3' : st₃.T_rows ≤ st₁.T_rows + (r' + 1) * rowStep :=
+                        loop_row_exit_scan (hR₃ ▸ hR₂)
                       have hq3' : st₃.queried.length ≤ st₁.queried.length +
                           ((r' * (dtStep + 2) + dtStep + 1 + (bound + 1)) * W.Hmax +
-                            (r' + 1) * rowStep) := by
-                        simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul]; omega
+                            (r' + 1) * rowStep) :=
+                        sharp_q_exit_scan hq₂ hq₃
                       exact ⟨(st₃, w0), AdvState.le_trans hle₂ hle₃, hR3', hq3',
                         .tail _ hm₃, hS₃, hl₃⟩
                   | PSum.inl hΔ₂ =>
@@ -427,11 +577,11 @@ private noncomputable def walkAllSharpLoop
                           (fun heqx => by rw [heqx]; exact ⟨hvBd, hlφ⟩)
                           (fun hx' => ⟨(hMemL x hx').1, lockedTrue_mono
                             (AdvState.le_trans lkLe.2.1 hle₂) (hMemL x hx').2⟩)
-                      have hRow' : st₂.T_rows + r' * rowStep < 2 ^ W.m - 1 := by
-                        rw [Nat.succ_mul] at hRowS; omega
+                      have hRow' : st₂.T_rows + r' * rowStep < 2 ^ W.m - 1 :=
+                        loop_row_rec₂ (hR1 ▸ hR₂) hRowS
                       have hQ' : st₂.queried.length +
-                          (r' * (dtStep + 2) + (bound + 1)) * W.Hmax + r' * rowStep < W.B := by
-                        simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul] at hQS ⊢; omega
+                          (r' * (dtStep + 2) + (bound + 1)) * W.Hmax + r' * rowStep < W.B :=
+                        sharp_q_rec (by clear * - h1 hq₂; omega) hQS
                       have outRec := walkAllSharpLoop W ρ P P' t φ Δ stBase tVal bound hBlen
                         hP' hρ hφS hMemLe hMemPhi hMemDelta rowStep dtStep walkSub r' st₂
                         (AdvState.le_trans hBase (AdvState.le_trans lkLe.2.1 hle₂))
@@ -441,12 +591,12 @@ private noncomputable def walkAllSharpLoop
                         (by simp only [List.length_cons]; omega) hRow' hQ' hΔ₂
                       rcases outRec with ⟨⟨stF, wF⟩, hleF, hRF, hqF, hmF, hSF, hlF⟩
                       dsimp only at hRF hqF
-                      have hRF' : stF.T_rows ≤ st₁.T_rows + (r' + 1) * rowStep := by
-                        rw [Nat.succ_mul]; omega
+                      have hRF' : stF.T_rows ≤ st₁.T_rows + (r' + 1) * rowStep :=
+                        loop_row_exit hRF hR₂
                       have hqF' : stF.queried.length ≤ st₁.queried.length +
                           ((r' * (dtStep + 2) + dtStep + 1 + (bound + 1)) * W.Hmax +
-                            (r' + 1) * rowStep) := by
-                        simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul] at hqF ⊢; omega
+                            (r' + 1) * rowStep) :=
+                        sharp_q_exit_rec hq₂ hqF
                       exact ⟨(stF, wF), AdvState.le_trans hle₂ hleF, hRF', hqF',
                         hmF, hSF, hlF⟩
               rcases outSub with ⟨⟨stF, wF⟩, hleF, hRF, hqF, hmF, hSF, hlF⟩
@@ -454,8 +604,8 @@ private noncomputable def walkAllSharpLoop
               have hRF' : stF.T_rows ≤ st.T_rows + (r' + 1) * rowStep := by
                 rw [hR1] at hRF; exact hRF
               have hqF' : stF.queried.length ≤ st.queried.length +
-                  (((r' + 1) * (dtStep + 2) + (bound + 1)) * W.Hmax + (r' + 1) * rowStep) := by
-                simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul] at hqF ⊢; omega
+                  (((r' + 1) * (dtStep + 2) + (bound + 1)) * W.Hmax + (r' + 1) * rowStep) :=
+                sharp_q_exit_top h1 hqF
               exact ⟨(stF, wF), AdvState.le_trans lkLe.2.1 hleF, hRF', hqF', hmF, hSF, hlF⟩
 
 private noncomputable def walkPindLoop
@@ -519,40 +669,37 @@ private noncomputable def walkPindLoop
         let st₁ := lk.1
         have hR1 : st₁.T_rows = st.T_rows := lk.2.2.1
         have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
-        have hRow₁ : st₁.T_rows + r' * rowStep < 2 ^ W.m - 1 := by
-          rw [hR1]; rw [Nat.succ_mul] at hRowS; omega
-        have hQ₁ : st₁.queried.length + (r' * (dtStep + 2) + 1) * W.Hmax + r' * rowStep < W.B := by
-          simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul] at hQS ⊢; omega
+        have hRow₁ : st₁.T_rows + r' * rowStep < 2 ^ W.m - 1 := hR1 ▸ loop_row_rec hRowS
+        have hQ₁ : st₁.queried.length + (r' * (dtStep + 2) + 1) * W.Hmax + r' * rowStep < W.B :=
+          pind_q_rec₁ h1 hQS
         have outRec := walkPindLoop W ρ P P' t φ Δ stBase tVal bound _hBlen hP' hρ hφS
           hMemPhi hMemPhiT hMemDelta rowStep dtStep walkStep r' (Nat.le_of_succ_le hrem) st₁
           (AdvState.le_trans hBase lk.2.1) (lockedTrue_mono lk.2.1 htLock) lk.2.2.2.2.2 hRow₁
           hQ₁ (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
         rcases outRec with ⟨⟨stF, wF⟩, hleF, hRF, hqF, hmF, hSF, hlF⟩
         dsimp only at hRF hqF
-        have hRF' : stF.T_rows ≤ st.T_rows + (r' + 1) * rowStep := by
-          rw [hR1] at hRF; rw [Nat.succ_mul]; omega
+        have hRF' : stF.T_rows ≤ st.T_rows + (r' + 1) * rowStep :=
+          loop_row_exit (hR1 ▸ hRF) (Nat.le_add_right _ _)
         have hqF' : stF.queried.length ≤ st.queried.length +
-            (((r' + 1) * (dtStep + 2) + 1) * W.Hmax + (r' + 1) * rowStep) := by
-          simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul] at hqF ⊢; omega
+            (((r' + 1) * (dtStep + 2) + 1) * W.Hmax + (r' + 1) * rowStep) :=
+          pind_q_exit₁ h1 hqF
         exact ⟨(stF, wF), AdvState.le_trans lk.2.1 hleF, hRF', hqF', hmF, hSF, hlF⟩
       else
-        have hRowSub : st.T_rows + rowStep < 2 ^ W.m - 1 := by
-          rw [Nat.succ_mul] at hRowS; omega
-        have hQSub : st.queried.length + dtStep * W.Hmax + rowStep < W.B := by
-          simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul] at hQS; omega
-        exact liftRenamedOut W (fun _ h => .tail _ h) ⟨by rw [Nat.succ_mul]; omega,
-          by simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul]; omega⟩
+        have hRowSub : st.T_rows + rowStep < 2 ^ W.m - 1 := loop_row_lt hRowS
+        have hQSub : st.queried.length + dtStep * W.Hmax + rowStep < W.B := pind_q_sub hQS
+        exact liftRenamedOut W (fun _ h => .tail _ h)
+          ⟨(pind_q_bd (dt := dtStep) (H := W.Hmax)).1, (pind_q_bd (dt := dtStep) (H := W.Hmax)).2.1⟩
           (walkStep st hBase sNext hsNext_le hRowSub hQSub hHalfLock hsatNext hΔ)
           fun st₁ hle₁ hR₁ hq₁ _ hlφ => by
             match scanAndLockDelta W st₁ ρ P hρ Δ hMemDelta
                 (fun δ hm hsf => deltaShape_preserved_of_advLe hle₁ (hΔ δ hm) hsf) with
             | PSum.inr ⟨⟨st₂, w0⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ =>
                 dsimp only at hR₂ hq₂
-                have hR₂' : st₂.T_rows ≤ st.T_rows + (r' + 1) * rowStep := by
-                  rw [hR₂, Nat.succ_mul]; omega
+                have hR₂' : st₂.T_rows ≤ st.T_rows + (r' + 1) * rowStep :=
+                  loop_row_exit_scan (hR₂ ▸ hR₁)
                 have hq₂' : st₂.queried.length ≤ st.queried.length +
-                    (((r' + 1) * (dtStep + 2) + 1) * W.Hmax + (r' + 1) * rowStep) := by
-                  simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul]; omega
+                    (((r' + 1) * (dtStep + 2) + 1) * W.Hmax + (r' + 1) * rowStep) :=
+                  pind_q_exit_scan hq₁ hq₂
                 exact ⟨(st₂, w0), AdvState.le_trans hle₁ hle₂, hR₂', hq₂',
                   .tail _ hm₂, hS₂, hl₂⟩
             | PSum.inl hΔ₁ =>
@@ -562,31 +709,33 @@ private noncomputable def walkPindLoop
                     (by rw [isRelSigmaKb_subst]; exact hφS) hMemPhiT hsatT
                   have hRT : lkT.1.T_rows = st₁.T_rows := lkT.2.2.1
                   have h1 : lkT.1.queried.length ≤ st₁.queried.length + W.Hmax := lkT.2.2.2.2.1
-                  have hRT' : lkT.1.T_rows ≤ st.T_rows + (r' + 1) * rowStep := by
-                    rw [hRT, Nat.succ_mul]; omega
+                  have hRT' : lkT.1.T_rows ≤ st.T_rows + (r' + 1) * rowStep :=
+                    loop_row_exit_scan (hRT.symm ▸ hR₁)
                   have hqT' : lkT.1.queried.length ≤ st.queried.length +
-                      (((r' + 1) * (dtStep + 2) + 1) * W.Hmax + (r' + 1) * rowStep) := by
-                    simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul]; omega
+                      (((r' + 1) * (dtStep + 2) + 1) * W.Hmax + (r' + 1) * rowStep) :=
+                    pind_q_exit_scan hq₁ h1
                   exact ⟨(lkT.1, φ.subst (relSubstOne t)), AdvState.le_trans hle₁ lkT.2.1,
                     hRT', hqT',
                     List.mem_cons_self, by rw [isRelSigmaKb_subst]; exact hφS, lkT.2.2.2.2.2⟩
                 else
-                  have hRowNext : st₁.T_rows + r' * rowStep < 2 ^ W.m - 1 := by
-                    rw [Nat.succ_mul] at hRowS; omega
+                  have hRowNext : st₁.T_rows + r' * rowStep < 2 ^ W.m - 1 :=
+                    loop_row_rec₂ hR₁ hRowS
                   have hQNext : st₁.queried.length + (r' * (dtStep + 2) + 1) * W.Hmax +
                       r' * rowStep < W.B := by
-                    simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul] at hQS ⊢; omega
+                    have hBd := pind_q_bd (r' := r') (dt := dtStep) (H := W.Hmax) (rS := rowStep)
+                    clear * - hq₁ hQS hBd; omega
                   have outRec := walkPindLoop W ρ P P' t φ Δ stBase tVal bound _hBlen hP' hρ hφS
                     hMemPhi hMemPhiT hMemDelta rowStep dtStep walkStep r'
                     (Nat.le_of_succ_le hrem) st₁ (AdvState.le_trans hBase hle₁)
                     (lockedTrue_mono hle₁ htLock) hlφ hRowNext hQNext hΔ₁
                   rcases outRec with ⟨⟨stF, wF⟩, hleF, hRF, hqF, hmF, hSF, hlF⟩
                   dsimp only at hRF hqF
-                  have hRF' : stF.T_rows ≤ st.T_rows + (r' + 1) * rowStep := by
-                    rw [Nat.succ_mul]; omega
+                  have hRF' : stF.T_rows ≤ st.T_rows + (r' + 1) * rowStep :=
+                    loop_row_exit hRF hR₁
                   have hqF' : stF.queried.length ≤ st.queried.length +
                       (((r' + 1) * (dtStep + 2) + 1) * W.Hmax + (r' + 1) * rowStep) := by
-                    simp only [Nat.succ_mul, Nat.add_mul, Nat.one_mul] at hqF ⊢; omega
+                    have hBd := pind_q_bd (r' := r') (dt := dtStep) (H := W.Hmax) (rS := rowStep)
+                    clear * - hq₁ hqF hBd; omega
                   exact ⟨(stF, wF), AdvState.le_trans hle₁ hleF, hRF', hqF', hmF, hSF, hlF⟩
 
 
@@ -596,10 +745,10 @@ private theorem pb_add_const (p : PolyBound) (k m : Nat) :
   rw [PolyBound.eval_const] at h; omega
 
 private theorem pb_add2_const (p q : PolyBound) (k m : Nat) :
-    p.eval m + q.eval m + k ≤ (p.add (q.add (PolyBound.const k))).eval m := by
-  have h1 := PolyBound.le_eval_add p (q.add (PolyBound.const k)) m
-  have h2 := pb_add_const q k m
-  omega
+    p.eval m + q.eval m + k ≤ ((p.add q).add (PolyBound.const k)).eval m := by
+  have h1 := PolyBound.le_eval_add (p.add q) (PolyBound.const k) m
+  have h2 := PolyBound.le_eval_add p q m
+  rw [PolyBound.eval_const] at h1; omega
 
 private theorem pb_max_add_const_left (p q : PolyBound) (k m : Nat) :
     p.eval m + k ≤ ((p.max q).add (PolyBound.const k)).eval m := by
@@ -646,7 +795,7 @@ private theorem pb_add_const_mul (p : PolyBound) (k m H : Nat) :
   simpa only [Nat.add_mul] using Nat.mul_le_mul_right H (pb_add_const p k m)
 
 private theorem pb_add2_const_mul (p q : PolyBound) (k m H : Nat) :
-    p.eval m * H + q.eval m * H + k * H ≤ (p.add (q.add (PolyBound.const k))).eval m * H := by
+    p.eval m * H + q.eval m * H + k * H ≤ ((p.add q).add (PolyBound.const k)).eval m * H := by
   simpa only [Nat.add_mul] using Nat.mul_le_mul_right H (pb_add2_const p q k m)
 
 private theorem pb_max_add_const_mul_left (p q : PolyBound) (k m H : Nat) :
@@ -872,6 +1021,885 @@ private noncomputable def allBDeltaView {d m B : Nat}
       exact .isShape6 x z hx ht hφ hz
 
 open Classical in
+private noncomputable def walkConjR
+    {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
+    (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly)
+    (P : PolyBound) {ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (st : AdvState W.m W.B) (ρ : Fin ctx → Nat) (hρ : maxBitLen ρ ≤ P.eval W.m)
+    {φ ψ : RelBussForm ctx} {r1 r2 rP q1 q2 qP : Nat}
+    (hr : r1 + r2 ≤ rP) (hq : q1 * W.Hmax + q2 * W.Hmax + 4 * W.Hmax ≤ qP * W.Hmax) (hq2Pos : 1 ≤ q2)
+    (hRow : st.T_rows + rP < 2 ^ W.m - 1) (hQ : st.queried.length + qP * W.Hmax + rP < W.B)
+    (hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs)
+    (hMemPhi : checkTask d φ P ∈ topOPVs) (hMemPsi : checkTask d ψ P ∈ topOPVs)
+    (hΓ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ)
+    (hΔ : ∀ δ ∈ .conj φ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ)
+    (walk₁ : ∀ (st0 : AdvState W.m W.B),
+      st0.T_rows + r1 < 2 ^ W.m - 1 → st0.queried.length + q1 * W.Hmax + r1 < W.B →
+      (∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 ρ γ) →
+      (∀ δ ∈ φ :: Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+      WalkOut W st0 r1 (q1 * W.Hmax + r1) ρ (φ :: Δ))
+    (walk₂ : ∀ (st0 : AdvState W.m W.B),
+      st0.T_rows + r2 < 2 ^ W.m - 1 → st0.queried.length + q2 * W.Hmax + r2 < W.B →
+      (∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 ρ γ) →
+      (∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+      WalkOut W st0 r2 (q2 * W.Hmax + r2) ρ (ψ :: Δ)) :
+    WalkOut W st rP (qP * W.Hmax + rP) ρ (.conj φ ψ :: Δ) := by
+  have hΔTail : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm => hΔ δ (.tail _ hm)
+  match conjDeltaView (hΔ (.conj φ ψ) List.mem_cons_self) with
+  | .isSigma hConjS hConjNot =>
+      have hS_both : IsRelSigmaKb (d + 1) φ = true ∧ IsRelSigmaKb (d + 1) ψ = true := by
+        simpa [isRelSigmaKb_conj_eq, Bool.and_eq_true] using hConjS
+      if hφSat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ φ then
+        have hψNot : ¬ RelSat (refOracle W.dec (witnessEnv st.queried)) ρ ψ := fun h => hConjNot ⟨hφSat, h⟩
+        let lkφ := lockSigmaFormula W st ρ P hρ φ hS_both.1 hMemPhi hφSat
+        let st₁ := lkφ.1
+        have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
+          fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono lkφ.2.1 (hΓ γ hm).2⟩
+        have hΔ₁ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
+          (List.mem_cons.mp hm).elim
+            (fun heq => by rw [heq]; exact .isSigma hS_both.2 (by rw [lkφ.2.2.2.1]; exact hψNot))
+            (fun hm' => deltaFormulaOK_of_const_witnessEnv lkφ.2.1 lkφ.2.2.2.1 (hΔTail δ hm'))
+        let ⟨⟨st₂, w⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ := walk₂ st₁
+          (lkφ.2.2.1 ▸ bin_row_lt₂ hr hRow) (bin_q_lt₂ lkφ.2.2.2.2.1 hr hq (by omega) hQ) hΓ₁ hΔ₁
+        have hR' : st₂.T_rows ≤ st.T_rows + rP := by
+          dsimp only at hR₂ ⊢; rw [lkφ.2.2.1] at hR₂; clear * - hR₂ hr; omega
+        have hq' := bin_q_exit₂ lkφ.2.2.2.2.1 hq₂ hr hq (by omega)
+        exact memConsCase hm₂
+          (fun heq => ⟨(st₂, .conj φ ψ), AdvState.le_trans lkφ.2.1 hle₂, hR', hq', List.mem_cons_self,
+            hConjS, fun y hy => ⟨lkφ.2.2.2.2.2 y (envMatch_of_advLe hle₂ hy), by rw [← heq]; exact hl₂ y hy⟩⟩)
+          (fun hm' => ⟨(st₂, w), AdvState.le_trans lkφ.2.1 hle₂, hR', hq', .tail _ hm', hS₂, hl₂⟩)
+      else
+        have hΔ₀ : ∀ δ ∈ φ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
+          (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hS_both.1 hφSat)
+            (fun hm' => hΔTail δ hm')
+        exact finishAfterPrincipal W P ρ hρ st (rB₂ := r2) (qB₂ := q2 * W.Hmax + r2)
+          φ Δ (.conj φ ψ :: Δ) hMemDelta hΔTail (fun _ hw => .tail _ hw) (bin_finish_bd hr hq (by omega))
+          (walk₁ st (bin_row_lt₁ hr hRow) (bin_q_lt₁ hr hq hQ) hΓ hΔ₀)
+          fun st₁ hle₁ hR₁ hq₁ hlφ hΔ₁ =>
+            if hψSat : RelSat (refOracle W.dec (witnessEnv st₁.queried)) ρ ψ then
+              let lkψ := lockSigmaFormula W st₁ ρ P hρ ψ hS_both.2 hMemPsi hψSat
+              have hWLe : W.Hmax ≤ q2 * W.Hmax := Nat.le_mul_of_pos_left W.Hmax hq2Pos
+              have hqψ : lkψ.1.queried.length ≤ st₁.queried.length + W.Hmax := lkψ.2.2.2.2.1
+              ⟨(lkψ.1, .conj φ ψ), lkψ.2.1, (by rw [lkψ.2.2.1]; exact Nat.le_add_right _ _),
+                (by dsimp only; clear * - hqψ hWLe; omega), List.mem_cons_self, hConjS,
+                fun y hy => ⟨hlφ y (envMatch_of_advLe lkψ.2.1 hy), lkψ.2.2.2.2.2 y hy⟩⟩
+            else
+              have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
+                fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono hle₁ (hΓ γ hm).2⟩
+              have hΔ₂ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
+                (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hS_both.2 hψSat)
+                  (fun hm' => hΔ₁ δ hm')
+              let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ := walk₂ st₁
+                (bin_row_lt₂_after hR₁ hr hRow) (bin_q_lt₂_after hq₁ hr hq hQ) hΓ₁ hΔ₂
+              memConsCase hm₂
+                (fun heq => ⟨(st₂, .conj φ ψ), hle₂, hR₂, hq₂, List.mem_cons_self, hConjS,
+                  fun y hy => ⟨hlφ y (envMatch_of_advLe hle₂ hy), by rw [← heq]; exact hl₂ y hy⟩⟩)
+                (fun hm' => ⟨(st₂, w₂), hle₂, hR₂, hq₂, .tail _ hm', hS₂, hl₂⟩)
+  | .isShape2 x u hx hφeq hψeq hUex =>
+      obtain ⟨uv, huvBd, huLock⟩ := Classical.indefiniteDescription _ hUex
+      have hGuardS : IsRelSigmaKb (d + 1) φ = true := by
+        rw [hφeq, isRelSigmaKb_subst]; exact isRelSigmaKb_maxSipserGuard (Nat.succ_pos d)
+      if hGsat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ φ then
+        have hu_le_T : uv ≤ st.T_rows := by
+          have huEq := lockedEq_eval huLock (envMatch_witnessEnv st.queried)
+          rw [← huEq]
+          exact maxSipserGuard_true_implies_le_T_rows W.hm W.dec W.survEmbed W.hSipserBridge
+            st ρ x u hx (by rw [huEq]; exact huvBd) (by rwa [← hφeq])
+        have hΔ₁ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
+          (List.mem_cons.mp hm).elim
+            (fun heq => by rw [heq, hψeq]; exact .shape3 hx ⟨uv, hu_le_T, huLock⟩)
+            (fun hm' => hΔTail δ hm')
+        let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ := walk₂ st
+          (bin_row_lt₂ hr hRow) (by clear * - hr hq hQ; omega) hΓ hΔ₁
+        exact memConsCase hm₂
+          (fun heq => False.elim (by rw [heq, hψeq, isRelSigmaKb_shape3_false] at hS₂; cases hS₂))
+          (fun hm' => ⟨(st₂, w₂), hle₂, by clear * - hR₂ hr; omega, by clear * - hq₂ hr hq; omega,
+            .tail _ hm', hS₂, hl₂⟩)
+      else
+        have hΔ₀ : ∀ δ ∈ φ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
+          (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hGuardS hGsat)
+            (fun hm' => hΔTail δ hm')
+        exact finishAfterPrincipal W P ρ hρ st (rB₂ := r2) (qB₂ := q2 * W.Hmax + r2)
+          φ Δ (.conj φ ψ :: Δ) hMemDelta hΔTail (fun _ hw => .tail _ hw) (bin_finish_bd hr hq (by omega))
+          (walk₁ st (bin_row_lt₁ hr hRow) (bin_q_lt₁ hr hq hQ) hΓ hΔ₀)
+          fun st₁ hle₁ hR₁ hq₁ hlφ hΔ₁ =>
+            have huLock₁ := lockedTrue_mono hle₁ huLock
+            have hu_le_T : uv ≤ st₁.T_rows := by
+              have huEq := lockedEq_eval huLock₁ (envMatch_witnessEnv st₁.queried)
+              rw [← huEq]
+              exact maxSipserGuard_true_implies_le_T_rows W.hm W.dec W.survEmbed W.hSipserBridge
+                st₁ ρ x u hx (by rw [huEq]; exact huvBd) (by rw [← hφeq]; exact lockedTrue_eval hlφ)
+            have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
+              fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono hle₁ (hΓ γ hm).2⟩
+            have hΔ₂ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
+              (List.mem_cons.mp hm).elim
+                (fun heq => by rw [heq, hψeq]; exact .shape3 hx ⟨uv, hu_le_T, huLock₁⟩)
+                (fun hm' => hΔ₁ δ hm')
+            let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ := walk₂ st₁
+              (bin_row_lt₂_after hR₁ hr hRow) (bin_q_lt₂_after hq₁ hr hq hQ) hΓ₁ hΔ₂
+            memConsCase hm₂
+              (fun heq => False.elim (by rw [heq, hψeq, isRelSigmaKb_shape3_false] at hS₂; cases hS₂))
+              (fun hm' => ⟨(st₂, w₂), hle₂, hR₂, hq₂, .tail _ hm', hS₂, hl₂⟩)
+  | .isShape5 x z hx hφeq hψeq hZex =>
+      obtain ⟨zv, hz1, hzT, hzLock⟩ := Classical.indefiniteDescription _ hZex
+      have hΔ₂ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
+        (List.mem_cons.mp hm).elim
+          (fun heq => by rw [heq, hψeq]; exact .shape6 hx ⟨zv, hz1, hzT, hzLock⟩)
+          (fun hm' => hΔTail δ hm')
+      let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ := walk₂ st
+        (bin_row_lt₂ hr hRow) (by clear * - hr hq hQ; omega) hΓ hΔ₂
+      exact memConsCase hm₂
+        (fun heq => False.elim (by rw [heq, hψeq, isRelSigmaKb_shape6_false] at hS₂; cases hS₂))
+        (fun hm' => ⟨(st₂, w₂), hle₂, by clear * - hR₂ hr; omega, by clear * - hq₂ hr hq; omega,
+          .tail _ hm', hS₂, hl₂⟩)
+
+open Classical in
+private noncomputable def walkExBR
+    {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
+    (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly)
+    (P : PolyBound) {ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (st : AdvState W.m W.B) (ρ : Fin ctx → Nat) (hρ : maxBitLen ρ ≤ P.eval W.m)
+    {t : RelPV1Term ctx} {φ : RelBussForm (ctx + 1)} (u : RelPV1Term ctx)
+    {r1 r2 rP q1 q2 qP : Nat}
+    (hr : r1 + r2 ≤ rP) (hq : q1 * W.Hmax + q2 * W.Hmax + 4 * W.Hmax ≤ qP * W.Hmax) (hq2Pos : 1 ≤ q2)
+    (hRow : st.T_rows + rP < 2 ^ W.m - 1) (hQ : st.queried.length + qP * W.Hmax + rP < W.B)
+    (hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs)
+    (hMemLe : checkTask d (.le u t) P ∈ topOPVs)
+    (hMemPhiU : checkTask d (φ.subst (relSubstOne u)) P ∈ topOPVs)
+    (hMemUEq : checkTask d (.eq (.var 0) (u.rename Fin.succ)) (P.max ((relLenPoly u.toFunc).comp P)) ∈ topOPVs)
+    (hΓ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ)
+    (hΔ : ∀ δ ∈ .exB t φ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ)
+    (walk₁ : ∀ (st0 : AdvState W.m W.B),
+      st0.T_rows + r1 < 2 ^ W.m - 1 → st0.queried.length + q1 * W.Hmax + r1 < W.B →
+      (∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 ρ γ) →
+      (∀ δ ∈ .le u t :: Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+      WalkOut W st0 r1 (q1 * W.Hmax + r1) ρ (.le u t :: Δ))
+    (walk₂ : ∀ (st0 : AdvState W.m W.B),
+      st0.T_rows + r2 < 2 ^ W.m - 1 → st0.queried.length + q2 * W.Hmax + r2 < W.B →
+      (∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 ρ γ) →
+      (∀ δ ∈ φ.subst (relSubstOne u) :: Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+      WalkOut W st0 r2 (q2 * W.Hmax + r2) ρ (φ.subst (relSubstOne u) :: Δ)) :
+    WalkOut W st rP (qP * W.Hmax + rP) ρ (.exB t φ :: Δ) := by
+  let P' := P.max ((relLenPoly u.toFunc).comp P)
+  have hΔTail : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm => hΔ δ (.tail _ hm)
+  match exBDeltaView (hΔ (.exB t φ) List.mem_cons_self) with
+  | .isSigma hExS hExNot =>
+      have hφS := isRelSigmaKb_of_exB hExS
+      have hφuS : IsRelSigmaKb (d + 1) (φ.subst (relSubstOne u)) = true := by rw [isRelSigmaKb_subst]; exact hφS
+      if hleSat : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ u ≤
+          evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t then
+        let lkLe := lockSigmaFormula W st ρ P hρ (.le u t)
+          (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hMemLe hleSat
+        let st₁ := lkLe.1
+        if hφuSat : RelSat (refOracle W.dec (witnessEnv st₁.queried)) ρ (φ.subst (relSubstOne u)) then
+          let lkφ := lockSigmaFormula W st₁ ρ P hρ (φ.subst (relSubstOne u)) hφuS hMemPhiU hφuSat
+          exact ⟨(lkφ.1, .exB t φ), AdvState.le_trans lkLe.2.1 lkφ.2.1,
+            by rw [lkφ.2.2.1, lkLe.2.2.1]; exact Nat.le_add_right _ _,
+            bin_q_exit_lock lkLe.2.2.2.2.1 lkφ.2.2.2.2.1 hq (by omega), List.mem_cons_self, hExS,
+            fun y hy => by
+              have hφY := lkφ.2.2.2.2.2 y hy; rw [relSat_substOne] at hφY
+              exact ⟨_, lkLe.2.2.2.2.2 y (envMatch_of_advLe lkφ.2.1 hy), hφY⟩⟩
+        else
+          have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
+            fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono lkLe.2.1 (hΓ γ hm).2⟩
+          have hΔ₁ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
+            (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφuS hφuSat)
+              (fun hm' => deltaFormulaOK_of_const_witnessEnv lkLe.2.1 lkLe.2.2.2.1 (hΔTail δ hm'))
+          let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ := walk₂ st₁
+            (lkLe.2.2.1 ▸ bin_row_lt₂ hr hRow) (bin_q_lt₂ lkLe.2.2.2.2.1 hr hq (by omega) hQ) hΓ₁ hΔ₁
+          have hR' : st₂.T_rows ≤ st.T_rows + rP := by
+            dsimp only at hR₂ ⊢; rw [lkLe.2.2.1] at hR₂; clear * - hR₂ hr; omega
+          have hq' := bin_q_exit₂ lkLe.2.2.2.2.1 hq₂ hr hq (by omega)
+          exact memConsCase hm₂
+            (fun heq => ⟨(st₂, .exB t φ), AdvState.le_trans lkLe.2.1 hle₂, hR', hq',
+              List.mem_cons_self, hExS, fun y hy => by
+                have hφY := hl₂ y hy; rw [heq, relSat_substOne] at hφY
+                exact ⟨_, lkLe.2.2.2.2.2 y (envMatch_of_advLe hle₂ hy), hφY⟩⟩)
+            (fun hm' => ⟨(st₂, w₂), AdvState.le_trans lkLe.2.1 hle₂, hR', hq', .tail _ hm', hS₂, hl₂⟩)
+      else
+        have hΔ₀ : ∀ δ ∈ .le u t :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
+          (List.mem_cons.mp hm).elim
+            (fun heq => by rw [heq]; exact .isSigma (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hleSat)
+            (fun hm' => hΔTail δ hm')
+        exact finishAfterPrincipal W P ρ hρ st (rB₂ := r2) (qB₂ := q2 * W.Hmax + r2)
+          (.le u t) Δ (.exB t φ :: Δ) hMemDelta hΔTail (fun _ hw => .tail _ hw) (bin_finish_bd hr hq (by omega))
+          (walk₁ st (bin_row_lt₁ hr hRow) (bin_q_lt₁ hr hq hQ) hΓ hΔ₀)
+          fun st₁ hle₁ hR₁ hq₁ hlLe hΔ₁ =>
+            if hφuSat : RelSat (refOracle W.dec (witnessEnv st₁.queried)) ρ (φ.subst (relSubstOne u)) then
+              let lkφ := lockSigmaFormula W st₁ ρ P hρ (φ.subst (relSubstOne u)) hφuS hMemPhiU hφuSat
+              have hWLe : W.Hmax ≤ q2 * W.Hmax := Nat.le_mul_of_pos_left W.Hmax hq2Pos
+              have hqφ : lkφ.1.queried.length ≤ st₁.queried.length + W.Hmax := lkφ.2.2.2.2.1
+              ⟨(lkφ.1, .exB t φ), lkφ.2.1, (by rw [lkφ.2.2.1]; exact Nat.le_add_right _ _),
+                (by dsimp only; clear * - hqφ hWLe; omega), List.mem_cons_self, hExS, fun y hy => by
+                  have hφY := lkφ.2.2.2.2.2 y hy; rw [relSat_substOne] at hφY
+                  exact ⟨_, hlLe y (envMatch_of_advLe lkφ.2.1 hy), hφY⟩⟩
+            else
+              have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
+                fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono hle₁ (hΓ γ hm).2⟩
+              have hΔ₂ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
+                (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφuS hφuSat)
+                  (fun hm' => hΔ₁ δ hm')
+              let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ := walk₂ st₁
+                (bin_row_lt₂_after hR₁ hr hRow) (bin_q_lt₂_after hq₁ hr hq hQ) hΓ₁ hΔ₂
+              memConsCase hm₂
+                (fun heq => ⟨(st₂, .exB t φ), hle₂, hR₂, hq₂, List.mem_cons_self, hExS, fun y hy => by
+                  have hφY := hl₂ y hy; rw [heq, relSat_substOne] at hφY
+                  exact ⟨_, hlLe y (envMatch_of_advLe hle₂ hy), hφY⟩⟩)
+                (fun hm' => ⟨(st₂, w₂), hle₂, hR₂, hq₂, .tail _ hm', hS₂, hl₂⟩)
+  | .isShape1 x hx hteq hφu =>
+      if hleSat : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ u ≤
+          evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t then
+        let lt := lockTermValue W st ρ P P' hρ u rfl hMemUEq
+        let uv := lt.1.1; let st₁ := lt.1.2
+        have huvBd : uv ≤ 2 ^ W.m - 1 := by
+          have htEval : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t = 2 ^ W.m - 1 := by
+            rw [hteq]; simp [evalRelTerm, hx]
+          dsimp only [uv]; rw [lt.2.1, ← htEval]; exact hleSat
+        have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
+          fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono lt.2.2.1 (hΓ γ hm).2⟩
+        have hΔ₁ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
+          (List.mem_cons.mp hm).elim
+            (fun heq => by rw [heq, hφu u]; exact .shape2 hx ⟨uv, huvBd, lt.2.2.2.2.2.2⟩)
+            (fun hm' => deltaFormulaOK_of_const_witnessEnv lt.2.2.1 lt.2.2.2.2.1 (hΔTail δ hm'))
+        let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ := walk₂ st₁
+          (lt.2.2.2.1 ▸ bin_row_lt₂ hr hRow) (bin_q_lt₂ lt.2.2.2.2.2.1 hr hq (by omega) hQ) hΓ₁ hΔ₁
+        exact memConsCase hm₂
+          (fun heq => False.elim (by rw [heq, hφu u, isRelSigmaKb_shape2_false] at hS₂; cases hS₂))
+          (fun hm' => ⟨(st₂, w₂), AdvState.le_trans lt.2.2.1 hle₂,
+            by dsimp only at hR₂ ⊢; rw [lt.2.2.2.1] at hR₂; clear * - hR₂ hr; omega,
+            bin_q_exit₂ lt.2.2.2.2.2.1 hq₂ hr hq (by omega), .tail _ hm', hS₂, hl₂⟩)
+      else
+        have hΔ₀ : ∀ δ ∈ .le u t :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
+          (List.mem_cons.mp hm).elim
+            (fun heq => by rw [heq]; exact .isSigma (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hleSat)
+            (fun hm' => hΔTail δ hm')
+        exact finishAfterPrincipal W P ρ hρ st (rB₂ := r2) (qB₂ := q2 * W.Hmax + r2 + W.Hmax)
+          (.le u t) Δ (.exB t φ :: Δ) hMemDelta hΔTail (fun _ hw => .tail _ hw)
+          (bin_finish_bd_ex hr hq (by omega))
+          (walk₁ st (bin_row_lt₁ hr hRow) (bin_q_lt₁ hr hq hQ) hΓ hΔ₀)
+          fun st₁ hle₁ hR₁ hq₁ hlLe hΔ₁ =>
+            let lt := lockTermValue W st₁ ρ P P' hρ u rfl hMemUEq
+            let uv := lt.1.1; let st₂ := lt.1.2
+            have huvBd : uv ≤ 2 ^ W.m - 1 := by
+              have htEval : evalRelTerm (refOracle W.dec (witnessEnv st₁.queried)) ρ t = 2 ^ W.m - 1 := by
+                rw [hteq]; simp [evalRelTerm, hx]
+              dsimp only [uv]; rw [lt.2.1, ← htEval]; exact lockedTrue_eval hlLe
+            have hΓ₂ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₂ ρ γ :=
+              fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono (AdvState.le_trans hle₁ lt.2.2.1) (hΓ γ hm).2⟩
+            have hΔ₂ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ, DeltaFormulaOK (d := d) W.dec st₂ ρ δ := fun δ hm =>
+              (List.mem_cons.mp hm).elim
+                (fun heq => by rw [heq, hφu u]; exact .shape2 hx ⟨uv, huvBd, lt.2.2.2.2.2.2⟩)
+                (fun hm' => deltaFormulaOK_of_const_witnessEnv lt.2.2.1 lt.2.2.2.2.1 (hΔ₁ δ hm'))
+            have h1 : st₂.queried.length ≤ st₁.queried.length + W.Hmax := lt.2.2.2.2.2.1
+            let ⟨⟨st₃, w₃⟩, hle₃, hR₃, hq₃, hm₃, hS₃, hl₃⟩ := walk₂ st₂
+              (lt.2.2.2.1 ▸ bin_row_lt₂_after hR₁ hr hRow)
+              (by clear * - hq₁ h1 hr hq hQ; omega) hΓ₂ hΔ₂
+            memConsCase hm₃
+              (fun heq => False.elim (by rw [heq, hφu u, isRelSigmaKb_shape2_false] at hS₃; cases hS₃))
+              (fun hm' => ⟨(st₃, w₃), AdvState.le_trans lt.2.2.1 hle₃,
+                lt.2.2.2.1 ▸ hR₃,
+                (by clear * - hq₃ h1; omega),
+                .tail _ hm', hS₃, hl₃⟩)
+
+open Classical in
+private noncomputable def walkAllBR
+    {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
+    (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly)
+    (P : PolyBound) {ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (st : AdvState W.m W.B) (ρ : Fin ctx → Nat) (hρ : maxBitLen ρ ≤ P.eval W.m)
+    {t : RelPV1Term ctx} {φ : RelBussForm (ctx + 1)} {rSub qSub rP qP : Nat}
+    (hr : rSub + 1 ≤ rP) (hqP : (qSub + 3) * W.Hmax ≤ qP * W.Hmax)
+    (hRow : st.T_rows + rP < 2 ^ W.m - 1)
+    (hQ : st.queried.length + qP * W.Hmax + rP < W.B)
+    (hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs)
+    (hMemLe : checkTask d (.le (.var 0) (t.rename Fin.succ)) (P.max ((relLenPoly t.toFunc).comp P)) ∈ topOPVs)
+    (hMemDual : dualNegCheckTask d φ (P.max ((relLenPoly t.toFunc).comp P)) ∈ topOPVs)
+    (hΓ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ)
+    (hΔ : ∀ δ ∈ .allB t φ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ)
+    (walkSub : ∀ (v : Nat) (st0 : AdvState W.m W.B),
+      maxBitLen (consEnv v ρ) ≤ (P.max ((relLenPoly t.toFunc).comp P)).eval W.m →
+      st0.T_rows + rSub < 2 ^ W.m - 1 → st0.queried.length + qSub * W.Hmax + rSub < W.B →
+      (∀ γ ∈ .le (.var 0) (t.rename Fin.succ) :: Γ.map (·.rename Fin.succ),
+        IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 (consEnv v ρ) γ) →
+      (∀ δ ∈ φ :: Δ.map (·.rename Fin.succ),
+        DeltaFormulaOK (d := d) W.dec st0 (consEnv v ρ) δ) →
+      WalkOut W st0 rSub (qSub * W.Hmax + rSub) (consEnv v ρ) (φ :: Δ.map (·.rename Fin.succ))) :
+    WalkOut W st rP (qP * W.Hmax + rP) ρ (.allB t φ :: Δ) := by
+  let P' := P.max ((relLenPoly t.toFunc).comp P)
+  match allBDeltaView (hΔ (.allB t φ) List.mem_cons_self) with
+  | .isSigma hAllS hAllNot =>
+      have hAllSplit := isRelSigmaKb_of_allB hAllS
+      have hφS : IsRelSigmaKb (d + 1) φ = true := isRelSigmaKb_succ_of_isRelPiKb d hAllSplit.2
+      have hExNot : ∃ v ≤ evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t,
+          ¬ RelSat (refOracle W.dec (witnessEnv st.queried)) (consEnv v ρ) φ :=
+        Classical.byContradiction fun h => hAllNot fun v hv =>
+          Classical.byContradiction fun hnot => h ⟨v, hv, hnot⟩
+      obtain ⟨v, hvLe, hvNot⟩ := Classical.indefiniteDescription _ hExNot
+      have hvP' : maxBitLen (consEnv v ρ) ≤ P'.eval W.m := by
+        rw [maxBitLen_consEnv]
+        exact Nat.max_le.mpr
+          ⟨Nat.le_trans (Nat.le_trans (bitLen_mono hvLe) (relTerm_bitLen_le_poly _ ρ P hρ t))
+            (PolyBound.le_eval_max_right _ _ W.m), Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
+      have hLeSat : RelSat (refOracle W.dec (witnessEnv st.queried)) (consEnv v ρ)
+          (.le (.var 0) (t.rename Fin.succ)) := by
+        simp only [RelSat, evalRelTerm, evalRelTerm_rename, consEnv_zero, consEnv_succ]; exact hvLe
+      let lkLe := lockSigmaFormula W st (consEnv v ρ) P' hvP'
+        (.le (.var 0) (t.rename Fin.succ)) (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hMemLe hLeSat
+      let st₁ := lkLe.1
+      have hvNot₁ : ¬ RelSat (refOracle W.dec (witnessEnv st₁.queried)) (consEnv v ρ) φ := by
+        rw [lkLe.2.2.2.1]; exact hvNot
+      let lkNeg := lockNegPiBody W hAllSplit.1 st₁ (consEnv v ρ) P' hvP' φ hAllSplit.2 hMemDual hvNot₁
+      let st₂ := lkNeg.1
+      have hle02 : st.le st₂ := AdvState.le_trans lkLe.2.1 lkNeg.2.1
+      have hw02 : witnessEnv st₂.queried = witnessEnv st.queried := lkNeg.2.2.2.1.trans lkLe.2.2.2.1
+      have hΓ₂ : ∀ γ ∈ .le (.var 0) (t.rename Fin.succ) :: Γ.map (·.rename Fin.succ),
+          IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₂ (consEnv v ρ) γ := fun γ hm =>
+        (List.mem_cons.mp hm).elim
+          (fun heq => by rw [heq]; exact ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl,
+            lockedTrue_mono lkNeg.2.1 lkLe.2.2.2.2.2⟩)
+          (fun hm1 => gammaRenameOK hle02 v hΓ γ hm1)
+      have hΔ₂ : ∀ δ ∈ φ :: Δ.map (·.rename Fin.succ), DeltaFormulaOK (d := d) W.dec st₂ (consEnv v ρ) δ :=
+        fun δ hm => (List.mem_cons.mp hm).elim
+          (fun heq => by rw [heq]; exact .isSigma hφS (by rw [lkNeg.2.2.2.1]; exact hvNot₁))
+          (fun hm1 => deltaRenameOK v (fun δ₀ hδ₀ =>
+            deltaFormulaOK_of_const_witnessEnv hle02 hw02 (hΔ δ₀ (.tail _ hδ₀))) δ hm1)
+      have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lkLe.2.2.2.2.1
+      have h2 : st₂.queried.length ≤ st₁.queried.length + W.Hmax := lkNeg.2.2.2.2.1
+      have outSub := liftRenamedOut W (ΔOut := .allB t φ :: Δ) (rBOut := rSub) (qBOut := qSub * W.Hmax + rSub)
+        (fun _ h => .tail _ h) ⟨le_rfl, le_rfl⟩
+        (walkSub v st₂ hvP'
+          (by rw [lkNeg.2.2.1, lkLe.2.2.1]; clear * - hr hRow; omega)
+          (by have hMul := Nat.add_mul qSub 3 W.Hmax
+              clear * - h1 h2 hr hqP hQ hMul; omega)
+          hΓ₂ hΔ₂)
+        fun stOut hleOut _ _ _ hl =>
+          False.elim (lkNeg.2.2.2.2.2 (witnessEnv stOut.queried)
+            (envMatch_of_advLe hleOut (envMatch_witnessEnv _)) (lockedTrue_eval hl))
+      rcases outSub with ⟨⟨stOut, wOut⟩, hle, hR, hq, hm, hS, hl⟩
+      exact ⟨(stOut, wOut), AdvState.le_trans hle02 hle,
+        by dsimp only at hR ⊢; rw [lkNeg.2.2.1, lkLe.2.2.1] at hR; clear * - hR hr; omega,
+        by have hMul := Nat.add_mul qSub 3 W.Hmax
+           dsimp only at hq ⊢; clear * - h1 h2 hq hr hqP hMul; omega,
+        hm, hS, hl⟩
+  | .isShape3 x u hx hteq hφeq hUex =>
+      obtain ⟨uv, huvT, huLock⟩ := Classical.indefiniteDescription _ hUex
+      have hT_lt : st.T_rows + 1 < 2 ^ W.m := by
+        have hpos : 0 < 2 ^ W.m := Nat.two_pow_pos W.m; clear * - hr hRow hpos; omega
+      have hq_lt : st.queried.length < W.B := by
+        have hMul := Nat.add_mul qSub 3 W.Hmax; clear * - hqP hQ hMul; omega
+      let act := activateRow W.hBpos st hT_lt hq_lt
+      let st₁ := act.1; let zNew := st₁.T_rows
+      have hz1' : st₁.T_rows = st.T_rows + 1 := act.2.2.1
+      have hqa : st₁.queried.length = st.queried.length + 1 := act.2.2.2
+      match scanAndLockDelta W st₁ ρ P hρ Δ hMemDelta
+          (fun δ hm hsf => deltaShape_preserved_of_advLe act.2.1 (hΔ δ (.tail _ hm)) hsf) with
+      | PSum.inr ⟨⟨st₂, w₀⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ =>
+          exact ⟨(st₂, w₀), AdvState.le_trans act.2.1 hle₂,
+            by dsimp only at hR₂ ⊢; rw [hR₂, hz1']; clear * - hr; omega,
+            by have hMul := Nat.add_mul qSub 3 W.Hmax
+               dsimp only at hq₂ ⊢; clear * - hq₂ hqa hr hqP hMul; omega,
+            .tail _ hm₂, hS₂, hl₂⟩
+      | PSum.inl hΔ₁ =>
+          have hzP' : maxBitLen (consEnv zNew ρ) ≤ P'.eval W.m := by
+            rw [maxBitLen_consEnv]
+            have hzLe : zNew ≤ evalRelTerm (refOracle W.dec (witnessEnv st₁.queried)) ρ t := by
+              rw [hteq]; simp only [evalRelTerm, hx]
+              change st₁.T_rows ≤ 2 ^ W.m - 1; clear * - hT_lt hz1'; omega
+            exact Nat.max_le.mpr
+              ⟨Nat.le_trans (Nat.le_trans (bitLen_mono hzLe) (relTerm_bitLen_le_poly _ ρ P hρ t))
+                (PolyBound.le_eval_max_right _ _ W.m), Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
+          have hΓ₁ : ∀ γ ∈ .le (.var 0) (t.rename Fin.succ) :: Γ.map (·.rename Fin.succ),
+              IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ (consEnv zNew ρ) γ := fun γ hm =>
+            (List.mem_cons.mp hm).elim
+              (fun heq => by
+                rw [heq]; refine ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl, fun y _ => ?_⟩
+                rw [hteq]; simp only [RelSat, evalRelTerm, evalRelTerm_rename, consEnv_zero, consEnv_succ, hx]
+                change st₁.T_rows ≤ 2 ^ W.m - 1; clear * - hT_lt hz1'; omega)
+              (fun hm1 => gammaRenameOK act.2.1 zNew hΓ γ hm1)
+          have hΔ_sub : ∀ δ ∈ φ :: Δ.map (·.rename Fin.succ),
+              DeltaFormulaOK (d := d) W.dec st₁ (consEnv zNew ρ) δ :=
+            fun δ hm => (List.mem_cons.mp hm).elim
+              (fun heq => by
+                rw [heq, hφeq]
+                refine .shape4 (by simpa [consEnv_succ] using hx)
+                  ⟨uv, zNew, by clear * - huvT hz1'; omega, by change 1 ≤ st₁.T_rows; omega, Nat.le_refl _,
+                    by change uv < st₁.T_rows; clear * - huvT hz1'; omega, ?_, ?_⟩
+                · intro y hy
+                  have h0 := huLock y (envMatch_of_advLe act.2.1 hy)
+                  simp only [RelSat, evalRelTerm, evalRelTerm_rename, consEnv_zero, consEnv_succ] at h0 ⊢
+                  exact h0
+                · intro y _; simp only [RelSat, evalRelTerm, evalRelTerm_rename, consEnv_zero, consEnv_succ])
+              (fun hm1 => deltaRenameOK zNew hΔ₁ δ hm1)
+          let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkSub zNew st₁ hzP'
+            (by rw [hz1']; clear * - hr hRow; omega)
+            (by have hMul := Nat.add_mul qSub 3 W.Hmax; clear * - hqa hr hqP hQ hMul; omega) hΓ₁ hΔ_sub
+          exact memConsCase hm
+            (fun heq => False.elim (by rw [heq, hφeq, isRelSigmaKb_shape4_false] at hS; cases hS))
+            (fun hm1 => walkOutLiftRename W (AdvState.le_trans act.2.1 hle) (List.mem_cons_of_mem _ hm1)
+              (by dsimp only at hR ⊢; rw [hz1'] at hR; clear * - hR hr; omega)
+              (by have hMul := Nat.add_mul qSub 3 W.Hmax
+                  dsimp only at hq ⊢; clear * - hq hqa hr hqP hMul; omega)
+              hS hl)
+  | .isShape6 x z hx hteq hφeq hZex =>
+      obtain ⟨zv, hz1, hzT, hzLock⟩ := Classical.indefiniteDescription _ hZex
+      have hz_lt : zv < 2 ^ W.m := by clear * - hzT hRow; omega
+      obtain ⟨_, hExC⟩ := Classical.indefiniteDescription _
+        (shape6Body_lockedFalse_of_active W.hm W.dec W.survEmbed W.hSurvInj W.hSipserBridge
+          st ρ x z hx hz1 hzT hz_lt hzLock)
+      obtain ⟨cVal, hcLe, hcFalse⟩ := Classical.indefiniteDescription _ hExC
+      have hcP' : maxBitLen (consEnv cVal ρ) ≤ P'.eval W.m := by
+        rw [maxBitLen_consEnv]
+        have htEval : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t = 2 ^ (4 * W.m) - 1 := by
+          rw [hteq]
+          have hid := evalRelTerm_iterDblTerm (refOracle W.dec (witnessEnv st.queried)) ρ
+            (.var x) (m := W.m) (by have := W.hm; omega) (by simp [evalRelTerm, hx]) 2
+          simpa [show (2 ^ 2 * W.m) = 4 * W.m by omega] using hid
+        have hcBL : bitLen cVal ≤ ((relLenPoly t.toFunc).comp P).eval W.m := by
+          have h1 := bitLen_mono hcLe; rw [← htEval] at h1
+          exact Nat.le_trans h1 (relTerm_bitLen_le_poly _ ρ P hρ t)
+        exact Nat.max_le.mpr ⟨Nat.le_trans hcBL (PolyBound.le_eval_max_right _ _ W.m),
+          Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
+      have hΓ₁ : ∀ γ ∈ .le (.var 0) (t.rename Fin.succ) :: Γ.map (·.rename Fin.succ),
+          IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st (consEnv cVal ρ) γ := fun γ hm =>
+        (List.mem_cons.mp hm).elim
+          (fun heq => by
+            rw [heq]; refine ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl, fun y _ => ?_⟩
+            rw [hteq]
+            have hid := evalRelTerm_iterDblTerm (refOracle W.dec y) (consEnv cVal ρ)
+              (.var x.succ) (m := W.m) (by have := W.hm; omega) (by simp [evalRelTerm, consEnv_succ, hx]) 2
+            simp only [RelSat, evalRelTerm, iterDblTerm_rename, consEnv_zero]
+            change cVal ≤ evalRelTerm (refOracle W.dec y) (consEnv cVal ρ) (iterDblTerm 2 (.var x.succ))
+            rw [hid]; simpa [show (2 ^ 2 * W.m) = 4 * W.m by omega] using hcLe)
+          (fun hm1 => gammaRenameOK (AdvState.le_refl st) cVal hΓ γ hm1)
+      have hΔ₁ : ∀ δ ∈ φ :: Δ.map (·.rename Fin.succ), DeltaFormulaOK (d := d) W.dec st (consEnv cVal ρ) δ :=
+        fun δ hm => (List.mem_cons.mp hm).elim
+          (fun heq => by
+            rw [heq, hφeq]
+            exact .isSigma (isRelSigmaKb_shape6Body _ _ _)
+              (hcFalse (witnessEnv st.queried) (envMatch_witnessEnv st.queried)))
+          (fun hm1 => deltaRenameOK cVal (fun δ₀ hδ₀ => hΔ δ₀ (.tail _ hδ₀)) δ hm1)
+      let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkSub cVal st hcP'
+        (by clear * - hr hRow; omega)
+        (by have hMul := Nat.add_mul qSub 3 W.Hmax; clear * - hr hqP hQ hMul; omega) hΓ₁ hΔ₁
+      exact memConsCase hm
+        (fun heq => False.elim (by
+          have hTrue := lockedTrue_eval hl; rw [heq, hφeq] at hTrue
+          exact hcFalse (witnessEnv st'.queried) (envMatch_witness_of_advLe hle) hTrue))
+        (fun hm1 => walkOutLiftRename W hle (List.mem_cons_of_mem _ hm1)
+          (by dsimp only at hR ⊢; clear * - hR hr; omega)
+          (by have hMul := Nat.add_mul qSub 3 W.Hmax
+              dsimp only at hq ⊢; clear * - hq hr hqP hMul; omega)
+          hS hl)
+
+open Classical in
+private noncomputable def walkExSharpR
+    {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
+    (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly)
+    (P : PolyBound) {ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (st : AdvState W.m W.B) (ρ : Fin ctx → Nat) (hρ : maxBitLen ρ ≤ P.eval W.m)
+    {t : RelPV1Term ctx} {φ : RelBussForm (ctx + 1)} (u : RelPV1Term ctx)
+    {r1 r2 rP q1 q2 qP : Nat}
+    (hr : r1 + r2 ≤ rP) (hq : q1 * W.Hmax + q2 * W.Hmax + 3 * W.Hmax ≤ qP * W.Hmax) (hq2Pos : 1 ≤ q2)
+    (hRow : st.T_rows + rP < 2 ^ W.m - 1) (hQ : st.queried.length + qP * W.Hmax + rP < W.B)
+    (hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs)
+    (hMemLe : checkTask d (.le u (relBitLenTerm t)) P ∈ topOPVs)
+    (hMemPhiU : checkTask d (φ.subst (relSubstOne u)) P ∈ topOPVs)
+    (hΓ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ)
+    (hΔ : ∀ δ ∈ .exSharp t φ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ)
+    (walk₁ : ∀ (st0 : AdvState W.m W.B),
+      st0.T_rows + r1 < 2 ^ W.m - 1 → st0.queried.length + q1 * W.Hmax + r1 < W.B →
+      (∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 ρ γ) →
+      (∀ δ ∈ .le u (relBitLenTerm t) :: Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+      WalkOut W st0 r1 (q1 * W.Hmax + r1) ρ (.le u (relBitLenTerm t) :: Δ))
+    (walk₂ : ∀ (st0 : AdvState W.m W.B),
+      st0.T_rows + r2 < 2 ^ W.m - 1 → st0.queried.length + q2 * W.Hmax + r2 < W.B →
+      (∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 ρ γ) →
+      (∀ δ ∈ φ.subst (relSubstOne u) :: Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+      WalkOut W st0 r2 (q2 * W.Hmax + r2) ρ (φ.subst (relSubstOne u) :: Δ)) :
+    WalkOut W st rP (qP * W.Hmax + rP) ρ (.exSharp t φ :: Δ) := by
+  let hEx := deltaFormulaOK_exSharp (hΔ (.exSharp t φ) List.mem_cons_self)
+  have hφS : IsRelSigmaKb (d + 1) φ = true := by simpa [isRelSigmaKb_exSharp_eq] using hEx.1
+  have hφuS : IsRelSigmaKb (d + 1) (φ.subst (relSubstOne u)) = true := by rw [isRelSigmaKb_subst]; exact hφS
+  have hΔTail : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm => hΔ δ (.tail _ hm)
+  if hleSat : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ u ≤
+      bitLen (evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t) then
+    let lkLe := lockSigmaFormula W st ρ P hρ (.le u (relBitLenTerm t))
+      (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hMemLe (by simpa [RelSat, evalRelTerm_bitLen] using hleSat)
+    let st₁ := lkLe.1
+    if hφuSat : RelSat (refOracle W.dec (witnessEnv st₁.queried)) ρ (φ.subst (relSubstOne u)) then
+      let lkφ := lockSigmaFormula W st₁ ρ P hρ (φ.subst (relSubstOne u)) hφuS hMemPhiU hφuSat
+      exact ⟨(lkφ.1, .exSharp t φ), AdvState.le_trans lkLe.2.1 lkφ.2.1,
+        by rw [lkφ.2.2.1, lkLe.2.2.1]; exact Nat.le_add_right _ _,
+        bin_q_exit_lock lkLe.2.2.2.2.1 lkφ.2.2.2.2.1 hq (by omega), List.mem_cons_self, hEx.1,
+        fun y hy => by
+          have hleY := lkLe.2.2.2.2.2 y (envMatch_of_advLe lkφ.2.1 hy)
+          have hφY := lkφ.2.2.2.2.2 y hy; rw [relSat_substOne] at hφY
+          exact ⟨_, by simpa [RelSat, evalRelTerm_bitLen] using hleY, hφY⟩⟩
+    else
+      have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
+        fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono lkLe.2.1 (hΓ γ hm).2⟩
+      have hΔ₁ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
+        (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφuS hφuSat)
+          (fun hm' => deltaFormulaOK_of_const_witnessEnv lkLe.2.1 lkLe.2.2.2.1 (hΔTail δ hm'))
+      let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ := walk₂ st₁
+        (lkLe.2.2.1 ▸ bin_row_lt₂ hr hRow) (bin_q_lt₂ lkLe.2.2.2.2.1 hr hq (by omega) hQ) hΓ₁ hΔ₁
+      have hR' : st₂.T_rows ≤ st.T_rows + rP := by
+        dsimp only at hR₂ ⊢; rw [lkLe.2.2.1] at hR₂; clear * - hR₂ hr; omega
+      have hq' := bin_q_exit₂ lkLe.2.2.2.2.1 hq₂ hr hq (by omega)
+      exact memConsCase hm₂
+        (fun heq => ⟨(st₂, .exSharp t φ), AdvState.le_trans lkLe.2.1 hle₂, hR', hq',
+          List.mem_cons_self, hEx.1, fun y hy => by
+            have hleY := lkLe.2.2.2.2.2 y (envMatch_of_advLe hle₂ hy)
+            have hφY := hl₂ y hy; rw [heq, relSat_substOne] at hφY
+            exact ⟨_, by simpa [RelSat, evalRelTerm_bitLen] using hleY, hφY⟩⟩)
+        (fun hm' => ⟨(st₂, w₂), AdvState.le_trans lkLe.2.1 hle₂, hR', hq', .tail _ hm', hS₂, hl₂⟩)
+  else
+    have hΔ₀ : ∀ δ ∈ .le u (relBitLenTerm t) :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := by
+      intro δ hm
+      rcases List.mem_cons.mp hm with rfl | hm'
+      · exact .isSigma (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl)
+          (by simpa [RelSat, evalRelTerm_bitLen] using hleSat)
+      · exact hΔTail δ hm'
+    exact finishAfterPrincipal W P ρ hρ st (rB₂ := r2) (qB₂ := q2 * W.Hmax + r2)
+      (.le u (relBitLenTerm t)) Δ (.exSharp t φ :: Δ) hMemDelta hΔTail (fun _ hw => .tail _ hw)
+      (bin_finish_bd hr hq (by omega))
+      (walk₁ st (bin_row_lt₁ hr hRow) (bin_q_lt₁ hr hq hQ) hΓ hΔ₀)
+      fun st₁ hle₁ hR₁ hq₁ hlLe hΔ₁ =>
+        if hφuSat : RelSat (refOracle W.dec (witnessEnv st₁.queried)) ρ (φ.subst (relSubstOne u)) then
+          let lkφ := lockSigmaFormula W st₁ ρ P hρ (φ.subst (relSubstOne u)) hφuS hMemPhiU hφuSat
+          have hWLe : W.Hmax ≤ q2 * W.Hmax := Nat.le_mul_of_pos_left W.Hmax hq2Pos
+          have hqφ : lkφ.1.queried.length ≤ st₁.queried.length + W.Hmax := lkφ.2.2.2.2.1
+          ⟨(lkφ.1, .exSharp t φ), lkφ.2.1, (by rw [lkφ.2.2.1]; exact Nat.le_add_right _ _),
+            (by dsimp only; clear * - hqφ hWLe; omega), List.mem_cons_self, hEx.1, fun y hy => by
+              have hleY := hlLe y (envMatch_of_advLe lkφ.2.1 hy)
+              have hφY := lkφ.2.2.2.2.2 y hy; rw [relSat_substOne] at hφY
+              exact ⟨_, by simpa [RelSat, evalRelTerm_bitLen] using hleY, hφY⟩⟩
+        else
+          have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
+            fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono hle₁ (hΓ γ hm).2⟩
+          have hΔ₂ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
+            (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφuS hφuSat)
+              (fun hm' => hΔ₁ δ hm')
+          let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ := walk₂ st₁
+            (bin_row_lt₂_after hR₁ hr hRow) (bin_q_lt₂_after hq₁ hr hq hQ) hΓ₁ hΔ₂
+          memConsCase hm₂
+            (fun heq => ⟨(st₂, .exSharp t φ), hle₂, hR₂, hq₂, List.mem_cons_self, hEx.1, fun y hy => by
+              have hleY := hlLe y (envMatch_of_advLe hle₂ hy)
+              have hφY := hl₂ y hy; rw [heq, relSat_substOne] at hφY
+              exact ⟨_, by simpa [RelSat, evalRelTerm_bitLen] using hleY, hφY⟩⟩)
+            (fun hm' => ⟨(st₂, w₂), hle₂, hR₂, hq₂, .tail _ hm', hS₂, hl₂⟩)
+
+open Classical in
+private noncomputable def walkAllSharpR
+    {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
+    (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly)
+    (P : PolyBound) {ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (st : AdvState W.m W.B) (ρ : Fin ctx → Nat) (hρ : maxBitLen ρ ≤ P.eval W.m)
+    {t : RelPV1Term ctx} {φ : RelBussForm (ctx + 1)} {rSub qSub rP qP : Nat}
+    (hr : (((relLenPoly t.toFunc).comp P).eval W.m + 1) * rSub ≤ rP)
+    (hq : (1 + (((relLenPoly t.toFunc).comp P).eval W.m + 1) * (qSub + 3)) * W.Hmax ≤ qP * W.Hmax)
+    (hRow : st.T_rows + rP < 2 ^ W.m - 1) (hQ : st.queried.length + qP * W.Hmax + rP < W.B)
+    (hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs)
+    (hMemTEq : checkTask d (.eq (.var 0) (t.rename Fin.succ)) (P.max ((relLenPoly t.toFunc).comp P)) ∈ topOPVs)
+    (hMemLe : checkTask d (.le (.var 0) (relBitLenTerm (t.rename Fin.succ)))
+      (P.max ((relLenPoly t.toFunc).comp P)) ∈ topOPVs)
+    (hMemPhi : checkTask d φ (P.max ((relLenPoly t.toFunc).comp P)) ∈ topOPVs)
+    (hΓ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ)
+    (hΔ : ∀ δ ∈ .allSharp t φ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ)
+    (walkSub : ∀ (v : Nat) (st0 : AdvState W.m W.B),
+      maxBitLen (consEnv v ρ) ≤ (P.max ((relLenPoly t.toFunc).comp P)).eval W.m →
+      st0.T_rows + rSub < 2 ^ W.m - 1 → st0.queried.length + qSub * W.Hmax + rSub < W.B →
+      (∀ γ ∈ .le (.var 0) (relBitLenTerm (t.rename Fin.succ)) :: Γ.map (·.rename Fin.succ),
+        IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 (consEnv v ρ) γ) →
+      (∀ δ ∈ φ :: Δ.map (·.rename Fin.succ),
+        DeltaFormulaOK (d := d) W.dec st0 (consEnv v ρ) δ) →
+      WalkOut W st0 rSub (qSub * W.Hmax + rSub) (consEnv v ρ) (φ :: Δ.map (·.rename Fin.succ))) :
+    WalkOut W st rP (qP * W.Hmax + rP) ρ (.allSharp t φ :: Δ) := by
+  let L := (relLenPoly t.toFunc).comp P
+  let P' := P.max L
+  let hAll := deltaFormulaOK_allSharp (hΔ (.allSharp t φ) List.mem_cons_self)
+  have hφS : IsRelSigmaKb (d + 1) φ = true := by simpa [isRelSigmaKb_allSharp_eq] using hAll.1
+  let lt := lockTermValue W st ρ P P' hρ t rfl hMemTEq
+  let tVal := lt.1.1; let st₁ := lt.1.2; let bound := bitLen tVal
+  have hboundLe : bound ≤ L.eval W.m := by
+    dsimp only [bound]; change bitLen lt.1.1 ≤ L.eval W.m
+    rw [lt.2.1]; exact relTerm_bitLen_le_poly _ ρ P hρ t
+  let walkWrap :
+      ∀ (st0 : AdvState W.m W.B), st₁.le st0 → (v : Nat) → v ≤ bound →
+        st0.T_rows + rSub < 2 ^ W.m - 1 → st0.queried.length + qSub * W.Hmax + rSub < W.B →
+        LockedTrue W.dec st0 (consEnv v ρ) (.le (.var 0) (relBitLenTerm (t.rename Fin.succ))) →
+        ¬ RelSat (refOracle W.dec (witnessEnv st0.queried)) (consEnv v ρ) φ →
+        (∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+        WalkOut W st0 rSub (qSub * W.Hmax + rSub) (consEnv v ρ) (φ :: Δ.map (·.rename Fin.succ)) :=
+    fun st0 hBase v hv hR0 hQ0 hlLe hvNot hΔ0 =>
+      have hvP' : maxBitLen (consEnv v ρ) ≤ P'.eval W.m := by
+        rw [maxBitLen_consEnv]
+        exact Nat.max_le.mpr
+          ⟨Nat.le_trans (Nat.le_trans (bitLen_mono (Nat.le_trans hv (bitLen_le_self_sep _))) hboundLe)
+            (PolyBound.le_eval_max_right _ _ W.m), Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
+      have hΓ0 : ∀ γ ∈ .le (.var 0) (relBitLenTerm (t.rename Fin.succ)) :: Γ.map (·.rename Fin.succ),
+          IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 (consEnv v ρ) γ := fun γ hm =>
+        (List.mem_cons.mp hm).elim
+          (fun heq => by rw [heq]; exact ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl, hlLe⟩)
+          (fun hm1 => gammaRenameOK (AdvState.le_trans lt.2.2.1 hBase) v hΓ γ hm1)
+      have hΔ0' : ∀ δ ∈ φ :: Δ.map (·.rename Fin.succ), DeltaFormulaOK (d := d) W.dec st0 (consEnv v ρ) δ :=
+        fun δ hm => (List.mem_cons.mp hm).elim
+          (fun heq => by rw [heq]; exact .isSigma hφS hvNot)
+          (fun hm1 => deltaRenameOK v hΔ0 δ hm1)
+      walkSub v st0 hvP' hR0 hQ0 hΓ0 hΔ0'
+  have hr' : (L.eval W.m + 1) * rSub ≤ rP := hr
+  have hq' : (1 + (L.eval W.m + 1) * (qSub + 3)) * W.Hmax ≤ qP * W.Hmax := hq
+  have hm1 : (bound + 1) * rSub ≤ (L.eval W.m + 1) * rSub := Nat.mul_le_mul_right _ (Nat.succ_le_succ hboundLe)
+  have hq1 : (bound + 1) * (qSub + 2) + (bound + 1) ≤ (L.eval W.m + 1) * (qSub + 3) := by
+    calc (bound + 1) * (qSub + 2) + (bound + 1) = (bound + 1) * (qSub + 3) := by ring
+      _ ≤ (L.eval W.m + 1) * (qSub + 3) := Nat.mul_le_mul_right _ (Nat.succ_le_succ hboundLe)
+  have hq2 := Nat.mul_le_mul_right W.Hmax hq1
+  have hq3 : W.Hmax + ((bound + 1) * (qSub + 2) + (bound + 1)) * W.Hmax ≤ qP * W.Hmax := by
+    rw [Nat.add_mul, Nat.one_mul] at hq'
+    clear * - hq2 hq'; omega
+  have hRowL : st₁.T_rows + (bound + 1) * rSub < 2 ^ W.m - 1 := by
+    dsimp only [st₁]; rw [lt.2.2.2.1]; clear * - hm1 hr' hRow; omega
+  have hQL : st₁.queried.length + ((bound + 1) * (qSub + 2) + (bound + 1)) * W.Hmax +
+      (bound + 1) * rSub < W.B := by
+    have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lt.2.2.2.2.2.1
+    clear * - h1 hm1 hr' hq3 hQ; omega
+  have outLoop := walkAllSharpLoop W ρ P P' t φ Δ st₁ tVal bound rfl rfl hρ hφS
+    hMemLe hMemPhi hMemDelta rSub qSub walkWrap (bound + 1) st₁ (AdvState.le_refl st₁)
+    [] lt.2.2.2.2.2.2 List.nodup_nil (fun _ h => by cases h) (by simp) hRowL hQL
+    (deltaListOK_of_const_witnessEnv lt.2.2.1 lt.2.2.2.2.1 fun δ hm => hΔ δ (.tail _ hm))
+  rcases outLoop with ⟨⟨stOut, wOut⟩, hle, hR, hqOut, hm, hS, hl⟩
+  exact ⟨(stOut, wOut), AdvState.le_trans lt.2.2.1 hle,
+    by dsimp only at hR ⊢; rw [lt.2.2.2.1] at hR; clear * - hR hm1 hr'; omega,
+    by have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lt.2.2.2.2.2.1
+       dsimp only at hqOut ⊢; clear * - h1 hqOut hm1 hr' hq3; omega,
+    hm, hS, hl⟩
+
+open Classical in
+private noncomputable def walkPind
+    {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
+    (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly)
+    (P : PolyBound) {ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (st : AdvState W.m W.B) (ρ : Fin ctx → Nat) (hρ : maxBitLen ρ ≤ P.eval W.m)
+    (φ : RelBussForm (ctx + 1)) (t : RelPV1Term ctx)
+    (hφS : IsRelSigmaKb (d + 1) φ = true)
+    {r0 rS q0 qS rP qP : Nat}
+    (hr : r0 + ((relLenPoly t.toFunc).comp P).eval W.m * rS ≤ rP)
+    (hq : q0 * W.Hmax + (((relLenPoly t.toFunc).comp P).eval W.m * (qS + 2) + 4) * W.Hmax ≤ qP * W.Hmax)
+    (hRow : st.T_rows + rP < 2 ^ W.m - 1) (hQ : st.queried.length + qP * W.Hmax + rP < W.B)
+    (hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs)
+    (hMemTEq : checkTask d (.eq (.var 0) (t.rename Fin.succ)) (P.max ((relLenPoly t.toFunc).comp P)) ∈ topOPVs)
+    (hMemPhiT : checkTask d (φ.subst (relSubstOne t)) P ∈ topOPVs)
+    (hMemPhi0 : checkTask d (φ.subst (relSubstOne relZeroTerm)) P ∈ topOPVs)
+    (hMemPhi : checkTask d φ (P.max ((relLenPoly t.toFunc).comp P)) ∈ topOPVs)
+    (hΓ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ)
+    (hΔ : ∀ δ ∈ φ.subst (relSubstOne t) :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ)
+    (walk₀ : ∀ (st0 : AdvState W.m W.B),
+      st0.T_rows + r0 < 2 ^ W.m - 1 → st0.queried.length + q0 * W.Hmax + r0 < W.B →
+      (∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 ρ γ) →
+      (∀ δ ∈ φ.subst (relSubstOne relZeroTerm) :: Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+      WalkOut W st0 r0 (q0 * W.Hmax + r0) ρ (φ.subst (relSubstOne relZeroTerm) :: Δ))
+    (walkS : ∀ (sNext : Nat) (st0 : AdvState W.m W.B),
+      maxBitLen (consEnv sNext ρ) ≤ (P.max ((relLenPoly t.toFunc).comp P)).eval W.m →
+      st0.T_rows + rS < 2 ^ W.m - 1 → st0.queried.length + qS * W.Hmax + rS < W.B →
+      (∀ γ ∈ φ.subst (relSubstZeroInPlace (relHalfTerm (.var 0))) :: Γ.map (·.rename Fin.succ),
+        IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 (consEnv sNext ρ) γ) →
+      (∀ δ ∈ φ :: Δ.map (·.rename Fin.succ), DeltaFormulaOK (d := d) W.dec st0 (consEnv sNext ρ) δ) →
+      WalkOut W st0 rS (qS * W.Hmax + rS) (consEnv sNext ρ) (φ :: Δ.map (·.rename Fin.succ))) :
+    WalkOut W st rP (qP * W.Hmax + rP) ρ (φ.subst (relSubstOne t) :: Δ) := by
+  let L := (relLenPoly t.toFunc).comp P
+  let P' := P.max L
+  have hr' : r0 + L.eval W.m * rS ≤ rP := hr
+  have hq' : q0 * W.Hmax + (L.eval W.m * (qS + 2) + 4) * W.Hmax ≤ qP * W.Hmax := hq
+  have hΔTail : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm => hΔ δ (.tail _ hm)
+  have hφ0S : IsRelSigmaKb (d + 1) (φ.subst (relSubstOne relZeroTerm)) = true := by
+    rw [isRelSigmaKb_subst]; exact hφS
+  rw [Nat.add_mul] at hq'
+  let runLoop :
+      ∀ (st₁ : AdvState W.m W.B), st.le st₁ → st₁.T_rows ≤ st.T_rows + r0 →
+        st₁.queried.length ≤ st.queried.length + (q0 + 2) * W.Hmax + r0 →
+        LockedTrue W.dec st₁ ρ (φ.subst (relSubstOne relZeroTerm)) →
+        (∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ) →
+        WalkOut W st₁ (L.eval W.m * rS) ((L.eval W.m * (qS + 2) + 2) * W.Hmax + L.eval W.m * rS) ρ
+          (φ.subst (relSubstOne t) :: Δ) :=
+    fun st₁ hle₁ hR₁ hq₁ hl0 hΔ₁ => by
+      let lt := lockTermValue W st₁ ρ P P' hρ t rfl hMemTEq
+      let tVal := lt.1.1; let st₂ := lt.1.2; let bound := bitLen tVal
+      have hboundLe : bound ≤ L.eval W.m := by
+        dsimp only [bound]; change bitLen lt.1.1 ≤ L.eval W.m
+        rw [lt.2.1]; exact relTerm_bitLen_le_poly _ ρ P hρ t
+      have hs0 : LockedTrue W.dec st₂ (consEnv (tVal / 2 ^ bound) ρ) φ := by
+        rw [Nat.div_eq_of_lt (lt_two_pow_bitLen tVal)]
+        intro y hy
+        have h0 := hl0 y (envMatch_of_advLe lt.2.2.1 hy)
+        rwa [relSat_substOne, evalRelTerm_zero] at h0
+      let walkStep :
+          ∀ (st0 : AdvState W.m W.B), st₂.le st0 → (sNext : Nat) → sNext ≤ tVal →
+            st0.T_rows + rS < 2 ^ W.m - 1 → st0.queried.length + qS * W.Hmax + rS < W.B →
+            LockedTrue W.dec st0 (consEnv sNext ρ) (φ.subst (relSubstZeroInPlace (relHalfTerm (.var 0)))) →
+            ¬ RelSat (refOracle W.dec (witnessEnv st0.queried)) (consEnv sNext ρ) φ →
+            (∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+            WalkOut W st0 rS (qS * W.Hmax + rS) (consEnv sNext ρ) (φ :: Δ.map (·.rename Fin.succ)) :=
+        fun st0 hBase0 sNext hsNext hR0 hQ0 hlHalf hnotS hΔ0 =>
+          have hsP' : maxBitLen (consEnv sNext ρ) ≤ P'.eval W.m := by
+            rw [maxBitLen_consEnv]
+            have htEval := lockedEq_eval lt.2.2.2.2.2.2 (envMatch_witnessEnv st₂.queried)
+            have hsBL : bitLen sNext ≤ L.eval W.m := Nat.le_trans (bitLen_mono hsNext)
+              (by dsimp only [tVal]; rw [← htEval]; exact relTerm_bitLen_le_poly _ ρ P hρ t)
+            exact Nat.max_le.mpr ⟨Nat.le_trans hsBL (PolyBound.le_eval_max_right _ _ W.m),
+              Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
+          have hle0 : st.le st0 := AdvState.le_trans hle₁ (AdvState.le_trans lt.2.2.1 hBase0)
+          have hΓ0 : ∀ γ ∈ φ.subst (relSubstZeroInPlace (relHalfTerm (.var 0))) :: Γ.map (·.rename Fin.succ),
+              IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 (consEnv sNext ρ) γ := fun γ hm =>
+            (List.mem_cons.mp hm).elim
+              (fun heq => by rw [heq]; exact ⟨by rw [isRelSigmaKb_subst]; exact hφS, hlHalf⟩)
+              (fun hm1 => gammaRenameOK hle0 sNext hΓ γ hm1)
+          have hΔ0' : ∀ δ ∈ φ :: Δ.map (·.rename Fin.succ),
+              DeltaFormulaOK (d := d) W.dec st0 (consEnv sNext ρ) δ :=
+            fun δ hm => (List.mem_cons.mp hm).elim
+              (fun heq => by rw [heq]; exact .isSigma hφS hnotS)
+              (fun hm1 => deltaRenameOK sNext hΔ0 δ hm1)
+          walkS sNext st0 hsP' hR0 hQ0 hΓ0 hΔ0'
+      have hm1 : bound * rS ≤ L.eval W.m * rS := Nat.mul_le_mul_right _ hboundLe
+      have hq2 : bound * (qS + 2) * W.Hmax + W.Hmax ≤ L.eval W.m * (qS + 2) * W.Hmax + W.Hmax := by
+        have h := Nat.mul_le_mul_right W.Hmax (Nat.succ_le_succ (Nat.mul_le_mul_right (qS + 2) hboundLe))
+        simp only [Nat.succ_mul] at h; exact h
+      have hRowL : st₂.T_rows + bound * rS < 2 ^ W.m - 1 := by
+        dsimp only [st₂]; rw [lt.2.2.2.1]; clear * - hR₁ hm1 hr' hRow; omega
+      have hQL : st₂.queried.length + (bound * (qS + 2) + 1) * W.Hmax + bound * rS < W.B := by
+        have h1 : st₂.queried.length ≤ st₁.queried.length + W.Hmax := lt.2.2.2.2.2.1
+        simp only [Nat.add_mul] at hq₁
+        simp only [Nat.add_mul, Nat.one_mul] at hq' ⊢
+        clear * - h1 hq₁ hq2 hm1 hr' hq' hQ; omega
+      have outLoop := walkPindLoop W ρ P P' t φ Δ st₂ tVal bound rfl rfl hρ hφS hMemPhi
+        hMemPhiT hMemDelta rS qS walkStep bound (Nat.le_refl bound) st₂ (AdvState.le_refl st₂)
+        lt.2.2.2.2.2.2 hs0 hRowL hQL (deltaListOK_of_const_witnessEnv lt.2.2.1 lt.2.2.2.2.1 hΔ₁)
+      rcases outLoop with ⟨⟨stOut, wOut⟩, hle, hR, hqOut, hm, hS, hl⟩
+      exact ⟨(stOut, wOut), AdvState.le_trans lt.2.2.1 hle,
+        by dsimp only [st₂] at hR ⊢; rw [lt.2.2.2.1] at hR; clear * - hR hm1; omega,
+        by have h1 : st₂.queried.length ≤ st₁.queried.length + W.Hmax := lt.2.2.2.2.2.1
+           dsimp only at hqOut ⊢
+           simp only [Nat.add_mul, Nat.one_mul] at hqOut ⊢; clear * - h1 hqOut hq2 hm1; omega,
+        hm, hS, hl⟩
+  if hsat0 : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ (φ.subst (relSubstOne relZeroTerm)) then
+    let lk0 := lockSigmaFormula W st ρ P hρ (φ.subst (relSubstOne relZeroTerm)) hφ0S hMemPhi0 hsat0
+    let st₁ := lk0.1
+    have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk0.2.2.2.2.1
+    have h1Le : W.Hmax ≤ (q0 + 2) * W.Hmax := Nat.le_mul_of_pos_left W.Hmax (by omega)
+    have outL := runLoop st₁ lk0.2.1 (lk0.2.2.1 ▸ Nat.le_add_right _ _) (by clear * - h1 h1Le; omega)
+      lk0.2.2.2.2.2 (deltaListOK_of_const_witnessEnv lk0.2.1 lk0.2.2.2.1 hΔTail)
+    rcases outL with ⟨⟨stOut, wOut⟩, hle, hR, hqOut, hm, hS, hl⟩
+    exact ⟨(stOut, wOut), AdvState.le_trans lk0.2.1 hle,
+      by dsimp only at hR ⊢; rw [lk0.2.2.1] at hR; clear * - hR hr'; omega,
+      by dsimp only at hqOut ⊢; simp only [Nat.add_mul] at hqOut hq' ⊢; clear * - h1 hqOut hr' hq'; omega,
+      hm, hS, hl⟩
+  else
+    have hRow₀ : st.T_rows + r0 < 2 ^ W.m - 1 := by clear * - hr' hRow; omega
+    have hQ₀ : st.queried.length + q0 * W.Hmax + r0 < W.B := by clear * - hr' hq' hQ; omega
+    have hΔ₀ : ∀ δ ∈ φ.subst (relSubstOne relZeroTerm) :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ :=
+      fun δ hm => (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφ0S hsat0)
+        (fun hm' => hΔTail δ hm')
+    exact finishAfterPrincipal W P ρ hρ st (rB₂ := L.eval W.m * rS)
+      (qB₂ := (L.eval W.m * (qS + 2) + 2) * W.Hmax + L.eval W.m * rS)
+      (φ.subst (relSubstOne relZeroTerm)) Δ (φ.subst (relSubstOne t) :: Δ)
+      hMemDelta hΔTail (fun _ hw => .tail _ hw)
+      (by simp only [Nat.add_mul] at hq' ⊢
+          clear * - hr' hq'; exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
+      (walk₀ st hRow₀ hQ₀ hΓ hΔ₀)
+      fun st₁ hle₁ hR₁ hq₁ hl0 hΔ₁ => runLoop st₁ hle₁ hR₁ (by rw [Nat.add_mul]; clear * - hq₁; omega) hl0 hΔ₁
+
+open Classical in
+private noncomputable def walkLockGateL
+    {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
+    (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly)
+    (P : PolyBound) {ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (st : AdvState W.m W.B) (ρ : Fin ctx → Nat) (hρ : maxBitLen ρ ≤ P.eval W.m)
+    (G H : RelBussForm ctx) {r1 r2 rP q1 q2 qP : Nat}
+    (hr : r1 + r2 ≤ rP) (hq : q1 * W.Hmax + q2 * W.Hmax + 2 * W.Hmax ≤ qP * W.Hmax)
+    (hRow : st.T_rows + rP < 2 ^ W.m - 1) (hQ : st.queried.length + qP * W.Hmax + rP < W.B)
+    (hGS : IsRelSigmaKb (d + 1) G = true) (hMemG : checkTask d G P ∈ topOPVs)
+    (hHS : IsRelSigmaKb (d + 1) H = true)
+    (hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs)
+    (hΓ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ)
+    (hΔ : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ)
+    (mkH : ∀ {st1}, st.le st1 → LockedTrue W.dec st1 ρ G → LockedTrue W.dec st1 ρ H)
+    (walk1 : ∀ (st0 : AdvState W.m W.B),
+      st0.T_rows + r1 < 2 ^ W.m - 1 → st0.queried.length + q1 * W.Hmax + r1 < W.B →
+      (∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 ρ γ) →
+      (∀ δ ∈ G :: Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+      WalkOut W st0 r1 (q1 * W.Hmax + r1) ρ (G :: Δ))
+    (walk2 : ∀ (st0 : AdvState W.m W.B),
+      st0.T_rows + r2 < 2 ^ W.m - 1 → st0.queried.length + q2 * W.Hmax + r2 < W.B →
+      (∀ γ ∈ H :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 ρ γ) →
+      (∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
+      WalkOut W st0 r2 (q2 * W.Hmax + r2) ρ Δ) :
+    WalkOut W st rP (qP * W.Hmax + rP) ρ Δ :=
+  if hGSat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ G then
+    let lk := lockSigmaFormula W st ρ P hρ G hGS hMemG hGSat
+    let st₁ := lk.1
+    let ⟨⟨st', w⟩, hle, hR, hq', hm, hS, hl⟩ := walk2 st₁
+      (lk.2.2.1 ▸ bin_row_lt₂ hr hRow) (bin_q_lt₂ lk.2.2.2.2.1 hr hq (by omega) hQ)
+      (gamma_cons_mono lk.2.1 ⟨hHS, mkH lk.2.1 lk.2.2.2.2.2⟩ hΓ)
+      (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
+    ⟨(st', w), AdvState.le_trans lk.2.1 hle,
+      by dsimp only at hR ⊢; rw [lk.2.2.1] at hR; clear * - hR hr; omega,
+      bin_q_exit₂ lk.2.2.2.2.1 hq' hr hq (by omega), hm, hS, hl⟩
+  else
+    finishAfterPrincipal W P ρ hρ st (rB₂ := r2) (qB₂ := q2 * W.Hmax + r2)
+      G Δ Δ hMemDelta hΔ (fun _ hw => hw) (bin_finish_bd hr hq (by omega))
+      (walk1 st (bin_row_lt₁ hr hRow) (bin_q_lt₁ hr hq hQ) hΓ (delta_cons_ok (.isSigma hGS hGSat) hΔ))
+      fun st₁ hle₁ hR₁ hq₁ hlG hΔ₁ =>
+        walk2 st₁ (bin_row_lt₂_after hR₁ hr hRow) (bin_q_lt₂_after hq₁ hr hq hQ)
+          (gamma_cons_mono hle₁ ⟨hHS, mkH hle₁ hlG⟩ hΓ) hΔ₁
+
+open Classical in
+private noncomputable def walkExBindL
+    {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
+    (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly)
+    (P' : PolyBound) {ctx : Nat} {Γ Δ : List (RelBussForm ctx)}
+    (st : AdvState W.m W.B) (ρ : Fin ctx → Nat) (v : Nat)
+    (hvP' : maxBitLen (consEnv v ρ) ≤ P'.eval W.m)
+    (bd φ : RelBussForm (ctx + 1)) {rSub qSub qP : Nat}
+    (hq : qSub * W.Hmax + 2 * W.Hmax ≤ qP * W.Hmax)
+    (hRow : st.T_rows + rSub < 2 ^ W.m - 1)
+    (hQ : st.queried.length + qP * W.Hmax + rSub < W.B)
+    (hbdS : IsRelSigmaKb (d + 1) bd = true) (hφS : IsRelSigmaKb (d + 1) φ = true)
+    (hMemBd : checkTask d bd P' ∈ topOPVs) (hMemPhi : checkTask d φ P' ∈ topOPVs)
+    (hLeSat : RelSat (refOracle W.dec (witnessEnv st.queried)) (consEnv v ρ) bd)
+    (hvSat : RelSat (refOracle W.dec (witnessEnv st.queried)) (consEnv v ρ) φ)
+    (hΓ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ)
+    (hΔ : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ)
+    (walkSub : ∀ (st0 : AdvState W.m W.B),
+      st0.T_rows + rSub < 2 ^ W.m - 1 → st0.queried.length + qSub * W.Hmax + rSub < W.B →
+      (∀ γ ∈ bd :: φ :: Γ.map (·.rename Fin.succ),
+        IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 (consEnv v ρ) γ) →
+      (∀ δ ∈ Δ.map (·.rename Fin.succ), DeltaFormulaOK (d := d) W.dec st0 (consEnv v ρ) δ) →
+      WalkOut W st0 rSub (qSub * W.Hmax + rSub) (consEnv v ρ) (Δ.map (·.rename Fin.succ))) :
+    WalkOut W st rSub (qP * W.Hmax + rSub) ρ Δ := by
+  let lkLe := lockSigmaFormula W st (consEnv v ρ) P' hvP' bd hbdS hMemBd hLeSat
+  let st₁ := lkLe.1
+  have hvSat₁ : RelSat (refOracle W.dec (witnessEnv st₁.queried)) (consEnv v ρ) φ := by
+    rw [lkLe.2.2.2.1]; exact hvSat
+  let lkPhi := lockSigmaFormula W st₁ (consEnv v ρ) P' hvP' φ hφS hMemPhi hvSat₁
+  let st₂ := lkPhi.1
+  have hle02 : st.le st₂ := AdvState.le_trans lkLe.2.1 lkPhi.2.1
+  have hw02 : witnessEnv st₂.queried = witnessEnv st.queried := lkPhi.2.2.2.1.trans lkLe.2.2.2.1
+  have hΓ₂ : ∀ γ ∈ bd :: φ :: Γ.map (·.rename Fin.succ),
+      IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₂ (consEnv v ρ) γ :=
+    gamma_cons_mono (AdvState.le_refl st₂) ⟨hbdS, lockedTrue_mono lkPhi.2.1 lkLe.2.2.2.2.2⟩
+      (gamma_cons_mono (AdvState.le_refl st₂) ⟨hφS, lkPhi.2.2.2.2.2⟩ fun γ hm => gammaRenameOK hle02 v hΓ γ hm)
+  have hΔ₂ : ∀ δ ∈ Δ.map (·.rename Fin.succ), DeltaFormulaOK (d := d) W.dec st₂ (consEnv v ρ) δ :=
+    deltaRenameOK v (fun δ₀ hδ₀ => deltaFormulaOK_of_const_witnessEnv hle02 hw02 (hΔ δ₀ hδ₀))
+  have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lkLe.2.2.2.2.1
+  have h2 : st₂.queried.length ≤ st₁.queried.length + W.Hmax := lkPhi.2.2.2.2.1
+  let ⟨⟨st', w⟩, hle, hR, hq', hm, hS, hl⟩ := walkSub st₂
+    (by rw [lkPhi.2.2.1, lkLe.2.2.1]; exact hRow)
+    (by clear * - h1 h2 hq hQ; omega) hΓ₂ hΔ₂
+  exact walkOutLiftRename W (AdvState.le_trans hle02 hle) hm
+    (by dsimp only at hR ⊢; rw [lkPhi.2.2.1, lkLe.2.2.1] at *; exact hR)
+    (by dsimp only at hq' ⊢; clear * - h1 h2 hq' hq; omega) hS hl
+
+
+open Classical in
 private noncomputable def walkDeriv
     {d : Nat} {topOPVs : List (OPV1Task d)} {extraPoly : PolyBound}
     (W : SipserKPTWitness d topOPVs (fun m => 2 ^ m) extraPoly) :
@@ -881,40 +1909,35 @@ private noncomputable def walkDeriv
       maxBitLen ρ ≤ P.eval W.m →
       (∀ task ∈ collectProofOPVs d P π, task ∈ topOPVs) →
       st.T_rows + (rowsBound P π).eval W.m < 2 ^ W.m - 1 →
-      st.queried.length + (dtCallsBound P π).eval W.m * W.Hmax +
-        (rowsBound P π).eval W.m < W.B →
+      st.queried.length + (dtCallsBound P π).eval W.m * W.Hmax + (rowsBound P π).eval W.m < W.B →
       (∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ) →
       (∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ) →
       WalkOut W st ((rowsBound P π).eval W.m)
         ((dtCallsBound P π).eval W.m * W.Hmax + (rowsBound P π).eval W.m) ρ Δ
   | _, _, _, _, .ax hG hD, _, st, _, _, _, _, _, hΓ, _ =>
       let hγ := hΓ _ hG
-      ⟨(st, _), AdvState.le_refl st, by simp [rowsBound], by simp [dtCallsBound, rowsBound],
-        hD, hγ.1, hγ.2⟩
+      ⟨(st, _), AdvState.le_refl st, Nat.le_add_right _ _, Nat.le_add_right _ _, hD, hγ.1, hγ.2⟩
   | _, _, _, _, .basicAx hax hm, _, st, ρ, _, _, _, _, _, _ =>
-      ⟨(st, _), AdvState.le_refl st, by simp [rowsBound], by simp [dtCallsBound, rowsBound],
+      ⟨(st, _), AdvState.le_refl st, Nat.le_add_right _ _, Nat.le_add_right _ _,
         hm, isRelSigmaKb_of_isRelSigma0b (d + 1) (relHierAx_isRelSigma0b hax),
         fun y _ => relHierAx_sound (refOracle W.dec y) ρ hax⟩
   | _, _, _, _, .botL hG, _, _, _, _, _, _, _, hΓ, _ =>
       False.elim (by have hbot := lockedTrue_eval (hΓ .bot hG).2; simp [RelSat] at hbot)
   | _, _, _, _, .topR hm, _, st, _, _, _, _, _, _, _ =>
-      ⟨(st, .top), AdvState.le_refl st, by simp [rowsBound], by simp [dtCallsBound, rowsBound],
+      ⟨(st, .top), AdvState.le_refl st, Nat.le_add_right _ _, Nat.le_add_right _ _,
         hm, isRelSigmaKb_of_isRelSigma0b (d + 1) rfl, fun _ _ => trivial⟩
   | _, _, _, _, .eqRefl t hm, _, st, _, _, _, _, _, _, _ =>
-      ⟨(st, .eq t t), AdvState.le_refl st, by simp [rowsBound], by simp [dtCallsBound, rowsBound],
+      ⟨(st, .eq t t), AdvState.le_refl st, Nat.le_add_right _ _, Nat.le_add_right _ _,
         hm, isRelSigmaKb_of_isRelSigma0b (d + 1) rfl, fun _ _ => rfl⟩
   | _, _, _, _, .eqSubst t₁ t₂ φ h0b, _, st, ρ, _, _, _, _, hΓ, _ =>
       let heq := (hΓ (.eq t₁ t₂) List.mem_cons_self).2
       let hφ := (hΓ (φ.subst (relSubstOne t₁)) (.tail _ List.mem_cons_self)).2
-      ⟨(st, φ.subst (relSubstOne t₂)), AdvState.le_refl st, by simp [rowsBound],
-        by simp [dtCallsBound, rowsBound], List.mem_cons_self,
+      ⟨(st, φ.subst (relSubstOne t₂)), AdvState.le_refl st, Nat.le_add_right _ _,
+        Nat.le_add_right _ _, List.mem_cons_self,
         isRelSigmaKb_of_isRelSigma0b (d + 1) (by rw [isRelSigma0b_subst]; exact h0b),
         fun y hy => by
-          have e1 := heq y hy
-          have e2 := hφ y hy
-          simp only [RelSat] at e1
-          rw [relSat_substOne] at e2 ⊢
-          rwa [← e1]⟩
+          have e1 := heq y hy; have e2 := hφ y hy
+          simp only [RelSat] at e1; rw [relSat_substOne] at e2 ⊢; rwa [← e1]⟩
   | _, _, _, _, .weaken hG hD sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
       let ⟨p, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W sub P st ρ hρ
         (fun t ht => hTasks t (List.mem_append_right _ ht)) hRow hQ
@@ -923,52 +1946,31 @@ private noncomputable def walkDeriv
   | _, _, _, Δ, .negL (φ := φ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
       let hNeg := hΓ (.neg φ) List.mem_cons_self
       let hφS : IsRelSigmaKb (d + 1) φ = true := isRelSigmaKb_of_neg hNeg.1
-      have hΔ' : ∀ δ ∈ φ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-        (List.mem_cons.mp hm).elim
-          (fun heq => by rw [heq]; exact .isSigma hφS (lockedTrue_eval hNeg.2))
-          (fun hm' => hΔ δ hm')
       let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W sub P st ρ hρ
-        (fun t ht => hTasks t (List.mem_append_right _ ht)) hRow hQ
-        (fun γ hm => hΓ γ (.tail _ hm)) hΔ'
+        (fun t ht => hTasks t (List.mem_append_right _ ht)) hRow hQ (fun γ hm => hΓ γ (.tail _ hm))
+        (delta_cons_ok (.isSigma hφS (lockedTrue_eval hNeg.2)) hΔ)
       memConsCase hm
         (fun heq => False.elim (by
           have h1 := hNeg.2 (witnessEnv st'.queried) (envMatch_witness_of_advLe hle)
-          have h2 := lockedTrue_eval hl
-          rw [heq] at h2
-          exact h1 h2))
+          have h2 := lockedTrue_eval hl; rw [heq] at h2; exact h1 h2))
         (fun hm' => ⟨⟨st', w⟩, hle, hR, hq, hm', hS, hl⟩)
   | _, _, Γ, _, .negR (Δ := Δ) (φ := φ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ => by
       let hNeg := deltaFormulaOK_neg (hΔ (.neg φ) List.mem_cons_self)
       let hφS : IsRelSigmaKb (d + 1) φ = true := isRelSigmaKb_of_neg hNeg.1
       have hsat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ φ :=
         Classical.byContradiction fun h => hNeg.2 h
-      have hMemPhi : checkTask d φ P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
-      let lk := lockSigmaFormula W st ρ P hρ φ hφS hMemPhi hsat
+      let lk := lockSigmaFormula W st ρ P hρ φ hφS (hTasks _ (mem_app_l1r List.mem_cons_self)) hsat
       let st₁ := lk.1
-      have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
-      have hΓ₁ : ∀ γ ∈ φ :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-        fun γ hm => (List.mem_cons.mp hm).elim
-          (fun heq => by rw [heq]; exact ⟨hφS, lk.2.2.2.2.2⟩)
-          (fun hm' => ⟨(hΓ γ hm').1, lockedTrue_mono lk.2.1 (hΓ γ hm').2⟩)
       have hΔ₁ : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ :=
         deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 fun δ hm => hΔ δ (.tail _ hm)
-      have hRow₁ : st₁.T_rows + (rowsBound P sub).eval W.m < 2 ^ W.m - 1 := by
-        rw [lk.2.2.1]; simpa [rowsBound] using hRow
-      have hDt := Nat.mul_le_mul_right W.Hmax (pb_add_const (dtCallsBound P sub) 1 W.m)
-      rw [Nat.add_mul, Nat.one_mul] at hDt
-      have hQ₁ : st₁.queried.length + (dtCallsBound P sub).eval W.m * W.Hmax +
-          (rowsBound P sub).eval W.m < W.B := by
-        dsimp only [dtCallsBound, rowsBound] at hQ; omega
+      have hDt : (dtCallsBound P sub).eval W.m * W.Hmax + 1 * W.Hmax ≤
+          (dtCallsBound P (.negR sub)).eval W.m * W.Hmax :=
+        pb_add_const_mul (dtCallsBound P sub) 1 W.m W.Hmax
       let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W sub P st₁ ρ hρ
-        (fun t ht => hTasks t (List.mem_append_right _ ht)) hRow₁ hQ₁ hΓ₁ hΔ₁
-      dsimp only at hR hq
-      have hR' : st'.T_rows ≤ st.T_rows + (rowsBound P (.negR sub)).eval W.m := by
-        rw [lk.2.2.1] at hR; exact hR
-      have hq' : st'.queried.length ≤ st.queried.length +
-          ((dtCallsBound P (.negR sub)).eval W.m * W.Hmax + (rowsBound P (.negR sub)).eval W.m) := by
-        dsimp only [dtCallsBound, rowsBound]; omega
-      exact ⟨(st', w), AdvState.le_trans lk.2.1 hle, hR', hq', .tail _ hm, hS, hl⟩
+        (fun t ht => hTasks t (List.mem_append_right _ ht))
+        (lk.2.2.1 ▸ hRow) (unary_q_lt lk.2.2.2.2.1 hDt hQ) (gamma_cons_mono lk.2.1 ⟨hφS, lk.2.2.2.2.2⟩ hΓ) hΔ₁
+      exact ⟨(st', w), AdvState.le_trans lk.2.1 hle, lk.2.2.1 ▸ hR, unary_q_exit lk.2.2.2.2.1 hq hDt,
+        .tail _ hm, hS, hl⟩
   | _, _, _, Δ, .conjL (φ := φ) (ψ := ψ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
       let hConj := hΓ (.conj φ ψ) List.mem_cons_self
       have hS_both : IsRelSigmaKb (d + 1) φ = true ∧ IsRelSigmaKb (d + 1) ψ = true := by
@@ -981,260 +1983,62 @@ private noncomputable def walkDeriv
             (fun hm' => hΓ γ (.tail _ hm')))
       walkDeriv W sub P st ρ hρ (fun t ht => hTasks t (List.mem_append_right _ ht)) hRow hQ hΓ' hΔ
   | _, _, Γ, _, .conjR (Δ := Δ) (φ := φ) (ψ := ψ) d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
-      have hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs :=
-        fun δ hm hS => hTasks _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_append_right _ (mem_collectFormTasks (.tail _ hm) hS)))))
-      have hMemPhi : checkTask d φ P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          List.mem_cons_self)))
-      have hMemPsi : checkTask d ψ P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          (.tail _ List.mem_cons_self))))
-      have hTasks₁ : ∀ task ∈ collectProofOPVs d P d₁, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_left _ (List.mem_append_right _ ht))
-      have hTasks₂ : ∀ task ∈ collectProofOPVs d P d₂, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      have hΔTail : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm => hΔ δ (.tail _ hm)
-      have hRowAdd := PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m
-      have hDtAdd := pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 4 W.m W.Hmax
-      have hR₁Bd : st.T_rows + (rowsBound P d₁).eval W.m < 2 ^ W.m - 1 := by
-        dsimp only [rowsBound] at hRow; omega
-      have hQ₁Bd : st.queried.length + (dtCallsBound P d₁).eval W.m * W.Hmax +
-          (rowsBound P d₁).eval W.m < W.B := by
-        dsimp only [dtCallsBound, rowsBound] at hQ; omega
-      match conjDeltaView (hΔ (.conj φ ψ) List.mem_cons_self) with
-      | .isSigma hConjS hConjNot =>
-          have hS_both : IsRelSigmaKb (d + 1) φ = true ∧ IsRelSigmaKb (d + 1) ψ = true := by
-            simpa [isRelSigmaKb_conj_eq, Bool.and_eq_true] using hConjS
-          if hφSat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ φ then
-            have hψNot : ¬ RelSat (refOracle W.dec (witnessEnv st.queried)) ρ ψ :=
-              fun h => hConjNot ⟨hφSat, h⟩
-            let lkφ := lockSigmaFormula W st ρ P hρ φ hS_both.1 hMemPhi hφSat
-            let st₁ := lkφ.1
-            have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lkφ.2.2.2.2.1
-            have hRφ : st₁.T_rows = st.T_rows := lkφ.2.2.1
-            have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-              rw [hRφ]; dsimp only [rowsBound] at hRow; omega
-            have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                (rowsBound P d₂).eval W.m < W.B := by
-              dsimp only [dtCallsBound, rowsBound] at hQ; omega
-            have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-              fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono lkφ.2.1 (hΓ γ hm).2⟩
-            have hw1 : witnessEnv st₁.queried = witnessEnv st.queried := lkφ.2.2.2.1
-            have hΔ₁ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
-              (List.mem_cons.mp hm).elim
-                (fun heq => by rw [heq]; exact .isSigma hS_both.2 (by rw [hw1]; exact hψNot))
-                (fun hm' => deltaFormulaOK_of_const_witnessEnv lkφ.2.1 lkφ.2.2.2.1 (hΔTail δ hm'))
-            let ⟨⟨st₂, w⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ :=
-              walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₁ hΔ₁
-            have hR₂' : st₂.T_rows ≤ st.T_rows + (rowsBound P d₂).eval W.m := by
-              dsimp only at hR₂; rwa [hRφ] at hR₂
-            have hq₂' : st₂.queried.length ≤ st₁.queried.length +
-                ((dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m) := hq₂
-            memConsCase hm₂
-              (fun heq => ⟨(st₂, .conj φ ψ), AdvState.le_trans lkφ.2.1 hle₂,
-                by dsimp only; dsimp only [rowsBound]; omega,
-                by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-                List.mem_cons_self, hConjS,
-                fun y hy => ⟨lkφ.2.2.2.2.2 y (envMatch_of_advLe hle₂ hy), by rw [← heq]; exact hl₂ y hy⟩⟩)
-              (fun hm' => ⟨(st₂, w), AdvState.le_trans lkφ.2.1 hle₂,
-                by dsimp only; dsimp only [rowsBound]; omega,
-                by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-                .tail _ hm', hS₂, hl₂⟩)
-          else
-            have hΔ₀ : ∀ δ ∈ φ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-              (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hS_both.1 hφSat)
-                (fun hm' => hΔTail δ hm')
-            finishAfterPrincipal W P ρ hρ st
-              (rB₂ := (rowsBound P d₂).eval W.m)
-              (qB₂ := (dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m)
-              φ Δ (.conj φ ψ :: Δ) hMemDelta hΔTail (fun _ hw => .tail _ hw)
-              (by dsimp only [dtCallsBound, rowsBound]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
-              (walkDeriv W d₁ P st ρ hρ hTasks₁ hR₁Bd hQ₁Bd hΓ hΔ₀)
-              fun st₁ hle₁ hR₁ hq₁ hlφ hΔ₁ => by
-                if hψSat : RelSat (refOracle W.dec (witnessEnv st₁.queried)) ρ ψ then
-                  let lkψ := lockSigmaFormula W st₁ ρ P hρ ψ hS_both.2 hMemPsi hψSat
-                  have h1 : lkψ.1.queried.length ≤ st₁.queried.length + W.Hmax := lkψ.2.2.2.2.1
-                  have hWLe : W.Hmax ≤ (dtCallsBound P d₂).eval W.m * W.Hmax :=
-                    Nat.le_mul_of_pos_left W.Hmax ((dtCallsBound P d₂).eval_pos W.m)
-                  exact ⟨(lkψ.1, .conj φ ψ), lkψ.2.1,
-                    by dsimp only; rw [lkψ.2.2.1]; exact Nat.le_add_right _ _,
-                    by dsimp only; omega, List.mem_cons_self, hConjS,
-                    fun y hy => ⟨hlφ y (envMatch_of_advLe lkψ.2.1 hy), lkψ.2.2.2.2.2 y hy⟩⟩
-                else
-                  have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-                    dsimp only [rowsBound] at hRow; omega
-                  have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                      (rowsBound P d₂).eval W.m < W.B := by
-                    dsimp only [dtCallsBound, rowsBound] at hQ; omega
-                  have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-                    fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono hle₁ (hΓ γ hm).2⟩
-                  have hΔ₂ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
-                    (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hS_both.2 hψSat)
-                      (fun hm' => hΔ₁ δ hm')
-                  let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ :=
-                    walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₁ hΔ₂
-                  dsimp only at hR₂ hq₂
-                  exact memConsCase hm₂
-                    (fun heq => ⟨(st₂, .conj φ ψ), hle₂, by dsimp only; omega, by dsimp only; omega,
-                      List.mem_cons_self, hConjS,
-                      fun y hy => ⟨hlφ y (envMatch_of_advLe hle₂ hy), by rw [← heq]; exact hl₂ y hy⟩⟩)
-                    (fun hm' => ⟨(st₂, w₂), hle₂, by dsimp only; omega, by dsimp only; omega,
-                      .tail _ hm', hS₂, hl₂⟩)
-      | .isShape2 x u hx hφeq hψeq hUex => by
-          obtain ⟨uv, huvBd, huLock⟩ := Classical.indefiniteDescription _ hUex
-          have hGuardS : IsRelSigmaKb (d + 1) φ = true := by
-            rw [hφeq, isRelSigmaKb_subst]; exact isRelSigmaKb_maxSipserGuard (Nat.succ_pos d)
-          if hGsat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ φ then
-            have hu_le_T : uv ≤ st.T_rows := by
-              have huEq := lockedEq_eval huLock (envMatch_witnessEnv st.queried)
-              rw [← huEq]
-              exact maxSipserGuard_true_implies_le_T_rows W.hm W.dec W.survEmbed W.hSipserBridge
-                st ρ x u hx (by rw [huEq]; exact huvBd) (by rwa [← hφeq])
-            have hRow₂ : st.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-              dsimp only [rowsBound] at hRow; omega
-            have hQ₂ : st.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                (rowsBound P d₂).eval W.m < W.B := by
-              dsimp only [dtCallsBound, rowsBound] at hQ; omega
-            have hΔ₁ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-              (List.mem_cons.mp hm).elim
-                (fun heq => by rw [heq, hψeq]; exact .shape3 hx ⟨uv, hu_le_T, huLock⟩)
-                (fun hm' => hΔTail δ hm')
-            let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ :=
-              walkDeriv W d₂ P st ρ hρ hTasks₂ hRow₂ hQ₂ hΓ hΔ₁
-            dsimp only at hR₂ hq₂
-            exact memConsCase hm₂
-              (fun heq => False.elim (by rw [heq, hψeq, isRelSigmaKb_shape3_false] at hS₂; cases hS₂))
-              (fun hm' => ⟨(st₂, w₂), hle₂,
-                by dsimp only; dsimp only [rowsBound]; omega,
-                by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-                .tail _ hm', hS₂, hl₂⟩)
-          else
-            have hΔ₀ : ∀ δ ∈ φ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-              (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hGuardS hGsat)
-                (fun hm' => hΔTail δ hm')
-            exact finishAfterPrincipal W P ρ hρ st
-              (rB₂ := (rowsBound P d₂).eval W.m)
-              (qB₂ := (dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m)
-              φ Δ (.conj φ ψ :: Δ) hMemDelta hΔTail (fun _ hw => .tail _ hw)
-              (by dsimp only [dtCallsBound, rowsBound]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
-              (walkDeriv W d₁ P st ρ hρ hTasks₁ hR₁Bd hQ₁Bd hΓ hΔ₀)
-              fun st₁ hle₁ hR₁ hq₁ hlφ hΔ₁ => by
-                have huLock₁ := lockedTrue_mono hle₁ huLock
-                have hu_le_T : uv ≤ st₁.T_rows := by
-                  have huEq := lockedEq_eval huLock₁ (envMatch_witnessEnv st₁.queried)
-                  rw [← huEq]
-                  exact maxSipserGuard_true_implies_le_T_rows W.hm W.dec W.survEmbed W.hSipserBridge
-                    st₁ ρ x u hx (by rw [huEq]; exact huvBd) (by rw [← hφeq]; exact lockedTrue_eval hlφ)
-                have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-                  dsimp only [rowsBound] at hRow; omega
-                have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                    (rowsBound P d₂).eval W.m < W.B := by
-                  dsimp only [dtCallsBound, rowsBound] at hQ; omega
-                have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-                  fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono hle₁ (hΓ γ hm).2⟩
-                have hΔ₂ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
-                  (List.mem_cons.mp hm).elim
-                    (fun heq => by rw [heq, hψeq]; exact .shape3 hx ⟨uv, hu_le_T, huLock₁⟩)
-                    (fun hm' => hΔ₁ δ hm')
-                let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ :=
-                  walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₁ hΔ₂
-                dsimp only at hR₂ hq₂
-                exact memConsCase hm₂
-                  (fun heq => False.elim (by rw [heq, hψeq, isRelSigmaKb_shape3_false] at hS₂; cases hS₂))
-                  (fun hm' => ⟨(st₂, w₂), hle₂, by dsimp only; omega, by dsimp only; omega,
-                    .tail _ hm', hS₂, hl₂⟩)
-      | .isShape5 x z hx hφeq hψeq hZex => by
-          obtain ⟨zv, hz1, hzT, hzLock⟩ := Classical.indefiniteDescription _ hZex
-          have hRow₂ : st.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-            dsimp only [rowsBound] at hRow; omega
-          have hQ₂ : st.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-              (rowsBound P d₂).eval W.m < W.B := by
-            dsimp only [dtCallsBound, rowsBound] at hQ; omega
-          have hΔ₂ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-            (List.mem_cons.mp hm).elim
-              (fun heq => by rw [heq, hψeq]; exact .shape6 hx ⟨zv, hz1, hzT, hzLock⟩)
-              (fun hm' => hΔTail δ hm')
-          let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ :=
-            walkDeriv W d₂ P st ρ hρ hTasks₂ hRow₂ hQ₂ hΓ hΔ₂
-          dsimp only at hR₂ hq₂
-          exact memConsCase hm₂
-            (fun heq => False.elim (by rw [heq, hψeq, isRelSigmaKb_shape6_false] at hS₂; cases hS₂))
-            (fun hm' => ⟨(st₂, w₂), hle₂,
-              by dsimp only; dsimp only [rowsBound]; omega,
-              by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-              .tail _ hm', hS₂, hl₂⟩)
+      walkConjR W P st ρ hρ
+        (PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m)
+        (pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 4 W.m W.Hmax)
+        ((dtCallsBound P d₂).eval_pos W.m) hRow hQ
+        (fun _ hm hS => hTasks _ (mem_app_l3r (mem_collectFormTasks (.tail _ hm) hS)))
+        (hTasks _ (mem_app_l2r List.mem_cons_self))
+        (hTasks _ (mem_app_l2r (.tail _ List.mem_cons_self)))
+        hΓ hΔ
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₁ P st0 ρ hρ
+          (fun _ ht => hTasks _ (mem_app_l1r ht)) hR0 hQ0 hΓ0 hΔ0)
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₂ P st0 ρ hρ
+          (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0)
   | _, _, _, Δ, .disjL (Γ := Γ) (φ := φ) (ψ := ψ) d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
       let hDisj := hΓ (.disj φ ψ) List.mem_cons_self
       have hS_both : IsRelSigmaKb (d + 1) φ = true ∧ IsRelSigmaKb (d + 1) ψ = true := by
         simpa [isRelSigmaKb_disj_eq, Bool.and_eq_true] using hDisj.1
-      have hMemPhi : checkTask d φ P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          List.mem_cons_self)))
-      have hMemPsi : checkTask d ψ P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          (.tail _ List.mem_cons_self))))
-      have hTasks₁ : ∀ task ∈ collectProofOPVs d P d₁, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_left _ (List.mem_append_right _ ht))
-      have hTasks₂ : ∀ task ∈ collectProofOPVs d P d₂, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      have hDt1 : (dtCallsBound P d₁).eval W.m * W.Hmax + W.Hmax ≤
-          (dtCallsBound P (.disjL d₁ d₂)).eval W.m * W.Hmax := by
-        simpa [dtCallsBound, Nat.one_mul] using
-          pb_max_add_const_mul_left (dtCallsBound P d₁) (dtCallsBound P d₂) 1 W.m W.Hmax
-      have hDt2 : (dtCallsBound P d₂).eval W.m * W.Hmax + W.Hmax ≤
-          (dtCallsBound P (.disjL d₁ d₂)).eval W.m * W.Hmax := by
-        simpa [dtCallsBound, Nat.one_mul] using
-          pb_max_add_const_mul_right (dtCallsBound P d₁) (dtCallsBound P d₂) 1 W.m W.Hmax
-      have hrm1 := PolyBound.le_eval_max_left (rowsBound P d₁) (rowsBound P d₂) W.m
-      have hrm2 := PolyBound.le_eval_max_right (rowsBound P d₁) (rowsBound P d₂) W.m
+      have hDt1 : (dtCallsBound P d₁).eval W.m * W.Hmax + 1 * W.Hmax ≤
+          (dtCallsBound P (.disjL d₁ d₂)).eval W.m * W.Hmax :=
+        pb_max_add_const_mul_left (dtCallsBound P d₁) (dtCallsBound P d₂) 1 W.m W.Hmax
+      have hDt2 : (dtCallsBound P d₂).eval W.m * W.Hmax + 1 * W.Hmax ≤
+          (dtCallsBound P (.disjL d₁ d₂)).eval W.m * W.Hmax :=
+        pb_max_add_const_mul_right (dtCallsBound P d₁) (dtCallsBound P d₂) 1 W.m W.Hmax
+      have hrm1 : (rowsBound P d₁).eval W.m ≤ (rowsBound P (.disjL d₁ d₂)).eval W.m :=
+        PolyBound.le_eval_max_left (rowsBound P d₁) (rowsBound P d₂) W.m
+      have hrm2 : (rowsBound P d₂).eval W.m ≤ (rowsBound P (.disjL d₁ d₂)).eval W.m :=
+        PolyBound.le_eval_max_right (rowsBound P d₁) (rowsBound P d₂) W.m
       if hφSat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ φ then
-        let lk := lockSigmaFormula W st ρ P hρ φ hS_both.1 hMemPhi hφSat
+        let lk := lockSigmaFormula W st ρ P hρ φ hS_both.1 (hTasks _ (mem_app_l2r List.mem_cons_self)) hφSat
         let st₁ := lk.1
-        have hRow₁ : st₁.T_rows + (rowsBound P d₁).eval W.m < 2 ^ W.m - 1 := by
-          rw [lk.2.2.1]; dsimp only [rowsBound] at hRow; omega
-        have hQ₁ : st₁.queried.length + (dtCallsBound P d₁).eval W.m * W.Hmax +
-            (rowsBound P d₁).eval W.m < W.B := by
-          have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
-          dsimp only [dtCallsBound, rowsBound] at hQ hDt1; omega
-        have hΓ₁ : ∀ γ ∈ φ :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-          fun γ hm => (List.mem_cons.mp hm).elim
-            (fun heq => by rw [heq]; exact ⟨hS_both.1, lk.2.2.2.2.2⟩)
-            (fun hm' => ⟨(hΓ γ (.tail _ hm')).1, lockedTrue_mono lk.2.1 (hΓ γ (.tail _ hm')).2⟩)
-        let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W d₁ P st₁ ρ hρ hTasks₁ hRow₁ hQ₁
-          hΓ₁ (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
-        have hR' : st'.T_rows ≤ st₁.T_rows + (rowsBound P d₁).eval W.m := hR
-        have hq' : st'.queried.length ≤ st₁.queried.length +
-            ((dtCallsBound P d₁).eval W.m * W.Hmax + (rowsBound P d₁).eval W.m) := hq
         have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
+        let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W d₁ P st₁ ρ hρ
+          (fun t ht => hTasks t (mem_app_l1r ht))
+          (by rw [lk.2.2.1]; clear * - hrm1 hRow; omega)
+          (by rw [Nat.one_mul] at hDt1; clear * - h1 hDt1 hrm1 hQ; omega)
+          (gamma_cons_mono lk.2.1 ⟨hS_both.1, lk.2.2.2.2.2⟩ fun γ hm => hΓ γ (.tail _ hm))
+          (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
         ⟨(st', w), AdvState.le_trans lk.2.1 hle,
-          by dsimp only; rw [lk.2.2.1] at hR'; dsimp only [rowsBound]; omega,
-          by dsimp only; dsimp only [dtCallsBound, rowsBound] at hDt1 ⊢; omega,
+          by dsimp only at hR ⊢; rw [lk.2.2.1] at hR; clear * - hR hrm1; omega,
+          by rw [Nat.one_mul] at hDt1; dsimp only at hq ⊢; clear * - h1 hq hDt1 hrm1; omega,
           hm, hS, hl⟩
       else
         have hψSat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ ψ :=
           (lockedTrue_eval hDisj.2).elim (fun h => False.elim (hφSat h)) id
-        let lk := lockSigmaFormula W st ρ P hρ ψ hS_both.2 hMemPsi hψSat
+        let lk := lockSigmaFormula W st ρ P hρ ψ hS_both.2
+          (hTasks _ (mem_app_l2r (.tail _ List.mem_cons_self))) hψSat
         let st₁ := lk.1
-        have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-          rw [lk.2.2.1]; dsimp only [rowsBound] at hRow; omega
-        have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-            (rowsBound P d₂).eval W.m < W.B := by
-          have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
-          dsimp only [dtCallsBound, rowsBound] at hQ hDt2; omega
-        have hΓ₂ : ∀ γ ∈ ψ :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-          fun γ hm => (List.mem_cons.mp hm).elim
-            (fun heq => by rw [heq]; exact ⟨hS_both.2, lk.2.2.2.2.2⟩)
-            (fun hm' => ⟨(hΓ γ (.tail _ hm')).1, lockedTrue_mono lk.2.1 (hΓ γ (.tail _ hm')).2⟩)
-        let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂
-          hΓ₂ (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
-        have hR' : st'.T_rows ≤ st₁.T_rows + (rowsBound P d₂).eval W.m := hR
-        have hq' : st'.queried.length ≤ st₁.queried.length +
-            ((dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m) := hq
         have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
+        let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W d₂ P st₁ ρ hρ
+          (fun t ht => hTasks t (List.mem_append_right _ ht))
+          (by rw [lk.2.2.1]; clear * - hrm2 hRow; omega)
+          (by rw [Nat.one_mul] at hDt2; clear * - h1 hDt2 hrm2 hQ; omega)
+          (gamma_cons_mono lk.2.1 ⟨hS_both.2, lk.2.2.2.2.2⟩ fun γ hm => hΓ γ (.tail _ hm))
+          (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
         ⟨(st', w), AdvState.le_trans lk.2.1 hle,
-          by dsimp only; rw [lk.2.2.1] at hR'; dsimp only [rowsBound]; omega,
-          by dsimp only; dsimp only [dtCallsBound, rowsBound] at hDt2 ⊢; omega,
+          by dsimp only at hR ⊢; rw [lk.2.2.1] at hR; clear * - hR hrm2; omega,
+          by rw [Nat.one_mul] at hDt2; dsimp only at hq ⊢; clear * - h1 hq hDt2 hrm2; omega,
           hm, hS, hl⟩
   | _, _, _, _, .disjR (Δ := Δ) (φ := φ) (ψ := ψ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
       let hDisj := deltaFormulaOK_disj (hΔ (.disj φ ψ) List.mem_cons_self)
@@ -1259,1353 +2063,237 @@ private noncomputable def walkDeriv
       let hImpl := hΓ (.impl φ ψ) List.mem_cons_self
       have hS_both := isRelSigmaKb_of_impl hImpl.1
       have hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs :=
-        fun δ hm hS => hTasks _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_append_right _ (mem_collectFormTasks hm hS)))))
-      have hMemPsi : checkTask d ψ P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          (.tail _ List.mem_cons_self))))
-      have hTasks₁ : ∀ task ∈ collectProofOPVs d P d₁, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_left _ (List.mem_append_right _ ht))
+        fun δ hm hS => hTasks _ (mem_app_l3r (mem_collectFormTasks hm hS))
+      have hTasks₁ : ∀ task ∈ collectProofOPVs d P d₁, task ∈ topOPVs := fun _ ht => hTasks _ (mem_app_l1r ht)
       have hTasks₂ : ∀ task ∈ collectProofOPVs d P d₂, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      have hRowAdd := PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m
-      have hDtAdd := pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 3 W.m W.Hmax
+        fun _ ht => hTasks _ (List.mem_append_right _ ht)
+      have hr : (rowsBound P d₁).eval W.m + (rowsBound P d₂).eval W.m ≤
+          (rowsBound P (.implL d₁ d₂)).eval W.m :=
+        PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m
+      have hq : (dtCallsBound P d₁).eval W.m * W.Hmax + (dtCallsBound P d₂).eval W.m * W.Hmax + 3 * W.Hmax ≤
+          (dtCallsBound P (.implL d₁ d₂)).eval W.m * W.Hmax :=
+        pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 3 W.m W.Hmax
       if hφSat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ φ then
-        let lk := lockSigmaFormula W st ρ P hρ ψ hS_both.2 hMemPsi (lockedTrue_eval hImpl.2 hφSat)
+        let lk := lockSigmaFormula W st ρ P hρ ψ hS_both.2
+          (hTasks _ (mem_app_l2r (.tail _ List.mem_cons_self))) (lockedTrue_eval hImpl.2 hφSat)
         let st₁ := lk.1
-        have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
-        have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-          rw [lk.2.2.1]; dsimp only [rowsBound] at hRow; omega
-        have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-            (rowsBound P d₂).eval W.m < W.B := by
-          dsimp only [dtCallsBound, rowsBound] at hQ; omega
-        have hΓ₂ : ∀ γ ∈ ψ :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-          fun γ hm => (List.mem_cons.mp hm).elim
-            (fun heq => by rw [heq]; exact ⟨hS_both.2, lk.2.2.2.2.2⟩)
-            (fun hm' => ⟨(hΓ γ (.tail _ hm')).1, lockedTrue_mono lk.2.1 (hΓ γ (.tail _ hm')).2⟩)
-        let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂
-          hΓ₂ (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
-        have hR' : st'.T_rows ≤ st₁.T_rows + (rowsBound P d₂).eval W.m := hR
-        have hq' : st'.queried.length ≤ st₁.queried.length +
-            ((dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m) := hq
+        let ⟨⟨st', w⟩, hle, hR, hq', hm, hS, hl⟩ := walkDeriv W d₂ P st₁ ρ hρ hTasks₂
+          (lk.2.2.1 ▸ bin_row_lt₂ hr hRow) (bin_q_lt₂ lk.2.2.2.2.1 hr hq (by omega) hQ)
+          (gamma_cons_mono lk.2.1 ⟨hS_both.2, lk.2.2.2.2.2⟩ fun γ hm => hΓ γ (.tail _ hm))
+          (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
         ⟨(st', w), AdvState.le_trans lk.2.1 hle,
-          by dsimp only; rw [lk.2.2.1] at hR'; dsimp only [rowsBound]; omega,
-          by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-          hm, hS, hl⟩
+          by dsimp only at hR ⊢; rw [lk.2.2.1] at hR; clear * - hR hr; omega,
+          bin_q_exit₂ lk.2.2.2.2.1 hq' hr hq (by omega), hm, hS, hl⟩
       else
-        have hRow₁ : st.T_rows + (rowsBound P d₁).eval W.m < 2 ^ W.m - 1 := by
-          dsimp only [rowsBound] at hRow; omega
-        have hQ₁ : st.queried.length + (dtCallsBound P d₁).eval W.m * W.Hmax +
-            (rowsBound P d₁).eval W.m < W.B := by
-          dsimp only [dtCallsBound, rowsBound] at hQ; omega
-        have hΔ₀ : ∀ δ ∈ φ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-          (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hS_both.1 hφSat)
-            (fun hm' => hΔ δ hm')
-        finishAfterPrincipal W P ρ hρ st φ Δ Δ hMemDelta hΔ (fun _ hw => hw)
-          (by dsimp only [dtCallsBound, rowsBound]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
-          (walkDeriv W d₁ P st ρ hρ hTasks₁ hRow₁ hQ₁ (fun γ hm => hΓ γ (.tail _ hm)) hΔ₀)
-          fun st₁ hle₁ _ _ hlφ hΔ₁ =>
-            have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-              dsimp only [rowsBound] at hRow; omega
-            have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                (rowsBound P d₂).eval W.m < W.B := by
-              dsimp only [dtCallsBound, rowsBound] at hQ; omega
-            have hΓ₂ : ∀ γ ∈ ψ :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-              fun γ hm => (List.mem_cons.mp hm).elim
-                (fun heq => by
-                  rw [heq]
-                  exact ⟨hS_both.2, fun y hy => hImpl.2 y (envMatch_of_advLe hle₁ hy) (hlφ y hy)⟩)
-                (fun hm' => ⟨(hΓ γ (.tail _ hm')).1, lockedTrue_mono hle₁ (hΓ γ (.tail _ hm')).2⟩)
-            walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₂ hΔ₁
-  | _, _, Γ, _, .implR (Δ := Δ) (φ := φ) (ψ := ψ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
-      have hDtAdd := pb_add_const_mul (dtCallsBound P sub) 1 W.m W.Hmax
-      match implDeltaView (hΔ (.impl φ ψ) List.mem_cons_self) with
-      | .isSigma hImplS hImplNot => by
-          have hS_both := isRelSigmaKb_of_impl hImplS
-          have hφSat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ φ :=
-            Classical.byContradiction fun h => hImplNot fun hp => False.elim (h hp)
-          have hψNot : ¬ RelSat (refOracle W.dec (witnessEnv st.queried)) ρ ψ :=
-            fun hq => hImplNot fun _ => hq
-          have hMemPhi : checkTask d φ P ∈ topOPVs :=
-            hTasks _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
-          let lk := lockSigmaFormula W st ρ P hρ φ hS_both.1 hMemPhi hφSat
-          let st₁ := lk.1
-          have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
-          have hΓ₁ : ∀ γ ∈ φ :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-            fun γ hm => (List.mem_cons.mp hm).elim
-              (fun heq => by rw [heq]; exact ⟨hS_both.1, lk.2.2.2.2.2⟩)
-              (fun hm' => ⟨(hΓ γ hm').1, lockedTrue_mono lk.2.1 (hΓ γ hm').2⟩)
-          have hw1 : witnessEnv st₁.queried = witnessEnv st.queried := lk.2.2.2.1
-          have hΔ₁ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
-            (List.mem_cons.mp hm).elim
-              (fun heq => by rw [heq]; exact .isSigma hS_both.2 (by rw [hw1]; exact hψNot))
-              (fun hm' => deltaFormulaOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1
-                (hΔ δ (.tail _ hm')))
-          have hRow₁ : st₁.T_rows + (rowsBound P sub).eval W.m < 2 ^ W.m - 1 := by
-            rw [lk.2.2.1]; simpa [rowsBound] using hRow
-          have hQ₁ : st₁.queried.length + (dtCallsBound P sub).eval W.m * W.Hmax +
-              (rowsBound P sub).eval W.m < W.B := by
-            dsimp only [dtCallsBound, rowsBound] at hQ; omega
-          let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W sub P st₁ ρ hρ
-            (fun t ht => hTasks t (List.mem_append_right _ ht)) hRow₁ hQ₁ hΓ₁ hΔ₁
-          dsimp only at hR hq
-          exact memConsCase hm
-            (fun heq => ⟨(st', .impl φ ψ), AdvState.le_trans lk.2.1 hle,
-              by dsimp only; rw [lk.2.2.1] at hR; exact hR,
-              by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-              List.mem_cons_self, hImplS, fun y hy _ => by rw [← heq]; exact hl y hy⟩)
-            (fun hm' => ⟨(st', w), AdvState.le_trans lk.2.1 hle,
-              by dsimp only; rw [lk.2.2.1] at hR; exact hR,
-              by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-              .tail _ hm', hS, hl⟩)
-      | .isShape4 x _ z hx hφeq hψeq hUex => by
-          obtain ⟨uv, huv⟩ := Classical.indefiniteDescription _ hUex
-          obtain ⟨zv, _, hz1, hzT, _, huLock, hzLock⟩ := Classical.indefiniteDescription _ huv
-          have hΓ₁ : ∀ γ ∈ φ :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ :=
-            fun γ hm => (List.mem_cons.mp hm).elim
-              (fun heq => by
-                rw [heq, hφeq]
-                refine ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl, fun y hy => ?_⟩
-                have huEq := lockedEq_eval huLock hy
-                have hzEq := lockedEq_eval hzLock hy
-                simp only [RelSat, evalRelTerm_succ, huEq, hzEq]; omega)
-              (fun hm' => hΓ γ hm')
-          have hΔ₁ : ∀ δ ∈ ψ :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-            (List.mem_cons.mp hm).elim
-              (fun heq => by rw [heq, hψeq]; exact .shape5 hx ⟨zv, hz1, hzT, hzLock⟩)
-              (fun hm' => hΔ δ (.tail _ hm'))
-          have hRow₁ : st.T_rows + (rowsBound P sub).eval W.m < 2 ^ W.m - 1 := by
-            simpa [rowsBound] using hRow
-          have hQ₁ : st.queried.length + (dtCallsBound P sub).eval W.m * W.Hmax +
-              (rowsBound P sub).eval W.m < W.B := by
-            dsimp only [dtCallsBound, rowsBound] at hQ; omega
-          let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W sub P st ρ hρ
-            (fun t ht => hTasks t (List.mem_append_right _ ht)) hRow₁ hQ₁ hΓ₁ hΔ₁
-          dsimp only at hR hq
-          exact memConsCase hm
-            (fun heq => False.elim (by rw [heq, hψeq, isRelSigmaKb_shape5_false] at hS; cases hS))
-            (fun hm' => ⟨(st', w), hle, hR,
-              by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-              .tail _ hm', hS, hl⟩)
-  | _, _, Γ, _, .cut (Δ := Δ) A hA d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
-      have hAS : IsRelSigmaKb (d + 1) A = true := hA.elim id (fun h => absurd h (Nat.not_lt_zero _))
-      have hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs :=
-        fun δ hm hS => hTasks _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_append_right _ (mem_collectFormTasks hm hS)))))
-      have hMemA : checkTask d A P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          List.mem_cons_self)))
-      have hTasks₁ : ∀ task ∈ collectProofOPVs d P d₁, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_left _ (List.mem_append_right _ ht))
-      have hTasks₂ : ∀ task ∈ collectProofOPVs d P d₂, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      have hRowAdd := PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m
-      have hDtAdd := pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 2 W.m W.Hmax
-      if hASat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ A then
-        let lk := lockSigmaFormula W st ρ P hρ A hAS hMemA hASat
-        let st₁ := lk.1
-        have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
-        have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-          rw [lk.2.2.1]; dsimp only [rowsBound] at hRow; omega
-        have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-            (rowsBound P d₂).eval W.m < W.B := by
-          dsimp only [dtCallsBound, rowsBound] at hQ; omega
-        have hΓ₂ : ∀ γ ∈ A :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-          fun γ hm => (List.mem_cons.mp hm).elim
-            (fun heq => by rw [heq]; exact ⟨hAS, lk.2.2.2.2.2⟩)
-            (fun hm' => ⟨(hΓ γ hm').1, lockedTrue_mono lk.2.1 (hΓ γ hm').2⟩)
-        let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂
-          hΓ₂ (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
-        have hR' : st'.T_rows ≤ st₁.T_rows + (rowsBound P d₂).eval W.m := hR
-        have hq' : st'.queried.length ≤ st₁.queried.length +
-            ((dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m) := hq
-        ⟨(st', w), AdvState.le_trans lk.2.1 hle,
-          by dsimp only; rw [lk.2.2.1] at hR'; dsimp only [rowsBound]; omega,
-          by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-          hm, hS, hl⟩
-      else
-        have hRow₁ : st.T_rows + (rowsBound P d₁).eval W.m < 2 ^ W.m - 1 := by
-          dsimp only [rowsBound] at hRow; omega
-        have hQ₁ : st.queried.length + (dtCallsBound P d₁).eval W.m * W.Hmax +
-            (rowsBound P d₁).eval W.m < W.B := by
-          dsimp only [dtCallsBound, rowsBound] at hQ; omega
-        have hΔ₀ : ∀ δ ∈ A :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-          (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hAS hASat)
-            (fun hm' => hΔ δ hm')
-        finishAfterPrincipal W P ρ hρ st A Δ Δ hMemDelta hΔ (fun _ hw => hw)
-          (by dsimp only [dtCallsBound, rowsBound]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
-          (walkDeriv W d₁ P st ρ hρ hTasks₁ hRow₁ hQ₁ hΓ hΔ₀)
-          fun st₁ hle₁ _ _ hlA hΔ₁ =>
-            have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-              dsimp only [rowsBound] at hRow; omega
-            have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                (rowsBound P d₂).eval W.m < W.B := by
-              dsimp only [dtCallsBound, rowsBound] at hQ; omega
-            have hΓ₂ : ∀ γ ∈ A :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-              fun γ hm => (List.mem_cons.mp hm).elim
-                (fun heq => by rw [heq]; exact ⟨hAS, hlA⟩)
-                (fun hm' => ⟨(hΓ γ hm').1, lockedTrue_mono hle₁ (hΓ γ hm').2⟩)
-            walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₂ hΔ₁
-  | _, _, _, _, .exBL (Γ := Γ) (Δ := Δ) (t := t) (φ := φ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ => by
-      let P' := P.max ((relLenPoly t.toFunc).comp P)
-      have hRowEq : (rowsBound P (.exBL sub)).eval W.m = (rowsBound P' sub).eval W.m := rfl
-      have hDtEq : (dtCallsBound P (.exBL sub)).eval W.m =
-          ((dtCallsBound P' sub).add (PolyBound.const 2)).eval W.m := rfl
-      rw [hRowEq] at hRow
-      rw [hRowEq, hDtEq] at hQ
-      let hEx := hΓ (.exB t φ) List.mem_cons_self
-      let hφS : IsRelSigmaKb (d + 1) φ = true := isRelSigmaKb_of_exB hEx.1
-      obtain ⟨v, hvLe, hvSat⟩ := Classical.indefiniteDescription _ (lockedTrue_eval hEx.2)
-      have hvP' : maxBitLen (consEnv v ρ) ≤ P'.eval W.m := by
-        rw [maxBitLen_consEnv]
-        have hvBL : bitLen v ≤ ((relLenPoly t.toFunc).comp P).eval W.m :=
-          Nat.le_trans (bitLen_mono hvLe) (relTerm_bitLen_le_poly _ ρ P hρ t)
-        exact Nat.max_le.mpr ⟨Nat.le_trans hvBL (PolyBound.le_eval_max_right _ _ W.m),
-          Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
-      have hMemLe : checkTask d (.le (.var 0) (t.rename Fin.succ)) P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
-      have hMemPhi : checkTask d φ P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_right _ (.tail _ List.mem_cons_self)))
-      have hLeSat : RelSat (refOracle W.dec (witnessEnv st.queried)) (consEnv v ρ)
-          (.le (.var 0) (t.rename Fin.succ)) := by
-        simp only [RelSat, evalRelTerm, evalRelTerm_rename, consEnv_zero, consEnv_succ]; exact hvLe
-      let lkLe := lockSigmaFormula W st (consEnv v ρ) P' hvP'
-        (.le (.var 0) (t.rename Fin.succ)) (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hMemLe hLeSat
-      let st₁ := lkLe.1
-      have hvSat₁ : RelSat (refOracle W.dec (witnessEnv st₁.queried)) (consEnv v ρ) φ := by
-        rw [lkLe.2.2.2.1]; exact hvSat
-      let lkPhi := lockSigmaFormula W st₁ (consEnv v ρ) P' hvP' φ hφS hMemPhi hvSat₁
-      let st₂ := lkPhi.1
-      have hle02 : st.le st₂ := AdvState.le_trans lkLe.2.1 lkPhi.2.1
-      have hw02 : witnessEnv st₂.queried = witnessEnv st.queried :=
-        lkPhi.2.2.2.1.trans lkLe.2.2.2.1
-      have hΓ₂ : ∀ γ ∈ .le (.var 0) (t.rename Fin.succ) :: φ :: Γ.map (·.rename Fin.succ),
-          IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₂ (consEnv v ρ) γ := fun γ hm =>
-        (List.mem_cons.mp hm).elim
-          (fun heq => by
-            rw [heq]; exact ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl,
-              lockedTrue_mono lkPhi.2.1 lkLe.2.2.2.2.2⟩)
-          (fun hm1 => (List.mem_cons.mp hm1).elim
-            (fun heq => by rw [heq]; exact ⟨hφS, lkPhi.2.2.2.2.2⟩)
-            (fun hm2 => by
-              rcases List.mem_map.mp hm2 with ⟨γ₀, hγ₀, rfl⟩
-              exact ⟨by rw [isRelSigmaKb_rename]; exact (hΓ γ₀ (.tail _ hγ₀)).1,
-                fun y hy => by
-                  simp only [relSat_rename, consEnv_succ]
-                  exact (hΓ γ₀ (.tail _ hγ₀)).2 y (envMatch_of_advLe hle02 hy)⟩))
-      have hΔ₂ : ∀ δ ∈ Δ.map (·.rename Fin.succ),
-          DeltaFormulaOK (d := d) W.dec st₂ (consEnv v ρ) δ := fun δ hm => by
-        rcases List.mem_map.mp hm with ⟨δ₀, hδ₀, rfl⟩
-        exact deltaFormulaOK_rename_succ (deltaFormulaOK_of_const_witnessEnv hle02 hw02 (hΔ δ₀ hδ₀))
-      have hRow₂ : st₂.T_rows + (rowsBound P' sub).eval W.m < 2 ^ W.m - 1 := by
-        rw [lkPhi.2.2.1, lkLe.2.2.1]; omega
-      have hDtAdd := pb_add_const_mul (dtCallsBound P' sub) 2 W.m W.Hmax
-      have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lkLe.2.2.2.2.1
-      have h2 : st₂.queried.length ≤ st₁.queried.length + W.Hmax := lkPhi.2.2.2.2.1
-      have hQ₂ : st₂.queried.length + (dtCallsBound P' sub).eval W.m * W.Hmax +
-          (rowsBound P' sub).eval W.m < W.B := by
-        omega
-      let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W sub P' st₂ (consEnv v ρ) hvP'
-        (fun t ht => hTasks t (List.mem_append_right _ ht)) hRow₂ hQ₂ hΓ₂ hΔ₂
-      dsimp only at hR hq
-      let ⟨w₀, hw₀_mem, hw₀_eq⟩ := mapMemUnpack hm
-      exact ⟨(st', w₀), AdvState.le_trans hle02 hle,
-        by dsimp only; rw [hRowEq, lkPhi.2.2.1, lkLe.2.2.1] at *; exact hR,
-        by dsimp only; rw [hRowEq, hDtEq]; omega,
-        hw₀_mem, by rw [← isRelSigmaKb_rename (d + 1) Fin.succ w₀, hw₀_eq]; exact hS,
-        fun y hy => by
-          have h := hl y hy
-          rw [← hw₀_eq, relSat_rename] at h
-          simpa only [consEnv_succ] using h⟩
-  | _, _, Γ, _, .exBR (Δ := Δ) (t := t) (φ := φ) u d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
-      let P' := P.max ((relLenPoly u.toFunc).comp P)
-      have hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs :=
-        fun δ hm hS => hTasks _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_append_right _ (mem_collectFormTasks (.tail _ hm) hS)))))
-      have hMemLe : checkTask d (.le u t) P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          List.mem_cons_self)))
-      have hMemPhiU : checkTask d (φ.subst (relSubstOne u)) P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          (.tail _ List.mem_cons_self))))
-      have hMemUEq : checkTask d (.eq (.var 0) (u.rename Fin.succ)) P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          (.tail _ (.tail _ List.mem_cons_self)))))
-      have hTasks₁ : ∀ task ∈ collectProofOPVs d P d₁, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_left _ (List.mem_append_right _ ht))
-      have hTasks₂ : ∀ task ∈ collectProofOPVs d P d₂, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      have hΔTail : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm => hΔ δ (.tail _ hm)
-      have hRowAdd := PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m
-      have hDtAdd := pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 4 W.m W.Hmax
-      have hRow₁ : st.T_rows + (rowsBound P d₁).eval W.m < 2 ^ W.m - 1 := by
-        dsimp only [rowsBound] at hRow; omega
-      have hQ₁ : st.queried.length + (dtCallsBound P d₁).eval W.m * W.Hmax +
-          (rowsBound P d₁).eval W.m < W.B := by
-        dsimp only [dtCallsBound, rowsBound] at hQ; omega
-      match exBDeltaView (hΔ (.exB t φ) List.mem_cons_self) with
-      | .isSigma hExS hExNot => by
-          have hφS := isRelSigmaKb_of_exB hExS
-          have hφuS : IsRelSigmaKb (d + 1) (φ.subst (relSubstOne u)) = true := by
-            rw [isRelSigmaKb_subst]; exact hφS
-          if hleSat : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ u ≤
-              evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t then
-            let lkLe := lockSigmaFormula W st ρ P hρ (.le u t)
-              (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hMemLe hleSat
-            let st₁ := lkLe.1
-            have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lkLe.2.2.2.2.1
-            if hφuSat : RelSat (refOracle W.dec (witnessEnv st₁.queried)) ρ
-                (φ.subst (relSubstOne u)) then
-              let lkφ := lockSigmaFormula W st₁ ρ P hρ (φ.subst (relSubstOne u))
-                hφuS hMemPhiU hφuSat
-              have h2 : lkφ.1.queried.length ≤ st₁.queried.length + W.Hmax := lkφ.2.2.2.2.1
-              exact ⟨(lkφ.1, .exB t φ), AdvState.le_trans lkLe.2.1 lkφ.2.1,
-                by dsimp only; rw [lkφ.2.2.1, lkLe.2.2.1]; exact Nat.le_add_right _ _,
-                by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-                List.mem_cons_self, hExS,
-                fun y hy => by
-                  have hφY := lkφ.2.2.2.2.2 y hy; rw [relSat_substOne] at hφY
-                  exact ⟨_, lkLe.2.2.2.2.2 y (envMatch_of_advLe lkφ.2.1 hy), hφY⟩⟩
-            else
-              have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-                rw [lkLe.2.2.1]; dsimp only [rowsBound] at hRow; omega
-              have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                  (rowsBound P d₂).eval W.m < W.B := by
-                dsimp only [dtCallsBound, rowsBound] at hQ; omega
-              have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-                fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono lkLe.2.1 (hΓ γ hm).2⟩
-              have hΔ₁ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ,
-                  DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
-                (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφuS hφuSat)
-                  (fun hm' => deltaFormulaOK_of_const_witnessEnv lkLe.2.1 lkLe.2.2.2.1 (hΔTail δ hm'))
-              let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ :=
-                walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₁ hΔ₁
-              dsimp only at hR₂ hq₂
-              exact memConsCase hm₂
-                (fun heq => ⟨(st₂, .exB t φ), AdvState.le_trans lkLe.2.1 hle₂,
-                  by dsimp only; rw [lkLe.2.2.1] at hR₂; dsimp only [rowsBound]; omega,
-                  by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-                  List.mem_cons_self, hExS,
-                  fun y hy => by
-                    have hφY := hl₂ y hy; rw [heq, relSat_substOne] at hφY
-                    exact ⟨_, lkLe.2.2.2.2.2 y (envMatch_of_advLe hle₂ hy), hφY⟩⟩)
-                (fun hm' => ⟨(st₂, w₂), AdvState.le_trans lkLe.2.1 hle₂,
-                  by dsimp only; rw [lkLe.2.2.1] at hR₂; dsimp only [rowsBound]; omega,
-                  by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-                  .tail _ hm', hS₂, hl₂⟩)
-          else
-            have hΔ₀ : ∀ δ ∈ .le u t :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-              (List.mem_cons.mp hm).elim
-                (fun heq => by rw [heq]; exact .isSigma (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hleSat)
-                (fun hm' => hΔTail δ hm')
-            exact finishAfterPrincipal W P ρ hρ st
-              (rB₂ := (rowsBound P d₂).eval W.m)
-              (qB₂ := (dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m)
-              (.le u t) Δ (.exB t φ :: Δ) hMemDelta hΔTail (fun _ hw => .tail _ hw)
-              (by dsimp only [dtCallsBound, rowsBound]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
-              (walkDeriv W d₁ P st ρ hρ hTasks₁ hRow₁ hQ₁ hΓ hΔ₀)
-              fun st₁ hle₁ hR₁ hq₁ hlLe hΔ₁ => by
-                if hφuSat : RelSat (refOracle W.dec (witnessEnv st₁.queried)) ρ
-                    (φ.subst (relSubstOne u)) then
-                  let lkφ := lockSigmaFormula W st₁ ρ P hρ (φ.subst (relSubstOne u))
-                    hφuS hMemPhiU hφuSat
-                  have h1 : lkφ.1.queried.length ≤ st₁.queried.length + W.Hmax := lkφ.2.2.2.2.1
-                  have hWLe : W.Hmax ≤ (dtCallsBound P d₂).eval W.m * W.Hmax :=
-                    Nat.le_mul_of_pos_left W.Hmax ((dtCallsBound P d₂).eval_pos W.m)
-                  exact ⟨(lkφ.1, .exB t φ), lkφ.2.1,
-                    by dsimp only; rw [lkφ.2.2.1]; exact Nat.le_add_right _ _,
-                    by dsimp only; omega, List.mem_cons_self, hExS,
-                    fun y hy => by
-                      have hφY := lkφ.2.2.2.2.2 y hy; rw [relSat_substOne] at hφY
-                      exact ⟨_, hlLe y (envMatch_of_advLe lkφ.2.1 hy), hφY⟩⟩
-                else
-                  have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-                    dsimp only [rowsBound] at hRow; omega
-                  have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                      (rowsBound P d₂).eval W.m < W.B := by
-                    dsimp only [dtCallsBound, rowsBound] at hQ; omega
-                  have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-                    fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono hle₁ (hΓ γ hm).2⟩
-                  have hΔ₂ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ,
-                      DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
-                    (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφuS hφuSat)
-                      (fun hm' => hΔ₁ δ hm')
-                  let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ :=
-                    walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₁ hΔ₂
-                  dsimp only at hR₂ hq₂
-                  exact memConsCase hm₂
-                    (fun heq => ⟨(st₂, .exB t φ), hle₂, by dsimp only; omega, by dsimp only; omega,
-                      List.mem_cons_self, hExS, fun y hy => by
-                        have hφY := hl₂ y hy; rw [heq, relSat_substOne] at hφY
-                        exact ⟨_, hlLe y (envMatch_of_advLe hle₂ hy), hφY⟩⟩)
-                    (fun hm' => ⟨(st₂, w₂), hle₂, by dsimp only; omega, by dsimp only; omega,
-                      .tail _ hm', hS₂, hl₂⟩)
-      | .isShape1 x hx hteq hφu => by
-          if hleSat : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ u ≤
-              evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t then
-            let lt := lockTermValue W st ρ P P' hρ u rfl hMemUEq
-            let uv := lt.1.1; let st₁ := lt.1.2
-            have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lt.2.2.2.2.2.1
-            have huvBd : uv ≤ 2 ^ W.m - 1 := by
-              have htEval : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t =
-                  2 ^ W.m - 1 := by rw [hteq]; simp [evalRelTerm, hx]
-              have huvEq : uv = evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ u := lt.2.1
-              rw [huvEq, ← htEval]; exact hleSat
-            have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-              rw [lt.2.2.2.1]; dsimp only [rowsBound] at hRow; omega
-            have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                (rowsBound P d₂).eval W.m < W.B := by
-              dsimp only [dtCallsBound, rowsBound] at hQ; omega
-            have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-              fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono lt.2.2.1 (hΓ γ hm).2⟩
-            have hΔ₁ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ,
-                DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
-              (List.mem_cons.mp hm).elim
-                (fun heq => by rw [heq, hφu u]; exact .shape2 hx ⟨uv, huvBd, lt.2.2.2.2.2.2⟩)
-                (fun hm' => deltaFormulaOK_of_const_witnessEnv lt.2.2.1 lt.2.2.2.2.1 (hΔTail δ hm'))
-            let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ :=
-              walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₁ hΔ₁
-            dsimp only at hR₂ hq₂
-            exact memConsCase hm₂
-              (fun heq => False.elim (by rw [heq, hφu u, isRelSigmaKb_shape2_false] at hS₂; cases hS₂))
-              (fun hm' => ⟨(st₂, w₂), AdvState.le_trans lt.2.2.1 hle₂,
-                by dsimp only; rw [lt.2.2.2.1] at hR₂; dsimp only [rowsBound]; omega,
-                by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-                .tail _ hm', hS₂, hl₂⟩)
-          else
-            have hΔ₀ : ∀ δ ∈ .le u t :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-              (List.mem_cons.mp hm).elim
-                (fun heq => by rw [heq]; exact .isSigma (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hleSat)
-                (fun hm' => hΔTail δ hm')
-            exact finishAfterPrincipal W P ρ hρ st
-              (rB₂ := (rowsBound P d₂).eval W.m)
-              (qB₂ := (dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m + W.Hmax)
-              (.le u t) Δ (.exB t φ :: Δ) hMemDelta hΔTail (fun _ hw => .tail _ hw)
-              (by dsimp only [dtCallsBound, rowsBound]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
-              (walkDeriv W d₁ P st ρ hρ hTasks₁ hRow₁ hQ₁ hΓ hΔ₀)
-              fun st₁ hle₁ hR₁ hq₁ hlLe hΔ₁ => by
-                let lt := lockTermValue W st₁ ρ P P' hρ u rfl hMemUEq
-                let uv := lt.1.1; let st₂ := lt.1.2
-                have h1 : st₂.queried.length ≤ st₁.queried.length + W.Hmax := lt.2.2.2.2.2.1
-                have huvBd : uv ≤ 2 ^ W.m - 1 := by
-                  have hle1 := lockedTrue_eval hlLe
-                  have htEval : evalRelTerm (refOracle W.dec (witnessEnv st₁.queried)) ρ t =
-                      2 ^ W.m - 1 := by rw [hteq]; simp [evalRelTerm, hx]
-                  have huvEq : uv = evalRelTerm (refOracle W.dec (witnessEnv st₁.queried)) ρ u := lt.2.1
-                  rw [huvEq, ← htEval]; exact hle1
-                have hRow₂ : st₂.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-                  rw [lt.2.2.2.1]; dsimp only [rowsBound] at hRow; omega
-                have hQ₂ : st₂.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                    (rowsBound P d₂).eval W.m < W.B := by
-                  dsimp only [dtCallsBound, rowsBound] at hQ; omega
-                have hle02 : st.le st₂ := AdvState.le_trans hle₁ lt.2.2.1
-                have hΓ₂ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₂ ρ γ :=
-                  fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono hle02 (hΓ γ hm).2⟩
-                have hΔ₂ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ,
-                    DeltaFormulaOK (d := d) W.dec st₂ ρ δ := fun δ hm =>
-                  (List.mem_cons.mp hm).elim
-                    (fun heq => by rw [heq, hφu u]; exact .shape2 hx ⟨uv, huvBd, lt.2.2.2.2.2.2⟩)
-                    (fun hm' => deltaFormulaOK_of_const_witnessEnv lt.2.2.1 lt.2.2.2.2.1 (hΔ₁ δ hm'))
-                let ⟨⟨st₃, w₃⟩, hle₃, hR₃, hq₃, hm₃, hS₃, hl₃⟩ :=
-                  walkDeriv W d₂ P st₂ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₂ hΔ₂
-                dsimp only at hR₃ hq₃
-                exact memConsCase hm₃
-                  (fun heq => False.elim (by rw [heq, hφu u, isRelSigmaKb_shape2_false] at hS₃; cases hS₃))
-                  (fun hm' => ⟨(st₃, w₃), AdvState.le_trans lt.2.2.1 hle₃,
-                    by dsimp only; rw [lt.2.2.2.1] at hR₃; exact hR₃, by dsimp only; omega,
-                    .tail _ hm', hS₃, hl₃⟩)
-  | _, _, _, _, .allBL (Γ := Γ) (Δ := Δ) (t := t) (φ := φ) u d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ,
-      hΓ, hΔ =>
-      let hAll := hΓ (.allB t φ) List.mem_cons_self
-      have hφS : IsRelSigmaKb (d + 1) φ = true :=
-        isRelSigmaKb_succ_of_isRelPiKb d (isRelSigmaKb_of_allB hAll.1).2
-      have hφuS : IsRelSigmaKb (d + 1) (φ.subst (relSubstOne u)) = true := by
-        rw [isRelSigmaKb_subst]; exact hφS
-      have hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs :=
-        fun δ hm hS => hTasks _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_append_right _ (mem_collectFormTasks hm hS)))))
-      have hMemLe : checkTask d (.le u t) P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          List.mem_cons_self)))
-      have hTasks₁ : ∀ task ∈ collectProofOPVs d P d₁, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_left _ (List.mem_append_right _ ht))
-      have hTasks₂ : ∀ task ∈ collectProofOPVs d P d₂, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      have hRowAdd := PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m
-      have hDtAdd := pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 2 W.m W.Hmax
-      if hleSat : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ u ≤
-          evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t then
-        let lk := lockSigmaFormula W st ρ P hρ (.le u t)
-          (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hMemLe hleSat
-        let st₁ := lk.1
-        have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
-        have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-          rw [lk.2.2.1]; dsimp only [rowsBound] at hRow; omega
-        have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-            (rowsBound P d₂).eval W.m < W.B := by
-          dsimp only [dtCallsBound, rowsBound] at hQ; omega
-        have hΓ₂ : ∀ γ ∈ φ.subst (relSubstOne u) :: Γ,
-            IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ := fun γ hm =>
-          (List.mem_cons.mp hm).elim
-            (fun heq => by
-              rw [heq]; exact ⟨hφuS, fun y hy => by
-                rw [relSat_substOne]
-                exact hAll.2 y (envMatch_of_advLe lk.2.1 hy) _ (lk.2.2.2.2.2 y hy)⟩)
-            (fun hm' => ⟨(hΓ γ (.tail _ hm')).1, lockedTrue_mono lk.2.1 (hΓ γ (.tail _ hm')).2⟩)
-        let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂
-          hΓ₂ (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
-        have hR' : st'.T_rows ≤ st₁.T_rows + (rowsBound P d₂).eval W.m := hR
-        have hq' : st'.queried.length ≤ st₁.queried.length +
-            ((dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m) := hq
-        ⟨(st', w), AdvState.le_trans lk.2.1 hle,
-          by dsimp only; rw [lk.2.2.1] at hR'; dsimp only [rowsBound]; omega,
-          by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-          hm, hS, hl⟩
-      else
-        have hRow₁ : st.T_rows + (rowsBound P d₁).eval W.m < 2 ^ W.m - 1 := by
-          dsimp only [rowsBound] at hRow; omega
-        have hQ₁ : st.queried.length + (dtCallsBound P d₁).eval W.m * W.Hmax +
-            (rowsBound P d₁).eval W.m < W.B := by
-          dsimp only [dtCallsBound, rowsBound] at hQ; omega
-        have hΔ₀ : ∀ δ ∈ .le u t :: Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-          (List.mem_cons.mp hm).elim
-            (fun heq => by rw [heq]; exact .isSigma (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hleSat)
-            (fun hm' => hΔ δ hm')
-        finishAfterPrincipal W P ρ hρ st (.le u t) Δ Δ hMemDelta hΔ (fun _ hw => hw)
-          (by dsimp only [dtCallsBound, rowsBound]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
-          (walkDeriv W d₁ P st ρ hρ hTasks₁ hRow₁ hQ₁ (fun γ hm => hΓ γ (.tail _ hm)) hΔ₀)
-          fun st₁ hle₁ _ _ hlLe hΔ₁ =>
-            have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-              dsimp only [rowsBound] at hRow; omega
-            have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                (rowsBound P d₂).eval W.m < W.B := by
-              dsimp only [dtCallsBound, rowsBound] at hQ; omega
-            have hΓ₂ : ∀ γ ∈ φ.subst (relSubstOne u) :: Γ,
-                IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ := fun γ hm =>
-              (List.mem_cons.mp hm).elim
-                (fun heq => by
-                  rw [heq]; exact ⟨hφuS, fun y hy => by
-                    rw [relSat_substOne]
-                    exact hAll.2 y (envMatch_of_advLe hle₁ hy) _ (hlLe y hy)⟩)
-                (fun hm' => ⟨(hΓ γ (.tail _ hm')).1, lockedTrue_mono hle₁ (hΓ γ (.tail _ hm')).2⟩)
-            walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₂ hΔ₁
-  | _, _, Γ, _, .allBR (Δ := Δ) (t := t) (φ := φ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ => by
-      let P' := P.max ((relLenPoly t.toFunc).comp P)
-      have hRowEq : (rowsBound P (.allBR sub)).eval W.m =
-          ((rowsBound P' sub).add (PolyBound.const 1)).eval W.m := rfl
-      have hDtEq : (dtCallsBound P (.allBR sub)).eval W.m =
-          ((dtCallsBound P' sub).add (PolyBound.const 3)).eval W.m := rfl
-      rw [hRowEq] at hRow
-      rw [hRowEq, hDtEq] at hQ
-      have hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs :=
-        fun δ hm hS => hTasks _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_right _ (mem_collectFormTasks (.tail _ hm) hS))))
-      have hMemLe : checkTask d (.le (.var 0) (t.rename Fin.succ)) P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
-      have hMemDual : dualNegCheckTask d φ P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_right _ (.tail _ List.mem_cons_self)))
-      have hTasksSub : ∀ task ∈ collectProofOPVs d P' sub, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      exact match allBDeltaView (hΔ (.allB t φ) List.mem_cons_self) with
-      | .isSigma hAllS hAllNot => by
-          have hAllSplit := isRelSigmaKb_of_allB hAllS
-          have hφS : IsRelSigmaKb (d + 1) φ = true := isRelSigmaKb_succ_of_isRelPiKb d hAllSplit.2
-          have hExNot : ∃ v ≤ evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t,
-              ¬ RelSat (refOracle W.dec (witnessEnv st.queried)) (consEnv v ρ) φ :=
-            Classical.byContradiction fun h => hAllNot fun v hv =>
-              Classical.byContradiction fun hnot => h ⟨v, hv, hnot⟩
-          obtain ⟨v, hvLe, hvNot⟩ := Classical.indefiniteDescription _ hExNot
-          have hvP' : maxBitLen (consEnv v ρ) ≤ P'.eval W.m := by
-            rw [maxBitLen_consEnv]
-            have hvBL : bitLen v ≤ ((relLenPoly t.toFunc).comp P).eval W.m :=
-              Nat.le_trans (bitLen_mono hvLe) (relTerm_bitLen_le_poly _ ρ P hρ t)
-            exact Nat.max_le.mpr ⟨Nat.le_trans hvBL (PolyBound.le_eval_max_right _ _ W.m),
-              Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
-          have hLeSat : RelSat (refOracle W.dec (witnessEnv st.queried)) (consEnv v ρ)
-              (.le (.var 0) (t.rename Fin.succ)) := by
-            simp only [RelSat, evalRelTerm, evalRelTerm_rename, consEnv_zero, consEnv_succ]; exact hvLe
-          let lkLe := lockSigmaFormula W st (consEnv v ρ) P' hvP'
-            (.le (.var 0) (t.rename Fin.succ)) (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl)
-            hMemLe hLeSat
-          let st₁ := lkLe.1
-          have hvNot₁ : ¬ RelSat (refOracle W.dec (witnessEnv st₁.queried)) (consEnv v ρ) φ := by
-            rw [lkLe.2.2.2.1]; exact hvNot
-          let lkNeg := lockNegPiBody W hAllSplit.1 st₁ (consEnv v ρ) P' hvP'
-            φ hAllSplit.2 hMemDual hvNot₁
-          let st₂ := lkNeg.1
-          have hle02 : st.le st₂ := AdvState.le_trans lkLe.2.1 lkNeg.2.1
-          have hw02 : witnessEnv st₂.queried = witnessEnv st.queried :=
-            lkNeg.2.2.2.1.trans lkLe.2.2.2.1
-          have hΓ₂ : ∀ γ ∈ .le (.var 0) (t.rename Fin.succ) :: Γ.map (·.rename Fin.succ),
-              IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₂ (consEnv v ρ) γ := by
-            intro γ hm
-            rcases List.mem_cons.mp hm with rfl | hm1
-            · exact ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl,
-                lockedTrue_mono lkNeg.2.1 lkLe.2.2.2.2.2⟩
-            rcases List.mem_map.mp hm1 with ⟨γ₀, hγ₀, rfl⟩
-            exact ⟨by rw [isRelSigmaKb_rename]; exact (hΓ γ₀ hγ₀).1,
-              fun y hy => by
-                simp only [relSat_rename, consEnv_succ]
-                exact (hΓ γ₀ hγ₀).2 y (envMatch_of_advLe hle02 hy)⟩
-          have hw2 : witnessEnv st₂.queried = witnessEnv st₁.queried := lkNeg.2.2.2.1
-          have hΔ₂ : ∀ δ ∈ φ :: Δ.map (·.rename Fin.succ),
-              DeltaFormulaOK (d := d) W.dec st₂ (consEnv v ρ) δ := fun δ hm =>
-            (List.mem_cons.mp hm).elim
-              (fun heq => by rw [heq]; exact .isSigma hφS (by rw [hw2]; exact hvNot₁))
-              (fun hm1 => by
-                rcases List.mem_map.mp hm1 with ⟨δ₀, hδ₀, rfl⟩
-                exact deltaFormulaOK_rename_succ
-                  (deltaFormulaOK_of_const_witnessEnv hle02 hw02 (hΔ δ₀ (.tail _ hδ₀))))
-          have hRowAdd := pb_add_const (rowsBound P' sub) 1 W.m
-          have hDtAdd := pb_add_const_mul (dtCallsBound P' sub) 3 W.m W.Hmax
-          have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lkLe.2.2.2.2.1
-          have h2 : st₂.queried.length ≤ st₁.queried.length + W.Hmax := lkNeg.2.2.2.2.1
-          have hR1 : st₁.T_rows = st.T_rows := lkLe.2.2.1
-          have hR2 : st₂.T_rows = st₁.T_rows := lkNeg.2.2.1
-          have hRow₂ : st₂.T_rows + (rowsBound P' sub).eval W.m < 2 ^ W.m - 1 := by
-            rw [hR2, hR1]; omega
-          have hQ₂ : st₂.queried.length + (dtCallsBound P' sub).eval W.m * W.Hmax +
-              (rowsBound P' sub).eval W.m < W.B := by
-            omega
-          have outSub := liftRenamedOut W
-            (ΔOut := .allB t φ :: Δ)
-            (rBOut := (rowsBound P' sub).eval W.m)
-            (qBOut := (dtCallsBound P' sub).eval W.m * W.Hmax + (rowsBound P' sub).eval W.m)
-            (fun _ h => .tail _ h) ⟨by omega, by omega⟩
-            (walkDeriv W sub P' st₂ (consEnv v ρ) hvP' hTasksSub hRow₂ hQ₂ hΓ₂ hΔ₂)
-            fun stOut hleOut _ _ _ hl =>
-              False.elim (lkNeg.2.2.2.2.2 (witnessEnv stOut.queried)
-                (envMatch_of_advLe hleOut (envMatch_witnessEnv _)) (lockedTrue_eval hl))
-          rcases outSub with ⟨⟨stOut, wOut⟩, hle, hR, hq, hm, hS, hl⟩
-          dsimp only at hR hq
-          exact ⟨(stOut, wOut), AdvState.le_trans hle02 hle,
-            by dsimp only; rw [hRowEq]; rw [hR2, hR1] at hR; omega,
-            by dsimp only; rw [hRowEq, hDtEq]; omega,
-            hm, hS, hl⟩
-      | .isShape3 x u hx hteq hφeq hUex => by
-          obtain ⟨uv, huvT, huLock⟩ := Classical.indefiniteDescription _ hUex
-          have hRowAdd := pb_add_const (rowsBound P' sub) 1 W.m
-          have hDtAdd := pb_add_const_mul (dtCallsBound P' sub) 3 W.m W.Hmax
-          have hT_lt : st.T_rows + 1 < 2 ^ W.m := by
-            have hpos : 0 < 2 ^ W.m := Nat.two_pow_pos W.m; omega
-          have hq_lt : st.queried.length < W.B := by omega
-          let act := activateRow W.hBpos st hT_lt hq_lt
-          let st₁ := act.1; let zNew := st₁.T_rows
-          have hz1' : st₁.T_rows = st.T_rows + 1 := act.2.2.1
-          match scanAndLockDelta W st₁ ρ P hρ Δ hMemDelta
-              (fun δ hm hsf => deltaShape_preserved_of_advLe act.2.1 (hΔ δ (.tail _ hm)) hsf) with
-          | PSum.inr ⟨⟨st₂, w₀⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ =>
-              have hqa : st₁.queried.length = st.queried.length + 1 := act.2.2.2
-              dsimp only at hR₂ hq₂
-              exact ⟨(st₂, w₀), AdvState.le_trans act.2.1 hle₂,
-                by dsimp only; rw [hRowEq, hR₂, hz1']; omega,
-                by dsimp only; rw [hRowEq, hDtEq]; omega,
-                .tail _ hm₂, hS₂, hl₂⟩
-          | PSum.inl hΔ₁ =>
-              have hzP' : maxBitLen (consEnv zNew ρ) ≤ P'.eval W.m := by
-                rw [maxBitLen_consEnv]
-                have hzLe : zNew ≤ evalRelTerm (refOracle W.dec (witnessEnv st₁.queried)) ρ t := by
-                  rw [hteq]; simp only [evalRelTerm, hx]
-                  change st₁.T_rows ≤ 2 ^ W.m - 1; omega
-                exact Nat.max_le.mpr
-                  ⟨Nat.le_trans (Nat.le_trans (bitLen_mono hzLe) (relTerm_bitLen_le_poly _ ρ P hρ t))
-                    (PolyBound.le_eval_max_right _ _ W.m),
-                   Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
-              have hΓ₁ : ∀ γ ∈ .le (.var 0) (t.rename Fin.succ) :: Γ.map (·.rename Fin.succ),
-                  IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ (consEnv zNew ρ) γ := by
-                intro γ hm
-                rcases List.mem_cons.mp hm with rfl | hm1
-                · refine ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl, fun y _ => ?_⟩
-                  rw [hteq]
-                  simp only [RelSat, evalRelTerm, evalRelTerm_rename, consEnv_zero, consEnv_succ, hx]
-                  change st₁.T_rows ≤ 2 ^ W.m - 1; omega
-                rcases List.mem_map.mp hm1 with ⟨γ₀, hγ₀, rfl⟩
-                exact ⟨by rw [isRelSigmaKb_rename]; exact (hΓ γ₀ hγ₀).1,
-                  fun y hy => by
-                    simp only [relSat_rename, consEnv_succ]
-                    exact (hΓ γ₀ hγ₀).2 y (envMatch_of_advLe act.2.1 hy)⟩
-              have hΔ_sub : ∀ δ ∈ φ :: Δ.map (·.rename Fin.succ),
-                  DeltaFormulaOK (d := d) W.dec st₁ (consEnv zNew ρ) δ := by
-                intro δ hm
-                rcases List.mem_cons.mp hm with rfl | hm1
-                · rw [hφeq]
-                  refine .shape4 (by simpa [consEnv_succ] using hx)
-                    ⟨uv, zNew, by omega,
-                      by change 1 ≤ st₁.T_rows; omega, Nat.le_refl _,
-                      by change uv < st₁.T_rows; omega, ?_, ?_⟩
-                  · intro y hy
-                    have h0 := huLock y (envMatch_of_advLe act.2.1 hy)
-                    simp only [RelSat, evalRelTerm, evalRelTerm_rename, consEnv_zero, consEnv_succ] at h0 ⊢
-                    exact h0
-                  · intro y _
-                    simp only [RelSat, evalRelTerm, evalRelTerm_rename, consEnv_zero, consEnv_succ]
-                · rcases List.mem_map.mp hm1 with ⟨δ₀, hδ₀, rfl⟩
-                  exact deltaFormulaOK_rename_succ (hΔ₁ δ₀ hδ₀)
-              have hRow₁ : st₁.T_rows + (rowsBound P' sub).eval W.m < 2 ^ W.m - 1 := by
-                rw [hz1']; omega
-              have hQ₁ : st₁.queried.length + (dtCallsBound P' sub).eval W.m * W.Hmax +
-                  (rowsBound P' sub).eval W.m < W.B := by
-                have hqa : st₁.queried.length = st.queried.length + 1 := act.2.2.2
-                omega
-              let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ :=
-                walkDeriv W sub P' st₁ (consEnv zNew ρ) hzP' hTasksSub hRow₁ hQ₁ hΓ₁ hΔ_sub
-              dsimp only at hR hq
-              exact memConsCase hm
-                (fun heq => False.elim (by
-                  rw [heq, hφeq, isRelSigmaKb_shape4_false] at hS; cases hS))
-                (fun hm1 => by
-                  let ⟨w₀, hw₀_mem, hw₀_eq⟩ := mapMemUnpack hm1
-                  have hqa : st₁.queried.length = st.queried.length + 1 := act.2.2.2
-                  exact ⟨(st', w₀), AdvState.le_trans act.2.1 hle,
-                    by dsimp only; rw [hRowEq]; rw [hz1'] at hR; omega,
-                    by dsimp only; rw [hRowEq, hDtEq]; omega,
-                    .tail _ hw₀_mem, by rw [← isRelSigmaKb_rename (d + 1) Fin.succ w₀, hw₀_eq]; exact hS,
-                    fun y hy => by
-                      have h := hl y hy
-                      rw [← hw₀_eq, relSat_rename] at h
-                      simpa only [consEnv_succ] using h⟩)
-      | .isShape6 x z hx hteq hφeq hZex => by
-          obtain ⟨zv, hz1, hzT, hzLock⟩ := Classical.indefiniteDescription _ hZex
-          have hRowAdd := pb_add_const (rowsBound P' sub) 1 W.m
-          have hDtAdd := pb_add_const_mul (dtCallsBound P' sub) 3 W.m W.Hmax
-          have hz_lt : zv < 2 ^ W.m := by
-            have hT_lt : st.T_rows < 2 ^ W.m - 1 := by omega
-            omega
-          obtain ⟨_, hExC⟩ := Classical.indefiniteDescription _
-            (shape6Body_lockedFalse_of_active W.hm W.dec W.survEmbed W.hSurvInj W.hSipserBridge
-              st ρ x z hx hz1 hzT hz_lt hzLock)
-          obtain ⟨cVal, hcLe, hcFalse⟩ := Classical.indefiniteDescription _ hExC
-          have hcP' : maxBitLen (consEnv cVal ρ) ≤ P'.eval W.m := by
-            rw [maxBitLen_consEnv]
-            have htEval : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t =
-                2 ^ (4 * W.m) - 1 := by
-              rw [hteq]
-              have hid := evalRelTerm_iterDblTerm (refOracle W.dec (witnessEnv st.queried)) ρ
-                (.var x) (m := W.m) (by have := W.hm; omega) (by simp [evalRelTerm, hx]) 2
-              simpa [show (2 ^ 2 * W.m) = 4 * W.m by omega] using hid
-            have hcBL : bitLen cVal ≤ ((relLenPoly t.toFunc).comp P).eval W.m := by
-              have h1 := bitLen_mono hcLe; rw [← htEval] at h1
-              exact Nat.le_trans h1 (relTerm_bitLen_le_poly _ ρ P hρ t)
-            exact Nat.max_le.mpr ⟨Nat.le_trans hcBL (PolyBound.le_eval_max_right _ _ W.m),
-              Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
-          have hΓ₁ : ∀ γ ∈ .le (.var 0) (t.rename Fin.succ) :: Γ.map (·.rename Fin.succ),
-              IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st (consEnv cVal ρ) γ := by
-            intro γ hm
-            rcases List.mem_cons.mp hm with rfl | hm1
-            · refine ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl, fun y _ => ?_⟩
-              rw [hteq]
-              have hid := evalRelTerm_iterDblTerm (refOracle W.dec y) (consEnv cVal ρ)
-                (.var x.succ) (m := W.m) (by have := W.hm; omega)
-                (by simp [evalRelTerm, consEnv_succ, hx]) 2
-              simp only [RelSat, evalRelTerm, iterDblTerm_rename, consEnv_zero]
-              change cVal ≤ evalRelTerm (refOracle W.dec y) (consEnv cVal ρ) (iterDblTerm 2 (.var x.succ))
-              rw [hid]; simpa [show (2 ^ 2 * W.m) = 4 * W.m by omega] using hcLe
-            rcases List.mem_map.mp hm1 with ⟨γ₀, hγ₀, rfl⟩
-            exact ⟨by rw [isRelSigmaKb_rename]; exact (hΓ γ₀ hγ₀).1,
-              fun y hy => by
-                simp only [relSat_rename, consEnv_succ]
-                exact (hΓ γ₀ hγ₀).2 y hy⟩
-          have hΔ₁ : ∀ δ ∈ φ :: Δ.map (·.rename Fin.succ),
-              DeltaFormulaOK (d := d) W.dec st (consEnv cVal ρ) δ := fun δ hm =>
-            (List.mem_cons.mp hm).elim
-              (fun heq => by
-                rw [heq, hφeq]
-                exact .isSigma (isRelSigmaKb_shape6Body _ _ _)
-                  (hcFalse (witnessEnv st.queried) (envMatch_witnessEnv st.queried)))
-              (fun hm1 => by
-                rcases List.mem_map.mp hm1 with ⟨δ₀, hδ₀, rfl⟩
-                exact deltaFormulaOK_rename_succ (hΔ δ₀ (.tail _ hδ₀)))
-          have hRow₁ : st.T_rows + (rowsBound P' sub).eval W.m < 2 ^ W.m - 1 := by omega
-          have hQ₁ : st.queried.length + (dtCallsBound P' sub).eval W.m * W.Hmax +
-              (rowsBound P' sub).eval W.m < W.B := by omega
-          let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ :=
-            walkDeriv W sub P' st (consEnv cVal ρ) hcP' hTasksSub hRow₁ hQ₁ hΓ₁ hΔ₁
-          dsimp only at hR hq
-          exact memConsCase hm
-            (fun heq => False.elim (by
-              have hTrue := lockedTrue_eval hl; rw [heq, hφeq] at hTrue
-              exact hcFalse (witnessEnv st'.queried) (envMatch_witness_of_advLe hle) hTrue))
-            (fun hm1 => by
-              let ⟨w₀, hw₀_mem, hw₀_eq⟩ := mapMemUnpack hm1
-              exact ⟨(st', w₀), hle,
-                by dsimp only; rw [hRowEq]; omega,
-                by dsimp only; rw [hRowEq, hDtEq]; omega,
-                .tail _ hw₀_mem, by rw [← isRelSigmaKb_rename (d + 1) Fin.succ w₀, hw₀_eq]; exact hS,
-                fun y hy => by
-                  have h := hl y hy
-                  rw [← hw₀_eq, relSat_rename] at h
-                  simpa only [consEnv_succ] using h⟩)
-  | _, _, _, _, .exSharpL (Γ := Γ) (Δ := Δ) (t := t) (φ := φ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ => by
-      let P' := P.max ((relLenPoly t.toFunc).comp P)
-      have hRowEq : (rowsBound P (.exSharpL sub)).eval W.m = (rowsBound P' sub).eval W.m := rfl
-      have hDtEq : (dtCallsBound P (.exSharpL sub)).eval W.m =
-          ((dtCallsBound P' sub).add (PolyBound.const 2)).eval W.m := rfl
-      rw [hRowEq] at hRow
-      rw [hRowEq, hDtEq] at hQ
-      let hEx := hΓ (.exSharp t φ) List.mem_cons_self
-      have hφS : IsRelSigmaKb (d + 1) φ = true := by simpa [isRelSigmaKb_exSharp_eq] using hEx.1
-      obtain ⟨v, hvLe, hvSat⟩ := Classical.indefiniteDescription _ (lockedTrue_eval hEx.2)
-      have hvP' : maxBitLen (consEnv v ρ) ≤ P'.eval W.m := by
-        rw [maxBitLen_consEnv]
-        have hvBL : bitLen v ≤ ((relLenPoly t.toFunc).comp P).eval W.m :=
-          Nat.le_trans (bitLen_mono (Nat.le_trans hvLe (bitLen_le_self_sep _)))
-            (relTerm_bitLen_le_poly _ ρ P hρ t)
-        exact Nat.max_le.mpr ⟨Nat.le_trans hvBL (PolyBound.le_eval_max_right _ _ W.m),
-          Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
-      have hMemLe : checkTask d (.le (.var 0) (relBitLenTerm (t.rename Fin.succ))) P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
-      have hMemPhi : checkTask d φ P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_right _ (.tail _ List.mem_cons_self)))
-      have hLeSat : RelSat (refOracle W.dec (witnessEnv st.queried)) (consEnv v ρ)
-          (.le (.var 0) (relBitLenTerm (t.rename Fin.succ))) := by
-        simp only [RelSat, evalRelTerm, evalRelTerm_bitLen, evalRelTerm_rename,
-          consEnv_zero, consEnv_succ]; exact hvLe
-      let lkLe := lockSigmaFormula W st (consEnv v ρ) P' hvP'
-        (.le (.var 0) (relBitLenTerm (t.rename Fin.succ)))
-        (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hMemLe hLeSat
-      let st₁ := lkLe.1
-      have hvSat₁ : RelSat (refOracle W.dec (witnessEnv st₁.queried)) (consEnv v ρ) φ := by
-        rw [lkLe.2.2.2.1]; exact hvSat
-      let lkPhi := lockSigmaFormula W st₁ (consEnv v ρ) P' hvP' φ hφS hMemPhi hvSat₁
-      let st₂ := lkPhi.1
-      have hle02 : st.le st₂ := AdvState.le_trans lkLe.2.1 lkPhi.2.1
-      have hw02 : witnessEnv st₂.queried = witnessEnv st.queried :=
-        lkPhi.2.2.2.1.trans lkLe.2.2.2.1
-      have hΓ₂ : ∀ γ ∈ .le (.var 0) (relBitLenTerm (t.rename Fin.succ)) :: φ ::
-          Γ.map (·.rename Fin.succ),
-          IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₂ (consEnv v ρ) γ := fun γ hm =>
-        (List.mem_cons.mp hm).elim
-          (fun heq => by
-            rw [heq]; exact ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl,
-              lockedTrue_mono lkPhi.2.1 lkLe.2.2.2.2.2⟩)
-          (fun hm1 => (List.mem_cons.mp hm1).elim
-            (fun heq => by rw [heq]; exact ⟨hφS, lkPhi.2.2.2.2.2⟩)
-            (fun hm2 => by
-              rcases List.mem_map.mp hm2 with ⟨γ₀, hγ₀, rfl⟩
-              exact ⟨by rw [isRelSigmaKb_rename]; exact (hΓ γ₀ (.tail _ hγ₀)).1,
-                fun y hy => by
-                  simp only [relSat_rename, consEnv_succ]
-                  exact (hΓ γ₀ (.tail _ hγ₀)).2 y (envMatch_of_advLe hle02 hy)⟩))
-      have hΔ₂ : ∀ δ ∈ Δ.map (·.rename Fin.succ),
-          DeltaFormulaOK (d := d) W.dec st₂ (consEnv v ρ) δ := fun δ hm => by
-        rcases List.mem_map.mp hm with ⟨δ₀, hδ₀, rfl⟩
-        exact deltaFormulaOK_rename_succ (deltaFormulaOK_of_const_witnessEnv hle02 hw02 (hΔ δ₀ hδ₀))
-      have hRow₂ : st₂.T_rows + (rowsBound P' sub).eval W.m < 2 ^ W.m - 1 := by
-        rw [lkPhi.2.2.1, lkLe.2.2.1]; omega
-      have hDtAdd := pb_add_const_mul (dtCallsBound P' sub) 2 W.m W.Hmax
-      have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lkLe.2.2.2.2.1
-      have h2 : st₂.queried.length ≤ st₁.queried.length + W.Hmax := lkPhi.2.2.2.2.1
-      have hQ₂ : st₂.queried.length + (dtCallsBound P' sub).eval W.m * W.Hmax +
-          (rowsBound P' sub).eval W.m < W.B := by
-        omega
-      let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W sub P' st₂ (consEnv v ρ) hvP'
-        (fun t ht => hTasks t (List.mem_append_right _ ht)) hRow₂ hQ₂ hΓ₂ hΔ₂
-      dsimp only at hR hq
-      let ⟨w₀, hw₀_mem, hw₀_eq⟩ := mapMemUnpack hm
-      exact ⟨(st', w₀), AdvState.le_trans hle02 hle,
-        by dsimp only; rw [hRowEq, lkPhi.2.2.1, lkLe.2.2.1] at *; exact hR,
-        by dsimp only; rw [hRowEq, hDtEq]; omega,
-        hw₀_mem, by rw [← isRelSigmaKb_rename (d + 1) Fin.succ w₀, hw₀_eq]; exact hS,
-        fun y hy => by
-          have h := hl y hy
-          rw [← hw₀_eq, relSat_rename] at h
-          simpa only [consEnv_succ] using h⟩
-  | _, _, Γ, _, .exSharpR (Δ := Δ) (t := t) (φ := φ) u d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
-      let hEx := deltaFormulaOK_exSharp (hΔ (.exSharp t φ) List.mem_cons_self)
-      have hφS : IsRelSigmaKb (d + 1) φ = true := by simpa [isRelSigmaKb_exSharp_eq] using hEx.1
-      have hφuS : IsRelSigmaKb (d + 1) (φ.subst (relSubstOne u)) = true := by
-        rw [isRelSigmaKb_subst]; exact hφS
-      have hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs :=
-        fun δ hm hS => hTasks _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_append_right _ (mem_collectFormTasks (.tail _ hm) hS)))))
-      have hMemLe : checkTask d (.le u (relBitLenTerm t)) P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          List.mem_cons_self)))
-      have hMemPhiU : checkTask d (φ.subst (relSubstOne u)) P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          (.tail _ List.mem_cons_self))))
-      have hTasks₁ : ∀ task ∈ collectProofOPVs d P d₁, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_left _ (List.mem_append_right _ ht))
-      have hTasks₂ : ∀ task ∈ collectProofOPVs d P d₂, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      have hΔTail : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm => hΔ δ (.tail _ hm)
-      have hRowAdd := PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m
-      have hDtAdd := pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 3 W.m W.Hmax
-      if hleSat : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ u ≤
-          bitLen (evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t) then
-        let lkLe := lockSigmaFormula W st ρ P hρ (.le u (relBitLenTerm t))
-          (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hMemLe
-          (by simpa [RelSat, evalRelTerm_bitLen] using hleSat)
-        let st₁ := lkLe.1
-        have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lkLe.2.2.2.2.1
-        if hφuSat : RelSat (refOracle W.dec (witnessEnv st₁.queried)) ρ
-            (φ.subst (relSubstOne u)) then
-          let lkφ := lockSigmaFormula W st₁ ρ P hρ (φ.subst (relSubstOne u))
-            hφuS hMemPhiU hφuSat
-          have h2 : lkφ.1.queried.length ≤ st₁.queried.length + W.Hmax := lkφ.2.2.2.2.1
-          ⟨(lkφ.1, .exSharp t φ), AdvState.le_trans lkLe.2.1 lkφ.2.1,
-            by dsimp only; rw [lkφ.2.2.1, lkLe.2.2.1]; exact Nat.le_add_right _ _,
-            by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-            List.mem_cons_self, hEx.1,
-            fun y hy => by
-              have hleY := lkLe.2.2.2.2.2 y (envMatch_of_advLe lkφ.2.1 hy)
-              have hφY := lkφ.2.2.2.2.2 y hy; rw [relSat_substOne] at hφY
-              exact ⟨_, by simpa [RelSat, evalRelTerm_bitLen] using hleY, hφY⟩⟩
-        else
-          have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-            rw [lkLe.2.2.1]; dsimp only [rowsBound] at hRow; omega
-          have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-              (rowsBound P d₂).eval W.m < W.B := by
-            dsimp only [dtCallsBound, rowsBound] at hQ; omega
-          have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-            fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono lkLe.2.1 (hΓ γ hm).2⟩
-          have hΔ₁ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ,
-              DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
-            (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφuS hφuSat)
-              (fun hm' => deltaFormulaOK_of_const_witnessEnv lkLe.2.1 lkLe.2.2.2.1 (hΔTail δ hm'))
-          let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ :=
-            walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₁ hΔ₁
-          have hR₂' : st₂.T_rows ≤ st₁.T_rows + (rowsBound P d₂).eval W.m := hR₂
-          have hq₂' : st₂.queried.length ≤ st₁.queried.length +
-              ((dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m) := hq₂
-          memConsCase hm₂
-            (fun heq => ⟨(st₂, .exSharp t φ), AdvState.le_trans lkLe.2.1 hle₂,
-              by dsimp only; rw [lkLe.2.2.1] at hR₂'; dsimp only [rowsBound]; omega,
-              by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-              List.mem_cons_self, hEx.1,
-              fun y hy => by
-                have hleY := lkLe.2.2.2.2.2 y (envMatch_of_advLe hle₂ hy)
-                have hφY := hl₂ y hy; rw [heq, relSat_substOne] at hφY
-                exact ⟨_, by simpa [RelSat, evalRelTerm_bitLen] using hleY, hφY⟩⟩)
-            (fun hm' => ⟨(st₂, w₂), AdvState.le_trans lkLe.2.1 hle₂,
-              by dsimp only; rw [lkLe.2.2.1] at hR₂'; dsimp only [rowsBound]; omega,
-              by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-              .tail _ hm', hS₂, hl₂⟩)
-      else
-        have hRow₁ : st.T_rows + (rowsBound P d₁).eval W.m < 2 ^ W.m - 1 := by
-          dsimp only [rowsBound] at hRow; omega
-        have hQ₁ : st.queried.length + (dtCallsBound P d₁).eval W.m * W.Hmax +
-            (rowsBound P d₁).eval W.m < W.B := by
-          dsimp only [dtCallsBound, rowsBound] at hQ; omega
-        have hΔ₀ : ∀ δ ∈ .le u (relBitLenTerm t) :: Δ,
-            DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-          (List.mem_cons.mp hm).elim
-            (fun heq => by
-              rw [heq]; exact .isSigma (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl)
-                (by simpa [RelSat, evalRelTerm_bitLen] using hleSat))
-            (fun hm' => hΔTail δ hm')
         finishAfterPrincipal W P ρ hρ st
           (rB₂ := (rowsBound P d₂).eval W.m)
           (qB₂ := (dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m)
-          (.le u (relBitLenTerm t)) Δ (.exSharp t φ :: Δ)
-          hMemDelta hΔTail (fun _ hw => .tail _ hw)
-          (by dsimp only [dtCallsBound, rowsBound]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
-          (walkDeriv W d₁ P st ρ hρ hTasks₁ hRow₁ hQ₁ hΓ hΔ₀)
-          fun st₁ hle₁ hR₁ hq₁ hlLe hΔ₁ => by
-            if hφuSat : RelSat (refOracle W.dec (witnessEnv st₁.queried)) ρ
-                (φ.subst (relSubstOne u)) then
-              let lkφ := lockSigmaFormula W st₁ ρ P hρ (φ.subst (relSubstOne u))
-                hφuS hMemPhiU hφuSat
-              have h1 : lkφ.1.queried.length ≤ st₁.queried.length + W.Hmax := lkφ.2.2.2.2.1
-              have hWLe : W.Hmax ≤ (dtCallsBound P d₂).eval W.m * W.Hmax :=
-                Nat.le_mul_of_pos_left W.Hmax ((dtCallsBound P d₂).eval_pos W.m)
-              exact ⟨(lkφ.1, .exSharp t φ), lkφ.2.1,
-                by dsimp only; rw [lkφ.2.2.1]; exact Nat.le_add_right _ _,
-                by dsimp only; omega, List.mem_cons_self, hEx.1,
-                fun y hy => by
-                  have hleY := hlLe y (envMatch_of_advLe lkφ.2.1 hy)
-                  have hφY := lkφ.2.2.2.2.2 y hy; rw [relSat_substOne] at hφY
-                  exact ⟨_, by simpa [RelSat, evalRelTerm_bitLen] using hleY, hφY⟩⟩
-            else
-              have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-                dsimp only [rowsBound] at hRow; omega
-              have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                  (rowsBound P d₂).eval W.m < W.B := by
-                dsimp only [dtCallsBound, rowsBound] at hQ; omega
-              have hΓ₁ : ∀ γ ∈ Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ :=
-                fun γ hm => ⟨(hΓ γ hm).1, lockedTrue_mono hle₁ (hΓ γ hm).2⟩
-              have hΔ₂ : ∀ δ ∈ φ.subst (relSubstOne u) :: Δ,
-                  DeltaFormulaOK (d := d) W.dec st₁ ρ δ := fun δ hm =>
-                (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφuS hφuSat)
-                  (fun hm' => hΔ₁ δ hm')
-              let ⟨⟨st₂, w₂⟩, hle₂, hR₂, hq₂, hm₂, hS₂, hl₂⟩ :=
-                walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₁ hΔ₂
-              dsimp only at hR₂ hq₂
-              exact memConsCase hm₂
-                (fun heq => ⟨(st₂, .exSharp t φ), hle₂, by dsimp only; omega, by dsimp only; omega,
-                  List.mem_cons_self, hEx.1, fun y hy => by
-                    have hleY := hlLe y (envMatch_of_advLe hle₂ hy)
-                    have hφY := hl₂ y hy; rw [heq, relSat_substOne] at hφY
-                    exact ⟨_, by simpa [RelSat, evalRelTerm_bitLen] using hleY, hφY⟩⟩)
-                (fun hm' => ⟨(st₂, w₂), hle₂, by dsimp only; omega, by dsimp only; omega,
-                  .tail _ hm', hS₂, hl₂⟩)
-  | _, _, _, _, .allSharpL (Γ := Γ) (Δ := Δ) (t := t) (φ := φ) u d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ,
-      hΓ, hΔ =>
+          φ Δ Δ hMemDelta hΔ (fun _ hw => hw) (bin_finish_bd hr hq (by omega))
+          (walkDeriv W d₁ P st ρ hρ hTasks₁ (bin_row_lt₁ hr hRow) (bin_q_lt₁ hr hq hQ)
+            (fun γ hm => hΓ γ (.tail _ hm)) (delta_cons_ok (.isSigma hS_both.1 hφSat) hΔ))
+          fun st₁ hle₁ hR₁ hq₁ hlφ hΔ₁ =>
+            walkDeriv W d₂ P st₁ ρ hρ hTasks₂
+              (bin_row_lt₂_after hR₁ hr hRow) (bin_q_lt₂_after hq₁ hr hq hQ)
+              (gamma_cons_mono hle₁ ⟨hS_both.2, fun y hy => hImpl.2 y (envMatch_of_advLe hle₁ hy) (hlφ y hy)⟩
+                fun γ hm => hΓ γ (.tail _ hm))
+              hΔ₁
+  | _, _, Γ, _, .implR (Δ := Δ) (φ := φ) (ψ := ψ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
+      have hDt' : (dtCallsBound P sub).eval W.m * W.Hmax + 1 * W.Hmax ≤
+          (dtCallsBound P (.implR sub)).eval W.m * W.Hmax :=
+        pb_add_const_mul (dtCallsBound P sub) 1 W.m W.Hmax
+      match implDeltaView (hΔ (.impl φ ψ) List.mem_cons_self) with
+      | .isSigma hImplS hImplNot =>
+          have hS_both := isRelSigmaKb_of_impl hImplS
+          have hφSat : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ φ :=
+            Classical.byContradiction fun h => hImplNot fun hp => False.elim (h hp)
+          have hψNot : ¬ RelSat (refOracle W.dec (witnessEnv st.queried)) ρ ψ := fun hq => hImplNot fun _ => hq
+          let lk := lockSigmaFormula W st ρ P hρ φ hS_both.1 (hTasks _ (mem_app_l1r List.mem_cons_self)) hφSat
+          let st₁ := lk.1
+          let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W sub P st₁ ρ hρ
+            (fun t ht => hTasks t (List.mem_append_right _ ht))
+            (lk.2.2.1 ▸ hRow) (unary_q_lt lk.2.2.2.2.1 hDt' hQ)
+            (gamma_cons_mono lk.2.1 ⟨hS_both.1, lk.2.2.2.2.2⟩ hΓ)
+            (delta_cons_ok (.isSigma hS_both.2 (by rw [lk.2.2.2.1]; exact hψNot))
+              fun δ hm => deltaFormulaOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 (hΔ δ (.tail _ hm)))
+          memConsCase hm
+            (fun heq => ⟨(st', .impl φ ψ), AdvState.le_trans lk.2.1 hle, lk.2.2.1 ▸ hR,
+              unary_q_exit lk.2.2.2.2.1 hq hDt', List.mem_cons_self, hImplS,
+              fun y hy _ => by rw [← heq]; exact hl y hy⟩)
+            (fun hm' => ⟨(st', w), AdvState.le_trans lk.2.1 hle, lk.2.2.1 ▸ hR,
+              unary_q_exit lk.2.2.2.2.1 hq hDt', .tail _ hm', hS, hl⟩)
+      | .isShape4 x _ z hx hφeq hψeq hUex => by
+          obtain ⟨uv, huv⟩ := Classical.indefiniteDescription _ hUex
+          obtain ⟨zv, _, hz1, hzT, _, huLock, hzLock⟩ := Classical.indefiniteDescription _ huv
+          have hΓ₁ : ∀ γ ∈ φ :: Γ, IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st ρ γ := fun γ hm =>
+            (List.mem_cons.mp hm).elim
+              (fun heq => by
+                rw [heq, hφeq]; refine ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl, fun y hy => ?_⟩
+                have huEq := lockedEq_eval huLock hy; have hzEq := lockedEq_eval hzLock hy
+                simp only [RelSat, evalRelTerm_succ, huEq, hzEq]; omega)
+              (fun hm' => hΓ γ hm')
+          let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W sub P st ρ hρ
+            (fun t ht => hTasks t (List.mem_append_right _ ht))
+            hRow (unary_q_lt (Nat.le_add_right _ W.Hmax) hDt' hQ) hΓ₁
+            (delta_cons_ok (by rw [hψeq]; exact .shape5 hx ⟨zv, hz1, hzT, hzLock⟩) fun δ hm => hΔ δ (.tail _ hm))
+          exact memConsCase hm
+            (fun heq => False.elim (by rw [heq, hψeq, isRelSigmaKb_shape5_false] at hS; cases hS))
+            (fun hm' => ⟨(st', w), hle, hR, unary_q_exit (Nat.le_add_right _ W.Hmax) hq hDt',
+              .tail _ hm', hS, hl⟩)
+  | _, _, Γ, _, .cut (Δ := Δ) A hA d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
+      have hAS : IsRelSigmaKb (d + 1) A = true := hA.elim id (fun h => absurd h (Nat.not_lt_zero _))
+      walkLockGateL W P st ρ hρ A A
+        (PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m)
+        (pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 2 W.m W.Hmax) hRow hQ
+        hAS (hTasks _ (mem_app_l2r List.mem_cons_self)) hAS
+        (fun δ hm hS => hTasks _ (mem_app_l3r (mem_collectFormTasks hm hS)))
+        hΓ hΔ (fun _ h => h)
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₁ P st0 ρ hρ
+          (fun _ ht => hTasks _ (mem_app_l1r ht)) hR0 hQ0 hΓ0 hΔ0)
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₂ P st0 ρ hρ
+          (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0)
+  | _, _, _, _, .exBL (Γ := Γ) (Δ := Δ) (t := t) (φ := φ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ => by
+      let P' := P.max ((relLenPoly t.toFunc).comp P)
+      let hEx := hΓ (.exB t φ) List.mem_cons_self
+      obtain ⟨v, hvLe, hvSat⟩ := Classical.indefiniteDescription _ (lockedTrue_eval hEx.2)
+      have hvP' : maxBitLen (consEnv v ρ) ≤ P'.eval W.m := by
+        rw [maxBitLen_consEnv]
+        exact Nat.max_le.mpr
+          ⟨Nat.le_trans (Nat.le_trans (bitLen_mono hvLe) (relTerm_bitLen_le_poly _ ρ P hρ t))
+            (PolyBound.le_eval_max_right _ _ W.m), Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
+      exact walkExBindL W P' st ρ v hvP' (.le (.var 0) (t.rename Fin.succ)) φ
+        (pb_add_const_mul (dtCallsBound P' sub) 2 W.m W.Hmax) hRow hQ
+        (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) (isRelSigmaKb_of_exB hEx.1)
+        (hTasks _ (mem_app_l1r List.mem_cons_self)) (hTasks _ (mem_app_l1r (.tail _ List.mem_cons_self)))
+        (by simp only [RelSat, evalRelTerm, evalRelTerm_rename, consEnv_zero, consEnv_succ]; exact hvLe)
+        hvSat (fun γ₀ hγ₀ => hΓ γ₀ (.tail _ hγ₀)) hΔ
+        fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W sub P' st0 (consEnv v ρ) hvP'
+          (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0
+  | _, _, Γ, _, .exBR (Δ := Δ) (t := t) (φ := φ) u d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
+      walkExBR W P st ρ hρ u
+        (PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m)
+        (pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 4 W.m W.Hmax)
+        ((dtCallsBound P d₂).eval_pos W.m) hRow hQ
+        (fun _ hm hS => hTasks _ (mem_app_l3r (mem_collectFormTasks (.tail _ hm) hS)))
+        (hTasks _ (mem_app_l2r List.mem_cons_self))
+        (hTasks _ (mem_app_l2r (.tail _ List.mem_cons_self)))
+        (hTasks _ (mem_app_l2r (.tail _ (.tail _ List.mem_cons_self))))
+        hΓ hΔ
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₁ P st0 ρ hρ
+          (fun _ ht => hTasks _ (mem_app_l1r ht)) hR0 hQ0 hΓ0 hΔ0)
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₂ P st0 ρ hρ
+          (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0)
+  | _, _, _, _, .allBL (Γ := Γ) (Δ := Δ) (t := t) (φ := φ) u d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
+      let hAll := hΓ (.allB t φ) List.mem_cons_self
+      have hφS := isRelSigmaKb_succ_of_isRelPiKb d (isRelSigmaKb_of_allB hAll.1).2
+      walkLockGateL W P st ρ hρ (.le u t) (φ.subst (relSubstOne u))
+        (PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m)
+        (pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 2 W.m W.Hmax) hRow hQ
+        (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) (hTasks _ (mem_app_l2r List.mem_cons_self))
+        (by rw [isRelSigmaKb_subst]; exact hφS)
+        (fun δ hm hS => hTasks _ (mem_app_l3r (mem_collectFormTasks hm hS)))
+        (fun γ hm => hΓ γ (.tail _ hm)) hΔ
+        (fun hle₁ hl y hy => by rw [relSat_substOne]; exact hAll.2 y (envMatch_of_advLe hle₁ hy) _ (hl y hy))
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₁ P st0 ρ hρ
+          (fun _ ht => hTasks _ (mem_app_l1r ht)) hR0 hQ0 hΓ0 hΔ0)
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₂ P st0 ρ hρ
+          (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0)
+  | _, _, Γ, _, .allBR (Δ := Δ) (t := t) (φ := φ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
+      let P' := P.max ((relLenPoly t.toFunc).comp P)
+      walkAllBR W P st ρ hρ
+        (pb_add_const (rowsBound P' sub) 1 W.m)
+        (by rw [Nat.add_mul]; exact pb_add_const_mul (dtCallsBound P' sub) 3 W.m W.Hmax)
+        hRow hQ
+        (fun _ hm hS => hTasks _ (mem_app_l2r (mem_collectFormTasks (.tail _ hm) hS)))
+        (hTasks _ (mem_app_l1r List.mem_cons_self))
+        (hTasks _ (mem_app_l1r (.tail _ List.mem_cons_self)))
+        hΓ hΔ
+        (fun v st0 hvP' hR0 hQ0 hΓ0 hΔ0 =>
+          walkDeriv W sub P' st0 (consEnv v ρ) hvP'
+            (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0)
+  | _, _, _, _, .exSharpL (Γ := Γ) (Δ := Δ) (t := t) (φ := φ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ => by
+      let P' := P.max ((relLenPoly t.toFunc).comp P)
+      let hEx := hΓ (.exSharp t φ) List.mem_cons_self
+      obtain ⟨v, hvLe, hvSat⟩ := Classical.indefiniteDescription _ (lockedTrue_eval hEx.2)
+      have hvP' : maxBitLen (consEnv v ρ) ≤ P'.eval W.m := by
+        rw [maxBitLen_consEnv]
+        exact Nat.max_le.mpr
+          ⟨Nat.le_trans (Nat.le_trans (bitLen_mono (Nat.le_trans hvLe (bitLen_le_self_sep _)))
+            (relTerm_bitLen_le_poly _ ρ P hρ t)) (PolyBound.le_eval_max_right _ _ W.m),
+           Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
+      exact walkExBindL W P' st ρ v hvP' (.le (.var 0) (relBitLenTerm (t.rename Fin.succ))) φ
+        (pb_add_const_mul (dtCallsBound P' sub) 2 W.m W.Hmax) hRow hQ
+        (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) (by simpa [isRelSigmaKb_exSharp_eq] using hEx.1)
+        (hTasks _ (mem_app_l1r List.mem_cons_self)) (hTasks _ (mem_app_l1r (.tail _ List.mem_cons_self)))
+        (by simp only [RelSat, evalRelTerm, evalRelTerm_bitLen, evalRelTerm_rename, consEnv_zero, consEnv_succ]
+            exact hvLe)
+        hvSat (fun γ₀ hγ₀ => hΓ γ₀ (.tail _ hγ₀)) hΔ
+        fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W sub P' st0 (consEnv v ρ) hvP'
+          (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0
+  | _, _, Γ, _, .exSharpR (Δ := Δ) (t := t) (φ := φ) u d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
+      walkExSharpR W P st ρ hρ u
+        (PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m)
+        (pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 3 W.m W.Hmax)
+        ((dtCallsBound P d₂).eval_pos W.m) hRow hQ
+        (fun _ hm hS => hTasks _ (mem_app_l3r (mem_collectFormTasks (.tail _ hm) hS)))
+        (hTasks _ (mem_app_l2r List.mem_cons_self))
+        (hTasks _ (mem_app_l2r (.tail _ List.mem_cons_self)))
+        hΓ hΔ
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₁ P st0 ρ hρ
+          (fun _ ht => hTasks _ (mem_app_l1r ht)) hR0 hQ0 hΓ0 hΔ0)
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₂ P st0 ρ hρ
+          (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0)
+  | _, _, _, _, .allSharpL (Γ := Γ) (Δ := Δ) (t := t) (φ := φ) u d₁ d₂, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
       let hAll := hΓ (.allSharp t φ) List.mem_cons_self
       have hφS : IsRelSigmaKb (d + 1) φ = true := by simpa [isRelSigmaKb_allSharp_eq] using hAll.1
-      have hφuS : IsRelSigmaKb (d + 1) (φ.subst (relSubstOne u)) = true := by
-        rw [isRelSigmaKb_subst]; exact hφS
-      have hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs :=
-        fun δ hm hS => hTasks _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_append_right _ (mem_collectFormTasks hm hS)))))
-      have hMemLe : checkTask d (.le u (relBitLenTerm t)) P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          List.mem_cons_self)))
-      have hTasks₁ : ∀ task ∈ collectProofOPVs d P d₁, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_left _ (List.mem_append_right _ ht))
-      have hTasks₂ : ∀ task ∈ collectProofOPVs d P d₂, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      have hRowAdd := PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m
-      have hDtAdd := pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 2 W.m W.Hmax
-      if hleSat : evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ u ≤
-          bitLen (evalRelTerm (refOracle W.dec (witnessEnv st.queried)) ρ t) then
-        let lk := lockSigmaFormula W st ρ P hρ (.le u (relBitLenTerm t))
-          (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) hMemLe
-          (by simpa [RelSat, evalRelTerm_bitLen] using hleSat)
-        let st₁ := lk.1
-        have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk.2.2.2.2.1
-        have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-          rw [lk.2.2.1]; dsimp only [rowsBound] at hRow; omega
-        have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-            (rowsBound P d₂).eval W.m < W.B := by
-          dsimp only [dtCallsBound, rowsBound] at hQ; omega
-        have hΓ₂ : ∀ γ ∈ φ.subst (relSubstOne u) :: Γ,
-            IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ := fun γ hm =>
-          (List.mem_cons.mp hm).elim
-            (fun heq => by
-              rw [heq]; exact ⟨hφuS, fun y hy => by
-                rw [relSat_substOne]
-                have hleY := lk.2.2.2.2.2 y hy
-                simp only [RelSat, evalRelTerm_bitLen] at hleY
-                exact hAll.2 y (envMatch_of_advLe lk.2.1 hy) _ hleY⟩)
-            (fun hm' => ⟨(hΓ γ (.tail _ hm')).1, lockedTrue_mono lk.2.1 (hΓ γ (.tail _ hm')).2⟩)
-        let ⟨⟨st', w⟩, hle, hR, hq, hm, hS, hl⟩ := walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂
-          hΓ₂ (deltaListOK_of_const_witnessEnv lk.2.1 lk.2.2.2.1 hΔ)
-        have hR' : st'.T_rows ≤ st₁.T_rows + (rowsBound P d₂).eval W.m := hR
-        have hq' : st'.queried.length ≤ st₁.queried.length +
-            ((dtCallsBound P d₂).eval W.m * W.Hmax + (rowsBound P d₂).eval W.m) := hq
-        ⟨(st', w), AdvState.le_trans lk.2.1 hle,
-          by dsimp only; rw [lk.2.2.1] at hR'; dsimp only [rowsBound]; omega,
-          by dsimp only; dsimp only [dtCallsBound, rowsBound]; omega,
-          hm, hS, hl⟩
-      else
-        have hRow₁ : st.T_rows + (rowsBound P d₁).eval W.m < 2 ^ W.m - 1 := by
-          dsimp only [rowsBound] at hRow; omega
-        have hQ₁ : st.queried.length + (dtCallsBound P d₁).eval W.m * W.Hmax +
-            (rowsBound P d₁).eval W.m < W.B := by
-          dsimp only [dtCallsBound, rowsBound] at hQ; omega
-        have hΔ₀ : ∀ δ ∈ .le u (relBitLenTerm t) :: Δ,
-            DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-          (List.mem_cons.mp hm).elim
-            (fun heq => by
-              rw [heq]; exact .isSigma (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl)
-                (by simpa [RelSat, evalRelTerm_bitLen] using hleSat))
-            (fun hm' => hΔ δ hm')
-        finishAfterPrincipal W P ρ hρ st (.le u (relBitLenTerm t)) Δ Δ hMemDelta hΔ (fun _ hw => hw)
-          (by dsimp only [dtCallsBound, rowsBound]; exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
-          (walkDeriv W d₁ P st ρ hρ hTasks₁ hRow₁ hQ₁ (fun γ hm => hΓ γ (.tail _ hm)) hΔ₀)
-          fun st₁ hle₁ _ _ hlLe hΔ₁ =>
-            have hRow₂ : st₁.T_rows + (rowsBound P d₂).eval W.m < 2 ^ W.m - 1 := by
-              dsimp only [rowsBound] at hRow; omega
-            have hQ₂ : st₁.queried.length + (dtCallsBound P d₂).eval W.m * W.Hmax +
-                (rowsBound P d₂).eval W.m < W.B := by
-              dsimp only [dtCallsBound, rowsBound] at hQ; omega
-            have hΓ₂ : ∀ γ ∈ φ.subst (relSubstOne u) :: Γ,
-                IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st₁ ρ γ := fun γ hm =>
-              (List.mem_cons.mp hm).elim
-                (fun heq => by
-                  rw [heq]; exact ⟨hφuS, fun y hy => by
-                    rw [relSat_substOne]
-                    have hleY := hlLe y hy
-                    simp only [RelSat, evalRelTerm_bitLen] at hleY
-                    exact hAll.2 y (envMatch_of_advLe hle₁ hy) _ hleY⟩)
-                (fun hm' => ⟨(hΓ γ (.tail _ hm')).1, lockedTrue_mono hle₁ (hΓ γ (.tail _ hm')).2⟩)
-            walkDeriv W d₂ P st₁ ρ hρ hTasks₂ hRow₂ hQ₂ hΓ₂ hΔ₁
-  | _, _, Γ, _, .allSharpR (Δ := Δ) (t := t) (φ := φ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ => by
-      let L := (relLenPoly t.toFunc).comp P
-      let P' := P.max L
-      have hRowEq : (rowsBound P (.allSharpR sub)).eval W.m =
-          ((L.add (PolyBound.const 1)).mul (rowsBound P' sub)).eval W.m := rfl
-      have hDtEq : (dtCallsBound P (.allSharpR sub)).eval W.m =
-          ((PolyBound.const 1).add
-            ((L.add (PolyBound.const 1)).mul ((dtCallsBound P' sub).add (PolyBound.const 3)))).eval W.m := rfl
-      rw [hRowEq] at hRow
-      rw [hRowEq, hDtEq] at hQ
-      let hAll := deltaFormulaOK_allSharp (hΔ (.allSharp t φ) List.mem_cons_self)
-      have hφS : IsRelSigmaKb (d + 1) φ = true := by simpa [isRelSigmaKb_allSharp_eq] using hAll.1
-      have hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs :=
-        fun δ hm hS => hTasks _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_right _ (mem_collectFormTasks (.tail _ hm) hS))))
-      have hMemTEq : checkTask d (.eq (.var 0) (t.rename Fin.succ)) P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_right _ List.mem_cons_self))
-      have hMemLe : checkTask d (.le (.var 0) (relBitLenTerm (t.rename Fin.succ))) P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_right _ (.tail _ List.mem_cons_self)))
-      have hMemPhi : checkTask d φ P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_right _
-          (.tail _ (.tail _ List.mem_cons_self))))
-      have hTasksSub : ∀ task ∈ collectProofOPVs d P' sub, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      let lt := lockTermValue W st ρ P P' hρ t rfl hMemTEq
-      let tVal := lt.1.1; let st₁ := lt.1.2; let bound := bitLen tVal
-      have hboundLe : bound ≤ L.eval W.m := by
-        dsimp only [bound]; change bitLen lt.1.1 ≤ L.eval W.m
-        rw [lt.2.1]; exact relTerm_bitLen_le_poly _ ρ P hρ t
-      let walkSub :
-          ∀ (st0 : AdvState W.m W.B), st₁.le st0 → (v : Nat) → v ≤ bound →
-            st0.T_rows + (rowsBound P' sub).eval W.m < 2 ^ W.m - 1 →
-            st0.queried.length + (dtCallsBound P' sub).eval W.m * W.Hmax +
-              (rowsBound P' sub).eval W.m < W.B →
-            LockedTrue W.dec st0 (consEnv v ρ) (.le (.var 0) (relBitLenTerm (t.rename Fin.succ))) →
-            ¬ RelSat (refOracle W.dec (witnessEnv st0.queried)) (consEnv v ρ) φ →
-            (∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
-            WalkOut W st0 ((rowsBound P' sub).eval W.m)
-              ((dtCallsBound P' sub).eval W.m * W.Hmax + (rowsBound P' sub).eval W.m)
-              (consEnv v ρ) (φ :: Δ.map (·.rename Fin.succ)) :=
-        fun st0 hBase v hv hR0 hQ0 hlLe hvNot hΔ0 => by
-          have hvP' : maxBitLen (consEnv v ρ) ≤ P'.eval W.m := by
-            rw [maxBitLen_consEnv]
-            exact Nat.max_le.mpr
-              ⟨Nat.le_trans (Nat.le_trans (bitLen_mono (Nat.le_trans hv (bitLen_le_self_sep _))) hboundLe)
-                (PolyBound.le_eval_max_right _ _ W.m),
-               Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
-          have hle0 : st.le st0 := AdvState.le_trans lt.2.2.1 hBase
-          have hΓ0 : ∀ γ ∈ .le (.var 0) (relBitLenTerm (t.rename Fin.succ)) ::
-              Γ.map (·.rename Fin.succ),
-              IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 (consEnv v ρ) γ := by
-            intro γ hm
-            rcases List.mem_cons.mp hm with rfl | hm1
-            · exact ⟨isRelSigmaKb_of_isRelSigma0b (d + 1) rfl, hlLe⟩
-            rcases List.mem_map.mp hm1 with ⟨γ₀, hγ₀, rfl⟩
-            exact ⟨by rw [isRelSigmaKb_rename]; exact (hΓ γ₀ hγ₀).1,
-              fun y hy => by
-                simp only [relSat_rename, consEnv_succ]
-                exact (hΓ γ₀ hγ₀).2 y (envMatch_of_advLe hle0 hy)⟩
-          have hΔ0' : ∀ δ ∈ φ :: Δ.map (·.rename Fin.succ),
-              DeltaFormulaOK (d := d) W.dec st0 (consEnv v ρ) δ := fun δ hm =>
-            (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφS hvNot)
-              (fun hm1 => by
-                rcases List.mem_map.mp hm1 with ⟨δ₀, hδ₀, rfl⟩
-                exact deltaFormulaOK_rename_succ (hΔ0 δ₀ hδ₀))
-          exact walkDeriv W sub P' st0 (consEnv v ρ) hvP' hTasksSub hR0 hQ0 hΓ0 hΔ0'
-      have hRowAll := pb_allSharpR_rows L (rowsBound P' sub) W.m
-      have hDtAll := pb_allSharpR_dt_mul L (dtCallsBound P' sub) W.m W.Hmax
-      rw [Nat.add_mul, Nat.one_mul] at hDtAll
-      have hRowL : st₁.T_rows + (bound + 1) * (rowsBound P' sub).eval W.m < 2 ^ W.m - 1 := by
-        rw [lt.2.2.2.1]
-        have hm1 : (bound + 1) * (rowsBound P' sub).eval W.m ≤
-            (L.eval W.m + 1) * (rowsBound P' sub).eval W.m :=
-          Nat.mul_le_mul_right _ (Nat.succ_le_succ hboundLe)
-        omega
-      have hQL : st₁.queried.length +
-          ((bound + 1) * ((dtCallsBound P' sub).eval W.m + 2) + (bound + 1)) * W.Hmax +
-          (bound + 1) * (rowsBound P' sub).eval W.m < W.B := by
-        have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lt.2.2.2.2.2.1
-        have hm1 : (bound + 1) * (rowsBound P' sub).eval W.m ≤
-            (L.eval W.m + 1) * (rowsBound P' sub).eval W.m :=
-          Nat.mul_le_mul_right _ (Nat.succ_le_succ hboundLe)
-        have hq1 : (bound + 1) * ((dtCallsBound P' sub).eval W.m + 2) + (bound + 1) ≤
-            (L.eval W.m + 1) * ((dtCallsBound P' sub).eval W.m + 3) := by
-          calc (bound + 1) * ((dtCallsBound P' sub).eval W.m + 2) + (bound + 1)
-              = (bound + 1) * ((dtCallsBound P' sub).eval W.m + 3) := by ring
-            _ ≤ (L.eval W.m + 1) * ((dtCallsBound P' sub).eval W.m + 3) :=
-                Nat.mul_le_mul_right _ (Nat.succ_le_succ hboundLe)
-        have hq2 := Nat.mul_le_mul_right W.Hmax hq1
-        omega
-      have outLoop := walkAllSharpLoop W ρ P P' t φ Δ st₁ tVal bound rfl rfl hρ hφS
-        hMemLe hMemPhi hMemDelta ((rowsBound P' sub).eval W.m) ((dtCallsBound P' sub).eval W.m)
-        walkSub (bound + 1) st₁ (AdvState.le_refl st₁) [] lt.2.2.2.2.2.2 List.nodup_nil
-        (fun _ h => by cases h) (by simp) hRowL hQL
-        (deltaListOK_of_const_witnessEnv lt.2.2.1 lt.2.2.2.2.1 fun δ hm => hΔ δ (.tail _ hm))
-      have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lt.2.2.2.2.2.1
-      have hm1 : (bound + 1) * (rowsBound P' sub).eval W.m ≤
-          (L.eval W.m + 1) * (rowsBound P' sub).eval W.m :=
-        Nat.mul_le_mul_right _ (Nat.succ_le_succ hboundLe)
-      have hq1 : (bound + 1) * ((dtCallsBound P' sub).eval W.m + 2) + (bound + 1) ≤
-          (L.eval W.m + 1) * ((dtCallsBound P' sub).eval W.m + 3) := by
-        calc (bound + 1) * ((dtCallsBound P' sub).eval W.m + 2) + (bound + 1)
-            = (bound + 1) * ((dtCallsBound P' sub).eval W.m + 3) := by ring
-          _ ≤ (L.eval W.m + 1) * ((dtCallsBound P' sub).eval W.m + 3) :=
-              Nat.mul_le_mul_right _ (Nat.succ_le_succ hboundLe)
-      have hq2 := Nat.mul_le_mul_right W.Hmax hq1
-      rcases outLoop with ⟨⟨stOut, wOut⟩, hle, hR, hq, hm, hS, hl⟩
-      dsimp only at hR hq
-      exact ⟨(stOut, wOut), AdvState.le_trans lt.2.2.1 hle,
-        by dsimp only; rw [hRowEq]; rw [lt.2.2.2.1] at hR; omega,
-        by dsimp only; rw [hRowEq, hDtEq]; omega,
-        hm, hS, hl⟩
-  | _, _, Γ, _, .pind (Δ := Δ) φ t htr hφS d₀ ds, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ => by
-      let L := (relLenPoly t.toFunc).comp P
-      let P' := P.max L
-      have hRowEq : (rowsBound P (.pind φ t htr hφS d₀ ds)).eval W.m =
-          ((rowsBound P d₀).add (L.mul (rowsBound P' ds))).eval W.m := rfl
-      have hDtEq : (dtCallsBound P (.pind φ t htr hφS d₀ ds)).eval W.m =
-          ((dtCallsBound P d₀).add
-            ((L.mul ((dtCallsBound P' ds).add (PolyBound.const 2))).add (PolyBound.const 4))).eval W.m := rfl
-      rw [hRowEq] at hRow
-      rw [hRowEq, hDtEq] at hQ
-      have hMemDelta : ∀ δ ∈ Δ, IsRelSigmaKb (d + 1) δ = true → checkTask d δ P ∈ topOPVs :=
-        fun δ hm hS => hTasks _ (List.mem_append_left _ (List.mem_append_left _
-          (List.mem_append_left _ (List.mem_append_right _ (mem_collectFormTasks (.tail _ hm) hS)))))
-      have hMemTEq : checkTask d (.eq (.var 0) (t.rename Fin.succ)) P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          List.mem_cons_self)))
-      have hMemPhiT : checkTask d (φ.subst (relSubstOne t)) P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          (.tail _ List.mem_cons_self))))
-      have hMemPhi0 : checkTask d (φ.subst (relSubstOne relZeroTerm)) P ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          (.tail _ (.tail _ List.mem_cons_self)))))
-      have hMemPhi : checkTask d φ P' ∈ topOPVs :=
-        hTasks _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
-          (.tail _ (.tail _ (.tail _ List.mem_cons_self))))))
-      have hTasks₀ : ∀ task ∈ collectProofOPVs d P d₀, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_left _ (List.mem_append_right _ ht))
-      have hTasksS : ∀ task ∈ collectProofOPVs d P' ds, task ∈ topOPVs :=
-        fun t ht => hTasks t (List.mem_append_right _ ht)
-      have hΔTail : ∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm => hΔ δ (.tail _ hm)
-      have hφ0S : IsRelSigmaKb (d + 1) (φ.subst (relSubstOne relZeroTerm)) = true := by
-        rw [isRelSigmaKb_subst]; exact hφS
-      have hRowPind := pb_pind_rows (rowsBound P d₀) L (rowsBound P' ds) W.m
-      have hDtPind := pb_pind_dt_mul (dtCallsBound P d₀) L (dtCallsBound P' ds) W.m W.Hmax
-      rw [Nat.add_mul] at hDtPind
-      let runLoop :
-          ∀ (st₁ : AdvState W.m W.B), st.le st₁ →
-            st₁.T_rows ≤ st.T_rows + (rowsBound P d₀).eval W.m →
-            st₁.queried.length ≤ st.queried.length +
-              ((dtCallsBound P d₀).eval W.m + 2) * W.Hmax + (rowsBound P d₀).eval W.m →
-            LockedTrue W.dec st₁ ρ (φ.subst (relSubstOne relZeroTerm)) →
-            (∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st₁ ρ δ) →
-            WalkOut W st₁ (L.eval W.m * (rowsBound P' ds).eval W.m)
-              ((L.eval W.m * ((dtCallsBound P' ds).eval W.m + 2) + 2) * W.Hmax +
-                L.eval W.m * (rowsBound P' ds).eval W.m) ρ
-              (φ.subst (relSubstOne t) :: Δ) :=
-        fun st₁ hle₁ hR₁ hq₁ hl0 hΔ₁ => by
-          let lt := lockTermValue W st₁ ρ P P' hρ t rfl hMemTEq
-          let tVal := lt.1.1; let st₂ := lt.1.2; let bound := bitLen tVal
-          have hboundLe : bound ≤ L.eval W.m := by
-            dsimp only [bound]; change bitLen lt.1.1 ≤ L.eval W.m
-            rw [lt.2.1]; exact relTerm_bitLen_le_poly _ ρ P hρ t
-          have hs0 : LockedTrue W.dec st₂ (consEnv (tVal / 2 ^ bound) ρ) φ := by
-            have hlt : tVal < 2 ^ bound := lt_two_pow_bitLen tVal
-            rw [Nat.div_eq_of_lt hlt]
-            intro y hy
-            have h0 := hl0 y (envMatch_of_advLe lt.2.2.1 hy)
-            rwa [relSat_substOne, evalRelTerm_zero] at h0
-          let walkStep :
-              ∀ (st0 : AdvState W.m W.B), st₂.le st0 → (sNext : Nat) → sNext ≤ tVal →
-                st0.T_rows + (rowsBound P' ds).eval W.m < 2 ^ W.m - 1 →
-                st0.queried.length + (dtCallsBound P' ds).eval W.m * W.Hmax +
-                  (rowsBound P' ds).eval W.m < W.B →
-                LockedTrue W.dec st0 (consEnv sNext ρ)
-                  (φ.subst (relSubstZeroInPlace (relHalfTerm (.var 0)))) →
-                ¬ RelSat (refOracle W.dec (witnessEnv st0.queried)) (consEnv sNext ρ) φ →
-                (∀ δ ∈ Δ, DeltaFormulaOK (d := d) W.dec st0 ρ δ) →
-                WalkOut W st0 ((rowsBound P' ds).eval W.m)
-                  ((dtCallsBound P' ds).eval W.m * W.Hmax + (rowsBound P' ds).eval W.m)
-                  (consEnv sNext ρ) (φ :: Δ.map (·.rename Fin.succ)) :=
-            fun st0 hBase0 sNext hsNext hR0 hQ0 hlHalf hnotS hΔ0 => by
-              have hsP' : maxBitLen (consEnv sNext ρ) ≤ P'.eval W.m := by
-                rw [maxBitLen_consEnv]
-                have htEval : evalRelTerm (refOracle W.dec (witnessEnv st₂.queried)) ρ t = tVal :=
-                  lockedEq_eval lt.2.2.2.2.2.2 (envMatch_witnessEnv st₂.queried)
-                have hsBL : bitLen sNext ≤ ((relLenPoly t.toFunc).comp P).eval W.m :=
-                  Nat.le_trans (bitLen_mono hsNext)
-                    (by rw [← htEval]; exact relTerm_bitLen_le_poly _ ρ P hρ t)
-                exact Nat.max_le.mpr ⟨Nat.le_trans hsBL (PolyBound.le_eval_max_right _ _ W.m),
-                  Nat.le_trans hρ (PolyBound.le_eval_max_left _ _ W.m)⟩
-              have hle0 : st.le st0 := AdvState.le_trans hle₁ (AdvState.le_trans lt.2.2.1 hBase0)
-              have hΓ0 : ∀ γ ∈ φ.subst (relSubstZeroInPlace (relHalfTerm (.var 0))) ::
-                  Γ.map (·.rename Fin.succ),
-                  IsRelSigmaKb (d + 1) γ = true ∧ LockedTrue W.dec st0 (consEnv sNext ρ) γ := by
-                intro γ hm
-                rcases List.mem_cons.mp hm with rfl | hm1
-                · exact ⟨by rw [isRelSigmaKb_subst]; exact hφS, hlHalf⟩
-                rcases List.mem_map.mp hm1 with ⟨γ₀, hγ₀, rfl⟩
-                exact ⟨by rw [isRelSigmaKb_rename]; exact (hΓ γ₀ hγ₀).1,
-                  fun y hy => by
-                    simp only [relSat_rename, consEnv_succ]
-                    exact (hΓ γ₀ hγ₀).2 y (envMatch_of_advLe hle0 hy)⟩
-              have hΔ0' : ∀ δ ∈ φ :: Δ.map (·.rename Fin.succ),
-                  DeltaFormulaOK (d := d) W.dec st0 (consEnv sNext ρ) δ := fun δ hm =>
-                (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφS hnotS)
-                  (fun hm1 => by
-                    rcases List.mem_map.mp hm1 with ⟨δ₀, hδ₀, rfl⟩
-                    exact deltaFormulaOK_rename_succ (hΔ0 δ₀ hδ₀))
-              exact walkDeriv W ds P' st0 (consEnv sNext ρ) hsP' hTasksS hR0 hQ0 hΓ0 hΔ0'
-          have h1 : st₂.queried.length ≤ st₁.queried.length + W.Hmax := lt.2.2.2.2.2.1
-          have hm1 : bound * (rowsBound P' ds).eval W.m ≤
-              L.eval W.m * (rowsBound P' ds).eval W.m := Nat.mul_le_mul_right _ hboundLe
-          have hq1 : bound * ((dtCallsBound P' ds).eval W.m + 2) + 1 ≤
-              L.eval W.m * ((dtCallsBound P' ds).eval W.m + 2) + 1 :=
-            Nat.succ_le_succ (Nat.mul_le_mul_right _ hboundLe)
-          have hq2 := Nat.mul_le_mul_right W.Hmax hq1
-          simp only [Nat.add_mul, Nat.one_mul] at hq₁ hq2
-          have hRowL : st₂.T_rows + bound * (rowsBound P' ds).eval W.m < 2 ^ W.m - 1 := by
-            rw [lt.2.2.2.1]; omega
-          have hQL : st₂.queried.length +
-              (bound * ((dtCallsBound P' ds).eval W.m + 2) + 1) * W.Hmax +
-              bound * (rowsBound P' ds).eval W.m < W.B := by
-            simp only [Nat.add_mul, Nat.one_mul] at hDtPind ⊢
-            omega
-          have outLoop := walkPindLoop W ρ P P' t φ Δ st₂ tVal bound rfl rfl hρ hφS hMemPhi
-            hMemPhiT hMemDelta ((rowsBound P' ds).eval W.m) ((dtCallsBound P' ds).eval W.m)
-            walkStep bound (Nat.le_refl bound) st₂ (AdvState.le_refl st₂) lt.2.2.2.2.2.2 hs0
-            hRowL hQL (deltaListOK_of_const_witnessEnv lt.2.2.1 lt.2.2.2.2.1 hΔ₁)
-          rcases outLoop with ⟨⟨stOut, wOut⟩, hle, hR, hq, hm, hS, hl⟩
-          dsimp only at hR hq
-          have hR' : stOut.T_rows ≤ st₁.T_rows + L.eval W.m * (rowsBound P' ds).eval W.m := by
-            rw [lt.2.2.2.1] at hR; omega
-          have hq' : stOut.queried.length ≤ st₁.queried.length +
-              ((L.eval W.m * ((dtCallsBound P' ds).eval W.m + 2) + 2) * W.Hmax +
-                L.eval W.m * (rowsBound P' ds).eval W.m) := by
-            simp only [Nat.add_mul, Nat.one_mul] at hq ⊢; omega
-          exact ⟨(stOut, wOut), AdvState.le_trans lt.2.2.1 hle, hR', hq', hm, hS, hl⟩
-      if hsat0 : RelSat (refOracle W.dec (witnessEnv st.queried)) ρ
-          (φ.subst (relSubstOne relZeroTerm)) then
-        let lk0 := lockSigmaFormula W st ρ P hρ (φ.subst (relSubstOne relZeroTerm))
-          hφ0S hMemPhi0 hsat0
-        let st₁ := lk0.1
-        have h1 : st₁.queried.length ≤ st.queried.length + W.Hmax := lk0.2.2.2.2.1
-        have h1Le : W.Hmax ≤ ((dtCallsBound P d₀).eval W.m + 2) * W.Hmax :=
-          Nat.le_mul_of_pos_left W.Hmax (by omega)
-        have outL := runLoop st₁ lk0.2.1 (by rw [lk0.2.2.1]; exact Nat.le_add_right _ _)
-          (by omega) lk0.2.2.2.2.2
-          (deltaListOK_of_const_witnessEnv lk0.2.1 lk0.2.2.2.1 hΔTail)
-        rcases outL with ⟨⟨stOut, wOut⟩, hle, hR, hq, hm, hS, hl⟩
-        dsimp only at hR hq
-        have hR' : stOut.T_rows ≤
-            st.T_rows + (rowsBound P (.pind φ t htr hφS d₀ ds)).eval W.m := by
-          rw [hRowEq, lk0.2.2.1] at *; omega
-        have hq' : stOut.queried.length ≤ st.queried.length +
-            ((dtCallsBound P (.pind φ t htr hφS d₀ ds)).eval W.m * W.Hmax +
-              (rowsBound P (.pind φ t htr hφS d₀ ds)).eval W.m) := by
-          rw [hRowEq, hDtEq]
-          simp only [Nat.add_mul] at hq hDtPind ⊢
-          omega
-        exact ⟨(stOut, wOut), AdvState.le_trans lk0.2.1 hle, hR', hq', hm, hS, hl⟩
-      else
-        have hRow₀ : st.T_rows + (rowsBound P d₀).eval W.m < 2 ^ W.m - 1 := by omega
-        have hQ₀ : st.queried.length + (dtCallsBound P d₀).eval W.m * W.Hmax +
-            (rowsBound P d₀).eval W.m < W.B := by
-          omega
-        have hΔ₀ : ∀ δ ∈ φ.subst (relSubstOne relZeroTerm) :: Δ,
-            DeltaFormulaOK (d := d) W.dec st ρ δ := fun δ hm =>
-          (List.mem_cons.mp hm).elim (fun heq => by rw [heq]; exact .isSigma hφ0S hsat0)
-            (fun hm' => hΔTail δ hm')
-        exact finishAfterPrincipal W P ρ hρ st
-          (rB₂ := L.eval W.m * (rowsBound P' ds).eval W.m)
-          (qB₂ := (L.eval W.m * ((dtCallsBound P' ds).eval W.m + 2) + 2) * W.Hmax +
-            L.eval W.m * (rowsBound P' ds).eval W.m)
-          (φ.subst (relSubstOne relZeroTerm)) Δ
-          (φ.subst (relSubstOne t) :: Δ) hMemDelta hΔTail (fun _ hw => .tail _ hw)
-          (by
-            rw [hRowEq, hDtEq]
-            simp only [Nat.add_mul, Nat.one_mul] at hDtPind ⊢
-            exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
-          (walkDeriv W d₀ P st ρ hρ hTasks₀ hRow₀ hQ₀ hΓ hΔ₀)
-          fun st₁ hle₁ hR₁ hq₁ hl0 hΔ₁ =>
-            runLoop st₁ hle₁ hR₁ (by rw [Nat.add_mul]; omega) hl0 hΔ₁
-  | _, _, _, _, .ind _ _ h _ _ _, _, _, _, _, _, _, _, _, _ => absurd h (by decide)
+      walkLockGateL W P st ρ hρ (.le u (relBitLenTerm t)) (φ.subst (relSubstOne u))
+        (PolyBound.le_eval_add (rowsBound P d₁) (rowsBound P d₂) W.m)
+        (pb_add2_const_mul (dtCallsBound P d₁) (dtCallsBound P d₂) 2 W.m W.Hmax) hRow hQ
+        (isRelSigmaKb_of_isRelSigma0b (d + 1) rfl) (hTasks _ (mem_app_l2r List.mem_cons_self))
+        (by rw [isRelSigmaKb_subst]; exact hφS)
+        (fun δ hm hS => hTasks _ (mem_app_l3r (mem_collectFormTasks hm hS)))
+        (fun γ hm => hΓ γ (.tail _ hm)) hΔ
+        (fun hle₁ hl y hy => by
+          rw [relSat_substOne]
+          have hleY := hl y hy; simp only [RelSat, evalRelTerm_bitLen] at hleY
+          exact hAll.2 y (envMatch_of_advLe hle₁ hy) _ hleY)
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₁ P st0 ρ hρ
+          (fun _ ht => hTasks _ (mem_app_l1r ht)) hR0 hQ0 hΓ0 hΔ0)
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₂ P st0 ρ hρ
+          (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0)
+  | _, _, Γ, _, .allSharpR (Δ := Δ) (t := t) (φ := φ) sub, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
+      walkAllSharpR W P st ρ hρ
+        (pb_allSharpR_rows ((relLenPoly t.toFunc).comp P)
+          (rowsBound (P.max ((relLenPoly t.toFunc).comp P)) sub) W.m)
+        (pb_allSharpR_dt_mul ((relLenPoly t.toFunc).comp P)
+          (dtCallsBound (P.max ((relLenPoly t.toFunc).comp P)) sub) W.m W.Hmax)
+        hRow hQ
+        (fun _ hm hS => hTasks _ (mem_app_l2r (mem_collectFormTasks (.tail _ hm) hS)))
+        (hTasks _ (mem_app_l1r List.mem_cons_self))
+        (hTasks _ (mem_app_l1r (.tail _ List.mem_cons_self)))
+        (hTasks _ (mem_app_l1r (.tail _ (.tail _ List.mem_cons_self))))
+        hΓ hΔ
+        (fun v st0 hvP' hR0 hQ0 hΓ0 hΔ0 =>
+          walkDeriv W sub (P.max ((relLenPoly t.toFunc).comp P)) st0 (consEnv v ρ) hvP'
+            (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0)
+  | _, _, Γ, _, .pind (Δ := Δ) φ t htr hφS d₀ ds, P, st, ρ, hρ, hTasks, hRow, hQ, hΓ, hΔ =>
+      walkPind W P st ρ hρ φ t hφS
+        (pb_pind_rows (rowsBound P d₀) ((relLenPoly t.toFunc).comp P)
+          (rowsBound (P.max ((relLenPoly t.toFunc).comp P)) ds) W.m)
+        (pb_pind_dt_mul (dtCallsBound P d₀) ((relLenPoly t.toFunc).comp P)
+          (dtCallsBound (P.max ((relLenPoly t.toFunc).comp P)) ds) W.m W.Hmax)
+        hRow hQ
+        (fun _ hm hS => hTasks _ (mem_app_l3r (mem_collectFormTasks (.tail _ hm) hS)))
+        (hTasks _ (mem_app_l2r List.mem_cons_self))
+        (hTasks _ (mem_app_l2r (.tail _ List.mem_cons_self)))
+        (hTasks _ (mem_app_l2r (.tail _ (.tail _ List.mem_cons_self))))
+        (hTasks _ (mem_app_l2r (.tail _ (.tail _ (.tail _ List.mem_cons_self)))))
+        hΓ hΔ
+        (fun st0 hR0 hQ0 hΓ0 hΔ0 => walkDeriv W d₀ P st0 ρ hρ
+          (fun _ ht => hTasks _ (mem_app_l1r ht)) hR0 hQ0 hΓ0 hΔ0)
+        (fun sNext st0 hsP' hR0 hQ0 hΓ0 hΔ0 =>
+          walkDeriv W ds (P.max ((relLenPoly t.toFunc).comp P)) st0 (consEnv sNext ρ) hsP'
+            (fun _ ht => hTasks _ (List.mem_append_right _ ht)) hR0 hQ0 hΓ0 hΔ0)
+  | _, _, _, _, .ind _ _ h _ _ _, _, _, _, _, _, _, _, _, _ => nomatch h
 
 /-! ## Section 3: Main Refutation `S^i_2(α) ⊬ maxSipserForm i` & Strict Separation `S^i_2(α) ⊊ T^i_2(α)` -/
 
@@ -2657,8 +2345,8 @@ private theorem iterDblTerm_subst_sep : ∀ (k : Nat) {c₁ c₂ : Nat}
 theorem isRelSigmaKb_maxSipserForm_false (d : Nat) :
     IsRelSigmaKb (d + 1) (maxSipserForm (d + 1)) = false := by
   by_contra h
-  have ht : IsRelSigmaKb (d + 1) (maxSipserForm (d + 1)) = true := by
-    cases hs : IsRelSigmaKb (d + 1) (maxSipserForm (d + 1)) <;> simp_all
+  have ht : IsRelSigmaKb (d + 1) (maxSipserForm (d + 1)) = true :=
+    Bool.eq_true_of_not_eq_false h
   dsimp only [maxSipserForm, relMaxWitnessForm_i] at ht
   have hbody := isRelSigmaKb_of_exB ht
   rw [← isRelSigmaKb_subst (d + 1) (relSubstOne (.var (0 : Fin 1)))] at hbody
@@ -2687,8 +2375,7 @@ theorem isRelSigmaKb_maxSipserForm_false (d : Nat) :
         | succ k => rw [Fin.eq_zero k]; rfl
       rw [hs]
       simp only [maxSipserGuard, sipserSigmaForm, RelBussForm.subst, relDualNegK,
-        relZeroTerm_subst, iterDblTerm_subst_sep, RelPV1Term.subst, Fin.cases_succ,
-        relDualNegK_subst]
+        relZeroTerm_subst, iterDblTerm_subst_sep, RelPV1Term.subst]
       congr 2
       change relDualNegK ((sipserSubGate 0 ((d + 1) - 1) true
           (RelPV1Term.var (ctx := 3) 2) (relVec2 (.var 1) (.var 0))).subst _) =
