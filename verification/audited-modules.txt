@@ -130,6 +130,9 @@ PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasHakoniemiSizeDegree
 PNP.AtseriasManevaCFISheraliAdamsLowerBound
 PNP.AtseriasManevaSAToCountingLogicSandwich
+PNP.AtseriasOchremiakCSPLowerBounds
+PNP.AtseriasOchremiakCSPReductionCore
+PNP.AtseriasOchremiakProofSimulations
 PNP.AuditSupport
 PNP.AutarkyAndDeficiencyResolutionAtlas
 PNP.AutarkyAndLeanKernelCore
@@ -1174,6 +1177,7 @@ PNP.ProofAutomatabilityCore
 PNP.ProofComplexityDiagonalizationAtlas
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
+PNP.ProofComplexityMeetsAlgebraAtlas
 PNP.ProofHardnessAmplificationAtlas
 PNP.ProofSystemsWithAdviceCore
 PNP.PropositionalLiarGamesCore
