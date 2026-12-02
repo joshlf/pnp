@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Formula-vs.-Monomial Hierarchies, Multilinear Proofs, Non-Commutative Division Circuits, Modular Counting, Superlinear Bounds, Polynomial Factoring, Depth Chasms, Matrix Identities, and PIT Lower Bounds in Lean 4
+# Algebraic Proof Complexity, Formula-vs.-Monomial Hierarchies, Multilinear Proofs, Non-Commutative Division Circuits, Partial-Derivative Barriers, Graph Coloring Gröbner Bounds, and Homogeneous Formulas in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `60e8e06`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `585eafcd2346e7d69b815a025cfac3af38fa9def`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -26,7 +26,7 @@
   - `PNP/VSBRFrontierDecomp.lean` (`2,114` LoC)
   - `PNP/VSBRBalancedCompilation.lean` (`2,403` LoC)
   - `PNP/VSBRMainTheorem.lean` (`1,493` LoC)
-  - `PNP/AgrawalVinayTavenasDepth4Chasm.lean` (`2,292` LoC)
+  - `PNP/AgrawalVinayTavenasDepth4Chasm.lean` (`2,293` LoC)
   - `PNP/GKKSFischerDepth3Chasm.lean` (`3,407` LoC)
   - `PNP/AlgebraicChasmAndVPBarrierAtlas.lean` (`382` LoC)
   - `PNP/BoundaryExpanderKCNFCore.lean` (`1,631` LoC)
@@ -61,7 +61,7 @@
   - `PNP/NonCommutativeFormulaAndABPCore.lean` (`2,729` LoC)
   - `PNP/RazShpilkaDeterministicNCPIT.lean` (`1,891` LoC)
   - `PNP/NonCommutativeFormulaIPSAndEFSim.lean` (`2,512` LoC)
-  - `PNP/LiTzameretWangEquivalenceAtlasCore.lean` (`2,802` LoC)
+  - `PNP/LiTzameretWangEquivalenceAtlasCore.lean` (`2,803` LoC)
   - `PNP/LiTzameretWangWireGrid.lean` (`1,254` LoC)
   - `PNP/LiTzameretWangEABP.lean` (`1,067` LoC)
   - `PNP/LiTzameretWangVerify.lean` (`3,181` LoC)
@@ -88,17 +88,17 @@
   - `PNP/MonicShiftAndMultiplicityElimCore.lean` (`1,879` LoC)
   - `PNP/MultivariateHenselFactorLifting.lean` (`2,256` LoC)
   - `PNP/KaltofenVPFactorClosureTheorem.lean` (`1,099` LoC)
-  - `PNP/AlgebraicFactorClosureAtlas.lean` (`801` LoC)
+  - `PNP/AlgebraicFactorClosureAtlas.lean` (`802` LoC)
   - `PNP/AlgebraicEquationalFregeDefs.lean` (`2,019` LoC)
-  - `PNP/AlgebraicEquationalFregeCore.lean` (`3,481` LoC)
-  - `PNP/GrigorievHirschPHPFormulaProof.lean` (`3,096` LoC)
+  - `PNP/AlgebraicEquationalFregeCore.lean` (`3,292` LoC)
+  - `PNP/GrigorievHirschPHPFormulaProof.lean` (`2,829` LoC)
   - `PNP/ExtendedPolynomialCalculusCore.lean` (`2,521` LoC)
   - `PNP/ExtendedPolynomialCalculusBridge.lean` (`2,807` LoC)
-  - `PNP/ExtendedPolynomialCalculusZ3.lean` (`3,375` LoC)
+  - `PNP/ExtendedPolynomialCalculusZ3.lean` (`3,325` LoC)
   - `PNP/ExtendedPolynomialCalculusEquiv.lean` (`3,078` LoC)
   - `PNP/AlgebraicFormulaVsMonomialGrandAtlas.lean` (`1,533` LoC)
   - `PNP/SyntacticMultilinearCalculusCore.lean` (`3,464` LoC)
-  - `PNP/RazTzameretMultilinearPHPCore.lean` (`3,219` LoC)
+  - `PNP/RazTzameretMultilinearPHPCore.lean` (`3,169` LoC)
   - `PNP/RazTzameretMultilinearPHPProof.lean` (`2,164` LoC)
   - `PNP/MultilinearTseitinAndSeparations.lean` (`3,367` LoC)
   - `PNP/MultilinearAlgFregeSimulation.lean` (`1,020` LoC)
@@ -107,6 +107,22 @@
   - `PNP/HigmanLinearizationAndMatrixInvUB.lean` (`3,484` LoC)
   - `PNP/HrubesWigdersonMatrixInvFormulaLB.lean` (`2,558` LoC)
   - `PNP/NonCommDivisionAndCircuitAtlas.lean` (`2,728` LoC)
+  - `PNP/Depth3HomogeneousCircuitAndPDCore.lean` (`1,256` LoC)
+  - `PNP/NisanWigdersonESymDepth3LB.lean` (`2,859` LoC)
+  - `PNP/NisanWigdersonDetPermDepth3LB.lean` (`1,278` LoC)
+  - `PNP/PartialDerivativeDepth3BarrierAtlas.lean` (`409` LoC)
+  - `PNP/ShiftedPartialDerivativesCore.lean` (`1,066` LoC)
+  - `PNP/KayalShiftedPDDetPermLB.lean` (`2,250` LoC)
+  - `PNP/GKKSDepth4ChasmFrontier.lean` (`710` LoC)
+  - `PNP/ShiftedPartialDerivativesAtlas.lean` (`293` LoC)
+  - `PNP/AlgebraicGraphColoringEncodingCore.lean` (`3,186` LoC)
+  - `PNP/LN17KColoringReductionFromXORCSP.lean` (`2,644` LoC)
+  - `PNP/LauriaNordstromColoringGroebnerLB.lean` (`712` LoC)
+  - `PNP/AlgebraicGraphColoringAtlas.lean` (`338` LoC)
+  - `PNP/HomogeneousFormulaDecompCore.lean` (`1,135` LoC)
+  - `PNP/HYElementarySymmetricFormulaLB.lean` (`2,470` LoC)
+  - `PNP/HYHomogeneousVsNonHomogeneousSeps.lean` (`472` LoC)
+  - `PNP/HomogeneousFormulaComplexityAtlas.lean` (`300` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -126,7 +142,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 104 modules (`226,631` LoC, `52,590` audited declarations [`23,985` exported], `29,194` choice-free [`55.51%`], `51,773` computable [`98.45%`], `817` noncomputable, `0` `sorry`s, `0` custom axioms).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 120 modules (`247,456` logical LoC / `247,453` `wc -l`, `55,815` audited `.olean` declarations [`26,453` exported], `10,120` `#[]` [`18.13%`], `30,986` choice-free [`55.52%`], `54,933` computable [`98.42%`], `882` noncomputable, `0` `sorry`s, `0` custom axioms).
 
 ## Disclosure of AI Assistance
 
