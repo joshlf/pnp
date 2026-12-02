@@ -14,7 +14,9 @@
 \usepackage{listings}
 \usepackage{placeins}
 \usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,calc}
+\usetikzlibrary{arrows.meta,positioning,calc,backgrounds}
+\pgfdeclarelayer{background}
+\pgfsetlayers{background,main}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=blue!55!black,urlcolor=blue!55!black]{hyperref}
 \usepackage[nameinlink,capitalise]{cleveref}
@@ -59,18 +61,20 @@
   aboveskip=0.6em,
   belowskip=0.6em,
   literate=
-    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {¹}{{$^1$}}1
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1
     {Γ}{{$\Gamma$}}1 {Φ}{{$\Phi$}}1 {Ω}{{$\Omega$}}1 {α}{{$\alpha$}}1 {β}{{$\beta$}}1 {γ}{{$\gamma$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1 {⊥}{{$\bot$}}1
     {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
     {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
     {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
-    {⊆}{{$\subseteq$}}1 {·}{{$\cdot$}}1 {π}{{$\pi$}}1 {ρ}{{$\rho$}}1 {□}{{$\Box$}}1 {◇}{{$\Diamond$}}1
+    {⊆}{{$\subseteq$}}1 {·}{{$\cdot$}}1 {π}{{$\pi$}}1 {ρ}{{$\rho$}}1 {□}{{$\Box$}}1 {◇}{{$\Diamond$}}1 {⊕}{{$\oplus$}}1
 }
 
 % Notation macros
 \newcommand{\ClassP}{\mathsf{P}}
+\newcommand{\PLS}{\mathsf{PLS}}
 \newcommand{\NP}{\mathsf{NP}}
 \newcommand{\IPC}{\mathsf{IPC}}
+\newcommand{\LJ}{\mathsf{LJ}}
 \newcommand{\IPCImp}{\mathsf{IPC}_{\to}}
 \newcommand{\IPCFrege}{\mathsf{IPC\text{-}Frege}}
 \newcommand{\IPCEF}{\mathsf{IPC\text{-}EF}}
@@ -104,92 +108,105 @@
 \maketitle
 
 \begin{abstract}
-Classical Frege systems resist unconditional superpolynomial lower bounds and defeat feasible monotone interpolation under cryptographic assumptions, whereas intuitionistic and normal modal propositional proof systems admit constructive disjunction extraction and unconditional exponential lower bounds. We present a Lean~4 formalization (\id{v4.34.0}, commit \tid{63f350b}, 11 modules, 23,773 lines of code, 6,167 compiled \tid{.olean} declarations, 3,420 non-private exported declarations, 4,817 [78.11\%] choice-free, 6,166 [99.98\%] computable, zero public \id{noncomputable}, zero \id{sorry}, zero custom axioms) that mechanizes both sides of this non-classical vs.\ classical frontier end to end. First, we formalize implicational and full intuitionistic natural deduction (\id{NMImpDAG}, \id{NMImpTree}, \id{NMIPCDAG}) alongside Hilbert-style intuitionistic Frege and acyclic extended Frege (\id{IPCImpFrege}, \id{IPCFrege}, \id{IPCEF}), prove constructive Kripke soundness, and construct polynomial simulations including linear simulation of \tid{IPCFrege} in \tid{NMIPCDAG} ($\le 11t$ lines) and backward extension elimination for \tid{IPCEF} line counts ($\le 5t$ lines). Second, following Buss--Mints and Je\v{r}\'abek's closure construction via Aczel's $P$-slash realizability, we compile any $t$-line intuitionistic derivation of a split formula into a negation-free monotone circuit of at most $4(t+1)^3 + 4$ gates. Third, instantiating this compiler on purely implicational Clique--Coloring formulas $\Phi_{n,k}$ with $n \ge 256\,t^8$ and $k = t^2 + 1$ proves unconditional $2^{\Omega(n^{1/8})}$ lower bounds across \tid{NMImpDAG}, \tid{NMImpTree}, \tid{IPCImpFrege}, empty-context \tid{IPCFrege}, and line-bounded \tid{IPCEF}. Fourth, we compile Buss's polynomial-size Frege refutations of the propositional pigeonhole principle into Hilbert-style \tid{ClassicalFrege}, proving that $\Phi_{n,k}$ admits explicit classical proofs of at most $2^{260}(n+k+2)^{80}$ lines and symbols, verifying strict domination $\IPCImp \equiv_p \IPCFrege \subsetneq_p \CFrege$. Fifth, we formalize Hrube\v{s}'s normal modal Frege calculi (\id{KFrege}, \id{K4Frege}, \id{S4Frege}, \id{GLFrege}) with arbitrary 1-line classical tautologies, prove finite and general Kripke soundness, 18-line pure $\mathsf{K}+\mathsf{GL}$ derivability of axiom~$4$, box-erasure soundness for $\{\mathsf{K},\mathsf{K4},\mathsf{S4}\}$ against \id{gl_dropBox_unsound}, cubic monotone feasible interpolation ($\le 32(t+1)^3+4$ gates) and quadratic modal disjunction ($\le 6t^2+4t+2$ lines), unconditional $2^{\Omega(n^{1/8})}$ line lower bounds across $\KFrege$, $\KFourFrege$, and $\GLFrege$ on \id{modalCliqueColor}, polynomial classical box-erasure proofs, and a unified frontier theorem joining all eight non-classical systems with the Bonet--Pitassi--Raz Diffie--Hellman interpolation barrier.
+Classical Frege systems resist unconditional superpolynomial lower bounds and defeat feasible monotone interpolation under cryptographic assumptions, whereas intuitionistic and normal modal propositional proof systems admit constructive disjunction extraction and unconditional exponential lower bounds. We present a Lean~4 formalization (\id{v4.34.0}, commit \tid{25deb02}, 15 modules, 27,950 lines of code, 7,903 compiled \tid{.olean} declarations, 4,960 non-private exported declarations, 6,470 [81.87\%] choice-free, 7,902 [99.99\%] computable, zero public \id{noncomputable}, zero \id{sorry}, zero custom axioms, 82.95\,MiB \tid{.olean} footprint) that mechanizes three coupled stacks across this non-classical vs.\ classical frontier end to end. First, we formalize implicational and full intuitionistic natural deduction (\id{NMImpDAG}, \id{NMImpTree}, \id{NMIPCDAG}) alongside Hilbert-style intuitionistic Frege and acyclic extended Frege (\id{IPCImpFrege}, \id{IPCFrege}, \id{IPCEF}), prove constructive Kripke soundness, and construct polynomial simulations including linear simulation of \tid{IPCFrege} in \tid{NMIPCDAG} ($\le 11t$ lines) and backward extension elimination for \tid{IPCEF} line counts ($\le 5t$ lines). Second, following Buss--Mints and Je\v{r}\'abek's closure construction via Aczel's $P$-slash realizability, we compile any $t$-line intuitionistic derivation of a split formula into a negation-free monotone circuit of at most $4(t+1)^3 + 4$ gates and prove unconditional $2^{\Omega(n^{1/8})}$ lower bounds on purely implicational Clique--Coloring formulas $\Phi_{n,k}$ across \tid{NMImpDAG}, \tid{NMImpTree}, \tid{IPCImpFrege}, empty-context \tid{IPCFrege}, and line-bounded \tid{IPCEF}. Third, compiling Buss's polynomial-size Frege refutations of $\PHP$ into Hilbert-style \tid{ClassicalFrege} yields explicit classical proofs of $\Phi_{n,k}$ in at most $2^{260}(n+k+2)^{80}$ lines and symbols, verifying strict domination $\IPCImp \equiv_p \IPCFrege \subsetneq_p \CFrege$. Fourth, we formalize Hrube\v{s}'s normal modal Frege calculi (\id{KFrege}, \id{K4Frege}, \id{S4Frege}, \id{GLFrege}) with arbitrary 1-line classical tautologies, 18-line pure $\mathsf{K}+\mathsf{GL}$ derivability of axiom~$4$, box-erasure soundness vs.\ \id{gl_dropBox_unsound}, cubic monotone feasible interpolation ($\le 32(t+1)^3+4$ gates), quadratic modal disjunction ($\le 6t^2+4t+2$ lines), $2^{\Omega(n^{1/8})}$ lower bounds across $\KFrege$, $\KFourFrege$, and $\GLFrege$ on \id{modalCliqueColor}, and polynomial classical box-erasure proofs. Fifth, we formalize Gentzen's tree and DAG sequent calculus $\LJ$ (\id{LJ}, \id{LJDAG}) with choice-free Kripke and Heyting-algebra soundness, $\LJ + \mathrm{cut} \equiv_p \IPCFrege$, Kleene--Aczel slash soundness under Harrop hypotheses, and the Buss--Mints subformula-saturation feasible disjunction and existence algorithms: linear-line and polynomial-symbol-size disjunct extraction for Harrop-context $\IPCFrege$ and $\LJ$, feasible Harrop and Harrop-antecedent Visser rules, Herbrand-fragment ($\forall\mathrm{E}$/$\exists\mathrm{I}$, \id{UnivHarrop}) first-order witness extraction over equational Harrop theories, disjunction lower-bound transfer, and choice-free failure of disjunction in \id{ClassicalFrege} unified with the Bonet--Pitassi--Raz Diffie--Hellman barrier.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Superpolynomial lower bounds for classical Frege proof systems remain open in propositional proof complexity~\cite{cook1979relative,krajicek1995bounded}, and Bonet, Pitassi, and Raz showed that feasible interpolation fails even for bounded-depth Frege under factoring or Diffie--Hellman assumptions~\cite{bonet2000interpolation,krajicek1997interpolation}. Constructive and normal modal logics behave markedly differently. Building on Buss and Mints's complexity analysis of the disjunction property~\cite{buss1999complexity} via Aczel's $P$-slash realizability~\cite{aczel1968saturated}, Hrube\v{s}~\cite{hrubes2007lower,hrubes2007modal,hrubes2009lengths} established exponential proof-length lower bounds for intuitionistic and normal modal Frege systems ($\mathsf{K}$, $\mathsf{K4}$, $\mathsf{GL}$) by extracting monotone circuits and applying the Razborov--Alon--Boppana Clique--Coloring theorem~\cite{razborov1985lower,alon1987monotone}. Je\v{r}\'abek~\cite{jerabek2006frege,jerabek2009substitution,jerabek2017proof} extended these results across modal and extended calculi, showed that even the purely implicational fragment $\{\to\}$ captures the phenomenon, and gave a simplified lower-bound proof via $P$-slash rule closure in DAG natural deduction~\cite{jerabek2025simplified}. Because the same Clique--Coloring tautologies encode the pigeonhole principle once classical case distinctions or box erasures are available, Buss's polynomial-size classical Frege proofs of $\PHP$~\cite{buss1987polynomial} yield polynomial classical upper bounds, separating intuitionistic and normal modal Frege from classical Frege unconditionally~\cite{hrubes2007lower,hrubes2007modal}.
+Superpolynomial lower bounds for classical Frege proof systems remain open in propositional proof complexity~\cite{cook1979relative,krajicek1995bounded}, and Bonet, Pitassi, and Raz showed that feasible interpolation fails even for bounded-depth Frege under factoring or Diffie--Hellman assumptions~\cite{bonet2000interpolation,krajicek1997interpolation}. Constructive and normal modal logics behave markedly differently. Building on Gentzen's intuitionistic sequent calculus $\LJ$~\cite{gentzen1935untersuchungen}, Harrop's analysis of disjunction-free hypotheses~\cite{harrop1960concerning}, Kleene's and Aczel's slash realizability~\cite{kleene1962disjunction,aczel1968saturated}, and Visser's admissible rules~\cite{visser1999rules}, Buss and Mints~\cite{buss1999complexity} proved that the intuitionistic disjunction and existential properties are feasible without cut elimination. Hrube\v{s}~\cite{hrubes2007lower,hrubes2007modal,hrubes2009lengths} then established exponential proof-length lower bounds for intuitionistic and normal modal Frege systems ($\mathsf{K}$, $\mathsf{K4}$, $\mathsf{GL}$) by extracting monotone circuits and applying the Razborov--Alon--Boppana Clique--Coloring theorem~\cite{razborov1985lower,alon1987monotone}. Je\v{r}\'abek~\cite{jerabek2006frege,jerabek2009substitution,jerabek2017proof} extended these results across modal and extended calculi, showed that even the purely implicational fragment $\{\to\}$ captures the phenomenon, and gave a simplified lower-bound proof via $P$-slash rule closure in DAG natural deduction~\cite{jerabek2025simplified}. Because the same Clique--Coloring tautologies encode the pigeonhole principle once classical case distinctions or box erasures are available, Buss's polynomial-size classical Frege proofs of $\PHP$~\cite{buss1987polynomial} yield polynomial classical upper bounds, separating intuitionistic and normal modal Frege from classical Frege unconditionally~\cite{hrubes2007lower,hrubes2007modal}.
 
-This paper reports a machine-checked formalization of this unified non-classical vs.\ classical separation in Lean~4~\cite{moura2021lean4} and Mathlib~\cite{mathlib2020lean}. The artifact comprises 11 Lean~4 modules totaling 23,773 lines of code (6,167 compiled \tid{.olean} declarations and 3,420 non-private exported declarations, of which 4,817 [78.11\%] overall and 2,924 [85.50\%] exported are free of \id{Classical.choice}, with zero \id{sorry} placeholders and zero custom axioms), linking natural deduction DAGs, Kripke semantics, $P$-slash and modal box-rule monotone circuit extraction, Clique--Coloring hardness across eight non-classical systems, Buss's classical $\PHP$ translation, and the Bonet--Pitassi--Raz interpolation barrier inside a single formal theory (\cref{fig:arch}).
+This paper reports a machine-checked formalization of this unified non-classical vs.\ classical frontier in Lean~4~\cite{moura2021lean4} and Mathlib~\cite{mathlib2020lean}. The artifact comprises 15 Lean~4 modules totaling 27,950 lines of code (7,903 compiled \tid{.olean} declarations and 4,960 non-private exported declarations, of which 6,470 [81.87\%] overall and 4,381 [88.33\%] exported are free of \id{Classical.choice}, with zero \id{sorry} placeholders and zero custom axioms), linking natural deduction DAGs, Gentzen's $\LJ$, Kripke and Heyting semantics, $P$-slash and modal box-rule monotone circuit extraction, Buss--Mints linear-line feasible disjunction and Herbrand first-order witness extraction, Clique--Coloring hardness across eight non-classical systems, Buss's classical $\PHP$ translation, and the Bonet--Pitassi--Raz interpolation barrier inside a single formal theory (\cref{fig:arch}).
 
 \begin{figure}[t]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  box/.style={draw=black!65, rounded corners=2pt, align=center, font=\footnotesize, minimum height=0.86cm, inner sep=3.5pt},
-  upstream/.style={box, fill=gray!10, text width=3.1cm},
+  box/.style={draw=black!65, rounded corners=2pt, align=center, font=\footnotesize, minimum height=0.84cm, inner sep=3.2pt},
+  upstream/.style={box, fill=gray!10, text width=3.15cm},
   core/.style={box, fill=blue!7, text width=3.95cm},
   modal/.style={box, fill=orange!10, text width=3.95cm},
-  sep/.style={box, fill=green!8, text width=6.9cm},
+  bm/.style={box, fill=purple!8, text width=3.95cm},
+  sep/.style={box, fill=green!8, text width=6.95cm},
   arr/.style={-{Stealth[length=5pt]}, thick, black!70}
 ]
-% Row 2: Intuitionistic core (Cols 1-2)
+% Row 2: Intuitionistic core (Cols 1-2) + Buss-Mints Core (Col 4)
 \node[core] (impnd) {\tid{ImplicationalNatural}\\\tid{DeductionCore}\\{\scriptsize$\NMImp$, $\NMImpTree$, $\IPCImp$, Kripke, $\le 9t$ / $O(t^3)$ sim.}};
-\node[core, right=0.5cm of impnd] (ipcext) {\tid{IntuitionisticFrege}\\\tid{AndExtCore}\\{\scriptsize$\NMIPC$, $\IPCFrege$ ($\le 11t$), $\IPCEF$ ($\le 5t$)}};
+\node[core, right=0.45cm of impnd] (ipcext) {\tid{IntuitionisticFrege}\\\tid{AndExtCore}\\{\scriptsize$\NMIPC$, $\IPCFrege$ ($\le 11t$), $\IPCEF$ ($\le 5t$)}};
+\node[upstream, above=0.70cm of impnd, text width=3.95cm] (ext) {\tid{ExtendedAndSubFregeCore}\\{\scriptsize(\tid{PForm}, upstream)}};
 
-% Row 1: Upstream formula core above Col 1
-\node[upstream, above=0.75cm of impnd, text width=3.95cm] (ext) {\tid{ExtendedAndSubFregeCore}\\{\scriptsize(\tid{PForm}, upstream)}};
+% Row 3: Interpolation (Col 1) + Classical Core (Col 2) + Modal Core (Col 3) + LJ/Harrop Core (Col 4)
+\node[core, below=0.82cm of impnd] (interp) {\tid{DisjunctionFreeMonotone}\\\tid{Interpolation}\\{\scriptsize\tid{clPiCircuit}, $P$-slash, $4(t+1)^3+4$}};
+\node[upstream, left=0.42cm of interp] (bdf) {\tid{BoundedDepthFrege}\\\tid{AndInterpolation}\\{\scriptsize(\tid{MonotoneCircuit}, up.)}};
+\node[core, below=0.82cm of ipcext] (cfcore) {\tid{ClassicalFregeCore}\\{\scriptsize\tid{ClassicalFrege}, $\LEM$, \id{cfDeduction}}};
+\node[modal, right=0.45cm of cfcore] (mcore) {\tid{ModalFregeCalculiCore}\\{\scriptsize$\mathsf{K}/\mathsf{K4}/\mathsf{S4}/\mathsf{GL}$-Frege, \id{dropBox}}};
+\node[bm, right=0.45cm of mcore] (ljcore) {\tid{IntuitionisticSequentLJ}\\\tid{AndHarropCore}\\{\scriptsize$\LJ$/$\LJ$-DAG $\equiv_p \IPCFrege$, Kleene slash}};
 
-% Row 3: Interpolation (Col 1) + Classical Core (Col 2) + Modal Core (Col 3) + upstream BDF on left
-\node[core, below=0.85cm of impnd] (interp) {\tid{DisjunctionFreeMonotone}\\\tid{Interpolation}\\{\scriptsize\tid{clPiCircuit}, $P$-slash, $4(t+1)^3+4$}};
-\node[upstream, left=0.45cm of interp] (bdf) {\tid{BoundedDepthFrege}\\\tid{AndInterpolation}\\{\scriptsize(\tid{MonotoneCircuit}, up.)}};
-\node[core, below=0.85cm of ipcext] (cfcore) {\tid{ClassicalFregeCore}\\{\scriptsize\tid{ClassicalFrege}, $\LEM$, \id{cfDeduction}}};
-\node[modal, right=0.5cm of cfcore] (mcore) {\tid{ModalFregeCalculiCore}\\{\scriptsize$\mathsf{K}/\mathsf{K4}/\mathsf{S4}/\mathsf{GL}$-Frege, \id{dropBox}}};
+% Row 4: Lower bounds (Col 1) + Buss translation (Col 2) + Modal Interp (Col 3) + BM Local Search DP (Col 4)
+\node[core, below=0.82cm of interp] (lb) {\tid{IntuitionisticFrege}\\\tid{LowerBounds}\\{\scriptsize$\Phi_{n,k}$ proofs, $2^t$ LBs, refutations}};
+\node[upstream, left=0.42cm of lb] (kw) {\tid{MonotoneKWAnd}\\\tid{RazborovBarrier}\\{\scriptsize(\tid{razborov\_alon\_boppana}, up.)}};
+\node[core, below=0.82cm of cfcore] (cfbuss) {\tid{ClassicalFregeAndBuss}\\\tid{Translation}\\{\scriptsize\tid{ac0ToIPC}, \id{fregeDerivation\_to\_classical}}};
+\node[modal, below=0.82cm of mcore] (minterp) {\tid{ModalMonotoneFeasible}\\\tid{Interpolation}\\{\scriptsize\id{modalPiRules}, $32(t+1)^3+4$, $6t^2+4t+2$}};
+\node[bm, below=0.82cm of ljcore] (bmdp) {\tid{BussMintsLocalSearch}\\\tid{DPAlgorithm}\\{\scriptsize Linear-line Harrop FDP, Visser, $\LJ$}};
 
-% Row 4: Lower bounds (Col 1) + Buss translation (Col 2) + Modal Interp (Col 3) + upstream KW
-\node[core, below=0.85cm of interp] (lb) {\tid{IntuitionisticFrege}\\\tid{LowerBounds}\\{\scriptsize$\Phi_{n,k}$ proofs, $2^t$ LBs, refutations}};
-\node[upstream, left=0.45cm of lb] (kw) {\tid{MonotoneKWAnd}\\\tid{RazborovBarrier}\\{\scriptsize(\tid{razborov\_alon\_boppana}, up.)}};
-\node[core, below=0.85cm of cfcore] (cfbuss) {\tid{ClassicalFregeAndBuss}\\\tid{Translation}\\{\scriptsize\tid{ac0ToIPC}, \id{fregeDerivation\_to\_classical}}};
-\node[modal, below=0.85cm of mcore] (minterp) {\tid{ModalMonotoneFeasible}\\\tid{Interpolation}\\{\scriptsize\id{modalPiRules}, $32(t+1)^3+4$, $6t^2+4t+2$}};
+% Row 5: Upstream Buss + IPC Separation (Cols 1-2) + Modal LBs (Col 3) + BM FEP (Col 4)
+\node[sep, below=0.85cm of $(lb.south)!0.5!(cfbuss.south)$] (final) {\tid{IntuitionisticVsClassicalFregeSeparation}\\{\scriptsize\tid{cliqueColorImp\_classicalFrege\_poly\_proof}, $\IPCFrege \subsetneq_p \CFrege$}};
+\node[upstream, left=0.42cm of final, text width=3.15cm] (buss) {\tid{BussFregePHP*}\\{\scriptsize(\tid{FregeDerivation}, \tid{phpCNF}, up.)}};
+\node[modal, below=0.85cm of minterp] (mlb) {\tid{HrubesModalFrege}\\\tid{LowerBounds}\\{\scriptsize\id{modalCliqueColor}, $2^t$ LBs, \id{dropBox} UB}};
+\node[bm, below=0.85cm of bmdp] (bmfep) {\tid{BussMintsExistential}\\\tid{PropertyAndPLS}\\{\scriptsize Herbrand FEP/FDP, \id{eqAxioms}, $\neg\text{DP}_{\CFrege}$}};
 
-% Row 5: Upstream Buss + IPC Separation (Cols 1-2) + Modal LBs (Col 3)
-\node[sep, below=0.9cm of $(lb.south)!0.5!(cfbuss.south)$] (final) {\tid{IntuitionisticVsClassicalFregeSeparation}\\{\scriptsize\tid{cliqueColorImp\_classicalFrege\_poly\_proof}, $\IPCFrege \subsetneq_p \CFrege$}};
-\node[upstream, left=0.45cm of final, text width=3.1cm] (buss) {\tid{BussFregePHP*}\\{\scriptsize(\tid{FregeDerivation}, \tid{phpCNF}, up.)}};
-\node[modal, below=0.9cm of minterp] (mlb) {\tid{HrubesModalFrege}\\\tid{LowerBounds}\\{\scriptsize\id{modalCliqueColor}, $2^t$ LBs, \id{dropBox} UB}};
+% Row 6: Unified Frontier Atlas (Cols 1-3) + Constructive Proof Atlas (Col 4)
+\node[sep, below=0.85cm of $(final.south)!0.55!(mlb.south)$, text width=9.4cm] (atlas) {\tid{NonClassicalFregeFrontierAtlas}\\{\scriptsize\id{hrubes\_nonclassical\_frege\_frontier\_grand\_atlas}: 8 non-classical $2^{\Omega(n^{1/8})}$ LBs + \id{ClassicalFrege} + BPR}};
+\node[upstream, left=0.42cm of atlas, text width=3.15cm] (bpr) {\tid{BonetPitassiRaz}\\\tid{FregeBarrier}\\{\scriptsize(DH BPR barrier, up.)}};
+\node[bm, below=0.85cm of bmfep, fill=green!10] (bmatlas) {\tid{FeasibleDisjunctionAnd}\\\tid{ConstructiveProofAtlas}\\{\scriptsize Grand synthesis + LB transfer}};
+\node[upstream, above=0.70cm of ljcore, text width=3.95cm] (iba) {\tid{IntuitionisticBounded}\\\tid{ArithAtlas}\\{\scriptsize($\mathsf{IS}^1_2$ witnessing, upstream)}};
 
-% Row 6: Unified Frontier Atlas + upstream BPR
-\node[sep, below=0.85cm of $(final.south)!0.55!(mlb.south)$, text width=9.6cm] (atlas) {\tid{NonClassicalFregeFrontierAtlas}\\{\scriptsize\id{hrubes\_nonclassical\_frege\_frontier\_grand\_atlas}: 8 non-classical $2^{\Omega(n^{1/8})}$ LBs + \id{ClassicalFrege} + BPR}};
-\node[upstream, left=0.45cm of atlas, text width=3.4cm] (bpr) {\tid{BonetPitassiRaz}\\\tid{FregeBarrier}\\{\scriptsize(DH BPR barrier, up.)}};
-
-% Clean non-crossing arrows
+\begin{pgfonlayer}{background}
 \draw[arr] (ext.south) -- (impnd.north);
 \draw[arr] (impnd.east) -- (ipcext.west);
 \draw[arr] (impnd.south) -- (interp.north);
 \draw[arr] ([xshift=-0.85cm]ipcext.south) -- ++(0,-0.28) -| ([xshift=1.0cm]interp.north);
 \draw[arr] (bdf.east) -- (interp.west);
 \draw[arr] (ipcext.south) -- (cfcore.north);
+\draw[arr] ([xshift=1.1cm]ipcext.south) -- ++(0,-0.28) -| ([xshift=-1.0cm]ljcore.north);
 \draw[arr] (cfcore.east) -- (mcore.west);
 \draw[arr] (interp.south) -- (lb.north);
 \draw[arr] (kw.east) -- (lb.west);
 \draw[arr] (cfcore.south) -- (cfbuss.north);
 \draw[arr] (mcore.south) -- (minterp.north);
 \draw[arr] ([xshift=1.1cm]interp.south) -- ++(0,-0.28) -| ([xshift=-1.1cm]minterp.north);
-\draw[arr] (lb.south) -- ++(0,-0.42) -| ([xshift=-1.5cm]final.north);
-\draw[arr] (cfbuss.south) -- ++(0,-0.42) -| ([xshift=1.5cm]final.north);
+\draw[arr] (ljcore.south) -- (bmdp.north);
+\draw[arr] (bmdp.south) -- (bmfep.north);
+\draw[arr] ([xshift=1.2cm]cfcore.south) -- ++(0,-0.26) -| ([xshift=-1.2cm]bmfep.north);
+\draw[arr] (lb.south) -- ++(0,-0.40) -| ([xshift=-1.5cm]final.north);
+\draw[arr] (cfbuss.south) -- ++(0,-0.40) -| ([xshift=1.5cm]final.north);
 \draw[arr] (buss.east) -- (final.west);
 \draw[arr] (minterp.south) -- (mlb.north);
 \draw[arr] (final.east) -- (mlb.west);
 \draw[arr] (final.south) -- ++(0,-0.40) -| ([xshift=-2.4cm]atlas.north);
 \draw[arr] (mlb.south) -- ++(0,-0.40) -| ([xshift=2.4cm]atlas.north);
 \draw[arr] (bpr.east) -- (atlas.west);
+\draw[arr] (bmfep.south) -- (bmatlas.north);
+\draw[arr] (atlas.east) -- (bmatlas.west);
+\draw[arr] (iba.east) -- ++(0.32,0) |- (bmatlas.east);
+\end{pgfonlayer}
 \end{tikzpicture}%
 }
-\caption{Dependency architecture of the 11 modules in this development (blue: intuitionistic/classical core; orange: normal modal Frege stack; green: separations and unified frontier atlas) and imported upstream infrastructure (gray) within \tid{https://github.com/joshlf/pnp}.}
+\caption{Dependency architecture of the 15 modules in this development (blue: intuitionistic/classical core; orange: normal modal Frege stack; purple: Buss--Mints $\LJ$/FDP/FEP stack; green: separations and unified atlases) and imported upstream infrastructure (gray) within \tid{https://github.com/joshlf/pnp}.}
 \label{fig:arch}
 \end{figure}
 
-Our formalization makes five technical contributions:
+Our formalization makes six technical contributions:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
 \item \emph{Constructive intuitionistic proof systems and explicit simulations (\cref{sec:calculi}).} We formalize $\NMImp$, $\NMImpTree$, $\IPCImp$, $\NMIPC$, $\IPCFrege$, line-counted $\IPCEF$, and $\CFrege$, verify Kripke and Boolean soundness, and construct verified compilers proving $\IPCImp \equiv_p \NMImp \equiv_p \NMImpTree$ and $\IPCEF \le_p^{\mathrm{lines}} \IPCFrege \le_p \NMIPC \le_p \CFrege$ with explicit polynomial bounds.
 \item \emph{Aczel $P$-slash rule-closure interpolation (\cref{sec:interp}).} We formalize Je\v{r}\'abek's \tid{clPi} closure fixpoint and compile it into negation-free monotone circuits (\id{clPiCircuit}) of at most $4(t+1)^3 + 4$ gates. Combined with Kripke-free $P$-slash soundness (\id{nmImp_slash_sound}, \id{nmIPC_slash_sound}), this delivers constructive feasible disjunction (\id{nmIPC_feasible_disjunction}) and monotone interpolation theorems across all five intuitionistic calculi.
 \item \emph{Exponential implicational Clique--Coloring lower bounds (\cref{sec:lbs}).} We encode the purely implicational Clique--Coloring tautologies $\Phi_{n,k}$ (\id{cliqueColorImp}), prove constructive Kripke validity via an explicit $\NMImpTree$ derivation, and establish $2^t$ lower bounds for $n \ge 256\,t^8$ and $k = t^2 + 1$, refuting polynomial-size proof claims unconditionally.
 \item \emph{Classical polynomial simulation and strict separation (\cref{sec:upper}).} We verify a linear deduction theorem and structural compilation from Gentzen $\PK$ derivations (\id{FregeDerivation}) to Hilbert \id{ClassicalFrege}, translate Buss's $\PHP_{k-1}$ refutations along a composite bipartite formula matrix \id{phpMatIPC}, and prove \id{ipcFrege_strictly_p_dominated_by_classicalFrege} and \id{excluded_middle_exponential_speedup_atlas}.
 \item \emph{Normal modal Frege ($\mathsf{K}/\mathsf{K4}/\mathsf{S4}/\mathsf{GL}$) lower bounds and unified non-classical frontier (\cref{sec:modal}).} We formalize Hilbert modal Frege systems with arbitrary 1-line classical tautologies, finite and general Kripke soundness, 18-line pure $\mathsf{K}+\mathsf{GL}$ derivability of axiom~$4$, box-erasure soundness vs.\ \id{gl_dropBox_unsound}, cubic monotone feasible interpolation ($\le 32(t+1)^3+4$ gates) and quadratic modal disjunction ($\le 6t^2+4t+2$ lines), $2^{\Omega(n^{1/8})}$ lower bounds across $\KFrege$, $\KFourFrege$, and $\GLFrege$ on \id{modalCliqueColor}, classical box-erasure speedup, and the unified frontier atlas \id{hrubes_nonclassical_frege_frontier_grand_atlas} contrasting all eight non-classical systems with the Bonet--Pitassi--Raz Diffie--Hellman interpolation barrier~\cite{bonet2000interpolation}.
+\item \emph{Buss--Mints feasible disjunction, Herbrand first-order existence, and sequent $\LJ$ (\cref{sec:buss-mints}).} We formalize Gentzen's tree and DAG sequent calculi (\id{LJ}, \id{LJDAG}) with choice-free Kripke and Heyting-algebra soundness, $\LJ + \mathrm{cut} \equiv_p \IPCFrege$, Kleene--Aczel slash soundness under Harrop hypotheses, the Buss--Mints subformula-saturation disjunct selector with linear line bounds ($\le \pi.\id{lines} + |\Gamma| + 3(|\Gamma|_{\mathrm{sym}} + \pi.\id{symbolSize})$) and combinatorial round/inspection cost bounds, feasible Harrop and Harrop-antecedent Visser rules, Herbrand-fragment ($\forall\mathrm{E}$/$\exists\mathrm{I}$, \id{UnivHarrop}) first-order witness extraction over equational Harrop theories, lower-bound transfer to disjunctions, and choice-free failure of disjunction in \id{ClassicalFrege} (\id{feasible_disjunction_constructive_proof_grand_atlas}).
 \end{enumerate}
 
-All claims, constants, and dependencies reported in this paper were verified by direct execution against Lean~4.34.0 compiled \tid{.olean} artifacts at commit \tid{63f350b}; \cref{sec:audit} records the exact axiom profile, the single private \id{noncomputable} definition inside the semantic separation lemma, \id{maxHeartbeats} accounting, and scope boundaries relative to $\SFourFrege$ interpolation, substitution Frege, and related formalizations.
+All claims, constants, and dependencies reported in this paper were verified by direct execution against Lean~4.34.0 compiled \tid{.olean} artifacts at commit \tid{25deb02}; \cref{sec:audit} records the exact axiom profile, the single private \id{noncomputable} definition inside the semantic separation lemma, \id{maxHeartbeats} accounting, and explicit scope boundaries covering the Herbrand first-order fragment, Harrop-antecedent Visser rules, combinatorial cost bounds (without machine-level $\ClassP$ or $\PLS$ reductions), absence of $\LJ$ cut elimination, $\SFourFrege$ interpolation, substitution Frege, and related formalizations.
 
 \section{Syntax, Kripke Semantics, and Constructive Calculi}
 \label{sec:calculi}
@@ -448,13 +465,97 @@ theorem hrubes_nonclassical_frege_frontier_grand_atlas :
       (DiffieHellmanBitHardness → ¬ AdmitsPolyFeasibleInterpolation dagFregeCNFSystem))
 \end{lstlisting}
 
+\section{Buss--Mints Feasible Disjunction, First-Order Existence, and Sequent \texorpdfstring{$\LJ$}{LJ}}
+\label{sec:buss-mints}
+
+While \cref{thm:feasible-disj} already extracts a disjunct from an empty-context $\NMIPC$ derivation in $O(t^2)$ lines, Buss and Mints~\cite{buss1999complexity} showed that feasible disjunction extends to arbitrary Harrop hypotheses $\Gamma$, delivers linear line counts in Hilbert $\IPCFrege$ and Gentzen's sequent calculus $\LJ$ without cut elimination, implies admissible Harrop and Visser rules, and generalizes to first-order existential witness extraction. Four completely computable modules totaling 4,177 lines and 1,736 declarations (95.22\% choice-free, zero \id{noncomputable}, zero \id{maxHeartbeats} overrides) mechanize this stack atop \id{IntuitionisticFregeAndExtCore}, \id{ClassicalFregeCore}, and \id{NonClassicalFregeFrontierAtlas}, organized into four stages below (\cref{fig:arch,tab:modules}): sequent $\LJ$ and slash foundations, propositional saturation FDP, Herbrand first-order FEP, and the constructive proof atlas.
+
+\subsection{Gentzen's \texorpdfstring{$\LJ$}{LJ}, Membership-Justified Hilbert Lines, and Kleene--Aczel Slash}
+
+\tid{IntuitionisticSequentLJAndHarropCore} abstracts Hilbert derivations into a decidable signature \id{HilbertSig} ($\alpha$ with implication constructor \id{imp} and axiom recognizer \id{isAx}, instantiated for $\IPCFrege$ as \id{ipcSig}), where a line list $L$ is valid (\id{HilbertSig.Valid}) if every line is a hypothesis, an axiom instance, or follows by modus ponens from earlier lines. Validity is prefix-monotone (\id{valid_append}, \id{valid_take}) and line-equivalently translates into \id{IPCFrege} (\id{linesToIPCFrege}, \id{ipcFrege_run_valid}).
+
+Alongside Hilbert lines, we formalize Gentzen's~\cite{gentzen1935untersuchungen} intuitionistic sequent calculus in both tree form (\id{LJ}\;$\Gamma\;C$, with optional cut) and DAG form (\id{LJDAG}\;$\Gamma\;C$, validated sequent traces with explicit rule pointers and weakening), Harrop formulas~\cite{harrop1960concerning} (\id{IsHarrop}: atoms, $\bot$, conjunctions of Harrop formulas, and implications with Harrop consequents), and the parameterized Kleene--Aczel slash~\cite{kleene1962disjunction,aczel1968saturated} (\id{Slash}\;$P$):
+
+\begin{theorem}[Sequent $\LJ$ Soundness, $\LJ + \mathrm{cut} \equiv_p \IPCFrege$, and Kleene--Aczel Slash]
+\label{thm:lj-core}
+In \tid{IntuitionisticSequentLJAndHarropCore}:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Choice-free Kripke and Heyting soundness:} Tree-like \id{LJ} and DAG-like \id{LJDAG} are sound over all Kripke models (\id{LJ.sound}, \id{LJDAG.sound}, axioms \texttt{[propext, Quot.sound]}), and tree-like \id{LJ} is sound over every \id{HeytingAlgebra} (\id{LJ.heyting_sound}, axiom \texttt{[propext]}).
+\item \emph{Polynomial equivalence $\LJ + \mathrm{cut} \equiv_p \IPCFrege$ (\id{lj_cut_p_equiv_ipcFrege}):} Every $\pi : \id{IPCFrege}\;\Gamma\;C$ compiles into \id{ipcFregeToLJDAG}\;$\pi : \id{LJDAG}\;\Gamma\;C$ of size at most $10\,\pi.\id{lines}$. Conversely, every $d : \id{LJDAG}\;\Gamma\;C$ (with or without cut) compiles into \id{ljDAGToIPCFrege}\;$d : \id{IPCFrege}\;\Gamma\;C$ of at most $d.\id{size}\cdot 50(d.\id{symbolSize} + 1)^2 + 2|\Gamma|$ lines.
+\item \emph{Choice-free Kleene--Aczel slash soundness (\id{slash_sound_lines}, \id{kleene_slash_sound_ipcFrege}):} Whenever a predicate $P$ satisfies \id{SlashClosed}\;$P\;F$ (closure under modus ponens and one- and two-premise axiom applications within a subformula-closed region $F$), every valid line list derives only $P$-slashed formulas from $P$-slashed hypotheses. Instantiating $P$ with $\IPCFrege$ provability proves that Harrop contexts preserve \id{KleeneSlash} without \id{Classical.choice} (\texttt{[propext, Quot.sound]}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Subformula Saturation, Linear-Line FDP, and Feasible Harrop/Visser Rules}
+
+In \tid{BussMintsLocalSearchDPAlgorithm}, given $\pi : \id{IPCFrege}\;\Gamma\;(A \lor B)$ over Harrop hypotheses $\Gamma$, let $F = \id{bmRegion}\;\Gamma\;(\id{ipcFregeRun}\;[]\;\pi.\id{steps})$ be the subformula region of size $S := \id{listSize}\;\Gamma + \pi.\id{symbolSize}$. Starting from the lines of $\pi$ followed by $\Gamma$, \id{saturate} repeatedly appends any formula $Y \in F$ not yet derived that follows by modus ponens ($1$ line), a one-premise axiom $X \to Y$ ($2$ lines), or a two-premise axiom $X \to X' \to Y$ ($3$ lines). Because each round covers at least one new element of $F$, saturation terminates within $S$ rounds in a valid derivation \id{bussMintsSaturation}\;$\pi$ of at most $\id{bmBound}\;\pi := \pi.\id{lines} + |\Gamma| + 3S$ lines, each of symbol size at most $3S + 2$. At the fixed point, membership satisfies \id{SlashClosed}, so the decidable slash bit \id{bussMintsSelect}\;$\pi$ selects a valid disjunct directly:
+
+\begin{theorem}[Buss--Mints Linear-Line FDP, Cost Model, and Harrop/Visser Rules]
+\label{thm:bm-fdp}
+In \tid{BussMintsLocalSearchDPAlgorithm}, let $\Gamma$ consist of Harrop formulas ($\forall \gamma \in \Gamma,\;\id{IsHarrop}\;\gamma = \mathtt{true}$):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Harrop-context feasible disjunction (\id{bussMints_harrop_fdp}, \id{bussMints_fdp}):} For every $\pi : \id{IPCFrege}\;\Gamma\;(A \lor B)$, \id{bussMintsProof} constructs a derivation of $A$ or $B$ matching \id{bussMintsSelect}\;$\pi$ with line count at most $\id{bmBound}\;\pi = \pi.\id{lines} + |\Gamma| + 3(\id{listSize}\;\Gamma + \pi.\id{symbolSize})$ and total symbol size at most $\id{bmBound}\;\pi \cdot (3(\id{listSize}\;\Gamma + \pi.\id{symbolSize}) + 2)$. For empty $\Gamma$, this improves the line bound to $\pi.\id{lines} + 3\,\pi.\id{symbolSize} \le 4\,\pi.\id{symbolSize}$ (\id{bussMints_fdp_symbolSize}).
+\item \emph{Combinatorial round and inspection cost model (\id{bussMints_rounds_le}, \id{bussMints_cost_bound}):} Saturation uses at most $S := \id{listSize}\;\Gamma + \pi.\id{symbolSize}$ rounds, with total rounds times per-round candidate-inspection cost bounded by $S \cdot (S(S+1)^2(\id{bmBound}\;\pi + 1))$.
+\item \emph{Feasible Harrop and Harrop-antecedent Visser rules (\id{bussMints_harrop_rule}, \id{bussMints_visser_harrop_rule}):} For Harrop $H$, any $\pi : \id{IPCFrege}\;[]\;(H \to B \lor C)$ compiles into $\id{IPCFrege}\;[]\;((H \to B) \lor (H \to C))$ in at most $17(\pi.\id{lines} + 3 + 9\,\pi.\id{symbolSize}) + 2$ lines, and any $\pi : \id{IPCFrege}\;[]\;((H \to B \lor C) \lor E)$ compiles into $\id{IPCFrege}\;[]\;(((H \to B) \lor (H \to C)) \lor E)$ in polynomial line count~\cite{visser1999rules}.
+\item \emph{Transfer to DAG-like $\LJ$ (\id{bussMints_lj_fdp}):} Every $d : \id{LJDAG}\;\Gamma\;(A \lor B)$ compiles via \id{bussMintsLJ} to an $\id{LJDAG}$ proof of $A$ or $B$ of size at most $10 \cdot \id{bmBound}(\id{ljDAGToIPCFrege}\;d)$.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Herbrand First-Order Feasible Existence and Classical Disjunction Failure}
+
+\tid{BussMintsExistentialPropertyAndPLS} instantiates the generic saturation engine on a first-order Hilbert signature \id{foSig}\;\id{terms} over de~Bruijn terms \id{FTerm} (bound variables, free variables, constants, binary function applications) and binary-relation formulas \id{FForm}. A derivation $\pi : \id{FOProof}\;\Gamma\;\varphi$ declares a finite term universe \id{terms} and uses the nine propositional schemas, universal instantiation $\forall x\,A \to A(t)$ ($\forall\mathrm{E}$), existential introduction $A(t) \to \exists x\,A$ ($\exists\mathrm{I}$) for $t \in \pi.\id{terms}$, and modus ponens, without universal generalization or existential elimination. Extending Harropness to \id{IsHarropF} and requiring every universally quantified subformula in $\pi.\id{lines}$ to have a Harrop body (\id{UnivHarrop}) yields constructive witness extraction:
+
+\begin{theorem}[Herbrand First-Order FEP/FDP and Classical Failure]
+\label{thm:bm-fep}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{First-order witness extraction (\id{bussMints_fep_witness}, \id{bussMints_fep_rounds_le}):} From Harrop hypotheses $\Gamma$ and any $\pi : \id{FOProof}\;\Gamma\;(\exists x\,A)$ whose lines satisfy \id{UnivHarrop}, \id{bussMintsFEP} computes a witness term $t$ and a derivation of $A(t)$ reusing $\pi.\id{terms}$ in at most $\pi.\id{lines.length} + |\Gamma| + 3\,\id{listSize}(\Gamma \mathbin{+\!+} \pi.\id{lines}) + 2$ lines (using at most $\id{listSize}(\Gamma \mathbin{+\!+} \pi.\id{lines})$ saturation rounds), with $t \in \pi.\id{terms}$ whenever $\pi.\id{terms}$ is nonempty (otherwise $\bot \in \id{foSaturate}\;\Gamma\;\pi.\id{terms}\;\pi.\id{lines}$).
+\item \emph{First-order FDP and equational Harrop theories (\id{bussMints_fo_fdp}, \id{eqAxioms_harrop}):} Under the same hypotheses, every $\pi : \id{FOProof}\;\Gamma\;(A \lor B)$ yields a linear-line derivation of $A$ or $B$ reusing $\pi.\id{terms}$. Every equality and function/relation congruence axiom in \id{eqAxioms}\;\id{fs}\;\id{rs} satisfies both \id{IsHarropF} and \id{UnivHarrop} (proved choice-freely, \texttt{[propext, Quot.sound]}).
+\item \emph{Classical failure of disjunction (\id{classicalFrege_fails_dp}, \id{no_classical_disjunction_selector}):} \id{ClassicalFrege} proves $p_0 \lor \neg p_0$ in $1$ line while proving neither $p_0$ nor $\neg p_0$, so no disjunct selector of any complexity can exist for \id{ClassicalFrege} (proved choice-freely, \texttt{[propext, Quot.sound]}), whereas \id{IPCFrege} refutes provability of $p_0 \lor \neg p_0$ (\id{ipcFrege_not_lem}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Lower-Bound Transfer and Constructive Proof Atlas}
+
+\tid{FeasibleDisjunctionAndConstructiveProofAtlas} applies \cref{thm:bm-fdp} to transfer proof-length lower bounds across disjunctions: if every $\IPCFrege$ proof of $A$ and every proof of $B$ from Harrop $\Gamma$ requires at least $N$ lines, then every proof $\pi$ of $A \lor B$ satisfies $N \le \id{bmBound}\;\pi$ (\id{disjunction_lower_bound_transfer}; $N \le 4\,\pi.\id{symbolSize}$ for $\Gamma = []$). Theorem~\id{feasible_disjunction_with_exponential_lower_bounds} records the coexistence of this linear-line selector with Hrube\v{s}'s exponential $\IPCFrege$ lower bounds (\cref{thm:exp-lbs}), \id{classical_disjunction_horizon} contrasts classical failure of disjunction with the Bonet--Pitassi--Raz Diffie--Hellman barrier~\cite{bonet2000interpolation}, and \id{feasible_disjunction_constructive_proof_grand_atlas} (\cref{lst:bm-atlas}) joins all four Buss--Mints pillars with \id{hrubes_nonclassical_frege_frontier_grand_atlas} and our upstream intuitionistic bounded-arithmetic witnessing atlas (\id{intuitionistic_bounded_arithmetic_grand_atlas}).
+
+\begin{lstlisting}[float=t,caption={Buss--Mints propositional atlas and grand synthesis (lines 58--80 and 176--186 of \id{FeasibleDisjunctionAndConstructiveProofAtlas.lean}).},label={lst:bm-atlas}]
+theorem propositional_feasible_disjunction_atlas :
+    (∀ (Γ : List IPCForm) (C : IPCForm),
+      (∀ π : IPCFrege Γ C, (ipcFregeToLJDAG π).size ≤ 10 * π.lines) ∧
+      (∀ d : LJDAG Γ C,
+        (ljDAGToIPCFrege d).lines ≤ d.size * (50 * (d.symbolSize + 1) ^ 2) + 2 * Γ.length)) ∧
+    (∀ {Γ : List IPCForm} {A : IPCForm}, (∀ γ ∈ Γ, IsHarrop γ = true) →
+      IPCFrege Γ A → KleeneSlash Γ A) ∧
+    (∀ {Γ : List IPCForm} {A B : IPCForm} (hΓ : ∀ γ ∈ Γ, IsHarrop γ = true)
+      (π : IPCFrege Γ (.disj A B)),
+      (bussMintsSelect π = true ↔ (bussMintsProof hΓ π).isLeft = true) ∧
+      sumLines (bussMintsProof hΓ π) ≤ bmBound π ∧
+      sumSymbolSize (bussMintsProof hΓ π) ≤
+        bmBound π * (3 * (IPCForm.listSize Γ + π.symbolSize) + 2)) ∧
+    (∀ {H B C : IPCForm} (hH : IsHarrop H = true) (π : IPCFrege [] (H.imp (B.disj C))),
+      (bussMintsHarropRule hH π).lines ≤ 17 * (π.lines + 3 + 9 * π.symbolSize) + 2) ∧
+    (∀ {Γ : List IPCForm} {A B : IPCForm} (hΓ : ∀ γ ∈ Γ, IsHarrop γ = true)
+      (d : LJDAG Γ (.disj A B)),
+      (match bussMintsLJ hΓ d with | .inl d' => d'.size | .inr d' => d'.size) ≤
+        10 * bmBound (ljDAGToIPCFrege d))
+
+theorem feasible_disjunction_constructive_proof_grand_atlas :
+    type_of% propositional_feasible_disjunction_atlas ∧
+    type_of% first_order_feasible_existence_atlas ∧
+    type_of% feasible_disjunction_with_exponential_lower_bounds ∧
+    type_of% classical_disjunction_horizon ∧
+    type_of% PNP.Modal.hrubes_nonclassical_frege_frontier_grand_atlas ∧
+    type_of% PNP.IntuitionisticBoundedArithAtlas.intuitionistic_bounded_arithmetic_grand_atlas
+\end{lstlisting}
+
 \section{Verification Audit, Artifact Scope, and Related Work}
 \label{sec:audit}
 
 \begin{table}[t]
 \centering
 \scriptsize
-\setlength{\tabcolsep}{3pt}
+\setlength{\tabcolsep}{2.8pt}
 \begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X r r r r r r r c@{}}
 \toprule
 Module (\tid{PNP/*.lean}) & LoC & Decls & Exp. & \texttt{\#[]} & Choice-Free & Comp. & NC & HB \\
@@ -476,18 +577,26 @@ Module (\tid{PNP/*.lean}) & LoC & Decls & Exp. & \texttt{\#[]} & Choice-Free & C
 \midrule
 \textbf{Subtotal (Normal Modal Frege, 4)} & \textbf{5,787} & \textbf{1,394} & \textbf{898} & \textbf{719} & \textbf{1,209} & \textbf{1,394} & \textbf{0} & \textbf{2/4} \\
 \midrule
-\textbf{Total (11 Modules)} & \textbf{23,773} & \textbf{6,167} & \textbf{3,420} & \textbf{2,257} & \textbf{4,817} & \textbf{6,166} & \textbf{1$^*$} & \textbf{5/11} \\
+\tid{IntuitionisticSequentLJAndHarropCore} & 2,040 & 860 & 750 & 453 & 838 & 860 & 0 & def. \\
+\tid{BussMintsLocalSearchDPAlgorithm} & 1,021 & 218 & 188 & 75 & 185 & 218 & 0 & def. \\
+\tid{BussMintsExistentialPropertyAndPLS} & 928 & 647 & 591 & 430 & 628 & 647 & 0 & def. \\
+\tid{FeasibleDisjunctionAndConstructiveProofAtlas} & 188 & 11 & 11 & 1 & 2 & 11 & 0 & def. \\
+\midrule
+\textbf{Subtotal (Buss--Mints FDP/FEP \& $\LJ$, 4)} & \textbf{4,177} & \textbf{1,736} & \textbf{1,540} & \textbf{959} & \textbf{1,653} & \textbf{1,736} & \textbf{0} & \textbf{0/4} \\
+\midrule
+\textbf{Total (15 Modules)} & \textbf{27,950} & \textbf{7,903} & \textbf{4,960} & \textbf{3,216} & \textbf{6,470} & \textbf{7,902} & \textbf{1$^*$} & \textbf{5/15} \\
 \bottomrule
 \end{tabularx}
-\caption{Audited Lean~4.34.0 module inventory at commit \tid{63f350b} (0 \texttt{sorry}, 0 custom axioms across all 6,167 compiled \tid{.olean} declarations). ``Exp.'' counts non-private declarations (2,924/3,420 [85.50\%] choice-free, 0 \id{noncomputable}), ``\texttt{\#[]}'' counts zero-axiom declarations, ``Choice-Free'' counts all declarations avoiding \tid{Classical.choice} (78.11\% overall; 86.73\% across the 4 modal modules), and ``HB'' records \tid{maxHeartbeats} overrides (``def.'' = default 200,000). $^*$One private helper \tid{cliqueVal} at \tid{IntuitionisticFregeLowerBounds.lean:1019} is \tid{noncomputable}.}
+\caption{Audited Lean~4.34.0 module inventory at commit \tid{25deb02} (0 \texttt{sorry}, 0 custom axioms across all 7,903 compiled \tid{.olean} declarations, 82.95\,MiB total footprint). ``Exp.'' counts non-private declarations (4,381/4,960 [88.33\%] choice-free, 0 \id{noncomputable}), ``\texttt{\#[]}'' counts zero-axiom declarations (40.69\%), ``Choice-Free'' counts all declarations avoiding \tid{Classical.choice} (81.87\% overall; 86.73\% modal; 95.22\% Buss--Mints), and ``HB'' records \tid{maxHeartbeats} overrides (``def.'' = default 200,000). $^*$One private helper \tid{cliqueVal} at \tid{IntuitionisticFregeLowerBounds.lean:1019} is \tid{noncomputable}.}
 \label{tab:modules}
 \end{table}
 
 \begin{table}[t]
 \centering
-\scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{6.05cm} c >{\raggedright\arraybackslash}p{2.75cm}@{}}
+\fontsize{6.6}{7.6}\selectfont
+\setlength{\tabcolsep}{2.8pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{6.35cm} c >{\raggedright\arraybackslash}p{2.65cm}@{}}
 \toprule
 Declaration & Module & Comp. & Verified Lean Axioms \\
 \midrule
@@ -508,25 +617,36 @@ Declaration & Module & Comp. & Verified Lean Axioms \\
 \tid{kFrege_sound}, \tid{s4Frege_sound}, \tid{glFrege_sound}, \tid{glPure_derives_four}, \tid{dropBox_sound} & \tid{ModalFregeCalculiCore} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
 \tid{glFrege_monotone_interpolation}, \tid{glFrege_feasible_disjunction} & \tid{ModalMonotoneFeasibleInterpolation} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
 \tid{glFrege_exponential_line_lower_bound}, \tid{dropBox_modalCliqueColor_classicalFrege_poly_proof} & \tid{HrubesModalFregeLowerBounds} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
-\tid{hrubes_nonclassical_frege_frontier_grand_atlas} & \tid{NonClassicalFregeFrontierAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{hrubes_nonclassical_frege_frontier_grand_atlas} & \tid{NonClassicalFregeFrontierAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\midrule
+\tid{LJ.heyting_sound} & \tid{IntuitionisticSequentLJAndHarropCore} & Yes & \texttt{[propext]} \\[1pt]
+\tid{LJ.sound}, \tid{LJDAG.sound}, \tid{kleene_slash_sound_ipcFrege} & \tid{IntuitionisticSequentLJAndHarropCore} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{lj_cut_p_equiv_ipcFrege} & \tid{IntuitionisticSequentLJAndHarropCore} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{bussMints_harrop_fdp}, \tid{bussMints_harrop_rule}, \tid{bussMints_visser_harrop_rule}, \tid{bussMints_lj_fdp} & \tid{BussMintsLocalSearchDPAlgorithm} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{eqAxioms_harrop}, \tid{classicalFrege_fails_dp}, \tid{no_classical_disjunction_selector} & \tid{BussMintsExistentialPropertyAndPLS} & Yes & \texttt{[propext, Quot.sound]} \\[1pt]
+\tid{bussMints_fep_witness}, \tid{bussMints_fo_fdp} & \tid{BussMintsExistentialPropertyAndPLS} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\[1pt]
+\tid{feasible_disjunction_constructive_proof_grand_atlas} & \tid{FeasibleDisjunctionAndConstructiveProofAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
 \bottomrule
 \end{tabularx}
-\caption{Representative kernel axiom and computability audit across key definitions and theorems.}
+\caption{Representative kernel axiom and computability audit across key definitions and theorems across all three stacks at commit \tid{25deb02}.}
 \label{tab:axioms}
 \end{table}
 
-We audited all 11 modules directly under Lean~4.34.0 (\id{Lean.collectAxioms}, \id{Lean.isNoncomputable}, and environment inspection across all 6,167 compiled declarations at commit \tid{63f350b}), summarized in \cref{tab:modules,tab:axioms}. Core syntactic and translation theorems (\id{isPropTaut_iff} with zero axioms \texttt{\#[]}; \id{nmImpTree_sound}, \id{ipcFrege_to_classicalFrege}, \id{kFrege_to_k4Frege}, \id{k4Frege_to_glFrege}, and \id{gl_dropBox_unsound} with \texttt{[propext]}) avoid \id{Classical.choice}, all 3,420 non-private exported declarations are computable (2,924 [85.50\%] choice-free), and all four modal modules achieve 100.0\% computability with 86.73\% overall choice-freedom. Five explicit scope boundaries govern the formalization:
+We audited all 15 modules directly under Lean~4.34.0 (traversing \id{env.header.moduleData} with transitive axiom closure, \id{Lean.isNoncomputable}, and official \id{Lean.collectAxioms} across all 7,903 compiled declarations at commit \tid{25deb02}), summarized in \cref{tab:modules,tab:axioms}. Core syntactic, soundness, and translation theorems (\id{isPropTaut_iff} with zero axioms \texttt{\#[]}; \id{nmImpTree_sound}, \id{ipcFrege_to_classicalFrege}, \id{kFrege_to_k4Frege}, \id{k4Frege_to_glFrege}, \id{gl_dropBox_unsound}, and \id{LJ.heyting_sound} with \texttt{[propext]}; \id{LJ.sound}, \id{LJDAG.sound}, \id{kleene_slash_sound_ipcFrege}, \id{eqAxioms_harrop}, \id{classicalFrege_fails_dp}, and \id{no_classical_disjunction_selector} with \texttt{[propext, Quot.sound]}) avoid \id{Classical.choice}. All 4,960 non-private exported declarations are computable (4,381 [88.33\%] choice-free), all four modal modules achieve 100.0\% computability with 86.73\% choice-freedom, and all four Buss--Mints modules achieve 100.0\% computability with 95.22\% choice-freedom at Lean's default 200,000 heartbeat budget (with \tid{IntuitionisticSequentLJAndHarropCore} the sole module among the 15 directly importing Mathlib, via \tid{Mathlib.Order.Heyting.Basic}). Eight explicit scope boundaries govern the formalization:
 
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
 \item \emph{Extension Elimination by Line Count vs.\ Symbol Size and Substitution Frege.} Our lower bound for \id{IPCEF} (\id{no_polysize_ipcEF_line_proofs_for_ipcImp_tautologies}) measures total proof lines via constructive backward extension elimination ($\le 5\,\pi.\id{lines}$). Because unfolding extension definitions can increase formula sizes exponentially, this result establishes exponential line-count lower bounds for $\IPCEF$ (matching Hrube\v{s}~\cite{hrubes2007lower} and Je\v{r}\'abek~\cite{jerabek2009substitution} on line counts) and leaves substitution intuitionistic Frege ($\IPCSF$), modal extended/substitution Frege, and symbol-size lower bounds for unrestricted $\IPCEF$ outside our formal statements.
-\item \emph{Private Noncomputable Semantic Helper.} Inside \tid{IntuitionisticFregeLowerBounds}, the private helper \id{cliqueVal} (line~1019) is marked \id{noncomputable} because it extracts the bijection \id{S.equivFinOfCardEq} mapping a finite $k$-subset $S \subseteq \mathrm{Fin}\;n$ to $\mathrm{Fin}\;k$. It is used solely in the semantic proof that a $k$-clique falsifies $\beta_{n,k}$; every exported proof compiler, interpolant circuit constructor, and classical upper-bound compiler across all 11 modules is computable.
+\item \emph{Private Noncomputable Semantic Helper.} Inside \tid{IntuitionisticFregeLowerBounds}, the private helper \id{cliqueVal} (line~1019) is marked \id{noncomputable} because it extracts the bijection \id{S.equivFinOfCardEq} mapping a finite $k$-subset $S \subseteq \mathrm{Fin}\;n$ to $\mathrm{Fin}\;k$. It is used solely in the semantic proof that a $k$-clique falsifies $\beta_{n,k}$; every exported proof compiler, interpolant circuit constructor, disjunct/witness extractor, and classical upper-bound compiler across all 15 modules is computable.
 \item \emph{Modal Interpolation Coverage ($\mathsf{K}/\mathsf{K4}/\mathsf{GL}$ vs.\ $\mathsf{S4}$) and Rule-Closure Scope.} The modules \tid{DisjunctionFreeMonotoneInterpolation} and \tid{ModalMonotoneFeasibleInterpolation} mechanize rule-closure monotone interpolation across intuitionistic DAG natural deduction~\cite{buss1999complexity,jerabek2025simplified} and normal modal Frege systems $\KFrege$, $\KFourFrege$, and $\GLFrege$~\cite{hrubes2007modal}. While \tid{ModalFregeCalculiCore} formalizes $\SFourFrege$ syntax, Kripke soundness, $\KFourFrege \le \SFourFrege$, and \id{dropBox_sound}, monotone interpolation and exponential lower bounds for $\SFourFrege$ (whose reflexive axiom~$T$ breaks the simple box-only rule closure), Hrube\v{s}'s original Kripke countermodel construction~\cite{hrubes2007lower,hrubes2009lengths}, and Je\v{r}\'abek's general characterization of admissible rules~\cite{jerabek2017proof} remain outside this package.
-\item \emph{Audited Simulation Constants, Choice Profile, and Heartbeats.} Direct kernel inspection verifies linear bounds $\le 11t$ for \id{ipcFrege_to_nmIPCDAG_lines_le} and $\le 5t$ for \id{ipcEF_to_ipcFrege_lines_le}, alongside cubic $32(t+1)^3+4$ modal interpolation and $6t^2+4t+2$ modal disjunction bounds. Across all 6,167 compiled declarations, 4,817 ($78.11\%$) avoid \id{Classical.choice} (86.73\% across the 4 modal modules), while 5 of the 11 modules set \id{maxHeartbeats} to 1,600,000 (the other 6 compile at Lean's default 200,000 budget).
+\item \emph{Herbrand First-Order Fragment ($\forall\mathrm{E}$/$\exists\mathrm{I}$) and \id{UnivHarrop} Condition.} The first-order calculus \id{FOProof} in \tid{BussMintsExistentialPropertyAndPLS} formalizes Herbrand-style reasoning using $\forall\mathrm{E}$ ($\forall x\,A \to A(t)$) and $\exists\mathrm{I}$ ($A(t) \to \exists x\,A$) over a declared finite term universe \id{terms}, omitting universal generalization and existential elimination; witness extraction (\id{bussMints_fep_witness}) and first-order FDP (\id{bussMints_fo_fdp}) require Harrop hypotheses and universally Harrop derivation lines (\id{UnivHarrop}).
+\item \emph{Harrop-Antecedent Visser Rules, $\LJ$ Symbol Size, and No Cut Elimination.} Theorem~\id{bussMints_visser_harrop_rule} establishes the feasible Visser rule only for Harrop antecedents $H$ (not arbitrary implicational antecedents~\cite{visser1999rules}). In \tid{IntuitionisticSequentLJAndHarropCore}, \id{lj_cut_p_equiv_ipcFrege} bounds output line count for \id{ljDAGToIPCFrege} without bounding output symbol size, and Gentzen cut elimination for $\LJ$ is not formalized.
+\item \emph{Combinatorial Cost Model (No Machine-Level $\ClassP$ or $\PLS$ Reduction).} The complexity theorems \id{bussMints_rounds_le}, \id{bussMints_cost_bound}, and \id{bussMints_fep_rounds_le} prove polynomial bounds on saturation rounds, candidate-premise inspections, and output line/symbol counts. They are combinatorial cost-model theorems and do not formalize a Turing-machine polynomial-time theorem or a $\PLS$ reduction, despite the filename \tid{BussMintsExistentialPropertyAndPLS.lean}. Within our own codebase, \id{bussMints_fdp} complements \id{nmIPC_feasible_disjunction} (\cref{sec:interp}) by upgrading empty-context $O(t^2)$ $\NMIPC$ disjunction to Harrop-context linear-line $\IPCFrege$ and $\LJ$ disjunction.
+\item \emph{Audited Simulation Constants, Choice Profile, and Heartbeats.} Direct kernel inspection verifies linear bounds $\le 11t$ for \id{ipcFrege_to_nmIPCDAG_lines_le}, $\le 5t$ for \id{ipcEF_to_ipcFrege_lines_le}, and $\le 10t$ for \id{ipcFregeToLJDAG_size}, alongside cubic $32(t+1)^3+4$ modal interpolation and $6t^2+4t+2$ modal disjunction bounds. Across all 7,903 compiled declarations, 6,470 ($81.87\%$) avoid \id{Classical.choice} (86.73\% modal; 95.22\% Buss--Mints), while 5 of the 15 modules set \id{maxHeartbeats} to 1,600,000 (all four Buss--Mints modules and 10 of 15 overall compile at Lean's default 200,000 budget).
 \item \emph{Polynomial Headroom and Open Classical Lower Bounds.} The classical upper bounds \id{cliqueColorImp_classicalFrege_poly_proof} ($2^{260}(n+k+2)^{80}$) and \id{dropBox_modalCliqueColor_classicalFrege_poly_proof} ($2^{265}(n+k+2)^{85}$ lines, $2^{535}(n+k+2)^{172}$ symbols) suffice for strict polynomial separation without optimizing constant factors. Nothing in this development establishes unconditional superpolynomial lower bounds for $\CFrege$, extended classical Frege, or unrestricted $\IPCSF$.
 \end{enumerate}
 
 \paragraph{Related Mechanized Work.}
-Within our broader repository, companion developments formalize constructive bounded Heyting arithmetic (\id{TextbookHA}, $\mathsf{IS}^1_2$), bounded-arithmetic unprovability, and the upstream Bonet--Pitassi--Raz barrier (\tid{BonetPitassiRazFregeBarrier}). Across the external Lean~4 ecosystem, \tid{FormalizedFormalLogic/Foundation}~\cite{saitou2026mechanizing} formalizes intuitionistic, minimal, classical, and modal Hilbert entailment (including $\mathsf{K}$, $\mathsf{K4}$, $\mathsf{S4}$, and $\mathsf{GL}$) alongside Heyting algebraic semantics and provability logic without propositional proof-length complexity bounds. Both \tid{leanprover/cslib}~\cite{barrett2026cslib} (via its frontier extensions) and \tid{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp} formalize Cook--Reckhow proof systems, resolution width/space bounds, and monotone clique or Cutting Planes separations, while Thiemann~\cite{thiemann2022clique} verifies Razborov--Alon--Boppana's monotone clique bound in Isabelle/HOL and Forster, Kirst, and Wehr~\cite{forster2021completeness} analyze constructive completeness in Coq. Our 11-module development complements these libraries by mechanizing constructive $P$-slash and modal box-rule monotone interpolation, $2^{\Omega(n^{1/8})}$ lower bounds across eight intuitionistic and normal modal Frege systems, Buss's polynomial $\PHP$ classical upper bounds on both $\Phi_{n,k}$ and $(\id{modalCliqueColor}\;n\;k).\id{dropBox}$, and the unified Bonet--Pitassi--Raz interpolation frontier.
+Within our broader repository, companion developments formalize constructive bounded Heyting arithmetic (\id{TextbookHA}, $\mathsf{IS}^1_2$), bounded-arithmetic unprovability, and the upstream Bonet--Pitassi--Raz barrier (\tid{BonetPitassiRazFregeBarrier}). Across the external Lean~4 ecosystem, \tid{FormalizedFormalLogic/Foundation}~\cite{saitou2026mechanizing} formalizes intuitionistic, minimal, and classical entailment (including \tid{Logic/Disjunctive.lean}, \tid{FirstOrder/LJ/*}, and \tid{FirstOrder/Kripke/Intuitionistic.lean}), Heyting algebraic semantics, and provability logic, while \tid{FormalizedFormalLogic/ModalLogic}~\cite{ffl2026modallogic} (\tid{ModalLogicArchive/Modal/}) formalizes normal modal logics ($\mathsf{K}$, $\mathsf{K4}$, $\mathsf{S4}$, and $\mathsf{GL}$) with Kripke completeness and Solovay's theorem, both without propositional proof-length complexity bounds or polynomial-size disjunct/witness extraction. Both \tid{leanprover/cslib}~\cite{barrett2026cslib} (via its frontier extensions, including natural deduction) and \tid{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp} formalize Cook--Reckhow proof systems, resolution width/space bounds, and monotone clique or Cutting Planes separations, while Thiemann~\cite{thiemann2022clique} verifies Razborov--Alon--Boppana's monotone clique bound in Isabelle/HOL and Forster, Kirst, and Wehr~\cite{forster2021completeness} analyze constructive completeness in Coq. Our 15-module development complements these libraries by mechanizing constructive $P$-slash and modal box-rule monotone interpolation, $2^{\Omega(n^{1/8})}$ lower bounds across eight intuitionistic and normal modal Frege systems, Buss's polynomial $\PHP$ classical upper bounds on both $\Phi_{n,k}$ and $(\id{modalCliqueColor}\;n\;k).\id{dropBox}$, Buss--Mints linear-line Harrop feasible disjunction, $\LJ$-DAG compilation, Herbrand-fragment first-order witness extraction, and the unified Bonet--Pitassi--Raz interpolation frontier.
 
 \FloatBarrier
 \bibliographystyle{plainnat}
