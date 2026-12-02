@@ -385,6 +385,7 @@ import PNP.BoundedLinearLogicSubjectReduction
 import PNP.BoundedLinearLogicTokens
 import PNP.BoundedReplacementSchemaCore
 import PNP.BoundedTranslation
+import PNP.BoundedTruthTableSparseOW91Atlas
 import PNP.BoundedWidthCSPResolutionAndSA
 import PNP.BoundedWitnessSearch
 import PNP.BranchAndCutProofComplexityAtlas
@@ -1064,6 +1065,9 @@ import PNP.ODonnellSoSBitComplexity
 import PNP.ObjectLogic
 import PNP.ObliviousSymmetricKannan
 import PNP.ObliviousTMCircuitPF79Atlas
+import PNP.OgiwaraWatanabeLeftSetCore
+import PNP.OgiwaraWatanabePeqNPTheorem
+import PNP.OgiwaraWatanabeTreePruningCore
 import PNP.OneInThreeSATAllFieldLowerBounds
 import PNP.OneQueryCandidate
 import PNP.OneQueryNames

@@ -384,6 +384,7 @@ PNP.BoundedLinearLogicSubjectReduction
 PNP.BoundedLinearLogicTokens
 PNP.BoundedReplacementSchemaCore
 PNP.BoundedTranslation
+PNP.BoundedTruthTableSparseOW91Atlas
 PNP.BoundedWidthCSPResolutionAndSA
 PNP.BoundedWitnessSearch
 PNP.BranchAndCutProofComplexityAtlas
@@ -1063,6 +1064,9 @@ PNP.ODonnellSoSBitComplexity
 PNP.ObjectLogic
 PNP.ObliviousSymmetricKannan
 PNP.ObliviousTMCircuitPF79Atlas
+PNP.OgiwaraWatanabeLeftSetCore
+PNP.OgiwaraWatanabePeqNPTheorem
+PNP.OgiwaraWatanabeTreePruningCore
 PNP.OneInThreeSATAllFieldLowerBounds
 PNP.OneQueryCandidate
 PNP.OneQueryNames
