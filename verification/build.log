@@ -1,7 +1,7 @@
-ℹ [4595/4884] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4623/4650] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4728/4884] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4741/5009] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,14 +1838,29 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4963/4997] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4963/5009] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4991/4997] Built PNP.NarrowSpaciousPebblingCore (17s)
-✔ [4992/4997] Built PNP.NordstromClauseSpaceProjectionEngine (6.5s)
-✔ [4993/4997] Built PNP.NordstromSpaceVsWidthSeparation (7.8s)
-✔ [4994/4997] Built PNP.NarrowVsSpaciousResolutionAtlas (3.8s)
-✔ [4995/4997] Built PNP (4.6s)
-ℹ [4996/4997] Built PNP.AxiomAudit (294s)
-info: PNP/AxiomAudit.lean:1496:0: AXIOM_AUDIT_OK declarations=591938 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4997 jobs).
+✔ [4992/5013] Built PNP.ABERes2BottleneckCore (4.1s)
+✔ [4993/5013] Built PNP.ProjectedShiftedPartialDerivsCore (6.0s)
+✔ [4994/5013] Built PNP.ABERes2RandomAndExpanderLB (5.4s)
+✔ [4995/5013] Built PNP.ABERes2WeakPHPLowerBound (5.7s)
+✔ [4996/5013] Built PNP.KumarSarafSupportRestrictionCore (3.7s)
+✔ [4997/5013] Built PNP.Res2BottleneckLowerBoundsAtlas (5.8s)
+✔ [4998/5013] Built PNP.KumarSarafHomogDepth4IMMLowerBound (7.5s)
+✔ [4999/5013] Built PNP.BoundedDepthSequentLKCore (19s)
+✔ [5000/5013] Built PNP.UnrestrictedHomogDepth4Atlas (5.1s)
+✔ [5001/5013] Built PNP.BGIPBinomialIdealAndModPTseitinCore (29s)
+✔ [5002/5013] Built PNP.KrajicekSipserAndDepthHierarchyCore (10s)
+✔ [5003/5013] Built PNP.ExtendedFregeSimulatesHajos (30s)
+✔ [5004/5013] Built PNP.KrajicekDepthDVsDPlusOneSeparation (5.9s)
+✔ [5005/5013] Built PNP.ConstantDepthProofHierarchyAtlas (4.4s)
+✔ [5006/5013] Built PNP.BGIPBinomialExpansionDegreeLB (10s)
+✔ [5007/5013] Built PNP.HajosSimulatesExtendedFrege (22s)
+✔ [5008/5013] Built PNP.BGIPDistinctPrimesLinearGapAndSizeLB (15s)
+✔ [5009/5013] Built PNP.PolynomialCalculusDistinctPrimesAtlas (4.7s)
+✔ [5010/5013] Built PNP.GraphColoringAndHajosEFAtlas (13s)
+✔ [5011/5013] Built PNP (5.8s)
+ℹ [5012/5013] Built PNP.AxiomAudit (286s)
+info: PNP/AxiomAudit.lean:1512:0: AXIOM_AUDIT_OK declarations=594694 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (5013 jobs).

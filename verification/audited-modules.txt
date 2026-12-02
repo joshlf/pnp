@@ -1,3 +1,6 @@
+PNP.ABERes2BottleneckCore
+PNP.ABERes2RandomAndExpanderLB
+PNP.ABERes2WeakPHPLowerBound
 PNP.ABRWAlgebraicGeneratorLowerBound
 PNP.ABRWAllFieldGeneratorLowerBound
 PNP.ABRWDAGResGeneratorLowerBound
@@ -139,6 +142,9 @@ PNP.BDGMPAC0FregeNonInterpAndNonAutom
 PNP.BDGMPDiffieHellmanAC0FregeProofs
 PNP.BDGMPRedundantArithmeticAC0Core
 PNP.BFVPNC1Completeness
+PNP.BGIPBinomialExpansionDegreeLB
+PNP.BGIPBinomialIdealAndModPTseitinCore
+PNP.BGIPDistinctPrimesLinearGapAndSizeLB
 PNP.BHPLiftingTreeResToThKRank
 PNP.BHPThKStrictHierarchyAndGaps
 PNP.BIKPPAllPrimeAlgebraicIncomparability
@@ -322,6 +328,7 @@ PNP.BoundedBranchWidthFPTResolution
 PNP.BoundedDecidability
 PNP.BoundedDepthAutomatabilityBarrierAtlas
 PNP.BoundedDepthFregeAndInterpolation
+PNP.BoundedDepthSequentLKCore
 PNP.BoundedErasure
 PNP.BoundedLinearLogicComplete
 PNP.BoundedLinearLogicConfluence
@@ -432,6 +439,7 @@ PNP.ConsFreeLogSpaceSimulation
 PNP.ConsFreePointerMachine
 PNP.ConsFreeProgramsCore
 PNP.ConsistencySwitch
+PNP.ConstantDepthProofHierarchyAtlas
 PNP.ConstantFormulaSpaceFregeAndAC0
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
@@ -743,6 +751,7 @@ PNP.KrajicekCommInterpolationAtlas
 PNP.KrajicekCommInterpolationCore
 PNP.KrajicekDOMInterpolationAndIndependence
 PNP.KrajicekDOMToCPTranslation
+PNP.KrajicekDepthDVsDPlusOneSeparation
 PNP.KrajicekDiagonalizationHierarchy
 PNP.KrajicekImplicitRamseyHardness
 PNP.KrajicekPullbackAndIterability
@@ -755,9 +764,12 @@ PNP.KrajicekResKWPHPExpanderCore
 PNP.KrajicekResKWPHPLowerBoundCore
 PNP.KrajicekResKWPHPSwitchCore
 PNP.KrajicekS22IndependenceBridge
+PNP.KrajicekSipserAndDepthHierarchyCore
 PNP.KrajicekWPHPBoundedArithAndSeparations
 PNP.KreiselNCI
 PNP.KrishnamurthySymResUpperBounds
+PNP.KumarSarafHomogDepth4IMMLowerBound
+PNP.KumarSarafSupportRestrictionCore
 PNP.LJPropositional
 PNP.LN17KColoringReductionFromXORCSP
 PNP.LSAndLSPlusDAGProofCore
@@ -1005,6 +1017,7 @@ PNP.PigeonholeVariantsAndTFNPAtlas
 PNP.PitassiSanthanamAutomAndQBFBridge
 PNP.PitassiSanthanamEffectiveSeparations
 PNP.PolyTimeTransducerBridge
+PNP.PolynomialCalculusDistinctPrimesAtlas
 PNP.PolynomialCalculusLiftingAtlas
 PNP.PolynomialCalculusPHPCore
 PNP.PolynomialCalculusSizeDegreeAtlas
@@ -1017,6 +1030,7 @@ PNP.PrimeVsCompositeACC0BarrierAtlas
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
 PNP.ProbabilisticBoundedArithmeticAPX1
+PNP.ProjectedShiftedPartialDerivsCore
 PNP.PromotionSelectorCandidate
 PNP.ProofAutomatabilityAlgorithmsAtlas
 PNP.ProofAutomatabilityCore
@@ -1160,6 +1174,7 @@ PNP.RelativizedT12VsT22Separation
 PNP.RelativizedWPHPDNFAtlas
 PNP.RelativizedWPHPRestingCore
 PNP.ReplacementInWeakArithmeticAtlas
+PNP.Res2BottleneckLowerBoundsAtlas
 PNP.Res2ProvesResolutionReflection
 PNP.ResCPExponentialLowerBounds
 PNP.ResCPFeasibleInterpolationCore
@@ -1369,6 +1384,7 @@ PNP.UniformSATRefuter
 PNP.UniformTC0ArithmeticLowerBounds
 PNP.UniversalMachineNKt
 PNP.UniversalRelationKRWLowerBound
+PNP.UnrestrictedHomogDepth4Atlas
 PNP.UrquhartAsymmetricSymResLowerBounds
 PNP.UrquhartDepthAdversaryEngine
 PNP.UrquhartTseitinAndPHPDepthLB

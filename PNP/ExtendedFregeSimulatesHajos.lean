@@ -198,23 +198,16 @@ theorem mem_tseitin_of_rawGet {n : Nat} {cnf : CNF n} {raw : List RawGate}
   have hgetD : defs[idx]? = some (rawGateToERDef hN (a, b)) := by
     dsimp only [defs]; rw [List.getElem?_map, hget]; rfl
   have hlen : 0 + defs.length ≤ raw.length := by dsimp only [defs]; rw [List.length_map, Nat.zero_add]
+  have hi : idx < defs.length := (List.getElem?_eq_some_iff.mp hgetD).1
   have hsub := tseitin_sub_erAllExtClauses (n := n) (K := raw.length) 0 idx defs
     (rawGateToERDef hN (a, b)) hlen hgetD
-  have hz_eq : (⟨n + (0 + idx), by
-      have hi : idx < defs.length := (List.getElem?_eq_some_iff.mp hgetD).1
-      omega⟩ : Fin (n + raw.length)) = z := Fin.ext (by dsimp only [z]; omega)
+  have hz_eq : (⟨n + (0 + idx), by omega⟩ : Fin (n + raw.length)) = z := Fin.ext (by dsimp only [z]; omega)
   refine ⟨List.mem_append_right _ ?_, List.mem_append_right _ ?_, List.mem_append_right _ ?_⟩
-  · have h := hsub [⟨⟨n + (0 + idx), by
-        have hi : idx < defs.length := (List.getElem?_eq_some_iff.mp hgetD).1; omega⟩, false⟩, la]
-      (by simp [tseitinAndClauses, rawGateToERDef, la])
+  · have h := hsub [⟨⟨n + (0 + idx), by omega⟩, false⟩, la] (by simp [tseitinAndClauses, rawGateToERDef, la])
     rwa [hz_eq] at h
-  · have h := hsub [⟨⟨n + (0 + idx), by
-        have hi : idx < defs.length := (List.getElem?_eq_some_iff.mp hgetD).1; omega⟩, false⟩, lb]
-      (by simp [tseitinAndClauses, rawGateToERDef, lb])
+  · have h := hsub [⟨⟨n + (0 + idx), by omega⟩, false⟩, lb] (by simp [tseitinAndClauses, rawGateToERDef, lb])
     rwa [hz_eq] at h
-  · have h := hsub [⟨⟨n + (0 + idx), by
-        have hi : idx < defs.length := (List.getElem?_eq_some_iff.mp hgetD).1; omega⟩, true⟩,
-        la.neg, lb.neg]
+  · have h := hsub [⟨⟨n + (0 + idx), by omega⟩, true⟩, la.neg, lb.neg]
       (by simp [tseitinAndClauses, rawGateToERDef, la, lb])
     rwa [hz_eq] at h
 
@@ -260,6 +253,14 @@ private theorem allocOr_valid {n : Nat} (gb : GateBuf n) (a b : RawWire)
       (gb.allocOr a b ha hb).2.1 :=
   ⟨by dsimp only [GateBuf.allocOr]; rw [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]; rfl, rfl⟩
 
+private theorem lt_of_eq_succ {a b : Nat} (h : b = a + 1) : a < b := h ▸ Nat.lt_succ_self _
+
+private theorem lt_n_of_lt {a n x l : Nat} (ha : a < n + x) (hxl : x < l) : a < n + l :=
+  Nat.lt_trans ha (Nat.add_lt_add_left hxl n)
+
+private theorem lt_wire_of_lt {w n x l : Nat} (hw : w = n + x) (hxl : x < l) : w < n + l :=
+  hw ▸ Nat.add_lt_add_left hxl n
+
 /-- Output of `GateBuf.allocMux` bundled with its validity and length invariants. -/
 structure AllocMuxOut {n : Nat} (gb : GateBuf n) (sel a b : RawWire) where
   buf : GateBuf n
@@ -278,43 +279,111 @@ def GateBuf.allocMux {n : Nat} (gb : GateBuf n) (sel a b : RawWire)
     (hb : b.1 < n + gb.raw.length) :
     AllocMuxOut gb sel a b :=
   let r1 := gb.allocAnd sel a hs ha
-  have hl1 : r1.1.raw.length = gb.raw.length + 1 := allocAnd_raw_length gb sel a hs ha
-  have hw1 : r1.2.1.1 = n + gb.raw.length := allocAnd_wire_fst gb sel a hs ha
-  have hs2 : (negRawWire sel).1 < n + r1.1.raw.length := by rw [negRawWire_fst]; omega
-  have hb2 : b.1 < n + r1.1.raw.length := by omega
+  have hl1 := allocAnd_raw_length gb sel a hs ha
+  have lt1 := lt_of_eq_succ hl1
+  have hs2 : (negRawWire sel).1 < n + r1.1.raw.length := by rw [negRawWire_fst]; exact lt_n_of_lt hs lt1
+  have hb2 := lt_n_of_lt hb lt1
   let r2 := r1.1.allocAnd (negRawWire sel) b hs2 hb2
-  have hl2 : r2.1.raw.length = gb.raw.length + 2 := by
-    have h := allocAnd_raw_length r1.1 (negRawWire sel) b hs2 hb2; dsimp only [r2]; omega
-  have hw2 : r2.2.1.1 = n + r1.1.raw.length := allocAnd_wire_fst r1.1 (negRawWire sel) b hs2 hb2
-  have h13 : r1.2.1.1 < n + r2.1.raw.length := by omega
-  have h23 : r2.2.1.1 < n + r2.1.raw.length := by omega
+  have hl2_1 := allocAnd_raw_length r1.1 (negRawWire sel) b hs2 hb2
+  have lt2 := lt_of_eq_succ hl2_1
+  have h13 := lt_wire_of_lt (allocAnd_wire_fst gb sel a hs ha) (Nat.lt_trans lt1 lt2)
+  have h23 := lt_wire_of_lt (allocAnd_wire_fst r1.1 (negRawWire sel) b hs2 hb2) lt2
   let r3 := r2.1.allocOr r1.2.1 r2.2.1 h13 h23
-  have hl3 : r3.1.raw.length = gb.raw.length + 3 := by
-    have h := allocOr_raw_length r2.1 r1.2.1 r2.2.1 h13 h23; dsimp only [r3]; omega
-  have hw3 : r3.2.1.1 = n + r2.1.raw.length := allocOr_wire_fst r2.1 r1.2.1 r2.2.1 h13 h23
-  have he1 : ExtendsRaw gb.raw r1.1.raw := allocAnd_ext gb sel a hs ha
-  have he2 : ExtendsRaw r1.1.raw r2.1.raw := allocAnd_ext r1.1 (negRawWire sel) b hs2 hb2
-  have he3 : ExtendsRaw r2.1.raw r3.1.raw := allocOr_ext r2.1 r1.2.1 r2.2.1 h13 h23
-  have hv1 := allocAnd_valid gb sel a hs ha
-  have hv2 := allocAnd_valid r1.1 (negRawWire sel) b hs2 hb2
-  have hv3 := allocOr_valid r2.1 r1.2.1 r2.2.1 h13 h23
+  have hl3_2 := allocOr_raw_length r2.1 r1.2.1 r2.2.1 h13 h23
+  have he3 := allocOr_ext r2.1 r1.2.1 r2.2.1 h13 h23
+  have he23 := extendsRaw_trans (allocAnd_ext r1.1 (negRawWire sel) b hs2 hb2) he3
   { buf := r3.1
-    mux :=
-      { sel := sel, wA := a, wB := b
-        g1Idx := r1.2.2, g2Idx := r2.2.2, g3Idx := r3.2.2, out := r3.2.1 }
-    ext := extendsRaw_trans he1 (extendsRaw_trans he2 he3)
-    len := hl3
+    mux := { sel := sel, wA := a, wB := b, g1Idx := r1.2.2, g2Idx := r2.2.2, g3Idx := r3.2.2, out := r3.2.1 }
+    ext := extendsRaw_trans (allocAnd_ext gb sel a hs ha) he23
+    len := by rw [hl3_2, hl2_1, hl1, Nat.add_assoc]
     valid :=
-      ⟨⟨extendsRaw_getElem? (extendsRaw_trans he2 he3) hv1.1, rfl⟩,
-       ⟨extendsRaw_getElem? he3 hv2.1, rfl⟩,
-       ⟨hv3.1, hv3.2⟩⟩
+      ⟨⟨extendsRaw_getElem? he23 (allocAnd_valid gb sel a hs ha).1, rfl⟩,
+       ⟨extendsRaw_getElem? he3 (allocAnd_valid r1.1 (negRawWire sel) b hs2 hb2).1, rfl⟩,
+       allocOr_valid r2.1 r1.2.1 r2.2.1 h13 h23⟩
     hsel := rfl, hwA := rfl, hwB := rfl
-    outLt := by dsimp only; omega }
+    outLt := lt_wire_of_lt (allocOr_wire_fst r2.1 r1.2.1 r2.2.1 h13 h23) (lt_of_eq_succ hl3_2) }
 
 /-- Helper rewriting the clause inside `DAGResBuilder.HasClause` without touching builder types. -/
 private theorem hasClause_eq {N : Nat} {extCNF : CNF N} {b : DAGResBuilder extCNF}
     {i : Nat} {C₁ C₂ : Clause N} (h : b.HasClause i C₁) (heq : C₁ = C₂) :
     b.HasClause i C₂ := heq ▸ h
+
+private theorem mem0 {α : Type _} {a : α} {xs : List α} : a ∈ a :: xs := List.mem_cons_self
+private theorem mem1 {α : Type _} {a b : α} {xs : List α} : b ∈ a :: b :: xs :=
+  List.mem_cons_of_mem _ List.mem_cons_self
+private theorem mem2 {α : Type _} {a b c : α} {xs : List α} : c ∈ a :: b :: c :: xs :=
+  List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)
+private theorem mem3 {α : Type _} {a b c d : α} {xs : List α} : d ∈ a :: b :: c :: d :: xs :=
+  List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+private theorem mem4 {α : Type _} {a b c d e : α} {xs : List α} :
+    e ∈ a :: b :: c :: d :: e :: xs :=
+  List.mem_cons_of_mem _ mem3
+
+private theorem inP {α : Type _} {p : α} {C : List α} : p = p ∨ p ∈ C := Or.inl rfl
+private theorem in0 {α : Type _} {p a : α} {C : List α} : a = p ∨ a ∈ a :: C := Or.inr mem0
+private theorem in1 {α : Type _} {p a b : α} {C : List α} : b = p ∨ b ∈ a :: b :: C := Or.inr mem1
+private theorem in2 {α : Type _} {p a b c : α} {C : List α} : c = p ∨ c ∈ a :: b :: c :: C :=
+  Or.inr mem2
+private theorem in3 {α : Type _} {p a b c d : α} {C : List α} :
+    d = p ∨ d ∈ a :: b :: c :: d :: C := Or.inr mem3
+private theorem in4 {α : Type _} {p a b c d e : α} {C : List α} :
+    e = p ∨ e ∈ a :: b :: c :: d :: e :: C :=
+  Or.inr mem4
+
+private theorem sub1 {α : Type _} {p a : α} {C : List α} (ha : a = p ∨ a ∈ C) :
+    ∀ x, x ∈ [a] → x = p ∨ x ∈ C := fun _ hx => match hx with | .head _ => ha
+
+private theorem sub2 {α : Type _} {p a b : α} {C : List α}
+    (ha : a = p ∨ a ∈ C) (hb : b = p ∨ b ∈ C) :
+    ∀ x, x ∈ [a, b] → x = p ∨ x ∈ C := fun _ hx =>
+  match hx with | .head _ => ha | .tail _ (.head _) => hb
+
+private theorem sub3 {α : Type _} {p a b c : α} {C : List α}
+    (ha : a = p ∨ a ∈ C) (hb : b = p ∨ b ∈ C) (hc : c = p ∨ c ∈ C) :
+    ∀ x, x ∈ [a, b, c] → x = p ∨ x ∈ C := fun _ hx =>
+  match hx with | .head _ => ha | .tail _ (.head _) => hb | .tail _ (.tail _ (.head _)) => hc
+
+private theorem sub4 {α : Type _} {p a b c d : α} {C : List α}
+    (ha : a = p ∨ a ∈ C) (hb : b = p ∨ b ∈ C) (hc : c = p ∨ c ∈ C) (hd : d = p ∨ d ∈ C) :
+    ∀ x, x ∈ [a, b, c, d] → x = p ∨ x ∈ C := fun _ hx =>
+  match hx with
+  | .head _ => ha
+  | .tail _ (.head _) => hb
+  | .tail _ (.tail _ (.head _)) => hc
+  | .tail _ (.tail _ (.tail _ (.head _))) => hd
+
+private theorem sub5 {α : Type _} {p a b c d e : α} {C : List α}
+    (ha : a = p ∨ a ∈ C) (hb : b = p ∨ b ∈ C) (hc : c = p ∨ c ∈ C)
+    (hd : d = p ∨ d ∈ C) (he : e = p ∨ e ∈ C) :
+    ∀ x, x ∈ [a, b, c, d, e] → x = p ∨ x ∈ C := fun _ hx =>
+  match hx with
+  | .head _ => ha
+  | .tail _ (.head _) => hb
+  | .tail _ (.tail _ (.head _)) => hc
+  | .tail _ (.tail _ (.tail _ (.head _))) => hd
+  | .tail _ (.tail _ (.tail _ (.tail _ (.head _)))) => he
+
+private theorem subTail {α : Type _} {p b : α} {xs : List α} :
+    ∀ x, x ∈ p :: xs → x = p ∨ x ∈ b :: xs := fun _ hx =>
+  match hx with
+  | .head _ => Or.inl rfl
+  | .tail _ ht => Or.inr (List.mem_cons_of_mem b ht)
+
+private theorem mem_swap3_23 {α : Type _} {a b c : α} :
+    ∀ x, x ∈ [a, b, c] → x ∈ [a, c, b] := fun _ hx =>
+  match hx with | .head _ => mem0 | .tail _ (.head _) => mem2 | .tail _ (.tail _ (.head _)) => mem1
+
+private def stepSeq {N : Nat} {extCNF : CNF N} {b : DAGResBuilder extCNF}
+    {k₁ k₂ : Nat} {C₁ C₂ : Clause N}
+    (s₁ : DAGResStepOut b k₁ C₁) (s₂ : DAGResStepOut s₁.out k₂ C₂) :
+    DAGResStepOut b (k₁ + k₂) C₂ where
+  out := s₂.out
+  lt := Nat.lt_trans s₁.lt s₂.lt
+  up := Nat.le_trans s₂.up (Nat.le_trans (Nat.add_le_add_right s₁.up k₂) (Nat.add_assoc _ _ _).le)
+  idx := s₂.idx
+  hasC := s₂.hasC
+  mono := fun i X h => s₂.mono i X (s₁.mono i X h)
+  lastEq := s₂.lastEq
 
 /-- Derive unit clause `[rawWireToLit hN (wTrue n)]` (`= [(wFalse n).neg]`) in `3` steps from
 gate `0 := ((0, true), (0, false))`. -/
@@ -483,51 +552,44 @@ def emitMuxClauses {n : Nat} {cnf : CNF n} {raw : List RawGate}
   have h2_nsel : b3.HasClause i21 [lG2.neg, lSel.neg] := hasClause_eq (hm3 _ _ h21) (by rw [hns])
   have h2_b : b3.HasClause i22 [lG2.neg, lB] := hm3 _ _ h22
   have h2_3 : b3.HasClause i23 [lG2, lSel, lB.neg] := hasClause_eq (hm3 _ _ h23) (by rw [hns2])
-  obtain ⟨bs1, _, hs1, is1, hcs1, hms1, _⟩ := dagPushResLit b3 lG2 i33 i21
+  let s1 := dagPushResLit b3 lG2 i33 i21
     [lOut.neg, lG1, lG2] [lG2.neg, lSel.neg] [lSel.neg, lOut.neg, lG1]
-    h33 h2_nsel (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bs2, _, hs2, is2, hcs2, hms2, _⟩ := dagPushResLit bs1 lG1 is1 i12
+    h33 h2_nsel mem2 mem0 (sub3 in1 in2 inP) (sub2 inP in0)
+  let s2 := dagPushResLit s1.out lG1 s1.idx i12
     [lSel.neg, lOut.neg, lG1] [lG1.neg, lA] [lSel.neg, lOut.neg, lA]
-    hcs1 (hms1 _ _ h1_a) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bs3, _, hs3, is3, hcs3, hms3, _⟩ := dagPushResLit bs2 lG1 i13 i31
+    s1.hasC (s1.mono _ _ h1_a) mem2 mem0 (sub3 in0 in1 inP) (sub2 inP in2)
+  let s3 := dagPushResLit s2.out lG1 i13 i31
     [lG1, lSel.neg, lA.neg] [lOut, lG1.neg] [lSel.neg, lA.neg, lOut]
-    (hms2 _ _ (hms1 _ _ h1_3)) (hms2 _ _ (hms1 _ _ h31)) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bs4, _, hs4, is4, hcs4, hms4, _⟩ := dagPushResLit bs3 lG1 i33 i11
+    (s2.mono _ _ (s1.mono _ _ h1_3)) (s2.mono _ _ (s1.mono _ _ h31))
+    mem0 mem1 (sub3 inP in0 in1) (sub2 in2 inP)
+  let s4 := dagPushResLit s3.out lG1 i33 i11
     [lOut.neg, lG1, lG2] [lG1.neg, lSel] [lSel, lOut.neg, lG2]
-    (hms3 _ _ (hms2 _ _ (hms1 _ _ h33)))
-    (hms3 _ _ (hms2 _ _ (hms1 _ _ h1_sel))) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bs5, _, hs5, is5, hcs5, hms5, _⟩ := dagPushResLit bs4 lG2 is4 i22
+    (s3.mono _ _ (s2.mono _ _ (s1.mono _ _ h33)))
+    (s3.mono _ _ (s2.mono _ _ (s1.mono _ _ h1_sel)))
+    mem1 mem0 (sub3 in1 inP in2) (sub2 inP in0)
+  let s5 := dagPushResLit s4.out lG2 s4.idx i22
     [lSel, lOut.neg, lG2] [lG2.neg, lB] [lSel, lOut.neg, lB]
-    hcs4 (hms4 _ _ (hms3 _ _ (hms2 _ _ (hms1 _ _ h2_b)))) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bs6, _, hs6, is6, hcs6, hms6, _⟩ := dagPushResLit bs5 lG2 i23 i32
+    s4.hasC (s4.mono _ _ (s3.mono _ _ (s2.mono _ _ (s1.mono _ _ h2_b))))
+    mem2 mem0 (sub3 in0 in1 inP) (sub2 inP in2)
+  let s6 := dagPushResLit s5.out lG2 i23 i32
     [lG2, lSel, lB.neg] [lOut, lG2.neg] [lSel, lB.neg, lOut]
-    (hms5 _ _ (hms4 _ _ (hms3 _ _ (hms2 _ _ (hms1 _ _ h2_3)))))
-    (hms5 _ _ (hms4 _ _ (hms3 _ _ (hms2 _ _ (hms1 _ _ h32))))) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
+    (s5.mono _ _ (s4.mono _ _ (s3.mono _ _ (s2.mono _ _ (s1.mono _ _ h2_3)))))
+    (s5.mono _ _ (s4.mono _ _ (s3.mono _ _ (s2.mono _ _ (s1.mono _ _ h32)))))
+    mem0 mem1 (sub3 inP in0 in1) (sub2 in2 inP)
   exact
-    { out := bs6
-      up := by omega
-      iPosFwd := is2
-      iPosBwd := is3
-      iNegFwd := is5
-      iNegBwd := is6
-      hPosFwd := hms6 _ _ (hms5 _ _ (hms4 _ _ (hms3 _ _ hcs2)))
-      hPosBwd := hms6 _ _ (hms5 _ _ (hms4 _ _ hcs3))
-      hNegFwd := hms6 _ _ hcs5
-      hNegBwd := hcs6
+    { out := s6.out
+      up := by
+        have h := hr1; have h' := hr2; have h'' := hr3
+        have u1 := s1.up; have u2 := s2.up; have u3 := s3.up
+        have u4 := s4.up; have u5 := s5.up; have u6 := s6.up
+        omega
+      iPosFwd := s2.idx, iPosBwd := s3.idx, iNegFwd := s5.idx, iNegBwd := s6.idx
+      hPosFwd := s6.mono _ _ (s5.mono _ _ (s4.mono _ _ (s3.mono _ _ s2.hasC)))
+      hPosBwd := s6.mono _ _ (s5.mono _ _ (s4.mono _ _ s3.hasC))
+      hNegFwd := s6.mono _ _ s5.hasC
+      hNegBwd := s6.hasC
       mono := fun i X hi =>
-        hms6 _ _ (hms5 _ _ (hms4 _ _ (hms3 _ _ (hms2 _ _ (hms1 _ _
+        s6.mono _ _ (s5.mono _ _ (s4.mono _ _ (s3.mono _ _ (s2.mono _ _ (s1.mono _ _
           (hm3 _ _ (hm2 _ _ (hm1 _ _ hi)))))))) }
 
 /-- Guarded coloring certificate for a graph `G` inside a `DAGResBuilder`: holds derived indices
@@ -563,8 +625,7 @@ def emitAmoSym {N : Nat} {extCNF : CNF N} {b : DAGResBuilder extCNF}
     have hgt : c₂.val < c₁.val := by
       have hneV : c₁.val ≠ c₂.val := fun h => hne (Fin.ext h); omega
     let p := cert.amo v c₂ c₁ hgt
-    dagPushWeaken b p.1 _ _ p.2 (fun x hx => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
+    dagPushWeaken b p.1 _ _ p.2 mem_swap3_23
 
 /-- Symmetric edge-conflict lookup for any adjacent pair `(u, v)` (`u < v` or `v < u`). -/
 def emitEdgeSym {N : Nat} {extCNF : CNF N} {b : DAGResBuilder extCNF}
@@ -579,8 +640,70 @@ def emitEdgeSym {N : Nat} {extCNF : CNF N} {b : DAGResBuilder extCNF}
       have hne : u ≠ v := fun h => by subst h; rw [G.loopless] at hadj; cases hadj
       have hneV : u.val ≠ v.val := fun h => hne (Fin.ext h); omega
     let p := cert.edge v u hgt (by rw [G.symm]; exact hadj) c
-    dagPushWeaken b p.1 _ _ p.2 (fun x hx => by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
+    dagPushWeaken b p.1 _ _ p.2 mem_swap3_23
+
+private theorem k4_alo_mem {N : Nat} {g n3c : Lit N} {col : Fin 3 → Lit N}
+    {c c₁ c₂ : Fin 3} (hc : ∀ x : Fin 3, x = c ∨ x = c₁ ∨ x = c₂) (k : Fin 3) :
+    col k = col c ∨ col k ∈ [g, n3c, col c₁, col c₂] :=
+  match hc k with
+  | .inl h => Or.inl (congrArg col h)
+  | .inr (.inl h) => Or.inr (h ▸ mem2)
+  | .inr (.inr h) => Or.inr (h ▸ mem3)
+
+private def emitK4PairElim {N : Nat} {extCNF : CNF N} {b : DAGResBuilder extCNF}
+    {act : Lit N} {col : Fin k4Graph.numV → Fin 3 → Lit N}
+    (cert : GuardedColorCert b k4Graph act col) (c c₁ c₂ cA cB : Fin 3)
+    (iB0 iB1 : Nat)
+    (hB0 : b.HasClause iB0 [act.neg, (col ⟨3, by dsimp only [k4Graph]; omega⟩ c).neg,
+      col ⟨0, by dsimp only [k4Graph]; omega⟩ c₁, col ⟨0, by dsimp only [k4Graph]; omega⟩ c₂])
+    (hB1 : b.HasClause iB1 [act.neg, (col ⟨3, by dsimp only [k4Graph]; omega⟩ c).neg,
+      col ⟨1, by dsimp only [k4Graph]; omega⟩ c₁, col ⟨1, by dsimp only [k4Graph]; omega⟩ c₂])
+    (hm0 : col ⟨0, by dsimp only [k4Graph]; omega⟩ cA ∈
+      [act.neg, (col ⟨3, by dsimp only [k4Graph]; omega⟩ c).neg,
+        col ⟨0, by dsimp only [k4Graph]; omega⟩ c₁, col ⟨0, by dsimp only [k4Graph]; omega⟩ c₂])
+    (hm1 : col ⟨1, by dsimp only [k4Graph]; omega⟩ cA ∈
+      [act.neg, (col ⟨3, by dsimp only [k4Graph]; omega⟩ c).neg,
+        col ⟨1, by dsimp only [k4Graph]; omega⟩ c₁, col ⟨1, by dsimp only [k4Graph]; omega⟩ c₂])
+    (hs0 : ∀ x, x ∈ [act.neg, (col ⟨3, by dsimp only [k4Graph]; omega⟩ c).neg,
+        col ⟨0, by dsimp only [k4Graph]; omega⟩ c₁, col ⟨0, by dsimp only [k4Graph]; omega⟩ c₂] →
+      x = col ⟨0, by dsimp only [k4Graph]; omega⟩ cA ∨
+        x ∈ [act.neg, (col ⟨3, by dsimp only [k4Graph]; omega⟩ c).neg,
+          (col ⟨2, by dsimp only [k4Graph]; omega⟩ cA).neg,
+          col ⟨0, by dsimp only [k4Graph]; omega⟩ cB])
+    (hs1 : ∀ x, x ∈ [act.neg, (col ⟨3, by dsimp only [k4Graph]; omega⟩ c).neg,
+        col ⟨1, by dsimp only [k4Graph]; omega⟩ c₁, col ⟨1, by dsimp only [k4Graph]; omega⟩ c₂] →
+      x = col ⟨1, by dsimp only [k4Graph]; omega⟩ cA ∨
+        x ∈ [act.neg, (col ⟨3, by dsimp only [k4Graph]; omega⟩ c).neg,
+          (col ⟨2, by dsimp only [k4Graph]; omega⟩ cA).neg,
+          col ⟨1, by dsimp only [k4Graph]; omega⟩ cB]) :
+    DAGResStepOut b 4 [act.neg, (col ⟨3, by dsimp only [k4Graph]; omega⟩ c).neg,
+      (col ⟨2, by dsimp only [k4Graph]; omega⟩ cA).neg] :=
+  let v0 : Fin k4Graph.numV := ⟨0, by dsimp only [k4Graph]; omega⟩
+  let v1 : Fin k4Graph.numV := ⟨1, by dsimp only [k4Graph]; omega⟩
+  let v2 : Fin k4Graph.numV := ⟨2, by dsimp only [k4Graph]; omega⟩
+  let g := act.neg
+  let n3c := (col ⟨3, by dsimp only [k4Graph]; omega⟩ c).neg
+  let e02 := cert.edge v0 v2 (by decide) (by decide) cA
+  let e12 := cert.edge v1 v2 (by decide) (by decide) cA
+  let e01 := cert.edge v0 v1 (by decide) (by decide) cB
+  let r1 := dagPushResLit b (col v0 cA) iB0 e02.1
+    [g, n3c, col v0 c₁, col v0 c₂] [g, (col v0 cA).neg, (col v2 cA).neg]
+    [g, n3c, (col v2 cA).neg, col v0 cB]
+    hB0 e02.2 hm0 mem1 hs0 (sub3 in0 inP in2)
+  let r2 := dagPushResLit r1.out (col v1 cA) iB1 e12.1
+    [g, n3c, col v1 c₁, col v1 c₂] [g, (col v1 cA).neg, (col v2 cA).neg]
+    [g, n3c, (col v2 cA).neg, col v1 cB]
+    (r1.mono _ _ hB1) (r1.mono _ _ e12.2) hm1 mem1 hs1 (sub3 in0 inP in2)
+  let r3 := dagPushResLit r2.out (col v0 cB) r1.idx e01.1
+    [g, n3c, (col v2 cA).neg, col v0 cB] [g, (col v0 cB).neg, (col v1 cB).neg]
+    [g, n3c, (col v2 cA).neg, (col v1 cB).neg]
+    (r2.mono _ _ r1.hasC) (r2.mono _ _ (r1.mono _ _ e01.2))
+    mem3 mem1 (sub4 in0 in1 in2 inP) (sub3 in0 inP in3)
+  let r4 := dagPushResLit r3.out (col v1 cB) r2.idx r3.idx
+    [g, n3c, (col v2 cA).neg, col v1 cB] [g, n3c, (col v2 cA).neg, (col v1 cB).neg]
+    [g, n3c, (col v2 cA).neg]
+    (r3.mono _ _ r2.hasC) r3.hasC mem3 mem3 (sub4 in0 in1 in2 inP) (sub4 in0 in1 in2 inP)
+  stepSeq r1 (stepSeq r2 (stepSeq r3 r4))
 
 /-- Eliminate one fixed color `c` of vertex `3` in a guarded `K₄` certificate in `≤ 14` steps,
 deriving `[act.neg, (col 3 c).neg]`. -/
@@ -597,122 +720,42 @@ def emitK4ElimColor {N : Nat} {extCNF : CNF N} {b : DAGResBuilder extCNF}
   let n3c := (col v3 c).neg
   have hsubAlo : ∀ (v : Fin k4Graph.numV) (x : Lit N),
       x ∈ [g, col v ⟨0, by omega⟩, col v ⟨1, by omega⟩, col v ⟨2, by omega⟩] →
-      x = col v c ∨ x ∈ [g, n3c, col v c₁, col v c₂] := fun v x hx => by
-    clear * - hx hc
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
-    rcases hx with rfl | rfl | rfl | rfl
-    · exact Or.inr (Or.inl rfl)
-    · rcases hc ⟨0, by omega⟩ with h | h | h <;> rw [h] <;> tauto
-    · rcases hc ⟨1, by omega⟩ with h | h | h <;> rw [h] <;> tauto
-    · rcases hc ⟨2, by omega⟩ with h | h | h <;> rw [h] <;> tauto
+      x = col v c ∨ x ∈ [g, n3c, col v c₁, col v c₂] := fun v =>
+    sub4 in0 (k4_alo_mem hc ⟨0, by omega⟩) (k4_alo_mem hc ⟨1, by omega⟩) (k4_alo_mem hc ⟨2, by omega⟩)
   have hmemAlo : ∀ v : Fin k4Graph.numV,
       col v c ∈ [g, col v ⟨0, by omega⟩, col v ⟨1, by omega⟩, col v ⟨2, by omega⟩] := fun v => by
     rcases c with ⟨cv, hcv⟩
-    match cv with
-    | 0 => simp
-    | 1 => simp
-    | 2 => simp
-  obtain ⟨bB0, ltB0, upB0, iB0, hcB0, mB0, _⟩ :=
-    dagPushResLit b (col v0 c) (cert.alo v0).1 (cert.edge v0 v3 (by decide) (by decide) c).1
-      _ _ [g, n3c, col v0 c₁, col v0 c₂]
-      (cert.alo v0).2 (cert.edge v0 v3 (by decide) (by decide) c).2
-      (hmemAlo v0) (by simp) (hsubAlo v0)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bB1, ltB1, upB1, iB1, hcB1, mB1, _⟩ :=
-    dagPushResLit bB0 (col v1 c) (cert.alo v1).1 (cert.edge v1 v3 (by decide) (by decide) c).1
-      _ _ [g, n3c, col v1 c₁, col v1 c₂]
-      (mB0 _ _ (cert.alo v1).2) (mB0 _ _ (cert.edge v1 v3 (by decide) (by decide) c).2)
-      (hmemAlo v1) (by simp) (hsubAlo v1)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bB2, ltB2, upB2, iB2, hcB2, mB2, _⟩ :=
-    dagPushResLit bB1 (col v2 c) (cert.alo v2).1 (cert.edge v2 v3 (by decide) (by decide) c).1
-      _ _ [g, n3c, col v2 c₁, col v2 c₂]
-      (mB1 _ _ (mB0 _ _ (cert.alo v2).2)) (mB1 _ _ (mB0 _ _ (cert.edge v2 v3 (by decide) (by decide) c).2))
-      (hmemAlo v2) (by simp) (hsubAlo v2)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨b1, lt1, up1, i1, hc1, m1, _⟩ :=
-    dagPushResLit bB2 (col v0 c₁) iB0 (cert.edge v0 v2 (by decide) (by decide) c₁).1
-      _ _ [g, n3c, (col v2 c₁).neg, col v0 c₂]
-      (mB2 _ _ (mB1 _ _ hcB0))
-      (mB2 _ _ (mB1 _ _ (mB0 _ _ (cert.edge v0 v2 (by decide) (by decide) c₁).2)))
-      (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨b2, lt2, up2, i2, hc2, m2, _⟩ :=
-    dagPushResLit b1 (col v1 c₁) iB1 (cert.edge v1 v2 (by decide) (by decide) c₁).1
-      _ _ [g, n3c, (col v2 c₁).neg, col v1 c₂]
-      (m1 _ _ (mB2 _ _ hcB1))
-      (m1 _ _ (mB2 _ _ (mB1 _ _ (mB0 _ _ (cert.edge v1 v2 (by decide) (by decide) c₁).2))))
-      (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨b3, lt3, up3, i3, hc3, m3, _⟩ :=
-    dagPushResLit b2 (col v0 c₂) i1 (cert.edge v0 v1 (by decide) (by decide) c₂).1
-      _ _ [g, n3c, (col v2 c₁).neg, (col v1 c₂).neg]
-      (m2 _ _ hc1)
-      (m2 _ _ (m1 _ _ (mB2 _ _ (mB1 _ _ (mB0 _ _ (cert.edge v0 v1 (by decide) (by decide) c₂).2)))))
-      (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨b4, lt4, up4, i4, hc4, m4, _⟩ :=
-    dagPushResLit b3 (col v1 c₂) i2 i3
-      _ _ [g, n3c, (col v2 c₁).neg]
-      (m3 _ _ hc2) hc3 (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨b5, lt5, up5, i5, hc5, m5, _⟩ :=
-    dagPushResLit b4 (col v0 c₂) iB0 (cert.edge v0 v2 (by decide) (by decide) c₂).1
-      _ _ [g, n3c, (col v2 c₂).neg, col v0 c₁]
-      (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ (mB2 _ _ (mB1 _ _ hcB0))))))
-      (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ (mB2 _ _ (mB1 _ _ (mB0 _ _
-        (cert.edge v0 v2 (by decide) (by decide) c₂).2)))))))
-      (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨b6, lt6, up6, i6, hc6, m6, _⟩ :=
-    dagPushResLit b5 (col v1 c₂) iB1 (cert.edge v1 v2 (by decide) (by decide) c₂).1
-      _ _ [g, n3c, (col v2 c₂).neg, col v1 c₁]
-      (m5 _ _ (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ (mB2 _ _ hcB1))))))
-      (m5 _ _ (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ (mB2 _ _ (mB1 _ _ (mB0 _ _
-        (cert.edge v1 v2 (by decide) (by decide) c₂).2))))))))
-      (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨b7, lt7, up7, i7, hc7, m7, _⟩ :=
-    dagPushResLit b6 (col v0 c₁) i5 (cert.edge v0 v1 (by decide) (by decide) c₁).1
-      _ _ [g, n3c, (col v2 c₂).neg, (col v1 c₁).neg]
-      (m6 _ _ hc5)
-      (m6 _ _ (m5 _ _ (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ (mB2 _ _ (mB1 _ _ (mB0 _ _
-        (cert.edge v0 v1 (by decide) (by decide) c₁).2)))))))))
-      (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨b8, lt8, up8, i8, hc8, m8, _⟩ :=
-    dagPushResLit b7 (col v1 c₁) i6 i7
-      _ _ [g, n3c, (col v2 c₂).neg]
-      (m7 _ _ hc6) hc7 (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨b9, lt9, up9, i9, hc9, m9, _⟩ :=
-    dagPushResLit b8 (col v2 c₁) iB2 i4
-      _ _ [g, n3c, col v2 c₂]
-      (m8 _ _ (m7 _ _ (m6 _ _ (m5 _ _ (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ hcB2))))))))
-      (m8 _ _ (m7 _ _ (m6 _ _ (m5 _ _ hc4))))
-      (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨b10, lt10, up10, i10, hc10, m10, last10⟩ :=
-    dagPushResLit b9 (col v2 c₂) i9 i8
-      _ _ [g, n3c]
-      hc9 (m9 _ _ hc8) (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  exact
-    { out := b10, lt := by omega, up := by omega, idx := i10, hasC := hc10
-      mono := fun i X hi =>
-        m10 _ _ (m9 _ _ (m8 _ _ (m7 _ _ (m6 _ _ (m5 _ _ (m4 _ _
-          (m3 _ _ (m2 _ _ (m1 _ _ (mB2 _ _ (mB1 _ _ (mB0 _ _ hi))))))))))))
-      lastEq := last10 }
+    match cv with | 0 => exact mem1 | 1 => exact mem2 | 2 => exact mem3
+  let sB0 := dagPushResLit b (col v0 c) (cert.alo v0).1 (cert.edge v0 v3 (by decide) (by decide) c).1
+    _ _ [g, n3c, col v0 c₁, col v0 c₂]
+    (cert.alo v0).2 (cert.edge v0 v3 (by decide) (by decide) c).2
+    (hmemAlo v0) mem1 (hsubAlo v0) (sub3 in0 inP in1)
+  let sB1 := dagPushResLit sB0.out (col v1 c) (cert.alo v1).1 (cert.edge v1 v3 (by decide) (by decide) c).1
+    _ _ [g, n3c, col v1 c₁, col v1 c₂]
+    (sB0.mono _ _ (cert.alo v1).2) (sB0.mono _ _ (cert.edge v1 v3 (by decide) (by decide) c).2)
+    (hmemAlo v1) mem1 (hsubAlo v1) (sub3 in0 inP in1)
+  let sB2 := dagPushResLit sB1.out (col v2 c) (cert.alo v2).1 (cert.edge v2 v3 (by decide) (by decide) c).1
+    _ _ [g, n3c, col v2 c₁, col v2 c₂]
+    (sB1.mono _ _ (sB0.mono _ _ (cert.alo v2).2))
+    (sB1.mono _ _ (sB0.mono _ _ (cert.edge v2 v3 (by decide) (by decide) c).2))
+    (hmemAlo v2) mem1 (hsubAlo v2) (sub3 in0 inP in1)
+  have mB02 : ∀ i X, b.HasClause i X → sB2.out.HasClause i X := fun i X h =>
+    sB2.mono _ _ (sB1.mono _ _ (sB0.mono _ _ h))
+  let p1 := emitK4PairElim (cert.mono mB02) c c₁ c₂ c₁ c₂ sB0.idx sB1.idx
+    (sB2.mono _ _ (sB1.mono _ _ sB0.hasC)) (sB2.mono _ _ sB1.hasC)
+    mem2 mem2 (sub4 in0 in1 inP in3) (sub4 in0 in1 inP in3)
+  let p2 := emitK4PairElim (cert.mono (fun i X h => p1.mono _ _ (mB02 _ _ h))) c c₁ c₂ c₂ c₁ sB0.idx sB1.idx
+    (p1.mono _ _ (sB2.mono _ _ (sB1.mono _ _ sB0.hasC))) (p1.mono _ _ (sB2.mono _ _ sB1.hasC))
+    mem3 mem3 (sub4 in0 in1 in3 inP) (sub4 in0 in1 in3 inP)
+  let s9 := dagPushResLit p2.out (col v2 c₁) sB2.idx p1.idx
+    [g, n3c, col v2 c₁, col v2 c₂] [g, n3c, (col v2 c₁).neg] [g, n3c, col v2 c₂]
+    (p2.mono _ _ (p1.mono _ _ sB2.hasC)) (p2.mono _ _ p1.hasC)
+    mem2 mem2 (sub4 in0 in1 inP in2) (sub3 in0 in1 inP)
+  let s10 := dagPushResLit s9.out (col v2 c₂) s9.idx p2.idx
+    [g, n3c, col v2 c₂] [g, n3c, (col v2 c₂).neg] [g, n3c]
+    s9.hasC (s9.mono _ _ p2.hasC) mem2 mem2 (sub3 in0 in1 inP) (sub3 in0 in1 inP)
+  exact dagStepWeakenBound
+    (stepSeq sB0 (stepSeq sB1 (stepSeq sB2 (stepSeq p1 (stepSeq p2 (stepSeq s9 s10)))))) (by decide)
 
 /-- Derive `[act.neg]` from any guarded `K₄` certificate in `≤ 45` resolution steps. -/
 def emitK4GuardedRefutation {N : Nat} {extCNF : CNF N} {b : DAGResBuilder extCNF}
@@ -723,37 +766,27 @@ def emitK4GuardedRefutation {N : Nat} {extCNF : CNF N} {b : DAGResBuilder extCNF
   let c0 : Fin 3 := ⟨0, by omega⟩
   let c1 : Fin 3 := ⟨1, by omega⟩
   let c2 : Fin 3 := ⟨2, by omega⟩
-  obtain ⟨b0, lt0, up0, i0, hc0, m0, _⟩ :=
-    emitK4ElimColor cert c0 c1 c2 (fun x => by rcases x with ⟨v, hv⟩; match v with | 0 | 1 | 2 => simp [c0, c1, c2])
-  obtain ⟨b1, lt1, up1, i1, hc1, m1, _⟩ :=
-    emitK4ElimColor (cert.mono m0) c1 c0 c2
-      (fun x => by rcases x with ⟨v, hv⟩; match v with | 0 | 1 | 2 => simp [c0, c1, c2])
-  obtain ⟨b2, lt2, up2, i2, hc2, m2, _⟩ :=
-    emitK4ElimColor (cert.mono (fun i X h => m1 i X (m0 i X h))) c2 c0 c1
-      (fun x => by rcases x with ⟨v, hv⟩; match v with | 0 | 1 | 2 => simp [c0, c1, c2])
-  obtain ⟨br0, ltr0, upr0, ir0, hcr0, mr0, _⟩ :=
-    dagPushResLit b2 (col v3 c0) (cert.alo v3).1 i0
-      [act.neg, col v3 c0, col v3 c1, col v3 c2] [act.neg, (col v3 c0).neg]
-      [act.neg, col v3 c1, col v3 c2]
-      (m2 _ _ (m1 _ _ (m0 _ _ (cert.alo v3).2))) (m2 _ _ (m1 _ _ hc0)) (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨br1, ltr1, upr1, ir1, hcr1, mr1, _⟩ :=
-    dagPushResLit br0 (col v3 c1) ir0 i1
-      [act.neg, col v3 c1, col v3 c2] [act.neg, (col v3 c1).neg] [act.neg, col v3 c2]
-      hcr0 (mr0 _ _ (m2 _ _ hc1)) (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨br2, ltr2, upr2, ir2, hcr2, mr2, lastr2⟩ :=
-    dagPushResLit br1 (col v3 c2) ir1 i2
-      [act.neg, col v3 c2] [act.neg, (col v3 c2).neg] [act.neg]
-      hcr1 (mr1 _ _ (mr0 _ _ hc2)) (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  exact
-    { out := br2, lt := by omega, up := by omega, idx := ir2, hasC := hcr2
-      mono := fun i X hi => mr2 _ _ (mr1 _ _ (mr0 _ _ (m2 _ _ (m1 _ _ (m0 _ _ hi)))))
-      lastEq := lastr2 }
+  let s0 := emitK4ElimColor cert c0 c1 c2
+    (fun x => by rcases x with ⟨v, hv⟩; match v with | 0 | 1 | 2 => simp [c0, c1, c2])
+  let s1 := emitK4ElimColor (cert.mono s0.mono) c1 c0 c2
+    (fun x => by rcases x with ⟨v, hv⟩; match v with | 0 | 1 | 2 => simp [c0, c1, c2])
+  have m01 : ∀ i X, b.HasClause i X → s1.out.HasClause i X := fun i X h => s1.mono _ _ (s0.mono _ _ h)
+  let s2 := emitK4ElimColor (cert.mono m01) c2 c0 c1
+    (fun x => by rcases x with ⟨v, hv⟩; match v with | 0 | 1 | 2 => simp [c0, c1, c2])
+  let r0 := dagPushResLit s2.out (col v3 c0) (cert.alo v3).1 s0.idx
+    [act.neg, col v3 c0, col v3 c1, col v3 c2] [act.neg, (col v3 c0).neg]
+    [act.neg, col v3 c1, col v3 c2]
+    (s2.mono _ _ (m01 _ _ (cert.alo v3).2)) (s2.mono _ _ (s1.mono _ _ s0.hasC))
+    mem1 mem1 (sub4 in0 inP in1 in2) (sub2 in0 inP)
+  let r1 := dagPushResLit r0.out (col v3 c1) r0.idx s1.idx
+    [act.neg, col v3 c1, col v3 c2] [act.neg, (col v3 c1).neg] [act.neg, col v3 c2]
+    r0.hasC (r0.mono _ _ (s2.mono _ _ s1.hasC))
+    mem1 mem1 (sub3 in0 inP in1) (sub2 in0 inP)
+  let r2 := dagPushResLit r1.out (col v3 c2) r1.idx s2.idx
+    [act.neg, col v3 c2] [act.neg, (col v3 c2).neg] [act.neg]
+    r1.hasC (r1.mono _ _ (r0.mono _ _ s2.hasC))
+    mem1 mem1 (sub2 in0 inP) (sub2 in0 inP)
+  exact dagStepWeakenBound (stepSeq s0 (stepSeq s1 (stepSeq s2 (stepSeq r0 (stepSeq r1 r2))))) (by decide)
 
 /-- Output of building a `GuardedColorCert` for `G` under guard `act` and coloring `col`. -/
 structure GuardedCertOut {N : Nat} {extCNF : CNF N} (b : DAGResBuilder extCNF)
@@ -770,9 +803,7 @@ private def swapGuardClause {N : Nat} {extCNF : CNF N} (b : DAGResBuilder extCNF
     (hImp : b.HasClause iImp [act'.neg, act]) (hC : b.HasClause iC (act.neg :: rest)) :
     DAGResStepOut b 1 (act'.neg :: rest) :=
   dagPushResLit b act iImp iC [act'.neg, act] (act.neg :: rest) (act'.neg :: rest)
-    hImp hC (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons] at hx ⊢; tauto)
+    hImp hC mem1 mem0 (sub2 in0 inP) subTail
 
 /-- Helper looping over `m` indices (`0 .. m - 1`) to emit a derived clause for each `v < m`. -/
 private structure FinClauseTable {N : Nat} {extCNF : CNF N} (b : DAGResBuilder extCNF)
@@ -1127,64 +1158,47 @@ def GateBuf.allocJoin {n : Nat} (gb : GateBuf n) (act a0 a1 a2 b0 b1 b2 : RawWir
     (hb0 : b0.1 < n + gb.raw.length) (hb1 : b1.1 < n + gb.raw.length) (hb2 : b2.1 < n + gb.raw.length) :
     AllocJoinOut gb act a0 a1 a2 b0 b1 b2 :=
   let r0 := gb.allocAnd a0 b0 ha0 hb0
-  have hl0 : r0.1.raw.length = gb.raw.length + 1 := allocAnd_raw_length gb a0 b0 ha0 hb0
-  have hw0 : r0.2.1.1 = n + gb.raw.length := allocAnd_wire_fst gb a0 b0 ha0 hb0
-  have ha1' : a1.1 < n + r0.1.raw.length := by omega
-  have hb1' : b1.1 < n + r0.1.raw.length := by omega
+  have hl0 := allocAnd_raw_length gb a0 b0 ha0 hb0
+  have lt01 := lt_of_eq_succ hl0
+  have ha1' := lt_n_of_lt ha1 lt01; have hb1' := lt_n_of_lt hb1 lt01
   let r1 := r0.1.allocAnd a1 b1 ha1' hb1'
-  have hl1 : r1.1.raw.length = gb.raw.length + 2 := by
-    have h := allocAnd_raw_length r0.1 a1 b1 ha1' hb1'; dsimp only [r1]; omega
-  have hw1 : r1.2.1.1 = n + r0.1.raw.length := allocAnd_wire_fst r0.1 a1 b1 ha1' hb1'
-  have ha2' : a2.1 < n + r1.1.raw.length := by omega
-  have hb2' : b2.1 < n + r1.1.raw.length := by omega
+  have hl1_0 := allocAnd_raw_length r0.1 a1 b1 ha1' hb1'
+  have lt12 := lt_of_eq_succ hl1_0
+  have lt02 := Nat.lt_trans lt01 lt12
+  have ha2' := lt_n_of_lt ha2 lt02; have hb2' := lt_n_of_lt hb2 lt02
   let r2 := r1.1.allocAnd a2 b2 ha2' hb2'
-  have hl2 : r2.1.raw.length = gb.raw.length + 3 := by
-    have h := allocAnd_raw_length r1.1 a2 b2 ha2' hb2'; dsimp only [r2]; omega
-  have hw2 : r2.2.1.1 = n + r1.1.raw.length := allocAnd_wire_fst r1.1 a2 b2 ha2' hb2'
-  have h03 : r0.2.1.1 < n + r2.1.raw.length := by omega
-  have h13 : r1.2.1.1 < n + r2.1.raw.length := by omega
+  have hl2_1 := allocAnd_raw_length r1.1 a2 b2 ha2' hb2'
+  have lt23 := lt_of_eq_succ hl2_1
+  have lt13 := Nat.lt_trans lt12 lt23
+  have lt03 := Nat.lt_trans lt02 lt23
+  have h03 := lt_wire_of_lt (allocAnd_wire_fst gb a0 b0 ha0 hb0) lt03
+  have h13 := lt_wire_of_lt (allocAnd_wire_fst r0.1 a1 b1 ha1' hb1') lt13
   let r3 := r2.1.allocOr r0.2.1 r1.2.1 h03 h13
-  have hl3 : r3.1.raw.length = gb.raw.length + 4 := by
-    have h := allocOr_raw_length r2.1 r0.2.1 r1.2.1 h03 h13; dsimp only [r3]; omega
-  have hw3 : r3.2.1.1 = n + r2.1.raw.length := allocOr_wire_fst r2.1 r0.2.1 r1.2.1 h03 h13
-  have h34 : r3.2.1.1 < n + r3.1.raw.length := by omega
-  have h24 : r2.2.1.1 < n + r3.1.raw.length := by omega
+  have hl3_2 := allocOr_raw_length r2.1 r0.2.1 r1.2.1 h03 h13
+  have lt34 := lt_of_eq_succ hl3_2
+  have lt04 := Nat.lt_trans lt03 lt34
+  have h34 := lt_wire_of_lt (allocOr_wire_fst r2.1 r0.2.1 r1.2.1 h03 h13) lt34
+  have h24 := lt_wire_of_lt (allocAnd_wire_fst r1.1 a2 b2 ha2' hb2') (Nat.lt_trans lt23 lt34)
   let r4 := r3.1.allocOr r3.2.1 r2.2.1 h34 h24
-  have hl4 : r4.1.raw.length = gb.raw.length + 5 := by
-    have h := allocOr_raw_length r3.1 r3.2.1 r2.2.1 h34 h24; dsimp only [r4]; omega
-  have hw4 : r4.2.1.1 = n + r3.1.raw.length := allocOr_wire_fst r3.1 r3.2.1 r2.2.1 h34 h24
-  have hact5 : act.1 < n + r4.1.raw.length := by omega
-  have hn45 : (negRawWire r4.2.1).1 < n + r4.1.raw.length := by rw [negRawWire_fst]; omega
+  have hl4_3 := allocOr_raw_length r3.1 r3.2.1 r2.2.1 h34 h24
+  have lt45 := lt_of_eq_succ hl4_3
+  have lt05 := Nat.lt_trans lt04 lt45
+  have hact5 := lt_n_of_lt hact lt05
+  have hn45 := lt_wire_of_lt ((negRawWire_fst r4.2.1).trans (allocOr_wire_fst r3.1 r3.2.1 r2.2.1 h34 h24)) lt45
   let r5 := r4.1.allocAnd act (negRawWire r4.2.1) hact5 hn45
-  have hl5 : r5.1.raw.length = gb.raw.length + 6 := by
-    have h := allocAnd_raw_length r4.1 act (negRawWire r4.2.1) hact5 hn45; dsimp only [r5]; omega
-  have hw5 : r5.2.1.1 = n + r4.1.raw.length := allocAnd_wire_fst r4.1 act (negRawWire r4.2.1) hact5 hn45
-  have hact6 : act.1 < n + r5.1.raw.length := by omega
-  have h46 : r4.2.1.1 < n + r5.1.raw.length := by omega
+  have hl5_4 := allocAnd_raw_length r4.1 act (negRawWire r4.2.1) hact5 hn45
+  have lt56 := lt_of_eq_succ hl5_4
+  have hact6 := lt_n_of_lt hact (Nat.lt_trans lt05 lt56)
+  have h46 := lt_wire_of_lt (allocOr_wire_fst r3.1 r3.2.1 r2.2.1 h34 h24) (Nat.lt_trans lt45 lt56)
   let r6 := r5.1.allocAnd act r4.2.1 hact6 h46
-  have hl6 : r6.1.raw.length = gb.raw.length + 7 := by
-    have h := allocAnd_raw_length r5.1 act r4.2.1 hact6 h46; dsimp only [r6]; omega
-  have hw6 : r6.2.1.1 = n + r5.1.raw.length := allocAnd_wire_fst r5.1 act r4.2.1 hact6 h46
-  have he0 := allocAnd_ext gb a0 b0 ha0 hb0
-  have he1 := allocAnd_ext r0.1 a1 b1 ha1' hb1'
-  have he2 := allocAnd_ext r1.1 a2 b2 ha2' hb2'
-  have he3 := allocOr_ext r2.1 r0.2.1 r1.2.1 h03 h13
-  have he4 := allocOr_ext r3.1 r3.2.1 r2.2.1 h34 h24
-  have he5 := allocAnd_ext r4.1 act (negRawWire r4.2.1) hact5 hn45
-  have he6 := allocAnd_ext r5.1 act r4.2.1 hact6 h46
-  have he56 := he6
-  have he46 := extendsRaw_trans he5 he6
-  have he36 := extendsRaw_trans he4 he46
-  have he26 := extendsRaw_trans he3 he36
-  have he16 := extendsRaw_trans he2 he26
-  have he06 := extendsRaw_trans he1 he16
-  have hv0 := allocAnd_valid gb a0 b0 ha0 hb0
-  have hv1 := allocAnd_valid r0.1 a1 b1 ha1' hb1'
-  have hv2 := allocAnd_valid r1.1 a2 b2 ha2' hb2'
-  have hv3 := allocOr_valid r2.1 r0.2.1 r1.2.1 h03 h13
-  have hv4 := allocOr_valid r3.1 r3.2.1 r2.2.1 h34 h24
-  have hv5 := allocAnd_valid r4.1 act (negRawWire r4.2.1) hact5 hn45
-  have hv6 := allocAnd_valid r5.1 act r4.2.1 hact6 h46
+  have hl6_5 := allocAnd_raw_length r5.1 act r4.2.1 hact6 h46
+  have lt67 := lt_of_eq_succ hl6_5
+  have he56 := allocAnd_ext r5.1 act r4.2.1 hact6 h46
+  have he46 := extendsRaw_trans (allocAnd_ext r4.1 act (negRawWire r4.2.1) hact5 hn45) he56
+  have he36 := extendsRaw_trans (allocOr_ext r3.1 r3.2.1 r2.2.1 h34 h24) he46
+  have he26 := extendsRaw_trans (allocOr_ext r2.1 r0.2.1 r1.2.1 h03 h13) he36
+  have he16 := extendsRaw_trans (allocAnd_ext r1.1 a2 b2 ha2' hb2') he26
+  have he06 := extendsRaw_trans (allocAnd_ext r0.1 a1 b1 ha1' hb1') he16
   { buf := r6.1
     join :=
       { act := act, a0 := a0, a1 := a1, a2 := a2, b0 := b0, b1 := b1, b2 := b2
@@ -1192,19 +1206,26 @@ def GateBuf.allocJoin {n : Nat} (gb : GateBuf n) (act a0 a1 a2 b0 b1 b2 : RawWir
         s01Idx := r3.2.2, splitIdx := r4.2.2, eLIdx := r5.2.2, eRIdx := r6.2.2
         wSame0 := r0.2.1, wSame1 := r1.2.1, wSame2 := r2.2.1
         wS01 := r3.2.1, wSplit := r4.2.1, wEL := r5.2.1, wER := r6.2.1 }
-    ext := extendsRaw_trans he0 he06
-    len := hl6
+    ext := extendsRaw_trans (allocAnd_ext gb a0 b0 ha0 hb0) he06
+    len := by rw [hl6_5, hl5_4, hl4_3, hl3_2, hl2_1, hl1_0, hl0, Nat.add_assoc]
     valid :=
-      ⟨⟨extendsRaw_getElem? he06 hv0.1, hv0.2⟩,
-       ⟨extendsRaw_getElem? he16 hv1.1, hv1.2⟩,
-       ⟨extendsRaw_getElem? he26 hv2.1, hv2.2⟩,
-       ⟨extendsRaw_getElem? he36 hv3.1, hv3.2⟩,
-       ⟨extendsRaw_getElem? he46 hv4.1, hv4.2⟩,
-       ⟨extendsRaw_getElem? he56 hv5.1, hv5.2⟩,
-       ⟨hv6.1, hv6.2⟩⟩
+      ⟨⟨extendsRaw_getElem? he06 (allocAnd_valid gb a0 b0 ha0 hb0).1,
+        (allocAnd_valid gb a0 b0 ha0 hb0).2⟩,
+       ⟨extendsRaw_getElem? he16 (allocAnd_valid r0.1 a1 b1 ha1' hb1').1,
+        (allocAnd_valid r0.1 a1 b1 ha1' hb1').2⟩,
+       ⟨extendsRaw_getElem? he26 (allocAnd_valid r1.1 a2 b2 ha2' hb2').1,
+        (allocAnd_valid r1.1 a2 b2 ha2' hb2').2⟩,
+       ⟨extendsRaw_getElem? he36 (allocOr_valid r2.1 r0.2.1 r1.2.1 h03 h13).1,
+        (allocOr_valid r2.1 r0.2.1 r1.2.1 h03 h13).2⟩,
+       ⟨extendsRaw_getElem? he46 (allocOr_valid r3.1 r3.2.1 r2.2.1 h34 h24).1,
+        (allocOr_valid r3.1 r3.2.1 r2.2.1 h34 h24).2⟩,
+       ⟨extendsRaw_getElem? he56 (allocAnd_valid r4.1 act (negRawWire r4.2.1) hact5 hn45).1,
+        (allocAnd_valid r4.1 act (negRawWire r4.2.1) hact5 hn45).2⟩,
+       allocAnd_valid r5.1 act r4.2.1 hact6 h46⟩
     hact := rfl, ha0 := rfl, ha1 := rfl, ha2 := rfl, hb0 := rfl, hb1 := rfl, hb2 := rfl
-    wELLt := by dsimp only; omega
-    wERLt := by dsimp only; omega }
+    wELLt := lt_wire_of_lt (allocAnd_wire_fst r4.1 act (negRawWire r4.2.1) hact5 hn45)
+      (Nat.lt_trans lt56 lt67)
+    wERLt := lt_wire_of_lt (allocAnd_wire_fst r5.1 act r4.2.1 hact6 h46) lt67 }
 
 /-- Output of replaying a `hajosJoin` step on `G_j = hajosJoin G₁ G₂ u₁ v₁ u₂ v₂`:
 derives `GuardedColorCert` for both `G₁` (under `eL`) and `G₂` (under `eR`), plus the backward
@@ -1229,6 +1250,312 @@ private theorem cert_bound_mul_16 (m : Nat) :
     rw [Nat.mul_assoc 3 m m, Nat.mul_assoc 3 (m * m) 16]
   rw [h1, h2, ← Nat.add_mul]
 
+private abbrev joinSameLit {N : Nat} (lSame0 lSame1 lSame2 : Lit N) (c : Fin 3) : Lit N :=
+  if c.val = 0 then lSame0 else if c.val = 1 then lSame1 else lSame2
+
+private structure JoinSetupOut {N : Nat} {extCNF : CNF N} (b : DAGResBuilder extCNF)
+    (lAct lEL lER lSplit lS01 lSame0 lSame1 lSame2 : Lit N)
+    (u₁col v₁col : Fin 3 → Lit N) where
+  out : DAGResBuilder extCNF
+  up : out.steps.length ≤ b.steps.length + 24
+  iBack : Nat
+  hBack : out.HasClause iBack [lEL, lER, lAct.neg]
+  iERSp : Nat
+  hERSp : out.HasClause iERSp [lER.neg, lSame0, lSame1, lSame2]
+  iELAct : Nat
+  hELAct : out.HasClause iELAct [lEL.neg, lAct]
+  iELNsp : Nat
+  hELNsp : out.HasClause iELNsp [lEL.neg, lSplit.neg]
+  iERAct : Nat
+  hERAct : out.HasClause iERAct [lER.neg, lAct]
+  i41 : Nat
+  h41 : out.HasClause i41 [lSplit, lS01.neg]
+  i42 : Nat
+  h42 : out.HasClause i42 [lSplit, lSame2.neg]
+  i31 : Nat
+  h31 : out.HasClause i31 [lS01, lSame0.neg]
+  i32 : Nat
+  h32 : out.HasClause i32 [lS01, lSame1.neg]
+  iC1 : Fin 3 → Nat
+  hC1 : ∀ c : Fin 3, out.HasClause (iC1 c) [(joinSameLit lSame0 lSame1 lSame2 c).neg, u₁col c]
+  iC2 : Fin 3 → Nat
+  hC2 : ∀ c : Fin 3, out.HasClause (iC2 c) [(joinSameLit lSame0 lSame1 lSame2 c).neg, v₁col c]
+  iC3 : Fin 3 → Nat
+  hC3 : ∀ c : Fin 3, out.HasClause (iC3 c)
+    [joinSameLit lSame0 lSame1 lSame2 c, (u₁col c).neg, (v₁col c).neg]
+  mono : ∀ i X, b.HasClause i X → out.HasClause i X
+
+private def emitJoinSetup {n : Nat} {cnf : CNF n} {raw : List RawGate}
+    (hN : 0 < n + raw.length)
+    (G₁ G₂ : HajosGraph) (u₁ v₁ : Fin G₁.numV) (u₂ v₂ : Fin G₂.numV)
+    (he₁ : G₁.adj u₁ v₁ = true) (he₂ : G₂.adj u₂ v₂ = true)
+    (act : RawWire) (colJ : Fin (hajosJoin G₁ G₂ u₁ v₁ u₂ v₂ he₁ he₂).numV → Fin 3 → RawWire)
+    (jr : JoinGateRec) (hjr : JoinRecValid n raw jr)
+    (hact : jr.act = act) (h2pos : 0 < G₂.numV)
+    (ha0 : jr.a0 = colJ (joinIn1 G₁.numV G₂.numV h2pos u₁) ⟨0, by omega⟩)
+    (ha1 : jr.a1 = colJ (joinIn1 G₁.numV G₂.numV h2pos u₁) ⟨1, by omega⟩)
+    (ha2 : jr.a2 = colJ (joinIn1 G₁.numV G₂.numV h2pos u₁) ⟨2, by omega⟩)
+    (hb0 : jr.b0 = colJ (joinIn1 G₁.numV G₂.numV h2pos v₁) ⟨0, by omega⟩)
+    (hb1 : jr.b1 = colJ (joinIn1 G₁.numV G₂.numV h2pos v₁) ⟨1, by omega⟩)
+    (hb2 : jr.b2 = colJ (joinIn1 G₁.numV G₂.numV h2pos v₁) ⟨2, by omega⟩)
+    (b : DAGResBuilder (erExtendedCNF cnf (raw.map (rawGateToERDef hN)))) :
+    JoinSetupOut b (rawWireToLit hN act) (rawWireToLit hN jr.wEL) (rawWireToLit hN jr.wER)
+      (rawWireToLit hN jr.wSplit) (rawWireToLit hN jr.wS01)
+      (rawWireToLit hN jr.wSame0) (rawWireToLit hN jr.wSame1) (rawWireToLit hN jr.wSame2)
+      (fun c => rawWireToLit hN (colJ (joinIn1 G₁.numV G₂.numV h2pos u₁) c))
+      (fun c => rawWireToLit hN (colJ (joinIn1 G₁.numV G₂.numV h2pos v₁) c)) := by
+  let lAct := rawWireToLit hN act
+  let lEL := rawWireToLit hN jr.wEL
+  let lER := rawWireToLit hN jr.wER
+  let lSplit := rawWireToLit hN jr.wSplit
+  let lS01 := rawWireToLit hN jr.wS01
+  let lSame0 := rawWireToLit hN jr.wSame0
+  let lSame1 := rawWireToLit hN jr.wSame1
+  let lSame2 := rawWireToLit hN jr.wSame2
+  let u₁col : Fin 3 → Lit (n + raw.length) :=
+    fun c => rawWireToLit hN (colJ (joinIn1 G₁.numV G₂.numV h2pos u₁) c)
+  let v₁col : Fin 3 → Lit (n + raw.length) :=
+    fun c => rawWireToLit hN (colJ (joinIn1 G₁.numV G₂.numV h2pos v₁) c)
+  let r0 := emitAndClauses hN hjr.1 b
+  let r1 := emitAndClauses hN hjr.2.1 r0.out
+  let r2 := emitAndClauses hN hjr.2.2.1 r1.out
+  let r3 := emitOrClauses hN hjr.2.2.2.1 r2.out
+  let r4 := emitOrClauses hN hjr.2.2.2.2.1 r3.out
+  let r5 := emitAndClauses hN hjr.2.2.2.2.2.1 r4.out
+  let r6 := emitAndClauses hN hjr.2.2.2.2.2.2 r5.out
+  have h5_3 : r6.out.HasClause r5.i3 [lEL, lAct.neg, lSplit] :=
+    hasClause_eq (r6.mono _ _ r5.h3)
+      (by simp only [lEL, lAct, lSplit, hact, rawWireToLit_neg, lit_neg_neg])
+  have h6_3 : r6.out.HasClause r6.i3 [lER, lAct.neg, lSplit.neg] :=
+    hasClause_eq r6.h3 (by simp only [lER, lAct, lSplit, hact])
+  let sBack := dagPushResLit r6.out lSplit r5.i3 r6.i3
+    [lEL, lAct.neg, lSplit] [lER, lAct.neg, lSplit.neg] [lEL, lER, lAct.neg]
+    h5_3 h6_3 mem2 mem2 (sub3 in0 in2 inP) (sub3 in1 in2 inP)
+  have h3_3 : sBack.out.HasClause r3.i3 [lS01.neg, lSame0, lSame1] :=
+    sBack.mono _ _ (r6.mono _ _ (r5.mono _ _ (r4.mono _ _ r3.h3)))
+  have h4_3 : sBack.out.HasClause r4.i3 [lSplit.neg, lS01, lSame2] :=
+    sBack.mono _ _ (r6.mono _ _ (r5.mono _ _ r4.h3))
+  let sSp3 := dagPushResLit sBack.out lS01 r4.i3 r3.i3
+    [lSplit.neg, lS01, lSame2] [lS01.neg, lSame0, lSame1] [lSplit.neg, lSame0, lSame1, lSame2]
+    h4_3 h3_3 mem1 mem0 (sub3 in0 inP in3) (sub3 inP in1 in2)
+  have h6_sp : sSp3.out.HasClause r6.i2 [lER.neg, lSplit] :=
+    sSp3.mono _ _ (sBack.mono _ _ r6.h2)
+  let sERSp := dagPushResLit sSp3.out lSplit r6.i2 sSp3.idx
+    [lER.neg, lSplit] [lSplit.neg, lSame0, lSame1, lSame2] [lER.neg, lSame0, lSame1, lSame2]
+    h6_sp sSp3.hasC mem1 mem0 (sub2 in0 inP) (sub4 inP in1 in2 in3)
+  let outB := sERSp.out
+  have hm3 : ∀ i X, r3.out.HasClause i X → outB.HasClause i X := fun i X h =>
+    sERSp.mono _ _ (sSp3.mono _ _ (sBack.mono _ _ (r6.mono _ _ (r5.mono _ _ (r4.mono _ _ h)))))
+  have hm2 : ∀ i X, r2.out.HasClause i X → outB.HasClause i X := fun i X h => hm3 _ _ (r3.mono _ _ h)
+  have hm1 : ∀ i X, r1.out.HasClause i X → outB.HasClause i X := fun i X h => hm2 _ _ (r2.mono _ _ h)
+  have hm0 : ∀ i X, r0.out.HasClause i X → outB.HasClause i X := fun i X h => hm1 _ _ (r1.mono _ _ h)
+  exact
+    { out := outB
+      up := by
+        dsimp only [outB]
+        have u0 := r0.up; have u1 := r1.up; have u2 := r2.up; have u3 := r3.up
+        have u4 := r4.up; have u5 := r5.up; have u6 := r6.up
+        have ub := sBack.up; have us := sSp3.up; have ue := sERSp.up; omega
+      iBack := sBack.idx, hBack := sERSp.mono _ _ (sSp3.mono _ _ sBack.hasC)
+      iERSp := sERSp.idx, hERSp := sERSp.hasC
+      iELAct := r5.i1
+      hELAct := hasClause_eq (sERSp.mono _ _ (sSp3.mono _ _ (sBack.mono _ _ (r6.mono _ _ r5.h1))))
+        (by simp only [lEL, lAct, hact])
+      iELNsp := r5.i2
+      hELNsp := hasClause_eq (sERSp.mono _ _ (sSp3.mono _ _ (sBack.mono _ _ (r6.mono _ _ r5.h2))))
+        (by simp only [lEL, lSplit, rawWireToLit_neg])
+      iERAct := r6.i1
+      hERAct := hasClause_eq (sERSp.mono _ _ (sSp3.mono _ _ (sBack.mono _ _ r6.h1)))
+        (by simp only [lER, lAct, hact])
+      i41 := r4.i1, h41 := sERSp.mono _ _ (sSp3.mono _ _ (sBack.mono _ _ (r6.mono _ _ (r5.mono _ _ r4.h1))))
+      i42 := r4.i2, h42 := sERSp.mono _ _ (sSp3.mono _ _ (sBack.mono _ _ (r6.mono _ _ (r5.mono _ _ r4.h2))))
+      i31 := r3.i1, h31 := hm3 _ _ r3.h1
+      i32 := r3.i2, h32 := hm3 _ _ r3.h2
+      iC1 := fun c => match c.val with | 0 => r0.i1 | 1 => r1.i1 | _ => r2.i1
+      hC1 := fun c => match c with
+        | ⟨0, _⟩ => hasClause_eq (hm0 _ _ r0.h1) (by simp only [lSame0, u₁col, ha0]; rfl)
+        | ⟨1, _⟩ => hasClause_eq (hm1 _ _ r1.h1) (by simp only [lSame1, u₁col, ha1]; rfl)
+        | ⟨2, _⟩ => hasClause_eq (hm2 _ _ r2.h1) (by simp only [lSame2, u₁col, ha2]; rfl)
+      iC2 := fun c => match c.val with | 0 => r0.i2 | 1 => r1.i2 | _ => r2.i2
+      hC2 := fun c => match c with
+        | ⟨0, _⟩ => hasClause_eq (hm0 _ _ r0.h2) (by simp only [lSame0, v₁col, hb0]; rfl)
+        | ⟨1, _⟩ => hasClause_eq (hm1 _ _ r1.h2) (by simp only [lSame1, v₁col, hb1]; rfl)
+        | ⟨2, _⟩ => hasClause_eq (hm2 _ _ r2.h2) (by simp only [lSame2, v₁col, hb2]; rfl)
+      iC3 := fun c => match c.val with | 0 => r0.i3 | 1 => r1.i3 | _ => r2.i3
+      hC3 := fun c => match c with
+        | ⟨0, _⟩ => hasClause_eq (hm0 _ _ r0.h3) (by simp only [lSame0, u₁col, v₁col, ha0, hb0]; rfl)
+        | ⟨1, _⟩ => hasClause_eq (hm1 _ _ r1.h3) (by simp only [lSame1, u₁col, v₁col, ha1, hb1]; rfl)
+        | ⟨2, _⟩ => hasClause_eq (hm2 _ _ r2.h3) (by simp only [lSame2, u₁col, v₁col, ha2, hb2]; rfl)
+      mono := fun i X h => hm0 _ _ (r0.mono _ _ h) }
+
+private def emitJoinLeft01 {N : Nat} {extCNF : CNF N} {b0 : DAGResBuilder extCNF}
+    {lAct lEL lER lSplit lS01 lSame0 lSame1 lSame2 : Lit N} {u₁col v₁col : Fin 3 → Lit N}
+    (js : JoinSetupOut b0 lAct lEL lER lSplit lS01 lSame0 lSame1 lSame2 u₁col v₁col)
+    (c : Fin 3) (i3C : Nat)
+    (h3C : js.out.HasClause i3C [lS01, (joinSameLit lSame0 lSame1 lSame2 c).neg])
+    (b' : DAGResBuilder extCNF) (hm : ∀ i X, js.out.HasClause i X → b'.HasClause i X) :
+    DAGResStepOut b' 4 [lEL.neg, (u₁col c).neg, (v₁col c).neg] :=
+  let s1 := dagPushResLit b' (joinSameLit lSame0 lSame1 lSame2 c) (js.iC3 c) i3C
+    [joinSameLit lSame0 lSame1 lSame2 c, (u₁col c).neg, (v₁col c).neg]
+    [lS01, (joinSameLit lSame0 lSame1 lSame2 c).neg]
+    [lS01, (u₁col c).neg, (v₁col c).neg]
+    (hm _ _ (js.hC3 c)) (hm _ _ h3C) mem0 mem1 (sub3 inP in1 in2) (sub2 in0 inP)
+  let s2 := dagPushResLit s1.out lS01 s1.idx js.i41
+    [lS01, (u₁col c).neg, (v₁col c).neg] [lSplit, lS01.neg] [lSplit, (u₁col c).neg, (v₁col c).neg]
+    s1.hasC (s1.mono _ _ (hm _ _ js.h41)) mem0 mem1 (sub3 inP in1 in2) (sub2 in0 inP)
+  let s3 := dagPushResLit s2.out lSplit s2.idx js.iELNsp
+    [lSplit, (u₁col c).neg, (v₁col c).neg] [lEL.neg, lSplit.neg]
+    [lEL.neg, (u₁col c).neg, (v₁col c).neg]
+    s2.hasC (s2.mono _ _ (s1.mono _ _ (hm _ _ js.hELNsp)))
+    mem0 mem1 (sub3 inP in1 in2) (sub2 in0 inP)
+  dagStepWeakenBound (stepSeq s1 (stepSeq s2 s3)) (by decide)
+
+private def emitJoinLeftMissing {N : Nat} {extCNF : CNF N} {b0 : DAGResBuilder extCNF}
+    {lAct lEL lER lSplit lS01 lSame0 lSame1 lSame2 : Lit N} {u₁col v₁col : Fin 3 → Lit N}
+    (js : JoinSetupOut b0 lAct lEL lER lSplit lS01 lSame0 lSame1 lSame2 u₁col v₁col)
+    (c : Fin 3) (b' : DAGResBuilder extCNF)
+    (hm : ∀ i X, js.out.HasClause i X → b'.HasClause i X) :
+    DAGResStepOut b' 4 [lEL.neg, (u₁col c).neg, (v₁col c).neg] :=
+  match c with
+  | ⟨0, _⟩ => emitJoinLeft01 js (0 : Fin 3) js.i31 js.h31 b' hm
+  | ⟨1, _⟩ => emitJoinLeft01 js (1 : Fin 3) js.i32 js.h32 b' hm
+  | ⟨2, _⟩ =>
+      let c2 : Fin 3 := (2 : Fin 3)
+      let s1 := dagPushResLit b' lSame2 (js.iC3 c2) js.i42
+        [lSame2, (u₁col c2).neg, (v₁col c2).neg] [lSplit, lSame2.neg]
+        [lSplit, (u₁col c2).neg, (v₁col c2).neg]
+        (hm _ _ (js.hC3 c2)) (hm _ _ js.h42) mem0 mem1 (sub3 inP in1 in2) (sub2 in0 inP)
+      let s2 := dagPushResLit s1.out lSplit s1.idx js.iELNsp
+        [lSplit, (u₁col c2).neg, (v₁col c2).neg] [lEL.neg, lSplit.neg]
+        [lEL.neg, (u₁col c2).neg, (v₁col c2).neg]
+        s1.hasC (s1.mono _ _ (hm _ _ js.hELNsp)) mem0 mem1 (sub3 inP in1 in2) (sub2 in0 inP)
+      dagStepWeakenBound (stepSeq s1 s2) (by decide)
+
+private def emitJoinRightElimSame {N : Nat} {extCNF : CNF N}
+    {b0 : DAGResBuilder extCNF} {J : HajosGraph}
+    {lAct lEL lER lSplit lS01 lSame0 lSame1 lSame2 : Lit N}
+    {u₁col v₁col : Fin 3 → Lit N} {colJ : Fin J.numV → Fin 3 → Lit N}
+    (js : JoinSetupOut b0 lAct lEL lER lSplit lS01 lSame0 lSame1 lSame2 u₁col v₁col)
+    (certJ : GuardedColorCert b0 J lAct colJ)
+    (uJ vJ u₂J v₂J : Fin J.numV)
+    (hadjCross : J.adj vJ v₂J = true)
+    (hu1 : ∀ c, colJ uJ c = u₁col c) (hv1 : ∀ c, colJ vJ c = v₁col c) (huEq : u₂J = uJ)
+    (c c' : Fin 3) (b1 : DAGResBuilder extCNF)
+    (hm1 : ∀ i X, js.out.HasClause i X → b1.HasClause i X) :
+    DAGResStepOut b1 4
+      [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg,
+        (joinSameLit lSame0 lSame1 lSame2 c').neg] :=
+  if hEqC : c' = c then by
+    subst hEqC
+    let sC := emitEdgeSym (certJ.mono (fun i X h => hm1 _ _ (js.mono _ _ h))) vJ v₂J hadjCross c'
+    let sSw := swapGuardClause sC.out lAct lER [(colJ vJ c').neg, (colJ v₂J c').neg]
+      js.iERAct sC.idx (sC.mono _ _ (hm1 _ _ js.hERAct)) sC.hasC
+    have hB : sSw.out.HasClause (js.iC2 c')
+        [(joinSameLit lSame0 lSame1 lSame2 c').neg, colJ vJ c'] :=
+      hasClause_eq (sSw.mono _ _ (sC.mono _ _ (hm1 _ _ (js.hC2 c')))) (by rw [hv1 c'])
+    let sR := dagPushResLit sSw.out (colJ vJ c') (js.iC2 c') sSw.idx
+      [(joinSameLit lSame0 lSame1 lSame2 c').neg, colJ vJ c']
+      [lER.neg, (colJ vJ c').neg, (colJ v₂J c').neg]
+      [lER.neg, (colJ u₂J c').neg, (colJ v₂J c').neg,
+        (joinSameLit lSame0 lSame1 lSame2 c').neg]
+      hB sSw.hasC mem1 mem1 (sub2 in3 inP) (sub3 in0 inP in2)
+    exact dagStepWeakenBound (stepSeq sC (stepSeq sSw sR)) (by decide)
+  else
+    let sA := emitAmoSym (certJ.mono (fun i X h => hm1 _ _ (js.mono _ _ h))) uJ c c' (Ne.symm hEqC)
+    let sSw := swapGuardClause sA.out lAct lER [(colJ uJ c).neg, (colJ uJ c').neg]
+      js.iERAct sA.idx (sA.mono _ _ (hm1 _ _ js.hERAct)) sA.hasC
+    have hA : sSw.out.HasClause (js.iC1 c')
+        [(joinSameLit lSame0 lSame1 lSame2 c').neg, colJ uJ c'] :=
+      hasClause_eq (sSw.mono _ _ (sA.mono _ _ (hm1 _ _ (js.hC1 c')))) (by rw [hu1 c'])
+    have hcol21 : colJ u₂J c = colJ uJ c := congrArg (fun w => colJ w c) huEq
+    let sR := dagPushResLit sSw.out (colJ uJ c') (js.iC1 c') sSw.idx
+      [(joinSameLit lSame0 lSame1 lSame2 c').neg, colJ uJ c']
+      [lER.neg, (colJ uJ c).neg, (colJ uJ c').neg]
+      [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg,
+        (joinSameLit lSame0 lSame1 lSame2 c').neg]
+      hA sSw.hasC mem1 mem2 (sub2 in3 inP)
+      (sub3 in0 (by rw [← hcol21]; exact in1) inP)
+    dagStepWeakenBound (stepSeq sA (stepSeq sSw sR)) (by decide)
+
+private def emitJoinRightMissing {N : Nat} {extCNF : CNF N}
+    {b0 : DAGResBuilder extCNF} {J : HajosGraph}
+    {lAct lEL lER lSplit lS01 lSame0 lSame1 lSame2 : Lit N}
+    {u₁col v₁col : Fin 3 → Lit N} {colJ : Fin J.numV → Fin 3 → Lit N}
+    (js : JoinSetupOut b0 lAct lEL lER lSplit lS01 lSame0 lSame1 lSame2 u₁col v₁col)
+    (certJ : GuardedColorCert b0 J lAct colJ)
+    (uJ vJ u₂J v₂J : Fin J.numV)
+    (hadjCross : J.adj vJ v₂J = true)
+    (hu1 : ∀ c, colJ uJ c = u₁col c) (hv1 : ∀ c, colJ vJ c = v₁col c) (huEq : u₂J = uJ)
+    (c : Fin 3) (b' : DAGResBuilder extCNF)
+    (hm : ∀ i X, js.out.HasClause i X → b'.HasClause i X) :
+    DAGResStepOut b' 15 [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg] :=
+  let e0 := emitJoinRightElimSame js certJ uJ vJ u₂J v₂J hadjCross hu1 hv1 huEq c (0 : Fin 3) b' hm
+  let e1 := emitJoinRightElimSame js certJ uJ vJ u₂J v₂J hadjCross hu1 hv1 huEq c (1 : Fin 3) e0.out
+    (fun i X h => e0.mono _ _ (hm _ _ h))
+  let e2 := emitJoinRightElimSame js certJ uJ vJ u₂J v₂J hadjCross hu1 hv1 huEq c (2 : Fin 3) e1.out
+    (fun i X h => e1.mono _ _ (e0.mono _ _ (hm _ _ h)))
+  let q0 := dagPushResLit e2.out lSame0 js.iERSp e0.idx
+    [lER.neg, lSame0, lSame1, lSame2] [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg, lSame0.neg]
+    [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg, lSame1, lSame2]
+    (e2.mono _ _ (e1.mono _ _ (e0.mono _ _ (hm _ _ js.hERSp))))
+    (e2.mono _ _ (e1.mono _ _ e0.hasC))
+    mem1 mem3 (sub4 in0 inP in3 in4) (sub4 in0 in1 in2 inP)
+  let q1 := dagPushResLit q0.out lSame1 q0.idx e1.idx
+    [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg, lSame1, lSame2]
+    [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg, lSame1.neg]
+    [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg, lSame2]
+    q0.hasC (q0.mono _ _ (e2.mono _ _ e1.hasC))
+    mem3 mem3 (sub5 in0 in1 in2 inP in3) (sub4 in0 in1 in2 inP)
+  let q2 := dagPushResLit q1.out lSame2 q1.idx e2.idx
+    [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg, lSame2]
+    [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg, lSame2.neg]
+    [lER.neg, (colJ u₂J c).neg, (colJ v₂J c).neg]
+    q1.hasC (q1.mono _ _ (q0.mono _ _ e2.hasC))
+    mem3 mem3 (sub4 in0 in1 in2 inP) (sub4 in0 in1 in2 inP)
+  dagStepWeakenBound (stepSeq e0 (stepSeq e1 (stepSeq e2 (stepSeq q0 (stepSeq q1 q2))))) (by decide)
+
+private def emitJoinSideCert {N : Nat} {extCNF : CNF N}
+    {b0 b : DAGResBuilder extCNF} {GJ G : HajosGraph}
+    {lAct lSide : Lit N} {colJ : Fin GJ.numV → Fin 3 → Lit N}
+    (certJ : GuardedColorCert b0 GJ lAct colJ)
+    (hm0 : ∀ i X, b0.HasClause i X → b.HasClause i X)
+    (iSideAct : Nat) (hSideAct : b.HasClause iSideAct [lSide.neg, lAct])
+    (toJ : Fin G.numV → Fin GJ.numV)
+    (uS vS : Fin G.numV)
+    (hadj : ∀ x y : Fin G.numV, G.adj x y = true → ¬(x = uS ∧ y = vS) → ¬(x = vS ∧ y = uS) →
+      GJ.adj (toJ x) (toJ y) = true)
+    (emitMissing : (c : Fin 3) → (b' : DAGResBuilder extCNF) →
+      (∀ i X, b.HasClause i X → b'.HasClause i X) →
+      DAGResStepOut b' 15 [lSide.neg, (colJ (toJ uS) c).neg, (colJ (toJ vS) c).neg]) :
+    GuardedCertOut b (G.numV * 16 + 3 * (G.numV * 16) + 3 * (G.numV * G.numV * 16))
+      G lSide (fun x c => colJ (toJ x) c) :=
+  buildGuardedColorCert b G lSide (fun x c => colJ (toJ x) c) 16 16 16
+    (fun v b' hm =>
+      let p := certJ.alo (toJ v)
+      dagStepWeakenBound (swapGuardClause b' lAct lSide _ iSideAct p.1
+        (hm _ _ hSideAct) (hm _ _ (hm0 _ _ p.2))) (by decide))
+    (fun v c₁ c₂ hlt b' hm =>
+      let p := certJ.amo (toJ v) c₁ c₂ hlt
+      dagStepWeakenBound (swapGuardClause b' lAct lSide _ iSideAct p.1
+        (hm _ _ hSideAct) (hm _ _ (hm0 _ _ p.2))) (by decide))
+    (fun x y _ hxy c b' hm =>
+      if h1 : x = uS ∧ y = vS then by
+        rw [h1.1, h1.2]
+        exact dagStepWeakenBound (emitMissing c b' hm) (by decide)
+      else if h2 : x = vS ∧ y = uS then by
+        rw [h2.1, h2.2]
+        let s := emitMissing c b' hm
+        let sw := dagPushWeaken s.out s.idx
+          [lSide.neg, (colJ (toJ uS) c).neg, (colJ (toJ vS) c).neg]
+          [lSide.neg, (colJ (toJ vS) c).neg, (colJ (toJ uS) c).neg] s.hasC mem_swap3_23
+        exact dagStepWeakenBound (stepSeq s sw) (by decide)
+      else
+        let p := emitEdgeSym (certJ.mono (fun i X h => hm _ _ (hm0 _ _ h)))
+          (toJ x) (toJ y) (hadj x y hxy h1 h2) c
+        let sw := swapGuardClause p.out lAct lSide _ iSideAct p.idx
+          (p.mono _ _ (hm _ _ hSideAct)) p.hasC
+        dagStepWeakenBound (stepSeq p sw) (by decide))
+
 /-- Emit the complete guarded-coloring transfer for `hajosJoin G₁ G₂ u₁ v₁ u₂ v₂` in
 `O(G₁.numV^2 + G₂.numV^2)` resolution steps. -/
 def emitJoinReplay {n : Nat} {cnf : CNF n} {raw : List RawGate}
@@ -1250,347 +1577,33 @@ def emitJoinReplay {n : Nat} {cnf : CNF n} {raw : List RawGate}
       (rawWireToLit hN act) (fun w c => rawWireToLit hN (colJ w c))) :
     JoinReplayOut b G₁ G₂ (rawWireToLit hN act) (rawWireToLit hN jr.wEL) (rawWireToLit hN jr.wER)
       (fun x c => rawWireToLit hN (colJ (joinIn1 G₁.numV G₂.numV h2pos x) c))
-      (fun y c => rawWireToLit hN (colJ (joinIn2 G₁.numV G₂.numV u₁ u₂ y) c)) := by
-  let lAct := rawWireToLit hN act
-  let lEL := rawWireToLit hN jr.wEL
-  let lER := rawWireToLit hN jr.wER
-  let lSplit := rawWireToLit hN jr.wSplit
-  let lS01 := rawWireToLit hN jr.wS01
-  let lSame0 := rawWireToLit hN jr.wSame0
-  let lSame1 := rawWireToLit hN jr.wSame1
-  let lSame2 := rawWireToLit hN jr.wSame2
-  let col1 : Fin G₁.numV → Fin 3 → Lit (n + raw.length) :=
-    fun x c => rawWireToLit hN (colJ (joinIn1 G₁.numV G₂.numV h2pos x) c)
-  let col2 : Fin G₂.numV → Fin 3 → Lit (n + raw.length) :=
-    fun y c => rawWireToLit hN (colJ (joinIn2 G₁.numV G₂.numV u₁ u₂ y) c)
-  -- Emit Tseitin clauses for all 7 gates (21 steps)
-  obtain ⟨b0, hr0, i01, i02, i03, h01, h02, h03, hm_0⟩ := emitAndClauses hN hjr.1 b
-  obtain ⟨b1, hr1, i11, i12, i13, h11, h12, h13, hm_1⟩ := emitAndClauses hN hjr.2.1 b0
-  obtain ⟨b2, hr2, i21, i22, i23, h21, h22, h23, hm_2⟩ := emitAndClauses hN hjr.2.2.1 b1
-  obtain ⟨b3, hr3, i31, i32, i33, h31, h32, h33, hm_3⟩ := emitOrClauses hN hjr.2.2.2.1 b2
-  obtain ⟨b4, hr4, i41, i42, i43, h41, h42, h43, hm_4⟩ := emitOrClauses hN hjr.2.2.2.2.1 b3
-  obtain ⟨b5, hr5, i51, i52, i53, h51, h52, h53, hm_5⟩ := emitAndClauses hN hjr.2.2.2.2.2.1 b4
-  obtain ⟨b6, hr6, i61, i62, i63, h61, h62, h63, hm_6⟩ := emitAndClauses hN hjr.2.2.2.2.2.2 b5
-  -- Backward clause `[lEL, lER, lAct.neg]` (1 step)
-  have h5_3 : b6.HasClause i53 [lEL, lAct.neg, lSplit] :=
-    hasClause_eq (hm_6 _ _ h53)
-      (by simp only [lEL, lAct, lSplit, hact, rawWireToLit_neg, lit_neg_neg])
-  have h6_3 : b6.HasClause i63 [lER, lAct.neg, lSplit.neg] :=
-    hasClause_eq h63 (by simp only [lER, lAct, lSplit, hact])
-  obtain ⟨bBack, _, hBackUp, iBack, hcBack, hmBack, _⟩ := dagPushResLit b6 lSplit i53 i63
-    [lEL, lAct.neg, lSplit] [lER, lAct.neg, lSplit.neg] [lEL, lER, lAct.neg]
-    h5_3 h6_3 (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  -- `[lSplit.neg, lSame0, lSame1, lSame2]` (1 step)
-  have h3_3 : bBack.HasClause i33 [lS01.neg, lSame0, lSame1] :=
-    hmBack _ _ (hm_6 _ _ (hm_5 _ _ (hm_4 _ _ h33)))
-  have h4_3 : bBack.HasClause i43 [lSplit.neg, lS01, lSame2] :=
-    hmBack _ _ (hm_6 _ _ (hm_5 _ _ h43))
-  obtain ⟨bSp3, _, hSp3Up, iSp3, hcSp3, hmSp3, _⟩ := dagPushResLit bBack lS01 i43 i33
-    [lSplit.neg, lS01, lSame2] [lS01.neg, lSame0, lSame1] [lSplit.neg, lSame0, lSame1, lSame2]
-    h4_3 h3_3 (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  -- `[lER.neg, lSame0, lSame1, lSame2]` (1 step)
-  have h6_sp : bSp3.HasClause i62 [lER.neg, lSplit] := hmSp3 _ _ (hmBack _ _ h62)
-  obtain ⟨bERSp, _, hERSpUp, iERSp, hcERSp, hmERSp, _⟩ := dagPushResLit bSp3 lSplit i62 iSp3
-    [lER.neg, lSplit] [lSplit.neg, lSame0, lSame1, lSame2] [lER.neg, lSame0, lSame1, lSame2]
-    h6_sp hcSp3 (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  -- Base mono from `b` to `bERSp`
-  have hm0 : ∀ i X, b.HasClause i X → bERSp.HasClause i X := fun i X h =>
-    hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _
-      (hm_4 _ _ (hm_3 _ _ (hm_2 _ _ (hm_1 _ _ (hm_0 _ _ h)))))))))
-  have hEL_act : bERSp.HasClause i51 [lEL.neg, lAct] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ h51))))
-      (by simp only [lEL, lAct, hact])
-  have hEL_nsp : bERSp.HasClause i52 [lEL.neg, lSplit.neg] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ h52))))
-      (by simp only [lEL, lSplit, rawWireToLit_neg])
-  have hER_act : bERSp.HasClause i61 [lER.neg, lAct] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ h61)))
-      (by simp only [lER, lAct, hact])
-  have h4_1_base : bERSp.HasClause i41 [lSplit, lS01.neg] :=
-    hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _ h41))))
-  have h4_2_base : bERSp.HasClause i42 [lSplit, lSame2.neg] :=
-    hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _ h42))))
-  have h3_1_base : bERSp.HasClause i31 [lS01, lSame0.neg] :=
-    hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _ (hm_4 _ _ h31)))))
-  have h3_2_base : bERSp.HasClause i32 [lS01, lSame1.neg] :=
-    hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _ (hm_4 _ _ h32)))))
-  have h0_3_base : bERSp.HasClause i03 [lSame0, (col1 u₁ ⟨0, by omega⟩).neg, (col1 v₁ ⟨0, by omega⟩).neg] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _
-      (hm_4 _ _ (hm_3 _ _ (hm_2 _ _ (hm_1 _ _ h03)))))))))
-      (by simp only [lSame0, col1, ha0, hb0])
-  have h1_3_base : bERSp.HasClause i13 [lSame1, (col1 u₁ ⟨1, by omega⟩).neg, (col1 v₁ ⟨1, by omega⟩).neg] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _ (hm_4 _ _ (hm_3 _ _ (hm_2 _ _ h13))))))))
-      (by simp only [lSame1, col1, ha1, hb1])
-  have h2_3_base : bERSp.HasClause i23 [lSame2, (col1 u₁ ⟨2, by omega⟩).neg, (col1 v₁ ⟨2, by omega⟩).neg] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _ (hm_4 _ _ (hm_3 _ _ h23)))))))
-      (by simp only [lSame2, col1, ha2, hb2])
-  have h0_1_base : bERSp.HasClause i01 [lSame0.neg, col1 u₁ ⟨0, by omega⟩] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _
-      (hm_4 _ _ (hm_3 _ _ (hm_2 _ _ (hm_1 _ _ h01)))))))))
-      (by simp only [lSame0, col1, ha0])
-  have h1_1_base : bERSp.HasClause i11 [lSame1.neg, col1 u₁ ⟨1, by omega⟩] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _ (hm_4 _ _ (hm_3 _ _ (hm_2 _ _ h11))))))))
-      (by simp only [lSame1, col1, ha1])
-  have h2_1_base : bERSp.HasClause i21 [lSame2.neg, col1 u₁ ⟨2, by omega⟩] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _ (hm_4 _ _ (hm_3 _ _ h21)))))))
-      (by simp only [lSame2, col1, ha2])
-  have h0_2_base : bERSp.HasClause i02 [lSame0.neg, col1 v₁ ⟨0, by omega⟩] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _
-      (hm_4 _ _ (hm_3 _ _ (hm_2 _ _ (hm_1 _ _ h02)))))))))
-      (by simp only [lSame0, col1, hb0])
-  have h1_2_base : bERSp.HasClause i12 [lSame1.neg, col1 v₁ ⟨1, by omega⟩] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _ (hm_4 _ _ (hm_3 _ _ (hm_2 _ _ h12))))))))
-      (by simp only [lSame1, col1, hb1])
-  have h2_2_base : bERSp.HasClause i22 [lSame2.neg, col1 v₁ ⟨2, by omega⟩] :=
-    hasClause_eq (hmERSp _ _ (hmSp3 _ _ (hmBack _ _ (hm_6 _ _ (hm_5 _ _ (hm_4 _ _ (hm_3 _ _ h22)))))))
-      (by simp only [lSame2, col1, hb2])
-  -- Helper: derive `[lEL.neg, (col1 u₁ c).neg, (col1 v₁ c).neg]` in `≤ 4` steps for any `c : Fin 3`
-  let extCNF := erExtendedCNF cnf (raw.map (rawGateToERDef hN))
-  let emitLeftMissing : (c : Fin 3) → (b' : DAGResBuilder extCNF) →
-      (∀ i X, bERSp.HasClause i X → b'.HasClause i X) →
-      DAGResStepOut b' 4 [lEL.neg, (col1 u₁ c).neg, (col1 v₁ c).neg] := fun c b' hm =>
-    match c with
-    | ⟨0, _⟩ => by
-        obtain ⟨bt1, ltt1, upt1, it1, hct1, mtt1, _⟩ := dagPushResLit b' lSame0 i03 i31
-          [lSame0, (col1 u₁ ⟨0, by omega⟩).neg, (col1 v₁ ⟨0, by omega⟩).neg] [lS01, lSame0.neg]
-          [lS01, (col1 u₁ ⟨0, by omega⟩).neg, (col1 v₁ ⟨0, by omega⟩).neg]
-          (hm _ _ h0_3_base) (hm _ _ h3_1_base) (by simp) (by simp)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-        obtain ⟨bt2, ltt2, upt2, it2, hct2, mtt2, _⟩ := dagPushResLit bt1 lS01 it1 i41
-          [lS01, (col1 u₁ ⟨0, by omega⟩).neg, (col1 v₁ ⟨0, by omega⟩).neg] [lSplit, lS01.neg]
-          [lSplit, (col1 u₁ ⟨0, by omega⟩).neg, (col1 v₁ ⟨0, by omega⟩).neg]
-          hct1 (mtt1 _ _ (hm _ _ h4_1_base)) (by simp) (by simp)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-        obtain ⟨bt3, ltt3, upt3, it3, hct3, mtt3, lastt3⟩ := dagPushResLit bt2 lSplit it2 i52
-          [lSplit, (col1 u₁ ⟨0, by omega⟩).neg, (col1 v₁ ⟨0, by omega⟩).neg] [lEL.neg, lSplit.neg]
-          [lEL.neg, (col1 u₁ ⟨0, by omega⟩).neg, (col1 v₁ ⟨0, by omega⟩).neg]
-          hct2 (mtt2 _ _ (mtt1 _ _ (hm _ _ hEL_nsp))) (by simp) (by simp)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-        exact
-          { out := bt3, lt := by omega, up := by omega, idx := it3, hasC := hct3
-            mono := fun i X h => mtt3 _ _ (mtt2 _ _ (mtt1 _ _ h)), lastEq := lastt3 }
-    | ⟨1, _⟩ => by
-        obtain ⟨bt1, ltt1, upt1, it1, hct1, mtt1, _⟩ := dagPushResLit b' lSame1 i13 i32
-          [lSame1, (col1 u₁ ⟨1, by omega⟩).neg, (col1 v₁ ⟨1, by omega⟩).neg] [lS01, lSame1.neg]
-          [lS01, (col1 u₁ ⟨1, by omega⟩).neg, (col1 v₁ ⟨1, by omega⟩).neg]
-          (hm _ _ h1_3_base) (hm _ _ h3_2_base) (by simp) (by simp)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-        obtain ⟨bt2, ltt2, upt2, it2, hct2, mtt2, _⟩ := dagPushResLit bt1 lS01 it1 i41
-          [lS01, (col1 u₁ ⟨1, by omega⟩).neg, (col1 v₁ ⟨1, by omega⟩).neg] [lSplit, lS01.neg]
-          [lSplit, (col1 u₁ ⟨1, by omega⟩).neg, (col1 v₁ ⟨1, by omega⟩).neg]
-          hct1 (mtt1 _ _ (hm _ _ h4_1_base)) (by simp) (by simp)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-        obtain ⟨bt3, ltt3, upt3, it3, hct3, mtt3, lastt3⟩ := dagPushResLit bt2 lSplit it2 i52
-          [lSplit, (col1 u₁ ⟨1, by omega⟩).neg, (col1 v₁ ⟨1, by omega⟩).neg] [lEL.neg, lSplit.neg]
-          [lEL.neg, (col1 u₁ ⟨1, by omega⟩).neg, (col1 v₁ ⟨1, by omega⟩).neg]
-          hct2 (mtt2 _ _ (mtt1 _ _ (hm _ _ hEL_nsp))) (by simp) (by simp)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-        exact
-          { out := bt3, lt := by omega, up := by omega, idx := it3, hasC := hct3
-            mono := fun i X h => mtt3 _ _ (mtt2 _ _ (mtt1 _ _ h)), lastEq := lastt3 }
-    | ⟨2, _⟩ => by
-        obtain ⟨bt1, ltt1, upt1, it1, hct1, mtt1, _⟩ := dagPushResLit b' lSame2 i23 i42
-          [lSame2, (col1 u₁ ⟨2, by omega⟩).neg, (col1 v₁ ⟨2, by omega⟩).neg] [lSplit, lSame2.neg]
-          [lSplit, (col1 u₁ ⟨2, by omega⟩).neg, (col1 v₁ ⟨2, by omega⟩).neg]
-          (hm _ _ h2_3_base) (hm _ _ h4_2_base) (by simp) (by simp)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-        obtain ⟨bt2, ltt2, upt2, it2, hct2, mtt2, lastt2⟩ := dagPushResLit bt1 lSplit it1 i52
-          [lSplit, (col1 u₁ ⟨2, by omega⟩).neg, (col1 v₁ ⟨2, by omega⟩).neg] [lEL.neg, lSplit.neg]
-          [lEL.neg, (col1 u₁ ⟨2, by omega⟩).neg, (col1 v₁ ⟨2, by omega⟩).neg]
-          hct1 (mtt1 _ _ (hm _ _ hEL_nsp)) (by simp) (by simp)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-        exact
-          { out := bt2, lt := by omega, up := by omega, idx := it2, hasC := hct2
-            mono := fun i X h => mtt2 _ _ (mtt1 _ _ h), lastEq := lastt2 }
-  -- Helper: derive `[lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg]` in `≤ 16` steps for any `c : Fin 3`
-  have huEq : joinIn2 G₁.numV G₂.numV u₁ u₂ u₂ = joinIn1 G₁.numV G₂.numV h2pos u₁ := by
-    apply Fin.ext; simp only [joinIn1, joinIn2, ↓reduceDIte]
-  let emitRightMissing : (c : Fin 3) → (b' : DAGResBuilder extCNF) →
-      (∀ i X, bERSp.HasClause i X → b'.HasClause i X) →
-      DAGResStepOut b' 15 [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg] := fun c b' hm => by
-    let elimSame : (c' : Fin 3) → (b1 : DAGResBuilder extCNF) →
-        (∀ i X, b'.HasClause i X → b1.HasClause i X) →
-        DAGResStepOut b1 4
-          [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg,
-           (match c'.val with | 0 => lSame0 | 1 => lSame1 | _ => lSame2).neg] := fun c' b1 hm1 =>
-      if hEqC : c' = c then by
-        subst hEqC
-        obtain ⟨bC, ltC, upC, iC, hcC, mC, _⟩ :=
-          emitEdgeSym (certJ.mono (fun i X h => hm1 _ _ (hm _ _ (hm0 _ _ h))))
-            (joinIn1 G₁.numV G₂.numV h2pos v₁) (joinIn2 G₁.numV G₂.numV u₁ u₂ v₂)
-            (hajosJoin_adj_cross he₁ he₂) c'
-        obtain ⟨bSw, ltSw, upSw, iSw, hcSw, mSw, _⟩ :=
-          swapGuardClause bC lAct lER [(col1 v₁ c').neg, (col2 v₂ c').neg]
-            i61 iC (mC _ _ (hm1 _ _ (hm _ _ hER_act))) hcC
-        let iB : Nat := match c'.val with | 0 => i02 | 1 => i12 | _ => i22
-        have hB : bSw.HasClause iB
-            [(match c'.val with | 0 => lSame0 | 1 => lSame1 | _ => lSame2).neg, col1 v₁ c'] := by
-          dsimp only [iB]
-          rcases c' with ⟨cv, hcv⟩
-          match cv with
-          | 0 => exact mSw _ _ (mC _ _ (hm1 _ _ (hm _ _ h0_2_base)))
-          | 1 => exact mSw _ _ (mC _ _ (hm1 _ _ (hm _ _ h1_2_base)))
-          | 2 => exact mSw _ _ (mC _ _ (hm1 _ _ (hm _ _ h2_2_base)))
-        obtain ⟨bR, ltR, upR, iR, hcR, mR, lastR⟩ := dagPushResLit bSw (col1 v₁ c') iB iSw
-          [(match c'.val with | 0 => lSame0 | 1 => lSame1 | _ => lSame2).neg, col1 v₁ c']
-          [lER.neg, (col1 v₁ c').neg, (col2 v₂ c').neg]
-          [lER.neg, (col2 u₂ c').neg, (col2 v₂ c').neg,
-            (match c'.val with | 0 => lSame0 | 1 => lSame1 | _ => lSame2).neg]
-          hB hcSw (by simp) (by simp)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-        exact
-          { out := bR, lt := by omega, up := by omega, idx := iR, hasC := hcR
-            mono := fun i X h => mR _ _ (mSw _ _ (mC _ _ h)), lastEq := lastR }
-      else by
-        obtain ⟨bA, ltA, upA, iAm, hcAm, mA, _⟩ :=
-          emitAmoSym (certJ.mono (fun i X h => hm1 _ _ (hm _ _ (hm0 _ _ h))))
-            (joinIn1 G₁.numV G₂.numV h2pos u₁) c c' (Ne.symm hEqC)
-        obtain ⟨bSw, ltSw, upSw, iSw, hcSw, mSw, _⟩ :=
-          swapGuardClause bA lAct lER [(col1 u₁ c).neg, (col1 u₁ c').neg]
-            i61 iAm (mA _ _ (hm1 _ _ (hm _ _ hER_act))) hcAm
-        let iA : Nat := match c'.val with | 0 => i01 | 1 => i11 | _ => i21
-        have hA : bSw.HasClause iA
-            [(match c'.val with | 0 => lSame0 | 1 => lSame1 | _ => lSame2).neg, col1 u₁ c'] := by
-          dsimp only [iA]
-          rcases c' with ⟨cv, hcv⟩
-          match cv with
-          | 0 => exact mSw _ _ (mA _ _ (hm1 _ _ (hm _ _ h0_1_base)))
-          | 1 => exact mSw _ _ (mA _ _ (hm1 _ _ (hm _ _ h1_1_base)))
-          | 2 => exact mSw _ _ (mA _ _ (hm1 _ _ (hm _ _ h2_1_base)))
-        have hcol21 : col2 u₂ c = col1 u₁ c := by dsimp only [col1, col2]; rw [huEq]
-        obtain ⟨bR, ltR, upR, iR, hcR, mR, lastR⟩ := dagPushResLit bSw (col1 u₁ c') iA iSw
-          [(match c'.val with | 0 => lSame0 | 1 => lSame1 | _ => lSame2).neg, col1 u₁ c']
-          [lER.neg, (col1 u₁ c).neg, (col1 u₁ c').neg]
-          [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg,
-            (match c'.val with | 0 => lSame0 | 1 => lSame1 | _ => lSame2).neg]
-          hA hcSw (by simp) (by simp)
-          (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-          (fun x hx => by
-            clear * - hx hcol21; rw [hcol21]
-            simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-        exact
-          { out := bR, lt := by omega, up := by omega, idx := iR, hasC := hcR
-            mono := fun i X h => mR _ _ (mSw _ _ (mA _ _ h)), lastEq := lastR }
-    obtain ⟨be0, lte0, upe0, ie0, hce0, me0, _⟩ := elimSame ⟨0, by omega⟩ b' (fun _ _ h => h)
-    obtain ⟨be1, lte1, upe1, ie1, hce1, me1, _⟩ := elimSame ⟨1, by omega⟩ be0 me0
-    obtain ⟨be2, lte2, upe2, ie2, hce2, me2, _⟩ := elimSame ⟨2, by omega⟩ be1 (fun i X h => me1 _ _ (me0 _ _ h))
-    obtain ⟨bq0, ltq0, upq0, iq0, hcq0, mq0, _⟩ := dagPushResLit be2 lSame0 iERSp ie0
-      [lER.neg, lSame0, lSame1, lSame2] [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg, lSame0.neg]
-      [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg, lSame1, lSame2]
-      (me2 _ _ (me1 _ _ (me0 _ _ (hm _ _ hcERSp)))) (me2 _ _ (me1 _ _ hce0)) (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    obtain ⟨bq1, ltq1, upq1, iq1, hcq1, mq1, _⟩ := dagPushResLit bq0 lSame1 iq0 ie1
-      [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg, lSame1, lSame2]
-      [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg, lSame1.neg]
-      [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg, lSame2]
-      hcq0 (mq0 _ _ (me2 _ _ hce1)) (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    obtain ⟨bq2, ltq2, upq2, iq2, hcq2, mq2, lastq2⟩ := dagPushResLit bq1 lSame2 iq1 ie2
-      [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg, lSame2]
-      [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg, lSame2.neg]
-      [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg]
-      hcq1 (mq1 _ _ (mq0 _ _ hce2)) (by simp) (by simp)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-      (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    exact
-      { out := bq2, lt := by omega, up := by omega, idx := iq2, hasC := hcq2
-        mono := fun i X h => mq2 _ _ (mq1 _ _ (mq0 _ _ (me2 _ _ (me1 _ _ (me0 _ _ h)))))
-        lastEq := lastq2 }
-  -- Build `GuardedColorCert` for `G₁` under `lEL`
-  let cG1 := buildGuardedColorCert bERSp G₁ lEL col1 16 16 16
-    (fun v b' hm =>
-      let p := certJ.alo (joinIn1 G₁.numV G₂.numV h2pos v)
-      dagStepWeakenBound (swapGuardClause b' lAct lEL _ i51 p.1
-        (hm _ _ hEL_act) (hm _ _ (hm0 _ _ p.2))) (by omega))
-    (fun v c₁ c₂ hlt b' hm =>
-      let p := certJ.amo (joinIn1 G₁.numV G₂.numV h2pos v) c₁ c₂ hlt
-      dagStepWeakenBound (swapGuardClause b' lAct lEL _ i51 p.1
-        (hm _ _ hEL_act) (hm _ _ (hm0 _ _ p.2))) (by omega))
-    (fun x y _ hxy c b' hm =>
-      if h1 : x = u₁ ∧ y = v₁ then by
-        rw [h1.1, h1.2]
-        exact dagStepWeakenBound (emitLeftMissing c b' hm) (by omega)
-      else if h2 : x = v₁ ∧ y = u₁ then by
-        rw [h2.1, h2.2]
-        let s := emitLeftMissing c b' hm
-        let sw := dagPushWeaken s.out s.idx
-          [lEL.neg, (col1 u₁ c).neg, (col1 v₁ c).neg]
-          [lEL.neg, (col1 v₁ c).neg, (col1 u₁ c).neg] s.hasC (fun z hz => by
-            clear * - hz; simp only [List.mem_cons, List.not_mem_nil, or_false] at hz ⊢; tauto)
-        exact
-          { out := sw.out, lt := Nat.lt_trans s.lt sw.lt, up := by have h1 := s.up; have h2 := sw.up; omega
-            idx := sw.idx, hasC := sw.hasC, mono := fun i X h => sw.mono _ _ (s.mono _ _ h), lastEq := sw.lastEq }
-      else by
-        let p := emitEdgeSym (certJ.mono (fun i X h => hm _ _ (hm0 _ _ h)))
-          (joinIn1 G₁.numV G₂.numV h2pos x) (joinIn1 G₁.numV G₂.numV h2pos y)
-          (hajosJoin_adj_in1 he₁ he₂ x y hxy h1 h2) c
-        let sw := swapGuardClause p.out lAct lEL _ i51 p.idx
-          (p.mono _ _ (hm _ _ hEL_act)) p.hasC
-        exact
-          { out := sw.out, lt := Nat.lt_trans p.lt sw.lt, up := by have h1 := p.up; have h2 := sw.up; omega
-            idx := sw.idx, hasC := sw.hasC, mono := fun i X h => sw.mono _ _ (p.mono _ _ h), lastEq := sw.lastEq })
-  -- Build `GuardedColorCert` for `G₂` under `lER`
-  let cG2 := buildGuardedColorCert cG1.out G₂ lER col2 16 16 16
-    (fun v b' hm =>
-      let p := certJ.alo (joinIn2 G₁.numV G₂.numV u₁ u₂ v)
-      dagStepWeakenBound (swapGuardClause b' lAct lER _ i61 p.1
-        (hm _ _ (cG1.mono _ _ hER_act)) (hm _ _ (cG1.mono _ _ (hm0 _ _ p.2)))) (by omega))
-    (fun v c₁ c₂ hlt b' hm =>
-      let p := certJ.amo (joinIn2 G₁.numV G₂.numV u₁ u₂ v) c₁ c₂ hlt
-      dagStepWeakenBound (swapGuardClause b' lAct lER _ i61 p.1
-        (hm _ _ (cG1.mono _ _ hER_act)) (hm _ _ (cG1.mono _ _ (hm0 _ _ p.2)))) (by omega))
-    (fun x y _ hxy c b' hm =>
-      if h1 : x = u₂ ∧ y = v₂ then by
-        rw [h1.1, h1.2]
-        exact dagStepWeakenBound (emitRightMissing c b' (fun i X h => hm _ _ (cG1.mono _ _ h))) (by omega)
-      else if h2 : x = v₂ ∧ y = u₂ then by
-        rw [h2.1, h2.2]
-        let s := emitRightMissing c b' (fun i X h => hm _ _ (cG1.mono _ _ h))
-        let sw := dagPushWeaken s.out s.idx
-          [lER.neg, (col2 u₂ c).neg, (col2 v₂ c).neg]
-          [lER.neg, (col2 v₂ c).neg, (col2 u₂ c).neg] s.hasC (fun z hz => by
-            clear * - hz; simp only [List.mem_cons, List.not_mem_nil, or_false] at hz ⊢; tauto)
-        exact
-          { out := sw.out, lt := Nat.lt_trans s.lt sw.lt, up := by have h1 := s.up; have h2 := sw.up; omega
-            idx := sw.idx, hasC := sw.hasC, mono := fun i X h => sw.mono _ _ (s.mono _ _ h), lastEq := sw.lastEq }
-      else by
-        let p := emitEdgeSym (certJ.mono (fun i X h => hm _ _ (cG1.mono _ _ (hm0 _ _ h))))
-          (joinIn2 G₁.numV G₂.numV u₁ u₂ x) (joinIn2 G₁.numV G₂.numV u₁ u₂ y)
-          (hajosJoin_adj_in2 he₁ he₂ x y hxy h1 h2) c
-        let sw := swapGuardClause p.out lAct lER _ i61 p.idx
-          (p.mono _ _ (hm _ _ (cG1.mono _ _ hER_act))) p.hasC
-        exact
-          { out := sw.out, lt := Nat.lt_trans p.lt sw.lt, up := by have h1 := p.up; have h2 := sw.up; omega
-            idx := sw.idx, hasC := sw.hasC, mono := fun i X h => sw.mono _ _ (p.mono _ _ h), lastEq := sw.lastEq })
-  exact
-    { out := cG2.out
-      up := by
-        have h10 := cG1.up; have h11 := cG2.up
-        have hm1 := cert_bound_mul_16 G₁.numV
-        have hm2 := cert_bound_mul_16 G₂.numV
-        omega
-      cert₁ := cG1.cert.mono cG2.mono
-      cert₂ := cG2.cert
-      iBack := iBack
-      hBack := cG2.mono _ _ (cG1.mono _ _ (hmERSp _ _ (hmSp3 _ _ hcBack)))
-      mono := fun i X h => cG2.mono _ _ (cG1.mono _ _ (hm0 _ _ h)) }
+      (fun y c => rawWireToLit hN (colJ (joinIn2 G₁.numV G₂.numV u₁ u₂ y) c)) :=
+  let J := hajosJoin G₁ G₂ u₁ v₁ u₂ v₂ he₁ he₂
+  let colJL : Fin J.numV → Fin 3 → Lit (n + raw.length) := fun w c => rawWireToLit hN (colJ w c)
+  let js := emitJoinSetup hN G₁ G₂ u₁ v₁ u₂ v₂ he₁ he₂ act colJ jr hjr hact h2pos ha0 ha1 ha2 hb0 hb1 hb2 b
+  let toJ1 : Fin G₁.numV → Fin J.numV := joinIn1 G₁.numV G₂.numV h2pos
+  let toJ2 : Fin G₂.numV → Fin J.numV := joinIn2 G₁.numV G₂.numV u₁ u₂
+  have huEq : toJ2 u₂ = toJ1 u₁ := Fin.ext (by simp only [toJ1, toJ2, joinIn1, joinIn2, ↓reduceDIte])
+  let cG1 := emitJoinSideCert certJ js.mono js.iELAct js.hELAct toJ1 u₁ v₁
+    (fun x y => hajosJoin_adj_in1 he₁ he₂ x y)
+    (fun c b' hm => dagStepWeakenBound (emitJoinLeftMissing js c b' hm) (by decide))
+  let cG2 := emitJoinSideCert certJ (fun i X h => cG1.mono _ _ (js.mono _ _ h))
+    js.iERAct (cG1.mono _ _ js.hERAct) toJ2 u₂ v₂
+    (fun x y => hajosJoin_adj_in2 he₁ he₂ x y)
+    (fun c b' hm => emitJoinRightMissing js certJ (toJ1 u₁) (toJ1 v₁) (toJ2 u₂) (toJ2 v₂)
+      (hajosJoin_adj_cross he₁ he₂) (fun _ => rfl) (fun _ => rfl) huEq c b'
+      (fun i X h => hm _ _ (cG1.mono _ _ h)))
+  { out := cG2.out
+    up := by
+      have h0 := js.up; have h1 := cG1.up; have h2 := cG2.up
+      have hm1 := cert_bound_mul_16 G₁.numV
+      have hm2 := cert_bound_mul_16 G₂.numV
+      omega
+    cert₁ := cG1.cert.mono cG2.mono
+    cert₂ := cG2.cert
+    iBack := js.iBack
+    hBack := cG2.mono _ _ (cG1.mono _ _ js.hBack)
+    mono := fun i X h => cG2.mono _ _ (cG1.mono _ _ (js.mono _ _ h)) }
 
 /-- Record of merging two candidate guarded colorings `(e1, col1)` and `(e2, col2)` for a graph `G`
 into `(eOut = e1 ∨ e2, colOut = e1 ? col1 : col2)`. -/
@@ -1783,6 +1796,26 @@ private structure MuxTablePrefix {N : Nat} {extCNF : CNF N} (b : DAGResBuilder e
   hNegBwd : ∀ v (hv : v.val < t) c, out.HasClause (iNegBwd v hv c) [lSel, (col2 v c).neg, colOut v c]
   mono : ∀ i X, b.HasClause i X → out.HasClause i X
 
+private theorem muxTableClause {N : Nat} {extCNF : CNF N} {b' : DAGResBuilder extCNF}
+    {t nv : Nat} (ht : t < nv)
+    (iPrev : (v : Fin nv) → v.val < t → Fin 3 → Nat) (i0 i1 i2 : Nat)
+    (P : Fin nv → Fin 3 → Clause N)
+    (hPrev : ∀ v (hv : v.val < t) c, b'.HasClause (iPrev v hv c) (P v c))
+    (h0 : b'.HasClause i0 (P ⟨t, ht⟩ ⟨0, by omega⟩))
+    (h1 : b'.HasClause i1 (P ⟨t, ht⟩ ⟨1, by omega⟩))
+    (h2 : b'.HasClause i2 (P ⟨t, ht⟩ ⟨2, by omega⟩))
+    (v : Fin nv) (hv : v.val < t + 1) (c : Fin 3) :
+    b'.HasClause
+      (if hlt : v.val < t then iPrev v hlt c
+       else match c.val with | 0 => i0 | 1 => i1 | _ => i2)
+      (P v c) := by
+  by_cases hlt : v.val < t
+  · simp only [hlt, ↓reduceDIte]; exact hPrev v hlt c
+  · simp only [hlt, ↓reduceDIte]
+    have heq : v = ⟨t, ht⟩ := Fin.ext (Nat.le_antisymm (Nat.lt_succ_iff.mp hv) (Nat.not_lt.mp hlt))
+    subst heq; rcases c with ⟨cv, hcv⟩
+    match cv with | 0 => exact h0 | 1 => exact h1 | 2 => exact h2
+
 private def emitMuxTableStep {n : Nat} {cnf : CNF n} {raw : List RawGate}
     (hN : 0 < n + raw.length) {G : HajosGraph} (mr : MergeRec G) (hmr : MergeRecValid n raw mr)
     {b : DAGResBuilder (erExtendedCNF cnf (raw.map (rawGateToERDef hN)))}
@@ -1815,74 +1848,38 @@ private def emitMuxTableStep {n : Nat} {cnf : CNF n} {raw : List RawGate}
         match c.val with | 0 => m0.iNegFwd | 1 => m1.iNegFwd | _ => m2.iNegFwd
       iNegBwd := fun v hv c => if hlt : v.val < t then prev.iNegBwd v hlt c else
         match c.val with | 0 => m0.iNegBwd | 1 => m1.iNegBwd | _ => m2.iNegBwd
-      hPosFwd := fun v hv c => by
-        by_cases hlt : v.val < t
-        · simp only [hlt, ↓reduceDIte]; exact hm02 _ _ (prev.hPosFwd v hlt c)
-        · simp only [hlt, ↓reduceDIte]
-          have heq : v = vCur := Fin.ext (by dsimp only [vCur]; omega)
-          subst heq; rcases c with ⟨cv, hcv⟩
-          match cv with
-          | 0 =>
-              have hr := (hmr.2 vCur c0).2
-              exact hasClause_eq (m2.mono _ _ (m1.mono _ _ m0.hPosFwd))
-                (by simp only [hr.1, hr.2.1, c0])
-          | 1 =>
-              have hr := (hmr.2 vCur c1).2
-              exact hasClause_eq (m2.mono _ _ m1.hPosFwd) (by simp only [hr.1, hr.2.1, c1])
-          | 2 =>
-              have hr := (hmr.2 vCur c2).2
-              exact hasClause_eq m2.hPosFwd (by simp only [hr.1, hr.2.1, c2])
-      hPosBwd := fun v hv c => by
-        by_cases hlt : v.val < t
-        · simp only [hlt, ↓reduceDIte]; exact hm02 _ _ (prev.hPosBwd v hlt c)
-        · simp only [hlt, ↓reduceDIte]
-          have heq : v = vCur := Fin.ext (by dsimp only [vCur]; omega)
-          subst heq; rcases c with ⟨cv, hcv⟩
-          match cv with
-          | 0 =>
-              have hr := (hmr.2 vCur c0).2
-              exact hasClause_eq (m2.mono _ _ (m1.mono _ _ m0.hPosBwd))
-                (by simp only [hr.1, hr.2.1, c0])
-          | 1 =>
-              have hr := (hmr.2 vCur c1).2
-              exact hasClause_eq (m2.mono _ _ m1.hPosBwd) (by simp only [hr.1, hr.2.1, c1])
-          | 2 =>
-              have hr := (hmr.2 vCur c2).2
-              exact hasClause_eq m2.hPosBwd (by simp only [hr.1, hr.2.1, c2])
-      hNegFwd := fun v hv c => by
-        by_cases hlt : v.val < t
-        · simp only [hlt, ↓reduceDIte]; exact hm02 _ _ (prev.hNegFwd v hlt c)
-        · simp only [hlt, ↓reduceDIte]
-          have heq : v = vCur := Fin.ext (by dsimp only [vCur]; omega)
-          subst heq; rcases c with ⟨cv, hcv⟩
-          match cv with
-          | 0 =>
-              have hr := (hmr.2 vCur c0).2
-              exact hasClause_eq (m2.mono _ _ (m1.mono _ _ m0.hNegFwd))
-                (by simp only [hr.1, hr.2.2, c0])
-          | 1 =>
-              have hr := (hmr.2 vCur c1).2
-              exact hasClause_eq (m2.mono _ _ m1.hNegFwd) (by simp only [hr.1, hr.2.2, c1])
-          | 2 =>
-              have hr := (hmr.2 vCur c2).2
-              exact hasClause_eq m2.hNegFwd (by simp only [hr.1, hr.2.2, c2])
-      hNegBwd := fun v hv c => by
-        by_cases hlt : v.val < t
-        · simp only [hlt, ↓reduceDIte]; exact hm02 _ _ (prev.hNegBwd v hlt c)
-        · simp only [hlt, ↓reduceDIte]
-          have heq : v = vCur := Fin.ext (by dsimp only [vCur]; omega)
-          subst heq; rcases c with ⟨cv, hcv⟩
-          match cv with
-          | 0 =>
-              have hr := (hmr.2 vCur c0).2
-              exact hasClause_eq (m2.mono _ _ (m1.mono _ _ m0.hNegBwd))
-                (by simp only [hr.1, hr.2.2, c0])
-          | 1 =>
-              have hr := (hmr.2 vCur c1).2
-              exact hasClause_eq (m2.mono _ _ m1.hNegBwd) (by simp only [hr.1, hr.2.2, c1])
-          | 2 =>
-              have hr := (hmr.2 vCur c2).2
-              exact hasClause_eq m2.hNegBwd (by simp only [hr.1, hr.2.2, c2])
+      hPosFwd := muxTableClause ht prev.iPosFwd m0.iPosFwd m1.iPosFwd m2.iPosFwd _
+        (fun v hlt c => hm02 _ _ (prev.hPosFwd v hlt c))
+        (hasClause_eq (m2.mono _ _ (m1.mono _ _ m0.hPosFwd))
+          (by have hr := (hmr.2 vCur c0).2; simp only [hr.1, hr.2.1, c0, vCur]))
+        (hasClause_eq (m2.mono _ _ m1.hPosFwd)
+          (by have hr := (hmr.2 vCur c1).2; simp only [hr.1, hr.2.1, c1, vCur]))
+        (hasClause_eq m2.hPosFwd
+          (by have hr := (hmr.2 vCur c2).2; simp only [hr.1, hr.2.1, c2, vCur]))
+      hPosBwd := muxTableClause ht prev.iPosBwd m0.iPosBwd m1.iPosBwd m2.iPosBwd _
+        (fun v hlt c => hm02 _ _ (prev.hPosBwd v hlt c))
+        (hasClause_eq (m2.mono _ _ (m1.mono _ _ m0.hPosBwd))
+          (by have hr := (hmr.2 vCur c0).2; simp only [hr.1, hr.2.1, c0, vCur]))
+        (hasClause_eq (m2.mono _ _ m1.hPosBwd)
+          (by have hr := (hmr.2 vCur c1).2; simp only [hr.1, hr.2.1, c1, vCur]))
+        (hasClause_eq m2.hPosBwd
+          (by have hr := (hmr.2 vCur c2).2; simp only [hr.1, hr.2.1, c2, vCur]))
+      hNegFwd := muxTableClause ht prev.iNegFwd m0.iNegFwd m1.iNegFwd m2.iNegFwd _
+        (fun v hlt c => hm02 _ _ (prev.hNegFwd v hlt c))
+        (hasClause_eq (m2.mono _ _ (m1.mono _ _ m0.hNegFwd))
+          (by have hr := (hmr.2 vCur c0).2; simp only [hr.1, hr.2.2, c0, vCur]))
+        (hasClause_eq (m2.mono _ _ m1.hNegFwd)
+          (by have hr := (hmr.2 vCur c1).2; simp only [hr.1, hr.2.2, c1, vCur]))
+        (hasClause_eq m2.hNegFwd
+          (by have hr := (hmr.2 vCur c2).2; simp only [hr.1, hr.2.2, c2, vCur]))
+      hNegBwd := muxTableClause ht prev.iNegBwd m0.iNegBwd m1.iNegBwd m2.iNegBwd _
+        (fun v hlt c => hm02 _ _ (prev.hNegBwd v hlt c))
+        (hasClause_eq (m2.mono _ _ (m1.mono _ _ m0.hNegBwd))
+          (by have hr := (hmr.2 vCur c0).2; simp only [hr.1, hr.2.2, c0, vCur]))
+        (hasClause_eq (m2.mono _ _ m1.hNegBwd)
+          (by have hr := (hmr.2 vCur c1).2; simp only [hr.1, hr.2.2, c1, vCur]))
+        (hasClause_eq m2.hNegBwd
+          (by have hr := (hmr.2 vCur c2).2; simp only [hr.1, hr.2.2, c2, vCur]))
       mono := fun i X h => hm02 _ _ (prev.mono _ _ h) }
 
 private def emitMuxTableLoop {n : Nat} {cnf : CNF n} {raw : List RawGate}
@@ -1920,41 +1917,31 @@ private def emitMergeNeg2 {N : Nat} {extCNF : CNF N} (b : DAGResBuilder extCNF)
     (hPFb : b.HasClause iPFb [lE1.neg, bOut.neg, b1])
     (hNFa : b.HasClause iNFa [lE1, aOut.neg, a2])
     (hNFb : b.HasClause iNFb [lE1, bOut.neg, b2]) :
-    DAGResStepOut b 6 [lOut.neg, aOut.neg, bOut.neg] := by
-  obtain ⟨bb1, lt1, up1, i1, hc1, m1, _⟩ := dagPushResLit b a1 iPFa iC1
+    DAGResStepOut b 6 [lOut.neg, aOut.neg, bOut.neg] :=
+  let r1 := dagPushResLit b a1 iPFa iC1
     [lE1.neg, aOut.neg, a1] [lE1.neg, a1.neg, b1.neg] [lE1.neg, aOut.neg, b1.neg]
-    hPFa hC1 (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb2, lt2, up2, i2, hc2, m2, _⟩ := dagPushResLit bb1 b1 iPFb i1
+    hPFa hC1 mem2 mem1 (sub3 in0 in1 inP) (sub3 in0 inP in2)
+  let r2 := dagPushResLit r1.out b1 iPFb r1.idx
     [lE1.neg, bOut.neg, b1] [lE1.neg, aOut.neg, b1.neg] [lE1.neg, aOut.neg, bOut.neg]
-    (m1 _ _ hPFb) hc1 (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb3, lt3, up3, i3, hc3, m3, _⟩ := dagPushResLit bb2 lE2 iOr3 iC2
+    (r1.mono _ _ hPFb) r1.hasC mem2 mem2 (sub3 in0 in2 inP) (sub3 in0 in1 inP)
+  let r3 := dagPushResLit r2.out lE2 iOr3 iC2
     [lOut.neg, lE1, lE2] [lE2.neg, a2.neg, b2.neg] [lOut.neg, lE1, a2.neg, b2.neg]
-    (m2 _ _ (m1 _ _ hOr3)) (m2 _ _ (m1 _ _ hC2)) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb4, lt4, up4, i4, hc4, m4, _⟩ := dagPushResLit bb3 a2 iNFa i3
+    (r2.mono _ _ (r1.mono _ _ hOr3)) (r2.mono _ _ (r1.mono _ _ hC2))
+    mem2 mem0 (sub3 in0 in1 inP) (sub3 inP in2 in3)
+  let r4 := dagPushResLit r3.out a2 iNFa r3.idx
     [lE1, aOut.neg, a2] [lOut.neg, lE1, a2.neg, b2.neg] [lOut.neg, lE1, aOut.neg, b2.neg]
-    (m3 _ _ (m2 _ _ (m1 _ _ hNFa))) hc3 (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb5, lt5, up5, i5, hc5, m5, _⟩ := dagPushResLit bb4 b2 iNFb i4
+    (r3.mono _ _ (r2.mono _ _ (r1.mono _ _ hNFa))) r3.hasC
+    mem2 mem2 (sub3 in1 in2 inP) (sub4 in0 in1 inP in3)
+  let r5 := dagPushResLit r4.out b2 iNFb r4.idx
     [lE1, bOut.neg, b2] [lOut.neg, lE1, aOut.neg, b2.neg] [lOut.neg, lE1, aOut.neg, bOut.neg]
-    (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ hNFb)))) hc4 (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb6, lt6, up6, i6, hc6, m6, last6⟩ := dagPushResLit bb5 lE1 i5 i2
+    (r4.mono _ _ (r3.mono _ _ (r2.mono _ _ (r1.mono _ _ hNFb)))) r4.hasC
+    mem2 mem3 (sub3 in1 in3 inP) (sub4 in0 in1 in2 inP)
+  let r6 := dagPushResLit r5.out lE1 r5.idx r2.idx
     [lOut.neg, lE1, aOut.neg, bOut.neg] [lE1.neg, aOut.neg, bOut.neg] [lOut.neg, aOut.neg, bOut.neg]
-    hc5 (m5 _ _ (m4 _ _ (m3 _ _ hc2))) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  exact
-    { out := bb6, lt := by omega, up := by omega, idx := i6, hasC := hc6
-      mono := fun i X h => m6 _ _ (m5 _ _ (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ h)))))
-      lastEq := last6 }
+    r5.hasC (r5.mono _ _ (r4.mono _ _ (r3.mono _ _ r2.hasC)))
+    mem1 mem0 (sub4 in0 inP in1 in2) (sub3 inP in1 in2)
+  dagStepWeakenBound
+    (stepSeq r1 (stepSeq r2 (stepSeq r3 (stepSeq r4 (stepSeq r5 r6))))) (by decide)
 
 /-- Helper: merge two guarded at-least-one clauses `[e1.neg, a0, a1, a2]` and
 `[e2.neg, b0, b1, b2]` into `[eOut.neg, o0, o1, o2]` in `8` resolution steps. -/
@@ -1970,51 +1957,39 @@ private def emitMergeAlo {N : Nat} {extCNF : CNF N} (b : DAGResBuilder extCNF)
     (hNB0 : b.HasClause iNB0 [lE1, b0.neg, o0])
     (hNB1 : b.HasClause iNB1 [lE1, b1.neg, o1])
     (hNB2 : b.HasClause iNB2 [lE1, b2.neg, o2]) :
-    DAGResStepOut b 8 [lOut.neg, o0, o1, o2] := by
-  obtain ⟨bb1, lt1, up1, i1, hc1, m1, _⟩ := dagPushResLit b a0 iC1 iPB0
+    DAGResStepOut b 8 [lOut.neg, o0, o1, o2] :=
+  let r1 := dagPushResLit b a0 iC1 iPB0
     [lE1.neg, a0, a1, a2] [lE1.neg, a0.neg, o0] [lE1.neg, o0, a1, a2]
-    hC1 hPB0 (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb2, lt2, up2, i2, hc2, m2, _⟩ := dagPushResLit bb1 a1 i1 iPB1
+    hC1 hPB0 mem1 mem1 (sub4 in0 inP in2 in3) (sub3 in0 inP in1)
+  let r2 := dagPushResLit r1.out a1 r1.idx iPB1
     [lE1.neg, o0, a1, a2] [lE1.neg, a1.neg, o1] [lE1.neg, o0, o1, a2]
-    hc1 (m1 _ _ hPB1) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb3, lt3, up3, i3, hc3, m3, _⟩ := dagPushResLit bb2 a2 i2 iPB2
+    r1.hasC (r1.mono _ _ hPB1) mem2 mem1 (sub4 in0 in1 inP in3) (sub3 in0 inP in2)
+  let r3 := dagPushResLit r2.out a2 r2.idx iPB2
     [lE1.neg, o0, o1, a2] [lE1.neg, a2.neg, o2] [lE1.neg, o0, o1, o2]
-    hc2 (m2 _ _ (m1 _ _ hPB2)) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb4, lt4, up4, i4, hc4, m4, _⟩ := dagPushResLit bb3 lE2 iOr3 iC2
+    r2.hasC (r2.mono _ _ (r1.mono _ _ hPB2)) mem3 mem1 (sub4 in0 in1 in2 inP) (sub3 in0 inP in3)
+  let r4 := dagPushResLit r3.out lE2 iOr3 iC2
     [lOut.neg, lE1, lE2] [lE2.neg, b0, b1, b2] [lOut.neg, lE1, b0, b1, b2]
-    (m3 _ _ (m2 _ _ (m1 _ _ hOr3))) (m3 _ _ (m2 _ _ (m1 _ _ hC2))) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb5, lt5, up5, i5, hc5, m5, _⟩ := dagPushResLit bb4 b0 i4 iNB0
+    (r3.mono _ _ (r2.mono _ _ (r1.mono _ _ hOr3))) (r3.mono _ _ (r2.mono _ _ (r1.mono _ _ hC2)))
+    mem2 mem0 (sub3 in0 in1 inP) (sub4 inP in2 in3 in4)
+  let r5 := dagPushResLit r4.out b0 r4.idx iNB0
     [lOut.neg, lE1, b0, b1, b2] [lE1, b0.neg, o0] [lOut.neg, lE1, o0, b1, b2]
-    hc4 (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ hNB0)))) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb6, lt6, up6, i6, hc6, m6, _⟩ := dagPushResLit bb5 b1 i5 iNB1
+    r4.hasC (r4.mono _ _ (r3.mono _ _ (r2.mono _ _ (r1.mono _ _ hNB0))))
+    mem2 mem1 (sub5 in0 in1 inP in3 in4) (sub3 in1 inP in2)
+  let r6 := dagPushResLit r5.out b1 r5.idx iNB1
     [lOut.neg, lE1, o0, b1, b2] [lE1, b1.neg, o1] [lOut.neg, lE1, o0, o1, b2]
-    hc5 (m5 _ _ (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ hNB1))))) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb7, lt7, up7, i7, hc7, m7, _⟩ := dagPushResLit bb6 b2 i6 iNB2
+    r5.hasC (r5.mono _ _ (r4.mono _ _ (r3.mono _ _ (r2.mono _ _ (r1.mono _ _ hNB1)))))
+    mem3 mem1 (sub5 in0 in1 in2 inP in4) (sub3 in1 inP in3)
+  let r7 := dagPushResLit r6.out b2 r6.idx iNB2
     [lOut.neg, lE1, o0, o1, b2] [lE1, b2.neg, o2] [lOut.neg, lE1, o0, o1, o2]
-    hc6 (m6 _ _ (m5 _ _ (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ hNB2)))))) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨bb8, lt8, up8, i8, hc8, m8, last8⟩ := dagPushResLit bb7 lE1 i7 i3
+    r6.hasC (r6.mono _ _ (r5.mono _ _ (r4.mono _ _ (r3.mono _ _ (r2.mono _ _ (r1.mono _ _ hNB2))))))
+    mem4 mem1 (sub5 in0 in1 in2 in3 inP) (sub3 in1 inP in4)
+  let r8 := dagPushResLit r7.out lE1 r7.idx r3.idx
     [lOut.neg, lE1, o0, o1, o2] [lE1.neg, o0, o1, o2] [lOut.neg, o0, o1, o2]
-    hc7 (m7 _ _ (m6 _ _ (m5 _ _ (m4 _ _ hc3)))) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  exact
-    { out := bb8, lt := by omega, up := by omega, idx := i8, hasC := hc8
-      mono := fun i X h => m8 _ _ (m7 _ _ (m6 _ _ (m5 _ _ (m4 _ _ (m3 _ _ (m2 _ _ (m1 _ _ h)))))))
-      lastEq := last8 }
+    r7.hasC (r7.mono _ _ (r6.mono _ _ (r5.mono _ _ (r4.mono _ _ r3.hasC))))
+    mem1 mem0 (sub5 in0 inP in1 in2 in3) (sub4 inP in1 in2 in3)
+  dagStepWeakenBound
+    (stepSeq r1 (stepSeq r2 (stepSeq r3 (stepSeq r4 (stepSeq r5 (stepSeq r6 (stepSeq r7 r8)))))))
+    (by decide)
 
 /-- Output of `emitMuxMerge`: merged `GuardedColorCert` for `G` plus backward unwind implications
 `[lOut, lE1.neg]` and `[lOut, lE2.neg]`. -/
@@ -2434,6 +2409,92 @@ private structure Pass1StepOut {n : Nat} {prev : List HajosGraph} {G : HajosGrap
   valid : StepPlanValid n buf.raw env sp
   nextInBounds : (stepNextEnv env sp).InBounds (n + buf.raw.length)
 
+private def pass1HomStep {n : Nat} {prev : List HajosGraph} {G : HajosGraph}
+    (M : Nat) (hM : ∀ H ∈ prev, H.numV ≤ M)
+    (gb : GateBuf n) (env : SlotEnv (prev ++ [G]))
+    (hRestB : env.restrict.InBounds (n + gb.raw.length))
+    (sGRaw : LineWireSlot (graphAt (prev ++ [G]) prev.length))
+    (hsGB : sGRaw.InBounds (n + gb.raw.length))
+    (j : Nat) (H : HajosGraph) (hj : prev[j]? = some H)
+    (f : Fin H.numV → Fin G.numV)
+    {step : HajosDAGRule prev G} (mkStep : MergeChoice H → StepPlan step)
+    (hValid : ∀ ch : MergeChoice H,
+      InsertChoiceValid n (allocInsertSlot gb env.restrict hRestB j hj
+        ((sGRaw.cast (graphAt_append_last prev _)).pullback f)
+        (lineWireSlot_pullback_inBounds _ (lineWireSlot_cast_inBounds _ hsGB))).buf.raw
+        env.restrict j hj ((sGRaw.cast (graphAt_append_last prev _)).pullback f) ch →
+      StepPlanValid n (allocInsertSlot gb env.restrict hRestB j hj
+        ((sGRaw.cast (graphAt_append_last prev _)).pullback f)
+        (lineWireSlot_pullback_inBounds _ (lineWireSlot_cast_inBounds _ hsGB))).buf.raw
+        env (mkStep ch))
+    (hNext : ∀ ch : MergeChoice H,
+      stepNextEnv env (mkStep ch) =
+        applyInsertEnv env.restrict j hj ((sGRaw.cast (graphAt_append_last prev _)).pullback f) ch) :
+    Pass1StepOut M gb env step :=
+  have hHM : H.numV ≤ M := hM H (List.mem_of_getElem? hj)
+  let cand := (sGRaw.cast (graphAt_append_last prev _)).pullback f
+  have hcandB : cand.InBounds (n + gb.raw.length) :=
+    lineWireSlot_pullback_inBounds _ (lineWireSlot_cast_inBounds _ hsGB)
+  let ins := allocInsertSlot gb env.restrict hRestB j hj cand hcandB
+  { buf := ins.buf, sp := mkStep ins.ch, ext := ins.ext
+    lenLe := by have := ins.lenLe; omega
+    valid := hValid ins.ch ins.valid
+    nextInBounds := by rw [hNext ins.ch]; exact ins.inBounds }
+
+private def pass1JoinStep {n : Nat} {prev : List HajosGraph} {G : HajosGraph}
+    (M : Nat) (hM : ∀ H ∈ prev, H.numV ≤ M)
+    (gb : GateBuf n) (env : SlotEnv (prev ++ [G]))
+    (hRestB : env.restrict.InBounds (n + gb.raw.length))
+    (sGRaw : LineWireSlot (graphAt (prev ++ [G]) prev.length))
+    (hcur : env prev.length = some sGRaw) (hsGB : sGRaw.InBounds (n + gb.raw.length))
+    (j₁ j₂ : Nat) (G₁ G₂ : HajosGraph) (hj₁ : prev[j₁]? = some G₁) (hj₂ : prev[j₂]? = some G₂)
+    (u₁ v₁ : Fin G₁.numV) (u₂ v₂ : Fin G₂.numV)
+    (he₁ : G₁.adj u₁ v₁ = true) (he₂ : G₂.adj u₂ v₂ = true)
+    (hEq : G = hajosJoin G₁ G₂ u₁ v₁ u₂ v₂ he₁ he₂) :
+    Pass1StepOut M gb env
+      (hEq ▸ HajosDAGRule.hajosJoin j₁ j₂ hj₁ hj₂ u₁ v₁ u₂ v₂ he₁ he₂) := by
+  subst hEq
+  have hM1 : G₁.numV ≤ M := hM G₁ (List.mem_of_getElem? hj₁)
+  have hM2 : G₂.numV ≤ M := hM G₂ (List.mem_of_getElem? hj₂)
+  let sG : LineWireSlot (hajosJoin G₁ G₂ u₁ v₁ u₂ v₂ he₁ he₂) :=
+    sGRaw.cast (graphAt_append_last prev _)
+  have hsG : sG.InBounds (n + gb.raw.length) := lineWireSlot_cast_inBounds _ hsGB
+  have h2pos : 0 < G₂.numV := Nat.lt_of_le_of_lt (Nat.zero_le _) u₂.isLt
+  let aj := gb.allocJoin sG.act
+    (sG.col (joinIn1 G₁.numV G₂.numV h2pos u₁) ⟨0, by omega⟩)
+    (sG.col (joinIn1 G₁.numV G₂.numV h2pos u₁) ⟨1, by omega⟩)
+    (sG.col (joinIn1 G₁.numV G₂.numV h2pos u₁) ⟨2, by omega⟩)
+    (sG.col (joinIn1 G₁.numV G₂.numV h2pos v₁) ⟨0, by omega⟩)
+    (sG.col (joinIn1 G₁.numV G₂.numV h2pos v₁) ⟨1, by omega⟩)
+    (sG.col (joinIn1 G₁.numV G₂.numV h2pos v₁) ⟨2, by omega⟩)
+    hsG.1 (hsG.2 _ _) (hsG.2 _ _) (hsG.2 _ _) (hsG.2 _ _) (hsG.2 _ _) (hsG.2 _ _)
+  have hleJ := extendsRaw_length_le aj.ext
+  have hRestB1 : env.restrict.InBounds (n + aj.buf.raw.length) :=
+    slotEnv_inBounds_mono (by omega) hRestB
+  let cand₁ : LineWireSlot G₁ := ⟨aj.join.wEL, fun x c => sG.col (joinIn1 G₁.numV G₂.numV h2pos x) c⟩
+  have hc1B : cand₁.InBounds (n + aj.buf.raw.length) :=
+    ⟨aj.wELLt, fun x c => Nat.lt_of_lt_of_le (hsG.2 _ _) (by omega)⟩
+  let ins1 := allocInsertSlot aj.buf env.restrict hRestB1 j₁ hj₁ cand₁ hc1B
+  have hle1 := extendsRaw_length_le ins1.ext
+  let cand₂ : LineWireSlot G₂ := ⟨aj.join.wER, fun y c => sG.col (joinIn2 G₁.numV G₂.numV u₁ u₂ y) c⟩
+  have hc2B : cand₂.InBounds (n + ins1.buf.raw.length) :=
+    ⟨Nat.lt_of_lt_of_le aj.wERLt (by omega),
+     fun y c => Nat.lt_of_lt_of_le (hsG.2 _ _) (by omega)⟩
+  let ins2 := allocInsertSlot ins1.buf (applyInsertEnv env.restrict j₁ hj₁ cand₁ ins1.ch)
+    ins1.inBounds j₂ hj₂ cand₂ hc2B
+  have hext12 : ExtendsRaw aj.buf.raw ins2.buf.raw := extendsRaw_trans ins1.ext ins2.ext
+  exact
+    { buf := ins2.buf
+      sp := .hajosJoin j₁ j₂ hj₁ hj₂ u₁ v₁ u₂ v₂ he₁ he₂ aj.join ins1.ch ins2.ch
+      ext := extendsRaw_trans aj.ext hext12
+      lenLe := by have h0 := aj.len; have h1 := ins1.lenLe; have h2 := ins2.lenLe; omega
+      valid := by
+        dsimp only [StepPlanValid]; rw [hcur]
+        exact ⟨joinRecValid_extends hext12 aj.valid,
+          aj.hact, aj.ha0, aj.ha1, aj.ha2, aj.hb0, aj.hb1, aj.hb2,
+          insertChoiceValid_extends ins2.ext ins1.valid, ins2.valid⟩
+      nextInBounds := by dsimp only [stepNextEnv]; rw [hcur]; exact ins2.inBounds }
+
 private def pass1OneStep {n : Nat} {prev : List HajosGraph} {G : HajosGraph}
     (M : Nat) (hM : ∀ H ∈ prev, H.numV ≤ M)
     (gb : GateBuf n) (env : SlotEnv (prev ++ [G])) (henv : env.InBounds (n + gb.raw.length))
@@ -2457,82 +2518,23 @@ private def pass1OneStep {n : Nat} {prev : List HajosGraph} {G : HajosGraph}
               valid := by dsimp only [StepPlanValid]; rw [hcur]; rfl
               nextInBounds := hRestB }
       | @addVertex j H hj =>
-          have hHM : H.numV ≤ M := hM H (List.mem_of_getElem? hj)
-          let sG : LineWireSlot (addVertex H) := sGRaw.cast (graphAt_append_last prev _)
-          let cand := sG.pullback (fun v => ⟨v.val, Nat.lt_succ_of_lt v.isLt⟩)
-          have hcandB : cand.InBounds (n + gb.raw.length) :=
-            lineWireSlot_pullback_inBounds _ (lineWireSlot_cast_inBounds _ hsGB)
-          let ins := allocInsertSlot gb env.restrict hRestB j hj cand hcandB
-          exact
-            { buf := ins.buf, sp := .addVertex j hj ins.ch, ext := ins.ext
-              lenLe := by have := ins.lenLe; omega
-              valid := by dsimp only [StepPlanValid]; rw [hcur]; exact ins.valid
-              nextInBounds := by dsimp only [stepNextEnv]; rw [hcur]; exact ins.inBounds }
+          exact pass1HomStep M hM gb env hRestB sGRaw hsGB j H hj
+            (fun v => ⟨v.val, Nat.lt_succ_of_lt v.isLt⟩) (StepPlan.addVertex j hj)
+            (fun ch h => by dsimp only [StepPlanValid]; rw [hcur]; exact h)
+            (fun ch => by dsimp only [stepNextEnv]; rw [hcur])
       | @addEdge j H hj u v huv =>
-          have hHM : H.numV ≤ M := hM H (List.mem_of_getElem? hj)
-          let sG : LineWireSlot (addEdge H u v huv) := sGRaw.cast (graphAt_append_last prev _)
-          let cand : LineWireSlot H := sG.pullback (addEdgeMap H u v huv)
-          have hcandB : cand.InBounds (n + gb.raw.length) :=
-            lineWireSlot_pullback_inBounds _ (lineWireSlot_cast_inBounds _ hsGB)
-          let ins := allocInsertSlot gb env.restrict hRestB j hj cand hcandB
-          exact
-            { buf := ins.buf, sp := .addEdge j hj u v huv ins.ch, ext := ins.ext
-              lenLe := by have := ins.lenLe; omega
-              valid := by dsimp only [StepPlanValid]; rw [hcur]; exact ins.valid
-              nextInBounds := by dsimp only [stepNextEnv]; rw [hcur]; exact ins.inBounds }
+          exact pass1HomStep M hM gb env hRestB sGRaw hsGB j H hj
+            (addEdgeMap H u v huv) (StepPlan.addEdge j hj u v huv)
+            (fun ch h => by dsimp only [StepPlanValid]; rw [hcur]; exact h)
+            (fun ch => by dsimp only [stepNextEnv]; rw [hcur])
       | @contract j H hj u v huv hnon =>
-          have hHM : H.numV ≤ M := hM H (List.mem_of_getElem? hj)
-          let sG : LineWireSlot (contract H u v huv hnon) := sGRaw.cast (graphAt_append_last prev _)
-          let cand := sG.pullback (contractMap H.numV u v huv)
-          have hcandB : cand.InBounds (n + gb.raw.length) :=
-            lineWireSlot_pullback_inBounds _ (lineWireSlot_cast_inBounds _ hsGB)
-          let ins := allocInsertSlot gb env.restrict hRestB j hj cand hcandB
-          exact
-            { buf := ins.buf, sp := .contract j hj u v huv hnon ins.ch, ext := ins.ext
-              lenLe := by have := ins.lenLe; omega
-              valid := by dsimp only [StepPlanValid]; rw [hcur]; exact ins.valid
-              nextInBounds := by dsimp only [stepNextEnv]; rw [hcur]; exact ins.inBounds }
+          exact pass1HomStep M hM gb env hRestB sGRaw hsGB j H hj
+            (contractMap H.numV u v huv) (StepPlan.contract j hj u v huv hnon)
+            (fun ch h => by dsimp only [StepPlanValid]; rw [hcur]; exact h)
+            (fun ch => by dsimp only [stepNextEnv]; rw [hcur])
       | @hajosJoin j₁ j₂ G₁ G₂ hj₁ hj₂ u₁ v₁ u₂ v₂ he₁ he₂ =>
-          have hM1 : G₁.numV ≤ M := hM G₁ (List.mem_of_getElem? hj₁)
-          have hM2 : G₂.numV ≤ M := hM G₂ (List.mem_of_getElem? hj₂)
-          let sG : LineWireSlot (hajosJoin G₁ G₂ u₁ v₁ u₂ v₂ he₁ he₂) :=
-            sGRaw.cast (graphAt_append_last prev _)
-          have hsG : sG.InBounds (n + gb.raw.length) := lineWireSlot_cast_inBounds _ hsGB
-          have h2pos : 0 < G₂.numV := Nat.lt_of_le_of_lt (Nat.zero_le _) u₂.isLt
-          let aj := gb.allocJoin sG.act
-            (sG.col (joinIn1 G₁.numV G₂.numV h2pos u₁) ⟨0, by omega⟩)
-            (sG.col (joinIn1 G₁.numV G₂.numV h2pos u₁) ⟨1, by omega⟩)
-            (sG.col (joinIn1 G₁.numV G₂.numV h2pos u₁) ⟨2, by omega⟩)
-            (sG.col (joinIn1 G₁.numV G₂.numV h2pos v₁) ⟨0, by omega⟩)
-            (sG.col (joinIn1 G₁.numV G₂.numV h2pos v₁) ⟨1, by omega⟩)
-            (sG.col (joinIn1 G₁.numV G₂.numV h2pos v₁) ⟨2, by omega⟩)
-            hsG.1 (hsG.2 _ _) (hsG.2 _ _) (hsG.2 _ _) (hsG.2 _ _) (hsG.2 _ _) (hsG.2 _ _)
-          have hleJ := extendsRaw_length_le aj.ext
-          have hRestB1 : env.restrict.InBounds (n + aj.buf.raw.length) :=
-            slotEnv_inBounds_mono (by omega) hRestB
-          let cand₁ : LineWireSlot G₁ := ⟨aj.join.wEL, fun x c => sG.col (joinIn1 G₁.numV G₂.numV h2pos x) c⟩
-          have hc1B : cand₁.InBounds (n + aj.buf.raw.length) :=
-            ⟨aj.wELLt, fun x c => Nat.lt_of_lt_of_le (hsG.2 _ _) (by omega)⟩
-          let ins1 := allocInsertSlot aj.buf env.restrict hRestB1 j₁ hj₁ cand₁ hc1B
-          have hle1 := extendsRaw_length_le ins1.ext
-          let cand₂ : LineWireSlot G₂ := ⟨aj.join.wER, fun y c => sG.col (joinIn2 G₁.numV G₂.numV u₁ u₂ y) c⟩
-          have hc2B : cand₂.InBounds (n + ins1.buf.raw.length) :=
-            ⟨Nat.lt_of_lt_of_le aj.wERLt (by omega),
-             fun y c => Nat.lt_of_lt_of_le (hsG.2 _ _) (by omega)⟩
-          let ins2 := allocInsertSlot ins1.buf (applyInsertEnv env.restrict j₁ hj₁ cand₁ ins1.ch)
-            ins1.inBounds j₂ hj₂ cand₂ hc2B
-          have hext12 : ExtendsRaw aj.buf.raw ins2.buf.raw := extendsRaw_trans ins1.ext ins2.ext
-          exact
-            { buf := ins2.buf
-              sp := .hajosJoin j₁ j₂ hj₁ hj₂ u₁ v₁ u₂ v₂ he₁ he₂ aj.join ins1.ch ins2.ch
-              ext := extendsRaw_trans aj.ext hext12
-              lenLe := by have h0 := aj.len; have h1 := ins1.lenLe; have h2 := ins2.lenLe; omega
-              valid := by
-                dsimp only [StepPlanValid]; rw [hcur]
-                exact ⟨joinRecValid_extends hext12 aj.valid,
-                  aj.hact, aj.ha0, aj.ha1, aj.ha2, aj.hb0, aj.hb1, aj.hb2,
-                  insertChoiceValid_extends ins2.ext ins1.valid, ins2.valid⟩
-              nextInBounds := by dsimp only [stepNextEnv]; rw [hcur]; exact ins2.inBounds }
+          exact pass1JoinStep M hM gb env hRestB sGRaw hcur hsGB
+            j₁ j₂ G₁ G₂ hj₁ hj₂ u₁ v₁ u₂ v₂ he₁ he₂ rfl
 
 /-- Output of Pass-1 gate allocation across an entire `HajosDAGTrace gs`. -/
 structure Pass1TraceOut {n : Nat} {gs : List HajosGraph} (M : Nat) (gb : GateBuf n)
@@ -2760,34 +2762,31 @@ private def replayInsert {n : Nat} {cnf : CNF n} {raw : List RawGate}
             let pOut := naOut j hjLt (sMerged.cast hgj.symm) hAtJ
             have hOutNeg : b2.HasClause pOut.1 [(rawWireToLit hN mr.eOut).neg] :=
               hasClause_eq pOut.2 (by rw [slotCast_act])
-            obtain ⟨bu1, _, up1, iu1, hcu1, mu1, _⟩ := dagPushResLit b2 (rawWireToLit hN mr.eOut) mm.iImp1 pOut.1
+            let ru1 := dagPushResLit b2 (rawWireToLit hN mr.eOut) mm.iImp1 pOut.1
               [rawWireToLit hN mr.eOut, (rawWireToLit hN mr.e1).neg]
               [(rawWireToLit hN mr.eOut).neg] [(rawWireToLit hN mr.e1).neg]
-              (hm2 _ _ mm.hImp1) hOutNeg (by simp) (by simp)
-              (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-              (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-            obtain ⟨bu2, _, up2, iu2, hcu2, mu2, _⟩ := dagPushResLit bu1 (rawWireToLit hN mr.eOut) mm.iImp2 pOut.1
+              (hm2 _ _ mm.hImp1) hOutNeg mem0 mem0 (sub2 inP in0) (sub1 inP)
+            let ru2 := dagPushResLit ru1.out (rawWireToLit hN mr.eOut) mm.iImp2 pOut.1
               [rawWireToLit hN mr.eOut, (rawWireToLit hN mr.e2).neg]
               [(rawWireToLit hN mr.eOut).neg] [(rawWireToLit hN mr.e2).neg]
-              (mu1 _ _ (hm2 _ _ mm.hImp2)) (mu1 _ _ hOutNeg) (by simp) (by simp)
-              (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-              (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
+              (ru1.mono _ _ (hm2 _ _ mm.hImp2)) (ru1.mono _ _ hOutNeg) mem0 mem0
+              (sub2 inP in0) (sub1 inP)
             exact
-              { out := bu2
-                up := by omega
-                iCand := iu2
-                hCand := hasClause_eq hcu2 (by rw [hmrE2])
+              { out := ru2.out
+                up := by have u1 := ru1.up; have u2 := ru2.up; omega
+                iCand := ru2.idx
+                hCand := hasClause_eq ru2.hasC (by rw [hmrE2])
                 naEnv := fun i hi s hs => by
                   by_cases hij : i = j
                   · subst hij
                     rw [hsOldEq, Option.some.injEq] at hs
                     subst hs
-                    exact ⟨iu1, hasClause_eq (mu2 _ _ hcu1) (by rw [slotCast_act])⟩
+                    exact ⟨ru1.idx, hasClause_eq (ru2.mono _ _ ru1.hasC) (by rw [slotCast_act])⟩
                   · have hAtI : applyInsertEnv env j hj cand (.merged mr) i = some s := by
                       dsimp only [applyInsertEnv]; simp only [hij, ↓reduceDIte, hs]
                     let p := naOut i hi s hAtI
-                    exact ⟨p.1, mu2 _ _ (mu1 _ _ p.2)⟩
-                mono := fun i X h => mu2 _ _ (mu1 _ _ h) } }
+                    exact ⟨p.1, ru2.mono _ _ (ru1.mono _ _ p.2)⟩
+                mono := fun i X h => ru2.mono _ _ (ru1.mono _ _ h) } }
 
 /-- Per-step Pass-2 resolution budget as a function of max vertex count `M`. -/
 def pass2StepBudget (M : Nat) : Nat :=
@@ -2897,21 +2896,18 @@ private def pass2JoinStep {n : Nat} {cnf : CNF n} {raw : List RawGate}
   let lAct := rawWireToLit hN sG.act
   have hBackW : unw1.out.HasClause repJ.iBack [lEL, lER, lAct.neg] :=
     unw1.mono _ _ (unw2.mono _ _ (sub.mono _ _ (ins2.mono _ _ (ins1.mono _ _ repJ.hBack))))
-  obtain ⟨br1, _, upR1, ir1, hcr1, mr1, _⟩ := dagPushResLit unw1.out lEL repJ.iBack unw1.iCand
+  let r1 := dagPushResLit unw1.out lEL repJ.iBack unw1.iCand
     [lEL, lER, lAct.neg] [lEL.neg] [lER, lAct.neg]
-    hBackW unw1.hCand (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-  obtain ⟨br2, _, upR2, ir2, hcr2, mr2, _⟩ := dagPushResLit br1 lER ir1 unw2.iCand
+    hBackW unw1.hCand mem0 mem0 (sub3 inP in0 in1) (sub1 inP)
+  let r2 := dagPushResLit r1.out lER r1.idx unw2.iCand
     [lER, lAct.neg] [lER.neg] [lAct.neg]
-    hcr1 (mr1 _ _ (unw1.mono _ _ unw2.hCand)) (by simp) (by simp)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
-    (fun x hx => by clear * - hx; simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; tauto)
+    r1.hasC (r1.mono _ _ (unw1.mono _ _ unw2.hCand)) mem0 mem0 (sub2 inP in0) (sub1 inP)
   exact
-    { out := br2
+    { out := r2.out
       up := by
         have h1 := repJ.up; have h2 := ins1.up; have h3 := ins2.up
         have h4 := sub.up; have h5 := unw2.up; have h6 := unw1.up
+        have u1 := r1.up; have u2 := r2.up
         have hsq1 : G₁.numV * G₁.numV ≤ M * M := Nat.mul_le_mul hM1 hM1
         have hsq2 : G₂.numV * G₂.numV ≤ M * M := Nat.mul_le_mul hM2 hM2
         have hbud : (4 * G₁.numV + 3 * G₁.numV * G₁.numV) * 16 +
@@ -2931,12 +2927,12 @@ private def pass2JoinStep {n : Nat} {cnf : CNF n} {raw : List RawGate}
           have hb2 : 18 * G₂.numV * G₂.numV = 18 * (G₂.numV * G₂.numV) := Nat.mul_assoc 18 G₂.numV G₂.numV
           rw [ha1, ha2, hb1, hb2]; omega
         rw [List.length_append, List.length_singleton, Nat.add_mul, Nat.one_mul]; omega
-      negActs := negActEnvExtend (unw1.naEnv.mono (fun i X h => mr2 _ _ (mr1 _ _ h)))
+      negActs := negActEnvExtend (unw1.naEnv.mono (fun i X h => r2.mono _ _ (r1.mono _ _ h)))
         (fun s hs => by
           rw [hcur, Option.some.injEq] at hs; subst hs
-          exact ⟨ir2, hasClause_eq hcr2 (by dsimp only [lAct, sG]; rw [slotCast_act])⟩)
+          exact ⟨r2.idx, hasClause_eq r2.hasC (by dsimp only [lAct, sG]; rw [slotCast_act])⟩)
       mono := fun i X h =>
-        mr2 _ _ (mr1 _ _ (unw1.mono _ _ (unw2.mono _ _
+        r2.mono _ _ (r1.mono _ _ (unw1.mono _ _ (unw2.mono _ _
           (sub.mono _ _ (ins2.mono _ _ (ins1.mono _ _ (repJ.mono _ _ h))))))) }
 
 /-- Non-recursive single-step dispatcher for Pass 2, keeping `pass2Trace` to two clean arms. -/
@@ -3124,9 +3120,7 @@ def hajosToERWithBounds {G : HajosGraph} (π : HajosDAGProof G) :
     p2.mono _ _ (rootCertOut.mono _ _ wTrueStep.hasC)
   let finStep := dagPushResLit p2.out (rawWireToLit hN (wTrue n)) wTrueStep.idx pNegTrue.1
     [rawWireToLit hN (wTrue n)] [(rawWireToLit hN (wTrue n)).neg] []
-    hPosTrueC hNegTrueC (by simp) (by simp)
-    (fun x hx => Or.inl (List.mem_singleton.mp hx))
-    (fun x hx => Or.inl (List.mem_singleton.mp hx))
+    hPosTrueC hNegTrueC mem0 mem0 (sub1 inP) (sub1 inP)
   have hFinNe : finStep.out.steps ≠ [] := fun h => by
     have hlt := finStep.lt; rw [h] at hlt; exact Nat.not_lt_zero _ hlt
   let π' : ERProof (threeColorCNF G) :=
