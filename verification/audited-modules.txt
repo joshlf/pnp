@@ -877,6 +877,8 @@ PNP.MultipartyNOFAndLSProtocolCore
 PNP.MultiplexorAndKRWToPNotInNC1
 PNP.MultivariateHenselFactorLifting
 PNP.NarrowProofsMaximallyLongAtlas
+PNP.NarrowSpaciousPebblingCore
+PNP.NarrowVsSpaciousResolutionAtlas
 PNP.NaturalProofsBarrier
 PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates
@@ -888,6 +890,8 @@ PNP.NonCommDivisionAndCircuitAtlas
 PNP.NonCommDivisionCircuitsCore
 PNP.NonCommutativeFormulaAndABPCore
 PNP.NonCommutativeFormulaIPSAndEFSim
+PNP.NordstromClauseSpaceProjectionEngine
+PNP.NordstromSpaceVsWidthSeparation
 PNP.NullstellensatzInductionBoundsCore
 PNP.NullstellensatzInductionDegreeLB
 PNP.NullstellensatzSpaceDegreeTradeoff

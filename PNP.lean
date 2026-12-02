@@ -876,6 +876,8 @@ import PNP.MultipartyNOFAndLSProtocolCore
 import PNP.MultiplexorAndKRWToPNotInNC1
 import PNP.MultivariateHenselFactorLifting
 import PNP.NarrowProofsMaximallyLongAtlas
+import PNP.NarrowSpaciousPebblingCore
+import PNP.NarrowVsSpaciousResolutionAtlas
 import PNP.NaturalProofsBarrier
 import PNP.NearMaxCircuitAndLinearBounds
 import PNP.NegativeCertificates
@@ -887,6 +889,8 @@ import PNP.NonCommDivisionAndCircuitAtlas
 import PNP.NonCommDivisionCircuitsCore
 import PNP.NonCommutativeFormulaAndABPCore
 import PNP.NonCommutativeFormulaIPSAndEFSim
+import PNP.NordstromClauseSpaceProjectionEngine
+import PNP.NordstromSpaceVsWidthSeparation
 import PNP.NullstellensatzInductionBoundsCore
 import PNP.NullstellensatzInductionDegreeLB
 import PNP.NullstellensatzSpaceDegreeTradeoff
