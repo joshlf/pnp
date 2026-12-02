@@ -136,6 +136,7 @@ PNP.BalancedTreeFregeDivConq
 PNP.BasisFormulaBalancing
 PNP.BatcherMonotoneThresholdProofs
 PNP.BaurStrassenReverseGradientCore
+PNP.BeameCookHooverTC0Division
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
 PNP.BenSassonImpagliazzoRandomPCRLB
@@ -392,6 +393,7 @@ PNP.DecoderResources
 PNP.DeficiencyLowerBoundsAndAutarkyDuality
 PNP.DeficiencyMUAndTreeResUB
 PNP.DeletionAndSubstitutionRedundancyCore
+PNP.Depth3HomogeneousCircuitAndPDCore
 PNP.Depth3TC0AndPRFFrontier
 PNP.DeterministicLiftingAndPartitionAtlas
 PNP.DeterministicQueryLiftingCore
@@ -525,6 +527,7 @@ PNP.HardMatrixIdentitiesIPSAndLA
 PNP.HardnessVsRandomnessNW
 PNP.HenkinDQBFAndDependencyCalc
 PNP.HerbrandAndCutFreeLKCore
+PNP.HesseAllenderBarringtonUniformIMUL
 PNP.HeytingFPBinaryBridge
 PNP.HeytingFPBinaryBridgeCore
 PNP.HeytingKleeneSlash
@@ -728,6 +731,8 @@ PNP.NaturalProofsBarrier
 PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates
 PNP.NegativeTranslation
+PNP.NisanWigdersonDetPermDepth3LB
+PNP.NisanWigdersonESymDepth3LB
 PNP.NonClassicalFregeFrontierAtlas
 PNP.NonCommDivisionAndCircuitAtlas
 PNP.NonCommDivisionCircuitsCore
@@ -816,6 +821,7 @@ PNP.ParisWilkieWoodsHalvingCompiler
 PNP.ParisWilkieWoodsHalvingCore
 PNP.ParityGameUPCoUPAndWitnessing
 PNP.PartialDerivMatrixRankBounds
+PNP.PartialDerivativeDepth3BarrierAtlas
 PNP.PatternLanguage
 PNP.PebblingDAGAndBWCore
 PNP.PebblingSubstitutionTimeSpace
@@ -1054,6 +1060,7 @@ PNP.SipserDepthPHPUpperBound
 PNP.SipserDepthTautologiesCore
 PNP.SkelleyThapenGIHierarchyBounds
 PNP.SlowProgram
+PNP.SmallPrimeCRTAndLogTableCore
 PNP.SoSAndSheraliAdamsAtlas
 PNP.SoSWordVerifier
 PNP.SoftLinearLogicComplete
@@ -1152,6 +1159,7 @@ PNP.UniformOUHTallyClosure
 PNP.UniformOUHTallyCollapse
 PNP.UniformOUPCore
 PNP.UniformSATRefuter
+PNP.UniformTC0ArithmeticLowerBounds
 PNP.UniversalMachineNKt
 PNP.UniversalRelationKRWLowerBound
 PNP.V0AndV1LocalSearchWitnessing
@@ -1203,6 +1211,7 @@ PNP.VTC0AndVNC1KPTStudents
 PNP.VTC0AndVNC1KPTWitnessing
 PNP.VTC0AndVNC1KPTWitnessingCore
 PNP.VTC0AndVNC1MultiCompilers
+PNP.VTC0IteratedMultAndDivisionAtlas
 PNP.VTC0PKTBitVecCore
 PNP.VTC0PKTReflection
 PNP.VTC0PKTReflectionAdequacy
