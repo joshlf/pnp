@@ -104,7 +104,7 @@
 \makeatother
 \emergencystretch=2em
 
-\title{\textbf{Propositional Proof Space in Lean~4: Pebbling, Algebraic Monomial Space, Real-Communication Lifting, Dynamical $\mathrm{Res}(k)$, Pebble-Game Equivalence, and Tree-vs.-DAG Resolution}\thanks{Authorship disclosure: this manuscript and its accompanying Lean~4 formalization were authored by an AI agent acting on Josh Liebow-Feeser's behalf.}}
+\title{\textbf{Propositional Proof Space in Lean~4: Superconcentrator Pebbling, Optimal $\Omega(N/\log N)$ Separations, Random $k$-CNF Space, Algebraic Monomial Space, Real-Communication Lifting, and Slice Trade-Offs}\thanks{Authorship disclosure: this manuscript and its accompanying Lean~4 formalization were authored by an AI agent acting on Josh Liebow-Feeser's behalf.}}
 
 \author{
   Josh Liebow-Feeser\\
@@ -117,7 +117,7 @@
 \maketitle
 
 \begin{abstract}
-We present a machine-checked Lean~4 (\texttt{v4.34.0}) formalization of propositional proof-space complexity across Resolution ($\TreeRes$, $\DAGRes$, simultaneous-erasure $\mathrm{ABSRWRes}$, and weakening-free \id{ResConfigProof}), $\TreeResK{k}$/$\ResK{k}$, Cutting Planes ($\CP$), Nullstellensatz ($\NS$), Polynomial Calculus ($\mathrm{PC}$/$\PCR$), Hilbert Frege, Extended Frege ($\EF$), and bounded-depth $\ACzero$-Frege. Across $45$ self-contained modules totaling $65{,}226$ LoC and $15{,}016$ prebuilt \texttt{.olean} constants ($7{,}265$ exported, zero \id{sorryAx}, zero custom axioms, $99.44\%$ computable, $59.9\%$ choice-free, $194.61\,\mathrm{MiB}$ \texttt{.olean} footprint at \texttt{joshlf/pnp@f7e303d8}), eleven coupled stacks cover:
+We present a machine-checked Lean~4 (\texttt{v4.34.0}) formalization of propositional proof-space complexity across Resolution ($\TreeRes$, $\DAGRes$, simultaneous-erasure $\mathrm{ABSRWRes}$, and weakening-free \id{ResConfigProof}), $\TreeResK{k}$/$\ResK{k}$, Cutting Planes ($\CP$), Nullstellensatz ($\NS$), Polynomial Calculus ($\mathrm{PC}$/$\PCR$), Hilbert Frege, Extended Frege ($\EF$), and bounded-depth $\ACzero$-Frege. Across $65$ self-contained modules totaling $86{,}692$ LoC and $19{,}279$ prebuilt \texttt{.olean} constants ($10{,}267$ exported, zero \id{sorryAx}, zero custom axioms, $99.43\%$ computable, $56.1\%$ choice-free, $250.23\,\mathrm{MiB}$ \texttt{.olean} footprint at \texttt{joshlf/pnp@e95b7ca5}), sixteen coupled stacks cover:
 (1)~weakening-free Resolution blackboards, exact weakening elimination, Esteban--Tor\'an tree pebbling and universal $n+2$ completeness, binary-tree black--white pebbling, $2$-XOR clause-space vs.\ width separation, \id{csTradeoffDAG} time--space trade-offs, and Bonacina--Galesi--Thapen sharp $\lfloor n^2/4\rfloor$ $\PHP_n$ total space;
 (2)~exact Horton--Strahler consumptive tree-blackboard space, universal $\le 5$-slot collapse for $\Frege$, $\EF$, and depth-bumped $\ACzero_{d+1}$-Frege, and minimal-unsatisfiability download barriers;
 (3)~all-field operational $\NS_{\mathbb{F}}$/$\PCR_{\mathbb{F}}$ pebbling blackboards, XOR-shadow compression, $\Omega(h)$ monomial-space vs.\ degree-$\le 6$ separation, and $\Omega(B^4/S)$ trade-offs;
@@ -125,21 +125,26 @@ We present a machine-checked Lean~4 (\texttt{v4.34.0}) formalization of proposit
 (5)~de~Rezende--Nordstr\"om--Vinyals real-communication query lifting ($\mathrm{Ind}_{M^5}$), $\Omega(h\log h)$ monotone real-circuit depth, $2^{\Omega(h\log h)}$ real-formula leaves, and unconditional super-polynomial small-space $\CP$ trade-offs;
 (6)~Esteban--Galesi--Messner $\TreeResK{k}$ Strahler scheduling, $k$-DNF Delayer games, choice-free dynamical satisfiability $\ResK{k}$ space and $2^m$ $\TreeResK{k}$ leaf bounds on $\mathrm{GT}_n$, and strict $\TreeResK{k} \subsetneq_p \ResK{k}$ / $\ACzero$-Frege separations;
 (7)~ABSRW simultaneous-erasure Resolution (exact $n+1$ on $\mathrm{CT}_n$, tight $\PHP_n$, expander $\mathrm{GraphPHP}$/Tseitin), twin-free $\mathrm{PC}_{\mathbb{F}}$ vs.\ $\PCR_{\mathbb{F}}$ exponential separations, direct algebraic $\mathrm{PHP}$ polynomial bounds, and $\le 5$-slot Frege separations;
-(8)~Ben-Sasson black-pebbling $\TreeRes$ extraction on \id{pebORCNF} ($\Omega(\sqrt{N})$ space and $2^{\Omega(\sqrt{N})}$ leaves vs.\ $O(N)$ $\DAGRes$), $\Omega(\log N)$ vs.\ $\le 8$ separation on \id{lineXorCNF}, and unconditional exponential $\DAGRes$ length--space trade-offs ($> 2^d = 2^{\Omega(N^{1/3})}$) on \id{iterSpineDAG};
-(9)~Nordstr\"om narrow-vs.-spacious Resolution via Klawe's pyramid bound ($h \le 6\cdot\id{bwPebCost}+7$), universal clause-space-to-pebbling projection, unconditional $\Omega(\sqrt{N})$ pyramid space vs.\ width $\le 6$, Atserias--Dalmau non-reversibility, and $\le 3$-space collapse of unsubstituted \id{pebCNF};
-(10)~Galesi--Thapen six-way pebble-game equivalence, computable $n^{O(k)}$ proof search, $O(1)$-pebble upper bounds on $3$-local extended $\mathrm{LOP}_n$ and \id{pebCNF}, and Sherali--Adams / Delayer $\Omega(n)$-pebble lower bounds; and
-(11)~BSIW Valiant-cut DAG-to-Tree simulation ($\exp(O(S(\log\log S)^2/\log S))$ for $n \le S$), conditional $2^{\Omega(m/\log m)}$ vs.\ $O(m)$ separation over Paul--Tarjan--Celoni interfaces, and an unconditional binary-tree witness.
-We document all fifteen scope boundaries, every \id{noncomputable} definition ($84/15{,}016$), and related Lean~4 work in \texttt{cslib-frontier}, \texttt{astrogirlnim/SATurday}, and \texttt{open-goat/pequalnp-proofs}.
+(8)~Ben-Sasson black-pebbling $\TreeRes$ extraction on \id{pebORCNF}, $\Omega(\log N)$ vs.\ $\le 8$ separation on \id{lineXorCNF}, and unconditional exponential $\DAGRes$ length--space trade-offs ($> 2^d = 2^{\Omega(N^{1/3})}$) on \id{iterSpineDAG};
+(9)~Nordstr\"om narrow-vs.-spacious Resolution via Klawe's pyramid bound ($h \le 6\cdot\id{bwPebCost}+7$), universal clause-space-to-pebbling projection, unconditional $\Omega(\sqrt{N})$ pyramid space vs.\ width $\le 6$, and Atserias--Dalmau non-reversibility;
+(10)~Galesi--Thapen six-way pebble-game equivalence, computable $n^{O(k)}$ proof search, $O(1)$-pebble upper bounds on $3$-local extended $\mathrm{LOP}_n$ and \id{pebCNF}, and Sherali--Adams / Delayer $\Omega(n)$-pebble lower bounds;
+(11)~BSIW Valiant-cut DAG-to-Tree simulation ($\exp(O(S(\log\log S)^2/\log S))$ for $n \le S$) and XOR vertex-decision game interfaces;
+(12)~Valiant--Pippenger linear-size fan-in-$2$ superconcentrators (\id{valiantSC}), Paul--Tarjan--Celoni recursive hard DAGs (\id{ptcPebDAG}) with tight $\Theta(m/\log m)$ black pebbling, and unconditional discharge of BSIW's \id{HardBlackPebblingFamily} and \id{HardVertexGameFamily} yielding an unconditional $2^{\Omega(m/\log m)}$ vs.\ $O(m)$ $\TreeRes$-vs.-$\DAGRes$ separation;
+(13)~Nordstr\"om--H\aa stad labeled $L$-configurations (\id{LConfigDeriv}), generalized blob pebbling (\id{BlobDeriv}), exact $1\times$ compilation to black--white pebbling, unconditional $\mathrm{OR}_2$ semantic blob locality, and the parametric \id{HardBWPebFamily} separation;
+(14)~Ben-Sasson--Nordstr\"om general $k$-ary non-authoritarian substitutions ($0$ \id{noncomputable} declarations), black--white superconcentrator interval accounting giving tight $\Theta(m/\log m)$ black--white pebbling on \id{ptcPebDAG} (discharging every mathematical obligation of \id{HardBWPebFamily}), unconditional optimal $\Omega(N/\log N)$ clause-space vs.\ $O(N)$ length and $O(1)$ width separation contrasted against $O(1)$ authoritarian collapse, and lifted non-authoritarian trade-offs;
+(15)~Ben-Sasson--Galesi matching games, rational expander and boundary-expander clause space, w.h.p.\ linear $\Omega(n)$ clause space for random $k$-CNFs ($k \ge 4$) and random $3$-CNFs ($\Delta \ge 6$), superlinear-density scaling, and the $m$-invariant $n+1 \le \id{clauseSpace}(\mathrm{WPHP}^m_n) \le n+2$ sandwich against Buss--Pitassi subexponential size; and
+(16)~Beame--Beck--Impagliazzo $T$-slice decompositions, $q$-way random-restriction wide-clause killing, unconditional polynomial length--space trade-offs in the sublinear-space regime ($s \le n/4$), and conditional superlinear total-space bounds via logarithmic-width narrow slice chains.
+We document all nineteen scope boundaries, every \id{noncomputable} definition ($109/19{,}279$), and related Lean~4 work in \texttt{cslib-frontier}, \texttt{astrogirlnim/SATurday}, \texttt{open-goat/pequalnp-proofs}, \texttt{mcmorrod-web/lean-complexity-theory}, \texttt{Quantyra/*}, and \texttt{Mintpath/kw-games-lean}.
 \end{abstract}
 
 \section{Introduction}\label{sec:intro}
 
-Propositional proof complexity studies the minimum resources required to certify that a propositional CNF formula is unsatisfiable~\cite{cook1979relative,krajicek1995bounded,krajicek2019proof}. While proof length (size) and Resolution clause width~\cite{haken1985intractability,urquhart1987hard,bensasson2001short,bonet2001optimality} have long served as primary metrics, \emph{proof space} (introduced for Resolution by Esteban and Tor\'an~\cite{esteban2001space} and generalized across propositional calculi by Alekhnovich, Ben-Sasson, Razborov, and Wigderson~\cite{alekhnovich2002space}) captures the peak memory footprint of a blackboard proof verifier. Just as time and space diverge in Turing computation~\cite{hopcroft1977time}, proof length, tree vs.\ DAG structure, width, degree, pebble complexity, formula or monomial count, and total symbol space exhibit sharp separations and trade-offs across Resolution, $k$-DNF Resolution, Cutting Planes, Polynomial Calculus, and Frege systems~\cite{bensasson2004near,esteban2004complexity,galesi2005resolution,nordstrom2009narrow,bensasson2008short,bensasson2009size,filmus2013towards,bonacina2015framework,beame2016timespace,beck2013some,nordstrom2013pebble,filmus2015space,derezende2016limited,bonacina2016total,galesi2015space,derezende2021nullstellensatz,galesi2025polynomial}.
+Propositional proof complexity studies the minimum resources required to certify that a propositional CNF formula is unsatisfiable~\cite{cook1979relative,krajicek1995bounded,krajicek2019proof}. While proof length (size) and Resolution clause width~\cite{haken1985intractability,urquhart1987hard,bensasson2001short,bonet2001optimality} have long served as primary metrics, \emph{proof space} (introduced for Resolution by Esteban and Tor\'an~\cite{esteban2001space} and generalized across propositional calculi by Alekhnovich, Ben-Sasson, Razborov, and Wigderson~\cite{alekhnovich2002space}) captures the peak memory footprint of a blackboard proof verifier. Just as time and space diverge in Turing computation~\cite{hopcroft1977time}, proof length, tree vs.\ DAG structure, width, degree, pebble complexity, formula or monomial count, and total symbol space exhibit sharp separations and trade-offs across Resolution, $k$-DNF Resolution, Cutting Planes, Polynomial Calculus, and Frege systems~\cite{bensasson2003space,bensasson2004near,esteban2004complexity,galesi2005resolution,nordstrom2009narrow,bensasson2008short,bensasson2009size,nordstrom2013towards,filmus2013towards,bonacina2015framework,beame2016timespace,beck2013some,nordstrom2013pebble,filmus2015space,derezende2016limited,bonacina2016total,galesi2015space,derezende2021nullstellensatz,galesi2025polynomial}.
 
-A striking feature of proof space is the interaction among \emph{line, clause, or monomial space} (counting active clauses, formulas, or distinct monomials simultaneously stored on the blackboard), \emph{total symbol space} (summing active formula sizes), \emph{width and pebble games}, and \emph{tree-like vs.\ DAG-like proof size}. In Resolution and $\ResK{k}$, every unsatisfiable $n$-variable CNF admits a simultaneous-erasure refutation in clause space at most $n + 1$ (exact on complete tautologies $\mathrm{CT}_n$, and $n + 2$ under add-before-erase~\cite{esteban2001space,alekhnovich2002space}), yet narrow width-$\le 6$ linear-size refutations require $\Omega(\sqrt{N})$ clause space on $2$-XOR pyramids via Klawe's black--white pebbling bound~\cite{klawe1985tight,nordstrom2009narrow,bensasson2008short}, tree-like clause space separates strictly from constant DAG clause space and triggers exponential DAG length--space trade-offs~\cite{bensasson2009size}, dynamical satisfiability forces linear $\ResK{k}$ space and exponential $\TreeResK{k}$ size on the ordering principle $\mathrm{GT}_n$~\cite{stalmarck1996short,esteban2004complexity}, Resolution total literal space reaches $\Omega(n^2)$ on $\PHP_n$~\cite{bonacina2016total} and $\Omega((w - k)^2)$ on wide-width $k$-CNFs~\cite{bonacina2016width}, Galesi--Thapen $k$-pebble games characterize narrow width and yield $n^{O(k)}$ proof search~\cite{galesi2005resolution,atserias2008combinatorial}, and Valiant depth reduction~\cite{valiant1977graph} underlies near-optimal DAG-to-Tree simulation~\cite{bensasson2004near} juxtaposed with Paul--Tarjan--Celoni graph-pebbling hardness~\cite{paul1977space}. In algebraic systems, omitting twin variables separates $\mathrm{PC}_{\mathbb{F}}$ exponentially ($2^n$) from $\PCR_{\mathbb{F}}$ ($O(n)$) on wide positive clauses~\cite{alekhnovich2002space}, Polynomial Calculus ($\PCR$) monomial space bounds Resolution width~\cite{filmus2015space,galesi2025polynomial}, constant-degree ($\le 6$) linear-size refutations require $\Omega(\log N)$ monomial space over every field~\cite{beck2013some}, abstract $k$-matching families and online matchings establish linear $\Omega(n)$ all-field $\PCR_{\mathbb{F}}$ monomial space on $\PHP_n$, expander graph $\PHP$, and random $k$-CNFs~\cite{filmus2013towards,bonacina2015framework}, and $\PCR_{\Ftwo}$ line space collapses to $\le 5$ on $3$-CNF expander Tseitin even while monomial space remains $\Omega(\sqrt{m})$. In Cutting Planes ($\CP$), every unsatisfiable CNF admits a refutation in at most $5$ active inequalities (and $\PHP_n$ in at most $4$ inequalities and $O(n^3)$ steps)~\cite{galesi2015space}, yet real-communication lifting~\cite{krajicek1998interpolation,raz1999separation,goos2018deterministic,derezende2016limited} forces unconditional super-polynomial size blowups whenever $\CP$ line space stays sublinear on index-lifted pebbling formulas. In Hilbert Frege and Extended Frege ($\EF$), conjunction packing collapses formula count to $\le 5$ active formulas, shifting memory lower bounds to total symbol space~\cite{alekhnovich2002space,filmus2015space}, while restricting derivations to tree-like structure ties blackboard space tightly to Horton--Strahler register rank~\cite{strahler1952hypsometric,sethi1970generation,esteban2001space,esteban2003combinatorial}.
+A striking feature of proof space is the interaction among \emph{line, clause, or monomial space} (counting active clauses, formulas, or distinct monomials simultaneously stored on the blackboard), \emph{total symbol space} (summing active formula sizes), \emph{width and pebble games}, and \emph{tree-like vs.\ DAG-like proof size}. In Resolution and $\ResK{k}$, every unsatisfiable $n$-variable CNF admits a simultaneous-erasure refutation in clause space at most $n + 1$ (exact on complete tautologies $\mathrm{CT}_n$, and $n + 2$ under add-before-erase~\cite{esteban2001space,alekhnovich2002space}), yet narrow constant-width linear-size refutations require $\Omega(\sqrt{N})$ clause space on $2$-XOR pyramids via Klawe's black--white pebbling bound~\cite{klawe1985tight,nordstrom2009narrow} and attain the optimal $\Omega(N/\log N)$ clause-space separation on non-authoritarian substitutions of linear-size superconcentrator stacks~\cite{valiant1976graph,pippenger1977superconcentrators,paul1977space,gilbert1978variations,bensasson2008short,bensasson2011understanding,nordstrom2013towards}. Meanwhile, tree-like clause space separates strictly from constant DAG clause space and triggers exponential DAG length--space trade-offs~\cite{bensasson2009size}, slice decompositions and random-restriction narrowing yield sublinear-space length trade-offs and conditional superlinear total-space bounds~\cite{beame2016timespace}, bipartite matching games force linear $\Omega(n)$ clause space w.h.p.\ on random $k$-CNFs ($k \ge 3$) and tight $\Theta(n)$ space on arbitrary-$m$ $\mathrm{WPHP}^m_n$ even where Buss--Pitassi subexponential proofs exist~\cite{buss1998resolution,bensasson2003space}, dynamical satisfiability forces linear $\ResK{k}$ space and exponential $\TreeResK{k}$ size on the ordering principle $\mathrm{GT}_n$~\cite{stalmarck1996short,esteban2004complexity}, Resolution total literal space reaches $\Omega(n^2)$ on $\PHP_n$~\cite{bonacina2016total} and $\Omega((w - k)^2)$ on wide-width $k$-CNFs~\cite{bonacina2016width}, Galesi--Thapen $k$-pebble games characterize narrow width and yield $n^{O(k)}$ proof search~\cite{galesi2005resolution,atserias2008combinatorial}, and Valiant depth reduction~\cite{valiant1977graph} combined with Paul--Tarjan--Celoni hard-to-pebble DAGs~\cite{paul1977space} yields near-optimal DAG-to-Tree simulation and unconditional $2^{\Omega(m/\log m)}$ vs.\ $O(m)$ separations~\cite{bensasson2004near}. In algebraic systems, omitting twin variables separates $\mathrm{PC}_{\mathbb{F}}$ exponentially ($2^n$) from $\PCR_{\mathbb{F}}$ ($O(n)$) on wide positive clauses~\cite{alekhnovich2002space}, Polynomial Calculus ($\PCR$) monomial space bounds Resolution width~\cite{filmus2015space,galesi2025polynomial}, constant-degree ($\le 6$) linear-size refutations require $\Omega(\log N)$ monomial space over every field~\cite{beck2013some}, abstract $k$-matching families and online matchings establish linear $\Omega(n)$ all-field $\PCR_{\mathbb{F}}$ monomial space on $\PHP_n$, expander graph $\PHP$, and random $k$-CNFs~\cite{filmus2013towards,bonacina2015framework}, and $\PCR_{\Ftwo}$ line space collapses to $\le 5$ on $3$-CNF expander Tseitin even while monomial space remains $\Omega(\sqrt{m})$. In Cutting Planes ($\CP$), every unsatisfiable CNF admits a refutation in at most $5$ active inequalities (and $\PHP_n$ in at most $4$ inequalities and $O(n^3)$ steps)~\cite{galesi2015space}, yet real-communication lifting~\cite{krajicek1998interpolation,raz1999separation,goos2018deterministic,derezende2016limited} forces unconditional super-polynomial size blowups whenever $\CP$ line space stays sublinear on index-lifted pebbling formulas. In Hilbert Frege and Extended Frege ($\EF$), conjunction packing collapses formula count to $\le 5$ active formulas, shifting memory lower bounds to total symbol space~\cite{alekhnovich2002space,filmus2015space}, while restricting derivations to tree-like structure ties blackboard space tightly to Horton--Strahler register rank~\cite{strahler1952hypsometric,sethi1970generation,esteban2001space,esteban2003combinatorial}.
 
 \paragraph{Contributions.}
-We mechanize these eleven propositional proof-space stacks in Lean~4 (\texttt{v4.34.0})~\cite{moura2021lean4} atop Mathlib~\cite{mathlib2020lean}, verified at public commit \texttt{joshlf/pnp@f7e303d8}. The formalization comprises $45$ modules ($65{,}226$ LoC, $15{,}016$ prebuilt \texttt{.olean} constants, $7{,}265$ exported, zero \id{sorryAx}, zero custom axioms, $14{,}932/15{,}016 = 99.44\%$ computable, and $8{,}996/15{,}016 = 59.9\%$ choice-free):
+We mechanize these sixteen propositional proof-space stacks in Lean~4 (\texttt{v4.34.0})~\cite{moura2021lean4} atop Mathlib~\cite{mathlib2020lean}, verified at public commit \texttt{joshlf/pnp@e95b7ca5}. The formalization comprises $65$ modules ($86{,}692$ LoC, $19{,}279$ prebuilt \texttt{.olean} constants, $10{,}267$ exported, zero \id{sorryAx}, zero custom axioms, $19{,}170/19{,}279 = 99.43\%$ computable, and $10{,}825/19{,}279 = 56.1\%$ choice-free):
 \begin{enumerate}
   \item \textbf{Weakening-free and operational blackboard cores (\Cref{sec:blackboard}).} We define weakening-free blackboard Resolution (\id{ResConfigProof}), prove exact bidirectional preservation with weakening-enabled \id{ResSpaceProof} and \id{DAGResProof}, and verify both Esteban--Tor\'an $\lceil \log_2(S+1)\rceil + 2$ tree-pebbling and universal $n+2$ clause-space completeness. In parallel, we define operational blackboards \id{FregeBlackboardDeriv}, \id{EFBlackboardDeriv}, and \id{AC0FregeBlackboardDeriv} with choice-free soundness for Resolution, $\Frege$, and $\EF$, plus exact simulation bridges to \id{DAGFregeDeriv}, \id{PEFDeriv}, and \id{AC0BoundedProof}.
   \item \textbf{Black--white pebbling, clause-space vs.\ width separation, and time--space trade-offs (\Cref{sec:pebbling}).} We formalize single-sink fan-in-$\le 2$ DAGs (\id{PebDAG}), complete binary trees (\id{treePebDAG}), pyramids (\id{pyrPebDAG}), the black--white pebble game~\cite{cook1976storage,loui1979space,meyeraufderheide1981comparison} with the binary-tree lower bound $\lfloor h/2\rfloor + 2 \le \id{bwPebCost}$, and $2$-XOR-substituted pebbling formulas \id{pebXorCNF} of width $\le 6$. Combining explicit $O(|V|)$ width-$\le 6$ refutations with finite Hall locality and XOR refutation extraction, we prove both an unbounded Clause-Space versus Width separation on complete binary trees ($\Omega(\log N)$ versus width $\le 6$) and an unconditional super-linear time--space trade-off on \id{csTradeoffDAG}.
@@ -154,12 +159,17 @@ We mechanize these eleven propositional proof-space stacks in Lean~4 (\texttt{v4
   \item \textbf{Ben-Sasson tree-vs.-DAG Resolution space and exponential size--space trade-offs (\Cref{sec:bensasson}).} Following Ben-Sasson~\cite{bensasson2009size}, we prove exact black-pebbling extraction from $\TreeRes$ on \id{pebORCNF} (yielding $\Omega(\sqrt{N})$ space and $2^{\Omega(\sqrt{N})}$ leaves on pyramids vs.\ $O(N)$ width-$\le 4$ $\DAGRes$), a strict $\Omega(\log N)$ vs.\ $\le 8$ $\TreeRes$/$\DAGRes$ clause-space separation on \id{lineXorCNF}, and an unconditional exponential $\DAGRes$ (and $\TreeRes$) length--space trade-off on the iterated-spine family $\id{pebXorCNF}\,(\id{iterSpineDAG}\,m\,d)$ ($N = \Theta(d^3)$, separate $O(N)$ length and $O(N^{1/3})$ space, against $> 2^d = 2^{\Omega(N^{1/3})}$ length below space $2d+30$; \id{ben_sasson_size_space_tradeoffs_grand_atlas}).
   \item \textbf{Nordstr\"om narrow-vs.-spacious Resolution and Klawe pyramid $\Omega(\sqrt{N})$ separation (\Cref{sec:nordstrom}).} Following Nordstr\"om~\cite{nordstrom2009narrow} and Klawe~\cite{klawe1985tight}, we formalize the \id{pebOR2CNF} $4$-CNF core, the \id{SubcfgDeriv}-to-\id{BWPebTrace} compiler, a universal clause-space-to-black--white-pebbling projection engine (\id{pebXorCNF_clauseSpace_to_bwPebble}: $\id{bwPebCost}\,G \le \text{space} + 3$, plus conditional \id{OR2SupportWitness} projection on \id{pebOR2CNF}), Klawe's pyramid lower bound ($h \le 6 \cdot \id{bwPebCost}(\Pi_h) + 7$), unconditional $\Omega(\sqrt{N})$ pyramid and $\Omega(\log N)$ tree clause-space separations against width $\le 6$ and linear length, non-reversibility of Atserias--Dalmau, and $\le 3$ constant-space collapse of unsubstituted \id{pebCNF} (\id{narrow_vs_spacious_resolution_grand_atlas}).
   \item \textbf{Galesi--Thapen Resolution--pebbling-game equivalence and $n^{O(k)}$ proof search (\Cref{sec:galesi-thapen}).} Following Galesi and Thapen~\cite{galesi2005resolution}, we prove a six-way equivalence and constructive determinacy linking \id{GTPebbleGame}, \id{HasNarrowRes}, Atserias--Dalmau \id{SpoilerWinsPebbleGame}, \id{KConsistencyFamily}, \id{GTDelayerStrategy}, \id{GTExtensionFamily}, and a computable $n^{O(k)}$ backward-induction proof-search solver \id{gtSolvePebbleGame} (DAG size $\le 3(2n+1)^k$, tightening to $(2n+1)^k$ on $k$-local CNFs), alongside $O(1)$-pebble upper bounds on $3$-local extended $\mathrm{LOP}_n$ (\id{extLopCNF}) and \id{pebCNF}, Sherali--Adams lifting, and concrete $\Omega(n)$-pebble Delayer lower bounds on $\PHP_n$, grid Tseitin, ABSRW expanders, unmodified $\mathrm{GT}_n$, and sparse $\mathrm{MGT}(G)$ (\id{resolution_pebble_game_equiv_grand_atlas}).
-  \item \textbf{BSIW Valiant-cut DAG-to-Tree simulation and conditional near-optimal separation (\Cref{sec:bsiw}).} Following Ben-Sasson, Impagliazzo, and Wigderson~\cite{bensasson2004near} and Valiant~\cite{valiant1977graph}, we formalize fan-in-$2$ Valiant depth reduction, cut-based DAG-to-Tree simulation attaining $\exp(O(S(\log\log S)^2 / \log S))$ leaves for $n \le S$ (one $\log\log S$ factor above BSIW), an XOR vertex-decision game yielding a conditional $2^{\Omega(m/\log m)}$ vs.\ $O(m)$ separation over uninstantiated Paul--Tarjan--Celoni hypothesis interfaces (\id{HardBlackPebblingFamily}, \id{HardVertexGameFamily}), and an unconditional complete binary-tree witness (\id{tree_vs_dag_near_optimal_resolution_grand_atlas}).
+  \item \textbf{BSIW Valiant-cut DAG-to-Tree simulation and vertex-game interfaces (\Cref{sec:bsiw}).} Following Ben-Sasson, Impagliazzo, and Wigderson~\cite{bensasson2004near} and Valiant~\cite{valiant1977graph}, we formalize fan-in-$2$ Valiant depth reduction, cut-based DAG-to-Tree simulation attaining $\exp(O(S(\log\log S)^2 / \log S))$ leaves for $n \le S$ (one $\log\log S$ factor above BSIW), an XOR vertex-decision game (\id{Surv}) with explicit \id{HardBlackPebblingFamily} and \id{HardVertexGameFamily} interfaces, and a complete binary-tree witness (\id{tree_vs_dag_near_optimal_resolution_grand_atlas}).
+  \item \textbf{Paul--Tarjan--Celoni superconcentrators, $\Theta(m/\log m)$ black pebbling, and unconditional BSIW discharge (\Cref{sec:ptc77}).} Following Valiant~\cite{valiant1976graph}, Pippenger~\cite{pippenger1977superconcentrators}, Paul, Tarjan, and Celoni~\cite{paul1977space}, and Gilbert and Tarjan~\cite{gilbert1978variations}, we prove finite probabilistic existence of degree-$\le 12$ bipartite concentrators (\id{exists_bipConcentrator}), build linear-size fan-in-$2$ superconcentrators \id{valiantSC} ($\le 512 n$ vertices), prove the superconcentrator pebbling bottleneck and recursive two-endpoint interval accounting (\id{ptc_interval_lemma}) on \id{ptcGraph}, establish tight $\Theta(m/\log m)$ black pebbling on \id{ptcPebDAG} alongside the general Valiant-cut $O(N\log\log N/\log N)$ upper bound, bridge $\neg\id{Surv} \to \id{BlackPebblable}$, and unconditionally inhabit both \id{HardBlackPebblingFamily} and \id{HardVertexGameFamily} to prove the unconditional $2^{\Omega(m/\log m)}$ vs.\ $O(m)$ $\TreeRes$-vs.-$\DAGRes$ separation (\id{bsiw_ptc_near_optimal_separation}, \id{superconcentrator_pebbling_grand_atlas}).
+  \item \textbf{Nordstr\"om--H\aa stad $L$-configurations, generalized blob pebbling, and $\mathrm{OR}_2$ semantic locality (\Cref{sec:nh13}).} Following Nordstr\"om and H\aa stad~\cite{nordstrom2013towards}, we formalize labeled $L$-configurations (\id{LConfigDeriv}) and generalized black-blob / white-pebble derivations (\id{BlobDeriv}), prove exact $1\times$ compilation \id{lConfigDeriv_to_bwPebTrace} and Horn-subclause reduction \id{blobDeriv_to_lConfigDeriv}, establish unconditional $\mathrm{OR}_2$ semantic blob locality (\id{ImplBlob} step soundness, Hall white-locality, black hitting-set, and disjoint-subgraph capacity), derive unconditional $\Omega(\sqrt{N})$ pyramid and $\Omega(\log N)$ tree separations, and state the parametric $\Omega(N/\log N)$ separation under \id{HardBWPebFamily} (\id{optimal_resolution_space_separation_grand_atlas}).
+  \item \textbf{Ben-Sasson--Nordstr\"om general non-authoritarian substitutions and unconditional optimal $\Omega(N/\log N)$ clause-space separation (\Cref{sec:bsn08}).} Following Ben-Sasson and Nordstr\"om~\cite{bensasson2008short,bensasson2011understanding} and Nordstr\"om~\cite{nordstrom2013pebble}, across four $100\%$ computable modules ($0$ \id{noncomputable}), we formalize $k$-ary substitution \id{pebSubstCNF} and $m$-non-forcing / non-authoritarian gadgets (\id{IsNonAuthoritarian}, discharged for \id{xorGadget}, \id{xnorGadget}, \id{eq2Gadget}, \id{maj3Gadget}), prove universal Hall clause-space projection ($\id{bwPebCost}\,G \le \text{space} + 3$) contrasted with $O(1)$ authoritarian collapse (\id{idGadget}, \id{and2Gadget}, \id{dictator2Gadget}), upgrade the superconcentrator bottleneck to black--white pebbling (\id{ptc_bw_interval_lemma}) to prove tight $\Theta(m/\log m)$ black--white pebbling on \id{ptcPebDAG} (unconditionally discharging every mathematical obligation of \id{HardBWPebFamily}), prove the unconditional optimal $\Omega(N/\log N)$ clause-space vs.\ $O(N)$ length and $O(1)$ width separation (\id{bsn_optimal_space_vs_length_width_separation}), and lift exponential (\id{iterSpineDAG}) and parametric (\id{csTradeoffDAG}) trade-offs to every non-authoritarian gadget (\id{optimal_space_length_bsn08_grand_atlas}).
+  \item \textbf{Ben-Sasson--Galesi matching games, random $k$-CNF linear space, and arbitrary-$m$ $\mathrm{WPHP}^m_n$ bounds (\Cref{sec:bsg03}).} Following Ben-Sasson and Galesi~\cite{bensasson2003space} and Buss and Pitassi~\cite{buss1998resolution}, we formalize rational bipartite clause--variable expanders, Hall $k$-matchings, dynamic matching-game invariants, expander and boundary-expander clause-space lower bounds, Atserias--Dalmau wide-clause contrasts on \id{ctCNF}, first-moment random $k$-CNF unsatisfiability and parametric $\Delta^{1/(k-2)}$ concentration, w.h.p.\ ($1 - O(1/n)$) linear $\Omega(n)$ clause space for random $k$-CNFs ($k \ge 4$, $\Delta \ge 2^k$) and random $3$-CNFs ($\Delta \ge 6$), and the $m$-invariant $n+1 \le \id{clauseSpace}(\mathrm{WPHP}^m_n) \le n+2$ sandwich contrasted with Buss--Pitassi subexponential and polynomial size upper bounds (\id{random_formula_space_bsg_grand_atlas}).
+  \item \textbf{Beame--Beck--Impagliazzo slice decompositions, random-restriction narrowing, and sublinear-space trade-offs (\Cref{sec:bbi16}).} Following Beame, Beck, and Impagliazzo~\cite{beame2016timespace}, across four $100\%$ computable modules ($0$ \id{noncomputable}, $0/4$ \id{maxHeartbeats}), we formalize $T$-slice decompositions (\id{bbi_slice_decomp}), $q$-way and three-valued random-restriction wide-clause killing (\id{bbi_restriction_kills_wide_clauses}), \id{NarrowSliceChain}, generic \id{bbi_length_lb_of_no_chain}, explicit sublinear-space ($s \le n/4$) super-linear length trade-offs ($n^{2c+1} < 16 s L$) on \id{bbiFormula}, and a three-regime map contrasting expander exponential length, proved sublinear-space trade-offs, and conditional superlinear total-space bounds under \id{no_narrow_chain} (\id{resolution_time_space_tradeoff_grand_atlas}).
 \end{enumerate}
 
 \begin{table}[t]
 \centering
-\caption{Headline mechanized theorems for Stacks~1--6 and verified Lean~4.34.0 kernel axiom profiles at \texttt{joshlf/pnp@f7e303d8}. Axiom codes: \textsf{CF} = \texttt{[propext, Quot.sound]} (choice-free); \textsf{CL} = \texttt{[propext, Classical.choice, Quot.sound]}. Every declaration carries zero \id{sorryAx} and zero custom axioms.}
+\caption{Headline mechanized theorems for Stacks~1--6 and verified Lean~4.34.0 kernel axiom profiles at \texttt{joshlf/pnp@e95b7ca5}. Axiom codes: \textsf{CF} = \texttt{[propext, Quot.sound]} (choice-free); \textsf{CL} = \texttt{[propext, Classical.choice, Quot.sound]}. Every declaration carries zero \id{sorryAx} and zero custom axioms.}
 \label{tab:headlines}
 \fontsize{6.9}{7.8}\selectfont
 \renewcommand{\id}[1]{\ifmmode\text{\upshape\nolinkurl{#1}}\else{\upshape\nolinkurl{#1}}\fi}
@@ -200,7 +210,7 @@ Thm.~\ref{thm:egm-hier} & \id{dagRes_not_p_simulated_by_treeResK}, \id{esteban_g
 
 \begin{table}[t]
 \centering
-\caption{Headline mechanized theorems for Stacks~7--11 and verified Lean~4.34.0 kernel axiom profiles at \texttt{joshlf/pnp@f7e303d8}. Axiom codes match \Cref{tab:headlines}. Every declaration carries zero \id{sorryAx} and zero custom axioms.}
+\caption{Headline mechanized theorems for Stacks~7--11 and verified Lean~4.34.0 kernel axiom profiles at \texttt{joshlf/pnp@e95b7ca5}. Axiom codes match \Cref{tab:headlines}. Every declaration carries zero \id{sorryAx} and zero custom axioms.}
 \label{tab:headlines-ext}
 \fontsize{6.9}{7.8}\selectfont
 \renewcommand{\id}[1]{\ifmmode\text{\upshape\nolinkurl{#1}}\else{\upshape\nolinkurl{#1}}\fi}
@@ -228,13 +238,44 @@ Thm.~\ref{thm:bsiw-sep} & \id{bsiw_conditional_separation}, \id{binary_tree_tree
 \end{tabularx}
 \end{table}
 
+\begin{table}[t]
+\centering
+\caption{Headline mechanized theorems for Stacks~12--16 and verified Lean~4.34.0 kernel axiom profiles at \texttt{joshlf/pnp@e95b7ca5}. Axiom codes match \Cref{tab:headlines}. Every declaration carries zero \id{sorryAx} and zero custom axioms.}
+\label{tab:headlines-v5}
+\fontsize{6.9}{7.8}\selectfont
+\renewcommand{\id}[1]{\ifmmode\text{\upshape\nolinkurl{#1}}\else{\upshape\nolinkurl{#1}}\fi}
+\setlength{\tabcolsep}{3.1pt}
+\renewcommand{\arraystretch}{0.92}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X c l@{}}
+\toprule
+\textbf{Ref.} & \textbf{Lean~4 Declaration \& Formal Statement Summary} & \textbf{Ax.} & \textbf{Module} \\
+\midrule
+Thm.~\ref{thm:ptc-sc} & \id{exists_bipConcentrator}, \id{valiantSC_size_le}, \id{valiantSC_isSuperconcentrator}, \id{superconcentrator_pebbling_bottleneck} & \textsf{CL} & \id{SuperconcentratorGraphCore} \\
+Thm.~\ref{thm:ptc-lb} & \id{ptc_interval_lemma}, \id{ptc_black_pebbling_omega_n_over_log_n}, \id{ptcPebDAG_theta_n_over_log_n} & \textsf{CL} & \id{PTCPebbling*}, \id{PTCOmegaNOverLogN*} \\
+Thm.~\ref{thm:ptc-bsiw} & \id{ptcHardBlackPebblingFamily}, \id{ptcHardVertexGameFamily}, \id{bsiw_ptc_near_optimal_separation}, \id{superconcentrator_pebbling_grand_atlas} & \textsf{CL} & \id{PTCOmegaNOverLogN*}, \id{Superconc*Atlas} \\
+Thm.~\ref{thm:nh-core} & \id{blobDeriv_to_lConfigDeriv}, \id{lConfigDeriv_to_bwPebTrace}, \id{lConfig_cost_ge_bwPeb}, \id{blobDeriv_cost_ge_bwPeb} & \textsf{CL} & \id{NordstromHastadLConfigPebblingCore} \\
+Thm.~\ref{thm:nh-or2} & \id{resConfig_pebOR2_blob_step_sound}, \id{or2_hall_white_locality}, \id{or2_disjoint_subgraph_blob_capacity} & \textsf{CL} & \id{NordstromHastadOR2SpaceProjection} \\
+Thm.~\ref{thm:nh-sep} & \id{unconditional_pyramid_space_vs_length_via_lConfig}, \id{near_optimal_space_vs_length_separation_of_hardBWPebFamily} & \textsf{CL} & \id{NordstromHastadNearOptimal*}, \id{OptimalRes*Atlas} \\
+Thm.~\ref{thm:bsn-proj} & \id{cnfWidth_pebSubstCNF_le} (\textsf{CF}), \id{bsn_nonAuth_clauseSpace_ge_bwPeb}, \id{authoritarian_collapses_space} & \textsf{CF}/\textsf{CL} & \id{BSNSubstitution*}, \id{BSNUniversal*} \\
+Thm.~\ref{thm:bsn-opt} & \id{ptc_bw_interval_lemma}, \id{ptc_bw_pebbling_omega_n_over_log_n}, \id{bsn_optimal_space_vs_length_width_separation} & \textsf{CL} & \id{BSNOptimalNOverLogNSeparation} \\
+Thm.~\ref{thm:bsn-trade} & \id{bsn_nonAuth_iterSpine_exp_tradeoff}, \id{bsn_nonAuth_csTradeoff_time_space}, \id{optimal_space_length_bsn08_grand_atlas} & \textsf{CL} & \id{BSNOptimal*}, \id{OptimalSpace*BSNAtlas} \\
+Thm.~\ref{thm:bsg-exp} & \id{bsg_hall_k_matching_of_hall}, \id{bsg_matching_game_trace_invariant}, \id{bsg_expander_clause_space_lb}, \id{bsg_vs_atserias_dalmau_wide_clause_contrast} & \textsf{CL} & \id{BSGMatching*}, \id{BSGExpander*} \\
+Thm.~\ref{thm:bsg-rand} & \id{bsg_random_kcnf_superlinear_density_lb}, \id{bsg_random_kcnf_ge4_linear_space_lb}, \id{bsg_random_3cnf_linear_space_lb} & \textsf{CL} & \id{BSGRandomKCNFSpaceAndWPHP} \\
+Thm.~\ref{thm:bsg-wphp} & \id{bsg_wphp_arbitrary_m_clause_space_lb}, \id{bsg_wphp_arbitrary_m_clause_space_ub}, \id{bsg_wphp_space_vs_buss_pitassi_size_contrast} & \textsf{CL} & \id{BSGRandom*}, \id{RandomFormula*BSGAtlas} \\
+Thm.~\ref{thm:bbi-core} & \id{bbi_slice_decomp}, \id{bbi_restriction_kills_wide_clauses}, \id{bbi_narrow_slice_chain}, \id{bbi_length_lb_of_no_chain} & \textsf{CL} & \id{BBIKWaySubspaceAndTotalSpaceCore} \\
+Thm.~\ref{thm:bbi-sub} & \id{bbi_res_length_space_tradeoff}, \id{bbi_res_length_totalSpace_tradeoff}, \id{bbi_tradeoff_in_numVars} & \textsf{CL} & \id{BBISuperlinearSpaceLowerBound} \\
+Thm.~\ref{thm:bbi-reg} & \id{bbi_superlinear_total_space_narrow_chain}, \id{bbi_superlinear_total_space_length_lb_of_no_narrow_chain}, \id{resolution_time_space_tradeoff_grand_atlas} & \textsf{CL} & \id{BBIClauseVs*}, \id{ResolutionTimeSpace*Atlas} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \begin{figure}[tbp]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  node distance=0.82cm and 0.55cm,
+  node distance=0.72cm and 0.50cm,
   sbox/.style={draw=#1!60!black, fill=#1!7, rounded corners=3pt, line width=0.8pt,
-               align=left, text width=5.35cm, inner sep=4.5pt, font=\scriptsize},
+               align=left, text width=5.35cm, inner sep=4.2pt, font=\scriptsize},
   basebox/.style={draw=black!55, fill=black!4, dashed, rounded corners=3pt, line width=0.7pt,
                   align=center, text width=23.2cm, inner sep=4pt, font=\scriptsize},
   arr/.style={-{Latex[length=1.9mm,width=1.3mm]}, line width=0.7pt, draw=black!75},
@@ -282,26 +323,52 @@ Thm.~\ref{thm:bsiw-sep} & \id{bsiw_conditional_separation}, \id{binary_tree_tree
     \texttt{*DAGSizeSpaceTradeoffs}, \texttt{ResolutionSize*Atlas};\\
     \texttt{pebORCNF} $\Omega(\sqrt{N})$, \texttt{lineXorCNF}, \texttt{iterSpineDAG} $2^{\Omega(N^{1/3})}$}};
 
-  % Row 3: Stacks 9, 10, 11 centered across width
-  \node[sbox=magenta!75!black, below=0.88cm of s5, xshift=1.9cm] (s9) {\textbf{Stack 9: Nordstr\"om Narrow vs.\ Spacious} (4m, 5,934L)\\[1pt]
+  % Row 3: Stacks 9, 10, 11, 12
+  \node[sbox=magenta!75!black, below=of s5] (s9) {\textbf{Stack 9: Nordstr\"om Narrow vs.\ Spacious} (4m, 5,934L)\\[1pt]
     {\tiny \texttt{NarrowSpaciousPebblingCore}, \texttt{NordstromClauseSpace*},\\
     \texttt{NordstromSpaceVsWidth*}, \texttt{NarrowVsSpacious*Atlas};\\
     Klawe pyramid $\Omega(\sqrt{N})$ vs.\ width $\le 6$, AD non-reversibility}};
 
-  \node[sbox=violet, right=0.85cm of s9] (s10) {\textbf{Stack 10: Galesi--Thapen Pebble Games} (4m, 4,437L)\\[1pt]
+  \node[sbox=violet, right=of s9] (s10) {\textbf{Stack 10: Galesi--Thapen Pebble Games} (4m, 4,437L)\\[1pt]
     {\tiny \texttt{GalesiThapenPebbleGameCore}, \texttt{*GameUpperBoundsAndSearch},\\
     \texttt{*DelayerLowerBounds}, \texttt{ResolutionPebble*Atlas};\\
     6-way equiv., $n^{O(k)}$ search, \texttt{extLopCNF}, SA/Delayer LBs}};
 
-  \node[sbox=olive!80!black, right=0.85cm of s10] (s11) {\textbf{Stack 11: BSIW Tree vs.\ DAG} (4m, 2,333L)\\[1pt]
+  \node[sbox=olive!80!black, right=of s10] (s11) {\textbf{Stack 11: BSIW Tree vs.\ DAG} (4m, 2,333L)\\[1pt]
     {\tiny \texttt{BSIWGraphPebblingHardDAGCore}, \texttt{BSIWNearOptimal*},\\
     \texttt{BSIWExpTreeVsLinearDAG*}, \texttt{TreeVsDAG*Atlas};\\
-    Valiant cuts $\exp(O(S(\log\log S)^2/\log S))$, cond.\ $2^{\Omega(m/\log m)}$}};
+    Valiant cuts $\exp(O(S(\log\log S)^2/\log S))$, vertex game}};
+
+  \node[sbox=blue!65!cyan, right=of s11] (s12) {\textbf{Stack 12: PTC77 Superconcentrators} (4m, 5,069L)\\[1pt]
+    {\tiny \texttt{SuperconcentratorGraphCore}, \texttt{PTCPebblingExpansion*},\\
+    \texttt{PTCOmegaNOverLogNPebblingLB}, \texttt{Superconcentrator*Atlas};\\
+    \texttt{valiantSC}, $\Theta(m/\log m)$ black peb., uncond.\ BSIW $2^{\Omega(m/\log m)}$}};
+
+  % Row 4: Stacks 13, 14, 15, 16
+  \node[sbox=teal!75!blue, below=of s9] (s13) {\textbf{Stack 13: NH13 $L$-Config \& $\mathrm{OR}_2$} (4m, 5,629L)\\[1pt]
+    {\tiny \texttt{NordstromHastadLConfigPebblingCore}, \texttt{*OR2SpaceProjection},\\
+    \texttt{*NearOptimalSpaceSeparation}, \texttt{OptimalRes*Atlas};\\
+    \texttt{LConfigDeriv}, \texttt{BlobDeriv}, $\mathrm{OR}_2$ Hall/blob locality, \texttt{HardBWPebFamily}}};
+
+  \node[sbox=green!55!black, right=of s13] (s14) {\textbf{Stack 14: BSN08 Optimal $\Omega(N/\log N)$} (4m, 5,950L)\\[1pt]
+    {\tiny \texttt{BSNSubstitutionPebblingCore}, \texttt{BSNUniversalSpace*},\\
+    \texttt{BSNOptimalNOverLogNSeparation}, \texttt{OptimalSpace*BSNAtlas};\\
+    $0$ \texttt{nc}, non-auth.\ gadgets, $\Theta(m/\log m)$ BW peb., uncond.\ $\Omega(N/\log N)$}};
+
+  \node[sbox=orange!80!red, right=of s14] (s15) {\textbf{Stack 15: BSG03 Random $k$-CNF \& WPHP} (4m, 3,387L)\\[1pt]
+    {\tiny \texttt{BSGMatchingGameSpaceCore}, \texttt{BSGExpanderClauseSpaceLB},\\
+    \texttt{BSGRandomKCNFSpaceAndWPHP}, \texttt{RandomFormula*BSGAtlas};\\
+    Matching games, w.h.p.\ rand-$k$/$3$-CNF $\Omega(n)$, $n{+}1\le\mathrm{WPHP}^m_n\le n{+}2$}};
+
+  \node[sbox=purple!70!blue, right=of s15] (s16) {\textbf{Stack 16: BBI16 Slice Trade-Offs} (4m, 1,431L)\\[1pt]
+    {\tiny \texttt{BBIKWaySubspaceAndTotalSpaceCore}, \texttt{BBISuperlinear*},\\
+    \texttt{BBIClauseVsTotal*}, \texttt{ResolutionTimeSpace*Atlas};\\
+    $0$ \texttt{nc}, $T$-slices, $q$-way narrowing, sublinear $n^{2c+1}<16sL$, regime map}};
 
   % Shared upstream published foundation bar at bottom
-  \node[basebox, below=0.72cm of s10.south] (upstream)
+  \node[basebox, below=0.82cm of s14.south, xshift=2.92cm] (upstream)
     {\textbf{Shared Published Foundations:} \texttt{BlackboardProofSpaceCore} $\cdot$ \texttt{GalesiKolodziejczykThapenPCRSpace} $\cdot$ \texttt{GalesiPudlakThapenCPSpace} $\cdot$ \texttt{AlgebraicVsSemiAlgebraicSpaceAtlas}\\
-     \texttt{GPWQueryToCommLiftingTheorem} $\cdot$ \texttt{TreeCPDensityCore} $\cdot$ \texttt{AtseriasDalmauWidthDuality} $\cdot$ \texttt{OrderingPrincipleSeparation} $\cdot$ \texttt{SheraliAdamsCore} $\cdot$ \texttt{SupercriticalTradeoffsAtlas}};
+     \texttt{GPWQueryToCommLiftingTheorem} $\cdot$ \texttt{TreeCPDensityCore} $\cdot$ \texttt{AtseriasDalmauWidthDuality} $\cdot$ \texttt{RandomKCNFExpansionConcentrationCore} $\cdot$ \texttt{WeakPigeonholeSubexpResAtlas} $\cdot$ \texttt{BSWWidthSizeAndExpanderRes}};
 
   \begin{pgfonlayer}{background}
     \draw[arr] (s1.east) -- (s2.west);
@@ -312,23 +379,30 @@ Thm.~\ref{thm:bsiw-sep} & \id{bsiw_conditional_separation}, \id{binary_tree_tree
     \draw[arr] (s3.south) -- (s7.north);
     \draw[arr] (s4.south) -- (s7.north east);
     \draw[arr] (s1.south east) -- (s8.north west);
-    \draw[arr] (s5.south) -- (s9.north west);
-    \draw[arr] (s7.south) -- (s9.north east);
-    \draw[arr] (s8.south west) -- (s9.east);
+    \draw[arr] (s1.south) to[out=-115,in=115] (s9.north west);
     \draw[arr] (s6.south) -- (s10.north);
-    \draw[arr] (s8.south) -- (s11.north);
+    \draw[arr] (s8.south) -- (s11.north east);
     \draw[arr] (s10.east) -- (s11.west);
-    \draw[darr] (upstream.north -| s9.south) -- (s9.south);
-    \draw[darr] (upstream.north -| s10.south) -- (s10.south);
-    \draw[darr] (upstream.north -| s11.south) -- (s11.south);
+    \draw[arr] (s11.east) -- (s12.west);
+    \draw[arr] (s9.south) -- (s13.north);
+    \draw[arr] (s12.south west) -- (s14.north east);
+    \draw[arr] (s9.south east) -- (s14.north west);
+    \draw[arr] (s7.south) to[out=-75,in=105] (s15.north);
+    \draw[arr] (s8.south) to[out=-70,in=70] (s15.north east);
+    \draw[arr, rounded corners=3pt] ([xshift=0.35cm]s16.south west) -- ++(0,-0.34) -| ([xshift=-0.35cm]s13.south east);
+    \draw[arr] (s3.south east) to[out=-45,in=85] (s16.north);
+    \draw[darr] (upstream.north -| s13.south) -- (s13.south);
+    \draw[darr] (upstream.north -| s14.south) -- (s14.south);
+    \draw[darr] (upstream.north -| s15.south) -- (s15.south);
+    \draw[darr] (upstream.north -| s16.south) -- (s16.south);
   \end{pgfonlayer}
 \end{tikzpicture}%
 }
-\caption{Eleven-stack dependency architecture across all $45$ Lean~4 propositional proof-space modules ($65{,}226$ LoC, $15{,}016$ prebuilt \texttt{.olean} constants). Top row: weakening-free Resolution space and pebbling (Stack~1), Frege/$\EF$/$\ACzero$ tree and constant-slot space (Stack~2), all-field algebraic pebbling space (Stack~3), and Bonacina--Galesi monomial-space matching families (Stack~4). Middle row: dRNV real-communication lifting and $\CP$ trade-offs (Stack~5), EGM $\TreeResK{k}$ and dynamical-satisfiability space (Stack~6), ABSRW unified propositional space (Stack~7), and Ben-Sasson tree-vs.-DAG and exponential size--space trade-offs (Stack~8). Bottom row: Nordstr\"om narrow-vs.-spacious pyramid separation (Stack~9), Galesi--Thapen pebble-game equivalence and $n^{O(k)}$ search (Stack~10), and BSIW Valiant-cut DAG-to-Tree simulation and separations (Stack~11).}
+\caption{Sixteen-stack dependency architecture across all $65$ Lean~4 propositional proof-space modules ($86{,}692$ LoC, $19{,}279$ prebuilt \texttt{.olean} constants). Row~1: weakening-free Resolution space and pebbling (Stack~1), Frege/$\EF$/$\ACzero$ tree and constant-slot space (Stack~2), all-field algebraic pebbling space (Stack~3), and Bonacina--Galesi monomial-space matching families (Stack~4). Row~2: dRNV real-communication lifting and $\CP$ trade-offs (Stack~5), EGM $\TreeResK{k}$ and dynamical-satisfiability space (Stack~6), ABSRW unified propositional space (Stack~7), and Ben-Sasson tree-vs.-DAG and exponential size--space trade-offs (Stack~8). Row~3: Nordstr\"om narrow-vs.-spacious pyramid separation (Stack~9), Galesi--Thapen pebble-game equivalence and $n^{O(k)}$ search (Stack~10), BSIW Valiant-cut DAG-to-Tree simulation (Stack~11), and Paul--Tarjan--Celoni linear-size superconcentrators discharging BSIW (Stack~12). Row~4: Nordstr\"om--H\aa stad $L$-configuration and blob pebbling (Stack~13), Ben-Sasson--Nordstr\"om optimal $\Omega(N/\log N)$ separation (Stack~14), Ben-Sasson--Galesi random $k$-CNF and $\mathrm{WPHP}^m_n$ clause space (Stack~15), and Beame--Beck--Impagliazzo slice decompositions and sublinear-space trade-offs (Stack~16).}
 \label{fig:arch}
 \end{figure}
 
-\Cref{tab:headlines,tab:headlines-ext} summarize the headline theorems and their kernel-verified axiom profiles, and \Cref{fig:arch} maps the eleven-stack module architecture. We treat scope honesty as a first-class engineering invariant (\Cref{sec:audit}): every asymptotic restriction (simultaneous-erasure vs.\ add-before-erase Resolution, twin-free $\mathrm{PC}_{\mathbb{F}}$ vs.\ $\PCR_{\mathbb{F}}$, missing Paul--Tarjan--Celoni superconcentrator construction, conditional \id{OR2SupportWitness} on \id{pebOR2CNF}, $3$-local \id{extLopCNF} vs.\ wide \id{gtCNF}, BSIW $\log\log S$ overhead and uninstantiated \id{HardVertexGameFamily}/\id{HardBlackPebblingFamily}, $2$-XOR \id{csTradeoffDAG} algebraic trade-offs vs.\ lifting-based super-polynomial $\CP$ trade-offs, formal $\mathrm{FPHP}_n$ $k$-family obstruction, non-strictness of $\TreeResK{k} \le_p \TreeResK{k+1}$, initial-clause-width download for $\PHP_n$ Frege total space, depth bump $d \to d+1$, and $+1$ non-consumptive tree slack), every \id{noncomputable} declaration ($84/15{,}016$), and every external Lean~4 overlap in \texttt{cslib-frontier}~\cite{barrett2026cslib}, \texttt{astrogirlnim/SATurday}~\cite{saturday2026lean}, and \texttt{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp} is explicitly delineated.
+\Cref{tab:headlines,tab:headlines-ext,tab:headlines-v5} summarize the headline theorems and their kernel-verified axiom profiles, and \Cref{fig:arch} maps the sixteen-stack module architecture. We treat scope honesty as a first-class engineering invariant (\Cref{sec:audit}): every asymptotic restriction (general-DAG Valiant-cut $O(N\log\log N/\log N)$ pebbling and BSIW $\log\log S$ simulation overhead vs.\ Hopcroft--Paul--Valiant, Stack~12 black-only vs.\ Stack~14 black--white superconcentrator pebbling, conditional \id{OR2SupportWitness} on authoritarian \id{pebOR2CNF}, conservative \id{expConcBase} and $\log\Delta$ superlinear-density factor in Stack~15, strictly sublinear-space unconditional trade-off vs.\ conditional \id{no_narrow_chain} superlinear total-space bound in Stack~16, simultaneous-erasure vs.\ add-before-erase Resolution, twin-free $\mathrm{PC}_{\mathbb{F}}$ vs.\ $\PCR_{\mathbb{F}}$, $3$-local \id{extLopCNF} vs.\ wide \id{gtCNF}, $2$-XOR \id{csTradeoffDAG} algebraic trade-offs vs.\ lifting-based super-polynomial $\CP$ trade-offs, formal $\mathrm{FPHP}_n$ $k$-family obstruction, non-strictness of $\TreeResK{k} \le_p \TreeResK{k+1}$, initial-clause-width download for $\PHP_n$ Frege total space, depth bump $d \to d+1$, and $+1$ non-consumptive tree slack), every \id{noncomputable} declaration ($109/19{,}279$), and every external Lean~4 overlap in \texttt{cslib-frontier}~\cite{barrett2026cslib}, \texttt{astrogirlnim/SATurday}~\cite{saturday2026lean}, \texttt{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp}, \texttt{mcmorrod-web/lean-complexity-theory}~\cite{mcmorrod2026lean}, \texttt{Quantyra/*}~\cite{quantyra2026resolution,quantyra2026switching,quantyra2026affine}, and \texttt{Mintpath/kw-games-lean}~\cite{mintpath2026kw} is explicitly delineated.
 
 \section{Operational Blackboard Proof Models}\label{sec:blackboard}
 
@@ -456,7 +530,7 @@ A black--white pebbling configuration $\id{BWPebConfig}\,G$ stores finite sets o
 \[
   \id{bwPebCost}(G) := \inf\bigl\{ s \in \mathbb{N} \;\big|\; \exists\, \mathrm{tr} : \id{BWPebTrace}\,G,\; \mathrm{tr}.\id{peak} \le s \bigr\}.
 \]
-This \id{sInf} definition in \id{PebblingDAGAndBWCore.lean} (L540) is the \emph{sole} \id{noncomputable} declaration across the Resolution, Frege, dRNV, and $\TreeResK{k}$ stacks ($1/7{,}246$; the remaining $55$ \id{noncomputable} definitions lie in the field-generic algebraic Stacks~3 and~4, giving $56/10{,}035$ overall).
+This \id{sInf} definition in \id{PebblingDAGAndBWCore.lean} (L540) is the \emph{sole} \id{noncomputable} declaration across Stacks~1, 2, 5, and~6 ($1/7{,}246$; across all $65$ modules, $109/19{,}279$ declarations are \id{noncomputable}; see \Cref{sec:audit}).
 
 \begin{theorem}[Black--White Pebbling Lower Bound on Complete Binary Trees]\label{thm:bw-tree}
 For every height $h \ge 2$,
@@ -499,7 +573,7 @@ For every threshold $W \in \mathbb{N}$, setting $h := 2W + 2$ and $G := \id{tree
 \end{enumerate}
 \end{theorem}
 
-Because $W$ is arbitrary while width stays bounded by $6$, \Cref{thm:space-vs-width} rules out any upper bound of the form $\mathrm{ClauseSpace} \le f(\mathrm{Width})$, mechanizing Nordstr\"om's separation~\cite{nordstrom2009narrow} on complete binary trees ($\mathrm{ClauseSpace} = \Omega(\log N)$ versus $\mathrm{Width} \le 6$; see \Cref{sec:audit} for the asymptotic distinction from Ben-Sasson--Nordstr\"om's $\Omega(N / \log N)$ expander separation~\cite{bensasson2008short}).
+Because $W$ is arbitrary while width stays bounded by $6$, \Cref{thm:space-vs-width} rules out any upper bound of the form $\mathrm{ClauseSpace} \le f(\mathrm{Width})$, mechanizing Nordstr\"om's separation~\cite{nordstrom2009narrow} on complete binary trees ($\mathrm{ClauseSpace} = \Omega(\log N)$ versus $\mathrm{Width} \le 6$; upgraded to $\Omega(\sqrt{N})$ on pyramids in \Cref{sec:nordstrom} and to the unconditional optimal $\Omega(N / \log N)$ separation on superconcentrator stacks in \Cref{sec:bsn08}~\cite{bensasson2008short}).
 
 To obtain an unconditional time--space trade-off, we construct $\id{csTradeoffDAG}\,k\,L\,m$ ($k \ge 2$, $L \ge 1$, $m \ge 1$) on $N = 1 + k(L+1) + mk$ vertices: a single base source, $k$ disjoint directed chains of length $L + 1$, and a spine of $m$ sequential blocks of $k$ vertices where the $i$-th vertex of every spine block queries the output of chain $i$ alongside the preceding spine vertex.
 
@@ -1076,7 +1150,7 @@ In \id{BenSassonTreeSpaceLowerBounds.lean} (\id{treeRes_vs_dagRes_clauseSpace_se
 for every threshold $K \in \mathbb{N}$ and $h = 2^K$, the unsatisfiable $4$-CNF $\id{lineXorCNF}\,h$ admits a linear-length ($12h + 7$), width-$\le 4$ blackboard $\DAGRes$ refutation of \emph{constant clause space $\le 8$} (in both \id{ResConfigProof} and \id{ResSpaceProof}, L1536), whereas every tree-like refutation (\id{TreeResProof} or \id{TreeResBBProof}) requires clause space strictly greater than $K = \log_2 h = \Omega(\log N)$ (L2093). In addition, every $\TreeRes$ refutation obeys the universal Strahler space--size inequalities $s \le \lfloor\log_2 \id{leaves}\rfloor + 1$ and $2^{s-1} \le \id{leaves}$, and compiles to $\DAGRes$ with clause space $\le s + 1$ and length $\le 2 \cdot \id{size}$.
 \end{theorem}
 
-As recorded explicitly in \Cref{sec:audit}, the Paul--Tarjan--Celoni~\cite{paul1977space} $\Omega(n / \log n)$ superconcentrator black-pebbling lower bound is not formalized at commit \texttt{f7e303d8}; \Cref{thm:bs-tree,thm:bs-sep} deliver unconditional $\Omega(\log N)$ vs.\ $\le 8$ clause-space separation on \id{lineXorCNF} and $\Omega(\sqrt{N})$ space / $2^{\Omega(\sqrt{N})}$ size vs.\ $O(N)$ $\DAGRes$ on pyramid \id{pebORCNF}.
+Within Stack~8 itself, \Cref{thm:bs-tree,thm:bs-sep} deliver unconditional $\Omega(\log N)$ vs.\ $\le 8$ clause-space separation on \id{lineXorCNF} and $\Omega(\sqrt{N})$ space / $2^{\Omega(\sqrt{N})}$ size vs.\ $O(N)$ $\DAGRes$ on pyramid \id{pebORCNF}; \Cref{sec:ptc77} subsequently constructs linear-size Paul--Tarjan--Celoni superconcentrator stacks~\cite{paul1977space} to achieve $\Theta(m/\log m)$ black pebbling and an unconditional $2^{\Omega(m/\log m)}$ vs.\ $O(m)$ $\TreeRes$-vs.-$\DAGRes$ separation.
 
 \subsection{Unconditional Exponential DAG Resolution Length--Space Trade-Offs}
 
@@ -1116,7 +1190,7 @@ For every $G : \id{PebDAG}$:
 \end{enumerate}
 \end{theorem}
 
-Note the explicit scope boundary in item~(3): Nordstr\"om's tree-specific $L$-configuration potential on authoritarian \id{pebOR2CNF} is not formalized; the unconditional separation below uses $2$-XOR substitution \id{pebXorCNF}, whereas the \id{pebOR2CNF} projection is conditioned on \id{OR2SupportWitness}.
+Note the explicit scope boundary in item~(3): while \Cref{sec:nh13} formalizes labeled $L$-configurations, blob pebbling, and unconditional $\mathrm{OR}_2$ semantic locality, the submodular potential of Nordstr\"om and H\aa stad~\cite{nordstrom2013towards} for unrestricted multi-black \id{pebOR2CNF} clauses is not formalized; the unconditional separations below (and the optimal $\Omega(N/\log N)$ separation in \Cref{sec:bsn08}) use non-authoritarian substitutions such as \id{pebXorCNF}, whereas the direct \id{pebOR2CNF} projection remains conditioned on \id{OR2SupportWitness}.
 
 \subsection{Klawe's Pyramid Lower Bound and Non-Reversibility of Atserias--Dalmau}
 
@@ -1211,7 +1285,7 @@ Choosing $r = \lceil\log_2 S\rceil$ and balancing $s \approx \log_2\log_2 S$ for
 
 \subsection{XOR Vertex-Decision Game, Conditional Separation, and Binary-Tree Witness}
 
-In \id{BSIWExpTreeVsLinearDAGSeparation.lean}, we formalize the vertex-decision survival predicate $\id{Surv}\,G\,L\,k$ for $\id{pebXorCNF}\,G$ and separate the unconditional game-to-tree-size engine from the uninstantiated Paul--Tarjan--Celoni hypothesis interfaces \id{HardBlackPebblingFamily} (\id{BSIWGraphPebblingHardDAGCore.lean}, L453) and \id{HardVertexGameFamily} (\id{BSIWExpTreeVsLinearDAGSeparation.lean}, L454).
+In \id{BSIWExpTreeVsLinearDAGSeparation.lean}, we formalize the vertex-decision survival predicate $\id{Surv}\,G\,L\,k$ for $\id{pebXorCNF}\,G$ and separate the unconditional game-to-tree-size engine from the Paul--Tarjan--Celoni hypothesis interfaces \id{HardBlackPebblingFamily} (\id{BSIWGraphPebblingHardDAGCore.lean}, L453) and \id{HardVertexGameFamily} (\id{BSIWExpTreeVsLinearDAGSeparation.lean}, L454)---both of which are unconditionally inhabited in \Cref{sec:ptc77} (\id{ptcHardBlackPebblingFamily} and \id{ptcHardVertexGameFamily}).
 
 \begin{theorem}[XOR vertex-game lower bound, conditional separation, and binary-tree witness]\label{thm:bsiw-sep}
 In \id{BSIWExpTreeVsLinearDAGSeparation.lean} and \id{TreeVsDAGNearOptimalResolutionAtlas.lean}:
@@ -1224,15 +1298,242 @@ In \id{BSIWExpTreeVsLinearDAGSeparation.lean} and \id{TreeVsDAGNearOptimalResolu
 
 In \id{TreeVsDAGNearOptimalResolutionAtlas.lean} (L148), \id{tree_vs_dag_near_optimal_resolution_grand_atlas} bundles \Cref{thm:bsiw-sim,thm:bsiw-sep} alongside the $2^n$ critical bound, depth unwinding, \id{pebCNF} $2$-pebble easiness, and \id{hardFamily_price_sandwich} (L470).
 
+\section{Paul--Tarjan--Celoni Superconcentrators and Optimal Black Pebbling}\label{sec:ptc77}
+
+Stack~11 isolated the graph-theoretic core of the Ben-Sasson--Impagliazzo--Wigderson separation behind two explicit hypothesis interfaces, \id{HardBlackPebblingFamily} and \id{HardVertexGameFamily}. Stack~12 discharges both interfaces unconditionally across four modules ($5{,}069$ LoC, $1{,}229$ constants, $15$ \id{noncomputable}, $39.3\%$ choice-free), constructing linear-size fan-in-$2$ superconcentrators~\cite{valiant1976graph,pippenger1977superconcentrators}, proving the Paul--Tarjan--Celoni / Gilbert--Tarjan $\Omega(m/\log m)$ black-pebbling lower bound~\cite{paul1977space,gilbert1978variations}, and deriving the unconditional $2^{\Omega(m/\log m)}$ vs.\ $O(m)$ $\TreeRes$-vs.-$\DAGRes$ separation~\cite{bensasson2004near}.
+
+\subsection{Linear-Size Fan-in-2 Superconcentrators and the Pebbling Bottleneck}
+
+In \id{SuperconcentratorGraphCore.lean}, we prove the existence of bounded-degree bipartite concentrators via finite natural-number binomial counting (\id{choose_mul_self_pow_le}: $\binom{N}{k} k^k \le (3N)^k$) over functions $\id{Fin}\,n \to \id{Fin}\,12 \to \id{Fin}\,m$ ($m = \lfloor (3n+3)/4\rfloor$, $n \ge 4$). Combining a \id{BipConcentrator} with recursive calls, direct input-to-output bypass edges, and fan-in-$2$ merge combs yields \id{valiantSC}~$n : \id{IODAG}\,n$ (with binarized $K_{n,n}$, \id{completeBipIODAG}~$n$, as the small-$n$ base case).
+
+\begin{theorem}[Valiant--Pippenger superconcentrators and pebbling bottleneck]\label{thm:ptc-sc}
+In \texttt{\small Superconcentrator\allowbreak{}GraphCore.lean}:
+\begin{enumerate}
+  \item \textbf{Bipartite concentrators (\id{exists_bipConcentrator}, L359).} For every $n \ge 4$, there exists a degree-$\le 12$ bipartite concentrator \id{BipConcentrator}~$n\,(\lfloor(3n+3)/4\rfloor)$ expanding every left subset $X$ with $|X| \le \lfloor n/2\rfloor$ to at least $|X|$ right neighbors.
+  \item \textbf{Linear-size fan-in-$2$ superconcentrators} (\id{valiantSC_size_le}, L1700; \id{valiantSC_isSuperconcentrator}, L1718). For every $n \in \mathbb{N}$, \id{valiantSC}~$n$ is a topologically ordered fan-in-$\le 2$ $n$-input/$n$-output DAG with $(\id{valiantSC}\,n).\id{size} \le 512 n$ satisfying \id{IsSuperconcentratorCut}: every vertex cut $S$ separating input subset $A$ from output subset $B$ obeys $\min(|A|, |B|) \le |S|$.
+  \item \textbf{Black-pebbling bottleneck} (\id{superconcentrator_pebbling_bottleneck}, L2017). Given any $n$-input superconcentrator embedded via $\varphi : \id{SubDAG}\,H\,G$ into an ambient \id{IdxDAG} $G$ and any black-pebbling trace $P : \id{PebSeq}\,G$ over an interval $[t_1, t_2]$, whenever the number of outputs pebbled during $[t_1, t_2]$ exceeds the pebble count on $\varphi$ at $t_1$, at least $n - |P(t_1) \cap \varphi|$ inputs of $H$ are newly placed during $[t_1, t_2)$.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Recursive Superconcentrator Stacks and Tight \texorpdfstring{$\Theta(m/\log m)$}{Theta(m/log m)} Black Pebbling}
+
+In \id{PTCPebblingExpansionSubgraphCore.lean}, we build the recursive Paul--Tarjan--Celoni family \id{ptcGraph}~$i : \id{IODAG}\,(200 \cdot 2^i)$ (L650) starting from $\id{ptcGraph}\,0 := \id{completeBipIODAG}\,200$ and wiring four vertex-disjoint blocks at step $i+1$: bottom and top superconcentrators $\id{valiantSC}\,(2m)$ framing two copies $G_1, G_2$ of \id{ptcGraph}~$i$ connected in series. The helper \id{iodagToPebDAG} (L716) embeds any \id{IODAG} into a single-sink fan-in-$2$ \id{PebDAG} with distinct parents. In \id{PTCOmegaNOverLogNPebblingLB.lean}, choosing $\id{ptcScale}\,m := \lfloor\log_2(m / (\lfloor\log_2 m\rfloor + 1))\rfloor$ defines the linear-size family \id{ptcPebDAG}~$m$ (L123).
+
+\begin{theorem}[Paul--Tarjan--Celoni interval accounting and tight $\Theta(m/\log m)$ black pebbling]\label{thm:ptc-lb}
+In \id{PTCPebblingExpansionSubgraphCore.lean} and \id{PTCOmegaNOverLogNPebblingLB.lean}:
+\begin{enumerate}
+  \item \textbf{Size and two-endpoint interval lemma (\id{ptcGraph_size_le}, L661; \id{ptc_interval_lemma}, L1305).} Every \id{ptcGraph}~$i$ satisfies $(\id{ptcGraph}\,i).\id{size} \le 204{,}800(i+1)2^i$ and \id{IsSuperconcentratorCut}. Whenever a black-pebbling interval $[\sigma, \tau]$ holds $\le 3 \cdot 2^i$ pebbles on \id{ptcGraph}~$i$ at both endpoints and pebbles $\ge 80 \cdot 2^i$ outputs, some subinterval $[\sigma_0, \tau_0] \subseteq [\sigma, \tau]$ maintains $\ge 2^i$ pebbles throughout while newly placing $\ge 180 \cdot 2^i$ inputs.
+  \item \textbf{Tight $\Theta(m/\log m)$ black pebbling on \id{ptcPebDAG} (\id{ptc_black_pebbling_omega_n_over_log_n}, L163; \id{ptcPebDAG_theta_n_over_log_n}, L1065).} For every $m \in \mathbb{N}$, $m \le (\id{ptcPebDAG}\,m).\id{numVerts} \le 205{,}002(m+1)$, every $s$-pebble black pebbling satisfies $m \le 2(s + 1)(\lfloor\log_2 m\rfloor + 1)$, and a matching recursive upper bound establishes $\id{BlackPebblable}\,(\id{ptcPebDAG}\,m)\,(206{,}000(\lfloor m/(\lfloor\log_2 m\rfloor + 1)\rfloor + 1) + 3)$.
+  \item \textbf{General fan-in-$2$ Valiant-cut upper bound (\id{pebDAG_valiant_black_pebbling_ub}, L503).} Every fan-in-$2$ \id{PebDAG} with $\id{numVerts} \le 2^r$ and every $s \le r$ admits a black pebbling with $k + 2^{r-s}$ pebbles where $k(r - s + 1) \le 2s \cdot \id{numVerts}$ (giving $O(N \log\log N / \log N)$ in general; the sharper Hopcroft--Paul--Valiant~\cite{hopcroft1977time} general-DAG $O(N/\log N)$ upper bound is not formalized).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Unconditional Discharge of BSIW Interfaces and Separation}
+
+Proving $\neg \id{Surv}\,G\,(\id{emptyLab}\,G)\,k \to \id{BlackPebblable}\,G\,k$ (\id{blackPebblable_of_not_surv}, L1183) by induction on $k$ (retaining \id{true}-labeled vertices as permanent black pebbles) links \Cref{thm:ptc-lb} directly to Stack~11's vertex-decision game.
+
+\begin{theorem}[Unconditional BSIW interface discharge and $2^{\Omega(m/\log m)}$ separation]\label{thm:ptc-bsiw}
+\leavevmode
+In \texttt{\small PTCOmegaNOverLogN\allowbreak{}PebblingLB.lean} and \texttt{\small Superconcentrator\allowbreak{}PebblingAtlas.lean}:
+\begin{enumerate}
+  \item \id{ptcHardBlackPebblingFamily} (L187, $\id{sizeConst} = 205{,}002$, $\id{pebConst} = 2$) and \id{ptcHardVertexGameFamily} (L1221, $\id{sizeConst} = 205{,}002$, $\id{gameConst} = 5$) unconditionally inhabit \id{HardBlackPebblingFamily} and \id{HardVertexGameFamily}.
+  \item \textbf{Unconditional near-optimal $\TreeRes$-vs.-$\DAGRes$ separation} (\id{bsiw_ptc_near_optimal_separation}, L1234). For every $m \in \mathbb{N}$, $\id{pebXorCNF}\,(\id{ptcPebDAG}\,m)$ is a $6$-CNF with $\le 8 \cdot 205{,}002(m+1) + 2$ clauses admitting a linear $\DAGRes$ refutation of size $\le 26 \cdot 205{,}002(m+1) + 6$, whereas every $T : \id{TreeResProof}\,(\id{pebXorCNF}\,(\id{ptcPebDAG}\,m))$ requires at least $2^{\lfloor m / (5(\lfloor\log_2 m\rfloor + 1))\rfloor}$ leaves.
+\end{enumerate}
+\end{theorem}
+
+In \id{SuperconcentratorPebblingAtlas.lean} (L168), \id{superconcentrator_pebbling_grand_atlas} bundles \Cref{thm:ptc-sc,thm:ptc-lb,thm:ptc-bsiw} alongside \id{pebCNF} $2$-pebble easiness and \id{pebOR2CNF} linear-size $4$-CNF upper bounds. Note two explicit scope points: Stack~12's own $\Omega(m/\log m)$ lower bound targets black pebbling and \id{Surv} (upgraded to black--white pebbling in \Cref{sec:bsn08}), and our bibliography records the verified Valiant~(1976) DOI~\cite{valiant1976graph} (correcting a one-digit comment typo in \id{SuperconcentratorGraphCore.lean}:L47).
+
+\section{Nordstr\"om--H\aa stad \texorpdfstring{$L$}{L}-Configurations and Generalized Blob Pebbling}\label{sec:nh13}
+
+To connect authoritarian $\mathrm{OR}_2$-substituted pebbling contradictions to black--white pebbling, Nordstr\"om and H\aa stad~\cite{nordstrom2013towards} introduced labeled $L$-configurations and generalized black-blob / white-pebble games. Stack~13 mechanizes this machinery across four modules ($5{,}629$ LoC, $1{,}553$ constants, $1$ \id{noncomputable}, $44.9\%$ choice-free).
+
+\subsection{Labeled \texorpdfstring{$L$}{L}-Configurations and Generalized Blob Pebbling}
+
+In \id{NordstromHastadLConfigPebblingCore.lean}, each \id{LPebble}~$G$ (L62) pairs an optional black target $\id{head} : \id{Option}\,(\id{Fin}\,G.\id{numVerts})$ with a white-pebble support $\id{white} : \id{Finset}\,(\id{Fin}\,G.\id{numVerts})$, with configuration cost $|\id{black}(L) \cup \id{white}(L)|$. Valid derivations \id{LConfigDeriv}~$G$ (L229) support source, internal, and sink axioms, parent inference, merger, white-set weakening, and erasure. Generalized \id{BlobPebble}~$G$ (L459) and \id{BlobDeriv}~$G$ (L548) allow multi-vertex black sets $B$ arising from disjunctive $\mathrm{OR}_2$ clauses, measuring combined peak $\max_t(|S_t| + |\id{white}(S_t)|)$.
+
+\begin{theorem}[Exact $1\times$ $L$-configuration compilation and blob Horn reduction]\label{thm:nh-core}
+\leavevmode
+In \texttt{\small NordstromHastad\allowbreak{}LConfigPebblingCore.lean}, for every $G : \id{PebDAG}$:
+\begin{enumerate}
+  \item Every $D : \id{LConfigDeriv}\,G$ compiles via \id{lConfigDeriv_to_bwPebTrace} (L1633) through weakening elimination and backward ancestor-DAG pruning into a complete \id{BWPebTrace}~$G$ of peak $\le D.\id{peak}$, proving $\id{bwPebCost}\,G \le D.\id{peak}$ with exact factor $1$ (\id{lConfig_cost_ge_bwPeb}, L2556).
+  \item Every $D : \id{BlobDeriv}\,G$ reduces by structural Horn-subclause extraction (\id{blobDeriv_to_lConfigDeriv}, L833) to an \id{LConfigDeriv}~$G$ of peak $\le D.\id{combinedPeak} \le D.\id{blobSpace} + D.\id{whitePeak}$, proving $\id{bwPebCost}\,G \le D.\id{combinedPeak}$ (\id{blobDeriv_cost_ge_bwPeb}, L2564), and yielding unconditional $\Omega(\sqrt{N})$ pyramid and $\Omega(\log N)$ binary-tree lower bounds (\id{lConfig_pyramid_lower_bound}, L3481; \id{lConfig_tree_lower_bound}, L2573).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Unconditional \texorpdfstring{$\mathrm{OR}_2$}{OR2} Semantic Blob Locality and Parametric Separation}
+
+In \id{NordstromHastadOR2SpaceProjection.lean}, we define the semantic implied-blob predicate \id{ImplBlob}~$M\,B\,W$ (L93) on blackboard configurations $M$ over \id{pebOR2CNF}~$G$: every assignment satisfying $M$ that forces $\mathrm{OR}_2(w) = 1$ for all $w \in W$ must force $\mathrm{OR}_2(b) = 1$ for some $b \in B$.
+
+\begin{theorem}[Unconditional $\mathrm{OR}_2$ blob locality and universal $L$-configuration projection]\label{thm:nh-or2}
+\leavevmode
+In \texttt{\small NordstromHastad\allowbreak{}OR2SpaceProjection.lean}, for every $G : \id{PebDAG}$ and every blackboard $M$ of clause space $s = \id{cfgResClauseSpace}\,M$:
+\begin{enumerate}
+  \item \id{ImplBlob} matches \id{SatOR2} (\id{implBlob_iff_satOR2}, L101), satisfies blob-cut closure (\id{implBlob_cut}, L130), and satisfies unconditional step-by-step soundness for every valid \id{ResConfigStep} on \id{pebOR2CNF}~$G$ (\id{resConfig_pebOR2_blob_step_sound}, L172).
+  \item Hall matching gives white-locality $|S_B| \le s$ (\id{or2_hall_white_locality}, L356), black hitting-set bound $|H| \le s$ (\id{or2_black_hitting_set_bound}, L575), and disjoint-subgraph blob capacity $\le s$ (\id{or2_disjoint_subgraph_blob_capacity}, L623).
+  \item Every $\pi : \id{ResConfigProof}\,(\id{pebXorCNF}\,G)$ and $\pi' : \id{ResSpaceProof}\,(\id{pebXorCNF}\,G)$ compile unconditionally to an \id{LConfigDeriv}~$G$ of peak $\le \text{space} + 3$ (\id{pebXorCNF_resConfig_to_lConfigDeriv}, L1125; L1137), while any $W : \id{OR2SupportWitness}\,\pi\,s$ on \id{pebOR2CNF}~$G$ yields an \id{LConfigDeriv}~$G$ of peak $\le s + 3$ (\id{pebOR2CNF_to_lConfigDeriv_of_support}, L1149).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Unconditional pyramid/tree and parametric \id{HardBWPebFamily} separations]\label{thm:nh-sep}
+\leavevmode
+In \texttt{\small NordstromHastad\allowbreak{}NearOptimalSpaceSeparation.lean} and \texttt{\small OptimalResolution\allowbreak{}SpaceSeparationAtlas.lean}:
+\begin{enumerate}
+  \item \id{unconditional_pyramid_space_vs_length_via_lConfig} (L107) and \id{unconditional_tree_space_vs_length_via_lConfig} (L155) derive unconditional $\Omega(\sqrt{N})$ and $\Omega(\log N)$ clause-space lower bounds on \id{pebXorCNF} through \id{LConfigDeriv}, paired with \id{pebOR2CNF} $4$-CNF upper bounds and \id{pebCNF} $\le 3$ collapse.
+  \item Given any $H : \id{HardBWPebFamily}$ (L484: linear-size DAGs with $m \le H.\id{pebConst} \cdot (\id{bwPebCost}\,(H.G\,m) + 1) \cdot (\lfloor\log_2 m\rfloor + 1)$), \id{near_optimal_space_vs_length_separation_of_hardBWPebFamily} (L532) proves $m \le H.\id{pebConst} \cdot (\id{clauseSpace} + 4)(\lfloor\log_2 m\rfloor + 1)$ against linear length $\le 26 N + 5$, width $\le 6$, and the universal $2N + 2$ clause-space ceiling, alongside \id{HardBWPebFamily.toHardBlackPebblingFamily} (L501).
+\end{enumerate}
+\end{theorem}
+
+In \id{OptimalResolutionSpaceSeparationAtlas.lean} (L229), \id{optimal_resolution_space_separation_grand_atlas} unites \Cref{thm:nh-core,thm:nh-or2,thm:nh-sep} with our narrow-vs.-spacious, time--space, depth, and Strahler atlases. Within Stack~13 itself, \id{HardBWPebFamily} is an explicit parameter and direct \id{pebOR2CNF} lower bounds stay conditioned on \id{OR2SupportWitness} (Nordstr\"om--H\aa stad~\cite{nordstrom2013towards}, Sections~5--7 submodular potentials are not formalized). \Cref{sec:bsn08} next proves every mathematical obligation of \id{HardBWPebFamily} unconditionally.
+
+\section{Ben-Sasson--Nordstr\"om Non-Authoritarian Substitutions and Optimal \texorpdfstring{$\Omega(N / \log N)$}{Omega(N/log N)} Space}\label{sec:bsn08}
+
+Ben-Sasson and Nordstr\"om~\cite{bensasson2008short,bensasson2011understanding} (surveyed in~\cite{nordstrom2013pebble}) achieved the optimal $\Omega(N/\log N)$ clause-space separation against linear length and constant width by replacing $2$-XOR with arbitrary \emph{non-authoritarian} Boolean gadgets on linear-size superconcentrator stacks. Stack~14 mechanizes this full theory across four $100\%$ computable modules ($5{,}950$ LoC, $839$ constants, $0$ \id{noncomputable}, $48.0\%$ choice-free), upgrading Stack~12's superconcentrator bottleneck to black--white pebbling and unconditionally discharging every mathematical obligation of Stack~13's \id{HardBWPebFamily} interface.
+
+\subsection{General \texorpdfstring{$k$}{k}-ary Non-Authoritarian Substitutions and Authoritarian Collapse}
+
+In \id{BSNSubstitutionPebblingCore.lean}, a Boolean gadget $f : (\id{Fin}\,k \to \id{Bool}) \to \id{Bool}$ is $m$-non-forcing (\id{IsNonForcing}~$m\,f$, L227) if every partial assignment fixing at most $m$ coordinates extends to both \id{false} and \id{true}; specializing at $m = 1$ defines \id{IsNonAuthoritarian}~$f$ (L233). We prove \id{IsNonAuthoritarian} for \id{xorGadget}~$k$ ($k \ge 2$, L452; $(k-1)$-non-forcing at L417), \id{xnorGadget}~$k$, \id{eq2Gadget} (L465), and \id{maj3Gadget} (L484), and define the general substituted pebbling formula $\id{pebSubstCNF}\,G\,f : \id{CNF}\,(k \cdot G.\id{numVerts})$ (L655). In \id{BSNUniversalSpaceProjectionCore.lean}, we prove Hall locality (\id{satSubst_hall_local}, L105) for arbitrary non-authoritarian $f$ and contrast universal black--white pebbling projection against constant-space collapse of authoritarian gadgets.
+
+\begin{theorem}[Universal non-authoritarian projection and authoritarian collapse]\label{thm:bsn-proj}
+\leavevmode
+In \texttt{\small BSNSubstitution\allowbreak{}PebblingCore.lean} and \texttt{\small BSNUniversal\allowbreak{}SpaceProjectionCore.lean}, for every $G : \id{PebDAG}$ and every $k$-ary $f$:
+\begin{enumerate}
+  \item \textbf{Width, unsatisfiability, and linear-length upper bound (\id{cnfWidth_pebSubstCNF_le}, L697, \textsf{CF}; \id{pebSubstCNF_unsat}, L857; \id{pebSubstCNF_linear_length_const_width}, L1954).} $\id{pebSubstCNF}\,G\,f$ is an unsatisfiable $(3k)$-CNF with $\le |V|\cdot 2^{3k} + 2^k$ clauses admitting a weakening-free \id{ResConfigProof} of width $\le 3k$ and length $\le |V| \cdot 2^k(2^k + 1)2^{k+1} + 2^{k+1}$.
+  \item \textbf{Universal black--white projection (\id{bsn_nonAuth_clauseSpace_ge_bwPeb}, L541; L551; L563).} Whenever \id{IsNonAuthoritarian}~$f$ holds, every $\pi : \id{ResConfigProof}\,(\id{pebSubstCNF}\,G\,f)$ satisfies $\id{bwPebCost}\,G \le \pi.\id{clauseSpace} + 3$ (and analogously for \id{ResSpaceProof} and \id{DAGResProof} size).
+  \item \textbf{Sharp authoritarian collapse (\id{authoritarian_collapses_space}, L1781).} On every $G : \id{PebDAG}$, concrete single-cube authoritarian gadgets collapse to constant clause space: \id{idGadget} ($\le 3$), \id{and2Gadget} ($\le 9$), and \id{dictator2Gadget} ($\le 33$), whereas \id{or2Gadget} is authoritarian under the $1$-fixing definition yet requires separate support-witness projection (\Cref{sec:nordstrom,sec:nh13}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Tight \texorpdfstring{$\Theta(m/\log m)$}{Theta(m/log m)} Black--White Pebbling and Unconditional Optimal Separation}
+
+In \id{BSNOptimalNOverLogNSeparation.lean}, we lift Stack~12's black-pebbling superconcentrator bottleneck to black--white pebbling traces \id{BWPebSeq}~$G$ (L100): whenever a vertex is pebbled during $[t_1, t_2]$ and absent at both endpoints, either a black pebble is placed or a white pebble is removed with all predecessors simultaneously pebbled. This upgrades \id{ptc_interval_lemma} to two-endpoint black--white interval accounting and yields our headline optimal space-vs.-length separation.
+
+\begin{theorem}[Black--white superconcentrator bottleneck and optimal $\Omega(N/\log N)$ separation]\label{thm:bsn-opt}
+In \id{BSNOptimalNOverLogNSeparation.lean}:
+\begin{enumerate}
+  \item \textbf{Black--white bottleneck and tight $\Theta(m/\log m)$ pebbling (\id{superconcentrator_bw_pebbling_bottleneck}, L449; \id{ptc_bw_interval_lemma}, L893; \id{ptc_bw_pebbling_omega_n_over_log_n}, L1358; \id{ptcPebDAG_bw_pebbling_tight}, L1395).} For every $m \in \mathbb{N}$, the linear-size DAG $G := \id{ptcPebDAG}\,m$ ($m \le |V| \le 205{,}002(m+1)$) satisfies
+  \[
+    m \;\le\; 2 \cdot (\id{bwPebCost}\,G + 1) \cdot (\lfloor\log_2 m\rfloor + 1)
+    \quad\text{and}\quad
+    \id{bwPebCost}\,G \;\le\; 206{,}000\bigl(\lfloor m/(\lfloor\log_2 m\rfloor + 1)\rfloor + 1\bigr) + 4,
+  \]
+  unconditionally discharging every mathematical obligation of Stack~13's \id{HardBWPebFamily} interface (with $\id{sizeConst} = 205{,}002$ and $\id{pebConst} = 2$).
+  \item \textbf{Unconditional optimal $\Omega(N/\log N)$ clause-space separation (\id{bsn_optimal_space_vs_length_width_separation}, L1418; \Cref{lst:bsn08}).} For every $k$-ary non-authoritarian gadget $f$ (concretely instantiated for \id{xorGadget}~$2$ [$6$-CNF], \id{eq2Gadget} [$6$-CNF], and \id{maj3Gadget} [$9$-CNF]) and every $m \in \mathbb{N}$, $F := \id{pebSubstCNF}\,(\id{ptcPebDAG}\,m)\,f$ admits $O_k(m)$-length width-$\le 3k$ refutations in \id{ResConfigProof}, \id{DAGResProof}, and \id{ResSpaceProof}, yet every refutation $\pi$ obeys
+  \[
+    m \;\le\; 2 \cdot (\id{clauseSpace}(\pi) + 4) \cdot (\lfloor\log_2 m\rfloor + 1),
+  \]
+  contrasting with $O(1)$ clause-space collapse of authoritarian gadgets on the exact same DAG \id{ptcPebDAG}~$m$.
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[caption={Verbatim Lean~4 statement of the unconditional optimal $\Omega(N/\log N)$ Resolution clause-space separation (\id{BSNOptimalNOverLogNSeparation.lean}, L1418--1437).},label={lst:bsn08}]
+theorem bsn_optimal_space_vs_length_width_separation {k : Nat} {f : (Fin k → Bool) → Bool}
+    (hf : IsNonAuthoritarian f) (m : Nat) :
+    let G := ptcPebDAG m
+    let F := pebSubstCNF G f
+    m ≤ G.numVerts ∧ G.numVerts ≤ 205002 * (m + 1) ∧
+    F.length ≤ G.numVerts * 2 ^ (3 * k) + 2 ^ k ∧
+    cnfWidth F ≤ 3 * k ∧ CNF.Unsatisfiable F ∧
+    (∃ π : ResConfigProof F,
+      π.length ≤ G.numVerts * (2 ^ k * ((2 ^ k + 1) * 2 ^ (k + 1))) + 2 ^ (k + 1) ∧
+      π.maxWidth ≤ 3 * k) ∧
+    (∃ π : DAGResProof F,
+      π.size ≤ G.numVerts * (2 ^ k * ((2 ^ k + 1) * 2 ^ (k + 1))) + 2 ^ (k + 1) + 1 ∧
+      π.width ≤ 3 * k) ∧
+    (∃ π : ResSpaceProof F,
+      π.steps.length ≤ G.numVerts * (2 ^ k * ((2 ^ k + 1) * 2 ^ (k + 1))) + 2 ^ (k + 1)) ∧
+    (∀ π : ResConfigProof F, m ≤ 2 * (π.clauseSpace + 4) * (Nat.log 2 m + 1)) ∧
+    (∀ π : ResSpaceProof F, m ≤ 2 * (resClauseSpace π + 4) * (Nat.log 2 m + 1)) ∧
+    (∀ π : DAGResProof F, m ≤ 2 * (π.size + 4) * (Nat.log 2 m + 1))
+\end{lstlisting}
+
+\begin{theorem}[Lifted non-authoritarian trade-offs and BSN08 grand atlas]\label{thm:bsn-trade}
+Extracting length- and space-preserving \id{XORRefutation}s from arbitrary non-authoritarian \id{pebSubstCNF} refutations (\id{bsn_nonAuth_resConfig_to_xorRefutation}, L1562) lifts both the exponential $2^d$ \id{iterSpineDAG} trade-off (\id{bsn_nonAuth_iterSpine_exp_tradeoff}, L1652) and the parametric \id{csTradeoffDAG} trade-off (\id{bsn_nonAuth_csTradeoff_time_space}, L1697) to every \id{IsNonAuthoritarian}~$f$. In \id{OptimalSpaceLengthBSNAtlas.lean}, \id{pyramid_vs_superconcentrator_separation_contrast} (L162) and \id{optimal_space_length_bsn08_grand_atlas} (L248) juxtapose Nordstr\"om's $\Omega(\sqrt{N})$ pyramid separation with Ben-Sasson--Nordstr\"om's optimal $\Omega(N/\log N)$ separation.
+\end{theorem}
+
+\section{Ben-Sasson--Galesi Matching Games, Random \texorpdfstring{$k$}{k}-CNF, and \texorpdfstring{$\mathrm{WPHP}^m_n$}{WPHP} Clause Space}\label{sec:bsg03}
+
+Ben-Sasson and Galesi~\cite{bensasson2003space} proved that random $k$-CNFs ($k \ge 3$) require linear $\Omega(n)$ Resolution clause space with high probability and established matching-game clause-space lower bounds for arbitrary-pigeon weak pigeonhole principles $\mathrm{WPHP}^m_n$, contrasting sharply with Buss and Pitassi's subexponential size upper bounds~\cite{buss1998resolution}. Stack~15 mechanizes these results across four modules ($3{,}387$ LoC, $414$ constants, $9$ \id{noncomputable}, $36.0\%$ choice-free).
+
+\subsection{Bipartite Matching Games, Expander Clause Space, and Atserias--Dalmau Contrast}
+
+In \id{BSGMatchingGameSpaceCore.lean}, we define rational clause--variable expansion \id{IsBSGExpander}~$F\,r\,c_{\mathrm{num}}\,c_{\mathrm{den}}$ (L104: $c_{\mathrm{num}}|S| \le c_{\mathrm{den}}|N(S)|$ for $|S| \le r$), Hall surplus \id{HasHallSurplus} (L113), and boundary expansion \id{IsBSGBoundaryExpander} (L119). Invoking Mathlib's Hall Marriage Theorem produces $k$-matchings (\id{ClauseVarKMatching}, L180; \id{bsg_hall_k_matching_of_hall}, L188) and local satisfiability (\id{bsg_expander_local_satisfiability}, L333). Delegating the submodular online-matching construction through Stack~4's \id{BGOnlineMatching} yields \id{bsg_rational_expander_has_online_matching} (L363) and the dynamic blackboard invariant \id{bsg_matching_game_trace_invariant} (L412).
+
+\begin{theorem}[Expander clause-space lower bounds and Atserias--Dalmau wide-clause contrast]\label{thm:bsg-exp}
+In \id{BSGExpanderClauseSpaceLB.lean}:
+\begin{enumerate}
+  \item \textbf{Rational and boundary expanders (\id{bsg_expander_clause_space_lb}, L101; \id{bsg_boundary_expander_clause_space_lb}, L442).} Every CNF satisfying \id{IsBSGExpander}~$F\,r\,(c_{\mathrm{den}} + p)\,c_{\mathrm{den}}$ ($p, c_{\mathrm{den}} \ge 1$) requires clause space $\ge \lfloor p \lfloor r/2\rfloor / c_{\mathrm{den}}\rfloor + 1$ across \id{ABSRWResProof}, \id{ResConfigProof}, and \id{ResSpaceProof} (including $(r, 2)$-expanders at L114 and boundary expanders via vertex-expansion conversion at L442).
+  \item \textbf{Atserias--Dalmau wide-clause contrast (\id{bsg_vs_atserias_dalmau_wide_clause_contrast}, L618).} For $n \ge 1$, $\id{minDAGResWidth}\,(\id{ctCNF}\,n) \le n = \id{cnfWidth}\,(\id{ctCNF}\,n)$, so the Atserias--Dalmau width-difference $w - \id{cnfWidth}$ vanishes, yet \id{ctCNF}~$n$ requires exact clause space $n + 1$, alongside explicit constant-width $10$-CNF \id{graphPHPCNF} and $3$-CNF \id{expanderTseitin3CNF} bounds (\id{bsg_explicit_expander_const_width_space_bounds}, L639).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Random \texorpdfstring{$k$}{k}-CNF Linear Space and Arbitrary-\texorpdfstring{$m$}{m} \texorpdfstring{$\mathrm{WPHP}^m_n$}{WPHP} vs.\ Buss--Pitassi}
+
+In \texttt{\small BSGRandomKCNF\allowbreak{}SpaceAndWPHP.lean}, we connect expansion concentration from \texttt{\small Random\allowbreak{}KCNF\allowbreak{}Expansion\allowbreak{}Concentration\allowbreak{}Core} (using concentration constant $\id{expConcBase}\,k := 3 \cdot 3^k (k - 1)^k$) to \id{IsBSGExpander}, prove an unconditional first-moment unsatisfiability threshold above $2^k \ln 2 \le \Delta$ (\id{random_kcnf_sat_first_moment_lt_quarter}, L201), and establish both linear-density ($k \ge 4$ and $k = 3$) and superlinear-density random-$k$-CNF clause-space bounds.
+
+\begin{theorem}[Random $k$-CNF ($k \ge 3$) linear and superlinear-density clause space]\label{thm:bsg-rand}
+\leavevmode
+In \texttt{\small BSGRandomKCNF\allowbreak{}SpaceAndWPHP.lean}:
+\begin{enumerate}
+  \item \textbf{Parametric and superlinear density (\id{bsg_random_kcnf_parametric_clause_space_lb}, L707; \id{bsg_random_kcnf_superlinear_density_lb}, L808).} For $k \ge 4$, $\Delta \ge 2^k$, $\Delta \le A^{k-2}$, $A \le \Delta$, and $n \ge 2\cdot\id{unsatDecayBase}\,k\,\Delta$, setting $d := \lfloor\log_2 \Delta\rfloor + 1$ and $r := \lfloor n / (24 d \cdot \id{expConcBase}\,k \cdot A)\rfloor$, at least half of all formulas in $\id{KCNF}\,n\,k\,(\Delta n)$ are unsatisfiable, satisfy $(r, (d+1)/d)$-expansion, and force clause space $\ge \lfloor\lfloor r/2\rfloor / d\rfloor + 1$ across all three blackboard Resolution models.
+  \item \textbf{Linear-density random $k$-CNF and $3$-CNF (\id{bsg_random_kcnf_ge4_linear_space_lb}, L1158; \id{bsg_random_3cnf_linear_space_lb}, L1220).} For $k \ge 4$ with $\Delta \ge 2^k$ (via integer $(r, k-2)$-expansion) and for $k = 3$ with $\Delta \ge 6$ (via rational $(r, 15/8)$-expansion), all formulas in $\id{bsgGoodLinearKCNFs}\,n\,k\,\Delta$ are unsatisfiable and require linear clause space $\ge \lfloor n / \id{bsgLinearSpaceConst}\,k\,\Delta\rfloor + 1$ (matching the $n + 1$ universal ceiling up to a constant factor), with bad-event fraction $O(1/n)$ and probability $\ge 1/2$ above the explicit $n$ threshold.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Arbitrary-$m$ $\mathrm{WPHP}^m_n$ tight clause-space sandwich vs.\ Buss--Pitassi size]\label{thm:bsg-wphp}
+\leavevmode
+Via \texttt{\small WPHPPartial\allowbreak{}Matching}~$m\,n$ and \texttt{\small fwphpMatching\allowbreak{}Adversary}~$m\,n$ (L1371) in \texttt{\small BSGRandomKCNF\allowbreak{}SpaceAndWPHP.lean}, for \emph{every} pigeon count $m \in \mathbb{N}$ (including $m = 2^n$), both \id{wphpCNF}~$m\,n$ and \id{fwphpCNF}~$m\,n$ obey $n + 1 \le \id{clauseSpace}$ across \id{ABSRWResProof}, \id{ResConfigProof}, and \id{ResSpaceProof} (\id{bsg_wphp_arbitrary_m_clause_space_lb}, L1618), matching the $\le n + 2$ upper bound whenever $m \ge n + 1$ (\id{bsg_wphp_arbitrary_m_clause_space_ub}, L1893). \id{bsg_wphp_space_vs_buss_pitassi_size_contrast} (L1919) juxtaposes this $m$-invariant $\Theta(n)$ space floor against Buss--Pitassi subexponential ($2^{6\,\id{bpRadius}\,n}$) and polynomial ($\le 25 m^2$) regular/DAG Resolution refutations~\cite{buss1998resolution}. In \id{RandomFormulaSpaceBSGAtlas.lean} (L214), \id{random_formula_space_bsg_grand_atlas} packages \Cref{thm:bsg-exp,thm:bsg-rand,thm:bsg-wphp} with Stacks~7 and~8 and our upstream $\mathrm{WPHP}$ and BSW atlases.
+\end{theorem}
+
+\section{Beame--Beck--Impagliazzo Slice Decompositions and Sublinear-Space Trade-Offs}\label{sec:bbi16}
+
+Beame, Beck, and Impagliazzo~\cite{beame2016timespace} introduced slice decompositions and random-restriction snapshot narrowing to analyze Resolution length--space trade-offs across clause space and total literal space. Stack~16 mechanizes this proof-structural core, an unconditional sublinear-space super-linear length trade-off, and a three-regime map across four completely computable, default-heartbeat modules ($1{,}431$ LoC, $228$ constants, $0$ \id{noncomputable}, $0/4$ \id{maxHeartbeats}, $39.0\%$ choice-free).
+
+\subsection{Slice Decompositions, \texorpdfstring{$q$}{q}-Way Restriction Narrowing, and Narrow Slice Chains}
+
+In \id{BBIKWaySubspaceAndTotalSpaceCore.lean}, for any weakening-free $\pi : \id{ResConfigProof}\,\id{cnf}$ of length $L$ and clause space $s$, splitting $\pi$ into $T \ge 1$ contiguous slices of length at most $\lceil L/T\rceil$ yields $T+1$ boundary snapshots $M_0 = \emptyset, M_1, \dots, M_T \ni \bot$ storing at most $(T+1)s$ distinct clauses in total. Under a $q$-symbol restriction alphabet $R$ decoded via $\id{dec} : R \to \id{Option}\,\id{Bool}$ where each truth value has at least $a$ preimages, every clause of width $\ge W$ survives at most a $((q - a)/q)^W$ fraction of restrictions.
+
+\begin{theorem}[Slice decomposition, random-restriction killing, and narrow slice chains]\label{thm:bbi-core}
+\leavevmode
+In \texttt{\small BBIKWaySubspace\allowbreak{}AndTotalSpaceCore.lean}:
+\begin{enumerate}
+  \item \textbf{Slice decomposition (\id{bbi_slice_decomp}, L293).} Every $\pi : \id{ResConfigProof}\,\id{cnf}$ splits into $T \ge 1$ slices such that each boundary $M_{i+1}$ is semantically implied by $M_i$ together with the $\le \lceil L/T\rceil$ axioms downloaded in slice $i$.
+  \item \textbf{Wide-clause killing (\id{bbi_restriction_kills_wide_clauses}, L582; \id{bbi_std_restriction_kills_wide_clauses}, L620).} Whenever $(T + 1) s (q - a)^W < q^W$ (for three-valued restrictions: $(T + 1) s \cdot 2^W < 3^W$), there exists a restriction $\rho : \id{Fin}\,n \to R$ under which every clause across all $T + 1$ boundary snapshots is either satisfied or has width $< W$.
+  \item \textbf{Narrow slice chains (\id{bbi_narrow_slice_chain}, L669; \id{bbi_length_lb_of_no_chain}, L688).} Every refutation of clause space $\le s$ induces a \id{NarrowSliceChain} (L636) linking $T + 1$ width-$< W$ restricted memories via $\le \lceil L/T\rceil$-axiom slices; hence any formula admitting no such chain forces $\pi.\id{length} > T \cdot \ell$ (recovering minimum unsatisfiable-core length bounds at L784).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Explicit Sublinear-Space Trade-Off and Three-Regime Map}
+
+In \texttt{\small BBISuperlinear\allowbreak{}SpaceLowerBound.lean}, for $n \ge 2$ and $c \ge 1$, we instantiate the chain-and-spine graph $\id{bbiDAG}\,n\,c := \id{csTradeoffDAG}\,n\,(n^c)\,(n^c)$ ($V = 2 n^{c+1} + n + 1$ vertices) and $\id{bbiFormula}\,n\,c := \id{pebXorCNF}\,(\id{bbiDAG}\,n\,c)$ on $N = 2V \in [4 n^{c+1}, 8 n^{c+1}]$ variables. In \texttt{\small BBIClauseVs\allowbreak{}TotalSpaceHierarchy.lean}, we place this sublinear-space trade-off alongside universal space ceilings, $\PHP_n$ total space, expander exponential size, and conditional superlinear total-space bounds.
+
+\begin{theorem}[Explicit sublinear-space super-linear length trade-off]\label{thm:bbi-sub}
+In \id{BBISuperlinearSpaceLowerBound.lean}, for all $n \ge 2$ and $c \ge 1$, the unsatisfiable $6$-CNF $\id{bbiFormula}\,n\,c$ admits a linear-length refutation ($\le 26 V + 5$, width $\le 6$, L100) and a constant-space refutation (clause space $\le 34$, width $\le 6$, L114), yet every $\pi : \id{ResConfigProof}\,(\id{bbiFormula}\,n\,c)$ with clause space $s \le n / 4$ (or total space $\id{ts}$ with $\id{ts} + 1 \le n / 4$) satisfies (\id{bbi_res_length_space_tradeoff}, L153; \id{bbi_res_length_totalSpace_tradeoff}, L174):
+\[
+  n^{2c + 1} \;<\; 16 \cdot s \cdot \pi.\id{length},
+\]
+equivalently $N^{2c + 1} < 8^{2c + 1}(16 s \cdot \pi.\id{length})^{c + 1}$ whenever $8(4s)^{c + 1} \le N$ (\id{bbi_tradeoff_in_numVars}, L214), giving an $\Omega(N^{2 - 1/(c+1)} / s)$ polynomial blowup against $O(N)$ length, together with cumulative slice-progress bounds (\id{bbi_slice_progress_ub}, L244).
+\end{theorem}
+
+\begin{theorem}[Three-regime space map and conditional superlinear total-space bound]\label{thm:bbi-reg}
+\leavevmode
+In \texttt{\small BBIClauseVs\allowbreak{}TotalSpaceHierarchy.lean} and \texttt{\small ResolutionTimeSpace\allowbreak{}TradeoffAtlas.lean}:
+\begin{enumerate}
+  \item \textbf{Three regimes (\id{res_time_space_regime_map}, L208).} Contrasts: (i)~expander parity formulas \id{expanderMod2CNF} requiring exponential length $\ge 2^{n/C} - 1$ at \emph{every} space (\id{expander_exp_length_at_every_space}, L89); (ii)~the unconditional sublinear-space ($s \le n/4$) super-linear length trade-off of \Cref{thm:bbi-sub} (\id{sublinear_space_superlinear_length_tradeoff}, L110); and (iii)~for arbitrarily large total space $\id{ts}$ (including superlinear $\id{ts} = N^{1+\varepsilon}$) and $(T + 1)(\id{ts} + 1) \le 2^k$, logarithmic-width narrow slice chains of width $< 2k + 2 = O(\log(T \cdot \id{ts}))$ (\id{bbi_superlinear_total_space_narrow_chain}, L147).
+  \item \textbf{Conditional superlinear total-space lower bound (\id{bbi_superlinear_total_space_length_lb_of_no_narrow_chain}, L173).} Any formula admitting no such width-$<(2k+2)$ slice chain forces every refutation of total space $\le \id{ts}$ to have length $> T \cdot \ell$. In \id{ResolutionTimeSpaceTradeoffAtlas.lean} (L110), \id{resolution_time_space_tradeoff_grand_atlas} packages \Cref{thm:bbi-core,thm:bbi-sub,thm:bbi-reg} with Stacks~1--3.
+\end{enumerate}
+\end{theorem}
+
+As recorded in the module docstrings and \Cref{sec:audit}, Stack~16's unconditional trade-off lies strictly in the sublinear-space regime ($s \le n/4$) with polynomial length blowup; Beame--Beck--Impagliazzo's formula-specific narrow-progress analysis for grid-like Tseitin formulas yielding superpolynomial length at \emph{superlinear} space~\cite{beame2016timespace} is not formalized, leaving \id{bbi_superlinear_total_space_length_lb_of_no_narrow_chain} explicitly conditional on \id{no_narrow_chain}.
+
 \section{Kernel Audit, Scope Boundaries, and Related Work}\label{sec:audit}
 
 \subsection{Live Lean~4.34.0 Kernel Audit}
 
-Every declaration across all $45$ modules was audited directly in Lean~4.34.0 by traversing \id{env.header.moduleData} with memoized transitive axiom closure, checking \id{Lean.isNoncomputable}, and cross-checking all headline theorems against official \id{Lean.collectAxioms} on the compiled \texttt{.olean} artifacts at public commit \texttt{joshlf/pnp@f7e303d8} (byte-identical between development and public trees). \Cref{tab:audit-base,tab:audit-ext} report exact per-module counts.
+Every declaration across all $65$ modules was audited directly in Lean~4.34.0 by traversing \id{env.header.moduleData}, invoking official \id{Lean.collectAxioms} on every single one of all $19{,}279$ constants, and checking \id{Lean.isNoncomputable} against the compiled \texttt{.olean} artifacts byte-identical to public commit \texttt{joshlf/pnp@e95b7ca5}. \Cref{tab:audit-base,tab:audit-ext,tab:audit-v5} report exact per-module counts.
 
 \begin{table}[tbp]
 \centering
-\caption{Live Lean~4.34.0 kernel audit across Stacks~1--6 ($25$ baseline modules) at \texttt{joshlf/pnp@f7e303d8}. Columns report source lines (LoC), total kernel constants, exported (non-private) declarations, zero-axiom (\texttt{\#[]}) declarations, choice-free declarations (CF, no \id{Classical.choice}), computable declarations, \id{noncomputable} declarations (\id{nc}), and compiled \texttt{.olean} byte sizes. All modules carry $0$ \id{sorryAx} and $0$ custom axioms.}
+\caption{Live Lean~4.34.0 kernel audit across Stacks~1--6 ($25$ modules) at \texttt{joshlf/pnp@e95b7ca5}. Columns report source lines (LoC), total kernel constants, exported (non-private) declarations, zero-axiom (\texttt{\#[]}) declarations, choice-free declarations (CF, no \id{Classical.choice}), computable declarations, \id{noncomputable} declarations (\id{nc}), and compiled \texttt{.olean} byte sizes. All modules carry $0$ \id{sorryAx} and $0$ custom axioms.}
 \label{tab:audit-base}
 \fontsize{6.6}{7.5}\selectfont
 \renewcommand{\id}[1]{\ifmmode\text{\upshape\nolinkurl{#1}}\else{\upshape\nolinkurl{#1}}\fi}
@@ -1243,11 +1544,11 @@ Every declaration across all $45$ modules was audited directly in Lean~4.34.0 by
 \textbf{Module (\texttt{PNP/*.lean})} & \textbf{LoC} & \textbf{Total} & \textbf{Exp.} & \textbf{\texttt{\#[]}} & \textbf{CF (\%)} & \textbf{Comp.} & \textbf{\id{nc}} & \textbf{\texttt{.olean} (B)} \\
 \midrule
 \id{ResolutionBlackboardSpaceCore} & 2,480 & 605 & 198 & 105 & 360 (59.5) & 605 & 0 & 7,800,848 \\
-\id{PebblingDAGAndBWCore} & 1,719 & 583 & 262 & 32 & 217 (37.2) & 582 & 1 & 6,851,672 \\
+\id{PebblingDAGAndBWCore} & 1,719 & 583 & 262 & 32 & 218 (37.4) & 582 & 1 & 6,851,672 \\
 \id{PebblingSubstitutionTimeSpace} & 2,883 & 1,031 & 145 & 22 & 465 (45.1) & 1,031 & 0 & 16,234,704 \\
 \id{BonacinaTotalSpaceLowerBounds} & 1,016 & 136 & 99 & 3 & 48 (35.3) & 136 & 0 & 2,208,040 \\
 \id{ResolutionSpaceTimeGrandAtlas} & 266 & 13 & 13 & 0 & 2 (15.4) & 13 & 0 & 369,712 \\
-\emph{Subtotal: Stack~1 --- Resolution \& Pebbling (5)} & \emph{8,364} & \emph{2,368} & \emph{717} & \emph{162} & \emph{1,092 (46.1)} & \emph{2,367} & \emph{1} & \emph{33,464,976} \\
+\emph{Subtotal: Stack~1 --- Resolution \& Pebbling (5)} & \emph{8,364} & \emph{2,368} & \emph{717} & \emph{162} & \emph{1,093 (46.2)} & \emph{2,367} & \emph{1} & \emph{33,464,976} \\
 \midrule
 \id{BlackboardFregeSpaceCore} & 3,474 & 1,389 & 898 & 495 & 1,177 (84.7) & 1,389 & 0 & 10,843,752 \\
 \id{EstebanToranStrahlerTreeSpace} & 2,312 & 714 & 425 & 362 & 654 (91.6) & 714 & 0 & 6,213,512 \\
@@ -1279,14 +1580,14 @@ Every declaration across all $45$ modules was audited directly in Lean~4.34.0 by
 \id{TreeResKAndDynamicalSpaceAtlas} & 118 & 3 & 3 & 0 & 0 (0.0) & 3 & 0 & 33,920 \\
 \emph{Subtotal: Stack~6 --- EGM $\TreeResK{k}$ \& Dynamical Space (4)} & \emph{2,385} & \emph{679} & \emph{630} & \emph{255} & \emph{619 (91.2)} & \emph{679} & \emph{0} & \emph{6,094,072} \\
 \midrule
-\textbf{Subtotal: Stacks~1--6 (25 modules)} & \textbf{40,268} & \textbf{10,035} & \textbf{4,639} & \textbf{2,149} & \textbf{5,988 (59.7)} & \textbf{9,979} & \textbf{56} & \textbf{131,661,736} \\
+\textbf{Subtotal: Stacks~1--6 (25 modules)} & \textbf{40,268} & \textbf{10,035} & \textbf{4,639} & \textbf{2,149} & \textbf{5,989 (59.7)} & \textbf{9,979} & \textbf{56} & \textbf{131,661,736} \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \begin{table}[tbp]
 \centering
-\caption{Live Lean~4.34.0 kernel audit across Stacks~7--11 ($20$ newly integrated modules) and the $45$-module grand total at \texttt{joshlf/pnp@f7e303d8}. Columns match \Cref{tab:audit-base}. All $45$ modules carry $0$ \id{sorryAx} and $0$ custom axioms.}
+\caption{Live Lean~4.34.0 kernel audit across Stacks~7--11 ($20$ modules) at \texttt{joshlf/pnp@e95b7ca5}. Columns match \Cref{tab:audit-base}. All $20$ modules carry $0$ \id{sorryAx} and $0$ custom axioms.}
 \label{tab:audit-ext}
 \fontsize{6.6}{7.5}\selectfont
 \renewcommand{\id}[1]{\ifmmode\text{\upshape\nolinkurl{#1}}\else{\upshape\nolinkurl{#1}}\fi}
@@ -1298,15 +1599,15 @@ Every declaration across all $45$ modules was audited directly in Lean~4.34.0 by
 \midrule
 \id{ABSRWUnifiedProofSpaceCore} & 3,297 & 552 & 352 & 159 & 341 (61.8) & 540 & 12 & 7,883,128 \\
 \id{ABSRWResolutionClauseSpaceLowerBounds} & 1,616 & 202 & 125 & 37 & 106 (52.5) & 196 & 6 & 4,306,944 \\
-\id{ABSRWPCMonomialSpaceAndFregeSpace} & 1,515 & 489 & 359 & 44 & 225 (46.0) & 483 & 6 & 5,734,856 \\
+\id{ABSRWPCMonomialSpaceAndFregeSpace} & 1,515 & 489 & 359 & 48 & 229 (46.8) & 483 & 6 & 5,734,856 \\
 \id{UnifiedPropositionalSpaceABSRWAtlas} & 330 & 21 & 21 & 0 & 1 (4.8) & 21 & 0 & 384,960 \\
-\emph{Subtotal: Stack~7 --- ABSRW Unified Space (4)} & \emph{6,758} & \emph{1,264} & \emph{857} & \emph{240} & \emph{673 (53.2)} & \emph{1,240} & \emph{24} & \emph{18,309,888} \\
+\emph{Subtotal: Stack~7 --- ABSRW Unified Space (4)} & \emph{6,758} & \emph{1,264} & \emph{857} & \emph{244} & \emph{677 (53.6)} & \emph{1,240} & \emph{24} & \emph{18,309,888} \\
 \midrule
-\id{BenSassonTreeVsDAGSpaceCore} & 1,078 & 228 & 138 & 14 & 122 (53.5) & 228 & 0 & 2,836,976 \\
+\id{BenSassonTreeVsDAGSpaceCore} & 1,078 & 228 & 138 & 14 & 124 (54.4) & 228 & 0 & 2,836,976 \\
 \id{BenSassonTreeSpaceLowerBounds} & 2,224 & 391 & 116 & 48 & 287 (73.4) & 391 & 0 & 9,476,720 \\
 \id{BenSassonDAGSizeSpaceTradeoffs} & 1,936 & 440 & 139 & 2 & 259 (58.9) & 440 & 0 & 8,200,040 \\
 \id{ResolutionSizeSpaceTradeoffsBenSassonAtlas} & 258 & 22 & 22 & 0 & 3 (13.6) & 22 & 0 & 196,840 \\
-\emph{Subtotal: Stack~8 --- Ben-Sasson Trade-Offs (4)} & \emph{5,496} & \emph{1,081} & \emph{415} & \emph{64} & \emph{671 (62.1)} & \emph{1,081} & \emph{0} & \emph{20,710,576} \\
+\emph{Subtotal: Stack~8 --- Ben-Sasson Trade-Offs (4)} & \emph{5,496} & \emph{1,081} & \emph{415} & \emph{64} & \emph{673 (62.3)} & \emph{1,081} & \emph{0} & \emph{20,710,576} \\
 \midrule
 \id{NarrowSpaciousPebblingCore} & 2,380 & 421 & 186 & 69 & 228 (54.2) & 419 & 2 & 5,034,848 \\
 \id{NordstromClauseSpaceProjectionEngine} & 1,723 & 291 & 110 & 23 & 113 (38.8) & 290 & 1 & 3,353,232 \\
@@ -1314,11 +1615,11 @@ Every declaration across all $45$ modules was audited directly in Lean~4.34.0 by
 \id{NarrowVsSpaciousResolutionAtlas} & 244 & 3 & 3 & 0 & 0 (0.0) & 3 & 0 & 144,000 \\
 \emph{Subtotal: Stack~9 --- Nordstr\"om Narrow vs.\ Spacious (4)} & \emph{5,934} & \emph{1,014} & \emph{355} & \emph{101} & \emph{387 (38.2)} & \emph{1,010} & \emph{4} & \emph{13,334,552} \\
 \midrule
-\id{GalesiThapenPebbleGameCore} & 941 & 289 & 225 & 123 & 281 (97.2) & 289 & 0 & 1,860,080 \\
+\id{GalesiThapenPebbleGameCore} & 941 & 289 & 225 & 127 & 281 (97.2) & 289 & 0 & 1,860,080 \\
 \id{GalesiThapenGameUpperBoundsAndSearch} & 2,552 & 771 & 245 & 154 & 602 (78.1) & 771 & 0 & 11,609,544 \\
 \id{GalesiThapenDelayerLowerBounds} & 649 & 73 & 73 & 26 & 44 (60.3) & 73 & 0 & 1,363,896 \\
 \id{ResolutionPebbleGameEquivAtlas} & 295 & 8 & 8 & 1 & 4 (50.0) & 8 & 0 & 478,616 \\
-\emph{Subtotal: Stack~10 --- Galesi--Thapen Pebble Games (4)} & \emph{4,437} & \emph{1,141} & \emph{551} & \emph{304} & \emph{931 (81.6)} & \emph{1,141} & \emph{0} & \emph{15,312,136} \\
+\emph{Subtotal: Stack~10 --- Galesi--Thapen Pebble Games (4)} & \emph{4,437} & \emph{1,141} & \emph{551} & \emph{308} & \emph{931 (81.6)} & \emph{1,141} & \emph{0} & \emph{15,312,136} \\
 \midrule
 \id{BSIWGraphPebblingHardDAGCore} & 492 & 136 & 133 & 54 & 105 (77.2) & 136 & 0 & 1,055,920 \\
 \id{BSIWNearOptimalDAGToTreeSim} & 845 & 182 & 155 & 61 & 119 (65.4) & 182 & 0 & 1,658,024 \\
@@ -1326,59 +1627,113 @@ Every declaration across all $45$ modules was audited directly in Lean~4.34.0 by
 \id{TreeVsDAGNearOptimalResolutionAtlas} & 171 & 6 & 6 & 1 & 1 (16.7) & 6 & 0 & 126,144 \\
 \emph{Subtotal: Stack~11 --- BSIW Tree vs.\ DAG (4)} & \emph{2,333} & \emph{481} & \emph{448} & \emph{157} & \emph{346 (71.9)} & \emph{481} & \emph{0} & \emph{4,738,488} \\
 \midrule
-\emph{Subtotal: Stacks~7--11 (20 modules)} & \emph{24,958} & \emph{4,981} & \emph{2,626} & \emph{866} & \emph{3,008 (60.4)} & \emph{4,953} & \emph{28} & \emph{72,405,640} \\
-\textbf{Grand Total (45 modules)} & \textbf{65,226} & \textbf{15,016} & \textbf{7,265} & \textbf{3,015} & \textbf{8,996 (59.9)} & \textbf{14,932} & \textbf{84} & \textbf{204,067,376} \\
+\textbf{Subtotal: Stacks~7--11 (20 modules)} & \textbf{24,958} & \textbf{4,981} & \textbf{2,626} & \textbf{874} & \textbf{3,014 (60.5)} & \textbf{4,953} & \textbf{28} & \textbf{72,405,640} \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
-Across all $15{,}016$ prebuilt \texttt{.olean} kernel constants ($194.61\,\mathrm{MiB}$ compiled footprint), every dependency lies strictly within Lean's three standard axioms $\{\id{propext}, \id{Classical.choice}, \id{Quot.sound}\}$, with zero \id{sorryAx} and zero custom axioms. Exactly $84$ declarations ($0.56\%$) are \id{noncomputable}:
+\begin{table}[tbp]
+\centering
+\caption{Live Lean~4.34.0 kernel audit across Stacks~12--16 ($20$ newly integrated modules) and the $65$-module grand total at \texttt{joshlf/pnp@e95b7ca5}. Columns match \Cref{tab:audit-base}. All $65$ modules carry $0$ \id{sorryAx} and $0$ custom axioms.}
+\label{tab:audit-v5}
+\fontsize{6.6}{7.5}\selectfont
+\renewcommand{\id}[1]{\ifmmode\text{\upshape\nolinkurl{#1}}\else{\upshape\nolinkurl{#1}}\fi}
+\setlength{\tabcolsep}{3.1pt}
+\renewcommand{\arraystretch}{0.88}
+\begin{tabularx}{\textwidth}{@{}X r r r r r r r r@{}}
+\toprule
+\textbf{Module (\texttt{PNP/*.lean})} & \textbf{LoC} & \textbf{Total} & \textbf{Exp.} & \textbf{\texttt{\#[]}} & \textbf{CF (\%)} & \textbf{Comp.} & \textbf{\id{nc}} & \textbf{\texttt{.olean} (B)} \\
+\midrule
+\id{SuperconcentratorGraphCore} & 2,062 & 490 & 435 & 70 & 160 (32.7) & 488 & 2 & 5,256,856 \\
+\id{PTCPebblingExpansionSubgraphCore} & 1,570 & 381 & 355 & 27 & 135 (35.4) & 374 & 7 & 5,718,600 \\
+\id{PTCOmegaNOverLogNPebblingLB} & 1,245 & 352 & 170 & 67 & 188 (53.4) & 346 & 6 & 6,267,032 \\
+\id{SuperconcentratorPebblingAtlas} & 192 & 6 & 6 & 0 & 0 (0.0) & 6 & 0 & 88,832 \\
+\emph{Subtotal: Stack~12 --- PTC77 Superconcentrators (4)} & \emph{5,069} & \emph{1,229} & \emph{966} & \emph{164} & \emph{483 (39.3)} & \emph{1,214} & \emph{15} & \emph{17,331,320} \\
+\midrule
+\id{NordstromHastadLConfigPebblingCore} & 3,499 & 1,290 & 787 & 182 & 604 (46.8) & 1,289 & 1 & 13,620,880 \\
+\id{NordstromHastadOR2SpaceProjection} & 1,280 & 119 & 41 & 23 & 64 (53.8) & 119 & 0 & 2,600,904 \\
+\id{NordstromHastadNearOptimalSpaceSeparation} & 612 & 127 & 97 & 6 & 30 (23.6) & 127 & 0 & 1,384,960 \\
+\id{OptimalResolutionSpaceSeparationAtlas} & 238 & 17 & 17 & 0 & 0 (0.0) & 17 & 0 & 175,624 \\
+\emph{Subtotal: Stack~13 --- NH13 $L$-Config \& $\mathrm{OR}_2$ (4)} & \emph{5,629} & \emph{1,553} & \emph{942} & \emph{211} & \emph{698 (44.9)} & \emph{1,552} & \emph{1} & \emph{17,782,368} \\
+\midrule
+\id{BSNSubstitutionPebblingCore} & 2,085 & 281 & 171 & 70 & 231 (82.2) & 281 & 0 & 4,360,192 \\
+\id{BSNUniversalSpaceProjectionCore} & 1,795 & 216 & 82 & 36 & 144 (66.7) & 216 & 0 & 3,847,312 \\
+\id{BSNOptimalNOverLogNSeparation} & 1,768 & 316 & 300 & 4 & 25 (7.9) & 316 & 0 & 5,269,120 \\
+\id{OptimalSpaceLengthBSNAtlas} & 302 & 26 & 26 & 0 & 3 (11.5) & 26 & 0 & 218,248 \\
+\emph{Subtotal: Stack~14 --- BSN08 Optimal $\Omega(N/\log N)$ (4)} & \emph{5,950} & \emph{839} & \emph{579} & \emph{110} & \emph{403 (48.0)} & \emph{839} & \emph{0} & \emph{13,694,872} \\
+\midrule
+\id{BSGMatchingGameSpaceCore} & 548 & 95 & 89 & 0 & 5 (5.3) & 92 & 3 & 816,656 \\
+\id{BSGExpanderClauseSpaceLB} & 664 & 76 & 30 & 5 & 40 (52.6) & 75 & 1 & 1,464,704 \\
+\id{BSGRandomKCNFSpaceAndWPHP} & 1,954 & 225 & 168 & 28 & 103 (45.8) & 220 & 5 & 4,272,144 \\
+\id{RandomFormulaSpaceBSGAtlas} & 221 & 18 & 18 & 0 & 1 (5.6) & 18 & 0 & 192,624 \\
+\emph{Subtotal: Stack~15 --- BSG03 Random $k$-CNF \& WPHP (4)} & \emph{3,387} & \emph{414} & \emph{305} & \emph{33} & \emph{149 (36.0)} & \emph{405} & \emph{9} & \emph{6,746,128} \\
+\midrule
+\id{BBIKWaySubspaceAndTotalSpaceCore} & 800 & 155 & 143 & 25 & 74 (47.7) & 155 & 0 & 1,578,056 \\
+\id{BBISuperlinearSpaceLowerBound} & 279 & 43 & 37 & 1 & 14 (32.6) & 43 & 0 & 672,784 \\
+\id{BBIClauseVsTotalSpaceHierarchy} & 233 & 14 & 14 & 0 & 1 (7.1) & 14 & 0 & 270,744 \\
+\id{ResolutionTimeSpaceTradeoffAtlas} & 119 & 16 & 16 & 0 & 0 (0.0) & 16 & 0 & 244,080 \\
+\emph{Subtotal: Stack~16 --- BBI16 Slice Trade-Offs (4)} & \emph{1,431} & \emph{228} & \emph{210} & \emph{26} & \emph{89 (39.0)} & \emph{228} & \emph{0} & \emph{2,765,664} \\
+\midrule
+\emph{Subtotal: Stacks~12--16 (20 modules)} & \emph{21,466} & \emph{4,263} & \emph{3,002} & \emph{544} & \emph{1,822 (42.7)} & \emph{4,238} & \emph{25} & \emph{58,320,352} \\
+\textbf{Grand Total (65 modules)} & \textbf{86,692} & \textbf{19,279} & \textbf{10,267} & \textbf{3,567} & \textbf{10,825 (56.1)} & \textbf{19,170} & \textbf{109} & \textbf{262,387,728} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Across all $19{,}279$ prebuilt \texttt{.olean} kernel constants ($250.23\,\mathrm{MiB}$ compiled footprint), every dependency lies strictly within Lean's three standard axioms $\{\id{propext}, \id{Classical.choice}, \id{Quot.sound}\}$, with zero \id{sorryAx} and zero custom axioms. Exactly $109$ declarations ($0.57\%$) are \id{noncomputable}:
 \begin{itemize}
   \item $1$ in Stack~1: \id{PNP.bwPebCost} in \id{PebblingDAGAndBWCore.lean} (L540, defined via \id{sInf});
   \item $48$ in Stack~3: \id{AlgebraicPebblingSpaceCore.lean} ($12$ exported, $26$ private field-generic \id{MvPolynomial} validators, metrics, and simulations), \id{NullstellensatzSpaceDegreeTradeoff.lean} ($1$ exported \id{monoVerts}, $6$ private), and \id{PCRSizeSpaceTradeoffAllFields.lean} ($3$ private);
   \item $7$ in Stack~4: $1$ exported (\id{graphOntoPHPCoordSpace}, L478) in \id{BonacinaGalesiPHPAndGraphSpaceLB.lean}, plus $2$ exported (\id{goodRandomKCNFsPCRSpace}, L280; \id{pcr_f2_const_line_space_expanderTseitin3CNF}, L1009) and $4$ private $\Ftwo$ polynomial helpers in \id{BonacinaGalesiRandomKCNFSpaceLB.lean};
   \item $24$ in Stack~7: $12$ exported \id{MvPolynomial}-based $\mathrm{PC}_{\mathbb{F}}$ evaluators, metrics, and lifts in \texttt{\small ABSRWUnified\allowbreak{}ProofSpaceCore.lean} (L2042--L2440), $4$ exported plus $2$ private classical matching-adversary helpers in \texttt{\small ABSRWResolution\allowbreak{}ClauseSpace\allowbreak{}LowerBounds.lean} (L311--L1467), and $6$ exported \id{PCPolySpaceProof} transitions and \id{phpPolySystem} definitions in \texttt{\small ABSRWPCMonomial\allowbreak{}SpaceAndFregeSpace.lean} (L335--L447);
-  \item $4$ in Stack~9: $2$ private helpers (\id{removeAllBlack}, \id{ancSet}) in \texttt{\small NarrowSpacious\allowbreak{}PebblingCore.lean}, $1$ private helper (\id{hornRulesOfSet}) in \texttt{\small NordstromClause\allowbreak{}SpaceProjectionEngine.lean}, and $1$ exported Klawe potential (\id{pyrPot}, L693) in \texttt{\small NordstromSpace\allowbreak{}VsWidthSeparation.lean}.
+  \item $4$ in Stack~9: $2$ private helpers (\id{removeAllBlack}, \id{ancSet}) in \texttt{\small NarrowSpacious\allowbreak{}PebblingCore.lean}, $1$ private helper (\id{hornRulesOfSet}) in \texttt{\small NordstromClause\allowbreak{}SpaceProjectionEngine.lean}, and $1$ exported Klawe potential (\id{pyrPot}, L693) in \texttt{\small NordstromSpace\allowbreak{}VsWidthSeparation.lean};
+  \item $15$ in Stack~12: $2$ exported (\texttt{\small canonicalBip\allowbreak{}Concentrator}, L464; \id{valiantSC}, L1690) in \texttt{\small Superconcentrator\allowbreak{}GraphCore.lean}, $7$ exported (\id{ptcStepPreds}, \id{ptcStep}, \id{ptcSubBot}, \id{ptcSubG1}, \id{ptcSubG2}, \id{ptcSubTop}, \id{ptcGraph}, L95--L650) in \texttt{\small PTCPebblingExpansion\allowbreak{}SubgraphCore.lean}, and $3$ exported (\id{ptcPebDAG}, \texttt{\small ptcHardBlack\allowbreak{}PebblingFamily}, \texttt{\small ptcHardVertex\allowbreak{}GameFamily}) plus $3$ private (\texttt{\small pebSegOf\allowbreak{}CutHeight}, its compiler-generated well-founded auxiliary \texttt{\small pebSegOf\allowbreak{}CutHeight.\_unary}, and \texttt{\small pebSegBlockTopo}) in \texttt{\small PTCOmegaNOverLogN\allowbreak{}PebblingLB.lean};
+  \item $1$ in Stack~13: $1$ exported self-contained Klawe pyramid potential (\id{pyrPot}, L2821) in \texttt{\small NordstromHastadLConfig\allowbreak{}PebblingCore.lean};
+  \item $9$ in Stack~15: $2$ exported (\id{clauseBoundary}, \id{clauseVarMatchingPA}) and $1$ private (\id{matchingWitnessLit}) in \id{BSGMatchingGameSpaceCore.lean}, $1$ private (\id{ctPrefixTree}) in \id{BSGExpanderClauseSpaceLB.lean}, and $4$ exported (\id{bsgGoodParamKCNFs}, \id{bsgGoodLinearKCNFs}, \id{wphpMatchingPA}, \id{fwphpMatchingAdversary}) plus $1$ private (\id{bsgBadSliceKCNFs}) in \texttt{\small BSGRandomKCNF\allowbreak{}SpaceAndWPHP.lean}.
 \end{itemize}
-The remaining $14{,}932$ constants ($99.44\%$)---including $100.0\%$ across Stack~2 ($3{,}061/3{,}061$), Stack~5 ($1{,}138/1{,}138$), Stack~6 ($679/679$), Stack~8 ($1{,}081/1{,}081$), Stack~10 ($1{,}141/1{,}141$), Stack~11 ($481/481$), \id{BonacinaGalesiMatchingFamiliesCore} ($393/393$), and all eleven grand atlases---are computable. Thirty-one of the $45$ modules ($16/25$ baseline plus $15/20$ in Stacks~7--10 at $800{,}000$--$1{,}600{,}000$, and $0/4$ in Stack~11) set \texttt{set\_option maxHeartbeats} for elaboration headroom without affecting kernel soundness. Only $4/45$ modules (\id{ResolutionBlackboardSpaceCore}, \id{BonacinaGalesiMatchingFamiliesCore}, \id{BonacinaGalesiRandomKCNFSpaceLB}, and \id{BSIWNearOptimalDAGToTreeSim}) import \id{Mathlib} directly; the remaining $41/45$ ($91.1\%$) depend only on upstream \id{PNP.*} modules. Official \id{Lean.collectAxioms} checks confirmed that \id{resConfig_sound}, \id{fregeBlackboard_sound}, \id{efBlackboard_sound}, \id{cnfWidth_pebXorCNF_le_6}, \id{two_pow_strahlerRank_sub_one_le_leaves}, \id{treeResK_sound}, \id{dynSat_implies_dagResK_space_lb}, and \id{gtCNF_dagRes_poly_refutation} avoid \id{Classical.choice}, whereas higher-level theorems pulling in \id{Finset} or generic field lemmas use \id{Classical.choice} (\Cref{tab:headlines,tab:headlines-ext}).
+The remaining $19{,}170$ constants ($99.43\%$)---including $100.0\%$ across Stack~2 ($3{,}061/3{,}061$), Stack~5 ($1{,}138/1{,}138$), Stack~6 ($679/679$), Stack~8 ($1{,}081/1{,}081$), Stack~10 ($1{,}141/1{,}141$), Stack~11 ($481/481$), Stack~14 ($839/839$), Stack~16 ($228/228$), \texttt{\small BonacinaGalesi\allowbreak{}MatchingFamiliesCore} ($393/393$), and all sixteen grand atlases---are computable. Forty-four of the $65$ modules ($31/45$ across Stacks~1--11 plus $13/20$ across Stacks~12--15 at $800{,}000$--$1{,}600{,}000$, and $0/4$ in Stack~16) set \texttt{set\_option maxHeartbeats} for elaboration headroom without affecting kernel soundness. Nine of the $65$ modules (\texttt{\small ResolutionBlackboard\allowbreak{}SpaceCore}, \texttt{\small BonacinaGalesi\allowbreak{}MatchingFamiliesCore}, \texttt{\small BonacinaGalesi\allowbreak{}RandomKCNFSpaceLB}, \texttt{\small BSIWNearOptimal\allowbreak{}DAGToTreeSim}, \texttt{\small Superconcentrator\allowbreak{}GraphCore}, \texttt{\small BSNSubstitution\allowbreak{}PebblingCore}, \texttt{\small BSNUniversal\allowbreak{}SpaceProjectionCore}, \texttt{\small BSGMatchingGame\allowbreak{}SpaceCore}, and \texttt{\small BSGRandomKCNF\allowbreak{}SpaceAndWPHP}) import \id{Mathlib} directly; the remaining $56/65$ ($86.2\%$) depend only on upstream \id{PNP.*} modules. Official \id{Lean.collectAxioms} checks confirmed that \id{resConfig_sound}, \id{fregeBlackboard_sound}, \id{efBlackboard_sound}, \id{cnfWidth_pebXorCNF_le_6}, \id{cnfWidth_pebSubstCNF_le}, \id{two_pow_strahlerRank_sub_one_le_leaves}, \id{treeResK_sound}, \id{dynSat_implies_dagResK_space_lb}, and \id{gtCNF_dagRes_poly_refutation} avoid \id{Classical.choice}, whereas higher-level theorems pulling in \id{Finset} or generic field lemmas use \id{Classical.choice} (\Cref{tab:headlines,tab:headlines-ext,tab:headlines-v5}).
 
 \subsection{Explicit Scope Boundaries}
 
-To ensure transparent interpretation of our mechanized theorems, we record fifteen explicit scope boundaries:
+To ensure transparent interpretation of our mechanized theorems, we record nineteen explicit scope boundaries:
 \begin{enumerate}
-  \item \textbf{Simultaneous-erasure vs.\ add-before-erase Resolution (Stack~7).} \id{ABSRWResProof} erases obsolete clauses simultaneously with downloading or resolving a new clause, attaining the exact universal $n + 1$ bound matching $\mathrm{CT}_n$, whereas add-before-erase models (\id{ResConfigProof}, \id{ResSpaceProof}) pay one temporary slot ($n + 2$), linked by exact $\pm 1$ simulations.
+  \item \textbf{General-DAG Hopcroft--Paul--Valiant simulation vs.\ family-specific tightness (Stacks~11, 12, and~14).} On \id{ptcPebDAG}~$m$ itself, we prove exact $\Theta(m/\log m)$ black pebbling (\Cref{thm:ptc-lb}) and exact $\Theta(m/\log m)$ black--white pebbling (\Cref{thm:bsn-opt}). For arbitrary fan-in-$2$ \id{PebDAG}s, our Valiant-cut black-pebbling upper bound (\id{pebDAG_valiant_black_pebbling_ub}) yields $O(N\log\log N/\log N)$ and our Valiant-cut DAG-to-Tree simulation (\Cref{thm:bsiw-sim}) yields $\exp(O(S(\log\log S)^2 / \log S))$ leaves for $n \le S$, one $\log\log S$ factor above BSIW~\cite{bensasson2004near}. Neither the Hopcroft--Paul--Valiant~\cite{hopcroft1977time} general-DAG $O(N/\log N)$ pebbling simulation nor Esteban--Tor\'an's general $O(N/\log N)$ clause-space ceiling over arbitrary linear-length Resolution refutations is formalized.
+  \item \textbf{Stack~12 black pebbling vs.\ Stack~14 black--white upgrade.} Within Stack~12 alone, the $\Omega(m/\log m)$ bound applies to black pebbling (\id{BlackPebblable}) and the BSIW vertex game (\id{Surv}). Stack~14 upgrades the superconcentrator bottleneck and two-endpoint interval accounting to black--white pebbling (\id{ptc_bw_pebbling_omega_n_over_log_n}), unconditionally discharging every mathematical obligation of Stack~13's \id{HardBWPebFamily} interface (note that \id{BSNOptimalNOverLogNSeparation} proves those obligations directly without importing \id{NordstromHastadNearOptimalSpaceSeparation}).
+  \item \textbf{Authoritarian \id{pebOR2CNF} projection and submodular potentials (Stacks~9, 13, and~14).} Unconditional $\Omega(\sqrt{N})$ pyramid (\Cref{thm:nord-pyr}) and optimal $\Omega(N/\log N)$ superconcentrator (\Cref{thm:bsn-opt}) clause-space separations use non-authoritarian substitutions (\id{pebXorCNF}, \id{eq2Gadget}, \id{maj3Gadget}, or any \id{IsNonAuthoritarian}~$f$). Under the $1$-fixing definition, \id{or2Gadget} is authoritarian; while Stack~13 formalizes labeled $L$-configurations, blob pebbling, and unconditional $\mathrm{OR}_2$ semantic blob locality, the submodular potential of Nordstr\"om and H\aa stad~\cite{nordstrom2013towards} (Sections~5--7) for unrestricted multi-black \id{pebOR2CNF} clauses is not formalized, so direct \id{pebOR2CNF} lower bounds stay conditioned on \id{OR2SupportWitness}.
+  \item \textbf{BSG online-matching delegation and superlinear-density factors (Stack~15).} In \texttt{\small BSGMatchingGame\allowbreak{}SpaceCore.lean}, \id{bsg_rational_expander_has_online_matching} delegates the submodular online-matching construction through Stack~4's \id{BGOnlineMatching} infrastructure. In \texttt{\small BSGRandomKCNF\allowbreak{}SpaceAndWPHP.lean}, the random-$k$-CNF concentration bound uses the conservative constant $\id{expConcBase}\,k = 3 \cdot 3^k(k-1)^k$, and \id{bsg_random_kcnf_superlinear_density_lb} introduces $d = \lfloor\log_2 \Delta\rfloor + 1$, incurring an extra $\log \Delta$ factor in the expansion radius $r = \Omega(n / (\Delta^{1/(k-2)} \log \Delta))$ and clause-space lower bound $\Omega(r / \log \Delta)$.
+  \item \textbf{Sublinear-space unconditional trade-off vs.\ conditional superlinear total-space bound (Stack~16).} In \id{BBISuperlinearSpaceLowerBound.lean}, the unconditional trade-off $n^{2c+1} < 16 s L$ (\Cref{thm:bbi-sub}) delivers a polynomial super-linear length blowup strictly in the \emph{sublinear}-space regime $s \le n / 4$. Beame--Beck--Impagliazzo's formula-specific narrow-progress analysis on grid-like Tseitin formulas yielding superpolynomial length lower bounds for \emph{superlinear} total space~\cite{beame2016timespace} is not formalized; \id{bbi_superlinear_total_space_length_lb_of_no_narrow_chain} (\Cref{thm:bbi-reg}) is explicitly conditional on \id{no_narrow_chain}.
+  \item \textbf{Simultaneous-erasure vs.\ add-before-erase Resolution (Stacks~7 and~15).} \id{ABSRWResProof} erases obsolete clauses simultaneously with downloading or resolving a new clause, attaining the exact universal $n + 1$ bound matching $\mathrm{CT}_n$, whereas add-before-erase models (\id{ResConfigProof}, \id{ResSpaceProof}) pay one temporary slot ($n + 2$), linked by exact $\pm 1$ simulations.
   \item \textbf{Twin-free $\mathrm{PC}_{\mathbb{F}}$ vs.\ $\PCR_{\mathbb{F}}$ (Stack~7).} Wide positive clauses ($\mathrm{CT}_n$, $\id{phpCNF}\,n$) expand to $2^n$ monomials in $\mathrm{PC}_{\mathbb{F}}$ without twin variables, separating $\mathrm{PC}_{\mathbb{F}}$ exponentially from $\PCR_{\mathbb{F}}$ ($O(n)$). On constant-width expanders ($10$-CNF $\mathrm{GraphPHP}$ $\Omega(n)$, $3$-CNF Tseitin $\Omega(\sqrt{m})$, $10$-CNF $\mathrm{GraphBijectivePHP}$ $\Omega(\sqrt{n})$), lower bounds hold in both $\mathrm{PC}_{\mathbb{F}}$ and $\PCR_{\mathbb{F}}$ over every field.
-  \item \textbf{Missing Paul--Tarjan--Celoni superconcentrators (Stacks~8 and~11).} The Paul--Tarjan--Celoni~\cite{paul1977space} $\Omega(n / \log n)$ superconcentrator black-pebbling lower bound is not formalized at commit \texttt{f7e303d8}. In Stack~8, our unconditional $\TreeRes$ vs.\ $\DAGRes$ clause-space separation achieves $\Omega(\log N)$ vs.\ $\le 8$ on \id{lineXorCNF}, pyramid \id{pebORCNF} achieves $\Omega(\sqrt{N})$ space and $2^{\Omega(\sqrt{N})}$ leaves vs.\ $O(N)$ $\DAGRes$, and exponential $\DAGRes$ length--space trade-offs use \id{iterSpineDAG} ($2^{\Omega(N^{1/3})}$ below space $O(N^{1/3})$). In Stack~11, \id{HardBlackPebblingFamily} and \id{HardVertexGameFamily} remain uninstantiated hypothesis interfaces, so the $2^{\Omega(m/\log m)}$ vs.\ $O(m)$ BSIW separation is conditional, whereas the unconditional binary-tree witness gives polynomial $2^{h-1}$ vs.\ $O(2^h)$ size.
-  \item \textbf{BSIW simulation $\log\log S$ overhead (Stack~11).} Our Valiant-cut DAG-to-Tree simulation yields $\exp(O(S(\log\log S)^2 / \log S))$ leaves for $n \le S$, one $\log\log S$ factor above BSIW~\cite{bensasson2004near}; the Hopcroft--Paul--Valiant~\cite{hopcroft1977time} pebbling route to the exact BSIW exponent is not formalized.
-  \item \textbf{Narrow-vs.-spacious substitution and conditional \id{pebOR2CNF} projection (Stacks~1 and~9).} Our unconditional $\Omega(\sqrt{N})$ pyramid (\Cref{thm:nord-pyr}) and $\Omega(\log N)$ binary-tree (\Cref{thm:space-vs-width}) clause-space separations against width $\le 6$ and linear length use $2$-XOR substitution \id{pebXorCNF}~\cite{bensasson2008short,bensasson2011understanding} without constructing the optimal $\Omega(N/\log N)$ pebbling-expander separation. Nordstr\"om's tree-specific $L$-configuration potential on authoritarian \id{pebOR2CNF}~\cite{nordstrom2009narrow} is not formalized; the \id{pebOR2CNF} projection is conditioned on \id{OR2SupportWitness}.
+  \item \textbf{Stack~8 tree-vs.-DAG clause-space vs.\ Stack~12 superconcentrator separation.} Stack~8 establishes unconditional $\Omega(\log N)$ vs.\ $\le 8$ $\TreeRes$/$\DAGRes$ clause-space separation on \id{lineXorCNF}, $\Omega(\sqrt{N})$ space and $2^{\Omega(\sqrt{N})}$ leaves on pyramid \id{pebORCNF}, and unconditional exponential $2^{\Omega(N^{1/3})}$ $\DAGRes$ length--space trade-offs on \id{iterSpineDAG} (lifted to all non-authoritarian gadgets in Stack~14), while Stack~12 supplies the unconditional $2^{\Omega(m/\log m)}$ $\TreeRes$-vs.-$\DAGRes$ size separation on \id{ptcPebDAG}.
   \item \textbf{Extended $3$-local $\mathrm{LOP}_n$ vs.\ wide $\mathrm{GT}_n$ and $k$-local solver factor (Stack~10).} Unmodified $\id{gtCNF}\,n$ has width-$(n-1)$ no-maximum clauses forcing $\id{narrowWidth} \ge n - 2$, so the $4$-pebble Prover and width-$\le 4$ $O(n^3)$ $\DAGRes$ upper bound holds on the $3$-local conservative extension $\id{extLopCNF}\,n$. On arbitrary wide-axiom CNFs, \id{gtSolvePebbleGame} guarantees DAG size $\le 3(2n+1)^k$, tightening to $(2n+1)^k$ under \id{IsKLocalCNF}.
-  \item \textbf{Asymptotics of Resolution time--space trade-offs (Stacks~1 and~8).} \Cref{thm:time-space} yields a multiplicative $\Omega(N^2 / (ks))$ trade-off on \id{csTradeoffDAG}, complemented by the unconditional exponential $2^{\Omega(N^{1/3})}$ $\DAGRes$ trade-off on \id{iterSpineDAG} (\Cref{thm:bs-exp}). Super-polynomial length lower bounds for \emph{super-linear} total space~\cite{beame2016timespace} remain conditional on narrow-chain hardness hypotheses outside this 45-module scope.
   \item \textbf{Initial-clause-width mechanism in Frege, $\EF$, and $\ACzero$-Frege total space (Stack~2).} As detailed in \Cref{rem:frege-scope}, the linear $n \le \id{totalSymbolSpace}$ lower bound for $\id{phpCNF}\,n$ in \Cref{thm:lin-total} follows from downloading an essential width-$n$ totality clause via \id{.hyp}. The quadratic $\lfloor(w-k)^2/8\rfloor$ lower bound on bounded-width \id{expanderTseitin3CNF} holds strictly for \id{ResSpaceProof}.
   \item \textbf{Depth bump and $+1$ tree slack (Stacks~2 and~6).} Constant $\le 5$-slot collapse in bounded-depth $\ACzero$-Frege (\Cref{thm:ac0-const}) increases alternation depth from $d$ to $d + 1$ and incurs quadratic symbol-space overhead $5W^2 + 5W + 5$. Exact Horton--Strahler equality (\Cref{thm:strahler-eq,thm:egm-core}) holds in the consumptive machine \id{TreeBBDeriv}, whereas non-consumptive \id{FregeBlackboardDeriv}, \id{ResSpaceProof}, and \id{DAGResKSpaceProof} carry an explicit $+1$ slot slack.
   \item \textbf{Unconditional validity of $\lfloor n^2/4\rfloor$ (Stack~1).} Both \id{php_resSpace_totalSpace_sharp_lb} and \id{php_totalSpace_sharp_lb} hold unconditionally for all $n \in \mathbb{N}$ (with the weakened bound $\lfloor n^2/64\rfloor$ also proved for $n \ge 8$).
   \item \textbf{Lifting trade-offs in $\CP$ vs.\ $2$-XOR trade-offs in $\PCR_{\mathbb{F}}$/$\NS_{\mathbb{F}}$ (Stacks~3 and~5).} While Stack~5 formalizes full real-communication lifting and unconditional super-polynomial small-space trade-offs for Cutting Planes (\Cref{thm:drnv-cp}), our all-field $\PCR_{\mathbb{F}}$ and $\NS_{\mathbb{F}}$ trade-offs in \Cref{thm:alg-tradeoff} instantiate $2$-XOR pebbling substitutions yielding $\Omega(B^4 / S)$ on $O(B^3)$ vertices; lifting-based super-polynomial small-space trade-offs for algebraic systems~\cite{derezende2021nullstellensatz} remain future work.
-  \item \textbf{Field-generic \id{noncomputable} evaluators (Stacks~1, 3, 4, 7, and~9).} Defining $\NS_{\mathbb{F}}$, $\mathrm{PC}_{\mathbb{F}}$, and $\PCR_{\mathbb{F}}$ over arbitrary \texttt{[Field F]} without \texttt{DecidableEq F}, together with \id{bwPebCost}, \id{pyrPot}, and classical matching helpers, accounts for all $84$ \id{noncomputable} constants ($0.56\%$), leaving all proof-trace data structures and all theorem statements kernel-checked without custom axioms.
+  \item \textbf{Field-generic and classical \id{noncomputable} definitions (Stacks~1, 3, 4, 7, 9, 12, 13, and~15).} Defining $\NS_{\mathbb{F}}$, $\mathrm{PC}_{\mathbb{F}}$, and $\PCR_{\mathbb{F}}$ over arbitrary \texttt{[Field F]} without \texttt{DecidableEq F}, extracting canonical \id{valiantSC} concentrators via \id{Classical.choice}, and filtering classical random-CNF events and Klawe potentials account for all $109$ \id{noncomputable} constants ($0.57\%$), leaving all proof-trace data structures and theorem statements kernel-checked without custom axioms.
   \item \textbf{Bonacina--Galesi expander thresholds and $\mathrm{FPHP}_n$ barrier (Stacks~4 and~7).} Explicit $10$-CNF expander bounds carry concrete thresholds $n \ge 320{,}000$ (\id{graphPHPCNF}/\id{graphOntoPHPCNF}) and $n \ge 6{,}400{,}000$ (\id{graphBijectivePHPCNF}) inherited from the deterministic expander construction, and \id{bg_hole_kfamily_fphp_obstruction} confirms that functional $\PHP$ cannot be handled via hole-coordinate $k$-families.
   \item \textbf{Rational vs.\ arbitrary real comparisons in dRNV (Stack~5).} \Cref{def:real-comm} uses $\mathbb{Q}$-valued comparison functions $a : X \to \mathbb{Q}$ and $b : Y \to \mathbb{Q}$ instead of arbitrary $\mathbb{R}$-valued maps; because Cutting Planes inequalities carry integer coefficients and right-hand sides, rational comparisons entail zero loss for Cutting Planes trade-offs while keeping Stack~5 $100\%$ computable.
   \item \textbf{Internal $\TreeResK{k}$ hierarchy strictness (Stack~6).} Stack~6 establishes $\TreeResK{1} \equiv_p \TreeRes$, upward simulations $\TreeResK{k} \le_p \TreeResK{k+1}$, and strict separations $\TreeResK{k} \subsetneq_p \ResK{k}$, $\DAGRes \not\le_p \TreeResK{k}$, and $\TreeResK{k} \subsetneq_p \ACzero$-Frege, without formalizing strictness of $\TreeResK{k} \subsetneq_p \TreeResK{k+1}$.
+  \item \textbf{Small-scale additive constants in optimal separations (Stacks~12 and~14).} All universal statements on \id{ptcPebDAG}~$m$ hold for every $m \in \mathbb{N}$; asymptotic dominance of $m / (\lfloor\log_2 m\rfloor + 1)$ over the additive $+4$ slack and the linear size factor $205{,}002$ governs sufficiently large $m$.
+  \item \textbf{Source-comment DOI hygiene (Stack~12).} \id{SuperconcentratorGraphCore.lean} (L47) contains a one-digit typographical error in a prose comment for Valiant~(1976); our manuscript bibliography cites the Crossref-verified DOI \texttt{10.1016/S0022-0000(76)80041-4}~\cite{valiant1976graph} alongside \texttt{10.1007/BF01683275} for Paul--Tarjan--Celoni~\cite{paul1977space}.
 \end{enumerate}
 
 \subsection{Related Work}
 
 \paragraph{Classical proof-space theory.}
-Esteban and Tor\'an~\cite{esteban2001space,esteban2003combinatorial} initiated Resolution clause space, proving universal $n + 2$ completeness and the combinatorial tree-space characterization. Alekhnovich, Ben-Sasson, Razborov, and Wigderson~\cite{alekhnovich2002space} generalized proof space across Resolution, Polynomial Calculus, and Frege systems. Esteban, Galesi, and Messner~\cite{esteban2004complexity} introduced dynamical satisfiability and Strahler scheduling for $\TreeResK{k}$ and $\ResK{k}$. Galesi and Thapen~\cite{galesi2005resolution} and Atserias and Dalmau~\cite{atserias2008combinatorial} characterized Resolution width via pebbling games and $k$-consistency (complementing ordering-principle analyses~\cite{stalmarck1996short,bonet2001optimality}), while Ben-Sasson, Impagliazzo, and Wigderson~\cite{bensasson2004near} built on Valiant depth reduction~\cite{valiant1977graph} and Paul--Tarjan--Celoni graph pebbling~\cite{paul1977space} to establish near-optimal tree-vs.-DAG Resolution simulation and separations. Klawe~\cite{klawe1985tight} proved tight black--white pebbling bounds on pyramids, underpinning Nordstr\"om~\cite{nordstrom2009narrow}, Ben-Sasson~\cite{bensasson2009size}, Ben-Sasson and Nordstr\"om~\cite{bensasson2008short,bensasson2011understanding}, and Nordstr\"om and H\aa stad~\cite{nordstrom2013towards} on strict space--width separations and time--space trade-offs (surveyed in~\cite{nordstrom2013pebble}). For algebraic space, Filmus, Lauria, Mik\v{s}a, Nordstr\"om, and Vinyals~\cite{filmus2013towards}, Bonacina and Galesi~\cite{bonacina2015framework}, Filmus, Lauria, Nordstr\"om, Ron-Zewi, and Thapen~\cite{filmus2015space}, and Galesi, Ko\l odziejczyk, and Thapen~\cite{galesi2025polynomial} established matching-family, random $k$-CNF, and width-based $\PCR$ monomial-space bounds, while Beck, Nordstr\"om, and Tang~\cite{beck2013some}, Beame, Beck, and Impagliazzo~\cite{beame2016timespace}, and de~Rezende, Meir, Nordstr\"om, and Robere~\cite{derezende2021nullstellensatz} proved algebraic size--space and size--degree trade-offs. For total space, Bonacina, Galesi, and Thapen~\cite{bonacina2016total} proved the quadratic $\Omega(n^2)$ Resolution lower bound on $\PHP_n$, and Bonacina~\cite{bonacina2016width} proved the general width-squared lower bound. For Cutting Planes, Galesi, Pudl\'ak, and Thapen~\cite{galesi2015space} proved universal constant-line $\CP$ completeness ($\le 5$ lines in general, $\le 4$ for $\PHP_n$), while de~Rezende, Nordstr\"om, and Vinyals~\cite{derezende2016limited} built on real-communication games~\cite{krajicek1998interpolation} and query-to-communication lifting~\cite{raz1999separation,goos2018deterministic} to prove unconditional Cutting Planes size--space trade-offs and monotone real-circuit depth lower bounds.
+Esteban and Tor\'an~\cite{esteban2001space,esteban2003combinatorial} initiated Resolution clause space, proving universal $n + 2$ completeness and the combinatorial tree-space characterization. Alekhnovich, Ben-Sasson, Razborov, and Wigderson~\cite{alekhnovich2002space} generalized proof space across Resolution, Polynomial Calculus, and Frege systems. Ben-Sasson and Galesi~\cite{bensasson2003space} introduced matching games to prove linear clause space for random $k$-CNFs ($k \ge 3$) and arbitrary-$m$ $\mathrm{WPHP}^m_n$ (contrasting with Buss and Pitassi's subexponential size bounds~\cite{buss1998resolution}). Esteban, Galesi, and Messner~\cite{esteban2004complexity} introduced dynamical satisfiability and Strahler scheduling for $\TreeResK{k}$ and $\ResK{k}$. Galesi and Thapen~\cite{galesi2005resolution} and Atserias and Dalmau~\cite{atserias2008combinatorial} characterized Resolution width via pebbling games and $k$-consistency (complementing ordering-principle analyses~\cite{stalmarck1996short,bonet2001optimality}), while Ben-Sasson, Impagliazzo, and Wigderson~\cite{bensasson2004near} built on Valiant superconcentrators and depth reduction~\cite{valiant1976graph,valiant1977graph}, Pippenger~\cite{pippenger1977superconcentrators}, Paul--Tarjan--Celoni graph pebbling~\cite{paul1977space}, and Gilbert--Tarjan~\cite{gilbert1978variations} to establish near-optimal tree-vs.-DAG Resolution simulation and separations. Klawe~\cite{klawe1985tight} proved tight black--white pebbling bounds on pyramids, underpinning Nordstr\"om~\cite{nordstrom2009narrow}, Ben-Sasson~\cite{bensasson2009size}, Ben-Sasson and Nordstr\"om~\cite{bensasson2008short,bensasson2011understanding}, and Nordstr\"om and H\aa stad~\cite{nordstrom2013towards} on strict space--width separations and time--space trade-offs (surveyed in~\cite{nordstrom2013pebble}). For algebraic space, Filmus, Lauria, Mik\v{s}a, Nordstr\"om, and Vinyals~\cite{filmus2013towards}, Bonacina and Galesi~\cite{bonacina2015framework}, Filmus, Lauria, Nordstr\"om, Ron-Zewi, and Thapen~\cite{filmus2015space}, and Galesi, Ko\l odziejczyk, and Thapen~\cite{galesi2025polynomial} established matching-family, random $k$-CNF, and width-based $\PCR$ monomial-space bounds, while Beck, Nordstr\"om, and Tang~\cite{beck2013some}, Beame, Beck, and Impagliazzo~\cite{beame2016timespace}, and de~Rezende, Meir, Nordstr\"om, and Robere~\cite{derezende2021nullstellensatz} proved algebraic and Resolution size--space trade-offs. For total space, Bonacina, Galesi, and Thapen~\cite{bonacina2016total} proved the quadratic $\Omega(n^2)$ Resolution lower bound on $\PHP_n$, and Bonacina~\cite{bonacina2016width} proved the general width-squared lower bound. For Cutting Planes, Galesi, Pudl\'ak, and Thapen~\cite{galesi2015space} proved universal constant-line $\CP$ completeness ($\le 5$ lines in general, $\le 4$ for $\PHP_n$), while de~Rezende, Nordstr\"om, and Vinyals~\cite{derezende2016limited} built on real-communication games~\cite{krajicek1998interpolation} and query-to-communication lifting~\cite{raz1999separation,goos2018deterministic} to prove unconditional Cutting Planes size--space trade-offs and monotone real-circuit depth lower bounds.
 
 \paragraph{Mechanized proof complexity in Lean~4.}
-Propositional proof systems, pebbling games, and DAG communication protocols have been independently formalized in Lean~4 inside \texttt{cslib-community/cslib-frontier}~\cite{barrett2026cslib} (surveyed through commit \texttt{d532e4f9}):
+Propositional proof systems, pebbling games, and DAG communication protocols have been independently formalized in Lean~4 inside \texttt{cslib-community/cslib-frontier}~\cite{barrett2026cslib} (surveyed through commits \texttt{3229a24a} and \texttt{d30b089a}):
 \begin{itemize}
   \item under \id{Logics/Propositional/Resolution/}, the files \id{Space.lean}, \id{SpaceWidth.lean}, \id{TreeLikeSpace.lean}, \id{ExistentialPebble.lean}, \id{PigeonholeSpace.lean}, \id{WidePigeonholeSpace.lean}, and \id{TseitinSpace.lean}, covering Resolution clause and total space, the Atserias--Dalmau existential pebble game and width--space inequality, tree-like Resolution space, exact $n+2$ wide-$\PHP$ clause space, and Tseitin clause space;
   \item under \id{Computability/Pebbling/}, the ten files \id{Basic.lean}, \id{BinaryTree.lean}, \id{Blocking.lean}, \id{Descending.lean}, \id{Map.lean}, \id{Path.lean}, \id{Pyramid.lean}, \id{Reversible.lean}, \id{ReversiblePath.lean}, and \id{Words.lean} (together with \id{Circuit/Pebbling.lean}), formalizing black pebbling and Bennett reversible pebbling on trees, paths, and pyramids;
-  \item communication and algebraic modules \id{Communication/DagProtocol.lean}, \id{Circuit/DagProtocol.lean}, \id{Nullstellensatz/Proof.lean}, and \id{PolynomialCalculus/*}, formalizing Boolean DAG protocols and static Nullstellensatz/Polynomial Calculus refutations without operational blackboard monomial/term space, Bonacina--Galesi $k$-matching families, dRNV $\mathrm{Ind}_{M^5}$ real-communication lifting, or Cutting Planes size--space trade-offs.
+  \item communication and algebraic modules \id{Communication/DagProtocol.lean}, \id{Circuit/DagProtocol.lean}, \id{Nullstellensatz/Proof.lean}, \id{PolynomialCalculus/*}, and \id{SumOfSquares/*}, formalizing Boolean DAG protocols and static algebraic/SoS refutations without operational blackboard monomial/term space, Bonacina--Galesi $k$-matching families, dRNV $\mathrm{Ind}_{M^5}$ real-communication lifting, or Cutting Planes size--space trade-offs.
 \end{itemize}
-In parallel, \id{astrogirlnim/SATurday}~\cite{saturday2026lean} formalizes Lean~4 proof complexity in \id{SizeWidth.lean}, \texttt{\small Monotone\allowbreak{}Calculus.lean}, \id{PolyCalc.lean}, \id{TseitinPC.lean}, and \id{CookReckhow.lean}, while \id{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes circuit lower bounds, expanders, triangular-DAG $\CP$ protocols (\id{CP/TriDag}), rectangle covers (\id{RectConv}), and static algebraic proof systems. None of those libraries formalizes our operational \id{NSSpaceProof}, \id{PCSpaceProof}, or \id{PCRSpaceProof} blackboards, Bonacina--Galesi $k$-families, dRNV real-communication round lifting, EGM $\TreeResK{k}$ dynamical satisfiability, Klawe's pyramid black--white pebbling theorem, iterated-spine exponential $\DAGRes$ size--space trade-offs, computable $n^{O(k)}$ Galesi--Thapen proof search, or Valiant-cut BSIW DAG-to-Tree simulation.
+In parallel, \id{astrogirlnim/SATurday}~\cite{saturday2026lean} (commit \texttt{32fbd91a}) formalizes Lean~4 proof complexity in \id{SizeWidth.lean}, \texttt{\small Monotone\allowbreak{}Calculus.lean}, \id{PolyCalc.lean}, \id{TseitinPC.lean}, \id{CookReckhow.lean}, and \texttt{CP*} Clique--Coloring; \id{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp} (commit \texttt{5e243540}) formalizes circuit lower bounds, expanders, triangular-DAG $\CP$ protocols (\id{CP/TriDag}), rectangle covers (\id{RectConv}), and static algebraic proof systems; \id{mcmorrod-web/lean-complexity-theory}~\cite{mcmorrod2026lean} (commit \texttt{4fa84397}) formalizes BSW/Tseitin/$\PHP$/Cook--Reckhow (\id{ProofComplexity.lean}), Karchmer--Wigderson games, Yannakakis extended formulations, and catalytic computation; the \id{Quantyra} Lean~4 artifacts~\cite{quantyra2026resolution,quantyra2026switching,quantyra2026affine} formalize $K_n$ Tseitin DAG-Resolution lower bounds, switching lemmas, and $\Ftwo$ affine extraction; and \id{Mintpath/kw-games-lean}~\cite{mintpath2026kw} (commit \texttt{c0e3b65e}) formalizes Karchmer--Wigderson depth duality and partition-number bounds. None of those libraries formalizes linear-size superconcentrator black/black--white pebbling, general non-authoritarian Ben-Sasson--Nordstr\"om optimal $\Omega(N/\log N)$ clause-space separations, Nordstr\"om--H\aa stad $L$-configuration and blob-pebbling engines, Ben-Sasson--Galesi random $k$-CNF ($k \ge 3$) and arbitrary-$m$ $\mathrm{WPHP}^m_n$ matching-game space bounds, BBI slice-decomposition narrowing, operational \id{NSSpaceProof}/\id{PCSpaceProof}/\id{PCRSpaceProof} blackboards, Bonacina--Galesi $k$-families, dRNV real-communication lifting, EGM $\TreeResK{k}$ dynamical satisfiability, Klawe's pyramid black--white pebbling theorem, iterated-spine exponential $\DAGRes$ size--space trade-offs, computable $n^{O(k)}$ Galesi--Thapen proof search, or Valiant-cut BSIW DAG-to-Tree simulation.
 
 \paragraph{Retained mechanized scope.}
-Relative to \id{cslib-frontier}~\cite{barrett2026cslib}, \id{astrogirlnim/SATurday}~\cite{saturday2026lean}, \id{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp}, and existing formalizations in Coq/Rocq, Isabelle/HOL, and HOL4, the following seventeen components of our formalization sit outside those libraries:
+Relative to \id{cslib-frontier}~\cite{barrett2026cslib}, \id{astrogirlnim/SATurday}~\cite{saturday2026lean}, \id{open-goat/pequalnp-proofs}~\cite{mantinband2026pequalnp}, \id{mcmorrod-web/lean-complexity-theory}~\cite{mcmorrod2026lean}, \id{Quantyra/*}~\cite{quantyra2026resolution,quantyra2026switching,quantyra2026affine}, \id{Mintpath/kw-games-lean}~\cite{mintpath2026kw}, and existing formalizations in Coq/Rocq, Isabelle/HOL, and HOL4, the following twenty-two components of our formalization sit outside those libraries:
 \begin{enumerate}
   \item the black--white pebble game, its binary-tree lower bound $\lfloor h/2\rfloor + 2 \le \id{bwPebCost}$, and Klawe's pyramid lower bound $h \le 6 \cdot \id{bwPebCost} + 7$ (\Cref{thm:bw-tree,thm:nord-pyr});
   \item $2$-XOR-substituted pebbling contradictions \id{pebXorCNF}, finite Hall locality, the subconfiguration-to-pebbling projection engine, and strict Clause-Space vs.\ Width separations up to $\Omega(\sqrt{N})$ on pyramids alongside non-reversibility of Atserias--Dalmau (\Cref{thm:space-vs-width,thm:nord-proj,thm:nord-pyr,thm:nord-ad});
@@ -1396,14 +1751,19 @@ Relative to \id{cslib-frontier}~\cite{barrett2026cslib}, \id{astrogirlnim/SATurd
   \item choice-free dynamical satisfiability for blackboard $\ResK{k}$ (\id{DynSatFamily}), linear $\ResK{k}$ space and $2^m$ $\TreeResK{k}$ leaf lower bounds on $\mathrm{GT}_n$, and strict $\TreeResK{k} \subsetneq_p \ResK{k}$ / $\ACzero$-Frege separations (\Cref{thm:egm-core,thm:egm-dynsat,thm:egm-hier});
   \item the six-way Galesi--Thapen / Atserias--Dalmau pebble-game equivalence, constructive determinacy, and computable $n^{O(k)}$ backward-induction proof-search solver \id{gtSolvePebbleGame} (\Cref{thm:gt-equiv});
   \item $4$-pebble and $2$-pebble Prover upper bounds on $3$-local \id{extLopCNF} and \id{pebCNF}, the Sherali--Adams-to-Delayer bridge, and concrete $\Omega(n)$-pebble lower bounds on $\PHP_n$, grid Tseitin, ABSRW expanders, unmodified $\mathrm{GT}_n$, and sparse $\mathrm{MGT}(G)$ (\Cref{thm:gt-ub,thm:gt-lb});
-  \item fan-in-$2$ Valiant depth reduction, cut-based DAG-to-Tree simulation ($\exp(O(S(\log\log S)^2/\log S))$ leaves), the XOR vertex-decision game, conditional $2^{\Omega(m/\log m)}$ vs.\ $O(m)$ separation, and unconditional complete binary-tree witness (\Cref{thm:bsiw-sim,thm:bsiw-sep}).
+  \item fan-in-$2$ Valiant depth reduction, cut-based DAG-to-Tree simulation ($\exp(O(S(\log\log S)^2/\log S))$ leaves), the XOR vertex-decision game, and the unconditional complete binary-tree witness (\Cref{thm:bsiw-sim,thm:bsiw-sep});
+  \item finite probabilistic bipartite concentrators, linear-size fan-in-$2$ superconcentrators (\id{valiantSC}), Paul--Tarjan--Celoni recursive DAGs (\id{ptcPebDAG}) with tight $\Theta(m/\log m)$ black pebbling, and unconditional discharge of BSIW's \id{HardBlackPebblingFamily} and \id{HardVertexGameFamily} yielding an unconditional $2^{\Omega(m/\log m)}$ vs.\ $O(m)$ $\TreeRes$-vs.-$\DAGRes$ separation (\Cref{thm:ptc-sc,thm:ptc-lb,thm:ptc-bsiw});
+  \item labeled $L$-configurations (\id{LConfigDeriv}), generalized blob pebbling (\id{BlobDeriv}), exact $1\times$ compilation to \id{BWPebTrace}, and unconditional $\mathrm{OR}_2$ semantic blob locality (\Cref{thm:nh-core,thm:nh-or2,thm:nh-sep});
+  \item general $k$-ary non-authoritarian pebbling substitution (\id{pebSubstCNF}, $0$ \id{noncomputable}), black--white superconcentrator interval accounting giving tight $\Theta(m/\log m)$ black--white pebbling on \id{ptcPebDAG}, unconditional optimal $\Omega(N/\log N)$ clause-space separation contrasted against $O(1)$ authoritarian collapse, and lifted non-authoritarian time--space trade-offs (\Cref{thm:bsn-proj,thm:bsn-opt,thm:bsn-trade,lst:bsn08});
+  \item Ben-Sasson--Galesi matching games, rational expander and boundary-expander clause space, Atserias--Dalmau wide-clause contrasts on \id{ctCNF}, w.h.p.\ linear $\Omega(n)$ clause space for random $k$-CNFs ($k \ge 4$) and random $3$-CNFs ($\Delta \ge 6$), superlinear-density scaling, and the $m$-invariant $n+1 \le \id{clauseSpace}(\mathrm{WPHP}^m_n) \le n+2$ sandwich against Buss--Pitassi size (\Cref{thm:bsg-exp,thm:bsg-rand,thm:bsg-wphp}); and
+  \item Beame--Beck--Impagliazzo $T$-slice decompositions, $q$-way random-restriction wide-clause killing, narrow slice chains, unconditional sublinear-space ($s \le n/4$) super-linear length trade-offs on \id{bbiFormula}, and conditional superlinear total-space bounds under \id{no_narrow_chain} (\Cref{thm:bbi-core,thm:bbi-sub,thm:bbi-reg}).
 \end{enumerate}
 
 \section{Conclusion}\label{sec:conclusion}
 
-We have formalized propositional proof-space complexity across Resolution ($\TreeRes$, $\DAGRes$, $\mathrm{ABSRWRes}$, and weakening-free \id{ResConfigProof}), $\TreeResK{k}$/$\ResK{k}$, Cutting Planes, Nullstellensatz, Polynomial Calculus ($\mathrm{PC}$ and $\PCR$), Frege, Extended Frege, and $\ACzero$-Frege in Lean~4 across $45$ kernel-checked modules ($65{,}226$ LoC, $15{,}016$ prebuilt constants, $7{,}265$ exported, $99.44\%$ computable, $59.9\%$ choice-free, $194.61\,\mathrm{MiB}$ compiled \texttt{.olean} footprint, zero \id{sorryAx}, zero custom axioms). By placing these proof calculi inside a unified operational blackboard, pebbling, and communication architecture, the development connects black--white pebbling, Klawe's pyramid bound, $\Omega(\sqrt{N})$ narrow-vs.-spacious separations, multiplicative and exponential $2^{\Omega(N^{1/3})}$ time--space trade-offs, exact $n+1$ simultaneous-erasure $\mathrm{CT}_n$ space, sharp $\lfloor n^2/4\rfloor$ quadratic $\PHP_n$ total space, Galesi--Thapen $k$-pebble game equivalence and $n^{O(k)}$ search, and BSIW Valiant-cut DAG-to-Tree simulation in Resolution; exact Horton--Strahler tree space, $\le 5$-slot DAG formula-space collapse, and total symbol-space barriers in Frege systems; twin-free $\mathrm{PC}_{\mathbb{F}}$ vs.\ $\PCR_{\mathbb{F}}$ exponential separations, all-field pebbling and Bonacina--Galesi matching-family monomial-space lower bounds, random $k$-CNF linear space, and $\PCR$ line-space separations in algebraic systems; real-communication query lifting, monotone real-circuit depth, and super-polynomial small-space trade-offs in Cutting Planes; and dynamical satisfiability and exponential tree-size lower bounds in $\TreeResK{k}$ and $\ResK{k}$.
+We have formalized propositional proof-space complexity across Resolution ($\TreeRes$, $\DAGRes$, $\mathrm{ABSRWRes}$, and weakening-free \id{ResConfigProof}), $\TreeResK{k}$/$\ResK{k}$, Cutting Planes, Nullstellensatz, Polynomial Calculus ($\mathrm{PC}$ and $\PCR$), Frege, Extended Frege, and $\ACzero$-Frege in Lean~4 across $65$ kernel-checked modules ($86{,}692$ LoC, $19{,}279$ prebuilt constants, $10{,}267$ exported, $99.43\%$ computable, $56.1\%$ choice-free, $250.23\,\mathrm{MiB}$ compiled \texttt{.olean} footprint, zero \id{sorryAx}, zero custom axioms). By placing these proof calculi inside a unified operational blackboard, pebbling, matching-game, and communication architecture, the development connects Valiant--Pippenger linear-size superconcentrators, tight $\Theta(m/\log m)$ black and black--white pebbling on Paul--Tarjan--Celoni stacks, unconditional $2^{\Omega(m/\log m)}$ BSIW $\TreeRes$-vs.-$\DAGRes$ separations, labeled $L$-configuration and blob pebbling, general non-authoritarian optimal $\Omega(N/\log N)$ clause-space separations contrasted with $O(1)$ authoritarian collapse, random $k$-CNF ($k \ge 3$) linear clause space and $m$-invariant $\mathrm{WPHP}^m_n$ space sandwiches, BBI slice decompositions and sublinear-space trade-offs, multiplicative and exponential $2^{\Omega(N^{1/3})}$ time--space trade-offs, exact $n+1$ simultaneous-erasure $\mathrm{CT}_n$ space, sharp $\lfloor n^2/4\rfloor$ quadratic $\PHP_n$ total space, and Galesi--Thapen $k$-pebble game equivalence and $n^{O(k)}$ search in Resolution; exact Horton--Strahler tree space, $\le 5$-slot DAG formula-space collapse, and total symbol-space barriers in Frege systems; twin-free $\mathrm{PC}_{\mathbb{F}}$ vs.\ $\PCR_{\mathbb{F}}$ exponential separations, all-field pebbling and Bonacina--Galesi matching-family monomial-space lower bounds, random $k$-CNF linear space, and $\PCR$ line-space separations in algebraic systems; real-communication query lifting, monotone real-circuit depth, and super-polynomial small-space trade-offs in Cutting Planes; and dynamical satisfiability and exponential tree-size lower bounds in $\TreeResK{k}$ and $\ResK{k}$.
 
-Six natural extensions remain open for future mechanization: (i)~constructing explicit Paul--Tarjan--Celoni superconcentrators~\cite{paul1977space} to instantiate \id{HardBlackPebblingFamily} and \id{HardVertexGameFamily} unconditionally and upgrade Ben-Sasson's tree-vs.-DAG separation to $\Omega(n / \log n)$; (ii)~formalizing the Hopcroft--Paul--Valiant~\cite{hopcroft1977time} pebbling simulation to remove the extra $\log\log S$ factor in our BSIW upper bound; (iii)~formalizing Nordstr\"om's tree-specific $L$-configuration potential on authoritarian \id{pebOR2CNF}~\cite{nordstrom2009narrow} and explicit bounded-degree pebbling expanders for the optimal $\Omega(N / \log N)$ space--width separation~\cite{bensasson2008short}; (iv)~formalizing super-polynomial small-space trade-offs for algebraic $\PCR_{\mathbb{F}}$/$\NS_{\mathbb{F}}$ systems~\cite{derezende2021nullstellensatz}; (v)~proving strictness of the internal $\TreeResK{k} \subsetneq_p \TreeResK{k+1}$ hierarchy; and (vi)~investigating bounded-width total symbol-space lower bounds for constant-depth $\ACzero$-Frege systems.
+Six natural extensions remain open for future mechanization: (i)~formalizing the Hopcroft--Paul--Valiant~\cite{hopcroft1977time} general-DAG $O(N/\log N)$ pebbling simulation (and Esteban--Tor\'an's $O(N/\log N)$ clause-space ceiling over arbitrary linear-length proofs) to remove the extra $\log\log S$ factor in our BSIW simulation; (ii)~formalizing the submodular potential of Nordstr\"om and H\aa stad~\cite{nordstrom2013towards} (Sections~5--7) to eliminate the \id{OR2SupportWitness} hypothesis on authoritarian \id{pebOR2CNF}; (iii)~formalizing the formula-specific narrow-progress analysis of Beame, Beck, and Impagliazzo~\cite{beame2016timespace} on grid-like Tseitin formulas to discharge \id{no_narrow_chain} unconditionally in the superlinear-space regime; (iv)~formalizing super-polynomial small-space trade-offs for algebraic $\PCR_{\mathbb{F}}$/$\NS_{\mathbb{F}}$ systems~\cite{derezende2021nullstellensatz}; (v)~proving strictness of the internal $\TreeResK{k} \subsetneq_p \TreeResK{k+1}$ hierarchy; and (vi)~investigating bounded-width total symbol-space lower bounds for constant-depth $\ACzero$-Frege systems.
 
 \bibliographystyle{plainnat}
 \bibliography{references}
