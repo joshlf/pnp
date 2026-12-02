@@ -381,6 +381,8 @@ import PNP.BussLineCountAndSpeedupTheorem
 import PNP.BussLogicalFlowGraphsAndPKStructure
 import PNP.BussMintsExistentialPropertyAndPLS
 import PNP.BussMintsLocalSearchDPAlgorithm
+import PNP.BussPitassiSubexpResolutionUB
+import PNP.BussPitassiWPHPBinaryTreeCore
 import PNP.BussPudlakFregeGameEquiv
 import PNP.BussPudlakGameToFrege
 import PNP.BussPudlakLiarGameCore
@@ -943,6 +945,9 @@ import PNP.NonCommDivisionCircuitsCore
 import PNP.NonCommutativeFormulaAndABPCore
 import PNP.NonCommutativeFormulaIPSAndEFSim
 import PNP.NordstromClauseSpaceProjectionEngine
+import PNP.NordstromHastadLConfigPebblingCore
+import PNP.NordstromHastadNearOptimalSpaceSeparation
+import PNP.NordstromHastadOR2SpaceProjection
 import PNP.NordstromSpaceVsWidthSeparation
 import PNP.NullstellensatzInductionBoundsCore
 import PNP.NullstellensatzInductionDegreeLB
@@ -975,6 +980,7 @@ import PNP.OneQueryTableFacts
 import PNP.OntoAndBijectivePHPCore
 import PNP.OpenInduction
 import PNP.OptimalProofSystems
+import PNP.OptimalResolutionSpaceSeparationAtlas
 import PNP.OracleCircuit
 import PNP.OracleCircuitBounds
 import PNP.OracleCircuitFresh
@@ -1061,6 +1067,7 @@ import PNP.PigeonDanceReduction
 import PNP.PigeonholeSurplusPhaseTransitionAtlas
 import PNP.PigeonholeTreeResolution
 import PNP.PigeonholeVariantsAndTFNPAtlas
+import PNP.PitassiRazRegularResWPHPLB
 import PNP.PitassiRobereNSLiftingCore
 import PNP.PitassiRobereStronglyExpMonoLB
 import PNP.PitassiSanthanamAutomAndQBFBridge
@@ -1558,6 +1565,7 @@ import PNP.WeakPigeonholeCompositionCore
 import PNP.WeakPigeonholeRLogAtlas
 import PNP.WeakPigeonholeResArbitraryMCore
 import PNP.WeakPigeonholeResolutionAtlas
+import PNP.WeakPigeonholeSubexpResAtlas
 import PNP.WeakPigeonholeTFNPSubclasses
 import PNP.WeakVsStrongAutomatabilityAtlas
 import PNP.WhiteBoxTableauDiagonal

@@ -1,7 +1,7 @@
-ℹ [4702/4851] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4705/5089] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4841/5085] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4842/5089] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,14 +1838,18 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [5053/5085] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [5056/5089] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [5079/5085] Built PNP.ShpilkaWigdersonDepth3CircuitCore (7.4s)
-✔ [5080/5085] Built PNP.SWPartialDerivativeLinearRankCore (13s)
-✔ [5081/5085] Built PNP.ShpilkaWigdersonQuadraticDepth3LB (14s)
-✔ [5082/5085] Built PNP.Depth3CharZeroArithmeticAtlas (4.7s)
-✔ [5083/5085] Built PNP (4.0s)
-ℹ [5084/5085] Built PNP.AxiomAudit (313s)
-info: PNP/AxiomAudit.lean:1584:0: AXIOM_AUDIT_OK declarations=610714 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (5085 jobs).
+✔ [5083/5093] Built PNP.BussPitassiWPHPBinaryTreeCore (10s)
+✔ [5084/5093] Built PNP.BussPitassiSubexpResolutionUB (6.2s)
+✔ [5085/5093] Built PNP.PitassiRazRegularResWPHPLB (12s)
+✔ [5086/5093] Built PNP.WeakPigeonholeSubexpResAtlas (5.0s)
+✔ [5087/5093] Built PNP.NordstromHastadLConfigPebblingCore (48s)
+✔ [5088/5093] Built PNP.NordstromHastadOR2SpaceProjection (8.2s)
+✔ [5089/5093] Built PNP.NordstromHastadNearOptimalSpaceSeparation (6.3s)
+✔ [5090/5093] Built PNP.OptimalResolutionSpaceSeparationAtlas (4.1s)
+✔ [5091/5093] Built PNP (5.5s)
+ℹ [5092/5093] Built PNP.AxiomAudit (325s)
+info: PNP/AxiomAudit.lean:1592:0: AXIOM_AUDIT_OK declarations=612848 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (5093 jobs).

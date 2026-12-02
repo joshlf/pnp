@@ -380,6 +380,8 @@ PNP.BussLineCountAndSpeedupTheorem
 PNP.BussLogicalFlowGraphsAndPKStructure
 PNP.BussMintsExistentialPropertyAndPLS
 PNP.BussMintsLocalSearchDPAlgorithm
+PNP.BussPitassiSubexpResolutionUB
+PNP.BussPitassiWPHPBinaryTreeCore
 PNP.BussPudlakFregeGameEquiv
 PNP.BussPudlakGameToFrege
 PNP.BussPudlakLiarGameCore
@@ -942,6 +944,9 @@ PNP.NonCommDivisionCircuitsCore
 PNP.NonCommutativeFormulaAndABPCore
 PNP.NonCommutativeFormulaIPSAndEFSim
 PNP.NordstromClauseSpaceProjectionEngine
+PNP.NordstromHastadLConfigPebblingCore
+PNP.NordstromHastadNearOptimalSpaceSeparation
+PNP.NordstromHastadOR2SpaceProjection
 PNP.NordstromSpaceVsWidthSeparation
 PNP.NullstellensatzInductionBoundsCore
 PNP.NullstellensatzInductionDegreeLB
@@ -974,6 +979,7 @@ PNP.OneQueryTableFacts
 PNP.OntoAndBijectivePHPCore
 PNP.OpenInduction
 PNP.OptimalProofSystems
+PNP.OptimalResolutionSpaceSeparationAtlas
 PNP.OracleCircuit
 PNP.OracleCircuitBounds
 PNP.OracleCircuitFresh
@@ -1060,6 +1066,7 @@ PNP.PigeonDanceReduction
 PNP.PigeonholeSurplusPhaseTransitionAtlas
 PNP.PigeonholeTreeResolution
 PNP.PigeonholeVariantsAndTFNPAtlas
+PNP.PitassiRazRegularResWPHPLB
 PNP.PitassiRobereNSLiftingCore
 PNP.PitassiRobereStronglyExpMonoLB
 PNP.PitassiSanthanamAutomAndQBFBridge
@@ -1557,6 +1564,7 @@ PNP.WeakPigeonholeCompositionCore
 PNP.WeakPigeonholeRLogAtlas
 PNP.WeakPigeonholeResArbitraryMCore
 PNP.WeakPigeonholeResolutionAtlas
+PNP.WeakPigeonholeSubexpResAtlas
 PNP.WeakPigeonholeTFNPSubclasses
 PNP.WeakVsStrongAutomatabilityAtlas
 PNP.WhiteBoxTableauDiagonal
