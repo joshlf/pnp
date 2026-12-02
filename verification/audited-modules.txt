@@ -1004,6 +1004,9 @@ PNP.NewmanWigdersonFormulaCoverCore
 PNP.NewmanWigdersonFormulaSizeLB
 PNP.NisanWigdersonDetPermDepth3LB
 PNP.NisanWigdersonESymDepth3LB
+PNP.NisanZuckermanBlockSourcePRG
+PNP.NisanZuckermanExtractorCore
+PNP.NisanZuckermanRLVsSpacePRG
 PNP.NonClassicalFregeFrontierAtlas
 PNP.NonCommDivisionAndCircuitAtlas
 PNP.NonCommDivisionCircuitsCore
@@ -1449,6 +1452,7 @@ PNP.SoftLinearLogicFPEquiv
 PNP.SoftLinearLogicNorm
 PNP.SoftLinearLogicSound
 PNP.SoftLinearLogicTokens
+PNP.SpaceBoundedPRGNisanZuckermanAtlas
 PNP.SparsificationAndFineGrainedETHAtlas
 PNP.SpiraFormulaBalancing
 PNP.SquareClockedFamily

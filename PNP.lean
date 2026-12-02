@@ -1003,6 +1003,9 @@ import PNP.NewmanWigdersonFormulaCoverCore
 import PNP.NewmanWigdersonFormulaSizeLB
 import PNP.NisanWigdersonDetPermDepth3LB
 import PNP.NisanWigdersonESymDepth3LB
+import PNP.NisanZuckermanBlockSourcePRG
+import PNP.NisanZuckermanExtractorCore
+import PNP.NisanZuckermanRLVsSpacePRG
 import PNP.NonClassicalFregeFrontierAtlas
 import PNP.NonCommDivisionAndCircuitAtlas
 import PNP.NonCommDivisionCircuitsCore
@@ -1448,6 +1451,7 @@ import PNP.SoftLinearLogicFPEquiv
 import PNP.SoftLinearLogicNorm
 import PNP.SoftLinearLogicSound
 import PNP.SoftLinearLogicTokens
+import PNP.SpaceBoundedPRGNisanZuckermanAtlas
 import PNP.SparsificationAndFineGrainedETHAtlas
 import PNP.SpiraFormulaBalancing
 import PNP.SquareClockedFamily
