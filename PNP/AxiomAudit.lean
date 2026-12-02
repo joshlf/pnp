@@ -1054,6 +1054,7 @@ import PNP.OBDDUnaryCCRefutation
 import PNP.ODonnellSoSBitComplexity
 import PNP.ObjectLogic
 import PNP.ObliviousSymmetricKannan
+import PNP.ObliviousTMCircuitPF79Atlas
 import PNP.OneInThreeSATAllFieldLowerBounds
 import PNP.OneQueryCandidate
 import PNP.OneQueryNames
@@ -1153,6 +1154,9 @@ import PNP.PigeonDanceReduction
 import PNP.PigeonholeSurplusPhaseTransitionAtlas
 import PNP.PigeonholeTreeResolution
 import PNP.PigeonholeVariantsAndTFNPAtlas
+import PNP.PippengerFischerBlockShiftSimulation
+import PNP.PippengerFischerObliviousTMCore
+import PNP.PippengerFischerTLogTCircuitTheorem
 import PNP.PitassiRazRegularResWPHPLB
 import PNP.PitassiRobereNSLiftingCore
 import PNP.PitassiRobereStronglyExpMonoLB

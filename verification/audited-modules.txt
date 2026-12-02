@@ -1053,6 +1053,7 @@ PNP.OBDDUnaryCCRefutation
 PNP.ODonnellSoSBitComplexity
 PNP.ObjectLogic
 PNP.ObliviousSymmetricKannan
+PNP.ObliviousTMCircuitPF79Atlas
 PNP.OneInThreeSATAllFieldLowerBounds
 PNP.OneQueryCandidate
 PNP.OneQueryNames
@@ -1152,6 +1153,9 @@ PNP.PigeonDanceReduction
 PNP.PigeonholeSurplusPhaseTransitionAtlas
 PNP.PigeonholeTreeResolution
 PNP.PigeonholeVariantsAndTFNPAtlas
+PNP.PippengerFischerBlockShiftSimulation
+PNP.PippengerFischerObliviousTMCore
+PNP.PippengerFischerTLogTCircuitTheorem
 PNP.PitassiRazRegularResWPHPLB
 PNP.PitassiRobereNSLiftingCore
 PNP.PitassiRobereStronglyExpMonoLB

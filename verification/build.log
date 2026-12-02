@@ -1,9 +1,9 @@
-ℹ [4347/4514] Replayed PNP.BISRandomGraphExtensionCore
+ℹ [4347/4742] Replayed PNP.BISRandomGraphExtensionCore
 info: PNP/BISRandomGraphExtensionCore.lean:1348:0: Error in Linarith.normalizeDenominatorsLHS: Expr.rewrite may not produce subgoals.
-ℹ [4689/4817] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4692/4742] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4933/5047] Replayed PNP.HHLAffineSubspaceFourierCore
+ℹ [4937/5145] Replayed PNP.HHLAffineSubspaceFourierCore
 info: PNP/HHLAffineSubspaceFourierCore.lean:2022:38: Try this:
   [apply] ring_nf
   
@@ -16,7 +16,7 @@ info: PNP/HHLAffineSubspaceFourierCore.lean:2023:39: Try this:
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [4954/5047] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4958/5145] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1853,14 +1853,14 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [5720/5752] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [5723/5752] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [5746/5752] Built PNP.BenOrCleveThreeRegisterCore (4.8s)
-✔ [5747/5752] Built PNP.BenOrCleveFormulaToSL3Compiler (4.3s)
-✔ [5748/5752] Built PNP.BenOrCleveWidth3ABPEquivalence (4.8s)
-✔ [5749/5752] Built PNP.ConstantRegisterAlgebraicBC92Atlas (3.6s)
-✔ [5750/5752] Built PNP (6.9s)
-ℹ [5751/5752] Built PNP.AxiomAudit (399s)
-info: PNP/AxiomAudit.lean:1712:0: AXIOM_AUDIT_OK declarations=634876 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (5752 jobs).
+✔ [5750/5756] Built PNP.PippengerFischerObliviousTMCore (5.8s)
+✔ [5751/5756] Built PNP.PippengerFischerBlockShiftSimulation (17s)
+✔ [5752/5756] Built PNP.PippengerFischerTLogTCircuitTheorem (3.7s)
+✔ [5753/5756] Built PNP.ObliviousTMCircuitPF79Atlas (5.4s)
+✔ [5754/5756] Built PNP (6.9s)
+ℹ [5755/5756] Built PNP.AxiomAudit (365s)
+info: PNP/AxiomAudit.lean:1716:0: AXIOM_AUDIT_OK declarations=636149 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (5756 jobs).
