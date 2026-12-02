@@ -40,6 +40,7 @@ import PNP.AGPMonotoneSimulationOfLK
 import PNP.ALNRandomRestrictionCliqueLB
 import PNP.ALNRelativizedCliqueCNFCore
 import PNP.ALNWidthSizeTightnessAndHierarchy
+import PNP.ALWZSpreadDistributionCore
 import PNP.AMDerandomizationKvM02Atlas
 import PNP.AMORelWPHPDNFRefutationLB
 import PNP.AMORelWPHPSwitchingLemma
@@ -889,6 +890,7 @@ import PNP.KvMAMDerandomizationAndGNICollapse
 import PNP.KvMNWGeneratorForAMCore
 import PNP.KvMOracleCircuitHardnessCore
 import PNP.LJPropositional
+import PNP.LMMPZSunflowerLiftingTheorem
 import PNP.LN17KColoringReductionFromXORCSP
 import PNP.LSAndLSPlusDAGProofCore
 import PNP.LSPlusExponentialSizeLowerBounds
@@ -1396,6 +1398,7 @@ import PNP.ResolutionTimeSpaceTradeoffAtlas
 import PNP.ResolutionWidthGameAndSAAtlas
 import PNP.RestrictedVsGeneralIPSSeparations
 import PNP.RiisCombinatorialGapTheorem
+import PNP.RobustSunflowerEncodingLemma
 import PNP.RootOfRankCommunicationAtlas
 import PNP.RossmanAC0GraphPatternCore
 import PNP.RossmanAC0KCliqueLowerBound
@@ -1523,6 +1526,7 @@ import PNP.SubResolutionHierarchyCore
 import PNP.SubsetSumROABPIPSLowerBound
 import PNP.SubstructuralICCGrandAtlas
 import PNP.SumOfSquaresCoreAndDuality
+import PNP.SunflowerLiftingLMMPZ22Atlas
 import PNP.SuperconcentratorGraphCore
 import PNP.SuperconcentratorPebblingAtlas
 import PNP.SupercriticalResolutionCore

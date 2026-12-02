@@ -40,6 +40,7 @@ PNP.AGPMonotoneSimulationOfLK
 PNP.ALNRandomRestrictionCliqueLB
 PNP.ALNRelativizedCliqueCNFCore
 PNP.ALNWidthSizeTightnessAndHierarchy
+PNP.ALWZSpreadDistributionCore
 PNP.AMDerandomizationKvM02Atlas
 PNP.AMORelWPHPDNFRefutationLB
 PNP.AMORelWPHPSwitchingLemma
@@ -890,6 +891,7 @@ PNP.KvMAMDerandomizationAndGNICollapse
 PNP.KvMNWGeneratorForAMCore
 PNP.KvMOracleCircuitHardnessCore
 PNP.LJPropositional
+PNP.LMMPZSunflowerLiftingTheorem
 PNP.LN17KColoringReductionFromXORCSP
 PNP.LSAndLSPlusDAGProofCore
 PNP.LSPlusExponentialSizeLowerBounds
@@ -1397,6 +1399,7 @@ PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
 PNP.RiisCombinatorialGapTheorem
+PNP.RobustSunflowerEncodingLemma
 PNP.RootOfRankCommunicationAtlas
 PNP.RossmanAC0GraphPatternCore
 PNP.RossmanAC0KCliqueLowerBound
@@ -1524,6 +1527,7 @@ PNP.SubResolutionHierarchyCore
 PNP.SubsetSumROABPIPSLowerBound
 PNP.SubstructuralICCGrandAtlas
 PNP.SumOfSquaresCoreAndDuality
+PNP.SunflowerLiftingLMMPZ22Atlas
 PNP.SuperconcentratorGraphCore
 PNP.SuperconcentratorPebblingAtlas
 PNP.SupercriticalResolutionCore
