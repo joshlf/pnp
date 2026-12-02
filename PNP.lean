@@ -383,6 +383,7 @@ import PNP.ChvatalGomoryRankCore
 import PNP.ChvatalSzemerediRandomResLB
 import PNP.CircuitClosureCollapse
 import PNP.CircuitClosureOracle
+import PNP.CircuitLowerBoundUnprovabilityAtlas
 import PNP.ClassicalEmbedding
 import PNP.ClassicalFregeAndBussTranslation
 import PNP.ClassicalFregeCore
@@ -738,6 +739,8 @@ import PNP.KrajicekDOMToCPTranslation
 import PNP.KrajicekDiagonalizationHierarchy
 import PNP.KrajicekImplicitRamseyHardness
 import PNP.KrajicekPullbackAndIterability
+import PNP.KrajicekRLogAndWPHPCore
+import PNP.KrajicekRLogWPHPUpperBounds
 import PNP.KrajicekRandomForcingCore
 import PNP.KrajicekRandomForcingModels
 import PNP.KrajicekResAndCPCommInterp
@@ -745,6 +748,7 @@ import PNP.KrajicekResKWPHPExpanderCore
 import PNP.KrajicekResKWPHPLowerBoundCore
 import PNP.KrajicekResKWPHPSwitchCore
 import PNP.KrajicekS22IndependenceBridge
+import PNP.KrajicekWPHPBoundedArithAndSeparations
 import PNP.KreiselNCI
 import PNP.KrishnamurthySymResUpperBounds
 import PNP.LJPropositional
@@ -1106,11 +1110,14 @@ import PNP.RazRazborovWPHPDAGResLB
 import PNP.RazShpilkaDeterministicNCPIT
 import PNP.RazTzameretMultilinearPHPCore
 import PNP.RazTzameretMultilinearPHPProof
+import PNP.RazborovCircuitLowerBoundFormulaCore
 import PNP.RazborovCompletePMResLB
 import PNP.RazborovHardnessCompressionCore
 import PNP.RazborovKernelGeneratorAtlas
 import PNP.RazborovPCPHPLowerBound
+import PNP.RazborovPRGToUnprovabilityEngine
 import PNP.RazborovPseudoWidthWPHPCore
+import PNP.RazborovSplitBAAndNaturalProofsBridge
 import PNP.RazborovSupercriticalSeparations
 import PNP.RazborovUnprovabilityBarrier
 import PNP.RazborovUnprovabilityCore
@@ -1446,6 +1453,7 @@ import PNP.ViToQuantifiedFregeGi
 import PNP.ViWitnessingCore
 import PNP.WeakAutomatabilityAndReflectionCore
 import PNP.WeakPigeonholeCompositionCore
+import PNP.WeakPigeonholeRLogAtlas
 import PNP.WeakPigeonholeResArbitraryMCore
 import PNP.WeakPigeonholeResolutionAtlas
 import PNP.WeakPigeonholeTFNPSubclasses

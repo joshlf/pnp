@@ -384,6 +384,7 @@ PNP.ChvatalGomoryRankCore
 PNP.ChvatalSzemerediRandomResLB
 PNP.CircuitClosureCollapse
 PNP.CircuitClosureOracle
+PNP.CircuitLowerBoundUnprovabilityAtlas
 PNP.ClassicalEmbedding
 PNP.ClassicalFregeAndBussTranslation
 PNP.ClassicalFregeCore
@@ -739,6 +740,8 @@ PNP.KrajicekDOMToCPTranslation
 PNP.KrajicekDiagonalizationHierarchy
 PNP.KrajicekImplicitRamseyHardness
 PNP.KrajicekPullbackAndIterability
+PNP.KrajicekRLogAndWPHPCore
+PNP.KrajicekRLogWPHPUpperBounds
 PNP.KrajicekRandomForcingCore
 PNP.KrajicekRandomForcingModels
 PNP.KrajicekResAndCPCommInterp
@@ -746,6 +749,7 @@ PNP.KrajicekResKWPHPExpanderCore
 PNP.KrajicekResKWPHPLowerBoundCore
 PNP.KrajicekResKWPHPSwitchCore
 PNP.KrajicekS22IndependenceBridge
+PNP.KrajicekWPHPBoundedArithAndSeparations
 PNP.KreiselNCI
 PNP.KrishnamurthySymResUpperBounds
 PNP.LJPropositional
@@ -1107,11 +1111,14 @@ PNP.RazRazborovWPHPDAGResLB
 PNP.RazShpilkaDeterministicNCPIT
 PNP.RazTzameretMultilinearPHPCore
 PNP.RazTzameretMultilinearPHPProof
+PNP.RazborovCircuitLowerBoundFormulaCore
 PNP.RazborovCompletePMResLB
 PNP.RazborovHardnessCompressionCore
 PNP.RazborovKernelGeneratorAtlas
 PNP.RazborovPCPHPLowerBound
+PNP.RazborovPRGToUnprovabilityEngine
 PNP.RazborovPseudoWidthWPHPCore
+PNP.RazborovSplitBAAndNaturalProofsBridge
 PNP.RazborovSupercriticalSeparations
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
@@ -1447,6 +1454,7 @@ PNP.ViToQuantifiedFregeGi
 PNP.ViWitnessingCore
 PNP.WeakAutomatabilityAndReflectionCore
 PNP.WeakPigeonholeCompositionCore
+PNP.WeakPigeonholeRLogAtlas
 PNP.WeakPigeonholeResArbitraryMCore
 PNP.WeakPigeonholeResolutionAtlas
 PNP.WeakPigeonholeTFNPSubclasses

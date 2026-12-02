@@ -296,6 +296,84 @@ theorem appendParallelSubcircuits_spec (totalVars base0 D_in D_layer W : Nat) :
               have hk_w := (hpairs (rest[k]) (List.mem_cons_of_mem _ (List.getElem_mem hk))).2.2.2
               rw [heval_base_eq _ _ fun j hj => (hk_w j hj).2]
 
+private theorem wt_le_one_of_eq0 {v : Nat} {g : List TC0GateOp} {o : List Nat}
+    (h : (TC0MultiCircuit.mk v g o).maxAbsWeight = 0) :
+    (TC0MultiCircuit.mk 0 g []).maxAbsWeight ≤ 1 := by
+  have h0 : (TC0MultiCircuit.mk 0 g []).maxAbsWeight = (TC0MultiCircuit.mk v g o).maxAbsWeight := rfl
+  rw [h0, h]; exact Nat.zero_le 1
+
+private theorem wt_mem_rep1 {k : Nat} {wt : Int} (h : wt ∈ List.replicate k 1) : wt.natAbs ≤ 1 := by
+  rw [(List.mem_replicate.mp h).2]; exact Nat.le_refl 1
+
+private theorem wt_mem_rep_m1 {k : Nat} {wt : Int} (h : wt ∈ List.replicate k (-1)) : wt.natAbs ≤ 1 := by
+  rw [(List.mem_replicate.mp h).2]; exact Nat.le_refl 1
+
+private theorem wt_mem_pair1 {wt : Int} (h : wt = 1 ∨ wt = 1) : wt.natAbs ≤ 1 := by
+  rcases h with rfl | rfl <;> exact Nat.le_refl 1
+
+private theorem wt_mem_pair1m1 {wt : Int} (h : wt = 1 ∨ wt = -1) : wt.natAbs ≤ 1 := by
+  rcases h with rfl | rfl <;> exact Nat.le_refl 1
+
+private theorem getD_testBit_of_map_eq {ws : List Nat} {vals : Word} {w v b : Nat}
+    (hlen : ws.length = w) (hb : b < w) (heq : ws.map (lookup vals) = natToBits w v) :
+    lookup vals (ws.getD b 0) = v.testBit b := by
+  have hb' : b < ws.length := hlen ▸ hb
+  have hg := congrArg (fun l : List Bool => l.getD b false) heq
+  rw [List.getD_eq_getElem _ false (by rw [List.length_map]; exact hb'), List.getElem_map,
+    List.getD_eq_getElem (natToBits w v) false (by rw [natToBits_length]; exact hb),
+    getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact hb)] at hg
+  rw [List.getD_eq_getElem ws 0 hb']; exact hg
+
+private theorem evalWireSrcWord_append_bits (x v : Word) {w w1 w2 a b : Nat} (inp : Nat → WireSrc)
+    (hw : w = w1 + w2) (h1 : ∀ j < w1, (inp j).eval x v = a.testBit j)
+    (h2 : ∀ j, w1 ≤ j → j < w → (inp j).eval x v = b.testBit (j - w1)) :
+    evalWireSrcWord x v w inp = natToBits w1 a ++ natToBits w2 b := by
+  apply List.ext_getElem
+  · dsimp only [evalWireSrcWord]
+    rw [List.length_map, List.length_range, List.length_append, natToBits_length, natToBits_length, hw]
+  · intro j hj1 _
+    dsimp only [evalWireSrcWord] at hj1 ⊢
+    rw [List.length_map, List.length_range] at hj1
+    rw [List.getElem_map, List.getElem_range]
+    by_cases hlt : j < w1
+    · rw [h1 j hlt, List.getElem_append_left (by rw [natToBits_length]; exact hlt),
+        getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact hlt)]
+    · have hle : w1 ≤ j := Nat.le_of_not_lt hlt
+      rw [h2 j hle hj1, List.getElem_append_right (by rw [natToBits_length]; exact hle)]
+      simp only [natToBits_length]
+      exact (getElem_natToBits_m2 w2 b (j - w1) (by rw [natToBits_length]; omega)).symm
+
+private theorem appendTC0Subcircuit_step_m2 (V V' D1 D2 : Nat)
+    (pre : List TC0GateOp) (sub : TC0MultiCircuit) (inp : Nat → WireSrc)
+    (hpre_val : ∀ i : Fin pre.length, (pre[i.val]).valid V i.val = true)
+    (hpre_D : ∀ d ∈ tc0Depths pre, d ≤ D1)
+    (hpre_wt : (TC0MultiCircuit.mk V' pre []).maxAbsWeight ≤ 1)
+    (hsub_wf : sub.WellFormed) (hsub_dp : D1 + sub.depth ≤ D2) (hsub_wt : sub.maxAbsWeight ≤ 1)
+    (hok : ∀ k < sub.varCount, WireSrc.valid V pre.length (inp k) ∧
+      (match inp k with | .wire u => u < pre.length | _ => True)) :
+    let st := appendTC0Subcircuit pre sub inp
+    ((∀ o ∈ st.2, o < st.1.length) ∧
+     (∀ i : Fin st.1.length, (st.1[i.val]).valid V i.val = true) ∧
+     st.1.length = pre.length + sub.varCount + sub.gates.length ∧ st.2.length = sub.outputs.length) ∧
+    (∀ d ∈ tc0Depths st.1, d ≤ D2) ∧
+    (TC0MultiCircuit.mk 0 st.1 []).maxAbsWeight ≤ 1 ∧
+    ∀ x : Word,
+      (∀ u < pre.length, lookup (tc0EvalGates x st.1 []) u = lookup (tc0EvalGates x pre []) u) ∧
+      st.2.map (lookup (tc0EvalGates x st.1 [])) =
+        sub.eval (evalWireSrcWord x (tc0EvalGates x pre []) sub.varCount inp) := by
+  refine ⟨appendTC0Subcircuit_valid V pre sub inp hpre_val hsub_wf fun k hk => (hok k hk).1,
+    (appendTC0Subcircuit_depths pre.length D1 D2 pre sub inp le_rfl
+      (fun u _ => tc0Depths_getD_le_of_mem_le pre D1 hpre_D u)
+      (fun d hd => le_trans (hpre_D d hd) (Nat.le_trans (Nat.le_add_right D1 _) hsub_dp)) hsub_dp
+      fun k hk => (hok k hk).2).2, ?_,
+    appendTC0Subcircuit_eval pre sub inp hsub_wf fun k hk => (hok k hk).2⟩
+  have hpre0 : (TC0MultiCircuit.mk 0 pre []).maxAbsWeight ≤ 1 := hpre_wt
+  have hm : (TC0MultiCircuit.mk 0 (appendTC0Subcircuit pre sub inp).1 []).maxAbsWeight =
+      (TC0MultiCircuit.mk 0 (appendTC0Subcircuit pre sub inp).1
+        (appendTC0Subcircuit pre sub inp).2).maxAbsWeight := rfl
+  rw [hm, (appendTC0Subcircuit_bounds pre sub inp).1]
+  exact max_le hpre0 hsub_wt
+
 private def crtReconTC0Body (ps : List Nat) (inW outW : Nat) : TC0MultiCircuit :=
   let m := ps.length; let M := prodList ps; let rawW := max outW (bitWidth (m * M) + 1)
   let maxP := ps.foldl max 2; let st0 := inputTC0Layer (m * inW)
@@ -348,12 +426,17 @@ private theorem crtRecon_size_bound {m inW maxP outW bw rawW iaddG cmpG subG : N
     have hinp : inW * (maxP - 1) ≤ N ^ 2 := by
       rw [Nat.pow_two]; exact Nat.mul_le_mul hinN (le_trans (Nat.sub_le _ 1) hmaxPN)
     have hmr : m * rawW ≤ N ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hmN hrawN
-    have hfac : 2 * (inW * (maxP - 1) + 1) + m * rawW ≤ 4 * N ^ 2 := by nlinarith
+    have hfac : 2 * (inW * (maxP - 1) + 1) + m * rawW ≤ 4 * N ^ 2 := by
+      have h2_le : 2 ≤ N ^ 2 := le_trans (le_trans (by omega : 2 ≤ 32) hN32)
+        (by rw [Nat.pow_two]; exact Nat.le_mul_self N)
+      omega
     refine le_trans (Nat.mul_le_mul_left m hfac) ?_
     rw [show 4 * N ^ 3 = N * (4 * N ^ 2) from by ring]; exact Nat.mul_le_mul_right _ hmN
   have h3 : cmpG ≤ N ^ 3 := by
     have h1c : m + 1 ≤ N := by dsimp [N]; omega
-    have h2c : 2 * rawW + (5 * rawW + 2) ≤ N ^ 2 := by nlinarith
+    have h2c : 2 * rawW + (5 * rawW + 2) ≤ N ^ 2 := by
+      have h7 : 2 * rawW + (5 * rawW + 2) ≤ 32 * N := by omega
+      exact le_trans h7 (by rw [Nat.pow_two]; exact Nat.mul_le_mul_right N hN32)
     refine le_trans hcmp (le_trans (Nat.mul_le_mul h1c h2c) ?_)
     rw [show N ^ 3 = N * N ^ 2 from by ring]
   have h4 : subG ≤ N ^ 2 := by
@@ -428,7 +511,7 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
     let inpSub (j : Nat) : WireSrc := if j < rawW then .wire (stAdd.2.getD j 0) else .wire (stQM.2.getD (j - rawW) 0)
     let subC := subTC0 rawW; let stSub := appendTC0Subcircuit stQM.1 subC inpSub
     have h0 := inputTC0Layer_spec (m * inW)
-    have h0_wt : (TC0MultiCircuit.mk (m * inW) st0 []).maxAbsWeight ≤ 1 := by rw [h0.2.2.2.2.1]; decide
+    have h0_wt := wt_le_one_of_eq0 h0.2.2.2.2.1
     have htl_len : termLists.length = m := by simp [termLists]
     have hpreds_len : preds.length = m * rawW := by
       have hm_eq : ∀ i ∈ List.range m, ((List.range rawW).map fun b (s : Nat) =>
@@ -443,8 +526,7 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
         rw [htl_len] at hr; simp [termLists, hr] at hq; obtain ⟨j, hj, rfl⟩ := hq
         rw [h0.1]; exact Nat.lt_of_lt_of_le (Nat.add_lt_add_left hj _)
           (by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right inW hr)
-    have hu_wt' : (TC0MultiCircuit.mk (m * inW) stU.1 []).maxAbsWeight ≤ 1 :=
-      by simpa [TC0MultiCircuit.maxAbsWeight] using le_trans hu_wt (by decide)
+    have hu_wt' : (TC0MultiCircuit.mk (m * inW) stU.1 []).maxAbsWeight ≤ 1 := hu_wt
     obtain ⟨hadd_wf, hadd_vc, hadd_ol, hadd_dp, hadd_gl, hadd_wt, hadd_ev⟩ := iaddTC0_spec m rawW rawW
     have hstU_w_lt : ∀ i < m, ∀ b < rawW, stU.2.getD (i * (m * rawW) + (i * rawW + b)) 0 < stU.1.length :=
         fun i hi b hb => by
@@ -459,27 +541,16 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
       rw [hadd_vc] at hk
       have hlt := hstU_w_lt (k / rawW) ((Nat.div_lt_iff_lt_mul hraw_pos).mpr hk) (k % rawW) (Nat.mod_lt k hraw_pos)
       exact ⟨hlt, hlt⟩
-    have hadd_val :=
-      appendTC0Subcircuit_valid (m * inW) stU.1 addC inpAdd hu_val hadd_wf fun k hk => (hinpAdd_ok k hk).1
-    have hadd_ev_c := appendTC0Subcircuit_eval stU.1 addC inpAdd hadd_wf fun k hk => (hinpAdd_ok k hk).2
-    have hadd_dp_c := appendTC0Subcircuit_depths stU.1.length 3 11 stU.1 addC inpAdd le_rfl
-      (fun u _ => tc0Depths_getD_le_of_mem_le stU.1 3 hu_D u)
-      (fun d hd => le_trans (hu_D d hd) (by omega)) (by dsimp only [addC]; omega)
-      fun k hk => (hinpAdd_ok k hk).2
-    have hadd_bd := appendTC0Subcircuit_bounds stU.1 addC inpAdd
-    have hadd_wt' : (TC0MultiCircuit.mk 0 stAdd.1 []).maxAbsWeight ≤ 1 := by
-      have hm1 : (TC0MultiCircuit.mk 0 stAdd.1 []).maxAbsWeight =
-          (TC0MultiCircuit.mk 0 stAdd.1 stAdd.2).maxAbsWeight := by
-        simp [TC0MultiCircuit.maxAbsWeight]
-      rw [hm1, hadd_bd.1]; exact max_le (by simpa [TC0MultiCircuit.maxAbsWeight] using hu_wt') hadd_wt
+    obtain ⟨hadd_val, hadd_dp, hadd_wt', hadd_ev_c⟩ := appendTC0Subcircuit_step_m2 (m * inW) (m * inW) 3 11
+      stU.1 addC inpAdd hu_val hu_D hu_wt' hadd_wf (by dsimp only [addC]; omega) hadd_wt hinpAdd_ok
     have hadd_w_lt : ∀ b < rawW, stAdd.2.getD b 0 < stAdd.1.length := fun b hb => by
       have hb' : b < stAdd.2.length := by rw [hadd_val.2.2.2, hadd_ol]; exact hb
       rw [List.getD_eq_getElem _ _ hb']; exact hadd_val.1 _ (List.getElem_mem hb')
     obtain ⟨hge_wf, hge_vc, hge_ol, hge_dp, hge_gl, hge_wt, hge_ev⟩ := cmpGeTC0_spec rawW
     obtain ⟨hcmp_hb, hcmp_len, hcmp_olen, hcmp_outs, hcmp_val, hcmp_dp, hcmp_dl, hcmp_wt, hcmp_ev⟩ :=
       appendParallelSubcircuits_spec (m * inW) stAdd.1.length 11 14 1 cmpPairs stAdd.1 le_rfl hadd_val.2.1
-        (fun u _ => tc0Depths_getD_le_of_mem_le stAdd.1 11 hadd_dp_c.2 u)
-        (fun d hd => le_trans (hadd_dp_c.2 d hd) (by omega)) hadd_wt' fun p hp => by
+        (fun u _ => tc0Depths_getD_le_of_mem_le stAdd.1 11 hadd_dp u)
+        (fun d hd => le_trans (hadd_dp d hd) (by omega)) hadd_wt' fun p hp => by
           obtain ⟨q, _, rfl⟩ := List.mem_map.mp hp
           refine ⟨hge_wf, by dsimp only; omega, hge_wt, fun j hj => ?_⟩
           rw [hge_vc] at hj; dsimp only; by_cases hjr : j < rawW
@@ -502,16 +573,18 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
         refine ⟨_, _, _, rfl, rfl, fun s hs => ?_, fun wt hwt => ?_⟩ <;>
           simp only [List.mem_cons, List.not_mem_nil, or_false] at *
         · rcases hs with rfl | rfl <;> [exact hgeW_lt q (by omega); exact hgeW_lt (q + 1) (by omega)]
-        · rcases hwt with rfl | rfl <;> decide
+        · exact wt_mem_pair1m1 hwt
     have heq_w_lt : ∀ q < m, stEq.2.getD q 0 < stEq.1.length := fun q hq => by
       have hq' : q < stEq.2.length := by rw [heq_olen]; simp [eqGates, hq]
       rw [List.getD_eq_getElem _ _ hq']; exact heq_olt _ (List.getElem_mem hq')
     obtain ⟨hqm_len, hqm_olen, hqm_olt, hqm_val, hqm_D, hqm_wt, hqm_ev⟩ := appendLTFLayer_step_m2 (m * inW) 15 1 1
-      stEq.1 qmGates heq_val heq_D (le_trans heq_wt (by decide)) fun g hg => by
+      stEq.1 qmGates heq_val heq_D heq_wt fun g hg => by
         obtain ⟨b, _, rfl⟩ := List.mem_map.mp hg
-        refine ⟨_, _, _, rfl, by simp, fun s hs => ?_, fun wt hwt => ?_⟩
-        · obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hs; exact heq_w_lt q (List.mem_range.mp (List.mem_filter.mp hq).1)
-        · rw [(List.mem_replicate.mp hwt).2]; decide
+        exact ⟨_, _, _, rfl, by simp,
+          fun s hs => by
+            obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hs
+            exact heq_w_lt q (List.mem_range.mp (List.mem_filter.mp hq).1),
+          fun _ hwt => wt_mem_rep1 hwt⟩
     obtain ⟨hsub_wf, hsub_vc, hsub_ol, hsub_dp, hsub_gl, hsub_wt, hsub_ev⟩ := subTC0_spec rawW
     have hadd_lt_qm : ∀ j < rawW, stAdd.2.getD j 0 < stQM.1.length := fun j hj => by
       have h1 : stAdd.2.getD j 0 < stCmp.1.length := Nat.lt_of_lt_of_le (hadd_w_lt j hj) hcmp_hb
@@ -526,19 +599,9 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
       · simp only [hjr, ↓reduceIte, WireSrc.valid]; exact ⟨hadd_lt_qm j hjr, hadd_lt_qm j hjr⟩
       · simp only [hjr, ↓reduceIte, WireSrc.valid]
         exact ⟨hqm_w_lt (j - rawW) (by omega), hqm_w_lt (j - rawW) (by omega)⟩
-    have hsub_val :=
-      appendTC0Subcircuit_valid (m * inW) stQM.1 subC inpSub hqm_val hsub_wf fun j hj => (hinpSub_ok j hj).1
-    have hsub_ev_c := appendTC0Subcircuit_eval stQM.1 subC inpSub hsub_wf fun j hj => (hinpSub_ok j hj).2
-    have hsub_dp_c := appendTC0Subcircuit_depths stQM.1.length 16 22 stQM.1 subC inpSub le_rfl
-      (fun u _ => tc0Depths_getD_le_of_mem_le stQM.1 16 hqm_D u)
-      (fun d hd => le_trans (hqm_D d hd) (by omega)) (by dsimp only [subC]; omega)
-      fun j hj => (hinpSub_ok j hj).2
-    have hsub_bd := appendTC0Subcircuit_bounds stQM.1 subC inpSub
-    have hwt_out : (TC0MultiCircuit.mk (m * inW) stSub.1 (stSub.2.take outW)).maxAbsWeight ≤ 1 := by
-      have hm1 : (TC0MultiCircuit.mk (m * inW) stSub.1 (stSub.2.take outW)).maxAbsWeight =
-          (TC0MultiCircuit.mk 0 stSub.1 stSub.2).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-      rw [hm1, hsub_bd.1]
-      exact max_le (by simpa [TC0MultiCircuit.maxAbsWeight] using le_trans hqm_wt (by decide)) hsub_wt
+    obtain ⟨hsub_val, hsub_dp, hwt_out_raw, hsub_ev_c⟩ := appendTC0Subcircuit_step_m2 (m * inW) (m * inW) 16 22
+      stQM.1 subC inpSub hqm_val hqm_D hqm_wt hsub_wf (by dsimp only [subC]; omega) hsub_wt hinpSub_ok
+    have hwt_out : (TC0MultiCircuit.mk (m * inW) stSub.1 (stSub.2.take outW)).maxAbsWeight ≤ 1 := hwt_out_raw
     have hcmp_size : natSum cmpPairs (fun p => p.1.varCount + p.1.gates.length) ≤
         (m + 1) * (2 * rawW + (5 * rawW + 2)) := by
       dsimp only [cmpPairs]; rw [natSum_map_m2]
@@ -566,7 +629,7 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
         rfl haddG hcmps hsubG
     refine ⟨⟨fun o ho => hsub_val.1 o (List.mem_of_mem_take ho), hsub_val.2.1⟩, rfl,
       by rw [List.length_take, hsub_val.2.2.2, hsub_ol]; exact Nat.min_eq_left hout_le,
-      depth_le_of_mem_le _ 22 hsub_dp_c.2, hsize, hwt_out, fun x hx => ?_⟩
+      depth_le_of_mem_le _ 22 hsub_dp, hsize, hwt_out, fun x hx => ?_⟩
     let rs := (List.range m).map fun i => bitsToNat ((x.drop (i * inW)).take inW)
     set Z := crtRawSum ps rs
     have hZ_lt_mM : Z < m * M := crtRawSum_lt hne hpr rs
@@ -586,7 +649,7 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
       have hsub_len : ((x.drop (i * inW)).take inW).length = inW := by
         rw [List.length_take, List.length_drop, hx]
         have : (i + 1) * inW ≤ m * inW := Nat.mul_le_mul_right inW hi; rw [Nat.succ_mul] at this; omega
-      rw [hterm_i, natSum_map_m2, hrs_i, bitsToNat_mod_eq_natSum, hsub_len]; congr 1
+      rw [hterm_i, natSum_map_m2, hrs_i, bitsToNat_mod_eq_natSum, hsub_len]; apply congrArg (· % ps.getD i 1)
       refine natSum_range_congr_m2 fun j hj => ?_
       have hmul : (i + 1) * inW ≤ m * inW := Nat.mul_le_mul_right inW hi; rw [Nat.succ_mul] at hmul
       rw [hv0_at _ (by omega), lookup_eq_getElem_m2 (l := (x.drop (i * inW)).take inW) (by rw [hsub_len]; exact hj),
@@ -697,7 +760,7 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
         rw [List.length_flatMap]; induction m with | zero => simp | succ m ihm =>
           rw [List.range_succ, List.map_append, List.map_singleton, List.sum_append, ihm,
             List.sum_singleton, natToBits_length, Nat.succ_mul])]
-      congr 1; dsimp only [Z, crtRawSum]
+      apply congrArg (natToBits rawW); dsimp only [Z, crtRawSum]
       refine natSum_range_congr_m2 fun i hi => ?_
       have hdrop : ((List.range m).flatMap fun i =>
           natToBits rawW (crtAlpha ps rs i * (M / ps.getD i 1))).drop (i * rawW) =
@@ -739,15 +802,8 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
             _ = M := by rw [prodList_div_eq hi (by have := hpi.1; omega), prodList_eraseIdx_mul ps i hi]
         exact lt_trans (lt_of_lt_of_le hlt_M (Nat.le_mul_of_pos_left M hm_pos)) hmM_lt
       exact Nat.mod_eq_of_lt hterm_lt
-    have hvAdd_bit : ∀ b < rawW, lookup vAdd (stAdd.2.getD b 0) = Z.testBit b := fun b hb => by
-      have hg := congrArg (fun l : List Bool => l.getD b false) hadd_eval_eq
-      rw [List.getD_eq_getElem (stAdd.2.map (lookup vAdd)) false
-          (by rw [List.length_map, hadd_val.2.2.2, hadd_ol]; exact hb),
-        List.getElem_map,
-        List.getD_eq_getElem (natToBits rawW Z) false (by rw [natToBits_length]; exact hb),
-        getElem_natToBits_m2 rawW Z b (by rw [natToBits_length]; exact hb)] at hg
-      rw [List.getD_eq_getElem stAdd.2 0 (by rw [hadd_val.2.2.2, hadd_ol]; exact hb)]
-      exact hg
+    have hvAdd_bit : ∀ b < rawW, lookup vAdd (stAdd.2.getD b 0) = Z.testBit b := fun b hb =>
+      getD_testBit_of_map_eq (by rw [hadd_val.2.2.2, hadd_ol]) hb hadd_eval_eq
     have hvCmp_ge : ∀ q < m + 1, lookup vCmp (geWires.getD q 0) = decide (q * M ≤ Z) := fun q hq => by
       have hq' : q < cmpPairs.length := by simp [cmpPairs, hq]
       have hgw : geWires.getD q 0 = (stCmp.2.getD q []).getD 0 0 := by
@@ -771,20 +827,13 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
       rw [hpair_q]
       have hword_q : evalWireSrcWord x vAdd (cmpGeTC0 rawW).varCount (fun j =>
           if j < rawW then .wire (stAdd.2.getD j 0) else .const ((q * M).testBit (j - rawW))) =
-          natToBits rawW Z ++ natToBits rawW (q * M) := by
-        apply List.ext_getElem
-        · rw [evalWireSrcWord, List.length_map, List.length_range, hge_vc, List.length_append,
-            natToBits_length, natToBits_length, Nat.two_mul]
-        · intro j hj1 _; rw [evalWireSrcWord, List.length_map, List.length_range, hge_vc] at hj1
-          simp only [evalWireSrcWord, List.getElem_map, List.getElem_range]
-          by_cases hjr : j < rawW
-          · simp only [hjr, ↓reduceIte, WireSrc.eval, hvAdd_bit j hjr]
-            rw [List.getElem_append_left (by rw [natToBits_length]; exact hjr),
-              getElem_natToBits_m2 rawW Z j (by rw [natToBits_length]; exact hjr)]
-          · simp only [hjr, ↓reduceIte, WireSrc.eval]
-            rw [List.getElem_append_right (by rw [natToBits_length]; omega)]
-            simp only [natToBits_length]
-            exact (getElem_natToBits_m2 rawW (q * M) (j - rawW) (by rw [natToBits_length]; omega)).symm
+          natToBits rawW Z ++ natToBits rawW (q * M) :=
+        evalWireSrcWord_append_bits x vAdd _ (by rw [hge_vc, Nat.two_mul])
+          (fun j hjr => by simp only [hjr, ↓reduceIte, WireSrc.eval, hvAdd_bit j hjr])
+          (fun j hj _ => by
+            split_ifs with hlt
+            · exact absurd hlt (Nat.not_lt_of_ge hj)
+            · rfl)
       rw [hword_q, hge_ev _ (by rw [List.length_append, natToBits_length, natToBits_length, Nat.two_mul]),
         List.take_left' (natToBits_length _ _), List.drop_left' (natToBits_length _ _),
         bitsToNat_natToBits, bitsToNat_natToBits, Nat.mod_eq_of_lt hZ_lt,
@@ -838,31 +887,24 @@ theorem crtReconTC0_spec (ps : List Nat) (inW outW : Nat) (hne : ps ≠ [])
           ⟨Z / M, List.mem_filter.mpr ⟨List.mem_range.mpr hqm_lt, by simpa using hbit⟩, rfl⟩, ?_⟩
         rw [hvEq_q (Z / M) hqm_lt, decide_eq_true_eq]
     have hinpSub_word : evalWireSrcWord x vQM subC.varCount inpSub =
-        natToBits rawW Z ++ natToBits rawW ((Z / M) * M) := by
-      apply List.ext_getElem
-      · rw [evalWireSrcWord, List.length_map, List.length_range, hsub_vc, List.length_append,
-          natToBits_length, natToBits_length, Nat.two_mul]
-      · intro j hj1 _; rw [evalWireSrcWord, List.length_map, List.length_range, hsub_vc] at hj1
-        simp only [evalWireSrcWord, List.getElem_map, List.getElem_range]; dsimp only [inpSub, WireSrc.eval]
-        by_cases hjr : j < rawW
-        · simp only [hjr, ↓reduceIte]
-          have hpre_z : lookup vQM (stAdd.2.getD j 0) = lookup vAdd (stAdd.2.getD j 0) := by
-            have h1 : stAdd.2.getD j 0 < stCmp.1.length := Nat.lt_of_lt_of_le (hadd_w_lt j hjr) hcmp_hb
-            rw [hqm_pre _ (by rw [heq_len]; exact Nat.lt_of_lt_of_le h1 (Nat.le_add_right _ _)), heq_pre _ h1,
-              (hcmp_ev x).1 _ (hadd_w_lt j hjr)]
-          rw [hpre_z, hvAdd_bit j hjr, List.getElem_append_left (by rw [natToBits_length]; exact hjr),
-            getElem_natToBits_m2 rawW Z j (by rw [natToBits_length]; exact hjr)]
-        · simp only [hjr, ↓reduceIte]
-          rw [hvQM_b (j - rawW) (by omega), List.getElem_append_right (by rw [natToBits_length]; omega)]
-          simp only [natToBits_length]
-          exact (getElem_natToBits_m2 rawW ((Z / M) * M) (j - rawW) (by rw [natToBits_length]; omega)).symm
+        natToBits rawW Z ++ natToBits rawW ((Z / M) * M) :=
+      evalWireSrcWord_append_bits x vQM inpSub (by rw [hsub_vc, Nat.two_mul])
+        (fun j hjr => by
+          dsimp only [inpSub, WireSrc.eval]; simp only [hjr, ↓reduceIte]
+          have h1 : stAdd.2.getD j 0 < stCmp.1.length := Nat.lt_of_lt_of_le (hadd_w_lt j hjr) hcmp_hb
+          rw [hqm_pre _ (by rw [heq_len]; exact Nat.lt_of_lt_of_le h1 (Nat.le_add_right _ _)), heq_pre _ h1,
+            (hcmp_ev x).1 _ (hadd_w_lt j hjr), hvAdd_bit j hjr])
+        (fun j hj hj_lt => by
+          rw [hsub_vc] at hj_lt; dsimp only [inpSub]; split_ifs with hlt <;> simp only [WireSrc.eval]
+          · exact absurd hlt (Nat.not_lt_of_ge hj)
+          · exact hvQM_b (j - rawW) (by clear * - hj hj_lt; omega))
     have hsub_eval_eq : stSub.2.map (lookup (tc0EvalGates x stSub.1 [])) = natToBits rawW (crtReconNat ps rs) := by
       rw [(hsub_ev_c x).2, hinpSub_word, hsub_ev _ (by
         rw [List.length_append, natToBits_length, natToBits_length, Nat.two_mul]),
         List.take_left' (natToBits_length _ _), List.drop_left' (natToBits_length _ _),
         bitsToNat_natToBits, bitsToNat_natToBits, Nat.mod_eq_of_lt hZ_lt,
         Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.div_mul_le_self Z M) hZ_lt)]
-      congr 1; exact (crtReconNat_spec hpr hnd rs).2.1.symm
+      exact congrArg (natToBits rawW) (crtReconNat_spec hpr hnd rs).2.1.symm
     dsimp only [TC0MultiCircuit.eval]
     rw [List.map_take, hsub_eval_eq, natToBits_take_prefix_m2 outW rawW _ hout_le]
 
@@ -1102,8 +1144,8 @@ private theorem imul_size_bound {B plen rW maxP bw mulG crtG : Nat}
     (hcrt : crtG ≤ (4 * (plen + rW + maxP + B + bw) + 32) ^ 5) :
     B + mulG + plen * rW + crtG ≤ (1024 * (B + 16) ^ 2) ^ 5 := by
   let K := (B + 16) ^ 2
-  have hK : 289 ≤ K := by dsimp [K]; nlinarith
-  have hBK : B ≤ K := by dsimp [K]; nlinarith
+  have hK : 289 ≤ K := Nat.pow_le_pow_left (by omega : 17 ≤ B + 16) 2
+  have hBK : B ≤ K := le_trans (by omega : B ≤ B + 16) (Nat.le_self_pow (Nat.succ_ne_zero 1) _)
   have hrWK : rW ≤ 33 * K := by dsimp [K] at hK ⊢; omega
   have hmaxPK : maxP ≤ 16 * K := hmaxP
   have hbwK : bw ≤ 33 * K := by omega
@@ -1114,7 +1156,7 @@ private theorem imul_size_bound {B plen rW maxP bw mulG crtG : Nat}
   have hmul2 : mulG ≤ (64 * K) ^ 5 := by
     have hk1 : K ≤ (52 * K) ^ 4 := by
       have hk14 : K ≤ (52 * K) ^ 1 := by rw [Nat.pow_one]; omega
-      have hpow14 : (52 * K) ^ 1 ≤ (52 * K) ^ 4 := Nat.pow_le_pow_right (by omega) (by decide)
+      have hpow14 : (52 * K) ^ 1 ≤ (52 * K) ^ 4 := Nat.pow_le_pow_right (by omega) (by omega)
       exact le_trans hk14 hpow14
     have hsum4 : K + (52 * K) ^ 4 ≤ 2 * (52 * K) ^ 4 := by
       have : K + (52 * K) ^ 4 ≤ (52 * K) ^ 4 + (52 * K) ^ 4 := Nat.add_le_add_right hk1 _
@@ -1122,16 +1164,16 @@ private theorem imul_size_bound {B plen rW maxP bw mulG crtG : Nat}
     have hmul_k : K * (2 * (52 * K) ^ 4) ≤ (64 * K) ^ 5 := by
       have hc : 2 * 52 ^ 4 ≤ 64 ^ 5 := by
         have h64 : 64 ^ 5 = 64 * 64 ^ 4 := by rw [← Nat.pow_succ']
-        have h52 : 52 ^ 4 ≤ 64 ^ 4 := Nat.pow_le_pow_left (by decide) 4
-        exact h64 ▸ Nat.mul_le_mul (by decide : 2 ≤ 64) h52
+        have h52 : 52 ^ 4 ≤ 64 ^ 4 := Nat.pow_le_pow_left (by omega) 4
+        exact h64 ▸ Nat.mul_le_mul (by omega : 2 ≤ 64) h52
       calc K * (2 * (52 * K) ^ 4) = (2 * 52 ^ 4) * K ^ 5 := by ring
         _ ≤ 64 ^ 5 * K ^ 5 := Nat.mul_le_mul_right _ hc
         _ = (64 * K) ^ 5 := by ring
     exact le_trans hmul1 (le_trans (Nat.mul_le_mul_left K hsum4) hmul_k)
   have hcrv : plen * rW ≤ (64 * K) ^ 5 := by
     have h1 : plen * rW ≤ K * (33 * K) := Nat.mul_le_mul (le_trans hplen hBK) hrWK
-    have hk25 : K ^ 2 ≤ K ^ 5 := Nat.pow_le_pow_right (by omega) (by decide)
-    have h33 : 33 ≤ 64 ^ 5 := le_trans (by decide : 33 ≤ 64) (Nat.le_self_pow (by decide : 5 ≠ 0) 64)
+    have hk25 : K ^ 2 ≤ K ^ 5 := Nat.pow_le_pow_right (by omega) (by omega)
+    have h33 : 33 ≤ 64 ^ 5 := le_trans (by omega : 33 ≤ 64) (Nat.le_self_pow (Nat.succ_ne_zero 4) 64)
     have h2 : K * (33 * K) ≤ (64 * K) ^ 5 := by
       calc K * (33 * K) = 33 * K ^ 2 := by ring
         _ ≤ 64 ^ 5 * K ^ 5 := Nat.mul_le_mul h33 hk25
@@ -1142,7 +1184,7 @@ private theorem imul_size_bound {B plen rW maxP bw mulG crtG : Nat}
   have h512 : 4 * (512 * K) ^ 5 ≤ (1024 * K) ^ 5 := by
     have hc : 4 * 512 ^ 5 ≤ 1024 ^ 5 := by
       have h25 : 2 ^ 5 * 512 ^ 5 = 1024 ^ 5 := by ring
-      exact h25 ▸ Nat.mul_le_mul_right _ (by decide : 4 ≤ 2 ^ 5)
+      exact h25 ▸ Nat.mul_le_mul_right _ (by omega : 4 ≤ 2 ^ 5)
     calc 4 * (512 * K) ^ 5 = (4 * 512 ^ 5) * K ^ 5 := by ring
       _ ≤ 1024 ^ 5 * K ^ 5 := Nat.mul_le_mul_right _ hc
       _ = (1024 * K) ^ 5 := by ring
@@ -1150,7 +1192,7 @@ private theorem imul_size_bound {B plen rW maxP bw mulG crtG : Nat}
   have hB_512 : B ≤ (512 * K) ^ 5 := by
     calc B ≤ K := hBK
       _ ≤ 512 * K := by omega
-      _ ≤ (512 * K) ^ 5 := Nat.le_self_pow (by decide) _
+      _ ≤ (512 * K) ^ 5 := Nat.le_self_pow (Nat.succ_ne_zero 4) _
   have hsum4 : B + mulG + plen * rW + crtG ≤ 4 * (512 * K) ^ 5 := by
     have hs := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hB_512 (le_trans hmul2 h64_512))
       (le_trans hcrv h64_512)) hcrt1
@@ -1202,7 +1244,7 @@ theorem imulTC0_spec (m n : Nat) :
     let inpCRT (k : Nat) : WireSrc := .wire ((stMul.2.getD (k / rW) []).getD (k % rW) 0)
     let stCRT := appendTC0Subcircuit stMul.1 crtC inpCRT
     have h0 := inputTC0Layer_spec B
-    have h0_wt : (TC0MultiCircuit.mk B st0 []).maxAbsWeight ≤ 1 := by rw [h0.2.2.2.2.1]; decide
+    have h0_wt := wt_le_one_of_eq0 h0.2.2.2.2.1
     have hmul_mem : ∀ q ∈ mulPairs,
         q.1.WellFormed ∧ 0 + q.1.depth ≤ 8 ∧ q.1.maxAbsWeight ≤ 1 ∧
           ∀ j < q.1.varCount, WireSrc.valid B st0.length (q.2 j) ∧
@@ -1228,20 +1270,9 @@ theorem imulTC0_spec (m n : Nat) :
       have hlt : (stMul.2.getD (k / rW) []).getD (k % rW) 0 < stMul.1.length := by
         rw [List.getD_eq_getElem _ _ h0l]; exact ho.2 _ (List.getElem_mem h0l)
       exact ⟨hlt, hlt⟩
-    have hcrt_val := appendTC0Subcircuit_valid B stMul.1 crtC inpCRT hmul_val hcrt_wf
-      fun k hk => (hinpCRT_ok k hk).1
-    have hcrt_ev_c := appendTC0Subcircuit_eval stMul.1 crtC inpCRT hcrt_wf
-      fun k hk => (hinpCRT_ok k hk).2
-    have hcrt_dp_c := appendTC0Subcircuit_depths stMul.1.length 8 30 stMul.1 crtC inpCRT le_rfl
-      (fun u _ => tc0Depths_getD_le_of_mem_le stMul.1 8 hmul_dl u)
-      (fun d hd => le_trans (hmul_dl d hd) (by omega)) (by dsimp only [crtC]; omega)
-      fun k hk => (hinpCRT_ok k hk).2
-    have hcrt_bd := appendTC0Subcircuit_bounds stMul.1 crtC inpCRT
-    have hwt_out : (TC0MultiCircuit.mk B stCRT.1 stCRT.2).maxAbsWeight ≤ 1 := by
-      have hm1 : (TC0MultiCircuit.mk B stCRT.1 stCRT.2).maxAbsWeight =
-          (TC0MultiCircuit.mk 0 stCRT.1 stCRT.2).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-      rw [hm1, hcrt_bd.1]
-      exact max_le (by simpa [TC0MultiCircuit.maxAbsWeight] using hmul_wt) hcrt_wt
+    obtain ⟨hcrt_val, hcrt_dp, hwt_out_raw, hcrt_ev_c⟩ := appendTC0Subcircuit_step_m2 B 0 8 30
+      stMul.1 crtC inpCRT hmul_val hmul_dl hmul_wt hcrt_wf (by dsimp only [crtC]; omega) hcrt_wt hinpCRT_ok
+    have hwt_out : (TC0MultiCircuit.mk B stCRT.1 stCRT.2).maxAbsWeight ≤ 1 := hwt_out_raw
     have hmulG_bd : natSum mulPairs (fun q => q.1.varCount + q.1.gates.length) ≤
         ps.length * (B + (2 * B + 16 * (B + 16) ^ 2 + rW + 6) ^ 4) := by
       dsimp only [mulPairs]; rw [natSum_map_m2]
@@ -1299,7 +1330,7 @@ theorem imulTC0_spec (m n : Nat) :
         exact bitWidth_le_add_one_m2 hlt
       exact imul_size_bound hB_pos hps_len hrW_ub hmaxP_ub hbw_ub hmulG_bd hcrt_gl
     refine ⟨⟨hcrt_val.1, hcrt_val.2.1⟩, rfl, by rw [hcrt_val.2.2.2, hcrt_ol],
-      depth_le_of_mem_le _ 30 hcrt_dp_c.2, hsize, hwt_out, fun x hx => ?_⟩
+      depth_le_of_mem_le _ 30 hcrt_dp, hsize, hwt_out, fun x hx => ?_⟩
     let xs := (List.range m).map fun i => bitsToNat ((x.drop (i * n)).take n)
     let vMul := tc0EvalGates x stMul.1 []
     have hv0_at : ∀ j < B, lookup (tc0EvalGates x st0 []) j = lookup x j := fun j hj => by
@@ -1338,13 +1369,8 @@ theorem imulTC0_spec (m n : Nat) :
           rw [ho.1]; simp [mulPairs, (iterModMulPrimeTC0_spec ps[k / rW] m n rW
             (hpr _ (List.getElem_mem hi)) hm_pos (hrW_bd _ (List.getElem_mem hi))).2.2.1]
         have hbit : lookup vMul ((stMul.2.getD (k / rW) []).getD (k % rW) 0) =
-            (iterProd xs % ps[k / rW]).testBit (k % rW) := by
-          have hg := congrArg (fun l : List Bool => l.getD (k % rW) false) (hmul_out_eval (k / rW) hi)
-          rw [List.getD_eq_getElem _ false (by rw [List.length_map, hlen_o]; exact hb), List.getElem_map,
-            List.getD_eq_getElem (natToBits rW (iterProd xs % ps[k / rW])) false
-              (by rw [natToBits_length]; exact hb),
-            getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact hb)] at hg
-          rw [List.getD_eq_getElem (stMul.2.getD (k / rW) []) 0 (by rw [hlen_o]; exact hb)]; exact hg
+            (iterProd xs % ps[k / rW]).testBit (k % rW) :=
+          getD_testBit_of_map_eq hlen_o hb (hmul_out_eval (k / rW) hi)
         rw [hbit, ← List.getD_eq_getElem _ false hk2,
           flatMap_range_constLen_getD ps.length rW hrW_pos false modWordFn hmod_len k hk1]
         dsimp only [modWordFn]
@@ -1363,7 +1389,7 @@ theorem imulTC0_spec (m n : Nat) :
     dsimp only [TC0MultiCircuit.eval]
     rw [(hcrt_ev_c x).2, hcrt_word,
       hcrt_ev _ (length_flatMap_range_const ps.length rW modWordFn hmod_len)]
-    congr 1
+    apply congrArg (natToBits (m * n))
     apply crtReconNat_unique hpr hnd _ hprod_lt
     intro j hj
     have hdrop : (((List.range ps.length).flatMap modWordFn).drop (j * rW)).take rW =
@@ -1430,7 +1456,10 @@ theorem powConstTC0_spec (n k outW : Nat) :
     have heq : powConstTC0 n 0 outW = constBitsTC0 n outW 1 := by simp [powConstTC0]
     obtain ⟨hwf, hvc, hol, hdp, hgl, hwt, hev⟩ := constBitsTC0_spec n outW 1
     rw [heq]; refine ⟨hwf, hvc, hol, by omega, ?_, by omega, fun x _ => by simp [hev x]⟩
-    rw [hgl, Nat.zero_mul]; exact by decide
+    rw [hgl, Nat.zero_mul]
+    exact le_trans (Nat.succ_le_succ (Nat.succ_le_succ (Nat.zero_le 2046)))
+      (le_trans (Nat.le_mul_of_pos_right _ (Nat.one_le_pow 2 _ (Nat.zero_lt_succ 15)))
+        (Nat.le_self_pow (Nat.succ_ne_zero 4) _))
   · by_cases hno : n = 0 ∨ outW = 0
     · have heq : powConstTC0 n k outW = constBitsTC0 n outW 0 := by simp [powConstTC0, hk0, hno]
       obtain ⟨hwf, hvc, hol, hdp, hgl, hwt, hev⟩ := constBitsTC0_spec n outW 0
@@ -1440,7 +1469,7 @@ theorem powConstTC0_spec (n k outW : Nat) :
         have hmin : (2048 * 256) ^ 5 ≤ (2048 * (k * n + 16) ^ 2) ^ 5 :=
           Nat.pow_le_pow_left (Nat.mul_le_mul_left 2048
             (h256 ▸ Nat.pow_le_pow_left (by omega : 16 ≤ k * n + 16) 2)) 5
-        have h2 : 2 ≤ (2048 * 256) ^ 5 := by decide
+        have h2 : 2 ≤ (2048 * 256) ^ 5 := le_trans (by omega) (Nat.le_self_pow (Nat.succ_ne_zero 4) _)
         exact le_trans h2 hmin
       · rw [hev x]; rcases hno with rfl | rfl
         · rw [List.length_eq_zero_iff.mp hx]; simp [bitsToNat, Nat.zero_pow (Nat.pos_of_ne_zero hk0)]
@@ -1457,52 +1486,38 @@ theorem powConstTC0_spec (n k outW : Nat) :
       let zWire := stZ.2.getD 0 0
       let outs := (List.range outW).map fun b => if b < k * n then stMul.2.getD b 0 else zWire
       have h0 := inputTC0Layer_spec n
-      have h0_wt : (TC0MultiCircuit.mk n st0 []).maxAbsWeight ≤ 1 := by rw [h0.2.2.2.2.1]; decide
+      have h0_wt := wt_le_one_of_eq0 h0.2.2.2.2.1
       obtain ⟨hmul_wf, hmul_vc, hmul_ol, hmul_dp, hmul_gl, hmul_wt, hmul_ev⟩ := imulTC0_spec k n
       have hinp_ok : ∀ j < mulC.varCount, WireSrc.valid n st0.length (inpMul j) ∧
           (match inpMul j with | .wire u => u < st0.length | _ => True) := fun j _ => by
         dsimp only [inpMul, WireSrc.valid]; rw [h0.1]; exact ⟨Nat.mod_lt j hn_pos, Nat.mod_lt j hn_pos⟩
-      have hmul_val := appendTC0Subcircuit_valid n st0 mulC inpMul h0.2.1 hmul_wf fun j hj => (hinp_ok j hj).1
-      have hmul_ev_c := appendTC0Subcircuit_eval st0 mulC inpMul hmul_wf fun j hj => (hinp_ok j hj).2
-      have hmul_dp_c := appendTC0Subcircuit_depths st0.length 0 30 st0 mulC inpMul le_rfl
-        (fun w _ => tc0Depths_getD_le_of_mem_le st0 0 h0.2.2.1 w)
-        (fun d hd => le_trans (h0.2.2.1 d hd) (by omega)) (by dsimp only [mulC]; omega)
-        fun j hj => (hinp_ok j hj).2
-      have hmul_bd := appendTC0Subcircuit_bounds st0 mulC inpMul
-      have hmul_wt' : (TC0MultiCircuit.mk n stMul.1 []).maxAbsWeight ≤ 1 := by
-        have hm1 : (TC0MultiCircuit.mk n stMul.1 []).maxAbsWeight =
-            (TC0MultiCircuit.mk 0 stMul.1 stMul.2).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-        rw [hm1, hmul_bd.1]
-        exact max_le (by simpa [TC0MultiCircuit.maxAbsWeight] using h0_wt) hmul_wt
+      obtain ⟨hmul_val, hmul_dp, hmul_wt', hmul_ev_c⟩ := appendTC0Subcircuit_step_m2 n 0 0 30
+        st0 mulC inpMul h0.2.1 h0.2.2.1 h0_wt hmul_wf (by dsimp only [mulC]; omega) hmul_wt hinp_ok
       obtain ⟨hz_len, hz_olen, hz_olt, hz_val, hz_dp, hz_wt, hz_ev⟩ := appendLTFLayer_step_m2 n 30 1 1
-        stMul.1 [TC0GateOp.ltf [] [] 1] hmul_val.2.1 hmul_dp_c.2
-        (by simpa [TC0MultiCircuit.maxAbsWeight] using hmul_wt')
+        stMul.1 [TC0GateOp.ltf [] [] 1] hmul_val.2.1 hmul_dp hmul_wt'
         (fun g hg => by
           rcases List.mem_singleton.mp hg with rfl
           exact ⟨[], [], 1, rfl, rfl, fun _ h => (by cases h), fun _ h => (by cases h)⟩)
       have hz_w_lt : zWire < stZ.1.length := by
-        have h0z : 0 < stZ.2.length := by rw [hz_olen]; decide
+        have h0z : 0 < stZ.2.length := by rw [hz_olen]; exact Nat.zero_lt_succ 0
         dsimp only [zWire]; rw [List.getD_eq_getElem _ _ h0z]; exact hz_olt _ (List.getElem_mem h0z)
-      have hwt_out : (TC0MultiCircuit.mk n stZ.1 outs).maxAbsWeight ≤ 1 := by
-        have hm1 : (TC0MultiCircuit.mk n stZ.1 outs).maxAbsWeight =
-            (TC0MultiCircuit.mk 0 stZ.1 []).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-        rw [hm1]; exact hz_wt
+      have hwt_out : (TC0MultiCircuit.mk n stZ.1 outs).maxAbsWeight ≤ 1 := hz_wt
       have hsize : stZ.1.length ≤ (2048 * (k * n + 16) ^ 2) ^ 5 := by
         rw [hz_len, List.length_singleton, hmul_val.2.2.1, hmul_vc, h0.1]
         let K := (k * n + 16) ^ 2
         have hknK1 : k * n + 1 ≤ K := by
           have h1 : k * n + 1 ≤ k * n + 16 := by omega
-          exact le_trans h1 (Nat.le_self_pow (by decide : 2 ≠ 0) _)
+          exact le_trans h1 (Nat.le_self_pow (Nat.succ_ne_zero 1) _)
         have hnk : n ≤ k * n := Nat.le_mul_of_pos_left n hk_pos
         have hsum1 : n + k * n + 1 ≤ 2 * K := by omega
         have hk1 : 2 * K ≤ (1024 * K) ^ 5 := by
           have h256 : 16 ^ 2 ≤ K := Nat.pow_le_pow_left (by omega : 16 ≤ k * n + 16) 2
-          have hpow : 1024 * K ≤ (1024 * K) ^ 5 := Nat.le_self_pow (by decide : 5 ≠ 0) _
+          have hpow : 1024 * K ≤ (1024 * K) ^ 5 := Nat.le_self_pow (Nat.succ_ne_zero 4) _
           omega
         have hle2 : 2 * (1024 * K) ^ 5 ≤ (2048 * K) ^ 5 := by
           have hc : 2 * 1024 ^ 5 ≤ 2048 ^ 5 := by
             have h25 : 2 ^ 5 * 1024 ^ 5 = 2048 ^ 5 := by ring
-            exact h25 ▸ Nat.mul_le_mul_right _ (by decide : 2 ≤ 2 ^ 5)
+            exact h25 ▸ Nat.mul_le_mul_right _ (by omega : 2 ≤ 2 ^ 5)
           calc 2 * (1024 * K) ^ 5 = (2 * 1024 ^ 5) * K ^ 5 := by ring
             _ ≤ 2048 ^ 5 * K ^ 5 := Nat.mul_le_mul_right _ hc
             _ = (2048 * K) ^ 5 := by ring
@@ -1550,18 +1565,15 @@ theorem powConstTC0_spec (n k outW : Nat) :
           have hmul_out_eq : stMul.2.map (lookup (tc0EvalGates x stMul.1 [])) =
               natToBits (k * n) ((bitsToNat x) ^ k) := by
             rw [(hmul_ev_c x).2, hword_mul, hmul_ev _ (length_flatMap_range_const k n (fun _ => x) hxlen)]
-            congr 1; rw [← iterProd_replicate_m2 k (bitsToNat x)]
-            congr 1; apply List.ext_getElem <;> simp only [List.length_map, List.length_range, List.length_replicate]
+            apply congrArg (natToBits (k * n)); rw [← iterProd_replicate_m2 k (bitsToNat x)]
+            apply congrArg iterProd; apply List.ext_getElem <;>
+              simp only [List.length_map, List.length_range, List.length_replicate]
             intro i hi1 _; rw [List.getElem_map, List.getElem_range, List.getElem_replicate]
             rw [flatMap_range_constLen_drop_take k n (fun _ => x) hxlen i hi1]
-          have hg := congrArg (fun l : List Bool => l.getD b false) hmul_out_eq
-          rw [List.getD_eq_getElem _ false (by rw [List.length_map]; exact hb_mul), List.getElem_map,
-            List.getD_eq_getElem (natToBits (k * n) ((bitsToNat x) ^ k)) false (by rw [natToBits_length]; exact hbk),
-            getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact hbk)] at hg
-          rw [List.getD_eq_getElem stMul.2 0 hb_mul]; exact hg
+          exact getD_testBit_of_map_eq (by rw [hmul_val.2.2.2, hmul_ol]) hbk hmul_out_eq
         · simp only [hbk, ↓reduceIte]
           have hz0 : lookup (tc0EvalGates x stZ.1 []) (stZ.2.getD 0 0) = false := by
-            have hev0 := (hz_ev x).2 0 (by decide)
+            have hev0 := (hz_ev x).2 0 (Nat.zero_lt_succ 0)
             simpa [TC0GateOp.eval, ltfWireSum] using hev0
           rw [hz0]
           have hpow_lt : (bitsToNat x) ^ k < 2 ^ (k * n) := by
@@ -1601,7 +1613,7 @@ private theorem powTC0_size_aux {n eW maxE outW pwG S K : Nat}
     (hpw : pwG ≤ (maxE + 1) * (n + (2048 * (maxE * n + 16) ^ 2) ^ 5)) :
     (n + eW) + pwG + (maxE + 1) + (maxE + 1) * outW + outW ≤ (4096 * K) ^ 6 := by
   have hS16 : 16 ≤ S := by omega
-  have hSK : S ≤ K := hK ▸ Nat.le_self_pow (by decide : 2 ≠ 0) S
+  have hSK : S ≤ K := hK ▸ Nat.le_self_pow (Nat.succ_ne_zero 1) S
   have h1 : n + eW ≤ K := le_trans (by omega) hSK
   have hme : maxE + 1 ≤ K := le_trans (by omega) hSK
   have houtK : outW ≤ K := le_trans (by omega) hSK
@@ -1610,8 +1622,8 @@ private theorem powTC0_size_aux {n eW maxE outW pwG S K : Nat}
     le_trans hpw (Nat.mul_le_mul hme (Nat.add_le_add (by omega)
       (Nat.pow_le_pow_left (Nat.mul_le_mul_left _ hsubK) 5)))
   have hk3 : K ≤ (2048 * K) ^ 5 :=
-    le_trans (Nat.le_mul_of_pos_left K (by decide : 0 < 2048))
-      (Nat.le_self_pow (by decide : 5 ≠ 0) (2048 * K))
+    le_trans (Nat.le_mul_of_pos_left K (Nat.zero_lt_succ _))
+      (Nat.le_self_pow (Nat.succ_ne_zero 4) (2048 * K))
   have h2K : K + (2048 * K) ^ 5 ≤ 2 * (2048 * K) ^ 5 := by
     have := Nat.add_le_add_right hk3 ((2048 * K) ^ 5); exact le_trans this (le_of_eq (Nat.two_mul _).symm)
   have hm_prod : K * (K + (2048 * K) ^ 5) ≤ 2 * 2048 ^ 5 * K ^ 6 := by
@@ -1620,12 +1632,12 @@ private theorem powTC0_size_aux {n eW maxE outW pwG S K : Nat}
   have hk_1 : n + eW + (maxE + 1) + (maxE + 1) * outW + outW ≤ 2048 ^ 5 * K ^ 6 := by
     have h256K : 256 ≤ K := hK ▸ Nat.pow_le_pow_left hS16 2
     have hk2 : (maxE + 1) * outW ≤ K ^ 2 := by rw [Nat.pow_two]; exact Nat.mul_le_mul hme houtK
-    have hk26 : K ^ 2 ≤ K ^ 6 := Nat.pow_le_pow_right (by omega) (by decide)
+    have hk26 : K ^ 2 ≤ K ^ 6 := Nat.pow_le_pow_right (by omega) (by omega)
     have hlin : n + eW + (maxE + 1) + (maxE + 1) * outW + outW ≤ 4 * K ^ 2 := by
-      have : K ≤ K ^ 2 := Nat.le_self_pow (by decide : 2 ≠ 0) K
+      have : K ≤ K ^ 2 := Nat.le_self_pow (Nat.succ_ne_zero 1) K
       omega
     exact le_trans hlin (Nat.mul_le_mul
-      (le_trans (by decide : 4 ≤ 2048) (Nat.le_self_pow (by decide : 5 ≠ 0) 2048)) hk26)
+      (le_trans (by omega : 4 ≤ 2048) (Nat.le_self_pow (Nat.succ_ne_zero 4) 2048)) hk26)
   have htot : (n + eW) + pwG + (maxE + 1) + (maxE + 1) * outW + outW ≤ 3 * 2048 ^ 5 * K ^ 6 := by
     have hs1 := Nat.add_le_add hk_1 (le_trans hmul_sum hm_prod)
     have hre : n + eW + (maxE + 1) + (maxE + 1) * outW + outW + pwG =
@@ -1635,8 +1647,8 @@ private theorem powTC0_size_aux {n eW maxE outW pwG S K : Nat}
   have hm3 : 3 * 2048 ^ 5 * K ^ 6 ≤ (4096 * K) ^ 6 := by
     have hc : 3 * 2048 ^ 5 ≤ 4096 ^ 6 := by
       have hpow6 : 4096 ^ 6 = 4096 * 4096 ^ 5 := by rw [← Nat.pow_succ']
-      have hle5 : 2048 ^ 5 ≤ 4096 ^ 5 := Nat.pow_le_pow_left (by decide) 5
-      exact hpow6 ▸ Nat.mul_le_mul (by decide : 3 ≤ 4096) hle5
+      have hle5 : 2048 ^ 5 ≤ 4096 ^ 5 := Nat.pow_le_pow_left (by omega) 5
+      exact hpow6 ▸ Nat.mul_le_mul (by omega : 3 ≤ 4096) hle5
     calc 3 * 2048 ^ 5 * K ^ 6 ≤ 4096 ^ 6 * K ^ 6 := Nat.mul_le_mul_right _ hc
       _ = (4096 * K) ^ 6 := by ring
   exact le_trans htot hm3
@@ -1662,7 +1674,7 @@ theorem powTC0_spec (n maxE eW outW : Nat) :
         Nat.pow_le_pow_left (Nat.mul_le_mul_left 4096
           (Nat.pow_le_pow_left (by omega : 16 ≤ n + eW + maxE * n + maxE + 0 + 16) 2)) 6
       have h2 : 2 ≤ (4096 * 16 ^ 2) ^ 6 :=
-        le_trans (by decide : 2 ≤ 4096 * 16 ^ 2) (Nat.le_self_pow (by decide : 6 ≠ 0) _)
+        le_trans (by omega : 2 ≤ 4096 * 16 ^ 2) (Nat.le_self_pow (Nat.succ_ne_zero 5) _)
       exact le_trans h2 hmin
     · rw [hev x]; rfl
   · rw [show powTC0 n maxE eW outW = powTC0Body n maxE eW outW by simp [powTC0, hout0]]
@@ -1680,7 +1692,7 @@ theorem powTC0_spec (n maxE eW outW : Nat) :
         (List.replicate (maxE + 1) 1) 1
     let stOr := appendLTFLayer stAnd.1 orGates
     have h0 := inputTC0Layer_spec (n + eW)
-    have h0_wt : (TC0MultiCircuit.mk (n + eW) st0 []).maxAbsWeight ≤ 1 := by rw [h0.2.2.2.2.1]; decide
+    have h0_wt := wt_le_one_of_eq0 h0.2.2.2.2.1
     have hpow_mem : ∀ p ∈ powPairs, p.1.WellFormed ∧ 0 + p.1.depth ≤ 31 ∧ p.1.maxAbsWeight ≤ 1 ∧
         ∀ j < p.1.varCount, WireSrc.valid (n + eW) st0.length (p.2 j) ∧
           (match p.2 j with | .wire u => u < st0.length | _ => True) := by
@@ -1731,9 +1743,9 @@ theorem powTC0_spec (n maxE eW outW : Nat) :
       refine ⟨_, _, _, rfl, rfl, fun u hu => ?_, fun wt hwt => ?_⟩ <;>
         simp only [List.mem_cons, List.not_mem_nil, or_false] at *
       · rcases hu with rfl | rfl <;> [exact heq_lt e (by omega); exact hpw_bit_lt e (by omega) b hb]
-      · rcases hwt with rfl | rfl <;> decide
+      · exact wt_mem_pair1 hwt
     obtain ⟨hand_glen, hand_olen, hand_olt, hand_val, hand_dl, hand_wt, hand_ev⟩ := appendLTFLayer_step_m2 (n + eW)
-      32 1 1 stEqs.1 andGates heq_val heq_dl (le_trans heq_wt (by decide)) hand_step
+      32 1 1 stEqs.1 andGates heq_val heq_dl heq_wt hand_step
     have hand_lt : ∀ e ≤ maxE, ∀ b < outW, stAnd.2.getD (e * outW + b) 0 < stAnd.1.length := fun e he b hb => by
       have hidx : e * outW + b < stAnd.2.length := by
         rw [hand_olen, hand_len]
@@ -1745,13 +1757,10 @@ theorem powTC0_spec (n maxE eW outW : Nat) :
       intro g hg; obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hg; rw [List.mem_range] at hb
       refine ⟨_, _, _, rfl, by simp, fun u hu => ?_, fun wt hwt => ?_⟩
       · obtain ⟨e, he, rfl⟩ := List.mem_map.mp hu; exact hand_lt e (by rw [List.mem_range] at he; omega) b hb
-      · rw [(List.mem_replicate.mp hwt).2]; decide
+      · exact wt_mem_rep1 hwt
     obtain ⟨hor_glen, hor_olen, hor_olt, hor_val, hor_dl, hor_wt, hor_ev⟩ := appendLTFLayer_step_m2 (n + eW)
-      33 1 1 stAnd.1 orGates hand_val hand_dl (le_trans hand_wt (by decide)) hor_step
-    have hwt_out : (TC0MultiCircuit.mk (n + eW) stOr.1 stOr.2).maxAbsWeight ≤ 1 := by
-      have hm1 : (TC0MultiCircuit.mk (n + eW) stOr.1 stOr.2).maxAbsWeight =
-          (TC0MultiCircuit.mk 0 stOr.1 []).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-      rw [hm1]; exact le_trans hor_wt (by decide)
+      33 1 1 stAnd.1 orGates hand_val hand_dl hand_wt hor_step
+    have hwt_out : (TC0MultiCircuit.mk (n + eW) stOr.1 stOr.2).maxAbsWeight ≤ 1 := hor_wt
     have hpw_size : natSum powPairs (fun p => p.1.varCount + p.1.gates.length) ≤
         (maxE + 1) * (n + (2048 * (maxE * n + 16) ^ 2) ^ 5) := by
       dsimp only [powPairs]; rw [natSum_map_m2]
@@ -1867,12 +1876,10 @@ theorem powTC0_spec (n maxE eW outW : Nat) :
         have ho := hpw_outs e he'
         have hb' : b < (stPows.2.getD e []).length := by
           rw [ho.1]; simp [powPairs, (powConstTC0_spec n e outW).2.2.1, hb]
-        rw [List.getD_eq_getElem (stPows.2.getD e []) 0 hb', heq_pre _ (ho.2 _ (List.getElem_mem hb'))]
-        have hg := congrArg (fun l : List Bool => l.getD b false) (hpow_eval e he)
-        rw [List.getD_eq_getElem _ false (by rw [List.length_map]; exact hb'), List.getElem_map,
-          List.getD_eq_getElem (natToBits outW (X ^ e)) false (by rw [natToBits_length]; exact hb),
-          getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact hb)] at hg
-        exact hg
+        have hget := List.getD_eq_getElem (stPows.2.getD e []) 0 hb'
+        rw [hget, heq_pre _ (ho.2 _ (List.getElem_mem hb')), ← hget]
+        exact getD_testBit_of_map_eq (by rw [ho.1]; simp [powPairs, (powConstTC0_spec n e outW).2.2.1]) hb
+          (hpow_eval e he)
       rw [hev, helem, eval_ltf2_m2, hvEq_e e he, hpw_pre]
       cases decide (E = e) <;> cases (X ^ e).testBit b <;> simp
     obtain ⟨_, hor_new⟩ := hor_ev x
@@ -2284,18 +2291,18 @@ private theorem dmNorm_spec (n : Nat) (hn_pos : 0 < n) :
       (List.replicate n 1) 1
   let stNorm := appendLTFLayer stAnd.1 (orDGates ++ orXGates)
   have h0 := inputTC0Layer_spec (2 * n)
-  have h0_wt : (TC0MultiCircuit.mk (2 * n) st0 []).maxAbsWeight ≤ 1 := by rw [h0.2.2.2.2.1]; decide
+  have h0_wt := wt_le_one_of_eq0 h0.2.2.2.2.1
   have hmsb_step : ∀ g ∈ msbGates, ∃ ws wts th, g = TC0GateOp.ltf ws wts th ∧ ws.length = wts.length ∧
       (∀ u ∈ ws, u < st0.length) ∧ (∀ wt ∈ wts, Int.natAbs wt ≤ 1) := by
     intro g hg; obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hg; rw [List.mem_range] at hk
     refine ⟨_, _, _, rfl, by simp, fun u hu => ?_, fun wt hwt => ?_⟩
     · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hu; rw [List.mem_range] at hj; rw [h0.1]; omega
     · rcases List.mem_cons.mp hwt with rfl | htl
-      · decide
-      · rw [(List.mem_replicate.mp htl).2]; decide
+      · exact Nat.le_refl 1
+      · exact wt_mem_rep_m1 htl
   obtain ⟨hmsb_len, hmsb_olen, hmsb_olt, hmsb_val, hmsb_dp, hmsb_wt, hmsb_ev⟩ :=
     appendLTFLayer_step_m2 (2 * n) 0 1 1 st0 msbGates h0.2.1 h0.2.2.1 h0_wt hmsb_step
-  have hmsb_wt1 : (TC0MultiCircuit.mk (2 * n) stMSB.1 []).maxAbsWeight ≤ 1 := le_trans hmsb_wt (by decide)
+  have hmsb_wt1 : (TC0MultiCircuit.mk (2 * n) stMSB.1 []).maxAbsWeight ≤ 1 := hmsb_wt
   have hmsb_lt : ∀ k < n, stMSB.2.getD k 0 < stMSB.1.length := fun k hk => by
     have hk' : k < stMSB.2.length := by rw [hmsb_olen]; simp [msbGates, hk]
     rw [List.getD_eq_getElem _ _ hk']; exact hmsb_olt _ (List.getElem_mem hk')
@@ -2315,7 +2322,7 @@ private theorem dmNorm_spec (n : Nat) (hn_pos : 0 < n) :
           · exact hmsb_lt k hk
           · rw [hmsb_len, h0.1]; omega
         · simp only [List.mem_cons, List.not_mem_nil, or_false] at hwt
-          rcases hwt with rfl | rfl <;> decide
+          exact wt_mem_pair1 hwt
       · exact ⟨[], [], 1, rfl, rfl, fun _ h => (by cases h), fun _ h => (by cases h)⟩
     · obtain ⟨k, hk, hg'⟩ := List.mem_flatMap.mp hgX
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hg'; rw [List.mem_range] at hk hb
@@ -2326,7 +2333,7 @@ private theorem dmNorm_spec (n : Nat) (hn_pos : 0 < n) :
           · exact hmsb_lt k hk
           · rw [hmsb_len, h0.1]; omega
         · simp only [List.mem_cons, List.not_mem_nil, or_false] at hwt
-          rcases hwt with rfl | rfl <;> decide
+          exact wt_mem_pair1 hwt
       · exact ⟨[], [], 1, rfl, rfl, fun _ h => (by cases h), fun _ h => (by cases h)⟩
   obtain ⟨hand_len, hand_olen, hand_olt, hand_val, hand_dp, hand_wt, hand_ev⟩ :=
     appendLTFLayer_step_m2 (2 * n) 1 1 1 stMSB.1 (andDGates ++ andXGates) hmsb_val hmsb_dp hmsb_wt1 hand_step
@@ -2343,17 +2350,17 @@ private theorem dmNorm_spec (n : Nat) (hn_pos : 0 < n) :
         apply hand_w_lt
         have h1 : (k + 1) * n ≤ n * n := Nat.mul_le_mul_right n hk
         rw [Nat.succ_mul] at h1; omega
-      · rw [(List.mem_replicate.mp hwt).2]; decide
+      · exact wt_mem_rep1 hwt
     · obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hgX; rw [List.mem_range] at hb
       refine ⟨_, _, _, rfl, by simp, fun u hu => ?_, fun wt hwt => ?_⟩
       · obtain ⟨k, hk, rfl⟩ := List.mem_map.mp hu; rw [List.mem_range] at hk
         apply hand_w_lt
         have h1 : (k + 1) * (2 * n) ≤ n * (2 * n) := Nat.mul_le_mul_right (2 * n) hk
         rw [Nat.succ_mul] at h1; omega
-      · rw [(List.mem_replicate.mp hwt).2]; decide
+      · exact wt_mem_rep1 hwt
   obtain ⟨hnorm_len, hnorm_olen, hnorm_olt, hnorm_val, hnorm_dp, hnorm_wt, hnorm_ev⟩ :=
     appendLTFLayer_step_m2 (2 * n) 2 1 1 stAnd.1 (orDGates ++ orXGates) hand_val hand_dp
-      (le_trans hand_wt (by decide)) hnorm_step
+      hand_wt hnorm_step
   have hnorm_w_lt : ∀ idx < 3 * n, stNorm.2.getD idx 0 < stNorm.1.length := fun idx hi => by
     have hi' : idx < stNorm.2.length := by
       rw [hnorm_olen, List.length_append]; simp [orDGates, orXGates]; omega
@@ -2364,10 +2371,7 @@ private theorem dmNorm_spec (n : Nat) (hn_pos : 0 < n) :
       hand_len, List.length_append, handD_len, handX_len, hmsb_len, List.length_map, List.length_range, h0.1]
   have hol_eq : stNorm.2.length = 3 * n := by
     rw [hnorm_olen, List.length_append]; simp [orDGates, orXGates]; omega
-  have hwt_0 : (TC0MultiCircuit.mk 0 stNorm.1 []).maxAbsWeight ≤ 1 := by
-    have hm : (TC0MultiCircuit.mk 0 stNorm.1 []).maxAbsWeight =
-        (TC0MultiCircuit.mk (2 * n) stNorm.1 []).maxAbsWeight := rfl
-    rw [hm]; exact le_trans hnorm_wt (by decide)
+  have hwt_0 : (TC0MultiCircuit.mk 0 stNorm.1 []).maxAbsWeight ≤ 1 := hnorm_wt
   refine ⟨htot_len, hol_eq, hnorm_w_lt, hnorm_val, hnorm_dp, hwt_0, fun x hx hD_pos => ?_⟩
   let X := bitsToNat (x.take n); let D := bitsToNat (x.drop n)
   have hX_lt : X < 2 ^ n := lt_of_lt_of_le (bitsToNat_lt _)
@@ -2613,18 +2617,8 @@ private theorem dmRecip_spec (n : Nat) (hn_pos : 0 < n) :
     · simp [WireSrc.valid]
     · simp only [WireSrc.valid]; exact ⟨hnorm_w_lt _ (by omega), hnorm_w_lt _ (by omega)⟩
     · simp [WireSrc.valid]
-  have hu_val := appendTC0Subcircuit_valid (2 * n) stNorm.1 subUC inpSubU hnorm_val hu_wf
-    fun j hj => (hinpU_ok j hj).1
-  have hu_ev_c := appendTC0Subcircuit_eval stNorm.1 subUC inpSubU hu_wf fun j hj => (hinpU_ok j hj).2
-  have hu_dp_c := appendTC0Subcircuit_depths stNorm.1.length 3 9 stNorm.1 subUC inpSubU le_rfl
-    (fun u _ => tc0Depths_getD_le_of_mem_le stNorm.1 3 hnorm_dp u)
-    (fun d hd => le_trans (hnorm_dp d hd) (by omega)) (by dsimp only [subUC]; omega)
-    fun j hj => (hinpU_ok j hj).2
-  have hu_bd := appendTC0Subcircuit_bounds stNorm.1 subUC inpSubU
-  have hu_wt' : (TC0MultiCircuit.mk 0 stU.1 []).maxAbsWeight ≤ 1 := by
-    have hm1 : (TC0MultiCircuit.mk 0 stU.1 []).maxAbsWeight =
-        (TC0MultiCircuit.mk 0 stU.1 stU.2).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-    rw [hm1, hu_bd.1]; exact max_le hnorm_wt hu_wt
+  obtain ⟨hu_val, hu_dp, hu_wt', hu_ev_c⟩ := appendTC0Subcircuit_step_m2 (2 * n) 0 3 9
+    stNorm.1 subUC inpSubU hnorm_val hnorm_dp hnorm_wt hu_wf (by dsimp only [subUC]; omega) hu_wt hinpU_ok
   have hu_w_lt : ∀ b < n, stU.2.getD b 0 < stU.1.length := fun b hb => by
     have hb' : b < stU.2.length := by rw [hu_val.2.2.2, hu_ol]; omega
     rw [List.getD_eq_getElem _ _ hb']; exact hu_val.1 _ (List.getElem_mem hb')
@@ -2637,8 +2631,8 @@ private theorem dmRecip_spec (n : Nat) (hn_pos : 0 < n) :
     rw [hvc] at hb; dsimp only [WireSrc.valid]; exact ⟨hu_w_lt b hb, hu_w_lt b hb⟩
   obtain ⟨hpw_hb, hpw_len, hpw_olen, hpw_outs, hpw_val, hpw_dp, hpw_dl, hpw_wt, hpw_ev⟩ :=
     appendParallelSubcircuits_spec (2 * n) stU.1.length 9 40 1 powPairs stU.1 le_rfl hu_val.2.1
-      (fun u _ => tc0Depths_getD_le_of_mem_le stU.1 9 hu_dp_c.2 u)
-      (fun d hd => le_trans (hu_dp_c.2 d hd) (by omega)) hu_wt' hpow_mem
+      (fun u _ => tc0Depths_getD_le_of_mem_le stU.1 9 hu_dp u)
+      (fun d hd => le_trans (hu_dp d hd) (by omega)) hu_wt' hpow_mem
   obtain ⟨hsum_wf, hsum_vc, hsum_ol, hsum_dp, hsum_gl, hsum_wt, hsum_ev⟩ := iaddTC0_spec K W W
   have hinpSum_ok : ∀ idx < sumC.varCount, WireSrc.valid (2 * n) stPows.1.length (inpSumS idx) ∧
       (match inpSumS idx with | .wire u => u < stPows.1.length | _ => True) := fun idx hidx => by
@@ -2651,19 +2645,8 @@ private theorem dmRecip_spec (n : Nat) (hn_pos : 0 < n) :
         rw [List.getD_eq_getElem _ _ hb']; exact ho.2 _ (List.getElem_mem hb')
       exact ⟨hlt, hlt⟩
     · simp [WireSrc.valid]
-  have hsum_val := appendTC0Subcircuit_valid (2 * n) stPows.1 sumC inpSumS hpw_val hsum_wf
-    fun idx hidx => (hinpSum_ok idx hidx).1
-  have hsum_ev_c := appendTC0Subcircuit_eval stPows.1 sumC inpSumS hsum_wf
-    fun idx hidx => (hinpSum_ok idx hidx).2
-  have hsum_dp_c := appendTC0Subcircuit_depths stPows.1.length 40 48 stPows.1 sumC inpSumS le_rfl
-    (fun u _ => tc0Depths_getD_le_of_mem_le stPows.1 40 hpw_dl u)
-    (fun d hd => le_trans (hpw_dl d hd) (by omega)) (by dsimp only [sumC]; omega)
-    fun idx hidx => (hinpSum_ok idx hidx).2
-  have hsum_bd := appendTC0Subcircuit_bounds stPows.1 sumC inpSumS
-  have hsum_wt' : (TC0MultiCircuit.mk 0 stSumS.1 []).maxAbsWeight ≤ 1 := by
-    have hm1 : (TC0MultiCircuit.mk 0 stSumS.1 []).maxAbsWeight =
-        (TC0MultiCircuit.mk 0 stSumS.1 stSumS.2).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-    rw [hm1, hsum_bd.1]; exact max_le (by simpa [TC0MultiCircuit.maxAbsWeight] using hpw_wt) hsum_wt
+  obtain ⟨hsum_val, hsum_dp, hsum_wt', hsum_ev_c⟩ := appendTC0Subcircuit_step_m2 (2 * n) 0 40 48
+    stPows.1 sumC inpSumS hpw_val hpw_dl hpw_wt hsum_wf (by dsimp only [sumC]; omega) hsum_wt hinpSum_ok
   have hnorm_lt_sumS : ∀ idx < 3 * n, stNorm.2.getD idx 0 < stSumS.1.length := fun idx hidx => by
     have h1 : stNorm.2.getD idx 0 < stU.1.length := by
       rw [hu_val.2.2.1]
@@ -2706,7 +2689,7 @@ private theorem dmRecip_spec (n : Nat) (hn_pos : 0 < n) :
     rw [hsum_val.2.2.1, hsum_vc, hpw_len, hu_val.2.2.1, hu_vc, hnorm_len]
     ac_rfl
   refine ⟨hlen_bd, rfl, by rw [hsum_val.2.2.2, hsum_ol], h0_lt_sumS, hnorm_lt_sumS, hsumS_w_lt,
-    hsum_val.2.1, hsum_dp_c.2, hsum_wt', fun x hx hD_pos => ?_⟩
+    hsum_val.2.1, hsum_dp, hsum_wt', fun x hx hD_pos => ?_⟩
   let X := bitsToNat (x.take n); let D := bitsToNat (x.drop n)
   have hX_lt : X < 2 ^ n := lt_of_lt_of_le (bitsToNat_lt _)
     (Nat.pow_le_pow_right (by omega) (by rw [List.length_take, hx]; omega))
@@ -2718,33 +2701,22 @@ private theorem dmRecip_spec (n : Nat) (hn_pos : 0 < n) :
   let vNorm := tc0EvalGates x stNorm.1 []; let vU := tc0EvalGates x stU.1 []
   let vPows := tc0EvalGates x stPows.1 []; let vSumS := tc0EvalGates x stSumS.1 []
   have hinpU_word : evalWireSrcWord x vNorm subUC.varCount inpSubU =
-      natToBits (n + 1) (2 ^ n) ++ natToBits (n + 1) D' := by
-    apply List.ext_getElem
-    · dsimp only [evalWireSrcWord]
-      rw [List.length_map, List.length_range, hu_vc, List.length_append, natToBits_length,
-        natToBits_length, Nat.two_mul]
-    · intro j hj1 _; dsimp only [evalWireSrcWord] at hj1 ⊢
-      rw [List.length_map, List.length_range, hu_vc] at hj1
-      rw [List.getElem_map, List.getElem_range]; dsimp only [inpSubU, WireSrc.eval]
-      split_ifs with h1 h2
-      · rw [List.getElem_append_left (by rw [natToBits_length]; exact h1),
-          getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact h1)]
+      natToBits (n + 1) (2 ^ n) ++ natToBits (n + 1) D' :=
+    evalWireSrcWord_append_bits x vNorm inpSubU (by rw [hu_vc, Nat.two_mul])
+      (fun j h1 => by
+        dsimp only [inpSubU]; split_ifs; simp only [WireSrc.eval]
         by_cases hjn : j = n
         · subst hjn; simp [Nat.testBit, Nat.shiftRight_eq_div_pow]
-        · have hbeq : (j == n) = false := beq_eq_false_iff_ne.mpr hjn
+        · rw [beq_eq_false_iff_ne.mpr hjn, ← Nat.one_mul (2 ^ n), testBit_mul_two_pow]
           have hnj : ¬n ≤ j := by omega
-          rw [hbeq]; symm; rw [← Nat.one_mul (2 ^ n), testBit_mul_two_pow]; simp only [hnj, ite_false]
-      · have hdv : lookup vNorm (stNorm.2.getD (j - (n + 1)) 0) = D'.testBit (j - (n + 1)) :=
-          hvNorm_D _ h2
-        change lookup vNorm (stNorm.2.getD (j - (n + 1)) 0) = _
-        rw [hdv, List.getElem_append_right (by rw [natToBits_length]; omega)]
-        simp only [natToBits_length]
-        exact (getElem_natToBits_m2 (n + 1) D' (j - (n + 1)) (by rw [natToBits_length]; omega)).symm
-      · rw [List.getElem_append_right (by rw [natToBits_length]; omega)]
-        simp only [natToBits_length]
-        rw [getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; omega)]
-        have hjn : j - (n + 1) = n := by omega
-        rw [hjn]; exact (testBit_eq_false_of_lt_pow hDp_hi (by omega)).symm
+          simp only [hnj, ite_false])
+      (fun j hge hj_lt => by
+        rw [hu_vc] at hj_lt
+        dsimp only [inpSubU]; split_ifs with h1 h2 <;> simp only [WireSrc.eval]
+        · exact absurd h1 (Nat.not_lt_of_ge hge)
+        · exact hvNorm_D _ h2
+        · rw [show j - (n + 1) = n by clear * - hge hj_lt h2; omega]
+          exact (testBit_eq_false_of_lt_pow hDp_hi (by omega)).symm)
   have hvU_eq : stU.2.map (lookup vU) = natToBits (n + 1) u := by
     rw [(hu_ev_c x).2, hinpU_word, hu_ev _ (by
       rw [List.length_append, natToBits_length, natToBits_length, Nat.two_mul]),
@@ -2752,13 +2724,8 @@ private theorem dmRecip_spec (n : Nat) (hn_pos : 0 < n) :
       bitsToNat_natToBits, bitsToNat_natToBits,
       Nat.mod_eq_of_lt (Nat.pow_lt_pow_right (by omega) (by omega : n < n + 1)),
       Nat.mod_eq_of_lt (lt_trans hDp_hi (Nat.pow_lt_pow_right (by omega) (by omega : n < n + 1)))]
-  have hvU_bit : ∀ b < n, lookup vU (stU.2.getD b 0) = u.testBit b := fun b hb => by
-    have hg := congrArg (fun l : List Bool => l.getD b false) hvU_eq
-    have hb' : b < stU.2.length := by rw [hu_val.2.2.2, hu_ol]; omega
-    rw [List.getD_eq_getElem _ false (by rw [List.length_map]; exact hb'), List.getElem_map,
-      List.getD_eq_getElem (natToBits (n + 1) u) false (by rw [natToBits_length]; omega),
-      getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; omega)] at hg
-    rw [List.getD_eq_getElem stU.2 0 hb']; exact hg
+  have hvU_bit : ∀ b < n, lookup vU (stU.2.getD b 0) = u.testBit b := fun b hb =>
+    getD_testBit_of_map_eq (by rw [hu_val.2.2.2, hu_ol]) (Nat.lt_succ_of_lt hb) hvU_eq
   have hpow_eval : ∀ j (hj : j < K),
       (stPows.2.getD j []).map (lookup vPows) = natToBits (j * n + 1) (u ^ j) := fun j hj => by
     have hj' : j < powPairs.length := by simp [powPairs, hj]
@@ -2796,13 +2763,7 @@ private theorem dmRecip_spec (n : Nat) (hn_pos : 0 < n) :
         have ho := hpw_outs (idx / W) (by simp [powPairs, hj])
         have hlen_o : (stPows.2.getD (idx / W) []).length = idx / W * n + 1 := by
           rw [ho.1]; simp [powPairs, (powConstTC0_spec n (idx / W) (idx / W * n + 1)).2.2.1]
-        have hg := congrArg (fun l : List Bool => l.getD (idx % W - n * (2 * n - idx / W)) false)
-          (hpow_eval (idx / W) hj)
-        rw [List.getD_eq_getElem _ false (by rw [List.length_map, hlen_o]; exact hc.2), List.getElem_map,
-          List.getD_eq_getElem (natToBits (idx / W * n + 1) (u ^ (idx / W))) false
-            (by rw [natToBits_length]; exact hc.2),
-          getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact hc.2)] at hg
-        rw [List.getD_eq_getElem _ 0 (by rw [hlen_o]; exact hc.2), hg]
+        exact getD_testBit_of_map_eq hlen_o hc.2 (hpow_eval (idx / W) hj)
       · simp only [hc, ite_false]
         have hu_pow_lt : u ^ (idx / W) < 2 ^ (idx / W * n + 1) := by
           cases hj0 : idx / W with
@@ -2815,7 +2776,7 @@ private theorem dmRecip_spec (n : Nat) (hn_pos : 0 < n) :
         · simp only [hsh, ite_false]
   have hvSumS_eq : stSumS.2.map (lookup vSumS) = natToBits W S := by
     rw [(hsum_ev_c x).2, hinpSum_word, hsum_ev _ (length_flatMap_range_const K W termFn hterm_len)]
-    congr 1; dsimp only [S, bchRecipSum]
+    apply congrArg (natToBits W); dsimp only [S, bchRecipSum]
     refine natSum_range_congr_m2 fun j hj => ?_
     rw [flatMap_range_constLen_drop_take K W termFn hterm_len j hj]
     dsimp only [termFn]; rw [bitsToNat_natToBits]
@@ -2833,15 +2794,12 @@ private theorem dmRecip_spec (n : Nat) (hn_pos : 0 < n) :
             _ = n * (2 * n) := by congr 1; omega
             _ = 2 * n * n := by ring
         rw [← Nat.pow_add, hexp] at h1; exact h1
-      exact lt_of_le_of_lt hmul_le (Nat.pow_lt_pow_right (by omega) (by clear * - hn_pos; dsimp [W, K]; nlinarith))
+      exact lt_of_le_of_lt hmul_le (Nat.pow_lt_pow_right (by omega) (by
+        dsimp [W, K]; rw [Nat.mul_add, Nat.mul_one, Nat.mul_left_comm, ← Nat.mul_assoc]
+        exact Nat.lt_add_of_pos_right hn_pos))
     exact Nat.mod_eq_of_lt hterm_lt
-  have hvSumS_bit : ∀ b < W, lookup vSumS (stSumS.2.getD b 0) = S.testBit b := fun b hb => by
-    have hb' : b < stSumS.2.length := by rw [hsum_val.2.2.2, hsum_ol]; exact hb
-    have hg := congrArg (fun l : List Bool => l.getD b false) hvSumS_eq
-    rw [List.getD_eq_getElem _ false (by rw [List.length_map]; exact hb'), List.getElem_map,
-      List.getD_eq_getElem (natToBits W S) false (by rw [natToBits_length]; exact hb),
-      getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact hb)] at hg
-    rw [List.getD_eq_getElem stSumS.2 0 hb']; exact hg
+  have hvSumS_bit : ∀ b < W, lookup vSumS (stSumS.2.getD b 0) = S.testBit b := fun b hb =>
+    getD_testBit_of_map_eq (by rw [hsum_val.2.2.2, hsum_ol]) hb hvSumS_eq
   have hvSumS_X : ∀ b < 2 * n, lookup vSumS (stNorm.2.getD (n + b) 0) = (X * 2 ^ k₀).testBit b := fun b hb => by
     have hlt_n : stNorm.2.getD (n + b) 0 < stNorm.1.length := hnorm_w_lt _ (by omega)
     have hlt_u : stNorm.2.getD (n + b) 0 < stU.1.length := by
@@ -2907,32 +2865,41 @@ private theorem divMod_size_aux {n K W S gU powG gSum gXkS gDq0 gRem gAdj gQ : N
       (K * W + gSum) + (2 * W + gXkS) + (2 * n + gDq0) + (2 * n + gRem) + (2 * n + gAdj) +
       (2 * n + gQ) + n ≤ (131072 * S) ^ 6 := by
   have hS625 : 625 ≤ S := by
-    rw [hS]; exact le_trans (by decide : 625 ≤ 5 ^ 4) (Nat.pow_le_pow_left (by omega : 5 ≤ n + 4) 4)
+    rw [hS]; exact le_trans (by omega : 625 ≤ 5 ^ 4) (Nat.pow_le_pow_left (by omega : 5 ≤ n + 4) 4)
   have hnS : n ≤ S := by
-    rw [hS]; exact le_trans (by omega : n ≤ n + 4) (Nat.le_self_pow (by decide : 4 ≠ 0) _)
-  have hnn : n * n ≤ (n + 4) ^ 2 := by clear * - hn; nlinarith
+    rw [hS]; exact le_trans (by omega : n ≤ n + 4) (Nat.le_self_pow (Nat.succ_ne_zero 3) _)
+  have hnn : n * n ≤ (n + 4) ^ 2 := by
+    rw [Nat.pow_two]; exact Nat.mul_le_mul (by omega) (by omega)
   have hS2 : (n + 4) ^ 2 ≤ S := by
-    rw [hS]; exact Nat.pow_le_pow_right (by omega) (by decide)
-  have h16_sq : 16 ≤ (n + 4) ^ 2 := by clear * - hn; nlinarith
+    rw [hS]; exact Nat.pow_le_pow_right (by omega) (by omega)
+  have h16_sq : 16 ≤ (n + 4) ^ 2 := Nat.pow_le_pow_left (by omega : 4 ≤ n + 4) 2
   have hnW : n ≤ W := by rw [hW, hK]; exact Nat.le_mul_of_pos_right n (by omega)
-  have hW_le : W ≤ 3 * (n + 4) ^ 2 := by rw [hW, hK]; clear * - hn; nlinarith
+  have hW_le : W ≤ 3 * (n + 4) ^ 2 := by
+    rw [hW, hK]
+    exact le_trans (Nat.mul_le_mul (by omega : n ≤ n + 4) (by omega : 2 * n + 1 ≤ 3 * (n + 4)))
+      (by rw [Nat.pow_two, Nat.mul_left_comm])
   have hpow6_bound : ∀ X : Nat, X ≤ 65536 * S → X ≤ (65536 * S) ^ 6 := fun X hX =>
-    le_trans hX (Nat.le_self_pow (by decide : 6 ≠ 0) (65536 * S))
+    le_trans hX (Nat.le_self_pow (Nat.succ_ne_zero 5) (65536 * S))
   have hlow_sum : 2 * n + n + (n * n + n * (2 * n)) + (n + 2 * n) + (2 * (n + 1) + gU) +
       (2 * n + gRem) + (2 * n + gAdj) + (2 * n + gQ) + n ≤ (65536 * S) ^ 6 := by
-    have h2nn : n * (2 * n) ≤ 2 * (n + 4) ^ 2 := by clear * - hn; nlinarith
-    have hsq1 : (n + 10) ^ 2 ≤ 8 * (n + 4) ^ 2 := by clear * - hn; nlinarith
-    have hsq2 : (n + 9) ^ 2 ≤ 8 * (n + 4) ^ 2 := by clear * - hn; nlinarith
-    have hsq3 : (n + 6) ^ 2 ≤ 4 * (n + 4) ^ 2 := by clear * - hn; nlinarith
+    have h2nn : n * (2 * n) ≤ 2 * (n + 4) ^ 2 := by rw [Nat.mul_left_comm]; exact Nat.mul_le_mul_left 2 hnn
+    have hsq1 : (n + 10) ^ 2 ≤ 8 * (n + 4) ^ 2 :=
+      le_trans (Nat.le_add_right _ (7 * n ^ 2 + 44 * n + 28)) (le_of_eq (by ring))
+    have hsq2 : (n + 9) ^ 2 ≤ 8 * (n + 4) ^ 2 := le_trans (Nat.pow_le_pow_left (by omega) 2) hsq1
+    have hsq3 : (n + 6) ^ 2 ≤ 4 * (n + 4) ^ 2 := by
+      have h := Nat.pow_le_pow_left (by omega : n + 6 ≤ 2 * (n + 4)) 2
+      rw [Nat.mul_pow] at h; exact h
     have hlin : 2 * n + n + (n * n + n * (2 * n)) + (n + 2 * n) + (2 * (n + 1) + gU) +
         (2 * n + gRem) + (2 * n + gAdj) + (2 * n + gQ) + n ≤ 65536 * S := by
       omega
     exact hpow6_bound _ hlin
   have hpowG : powG ≤ (65536 * S) ^ 6 := by
     have hKS : K ≤ S := by
-      have h2 : K ≤ (n + 4) ^ 2 := by rw [hK]; clear * - hn; nlinarith
-      rw [hS]; exact le_trans h2 (Nat.pow_le_pow_right (by omega) (by decide : 2 ≤ 4))
-    have h2n16 : 2 * n * n + 16 ≤ 4 * (n + 4) ^ 2 := by clear * - hn; nlinarith
+      have h2 : K ≤ (n + 4) ^ 2 := by
+        rw [hK]; exact le_trans (by omega : 2 * n + 1 ≤ 3 * (n + 4))
+          (by rw [Nat.pow_two]; exact Nat.mul_le_mul_right _ (by omega))
+      rw [hS]; exact le_trans h2 (Nat.pow_le_pow_right (by omega) (by omega : 2 ≤ 4))
+    have h2n16 : 2 * n * n + 16 ≤ 4 * (n + 4) ^ 2 := by rw [Nat.mul_assoc]; omega
     have h2n16_sq : (2 * n * n + 16) ^ 2 ≤ 16 * S := by
       have h1 : (2 * n * n + 16) ^ 2 ≤ (4 * (n + 4) ^ 2) ^ 2 := Nat.pow_le_pow_left h2n16 2
       have h2 : (4 * (n + 4) ^ 2) ^ 2 = 16 * (n + 4) ^ 4 := by clear * -; ring
@@ -2940,7 +2907,7 @@ private theorem divMod_size_aux {n K W S gU powG gSum gXkS gDq0 gRem gAdj gQ : N
     have hbase : 2048 * (2 * n * n + 16) ^ 2 ≤ 32768 * S := by omega
     have hpow5 : (2048 * (2 * n * n + 16) ^ 2) ^ 5 ≤ (32768 * S) ^ 5 := Nat.pow_le_pow_left hbase 5
     have hn_le : n ≤ (32768 * S) ^ 5 :=
-      le_trans hnS (le_trans (by omega : S ≤ 32768 * S) (Nat.le_self_pow (by decide : 5 ≠ 0) _))
+      le_trans hnS (le_trans (by omega : S ≤ 32768 * S) (Nat.le_self_pow (Nat.succ_ne_zero 4) _))
     have hsum2 : n + (2048 * (2 * n * n + 16) ^ 2) ^ 5 ≤ 2 * (32768 * S) ^ 5 := by omega
     have h32_65 : (32768 * S) ^ 5 ≤ (65536 * S) ^ 5 :=
       Nat.pow_le_pow_left (by omega : 32768 * S ≤ 65536 * S) 5
@@ -2955,23 +2922,23 @@ private theorem divMod_size_aux {n K W S gU powG gSum gXkS gDq0 gRem gAdj gQ : N
       have h1 : K ≤ 3 * (n + 4) := by omega
       have h2 : W ≤ 3 * (n + 4) ^ 2 := hW_le
       have h3 : 3 * (n + 4) * (3 * (n + 4) ^ 2) = 9 * (n + 4) ^ 3 := by clear * -; ring
-      have h4 : (n + 4) ^ 3 ≤ S := by rw [hS]; exact Nat.pow_le_pow_right (by omega) (by decide)
+      have h4 : (n + 4) ^ 3 ≤ S := by rw [hS]; exact Nat.pow_le_pow_right (by omega) (by omega)
       calc K * W ≤ 3 * (n + 4) * (3 * (n + 4) ^ 2) := Nat.mul_le_mul h1 h2
         _ = 9 * (n + 4) ^ 3 := h3
-        _ ≤ 9 * S ^ 2 := by clear * - h4 hS625; nlinarith
+        _ ≤ 9 * S ^ 2 := Nat.mul_le_mul_left 9 (le_trans h4 (Nat.le_self_pow (Nat.succ_ne_zero 1) S))
     have hbase : 2 * K + W + W + 8 ≤ 16 * S := by omega
     have hg1 : gSum ≤ (16 * S) ^ 4 := le_trans hgSum (Nat.pow_le_pow_left hbase 4)
     have hKW6 : K * W ≤ (16 * S) ^ 4 := by
-      have hs24 : S ^ 2 ≤ S ^ 4 := Nat.pow_le_pow_right (by omega) (by decide)
-      have h9 : 9 ≤ 16 ^ 4 := by decide
+      have hs24 : S ^ 2 ≤ S ^ 4 := Nat.pow_le_pow_right (by omega) (by omega)
+      have h9 : 9 ≤ 16 ^ 4 := by omega
       calc K * W ≤ 9 * S ^ 2 := hKW
         _ ≤ 16 ^ 4 * S ^ 4 := Nat.mul_le_mul h9 hs24
         _ = (16 * S) ^ 4 := (Nat.mul_pow 16 S 4).symm
     have h16_65 : (16 * S) ^ 4 ≤ (65536 * S) ^ 4 :=
       Nat.pow_le_pow_left (by omega : 16 * S ≤ 65536 * S) 4
     have h2_le_sq : 2 ≤ (65536 * S) ^ 2 :=
-      le_trans (by decide : 2 ≤ 65536 * 625)
-        (le_trans (by omega : 65536 * 625 ≤ 65536 * S) (Nat.le_self_pow (by decide : 2 ≠ 0) _))
+      le_trans (by omega : 2 ≤ 65536 * 625)
+        (le_trans (by omega : 65536 * 625 ≤ 65536 * S) (Nat.le_self_pow (Nat.succ_ne_zero 1) _))
     calc K * W + gSum ≤ (16 * S) ^ 4 + (16 * S) ^ 4 := Nat.add_le_add hKW6 hg1
       _ = 2 * (16 * S) ^ 4 := by ring
       _ ≤ (65536 * S) ^ 2 * (65536 * S) ^ 4 := Nat.mul_le_mul h2_le_sq h16_65
@@ -2985,7 +2952,7 @@ private theorem divMod_size_aux {n K W S gU powG gSum gXkS gDq0 gRem gAdj gQ : N
     have hbase : 1024 * (2 * W + 16) ^ 2 ≤ 50176 * S := by omega
     have hgx : gXkS ≤ (50176 * S) ^ 5 := le_trans hgXkS (Nat.pow_le_pow_left hbase 5)
     have hw5 : 2 * W ≤ (50176 * S) ^ 5 :=
-      le_trans (by omega : 2 * W ≤ 50176 * S) (Nat.le_self_pow (by decide : 5 ≠ 0) _)
+      le_trans (by omega : 2 * W ≤ 50176 * S) (Nat.le_self_pow (Nat.succ_ne_zero 4) _)
     have h50_65 : (50176 * S) ^ 5 ≤ (65536 * S) ^ 5 :=
       Nat.pow_le_pow_left (by omega : 50176 * S ≤ 65536 * S) 5
     have h2_le : 2 ≤ 65536 * S := by omega
@@ -3008,7 +2975,7 @@ private theorem divMod_size_aux {n K W S gU powG gSum gXkS gDq0 gRem gAdj gQ : N
     have h5 : 50176 * S ≤ 65536 * S := by omega
     calc gDq0 ≤ (50176 * S) ^ 5 := h3
       _ ≤ (65536 * S) ^ 5 := Nat.pow_le_pow_left h5 5
-      _ ≤ (65536 * S) ^ 6 := Nat.pow_le_pow_right (by omega) (by decide)
+      _ ≤ (65536 * S) ^ 6 := Nat.pow_le_pow_right (by omega) (by omega)
   have hre : 2 * n + n + (n * n + n * (2 * n)) + (n + 2 * n) + (2 * (n + 1) + gU) + powG +
       (K * W + gSum) + (2 * W + gXkS) + (2 * n + gDq0) + (2 * n + gRem) + (2 * n + gAdj) +
       (2 * n + gQ) + n =
@@ -3024,7 +2991,7 @@ private theorem divMod_size_aux {n K W S gU powG gSum gXkS gDq0 gRem gAdj gQ : N
     have ha := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hlow_sum hpowG) hsumS) hxkS) hdq0_tot
     omega
   have h6_64 : 6 * (65536 * S) ^ 6 ≤ (131072 * S) ^ 6 := by
-    calc 6 * (65536 * S) ^ 6 ≤ 2 ^ 6 * (65536 * S) ^ 6 := Nat.mul_le_mul_right _ (by decide : 6 ≤ 2 ^ 6)
+    calc 6 * (65536 * S) ^ 6 ≤ 2 ^ 6 * (65536 * S) ^ 6 := Nat.mul_le_mul_right _ (by omega : 6 ≤ 2 ^ 6)
       _ = (2 * (65536 * S)) ^ 6 := (Nat.mul_pow 2 (65536 * S) 6).symm
       _ = (131072 * S) ^ 6 := by rw [← Nat.mul_assoc]
   exact hre ▸ le_trans hsum_all h6_64
@@ -3048,8 +3015,8 @@ theorem divModTC0_spec (n : Nat) :
     have heq : divModTC0 0 = constBitsTC0 0 0 0 := by simp [divModTC0]
     obtain ⟨hwf, hvc, hol, hdp, hgl, hwt, hev⟩ := constBitsTC0_spec 0 0 0
     rw [heq]; refine ⟨hwf, hvc, hol, by omega, ?_, by omega, fun x hx hD => ?_⟩
-    · rw [hgl]; have h2 : 2 ≤ 131072 * 4 ^ 4 := by decide
-      exact le_trans h2 (Nat.le_self_pow (by decide : 6 ≠ 0) _)
+    · rw [hgl]; have h2 : 2 ≤ 131072 * 4 ^ 4 := by omega
+      exact le_trans h2 (Nat.le_self_pow (Nat.succ_ne_zero 5) _)
     · rw [List.length_eq_zero_iff.mp hx] at hD; simp [bitsToNat] at hD
   · have hn_pos : 0 < n := Nat.pos_of_ne_zero hn0
     rw [show divModTC0 n = divModTC0Body n by simp [divModTC0, hn0]]
@@ -3101,19 +3068,8 @@ theorem divModTC0_spec (n : Nat) :
       · simp [WireSrc.valid]
       · exact ⟨hr_sum_lt _ (by show j - W < W; clear * - hj h1; omega),
           hr_sum_lt _ (by show j - W < W; clear * - hj h1; omega)⟩
-    have hxk_val := appendTC0Subcircuit_valid (2 * n) r.1 xkSC inpMulXkS hr_val hxk_wf
-      fun j hj => (hinpXk_ok j hj).1
-    have hxk_ev_c := appendTC0Subcircuit_eval r.1 xkSC inpMulXkS hxk_wf
-      fun j hj => (hinpXk_ok j hj).2
-    have hxk_dp_c := appendTC0Subcircuit_depths r.1.length 48 78 r.1 xkSC inpMulXkS le_rfl
-      (fun u _ => tc0Depths_getD_le_of_mem_le r.1 48 hr_dp u)
-      (fun d hd => le_trans (hr_dp d hd) (by omega)) (by dsimp only [xkSC]; omega)
-      fun j hj => (hinpXk_ok j hj).2
-    have hxk_bd := appendTC0Subcircuit_bounds r.1 xkSC inpMulXkS
-    have hxk_wt' : (TC0MultiCircuit.mk 0 stProdXkS.1 []).maxAbsWeight ≤ 1 := by
-      have hm1 : (TC0MultiCircuit.mk 0 stProdXkS.1 []).maxAbsWeight =
-          (TC0MultiCircuit.mk 0 stProdXkS.1 stProdXkS.2).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-      rw [hm1, hxk_bd.1]; exact max_le hr_wt hxk_wt
+    obtain ⟨hxk_val, hxk_dp, hxk_wt', hxk_ev_c⟩ := appendTC0Subcircuit_step_m2 (2 * n) 0 48 78
+      r.1 xkSC inpMulXkS hr_val hr_dp hr_wt hxk_wf (by dsimp only [xkSC]; omega) hxk_wt hinpXk_ok
     have hq0_len : q0Wires.length = n := by
       dsimp only [q0Wires]; rw [List.length_take, List.length_drop, hxk_val.2.2.2, hxk_ol]; omega
     have hq0_w_lt : ∀ b < n, q0Wires.getD b 0 < stProdXkS.1.length := fun b hb => by
@@ -3130,19 +3086,8 @@ theorem divModTC0_spec (n : Nat) :
       rw [hdq_vc] at hj; dsimp only [inpMulDq0]; split_ifs with h1
       · exact ⟨h0_lt_xkS _ (by omega), h0_lt_xkS _ (by omega)⟩
       · exact ⟨hq0_w_lt _ (by omega), hq0_w_lt _ (by omega)⟩
-    have hdq_val := appendTC0Subcircuit_valid (2 * n) stProdXkS.1 dq0C inpMulDq0 hxk_val.2.1 hdq_wf
-      fun j hj => (hinpDq_ok j hj).1
-    have hdq_ev_c := appendTC0Subcircuit_eval stProdXkS.1 dq0C inpMulDq0 hdq_wf
-      fun j hj => (hinpDq_ok j hj).2
-    have hdq_dp_c := appendTC0Subcircuit_depths stProdXkS.1.length 78 108 stProdXkS.1 dq0C inpMulDq0 le_rfl
-      (fun u _ => tc0Depths_getD_le_of_mem_le stProdXkS.1 78 hxk_dp_c.2 u)
-      (fun d hd => le_trans (hxk_dp_c.2 d hd) (by omega)) (by dsimp only [dq0C]; omega)
-      fun j hj => (hinpDq_ok j hj).2
-    have hdq_bd := appendTC0Subcircuit_bounds stProdXkS.1 dq0C inpMulDq0
-    have hdq_wt' : (TC0MultiCircuit.mk 0 stDq0.1 []).maxAbsWeight ≤ 1 := by
-      have hm1 : (TC0MultiCircuit.mk 0 stDq0.1 []).maxAbsWeight =
-          (TC0MultiCircuit.mk 0 stDq0.1 stDq0.2).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-      rw [hm1, hdq_bd.1]; exact max_le (by simpa [TC0MultiCircuit.maxAbsWeight] using hxk_wt') hdq_wt
+    obtain ⟨hdq_val, hdq_dp, hdq_wt', hdq_ev_c⟩ := appendTC0Subcircuit_step_m2 (2 * n) 0 78 108
+      stProdXkS.1 dq0C inpMulDq0 hxk_val.2.1 hxk_dp hxk_wt' hdq_wf (by dsimp only [dq0C]; omega) hdq_wt hinpDq_ok
     have hdq_w_lt : ∀ b < 2 * n, stDq0.2.getD b 0 < stDq0.1.length := fun b hb => by
       have hb' : b < stDq0.2.length := by rw [hdq_val.2.2.2, hdq_ol]; exact hb
       rw [List.getD_eq_getElem _ _ hb']; exact hdq_val.1 _ (List.getElem_mem hb')
@@ -3154,19 +3099,8 @@ theorem divModTC0_spec (n : Nat) :
           rw [hdq_val.2.2.1]; exact Nat.lt_of_lt_of_le (h0_lt_xkS j (by omega)) (by omega)
         exact ⟨hlt, hlt⟩
       · exact ⟨hdq_w_lt _ (by omega), hdq_w_lt _ (by omega)⟩
-    have hrem_val := appendTC0Subcircuit_valid (2 * n) stDq0.1 rem0C inpRem0 hdq_val.2.1 hrem_wf
-      fun j hj => (hinpRem_ok j hj).1
-    have hrem_ev_c := appendTC0Subcircuit_eval stDq0.1 rem0C inpRem0 hrem_wf
-      fun j hj => (hinpRem_ok j hj).2
-    have hrem_dp_c := appendTC0Subcircuit_depths stDq0.1.length 108 114 stDq0.1 rem0C inpRem0 le_rfl
-      (fun u _ => tc0Depths_getD_le_of_mem_le stDq0.1 108 hdq_dp_c.2 u)
-      (fun d hd => le_trans (hdq_dp_c.2 d hd) (by omega)) (by dsimp only [rem0C]; omega)
-      fun j hj => (hinpRem_ok j hj).2
-    have hrem_bd := appendTC0Subcircuit_bounds stDq0.1 rem0C inpRem0
-    have hrem_wt' : (TC0MultiCircuit.mk 0 stRem0.1 []).maxAbsWeight ≤ 1 := by
-      have hm1 : (TC0MultiCircuit.mk 0 stRem0.1 []).maxAbsWeight =
-          (TC0MultiCircuit.mk 0 stRem0.1 stRem0.2).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-      rw [hm1, hrem_bd.1]; exact max_le (by simpa [TC0MultiCircuit.maxAbsWeight] using hdq_wt') hrem_wt
+    obtain ⟨hrem_val, hrem_dp, hrem_wt', hrem_ev_c⟩ := appendTC0Subcircuit_step_m2 (2 * n) 0 108 114
+      stDq0.1 rem0C inpRem0 hdq_val.2.1 hdq_dp hdq_wt' hrem_wf (by dsimp only [rem0C]; omega) hrem_wt hinpRem_ok
     have hrem_w_lt : ∀ b < n, stRem0.2.getD b 0 < stRem0.1.length := fun b hb => by
       have hb' : b < stRem0.2.length := by rw [hrem_val.2.2.2, hrem_ol]; exact hb
       rw [List.getD_eq_getElem _ _ hb']; exact hrem_val.1 _ (List.getElem_mem hb')
@@ -3179,21 +3113,10 @@ theorem divModTC0_spec (n : Nat) :
           rw [hrem_val.2.2.1, hdq_val.2.2.1]
           exact Nat.lt_of_lt_of_le (h0_lt_xkS _ (by omega)) (by omega)
         exact ⟨hlt, hlt⟩
-    have hadj_val := appendTC0Subcircuit_valid (2 * n) stRem0.1 adjC inpAdj hrem_val.2.1 hadj_wf
-      fun j hj => (hinpAdj_ok j hj).1
-    have hadj_ev_c := appendTC0Subcircuit_eval stRem0.1 adjC inpAdj hadj_wf
-      fun j hj => (hinpAdj_ok j hj).2
-    have hadj_dp_c := appendTC0Subcircuit_depths stRem0.1.length 114 117 stRem0.1 adjC inpAdj le_rfl
-      (fun u _ => tc0Depths_getD_le_of_mem_le stRem0.1 114 hrem_dp_c.2 u)
-      (fun d hd => le_trans (hrem_dp_c.2 d hd) (by omega)) (by dsimp only [adjC]; omega)
-      fun j hj => (hinpAdj_ok j hj).2
-    have hadj_bd := appendTC0Subcircuit_bounds stRem0.1 adjC inpAdj
-    have hadj_wt' : (TC0MultiCircuit.mk 0 stAdj.1 []).maxAbsWeight ≤ 1 := by
-      have hm1 : (TC0MultiCircuit.mk 0 stAdj.1 []).maxAbsWeight =
-          (TC0MultiCircuit.mk 0 stAdj.1 stAdj.2).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-      rw [hm1, hadj_bd.1]; exact max_le (by simpa [TC0MultiCircuit.maxAbsWeight] using hrem_wt') hadj_wt
+    obtain ⟨hadj_val, hadj_dp, hadj_wt', hadj_ev_c⟩ := appendTC0Subcircuit_step_m2 (2 * n) 0 114 117
+      stRem0.1 adjC inpAdj hrem_val.2.1 hrem_dp hrem_wt' hadj_wf (by dsimp only [adjC]; omega) hadj_wt hinpAdj_ok
     have hadj_w_lt : stAdj.2.getD 0 0 < stAdj.1.length := by
-      have h0a : 0 < stAdj.2.length := by rw [hadj_val.2.2.2, hadj_ol]; decide
+      have h0a : 0 < stAdj.2.length := by rw [hadj_val.2.2.2, hadj_ol]; exact Nat.zero_lt_succ 0
       rw [List.getD_eq_getElem _ _ h0a]; exact hadj_val.1 _ (List.getElem_mem h0a)
     have hq0_lt_adj : ∀ b < n, q0Wires.getD b 0 < stAdj.1.length := fun b hb => by
       have h1 : q0Wires.getD b 0 < stDq0.1.length := by
@@ -3207,19 +3130,8 @@ theorem divModTC0_spec (n : Nat) :
       · exact ⟨hq0_lt_adj _ h1, hq0_lt_adj _ h1⟩
       · exact ⟨hadj_w_lt, hadj_w_lt⟩
       · simp [WireSrc.valid]
-    have hq_val := appendTC0Subcircuit_valid (2 * n) stAdj.1 addQC inpAddQ hadj_val.2.1 hq_wf
-      fun j hj => (hinpAddQ_ok j hj).1
-    have hq_ev_c := appendTC0Subcircuit_eval stAdj.1 addQC inpAddQ hq_wf
-      fun j hj => (hinpAddQ_ok j hj).2
-    have hq_dp_c := appendTC0Subcircuit_depths stAdj.1.length 117 122 stAdj.1 addQC inpAddQ le_rfl
-      (fun u _ => tc0Depths_getD_le_of_mem_le stAdj.1 117 hadj_dp_c.2 u)
-      (fun d hd => le_trans (hadj_dp_c.2 d hd) (by omega)) (by dsimp only [addQC]; omega)
-      fun j hj => (hinpAddQ_ok j hj).2
-    have hq_bd := appendTC0Subcircuit_bounds stAdj.1 addQC inpAddQ
-    have hq_wt' : (TC0MultiCircuit.mk (2 * n) stQ.1 []).maxAbsWeight ≤ 1 := by
-      have hm1 : (TC0MultiCircuit.mk (2 * n) stQ.1 []).maxAbsWeight =
-          (TC0MultiCircuit.mk 0 stQ.1 stQ.2).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-      rw [hm1, hq_bd.1]; exact max_le (by simpa [TC0MultiCircuit.maxAbsWeight] using hadj_wt') hq_wt
+    obtain ⟨hq_val, hq_dp, hq_wt', hq_ev_c⟩ := appendTC0Subcircuit_step_m2 (2 * n) 0 117 122
+      stAdj.1 addQC inpAddQ hadj_val.2.1 hadj_dp hadj_wt' hq_wf (by dsimp only [addQC]; omega) hq_wt hinpAddQ_ok
     have hmask_step : ∀ g ∈ maskRGates, ∃ ws wts th, g = TC0GateOp.ltf ws wts th ∧ ws.length = wts.length ∧
         (∀ u ∈ ws, u < stQ.1.length) ∧ (∀ wt ∈ wts, Int.natAbs wt ≤ 1) := by
       intro g hg; obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hg; rw [List.mem_range] at hb
@@ -3231,13 +3143,10 @@ theorem divModTC0_spec (n : Nat) :
           rw [hq_val.2.2.1]; exact Nat.lt_of_lt_of_le h1 (by omega)
         · rw [hq_val.2.2.1]; exact Nat.lt_of_lt_of_le hadj_w_lt (by omega)
       · simp only [List.mem_cons, List.not_mem_nil, or_false] at hwt
-        rcases hwt with rfl | rfl <;> decide
+        exact wt_mem_pair1m1 hwt
     obtain ⟨hr_len, hr_olen, hr_olt, hr_val, hr_dp, hr_wt, hr_ev⟩ :=
-      appendLTFLayer_step_m2 (2 * n) 122 1 1 stQ.1 maskRGates hq_val.2.1 hq_dp_c.2 hq_wt' hmask_step
-    have hwt_out : (TC0MultiCircuit.mk (2 * n) stR.1 (stQ.2.take n ++ stR.2)).maxAbsWeight ≤ 1 := by
-      have hm1 : (TC0MultiCircuit.mk (2 * n) stR.1 (stQ.2.take n ++ stR.2)).maxAbsWeight =
-          (TC0MultiCircuit.mk (2 * n) stR.1 []).maxAbsWeight := by simp [TC0MultiCircuit.maxAbsWeight]
-      rw [hm1]; exact le_trans hr_wt (by decide)
+      appendLTFLayer_step_m2 (2 * n) 122 1 1 stQ.1 maskRGates hq_val.2.1 hq_dp hq_wt' hmask_step
+    have hwt_out : (TC0MultiCircuit.mk (2 * n) stR.1 (stQ.2.take n ++ stR.2)).maxAbsWeight ≤ 1 := hr_wt
     have hsize : stR.1.length ≤ (131072 * (n + 4) ^ 4) ^ 6 := by
       have hlen_shape : stR.1.length =
           2 * n + n + (n * n + n * (2 * n)) + (n + 2 * n) + (2 * (n + 1) + gU) +
@@ -3285,26 +3194,17 @@ theorem divModTC0_spec (n : Nat) :
     let vDq0 := tc0EvalGates x stDq0.1 []; let vRem0 := tc0EvalGates x stRem0.1 []
     let vAdj := tc0EvalGates x stAdj.1 []; let vQ := tc0EvalGates x stQ.1 []; let vR := tc0EvalGates x stR.1 []
     have hinpXk_word : evalWireSrcWord x vRec xkSC.varCount inpMulXkS =
-        natToBits W Xk ++ natToBits W S := by
-      apply List.ext_getElem
-      · dsimp only [evalWireSrcWord]
-        rw [List.length_map, List.length_range, hxk_vc, List.length_append, natToBits_length,
-          natToBits_length, Nat.two_mul]
-      · intro j hj1 _; dsimp only [evalWireSrcWord] at hj1 ⊢
-        rw [List.length_map, List.length_range, hxk_vc] at hj1
-        rw [List.getElem_map, List.getElem_range]; dsimp only [inpMulXkS]
-        split_ifs with h1 h2 <;> simp only [WireSrc.eval]
-        · dsimp only [vRec, normOuts, r]
-          rw [hr_Xk j h2, List.getElem_append_left (by rw [natToBits_length]; exact h1),
-            getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact h1)]
-        · rw [List.getElem_append_left (by rw [natToBits_length]; exact h1),
-            getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact h1)]
-          exact (testBit_eq_false_of_lt_pow hXk_lt (by omega)).symm
-        · dsimp only [vRec, sumSWires, r]
-          rw [hr_S (j - W) (by show j - W < W; clear * - hj1 h1; omega),
-            List.getElem_append_right (by rw [natToBits_length]; omega)]
-          simp only [natToBits_length]
-          exact (getElem_natToBits_m2 W S (j - W) (by rw [natToBits_length]; omega)).symm
+        natToBits W Xk ++ natToBits W S :=
+      evalWireSrcWord_append_bits x vRec inpMulXkS (by rw [hxk_vc, Nat.two_mul])
+        (fun j h1 => by
+          dsimp only [inpMulXkS]; split_ifs with h2 <;> simp only [WireSrc.eval]
+          · exact hr_Xk j h2
+          · exact (testBit_eq_false_of_lt_pow hXk_lt (by clear * - h2; omega)).symm)
+        (fun j hge hj => by
+          rw [hxk_vc] at hj; dsimp only [inpMulXkS]
+          rw [ite_eq_right_iff.mpr fun h => absurd h (Nat.not_lt_of_ge hge)]; simp only [WireSrc.eval]
+          have hjW : j - W < W := by clear * - hj hge; omega
+          exact hr_S (j - W) hjW)
     have hxk_eval_eq : stProdXkS.2.map (lookup vXkS) = natToBits (W + W) (Xk * S) := by
       rw [(hxk_ev_c x).2, hinpXk_word, hxk_ev _ (by
         rw [List.length_append, natToBits_length, natToBits_length, Nat.two_mul]),
@@ -3315,31 +3215,20 @@ theorem divModTC0_spec (n : Nat) :
     have hq0_eval_eq : q0Wires.map (lookup vXkS) = natToBits n q₀ := by
       dsimp only [q0Wires]
       rw [List.map_take, List.map_drop, hxk_eval_eq, natToBits_drop_eq, natToBits_take_prefix_m2 n W q₀ hn_le_W]
-    have hq0_bit : ∀ b < n, lookup vXkS (q0Wires.getD b 0) = q₀.testBit b := fun b hb => by
-      have hb' : b < q0Wires.length := by rw [hq0_len]; exact hb
-      have hg := congrArg (fun l : List Bool => l.getD b false) hq0_eval_eq
-      rw [List.getD_eq_getElem _ false (by rw [List.length_map]; exact hb'), List.getElem_map,
-        List.getD_eq_getElem (natToBits n q₀) false (by rw [natToBits_length]; exact hb),
-        getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact hb)] at hg
-      rw [List.getD_eq_getElem q0Wires 0 hb']; exact hg
+    have hq0_bit : ∀ b < n, lookup vXkS (q0Wires.getD b 0) = q₀.testBit b := fun b hb =>
+      getD_testBit_of_map_eq hq0_len hb hq0_eval_eq
     have hvXkS_0 : ∀ u₀ < 2 * n, lookup vXkS u₀ = lookup x u₀ := fun u₀ hu₀ => by
       dsimp only [vXkS]; rw [(hxk_ev_c x).1 _ (hr_0_lt u₀ hu₀), hr_0 u₀ hu₀]
     have hinpDq_word : evalWireSrcWord x vXkS dq0C.varCount inpMulDq0 =
-        natToBits n D ++ natToBits n q₀ := by
-      apply List.ext_getElem
-      · dsimp only [evalWireSrcWord]
-        rw [List.length_map, List.length_range, hdq_vc, List.length_append, natToBits_length,
-          natToBits_length, Nat.two_mul]
-      · intro j hj1 _; dsimp only [evalWireSrcWord] at hj1 ⊢
-        rw [List.length_map, List.length_range, hdq_vc] at hj1
-        rw [List.getElem_map, List.getElem_range]; dsimp only [inpMulDq0]
-        split_ifs with h1 <;> simp only [WireSrc.eval]
-        · rw [hvXkS_0 (n + j) (by omega), hx_D j h1,
-            List.getElem_append_left (by rw [natToBits_length]; exact h1),
-            getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact h1)]
-        · rw [hq0_bit (j - n) (by omega), List.getElem_append_right (by rw [natToBits_length]; omega)]
-          simp only [natToBits_length]
-          exact (getElem_natToBits_m2 n q₀ (j - n) (by rw [natToBits_length]; omega)).symm
+        natToBits n D ++ natToBits n q₀ :=
+      evalWireSrcWord_append_bits x vXkS inpMulDq0 (by rw [hdq_vc, Nat.two_mul])
+        (fun j h1 => by
+          dsimp only [inpMulDq0]; split_ifs; simp only [WireSrc.eval]
+          rw [hvXkS_0 (n + j) (by clear * - h1; omega), hx_D j h1])
+        (fun j hge hj => by
+          rw [hdq_vc] at hj; dsimp only [inpMulDq0]; split_ifs with h1 <;> simp only [WireSrc.eval]
+          · exact absurd h1 (Nat.not_lt_of_ge hge)
+          · exact hq0_bit (j - n) (by clear * - hj hge; omega))
     have hdq_eval_eq : stDq0.2.map (lookup vDq0) = natToBits (2 * n) (D * q₀) := by
       rw [(hdq_ev_c x).2, hinpDq_word, hdq_ev _ (by
         rw [List.length_append, natToBits_length, natToBits_length, Nat.two_mul]),
@@ -3355,53 +3244,37 @@ theorem divModTC0_spec (n : Nat) :
     have hvDq_0 : ∀ u₀ < 2 * n, lookup vDq0 u₀ = lookup x u₀ := fun u₀ hu₀ => by
       dsimp only [vDq0]; rw [(hdq_ev_c x).1 _ (h0_lt_xkS u₀ hu₀), hvXkS_0 u₀ hu₀]
     have hinpRem_word : evalWireSrcWord x vDq0 rem0C.varCount inpRem0 =
-        natToBits n X ++ natToBits n (D * q₀) := by
-      apply List.ext_getElem
-      · dsimp only [evalWireSrcWord]
-        rw [List.length_map, List.length_range, hrem_vc, List.length_append, natToBits_length,
-          natToBits_length, Nat.two_mul]
-      · intro j hj1 _; dsimp only [evalWireSrcWord] at hj1 ⊢
-        rw [List.length_map, List.length_range, hrem_vc] at hj1
-        rw [List.getElem_map, List.getElem_range]; dsimp only [inpRem0]
-        split_ifs with h1 <;> simp only [WireSrc.eval]
-        · rw [hvDq_0 j (by omega), hx_X j h1, List.getElem_append_left (by rw [natToBits_length]; exact h1),
-            getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact h1)]
-        · rw [hdq_bit (j - n) (by omega), List.getElem_append_right (by rw [natToBits_length]; omega)]
-          simp only [natToBits_length]
-          exact (getElem_natToBits_m2 n (D * q₀) (j - n) (by rw [natToBits_length]; omega)).symm
+        natToBits n X ++ natToBits n (D * q₀) :=
+      evalWireSrcWord_append_bits x vDq0 inpRem0 (by rw [hrem_vc, Nat.two_mul])
+        (fun j h1 => by
+          dsimp only [inpRem0]; split_ifs; simp only [WireSrc.eval]
+          rw [hvDq_0 j (by clear * - h1; omega), hx_X j h1])
+        (fun j hge hj => by
+          rw [hrem_vc] at hj; dsimp only [inpRem0]; split_ifs with h1 <;> simp only [WireSrc.eval]
+          · exact absurd h1 (Nat.not_lt_of_ge hge)
+          · exact hdq_bit (j - n) (by clear * - hj hge; omega))
     have hrem_eval_eq : stRem0.2.map (lookup vRem0) = natToBits n rem₀ := by
       rw [(hrem_ev_c x).2, hinpRem_word, hrem_ev _ (by
         rw [List.length_append, natToBits_length, natToBits_length, Nat.two_mul]),
         List.take_left' (natToBits_length _ _), List.drop_left' (natToBits_length _ _),
         bitsToNat_natToBits, bitsToNat_natToBits, Nat.mod_eq_of_lt hX_lt,
         Nat.mod_eq_of_lt (lt_of_le_of_lt hDq_X hX_lt)]
-    have hrem_bit : ∀ b < n, lookup vRem0 (stRem0.2.getD b 0) = rem₀.testBit b := fun b hb => by
-      have hb' : b < stRem0.2.length := by rw [hrem_val.2.2.2, hrem_ol]; exact hb
-      have hg := congrArg (fun l : List Bool => l.getD b false) hrem_eval_eq
-      rw [List.getD_eq_getElem _ false (by rw [List.length_map]; exact hb'), List.getElem_map,
-        List.getD_eq_getElem (natToBits n rem₀) false (by rw [natToBits_length]; exact hb),
-        getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact hb)] at hg
-      rw [List.getD_eq_getElem stRem0.2 0 hb']; exact hg
+    have hrem_bit : ∀ b < n, lookup vRem0 (stRem0.2.getD b 0) = rem₀.testBit b := fun b hb =>
+      getD_testBit_of_map_eq (by rw [hrem_val.2.2.2, hrem_ol]) hb hrem_eval_eq
     have hvRem_0 : ∀ u₀ < 2 * n, lookup vRem0 u₀ = lookup x u₀ := fun u₀ hu₀ => by
       dsimp only [vRem0]
       rw [(hrem_ev_c x).1 _ (by rw [hdq_val.2.2.1]; exact Nat.lt_of_lt_of_le (h0_lt_xkS u₀ hu₀) (by omega)),
         hvDq_0 u₀ hu₀]
     have hinpAdj_word : evalWireSrcWord x vRem0 adjC.varCount inpAdj =
-        natToBits n rem₀ ++ natToBits n D := by
-      apply List.ext_getElem
-      · dsimp only [evalWireSrcWord]
-        rw [List.length_map, List.length_range, hadj_vc, List.length_append, natToBits_length,
-          natToBits_length, Nat.two_mul]
-      · intro j hj1 _; dsimp only [evalWireSrcWord] at hj1 ⊢
-        rw [List.length_map, List.length_range, hadj_vc] at hj1
-        rw [List.getElem_map, List.getElem_range]; dsimp only [inpAdj]
-        split_ifs with h1 <;> simp only [WireSrc.eval]
-        · rw [hrem_bit j h1, List.getElem_append_left (by rw [natToBits_length]; exact h1),
-            getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact h1)]
-        · rw [hvRem_0 (n + (j - n)) (by omega), hx_D (j - n) (by omega),
-            List.getElem_append_right (by rw [natToBits_length]; omega)]
-          simp only [natToBits_length]
-          exact (getElem_natToBits_m2 n D (j - n) (by rw [natToBits_length]; omega)).symm
+        natToBits n rem₀ ++ natToBits n D :=
+      evalWireSrcWord_append_bits x vRem0 inpAdj (by rw [hadj_vc, Nat.two_mul])
+        (fun j h1 => by
+          dsimp only [inpAdj]; split_ifs; simp only [WireSrc.eval]
+          exact hrem_bit j h1)
+        (fun j hge hj => by
+          rw [hadj_vc] at hj; dsimp only [inpAdj]; split_ifs with h1 <;> simp only [WireSrc.eval]
+          · exact absurd h1 (Nat.not_lt_of_ge hge)
+          · rw [hvRem_0 (n + (j - n)) (by clear * - hge hj; omega), hx_D (j - n) (by clear * - hge hj; omega)])
     have hadj_eval_eq : stAdj.2.map (lookup vAdj) = [adj] := by
       rw [(hadj_ev_c x).2, hinpAdj_word, hadj_ev _ (by
         rw [List.length_append, natToBits_length, natToBits_length, Nat.two_mul]),
@@ -3409,7 +3282,7 @@ theorem divModTC0_spec (n : Nat) :
         bitsToNat_natToBits, bitsToNat_natToBits, Nat.mod_eq_of_lt (lt_of_le_of_lt (Nat.sub_le _ _) hX_lt),
         Nat.mod_eq_of_lt hD_lt]
     have hadj_bit : lookup vAdj (stAdj.2.getD 0 0) = adj := by
-      have h0a : 0 < stAdj.2.length := by rw [hadj_val.2.2.2, hadj_ol]; decide
+      have h0a : 0 < stAdj.2.length := by rw [hadj_val.2.2.2, hadj_ol]; exact Nat.zero_lt_succ 0
       have hg := congrArg (fun l : List Bool => l.getD 0 false) hadj_eval_eq
       rw [List.getD_eq_getElem _ false (by rw [List.length_map]; exact h0a), List.getElem_map] at hg
       rw [List.getD_eq_getElem stAdj.2 0 h0a]; simpa using hg
@@ -3420,26 +3293,18 @@ theorem divModTC0_spec (n : Nat) :
       dsimp only [vAdj]
       rw [(hadj_ev_c x).1 _ h2, (hrem_ev_c x).1 _ h1, (hdq_ev_c x).1 _ (hq0_w_lt b hb), hq0_bit b hb]
     have hinpAddQ_word : evalWireSrcWord x vAdj addQC.varCount inpAddQ =
-        natToBits n q₀ ++ natToBits n adj.toNat := by
-      apply List.ext_getElem
-      · dsimp only [evalWireSrcWord]
-        rw [List.length_map, List.length_range, hq_vc, List.length_append, natToBits_length,
-          natToBits_length, Nat.two_mul]
-      · intro j hj1 _; dsimp only [evalWireSrcWord] at hj1 ⊢
-        rw [List.length_map, List.length_range, hq_vc] at hj1
-        rw [List.getElem_map, List.getElem_range]; dsimp only [inpAddQ]
-        split_ifs with h1 h2 <;> simp only [WireSrc.eval]
-        · rw [hvAdj_q0 j h1, List.getElem_append_left (by rw [natToBits_length]; exact h1),
-            getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact h1)]
-        · rw [hadj_bit, List.getElem_append_right (by rw [natToBits_length]; omega)]
-          simp only [natToBits_length, show j - n = 0 from by omega]
-          rw [getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; exact hn_pos)]
-          cases adj <;> simp
-        · rw [List.getElem_append_right (by rw [natToBits_length]; omega)]
-          simp only [natToBits_length]
-          rw [getElem_natToBits_m2 _ _ _ (by rw [natToBits_length]; omega)]
-          have h_adj : adj.toNat < 2 ^ 1 := by cases adj <;> decide
-          exact (testBit_eq_false_of_lt_pow h_adj (by clear * - h1 h2; omega)).symm
+        natToBits n q₀ ++ natToBits n adj.toNat :=
+      evalWireSrcWord_append_bits x vAdj inpAddQ (by rw [hq_vc, Nat.two_mul])
+        (fun j h1 => by
+          dsimp only [inpAddQ]; split_ifs; simp only [WireSrc.eval]
+          exact hvAdj_q0 j h1)
+        (fun j hge _ => by
+          dsimp only [inpAddQ]; split_ifs with h1 h2 <;> simp only [WireSrc.eval]
+          · exact absurd h1 (Nat.not_lt_of_ge hge)
+          · rw [hadj_bit, show j - n = 0 by clear * - hge h2; omega]
+            cases h_a : adj <;> simp
+          · have h_adj : adj.toNat < 2 ^ 1 := Nat.lt_succ_of_le (Bool.toNat_le adj)
+            exact (testBit_eq_false_of_lt_pow h_adj (by clear * - hge h2; omega)).symm)
     have hq_eval_eq : (stQ.2.take n).map (lookup vQ) = natToBits n (q₀ + adj.toNat) := by
       have hfull : stQ.2.map (lookup vQ) = natToBits (n + 1) (q₀ + adj.toNat) := by
         rw [(hq_ev_c x).2, hinpAddQ_word, hq_ev _ (by
