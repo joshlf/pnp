@@ -143,6 +143,8 @@ PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
 PNP.BIKPPNullstellensatzDesignLB
 PNP.BIKPPWBijectivePHPAC0FregeLB
+PNP.BIPSFBDDAndCachingLowerBounds
+PNP.BIPSFormulaCachingSeparations
 PNP.BISIndependentSetWidthAndSizeLB
 PNP.BISRandomGraphIndSetConcentration
 PNP.BKPSDPLLOrderedAverageCase
@@ -502,6 +504,7 @@ PNP.ExtendedAndSubstitutionFregeBasis
 PNP.ExtendedAndSubstitutionFregeCore
 PNP.ExtendedAndSubstitutionFregeEquiv
 PNP.ExtendedAndSubstitutionFregeSFToEF
+PNP.ExtendedFregeSimulatesHajos
 PNP.ExtendedFregeTFNPWitnessing
 PNP.ExtendedPolynomialCalculusBridge
 PNP.ExtendedPolynomialCalculusCore
@@ -533,6 +536,7 @@ PNP.FiniteTableMachine
 PNP.FiniteTesting
 PNP.FinitisticConsistencyAndRefCore
 PNP.FirstOrderTreeVsDAGResolutionAtlas
+PNP.FormulaCachingAndFBDDCore
 PNP.FormulaEvalAndNC1Atlas
 PNP.FramedCallCandidate
 PNP.FramedCallLayout
@@ -562,6 +566,7 @@ PNP.GodelSpeedupAndProofLengthAtlas
 PNP.GrandBarrierSynthesis
 PNP.GraphBijectivePHPExpanderResLB
 PNP.GraphBranchWidthAndTreeWidthCore
+PNP.GraphColoringAndHajosEFAtlas
 PNP.GraphColoringProofComplexityAtlas
 PNP.GraphIndependentSetProofComplexityAtlas
 PNP.GraphKColoringCNFCore
@@ -574,6 +579,8 @@ PNP.HANegativeTranslation
 PNP.HFSWordTable
 PNP.HYElementarySymmetricFormulaLB
 PNP.HYHomogeneousVsNonHomogeneousSeps
+PNP.HajosCalculusCore
+PNP.HajosSimulatesExtendedFrege
 PNP.HardMatrixIdentitiesER
 PNP.HardMatrixIdentitiesERCore
 PNP.HardMatrixIdentitiesF2IPS
@@ -746,6 +753,7 @@ PNP.MaltsevLinearCSPLowerBounds
 PNP.MaltsevLinearCSPSeparations
 PNP.MaltsevLinearCSPSeparationsCore
 PNP.MatrixProofComplexityAtlas
+PNP.MemoizedDPLLAndCachingAtlas
 PNP.MerlinArthurProofSystemsAndCollapse
 PNP.MinskyPartrec
 PNP.ModalFregeCalculiCore
@@ -1086,6 +1094,8 @@ PNP.ResKVerifierCore
 PNP.ResXorLinearAlgebraCore
 PNP.ResolutionAutomatabilityHardness
 PNP.ResolutionBlackboardSpaceCore
+PNP.ResolutionDepthAndSearchTreeCore
+PNP.ResolutionDepthComplexityAtlas
 PNP.ResolutionSpaceTimeGrandAtlas
 PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas
@@ -1271,6 +1281,8 @@ PNP.UniformTC0ArithmeticLowerBounds
 PNP.UniversalMachineNKt
 PNP.UniversalRelationKRWLowerBound
 PNP.UrquhartAsymmetricSymResLowerBounds
+PNP.UrquhartDepthAdversaryEngine
+PNP.UrquhartTseitinAndPHPDepthLB
 PNP.V0AndV1LocalSearchWitnessing
 PNP.V0ExtSubstCong
 PNP.V0V1SearchPrincipleExtensions

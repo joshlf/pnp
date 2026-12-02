@@ -144,6 +144,8 @@ import PNP.BIKPPAllPrimeAlgebraicIncomparability
 import PNP.BIKPPNullstellensatzDesignCore
 import PNP.BIKPPNullstellensatzDesignLB
 import PNP.BIKPPWBijectivePHPAC0FregeLB
+import PNP.BIPSFBDDAndCachingLowerBounds
+import PNP.BIPSFormulaCachingSeparations
 import PNP.BISIndependentSetWidthAndSizeLB
 import PNP.BISRandomGraphIndSetConcentration
 import PNP.BKPSDPLLOrderedAverageCase
@@ -503,6 +505,7 @@ import PNP.ExtendedAndSubstitutionFregeBasis
 import PNP.ExtendedAndSubstitutionFregeCore
 import PNP.ExtendedAndSubstitutionFregeEquiv
 import PNP.ExtendedAndSubstitutionFregeSFToEF
+import PNP.ExtendedFregeSimulatesHajos
 import PNP.ExtendedFregeTFNPWitnessing
 import PNP.ExtendedPolynomialCalculusBridge
 import PNP.ExtendedPolynomialCalculusCore
@@ -534,6 +537,7 @@ import PNP.FiniteTableMachine
 import PNP.FiniteTesting
 import PNP.FinitisticConsistencyAndRefCore
 import PNP.FirstOrderTreeVsDAGResolutionAtlas
+import PNP.FormulaCachingAndFBDDCore
 import PNP.FormulaEvalAndNC1Atlas
 import PNP.FramedCallCandidate
 import PNP.FramedCallLayout
@@ -563,6 +567,7 @@ import PNP.GodelSpeedupAndProofLengthAtlas
 import PNP.GrandBarrierSynthesis
 import PNP.GraphBijectivePHPExpanderResLB
 import PNP.GraphBranchWidthAndTreeWidthCore
+import PNP.GraphColoringAndHajosEFAtlas
 import PNP.GraphColoringProofComplexityAtlas
 import PNP.GraphIndependentSetProofComplexityAtlas
 import PNP.GraphKColoringCNFCore
@@ -575,6 +580,8 @@ import PNP.HANegativeTranslation
 import PNP.HFSWordTable
 import PNP.HYElementarySymmetricFormulaLB
 import PNP.HYHomogeneousVsNonHomogeneousSeps
+import PNP.HajosCalculusCore
+import PNP.HajosSimulatesExtendedFrege
 import PNP.HardMatrixIdentitiesER
 import PNP.HardMatrixIdentitiesERCore
 import PNP.HardMatrixIdentitiesF2IPS
@@ -747,6 +754,7 @@ import PNP.MaltsevLinearCSPLowerBounds
 import PNP.MaltsevLinearCSPSeparations
 import PNP.MaltsevLinearCSPSeparationsCore
 import PNP.MatrixProofComplexityAtlas
+import PNP.MemoizedDPLLAndCachingAtlas
 import PNP.MerlinArthurProofSystemsAndCollapse
 import PNP.MinskyPartrec
 import PNP.ModalFregeCalculiCore
@@ -1087,6 +1095,8 @@ import PNP.ResKVerifierCore
 import PNP.ResXorLinearAlgebraCore
 import PNP.ResolutionAutomatabilityHardness
 import PNP.ResolutionBlackboardSpaceCore
+import PNP.ResolutionDepthAndSearchTreeCore
+import PNP.ResolutionDepthComplexityAtlas
 import PNP.ResolutionSpaceTimeGrandAtlas
 import PNP.ResolutionTimeSpaceTradeoffAtlas
 import PNP.ResolutionWidthGameAndSAAtlas
@@ -1272,6 +1282,8 @@ import PNP.UniformTC0ArithmeticLowerBounds
 import PNP.UniversalMachineNKt
 import PNP.UniversalRelationKRWLowerBound
 import PNP.UrquhartAsymmetricSymResLowerBounds
+import PNP.UrquhartDepthAdversaryEngine
+import PNP.UrquhartTseitinAndPHPDepthLB
 import PNP.V0AndV1LocalSearchWitnessing
 import PNP.V0ExtSubstCong
 import PNP.V0V1SearchPrincipleExtensions
