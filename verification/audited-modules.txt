@@ -445,6 +445,9 @@ PNP.ChvatalSzemerediRandomResLB
 PNP.CircuitClosureCollapse
 PNP.CircuitClosureOracle
 PNP.CircuitLowerBoundUnprovabilityAtlas
+PNP.CircularProofsAtseriasLauriaAtlas
+PNP.CircularResolutionFlowCore
+PNP.CircularResolutionToSheraliAdams
 PNP.ClassicalEmbedding
 PNP.ClassicalFregeAndBussTranslation
 PNP.ClassicalFregeCore
@@ -1452,6 +1455,7 @@ PNP.SeqCPLSQuantifiers
 PNP.SheraliAdamsCore
 PNP.SheraliAdamsCountingLogicAtlas
 PNP.SheraliAdamsPHPLowerBound
+PNP.SheraliAdamsToCircularResolution
 PNP.SherstovApproxDegreeDualCore
 PNP.SherstovDiscrepancyAndCommLB
 PNP.SherstovPatternMatrixSpectrumCore

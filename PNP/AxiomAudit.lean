@@ -446,6 +446,9 @@ import PNP.ChvatalSzemerediRandomResLB
 import PNP.CircuitClosureCollapse
 import PNP.CircuitClosureOracle
 import PNP.CircuitLowerBoundUnprovabilityAtlas
+import PNP.CircularProofsAtseriasLauriaAtlas
+import PNP.CircularResolutionFlowCore
+import PNP.CircularResolutionToSheraliAdams
 import PNP.ClassicalEmbedding
 import PNP.ClassicalFregeAndBussTranslation
 import PNP.ClassicalFregeCore
@@ -1453,6 +1456,7 @@ import PNP.SeqCPLSQuantifiers
 import PNP.SheraliAdamsCore
 import PNP.SheraliAdamsCountingLogicAtlas
 import PNP.SheraliAdamsPHPLowerBound
+import PNP.SheraliAdamsToCircularResolution
 import PNP.SherstovApproxDegreeDualCore
 import PNP.SherstovDiscrepancyAndCommLB
 import PNP.SherstovPatternMatrixSpectrumCore
