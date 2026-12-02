@@ -666,6 +666,7 @@ PNP.FinitisticConsistencyAndRefCore
 PNP.FirstOrderTreeVsDAGResolutionAtlas
 PNP.FormulaCachingAndFBDDCore
 PNP.FormulaEvalAndNC1Atlas
+PNP.ForrelationQuantumQueryCore
 PNP.FractionalCoversKKNAtlas
 PNP.FractionalRectangleCoverCore
 PNP.FramedCallCandidate
@@ -1099,6 +1100,7 @@ PNP.OracleOneQueryScans
 PNP.OracleOneQueryStages
 PNP.OraclePhysicalTransducer
 PNP.OracleRawProgramLimit
+PNP.OracleSeparationBQPPHAtlas
 PNP.OracleTapeMachine
 PNP.OracleTapePrimitive
 PNP.OracleTrigger
@@ -1310,6 +1312,8 @@ PNP.RazMcKenzieLiftingTheorem
 PNP.RazPermanentDeterminantMultilinearLB
 PNP.RazRazborovWPHPDAGResLB
 PNP.RazShpilkaDeterministicNCPIT
+PNP.RazTalAC0FourierTailCore
+PNP.RazTalOracleSeparationTheorem
 PNP.RazTzameretMultilinearPHPCore
 PNP.RazTzameretMultilinearPHPProof
 PNP.RazYehudayoffExpLBAndHierarchy

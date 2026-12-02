@@ -667,6 +667,7 @@ import PNP.FinitisticConsistencyAndRefCore
 import PNP.FirstOrderTreeVsDAGResolutionAtlas
 import PNP.FormulaCachingAndFBDDCore
 import PNP.FormulaEvalAndNC1Atlas
+import PNP.ForrelationQuantumQueryCore
 import PNP.FractionalCoversKKNAtlas
 import PNP.FractionalRectangleCoverCore
 import PNP.FramedCallCandidate
@@ -1100,6 +1101,7 @@ import PNP.OracleOneQueryScans
 import PNP.OracleOneQueryStages
 import PNP.OraclePhysicalTransducer
 import PNP.OracleRawProgramLimit
+import PNP.OracleSeparationBQPPHAtlas
 import PNP.OracleTapeMachine
 import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
@@ -1311,6 +1313,8 @@ import PNP.RazMcKenzieLiftingTheorem
 import PNP.RazPermanentDeterminantMultilinearLB
 import PNP.RazRazborovWPHPDAGResLB
 import PNP.RazShpilkaDeterministicNCPIT
+import PNP.RazTalAC0FourierTailCore
+import PNP.RazTalOracleSeparationTheorem
 import PNP.RazTzameretMultilinearPHPCore
 import PNP.RazTzameretMultilinearPHPProof
 import PNP.RazYehudayoffExpLBAndHierarchy
