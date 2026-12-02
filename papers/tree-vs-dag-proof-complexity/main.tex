@@ -69,6 +69,12 @@
 
 % Notation macros
 \newcommand{\TreeRes}{\mathsf{TreeRes}}
+\newcommand{\UnitRes}{\mathsf{UnitRes}}
+\newcommand{\InputRes}{\mathsf{InputRes}}
+\newcommand{\OrderedRes}{\mathsf{OrderedRes}}
+\newcommand{\LinearRes}{\mathsf{LinearRes}}
+\newcommand{\TreeResK}{\mathsf{Tree\text{-}Res}(k)}
+\newcommand{\ResK}{\mathsf{Res}(k)}
 \newcommand{\RegRes}{\mathsf{RegularRes}}
 \newcommand{\PoolRes}{\mathsf{PoolRes}}
 \newcommand{\CDCLRestarts}{\mathsf{CDCL{+}Restarts}}
@@ -115,7 +121,7 @@
 \makeatother
 \emergencystretch=2.2em
 
-\title{\textbf{A Formalized Phase-Transition Atlas for Tree-like versus DAG-like, Parameterized, Optimal-Tradeoff, and Interactive Propositional Proof Complexity in Lean~4}}
+\title{\textbf{A Formalized Phase-Transition Atlas for Tree-like versus DAG-like, Sub-Resolution, Space, Autarky, Parameterized, Optimal-Tradeoff, and Interactive Propositional Proof Complexity in Lean~4}}
 
 \author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 formalization and manuscript drafting were carried out with AI assistance under human architectural direction, theorem specification review, and automated Lean~4 kernel auditing.}}
 
@@ -125,15 +131,15 @@
 \maketitle
 
 \begin{abstract}
-We present a Lean~4 formalization of the classical phase transition separating weak tree-like propositional proof systems and SAT-solver calculi from balanced general Frege systems, parameterized proof complexity, optimal size--width and size--degree trade-offs, and interactive Skeptic--Liar and Merlin--Arthur proof systems, verified across 40 self-contained modules totaling 91,535 lines and 20,672 kernel-checked declarations (16,926 choice-free [81.9\%], 20,648 computable [99.88\%], 24 \texttt{noncomputable} definitions, zero \texttt{sorry}s, and zero custom axioms). First, we formalize the complete six-tier SAT-solver and Resolution proof-complexity lattice $\TreeRes (= \mathsf{DPLL}) \psep \RegRes (= \SearchROBP) \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots \psep \mathrm{Res}(k) \psep \ACzF$: we verify read-once branching-program duality, the ordering principle $\GT_n$ and the totality-free least number principle $\mathrm{LNP}_n$, Van Gelder's pool resolution with an $O(k^6)$ refutation of deterministic guarded $\GT'_k$ separating $\RegRes \psep \PoolRes$, and a genuine asserting-$1\mathrm{UIP}$ $\CDCLRestarts$ transition calculus proved polynomially equivalent to general $\DAGRes$ via unit-propagation absorption. We also formalize asymmetric Prover--Delayer games (\id{NatMassDelayer}, \id{FracAsymDelayer}), contrasting an $O(\log n)$ symmetric comb ceiling with a factorial $\lfloor(n+1)/2\rfloor!$ tree-resolution lower bound on $\PHP_n$, and verify Riis's combinatorial complexity gap dichotomy for propositional translations of pure relational $\forall^a \exists^b$ sentences (either $2^{\Omega(n)}$ $\TreeRes$ size via compactness from an infinite model, or $\mathrm{poly}(n)$ and $O(1)$ size via bounded Herbrand refutation). Second, we separate tree-like from DAG-like reasoning in Cutting Planes ($\TreeCP \psep \DAGCP$ and $\TreeCP \pincomp \DAGRes$) via real communication protocols, Lindsey's inner-product discrepancy lemma, and $\mathrm{IND}_m$-lifted pyramid pebbling, and in parity resolution ($\TreeResXor \psep \DAGResXor$ and $\DAGRes \not\le_p \TreeResXor$) via $\Ftwo$ reduced row-echelon invariance, Rado's matroid pivot theorem, and $\mathrm{MAJ}_3$-lifted pyramid pebbling. Third, we prove the balancing collapse $\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$ via Kraj\'i\v{c}ek's prefix compiler and Bonet--Buss formula balancing, alongside Buss and Pudl\'ak's Prover--Liar game round characterization and depth separation on the pigeonhole principle. Fourth, we formalize constraint-propagation proof systems based on ordered binary decision diagrams ($\DAGRes <_{p} \OBDDConj \subseteq_p \OBDDProj \psep \OBDDReord$) via grid Tseitin refutations, Kraj\'i\v{c}ek's monotone feasible interpolation for Clique--Coloring, and arbitrary-order reordering separations. Fifth, we formalize parameterized proof complexity: the parameterized Cook--Reckhow characterization for $\mathsf{co\text{-}W[SAT]}$ and $\mathsf{co\text{-}W[P]}$, weighted Prover--Delayer $n^{\Omega(k)}$ lower bounds on block totality, parameterized $\PHP$, and Tur\'an $(k-1)$-partite $k$-cliques against polynomial-in-$n$ $\FPTDAGRes$ and $\FPTCP$ refutations; these bounds yield $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$ and rule out $\mathsf{FPT}$-optimality. Sixth, we construct an explicit bounded-degree $(n/2, 31)$-vertex expander graph family \id{explicitMGTGraph} ($N = n^2$ variables, width $\le 22$) for the Modified Graph Ordering Principle $\MGT(G)$, pairing St{\aa}lmarck's $O(n^3)$ Resolution and $O(n^3 \log n)$ $\PCR$ refutations with Bonet--Galesi's $\Omega(\sqrt{N})$ Resolution width lower bound, Galesi--Lauria's field-independent $\Omega(\sqrt{N})$ $\PC_F$/$\PCR_F$ degree lower bound, and an $\Omega(\sqrt{N})$ Sherali--Adams rank lower bound on $\GT_n$, proving asymptotic optimality of the Ben-Sasson--Wigderson size--width and Impagliazzo--Pudl\'ak--Sgall size--degree trade-offs. Seventh, we generalize Skeptic--Liar games across \id{QueryClass} levels (including minimal-record \id{DAGLiarStrategy} $\equiv_p \DAGRes$ and $O(\log S)$ binary-search extraction) alongside Merlin--Arthur proof systems (\id{MAProofSystem}, \id{AMProofSystem}) with parallel soundness amplification, exact $\coNP \subseteq \MA$/$\AM$ characterizations, and the constructive Boppana--H{\aa}stad--Zachos collapse $\coNP \subseteq \AM \implies \PH = \Sigma_2^p = \Pi_2^p$. We conclude with an explicit audit of all scope boundaries and related mechanizations.
+We present a Lean~4 formalization of the classical phase transition separating weak tree-like and restricted propositional proof systems from balanced general Frege systems, unifying sub-Resolution refinements, $\TreeResK$ dynamical satisfiability space, Kullmann autarky and deficiency resolution, parameterized proof complexity, optimal size--width and size--degree trade-offs, and interactive Skeptic--Liar and Merlin--Arthur proof systems across 52 self-contained modules totaling 107,461 lines and 24,078 kernel-checked declarations (19,602 choice-free [81.41\%], 24,053 computable [99.90\%], 25 \texttt{noncomputable} definitions, zero \texttt{sorry}s, and zero custom axioms at commit \texttt{c3cea3b}). First, we formalize the complete Resolution and SAT-solver proof-complexity lattice $\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes (= \SearchROBP) \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots \psep \ResK \psep \ACzF$ alongside the linear branch $\InputRes \psep \TreeRes \psep \LinearRes \psim \DAGRes$: we prove Chang's equivalence, Horn completeness vs.\ 2-SAT incompleteness, exact $\OrderedRes \leftrightarrow \mathsf{OrderedSearchROBP}$ duality, mutual incomparability $\TreeRes \pincomp \OrderedRes$, DFS linearization and the $\TreeRes \psep \LinearRes$ separation, Van Gelder's pool resolution separating $\RegRes \psep \PoolRes$ via guarded $\GT'_k$, asserting-$1\mathrm{UIP}$ $\CDCLRestarts \pequiv \DAGRes$, asymmetric Prover--Delayer games, $\mathrm{LNP}_n$, and Riis's combinatorial gap dichotomy. Second, we separate tree-like from DAG-like reasoning in Cutting Planes ($\TreeCP \psep \DAGCP$, $\TreeCP \pincomp \DAGRes$) and parity resolution ($\TreeResXor \psep \DAGResXor$, $\DAGRes \not\le_p \TreeResXor$). Third, we prove the balancing collapse $\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$ alongside Buss--Pudl\'ak Prover--Liar game duality and depth separation on $\PHP_n$. Fourth, we formalize OBDD constraint-propagation systems ($\DAGRes <_{p} \OBDDConj \subseteq_p \OBDDProj \psep \OBDDReord$). Fifth, we formalize parameterized proof complexity ($\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$, parameterized Cook--Reckhow for $\mathsf{co\text{-}W[SAT]}$/$\mathsf{co\text{-}W[P]}$, and $n^{\Omega(k)}$ lower bounds). Sixth, we build an explicit bounded-degree expander family \id{explicitMGTGraph} for $\MGT(G)$ proving asymptotic optimality of the Ben-Sasson--Wigderson size--width and Impagliazzo--Pudl\'ak--Sgall size--degree trade-offs plus an $\Omega(\sqrt{N})$ Sherali--Adams rank lower bound on $\GT_n$. Seventh, we generalize Skeptic--Liar games across \id{QueryClass} levels alongside Merlin--Arthur proof systems and the Boppana--H{\aa}stad--Zachos collapse $\coNP \subseteq \AM \implies \PH = \Sigma_2^p = \Pi_2^p$. Eighth, we formalize Esteban--Galesi--Messner $\TreeResK$ Strahler space ($\TreeResK \psep \ResK$, $\DAGRes \not\le_p \TreeResK$, and \id{DynSatFamily} clause-space lower bounds on $\GT_{2km+2}$) and Kullmann's autarky monoid, unique lean-kernel decomposition, exact $\TreeRes$/$\DAGRes$ size--width lean-kernel dualities, Hall/Tarsi/Aharoni--Linial deficiency theorems, singular Davis--Putnam elimination, a kernel-checked counterexample to strict deficiency drop on non-singular splits, and $2^{\Omega(\delta^*)}$ resolution lower bounds. We conclude with an audit of all scope boundaries and related mechanizations.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-In propositional proof complexity~\cite{cook1979relative}, disallowing proof-line reuse (restricting a proof directed acyclic graph, or DAG, to a tree) induces a sharp structural phase transition across proof strength. Below Frege systems, forbidding sharing exacts an exponential penalty: tree-like Resolution (equivalent to backtracking $\mathsf{DPLL}$) is exponentially weaker than regular Resolution~\cite{stalmarck1996short,bonet2000relative,pudlak2000lower,riis2001complexity,dantchev2001tree,dantchev2003relativisation,dantchev2006relativisation}, which is strictly weaker than Van Gelder's pool resolution~\cite{vangelder2005pool,bonet2014improved}, which in turn is simulated by conflict-driven clause learning with restarts ($\CDCLRestarts$), proved polynomially equivalent to general DAG Resolution~\cite{bonet2000relative,bonet2001optimality,alekhnovich2007exponential,pipatsrisawat2011power,atserias2011clause}; tree-like Cutting Planes is strictly weaker than DAG Cutting Planes and incomparable to general Resolution~\cite{impagliazzo1994upper,bonet2000relative}; tree-like Resolution over linear equations modulo two ($\TreeResXor$) is strictly weaker than its DAG counterpart~\cite{itsykson2020resolution,chattopadhyay2023lifting,beame2023disperser}; fixed-order OBDD refutations without variable reordering are exponentially weaker than reordered OBDD refutations~\cite{krajicek2008exponential,buss2018reordering}; and under parameterized weight constraints, $\FPTTreeRes$ (weight-$k$ DPLL) is strictly separated from $\FPTDAGRes$ and $\FPTCP$ via Tur\'an $k$-clique and weighted pigeonhole contradictions~\cite{dantchev2007parameterized,dantchev2011parameterized,beyersdorff2011parameterized,beyersdorff2012bounded,beyersdorff2013parameterized}. The constant-width Modified Graph Ordering Principle $\MGT(G)$ also establishes asymptotic optimality of both Ben-Sasson--Wigderson's size--width trade-off~\cite{bensasson2001short,bonet2001optimality} and Impagliazzo--Pudl\'ak--Sgall's size--degree trade-off~\cite{impagliazzo1999lower,galesi2010optimality,dantchev2009tight}. At full Frege systems, by contrast, Kraj\'i\v{c}ek's prefix compilation and Spira--Bonet--Buss formula balancing reverse the penalty into a polynomial equivalence: $\TreeFrege$, $\DAGFrege$, and logarithmic-depth $\NCone$-Frege polynomially simulate one another~\cite{krajicek1994lower,krajicek1995bounded,spira1971time,bonet1994size,pudlak1995lie}, corresponding to $O(\log S)$-round Skeptic--Liar interactive games~\cite{pudlak1995lie,pudlak2000games,krajicek1998some}, while probabilistic Merlin--Arthur proof systems collide with the Boppana--H{\aa}stad--Zachos Polynomial Hierarchy collapse~\cite{babai1985trading,boppana1987does}.
+In propositional proof complexity~\cite{cook1979relative}, restricting how proof lines may be reused or ordered induces a rich structural phase transition across proof strength. Below general DAG Resolution, Chang's equivalent unit and input calculi ($\UnitRes \pequiv \InputRes$) are complete on Horn formulas yet incomplete on 2-CNFs~\cite{chang1970unit,goerdt1993regular}; above them sits Buresh-Oppenheim and Pitassi's mutual incomparability diamond $\TreeRes \pincomp \OrderedRes$ alongside the linear branch $\TreeRes \psep \LinearRes \psim \DAGRes$~\cite{goerdt1993regular,bureshoppenheim2007complexity}; and ascending toward SAT solvers gives $\TreeRes \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$~\cite{stalmarck1996short,kullmann1999general,bonet2000relative,pudlak2000lower,riis2001complexity,dantchev2001tree,dantchev2003relativisation,dantchev2006relativisation,vangelder2005pool,alekhnovich2007exponential,pipatsrisawat2011power,atserias2011clause,bonet2014improved}. Orthogonal space and structural dimensions sharpen this picture: Esteban, Galesi, and Messner's dynamical satisfiability framework~\cite{esteban2001space,esteban2004space} yields blackboard $\ResK$ clause-space lower bounds and exponential $\TreeResK$ separations ($\TreeResK \psep \ResK$, $\DAGRes \not\le_p \TreeResK$), while Kullmann's autarky monoid and Aharoni--Linial--Szeider clause-variable deficiency theory~\cite{aharoni1986minimal,kullmann2000autark,kullmann2003lean,szeider2004minimal} isolate the exact lean kernel governing every $\TreeRes$ and $\DAGRes$ refutation. Across stronger calculi, forbidding line reuse still exacts an exponential penalty in Cutting Planes ($\TreeCP \psep \DAGCP$, $\TreeCP \pincomp \DAGRes$)~\cite{impagliazzo1994upper,bonet2000relative}, parity resolution ($\TreeResXor \psep \DAGResXor$)~\cite{itsykson2020resolution,chattopadhyay2023lifting,beame2023disperser}, fixed-order OBDD refutations ($\OBDDProj \psep \OBDDReord$)~\cite{krajicek2008exponential,buss2018reordering}, and parameterized resolution ($\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$)~\cite{dantchev2007parameterized,dantchev2011parameterized,beyersdorff2011parameterized,beyersdorff2012bounded,beyersdorff2013parameterized}, while constant-width $\MGT(G)$ establishes asymptotic optimality of both Ben-Sasson--Wigderson's size--width trade-off~\cite{bensasson2001short,bonet2001optimality} and Impagliazzo--Pudl\'ak--Sgall's size--degree trade-off~\cite{impagliazzo1999lower,galesi2010optimality,dantchev2009tight}. At full Frege systems, by contrast, Kraj\'i\v{c}ek's prefix compilation and Spira--Bonet--Buss formula balancing reverse the penalty into polynomial equivalence ($\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$)~\cite{krajicek1994lower,krajicek1995bounded,spira1971time,bonet1994size,pudlak1995lie}, corresponding to $O(\log S)$-round Skeptic--Liar interactive games~\cite{pudlak1995lie,pudlak2000games,krajicek1998some}, while probabilistic Merlin--Arthur proof systems collide with the Boppana--H{\aa}stad--Zachos Polynomial Hierarchy collapse~\cite{babai1985trading,boppana1987does}.
 
-Most existing mechanizations verify individual SAT or pseudo-Boolean certificates~\cite{cruzfilipe2017efficient,szeider2026pblean,koops2025cakepb,song2026leanvipr}, verify concrete SAT-solver implementations~\cite{blanchette2018verified}, or target isolated lower bounds or complexity-class separations~\cite{barrett2026cslib,mantinband2026pequalnp,braun2026bitphp,riis2026degree}. Here we report a unified Lean~4~\cite{moura2021lean4,mathlib2020lean} formalization uniting all six tiers of the SAT-solver Resolution lattice alongside asymmetric Prover--Delayer games, Riis's first-order tree-resolution complexity gap, Cutting Planes, parity resolution, OBDD constraint propagation, parameterized proof complexity, $\MGT(G)$ size--width and size--degree trade-off optimality, parameterized Skeptic--Liar games, Merlin--Arthur proof systems, and $\NCone$-Frege within a shared proof-system and SAT-certificate framework~\cite{cook1979relative}. Figure~\ref{fig:atlas} summarizes the verified relations, and Theorem~\ref{thm:atlas} gives the exact machine-checked synthesis theorems proved in \id{PNP/TreeResXorAndAtlas.lean}, \id{PNP/CDCLRestartsEquivDAGRes.lean}, \id{PNP/FirstOrderTreeVsDAGResolutionAtlas.lean}, \id{PNP/ParameterizedProofComplexityAtlas.lean}, \id{PNP/WidthAndDegreeOptimalityAtlas.lean}, and \id{PNP/InteractiveAndProbabilisticProofAtlas.lean}.
+Most existing mechanizations verify individual SAT or pseudo-Boolean certificates~\cite{cruzfilipe2017efficient,szeider2026pblean,koops2025cakepb,song2026leanvipr}, verify concrete SAT-solver implementations~\cite{blanchette2018verified}, or target isolated lower bounds or complexity-class separations~\cite{barrett2026cslib,mantinband2026pequalnp,braun2026bitphp,riis2026degree}. Here we report a unified Lean~4~\cite{moura2021lean4,mathlib2020lean} formalization uniting the complete sub-Resolution and SAT-solver lattice, $\TreeResK$ dynamical space, autarky/deficiency duality, asymmetric Prover--Delayer games, Riis's first-order tree-resolution gap, Cutting Planes, parity resolution, OBDD constraint propagation, parameterized proof complexity, $\MGT(G)$ trade-off optimality, parameterized Skeptic--Liar games, Merlin--Arthur proof systems, and $\NCone$-Frege within a shared Cook--Reckhow framework~\cite{cook1979relative}. Figure~\ref{fig:atlas} summarizes the verified relations, and Theorem~\ref{thm:atlas} records the machine-checked synthesis theorems across all nine atlas modules.
 
 \begin{figure}[t]
 \centering
@@ -142,36 +148,52 @@ Most existing mechanizations verify individual SAT or pseudo-Boolean certificate
   >=Stealth,
   sys/.style={draw, rounded corners=2pt, fill=blue!4, inner sep=4pt, font=\scriptsize, align=center},
   sat/.style={draw, rounded corners=2pt, fill=green!5, inner sep=4pt, font=\scriptsize, align=center},
+  vfive/.style={draw, rounded corners=2pt, fill=orange!9, inner sep=4pt, font=\scriptsize, align=center},
   sep/.style={->, thick, color=blue!55!black},
   incomp/.style={<->, dashed, thick, color=red!65!black},
   nonsim/.style={dashed, thick, color=red!65!black}
 ]
+% Left sub-Resolution diamond + linear branch (v5 orange)
+\node[vfive] (unit)    at (-4.1,  0.0) {$\UnitRes \pequiv \InputRes$\\(Horn / $\not\vdash$ 2-SAT)};
+\node[sys]   (treeres) at ( 0.0,  1.2) {$\TreeRes$\\($=\mathsf{DPLL}$)};
+\node[vfive] (ordres)  at ( 0.0, -1.2) {$\OrderedRes$\\($=\mathsf{OrdROBP}$)};
+\node[vfive] (linres)  at ( 4.1,  2.5) {$\LinearRes$};
+
 % Middle row: SAT-solver / Resolution hierarchy and OBDD systems
-\node[sys] (treeres)  at (0.0,  0.0) {$\TreeRes$\\($=\mathsf{DPLL}$)};
-\node[sys] (regres)   at (3.7,  0.0) {$\RegRes$\\($=\SearchROBP$)};
-\node[sat] (poolres)  at (7.5,  0.0) {$\PoolRes$};
-\node[sat] (dagres)   at (11.1, 0.0) {$\CDCLRestarts$\\$\pequiv \DAGRes$};
-\node[sys] (obddconj) at (15.4, 0.0) {$\OBDDConj$\\$\subseteq_p \OBDDProj$};
-\node[sys] (obddreord)at (19.9, 0.0) {$\OBDDReord$};
+\node[sys] (regres)    at ( 4.1,  0.0) {$\RegRes$\\($=\SearchROBP$)};
+\node[sat] (poolres)   at ( 7.9,  0.0) {$\PoolRes$};
+\node[sat] (dagres)    at (11.6,  0.0) {$\CDCLRestarts$\\$\pequiv \DAGRes$};
+\node[sys] (obddconj)  at (15.8,  0.0) {$\OBDDConj$\\$\subseteq_p \OBDDProj$};
+\node[sys] (obddreord) at (20.1,  0.0) {$\OBDDReord$};
 
 % Top row: Cutting Planes and Frege collapse
-\node[sys] (treecp)   at (11.1, 2.5) {$\TreeCP$};
-\node[sys] (dagcp)    at (15.4, 2.5) {$\DAGCP$};
-\node[sys] (frege)    at (19.9, 2.5) {$\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$\\$\leftrightarrow$ $O(\log n)$-round Liar Game};
+\node[sys] (treecp)    at (11.6,  2.5) {$\TreeCP$};
+\node[sys] (dagcp)     at (15.8,  2.5) {$\DAGCP$};
+\node[sys] (frege)     at (20.1,  2.5) {$\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$\\$\leftrightarrow$ $O(\log n)$-round Liar Game};
 
-% Bottom row: Parity Resolution
-\node[sys] (treexor)  at (11.1,-2.2) {$\TreeResXor$};
-\node[sys] (dagxor)   at (15.4,-2.2) {$\DAGResXor$};
+% Bottom row: Tree-Res(k) Space (v5), Parity Resolution
+\node[vfive] (treeresk) at ( 4.1, -2.3) {$\TreeResK \psep \ResK$\\($\mathrm{DynSat}$, $\GT_{2km+2}$)};
+\node[sys]   (treexor)  at (11.6, -2.3) {$\TreeResXor$};
+\node[sys]   (dagxor)   at (15.8, -2.3) {$\DAGResXor$};
 
-% Extension row: Parameterized hierarchy, MGT(G) Optimality, and Interactive/MA Proofs
-\node[sys] (fpttree)  at (0.0, -4.4) {$\FPTTreeRes$\\($=\mathsf{WeightedDPLL}$)};
-\node[sys] (fptdag)   at (4.5, -4.4) {$\FPTDAGRes$};
-\node[sys] (fptcp)    at (8.8, -4.4) {$\FPTCP$};
-\node[sys] (mgt)      at (13.3,-4.4) {$\MGT(G)$ Optimality:\\$\Omega(\sqrt{N})$ width / $\PC_F,\PCR_F$ deg};
-\node[sat] (ma)       at (19.3,-4.4) {$\MA\text{-Proof} \subseteq \AM\text{-Proof}$\\$\implies \PH = \Sigma_2^p = \Pi_2^p$};
+% Extension row: Autarky/Deficiency (v5), Parameterized hierarchy, MGT(G) Optimality, Interactive/MA Proofs
+\node[vfive] (autarky)  at (-4.1, -4.5) {$\mathsf{Lean}(F) \sqcup \mathsf{Autark}(F)$\\$\delta^*=0 \Rightarrow \mathsf{SAT}$, $2^{\Omega(\delta^*)}$};
+\node[sys]   (fpttree)  at ( 0.4, -4.5) {$\FPTTreeRes$\\($=\mathsf{WeightedDPLL}$)};
+\node[sys]   (fptdag)   at ( 4.7, -4.5) {$\FPTDAGRes$};
+\node[sys]   (fptcp)    at ( 8.9, -4.5) {$\FPTCP$};
+\node[sys]   (mgt)      at (13.6, -4.5) {$\MGT(G)$ Optimality:\\$\Omega(\sqrt{N})$ width / $\PC_F,\PCR_F$ deg};
+\node[sat]   (ma)       at (19.6, -4.5) {$\MA\text{-Proof} \subseteq \AM\text{-Proof}$\\$\implies \PH = \Sigma_2^p = \Pi_2^p$};
+
+% Sub-Resolution diamond & linear arrows
+\draw[sep]    (unit.north east) -- node[above left=-1pt, font=\tiny] {$\psep$} (treeres.west);
+\draw[sep]    (unit.south east) -- node[below left=-1pt, font=\tiny] {$\psep$} (ordres.west);
+\draw[incomp] (treeres.south)   -- node[right=2pt, font=\tiny, align=left] {$\pincomp$ ($\mathrm{LNP}_n$\\vs.\ $\mathrm{ordSep}$)} (ordres.north);
+\draw[sep]    (treeres.north east) -- node[above left=-1pt, font=\tiny] {$\psep$ ($\mathrm{linSep}$)} (linres.west);
+\draw[sep]    (linres.east)     .. controls (8.5, 2.5) and (9.5, 1.3) .. (dagres.north west);
+\draw[sep]    (treeres.east)    -- node[above=1pt, font=\tiny] {$\psep$ ($\GT_n, \MGT$)} (regres.north west);
+\draw[sep]    (ordres.east)     -- node[below=1pt, font=\tiny] {$\psep$ ($\mathrm{ordSep}$)} (regres.south west);
 
 % Main horizontal chains
-\draw[sep] (treeres)  -- node[above=2pt, font=\tiny, align=center] {$\psep$\\($\GT_n, \MGT$)} (regres);
 \draw[sep] (regres)   -- node[above=2pt, font=\tiny, align=center] {$\psep$\\($\GT'_k$)} (poolres);
 \draw[sep] (poolres)  -- node[above=3pt, font=\tiny] {$\psim$} (dagres);
 \draw[sep] (dagres)   -- node[above=2pt, font=\tiny, align=center] {$<_p$\\(Tseitin)} (obddconj);
@@ -182,26 +204,28 @@ Most existing mechanizations verify individual SAT or pseudo-Boolean certificate
 \draw[sep] (fpttree)  -- node[above=2pt, font=\tiny, align=center] {$\fptsep$\\(Tur\'an)} (fptdag);
 \draw[sep] (fptdag)   -- node[above=3pt, font=\tiny] {$\fptsim$} (fptcp);
 
-% Vertical incomparability / non-simulation links
+% Vertical incomparability / non-simulation / structural links
 \draw[incomp] (dagres.north) -- node[right=3pt, font=\tiny, align=left] {$\pincomp$ ($\PHP_n$\\vs.\ $\mathrm{pebInd}$)} (treecp.south);
 \draw[nonsim] (dagres.south) -- node[right=3pt, font=\tiny, align=left] {$\not\le_p$\\($\mathrm{pebMaj}_3$)} (treexor.north);
-\draw[sep, dashed] (dagres.south west) .. controls (9.2,-1.2) and (9.2,-3.2) .. (mgt.north west);
+\draw[nonsim] (dagres.south west) .. controls (8.8,-1.5) and (7.5,-2.3) .. node[above=1pt, font=\tiny] {$\not\le_p$} (treeresk.east);
+\draw[sep, dashed] (dagres.south) .. controls (9.6,-1.6) and (10.0,-3.4) .. (mgt.north west);
+\draw[sep, dashed] (autarky.north) -- node[left=2pt, font=\tiny, align=right] {size/width\\duality} (unit.south);
 
 % Simulation arrows into Frege and MA
 \draw[sep] (obddreord.north) -- (frege.south);
-\draw[sep, rounded corners=8pt] (dagxor.east) -- (22.6, -2.2) -- (22.6, 2.5) -- (frege.east);
-\draw[sep, rounded corners=8pt] (frege.east) -- (23.2, 2.5) -- (23.2, -4.4) -- (ma.east);
+\draw[sep, rounded corners=8pt] (dagxor.east) -- (22.9, -2.3) -- (22.9, 2.5) -- (frege.east);
+\draw[sep, rounded corners=8pt] (frege.east) -- (23.5, 2.5) -- (23.5, -4.5) -- (ma.east);
 \end{tikzpicture}%
 }
-\caption{Verified phase-transition atlas across tree-like, regular, pool, $\CDCLRestarts$, DAG-like, OBDD, parameterized, $\MGT(G)$ optimal-tradeoff, Frege, and Merlin--Arthur proof systems. Solid arrows mark polynomial or $\mathsf{FPT}$ simulation (labeled $\psep$, $<_p$, or $\fptsep$ when strictly separated); dashed links mark verified polynomial incomparability ($\pincomp$), non-simulation, or the $\MGT(G)$ tight BSW/IPS lower-bound bridge.}
+\caption{Verified phase-transition atlas across sub-Resolution, SAT-solver, $\TreeResK$ space, autarky/deficiency, Cutting Planes, parity resolution, OBDD, parameterized, $\MGT(G)$ optimal-tradeoff, Frege, and Merlin--Arthur proof systems (orange: new v5 pillars). Solid arrows mark polynomial or $\mathsf{FPT}$ simulation ($\psep$, $<_p$, $\fptsep$ when strictly separated); dashed links mark verified polynomial incomparability ($\pincomp$), non-simulation, or structural duality bridges.}
 \label{fig:atlas}
 \end{figure}
 
-\begin{theorem}[Master Phase-Transition, Parameterized, Optimality, and Interactive Atlas]
+\begin{theorem}[Master Phase-Transition, Sub-Resolution, Space, Autarky, Parameterized, Optimality, and Interactive Atlas]
 \label{thm:atlas}
-Within the audited Lean~4 kernel development across the three baseline atlas files (\id{PNP/TreeResXorAndAtlas.lean}, \id{PNP/CDCLRestartsEquivDAGRes.lean}, and \id{PNP/FirstOrderTreeVsDAGResolutionAtlas.lean}) and the three extended atlas files (\id{PNP/ParameterizedProofComplexityAtlas.lean}, \id{PNP/WidthAndDegreeOptimalityAtlas.lean}, and \id{PNP/InteractiveAndProbabilisticProofAtlas.lean}), all nine following clauses are proved unconditionally:
+Within the audited Lean~4 kernel development across all nine atlas modules (\Cref{tab:inventory,tab:inventory-v5}), all twelve following clauses are proved unconditionally:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-\item \emph{Six-Tier SAT-Solver and Resolution Lattice (\id{sat_solver_resolution_lattice_synthesis}):} $\TreeRes (= \mathsf{DPLL}) \psep \RegRes (= \SearchROBP) \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots \psep \mathrm{Res}(k) \psep \ACzF$ (plus embeddings into $\mathsf{TC}^0\text{-Frege}$ and unrestricted Frege), with $\TreeRes \psep \RegRes$ witnessed by $\GT_n$, $\mathrm{LNP}_n$ (\id{treeRes_strictly_p_dominated_by_regularRes_on_lnp}), and constant-width $\MGT(G)$, and $\RegRes \psep \PoolRes$ witnessed by deterministic guarded $\GT'_k$ (\id{ajpuGtCNF}).
+\item \emph{Six-Tier SAT-Solver and Resolution Lattice (\id{sat_solver_resolution_lattice_synthesis}):} $\TreeRes (= \mathsf{DPLL}) \psep \RegRes (= \SearchROBP) \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots \psep \ResK \psep \ACzF$ (plus embeddings into $\mathsf{TC}^0\text{-Frege}$ and unrestricted Frege), with $\TreeRes \psep \RegRes$ witnessed by $\GT_n$, $\mathrm{LNP}_n$ (\id{treeRes_strictly_p_dominated_by_regularRes_on_lnp}), and constant-width $\MGT(G)$, and $\RegRes \psep \PoolRes$ witnessed by deterministic guarded $\GT'_k$ (\id{ajpuGtCNF}).
 \item $\TreeCP \psep \DAGCP$, witnessed by $\mathrm{IND}_m$-lifted pyramid pebbling (\id{pebIndCNF}).
 \item $\TreeCP \pincomp \DAGRes$, witnessed by $\PHP_n$ ($\TreeCP$-easy, $\DAGRes$-hard) and $\mathrm{pebIndCNF}$ ($\DAGRes$-easy, $\TreeCP$-hard).
 \item $\TreeResXor \psep \DAGResXor$ and $\DAGRes \not\le_p \TreeResXor$, witnessed by $\mathrm{MAJ}_3$-lifted pyramid pebbling (\id{pebMaj3CNF}).
@@ -210,23 +234,26 @@ Within the audited Lean~4 kernel development across the three baseline atlas fil
 \item \emph{Parameterized Proof Complexity (\id{parameterized_proof_complexity_grand_atlas}):} Parameterized Cook--Reckhow equivalence $\mathsf{InParaNP}\,P \leftrightarrow \exists S : \id{FPTProofSystem}\,P,\, S.\id{IsFPTBounded}$ (instantiated for $\mathsf{co\text{-}W[SAT]}$ and $\mathsf{co\text{-}W[P]}$), strict hierarchy $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$ and non-$\mathsf{FPT}$-optimality of $\FPTTreeRes$, quantitative $n^{\Omega(k)}$ lower bounds on \id{blockTotalCNF}, \id{paramPHP}, and Tur\'an $k$-clique \id{paramCliqueCNF}, plus Beame--Pitassi, Ben-Sasson--Wigderson, and Alekhnovich--Razborov automatability bridges.
 \item \emph{Width, Degree, and Trade-Off Optimality (\id{width_and_degree_tradeoff_optimality_grand_atlas}):} Explicit computable degree-$\le 22$ expander family \id{explicitMGTGraph} ($N = n^2$ variables) yielding constant-width $O(n^3)$ $\RegRes$/$\DAGRes$ and all-ring $O(n^3 \log n)$ $\PCR$ refutations against $\Omega(\sqrt{N})$ Resolution width ($n \ge 512$), field-independent $\Omega(\sqrt{N})$ $\PC_F$/$\PCR_F$ degree ($n \ge 6144$), asymptotic optimality of the Ben-Sasson--Wigderson ($n \ge 512$) and Impagliazzo--Pudl\'ak--Sgall ($n \ge 12288$) trade-offs, and unconditional $(n+1)/4 < \SA.\mathrm{degree}$ rank lower bounds on $\GT_n$.
 \item \emph{Interactive Skeptic--Liar and Merlin--Arthur Collapse (\id{interactive_and_probabilistic_proof_grand_atlas}):} Unified \id{QueryClass} game determinacy, exact \id{DAGLiarStrategy} $\equiv_p \DAGRes$ equivalence, $O(\log S)$ binary-search extraction for $\TreeFrege$/$\ACzF$/Gentzen $\mathsf{PK}$, $\Omega(n)$ vs.\ $O(\log n)$ $\PHP_n$ round separations, parallel-amplified \id{MAProofSystem}/\id{AMProofSystem} characterizations of $\coNP \subseteq \MA$ and $\coNP \subseteq \AM$, and the Boppana--H{\aa}stad--Zachos collapse $\exists\, \text{p-bounded }\MA\text{-Proof} \implies \PH = \Sigma_2^p = \Pi_2^p$ (and $\coNP \subseteq \NP/\mathrm{poly}$).
+\item \emph{Esteban--Galesi--Messner $\TreeResK$ and Dynamical Space (\id{esteban_galesi_messner_treeresk_space_grand_atlas}):} $\TreeRes \pequiv \mathsf{Tree\text{-}Res}(1)$, $\TreeResK \psim \mathsf{Tree\text{-}Res}(k+1)$, $\TreeResK \psep \ResK$ ($k \ge 1$), $\DAGRes \not\le_p \TreeResK$, $\TreeResK \psep \ACzF$, Horton--Strahler consumptive space characterization ($\le \lfloor\log_2 \mathrm{leaves}\rfloor + 2$), and \id{DynSatFamily} blackboard $\ResK$ clause-space lower bounds giving space $> m$ and $\ge 2^m$ $\TreeResK$ leaves on $\GT_{2km+2}$.
+\item \emph{Kullmann Autarky Monoid and Deficiency Resolution:} Autarky monoid laws, unique lean-kernel decomposition $\mathsf{Satisfiable}\,F \leftrightarrow \id{leanKernel}\,F = []$, Kullmann resolution-usability equivalence, exact $\TreeRes$/$\DAGRes$ size and width lean-kernel dualities, Hall $\delta^*(F)=0 \Rightarrow \mathsf{SAT}$, Tarsi/Aharoni--Linial $\delta(F) = \delta^*(F) \ge 1$ on $\mathsf{MU}$, non-increase of deficiency under splitting paired with a kernel-checked counterexample to strict decrease on non-singular splits (\id{nonsingular_split_no_strict_deficiency_drop}), $2^{|F| - \delta + 1}$ $\mathsf{MU}$ tree upper bounds, and $2^{\Omega(\delta^*)}$ lower bounds at linear deficiency (\id{kullmann_autarky_deficiency_resolution_grand_atlas}).
+\item \emph{Complete Fine-Grained Sub-Resolution Hierarchy:} Chang's $\UnitRes \pequiv \InputRes$, Horn completeness vs.\ 2-SAT incompleteness (\id{fourClause2CNF}), strict diamond $\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$, exact $\OrderedRes \leftrightarrow \mathsf{OrderedSearchROBP}$ duality, and linear resolution branch $\TreeRes \psep \LinearRes \psim \DAGRes$ witnessed by \id{linSepCNF} (\id{sub_resolution_proof_complexity_hierarchy_atlas}, \id{sub_resolution_to_full_resolution_atlases_bridge}).
 \end{enumerate}
 \end{theorem}
 
 \paragraph{Contributions and Verification Footprint.}
-Every theorem is formalized directly in Lean~4 over standard axioms only (\texttt{propext}, \texttt{Quot.sound}, and optionally \texttt{Classical.choice}). Across all 40 audited modules at public snapshot \texttt{joshlf/pnp@fef472b} (\Cref{tab:inventory}), 81.9\% of declarations (16,926 of 20,672) are choice-free, 99.88\% (20,648 of 20,672) are computable (including 100.0\% of all 2,190 declarations across Pool Resolution and $\CDCLRestarts$, 100.0\% across asymmetric Prover--Delayer and $\mathrm{LNP}_n$, and 100.0\% of all 1,448 declarations across the four interactive Skeptic--Liar and Merlin--Arthur modules), and zero declarations rely on \texttt{sorry} or custom axioms. Throughout, we document subtle divergences between informal folklore and kernel-checked bounds: our $\TreeCP$ node counter omits bit-weight penalties on coefficients, $\OBDDConj$ uses semantic weakening over arbitrary OBDD pairs, $\PoolRes \psim \DAGRes$ leaves the open $\PoolRes$ vs.\ $\DAGRes$ and restart-free $\mathsf{CDCL}$ questions open, Riis's dichotomy restricts to pure relational $\forall^a\exists^b$ sentences and uses five noncomputable compactness helpers, parameterized \id{ParamLang} membership definitions contribute four \texttt{noncomputable} items and Tur\'an $\DAGRes$ carries a $2^k$ dynamic-programming multiplier, $\MGT(G)$ Mathlib polynomial/pseudo-expectation bridges contribute fourteen \texttt{noncomputable} items, BIKS reordering carries explicit constants $10^{97}(t+1)^{272}$ and one \texttt{noncomputable} helper, and 13 of the 40 modules raise \texttt{maxHeartbeats} (\texttt{800000}--\texttt{1600000}) during elaboration.
+Every theorem is formalized directly in Lean~4 over standard axioms only (\texttt{propext}, \texttt{Quot.sound}, and optionally \texttt{Classical.choice}). Across all 52 audited modules at public snapshot \texttt{joshlf/pnp@c3cea3b} (\Cref{tab:inventory,tab:inventory-v5}), 81.41\% of declarations (19,602 of 24,078) are choice-free, 99.90\% (24,053 of 24,078) are computable (including 100.0\% across Pool Resolution, $\CDCLRestarts$, Prover--Liar/Merlin--Arthur, $\TreeResK$ dynamical space, and Autarky/Deficiency), and zero declarations rely on \texttt{sorry} or custom axioms. Throughout, we document subtle divergences between informal folklore and kernel-checked bounds: our $\TreeCP$ node counter omits bit-weight penalties on coefficients, $\OBDDConj$ uses semantic weakening over arbitrary OBDD pairs, $\PoolRes \psim \DAGRes$ and restart-free $\mathsf{CDCL}$ remain open, strict $\TreeResK \psep \mathsf{Tree\text{-}Res}(k+1)$ and the $2^{O(k)}\mathrm{poly}(n)$ bounded-deficiency $\TreeRes$ upper bound are left open (with \id{nonsingular_split_no_strict_deficiency_drop} refuting naive non-singular branching), Riis's dichotomy restricts to pure relational $\forall^a\exists^b$ sentences and uses five noncomputable compactness helpers, parameterized \id{ParamLang} sets contribute four \texttt{noncomputable} items, $\MGT(G)$ Mathlib bridges contribute fourteen \texttt{noncomputable} items, BIKS reordering and \id{LinearAndInputResSeparations} contribute one private \texttt{noncomputable} helper each, and 20 of the 52 modules raise \texttt{maxHeartbeats} (\texttt{800000}--\texttt{1600000}) during elaboration.
 
 \begin{table}[t]
 \centering
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
-\renewcommand{\arraystretch}{0.88}
+\renewcommand{\arraystretch}{0.86}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 Pillar / Module & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. & NC \\
 \midrule
-\textbf{TreeCP \& $\mathrm{Res}(\oplus)$ (5 mods)} & \textbf{13,877} & \textbf{2,971} & \textbf{1,756} & \textbf{695} & \textbf{2,267} & \textbf{704} & \textbf{2,971} & \textbf{0} \\
-\quad \id{TreeCPCommunicationCore} & 3,230 & 1,014 & 605 & 321 & 923 & 91 & 1,014 & 0 \\
+\textbf{TreeCP \& $\mathrm{Res}(\oplus)$ (5 mods)} & \textbf{13,877} & \textbf{2,971} & \textbf{1,756} & \textbf{694} & \textbf{2,267} & \textbf{704} & \textbf{2,971} & \textbf{0} \\
+\quad \id{TreeCPCommunicationCore} & 3,230 & 1,014 & 605 & 320 & 923 & 91 & 1,014 & 0 \\
 \quad \id{TreeCPDensityCore} & 3,339 & 801 & 519 & 159 & 543 & 258 & 801 & 0 \\
 \quad \id{TreeCPVsDAGCP} & 2,136 & 315 & 95 & 33 & 231 & 84 & 315 & 0 \\
 \quad \id{ResXorLinearAlgebraCore} & 3,321 & 529 & 432 & 166 & 428 & 101 & 529 & 0 \\
@@ -237,16 +264,16 @@ Pillar / Module & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. &
 \quad \id{OrderingPrincipleSeparation} & 1,311 & 389 & 142 & 39 & 381 & 8 & 389 & 0 \\
 \quad \id{RegularVsDAGResolution} & 2,009 & 282 & 94 & 38 & 267 & 15 & 282 & 0 \\
 \midrule
-\textbf{PoolRes \& $\CDCLRestarts$ (6 mods)} & \textbf{12,910} & \textbf{2,190} & \textbf{971} & \textbf{544} & \textbf{1,645} & \textbf{545} & \textbf{2,190} & \textbf{0} \\
-\quad \id{PoolResolutionCore} & 1,359 & 264 & 183 & 78 & 251 & 13 & 264 & 0 \\
+\textbf{PoolRes \& $\CDCLRestarts$ (6 mods)} & \textbf{12,910} & \textbf{2,192} & \textbf{973} & \textbf{546} & \textbf{1,647} & \textbf{545} & \textbf{2,192} & \textbf{0} \\
+\quad \id{PoolResolutionCore} & 1,359 & 265 & 184 & 79 & 252 & 13 & 265 & 0 \\
 \quad \id{PoolResStageElim} & 2,892 & 466 & 145 & 60 & 247 & 219 & 466 & 0 \\
 \quad \id{PoolResLemmaExtract} & 2,086 & 254 & 135 & 27 & 152 & 102 & 254 & 0 \\
 \quad \id{PoolResBeatsRegularRes} & 2,160 & 305 & 29 & 15 & 180 & 125 & 305 & 0 \\
-\quad \id{CDCLAssertingLearningCore} & 1,796 & 521 & 314 & 208 & 490 & 31 & 521 & 0 \\
+\quad \id{CDCLAssertingLearningCore} & 1,796 & 522 & 315 & 209 & 491 & 31 & 522 & 0 \\
 \quad \id{CDCLRestartsEquivDAGRes} & 2,617 & 380 & 165 & 156 & 325 & 55 & 380 & 0 \\
 \midrule
-\textbf{Asym.\ Delayer, $\mathrm{LNP}_n$ \& Riis Gap (4 mods)} & \textbf{5,928} & \textbf{1,393} & \textbf{599} & \textbf{518} & \textbf{1,291} & \textbf{102} & \textbf{1,388} & \textbf{5} \\
-\quad \id{AsymmetricProverDelayerCore} & 1,033 & 235 & 145 & 119 & 230 & 5 & 235 & 0 \\
+\textbf{Asym.\ Delayer, $\mathrm{LNP}_n$ \& Riis Gap (4 mods)} & \textbf{5,928} & \textbf{1,394} & \textbf{600} & \textbf{519} & \textbf{1,292} & \textbf{102} & \textbf{1,389} & \textbf{5} \\
+\quad \id{AsymmetricProverDelayerCore} & 1,033 & 236 & 146 & 120 & 231 & 5 & 236 & 0 \\
 \quad \id{LeastNumberPrincipleSeparations} & 1,242 & 368 & 95 & 21 & 362 & 6 & 368 & 0 \\
 \quad \id{RiisCombinatorialGapTheorem} & 3,351 & 772 & 341 & 374 & 689 & 83 & 767 & 5 \\
 \quad \id{FirstOrderTreeVsDAGResolutionAtlas} & 302 & 18 & 18 & 4 & 10 & 8 & 18 & 0 \\
@@ -256,15 +283,15 @@ Pillar / Module & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. &
 \quad \id{SpiraFormulaBalancing} & 1,960 & 727 & 462 & 245 & 682 & 45 & 727 & 0 \\
 \quad \id{FregeTreeAndLogDepthEquiv} & 3,389 & 1,217 & 421 & 299 & 891 & 326 & 1,217 & 0 \\
 \midrule
-\textbf{Prover--Liar Games (3 mods)} & \textbf{7,823} & \textbf{3,065} & \textbf{1,858} & \textbf{1,378} & \textbf{3,036} & \textbf{29} & \textbf{3,065} & \textbf{0} \\
+\textbf{Prover--Liar Games (3 mods)} & \textbf{7,823} & \textbf{3,066} & \textbf{1,859} & \textbf{1,379} & \textbf{3,037} & \textbf{29} & \textbf{3,066} & \textbf{0} \\
 \quad \id{BussPudlakLiarGameCore} & 2,222 & 970 & 873 & 653 & 970 & 0 & 970 & 0 \\
-\quad \id{BussPudlakGameToFrege} & 3,162 & 1,354 & 715 & 514 & 1,345 & 9 & 1,354 & 0 \\
+\quad \id{BussPudlakGameToFrege} & 3,162 & 1,355 & 716 & 515 & 1,346 & 9 & 1,355 & 0 \\
 \quad \id{BussPudlakFregeGameEquiv} & 2,439 & 741 & 270 & 211 & 721 & 20 & 741 & 0 \\
 \midrule
-\textbf{OBDD Proof Systems (4 mods)} & \textbf{13,482} & \textbf{2,539} & \textbf{978} & \textbf{533} & \textbf{1,799} & \textbf{740} & \textbf{2,538} & \textbf{1} \\
-\quad \id{OBDDProofSystemCore} & 3,491 & 803 & 574 & 310 & 780 & 23 & 803 & 0 \\
+\textbf{OBDD Proof Systems (4 mods)} & \textbf{13,482} & \textbf{2,544} & \textbf{983} & \textbf{536} & \textbf{1,804} & \textbf{740} & \textbf{2,543} & \textbf{1} \\
+\quad \id{OBDDProofSystemCore} & 3,491 & 807 & 578 & 313 & 784 & 23 & 807 & 0 \\
 \quad \id{OBDDFeasibleInterpolation} & 3,268 & 371 & 80 & 117 & 352 & 19 & 371 & 0 \\
-\quad \id{OBDDUnaryCCRefutation} & 3,275 & 733 & 228 & 51 & 437 & 296 & 733 & 0 \\
+\quad \id{OBDDUnaryCCRefutation} & 3,275 & 734 & 229 & 51 & 438 & 296 & 734 & 0 \\
 \quad \id{OBDDReorderingSeparations} & 3,448 & 632 & 96 & 55 & 230 & 402 & 631 & 1 \\
 \midrule
 \textbf{Parameterized Proof Complexity (4 mods)} & \textbf{9,160} & \textbf{1,789} & \textbf{1,602} & \textbf{405} & \textbf{1,350} & \textbf{439} & \textbf{1,785} & \textbf{4} \\
@@ -273,25 +300,61 @@ Pillar / Module & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. &
 \quad \id{BeyersdorffGalesiLauriaCliqueDPLLLB} & 2,721 & 537 & 528 & 48 & 423 & 114 & 537 & 0 \\
 \quad \id{ParameterizedProofComplexityAtlas} & 420 & 19 & 19 & 0 & 5 & 14 & 19 & 0 \\
 \midrule
-\textbf{Width \& Degree Trade-Off Optimality (4 mods)} & \textbf{8,025} & \textbf{1,214} & \textbf{464} & \textbf{216} & \textbf{652} & \textbf{562} & \textbf{1,200} & \textbf{14} \\
-\quad \id{GraphOrderingPrincipleCore} & 3,482 & 645 & 171 & 160 & 404 & 241 & 644 & 1 \\
+\textbf{Width \& Degree Trade-Off Optimality (4 mods)} & \textbf{8,025} & \textbf{1,215} & \textbf{465} & \textbf{216} & \textbf{652} & \textbf{563} & \textbf{1,201} & \textbf{14} \\
+\quad \id{GraphOrderingPrincipleCore} & 3,482 & 646 & 172 & 160 & 404 & 242 & 645 & 1 \\
 \quad \id{BonetGalesiWidthOptimalityLB} & 1,389 & 239 & 111 & 21 & 94 & 145 & 239 & 0 \\
 \quad \id{GalesiLauriaPCDegreeOptimalityLB} & 2,962 & 320 & 172 & 35 & 152 & 168 & 307 & 13 \\
 \quad \id{WidthAndDegreeOptimalityAtlas} & 192 & 10 & 10 & 0 & 2 & 8 & 10 & 0 \\
 \midrule
-\textbf{Interactive Liar Games \& MA/AM (4 mods)} & \textbf{7,053} & \textbf{1,448} & \textbf{916} & \textbf{456} & \textbf{1,217} & \textbf{231} & \textbf{1,448} & \textbf{0} \\
-\quad \id{PropositionalLiarGamesCore} & 2,462 & 1,060 & 671 & 410 & 1,025 & 35 & 1,060 & 0 \\
-\quad \id{LiarGameLowerBoundsAndSpeedups} & 682 & 72 & 35 & 5 & 56 & 16 & 72 & 0 \\
+\textbf{Interactive Liar Games \& MA/AM (4 mods)} & \textbf{7,053} & \textbf{1,450} & \textbf{918} & \textbf{457} & \textbf{1,219} & \textbf{231} & \textbf{1,450} & \textbf{0} \\
+\quad \id{PropositionalLiarGamesCore} & 2,462 & 1,061 & 672 & 411 & 1,026 & 35 & 1,061 & 0 \\
+\quad \id{LiarGameLowerBoundsAndSpeedups} & 682 & 73 & 36 & 5 & 57 & 16 & 73 & 0 \\
 \quad \id{MerlinArthurProofSystemsAndCollapse} & 3,483 & 304 & 198 & 41 & 133 & 171 & 304 & 0 \\
 \quad \id{InteractiveAndProbabilisticProofAtlas} & 426 & 12 & 12 & 0 & 3 & 9 & 12 & 0 \\
 \midrule
-\textbf{Subtotal (28 baseline modules)} & \textbf{67,297} & \textbf{16,221} & \textbf{8,443} & \textbf{5,055} & \textbf{13,707} & \textbf{2,514} & \textbf{16,215} & \textbf{6} \\
-\textbf{Subtotal (12 new modules)} & \textbf{24,238} & \textbf{4,451} & \textbf{2,982} & \textbf{1,077} & \textbf{3,219} & \textbf{1,232} & \textbf{4,433} & \textbf{18} \\
-\textbf{Grand Total (40 Modules)} & \textbf{91,535} & \textbf{20,672} & \textbf{11,425} & \textbf{6,132} & \textbf{16,926} & \textbf{3,746} & \textbf{20,648} & \textbf{24} \\
+\textbf{Subtotal (40 baseline modules)} & \textbf{91,535} & \textbf{20,684} & \textbf{11,437} & \textbf{6,139} & \textbf{16,937} & \textbf{3,747} & \textbf{20,660} & \textbf{24} \\
 \bottomrule
 \end{tabular}
-\caption{Kernel-audited module metrics for all 40 files in the atlas at \texttt{joshlf/pnp@fef472b} (zero \texttt{sorry}s, zero custom axioms). Columns give lines of code (LoC), total declarations, exported declarations, zero-axiom (\texttt{\#[]}) declarations, choice-free declarations, declarations using \texttt{Classical.choice}, computable declarations, and \texttt{noncomputable} (NC) declarations.}
+\caption{Kernel-audited Lean~4.34.0 module metrics for the 40 baseline modules at \texttt{joshlf/pnp@c3cea3b} (zero \texttt{sorry}s, zero custom axioms; see \Cref{tab:inventory-v5} for the 12 new v5 modules and 52-module grand total).}
 \label{tab:inventory}
+\end{table}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{0.88}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Pillar / Module & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. & NC & HB \\
+\midrule
+\textbf{$\TreeResK$ \& Dynamical Space (4 mods)} & \textbf{2,385} & \textbf{679} & \textbf{630} & \textbf{255} & \textbf{619} & \textbf{60} & \textbf{679} & \textbf{0} & \textbf{4/4} \\
+\quad \id{TreeResKAndSpaceCore} & 1,386 & 525 & 486 & 214 & 488 & 37 & 525 & 0 & 1.6M \\
+\quad \id{DynamicalSatisfiabilityResKSpace} & 634 & 121 & 111 & 41 & 111 & 10 & 121 & 0 & 1.6M \\
+\quad \id{TreeResKStrictSizeHierarchy} & 247 & 30 & 30 & 0 & 20 & 10 & 30 & 0 & 1.6M \\
+\quad \id{TreeResKAndDynamicalSpaceAtlas} & 118 & 3 & 3 & 0 & 0 & 3 & 3 & 0 & 1.6M \\
+\midrule
+\textbf{Autarky \& Deficiency Resolution (4 mods)} & \textbf{4,073} & \textbf{531} & \textbf{387} & \textbf{146} & \textbf{355} & \textbf{176} & \textbf{531} & \textbf{0} & \textbf{3/4} \\
+\quad \id{AutarkyAndLeanKernelCore} & 2,747 & 360 & 255 & 116 & 241 & 119 & 360 & 0 & 1.6M \\
+\quad \id{DeficiencyMUAndTreeResUB} & 936 & 141 & 103 & 30 & 101 & 40 & 141 & 0 & 1.6M \\
+\quad \id{DeficiencyLowerBoundsAndAutarkyDuality} & 254 & 26 & 25 & 0 & 13 & 13 & 26 & 0 & 1.6M \\
+\quad \id{AutarkyAndDeficiencyResolutionAtlas} & 136 & 4 & 4 & 0 & 0 & 4 & 4 & 0 & def. \\
+\midrule
+\textbf{Fine-Grained Sub-Resolution (4 mods)} & \textbf{9,468} & \textbf{2,184} & \textbf{735} & \textbf{418} & \textbf{1,691} & \textbf{493} & \textbf{2,183} & \textbf{1} & \textbf{0/4} \\
+\quad \id{SubResolutionHierarchyCore} & 3,487 & 827 & 424 & 277 & 752 & 75 & 827 & 0 & def. \\
+\quad \id{OrderedResVsTreeResIncomparability} & 2,253 & 629 & 107 & 14 & 493 & 136 & 629 & 0 & def. \\
+\quad \id{LinearAndInputResSeparations} & 3,468 & 713 & 191 & 127 & 444 & 269 & 712 & 1$^*$ & def. \\
+\quad \id{SubResolutionGrandAtlas} & 260 & 15 & 13 & 0 & 2 & 13 & 15 & 0 & def. \\
+\midrule
+\textbf{Subtotal (12 new v5 modules)} & \textbf{15,926} & \textbf{3,394} & \textbf{1,752} & \textbf{819} & \textbf{2,665} & \textbf{729} & \textbf{3,393} & \textbf{1$^*$} & \textbf{7/12} \\
+\textbf{Subtotal (40 baseline modules, \Cref{tab:inventory})} & \textbf{91,535} & \textbf{20,684} & \textbf{11,437} & \textbf{6,139} & \textbf{16,937} & \textbf{3,747} & \textbf{20,660} & \textbf{24} & \textbf{13/40} \\
+\textbf{Grand Total (52 Modules)} & \textbf{107,461} & \textbf{24,078} & \textbf{13,189} & \textbf{6,958} & \textbf{19,602} & \textbf{4,476} & \textbf{24,053} & \textbf{25} & \textbf{20/52} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Kernel-audited Lean~4.34.0 module metrics for the 12 new v5 modules and 52-module grand total at \texttt{joshlf/pnp@c3cea3b} (zero \texttt{sorry}s, zero custom axioms; ``HB'' records \texttt{maxHeartbeats} overrides vs.\ default 200,000). $^*$Single private helper \id{linSepDelayer} at \id{LinearAndInputResSeparations.lean:2580}.}
+\label{tab:inventory-v5}
 \end{table}
 
 \section{The Six-Tier Resolution and SAT-Solver Proof-Complexity Lattice}
@@ -501,7 +564,7 @@ Combining our four OBDD modules (\id{OBDDProofSystemCore}, \id{OBDDFeasibleInter
 \end{enumerate}
 \end{theorem}
 
-\section{Parameterized Proof Complexity and $n^{\Omega(k)}$ Lower Bounds}
+\section{Parameterized Proof Complexity and \texorpdfstring{$n^{\Omega(k)}$}{n\^{}Omega(k)} Lower Bounds}
 \label{sec:param}
 
 Extending the tree-versus-DAG phase transition into parameterized complexity~\cite{dantchev2007parameterized,dantchev2011parameterized,beyersdorff2011parameterized,beyersdorff2012bounded,beyersdorff2013parameterized}, four modules totaling 9,160~LoC and 1,789 declarations---\id{ParameterizedProofSystemsCore} for parameterized foundations, \id{DantchevMartinRhodesWeightedGameLB} for weighted Prover--Delayer lower bounds, \id{BeyersdorffGalesiLauriaCliqueDPLLLB} for Tur\'an clique DPLL lower bounds, and \id{ParameterizedProofComplexityAtlas} for synthesis---formalize weight-bounded unsatisfiability, the parameterized Cook--Reckhow theorem, the strict $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$ hierarchy, and quantitative $n^{\Omega(k)}$ lower bounds paired with automatability barriers.
@@ -578,11 +641,90 @@ Across the four interactive and probabilistic proof-complexity modules:
 \end{enumerate}
 \end{theorem}
 
+\section{Esteban--Galesi--Messner \texorpdfstring{$\TreeResK$}{Tree-Res(k)} and Dynamical Satisfiability Space}
+\label{sec:treeresk}
+
+Extending the tree-versus-DAG separation from clausal Resolution into bounded-conjunction $k$-DNF Resolution~\cite{esteban2001space,esteban2004space}, four 100\%-computable modules totaling 2,385~LoC and 679 declarations (619 [91.16\%] choice-free, zero \texttt{noncomputable}) formalize tree-like $\TreeResK$, blackboard $\ResK$ clause space, Horton--Strahler scheduling, $k$-DNF Prover--Delayer games, and dynamical satisfiability lower bounds across \id{TreeResKAndSpaceCore}, \id{DynamicalSatisfiabilityResKSpace}, \id{TreeResKStrictSizeHierarchy}, and \id{TreeResKAndDynamicalSpaceAtlas}.
+
+\begin{definition}[$\TreeResK$, Blackboard $\ResK$ Space, and Dynamical Satisfiability]
+\label{def:treeresk}
+Over CNF formulas $\mathrm{cnf} : \mathrm{CNF}\,n$ and conjunction width $k \in \mathbb{N}$:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \id{TreeResKProof}~$k$~$\mathrm{cnf}$ (\texttt{[propext]}) stores a binary derivation tree \id{BinDerivTree}\,(\id{TreeResKLabel}\,$n$) whose leaves download (weakened) axiom clauses and whose internal nodes apply the same \id{ResKStep.isValid} cut and $\land$-introduction rules as DAG $\ResK$, packaged into \id{treeResKSystem}~$k$ with choice-free soundness (\id{treeResK_sound}, \texttt{[propext, Quot.sound]}).
+\item \id{DAGResKSpaceProof}~$k$~$\mathrm{cnf}$ (\texttt{[propext]}) maintains a blackboard configuration list of $k$-DNF lines under axiom downloads, valid \id{ResKStep} inferences, and erasures, measuring \id{clauseSpace} as peak configuration length (\id{dagResKSpace_sound}, \texttt{[propext, Quot.sound]}).
+\item \id{KDNFMassDelayer} and \id{KDNFDelayer} (\texttt{\#[]}) generalize literal Prover--Delayer games to $k$-term queries ($|t| \le k$): Delayer falsifies $t$, satisfies $t$, or splits mass/earns a point, proving \id{kdnfMassDelayer_leaves_ge} and \id{kdnfDelayer_leaves_ge} ($2^p \le \pi.\mathrm{leaves}$, \texttt{[propext, Quot.sound]}).
+\item \id{DynSatFamily}~$\mathrm{cnf}$~$k$~$s$ (\texttt{\#[]}) packages a nonempty family $H$ of partial assignments such that whenever $\rho \in H$ satisfies a configuration $\mathbb{M}$ of fewer than $s$ $k$-DNF lines, some $\rho' \in H$ satisfies $\mathbb{M}$ together with any chosen axiom clause of $\mathrm{cnf}$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Strahler Space, Dynamical Satisfiability, and $\TreeResK$ Separations]
+\label{thm:treeresk}
+Across the four $\TreeResK$ and dynamical-space modules (\id{esteban_galesi_messner_treeresk_space_grand_atlas}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Base Equivalence and Monotonicity (\id{treeResK_size_lattice}):} Node-for-node translation proves $\mathsf{Tree\text{-}Res}(1) \pequiv \TreeRes$ (\id{treeResK1_p_equiv_treeRes}), monotonic lifting gives $\TreeResK \psim \mathsf{Tree\text{-}Res}(k+1)$ (\id{treeResK_p_simulates_in_succ}, \texttt{[propext, Quot.sound]}), and flattening embeds $\TreeResK \psim \ResK$ with equal symbol size (\id{resK_p_simulates_treeResK}).
+\item \emph{Horton--Strahler Consumptive Space Characterization (\id{treeResK_space_facts}):} Every $\pi : \id{TreeResKProof}\,k\,\mathrm{cnf}$ executes in clause space $\le \id{strahlerRank}\,\pi.\mathrm{tree} + 1 \le \lfloor\log_2 \pi.\mathrm{leaves}\rfloor + 2$ (\id{treeResK_space_le_strahler}, \id{treeResK_space_le_log_leaves}), matching consumptive tree-like space exactly (\id{treeResK_space_eq_strahler}). Therefore, any blackboard $\ResK$ clause-space lower bound $> s$ forces $\ge 2^{s-1}$ leaves in every $\TreeResK$ refutation (\id{two_pow_le_leaves_of_space_lb}).
+\item \emph{Dynamical Satisfiability and $\GT_n$ Lower Bounds:} Every \id{DynSatFamily}~$\mathrm{cnf}$~$k$~$s$ forces $\sigma.\mathrm{clauseSpace} > s$ for every blackboard $\sigma : \id{DAGResKSpaceProof}\,k\,\mathrm{cnf}$ (\id{dynSat_implies_dagResK_space_lb}, \texttt{[propext, Quot.sound]}). Partial rankings construct \id{gtCNF_dynSat} whenever $2k(s-1) + 2 \le n$, yielding $\sigma.\mathrm{clauseSpace} > s$ (\id{gtCNF_resK_space_lb}) and $\ge 2^m$ leaves for every \id{TreeResKProof}~$k$ of \id{gtCNF}~$(2km+2)$ (\id{gtCNF_treeResK_leaves_lb}).
+\item \emph{Strict Separations vs.\ $\DAGRes$, $\ResK$, and $\ACzF$:} Pairing \id{gtCNF_treeResK_leaves_lb} with St{\aa}lmarck's $O(n^3)$ $\DAGRes$ refutation proves $\DAGRes \not\le_p \TreeResK$ for every $k$ (\id{dagRes_not_p_simulated_by_treeResK}), hence $\TreeResK \psep \ResK$ for $k \ge 1$ (\id{treeResK_strictly_p_dominated_by_dagResK}), $\TreeResK \not\ge_p \mathsf{Res}(k+1)$ (\id{treeResK_not_p_simulates_resK_succ}), $\TreeResK \psep \ACzF$ (\id{treeResK_strictly_p_dominated_by_ac0Frege}), and superpolynomial $\TreeResK$ lower bounds on $\PHP_n$ (\id{treeResK_php_superpoly_lower_bound}).
+\end{enumerate}
+\end{theorem}
+
+\section{Autarky Monoid, Lean Kernel, and Deficiency Resolution}
+\label{sec:autarky}
+
+Four 100\%-computable modules totaling 4,073~LoC and 531 declarations (355 [66.85\%] choice-free, zero \texttt{noncomputable}) formalize Kullmann's algebraic autarky theory~\cite{kullmann2000autark,kullmann2003lean}, Aharoni and Linial's deficiency theorems~\cite{aharoni1986minimal}, and Szeider's deficiency-splitting analysis~\cite{szeider2004minimal} across \id{AutarkyAndLeanKernelCore}, \id{DeficiencyMUAndTreeResUB}, \id{DeficiencyLowerBoundsAndAutarkyDuality}, and \id{AutarkyAndDeficiencyResolutionAtlas}.
+
+\begin{definition}[Autarky Monoid, Lean Kernel, and Clause--Variable Deficiency]
+\label{def:autarky}
+Over $F : \mathrm{CNF}\,n$:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item A partial assignment $\varphi : \id{PAssign}\,n$ is an \emph{autarky} for $F$ (\id{IsAutarky}~$F$~$\varphi$, \texttt{\#[]}) if every clause of $F$ touched by $\varphi$ is satisfied by $\varphi$. Autarkies form a monoid \id{Autarky}~$F$ (\texttt{\#[]}) under assignment composition, preserving satisfiability (\id{autarky_preserves_sat}).
+\item $F$ is \emph{lean} (\id{IsLean}~$F$, \texttt{\#[]}) if $F$ admits no nontrivial autarky. Computable extraction \id{leanKernel}~$F$ (\texttt{[propext]}) partitions $F$ uniquely into its largest lean sub-formula $\mathsf{Lean}(F)$ and its autark complement $\mathsf{Autark}(F)$.
+\item The \emph{deficiency} of $F$ is $\delta(F) := |F| - |\mathrm{vars}(F)| \in \mathbb{Z}$ (\id{deficiency}~$F$), and the \emph{maximum deficiency} is $\delta^*(F) := \max_{G \subseteq F} \delta(G) \in \mathbb{N}$ (\id{maxDeficiency}~$F$). A formula $F$ is \emph{minimally unsatisfiable} (\id{IsMU}~$F$, \texttt{\#[]}) when $F$ is unsatisfiable and every proper sub-formula is satisfiable.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Autarky Duality, Deficiency Bounds, and Splitting Counterexample]
+\label{thm:autarky}
+Across the four autarky and deficiency modules (\id{kullmann_autarky_deficiency_resolution_grand_atlas}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Lean-Kernel Decomposition and Kullmann Usability:} For every $F : \mathrm{CNF}\,n$, \id{leanKernel}~$F$ is the largest lean sub-formula of $F$, $\mathsf{Satisfiable}\,F \leftrightarrow \id{leanKernel}\,F = []$ (\id{sat_iff_leanKernel_empty}), and $c \in \id{leanKernel}\,F$ iff $c$ is usable in some resolution refutation of $F$ (\id{kullmann_leanKernel_iff_resUsable}).
+\item \emph{Exact Resolution Size--Width Lean-Kernel Dualities:} For every $F$ and bound $s$ or $w$, $F$ admits a $\TreeRes$ refutation of size $\le s$ (\id{treeRes_size_iff_leanKernel}), a $\DAGRes$ refutation of size $\le s$ (\id{dagRes_size_iff_leanKernel}), or a $\DAGRes$ refutation of width $\le w$ (\id{dagRes_width_iff_leanKernel}) iff \id{leanKernel}~$F$ does. In addition, \id{leanKernel_weightBoundedUnsat} bridges unsatisfiable lean kernels directly into \id{WeightBoundedUnsat} (\cref{sec:param}).
+\item \emph{Hall, Tarsi, and Aharoni--Linial Deficiency Theorems:} Zero maximum deficiency forces satisfiability ($\delta^*(F) = 0 \Rightarrow \mathsf{Satisfiable}\,F$, \id{maxDeficiency_zero_implies_sat}), while every $\mathsf{MU}$ formula satisfies $\delta(F) \ge 1$ (\id{tarsi_aharoni_linial_mu_deficiency_pos}) and $\delta^*(F) = \delta(F)$ (\id{maxDeficiency_eq_deficiency_of_isMU}).
+\item \emph{Singular DP Elimination, Splitting Counterexample, and Deficiency Bounds:} Singular Davis--Putnam elimination (\id{dpEliminate}~$F$~$x$ when \id{posOcc}~$F$~$x = 1$ or \id{negOcc}~$F$~$x = 1$) reduces clause count by $1$ (\id{dpEliminate_length_singular}) and lifts $\TreeRes$ refutations with at most a $3\times$ size factor (\id{dpEliminate_treeRes_lift}, both \texttt{[propext, Quot.sound]}). Every $\mathsf{MU}$ core of a single-variable restriction $F[x := b]$ has deficiency $\le \delta(F)$ (\id{mu_core_restrict_deficiency_le}), yet a concrete kernel-checked 3-variable counterexample (\id{nonsingular_split_no_strict_deficiency_drop}) exhibits an $\mathsf{MU}$ formula $F$ with $\delta(F) = 1$ and a non-singular variable $x$ ($\id{posOcc} = \id{negOcc} = 2$) whose restriction $F[x := \mathtt{false}]$ remains $\mathsf{MU}$ with $\delta = 1$. Finally, every $\mathsf{MU}$ formula has a $\TreeRes$ refutation of size $+ 1 \le 2^{|F| - \delta(F) + 1}$ (\id{mu_treeRes_size_le_deficiency}), whereas random $k$-CNFs at density $\Delta \ge 2^k \ln 2$ force $2^{\Omega(\delta^*(F))}$ $\DAGRes$ and $\TreeRes$ lower bounds (\id{random_kcnf_deficiency_exp_lb}, \id{deficiency_regime_summary}).
+\end{enumerate}
+\end{theorem}
+
+\section{Complete Fine-Grained Sub-Resolution Hierarchy}
+\label{sec:subres}
+
+Completing the bottom half of the Resolution lattice below $\RegRes$~\cite{chang1970unit,goerdt1993regular,kullmann1999general,bureshoppenheim2007complexity}, four modules totaling 9,468~LoC and 2,184 declarations (1,691 [77.43\%] choice-free, 2,183/2,184 [99.95\%] computable, zero \texttt{maxHeartbeats} overrides) formalize unit, input, ordered, and linear Resolution and connect them to Pool Resolution, $\CDCLRestarts$, and $\DAGRes$. These results live in the core module \id{SubResolutionHierarchyCore}, the incomparability module \id{OrderedResVsTreeResIncomparability}, \id{LinearAndInputResSeparations}, and \id{SubResolutionGrandAtlas}.
+
+\begin{definition}[Unit, Input, Ordered, and Linear Resolution]
+\label{def:subres}
+Over $\mathrm{cnf} : \mathrm{CNF}\,n$ (all proof structures depend only on \texttt{[propext]}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \id{UnitResProof} ($\UnitRes$) requires at least one premise of every resolution step to be a unit clause ($[\ell]$ up to literal repetition); \id{InputResProof} ($\InputRes$) requires at least one premise of every step to belong to $\mathrm{cnf}$.
+\item \id{OrderedResProof}~$\pi$~$\mathrm{cnf}$ ($\OrderedRes$) restricts regular Resolution to resolving variables in strictly increasing order along a global permutation $\pi : \id{VarOrder}\,n$; its decision-diagram dual \id{OrderedSearchROBP}~$\tau$~$\mathrm{cnf}$ queries variables along $\tau$.
+\item \id{LinearResProof}~$\mathrm{cnf}$ ($\LinearRes$) resolves the immediately preceding clause against either an input clause (\texttt{.inputResolve}) or an earlier ancestor clause (\texttt{.ancestorResolve}), with choice-free soundness (\id{linearRes_sound}, \texttt{[propext, Quot.sound]}).
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Fine-Grained Sub-Resolution Diamond, Linear Branch, and Grand Atlas]
+\label{thm:subres}
+Across the four sub-Resolution modules (\id{sub_resolution_proof_complexity_hierarchy_atlas}, \id{sub_resolution_to_full_resolution_atlases_bridge}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Chang's Equivalence and Horn vs.\ 2-SAT Dichotomy:} Backward linear reconstruction ($\le S$ steps) and quadratic peeling ($\le 2(S+2)^2$ steps) verify $\UnitRes \pequiv \InputRes$ (\id{chang_unitRes_iff_inputRes}, \id{chang_unitRes_p_equiv_inputRes})~\cite{chang1970unit}. Both calculi are complete on unsatisfiable Horn CNFs (\id{horn_unsat_iff_unitRes}, \id{horn_unsat_iff_inputRes}) yet fail to refute the 4-clause unsatisfiable 2-CNF \id{fourClause2CNF} (\id{fourClause2CNF_no_unitRes}, \texttt{[propext, Quot.sound]}), yielding strict domination $\UnitRes \pequiv \InputRes \psep \{\TreeRes, \OrderedRes, \LinearRes\}$.
+\item \emph{Exact Ordered Duality and $\TreeRes \pincomp \OrderedRes$ Diamond:} Exact size-preserving compilation links $\OrderedRes$ along $\pi$ to \id{OrderedSearchROBP} along $\pi.\mathrm{reverse}$ (\id{orderedRes_searchROBP_equiv}) and embeds $\OrderedRes \psim \RegRes$ (\id{orderedRes_to_regularRes}, \texttt{[propext, Quot.sound]}). Under the explicit stage ordering \id{lnpVarOrder}~$n$, $\OrderedRes$ refutes $\mathrm{LNP}_n$ in $\le 3n^3 + 3n$ steps while $\TreeRes$ requires $\ge 2^{n-1}$. Conversely, on the block-addressing formula \id{orderedSepCNF}~$D$ ($D \ge 4$, $N = 2^D$, $m = N/D$), $\TreeRes$ has an $O(N^2)$ refutation while every global ordering $\pi$ forces $\ge 2^{m/2}$ size in $\OrderedRes$ (\id{orderedSepCNF_all_order_orderedRes_lb}), proving $\TreeRes \pincomp \OrderedRes$ (\id{treeRes_orderedRes_incomparable}) and $\OrderedRes \psep \RegRes$ (\id{orderedRes_strictly_p_dominated_by_regularRes})~\cite{goerdt1993regular,bureshoppenheim2007complexity}.
+\item \emph{Linear Resolution Branch $\TreeRes \psep \LinearRes \psim \DAGRes$:} Depth-first linearization compiles every \id{TreeResProof} into a \id{LinearResProof} of size $\le 2 \cdot \mathrm{leaves}$ (\id{treeRes_to_linearRes}), and \id{dagRes_p_simulates_linearRes} embeds $\LinearRes \psim \DAGRes$. On the 2-OR pyramid pebbling formula with source-reset clauses \id{linSepCNF}~$h$ ($h \ge 1$), \id{linSepCNF_poly_linearRes_refutation} builds a $\le 10(h+1)^2$-step $\LinearRes$ refutation against a $2^{h-1}$ $\TreeRes$ lower bound (\id{linSepCNF_exp_treeRes_lower_bound}, using one private noncomputable Delayer helper \id{linSepDelayer}), proving $\TreeRes \psep \LinearRes$ (\id{treeRes_strictly_p_dominated_by_linearRes})~\cite{bureshoppenheim2007complexity}.
+\item \emph{Unified Resolution Lattice Bridge:} Combining Tiers~A--F with \cref{sec:resolution} verifies the complete hierarchy $\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots$ alongside $\InputRes \psep \TreeRes \psep \LinearRes \psim \DAGRes$~\cite{kullmann1999general}.
+\end{enumerate}
+\end{theorem}
+
 \section{Scope Boundaries, Audit Methodology, and Related Work}
 \label{sec:boundaries}
 
 \paragraph{Kernel Audit Methodology.}
-We verified all 40 modules against Lean~4.34.0/Mathlib~\cite{moura2021lean4,mathlib2020lean} via meta-level reflection (\texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}). Tables~\ref{tab:claims} and~\ref{tab:claims-ext} log the exact Lean axioms and computability of key exported declarations, and the companion file \texttt{ARTIFACT\_MAP.md} provides a 1-to-1 trace of all modules and line numbers.
+We verified all 52 modules against Lean~4.34.0/Mathlib~\cite{moura2021lean4,mathlib2020lean} via meta-level reflection (\texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}). Tables~\ref{tab:claims}, \ref{tab:claims-ext}, and~\ref{tab:claims-v5} log the exact Lean axioms and computability of key exported declarations, and the companion file \texttt{ARTIFACT\_MAP.md} provides a 1-to-1 trace of all 52 modules and line numbers.
 
 \begin{table}[!tbp]
 \centering
@@ -642,18 +784,43 @@ Claim / Theorem & Module & Comp. & Verified Lean Axioms \\
 \tid{mgtNegProd} (private), \tid{mlPoly}, \tid{mlNF},\\ \tid{glROp}, \tid{gtPermPseudoExpectation} (+ 9 helpers) & \tid{GraphOrderingPrincipleCore}, \tid{GalesiLauriaPCDegreeOptimalityLB} & No & \texttt{[propext, Classical.choice, Quot.sound]} \\
 \bottomrule
 \end{tabularx}
-\caption{Kernel audit of representative types, theorems, and \texttt{noncomputable} definitions across the 12 new modules.}
+\caption{Kernel audit of representative types, theorems, and \texttt{noncomputable} definitions across the 12 v4 modules (Parameterized, $\MGT$, and Interactive/MA).}
 \label{tab:claims-ext}
 \end{table}
 
+\begin{table}[!tbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\renewcommand{\arraystretch}{0.72}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.75cm} c l@{}}
+\toprule
+Claim / Theorem & Module & Comp. & Verified Lean Axioms \\
+\midrule
+\tid{TreeResKRule}, \tid{TreeResKLabel}, \tid{KDNFMassDelayer}, \tid{KDNFDelayer}, \tid{DynSatFamily} & \tid{TreeResKAndSpaceCore}, \tid{DynamicalSatisfiabilityResKSpace} & Yes & \texttt{\#[]} \\
+\tid{IsAutarky}, \tid{Autarky}, \tid{IsLean}, \tid{IsMU} & \tid{AutarkyAndLeanKernelCore} & Yes & \texttt{\#[]} \\
+\tid{TreeResKProof}, \tid{DAGResKSpaceProof}, \tid{leanKernel}, \tid{IsSingular}, \tid{dpEliminate} & \tid{TreeResKAndSpaceCore}, \tid{AutarkyAndLeanKernelCore}, \tid{DeficiencyMUAndTreeResUB} & Yes & \texttt{[propext]} \\
+\tid{UnitResProof}, \tid{InputResProof}, \tid{OrderedResProof}, \tid{OrderedSearchROBP}, \tid{LinearResProof}, \tid{fourClause2CNF} & \tid{SubResolutionHierarchyCore}, \tid{LinearAndInputResSeparations} & Yes & \texttt{[propext]} \\
+\tid{treeResK_sound}, \tid{treeResK_p_simulates_in_succ}, \tid{dagResKSpace_sound}, \tid{kdnfDelayer_leaves_ge}, \tid{dynSat_implies_dagResK_space_lb} & \tid{TreeResKAndSpaceCore}, \tid{DynamicalSatisfiabilityResKSpace} & Yes & \texttt{[propext, Quot.sound]} \\
+\tid{dpEliminate_length_singular}, \tid{dpEliminate_treeRes_lift}, \tid{orderedRes_to_regularRes}, \tid{lnpVarOrder}, \tid{orderedSepCNF}, \tid{linearRes_sound}, \tid{fourClause2CNF_no_unitRes} & \tid{DeficiencyMUAndTreeResUB}, \tid{SubResolutionHierarchyCore}, \tid{OrderedResVsTreeResIncomparability}, \tid{LinearAndInputResSeparations} & Yes & \texttt{[propext, Quot.sound]} \\
+\tid{treeResK1_p_equiv_treeRes}, \tid{treeResK_space_eq_strahler}, \tid{gtCNF_resK_space_lb}, \tid{esteban_galesi_messner_treeresk_space_grand_atlas} & \tid{TreeResKAndSpaceCore}, \tid{DynamicalSatisfiabilityResKSpace}, \tid{TreeResKStrictSizeHierarchy}, \tid{TreeResKAndDynamicalSpaceAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{kullmann_leanKernel_iff_resUsable}, \tid{nonsingular_split_no_strict_deficiency_drop}, \tid{treeRes_size_iff_leanKernel}, \tid{kullmann_autarky_deficiency_resolution_grand_atlas} & \tid{AutarkyAndLeanKernelCore}, \tid{DeficiencyMUAndTreeResUB}, \tid{DeficiencyLowerBoundsAndAutarkyDuality}, \tid{AutarkyAndDeficiencyResolutionAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{chang_unitRes_p_equiv_inputRes}, \tid{orderedRes_searchROBP_equiv}, \tid{treeRes_orderedRes_incomparable}, \tid{sub_resolution_proof_complexity_hierarchy_atlas} & \tid{SubResolutionHierarchyCore}, \tid{OrderedResVsTreeResIncomparability}, \tid{LinearAndInputResSeparations}, \tid{SubResolutionGrandAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{linSepDelayer} (private helper) & \tid{LinearAndInputResSeparations} & No & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\bottomrule
+\end{tabularx}
+\caption{Kernel audit of representative types, theorems, and the single private \texttt{noncomputable} helper across the 12 new v5 modules ($\TreeResK$ Space, Autarky/Deficiency, and Sub-Resolution).}
+\label{tab:claims-v5}
+\end{table}
+
 \paragraph{Explicit Scope Boundaries and Caveats.}
-To keep every claim strictly commensurate with the Lean~4 kernel statements, we record fourteen formalization boundaries:
+To keep every claim strictly commensurate with the Lean~4 kernel statements, we record seventeen formalization boundaries:
 \begin{enumerate}[leftmargin=1.5em,itemsep=1pt,parsep=1pt]
 \item \emph{Pool Resolution vs.\ General $\DAGRes$ and the Role of Restarts:} We verify $\RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$. Whether $\PoolRes$ polynomially simulates $\DAGRes$ (or is strictly weaker) and whether $\mathsf{CDCL}$ \emph{without} restarts polynomially simulates $\DAGRes$ remain classical open problems not settled here~\cite{vangelder2005pool,pipatsrisawat2011power,atserias2011clause,bonet2014improved}. Our polynomial upper bounds carry explicit constants: $\le 7 \times 10^9\,k^6$ for \id{ajpuGtCNF_poolRes_poly_refutation} and $\le 2Z^5$ for \id{cdcl_p_simulates_dagRes}.
 \item \emph{TreeCP Size Measure and Lifted Gadget Size:} \id{TreeCPTree.size} (\id{TreeCPCommunicationCore.lean:99}) counts derivation nodes without coefficient bit-weight penalties. Likewise, \id{pebIndCNF_treeCP_exp_lower_bound} uses polynomial gadget width $m = (128\,\mathrm{tri}(h))^5$ and requires $h \ge 10$ to yield the $2^{\lfloor(h-8)/2\rfloor}$ leaf and size lower bound.
 \item \emph{Beyond Tree-like $\mathrm{Res}(\oplus)$:} \id{pebMaj3CNF_treeResXor_exp_lower_bound} establishes an exponential lower bound for $\TreeResXor$, separating it from $\DAGRes$ and $\DAGResXor$; exponential lower bounds for \emph{regular} $\mathrm{Res}(\oplus)$ remain outside the scope of this work.
 \item \emph{OBDD Weakening and Simulation Conditions:} \id{OBDDConjProof} includes polynomial-time semantic weakening via \id{obddImpliesPair} (formalizing $\OBDD(\land,\mathrm{weakening})$). In turn, \id{obddProj_p_simulates_dagRes} requires existential projection (\id{obddExists}) and does not extend to \id{OBDDConjProof}, while Kraj\'i\v{c}ek's Clique--Coloring bound requires \id{XBeforeY} variable orderings.
-\item \emph{Noncomputability and Heartbeat Footprint:} Across all 91,535 lines (40 modules), exactly 24 definitions are marked \texttt{noncomputable}: \id{pullbackOrderFromEmb} (a zero-axiom reordering helper at line~834 of \id{OBDDReorderingSeparations.lean}), five compactness helpers in \id{RiisCombinatorialGapTheorem}, four \id{ParamLang} sets defined in \id{ParameterizedProofSystemsCore}, the private \id{mgtNegProd} in \id{GraphOrderingPrincipleCore}, and thirteen Mathlib multilinear and \id{SAProof} bridges in \id{GalesiLauriaPCDegreeOptimalityLB}. All other 20,648 declarations (99.88\%, including 100.0\% across Pool Resolution, $\CDCLRestarts$, Prover--Liar, and Merlin--Arthur modules) remain computable. Thirteen modules set \texttt{maxHeartbeats} above default: up to \texttt{800000} in \id{BeyersdorffGalesiLauriaCliqueDPLLLB} and in \id{WidthAndDegreeOptimalityAtlas}, up to \texttt{1200000} in \id{BonetGalesiWidthOptimalityLB}, and up to \texttt{1600000} in ten baseline and $\MGT$ modules, without affecting deterministic kernel checking or adding custom axioms.
+\item \emph{Noncomputability and Heartbeat Footprint:} Across all 107,461 lines (52 modules), exactly 25 definitions are marked \texttt{noncomputable}: 24 baseline helpers (\id{pullbackOrderFromEmb} at line~834 of \id{OBDDReorderingSeparations.lean}, five compactness helpers in \id{RiisCombinatorialGapTheorem}, four \id{ParamLang} sets defined in \id{ParameterizedProofSystemsCore}, private \id{mgtNegProd} in \id{GraphOrderingPrincipleCore}, and thirteen Mathlib multilinear and \id{SAProof} bridges in \id{GalesiLauriaPCDegreeOptimalityLB}) plus one private helper \id{linSepDelayer} (line~2580 of \id{LinearAndInputResSeparations.lean}). All other 24,053 declarations (99.90\%, including 100.0\% across Pool Resolution, $\CDCLRestarts$, Prover--Liar/Merlin--Arthur, $\TreeResK$ Space, and Autarky/Deficiency) remain computable. Twenty of the 52 modules set \texttt{maxHeartbeats} above default (13 baseline modules at \texttt{800000}--\texttt{1600000}, all 4 $\TreeResK$ modules at \texttt{1600000}, and 3 of 4 Autarky/Deficiency modules at \texttt{1600000}; all 4 Sub-Resolution modules compile at default \texttt{200000}), without affecting deterministic kernel checking or adding custom axioms.
 \item \emph{Deterministic Guarded Ordering Principle:} Our $\RegRes \psep \PoolRes$ and $\RegRes \psep \DAGRes$ separations use an explicit deterministic bijection-block guard map \id{ajpuRho} over $N = 27k$ vertices in place of AJPU's probabilistic guard construction, and BIKS OBDD reordering carries an explicit polynomial bound $10^{97}(t+1)^{272}$.
 \item \emph{Parameterized Proof-System Conventions:} In \id{ParameterizedProofSystemsCore}, \id{WeightCPProof} augments Cutting Planes explicitly with the single linear weight inequality $\sum x_i \le k$, and our Tur\'an $k$-clique \id{DAGResProof} dynamic-programming upper bound carries a $2^k$ factor in \id{dmr_bgl_quantitative_bounds} (valid for $\FPTDAGRes$, since $2^k$ depends solely on the parameter $k$).
 \item \emph{$\MGT(G)$ Graph Expander Thresholds and Sherali--Adams Target:} The explicit constant-width expander \id{explicitMGTGraph}~$n$ ($\Delta \le 22$, $(n/2, 31)$-vertex expansion) triggers at $n \ge 64$ for St{\aa}lmarck upper bounds, $n \ge 512$ for Bonet--Galesi $\Omega(\sqrt{N})$ Resolution width ($n/256$), $n \ge 6144$ for Galesi--Lauria all-field $\PC_F$/$\PCR_F$ degree ($n/512$), and $n \ge 12288$ for combined IPS size--degree optimality. The $(n+1)/4 < \SA.\mathrm{degree}$ Sherali--Adams rank bound \id{gtCNF_sa_rank_lb} is proved directly on dense $\GT_n$ ($n \ge 2$).
@@ -662,14 +829,17 @@ To keep every claim strictly commensurate with the Lean~4 kernel statements, we 
 \item \emph{Baseline Venue Corrections:} In our bibliography, we correct earlier venue slips present in Lean source comments: Impagliazzo--Pitassi--Urquhart appeared at LICS~1994~\cite{impagliazzo1994upper} (whereas \emph{SICOMP} 2000 is Bonet--Esteban--Galesi--Johannsen~\cite{bonet2000relative}), Pudl\'ak--Buss's Prover--Liar paper appeared at CSL~1994~\cite{pudlak1995lie} (not a 2001 journal volume, correcting repeated docstrings in both \id{BussPudlakLiarGameCore} and \id{PropositionalLiarGamesCore}), and Pipatsrisawat--Darwiche (2011) appeared in \emph{Artificial Intelligence}~\cite{pipatsrisawat2011power} (whereas Atserias--Fichte--Thurley 2011~\cite{atserias2011clause} and Bonet--Buss--Johannsen 2014~\cite{bonet2014improved} appeared in \emph{JAIR}).
 \item \emph{First-Order Gap Venue Corrections:} We likewise correct three venue slips present in Lean source docstrings of the first-order gap modules: Pudl\'ak--Impagliazzo appeared at SODA~2000~\cite{pudlak2000lower} (not \emph{Inform.\ Process.\ Lett.}\ 74(3--4):115--118, 2000), Riis~(2001) appeared in \emph{Computational Complexity} 10(3):179--209~\cite{riis2001complexity} (not \emph{Ann.\ Pure Appl.\ Logic} 110(1--3):3--47, 2001), and Dantchev--Riis appeared at CCC~2001, CSL~2003, and CSR~2006~\cite{dantchev2001tree,dantchev2003relativisation,dantchev2006relativisation} (not FOCS~2001 or \emph{JCSS} 67(4):691--712, 2003).
 \item \emph{Parameterized and $\MGT(G)$ CrossRef Corrections:} We separate Dantchev--Martin--Szeider (\emph{FOCS} 2007~\cite{dantchev2007parameterized} and \emph{Comput.\ Complex.}\ 20(1):51--85, 2011, DOI~\nolinkurl{10.1007/s00037-010-0001-1}~\cite{dantchev2011parameterized}) from Dantchev--Martin--Rhodes (\emph{Theoret.\ Comput.\ Sci.}\ 410(21--23):2054--2063, 2009~\cite{dantchev2009tight}); record Beyersdorff--Galesi--Lauria's preliminary conference venue as \emph{SAT} 2011~\cite{beyersdorff2011parameterized} (not ICALP 2010) and \emph{ACM Trans.\ Comput.\ Logic} 14(3):20 (2013~\cite{beyersdorff2013parameterized}); record Beyersdorff--Galesi--Lauria--Razborov in \emph{ACM Trans.\ Comput.\ Theory} 4(3):7 (2012~\cite{beyersdorff2012bounded}); record Galesi--Lauria in \emph{ACM Trans.\ Comput.\ Logic} 12(1):4 (2010~\cite{galesi2010optimality}, correcting \texttt{11(4):Art.\ 24} in source docstrings); and cite Kraj\'i\v{c}ek--Pudl\'ak in \emph{Inf.\ Comput.}\ 140(1):82--94 (1998~\cite{krajicek1998some}).
+\item \emph{$\TreeResK$ Strict Hierarchy Scope:} In \cref{sec:treeresk}, we formalize $\TreeRes \pequiv \mathsf{Tree\text{-}Res}(1)$, $\TreeResK \psim \mathsf{Tree\text{-}Res}(k+1)$, $\TreeResK \psep \ResK$, $\DAGRes \not\le_p \TreeResK$, and $\TreeResK \psep \ACzF$. The strict tree-like hierarchy $\TreeResK \psep \mathsf{Tree\text{-}Res}(k+1)$ of Esteban, Galesi, and Messner~\cite{esteban2004space} and any separation where $\mathsf{Tree\text{-}Res}(2)$ beats $\DAGRes$ remain outside the formal statements.
+\item \emph{Bounded-Deficiency $\mathsf{FPT}$ Upper Bound Scope:} In \cref{sec:autarky}, our formalization verifies $\delta^*(F)=0 \Rightarrow \mathsf{SAT}$, Tarsi/Aharoni--Linial $\delta(F) = \delta^*(F) \ge 1$ on $\mathsf{MU}$, singular DP elimination, the $2^{|F| - \delta(F) + 1}$ $\mathsf{MU}$ tree upper bound, and $2^{\Omega(\delta^*)}$ lower bounds at linear deficiency, while leaving Szeider's $2^{O(k)}\mathrm{poly}(n)$ fixed-parameter tree-resolution upper bound~\cite{szeider2004minimal} outside this atlas (and explicitly refuting naive non-singular branching via \id{nonsingular_split_no_strict_deficiency_drop}).
+\item \emph{Sub-Resolution Audit and DOI Corrections:} Direct kernel auditing shows that the core module \id{SubResolutionHierarchyCore} has 752/827 choice-free declarations (imported \id{PSimulates} and Mathlib lemmas introduce \texttt{Classical.choice} in 75 declarations despite an earlier module docstring claiming 100\% choice-freedom). Our bibliography also corrects a 1-digit DOI typo in \id{SubResolutionGrandAtlas.lean} for Buresh-Oppenheim--Pitassi~\cite{bureshoppenheim2007complexity} (actual DOI \nolinkurl{10.2178/jsl/1203350790}, not \texttt{...0789}) and verifies Chang's \emph{J.\ ACM} 1970 page range as 698--707~\cite{chang1970unit} and Goerdt's \emph{SIAM J.\ Comput.}\ 1993 volume and pages as 22(4):661--683~\cite{goerdt1993regular}.
 \item \emph{Open Complexity Conjectures:} Nothing in this artifact settles $\mathsf{P} \neq \NP$, superpolynomial lower bounds for unrestricted Frege, $\PH$ infinitude vs.\ collapse, or $p$-optimality questions.
 \end{enumerate}
 
 \paragraph{Related Mechanizations.}
 This work complements several concurrent and foundational formalizations:
 \begin{itemize}[leftmargin=1.5em,itemsep=1pt,parsep=1pt]
-\item \emph{Verified SAT Solvers and Certified Checkers:} Blanchette, Fleury, Lammich, and Weidenbach~\cite{blanchette2018verified} formalize a full CDCL SAT-solver framework in Isabelle/HOL (\texttt{IsaSAT}) supporting unit propagation, clause learning, forgetting, restarts, and incrementality via stepwise refinement, while Cruz-Filipe et al.~\cite{cruzfilipe2017efficient} verify efficient DRAT/LRAT unsatisfiability checkers in Coq and ACL2. Those projects prove soundness, termination, and high-performance code extraction for SAT solving and checking; our work complements them by mechanizing the proof-complexity \emph{polynomial simulations and exponential separations} ($\RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$).
-\item \emph{Lean~4 Complexity Libraries and Algebraic Degree Profiles:} \texttt{cslib-frontier}~\cite{barrett2026cslib} provides core CNF Resolution, symmetric literal-level Prover--Delayer games (\id{ProverDelayer.lean}), DPLL refutation bounds (\id{Algorithms/Lean/DPLL/RefutationSize.lean}), existential pebble width duality (\id{ExistentialPebble.lean}), pyramid pebbling, Ben-Sasson--Wigderson size--width helpers (\id{Resolution/SizeWidth.lean}), read-once branching programs, ParitySystem skeletons, Cutting Planes basics, Spira balancing, parameterized Turing classes (\id{Complexity/Parameterized.lean}, \id{WHierarchy/*}), and the complexity-class Boppana--H{\aa}stad--Zachos theorem $\coNP \subseteq \AM \implies \PH = \Sigma_2^p$ (\id{Classes/ArthurMerlin/Collapse.lean}), without $\RegRes = \SearchROBP$, $\GT'_k$, $\PoolRes$, $\CDCLRestarts \pequiv \DAGRes$, asymmetric Prover--Delayer $\PHP_n$ bounds, $\mathrm{LNP}_n$, Riis's combinatorial gap dichotomy, parameterized proof-complexity separations $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$, $\MGT(G)$ size--width/degree optimality, $\TreeCP \psep \DAGCP$, $\TreeResXor \psep \DAGResXor$, Bonet--Buss Frege equivalence, Prover--Liar games, \id{MAProofSystem}/\id{AMProofSystem} characterizations over \id{unSatWord}, or OBDD proof systems. Open Goat's \texttt{pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes symmetric $\TreeRes$ and $\TreeRes(\mathrm{lin}_{\mathbb{Z}})$ Prover--Delayer games (\id{Search/Helpers/Tree/Delayer.lean} and \id{Game.lean}), Ben-Sasson--Wigderson size--width upper bounds (\id{ProofComplexity/Helpers/SizeWidth.lean} and \id{SizeWidth1.lean}), and $\mathrm{BitPHP}$ lifting without $\MGT(G)$ width/degree optimality lower bounds; Kamil Braun~\cite{braun2026bitphp} formalizes $\mathrm{BitPHP}$ lower bounds for unrestricted $\DAGResXor$; and S{\o}ren Riis's \texttt{degree-profiles-linear-bounds}~\cite{riis2026degree} mechanizes four-way degree profiles and linear degree lower bounds for Nullstellensatz and Polynomial Calculus over fields of positive characteristic (distinct from our first-order $\TreeRes$ gap dichotomy and all-field $\MGT(G)$ optimality). Likewise, \texttt{Foundation}~\cite{saitou2026mechanizing} formalizes first-order arithmetic least-number principles (\id{LeastNumber/Basic.lean}) without propositional $\mathrm{LNP}_n$ or $\TreeRes \psep \RegRes$.
+\item \emph{Verified SAT Solvers and Certified Checkers:} Blanchette, Fleury, Lammich, and Weidenbach~\cite{blanchette2018verified} formalize a full CDCL SAT-solver framework in Isabelle/HOL (\texttt{IsaSAT}) supporting unit propagation, clause learning, forgetting, restarts, and incrementality via stepwise refinement, while Cruz-Filipe et al.~\cite{cruzfilipe2017efficient} verify efficient DRAT/LRAT unsatisfiability checkers in Coq and ACL2. Those projects prove soundness, termination, and high-performance code extraction for SAT solving and checking; our work complements them by mechanizing the proof-complexity \emph{polynomial simulations and exponential separations} ($\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$).
+\item \emph{Lean~4 Complexity Libraries and Algebraic Degree Profiles:} \texttt{cslib-frontier}~\cite{barrett2026cslib} provides core CNF Resolution, symmetric literal-level Prover--Delayer games (\id{ProverDelayer.lean}), DPLL refutation bounds (\id{Algorithms/Lean/DPLL/RefutationSize.lean}), the $k=1$ tree-like resolution space base case (\id{Resolution/TreeLikeSpace}), existential pebble width duality (\id{ExistentialPebble.lean}), pyramid pebbling, Ben-Sasson--Wigderson size--width helpers (\id{Resolution/SizeWidth.lean}), read-once branching programs, ParitySystem skeletons, Cutting Planes basics, Spira balancing, parameterized Turing classes (\id{Complexity/Parameterized.lean}, \id{WHierarchy/*}), and the complexity-class Boppana--H{\aa}stad--Zachos theorem $\coNP \subseteq \AM \implies \PH = \Sigma_2^p$ (\id{Classes/ArthurMerlin/Collapse.lean}). Building beyond that $k=1$ space foundation, our atlas adds $k$-DNF $\TreeResK$ Strahler scheduling and \id{DynSatFamily} blackboard $\ResK$ clause-space lower bounds, Kullmann's autarky monoid and lean-kernel dualities with \id{nonsingular_split_no_strict_deficiency_drop}, the fine-grained $\UnitRes$/$\InputRes$/$\OrderedRes$/$\LinearRes$ diamond, $\RegRes = \SearchROBP$, $\GT'_k$, $\PoolRes$, $\CDCLRestarts \pequiv \DAGRes$, asymmetric Prover--Delayer $\PHP_n$ bounds, $\mathrm{LNP}_n$, Riis's combinatorial gap dichotomy, parameterized proof-complexity separations $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$, $\MGT(G)$ size--width/degree optimality, $\TreeCP \psep \DAGCP$, $\TreeResXor \psep \DAGResXor$, Bonet--Buss Frege equivalence, Prover--Liar games, \id{MAProofSystem}/\id{AMProofSystem} characterizations over \id{unSatWord}, and OBDD proof systems. Open Goat's \texttt{pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes symmetric $\TreeRes$ and $\TreeRes(\mathrm{lin}_{\mathbb{Z}})$ Prover--Delayer games (\id{Search/Helpers/Tree/Delayer.lean} and \id{Game.lean}), Ben-Sasson--Wigderson size--width upper bounds (\id{ProofComplexity/Helpers/SizeWidth.lean} and \id{SizeWidth1.lean}), and $\mathrm{BitPHP}$ lifting without $\TreeResK$ dynamical space, autarky/deficiency duality, sub-Resolution incomparability, or $\MGT(G)$ width/degree optimality; Kamil Braun~\cite{braun2026bitphp} formalizes $\mathrm{BitPHP}$ lower bounds for unrestricted $\DAGResXor$; and S{\o}ren Riis's \texttt{degree-profiles-linear-bounds}~\cite{riis2026degree} mechanizes four-way degree profiles and linear degree lower bounds for Nullstellensatz and Polynomial Calculus over fields of positive characteristic (distinct from our first-order $\TreeRes$ gap dichotomy and all-field $\MGT(G)$ optimality). Likewise, \texttt{Foundation}~\cite{saitou2026mechanizing} formalizes first-order arithmetic least-number principles (\id{LeastNumber/Basic.lean}) without propositional $\mathrm{LNP}_n$ or $\TreeRes \psep \RegRes$.
 \item \emph{Cutting Planes and Pseudo-Boolean Proof Checkers:} Borges's \texttt{lean-cutting-planes}~\cite{borges2024cutting} formalizes basic Cutting Planes inference in Lean~4, while \texttt{LeanVIPR}~\cite{song2026leanvipr}, \texttt{PBLean}~\cite{szeider2026pblean}, and HOL4/CakeML's \texttt{CakePB}~\cite{koops2025cakepb} focus on verified certificate checking for VIPR mixed-integer and pseudo-Boolean solvers without proof-complexity separations.
 \item \emph{BDDs and Resolution in Other Provers:} Yaron's \texttt{lean4-bdd}~\cite{yaron2025lean4bdd}, Isabelle's AFP \texttt{ROBDD}~\cite{michaelis2016robdd} and \texttt{Ordered\_Resolution\_Prover}~\cite{schlichtkrull2018ordered}, and Rocq's \texttt{bdds}~\cite{verma2000reflecting} mechanize decision-diagram data structures and first-order resolution algorithms without Atserias--Kolaitis--Vardi, Kraj\'i\v{c}ek, or BIKS refutation complexity.
 \end{itemize}
@@ -677,7 +847,7 @@ This work complements several concurrent and foundational formalizations:
 \section{Conclusion}
 \label{sec:conclusion}
 
-We have presented a self-contained Lean~4 phase-transition atlas connecting tree-like, SAT-solver, DAG-like, parameterized, optimal-tradeoff, interactive, and probabilistic propositional proof systems (Resolution refinements, asymmetric Prover--Delayer games, $\mathrm{LNP}_n$, Riis's first-order gap dichotomy, Van Gelder pool resolution, asserting-$1\mathrm{UIP}$ $\CDCLRestarts$, Cutting Planes, $\mathrm{Res}(\oplus)$, OBDD constraint propagation, parameterized $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$, $\MGT(G)$ optimality of BSW size--width and IPS size--degree trade-offs, unified \id{QueryClass} Skeptic--Liar games, $\NCone$-balanced Frege systems, and Merlin--Arthur proof systems with Boppana--H{\aa}stad--Zachos collapse) across 40 modules totaling 91,535 lines and 20,672 kernel-checked declarations (81.9\% choice-free, 99.88\% computable, zero \texttt{sorry}s, and zero custom axioms). Making the exact proof-theoretic, unit-propagation absorption, weighted-game, expander-closure, multilinear normal-form, compactness, communication-complexity, matroid, and parallel-amplification invariants explicit in a single typed kernel surfaces subtle definitional dependencies while unifying textbook upper and lower bounds under a shared SAT-certificate architecture. The full public Lean~4 source is available at \url{https://github.com/joshlf/pnp}.
+We have presented a self-contained Lean~4 phase-transition atlas connecting sub-Resolution, tree-like, SAT-solver, space, autarky, DAG-like, parameterized, optimal-tradeoff, interactive, and probabilistic propositional proof systems ($\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$, $\TreeRes \psep \LinearRes$, $\TreeResK$ Strahler and dynamical satisfiability space, Kullmann autarky/lean-kernel duality and deficiency bounds, asymmetric Prover--Delayer games, $\mathrm{LNP}_n$, Riis's first-order gap dichotomy, Cutting Planes, $\mathrm{Res}(\oplus)$, OBDD constraint propagation, parameterized $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$, $\MGT(G)$ optimality of BSW size--width and IPS size--degree trade-offs, unified \id{QueryClass} Skeptic--Liar games, $\NCone$-balanced Frege systems, and Merlin--Arthur proof systems with Boppana--H{\aa}stad--Zachos collapse) across 52 modules totaling 107,461 lines and 24,078 kernel-checked declarations (81.41\% choice-free, 99.90\% computable, zero \texttt{sorry}s, and zero custom axioms). Making the exact proof-theoretic, dynamical-satisfiability, autarky-monoid, unit-propagation absorption, weighted-game, expander-closure, multilinear normal-form, compactness, communication-complexity, matroid, and parallel-amplification invariants explicit in a single typed kernel surfaces subtle definitional dependencies while unifying textbook upper and lower bounds under a shared SAT-certificate architecture. The full public Lean~4 source is available at \url{https://github.com/joshlf/pnp}.
 
 \FloatBarrier
 {\small
