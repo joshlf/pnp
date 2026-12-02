@@ -66,6 +66,8 @@
     {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
     {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
     {·}{{$\cdot$}}1 {Õ}{{$\tilde{O}$}}1 {ℓ}{{$\ell$}}1 {…}{{$\dots$}}1
+    {∘}{{$\circ$}}1 {ℕ}{{$\mathbb{N}$}}1 {ℚ}{{$\mathbb{Q}$}}1 {ℝ}{{$\mathbb{R}$}}1
+    {³}{{$^3$}}1 {⁴}{{$^4$}}1 {ᵖ}{{$^p$}}1 {⊆}{{$\subseteq$}}1 {×}{{$\times$}}1 {𝓜}{{$\mathcal{M}$}}1
 }
 
 \newcommand{\ClassP}{\mathsf{P}}
@@ -91,13 +93,26 @@
 \newcommand{\SAT}{\mathsf{SAT}}
 \newcommand{\VP}{\mathsf{VP}}
 \newcommand{\VNP}{\mathsf{VNP}}
-\newcommand{\id}[1]{{\small\nolinkurl{#1}}}
+\newcommand{\AM}{\mathsf{AM}}
+\newcommand{\AMpoly}{\mathsf{AM}/\mathsf{poly}}
+\newcommand{\coNPpoly}{\mathsf{coNP}/\mathsf{poly}}
+\newcommand{\NPpoly}{\mathsf{NP}/\mathsf{poly}}
+\newcommand{\ROBP}{\mathrm{ROBP}}
+\newcommand{\GIP}{\mathrm{GIP}}
+\newcommand{\THR}{\mathrm{THR}}
+\newcommand{\MAJ}{\mathrm{MAJ}}
+\newcommand{\SYM}{\mathrm{SYM}}
+\newcommand{\MOD}{\mathrm{MOD}}
+\newcommand{\TCz}{\mathsf{TC}^0}
+\newcommand{\signRank}{\mathrm{rank}_{\pm}}
+\newcommand{\PARITY}{\mathrm{PARITY}}
+\newcommand{\id}[1]{{\small\upshape\nolinkurl{#1}}}
 \makeatletter
 \g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\.\do\/}
 \makeatother
 \emergencystretch=1.5em
 
-\title{\textbf{Uniform Clocked Turing-Machine Circuit Lower Bounds,\\ Oblivious Collapse, Self-Reduction Refuters, and\\ Symmetric Affine \& Algebraic Complexity Barriers in Lean~4}}
+\title{\textbf{Uniform Clocked Circuit Lower Bounds,\\ Oblivious Simulation, Random Self-Reducibility,\\ Space-Bounded Pseudorandomness, and\\ Classical Complexity Barriers in Lean~4}}
 
 \author{
   Josh Liebow-Feeser\\
@@ -110,7 +125,7 @@
 \maketitle
 
 \begin{abstract}
-Formalizing complexity-theoretic collapses and circuit lower bounds over abstract polynomial-time predicates risks vacuity if the underlying uniformity model allows unclocked or non-constructive verifiers. We present a Lean~4 formalization across 35 published modules totaling 110,753 lines and 19,814 kernel-checked declarations (16,179 choice-free [81.7\%], 19,779 computable [99.82\%], zero \texttt{sorry}s, zero custom axioms) grounded directly on explicit polynomial-time clocked Turing machines (\id{BinaryMachine.Program} and \id{AlgOracleMachine}) and multivariate polynomial circuits. First, we bridge unary-variable SAT (\id{satWord}) and binary-indexed CNF SAT (\id{satWordBin}) in both $\ClassP$ and $\PPoly$, and formalize the Hirsch--Volkovich--Williams input-oblivious complexity lattice ($\ONP \subseteq \OM \subseteq \OMIN \cap \OtwoP$, $\PPoly$ ceiling, and $\SAT \in \PPoly \implies \PH \subseteq \OM$) together with a zero-excluded-middle finite-window dichotomy. Second, we discharge \id{KannanShamirBMRealizable} unconditionally to formalize Santhanam's $\MAone \not\subseteq \SIZE(n^k)$, easy-$\PSPACE$ $\EprMA$ near-maximum bounds, unconditional $\SigmaE{3}$ near-maximum $2^n/(8n)$ full-basis $\Btwo$ bounds, and the clocked alternation and constructive single-language Kannan hierarchy across $\SigmaP{3}$, $\StwoP$, $\OtwoP$, $\SigmaP{2}$, and $\StwoP/1$. Third, we construct polynomial-time clocked candidate-list and single-formula Gutfreund--Shaltiel--Ta-Shma SAT refuters yielding a nine-way equivalence for $\SAT \notin \ClassP$. Fourth, we formalize Aaronson--Wigderson algebrization natively on fixed per-length prime multilinear extensions and a 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier, proving both $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$. Fifth, resolving the asymmetric $O$ versus $\tilde{O}$ oracle gap, we mechanize Ayd{\i}nl{\i}o\u{g}lu--Bach symmetric affine relativization over single affine oracles $A$ (\id{IsAffineOracle}\ $A$), proving positive $\IP^A$ Sumcheck for every affine oracle, symmetric $\ClassNP^A = \ClassP^A = \ClasscoNP^A$ collapse, simultaneous dual separations $\ClassNP^A \not\subseteq \ClassP^A/\mathsf{poly}$ and $\ClasscoNP^A \not\subseteq \ClassNP^A$ over one oracle, white-box non-affine evasion, and a unified six-barriers synthesis. Sixth, we mechanize coefficient-space Forbes--Shpilka--Volk / Grochow--Kumar--Saks--Saraf algebraic natural proofs alongside Bird's division-free determinant DAG, unconditional $2^k$ set-multilinear and depth-3 $\Sigma\Pi\Sigma$ rank lower bounds, a hitting-set win--win dichotomy, a finite-field Schwartz--Zippel density bridge, and sparse-property evasion.
+Formalizing complexity-theoretic collapses and circuit lower bounds over abstract polynomial-time predicates risks vacuity if the underlying uniformity model allows unclocked or non-constructive verifiers. We present a Lean~4 formalization across 63 published modules totaling 141,795 lines and 24,872 kernel-checked declarations (19,285 choice-free [77.5\%], 24,804 computable [99.73\%], 68 \texttt{noncomputable}, zero \texttt{sorry}s, zero custom axioms) grounded on explicit polynomial-time clocked Turing machines (\id{BinaryMachine.Program} and \id{AlgOracleMachine}), Boolean and multivariate polynomial circuits, and exact finite probability spaces. Thirteen pillars are organized in two groups. The first six (35 modules) cover: binary-indexed SAT and the Hirsch--Volkovich--Williams input-oblivious lattice ($\ONP \subseteq \OM \subseteq \OMIN \cap \OtwoP$, $\SAT \in \PPoly \implies \PH \subseteq \OM$); Santhanam's $\MAone \not\subseteq \SIZE(n^k)$, $\EprMA$ and $\SigmaE{3}$ near-maximum $2^n/(8n)$ bounds, and the clocked Kannan hierarchy; clocked Gutfreund--Shaltiel--Ta-Shma SAT refuters with a nine-way equivalence for $\SAT \notin \ClassP$; machine-grounded Aaronson--Wigderson algebrization with a 60-instruction Sumcheck verifier; Ayd{\i}nl{\i}o\u{g}lu--Bach symmetric affine relativization; and coefficient-space algebraic natural proofs. The seven new pillars (28 modules, 31,246 lines, 5,035 declarations) add: (7)~Pippenger--Fischer's $\mathsf{TIME}(T) \subseteq \SIZE(O(T\log T))$ via a fixed-address oblivious $O(T\log T)$ cell-program simulation of $k$-tape machines; (8)~Feigenbaum--Fortnow random self-reducibility, placing complements of non-adaptively self-reducible $\ClassNP$ sets in $\AMpoly \cap \coNPpoly$ and collapsing $\PH$ to $\SigmaP{3}$ (to $\SigmaP{2}$ under uniform query mass) if any $\ClassNP$-complete set is self-reducible; (9)~Nisan--Zuckerman space-bounded pseudorandomness, with a Toeplitz leftover hash lemma, block-source extraction, Nisan's $O(S\log R)$ generator, and an $O(S)$-seed generator stretching to $S^c$ bits against width-$2^S$ read-once branching programs; (10)~Razborov's limitation of the method of approximations, proving that no non-monotone approximation model certifies more than $(16n+8)$ gates distributionally or $208(n+1)^2$ gates by covering; (11)~Razborov's matrix-rank $4n$ barrier over every field, tight on $\PARITY_n$ up to a factor of two, with Khrapchenko and monotone super-polynomial escapes; (12)~H{\aa}stad--Goldmann and Razborov--Wigderson depth-3 threshold bounds, reaching $N^{\Omega(\log N)}$ size for $\MAJ \circ \SYM \circ \mathrm{AND}$ circuits; and (13)~Krause--Waack variation ranks with Forster's sign-rank bound, giving $2^{n/2}$ lower bounds on arbitrary-weight $\THR \circ \SYM$ circuits for inner product and unconditional depth-2 separations.
 \end{abstract}
 
 \section{Introduction}
@@ -118,7 +133,7 @@ Formalizing complexity-theoretic collapses and circuit lower bounds over abstrac
 
 Mechanizing structural complexity theory in an interactive theorem prover requires strict discipline in how uniform complexity classes are defined. If a formalization abstracts a uniform machine class as an existential quantifier over total functions without explicit step-counted syntax and a universal evaluator, diagonalization and Karp--Lipton collapses \citep{karp1982turing} can become vacuous or depend on uninstantiated realizability axioms. Even when concrete machines are used, encoding choices, such as unary variable indices in $\SAT$ instances, must be shown equivalent to standard binary-indexed encodings.
 
-Recent Lean~4 \citep{moura2021lean4} libraries have mechanized core foundational components of complexity theory. In particular, \id{cslib-frontier} \citep{barrett2026cslib} formalizes semantic two-language Kannan and Karp--Lipton theorems, Shamir's $\IP=\PSPACE$ protocol, fine-grained nondeterministic exponential time, Boolean gate counting and Lupanov bounds, Reed--Muller local decoding, multilinear extensions, Schwartz--Zippel, Bird's determinant circuit, and arithmetic set-multilinear lower bounds with input-space polynomial identity testing ($\mathrm{PIT}$); \citet{mantinband2026pequalnp} formalizes Aaronson--Wigderson algebrization over Mathlib's \id{OracleTM2}, Razborov--Rudich natural proofs, and Geometric Complexity Theory (GCT) tools. Building atop a concrete, self-contained clocked one-tape machine model (\id{BinaryMachine.Program}), a clocked arithmetic oracle machine (\id{AlgOracleMachine}), and coefficient-space arithmetic DAGs, we complement and extend those efforts across six complexity pillars in \texttt{joshlf/pnp}\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{39d4974}, Lean \texttt{v4.34.0}).}:
+Recent Lean~4 \citep{moura2021lean4} libraries have mechanized core foundational components of complexity theory. In particular, \id{cslib-frontier} \citep{barrett2026cslib} formalizes semantic two-language Kannan and Karp--Lipton theorems, Shamir's $\IP=\PSPACE$ protocol, fine-grained nondeterministic exponential time, Boolean gate counting and Lupanov bounds, Reed--Muller local decoding, multilinear extensions, Schwartz--Zippel, Bird's determinant circuit, and arithmetic set-multilinear lower bounds with input-space polynomial identity testing ($\mathrm{PIT}$); \citet{mantinband2026pequalnp} formalizes Aaronson--Wigderson algebrization over Mathlib's \id{OracleTM2}, Razborov--Rudich natural proofs, and Geometric Complexity Theory (GCT) tools. Building atop a concrete, self-contained clocked one-tape machine model (\id{BinaryMachine.Program}), a clocked arithmetic oracle machine (\id{AlgOracleMachine}), and coefficient-space arithmetic DAGs, we complement and extend those efforts across thirteen complexity pillars in \texttt{joshlf/pnp}\footnote{Public source at \url{https://github.com/joshlf/pnp} (commit \texttt{78b7ac6}, Lean \texttt{v4.34.0}).}:
 \begin{enumerate}[leftmargin=1.5em]
   \item \textbf{Binary-indexed $\SAT$ and input-oblivious collapse (\cref{sec:om}).} We prove bidirectional polynomial-time and $\PPoly$ reductions between unary \id{satWord} and binary-indexed \id{satWordBin}, formalize uniform clocked oblivious classes ($\ONP$, $\OM$, $\OMA$, $\OMIN$, $\OtwoP$, $\PH$) following \citet{hirsch2026input} and \citet{hirsch2026ultimate}, prove $\PH \subseteq \OM$ under $\SAT \in \PPoly$, and derive a computable zero-excluded-middle finite-window dichotomy.
   \item \textbf{Uniform clocked $\MAone$, $\EprMA$, $\SigmaE{3}$, and Kannan alternation (\cref{sec:kannan}).} We compile syntactic \id{Val} AST evaluators into clocked \id{BinaryMachine} programs, prove unconditional $\MAone \not\subseteq \SIZE(n^k)$ \citep{santhanam2007circuit,santhanam2009circuit}, unconditional $\SigmaE{3}$ near-maximum $2^n/(8n)$ $\Btwo$-circuit bounds, easy-$\PSPACE$ $\EprMA$ bounds, and constructive single-language Kannan bounds across $\SigmaP{3}$, $\StwoP$, $\OtwoP$, $\SigmaP{2}$, and $\StwoP/1$.
@@ -126,9 +141,16 @@ Recent Lean~4 \citep{moura2021lean4} libraries have mechanized core foundational
   \item \textbf{Machine-grounded algebrization (\cref{sec:alg}).} Using fixed per-length prime multilinear extensions \id{mleExtFixed} and a concrete 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier, we prove asymmetric collapse and separation barriers ($\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$, $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$) alongside positive algebrization of Sumcheck.
   \item \textbf{Symmetric affine relativization (\cref{sec:affine}).} Formalizing \citet{aydinlioglu2018affine} on single-oracle classes (\id{InSymP}, \id{InSymNP}, \id{InSymCoNP}, \id{InSymPPoly}, \id{InSymIP}) and clocked Boolean-query machine filters (\id{filterBoolQueryMachine}), we prove full BGS/AW subsumption, positive Sumcheck for every affine oracle, symmetric $\ClassNP^A = \ClassP^A = \ClasscoNP^A$ collapse, simultaneous dual separations $\ClassNP^A \not\subseteq \ClassP^A/\mathsf{poly}$ and $\ClasscoNP^A \not\subseteq \ClassNP^A$ on one oracle, white-box evasion, and a six-barriers synthesis.
   \item \textbf{Coefficient-space algebraic natural proofs (\cref{sec:algnat}).} Formalizing \citet{forbes2018succinct}, \citet{grochow2017towards}, and \citet{blaser2018generalized}, we compile Bird's division-free determinant \citep{bird2011simple} into an arithmetic DAG certifying rank lower bounds as coefficient-space algebraic natural proofs, prove the universal hitting-set win--win dichotomy and $\mathbb{Z}/p\mathbb{Z}$ Schwartz--Zippel density bridge, exhibit sparse evasion, and prove a five-barriers synthesis across Boolean and algebraic complexity.
+  \item \textbf{Oblivious simulation and $O(T\log T)$ circuits (\cref{sec:pf79}).} Following \citet{pippenger1979relations}, we compile fixed-address oblivious cell programs into linear-size circuits, simulate every $k$-tape machine for $T$ steps by an input-independent program of length $(103k+2)\,T(\lfloor\log_2 T\rfloor+1)$, and derive $\mathsf{TIME}(T) \subseteq \SIZE(O(T\log T))$ and $\ClassP \subseteq \PPoly$ for multi-tape machines.
+  \item \textbf{Random self-reducibility and $\PH$ collapse (\cref{sec:ff93}).} Following \citet{feigenbaum1993random}, we formalize non-adaptive random self-reductions, a clocked two-round Arthur--Merlin protocol with exact Chebyshev concentration, the containment of complements in $\AMpoly \cap \coNPpoly$, and the resulting $\SigmaP{3}$ (and, under uniform query mass, $\SigmaP{2}$) collapse if any $\ClassNP$-complete set is self-reducible.
+  \item \textbf{Space-bounded pseudorandomness (\cref{sec:nz96}).} Following \citet{nisan1996randomness} and \citet{nisan1992pseudorandom}, we build exact $\mathbb{Q}$-valued finite distributions, a Toeplitz leftover hash lemma, block-source extraction, read-once branching program composition, Nisan's $O(S\log R)$ generator, and an $O(S)$-seed generator fooling width-$2^S$ programs of length $S^c$.
+  \item \textbf{Limits of the method of approximations (\cref{sec:raz89}).} Following \citet{razborov1989method}, we prove that every non-monotone approximation model certifies fewer than $16n+8$ gates distributionally and at most $208(n+1)^2$ gates by covering, contrasted with the exponential monotone escape.
+  \item \textbf{Matrix-rank barrier (\cref{sec:raz90}).} Following \citet{razborov1990applications} and \citet{razborov1992submodular}, we prove the $4n$ ceiling on every submodular measure and every matrix-rank measure over every field, its factor-two tightness on $\PARITY_n$, and Khrapchenko and monotone super-polynomial escapes.
+  \item \textbf{Depth-3 threshold circuits (\cref{sec:rw93}).} Following \citet{hastad1991power} and \citet{razborov1993nlogn}, we formalize multiparty number-on-forehead simulation, the threshold discriminator lemma, and $N^{\Omega(\log N)}$ lower bounds for $\MAJ \circ \SYM \circ \mathrm{AND}$ circuits with unbounded bottom fan-in.
+  \item \textbf{Variation ranks and depth-2 threshold circuits (\cref{sec:kw95}).} Following \citet{krause1995variation} and \citet{forster2002linear}, we prove Cover--Schl\"afli hyperplane counting, symmetric-gate rank compression, Forster's spectral sign-rank bound, $2^{n/2}$ lower bounds for inner product against arbitrary-weight $\THR \circ \SYM$ circuits, and unconditional depth-2 separations.
 \end{enumerate}
 
-\cref{tab:claims} summarizes the correspondence between our mathematical claims and exact Lean~4 theorems.
+\cref{tab:claims,tab:claims-v3} summarize the correspondence between our mathematical claims and exact Lean~4 theorems.
 
 \begin{table}[!tbp]
 \centering
@@ -168,10 +190,43 @@ Alg.\ natural proofs & $\mathrm{SuccinctHittingSet}$ barrier, win--win, density,
 \end{tabularx}
 \end{table}
 
+\begin{table}[!tbp]
+\centering
+\caption{Correspondence for the seven new pillars (\cref{sec:pf79,sec:ff93,sec:nz96,sec:raz89,sec:raz90,sec:rw93,sec:kw95}); axiom abbreviations as in \cref{tab:claims}.}
+\label{tab:claims-v3}
+\fontsize{7.2}{8.4}\selectfont
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{0.94}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.9cm} >{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.55cm} c@{}}
+\toprule
+\textbf{Area} & \textbf{Formal Theorem} & \textbf{Lean Declaration} & \textbf{Axioms} \\
+\midrule
+Oblivious machines & Oblivious $k$-tape machine for $S$ steps has $O(S)$ gates & \id{obliviousTM_to_linear_size_circuit} & \texttt{p,c,q} \\
+PF79 simulation & Input-independent program of length $(103k+2)T(\lfloor\log_2 T\rfloor+1)$ & \id{pippenger_fischer_oblivious_program_sim} & \texttt{p,c,q} \\
+$O(T\log T)$ circuits & $\mathsf{TIME}(T) \subseteq \SIZE(O(T\log T))$; multi-tape $\ClassP \subseteq \PPoly$ & \id{pippenger_fischer_time_to_circuit_size}, \id{multitape_polytime_in_ppoly} & \texttt{p,c,q} \\
+RSR witnesses & $\ClassP$, parity, permanent, low-degree, QR, discrete log & \id{random_self_reducibility_grand_atlas} & \texttt{p,c,q} \\
+FF93 protocol & $\ClassNP \cap \mathrm{RSR} \Rightarrow$ complement in $\AMpoly \cap \coNPpoly$ & \id{feigenbaum_fortnow_rsr_in_AMPoly} & \texttt{p,c,q} \\
+FF93 collapse & $\ClassNP$-complete RSR $\Rightarrow \PH \subseteq \SigmaP{3}$ & \id{feigenbaum_fortnow_np_complete_rsr_collapses_ph} & \texttt{p,c,q} \\
+Leftover hash & Toeplitz 2-universal family extracts min-entropy & \id{toeplitzHash_lhl} & \texttt{p,c,q} \\
+NZ96 generator & $O(S)$ seed bits fool width-$2^S$ length-$S^c$ ROBPs & \id{nzPRG_poly_stretch} & \texttt{p,c,q} \\
+Space derand. & $\mathsf{BPTISP}(S^c, S)$ needs $O(S)$ random bits & \id{bptisp_linear_randomness_sim} & \texttt{p,c,q} \\
+Approximation soundness & Circuit size $\ge$ error-set cover number & \id{approx_method_lower_bound} & \texttt{p,c,q} \\
+R89 barriers & Distributional $(16n+8)\varepsilon$; covering $208(n+1)^2$ & \id{razborov_1989_method_of_approx_quadratic_barrier} & \texttt{p,c,q} \\
+Rank submodularity & $\mathrm{rank}(A_{g_1 \lor g_2}) + \mathrm{rank}(A_{g_1 \land g_2}) \le \mathrm{rank}(A_{g_1}) + \mathrm{rank}(A_{g_2})$ & \id{razborov_matrix_rank_submodular} & \texttt{p,c,q} \\
+R90 barrier & $\mathrm{rank}(A) \le 4n \cdot \mathrm{maxLitRank}(A)$ over every field & \id{razborov_1990_matrix_rank_barrier} & \texttt{p,c,q} \\
+Monotone escape & Super-polynomial monotone formula LB via rank & \id{monotone_superpoly_formula_lb_via_matrix_rank} & \texttt{p,c,q} \\
+Discriminator & HMPST threshold discriminator with NOF protocols & \id{threshold_discriminator} & \texttt{p,c,q} \\
+RW93 depth-3 LB & $2^{(\log_2 N)^2/43} \le$ size for $\MAJ \circ \SYM \circ \mathrm{AND}$ & \id{rw_quasipoly_lb_log} & \texttt{p,c,q} \\
+Forster sign rank & $|X||Y| \le d^2 B$ under spectral bound $B$ & \id{forster_signRank_lb} & \texttt{p,c,q} \\
+KW95 separations & $\THR \circ \SYM \subsetneq \MOD_2 \circ \mathrm{AND}_2$, $\THR \circ \SYM \subsetneq \TCz_3$ & \id{sep_mod2_and2_vs_thr_sym}, \id{sep_tc0_depth3_vs_thr_sym} & \texttt{p,c,q} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
 \section{Architecture and Kernel Metrics}
 \label{sec:arch}
 
-\cref{fig:arch} illustrates how the nine module clusters compose atop the shared \id{BinaryMachine} evaluator, \id{AlgOracleMachine}, and multivariate arithmetic DAG foundations, while \cref{tab:modules} gives audited line counts, declaration counts, exported counts, choice-free counts, and computability metrics from \id{Lean.collectAxioms} and \id{!Lean.isNoncomputable}. All 35 primary modules contain zero references to superseded non-uniform \id{InPoly*} predicates.
+\cref{fig:arch} illustrates how the sixteen module clusters compose atop the shared \id{BinaryMachine} evaluator, \id{AlgOracleMachine}, Boolean circuit, and multivariate arithmetic DAG foundations, while \cref{tab:modules} gives audited line counts, declaration counts, exported counts, choice-free counts, and computability metrics from a single environment-wide pass of \id{Lean.collectAxioms} and \id{!Lean.isNoncomputable} over prebuilt \texttt{.olean} files at commit \texttt{78b7ac6}. All 63 modules contain zero references to superseded non-uniform \id{InPoly*} predicates.
 
 \begin{figure}[htbp]
 \centering
@@ -180,6 +235,7 @@ Alg.\ natural proofs & $\mathrm{SuccinctHittingSet}$ barrier, win--win, density,
   >=Stealth,
   box/.style={draw=black!65, rounded corners=3pt, fill=leanbg, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=4.3cm},
   newbox/.style={draw=blue!65!black, rounded corners=3pt, fill=blue!4, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=4.3cm},
+  v3box/.style={draw=green!45!black, rounded corners=3pt, fill=green!4, align=center, font=\scriptsize, inner sep=4.5pt, minimum width=4.3cm},
   arr/.style={->, semithick, draw=black!70}
 ]
   % Row 0
@@ -197,6 +253,19 @@ Alg.\ natural proofs & $\mathrm{SuccinctHittingSet}$ barrier, win--win, density,
   \node[newbox] (algn) at (5.4, -1.6){\textbf{AlgebraicNaturalProofs (2)}\\Bird DAG, $\mathrm{SuccinctHittingSet}$, 5-Barriers};
   \node[newbox] (aff)  at (10.8,-1.6){\textbf{AffineRelativization (3)}\\$\mathrm{IsAffineOracle}$, $\IP^A$, 6-Barriers};
 
+  % Row 3 (v3)
+  \node[v3box] (pf)   at (0, -3.9)   {\textbf{PippengerFischer (4)}\\Oblivious $O(T\log T)$ circuits};
+  \node[v3box] (ff)   at (5.4, -3.9) {\textbf{RandomSelfReducibility (4)}\\$\AMpoly \cap \coNPpoly$, $\PH \subseteq \SigmaP{3}$};
+  \node[v3box] (nz)   at (10.8, -3.9){\textbf{NisanZuckerman (4)}\\LHL, ROBP PRGs, $O(S)$ seeds};
+
+  % Row 4 (v3)
+  \node[v3box] (r89)  at (0, -6.2)   {\textbf{MethodOfApproximations (4)}\\$16n+8$ / $208(n+1)^2$ barriers};
+  \node[v3box] (r90)  at (5.4, -6.2) {\textbf{MatrixRankBarrier (4)}\\$4n$ ceiling, monotone escape};
+  \node[v3box] (rw)   at (10.8, -6.2){\textbf{Depth3Threshold (4)}\\NOF discriminator, $N^{\Omega(\log N)}$};
+
+  % Row 5 (v3)
+  \node[v3box] (kw)   at (10.8, -8.5){\textbf{VariationRankDepth2 (4)}\\Forster sign rank, $2^{n/2}$ $\THR \circ \SYM$};
+
   % Channel coordinates
   \coordinate (ch01) at ($ (bin.south)!0.5!(om.north) $);
   \coordinate (ch12) at ($ (om.south)!0.5!(alt.north) $);
@@ -207,6 +276,10 @@ Alg.\ natural proofs & $\mathrm{SuccinctHittingSet}$ barrier, win--win, density,
   \draw[arr] (bin) -- (om);
   \draw[arr] (near) -- (eprma);
   \draw[arr] (om) -- (alt);
+  \draw[arr] (alt) -- (pf);
+  \draw[arr] (alt.south east) -- (ff.north west);
+  \draw[arr] (r89) -- (r90);
+  \draw[arr] (rw) -- (kw);
 
   % Clean channel-routed edges avoiding all boxes
   \draw[arr] (near.south west) -- ([yshift=1.5mm]col12 |- ch01) -- (om.north east);
@@ -217,13 +290,13 @@ Alg.\ natural proofs & $\mathrm{SuccinctHittingSet}$ barrier, win--win, density,
   \draw[arr] (alg.east) -- ([xshift=5mm]alg.east) |- (aff.east);
 \end{tikzpicture}%
 }
-\caption{Architecture of the 35 uniform clocked-machine, affine-oracle, and algebraic-barrier modules in \texttt{PNP/} (shaded blue: newly integrated affine relativization and algebraic natural proofs clusters).}
+\caption{Architecture of the 63 audited modules in \texttt{PNP/} (blue: affine relativization and algebraic natural proofs; green: the seven four-module pillars of \cref{sec:pf79,sec:ff93,sec:nz96,sec:raz89,sec:raz90,sec:rw93,sec:kw95}).}
 \label{fig:arch}
 \end{figure}
 
 \begin{table}[htbp]
 \centering
-\caption{Audited metrics across all 35 primary published modules in Lean~4.34.0 (commit \texttt{39d4974}). Zero \texttt{sorry}s and zero custom axioms appear in any module; 35 declarations are \texttt{noncomputable} (22 exported, 13 private).}
+\caption{Audited metrics across all 63 modules in Lean~4.34.0 (commit \texttt{78b7ac6}). Zero \texttt{sorry}s and zero custom axioms appear in any module; 68 declarations are \texttt{noncomputable} (\cref{sec:limitations}).}
 \label{tab:modules}
 \scriptsize
 \setlength{\tabcolsep}{3.1pt}
@@ -231,20 +304,33 @@ Alg.\ natural proofs & $\mathrm{SuccinctHittingSet}$ barrier, win--win, density,
 \toprule
 \textbf{Module Cluster (\texttt{PNP/})} & \textbf{Files} & \textbf{LoC} & \textbf{Decls} & \textbf{Export.} & \textbf{\texttt{\#[]} Zero} & \textbf{C-Free} & \textbf{Choice} & \textbf{Comp.} & \textbf{NC} \\
 \midrule
-\texttt{BinarySATCodec*}               &  4 &  13,561 &  2,663 &   864 &   353 &  2,322 &   341 &  2,663 &  0 \\
+\texttt{BinarySATCodec*}               &  4 &  13,561 &  2,670 &   860 &   376 &  2,327 &   343 &  2,670 &  0 \\
 \texttt{UniformOMCollapse*}            &  3 &   9,410 &  2,003 &   688 &   199 &  1,347 &   656 &  2,003 &  0 \\
 \texttt{NearMaxCircuitAndLinearBounds} &  1 &   9,498 &  1,401 &   925 &   413 &  1,321 &    80 &  1,401 &  0 \\
 \texttt{UniformEPrMANearMax*}          &  7 &  19,469 &  3,280 & 1,800 &   979 &  2,847 &   433 &  3,279 &  1 \\
-\texttt{ClockedAlternation*}           &  9 &  30,125 &  4,785 & 2,028 &   941 &  4,300 &   485 &  4,785 &  0 \\
+\texttt{ClockedAlternation*}           &  9 &  29,921 &  4,801 & 1,907 &   977 &  4,305 &   496 &  4,801 &  0 \\
 \texttt{ClockedGSTRefuter*}            &  4 &  10,718 &  2,219 & 1,195 &   554 &  1,628 &   591 &  2,219 &  0 \\
 \texttt{MachineAlgebrization*}         &  2 &   6,934 &  1,627 & 1,118 &   613 &  1,112 &   515 &  1,620 &  7 \\
 \texttt{AffineRelativization*}         &  3 &   7,274 &    962 &   348 &   186 &    699 &   263 &    954 &  8 \\
 \texttt{AlgebraicNaturalProofs*}       &  2 &   3,764 &    874 &   621 &   360 &    603 &   271 &    855 & 19 \\
 \midrule
-\textbf{Total}                         & \textbf{35} & \textbf{110,753} & \textbf{19,814} & \textbf{9,587} & \textbf{4,598} & \textbf{16,179} & \textbf{3,635} & \textbf{19,779} & \textbf{35} \\
+\textit{Subtotal (pillars 1--6)}       & 35 & 110,549 & 19,837 & 9,462 & 4,657 & 16,189 & 3,648 & 19,802 & 35 \\
+\midrule
+\texttt{PippengerFischer*} (PF79)      &  4 &   3,291 &  1,273 & 1,154 &   537 &  1,093 &   180 &  1,272 &  1 \\
+\texttt{RandomSelfReducibility*} (FF93) & 4 &   4,478 &    299 &   162 &    43 &    185 &   114 &    294 &  5 \\
+\texttt{NisanZuckerman*} (NZ96)        &  4 &  10,229 &  1,090 &   844 &   126 &    575 &   515 &  1,080 & 10 \\
+\texttt{MethodOfApproximations*} (R89) &  4 &   2,327 &    451 &   440 &    56 &     90 &   361 &    448 &  3 \\
+\texttt{MatrixRankBarrier*} (R90)      &  4 &   3,862 &    916 &   851 &   414 &    694 &   222 &    910 &  6 \\
+\texttt{Depth3Threshold*} (RW93)       &  4 &   1,645 &    253 &   250 &    89 &    130 &   123 &    252 &  1 \\
+\texttt{VariationRankDepth2*} (KW95)   &  4 &   5,414 &    753 &   607 &   161 &    329 &   424 &    746 &  7 \\
+\midrule
+\textit{Subtotal (pillars 7--13)}      & 28 &  31,246 &  5,035 & 4,308 & 1,426 &  3,096 & 1,939 &  5,002 & 33 \\
+\midrule
+\textbf{Total}                         & \textbf{63} & \textbf{141,795} & \textbf{24,872} & \textbf{13,770} & \textbf{6,083} & \textbf{19,285} & \textbf{5,587} & \textbf{24,804} & \textbf{68} \\
 \bottomrule
 \end{tabular}
 \end{table}
+
 \FloatBarrier
 
 \section{Binary-Indexed SAT and Uniform Input-Oblivious Collapse}
@@ -352,7 +438,7 @@ To formalize \citet{aaronson2009algebrization} without multi-prime caveats or ab
 \begin{enumerate}[leftmargin=1.5em]
   \item \emph{Collapse:} There exists an explicit Boolean oracle \id{collapseOracle} such that $\ClassNP^O = \ClassP^O$, $\ClassNP^O \subseteq \ClassP^{\tilde{O}}$, and $\ClassNP^O \subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ (\id{machine_algebrizing_collapse_np_eq_p}).
   \item \emph{Non-uniform and uniform separations:} There exists a single Boolean oracle \id{sepAlgOracle} separating simultaneously $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$, $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}$, $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$, and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}$ (\id{machine_algebrizing_separation_np_not_in_ppoly_tilde}, \id{machine_algebrizing_separation_conp_not_in_ppoly_tilde}), plus a uniform diagonal separation on \id{neqSepOracle}.
-  \item \emph{Positive Sumcheck algebrization:} A concrete 60-instruction clocked \id{AlgOracleMachine} verifier (\id{sumcheckVerifierMachine}) establishes completeness $1$, soundness $< 2^{-n}$, and $\mathrm{sumcheckCountLang}(A) \in \IP^{\tilde{A}}$ for every Boolean oracle $A$ (\id{sumcheck_algOracleMachine_algebrizes}).
+  \item \emph{Positive Sumcheck algebrization:} The 60-instruction clocked \id{AlgOracleMachine} program \id{sumcheckVerifierMachine} has completeness $1$ and soundness error below $2^{-n}$; hence the counting language \id{sumcheckCountLang}~$A$ lies in $\IP^{\tilde{A}}$ for every Boolean oracle $A$ (\id{sumcheck_algOracleMachine_algebrizes}).
   \item \emph{Three-barriers grand synthesis:} \id{machine_three_barriers_grand_synthesis} unifies Baker--Gill--Solovay relativization \citep{baker1975relativizations}, Razborov--Rudich natural proofs \citep{razborov1997natural}, and machine-grounded Aaronson--Wigderson algebrization \citep{aaronson2009algebrization} in one audited theorem.
 \end{enumerate}
 \end{theorem}
@@ -429,6 +515,149 @@ Across \id{AlgebraicNaturalProofsCore} and \id{AlgebraicNaturalProofsBarrier}:
 \end{enumerate}
 \end{theorem}
 
+\section{Oblivious Simulation and \texorpdfstring{$O(T\log T)$}{O(T log T)} Circuits}
+\label{sec:pf79}
+
+\citet{pippenger1979relations} observed that a computation whose memory-access pattern is fixed in advance unrolls into a Boolean circuit with a constant number of gates per step, and that every $k$-tape Turing machine admits such an oblivious simulation with only a logarithmic slowdown. Our four-module \id{PippengerFischer*} stack (\cref{tab:modules}; 3,291 lines, 1,273 declarations) builds every circuit as a well-formed \id{OracleCircuit.Circuit} over $\{\bot, \top, x_i, \neg, \land\}$, so the results plug directly into the $\PPoly$ class used throughout \cref{sec:om,sec:kannan}.
+
+\paragraph{Oblivious cell programs.} An instruction reads $d$ fixed addresses and overwrites one fixed address; a program is a list of such instructions. Because addresses never depend on the input, the compiler \id{compileOCP} remembers for each address the wire bundle holding its latest value (the last-visit pointer of Pippenger--Fischer) and emits one one-hot gadget per instruction. \id{compileOCP_spec} proves that the result is well-formed, has at most $K(|P|+1)$ gates for a constant $K$ depending only on the cell alphabet and $d$, and computes the program output exactly. For multi-tape machines \id{MultiTapeTM}~$k$~$Q$~$\Gamma$ with the obliviousness predicate \id{IsOblivious}, \id{obliviousTM_to_linear_size_circuit} yields circuits of size $c(M)(S+1)$ for $S$ steps.
+
+\paragraph{Block-shift simulation.} \id{PippengerFischerBlockShiftSimulation} keeps every simulated head at a fixed scanned cell and stores each side of the tape in levels $r = 0, 1, 2, \dots$, where level $r$ holds up to five chunks of $2^r$ cells. At simulated step $s$, levels $0, \dots, \nu_2(s)$ are rebalanced, so level $r$ is touched every $2^r$ steps at cost $O(2^r)$. The occupancy invariant \id{occInv_step} is preserved by every step, \id{pfProg_correct} proves that the state register of \id{pfProg}~$M$~$T$ holds the machine state after $T$ steps on every input, and \id{pfProg_length_le} bounds the program length by $(103k+2)\,T(\lfloor\log_2 T\rfloor + 1)$ through a double-counting argument over levels.
+
+\begin{theorem}[Pippenger--Fischer Time-to-Size Theorem]
+\label{thm:pf79}
+For every $k$-tape machine $M$ with finite state set and alphabet:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Oblivious simulation (\id{pippenger_fischer_oblivious_program_sim}):} $T$ steps are simulated by an input-independent cell program of length at most $(103k+2)\,T(\lfloor\log_2 T\rfloor+1)$.
+  \item \emph{Circuits (\id{pippenger_fischer_time_to_circuit_size}, \id{tlogt_lt_sq}):} for every input length $n$, a well-formed $n$-input circuit with at most $C(M)\,(T(\lfloor\log_2 T\rfloor+1)+1)$ gates computes the acceptance bit after $T$ steps, where $C(M)$ depends only on $k$, $|Q|$, and $|\Gamma|$; this is strictly below the quadratic tableau size $T^2$ for $T \ge 3$.
+  \item \emph{Converse and $\PPoly$ (\id{circuit_oblivious_roundtrip}, \id{multitape_polytime_in_ppoly}):} every circuit with $G$ gates is an oblivious program of length $G$, and every language decided by a $k$-tape machine running exactly $T(n) \le c(n+1)^e$ steps lies in \id{InPPoly}, with encoded bit size at most $4(n+G+1)^2$ (\id{encode_length_le}).
+\end{enumerate}
+All five pillars are bundled in \id{pippenger_fischer_atlas}.
+\end{theorem}
+
+\section{Random Self-Reducibility and Polynomial-Hierarchy Collapse}
+\label{sec:ff93}
+
+\citet{feigenbaum1993random} showed that if an $\ClassNP$-complete set were non-adaptively random-self-reducible, the polynomial hierarchy would collapse. Our four-module stack (\cref{tab:modules}; 4,478 lines, 299 declarations) formalizes this argument entirely over clocked \id{BinaryMachine} verifiers: \id{InNP} is \id{InBM_NP}, \id{InBM_AM} is witnessed by an \id{AMProofSystem} whose verifier is a clocked \id{BinaryMachine.Program}, and the advice classes \id{InCoreAMPoly} and \id{InNPPoly} use \id{BMPolyTimeFn} verifiers.
+
+\paragraph{Definitions and witnesses.} \id{IsNonAdaptiveRSR}~$L$~$k$ asserts a $\tfrac{2}{3}$-correct $k(n)$-query non-adaptive reduction with per-index uniform query marginals; \id{IsPolyNonAdaptiveRSR} quantifies over polynomial $k$, and \id{IsUniformMassNonAdaptiveRSR} additionally requires the expected mass of \texttt{YES} queries to be polynomial-time computable. \id{rsrYesCount_eq_of_length_eq} proves that marginal invariance forces this mass to depend only on $|x|$. Unconditional witnesses include every language in $\ClassP$ (\id{inP_isUniformMassNonAdaptiveRSR}), every length-invariant language (\id{lengthInvariant_isExactNonAdaptiveRSR}), parity with an exact two-query XOR reduction (\id{parityWord_isUniformMass2RSR}), low-degree polynomials along affine lines (\id{low_degree_poly_line_rsr}), Lipton's $(n+1)$-query permanent reduction \citep{lipton1991new} (\id{lipton_permanent_rsr}), arithmetized 3-CNF, quadratic residuosity via Euler's criterion, and cyclic discrete logarithm.
+
+\paragraph{Protocol and collapse.} \id{chebyshev_bounded_block_tail} proves an exact integer second-moment tail bound for bounded observables over $t$ independent blocks. The deterministic verifier \id{ffProtocolCheck} receives $t = 12(300q^2+300)$ seeds from Arthur and claimed answers plus packed $\ClassNP$ witnesses from Merlin; \id{ffProtocol_soundness_completeness} proves completeness $\ge 2/3$ and soundness $\le 1/3$ whenever the advice approximates the expected \texttt{YES} mass within $\pm 1$. Adleman's derandomization \citep{adleman1978two} then moves $\AMpoly$ into $\NPpoly$.
+
+\begin{theorem}[Feigenbaum--Fortnow Collapse]
+\label{thm:ff93}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Non-uniform containment (\id{feigenbaum_fortnow_rsr_in_AMPoly}, \id{feigenbaum_fortnow_rsr_in_coNPPoly}):} if $L \in \ClassNP$ is non-adaptively random-self-reducible, then $\overline{L} \in \AMpoly$ and $L \in \NPpoly \cap \coNPpoly$.
+  \item \emph{Uniform containment:} if the expected \texttt{YES}-query mass is also polynomial-time computable, then $\overline{L} \in \AM \cap \PiP{2}$ (\id{feigenbaum_fortnow_uniform_mass_in_AM}); in particular $\overline{\mathrm{parity}} \in \AM$ unconditionally (\id{parityWord_neg_in_AM}).
+  \item \emph{Collapse (\id{feigenbaum_fortnow_np_complete_rsr_collapses_ph}):} if any $\ClassNP$-complete set (\id{satWord} is complete by \id{satWord_isNPManyOneComplete}) has a polynomial-query non-adaptive random self-reduction, then $\ClasscoNP \subseteq \AMpoly \subseteq \NPpoly$ and $\PH \subseteq \SigmaP{3} = \PiP{3}$ \citep{yap1983some}; with uniform query mass, $\ClasscoNP \subseteq \AM$ and $\PH \subseteq \SigmaP{2} = \PiP{2}$ \citep{boppana1987does} (\id{feigenbaum_fortnow_uniform_mass_collapses_ph_sigma2}).
+  \item \emph{Contrapositive barriers (\id{ph_noncollapse_implies_no_np_complete_rsr}, \id{sigma3_ne_pi3_implies_satWord_not_rsr}):} if $\SigmaP{3} \ne \PiP{3}$, no $\ClassNP$-complete set, and in particular not \id{satWord}, is non-adaptively random-self-reducible.
+\end{enumerate}
+\end{theorem}
+
+The bridge \id{inBM_Sigma3_iff_inBM_SigmaP3} identifies the $\SigmaP{3}$ of \cref{sec:kannan} with the third level of the second-order hierarchy, and \id{random_self_reducibility_grand_atlas} packages all three tiers.
+
+\section{Space-Bounded Pseudorandomness}
+\label{sec:nz96}
+
+\citet{nisan1996randomness} proved that randomized space-$S$ computations running in polynomial time need only $O(S)$ random bits. Our four-module \id{NisanZuckerman*} stack (\cref{tab:modules}; 10,229 lines, 1,090 declarations) works entirely with exact $\mathbb{Q}$-valued finite distributions (\id{Dist}), without measure theory.
+
+\paragraph{Extractors.} \id{NisanZuckermanExtractorCore} proves the metric axioms and data-processing inequality for total-variation distance (\id{tvDist_mapDist_le}), the min-entropy conditioning lemma (\id{minEntropy_conditioning_bounded_side}), a computable Toeplitz 2-universal hash family with seed length $n+2m$ (\id{toeplitzHash_isTwoUniversal}), the resulting leftover hash lemma (\id{toeplitzHash_lhl}), and exact $k$-wise uniformity of polynomial evaluation over $\mathbb{Z}/p\mathbb{Z}$ (\id{kWisePolyHash_uniform_on_tuples}). \id{NisanZuckermanBlockSourcePRG} proves Zuckerman's subsampling min-entropy lemma (\id{kWise_subsample_minEntropy}), the algebraic block-source extractor bound (\id{nzBlockExtAlgStrong_tvDist}), and the recycling theorem that block-source extraction fools layered read-once branching programs (\id{ROBP}, \id{nzBlockAlgRecycling_fools_robp}).
+
+\paragraph{Generators.} \id{NisanZuckermanRLVsSpacePRG} proves the composition lemma for independent blocks (\id{robp_compose_fooling_le}), Nisan's pairwise-independent tree generator with $O(S\log R)$ seed bits \citep{nisan1992pseudorandom} (\id{nisanPRG_fools_robp}, \id{nisanPRG_explicit_param}), and the Nisan--Zuckerman generator \id{nzPRG}.
+
+\begin{theorem}[Nisan--Zuckerman Generator and Space-Bounded Derandomization]
+\label{thm:nz96}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Polynomial stretch (\id{nzPRG_poly_stretch}):} for every $c \ge 1$ there are constants $C, S_0$ such that for all $S \ge S_0$, \id{nzPRG}~$c$~$S$ uses at most $CS$ seed bits and fools every width-$2^S$ read-once branching program of length $S^c$ within error $1/S^c$.
+  \item \emph{Linear randomness (\id{bptisp_linear_randomness_sim}, \id{rl_linear_randomness_sim}):} every bounded-error \id{RandSpaceStepMachine}~$S$~$S^c$ is simulated by \id{nzPRG} with $O(S)$ random bits, and \id{nisan_deterministic_space_sim} gives a deterministic simulation by enumerating the $(7S+3d+20)(1+3d)$ seed bits of Nisan's generator.
+  \item \emph{Bridges (\id{inL_implies_randSpaceStep}, \id{nzPRG_hits_natural_property}, \id{rk1Pred_not_in_small_ROBP_if_prg_computable}):} deterministic log-space machines embed into the branching-program interface, \id{nzPRG} hits every ROBP-computable large useful natural property, and a random-strings predicate that distinguishes every computable stretching generator is not computed by small read-once branching programs.
+\end{enumerate}
+\id{space_bounded_prg_nisan_zuckerman_grand_atlas} assembles the four pillars.
+\end{theorem}
+
+\section{Limits of the Method of Approximations}
+\label{sec:raz89}
+
+The method of approximations, which yields exponential monotone circuit lower bounds for $\mathrm{CLIQUE}$ \citep{razborov1985lower,alon1987monotone}, was shown by \citet{razborov1989method} to be incapable of proving super-quadratic lower bounds for general circuits. Our four-module stack (\cref{tab:modules}; 2,327 lines, 451 declarations) formalizes the general framework and both forms of the barrier.
+
+An \id{ApproxModel}~$n$ is a finite family of legitimate subsets of $\{0,1\}^n$ containing $\emptyset$, the cube, and all $2n$ literal half-cubes, closed under two arbitrary operations $\sqcap$ and $\sqcup$. Replacing an exact gate by its approximate counterpart costs the error set $(A \cap B) \mathbin{\Delta} (A \sqcap B)$ or $(A \cup B) \mathbin{\Delta} (A \sqcup B)$. Circuits are straight-line De Morgan programs over $\{\land, \lor\}$ with literal inputs, so gates may share subcircuits. \id{approx_method_lower_bound} and \id{approx_method_distributional_lower_bound} prove soundness: circuit size is at least the least number of error sets covering $f \mathbin{\Delta} A$ for some legitimate $A$, and $\mathrm{approxDist}(\mathcal{M}, w, f) \le |C|\,\varepsilon$ for every weight under which each error set weighs at most $\varepsilon$.
+
+\begin{theorem}[Razborov's Limitation Theorem]
+\label{thm:raz89}
+For every non-monotone approximation model $\mathcal{M}$ and every $f : \{0,1\}^n \to \{0,1\}$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Distributional barrier:} $\mathrm{approxDist}(\mathcal{M}, w, f) \le (16n+8)\varepsilon$ (\id{razborov_1989_distributional_barrier}), halving to $(8n+4)\varepsilon$ when the legitimate sets are closed under complement (\id{razborov_1989_symmetric_distributional_barrier}); hence no distributional certificate proves $16n+8$ gates (\id{distCertifies_lt}).
+  \item \emph{Covering barrier (\id{razborov_1989_method_of_approx_quadratic_barrier}):} $f$ lies within $208(n+1)^2$ legitimate error sets of a legitimate set, so the covering form certifies at most $O(n^2)$ gates; the distance \id{rho} satisfies \id{rho_le_size} and \id{rho_le_quadratic}.
+  \item \emph{Monotone escape (\id{exact_model_collapse}, \id{monotone_escape}, \id{monotone_clique_superpoly_vs_nonmonotone_quadratic}):} exact non-monotone models make every function legitimate, whereas the exact monotone model of upward-closed sets leaves $\neg x_0$ at distance at least one, consistent with super-polynomial monotone $\mathrm{CLIQUE}$ bounds.
+\end{enumerate}
+\id{method_of_approximations_barrier_atlas} combines these with the Razborov--Rudich natural-proofs barrier \citep{razborov1997natural}.
+\end{theorem}
+
+The distributional bound follows from almost-submodularity of the distributional distance (\id{approxDist_almostSubmodular}), a restriction step, averaging over functions of the first $k$ variables, and a four-term uniformization (\id{almostSubmodular_le}). The covering bound bridges the order of quantifiers through Sion's minimax theorem from Mathlib (\id{exists_mixed_strategy}), a greedy cover of the set where the optimal mixture errs, majority sampling with an exact exponential-moment computation, and an approximate threshold recurrence. \id{literalModel_meetErr_univ} exhibits a concrete non-exact model, so the barrier is not vacuous.
+
+\section{The Matrix-Rank Barrier}
+\label{sec:raz90}
+
+\citet{razborov1990applications} introduced matrix-rank measures for formula lower bounds and showed, together with \citet{razborov1992submodular}, that every submodular measure is bounded by $O(n)$. Our four-module stack (\cref{tab:modules}; 3,862 lines, 916 declarations) proves the framework, the barrier, and both escapes over an arbitrary field $F$.
+
+\id{RazborovMatrixMeasureCore} compiles general formulas to De Morgan form without leaf overhead, proves that every De Morgan formula partitions $U \times V$ ($U \subseteq f^{-1}(1)$, $V \subseteq f^{-1}(0)$) into at most $\mathrm{leafSize}$ disjoint literal rectangles (\id{formula_kw_partition}, axioms \texttt{[propext]}), and proves exact rank submodularity $\mathrm{rank}(A_{g_1 \lor g_2}) + \mathrm{rank}(A_{g_1 \land g_2}) \le \mathrm{rank}(A_{g_1}) + \mathrm{rank}(A_{g_2})$ over every field (\id{razborov_matrix_rank_submodular}), yielding $\mathrm{rank}(A) \le \mathrm{leafSize} \cdot \mathrm{maxLitRank}(A)$ (\id{razborov_matrix_rank_lb}) and its monotone and span-cover forms.
+
+\begin{theorem}[Razborov's $4n$ Barrier and Its Escapes]
+\label{thm:raz90}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Submodular barrier (\id{razborov_submodular_le_4n}):} every submodular measure $\mu$ with $\mu(0) = \mu(1) = 0$ and $\mu(x_i), \mu(\neg x_i) \le M$ for all literals satisfies $\mu(f) \le 4nM$.
+  \item \emph{Matrix-rank barrier (\id{razborov_1990_matrix_rank_barrier}):} over every field $F$, for every $f$, $U$, $V$, and $A \in F^{U \times V}$, $\mathrm{rank}(A) \le 4n \cdot \mathrm{maxLitRank}(A)$; the bound is tight within a factor of two on $\PARITY_n$ (\id{razborov_barrier_tight_parity_2n}).
+  \item \emph{Khrapchenko escape (\id{khrapchenko_parity_quad_lb}, \id{khrapchenko_not_submodular}):} De Morgan formulas for $\PARITY_n$ have at least $n^2$ leaves \citep{khrapchenko1971complexity}, and the Khrapchenko measure is not submodular for $n \ge 5$.
+  \item \emph{Monotone escape:} via G\'al's covering compiler \citep{gal2001characterization}, the matrices $I_{2^d} \otimes (J_{2^d} - I_{2^d})^{\otimes r}$ have positive-literal rank at most $1$ but rank at least $2^d(2^d-1)^r$ over every field (\id{escapeMat_rank_ge}), giving super-polynomial monotone formula and span-cover lower bounds (\id{monotone_superpoly_formula_lb_via_matrix_rank}) and forcing some negated literal to have super-polynomial rank (\id{monotone_escape_forces_negated_literal_blowup}).
+\end{enumerate}
+The grand atlas \id{razborov_matrix_rank_barrier_grand_atlas} combines these with relativization, algebrization, and natural proofs.
+\end{theorem}
+
+\section{Depth-3 Threshold Circuits}
+\label{sec:rw93}
+
+Our four-module stack (\cref{tab:modules}; 1,645 lines, 253 declarations) formalizes depth-3 circuits with $\mathrm{AND}$ gates over literals at the bottom, symmetric gates in the middle, and one integer-weighted threshold gate on top (\id{Depth3Circuit}, zero axioms), together with the generalized inner product $\GIP_{n,k}$.
+
+\id{gipSymCircuit_computes} and \id{gipMajCircuit_computes} give $\MAJ \circ \SYM \circ \mathrm{AND}_k$ and $\THR \circ \MAJ \circ \mathrm{AND}_k$ circuits of size $n+1$ and $n+n^2$. For the lower bound, \id{and_small_is_nof_cylinder} shows by pigeonhole that an $\mathrm{AND}$ gate of fan-in at most $k-1$ misses some party, \id{sym_blind_nof_protocol} gives a $kb$-bit number-on-forehead protocol for a symmetric gate over $t < 2^b$ blind gates, and \id{threshold_discriminator} proves the discriminator lemma of \citet{hajnal1993threshold}: $|\Omega| \le (2\sum|w_j| + |1-2\theta|)\,2^c D$ whenever every cylinder intersection has correlation at most $D$. With the discrepancy bound of \citet{babai1992multiparty}, \id{maj_sym_and_gip_lb} reproduces the bound of \citet{hastad1991power}: every $\MAJ \circ \SYM \circ \mathrm{AND}_{k-1}$ circuit of size $S$ for $\GIP_{n,k}$ with $k = m+1$ satisfies $\lfloor n/2^m \rfloor \le 2^m((m+2)(\log_2 S + 1) + 2)$.
+
+\begin{theorem}[Razborov--Wigderson Depth-3 Lower Bound]
+\label{thm:rw93}
+For $m \ge 5$, every depth-3 circuit $C$ with top weight at most $4|C|+1$ computing the block-composed function $\mathrm{rwFn}(m+1, 2^{4m}, 2^{8m}) = \GIP_{M,k}(\bigoplus_{l} x_{j,i,l})$ has size at least $2^{4m(m+1)} \ge 2^{(\log_2 N)^2/43}$, where $N$ is the number of inputs (\id{rw_quasipoly_lb}, \id{rw_quasipoly_lb_log}). The proof (\id{rwFn_restrictEmbed}, \id{exists_good_restriction}, \id{rw_depth3_lb}) selects one surviving position per block so that the restricted function is $\GIP_{M,k}$ while every bottom gate becomes blind to some party, then applies the small-fan-in bound.
+\end{theorem}
+
+\begin{figure}[htbp]
+\begin{lstlisting}
+theorem rw_quasipoly_lb_log {m : Nat} (hm : 5 ≤ m)
+    (C : Depth3Circuit (Fin (m + 1) × Fin (2 ^ (4 * m)) × Fin (2 ^ (8 * m))))
+    (hW : C.topWeight ≤ 4 * C.size + 1)
+    (hC : C.Computes (rwFn (m + 1) (2 ^ (4 * m)) (2 ^ (8 * m)))) :
+    2 ^ (Nat.log 2 (rwInputLen m) ^ 2 / 43) ≤ C.size
+\end{lstlisting}
+\caption{Razborov--Wigderson $N^{\Omega(\log N)}$ lower bound in \id{PNP/RazborovWigdersonDepth3ThresholdLB.lean}; axioms \texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}.}
+\label{fig:rw93}
+\end{figure}
+
+\section{Variation Ranks and Depth-2 Threshold Circuits}
+\label{sec:kw95}
+
+\citet{krause1995variation} bounded depth-2 circuits with symmetric bottom gates through the rank and variation of communication matrices. Our four-module stack (\cref{tab:modules}; 5,414 lines, 753 declarations) combines this framework with a from-scratch proof of the spectral sign-rank bound of \citet{forster2002linear}.
+
+\id{KrauseWaackVariationRankCore} defines sign representations and \id{signRank}, proves that a real threshold gate over bottom gates of matrix ranks $r_j$ has sign rank at most $\sum_j r_j + 1$ (\id{hasSignRank_thr_of_matRank}), that row variation at most $k$ along some column order forces sign rank at most $k+1$ (\id{hasSignRank_le_orderVar_add_one}), and both Cover--Schl\"afli hyperplane-arrangement bounds over every ordered field (\id{cover_schlafli_central_bound}, \id{cover_schlafli_affine_bound}). \id{KrauseWaackSymBottomGateCore} proves over every field that symmetric, $k$-nearly symmetric, and $\MOD_m$ bottom gates have matrix rank at most $B+1$, $(B+1)^k$, and $m$ (\id{symGate_matRank_le}, \id{modGate_matRank_le}), giving sign-rank bounds for $\THR \circ \SYM$ (\id{kw95_thr_sym_signRank_le}) and Fermat-based rank bounds for $\MOD_p \circ \SYM$ over $\mathbb{Z}/p\mathbb{Z}$ (\id{kw95_modP_sym_fpRank_le}).
+
+\begin{theorem}[Exponential Depth-2 Lower Bounds and Separations]
+\label{thm:kw95}
+\leavevmode
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Forster's bound (\id{forster_radial_isotropy}, \id{forster_signRank_lb}):} if $M$ has sign rank at most $d$ and $\sum_x (\sum_y \pm M_{xy} v_y)^2 \le B \sum_y v_y^2$ for all $v$, then $|X||Y| \le d^2 B$.
+  \item \emph{Inner product (\id{ip2Mat_signRank_lb}):} $2^{n/2} \le \signRank(\mathrm{IP}_n)$, so every arbitrary-real-weight $\THR \circ \SYM$ circuit for $\mathrm{IP}_n$ satisfies $2^{n/2} \le |C|(B+1)+1$, with analogous bounds for $\THR \circ \SYM_k$ and $\THR \circ \MOD_m$.
+  \item \emph{Separations (\id{sep_mod2_and2_vs_thr_sym}, \id{sep_tc0_depth3_vs_thr_sym}, \id{sep_thr_sym_vs_modP_sym}):} $\mathrm{IP}_n$ has $n$-gate $\MOD_2 \circ \mathrm{AND}_2$ circuits and $(4n+2)$-gate unit-weight depth-3 $\TCz$ circuits, while $\mathrm{ID}_n$ has $n$-gate $\THR \circ \SYM$ circuits but forces $2^n \le p(1 + (|C|(B+1)+1)^{p-1})$ for every prime $\MOD_p \circ \SYM$ circuit.
+\end{enumerate}
+\id{variation_rank_depth2_threshold_grand_atlas} places these beside the bounded-weight depth-2 $\TCz$ bounds and the wire--gate frontier of our companion threshold-circuit development.
+\end{theorem}
+
 \section{Related Work}
 \label{sec:related}
 
@@ -436,21 +665,30 @@ Several mechanized complexity developments in Lean~4 \citep{moura2021lean4} and 
 
 In parallel, \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) formalizes Baker--Gill--Solovay relativization (\texttt{L061}, \texttt{L062}), Razborov--Rudich natural proofs (\texttt{L074}, \texttt{L086}, \texttt{L093}), Aaronson--Wigderson algebrization over Mathlib's uniform \id{OracleTM2} (\texttt{AlgDiagonal} in \texttt{L065}, \texttt{AlgCollapse} in \texttt{L076}), and Geometric Complexity Theory tools (\texttt{Gct/*}). Crediting that baseline, our \id{MachineAlgebrization} modules extend the uniform \id{OracleTM2} picture to non-uniform $\ClassNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ and $\ClasscoNP^O \not\subseteq \ClassP^{\tilde{O}}/\mathsf{poly}$ alongside a concrete 60-instruction clocked \id{AlgOracleMachine} Sumcheck verifier, and our \id{AffineRelativization} modules formalize \citet{aydinlioglu2018affine} single-oracle symmetric affine relativization (\id{IsAffineOracle}, \id{filterBoolQueryMachine}, symmetric Sumcheck, collapse, dual separations on one oracle, white-box evasion, and six-barriers synthesis), which to the best of our knowledge does not appear in prior mechanized complexity libraries. Companion papers in this series treat unambiguous input-oblivious hierarchies ($\mathsf{OUP}$, $\mathsf{SOUP}$, $\mathsf{OUH}$, $\mathsf{OGTD}$, and $\mathsf{OUM}$ in our companion \id{oblivious-unambiguous-complexity-lean4} work) and algebraic proof systems ($\mathsf{IPS}$, $\mathsf{PC}$, $\mathsf{ROABP}\text{-}\mathsf{IPS}$) separately.
 
+For the seven newer pillars, the closest mechanized neighbors are as follows. \id{cslib-frontier} \citep{barrett2026cslib} (verified through snapshot \texttt{8a9b2c63}) adds Santhanam--Williams-style and $\mathsf{E}^{\ClassNP}$ circuit lower bounds, easy-witness arguments, log-space derandomization, number-on-forehead protocols with Babai--Nisan--Szegedy discrepancy for $\GIP$, and Forster and sign-rank developments (\texttt{Communication/Forster.lean}, \texttt{SignRank.lean}); our \id{NisanZuckerman*}, \id{Depth3Threshold*}, and \id{VariationRankDepth2*} stacks differ by fixing exact $\mathbb{Q}$-valued distributions and read-once branching programs, by proving the H{\aa}stad--Goldmann and Razborov--Wigderson depth-3 restriction argument, and by combining a from-scratch Forster theorem with Krause--Waack variation ranks and Cover--Schl\"afli counting. \texttt{mcmorrod-web/lean-complexity-theory} \citep{mcmorrod2026lean} (commit \texttt{9e66d992}, 44 authored modules, 81,580 authored lines) formalizes locality and oracle-independence barriers (\texttt{LocalityBarrier}, \texttt{OracleIndependence}), Williams's circuit lower bound (\texttt{WilliamsCircuitLowerBound}), asymmetric linear programming (\texttt{KannanAndAsymmetricLP}), $\IP = \PSPACE$ (\texttt{IPeqPSPACE}), the PCP theorem (\texttt{PCPTheorem}), Toda's theorem (\texttt{TodaTheorem}), and hardness versus randomness (\texttt{HardnessVsRandomness}); none of these overlap with Pippenger--Fischer oblivious simulation, Feigenbaum--Fortnow random self-reducibility, or Razborov's 1989 and 1990 barriers, although its hardness-versus-randomness and barrier modules sit next to \cref{sec:nz96,sec:raz89}. \citet{mantinband2026pequalnp} formalizes Razborov--Rudich natural proofs, which our \id{MethodOfApproximationsBarrierAtlas} and \id{MatrixRankBarrierAtlas} import as a separate, already-formalized barrier. Razborov's $4n$ submodular ceiling also appears in our companion monotone-formula and communication paper through Newman--Wigderson hypergraph entropy; here it is derived independently from matrix-rank submodularity over every field. We credit all three external developments without claiming precedence on any shared definition or classical theorem.
+
 \section{Limitations, Formalization Boundaries, and Conclusion}
 \label{sec:limitations}
 
-We document seven modeling boundaries and caveats across our 35 audited modules:
+We document fourteen modeling boundaries and caveats across our 63 audited modules:
 \begin{enumerate}[leftmargin=1.5em]
   \item \emph{No unconditional $\EprMA/1$ near-maximum $2^n/n$ bound.} In the hard-$\PSPACE$ branch ($\mathrm{tvQBF} \notin \PPoly$), \id{santhanam_inBM_expPrMA_advice1_lower_bound} proves superpolynomial lower bounds against $\SIZE(n^k)$, not near-maximum $2^n/n$ bounds; unconditional near-maximum $2^n/(8n)$ $\Btwo$ and $2^n/(cn)$ bounds are proved in $\SigmaE{3}$, while $\EprMA$ and $\SigmaE{2}$ near-maximum bounds require $\mathrm{tvQBF} \in \PPoly$, and \id{AvoidDistinguisherReconstruction} takes its list-decoding/NW reconstruction map as a structure field.
   \item \emph{Asymptotic clock constants and circuit metrics.} Compiling \id{Val} ASTs and self-reductions onto one-tape \id{BinaryMachine} programs produces large explicit polynomial constants, which remain benign asymptotically. Also, \id{InFixedPolySize} measures \id{OracleCircuit} bit-encoding length whereas \id{NearMaxB2HardAt} counts $\Btwo$ gates.
   \item \emph{Referee bridge in \id{ClockedAlternationKannan}.} Theorem \id{inBM_ma_advice1_santhanam_lower_bound} in \id{ClockedAlternationKannan} takes \texttt{ClockedShamirQBFReferee k} as an explicit hypothesis, which is discharged unconditionally in \id{UniformEPrMANearMaxSynth} (\id{santhanam_inBM_ma_advice1_lower_bound}).
   \item \emph{Custom algebrization/affine machine and fixed Bertrand prime.} \id{MachineAlgebrization*} and \id{AffineRelativization*} formalize computation via a custom register-based clocked machine (\id{AlgOracleMachine}) and fix a canonical per-length Bertrand prime modulus \texttt{algPrime n} ($2^{2n+2} < p \le 2^{2n+3}$) instead of generalizing across Mathlib's \id{OracleTM2} or arbitrary prime families.
   \item \emph{Coefficient-space vs.\ uniform circuit naturalization.} \id{AlgebraicNaturalProofs*} formalizes distinguishers over coefficient vectors of bounded-degree \id{MvPolynomial}s against algebraic circuit classes (\id{AlgCircuitClass}, \id{SetMultilinearCirc}, \id{Depth3SPS}), matching \citet{forbes2018succinct} and \citet{grochow2017towards}; it does not claim unrelativized separations for $\VP$ versus $\VNP$.
-  \item \emph{Excluded legacy artifacts.} All 35 primary modules avoid legacy \id{InPoly*} predicates completely. We explicitly exclude \id{AvoidBootstrapSpec} in \id{NearMaxCircuitAndLinearBounds} and unclocked $\mathsf{Primrec}_2$ refuters (\id{UniformSATRefuter}) as historical precursors superseded by \id{ClockedGSTRefuter}.
-  \item \emph{Choice and computability footprint.} Of 19,814 audited declarations, 16,179 (81.7\%) are choice-free, 3,635 inherit \texttt{Classical.choice}, and 19,779 (99.82\%) are computable. The 35 \texttt{noncomputable} declarations (22 exported, 13 private) are isolated to \id{UniformEPrMANearMaxBounds} (1 exported: \id{polyExpPRG_of_hard_table_and_reconstruction}), \id{MachineAlgebrizationBarrier} (2 exported diagonalizing oracles \id{sepAlgOracle}, \id{neqSepOracle}, plus 5 private stage helpers), \id{AffineRelativizationBarrier} (2 exported: \id{symSepBoolOracle}, \id{symSepOracle}, plus 6 private stage helpers), \id{AlgebraicNaturalProofsCore} (14 exported polynomial/matrix definitions plus 2 private linear-form helpers), and \id{AlgebraicNaturalProofsBarrier} (3 exported: \id{setMultilinearRank_algNaturalProof}, \id{algNonZeroSet}, \id{algZeroSet}).
+  \item \emph{Excluded legacy artifacts and excluded stacks.} All 63 modules avoid legacy \id{InPoly*} predicates completely. We explicitly exclude \id{AvoidBootstrapSpec} in \id{NearMaxCircuitAndLinearBounds} and unclocked $\mathsf{Primrec}_2$ refuters (\id{UniformSATRefuter}) as historical precursors superseded by \id{ClockedGSTRefuter}. We also exclude the repository's Babai--Fortnow--Nisan--Wigderson modules, whose Merlin--Arthur class definition is not yet faithful to the clocked model used here, and the root-of-rank communication modules, which are treated in our companion communication-complexity paper.
+  \item \emph{Pippenger--Fischer model scope.} \cref{sec:pf79} simulates $k$-tape machines by fixed-address oblivious cell programs, which compile to circuits; it does not construct a literal oblivious two-tape Turing machine in the sense of \citet{hennie1966two}, and the occupancy invariant uses level capacity five, looser than the tight capacity of the original paper. The circuit compiler \id{compileOCP} is \texttt{noncomputable}, the gate constant $C(M)$ is explicit but large, and \id{multitape_polytime_in_ppoly} assumes machines that run exactly $T(n)$ steps.
+  \item \emph{Feigenbaum--Fortnow uniformity scope.} For general non-adaptive random self-reductions, \id{feigenbaum_fortnow_rsr_in_AMPoly} places $\overline{L}$ in non-uniform $\AMpoly$, matching Theorem~3.1 of \citet{feigenbaum1993random}; uniform $\AM$ membership and the $\SigmaP{2}$ collapse require the additional hypothesis \id{IsUniformMassNonAdaptiveRSR} that the expected \texttt{YES}-query mass is polynomial-time computable. The collapse theorems are implications from a self-reducibility hypothesis; no collapse or separation of $\PH$ is claimed unconditionally.
+  \item \emph{Nisan--Zuckerman parameter regime.} The generator theorems hold for space bounds $S \ge S_0(c)$ with unoptimized constants, and the derandomization statements target layered finite-state branching programs (\id{RandSpaceStepMachine}~$S$~$R$ is \id{ROBP}~$(2^S)$~$R$). Uniform Turing-machine simulation overheads and the class equalities $\mathsf{BPL}$ or $\mathsf{RL}$ versus $\mathsf{L}$ lie outside this finite-model interface; random-string oracle inclusions retain the explicit interfaces of the repository's random-strings atlas.
+  \item \emph{Method-of-approximations conventions.} \cref{sec:raz89} uses symmetric-difference error sets; Razborov separates one-sided errors, and each symmetric-difference set is the union of two one-sided sets, so covering bounds transfer with an extra factor of two. Circuits are De Morgan circuits over $\{\land, \lor\}$ with literal inputs (at most a factor-two blowup from $\{\land,\lor,\neg\}$), the constants $16n+8$, $8n+4$, and $208(n+1)^2$ are not claimed optimal, and the only external analytic input is Mathlib's Sion minimax theorem.
+  \item \emph{Matrix-rank barrier scope.} The $4n$ ceiling of \cref{sec:raz90} obstructs only submodular measures on general formulas over $\{\land, \lor, \neg\}$; Khrapchenko's measure and monotone-only measures escape it. The monotone escape uses G\'al's compiler on the explicit tensor family $I_{2^d} \otimes (J_{2^d} - I_{2^d})^{\otimes d}$; Razborov's graph-connectivity and matching instances are not formalized. The optional extended synthesis \id{razborov_matrix_rank_barrier_grand_atlas_with_peano_context} takes consistency of Peano arithmetic as an explicit typeclass hypothesis; the main atlas does not.
+  \item \emph{Threshold-circuit weight scope.} The discriminator lemma of \cref{sec:rw93} loses a factor equal to the top weight, so the depth-3 bounds are super-polynomial only for polynomially bounded top weights (\id{rw_depth3_lb_log_weight} makes the $\log_2 W$ term explicit); no super-polynomial lower bound is claimed for $\THR \circ \SYM \circ \mathrm{AND}$ or $\THR \circ \THR \circ \mathrm{AND}$ with exponential weights. The hard function composes $\GIP$ with inner $\mathrm{XOR}$ blocks. In \cref{sec:kw95}, the $2^{n/2}$ inner-product bound comes from Forster's theorem, while the specific functions treated by Krause and Waack are not formalized, and the evaluation functions of real-weighted depth-2 circuit types are \texttt{noncomputable}.
+  \item \emph{Heartbeat budgets and direct Mathlib imports.} Eighteen of the 63 modules raise \texttt{maxHeartbeats} (10 of 35 in pillars 1--6; 8 of 28 in pillars 7--13: all four Razborov matrix-rank modules at \texttt{1600000} or \texttt{800000}, and all four Krause--Waack modules at \texttt{1600000} or \texttt{2400000}), and 21 carry direct \texttt{import Mathlib} lines (5 of 35 and 16 of 28). The Pippenger--Fischer, Feigenbaum--Fortnow, Nisan--Zuckerman, method-of-approximations, and depth-3 threshold stacks raise no heartbeat budget.
+  \item \emph{Choice and computability footprint.} Of 24,872 audited declarations, 19,285 (77.5\%) are choice-free, 6,083 (24.5\%) depend on no axiom at all, 5,587 inherit \texttt{Classical.choice}, and 24,804 (99.73\%) are computable; 47 of 63 modules are fully computable. The 68 \texttt{noncomputable} declarations (53 exported, 15 private) comprise 35 in pillars 1--6, isolated to \id{UniformEPrMANearMaxBounds} (1: \id{polyExpPRG_of_hard_table_and_reconstruction}), \id{MachineAlgebrizationBarrier} (2 exported diagonalizing oracles \id{sepAlgOracle}, \id{neqSepOracle}, plus 5 private stage helpers), \id{AffineRelativizationBarrier} (2 exported: \id{symSepBoolOracle}, \id{symSepOracle}, plus 6 private stage helpers), \id{AlgebraicNaturalProofsCore} (14 exported polynomial/matrix definitions plus 2 private linear-form helpers), and \id{AlgebraicNaturalProofsBarrier} (3 exported); and 33 in pillars 7--13: \id{compileOCP} (PF79); 5 polynomial arithmetizations in \id{RandomSelfReducibilityCore} (one private); 10 generator and seed-length definitions in \id{NisanZuckermanRLVsSpacePRG}; 3 in the method-of-approximations stack (\id{unifOn}, \id{upModel}, \id{rho}); 6 in the matrix-rank stack (\id{maxLitRank}, \id{maxPosLitRank}, \id{CoverSystem.monoFn}, \id{escapeVarEquiv}, \id{escapeCoverSystem}, \id{monoEscapeFn}); \id{discOf} (RW93); and 7 in the Krause--Waack stack (\id{signRank}, four real-weighted circuit evaluators, \id{disjTHRLitSymCircuit}, and a private Forster potential). \texttt{ARTIFACT\_MAP.md} lists every one with its line number.
 \end{enumerate}
 
-Grounded on explicit polynomial-time clocked Turing machines, single affine oracles, and coefficient-space arithmetic DAGs, these 35 verified modules show that modern complexity collapses, circuit lower bounds, self-reduction refuters, symmetric affine relativization, and algebraic natural proof barriers can be mechanized cleanly without vacuity in Lean~4. All complexity results in \cref{sec:alg,sec:affine,sec:algnat} remain barrier and relativized/algebraic-relativized theorems; unrelativized $\ClassP \ne \ClassNP$ and $\VP \ne \VNP$ remain open.
+Grounded on explicit polynomial-time clocked Turing machines, single affine oracles, coefficient-space arithmetic DAGs, Boolean circuits, and exact finite probability spaces, these 63 verified modules show that modern complexity collapses, circuit lower bounds, self-reduction refuters, oblivious simulation, random self-reducibility, space-bounded pseudorandomness, and classical barriers against approximation, rank, and threshold methods can be mechanized without vacuity in Lean~4. All complexity results in \cref{sec:alg,sec:affine,sec:algnat,sec:raz89,sec:raz90} remain barrier, relativized, or restricted-model theorems; unrelativized $\ClassP \ne \ClassNP$, $\VP \ne \VNP$, and super-polynomial lower bounds for general circuits, general formulas, and depth-3 threshold circuits with exponential weights remain open.
 
 \paragraph{Acknowledgments and AI Authorship Disclosure.}
 This work was prepared by Josh Liebow-Feeser (\texttt{hello@joshlf.com}). Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance acting on Josh Liebow-Feeser's behalf; all theorem statements, definitions, and axiom footprints were mechanically verified in Lean~4.34.0.
