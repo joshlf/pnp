@@ -848,6 +848,9 @@ import PNP.KrajicekResKWPHPSwitchCore
 import PNP.KrajicekS22IndependenceBridge
 import PNP.KrajicekSipserAndDepthHierarchyCore
 import PNP.KrajicekWPHPBoundedArithAndSeparations
+import PNP.KrauseWaackExpDepth2LowerBounds
+import PNP.KrauseWaackSymBottomGateCore
+import PNP.KrauseWaackVariationRankCore
 import PNP.KreiselNCI
 import PNP.KrishnamurthySymResUpperBounds
 import PNP.KristiansenNigglMuZeroCompleteness
@@ -906,6 +909,9 @@ import PNP.LongDistanceQResCore
 import PNP.LovaszSchrijverNOFLowerBoundsAtlas
 import PNP.LovaszSchrijverPSDCore
 import PNP.LovaszThetaSDPInterpolation
+import PNP.LovettDiscrepancyAndRankCore
+import PNP.LovettLargeMonochromaticRectCore
+import PNP.LovettRootRankProtocolTheorem
 import PNP.MEFMonotoneThresholdCircuits
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
@@ -1336,6 +1342,7 @@ import PNP.ResolutionTimeSpaceTradeoffAtlas
 import PNP.ResolutionWidthGameAndSAAtlas
 import PNP.RestrictedVsGeneralIPSSeparations
 import PNP.RiisCombinatorialGapTheorem
+import PNP.RootOfRankCommunicationAtlas
 import PNP.RossmanAC0GraphPatternCore
 import PNP.RossmanAC0KCliqueLowerBound
 import PNP.RossmanAverageCaseKCliqueMonotoneLB
@@ -1609,6 +1616,7 @@ import PNP.VTC0ToTC0FregeTranslation
 import PNP.VTC0ToVNLCounting
 import PNP.ValiantPermanentAssembly
 import PNP.ValiantPermanentSelfReduce
+import PNP.VariationRankDepth2ThresholdAtlas
 import PNP.Vi0AC0Congr
 import PNP.Vi0AC0Elim
 import PNP.Vi0AC0Extract

@@ -847,6 +847,9 @@ PNP.KrajicekResKWPHPSwitchCore
 PNP.KrajicekS22IndependenceBridge
 PNP.KrajicekSipserAndDepthHierarchyCore
 PNP.KrajicekWPHPBoundedArithAndSeparations
+PNP.KrauseWaackExpDepth2LowerBounds
+PNP.KrauseWaackSymBottomGateCore
+PNP.KrauseWaackVariationRankCore
 PNP.KreiselNCI
 PNP.KrishnamurthySymResUpperBounds
 PNP.KristiansenNigglMuZeroCompleteness
@@ -905,6 +908,9 @@ PNP.LongDistanceQResCore
 PNP.LovaszSchrijverNOFLowerBoundsAtlas
 PNP.LovaszSchrijverPSDCore
 PNP.LovaszThetaSDPInterpolation
+PNP.LovettDiscrepancyAndRankCore
+PNP.LovettLargeMonochromaticRectCore
+PNP.LovettRootRankProtocolTheorem
 PNP.MEFMonotoneThresholdCircuits
 PNP.MachineAlgebrizationBarrier
 PNP.MachineAlgebrizationCore
@@ -1335,6 +1341,7 @@ PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
 PNP.RiisCombinatorialGapTheorem
+PNP.RootOfRankCommunicationAtlas
 PNP.RossmanAC0GraphPatternCore
 PNP.RossmanAC0KCliqueLowerBound
 PNP.RossmanAverageCaseKCliqueMonotoneLB
@@ -1608,6 +1615,7 @@ PNP.VTC0ToTC0FregeTranslation
 PNP.VTC0ToVNLCounting
 PNP.ValiantPermanentAssembly
 PNP.ValiantPermanentSelfReduce
+PNP.VariationRankDepth2ThresholdAtlas
 PNP.Vi0AC0Congr
 PNP.Vi0AC0Elim
 PNP.Vi0AC0Extract
