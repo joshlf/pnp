@@ -882,6 +882,7 @@ import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MonotoneNCHierarchyCore
 import PNP.MonotoneNCHierarchySeparations
 import PNP.MonotoneSequentMLKCore
+import PNP.MonotoneSpanProgramAndKWCore
 import PNP.MonotoneTFNPDualityAtlas
 import PNP.MonotoneUnsatCertificateCore
 import PNP.MonotoneVsNonMonotoneGapAtlas
@@ -1045,6 +1046,8 @@ import PNP.PigeonDanceReduction
 import PNP.PigeonholeSurplusPhaseTransitionAtlas
 import PNP.PigeonholeTreeResolution
 import PNP.PigeonholeVariantsAndTFNPAtlas
+import PNP.PitassiRobereNSLiftingCore
+import PNP.PitassiRobereStronglyExpMonoLB
 import PNP.PitassiSanthanamAutomAndQBFBridge
 import PNP.PitassiSanthanamEffectiveSeparations
 import PNP.PolyTimeTransducerBridge
@@ -1336,6 +1339,7 @@ import PNP.StaticVsDynamicAlgebraicAtlas
 import PNP.StatmanOrevkovNonelementarySpeedup
 import PNP.StockmeyerApproxSharpNPAndAtlas
 import PNP.StrassenDegreeGeometrySuperlinearLB
+import PNP.StronglyExpMonotoneSpanAtlas
 import PNP.StructuredPHPAndHardTautologiesAtlas
 import PNP.StructuredPHPCore
 import PNP.SubPSPACEGameHierarchyAtlas

@@ -881,6 +881,7 @@ PNP.MonotoneKWAndRazborovBarrier
 PNP.MonotoneNCHierarchyCore
 PNP.MonotoneNCHierarchySeparations
 PNP.MonotoneSequentMLKCore
+PNP.MonotoneSpanProgramAndKWCore
 PNP.MonotoneTFNPDualityAtlas
 PNP.MonotoneUnsatCertificateCore
 PNP.MonotoneVsNonMonotoneGapAtlas
@@ -1044,6 +1045,8 @@ PNP.PigeonDanceReduction
 PNP.PigeonholeSurplusPhaseTransitionAtlas
 PNP.PigeonholeTreeResolution
 PNP.PigeonholeVariantsAndTFNPAtlas
+PNP.PitassiRobereNSLiftingCore
+PNP.PitassiRobereStronglyExpMonoLB
 PNP.PitassiSanthanamAutomAndQBFBridge
 PNP.PitassiSanthanamEffectiveSeparations
 PNP.PolyTimeTransducerBridge
@@ -1335,6 +1338,7 @@ PNP.StaticVsDynamicAlgebraicAtlas
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas
 PNP.StrassenDegreeGeometrySuperlinearLB
+PNP.StronglyExpMonotoneSpanAtlas
 PNP.StructuredPHPAndHardTautologiesAtlas
 PNP.StructuredPHPCore
 PNP.SubPSPACEGameHierarchyAtlas
