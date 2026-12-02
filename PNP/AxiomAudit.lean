@@ -535,6 +535,7 @@ import PNP.DispatchResult
 import PNP.DispatchSemantics
 import PNP.DispatchTableFacts
 import PNP.DispatchTableMetadata
+import PNP.DistanceConnectivityFormulasAtlas
 import PNP.DualLightAffineComplete
 import PNP.DualLightAffineFPEquiv
 import PNP.DualLightAffineKernel
@@ -1313,6 +1314,9 @@ import PNP.RossmanAC0GraphPatternCore
 import PNP.RossmanAC0KCliqueLowerBound
 import PNP.RossmanAverageCaseKCliqueMonotoneLB
 import PNP.RossmanBoundedDepthSensitivityCore
+import PNP.RossmanDistConnCircuitCore
+import PNP.RossmanDistConnFormulaLowerBound
+import PNP.RossmanPathsetFormulaMeasureCore
 import PNP.RossmanQuasiSunflowersAndBoundedApprox
 import PNP.RossmanThresholdGraphPatternCore
 import PNP.S12AndT12ToGProofCompiler

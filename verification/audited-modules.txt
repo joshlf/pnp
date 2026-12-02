@@ -534,6 +534,7 @@ PNP.DispatchResult
 PNP.DispatchSemantics
 PNP.DispatchTableFacts
 PNP.DispatchTableMetadata
+PNP.DistanceConnectivityFormulasAtlas
 PNP.DualLightAffineComplete
 PNP.DualLightAffineFPEquiv
 PNP.DualLightAffineKernel
@@ -1312,6 +1313,9 @@ PNP.RossmanAC0GraphPatternCore
 PNP.RossmanAC0KCliqueLowerBound
 PNP.RossmanAverageCaseKCliqueMonotoneLB
 PNP.RossmanBoundedDepthSensitivityCore
+PNP.RossmanDistConnCircuitCore
+PNP.RossmanDistConnFormulaLowerBound
+PNP.RossmanPathsetFormulaMeasureCore
 PNP.RossmanQuasiSunflowersAndBoundedApprox
 PNP.RossmanThresholdGraphPatternCore
 PNP.S12AndT12ToGProofCompiler
