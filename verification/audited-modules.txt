@@ -40,6 +40,7 @@ PNP.AGPMonotoneSimulationOfLK
 PNP.ALNRandomRestrictionCliqueLB
 PNP.ALNRelativizedCliqueCNFCore
 PNP.ALNWidthSizeTightnessAndHierarchy
+PNP.AMDerandomizationKvM02Atlas
 PNP.AMORelWPHPDNFRefutationLB
 PNP.AMORelWPHPSwitchingLemma
 PNP.APC1ApproxCountingCore
@@ -885,6 +886,9 @@ PNP.KristiansenNigglMuZeroCompleteness
 PNP.KristiansenNigglMuZeroSoundness
 PNP.KumarSarafHomogDepth4IMMLowerBound
 PNP.KumarSarafSupportRestrictionCore
+PNP.KvMAMDerandomizationAndGNICollapse
+PNP.KvMNWGeneratorForAMCore
+PNP.KvMOracleCircuitHardnessCore
 PNP.LJPropositional
 PNP.LN17KColoringReductionFromXORCSP
 PNP.LSAndLSPlusDAGProofCore

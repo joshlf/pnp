@@ -40,6 +40,7 @@ import PNP.AGPMonotoneSimulationOfLK
 import PNP.ALNRandomRestrictionCliqueLB
 import PNP.ALNRelativizedCliqueCNFCore
 import PNP.ALNWidthSizeTightnessAndHierarchy
+import PNP.AMDerandomizationKvM02Atlas
 import PNP.AMORelWPHPDNFRefutationLB
 import PNP.AMORelWPHPSwitchingLemma
 import PNP.APC1ApproxCountingCore
@@ -884,6 +885,9 @@ import PNP.KristiansenNigglMuZeroCompleteness
 import PNP.KristiansenNigglMuZeroSoundness
 import PNP.KumarSarafHomogDepth4IMMLowerBound
 import PNP.KumarSarafSupportRestrictionCore
+import PNP.KvMAMDerandomizationAndGNICollapse
+import PNP.KvMNWGeneratorForAMCore
+import PNP.KvMOracleCircuitHardnessCore
 import PNP.LJPropositional
 import PNP.LN17KColoringReductionFromXORCSP
 import PNP.LSAndLSPlusDAGProofCore
