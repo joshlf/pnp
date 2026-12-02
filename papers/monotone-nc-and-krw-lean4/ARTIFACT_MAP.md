@@ -1,14 +1,16 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, snapshot `8565e7a`, with all 40 audited modules unchanged since `6d366fa`), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, pinned commit [`a06b4009ea2fc30a3046c3bb207452c24f03a655`](https://github.com/joshlf/pnp/commit/a06b4009ea2fc30a3046c3bb207452c24f03a655)), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
 
-## 1. Audited Module Inventory (40 Modules, 62,295 LoC)
+*Authored by an AI agent acting on Josh Liebow-Feeser's behalf under human architectural direction and automated Lean 4 kernel verification.*
+
+## 1. Audited Module Inventory (52 Modules, 73,756 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `MonotoneKWAndRazborovBarrier.lean` | 3,487 | 555 | 456 | 207 | 381 | 174 | 555 | 0 |
+| `MonotoneKWAndRazborovBarrier.lean` | 3,487 | 555 | 456 | 207 | 380 | 175 | 555 | 0 |
 | `SpiraFormulaBalancing.lean` | 1,960 | 727 | 462 | 245 | 682 | 45 | 727 | 0 |
-| *Subtotal (KW, Barriers, & Spira)* | *5,447* | *1,282* | *918* | *452* | *1,063* | *219* | *1,282* | *0* |
+| *Subtotal (KW, Barriers, & Spira)* | *5,447* | *1,282* | *918* | *452* | *1,062* | *220* | *1,282* | *0* |
 | `MonotoneNCHierarchyCore.lean` | 2,788 | 635 | 288 | 165 | 450 | 185 | 635 | 0 |
 | `PyramidPebblingAndDARTCore.lean` | 890 | 161 | 116 | 41 | 107 | 54 | 161 | 0 |
 | `RazMcKenzieLiftingTheorem.lean` | 210 | 28 | 28 | 0 | 18 | 10 | 28 | 0 |
@@ -22,18 +24,18 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `PredictabilityAndDeficiencyCore.lean` | 1,410 | 149 | 129 | 3 | 65 | 84 | 149 | 0 |
 | `SemiMonotoneKRWComposition.lean` | 3,331 | 554 | 444 | 199 | 360 | 194 | 546 | 8 |
 | `DinurMeirTopDownFormulaDepth.lean` | 2,044 | 262 | 188 | 35 | 104 | 158 | 248 | 14 |
-| `KRWFormulaDepthHorizonAtlas.lean` | 561 | 76 | 76 | 5 | 13 | 63 | 76 | 0 |
-| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,346* | *1,041* | *837* | *242* | *542* | *499* | *1,019* | *22* |
+| `KRWFormulaDepthHorizonAtlas.lean` | 561 | 76 | 76 | 0 | 4 | 72 | 76 | 0 |
+| *Subtotal (Deficiency, Semi-Monotone, Dinur--Meir, & Atlas)* | *7,346* | *1,041* | *837* | *237* | *533* | *508* | *1,019* | *22* |
 | `RectangleDAGCore.lean` | 3,110 | 747 | 471 | 358 | 627 | 120 | 746 | 1 |
 | `GGKSResolutionLifting.lean` | 2,256 | 465 | 213 | 129 | 392 | 73 | 465 | 0 |
 | `MonotoneCircuitFromResolutionLB.lean` | 1,056 | 133 | 104 | 16 | 102 | 31 | 133 | 0 |
 | `CommunicationLiftingGrandAtlas.lean` | 363 | 66 | 66 | 0 | 19 | 47 | 66 | 0 |
 | *Subtotal (DAG-Like GGKS Lifting & Atlas)* | *6,785* | *1,411* | *854* | *503* | *1,140* | *271* | *1,410* | *1* |
-| `AlogtimeAndBFVPCore.lean` | 1,945 | 1,048 | 968 | 767 | 1,026 | 22 | 1,048 | 0 |
+| `AlogtimeAndBFVPCore.lean` | 1,945 | 1,048 | 968 | 763 | 1,026 | 22 | 1,048 | 0 |
 | `BussFormulaPebblingCore.lean` | 2,370 | 490 | 439 | 177 | 454 | 36 | 490 | 0 |
 | `BFVPNC1Completeness.lean` | 1,917 | 641 | 554 | 375 | 591 | 50 | 641 | 0 |
 | `FormulaEvalAndNC1Atlas.lean` | 281 | 4 | 4 | 0 | 0 | 4 | 4 | 0 |
-| *Subtotal (Buss `BFVP ∈ ALOGTIME = NC^1` & `CVP` Collapse)* | *6,513* | *2,183* | *1,965* | *1,319* | *2,071* | *112* | *2,183* | *0* |
+| *Subtotal (Buss `BFVP ∈ ALOGTIME = NC^1` & `CVP` Collapse)* | *6,513* | *2,183* | *1,965* | *1,315* | *2,071* | *112* | *2,183* | *0* |
 | `STConnMonotoneKWGameCore.lean` | 2,086 | 405 | 292 | 68 | 378 | 27 | 405 | 0 |
 | `KWPathCutRoundElimination.lean` | 1,085 | 132 | 79 | 5 | 70 | 62 | 132 | 0 |
 | `STConnMonotoneDepthLowerBound.lean` | 614 | 86 | 58 | 0 | 69 | 17 | 86 | 0 |
@@ -56,17 +58,42 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `GPWQueryToCommLiftingTheorem.lean` | 861 | 158 | 26 | 14 | 64 | 94 | 158 | 0 |
 | `DeterministicLiftingAndPartitionAtlas.lean` | 1,797 | 275 | 107 | 66 | 209 | 66 | 275 | 0 |
 | *Subtotal (Göös--Pitassi--Watson Deterministic Lifting & Partitions)* | *4,896* | *994* | *437* | *385* | *755* | *239* | *994* | *0* |
-| **Total (All 40 Modules)** | **62,295** | **12,582** | **8,963** | **4,620** | **10,206** | **2,376** | **12,559** | **23** |
+| *Baseline Subtotal (40 Modules)* | *62,295* | *12,582* | *8,963* | *4,611* | *10,196* | *2,386* | *12,559* | *23* |
+| `RossmanThresholdGraphPatternCore.lean` | 2,624 | 293 | 272 | 36 | 104 | 189 | 286 | 7 |
+| `RossmanQuasiSunflowersAndBoundedApprox.lean` | 2,045 | 142 | 121 | 23 | 35 | 107 | 133 | 9 |
+| `RossmanAverageCaseKCliqueMonotoneLB.lean` | 1,666 | 227 | 215 | 89 | 193 | 34 | 225 | 2 |
+| `MonotoneKCliqueRandomGraphAtlas.lean` | 478 | 25 | 25 | 0 | 2 | 23 | 25 | 0 |
+| *Subtotal (Rossman 2014 Random `k`-Clique Monotone Lower Bounds)* | *6,813* | *687* | *633* | *148* | *334* | *353* | *669* | *18* |
+| `RossmanAC0GraphPatternCore.lean` | 826 | 191 | 185 | 46 | 107 | 84 | 184 | 7 |
+| `RossmanBoundedDepthSensitivityCore.lean` | 610 | 66 | 66 | 0 | 30 | 36 | 62 | 4 |
+| `RossmanAC0KCliqueLowerBound.lean` | 317 | 38 | 38 | 0 | 14 | 24 | 38 | 0 |
+| `AC0KCliqueLowerBoundAtlas.lean` | 157 | 19 | 19 | 0 | 1 | 18 | 19 | 0 |
+| *Subtotal (Rossman 2008 `AC^0` `k`-Clique & Conditional Invisibility)* | *1,910* | *314* | *308* | *46* | *152* | *162* | *303* | *11* |
+| `MonotoneSpanProgramAndKWCore.lean` | 644 | 117 | 97 | 34 | 87 | 30 | 116 | 1 |
+| `PitassiRobereNSLiftingCore.lean` | 990 | 136 | 136 | 4 | 20 | 116 | 132 | 4 |
+| `PitassiRobereStronglyExpMonoLB.lean` | 803 | 105 | 103 | 1 | 24 | 81 | 103 | 2 |
+| `StronglyExpMonotoneSpanAtlas.lean` | 301 | 36 | 36 | 0 | 1 | 35 | 36 | 0 |
+| *Subtotal (Pitassi--Robere 2017 & RPRC 2016 Monotone Span Programs)* | *2,738* | *394* | *372* | *39* | *132* | *262* | *387* | *7* |
+| *New Additions Subtotal (12 Modules)* | *11,461* | *1,395* | *1,313* | *233* | *618* | *777* | *1,359* | *36* |
+| **Total (All 52 Modules)** | **73,756** | **13,977** | **10,276** | **4,844** | **10,814** | **3,163** | **13,918** | **59** |
 
-*Note:* All 40 modules compile cleanly with zero `sorry`s and zero custom axioms (`173,026,544` B total compiled `.olean`: `154,896,704` B across the 32 baseline modules, `5,979,792` B across the 4 IPS97 modules, and `12,150,048` B across the 4 GPW modules). Across the 6 Allender--Koucký modules (`0/6` `maxHeartbeats`), prebuilt `.olean` inspection counts `1,832` module-owned declarations (`1,760` under `--sync-elab`); the 4 IPS97 modules set `0/4` `maxHeartbeats` (`73.3%` choice-free, `100.0%` computable), and the 4 GPW modules set `4/4` `maxHeartbeats 1600000` (`76.0%` choice-free, `100.0%` computable), giving `21/40` modules with `maxHeartbeats` overrides overall.
+*Note:* All 52 modules compile cleanly with zero `sorry`s and zero custom axioms (`197,410,440` B total compiled `.olean`: `173,026,544` B across the 40 baseline modules plus `24,383,896` B across the 12 new modules [`15,512,176` B for Rossman '14, `3,534,728` B for Rossman '08, and `5,336,992` B for Pitassi--Robere '17 / RPRC '16]). Across all 52 modules, `24/52` set `maxHeartbeats` (`21/40` baseline modules plus `3/12` new modules in Rossman '14 at `1600000`, `0/4` in Rossman '08, and `0/4` in Pitassi--Robere '17), and `13/52` carry direct `import Mathlib` declarations (`8/40` baseline modules plus `5/12` new modules: `3/4` in Rossman '14, `1/4` in Rossman '08, and `1/4` in Pitassi--Robere '17). Across the 6 Allender--Koucký modules (`0/6` `maxHeartbeats`), prebuilt `.olean` inspection counts `1,832` module-owned declarations (`1,760` under `--sync-elab`).
 
-## 2. Exact Inventory of `noncomputable` Declarations (`23` Total)
+## 2. Exact Inventory of `noncomputable` Declarations (`59` Total)
 
-All `12,559 / 12,582` (`99.82%`) declarations are computable. The `23` (`0.18%`) `noncomputable` declarations remain confined strictly to the same three earlier modules (all 4 `AlogtimeAndBFVPCore`--`FormulaEvalAndNC1Atlas` modules, all 4 `STConnMonotoneKWGameCore`--`MonotoneDepthConnectivityAtlas` modules, all 6 `AllenderKoucky*` / `TC0*` modules, all 4 IPS97 modules, and all 4 GPW modules are `100.0%` computable):
+All `13,918 / 13,977` (`99.58%`) declarations are computable, and `41 / 52` modules are `100.0%` computable (including all `4` modules in `AlogtimeAndBFVPCore`--`FormulaEvalAndNC1Atlas`, all `4` in `STConnMonotoneKWGameCore`--`MonotoneDepthConnectivityAtlas`, all `6` `AllenderKoucky*`/`TC0*` modules, all `4` IPS97 modules, all `4` GPW modules, and the 4 atlas/bound modules `MonotoneKCliqueRandomGraphAtlas`, `RossmanAC0KCliqueLowerBound`, `AC0KCliqueLowerBoundAtlas`, and `StronglyExpMonotoneSpanAtlas`). The `59` (`0.42%`) `noncomputable` declarations occur in the following `11` modules (`23` baseline + `36` new):
 
 - **`SemiMonotoneKRWComposition.lean` (8 exported):** `minMonoDepth` (L244), `minMonoLeafSize` (L250), `restrictPartial` (L848), `packSupportVec` (L1869), `leafVecA` (L1891), `leafGadgetProto` (L1917), `simProtoRec` (L1932), `leafBudget` (L1964).
 - **`DinurMeirTopDownFormulaDepth.lean` (11 exported, 3 private):** `rectEdgeSum` (L258), `weightedKhrapchenkoPotential` (L264), `weightedKhrapchenkoTopDown` (L353), `hammingOnePairs` (L506), `khrapchenkoPotential` (L556), `khrapchenkoTopDownPotential` (L604), `liftCompSet` (L709), `liftVertexMass` (L753), `liftEdgeWeight` (L759), `liftCompEdges` (L796), `maskParitySet` (L1792), plus private helpers `compFiber` (L931), `liftedEdgeSlice` (L1030), `maskedBlockFiber` (L1798).
-- **`RectangleDAGCore.lean` (1 exported):** `PropRectDAG.toRectDAG` (L259, classical `Prop`-to-`Bool` rectangle adapter). All GGKS lifting and lower-bound modules (`GGKSResolutionLifting`, `MonotoneCircuitFromResolutionLB`, `CommunicationLiftingGrandAtlas`) are 100.0% computable.
+- **`RectangleDAGCore.lean` (1 exported):** `PropRectDAG.toRectDAG` (L259, classical `Prop`-to-`Bool` rectangle adapter).
+- **`RossmanThresholdGraphPatternCore.lean` (7 exported):** `bernoulliProb` (L400), `erProb` (L1402), `edgeDensity` (L1602), `maxSubgraphDensity` (L1606), `thresholdPotential` (L1664), `smallOrMediumPatterns` (L1886), `randomCliqueProb` (L1964).
+- **`RossmanQuasiSunflowersAndBoundedApprox.lean` (9 exported):** `closureStep` (L553), `closureIter` (L564), `closureFn` (L570), `unclosedCount` (L574), `smallTrim` (L962), `approxWire` (L1395), `approxGate` (L1411), `evalApproxGates` (L1427), `approxCircuit` (L1432).
+- **`RossmanAverageCaseKCliqueMonotoneLB.lean` (2 exported):** `rossmanConst` (L114), `thresholdConst` (L602).
+- **`RossmanAC0GraphPatternCore.lean` (7 exported):** `erProb` (L190), `plantedProb` (L360), `disagreeProb` (L365), `potential` (L491), `Circuit.readEdges` (L676), `cliqueGate` (L713), `bruteForceCircuit` (L747).
+- **`RossmanBoundedDepthSensitivityCore.lean` (4 exported):** `patternConst` (L310), `PatternTerm.eval` (L483), `patternDNF` (L487), `patternCNF` (L491).
+- **`MonotoneSpanProgramAndKWCore.lean` (1 exported):** `NormSpanProgram.toMSP` (L454).
+- **`PitassiRobereNSLiftingCore.lean` (4 exported):** `aliceInput` (L133), `bobInput` (L137), `liftedFn` (L155), `restrictionRank` (L237).
+- **`PitassiRobereStronglyExpMonoLB.lean` (2 exported):** `TypedSpanProgram.toMSP` (L101), `nsSpanProgram` (L195).
 
 ## 3. Claim-to-Theorem Correspondence
 
@@ -127,3 +154,14 @@ All `12,559 / 12,582` (`99.82%`) declarations are computable. The `23` (`0.18%`)
 | GPW block min-entropy `MDense` equivalence, greedy density restoration, & universal projection | `GPWBlockMinEntropyDensityRestore.lean` | `BlockMinEntropyDense`, `mDense_iff_blockMinEntropyDense`, `blockMinEntropyDense_proj_card_ge`, `gpw_density_restoring_half_split`, `gpw_dense_rectangle_covers_all_z`, `gpw_dense_pieces_universal_projection` | L66, L84, L293, L410, L546, L634 | `[propext]` (`BlockMinEntropyDense`), `[propext, Quot.sound]` (`mDense_iff_*`), `[propext, Classical.choice, Quot.sound]` (theorems) |
 | GPW deterministic lifting `D^{cc}(f ∘ Ind_m^n) = Θ(D^{dt}(f) · log m)` & `QueryTFNP` search lifting | `GPWQueryToCommLiftingTheorem.lean` | `gpw_deterministic_query_to_comm_lifting`, `gpw_lifting_bool_fn`, `gpw_lifting_bool_fn_tight`, `gpw_lifting_rel`, `gpw_lifting_search_problem` | L718, L787, L804, L836, L849 | `[propext, Classical.choice, Quot.sound]` |
 | Block composition DT multiplicativity, `baseSep4`/`iterBase4`, `Ω((log₂ χ)^{5/4})` separation, `TreeRes` bridge, & GPW Atlas | `DeterministicLiftingAndPartitionAtlas.lean` | `dtDepth_blockCompose_lb`, `subcubePartition_blockCompose`, `baseSep4`, `iterBase4`, `gpw_partition_number_multiplicative_separation`, `gpw_partition_number_polynomial_separation`, `gpw_lifted_cnf_treeRes_lifting`, `gpw_deterministic_lifting_grand_atlas` | L1006, L1285, L1345, L1388, L1499, L1572, L1676, L1782 | `[propext]` (`baseSep4`, `iterBase4`), `[propext, Classical.choice, Quot.sound]` (theorems) |
+| Extended Janson, `m(K_k)`, Rossman threshold potentials, `Θ(1)` clique probability, & planted-clique bridge | `RossmanThresholdGraphPatternCore.lean` | `maxSubgraphDensity_cliqueEdges`, `janson_extended`, `thresholdPotential_small_ge`, `thresholdPotential_medium_ge`, `erProb_kClique_theta_one`, `planted_clique_false_neg_sq_le` | L1624, L1232, L1741, L1785, L2582, L2144 | `[propext, Classical.choice, Quot.sound]` |
+| Quasi-sunflower lemma, Erdős--Rado contrast, & gate-by-gate circuit approximator | `RossmanQuasiSunflowersAndBoundedApprox.lean` | `rossman_quasi_sunflower_lemma`, `classical_sunflower_vs_quasi_sunflower_contrast`, `rossman_circuit_approx_master` | L98, L401, L1638 | `[propext, Classical.choice, Quot.sound]` |
+| Average-case `> n^{k/4}` (`Ω(n^{k/4+1/8})`) monotone `k`-Clique LBs (`(p₁, p₂)`, `MonoFormula`, `KW`, `MonoAC0`) & `k₁` vs. `k₂` hierarchy | `RossmanAverageCaseKCliqueMonotoneLB.lean` | `rossman_monotone_kclique_size_lb`, `rossman_single_threshold_one_sided_lb`, `rossman_two_threshold_average_case_lb`, `rossman_monoFormula_depth_lb`, `rossman_kw_depth_lb`, `rossman_monoAC0_wire_lb`, `bruteForceKCliqueCircuit_exists`, `fixed_k_monotone_clique_hierarchy` | L407, L452, L653, L1074, L1099, L1359, L1407, L1571 | `[propext, Classical.choice, Quot.sound]` |
+| Rossman (2014) Grand Atlas & `k = 4`, `k = 5`, `2`-vs-`9` witnesses | `MonotoneKCliqueRandomGraphAtlas.lean` | `rossmanKCliqueRandomGraphAtlas`, `rossman_k4_monotone_superlinear_lb`, `rossman_k5_monotone_lb`, `rossman_k2_vs_k9_monotone_hierarchy`, `monotone_kclique_random_graph_grand_atlas` | L259, L280, L321, L364, L419 | `[propext, Classical.choice, Quot.sound]` |
+| `AC^0` clique potential, proper-pattern potential, & depth-2 `bruteForceCircuit` | `RossmanAC0GraphPatternCore.lean` | `potential_clique`, `potential_proper_ge`, `bruteForceCircuit_eval`, `bruteForceCircuit_size_le`, `bruteForceCircuit_depth_le` | L495, L521, L765, L788, L793 | `[propext, Classical.choice, Quot.sound]` |
+| Unconditional `AC^0` wire sensitivity & bounded pattern DNF/CNF planting barriers | `RossmanBoundedDepthSensitivityCore.lean` | `Circuit.disagreeProb_le_wires`, `patternDNF_disagreeProb_le` | L152, L585 | `[propext, Classical.choice, Quot.sound]` |
+| Unconditional `Ω(n^2/k^2)` `AC^0` wire LB vs. conditional `ω(n^{k/4})` gate LB (`PlantingInvisible` / `RossmanInvisibility` explicit) | `RossmanAC0KCliqueLowerBound.lean`, `AC0KCliqueLowerBoundAtlas.lean` | `kclique_wire_lower_bound_threshold`, `rossman_kclique_omega_nk4`, `not_plantingInvisible_of_large`, `conditional_clique_hierarchy`, `rossman_ac0_kclique_atlas`, `four_clique_potential`, `four_clique_wire_bound` | L178, L247, L287, L302; L112, L130, L138 | `[propext, Classical.choice, Quot.sound]` |
+| Monotone span program dual, KW rank measure, & formula simulation | `MonotoneSpanProgramAndKWCore.lean` | `not_mspAccepts_iff_dual`, `rank_le_size_mul_of_computes`, `formula_to_msp`, `rank_le_two_pow_depth_mul` | L161, L271, L594, L634 | `[propext, Classical.choice, Quot.sound]` |
+| Index-gadget rank lifting, gap-to-MSP/formula/depth lifting, & NS degree barrier | `PitassiRobereNSLiftingCore.lean` | `kw_answer_solves_lifted_search`, `rank_pattern_le_size_mul_of_separates`, `rank_pattern_index_ge`, `gap_lifting_of_separates`, `gap_degree_le_of_nsRefutation` | L197, L325, L549, L694, L960 | `[propext, Classical.choice, Quot.sound]` |
+| `NSCert → MSP`, `𝔽₂` Tseitin upper bound, non-explicit counting LB, & conditional gap bounds (`AlgebraicGapWitness` / `NSGapStep` explicit) | `PitassiRobereStronglyExpMonoLB.lean` | `ns_upper_bound`, `tseitin_f2_upper_bound`, `tseitin_f2_gap_degree_le`, `gap_lifting_ind3`, `strongly_exponential_of_gap`, `strongly_exponential_formula_of_gap`, `tseitin_characteristic_contrast`, `msp_lb_of_ns_degree`, `exists_monotone_msp_size_gt_of_le` | L296, L426, L438, L455, L492, L502, L538, L567, L787 | `[propext, Classical.choice, Quot.sound]` |
+| KW depth lifting, `𝔽₂` circuit simulation, expander Tseitin UB, & Pitassi--Robere Atlas | `StronglyExpMonotoneSpanAtlas.lean` | `rank_le_two_pow_kw_depth_mul`, `gap_lifting_kw_depth`, `f2_msp_general_circuit`, `explicit_expander_lifted_tseitin`, `pitassi_robere_atlas` | L93, L106, L128, L209, L282 | `[propext, Classical.choice, Quot.sound]` |
