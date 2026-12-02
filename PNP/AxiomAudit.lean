@@ -775,6 +775,9 @@ import PNP.KPTStudentTeacherCore
 import PNP.KRWBlockCompositionCore
 import PNP.KRWFormulaDepthHorizonAtlas
 import PNP.KRWMonotoneVsNonMonotoneBarrier
+import PNP.KSSFormulaToDepth4ReductionCore
+import PNP.KSSRegularArithmeticFormulaCore
+import PNP.KSSRegularFormulaSuperpolyLB
 import PNP.KWPathCutRoundElimination
 import PNP.KabanetsImpagliazzoBmEvalCore
 import PNP.KabanetsImpagliazzoPITLowerBound
@@ -1238,6 +1241,7 @@ import PNP.RealCommunicationLiftingSpaceAtlas
 import PNP.ReckhowBasisIndependenceTheorem
 import PNP.RectangleDAGCore
 import PNP.RegisterMachineBlock
+import PNP.RegularArithmeticFormulasKSSAtlas
 import PNP.RegularResAndROBP
 import PNP.RegularVsDAGResolution
 import PNP.ReifiedPartrec

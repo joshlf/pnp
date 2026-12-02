@@ -774,6 +774,9 @@ PNP.KPTStudentTeacherCore
 PNP.KRWBlockCompositionCore
 PNP.KRWFormulaDepthHorizonAtlas
 PNP.KRWMonotoneVsNonMonotoneBarrier
+PNP.KSSFormulaToDepth4ReductionCore
+PNP.KSSRegularArithmeticFormulaCore
+PNP.KSSRegularFormulaSuperpolyLB
 PNP.KWPathCutRoundElimination
 PNP.KabanetsImpagliazzoBmEvalCore
 PNP.KabanetsImpagliazzoPITLowerBound
@@ -1237,6 +1240,7 @@ PNP.RealCommunicationLiftingSpaceAtlas
 PNP.ReckhowBasisIndependenceTheorem
 PNP.RectangleDAGCore
 PNP.RegisterMachineBlock
+PNP.RegularArithmeticFormulasKSSAtlas
 PNP.RegularResAndROBP
 PNP.RegularVsDAGResolution
 PNP.ReifiedPartrec
