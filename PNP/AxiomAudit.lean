@@ -126,7 +126,12 @@ import PNP.BCEIPBlackBoxTseitinModQCore
 import PNP.BCIPPebblingNSVsPCExponentialSep
 import PNP.BCMMRandomGraphKColorLB
 import PNP.BCMMSubcriticalColoringWidthLB
+import PNP.BDGMPAC0FregeNonInterpAndNonAutom
+import PNP.BDGMPDiffieHellmanAC0FregeProofs
+import PNP.BDGMPRedundantArithmeticAC0Core
 import PNP.BFVPNC1Completeness
+import PNP.BHPLiftingTreeResToThKRank
+import PNP.BHPThKStrictHierarchyAndGaps
 import PNP.BIKPPAllPrimeAlgebraicIncomparability
 import PNP.BIKPPNullstellensatzDesignCore
 import PNP.BIKPPNullstellensatzDesignLB
@@ -288,6 +293,7 @@ import PNP.BoundedArithmeticCollapseTheorem
 import PNP.BoundedArithmeticCollapseWitnessing
 import PNP.BoundedBranchWidthFPTResolution
 import PNP.BoundedDecidability
+import PNP.BoundedDepthAutomatabilityBarrierAtlas
 import PNP.BoundedDepthFregeAndInterpolation
 import PNP.BoundedErasure
 import PNP.BoundedLinearLogicComplete
@@ -404,6 +410,7 @@ import PNP.DashLSPlusSDPInterpolation
 import PNP.DecoderResources
 import PNP.DeficiencyLowerBoundsAndAutarkyDuality
 import PNP.DeficiencyMUAndTreeResUB
+import PNP.DegreeKThresholdAndCCProofCore
 import PNP.DeletionAndSubstitutionRedundancyCore
 import PNP.Depth3HomogeneousCircuitAndPDCore
 import PNP.Depth3TC0AndPRFFrontier
@@ -624,12 +631,16 @@ import PNP.KaltofenVPFactorClosureTheorem
 import PNP.KannanTheorem
 import PNP.KnapsackCPVsSoSIncomparability
 import PNP.KnapsackSymmetricPseudoExpCore
+import PNP.KrajicekCommInterpolationAtlas
+import PNP.KrajicekCommInterpolationCore
 import PNP.KrajicekDiagonalizationHierarchy
 import PNP.KrajicekRandomForcingCore
 import PNP.KrajicekRandomForcingModels
+import PNP.KrajicekResAndCPCommInterp
 import PNP.KrajicekResKWPHPExpanderCore
 import PNP.KrajicekResKWPHPLowerBoundCore
 import PNP.KrajicekResKWPHPSwitchCore
+import PNP.KrajicekS22IndependenceBridge
 import PNP.KreiselNCI
 import PNP.KrishnamurthySymResUpperBounds
 import PNP.LJPropositional
@@ -878,6 +889,7 @@ import PNP.ProofAutomatabilityCore
 import PNP.ProofComplexityDiagonalizationAtlas
 import PNP.ProofComplexityGenerators
 import PNP.ProofComplexityGeneratorsCore
+import PNP.ProofHardnessAmplificationAtlas
 import PNP.PropositionalLiarGamesCore
 import PNP.PropositionalRamseyCore
 import PNP.PudlakCuttingPlanesLowerBound

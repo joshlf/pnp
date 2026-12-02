@@ -125,7 +125,12 @@ PNP.BCEIPBlackBoxTseitinModQCore
 PNP.BCIPPebblingNSVsPCExponentialSep
 PNP.BCMMRandomGraphKColorLB
 PNP.BCMMSubcriticalColoringWidthLB
+PNP.BDGMPAC0FregeNonInterpAndNonAutom
+PNP.BDGMPDiffieHellmanAC0FregeProofs
+PNP.BDGMPRedundantArithmeticAC0Core
 PNP.BFVPNC1Completeness
+PNP.BHPLiftingTreeResToThKRank
+PNP.BHPThKStrictHierarchyAndGaps
 PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
 PNP.BIKPPNullstellensatzDesignLB
@@ -287,6 +292,7 @@ PNP.BoundedArithmeticCollapseTheorem
 PNP.BoundedArithmeticCollapseWitnessing
 PNP.BoundedBranchWidthFPTResolution
 PNP.BoundedDecidability
+PNP.BoundedDepthAutomatabilityBarrierAtlas
 PNP.BoundedDepthFregeAndInterpolation
 PNP.BoundedErasure
 PNP.BoundedLinearLogicComplete
@@ -403,6 +409,7 @@ PNP.DashLSPlusSDPInterpolation
 PNP.DecoderResources
 PNP.DeficiencyLowerBoundsAndAutarkyDuality
 PNP.DeficiencyMUAndTreeResUB
+PNP.DegreeKThresholdAndCCProofCore
 PNP.DeletionAndSubstitutionRedundancyCore
 PNP.Depth3HomogeneousCircuitAndPDCore
 PNP.Depth3TC0AndPRFFrontier
@@ -623,12 +630,16 @@ PNP.KaltofenVPFactorClosureTheorem
 PNP.KannanTheorem
 PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
+PNP.KrajicekCommInterpolationAtlas
+PNP.KrajicekCommInterpolationCore
 PNP.KrajicekDiagonalizationHierarchy
 PNP.KrajicekRandomForcingCore
 PNP.KrajicekRandomForcingModels
+PNP.KrajicekResAndCPCommInterp
 PNP.KrajicekResKWPHPExpanderCore
 PNP.KrajicekResKWPHPLowerBoundCore
 PNP.KrajicekResKWPHPSwitchCore
+PNP.KrajicekS22IndependenceBridge
 PNP.KreiselNCI
 PNP.KrishnamurthySymResUpperBounds
 PNP.LJPropositional
@@ -877,6 +888,7 @@ PNP.ProofAutomatabilityCore
 PNP.ProofComplexityDiagonalizationAtlas
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
+PNP.ProofHardnessAmplificationAtlas
 PNP.PropositionalLiarGamesCore
 PNP.PropositionalRamseyCore
 PNP.PudlakCuttingPlanesLowerBound
