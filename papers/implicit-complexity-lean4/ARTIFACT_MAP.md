@@ -1,89 +1,106 @@
 # Artifact Correspondence Map (`papers/implicit-complexity-lean4/`)
 
+> *Authored by an AI agent acting on joshlf's behalf.*
+
 - **Audited Repository:** `https://github.com/joshlf/pnp`
-- **Snapshot Commit:** `c26dc50` (Lean `v4.34.0`, `autoImplicit = false`, `warningAsError = true`)
-- **Audited Scope:** 73 modules (`173,875` LoC, `39,190` declarations, `10,175` exported, `17,567` zero-axiom `#[]`, `35,155` [`89.70%`] choice-free, `4,035` [`10.30%`] choice, `39,188/39,190` [`99.99%`] computable, `2` `noncomputable`, `0` `sorry`, `0` custom axioms, `0/73` `set_option maxHeartbeats`)
+- **Snapshot Commit:** `f87611b` (Lean `v4.34.0`, `autoImplicit = false`, `warningAsError = true`)
+- **Audited Scope:** 88 modules (`207,791` LoC, `47,767` declarations, `26,503` exported, `20,185` zero-axiom `#[]`, `42,376` [`88.71%`] choice-free, `5,391` [`11.29%`] choice, `47,765/47,767` [`99.996%`] computable, `2` `noncomputable`, `0` `sorry`, `0` custom axioms, `0/88` `set_option maxHeartbeats`, `87/88` zero direct `import Mathlib`)
 
 ## 1. Per-Module Kernel Audit (`Lean.collectAxioms` & `Lean.isNoncomputable`)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` Zero | Choice-Free | Choice | Computable | NC |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| `BellantoniCookSafeRecCore.lean` | 2,316 | 752 | 287 | 233 | 752 | 0 | 752 | 0 |
-| `BellantoniCookFPCharacterization.lean` | 2,496 | 606 | 150 | 191 | 546 | 60 | 606 | 0 |
-| `SoftLinearLogicCore.lean` | 3,326 | 1,104 | 502 | 707 | 1,104 | 0 | 1,104 | 0 |
-| `SoftLinearLogicNorm.lean` | 3,496 | 1,053 | 241 | 651 | 1,053 | 0 | 1,053 | 0 |
-| `SoftLinearLogicComplete.lean` | 3,495 | 790 | 184 | 260 | 735 | 55 | 790 | 0 |
-| `SoftLinearLogicTokens.lean` | 1,716 | 513 | 123 | 240 | 500 | 13 | 513 | 0 |
-| `SoftLinearLogicSound.lean` | 2,723 | 581 | 77 | 248 | 440 | 141 | 581 | 0 |
-| `SoftLinearLogicFPEquiv.lean` | 3,088 | 492 | 42 | 133 | 425 | 67 | 492 | 0 |
-| `BoundedLinearLogicCore.lean` | 1,595 | 691 | 381 | 533 | 691 | 0 | 691 | 0 |
-| `BoundedLinearLogicSubjectReduction.lean` | 1,789 | 333 | 81 | 137 | 333 | 0 | 333 | 0 |
-| `BoundedLinearLogicNorm.lean` | 834 | 188 | 43 | 92 | 188 | 0 | 188 | 0 |
-| `BoundedLinearLogicConfluence.lean` | 1,419 | 105 | 65 | 23 | 96 | 9 | 105 | 0 |
-| `BoundedLinearLogicStrategy.lean` | 961 | 137 | 24 | 45 | 128 | 9 | 137 | 0 |
-| `BoundedLinearLogicComplete.lean` | 236 | 12 | 6 | 4 | 11 | 1 | 12 | 0 |
-| `BoundedLinearLogicTokens.lean` | 940 | 131 | 50 | 73 | 105 | 26 | 131 | 0 |
-| `BoundedLinearLogicSound.lean` | 494 | 54 | 9 | 18 | 38 | 16 | 54 | 0 |
+| `BellantoniCookSafeRecCore.lean` | 2,316 | 752 | 640 | 233 | 752 | 0 | 752 | 0 |
+| `BellantoniCookFPCharacterization.lean` | 2,496 | 606 | 439 | 191 | 546 | 60 | 606 | 0 |
+| `SoftLinearLogicCore.lean` | 3,326 | 1,104 | 872 | 678 | 1,104 | 0 | 1,104 | 0 |
+| `SoftLinearLogicNorm.lean` | 3,496 | 1,053 | 707 | 651 | 1,053 | 0 | 1,053 | 0 |
+| `SoftLinearLogicComplete.lean` | 3,495 | 790 | 404 | 260 | 735 | 55 | 790 | 0 |
+| `SoftLinearLogicTokens.lean` | 1,716 | 513 | 369 | 240 | 500 | 13 | 513 | 0 |
+| `SoftLinearLogicSound.lean` | 2,723 | 581 | 244 | 248 | 440 | 141 | 581 | 0 |
+| `SoftLinearLogicFPEquiv.lean` | 3,088 | 492 | 174 | 133 | 425 | 67 | 492 | 0 |
+| `BoundedLinearLogicCore.lean` | 1,595 | 691 | 667 | 526 | 691 | 0 | 691 | 0 |
+| `BoundedLinearLogicSubjectReduction.lean` | 1,789 | 333 | 228 | 137 | 333 | 0 | 333 | 0 |
+| `BoundedLinearLogicNorm.lean` | 834 | 188 | 140 | 92 | 188 | 0 | 188 | 0 |
+| `BoundedLinearLogicConfluence.lean` | 1,419 | 105 | 105 | 23 | 96 | 9 | 105 | 0 |
+| `BoundedLinearLogicStrategy.lean` | 961 | 137 | 95 | 45 | 128 | 9 | 137 | 0 |
+| `BoundedLinearLogicComplete.lean` | 236 | 12 | 9 | 4 | 11 | 1 | 12 | 0 |
+| `BoundedLinearLogicTokens.lean` | 940 | 154 | 100 | 78 | 128 | 26 | 154 | 0 |
+| `BoundedLinearLogicSound.lean` | 494 | 54 | 21 | 18 | 38 | 16 | 54 | 0 |
 | `BoundedLinearLogicFPEquiv.lean` | 183 | 5 | 5 | 0 | 0 | 5 | 5 | 0 |
-| `LightLinearLogicCore.lean` | 3,125 | 1,486 | 609 | 1,167 | 1,473 | 13 | 1,486 | 0 |
-| `LightLinearLogicNorm.lean` | 3,185 | 837 | 66 | 374 | 800 | 37 | 837 | 0 |
-| `LightLinearLogicConfluence.lean` | 3,321 | 331 | 9 | 111 | 293 | 38 | 331 | 0 |
-| `LightLinearLogicPhaseA.lean` | 3,075 | 939 | 274 | 430 | 902 | 37 | 939 | 0 |
-| `LightLinearLogicPhaseB.lean` | 3,253 | 703 | 131 | 159 | 606 | 97 | 703 | 0 |
-| `LightLinearLogicBound.lean` | 2,639 | 1,160 | 356 | 680 | 1,111 | 49 | 1,160 | 0 |
-| `LightLinearLogicExpSep.lean` | 1,815 | 551 | 4 | 236 | 524 | 27 | 551 | 0 |
-| `LightLinearLogicComplete.lean` | 3,397 | 553 | 102 | 257 | 455 | 98 | 553 | 0 |
-| `LightLinearLogicStrat.lean` | 1,827 | 460 | 28 | 177 | 437 | 23 | 460 | 0 |
-| `LightLinearLogicTokens.lean` | 2,537 | 696 | 119 | 351 | 680 | 16 | 696 | 0 |
-| `LightLinearLogicSound.lean` | 3,131 | 544 | 120 | 244 | 409 | 135 | 544 | 0 |
-| `LightLinearLogicSoundStep.lean` | 3,496 | 562 | 24 | 144 | 460 | 102 | 562 | 0 |
-| `LightLinearLogicSoundBridge.lean` | 800 | 122 | 6 | 25 | 82 | 40 | 122 | 0 |
-| `LightLinearLogicPolyClock.lean` | 1,684 | 170 | 65 | 82 | 117 | 53 | 170 | 0 |
-| `LightLinearLogicFPEquivCore.lean` | 3,212 | 448 | 85 | 184 | 374 | 74 | 448 | 0 |
-| `LightLinearLogicExtract.lean` | 1,854 | 256 | 44 | 70 | 221 | 35 | 256 | 0 |
-| `LightLinearLogicFPEquiv.lean` | 1,549 | 211 | 22 | 53 | 152 | 59 | 211 | 0 |
-| `HofmannLFPLCore.lean` | 3,292 | 1,095 | 581 | 704 | 1,073 | 22 | 1,095 | 0 |
-| `HofmannLFPLHeapSemantics.lean` | 1,999 | 910 | 439 | 404 | 880 | 30 | 910 | 0 |
-| `HofmannLFPLCostAndMachine.lean` | 3,048 | 761 | 236 | 400 | 714 | 47 | 761 | 0 |
-| `HofmannLFPLCharacterization.lean` | 2,804 | 578 | 116 | 118 | 499 | 79 | 578 | 0 |
-| `ElementaryLinearLogicCore.lean` | 3,089 | 1,214 | 529 | 839 | 1,214 | 0 | 1,214 | 0 |
-| `ElementaryLinearLogicConfluence.lean` | 1,995 | 237 | 71 | 96 | 230 | 7 | 237 | 0 |
-| `ElementaryLinearLogicNorm.lean` | 3,479 | 998 | 195 | 450 | 968 | 30 | 998 | 0 |
-| `ElementaryLinearLogicCombinators.lean` | 3,387 | 746 | 245 | 385 | 700 | 46 | 746 | 0 |
-| `ElementaryLinearLogicComplete.lean` | 3,447 | 508 | 54 | 130 | 399 | 109 | 508 | 0 |
-| `ElementaryLinearLogicSoundnessCore.lean` | 3,211 | 600 | 89 | 207 | 557 | 43 | 600 | 0 |
-| `ElementaryLinearLogicSoundness.lean` | 2,354 | 430 | 41 | 38 | 383 | 47 | 430 | 0 |
-| `ElementaryLinearLogicRoundStep.lean` | 1,484 | 225 | 3 | 56 | 191 | 34 | 225 | 0 |
-| `ElementaryLinearLogicEquiv.lean` | 1,743 | 192 | 37 | 46 | 138 | 54 | 192 | 0 |
-| `LeivantTieredWordRecCore.lean` | 1,892 | 382 | 114 | 50 | 326 | 56 | 382 | 0 |
-| `LeivantTieredWordRecFPEquiv.lean` | 2,207 | 469 | 80 | 147 | 352 | 117 | 469 | 0 |
-| `LeivantMarionTieredPSpaceCore.lean` | 2,696 | 607 | 212 | 249 | 547 | 60 | 607 | 0 |
-| `LeivantMarionTieredPSpaceTier1.lean` | 3,357 | 534 | 76 | 77 | 512 | 22 | 534 | 0 |
-| `LeivantMarionTieredPSpaceDFS.lean` | 3,487 | 546 | 33 | 106 | 519 | 27 | 546 | 0 |
-| `LeivantMarionTieredPSpaceSound.lean` | 1,583 | 423 | 113 | 26 | 400 | 23 | 423 | 0 |
-| `LeivantMarionTieredPSpaceBridge.lean` | 1,081 | 175 | 3 | 28 | 145 | 30 | 175 | 0 |
-| `LeivantMarionTieredPSpace.lean` | 2,889 | 462 | 17 | 99 | 381 | 81 | 461 | 1 |
-| `BonfanteMarionSupInterpretationsCore.lean` | 2,561 | 990 | 435 | 512 | 661 | 329 | 990 | 0 |
-| `BonfanteMarionSupInterpretationsDP.lean` | 3,225 | 412 | 63 | 101 | 223 | 189 | 411 | 1 |
-| `BonfanteMarionSupInterpretationsLinear.lean` | 2,800 | 387 | 123 | 108 | 152 | 235 | 387 | 0 |
-| `BonfanteMarionSupInterpretationsComp.lean` | 2,734 | 576 | 158 | 267 | 448 | 128 | 576 | 0 |
-| `BonfanteMarionSupInterpretations.lean` | 2,584 | 361 | 20 | 51 | 115 | 246 | 361 | 0 |
-| `ImplicitComplexityGrandAtlas.lean` | 340 | 19 | 7 | 1 | 10 | 9 | 19 | 0 |
-| `DualLightAffineLogicCore.lean` | 3,364 | 1,286 | 609 | 866 | 1,260 | 26 | 1,286 | 0 |
-| `DualLightAffineNormalizationCore.lean` | 3,268 | 1,008 | 273 | 622 | 968 | 40 | 1,008 | 0 |
-| `DualLightAffineNormalization.lean` | 3,259 | 621 | 63 | 216 | 605 | 16 | 621 | 0 |
-| `DualLightAffineUnstratSep.lean` | 1,105 | 477 | 119 | 313 | 465 | 12 | 477 | 0 |
-| `DualLightAffineSoundCore.lean` | 2,484 | 858 | 186 | 415 | 834 | 24 | 858 | 0 |
-| `DualLightAffineSoundMid.lean` | 2,430 | 669 | 171 | 368 | 586 | 83 | 669 | 0 |
-| `DualLightAffineSoundImp.lean` | 1,623 | 300 | 14 | 135 | 200 | 100 | 300 | 0 |
-| `DualLightAffineSound.lean` | 3,389 | 562 | 22 | 172 | 451 | 111 | 562 | 0 |
-| `DualLightAffineComplete.lean` | 3,473 | 438 | 155 | 242 | 368 | 70 | 438 | 0 |
-| `DualLightAffineKernel.lean` | 3,170 | 296 | 66 | 144 | 234 | 62 | 296 | 0 |
-| `DualLightAffineFPEquiv.lean` | 1,511 | 172 | 49 | 30 | 138 | 34 | 172 | 0 |
-| `SubstructuralICCGrandAtlas.lean` | 1,024 | 90 | 24 | 17 | 68 | 22 | 90 | 0 |
-| **Total (73 modules)** | **173,875** | **39,190** | **10,175** | **17,567** | **35,155** | **4,035** | **39,188** | **2** |
+| `LightLinearLogicCore.lean` | 3,125 | 1,486 | 1,002 | 1,148 | 1,473 | 13 | 1,486 | 0 |
+| `LightLinearLogicNorm.lean` | 3,185 | 837 | 121 | 374 | 800 | 37 | 837 | 0 |
+| `LightLinearLogicConfluence.lean` | 3,321 | 331 | 13 | 111 | 293 | 38 | 331 | 0 |
+| `LightLinearLogicPhaseA.lean` | 3,075 | 939 | 741 | 430 | 902 | 37 | 939 | 0 |
+| `LightLinearLogicPhaseB.lean` | 3,253 | 703 | 645 | 159 | 606 | 97 | 703 | 0 |
+| `LightLinearLogicBound.lean` | 2,639 | 1,160 | 829 | 634 | 1,111 | 49 | 1,160 | 0 |
+| `LightLinearLogicExpSep.lean` | 1,815 | 551 | 39 | 232 | 524 | 27 | 551 | 0 |
+| `LightLinearLogicComplete.lean` | 3,397 | 553 | 279 | 257 | 455 | 98 | 553 | 0 |
+| `LightLinearLogicStrat.lean` | 1,827 | 460 | 219 | 177 | 437 | 23 | 460 | 0 |
+| `LightLinearLogicTokens.lean` | 2,537 | 696 | 365 | 351 | 680 | 16 | 696 | 0 |
+| `LightLinearLogicSound.lean` | 3,131 | 544 | 279 | 244 | 409 | 135 | 544 | 0 |
+| `LightLinearLogicSoundStep.lean` | 3,496 | 562 | 81 | 144 | 460 | 102 | 562 | 0 |
+| `LightLinearLogicSoundBridge.lean` | 800 | 122 | 21 | 25 | 82 | 40 | 122 | 0 |
+| `LightLinearLogicPolyClock.lean` | 1,684 | 170 | 122 | 82 | 117 | 53 | 170 | 0 |
+| `LightLinearLogicFPEquivCore.lean` | 3,212 | 455 | 220 | 191 | 381 | 74 | 455 | 0 |
+| `LightLinearLogicExtract.lean` | 1,854 | 266 | 103 | 68 | 231 | 35 | 266 | 0 |
+| `LightLinearLogicFPEquiv.lean` | 1,549 | 211 | 70 | 53 | 152 | 59 | 211 | 0 |
+| `HofmannLFPLCore.lean` | 3,292 | 1,100 | 956 | 665 | 1,077 | 23 | 1,100 | 0 |
+| `HofmannLFPLHeapSemantics.lean` | 1,999 | 910 | 714 | 377 | 880 | 30 | 910 | 0 |
+| `HofmannLFPLCostAndMachine.lean` | 3,048 | 761 | 574 | 379 | 714 | 47 | 761 | 0 |
+| `HofmannLFPLCharacterization.lean` | 2,804 | 578 | 300 | 99 | 499 | 79 | 578 | 0 |
+| `ElementaryLinearLogicCore.lean` | 3,089 | 1,214 | 1,078 | 805 | 1,214 | 0 | 1,214 | 0 |
+| `ElementaryLinearLogicConfluence.lean` | 1,995 | 237 | 162 | 80 | 230 | 7 | 237 | 0 |
+| `ElementaryLinearLogicNorm.lean` | 3,479 | 998 | 567 | 441 | 968 | 30 | 998 | 0 |
+| `ElementaryLinearLogicCombinators.lean` | 3,387 | 746 | 437 | 374 | 694 | 52 | 746 | 0 |
+| `ElementaryLinearLogicComplete.lean` | 3,447 | 508 | 120 | 129 | 399 | 109 | 508 | 0 |
+| `ElementaryLinearLogicSoundnessCore.lean` | 3,211 | 600 | 279 | 207 | 557 | 43 | 600 | 0 |
+| `ElementaryLinearLogicSoundness.lean` | 2,354 | 430 | 211 | 38 | 383 | 47 | 430 | 0 |
+| `ElementaryLinearLogicRoundStep.lean` | 1,484 | 225 | 6 | 56 | 191 | 34 | 225 | 0 |
+| `ElementaryLinearLogicEquiv.lean` | 1,743 | 193 | 51 | 47 | 139 | 54 | 193 | 0 |
+| `LeivantTieredWordRecCore.lean` | 1,892 | 382 | 266 | 43 | 326 | 56 | 382 | 0 |
+| `LeivantTieredWordRecFPEquiv.lean` | 2,207 | 469 | 115 | 147 | 352 | 117 | 469 | 0 |
+| `LeivantMarionTieredPSpaceCore.lean` | 2,696 | 607 | 355 | 249 | 547 | 60 | 607 | 0 |
+| `LeivantMarionTieredPSpaceTier1.lean` | 3,357 | 534 | 230 | 77 | 512 | 22 | 534 | 0 |
+| `LeivantMarionTieredPSpaceDFS.lean` | 3,487 | 546 | 75 | 106 | 519 | 27 | 546 | 0 |
+| `LeivantMarionTieredPSpaceSound.lean` | 1,583 | 423 | 206 | 18 | 400 | 23 | 423 | 0 |
+| `LeivantMarionTieredPSpaceBridge.lean` | 1,081 | 175 | 12 | 28 | 145 | 30 | 175 | 0 |
+| `LeivantMarionTieredPSpace.lean` | 2,889 | 462 | 46 | 99 | 381 | 81 | 461 | 1 |
+| `BonfanteMarionSupInterpretationsCore.lean` | 2,561 | 990 | 899 | 512 | 661 | 329 | 990 | 0 |
+| `BonfanteMarionSupInterpretationsDP.lean` | 3,225 | 412 | 136 | 101 | 223 | 189 | 411 | 1 |
+| `BonfanteMarionSupInterpretationsLinear.lean` | 2,800 | 387 | 360 | 108 | 152 | 235 | 387 | 0 |
+| `BonfanteMarionSupInterpretationsComp.lean` | 2,734 | 576 | 444 | 267 | 448 | 128 | 576 | 0 |
+| `BonfanteMarionSupInterpretations.lean` | 2,584 | 361 | 76 | 51 | 115 | 246 | 361 | 0 |
+| `ImplicitComplexityGrandAtlas.lean` | 340 | 19 | 9 | 1 | 10 | 9 | 19 | 0 |
+| `DualLightAffineLogicCore.lean` | 3,364 | 1,286 | 1,190 | 856 | 1,260 | 26 | 1,286 | 0 |
+| `DualLightAffineNormalizationCore.lean` | 3,268 | 1,008 | 803 | 622 | 968 | 40 | 1,008 | 0 |
+| `DualLightAffineNormalization.lean` | 3,259 | 621 | 239 | 216 | 605 | 16 | 621 | 0 |
+| `DualLightAffineUnstratSep.lean` | 1,105 | 477 | 225 | 313 | 465 | 12 | 477 | 0 |
+| `DualLightAffineSoundCore.lean` | 2,484 | 858 | 551 | 415 | 834 | 24 | 858 | 0 |
+| `DualLightAffineSoundMid.lean` | 2,430 | 669 | 376 | 368 | 586 | 83 | 669 | 0 |
+| `DualLightAffineSoundImp.lean` | 1,623 | 300 | 89 | 135 | 200 | 100 | 300 | 0 |
+| `DualLightAffineSound.lean` | 3,389 | 562 | 69 | 172 | 451 | 111 | 562 | 0 |
+| `DualLightAffineComplete.lean` | 3,473 | 438 | 277 | 242 | 368 | 70 | 438 | 0 |
+| `DualLightAffineKernel.lean` | 3,170 | 303 | 116 | 151 | 241 | 62 | 303 | 0 |
+| `DualLightAffineFPEquiv.lean` | 1,511 | 186 | 164 | 44 | 152 | 34 | 186 | 0 |
+| `SubstructuralICCGrandAtlas.lean` | 1,024 | 90 | 71 | 17 | 68 | 22 | 90 | 0 |
+| `ConsFreeProgramsCore.lean` | 1,959 | 794 | 458 | 110 | 573 | 221 | 794 | 0 |
+| `ConsFreePointerMachine.lean` | 1,104 | 526 | 168 | 296 | 410 | 116 | 526 | 0 |
+| `ConsFreeLogSpaceMachine.lean` | 1,125 | 340 | 197 | 251 | 316 | 24 | 340 | 0 |
+| `ConsFreeLogSpaceCompiler.lean` | 2,995 | 1,117 | 362 | 651 | 1,045 | 72 | 1,117 | 0 |
+| `ConsFreeLogSpaceSimulation.lean` | 2,812 | 719 | 115 | 296 | 691 | 28 | 719 | 0 |
+| `ConsFreeFirstOrderMemoization.lean` | 2,102 | 512 | 10 | 132 | 426 | 86 | 512 | 0 |
+| `ConsFreeFirstOrderPTimeEquiv.lean` | 3,109 | 650 | 28 | 86 | 443 | 207 | 650 | 0 |
+| `ConsFreeHigherOrderSoundness.lean` | 3,387 | 618 | 393 | 157 | 497 | 121 | 618 | 0 |
+| `ConsFreeHigherOrderMemoization.lean` | 2,441 | 763 | 567 | 217 | 683 | 80 | 763 | 0 |
+| `ConsFreeHigherOrderExpTimeEquiv.lean` | 3,494 | 603 | 6 | 71 | 407 | 196 | 603 | 0 |
+| `ConsFreeDataOrderHierarchyAtlas.lean` | 1,285 | 218 | 20 | 63 | 151 | 67 | 218 | 0 |
+| `ImperativeStackProgramCore.lean` | 1,263 | 631 | 510 | 420 | 605 | 26 | 631 | 0 |
+| `KristiansenNigglMuZeroSoundness.lean` | 3,184 | 387 | 233 | 24 | 351 | 36 | 387 | 0 |
+| `KristiansenNigglMuZeroCompleteness.lean` | 1,885 | 371 | 159 | 104 | 325 | 46 | 371 | 0 |
+| `ImperativeGarlandICCAtlas.lean` | 1,771 | 261 | 55 | 15 | 238 | 23 | 261 | 0 |
+| **Total (88 modules)** | **207,791** | **47,767** | **26,503** | **20,185** | **42,376** | **5,391** | **47,765** | **2** |
 
-### Exhaustive Enumeration of `noncomputable` Declarations (`2` of `39,190`)
+### Exhaustive Enumeration of `noncomputable` Declarations (`2` of `47,767`)
 
 1. `PNP/LeivantMarionTieredPSpace.lean:547` (`private noncomputable def tier1OfCorePoly`): extracts an existential `TieredWordProg [1] 0` witness from `CorePolyTimeFn f` via `Classical.choose` inside the Savitch completeness compiler `bm_pspace_to_tieredSubstRec`; the soundness evaluator and `CellTM` stack/register machine (`tieredSubstRec_in_bm_pspace`) remain 100% computable.
 2. `PNP/BonfanteMarionSupInterpretationsDP.lean:1798` (`private noncomputable def dpRecOracle`): classical specification helper bridging the computable bottom-up DP evaluator (`dpRecFn` / `evalDPFn`) to `EvalFOP` inside the soundness proof `supInterp_predicative_to_fp`.
@@ -132,3 +149,9 @@
 | Thm. 8.1 (`DLAL` Dereliction Uninhabited & Unstratified `2^n` Blowup) | `DualLightAffineUnstratSep.lean` | 132, 1077, 1093 | `dlal_dereliction_uninhabited`, `unstrat_exp_blowup`, `dlal_fixed_depth_vs_unstratified` | `[propext, Classical.choice, Quot.sound]` |
 | Thm. 8.2 (`DLAL` Token Reducer & Bidirectional `DLAL = FP`) | `DualLightAffineSound.lean`, `DualLightAffineFPEquiv.lean` | 2491, 3385, 1488, 1495 | `normAtDepthTokCapW`, `dlal_computable_implies_bm_polytime`, `dlal_iff_bm_polytime`, `dlal_fp_synthesis` | `[]` (`normAtDepthTokCapW`); `[propext, Classical.choice, Quot.sound]` (rest) |
 | Thm. 8.3 (5/6-Way Linear-Logic `FP`, `DLAL ⊊ ELL₂`, & Grand Atlas) | `SubstructuralICCGrandAtlas.lean` | 689, 853, 881, 896, 913, 930 | `bmElementaryFn_expReplicate`, `not_bmPolyTimeFn_expReplicate`, `five_way_linear_logic_fp_equiv`, `six_way_icc_fp_equiv`, `dlal_strictly_below_ell2`, `substructural_icc_grand_atlas` | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 9.1 (Tail-Recursive `CONS`-Free `CF_0 = L`) | `ConsFreeProgramsCore.lean`, `ConsFreeLogSpaceSimulation.lean` | 1930, 2782, 2809 | `tailCF_implies_inBM_L`, `inBM_L_implies_tailCF`, `tailCF_iff_inBM_L` | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 9.1 (First-Order `CONS`-Free `CF_1 = P`) | `ConsFreeFirstOrderMemoization.lean`, `ConsFreeFirstOrderPTimeEquiv.lean` | 2083, 2902, 3099, 3105 | `consFreeFO_implies_inBM_P`, `inBM_P_implies_consFreeFO`, `consFreeFO_iff_inBM_P`, `consFreeFO_iff_secondOrderInBM_P` | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 9.2 (Second-Order `CONS`-Free `CF_2 = EXPTIME`) | `ConsFreeHigherOrderSoundness.lean`, `ConsFreeHigherOrderExpTimeEquiv.lean` | 3351, 3447, 3489 | `consFreeSO_implies_inBM_EXPTIME`, `inBM_EXPTIME_implies_consFreeSO`, `consFreeSO_iff_inBM_EXPTIME` | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 9.2 (Diagonal `P ⊊ EXPTIME`, `CF_0 ⊆ CF_1 ⊊ CF_2`, & Jones Grand Atlas) | `ConsFreeDataOrderHierarchyAtlas.lean` | 1170, 1190, 1203, 1220, 1236 | `diagExpLang_not_in_bm_P`, `inBM_p_strictly_below_exptime`, `consFreeFO_strictly_below_consFreeSO`, `consFreeFO_iff_bmPolyTimeFn_singleton`, `jones_consfree_hierarchy_grand_atlas` | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 10.1 (Stack Program Core & Kristiansen–Niggl `μ = 0 ↔ FP`) | `ImperativeStackProgramCore.lean`, `KristiansenNigglMuZeroSoundness.lean`, `KristiansenNigglMuZeroCompleteness.lean` | 1027, 1087 / 3135 / 1659, 1870, 1881 | `garlandMeasure_loopFree`, `inStackMuK_mono`, `inStackMuZero_implies_bmPolyTimeFn`, `bmToStackStmt_muZero`, `bmPolyTimeFn_implies_inStackMuZero`, `kristiansen_niggl_muZero_iff_bmPolyTimeFn` | `[propext, Quot.sound]` / `[propext]` / `[propext, Classical.choice, Quot.sound]` |
+| Thm. 10.2 (`μ ≤ 1 ⊆ ELEMENTARY`, `μ = 0 ⊊ μ = 1`, & 11-Way `FP` ICC Atlas) | `ImperativeGarlandICCAtlas.lean` | 1405, 1455, 1540, 1562, 1666, 1705, 1728, 1752 | `muOne_elem_bound`, `inStackMuOne_implies_bmElementaryFn`, `inStackMuOne_implies_ellComputable`, `exp2StackProg_garlandMeasure`, `exp2StackProg_exec`, `muZero_strict_subset_muOne`, `eleven_way_icc_fp_equiv`, `imperative_garland_icc_grand_atlas` | `[propext]` (`exp2StackProg_garlandMeasure`); `[propext, Classical.choice, Quot.sound]` |
