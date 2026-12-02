@@ -24,6 +24,9 @@ PNP.AC0ReducibleTFNPCore
 PNP.AFTBoundedTreeWidthAndRestartBounds
 PNP.AFTBoundedWidthCDCLSimulation
 PNP.AGPMonotoneSimulationOfLK
+PNP.ALNRandomRestrictionCliqueLB
+PNP.ALNRelativizedCliqueCNFCore
+PNP.ALNWidthSizeTightnessAndHierarchy
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
 PNP.APC1WitnessingAndPPLS
@@ -485,6 +488,7 @@ PNP.FiniteOracleStages
 PNP.FiniteSearch
 PNP.FiniteTableMachine
 PNP.FiniteTesting
+PNP.FinitisticConsistencyAndRefCore
 PNP.FirstOrderTreeVsDAGResolutionAtlas
 PNP.FormulaEvalAndNC1Atlas
 PNP.FramedCallCandidate
@@ -611,6 +615,7 @@ PNP.KaltofenVPFactorClosureTheorem
 PNP.KannanTheorem
 PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
+PNP.KrajicekDiagonalizationHierarchy
 PNP.KrajicekRandomForcingCore
 PNP.KrajicekRandomForcingModels
 PNP.KrajicekResKWPHPExpanderCore
@@ -727,6 +732,7 @@ PNP.MultilinearFormulaAndLogProdCore
 PNP.MultilinearTseitinAndSeparations
 PNP.MultiplexorAndKRWToPNotInNC1
 PNP.MultivariateHenselFactorLifting
+PNP.NarrowProofsMaximallyLongAtlas
 PNP.NaturalProofsBarrier
 PNP.NearMaxCircuitAndLinearBounds
 PNP.NegativeCertificates
@@ -859,6 +865,7 @@ PNP.ProbabilisticBoundedArithmeticAPX1
 PNP.PromotionSelectorCandidate
 PNP.ProofAutomatabilityAlgorithmsAtlas
 PNP.ProofAutomatabilityCore
+PNP.ProofComplexityDiagonalizationAtlas
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
 PNP.PropositionalLiarGamesCore
@@ -867,6 +874,7 @@ PNP.PudlakCuttingPlanesLowerBound
 PNP.PudlakDashLSFeasibleInterpolation
 PNP.PudlakFiniteConsistencyBounds
 PNP.PudlakFinitisticConsistencyBounds
+PNP.PudlakFinitisticSecondIncompleteness
 PNP.PudlakRealMonotoneCore
 PNP.PyramidPebblingAndDARTCore
 PNP.QBFBlackboardSpaceCore
