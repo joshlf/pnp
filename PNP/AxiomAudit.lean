@@ -637,7 +637,10 @@ import PNP.HomogeneousFormulaDecompCore
 import PNP.HrubesModalFregeLowerBounds
 import PNP.HrubesPudlakRandomCNFCPLB
 import PNP.HrubesWigdersonMatrixInvFormulaLB
+import PNP.IPSKnapsackPCDegreeLowerBound
+import PNP.IPSPCSizeDegreeTradeoff
 import PNP.IPSSuperlinearTC0WireLowerBound
+import PNP.IPSSymmetricPolynomialReductionCore
 import PNP.IPSWireEliminationSwitching
 import PNP.IRCalcCore
 import PNP.IRMCalcCore
@@ -965,6 +968,7 @@ import PNP.PitassiSanthanamEffectiveSeparations
 import PNP.PolyTimeTransducerBridge
 import PNP.PolynomialCalculusLiftingAtlas
 import PNP.PolynomialCalculusPHPCore
+import PNP.PolynomialCalculusSizeDegreeAtlas
 import PNP.PoolResBeatsRegularRes
 import PNP.PoolResLemmaExtract
 import PNP.PoolResStageElim

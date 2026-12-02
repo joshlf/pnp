@@ -636,7 +636,10 @@ PNP.HomogeneousFormulaDecompCore
 PNP.HrubesModalFregeLowerBounds
 PNP.HrubesPudlakRandomCNFCPLB
 PNP.HrubesWigdersonMatrixInvFormulaLB
+PNP.IPSKnapsackPCDegreeLowerBound
+PNP.IPSPCSizeDegreeTradeoff
 PNP.IPSSuperlinearTC0WireLowerBound
+PNP.IPSSymmetricPolynomialReductionCore
 PNP.IPSWireEliminationSwitching
 PNP.IRCalcCore
 PNP.IRMCalcCore
@@ -964,6 +967,7 @@ PNP.PitassiSanthanamEffectiveSeparations
 PNP.PolyTimeTransducerBridge
 PNP.PolynomialCalculusLiftingAtlas
 PNP.PolynomialCalculusPHPCore
+PNP.PolynomialCalculusSizeDegreeAtlas
 PNP.PoolResBeatsRegularRes
 PNP.PoolResLemmaExtract
 PNP.PoolResStageElim
