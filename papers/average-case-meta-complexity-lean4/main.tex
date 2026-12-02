@@ -78,13 +78,19 @@
 }
 
 \newcommand{\PClass}{\mathsf{P}}
+\newcommand{\FP}{\mathsf{FP}}
 \newcommand{\NP}{\mathsf{NP}}
 \newcommand{\coNP}{\mathsf{coNP}}
 \newcommand{\BPP}{\mathsf{BPP}}
+\newcommand{\ZPP}{\mathsf{ZPP}}
 \newcommand{\prBPP}{\mathsf{prBPP}}
+\newcommand{\MA}{\mathsf{MA}}
 \newcommand{\AM}{\mathsf{AM}}
 \newcommand{\IP}{\mathsf{IP}}
 \newcommand{\PH}{\mathsf{PH}}
+\newcommand{\PSPACE}{\mathsf{PSPACE}}
+\newcommand{\NEXP}{\mathsf{NEXP}}
+\newcommand{\TFNP}{\mathsf{TFNP}}
 \newcommand{\DistNP}{\mathsf{DistNP}}
 \newcommand{\AvgP}{\mathsf{AvgP}}
 \newcommand{\HeurP}{\mathsf{HeurP}}
@@ -93,20 +99,28 @@
 \newcommand{\coNPpoly}{\mathsf{coNP/poly}}
 \newcommand{\AMpoly}{\mathsf{AM/poly}}
 \newcommand{\Ppoly}{\mathsf{P/poly}}
+\newcommand{\ACzero}{\mathsf{AC}^0}
+\newcommand{\NCone}{\mathsf{NC}^1}
+\newcommand{\ETH}{\mathsf{ETH}}
+\newcommand{\SETH}{\mathsf{SETH}}
 \newcommand{\SAT}{\mathrm{SAT}}
 \newcommand{\Kt}{\mathrm{K}^t}
 \newcommand{\BMKt}{\mathrm{BMKt}}
 \newcommand{\GapBMKt}{\mathrm{GapBMKt}}
 \newcommand{\MCSP}{\mathrm{MCSP}}
 \newcommand{\NW}{\mathrm{NW}}
+\newcommand{\RK}{\mathrm{R}_K}
+\newcommand{\RKt}{\mathrm{R}_{Kt}}
+\newcommand{\RKS}{\mathrm{R}_{KS}}
 \newcommand{\Ftwo}{\mathbb{F}_2}
 \newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\newcommand{\tid}[1]{{\scriptsize\nolinkurl{#1}}}
 \makeatletter
 \g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-}
 \makeatother
 \emergencystretch=1.5em
 
-\title{\textbf{Average-Case Complexity, Black-Box Barriers, and Non-Black-Box Meta-Complexity in Lean~4}}
+\title{\textbf{Average-Case Complexity, Meta-Complexity, Fine-Grained Sparsification, and Unprovability in Lean~4}}
 
 \author{
   Josh Liebow-Feeser\\
@@ -119,31 +133,37 @@
 \maketitle
 
 \begin{abstract}
-We present a Lean~4 formalization uniting four foundational pillars of average-case complexity and meta-complexity over a single clocked one-tape \id{BinaryMachine} model across 12 published modules in \texttt{joshlf/pnp} (commit \texttt{67517f5}, 31,731 lines, 3,414 Lean~4.34.0 kernel declarations, 99.65\% computable, 64.1\% choice-free, zero \texttt{sorry}s, zero custom axioms). First, we formalize \citet{impagliazzo1995personal}'s Five Worlds (\id{Algorithmica}, \id{Heuristica}, \id{Pessiland}, \id{Minicrypt}, \id{Cryptomania}) as an exact exhaustive and pairwise-disjoint partition, proving $\mathsf{ExistsPKC} \to \mathsf{ExistsOWF}$, a discrete $\Ftwo$ Leftover Hash Lemma, and \citet{impagliazzo1990no}'s reduction $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$. Second, we mechanize a smooth non-adaptive fragment of \citet{bogdanov2003worst,bogdanov2006worst}'s black-box worst-case-to-average-case barrier: any language reducing via either an unconditional 1-query reduction (\id{OneQueryBBReduction}) or a jointly quasi-uniform multi-query reduction (\id{JointQuasiUniformBBReduction}) to an $\NP$ language lies in $\coNPpoly \cap \NPpoly$, proved end-to-end through $M \times q$ matrix hiding into private-coin $\IP[2]$, Goldwasser--Sipser $\AMpoly$ emulation, and Adleman derandomization. Third, we prove \citet{yap1983some}'s third-level collapse ($\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$) over clocked alternating machines, blocking smooth black-box worst-to-average-case reductions from $\SAT$ to $\NP$ unless $\Sigma_3^p = \Pi_3^p$. Fourth, we mechanize \citet{hirahara2018nonblackbox,hirahara2023nonblackbox}'s white-box worst-to-average-case reduction for time-bounded Levin Kolmogorov complexity ($\GapBMKt$): compiling a $\mathbb{Z}/q\mathbb{Z}$ Gauss--Jordan Berlekamp--Welch decoder, Reed--Solomon/Hadamard codec, universal-interpreter invariance theorem (\id{hasBMKtBound_comp_bmPoly}), and Nisan--Wigderson plus Yao XOR and Goldreich--Levin reconstruction onto \id{BinaryMachine}, we prove unconditionally that errorless $\AvgP$ for $\GapBMKt[m/4, m/2]$ implies worst-case $\prBPP$ approximation for $\GapBMKt[s, O((s + \log n)^k)]$, alongside an explicit \id{switchedOracle} separation demonstrating why black-box oracles fail the white-box compression invariant. We explicitly credit prior Lean~4 mechanizations of Yap's collapse, coding primitives, Leftover Hash, Goldwasser--Sipser, and average-case/$\Kt$ building blocks in \id{cslib-frontier} \citep{barrett2026cslib}, and we document our exact modeling boundaries: joint query-tuple smoothness for $q > 1$, a conditional bridge hypothesis for \id{Pessiland} exclusion, uniform \id{PPTAlg} adversaries, and 12 explicitly inventoried \texttt{noncomputable} declarations.
+We present a 32-module Lean~4 formalization uniting nine pillars of average-case complexity, meta-complexity, fine-grained satisfiability, and circuit-lower-bound unprovability in \texttt{joshlf/pnp} (commit \texttt{8f9b0c42}, 45,116 lines, 6,041 Lean~4.34.0 kernel declarations, 99.39\% computable, 62.36\% choice-free, 1/32 \texttt{maxHeartbeats}, 28/32 zero direct Mathlib imports, zero \texttt{sorry}s, zero custom axioms). Over a shared clocked one-tape \id{BinaryMachine} foundation, our initial 12-module development (31,731 lines, 3,414 declarations) mechanizes: (1) \citet{impagliazzo1995personal}'s Five Worlds as an exact exhaustive and pairwise-disjoint partition together with $\mathsf{ExistsPKC} \to \mathsf{ExistsOWF}$, a discrete $\Ftwo$ Leftover Hash Lemma, and \citet{impagliazzo1990no}'s $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$; (2) a smooth non-adaptive fragment of \citet{bogdanov2003worst,bogdanov2006worst}'s black-box barrier placing 1-query or jointly quasi-uniform multi-query reductions to $\NP$ inside $\coNPpoly \cap \NPpoly$; (3) \citet{yap1983some}'s clocked collapse $\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$; and (4) \citet{hirahara2018nonblackbox,hirahara2023nonblackbox}'s white-box errorless $\AvgP \to \prBPP$ reduction for $\GapBMKt$ alongside an explicit \id{switchedOracle} white-box vs.\ black-box separation. Five added four-module developments (20 modules, 13,385 lines, 2,627 declarations) extend this stack to: (5) \citet{allender2006power}'s oracle power of Kolmogorov random strings ($\RK$, $\RKt$, $\RKS$), covering density, Berry immunity, Chaitin's ceiling, $\ge 1/2$ generator distinguishing, 1-query oracle Nisan--Wigderson reconstruction, $\BPP \subseteq \ZPP^{\RK}/\ZPP^{\RKt}$, $\mathrm{PromiseBPP} \subseteq \PClass^{\mathrm{R}_{K,\mathrm{half}}}$, \id{tvQBF} Shamir and $\MA$ derandomization, and uniform $\PSPACE$/$\NEXP$ oracle interfaces; (6) \citet{impagliazzo2001which}'s Sparsification Lemma ($|L|^d \le 2^n$, $\le C(k,d)n+1$ clauses per leaf), combinatorial SERFs ($k$-$\SAT$, 3-$\SAT$, Independent Set, Vertex Cover, Clique, $k$-Coloring), and $\SETH \Rightarrow \ETH \Leftrightarrow \text{sparse } 3\text{-}\SAT$ over an abstract \id{TimeModel}; (7) \citet{razborov1995unprovability}'s circuit-lower-bound unprovability via $\mathrm{sWPHP}(\mathrm{TT}_{n,s})$, linear-size Craig interpolation in \id{SplitBAProof}, bijective KPT refuter counting, PRG-breaking unprovability, and natural-proofs equivalence; (8) \citet{pich2015circuit}'s Nisan--Wigderson formula-reconstruction engine, unconditional zero-bias parity fooling, unconditional $V^0$ unprovability of witnessed circuit lower bounds, and $V\NCone$/$T_{\NCone}$ formula-approximation barriers; and (9) \citet{pudlak2017incompleteness}'s seven-conjecture finite-domain incompleteness web, strict consistency towers, universal finite-consistency optimality criterion, and cryptographic/$\mathrm{Res}(k)$ separations. We credit overlapping components in \id{cslib-frontier} \citep{barrett2026cslib} (including its 34 \texttt{Kolmogorov/*} modules, \texttt{FineGrained/Sparsification.lean}, and \texttt{NaturalProof/*}), \id{open-goat/pequalnp-proofs} \citep{mantinband2026pequalnp}, Coq \id{infotheo} \citep{affeldt2020library}, and Lean~4 \id{ArkLib}, and we document all modeling boundaries and all 37 \texttt{noncomputable} declarations explicitly.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Worst-case intractability ($\PClass \ne \NP$) does not by itself guarantee hard-on-average instances or cryptographic primitives. \citet{impagliazzo1995personal} organized the gap between worst-case complexity, average-case hardness \citep{levin1986average,bendavid1992theory}, and cryptography into five mutually exclusive worlds: \emph{Algorithmica} ($\PClass = \NP$), \emph{Heuristica} ($\PClass \ne \NP$ yet $\DistNP \subseteq \HeurBPP$), \emph{Pessiland} (hard-on-average $\DistNP$ problems exist without one-way functions), \emph{Minicrypt} (one-way functions exist without public-key encryption), and \emph{Cryptomania} (public-key cryptography exists). Ruling out Heuristica requires a worst-case-to-average-case reduction for an $\NP$-complete problem. Yet \citet{feigenbaum1993random} and \citet{bogdanov2003worst,bogdanov2006worst} showed that non-adaptive black-box worst-case-to-average-case reductions from $\SAT$ to $\NP$ place $\SAT$ inside $\coNPpoly$, collapsing the polynomial hierarchy to its third level via \citet{yap1983some}. Over a decade later, \citet{hirahara2018nonblackbox,hirahara2023nonblackbox} broke this stalemate for meta-complexity \citep{kabanets2000circuit,allender2006power}: using a \emph{non-black-box} reduction that exploits the explicit program description of a polynomial-time average-case solver, Hirahara proved that errorless average-case easiness of gap time-bounded Kolmogorov complexity ($\mathrm{Gap}\Kt$) implies worst-case $\prBPP$ approximability of $\mathrm{Gap}\Kt$.
+Worst-case intractability ($\PClass \ne \NP$) neither guarantees hard-on-average instances nor explains why circuit lower bounds have resisted both combinatorial arguments and weak logical theories. \citet{impagliazzo1995personal} organized the landscape between worst-case complexity, average-case hardness \citep{levin1986average,bendavid1992theory}, and cryptography into five mutually exclusive worlds: \emph{Algorithmica}, \emph{Heuristica}, \emph{Pessiland}, \emph{Minicrypt}, and \emph{Cryptomania}. Ruling out Heuristica requires a worst-case-to-average-case reduction for an $\NP$-complete problem, yet \citet{feigenbaum1993random} and \citet{bogdanov2003worst,bogdanov2006worst} showed that non-adaptive black-box worst-case-to-average-case reductions from $\SAT$ to $\NP$ place $\SAT$ inside $\coNPpoly$, collapsing the polynomial hierarchy to its third level via \citet{yap1983some}. Meta-complexity \citep{kabanets2000circuit,allender2006power} reframes this impasse in two complementary directions: \citet{hirahara2018nonblackbox,hirahara2023nonblackbox} evaded black-box barriers through a \emph{non-black-box} worst-to-average-case reduction for time-bounded Levin Kolmogorov complexity ($\mathrm{Gap}\Kt$), while \citet{allender2006power} demonstrated that oracle access to Kolmogorov-random strings ($\RK$, $\RKt$) already derandomizes $\BPP$, $\MA$, and interactive protocols for $\PSPACE$ and $\NEXP$.
 
-Recent mechanized complexity libraries have formalized several important ingredients of this landscape. In particular, \id{cslib-frontier} (\texttt{2bc59443}) \citep{barrett2026cslib} already mechanizes Yap's third-level polynomial-hierarchy collapse, Berlekamp--Welch unique Reed--Solomon decoding, Reed--Solomon and Hadamard codes, Goldreich--Levin list decoding, Goldwasser--Sipser private-to-public coin simulation, the Leftover Hash Lemma, distributional classes ($\DistNP$, $\AvgP$, $\HeurP$) with Levin completeness and Ben-David--Chor--Goldreich--Luby collapse, Liu--Pass one-way function equivalences \citep{liu2020on}, Hirahara's $\NP$-hardness of partial meta-complexity \citep{hirahara2022np}, and average-case Kolmogorov/$\MCSP$ primitives; independent coding-theory libraries also formalize Reed--Solomon decoding in Coq \citep{affeldt2020library} and Lean~4. What has remained absent across Lean~4, Coq/Rocq, Isabelle/HOL, HOL4, and Agda is a unified, concrete machine-level formalization connecting all four pillars end-to-end: Impagliazzo's Five Worlds partition with Impagliazzo--Levin's reduction from one-way functions to average-case $\DistNP$ hardness, Bogdanov--Trevisan's black-box $\coNPpoly$ barrier, Hirahara's white-box $\GapBMKt$ worst-to-average-case reconstruction compiled onto clocked machines, and a theorem explicitly separating white-box solver composition from extensional black-box oracles.
+In parallel, fine-grained complexity and proof-complexity metamathematics map the structural ceilings of both algorithmic upper bounds and lower-bound proofs. \citet{impagliazzo2001complexity,impagliazzo2001which} introduced the Exponential Time Hypothesis ($\ETH$), the Strong Exponential Time Hypothesis ($\SETH$), and the Sparsification Lemma, linking $k$-$\SAT$ clause density to sub-exponential reductions across canonical $\NP$-complete graph problems. On the logical side, \citet{razborov1995unprovability} proved that strong pseudorandom generators obstruct provability of general circuit lower bounds in fragments of bounded arithmetic (mirroring the natural-proofs barrier of \citet{razborov1997natural}), \citet{pich2015circuit} sharpened unprovability to unconditional results in $V^0$ and formula-approximation barriers in $T_{\NCone}$/$V\NCone$, and \citet{pudlak2017incompleteness} unified optimal proof systems, disjoint $\NP$ pairs, $\TFNP$, and finite consistency statements $\mathrm{Con}_T(n)$ \citep{pudlak1986length} into a single finite-domain incompleteness web.
+
+Recent mechanized complexity libraries formalize substantial ingredients across this landscape. In particular, \id{cslib-frontier} \citep{barrett2026cslib} already mechanizes Yap's third-level collapse, Berlekamp--Welch/Reed--Solomon/Hadamard codes, Goldreich--Levin list decoding, Goldwasser--Sipser simulation, the Leftover Hash Lemma, distributional classes ($\DistNP$, $\AvgP$, $\HeurP$) with Levin completeness, Liu--Pass one-way function equivalences \citep{liu2020on}, 34 \texttt{Kolmogorov/*} modules (including \id{NisanWigderson.lean} and \id{MINKTStar/*} \citep{hirahara2022np}), \id{FineGrained/Sparsification.lean} and \id{SatisfiabilityHypothesis.lean} in a concrete machine model, \id{NaturalProof/*}, and \id{Optimal.lean}; independent libraries formalize linear codes in Coq \id{infotheo} \citep{affeldt2020library} and Lean~4 \id{ArkLib}, and proof-complexity results in \id{open-goat/pequalnp-proofs} \citep{mantinband2026pequalnp}. Our contribution does not claim first mechanization for any of those overlapping components; instead, we provide a unified, kernel-audited 32-module Lean~4 library connecting nine pillars from average-case complexity and black-box barriers through white-box meta-complexity, random-string oracles, combinatorial sparsification, and bounded-arithmetic unprovability.
 
 \paragraph{Contributions.}
-Developed in Lean~4.34.0 \citep{moura2021lean4} over Mathlib \citep{mathlib2020lean} across 12 published modules in \texttt{joshlf/pnp} (commit \texttt{67517f5}, 31,731 lines, 3,414 kernel constants, 99.65\% computable, zero \texttt{sorry}s, zero custom axioms), our formalization contributes four verified components unified in a single atlas theorem (\cref{tab:headline}, \cref{fig:architecture}):
+Developed in Lean~4.34.0 \citep{moura2021lean4} over Mathlib \citep{mathlib2020lean} across 32 published modules in \texttt{joshlf/pnp} (commit \texttt{8f9b0c42}, 45,116 lines, 6,041 kernel constants, 99.39\% computable, 62.36\% choice-free, 1/32 \texttt{maxHeartbeats}, 28/32 zero direct Mathlib imports, zero \texttt{sorry}s, zero custom axioms), our formalization unites nine developments (\cref{tab:headline}, \cref{tab:headline-ext}, \cref{fig:architecture}):
 \begin{enumerate}[leftmargin=1.5em]
-  \item \emph{Clocked Impagliazzo Five Worlds and Impagliazzo--Levin reduction (\cref{sec:fiveworlds}).} Over polynomial-time clocked one-tape \id{BinaryMachine} transducers, we prove $\mathsf{ExistsPKC} \to \mathsf{ExistsOWF}$, a discrete $\Ftwo$ Leftover Hash Lemma (\id{leftover_hash_l1_bound}), Impagliazzo--Levin's $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$ (\id{existsOWF_implies_distNP_not_in_heurBPP}), and the exact Five Worlds universe partition (\id{five_worlds_partition_universe}).
-  \item \emph{Bogdanov--Trevisan smooth black-box barrier and clocked Yap collapse (\cref{sec:bt-yap}).} We prove that any language reducing to an $\NP$ language via an unconditional 1-query reduction or a jointly quasi-uniform multi-query non-adaptive black-box reduction lies in $\coNPpoly \cap \NPpoly$ (\id{bogdanov_trevisan_bb_implies_coNP_poly}), and we link this to a clocked Yap collapse $\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$ (\id{satWord_in_coNPPoly_implies_inBM_Sigma3_eq_inBM_Pi3}).
-  \item \emph{White-box Hirahara $\GapBMKt$ worst-to-average-case reduction (\cref{sec:hirahara}).} We compile $\mathbb{Z}/q\mathbb{Z}$ Gauss--Jordan RREF Berlekamp--Welch decoding, concatenated Reed--Solomon and Walsh--Hadamard circuit reconstruction, and universal \id{UnivProg} interpreter invariance (\id{hasBMKtBound_comp_bmPoly}) into \id{BinaryMachine} polynomial-time transducers, proving unconditionally that an errorless $\AvgP$ solver for $\GapBMKt[m/4, m/2]$ yields a worst-case $\prBPP$ approximation algorithm for $\GapBMKt[s, c_{\mathrm{no}} (s + \mathrm{bitWidth}(n) + 2)^{k_{\mathrm{no}}}]$ (\id{avgP_gapBMKt_implies_worstCase_approxGapBMKt}).
-  \item \emph{Explicit white-box vs.\ black-box oracle separation and unified atlas (\cref{sec:hirahara}).} We construct an extensional oracle family \id{switchedOracle} agreeing with any reference predicate on at least $1 - 2^{-(k+1)}$ of every input length whose sparse truth table violates every fixed polynomial \id{HasBMKtBound} (\id{hirahara_evades_bogdanov_trevisan_non_blackbox}), and we combine all four tracks into \id{impagliazzo_bogdanov_trevisan_hirahara_atlas}.
+  \item \emph{Clocked Impagliazzo Five Worlds and Impagliazzo--Levin reduction (\cref{sec:fiveworlds}, 2 modules):} $\mathsf{ExistsPKC} \to \mathsf{ExistsOWF}$, discrete $\Ftwo$ Leftover Hash, $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$, and the exact Five Worlds universe partition.
+  \item \emph{Bogdanov--Trevisan smooth black-box barrier and clocked Yap collapse (\cref{sec:bt-yap}, 5 modules):} Unconditional 1-query and jointly quasi-uniform multi-query black-box reductions to $\NP$ imply $\coNPpoly \cap \NPpoly$, chained to clocked $\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$.
+  \item \emph{White-box Hirahara $\GapBMKt$ reduction and \id{switchedOracle} separation (\cref{sec:hirahara}, 5 modules):} Compiled $\mathbb{Z}/q\mathbb{Z}$ Gauss--Jordan Berlekamp--Welch decoding, RS+Hadamard reconstruction, universal-interpreter invariance, errorless $\AvgP \to \prBPP$ approximation for $\GapBMKt$, conditional \id{Pessiland} exclusion, and an explicit \id{switchedOracle} white-box vs.\ black-box separation.
+  \item \emph{ABKMR (2006) power from random strings (\cref{sec:abkmr}, 4 modules):} $\RK$/$\RKt$/$\RKS$ counting, computably decidable $\RKt$, universality invariance, Berry immunity, Chaitin's ceiling, $\ge 1/2$ generator distinguishing, 1-query oracle $\NW$ reconstruction, $\BPP \subseteq \ZPP^{\RK}/\ZPP^{\RKt}$, $\mathrm{PromiseBPP} \subseteq \PClass^{\mathrm{R}_{K,\mathrm{half}}}$, \id{tvQBF} Shamir and $\MA$ derandomization, explicit uniform $\PSPACE$/$\NEXP$ oracle interfaces, and bridges to $\mathrm{AVOID}$ \citep{korten2021hardest}, parallel $\mathrm{KP}$, and easy-witness dichotomies \citep{impagliazzo2002search}.
+  \item \emph{IPZ (2001) Sparsification Lemma, SERFs, and $\ETH$/$\SETH$ (\cref{sec:ipz}, 4 modules, 100\% computable):} Unconditional flower-branching sparsification ($|L|^d \le 2^n$, $\le C(k,d)n+1$ clauses per leaf, $2L-1$ tree nodes), width reduction, combinatorial SERFs ($k$-$\SAT$, 3-$\SAT$, Independent Set, Vertex Cover, Clique, $k$-Coloring), and $\SETH \Rightarrow \ETH \Leftrightarrow \text{sparse } 3\text{-}\SAT$ over an abstract \id{TimeModel}.
+  \item \emph{Razborov (1995) unprovability of circuit lower bounds (\cref{sec:razborov95}, 4 modules, 100\% computable):} Exact $\mathrm{CircuitLB} \leftrightarrow \neg\mathrm{InTTGenRange} \leftrightarrow \mathrm{HardTruthTable} \leftrightarrow \tau(\mathrm{TT}_{n,s}) \leftrightarrow \mathrm{EFProof}$ equivalences, $\mathrm{sWPHP}(\mathrm{TT}_{n,s})$ counting, linear-size Craig interpolation in \id{SplitBAProof}, bijective $2^d \cdot \mathrm{survivors} = 2^{2^n}$ KPT refuter counting, PRG-breaking unprovability, $\mathrm{SplitBA} \leftrightarrow \text{Natural Proofs}$ equivalence, and the weak-vs-general circuit-class dichotomy.
+  \item \emph{Pich (2015) weak bounded arithmetics $V^0$ and $V\NCone$/$T_{\NCone}$ (\cref{sec:pich15}, 4 modules):} Hybrid argument, Yao next-bit predictor, two-sided $\NW$ formula reconstruction, unconditional zero-bias parity fooling for De Morgan formulas of size $< m$, unconditional $V^0$ unprovability of witnessed circuit lower bounds, plain $V^0$ unprovability under \id{ParityNWStudentTranslation}, and $V\NCone$/$\NCone$-witnessing formula-approximation barriers.
+  \item \emph{Pudlák (2017) incompleteness in the finite domain (\cref{sec:pudlak17}, 4 modules):} Seven-conjecture implication web ($\mathrm{DISJ}$, $\mathrm{CON}$, $\mathrm{CON}_p$, $\SAT^c$, $\TFNP$, $\SAT$, $\mathrm{NE}$), $\PClass = \NP$ collapse chain, strict $\mathrm{Con}_T(n)$ and \id{iterCon} towers, universal finite-consistency optimality criterion, canonical complete disjoint $\NP$ pairs, cryptographic OWF/OWP bridges, and $\mathrm{Res}(k)$ reflection incompleteness.
 \end{enumerate}
 
 \paragraph{Scope Transparency.}
-To ensure exact correspondence between prose and Lean types, we flag four modeling boundaries upfront and analyze them in \cref{sec:limitations}: (i) \id{SmoothNonAdaptiveBBReduction} is defined as \id{OneQueryBBReduction} $\lor$ \id{JointQuasiUniformBBReduction}---the 1-query barrier is unconditional, whereas the multi-query barrier assumes joint query-tuple smoothness, stronger than Bogdanov--Trevisan's general dependent multi-query reduction; (ii) \id{pessiland_excluded_under_gapBMKt_owf_bridge} takes an explicit conditional bridge hypothesis \id{hBridge} instead of proving an unconditional Liu--Pass $\Kt$-to-OWF equivalence; (iii) \id{IsOWF} and \id{PKCScheme} quantify over uniform \id{PPTAlg} adversaries with exact decryption; and (iv) 12 declarations out of 3,414 are \texttt{noncomputable}, all isolated to classical witness selection and parameter extraction.
+To preserve exact fidelity between prose and Lean types, every modeling boundary across all nine pillars---joint query-tuple smoothness for $q > 1$, conditional \id{hBridge} for \id{Pessiland} exclusion, uniform \id{PPTAlg} adversaries, ABKMR uniform OTM interfaces \id{PSPACEInPRKInterface}/\id{ABKMRNEXPInNPRKInterface} and \id{CircuitBallCoder}, IPZ's abstract \id{TimeModel} and \id{Efficient} hypotheses, Razborov's custom \id{SplitBAProof} and \id{HasStrongPRG}/\id{PRFSecure} assumptions, Pich's \id{ParityNWStudentTranslation}/\id{NWStudentTranslation} and De Morgan formula scope, Pudlák's open arrows ($\mathrm{CON}_p \to \SAT$, $\TFNP \to \mathrm{CON}$) and interface bridges, and all 37 \texttt{noncomputable} declarations---is disclosed alongside each theorem and consolidated in \cref{sec:limitations}.
 
 \begin{table}[t]
 \centering
-\caption{Principal formalized theorems across the 12 published modules of \texttt{joshlf/pnp} (commit \texttt{67517f5}). All theorems are verified by the Lean~4.34.0 kernel with zero \texttt{sorry}s and zero custom axioms; ``Std'' denotes Lean's standard axiom trio $\{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$.}
+\caption{Principal formalized theorems across the 12 baseline modules of \texttt{joshlf/pnp} (commit \texttt{8f9b0c42}). ``Std'' denotes Lean~4's standard axiom trio $\{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$.}
 \label{tab:headline}
 \footnotesize
 \setlength{\tabcolsep}{4pt}
@@ -151,20 +171,48 @@ To ensure exact correspondence between prose and Lean types, we flag four modeli
 \toprule
 \textbf{Ref.} & \textbf{Lean Theorem Identifier (Module)} & \textbf{Core Claim} & \textbf{Axioms} \\
 \midrule
-Thm.~\ref{thm:pkc-owf} & \id{existsPKC_implies_existsOWF} (\id{ImpagliazzoFiveWorldsCore}) & $\mathsf{ExistsPKC} \to \mathsf{ExistsOWF}$ & Std \\
-Lem.~\ref{lem:lhl} & \id{leftover_hash_l1_bound} (\id{ImpagliazzoFiveWorldsCore}) & Discrete $\Ftwo$ $L_1$ Leftover Hash & Std \\
-Thm.~\ref{thm:il} & \id{existsOWF_implies_distNP_not_in_heurBPP} (\id{ImpagliazzoLevinFiveWorlds}) & $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$ & Std \\
-Thm.~\ref{thm:fiveworlds} & \id{five_worlds_partition_universe} (\id{ImpagliazzoLevinFiveWorlds}) & Exact 5-worlds partition & Std \\
-Prop.~\ref{prop:hh} & \id{bogdanov_trevisan_heavy_hitter_elimination} (\id{BogdanovTrevisanReductionCore}) & Advice bypasses $1/G$-heavy queries & Std \\
-Thm.~\ref{thm:bt-barrier} & \id{bogdanov_trevisan_bb_implies_coNP_poly} (\id{BogdanovTrevisanBlackBoxBarrier}) & Smooth BB red.\ $\to \coNPpoly \cap \NPpoly$ & Std \\
-Thm.~\ref{thm:yap} & \id{satWord_in_coNPPoly_implies_inBM_Sigma3_eq_inBM_Pi3} (\id{YapThirdLevelCollapseCore}) & $\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$ & Std \\
-Cor.~\ref{cor:sat-ph} & \id{satWord_no_bb_worst_to_avg_unless_ph_collapse} (\id{WorstToAverageMetaComplexityAtlas}) & Smooth $\SAT$ BB red.\ $\to \Sigma_3^p = \Pi_3^p$ & Std \\
-Thm.~\ref{thm:bw-rs} & \id{reconstructWordFromCircuitW_spec_agree} (\id{HiraharaRSHadamardCodec}) & $\ge \frac{31}{32}$-agreeing circuit $\to x$ & Std \\
-Thm.~\ref{thm:univ-inv} & \id{hasBMKtBound_comp_bmPoly} (\id{HiraharaUnivInterpCore}) & White-box $\BMKt$ composition invariance & Std \\
-Thm.~\ref{thm:hirahara} & \id{avgP_gapBMKt_implies_worstCase_approxGapBMKt} (\id{HiraharaNonBlackBoxGapKt}) & $\AvgP(\GapBMKt) \to \prBPP(\GapBMKt)$ & Std \\
-Cor.~\ref{cor:pessiland} & \id{pessiland_excluded_under_gapBMKt_owf_bridge} (\id{HiraharaNonBlackBoxGapKt}) & Conditional $\neg \mathrm{Pessiland}$ under \id{hBridge} & Std \\
-Thm.~\ref{thm:atlas} & \id{hirahara_evades_bogdanov_trevisan_non_blackbox} (\id{WorstToAverageMetaComplexityAtlas}) & White-box vs.\ \id{switchedOracle} gap & Std \\
-Thm.~\ref{thm:atlas} & \id{impagliazzo_bogdanov_trevisan_hirahara_atlas} (\id{WorstToAverageMetaComplexityAtlas}) & Unified 4-pillar master atlas & Std \\
+Thm.~\ref{thm:pkc-owf} & \tid{existsPKC_implies_existsOWF} (\tid{ImpagliazzoFiveWorldsCore}) & $\mathsf{ExistsPKC} \to \mathsf{ExistsOWF}$ & Std \\
+Lem.~\ref{lem:lhl} & \tid{leftover_hash_l1_bound} (\tid{ImpagliazzoFiveWorldsCore}) & Discrete $\Ftwo$ $L_1$ Leftover Hash & Std \\
+Thm.~\ref{thm:il} & \tid{existsOWF_implies_distNP_not_in_heurBPP} (\tid{ImpagliazzoLevinFiveWorlds}) & $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$ & Std \\
+Thm.~\ref{thm:fiveworlds} & \tid{five_worlds_partition_universe} (\tid{ImpagliazzoLevinFiveWorlds}) & Exact 5-worlds partition & Std \\
+Prop.~\ref{prop:hh} & \tid{bogdanov_trevisan_heavy_hitter_elimination} (\tid{BogdanovTrevisanReductionCore}) & Advice bypasses $1/G$-heavy queries & Std \\
+Thm.~\ref{thm:bt-barrier} & \tid{bogdanov_trevisan_bb_implies_coNP_poly} (\tid{BogdanovTrevisanBlackBoxBarrier}) & Smooth BB red.\ $\to \coNPpoly \cap \NPpoly$ & Std \\
+Thm.~\ref{thm:yap} & \tid{satWord_in_coNPPoly_implies_inBM_Sigma3_eq_inBM_Pi3} (\tid{YapThirdLevelCollapseCore}) & $\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$ & Std \\
+Cor.~\ref{cor:sat-ph} & \tid{satWord_no_bb_worst_to_avg_unless_ph_collapse} (\tid{WorstToAverageMetaComplexityAtlas}) & Smooth $\SAT$ BB red.\ $\to \Sigma_3^p = \Pi_3^p$ & Std \\
+Thm.~\ref{thm:bw-rs} & \tid{reconstructWordFromCircuitW_spec_agree} (\tid{HiraharaRSHadamardCodec}) & $\ge \frac{31}{32}$-agreeing circuit $\to x$ & Std \\
+Thm.~\ref{thm:univ-inv} & \tid{hasBMKtBound_comp_bmPoly} (\tid{HiraharaUnivInterpCore}) & White-box $\BMKt$ composition invariance & Std \\
+Thm.~\ref{thm:hirahara} & \tid{avgP_gapBMKt_implies_worstCase_approxGapBMKt} (\tid{HiraharaNonBlackBoxGapKt}) & $\AvgP(\GapBMKt) \to \prBPP(\GapBMKt)$ & Std \\
+Cor.~\ref{cor:pessiland} & \tid{pessiland_excluded_under_gapBMKt_owf_bridge} (\tid{HiraharaNonBlackBoxGapKt}) & Conditional $\neg \mathrm{Pessiland}$ under \tid{hBridge} & Std \\
+Thm.~\ref{thm:atlas} & \tid{hirahara_evades_bogdanov_trevisan_non_blackbox} (\tid{WorstToAverageMetaComplexityAtlas}) & White-box vs.\ \tid{switchedOracle} gap & Std \\
+Thm.~\ref{thm:atlas} & \tid{impagliazzo_bogdanov_trevisan_hirahara_atlas} (\tid{WorstToAverageMetaComplexityAtlas}) & Unified 4-pillar master atlas & Std \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Principal formalized theorems across the 20 added modules (Pillars 5--9, \texttt{joshlf/pnp} commit \texttt{8f9b0c42}). ``Std'' = $\{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$; ``CF'' = $\{\texttt{propext}, \texttt{Quot.sound}\}$ (choice-free).}
+\label{tab:headline-ext}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X l c@{}}
+\toprule
+\textbf{Ref.} & \textbf{Lean Theorem Identifier (Module)} & \textbf{Core Claim} & \textbf{Axioms} \\
+\midrule
+Thm.~\ref{thm:abkmr-core} & \tid{plainK_mutual_invariance}, \tid{rk_is_immune} (\tid{KolmogorovRandomStringsCore}) & Additive $K$-invariance \& Berry immunity & CF \\
+Thm.~\ref{thm:abkmr-dist} & \tid{abkmr_nw_rk1_oracle_reconstruction} (\tid{ABKMRGeneratorDistinguisherFromRK}) & 1-query $\RK$-oracle $\NW$ reconstruction & Std \\
+Thm.~\ref{thm:abkmr-inc} & \tid{bpp_in_zpp_RK1}, \tid{promiseBPP_in_P_RK_half} (\tid{ABKMRPSPACEAndNEXPInRK}) & $\BPP \subseteq \ZPP^{\RK}$, $\mathrm{PrBPP} \subseteq \PClass^{\mathrm{R}_{K,\mathrm{half}}}$ & Std \\
+Thm.~\ref{thm:abkmr-inc} & \tid{power_from_random_strings_grand_atlas} (\tid{PowerFromRandomStringsAtlas}) & ABKMR 4-pillar atlas + OTM interfaces & Std \\
+Thm.~\ref{thm:ipz-sparse} & \tid{ipz_sparsification_lemma}, \tid{sparsify_then_split} (\tid{IPZSparsificationLemmaBounds}) & $|L|^d \le 2^n$, $\le C(k,d)n+1$ clauses & Std \\
+Thm.~\ref{thm:ipz-eth} & \tid{eth_of_seth}, \tid{eth_iff_sparse}, \tid{eth_consequences} (\tid{IPZSERFReductionsAndETHSETH}) & $\SETH \Rightarrow \ETH \Leftrightarrow \text{sparse}$ (\tid{TimeModel}) & Std \\
+Thm.~\ref{thm:raz-core} & \tid{swphp_ttGen_hard_table_count}, \tid{extractInterpolant_size_le} (\tid{RazborovCircuitLowerBoundFormulaCore}) & $\mathrm{sWPHP}$ count & CF/Std \\
+Thm.~\ref{thm:raz-unprov} & \tid{razborov_1995_main_unprovability_theorem} (\tid{RazborovPRGToUnprovabilityEngine}) & PRG-conditional \tid{SplitBA}/BA barrier & Std \\
+Thm.~\ref{thm:raz-unprov} & \tid{splitBA_bitSize_iff_natural_ttFormula_property} (\tid{RazborovSplitBAAndNaturalProofsBridge}) & \tid{SplitBA} $\leftrightarrow$ Natural Proofs & Std \\
+Thm.~\ref{thm:pich-nw} & \tid{nw_reconstruction_abs}, \tid{parity_nw_adv_eq_zero} (\tid{PichV0UnconditionalUnprovability}) & $\NW$ formula recon.\ \& zero-bias parity & Std \\
+Thm.~\ref{thm:pich-bar} & \tid{v0_cannot_prove_witnessed_lb_len0}, \tid{no_nc1_witnessing_of_hard} (\tid{PichTNC1FormulaApproxBarrier}) & Uncond.\ $V^0$ \& $V\NCone$ approx.\ barriers & Std \\
+Thm.~\ref{thm:pudlak-web} & \tid{pudlak_conjecture_implication_web}, \tid{pEqNP_refutes_all_conjectures} (\tid{FiniteDomainIncompletenessAtlas}) & 7-conjecture web \& $\PClass = \NP$ collapse & Std \\
+Thm.~\ref{thm:pudlak-tower} & \tid{iterCon_strict_hierarchy}, \tid{optimal_iff_universal_finite_consistency} (\tid{PudlakFiniteConsistencyTower}) & Strict $\mathrm{Con}_T(n)$ tower \& optimality & CF \\
+Thm.~\ref{thm:pudlak-tower} & \tid{owf_optimal_not_weaklyAutomatizable}, \tid{resK_reflection_incompleteness} (\tid{PudlakCryptographicAndOracleSeparations}) & OWF/OWP \& $\mathrm{Res}(k)$ separations & Std \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -173,22 +221,30 @@ Thm.~\ref{thm:atlas} & \id{impagliazzo_bogdanov_trevisan_hirahara_atlas} (\id{Wo
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  node distance=0.85cm and 0.65cm,
-  box/.style={draw=black!65, rounded corners=3pt, fill=blue!5, align=center, font=\footnotesize, inner sep=5pt, text width=5.65cm, minimum height=1.25cm},
-  core/.style={draw=blue!55!black, rounded corners=3pt, fill=blue!12, align=center, font=\footnotesize\bfseries, inner sep=5pt, text width=5.65cm, minimum height=1.25cm},
-  atlas/.style={draw=green!45!black, rounded corners=3pt, fill=green!9, align=center, font=\footnotesize\bfseries, inner sep=6pt, text width=22.6cm, minimum height=1.15cm},
-  arr/.style={-{Stealth[length=2.4mm]}, semithick, draw=black!75}
+  node distance=0.75cm and 0.45cm,
+  box/.style={draw=black!65, rounded corners=3pt, fill=blue!5, align=center, font=\footnotesize, inner sep=4pt, text width=5.75cm, minimum height=1.15cm},
+  core/.style={draw=blue!55!black, rounded corners=3pt, fill=blue!12, align=center, font=\footnotesize\bfseries, inner sep=4pt, text width=5.75cm, minimum height=1.15cm},
+  ext/.style={draw=teal!65!black, rounded corners=3pt, fill=teal!8, align=center, font=\footnotesize, inner sep=4pt, text width=4.65cm, minimum height=1.35cm},
+  atlas/.style={draw=green!45!black, rounded corners=3pt, fill=green!9, align=center, font=\footnotesize\bfseries, inner sep=5pt, text width=24.3cm, minimum height=1.05cm},
+  arr/.style={-{Stealth[length=2.2mm]}, semithick, draw=black!75},
+  darr/.style={-{Stealth[length=2.2mm]}, semithick, dashed, draw=teal!65!black}
 ]
   \node[box] (fwcore) {\textbf{ImpagliazzoFiveWorldsCore}\\{\scriptsize $\DistNP, \AvgP, \HeurBPP$}\\{\scriptsize $\mathrm{PKC}\to\mathrm{OWF}$, $\Ftwo$ LHL}};
   \node[box, right=of fwcore] (btam) {\textbf{BT AM / Reduction / MatrixIP2}\\{\scriptsize Heavy hitters, $M{\times}q$ $\IP[2]$,}\\{\scriptsize Goldwasser--Sipser, Adleman}};
   \node[box, right=of btam] (yap) {\textbf{YapThirdLevelCollapseCore}\\{\scriptsize Clocked $\Sigma_3^p, \Pi_3^p$}\\{\scriptsize $\SAT \in \coNPpoly \to \Sigma_3^p = \Pi_3^p$}};
-  \node[box, right=of yap] (hcodec) {\textbf{Hirahara BW / RS+Had / Univ}\\{\scriptsize $\mathbb{Z}/q\mathbb{Z}$ RREF BW, RS+Hadamard,}\\{\scriptsize \id{hasBMKtBound_comp_bmPoly}}};
+  \node[box, right=of yap] (hcodec) {\textbf{Hirahara BW / RS+Had / Univ}\\{\scriptsize $\mathbb{Z}/q\mathbb{Z}$ RREF BW, RS+Hadamard,}\\{\scriptsize \tid{hasBMKtBound_comp_bmPoly}}};
 
-  \node[core, below=0.95cm of fwcore] (ilfw) {ImpagliazzoLevinFiveWorlds\\{\normalfont\scriptsize $\mathrm{OWF}\to\DistNP\not\subseteq\HeurBPP$}\\{\normalfont\scriptsize Exact 5-Worlds Partition}};
-  \node[core, below=0.95cm of btam] (btbar) {BogdanovTrevisanBlackBoxBarrier\\{\normalfont\scriptsize Smooth non-adaptive BB}\\{\normalfont\scriptsize ($q=1 \lor$ joint) $\to \coNPpoly$}};
-  \node[core, below=0.95cm of hcodec] (hgap) {HiraharaNonBlackBoxGapKt\\{\normalfont\scriptsize $\AvgP(\GapBMKt) \to \prBPP(\GapBMKt)$}\\{\normalfont\scriptsize Conditional $\neg\mathrm{Pessiland}$}};
+  \node[core, below=0.80cm of fwcore] (ilfw) {ImpagliazzoLevinFiveWorlds\\{\normalfont\scriptsize $\mathrm{OWF}\to\DistNP\not\subseteq\HeurBPP$}\\{\normalfont\scriptsize Exact 5-Worlds Partition}};
+  \node[core, below=0.80cm of btam] (btbar) {BogdanovTrevisanBlackBoxBarrier\\{\normalfont\scriptsize Smooth non-adaptive BB}\\{\normalfont\scriptsize ($q=1 \lor$ joint) $\to \coNPpoly$}};
+  \node[core, below=0.80cm of hcodec] (hgap) {HiraharaNonBlackBoxGapKt\\{\normalfont\scriptsize $\AvgP(\GapBMKt) \to \prBPP(\GapBMKt)$}\\{\normalfont\scriptsize Conditional $\neg\mathrm{Pessiland}$}};
 
-  \node[atlas, below=1.05cm of btbar, xshift=3.35cm] (master) {WorstToAverageMetaComplexityAtlas\\{\normalfont\scriptsize Explicit \id{switchedOracle} white-box vs.\ black-box separation \quad+\quad Combined $\SAT$ BB/$\PH$ barrier \quad+\quad Unified Master Atlas}};
+  \node[atlas, below=0.85cm of btbar, xshift=3.1cm] (master) {WorstToAverageMetaComplexityAtlas (12 Baseline Modules, 31,731 LoC)\\{\normalfont\scriptsize Explicit \tid{switchedOracle} white-box vs.\ black-box separation \quad+\quad Combined $\SAT$ BB/$\PH$ barrier \quad+\quad Unified 4-Pillar Master Atlas}};
+
+  \node[ext, below=0.95cm of master.south west, anchor=north west] (abkmr) {\textbf{ABKMR '06 (4 mods, 3,815L)}\\{\scriptsize $\RK/\RKt/\RKS$, 1-query $\NW$,}\\{\scriptsize $\BPP \subseteq \ZPP^{\RK}$, $\mathrm{PrBPP} \subseteq \PClass^{\mathrm{R}_{K,\mathrm{half}}}$}};
+  \node[ext, right=0.25cm of abkmr] (ipz) {\textbf{IPZ '01 (4 mods, 3,526L)}\\{\scriptsize Sparsification $|L|^d \le 2^n$,}\\{\scriptsize SERFs, $\SETH \Rightarrow \ETH$ (\tid{TimeModel})}};
+  \node[ext, right=0.25cm of ipz] (raz) {\textbf{Razborov '95 (4 mods, 2,890L)}\\{\scriptsize $\mathrm{sWPHP}(\mathrm{TT}_{n,s})$, \tid{SplitBAProof},}\\{\scriptsize PRG unprovability $\leftrightarrow$ Nat.\ Proofs}};
+  \node[ext, right=0.25cm of raz] (pich) {\textbf{Pich '15 (4 mods, 1,617L)}\\{\scriptsize $\NW$ formula recon., parity fooling,}\\{\scriptsize Uncond.\ $V^0$ \& $V\NCone$ barriers}};
+  \node[ext, right=0.25cm of pich] (pudlak) {\textbf{Pudlák '17 (4 mods, 1,537L)}\\{\scriptsize 7-conjecture web, $\mathrm{Con}_T(n)$ tower,}\\{\scriptsize Optimal $\leftrightarrow$ univ.\ cons., OWF/$\mathrm{Res}(k)$}};
 
   \draw[arr] (fwcore) -- (ilfw);
   \draw[arr] (fwcore.east) -- (btam.west);
@@ -198,18 +254,22 @@ Thm.~\ref{thm:atlas} & \id{impagliazzo_bogdanov_trevisan_hirahara_atlas} (\id{Wo
   \draw[arr] (btbar.south) -- (btbar.south |- master.north);
   \draw[arr] (yap.south) -- (yap.south |- master.north);
   \draw[arr] (hgap.south) -- (hgap.south |- master.north);
+
+  \draw[darr] (abkmr.north |- master.south) -- (abkmr.north);
+  \draw[darr] (pich.west) -- (raz.east);
+  \draw[darr] (raz.south) to[out=-14,in=-166] (pudlak.south);
 \end{tikzpicture}%
 }
-\caption{Architecture of the 12-module formalization in \texttt{joshlf/pnp}. Four self-contained developments share the clocked \id{BinaryMachine} polynomial-time layer and converge in \id{WorstToAverageMetaComplexityAtlas}.}
+\caption{Architecture of the 32-module formalization in \texttt{joshlf/pnp} (commit \texttt{8f9b0c42}). The 12 baseline modules (top) share the clocked \id{BinaryMachine} polynomial-time layer and converge in \id{WorstToAverageMetaComplexityAtlas}; the five added 4-module pillars (bottom) extend the library across Kolmogorov random-string oracles, IPZ sparsification and $\ETH$/$\SETH$, Razborov (1995) and Pich (2015) unprovability barriers, and Pudlák's (2017) finite-domain incompleteness web (dashed arrows indicate direct Lean imports between atlases).}
 \label{fig:architecture}
 \end{figure}
 
 \section{Clocked Machine Foundation and Distributional Classes}
 \label{sec:foundation}
 
-Every computational definition in our formalization operates over concrete binary words \texttt{Word := List Bool} and a shared clocked one-tape machine model \id{BinaryMachine} inherited from the base \texttt{joshlf/pnp} library. A word function $F : \id{Word} \to \id{Word}$ belongs to \id{BMPolyTimeFn} when a fixed \id{BinaryMachine.Program} computes $F(u)$ within $c (|u| + 1)^k$ steps for all $u$; an equivalent combinator layer \id{CorePolyTimeFn} provides verified closure under composition, conditionals, bounded bit loops, prefix-free pairing \id{pairWord} (with projections \id{fstWord}, \id{sndWord}), unary counters, and list slicing. Decision classes \id{InP} and \id{InNP} coincide with \id{BinaryMachine} polynomial-time deciders and verifiers, and \id{SATCertificate.satWord} serves as the concrete $\NP$-complete benchmark language. For meta-complexity, \id{UniversalMachineNKt.HasBMKtBound} defines universal-machine deterministic Levin time-bounded Kolmogorov complexity: \texttt{HasBMKtBound x B} holds when there exist a universal program $p : \id{UnivProg}$ and step budget $t \in \mathbb{N}$ satisfying $|\id{encodeUnivProg}(p)| + \lfloor \log_2(t + 1) \rfloor \le B$ and $\id{univRun}(p, [], t) = \mathrm{some}\ x$. We denote $\id{bitWidth}(n) := \lfloor \log_2 n \rfloor + 1$.
+Every clocked algorithmic definition in Pillars 1--5 operates over concrete binary words \texttt{Word := List Bool} and a shared clocked one-tape machine model \id{BinaryMachine} inherited from the base \texttt{joshlf/pnp} library. A word function $F : \id{Word} \to \id{Word}$ belongs to \id{BMPolyTimeFn} when a fixed \id{BinaryMachine.Program} computes $F(u)$ within $c (|u| + 1)^k$ steps for all $u$; an equivalent combinator layer \id{CorePolyTimeFn} provides verified closure under composition, conditionals, bounded bit loops, prefix-free pairing \id{pairWord} (with projections \id{fstWord}, \id{sndWord}), unary counters, and list slicing. Decision classes \id{InP} and \id{InNP} coincide with \id{BinaryMachine} polynomial-time deciders and verifiers, and \id{SATCertificate.satWord} serves as the concrete $\NP$-complete benchmark language. For meta-complexity, \id{UniversalMachineNKt.HasBMKtBound} defines universal-machine deterministic Levin time-bounded Kolmogorov complexity: \texttt{HasBMKtBound x B} holds when there exist a universal program $p : \id{UnivProg}$ and step budget $t \in \mathbb{N}$ satisfying $|\id{encodeUnivProg}(p)| + \lfloor \log_2(t + 1) \rfloor \le B$ and $\id{univRun}(p, [], t) = \mathrm{some}\ x$. We denote $\id{bitWidth}(n) := \lfloor \log_2 n \rfloor + 1$.
 
-All discrete probabilities are expressed directly as exact integer-weighted counts over the canonical enumeration \id{wordsOfLen} of $\{0, 1\}^m$ (length $2^m$, duplicate-free), together with iterated sums \id{countPairs} and \id{countTriples}. Avoiding floating-point or measure-theoretic overhead keeps finite counting identities elementary and makes nearly all algorithmic definitions executable.
+All discrete probabilities in Pillars 1--7 are expressed directly as exact integer-weighted counts over the canonical enumeration \id{wordsOfLen} of $\{0, 1\}^m$ (length $2^m$, duplicate-free), together with iterated sums \id{countPairs} and \id{countTriples}; Pillar 8 (\cref{sec:pich15}) uses real-valued finite sums over \texttt{Fintype} for Nisan--Wigderson hybrid inequalities. Avoiding floating-point or measure-theoretic overhead keeps finite counting identities elementary and makes 99.39\% of declarations executable.
 
 \begin{definition}[Distributional Problems and Average-Case Classes]
 \label{def:dist-classes}
@@ -278,7 +338,7 @@ If $\id{ExistsOWF}$ holds, then $\neg (\forall P : \id{DistProblem},\ \id{InDist
 \begin{proof}[Proof structure]
 Given $G = (f, w_f)$ witnessing $\id{IsOWF}(f)$, we define an explicit $\NP$ language \id{ilLang} paired with \id{uniformSampler}. An instance encodes $(c, i, k_G, u, k_H, \mathrm{tail})$ at parameter $n$, where $c \le n$ guesses the $\log_2$ fiber size of $y = f(x)$, $i < n$ indexes a bit of $x$, $k_G$ hashes $d$-bit images to $t_G = n - c$ bits, and $k_H$ hashes $n$-bit preimages to $t_H = c + 4 \ell(n)$ bits ($\ell(n) = \lfloor \log_2(n+2) \rfloor + 4$). Membership holds iff there exists $x \in \{0,1\}^n$ with $x_i = 1$, $\id{gf2Hash}(d, t_G, k_G, f(x)) = u|_{t_G}$, and $\id{gf2Hash}(n, t_H, k_H, x) = \mathrm{tail}|_{t_H}$.
 
-Suppose $\id{InHeurBPP}(\id{ilLang}\ G, \id{uniformSampler})$ holds via solver \id{alg}. We compile a uniform \id{PPTAlg} inverter \id{ilInvAlg} that, given $y_0 = f(x_0)$, samples $c, k_G, k_H, \mathrm{tail}, \rho$, replaces the prefix of $u$ by $\id{gf2Hash}(d, t_G, k_G, y_0)$, and queries \id{alg} for each bit position $i = 0, \dots, n - 1$ to reconstruct $x'$. By pigeonhole bucketing (\id{ilBucket_pigeonhole}), some $c^\star \le n$ captures a dense image bucket $Y$ with $|f^{-1}(y_0)| \ge 2^{c^\star}$ and $2^{n - c^\star} \le 2(n+1)|Y|$. For every $y_0 \in Y$, \cref{lem:lhl} ensures that with probability at least $\frac{1}{2} 2^{-4\ell(n)}$, the random triple $(k_G, k_H, \mathrm{tail}_1)$ isolates a \emph{unique} preimage $x_1 \in f^{-1}(y_0)$ matching $\mathrm{tail}_1$ and uniquely hashes $y_0$ in $Y$ (\id{ilGoodTriple}). Whenever \id{alg} makes zero errors across all $n$ bit queries, \id{ilInvAlg} recovers $x_1$ and inverts $f(x_0)$. Setting $n = \max(n_0, 2^{26})$ and union-bounding error mass weighted by $\id{hashCount}$ via \cref{lem:lhl} yields an inversion probability at least $(n + 1)^{-7}$, contradicting $\id{IsOWF}(f)$ at exponent $c = 7$.
+Suppose $\id{InHeurBPP}(\id{ilLang}\ G, \id{uniformSampler})$ holds via solver \id{alg}. We compile a uniform \id{PPTAlg} inverter \id{ilInvAlg} that, given $y_0 = f(x_0)$, samples $c, k_G, k_H, \mathrm{tail}, \rho$, replaces the prefix of $u$ by $\id{gf2Hash}(d, t_G, k_G, y_0)$, and queries \id{alg} for each bit position $i = 0, \dots, n - 1$ to reconstruct $x'$. By pigeonhole bucketing (\id{ilBucket_pigeonhole}), some $c^\star \le n$ captures a dense image bucket $Y$ with $|f^{-1}(y_0)| \ge 2^{c^\star}$ and $2^{n - c^\star} \le 2(n+1)|Y|$. For every $y_0 \in Y$, \cref{lem:lhl} ensures that with probability at least $\frac{1}{2} 2^{-4\ell(n)}$, the random triple $(k_G, k_H, \mathrm{tail}_1)$ isolates a \emph{unique} preimage $x_1 \in f^{-1}(y_0)$ matching $\mathrm{tail}_1$ and uniquely hashes $y_0$ in $Y$ (\id{ilGoodTriple}). Whenever \id{alg} makes zero errors across all $n$ bit queries, \id{ilInvAlg} recovers $x_1$ and inverts $f(x_0)$. Setting $n = \max(n_0, 2^{26})$ and union-bounding error mass weighted by \id{hashCount} via \cref{lem:lhl} yields an inversion probability at least $(n + 1)^{-7}$, contradicting $\id{IsOWF}(f)$ at exponent $c = 7$.
 \end{proof}
 
 \begin{corollary}[Hardness Against $\HeurP$ and $\AvgP$]
@@ -309,7 +369,7 @@ The following hold unconditionally in Lean~4:
 \end{enumerate}
 \end{theorem}
 
-The exhaustiveness conjunct of \cref{thm:fiveworlds} uses classical case splits (\texttt{by\_cases}), while mutual exclusion is completely driven by \cref{prop:avg-chain}, \cref{thm:pkc-owf}, and \cref{thm:il}.
+The exhaustiveness conjunct of \cref{thm:fiveworlds} uses classical case splits (\texttt{by\_cases}), while mutual exclusion is driven by \cref{prop:avg-chain}, \cref{thm:pkc-owf}, and \cref{thm:il}.
 
 \section{The Bogdanov--Trevisan Black-Box Barrier and Yap's Collapse}
 \label{sec:bt-yap}
@@ -384,14 +444,14 @@ Let $L, L' : \id{Word} \to \id{Bool}$ with $\id{InNP}(L')$ and $D : \id{PTimeSam
 \end{theorem}
 
 \begin{proof}[Proof structure]
-For step~(1), the verifier embeds one real reduction query row into an $M \times q$ matrix whose remaining $M - 1$ rows are drawn i.i.d.\ from $D_d^q$, shuffles rows using private coins, and asks the prover for $L'$ answers plus $\NP$ witnesses on every YES entry. For $q = 1$, heavy-hitter elimination (\cref{prop:hh}) caps individual query weight so that an arbitrary prover cannot distinguish the planted entry from $D_d$ with advantage exceeding the inverse-polynomial hiding gap. For $q > 1$ under \id{JointQuasiUniformBBReduction}, the joint density ratio $\Pr_r[\vec{q} = \vec{y}] \le B \prod_i \Pr_{D_d}[y_i]$ bounds the probability of cheating on the planted row directly by $B/M$ times the failure rate on random $D_d^q$ rows, without requiring Bogdanov--Trevisan's general recursive conditional heavy-query hiding. Step~(3) implements Goldwasser--Sipser set lower-bound hashing using pairwise-independent $\Ftwo$ hashes from \id{ImpagliazzoFiveWorldsCore} and Chebyshev concentration, and step~(4) amplifies $\AMpoly$ error below $2^{-(n+1)}$ to extract a single good random string per input length as polynomial advice.
+For step~(1), the verifier embeds one real reduction query row into an $M \times q$ matrix whose remaining $M - 1$ rows are drawn i.i.d.\ from $D_d^q$, shuffles rows using private coins, and asks the prover for $L'$ answers plus $\NP$ witnesses on every YES entry. For $q = 1$, heavy-hitter elimination (\cref{prop:hh}) caps individual query weight so that an arbitrary prover cannot distinguish the planted entry from $D_d$ with advantage exceeding the inverse-polynomial hiding gap. For $q > 1$ under \id{JointQuasiUniformBBReduction}, the joint density ratio $\Pr_r[\vec{q} = \vec{y}] \le B \prod_i \Pr_{D_d}[y_i]$ bounds the probability of cheating on the planted row directly by $B/M$ times the failure rate on random $D_d^q$ rows, without requiring Bogdanov--Trevisan's recursive conditional heavy-query hiding. Step~(3) implements Goldwasser--Sipser set lower-bound hashing using pairwise-independent $\Ftwo$ hashes from \id{ImpagliazzoFiveWorldsCore} and Chebyshev concentration, and step~(4) amplifies $\AMpoly$ error below $2^{-(n+1)}$ to extract a single good random string per input length as polynomial advice.
 \end{proof}
 
 Because both \id{OneQueryBBReduction} and \id{JointQuasiUniformBBReduction} are closed under complementing the target language $L \mapsto \neg L$ (\id{oneQuery_neg}, \id{jointQuasiUniform_neg}), applying \cref{thm:bt-pipeline} to both $L$ and $\neg L$ yields both $\coNPpoly$ and $\NPpoly$ membership simultaneously.
 
 \begin{theorem}[Smooth Non-Adaptive Black-Box Barrier]
 \label{thm:bt-barrier}
-Suppose $L$ reduces to $(L', D)$ via \id{SmoothNonAdaptiveBBReduction} and $\id{InNP}(L')$. Then $\id{InCoNPPoly}(L) \land \id{InNPPoly}(L)$ (\id{bogdanov_trevisan_bb_implies_coNP_poly}, combining \id{bogdanov_trevisan_unconditional_1query} and \id{bogdanov_trevisan_quasi_uniform_multi_query}). In particular, any smooth non-adaptive black-box worst-to-average-case reduction from \id{SATCertificate.satWord} to an $\NP$ language places \id{satWord} in $\coNPpoly \cap \NPpoly$ (\id{satWord_no_bb_worst_to_avg_unless_np_in_coNP_poly}).
+Suppose $L$ reduces to $(L', D)$ via {\small\texttt{Smooth\allowbreak{}NonAdaptive\allowbreak{}BBReduction}} and $\id{InNP}(L')$. Then $\id{InCoNPPoly}(L) \land \id{InNPPoly}(L)$ (\id{bogdanov_trevisan_bb_implies_coNP_poly}, combining the 1-query theorem \id{bogdanov_trevisan_unconditional_1query} and multi-query theorem \id{bogdanov_trevisan_quasi_uniform_multi_query}). In particular, any smooth non-adaptive black-box worst-to-average-case reduction from \id{SATCertificate.satWord} to an $\NP$ language places \id{satWord} in $\coNPpoly \cap \NPpoly$ (\id{satWord_no_bb_worst_to_avg_unless_np_in_coNP_poly}).
 \end{theorem}
 
 To connect $\SAT \in \coNPpoly$ to a collapse of the polynomial hierarchy inside our clocked machine model, \id{YapThirdLevelCollapseCore} defines clocked third-level co-alternation \id{InBM_Pi3} ($\forall u \exists v \forall w$ evaluated by a clocked \id{BinaryMachine} on \id{bmTuple4} packets) alongside the base library's \id{InBM_Sigma3} ($\exists u \forall v \exists w$) and proves \citet{yap1983some}'s theorem.
@@ -413,9 +473,9 @@ Any smooth non-adaptive black-box worst-to-average-case reduction from \id{SATCe
 \section{Hirahara's Non-Black-Box \texorpdfstring{$\GapBMKt$}{GapBMKt} Reduction and Oracle Separation}
 \label{sec:hirahara}
 
-Why can meta-complexity evade \cref{cor:sat-ph}? \citet{hirahara2018nonblackbox,hirahara2023nonblackbox} observed that an errorless average-case solver \id{solve} for time-bounded Kolmogorov complexity distinguishes pseudorandom strings from random strings: feeding a Nisan--Wigderson generator seeded by a hard-to-compress string $x$ into \id{solve} succeeds on low-$\Kt$ strings because every generator output has small $\Kt$ complexity, whereas high-$\Kt$ strings cannot be compressed by any small reconstruction circuit derived from \id{solve}. The YES-case compression step inspects the explicit program encoding of the NW generator, and the NO-case reconstruction step compiles the circuit description of \id{solve} into a short \id{UnivProg} generating $x$, making the reduction inherently \emph{non-black-box}.
+Why can meta-complexity evade \cref{cor:sat-ph}? \citet{hirahara2018nonblackbox,hirahara2023nonblackbox} observed that an errorless average-case solver \id{solve} for time-bounded Kolmogorov complexity distinguishes pseudorandom strings from random strings: feeding a Nisan--Wigderson generator seeded by a hard-to-compress string $x$ into \id{solve} succeeds on low-$\Kt$ strings because every generator output has small $\Kt$ complexity, whereas high-$\Kt$ strings cannot be compressed by any small reconstruction circuit derived from \id{solve}. The YES-case compression step inspects the explicit program encoding of the $\NW$ generator, and the NO-case reconstruction step compiles the circuit description of \id{solve} into a short \id{UnivProg} generating $x$, making the reduction \emph{non-black-box}.
 
-Mechanizing this argument over clocked \id{BinaryMachine}s requires compiling every algebraic and coding-theoretic reconstruction subroutine into \id{BMPolyTimeFn} transducers across four Lean modules: \id{HiraharaBerlekampWelchCore}, \id{HiraharaRSHadamardCodec}, \id{HiraharaUnivInterpCore}, and \id{HiraharaNonBlackBoxGapKt}.
+Mechanizing this argument over clocked \id{BinaryMachine}s compiles every algebraic and coding-theoretic reconstruction subroutine into \id{BMPolyTimeFn} transducers across four Lean modules: {\small\texttt{Hirahara\allowbreak{}BerlekampWelchCore}}, {\small\texttt{Hirahara\allowbreak{}RSHadamardCodec}}, {\small\texttt{Hirahara\allowbreak{}UnivInterpCore}}, and {\small\texttt{Hirahara\allowbreak{}NonBlackBoxGapKt}}.
 
 \begin{theorem}[Constructive Berlekamp--Welch and RS--Hadamard Circuit Reconstruction]
 \label{thm:bw-rs}
@@ -456,7 +516,7 @@ If \id{solve} satisfies $\id{IsAvgPGapBMKtSolver}(m \mapsto m/4,\; m \mapsto m/2
 \begin{proof}[Proof structure]
 Given $(1^s, x, r)$ with $|x| = n$, we choose prime $q = \id{nwAmpPrime}(n, s) > 8000$ and XOR repetition parameter $k = \id{nwAmpK}(n, s) = 66(\id{bitWidth}(q) + 6)$ with $k\ell \le q$ (where $\ell = \id{enc0InputLen}(n)$). The compiled \id{BinaryMachine} program evaluates the polynomial-design Nisan--Wigderson generator \citep{nisan1994hardness} $G_x(z) := \NW_{S, \mathrm{XOR}_k(\id{enc0WordTT}(x))}(z) \in \{0,1\}^{q^3}$ on the prefix $z = r|_{q^2}$ and accepts iff $\id{solve}(\id{pairWord}(1^{64}, G_x(z))) \ne [1, 0]$ (i.e., \id{solve} does not output $\mathrm{some}\ \mathrm{false}$).
 \begin{itemize}[leftmargin=1.5em]
-  \item \emph{YES completeness ($8/8 \ge 7/8$):} Because the NW map $(x, z) \mapsto G_x(z)$ compiles into \id{BMPolyTimeFn} (\id{bmPolyTimeFn_nwAmpCoreW}), \cref{thm:univ-inv} compresses every output $G_x(z)$ below $q^3/4$ whenever $\id{HasBMKtBound}(x, s)$ holds (\id{hasBMKtBound_nwGen_of_hasBMKtBound}). Since \id{solve} is errorless on YES instances, it never outputs $\mathrm{some}\ \mathrm{false}$, so acceptance is $100\%$.
+  \item \emph{YES completeness ($8/8 \ge 7/8$):} Because the $\NW$ map $(x, z) \mapsto G_x(z)$ compiles into \id{BMPolyTimeFn} (\id{bmPolyTimeFn_nwAmpCoreW}), \cref{thm:univ-inv} compresses every output $G_x(z)$ below $q^3/4$ whenever $\id{HasBMKtBound}(x, s)$ holds (\id{hasBMKtBound_nwGen_of_hasBMKtBound}). Since \id{solve} is errorless on YES instances, it never outputs $\mathrm{some}\ \mathrm{false}$, so acceptance is $100\%$.
   \item \emph{NO soundness ($\le 1/8$):} A counting argument on strings of $\BMKt \le m/2$ combined with the $1/64$ abstention bound shows that uniform acceptance of $D(y) := [\id{solve}(1^{64}, y) \ne [1, 0]]$ is at most $1/32$ (\id{uniform_acceptCount_gapBMKt_le}). Suppose a NO instance $x$ accepted on $> 1/8$ of seeds. Compiling the clocked machine of $D$ into a fan-in-2 circuit via \id{tableauToB2} yields a circuit distinguisher with advantage $> 1/16$ between $G_x(U_{q^2})$ and $U_{q^3}$. Applying the base library's Nisan--Wigderson hybrid reconstruction and Yao's XOR lemma \citep{yao1982theory} produces a polynomial-size circuit $C_{\mathrm{rec}}$ agreeing with $\id{enc0WordTT}(x)$ on $\ge 31/32$ of inputs. By \cref{thm:bw-rs}, $\id{reconstructWordFromCircuitW}(1^n, \id{encB2CircuitW}(C_{\mathrm{rec}})) = x$; applying \cref{thm:univ-inv} to \id{reconstructWordFromCircuitW} bounds $\BMKt(x)$ by $c_{\mathrm{no}} (s + \id{bitWidth}(n) + 2)^{k_{\mathrm{no}}}$, contradicting the NO hypothesis.
 \end{itemize}
 \end{proof}
@@ -480,7 +540,7 @@ In \id{WorstToAverageMetaComplexityAtlas}:
 \begin{enumerate}[leftmargin=1.5em]
   \item \emph{Non-black-box separation} (\id{hirahara_evades_bogdanov_trevisan_non_blackbox}, \cref{lst:oracle}): Every white-box \id{BMPolyTimeFn} transducer $F$ satisfies the constant-overhead compression law of \cref{thm:univ-inv}. Conversely, for every reference predicate \id{ref} and every polynomial bound $c_B(2k+3)^{k_B}$, there exist $k \in \mathbb{N}$ and an extensional oracle $O_{\mathrm{hard}} = \id{switchedOracle}\ \id{ref}\ k\ T$ agreeing with \id{ref} on at least a $1 - 2^{-(k+1)}$ fraction of every input length $m$ (\id{switchedOracle_agrees_most}) such that $\neg \id{HasBMKtBound}(\id{oracleTT}\ O_{\mathrm{hard}}\ k,\; c_B(2k+3)^{k_B})$.
   \item \emph{Barrier evasion:} Any errorless $\AvgP$ solver for $\GapBMKt[m/4, m/2]$ unconditionally yields worst-case $\prBPP$ approximation even under clocked $\PH$ non-collapse ($\exists L,\ \id{InBM_Pi3}(L) \land \neg \id{InBM_Sigma3}(L)$), where $\SAT \notin \coNPpoly$ and every smooth non-adaptive black-box worst-to-average-case reduction from $\SAT$ to $\NP$ is blocked (\id{hirahara_evades_bogdanov_trevisan}).
-  \item \emph{Master atlas} (\id{impagliazzo_bogdanov_trevisan_hirahara_atlas}): One single Lean theorem packages \cref{thm:fiveworlds}, \cref{thm:bt-barrier}, \cref{thm:yap}, \cref{cor:sat-ph}, \cref{thm:hirahara}, \cref{cor:pessiland}, and the \id{switchedOracle} separation above.
+  \item \emph{Master atlas} (\id{impagliazzo_bogdanov_trevisan_hirahara_atlas}): One Lean theorem packages \cref{thm:fiveworlds}, \cref{thm:bt-barrier}, \cref{thm:yap}, \cref{cor:sat-ph}, \cref{thm:hirahara}, \cref{cor:pessiland}, and the \id{switchedOracle} separation above.
 \end{enumerate}
 \end{theorem}
 
@@ -507,89 +567,300 @@ theorem hirahara_evades_bogdanov_trevisan_non_blackbox :
 
 The proof chooses $k$ large enough that $c_B(2k+3)^{k_B} + 1 \le 2^k$ and plants a $\BMKt$-incompressible $2^k$-bit string $T$ (obtained by pigeonhole counting over short universal programs) inside the $2^{-(k+1)}$-sparse prefix slice $0^{k+1}\{0,1\}^k$. Any black-box worst-to-average-case reduction must tolerate exponentially tiny oracle perturbations, so it cannot forbid $O_{\mathrm{hard}}$; yet $O_{\mathrm{hard}}$ breaks the polynomial-description invariant on which Hirahara's reconstruction rests.
 
+\section{Power from Random Strings (ABKMR 2006)}
+\label{sec:abkmr}
+
+Whereas \cref{sec:hirahara} asks when average-case easiness of $\GapBMKt$ implies worst-case approximation, \citet{allender2006power} (ABKMR) study the converse computational power of \emph{oracle} access to the sets of Kolmogorov-random strings $\RK$, $\RKt$, and $\RKS$. Across four zero-Mathlib-import, zero-\texttt{maxHeartbeats} modules (\id{KolmogorovRandomStringsCore}, \id{ABKMRGeneratorDistinguisherFromRK}, \id{ABKMRPSPACEAndNEXPInRK}, and \id{PowerFromRandomStringsAtlas}; 3,815 lines, 513 declarations, 505 computable), we mechanize the four-pillar ABKMR oracle hierarchy over the same \id{BinaryMachine} and \id{UniversalMachineNKt} substrate.
+
+\begin{theorem}[Kolmogorov Random Sets, Invariance, Density, and Berry Immunity]
+\label{thm:abkmr-core}
+In \id{KolmogorovRandomStringsCore} (1,126 lines, 180 declarations), define $\id{InRK_c}(c, x)$ (no \id{UnivProg} of encoding length $\le |x| - c$ outputs $x$), $\id{InRK_half}(x)$ (no description of length $\le |x|/2$), time-bounded $\id{InRKt_c}(c, x)$ via \id{HasBMKtBound}, and bit-space-bounded $\id{InRKS_c}(c, x)$. Then:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Hierarchy and computable decidability:} $\id{InRK_c}(c, x) \to \id{InRKt_c}(c, x)$ (\id{inRK_c_imp_inRKt_c}), $\id{InRK}(x) \to \id{InRK_half}(x)$ (\id{inRK_imp_inRK_half}), and $\id{decideInRKt_c}(c, x) = \mathrm{true} \leftrightarrow \id{InRKt_c}(c, x)$ (\id{decideInRKt_c_iff}), where \id{decideInRKt_c} is 100\% computable.
+  \item \emph{Additive invariance (choice-free):} Any two mutually simulating \id{BinaryMachine} interpreters $U, V$ with translation prefixes $e_V, e_U$ agree on plain Kolmogorov complexity up to $|e_V|, |e_U|$ (\id{plainK_mutual_invariance}, axioms $\{\texttt{propext}, \texttt{Quot.sound}\}$).
+  \item \emph{Strict $> 1/2$ density:} For every $n \ge 2$, each of $\mathrm{R}_{K,1}$, $\mathrm{R}_{Kt,1}$, and $\mathrm{R}_{KS,1}$ contains at least $2^{n-1} + 1$ strings of length $n$ (\id{inRK_gap1_density_gt_half}, \id{inRKt_gap1_density_gt_half}, \id{inRKS_gap1_density_gt_half}).
+  \item \emph{Berry-paradox immunity and Chaitin ceiling:} No \id{BinaryMachine.Program} enumerates arbitrarily long strings in $\mathrm{R}_{K,c}$ (\id{rk_is_immune}, choice-free) or $\mathrm{R}_{K,\mathrm{half}}$ (\id{rk_half_is_immune}), and every sound certifier $E : \id{SoundRKCertifier}\ c$ fails to certify any string at its explicit Berry threshold \id{berryThreshold} $E.\id{prog}\ c$, even though random strings of that length exist (\id{chaitin_incompleteness_ceiling}).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[$\RK$/$\RKt$ Generator Distinguishing, 1-Query Oracle $\NW$ Reconstruction, and Concentration]
+\label{thm:abkmr-dist}
+In \id{ABKMRGeneratorDistinguisherFromRK} (1,497 lines, 225 declarations):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Exact $\ge 1/2$-advantage distinguishing:} Every \id{BinaryMachine}-computable stretching generator $G : \{0,1\}^d \to \{0,1\}^m$ with $m > \id{rkStretchBound}(G_{\mathrm{prog}}, d, 1)$ avoids $\mathrm{R}_{K,1}$ completely, so $\mathrm{R}_{K,1}$ distinguishes $G(U_d)$ from $U_m$ with advantage $\ge 1/2$ (\id{bm_stretching_generator_distinguished_by_rk1}); polynomial-time generators are analogously distinguished by $\mathrm{R}_{Kt,1}$ (\id{bm_poly_stretching_generator_distinguished_by_rkt1}), and bit-space generators avoid $\mathrm{R}_{KS,c}$ (\id{bit_space_generator_avoids_RKS}).
+  \item \emph{1-query oracle $\NW$ reconstruction:} For any $(m, d, \ell, a)$ Nisan--Wigderson design $S$ ($m \ge 2$) and Boolean function $f : \{0,1\}^\ell \to \{0,1\}$ whose generator $\NW_{S,f}$ avoids $\mathrm{R}_{K,1}$ (resp.\ $\mathrm{R}_{Kt,1}$), there exist coordinate $i$, polarity $\mathrm{flip}$, and fixed seeds $(r_0, z_0)$ such that the 1-query oracle predictor \id{oracleNWPredictor} predicts $f$ with advantage $\ge 1/(2m)$ (\id{abkmr_nw_rk1_oracle_reconstruction}, \id{abkmr_nw_rkt1_oracle_reconstruction}).
+  \item \emph{Integer Hamming-ball concentration and hitting sets:} Using purely integer binomial inequalities, the Hamming ball of radius $k$ in $\{0,1\}^{16k}$ has cardinality at most $2^{6k}$ (\id{hammingBall_one_sixteenth_card_le}), radius $kr - k$ in $\{0,1\}^{2kr}$ has fraction at most $2^{-B}$ whenever $r \ge 2$ and $rB \le k$ (\id{hammingBall_bias_card_le}), and $\mathrm{R}_{K,k}$ intersects every subset of $\{0,1\}^n$ of size $\ge 2^{n-k}$ (\id{rk_c_hits_every_dense_set}).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[ABKMR Oracle Inclusions, Derandomization, and Meta-Complexity Bridges]
+\label{thm:abkmr-inc}
+In \id{ABKMRPSPACEAndNEXPInRK} (802 lines) and \id{PowerFromRandomStringsAtlas} (390 lines):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Zero-error and deterministic $\BPP$ derandomization:} Given explicit machine-overhead coders \id{CircuitBallCoder} / \id{CircuitBallKtCoder} / \id{BadPrefixEnumerator}, any string $y \in \mathrm{R}_{K,1}$ (or $\mathrm{R}_{Kt,1}$) certifies a hard truth table for $\NW$ derandomization of finite-circuit $\mathrm{PromiseBPP}$ (\id{bpp_in_zpp_RK1}, \id{bpp_in_zpp_RKt1}). Adaptive block-extension counting (\id{badPrefixesHalf_card_mul_le}) proves that deterministic greedy querying of $\mathrm{R}_{K,\mathrm{half}}$ synthesizes a certified truth table (\id{buildRKHalfString_spec}) and derandomizes $\mathrm{PromiseBPP}$ via XOR amplification in $\PClass^{\mathrm{R}_{K,\mathrm{half}}}$ (\id{promiseBPP_in_P_RK_half}).
+  \item \emph{\id{tvQBF} Shamir self-checking and $\MA$ derandomization:} Any PRG fooling \id{shamirSelfCheck} derandomizes the interactive self-checker for \id{tvQBF} (\id{prg_derandomizes_shamirSelfCheck}), paired with exact Bellman downward self-reducibility (\id{qbf_bellman_self_check_exact}). Nondeterministically guessing a witness $w$ plus a random string $y \in \mathrm{R}_{K,1}$ (or $\mathrm{R}_{Kt,1}$) derandomizes any $\MA$ circuit verifier (\id{np_rk1_derandomizes_ma_verifier}, \id{np_rkt1_derandomizes_ma_verifier}).
+  \item \emph{Uniform OTM interfaces and published meta-complexity bridges:} Full uniform \id{OracleTapeMachine} lifts \id{InBM_PSPACE} $\subseteq$ \id{InPA} (\id{rkGapBool} $1$) (\id{abkmr_pspace_in_p_rk}) and \id{InBM_NEXP} $\subseteq$ \id{InNPA} (\id{rkGapBool} $1$) (\id{abkmr_nexp_in_np_rk}) are isolated transparently behind explicit interfaces {\small\texttt{PSPACE\allowbreak{}InPRK\allowbreak{}Interface}} and {\small\texttt{ABKMRNEXP\allowbreak{}InNPRK\allowbreak{}Interface}}. Finally, \id{power_from_random_strings_grand_atlas} links these results with Range Avoidance (\id{avoid_always_has_solution}, \id{avoid_solver_implies_explicit_hard_truth_table} \citep{korten2021hardest}), natural properties vs.\ one-sided gap-$\mathrm{KP}$ approximation (\id{rk1_is_oneSided_kp_gap_approximator}), and the Impagliazzo--Kabanets--Wigderson easy-witness dichotomy (\id{abkmr_nexp_easy_witness_rk_dichotomy} \citep{impagliazzo2002search}).
+\end{enumerate}
+\end{theorem}
+
+\section{Sparsification Lemma, SERFs, and Fine-Grained \texorpdfstring{$\ETH$/$\SETH$}{ETH/SETH} (IPZ 2001)}
+\label{sec:ipz}
+
+Fine-grained complexity turns worst-case exponential barriers into quantitative hardness transfers via \citet{impagliazzo2001complexity,impagliazzo2001which}'s Sparsification Lemma and sub-exponential reduction families (SERFs). Across four 100\%-computable, zero-\texttt{maxHeartbeats} modules (\id{IPZSparsificationCore}, \id{IPZSparsificationLemmaBounds}, \id{IPZSERFReductionsAndETHSETH}, and \id{SparsificationAndFineGrainedETHAtlas}; 3,526 lines, 751 declarations, 0 \texttt{noncomputable}), we separate the \emph{unconditional} combinatorial sparsification and reduction theorems from the \emph{abstract time-model} $\ETH$/$\SETH$ consequences.
+
+\begin{theorem}[Unconditional Flower-Branching Sparsification Lemma and Width Reduction]
+\label{thm:ipz-sparse}
+In \id{IPZSparsificationCore} (589 lines), \id{IPZSparsificationLemmaBounds} (1,137 lines), and \id{SparsificationAndFineGrainedETHAtlas} (196 lines):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Exact solution-set preservation:} For every threshold schedule $\theta : \mathbb{N} \to \mathbb{N}$, clause width $k$, recursion fuel, assignment $\sigma$, and $k$-CNF $\varphi$, the computable flower-branching algorithm \id{sparsify} preserves exact satisfaction: $\id{cnfHolds}\ \sigma\ \varphi \leftrightarrow \exists \psi \in \id{sparsify}\ \theta\ k\ \mathrm{fuel}\ \varphi,\ \id{cnfHolds}\ \sigma\ \psi$ (\id{sparsify_holds_iff}, \id{sparsify_sat_iff}).
+  \item \emph{Quantitative Sparsification Lemma (\id{ipz_sparsification_lemma}):} With explicit (doubly exponential in $k$) thresholds \id{ipzThresholds} $k\ d$ and clause constant $C(k, d) = \id{ipzClauseConst}\ k\ d$, for every $d \ge 1$ and $k$-CNF $\varphi$ on $n$ variables, the output list $L = \id{ipzSparsify}\ k\ d\ \varphi$ satisfies:
+  \[
+    |L|^d \le 2^n, \qquad \forall \psi \in L,\ \id{IsKCNF}\ k\ \psi \land |\psi| \le C(k, d)\cdot n + 1,
+  \]
+  preserving every satisfying assignment $\sigma$. The branching tree has exactly $2|L| - 1$ nodes whose intermediate formulas hold at most $|\varphi| + \id{tmax}(\id{ipzM}\ k\ d, k, n)$ clauses (\id{ipz_work_bound}), and total output clauses satisfy $(\sum_{\psi \in L} |\psi|)^d \le 2^n (C(k,d)n + 1)^d$ (\id{sparsify_total_size}).
+  \item \emph{Sparsify-then-split (\id{sparsify_then_split}):} Composing \id{ipzSparsify} with clause-splitting width reduction \id{widthReduce} maps any $k$-CNF on $n$ variables to a list $L'$ of at most $2^{n/d}$ equisatisfiable $3$-CNFs, each over at most $((C(k,d) + 1)k + 2)(n + 1)$ variables.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Combinatorial SERFs and $\ETH$/$\SETH$ in an Abstract \id{TimeModel}]
+\label{thm:ipz-eth}
+In {\small\texttt{IPZSERF\allowbreak{}ReductionsAndETHSETH}} (1,604 lines) and {\small\texttt{Sparsification\allowbreak{}AndFineGrainedETHAtlas}}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Unconditional combinatorial reductions:} We construct disjunctive truth-table SERFs for $k$-$\SAT \to 3$-$\SAT$ (\id{kSATtoThreeSAT}), $3$-$\SAT \to k$-$\SAT$, $3$-$\SAT \to \text{linear-clause } 3\text{-}\SAT$ (\id{sparsifySERF}), $3$-$\SAT \to \text{Independent Set}$ via the clause-occurrence graph \id{satGraph} on $\le 3(C(3,d)+1)(n+1)$ vertices (\id{threeSATtoIndSet}), bidirectional parameter-preserving equivalences $\text{Independent Set} \leftrightarrow \text{Vertex Cover} \leftrightarrow \text{Clique}$, and $k$-$\text{Coloring} \to k$-$\SAT$ via the repository's \id{kColorCNF} infrastructure.
+  \item \emph{Abstract \id{TimeModel} closure and $\ETH$/$\SETH$ web:} Over any \id{TimeModel} $M$ (predicates \id{Decides} and \id{Computes} closed under weakening, disjunctive oracle composition, and sequential bind), \id{SubExp} is closed under efficient SERFs (\id{subExp_of_serf}) and efficient SERFs compose transitively (\id{SERF.comp_efficient}). Defining $\id{ETH}\ M := \neg \id{SubExp}\ M\ (\id{kSAT}\ 3)$ and $\id{SETH}\ M$ via $2^{(1-1/b)n}$ lower bounds, under explicit \id{Efficient} $M$ hypotheses for the named reductions we prove $\id{SETH}\ M \to \id{ETH}\ M$ (\id{eth_of_seth}), $\id{ETH}\ M \leftrightarrow \exists C,\ \neg\id{SubExp}\ M\ (\id{sparseSAT}\ 3\ C)$ (\id{eth_iff_sparse}), $\id{ETH}\ M \to \PClass \ne \NP$ for any class containing $3$-$\SAT$ (\id{p_ne_np_of_eth}), and $\ETH$ sub-exponential lower bounds for Independent Set, Vertex Cover, and Clique (\id{not_subExp_indSet_of_eth}, \id{not_subExp_vc_clique_of_eth}, bundled in \id{eth_consequences} and \id{sparsificationAtlas}).
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Transparent Scope Boundary.}
+Unlike \id{cslib-frontier}'s \id{FineGrained/Sparsification.lean}, which verifies runtime in a concrete machine model, our \cref{thm:ipz-eth} isolates runtime assumptions inside \id{TimeModel} and explicit \id{SERF.Efficient} $M$ hypotheses while proving every combinatorial bound in \cref{thm:ipz-sparse} unconditionally. SERFs are formalized in disjunctive truth-table form, and neither $3$-$\SAT \to 3$-Coloring nor reverse SERFs from Independent Set/Vertex Cover/Clique back to $3$-$\SAT$ are mechanized here.
+
+\section{Unprovability of Circuit Lower Bounds in Bounded Arithmetic (Razborov 1995)}
+\label{sec:razborov95}
+
+Why have unconditional super-polynomial lower bounds for general Boolean circuits resisted formalization inside bounded arithmetic? \citet{razborov1995unprovability} showed that strong pseudorandom generators block proofs of $\mathrm{CircuitLB}$ in fragments of bounded arithmetic, closely paralleling \citet{razborov1997natural}'s natural-proofs barrier and \citet{krajicek2004dual}'s proof-complexity generators. Across four 100\%-computable, zero-Mathlib-import, zero-\texttt{maxHeartbeats} modules ({\small\texttt{Razborov\allowbreak{}CircuitLowerBound\allowbreak{}FormulaCore}}, {\small\texttt{Razborov\allowbreak{}PRGToUnprovability\allowbreak{}Engine}}, {\small\texttt{Razborov\allowbreak{}SplitBAAndNaturalProofs\allowbreak{}Bridge}}, and {\small\texttt{CircuitLowerBound\allowbreak{}UnprovabilityAtlas}}; 2,890 lines, 757 declarations, 706 [93.26\%] choice-free, 0 \texttt{noncomputable}), we mechanize Razborov's unprovability framework and link it directly to \id{NaturalProofsBarrier} and \id{ProofComplexityGenerators}.
+
+\begin{theorem}[$\mathrm{CircuitLB}$ Equivalences, $\mathrm{sWPHP}(\mathrm{TT}_{n,s})$, and \id{SplitBAProof} Interpolation]
+\label{thm:raz-core}
+In {\small\texttt{Razborov\allowbreak{}CircuitLowerBound\allowbreak{}FormulaCore}} (1,239 lines, 565 declarations, 96.81\% choice-free):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Five-way truth-table equivalence:} For $s \ge 1$ and every $2^n$-bit truth table $f$, the formal lower-bound predicate $\id{CircuitLB}\ n\ s\ f$ is equivalent to $\neg\id{InTTGenRange}\ n\ s\ f$, to $\id{HardTruthTable}\ n\ s\ f$, to the tautology $\tau(\mathrm{TT}_{n,s})_f$ (\id{circuitLB_iff_tau_tautology}), and to existence of an Extended Frege refutation of the circuit-synthesis CNF (\id{circuitLB_iff_ef_refutation}).
+  \item \emph{Quantitative $\mathrm{sWPHP}(\mathrm{TT}_{n,s})$ counting (choice-free):} At least $2^{2^n} - 2^{\id{genInLen}(n, s)}$ truth tables of length $2^n$ satisfy \id{CircuitLB} $n\ s\ f$ ({\small\texttt{swphp\_\allowbreak{}ttGen\_\allowbreak{}hard\_\allowbreak{}table\_\allowbreak{}count}}, axioms \texttt{propext} and \texttt{Quot.sound}).
+  \item \emph{Unconditional linear-size Craig interpolation in \id{SplitBAProof}:} For our explicit propositional split calculus \id{SplitBAProof} (separating left and right formulas with structural/cut rules), \id{extractInterpolant} computes a sound Craig interpolant of size at most the derivation size: $|\id{extractInterpolant}(\pi)| \le |\pi|$ (\id{extractInterpolant_sound}, \id{extractInterpolant_size_le}).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[PRG-Conditional Unprovability, Natural Proofs Equivalence, and Phase-Transition Dichotomy]
+\label{thm:raz-unprov}
+In {\small\texttt{Razborov\allowbreak{}PRGToUnprovability\allowbreak{}Engine}} (903 lines), {\small\texttt{Razborov\allowbreak{}SplitBAAndNaturalProofs\allowbreak{}Bridge}} (547 lines), and {\small\texttt{CircuitLowerBound\allowbreak{}UnprovabilityAtlas}} (201 lines):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Bijective KPT refuter counting and PRG breaking:} For every $d$-query KPT/Herbrand candidate refuter test \citep{krajicek1991bounded}, the exact survivor count satisfies $2^d \cdot \mathrm{survivors} = 2^{2^n}$ (\id{kptCandidateRefuterTest_exact_survivor_count}), giving density $\ge 1/2$ (\id{kptCandidateRefuterTest_density_half}). Thus any uniform KPT student breaks a small-circuit PRG (\id{uniform_kpt_student_breaks_prg}), and under cryptographic assumptions (\id{HasStrongPRG}, \id{HasStrongBitSizePRG}, \id{PRFSecure}, or \id{DemiSecurePRF}), \id{SplitBAProof} cannot derive super-polynomial bit-size lower bounds (\id{splitBA_cannot_prove_bitSizeLB_under_prf}) and syntactic witnessing interfaces across $\mathrm{PV}_1$, $S^1_2$, $\mathrm{IS}^1_2$, $S^1_2(\Pi^b_1)$, $T^1_2$, and $S^2_2$ are blocked (\id{razborov_1995_main_unprovability_theorem}).
+  \item \emph{Exact \id{SplitBAProof} $\leftrightarrow$ Natural Proofs equivalence:} Split bounded-arithmetic proofs of bit-size circuit lower bounds are equivalent to \id{TTFormula} Razborov--Rudich natural properties (\id{splitBA_bitSize_iff_natural_ttFormula_property}) and $\mathrm{sWPHP}$ interpolants (\id{splitBA_ttGen_iff_swphp_ttFormula_interpolant}).
+  \item \emph{Weak-vs-general circuit-class dichotomy:} Unconditional non-existence of $\ACzero$ and monotone PRFs pairs with constructive $\mathrm{APC}_1$ refuters for $\mathrm{PARITY} \notin \ACzero$ and monotone $\mathrm{CLIQUE}$, contrasting provable weak-class bounds against PRG-blocked general circuit bounds (\id{weak_vs_general_circuit_lb_dichotomy}, bundled in \id{circuit_lower_bound_unprovability_grand_atlas}).
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Transparent Scope Boundary.}
+Unconditional linear-size feasible interpolation is proved for the custom split propositional calculus \id{SplitBAProof} (not derived from syntactic cut-elimination in full non-split $S^2_2(\alpha)$); syntactic $\mathrm{PV}_1$--$S^2_2$ unprovability applies to naturalized \id{tableLBForm} derivations under explicit cryptographic hypotheses (\id{HasStrongPRG}/\id{PRFSecure}/\id{DemiSecurePRF}) and witnessing/code-simulation interfaces (\id{razborov95_syntactic_vs_interface_scope_bridge}).
+
+\section{Weak Bounded Arithmetics \texorpdfstring{$V^0$ and $V\NCone$/$T_{\NCone}$}{V0 and VNC1/TNC1} (Pich 2015)}
+\label{sec:pich15}
+
+While \cref{sec:razborov95} requires strong cryptographic PRGs for $\mathrm{PV}_1$ and $S^2_2$, \citet{pich2015circuit} showed that weaker two-sorted theories \citep{cook2010logical} exhibit sharper barriers: $V^0$ cannot prove circuit lower bounds \emph{unconditionally} (zero hardness assumption), while $T_{\NCone}$/$V\NCone$ cannot prove $\SAT \notin \mathrm{SIZE}(n^{4k})$ unless functions in $\mathrm{SIZE}(n^k)$ admit subexponential formula approximations. Across four zero-\texttt{maxHeartbeats} modules (\id{PichBoundedArithCircuitLBCore}, \id{PichV0UnconditionalUnprovability}, \id{PichTNC1FormulaApproxBarrier}, and \id{PichBoundedArithCircuitLBAtlas}; 1,617 lines, 321 declarations, 306 computable), we mechanize the full Nisan--Wigderson De Morgan formula reconstruction engine and both $V^0$ and $V\NCone$ barriers.
+
+\begin{theorem}[Nisan--Wigderson Formula Reconstruction and Unconditional Parity Fooling]
+\label{thm:pich-nw}
+In \id{PichBoundedArithCircuitLBCore} (934 lines) and \id{PichV0UnconditionalUnprovability} (266 lines):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Hybrid argument, Yao predictor, and $\NW$ formula reconstruction:} Over finite sample spaces, any distinguishing advantage $\varepsilon$ splits into a hybrid step with gap $\ge \varepsilon/n$ (\id{exists_hybrid_gap}), yielding exact Yao next-bit prediction mass (\id{yaoPred_mass}). For any $(n, m, a)$-design $\sigma$ and De Morgan formula distinguisher $D$ of size $s$ with advantage $\ge \varepsilon$ against $\NW_{f,\sigma}$, two-sided $\NW$ reconstruction constructs a De Morgan formula of size $\id{reconSize}(a, s) \le 7 \cdot 2^a (s + 1) + 1$ approximating $f$ with advantage $\ge \varepsilon/n$ (\id{nw_reconstruction_abs}), and contrapositively $\id{nw_fools_of_formulaHard}$.
+  \item \emph{Zero-bias parity fooling:} Every De Morgan formula $F$ on $m$ inputs with $|F| < m$ omits some variable and therefore agrees with \id{parityFn} on \emph{exactly} half of all inputs (\id{agreeMass_parity_small}, \id{parity_formulaHard}). Hence, for every design $\sigma$ with $\id{reconSize}(a, |D|) < m$, the parity generator $\NW_{\mathrm{parity},\sigma}$ fools $D$ with advantage \emph{identically zero} (\id{parity_nw_adv_eq_zero}); using the cubic polynomial design over $\mathbb{Z}/p\mathbb{Z}$, explicit $p^2 \to p^3$ stretching generators exist for every formula size bound $s$ (\id{exists_stretching_parity_nw}).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[$V^0$ Unconditional Unprovability and $V\NCone$/$T_{\NCone}$ Formula-Approximation Barrier]
+\label{thm:pich-bar}
+In \id{PichV0UnconditionalUnprovability}, \id{PichTNC1FormulaApproxBarrier} (247 lines), and \id{PichBoundedArithCircuitLBAtlas} (170 lines):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Unconditional $V^0$ unprovability of witnessed lower bounds:} With \emph{zero} hardness or translation hypotheses, $V^0$ cannot prove trace-carrying witnessed circuit lower bounds for any target formula (\id{v0_cannot_prove_witnessed_lb_len0}, via the linear-size parity DAG and \id{parity_not_inAC0NoXor}).
+  \item \emph{Plain $V^0$ unprovability via parity $\NW$:} For the plain $\forall C \exists x \forall w$ lower bound, \id{v0_cannot_prove_circuitLB_of_parity_translation} rules out $V^0$ proofs under \id{ParityNWStudentTranslation} alone (zero hardness assumption), since \cref{thm:pich-nw} gives zero advantage against $\NW_{\mathrm{parity},\sigma}$.
+  \item \emph{$V\NCone$ / $\NCone$-witnessing formula-approximation barrier:} Under \id{NWStudentTranslation}, any theory with $\NCone$ KPT witnessing (instantiated with the formalized $V\NCone$ KPT calculus via \id{vnc1_proof_gives_tnc1Witness}) cannot prove the circuit lower bound whenever $f$ is average-case hard for formulas of size $\id{reconSize}(a, S)$ (\id{no_nc1_witnessing_of_hard}, \id{vnc1_cannot_prove_circuitLB_of_formulaHard}); contrapositively, a $V\NCone$ proof yields a formula approximation of $f$ (\id{vnc1_proof_gives_formula_approx}), with exponential bound $2^{a+t+3}$ when $S + 1 \le 2^t$ (\id{formula_approx_of_nw_break_pow}). Below the input-length threshold ($\id{reconSize}(a, S) < m$), parity discharges the hardness hypothesis unconditionally even for $V\NCone$ (\id{vnc1_cannot_prove_circuitLB_of_parity_translation}). All components unite with Razborov (1995) and $V\NCone$ in \id{pich_bounded_arith_circuit_lb_grand_atlas}.
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Transparent Scope Boundary.}
+As documented in the module headers, the encoding step turning a KPT student into a formula distinguisher against $\NW_{f,\sigma}$ is isolated behind named interfaces {\small\texttt{ParityNW\allowbreak{}StudentTranslation}} and \id{NWStudentTranslation}; $T_{\NCone}$ enters solely through its $\NCone$-witnessing property instantiated on $V\NCone$; and the parity bounds apply to De Morgan formulas of size $< m$ (not Håstad's average-case $\ACzero$ bounds).
+
+\section{Incompleteness in the Finite Domain (Pudlák 2017)}
+\label{sec:pudlak17}
+
+To tie proof complexity, disjoint $\NP$ pairs, $\TFNP$, cryptography, and Gödelian finitistic consistency \citep{pudlak1986length} into one diagram, \citet{pudlak2017incompleteness} formulated seven central finite-domain conjectures: $\mathrm{DISJ}$ (no complete disjoint $\NP$ pair), $\mathrm{CON}$ (no optimal propositional proof system), $\mathrm{CON}_p$ (no $p$-optimal proof system), $\SAT^c$ (no $p$-optimal proof system for $\SAT$), $\TFNP$ (no complete $\TFNP$ problem), $\SAT$ (no polynomially bounded proof system, i.e., $\NP \ne \coNP$), and $\mathrm{NE}$ ($\PClass \ne \NP$). Across four zero-Mathlib-import, zero-\texttt{maxHeartbeats} modules ({\small\texttt{FiniteDomain\allowbreak{}Incompleteness\allowbreak{}ConjecturesCore}}, {\small\texttt{PudlakFinite\allowbreak{}ConsistencyTower}}, {\small\texttt{PudlakCryptographic\allowbreak{}AndOracleSeparations}}, and {\small\texttt{FiniteDomain\allowbreak{}IncompletenessAtlas}}; 1,537 lines, 285 declarations, 283 computable), we mechanize the conjecture web, finite consistency towers, and cryptographic/weak-system bridges.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=0.85cm and 1.25cm,
+  conj/.style={draw=blue!55!black, rounded corners=3pt, fill=blue!8, align=center, font=\footnotesize\bfseries, inner sep=4pt, minimum width=1.65cm, minimum height=0.62cm},
+  solidarr/.style={-{Stealth[length=2.2mm]}, thick, draw=black!80},
+  dasharr/.style={-{Stealth[length=2.2mm]}, semithick, dashed, draw=teal!65!black}
+]
+  \node[conj] (disj) {$\mathrm{DISJ}$};
+  \node[conj, right=of disj] (con) {$\mathrm{CON}$};
+  \node[conj, above right=0.55cm and 1.35cm of con] (conp) {$\mathrm{CON}_p$};
+  \node[conj, below right=0.55cm and 1.35cm of con] (sat) {$\SAT$};
+  \node[conj, right=1.35cm of conp] (satc) {$\SAT^c$};
+  \node[conj, right=1.35cm of sat] (ne) {$\mathrm{NE}$};
+  \node[conj, right=2.35cm of satc] (tfnp) {$\TFNP$};
+  \node[conj, below=1.15cm of tfnp, draw=black!55, fill=gray!10] (tfnpfp) {$\TFNP \not\subseteq \FP$};
+
+  \draw[solidarr] (disj) -- (con);
+  \draw[solidarr] (con) -- (conp);
+  \draw[solidarr] (con) -- (sat);
+  \draw[solidarr] (conp) -- (ne);
+  \draw[solidarr] (sat) -- (ne);
+  \draw[solidarr] (satc) -- (ne);
+  \draw[solidarr] (tfnp) -- (tfnpfp);
+  \draw[dasharr] (tfnp) -- node[above=2pt, font=\scriptsize] {\tid{POptSATBridge}} (satc);
+  \draw[dasharr] (tfnp.south west) -- node[above, sloped, font=\scriptsize, pos=0.48] {\tid{S2DBridge}} (ne.north east);
+\end{tikzpicture}
+\caption{Formalized implication web of Pudlák's (2017) seven finite-domain conjectures in \id{FiniteDomainIncompletenessConjecturesCore}. Solid arrows are proved unconditionally (\id{pudlak_conjecture_implication_web}); dashed arrows are parameterized on explicit interface bridges (\id{pudlak_conjecture_interface_web}). Open arrows ($\mathrm{CON}_p \to \SAT$ and $\TFNP \to \mathrm{CON}$) are neither known nor asserted.}
+\label{fig:pudlak-web}
+\end{figure}
+
+\begin{theorem}[Seven-Conjecture Web and $\PClass = \NP$ Collapse]
+\label{thm:pudlak-web}
+In {\small\texttt{FiniteDomain\allowbreak{}Incompleteness\allowbreak{}ConjecturesCore}} (493 lines) and {\small\texttt{FiniteDomain\allowbreak{}IncompletenessAtlas}} (182 lines), defining \id{ConjDISJ}, \id{ConjCON}, \id{ConjCONp}, \id{ConjSATc}, \id{ConjTFNP}, \id{ConjSAT}, and \id{ConjNE}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Unconditional implication web (\id{pudlak_conjecture_implication_web}, \cref{fig:pudlak-web}):} $\mathrm{DISJ} \to \mathrm{CON}$, $\mathrm{CON} \to \mathrm{CON}_p$, $\mathrm{CON} \to \SAT$, $\{\SAT, \mathrm{CON}_p, \SAT^c\} \to \mathrm{NE}$, and $\TFNP \to \neg(\TFNP \subseteq \FP)$. In particular, $\mathrm{DISJ}$ implies $\mathrm{CON} \land \mathrm{CON}_p \land \SAT \land \mathrm{NE}$ (\id{disj_implies_lower_conjectures}).
+  \item \emph{Positive collapse under $\PClass = \NP$:} \id{PeqNP} refutes all six conjectures $\mathrm{DISJ}$, $\mathrm{CON}$, $\mathrm{CON}_p$, $\SAT^c$, $\SAT$, and $\mathrm{NE}$ simultaneously (\id{pudlak_positive_collapse_chain}, \id{pEqNP_refutes_all_conjectures}).
+  \item \emph{Interface bridges:} Under explicit {\small\texttt{POptimalSAT\allowbreak{}CompleteTFNPBridge}} (and {\small\texttt{SearchToDecision\allowbreak{}Bridge}}), $\TFNP \to \SAT^c \land \mathrm{NE} \land \neg(\TFNP \subseteq \FP)$ (\id{pudlak_conjecture_interface_web}, \id{tfnp_implies_lower_conjectures_of_bridge}).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Finite Consistency Towers, Optimality Criterion, and Cryptographic/$\mathrm{Res}(k)$ Bridges]
+\label{thm:pudlak-tower}
+In \id{PudlakFiniteConsistencyTower} (459 lines), \id{PudlakCryptographicAndOracleSeparations} (403 lines), and \id{FiniteDomainIncompletenessAtlas}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Quantitative finite incompleteness and strict consistency towers (choice-free):} Every linear- or polynomial-overhead finitistic first-order system obeys Pudlák's quantitative lower bound on proofs of $\mathrm{Con}_T(n)$ (\id{pudlak_finite_incompleteness_tower}, \id{poly_finite_incompleteness_tower}), yielding the concrete reflection tower $T \subsetneq_p T + \forall x\,\mathrm{Con}_T(x)$ (\id{reflProof_consistency_tower}) and the strict iterated hierarchy $\neg\id{Simulates}(\id{iterCon}\ C_s\ P\ i,\ \id{iterCon}\ C_s\ P\ j)$ for $i < j$ whenever no stage polynomially proves its own consistency (\id{iterCon_strict_hierarchy}, axioms $\{\texttt{propext}, \texttt{Quot.sound}\}$).
+  \item \emph{Universal finite-consistency optimality and canonical pairs:} For any admissible consistency criterion \id{ConsistencyCriterionData} $D$ (non-vacuously model-checked on \id{semConsistencyCriterion} via \id{truthRel}), existence of an optimal proof relation is equivalent to existence of a system universally proving finite consistency of all admissible systems (\id{optimal_iff_universal_finite_consistency}, choice-free). Complete disjoint $\NP$ pairs exist iff some Cook--Reckhow verifier's canonical pair is complete (\id{disj_complete_iff_universal_ref_pair}, \id{complete_disjNP_equiv_canonicalPair}).
+  \item \emph{Cryptographic and weak-system separations:} Any injective function with a hard-core predicate yields an inseparable disjoint $\NP$ pair (\id{owf_implies_hard_disjoint_np_pair}), implies $\mathrm{NE}$ (\id{owf_implies_conjNE}), and rules out weakly automatizable optimal proof systems (\id{owf_optimal_not_weaklyAutomatizable}); any one-way permutation implies $\TFNP \not\subseteq \FP$ (\id{owp_implies_hard_tfnp}); and $\mathrm{Res}(k)$ cannot polynomially prove reflection for $\mathrm{Res}(k+1)$ (\id{resK_reflection_incompleteness}). All pieces combine with the repository's diagonalization and disjoint-$\NP$-pair atlases in \id{finite_domain_incompleteness_atlas} and \id{finite_domain_boundary_atlas}.
+\end{enumerate}
+\end{theorem}
+
 \section{Formalization Architecture, Verification Metrics, and Limitations}
 \label{sec:verification}
 
-\subsection{Kernel Audit Across All 12 Published Modules}
+\subsection{Kernel Audit Across All 32 Published Modules}
 \label{sec:audit}
 
-\Cref{tab:modules} reports exact counts extracted directly from the Lean~4.34.0 kernel environment (\id{env.constants.toList}, \id{Lean.collectAxioms}, \id{Lean.isNoncomputable}) over \texttt{joshlf/pnp} at commit \texttt{67517f5} (the 12 modules were introduced at \texttt{f7be32c} and verified byte-identical at \texttt{67517f5}). Across all 31,731 source lines (79.93~MiB compiled \texttt{.olean}s), the kernel records 3,414 constants (1,512 exported, 683 axiom-free \texttt{\#[]}, 2,188 choice-free [64.1\%], 3,402 computable [99.65\%], 12 \texttt{noncomputable}), with zero \texttt{sorryAx} occurrences and zero custom axioms. Every theorem in \cref{tab:headline} depends exclusively on Lean~4's three standard axioms $\{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$.
+\Cref{tab:modules} reports exact counts extracted in a single pass directly from the Lean~4.34.0 kernel environment (\id{env.header.moduleData}, transitive axiom traversal, \id{Lean.isNoncomputable}) over \texttt{joshlf/pnp} at commit \texttt{8f9b0c42} (verified byte-identical across all 32 modules). Across 45,116 source lines (108,973.5~KiB = 106.42~MiB compiled \texttt{.olean}s), the kernel records 6,041 declarations: 3,910 exported, 1,109 axiom-free \texttt{\#[]} (18.36\%), 3,767 choice-free (62.36\%), 2,274 using \texttt{Classical.choice} (37.64\%), 6,004 computable (99.39\%), and 37 \texttt{noncomputable} (0.61\%), with zero \texttt{sorryAx} occurrences and zero custom axioms. Only 1 of 32 modules sets \texttt{maxHeartbeats} ({\small\texttt{Bogdanov\allowbreak{}Trevisan\allowbreak{}BlackBoxBarrier.lean}}, line~1344, \texttt{400000}; 0/20 across the 20 new modules), and 28 of 32 modules contain zero direct \texttt{import Mathlib} statements (only {\small\texttt{Hirahara\allowbreak{}BerlekampWelchCore}}, {\small\texttt{IPZSparsification\allowbreak{}Core}}, {\small\texttt{IPZSparsification\allowbreak{}LemmaBounds}}, and {\small\texttt{PichBoundedArith\allowbreak{}CircuitLBCore}} import targeted Mathlib lemmas directly). Every theorem in \cref{tab:headline,tab:headline-ext} depends exclusively on subsets of Lean~4's three standard axioms $\{\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}\}$.
 
 \begin{table}[t]
 \centering
-\caption{Per-module Lean~4.34.0 kernel audit across the 12 published modules (\texttt{joshlf/pnp} commit \texttt{67517f5}). ``\#[]'' = zero axioms, ``CF'' = choice-free (no \texttt{Classical.choice}), ``Comp'' = computable, ``NC'' = \texttt{noncomputable}. Every module has zero \texttt{sorryAx} and zero custom axioms.}
+\caption{Per-module Lean~4.34.0 kernel audit across all 32 published modules (\texttt{joshlf/pnp} commit \texttt{8f9b0c42}). ``\#[]'' = zero axioms, ``CF'' = choice-free, ``Comp'' = computable, ``NC'' = \texttt{noncomputable}. Every module has zero \texttt{sorryAx} and zero custom axioms; only \id{BogdanovTrevisanBlackBoxBarrier} sets \texttt{maxHeartbeats} (400,000).}
 \label{tab:modules}
-\footnotesize
-\setlength{\tabcolsep}{4pt}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
 \begin{tabular}{@{}lrrrrrrrr@{}}
 \toprule
 \textbf{Module (\texttt{PNP/*.lean})} & \textbf{LoC} & \textbf{Total} & \textbf{Exp.} & \textbf{\texttt{\#[]}} & \textbf{CF} & \textbf{Comp} & \textbf{NC} & \textbf{\texttt{.olean} (KiB)} \\
 \midrule
-\id{ImpagliazzoFiveWorldsCore}          & 3,484 &   569 &   423 &  86 &   270 &   569 &  0 & 11,925.8 \\
-\id{ImpagliazzoLevinFiveWorlds}         & 3,188 &   262 &    86 &  24 &   121 &   259 &  3 &  8,655.3 \\
-\id{BogdanovTrevisanAMDerandCore}       & 3,483 &   385 &   100 & 125 &   292 &   383 &  2 &  6,628.4 \\
-\id{BogdanovTrevisanReductionCore}      & 3,212 &   324 &   160 &  85 &   181 &   322 &  2 &  7,040.3 \\
-\id{BogdanovTrevisanMatrixIP2}          & 2,394 &    97 &    26 &   1 &    42 &    97 &  0 &  5,348.4 \\
-\id{BogdanovTrevisanBlackBoxBarrier}    & 2,193 &   171 &    51 &  19 &   108 &   170 &  1 &  6,357.1 \\
-\id{HiraharaBerlekampWelchCore}         & 2,868 &   359 &   177 &  92 &   281 &   359 &  0 &  7,263.1 \\
-\id{HiraharaRSHadamardCodec}            & 3,472 &   346 &   246 &  72 &   245 &   346 &  0 &  6,203.9 \\
-\id{HiraharaUnivInterpCore}             & 2,720 &   377 &    59 &  68 &   304 &   377 &  0 &  8,547.8 \\
-\id{HiraharaNonBlackBoxGapKt}           & 2,496 &   226 &    67 &  25 &   116 &   222 &  4 &  6,103.5 \\
-\id{YapThirdLevelCollapseCore}          & 1,839 &   252 &    88 &  74 &   191 &   252 &  0 &  7,163.1 \\
-\id{WorstToAverageMetaComplexityAtlas}  &   382 &    46 &    29 &  12 &    37 &    46 &  0 &    608.9 \\
+\tid{ImpagliazzoFiveWorldsCore}                & 3,484 &   569 &   423 &  86 &   270 &   569 &  0 & 11,926.2 \\
+\tid{ImpagliazzoLevinFiveWorlds}               & 3,188 &   262 &    86 &  24 &   121 &   259 &  3 &  8,655.3 \\
+\tid{BogdanovTrevisanAMDerandCore}             & 3,483 &   385 &   100 & 125 &   292 &   383 &  2 &  6,628.4 \\
+\tid{BogdanovTrevisanReductionCore}            & 3,212 &   324 &   160 &  85 &   181 &   322 &  2 &  7,040.3 \\
+\tid{BogdanovTrevisanMatrixIP2}                & 2,394 &    97 &    26 &   1 &    42 &    97 &  0 &  5,348.4 \\
+\tid{BogdanovTrevisanBlackBoxBarrier}          & 2,193 &   171 &    51 &  19 &   108 &   170 &  1 &  6,357.1 \\
+\tid{HiraharaBerlekampWelchCore}               & 2,868 &   359 &   177 &  92 &   281 &   359 &  0 &  7,263.1 \\
+\tid{HiraharaRSHadamardCodec}                  & 3,472 &   346 &   246 &  72 &   245 &   346 &  0 &  6,203.9 \\
+\tid{HiraharaUnivInterpCore}                   & 2,720 &   377 &    59 &  68 &   304 &   377 &  0 &  8,547.8 \\
+\tid{HiraharaNonBlackBoxGapKt}                 & 2,496 &   226 &    67 &  25 &   116 &   222 &  4 &  6,103.5 \\
+\tid{YapThirdLevelCollapseCore}                & 1,839 &   252 &    88 &  74 &   191 &   252 &  0 &  7,163.2 \\
+\tid{WorstToAverageMetaComplexityAtlas}        &   382 &    46 &    29 &  12 &    37 &    46 &  0 &    608.9 \\
 \midrule
-\textbf{Total (12 modules)}             & \textbf{31,731} & \textbf{3,414} & \textbf{1,512} & \textbf{683} & \textbf{2,188} & \textbf{3,402} & \textbf{12} & \textbf{81,845.6} \\
+\textbf{Baseline Subtotal (12 modules)}        & \textbf{31,731} & \textbf{3,414} & \textbf{1,512} & \textbf{683} & \textbf{2,188} & \textbf{3,402} & \textbf{12} & \textbf{81,846.2} \\
+\midrule
+\tid{KolmogorovRandomStringsCore}              & 1,126 &   180 &   161 &   2 &   125 &   176 &  4 &  1,839.2 \\
+\tid{ABKMRGeneratorDistinguisherFromRK}        & 1,497 &   225 &   203 &   5 &   170 &   222 &  3 &  3,404.6 \\
+\tid{ABKMRPSPACEAndNEXPInRK}                   &   802 &   103 &    97 &  18 &    31 &   102 &  1 &  1,102.5 \\
+\tid{PowerFromRandomStringsAtlas}              &   390 &     5 &     5 &   0 &     0 &     5 &  0 &    119.5 \\
+\tid{IPZSparsificationCore}                    &   589 &   128 &   122 &  20 &    34 &   128 &  0 &    806.0 \\
+\tid{IPZSparsificationLemmaBounds}             & 1,137 &   200 &   190 &  11 &    67 &   200 &  0 &  2,843.6 \\
+\tid{IPZSERFReductionsAndETHSETH}              & 1,604 &   397 &   384 &  41 &   206 &   397 &  0 &  4,014.4 \\
+\tid{SparsificationAndFineGrainedETHAtlas}     &   196 &    26 &    26 &   0 &     2 &    26 &  0 &    181.2 \\
+\tid{RazborovCircuitLowerBoundFormulaCore}     & 1,239 &   565 &   481 & 170 &   547 &   565 &  0 &  6,139.6 \\
+\tid{RazborovPRGToUnprovabilityEngine}         &   903 &   104 &    82 &   9 &    84 &   104 &  0 &    954.8 \\
+\tid{RazborovSplitBAAndNaturalProofsBridge}    &   547 &    84 &    65 &  31 &    75 &    84 &  0 &    851.8 \\
+\tid{CircuitLowerBoundUnprovabilityAtlas}      &   201 &     4 &     4 &   0 &     0 &     4 &  0 &    248.5 \\
+\tid{PichBoundedArithCircuitLBCore}            &   934 &   273 &   249 & 107 &   139 &   258 & 15 &  2,179.6 \\
+\tid{PichV0UnconditionalUnprovability}         &   266 &    24 &    24 &   1 &     4 &    24 &  0 &    463.7 \\
+\tid{PichTNC1FormulaApproxBarrier}             &   247 &    18 &    18 &   0 &     1 &    18 &  0 &    261.9 \\
+\tid{PichBoundedArithCircuitLBAtlas}           &   170 &     6 &     6 &   0 &     0 &     6 &  0 &    518.1 \\
+\tid{FiniteDomainIncompletenessConjecturesCore}&   493 &    94 &    94 &   3 &     7 &    94 &  0 &    333.7 \\
+\tid{PudlakFiniteConsistencyTower}             &   459 &    98 &    96 &   8 &    83 &    98 &  0 &    435.5 \\
+\tid{PudlakCryptographicAndOracleSeparations}  &   403 &    84 &    82 &   0 &     4 &    82 &  2 &    302.6 \\
+\tid{FiniteDomainIncompletenessAtlas}          &   182 &     9 &     9 &   0 &     0 &     9 &  0 &    126.4 \\
+\midrule
+\textbf{New Pillars Subtotal (20 modules)}     & \textbf{13,385} & \textbf{2,627} & \textbf{2,398} & \textbf{426} & \textbf{1,579} & \textbf{2,602} & \textbf{25} & \textbf{27,127.4} \\
+\textbf{Grand Total (32 modules)}              & \textbf{45,116} & \textbf{6,041} & \textbf{3,910} & \textbf{1,109} & \textbf{3,767} & \textbf{6,004} & \textbf{37} & \textbf{108,973.5} \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-\subsection{Inventory of the 12 Noncomputable Declarations}
+\subsection{Inventory of the 37 Noncomputable Declarations}
 \label{sec:nc}
 
-Seven of the 12 modules---including the entire Berlekamp--Welch RREF solver, concatenated RS/Hadamard codec, universal \id{UnivProg} interpreter, clocked Yap collapse, and master atlas---are 100\% computable. The remaining 12 \texttt{noncomputable} declarations (0.35\% of kernel constants) play three transparent proof-side roles:
+Twenty-two of the 32 modules---including the entire Berlekamp--Welch RREF solver, concatenated RS/Hadamard codec, universal \id{UnivProg} interpreter, clocked Yap collapse, all four IPZ sparsification modules, and all four Razborov (1995) unprovability modules---are 100\% computable. The remaining 37 \texttt{noncomputable} declarations (0.61\% of kernel constants; full line-level table in \texttt{ARTIFACT\_MAP.md}) serve six transparent roles:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \emph{Impagliazzo--Levin proof accounting (3 declarations in \id{ImpagliazzoLevinFiveWorlds}):} private \id{instDecidableIlGoodTriple} (\id{Classical.propDecidable} for the existential uniqueness predicate \id{ilGoodTriple}), \id{ilGoodHitCount} (counting good triples via that instance), and \id{ilInvAlg} (extracting polynomial coin-length bounds via \texttt{.choose} while its underlying transducer \id{ilInvRun} is computable).
-  \item \emph{Unbounded interactive-proof provers (5 declarations across the Bogdanov--Trevisan modules):} \id{amWitnessSlots} and \id{ip2BestW} (\id{BogdanovTrevisanAMDerandCore}), \id{btHonestSlot} and \id{btHonestW} (\id{BogdanovTrevisanReductionCore}), and \id{gsPackWitness} (\id{BogdanovTrevisanBlackBoxBarrier}) construct unbounded Arthur--Merlin and $\IP[2]$ prover witness vectors via \id{Classical.choose} and \id{argmaxBy}, matching the non-constructive specification of unbounded provers.
-  \item \emph{Universal-constant parameter selection (4 declarations in \id{HiraharaNonBlackBoxGapKt}):} private \id{nwAmpConst} extracts the fixed constant $c_F$ from \id{hasBMKtBound_comp_bmPoly} applied to the compiled NW generator \id{nwAmpCoreW}, and the three derived parameter helpers \id{nwAmpN}, \id{nwAmpPrime}, and \id{nwAmpK} inherit \texttt{noncomputable} solely by referencing \id{nwAmpConst}.
+  \item \emph{Impagliazzo--Levin proof accounting (3 declarations in \id{ImpagliazzoLevinFiveWorlds}):} private \id{instDecidableIlGoodTriple}, \id{ilGoodHitCount}, and \id{ilInvAlg} (whose underlying transducer \id{ilInvRun} is computable).
+  \item \emph{Unbounded interactive-proof provers (5 declarations across the Bogdanov--Trevisan modules):} \id{amWitnessSlots}, \id{ip2BestW}, \id{btHonestSlot}, \id{btHonestW}, and \id{gsPackWitness} construct unbounded Arthur--Merlin and $\IP[2]$ prover witnesses via \id{Classical.choose} and \id{argmaxBy}.
+  \item \emph{Universal-constant parameter selection (4 declarations in \id{HiraharaNonBlackBoxGapKt}):} private \id{nwAmpConst} extracts $c_F$ from \id{hasBMKtBound_comp_bmPoly}, with \id{nwAmpN}, \id{nwAmpPrime}, and \id{nwAmpK} referencing it.
+  \item \emph{Undecidable Kolmogorov-randomness indicators (8 declarations across 3 ABKMR modules):} \id{rkGapBool}, \id{rkBool}, \id{rkHalfBool}, and \id{rksGapBool} (\id{KolmogorovRandomStringsCore}), their fixed-length wrappers \id{rk1FinPred}, \id{rks1FinPred}, and \id{rkHalfFinPred} (\id{ABKMRGeneratorDistinguisherFromRK}), and \id{badPrefixesHalf} (\id{ABKMRPSPACEAndNEXPInRK}) classically indicate the undecidable sets $\RK$ and $\RKS$ (whereas $\RKt$ uses the computable decider \id{decideInRKt_c}).
+  \item \emph{Real-valued finite probability and polynomial-design helpers (15 declarations in {\small\texttt{PichBoundedArith\allowbreak{}CircuitLBCore}}):} real-valued mass/advantage functions (\id{hybMass}, \id{genMass}, \id{unifMass}, \id{seedCard}, \id{adv}, \id{agreeMass}), finite-set $\NW$ coordinate/junta formula builders (\id{juntaFormula}, \id{merge}, \id{mergeEquiv}, \id{sharedCoords}, \id{blockFn}, \id{reconSubst}, \id{reconFormula}), and Mathlib $R[X]$ design constructors (\id{polyOf}, \id{polyDesign}).
+  \item \emph{Existential OWF disjoint-pair indicator (2 declarations in {\small\texttt{Pudlak\allowbreak{}Cryptographic\allowbreak{}AndOracle\allowbreak{}Separations}}):} \id{owfLang} (\id{Classical.propDecidable} for $\exists x, f(x)=y \land B(x)=b$) and \id{owfPair}.
 \end{enumerate}
 
 \subsection{Limitations and Modeling Boundaries}
 \label{sec:limitations}
 
-We highlight four concrete boundaries where our formal theorems are weaker than or differently parametrized from the broadest informal literature statements:
+We summarize nine concrete boundaries where our formal statements are parameterized or narrower than the broadest informal literature formulations:
 \begin{enumerate}[leftmargin=1.5em]
-  \item \emph{Joint query-tuple smoothness for multi-query black-box reductions.} While our 1-query barrier (\id{bogdanov_trevisan_unconditional_1query}) requires no distributional smoothness hypothesis, our multi-query barrier (\id{bogdanov_trevisan_quasi_uniform_multi_query}) assumes \id{JointQuasiUniformBBReduction}---a pointwise density bound $B$ on the \emph{joint} $q$-tuple relative to $D_d^q$. \citet{bogdanov2003worst,bogdanov2006worst} prove the stronger result for arbitrary (possibly correlated, non-smooth) non-adaptive $q$-query reductions using recursive conditional heavy-query hiding and histogram approximation. Extending \id{BogdanovTrevisanMatrixIP2} to correlated query distributions remains open work.
-  \item \emph{Conditional bridge for Pessiland exclusion.} \Cref{cor:pessiland} (\id{pessiland_excluded_under_gapBMKt_owf_bridge}) takes an explicit hypothesis \id{hBridge} asserting that worst-case $\prBPP$ approximability of $\GapBMKt$ implies $\DistNP \subseteq \HeurBPP$ or $\id{ExistsOWF}$. Mechanizing an unconditional bridge (e.g., combining \citet{hirahara2018nonblackbox} with \citet{liu2020on}'s equivalence between average-case $\Kt$ hardness and one-way functions inside our clocked \id{BinaryMachine} framework) is left for future development.
-  \item \emph{Uniform cryptographic adversaries and exact decryption.} \Cref{def:crypto} defines \id{IsOWF} and \id{PKCScheme} against uniform \id{PPTAlg} adversaries (not non-uniform $\Ppoly$ circuits), requires exact zero-error decryption in \id{PKCScheme.correct}, and relies on classical \texttt{by\_cases} for the exhaustiveness conjunct of \id{five_worlds_partition_universe}.
-  \item \emph{Concrete polynomial exponents and constants.} Compiling word transducers onto a single-tape \id{BinaryMachine} yields explicit but large concrete constants (e.g., the exponent $7$ and $n \ge 2^{26}$ threshold in \cref{thm:il}, and $q > 8000$ in \cref{thm:hirahara}). Because all complexity classes are invariant up to polynomial overhead, these constants affect neither asymptotic validity nor kernel soundness.
+  \item \emph{Joint query-tuple smoothness for multi-query black-box reductions (\cref{sec:bt-yap}).} While our 1-query barrier (\id{bogdanov_trevisan_unconditional_1query}) requires no distributional smoothness, our multi-query barrier (\id{bogdanov_trevisan_quasi_uniform_multi_query}) assumes {\small\texttt{JointQuasiUniform\allowbreak{}BBReduction}}---a pointwise density bound $B$ on the \emph{joint} $q$-tuple relative to $D_d^q$. \citet{bogdanov2003worst,bogdanov2006worst} handle arbitrary correlated non-adaptive $q$-query reductions via recursive conditional heavy-query hiding.
+  \item \emph{Conditional bridge for Pessiland exclusion (\cref{sec:hirahara}).} \Cref{cor:pessiland} takes an explicit hypothesis \id{hBridge} instead of proving an unconditional clocked-\id{BinaryMachine} \citet{liu2020on} $\Kt$-to-OWF equivalence.
+  \item \emph{Uniform cryptographic adversaries and exact decryption (\cref{sec:fiveworlds}).} \Cref{def:crypto} quantifies over uniform \id{PPTAlg} adversaries (not non-uniform $\Ppoly$ circuits), enforces zero-error decryption in \id{PKCScheme.correct}, and uses classical \texttt{by\_cases} for the exhaustiveness conjunct of \id{five_worlds_partition_universe}; single-tape compilation also produces explicit large concrete constants ($n \ge 2^{26}$ in \cref{thm:il}, $q > 8000$ in \cref{thm:hirahara}).
+  \item \emph{ABKMR machine-overhead coders and uniform OTM interfaces (\cref{sec:abkmr}).} Finite-circuit $\BPP$/$\mathrm{PromiseBPP}$/$\MA$ derandomizations take explicit \id{CircuitBallCoder} / \id{BadPrefixEnumerator} machine-overhead parameters, and full uniform \id{OracleTapeMachine} inclusions $\id{InBM_PSPACE} \subseteq \PClass^{\RK}$ and $\id{InBM_NEXP} \subseteq \NP^{\RK}$ are isolated behind {\small\texttt{PSPACEInPRK\allowbreak{}Interface}} and {\small\texttt{ABKMRNEXPInNPRK\allowbreak{}Interface}}.
+  \item \emph{IPZ abstract \id{TimeModel} and \id{Efficient} hypotheses (\cref{sec:ipz}).} While the Sparsification Lemma and all combinatorial graph reductions are proved unconditionally, the $\ETH$/$\SETH$ time-complexity transfers operate in an abstract \id{TimeModel} assuming \id{SERF.Efficient} $M$ for each named reduction; SERFs are disjunctive truth-table reductions, and $3$-$\SAT \to 3$-Coloring plus reverse SERFs from graph problems back to $3$-$\SAT$ are omitted.
+  \item \emph{Razborov (1995) custom \id{SplitBAProof} and PRG hypotheses (\cref{sec:razborov95}).} Unconditional linear-size Craig interpolation is mechanized for the custom split calculus \id{SplitBAProof} (not derived from full syntactic cut-elimination in non-split $S^2_2(\alpha)$); unprovability of general circuit lower bounds is conditional on \id{HasStrongPRG}/\id{HasStrongBitSizePRG}/\id{PRFSecure}/\id{DemiSecurePRF} and uses explicit witnessing/code-simulation interfaces for $\mathrm{PV}_1$--$S^2_2$.
+  \item \emph{Pich (2015) translation interfaces and De Morgan formula scope (\cref{sec:pich15}).} Witnessed $V^0$ unprovability (\id{v0_cannot_prove_witnessed_lb_len0}) is unconditional, whereas plain $V^0$ and $V\NCone$ barriers isolate the KPT-student-to-$\NW$-distinguisher step in {\small\texttt{ParityNW\allowbreak{}StudentTranslation}} and \id{NWStudentTranslation}; $T_{\NCone}$ is represented via $V\NCone$'s $\NCone$-witnessing property; and the parity bounds apply to De Morgan formulas of size $< m$ (not Håstad's average-case $\ACzero$ bounds).
+  \item \emph{Pudlák (2017) open conjecture arrows and interface bridges (\cref{sec:pudlak17}).} Neither $\mathrm{CON}_p \to \SAT$ nor $\TFNP \to \mathrm{CON}$ is known or asserted; $\TFNP \to \{\SAT^c, \mathrm{NE}\}$ and the universal finite-consistency optimality equivalence are parameterized on explicit interfaces ({\small\texttt{SearchToDecision\allowbreak{}Bridge}}, {\small\texttt{POptimalSAT\allowbreak{}CompleteTFNPBridge}}, {\small\texttt{ConsistencyCriterion\allowbreak{}Data}}, model-checked via {\small\texttt{semConsistency\allowbreak{}Criterion}}).
+  \item \emph{No open conjecture resolved.} Nothing in this 32-module library resolves $\PClass$ vs.\ $\NP$, $\ETH$, $\SETH$, $\mathrm{Pessiland}$, existence of one-way functions, super-polynomial circuit lower bounds, or any conjecture in Pudlák's web.
 \end{enumerate}
 
 \section{Related Work}
 \label{sec:related}
 
 \paragraph{Classical Literature.}
-Average-case complexity was founded by \citet{levin1986average} and developed systematically by \citet{bendavid1992theory}, \citet{impagliazzo1990no}, \citet{impagliazzo1995personal}, and the survey of \citet{bogdanov2006average}. The cryptographic foundations connecting one-way functions, hard-core predicates, leftover hashing, and pseudorandom generators trace to \citet{yao1982theory}, \citet{goldreich1989hardcore}, \citet{impagliazzo1989pseudorandom}, \citet{nisan1994hardness}, \citet{hastad1999pseudorandom}, and \citet{sudan2001pseudorandom}. Black-box obstructions to worst-to-average-case reductions began with \citet{feigenbaum1993random} for random self-reducibility and reached full non-adaptive generality in \citet{bogdanov2003worst} (\emph{FOCS} 2003; journal version \citet{bogdanov2006worst}, \emph{SICOMP} 2006), building on \citet{goldwasser1986private}, \citet{adleman1978two}, and \citet{yap1983some}. Meta-complexity was crystallized by \citet{kabanets2000circuit} and \citet{allender2006power}, leading to \citet{hirahara2018nonblackbox,hirahara2023nonblackbox}'s non-black-box worst-to-average-case reduction for $\mathrm{Gap}\Kt$, \citet{liu2020on}'s equivalence between one-way functions and average-case $\Kt$ hardness, and \citet{hirahara2022np}'s $\NP$-hardness results for partial meta-complexity. Unique Reed--Solomon decoding via linear systems originates in \citet{welch1986error} and \citet{gemmell1992highly}.
+Average-case complexity was founded by \citet{levin1986average} and developed by \citet{bendavid1992theory}, \citet{impagliazzo1990no}, \citet{impagliazzo1995personal}, and \citet{bogdanov2006average}. The cryptographic and pseudorandomness foundations trace to \citet{yao1982theory}, \citet{goldreich1989hardcore}, \citet{impagliazzo1989pseudorandom}, \citet{nisan1994hardness}, \citet{hastad1999pseudorandom}, and \citet{sudan2001pseudorandom}. Black-box obstructions to worst-to-average-case reductions began with \citet{feigenbaum1993random} and reached general non-adaptive form in \citet{bogdanov2003worst,bogdanov2006worst}, building on \citet{goldwasser1986private}, \citet{adleman1978two}, and \citet{yap1983some}. Meta-complexity was crystallized by \citet{kabanets2000circuit}, \citet{impagliazzo2002search}, and \citet{allender2006power}, leading to \citet{hirahara2018nonblackbox,hirahara2023nonblackbox}, \citet{liu2020on}, \citet{korten2021hardest}, and \citet{hirahara2022np}; unique Reed--Solomon decoding originates in \citet{welch1986error} and \citet{gemmell1992highly}. Fine-grained $\ETH$/$\SETH$ and the Sparsification Lemma originate in \citet{impagliazzo2001complexity,impagliazzo2001which}. Bounded-arithmetic unprovability and finite-domain incompleteness build on \citet{pudlak1986length}, \citet{krajicek1991bounded}, \citet{razborov1995unprovability}, \citet{razborov1997natural}, \citet{krajicek2004dual}, \citet{cook2010logical}, \citet{pich2015circuit}, and \citet{pudlak2017incompleteness}.
 
-\paragraph{Mechanized Complexity, Cryptography, and Coding Theory.}
-Substantial building blocks across this domain have already been formalized in Lean~4 and Coq. Most notably, \id{cslib-frontier} (commit \texttt{2bc59443}) \citep{barrett2026cslib} already mechanizes:
+\paragraph{Mechanized Complexity, Kolmogorov Complexity, Fine-Grained Complexity, and Proof Complexity.}
+Substantial building blocks across these areas have already been formalized in Lean~4 and Coq. Most notably, \id{cslib-frontier} \citep{barrett2026cslib} already mechanizes:
 \begin{itemize}[leftmargin=1.5em]
-  \item Yap's (1983) third-level polynomial-hierarchy collapse (\id{Classes/PH/Yap.lean}: \id{PH_eq_SigmaP_three_of_SAT_mem_coNPPoly} and \id{PH_eq_SigmaP_three_inter_PiP_three_of_coNP_subset_NPPoly});
-  \item Berlekamp--Welch unique Reed--Solomon decoding, Reed--Solomon codes, and Hadamard codes (\id{Foundations/Data/Code/BerlekampWelch.lean}, \id{ReedSolomon.lean}, \id{Hadamard.lean}), alongside independent formalizations in Coq \id{infotheo} \citep{affeldt2020library} and Lean~4 \id{ArkLib} (\url{https://github.com/Verified-zkEVM/ArkLib});
-  \item Goldreich--Levin list decoding (\id{Crypto/Computational/GoldreichLevin/*}), Goldwasser--Sipser private-to-public coin simulation (\id{Classes/IP/Games/GoldwasserSipser.lean}), and the Leftover Hash Lemma (\id{Probability/Extractor/LeftoverHash.lean}, \id{Probability/MinEntropy/LeftoverHash.lean});
-  \item Distributional complexity classes $\DistNP$, $\mathsf{SampNP}$, $\AvgP$, and $\HeurP$, Levin's complete problem $(BH, U^{BH})$, and the Ben-David--Chor--Goldreich--Luby collapse $\DistNP \subseteq \HeurP \to \mathsf{E} = \mathsf{NE}$ (\id{Classes/AverageCase/*});
-  \item One-way functions implying $\PClass \ne \NP$ and Liu--Pass (2020) $\mathrm{OWF} \leftrightarrow \Kt$ characterizations (\id{Crypto/Computational/OneWay/NP.lean}, \id{LiuPass*.lean});
-  \item Hirahara's $\NP$-hardness of $\mathrm{MINKT}^*$ (\id{Computability/Kolmogorov/MINKTStar/Hardness.lean}) and average-case Kolmogorov/$\MCSP$ primitives (\id{Computability/Kolmogorov/AverageCase.lean}, \id{Computability/MCSP/ZeroErrorAverageCase.lean}).
+  \item Yap's (1983) third-level polynomial-hierarchy collapse (\id{Classes/PH/Yap.lean});
+  \item Berlekamp--Welch unique Reed--Solomon decoding, Reed--Solomon codes, and Hadamard codes (\id{Foundations/Data/Code/{BerlekampWelch,ReedSolomon,Hadamard}.lean}), alongside independent formalizations in Coq \id{infotheo} \citep{affeldt2020library} and Lean~4 \id{ArkLib} (\url{https://github.com/Verified-zkEVM/ArkLib});
+  \item Goldreich--Levin list decoding (\id{Crypto/Computational/GoldreichLevin/*}), Goldwasser--Sipser private-to-public coin simulation (\id{Classes/IP/Games/GoldwasserSipser.lean}), and the Leftover Hash Lemma (\id{Probability/{Extractor,MinEntropy}/LeftoverHash.lean});
+  \item Distributional classes $\DistNP$, $\mathsf{SampNP}$, $\AvgP$, and $\HeurP$, Levin completeness, and the Ben-David--Chor--Goldreich--Luby collapse (\id{Classes/AverageCase/*}), plus one-way functions and Liu--Pass $\mathrm{OWF} \leftrightarrow \Kt$ characterizations (\id{Crypto/Computational/OneWay/{NP,LiuPass*}.lean});
+  \item Thirty-four Kolmogorov-complexity modules under \id{Computability/Kolmogorov/*}---including \id{Basic}, \id{Invariance}, \id{Incompressibility}, \id{Incompleteness}, \id{TimeBounded/*}, \id{MKtP}, \id{MINKT}, \id{MINKTStar/*} (covering \citet{hirahara2022np}), \id{AverageCase.lean}, and \id{Kolmogorov/NisanWigderson.lean} ({\small\texttt{Reconstruction\allowbreak{}Decoder}}, \id{etimeBoundedComplexity_le_of_random})---as well as {\small\texttt{Computability/\allowbreak{}MCSP/\allowbreak{}ZeroError\allowbreak{}AverageCase.lean}};
+  \item The IPZ Sparsification Lemma and $\ETH \Leftrightarrow \text{sparse } 3\text{-}\SAT$ in a concrete machine model (\id{Computability/Complexity/FineGrained/Sparsification.lean}, \id{SatisfiabilityHypothesis.lean}, \id{CountingSparsification*.lean}, and \id{Logics/Propositional/ClauseSet/Sparsification/*});
+  \item Razborov--Rudich natural-proofs primitives (\id{Computability/Circuit/Boolean/NaturalProof/*}) and optimal proof-system definitions (\id{Optimal.lean}).
 \end{itemize}
-Independently, \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) formalize complexity and proof-complexity results in Lean~4 without overlapping the four main theorems here.
+Independently, \citet{mantinband2026pequalnp} (\id{open-goat/pequalnp-proofs}) formalize complexity and proof-complexity results (including Razborov--Rudich natural proofs and $\MCSP \in \NP$) in Lean~4 without overlapping our nine end-to-end pillars here.
 
-Against this prior art, our formalization does not claim first mechanization for Yap's collapse, Berlekamp--Welch/RS/Hadamard codes, Goldreich--Levin, Goldwasser--Sipser, Leftover Hash, or standalone distributional/$\Kt$ definitions. Instead, our verified first-in-any-prover contribution consists of four end-to-end results unified over one clocked \id{BinaryMachine} model: (1) Impagliazzo's Five Worlds exact partition with Impagliazzo--Levin's $\mathsf{ExistsOWF} \to \DistNP \not\subseteq \HeurBPP$; (2) the Bogdanov--Trevisan smooth non-adaptive black-box $\coNPpoly$ barrier wired through $\IP[2]$, $\AMpoly$, and clocked $\Sigma_3^p = \Pi_3^p$; (3) Hirahara's white-box $\GapBMKt$ errorless $\AvgP \to \prBPP$ worst-case approximation compiled end-to-end onto clocked machines; and (4) the explicit \id{switchedOracle} separation contrasting white-box \id{BMPolyTimeFn} compression invariance against extensional black-box oracles.
+Against this prior art, we make no claim of first mechanization for Yap's collapse, Reed--Solomon/Berlekamp--Welch/Hadamard codes, Goldreich--Levin, Goldwasser--Sipser, Leftover Hash, standalone distributional/$\Kt$/Kolmogorov/natural-proofs definitions, or standalone IPZ sparsification. Rather, our contribution is the integrated, kernel-verified 32-module architecture connecting Impagliazzo's Five Worlds and Impagliazzo--Levin, the Bogdanov--Trevisan smooth barrier with Yap's collapse, Hirahara's compiled white-box $\GapBMKt$ reduction and \id{switchedOracle} separation, ABKMR's unified $\RK$/$\RKt$/$\RKS$ oracle derandomization and $\mathrm{AVOID}$/$\mathrm{KP}$/easy-witness bridges, IPZ combinatorial graph SERFs, Razborov (1995) and Pich (2015) bounded-arithmetic unprovability barriers, and Pudlák's (2017) finite-domain incompleteness web.
 
 \section{Conclusion}
 \label{sec:conclusion}
 
-We have presented a 12-module, 31,731-line Lean~4 formalization uniting Impagliazzo's Five Worlds, the Impagliazzo--Levin one-way function reduction, a smooth non-adaptive fragment of the Bogdanov--Trevisan black-box barrier with Yap's third-level collapse, Hirahara's white-box $\GapBMKt$ worst-to-average-case reduction, and an explicit \id{switchedOracle} separation of white-box and black-box reductions. By anchoring every distributional solver, cryptographic scheme, interactive verifier, algebraic decoder, and universal interpreter in one clocked \id{BinaryMachine} model, the Lean~4.34.0 kernel verifies the entire 3,414-declaration stack with zero \texttt{sorry}s, zero custom axioms, and 99.65\% computability.
+We presented a 32-module, 45,116-line Lean~4 formalization uniting average-case complexity, black-box and non-black-box worst-to-average-case reductions, Kolmogorov random-string oracles, fine-grained sparsification, bounded-arithmetic circuit-lower-bound unprovability, and finite-domain incompleteness. Verified by the Lean~4.34.0 kernel at \texttt{joshlf/pnp} commit \texttt{8f9b0c42}, the stack comprises 6,041 declarations with zero \texttt{sorry}s, zero custom axioms, 99.39\% computability, 62.36\% choice-freedom, and only one local \texttt{maxHeartbeats} annotation across 32 modules.
 
-Three natural extensions follow directly from the modeling boundaries documented in \cref{sec:limitations}: generalizing \id{BogdanovTrevisanMatrixIP2} from jointly quasi-uniform query tuples to arbitrary correlated multi-query non-adaptive reductions via conditional heavy-query hiding, discharging the \id{hBridge} hypothesis in \cref{cor:pessiland} unconditionally via a clocked \id{BinaryMachine} Liu--Pass $\Kt$-to-OWF equivalence, and extending the cryptographic definitions in \cref{def:crypto} from uniform \id{PPTAlg} adversaries to non-uniform $\Ppoly$ circuits.
+Five concrete directions follow directly from the boundaries in \cref{sec:limitations}: generalizing \id{BogdanovTrevisanMatrixIP2} to correlated multi-query reductions via conditional heavy-query hiding, discharging \id{hBridge} in \cref{cor:pessiland} via a clocked \id{BinaryMachine} Liu--Pass $\Kt$-to-OWF equivalence, instantiating ABKMR's \id{PSPACEInPRKInterface} and \id{ABKMRNEXPInNPRKInterface} on physical \id{OracleTapeMachine}s, compiling IPZ's \id{TimeModel} and \id{SERF.Efficient} obligations onto clocked \id{BinaryMachine}s, and discharging Pich's \id{ParityNWStudentTranslation} and \id{NWStudentTranslation} interfaces directly from syntactic KPT students.
 
 \paragraph{Acknowledgments.}
 Portions of this manuscript, its formalization architecture, and its verification scripts were authored by an AI agent acting on Josh Liebow-Feeser's behalf. All theorem statements, kernel declaration counts, axiom dependencies, and computability audits were independently verified against the Lean~4.34.0 kernel on the published \texttt{joshlf/pnp} repository.

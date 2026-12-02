@@ -1,17 +1,19 @@
-# Artifact Map: Average-Case Complexity, Black-Box Barriers, and Non-Black-Box Meta-Complexity in Lean 4
+# Artifact Map for Average-Case Complexity, Meta-Complexity, Fine-Grained Sparsification, and Unprovability in Lean 4
+
+> **AI Authorship Disclosure:** Portions of this artifact map and its underlying audit scripts were authored by an AI agent acting on Josh Liebow-Feeser's behalf. Every count, line number, axiom list, and computability classification was verified directly against the Lean 4.34.0 kernel over the published `joshlf/pnp` codebase.
 
 - **Repository:** `https://github.com/joshlf/pnp`
-- **Verified commit:** `67517f5` (modules introduced at `f7be32c`, verified byte-identical at `67517f5`)
+- **Verified commit:** `8f9b0c42` (`https://github.com/joshlf/pnp/commit/8f9b0c4229eead23f7ae88615a1704df1896641d`)
 - **Toolchain:** Lean 4.34.0
-- **Totals across 12 modules:** `31,731` lines, `3,414` kernel constants (`1,512` exported, `683` axiom-free `#[]`, `2,188` choice-free [`64.1%`], `3,402` computable [`99.65%`], `12` `noncomputable`, `0` `sorryAx`, `0` custom axioms), `79.93 MiB` `.olean`s.
+- **Totals across 32 modules:** `45,116` lines (`31,731` baseline 12 + `13,385` new 20), `6,041` kernel constants (`3,910` exported, `1,109` axiom-free `#[]` [`18.36%`], `3,767` choice-free [`62.36%`], `2,274` Choice [`37.64%`], `6,004` computable [`99.39%`], `37` `noncomputable`, `0` `sorryAx`, `0` custom axioms), `1/32` `maxHeartbeats` (`BogdanovTrevisanBlackBoxBarrier.lean:1344`, `400000`), `28/32` zero direct `import Mathlib`, `108,973.5 KiB` (`106.42 MiB`) `.olean`s.
 
-## 1. Per-Module Kernel Audit
+## 1. Per-Module Kernel Audit (All 32 Modules)
 
-All counts below are extracted directly from the Lean 4.34.0 environment (`env.constants.toList`, `Lean.collectAxioms`, `Lean.isNoncomputable`) after importing `PNP.WorstToAverageMetaComplexityAtlas`.
+All counts below are extracted in a single pass directly from the Lean 4.34.0 environment (`env.header.moduleData`, transitive axiom walk, `Lean.isNoncomputable`) after importing the six capstone atlases (`WorstToAverageMetaComplexityAtlas`, `PowerFromRandomStringsAtlas`, `SparsificationAndFineGrainedETHAtlas`, `CircuitLowerBoundUnprovabilityAtlas`, `PichBoundedArithCircuitLBAtlas`, `FiniteDomainIncompletenessAtlas`).
 
 | # | Module (`PNP/*.lean`) | LoC | Total | Exported | `#[]` | CF | Choice | Comp | NC | `.olean` (KiB) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 1 | `ImpagliazzoFiveWorldsCore.lean` | 3,484 | 569 | 423 | 86 | 270 | 299 | 569 | 0 | 11,925.8 |
+| 1 | `ImpagliazzoFiveWorldsCore.lean` | 3,484 | 569 | 423 | 86 | 270 | 299 | 569 | 0 | 11,926.2 |
 | 2 | `ImpagliazzoLevinFiveWorlds.lean` | 3,188 | 262 | 86 | 24 | 121 | 141 | 259 | 3 | 8,655.3 |
 | 3 | `BogdanovTrevisanAMDerandCore.lean` | 3,483 | 385 | 100 | 125 | 292 | 93 | 383 | 2 | 6,628.4 |
 | 4 | `BogdanovTrevisanReductionCore.lean` | 3,212 | 324 | 160 | 85 | 181 | 143 | 322 | 2 | 7,040.3 |
@@ -21,13 +23,37 @@ All counts below are extracted directly from the Lean 4.34.0 environment (`env.c
 | 8 | `HiraharaRSHadamardCodec.lean` | 3,472 | 346 | 246 | 72 | 245 | 101 | 346 | 0 | 6,203.9 |
 | 9 | `HiraharaUnivInterpCore.lean` | 2,720 | 377 | 59 | 68 | 304 | 73 | 377 | 0 | 8,547.8 |
 | 10 | `HiraharaNonBlackBoxGapKt.lean` | 2,496 | 226 | 67 | 25 | 116 | 110 | 222 | 4 | 6,103.5 |
-| 11 | `YapThirdLevelCollapseCore.lean` | 1,839 | 252 | 88 | 74 | 191 | 61 | 252 | 0 | 7,163.1 |
+| 11 | `YapThirdLevelCollapseCore.lean` | 1,839 | 252 | 88 | 74 | 191 | 61 | 252 | 0 | 7,163.2 |
 | 12 | `WorstToAverageMetaComplexityAtlas.lean` | 382 | 46 | 29 | 12 | 37 | 9 | 46 | 0 | 608.9 |
-| | **Total** | **31,731** | **3,414** | **1,512** | **683** | **2,188** | **1,226** | **3,402** | **12** | **81,845.6 (79.93 MiB)** |
+| | **Baseline Subtotal (12 modules)** | **31,731** | **3,414** | **1,512** | **683** | **2,188** | **1,226** | **3,402** | **12** | **81,846.2 (79.93 MiB)** |
+| 13 | `KolmogorovRandomStringsCore.lean` | 1,126 | 180 | 161 | 2 | 125 | 55 | 176 | 4 | 1,839.2 |
+| 14 | `ABKMRGeneratorDistinguisherFromRK.lean` | 1,497 | 225 | 203 | 5 | 170 | 55 | 222 | 3 | 3,404.6 |
+| 15 | `ABKMRPSPACEAndNEXPInRK.lean` | 802 | 103 | 97 | 18 | 31 | 72 | 102 | 1 | 1,102.5 |
+| 16 | `PowerFromRandomStringsAtlas.lean` | 390 | 5 | 5 | 0 | 0 | 5 | 5 | 0 | 119.5 |
+| 17 | `IPZSparsificationCore.lean` | 589 | 128 | 122 | 20 | 34 | 94 | 128 | 0 | 806.0 |
+| 18 | `IPZSparsificationLemmaBounds.lean` | 1,137 | 200 | 190 | 11 | 67 | 133 | 200 | 0 | 2,843.6 |
+| 19 | `IPZSERFReductionsAndETHSETH.lean` | 1,604 | 397 | 384 | 41 | 206 | 191 | 397 | 0 | 4,014.4 |
+| 20 | `SparsificationAndFineGrainedETHAtlas.lean` | 196 | 26 | 26 | 0 | 2 | 24 | 26 | 0 | 181.2 |
+| 21 | `RazborovCircuitLowerBoundFormulaCore.lean` | 1,239 | 565 | 481 | 170 | 547 | 18 | 565 | 0 | 6,139.6 |
+| 22 | `RazborovPRGToUnprovabilityEngine.lean` | 903 | 104 | 82 | 9 | 84 | 20 | 104 | 0 | 954.8 |
+| 23 | `RazborovSplitBAAndNaturalProofsBridge.lean` | 547 | 84 | 65 | 31 | 75 | 9 | 84 | 0 | 851.8 |
+| 24 | `CircuitLowerBoundUnprovabilityAtlas.lean` | 201 | 4 | 4 | 0 | 0 | 4 | 4 | 0 | 248.5 |
+| 25 | `PichBoundedArithCircuitLBCore.lean` | 934 | 273 | 249 | 107 | 139 | 134 | 258 | 15 | 2,179.6 |
+| 26 | `PichV0UnconditionalUnprovability.lean` | 266 | 24 | 24 | 1 | 4 | 20 | 24 | 0 | 463.7 |
+| 27 | `PichTNC1FormulaApproxBarrier.lean` | 247 | 18 | 18 | 0 | 1 | 17 | 18 | 0 | 261.9 |
+| 28 | `PichBoundedArithCircuitLBAtlas.lean` | 170 | 6 | 6 | 0 | 0 | 6 | 6 | 0 | 518.1 |
+| 29 | `FiniteDomainIncompletenessConjecturesCore.lean` | 493 | 94 | 94 | 3 | 7 | 87 | 94 | 0 | 333.7 |
+| 30 | `PudlakFiniteConsistencyTower.lean` | 459 | 98 | 96 | 8 | 83 | 15 | 98 | 0 | 435.5 |
+| 31 | `PudlakCryptographicAndOracleSeparations.lean` | 403 | 84 | 82 | 0 | 4 | 80 | 82 | 2 | 302.6 |
+| 32 | `FiniteDomainIncompletenessAtlas.lean` | 182 | 9 | 9 | 0 | 0 | 9 | 9 | 0 | 126.4 |
+| | **New Pillars Subtotal (20 modules)** | **13,385** | **2,627** | **2,398** | **426** | **1,579** | **1,048** | **2,602** | **25** | **27,127.4 (26.49 MiB)** |
+| | **Grand Total (32 modules)** | **45,116** | **6,041** | **3,910** | **1,109** | **3,767** | **2,274** | **6,004** | **37** | **108,973.5 (106.42 MiB)** |
 
 ## 2. Paper-to-Lean Theorem & Definition Correspondence
 
-Every theorem listed below was audited via `Lean.collectAxioms`; all depend solely on Lean 4's standard axioms `{propext, Classical.choice, Quot.sound}` (`Std` in the table below), with zero `sorryAx` and zero custom axioms.
+Every theorem listed below was audited via `Lean.collectAxioms`; all depend solely on subsets of Lean 4's standard axioms `{propext, Classical.choice, Quot.sound}` (`Std` = all three; `CF` = `{propext, Quot.sound}` without `Classical.choice`), with zero `sorryAx` and zero custom axioms.
+
+### Pillars 1–4 — Impagliazzo Five Worlds, Bogdanov–Trevisan, Yap, and Hirahara (`Sections 2–5`)
 
 | Paper Item | Lean Identifier | Module | Line | Axioms |
 |---|---|---|---:|---|
@@ -54,7 +80,25 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 | Cor. 5.5 (Conditional `Pessiland` exclusion) | `pessiland_excluded_under_gapBMKt_owf_bridge`, `pessiland_excluded_implies_other_worlds` | `HiraharaNonBlackBoxGapKt.lean` | 2471, 2486 | `Std` |
 | Thm. 5.6 (Explicit `switchedOracle` separation & master atlas) | `switchedOracle`, `oracleTT`, `switchedOracle_agrees_most`, `hirahara_evades_bogdanov_trevisan_non_blackbox`, `hirahara_evades_bogdanov_trevisan`, `impagliazzo_bogdanov_trevisan_hirahara_atlas` | `WorstToAverageMetaComplexityAtlas.lean` | 99, 106, 156, 249, 308, 337 | `Std` |
 
-## 3. Complete Inventory of the 12 `noncomputable` Declarations
+### Pillars 5–9 — ABKMR '06, IPZ '01, Razborov '95, Pich '15, and Pudlák '17 (`Sections 6–10`)
+
+| Paper Item | Lean Identifier | Module | Line | Axioms |
+|---|---|---|---:|---|
+| Thm. 6.1 (Kolmogorov random sets, invariance, density, immunity) | `decideInRKt_c_iff`, `plainK_mutual_invariance`, `inRK_gap1_density_gt_half`, `rk_is_immune`, `chaitin_incompleteness_ceiling` | `KolmogorovRandomStringsCore.lean` | 307, 515, 818, 1047, 1101 | `Std` (`CF` on `plainK_mutual_invariance`, `rk_is_immune`) |
+| Thm. 6.2 (`R_K`/`R_{Kt}` distinguishing, 1-query NW reconstruction, hitting) | `bm_stretching_generator_distinguished_by_rk1`, `abkmr_nw_rk1_oracle_reconstruction`, `hammingBall_bias_card_le`, `rk_c_hits_every_dense_set` | `ABKMRGeneratorDistinguisherFromRK.lean` | 305, 595, 899, 964 | `Std` |
+| Thm. 6.3 (`BPP`, `PromiseBPP`, `tvQBF`/`MA` derandomization & OTM interfaces) | `bpp_in_zpp_RK1`, `bpp_in_zpp_RKt1`, `promiseBPP_in_P_RK_half`, `prg_derandomizes_shamirSelfCheck`, `np_rk1_derandomizes_ma_verifier`, `abkmr_pspace_in_p_rk`, `abkmr_nexp_in_np_rk`, `power_from_random_strings_grand_atlas` | `ABKMRPSPACEAndNEXPInRK.lean`, `PowerFromRandomStringsAtlas.lean` | 327, 376, 435, 511, 668, 646, 766, 348 | `Std` |
+| Thm. 7.1 (Unconditional IPZ Sparsification Lemma & work bound) | `sparsify_sat_iff`, `ipz_sparsification_lemma`, `ipz_work_bound`, `sparsify_then_split`, `sparsify_total_size` | `IPZSparsificationCore.lean`, `IPZSparsificationLemmaBounds.lean`, `SparsificationAndFineGrainedETHAtlas.lean` | 528, 1051, 1128, 71, 93 | `Std` |
+| Thm. 7.2 (SERF closure/transitivity & ETH/SETH consequences in `TimeModel`) | `subExp_of_serf`, `eth_of_seth`, `eth_iff_sparse`, `p_ne_np_of_eth`, `not_subExp_indSet_of_eth`, `eth_consequences`, `sparsificationAtlas` | `IPZSERFReductionsAndETHSETH.lean`, `SparsificationAndFineGrainedETHAtlas.lean` | 340, 1050, 1059, 1075, 1590, 120, 179 | `Std` |
+| Thm. 8.1 (`CircuitLB` equivalences, `sWPHP`, & `SplitBAProof` interpolation) | `circuitLB_iff_tau_tautology`, `swphp_ttGen_hard_table_count`, `extractInterpolant_sound`, `extractInterpolant_size_le` | `RazborovCircuitLowerBoundFormulaCore.lean` | 173, 263, 944, 894 | `Std` (`CF` on `swphp_ttGen_hard_table_count`) |
+| Thm. 8.2 (PRG-breaking unprovability, natural proofs bridge, & dichotomy) | `kptCandidateRefuterTest_exact_survivor_count`, `uniform_kpt_student_breaks_prg`, `splitBA_cannot_prove_bitSizeLB_under_prf`, `razborov_1995_main_unprovability_theorem`, `splitBA_bitSize_iff_natural_ttFormula_property`, `weak_vs_general_circuit_lb_dichotomy`, `circuit_lower_bound_unprovability_grand_atlas` | `RazborovPRGToUnprovabilityEngine.lean`, `RazborovSplitBAAndNaturalProofsBridge.lean`, `CircuitLowerBoundUnprovabilityAtlas.lean` | 478, 644, 754, 860, 346, 504, 191 | `Std` |
+| Thm. 9.1 (Pich NW formula engine & unconditional parity fooling) | `exists_hybrid_gap`, `yaoPred_mass`, `nw_reconstruction_abs`, `agreeMass_parity_small`, `parity_nw_adv_eq_zero`, `exists_stretching_parity_nw` | `PichBoundedArithCircuitLBCore.lean`, `PichV0UnconditionalUnprovability.lean` | 298, 380, 696, 124, 147, 198 | `Std` |
+| Thm. 9.2 (`V⁰` unprovability & `VNC¹`/`TNC¹` formula-approximation barrier) | `v0_cannot_prove_witnessed_lb_len0`, `v0_cannot_prove_circuitLB_of_parity_translation`, `no_nc1_witnessing_of_hard`, `vnc1_cannot_prove_circuitLB_of_formulaHard`, `vnc1_cannot_prove_circuitLB_of_parity_translation`, `pich_bounded_arith_circuit_lb_grand_atlas` | `PichV0UnconditionalUnprovability.lean`, `PichTNC1FormulaApproxBarrier.lean`, `PichBoundedArithCircuitLBAtlas.lean` | 215, 242, 177, 222, 123, 153 | `Std` |
+| Thm. 10.1 (Pudlák 7-conjecture implication web & `P = NP` collapse) | `pudlak_conjecture_implication_web`, `pudlak_positive_collapse_chain`, `pEqNP_refutes_all_conjectures`, `disj_implies_lower_conjectures` | `FiniteDomainIncompletenessConjecturesCore.lean`, `FiniteDomainIncompletenessAtlas.lean` | 458, 474, 67, 75 | `Std` |
+| Thm. 10.2 (Consistency towers, optimality criterion, crypto & `Res(k)` bridges) | `pudlak_finite_incompleteness_tower`, `iterCon_strict_hierarchy`, `optimal_iff_universal_finite_consistency`, `disj_complete_iff_universal_ref_pair`, `owf_implies_hard_disjoint_np_pair`, `owf_optimal_not_weaklyAutomatizable`, `owp_implies_hard_tfnp`, `resK_reflection_incompleteness`, `finite_domain_incompleteness_atlas`, `finite_domain_boundary_atlas` | `PudlakFiniteConsistencyTower.lean`, `PudlakCryptographicAndOracleSeparations.lean`, `FiniteDomainIncompletenessAtlas.lean` | 85, 279, 341, 436, 178, 206, 259, 285, 160, 177 | `Std` (`CF` on `pudlak_finite_incompleteness_tower`, `iterCon_strict_hierarchy`, `optimal_iff_universal_finite_consistency`) |
+
+## 3. Complete Inventory of the 37 `noncomputable` Declarations
+
+### Baseline 12 Modules (`12` declarations)
 
 | # | Module | Declaration | Line | Visibility | Role |
 |---|---|---|---:|---|---|
@@ -70,3 +114,15 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 | 10 | `HiraharaNonBlackBoxGapKt.lean` | `nwAmpN` | 1224 | public | NW prime lower-bound parameter referencing `nwAmpConst` |
 | 11 | `HiraharaNonBlackBoxGapKt.lean` | `nwAmpPrime` | 1228 | public | Prime field order `rsPrime (nwAmpN n s)` referencing `nwAmpN` |
 | 12 | `HiraharaNonBlackBoxGapKt.lean` | `nwAmpK` | 1232 | public | XOR repetition count `66 * (bitWidth (nwAmpPrime n s) + 6)` |
+
+### Added 20 Modules (`25` declarations; IPZ and Razborov have `0`)
+
+| # | Module | Declaration | Line | Visibility | Role |
+|---|---|---|---:|---|---|
+| 13–16 | `KolmogorovRandomStringsCore.lean` | `rkGapBool`, `rkBool`, `rkHalfBool`, `rksGapBool` | 723, 727, 731, 735 | public | Classical Boolean indicators of undecidable `R_{K,c}`, `R_K`, `R_{K,half}`, `R_{KS,c}` (`R_{Kt,c}` uses computable `decideInRKt_c`) |
+| 17–19 | `ABKMRGeneratorDistinguisherFromRK.lean` | `rk1FinPred`, `rks1FinPred`, `rkHalfFinPred` | 172, 180, 184 | public | Fixed-length `Fin m → Bool` wrappers over `rkGapBool`, `rksGapBool`, `rkHalfBool` |
+| 20 | `ABKMRPSPACEAndNEXPInRK.lean` | `badPrefixesHalf` | 123 | public | Enumerates bad `R_{K,half}` extension prefixes via classical `rkHalfBool` |
+| 21–26 | `PichBoundedArithCircuitLBCore.lean` | `hybMass`, `genMass`, `unifMass`, `seedCard`, `adv`, `agreeMass` | 255, 260, 264, 268, 598, 602 | public | Real-valued (`ℝ`) finite probability mass and distinguishing advantage functions |
+| 27–33 | `PichBoundedArithCircuitLBCore.lean` | `BFormula.juntaFormula`, `merge`, `mergeEquiv`, `sharedCoords`, `blockFn`, `reconSubst`, `reconFormula` | 218, 446, 482, 503, 524, 546, 553 | public | Finite-set NW coordinate-merging and junta/reconstruction De Morgan formula builders |
+| 34–35 | `PichBoundedArithCircuitLBCore.lean` | `polyOf`, `polyDesign` | 718, 757 | public | Mathlib `Polynomial` (`R[X]`) evaluation and polynomial NW design constructors |
+| 36–37 | `PudlakCryptographicAndOracleSeparations.lean` | `owfLang`, `owfPair` | 101, 162 | public | Classical membership indicator for `∃ x, F.f x = y ∧ F.B x = b` and derived disjoint `NP` pair |
