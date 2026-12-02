@@ -1002,6 +1002,8 @@ import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
 import PNP.PRSimulatesInER
 import PNP.PRWithoutNewVarsEquiv
+import PNP.PTCOmegaNOverLogNPebblingLB
+import PNP.PTCPebblingExpansionSubgraphCore
 import PNP.PV1BoundedArithmetic
 import PNP.PV1ToExtendedFregeAxioms
 import PNP.PV1ToExtendedFregeCongruence
@@ -1352,6 +1354,8 @@ import PNP.SubResolutionHierarchyCore
 import PNP.SubsetSumROABPIPSLowerBound
 import PNP.SubstructuralICCGrandAtlas
 import PNP.SumOfSquaresCoreAndDuality
+import PNP.SuperconcentratorGraphCore
+import PNP.SuperconcentratorPebblingAtlas
 import PNP.SupercriticalResolutionCore
 import PNP.SupercriticalTradeoffsAtlas
 import PNP.SymmetricAlternationKannan

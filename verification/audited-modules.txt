@@ -1003,6 +1003,8 @@ PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
 PNP.PRSimulatesInER
 PNP.PRWithoutNewVarsEquiv
+PNP.PTCOmegaNOverLogNPebblingLB
+PNP.PTCPebblingExpansionSubgraphCore
 PNP.PV1BoundedArithmetic
 PNP.PV1ToExtendedFregeAxioms
 PNP.PV1ToExtendedFregeCongruence
@@ -1353,6 +1355,8 @@ PNP.SubResolutionHierarchyCore
 PNP.SubsetSumROABPIPSLowerBound
 PNP.SubstructuralICCGrandAtlas
 PNP.SumOfSquaresCoreAndDuality
+PNP.SuperconcentratorGraphCore
+PNP.SuperconcentratorPebblingAtlas
 PNP.SupercriticalResolutionCore
 PNP.SupercriticalTradeoffsAtlas
 PNP.SymmetricAlternationKannan
