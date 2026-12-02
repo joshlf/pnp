@@ -1053,6 +1053,8 @@ PNP.PitassiRobereNSLiftingCore
 PNP.PitassiRobereStronglyExpMonoLB
 PNP.PitassiSanthanamAutomAndQBFBridge
 PNP.PitassiSanthanamEffectiveSeparations
+PNP.PitassiSegerlindDecisionTreeToLSLift
+PNP.PitassiSegerlindTreeLSExpLBAndGaps
 PNP.PolyTimeTransducerBridge
 PNP.PolynomialCalculusDistinctPrimesAtlas
 PNP.PolynomialCalculusLiftingAtlas
@@ -1389,6 +1391,8 @@ PNP.TreeCPVsDAGCP
 PNP.TreeContractionAndBFVPAtlas
 PNP.TreeContractionAndRakeCompressCore
 PNP.TreeEvalCatalyticSpace
+PNP.TreeLikeLSAndProtectionMatrixCore
+PNP.TreeLikeLovaszSchrijverGapsAtlas
 PNP.TreeRefAndBlockDegreeLB
 PNP.TreeRefFormulaAndSatUB
 PNP.TreeResBeamePitassiAutomator

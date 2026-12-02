@@ -1052,6 +1052,8 @@ import PNP.PitassiRobereNSLiftingCore
 import PNP.PitassiRobereStronglyExpMonoLB
 import PNP.PitassiSanthanamAutomAndQBFBridge
 import PNP.PitassiSanthanamEffectiveSeparations
+import PNP.PitassiSegerlindDecisionTreeToLSLift
+import PNP.PitassiSegerlindTreeLSExpLBAndGaps
 import PNP.PolyTimeTransducerBridge
 import PNP.PolynomialCalculusDistinctPrimesAtlas
 import PNP.PolynomialCalculusLiftingAtlas
@@ -1388,6 +1390,8 @@ import PNP.TreeCPVsDAGCP
 import PNP.TreeContractionAndBFVPAtlas
 import PNP.TreeContractionAndRakeCompressCore
 import PNP.TreeEvalCatalyticSpace
+import PNP.TreeLikeLSAndProtectionMatrixCore
+import PNP.TreeLikeLovaszSchrijverGapsAtlas
 import PNP.TreeRefAndBlockDegreeLB
 import PNP.TreeRefFormulaAndSatUB
 import PNP.TreeResBeamePitassiAutomator
