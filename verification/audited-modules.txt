@@ -565,6 +565,7 @@ PNP.DispatchSemantics
 PNP.DispatchTableFacts
 PNP.DispatchTableMetadata
 PNP.DistanceConnectivityFormulasAtlas
+PNP.DivisionEliminationStrassenAtlas
 PNP.DualLightAffineComplete
 PNP.DualLightAffineFPEquiv
 PNP.DualLightAffineKernel
@@ -1494,6 +1495,9 @@ PNP.StaticVsDynamicAlgebraicAtlas
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas
 PNP.StrassenDegreeGeometrySuperlinearLB
+PNP.StrassenDivisionEliminationTheorem
+PNP.StrassenHomogenizationCore
+PNP.StrassenTruncatedSeriesInversionCore
 PNP.StronglyExpMonotoneSpanAtlas
 PNP.StructuredPHPAndHardTautologiesAtlas
 PNP.StructuredPHPCore

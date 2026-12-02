@@ -566,6 +566,7 @@ import PNP.DispatchSemantics
 import PNP.DispatchTableFacts
 import PNP.DispatchTableMetadata
 import PNP.DistanceConnectivityFormulasAtlas
+import PNP.DivisionEliminationStrassenAtlas
 import PNP.DualLightAffineComplete
 import PNP.DualLightAffineFPEquiv
 import PNP.DualLightAffineKernel
@@ -1495,6 +1496,9 @@ import PNP.StaticVsDynamicAlgebraicAtlas
 import PNP.StatmanOrevkovNonelementarySpeedup
 import PNP.StockmeyerApproxSharpNPAndAtlas
 import PNP.StrassenDegreeGeometrySuperlinearLB
+import PNP.StrassenDivisionEliminationTheorem
+import PNP.StrassenHomogenizationCore
+import PNP.StrassenTruncatedSeriesInversionCore
 import PNP.StronglyExpMonotoneSpanAtlas
 import PNP.StructuredPHPAndHardTautologiesAtlas
 import PNP.StructuredPHPCore
