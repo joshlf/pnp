@@ -326,6 +326,7 @@ import PNP.BoundedWitnessSearch
 import PNP.BranchWidthResolutionDichotomyAtlas
 import PNP.BrokenMosquitoScreenRealLB
 import PNP.BussArbitraryHierarchyGrandAtlas
+import PNP.BussArithmeticalSpeedupSeparations
 import PNP.BussCloteCPConnectivityAndNormForm
 import PNP.BussCloteCPDivisorEquiv
 import PNP.BussFormulaPebblingCore
@@ -337,6 +338,7 @@ import PNP.BussHierarchyBBAndMax
 import PNP.BussHierarchyConservationBB
 import PNP.BussHierarchyOracleAlgebra
 import PNP.BussHierarchyWitnessingCore
+import PNP.BussLineCountAndSpeedupTheorem
 import PNP.BussMintsExistentialPropertyAndPLS
 import PNP.BussMintsLocalSearchDPAlgorithm
 import PNP.BussPudlakFregeGameEquiv
@@ -515,6 +517,7 @@ import PNP.ExternalRotationCopyNodes
 import PNP.ExtractorNumeral
 import PNP.FHL16SeparationAndKSemCP
 import PNP.FPHPROABPIPSUpperBound
+import PNP.FactoringAndModularRootsAtlas
 import PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 import PNP.FiniteAutomata
 import PNP.FiniteComprehension
@@ -551,6 +554,8 @@ import PNP.GalesiLauriaPCDegreeOptimalityLB
 import PNP.GalesiPudlakThapenCPSpace
 import PNP.GameInductionAndKTurnSearchCore
 import PNP.GeneralFregeSystemsAndBasesCore
+import PNP.GodelProofLengthAndSkeletonCore
+import PNP.GodelSpeedupAndProofLengthAtlas
 import PNP.GrandBarrierSynthesis
 import PNP.GraphBijectivePHPExpanderResLB
 import PNP.GraphBranchWidthAndTreeWidthCore
@@ -563,6 +568,8 @@ import PNP.GroebnerMonomialOrderCore
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
 import PNP.HFSWordTable
+import PNP.HYElementarySymmetricFormulaLB
+import PNP.HYHomogeneousVsNonHomogeneousSeps
 import PNP.HardMatrixIdentitiesER
 import PNP.HardMatrixIdentitiesERCore
 import PNP.HardMatrixIdentitiesF2IPS
@@ -586,6 +593,8 @@ import PNP.HofmannLFPLCharacterization
 import PNP.HofmannLFPLCore
 import PNP.HofmannLFPLCostAndMachine
 import PNP.HofmannLFPLHeapSemantics
+import PNP.HomogeneousFormulaComplexityAtlas
+import PNP.HomogeneousFormulaDecompCore
 import PNP.HrubesModalFregeLowerBounds
 import PNP.HrubesPudlakRandomCNFCPLB
 import PNP.HrubesWigdersonMatrixInvFormulaLB
@@ -636,6 +645,8 @@ import PNP.IntuitionisticFregeLowerBounds
 import PNP.IntuitionisticS12Core
 import PNP.IntuitionisticSequentLJAndHarropCore
 import PNP.IntuitionisticVsClassicalFregeSeparation
+import PNP.JerabekAPC1FactoringAndSqrtWitness
+import PNP.JerabekModSqrtToFactoringReduction
 import PNP.JerrumSnirMonotoneSeparations
 import PNP.KNTConservationAndVTC0Search
 import PNP.KPTStudentTeacherAndT12PLS
@@ -964,6 +975,7 @@ import PNP.QBFTreeStrahlerSpaceCore
 import PNP.QParityFregeForallRedUpperBound
 import PNP.QRATAndDQBFGrandAtlas
 import PNP.QRATSimulatesQEFAndSeparations
+import PNP.QuadraticResiduesAndCipollaCore
 import PNP.QuantifiedFregeBlockCombinators
 import PNP.QuantifiedFregeG0AndG1Star
 import PNP.QuantifiedFregeGCore
