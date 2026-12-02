@@ -154,6 +154,9 @@ import PNP.BCMMSubcriticalColoringWidthLB
 import PNP.BDGMPAC0FregeNonInterpAndNonAutom
 import PNP.BDGMPDiffieHellmanAC0FregeProofs
 import PNP.BDGMPRedundantArithmeticAC0Core
+import PNP.BFNWLowDegreeExtensionCore
+import PNP.BFNWPublishableProofsCollapse
+import PNP.BFNWSubexpDerandomizationCore
 import PNP.BFVPNC1Completeness
 import PNP.BGIPBinomialExpansionDegreeLB
 import PNP.BGIPBinomialIdealAndModPTseitinCore
@@ -694,6 +697,8 @@ import PNP.GroebnerMonomialOrderCore
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
 import PNP.HFSWordTable
+import PNP.HHLAffineSubspaceFourierCore
+import PNP.HHLXORProtocolToPDTReduction
 import PNP.HYElementarySymmetricFormulaLB
 import PNP.HYHomogeneousVsNonHomogeneousSeps
 import PNP.HajosCalculusCore
@@ -1147,6 +1152,7 @@ import PNP.ProofSystemsWithAdviceCore
 import PNP.PropositionalLiarGamesCore
 import PNP.PropositionalProofLengthsBussAtlas
 import PNP.PropositionalRamseyCore
+import PNP.PublishableProofsBFNWAtlas
 import PNP.PudlakCryptographicAndOracleSeparations
 import PNP.PudlakCuttingPlanesLowerBound
 import PNP.PudlakDashLSFeasibleInterpolation
@@ -1650,6 +1656,8 @@ import PNP.Witnesses
 import PNP.WordCertificates
 import PNP.WordNormalization
 import PNP.WorstToAverageMetaComplexityAtlas
+import PNP.XORCommFourierSparsityCore
+import PNP.XORProtocolsHHLAtlas
 import PNP.YaoXORAndImpagliazzoHardcore
 import PNP.YapThirdLevelCollapseCore
 

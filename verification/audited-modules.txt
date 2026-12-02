@@ -153,6 +153,9 @@ PNP.BCMMSubcriticalColoringWidthLB
 PNP.BDGMPAC0FregeNonInterpAndNonAutom
 PNP.BDGMPDiffieHellmanAC0FregeProofs
 PNP.BDGMPRedundantArithmeticAC0Core
+PNP.BFNWLowDegreeExtensionCore
+PNP.BFNWPublishableProofsCollapse
+PNP.BFNWSubexpDerandomizationCore
 PNP.BFVPNC1Completeness
 PNP.BGIPBinomialExpansionDegreeLB
 PNP.BGIPBinomialIdealAndModPTseitinCore
@@ -693,6 +696,8 @@ PNP.GroebnerMonomialOrderCore
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
 PNP.HFSWordTable
+PNP.HHLAffineSubspaceFourierCore
+PNP.HHLXORProtocolToPDTReduction
 PNP.HYElementarySymmetricFormulaLB
 PNP.HYHomogeneousVsNonHomogeneousSeps
 PNP.HajosCalculusCore
@@ -1146,6 +1151,7 @@ PNP.ProofSystemsWithAdviceCore
 PNP.PropositionalLiarGamesCore
 PNP.PropositionalProofLengthsBussAtlas
 PNP.PropositionalRamseyCore
+PNP.PublishableProofsBFNWAtlas
 PNP.PudlakCryptographicAndOracleSeparations
 PNP.PudlakCuttingPlanesLowerBound
 PNP.PudlakDashLSFeasibleInterpolation
@@ -1649,5 +1655,7 @@ PNP.Witnesses
 PNP.WordCertificates
 PNP.WordNormalization
 PNP.WorstToAverageMetaComplexityAtlas
+PNP.XORCommFourierSparsityCore
+PNP.XORProtocolsHHLAtlas
 PNP.YaoXORAndImpagliazzoHardcore
 PNP.YapThirdLevelCollapseCore
