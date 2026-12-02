@@ -1,8 +1,8 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`f1ae331`, `leanprover/lean4:v4.34.0`), audited directly against the Lean 4.34.0 kernel environment (`env.constants.toList`, `Lean.collectAxioms`, `Lean.isNoncomputable`) with zero `sorryAx` and zero custom axioms.
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`5f8e56e08d5223063aae1ec7cb4c9b390d9f8005`, `leanprover/lean4:v4.34.0`), audited directly against the prebuilt Lean 4.34.0 kernel `.olean` environment (`env.header.moduleData`, `Lean.collectAxioms`, `Lean.isNoncomputable`) with zero `sorryAx` and zero custom axioms.
 
-## Audited Module Inventory (41 Modules, 101,285 LoC)
+## Audited Module Inventory (57 Modules, 122,128 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -15,23 +15,23 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `RRefExponentialLowerBound.lean` | 2,535 | 244 | 34 | 40 | 156 | 88 | 238 | 6 |
 | `BinarySATToCanonicalCNF.lean` | 3,308 | 391 | 171 | 73 | 255 | 136 | 391 | 0 |
 | `ResolutionAutomatabilityHardness.lean` | 3,466 | 476 | 41 | 100 | 342 | 134 | 476 | 0 |
-| *Subtotal (Barriers & Resolution)* | *22,823* | *3,154* | *944* | *635* | *2,325* | *829* | *3,139* | *15* |
+| *Subtotal (Track 1: Barriers & Resolution)* | *22,823* | *3,154* | *944* | *635* | *2,325* | *829* | *3,139* | *15* |
 | `CuttingPlanesWordArith.lean` | 3,010 | 471 | 188 | 96 | 350 | 121 | 471 | 0 |
 | `CuttingPlanesVerifierCore.lean` | 3,055 | 417 | 208 | 154 | 261 | 156 | 415 | 2 |
-| `SimplexDAGLiftingCore.lean` | 3,484 | 616 | 278 | 163 | 412 | 204 | 608 | 8 |
+| `SimplexDAGLiftingCore.lean` | 3,484 | 617 | 279 | 164 | 413 | 204 | 609 | 8 |
 | `RRefWidth2Proof.lean` | 2,050 | 262 | 46 | 35 | 220 | 42 | 262 | 0 |
 | `GKMPDagLiftingAndRRefLB.lean` | 2,902 | 423 | 81 | 37 | 240 | 183 | 415 | 8 |
 | `CuttingPlanesAutomatabilityHardness.lean` | 3,500 | 443 | 143 | 60 | 335 | 108 | 443 | 0 |
-| *Subtotal (GKMP Cutting Planes)* | *18,001* | *2,632* | *944* | *545* | *1,818* | *814* | *2,614* | *18* |
-| `ResKCoreAndHierarchy.lean` | 2,625 | 508 | 301 | 141 | 486 | 22 | 508 | 0 |
+| *Subtotal (Track 2: GKMP Cutting Planes)* | *18,001* | *2,633* | *945* | *546* | *1,819* | *814* | *2,615* | *18* |
+| `ResKCoreAndHierarchy.lean` | 2,625 | 510 | 303 | 141 | 488 | 22 | 510 | 0 |
 | `ResKSwitchingCore.lean` | 3,272 | 492 | 201 | 202 | 457 | 35 | 492 | 0 |
-| `ResKSwitchingAndSeparations.lean` | 3,475 | 490 | 149 | 69 | 441 | 49 | 490 | 0 |
-| `ResKVerifierCore.lean` | 2,789 | 307 | 113 | 80 | 218 | 89 | 304 | 3 |
-| `ResKGarlikFormulaAndUB.lean` | 3,150 | 399 | 222 | 100 | 364 | 35 | 399 | 0 |
+| `ResKSwitchingAndSeparations.lean` | 3,475 | 490 | 149 | 65 | 441 | 49 | 490 | 0 |
+| `ResKVerifierCore.lean` | 2,789 | 311 | 117 | 84 | 222 | 89 | 308 | 3 |
+| `ResKGarlikFormulaAndUB.lean` | 3,150 | 400 | 223 | 100 | 365 | 35 | 400 | 0 |
 | `ResKGarlikPluckingCore.lean` | 1,816 | 286 | 205 | 49 | 127 | 159 | 286 | 0 |
 | `ResKGarlikRRefLB.lean` | 2,836 | 200 | 39 | 39 | 145 | 55 | 200 | 0 |
 | `ResKAutomatabilityHardness.lean` | 3,493 | 494 | 146 | 148 | 396 | 98 | 494 | 0 |
-| *Subtotal (Garlík `Res(k)`)* | *23,456* | *3,176* | *1,376* | *828* | *2,634* | *542* | *3,173* | *3* |
+| *Subtotal (Track 3: Garlík `Res(k)`)* | *23,456* | *3,183* | *1,383* | *828* | *2,641* | *542* | *3,180* | *3* |
 | `AlgebraicProofCore.lean` | 3,461 | 434 | 338 | 67 | 112 | 322 | 402 | 32 |
 | `AlgebraicProofSimulations.lean` | 3,315 | 429 | 100 | 23 | 100 | 329 | 404 | 25 |
 | `AlgebraicBlockLifting.lean` | 3,134 | 285 | 182 | 11 | 109 | 176 | 276 | 9 |
@@ -41,21 +41,46 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `TreeRefFormulaAndSatUB.lean` | 2,348 | 256 | 149 | 15 | 162 | 94 | 249 | 7 |
 | `TreeRefAndBlockDegreeLB.lean` | 3,498 | 403 | 143 | 9 | 163 | 240 | 390 | 13 |
 | `AlgebraicAutomatabilityHardness.lean` | 2,837 | 320 | 106 | 91 | 207 | 113 | 320 | 0 |
-| *Subtotal (Algebraic `NS` & `PCR`)* | *24,879* | *2,716* | *1,259* | *275* | *1,033* | *1,683* | *2,616* | *100* |
+| *Subtotal (Track 4: Algebraic `NS` & `PCR`)* | *24,879* | *2,716* | *1,259* | *275* | *1,033* | *1,683* | *2,616* | *100* |
 | `TreeResBeamePitassiAutomator.lean` | 1,337 | 174 | 69 | 21 | 165 | 9 | 174 | 0 |
 | `BSWWidthBoundedResAutomator.lean` | 1,523 | 334 | 100 | 68 | 197 | 137 | 334 | 0 |
 | `AlekhnovichRazborovReductionCore.lean` | 583 | 76 | 76 | 2 | 13 | 63 | 72 | 4 |
 | `AlekhnovichRazborovWPHardness.lean` | 723 | 167 | 150 | 80 | 130 | 37 | 166 | 1 |
 | `ProofAutomatabilityAlgorithmsAtlas.lean` | 204 | 7 | 7 | 0 | 0 | 7 | 7 | 0 |
-| *Subtotal (Algorithms & Parameterized Hardness)* | *4,370* | *758* | *402* | *171* | *505* | *253* | *753* | *5* |
-| `WeakAutomatabilityAndReflectionCore.lean` | 2,331 | 397 | 200 | 143 | 376 | 21 | 397 | 0 |
+| *Subtotal (Track 5: Algorithms & Parameterized Hardness)* | *4,370* | *758* | *402* | *171* | *505* | *253* | *753* | *5* |
+| `WeakAutomatabilityAndReflectionCore.lean` | 2,331 | 406 | 209 | 148 | 385 | 21 | 406 | 0 |
 | `Res2ProvesResolutionReflection.lean` | 3,496 | 569 | 207 | 55 | 374 | 195 | 569 | 0 |
 | `AtseriasBonetWeakAutomEquivalence.lean` | 1,580 | 218 | 115 | 45 | 192 | 26 | 218 | 0 |
 | `WeakVsStrongAutomatabilityAtlas.lean` | 349 | 11 | 11 | 0 | 3 | 8 | 11 | 0 |
-| *Subtotal (Weak Automatability & `Res(2)` Reflection)* | *7,756* | *1,195* | *533* | *243* | *945* | *250* | *1,195* | *0* |
-| **Total (All 41 Modules)** | **101,285** | **13,631** | **5,458** | **2,697** | **9,260** | **4,371** | **13,490** | **141** |
+| *Subtotal (Track 6: Weak Automatability & `Res(2)` Reflection)* | *7,756* | *1,204* | *542* | *248* | *954* | *250* | *1,204* | *0* |
+| `GroebnerMonomialOrderCore.lean` | 2,052 | 252 | 233 | 6 | 13 | 239 | 231 | 21 |
+| `CEIDegreeBoundedGroebnerAlg.lean` | 1,637 | 189 | 167 | 16 | 18 | 171 | 172 | 17 |
+| `CEIResWidthToPCDegreeAndAutom.lean` | 1,687 | 180 | 153 | 26 | 52 | 128 | 167 | 13 |
+| `AlgebraicProofAutomationAtlas.lean` | 493 | 12 | 12 | 0 | 0 | 12 | 12 | 0 |
+| *Subtotal (Track 7: CEI Gröbner `PC_F`/`PCR_F` Automation)* | *5,869* | *633* | *565* | *48* | *83* | *550* | *582* | *51* |
+| `CDCLClauseLearning1UIPCore.lean` | 2,545 | 365 | 220 | 89 | 321 | 44 | 365 | 0 |
+| `AFTBoundedWidthCDCLSimulation.lean` | 1,451 | 222 | 144 | 44 | 189 | 33 | 222 | 0 |
+| `AFTBoundedTreeWidthAndRestartBounds.lean` | 563 | 25 | 24 | 0 | 2 | 23 | 25 | 0 |
+| `CDCLWidthAndRestartsAtlas.lean` | 413 | 8 | 8 | 0 | 3 | 5 | 8 | 0 |
+| *Subtotal (Track 8: AFT `1-UIP` `CDCL` Width & Restarts)* | *4,972* | *620* | *396* | *133* | *515* | *105* | *620* | *0* |
+| `ALNRelativizedCliqueCNFCore.lean` | 745 | 163 | 162 | 6 | 72 | 91 | 163 | 0 |
+| `ALNRandomRestrictionCliqueLB.lean` | 723 | 94 | 94 | 6 | 19 | 75 | 94 | 0 |
+| `ALNWidthSizeTightnessAndHierarchy.lean` | 272 | 25 | 25 | 2 | 8 | 17 | 25 | 0 |
+| `NarrowProofsMaximallyLongAtlas.lean` | 194 | 7 | 7 | 0 | 0 | 7 | 7 | 0 |
+| *Subtotal (Track 9: ALN Narrow Proofs Maximally Long)* | *1,934* | *289* | *288* | *14* | *99* | *190* | *289* | *0* |
+| `BDGMPRedundantArithmeticAC0Core.lean` | 2,778 | 929 | 548 | 358 | 844 | 85 | 929 | 0 |
+| `BDGMPDiffieHellmanAC0FregeProofs.lean` | 3,171 | 1,233 | 747 | 130 | 1,136 | 97 | 1,233 | 0 |
+| `BDGMPAC0FregeNonInterpAndNonAutom.lean` | 1,699 | 318 | 147 | 125 | 308 | 10 | 318 | 0 |
+| `BoundedDepthAutomatabilityBarrierAtlas.lean` | 420 | 8 | 8 | 0 | 2 | 6 | 8 | 0 |
+| *Subtotal (Track 10: BDGMP `AC⁰_d`/`TC⁰`-Frege Barriers)* | *8,068* | *2,488* | *1,450* | *613* | *2,290* | *198* | *2,488* | *0* |
+| **Total (All 57 Modules)** | **122,128** | **17,678** | **8,174** | **3,511** | **12,264** | **5,414** | **17,486** | **192** |
 
-*Note:* The counts above (`13,631` total; `1,195` across the four weak-automatability modules) reflect `env.constants.toList` over the prebuilt `lake build` `.olean` environment (`env.header.moduleData`). Synchronous single-module elaboration (`--sync-elab`) without asynchronous helper lemmas yields `1,105` declarations (`518` exported, `237` `#[]`, `856` choice-free, `249` choice, `0` `noncomputable`) across the four weak-automatability modules (`390` + `495` + `209` + `11`), while `ResolutionAutomatabilityHardness` reports `476` (`41` exported, `342` choice-free) vs `475` at the earlier commit due to an async helper lemma in `.olean`.
+*Audit notes:*
+- Line counts report logical lines (`122,128` total; `wc -l` reports `122,127` because `BinarySATToCanonicalCNF.lean` omits a trailing newline).
+- Declaration counts reflect `env.header.moduleData` over the prebuilt `lake build` `.olean` artifacts (`355,200,624` bytes / `338.75 MiB` across all 57 modules) at commit `5f8e56e`.
+- Across all 16 newly integrated modules (Tracks 7–10, `4,030` declarations), all `51` `noncomputable` declarations live strictly inside Track 7 (`GroebnerMonomialOrderCore`: 21; `CEIDegreeBoundedGroebnerAlg`: 17; `CEIResWidthToPCDegreeAndAutom`: 13) due to Mathlib `MvPolynomial` and `Finsupp` over abstract `[Field F]`. Tracks 8, 9, and 10 (`3,397` declarations) have `0` `noncomputable` declarations.
+- `set_option maxHeartbeats` is set in `17/57` modules: `BinarySATToCanonicalCNF` (`400,000`), `ResolutionAutomatabilityHardness` (`800,000`), all 8 Track 3 `Res(k)` modules (`1,600,000`), `Res2ProvesResolutionReflection` and `AtseriasBonetWeakAutomEquivalence` (`1,600,000`), the first 3 Track 7 CEI modules (`1,600,000`), and `AFTBoundedTreeWidthAndRestartBounds` plus `CDCLWidthAndRestartsAtlas` (`800,000`). All 4 ALN modules and all 4 BDGMP modules elaborate within Lean's default heartbeat budget.
+- Direct `Mathlib` imports occur in `7/57` modules (`AlgebraicProofCore`, `TreeRefAndBlockDegreeLB`, `AlekhnovichRazborovReductionCore`, `GroebnerMonomialOrderCore`, `ALNRelativizedCliqueCNFCore`, `ALNRandomRestrictionCliqueLB`, `ALNWidthSizeTightnessAndHierarchy`).
 
 ## Claim-to-Theorem Correspondence
 
@@ -107,3 +132,19 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `k`-extension `Res(k) -> DAGRes` translation & weak-automatability collapse | `AtseriasBonetWeakAutomEquivalence.lean` | `allTerms`, `ext`, `kExtCNF`, `ext_length_le`, `kExtCNF_sat_of_sat`, `resK_to_dagRes`, `substAssign_extCodeSubst`, `weaklyAutomatable_resK_of_dagRes`, `weaklyAutomatable_dagRes_of_res1`, `weaklyAutomatable_dagRes_of_resK`, `weaklyAutomatable_resK_iff_dagRes` | L120, L290--298, L388, L1005, L1122, L1174, L1437, L1504--1517 | `[propext, Quot.sound]` (`ext`/`kExtCNF`), `[propext, Classical.choice, Quot.sound]` (translations, bounds, equivalence) |
 | Atserias–Bonet `DAGRes <-> Res(2)` interpolation equivalence & `AC⁰`-Frege collapse | `AtseriasBonetWeakAutomEquivalence.lean` | `resKSucc_feasible_interp_implies_weaklyAutomatable_resK`, `res2_feasible_interp_implies_weaklyAutomatable_dagRes`, `dagRes_weakly_automatable_iff_res2_feasible_interpolation`, `res2_feasible_interp_iff_all_resK_weaklyAutomatable_and_feasible_interp`, `ac0Frege_feasible_interp_implies_all_resK_weaklyAutomatable`, `atserias_bonet_weak_automatability_equivalence_synthesis` | L1422--1577 | `[propext, Classical.choice, Quot.sound]` |
 | Weak-vs-strong dichotomy, conditional barriers, & grand atlas | `WeakVsStrongAutomatabilityAtlas.lean` | `WeaklyAutomatableCNF`, `res1_unconditional_feasible_interpolation`, `positive_automatability_and_base_interpolation`, `strong_vs_weak_automatability_dagRes_dichotomy`, `resK_hierarchy_strong_hard_but_weak_collapses`, `non_interpolation_res2_blocks_weak_automatability_and_ac0Frege`, `hard_disjoint_pair_or_crypto_in_resK_blocks_weak_automatability`, `bonet_pitassi_raz_and_ef_automatability_horizon`, `weak_vs_strong_automatability_grand_atlas` | L83--346 | `[propext]` (`WeaklyAutomatableCNF`), `[propext, Classical.choice, Quot.sound]` (all theorems) |
+| Graded-lex order, reduction, S-polynomials, & degree-`d` Buchberger criterion | `GroebnerMonomialOrderCore.lean` | `grLex`, `LM`, `LC`, `LT`, `leadOrd`, `mlMonosLe`, `headNormalForm`, `headNormalFormSteps_le`, `normalForm`, `normalForm_polyDeg_le`, `sPoly`, `sPoly_polyDeg_le`, `degreeBounded_buchberger_criterion` | L63, L172--189, L653, L1153, L1354, L1386, L1470, L1515, L1606, L1904 | `[propext, Classical.choice, Quot.sound]` (`21` `nc` from Mathlib `MvPolynomial`) |
+| CEI degree-bounded Gröbner proof search (`PC_F` & `PCR_F`) | `CEIDegreeBoundedGroebnerAlg.lean` | `CEIState`, `ceiGroebnerSearch`, `ceiGroebnerSearch_sound`, `ceiGroebnerSearch_complete`, `ceiGroebnerSearch_complexity_bounds`, `ceiGroebnerSearchCNF`, `ceiGroebnerSearchPCR`, `cei_degree_bounded_automates_pc_and_pcr` | L309, L1307, L1335, L1371, L1539, L1602--1618 | `[propext, Classical.choice, Quot.sound]` (`17` `nc`) |
+| Resolution width-to-degree simulation, `PCR`/`PC` size automators, & `AlgNS` contrast | `CEIResWidthToPCDegreeAndAutom.lean` | `compileDAGStepsToPCR`, `dagRes_width_to_pcr_and_pc_degree`, `ceiPCRSizeAutomate`, `ceiPCSizeAutomate`, `cei_subexp_automates_pcr`, `cei_automates_pc_from_res`, `cei_const_deg2_beats_static_ns_on_chainInd`, `cei_const_deg6_beats_static_ns_on_pyrLift` | L932, L943, L1401--1411, L1533, L1573, L1629, L1660 | `[propext, Classical.choice, Quot.sound]` (`13` `nc`) |
+| Algebraic proof automation atlas & expander / prime-characteristic defeats | `AlgebraicProofAutomationAtlas.lean` | `cei_and_resolution_positive_automation_atlas`, `expander_kcnf_defeats_cei_groebner`, `cei_characteristic_sensitivity_on_expanders`, `algebraic_proof_automation_grand_atlas` | L112, L249, L291, L371 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`) |
+| Implication graphs, `1-UIP`/`Last-UIP` learning schemes, & RUP absorption | `CDCLClauseLearning1UIPCore.lean` | `ImplicationEdge`, `IsAssertingClause`, `cdclRefutation_to_dagRes_conflicts`, `AssertingLearningScheme`, `firstUIPScheme`, `lastUIPDecisionScheme`, `IsAbsorbed`, `IsOneEmpowering`, `upAbsorbed_iff_absorbed_and_not_empowering`, `aft_branch_on_negClause_progress`, `aft_absorb_clause` | L72, L223, L574, L963--1028, L1304--1360, L1923, L2484 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`, `321/365` CF) |
+| AFT deterministic guided & oblivious randomized `n^{O(k)}` width-`k` simulation | `AFTBoundedWidthCDCLSimulation.lean` | `aftGuidedCDCLRefutation`, `aft_cdcl_simulates_width_k_det`, `aft_cdcl_simulates_narrowWidth_poly`, `allDecisionTapes`, `randomCDCLTrial`, `randomCDCLRun`, `randomCDCLRun_valid_refutation`, `aft_random_cdcl_single_trial_hit_prob`, `aft_random_cdcl_expected_trials_le`, `aft_random_cdcl_width_k_whp`, `aft_random_cdcl_automates_narrowWidth` | L334, L368, L400, L434, L525--538, L634, L969, L1310, L1382, L1441 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`, `189/222` CF) |
+| Bounded-branchwidth/treewidth/CSP `CDCL` UBs & unconditional `2^{Ω(n)}` conflict LBs | `AFTBoundedTreeWidthAndRestartBounds.lean` | `cdcl_boundedBranchWidth_ub`, `cdcl_boundedCarvingWidth_tseitin_ub`, `cdcl_boundedTreeWidth_tseitin_ub`, `cdcl_pebbleGame_width_k_ub`, `cdcl_majority_csp_poly_ub`, `cdcl_semilattice_csp_poly_ub`, `bsw_width_to_cdcl_conflicts_lb`, `chvatal_szemeredi_random_kcnf_cdcl_exp_lb`, `explicitExpanderGraphPHP_cdcl_exp_lb`, `explicit_mgt_tseitin_cdcl_exp_lb`, `expanderKCNF_families_exp_cdcl_lb` | L146, L165, L189, L299, L319, L357, L428, L446, L489, L526, L547 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`) |
+| `CDCL` width-and-restarts structural synthesis & grand atlas | `CDCLWidthAndRestartsAtlas.lean` | `cdcl_structural_upper_bounds_synthesis`, `cdcl_unconditional_exponential_lower_bounds_synthesis`, `aft_cdcl_width_and_restarts_grand_atlas` | L209, L290, L353 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`) |
+| Layered relativized clique CNF `alnCNF`, pebble game, & narrow refutation | `ALNRelativizedCliqueCNFCore.lean` | `alnN`, `alnCNF`, `alnCNF_unsat_iff`, `alnCNF_no_consistency_family`, `alnCNF_narrow_refutation`, `alnCNF_narrow_and_short_refutation` | L84, L230, L438, L643, L720--729 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`) |
+| Exact finite-counting random restriction `DAGRes` size lower bound (`m^h / C(k, h)`) | `ALNRandomRestrictionCliqueLB.lean` | `Omega`, `Bad`, `exists_bad_clause`, `card_slotEvent_le`, `card_bad_mul_pow_le`, `aln_dagRes_size_lower_bound`, `aln_dagRes_size_lower_bound_pred` | L77, L146, L439, L551, L620, L646, L690 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`) |
+| ALN width-size tightness, BSW non-reversibility, & `widthBoundedResSearch` tightness | `ALNWidthSizeTightnessAndHierarchy.lean` | `alnFamily`, `aln_narrow_proofs_maximally_long`, `aln_growing_k_lower_bound`, `aln_min_width_sandwich`, `no_fixed_degree_size_bound`, `bsw_bound_trivial_on_aln`, `width_bounded_search_tight` | L75, L100, L128, L155, L199, L222, L241 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`) |
+| ALN vs. Bonet–Galesi duality, Turán clique contrast, & atlas | `NarrowProofsMaximallyLongAtlas.lean` | `aln_spoiler_wins_pebble_game`, `aln_vs_bonet_galesi`, `aln_vs_turan_clique`, `narrow_proofs_maximally_long_atlas` | L77, L95, L115, L164 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`) |
+| Redundant carry-save `AC⁰` arithmetic, basis tautologies, & trace uniqueness | `BDGMPRedundantArithmeticAC0Core.lean` | `ac0DeriveBasisTaut`, `csaSumAC0`, `csaCarryAC0`, `ac0Frege_carrySave_sum_unique`, `ac0Frege_carrySave_carry_unique`, `AC0AddTrace`, `AC0MulTrace`, `AC0ModPowTrace`, `ac0Frege_addTrace_bit_step`, `ac0Frege_addTrace_unique` | L1300, L1524--1528, L1871--1891, L1918, L2099, L2425, L2523, L2680 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`, `844/929` CF) |
+| Depth-compression compiler, `2^{O(k^{1/q})}` `AC⁰_{d₀}`-Frege `dhSplitCNF` refutation, & Blum factoring | `BDGMPDiffieHellmanAC0FregeProofs.lean` | `compressBForm`, `ac0Frege_of_dagFrege_depth_bounded`, `bdgmp_ac0Frege_refutes_dhSplitCNF`, `bdgmp_ac0Frege_addTrace_disagreement_refutable`, `blum_distinct_sqrt_factors_N` | L464, L2554, L2875, L2988, L3087 | `[propext, Quot.sound]` (`blum_distinct_sqrt_factors_N`), Choice (compression & `dhSplitCNF`; `0` `nc`, `1,136/1,233` CF) |
+| `AC⁰`-Frege restriction, Krajíček–Pudlák bridge, & conditional non-automatizability | `BDGMPAC0FregeNonInterpAndNonAutom.lean` | `ac0Frege_mapVar`, `ac0Frege_restrict`, `ac0Frege_weaklyAutomatable_implies_feasible_interpolation`, `CircuitAutomatable`, `DiffieHellmanBitSubexpHard`, `dhBitSubexpHard_implies_pPolyHard`, `bdgmp_ac0Frege_no_feasible_interpolation`, `bdgmp_ac0Frege_not_automatable` | L379, L782, L1299, L1471, L1517, L1565, L1655, L1676 | `[propext, Classical.choice, Quot.sound]` (`0` `nc`, `308/318` CF) |
+| Zero-overhead `AC⁰ -> TC⁰`-Frege transfer & bounded-depth barrier grand atlas | `BoundedDepthAutomatabilityBarrierAtlas.lean` | `sizeSimulates_tc0PKFrege_ac0PKFrege`, `bdgmp_tc0Frege_no_interp_and_not_automatable`, `bounded_depth_automatability_barrier_grand_atlas` | L114, L127, L350 | `[propext, Quot.sound]` (`sizeSimulates_tc0PKFrege_ac0PKFrege`), Choice (transfer & atlas; `0` `nc`) |
