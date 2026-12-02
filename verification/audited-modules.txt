@@ -689,6 +689,8 @@ PNP.GPWBlockMinEntropyDensityRestore
 PNP.GPWCommunicationSeparations
 PNP.GPWQueryToCommClassLiftingCore
 PNP.GPWQueryToCommLiftingTheorem
+PNP.GPWRandomizedRectSimulationCore
+PNP.GPWRandomizedSeparationsAndBounds
 PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiLauriaPCDegreeOptimalityLB
 PNP.GalesiPudlakThapenCPSpace
@@ -1293,6 +1295,8 @@ PNP.RandomSATDensityPhaseAtlas
 PNP.RandomSATProofComplexityAtlas
 PNP.RandomSelfReducibilityAtlas
 PNP.RandomSelfReducibilityCore
+PNP.RandomizedLiftingGPW20Atlas
+PNP.RandomizedQueryAndCommCore
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax

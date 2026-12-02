@@ -690,6 +690,8 @@ import PNP.GPWBlockMinEntropyDensityRestore
 import PNP.GPWCommunicationSeparations
 import PNP.GPWQueryToCommClassLiftingCore
 import PNP.GPWQueryToCommLiftingTheorem
+import PNP.GPWRandomizedRectSimulationCore
+import PNP.GPWRandomizedSeparationsAndBounds
 import PNP.GalesiKolodziejczykThapenPCRSpace
 import PNP.GalesiLauriaPCDegreeOptimalityLB
 import PNP.GalesiPudlakThapenCPSpace
@@ -1294,6 +1296,8 @@ import PNP.RandomSATDensityPhaseAtlas
 import PNP.RandomSATProofComplexityAtlas
 import PNP.RandomSelfReducibilityAtlas
 import PNP.RandomSelfReducibilityCore
+import PNP.RandomizedLiftingGPW20Atlas
+import PNP.RandomizedQueryAndCommCore
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
