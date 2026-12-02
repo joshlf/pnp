@@ -142,6 +142,8 @@ import PNP.BIKPPAllPrimeAlgebraicIncomparability
 import PNP.BIKPPNullstellensatzDesignCore
 import PNP.BIKPPNullstellensatzDesignLB
 import PNP.BIKPPWBijectivePHPAC0FregeLB
+import PNP.BISIndependentSetWidthAndSizeLB
+import PNP.BISRandomGraphIndSetConcentration
 import PNP.BKPSDPLLOrderedAverageCase
 import PNP.BKPSDenseRandomKCNFExpansionCore
 import PNP.BKPSSuperlinearResolutionLB
@@ -558,6 +560,7 @@ import PNP.GrandBarrierSynthesis
 import PNP.GraphBijectivePHPExpanderResLB
 import PNP.GraphBranchWidthAndTreeWidthCore
 import PNP.GraphColoringProofComplexityAtlas
+import PNP.GraphIndependentSetProofComplexityAtlas
 import PNP.GraphKColoringCNFCore
 import PNP.GraphOrderingPrincipleCore
 import PNP.GrigorievHirschPHPFormulaProof
@@ -620,6 +623,7 @@ import PNP.ImplicitProofComplexityAtlas
 import PNP.ImplicitProofSystemsCore
 import PNP.ImplicitResExponentialSpeedup
 import PNP.Incompleteness
+import PNP.IndependentSetAndVertexCoverCNFCore
 import PNP.IndexedBoolReader
 import PNP.IndexedBoolReaderBounds
 import PNP.IndexedBoolReaderCandidate
@@ -942,6 +946,8 @@ import PNP.PudlakFiniteConsistencyBounds
 import PNP.PudlakFinitisticConsistencyBounds
 import PNP.PudlakFinitisticSecondIncompleteness
 import PNP.PudlakRealMonotoneCore
+import PNP.PudlakThapenRandResLowerBounds
+import PNP.PudlakThapenRandResUpperBounds
 import PNP.PyramidPebblingAndDARTCore
 import PNP.QBFBlackboardSpaceCore
 import PNP.QBFCapacityQResLowerBounds
@@ -1012,6 +1018,8 @@ import PNP.RamseyFregeUpperBounds
 import PNP.RamseyProofComplexityAtlas
 import PNP.RamseyResolutionAndFregeBounds
 import PNP.RandomKCNFExpansionConcentrationCore
+import PNP.RandomResolutionAtlas
+import PNP.RandomResolutionCore
 import PNP.RandomSATDensityPhaseAtlas
 import PNP.RandomSATProofComplexityAtlas
 import PNP.RangeAvoidanceAndNktAsymmetry

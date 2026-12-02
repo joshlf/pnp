@@ -143,6 +143,8 @@ PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
 PNP.BIKPPNullstellensatzDesignLB
 PNP.BIKPPWBijectivePHPAC0FregeLB
+PNP.BISIndependentSetWidthAndSizeLB
+PNP.BISRandomGraphIndSetConcentration
 PNP.BKPSDPLLOrderedAverageCase
 PNP.BKPSDenseRandomKCNFExpansionCore
 PNP.BKPSSuperlinearResolutionLB
@@ -559,6 +561,7 @@ PNP.GrandBarrierSynthesis
 PNP.GraphBijectivePHPExpanderResLB
 PNP.GraphBranchWidthAndTreeWidthCore
 PNP.GraphColoringProofComplexityAtlas
+PNP.GraphIndependentSetProofComplexityAtlas
 PNP.GraphKColoringCNFCore
 PNP.GraphOrderingPrincipleCore
 PNP.GrigorievHirschPHPFormulaProof
@@ -621,6 +624,7 @@ PNP.ImplicitProofComplexityAtlas
 PNP.ImplicitProofSystemsCore
 PNP.ImplicitResExponentialSpeedup
 PNP.Incompleteness
+PNP.IndependentSetAndVertexCoverCNFCore
 PNP.IndexedBoolReader
 PNP.IndexedBoolReaderBounds
 PNP.IndexedBoolReaderCandidate
@@ -943,6 +947,8 @@ PNP.PudlakFiniteConsistencyBounds
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakFinitisticSecondIncompleteness
 PNP.PudlakRealMonotoneCore
+PNP.PudlakThapenRandResLowerBounds
+PNP.PudlakThapenRandResUpperBounds
 PNP.PyramidPebblingAndDARTCore
 PNP.QBFBlackboardSpaceCore
 PNP.QBFCapacityQResLowerBounds
@@ -1013,6 +1019,8 @@ PNP.RamseyFregeUpperBounds
 PNP.RamseyProofComplexityAtlas
 PNP.RamseyResolutionAndFregeBounds
 PNP.RandomKCNFExpansionConcentrationCore
+PNP.RandomResolutionAtlas
+PNP.RandomResolutionCore
 PNP.RandomSATDensityPhaseAtlas
 PNP.RandomSATProofComplexityAtlas
 PNP.RangeAvoidanceAndNktAsymmetry
