@@ -518,6 +518,7 @@ import PNP.FreshBlock
 import PNP.FriedmanS12ConservationOverIS12
 import PNP.FunctionalLowerBoundMethodIPS
 import PNP.GGKSResolutionLifting
+import PNP.GKKSDepth4ChasmFrontier
 import PNP.GKKSFischerDepth3Chasm
 import PNP.GKMPDagLiftingAndRRefLB
 import PNP.GPWBlockMinEntropyDensityRestore
@@ -631,6 +632,7 @@ import PNP.KabanetsImpagliazzoShamirQBF
 import PNP.KabanetsImpagliazzoWitnessIsolation
 import PNP.KaltofenVPFactorClosureTheorem
 import PNP.KannanTheorem
+import PNP.KayalShiftedPDDetPermLB
 import PNP.KnapsackCPVsSoSIncomparability
 import PNP.KnapsackSymmetricPseudoExpCore
 import PNP.KrajicekCommInterpolationAtlas
@@ -1089,6 +1091,8 @@ import PNP.SeqCPLSPi1AndInd
 import PNP.SeqCPLSQuantifiers
 import PNP.SheraliAdamsCore
 import PNP.SheraliAdamsPHPLowerBound
+import PNP.ShiftedPartialDerivativesAtlas
+import PNP.ShiftedPartialDerivativesCore
 import PNP.Sigma2bNormalForm
 import PNP.SimplexDAGLiftingCore
 import PNP.SingletonAutomata

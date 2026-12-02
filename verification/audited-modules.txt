@@ -519,6 +519,7 @@ PNP.FreshBlock
 PNP.FriedmanS12ConservationOverIS12
 PNP.FunctionalLowerBoundMethodIPS
 PNP.GGKSResolutionLifting
+PNP.GKKSDepth4ChasmFrontier
 PNP.GKKSFischerDepth3Chasm
 PNP.GKMPDagLiftingAndRRefLB
 PNP.GPWBlockMinEntropyDensityRestore
@@ -632,6 +633,7 @@ PNP.KabanetsImpagliazzoShamirQBF
 PNP.KabanetsImpagliazzoWitnessIsolation
 PNP.KaltofenVPFactorClosureTheorem
 PNP.KannanTheorem
+PNP.KayalShiftedPDDetPermLB
 PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
 PNP.KrajicekCommInterpolationAtlas
@@ -1090,6 +1092,8 @@ PNP.SeqCPLSPi1AndInd
 PNP.SeqCPLSQuantifiers
 PNP.SheraliAdamsCore
 PNP.SheraliAdamsPHPLowerBound
+PNP.ShiftedPartialDerivativesAtlas
+PNP.ShiftedPartialDerivativesCore
 PNP.Sigma2bNormalForm
 PNP.SimplexDAGLiftingCore
 PNP.SingletonAutomata
