@@ -362,6 +362,7 @@ PNP.BranchAndCutProofComplexityAtlas
 PNP.BranchAndCutSlabGeometryCore
 PNP.BranchWidthResolutionDichotomyAtlas
 PNP.BrokenMosquitoScreenRealLB
+PNP.BruscoliGuglielmiSKSEquivFrege
 PNP.BussArbitraryHierarchyGrandAtlas
 PNP.BussArithmeticalSpeedupSeparations
 PNP.BussBalancedFormulaAndFregeBridge
@@ -493,6 +494,8 @@ PNP.DRNVRealCommRoundLifting
 PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DashLSPlusSDPInterpolation
 PNP.DecoderResources
+PNP.DeepInferenceCalculusOfStructuresCore
+PNP.DeepInferenceProofComplexityAtlas
 PNP.DeficiencyLowerBoundsAndAutarkyDuality
 PNP.DeficiencyMUAndTreeResUB
 PNP.DegreeKThresholdAndCCProofCore
@@ -758,6 +761,7 @@ PNP.IntuitionisticSequentLJAndHarropCore
 PNP.IntuitionisticVsClassicalFregeSeparation
 PNP.IteratedMatrixMultCore
 PNP.JerabekAPC1FactoringAndSqrtWitness
+PNP.JerabekCutFreeKSQuasiPolySim
 PNP.JerabekModSqrtToFactoringReduction
 PNP.JerrumSnirMonotoneSeparations
 PNP.KNTConservationAndVTC0Search

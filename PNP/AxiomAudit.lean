@@ -363,6 +363,7 @@ import PNP.BranchAndCutProofComplexityAtlas
 import PNP.BranchAndCutSlabGeometryCore
 import PNP.BranchWidthResolutionDichotomyAtlas
 import PNP.BrokenMosquitoScreenRealLB
+import PNP.BruscoliGuglielmiSKSEquivFrege
 import PNP.BussArbitraryHierarchyGrandAtlas
 import PNP.BussArithmeticalSpeedupSeparations
 import PNP.BussBalancedFormulaAndFregeBridge
@@ -494,6 +495,8 @@ import PNP.DRNVRealCommRoundLifting
 import PNP.DantchevMartinRhodesWeightedGameLB
 import PNP.DashLSPlusSDPInterpolation
 import PNP.DecoderResources
+import PNP.DeepInferenceCalculusOfStructuresCore
+import PNP.DeepInferenceProofComplexityAtlas
 import PNP.DeficiencyLowerBoundsAndAutarkyDuality
 import PNP.DeficiencyMUAndTreeResUB
 import PNP.DegreeKThresholdAndCCProofCore
@@ -759,6 +762,7 @@ import PNP.IntuitionisticSequentLJAndHarropCore
 import PNP.IntuitionisticVsClassicalFregeSeparation
 import PNP.IteratedMatrixMultCore
 import PNP.JerabekAPC1FactoringAndSqrtWitness
+import PNP.JerabekCutFreeKSQuasiPolySim
 import PNP.JerabekModSqrtToFactoringReduction
 import PNP.JerrumSnirMonotoneSeparations
 import PNP.KNTConservationAndVTC0Search
