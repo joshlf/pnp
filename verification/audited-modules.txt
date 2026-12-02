@@ -298,6 +298,7 @@ PNP.BoundedLinearLogicSound
 PNP.BoundedLinearLogicStrategy
 PNP.BoundedLinearLogicSubjectReduction
 PNP.BoundedLinearLogicTokens
+PNP.BoundedReplacementSchemaCore
 PNP.BoundedTranslation
 PNP.BoundedWidthCSPResolutionAndSA
 PNP.BoundedWitnessSearch
@@ -381,6 +382,8 @@ PNP.ConstantFormulaSpaceFregeAndAC0
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
 PNP.CookNguyenSevenTierLatticeAtlas
+PNP.CookThapenKPTWitnessingCore
+PNP.CookThapenPVReplacementBarrier
 PNP.CookUrquhartIPVOmegaRealizability
 PNP.CookUrquhartPVOmegaCore
 PNP.CountMV0Independence
@@ -987,6 +990,7 @@ PNP.RelativizedSipserCollapseCore
 PNP.RelativizedSipserCollapseDriver
 PNP.RelativizedT12PLSWitnessing
 PNP.RelativizedT12VsT22Separation
+PNP.ReplacementInWeakArithmeticAtlas
 PNP.Res2ProvesResolutionReflection
 PNP.ResCPExponentialLowerBounds
 PNP.ResCPFeasibleInterpolationCore

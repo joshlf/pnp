@@ -299,6 +299,7 @@ import PNP.BoundedLinearLogicSound
 import PNP.BoundedLinearLogicStrategy
 import PNP.BoundedLinearLogicSubjectReduction
 import PNP.BoundedLinearLogicTokens
+import PNP.BoundedReplacementSchemaCore
 import PNP.BoundedTranslation
 import PNP.BoundedWidthCSPResolutionAndSA
 import PNP.BoundedWitnessSearch
@@ -382,6 +383,8 @@ import PNP.ConstantFormulaSpaceFregeAndAC0
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
 import PNP.CookNguyenSevenTierLatticeAtlas
+import PNP.CookThapenKPTWitnessingCore
+import PNP.CookThapenPVReplacementBarrier
 import PNP.CookUrquhartIPVOmegaRealizability
 import PNP.CookUrquhartPVOmegaCore
 import PNP.CountMV0Independence
@@ -988,6 +991,7 @@ import PNP.RelativizedSipserCollapseCore
 import PNP.RelativizedSipserCollapseDriver
 import PNP.RelativizedT12PLSWitnessing
 import PNP.RelativizedT12VsT22Separation
+import PNP.ReplacementInWeakArithmeticAtlas
 import PNP.Res2ProvesResolutionReflection
 import PNP.ResCPExponentialLowerBounds
 import PNP.ResCPFeasibleInterpolationCore
