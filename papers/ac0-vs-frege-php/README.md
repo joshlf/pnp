@@ -1,8 +1,8 @@
-# Bounded-Depth, Modular, and Unrestricted Frege Separations, Pigeonhole Phase Transitions, Deletion-Based Interference Systems, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
+# Bounded-Depth, Modular, Monotone, and Unrestricted Frege Separations, Pigeonhole Phase Transitions, Deletion-Based Interference Systems, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
 
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
 - **Target Venues:** ITP / CPP / LICS / ECCC
-- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `b408a1a`, Lean `v4.34.0`)
+- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `3b3788a`, Lean `v4.34.0`)
 - **Artifact Mapping:** See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the complete 1-to-1 correspondence between definitions/theorems in `main.tex` and Lean 4 declarations.
 
 > *Authored by an AI agent acting on joshlf's behalf.* Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance; all theorem statements, definitions, and axiom profiles were mechanically verified in Lean 4 (`0` `sorry`s, `0` custom axioms).
@@ -23,7 +23,7 @@ In the [`joshlf/pnp`](https://github.com/joshlf/pnp) repository:
 ./scripts/check.sh
 ```
 
-The forty-seven modules audited in this paper (`99,101` lines, `23,388` declarations, `12,285` exported, `4,829` `#[]` zero-axiom, `20,151` choice-free [`86.16%`], `23,360` computable [`99.88%`], `28` `noncomputable` `MvPolynomial`-backed algebraic proof builders in the onto/bijective pigeonhole pillar, `0` `sorry`s, `0` custom axioms) are:
+The sixty modules audited in this paper (`118,854` lines, `27,719` declarations, `15,649` exported, `6,246` `#[]` zero-axiom, `24,001` choice-free [`86.59%`], `27,685` computable [`99.88%`], `34` `noncomputable` declarations [`28` Mathlib `MvPolynomial`-backed algebraic proof builders in the onto/bijective pigeonhole pillar plus `6` `Fintype`/`Polynomial ℤ` definitions in the BKZ modular-collapse pillar], `0` `sorry`s, `0` custom axioms) are:
 
 ### Core Bounded Arithmetic, $\mathrm{AC}^0$-Frege, Tseitin, Modular Frege, Depth Hierarchy, & BBR94 (`27` modules, `59,922` LoC)
 - `PNP/ParisWilkieAC0FregeCore.lean` (`2,830` LoC)
@@ -79,3 +79,22 @@ The forty-seven modules audited in this paper (`99,101` lines, `23,388` declarat
 - `PNP/BussThapenDeletionCollapseAndPolyProofs.lean` (`163` LoC)
 - `PNP/BussThapenRATNoDeletionLowerBound.lean` (`1,538` LoC)
 - `PNP/InterferenceDeletionAndSRAtlas.lean` (`207` LoC)
+
+### Weak Pigeonhole Principles in Resolution Across Arbitrary Pigeon Counts (`4` modules, `2,659` LoC)
+- `PNP/WeakPigeonholeResArbitraryMCore.lean` (`1,425` LoC)
+- `PNP/RazborovPseudoWidthWPHPCore.lean` (`802` LoC)
+- `PNP/RazRazborovWPHPDAGResLB.lean` (`292` LoC)
+- `PNP/WeakPigeonholeResolutionAtlas.lean` (`140` LoC)
+
+### Monotone Sequent Calculus (`MLK`) & Monotone Extended Frege (`MEF`) Simulations (`5` modules, `11,947` LoC)
+- `PNP/MonotoneSequentMLKCore.lean` (`3,301` LoC)
+- `PNP/BatcherMonotoneThresholdProofs.lean` (`2,956` LoC)
+- `PNP/MEFMonotoneThresholdCircuits.lean` (`1,890` LoC)
+- `PNP/AGPMonotoneSimulationOfLK.lean` (`2,709` LoC)
+- `PNP/MonotoneVsNonMonotoneProofsAtlas.lean` (`1,091` LoC)
+
+### Buss–Kołodziejczyk–Zdanowski Modular Counting Collapse & Flat $\mathrm{AC}^0[p]$-Frege (`4` modules, `5,147` LoC)
+- `PNP/BKZModularApproximateCountingCore.lean` (`2,039` LoC)
+- `PNP/BKZTodaCollapseBoundedArith.lean` (`947` LoC)
+- `PNP/BKZFlatAC0ModPFregeCollapse.lean` (`1,714` LoC)
+- `PNP/ModularCountingCollapseAtlas.lean` (`447` LoC)
