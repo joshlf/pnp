@@ -23,6 +23,7 @@ PNP.AC0FregePHPSwitchingCore
 PNP.AC0FregeTseitinCore
 PNP.AC0FregeTseitinSeparations
 PNP.AC0FregeWithCountingAxiomsCore
+PNP.AC0KCliqueLowerBoundAtlas
 PNP.AC0ModPFregeCountingCore
 PNP.AC0ModPFregeCountingSeparations
 PNP.AC0ParityLowerBound
@@ -120,6 +121,8 @@ PNP.AsymmetricProverDelayerCore
 PNP.AtseriasBonetWeakAutomEquivalence
 PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasHakoniemiSizeDegree
+PNP.AtseriasManevaCFISheraliAdamsLowerBound
+PNP.AtseriasManevaSAToCountingLogicSandwich
 PNP.AuditSupport
 PNP.AutarkyAndDeficiencyResolutionAtlas
 PNP.AutarkyAndLeanKernelCore
@@ -193,6 +196,7 @@ PNP.BenSassonTreeVsDAGSpaceCore
 PNP.BerkholzResolutionWidthHardness
 PNP.BerkowitzNC2DeterminantCore
 PNP.BeyersdorffGalesiLauriaCliqueDPLLLB
+PNP.BijectivePebbleGameAndCountingLogicCore
 PNP.BinaryAssignmentEnumeration
 PNP.BinaryBlock
 PNP.BinaryBooleanize
@@ -1218,7 +1222,10 @@ PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
 PNP.RiisCombinatorialGapTheorem
+PNP.RossmanAC0GraphPatternCore
+PNP.RossmanAC0KCliqueLowerBound
 PNP.RossmanAverageCaseKCliqueMonotoneLB
+PNP.RossmanBoundedDepthSensitivityCore
 PNP.RossmanQuasiSunflowersAndBoundedApprox
 PNP.RossmanThresholdGraphPatternCore
 PNP.S12AndT12ToGProofCompiler
@@ -1283,6 +1290,7 @@ PNP.SeqCPLSCombinators
 PNP.SeqCPLSPi1AndInd
 PNP.SeqCPLSQuantifiers
 PNP.SheraliAdamsCore
+PNP.SheraliAdamsCountingLogicAtlas
 PNP.SheraliAdamsPHPLowerBound
 PNP.ShiftedPartialDerivativesAtlas
 PNP.ShiftedPartialDerivativesCore

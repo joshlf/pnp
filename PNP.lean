@@ -23,6 +23,7 @@ import PNP.AC0FregePHPSwitchingCore
 import PNP.AC0FregeTseitinCore
 import PNP.AC0FregeTseitinSeparations
 import PNP.AC0FregeWithCountingAxiomsCore
+import PNP.AC0KCliqueLowerBoundAtlas
 import PNP.AC0ModPFregeCountingCore
 import PNP.AC0ModPFregeCountingSeparations
 import PNP.AC0ParityLowerBound
@@ -120,6 +121,8 @@ import PNP.AsymmetricProverDelayerCore
 import PNP.AtseriasBonetWeakAutomEquivalence
 import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasHakoniemiSizeDegree
+import PNP.AtseriasManevaCFISheraliAdamsLowerBound
+import PNP.AtseriasManevaSAToCountingLogicSandwich
 import PNP.AutarkyAndDeficiencyResolutionAtlas
 import PNP.AutarkyAndLeanKernelCore
 import PNP.AvoidAndIntuitionisticBounds
@@ -192,6 +195,7 @@ import PNP.BenSassonTreeVsDAGSpaceCore
 import PNP.BerkholzResolutionWidthHardness
 import PNP.BerkowitzNC2DeterminantCore
 import PNP.BeyersdorffGalesiLauriaCliqueDPLLLB
+import PNP.BijectivePebbleGameAndCountingLogicCore
 import PNP.BinaryAssignmentEnumeration
 import PNP.BinaryBlock
 import PNP.BinaryBooleanize
@@ -1217,7 +1221,10 @@ import PNP.ResolutionTimeSpaceTradeoffAtlas
 import PNP.ResolutionWidthGameAndSAAtlas
 import PNP.RestrictedVsGeneralIPSSeparations
 import PNP.RiisCombinatorialGapTheorem
+import PNP.RossmanAC0GraphPatternCore
+import PNP.RossmanAC0KCliqueLowerBound
 import PNP.RossmanAverageCaseKCliqueMonotoneLB
+import PNP.RossmanBoundedDepthSensitivityCore
 import PNP.RossmanQuasiSunflowersAndBoundedApprox
 import PNP.RossmanThresholdGraphPatternCore
 import PNP.S12AndT12ToGProofCompiler
@@ -1282,6 +1289,7 @@ import PNP.SeqCPLSCombinators
 import PNP.SeqCPLSPi1AndInd
 import PNP.SeqCPLSQuantifiers
 import PNP.SheraliAdamsCore
+import PNP.SheraliAdamsCountingLogicAtlas
 import PNP.SheraliAdamsPHPLowerBound
 import PNP.ShiftedPartialDerivativesAtlas
 import PNP.ShiftedPartialDerivativesCore

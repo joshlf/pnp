@@ -39,7 +39,6 @@ unconditional proof-complexity separations and algebraic circuit barriers:
      Berkowitz's division-free `O(n^5)`-size, `O(log² n)`-depth circuits in `InVNC2 ⊆ InVP`.
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -229,16 +228,15 @@ private theorem castAlgNSRefutation_size_eq {F : Type} [CommRing F] {n : Nat}
   subst h; rfl
 
 -- Map CNF polynomial axioms via `mapAlgNSRefutation` so types match `cnf.map (clausePoly F)`.
-private noncomputable def algNS_lift_from_zmod {R F : Type} [CommRing R] [CommRing F]
+private theorem algNS_lift_from_zmod {R F : Type} [CommRing R] [CommRing F]
     (φ : R →+* F) {n : Nat} {cnf : CNF n}
     (π : AlgNSRefutation R (cnf.map (clausePoly R))) :
-    { π' : AlgNSRefutation F (cnf.map (clausePoly F)) // π'.size ≤ π.size } :=
+    ∃ π' : AlgNSRefutation F (cnf.map (clausePoly F)), π'.size ≤ π.size := by
   have heq : (cnf.map (clausePoly R)).map (MvPolynomial.map φ) = cnf.map (clausePoly F) := by
     rw [List.map_map]
-    refine List.map_congr_left fun c _ => ?_
-    exact map_clausePoly_eq φ c
-  ⟨castAlgNSRefutation heq (mapAlgNSRefutation φ π), by
-    rw [castAlgNSRefutation_size_eq]; exact mapAlgNSRefutation_size_le φ π⟩
+    exact List.map_congr_left fun c _ => map_clausePoly_eq φ c
+  refine ⟨castAlgNSRefutation heq (mapAlgNSRefutation φ π), ?_⟩
+  rw [castAlgNSRefutation_size_eq]; exact mapAlgNSRefutation_size_le φ π
 
 -- Sum of `clausePoly (ZMod 2)` over `parityClausesAux vs target`.
 private theorem zmod2_parityClauses_sum {n : Nat} :
@@ -674,7 +672,7 @@ theorem fmc_tseitin_poly_char2 {F : Type} [CommRing F] [Nontrivial F] (h2 : (2 :
     dsimp only [benSassonTseitin] at *
     have hV' : (benSassonGraph n).numV ≤ 2 * (n + 2) ^ 2 := hV
     have hmul : (3 + 1) * 2 ^ 3 * (benSassonGraph n).numV ≤ 64 * (n + 2) ^ 2 := by
-      have : (3 + 1) * 2 ^ 3 = 32 := by decide
+      have : (3 + 1) * 2 ^ 3 = 32 := rfl
       omega
     exact le_trans hcs0 hmul
   have hE : bsNumE n ≤ 3 * (n + 2) ^ 2 := by
@@ -820,13 +818,13 @@ private theorem sgnNegFlipEq_size (F : Type) [CommRing F] {N : Nat} (v : Fin N) 
   SynMLEqProof.size_castEq (SynMLEqProof.refl (SynMultilinearForm.smul (sgnBool (F := F) b) (.var v)))
     (by rw [mul_neg, neg_mul, neg_neg, one_mul]) rfl
 
-private def parityBranchMergeEqPack {F : Type} [CommRing F] {N : Nat} (v : Fin N)
+private theorem parityBranchMergeEq {F : Type} [CommRing F] {N : Nat} (v : Fin N)
     (U : SynMultilinearForm F N) (hv : v ∉ U.vars) (b : Bool)
     (_hdisj_vU : Disjoint ({v} : Finset (Fin N)) U.vars)
     (hdisj_l0 : Disjoint (litMLForm F ⟨v, false⟩).vars (SynMultilinearForm.add U (.const (-sgnBool (!b)))).vars)
     (hdisj_l1 : Disjoint (litMLForm F ⟨v, true⟩).vars (SynMultilinearForm.add U (.const (-sgnBool b))).vars)
     (hdisj_sU : Disjoint (signLin F v).vars U.vars) :
-    { p : SynMLEqProof F
+    Nonempty { p : SynMLEqProof F
         (.add (.smul (-1) (.disjMul (litMLForm F ⟨v, false⟩) (.add U (.const (-sgnBool (!b)))) hdisj_l0))
           (.smul 1 (.disjMul (litMLForm F ⟨v, true⟩) (.add U (.const (-sgnBool b))) hdisj_l1)))
         (.add (.disjMul (signLin F v) U hdisj_sU) (.const (-sgnBool b))) //
@@ -952,7 +950,7 @@ private def parityBranchMergeEqPack {F : Type} [CommRing F] {N : Nat} (v : Fin N
             ((SynMLEqProof.congrAdd (.refl U) (SynMLEqProof.addComm cTerm (.smul (-2) xU))).trans
               ((SynMLEqProof.addAssoc U (.smul (-2) xU) cTerm).symm.trans
                 (SynMLEqProof.congrAdd stepB_tail (.refl cTerm)))))))
-  exact ⟨stepB.castEq rfl rfl, (SynMLEqProof.size_castEq stepB rfl rfl).trans_le (by
+  exact ⟨⟨stepB.castEq rfl rfl, (SynMLEqProof.size_castEq stepB rfl rfl).trans_le (by
     have haz := synML_size_addZero (.smul (-2 : F) xU)
     have h1 : ((SynMLEqProof.refl U).congrAdd
         (SynMLEqProof.addComm cTerm (.smul (-2) xU))).size = 3 := rfl
@@ -964,28 +962,7 @@ private def parityBranchMergeEqPack {F : Type} [CommRing F] {N : Nat} (v : Fin N
     have h6 : (stepB_tail.congrAdd (SynMLEqProof.refl cTerm)).size = stepB_tail.size + 2 := by
       show 1 + _ + 1 = _; omega
     dsimp only [stepB, SynMLEqProof.size]
-    omega)⟩
-
-private def parityBranchMergeEq {F : Type} [CommRing F] {N : Nat} (v : Fin N)
-    (U : SynMultilinearForm F N) (hv : v ∉ U.vars) (b : Bool)
-    (hdisj_vU : Disjoint ({v} : Finset (Fin N)) U.vars)
-    (hdisj_l0 : Disjoint (litMLForm F ⟨v, false⟩).vars (SynMultilinearForm.add U (.const (-sgnBool (!b)))).vars)
-    (hdisj_l1 : Disjoint (litMLForm F ⟨v, true⟩).vars (SynMultilinearForm.add U (.const (-sgnBool b))).vars)
-    (hdisj_sU : Disjoint (signLin F v).vars U.vars) :
-    SynMLEqProof F
-      (.add (.smul (-1) (.disjMul (litMLForm F ⟨v, false⟩) (.add U (.const (-sgnBool (!b)))) hdisj_l0))
-        (.smul 1 (.disjMul (litMLForm F ⟨v, true⟩) (.add U (.const (-sgnBool b))) hdisj_l1)))
-      (.add (.disjMul (signLin F v) U hdisj_sU) (.const (-sgnBool b))) :=
-  (parityBranchMergeEqPack v U hv b hdisj_vU hdisj_l0 hdisj_l1 hdisj_sU).1
-
-private theorem parityBranchMergeEq_size {F : Type} [CommRing F] {N : Nat} (v : Fin N)
-    (U : SynMultilinearForm F N) (hv : v ∉ U.vars) (b : Bool)
-    (hdisj_vU : Disjoint ({v} : Finset (Fin N)) U.vars)
-    (hdisj_l0 : Disjoint (litMLForm F ⟨v, false⟩).vars (SynMultilinearForm.add U (.const (-sgnBool (!b)))).vars)
-    (hdisj_l1 : Disjoint (litMLForm F ⟨v, true⟩).vars (SynMultilinearForm.add U (.const (-sgnBool b))).vars)
-    (hdisj_sU : Disjoint (signLin F v).vars U.vars) :
-    (parityBranchMergeEq v U hv b hdisj_vU hdisj_l0 hdisj_l1 hdisj_sU).size ≤ 140 :=
-  (parityBranchMergeEqPack v U hv b hdisj_vU hdisj_l0 hdisj_l1 hdisj_sU).2
+    omega)⟩⟩
 
 -- Every clause of `parityClausesAux vs b` has literal variables equal to `vs` (and hence `Nodup`).
 private theorem parityClausesAux_vars_eq {N : Nat} :
@@ -1117,12 +1094,12 @@ private theorem sumFormsAppendEq_size_le {F : Type} [CommRing F] {N : Nat} :
       simp only [List.length_cons]; omega
 
 -- Weighted clause sum equivalence for one prefix branch `(w, c) ↦ (mulC * w, ⟨v, s⟩ :: c)`.
-private def sumWeightedPrefixEq {F : Type} [CommRing F] {N : Nat}
+private theorem sumWeightedPrefixEq {F : Type} [CommRing F] {N : Nat}
     (v : Fin N) (vs : List (Fin N)) (hnd : vs.Nodup) (hnin : v ∉ vs)
     (b : Bool) (s : Bool) (mulC : F) :
     ∀ (ps : List (F × Clause N)), (∀ p ∈ ps, p.2 ∈ parityClausesAux vs b) →
       ∀ (hdisjSum : Disjoint (litMLForm F ⟨v, s⟩).vars (sumForms F (weightedClauseForms ps)).vars),
-      { pf : SynMLEqProof F
+      Nonempty { pf : SynMLEqProof F
           (sumForms F (weightedClauseForms (ps.map fun (w, c) => (mulC * w, ⟨v, s⟩ :: c))))
           (.smul mulC (.disjMul (litMLForm F ⟨v, s⟩) (sumForms F (weightedClauseForms ps)) hdisjSum)) //
         pf.size ≤ 35 * ps.length + 12 }
@@ -1139,10 +1116,10 @@ private def sumWeightedPrefixEq {F : Type} [CommRing F] {N : Nat}
           (.smul mulC (.disjMul (litMLForm F ⟨v, s⟩) (.zero : SynMultilinearForm F N) hdisjSum)) :=
         ((SynMLEqProof.constSmul mulC 0).trans pZero).symm.trans
           (SynMLEqProof.congrSmul mulC (SynMLEqProof.mulZero (litMLForm F ⟨v, s⟩)).symm)
-      exact ⟨pf, by
+      exact ⟨⟨pf, by
         dsimp only [pf, SynMLEqProof.size]
         erw [hpZero, hm0]
-        omega⟩
+        omega⟩⟩
   | (w, c) :: ps, hps, hdisjSum => by
       have hc_mem : c ∈ parityClausesAux vs b := hps (w, c) List.mem_cons_self
       have hvars_c : c.map Lit.var = vs := parityClausesAux_vars_eq vs b hc_mem
@@ -1181,7 +1158,7 @@ private def sumWeightedPrefixEq {F : Type} [CommRing F] {N : Nat}
             rw [SynMultilinearForm.vars_add]; exact Finset.mem_union_right _ hu2)
       have hdisj_l_wc : Disjoint (litMLForm F ⟨v, s⟩).vars (SynMultilinearForm.smul w (clauseMLForm F c)).vars := by
         simpa using hdisj_l_c
-      let ih := sumWeightedPrefixEq v vs hnd hnin b s mulC ps
+      obtain ⟨ih⟩ := sumWeightedPrefixEq v vs hnd hnin b s mulC ps
         (fun p hp => hps p (List.mem_cons_of_mem (w, c) hp)) hdisj_sum_tail
       have hhd_eq : SynMultilinearForm.smul (mulC * w) (clauseMLForm F (⟨v, s⟩ :: c)) =
           .smul (mulC * w) (.disjMul (litMLForm F ⟨v, s⟩) (clauseMLForm F c) hdisj_l_c) := by
@@ -1198,14 +1175,13 @@ private def sumWeightedPrefixEq {F : Type} [CommRing F] {N : Nat}
             (SynMLEqProof.congrSmul mulC
               (SynMLEqProof.leftDistrib (litMLForm F ⟨v, s⟩) (.smul w (clauseMLForm F c))
                 (sumForms F (weightedClauseForms ps)) hdisj_l_wc hdisj_sum_tail hdisjSum).symm))
-      exact ⟨pComb, by
+      exact ⟨⟨pComb, by
         dsimp only [pComb, pHd, SynMLEqProof.size, List.length_cons]
         rw [SynMLEqProof.size_castEq]
         have hsmr := synML_size_smulMulRight w (litMLForm F ⟨v, s⟩) (clauseMLForm F c) hdisj_l_c
         dsimp only [SynMLEqProof.size] at hsmr ⊢
         have hih := ih.2
-        generalize ih.1.size = si at hih ⊢
-        omega⟩
+        omega⟩⟩
 
 -- Length of `weightedClauseForms ps` equals the length of `ps`.
 private theorem wcf_length {F : Type} [CommRing F] {N : Nat} :
@@ -1214,9 +1190,9 @@ private theorem wcf_length {F : Type} [CommRing F] {N : Nat} :
   | (w, c) :: ps => by simp only [weightedClauseForms, List.length_cons, wcf_length ps]
 
 -- Core equivalence: weighted clause sum equals `parityRowTarget F vs hnd b` in size `O(|vs| * 2^|vs|)`.
-private def parityWeightedSumEq {F : Type} [CommRing F] {N : Nat} :
+private theorem parityWeightedSumEq {F : Type} [CommRing F] {N : Nat} :
     ∀ (vs : List (Fin N)) (hnd : vs.Nodup) (b : Bool),
-      { p : SynMLEqProof F (sumForms F (weightedClauseForms (parityWeightedList F vs b)))
+      Nonempty { p : SynMLEqProof F (sumForms F (weightedClauseForms (parityWeightedList F vs b)))
           (parityRowTarget F vs hnd b) //
         p.size ≤ 140 * (vs.length + 1) * 2 ^ vs.length }
   | [], hnd, false => by
@@ -1229,11 +1205,11 @@ private def parityWeightedSumEq {F : Type} [CommRing F] {N : Nat} :
         ((SynMLEqProof.addNeg (.one : SynMultilinearForm F N)).symm).trans
           (SynMLEqProof.congrAdd (.refl .one)
             ((SynMLEqProof.constSmul (-1 : F) 1).trans pS0))
-      exact ⟨p0.castEq rfl rfl, (SynMLEqProof.size_castEq p0 rfl rfl).trans_le (by
+      exact ⟨⟨p0.castEq rfl rfl, (SynMLEqProof.size_castEq p0 rfl rfl).trans_le (by
         dsimp only [p0, SynMLEqProof.size]
         rw [hpS0]
         simp only [List.length_nil, Nat.pow_zero]
-        omega)⟩
+        omega)⟩⟩
   | [], hnd, true => by
       have hcl0 : clauseMLForm F ([] : Clause N) = .one := by
         rw [clauseMLForm_eq_prodLitMLForms (c := ([] : Clause N)) List.nodup_nil]; rfl
@@ -1256,11 +1232,11 @@ private def parityWeightedSumEq {F : Type} [CommRing F] {N : Nat} :
       have hlhs1 : (.add (.smul (2 : F) (.one : SynMultilinearForm F N)) .zero) =
           sumForms F (weightedClauseForms (parityWeightedList F [] true)) := by
         simp [parityWeightedList, weightedClauseForms, sumForms, hcl0]
-      exact ⟨p1.castEq hlhs1 rfl, (SynMLEqProof.size_castEq p1 hlhs1 rfl).trans_le (by
+      exact ⟨⟨p1.castEq hlhs1 rfl, (SynMLEqProof.size_castEq p1 hlhs1 rfl).trans_le (by
         dsimp only [p1, SynMLEqProof.size]
         rw [hp2, hpC1, synML_size_addZero]
         simp only [List.length_nil, Nat.pow_zero]
-        omega)⟩
+        omega)⟩⟩
   | v :: vs, hnd, b => by
       have hcons := List.nodup_cons.mp hnd
       let negL := parityWeightedList F vs (!b)
@@ -1295,13 +1271,13 @@ private def parityWeightedSumEq {F : Type} [CommRing F] {N : Nat} :
         Finset.disjoint_left.mpr fun u hu1 hu2 => by
           have heq := Finset.mem_singleton.mp (signLin_vars v hu1); subst heq
           exact prodSignML_notMem_vars hcons.2 hcons.1 hu2
-      let pPref0 := sumWeightedPrefixEq v vs hcons.2 hcons.1 (!b) false (-1) negL
+      obtain ⟨pPref0⟩ := sumWeightedPrefixEq v vs hcons.2 hcons.1 (!b) false (-1) negL
         (fun _ hp => parityWeightedList_mem vs (!b) hp) hdisj_neg
-      let pPref1 := sumWeightedPrefixEq v vs hcons.2 hcons.1 b true 1 posL
+      obtain ⟨pPref1⟩ := sumWeightedPrefixEq v vs hcons.2 hcons.1 b true 1 posL
         (fun _ hp => parityWeightedList_mem vs b hp) hdisj_pos
-      let ih0 := parityWeightedSumEq (F := F) vs hcons.2 (!b)
-      let ih1 := parityWeightedSumEq (F := F) vs hcons.2 b
-      let pMerge := parityBranchMergeEq v (prodSignML F vs hcons.2)
+      obtain ⟨ih0⟩ := parityWeightedSumEq (F := F) vs hcons.2 (!b)
+      obtain ⟨ih1⟩ := parityWeightedSumEq (F := F) vs hcons.2 b
+      obtain ⟨pMergePack⟩ := parityBranchMergeEq v (prodSignML F vs hcons.2)
         (prodSignML_notMem_vars hcons.2 hcons.1) b hdisj_vU hdisj_l0 hdisj_l1 hdisj_sU
       have hmap_neg : (negL.map (fun (w, c) => (-1 * w, ⟨v, false⟩ :: c)) : List (F × Clause N)) =
           negL.map (fun (w, c) => (-w, ⟨v, false⟩ :: c)) := by
@@ -1330,12 +1306,12 @@ private def parityWeightedSumEq {F : Type} [CommRing F] {N : Nat} :
         (SynMLEqProof.congrDisjMul hdisj_pos hdisj_l1 (.refl _) ih1.1)
       let pFull := pApp.trans
         ((SynMLEqProof.congrAdd pPref0.1 pPref1.1).trans
-          ((SynMLEqProof.congrAdd pLeft pRight).trans pMerge))
+          ((SynMLEqProof.congrAdd pLeft pRight).trans pMergePack.1))
       have htarget_eq :
           SynMultilinearForm.add (.disjMul (signLin F v) (prodSignML F vs hcons.2) hdisj_sU)
             (.const (-sgnBool b)) = parityRowTarget F (v :: vs) hnd b := by
         dsimp only [parityRowTarget, prodSignML, prodSignMLAux]
-      exact ⟨pFull.castEq rfl htarget_eq, (SynMLEqProof.size_castEq pFull rfl htarget_eq).trans_le (by
+      exact ⟨⟨pFull.castEq rfl htarget_eq, (SynMLEqProof.size_castEq pFull rfl htarget_eq).trans_le (by
         have ha_len :
             (weightedClauseForms (negL.map fun (w, c) => (-1 * w, ⟨v, false⟩ :: c))).length = negL.length := by
           rw [wcf_length, List.length_map]
@@ -1346,7 +1322,7 @@ private def parityWeightedSumEq {F : Type} [CommRing F] {N : Nat} :
               (weightedClauseForms (posL.map fun (w, c) => (1 * w, ⟨v, true⟩ :: c)))
             rw [ha_len] at h0; exact h0)
         show 1 + pApp.size + (1 + (1 + pPref0.1.size + pPref1.1.size) +
-          (1 + (1 + (1 + (1 + 1 + ih0.1.size)) + (1 + (1 + 1 + ih1.1.size))) + pMerge.size)) ≤
+          (1 + (1 + (1 + (1 + 1 + ih0.1.size)) + (1 + (1 + 1 + ih1.1.size))) + pMergePack.1.size)) ≤
           140 * ((v :: vs).length + 1) * 2 ^ (v :: vs).length
         have hn_le : negL.length ≤ 2 ^ vs.length := parityWeightedList_length (F := F) vs (!b)
         have hp_le : posL.length ≤ 2 ^ vs.length := parityWeightedList_length (F := F) vs b
@@ -1354,21 +1330,14 @@ private def parityWeightedSumEq {F : Type} [CommRing F] {N : Nat} :
         have hP1 := pPref1.2
         have hI0 := ih0.2
         have hI1 := ih1.2
-        have hM : pMerge.size ≤ 140 := parityBranchMergeEq_size v (prodSignML F vs hcons.2)
-          (prodSignML_notMem_vars hcons.2 hcons.1) b hdisj_vU hdisj_l0 hdisj_l1 hdisj_sU
-        have hpow_pos : 1 ≤ 2 ^ vs.length := Nat.pow_pos (by decide)
+        have hM := pMergePack.2
+        have hpow_pos : 1 ≤ 2 ^ vs.length := Nat.pow_pos (Nat.succ_pos 1)
         rw [List.length_cons, Nat.pow_succ']
         have hk_mul : 140 * (vs.length + 2) * (2 * 2 ^ vs.length) =
             (140 * (vs.length + 1) * 2 ^ vs.length + 140 * (vs.length + 1) * 2 ^ vs.length) +
               280 * 2 ^ vs.length := by ring
         rw [hk_mul]
-        generalize ih0.1.size = s0 at hI0 ⊢
-        generalize ih1.1.size = s1 at hI1 ⊢
-        generalize pPref0.1.size = q0 at hP0 ⊢
-        generalize pPref1.1.size = q1 at hP1 ⊢
-        generalize pApp.size = qa at ha ⊢
-        generalize pMerge.size = qm at hM ⊢
-        omega)⟩
+        omega)⟩⟩
 
 private theorem sumForms_weightedClauseForms_size_le {F : Type} [CommRing F] {N D : Nat} :
     ∀ (ps : List (F × Clause N)), (∀ p ∈ ps, p.2.length ≤ D) →
@@ -1383,34 +1352,32 @@ private theorem sumForms_weightedClauseForms_size_le {F : Type} [CommRing F] {N 
       omega
 
 -- Emit a weighted clause linear combination inside `fMCState F axioms` matching `weightedClauseForms ps`.
-private noncomputable def emitWeightedClauseSum {F : Type} [CommRing F] {N D : Nat}
+private theorem emitWeightedClauseSum {F : Type} [CommRing F] {N D : Nat}
     {axioms : List (SynMultilinearForm F N)} (st : fMCState F axioms) (zeroIdx : Fin st.lines.length)
     (hzero : st.lines[zeroIdx.val]'zeroIdx.isLt = .zero) :
     ∀ (ps : List (F × Clause N)), (∀ p ∈ ps, clauseMLForm F p.2 ∈ axioms) → (∀ p ∈ ps, p.2.length ≤ D) →
-      { res : (st' : fMCState F axioms) ×
+      Nonempty { res : (st' : fMCState F axioms) ×
           { idx : Fin st'.lines.length //
             st'.lines[idx.val]'idx.isLt = sumForms F (weightedClauseForms ps) } //
         st.Extends res.1 ∧
         res.1.deriv.traceSize ≤ st.deriv.traceSize + 30 * (D + 2) * (ps.length + 1) ^ 2 }
-  | [], _, _ => ⟨⟨st, zeroIdx, hzero⟩, fMCState.Extends.refl st, by dsimp only; exact Nat.le_add_right _ _⟩
+  | [], _, _ => ⟨⟨⟨st, zeroIdx, hzero⟩, fMCState.Extends.refl st, Nat.le_add_right _ _⟩⟩
   | (w, c) :: ps, hps, hlen => by
       have hc_le : c.length ≤ D := hlen (w, c) List.mem_cons_self
       have hps' : ∀ p ∈ ps, clauseMLForm F p.2 ∈ axioms := fun p hp => hps p (List.mem_cons_of_mem _ hp)
       have hlen' : ∀ p ∈ ps, p.2.length ≤ D := fun p hp => hlen p (List.mem_cons_of_mem _ hp)
-      let recRes := emitWeightedClauseSum st zeroIdx hzero ps hps' hlen'
+      obtain ⟨recRes⟩ := emitWeightedClauseSum st zeroIdx hzero ps hps' hlen'
       let st1 := recRes.1.1
       let tailIdx := recRes.1.2.1
       have htail : st1.lines[tailIdx.val]'tailIdx.isLt = sumForms F (weightedClauseForms ps) :=
         recRes.1.2.2
       have hmem : clauseMLForm F c ∈ axioms := hps (w, c) List.mem_cons_self
-      let hax_ex := List.mem_iff_getElem.mp hmem
-      let axIdx := Classical.choose hax_ex
-      have haxIdx := Classical.choose_spec hax_ex
-      let axF : Fin axioms.length := ⟨axIdx, haxIdx.1⟩
+      obtain ⟨axIdx, haxIdx1, haxIdx2⟩ := List.mem_iff_getElem.mp hmem
+      let axF : Fin axioms.length := ⟨axIdx, haxIdx1⟩
       let st2 := st1.snoc (.axiomLine axF)
       let cIdx := st1.lastIdx (.axiomLine axF)
       have hcEq : st2.lines[cIdx.val]'cIdx.isLt = clauseMLForm F c := by
-        simpa [st2, cIdx, fMCState.get_lastIdx, fMCStep.formula, axF] using haxIdx.2
+        simpa [st2, cIdx, fMCState.get_lastIdx, fMCStep.formula, axF] using haxIdx2
       let tailIdx2 := fMCState.castIdx (fMCState.Extends.snoc st1 (.axiomLine axF)) tailIdx
       have htail2 : st2.lines[tailIdx2.val]'tailIdx2.isLt = sumForms F (weightedClauseForms ps) := by
         rw [fMCState.get_castIdx]; exact htail
@@ -1431,7 +1398,7 @@ private noncomputable def emitWeightedClauseSum {F : Type} [CommRing F] {N D : N
       have hext : st.Extends st4 :=
         recRes.2.1.trans ((fMCState.Extends.snoc st1 _).trans
           ((fMCState.Extends.snoc st2 _).trans (fMCState.Extends.snoc st3 _)))
-      refine ⟨⟨st4, outIdx, hout⟩, hext, ?_⟩
+      refine ⟨⟨⟨st4, outIdx, hout⟩, hext, ?_⟩⟩
       change st4.deriv.traceSize ≤ _
       have htr4 : st4.deriv.traceSize = st1.deriv.traceSize + ((clauseMLForm F c).size + 1) +
           ((SynMultilinearForm.add (.smul w (clauseMLForm F c))
@@ -1440,7 +1407,7 @@ private noncomputable def emitWeightedClauseSum {F : Type} [CommRing F] {N D : N
         dsimp only [st4, st3, st2]
         repeat rw [fMCState.traceSize_snoc]
         dsimp only [stepLC, fMCStep.stepSize, fMCStep.formula]
-        have hax_eq : axioms[axF.val]'axF.isLt = clauseMLForm F c := haxIdx.2
+        have hax_eq : axioms[axF.val]'axF.isLt = clauseMLForm F c := haxIdx2
         rw [hax_eq, hcEq, htail2]
       have heqv_sz : eqv.size ≤ 3 :=
         (SynMLEqProof.size_castEq _ hlc.symm rfl).trans_le (Nat.le_of_eq rfl)
@@ -1477,16 +1444,15 @@ private noncomputable def emitWeightedClauseSum {F : Type} [CommRing F] {N D : N
         rw [hsq, ← Nat.mul_add]
         exact Nat.mul_le_mul_left (30 * (D + 2)) hsq_step
       dsimp only [st1] at htr4
-      generalize recRes.1.1.deriv.traceSize = t1 at hih htr4
       omega
 
 -- Stage 1 wrapper: derive `parityRowTarget F vs hnd b` from `parityClausesAux vs b ⊆ axioms`.
-private noncomputable def deriveParityRowSign {F : Type} [CommRing F] {N D : Nat}
+private theorem deriveParityRowSign {F : Type} [CommRing F] {N D : Nat}
     {axioms : List (SynMultilinearForm F N)} (st : fMCState F axioms) (zeroIdx : Fin st.lines.length)
     (hzero : st.lines[zeroIdx.val]'zeroIdx.isLt = .zero)
     (vs : List (Fin N)) (hnd : vs.Nodup) (hlen : vs.length ≤ D) (b : Bool)
     (hax : ∀ c ∈ parityClausesAux vs b, clauseMLForm F c ∈ axioms) :
-    { res : (st' : fMCState F axioms) ×
+    Nonempty { res : (st' : fMCState F axioms) ×
         { idx : Fin st'.lines.length //
           st'.lines[idx.val]'idx.isLt = parityRowTarget F vs hnd b } //
       st.Extends res.1 ∧
@@ -1498,8 +1464,8 @@ private noncomputable def deriveParityRowSign {F : Type} [CommRing F] {N D : Nat
     have hv := parityClausesAux_vars_eq vs b (parityWeightedList_mem vs b hp)
     have hl : p.2.length = vs.length := by rw [← hv, List.length_map]
     omega
-  let sumRes := emitWeightedClauseSum st zeroIdx hzero ps hps_ax hps_len
-  let eqRes := parityWeightedSumEq (F := F) vs hnd b
+  obtain ⟨sumRes⟩ := emitWeightedClauseSum st zeroIdx hzero ps hps_ax hps_len
+  obtain ⟨eqRes⟩ := parityWeightedSumEq (F := F) vs hnd b
   let st1 := sumRes.1.1
   let sIdx := sumRes.1.2.1
   have hsEq : st1.lines[sIdx.val]'sIdx.isLt = sumForms F (weightedClauseForms ps) := sumRes.1.2.2
@@ -1509,7 +1475,7 @@ private noncomputable def deriveParityRowSign {F : Type} [CommRing F] {N D : Nat
   let outIdx := st1.lastIdx (.eqRewrite sIdx target eqv)
   have hout : st2.lines[outIdx.val]'outIdx.isLt = target := by
     simp [st2, outIdx, fMCState.get_lastIdx, fMCStep.formula]
-  refine ⟨⟨st2, outIdx, hout⟩, sumRes.2.1.trans (fMCState.Extends.snoc st1 _), ?_⟩
+  refine ⟨⟨⟨st2, outIdx, hout⟩, sumRes.2.1.trans (fMCState.Extends.snoc st1 _), ?_⟩⟩
   change st2.deriv.traceSize ≤ _
   have htr2 : st2.deriv.traceSize = st1.deriv.traceSize + (target.size + eqv.size) := by
     dsimp only [st2]; rw [fMCState.traceSize_snoc]; rfl
@@ -1526,7 +1492,7 @@ private noncomputable def deriveParityRowSign {F : Type} [CommRing F] {N D : Nat
   have hsq4 : (ps.length + 1) ^ 2 ≤ 4 * 4 ^ D := by
     calc (ps.length + 1) ^ 2 ≤ (2 * 2 ^ D) ^ 2 := Nat.pow_le_pow_left hps_pow 2
       _ = 4 * (2 ^ D) ^ 2 := by ring
-      _ = 4 * 4 ^ D := by rw [← Nat.pow_mul, show (4 : Nat) = 2 ^ 2 by decide, ← Nat.pow_mul, Nat.mul_comm D 2]
+      _ = 4 * 4 ^ D := by rw [← Nat.pow_mul, show (4 : Nat) = 2 ^ 2 from rfl, ← Nat.pow_mul, Nat.mul_comm D 2]
   have hvs_pow : 140 * (vs.length + 1) * 2 ^ vs.length ≤ 140 * (D + 2) * 4 ^ D := by
     have h1 : vs.length + 1 ≤ D + 2 := by omega
     have h2 : 2 ^ vs.length ≤ 4 ^ D := by
@@ -1553,10 +1519,10 @@ private noncomputable def deriveParityRowSign {F : Type} [CommRing F] {N D : Nat
   omega
 
 -- Partition / permutation equivalences for `prodSignML`.
-private def prodSignML_append {F : Type} [CommRing F] {N : Nat} :
+private theorem prodSignML_append {F : Type} [CommRing F] {N : Nat} :
     ∀ (xs ys : List (Fin N)) (hxy : (xs ++ ys).Nodup) (hx : xs.Nodup) (hy : ys.Nodup)
       (hdisj : Disjoint (prodSignML F xs hx).vars (prodSignML F ys hy).vars),
-      { p : SynMLEqProof F (prodSignML F (xs ++ ys) hxy)
+      Nonempty { p : SynMLEqProof F (prodSignML F (xs ++ ys) hxy)
           (.disjMul (prodSignML F xs hx) (prodSignML F ys hy) hdisj) //
         p.size ≤ 6 * xs.length + 4 }
   | [], ys, hxy, hx, hy, hdisj => by
@@ -1566,10 +1532,10 @@ private def prodSignML_append {F : Type} [CommRing F] {N : Nat} :
           SynMultilinearForm.disjMul (prodSignML F ([] : List (Fin N)) hx)
             (prodSignML F ys hy) hdisj :=
         disjMul_congr_raw h2.symm rfl
-      exact ⟨(SynMLEqProof.oneMul (prodSignML F ys hy)).symm.castEq h1.symm hrhs,
+      exact ⟨⟨(SynMLEqProof.oneMul (prodSignML F ys hy)).symm.castEq h1.symm hrhs,
         (SynMLEqProof.size_castEq _ h1.symm hrhs).trans_le (by
           dsimp only [SynMLEqProof.size]
-          rw [synML_size_oneMul]; simp)⟩
+          rw [synML_size_oneMul]; simp)⟩⟩
   | v :: xs, ys, hxy, hx, hy, hdisj => by
       have hcons_x := List.nodup_cons.mp hx
       have hcons_xy := List.nodup_cons.mp hxy
@@ -1577,7 +1543,7 @@ private def prodSignML_append {F : Type} [CommRing F] {N : Nat} :
       have hdisj_xy : Disjoint (prodSignML F xs hcons_x.2).vars (prodSignML F ys hy).vars :=
         prodSignML_disjoint hcons_x.2 hy fun w hwx hwy =>
           happ.2.2 w (List.mem_cons_of_mem v hwx) w hwy rfl
-      let ih := prodSignML_append xs ys hcons_xy.2 hcons_x.2 hy hdisj_xy
+      obtain ⟨ih⟩ := prodSignML_append xs ys hcons_xy.2 hcons_x.2 hy hdisj_xy
       have hv_nin_xys : v ∉ (xs ++ ys) := hcons_xy.1
       have hdisj_vx : Disjoint (signLin F v).vars (prodSignML F xs hcons_x.2).vars :=
         Finset.disjoint_left.mpr fun u hu1 hu2 => by
@@ -1604,24 +1570,24 @@ private def prodSignML_append {F : Type} [CommRing F] {N : Nat} :
         SynMLEqProof.congrDisjMul hdisj_v_xys hdisj_v_xy (.refl _) ih.1
       let pAssoc := (SynMLEqProof.mulAssoc (signLin F v) (prodSignML F xs hcons_x.2)
         (prodSignML F ys hy) hdisj_vx hdisj_vx_y hdisj_xy hdisj_v_xy).symm
-      exact ⟨(pLeft.trans pAssoc).castEq hlhs.symm rfl,
+      exact ⟨⟨(pLeft.trans pAssoc).castEq hlhs.symm rfl,
         (SynMLEqProof.size_castEq _ hlhs.symm rfl).trans_le (by
           dsimp only [pLeft, pAssoc, SynMLEqProof.size, List.length_cons]
           have ha := synML_size_mulAssoc (signLin F v) (prodSignML F xs hcons_x.2) (prodSignML F ys hy)
             hdisj_vx hdisj_vx_y hdisj_xy hdisj_v_xy
           dsimp only [SynMLEqProof.size] at ha ⊢
           have hih := ih.2
-          omega)⟩
+          omega)⟩⟩
 
 private theorem filter_ne_nodup {N : Nat} (v : Fin N) {xs : List (Fin N)} (hnd : xs.Nodup) :
     (xs.filter fun u => decide (u ≠ v)).Nodup :=
   hnd.sublist (List.filter_sublist)
 
-private def prodSignML_pull {F : Type} [CommRing F] {N : Nat} (v : Fin N) :
+private theorem prodSignML_pull {F : Type} [CommRing F] {N : Nat} (v : Fin N) :
     ∀ (xs : List (Fin N)) (hnd : xs.Nodup) (_hv : v ∈ xs)
       (hdisj : Disjoint (signLin F v).vars
         (prodSignML F (xs.filter fun u => decide (u ≠ v)) (filter_ne_nodup v hnd)).vars),
-      { p : SynMLEqProof F (prodSignML F xs hnd)
+      Nonempty { p : SynMLEqProof F (prodSignML F xs hnd)
           (.disjMul (signLin F v)
             (prodSignML F (xs.filter fun u => decide (u ≠ v)) (filter_ne_nodup v hnd)) hdisj) //
         p.size ≤ 12 * xs.length + 2 }
@@ -1642,8 +1608,8 @@ private def prodSignML_pull {F : Type} [CommRing F] {N : Nat} (v : Fin N) :
             SynMultilinearForm.disjMul (signLin F w)
               (prodSignML F ((w :: xs).filter fun u => decide (u ≠ w)) (filter_ne_nodup w hnd)) hdisj :=
           disjMul_congr_raw rfl hcongr.symm
-        exact ⟨(SynMLEqProof.refl _).castEq rfl hrhs,
-          (SynMLEqProof.size_castEq _ rfl hrhs).trans_le (by dsimp only [SynMLEqProof.size]; omega)⟩
+        exact ⟨⟨(SynMLEqProof.refl _).castEq rfl hrhs,
+          (SynMLEqProof.size_castEq _ rfl hrhs).trans_le (by dsimp only [SynMLEqProof.size]; omega)⟩⟩
       · have hv_xs : v ∈ xs := by
           rcases List.mem_cons.mp hv with rfl | hmem
           · exact absurd rfl hwv
@@ -1685,7 +1651,7 @@ private def prodSignML_pull {F : Type} [CommRing F] {N : Nat} (v : Fin N) :
             (SynMultilinearForm.disjMul (signLin F w) (prodSignML F xs' hxs'_nd) hdisj_wxs').vars := by
           rw [SynMultilinearForm.vars_disjMul]
           exact Finset.disjoint_union_right.mpr ⟨hdisj_vw, hdisj_vxs'⟩
-        let ih := prodSignML_pull v xs hcons.2 hv_xs hdisj_vxs'
+        obtain ⟨ih⟩ := prodSignML_pull v xs hcons.2 hv_xs hdisj_vxs'
         let pCong : SynMLEqProof F (prodSignML F (w :: xs) hnd)
             (.disjMul (signLin F w) (.disjMul (signLin F v) (prodSignML F xs' hxs'_nd) hdisj_vxs') hdisj_w_vxs') :=
           (SynMLEqProof.congrDisjMul (by
@@ -1708,7 +1674,7 @@ private def prodSignML_pull {F : Type} [CommRing F] {N : Nat} (v : Fin N) :
             .disjMul (signLin F v) (prodSignML F ((w :: xs).filter fun u => decide (u ≠ v))
               (filter_ne_nodup v hnd)) hdisj :=
           disjMul_congr_raw rfl hcongr_w
-        exact ⟨(pCong.trans pSwap).castEq rfl hrhs,
+        exact ⟨⟨(pCong.trans pSwap).castEq rfl hrhs,
           (SynMLEqProof.size_castEq _ rfl hrhs).trans_le (by
             have hpCong_sz : pCong.size = 2 + ih.1.size :=
               (SynMLEqProof.size_castEq _ rfl rfl).trans (by dsimp only [SynMLEqProof.size])
@@ -1719,7 +1685,7 @@ private def prodSignML_pull {F : Type} [CommRing F] {N : Nat} (v : Fin N) :
               hdisj_vw hdisj_vw_xs' hdisj_wxs' hdisj_v_wxs'
             dsimp only [SynMLEqProof.size] at ha1 ha2 ⊢
             have hih := ih.2
-            omega)⟩
+            omega)⟩⟩
 
 private theorem list_toFinset_card_le {α : Type} [DecidableEq α] :
     ∀ xs : List α, xs.toFinset.card ≤ xs.length
@@ -1736,15 +1702,15 @@ private theorem nodup_length_le_sub {N : Nat} (a b : List (Fin N))
   exact le_trans (Finset.card_le_card fun x hx =>
     List.mem_toFinset.mpr (hsub x (List.mem_toFinset.mp hx))) (list_toFinset_card_le b)
 
-private def prodSignML_perm {F : Type} [CommRing F] {N : Nat} :
+private theorem prodSignML_perm {F : Type} [CommRing F] {N : Nat} :
     ∀ (xs ys : List (Fin N)) (hx : xs.Nodup) (hy : ys.Nodup)
       (_hmem : ∀ v, v ∈ xs ↔ v ∈ ys),
-      { p : SynMLEqProof F (prodSignML F xs hx) (prodSignML F ys hy) //
+      Nonempty { p : SynMLEqProof F (prodSignML F xs hx) (prodSignML F ys hy) //
         p.size ≤ 16 * (xs.length + 1) ^ 2 + 2 }
   | [], ys, _, _, hmem => by
       have hnil : ys = [] := List.eq_nil_iff_forall_not_mem.mpr fun v hv => by
         have := (hmem v).mpr hv; cases this
-      subst hnil; exact ⟨.refl .one, by simp [SynMLEqProof.size]⟩
+      subst hnil; exact ⟨⟨.refl .one, by simp [SynMLEqProof.size]⟩⟩
   | v :: xs, ys, hx, hy, hmem => by
       have hcons := List.nodup_cons.mp hx
       have hv_ys : v ∈ ys := (hmem v).mp List.mem_cons_self
@@ -1765,8 +1731,8 @@ private def prodSignML_perm {F : Type} [CommRing F] {N : Nat} :
           rcases List.mem_cons.mp ((hmem w).mpr hw_y) with hweq | hrest
           · exact False.elim (of_decide_eq_true hne hweq)
           · exact hrest
-      let pPull := prodSignML_pull (F := F) v ys hy hv_ys hdisj_vys'
-      let ih := prodSignML_perm (F := F) xs ys' hcons.2 hys'_nd hmem'
+      obtain ⟨pPull⟩ := prodSignML_pull (F := F) v ys hy hv_ys hdisj_vys'
+      obtain ⟨ih⟩ := prodSignML_perm (F := F) xs ys' hcons.2 hys'_nd hmem'
       have hdisj_vxs : Disjoint (signLin F v).vars (prodSignML F xs hcons.2).vars :=
         Finset.disjoint_left.mpr fun u hu1 hu2 => by
           have e1 := Finset.mem_singleton.mp (signLin_vars v hu1); subst e1
@@ -1775,20 +1741,18 @@ private def prodSignML_perm {F : Type} [CommRing F] {N : Nat} :
       have hlen_ys : ys.length ≤ xs.length + 1 := by
         have := nodup_length_le_sub ys (v :: xs) hy fun w hw => (hmem w).mpr hw
         simpa using this
-      exact ⟨(pCong.trans pPull.1.symm).castEq rfl rfl,
+      exact ⟨⟨(pCong.trans pPull.1.symm).castEq rfl rfl,
         (SynMLEqProof.size_castEq _ rfl rfl).trans_le (by
           show 1 + (1 + 1 + ih.1.size) + (1 + pPull.1.size) ≤ 16 * ((v :: xs).length + 1) ^ 2 + 2
           have hp := pPull.2
           have hih := ih.2
           have hsq : ((v :: xs).length + 1) ^ 2 = (xs.length + 1) ^ 2 + 2 * (xs.length + 1) + 1 := by
             rw [List.length_cons]; ring
-          generalize ih.1.size = a at hih ⊢
-          generalize pPull.1.size = c at hp ⊢
           rw [hsq]
-          omega)⟩
+          omega)⟩⟩
 
 -- Constant-size `cancelVarStepEq` cancelling one shared variable `v` via `mulVarML`.
-private def cancelVarStepEq {F : Type} [CommRing F] {N : Nat} (v : Fin N)
+private theorem cancelVarStepEq {F : Type} [CommRing F] {N : Nat} (v : Fin N)
     (U W Z : SynMultilinearForm F N) (hvU : v ∉ U.vars) (hvW : v ∉ W.vars) (hvZ : v ∉ Z.vars)
     (ε : F)
     (h_sW : Disjoint (signLin F v).vars W.vars)
@@ -1801,7 +1765,7 @@ private def cancelVarStepEq {F : Type} [CommRing F] {N : Nat} (v : Fin N)
       (SynMultilinearForm.add
         (.disjMul U (.disjMul (.add .one (.smul (-2 : F) (.const 1))) W h_cW) h_UcW)
         (.smul (-ε) Z)).vars) :
-    { pf : SynMLEqProof F
+    Nonempty { pf : SynMLEqProof F
         (.add (.smul 1 (.add (.disjMul U (.disjMul (signLin F v) W h_sW) h_UsW) (.smul (-ε) Z)))
           (.smul (-2) (.disjMul (.var v)
             (.add (.disjMul U (.disjMul (.add .one (.smul (-2 : F) (.const 1))) W h_cW) h_UcW)
@@ -1943,7 +1907,7 @@ private def cancelVarStepEq {F : Type} [CommRing F] {N : Nat} (v : Fin N)
             h1Z (by simpa using hvZ_disj) h_sZ).symm))
   let pAll := (SynMLEqProof.congrAdd pA pB).trans
     (pCancelT.trans (SynMLEqProof.congrAdd (.refl UW) pFactorZ))
-  exact ⟨pAll.castEq rfl rfl, (SynMLEqProof.size_castEq pAll rfl rfl).trans_le (by
+  refine ⟨⟨pAll.castEq rfl rfl, (SynMLEqProof.size_castEq pAll rfl rfl).trans_le (by
     have hs2 := synML_size_rightDistrib (.one : SynMultilinearForm F N) (.smul (-2) (.var v)) W h1W hm2v_W h_sW
     have hs3 := synML_size_oneMul W
     have hs5 := synML_size_smulMulRight (-2 : F) U (.disjMul (.var v) W hvW_disj) hU_vW
@@ -1976,7 +1940,7 @@ private def cancelVarStepEq {F : Type} [CommRing F] {N : Nat} (v : Fin N)
         (1 + (SynMLEqProof.rightDistrib (.one : SynMultilinearForm F N) (.smul (-2) (.var v)) Z
           h1Z (by simpa using hvZ_disj) h_sZ).size))) := rfl
     have eAll : pAll.size = 1 + (1 + pA.size + pB.size) + (1 + pCancelT.size + (1 + 1 + pFactorZ.size)) := rfl
-    omega)⟩
+    omega)⟩⟩
 
 -- Substitution of `1` for `v` inside `cur = U * (signLin v * W) + (-ε) • Z` when `v ∉ vars(U, W, Z)`.
 private theorem substConst_cancelForm_eq {F : Type} [CommRing F] {N : Nat} (v : Fin N)
@@ -2006,7 +1970,7 @@ private theorem mem_cons_shift {N : Nat} (v : Fin N) (rem done fd : List (Fin N)
   tauto
 
 -- Cancel shared variables `rem` one by one via `mulVarMLLine` + `linComb` + `cancelVarStepEq`.
-private def cancelSharedVarsAux {F : Type} [CommRing F] {N : Nat}
+private theorem cancelSharedVarsAux {F : Type} [CommRing F] {N : Nat}
     {axioms : List (SynMultilinearForm F N)}
     (A : List (Fin N)) (hA : A.Nodup) (ε : F) :
     ∀ (rem done : List (Fin N)) (hrem : rem.Nodup) (hdone : done.Nodup)
@@ -2016,7 +1980,7 @@ private def cancelSharedVarsAux {F : Type} [CommRing F] {N : Nat}
       (_hcur : st.lines[idx.val]'idx.isLt =
         .add (.disjMul (prodSignML F A hA) (prodSignML F rem hrem) hU_r)
           (.smul (-ε) (prodSignML F done hdone))),
-      { res : (st' : fMCState F axioms) ×
+      Nonempty { res : (st' : fMCState F axioms) ×
           (finalDone : List (Fin N)) ×
           { p : PProd (finalDone.Nodup ∧ (∀ v, v ∈ finalDone ↔ v ∈ rem ∨ v ∈ done) ∧
               ∀ v ∈ A, v ∉ finalDone) (Fin st'.lines.length) //
@@ -2046,8 +2010,8 @@ private def cancelSharedVarsAux {F : Type} [CommRing F] {N : Nat}
       let outIdx := st.lastIdx (.eqRewrite idx target eqv)
       have hout : st1.lines[outIdx.val]'outIdx.isLt = target := by
         simp [st1, outIdx, fMCState.get_lastIdx, fMCStep.formula]
-      refine ⟨⟨st1, done, ⟨⟨hdone, fun v => by simp, hAd⟩, outIdx⟩,
-        prodSignML_disjoint hA hdone hAd, hout⟩, fMCState.Extends.snoc st _, ?_⟩
+      refine ⟨⟨⟨st1, done, ⟨⟨hdone, fun v => by simp, hAd⟩, outIdx⟩,
+        prodSignML_disjoint hA hdone hAd, hout⟩, fMCState.Extends.snoc st _, ?_⟩⟩
       change st1.deriv.traceSize ≤ _
       have htr : st1.deriv.traceSize = st.deriv.traceSize + (target.size + eqv.size) := by
         dsimp only [st1]; rw [fMCState.traceSize_snoc]; rfl
@@ -2142,7 +2106,7 @@ private def cancelSharedVarsAux {F : Type} [CommRing F] {N : Nat}
       have hprod_nd : prodSignML F nextDone hnextDone = .disjMul (signLin F v) Z h_sZ := by
         dsimp only [prodSignML, prodSignMLAux, Z]; rfl
       let stepTarget := SynMultilinearForm.add (.disjMul U W h_UW) (.smul (-ε) (prodSignML F nextDone hnextDone))
-      let pStep := cancelVarStepEq v U W Z hvU hvW hvZ ε h_sW h_UsW h_UW h_sZ h_cW h_UcW h_vRest
+      obtain ⟨pStep⟩ := cancelVarStepEq v U W Z hvU hvW hvZ ε h_sW h_UsW h_UW h_sZ h_cW h_UcW h_vRest
       let eqv : SynMLEqProof F (st2.lines[lcIdx.val]'lcIdx.isLt) stepTarget :=
         pStep.1.castEq hlc.symm (by dsimp only [stepTarget, nextDone, prodSignML, prodSignMLAux, Z])
       let st3 := st2.snoc (.eqRewrite lcIdx stepTarget eqv)
@@ -2158,13 +2122,13 @@ private def cancelSharedVarsAux {F : Type} [CommRing F] {N : Nat}
         rcases List.mem_cons.mp hu with rfl | hu'
         · exact hcons.1 hurem
         · exact hrd u (List.mem_cons_of_mem v hurem) hu'
-      let recRes := cancelSharedVarsAux A hA ε rem nextDone hcons.2 hnextDone hAr' hAd' hrd' st3 nextIdx h_UW hnext
+      obtain ⟨recRes⟩ := cancelSharedVarsAux A hA ε rem nextDone hcons.2 hnextDone hAr' hAd' hrd' st3 nextIdx h_UW hnext
       have hext : st.Extends recRes.1.1 :=
         (fMCState.Extends.snoc st _).trans ((fMCState.Extends.snoc st1 _).trans
           ((fMCState.Extends.snoc st2 _).trans recRes.2.1))
-      refine ⟨⟨recRes.1.1, recRes.1.2.1, ⟨⟨recRes.1.2.2.1.1.1,
+      refine ⟨⟨⟨recRes.1.1, recRes.1.2.1, ⟨⟨recRes.1.2.2.1.1.1,
         mem_cons_shift v rem done _ recRes.1.2.2.1.1.2.1, recRes.1.2.2.1.1.2.2⟩,
-        recRes.1.2.2.1.2⟩, recRes.1.2.2.2⟩, hext, ?_⟩
+        recRes.1.2.2.1.2⟩, recRes.1.2.2.2⟩, hext, ?_⟩⟩
       have hU_sz : U.size ≤ 6 * A.length + 1 := prodSignML_size (F := F) A hA
       have hW_sz : W.size ≤ 6 * rem.length + 1 := prodSignML_size (F := F) rem hcons.2
       have hZ_sz : Z.size ≤ 6 * done.length + 1 := prodSignML_size (F := F) done hdone
@@ -2212,16 +2176,15 @@ private def cancelSharedVarsAux {F : Type} [CommRing F] {N : Nat}
       have hmul_sum : 80 * M + 80 * (rem.length + 1) * M = 80 * ((v :: rem).length + 1) * M := by
         simp only [List.length_cons]; ring
       change recRes.1.1.deriv.traceSize ≤ st.deriv.traceSize + 80 * ((v :: rem).length + 1) * M
-      generalize recRes.1.1.deriv.traceSize = tr at hrec ⊢
       omega
 
 -- Combine `(U + (-ε₁) • I)` and `(B * I) + (-ε₂)` after multiplying the first by `B` on the right.
-private def mergeDisjointStepEq {F : Type} [CommRing F] {N : Nat}
+private theorem mergeDisjointStepEq {F : Type} [CommRing F] {N : Nat}
     (U B I : SynMultilinearForm F N) (ε₁ ε₂ : F)
     (_hUI : Disjoint U.vars I.vars) (hUB : Disjoint U.vars B.vars)
     (hBI : Disjoint B.vars I.vars)
     (h_UIB : Disjoint (SynMultilinearForm.add U (.smul (-ε₁) I)).vars B.vars) :
-    { pf : SynMLEqProof F
+    Nonempty { pf : SynMLEqProof F
         (.add (.smul 1 (.disjMul (.add U (.smul (-ε₁) I)) B h_UIB))
           (.smul ε₁ (.add (.disjMul B I hBI) (.const (-ε₂)))))
         (.add (.disjMul U B hUB) (.const (-(ε₁ * ε₂)))) //
@@ -2259,7 +2222,7 @@ private def mergeDisjointStepEq {F : Type} [CommRing F] {N : Nat}
             ((SynMLEqProof.addComm mBI pBI).trans (smulAddNegZero ε₁ BI))
             (.refl cTerm)).trans
             (SynMLEqProof.zeroAdd cTerm))))
-  exact ⟨(SynMLEqProof.congrAdd pL pR).trans pCancel, by
+  exact ⟨⟨(SynMLEqProof.congrAdd pL pR).trans pCancel, by
     have h1 := synML_size_rightDistrib U (.smul (-ε₁) I) B hUB hmI_B h_UIB
     have h2 := smulAddNegZero_size ε₁ BI
     have eL : pL.size = 1 + 1 + (1 + (SynMLEqProof.rightDistrib U (.smul (-ε₁) I) B hUB hmI_B h_UIB).size +
@@ -2268,7 +2231,7 @@ private def mergeDisjointStepEq {F : Type} [CommRing F] {N : Nat}
     have eC : pCancel.size = 1 + 1 + (1 + 1 + (1 + (1 + 1) +
         (1 + (1 + (1 + 1 + (smulAddNegZero ε₁ BI).size) + 1) + 1))) := rfl
     show 1 + (1 + pL.size + pR.size) + pCancel.size ≤ 60
-    omega⟩
+    omega⟩⟩
 
 private theorem nodup_length_le_fin {N : Nat} (xs : List (Fin N)) (hnd : xs.Nodup) :
     xs.length ≤ N := by
@@ -2278,7 +2241,7 @@ private theorem nodup_length_le_fin {N : Nat} (xs : List (Fin N)) (hnd : xs.Nodu
   omega
 
 -- Generic Stage 2 step folding one parity equation `(rowVars, rowSign)` into `(curVars, curSign)`.
-private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
+private theorem foldParityStep {F : Type} [CommRing F] {N D : Nat}
     {axioms : List (SynMultilinearForm F N)} (st : fMCState F axioms) (zeroIdx : Fin st.lines.length)
     (hzero : st.lines[zeroIdx.val]'zeroIdx.isLt = .zero)
     (curVars : List (Fin N)) (hcurNd : curVars.Nodup) (curSign : Bool)
@@ -2286,7 +2249,7 @@ private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
     (hcur : st.lines[curIdx.val]'curIdx.isLt = parityRowTarget F curVars hcurNd curSign)
     (rowVars : List (Fin N)) (hrowNd : rowVars.Nodup) (hrowLen : rowVars.length ≤ D) (rowSign : Bool)
     (hax : ∀ c ∈ parityClausesAux rowVars rowSign, clauseMLForm F c ∈ axioms) :
-    { res : (st' : fMCState F axioms) ×
+    Nonempty { res : (st' : fMCState F axioms) ×
         (nextVars : List (Fin N)) ×
         { p : PProd (nextVars.Nodup ∧
             (∀ v, v ∈ nextVars ↔ (v ∈ curVars ∧ v ∉ rowVars) ∨ (v ∈ rowVars ∧ v ∉ curVars)))
@@ -2298,7 +2261,7 @@ private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
       res.1.deriv.traceSize ≤
         st.deriv.traceSize + 500 * (D + 2) * 4 ^ D + 250 * (D + 2) * (N + D + 12) ^ 2 } := by
   -- Step 1: derive `parityRowTarget F rowVars hrowNd rowSign`.
-  let rowRes := deriveParityRowSign st zeroIdx hzero rowVars hrowNd hrowLen rowSign hax
+  obtain ⟨rowRes⟩ := deriveParityRowSign st zeroIdx hzero rowVars hrowNd hrowLen rowSign hax
   let st1 := rowRes.1.1
   let rowIdx1 := rowRes.1.2.1
   have hrow1 : st1.lines[rowIdx1.val]'rowIdx1.isLt = parityRowTarget F rowVars hrowNd rowSign :=
@@ -2353,8 +2316,8 @@ private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
       · exact of_decide_eq_true (List.mem_filter.mp h).2
   have hAI_vars : Disjoint (prodSignML F A hA).vars (prodSignML F I hI).vars :=
     prodSignML_disjoint hA hI hAI_disj
-  let pPermCur := prodSignML_perm (F := F) curVars (A ++ I) hcurNd hAI_nd hcur_mem
-  let pAppCur := prodSignML_append (F := F) A I hAI_nd hA hI hAI_vars
+  obtain ⟨pPermCur⟩ := prodSignML_perm (F := F) curVars (A ++ I) hcurNd hAI_nd hcur_mem
+  obtain ⟨pAppCur⟩ := prodSignML_append (F := F) A I hAI_nd hA hI hAI_vars
   let ε₁ : F := sgnBool curSign
   let ε₂ : F := sgnBool rowSign
   let curPartTarget := SynMultilinearForm.add (.disjMul (prodSignML F A hA) (prodSignML F I hI) hAI_vars)
@@ -2378,7 +2341,7 @@ private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
   have hrow2 : st2.lines[rowIdx2.val]'rowIdx2.isLt = parityRowTarget F rowVars hrowNd rowSign := by
     rw [fMCState.get_castIdx]; exact hrow1
   -- Step 2b: cancel `I` from `curPartTarget` via `cancelSharedVarsAux`.
-  let cancRes := cancelSharedVarsAux A hA ε₁ I [] hI List.nodup_nil
+  obtain ⟨cancRes⟩ := cancelSharedVarsAux A hA ε₁ I [] hI List.nodup_nil
     hAI_disj (fun _ _ h => nomatch h) (fun _ _ h => nomatch h) st2 curIdx2 hAI_vars hcur2
   let st3 := cancRes.1.1
   let I' := cancRes.1.2.1
@@ -2403,8 +2366,8 @@ private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
     prodSignML_disjoint hB hI'_nd hBI'_disj
   have hrow_mem' : ∀ v, v ∈ rowVars ↔ v ∈ B ++ I' := fun v => by
     rw [List.mem_append, hI'_iff]; simpa [List.mem_append] using hrow_mem v
-  let pPermRow := prodSignML_perm (F := F) rowVars (B ++ I') hrowNd hBI'_nd hrow_mem'
-  let pAppRow := prodSignML_append (F := F) B I' hBI'_nd hB hI'_nd hBI'_vars
+  obtain ⟨pPermRow⟩ := prodSignML_perm (F := F) rowVars (B ++ I') hrowNd hBI'_nd hrow_mem'
+  obtain ⟨pAppRow⟩ := prodSignML_append (F := F) B I' hBI'_nd hB hI'_nd hBI'_vars
   let rowPartTarget := SynMultilinearForm.add (.disjMul (prodSignML F B hB) (prodSignML F I' hI'_nd) hBI'_vars)
     (.const (-ε₂))
   let pRowPart : SynMLEqProof F (st3.lines[rowIdx3.val]'rowIdx3.isLt) rowPartTarget :=
@@ -2455,9 +2418,9 @@ private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
     exact h
   let zeroIdx6 := fMCState.castIdx (fMCState.Extends.snoc st5 lcStep) zeroIdx5
   have hzero6 : st6.lines[zeroIdx6.val]'zeroIdx6.isLt = .zero := by rw [fMCState.get_castIdx]; exact hzero5
-  let pMerge := mergeDisjointStepEq (prodSignML F A hA) (prodSignML F B hB)
+  obtain ⟨pMerge⟩ := mergeDisjointStepEq (prodSignML F A hA) (prodSignML F B hB)
     (prodSignML F I' hI'_nd) ε₁ ε₂ hAI'_vars hAB_vars hBI'_vars hAIB_vars
-  let pAppAB := prodSignML_append (F := F) A B hAB_nd hA hB hAB_vars
+  obtain ⟨pAppAB⟩ := prodSignML_append (F := F) A B hAB_nd hA hB hAB_vars
   have hsgn_mul : ε₁ * ε₂ = sgnBool (xor curSign rowSign) := by
     dsimp only [ε₁, ε₂, sgnBool]
     cases curSign <;> cases rowSign <;> simp
@@ -2475,7 +2438,7 @@ private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
     rowRes.2.1.trans ((fMCState.Extends.snoc st1 _).trans (cancRes.2.1.trans
       ((fMCState.Extends.snoc st3 _).trans ((fMCState.Extends.snoc st4 _).trans
         ((fMCState.Extends.snoc st5 _).trans (fMCState.Extends.snoc st6 _))))))
-  refine ⟨⟨st7, A ++ B, ⟨⟨hAB_nd, fun v => by
+  refine ⟨⟨⟨st7, A ++ B, ⟨⟨hAB_nd, fun v => by
     rw [List.mem_append]; constructor
     · rintro (h | h)
       · exact Or.inl (List.mem_filter.mp h |> fun x => ⟨x.1, of_decide_eq_true x.2⟩)
@@ -2483,7 +2446,7 @@ private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
     · rintro (h | h)
       · exact Or.inl (List.mem_filter.mpr ⟨h.1, decide_eq_true h.2⟩)
       · exact Or.inr (List.mem_filter.mpr ⟨h.1, decide_eq_true h.2⟩)⟩, zeroIdx7, outIdx⟩,
-    hzero7, hout⟩, hext, ?_⟩
+    hzero7, hout⟩, hext, ?_⟩⟩
   -- Trace size bound.
   change st7.deriv.traceSize ≤ _
   have h1 := rowRes.2.2
@@ -2584,7 +2547,7 @@ private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
   have h80_M : 80 * (D + 1) * (N + D + 10) ≤ 80 * M := by
     rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 80 hNK_M
   have h300_500 : 300 * (D + 2) * 4 ^ D ≤ 500 * (D + 2) * 4 ^ D :=
-    Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide))
+    Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by omega))
   have h250 : 250 * M = 250 * (D + 2) * (N + D + 12) ^ 2 :=
     (Nat.mul_assoc 250 (D + 2) ((N + D + 12) ^ 2)).symm
   dsimp only [st1] at htr2
@@ -2593,7 +2556,7 @@ private noncomputable def foldParityStep {F : Type} [CommRing F] {N D : Nat}
   omega
 
 -- Fold a list of parity equations `(vs, b)` across `foldParityStep`.
-private noncomputable def foldParityEqs {F : Type} [CommRing F] {N D : Nat}
+private theorem foldParityEqs {F : Type} [CommRing F] {N D : Nat}
     {axioms : List (SynMultilinearForm F N)} :
     ∀ (eqs : List (List (Fin N) × Bool)),
       (∀ p ∈ eqs, p.1.Nodup ∧ p.1.length ≤ D ∧
@@ -2603,7 +2566,7 @@ private noncomputable def foldParityEqs {F : Type} [CommRing F] {N D : Nat}
         (curVars : List (Fin N)) (hcurNd : curVars.Nodup) (curSign : Bool)
         (curIdx : Fin st.lines.length)
         (_hcur : st.lines[curIdx.val]'curIdx.isLt = parityRowTarget F curVars hcurNd curSign),
-      { res : (st' : fMCState F axioms) ×
+      Nonempty { res : (st' : fMCState F axioms) ×
           (outVars : List (Fin N)) ×
           { p : PProd (outVars.Nodup ∧
               (∀ v, v ∈ outVars ↔ Xor (v ∈ curVars) ((eqs.countP (fun q => decide (v ∈ q.1))) % 2 = 1)))
@@ -2613,17 +2576,17 @@ private noncomputable def foldParityEqs {F : Type} [CommRing F] {N D : Nat}
         res.1.deriv.traceSize ≤
           st.deriv.traceSize + eqs.length * (500 * (D + 2) * 4 ^ D + 250 * (D + 2) * (N + D + 12) ^ 2) }
   | [], _, st, _, _, curVars, hcurNd, curSign, curIdx, hcur =>
-      ⟨⟨st, curVars, ⟨⟨hcurNd, fun v => by simp [Xor]⟩, curIdx⟩,
-        by simpa [xorList] using hcur⟩, by simp⟩
+      ⟨⟨⟨st, curVars, ⟨⟨hcurNd, fun v => by simp [Xor]⟩, curIdx⟩,
+        by simpa [xorList] using hcur⟩, by simp⟩⟩
   | p :: eqs, heqs, st, zeroIdx, hzero, curVars, hcurNd, curSign, curIdx, hcur => by
       have hp := heqs p List.mem_cons_self
-      let stepRes := foldParityStep st zeroIdx hzero curVars hcurNd curSign curIdx hcur
+      obtain ⟨stepRes⟩ := foldParityStep st zeroIdx hzero curVars hcurNd curSign curIdx hcur
         p.1 hp.1 hp.2.1 p.2 hp.2.2
-      let recRes := foldParityEqs eqs (fun q hq => heqs q (List.mem_cons_of_mem p hq))
+      obtain ⟨recRes⟩ := foldParityEqs eqs (fun q hq => heqs q (List.mem_cons_of_mem p hq))
         stepRes.1.1 stepRes.1.2.2.1.2.1 stepRes.1.2.2.2.1
         stepRes.1.2.1 stepRes.1.2.2.1.1.1 (xor curSign p.2)
         stepRes.1.2.2.1.2.2 stepRes.1.2.2.2.2
-      refine ⟨⟨recRes.1.1, recRes.1.2.1, ⟨⟨recRes.1.2.2.1.1.1, fun v => by
+      refine ⟨⟨⟨recRes.1.1, recRes.1.2.1, ⟨⟨recRes.1.2.2.1.1.1, fun v => by
         rw [recRes.1.2.2.1.1.2, stepRes.1.2.2.1.1.2]
         have hcnt : ((p :: eqs).countP (fun q => decide (v ∈ q.1))) % 2 =
             ((if v ∈ p.1 then 1 else 0) + eqs.countP (fun q => decide (v ∈ q.1))) % 2 := by
@@ -2632,7 +2595,7 @@ private noncomputable def foldParityEqs {F : Type} [CommRing F] {N D : Nat}
         by_cases hvc : v ∈ curVars <;> by_cases hvp : v ∈ p.1 <;>
           by_cases hve : (eqs.countP (fun q => decide (v ∈ q.1))) % 2 = 1 <;>
           simp [Xor, hvc, hvp, hve] <;> omega⟩, recRes.1.2.2.1.2⟩, by
-        simpa [xorList, Bool.xor_assoc] using recRes.1.2.2.2⟩, ?_⟩
+        simpa [xorList, Bool.xor_assoc] using recRes.1.2.2.2⟩, ?_⟩⟩
       change recRes.1.1.deriv.traceSize ≤ _
       have h1 : stepRes.1.1.deriv.traceSize ≤
           st.deriv.traceSize + (500 * (D + 2) * 4 ^ D + 250 * (D + 2) * (N + D + 12) ^ 2) :=
@@ -2645,14 +2608,14 @@ private noncomputable def foldParityEqs {F : Type} [CommRing F] {N D : Nat}
       exact Nat.le_trans (Nat.le_trans recRes.2 (Nat.add_le_add_right h1 _)) hsum.le
 
 -- Full generic `f2ParitySystem_to_fMC` refutation over any `[Field F]` with `(2 : F) ≠ 0`.
-private noncomputable def f2ParitySystem_to_fMC {F : Type} [Field F] (h2 : (2 : F) ≠ 0)
+private theorem f2ParitySystem_to_fMC {F : Type} [Field F] (h2 : (2 : F) ≠ 0)
     {N D : Nat} (cnf : CNF N) (eqs : List (List (Fin N) × Bool))
     (heqs : ∀ p ∈ eqs, p.1.Nodup ∧ p.1.length ≤ D ∧
       ∀ c ∈ parityClausesAux p.1 p.2, c ∈ cnf)
     (heven : ∀ v : Fin N, (eqs.countP (fun p => decide (v ∈ p.1))) % 2 = 0)
     (hodd : xorList (fun p => p.2) eqs = true) :
-    { π : fMCProof F (cnfToMLForms F cnf) //
-      π.size ≤ (eqs.length + 1) * (500 * (D + 2) * 4 ^ D + 250 * (D + 2) * (N + D + 12) ^ 2) + 50 } := by
+    ∃ π : fMCProof F (cnfToMLForms F cnf),
+      π.size ≤ (eqs.length + 1) * (500 * (D + 2) * 4 ^ D + 250 * (D + 2) * (N + D + 12) ^ 2) + 50 := by
   let axioms := cnfToMLForms F cnf
   let st0 := (fMCState.empty axioms).snoc .zeroLine
   let zeroIdx := (fMCState.empty axioms).lastIdx .zeroLine
@@ -2680,7 +2643,7 @@ private noncomputable def f2ParitySystem_to_fMC {F : Type} [Field F] (h2 : (2 : 
       ∀ c ∈ parityClausesAux p.1 p.2, clauseMLForm F c ∈ axioms := fun p hp =>
     let h := heqs p hp
     ⟨h.1, h.2.1, fun c hc => List.mem_map.mpr ⟨c, h.2.2 c hc, rfl⟩⟩
-  let foldRes := foldParityEqs eqs heqs' st1 zeroIdx1 hzero1 [] List.nodup_nil false initIdx hinit
+  obtain ⟨foldRes⟩ := foldParityEqs eqs heqs' st1 zeroIdx1 hzero1 [] List.nodup_nil false initIdx hinit
   let stF := foldRes.1.1
   let outVars := foldRes.1.2.1
   have houtNil : outVars = [] := List.eq_nil_iff_forall_not_mem.mpr fun v hv => by
@@ -2874,9 +2837,7 @@ theorem fmc_tseitin_poly_of_two_ne_zero {F : Type} [Field F] (h2 : (2 : F) ≠ 0
     have hm2 : (n + 1) * (n - 1) ≤ (n + 2) * (n + 2) := Nat.mul_le_mul (by omega) (by omega)
     have hm3 : n * n ≤ (n + 2) * (n + 2) := Nat.mul_le_mul (by omega) (by omega)
     rw [Nat.pow_two]; omega
-  have h9 : 9 ≤ (n + 2) ^ 2 := by
-    have : 3 ≤ n + 2 := by omega
-    nlinarith
+  have h9 : 9 ≤ (n + 2) ^ 2 := Nat.pow_le_pow_left (by omega : 3 ≤ n + 2) 2
   have hsum : G.numE + 3 + 12 ≤ 5 * (n + 2) ^ 2 := by omega
   have hsq : (G.numE + 3 + 12) ^ 2 ≤ 25 * (n + 2) ^ 4 := by
     calc (G.numE + 3 + 12) ^ 2 ≤ (5 * (n + 2) ^ 2) ^ 2 := Nat.pow_le_pow_left hsum 2
@@ -2884,7 +2845,7 @@ theorem fmc_tseitin_poly_of_two_ne_zero {F : Type} [Field F] (h2 : (2 : F) ≠ 0
       _ = 25 * (n + 2) ^ 4 := by rw [← Nat.pow_mul]
   have hstep_le : 500 * (3 + 2) * 4 ^ 3 + 250 * (3 + 2) * (G.numE + 3 + 12) ^ 2 ≤
       31250 * (n + 2) ^ 4 + 160000 := by
-    have h4pow : 4 ^ 3 = 64 := by decide
+    have h4pow : 4 ^ 3 = 64 := rfl
     have hmul : 250 * (3 + 2) * (G.numE + 3 + 12) ^ 2 ≤ 31250 * (n + 2) ^ 4 := by
       calc 250 * 5 * (G.numE + 3 + 12) ^ 2 ≤ 1250 * (25 * (n + 2) ^ 4) := Nat.mul_le_mul_left 1250 hsq
         _ = 31250 * (n + 2) ^ 4 := by ring
@@ -3070,7 +3031,7 @@ theorem fmc_expanderMod2_poly_of_two_ne_zero {F : Type} [Field F] (h2 : (2 : F) 
         _ = 121 * (n + 2) ^ 2 := by ring
     have hstep : 500 * (8 + 2) * 4 ^ 8 + 250 * (8 + 2) * (n + 8 + 12) ^ 2 ≤
         327680000 + 302500 * (n + 2) ^ 2 := by
-      have h4pow : 4 ^ 8 = 65536 := by decide
+      have h4pow : 4 ^ 8 = 65536 := rfl
       have hm1 : 250 * (8 + 2) * (n + 8 + 12) ^ 2 ≤ 302500 * (n + 2) ^ 2 := by
         calc 250 * 10 * (n + 8 + 12) ^ 2 ≤ 2500 * (121 * (n + 2) ^ 2) := Nat.mul_le_mul_left 2500 hsq
           _ = 302500 * (n + 2) ^ 2 := by ring
@@ -3081,22 +3042,16 @@ theorem fmc_expanderMod2_poly_of_two_ne_zero {F : Type} [Field F] (h2 : (2 : F) 
       have := Nat.mul_le_mul heqs1 hstep
       omega
     have h3eq : (n + 2) ^ 3 = (n + 2) * (n + 2) ^ 2 := by ring
-    have hpow2 : 1 ≤ (n + 2) ^ 2 := Nat.pow_pos (by omega)
-    have h2le3 : n + 2 ≤ (n + 2) ^ 3 := by
-      calc n + 2 = (n + 2) * 1 := (Nat.mul_one _).symm
-        _ ≤ (n + 2) * (n + 2) ^ 2 := Nat.mul_le_mul_left _ hpow2
-        _ = (n + 2) ^ 3 := h3eq.symm
     have hdist : 2 * (n + 2) * (327680000 + 302500 * (n + 2) ^ 2) + 50 =
         655360000 * (n + 2) + 605000 * ((n + 2) * (n + 2) ^ 2) + 50 := by ring
     rw [hdist, ← h3eq] at hmul
-    have hlin1 : 655360000 * (n + 2) ≤ 655360000 * (n + 2) ^ 3 := Nat.mul_le_mul_left _ h2le3
     have hlin2 : 50 ≤ 50 * (n + 2) ^ 3 := by omega
     -- Wait: `655360000 + 605000 + 50 ≤ 700000000`? Note `(n + 2) ^ 3 ≥ 8`, so `655360000*(n+2) + ...` wait!
     -- Let's check exact arithmetic cleanly! `655360000*(n+2) ≤ 655360000/4 * (n+2)^3` since `4 ≤ (n+2)^2`!!
-    have h4sq : 4 ≤ (n + 2) ^ 2 := by
-      have : 2 ≤ n + 2 := by omega
-      nlinarith
-    have hlin4 : 4 * (n + 2) ≤ (n + 2) ^ 3 := by nlinarith
+    have h4sq : 4 ≤ (n + 2) ^ 2 := Nat.pow_le_pow_left (by omega : 2 ≤ n + 2) 2
+    have hlin4 : 4 * (n + 2) ≤ (n + 2) ^ 3 := by
+      calc 4 * (n + 2) ≤ (n + 2) ^ 2 * (n + 2) := Nat.mul_le_mul_right _ h4sq
+        _ = (n + 2) ^ 3 := by ring
     have h65 : 655360000 * (n + 2) ≤ 163840000 * (n + 2) ^ 3 := by
       calc 655360000 * (n + 2) = 163840000 * (4 * (n + 2)) := by ring
         _ ≤ 163840000 * (n + 2) ^ 3 := Nat.mul_le_mul_left _ hlin4
@@ -3235,7 +3190,7 @@ theorem ac0Frege_cannot_p_simulate_fmc_all_fields (F : Type) [Field F] (d : Nat)
       dsimp only [bsNumV]; rw [Nat.pow_two]; exact Nat.mul_le_mul_left 2 (Nat.mul_le_mul (by omega) (by omega))
     have hcs : cnfSize (benSassonTseitin n) ≤ 64 * (n + 2) ^ 2 := by
       dsimp only [benSassonTseitin] at hcs0 ⊢
-      have h32 : (3 + 1) * 2 ^ 3 = 32 := by decide
+      have h32 : (3 + 1) * 2 ^ 3 = 32 := rfl
       have hV' : (benSassonGraph n).numV ≤ 2 * (n + 2) ^ 2 := hV
       calc cnfSize (tseitinCNF (benSassonGraph n) (benSassonCharge n))
           ≤ 32 * (benSassonGraph n).numV := by rw [← h32]; exact hcs0
