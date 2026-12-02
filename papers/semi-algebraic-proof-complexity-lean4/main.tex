@@ -87,6 +87,16 @@
 \newcommand{\TreeSA}{\mathsf{TreeSA}}
 \newcommand{\LS}{\mathsf{LS}}
 \newcommand{\LSPlus}{\mathsf{LS}_+}
+\newcommand{\TreeLS}{\mathsf{Tree\text{-}LS}}
+\newcommand{\TreeLSPlus}{\mathsf{Tree\text{-}LS}_+}
+\newcommand{\TreeTh}[1]{\mathsf{Tree\text{-}Th}(#1)}
+\newcommand{\DOM}{\mathsf{DOM}}
+\newcommand{\PTK}{\mathsf{PTK}}
+\newcommand{\CPLEPlus}{\mathsf{CPLE}^+}
+\newcommand{\BC}{\mathsf{BC}}
+\newcommand{\STCONN}{\mathsf{STCONN}}
+\newcommand{\mP}{\mathsf{mP}}
+\newcommand{\PPoly}{\mathsf{P}/\mathrm{poly}}
 \newcommand{\SoS}{\mathsf{SoS}}
 \newcommand{\PCR}{\mathsf{PCR}}
 \newcommand{\AlgNS}{\mathsf{AlgNS}}
@@ -98,6 +108,8 @@
 \newcommand{\psim}{\le_p}
 \newcommand{\pequiv}{\equiv_p}
 \newcommand{\psep}{\subsetneq_p}
+\newcommand{\qpsim}{\le_{qp}}
+\newcommand{\qpsep}{\subsetneq_{qp}}
 \newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
 \newcommand{\tid}[1]{\ifmmode\text{\scriptsize\nolinkurl{#1}}\else{\scriptsize\nolinkurl{#1}}\fi}
 \makeatletter
@@ -109,64 +121,67 @@
 \renewcommand{\textfraction}{0.06}
 \renewcommand{\floatpagefraction}{0.85}
 
-\title{\textbf{Semi-Algebraic, Disjunctive Cutting-Planes, Sum-of-Squares,\\ and Random $k$-SAT Proof Complexity in Lean~4}}
+\title{\textbf{Semi-Algebraic, Cutting-Planes, Branch-and-Cut,\\ Sum-of-Squares, and Monotone Circuit Proof Complexity in Lean~4}}
 
 \author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 formalization and manuscript drafting were carried out with AI assistance under human architectural direction, theorem specification review, and automated Lean~4 kernel auditing.}}
 
-\date{December 1, 2026}
+\date{December 2, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present a Lean~4 formalization of semi-algebraic proof complexity spanning polyhedral lift-and-project hierarchies, Chv\'atal--Gomory closure and rank, Stabbing Planes, binary pigeonhole and semantic Cutting Planes separations, blackboard proof space, Sum-of-Squares ($\SoS$) size--degree and bit-complexity barriers, dynamic semidefinite Lov\'asz--Schrijver ($\LSPlus$), Grigoriev--Laurent Knapsack incomparability, Kraj\'i\v{c}ek Disjunctive Cutting Planes ($\RCP$), and high-probability random $k$-SAT lower bounds. Audited across 44 self-contained modules totaling 108,863 lines and 19,731 kernel-checked declarations (12,489 choice-free [63.30\%], 19,611 computable [99.39\%], 120 \texttt{noncomputable} [0.61\%], zero \texttt{sorry}s, zero custom axioms), ten pillars share CNF, \id{PolySystem}, and Cook--Reckhow infrastructure. Pillars~1--8 verify exact $\PHP_n$ bounds for $\SA$/$\LS$/$\TreeSA$, equivalence of $\CP$ division depth and Chv\'atal--Gomory rank, Stabbing Planes ($\CP \psim \SP \pequiv \TreeRCP$, $\UnarySP \psim \TCzF$), weak $\BPHP$ vs.\ $\SemCP$ separations, universal $\le 5$-line $\CP$ blackboard space against $\Omega(n)$ $\PCR_{\mathbb{F}}$ space, Atserias--Hakoniemi $\SoS$/$\SA$ size--degree transfer alongside O'Donnell's $2^{\Omega(n)}$-bit barrier and the \id{treeRefCNF} collapse, constructive rational $L D L^\top$ matrix protection for $\LSPlus$, and Grigoriev's Johnson-harmonic Knapsack bounds yielding unconditional $\CP \bowtie_p \SoS$ and $\CP/\mathrm{CG} \bowtie \LSPlus$ mutual incomparability. Pillar~9 formalizes $\RCP$ and bounded-width $\RkCP{k}$: exact $\CP \pequiv \RkCP{1}$, $\DAGRes \psim \ResK{k} \psim \RCP$, $\TreeRCP \pequiv \SP \psim \RCP$, $\UnaryRCP \psim \TCzF \psim \Frege$, monotone Boolean and all-binary monotone real feasible interpolation for $\RkCP{k}$ and split-separated $\TreeRCP$, and unconditional Clique--Coloring lower bounds ($2^{(t-2)/(k+2)-1}$ in $\UnaryRkCP{k}$, extending to sublinear width, and $2^t$ in split $\TreeRCP$) strictly separating $\DAGRes$ and $\ResK{k}$ from $\RCP$. Pillar~10 establishes simultaneous $1 - O(1/n)$ high-probability unsatisfiability and linear fractional boundary expansion for uniform constant-width random $k$-CNFs ($k \ge 3$, $\Delta \ge 2^k \ln 2$, including $k=3, \Delta \ge 6$), yielding $2^{\Omega(n)}$ lower bounds across $\DAGRes$, $\TreeRes$, $\CDCL$ with restarts, all-field $\PC_{\mathbb{F}}/\PCR_{\mathbb{F}}/\AlgNS_{\mathbb{F}}$, $\SoS$, and $\SA$, superlinear density trade-offs, and the Cutting Planes boundary between logarithmic width $k=\Theta(\log n)$ and open $k=3$.
+We present a Lean~4 formalization of semi-algebraic, cutting-planes, branch-and-cut, and monotone-circuit proof complexity across 68 self-contained kernel-audited modules totaling 142,146 lines and 26,566 declarations (14,199 exported, 5,311 [19.99\%] zero-axiom, 17,862 [67.24\%] choice-free, 26,437 [99.51\%] computable, 129 \texttt{noncomputable} [0.49\%], zero \texttt{sorry}s, zero custom axioms) organized into sixteen pillars sharing CNF, \id{PolySystem}, and Cook--Reckhow infrastructure. Pillars~1--10 verify exact $\PHP_n$ bounds for $\SA$/$\LS$/$\TreeSA$, equivalence of $\CP$ division depth and Chv\'atal--Gomory rank, Stabbing Planes ($\CP \psim \SP \pequiv \TreeRCP$, $\UnarySP \psim \TCzF$), weak $\BPHP$ vs.\ $\SemCP$ separations, universal $\le 5$-line $\CP$ blackboard space against $\Omega(n)$ $\PCR_{\mathbb{F}}$ space, Atserias--Hakoniemi $\SoS$/$\SA$ size--degree transfer alongside O'Donnell's $2^{\Omega(n)}$-bit barrier and the \id{treeRefCNF} collapse, constructive rational $L D L^\top$ protection for $\LSPlus$, Grigoriev's Johnson-harmonic Knapsack bounds yielding $\CP \bowtie_p \SoS$ and $\CP/\mathrm{CG} \bowtie \LSPlus$, Kraj\'i\v{c}ek Disjunctive Cutting Planes ($\RCP$/$\RkCP{k}$), and $1 - O(1/n)$ random $k$-SAT lower bounds across $\DAGRes$, $\CDCL$, all-field $\PCR_{\mathbb{F}}$, $\SoS$, and $\SA$. Pillars~11--16 add six major semi-algebraic and monotone-complexity theories: (11)~de~Rezende--Nordstr\"om--Vinyals real-communication lifting through $\mathrm{Ind}_{M^5}$, $\Omega(h\log h)$ monotone real depth, and simultaneous $\CP$ size--space trade-offs; (12)~Buss--Clote fixed-divisor equivalence $\CP_q \pequiv \CP$ ($\forall q \ge 2$, including $\CP_2$), polynomial $\CP$/$\CP_2$ undirected connectivity ($\STCONN$), coefficient normal form ($\CP \pequiv \mathsf{Bit\text{-}CP}$), and threshold logic $\PTK$/$\CPLEPlus$; (13)~Kraj\'i\v{c}ek first-order Discretely Ordered Modules ($\DOM \pequiv \CP$), Shepherdson's non-standard polynomial model $\mathbb{Z} + t\mathbb{Q}[t]$, and Clique--Coloring independence; (14)~FGIPRTW / Dadush--Tiwari Branch-and-Cut ($\BC \pequiv \SP$), heavy-light compilation proving $\SP^* \qpsim \CP$ and $\UnarySP \qpsim \CP$, quasipolynomial $\CP$ refutations of all odd-charged bounded-degree Tseitin formulas and $\mathbb{F}_2$ systems, and $2^{\Omega(n^\delta)}$ lower bounds for $\SP_W$, $\UnarySP$, and $\BC_W$; (15)~Beame--Pitassi--Segerlind multiparty NOF compilers from $\TreeLS$/$\TreeLSPlus$/$\TreeTh{d}$, BNS $\mathrm{GIP}_{n,k}$ and Walsh-Fourier $\mathrm{DISJ}_{k,N}$ bounds, $2^{\Omega(N^{1/18}/b)}$ bounded-weight $\TreeLSPlus$ lower bounds on $H_{3,N}$, and unconditional strict $\mathsf{Th}(k-1) \subsetneq \mathsf{Th}(k)$ for all $k \ge 2$; and (16)~choice-free Alon--Boppana sunflowers, Tardos's Lov\'asz-$\vartheta$ sandwich, an explicit ellipsoid-SDP interface, an unconditional $O(n^2)$ \id{MonotoneSDPCircuit} vs.\ $2^t$ \id{MonotoneCircuit} gap, and a constructive $\mathbb{F}_2$ Gaussian-elimination separation proving $\mP \subsetneq \PPoly$ unconditionally.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-Semi-algebraic proof systems reason about unsatisfiable Boolean formulas by translating clauses into linear or polynomial inequalities over $\mathbb{Z}$ or $\mathbb{Q}$ and certifying infeasibility over $\{0,1\}^n$ via integer rounding, branching slabs, disjunctive cuts, nonnegative conical combinations, semidefinite lifts, or sums of squares~\cite{cook1979relative,cook1987complexity,sherali1990hierarchy,lovasz1991cones,krajicek1998discretely,grigoriev2001knapsack,grigoriev2002complexity,grigoriev2002semialgebraic,laurent2003lower,beame2018stabbing}. Unlike purely clausal calculi such as Resolution, semi-algebraic systems exhibit sharp contrasts across five distinct complexity measures: proof \emph{size}, algebraic \emph{degree}, Chv\'atal--Gomory or lift-and-project \emph{rank}, blackboard memory \emph{space}, and rational coefficient \emph{bit length}. Cutting Planes ($\CP$), for example, refutes the unary pigeonhole principle $\PHP_n$ in $O(n^3)$ lines and $O(\log n)$ Chv\'atal--Gomory rounds~\cite{cook1987complexity}, refutes \emph{every} unsatisfiable CNF in constant line space $\le 5$~\cite{galesi2015space}, and refutes half-integral Knapsack $2\sum x_i = 2k + 1$ in $5$ lines and $1$ division, yet requires $2^{2^{\Omega(n)}}$ size on weak binary pigeonhole encodings~\cite{hrubes2017random,hrubes2018note}, is strictly weaker than semantic Cutting Planes~\cite{filmus2016semantic}, and sits inside Kraj\'i\v{c}ek's disjunctive hierarchy $\CP \pequiv \RkCP{1} \psim \TreeRCP \pequiv \SP \psim \RCP$ with $\UnaryRCP \psim \TCzF$~\cite{krajicek1998discretely,pudlak1997lower}. Similarly, $\LSPlus$ refutes Clique and $\PHP_n$ in round~$1$ while forcing $\Omega(n)$ rounds on Tseitin and Knapsack~\cite{bureshoppenheim2006rank}, and $\SoS$ refutes weak $\BPHP$ polynomially while suffering $2^{\Omega(n)}$ size bounds on Knapsack and uniform random $k$-CNFs---where constant-width linear-density formulas collapse simultaneously across $\DAGRes$, $\CDCL$, all-field $\PCR_{\mathbb{F}}$, $\SoS$, and $\SA$~\cite{chvatal1988many,bensasson2001short,bensasson2010random,alekhnovich2001lower,pipatsrisawat2011power,atserias2011clause,grigoriev2001linear,schoenebeck2008linear,atserias2019size}, leaving random $3$-CNF Cutting Planes lower bounds open beyond logarithmic clause width~\cite{hrubes2017random,fleming2022random,odonnell2017sos}.
+Semi-algebraic proof systems reason about unsatisfiable Boolean formulas by translating clauses into linear or polynomial inequalities over $\mathbb{Z}$ or $\mathbb{Q}$ and certifying infeasibility over $\{0,1\}^n$ via integer rounding, branching slabs, disjunctive cuts, nonnegative conical combinations, semidefinite lifts, or sums of squares~\cite{cook1979relative,cook1987complexity,sherali1990hierarchy,lovasz1991cones,buss1996cutting,krajicek1998discretely,grigoriev2001knapsack,grigoriev2002complexity,grigoriev2002semialgebraic,laurent2003lower,beame2007lower,beame2018stabbing,fleming2021power}. Unlike purely clausal calculi such as Resolution, semi-algebraic systems exhibit sharp contrasts across five distinct complexity measures: proof \emph{size}, algebraic \emph{degree}, Chv\'atal--Gomory or lift-and-project \emph{rank}, blackboard memory \emph{space}, and rational coefficient \emph{bit length}. Cutting Planes ($\CP$), for example, is completely invariant to restricting division to any fixed integer $q \ge 2$ ($\CP_q \pequiv \CP$, including $\CP_2$) and to polynomial-bit coefficient normal forms~\cite{buss1996cutting}, corresponds linearly to Kraj\'i\v{c}ek's first-order theory $\DOM$ of discretely ordered modules~\cite{krajicek1998discretely,shepherdson1964nonstandard}, refutes $\PHP_n$ in $O(n^3)$ lines~\cite{cook1987complexity}, undirected connectivity $\STCONN$ in polynomial size~\cite{buss1996cutting}, and every odd-charged bounded-degree Tseitin formula in quasipolynomial size via heavy-light compilation of bounded-weight Stabbing Planes and Branch-and-Cut ($\SP^* \qpsim \CP$, $\UnarySP \qpsim \CP$)~\cite{dadush2020complexity,fleming2021power}, refutes \emph{every} unsatisfiable CNF in constant line space $\le 5$~\cite{galesi2015space}, and refutes half-integral Knapsack in $5$ lines and $1$ division. Yet $\CP$ simultaneously obeys steep size--space trade-offs forced by real-communication round lifting~\cite{derezende2016limited}, requires $2^{2^{\Omega(n)}}$ size on weak binary pigeonhole encodings~\cite{hrubes2017random,hrubes2018note}, is strictly weaker than semantic Cutting Planes~\cite{filmus2016semantic}, and sits inside Kraj\'i\v{c}ek's disjunctive hierarchy $\CP \pequiv \RkCP{1} \psim \TreeRCP \pequiv \SP \psim \RCP$ with $\UnaryRCP \psim \TCzF$~\cite{krajicek1998discretely,pudlak1997lower}. Across stronger semi-algebraic and monotone models, dynamic $\LSPlus$ refutes Clique and $\PHP_n$ in round~$1$ while forcing $\Omega(n)$ rounds on Tseitin and Knapsack~\cite{bureshoppenheim2006rank} and $2^{\Omega(N^{1/18}/b)}$ bounded-weight tree-like size via multiparty number-on-forehead (NOF) communication~\cite{babai1992multiparty,beame2007lower,pitassi2012exponential}; $\SoS$ refutes weak $\BPHP$ polynomially while suffering $2^{\Omega(n)}$ size bounds on Knapsack and uniform random $k$-CNFs alongside $\DAGRes$, $\CDCL$, all-field $\PCR_{\mathbb{F}}$, and $\SA$~\cite{chvatal1988many,bensasson2001short,bensasson2010random,alekhnovich2001lower,pipatsrisawat2011power,atserias2011clause,grigoriev2001linear,schoenebeck2008linear,atserias2019size,odonnell2017sos}; and the Alon--Boppana sunflower engine underlying $\CP$ interpolation combines with Lov\'asz's $\vartheta$-sandwich and $\mathbb{F}_2$ Gaussian elimination to separate monotone from non-monotone polynomial circuits ($\mP \subsetneq \PPoly$) exponentially~\cite{razborov1985lower,alon1987monotone,lovasz1979shannon,grotschel1981ellipsoid,tardos1988gap,goos2019adventures}.
 
-Unifying these ten regimes inside one Lean~4~\cite{moura2021lean4,mathlib2020lean} codebase exposes how shared CNF encodings, integer inequalities (\id{CPLineq}, \id{PolySystem}), multilinear polynomial representations (\id{MLPoly}, \id{QMLPoly}), and clocked \id{BinaryMachine} Cook--Reckhow verifiers connect across theorems usually developed in separate papers. \Cref{fig:atlas} summarizes the verified simulation, separation, incomparability, disjunctive, and random-CNF landscape across all 44 modules at \url{https://github.com/joshlf/pnp} (commit \texttt{4b8ceac}).
+Unifying these sixteen regimes inside one Lean~4~\cite{moura2021lean4,mathlib2020lean} codebase exposes how shared CNF encodings, integer inequalities (\id{CPLineq}, \id{PolySystem}), multilinear polynomial representations (\id{MLPoly}, \id{QMLPoly}), monotone and general circuits, real/NOF communication protocols, and clocked \id{BinaryMachine} Cook--Reckhow verifiers connect across theorems usually developed in separate papers. \Cref{fig:atlas} summarizes the verified simulation, separation, incomparability, lifting, and monotone-gap landscape across all 68 modules at \url{https://github.com/joshlf/pnp} (commit \texttt{6dbaff2}).
 
 \begin{figure}[t]
 \centering
 \resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
   >=Stealth,
-  sys/.style={draw, rounded corners=2pt, fill=blue!4, inner sep=4pt, font=\scriptsize, align=center},
-  cp/.style={draw, rounded corners=2pt, fill=green!5, inner sep=4pt, font=\scriptsize, align=center},
-  sos/.style={draw, rounded corners=2pt, fill=orange!6, inner sep=4pt, font=\scriptsize, align=center},
+  sys/.style={draw, rounded corners=2pt, fill=blue!4, inner sep=3.8pt, font=\scriptsize, align=center},
+  cp/.style={draw, rounded corners=2pt, fill=green!5, inner sep=3.8pt, font=\scriptsize, align=center},
+  sos/.style={draw, rounded corners=2pt, fill=orange!6, inner sep=3.8pt, font=\scriptsize, align=center},
+  mono/.style={draw, rounded corners=2pt, fill=purple!6, inner sep=3.8pt, font=\scriptsize, align=center},
   sep/.style={->, thick, color=blue!55!black},
+  qsep/.style={->, thick, densely dotted, color=teal!60!black},
   bar/.style={<->, dashed, thick, color=red!65!black}
 ]
-% Row 0 (top): TreeSA & LS feeding into SA and LS+
-\node[sos] (treesa) at (4.6,  4.4) {$\TreeSA$\\($\PHP_n \ge 2^{n-1}$)};
-\node[sos] (ls)     at (10.4, 4.4) {$\LS$\\($\mathrm{rounds}(\PHP_n)\ge n-1$)};
-\node[sos] (lsplus) at (16.4, 4.4) {$\LSPlus$\\($1$-rd $\PHP_n$/Clique;\\$\Omega(n)$ Tseitin/Knap.)};
+% Row 0 (top): TreeSA, LS, LS+, Tree-LS / Th(k) NOF hierarchy
+\node[sos] (treesa) at (4.4,  4.8) {$\TreeSA$\\($\PHP_n \ge 2^{n-1}$)};
+\node[sos] (ls)     at (10.2, 4.8) {$\LS$ / $\TreeLS$\\($\mathrm{rds}(\PHP_n)\ge n-1$;\\NOF $2^{\Omega(N^{1/18}/b)}$)};
+\node[sos] (lsplus) at (16.6, 4.8) {$\LSPlus$ / $\TreeLSPlus$\\($1$-rd $\PHP_n$/Clique; $\Omega(n)$ Tseitin;\\$\mathsf{Th}(k-1) \subsetneq \mathsf{Th}(k)$)};
 
 % Row 1 (upper-mid): Random k-CNF regime, Resolution, SA, SoS hierarchy
-\node[sys] (rand)   at (-1.6, 2.2) {Random $k$-CNF\\($k \ge 3$, $\Delta \ge 2^k \ln 2$,\\$1-O(1/n)$ whp)};
-\node[sys] (dagres) at (4.6,  2.2) {$\DAGRes \pequiv \ResK{1}$\\($\psim \ResK{k}$; $\CDCL$)};
-\node[sos] (sa)     at (10.4, 2.2) {$\SA$\\($\deg(\PHP_n)=n$,\\$\mathrm{size}=O(n^4)$)};
-\node[sos] (sos)    at (16.4, 2.2) {$\SoS$\\($2^{\Omega(n)}$ Exp./Knap.;\\$\BPHP \le 2^{13n}$; $2^{\Omega(n)}$ bits)};
+\node[sys] (rand)   at (-1.8, 2.4) {Random $k$-CNF\\($k \ge 3$, $\Delta \ge 2^k \ln 2$,\\$1-O(1/n)$ whp)};
+\node[sys] (dagres) at (4.4,  2.4) {$\DAGRes \pequiv \ResK{1}$\\($\psim \ResK{k}$; $\CDCL$)};
+\node[sos] (sa)     at (10.2, 2.4) {$\SA$\\($\deg(\PHP_n)=n$,\\$\mathrm{size}=O(n^4)$)};
+\node[sos] (sos)    at (16.6, 2.4) {$\SoS$\\($2^{\Omega(n)}$ Exp./Knap.;\\$\BPHP \le 2^{13n}$; $2^{\Omega(n)}$ bits)};
 
-% Row 2 (lower-mid): Space contrast, Cutting Planes, SemCP, Stabbing Planes, Frege
-\node[sys] (pcr)    at (-1.6, 0.0) {$\PCR_{\mathbb{F}}$ / $\mathsf{Res}$ Space\\($\Omega(n)$ mon.\ / $2^{\Omega(n)}$\\all-field rand.\ $k$-CNF)};
-\node[cp]  (cp)     at (4.6,  0.0) {$\CP \pequiv \RkCP{1}$ ($\le 5$ space;\\$5$-line $1$-div Knap.;\\$\mathrm{CG\text{-}Rank}$ $\leftrightarrow$ div.\ depth)};
-\node[cp]  (semcp)  at (9.8,  0.0) {$\SemCP$\\($\psim \KSemCP{k}$, $k\ge 2$)};
-\node[cp]  (sp)     at (14.4, 0.0) {$\SP \pequiv \TreeRCP$\\($2^{O(\log^2 n)}$ Tseitin;\\$2^{\Omega(n^{1/8})}$ split Clique--Col.)};
-\node[sys] (frege)  at (19.0, 0.0) {$\TCzF \psim \Frege$\\($\BPHP$ poly)};
+% Row 2 (lower-mid): Space & dRNV, Cutting Planes = CP_q = DOM, SemCP, SP = BC, Frege/PTK
+\node[sys] (pcr)    at (-1.8, 0.0) {$\PCR_{\mathbb{F}}$ / $\mathsf{Res}$ Space\\($\Omega(n)$ mon.\ / $2^{\Omega(n)}$\\all-field rand.\ $k$-CNF)};
+\node[cp]  (cp)     at (4.2,  0.0) {$\CP \pequiv \CP_q \pequiv \DOM \pequiv \RkCP{1}$\\($\le 5$ space; dRNV size--space;\\$\STCONN$ poly; Tseitin qp)};
+\node[cp]  (semcp)  at (10.0, 0.0) {$\SemCP$\\($\psim \KSemCP{k}$, $k\ge 2$)};
+\node[cp]  (sp)     at (14.8, 0.0) {$\SP \pequiv \BC \pequiv \TreeRCP$\\($\SP^*,\UnarySP \qpsim \CP$;\\$2^{\Omega(n^\delta)}$ $\SP_W$/$\BC_W$)};
+\node[sys] (frege)  at (20.6, 0.0) {$\TCzF \psim \PTK, \Frege$\\($\CP_q \psim \CPLEPlus$;\\$\BPHP$ poly)};
 
-% Row 3 (bottom): UnaryCP & R(CP)
-\node[cp]  (ucp)    at (2.4, -2.1) {$\UnaryCP \pequiv \UnaryRkCP{1}$\\($\CP$ $\Theta(\log n)$-CNF LB;\\$k=3$ open)};
-\node[cp]  (rcp)    at (11.2, -2.1) {$\RCP$ / $\RkCP{k}$\\(Clique--Col.\ $2^{\Omega((n/k)^{1/8})}$;\\$O(n^3)$ $\PHP_n$)};
+% Row 3 (bottom): UnaryCP, R(CP), and Alon-Boppana / Tardos monotone gap
+\node[mono](tardos) at (-1.8, -2.5) {Alon--Boppana \& Tardos\\($\mP \subsetneq \PPoly$ via $\mathbb{F}_2$ Gauss;\\$O(n^2)$ MSDP vs.\ $2^t$ mono.)};
+\node[cp]  (ucp)    at (4.4, -2.5) {$\UnaryCP \pequiv \UnaryRkCP{1}$\\($\CP$ $\Theta(\log n)$-CNF LB;\\$k=3$ open)};
+\node[cp]  (rcp)    at (12.2, -2.5) {$\RCP$ / $\RkCP{k}$\\(Clique--Col.\ $2^{\Omega((n/k)^{1/8})}$;\\$O(n^3)$ $\PHP_n$)};
 
 % Polyhedral, LS+, & SoS arrows
 \draw[sep] (treesa.south east) -- node[pos=0.4, above right=0pt, font=\tiny, align=center] {$\psep$ ($\PHP_n$)} (sa.north west);
 \draw[sep] (treesa.east)       -- node[above=2pt, font=\tiny] {$\psep$ ($\PHP_n$)} (ls.west);
 \draw[sep] (ls.south)          -- node[right=2pt, font=\tiny] {$\deg \le r+1$} (sa.north);
-\draw[sep] (ls.east)           -- node[above=2pt, font=\tiny] {$\psim$ (round $1$ sep.)} (lsplus.west);
+\draw[sep] (ls.east)           -- node[above=2pt, font=\tiny] {$\psim$ (rd $1$ sep.)} (lsplus.west);
 \draw[sep] (lsplus.south)      -- node[right=2pt, font=\tiny] {$\deg \le 2r+2$} (sos.north);
 \draw[sep] (dagres)            -- node[above=2pt, font=\tiny] {$\psim$} (sa);
 \draw[sep] (sa)                -- node[above=2pt, font=\tiny, align=center] {$\psim$\\($\deg \le 2d$)} (sos);
@@ -176,116 +191,114 @@ Unifying these ten regimes inside one Lean~4~\cite{moura2021lean4,mathlib2020lea
 \draw[bar] (rand.south) -- node[left=2pt, font=\tiny, align=center] {all \texttt{[Field F]}\\$\PC_{\mathbb{F}}/\PCR_{\mathbb{F}}$} (pcr.north);
 
 % CP / SemCP / SP / R(CP) / Frege arrows
-\draw[sep] (dagres)       -- node[right=2pt, font=\tiny] {$\psep$} (cp);
-\draw[sep] (ucp.north east) -- node[left=2pt, font=\tiny] {$\psim$} (cp.south west);
+\draw[sep] (dagres)       -- node[right=2pt, font=\tiny] {$\psep$ ($\qpsep$)} (cp);
+\draw[sep] (ucp.north)    -- node[right=2pt, font=\tiny] {$\psim$} (cp.south);
 \draw[sep] (cp)           -- node[above=2pt, font=\tiny, align=center] {$\psep$\\(FHL16)} (semcp);
-\draw[sep, rounded corners=5pt] (cp.north east) .. controls (8.6, 0.78) and (11.2, 0.78) .. node[pos=0.5, above=1pt, font=\tiny] {$\psim$ ($\DAGRes \psep \SP$)} (sp.north west);
+\draw[sep, rounded corners=5pt] (cp.north east) .. controls (8.4, 0.85) and (11.4, 0.85) .. node[pos=0.5, above=1pt, font=\tiny] {$\psim$ ($\DAGRes \psep \SP$)} (sp.north west);
+\draw[qsep, rounded corners=5pt] (sp.south west) .. controls (11.4, -0.88) and (8.4, -0.88) .. node[pos=0.5, fill=white, inner sep=1pt, font=\tiny] {$\SP^*, \UnarySP \qpsim \CP$ (FGIPRTW)} (cp.south east);
 \draw[sep] (sp)           -- node[above=2pt, font=\tiny, align=center] {$\UnarySP$\\$\psim \TCzF$} (frege);
-\draw[sep] (cp.south east) -- node[pos=0.45, below left=0pt, font=\tiny, align=center] {$\psim$ ($\RkCP{k}$)} (rcp.north west);
+\draw[sep] (cp.south east) -- node[pos=0.58, below left=0pt, font=\tiny, align=center] {$\psim$ ($\RkCP{k}$)} (rcp.north west);
 \draw[sep] (sp.south)     -- node[right=2pt, font=\tiny, align=center] {$\psim$} (rcp.north east);
 \draw[sep] (rcp.east)     -- node[below right=0pt, font=\tiny, align=center] {$\UnaryRCP \psim \TCzF$} (frege.south west);
 \draw[sep, rounded corners=8pt] (ucp.south) -- ++(0,-0.45) -| node[pos=0.35, below=2pt, font=\tiny] {$\psep$ (weak $\BPHP$, Hrube\v{s}--Pudl\'ak)} (frege.south);
 
-% Space & mutual incomparability links
-\draw[bar] (pcr.east) -- node[above=3pt, font=\tiny, align=center] {$O(1)$ vs.\ $\Omega(n)$} node[below=3pt, font=\tiny, align=center] {($\PHP_n$, $3$-CNF Tseitin)} (cp.west);
-\draw[bar] (cp.north east) .. controls (8.2, 1.50) and (13.2, 1.50) .. node[pos=0.5, fill=white, inner sep=1.2pt, font=\tiny] {$\bowtie_p$ (Knapsack vs.\ $\BPHP$)} (sos.south west);
+% Space, monotone interpolation, & mutual incomparability links
+\draw[bar] (pcr.east) -- node[above=3pt, font=\tiny, align=center] {$O(1)$ vs.\ $\Omega(n)$} node[below=3pt, font=\tiny, align=center] {($\PHP_n$, Tseitin)} (cp.west);
+\draw[bar] (tardos.north east) -- node[pos=0.5, fill=white, inner sep=1pt, font=\tiny, align=center] {Clique--Col.\ /\\dRNV lifting} (cp.south west);
+\draw[bar] (cp.north east) .. controls (8.0, 1.62) and (13.4, 1.62) .. node[pos=0.5, fill=white, inner sep=1.2pt, font=\tiny] {$\bowtie_p$ (Knapsack vs.\ $\BPHP$)} (sos.south west);
 \end{tikzpicture}%
 }
-\caption{Verified semi-algebraic, disjunctive, and random-$k$-SAT proof-complexity atlas across all 44 modules at \url{https://github.com/joshlf/pnp} (commit \texttt{4b8ceac}). Solid arrows mark verified polynomial simulations ($\psep$ when strictly separated, including $\DAGRes, \ResK{k} \psep \RCP$); dashed links mark the unconditional $O(1)$ $\CP$ line-space vs.\ $\Omega(n)$ $\PCR_{\mathbb{F}}$ monomial-space separation, $\CP \bowtie_p \SoS$ mutual incomparability (alongside $\CP/\mathrm{CG} \bowtie \LSPlus$), and the $1-O(1/n)$ random-$k$-CNF collapse across $\DAGRes$, $\CDCL$, all-field $\PCR_{\mathbb{F}}$, $\SA$, and $\SoS$.}
+\caption{Verified proof-complexity atlas across all 68 modules at \url{https://github.com/joshlf/pnp} (commit \texttt{6dbaff2}). Solid arrows mark verified polynomial simulations ($\psep$ when strictly separated); the dotted arrow marks FGIPRTW quasipolynomial simulation $\SP^*, \UnarySP \qpsim \CP$; dashed links mark the $O(1)$ vs.\ $\Omega(n)$ blackboard space separation, $\CP \bowtie_p \SoS$ mutual incomparability, random-$k$-CNF collapse, and the monotone-circuit / real-communication lifting bridges powering $\CP$, $\DOM$, $\SP_W$, and $\mP \subsetneq \PPoly$.}
 \label{fig:atlas}
 \end{figure}
 
 \paragraph{Verification Footprint and Paper Roadmap.}
-\Cref{tab:inventory} summarizes the Lean~4.34.0 kernel audit across all 44 modules (\texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}): 108,863 lines of code, 19,731 declarations, 12,489 (63.30\%) choice-free, 19,611 (99.39\%) computable, 120 (0.61\%) \texttt{noncomputable}, zero \texttt{sorry}s, and zero custom axioms. \Cref{sec:sa-cg} covers Sherali--Adams, Lov\'asz--Schrijver, $\TreeSA$, and Chv\'atal--Gomory closure and rank. \Cref{sec:sp-bphp-semcp} covers Stabbing Planes, the unary-vs-binary pigeonhole dichotomy, and semantic Cutting Planes. \Cref{sec:space} develops blackboard proof space across $\CP$, Resolution, and $\PCR_{\mathbb{F}}$. \Cref{sec:sos} presents Sum-of-Squares duality, Atserias--Hakoniemi size--degree trade-offs, Grigoriev--Schoenebeck expander lower bounds, clocked \id{BinaryMachine} verifiers, O'Donnell's bit-complexity barrier, and the \id{treeRefCNF} collapse obstruction. \Cref{sec:lsplus} develops dynamic semidefinite Lov\'asz--Schrijver ($\LSPlus$), constructive rational $L D L^\top$ matrix protection, round-$1$ Clique and $\PHP_n$ separations against $\LS$ and $\TreeSA$, and $\Omega(n)$-round lower bounds on cube, parity, and expander Tseitin formulas. \Cref{sec:knapsack-incomp} formalizes Grigoriev's exact symmetric $\mathbb{Q}$ pseudo-expectation and Johnson-scheme harmonic PSD diagonalization for half-integral Knapsack, matches sharp linear $\SoS$ degree and exponential size lower bounds against a $5$-line $1$-division $\CP$ refutation, pairs them with a polynomial $\SoS$ refutation of weak $\BPHP$, and establishes $\CP \bowtie_p \SoS$ and $\CP/\mathrm{CG} \bowtie \LSPlus$ inside the semi-algebraic incomparability atlas. \Cref{sec:rcp} develops Kraj\'i\v{c}ek Disjunctive Cutting Planes ($\RCP$), bounded-width $\RkCP{k}$, $\TreeRCP \pequiv \SP \psim \RCP$, $\UnaryRCP \psim \TCzF \psim \Frege$, monotone feasible interpolation, Clique--Coloring exponential bounds, and strict separations above $\DAGRes$ and $\ResK{k}$. \Cref{sec:random-sat} proves simultaneous $1 - O(1/n)$ random $k$-CNF unsatisfiability and boundary expansion above $\Delta \ge 2^k \ln 2$, derives $2^{\Omega(n)}$ lower bounds across $\DAGRes$, $\TreeRes$, $\CDCL$ with restarts, all-field $\PC_{\mathbb{F}}/\PCR_{\mathbb{F}}/\AlgNS_{\mathbb{F}}$, $\SoS$, and $\SA$, and isolates the Cutting Planes regime boundary. \Cref{sec:boundaries} details the theorem-level audit, explicit scope boundaries, and related mechanizations.
+\Cref{tab:inventory,tab:inventory-v5} summarize the Lean~4.34.0 kernel audit across all 68 modules (\texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}): 142,146 lines of code, 26,566 declarations, 14,199 exported, 5,311 (19.99\%) zero-axiom, 17,862 (67.24\%) choice-free, 26,437 (99.51\%) computable, 129 (0.49\%) \texttt{noncomputable}, zero \texttt{sorry}s, and zero custom axioms. \Cref{sec:sa-cg,sec:sp-bphp-semcp,sec:space,sec:sos,sec:lsplus,sec:knapsack-incomp,sec:rcp,sec:random-sat} cover the ten baseline pillars (44 modules): $\SA$/$\LS$/$\TreeSA$ and Chv\'atal--Gomory rank, Stabbing Planes and $\BPHP$/$\SemCP$, blackboard proof space, $\SoS$ size--degree and O'Donnell's bit barrier, dynamic rational $\LSPlus$, Knapsack $\CP \bowtie_p \SoS$ incomparability, Disjunctive Cutting Planes $\RCP$, and random $k$-SAT. \Cref{sec:drnv,sec:buss-clote,sec:dom,sec:branch-cut,sec:bps-nof,sec:tardos} present six new pillars (24 modules): dRNV real-communication lifting and $\CP$ size--space trade-offs (\Cref{sec:drnv}), Buss--Clote fixed-divisor $\CP_q \pequiv \CP$, undirected connectivity $\STCONN$, and $\PTK$/$\CPLEPlus$ (\Cref{sec:buss-clote}), Kraj\'i\v{c}ek first-order $\DOM$ and Shepherdson's model (\Cref{sec:dom}), FGIPRTW Branch-and-Cut, $\SP^* \qpsim \CP$, quasipolynomial $\CP$ Tseitin proofs, and bounded-weight $\SP$ lower bounds (\Cref{sec:branch-cut}), Beame--Pitassi--Segerlind multiparty NOF $\TreeLS$/$\TreeLSPlus$ bounds and strict $\mathsf{Th}(k-1) \subsetneq \mathsf{Th}(k)$ (\Cref{sec:bps-nof}), and Alon--Boppana sunflowers, Tardos's Lov\'asz-$\vartheta$ function, and unconditional $\mP \subsetneq \PPoly$ (\Cref{sec:tardos}). \Cref{sec:boundaries} details the theorem-level audit, explicit scope boundaries, and related mechanizations.
 
 \begin{table}[!tbp]
 \centering
 \scriptsize
-\setlength{\tabcolsep}{3.6pt}
-\renewcommand{\arraystretch}{0.76}
-\begin{tabular}{@{}lrrrrrrrr@{}}
+\setlength{\tabcolsep}{4.2pt}
+\renewcommand{\arraystretch}{0.86}
+\begin{tabular}{@{}lrrrrrrr@{}}
 \toprule
-Pillar / Module (\id{PNP/}) & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. & NC \\
+Baseline Pillar (\id{PNP/}, 44 modules) & LoC & Total & Exp. & \texttt{\#[]} & C-Free & NC \\
 \midrule
-\textbf{Sherali--Adams \& Lov\'asz--Schrijver (2)} & \textbf{6,110} & \textbf{1,422} & \textbf{1,032} & \textbf{563} & \textbf{1,274} & \textbf{148} & \textbf{1,422} & \textbf{0} \\
-\quad \id{SheraliAdamsCore} & 3,494 & 987 & 782 & 397 & 880 & 107 & 987 & 0 \\
-\quad \id{SheraliAdamsPHPLowerBound} & 2,616 & 435 & 250 & 166 & 394 & 41 & 435 & 0 \\
+Sherali--Adams \& Lov\'asz--Schrijver (2 mods) & 6,110 & 1,422 & 1,032 & 557 & 1,266 & 0 \\
+Chv\'atal--Gomory Closure \& Rank (2 mods) & 4,941 & 634 & 448 & 133 & 468 & 0 \\
+Stabbing Planes (3 mods) & 9,761 & 2,084 & 1,130 & 484 & 1,580 & 0 \\
+Bit-PHP $\CP$ \& $\SemCP$ (7 mods) & 18,944 & 4,011 & 1,108 & 571 & 2,761 & 18 \\
+Blackboard Proof Space (6 mods) & 16,893 & 3,560 & 1,475 & 564 & 1,812 & 49 \\
+$\SoS$ Size--Degree, O'Donnell, \& \texttt{TreeRef} (8 mods) & 16,391 & 1,776 & 984 & 157 & 814 & 22 \\
+Semidefinite Lov\'asz--Schrijver ($\LSPlus$, 4 mods) & 7,572 & 1,245 & 943 & 355 & 547 & 2 \\
+Knapsack $\SoS$ \& Incomparability (4 mods) & 7,319 & 892 & 654 & 50 & 290 & 5 \\
+Disjunctive Cutting Planes $\RCP$ (4 mods) & 13,324 & 3,234 & 1,041 & 605 & 2,692 & 0 \\
+Random $k$-SAT Lower Bounds (4 mods) & 7,547 & 855 & 456 & 54 & 269 & 24 \\
 \midrule
-\textbf{Chv\'atal--Gomory Closure \& Rank (2)} & \textbf{4,941} & \textbf{633} & \textbf{447} & \textbf{132} & \textbf{467} & \textbf{166} & \textbf{633} & \textbf{0} \\
-\quad \id{ChvatalGomoryRankCore} & 1,826 & 318 & 233 & 91 & 261 & 57 & 318 & 0 \\
-\quad \id{ChvatalGomoryRankBounds} & 3,115 & 315 & 214 & 41 & 206 & 109 & 315 & 0 \\
-\midrule
-\textbf{Stabbing Planes (3)} & \textbf{9,761} & \textbf{2,083} & \textbf{1,129} & \textbf{483} & \textbf{1,579} & \textbf{504} & \textbf{2,083} & \textbf{0} \\
-\quad \id{StabbingPlanesCore} & 3,223 & 988 & 563 & 330 & 933 & 55 & 988 & 0 \\
-\quad \id{StabbingPlanesTseitinAndPHP} & 3,265 & 653 & 266 & 43 & 326 & 327 & 653 & 0 \\
-\quad \id{StabbingPlanesLowerBounds} & 3,273 & 442 & 300 & 110 & 320 & 122 & 442 & 0 \\
-\midrule
-\textbf{Bit-PHP \& Semantic vs.\ Syntactic CP (7)} & \textbf{18,944} & \textbf{4,006} & \textbf{1,103} & \textbf{566} & \textbf{2,756} & \textbf{1,250} & \textbf{3,988} & \textbf{18} \\
-\quad \id{MonotoneUnsatCertificateCore} & 1,575 & 202 & 91 & 33 & 190 & 12 & 201 & 1 \\
-\quad \id{BitPigeonholeCPLowerBound} & 2,942 & 336 & 191 & 19 & 179 & 157 & 326 & 10 \\
-\quad \id{PKFregeToFregeCompiler} & 2,796 & 892 & 8 & 92 & 471 & 421 & 892 & 0 \\
-\quad \id{UnaryVsBinaryPigeonholeDichotomy} & 2,190 & 511 & 63 & 20 & 268 & 243 & 510 & 1 \\
-\quad \id{SemanticVsSyntacticCuttingPlanes} & 3,332 & 743 & 437 & 223 & 545 & 198 & 743 & 0 \\
-\quad \id{SemanticVsSyntacticCPSeparation} & 3,496 & 661 & 164 & 94 & 527 & 134 & 657 & 4 \\
-\quad \id{FHL16SeparationAndKSemCP} & 2,613 & 661 & 149 & 85 & 576 & 85 & 659 & 2 \\
-\midrule
-\textbf{Blackboard Proof Space (6)} & \textbf{16,893} & \textbf{3,532} & \textbf{1,447} & \textbf{563} & \textbf{1,793} & \textbf{1,739} & \textbf{3,483} & \textbf{49} \\
-\quad \id{BlackboardProofSpaceCore} & 2,421 & 1,011 & 581 & 353 & 678 & 333 & 995 & 16 \\
-\quad \id{BlackboardSpaceSimulations} & 2,776 & 637 & 105 & 54 & 222 & 415 & 626 & 11 \\
-\quad \id{GalesiPudlakThapenCPSpace} & 3,282 & 607 & 147 & 51 & 481 & 126 & 607 & 0 \\
-\quad \id{GalesiKolodziejczykThapenPCRSpace} & 2,810 & 326 & 221 & 33 & 100 & 226 & 322 & 4 \\
-\quad \id{PCRShadowLocalityAndMatching} & 2,992 & 391 & 308 & 3 & 114 & 277 & 389 & 2 \\
-\quad \id{AlgebraicVsSemiAlgebraicSpaceAtlas} & 2,612 & 560 & 85 & 69 & 198 & 362 & 544 & 16 \\
-\midrule
-\textbf{SoS Size--Degree, O'Donnell, \& TreeRef (8)} & \textbf{16,391} & \textbf{1,773} & \textbf{981} & \textbf{156} & \textbf{811} & \textbf{962} & \textbf{1,751} & \textbf{22} \\
-\quad \id{SumOfSquaresCoreAndDuality} & 2,089 & 366 & 351 & 38 & 154 & 212 & 366 & 0 \\
-\quad \id{AtseriasHakoniemiSizeDegree} & 2,911 & 284 & 97 & 28 & 104 & 180 & 284 & 0 \\
-\quad \id{ExpanderSoSLowerBounds} & 1,473 & 195 & 61 & 28 & 116 & 79 & 190 & 5 \\
-\quad \id{BinaryRatPolyWordCore} & 1,565 & 169 & 121 & 19 & 72 & 97 & 169 & 0 \\
-\quad \id{SAAndSoSWordVerifiers} & 2,317 & 189 & 27 & 12 & 86 & 103 & 187 & 2 \\
-\quad \id{SoSWordVerifier} & 1,444 & 91 & 45 & 3 & 32 & 59 & 89 & 2 \\
-\quad \id{ODonnellSoSBitComplexity} & 3,157 & 353 & 215 & 21 & 174 & 179 & 340 & 13 \\
-\quad \id{SoSAndSheraliAdamsAtlas} & 1,435 & 126 & 64 & 7 & 73 & 53 & 126 & 0 \\
-\midrule
-\textbf{Semidefinite Lov\'asz--Schrijver ($\LSPlus$, 4)} & \textbf{7,572} & \textbf{1,245} & \textbf{943} & \textbf{360} & \textbf{547} & \textbf{698} & \textbf{1,243} & \textbf{2} \\
-\quad \id{LovaszSchrijverPSDCore} & 2,645 & 690 & 537 & 217 & 303 & 387 & 689 & 1 \\
-\quad \id{CliqueCardinalityLSPlusSeparation} & 2,412 & 377 & 276 & 142 & 209 & 168 & 376 & 1 \\
-\quad \id{LSPlusProtectionAndPHPLowerBound} & 2,069 & 166 & 118 & 1 & 33 & 133 & 166 & 0 \\
-\quad \id{LiftAndProjectGrandAtlas} & 446 & 12 & 12 & 0 & 2 & 10 & 12 & 0 \\
-\midrule
-\textbf{Knapsack $\SoS$ \& Semi-Alg.\ Incomp.\ (4)} & \textbf{7,319} & \textbf{892} & \textbf{654} & \textbf{51} & \textbf{291} & \textbf{601} & \textbf{887} & \textbf{5} \\
-\quad \id{KnapsackSymmetricPseudoExpCore} & 1,497 & 236 & 231 & 7 & 73 & 163 & 234 & 2 \\
-\quad \id{GrigorievKnapsackSoSLowerBound} & 2,087 & 206 & 151 & 4 & 80 & 126 & 204 & 2 \\
-\quad \id{KnapsackCPVsSoSIncomparability} & 3,251 & 381 & 203 & 39 & 132 & 249 & 380 & 1 \\
-\quad \id{SemiAlgebraicIncomparabilityAtlas} & 484 & 69 & 69 & 1 & 6 & 63 & 69 & 0 \\
-\midrule
-\textbf{Baseline Subtotal (36 Modules)} & \textbf{87,931} & \textbf{15,586} & \textbf{7,736} & \textbf{2,874} & \textbf{9,518} & \textbf{6,068} & \textbf{15,490} & \textbf{96} \\
-\midrule
-\textbf{Kraj\'i\v{c}ek Disjunctive $\CP$, $\RCP$ (4)} & \textbf{13,385} & \textbf{3,290} & \textbf{1,040} & \textbf{590} & \textbf{2,702} & \textbf{588} & \textbf{3,290} & \textbf{0} \\
-\quad \id{DisjunctiveCuttingPlanesCore} & 3,461 & 1,379 & 496 & 250 & 1,100 & 279 & 1,379 & 0 \\
-\quad \id{ResCPFeasibleInterpolationCore} & 3,497 & 725 & 328 & 260 & 631 & 94 & 725 & 0 \\
-\quad \id{ResCPExponentialLowerBounds} & 3,184 & 543 & 147 & 32 & 418 & 125 & 543 & 0 \\
-\quad \id{DisjunctiveCuttingPlanesAtlas} & 3,243 & 643 & 69 & 48 & 553 & 90 & 643 & 0 \\
-\midrule
-\textbf{Random $k$-SAT Lower Bounds (4)} & \textbf{7,547} & \textbf{855} & \textbf{456} & \textbf{54} & \textbf{269} & \textbf{586} & \textbf{831} & \textbf{24} \\
-\quad \id{RandomKCNFExpansionConcentrationCore} & 1,776 & 201 & 142 & 5 & 76 & 125 & 198 & 3 \\
-\quad \id{ChvatalSzemerediRandomResLB} & 640 & 74 & 55 & 4 & 38 & 36 & 74 & 0 \\
-\quad \id{BenSassonImpagliazzoRandomPCRLB} & 3,014 & 327 & 169 & 2 & 31 & 296 & 311 & 16 \\
-\quad \id{RandomSATProofComplexityAtlas} & 2,117 & 253 & 90 & 43 & 124 & 129 & 248 & 5 \\
-\midrule
-\textbf{New Pillars Subtotal (8 Modules)} & \textbf{20,932} & \textbf{4,145} & \textbf{1,496} & \textbf{644} & \textbf{2,971} & \textbf{1,174} & \textbf{4,121} & \textbf{24} \\
-\midrule
-\textbf{Grand Total (44 Modules)} & \textbf{108,863} & \textbf{19,731} & \textbf{9,232} & \textbf{3,518} & \textbf{12,489} & \textbf{7,242} & \textbf{19,611} & \textbf{120} \\
+\textbf{Baseline Subtotal (44 modules)} & \textbf{108,802} & \textbf{19,713} & \textbf{9,271} & \textbf{3,530} & \textbf{12,499} & \textbf{120} \\
 \bottomrule
 \end{tabular}
-\caption{Kernel-verified metrics for all 44 modules at \url{https://github.com/joshlf/pnp} (commit \texttt{4b8ceac}; zero \texttt{sorry}s, zero custom axioms). \emph{Total}: constants owned by module; \emph{Exp.}: non-private declarations; \texttt{\#[]}: zero-axiom declarations; \emph{C-Free}: free of \texttt{Classical.choice}; \emph{Comp.}: computable declarations; \emph{NC}: \texttt{noncomputable} count (120 total, all itemized in \Cref{sec:boundaries} and \texttt{ARTIFACT\_MAP.md}).}
+\caption{Live-audited pillar summary for the 44 baseline modules (Pillars~1--10) at \url{https://github.com/joshlf/pnp} (commit \texttt{6dbaff2}; zero \texttt{sorry}s, zero custom axioms). Full per-module rows appear in \texttt{ARTIFACT\_MAP.md}.}
 \label{tab:inventory}
+\end{table}
+
+\begin{table}[!tbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.8pt}
+\renewcommand{\arraystretch}{0.78}
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+New Pillar / Module (\id{PNP/}, Pillars~11--16) & LoC & Total & Exp. & \texttt{\#[]} & C-Free & NC \\
+\midrule
+\multicolumn{7}{l}{\textit{Pillar 11: dRNV Real-Comm Lifting \& $\CP$ Space (5,547 LoC, 1,138 decls, 0 NC)}} \\
+\quad\id{RealCommunicationAndDAGProtocolCore} & 1,848 & 529 & 343 & 294 & 486 & 0 \\
+\quad\id{DRNVRealCommRoundLifting} & 2,264 & 476 & 177 & 159 & 363 & 0 \\
+\quad\id{CuttingPlanesTimeSpaceTradeoffs} & 984 & 111 & 77 & 2 & 64 & 0 \\
+\quad\id{RealCommunicationLiftingSpaceAtlas} & 451 & 22 & 22 & 0 & 4 & 0 \\
+\addlinespace[2pt]
+\multicolumn{7}{l}{\textit{Pillar 12: Buss--Clote $\CP_q$, $\STCONN$, \& $\PTK$/$\CPLEPlus$ (8,192 LoC, 1,811 decls, 0 NC)}} \\
+\quad\id{CuttingPlanesFixedDivisorCore} & 2,058 & 733 & 646 & 282 & 702 & 0 \\
+\quad\id{BussCloteCPDivisorEquiv} & 2,313 & 357 & 286 & 35 & 332 & 0 \\
+\quad\id{BussCloteCPConnectivityAndNormForm} & 3,435 & 662 & 271 & 21 & 517 & 0 \\
+\quad\id{CuttingPlanesRobustnessAndThresholdAtlas} & 386 & 59 & 59 & 0 & 16 & 0 \\
+\addlinespace[2pt]
+\multicolumn{7}{l}{\textit{Pillar 13: Kraj\'i\v{c}ek $\DOM$ \& Shepherdson Model (3,775 LoC, 1,084 decls, 0 NC)}} \\
+\quad\id{DiscretelyOrderedModulesCore} & 1,710 & 333 & 328 & 158 & 275 & 0 \\
+\quad\id{KrajicekDOMToCPTranslation} & 1,264 & 617 & 500 & 407 & 584 & 0 \\
+\quad\id{KrajicekDOMInterpolationAndIndependence} & 468 & 80 & 74 & 0 & 47 & 0 \\
+\quad\id{CuttingPlanesFirstOrderDOMAtlas} & 333 & 54 & 54 & 0 & 0 & 0 \\
+\addlinespace[2pt]
+\multicolumn{7}{l}{\textit{Pillar 14: FGIPRTW Branch-and-Cut \& $\SP^* \qpsim \CP$ (5,878 LoC, 1,311 decls, 0 NC)}} \\
+\quad\id{BranchAndCutSlabGeometryCore} & 1,815 & 666 & 462 & 195 & 620 & 0 \\
+\quad\id{FGIPRTWStabbingToCuttingPlanesSim} & 2,055 & 348 & 194 & 41 & 250 & 0 \\
+\quad\id{FGIPRTWBoundedSPExpLowerBounds} & 1,501 & 230 & 113 & 3 & 174 & 0 \\
+\quad\id{BranchAndCutProofComplexityAtlas} & 507 & 67 & 67 & 2 & 15 & 0 \\
+\addlinespace[2pt]
+\multicolumn{7}{l}{\textit{Pillar 15: BPS NOF $\TreeLS$/$\TreeLSPlus$ \& $\mathsf{Th}(k)$ (5,022 LoC, 764 decls, 2 NC)}} \\
+\quad\id{MultipartyNOFAndLSProtocolCore} & 1,193 & 349 & 322 & 47 & 324 & 0 \\
+\quad\id{BPSNOFDiscrepancyAndGIPBounds} & 2,873 & 309 & 297 & 22 & 166 & 2 \\
+\quad\id{BPSLovaszSchrijverLowerBounds} & 653 & 57 & 46 & 1 & 39 & 0 \\
+\quad\id{LovaszSchrijverNOFLowerBoundsAtlas} & 303 & 49 & 49 & 0 & 1 & 0 \\
+\addlinespace[2pt]
+\multicolumn{7}{l}{\textit{Pillar 16: Tardos Lov\'asz-$\vartheta$ \& $\mP \subsetneq \PPoly$ (4,930 LoC, 745 decls, 7 NC)}} \\
+\quad\id{AlonBoppanaSunflowerApproxCore} & 1,008 & 160 & 138 & 2 & 54 & 0 \\
+\quad\id{TardosLovaszThetaMonotoneFunction} & 957 & 88 & 65 & 1 & 17 & 3 \\
+\quad\id{TardosNonMonotonePolyCircuitAndGap} & 2,506 & 430 & 271 & 109 & 312 & 4 \\
+\quad\id{MonotoneVsNonMonotoneGapAtlas} & 459 & 67 & 67 & 0 & 1 & 0 \\
+\midrule
+\textbf{New Pillars Subtotal (24 modules)} & \textbf{33,344} & \textbf{6,853} & \textbf{4,928} & \textbf{1,781} & \textbf{5,363} & \textbf{9} \\
+\textbf{Grand Total (68 modules)} & \textbf{142,146} & \textbf{26,566} & \textbf{14,199} & \textbf{5,311} & \textbf{17,862} & \textbf{129} \\
+\bottomrule
+\end{tabular}
+\caption{Kernel-verified per-module metrics for the 24 new modules (Pillars~11--16) and 68-module Grand Total at \url{https://github.com/joshlf/pnp} (commit \texttt{6dbaff2}; zero \texttt{sorry}s, zero custom axioms). \emph{Total}: constants owned by module; \emph{Exp.}: non-private declarations; \texttt{\#[]}: zero-axiom declarations; \emph{C-Free}: free of \texttt{Classical.choice}; \emph{NC}: \texttt{noncomputable} count (129 total, all itemized in \Cref{sec:boundaries} and \texttt{ARTIFACT\_MAP.md}).}
+\label{tab:inventory-v5}
 \end{table}
 
 \section{Polyhedral Hierarchies and Chv\'atal--Gomory Rank}
 \label{sec:sa-cg}
 
-Our first two pillars formalize static and dynamic linear-programming hierarchies ($\SA$, $\LS$, $\TreeSA$) alongside the Chv\'atal--Gomory closure operator underlying Cutting Planes. All four modules (11,051 lines, 2,055 declarations) are 100.0\% computable.
+Our first two pillars formalize static and dynamic linear-programming hierarchies ($\SA$, $\LS$, $\TreeSA$) alongside the Chv\'atal--Gomory closure operator underlying Cutting Planes. All four modules (11,051 lines, 2,056 declarations) are 100.0\% computable.
 
 \subsection{Sherali--Adams, Lov\'asz--Schrijver, and Tree-Like \texorpdfstring{$\SA$}{SA}}
 \label{subsec:sa-ls}
@@ -329,7 +342,7 @@ Our third and fourth pillars examine strengthenings and encodings of Cutting Pla
 \subsection{Stabbing Planes and \texorpdfstring{$\SP$}{SP} versus CG-Rank Separation}
 \label{subsec:sp}
 
-Beame et al.~\cite{beame2018stabbing} and Dadush--Tiwari~\cite{dadush2020complexity} introduced Stabbing Planes ($\SP$) as a branching proof system whose internal nodes partition $\mathbb{Z}^n$ along integer slabs $a \cdot x \le b$ vs.\ $a \cdot x \ge b + 1$ and whose leaves exhibit nonnegative Farkas infeasibility certificates. Across three 100\%-computable modules (\id{StabbingPlanesCore}, \id{StabbingPlanesTseitinAndPHP}, \id{StabbingPlanesLowerBounds}; 9,761 lines, 2,083 declarations), we formalize \id{StabbingPlanesProof}, \id{FarkasCert}, and \id{TreeRCPProof} ($\TreeRCP$), proving \id{stabbing_planes_grand_atlas}:
+Beame et al.~\cite{beame2018stabbing} and Dadush--Tiwari~\cite{dadush2020complexity} introduced Stabbing Planes ($\SP$) as a branching proof system whose internal nodes partition $\mathbb{Z}^n$ along integer slabs $a \cdot x \le b$ vs.\ $a \cdot x \ge b + 1$ and whose leaves exhibit nonnegative Farkas infeasibility certificates. Across three 100\%-computable modules (\id{StabbingPlanesCore}, \id{StabbingPlanesTseitinAndPHP}, \id{StabbingPlanesLowerBounds}; 9,761 lines, 2,084 declarations), we formalize \id{StabbingPlanesProof}, \id{FarkasCert}, and \id{TreeRCPProof} ($\TreeRCP$), proving \id{stabbing_planes_grand_atlas}:
 
 \begin{theorem}[Stabbing Planes Simulations, Upper Bounds, and Separations]
 \label{thm:sp}
@@ -344,7 +357,7 @@ In the three \id{StabbingPlanes*} modules:
 \subsection{Weak Bit-Pigeonhole Lower Bounds and Semantic Cutting Planes}
 \label{subsec:bphp-semcp}
 
-Seven modules (18,944 lines, 4,006 declarations, 99.55\% computable with 18 \texttt{noncomputable} graph-approximation and FHL16 translation helpers) isolate two structural limitations of syntactic Cutting Planes:
+Seven modules (18,944 lines, 4,011 declarations, 99.55\% computable with 18 \texttt{noncomputable} graph-approximation and FHL16 translation helpers) isolate two structural limitations of syntactic Cutting Planes:
 
 \begin{theorem}[Unary vs.\ Binary $\PHP$ Dichotomy and $\CP \psep \SemCP$]
 \label{thm:bphp-fhl}
@@ -358,7 +371,7 @@ Across the seven Bit-$\PHP$ and semantic $\CP$ modules (\id{MonotoneUnsatCertifi
 \section{Semi-Algebraic versus Algebraic Blackboard Proof Space}
 \label{sec:space}
 
-Memory space on a proof blackboard reveals one of the starkest separations between semi-algebraic and algebraic calculi. Six modules (\id{BlackboardProofSpaceCore}, \id{BlackboardSpaceSimulations}, \id{GalesiPudlakThapenCPSpace}, \id{GalesiKolodziejczykThapenPCRSpace}, \id{PCRShadowLocalityAndMatching}, and \id{AlgebraicVsSemiAlgebraicSpaceAtlas}; 16,893 lines, 3,532 declarations, 3,483 computable, 49 \texttt{noncomputable} generic-\texttt{[Field F]} polynomial-support definitions) formalize configuration-trace proof systems \id{CPSpaceProof} (line space \id{cpLineSpace}), \id{ResSpaceProof} (clause space \id{resClauseSpace} and total literal space \id{resTotalSpace}), and \id{PCRSpaceProof}~$F$ (term space \id{pcrTermSpace} and monomial space \id{pcrMonomialSpace} over any \texttt{[Field F]}).
+Memory space on a proof blackboard reveals one of the starkest separations between semi-algebraic and algebraic calculi. Six modules (\id{BlackboardProofSpaceCore}, \id{BlackboardSpaceSimulations}, \id{GalesiPudlakThapenCPSpace}, \id{GalesiKolodziejczykThapenPCRSpace}, \id{PCRShadowLocalityAndMatching}, and \id{AlgebraicVsSemiAlgebraicSpaceAtlas}; 16,893 lines, 3,560 declarations, 3,511 computable, 49 \texttt{noncomputable} generic-\texttt{[Field F]} polynomial-support definitions) formalize configuration-trace proof systems \id{CPSpaceProof} (line space \id{cpLineSpace}), \id{ResSpaceProof} (clause space \id{resClauseSpace} and total literal space \id{resTotalSpace}), and \id{PCRSpaceProof}~$F$ (term space \id{pcrTermSpace} and monomial space \id{pcrMonomialSpace} over any \texttt{[Field F]}).
 
 Soundness for blackboard $\CP$ and Resolution (\id{cpSpace_sound}, \id{resSpace_sound}) is choice-free (\texttt{[propext, Quot.sound]}), and space-preserving simulations (\id{cp_simulates_res_preserving_space}, \id{pcr_simulates_res_preserving_space}) plus backtracking upper bounds (\id{res_worst_case_linear_clause_space}: $\le n + 2$; \id{pcr_worst_case_linear_monomial_space}: $\le n + 8$) establish the baseline space hierarchy. Strikingly, Galesi, Pudl\'ak, and Thapen~\cite{galesi2015space} showed that Cutting Planes compresses arbitrary blackboard configurations into a single base-$B$ integer inequality; our \id{cp_constant_five_line_space_completeness} proves universal $\le 5$-line completeness of $\CP$ strictly choice-free and 100\% computable (\texttt{[propext, Quot.sound]}). On the algebraic side, \id{PCRShadowLocalityAndMatching} and \id{GalesiKolodziejczykThapenPCRSpace} formalize the shadow-locality and matching framework of Galesi, Ko\l{}odziejczyk, and Thapen~\cite{galesi2025polynomial}, proving that small $\PCR_{\mathbb{F}}$ monomial space implies small Resolution width and pairing this with Atserias--Dalmau~\cite{atserias2008combinatorial} and Bonacina~\cite{bonacina2016total}:
 
@@ -379,7 +392,7 @@ Across all six blackboard-space modules:
 \section{Sum-of-Squares Size--Degree, O'Donnell Bit Complexity, and the \texorpdfstring{\id{TreeRef}}{TreeRef} Obstruction}
 \label{sec:sos}
 
-Our sixth pillar (8 modules, 16,391 lines, 1,773 declarations, 1,751 computable [98.76\%], 22 \texttt{noncomputable}) develops static Sum-of-Squares ($\SoS$) proof complexity over $\mathbb{Q}$, proves exponential expander lower bounds via size--degree trade-offs, compiles clocked \id{BinaryMachine} Cook--Reckhow verifiers for both $\SA$ and $\SoS$, and mechanizes the exact bit-complexity and reduction barriers around $\SA$/$\SoS$ automatability.
+Our sixth pillar (8 modules, 16,391 lines, 1,776 declarations, 1,754 computable [98.76\%], 22 \texttt{noncomputable}) develops static Sum-of-Squares ($\SoS$) proof complexity over $\mathbb{Q}$, proves exponential expander lower bounds via size--degree trade-offs, compiles clocked \id{BinaryMachine} Cook--Reckhow verifiers for both $\SA$ and $\SoS$, and mechanizes the exact bit-complexity and reduction barriers around $\SA$/$\SoS$ automatability.
 
 \subsection{Sum-of-Squares Duality, Atserias--Hakoniemi Trade-Offs, and Expander Lower Bounds}
 \label{subsec:sos-ah}
@@ -406,7 +419,7 @@ In \id{ODonnellSoSBitComplexity} and \id{SoSAndSheraliAdamsAtlas}:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
 \item \emph{O'Donnell Degree-$2$ Coefficient and Bit-Length Barrier (\id{odonnell_has_deg2_sos_proof}, \id{odonnell_sos_doubly_exp_coeff_lb}, \id{odonnell_sos_exponential_bit_complexity}):} For every $n$, O'Donnell's~\cite{odonnell2017sos} degree-$\le 2$, bounded-coefficient polynomial system on $n+1$ variables admits an explicit degree-$2$ \id{RealSoSRefutation} with certificate constant $-1$. Yet for any $n \ge 1$ and any $\varepsilon \le 1/2$, every \id{RealSoSRefutation} $P$ achieving certificate constant $\le -(1-\varepsilon)$ forces multiplier $L_1$-norm $\ge 2^{2^n-1}$ (sum of square-factor $L_1$-norms $\ge 2^{2^{n-1}-1}$) and binary rational encoding bit length $L$ satisfying $2^{n-1} \le 2L + 1$ ($\Omega(2^n)$ bits).
 \item \emph{Formal \id{TreeRef} Collapse Obstruction (\id{treeRef_low_degree_sa_obstruction}):} There exist constants $C_{\mathrm{sz}}, C_{\mathrm{ver}}$ such that for \emph{every} CNF $F$ on $n$ variables (satisfiable or unsatisfiable) and every $s$ with $\max(s,1) < 2^n$, the reflection formula \id{treeRefCNF}~$F$~$s$ admits an \id{SAProof} $\pi$ of constant degree $\le 6$ ($\le \lfloor\log_2 \max(s,1)\rfloor + 6$) and size $\le C_{\mathrm{sz}}(n+1)^2(\max(s,1)+1)^2$, accepted in cubic certificate length by both \id{saVerifier} and \id{sosVerifier}. This mechanizes the obstruction noted in revision~1 of ECCC TR20-064~\cite{derezende2021automating} showing why direct \id{TreeRef} reductions collapse in $\SA$ and $\SoS$.
-\item \emph{Linear-$\PHP$ Degree-$2$ $\SoS$, $\TreeSA \psep \SA$, and Grand Atlas (\id{linearPhp_deg2_sos_refutation}, \id{treesa_strictly_weaker_than_sa}, \id{sos_sherali_adams_tradeoff_and_bit_complexity_atlas}):} Linear-encoded $\PHP_n$ admits an explicit degree-$\le 2$ \id{LinearPHPSoSRefutation} of $\le 8(n+1)^3$ terms (in contrast to clause-encoded $\SA$'s exact degree $n$); clause-encoded \id{phpCNF}~$n$ admits a degree-$n$, $O(n^4)$-size \id{SAProof} (\id{php_sa_poly_size}), separating $\TreeSA \psep \SA$; and \id{sos_sherali_adams_tradeoff_and_bit_complexity_atlas} unites all four parts with $\DAGRes \psim \SA \psim \SoS$ and the Atserias--Hakoniemi / expander lower bounds.
+\item \emph{Linear-$\PHP$ Degree-$2$ $\SoS$, $\TreeSA \psep \SA$, and Grand Atlas (\id{linearPhp_deg2_sos_refutation}, \id{treesa_strictly_weaker_than_sa}):} Linear-encoded $\PHP_n$ admits an explicit degree-$\le 2$ \id{LinearPHPSoS}\allowbreak\id{Refutation} of $\le 8(n+1)^3$ terms (in contrast to clause-encoded $\SA$'s exact degree $n$), clause-encoded \id{phpCNF}~$n$ admits a degree-$n$, $O(n^4)$-size \id{SAProof} (\id{php_sa_poly_size}) separating $\TreeSA \psep \SA$, and \id{sos_sherali_adams_}\allowbreak\id{tradeoff_and_bit_complexity_atlas} unites all four parts with $\DAGRes \psim \SA \psim \SoS$ and the Atserias--Hakoniemi / expander lower bounds.
 \end{enumerate}
 \end{theorem}
 
@@ -520,12 +533,12 @@ theorem semiAlgebraic_hierarchy_and_incomparability_summary :
 \section{Disjunctive Cutting Planes (\texorpdfstring{$\RCP$}{R(CP)}) and Bounded-Width Interpolation}
 \label{sec:rcp}
 
-Our ninth pillar (4 modules, 13,385 lines, 3,290 declarations, 2,702 choice-free [82.1\%], 100.0\% computable, zero \texttt{sorry}s) formalizes Kraj\'i\v{c}ek's~\cite{krajicek1998discretely} Disjunctive Cutting Planes system $\RCP$, its width-bounded fragments $\RkCP{k}$, and its tree-like variant $\TreeRCP$ alongside exact base equivalences, simulations of $\DAGRes$ and $k$-DNF Resolution ($\ResK{k}$), monotone feasible interpolation, unconditional Clique--Coloring lower bounds, and threshold-Frege compilation.
+Our ninth pillar (4 modules, 13,324 lines, 3,234 declarations, 2,692 choice-free [83.24\%], 100.0\% computable, zero \texttt{sorry}s) formalizes Kraj\'i\v{c}ek's~\cite{krajicek1998discretely} Disjunctive Cutting Planes system $\RCP$, its width-bounded fragments $\RkCP{k}$, and its tree-like variant $\TreeRCP$ alongside exact base equivalences, simulations of $\DAGRes$ and $k$-DNF Resolution ($\ResK{k}$), monotone feasible interpolation, unconditional Clique--Coloring lower bounds, and threshold-Frege compilation.
 
 \subsection{System Architecture, \texorpdfstring{$\CP \pequiv \RkCP{1}$}{CP = R\_1(CP)}, and \texorpdfstring{$\UnaryRCP \psim \TCzF$}{Unary-R(CP) <= TC0-Frege}}
 \label{subsec:rcp-core}
 
-In \id{PNP/DisjunctiveCuttingPlanesCore.lean} (3,461 lines, 1,379 declarations), each derived line is a finite disjunction \id{CPClause}\;$n$ (\texttt{List (CPLineq n)}) of integer linear inequalities. The ten-rule step inductive \id{RCPStep}\;$n$ supports CNF clause axioms (\id{axClause}), $0/1$ box axioms (\id{axNonneg}, \id{axUpper}), semantic slab splits $q \lor \neg q$ (\id{axSplit}), disjunction weakening (\id{weaken}), contradiction pruning (\id{elimContra}), nonnegative integer addition (\id{add}), scaling (\id{scale}), ceiling division (\id{div}), and disjunctive cut elimination (\id{cut}). We package three size metrics as uniform \id{CNFProofSystem}s: binary bit length (\id{rcpSystem}), unary coefficient weight (\id{unaryRCPSystem}), and line count (\id{rcpLineSystem}), together with width-$\le k$ restrictions \id{boundedWidthRCPSystem}\;$k$, \id{unaryBoundedWidthRCPSystem}\;$k$, and \id{lineBoundedWidthRCPSystem}\;$k$ (\id{BoundedWidthRCPProof}\;$k$). For tree-like derivations, we add bit-size (\id{bitTreeRCPSystem}) and unary-weight (\id{unaryTreeRCPSystem}) packagings atop \id{TreeRCPProof}.
+In \id{PNP/DisjunctiveCuttingPlanesCore.lean} (3,400 lines, 1,321 declarations), each derived line is a finite disjunction \id{CPClause}\;$n$ (\texttt{List (CPLineq n)}) of integer linear inequalities. The ten-rule step inductive \id{RCPStep}\;$n$ supports CNF clause axioms (\id{axClause}), $0/1$ box axioms (\id{axNonneg}, \id{axUpper}), semantic slab splits $q \lor \neg q$ (\id{axSplit}), disjunction weakening (\id{weaken}), contradiction pruning (\id{elimContra}), nonnegative integer addition (\id{add}), scaling (\id{scale}), ceiling division (\id{div}), and disjunctive cut elimination (\id{cut}). We package three size metrics as uniform \id{CNFProofSystem}s: binary bit length (\id{rcpSystem}), unary coefficient weight (\id{unaryRCPSystem}), and line count (\id{rcpLineSystem}), together with width-$\le k$ restrictions \id{boundedWidthRCPSystem}\;$k$, \id{unaryBoundedWidthRCPSystem}\;$k$, and \id{lineBoundedWidthRCPSystem}\;$k$ (\id{BoundedWidthRCPProof}\;$k$). For tree-like derivations, we add bit-size (\id{bitTreeRCPSystem}) and unary-weight (\id{unaryTreeRCPSystem}) packagings atop \id{TreeRCPProof}.
 
 In \id{PNP/DisjunctiveCuttingPlanesAtlas.lean} (3,243 lines, 643 declarations), we further compile any unary-weighted \id{RCPProof} directly into a constant-depth threshold Frege refutation in \id{TC0Frege} by translating each disjunction $\Gamma : \id{CPClause}\;n$ as a multi-succedent depth-$1$ sequent $\langle [], \Gamma.\mathrm{map}\;\id{lineqToPKT}\rangle$, avoiding disjunction tree wrappers (\Cref{thm:rcp-core}).
 
@@ -627,11 +640,198 @@ theorem random_kcnf_proof_complexity_grand_atlas {n k Δ : Nat} (hk : 3 ≤ k)
     (∀ n₀, 112 ≤ Nat.log2 n₀ → ∀ F ∉ badAndSat n₀, F.toCNF.Unsatisfiable ∧ ∀ π : CPProof F.toCNF, 2 ^ (hpParamT n₀ - 1) ≤ π.size)
 \end{lstlisting}
 
+\section{Real-Communication Lifting and Cutting Planes Size--Space Trade-Offs}
+\label{sec:drnv}
+
+Our eleventh pillar (4 modules, 5,547 lines, 1,138 declarations, 917 choice-free [80.58\%], 100.0\% computable, zero \texttt{sorry}s) formalizes the real-communication lifting and Cutting Planes size--space trade-off framework of de~Rezende, Nordstr\"om, and Vinyals~\cite{derezende2016limited}. While Pillar~5 showed that $\CP$ refutes every unsatisfiable CNF in constant line space $\le 5$, simultaneous size and space cannot be minimized together on lifted pebbling formulas.
+
+\subsection{Real-Communication Games and Unconditional \texorpdfstring{$\mathrm{Ind}_{M^5}$}{Ind\_\{M\^{}5\}} Lifting}
+\label{subsec:drnv-lifting}
+
+In \id{PNP/RealCommunicationAndDAGProtocolCore.lean} (1,848 lines, 529 declarations), we formalize tree-like real-communication protocols (\id{RealCommProto}), bounded-round batched real protocols (\id{RoundRealProto}), and DAG-like real protocols (\id{DAGRealProto}). Binary search over a blackboard $\CP$ configuration trace yields \id{cpSpace_to_realComm_game} ($\mathrm{rounds} \le \lceil\log_2 |\pi|\rceil$ and $\mathrm{maxRoundWidth} \le \id{cpLineSpace}\;\pi$) and \id{cpSpace_to_dagRealProto} ($\mathrm{size} = 2|\pi| + 1$, $\mathrm{width} \le \id{cpLineSpace}\;\pi$). Comparing against deterministic Boolean communication shows \id{detComm_le_realComm} alongside a strict separation on equality $\mathrm{EQ}_n$ (\id{realComm_strictly_stronger_than_detComm}: depth $2$ in real communication versus $\ge n$ deterministically).
+
+In \id{PNP/DRNVRealCommRoundLifting.lean} (2,264 lines, 476 declarations), we decompose each real comparison $a(x) < b(y)$ into a chain of combinatorial rectangles (\id{realComparison_chain_decomp}, \id{realCommProto_rectPartition_bound}), establish the constructive rational splitting lemma (\id{realSplitHalfRat_spec}), and prove an unconditional query-to-real-communication lifting theorem through the index gadget $\mathrm{Ind}_{M^5}$ (\id{realComm_query_to_comm_lifting}, \id{drnv_realComm_lifting_lb}, \id{drnv_realComm_lifting_fn}). Instantiating the query lower bound on pyramid pebbling yields $\Omega(h \log h)$ round-real communication complexity for \id{pebIndCNF} (\id{pebIndCNF_roundRealProto_lb}), and combining with Karchmer--Wigderson compilation of monotone real circuits and formulas (\id{monotoneRealCircuit_to_realComm_kw}, \id{monotoneRealFormula_to_realComm_kw}) yields $\Omega(h \log h)$ monotone real-circuit depth (\id{drnv_monotone_real_depth_lb}) and $2^{\Omega(h \log h)}$ monotone real-formula leaf size (\id{drnv_monotone_real_formula_size_lb}) for \id{pebIndMonoFn}.
+
+\subsection{Simultaneous \texorpdfstring{$\CP$}{CP} Size--Space Trade-Offs}
+\label{subsec:drnv-tradeoff}
+
+Combining the lifting lower bound with explicit small-size and constant-space upper bounds in \id{PNP/CuttingPlanes}\allowbreak\id{TimeSpaceTradeoffs.lean} (984 lines, 111 declarations) and \id{PNP/RealCommunication}\allowbreak\id{LiftingSpaceAtlas.lean} (451 lines, 22 declarations) establishes \Cref{thm:drnv} (\id{real_communication_lifting_space_grand_atlas}, \Cref{lst:drnv-atlas}).
+
+\begin{theorem}[dRNV Real-Communication Lifting and $\CP$ Size--Space Trade-Off]
+\label{thm:drnv}
+For every pyramid height $h \ge 2$ with $M := 256 \cdot \mathrm{tri}(h)$ and lifted pebbling formula $F_h := \id{pebIndCNF}\;h\;(M^5)$ (\id{drnv_cp_size_space_tradeoff}, \id{drnv_cp_superpoly_tradeoff}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Separate Small Size and Constant Space (\id{cp_pebInd_poly_size_ub}, \id{cp_pebInd_const_space_ub}):} $F_h$ admits a polynomial-size $\CP$ refutation of size $\le 2^{170} h^{44}$, and separately admits a constant-space $\CP$ blackboard refutation with $\id{cpLineSpace}\;\pi \le 5$.
+\item \emph{Simultaneous Exponential Trade-Off (\id{drnv_cp_size_space_tradeoff}):} Every $\CP$ blackboard refutation $\pi$ of $F_h$ with $\id{cpLineSpace}\;\pi \le S_0$ ($S_0 \ge 1$) must satisfy
+\[
+  2^{\left\lfloor \frac{(h-1)\,\lfloor\log_2 M\rfloor}{2 S_0} \right\rfloor - 1} \le |\pi|.
+\]
+In particular, any sub-linear space regime $S_0 \ll h \log h / \log n$ forces superpolynomial proof size, sharply contrasting with Resolution and $\PCR_{\mathbb{F}}$ where even unrestricted space is $\Omega(n)$ (\id{cp_vs_res_and_pcr_space_tradeoff_contrast}).
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[float=htbp,language=Lean4,caption={dRNV real-communication lifting and $\CP$ size--space grand atlas in \id{PNP/RealCommunicationLiftingSpaceAtlas.lean} (abridged).},label={lst:drnv-atlas}]
+theorem real_communication_lifting_space_grand_atlas :
+    (∀ n (cnf : CNF n) (π : CPSpaceProof cnf) (A : Finset (Fin n)),
+      ∃ P : RoundRealProto ..., P.rounds ≤ Nat.clog 2 π.steps.length ∧ P.maxRoundWidth ≤ cpLineSpace π) ∧
+    (∀ h (hh : 2 ≤ h),
+      (∃ C : MonotoneRealCircuit ..., ...) ∧ (∀ φ : MonotoneRealFormula ..., 2 ^ ((h - 1) * Nat.log2 ...) ≤ φ.leaves)) ∧
+    (∀ h (hh : 2 ≤ h),
+      (∃ π : CPProof (pebIndCNF h ((256 * tri h) ^ 5)), π.size ≤ 2 ^ 170 * h ^ 44) ∧
+      (∃ π : CPSpaceProof (pebIndCNF h ((256 * tri h) ^ 5)), cpLineSpace π ≤ 5) ∧
+      (∀ (π : CPSpaceProof (pebIndCNF h ((256 * tri h) ^ 5))) (S₀ : Nat),
+        1 ≤ S₀ → cpLineSpace π ≤ S₀ →
+        2 ^ (((h - 1) * Nat.log2 (256 * tri h)) / (2 * S₀) - 1) ≤ π.steps.length))
+\end{lstlisting}
+
+\section{Fixed-Divisor Cutting Planes, Undirected Connectivity, and Threshold Logic}
+\label{sec:buss-clote}
+
+Our twelfth pillar (4 modules, 8,192 lines, 1,811 declarations, 1,567 choice-free [86.53\%], 100.0\% computable, zero \texttt{sorry}s) formalizes the robustness, connectivity, and threshold-logic theorems of Buss and Clote~\cite{buss1996cutting}.
+
+\subsection{Fixed-Divisor Equivalence \texorpdfstring{$\CP_q \pequiv \CP$}{CP\_q =p CP} and Coefficient Normal Form}
+\label{subsec:buss-clote-div}
+
+In \id{PNP/CuttingPlanes}\allowbreak\id{FixedDivisorCore.lean} (2,058 lines, 733 declarations) and \id{PNP/BussClote}\allowbreak\id{CPDivisorEquiv.lean} (2,313 lines, 357 declarations), we define $\CP_q$ (\id{CPFixedDivProof}\;$q$), the fragment of Cutting Planes whose division rule permits dividing exclusively by the fixed integer $q \ge 2$, and prove choice-free soundness (\id{cpFixedDiv_sound}) and iterated $q^k$-division (\id{cpFixedDiv_div_pow}). Using base-$q$ scaling, box-delta slack inequalities, and binary-search approximation of arbitrary integer quotients (\id{cpFixedDiv_bussCloteDiv}, \id{cp_to_cpFixedDiv}), we prove full polynomial equivalence $\CP_q \pequiv \CP$ for every $q \ge 2$ (including binary division $\CP_2 \pequiv \CP$) and all-divisor collapse $\CP_{q_1} \pequiv \CP_{q_2}$ simultaneously across line count, binary bit size, and unary weight (\id{cp_p_equiv_cpFixedDiv_bit}, \id{cp_p_equiv_cpFixedDiv_unary}, \id{cp2_p_equiv_cp_bit}, \id{cpFixedDiv_all_divisor_collapse}). Complementing divisor invariance, \id{cp_coeff_normal_form} in \id{PNP/BussCloteCP}\allowbreak\id{ConnectivityAndNormForm.lean} (3,435 lines, 662 declarations) establishes an unconditional coefficient-size normal form: every $L$-line $\CP$ refutation of a CNF of size $S$ on $n$ variables compiles to $\le 4(L+S+n+2)^2$ lines and $\le 200(L+S+n+2)^6$ total bits, which yields $\CP \pequiv \mathsf{Bit\text{-}CP}$.
+
+\subsection{Undirected \texorpdfstring{$\STCONN$}{STCONN}, Propositional Threshold Logic \texorpdfstring{$\PTK$}{PTK}, and \texorpdfstring{$\CPLEPlus$}{CPLE+}}
+\label{subsec:buss-clote-stconn}
+
+Buss and Clote~\cite{buss1996cutting} further contrasted $\CP$'s strength on graph connectivity with monotone formula lower bounds and situated $\CP$ inside threshold sequent calculi. Across \id{BussCloteCP}\allowbreak\id{ConnectivityAndNormForm.lean} and \id{PNP/CuttingPlanes}\allowbreak\id{RobustnessAndThresholdAtlas.lean} (386 lines, 59 declarations), we prove \Cref{thm:buss-clote} (\id{cutting_planes_robustness_and_threshold_atlas}):
+
+\begin{theorem}[Buss--Clote Robustness, Connectivity, and Threshold-Logic Atlas]
+\label{thm:buss-clote}
+Across the four Buss--Clote modules (\id{CuttingPlanes}\allowbreak\id{FixedDivisorCore} through \id{CuttingPlanes}\allowbreak\id{Robustness}\allowbreak\id{AndThresholdAtlas}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{All-Divisor Collapse and Normal Form (\id{fixed_divisor_and_norm_form_package}):} For all $q, q_1, q_2 \ge 2$, $\CP_q \pequiv \CP \pequiv \CP_2$ and $\CP_{q_1} \pequiv \CP_{q_2}$ hold in binary bit size, unary weight, and line count, and every $L$-line $\CP$ proof admits an $O((L+S+n)^6)$-bit coefficient-bounded normal form (\id{cp_coeff_normal_form}).
+\item \emph{Undirected $s$--$t$ Connectivity (\id{cp_undirected_stconn_poly_ub}, \id{cp2_undirected_stconn_poly_ub}, \id{stConn_cp_vs_monotone_depth_package}):} The undirected path-cut encoding \id{undirSTConn}\allowbreak\id{PathCutCNF} admits explicit $O((L+1)n^2)$-line and $O((L+1)^2 n^5)$-bit/unary refutations in $\CP$, $\CP_q$, and $\CP_2$, contrasting with $\Theta(\log^2 N)$ monotone circuit depth and $N^{\Omega(\log N)}$ monotone formula size.
+\item \emph{Threshold Logic $\PTK$ and Extended $\CPLEPlus$ (\id{ptk_sound}, \id{ptk_complete}, \id{cplePlus_sound}, \id{threshold_logic_and_extensions_package}):} Propositional threshold logic $\PTK$ is sound and complete, $\CPLEPlus$ is sound with verified \texttt{NOT}/\texttt{AND}/\texttt{OR} extension-gate semantics (\id{cplePlus_gate_not_sound}, \id{cplePlus_gate_and_sound}, \id{cplePlus_gate_or_sound}), and the verified simulation chain gives $\CP^*_q \pequiv \CP^* \psim \TCzF_1 \psim \PTK$, $\CP^*_q \psim \TCzF_d \psim \Frege$, and $\CP_q \psim \CPLEPlus$.
+\end{enumerate}
+\end{theorem}
+
+\section{First-Order Discretely Ordered Modules (\texorpdfstring{$\DOM$}{DOM}) and Shepherdson Models}
+\label{sec:dom}
+
+Our thirteenth pillar (4 modules, 3,775 lines, 1,084 declarations, 906 choice-free [83.58\%], 100.0\% computable, zero \texttt{sorry}s) formalizes Kraj\'i\v{c}ek's~\cite{krajicek1998discretely} first-order model-theoretic correspondence between Cutting Planes and the theory $\DOM$ of discretely ordered modules, paired with Shepherdson's~\cite{shepherdson1964nonstandard} non-standard polynomial model.
+
+\subsection{Discretely Ordered Modules and Shepherdson's Model \texorpdfstring{$\mathbb{Z} + t\mathbb{Q}[t]$}{Z + t Q[t]}}
+\label{subsec:dom-model}
+
+In \id{PNP/DiscretelyOrderedModulesCore.lean} (1,710 lines, 333 declarations), we axiomatize \id{DiscretelyOrderedRing} and \id{DOMModule}, prove the discreteness trichotomy \id{dom_zero_or_one} and ceiling-division soundness \id{dom_ceilDiv_sound}, and establish universal soundness of every Cutting Planes derivation across every $\DOM$ model (\id{cp_sound_in_every_dom}). Alongside the standard integers (\id{int_isDOM}), we construct Shepherdson's~\cite{shepherdson1964nonstandard} explicit non-standard ordered ring $\mathbb{Z} + t\mathbb{Q}[t]$ (\id{ShepherdsonPoly.shepherdsonPoly_isDOM}): its indeterminate $t$ is strictly infinite above $\mathbb{Z}$, every positive integer divides $t$, the standard integers form a proper inductive cut, and the $\forall\exists$ integer square-root sentence fails in the model---demonstrating that $\DOM$ genuinely admits non-standard models beyond $\mathbb{Z}$.
+
+\subsection{Linear Translation \texorpdfstring{$\DOM \pequiv \CP$}{DOM =p CP}, Interpolation, and Theory Independence}
+\label{subsec:dom-trans}
+
+Across \id{KrajicekDOMToCPTranslation.lean} (1,264 lines, 617 declarations), \id{KrajicekDOM}\allowbreak\id{Interpolation}\allowbreak\id{AndIndependence.lean} (468 lines, 80 declarations), and \id{CuttingPlanes}\allowbreak\id{FirstOrderDOMAtlas.lean} (333 lines, 54 declarations), we compile $\DOM$ proofs linearly into $\CP$ ($\le 5|\pi|$ lines, choice-free \id{dom_to_cp_translation} and \id{domStar_to_cpStar_translation}) and embed $\CP$ one-to-one into $\DOM$ (\id{cp_to_dom_embedding}). Together these yield \Cref{thm:dom} (\id{cutting_planes_first_order_dom_atlas}):
+
+\begin{theorem}[Kraj\'i\v{c}ek $\DOM \pequiv \CP$, Feasible Interpolation, and Clique--Coloring Independence]
+\label{thm:dom}
+Across the four $\DOM$ modules (\id{DiscretelyOrdered}\allowbreak\id{ModulesCore} through \id{CuttingPlanes}\allowbreak\id{FirstOrderDOMAtlas}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Exact Equivalence and $\PHP_n$ (\id{dom_p_equiv_cp}, \id{dom_to_cp_translation_package}):} $\DOM$ and $\CP$ are polynomially equivalent (\id{PEquiv domProofSystem cuttingPlanesSystem}), $\mathsf{Unary\text{-}DOM} \psim \TCzF \psim \Frege$, and $\DOM$ refutes $\PHP_n$ in $O(n^3)$ lines.
+\item \emph{Feasible Interpolation and Exponential Lower Bounds (\id{dom_feasible_real_interpolation}, \id{dom_clique_coloring_exp_lb}, \id{dom_bms_exp_lb}, \id{dom_random_kcnf_exp_lb}):} $\DOM$ admits monotone real feasible interpolation (and $\DOM^*$ admits monotone Boolean interpolation), enforcing unconditional $2^{\Omega((n/\log^2 n)^{1/6})}$ lower bounds on Clique--Coloring, $2^{\Omega(m^{1/6})}$ on broken mosquito screen $\mathrm{BMS}_m$, and exponential lower bounds on random $\Theta(\log n)$-CNFs.
+\item \emph{First-Order Independence (\id{dom_theory_clique_coloring_independence}, \id{domStar_quasipoly_clique_coloring_independence}):} No polynomial-size $\DOM$ (nor quasipolynomial-size $\DOM^*$) proof family can prove the Clique--Coloring separation, formalizing Kraj\'i\v{c}ek's~\cite{krajicek1998discretely} propositional independence bridge for first-order discretely ordered modules.
+\end{enumerate}
+\end{theorem}
+
+\section{Branch-and-Cut, Quasipolynomial \texorpdfstring{$\SP^* \qpsim \CP$}{SP* <=qp CP}, and Bounded-Weight \texorpdfstring{$\SP$}{SP} Lower Bounds}
+\label{sec:branch-cut}
+
+Our fourteenth pillar (4 modules, 5,878 lines, 1,311 declarations, 1,059 choice-free [80.78\%], 100.0\% computable, zero \texttt{sorry}s) formalizes the Branch-and-Cut simulation and lower-bound theory of Fleming, G\"o\"os, Impagliazzo, Pitassi, Robere, Tan, and Wigderson~\cite{fleming2021power} and Dadush--Tiwari~\cite{dadush2020complexity}.
+
+\subsection{Integer Slab Geometry, Branch-and-Cut, and Heavy-Light Compilation}
+\label{subsec:bc-sim}
+
+In \id{PNP/BranchAndCutSlabGeometryCore.lean} (1,815 lines, 666 declarations), we prove the choice-free integer slab decomposition lemma (\id{integer_slab_decomposition}: every bounded integer inequality $q$ over $\{0,1\}^n$ partitions its feasible integer points into at most $\|q\|_1 + 1 \le 2Wn + 1$ parallel hyperplanes), balance Stabbing Planes trees (\id{sp_tree_balance}), formalize choice-free Branch-and-Cut (\id{BranchAndCutProof}, \id{bc_sound}, $\BC \pequiv \SP$, $\CP \psim \BC$), and prove choice-free conditional Cutting Planes derivation rules (\id{cp_derive_conditional}, \id{cp_deduction_step}).
+
+In \id{PNP/FGIPRTWStabbingToCuttingPlanesSim.lean} (2,055 lines, 348 declarations), heavy-light tree decomposition compiles any bounded-weight Branch-and-Cut or Stabbing Planes refutation into a plain syntactic $\CP$ refutation (\id{branchAndCut_to_cp_exact}), yielding $\SP^* \qpsim \CP$ (\id{spStar_quasipoly_simulated_by_cp}), depth-sensitive compilation (\id{spStar_depth_simulated_by_cp}), polynomial simulation of constant-depth $\SP^*$ (\id{spStar_const_depth_poly_simulated_by_cp}), and $\UnarySP \qpsim \CP$ (\id{cp_quasipoly_simulates_unarySP}). Combining this compiler with Pillar~3's quasipolynomial $\SP$ refutations of Tseitin formulas yields unconditional quasipolynomial $\CP$ refutations of \emph{all} odd-charged bounded-degree Tseitin formulas (\id{cp_tseitin_quasipoly_ub}), 4D grid Tseitin formulas (\id{cp_gridTseitin_quasipoly_ub}, size $\le 2^{6{,}000{,}000(t+1)^4}$), and arbitrary bounded-width $\mathbb{F}_2$ parity systems (\id{cp_f2_linear_system_quasipoly_ub}).
+
+\subsection{Bounded-Weight \texorpdfstring{$\SP_W$}{SP\_W}, \texorpdfstring{$\UnarySP$}{Unary-SP}, and \texorpdfstring{$\BC_W$}{BC\_W} Lower Bounds}
+\label{subsec:bc-lb}
+
+Pushing Cutting Planes lower bounds back through the heavy-light compiler in \id{PNP/FGIPRTWBounded}\allowbreak\id{SPExpLowerBounds.lean} (1,501 lines, 230 declarations) and \id{PNP/BranchAndCut}\allowbreak\id{ProofComplexityAtlas.lean} (507 lines, 67 declarations) establishes \Cref{thm:branch-cut} (\id{branch_and_cut_proof_complexity_atlas}):
+
+\begin{theorem}[FGIPRTW Branch-and-Cut Simulations, Quasipolynomial Tseitin, and Lower Bounds]
+\label{thm:branch-cut}
+Across the four Branch-and-Cut modules (\id{BranchAndCut}\allowbreak\id{SlabGeometryCore} through \id{BranchAndCut}\allowbreak\id{ProofComplexityAtlas}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Quasipolynomial Compilation and Tseitin Upper Bounds (\id{sp_to_cp_simulation_and_tseitin_package}):} Bounded-weight $\SP^*$ and $\UnarySP$ are quasi\-polynomially simulated by $\CP$ ($\SP^* \qpsim \CP$ and $\UnarySP \qpsim \CP$; polynomial at constant depth), giving unconditional quasipolynomial $\CP$ refutations of all odd-charged bounded-degree Tseitin graphs, 4D grid Tseitin, and bounded-width $\mathbb{F}_2$ linear systems, and strictly separating $\DAGRes \qpsep \CP$.
+\item \emph{Unconditional Bounded-Weight Lower Bounds (\id{spStar_clique_coloring_exp_lb}, \id{unarySP_clique_coloring_exp_lb}, \id{unarySP_bms_exp_lb}, \id{spStar_and_unarySP_random_kcnf_exp_lb}):} Every $\SP_W$, $\UnarySP$, and $\BC_W$ refutation suffers $2^{\Omega(n^\delta)}$ lower bounds on Clique--Coloring ($2^{\sqrt{t}-2}$ in $\UnarySP$), broken mosquito screen $\mathrm{BMS}_m$ ($2^{\sqrt{r}-2}$ in $\UnarySP$), and Hrube\v{s}--Pudl\'ak random $\Theta(\log n)$-CNFs. These bounds give $\TreeRes \psep \UnarySP \qpsim \CP$, $\UnaryCP \psim \UnarySP$, and $\mathsf{TreeCP} \psep \CP \psim \SP$.
+\item \emph{Explicit Unbounded-Weight Frontier (\id{SPBoundaryPackage}, \id{open_unbounded_sp_qp_sim_implies_exp_lb}):} Any quasipolynomial simulation of unrestricted-weight $\SP$ by $\CP$ would immediately yield exponential lower bounds for unbounded-weight $\SP$; both questions are explicitly isolated in \id{SPBoundaryPackage}.
+\end{enumerate}
+\end{theorem}
+
+\section{Multiparty NOF Communication, Tree-Like \texorpdfstring{$\LS$/$\LSPlus$}{LS/LS+}, and the \texorpdfstring{$\mathsf{Th}(k)$}{Th(k)} Hierarchy}
+\label{sec:bps-nof}
+
+Our fifteenth pillar (4 modules, 5,022 lines, 764 declarations, 530 choice-free [69.37\%], 762 computable [99.74\%], 2 \texttt{noncomputable}, zero \texttt{sorry}s) formalizes the multiparty number-on-forehead (NOF) communication lower bounds for tree-like Lov\'asz--Schrijver and degree-$d$ threshold calculi of Beame, Pitassi, and Segerlind~\cite{beame2007lower}, building on Babai--Nisan--Szegedy~\cite{babai1992multiparty} and the hardness-amplification / disjointness line of~\cite{beame2010hardness,pitassi2012exponential}.
+
+\subsection{NOF Protocol Compilers and Discrepancy Bounds for \texorpdfstring{$\mathrm{GIP}$}{GIP} and \texorpdfstring{$\mathrm{DISJ}$}{DISJ}}
+\label{subsec:bps-nof-core}
+
+In \id{PNP/MultipartyNOFAndLSProtocolCore.lean} (1,193 lines, 349 declarations), we formalize finite $k$-party NOF protocols (\id{nofLeaves_length_le_two_pow_cost}, cylinder-intersection leaf partitions \id{nofProtocol_leaves_partition}), bounded-weight tree-like $\LS$ and $\LSPlus$ derivations (\id{TreeLSDeriv}, \id{TreeLSRefutation}, reconciled against Pillar~7's square cuts via \id{treeLS_embeds_in_treeLSPlus} and \id{treeLSPlus_embeds_in_treeTh2}), and the BPS protocol compilers: any weight-$W$ ($2W < 2^b$) $\TreeLS$ or $\TreeLSPlus$ refutation compiles to a $3$-party NOF search protocol (\id{treeLS_to_nof_protocol}, \id{treeLSPlus_to_nof_protocol}), and any bounded-weight $\TreeTh{d}$ refutation compiles to a $(d+1)$-party NOF protocol (\id{treeThD_to_nof_protocol}).
+
+In \id{PNP/BPSNOFDiscrepancyAndGIPBounds.lean} (2,873 lines, 309 declarations, 2 \texttt{noncomputable} index equivalences \id{blockTupleEquiv} and \id{indToDisjCoord}), we prove the general $k$-party Babai--Nisan--Szegedy box-norm discrepancy inequality (\id{bns_box_norm_bound}), derive unconditional $\mathrm{GIP}_{n,k}$ communication lower bounds ($n < 4^m(\mathrm{cost}+1)$ in \id{gip_nof_comm_lb}, $n \le 12\cdot\mathrm{cost}+2$ for $k=3$ in \id{gip3_nof_comm_lb}), construct an explicit binomial dual \id{orDualW}\;$d$, and combine Walsh--Fourier analysis with BNS (\id{indGadget_walsh_bns_bound}) to prove unconditional $k$-party $\mathrm{DISJ}_{k,N}$ NOF lower bounds (\id{disj_nof_comm_lb}, giving $\Omega(N^{1/18})$ for $k=3$ at $N = 262{,}144\,d^{18}$ in \id{disj3_nof_comm_lb}).
+
+\subsection{Exponential \texorpdfstring{$\TreeLSPlus$}{Tree-LS+} Lower Bounds and Strict \texorpdfstring{$\mathsf{Th}(k-1) \subsetneq \mathsf{Th}(k)$}{Th(k-1) < Th(k)}}
+\label{subsec:bps-lbs}
+
+In \id{PNP/BPSLovasz}\allowbreak\id{SchrijverLowerBounds.lean} (653 lines, 57 declarations) and \id{PNP/LovaszSchrijver}\allowbreak\id{NOFLowerBoundsAtlas.lean} (303 lines, 49 declarations), discharging \id{NOFSearchLB} on the disjointness contradiction family $H_{k,N}$ (\id{hForm}\;$k$\;$N$, consisting of $N$ width-$k$ clauses plus one degree-$k$ threshold axiom) establishes \Cref{thm:bps} (\id{lovasz_schrijver_nof_lower_bounds_atlas}):
+
+\begin{theorem}[BPS Tree-Like $\LS$/$\LSPlus$ Lower Bounds and Strict $\mathsf{Th}(k)$ Hierarchy]
+\label{thm:bps}
+Across the four BPS NOF modules (\id{MultipartyNOF}\allowbreak\id{AndLSProtocolCore} through \id{LovaszSchrijver}\allowbreak\id{NOFLower}\allowbreak\id{BoundsAtlas}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Exponential Bounded-Weight $\TreeLS$/$\TreeLSPlus$/$\TreeTh{2}$ Lower Bounds (\id{hForm3_treeLSPlus_exp_lb}, \id{hForm3_treeLSPlus_beats_poly}):} On $H_{3,N}$ (which has a constant-size $\TreeTh{3}$ refutation), every bounded-weight ($2W < 2^b$, encompassing equal-weight $W = N$) $\TreeLS$, $\TreeLSPlus$, or $\TreeTh{2}$ refutation requires size $2^{\Omega(N^{1/18}/b)}$ and rank $\Omega(N^{1/18}/b)$, beating every polynomial bound.
+\item \emph{Unconditional Strict $\mathsf{Th}(k-1) \subsetneq \mathsf{Th}(k)$ Hierarchy (\id{unconditional_thK_strict_hierarchy}):} For every $k \ge 2$, $H_{k,N}$ separates bounded-weight $\TreeTh{k-1}$ exponentially from $\TreeTh{k}$.
+\item \emph{Pure-CNF Transfer (\id{bps_cnf_treeLSPlus_lb_of_nof_search_lb}):} Any pure-CNF family whose search problem enforces a $3$-party NOF communication lower bound immediately inherits matching exponential size and linear rank lower bounds for bounded-weight $\TreeLS$ and $\TreeLSPlus$.
+\end{enumerate}
+\end{theorem}
+
+\section{Alon--Boppana Sunflowers, Tardos's Lov\'asz-\texorpdfstring{$\vartheta$}{theta}, and \texorpdfstring{$\mP \subsetneq \PPoly$}{mP < P/poly}}
+\label{sec:tardos}
+
+Our sixteenth pillar (4 modules, 4,930 lines, 745 declarations, 384 choice-free [51.54\%], 738 computable [99.06\%], 7 \texttt{noncomputable}, zero \texttt{maxHeartbeats} overrides, zero \texttt{sorry}s) formalizes the Alon--Boppana~\cite{alon1987monotone} sunflower approximation theorem, Tardos's~\cite{tardos1988gap} Lov\'asz-$\vartheta$ monotone gap construction~\cite{lovasz1979shannon,grotschel1981ellipsoid}, and a 100\% unconditional exponential separation between monotone and general polynomial-size circuits ($\mP \subsetneq \PPoly$) via constructive $\mathbb{F}_2$ Gaussian elimination~\cite{goos2019adventures}.
+
+\subsection{Choice-Free Sunflowers and Tardos's Lov\'asz-\texorpdfstring{$\vartheta$}{theta} Sandwich}
+\label{subsec:tardos-theta}
+
+In \id{PNP/AlonBoppanaSunflowerApproxCore.lean} (1,008 lines, 160 declarations, 100\% computable), we prove the choice-free Erd\H{o}s--Rado sunflower lemma (\id{ab_erdos_rado_sunflower}), define the finite approximator lattice \id{ABApproximator}, and prove the sharp $2^t \le C.\mathrm{size}$ monotone circuit lower bound for every monotone separator of $\mathrm{Clique\text{-}Coloring}(n, t^2+1, s)$ above the explicit vertex threshold $\id{abVertexThreshold}\;t = 512\,t^6(\lfloor\log_2 t\rfloor + 2)^2$ (\id{alon_boppana_clique_coloring_monotone_lb}, \id{alon_boppana_any_monotone_separator_lb}, yielding $2^{\Omega((n/\log^2 n)^{1/6})}$).
+
+In \id{PNP/TardosLovaszThetaMonotoneFunction.lean} (957 lines, 88 declarations, 3 \texttt{noncomputable} real-valued functions \id{lovaszThetaVal}, \id{tardosFn}, \id{tardosRealFn}), we construct the rational-threshold semidefinite circuit \id{lovaszThetaMSDPQ}\;$n$\;$\tau$ (size $\le 3n^2 + 4n + 4$), verify the real Lov\'asz sandwich inequality $\omega(G) \le \vartheta(\bar{G}) \le \chi(G)$ (\id{lovasz_theta_sandwich}), and prove that both the exact functions \id{tardosFn}/\id{tardosRealFn} and any $1/(8(n^2+1))$-grid rounded approximation \id{tardosApproxFn} (guaranteed monotone even when the underlying approximation is non-monotone) separate $\mathrm{Clique\text{-}Coloring}$ and hence require monotone circuits of size $\ge 2^t$.
+
+\subsection{Unconditional \texorpdfstring{$\mP \subsetneq \PPoly$}{mP < P/poly} via \texorpdfstring{$\mathbb{F}_2$}{F\_2} Elimination and Ellipsoid Interface}
+\label{subsec:tardos-gap}
+
+In \id{PNP/TardosNonMonotonePolyCircuitAndGap.lean} (2,506 lines, 430 declarations, 4 \texttt{noncomputable} linear-span definitions) and \id{PNP/MonotoneVsNonMonotoneGapAtlas.lean} (459 lines, 67 declarations), we compile monotone span programs over $\mathbb{F}_2$ into general Boolean circuits via constructive Gaussian elimination (\id{mspToGeneralCircuit}: $\mathrm{mSP}_{\mathbb{F}_2} \subseteq \PPoly$) and assemble three complementary exponential separations in \Cref{thm:tardos} (\id{monotone_vs_nonmonotone_gap_grand_atlas}, \Cref{lst:tardos-atlas}):
+
+\begin{theorem}[Monotone vs.\ Non-Monotone Exponential Gap Grand Atlas]
+\label{thm:tardos}
+Across the four Tardos / Alon--Boppana modules (\id{AlonBoppana}\allowbreak\id{SunflowerApproxCore} through \id{MonotoneVs}\allowbreak\id{NonMonotoneGapAtlas}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Unconditional $\mP \subsetneq \PPoly$ via \id{tardosLinearFn} (\id{tardos_unconditional_mP_vs_PPoly_exp_gap}, \id{mP_strict_subset_generalPPoly}):} The explicit monotone Boolean function family \id{tardosLinearFn} admits general Boolean circuits of polynomial size $\le 2^{21}(n+2)^{27}$ (via \id{mspToGeneralCircuit}), whereas every monotone Boolean circuit computing it requires size $\ge 2^{d \log_2 M}$, proving $\mP \subsetneq \PPoly$ with zero unproved hypotheses.
+\item \emph{Unconditional $O(n^2)$ \id{MonotoneSDPCircuit} vs.\ $2^t$ \id{MonotoneCircuit} Gap (\id{tardos_msdp_vs_monotoneCircuit_exp_gap}):} On \id{tardosFn} itself, rational-threshold monotone semidefinite circuits (\id{lovaszThetaMSDPQ}) achieve size $\le 3n^2 + 4n + 4$ while every monotone Boolean circuit requires size $\ge 2^t$.
+\item \emph{Explicit Ellipsoid-SDP Interface (\id{PolyTimeLovaszThetaApprox}, \id{tardos_theta_gap_of_sdp_poly}):} Supplying any polynomial-size general circuit oracle approximating $\vartheta(\bar{G})$ to additive error $1/(8(n^2+1))$ (the Gr\"otschel--Lov\'asz--Schrijver~\cite{grotschel1981ellipsoid} ellipsoid algorithm, isolated explicitly in \id{PolyTimeLovaszThetaApprox}) immediately places \id{tardosApproxFamily}\;$E \in \PPoly \setminus \mP$.
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[float=htbp,language=Lean4,caption={Monotone vs.\ non-monotone gap atlas in \id{MonotoneVs}\allowbreak\id{NonMonotoneGapAtlas.lean} (abridged).},label={lst:tardos-atlas}]
+theorem monotone_vs_nonmonotone_gap_grand_atlas :
+    (∀ t n s, 2 ≤ t → abVertexThreshold t ≤ n → t ^ 2 + 1 ≤ n → s ≤ t ^ 2 →
+      ∀ C : MonotoneCircuit (n * n), SeparatesCliqueSColoring n (t ^ 2 + 1) s C → 2 ^ t ≤ C.size) ∧
+    (∀ n G, (cliqueNumber G : ℝ) ≤ lovaszThetaVal n G ∧ lovaszThetaVal n G ≤ (chromaticNumber G : ℝ)) ∧
+    (mP_strict_subset_generalPPoly_stmt ∧
+      (∀ t n, 2 ≤ t → abVertexThreshold t ≤ n →
+        (∃ C : MonotoneSDPCircuit (n * n), C.size ≤ 3 * n ^ 2 + 4 * n + 4) ∧
+        (∀ C : MonotoneCircuit (n * n), Computes (tardosFn n (t ^ 2 + 1)) C → 2 ^ t ≤ C.size)) ∧
+      (∀ E : PolyTimeLovaszThetaApprox, tardosApproxFamily E ∈ GeneralPPoly \ MonotoneP))
+\end{lstlisting}
+
 \section{Verification Audit, Scope Boundaries, and Related Work}
 \label{sec:boundaries}
 
 \paragraph{Kernel Audit Methodology.}
-We audited every declaration across all 44 modules in Lean~4.34.0 / Mathlib~\cite{moura2021lean4,mathlib2020lean} via \texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}. Zero declarations use \texttt{sorry}, zero use custom axioms outside \texttt{[propext, Classical.choice, Quot.sound]}, 12,489 of 19,731 (63.30\%) are choice-free, and 19,611 of 19,731 (99.39\%) are computable. \Cref{tab:claims,tab:claims-ext} record representative audited theorems across all ten pillars; \texttt{ARTIFACT\_MAP.md} gives exact source line numbers for every theorem and enumerates all 120 \texttt{noncomputable} declarations.
+We audited every declaration across all 68 modules in Lean~4.34.0 / Mathlib~\cite{moura2021lean4,mathlib2020lean} via \texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}. Zero declarations use \texttt{sorry}, zero use custom axioms outside \texttt{[propext, Classical.choice, Quot.sound]}, 17,862 of 26,566 (67.24\%) are choice-free, and 26,437 of 26,566 (99.51\%) are computable. \Cref{tab:claims,tab:claims-ext,tab:claims-v5} record representative audited theorems across all sixteen pillars; \texttt{ARTIFACT\_MAP.md} gives exact source line numbers for every theorem and enumerates all 129 \texttt{noncomputable} declarations.
 
 \begin{table}[!tbp]
 \centering
@@ -690,30 +890,59 @@ Claim / Theorem & Module & Comp. & Verified Lean Axioms \\
 \tid{random_kcnf_sos_sa_exp_lb}, \tid{random_kcnf_cdcl_exp_lb_of_family}, \tid{cp_log_width_random_kcnf_exp_lb}, \tid{random_kcnf_proof_complexity_grand_atlas} & \tid{RandomSATProofComplexityAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
 \bottomrule
 \end{tabularx}
-\caption{Representative kernel axiom audit across Pillars~9 and~10 (8 new modules).}
+\caption{Representative kernel axiom audit across Pillars~9 and~10 (8 baseline modules).}
 \label{tab:claims-ext}
 \end{table}
 
+\begin{table}[!tbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\renewcommand{\arraystretch}{0.88}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{4.95cm} c l@{}}
+\toprule
+Claim / Theorem & Module & Comp. & Verified Lean Axioms \\
+\midrule
+\tid{cpSpace_to_realComm_game}, \tid{drnv_realComm_lifting_lb}, \tid{drnv_monotone_real_depth_lb}, \tid{drnv_cp_size_space_tradeoff}, \tid{real_communication_lifting_space_grand_atlas} & \tid{RealCommunication*}, \tid{DRNVRealCommRoundLifting}, \tid{CuttingPlanesTimeSpaceTradeoffs} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\ \addlinespace[2pt]
+\tid{cpFixedDiv_sound}, \tid{cp_to_cpFixedDiv} & \tid{CuttingPlanesFixedDivisorCore}, \tid{BussCloteCPDivisorEquiv} & Yes & \texttt{[propext, Quot.sound]} \\ \addlinespace[2pt]
+\tid{cp_p_equiv_cpFixedDiv_bit}, \tid{cp_coeff_normal_form}, \tid{cp2_undirected_stconn_poly_ub}, \tid{ptk_complete}, \tid{cutting_planes_robustness_and_threshold_atlas} & \tid{BussCloteCPDivisorEquiv}, \tid{BussCloteCP}\allowbreak\tid{ConnectivityAndNormForm}, \tid{CuttingPlanes}\allowbreak\tid{Robustness*} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\ \addlinespace[2pt]
+\tid{shepherdsonPoly_isDOM}, \tid{cp_sound_in_every_dom}, \tid{dom_p_equiv_cp}, \tid{dom_theory_clique_coloring_independence}, \tid{cutting_planes_first_order_dom_atlas} & \tid{DiscretelyOrderedModulesCore}, \tid{KrajicekDOM*}, \tid{CuttingPlanes}\allowbreak\tid{FirstOrderDOMAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\ \addlinespace[2pt]
+\tid{integer_slab_decomposition}, \tid{bc_sound}, \tid{cp_derive_conditional} & \tid{BranchAndCutSlabGeometryCore} & Yes & \texttt{[propext, Quot.sound]} \\ \addlinespace[2pt]
+\tid{spStar_quasipoly_simulated_by_cp}, \tid{cp_tseitin_quasipoly_ub}, \tid{unarySP_clique_coloring_exp_lb}, \tid{branch_and_cut_proof_complexity_atlas} & \tid{FGIPRTWStabbing}\allowbreak\tid{ToCuttingPlanesSim}, \tid{FGIPRTWBounded}\allowbreak\tid{SPExpLowerBounds}, \tid{BranchAndCut*} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\ \addlinespace[2pt]
+\tid{indToDisjCoord}, \tid{blockTupleEquiv} & \tid{BPSNOFDiscrepancyAndGIPBounds} & No & \texttt{[propext, Classical.choice, Quot.sound]} \\ \addlinespace[2pt]
+\tid{treeLSPlus_to_nof_protocol}, \tid{bns_box_norm_bound}, \tid{disj3_nof_comm_lb}, \tid{hForm3_treeLSPlus_exp_lb}, \tid{unconditional_thK_strict_hierarchy}, \tid{lovasz_schrijver_nof_lower_bounds_atlas} & \tid{MultipartyNOFAndLSProtocolCore}, \tid{BPSNOFDiscrepancyAndGIPBounds}, \tid{BPSLovaszSchrijver*}, \tid{LovaszSchrijverNOF*} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\ \addlinespace[2pt]
+\tid{lovaszThetaVal}, \tid{tardosFn}, \tid{tardosRealFn}, \tid{tardosLinearFn}, \tid{tardosLinearCircuit} & \tid{TardosLovaszTheta}\allowbreak\tid{MonotoneFunction}, \tid{TardosNonMonotone}\allowbreak\tid{PolyCircuitAndGap} & No & \texttt{[propext, Classical.choice, Quot.sound]} \\ \addlinespace[2pt]
+\tid{alon_boppana_clique_coloring_monotone_lb}, \tid{lovasz_theta_sandwich}, \tid{tardos_unconditional_mP_vs_PPoly_exp_gap}, \tid{tardos_msdp_vs_monotoneCircuit_exp_gap}, \tid{monotone_vs_nonmonotone_gap_grand_atlas} & \tid{AlonBoppanaSunflowerApproxCore}, \tid{TardosLovaszTheta*}, \tid{TardosNonMonotone*}, \tid{MonotoneVs}\allowbreak\tid{NonMonotoneGapAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\bottomrule
+\end{tabularx}
+\caption{Representative kernel axiom audit across Pillars~11--16 (24 new modules).}
+\label{tab:claims-v5}
+\end{table}
+
 \paragraph{Explicit Formalization Boundaries.}
-To ensure mathematical precision across all 44 modules, we record ten scope boundaries:
+To ensure mathematical precision across all 68 modules, we record thirteen scope boundaries:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
-\item \emph{Open Status of $\SA$ and $\SoS$ Automatability:} Nothing in this formalization proves $\mathsf{NP}$-hardness of automating general Sherali--Adams or unconstrained Sum-of-Squares; both questions remain open here (and in the literature following revision~1 of ECCC TR20-064~\cite{derezende2021automating}). Instead, our development mechanizes O'Donnell's~\cite{odonnell2017sos} degree-$2$ bit-complexity barrier (\id{odonnell_sos_exponential_bit_complexity}) and the exact constant-degree \id{treeRefCNF} collapse (\id{treeRef_low_degree_sa_obstruction}) explaining why direct tree-refutation reductions fail in $\SA$ and $\SoS$.
-\item \emph{Localized \texttt{noncomputable} Declarations (120 of 19,731, 99.39\% Computable):} Pillars~1--3 and~9 (11 modules), \id{ChvatalSzemerediRandomResLB}, and ten additional modules are 100.0\% computable. The 120 \texttt{noncomputable} definitions are isolated to graph-approximation / FHL16 translation helpers in Pillar~4 (18), generic \texttt{[Field F]} polynomial-support measures in Pillar~5 (49), expander Fourier pseudo-expectations (5), \id{CookReckhowVerifier} wrappers (\id{saVerifier}/\id{saSystem} [2], \id{sosVerifier}/\id{sosSystem} [2]), and Mathlib \id{MvPolynomial} definitions in \id{ODonnellSoSBitComplexity} (13) in Pillar~6, 2 definitions in Pillar~7 (\id{lsPlusToSoS}, L2181; \id{cliquePolytope_lsPlus_cliqueIneq_deriv}, L466), 5 declarations in Pillar~8 (\id{polyOfFinsetFn}, \id{juntaQMLPoly}, \id{polyOfHomog}, \id{compMonoQMLPoly}, and \id{lsPlusPolyToSoS} at L480), and 24 definitions in Pillar~10 (\id{RandomKCNFExpansionConcentrationCore} [3]: \id{badVertexExpKCNFs}, \id{badSliceKCNFs}, \id{goodRandomKCNFs}; \id{BenSassonImpagliazzoRandomPCRLB} [16]: \id{kcnfClosure}, \id{remVec}, \id{kcnfROp}, \id{goodRandomPCKCNFs}, and Mathlib \id{Finset}/\id{MvPolynomial} helpers; \id{RandomSATProofComplexityAtlas} [5]: \id{fracBoundary_kcnf_sos_pseudoExpectation} and Fourier pseudo-expectation helpers). Every one is named in \texttt{ARTIFACT\_MAP.md}.
-\item \emph{Unary vs.\ Unbounded-Coefficient $\CP$, $\SP$, and $\RCP$:} Our $\TCzF$ and $\Frege$ simulations (\id{unaryCP_strictly_p_dominated_by_frege}, \id{tc0Frege_p_simulates_unarySP}, \id{tc0Frege_p_simulates_unaryRCP}) and bounded-width Clique--Coloring lower bounds (\id{unaryRCPBoundedWidth_clique_coloring_exp_lb}) hold for unary-weighted proofs (\id{unaryRCPSystem}); simulating unrestricted binary $\CP$, $\SP$, or $\RCP$ in $\Frege$, or proving lower bounds against unrestricted binary DAG $\RCP$, remains unformalized. Universal $\le 5$-line $\CP$ space completeness likewise uses exponentially large integer weights.
-\item \emph{Embedding Factors and Split Restrictions:} The generic static embedding \id{saToSoS} incurs a $2^{\mathrm{deg}}$ factor on term count (polynomial at bounded degree, avoided under sparse negative literals in \id{sosVerifier_complete_of_saProof_negCount}). Both our $\SP$ Clique--Coloring lower bound (\id{sp_split_clique_coloring_lb}) and our arbitrary-weight $\TreeRCP$ lower bound (\id{treeRCP_split_clique_coloring_exp_lb}) require split-separated branching queries (\id{IsSplitSeparatedTree} / \id{IsSplitSeparatedTreeRCP}).
-\item \emph{Choice-Free vs.\ Classical Soundness Reporting:} Although a module header in \id{Disjunctive}\allowbreak\id{Cutting}\allowbreak\id{PlanesCore} notes \id{rcp_sound} as choice-free, live Lean~4.34.0 reflection (\texttt{Lean.}\allowbreak\texttt{collectAxioms}) reports \texttt{[propext,} \texttt{Classical.choice,} \texttt{Quot.sound]} for \id{rcp_sound} (while \id{bitCuttingPlanes}\allowbreak\id{System}, \id{unaryCPWeight}\allowbreak\id{System}, \id{testClauseProtocol}, and \id{bsw_density_}\allowbreak\id{exponent_}\allowbreak\id{thresholds} reflect \texttt{[propext,} \texttt{Quot.sound]}, and \id{rcpStepsValid}, \id{treeRCPBitSize}, and \id{treeRCPUnarySize} reflect \texttt{\#[]} or \texttt{[propext]}). \Cref{tab:claims,tab:claims-ext} and \texttt{ARTIFACT\_MAP.md} report exclusively live reflection outputs.
+\item \emph{Open Status of $\SA$ and $\SoS$ Automatability:} Nothing in this formalization proves $\mathsf{NP}$-hardness of automating general Sherali--Adams or unconstrained Sum-of-Squares; both questions remain open here (and in the literature following revision~1 of ECCC TR20-064~\cite{derezende2021automating}). Instead, our development mechanizes O'Donnell's~\cite{odonnell2017sos} degree-$2$ bit-complexity barrier (\id{odonnell_sos_exponential_bit_complexity}) and the exact constant-degree \id{treeRefCNF} collapse (\id{treeRef_low_degree_sa_obstruction}).
+\item \emph{Localized \texttt{noncomputable} Declarations (129 of 26,566, 99.51\% Computable):} Pillars~1--3, 9, and~11--14 (27 modules) plus 16 additional individual modules (43 of 68 modules total) are 100.0\% computable. The 129 \texttt{noncomputable} definitions are isolated to Pillar~4 (18), Pillar~5 (49), Pillar~6 (22), Pillar~7 (2), Pillar~8 (5), Pillar~10 (24), Pillar~15 (2: \id{blockTupleEquiv}, \id{indToDisjCoord} in \id{BPSNOF}\allowbreak\id{DiscrepancyAndGIPBounds}), and Pillar~16 (7: \id{lovaszThetaVal}, \id{tardosFn}, \id{tardosRealFn} in \id{TardosLovaszTheta}\allowbreak\id{MonotoneFunction}; \id{tardosLinearMSP}, \id{tardosLinearFn}, \id{tardosLinearCircuit}, \id{tardosLinearFamily} in \id{TardosNonMonotone}\allowbreak\id{PolyCircuit}\allowbreak\id{AndGap}). Each declaration is listed in \id{ARTIFACT_MAP.md}.
+\item \emph{Unary and Bounded-Weight vs.\ Unbounded-Coefficient $\CP$, $\SP$, $\BC$, and $\RCP$:} Our $\TCzF$/$\Frege$ simulations (\id{unaryCP_strictly_p_dominated_by_frege}, \id{tc0Frege_p_simulates_unarySP}, \id{tc0Frege_p_simulates_unaryRCP}), FGIPRTW quasipolynomial simulations (\id{spStar_quasipoly_simulated_by_cp} and \id{cp_quasipoly_simulates_unarySP}), and lower bounds for $\UnaryRkCP{k}$, $\SP_W$, $\UnarySP$, and $\BC_W$ apply to unary- or bounded-weight proofs. Superpolynomial lower bounds against unrestricted-weight $\SP$, $\BC$, or DAG $\RCP$, and simulations of unrestricted binary $\SP$/$\RCP$ in $\CP$ or $\Frege$, remain open and are isolated in \id{SPBoundaryPackage}. Universal $\le 5$-line $\CP$ space completeness likewise uses exponentially large integer weights.
+\item \emph{Embedding Factors and Split Restrictions:} The generic static embedding \id{saToSoS} incurs a $2^{\mathrm{deg}}$ factor on term count (avoided under sparse negative literals in \id{sosVerifier_complete_of_saProof_negCount}). Both our unrestricted-weight $\SP$ Clique--Coloring lower bound (\id{sp_split_clique_coloring_lb}) and our arbitrary-weight $\TreeRCP$ lower bound (\id{treeRCP_split_clique_coloring_exp_lb}) require split-separated branching queries (\id{IsSplitSeparatedTree} / \id{IsSplitSeparatedTreeRCP}), whereas Pillar~14 removes the split restriction for bounded-weight $\SP_W$/$\UnarySP$/$\BC_W$.
+\item \emph{Choice-Free vs.\ Classical Soundness Reporting:} Live Lean~4.34.0 reflection (\texttt{Lean.collectAxioms}) reports \texttt{[propext, Classical.choice, Quot.sound]} for \id{rcp_sound} (while \id{cpFixedDiv_sound}, \id{cp_to_cpFixedDiv}, \id{integer_slab_decomposition}, \id{bc_sound}, \id{cp_derive_conditional}, \id{bitCuttingPlanesSystem}, \id{testClauseProtocol}, and \id{bsw_density_exponent_thresholds} reflect \texttt{[propext, Quot.sound]}, and \id{IsRatSOSPSD}/\id{lsPlusRefutation_sound} reflect \texttt{\#[]}). \Cref{tab:claims,tab:claims-ext,tab:claims-v5} and \texttt{ARTIFACT\_MAP.md} report exclusively live reflection outputs.
 \item \emph{Exact Rational $\LSPlus$, Degree Slack, and Threshold Bounds:} Pillar~7 formalizes $\LSPlus$ over exact rational SOS-PSD cuts and constructive rational $L D L^\top$ Schur complements (\id{IsRatSOSPSD} $\leftrightarrow$ \id{LDLTFactorization}), without real spectral eigenvalues. Quadratic cuts \id{sqCut} carry \texttt{round := 1}, \id{lsPlus_embeds_in_sos} gives $\deg(\id{lsPlusToSoS}\;\pi) \le 2\pi.\mathrm{rounds} + 2$, \id{clique_linear_ls_round_lb} targets \id{HasLSPSRoundDeriv}, and \id{lsPlus_expander_tseitin_linear_round_lb} requires $n \ge 12080$.
-\item \emph{Finite Uniform Random $k$-CNF Distribution and Constant-Width $\CP$ Frontier:} Pillar~10 works over the exact finite space $\id{KCNF}\;n\;k\;(\Delta \cdot n)$ above $\Delta \ge 2^k \ln 2$ ($k \ge 3$, $k=3$ for $\Delta \ge 6$), yielding $1 - O(1/n)$ concentration of \id{goodRandomKCNFs} and \id{goodRandomPCKCNFs} (not $1 - o(1/n^c)$ for $c > 1$) and $2^{-\Omega(n)}$ unsatisfiability decay. Family-indexed $\CDCL$, $\PC_{\mathbb{F}}$, and $\AlgNS_{\mathbb{F}}$ lower bounds take an arbitrary family \id{F_fam} landing in \id{goodRandomPCKCNFs} (proved nonempty for $n > \id{goodRandomKCNFBadConst}\;k\;\Delta$). Logarithmic-width $\CP$ bounds hold for $k = \Theta(\log n)$ ($112 \le \lfloor \log_2 n_0\rfloor$), whereas linear-density random $3$-CNF $\CP$ lower bounds remain explicitly open in \id{Random3CNFCPLower}\allowbreak\id{BoundOpenProblem}~\texttt{: Prop}.
-\item \emph{Companion Paper Reuse:} Pillars~3 and~4 (and \id{HrubesPudlakRandomCNFCPLB} reused by \id{cp_log_width_random_kcnf_exp_lb}) are shared with our companion feasible-interpolation study without duplicating Lean code.
-\item \emph{Knapsack Formulations and Elaboration Budgets:} Pillar~8 encodes half-integral Knapsack via two inequalities (\id{knapsackPolySystem}, $k < n$, $n \ge 256$ for size bounds, $n \ge 1$ for balanced $\LSPlus$), proves symmetric $\CP \bowtie_p \SoS$ over \id{PolySystem}, and establishes clausal $\neg(\CP \psim \SoS)$ via \id{bphpCNF}. Across all 44 modules, 36 set \texttt{set\_option maxHeartbeats} (30 of 36 baseline modules, 2 of 4 in Pillar~9, and all 4 in Pillar~10, ranging from \texttt{1200000} to \texttt{2400000}).
-\item \emph{Primary-Source Venue and Header Precision:} Throughout our bibliography we cite exact archival publications verified against CrossRef: Kraj\'i\v{c}ek~\cite{krajicek1998discretely} (\emph{J. Symbolic Logic} 63(4):1582--1596, 1998, where $\RCP$ is introduced alongside~\cite{krajicek1997interpolation}), Beame et al.~\cite{beame2018stabbing} (7 authors, \emph{ITCS 2018} for Stabbing Planes, correcting docstrings in \id{Disjunctive}\allowbreak\id{Cutting}\allowbreak\id{PlanesCore} and \id{Disjunctive}\allowbreak\id{Cutting}\allowbreak\id{PlanesAtlas} that misattributed \texttt{doi:10.1145/3486680} to Stabbing Planes, whereas that 4-author \emph{J. ACM} 69(3) article~\cite{fleming2022random} proves random $\Theta(\log n)$-CNF $\CP$ bounds alongside Hrube\v{s}--Pudl\'ak~\cite{hrubes2017random}), Chv\'atal--Szemer\'edi~\cite{chvatal1988many} (\emph{J. ACM} 35(4):759--768, correcting \texttt{759--766} in two module headers), Ben-Sasson--Wigderson~\cite{bensasson2001short}, Ben-Sasson--Impagliazzo~\cite{bensasson2010random}, Alekhnovich--Razborov~\cite{alekhnovich2001lower} (\emph{FOCS 2001} / \emph{Proc.\ Steklov Inst.\ Math.} 242:18--35, correcting a \emph{SICOMP} 33(1) header ref), Pipatsrisawat--Darwiche~\cite{pipatsrisawat2011power}, Atserias--Fichte--Thurley~\cite{atserias2011clause} (\emph{JAIR} 40:353--373, correcting a \emph{SICOMP} header ref), Atserias--Hakoniemi~\cite{atserias2019size} (\emph{CCC 2019}, noting \emph{SICOMP} 2021 comments in atlas headers), Grigoriev~\cite{grigoriev2001knapsack,grigoriev2001linear}, Grigoriev--Hirsch--Pasechnik~\cite{grigoriev2002semialgebraic}, Grigoriev--Vorobjov~\cite{grigoriev2002complexity}, Laurent~\cite{laurent2003lower}, Kurpisz--Lepp\"anen--Mastrolilli~\cite{kurpisz2020symmetric}, Galesi--Pudl\'ak--Thapen~\cite{galesi2015space}, Galesi--Ko\l{}odziejczyk--Thapen~\cite{galesi2025polynomial}, and Buresh-Oppenheim et al.~\cite{bureshoppenheim2006rank}.
+\item \emph{Bounded-Weight Tree-Like $\LS$/$\LSPlus$/$\mathsf{Th}(d)$ vs.\ General DAG $\LSPlus$ and $H_{k,N}$:} Pillar~15's deterministic NOF simulations require bounded integer weights $2W < 2^b$ (encompassing equal-weight $W = N$); arbitrary unbounded-weight randomized or real-communication $\TreeLSPlus$ bounds and general DAG $\LSPlus$ size lower bounds are not claimed. The separating family $H_{k,N}$ (\id{hForm}\;$k$\;$N$) consists of $N$ width-$k$ clauses plus one degree-$k$ threshold axiom (since pure-CNF search has $O(\log n)$ nondeterministic NOF complexity, $\mathrm{GIP}$ cannot reduce to a $\mathrm{poly}(n)$-clause pure CNF); pure-CNF transfer is provided separately via \id{bps_cnf_treeLSPlus_lb_of_nof_search_lb}.
+\item \emph{Tardos's Ellipsoid-SDP Interface vs.\ Unconditional $\mP \subsetneq \PPoly$:} Pillar~16 does not formalize the Gr\"otschel--Lov\'asz--Schrijver~\cite{grotschel1981ellipsoid} polynomial-time ellipsoid algorithm internally; instead, that approximation step is isolated explicitly in the interface \id{PolyTimeLovaszThetaApprox} (\id{tardos_theta_gap_of_sdp_poly}). The 100\% unconditional exponential separation $\mP \subsetneq \PPoly$ (\id{mP_strict_subset_generalPPoly}) is proved via constructive $\mathbb{F}_2$ Gaussian elimination on \id{tardosLinearFn}, complemented by the unconditional $O(n^2)$ \id{MonotoneSDPCircuit} vs.\ $2^t$ \id{MonotoneCircuit} gap on \id{tardosFn} itself.
+\item \emph{Finite Uniform Random $k$-CNF Distribution and Constant-Width $\CP$ Frontier:} Pillar~10 works over the exact finite space $\id{KCNF}\;n\;k\;(\Delta \cdot n)$ above $\Delta \ge 2^k \ln 2$ ($k \ge 3$, $k=3$ for $\Delta \ge 6$), yielding $1 - O(1/n)$ concentration of \id{goodRandomKCNFs} and \id{goodRandomPCKCNFs} and $2^{-\Omega(n)}$ unsatisfiability decay. Logarithmic-width $\CP$ bounds hold for $k = \Theta(\log n)$, whereas linear-density random $3$-CNF $\CP$ lower bounds remain explicitly open in \id{Random3CNFCPLowerBoundOpenProblem}~\texttt{: Prop}.
+\item \emph{dRNV Lifting Constants and Query Model:} Pillar~11's \id{pebIndCNF} size--space trade-off uses the explicit $M^5$ index gadget (\id{drnv_cp_size_space_tradeoff}) and records explicit unoptimized polynomial upper-bound constants ($2^{170} h^{44}$); it establishes superpolynomial simultaneous size--space trade-offs in blackboard line space without claiming optimal constant exponents.
+\item \emph{Companion Paper Reuse:} Pillars~3 and~4 (and \id{HrubesPudlakRandomCNFCPLB} reused in Pillars~10, 13, and~14) are shared with our companion feasible-interpolation study without duplicating Lean code.
+\item \emph{Knapsack Formulations and Elaboration Budgets:} Pillar~8 encodes half-integral Knapsack via two inequalities (\id{knapsackPolySystem}, $k < n$, $n \ge 256$ for size bounds, $n \ge 1$ for balanced $\LSPlus$), proves symmetric $\CP \bowtie_p \SoS$ over \id{PolySystem}, and establishes clausal $\neg(\CP \psim \SoS)$ via \id{bphpCNF}. Across all 68 modules, 55 set \texttt{set\_option maxHeartbeats} (36 of 44 baseline modules and 19 of 24 new modules, ranging from \texttt{1200000} to \texttt{2400000}; all 4 modules in Pillar~16 compile with default heartbeats).
+\item \emph{Primary-Source Venue and Header Precision:} Throughout our bibliography we cite exact archival publications verified against CrossRef and DataCite: de~Rezende--Nordstr\"om--Vinyals~\cite{derezende2016limited} (\emph{FOCS 2016}), Buss--Clote~\cite{buss1996cutting} (\emph{Arch.\ Math.\ Logic} 35(1):33--62, 1996), Kraj\'i\v{c}ek~\cite{krajicek1998discretely} (\emph{J. Symbolic Logic} 63(4):1582--1596, 1998, alongside~\cite{krajicek1997interpolation}), Shepherdson~\cite{shepherdson1964nonstandard}, Beame et al.~\cite{beame2018stabbing} (\emph{ITCS 2018}, correcting docstrings that conflated \texttt{doi:10.1145/3486680}~\cite{fleming2022random}), Dadush--Tiwari~\cite{dadush2020complexity} (\emph{CCC 2020}, LIPIcs 169:34:1--34:35, noting an \emph{IPCO 2020} mention in \id{BranchAndCutProofComplexityAtlas}), Fleming et al.~\cite{fleming2021power} (\emph{CCC 2021}, LIPIcs 200:6:1--6:30), Beame--Pitassi--Segerlind~\cite{beame2007lower} (\emph{SIAM J. Comput.} 37(3):845--869, 2007), Babai--Nisan--Szegedy~\cite{babai1992multiparty}, Beame--Huynh--Pitassi~\cite{beame2010hardness}, Pitassi--Segerlind~\cite{pitassi2012exponential}, Lov\'asz~\cite{lovasz1979shannon}, Gr\"otschel--Lov\'asz--Schrijver~\cite{grotschel1981ellipsoid}, Alon--Boppana~\cite{alon1987monotone}, Tardos~\cite{tardos1988gap}, G\"o\"os--Kamath--Robere--Sokolov~\cite{goos2019adventures}, Chv\'atal--Szemer\'edi~\cite{chvatal1988many} (\emph{J. ACM} 35(4):759--768), Ben-Sasson--Wigderson~\cite{bensasson2001short}, Ben-Sasson--Impagliazzo~\cite{bensasson2010random}, Alekhnovich--Razborov~\cite{alekhnovich2001lower}, Pipatsrisawat--Darwiche~\cite{pipatsrisawat2011power}, Atserias--Fichte--Thurley~\cite{atserias2011clause}, Atserias--Hakoniemi~\cite{atserias2019size}, Grigoriev~\cite{grigoriev2001knapsack,grigoriev2001linear}, Grigoriev--Hirsch--Pasechnik~\cite{grigoriev2002semialgebraic}, Grigoriev--Vorobjov~\cite{grigoriev2002complexity}, Laurent~\cite{laurent2003lower}, Kurpisz--Lepp\"anen--Mastrolilli~\cite{kurpisz2020symmetric}, Galesi--Pudl\'ak--Thapen~\cite{galesi2015space}, Galesi--Ko\l{}odziejczyk--Thapen~\cite{galesi2025polynomial}, and Buresh-Oppenheim et al.~\cite{bureshoppenheim2006rank}.
 \end{enumerate}
 
 \paragraph{Related Mechanized Work.}
 Our formalization builds on and complements active mechanized developments in Lean~4 and other proof assistants:
 \begin{itemize}[leftmargin=1.5em,itemsep=2pt]
-\item \emph{Lean~4 Proof-Complexity Libraries (\texttt{cslib-frontier}, \texttt{open-goat}, Riis, Braun, Borges):} \id{cslib-community/cslib-frontier}~\cite{barrett2026cslib} provides Lean~4 formalizations across \texttt{CuttingPlanes/*}, \id{PseudoBoolean/*}, \id{Algorithms/Lean/CDCL/*}, \id{Logics/Propositional/Resolution/*} (including \id{SizeWidth} and \id{TseitinExpander}), \id{PolynomialCalculus/TseitinExpander.lean}, \id{SimpleGraph/LovaszTheta.lean}, Schur complements (\id{PosSemidefKernel.lean}), and \texttt{SumOfSquares/*} (including PR~\#9425's degree-$2$ pigeonhole refutation alongside Grigoriev--Schoenebeck expander degree bounds). Open Goat's \id{pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes weak Bit-$\PHP$ $\CP$ lower bounds (\texttt{L107}), parity $\SoS$ degree bounds (\id{Library/L115.lean}), \id{CDCL}, and tree-resolution games. Riis~\cite{riis2026degree} mechanizes linear $\Omega(n)$ Nullstellensatz and Polynomial Calculus degree bounds for \id{FPHP} over fields of positive characteristic, Braun~\cite{braun2026bit} verifies $2^{\Omega(n/\log^2 n)}$ $\mathsf{Res}(\oplus)$ lower bounds on $\BPHP$, Borges~\cite{borges2024cutting} formalizes Cutting Planes inference, and Mathlib's \id{Analysis.Matrix.LDL} verifies noncomputable Gram--Schmidt decompositions over $\mathbb{R}/\mathbb{C}$. Complementary to these works, our contribution unifies disjunctive $\RCP$/$\RkCP{k}$, $\TreeRCP \pequiv \SP \psim \RCP$, $\UnaryRCP \psim \TCzF$, finite $1 - O(1/n)$ random constant-width $k$-CNF concentration simultaneously spanning $\DAGRes$, $\CDCL$, all-field $\PCR_{\mathbb{F}}$, $\SoS$, and $\SA$, dynamic rational $\LSPlus$, O'Donnell's bit barrier, \id{treeRefCNF} collapse, and Knapsack $\CP \bowtie_p \SoS$ incomparability in Lean~4.
-\item \emph{Verified LP, MIP, Pseudo-Boolean, and Semidefinite Checkers:} Across proof assistants, major verification efforts focus on fast, sound certificate checking and automated arithmetic tactics: Coq/Rocq's \texttt{ValidSDP}~\cite{roux2016formal,martindorel2017reflexive} validates floating-point Cholesky decompositions and rounding-error bounds from SDP solvers to certify polynomial positivity; \texttt{PBLean}~\cite{szeider2026pblean}, \texttt{LeanVIPR}~\cite{song2026leanvipr}, and HOL4/CakeML's \texttt{CakePB}~\cite{koops2025cakepb} verify pseudo-Boolean and mixed-integer certificates; Isabelle's AFP \texttt{Simplex}~\cite{maric2018simplex} verifies incremental simplex with unsatisfiable cores (alongside AFP \id{Jordan_Normal_Form} and \id{HOL-Library.Sum_of_Squares}); Coq's \texttt{Micromega} (\texttt{lra}/\texttt{nia}/\texttt{psatz})~\cite{besson2007fast} verifies linear and Positivstellensatz certificates via reflection; and Harrison's HOL Light \texttt{SOS} procedure~\cite{harrison2007verifying} certifies nonlinear real formulas via sums of squares. Our development complements these solver-oriented checkers by uniting proof-complexity lower bounds, degree/rank/space separations, bit-complexity obstructions, disjunctive $\RCP$ hierarchies, dynamic $\LSPlus$, and random-$k$-SAT collapses in Lean~4.
+\item \emph{\texttt{cslib-frontier} and \texttt{SATurday} in Lean~4:} \id{cslib-community/cslib-frontier}~\cite{barrett2026cslib} provides Lean~4 formalizations across \id{CuttingPlanes/*} (including \id{CuttingPlanes/Interpolation} and \id{DagProtocol}), \id{PseudoBoolean/*}, \id{Algorithms/Lean/CDCL/*}, \id{Logics/Propositional/Resolution/*}, \id{PolynomialCalculus/TseitinExpander.lean}, Schur complements (\id{PosSemidefKernel.lean}), \id{SumOfSquares/*} (including PR~\#9425's degree-$2$ pigeonhole refutation and Grigoriev--Schoenebeck expander bounds), multiparty NOF communication (\id{Computability/Communication/NOF/}\allowbreak\id{Protocol.lean}, \id{Discrepancy.lean}, and \id{GeneralizedInnerProduct.lean}, mechanizing Chandra--Furst--Lipton protocols, BNS discrepancy, and $\Omega(n/4^k)$ $\mathrm{GIP}$ lower bounds), standalone Lov\'asz $\vartheta$ (\id{SimpleGraph/LovaszTheta.lean}), and Alon--Boppana/Razborov monotone Clique bounds (\id{Computability/Circuit/Monotone/Clique/*}, 14 files). \id{astrogirlnim/SATurday}~\cite{saturday2026lean} (commit \texttt{32fbd91a}, Lean~4.30) independently mechanizes \texttt{CP*} Clique--Coloring interpolation, Alon--Boppana monotone Clique lower bounds (\id{MonotoneClique.lean}), Polynomial Calculus, \texttt{CountQ}, designs, Smolensky's theorem, and Cook--Reckhow infrastructure. Complementary to these repositories, our specific mechanized delta in Pillars~11--16 supplies dRNV $\mathrm{Ind}_{M^5}$ real-communication lifting and simultaneous $\CP$ size--space trade-offs; Buss--Clote fixed-divisor $\CP_q \pequiv \CP$, coefficient normal form, $\STCONN$, and $\PTK$/$\CPLEPlus$; Kraj\'i\v{c}ek first-order $\DOM \pequiv \CP$ and Shepherdson's non-standard model $\mathbb{Z} + t\mathbb{Q}[t]$; FGIPRTW heavy-light $\SP^*, \UnarySP \qpsim \CP$, quasipolynomial $\CP$ Tseitin refutations, and bounded-weight $\SP_W$/$\BC_W$ lower bounds; the BPS $\TreeLS$/$\TreeLSPlus$/$\TreeTh{d} \to \mathrm{NOF}$ proof compilers, Walsh--Fourier $\mathrm{DISJ}_{k,N}$ dual, and unconditional $\mathsf{Th}(k-1) \subsetneq \mathsf{Th}(k)$ separations; and the constructive $\mathbb{F}_2$ Gaussian-elimination $\mP \subsetneq \PPoly$ circuit plus $O(n^2)$ \id{MonotoneSDPCircuit} vs.\ $2^t$ \id{MonotoneCircuit} gap (with \id{PolyTimeLovaszThetaApprox} explicit).
+\item \emph{Other Lean~4 Proof-Complexity Libraries (\texttt{open-goat}, Riis, Braun, Borges) and Isabelle AFP:} Open Goat's \id{pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes weak Bit-$\PHP$ $\CP$ lower bounds (\texttt{L107}), parity $\SoS$ degree bounds (\id{Library/L115.lean}), \id{CDCL}, and tree-resolution games. Riis~\cite{riis2026degree} mechanizes linear $\Omega(n)$ Nullstellensatz and Polynomial Calculus degree bounds for \id{FPHP} in positive characteristic, Braun~\cite{braun2026bit} verifies $2^{\Omega(n/\log^2 n)}$ $\mathsf{Res}(\oplus)$ lower bounds on $\BPHP$, Borges~\cite{borges2024cutting} formalizes Cutting Planes inference, Mathlib's \id{Analysis.Matrix.LDL} verifies noncomputable Gram--Schmidt decompositions over $\mathbb{R}/\mathbb{C}$, and Thiemann~\cite{thiemann2022clique} mechanizes Razborov/Alon--Boppana monotone Clique lower bounds in Isabelle/HOL's Archive of Formal Proofs (\id{Clique_and_Monotone_Circuits}).
+\item \emph{Verified LP, MIP, Pseudo-Boolean, and Semidefinite Checkers:} Across proof assistants, major verification efforts focus on fast, sound certificate checking and automated arithmetic tactics: Coq/Rocq's \texttt{ValidSDP}~\cite{roux2016formal,martindorel2017reflexive} validates floating-point Cholesky decompositions and rounding-error bounds from SDP solvers; \texttt{PBLean}~\cite{szeider2026pblean}, \texttt{LeanVIPR}~\cite{song2026leanvipr}, and HOL4/CakeML's \texttt{CakePB}~\cite{koops2025cakepb} verify pseudo-Boolean and mixed-integer certificates; Isabelle's AFP \texttt{Simplex}~\cite{maric2018simplex} verifies incremental simplex with unsatisfiable cores; Coq's \texttt{Micromega}~\cite{besson2007fast} verifies linear and Positivstellensatz certificates via reflection; and Harrison's HOL Light \texttt{SOS} procedure~\cite{harrison2007verifying} certifies nonlinear real formulas via sums of squares. Our development complements these solver-oriented checkers by uniting sixteen semi-algebraic, cutting-planes, branch-and-cut, lift-and-project, NOF, and monotone-circuit proof-complexity pillars inside one Lean~4 library.
 \end{itemize}
 
 \FloatBarrier
