@@ -1,3 +1,25 @@
+@article{alekhnovich2002space,
+  author    = {Michael Alekhnovich and Eli Ben-Sasson and Alexander A. Razborov and Avi Wigderson},
+  title     = {Space Complexity in Propositional Calculus},
+  journal   = {SIAM Journal on Computing},
+  volume    = {31},
+  number    = {4},
+  pages     = {1184--1211},
+  year      = {2002},
+  doi       = {10.1137/S0097539700366735}
+}
+
+@article{atserias2008combinatorial,
+  author    = {Albert Atserias and V{\'i}ctor Dalmau},
+  title     = {A Combinatorial Characterization of Resolution Width},
+  journal   = {Journal of Computer and System Sciences},
+  volume    = {74},
+  number    = {3},
+  pages     = {323--334},
+  year      = {2008},
+  doi       = {10.1016/j.jcss.2007.06.025}
+}
+
 @article{balabanov2012unified,
   author    = {Valeriy Balabanov and Jie-Hong R. Jiang},
   title     = {Unified {QBF} Certification and Its Applications},
@@ -47,6 +69,37 @@
   doi     = {10.48550/arXiv.2602.04846},
   note    = {Includes prenex QBF semantics, LFKN/Shamir arithmetization, and propositional Frege foundations},
   url     = {https://arxiv.org/abs/2602.04846}
+}
+
+@inproceedings{bensasson2008short,
+  author    = {Eli Ben-Sasson and Jakob Nordstr{\"o}m},
+  title     = {Short Proofs May Be Spacious: An Optimal Separation of Space and Length in Resolution},
+  booktitle = {Proceedings of the 49th Annual IEEE Symposium on Foundations of Computer Science (FOCS 2008)},
+  pages     = {709--718},
+  year      = {2008},
+  publisher = {IEEE},
+  doi       = {10.1109/FOCS.2008.42}
+}
+
+@article{bensasson2009size,
+  author    = {Eli Ben-Sasson},
+  title     = {Size-Space Tradeoffs for Resolution},
+  journal   = {SIAM Journal on Computing},
+  volume    = {38},
+  number    = {6},
+  pages     = {2511--2525},
+  year      = {2009},
+  doi       = {10.1137/080723880}
+}
+
+@inproceedings{bensasson2011understanding,
+  author    = {Eli Ben-Sasson and Jakob Nordstr{\"o}m},
+  title     = {Understanding Space in Proof Complexity: Separations and Trade-offs via Substitutions},
+  booktitle = {Proceedings of the 2nd Symposium on Innovations in Computer Science (ICS 2011)},
+  pages     = {401--416},
+  year      = {2011},
+  publisher = {Tsinghua University Press},
+  note      = {Extended preprint at arXiv:1008.1789}
 }
 
 @misc{bergstrom2024qbf,
@@ -192,6 +245,29 @@
   doi       = {10.1145/3565286}
 }
 
+@article{bonacina2016total,
+  author    = {Ilario Bonacina and Nicola Galesi and Neil Thapen},
+  title     = {Total Space in Resolution},
+  journal   = {SIAM Journal on Computing},
+  volume    = {45},
+  number    = {5},
+  pages     = {1894--1909},
+  year      = {2016},
+  doi       = {10.1137/15M1023269}
+}
+
+@inproceedings{bonacina2016width,
+  author    = {Ilario Bonacina},
+  title     = {Total Space in Resolution Is at Least Width Squared},
+  booktitle = {43rd International Colloquium on Automata, Languages, and Programming (ICALP 2016)},
+  series    = {LIPIcs},
+  volume    = {55},
+  pages     = {56:1--56:13},
+  year      = {2016},
+  publisher = {Schloss Dagstuhl},
+  doi       = {10.4230/LIPIcs.ICALP.2016.56}
+}
+
 @book{buss1986bounded,
   author    = {Samuel R. Buss},
   title     = {Bounded Arithmetic},
@@ -229,6 +305,28 @@
   year      = {2022},
   publisher = {Schloss Dagstuhl},
   doi       = {10.4230/LIPIcs.SAT.2022.10}
+}
+
+@article{esteban2001space,
+  author    = {Juan Luis Esteban and Jacobo Tor{\'a}n},
+  title     = {Space Bounds for Resolution},
+  journal   = {Information and Computation},
+  volume    = {171},
+  number    = {1},
+  pages     = {84--97},
+  year      = {2001},
+  doi       = {10.1006/inco.2001.2921}
+}
+
+@article{esteban2003combinatorial,
+  author    = {Juan Luis Esteban and Jacobo Tor{\'a}n},
+  title     = {A Combinatorial Characterization of Treelike Resolution Space},
+  journal   = {Information Processing Letters},
+  volume    = {87},
+  number    = {6},
+  pages     = {295--300},
+  year      = {2003},
+  doi       = {10.1016/S0020-0190(03)00345-4}
 }
 
 @inproceedings{heule2014unified,
@@ -356,6 +454,17 @@
   doi       = {10.1007/978-3-030-79876-5_37}
 }
 
+@article{nordstrom2013pebble,
+  author    = {Jakob Nordstr{\"o}m},
+  title     = {Pebble Games, Proof Complexity, and Time-Space Trade-offs},
+  journal   = {Logical Methods in Computer Science},
+  volume    = {9},
+  number    = {3},
+  pages     = {15:1--15:63},
+  year      = {2013},
+  doi       = {10.2168/LMCS-9(3:15)2013}
+}
+
 @inproceedings{peterson1979multiple,
   author    = {Gary L. Peterson and John H. Reif},
   title     = {Multiple-Person Alternation},
@@ -385,6 +494,26 @@
   archivePrefix = {arXiv},
   primaryClass = {cs.LO},
   url       = {https://github.com/PierreSenellart/descriptive-complexity}
+}
+
+@misc{slivovsky2026qucheck,
+  author       = {Friedrich Slivovsky},
+  title        = {qu-check: {QU} Resolution Proof Checker in {Lean}},
+  howpublished = {GitHub repository},
+  year         = {2026},
+  note         = {Lean~4 formalization of prenex QBF syntax, Q-Res, and verified QLRUP proof checking (\texttt{b1d2e029})},
+  url          = {https://github.com/fslivovsky/qu-check}
+}
+
+@article{strahler1952hypsometric,
+  author    = {Arthur N. Strahler},
+  title     = {Hypsometric (Area-Altitude) Analysis of Erosional Topography},
+  journal   = {Geological Society of America Bulletin},
+  volume    = {63},
+  number    = {11},
+  pages     = {1117--1142},
+  year      = {1952},
+  doi       = {10.1130/0016-7606(1952)63[1117:HAAOET]2.0.CO;2}
 }
 
 @inproceedings{vangelder2012contributions,
