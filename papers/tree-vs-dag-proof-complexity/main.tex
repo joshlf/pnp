@@ -59,12 +59,14 @@
   aboveskip=0.6em,
   belowskip=0.6em,
   literate=
-    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1 {₊}{{$_+$}}1
     {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
-    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {≡}{{$\equiv$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
     {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
-    {⊆}{{$\subseteq$}}1 {π}{{$\pi$}}1 {δ}{{$\delta$}}1
-    {⊕}{{$\oplus$}}1 {·}{{$\cdot$}}1 {ℕ}{{$\mathbb{N}$}}1 {ℤ}{{$\mathbb{Z}$}}1 {𝔽}{{$\mathbb{F}$}}1
+    {⊆}{{$\subseteq$}}1 {⊊}{{$\subsetneq$}}1 {≰}{{$\not\le$}}1 {⋈}{{$\bowtie$}}1
+    {π}{{$\pi$}}1 {φ}{{$\varphi$}}1 {δ}{{$\delta$}}1 {ε}{{$\varepsilon$}}1 {×}{{$\times$}}1
+    {⌈}{{$\lceil$}}1 {⌉}{{$\rceil$}}1 {⌊}{{$\lfloor$}}1 {⌋}{{$\rfloor$}}1 {√}{{$\sqrt{}$}}1
+    {⊕}{{$\oplus$}}1 {·}{{$\cdot$}}1 {ℕ}{{$\mathbb{N}$}}1 {ℤ}{{$\mathbb{Z}$}}1 {ℚ}{{$\mathbb{Q}$}}1 {𝔽}{{$\mathbb{F}$}}1
 }
 
 % Notation macros
@@ -88,6 +90,21 @@
 \newcommand{\DAGFrege}{\mathsf{DAGFrege}}
 \newcommand{\LogFrege}{\mathsf{LogDepthFrege}}
 \newcommand{\ACzF}{\mathsf{AC}^0\text{-Frege}}
+\newcommand{\PK}{\mathsf{PK}}
+\newcommand{\SerialF}{\mathsf{SerialF}}
+\newcommand{\rF}{\mathsf{rF}}
+\newcommand{\trF}{\mathsf{trF}}
+\newcommand{\tSF}{\mathsf{tSF}}
+\newcommand{\SF}{\mathsf{SF}}
+\newcommand{\EF}{\mathsf{EF}}
+\newcommand{\LS}{\mathsf{LS}}
+\newcommand{\TreeLS}{\mathsf{TreeLS}}
+\newcommand{\TreeLSP}{\mathsf{TreeLS}_+}
+\newcommand{\TreeLSO}{\mathsf{TreeLS}_0}
+\newcommand{\DAGLS}{\mathsf{DAG\text{-}LS}}
+\newcommand{\DAGLSP}{\mathsf{DAG\text{-}LS}_+}
+\newcommand{\VER}{\mathsf{VER}}
+\newcommand{\cbs}{\mathrm{cbs}}
 \newcommand{\OBDD}{\mathsf{OBDD}}
 \newcommand{\OBDDConj}{\mathsf{OBDD}(\land)}
 \newcommand{\OBDDProj}{\mathsf{OBDD}(\land,\exists)}
@@ -99,6 +116,8 @@
 \newcommand{\PC}{\mathsf{PC}}
 \newcommand{\PCR}{\mathsf{PCR}}
 \newcommand{\SA}{\mathsf{SA}}
+\newcommand{\SoS}{\mathsf{SoS}}
+\newcommand{\WPHP}{\mathrm{WPHP}}
 \newcommand{\fptsim}{\le_{\mathrm{fpt}}}
 \newcommand{\fptsep}{\subsetneq_{\mathrm{fpt}}}
 \newcommand{\coNP}{\mathsf{coNP}}
@@ -121,25 +140,25 @@
 \makeatother
 \emergencystretch=2.2em
 
-\title{\textbf{A Formalized Phase-Transition Atlas for Tree-like versus DAG-like, Sub-Resolution, Space, Autarky, Parameterized, Optimal-Tradeoff, and Interactive Propositional Proof Complexity in Lean~4}}
+\title{\textbf{A Formalized Phase-Transition Atlas for Tree-like versus DAG-like, Sub-Resolution, Space, Autarky, Parameterized, Optimal-Tradeoff, Lengths, Lifting, and Interactive Propositional Proof Complexity in Lean~4}}
 
 \author{Josh Liebow-Feeser\thanks{Email: \texttt{hello@joshlf.com}. Portions of the Lean~4 formalization and manuscript drafting were carried out with AI assistance under human architectural direction, theorem specification review, and automated Lean~4 kernel auditing.}}
 
-\date{December 1, 2026}
+\date{December 2, 2026}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We present a Lean~4 formalization of the classical phase transition separating weak tree-like and restricted propositional proof systems from balanced general Frege systems, unifying sub-Resolution refinements, $\TreeResK$ dynamical satisfiability space, Kullmann autarky and deficiency resolution, parameterized proof complexity, optimal size--width and size--degree trade-offs, and interactive Skeptic--Liar and Merlin--Arthur proof systems across 52 self-contained modules totaling 107,461 lines and 24,078 kernel-checked declarations (19,602 choice-free [81.41\%], 24,053 computable [99.90\%], 25 \texttt{noncomputable} definitions, zero \texttt{sorry}s, and zero custom axioms at commit \texttt{c3cea3b}). First, we formalize the complete Resolution and SAT-solver proof-complexity lattice $\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes (= \SearchROBP) \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots \psep \ResK \psep \ACzF$ alongside the linear branch $\InputRes \psep \TreeRes \psep \LinearRes \psim \DAGRes$: we prove Chang's equivalence, Horn completeness vs.\ 2-SAT incompleteness, exact $\OrderedRes \leftrightarrow \mathsf{OrderedSearchROBP}$ duality, mutual incomparability $\TreeRes \pincomp \OrderedRes$, DFS linearization and the $\TreeRes \psep \LinearRes$ separation, Van Gelder's pool resolution separating $\RegRes \psep \PoolRes$ via guarded $\GT'_k$, asserting-$1\mathrm{UIP}$ $\CDCLRestarts \pequiv \DAGRes$, asymmetric Prover--Delayer games, $\mathrm{LNP}_n$, and Riis's combinatorial gap dichotomy. Second, we separate tree-like from DAG-like reasoning in Cutting Planes ($\TreeCP \psep \DAGCP$, $\TreeCP \pincomp \DAGRes$) and parity resolution ($\TreeResXor \psep \DAGResXor$, $\DAGRes \not\le_p \TreeResXor$). Third, we prove the balancing collapse $\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$ alongside Buss--Pudl\'ak Prover--Liar game duality and depth separation on $\PHP_n$. Fourth, we formalize OBDD constraint-propagation systems ($\DAGRes <_{p} \OBDDConj \subseteq_p \OBDDProj \psep \OBDDReord$). Fifth, we formalize parameterized proof complexity ($\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$, parameterized Cook--Reckhow for $\mathsf{co\text{-}W[SAT]}$/$\mathsf{co\text{-}W[P]}$, and $n^{\Omega(k)}$ lower bounds). Sixth, we build an explicit bounded-degree expander family \id{explicitMGTGraph} for $\MGT(G)$ proving asymptotic optimality of the Ben-Sasson--Wigderson size--width and Impagliazzo--Pudl\'ak--Sgall size--degree trade-offs plus an $\Omega(\sqrt{N})$ Sherali--Adams rank lower bound on $\GT_n$. Seventh, we generalize Skeptic--Liar games across \id{QueryClass} levels alongside Merlin--Arthur proof systems and the Boppana--H{\aa}stad--Zachos collapse $\coNP \subseteq \AM \implies \PH = \Sigma_2^p = \Pi_2^p$. Eighth, we formalize Esteban--Galesi--Messner $\TreeResK$ Strahler space ($\TreeResK \psep \ResK$, $\DAGRes \not\le_p \TreeResK$, and \id{DynSatFamily} clause-space lower bounds on $\GT_{2km+2}$) and Kullmann's autarky monoid, unique lean-kernel decomposition, exact $\TreeRes$/$\DAGRes$ size--width lean-kernel dualities, Hall/Tarsi/Aharoni--Linial deficiency theorems, singular Davis--Putnam elimination, a kernel-checked counterexample to strict deficiency drop on non-singular splits, and $2^{\Omega(\delta^*)}$ resolution lower bounds. We conclude with an audit of all scope boundaries and related mechanizations.
+We present a Lean~4 formalization of the classical phase transition separating weak tree-like and restricted propositional proof systems from balanced general Frege systems, unifying sub-Resolution refinements, $\TreeResK$ dynamical satisfiability space, Kullmann autarky and deficiency resolution, superconcentrator pebbling, proof-length hierarchies and Logical Flow Graphs, weak pigeonhole Resolution sandwiches, tree-like Lov\'asz--Schrijver lower bounds, critical block sensitivity lifting, parameterized proof complexity, optimal size--width and size--degree trade-offs, and interactive Skeptic--Liar and Merlin--Arthur proof systems across 72 self-contained modules totaling 137,505 lines and 31,386 kernel-checked declarations (24,700 choice-free [78.70\%], 31,327 computable [99.81\%], 59 \texttt{noncomputable} compiled items, zero \texttt{sorry}s, and zero custom axioms at commit \texttt{7521c46b}). First, we formalize the complete Resolution and SAT-solver proof-complexity lattice $\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes (= \SearchROBP) \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots \psep \ResK \psep \ACzF$ alongside the linear branch $\InputRes \psep \TreeRes \psep \LinearRes \psim \DAGRes$, asymmetric Prover--Delayer games, $\mathrm{LNP}_n$, and Riis's gap dichotomy, and unconditionally discharge the Ben-Sasson--Impagliazzo--Wigderson separation via Valiant--Pippenger linear-size superconcentrators and Paul--Tarjan--Celoni $\Theta(m / \log m)$ black pebbling ($2^{m/(5(\log_2 m+1))}$ $\TreeRes$ vs.\ $O(m)$ $\DAGRes$). Second, we separate tree-like from DAG-like reasoning in Cutting Planes ($\TreeCP \psep \DAGCP$, $\TreeCP \pincomp \DAGRes$), parity resolution ($\TreeResXor \psep \DAGResXor$), fixed-order OBDDs ($\OBDDProj \psep \OBDDReord$), parameterized resolution ($\FPTTreeRes \fptsep \FPTDAGRes$), and tree-like Lov\'asz--Schrijver ($\mathsf{TreeLSBranch}(1) \psep \mathsf{TreeLSPlusBranch}(1)$, $\TreeLSO \pincomp \DAGRes$, $\mathsf{TreeLSPlusBranch}(1) \pincomp \DAGRes$, exponential expander/hypercube/parity bounds, and unconditional $12/11$ $\mathrm{MAX\text{-}8\text{-}XOR}$, $1+1/1530$ FGLSS Vertex Cover, and $7/6 - \varepsilon/3$ VC integrality gaps). Third, we formalize Buss--Pitassi $2^{6\lceil\sqrt{n\lceil\log_2 n\rceil}\rceil}$ hole-ordered $\SearchROBP$/$\RegRes$/$\DAGRes$ upper bounds on $\WPHP^m_n$ (breaking $2^n$ $\TreeRes$ at $n \ge 512$), unconditional Buss--Tur\'an $2^{\Omega(n^2/m)}$ bounds, an unconditional $2^{\lfloor\sqrt{n}\rfloor}$ hole-ordered $\SearchROBP$ sandwich, and G\"o\"os--Pitassi $\cbs(R)$ lifting with $\mathrm{Ind}_{M^5}$ and $\VER$, yielding $(3/2)^{\Omega(k/b)}$ Alice-bounded-weight $\TreeCP$ bounds. Fourth, we prove Buss's two-tier proof-length equivalence ($\PK \pequiv \mathsf{tF} \pequiv \mathsf{F} \pequiv \trF \pequiv \SerialF$ and $\mathsf{PureLit}\text{-}\rF \pequiv \rF \pequiv \tSF \pequiv \SF \pequiv \SF_{01} \pequiv \EF$) together with Gentzen $\PK$ Logical Flow Graphs (cut-free acyclicity, cut-and-axiom cycles, $M \le 2^{\mathrm{contrCount}}$ branching), $\NCone$-Frege collapse, Prover--Liar games, $\MGT(G)$ BSW/IPS trade-off optimality, $\TreeResK$ Strahler space, Kullmann autarky/deficiency dualities, and Boppana--H{\aa}stad--Zachos $\MA$/$\AM$ collapse.
 \end{abstract}
 
 \section{Introduction}
 \label{sec:intro}
 
-In propositional proof complexity~\cite{cook1979relative}, restricting how proof lines may be reused or ordered induces a rich structural phase transition across proof strength. Below general DAG Resolution, Chang's equivalent unit and input calculi ($\UnitRes \pequiv \InputRes$) are complete on Horn formulas yet incomplete on 2-CNFs~\cite{chang1970unit,goerdt1993regular}; above them sits Buresh-Oppenheim and Pitassi's mutual incomparability diamond $\TreeRes \pincomp \OrderedRes$ alongside the linear branch $\TreeRes \psep \LinearRes \psim \DAGRes$~\cite{goerdt1993regular,bureshoppenheim2007complexity}; and ascending toward SAT solvers gives $\TreeRes \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$~\cite{stalmarck1996short,kullmann1999general,bonet2000relative,pudlak2000lower,riis2001complexity,dantchev2001tree,dantchev2003relativisation,dantchev2006relativisation,vangelder2005pool,alekhnovich2007exponential,pipatsrisawat2011power,atserias2011clause,bonet2014improved}. Orthogonal space and structural dimensions sharpen this picture: Esteban, Galesi, and Messner's dynamical satisfiability framework~\cite{esteban2001space,esteban2004space} yields blackboard $\ResK$ clause-space lower bounds and exponential $\TreeResK$ separations ($\TreeResK \psep \ResK$, $\DAGRes \not\le_p \TreeResK$), while Kullmann's autarky monoid and Aharoni--Linial--Szeider clause-variable deficiency theory~\cite{aharoni1986minimal,kullmann2000autark,kullmann2003lean,szeider2004minimal} isolate the exact lean kernel governing every $\TreeRes$ and $\DAGRes$ refutation. Across stronger calculi, forbidding line reuse still exacts an exponential penalty in Cutting Planes ($\TreeCP \psep \DAGCP$, $\TreeCP \pincomp \DAGRes$)~\cite{impagliazzo1994upper,bonet2000relative}, parity resolution ($\TreeResXor \psep \DAGResXor$)~\cite{itsykson2020resolution,chattopadhyay2023lifting,beame2023disperser}, fixed-order OBDD refutations ($\OBDDProj \psep \OBDDReord$)~\cite{krajicek2008exponential,buss2018reordering}, and parameterized resolution ($\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$)~\cite{dantchev2007parameterized,dantchev2011parameterized,beyersdorff2011parameterized,beyersdorff2012bounded,beyersdorff2013parameterized}, while constant-width $\MGT(G)$ establishes asymptotic optimality of both Ben-Sasson--Wigderson's size--width trade-off~\cite{bensasson2001short,bonet2001optimality} and Impagliazzo--Pudl\'ak--Sgall's size--degree trade-off~\cite{impagliazzo1999lower,galesi2010optimality,dantchev2009tight}. At full Frege systems, by contrast, Kraj\'i\v{c}ek's prefix compilation and Spira--Bonet--Buss formula balancing reverse the penalty into polynomial equivalence ($\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$)~\cite{krajicek1994lower,krajicek1995bounded,spira1971time,bonet1994size,pudlak1995lie}, corresponding to $O(\log S)$-round Skeptic--Liar interactive games~\cite{pudlak1995lie,pudlak2000games,krajicek1998some}, while probabilistic Merlin--Arthur proof systems collide with the Boppana--H{\aa}stad--Zachos Polynomial Hierarchy collapse~\cite{babai1985trading,boppana1987does}.
+In propositional proof complexity~\cite{cook1979relative}, restricting how proof lines may be reused or ordered induces a sharp structural phase transition across proof strength. Below general DAG Resolution, Chang's equivalent unit and input calculi ($\UnitRes \pequiv \InputRes$) are complete on Horn formulas yet incomplete on 2-CNFs~\cite{chang1970unit,goerdt1993regular}; above them sits Buresh-Oppenheim and Pitassi's mutual incomparability diamond $\TreeRes \pincomp \OrderedRes$ alongside the linear branch $\TreeRes \psep \LinearRes \psim \DAGRes$~\cite{goerdt1993regular,bureshoppenheim2007complexity}; and ascending toward SAT solvers gives $\TreeRes \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$~\cite{stalmarck1996short,kullmann1999general,bonet2000relative,pudlak2000lower,riis2001complexity,dantchev2001tree,dantchev2003relativisation,dantchev2006relativisation,vangelder2005pool,alekhnovich2007exponential,pipatsrisawat2011power,atserias2011clause,bonet2014improved}. Quantitatively, Valiant--Pippenger linear-size superconcentrators~\cite{valiant1976graph,pippenger1977superconcentrators} and Paul--Tarjan--Celoni $\Theta(m/\log m)$ black pebbling~\cite{paul1977space,gilbert1978variations} yield Ben-Sasson--Impagliazzo--Wigderson's near-optimal $2^{\Omega(m/\log m)}$ versus $O(m)$ separation~\cite{bensasson2004near,nordstrom2009narrow}, while for the weak pigeonhole principle $\WPHP^m_n$ ($m \gg n$), Buss and Pitassi's $2^{O(\sqrt{n \log n})}$ $\RegRes$ refutations~\cite{buss1998resolution} break the $2^n$ $\TreeRes$ barrier yet face Buss--Tur\'an~\cite{buss1988resolution} $2^{\Omega(n^2/m)}$ bounds and Pitassi--Raz / Razborov arbitrary-$m$ limits~\cite{pitassi2004regular,razborov2003resolution}. Orthogonal space and structural dimensions sharpen this picture: Esteban, Galesi, and Messner's dynamical satisfiability framework~\cite{esteban2001space,esteban2004space} yields blackboard $\ResK$ clause-space lower bounds and exponential $\TreeResK$ separations ($\TreeResK \psep \ResK$, $\DAGRes \not\le_p \TreeResK$), while Kullmann's autarky monoid and Aharoni--Linial--Szeider clause-variable deficiency theory~\cite{aharoni1986minimal,kullmann2000autark,kullmann2003lean,szeider2004minimal} isolate the exact lean kernel governing every $\TreeRes$ and $\DAGRes$ refutation. Across stronger calculi, forbidding line reuse still exacts an exponential penalty in Cutting Planes ($\TreeCP \psep \DAGCP$, $\TreeCP \pincomp \DAGRes$, and G\"o\"os--Pitassi critical block sensitivity bounds for bounded-weight $\TreeCP$)~\cite{impagliazzo1994upper,bonet2000relative,goos2018communication,huynh2012virtue}, Lov\'asz--Schrijver lift-and-project systems ($\TreeLSO$, $\TreeLS$, $\TreeLSP$) via Pitassi--Segerlind's $\SoS$/$\SA$ and FGLSS integrality-gap lifts~\cite{lovasz1991cones,grigoriev2002complexity,beame2007lower,schoenebeck2008linear,feige1996interactive,pitassi2012exponential}, parity resolution ($\TreeResXor \psep \DAGResXor$)~\cite{itsykson2020resolution,chattopadhyay2023lifting,beame2023disperser}, fixed-order OBDD refutations ($\OBDDProj \psep \OBDDReord$)~\cite{krajicek2008exponential,buss2018reordering}, and parameterized resolution ($\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$)~\cite{dantchev2007parameterized,dantchev2011parameterized,beyersdorff2011parameterized,beyersdorff2012bounded,beyersdorff2013parameterized}, while constant-width $\MGT(G)$ establishes asymptotic optimality of both Ben-Sasson--Wigderson's size--width trade-off~\cite{bensasson2001short,bonet2001optimality} and Impagliazzo--Pudl\'ak--Sgall's size--degree trade-off~\cite{impagliazzo1999lower,galesi2010optimality,dantchev2009tight}. At full Frege systems, by contrast, Buss's proof-length analysis~\cite{buss1995some,buss1991undecidability,dowd1979propositional,krajicek1989number,carbone1997making,carbone2000graphic} together with Kraj\'i\v{c}ek's prefix compilation and Spira--Bonet--Buss balancing collapses $\PK \pequiv \TreeFrege \pequiv \DAGFrege \pequiv \LogFrege \pequiv \trF \pequiv \SerialF$ and unifies $\rF \pequiv \tSF \pequiv \SF \pequiv \EF$~\cite{krajicek1994lower,krajicek1995bounded,spira1971time,bonet1994size,pudlak1995lie}, corresponding to $O(\log S)$-round Skeptic--Liar interactive games~\cite{pudlak1995lie,pudlak2000games,krajicek1998some}, while probabilistic Merlin--Arthur proof systems collide with the Boppana--H{\aa}stad--Zachos Polynomial Hierarchy collapse~\cite{babai1985trading,boppana1987does}.
 
-Most existing mechanizations verify individual SAT or pseudo-Boolean certificates~\cite{cruzfilipe2017efficient,szeider2026pblean,koops2025cakepb,song2026leanvipr}, verify concrete SAT-solver implementations~\cite{blanchette2018verified}, or target isolated lower bounds or complexity-class separations~\cite{barrett2026cslib,mantinband2026pequalnp,braun2026bitphp,riis2026degree}. Here we report a unified Lean~4~\cite{moura2021lean4,mathlib2020lean} formalization uniting the complete sub-Resolution and SAT-solver lattice, $\TreeResK$ dynamical space, autarky/deficiency duality, asymmetric Prover--Delayer games, Riis's first-order tree-resolution gap, Cutting Planes, parity resolution, OBDD constraint propagation, parameterized proof complexity, $\MGT(G)$ trade-off optimality, parameterized Skeptic--Liar games, Merlin--Arthur proof systems, and $\NCone$-Frege within a shared Cook--Reckhow framework~\cite{cook1979relative}. Figure~\ref{fig:atlas} summarizes the verified relations, and Theorem~\ref{thm:atlas} records the machine-checked synthesis theorems across all nine atlas modules.
+Most existing mechanizations verify individual SAT or pseudo-Boolean certificates~\cite{cruzfilipe2017efficient,szeider2026pblean,koops2025cakepb,song2026leanvipr}, verify concrete SAT-solver implementations~\cite{blanchette2018verified}, or target isolated lower bounds or complexity-class separations~\cite{barrett2026cslib,mantinband2026pequalnp,saturday2026lean,braun2026bitphp,riis2026degree}. Here we report a unified Lean~4~\cite{moura2021lean4,mathlib2020lean} formalization uniting 16 proof-complexity pillars across 72 audited modules (137,505~LoC, 31,386 compiled declarations) within a shared Cook--Reckhow framework~\cite{cook1979relative}. Figure~\ref{fig:atlas} summarizes the verified relations, and Theorem~\ref{thm:atlas} records the machine-checked synthesis theorems across all 14 atlas modules.
 
 \begin{figure}[t]
 \centering
@@ -149,6 +168,7 @@ Most existing mechanizations verify individual SAT or pseudo-Boolean certificate
   sys/.style={draw, rounded corners=2pt, fill=blue!4, inner sep=4pt, font=\scriptsize, align=center},
   sat/.style={draw, rounded corners=2pt, fill=green!5, inner sep=4pt, font=\scriptsize, align=center},
   vfive/.style={draw, rounded corners=2pt, fill=orange!9, inner sep=4pt, font=\scriptsize, align=center},
+  vsix/.style={draw, rounded corners=2pt, fill=teal!8, inner sep=4pt, font=\scriptsize, align=center},
   sep/.style={->, thick, color=blue!55!black},
   incomp/.style={<->, dashed, thick, color=red!65!black},
   nonsim/.style={dashed, thick, color=red!65!black}
@@ -166,23 +186,30 @@ Most existing mechanizations verify individual SAT or pseudo-Boolean certificate
 \node[sys] (obddconj)  at (15.8,  0.0) {$\OBDDConj$\\$\subseteq_p \OBDDProj$};
 \node[sys] (obddreord) at (20.1,  0.0) {$\OBDDReord$};
 
-% Top row: Cutting Planes and Frege collapse
-\node[sys] (treecp)    at (11.6,  2.5) {$\TreeCP$};
-\node[sys] (dagcp)     at (15.8,  2.5) {$\DAGCP$};
-\node[sys] (frege)     at (20.1,  2.5) {$\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$\\$\leftrightarrow$ $O(\log n)$-round Liar Game};
+% Top row: Cutting Planes, Frege collapse, and Buss 95 (v6 teal)
+\node[sys]  (treecp)    at (11.6,  2.5) {$\TreeCP$};
+\node[sys]  (dagcp)     at (15.8,  2.5) {$\DAGCP$};
+\node[sys]  (frege)     at (20.1,  2.5) {$\TreeFrege \pequiv \DAGFrege \pequiv \LogFrege$\\$\leftrightarrow$ $O(\log n)$-round Liar Game};
+\node[vsix] (buss95)    at (15.8,  4.7) {Buss '95 Two-Tier \& LFGs: $\PK \pequiv \mathsf{tF} \pequiv \mathsf{F} \pequiv \trF \pequiv \SerialF$\\$\mathsf{PureLit}\text{-}\rF \pequiv \rF \pequiv \tSF \pequiv \SF \pequiv \EF$, $M \le 2^{\mathrm{contrCount}}$};
 
-% Bottom row: Tree-Res(k) Space (v5), Parity Resolution
-\node[vfive] (treeresk) at ( 4.1, -2.3) {$\TreeResK \psep \ResK$\\($\mathrm{DynSat}$, $\GT_{2km+2}$)};
-\node[sys]   (treexor)  at (11.6, -2.3) {$\TreeResXor$};
-\node[sys]   (dagxor)   at (15.8, -2.3) {$\DAGResXor$};
+% Middle-bottom row: PTC77/WPHP (v6 teal), Tree-Res(k) Space (v5), Parity Resolution
+\node[vsix]  (ptc)      at (-4.1,  2.7) {PTC '77 Superconc. ($\Theta(m/\log m)$)\\Uncond.\ BSIW: $2^{\Omega(m/\log m)}$ vs.\ $O(m)$};
+\node[vsix]  (wphp)     at ( 7.8, -2.5) {$\WPHP^m_n$ Sandwich:\\$\SearchROBP \in [2^{\lfloor\sqrt{n}\rfloor}, 2^{6\lceil\sqrt{n\log n}\rceil}]$};
+\node[vfive] (treeresk) at ( 2.5, -2.5) {$\TreeResK \psep \ResK$\\($\mathrm{DynSat}$, $\GT_{2km+2}$)};
+\node[sys]   (treexor)  at (12.2, -2.3) {$\TreeResXor$};
+\node[sys]   (dagxor)   at (16.6, -2.3) {$\DAGResXor$};
 
-% Extension row: Autarky/Deficiency (v5), Parameterized hierarchy, MGT(G) Optimality, Interactive/MA Proofs
+% Lower row: Autarky/Deficiency (v5), Parameterized hierarchy, MGT(G) Optimality, Interactive/MA Proofs
 \node[vfive] (autarky)  at (-4.1, -4.5) {$\mathsf{Lean}(F) \sqcup \mathsf{Autark}(F)$\\$\delta^*=0 \Rightarrow \mathsf{SAT}$, $2^{\Omega(\delta^*)}$};
 \node[sys]   (fpttree)  at ( 0.4, -4.5) {$\FPTTreeRes$\\($=\mathsf{WeightedDPLL}$)};
 \node[sys]   (fptdag)   at ( 4.7, -4.5) {$\FPTDAGRes$};
 \node[sys]   (fptcp)    at ( 8.9, -4.5) {$\FPTCP$};
 \node[sys]   (mgt)      at (13.6, -4.5) {$\MGT(G)$ Optimality:\\$\Omega(\sqrt{N})$ width / $\PC_F,\PCR_F$ deg};
 \node[sat]   (ma)       at (19.6, -4.5) {$\MA\text{-Proof} \subseteq \AM\text{-Proof}$\\$\implies \PH = \Sigma_2^p = \Pi_2^p$};
+
+% Bottom row (v6 teal): Pitassi-Segerlind LS/LS+ and Goos-Pitassi CBS Lifting
+\node[vsix] (ps12) at ( 4.1, -6.7) {Pitassi--Segerlind '12: $\TreeLSO \psep \DAGLS/\DAGLSP$, $\mathsf{TreeLSBranch}(1) \psep \mathsf{TreeLSPlusBranch}(1) \pincomp \DAGRes$\\$2^{\Omega(n)}$ Expander / $\PHP$ / Hypercube LBs;\quad $12/11$ $\mathrm{MAX\text{-}8\text{-}XOR}$, $1+1/1530$ \& $7/6-\varepsilon/3$ FGLSS VC Gaps};
+\node[vsix] (gp18) at (16.4, -6.7) {G\"o\"os--Pitassi '18: $\cbs(R) \to \mathrm{Ind}_{M^5}$ / $\VER$\\$\implies (3/2)^{\Omega(k/b)}$ Alice-$b$-bit $\TreeCP$ LBs};
 
 % Sub-Resolution diamond & linear arrows
 \draw[sep]    (unit.north east) -- node[above left=-1pt, font=\tiny] {$\psep$} (treeres.west);
@@ -192,6 +219,7 @@ Most existing mechanizations verify individual SAT or pseudo-Boolean certificate
 \draw[sep]    (linres.east)     .. controls (8.5, 2.5) and (9.5, 1.3) .. (dagres.north west);
 \draw[sep]    (treeres.east)    -- node[above=1pt, font=\tiny] {$\psep$ ($\GT_n, \MGT$)} (regres.north west);
 \draw[sep]    (ordres.east)     -- node[below=1pt, font=\tiny] {$\psep$ ($\mathrm{ordSep}$)} (regres.south west);
+\draw[sep, dashed] (ptc.south east) -- node[above right=0pt and -8pt, pos=0.42, font=\tiny] {$\psep$ ($\mathrm{pebXor}$)} (treeres.north west);
 
 % Main horizontal chains
 \draw[sep] (regres)   -- node[above=2pt, font=\tiny, align=center] {$\psep$\\($\GT'_k$)} (poolres);
@@ -206,10 +234,14 @@ Most existing mechanizations verify individual SAT or pseudo-Boolean certificate
 
 % Vertical incomparability / non-simulation / structural links
 \draw[incomp] (dagres.north) -- node[right=3pt, font=\tiny, align=left] {$\pincomp$ ($\PHP_n$\\vs.\ $\mathrm{pebInd}$)} (treecp.south);
-\draw[nonsim] (dagres.south) -- node[right=3pt, font=\tiny, align=left] {$\not\le_p$\\($\mathrm{pebMaj}_3$)} (treexor.north);
-\draw[nonsim] (dagres.south west) .. controls (8.8,-1.5) and (7.5,-2.3) .. node[above=1pt, font=\tiny] {$\not\le_p$} (treeresk.east);
-\draw[sep, dashed] (dagres.south) .. controls (9.6,-1.6) and (10.0,-3.4) .. (mgt.north west);
+\draw[nonsim] (dagres.south) -- node[right=2pt, font=\tiny, align=left] {$\not\le_p$\\($\mathrm{pebMaj}_3$)} (treexor.north);
+\draw[nonsim] (dagres.south west) .. controls (9.8,-1.1) and (5.6,-1.1) .. node[above=0pt, font=\tiny] {$\not\le_p$} (treeresk.north east);
+\draw[sep, dashed] (wphp.north west) -- node[below left=-2pt, font=\tiny] {$\WPHP$} (regres.south east);
+\draw[sep, dashed] (dagres.south east) .. controls (14.4,-1.2) and (14.4,-3.3) .. (mgt.north);
 \draw[sep, dashed] (autarky.north) -- node[left=2pt, font=\tiny, align=right] {size/width\\duality} (unit.south);
+\draw[sep, dashed] (buss95.south east) -- (frege.north west);
+\draw[incomp] (ps12.north east) .. controls (10.6,-5.6) and (10.4,-2.7) .. (dagres.south west);
+\draw[sep, dashed] (gp18.north west) .. controls (14.6,-3.6) and (14.1,0.8) .. (treecp.south east);
 
 % Simulation arrows into Frege and MA
 \draw[sep] (obddreord.north) -- (frege.south);
@@ -217,13 +249,13 @@ Most existing mechanizations verify individual SAT or pseudo-Boolean certificate
 \draw[sep, rounded corners=8pt] (frege.east) -- (23.5, 2.5) -- (23.5, -4.5) -- (ma.east);
 \end{tikzpicture}%
 }
-\caption{Verified phase-transition atlas across sub-Resolution, SAT-solver, $\TreeResK$ space, autarky/deficiency, Cutting Planes, parity resolution, OBDD, parameterized, $\MGT(G)$ optimal-tradeoff, Frege, and Merlin--Arthur proof systems (orange: new v5 pillars). Solid arrows mark polynomial or $\mathsf{FPT}$ simulation ($\psep$, $<_p$, $\fptsep$ when strictly separated); dashed links mark verified polynomial incomparability ($\pincomp$), non-simulation, or structural duality bridges.}
+\caption{Verified phase-transition atlas across all 16 pillars (orange: v5; teal: new v6 pillars covering PTC '77 superconcentrator pebbling, Buss '95 proof-length hierarchies and LFGs, $\WPHP^m_n$ sandwiches, Pitassi--Segerlind '12 $\TreeLS$/$\TreeLSP$, and G\"o\"os--Pitassi '18 $\cbs$ lifting). Solid arrows mark polynomial or $\mathsf{FPT}$ simulation ($\psep$, $<_p$, $\fptsep$ when strictly separated); dashed links mark verified polynomial incomparability ($\pincomp$), non-simulation, or structural duality bridges.}
 \label{fig:atlas}
 \end{figure}
 
-\begin{theorem}[Master Phase-Transition, Sub-Resolution, Space, Autarky, Parameterized, Optimality, and Interactive Atlas]
+\begin{theorem}[Master Phase-Transition, Sub-Resolution, Space, Autarky, Superconcentrator, Proof-Length, $\WPHP$, Tree-LS, Lifting, Parameterized, Optimality, and Interactive Atlas]
 \label{thm:atlas}
-Within the audited Lean~4 kernel development across all nine atlas modules (\Cref{tab:inventory,tab:inventory-v5}), all twelve following clauses are proved unconditionally:
+Within the audited Lean~4 kernel development across all fourteen atlas/synthesis modules (\Cref{tab:inventory,tab:inventory-v5,tab:inventory-v6}), all seventeen following clauses are proved unconditionally:
 \begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
 \item \emph{Six-Tier SAT-Solver and Resolution Lattice (\id{sat_solver_resolution_lattice_synthesis}):} $\TreeRes (= \mathsf{DPLL}) \psep \RegRes (= \SearchROBP) \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes \pequiv \mathrm{Res}(1) \psep \mathrm{Res}(2) \psep \cdots \psep \ResK \psep \ACzF$ (plus embeddings into $\mathsf{TC}^0\text{-Frege}$ and unrestricted Frege), with $\TreeRes \psep \RegRes$ witnessed by $\GT_n$, $\mathrm{LNP}_n$ (\id{treeRes_strictly_p_dominated_by_regularRes_on_lnp}), and constant-width $\MGT(G)$, and $\RegRes \psep \PoolRes$ witnessed by deterministic guarded $\GT'_k$ (\id{ajpuGtCNF}).
 \item $\TreeCP \psep \DAGCP$, witnessed by $\mathrm{IND}_m$-lifted pyramid pebbling (\id{pebIndCNF}).
@@ -233,15 +265,20 @@ Within the audited Lean~4 kernel development across all nine atlas modules (\Cre
 \item Companion theorems complete the baseline atlas across \id{FirstOrderTreeVsDAGResolutionAtlas} (asymmetric Prover--Delayer $\lfloor(n+1)/2\rfloor!$ $\PHP_n$ bounds, $\mathrm{LNP}_n$, and Riis's $2^{\Omega(n)}$ vs.\ $\mathrm{poly}(n)$/$O(1)$ gap dichotomy), \id{FregeTreeAndLogDepthEquiv} ($\NCone$-Frege collapse), \id{BussPudlakFregeGameEquiv} (Prover--Liar round duality and $\PHP_n$ depth separation), and \id{OBDDReorderingSeparations} ($\DAGRes <_p \OBDDConj \subseteq_p \OBDDProj$ and $\OBDDProj \psep \OBDDReord$).
 \item \emph{Parameterized Proof Complexity (\id{parameterized_proof_complexity_grand_atlas}):} Parameterized Cook--Reckhow equivalence $\mathsf{InParaNP}\,P \leftrightarrow \exists S : \id{FPTProofSystem}\,P,\, S.\id{IsFPTBounded}$ (instantiated for $\mathsf{co\text{-}W[SAT]}$ and $\mathsf{co\text{-}W[P]}$), strict hierarchy $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$ and non-$\mathsf{FPT}$-optimality of $\FPTTreeRes$, quantitative $n^{\Omega(k)}$ lower bounds on \id{blockTotalCNF}, \id{paramPHP}, and Tur\'an $k$-clique \id{paramCliqueCNF}, plus Beame--Pitassi, Ben-Sasson--Wigderson, and Alekhnovich--Razborov automatability bridges.
 \item \emph{Width, Degree, and Trade-Off Optimality (\id{width_and_degree_tradeoff_optimality_grand_atlas}):} Explicit computable degree-$\le 22$ expander family \id{explicitMGTGraph} ($N = n^2$ variables) yielding constant-width $O(n^3)$ $\RegRes$/$\DAGRes$ and all-ring $O(n^3 \log n)$ $\PCR$ refutations against $\Omega(\sqrt{N})$ Resolution width ($n \ge 512$), field-independent $\Omega(\sqrt{N})$ $\PC_F$/$\PCR_F$ degree ($n \ge 6144$), asymptotic optimality of the Ben-Sasson--Wigderson ($n \ge 512$) and Impagliazzo--Pudl\'ak--Sgall ($n \ge 12288$) trade-offs, and unconditional $(n+1)/4 < \SA.\mathrm{degree}$ rank lower bounds on $\GT_n$.
-\item \emph{Interactive Skeptic--Liar and Merlin--Arthur Collapse (\id{interactive_and_probabilistic_proof_grand_atlas}):} Unified \id{QueryClass} game determinacy, exact \id{DAGLiarStrategy} $\equiv_p \DAGRes$ equivalence, $O(\log S)$ binary-search extraction for $\TreeFrege$/$\ACzF$/Gentzen $\mathsf{PK}$, $\Omega(n)$ vs.\ $O(\log n)$ $\PHP_n$ round separations, parallel-amplified \id{MAProofSystem}/\id{AMProofSystem} characterizations of $\coNP \subseteq \MA$ and $\coNP \subseteq \AM$, and the Boppana--H{\aa}stad--Zachos collapse $\exists\, \text{p-bounded }\MA\text{-Proof} \implies \PH = \Sigma_2^p = \Pi_2^p$ (and $\coNP \subseteq \NP/\mathrm{poly}$).
+\item \emph{Interactive Skeptic--Liar and Merlin--Arthur Collapse (\id{interactive_and_probabilistic_proof_grand_atlas}):} Unified \id{QueryClass} game determinacy, exact \id{DAGLiarStrategy} $\equiv_p \DAGRes$ equivalence, $O(\log S)$ binary-search extraction for $\TreeFrege$/$\ACzF$/Gentzen $\PK$, $\Omega(n)$ vs.\ $O(\log n)$ $\PHP_n$ round separations, parallel-amplified \id{MAProofSystem}/\id{AMProofSystem} characterizations of $\coNP \subseteq \MA$ and $\coNP \subseteq \AM$, and the Boppana--H{\aa}stad--Zachos collapse $\exists\, \text{p-bounded }\MA\text{-Proof} \implies \PH = \Sigma_2^p = \Pi_2^p$ (and $\coNP \subseteq \NP/\mathrm{poly}$).
 \item \emph{Esteban--Galesi--Messner $\TreeResK$ and Dynamical Space (\id{esteban_galesi_messner_treeresk_space_grand_atlas}):} $\TreeRes \pequiv \mathsf{Tree\text{-}Res}(1)$, $\TreeResK \psim \mathsf{Tree\text{-}Res}(k+1)$, $\TreeResK \psep \ResK$ ($k \ge 1$), $\DAGRes \not\le_p \TreeResK$, $\TreeResK \psep \ACzF$, Horton--Strahler consumptive space characterization ($\le \lfloor\log_2 \mathrm{leaves}\rfloor + 2$), and \id{DynSatFamily} blackboard $\ResK$ clause-space lower bounds giving space $> m$ and $\ge 2^m$ $\TreeResK$ leaves on $\GT_{2km+2}$.
 \item \emph{Kullmann Autarky Monoid and Deficiency Resolution:} Autarky monoid laws, unique lean-kernel decomposition $\mathsf{Satisfiable}\,F \leftrightarrow \id{leanKernel}\,F = []$, Kullmann resolution-usability equivalence, exact $\TreeRes$/$\DAGRes$ size and width lean-kernel dualities, Hall $\delta^*(F)=0 \Rightarrow \mathsf{SAT}$, Tarsi/Aharoni--Linial $\delta(F) = \delta^*(F) \ge 1$ on $\mathsf{MU}$, non-increase of deficiency under splitting paired with a kernel-checked counterexample to strict decrease on non-singular splits (\id{nonsingular_split_no_strict_deficiency_drop}), $2^{|F| - \delta + 1}$ $\mathsf{MU}$ tree upper bounds, and $2^{\Omega(\delta^*)}$ lower bounds at linear deficiency (\id{kullmann_autarky_deficiency_resolution_grand_atlas}).
 \item \emph{Complete Fine-Grained Sub-Resolution Hierarchy:} Chang's $\UnitRes \pequiv \InputRes$, Horn completeness vs.\ 2-SAT incompleteness (\id{fourClause2CNF}), strict diamond $\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$, exact $\OrderedRes \leftrightarrow \mathsf{OrderedSearchROBP}$ duality, and linear resolution branch $\TreeRes \psep \LinearRes \psim \DAGRes$ witnessed by \id{linSepCNF} (\id{sub_resolution_proof_complexity_hierarchy_atlas}, \id{sub_resolution_to_full_resolution_atlases_bridge}).
+\item \emph{Paul--Tarjan--Celoni Superconcentrators and Unconditional BSIW (\id{superconcentrator_pebbling_grand_atlas}):} Linear-size fan-in-2 superconcentrators (\id{valiantSC}~$n$, size $\le 512 n$), tight $\Theta(m / \log m)$ black pebbling on linear-size \id{ptcPebDAG}~$m$, general Valiant-cut black pebbling upper bound, black-pebbling vs.\ vertex-game reduction, and unconditional discharge of BOTH \id{HardBlackPebblingFamily} and \id{HardVertexGameFamily}, yielding $2^{m / (5(\log_2 m + 1))}$ $\TreeRes$ vs.\ $\le 26 \cdot 205002(m+1) + 6$ $\DAGRes$ size on $6$-CNF \id{pebXorCNF}\,(\id{ptcPebDAG}~$m$).
+\item \emph{Buss~(1995) Propositional Proof Lengths and Logical Flow Graphs (\id{propositional_proof_lengths_buss95_grand_atlas}):} Constructive two-tier collapse separating Plain/Tree/Serial Frege and Gentzen $\PK$ ($\PK \pequiv \mathsf{tF} \pequiv \mathsf{F} \pequiv \trF \pequiv \SerialF$) from Extended/Substitution/Renaming Frege ($\mathsf{PureLit}\text{-}\rF \pequiv \rF \pequiv \tSF \pequiv \SF \pequiv \SF_{01} \pequiv \EF$), together with $\PK$ Logical Flow Graphs proving cut-free acyclicity, $2H+1$ path bounds, cut-and-axiom cycle necessity (witnessed by \id{pkCycleWitness}), contraction-free out-degree-$\le 1$ determinism, and Carbone--Semmes/Buss $M \le 2^{\mathrm{contrCount}}$ path-branching bounds (witnessed by \id{contrBranchWitness}).
+\item \emph{Subexponential $\WPHP^m_n$ Resolution and $\SearchROBP$ Sandwiches (\id{weak_pigeonhole_subexp_res_grand_atlas}):} Compositional $k$-way hole-ordered $\SearchROBP$/$\RegRes$/$\DAGRes$ $\le 2^{6 \cdot \mathrm{bpRadius}(n)}$ refutations for $n \ge 4$, $m \ge 2^{\mathrm{bpRadius}(n)}$, separating $\TreeRes \psep \RegRes$ at $n \ge 512$; unified $(m,n)$ interpolation across $[n+1, 2^n]$; unconditional $(n+2)/3$ quadratic Haken covering width and $2^{\Omega(n^2/m)}$ Buss--Tur\'an/Haken bounds for $\RegRes$/$\DAGRes$; unconditional arbitrary-$m$ $2^{\lfloor\sqrt{n}\rfloor}$ hole-ordered $\SearchROBP$ lower bounds; and scoped Pitassi--Raz and Razborov arbitrary-order bridges.
+\item \emph{Tree-Like Lov\'asz--Schrijver Lower Bounds and Integrality Gaps (\id{tree_like_lovasz_schrijver_gaps_atlas}, \id{pitassi_segerlind_2012_headline}):} Protection-matrix adversaries, $\SoS$/$\SA$ pseudo-expectation lifts, and ternary centroid compilation yielding $2^{n/4832}$ linear-round $\TreeLSP$ expander bounds, $\mathsf{TreeLSBranch}(1) \psep \mathsf{TreeLSPlusBranch}(1)$ on $\PHP_n$, $\TreeLSO, \mathsf{TreeLSPlusBranch}(1) \pincomp \DAGRes$ on \id{pebIndCNF} and \id{pebPyr3XOR}, and unconditional integrality gaps: $12/11$ $\mathrm{MAX\text{-}8\text{-}XOR}$, $1+1/1530$ FGLSS Vertex Cover, $2-2/n$ LP/$n-2$-round linear $\LS$ VC on $K_n$, and the exact $7/6 - \varepsilon/3$ VC / $2 - \varepsilon$ $\mathrm{MAX\text{-}3\text{-}XOR}$ $\SoS$ transfer.
+\item \emph{Critical Block Sensitivity Lifting and Bounded-Weight $\TreeCP$ (\id{critical_block_sensitivity_gp18_grand_atlas}):} Total-search $\cbs(R)$ lower bounds on star, dipole Tseitin, and fan-in pebbling, deterministic $\mathrm{Ind}_{M^5}$ lifting, random-self-reducible $\VER$ reduction, unconditional Lindsey $(1-2\varepsilon)^2 2^k \le 4^{\mathrm{cost}}$ bounds for $\VER$-dipole Tseitin, conditional randomized $\VER$ lifting under explicit \id{UDisjHard}, and balanced \id{RefTree} / \id{halfspaceProto} compilation yielding $(3/2)^{\Omega(k/b)}$ Alice-$b$-bit $\TreeCP$ size lower bounds.
 \end{enumerate}
 \end{theorem}
 
 \paragraph{Contributions and Verification Footprint.}
-Every theorem is formalized directly in Lean~4 over standard axioms only (\texttt{propext}, \texttt{Quot.sound}, and optionally \texttt{Classical.choice}). Across all 52 audited modules at public snapshot \texttt{joshlf/pnp@c3cea3b} (\Cref{tab:inventory,tab:inventory-v5}), 81.41\% of declarations (19,602 of 24,078) are choice-free, 99.90\% (24,053 of 24,078) are computable (including 100.0\% across Pool Resolution, $\CDCLRestarts$, Prover--Liar/Merlin--Arthur, $\TreeResK$ dynamical space, and Autarky/Deficiency), and zero declarations rely on \texttt{sorry} or custom axioms. Throughout, we document subtle divergences between informal folklore and kernel-checked bounds: our $\TreeCP$ node counter omits bit-weight penalties on coefficients, $\OBDDConj$ uses semantic weakening over arbitrary OBDD pairs, $\PoolRes \psim \DAGRes$ and restart-free $\mathsf{CDCL}$ remain open, strict $\TreeResK \psep \mathsf{Tree\text{-}Res}(k+1)$ and the $2^{O(k)}\mathrm{poly}(n)$ bounded-deficiency $\TreeRes$ upper bound are left open (with \id{nonsingular_split_no_strict_deficiency_drop} refuting naive non-singular branching), Riis's dichotomy restricts to pure relational $\forall^a\exists^b$ sentences and uses five noncomputable compactness helpers, parameterized \id{ParamLang} sets contribute four \texttt{noncomputable} items, $\MGT(G)$ Mathlib bridges contribute fourteen \texttt{noncomputable} items, BIKS reordering and \id{LinearAndInputResSeparations} contribute one private \texttt{noncomputable} helper each, and 20 of the 52 modules raise \texttt{maxHeartbeats} (\texttt{800000}--\texttt{1600000}) during elaboration.
+Every theorem is formalized directly in Lean~4 over standard axioms only (\texttt{propext}, \texttt{Quot.sound}, and optionally \texttt{Classical.choice}). Across all 72 audited modules at public snapshot \texttt{joshlf/pnp@7521c46b} (\Cref{tab:inventory,tab:inventory-v5,tab:inventory-v6}), 78.70\% of compiled declarations (24,700 of 31,386) are choice-free (including 95.20\% across the 4 Buss~(1995) modules), 99.81\% (31,327 of 31,386) are computable (100.0\% across Pool Resolution, $\CDCLRestarts$, Prover--Liar/Merlin--Arthur, $\TreeResK$ space, Autarky/Deficiency, and Buss~(1995)), and zero declarations rely on \texttt{sorry} or custom axioms. Throughout, we document exact boundaries and minor metric updates: live kernel checking at \texttt{7521c46b} measures 321 zero-axiom declarations in \id{TreeCPCommunicationCore} (vs.\ 320 in v5); general fan-in-2 Valiant-cut black pebbling reaches $O(N\log\log N/\log N)$ while Hopcroft--Paul--Valiant $O(N/\log N)$~\cite{hopcroft1977time} is open; arbitrary non-hole-ordered $\RegRes$/$\DAGRes$ $\WPHP$ lower bounds at $m \ge n^2$ remain scoped under \id{PitassiRazRegularWPHPBound} and \id{RazborovCoreBound}; \id{pitassi_segerlind_7_6_vc_and_2_max3xor_transfer} takes a degree-$D$ $\SoS$ pseudo-expectation as hypothesis; \id{gp_rand_cbs_lifting_of_udisj} depends explicitly on \id{UDisjHard} while explicit G\"o\"os--Pitassi CNFs have unbounded degree/fan-in; 59 compiled \texttt{.olean} entries are \texttt{noncomputable} (25 prior + 34 across the 20 new v6 modules, comprising 33 source definitions plus one compiler-generated \id{_unary} helper); and 30 of the 72 modules raise \texttt{maxHeartbeats} (\texttt{800000}--\texttt{1600000}) during elaboration.
 
 \begin{table}[t]
 \centering
@@ -252,8 +289,8 @@ Every theorem is formalized directly in Lean~4 over standard axioms only (\textt
 \toprule
 Pillar / Module & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. & NC \\
 \midrule
-\textbf{TreeCP \& $\mathrm{Res}(\oplus)$ (5 mods)} & \textbf{13,877} & \textbf{2,971} & \textbf{1,756} & \textbf{694} & \textbf{2,267} & \textbf{704} & \textbf{2,971} & \textbf{0} \\
-\quad \id{TreeCPCommunicationCore} & 3,230 & 1,014 & 605 & 320 & 923 & 91 & 1,014 & 0 \\
+\textbf{TreeCP \& $\mathrm{Res}(\oplus)$ (5 mods)} & \textbf{13,877} & \textbf{2,971} & \textbf{1,756} & \textbf{695} & \textbf{2,267} & \textbf{704} & \textbf{2,971} & \textbf{0} \\
+\quad \id{TreeCPCommunicationCore} & 3,230 & 1,014 & 605 & 321 & 923 & 91 & 1,014 & 0 \\
 \quad \id{TreeCPDensityCore} & 3,339 & 801 & 519 & 159 & 543 & 258 & 801 & 0 \\
 \quad \id{TreeCPVsDAGCP} & 2,136 & 315 & 95 & 33 & 231 & 84 & 315 & 0 \\
 \quad \id{ResXorLinearAlgebraCore} & 3,321 & 529 & 432 & 166 & 428 & 101 & 529 & 0 \\
@@ -312,10 +349,10 @@ Pillar / Module & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. &
 \quad \id{MerlinArthurProofSystemsAndCollapse} & 3,483 & 304 & 198 & 41 & 133 & 171 & 304 & 0 \\
 \quad \id{InteractiveAndProbabilisticProofAtlas} & 426 & 12 & 12 & 0 & 3 & 9 & 12 & 0 \\
 \midrule
-\textbf{Subtotal (40 baseline modules)} & \textbf{91,535} & \textbf{20,684} & \textbf{11,437} & \textbf{6,139} & \textbf{16,937} & \textbf{3,747} & \textbf{20,660} & \textbf{24} \\
+\textbf{Subtotal (40 baseline modules)} & \textbf{91,535} & \textbf{20,684} & \textbf{11,437} & \textbf{6,140} & \textbf{16,937} & \textbf{3,747} & \textbf{20,660} & \textbf{24} \\
 \bottomrule
 \end{tabular}
-\caption{Kernel-audited Lean~4.34.0 module metrics for the 40 baseline modules at \texttt{joshlf/pnp@c3cea3b} (zero \texttt{sorry}s, zero custom axioms; see \Cref{tab:inventory-v5} for the 12 new v5 modules and 52-module grand total).}
+\caption{Kernel-audited Lean~4.34.0 module metrics for the 40 baseline modules at \texttt{joshlf/pnp@7521c46b} (zero \texttt{sorry}s, zero custom axioms; see \Cref{tab:inventory-v5,tab:inventory-v6} for the v5 and v6 modules and 72-module grand total).}
 \label{tab:inventory}
 \end{table}
 
@@ -347,14 +384,64 @@ Pillar / Module & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. &
 \quad \id{LinearAndInputResSeparations} & 3,468 & 713 & 191 & 127 & 444 & 269 & 712 & 1$^*$ & def. \\
 \quad \id{SubResolutionGrandAtlas} & 260 & 15 & 13 & 0 & 2 & 13 & 15 & 0 & def. \\
 \midrule
-\textbf{Subtotal (12 new v5 modules)} & \textbf{15,926} & \textbf{3,394} & \textbf{1,752} & \textbf{819} & \textbf{2,665} & \textbf{729} & \textbf{3,393} & \textbf{1$^*$} & \textbf{7/12} \\
-\textbf{Subtotal (40 baseline modules, \Cref{tab:inventory})} & \textbf{91,535} & \textbf{20,684} & \textbf{11,437} & \textbf{6,139} & \textbf{16,937} & \textbf{3,747} & \textbf{20,660} & \textbf{24} & \textbf{13/40} \\
-\textbf{Grand Total (52 Modules)} & \textbf{107,461} & \textbf{24,078} & \textbf{13,189} & \textbf{6,958} & \textbf{19,602} & \textbf{4,476} & \textbf{24,053} & \textbf{25} & \textbf{20/52} \\
+\textbf{Subtotal (12 prior v5 modules)} & \textbf{15,926} & \textbf{3,394} & \textbf{1,752} & \textbf{819} & \textbf{2,665} & \textbf{729} & \textbf{3,393} & \textbf{1$^*$} & \textbf{7/12} \\
+\textbf{Subtotal (40 baseline modules, \Cref{tab:inventory})} & \textbf{91,535} & \textbf{20,684} & \textbf{11,437} & \textbf{6,140} & \textbf{16,937} & \textbf{3,747} & \textbf{20,660} & \textbf{24} & \textbf{13/40} \\
+\textbf{Subtotal (52 prior v5 modules)} & \textbf{107,461} & \textbf{24,078} & \textbf{13,189} & \textbf{6,959} & \textbf{19,602} & \textbf{4,476} & \textbf{24,053} & \textbf{25} & \textbf{20/52} \\
 \bottomrule
 \end{tabular}%
 }
-\caption{Kernel-audited Lean~4.34.0 module metrics for the 12 new v5 modules and 52-module grand total at \texttt{joshlf/pnp@c3cea3b} (zero \texttt{sorry}s, zero custom axioms; ``HB'' records \texttt{maxHeartbeats} overrides vs.\ default 200,000). $^*$Single private helper \id{linSepDelayer} at \id{LinearAndInputResSeparations.lean:2580}.}
+\caption{Kernel-audited Lean~4.34.0 module metrics for the 12 v5 modules and 52-module cumulative subtotal at \texttt{joshlf/pnp@7521c46b} (``HB'' records \texttt{maxHeartbeats} overrides vs.\ default 200,000). $^*$Private helper \id{linSepDelayer} at \id{LinearAndInputResSeparations.lean:2580}.}
 \label{tab:inventory-v5}
+\end{table}
+
+\begin{table}[!tbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\renewcommand{\arraystretch}{0.86}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Pillar / Module & LoC & Total & Exp. & \texttt{\#[]} & C-Free & Choice & Comp. & NC & HB \\
+\midrule
+\textbf{PTC '77 Superconc.\ \& BSIW (4 mods)} & \textbf{5,069} & \textbf{1,229} & \textbf{966} & \textbf{164} & \textbf{483} & \textbf{746} & \textbf{1,214} & \textbf{15} & \textbf{3/4} \\
+\quad \id{SuperconcentratorGraphCore} & 2,062 & 490 & 435 & 70 & 160 & 330 & 488 & 2 & 1.2M \\
+\quad \id{PTCPebblingExpansionSubgraphCore} & 1,570 & 381 & 355 & 27 & 135 & 246 & 374 & 7 & 1.2M \\
+\quad \id{PTCOmegaNOverLogNPebblingLB} & 1,245 & 352 & 170 & 67 & 188 & 164 & 346 & 6$^\dagger$ & 1.2M \\
+\quad \id{SuperconcentratorPebblingAtlas} & 192 & 6 & 6 & 0 & 0 & 6 & 6 & 0 & def. \\
+\midrule
+\textbf{Buss '95 Proof Lengths \& LFGs (4 mods)} & \textbf{7,309} & \textbf{3,000} & \textbf{1,833} & \textbf{1,398} & \textbf{2,856} & \textbf{144} & \textbf{3,000} & \textbf{0} & \textbf{3/4} \\
+\quad \id{RenamingAndTreeSubstitutionFregeCore} & 2,270 & 1,035 & 758 & 563 & 1,020 & 15 & 1,035 & 0 & 800k \\
+\quad \id{BussRenamingFregeEquivEF} & 1,179 & 233 & 68 & 36 & 156 & 77 & 233 & 0 & 800k \\
+\quad \id{BussLogicalFlowGraphsAndPKStructure} & 3,496 & 1,728 & 1,003 & 799 & 1,680 & 48 & 1,728 & 0 & 1.2M \\
+\quad \id{PropositionalProofLengthsBussAtlas} & 364 & 4 & 4 & 0 & 0 & 4 & 4 & 0 & def. \\
+\midrule
+\textbf{BP '98 / PR '04 $\WPHP$ Res (4 mods)} & \textbf{4,798} & \textbf{582} & \textbf{559} & \textbf{58} & \textbf{414} & \textbf{168} & \textbf{581} & \textbf{1} & \textbf{0/4} \\
+\quad \id{BussPitassiWPHPBinaryTreeCore} & 1,605 & 186 & 182 & 19 & 158 & 28 & 186 & 0 & def. \\
+\quad \id{BussPitassiSubexpResolutionUB} & 596 & 109 & 109 & 1 & 88 & 21 & 109 & 0 & def. \\
+\quad \id{PitassiRazRegularResWPHPLB} & 2,277 & 277 & 258 & 38 & 164 & 113 & 276 & 1 & def. \\
+\quad \id{WeakPigeonholeSubexpResAtlas} & 320 & 10 & 10 & 0 & 4 & 6 & 10 & 0 & def. \\
+\midrule
+\textbf{Pitassi--Segerlind '12 $\TreeLS$/$\TreeLSP$ (4 mods)} & \textbf{10,199} & \textbf{1,959} & \textbf{1,403} & \textbf{393} & \textbf{1,058} & \textbf{901} & \textbf{1,956} & \textbf{3} & \textbf{4/4} \\
+\quad \id{TreeLikeLSAndProtectionMatrixCore} & 2,921 & 608 & 523 & 257 & 367 & 241 & 608 & 0 & 1.6M \\
+\quad \id{PitassiSegerlindDecisionTreeToLSLift} & 3,411 & 733 & 578 & 94 & 386 & 347 & 733 & 0 & 1.6M \\
+\quad \id{PitassiSegerlindTreeLSExpLBAndGaps} & 3,448 & 564 & 248 & 42 & 305 & 259 & 561 & 3$^\ddagger$ & 1.6M \\
+\quad \id{TreeLikeLovaszSchrijverGapsAtlas} & 419 & 54 & 54 & 0 & 0 & 54 & 54 & 0 & 1.6M \\
+\midrule
+\textbf{G\"o\"os--Pitassi '18 $\cbs$ \& $\TreeCP$ (4 mods)} & \textbf{2,669} & \textbf{538} & \textbf{515} & \textbf{189} & \textbf{287} & \textbf{251} & \textbf{523} & \textbf{15} & \textbf{0/4} \\
+\quad \id{CriticalBlockSensitivityCore} & 697 & 135 & 129 & 45 & 57 & 78 & 134 & 1 & def. \\
+\quad \id{GoosPitassiCBSLiftingEngine} & 1,069 & 164 & 157 & 36 & 65 & 99 & 152 & 12 & def. \\
+\quad \id{GoosPitassiTseitinAndTreeCPLB} & 710 & 205 & 195 & 108 & 164 & 41 & 203 & 2 & def. \\
+\quad \id{CriticalBlockSensitivityAtlas} & 193 & 34 & 34 & 0 & 1 & 33 & 34 & 0 & def. \\
+\midrule
+\textbf{Subtotal (20 new v6 modules)} & \textbf{30,044} & \textbf{7,308} & \textbf{5,276} & \textbf{2,202} & \textbf{5,098} & \textbf{2,210} & \textbf{7,274} & \textbf{34} & \textbf{10/20} \\
+\textbf{Subtotal (52 prior modules, \Cref{tab:inventory,tab:inventory-v5})} & \textbf{107,461} & \textbf{24,078} & \textbf{13,189} & \textbf{6,959} & \textbf{19,602} & \textbf{4,476} & \textbf{24,053} & \textbf{25} & \textbf{20/52} \\
+\textbf{Grand Total (72 Modules)} & \textbf{137,505} & \textbf{31,386} & \textbf{18,465} & \textbf{9,161} & \textbf{24,700} & \textbf{6,686} & \textbf{31,327} & \textbf{59} & \textbf{30/72} \\
+\bottomrule
+\end{tabular}%
+}
+\caption{Kernel-audited Lean~4.34.0 module metrics for the 20 new v6 modules and 72-module grand total at \texttt{joshlf/pnp@7521c46b} (zero \texttt{sorry}s, zero custom axioms). $^\dagger$Includes 5 source definitions plus compiler-generated \id{pebSegOfCutHeight._unary}. $^\ddagger$Three private \id{deriveXor3*} helpers.}
+\label{tab:inventory-v6}
 \end{table}
 
 \section{The Six-Tier Resolution and SAT-Solver Proof-Complexity Lattice}
@@ -720,11 +807,201 @@ Across the four sub-Resolution modules (\id{sub_resolution_proof_complexity_hier
 \end{enumerate}
 \end{theorem}
 
+\section{Paul--Tarjan--Celoni Superconcentrator Pebbling and Unconditional BSIW}
+\label{sec:ptc77}
+
+Closing the conditional hypothesis of the Ben-Sasson--Impagliazzo--Wigderson (BSIW) tree-versus-DAG resolution gap~\cite{bensasson2004near,nordstrom2009narrow}, four modules totaling 5,069~LoC and 1,229 declarations (483 [39.30\%] choice-free, 1,214 [98.78\%] computable, 15 \texttt{noncomputable} \texttt{.olean} items from classical concentrator choice, 3/4 \texttt{maxHeartbeats} at 1.2M) construct Valiant--Pippenger linear-size fan-in-2 superconcentrators~\cite{valiant1976graph,pippenger1977superconcentrators}, prove Paul--Tarjan--Celoni $\Theta(m / \log m)$ black-pebbling tightness~\cite{paul1977space,gilbert1978variations}, and discharge both \id{HardBlackPebblingFamily} and \id{HardVertexGameFamily} unconditionally across \id{SuperconcentratorGraphCore}, \id{PTCPebblingExpansionSubgraphCore}, \id{PTCOmegaNOverLogNPebblingLB}, and \id{SuperconcentratorPebblingAtlas}.
+
+\begin{definition}[Concentrators, Superconcentrators, and Recursive PTC DAGs]
+\label{def:ptc77}
+Over fan-in-2 topological DAGs:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \id{BipConcentrator}~$n$~$m$ packages a bipartite graph of right-bounded out-degree $\le 12$ expanding every $X \subseteq \mathrm{Fin}\,n$ with $|X| \le n/2$ ($|N(X)| \ge |X|$); for $n \ge 4$ and $m = \lfloor(3n+3)/4\rfloor$, \id{exists_bipConcentrator} proves nonemptiness by binomial counting (\id{choose_mul_self_pow_le}), selecting \id{canonicalBipConcentrator} (\texttt{noncomputable}).
+\item \id{IODAG}~$n$ (\texttt{\#[]}) models a topological fan-in-2 DAG with $n$ inputs and $n$ outputs, and \id{IsSuperconcentratorCut}~$G$ asks that every vertex cut separating $A$ from $B$ has cardinality $\ge \min(|A|,|B|)$. Composing \id{completeBipIODAG} with \id{valiantStep} defines \id{valiantSC}~$n$ (\texttt{noncomputable}).
+\item \id{ptcGraph}~$i : \id{IODAG}\,(200\cdot 2^i)$ starts at \id{completeBipIODAG}~$200$ and applies \id{ptcStep} combining bottom and top \id{valiantSC}~$2m$ blocks with two recursive copies $G_1, G_2$ in series. \id{iodagToPebDAG} (\texttt{[propext, Quot.sound]}) compiles any \id{IODAG} into a single-sink \id{PebDAG}, giving linear-size \id{ptcPebDAG}~$m$ at scale $\lfloor\log_2(m/(\lfloor\log_2 m\rfloor+1))\rfloor$.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[$\Theta(m / \log m)$ Pebbling, General Valiant Cut UB, and Unconditional BSIW]
+\label{thm:ptc77}
+Across the superconcentrator and pebbling modules (\id{superconcentrator_pebbling_grand_atlas}, \Cref{lst:ptc77}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Valiant--Pippenger Superconcentrators (\id{valiant_pippenger_superconcentrator_landscape}):} $(\id{valiantSC}\,n).\mathrm{size} \le 512 n$ and \id{IsSuperconcentratorCut}\,(\id{valiantSC}~$n$) for all $n$. On any embedded superconcentrator, if $> \mathrm{peb}(t_1)$ outputs are pebbled on $[t_1,t_2]$, at least $n - \mathrm{peb}(t_1)$ inputs are newly placed (\id{superconcentrator_pebbling_bottleneck}).
+\item \emph{PTC Interval Accounting and $\Theta(m / \log m)$ Tightness (\id{ptc_black_pebbling_tight_landscape}):} If endpoints $\sigma,\tau$ hold $\le 3\cdot 2^i$ pebbles on \id{ptcGraph}~$i$ while $\ge 80\cdot 2^i$ outputs are pebbled, some subinterval maintains $\ge 2^i$ pebbles while placing $\ge 180\cdot 2^i$ inputs (\id{ptc_interval_lemma}). On \id{ptcPebDAG}~$m$ ($m \le |\mathrm{verts}| \le 205002(m+1)$), recursive pebbling uses $\le 206000(m/(\lfloor\log_2 m\rfloor+1)+1)+3$ pebbles while every black pebbling satisfies $m \le 2(s+1)(\lfloor\log_2 m\rfloor+1)$ (\id{ptcPebDAG_theta_n_over_log_n}). Independently, any fan-in-2 \id{PebDAG} with $\le 2^r$ vertices admits a black pebbling with $k + 2^{r-s}$ pebbles for $k(r-s+1) \le 2s|\mathrm{verts}|$ (\id{pebDAG_valiant_black_pebbling_ub}, yielding $O(N \log\log N/\log N)$).
+\item \emph{Unconditional BSIW Separation (\id{bsiw_tree_vs_dag_separation_landscape}):} Reducing $\neg\id{Surv}\,G\,\id{emptyLab}\,k \to \id{BlackPebblable}\,G\,k$ (\id{blackPebblable_of_not_surv}) refutes survivor games, realizing \id{ptcHardBlackPebblingFamily} and \id{ptcHardVertexGameFamily}. Thus the $6$-CNF \id{pebXorCNF}\,(\id{ptcPebDAG}~$m$) has $\le 8 \cdot 205002(m+1) + 2$ clauses, linear $\DAGRes$ size $\le 26 \cdot 205002(m+1) + 6$, and $\ge 2^{m/(5(\lfloor\log_2 m\rfloor+1))}$ $\TreeRes$ leaves (\id{bsiw_ptc_near_optimal_separation}), contrasting with linear $\DAGRes$ refutations on \id{pebCNF} and width-$\le 4$ \id{pebOR2CNF} (\id{pebbling_substitution_contrast_landscape}).
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[language=Lean4,caption={Superconcentrator pebbling and unconditional BSIW synthesis in \id{PNP/SuperconcentratorPebblingAtlas.lean} (abridged).},label={lst:ptc77}]
+theorem superconcentrator_pebbling_grand_atlas :
+    (∀ n : Nat, (valiantSC n).size ≤ 512 * n ∧ IsSuperconcentratorCut (valiantSC n)) ∧
+    (∀ m : Nat, m ≤ (ptcPebDAG m).numVerts ∧
+      (ptcPebDAG m).numVerts ≤ 205002 * (m + 1) ∧
+      BlackPebblable (ptcPebDAG m) (206000 * (m / (Nat.log 2 m + 1) + 1) + 3) ∧
+      ∀ s, BlackPebblable (ptcPebDAG m) s → m ≤ 2 * (s + 1) * (Nat.log 2 m + 1)) ∧
+    Nonempty HardBlackPebblingFamily ∧ Nonempty HardVertexGameFamily ∧
+    (∀ (G : PebDAG) (r : Nat), G.numVerts ≤ 2 ^ r → ∀ s, s ≤ r →
+      ∃ k : Nat, k * (r - s + 1) ≤ 2 * s * G.numVerts ∧ BlackPebblable G (k + 2 ^ (r - s))) ∧
+    (∀ m : Nat,
+      (∃ π : DAGResProof (pebXorCNF (ptcPebDAG m)), π.size ≤ 26 * (205002 * (m + 1)) + 6) ∧
+      ∀ T : TreeResProof (pebXorCNF (ptcPebDAG m)), 2 ^ (m / (5 * (Nat.log 2 m + 1))) ≤ T.tree.leaves)
+\end{lstlisting}
+
+\section{Buss's Proof-Length Dichotomy and Gentzen \texorpdfstring{$\PK$}{PK} Logical Flow Graphs}
+\label{sec:buss95}
+
+Four 100\%-computable modules totaling 7,309~LoC and 3,000 declarations (2,856 [95.20\%] choice-free, zero \texttt{noncomputable}, 3/4 \texttt{maxHeartbeats} at 800k--1.2M) formalize Samuel~R.\ Buss's proof-length dichotomy~\cite{buss1995some,buss1991undecidability,dowd1979propositional,krajicek1989number}, Gentzen $\PK$ LFGs, and Carbone--Semmes branching bounds~\cite{carbone1997making,carbone2000graphic}. The development comprises \id{RenamingAndTreeSubstitutionFregeCore}, \id{BussRenamingFregeEquivEF}, \id{BussLogicalFlowGraphsAndPKStructure}, and \id{PropositionalProofLengthsBussAtlas}.
+
+\begin{definition}[Renaming, Tree-Substitution, Serial Frege, $\PK$, and Flow Graphs]
+\label{def:buss95}
+Over \id{PForm} and \id{BForm}:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \id{LitTarget} (\texttt{\#[]}) maps variables via \id{LitRenaming := Nat -> LitTarget} to \texttt{.var}, \texttt{.negVar}, \texttt{.bot}, or \texttt{.top}, isolating pure literal (\id{IsPureLit}, zero constants) and pure variable (\id{IsPureVar}) renamings. \id{RFDeriv} (\texttt{[propext]}), \id{TRFDeriv} (\texttt{\#[]}), \id{TSFDeriv} (\texttt{\#[]}), and right-linear \id{SerialFregeProof} (\texttt{\#[]}) record DAG renaming, tree renaming, tree substitution, and serial single-spine proofs with constructive soundness.
+\item \id{PKDeriv}~\id{allowCut}~$\Gamma$~$\Delta$ (\texttt{\#[]}, \id{pkDeriv_sound} \texttt{[propext]}) formalizes context-splitting propositional Gentzen $\PK$ over \id{BForm} with \id{cutCount} and \id{contrCount}. Occurrence vertices \id{OccNode} (\texttt{\#[]}) and computable adjacency \id{lfgNext} (\texttt{[propext]}) define directed flow-graph edges \id{LFGEdge} across \id{EdgeKind} (\texttt{.logical}, \texttt{.structural}, \texttt{.axiom}, \texttt{.cut}).
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Buss (1995) Two-Tier Equivalence and Flow-Graph Structure]
+\label{thm:buss95}
+Across the four proof-length modules (\id{propositional_proof_lengths_buss95_grand_atlas}, \Cref{lst:buss95}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Sharp Renaming Growth and Plain-Frege Tier ($\PK \pequiv \mathsf{tF} \pequiv \mathsf{F} \pequiv \trF \pequiv \SerialF$):} Iterated literal renamings add at most $+2$ formula size per nesting (\id{formSize_comp_litRenaming_le}). \id{trfToFDeriv} compiles \id{TRFDeriv} into \id{FDeriv} of size $\le (1 + 2\cdot\mathrm{renameDepth})S \le 3S^2$ ($\le S$ under \id{IsPureVar}), with cubic inverse compilation \id{dagPFormToFDeriv} ($\trF \pequiv \mathsf{F}$); \id{dagToSerialFrege} compiles $\DAGFrege \pequiv \SerialF$ in $O(S^3)$ with spine length $|\mathrm{steps}|+1$ and $O(\log S)$ depth; and $\PK \pequiv \DAGFrege$ holds with explicit $O(S^2)$ forward and $O(S^6)$ backward bounds (\id{pk_p_equiv_dagFrege}).
+\item \emph{Extended/Substitution Tier ($\mathsf{PureLit}\text{-}\rF \pequiv \rF \pequiv \tSF \pequiv \SF \pequiv \SF_{01} \pequiv \EF$):} Eliminating extension definitions by pure-literal case splits (\id{efToPureRF}, zero constants) gives $O(S^3)$ simulation of $\EF$ ($O(S^4)$ converse, \id{rf_p_equiv_ef}), while single-use substitution $v \mapsto D$ detached against $D \leftrightarrow D$ gives \id{efToTSF} ($\EF \to \tSF$ in $O(S^9)$ and $\SF \to \tSF$ in $O(S^{36})$, \id{tsf_p_equiv_sf}, \id{tsf_p_equiv_ef}).
+\item \emph{Logical Flow Graphs (\id{buss95_lfg_and_pk_structure_pillar}):} Every cut-free $\PK$ flow graph is acyclic (\id{cutFreePK_lfg_acyclic}) with paths of length $\le 2H + 1$ (\id{cutFreePK_lfg_path_len_le}) hitting at most one axiom edge (\id{cutFreePK_lfg_at_most_one_axiom}). In general $\PK$, every directed LFG cycle traverses at least one cut edge and one axiom edge (\id{pk_lfg_cycle_requires_cut_and_ax}, witnessed by $9$-line \id{pkCycleWitness}). Contraction-free out-degree is $\le 1$ (\id{contrFreePK_lfg_out_unique}), and cut-free maximal path count $M$ satisfies $M \le 2^{\mathrm{contrCount}}$ (\id{cutFreePK_maxPaths_le_two_pow_contr}, tight on \id{contrBranchWitness}).
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[language=Lean4,caption={Abridged Buss~(1995) two-tier dichotomy and Logical Flow Graph invariants from module \id{PNP/PropositionalProofLengthsBussAtlas.lean}.},label={lst:buss95}]
+theorem buss95_frege_and_ef_equivalence_pillar :
+    ((∀ {φ : PForm} (d : TRFDeriv φ), (trfToFDeriv d).treeSize ≤ (1 + 2 * d.renameDepth) * d.treeSize) ∧
+     (∀ {φ : PForm} {d : TRFDeriv φ}, d.IsPureVar → (trfToFDeriv d).treeSize ≤ d.treeSize) ∧ ...) ∧
+    (... SerialFrege ≡_p DAGFrege with O(log S) depth ...) ∧
+    (... PK ≡_p DAGFrege (O(S^2) forward, O(S^6) backward) ...) ∧
+    ((∀ {goal : PForm} (π : PEFDeriv [] goal),
+        ∃ π' : RFDeriv goal, π'.IsPureLit ∧ π'.proofSize ≤ pureRFSimEFConst * (π.proofSize + 1) ^ 3) ∧
+     (∀ {goal : PForm} (π : RFDeriv goal),
+        ∃ π' : PEFDeriv [] goal, π'.proofSize ≤ sfToEFConst * (π.proofSize + 1) ^ 4)) ∧
+    (... tSF ≡_p SF (S^36) and tSF ≡_p EF (O(S^4), O(S^9)) ...)
+\end{lstlisting}
+
+\section{Subexponential \texorpdfstring{$\WPHP$}{WPHP} Resolution and \texorpdfstring{$\SearchROBP$}{SearchROBP} Sandwiches}
+\label{sec:bp98-wphp}
+
+Four modules totaling 4,798~LoC and 582 declarations (414 [71.13\%] choice-free, 581 [99.83\%] computable with one \texttt{noncomputable} definition \id{reachPigeons}, 0/4 \texttt{maxHeartbeats}) formalize Buss and Pitassi's subexponential $\WPHP^m_n$ upper bound~\cite{buss1998resolution}, Buss--Tur\'an/Haken $2^{\Omega(n^2/m)}$ bounds~\cite{buss1988resolution}, an unconditional $2^{\lfloor\sqrt{n}\rfloor}$ hole-ordered $\SearchROBP$ lower bound, and scoped Pitassi--Raz and Razborov bridges~\cite{pitassi2004regular,razborov2003resolution} across \id{BussPitassiWPHPBinaryTreeCore}, \id{BussPitassiSubexpResolutionUB}, \id{PitassiRazRegularResWPHPLB}, and \id{WeakPigeonholeSubexpResAtlas}.
+
+\begin{definition}[Hole-Ordered ROBPs, Haken Covering, and Scoped $\WPHP$ Interfaces]
+\label{def:bp98}
+For \id{wphpCNF}~$m$~$n$ and \id{fwphpCNF}~$m$~$n$:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \id{ROBPState} (\texttt{[propext]}) appends branch/sink nodes to build topologically ordered \id{SearchROBP}s satisfying the hole-ordering discipline \id{IsHoleOrderedROBP} (\id{IsStdHoleOrderedROBP}, \texttt{[propext]}), driven by positive block clauses \id{bpBlockClause}~$m$~$n$~$P$~$H$ (\texttt{\#[]}) and balancing radius \id{bpRadius}~$n := \lceil\sqrt{n\lceil\log_2 n\rceil}\rceil$ (\texttt{[propext, Quot.sound]}).
+\item \id{HakenCovers}~$C$~$p$~$j$ (\texttt{\#[]}) generalizes positive/collision variable coverage relative to partial matchings $\rho$, while \id{PitassiRazRegularWPHPBound}~$c$~$n_0$ (\texttt{[propext, Quot.sound]}) packages the arbitrary-order non-hole-ordered $\RegRes$ interface.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Buss--Pitassi Subexponential Separation and $\WPHP^m_n$ Bounds]
+\label{thm:bp98}
+Across the four $\WPHP$ modules (\id{weak_pigeonhole_subexp_res_grand_atlas}, \Cref{lst:bp98}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Compositional Subexponential Upper Bound (\id{pillar2_bp_subexp_ub_and_tradeoff}):} For every $n \ge 4$ and $m \ge 2^{\mathrm{bpRadius}(n)}$, \id{buss_pitassi_wphp_subexp_ub} constructs hole-ordered $\SearchROBP$, $\RegRes$, and $\DAGRes$ refutations of \id{wphpCNF}~$m$~$n$ and \id{fwphpCNF}~$m$~$n$ of size $\le 2^{6\cdot\mathrm{bpRadius}(n)}$. Because $6\cdot\mathrm{bpRadius}(n) < n$ for all $n \ge 512$ (\id{six_mul_bpRadius_lt}) whereas \id{TreeRes} needs $\ge 2^n$ for all $m$ (\id{treeRes_wphp_arbitrary_m_exp_lb}), this separates $\TreeRes \psep \RegRes$ at $n \ge 512$ (\id{treeRes_vs_regularRes_wphp_separation}). Parametric trade-off \id{bp_wphp_tradeoff_ub} recovers $m = n+1$ ($\le 13 n(n+1)^2 2^n$) and $m \ge 2^n$ ($\le 25 m^2$), alongside verified small witnesses at $(n,m) \in \{(2,4),(3,8),(4,8)\}$ ($\le 400, 1600, 20000$).
+\item \emph{Unconditional Buss--Tur\'an and Hole-Ordered Sandwich (\id{pillar3_tree_buss_turan_and_hole_ordered_lbs}):} Every $\DAGRes$ refutation of \id{fwphpCNF}~$m$~$n$ ($n \ge 4$) contains a clause Haken-covering at least $((n+2)/3)^2$ pairs (\id{wphp_dagRes_quadratic_haken_width_lb}), forcing size $\ge 2^{(n/12)(n/6)^2/(mn)}$ across all $\RegRes$ and $\DAGRes$ proofs for $n \ge 12, m > n$ (\id{buss_turan_wphp_dagRes_lb}, \id{buss_turan_wphp_regularRes_lb}; e.g.\ $\ge 2^{n/3000}$ at $m=n+1, 2n$ for $n \ge 24$). Independently of $m$, every hole-ordered $\SearchROBP$ requires size $\ge 2^{\lfloor\sqrt{n}\rfloor}$ (\id{holeOrdered_searchROBP_wphp_exp_lb}), sandwiching hole-ordered $\SearchROBP$ on $\WPHP^m_n$ inside $[2^{\lfloor\sqrt{n}\rfloor}, 2^{6\cdot\mathrm{bpRadius}(n)}]$ (\id{holeOrdered_searchROBP_wphp_sandwich}).
+\item \emph{Scoped Arbitrary-Order and $R(\log)$ Bridges:} \id{weak_pigeonhole_subexp_res_scoped_sandwich} derives unrestricted $\RegRes$ tightness $2^{\mathrm{bpRadius}(n)/c} \le \pi.\mathrm{size} \le 2^{6\cdot\mathrm{bpRadius}(n)}$ from \id{PitassiRazRegularWPHPBound}~$c$~$n_0$ and $2^{\Omega(n^{1/3})}$ bounds from \id{RazborovCoreBound}~$c$, bridged directly to $R(\log)$ and $\mathsf{TC}^0$-Frege (\id{pillar4_published_resolution_and_rLog_bridges}).
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[language=Lean4,caption={Subexponential $\WPHP$ upper bounds, hole-ordered sandwich, and scoped interfaces in \id{PNP/WeakPigeonholeSubexpResAtlas.lean} (abridged).},label={lst:bp98}]
+theorem weak_pigeonhole_subexp_res_scoped_sandwich :
+    (∀ (c n₀ m n : Nat), PitassiRazRegularWPHPBound c n₀ → 4 ≤ n → n₀ ≤ n → 2 ^ bpRadius n ≤ m →
+      ∃ π : RegularResProof (wphpCNF m n), 2 ^ (bpRadius n / c) ≤ π.size ∧ π.size ≤ 2 ^ (6 * bpRadius n)) ∧
+    (∀ (c : Nat), 1 ≤ c → RazborovCoreBound c → ∀ (m n r : Nat), c * r ^ 3 ≤ n →
+      (∀ π : RegularResProof (fwphpCNF m n), 2 ^ r ≤ π.size) ∧
+      (∀ δ : DAGResProof (wphpCNF m n), 2 ^ r ≤ δ.size))
+\end{lstlisting}
+
+\section{Tree-Like Lov\'asz--Schrijver Lower Bounds and Integrality Gaps}
+\label{sec:ps12-treels}
+
+Four modules totaling 10,199~LoC and 1,959 declarations (1,058 [54.01\%] choice-free, 1,956 [99.85\%] computable with only 3 private \texttt{noncomputable} helpers, 4/4 \texttt{maxHeartbeats} at 1.6M) formalize Pitassi and Segerlind's tree-like Lov\'asz--Schrijver ($\TreeLSO$, $\TreeLS$, $\TreeLSP$) lower bounds, cross-system separations, and FGLSS integrality gaps~\cite{pitassi2012exponential,lovasz1991cones,grigoriev2002complexity,beame2007lower,schoenebeck2008linear,feige1996interactive}. The development spans four files: \id{TreeLikeLSAndProtectionMatrixCore}, \id{PitassiSegerlindDecisionTreeToLSLift}, \id{PitassiSegerlindTreeLSExpLBAndGaps}, and \id{TreeLikeLovaszSchrijverGapsAtlas}.
+
+\begin{definition}[Tree-Like $\LS_0$/$\LS$/$\LS_+$ Calculi, Branch-and-Project Trees, and FGLSS Graphs]
+\label{def:ps12}
+Over exact rational inequalities \id{QLineq}~$n$ and multilinear polynomials \id{QMLPoly}~$n$:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item Inductive protection operators yield the inclusion chain $N_+(K) \subseteq N(K) \subseteq N_0(K) \subseteq [0,1]^n$ (\id{ls_protection_chain}). Syntactic trees \id{TreeLSPlusTree}~$n$ (\texttt{\#[]}) define \id{TreeLS0Proof}, \id{TreeLSProof}, and \id{TreeLSPlusProof} (with PSD squares via \id{LDLTFactorization}), compiled linearly into $\DAGLS$/$\DAGLSP$ (\id{treeLS_simulation_chain}), alongside $r$-round branch-and-project trees \id{TreeLSBranchProof}~$r$ (\texttt{\#[]}) and \id{TreeLSPlusBranchProof}~$r$ (\id{treeLSPlusBranch_to_treeLSPlus}).
+\item \id{ProtectionDelayer}, \id{AsymProtectionDelayer}, and objective-bound \id{OptProtectionDelayer} witness leaf obstructions directly against protected points, while \id{fglssGraph}~$M$~$b$ maps any $\Ftwo$ linear system $Mx = b$ to a Vertex Cover CNF \id{vcEdgeCNF} satisfying $N - \mathrm{maxSatF2}\,M\,b \le |C|$ (\id{fglss_vertexCover_lb}).
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Tree-Like $\LS$/$\LS_+$ Lifts, Separations, and Integrality Gaps]
+\label{thm:ps12}
+Across the four tree-like $\LS$ modules (\id{tree_like_lovasz_schrijver_gaps_atlas}, \id{pitassi_segerlind_2012_headline}, \Cref{lst:ps12}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Pseudo-Expectation and Centroid Lifting (\id{PitassiSegerlindDecisionTreeToLSLift}):} Degree-$D$ \id{SoSPseudoExpectation} yields $2^{(D-(2r+2))/2}$ leaves in \id{TreeLSPlusBranchProof}~$r$ (via \id{sosPseudo_to_treeLSPlusBranch_exp_lb}), degree-$d$ \id{SAPseudoExpectation} yields $2^{d-(r+1)}$ leaves in \id{TreeLSBranchProof}~$r$ (via \id{saPseudo_to_treeLSBranch_exp_lb}), and ternary centroid compilation embeds \id{TreeLS0Proof} and single-variable $\TreeLSP$ into two-party \id{RealProtocol}s (\id{singleVarLift_to_realProtocol}).
+\item \emph{Expander, Hypercube, Parity, and $\PHP_n$ Separations:} Explicit $8$-uniform expander CNFs ($n \ge 48320$) force $2^{n/4832}$ leaves in linear-round ($r \le n/2416$) \id{TreeLSPlusBranchProof}~$r$ refutations (by \id{explicitExpander_treeLSPlusBranch_linear_rounds_exp_lb}) and $\Omega(n)$ syntactic \id{TreeLSPlusProof} rounds; half-integral delayers give $2^{n-(r+2)}$ leaves on \id{allCubeCNF} and \id{unsatParityCNF}; and $\PHP_n$ separates $\mathsf{TreeLSBranch}(1) \psep \mathsf{TreeLSPlusBranch}(1)$ ($2^{(n-1)-(r+1)}$ vs.\ $1$ leaf, plus $O(n^3)$ \id{TreeLS0Proof}). On \id{pebIndCNF} and $3$-XOR-lifted pyramid \id{pebPyr3XOR} ($O(h^2)$ $\DAGRes$ vs.\ $2^{h-2}$ $\mathsf{TreeLSPlusBranch}(1)$), we verify $\TreeLSO \psep \DAGLS, \DAGLSP$, $\TreeLSO \not\le_p \mathsf{DAG\text{-}LS}_0$, $\TreeLSO \pincomp \DAGRes$, $\mathsf{TreeLSPlusSingleVar} \psep \DAGLSP$, and $\mathsf{TreeLSPlusBranch}(1) \not\le_p \{\DAGRes, \mathsf{DAG\text{-}LS}_0, \DAGLS, \DAGLSP\}$ alongside $\mathsf{TreeLSPlusBranch}(1) \pincomp \DAGRes$.
+\item \emph{Integrality Gaps:} Unconditionally, \id{explicitExpanderMat} yields a $12/11$ $\mathrm{MAX\text{-}8\text{-}XOR}$ gap ($n \ge 48320$, $r \le n/2416$) and a $1 + 1/1530$ FGLSS Vertex Cover gap on $256 n$ vertices ($n \ge 100000$, $r \le n/40000$, $2^{n/40000}$ \id{LSBranchOptProof} leaves); $K_n$ exhibits a $2 - 2/n$ LP and $n-2$-round linear $\LS$ VC gap (\id{completeGraph_linear_ls_vc_gap}); and \id{pitassi_segerlind_7_6_vc_and_2_max3xor_transfer} pushes any $3$-uniform $\Ftwo$ system with a degree-$D$ \id{SoSPseudoExpectation} to an exact $7/6 - \varepsilon/3$ FGLSS VC / $2 - \varepsilon$ $\mathrm{MAX\text{-}3\text{-}XOR}$ gap ($2^{(D - 3(2r+4))/6}$ leaves for objective bound $B > 3m$).
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[language=Lean4,caption={Abridged Pitassi--Segerlind~(2012) separations and integrality gaps from module \id{PNP/TreeLikeLovaszSchrijverGapsAtlas.lean}.},label={lst:ps12}]
+theorem pitassi_segerlind_2012_headline :
+    (... 2^(n/4832) TreeLSPlusBranch(n/2416) expander, 2^(n-(r+2)) cube/parity, & PHP dichotomy ...) ∧
+    (... TreeLSBranch(1) ⊊_p TreeLSPlusBranch(1), TreeLS0 ⊊_p DAG-LS/LS₊, TreeLS0 ⋈_p DAGRes,
+         TreeLSPlusBranch(1) ≰_p {DAGRes, pureLS0DAG, DAG-LS, DAG-LS₊} ...) ∧
+    (... unconditional 12/11 MAX-8-XOR (n ≥ 48320), 1+1/1530 FGLSS VC (n ≥ 100000), K_n gaps ...) ∧
+    (∀ {m n D K : Nat} (M : F2Matrix m n) (b : Fin m → Bool),
+      (∀ i : Fin m, (f2RowSupp M i).length = 3) → SoSPseudoExpectation D (f2LinearSystemCNF M b) →
+      (∀ a : Fin n → Bool, satCountF2 M b a ≤ K) →
+      (fglssVerts M b).length = 4 * m ∧
+      (∀ C : Finset (Fin (fglssVerts M b).length), IsVertexCoverSet (fglssGraph M b) C → 4 * m - K ≤ C.card) ∧
+      (∀ (r : Nat) (B : ℚ), (3 * (m : ℚ)) < B →
+        ∀ π : LSBranchOptProof r false (vcEdgeCNF (fglssGraph M b)) (fun _ => 1) B,
+          2 ^ ((D - 3 * (2 * r + 4)) / 6) ≤ π.tree.leaves))
+\end{lstlisting}
+
+\section{Critical Block Sensitivity Lifting and Bounded-Weight \texorpdfstring{$\TreeCP$}{TreeCP}}
+\label{sec:gp18-cbs}
+
+Four modules totaling 2,669~LoC and 538 declarations (287 [53.35\%] choice-free, 523 [97.21\%] computable with 15 \texttt{noncomputable} definitions, 0/4 \texttt{maxHeartbeats}) formalize Mika G\"o\"os and Toniann Pitassi's critical block sensitivity lifting framework and semantic tree-like Cutting Planes lower bounds~\cite{goos2018communication,huynh2012virtue,kalyanasundaram1992probabilistic,razborov1992distributional} across \id{CriticalBlockSensitivityCore}, \id{GoosPitassiCBSLiftingEngine}, \id{GoosPitassiTseitinAndTreeCPLB}, and \id{CriticalBlockSensitivityAtlas}.
+
+\begin{definition}[Critical Block Sensitivity, the $\VER$ Gadget, and Halfspace Refutation Trees]
+\label{def:gp18}
+Over search relations $R : \mathrm{Assignment}\,n \to O \to \mathrm{Prop}$:
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \id{CbsGe}~$R$~$k$ asserts that every solver $f$ for total $R$ admits a critical input $x$ with $k$ pairwise disjoint sensitive blocks (\id{cbs}~$R$, \texttt{noncomputable}), bounded by decision-tree depth (\id{cbsGe_le_dtDepth}) and certified solver-independently by \id{StrongCriticalBlocks} (\id{cbsGe_of_strong}). \id{TseitinGraph}~$V$~$n$ (\texttt{\#[]}) defines odd-charge total search relations \id{tseitinSearch}.
+\item \id{ver}~$a$~$b : \mathbb{Z}_4 \to \mathbb{Z}_4 \to \mathrm{Bool}$ (\texttt{[propext, Quot.sound]}) satisfies $\VER(\id{bitZ}\,a, \id{bitZ}\,b) = a \land b$, additive flipping $\VER(a+2, b) = \neg\VER(a,b)$, and bijective $8$-seed random self-reduction (\id{ver_rsr}). \id{RandProtocol} models public-coin protocols, and \id{UDisjHard}~$k$~$c_0$~$\varepsilon$ names the unique-disjointness lower-bound hypothesis.
+\item Semantic refutation trees \id{RefTree}~$X$~$Y$~$J$ (\texttt{\#[]}) require leaves to be falsified axioms and internal lines to be implied by their two children; \id{IsHalfspace}~$b$~$L$ (\texttt{[propext]}) abstracts Alice-side $b$-bit integer halfspaces via \id{halfspaceProto}.
+\end{enumerate}
+\end{definition}
+
+\begin{theorem}[Lifting Critical Block Sensitivity to Communication and Bounded-Weight $\TreeCP$]
+\label{thm:gp18}
+Across the four G\"o\"os--Pitassi modules (\id{critical_block_sensitivity_gp18_grand_atlas}, \Cref{lst:gp18}):
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt]
+\item \emph{Exact $\cbs$ Values and Deterministic Lifting:} $\cbs(\id{tseitinStar}\,k) = k$, $\cbs(\id{tseitinDipole}\,k) = k$, and $\cbs(\id{pebFan}\,k) = k+1$. Combining \id{cbsGe_le_dtDepth} with \id{gpw_lifting_rel} gives unconditional $\ge \cbs(R)\cdot\log_2 M / 2$ deterministic communication for $R \circ \mathrm{Ind}_{M^5}^n$ ($M \ge 256n$, \id{gp_det_cbs_lifting_cbs}), instantiated on star, dipole Tseitin, and fan-in pebbling.
+\item \emph{Randomized $\VER$ Reduction and Unconditional Dipole Bounds:} \id{gp_cbs_reduction} reduces any public-coin protocol solving $R \circ \VER^n$ with error $\varepsilon < 1/2$ ($\cbs(R) \ge k$) to a $k$-bit disjointness/intersection protocol of the same cost (invoking \texttt{noncomputable} most-likely-output selector \id{mlf}). Conditional \id{gp_rand_cbs_lifting_of_udisj} derives numeric lifting under explicit \id{UDisjHard}. Unconditionally, embedding inner product mod~$2$ into \id{liftVer}\,(\id{tseitinDipole}~$k$) and applying Lindsey's lemma (\id{ip_rand_lower_bound}) yields $(1-2\varepsilon)^2 2^k \le 4^{\mathrm{cost}}$ (\id{tseitinDipole_ver_rand_lb}) against a $3k$ upper bound.
+\item \emph{Balanced Simulation and Bounded-Weight $\TreeCP$ Lower Bounds:} Centroid splitting (\id{exists_split}) proves any $L$-leaf \id{RefTree} with $c$-bit line protocols solves search in $c\cdot r$ deterministic bits whenever $2^r L \le 3^r$ (\id{refTree_protocol}). Because \id{IsHalfspace}~$b$ costs $b+1$ bits (\id{halfspaceProto_ccCost}, covering Alice weights with $\ell_1$ sum $< 2^{b-1}$ via \id{isHalfspace_linear}), every bounded-weight $\TreeCP$ refutation forces $3^r < 2^r L$ whenever $2(b+1)r < k \log_2 M$ on index-lifted star Tseitin (\id{treeCP_tseitinStar_index}) or $2(b+1)r < k$ on $\VER$-lifted dipole Tseitin (\id{treeCP_tseitinDipole_ver}), i.e., $L \ge (3/2)^{\Omega(k/b)}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{lstlisting}[language=Lean4,caption={Critical block sensitivity lifting and bounded-weight $\TreeCP$ bounds in \id{PNP/CriticalBlockSensitivityAtlas.lean} (abridged).},label={lst:gp18}]
+structure CriticalBlockSensitivityGP18Atlas : Prop where
+  cbs_le_dt : type_of% @cbs_le_of_hasRelDTDepth
+  exact_values : (∀ k, cbs (tseitinStar k).tseitinSearch = k) ∧
+    (∀ k, cbs (tseitinDipole k).tseitinSearch = k) ∧ (∀ k, cbs (pebFan k) = k + 1)
+  det_lifting : type_of% @gp_det_cbs_lifting
+  gp_reduction : type_of% @gp_cbs_reduction
+  rand_lifting_rel_udisj : type_of% @gp_rand_cbs_lifting_of_udisj
+  ip_rand : type_of% @ip_rand_lower_bound
+  dipole_ver_rand : type_of% @tseitinDipole_ver_rand_lb
+  refTree_simulation : type_of% @RefTree.refTree_protocol
+  treeCP_star : type_of% @treeCP_tseitinStar_index
+  treeCP_dipole : type_of% @treeCP_tseitinDipole_ver
+\end{lstlisting}
+
 \section{Scope Boundaries, Audit Methodology, and Related Work}
 \label{sec:boundaries}
 
 \paragraph{Kernel Audit Methodology.}
-We verified all 52 modules against Lean~4.34.0/Mathlib~\cite{moura2021lean4,mathlib2020lean} via meta-level reflection (\texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}). Tables~\ref{tab:claims}, \ref{tab:claims-ext}, and~\ref{tab:claims-v5} log the exact Lean axioms and computability of key exported declarations, and the companion file \texttt{ARTIFACT\_MAP.md} provides a 1-to-1 trace of all 52 modules and line numbers.
+We verified all 72 modules against Lean~4.34.0/Mathlib~\cite{moura2021lean4,mathlib2020lean} via meta-level reflection (\texttt{Lean.collectAxioms} and \texttt{!Lean.isNoncomputable}). Tables~\ref{tab:claims}, \ref{tab:claims-ext}, \ref{tab:claims-v5}, \ref{tab:claims-v6}, and~\ref{tab:claims-v6b} log the exact Lean axioms and computability of key exported declarations, and the companion file \texttt{ARTIFACT\_MAP.md} provides a 1-to-1 trace of all 72 modules and line numbers.
 
 \begin{table}[!tbp]
 \centering
@@ -809,18 +1086,60 @@ Claim / Theorem & Module & Comp. & Verified Lean Axioms \\
 \tid{linSepDelayer} (private helper) & \tid{LinearAndInputResSeparations} & No & \texttt{[propext, Classical.choice, Quot.sound]} \\
 \bottomrule
 \end{tabularx}
-\caption{Kernel audit of representative types, theorems, and the single private \texttt{noncomputable} helper across the 12 new v5 modules ($\TreeResK$ Space, Autarky/Deficiency, and Sub-Resolution).}
+\caption{Kernel audit of representative types, theorems, and the single private \texttt{noncomputable} helper across the 12 v5 modules ($\TreeResK$ Space, Autarky/Deficiency, and Sub-Resolution).}
 \label{tab:claims-v5}
 \end{table}
 
+\begin{table}[!tbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\renewcommand{\arraystretch}{0.76}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.7cm} c >{\raggedright\arraybackslash}p{3.25cm}@{}}
+\toprule
+Claim / Theorem & Module & Comp. & Verified Lean Axioms \\
+\midrule
+\tid{IODAG}, \tid{LitTarget}, \tid{TRFDeriv}, \tid{TSFDeriv}, \tid{SerialFregeProof}, \tid{PKDeriv}, \tid{OccNode}, \tid{EdgeKind} & \tid{SuperconcentratorGraphCore}, \tid{RenamingAndTreeSubstitutionFregeCore}, \tid{BussLogicalFlowGraphsAndPKStructure} & Yes & \texttt{\#[]} \\
+\tid{bpBlockClause}, \tid{HakenCovers}, \tid{RFDeriv}, \tid{pkDeriv_sound}, \tid{lfgNext}, \tid{trfToFDeriv}, \tid{IsHoleOrderedROBP} & \tid{BussPitassiWPHPBinaryTreeCore}, \tid{PitassiRazRegularResWPHPLB}, \tid{BussRenamingFregeEquivEF} & Yes & \texttt{\#[]} / \texttt{[propext]} \\
+\tid{iodagToPebDAG}, \tid{trfToFDeriv_treeSize_sq_le}, \tid{pk_p_simulates_treeFrege}, \tid{bpRadius}, \tid{PitassiRazRegularWPHPBound} & \tid{PTCPebblingExpansionSubgraphCore}, \tid{BussPitassiSubexpResolutionUB}, \tid{PitassiRazRegularResWPHPLB} & Yes & \texttt{[propext, Quot.sound]} \\
+\tid{valiantSC_size_le}, \tid{ptcPebDAG_theta_n_over_log_n}, \tid{pebDAG_valiant_black_pebbling_ub}, \tid{bsiw_ptc_near_optimal_separation}, \tid{superconcentrator_pebbling_grand_atlas} & \tid{SuperconcentratorGraphCore}, \tid{PTCOmegaNOverLogNPebblingLB}, \tid{SuperconcentratorPebblingAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{trf_p_equiv_F}, \tid{rf_p_equiv_ef}, \tid{tsf_p_equiv_ef}, \tid{cutFreePK_lfg_acyclic}, \tid{pk_lfg_cycle_requires_cut_and_ax}, \tid{cutFreePK_maxPaths_le_two_pow_contr}, \tid{pk_p_equiv_dagFrege}, \tid{propositional_proof_lengths_buss95_grand_atlas} & \tid{BussRenamingFregeEquivEF}, \tid{BussLogicalFlowGraphsAndPKStructure}, \tid{PropositionalProofLengthsBussAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{buss_pitassi_wphp_subexp_ub}, \tid{buss_turan_wphp_dagRes_lb}, \tid{holeOrdered_searchROBP_wphp_sandwich}, \tid{weak_pigeonhole_subexp_res_scoped_sandwich}, \tid{weak_pigeonhole_subexp_res_grand_atlas} & \tid{BussPitassiSubexpResolutionUB}, \tid{PitassiRazRegularResWPHPLB}, \tid{WeakPigeonholeSubexpResAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\bottomrule
+\end{tabularx}
+\caption{Kernel audit across the first 12 new v6 modules (PTC~'77 superconcentrator pebbling, Buss~'95 proof-length tiers and $\PK$ LFGs, and BP~'98/PR~'04 $\WPHP^m_n$; see \Cref{tab:claims-v6b} for Pitassi--Segerlind~'12, G\"o\"os--Pitassi~'18, and all 34 \texttt{noncomputable} compiled entries).}
+\label{tab:claims-v6}
+\end{table}
+
+\begin{table}[!tbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\renewcommand{\arraystretch}{0.76}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}X >{\raggedright\arraybackslash}p{5.7cm} c >{\raggedright\arraybackslash}p{3.25cm}@{}}
+\toprule
+Claim / Theorem & Module & Comp. & Verified Lean Axioms \\
+\midrule
+\tid{TreeLSPlusTree}, \tid{TreeLSProof}, \tid{TreeLSBranchProof}, \tid{qLineqToCPLineq}, \tid{TseitinGraph}, \tid{RefTree}, \tid{IsHalfspace}, \tid{halfspaceProto} & \tid{TreeLikeLSAndProtectionMatrixCore}, \tid{PitassiSegerlindDecisionTreeToLSLift}, \tid{CriticalBlockSensitivityCore}, \tid{GoosPitassiTseitinAndTreeCPLB} & Yes & \texttt{\#[]} / \texttt{[propext]} \\
+\tid{ver}, \tid{halfspaceProto_ccCost} & \tid{GoosPitassiCBSLiftingEngine}, \tid{GoosPitassiTseitinAndTreeCPLB} & Yes & \texttt{[propext, Quot.sound]} \\
+\tid{sosPseudo_to_treeLSPlusBranch_exp_lb}, \tid{explicitExpander_treeLSPlusBranch_linear_rounds_exp_lb}, \tid{expander_fglss_vc_treeLSPlus_integrality_gap}, \tid{pitassi_segerlind_7_6_vc_and_2_max3xor_transfer}, \tid{tree_like_lovasz_schrijver_gaps_atlas} & \tid{PitassiSegerlindDecisionTreeToLSLift}, \tid{PitassiSegerlindTreeLSExpLBAndGaps}, \tid{TreeLikeLovaszSchrijverGapsAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{gp_det_cbs_lifting_cbs}, \tid{gp_cbs_reduction}, \tid{gp_rand_cbs_lifting_of_udisj}, \tid{tseitinDipole_ver_rand_lb}, \tid{RefTree.refTree_protocol}, \tid{treeCP_tseitinStar_index}, \tid{treeCP_tseitinDipole_ver}, \tid{critical_block_sensitivity_gp18_grand_atlas} & \tid{GoosPitassiCBSLiftingEngine}, \tid{GoosPitassiTseitinAndTreeCPLB}, \tid{CriticalBlockSensitivityAtlas} & Yes & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{canonicalBipConcentrator}, \tid{valiantSC}, \tid{ptcGraph} (+ 6 builders), \tid{ptcPebDAG}, \tid{ptcHardBlackPebblingFamily}, \tid{ptcHardVertexGameFamily} (+ 3 private) & \tid{SuperconcentratorGraphCore}, \tid{PTCPebblingExpansionSubgraphCore}, \tid{PTCOmegaNOverLogNPebblingLB} & No & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\tid{reachPigeons} (1); private \tid{deriveXor3*} (3); \tid{cbs} (1); \tid{count..gpReduction} (12); \tid{dipoleToIP}, \tid{cpDec} (2) & \tid{PitassiRazRegularResWPHPLB}, \tid{PitassiSegerlindTreeLSExpLBAndGaps}, \tid{CriticalBlockSensitivityCore}, \tid{GoosPitassiCBSLiftingEngine}, \tid{GoosPitassiTseitinAndTreeCPLB} & No & \texttt{[propext, Classical.choice, Quot.sound]} \\
+\bottomrule
+\end{tabularx}
+\caption{Kernel audit across Pitassi--Segerlind~'12 and G\"o\"os--Pitassi~'18 (8 modules) plus all 34 \texttt{noncomputable} compiled entries (33 source definitions plus compiler-generated \tid{pebSegOfCutHeight._unary}) across the 20 new v6 modules.}
+\label{tab:claims-v6b}
+\end{table}
+
 \paragraph{Explicit Scope Boundaries and Caveats.}
-To keep every claim strictly commensurate with the Lean~4 kernel statements, we record seventeen formalization boundaries:
+To keep every claim strictly commensurate with the Lean~4 kernel statements, we record twenty-two formalization boundaries:
 \begin{enumerate}[leftmargin=1.5em,itemsep=1pt,parsep=1pt]
 \item \emph{Pool Resolution vs.\ General $\DAGRes$ and the Role of Restarts:} We verify $\RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$. Whether $\PoolRes$ polynomially simulates $\DAGRes$ (or is strictly weaker) and whether $\mathsf{CDCL}$ \emph{without} restarts polynomially simulates $\DAGRes$ remain classical open problems not settled here~\cite{vangelder2005pool,pipatsrisawat2011power,atserias2011clause,bonet2014improved}. Our polynomial upper bounds carry explicit constants: $\le 7 \times 10^9\,k^6$ for \id{ajpuGtCNF_poolRes_poly_refutation} and $\le 2Z^5$ for \id{cdcl_p_simulates_dagRes}.
 \item \emph{TreeCP Size Measure and Lifted Gadget Size:} \id{TreeCPTree.size} (\id{TreeCPCommunicationCore.lean:99}) counts derivation nodes without coefficient bit-weight penalties. Likewise, \id{pebIndCNF_treeCP_exp_lower_bound} uses polynomial gadget width $m = (128\,\mathrm{tri}(h))^5$ and requires $h \ge 10$ to yield the $2^{\lfloor(h-8)/2\rfloor}$ leaf and size lower bound.
 \item \emph{Beyond Tree-like $\mathrm{Res}(\oplus)$:} \id{pebMaj3CNF_treeResXor_exp_lower_bound} establishes an exponential lower bound for $\TreeResXor$, separating it from $\DAGRes$ and $\DAGResXor$; exponential lower bounds for \emph{regular} $\mathrm{Res}(\oplus)$ remain outside the scope of this work.
 \item \emph{OBDD Weakening and Simulation Conditions:} \id{OBDDConjProof} includes polynomial-time semantic weakening via \id{obddImpliesPair} (formalizing $\OBDD(\land,\mathrm{weakening})$). In turn, \id{obddProj_p_simulates_dagRes} requires existential projection (\id{obddExists}) and does not extend to \id{OBDDConjProof}, while Kraj\'i\v{c}ek's Clique--Coloring bound requires \id{XBeforeY} variable orderings.
-\item \emph{Noncomputability and Heartbeat Footprint:} Across all 107,461 lines (52 modules), exactly 25 definitions are marked \texttt{noncomputable}: 24 baseline helpers (\id{pullbackOrderFromEmb} at line~834 of \id{OBDDReorderingSeparations.lean}, five compactness helpers in \id{RiisCombinatorialGapTheorem}, four \id{ParamLang} sets defined in \id{ParameterizedProofSystemsCore}, private \id{mgtNegProd} in \id{GraphOrderingPrincipleCore}, and thirteen Mathlib multilinear and \id{SAProof} bridges in \id{GalesiLauriaPCDegreeOptimalityLB}) plus one private helper \id{linSepDelayer} (line~2580 of \id{LinearAndInputResSeparations.lean}). All other 24,053 declarations (99.90\%, including 100.0\% across Pool Resolution, $\CDCLRestarts$, Prover--Liar/Merlin--Arthur, $\TreeResK$ Space, and Autarky/Deficiency) remain computable. Twenty of the 52 modules set \texttt{maxHeartbeats} above default (13 baseline modules at \texttt{800000}--\texttt{1600000}, all 4 $\TreeResK$ modules at \texttt{1600000}, and 3 of 4 Autarky/Deficiency modules at \texttt{1600000}; all 4 Sub-Resolution modules compile at default \texttt{200000}), without affecting deterministic kernel checking or adding custom axioms.
+\item \emph{Noncomputability and Heartbeat Footprint:} Across all 137,505 lines (72 modules, 31,386 compiled \texttt{.olean} declarations at \texttt{7521c46b}), 31,327 declarations (99.81\%) are computable, including 100.0\% across Pool Resolution, $\CDCLRestarts$, Prover--Liar/Merlin--Arthur, $\TreeResK$ Space, Autarky/Deficiency, and all four Buss~(1995) modules. Exactly 59 compiled \texttt{.olean} entries are \texttt{noncomputable}: 25 prior v5 items (\Cref{tab:claims,tab:claims-ext,tab:claims-v5}) plus 34 compiled \texttt{.olean} entries across the 20 new v6 modules (\Cref{tab:claims-v6,tab:claims-v6b} and \texttt{ARTIFACT\_MAP.md}). Specifically, these 34 v6 entries comprise 15 classical concentrator/graph selectors across PTC~'77 (14 source definitions plus compiler-generated \id{pebSegOfCutHeight._unary}), \id{reachPigeons} in \id{PitassiRazRegularResWPHPLB}, three private \id{deriveXor3*} helpers in \id{PitassiSegerlindTreeLSExpLBAndGaps}, and 15 witness/selector definitions in G\"o\"os--Pitassi~'18 (\id{cbs}, twelve \id{mlf}/reduction helpers, \id{dipoleToIP}, and \id{cpDec}). Live kernel checking at \texttt{7521c46b} also measures 321 zero-axiom declarations in \id{TreeCPCommunicationCore} (vs.\ 320 in v5). Thirty of the 72 modules raise \texttt{maxHeartbeats} above default (20 prior v5 modules; 3/4 PTC~'77 at \texttt{1200000}; 3/4 Buss~'95 at \texttt{800000}--\texttt{1200000}; 4/4 Pitassi--Segerlind at \texttt{1600000}; default \texttt{200000} for BP~'98/PR~'04 and G\"o\"os--Pitassi~'18), without affecting deterministic kernel checking or adding custom axioms.
 \item \emph{Deterministic Guarded Ordering Principle:} Our $\RegRes \psep \PoolRes$ and $\RegRes \psep \DAGRes$ separations use an explicit deterministic bijection-block guard map \id{ajpuRho} over $N = 27k$ vertices in place of AJPU's probabilistic guard construction, and BIKS OBDD reordering carries an explicit polynomial bound $10^{97}(t+1)^{272}$.
 \item \emph{Parameterized Proof-System Conventions:} In \id{ParameterizedProofSystemsCore}, \id{WeightCPProof} augments Cutting Planes explicitly with the single linear weight inequality $\sum x_i \le k$, and our Tur\'an $k$-clique \id{DAGResProof} dynamic-programming upper bound carries a $2^k$ factor in \id{dmr_bgl_quantitative_bounds} (valid for $\FPTDAGRes$, since $2^k$ depends solely on the parameter $k$).
 \item \emph{$\MGT(G)$ Graph Expander Thresholds and Sherali--Adams Target:} The explicit constant-width expander \id{explicitMGTGraph}~$n$ ($\Delta \le 22$, $(n/2, 31)$-vertex expansion) triggers at $n \ge 64$ for St{\aa}lmarck upper bounds, $n \ge 512$ for Bonet--Galesi $\Omega(\sqrt{N})$ Resolution width ($n/256$), $n \ge 6144$ for Galesi--Lauria all-field $\PC_F$/$\PCR_F$ degree ($n/512$), and $n \ge 12288$ for combined IPS size--degree optimality. The $(n+1)/4 < \SA.\mathrm{degree}$ Sherali--Adams rank bound \id{gtCNF_sa_rank_lb} is proved directly on dense $\GT_n$ ($n \ge 2$).
@@ -833,13 +1152,18 @@ To keep every claim strictly commensurate with the Lean~4 kernel statements, we 
 \item \emph{Bounded-Deficiency $\mathsf{FPT}$ Upper Bound Scope:} In \cref{sec:autarky}, our formalization verifies $\delta^*(F)=0 \Rightarrow \mathsf{SAT}$, Tarsi/Aharoni--Linial $\delta(F) = \delta^*(F) \ge 1$ on $\mathsf{MU}$, singular DP elimination, the $2^{|F| - \delta(F) + 1}$ $\mathsf{MU}$ tree upper bound, and $2^{\Omega(\delta^*)}$ lower bounds at linear deficiency, while leaving Szeider's $2^{O(k)}\mathrm{poly}(n)$ fixed-parameter tree-resolution upper bound~\cite{szeider2004minimal} outside this atlas (and explicitly refuting naive non-singular branching via \id{nonsingular_split_no_strict_deficiency_drop}).
 \item \emph{Sub-Resolution Audit and DOI Corrections:} Direct kernel auditing shows that the core module \id{SubResolutionHierarchyCore} has 752/827 choice-free declarations (imported \id{PSimulates} and Mathlib lemmas introduce \texttt{Classical.choice} in 75 declarations despite an earlier module docstring claiming 100\% choice-freedom). Our bibliography also corrects a 1-digit DOI typo in \id{SubResolutionGrandAtlas.lean} for Buresh-Oppenheim--Pitassi~\cite{bureshoppenheim2007complexity} (actual DOI \nolinkurl{10.2178/jsl/1203350790}, not \texttt{...0789}) and verifies Chang's \emph{J.\ ACM} 1970 page range as 698--707~\cite{chang1970unit} and Goerdt's \emph{SIAM J.\ Comput.}\ 1993 volume and pages as 22(4):661--683~\cite{goerdt1993regular}.
 \item \emph{Open Complexity Conjectures:} Nothing in this artifact settles $\mathsf{P} \neq \NP$, superpolynomial lower bounds for unrestricted Frege, $\PH$ infinitude vs.\ collapse, or $p$-optimality questions.
+\item \emph{General Black Pebbling vs.\ Black--White Pebbling and Valiant DOI Correction:} \id{pebDAG_valiant_black_pebbling_ub} verifies Valiant's cut-based $O(N\log\log N/\log N)$ black-pebbling upper bound~\cite{valiant1976graph}; Hopcroft--Paul--Valiant's tighter $O(N/\log N)$ black-pebbling theorem~\cite{hopcroft1977time} is not yet formalized, and \id{ptcPebDAG_theta_n_over_log_n} establishes black-pebbling tightness (\id{BlackPebblable}) without bounding black--white pebbling (\id{bwPebCost}) on \id{ptcPebDAG}. In addition, our bibliography records Valiant's verified \emph{JCSS} DOI~\nolinkurl{10.1016/S0022-0000(76)80041-4}~\cite{valiant1976graph} (correcting \texttt{...80040-2} in source comments of \id{SuperconcentratorGraphCore.lean}).
+\item \emph{Buss~(1995) $\PK$/LFG Scope and Open Cut Speedups:} \id{PKDeriv} formalizes finite context-splitting propositional Gentzen $\PK$ over \id{BForm} with constructive polynomial exponents ($S^2$--$S^{36}$ across \cref{sec:buss95}), leaving superpolynomial separations between $\EF$ and Frege/$\PK$ open, and distinguishing Carbone--Semmes~(1997)~\cite{carbone1997making} and Carbone--Semmes~(2000)~\cite{carbone2000graphic} from Buss~(1995)~\cite{buss1995some}.
+\item \emph{Arbitrary-Order $\WPHP^m_n$ Resolution Scope:} Unconditional $2^n$ $\TreeRes$ lower bounds (all $m$), Buss--Tur\'an/Haken $2^{\Omega(n^2/m)}$ lower bounds on $\RegRes$/$\DAGRes$~\cite{buss1988resolution}, and the $2^{\lfloor\sqrt{n}\rfloor} \le \SearchROBP \le 2^{6\cdot\mathrm{bpRadius}(n)}$ hole-ordered sandwich ($n \ge 4$, $m \ge 2^{\mathrm{bpRadius}(n)}$) hold unconditionally. Unrestricted non-hole-ordered $\RegRes$ and $\DAGRes$ lower bounds at $m \ge n^2$ remain parameterized explicitly by \id{PitassiRazRegularWPHPBound} and \id{RazborovCoreBound}~\cite{pitassi2004regular,razborov2003resolution}.
+\item \emph{Tree-Like $\LS$/$\LS_+$ Exact Rational Arithmetic and $\SoS$ Expander Hypothesis:} All \id{TreeLS0Proof}, \id{TreeLSProof}, and \id{TreeLSPlusProof} calculi operate over exact $\mathbb{Q}$ without coefficient-magnitude penalties (unlike bounded-weight NOF bounds~\cite{beame2007lower}). The unconditional $12/11$ $\mathrm{MAX\text{-}8\text{-}XOR}$ and $1+1/1530$ FGLSS Vertex Cover gaps instantiate \id{explicitExpanderMat}, whereas \id{pitassi_segerlind_7_6_vc_and_2_max3xor_transfer} takes a degree-$D$ \id{SoSPseudoExpectation} as an explicit hypothesis, omitting construction of a $3$-uniform linear-degree $\SoS$ expander~\cite{schoenebeck2008linear}.
+\item \emph{G\"o\"os--Pitassi Randomized \id{UDisjHard} Scope and Unbounded-Degree CNFs:} Deterministic $\mathrm{Ind}_{M^5}$ lifting, Lindsey $\VER$-dipole $(1-2\varepsilon)^2 2^k \le 4^{\mathrm{cost}}$ bounds, and bounded Alice-weight $\TreeCP$ bounds are unconditional, whereas \id{gp_rand_cbs_lifting_of_udisj} assumes \id{UDisjHard}~\cite{kalyanasundaram1992probabilistic,razborov1992distributional}; further, \id{tseitinStar}, \id{tseitinDipole}, and \id{pebFan} use unbounded degree/fan-in ($\kappa$-routable bounded-degree Tseitin CNFs and pyramid pebbling CNFs of~\cite{goos2018communication} lie outside this scope).
 \end{enumerate}
 
 \paragraph{Related Mechanizations.}
 This work complements several concurrent and foundational formalizations:
 \begin{itemize}[leftmargin=1.5em,itemsep=1pt,parsep=1pt]
 \item \emph{Verified SAT Solvers and Certified Checkers:} Blanchette, Fleury, Lammich, and Weidenbach~\cite{blanchette2018verified} formalize a full CDCL SAT-solver framework in Isabelle/HOL (\texttt{IsaSAT}) supporting unit propagation, clause learning, forgetting, restarts, and incrementality via stepwise refinement, while Cruz-Filipe et al.~\cite{cruzfilipe2017efficient} verify efficient DRAT/LRAT unsatisfiability checkers in Coq and ACL2. Those projects prove soundness, termination, and high-performance code extraction for SAT solving and checking; our work complements them by mechanizing the proof-complexity \emph{polynomial simulations and exponential separations} ($\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$).
-\item \emph{Lean~4 Complexity Libraries and Algebraic Degree Profiles:} \texttt{cslib-frontier}~\cite{barrett2026cslib} provides core CNF Resolution, symmetric literal-level Prover--Delayer games (\id{ProverDelayer.lean}), DPLL refutation bounds (\id{Algorithms/Lean/DPLL/RefutationSize.lean}), the $k=1$ tree-like resolution space base case (\id{Resolution/TreeLikeSpace}), existential pebble width duality (\id{ExistentialPebble.lean}), pyramid pebbling, Ben-Sasson--Wigderson size--width helpers (\id{Resolution/SizeWidth.lean}), read-once branching programs, ParitySystem skeletons, Cutting Planes basics, Spira balancing, parameterized Turing classes (\id{Complexity/Parameterized.lean}, \id{WHierarchy/*}), and the complexity-class Boppana--H{\aa}stad--Zachos theorem $\coNP \subseteq \AM \implies \PH = \Sigma_2^p$ (\id{Classes/ArthurMerlin/Collapse.lean}). Building beyond that $k=1$ space foundation, our atlas adds $k$-DNF $\TreeResK$ Strahler scheduling and \id{DynSatFamily} blackboard $\ResK$ clause-space lower bounds, Kullmann's autarky monoid and lean-kernel dualities with \id{nonsingular_split_no_strict_deficiency_drop}, the fine-grained $\UnitRes$/$\InputRes$/$\OrderedRes$/$\LinearRes$ diamond, $\RegRes = \SearchROBP$, $\GT'_k$, $\PoolRes$, $\CDCLRestarts \pequiv \DAGRes$, asymmetric Prover--Delayer $\PHP_n$ bounds, $\mathrm{LNP}_n$, Riis's combinatorial gap dichotomy, parameterized proof-complexity separations $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$, $\MGT(G)$ size--width/degree optimality, $\TreeCP \psep \DAGCP$, $\TreeResXor \psep \DAGResXor$, Bonet--Buss Frege equivalence, Prover--Liar games, \id{MAProofSystem}/\id{AMProofSystem} characterizations over \id{unSatWord}, and OBDD proof systems. Open Goat's \texttt{pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes symmetric $\TreeRes$ and $\TreeRes(\mathrm{lin}_{\mathbb{Z}})$ Prover--Delayer games (\id{Search/Helpers/Tree/Delayer.lean} and \id{Game.lean}), Ben-Sasson--Wigderson size--width upper bounds (\id{ProofComplexity/Helpers/SizeWidth.lean} and \id{SizeWidth1.lean}), and $\mathrm{BitPHP}$ lifting without $\TreeResK$ dynamical space, autarky/deficiency duality, sub-Resolution incomparability, or $\MGT(G)$ width/degree optimality; Kamil Braun~\cite{braun2026bitphp} formalizes $\mathrm{BitPHP}$ lower bounds for unrestricted $\DAGResXor$; and S{\o}ren Riis's \texttt{degree-profiles-linear-bounds}~\cite{riis2026degree} mechanizes four-way degree profiles and linear degree lower bounds for Nullstellensatz and Polynomial Calculus over fields of positive characteristic (distinct from our first-order $\TreeRes$ gap dichotomy and all-field $\MGT(G)$ optimality). Likewise, \texttt{Foundation}~\cite{saitou2026mechanizing} formalizes first-order arithmetic least-number principles (\id{LeastNumber/Basic.lean}) without propositional $\mathrm{LNP}_n$ or $\TreeRes \psep \RegRes$.
+\item \emph{Lean~4 Complexity Libraries, Proof-Complexity Repositories, and Algebraic Degree Profiles:} \texttt{cslib-frontier}~\cite{barrett2026cslib} provides core CNF Resolution, symmetric literal-level Prover--Delayer games (\id{ProverDelayer.lean}), DPLL refutation bounds (\id{Algorithms/Lean/DPLL/RefutationSize.lean}), the $k=1$ tree-like resolution space base case (\id{Resolution/TreeLikeSpace}), existential pebble width duality (\id{ExistentialPebble.lean}), pebbling primitives (\id{Pebbling/*}), resolution helpers (\id{Resolution/SizeWidth.lean}, \id{Resolution/*}), communication lifting modules (\id{Communication/Lifting/*}), read-once branching programs, ParitySystem skeletons, Cutting Planes basics, Spira balancing, parameterized Turing classes (\id{Complexity/Parameterized.lean}, \id{WHierarchy/*}), and the complexity-class Boppana--H{\aa}stad--Zachos theorem $\coNP \subseteq \AM \implies \PH = \Sigma_2^p$ (\id{Classes/ArthurMerlin/Collapse.lean}). Independently, \texttt{astrogirlnim/SATurday}~\cite{saturday2026lean} formalizes Lean~4.30 size--width resolution bounds (\id{SizeWidth.lean}), monotone calculus (\id{MonotoneCalculus.lean}), Cook--Reckhow infrastructure (\id{CookReckhow.lean}), and $\mathsf{CP}^*$ Clique--Coloring bounds; Open Goat's \texttt{pequalnp-proofs}~\cite{mantinband2026pequalnp} formalizes symmetric $\TreeRes$ and $\TreeRes(\mathrm{lin}_{\mathbb{Z}})$ Prover--Delayer games (\id{Search/Helpers/Tree/Delayer.lean}, \id{Game.lean}), Ben-Sasson--Wigderson size--width upper bounds (\id{ProofComplexity/Helpers/SizeWidth.lean}, \id{SizeWidth1.lean}), and $\mathrm{BitPHP}$ lifting; Kamil Braun~\cite{braun2026bitphp} formalizes $\mathrm{BitPHP}$ lower bounds for unrestricted $\DAGResXor$; S{\o}ren Riis's \texttt{degree-profiles-linear-bounds}~\cite{riis2026degree} mechanizes four-way degree profiles and linear degree lower bounds for Nullstellensatz and Polynomial Calculus over fields of positive characteristic; and \texttt{Foundation}~\cite{saitou2026mechanizing} formalizes first-order arithmetic least-number principles (\id{LeastNumber/Basic.lean}). Building beyond those components, our atlas adds Valiant--Pippenger linear-size superconcentrators and Paul--Tarjan--Celoni $\Theta(m/\log m)$ black pebbling discharging unconditional BSIW, Buss's two-tier proof-length equivalence and Gentzen $\PK$ Logical Flow Graphs, compositional hole-ordered $\WPHP^m_n$ $\SearchROBP$ sandwiches, Pitassi--Segerlind $\TreeLS$/$\TreeLSP$ protection adversaries and FGLSS integrality gaps, G\"o\"os--Pitassi $\cbs$ lifting onto bounded-weight $\TreeCP$, $k$-DNF $\TreeResK$ Strahler and \id{DynSatFamily} clause-space lower bounds, Kullmann's autarky monoid and lean-kernel dualities with \id{nonsingular_split_no_strict_deficiency_drop}, the fine-grained sub-Resolution diamond, $\PoolRes$, $\CDCLRestarts \pequiv \DAGRes$, asymmetric Prover--Delayer $\PHP_n$ bounds, $\mathrm{LNP}_n$, Riis's combinatorial gap dichotomy, parameterized proof-complexity separations $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$, $\MGT(G)$ size--width/degree optimality, $\TreeCP \psep \DAGCP$, $\TreeResXor \psep \DAGResXor$, Bonet--Buss $\NCone$-Frege collapse, Prover--Liar games, \id{MAProofSystem}/\id{AMProofSystem} collapse over \id{unSatWord}, and OBDD reordering separations.
 \item \emph{Cutting Planes and Pseudo-Boolean Proof Checkers:} Borges's \texttt{lean-cutting-planes}~\cite{borges2024cutting} formalizes basic Cutting Planes inference in Lean~4, while \texttt{LeanVIPR}~\cite{song2026leanvipr}, \texttt{PBLean}~\cite{szeider2026pblean}, and HOL4/CakeML's \texttt{CakePB}~\cite{koops2025cakepb} focus on verified certificate checking for VIPR mixed-integer and pseudo-Boolean solvers without proof-complexity separations.
 \item \emph{BDDs and Resolution in Other Provers:} Yaron's \texttt{lean4-bdd}~\cite{yaron2025lean4bdd}, Isabelle's AFP \texttt{ROBDD}~\cite{michaelis2016robdd} and \texttt{Ordered\_Resolution\_Prover}~\cite{schlichtkrull2018ordered}, and Rocq's \texttt{bdds}~\cite{verma2000reflecting} mechanize decision-diagram data structures and first-order resolution algorithms without Atserias--Kolaitis--Vardi, Kraj\'i\v{c}ek, or BIKS refutation complexity.
 \end{itemize}
@@ -847,7 +1171,7 @@ This work complements several concurrent and foundational formalizations:
 \section{Conclusion}
 \label{sec:conclusion}
 
-We have presented a self-contained Lean~4 phase-transition atlas connecting sub-Resolution, tree-like, SAT-solver, space, autarky, DAG-like, parameterized, optimal-tradeoff, interactive, and probabilistic propositional proof systems ($\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$, $\TreeRes \psep \LinearRes$, $\TreeResK$ Strahler and dynamical satisfiability space, Kullmann autarky/lean-kernel duality and deficiency bounds, asymmetric Prover--Delayer games, $\mathrm{LNP}_n$, Riis's first-order gap dichotomy, Cutting Planes, $\mathrm{Res}(\oplus)$, OBDD constraint propagation, parameterized $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$, $\MGT(G)$ optimality of BSW size--width and IPS size--degree trade-offs, unified \id{QueryClass} Skeptic--Liar games, $\NCone$-balanced Frege systems, and Merlin--Arthur proof systems with Boppana--H{\aa}stad--Zachos collapse) across 52 modules totaling 107,461 lines and 24,078 kernel-checked declarations (81.41\% choice-free, 99.90\% computable, zero \texttt{sorry}s, and zero custom axioms). Making the exact proof-theoretic, dynamical-satisfiability, autarky-monoid, unit-propagation absorption, weighted-game, expander-closure, multilinear normal-form, compactness, communication-complexity, matroid, and parallel-amplification invariants explicit in a single typed kernel surfaces subtle definitional dependencies while unifying textbook upper and lower bounds under a shared SAT-certificate architecture. The full public Lean~4 source is available at \url{https://github.com/joshlf/pnp}.
+We have presented a self-contained Lean~4 phase-transition atlas connecting sub-Resolution, tree-like, SAT-solver, space, autarky, pebbling, proof-length, weak pigeonhole, semi-algebraic, lifting, DAG-like, parameterized, optimal-tradeoff, interactive, and probabilistic propositional proof systems across 16 pillars and 72 modules totaling 137,505 lines and 31,386 kernel-checked declarations (78.70\% choice-free, 99.81\% computable, zero \texttt{sorry}s, and zero custom axioms at \texttt{joshlf/pnp@7521c46b}). The verified atlas spans the sub-Resolution diamond ($\UnitRes \pequiv \InputRes \psep \{\TreeRes \pincomp \OrderedRes\} \psep \RegRes \psep \PoolRes \psim \CDCLRestarts \pequiv \DAGRes$, $\TreeRes \psep \LinearRes$), Valiant--Pippenger superconcentrators and Paul--Tarjan--Celoni $\Theta(m/\log m)$ black pebbling discharging unconditional BSIW, Buss's two-tier proof-length equivalence and $\PK$ Logical Flow Graphs, subexponential $\WPHP^m_n$ $\SearchROBP$/$\RegRes$ sandwiches, Pitassi--Segerlind $\TreeLS$/$\TreeLSP$ separations and FGLSS integrality gaps, G\"o\"os--Pitassi $\cbs$ lifting onto bounded-weight $\TreeCP$, $\TreeResK$ Strahler and dynamical satisfiability space, Kullmann autarky/deficiency dualities, asymmetric Prover--Delayer games, $\mathrm{LNP}_n$, Riis's first-order gap dichotomy, $\TreeCP \psep \DAGCP$, $\TreeResXor \psep \DAGResXor$, OBDD constraint propagation, parameterized $\FPTTreeRes \fptsep \FPTDAGRes \fptsim \FPTCP$, $\MGT(G)$ optimality of BSW size--width and IPS size--degree trade-offs, unified \id{QueryClass} Skeptic--Liar games, $\NCone$-balanced Frege systems, and Merlin--Arthur proof systems with Boppana--H{\aa}stad--Zachos collapse. Making the exact proof-theoretic, dynamical-satisfiability, autarky-monoid, superconcentrator-pebbling, flow-graph, protection-matrix, critical-block-sensitivity, unit-propagation absorption, weighted-game, expander-closure, multilinear normal-form, compactness, communication-complexity, and parallel-amplification invariants explicit in a single typed kernel surfaces subtle definitional dependencies while unifying classical upper and lower bounds under a shared SAT-certificate architecture. The full public Lean~4 source is available at \url{https://github.com/joshlf/pnp}.
 
 \FloatBarrier
 {\small
