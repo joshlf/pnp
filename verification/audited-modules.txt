@@ -11,6 +11,9 @@ PNP.ABSRWAC0PHPLowerBounds
 PNP.ABSRWBoundaryExpansion
 PNP.ABSRWGeneratorCore
 PNP.ABSRWGeneratorLowerBounds
+PNP.ABSRWPCMonomialSpaceAndFregeSpace
+PNP.ABSRWResolutionClauseSpaceLowerBounds
+PNP.ABSRWUnifiedProofSpaceCore
 PNP.AC02FregeResXorSim
 PNP.AC02FregeWRPBarrier
 PNP.AC02FregeWRPBarrierCore
@@ -371,11 +374,13 @@ PNP.BussHierarchyConservationBB
 PNP.BussHierarchyOracleAlgebra
 PNP.BussHierarchyWitnessingCore
 PNP.BussLineCountAndSpeedupTheorem
+PNP.BussLogicalFlowGraphsAndPKStructure
 PNP.BussMintsExistentialPropertyAndPLS
 PNP.BussMintsLocalSearchDPAlgorithm
 PNP.BussPudlakFregeGameEquiv
 PNP.BussPudlakGameToFrege
 PNP.BussPudlakLiarGameCore
+PNP.BussRenamingFregeEquivEF
 PNP.BussS12Witnessing
 PNP.BussS12WitnessingCore
 PNP.BussThapenBitPHPSPRProofs
@@ -1066,6 +1071,7 @@ PNP.ProofComplexityGeneratorsCore
 PNP.ProofHardnessAmplificationAtlas
 PNP.ProofSystemsWithAdviceCore
 PNP.PropositionalLiarGamesCore
+PNP.PropositionalProofLengthsBussAtlas
 PNP.PropositionalRamseyCore
 PNP.PudlakCryptographicAndOracleSeparations
 PNP.PudlakCuttingPlanesLowerBound
@@ -1201,6 +1207,7 @@ PNP.RelativizedT12PLSWitnessing
 PNP.RelativizedT12VsT22Separation
 PNP.RelativizedWPHPDNFAtlas
 PNP.RelativizedWPHPRestingCore
+PNP.RenamingAndTreeSubstitutionFregeCore
 PNP.ReplacementInWeakArithmeticAtlas
 PNP.Res2BottleneckLowerBoundsAtlas
 PNP.Res2ProvesResolutionReflection
@@ -1385,6 +1392,7 @@ PNP.TreeVsDAGNearOptimalResolutionAtlas
 PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
 PNP.UnextractableInvariants
+PNP.UnifiedPropositionalSpaceABSRWAtlas
 PNP.UniformEPrMANearMaxBounds
 PNP.UniformEPrMANearMaxCheck
 PNP.UniformEPrMANearMaxCore

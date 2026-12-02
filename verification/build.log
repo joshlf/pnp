@@ -1,7 +1,7 @@
-ℹ [4667/5045] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4670/4860] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4788/5045] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4791/4860] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,14 +1838,18 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [5015/5045] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [5020/5057] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [5043/5049] Built PNP.ProofSystemsWithAdviceCore (8.4s)
-✔ [5044/5049] Built PNP.CookKrajicekKPTAdviceCollapse (6.2s)
-✔ [5045/5049] Built PNP.CookKrajicekPHCollapsesFromBA (9.9s)
-✔ [5046/5049] Built PNP.NPInPPolyProvabilityAtlas (4.4s)
-✔ [5047/5049] Built PNP (6.8s)
-ℹ [5048/5049] Built PNP.AxiomAudit (311s)
-info: PNP/AxiomAudit.lean:1548:0: AXIOM_AUDIT_OK declarations=601256 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (5049 jobs).
+✔ [5047/5057] Built PNP.RenamingAndTreeSubstitutionFregeCore (12s)
+✔ [5048/5057] Built PNP.ABSRWUnifiedProofSpaceCore (13s)
+✔ [5049/5057] Built PNP.BussRenamingFregeEquivEF (6.0s)
+✔ [5050/5057] Built PNP.ABSRWResolutionClauseSpaceLowerBounds (23s)
+✔ [5051/5057] Built PNP.ABSRWPCMonomialSpaceAndFregeSpace (15s)
+✔ [5052/5057] Built PNP.UnifiedPropositionalSpaceABSRWAtlas (6.1s)
+✔ [5053/5057] Built PNP.BussLogicalFlowGraphsAndPKStructure (96s)
+✔ [5054/5057] Built PNP.PropositionalProofLengthsBussAtlas (5.3s)
+✔ [5055/5057] Built PNP (7.3s)
+ℹ [5056/5057] Built PNP.AxiomAudit (321s)
+info: PNP/AxiomAudit.lean:1556:0: AXIOM_AUDIT_OK declarations=605507 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (5057 jobs).
