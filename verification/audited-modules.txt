@@ -452,6 +452,8 @@ PNP.ConstantDepthProofHierarchyAtlas
 PNP.ConstantFormulaSpaceFregeAndAC0
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
+PNP.CookKrajicekKPTAdviceCollapse
+PNP.CookKrajicekPHCollapsesFromBA
 PNP.CookMoriokaTreeRecVNC1Core
 PNP.CookMoriokaVNC1FregeTranslation
 PNP.CookMoriokaVNC1HierarchyAndWitness
@@ -906,6 +908,7 @@ PNP.MultilinearTseitinAndSeparations
 PNP.MultipartyNOFAndLSProtocolCore
 PNP.MultiplexorAndKRWToPNotInNC1
 PNP.MultivariateHenselFactorLifting
+PNP.NPInPPolyProvabilityAtlas
 PNP.NarrowProofsMaximallyLongAtlas
 PNP.NarrowSpaciousPebblingCore
 PNP.NarrowVsSpaciousResolutionAtlas
@@ -1061,6 +1064,7 @@ PNP.ProofComplexityDiagonalizationAtlas
 PNP.ProofComplexityGenerators
 PNP.ProofComplexityGeneratorsCore
 PNP.ProofHardnessAmplificationAtlas
+PNP.ProofSystemsWithAdviceCore
 PNP.PropositionalLiarGamesCore
 PNP.PropositionalRamseyCore
 PNP.PudlakCryptographicAndOracleSeparations

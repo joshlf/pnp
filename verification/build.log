@@ -1,7 +1,7 @@
-ℹ [4640/4824] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4667/5045] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4761/4824] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4788/5045] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,24 +1838,14 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [5001/5045] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [5015/5045] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [5029/5045] Built PNP.RossmanAC0GraphPatternCore (7.2s)
-✔ [5030/5045] Built PNP.BijectivePebbleGameAndCountingLogicCore (10s)
-✔ [5031/5045] Built PNP.RossmanBoundedDepthSensitivityCore (10s)
-✔ [5032/5045] Built PNP.AtseriasManevaSAToCountingLogicSandwich (9.2s)
-✔ [5033/5045] Built PNP.RossmanAC0KCliqueLowerBound (4.9s)
-✔ [5034/5045] Built PNP.MultilinearTseitinAndSeparations (22s)
-✔ [5035/5045] Built PNP.MultilinearAlgebraicProofAtlas (4.2s)
-✔ [5036/5045] Built PNP.AC0KCliqueLowerBoundAtlas (5.3s)
-✔ [5037/5045] Built PNP.ABERes2RandomAndExpanderLB (6.3s)
-✔ [5038/5045] Built PNP.BPSLovaszSchrijverLowerBounds (9.4s)
-✔ [5039/5045] Built PNP.Res2BottleneckLowerBoundsAtlas (5.8s)
-✔ [5040/5045] Built PNP.LovaszSchrijverNOFLowerBoundsAtlas (5.9s)
-✔ [5041/5045] Built PNP.AtseriasManevaCFISheraliAdamsLowerBound (20s)
-✔ [5042/5045] Built PNP.SheraliAdamsCountingLogicAtlas (4.3s)
-✔ [5043/5045] Built PNP (6.7s)
-ℹ [5044/5045] Built PNP.AxiomAudit (322s)
-info: PNP/AxiomAudit.lean:1544:0: AXIOM_AUDIT_OK declarations=600502 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (5045 jobs).
+✔ [5043/5049] Built PNP.ProofSystemsWithAdviceCore (8.4s)
+✔ [5044/5049] Built PNP.CookKrajicekKPTAdviceCollapse (6.2s)
+✔ [5045/5049] Built PNP.CookKrajicekPHCollapsesFromBA (9.9s)
+✔ [5046/5049] Built PNP.NPInPPolyProvabilityAtlas (4.4s)
+✔ [5047/5049] Built PNP (6.8s)
+ℹ [5048/5049] Built PNP.AxiomAudit (311s)
+info: PNP/AxiomAudit.lean:1548:0: AXIOM_AUDIT_OK declarations=601256 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (5049 jobs).

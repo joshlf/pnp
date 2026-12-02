@@ -453,6 +453,8 @@ import PNP.ConstantDepthProofHierarchyAtlas
 import PNP.ConstantFormulaSpaceFregeAndAC0
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
+import PNP.CookKrajicekKPTAdviceCollapse
+import PNP.CookKrajicekPHCollapsesFromBA
 import PNP.CookMoriokaTreeRecVNC1Core
 import PNP.CookMoriokaVNC1FregeTranslation
 import PNP.CookMoriokaVNC1HierarchyAndWitness
@@ -907,6 +909,7 @@ import PNP.MultilinearTseitinAndSeparations
 import PNP.MultipartyNOFAndLSProtocolCore
 import PNP.MultiplexorAndKRWToPNotInNC1
 import PNP.MultivariateHenselFactorLifting
+import PNP.NPInPPolyProvabilityAtlas
 import PNP.NarrowProofsMaximallyLongAtlas
 import PNP.NarrowSpaciousPebblingCore
 import PNP.NarrowVsSpaciousResolutionAtlas
@@ -1062,6 +1065,7 @@ import PNP.ProofComplexityDiagonalizationAtlas
 import PNP.ProofComplexityGenerators
 import PNP.ProofComplexityGeneratorsCore
 import PNP.ProofHardnessAmplificationAtlas
+import PNP.ProofSystemsWithAdviceCore
 import PNP.PropositionalLiarGamesCore
 import PNP.PropositionalRamseyCore
 import PNP.PudlakCryptographicAndOracleSeparations
