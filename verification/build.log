@@ -1,7 +1,7 @@
-ℹ [4516/4830] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4512/4830] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4541/4830] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4537/4830] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,9 +1838,19 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4788/4830] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4782/4830] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-ℹ [4829/4830] Replayed PNP.AxiomAudit
-info: PNP/AxiomAudit.lean:1361:0: AXIOM_AUDIT_OK declarations=556966 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4830 jobs).
+✔ [4823/4834] Built PNP.QueryTFNPAndProofDualityCore (12s)
+✔ [4824/4834] Built PNP.GKRSMonotoneCircuitFromTFNP (14s)
+✔ [4825/4834] Built PNP.AlgebraicEquationalFregeCore (27s)
+✔ [4826/4834] Built PNP.MultilinearAlgFregeSimulation (17s)
+✔ [4827/4834] Built PNP.MultilinearAlgebraicProofAtlas (3.0s)
+✔ [4828/4834] Built PNP.GrigorievHirschPHPFormulaProof (31s)
+✔ [4829/4834] Built PNP.AlgebraicFormulaVsMonomialGrandAtlas (9.3s)
+✔ [4830/4834] Built PNP.GKRSTFNPBlackBoxAndMonotoneSeps (42s)
+✔ [4831/4834] Built PNP.MonotoneTFNPDualityAtlas (6.7s)
+✔ [4832/4834] Built PNP (6.7s)
+ℹ [4833/4834] Built PNP.AxiomAudit (294s)
+info: PNP/AxiomAudit.lean:1365:0: AXIOM_AUDIT_OK declarations=557856 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4834 jobs).

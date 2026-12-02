@@ -541,6 +541,8 @@ PNP.GGKSResolutionLifting
 PNP.GKKSDepth4ChasmFrontier
 PNP.GKKSFischerDepth3Chasm
 PNP.GKMPDagLiftingAndRRefLB
+PNP.GKRSMonotoneCircuitFromTFNP
+PNP.GKRSTFNPBlackBoxAndMonotoneSeps
 PNP.GPWBlockMinEntropyDensityRestore
 PNP.GPWQueryToCommLiftingTheorem
 PNP.GalesiKolodziejczykThapenPCRSpace
@@ -753,6 +755,7 @@ PNP.MonotoneKWAndRazborovBarrier
 PNP.MonotoneNCHierarchyCore
 PNP.MonotoneNCHierarchySeparations
 PNP.MonotoneSequentMLKCore
+PNP.MonotoneTFNPDualityAtlas
 PNP.MonotoneUnsatCertificateCore
 PNP.MonotoneVsNonMonotoneProofsAtlas
 PNP.MorgensternBoundedCoeffLinearLB
@@ -967,6 +970,7 @@ PNP.QuantifiedFregeGEquiv
 PNP.QuantifiedRATProofSystemCore
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
+PNP.QueryTFNPAndProofDualityCore
 PNP.QueryTFNPAndReductionsCore
 PNP.QueryTFNPProofComplexityBridge
 PNP.QueryTFNPProofComplexityResBridge

@@ -542,6 +542,8 @@ import PNP.GGKSResolutionLifting
 import PNP.GKKSDepth4ChasmFrontier
 import PNP.GKKSFischerDepth3Chasm
 import PNP.GKMPDagLiftingAndRRefLB
+import PNP.GKRSMonotoneCircuitFromTFNP
+import PNP.GKRSTFNPBlackBoxAndMonotoneSeps
 import PNP.GPWBlockMinEntropyDensityRestore
 import PNP.GPWQueryToCommLiftingTheorem
 import PNP.GalesiKolodziejczykThapenPCRSpace
@@ -754,6 +756,7 @@ import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MonotoneNCHierarchyCore
 import PNP.MonotoneNCHierarchySeparations
 import PNP.MonotoneSequentMLKCore
+import PNP.MonotoneTFNPDualityAtlas
 import PNP.MonotoneUnsatCertificateCore
 import PNP.MonotoneVsNonMonotoneProofsAtlas
 import PNP.MorgensternBoundedCoeffLinearLB
@@ -968,6 +971,7 @@ import PNP.QuantifiedFregeGEquiv
 import PNP.QuantifiedRATProofSystemCore
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
+import PNP.QueryTFNPAndProofDualityCore
 import PNP.QueryTFNPAndReductionsCore
 import PNP.QueryTFNPProofComplexityBridge
 import PNP.QueryTFNPProofComplexityResBridge
