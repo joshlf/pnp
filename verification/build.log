@@ -1,4 +1,4 @@
-ℹ [4465/4615] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4468/4742] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1835,14 +1835,18 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4720/4767] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4723/4742] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4761/4767] Built PNP.BoundedReplacementSchemaCore (28s)
-✔ [4762/4767] Built PNP.CookThapenKPTWitnessingCore (27s)
-✔ [4763/4767] Built PNP.CookThapenPVReplacementBarrier (15s)
-✔ [4764/4767] Built PNP.ReplacementInWeakArithmeticAtlas (2.9s)
-✔ [4765/4767] Built PNP (4.6s)
-ℹ [4766/4767] Built PNP.AxiomAudit (274s)
-info: PNP/AxiomAudit.lean:1300:0: AXIOM_AUDIT_OK declarations=539028 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4767 jobs).
+✔ [4765/4775] Built PNP.SymmetryRuleResolutionCore (6.3s)
+✔ [4766/4775] Built PNP.RealCommunicationAndDAGProtocolCore (7.4s)
+✔ [4767/4775] Built PNP.KrishnamurthySymResUpperBounds (7.7s)
+✔ [4768/4775] Built PNP.DRNVRealCommRoundLifting (10s)
+✔ [4769/4775] Built PNP.UrquhartAsymmetricSymResLowerBounds (8.6s)
+✔ [4770/4775] Built PNP.CuttingPlanesTimeSpaceTradeoffs (6.0s)
+✔ [4771/4775] Built PNP.SymmetryProofComplexityAtlas (3.8s)
+✔ [4772/4775] Built PNP.RealCommunicationLiftingSpaceAtlas (4.7s)
+✔ [4773/4775] Built PNP (4.6s)
+ℹ [4774/4775] Built PNP.AxiomAudit (276s)
+info: PNP/AxiomAudit.lean:1308:0: AXIOM_AUDIT_OK declarations=541391 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4775 jobs).

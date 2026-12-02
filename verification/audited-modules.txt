@@ -391,11 +391,13 @@ PNP.CounterexampleSearch
 PNP.CuttingPlanesAutomatabilityHardness
 PNP.CuttingPlanesRealInterpolationAtlas
 PNP.CuttingPlanesRealInterpolationCore
+PNP.CuttingPlanesTimeSpaceTradeoffs
 PNP.CuttingPlanesVerifierCore
 PNP.CuttingPlanesWordArith
 PNP.DAGResolutionVerifier
 PNP.DAGResolutionWidthSize
 PNP.DAGResolutionWordCore
+PNP.DRNVRealCommRoundLifting
 PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DashLSPlusSDPInterpolation
 PNP.DecoderResources
@@ -628,6 +630,7 @@ PNP.KrajicekResKWPHPExpanderCore
 PNP.KrajicekResKWPHPLowerBoundCore
 PNP.KrajicekResKWPHPSwitchCore
 PNP.KreiselNCI
+PNP.KrishnamurthySymResUpperBounds
 PNP.LJPropositional
 PNP.LSAndLSPlusDAGProofCore
 PNP.LSPlusExponentialSizeLowerBounds
@@ -968,6 +971,8 @@ PNP.RazborovPseudoWidthWPHPCore
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
 PNP.ReadingTranslation
+PNP.RealCommunicationAndDAGProtocolCore
+PNP.RealCommunicationLiftingSpaceAtlas
 PNP.ReckhowBasisIndependenceTheorem
 PNP.RectangleDAGCore
 PNP.RegisterMachineBlock
@@ -1104,6 +1109,8 @@ PNP.SubsetSumROABPIPSLowerBound
 PNP.SubstructuralICCGrandAtlas
 PNP.SumOfSquaresCoreAndDuality
 PNP.SymmetricAlternationKannan
+PNP.SymmetryProofComplexityAtlas
+PNP.SymmetryRuleResolutionCore
 PNP.SyntacticMultilinearCalculusCore
 PNP.T12PLSCore
 PNP.T12ToG1BitNot
@@ -1178,6 +1185,7 @@ PNP.UniformSATRefuter
 PNP.UniformTC0ArithmeticLowerBounds
 PNP.UniversalMachineNKt
 PNP.UniversalRelationKRWLowerBound
+PNP.UrquhartAsymmetricSymResLowerBounds
 PNP.V0AndV1LocalSearchWitnessing
 PNP.V0ExtSubstCong
 PNP.V0V1SearchPrincipleExtensions
