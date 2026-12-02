@@ -186,7 +186,10 @@ PNP.BeckmannBussSecondOrderLIK
 PNP.BeckmannBussV2LIProvability
 PNP.BellantoniCookFPCharacterization
 PNP.BellantoniCookSafeRecCore
+PNP.BenSassonDAGSizeSpaceTradeoffs
 PNP.BenSassonImpagliazzoRandomPCRLB
+PNP.BenSassonTreeSpaceLowerBounds
+PNP.BenSassonTreeVsDAGSpaceCore
 PNP.BerkholzResolutionWidthHardness
 PNP.BerkowitzNC2DeterminantCore
 PNP.BeyersdorffGalesiLauriaCliqueDPLLLB
@@ -1209,6 +1212,7 @@ PNP.ResolutionBlackboardSpaceCore
 PNP.ResolutionDepthAndSearchTreeCore
 PNP.ResolutionDepthComplexityAtlas
 PNP.ResolutionPebbleGameEquivAtlas
+PNP.ResolutionSizeSpaceTradeoffsBenSassonAtlas
 PNP.ResolutionSpaceTimeGrandAtlas
 PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas

@@ -185,7 +185,10 @@ import PNP.BeckmannBussSecondOrderLIK
 import PNP.BeckmannBussV2LIProvability
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
+import PNP.BenSassonDAGSizeSpaceTradeoffs
 import PNP.BenSassonImpagliazzoRandomPCRLB
+import PNP.BenSassonTreeSpaceLowerBounds
+import PNP.BenSassonTreeVsDAGSpaceCore
 import PNP.BerkholzResolutionWidthHardness
 import PNP.BerkowitzNC2DeterminantCore
 import PNP.BeyersdorffGalesiLauriaCliqueDPLLLB
@@ -1208,6 +1211,7 @@ import PNP.ResolutionBlackboardSpaceCore
 import PNP.ResolutionDepthAndSearchTreeCore
 import PNP.ResolutionDepthComplexityAtlas
 import PNP.ResolutionPebbleGameEquivAtlas
+import PNP.ResolutionSizeSpaceTradeoffsBenSassonAtlas
 import PNP.ResolutionSpaceTimeGrandAtlas
 import PNP.ResolutionTimeSpaceTradeoffAtlas
 import PNP.ResolutionWidthGameAndSAAtlas
