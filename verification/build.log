@@ -1,4 +1,4 @@
-ℹ [4419/4636] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4433/4553] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1835,35 +1835,16 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4671/4736] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4695/4742] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4709/4736] Built PNP.WeakPigeonholeResArbitraryMCore (6.0s)
-✔ [4710/4736] Built PNP.CDCLClauseLearning1UIPCore (9.3s)
-✔ [4711/4736] Built PNP.IntuitionisticSequentLJAndHarropCore (12s)
-✔ [4712/4736] Built PNP.RazborovPseudoWidthWPHPCore (5.2s)
-✔ [4713/4736] Built PNP.AFTBoundedWidthCDCLSimulation (7.1s)
-✔ [4714/4736] Built PNP.BussMintsLocalSearchDPAlgorithm (4.6s)
-✔ [4715/4736] Built PNP.RazRazborovWPHPDAGResLB (4.9s)
-✔ [4716/4736] Built PNP.AFTBoundedTreeWidthAndRestartBounds (5.1s)
-✔ [4717/4736] Built PNP.WeakPigeonholeResolutionAtlas (3.9s)
-✔ [4718/4736] Built PNP.QBFBlackboardSpaceCore (25s)
-✔ [4719/4736] Built PNP.CDCLWidthAndRestartsAtlas (4.5s)
-✔ [4720/4736] Built PNP.BussMintsExistentialPropertyAndPLS (9.1s)
-✔ [4721/4736] Built PNP.RelativizedBussSi2VsTi2Separation (29s)
-✔ [4722/4736] Built PNP.FeasibleDisjunctionAndConstructiveProofAtlas (3.2s)
-✔ [4723/4736] Built PNP.BussArbitraryHierarchyGrandAtlas (3.6s)
-✔ [4724/4736] Built PNP.QBFTreeStrahlerSpaceCore (9.8s)
-✔ [4725/4736] Built PNP.BonacinaGalesiMatchingFamiliesCore (42s)
-✔ [4726/4736] Built PNP.BonacinaGalesiPHPAndGraphSpaceLB (5.9s)
-✔ [4727/4736] Built PNP.QBFExistentialSpaceBridge (18s)
-✔ [4728/4736] Built PNP.QBFStrategyCapacitySpaceLB (8.1s)
-✔ [4729/4736] Built PNP.QBFQuantifierGatedSpaceLB (8.4s)
-✔ [4730/4736] Built PNP.QBFSpaceHierarchyAndTradeoffs (7.0s)
-✔ [4731/4736] Built PNP.QBFProofSpaceGrandAtlas (5.0s)
-✔ [4732/4736] Built PNP.BonacinaGalesiRandomKCNFSpaceLB (53s)
-✔ [4733/4736] Built PNP.AlgebraicMonomialSpaceFrameworkAtlas (5.3s)
-✔ [4734/4736] Built PNP (4.8s)
-ℹ [4735/4736] Built PNP.AxiomAudit (263s)
-info: PNP/AxiomAudit.lean:1269:0: AXIOM_AUDIT_OK declarations=526073 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4736 jobs).
+✔ [4734/4742] Built PNP.GeneralFregeSystemsAndBasesCore (17s)
+✔ [4735/4742] Built PNP.BasisFormulaBalancing (23s)
+✔ [4736/4742] Built PNP.ReckhowBasisIndependenceTheorem (26s)
+✔ [4737/4742] Built PNP.BalancedTreeFregeDivConq (25s)
+✔ [4738/4742] Built PNP.BonetBussTreeFregeAndDeductionSim (45s)
+✔ [4739/4742] Built PNP.FregeRobustnessAndInvarianceAtlas (3.4s)
+✔ [4740/4742] Built PNP (4.8s)
+ℹ [4741/4742] Built PNP.AxiomAudit (257s)
+info: PNP/AxiomAudit.lean:1275:0: AXIOM_AUDIT_OK declarations=531112 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4742 jobs).

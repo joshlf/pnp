@@ -132,6 +132,8 @@ PNP.BKZModularApproximateCountingCore
 PNP.BKZTodaCollapseBoundedArith
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
+PNP.BalancedTreeFregeDivConq
+PNP.BasisFormulaBalancing
 PNP.BatcherMonotoneThresholdProofs
 PNP.BaurStrassenReverseGradientCore
 PNP.BellantoniCookFPCharacterization
@@ -246,6 +248,7 @@ PNP.BonacinaGalesiMatchingFamiliesCore
 PNP.BonacinaGalesiPHPAndGraphSpaceLB
 PNP.BonacinaGalesiRandomKCNFSpaceLB
 PNP.BonacinaTotalSpaceLowerBounds
+PNP.BonetBussTreeFregeAndDeductionSim
 PNP.BonetGalesiWidthOptimalityLB
 PNP.BonetPitassiRazCRTModExp
 PNP.BonetPitassiRazCRTPow
@@ -486,6 +489,7 @@ PNP.FramedCallCandidate
 PNP.FramedCallLayout
 PNP.FramedCallTableFacts
 PNP.FregeAndEFForallRedCore
+PNP.FregeRobustnessAndInvarianceAtlas
 PNP.FregeTreeAndDepthCore
 PNP.FregeTreeAndLogDepthEquiv
 PNP.FreshBlock
@@ -500,6 +504,7 @@ PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiLauriaPCDegreeOptimalityLB
 PNP.GalesiPudlakThapenCPSpace
 PNP.GameInductionAndKTurnSearchCore
+PNP.GeneralFregeSystemsAndBasesCore
 PNP.GrandBarrierSynthesis
 PNP.GraphBijectivePHPExpanderResLB
 PNP.GraphBranchWidthAndTreeWidthCore
@@ -942,6 +947,7 @@ PNP.RazborovPseudoWidthWPHPCore
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
 PNP.ReadingTranslation
+PNP.ReckhowBasisIndependenceTheorem
 PNP.RectangleDAGCore
 PNP.RegisterMachineBlock
 PNP.RegularResAndROBP
