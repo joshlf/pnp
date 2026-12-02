@@ -55,6 +55,7 @@ import PNP.AlgebraicFormulaVsMonomialGrandAtlas
 import PNP.AlgebraicGradientAndSuperlinearAtlas
 import PNP.AlgebraicGraphColoringAtlas
 import PNP.AlgebraicGraphColoringEncodingCore
+import PNP.AlgebraicModularCountingBIKPRSAtlas
 import PNP.AlgebraicMonomialSpaceFrameworkAtlas
 import PNP.AlgebraicNaturalProofsBarrier
 import PNP.AlgebraicNaturalProofsCore
@@ -142,6 +143,9 @@ import PNP.BIKPPAllPrimeAlgebraicIncomparability
 import PNP.BIKPPNullstellensatzDesignCore
 import PNP.BIKPPNullstellensatzDesignLB
 import PNP.BIKPPWBijectivePHPAC0FregeLB
+import PNP.BIKPRSAC0ModPFregeTranslationBridge
+import PNP.BIKPRSCrossModulusDesignLowerBound
+import PNP.BIKPRSModularCountingNSBasisCore
 import PNP.BIPSFBDDAndCachingLowerBounds
 import PNP.BIPSFormulaCachingSeparations
 import PNP.BISIndependentSetWidthAndSizeLB
@@ -570,6 +574,8 @@ import PNP.GraphColoringProofComplexityAtlas
 import PNP.GraphIndependentSetProofComplexityAtlas
 import PNP.GraphKColoringCNFCore
 import PNP.GraphOrderingPrincipleCore
+import PNP.GridTseitinAC0FregeAtlas
+import PNP.GridTseitinBlockAndKTreeCore
 import PNP.GrigorievHirschPHPFormulaProof
 import PNP.GrigorievKnapsackSoSLowerBound
 import PNP.GroebnerMonomialOrderCore
@@ -586,6 +592,8 @@ import PNP.HardMatrixIdentitiesF2IPS
 import PNP.HardMatrixIdentitiesIPS
 import PNP.HardMatrixIdentitiesIPSAndLA
 import PNP.HardnessVsRandomnessNW
+import PNP.HastadGridTseitinLowerBound
+import PNP.HastadGridTseitinSwitchingCore
 import PNP.HenkinDQBFAndDependencyCalc
 import PNP.HerbrandAndCutFreeLKCore
 import PNP.HesseAllenderBarringtonUniformIMUL

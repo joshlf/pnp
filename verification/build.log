@@ -1,7 +1,7 @@
-ℹ [4536/4796] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4542/4641] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4599/4796] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [4607/4641] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1838,22 +1838,18 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [4846/4900] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [4858/4908] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [4886/4900] Built PNP.ResolutionDepthAndSearchTreeCore (7.0s)
-✔ [4887/4900] Built PNP.UrquhartDepthAdversaryEngine (4.5s)
-✔ [4888/4900] Built PNP.FormulaCachingAndFBDDCore (16s)
-✔ [4889/4900] Built PNP.HajosCalculusCore (17s)
-✔ [4890/4900] Built PNP.UrquhartTseitinAndPHPDepthLB (11s)
-✔ [4891/4900] Built PNP.ResolutionDepthComplexityAtlas (4.3s)
-✔ [4892/4900] Built PNP.BIPSFormulaCachingSeparations (21s)
-✔ [4893/4900] Built PNP.BIPSFBDDAndCachingLowerBounds (5.4s)
-✔ [4894/4900] Built PNP.MemoizedDPLLAndCachingAtlas (5.2s)
-✔ [4895/4900] Built PNP.ExtendedFregeSimulatesHajos (196s)
-✔ [4896/4900] Built PNP.HajosSimulatesExtendedFrege (23s)
-✔ [4897/4900] Built PNP.GraphColoringAndHajosEFAtlas (13s)
-✔ [4898/4900] Built PNP (4.8s)
-ℹ [4899/4900] Built PNP.AxiomAudit (286s)
-info: PNP/AxiomAudit.lean:1405:0: AXIOM_AUDIT_OK declarations=569952 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (4900 jobs).
+✔ [4898/4908] Built PNP.GridTseitinBlockAndKTreeCore (3.8s)
+✔ [4899/4908] Built PNP.BIKPRSModularCountingNSBasisCore (9.0s)
+✔ [4900/4908] Built PNP.HastadGridTseitinSwitchingCore (5.7s)
+✔ [4901/4908] Built PNP.BIKPRSCrossModulusDesignLowerBound (10s)
+✔ [4902/4908] Built PNP.HastadGridTseitinLowerBound (10s)
+✔ [4903/4908] Built PNP.GridTseitinAC0FregeAtlas (3.6s)
+✔ [4904/4908] Built PNP.BIKPRSAC0ModPFregeTranslationBridge (10s)
+✔ [4905/4908] Built PNP.AlgebraicModularCountingBIKPRSAtlas (4.0s)
+✔ [4906/4908] Built PNP (5.5s)
+ℹ [4907/4908] Built PNP.AxiomAudit (298s)
+info: PNP/AxiomAudit.lean:1413:0: AXIOM_AUDIT_OK declarations=570989 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (4908 jobs).

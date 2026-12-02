@@ -55,6 +55,7 @@ PNP.AlgebraicFormulaVsMonomialGrandAtlas
 PNP.AlgebraicGradientAndSuperlinearAtlas
 PNP.AlgebraicGraphColoringAtlas
 PNP.AlgebraicGraphColoringEncodingCore
+PNP.AlgebraicModularCountingBIKPRSAtlas
 PNP.AlgebraicMonomialSpaceFrameworkAtlas
 PNP.AlgebraicNaturalProofsBarrier
 PNP.AlgebraicNaturalProofsCore
@@ -143,6 +144,9 @@ PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
 PNP.BIKPPNullstellensatzDesignLB
 PNP.BIKPPWBijectivePHPAC0FregeLB
+PNP.BIKPRSAC0ModPFregeTranslationBridge
+PNP.BIKPRSCrossModulusDesignLowerBound
+PNP.BIKPRSModularCountingNSBasisCore
 PNP.BIPSFBDDAndCachingLowerBounds
 PNP.BIPSFormulaCachingSeparations
 PNP.BISIndependentSetWidthAndSizeLB
@@ -571,6 +575,8 @@ PNP.GraphColoringProofComplexityAtlas
 PNP.GraphIndependentSetProofComplexityAtlas
 PNP.GraphKColoringCNFCore
 PNP.GraphOrderingPrincipleCore
+PNP.GridTseitinAC0FregeAtlas
+PNP.GridTseitinBlockAndKTreeCore
 PNP.GrigorievHirschPHPFormulaProof
 PNP.GrigorievKnapsackSoSLowerBound
 PNP.GroebnerMonomialOrderCore
@@ -587,6 +593,8 @@ PNP.HardMatrixIdentitiesF2IPS
 PNP.HardMatrixIdentitiesIPS
 PNP.HardMatrixIdentitiesIPSAndLA
 PNP.HardnessVsRandomnessNW
+PNP.HastadGridTseitinLowerBound
+PNP.HastadGridTseitinSwitchingCore
 PNP.HenkinDQBFAndDependencyCalc
 PNP.HerbrandAndCutFreeLKCore
 PNP.HesseAllenderBarringtonUniformIMUL
