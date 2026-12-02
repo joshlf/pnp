@@ -189,6 +189,9 @@ PNP.BPSLovaszSchrijverLowerBounds
 PNP.BPSNOFDiscrepancyAndGIPBounds
 PNP.BPTParityGameLowerBoundsAndHierarchy
 PNP.BPTParityGameUpperBounds
+PNP.BSGExpanderClauseSpaceLB
+PNP.BSGMatchingGameSpaceCore
+PNP.BSGRandomKCNFSpaceAndWPHP
 PNP.BSIWExpTreeVsLinearDAGSeparation
 PNP.BSIWGraphPebblingHardDAGCore
 PNP.BSIWNearOptimalDAGToTreeSim
@@ -1247,6 +1250,7 @@ PNP.RamseyFregeUpperBounds
 PNP.RamseyProofComplexityAtlas
 PNP.RamseyResolutionAndFregeBounds
 PNP.RandomCNFCuttingPlanesFPPRAtlas
+PNP.RandomFormulaSpaceBSGAtlas
 PNP.RandomGraphIndSetResolutionAtlas
 PNP.RandomKCNFExpansionConcentrationCore
 PNP.RandomResolutionAtlas
