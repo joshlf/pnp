@@ -77,6 +77,7 @@ import PNP.AlgebraicPCRVerifier
 import PNP.AlgebraicPebblingSpaceCore
 import PNP.AlgebraicProofAutomationAtlas
 import PNP.AlgebraicProofCore
+import PNP.AlgebraicProofInterpolationAtlas
 import PNP.AlgebraicProofSimulations
 import PNP.AlgebraicProofSpaceTradeoffAtlas
 import PNP.AlgebraicProofVerifiers
@@ -1120,6 +1121,9 @@ import PNP.PudlakFiniteConsistencyTower
 import PNP.PudlakFinitisticConsistencyBounds
 import PNP.PudlakFinitisticSecondIncompleteness
 import PNP.PudlakRealMonotoneCore
+import PNP.PudlakSgallNSInterpolationTheorem
+import PNP.PudlakSgallPCInterpolationAndBounds
+import PNP.PudlakSgallSpanProgramCore
 import PNP.PudlakThapenRandResLowerBounds
 import PNP.PudlakThapenRandResUpperBounds
 import PNP.PyramidPebblingAndDARTCore

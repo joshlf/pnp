@@ -76,6 +76,7 @@ PNP.AlgebraicPCRVerifier
 PNP.AlgebraicPebblingSpaceCore
 PNP.AlgebraicProofAutomationAtlas
 PNP.AlgebraicProofCore
+PNP.AlgebraicProofInterpolationAtlas
 PNP.AlgebraicProofSimulations
 PNP.AlgebraicProofSpaceTradeoffAtlas
 PNP.AlgebraicProofVerifiers
@@ -1119,6 +1120,9 @@ PNP.PudlakFiniteConsistencyTower
 PNP.PudlakFinitisticConsistencyBounds
 PNP.PudlakFinitisticSecondIncompleteness
 PNP.PudlakRealMonotoneCore
+PNP.PudlakSgallNSInterpolationTheorem
+PNP.PudlakSgallPCInterpolationAndBounds
+PNP.PudlakSgallSpanProgramCore
 PNP.PudlakThapenRandResLowerBounds
 PNP.PudlakThapenRandResUpperBounds
 PNP.PyramidPebblingAndDARTCore
