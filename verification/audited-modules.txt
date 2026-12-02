@@ -463,6 +463,8 @@ PNP.ConsFreeLogSpaceSimulation
 PNP.ConsFreePointerMachine
 PNP.ConsFreeProgramsCore
 PNP.ConsistencySwitch
+PNP.ConstDepthMultilinearAtlas
+PNP.ConstDepthMultilinearCircuitCore
 PNP.ConstantDepthProofHierarchyAtlas
 PNP.ConstantFormulaSpaceFregeAndAC0
 PNP.ConstructiveKarpLipton
@@ -1223,6 +1225,8 @@ PNP.RazRazborovWPHPDAGResLB
 PNP.RazShpilkaDeterministicNCPIT
 PNP.RazTzameretMultilinearPHPCore
 PNP.RazTzameretMultilinearPHPProof
+PNP.RazYehudayoffExpLBAndHierarchy
+PNP.RazYehudayoffProductDecompositionCore
 PNP.RazborovCircuitLowerBoundFormulaCore
 PNP.RazborovCompletePMResLB
 PNP.RazborovHardnessCompressionCore

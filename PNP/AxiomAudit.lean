@@ -464,6 +464,8 @@ import PNP.ConsFreeLogSpaceSimulation
 import PNP.ConsFreePointerMachine
 import PNP.ConsFreeProgramsCore
 import PNP.ConsistencySwitch
+import PNP.ConstDepthMultilinearAtlas
+import PNP.ConstDepthMultilinearCircuitCore
 import PNP.ConstantDepthProofHierarchyAtlas
 import PNP.ConstantFormulaSpaceFregeAndAC0
 import PNP.ConstructiveKarpLipton
@@ -1224,6 +1226,8 @@ import PNP.RazRazborovWPHPDAGResLB
 import PNP.RazShpilkaDeterministicNCPIT
 import PNP.RazTzameretMultilinearPHPCore
 import PNP.RazTzameretMultilinearPHPProof
+import PNP.RazYehudayoffExpLBAndHierarchy
+import PNP.RazYehudayoffProductDecompositionCore
 import PNP.RazborovCircuitLowerBoundFormulaCore
 import PNP.RazborovCompletePMResLB
 import PNP.RazborovHardnessCompressionCore
