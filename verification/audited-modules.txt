@@ -196,6 +196,9 @@ PNP.BFNWSubexpDerandomizationCore
 PNP.BFS09AdviceHierarchyCore
 PNP.BFS09BPExpAndOracleBarrierTheorem
 PNP.BFS09NExpAndMAExpAdviceLBCore
+PNP.BFS86CommClassSeparationsTheorem
+PNP.BFS86CommClassTaxonomyCore
+PNP.BFS86ProjectionReductionsAndCompleteCore
 PNP.BFVPNC1Completeness
 PNP.BGHMPChvatalGomoryProtectionCore
 PNP.BGHMPIntegralityGapsAndLSRank
@@ -551,6 +554,7 @@ PNP.CoNPQuestionsAndKPT
 PNP.CodedClockedFamily
 PNP.CodedTableMachine
 PNP.ColoredPLSAndT22Core
+PNP.CommComplexityClassesBFS86Atlas
 PNP.CommunicationComplexityClassesCore
 PNP.CommunicationLandscapeGPWAtlas
 PNP.CommunicationLiftingGrandAtlas

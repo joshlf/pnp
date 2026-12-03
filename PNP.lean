@@ -195,6 +195,9 @@ import PNP.BFNWSubexpDerandomizationCore
 import PNP.BFS09AdviceHierarchyCore
 import PNP.BFS09BPExpAndOracleBarrierTheorem
 import PNP.BFS09NExpAndMAExpAdviceLBCore
+import PNP.BFS86CommClassSeparationsTheorem
+import PNP.BFS86CommClassTaxonomyCore
+import PNP.BFS86ProjectionReductionsAndCompleteCore
 import PNP.BFVPNC1Completeness
 import PNP.BGHMPChvatalGomoryProtectionCore
 import PNP.BGHMPIntegralityGapsAndLSRank
@@ -550,6 +553,7 @@ import PNP.CoNPQuestionsAndKPT
 import PNP.CodedClockedFamily
 import PNP.CodedTableMachine
 import PNP.ColoredPLSAndT22Core
+import PNP.CommComplexityClassesBFS86Atlas
 import PNP.CommunicationComplexityClassesCore
 import PNP.CommunicationLandscapeGPWAtlas
 import PNP.CommunicationLiftingGrandAtlas
