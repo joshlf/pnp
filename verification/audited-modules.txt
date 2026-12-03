@@ -1154,12 +1154,16 @@ PNP.NegativeCertificates
 PNP.NegativeTranslation
 PNP.NewmanWigdersonFormulaCoverCore
 PNP.NewmanWigdersonFormulaSizeLB
+PNP.Nisan91ExactRankCharCore
+PNP.Nisan91ExpDetPermLowerBoundTheorem
+PNP.Nisan91NonCommABPCore
 PNP.NisanWigdersonDetPermDepth3LB
 PNP.NisanWigdersonESymDepth3LB
 PNP.NisanZuckermanBlockSourcePRG
 PNP.NisanZuckermanExtractorCore
 PNP.NisanZuckermanRLVsSpacePRG
 PNP.NonClassicalFregeFrontierAtlas
+PNP.NonCommABPNisan91Atlas
 PNP.NonCommDivisionAndCircuitAtlas
 PNP.NonCommDivisionCircuitsCore
 PNP.NonCommutativeFormulaAndABPCore

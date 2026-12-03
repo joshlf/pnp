@@ -1153,12 +1153,16 @@ import PNP.NegativeCertificates
 import PNP.NegativeTranslation
 import PNP.NewmanWigdersonFormulaCoverCore
 import PNP.NewmanWigdersonFormulaSizeLB
+import PNP.Nisan91ExactRankCharCore
+import PNP.Nisan91ExpDetPermLowerBoundTheorem
+import PNP.Nisan91NonCommABPCore
 import PNP.NisanWigdersonDetPermDepth3LB
 import PNP.NisanWigdersonESymDepth3LB
 import PNP.NisanZuckermanBlockSourcePRG
 import PNP.NisanZuckermanExtractorCore
 import PNP.NisanZuckermanRLVsSpacePRG
 import PNP.NonClassicalFregeFrontierAtlas
+import PNP.NonCommABPNisan91Atlas
 import PNP.NonCommDivisionAndCircuitAtlas
 import PNP.NonCommDivisionCircuitsCore
 import PNP.NonCommutativeFormulaAndABPCore
