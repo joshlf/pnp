@@ -40,6 +40,9 @@ import PNP.AGHTIPSAndTauConjectureCore
 import PNP.AGHTPositivstellensatzResLinCore
 import PNP.AGHTSemiAlgebraicLowerBounds
 import PNP.AGPMonotoneSimulationOfLK
+import PNP.AHIMyopicDrunkenDPLLCore
+import PNP.AHIPlantedLinearSatHardnessCore
+import PNP.AHISatisfiableDPLLExpLBTheorem
 import PNP.ALNRandomRestrictionCliqueLB
 import PNP.ALNRelativizedCliqueCNFCore
 import PNP.ALNWidthSizeTightnessAndHierarchy
@@ -1486,6 +1489,7 @@ import PNP.STConnMonotoneDepthLowerBound
 import PNP.STConnMonotoneKWGameCore
 import PNP.SWPartialDerivativeLinearRankCore
 import PNP.SanthanamMA1LowerBound
+import PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
 import PNP.SchwartzZippelAndPITCore
 import PNP.SecondOrderBoundedArithCalculi
 import PNP.SecondOrderBoundedArithCarrySave

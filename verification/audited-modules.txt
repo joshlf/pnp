@@ -40,6 +40,9 @@ PNP.AGHTIPSAndTauConjectureCore
 PNP.AGHTPositivstellensatzResLinCore
 PNP.AGHTSemiAlgebraicLowerBounds
 PNP.AGPMonotoneSimulationOfLK
+PNP.AHIMyopicDrunkenDPLLCore
+PNP.AHIPlantedLinearSatHardnessCore
+PNP.AHISatisfiableDPLLExpLBTheorem
 PNP.ALNRandomRestrictionCliqueLB
 PNP.ALNRelativizedCliqueCNFCore
 PNP.ALNWidthSizeTightnessAndHierarchy
@@ -1487,6 +1490,7 @@ PNP.STConnMonotoneDepthLowerBound
 PNP.STConnMonotoneKWGameCore
 PNP.SWPartialDerivativeLinearRankCore
 PNP.SanthanamMA1LowerBound
+PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
 PNP.SchwartzZippelAndPITCore
 PNP.SecondOrderBoundedArithCalculi
 PNP.SecondOrderBoundedArithCarrySave
