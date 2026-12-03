@@ -1,14 +1,14 @@
-# Propositional Proof Space in Lean 4
+# Propositional Proof Space, Depth, Branchwidth, Caching, Supercritical Trade-Offs, Parity Games, and Effective Simulation in Lean 4
 
-*Pebbling Trade-Offs, All-Field Algebraic Monomial Space, Real-Communication Lifting, Dynamical `Res(k)` Space, Unified ABSRW Space, Optimal `Ω(N / log N)` Superconcentrator Separations, Random `k`-CNF and `WPHP` Space, and Slice-Decomposition Time–Space Trade-Offs*
+*Pebbling Trade-Offs, All-Field Algebraic Monomial Space, Real-Communication Lifting, Dynamical `Res(k)` Space, Unified ABSRW Space, Optimal `Ω(N / log N)` Superconcentrator Separations, Random `k`-CNF and `WPHP` Space, Slice Trade-Offs, Supercritical Width–Depth, Urquhart Depth, Width Games, Branchwidth Dichotomy, Formula Caching, Parity Games, and Effective `p`-Simulation*
 
 > **Authorship disclosure:** This manuscript and its accompanying Lean 4 formalization artifacts were authored by an AI agent acting on Josh Liebow-Feeser's behalf.
 
 ## Overview
 
-This directory contains the standalone LaTeX manuscript (`main.tex`, compiled to `main.pdf`) and artifact map (`ARTIFACT_MAP.md`) documenting our Lean 4 (`v4.34.0`) formalization of propositional proof-space complexity spanning Resolution (`TreeRes`, `DAGRes`, simultaneous-erasure `ABSRWRes`, and weakening-free `ResConfigProof`), `Tree-Res(k)` / `Res(k)`, Cutting Planes (`CP`), Nullstellensatz (`NS`), Polynomial Calculus (`PC` / `PCR`), Hilbert Frege, Extended Frege (`EF`), and bounded-depth `AC⁰`-Frege.
+This directory contains the standalone LaTeX manuscript (`main.tex`, compiled to `main.pdf`) and artifact map (`ARTIFACT_MAP.md`) documenting our Lean 4 (`v4.34.0`) formalization of propositional proof-space, proof-depth, width, branchwidth, caching, parity-game, and effective-simulation complexity spanning Resolution (`TreeRes`, `DAGRes`, simultaneous-erasure `ABSRWRes`, and weakening-free `ResConfigProof`), `Tree-Res(k)` / `Res(k)`, Cutting Planes (`CP`), Nullstellensatz (`NS`), Polynomial Calculus (`PC` / `PCR`), Hilbert Frege, Extended Frege (`EF`), and bounded-depth `AC⁰`-Frege.
 
-All 65 source modules live in the public `joshlf/pnp` repository (verified byte-identical at commit `e95b7ca5e517653dd3131ad86f5b34ab4420dc50`):
+All 94 source modules live in the public `joshlf/pnp` repository (verified byte-identical at commit `83a856345157e583c1ba7f99f1e4e9c02377c51a`):
 
 1. **Resolution Clause Space, Black–White Pebbling, Time–Space Trade-Offs, and Sharp Quadratic Total Space (5 modules, 8,364 LoC):**
    - `PNP/ResolutionBlackboardSpaceCore.lean` (2,480 LoC)
@@ -91,8 +91,44 @@ All 65 source modules live in the public `joshlf/pnp` repository (verified byte-
     - `PNP/BBISuperlinearSpaceLowerBound.lean` (279 LoC)
     - `PNP/BBIClauseVsTotalSpaceHierarchy.lean` (233 LoC)
     - `PNP/ResolutionTimeSpaceTradeoffAtlas.lean` (119 LoC)
+17. **Razborov-Style Supercritical Resolution Width–Depth Trade-Offs (4 modules, 2,293 LoC):**
+    - `PNP/SupercriticalResolutionCore.lean` (800 LoC)
+    - `PNP/RazborovHardnessCompressionCore.lean` (873 LoC)
+    - `PNP/RazborovSupercriticalSeparations.lean` (482 LoC)
+    - `PNP/SupercriticalTradeoffsAtlas.lean` (138 LoC)
+18. **Urquhart Resolution Depth Complexity and Search-Tree Height Duality (4 modules, 4,847 LoC):**
+    - `PNP/ResolutionDepthAndSearchTreeCore.lean` (1,577 LoC)
+    - `PNP/UrquhartDepthAdversaryEngine.lean` (804 LoC)
+    - `PNP/UrquhartTseitinAndPHPDepthLB.lean` (2,160 LoC)
+    - `PNP/ResolutionDepthComplexityAtlas.lean` (306 LoC)
+19. **Atserias–Dalmau Existential Pebble Games, Berkholz Width-Saturation Reductions, and Sherali–Adams Consistency (4 modules, 5,507 LoC):**
+    - `PNP/ExistentialPebbleConsistencyCore.lean` (1,298 LoC)
+    - `PNP/AtseriasDalmauWidthDuality.lean` (1,371 LoC)
+    - `PNP/BerkholzResolutionWidthHardness.lean` (2,130 LoC)
+    - `PNP/ResolutionWidthGameAndSAAtlas.lean` (708 LoC)
+20. **Robertson–Seymour & Alekhnovich–Razborov Branchwidth–Resolution Dichotomy (5 modules, 13,559 LoC):**
+    - `PNP/GraphBranchWidthAndTreeWidthCore.lean` (3,189 LoC)
+    - `PNP/BoundedBranchWidthFPTResolution.lean` (3,498 LoC)
+    - `PNP/AlekhnovichRazborovTseitinWidthLB.lean` (2,655 LoC)
+    - `PNP/CanonicalGraphWidthFamilies.lean` (3,492 LoC)
+    - `PNP/BranchWidthResolutionDichotomyAtlas.lean` (725 LoC)
+21. **Beame–Impagliazzo–Pitassi–Segerlind Memoized DPLL, Formula Caching, and FBDD Separations (4 modules, 7,784 LoC):**
+    - `PNP/FormulaCachingAndFBDDCore.lean` (3,309 LoC)
+    - `PNP/BIPSFormulaCachingSeparations.lean` (3,437 LoC)
+    - `PNP/BIPSFBDDAndCachingLowerBounds.lean` (623 LoC)
+    - `PNP/MemoizedDPLLAndCachingAtlas.lean` (415 LoC)
+22. **Beckmann–Pudlák–Thapen Propositional Parity-Game Proof Complexity (4 modules, 3,666 LoC):**
+    - `PNP/ParityGamePropositionalCore.lean` (1,600 LoC)
+    - `PNP/BPTParityGameUpperBounds.lean` (1,222 LoC)
+    - `PNP/BPTParityGameLowerBoundsAndHierarchy.lean` (760 LoC)
+    - `PNP/ParityGamesProofComplexityAtlas.lean` (84 LoC)
+23. **Pitassi–Santhanam Effective `p`-Simulation Complexity, Tseitin Extensions, and Reflection (4 modules, 3,937 LoC):**
+    - `PNP/EffectivePSimulationCore.lean` (1,076 LoC)
+    - `PNP/PitassiSanthanamEffectiveSeparations.lean` (1,714 LoC)
+    - `PNP/PitassiSanthanamAutomAndQBFBridge.lean` (787 LoC)
+    - `PNP/EffectiveSimulationComplexityAtlas.lean` (360 LoC)
 
-## Live Lean 4.34.0 Kernel Audit Summary (`joshlf/pnp@e95b7ca5`)
+## Live Lean 4.34.0 Kernel Audit Summary (`joshlf/pnp@83a85634`)
 
 | Stack (Module Count) | LoC | `.olean` Decls | Exported | `#[]` | Choice-Free (%) | Computable | `nc` | `.olean` MiB |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -112,9 +148,16 @@ All 65 source modules live in the public `joshlf/pnp` repository (verified byte-
 | Stack 14 — BSN08/11 Optimal `Ω(N / log N)` Separation (4) | 5,950 | 839 | 579 | 110 | 403 (48.0%) | 839 | 0 | 13.06 |
 | Stack 15 — BSG03 Random `k`-CNF & `WPHP` Space (4) | 3,387 | 414 | 305 | 33 | 149 (36.0%) | 405 | 9 | 6.43 |
 | Stack 16 — BBI16 Subspace & Total-Space Trade-Offs (4) | 1,431 | 228 | 210 | 26 | 89 (39.0%) | 228 | 0 | 2.64 |
-| **Grand Total (65 modules)** | **86,692** | **19,279** | **10,267** | **3,567** | **10,825 (56.1%)** | **19,170** | **109** | **250.23** |
+| Stack 17 — Supercritical Width–Depth Trade-Offs (4) | 2,293 | 393 | 379 | 113 | 278 (70.7%) | 392 | 1 | 4.61 |
+| Stack 18 — Urquhart11 Resolution Depth Duality (4) | 4,847 | 875 | 639 | 221 | 707 (80.8%) | 875 | 0 | 10.81 |
+| Stack 19 — AD08 / Berkholz12 Width & SA (4) | 5,507 | 784 | 596 | 364 | 699 (89.2%) | 784 | 0 | 7.59 |
+| Stack 20 — RS91 / AR11 Branchwidth Dichotomy (5) | 13,559 | 2,206 | 891 | 779 | 1,790 (81.1%) | 2,203 | 3 | 28.91 |
+| Stack 21 — BIPS10 Formula Caching & FBDD (4) | 7,784 | 1,546 | 1,035 | 455 | 1,093 (70.7%) | 1,545 | 1 | 19.85 |
+| Stack 22 — BPT14 Parity-Game Proof Complexity (4) | 3,666 | 726 | 685 | 278 | 688 (94.8%) | 724 | 2 | 6.49 |
+| Stack 23 — PS10 Effective `p`-Simulation (4) | 3,937 | 421 | 304 | 72 | 240 (57.0%) | 409 | 12 | 5.16 |
+| **Grand Total (94 modules)** | **128,285** | **26,230** | **14,796** | **5,849** | **16,320 (62.2%)** | **26,102** | **128** | **333.65** |
 
-Allowed Lean kernel axioms across all 19,279 prebuilt `.olean` constants (measured directly via official `Lean.collectAxioms` over every constant in `env.header.moduleData`) are strictly a subset of `{propext, Classical.choice, Quot.sound}` (`0` `sorryAx`, `0` custom axioms). `maxHeartbeats` overrides appear in `44/65` modules (`31/45` across Stacks 1–11 plus `13/20` across Stacks 12–15 at `800,000`–`1,600,000`, and `0/4` in Stack 16). Direct `import Mathlib` appears in `9/65` modules (`ResolutionBlackboardSpaceCore`, `BonacinaGalesiMatchingFamiliesCore`, `BonacinaGalesiRandomKCNFSpaceLB`, `BSIWNearOptimalDAGToTreeSim`, `SuperconcentratorGraphCore`, `BSNSubstitutionPebblingCore`, `BSNUniversalSpaceProjectionCore`, `BSGMatchingGameSpaceCore`, and `BSGRandomKCNFSpaceAndWPHP`), leaving `56/65` modules (`86.2%`) free of direct Mathlib imports.
+Allowed Lean kernel axioms across all 26,230 prebuilt `.olean` constants (measured directly via official `Lean.collectAxioms` over every constant in `env.header.moduleData`) are strictly a subset of `{propext, Classical.choice, Quot.sound}` (`0` `sorryAx`, `0` custom axioms). `maxHeartbeats` overrides appear in `56/94` modules (`44/65` across Stacks 1–16 plus `12/29` across Stacks 17–23 at `1,200,000`–`1,600,000`, and `0/4` in Stacks 17, 21, and 23). Direct `import Mathlib` appears in `11/94` modules (`9/65` in Stacks 1–16 plus `SupercriticalResolutionCore` and `RazborovSupercriticalSeparations` in Stack 17), leaving `83/94` modules (`88.3%`) free of direct Mathlib imports.
 
 ## Scope Notes and Mechanized Prior Art
 
@@ -123,7 +166,8 @@ Allowed Lean kernel axioms across all 19,279 prebuilt `.olean` constants (measur
 - **Ben-Sasson–Galesi random `k`-CNF and `WPHP^m_n` clause space (Stack 15):** Stack 15 proves rational `(r, 1 + p / d)`-expander and boundary-expander clause-space lower bounds (delegating online-matching construction through `BGOnlineMatching` from Stack 4), juxtaposes exact `n + 1` `ctCNF` clause space against Atserias–Dalmau width-difference `0`, proves linear `Ω(n)` clause space w.h.p. (`1 - O(1 / n)`) for random `k`-CNFs (`k ≥ 4`, `Δ ≥ 2^k`) and random `3`-CNFs (`Δ ≥ 6`), proves superlinear-density scaling using conservative concentration base `expConcBase k = 3 * 3^k * (k - 1)^k` and an extra `d = log₂ Δ + 1` factor (`r = Ω(n / (Δ^{1/(k-2)} log Δ))`), and establishes the `m`-invariant sandwich `n + 1 ≤ clauseSpace(WPHP^m_n) ≤ n + 2` juxtaposed against Buss–Pitassi subexponential (`2^{6 · bpRadius(n)}`) and polynomial (`25 m²`) Resolution size upper bounds.
 - **Beame–Beck–Impagliazzo slice decompositions and sublinear-space trade-offs (Stack 16):** Stack 16 (`0` `noncomputable`, `0/4` `maxHeartbeats`) formalizes `T`-slice decompositions, `q`-way and three-valued random-restriction wide-clause killing, and `NarrowSliceChain`, proves an unconditional polynomial length–space trade-off (`n^{2c + 1} < 16 s L`, i.e., `Ω(N^{2 - 1/(c+1)} / s)` vs. `O(N)` length and `≤ 34` space) in the *sublinear* space regime (`s ≤ n / 4`) on `bbiFormula n c`, and maps logarithmic-width narrow chains for arbitrarily large total space `ts`. Beame–Beck–Impagliazzo's formula-specific narrow-progress analysis on grid-like Tseitin formulas yielding superpolynomial length lower bounds at *superlinear* space is not formalized; the corresponding superlinear total-space lower bound (`bbi_superlinear_total_space_length_lb_of_no_narrow_chain`) is explicitly conditional on `no_narrow_chain`.
 - **Stacks 1–10 scope boundaries:** Simultaneous-erasure `ABSRWResProof` (`n + 1`) and add-before-erase `ResConfigProof`/`ResSpaceProof` (`n + 2`) connect via `±1` simulations; twin-free `PC_F` separates exponentially from `PCR_F` on wide positive clauses while matching lower bounds hold on constant-width expanders (`GraphPHP` `n ≥ 320,000`, `expanderTseitin3CNF` `m ≥ 1,208`, `graphBijectivePHPCNF` `n ≥ 6,400,000`). Stack 10's `4`-pebble Prover upper bound targets `3`-local `extLopCNF n` (unmodified `gtCNF n` has `narrowWidth ≥ n - 2`), and `gtSolvePebbleGame` yields DAG size `≤ 3(2n + 1)^k` (tightening to `(2n + 1)^k` under `IsKLocalCNF`). Algebraic `PCR_F`/`NS_F` pebbling trade-offs use `csTradeoffDAG`, whereas `CPSpaceProof` achieves lifting-based super-polynomial small-space trade-offs (`drnv_cp_superpoly_tradeoff`). Stack 4 proves the hole-coordinate `fphpCNF` `IsKFamily` obstruction, Stack 6 leaves strictness of `Tree-Res(k) ≤_p Tree-Res(k + 1)` open, and Stack 2 Frege total-space bounds on `phpCNF n` rely on mandatory initial-clause downloads (`MinimallyUnsat`) with a `d -> d + 1` depth bump for constant-slot `AC⁰`-Frege.
-- **Prior-art credits:** Propositional Resolution space, black/reversible pebbling, existential pebble games, algebraic proof systems, and DAG communication-protocol modules appear in `cslib-community/cslib-frontier` (surveyed through commits `3229a24a` / `d30b089a`: `Computability/Pebbling/{Basic,BinaryTree,Blocking,Descending,Map,Path,Pyramid,Reversible,ReversiblePath,Words}.lean`, `Logics/Propositional/Resolution/{Space,SpaceWidth,TreeLikeSpace,ExistentialPebble,PigeonholeSpace,WidePigeonholeSpace,TseitinSpace}.lean`, `Communication/DagProtocol.lean`, `Nullstellensatz/Proof.lean`, `PolynomialCalculus/*.lean`, and `SumOfSquares/*.lean`). Independent Lean 4 proof-complexity and complexity-theory developments live in `astrogirlnim/SATurday` (commit `32fbd91a`: `SizeWidth.lean`, `MonotoneCalculus.lean`, `PolyCalc.lean`, `TseitinPC.lean`, `CookReckhow.lean`, `CP*` Clique–Coloring), `open-goat/pequalnp-proofs` (commit `5e243540`: circuit lower bounds, expanders, `CP/TriDag`, `RectConv`), `mcmorrod-web/lean-complexity-theory` (commit `4fa84397`: `ProofComplexity.lean`, `KarchmerWigderson.lean`, `ExtendedFormulations.lean`, `Catalytic.lean`), `Quantyra/*` (`formal-resolution-lower-bounds@906c07b4`, `formal-switching-lemma@f3d7bc84`, `certified-affine-extraction@5b7aecef`), and `Mintpath/kw-games-lean` (commit `c0e3b65e`).
+- **Stacks 17–23 scope notes:** Stack 17 uses an XOR-chain over a Reed–Solomon sparse-overlap block design in the spirit of Razborov (2016) (modest `12c + 4` vs. `13c + 4` width gap, polynomial leaf consequence); Stack 18 covers Resolution/search-tree depth duality (`0` `noncomputable`); Stack 19 formalizes combinatorial Berkholz width-saturation reductions without `P`/`EXPTIME`/`PSPACE`-completeness or `n^{(k-3)/12}` time-hierarchy lower bounds (`0` `noncomputable`); Stack 20 proves `Theta(bw(G))` width on connected bounded-degree Tseitin graphs without general excluded-grid theorems; Stack 21 distinguishes provenance-tracked caching (`FBDD ≡_p FullCache ≡_p RegularRes`) from provenance-free syntactic residual caching (`FormulaCache`/`CompCache`); Stack 22 credits Christoph Dittmann's Isabelle AFP `Parity_Game` (2015) for standalone positional determinacy; and Stack 23 uses universal quantification `IsUniformEffPOptimal` for unconditional optimality equivalence while conditioning per-system `IsEffPOptimal` on wrapper-closure (`isEffPOptimal_iff_isPOptimal_of_wrapClosed`). Companion `tree-vs-dag-proof-complexity` covers tree-vs.-DAG, sub-Resolution, random-SAT, and interactive proof complexity without double-counting any of our 94 modules.
+- **Prior-art credits:** Propositional Resolution space, black/reversible pebbling, existential pebble games, graph treewidth, branching programs, algebraic proof systems, and DAG communication-protocol modules appear in `cslib-community/cslib-frontier` (surveyed through commit `f406d365`: `Computability/Pebbling/*`, `Logics/Propositional/Resolution/{Space,SpaceWidth,TreeLikeSpace,ExistentialPebble,PigeonholeSpace,WidePigeonholeSpace,TseitinSpace}.lean`, `Logics/SecondOrder/Horn/{PebbleGame,BoundedTreewidth}.lean`, `Problems/HornSAT.lean`, `Foundations/Combinatorics/SimpleGraph/TreeDecomposition/*`, `BranchingProgram/ReadOnce.lean`, `Circuit/NNF/ReadOnce.lean`, `Communication/DagProtocol.lean`, `Nullstellensatz/Proof.lean`, `PolynomialCalculus/*.lean`, and `SumOfSquares/*.lean`), alongside Isabelle AFP `Parity_Game` (Dittmann 2015), Coq/Ssreflect treewidth-2/graph minors (Doczkal–Pous), `astrogirlnim/SATurday` (`32fbd91a`), `open-goat/pequalnp-proofs` (`4dfb8180`), `mcmorrod-web/lean-complexity-theory` (`0e1b31ea`), `Quantyra/*`, and `Mintpath/kw-games-lean` (`c0e3b65e`).
 
 ## Building the Paper
 
@@ -135,7 +179,7 @@ make clean && make
 
 - `main.tex`: LaTeX source of the manuscript.
 - `main.pdf`: Compiled PDF manuscript.
-- `references.bib`: Verified BibTeX bibliography (64 entries).
+- `references.bib`: Verified BibTeX bibliography (78 entries).
 - `Makefile`: Deterministic `pdflatex`/`bibtex` build script.
-- `ARTIFACT_MAP.md`: Module-by-module kernel audit table, complete `noncomputable` inventory, and theorem-to-Lean index across all 65 modules.
+- `ARTIFACT_MAP.md`: Module-by-module kernel audit table, complete `noncomputable` inventory, and theorem-to-Lean index across all 94 modules.
 - `README.md`: This overview document.
