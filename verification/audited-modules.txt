@@ -637,6 +637,7 @@ PNP.DispatchResult
 PNP.DispatchSemantics
 PNP.DispatchTableFacts
 PNP.DispatchTableMetadata
+PNP.DisperserInapproxZuckerman07Atlas
 PNP.DistanceConnectivityFormulasAtlas
 PNP.DivisionEliminationStrassenAtlas
 PNP.DruckerANDDistillationCollapseTheorem
@@ -1975,3 +1976,6 @@ PNP.XORCommFourierSparsityCore
 PNP.XORProtocolsHHLAtlas
 PNP.YaoXORAndImpagliazzoHardcore
 PNP.YapThirdLevelCollapseCore
+PNP.Zuck07DisperserAndFGLSSCore
+PNP.Zuck07LinearDegreeCondenserCore
+PNP.Zuck07MaxCliqueInapproxTheorem

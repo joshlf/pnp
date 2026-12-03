@@ -638,6 +638,7 @@ import PNP.DispatchResult
 import PNP.DispatchSemantics
 import PNP.DispatchTableFacts
 import PNP.DispatchTableMetadata
+import PNP.DisperserInapproxZuckerman07Atlas
 import PNP.DistanceConnectivityFormulasAtlas
 import PNP.DivisionEliminationStrassenAtlas
 import PNP.DruckerANDDistillationCollapseTheorem
@@ -1976,5 +1977,8 @@ import PNP.XORCommFourierSparsityCore
 import PNP.XORProtocolsHHLAtlas
 import PNP.YaoXORAndImpagliazzoHardcore
 import PNP.YapThirdLevelCollapseCore
+import PNP.Zuck07DisperserAndFGLSSCore
+import PNP.Zuck07LinearDegreeCondenserCore
+import PNP.Zuck07MaxCliqueInapproxTheorem
 
 run_cmd PNP.Audit.checkModules `PNP
