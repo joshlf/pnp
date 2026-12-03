@@ -783,6 +783,9 @@ import PNP.FreshBlock
 import PNP.FriedmanS12ConservationOverIS12
 import PNP.FunctionalLowerBoundMethodIPS
 import PNP.GGKSResolutionLifting
+import PNP.GHRThresholdDepthHierarchyTheorem
+import PNP.GHRWeightBoundMurogaCore
+import PNP.GHRWeightedToUnweightedMajCore
 import PNP.GKKRWHiddenMatchingQuantumCore
 import PNP.GKKRWHypercontractivityKKLCore
 import PNP.GKKRWOneWayQuantumSeparation
@@ -1951,6 +1954,7 @@ import PNP.WeakPigeonholeResolutionAtlas
 import PNP.WeakPigeonholeSubexpResAtlas
 import PNP.WeakPigeonholeTFNPSubclasses
 import PNP.WeakVsStrongAutomatabilityAtlas
+import PNP.WeightedVsMajorityThresholdGHR92Atlas
 import PNP.WhiteBoxTableauDiagonal
 import PNP.WidthAndDegreeOptimalityAtlas
 import PNP.WilkieParisExpIndependence

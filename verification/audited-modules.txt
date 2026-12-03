@@ -784,6 +784,9 @@ PNP.FreshBlock
 PNP.FriedmanS12ConservationOverIS12
 PNP.FunctionalLowerBoundMethodIPS
 PNP.GGKSResolutionLifting
+PNP.GHRThresholdDepthHierarchyTheorem
+PNP.GHRWeightBoundMurogaCore
+PNP.GHRWeightedToUnweightedMajCore
 PNP.GKKRWHiddenMatchingQuantumCore
 PNP.GKKRWHypercontractivityKKLCore
 PNP.GKKRWOneWayQuantumSeparation
@@ -1952,6 +1955,7 @@ PNP.WeakPigeonholeResolutionAtlas
 PNP.WeakPigeonholeSubexpResAtlas
 PNP.WeakPigeonholeTFNPSubclasses
 PNP.WeakVsStrongAutomatabilityAtlas
+PNP.WeightedVsMajorityThresholdGHR92Atlas
 PNP.WhiteBoxTableauDiagonal
 PNP.WidthAndDegreeOptimalityAtlas
 PNP.WilkieParisExpIndependence
