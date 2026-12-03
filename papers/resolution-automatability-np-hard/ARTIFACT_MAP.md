@@ -1,6 +1,6 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`5f8e56e08d5223063aae1ec7cb4c9b390d9f8005`, `leanprover/lean4:v4.34.0`), audited directly against the prebuilt Lean 4.34.0 kernel `.olean` environment (`env.header.moduleData`, `Lean.collectAxioms`, `Lean.isNoncomputable`) with zero `sorryAx` and zero custom axioms.
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`ec2e1275c64bc0db8a0c763c6ec24aad88513cdd`, `leanprover/lean4:v4.34.0`), audited directly against the prebuilt Lean 4.34.0 kernel `.olean` environment (`env.header.moduleData`, `Lean.collectAxioms`, `Lean.isNoncomputable`) with zero `sorryAx` and zero custom axioms.
 
 ## Audited Module Inventory (57 Modules, 122,128 LoC)
 
@@ -77,7 +77,7 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 
 *Audit notes:*
 - Line counts report logical lines (`122,128` total; `wc -l` reports `122,127` because `BinarySATToCanonicalCNF.lean` omits a trailing newline).
-- Declaration counts reflect `env.header.moduleData` over the prebuilt `lake build` `.olean` artifacts (`355,200,624` bytes / `338.75 MiB` across all 57 modules) at commit `5f8e56e`.
+- Declaration counts reflect `env.header.moduleData` over the prebuilt `lake build` `.olean` artifacts (`355,200,624` bytes / `338.75 MiB` across all 57 modules) at commit `ec2e1275`.
 - Across all 16 newly integrated modules (Tracks 7–10, `4,030` declarations), all `51` `noncomputable` declarations live strictly inside Track 7 (`GroebnerMonomialOrderCore`: 21; `CEIDegreeBoundedGroebnerAlg`: 17; `CEIResWidthToPCDegreeAndAutom`: 13) due to Mathlib `MvPolynomial` and `Finsupp` over abstract `[Field F]`. Tracks 8, 9, and 10 (`3,397` declarations) have `0` `noncomputable` declarations.
 - `set_option maxHeartbeats` is set in `17/57` modules: `BinarySATToCanonicalCNF` (`400,000`), `ResolutionAutomatabilityHardness` (`800,000`), all 8 Track 3 `Res(k)` modules (`1,600,000`), `Res2ProvesResolutionReflection` and `AtseriasBonetWeakAutomEquivalence` (`1,600,000`), the first 3 Track 7 CEI modules (`1,600,000`), and `AFTBoundedTreeWidthAndRestartBounds` plus `CDCLWidthAndRestartsAtlas` (`800,000`). All 4 ALN modules and all 4 BDGMP modules elaborate within Lean's default heartbeat budget.
 - Direct `Mathlib` imports occur in `7/57` modules (`AlgebraicProofCore`, `TreeRefAndBlockDegreeLB`, `AlekhnovichRazborovReductionCore`, `GroebnerMonomialOrderCore`, `ALNRelativizedCliqueCNFCore`, `ALNRandomRestrictionCliqueLB`, `ALNWidthSizeTightnessAndHierarchy`).

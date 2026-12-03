@@ -2,7 +2,7 @@
 
 - **Target Venues:** ITP / CPP / LICS / CCC / JAR / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Verified Lean 4 Artifacts (`joshlf/pnp`, commit `5f8e56e`, `leanprover/lean4:v4.34.0`):**
+- **Verified Lean 4 Artifacts (`joshlf/pnp`, commit `ec2e1275`, `leanprover/lean4:v4.34.0`):**
   - **Track 1 — Barriers & DAG Resolution (`22,823` LoC, 9 modules):**
     - `PNP/ProofAutomatabilityCore.lean` (2,727 LoC)
     - `PNP/EFAutomatabilityBarrier.lean` (1,556 LoC)
