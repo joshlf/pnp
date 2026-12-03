@@ -447,6 +447,9 @@ import PNP.CEIDegreeBoundedGroebnerAlg
 import PNP.CEIResWidthToPCDegreeAndAutom
 import PNP.CFKMPLowDiscrepancyLiftingTheorem
 import PNP.CFKMPTwoSidedDensityRestoreCore
+import PNP.CKLMPseudorandomGadgetCore
+import PNP.CKLMSimulationLiftingTheorem
+import PNP.CKLMUniformityAndHittingCore
 import PNP.CSPProofComplexityCore
 import PNP.CSPProofComplexityDichotomyAtlas
 import PNP.CanonicalGraphWidthFamilies
@@ -1241,6 +1244,7 @@ import PNP.ProofSystemsWithAdviceCore
 import PNP.PropositionalLiarGamesCore
 import PNP.PropositionalProofLengthsBussAtlas
 import PNP.PropositionalRamseyCore
+import PNP.PseudorandomLiftingCKLM19Atlas
 import PNP.PublishableProofsBFNWAtlas
 import PNP.PudlakCryptographicAndOracleSeparations
 import PNP.PudlakCuttingPlanesLowerBound
