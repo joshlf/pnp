@@ -669,6 +669,7 @@ import PNP.DualWeakPHPAndPseudoSurjectivityAtlas
 import PNP.Dvir09FiniteFieldKakeyaCore
 import PNP.Dvir09KakeyaMergerExtractorTheorem
 import PNP.Dvir09MultiplicityKakeyaCore
+import PNP.DynamicCellProbePD06Atlas
 import PNP.DynamicalSatisfiabilityResKSpace
 import PNP.EFAutomatabilityBarrier
 import PNP.EFReflectionPrinciple
@@ -1306,6 +1307,9 @@ import PNP.PCRShadowLocalityAndMatching
 import PNP.PCRSizeDegreeTradeoff
 import PNP.PCRSizeSpaceTradeoffAllFields
 import PNP.PCXORSubstitutionCore
+import PNP.PD06DynamicPartialSumsLBCore
+import PNP.PD06InformationTransferTreeCore
+import PNP.PD06LogCellProbeLowerBoundTheorem
 import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
 import PNP.PPClosureBeigelReingoldSpielmanAtlas

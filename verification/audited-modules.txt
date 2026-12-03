@@ -670,6 +670,7 @@ PNP.DualWeakPHPAndPseudoSurjectivityAtlas
 PNP.Dvir09FiniteFieldKakeyaCore
 PNP.Dvir09KakeyaMergerExtractorTheorem
 PNP.Dvir09MultiplicityKakeyaCore
+PNP.DynamicCellProbePD06Atlas
 PNP.DynamicalSatisfiabilityResKSpace
 PNP.EFAutomatabilityBarrier
 PNP.EFReflectionPrinciple
@@ -1307,6 +1308,9 @@ PNP.PCRShadowLocalityAndMatching
 PNP.PCRSizeDegreeTradeoff
 PNP.PCRSizeSpaceTradeoffAllFields
 PNP.PCXORSubstitutionCore
+PNP.PD06DynamicPartialSumsLBCore
+PNP.PD06InformationTransferTreeCore
+PNP.PD06LogCellProbeLowerBoundTheorem
 PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
 PNP.PPClosureBeigelReingoldSpielmanAtlas
