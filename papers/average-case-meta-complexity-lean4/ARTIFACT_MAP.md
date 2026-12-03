@@ -1,15 +1,15 @@
-# Artifact Map for Average-Case Complexity, Meta-Complexity, Fine-Grained Sparsification, and Unprovability in Lean 4
+# Artifact Map for Average-Case Complexity, Meta-Complexity, Derandomization, $\mathsf{PP}$ Closure, Factoring, and Unprovability in Lean 4
 
 > **AI Authorship Disclosure:** Portions of this artifact map and its underlying audit scripts were authored by an AI agent acting on Josh Liebow-Feeser's behalf. Every count, line number, axiom list, and computability classification was verified directly against the Lean 4.34.0 kernel over the published `joshlf/pnp` codebase.
 
 - **Repository:** `https://github.com/joshlf/pnp`
-- **Verified commit:** `8f9b0c42` (`https://github.com/joshlf/pnp/commit/8f9b0c4229eead23f7ae88615a1704df1896641d`)
+- **Verified commit:** `fde62046` (`https://github.com/joshlf/pnp/commit/fde62046e8655d96e7365cd785f722e4dd48bdae`)
 - **Toolchain:** Lean 4.34.0
-- **Totals across 32 modules:** `45,116` lines (`31,731` baseline 12 + `13,385` new 20), `6,041` kernel constants (`3,910` exported, `1,109` axiom-free `#[]` [`18.36%`], `3,767` choice-free [`62.36%`], `2,274` Choice [`37.64%`], `6,004` computable [`99.39%`], `37` `noncomputable`, `0` `sorryAx`, `0` custom axioms), `1/32` `maxHeartbeats` (`BogdanovTrevisanBlackBoxBarrier.lean:1344`, `400000`), `28/32` zero direct `import Mathlib`, `108,973.5 KiB` (`106.42 MiB`) `.olean`s.
+- **Totals across 48 modules:** `60,590` lines (`45,116` Pillars 1–9 + `15,474` Pillars 10–13), `8,686` kernel constants (`6,292` exported, `1,665` axiom-free `#[]` [`19.17%`], `5,370` choice-free [`61.82%`], `3,316` Choice [`38.18%`], `8,630` computable [`99.36%`], `56` `noncomputable`, `0` `sorryAx`, `0` custom axioms), `4/48` `maxHeartbeats` (`BogdanovTrevisanBlackBoxBarrier.lean:1344` at `400000`, plus the 3 non-atlas Cook–Krajíček07 modules at `1600000`), `37/48` zero direct `import Mathlib`, `138,441.7 KiB` (`135.20 MiB`) `.olean`s.
 
-## 1. Per-Module Kernel Audit (All 32 Modules)
+## 1. Per-Module Kernel Audit (All 48 Modules)
 
-All counts below are extracted in a single pass directly from the Lean 4.34.0 environment (`env.header.moduleData`, transitive axiom walk, `Lean.isNoncomputable`) after importing the six capstone atlases (`WorstToAverageMetaComplexityAtlas`, `PowerFromRandomStringsAtlas`, `SparsificationAndFineGrainedETHAtlas`, `CircuitLowerBoundUnprovabilityAtlas`, `PichBoundedArithCircuitLBAtlas`, `FiniteDomainIncompletenessAtlas`).
+All counts below are extracted in a single pass directly from the Lean 4.34.0 environment (`env.header.moduleData`, transitive axiom walk, `Lean.isNoncomputable`) after importing the ten capstone atlases (`WorstToAverageMetaComplexityAtlas`, `PowerFromRandomStringsAtlas`, `SparsificationAndFineGrainedETHAtlas`, `CircuitLowerBoundUnprovabilityAtlas`, `PichBoundedArithCircuitLBAtlas`, `FiniteDomainIncompletenessAtlas`, `PPTruthTableClosureFR96Atlas`, `PublishableProofsBFNWAtlas`, `FactoringAndModularRootsAtlas`, `NPInPPolyProvabilityAtlas`).
 
 | # | Module (`PNP/*.lean`) | LoC | Total | Exported | `#[]` | CF | Choice | Comp | NC | `.olean` (KiB) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -46,8 +46,26 @@ All counts below are extracted in a single pass directly from the Lean 4.34.0 en
 | 30 | `PudlakFiniteConsistencyTower.lean` | 459 | 98 | 96 | 8 | 83 | 15 | 98 | 0 | 435.5 |
 | 31 | `PudlakCryptographicAndOracleSeparations.lean` | 403 | 84 | 82 | 0 | 4 | 80 | 82 | 2 | 302.6 |
 | 32 | `FiniteDomainIncompletenessAtlas.lean` | 182 | 9 | 9 | 0 | 0 | 9 | 9 | 0 | 126.4 |
-| | **New Pillars Subtotal (20 modules)** | **13,385** | **2,627** | **2,398** | **426** | **1,579** | **1,048** | **2,602** | **25** | **27,127.4 (26.49 MiB)** |
-| | **Grand Total (32 modules)** | **45,116** | **6,041** | **3,910** | **1,109** | **3,767** | **2,274** | **6,004** | **37** | **108,973.5 (106.42 MiB)** |
+| | **Pillars 5–9 Subtotal (20 modules)** | **13,385** | **2,627** | **2,398** | **426** | **1,579** | **1,048** | **2,602** | **25** | **27,127.4 (26.49 MiB)** |
+| | **Pillars 1–9 Subtotal (32 modules)** | **45,116** | **6,041** | **3,910** | **1,109** | **3,767** | **2,274** | **6,004** | **37** | **108,973.5 (106.42 MiB)** |
+| 33 | `FR96GapPCertificateCore.lean` | 1,687 | 375 | 357 | 125 | 235 | 140 | 366 | 9 | 2,820.4 |
+| 34 | `FR96RationalSymPolyClosureCore.lean` | 958 | 78 | 77 | 3 | 23 | 55 | 73 | 5 | 2,409.7 |
+| 35 | `FR96PPTruthTableClosureTheorem.lean` | 942 | 214 | 205 | 79 | 144 | 70 | 214 | 0 | 1,882.4 |
+| 36 | `PPTruthTableClosureFR96Atlas.lean` | 456 | 49 | 46 | 6 | 11 | 38 | 49 | 0 | 520.1 |
+| 37 | `BFNWLowDegreeExtensionCore.lean` | 631 | 92 | 92 | 0 | 19 | 73 | 90 | 2 | 1,237.4 |
+| 38 | `BFNWSubexpDerandomizationCore.lean` | 251 | 21 | 21 | 0 | 12 | 9 | 21 | 0 | 254.0 |
+| 39 | `BFNWPublishableProofsCollapse.lean` | 526 | 151 | 151 | 26 | 138 | 13 | 151 | 0 | 672.7 |
+| 40 | `PublishableProofsBFNWAtlas.lean` | 320 | 16 | 16 | 1 | 5 | 11 | 16 | 0 | 171.6 |
+| 41 | `QuadraticResiduesAndCipollaCore.lean` | 1,174 | 267 | 254 | 51 | 177 | 90 | 267 | 0 | 3,168.8 |
+| 42 | `JerabekModSqrtToFactoringReduction.lean` | 1,410 | 209 | 198 | 31 | 135 | 74 | 209 | 0 | 2,590.4 |
+| 43 | `JerabekAPC1FactoringAndSqrtWitness.lean` | 1,422 | 414 | 400 | 63 | 250 | 164 | 411 | 3 | 4,386.2 |
+| 44 | `FactoringAndModularRootsAtlas.lean` | 287 | 5 | 5 | 0 | 0 | 5 | 5 | 0 | 181.4 |
+| 45 | `ProofSystemsWithAdviceCore.lean` | 2,253 | 316 | 229 | 73 | 186 | 130 | 316 | 0 | 3,663.8 |
+| 46 | `CookKrajicekKPTAdviceCollapse.lean` | 1,250 | 253 | 189 | 57 | 147 | 106 | 253 | 0 | 2,071.8 |
+| 47 | `CookKrajicekPHCollapsesFromBA.lean` | 1,668 | 181 | 138 | 41 | 121 | 60 | 181 | 0 | 3,102.3 |
+| 48 | `NPInPPolyProvabilityAtlas.lean` | 239 | 4 | 4 | 0 | 0 | 4 | 4 | 0 | 335.3 |
+| | **Pillars 10–13 Subtotal (16 modules)** | **15,474** | **2,645** | **2,382** | **556** | **1,603** | **1,042** | **2,626** | **19** | **29,468.2 (28.78 MiB)** |
+| | **Grand Total (48 modules)** | **60,590** | **8,686** | **6,292** | **1,665** | **5,370** | **3,316** | **8,630** | **56** | **138,441.7 (135.20 MiB)** |
 
 ## 2. Paper-to-Lean Theorem & Definition Correspondence
 
@@ -96,7 +114,20 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 | Thm. 10.1 (Pudlák 7-conjecture implication web & `P = NP` collapse) | `pudlak_conjecture_implication_web`, `pudlak_positive_collapse_chain`, `pEqNP_refutes_all_conjectures`, `disj_implies_lower_conjectures` | `FiniteDomainIncompletenessConjecturesCore.lean`, `FiniteDomainIncompletenessAtlas.lean` | 458, 474, 67, 75 | `Std` |
 | Thm. 10.2 (Consistency towers, optimality criterion, crypto & `Res(k)` bridges) | `pudlak_finite_incompleteness_tower`, `iterCon_strict_hierarchy`, `optimal_iff_universal_finite_consistency`, `disj_complete_iff_universal_ref_pair`, `owf_implies_hard_disjoint_np_pair`, `owf_optimal_not_weaklyAutomatizable`, `owp_implies_hard_tfnp`, `resK_reflection_incompleteness`, `finite_domain_incompleteness_atlas`, `finite_domain_boundary_atlas` | `PudlakFiniteConsistencyTower.lean`, `PudlakCryptographicAndOracleSeparations.lean`, `FiniteDomainIncompletenessAtlas.lean` | 85, 279, 341, 436, 178, 206, 259, 285, 160, 177 | `Std` (`CF` on `pudlak_finite_incompleteness_tower`, `iterCon_strict_hierarchy`, `optimal_iff_universal_finite_consistency`) |
 
-## 3. Complete Inventory of the 37 `noncomputable` Declarations
+### Pillars 10–13 — FR96, BFNW93, Jeřábek16, and Cook–Krajíček07 (`Sections 11–14`)
+
+| Paper Item | Lean Identifier | Module | Line | Axioms |
+|---|---|---|---:|---|
+| Thm. 11.1 (`GapFunc` algebra, Newman rational sign indicators, denominator clearing) | `inBinaryPPFamily_iff_inPPFamily`, `newmanSignRat_approx_nine`, `newmanSignRat_approx_three`, `fr96_denominator_clearing_identity`, `fr96CompileDet`, `fr96CompileGap` | `FR96GapPCertificateCore.lean`, `FR96RationalSymPolyClosureCore.lean`, `FR96PPTruthTableClosureTheorem.lean` | 167, 1536, 1564, 328, 516, 756 | `Std` |
+| Thm. 11.2 (`P^{PP}_{tt} = PP^{PP}_{tt} = BPP^{PP}_{tt} = PP`, `O(log n)` adaptive, threshold & Toda bridges) | `fr96_p_pp_tt_finite`, `fr96_p_pp_tt_eq_pp_family`, `fr96_pp_pp_tt_eq_pp_family`, `fr96_bpp_pp_tt_eq_pp_family`, `fr96_p_pp_log_adaptive_subset_pp`, `fr96_circuit_over_ltf_compile`, `fr96_threshold_gates_tt_compile`, `fr96_depth3_circuits_tt_compile`, `pp_truth_table_closure_fr96_atlas` | `FR96PPTruthTableClosureTheorem.lean`, `PPTruthTableClosureFR96Atlas.lean` | 186, 201, 239, 286, 793, 874, 185, 267, 404 | `Std` |
+| Thm. 12.1 (Multilinear LDE self-correction & subexponential circuit derandomization) | `bfnw_lde_core_summary`, `lde_far_of_worst_case_hard`, `bfnw_subexp_core_summary` | `BFNWLowDegreeExtensionCore.lean`, `BFNWSubexpDerandomizationCore.lean` | 618, 582, 239 | `Std` |
+| Thm. 12.2 (Publishable-proof collapse, all-roots dichotomy, unconditional `tvQBF` instance) | `instanceChecker_and_ppoly_implies_ma`, `exp_in_ppoly_implies_exp_in_ma`, `bfnw_dichotomy`, `bfnw_main_dichotomy_all_roots`, `inPPoly_tvQBF_implies_inPolyMA`, `tvQBF_derandomized_publishable_proofs`, `publishable_proofs_bfnw_grand_atlas` | `BFNWPublishableProofsCollapse.lean`, `PublishableProofsBFNWAtlas.lean` | 303, 428, 461, 492, 197, 240, 296 | `Std` |
+| Thm. 13.1 (Cipolla–Hensel–CRT & two-way `ZPP` `FACT ↔ MODSQRT`) | `euler_criterion_zmod_prime`, `cipolla_sqrt_correct`, `cipolla_two_seed_density_ge_half`, `hensel_lift_mod_prime_pow`, `hensel_lift_mod_two_pow`, `crt_sqrt_from_factorization`, `factoring_zpp_equiv_modSqrt` | `QuadraticResiduesAndCipollaCore.lean`, `JerabekModSqrtToFactoringReduction.lean` | 473, 721, 677, 914, 943, 1057, 1372 | `Std` |
+| Thm. 13.2 (Jeřábek `APC₁` `dWPHP` witnessing & Blum–Rabin `PV₁` replacement barriers) | `apc1_witnesses_cipolla_nonresidue`, `apc1_witnesses_rabin_factor_split`, `apc1_modSqrt_iff_factoring_witness`, `blum_qr_unique_qr_sqrt`, `blum_rabin_bb_kpt_factors_modulus`, `factoring_and_modular_roots_grand_atlas` | `JerabekAPC1FactoringAndSqrtWitness.lean`, `FactoringAndModularRootsAtlas.lean` | 256, 312, 720, 831, 1417, 277 | `Std` |
+| Thm. 14.1 (Advice proof systems, clocked `BH ⊆ P^{NP[log n]} ⊆ P^{NP}`, KPT maximality) | `advice_zero_iff_coNP_eq_NP_and_cookReckhow`, `coNP_subset_NPWithConstAdvice_iff_exists_constAdviceProofSystem`, `coNP_subset_NPWithLogAdvice_iff_exists_logAdviceProofSystem`, `complexity_inclusion_chain`, `exists_maxReachableRound`, `pv_kpt_implies_const_advice_collapse`, `logRound_kpt_implies_log_advice_collapse`, `pv1_kptProof_extracts_sat_student`, `s12_kptProof_extracts_bm_student`, `s22_proof_extracts_fpNP_circuit_witnesser` | `ProofSystemsWithAdviceCore.lean`, `CookKrajicekKPTAdviceCollapse.lean` | 1081, 1098, 1114, 2241, 415, 1036, 1113, 1188, 1209, 1232 | `Std` |
+| Thm. 14.2 (Three-tier `PH` collapses, contrapositive unprovability, & Razborov duality) | `pv_kpt_collapses_PH_to_BH`, `s12_logRound_kpt_collapses_PH_to_PNPLog`, `polyRound_kpt_collapses_PH_to_PNPLog`, `s12_oracleFinder_collapses_PH_to_PNPLog`, `s22_oracleFinder_collapses_PH_to_PNP`, `ph_not_in_sigmaP2_rules_out_all_three_tiers`, `cook_krajicek_2007_grand_atlas` | `CookKrajicekPHCollapsesFromBA.lean`, `NPInPPolyProvabilityAtlas.lean` | 623, 1275, 1310, 1514, 1569, 1651, 231 | `Std` |
+
+## 3. Complete Inventory of the 56 `noncomputable` Declarations
 
 ### Baseline 12 Modules (`12` declarations)
 
@@ -126,3 +157,12 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 | 27–33 | `PichBoundedArithCircuitLBCore.lean` | `BFormula.juntaFormula`, `merge`, `mergeEquiv`, `sharedCoords`, `blockFn`, `reconSubst`, `reconFormula` | 218, 446, 482, 503, 524, 546, 553 | public | Finite-set NW coordinate-merging and junta/reconstruction De Morgan formula builders |
 | 34–35 | `PichBoundedArithCircuitLBCore.lean` | `polyOf`, `polyDesign` | 718, 757 | public | Mathlib `Polynomial` (`R[X]`) evaluation and polynomial NW design constructors |
 | 36–37 | `PudlakCryptographicAndOracleSeparations.lean` | `owfLang`, `owfPair` | 101, 162 | public | Classical membership indicator for `∃ x, F.f x = y ∧ F.B x = b` and derived disjoint `NP` pair |
+
+### Pillars 10–13 (`19` declarations; Cook–Krajíček07 has `0`)
+
+| # | Module | Declaration | Line | Visibility | Role |
+|---|---|---|---:|---|---|
+| 38–46 | `FR96GapPCertificateCore.lean` | `GapFunc.evalPoly`, `newmanBasePoly`, `newmanSqPoly`, `newmanNumPoly`, `newmanDenPoly`, `newmanSignRat`, `newmanInd1`, `newmanInd0`, `newmanInd` | 1012, 1100, 1121, 1144, 1149, 1358, 1362, 1366, 1371 | public | Mathlib `Polynomial ℤ` and rational (`ℚ`) Newman sign/indicator helper definitions |
+| 47–51 | `FR96RationalSymPolyClosureCore.lean` | `fr96CommonDen`, `fr96CommonDenTwo`, `fr96RationalEval`, `fr96ClearedGapVal`, `fr96ClearedGapValTwo` | 259, 264, 269, 275, 282 | public | Rational evaluation and common-denominator clearing helpers (all `GapFunc` compilers are computable) |
+| 52–53 | `BFNWLowDegreeExtensionCore.lean` | `selFactorPoly`, `linePoly` | 222, 244 | public | Mathlib `(ZMod p)[X]` univariate line-restriction polynomial constructors |
+| 54–56 | `JerabekAPC1FactoringAndSqrtWitness.lean` | `standardDWPHPSelector`, `modSqrtWitnessOfFactor`, `oddDivisorWitnessOfModSqrt` | 356, 621, 649 | public | Classical `DWPHPSelector` existence witness and selector-parameterized `MODSQRT ↔ FACT` witnesses |
