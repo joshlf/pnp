@@ -757,6 +757,9 @@ PNP.GroebnerMonomialOrderCore
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
 PNP.HFSWordTable
+PNP.HG91Depth3ThresholdSeparation
+PNP.HG91NOFAndCliqueThresholdLB
+PNP.HG91SmallDepthThresholdCore
 PNP.HHLAffineSubspaceFourierCore
 PNP.HHLXORProtocolToPDTReduction
 PNP.HYElementarySymmetricFormulaLB
@@ -1530,6 +1533,7 @@ PNP.SipserDepthPHPUpperBound
 PNP.SipserDepthTautologiesCore
 PNP.SkelleyThapenGIHierarchyBounds
 PNP.SlowProgram
+PNP.SmallDepthThresholdHG91Atlas
 PNP.SmallPrimeCRTAndLogTableCore
 PNP.SmallRestrictionSwitchingAtlas
 PNP.SoSAndSheraliAdamsAtlas

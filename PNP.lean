@@ -756,6 +756,9 @@ import PNP.GroebnerMonomialOrderCore
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
 import PNP.HFSWordTable
+import PNP.HG91Depth3ThresholdSeparation
+import PNP.HG91NOFAndCliqueThresholdLB
+import PNP.HG91SmallDepthThresholdCore
 import PNP.HHLAffineSubspaceFourierCore
 import PNP.HHLXORProtocolToPDTReduction
 import PNP.HYElementarySymmetricFormulaLB
@@ -1529,6 +1532,7 @@ import PNP.SipserDepthPHPUpperBound
 import PNP.SipserDepthTautologiesCore
 import PNP.SkelleyThapenGIHierarchyBounds
 import PNP.SlowProgram
+import PNP.SmallDepthThresholdHG91Atlas
 import PNP.SmallPrimeCRTAndLogTableCore
 import PNP.SmallRestrictionSwitchingAtlas
 import PNP.SoSAndSheraliAdamsAtlas
