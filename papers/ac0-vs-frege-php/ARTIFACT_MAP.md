@@ -2,9 +2,9 @@
 
 > *Authored by an AI agent acting on joshlf's behalf.*
 
-This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `cf8aa1fc`, Lean `v4.34.0`).
+This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `fd1fdb6c`, Lean `v4.34.0`).
 
-All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), `40,672/47,420` (`85.77%`) choice-free declarations, and `47,340/47,420` (`99.83%`) computable definitions (including `100.0%` of 110 of the 128 modules: `54/60` baseline modules—all `36` core/weak-PHP modules, all `7` Buss–Thapen modules, all `4` weak-PHP resolution modules, all `5` AGP monotone `MLK`/`MEF` modules, and `2/4` BKZ modules—`27/32` Pillar 13–20 modules—all `20` across AMO15, Pitassi–Urquhart95, Buss93, Krajíček01, and Cook–Morioka05, plus `3/4` SBI04, `3/4` Håstad21, and `1/4` BIKPRS96—`11/16` Pillar 21–24 modules—all `4` across Jeřábek09/BG09 Deep Inference, `2/4` PRST16, `3/4` BKZ15-II, and `2/4` Razborov15—and `18/20` Pillar 25–29 modules—all `12` across Krajíček94, Krajíček05 Structured PHP, and Krajíček04 dWPHP, plus `3/4` ABE02 and `3/4` HG91). All `80` (`0.17%`) `noncomputable` declarations across all 128 modules occur in ten pillars:
+All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), `42,994/50,521` (`85.10%`) choice-free declarations, and `50,428/50,521` (`99.82%`) computable definitions (including `100.0%` of 115 of the 136 modules: `54/60` baseline modules—all `36` core/weak-PHP modules, all `7` Buss–Thapen modules, all `4` weak-PHP resolution modules, all `5` AGP monotone `MLK`/`MEF` modules, and `2/4` BKZ modules—`27/32` Pillar 13–20 modules—all `20` across AMO15, Pitassi–Urquhart95, Buss93, Krajíček01, and Cook–Morioka05, plus `3/4` SBI04, `3/4` Håstad21, and `1/4` BIKPRS96—`11/16` Pillar 21–24 modules—all `4` across Jeřábek09/BG09 Deep Inference, `2/4` PRST16, `3/4` BKZ15-II, and `2/4` Razborov15—`18/20` Pillar 25–29 modules—all `12` across Krajíček94, Krajíček05 Structured PHP, and Krajíček04 dWPHP, plus `3/4` ABE02 and `3/4` HG91—and `5/8` Pillar 30–31 modules—`3/4` BBP95 and `2/4` KS04). All `93` (`0.18%`) `noncomputable` declarations across all 136 modules occur in twelve pillars:
 - **Onto/Bijective PHP (`28`):**
   - `PNP/OntoAndBijectivePHPCore.lean` (`18`: `6` public algebraic lifters/constructors `nsProof_lift_subset`, `pcProof_lift_subset`, `algPCRProof_lift_subset`, `nsProof_graphBijectivePHP`, `pcProof_graphBijectivePHP`, `ontoFPHPAxioms_ns_linear`, plus `12` private `GraphPCTrace`/`pcTraceEmit*` helpers);
   - `PNP/GraphBijectivePHPExpanderResLB.lean` (`3`: private `monoOfFinset`, `mlExp`, `mlMapDomain`);
@@ -33,6 +33,11 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
   - `PNP/ABERes2BottleneckCore.lean` (`3`: `abeCore` [L444], `abeMatch` [L448], `abeCover` [L452]).
 - **HG91 Small-Depth Threshold Circuits (`1`):**
   - `PNP/HG91NOFAndCliqueThresholdLB.lean` (`1`: `cliqueAndGate` [L591]).
+- **BBP95 Hard Examples for Frege (`3`):**
+  - `PNP/BBPOddtownMatrixAndFranklBarrier.lean` (`3`: `renamingPush` [L100], `renamingERReduction` [L125], `oddtownHypsDerived` [L249]).
+- **KS04 DNF PTF & Learning (`10`):**
+  - `PNP/KS04ChebyshevAndDecisionListPTFCore.lean` (`4`: `cheb` [L702], `chebArg` [L752], `chebTermPoly` [L756], `chebDNFPoly` [L760]);
+  - `PNP/KS04DNFLearningAndSharpnessTheorem.lean` (`6`: `ptfClass` [L120], `posSet` [L125], `ptfFamily` [L130], `ptfVCDim` [L217], `sampleProb` [L266], `lpHyp` [L451]).
 
 **Explicit Named Hypotheses:** Conditional results isolate unproved steps as explicit `Prop` parameters (zero axioms):
 - `PNP/RazRazborovWPHPDAGResLB.lean`: `RazborovCoreBound c` (L224) isolates Razborov's (*TCS* 2003) `2^(n / (c * (log₂ |U| + 1)²))` bound on relativized `fwphpOn U n` (also reused by `dagRes_strictly_qp_below_rLogVar_of_razborovCore` in `KrajicekRLogWPHPUpperBounds.lean`, L873).
@@ -45,7 +50,7 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 
 ---
 
-## Module Summary (Audited Metrics at `cf8aa1fc`)
+## Module Summary (Audited Metrics at `fd1fdb6c`)
 
 | Lean Module | LoC | Total Decls | Exported | `#[]` Zero-Axiom | Choice-Free | Uses `Classical.choice` | Computable | NC |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -204,8 +209,18 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | `PNP/HG91Depth3ThresholdSeparation.lean` | 2,546 | 395 | 221 | 50 | 219 | 176 | 395 | 0 |
 | `PNP/SmallDepthThresholdHG91Atlas.lean` | 463 | 20 | 20 | 0 | 1 | 19 | 20 | 0 |
 | **Subtotal (HG91 Small-Depth Threshold Circuits: 4 Modules)** | **5,089** | **824** | **642** | **192** | **465** | **359** | **823** | **1** |
-| **Subtotal (Pillars 25–29: 20 Modules)** | **21,216** | **4,040** | **2,840** | **1,284** | **3,106** | **934** | **4,036** | **4** |
-| **Grand Total (128 Modules)** | **200,991** | **47,420** | **28,420** | **11,411** | **40,672** | **6,748** | **47,340** | **80** |
+| `PNP/BBPCombinatorialTautologiesCore.lean` | 3,346 | 812 | 786 | 87 | 653 | 159 | 812 | 0 |
+| `PNP/BBPBondyAndKruskalKatonaFregeUB.lean` | 3,478 | 1,566 | 889 | 28 | 1,266 | 300 | 1,566 | 0 |
+| `PNP/BBPOddtownMatrixAndFranklBarrier.lean` | 1,427 | 356 | 216 | 69 | 277 | 79 | 353 | 3 |
+| `PNP/HardExamplesForFregeAtlas.lean` | 466 | 6 | 6 | 0 | 0 | 6 | 6 | 0 |
+| **Subtotal (BBP95 Hard Examples for Frege: 4 Modules)** | **8,717** | **2,740** | **1,897** | **184** | **2,196** | **544** | **2,737** | **3** |
+| `PNP/KS04ChebyshevAndDecisionListPTFCore.lean` | 885 | 165 | 159 | 58 | 73 | 92 | 161 | 4 |
+| `PNP/KS04DNFPtFDegreeNOneThirdCore.lean` | 561 | 62 | 62 | 4 | 17 | 45 | 62 | 0 |
+| `PNP/KS04DNFLearningAndSharpnessTheorem.lean` | 645 | 90 | 90 | 1 | 12 | 78 | 84 | 6 |
+| `PNP/DNFLearningPTFKS04Atlas.lean` | 424 | 44 | 44 | 5 | 24 | 20 | 44 | 0 |
+| **Subtotal (KS04 DNF PTF & Learning: 4 Modules)** | **2,515** | **361** | **355** | **68** | **126** | **235** | **351** | **10** |
+| **Subtotal (Pillars 25–31: 28 Modules)** | **32,448** | **7,141** | **5,092** | **1,536** | **5,428** | **1,713** | **7,124** | **17** |
+| **Grand Total (136 Modules)** | **212,223** | **50,521** | **30,672** | **11,663** | **42,994** | **7,527** | **50,428** | **93** |
 
 ---
 
@@ -427,3 +442,15 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
 |---|---|---|---:|---|
 | Thm. 31.1 (NOF cylinder-intersection protocols, $2^{n/(k\cdot 4^k)}$ `GIP` & `Parity-k-Clique` LBs in `MAJ ∘ SYM ∘ ARB_{k-1}`, strict bottom-fan-in hierarchy, arbitrary real-weight `THR ∘ ARB_{k-1}`, depth-2/3 `IP₂`/`GIP₃`/`CMP_n` separations, monotone depth-2/3 clique & `s-t` connectivity LBs, & Atlas) | `PNP/HG91SmallDepthThresholdCore.lean`, `PNP/HG91NOFAndCliqueThresholdLB.lean`, `PNP/HG91Depth3ThresholdSeparation.lean`, `PNP/SmallDepthThresholdHG91Atlas.lean` | `smallGate_blindTo_and_cylinder`, `hg91_midGate_nof_protocol`, `hg91_thr_sym_arb_gip_lb`, `hg91_maj_sym_arb_gip_lb`, `thr_and_unbounded_gip_lb`, `real_thr_arb_small_cannot_compute_gip`, `hg91_thm1_gip_exp_lb`, `hg91_thm1_growing_k_exp_lb`, `hg91_thm2_parityKClique_exp_lb`, `cliqueAndGate`, `parityKClique_upper_bound`, `hg91_thm3_bottom_fanin_strict_hierarchy`, `hg91_thm4_ip2_depth2_vs_depth3_sep`, `hg91_thm4_gip3_sep`, `cmpFn_single_ltf_exp_weight_lb`, `cmpFn_depth3_maj_maj_arb2_ub`, `real_mono_thr_and_kclique_exp_lb`, `real_mono_thr_and_layeredSTConn_exp_lb`, `monoDepth3CompiledSize`, `hg91_thm5_mono_depth3_clique_exp_lb`, `hg91_thm5_mono_depth3_clique_superpoly`, `hg91_thm5_mono_depth3_const_k_clique_lb`, `hg91_vs_rw93_fanin_tradeoff`, `small_depth_threshold_hg91_grand_atlas` | L154, L191, L298, L316, L523, L812 (`Core`) / L179, L218, L566, L591, L620, L783 (`NOF`) / L126, L158, L295, L747, L1431, L1589, L2449, L2492, L2505, L2527 (`Depth3`) / L159, L418 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 32 --- Hard Examples for Frege Systems (`BBP95`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 32.1 (Bondy, Oddtown, Local LYM, Sperner, Kruskal–Katona, & Sauer–Shelah–Frankl encodings, poly `TC⁰`-Frege/Frege proofs of Bondy, Local LYM, Sperner, & Frankl $k=1$, ER Oddtown refutation, $\mathrm{NC}^2$-Frege / $\mathrm{EF}$ determinant barrier, open frontiers, & Atlas) | `PNP/BBPCombinatorialTautologiesCore.lean`, `PNP/BBPBondyAndKruskalKatonaFregeUB.lean`, `PNP/BBPOddtownMatrixAndFranklBarrier.lean`, `PNP/HardExamplesForFregeAtlas.lean` | `bondy_theorem`, `bondyCNF`, `bondyCNF_sat_iff`, `bondyCNF_unsat`, `oddtown_theorem`, `oddtownCNF`, `oddtownCNF_sat_iff`, `oddtownCNF_unsat`, `local_lym_shadow_le`, `bbp_sperner_theorem`, `bbp_kruskal_katona`, `localLymShadowCNF_unsat`, `spernerAntichainCNF_unsat`, `sauer_shelah_frankl_theorem`, `frankl_vc2_lex_witness`, `franklVC_CNF_unsat`, `tc0Frege_proves_bondy_poly`, `frege_proves_bondy_poly`, `hilbertFrege_proves_bondy_poly`, `tc0Frege_proves_localLym_poly`, `frege_proves_localLym_poly`, `tc0Frege_proves_sperner_poly`, `frege_proves_sperner_poly`, `er_refutes_oddtown_poly`, `detF2_quasipoly_pform`, `nc2_pef_no_exp_ef_frege_separation`, `bbp_matrix_barrier_synthesis`, `tc0Frege_proves_frankl_vc1_poly`, `frege_proves_frankl_vc1_poly`, `OddtownFregeOpenFrontier`, `FranklFregeOpenFrontier`, `oddtown_hard_example_profile`, `bbp95_combinatorial_tautologies_pillar`, `bbp95_bondy_localLym_sperner_frege_ub_pillar`, `bbp95_oddtown_matrix_frankl_barrier_pillar`, `bbp95_published_proof_complexity_context_pillar`, `bbp95_open_frontiers`, `hard_examples_for_frege_grand_atlas` | L460, L618, L702, L967, L1021, L1080, L1300, L1413, L1427, L1435, L1443, L1682, L1898, L1996, L2029, L2277 (`Core`) / L1727, L1782, L1790, L2860, L2872, L3463, L3473 (`UB`) / L151, L574, L1102, L1146, L1367, L1378, L1393, L1400, L1412 (`Barrier`) / L139, L188, L227, L296, L358, L378 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 33 --- Polynomial Threshold Functions & Learning DNF in $O(n^{1/3}\log s)$ Degree (`KS04`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 33.1 (Decision-list & Chebyshev $O(\sqrt{n})$ PTFs, $O(n^{1/3}\log s)$ DNF PTF degree bound, $\binom{n}{\le d}+1$ VC dimension, LP consistency & PAC sample complexity, Minsky–Papert $\Theta(n^{1/3})$ sharpness, `AC⁰` DNF & `HG91` bridge, & Atlas) | `PNP/KS04ChebyshevAndDecisionListPTFCore.lean`, `PNP/KS04DNFPtFDegreeNOneThirdCore.lean`, `PNP/KS04DNFLearningAndSharpnessTheorem.lean`, `PNP/DNFLearningPTFKS04Atlas.lean` | `IsPTF`, `decisionList_to_ptf`, `extendedDecisionList_to_ptf`, `chebyshev_T_growth`, `chebyshev_bounded_width_dnf_ptf`, `chebyshev_dnf_ptf_sqrt_n`, `ks04_dnf_ptf_degree_cube_root`, `ks04_dnf_ptf_degree_one_third`, `ks04_polysize_dnf_ptf_degree`, `ks04_dnf_ptf_degree_regimes`, `numFeatures_le`, `ptfVCDim_le`, `LPFeasible`, `lp_learner_pac`, `ks04_dnf_pac_learning`, `ks04_dnf_pac_explicit`, `mpDNF`, `mp_dnf_ptf_degree_lb`, `mp_dnf_ptf_degree_ub`, `ks04_sharpness`, `ac0DNF_toDNF_eval`, `ac0_dnf_ptf_degree`, `ltfGate_isPTF`, `gate_fire_isPTF`, `midGate_isPTF`, `ks04_dnf_learning_atlas` | L79, L655, L686, L724, L827, L869 (`Cheb`) / L405, L504, L536, L555 (`Deg`) / L90, L220, L419, L506, L532, L547, L574, L621, L629, L640 (`Learn`) / L127, L150, L181, L234, L297, L418 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |

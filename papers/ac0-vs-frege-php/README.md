@@ -1,8 +1,8 @@
-# Bounded-Depth, Modular, Deep-Inference, Monotone, Threshold, and Unrestricted Frege Separations, Pigeonhole Phase Transitions, $\mathrm{Res}(2)$, Pseudo-Surjectivity, Hajós, PRGs, $VNC^1$, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
+# Bounded-Depth, Modular, Deep-Inference, Monotone, Threshold, and Unrestricted Frege Separations, Hard Frege Candidates, DNF PTFs, Pigeonhole Phase Transitions, $\mathrm{Res}(2)$, Pseudo-Surjectivity, Hajós, PRGs, $VNC^1$, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
 
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
 - **Target Venues:** ITP / CPP / LICS / ECCC
-- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `cf8aa1fc`, Lean `v4.34.0`)
+- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `fd1fdb6c`, Lean `v4.34.0`)
 - **Artifact Mapping:** See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the complete 1-to-1 correspondence between definitions/theorems in `main.tex` and Lean 4 declarations.
 
 > *Authored by an AI agent acting on joshlf's behalf.* Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance; all theorem statements, definitions, and axiom profiles were mechanically verified in Lean 4 (`0` `sorry`s, `0` custom axioms).
@@ -23,7 +23,7 @@ In the [`joshlf/pnp`](https://github.com/joshlf/pnp) repository:
 ./scripts/check.sh
 ```
 
-The 128 modules audited in this paper (`200,991` lines, `47,420` declarations, `28,420` exported, `11,411` `#[]` zero-axiom, `40,672` choice-free [`85.77%`], `47,340` computable [`99.83%`], `80` `noncomputable` declarations [`28` in onto/bijective PHP, `6` in BKZ-I, `5` in SBI04, `3` in Håstad21, `25` in BIKPRS96, `5` in PRST16, `1` in BKZ-II, `3` in Razborov15, `3` in ABE02, and `1` in HG91], `51/128` `maxHeartbeats`, `13/128` direct Mathlib imports, `0` `sorry`s, `0` custom axioms) are:
+The 136 modules audited in this paper (`212,223` lines, `50,521` declarations, `30,672` exported, `11,663` `#[]` zero-axiom, `42,994` choice-free [`85.10%`], `50,428` computable [`99.82%`], `93` `noncomputable` declarations [`28` in onto/bijective PHP, `6` in BKZ-I, `5` in SBI04, `3` in Håstad21, `25` in BIKPRS96, `5` in PRST16, `1` in BKZ-II, `3` in Razborov15, `3` in ABE02, `1` in HG91, `3` in BBP95, and `10` in KS04], `53/136` `maxHeartbeats`, `17/136` direct Mathlib imports, `0` `sorry`s, `0` custom axioms) are:
 
 ### Core Bounded Arithmetic, $\mathrm{AC}^0$-Frege, Tseitin, Modular Frege, Depth Hierarchy, & BBR94 (`27` modules, `59,922` LoC)
 - `PNP/ParisWilkieAC0FregeCore.lean` (`2,830` LoC)
@@ -201,12 +201,26 @@ The 128 modules audited in this paper (`200,991` lines, `47,420` declarations, `
 - `PNP/HG91Depth3ThresholdSeparation.lean` (`2,546` LoC)
 - `PNP/SmallDepthThresholdHG91Atlas.lean` (`463` LoC)
 
+### Bonet–Buss–Pitassi95 Hard Examples for Frege Systems (`4` modules, `8,717` LoC)
+- `PNP/BBPCombinatorialTautologiesCore.lean` (`3,346` LoC)
+- `PNP/BBPBondyAndKruskalKatonaFregeUB.lean` (`3,478` LoC)
+- `PNP/BBPOddtownMatrixAndFranklBarrier.lean` (`1,427` LoC)
+- `PNP/HardExamplesForFregeAtlas.lean` (`466` LoC)
+
+### Klivans–Servedio04 DNF Polynomial Threshold Functions & PAC Learning (`4` modules, `2,515` LoC)
+- `PNP/KS04ChebyshevAndDecisionListPTFCore.lean` (`885` LoC)
+- `PNP/KS04DNFPtFDegreeNOneThirdCore.lean` (`561` LoC)
+- `PNP/KS04DNFLearningAndSharpnessTheorem.lean` (`645` LoC)
+- `PNP/DNFLearningPTFKS04Atlas.lean` (`424` LoC)
+
 ## Scope & Formalization Boundaries
 
-Key formalization boundaries are documented explicitly in Section 33 of `main.tex` and in `ARTIFACT_MAP.md`, including:
+Key formalization boundaries are documented explicitly in Section 35 of `main.tex` and in `ARTIFACT_MAP.md`, including:
+- **BBP95:** Propositional encodings `localLymShadowCNF`, `spernerAntichainCNF`, and `franklVC_CNF` allocate variables over the full powerset $2^{[n]}$ (exponential in $n$, so polynomial Frege bounds are polynomial in tautology size $N = \Theta(2^n)$). Polynomial `TC⁰`-Frege/Frege upper bounds are formalized for Bondy, Local LYM, Sperner, and Frankl $k=1$; general Kruskal–Katona (`bbp_kruskal_katona`) and Frankl $k=2$ (`frankl_vc2_lex_witness`) are semantic theorems without propositional Frege derivations, and polynomial Frege proofs of `oddtownCNF` (`OddtownFregeOpenFrontier`) and general $k \ge 2$ `franklVC_CNF` (`FranklFregeOpenFrontier`) remain open.
+- **KS04:** Mechanizes Chebyshev/decision-list $O(\sqrt{w}\log s)$ PTFs, the $O(n^{1/3}\log s)$ DNF PTF degree bound, $\binom{n}{\le d}+1$ VC dimension, LP consistency and PAC sample complexity (`ks04_dnf_pac_learning`, `ks04_dnf_pac_explicit`), and Minsky–Papert $\Theta(n^{1/3})$ sharpness over `ℝ` (`10` `noncomputable` helpers), proving LP feasibility (`LPFeasible`) and the sample-complexity bound without a clocked polynomial-time ellipsoid LP solver runtime.
 - **Krajíček94:** Proves `LK_0 ⊊_p LK_1` on 3-CNFs, `LK_d ⊊_p LK_{sepTargetDepth(d)}` for all `d`, infinitely many exact consecutive `+1` CNF separations (`∀ d, ∃ r ∈ [d, sepTargetDepth(d)), LK_r ⊊_p LK_{r+1}` and `PK_r ⊊_p PK_{r+1}`), and exact relativized `S^i_2(α) ⊊ T^i_2(α) ⊊ S^{i+1}_2(α)` for every `i ≥ 1`. Separating `LK_d` from `LK_{d+1}` at *every* individual `d ≥ 1` remains open; `exp_lk_lb_implies_unprovable_under_pw_bridge` takes an explicit `ParisWilkieQuasipolyLKBridge` witness.
 - **ABE02:** `abe_res2_bottleneck_lower_bound` reduces to a counting hypothesis on `¬AbeGood` plus a restricted width bound (no unconditional random 3-CNF `Res(2)` LB is proved; random 3-CNF states only `DAGRes`). Explicit `Res(2)` LBs on Tseitin, `phpCNF`, `WPHP`, and relativized `WPHP` are library-derived via our `AC⁰`-Frege, SBI04, and `Res(k)` engines, and monotone feasible interpolation failure for `Res(2)` is omitted.
 - **Krajíček05:** Strong-system hardness of `domSetGenCNF` is conditional on explicit `IsIterable` and `DomSetIterSimulation` witnesses; unconditional lower bounds on `domSetCNF` cover `TreeRes` size (`2^{(2^n-n)/n}`) and `DAGRes` narrow width (`2^n - 1`).
 - **Krajíček04:** `prg_implies_pseudoSurjective` applies to restricted Student classes (counterexamples `not_isPseudoSurjective_of_const` and `not_secure_of_avoidTests` show unrestricted nonuniform Students/point tests win in 1 round); propositional Student–Teacher witnessing uses explicit `HasSTWitnessing` (while `APC₁` witnessing is proved unconditionally in `apc1_hard_truth_table_witnessing`).
 - **HG91:** Closed-form `2^{n/(k·4^k)}` bounds hold for `4(k+1)4^{k-1} ≤ n` on normalized unit-weight `MAJ ∘ SYM ∘ ARB_{k-1}` and integer-weight `THR ∘ SYM ∘ ARB_{k-1}` via `topWeight`; depth-2 `THR ∘ ARB_{k-1}` and monotone `THR⁺ ∘ AND` handle arbitrary real weights (`ℝ`); monotone depth-3 compiles via `monoDepth3CompiledSize`. Companion `RW93` and `KW95` suites live in `papers/clocked-complexity-barriers/`.
-- **PRST16 / Jeřábek09 / BKZ15-II / Razborov15 / Prior Baseline Parameters:** Explicit scope boundaries and named `Prop` hypotheses (`RazborovCoreBound`, `BKZQuasipolyGateRealizability`, `BIKPRSSwitchingTranslation`, `PWConstResKTranslation`, `PWRLog*Translation`, independent-$R_\ell$ vs.\ PRST expander switching, `KS⁺` vs.\ pure `KS`, seeded depth-3 vs.\ unextended flat `AC⁰[p]`-Frege, and `liftedTau` variable count $n(K+1) > 2n$) are preserved verbatim in Section 33 of `main.tex`, alongside external repository credits (`cslib-frontier@010a514d`, `astrogirlnim/SATurday@32fbd91a`, `open-goat/pequalnp-proofs@95954280`, `mcmorrod-web/lean-complexity-theory@0e1b31ea`, `Quantyra/*`, and `Mintpath/kw-games-lean`).
+- **PRST16 / Jeřábek09 / BKZ15-II / Razborov15 / Prior Baseline Parameters:** Explicit scope boundaries and named `Prop` hypotheses (`RazborovCoreBound`, `BKZQuasipolyGateRealizability`, `BIKPRSSwitchingTranslation`, `PWConstResKTranslation`, `PWRLog*Translation`, independent-$R_\ell$ vs.\ PRST expander switching, `KS⁺` vs.\ pure `KS`, seeded depth-3 vs.\ unextended flat `AC⁰[p]`-Frege, and `liftedTau` variable count $n(K+1) > 2n$) are preserved verbatim in Section 35 of `main.tex`, alongside external repository credits (`cslib-frontier@9b2f50c0`, `astrogirlnim/SATurday@32fbd91a`, `open-goat/pequalnp-proofs@95954280`, `mcmorrod-web/lean-complexity-theory@297195e2` [`SmolenskyAC0p.lean`], `Quantyra/*`, and `Mintpath/kw-games-lean`).
