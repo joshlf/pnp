@@ -466,6 +466,9 @@ import PNP.CKSAlternatingTMCore
 import PNP.CKSAlternatingTimeVsSpaceCore
 import PNP.CSPProofComplexityCore
 import PNP.CSPProofComplexityDichotomyAtlas
+import PNP.Cai89AC0ParityCorrelationCore
+import PNP.Cai89PHToAC0OracleCore
+import PNP.Cai89RandomOraclePSPACEvsPHTheorem
 import PNP.CanonicalGraphWidthFamilies
 import PNP.CanonicalPairsAndOptimalSystems
 import PNP.CanonicalPairsInterpolationBridge
@@ -1367,6 +1370,7 @@ import PNP.RandomFormulaSpaceBSGAtlas
 import PNP.RandomFormulaUnsatCertAtseriasAtlas
 import PNP.RandomGraphIndSetResolutionAtlas
 import PNP.RandomKCNFExpansionConcentrationCore
+import PNP.RandomOraclePSPACEvsPHCai89Atlas
 import PNP.RandomResolutionAtlas
 import PNP.RandomResolutionCore
 import PNP.RandomSATDensityPhaseAtlas

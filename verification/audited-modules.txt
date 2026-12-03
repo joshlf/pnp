@@ -467,6 +467,9 @@ PNP.CKSAlternatingTMCore
 PNP.CKSAlternatingTimeVsSpaceCore
 PNP.CSPProofComplexityCore
 PNP.CSPProofComplexityDichotomyAtlas
+PNP.Cai89AC0ParityCorrelationCore
+PNP.Cai89PHToAC0OracleCore
+PNP.Cai89RandomOraclePSPACEvsPHTheorem
 PNP.CanonicalGraphWidthFamilies
 PNP.CanonicalPairsAndOptimalSystems
 PNP.CanonicalPairsInterpolationBridge
@@ -1368,6 +1371,7 @@ PNP.RandomFormulaSpaceBSGAtlas
 PNP.RandomFormulaUnsatCertAtseriasAtlas
 PNP.RandomGraphIndSetResolutionAtlas
 PNP.RandomKCNFExpansionConcentrationCore
+PNP.RandomOraclePSPACEvsPHCai89Atlas
 PNP.RandomResolutionAtlas
 PNP.RandomResolutionCore
 PNP.RandomSATDensityPhaseAtlas
