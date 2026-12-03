@@ -171,6 +171,9 @@ PNP.BCEIPBlackBoxTseitinModQCore
 PNP.BCIPPebblingNSVsPCExponentialSep
 PNP.BCMMRandomGraphKColorLB
 PNP.BCMMSubcriticalColoringWidthLB
+PNP.BCW98GroverDisjointnessProtocolCore
+PNP.BCW98QuantumQueryToCommSimCore
+PNP.BCW98QuantumVsClassicalDisjSepTheorem
 PNP.BDGMPAC0FregeNonInterpAndNonAutom
 PNP.BDGMPDiffieHellmanAC0FregeProofs
 PNP.BDGMPRedundantArithmeticAC0Core
@@ -1342,6 +1345,7 @@ PNP.QuantifiedFregeGCore
 PNP.QuantifiedFregeGEquiv
 PNP.QuantifiedPropBoundedArithKP90Atlas
 PNP.QuantifiedRATProofSystemCore
+PNP.QuantumCommSimulationBCW98Atlas
 PNP.QuantumInteractiveCommRaz99Atlas
 PNP.QuantumOneWayCommGKKRW08Atlas
 PNP.QuantumPolyMethodBBCMW01Atlas

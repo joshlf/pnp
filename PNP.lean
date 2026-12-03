@@ -170,6 +170,9 @@ import PNP.BCEIPBlackBoxTseitinModQCore
 import PNP.BCIPPebblingNSVsPCExponentialSep
 import PNP.BCMMRandomGraphKColorLB
 import PNP.BCMMSubcriticalColoringWidthLB
+import PNP.BCW98GroverDisjointnessProtocolCore
+import PNP.BCW98QuantumQueryToCommSimCore
+import PNP.BCW98QuantumVsClassicalDisjSepTheorem
 import PNP.BDGMPAC0FregeNonInterpAndNonAutom
 import PNP.BDGMPDiffieHellmanAC0FregeProofs
 import PNP.BDGMPRedundantArithmeticAC0Core
@@ -1341,6 +1344,7 @@ import PNP.QuantifiedFregeGCore
 import PNP.QuantifiedFregeGEquiv
 import PNP.QuantifiedPropBoundedArithKP90Atlas
 import PNP.QuantifiedRATProofSystemCore
+import PNP.QuantumCommSimulationBCW98Atlas
 import PNP.QuantumInteractiveCommRaz99Atlas
 import PNP.QuantumOneWayCommGKKRW08Atlas
 import PNP.QuantumPolyMethodBBCMW01Atlas
