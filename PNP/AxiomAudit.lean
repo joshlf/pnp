@@ -1070,6 +1070,7 @@ import PNP.MonotoneCircuitFromResolutionLB
 import PNP.MonotoneDepthConnectivityAtlas
 import PNP.MonotoneKCliqueRandomGraphAtlas
 import PNP.MonotoneKWAndRazborovBarrier
+import PNP.MonotoneMajorityFormulaValiant84Atlas
 import PNP.MonotoneNCHierarchyCore
 import PNP.MonotoneNCHierarchySeparations
 import PNP.MonotoneSequentMLKCore
@@ -1800,6 +1801,9 @@ import PNP.VTC0PKTStepSoundness
 import PNP.VTC0ToTC0FregeCore
 import PNP.VTC0ToTC0FregeTranslation
 import PNP.VTC0ToVNLCounting
+import PNP.Valiant84MajorityAmplifyCore
+import PNP.Valiant84RandomFormulaTreeCore
+import PNP.Valiant84ShortMonotoneMajTheorem
 import PNP.ValiantPermanentAssembly
 import PNP.ValiantPermanentSelfReduce
 import PNP.VariationRankDepth2ThresholdAtlas

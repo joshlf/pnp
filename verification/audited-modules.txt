@@ -1069,6 +1069,7 @@ PNP.MonotoneCircuitFromResolutionLB
 PNP.MonotoneDepthConnectivityAtlas
 PNP.MonotoneKCliqueRandomGraphAtlas
 PNP.MonotoneKWAndRazborovBarrier
+PNP.MonotoneMajorityFormulaValiant84Atlas
 PNP.MonotoneNCHierarchyCore
 PNP.MonotoneNCHierarchySeparations
 PNP.MonotoneSequentMLKCore
@@ -1799,6 +1800,9 @@ PNP.VTC0PKTStepSoundness
 PNP.VTC0ToTC0FregeCore
 PNP.VTC0ToTC0FregeTranslation
 PNP.VTC0ToVNLCounting
+PNP.Valiant84MajorityAmplifyCore
+PNP.Valiant84RandomFormulaTreeCore
+PNP.Valiant84ShortMonotoneMajTheorem
 PNP.ValiantPermanentAssembly
 PNP.ValiantPermanentSelfReduce
 PNP.VariationRankDepth2ThresholdAtlas
