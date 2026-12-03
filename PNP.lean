@@ -766,6 +766,9 @@ import PNP.GPWQueryToCommClassLiftingCore
 import PNP.GPWQueryToCommLiftingTheorem
 import PNP.GPWRandomizedRectSimulationCore
 import PNP.GPWRandomizedSeparationsAndBounds
+import PNP.Gal01SelfAvoidingAndCriticalCore
+import PNP.Gal01SpanSizeCharCore
+import PNP.Gal01SuperpolyMonoSpanLBTheorem
 import PNP.GalesiKolodziejczykThapenPCRSpace
 import PNP.GalesiLauriaPCDegreeOptimalityLB
 import PNP.GalesiPudlakThapenCPSpace
@@ -1090,6 +1093,7 @@ import PNP.MonotoneNCHierarchyCore
 import PNP.MonotoneNCHierarchySeparations
 import PNP.MonotoneSequentMLKCore
 import PNP.MonotoneSpanProgramAndKWCore
+import PNP.MonotoneSpanProgramsGal01Atlas
 import PNP.MonotoneTFNPDualityAtlas
 import PNP.MonotoneUnsatCertificateCore
 import PNP.MonotoneVsNonMonotoneGapAtlas

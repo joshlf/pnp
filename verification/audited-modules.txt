@@ -767,6 +767,9 @@ PNP.GPWQueryToCommClassLiftingCore
 PNP.GPWQueryToCommLiftingTheorem
 PNP.GPWRandomizedRectSimulationCore
 PNP.GPWRandomizedSeparationsAndBounds
+PNP.Gal01SelfAvoidingAndCriticalCore
+PNP.Gal01SpanSizeCharCore
+PNP.Gal01SuperpolyMonoSpanLBTheorem
 PNP.GalesiKolodziejczykThapenPCRSpace
 PNP.GalesiLauriaPCDegreeOptimalityLB
 PNP.GalesiPudlakThapenCPSpace
@@ -1091,6 +1094,7 @@ PNP.MonotoneNCHierarchyCore
 PNP.MonotoneNCHierarchySeparations
 PNP.MonotoneSequentMLKCore
 PNP.MonotoneSpanProgramAndKWCore
+PNP.MonotoneSpanProgramsGal01Atlas
 PNP.MonotoneTFNPDualityAtlas
 PNP.MonotoneUnsatCertificateCore
 PNP.MonotoneVsNonMonotoneGapAtlas
