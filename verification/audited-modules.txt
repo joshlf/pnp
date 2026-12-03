@@ -139,6 +139,7 @@ PNP.ArithmeticSquareRows
 PNP.ArithmeticTapeValidity
 PNP.ArithmeticTapeWords
 PNP.ArithmeticTranslation
+PNP.AsymmetricCommDataStructuresMNSW98Atlas
 PNP.AsymmetricProverDelayerCore
 PNP.AtseriasBonetWeakAutomEquivalence
 PNP.AtseriasDalmauWidthDuality
@@ -1039,6 +1040,9 @@ PNP.LovettRootRankProtocolTheorem
 PNP.LowDiscrepancyGadgetCore
 PNP.LowDiscrepancyLiftingCFKMPAtlas
 PNP.MEFMonotoneThresholdCircuits
+PNP.MNSW98AsymmetricCommCore
+PNP.MNSW98CellProbePredecessorTheorem
+PNP.MNSW98RoundEliminationCore
 PNP.MachineAlgebrizationBarrier
 PNP.MachineAlgebrizationCore
 PNP.MaltsevLinearCSPLowerBounds

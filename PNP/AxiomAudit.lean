@@ -140,6 +140,7 @@ import PNP.ArithmeticSquareRows
 import PNP.ArithmeticTapeValidity
 import PNP.ArithmeticTapeWords
 import PNP.ArithmeticTranslation
+import PNP.AsymmetricCommDataStructuresMNSW98Atlas
 import PNP.AsymmetricProverDelayerCore
 import PNP.AtseriasBonetWeakAutomEquivalence
 import PNP.AtseriasDalmauWidthDuality
@@ -1040,6 +1041,9 @@ import PNP.LovettRootRankProtocolTheorem
 import PNP.LowDiscrepancyGadgetCore
 import PNP.LowDiscrepancyLiftingCFKMPAtlas
 import PNP.MEFMonotoneThresholdCircuits
+import PNP.MNSW98AsymmetricCommCore
+import PNP.MNSW98CellProbePredecessorTheorem
+import PNP.MNSW98RoundEliminationCore
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
 import PNP.MaltsevLinearCSPLowerBounds
