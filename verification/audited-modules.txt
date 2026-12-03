@@ -635,6 +635,9 @@ PNP.DualLightAffineSoundImp
 PNP.DualLightAffineSoundMid
 PNP.DualLightAffineUnstratSep
 PNP.DualWeakPHPAndPseudoSurjectivityAtlas
+PNP.Dvir09FiniteFieldKakeyaCore
+PNP.Dvir09KakeyaMergerExtractorTheorem
+PNP.Dvir09MultiplicityKakeyaCore
 PNP.DynamicalSatisfiabilityResKSpace
 PNP.EFAutomatabilityBarrier
 PNP.EFReflectionPrinciple
@@ -724,6 +727,7 @@ PNP.FiniteCover
 PNP.FiniteDiagonal
 PNP.FiniteDomainIncompletenessAtlas
 PNP.FiniteDomainIncompletenessConjecturesCore
+PNP.FiniteFieldKakeyaDvir09Atlas
 PNP.FiniteObstruction
 PNP.FiniteOracleStages
 PNP.FiniteSearch

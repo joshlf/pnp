@@ -634,6 +634,9 @@ import PNP.DualLightAffineSoundImp
 import PNP.DualLightAffineSoundMid
 import PNP.DualLightAffineUnstratSep
 import PNP.DualWeakPHPAndPseudoSurjectivityAtlas
+import PNP.Dvir09FiniteFieldKakeyaCore
+import PNP.Dvir09KakeyaMergerExtractorTheorem
+import PNP.Dvir09MultiplicityKakeyaCore
 import PNP.DynamicalSatisfiabilityResKSpace
 import PNP.EFAutomatabilityBarrier
 import PNP.EFReflectionPrinciple
@@ -723,6 +726,7 @@ import PNP.FiniteCover
 import PNP.FiniteDiagonal
 import PNP.FiniteDomainIncompletenessAtlas
 import PNP.FiniteDomainIncompletenessConjecturesCore
+import PNP.FiniteFieldKakeyaDvir09Atlas
 import PNP.FiniteObstruction
 import PNP.FiniteOracleStages
 import PNP.FiniteSearch
