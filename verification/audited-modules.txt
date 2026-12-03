@@ -241,6 +241,9 @@ PNP.BSIWNearOptimalDAGToTreeSim
 PNP.BSNOptimalNOverLogNSeparation
 PNP.BSNSubstitutionPebblingCore
 PNP.BSNUniversalSpaceProjectionCore
+PNP.BSSV03EmbeddedRectangleCore
+PNP.BSSV03QuadraticFormDiscrepancyCore
+PNP.BSSV03SuperlinearTimeSpaceLBTheorem
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
 PNP.BalancedTreeFregeDivConq
@@ -1450,6 +1453,7 @@ PNP.RandomSATDensityPhaseAtlas
 PNP.RandomSATProofComplexityAtlas
 PNP.RandomSelfReducibilityAtlas
 PNP.RandomSelfReducibilityCore
+PNP.RandomizedBPTimeSpaceBSSV03Atlas
 PNP.RandomizedLiftingGPW20Atlas
 PNP.RandomizedQueryAndCommCore
 PNP.RangeAvoidanceAndNktAsymmetry
