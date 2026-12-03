@@ -44,6 +44,7 @@ import PNP.ALWZSpreadDistributionCore
 import PNP.AMDerandomizationKvM02Atlas
 import PNP.AMORelWPHPDNFRefutationLB
 import PNP.AMORelWPHPSwitchingLemma
+import PNP.ANDDistillationDrucker15Atlas
 import PNP.APC1ApproxCountingCore
 import PNP.APC1RandomizedComplexity
 import PNP.APC1WitnessingAndPPLS
@@ -577,6 +578,9 @@ import PNP.DispatchTableFacts
 import PNP.DispatchTableMetadata
 import PNP.DistanceConnectivityFormulasAtlas
 import PNP.DivisionEliminationStrassenAtlas
+import PNP.DruckerANDDistillationCollapseTheorem
+import PNP.DruckerMinimaxSymmetricDistCore
+import PNP.DruckerStatisticalConcealingCore
 import PNP.DualApproxDegreeBunThalerAtlas
 import PNP.DualLightAffineComplete
 import PNP.DualLightAffineFPEquiv

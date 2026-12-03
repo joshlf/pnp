@@ -44,6 +44,7 @@ PNP.ALWZSpreadDistributionCore
 PNP.AMDerandomizationKvM02Atlas
 PNP.AMORelWPHPDNFRefutationLB
 PNP.AMORelWPHPSwitchingLemma
+PNP.ANDDistillationDrucker15Atlas
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
 PNP.APC1WitnessingAndPPLS
@@ -578,6 +579,9 @@ PNP.DispatchTableFacts
 PNP.DispatchTableMetadata
 PNP.DistanceConnectivityFormulasAtlas
 PNP.DivisionEliminationStrassenAtlas
+PNP.DruckerANDDistillationCollapseTheorem
+PNP.DruckerMinimaxSymmetricDistCore
+PNP.DruckerStatisticalConcealingCore
 PNP.DualApproxDegreeBunThalerAtlas
 PNP.DualLightAffineComplete
 PNP.DualLightAffineFPEquiv
