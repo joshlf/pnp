@@ -93,6 +93,9 @@ import PNP.AlgebraicProofSpaceTradeoffAtlas
 import PNP.AlgebraicProofVerifiers
 import PNP.AlgebraicVsSemiAlgebraicSpaceAtlas
 import PNP.AlgebrizationBarrier
+import PNP.AllenderGorePermanentUniformLBTheorem
+import PNP.AllenderGoreSymPlusSimulationCore
+import PNP.AllenderGoreUniformACCCore
 import PNP.AllenderKouckySelfReducibilityCore
 import PNP.AllenderKouckyTC0Amplification
 import PNP.AllenderKouckyTC0CompositionCore
@@ -1723,6 +1726,7 @@ import PNP.UniformOUHSynth
 import PNP.UniformOUHTallyClosure
 import PNP.UniformOUHTallyCollapse
 import PNP.UniformOUPCore
+import PNP.UniformPermanentACC0AG94Atlas
 import PNP.UniformSATRefuter
 import PNP.UniformTC0ArithmeticLowerBounds
 import PNP.UniversalMachineNKt

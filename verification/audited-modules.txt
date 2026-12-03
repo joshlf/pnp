@@ -92,6 +92,9 @@ PNP.AlgebraicProofSpaceTradeoffAtlas
 PNP.AlgebraicProofVerifiers
 PNP.AlgebraicVsSemiAlgebraicSpaceAtlas
 PNP.AlgebrizationBarrier
+PNP.AllenderGorePermanentUniformLBTheorem
+PNP.AllenderGoreSymPlusSimulationCore
+PNP.AllenderGoreUniformACCCore
 PNP.AllenderKouckySelfReducibilityCore
 PNP.AllenderKouckyTC0Amplification
 PNP.AllenderKouckyTC0CompositionCore
@@ -1722,6 +1725,7 @@ PNP.UniformOUHSynth
 PNP.UniformOUHTallyClosure
 PNP.UniformOUHTallyCollapse
 PNP.UniformOUPCore
+PNP.UniformPermanentACC0AG94Atlas
 PNP.UniformSATRefuter
 PNP.UniformTC0ArithmeticLowerBounds
 PNP.UniversalMachineNKt
