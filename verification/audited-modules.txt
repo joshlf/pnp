@@ -567,6 +567,7 @@ PNP.CuttingPlanesWordArith
 PNP.DAGResolutionVerifier
 PNP.DAGResolutionWidthSize
 PNP.DAGResolutionWordCore
+PNP.DNFLearningPTFKS04Atlas
 PNP.DRNVRealCommRoundLifting
 PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DashLSPlusSDPInterpolation
@@ -893,6 +894,9 @@ PNP.KPTStudentTeacherCore
 PNP.KRWBlockCompositionCore
 PNP.KRWFormulaDepthHorizonAtlas
 PNP.KRWMonotoneVsNonMonotoneBarrier
+PNP.KS04ChebyshevAndDecisionListPTFCore
+PNP.KS04DNFLearningAndSharpnessTheorem
+PNP.KS04DNFPtFDegreeNOneThirdCore
 PNP.KSSFormulaToDepth4ReductionCore
 PNP.KSSRegularArithmeticFormulaCore
 PNP.KSSRegularFormulaSuperpolyLB

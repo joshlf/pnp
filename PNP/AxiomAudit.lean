@@ -568,6 +568,7 @@ import PNP.CuttingPlanesWordArith
 import PNP.DAGResolutionVerifier
 import PNP.DAGResolutionWidthSize
 import PNP.DAGResolutionWordCore
+import PNP.DNFLearningPTFKS04Atlas
 import PNP.DRNVRealCommRoundLifting
 import PNP.DantchevMartinRhodesWeightedGameLB
 import PNP.DashLSPlusSDPInterpolation
@@ -894,6 +895,9 @@ import PNP.KPTStudentTeacherCore
 import PNP.KRWBlockCompositionCore
 import PNP.KRWFormulaDepthHorizonAtlas
 import PNP.KRWMonotoneVsNonMonotoneBarrier
+import PNP.KS04ChebyshevAndDecisionListPTFCore
+import PNP.KS04DNFLearningAndSharpnessTheorem
+import PNP.KS04DNFPtFDegreeNOneThirdCore
 import PNP.KSSFormulaToDepth4ReductionCore
 import PNP.KSSRegularArithmeticFormulaCore
 import PNP.KSSRegularFormulaSuperpolyLB
