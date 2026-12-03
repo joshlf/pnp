@@ -1,15 +1,15 @@
-# Artifact Map for Average-Case Complexity, Meta-Complexity, Derandomization, $\mathsf{PP}$ Closure, Factoring, and Unprovability in Lean 4
+# Artifact Map for Average-Case Complexity, Meta-Complexity, Derandomization, $\mathsf{PP}$ Closure, Factoring, Learning, and Unprovability in Lean 4
 
 > **AI Authorship Disclosure:** Portions of this artifact map and its underlying audit scripts were authored by an AI agent acting on Josh Liebow-Feeser's behalf. Every count, line number, axiom list, and computability classification was verified directly against the Lean 4.34.0 kernel over the published `joshlf/pnp` codebase.
 
 - **Repository:** `https://github.com/joshlf/pnp`
-- **Verified commit:** `fde62046` (`https://github.com/joshlf/pnp/commit/fde62046e8655d96e7365cd785f722e4dd48bdae`)
+- **Verified commit:** `36ec58ab` (`https://github.com/joshlf/pnp/commit/36ec58abfbe17550bbf6e4d2ced1b03cb92d99f5`)
 - **Toolchain:** Lean 4.34.0
-- **Totals across 48 modules:** `60,590` lines (`45,116` Pillars 1–9 + `15,474` Pillars 10–13), `8,686` kernel constants (`6,292` exported, `1,665` axiom-free `#[]` [`19.17%`], `5,370` choice-free [`61.82%`], `3,316` Choice [`38.18%`], `8,630` computable [`99.36%`], `56` `noncomputable`, `0` `sorryAx`, `0` custom axioms), `4/48` `maxHeartbeats` (`BogdanovTrevisanBlackBoxBarrier.lean:1344` at `400000`, plus the 3 non-atlas Cook–Krajíček07 modules at `1600000`), `37/48` zero direct `import Mathlib`, `138,441.7 KiB` (`135.20 MiB`) `.olean`s.
+- **Totals across 56 modules:** `72,602` lines (`45,116` Pillars 1–9 + `20,689` Pillars 10–14 + `6,797` Pillar 15), `10,292` kernel constants (`7,627` exported, `2,124` axiom-free `#[]` [`20.64%`], `6,630` choice-free [`64.42%`], `3,662` Choice [`35.58%`], `10,222` computable [`99.32%`], `70` `noncomputable`, `0` `sorryAx`, `0` custom axioms), `4/56` `maxHeartbeats` (`BogdanovTrevisanBlackBoxBarrier.lean:1344` at `400000`, plus the 3 non-atlas Cook–Krajíček07 modules at `1600000`; `0/4` in Pillar 15), `41/56` zero direct `import Mathlib` (`15/56` import targeted Mathlib lemmas directly, including all `4/4` Pillar 15 modules), `161,384.7 KiB` (`157.60 MiB`) `.olean`s.
 
-## 1. Per-Module Kernel Audit (All 48 Modules)
+## 1. Per-Module Kernel Audit (All 56 Modules)
 
-All counts below are extracted in a single pass directly from the Lean 4.34.0 environment (`env.header.moduleData`, transitive axiom walk, `Lean.isNoncomputable`) after importing the ten capstone atlases (`WorstToAverageMetaComplexityAtlas`, `PowerFromRandomStringsAtlas`, `SparsificationAndFineGrainedETHAtlas`, `CircuitLowerBoundUnprovabilityAtlas`, `PichBoundedArithCircuitLBAtlas`, `FiniteDomainIncompletenessAtlas`, `PPTruthTableClosureFR96Atlas`, `PublishableProofsBFNWAtlas`, `FactoringAndModularRootsAtlas`, `NPInPPolyProvabilityAtlas`).
+All counts below are extracted in a single pass directly from the Lean 4.34.0 environment (`env.header.moduleData`, transitive axiom walk, `Lean.isNoncomputable`) after importing the twelve capstone atlases (`WorstToAverageMetaComplexityAtlas`, `PowerFromRandomStringsAtlas`, `SparsificationAndFineGrainedETHAtlas`, `CircuitLowerBoundUnprovabilityAtlas`, `PichBoundedArithCircuitLBAtlas`, `FiniteDomainIncompletenessAtlas`, `PPTruthTableClosureFR96Atlas`, `PublishableProofsBFNWAtlas`, `FactoringAndModularRootsAtlas`, `NPInPPolyProvabilityAtlas`, `LearningToLowerBoundsFK09Atlas`, `NPHardnessAmpODonnell04Atlas`).
 
 | # | Module (`PNP/*.lean`) | LoC | Total | Exported | `#[]` | CF | Choice | Comp | NC | `.olean` (KiB) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -26,15 +26,15 @@ All counts below are extracted in a single pass directly from the Lean 4.34.0 en
 | 11 | `YapThirdLevelCollapseCore.lean` | 1,839 | 252 | 88 | 74 | 191 | 61 | 252 | 0 | 7,163.2 |
 | 12 | `WorstToAverageMetaComplexityAtlas.lean` | 382 | 46 | 29 | 12 | 37 | 9 | 46 | 0 | 608.9 |
 | | **Baseline Subtotal (12 modules)** | **31,731** | **3,414** | **1,512** | **683** | **2,188** | **1,226** | **3,402** | **12** | **81,846.2 (79.93 MiB)** |
-| 13 | `KolmogorovRandomStringsCore.lean` | 1,126 | 180 | 161 | 2 | 125 | 55 | 176 | 4 | 1,839.2 |
+| 13 | `KolmogorovRandomStringsCore.lean` | 1,126 | 180 | 161 | 5 | 125 | 55 | 176 | 4 | 1,839.2 |
 | 14 | `ABKMRGeneratorDistinguisherFromRK.lean` | 1,497 | 225 | 203 | 5 | 170 | 55 | 222 | 3 | 3,404.6 |
-| 15 | `ABKMRPSPACEAndNEXPInRK.lean` | 802 | 103 | 97 | 18 | 31 | 72 | 102 | 1 | 1,102.5 |
+| 15 | `ABKMRPSPACEAndNEXPInRK.lean` | 802 | 103 | 97 | 19 | 32 | 71 | 102 | 1 | 1,102.5 |
 | 16 | `PowerFromRandomStringsAtlas.lean` | 390 | 5 | 5 | 0 | 0 | 5 | 5 | 0 | 119.5 |
 | 17 | `IPZSparsificationCore.lean` | 589 | 128 | 122 | 20 | 34 | 94 | 128 | 0 | 806.0 |
 | 18 | `IPZSparsificationLemmaBounds.lean` | 1,137 | 200 | 190 | 11 | 67 | 133 | 200 | 0 | 2,843.6 |
 | 19 | `IPZSERFReductionsAndETHSETH.lean` | 1,604 | 397 | 384 | 41 | 206 | 191 | 397 | 0 | 4,014.4 |
 | 20 | `SparsificationAndFineGrainedETHAtlas.lean` | 196 | 26 | 26 | 0 | 2 | 24 | 26 | 0 | 181.2 |
-| 21 | `RazborovCircuitLowerBoundFormulaCore.lean` | 1,239 | 565 | 481 | 170 | 547 | 18 | 565 | 0 | 6,139.6 |
+| 21 | `RazborovCircuitLowerBoundFormulaCore.lean` | 1,239 | 565 | 481 | 191 | 547 | 18 | 565 | 0 | 6,139.6 |
 | 22 | `RazborovPRGToUnprovabilityEngine.lean` | 903 | 104 | 82 | 9 | 84 | 20 | 104 | 0 | 954.8 |
 | 23 | `RazborovSplitBAAndNaturalProofsBridge.lean` | 547 | 84 | 65 | 31 | 75 | 9 | 84 | 0 | 851.8 |
 | 24 | `CircuitLowerBoundUnprovabilityAtlas.lean` | 201 | 4 | 4 | 0 | 0 | 4 | 4 | 0 | 248.5 |
@@ -46,8 +46,8 @@ All counts below are extracted in a single pass directly from the Lean 4.34.0 en
 | 30 | `PudlakFiniteConsistencyTower.lean` | 459 | 98 | 96 | 8 | 83 | 15 | 98 | 0 | 435.5 |
 | 31 | `PudlakCryptographicAndOracleSeparations.lean` | 403 | 84 | 82 | 0 | 4 | 80 | 82 | 2 | 302.6 |
 | 32 | `FiniteDomainIncompletenessAtlas.lean` | 182 | 9 | 9 | 0 | 0 | 9 | 9 | 0 | 126.4 |
-| | **Pillars 5–9 Subtotal (20 modules)** | **13,385** | **2,627** | **2,398** | **426** | **1,579** | **1,048** | **2,602** | **25** | **27,127.4 (26.49 MiB)** |
-| | **Pillars 1–9 Subtotal (32 modules)** | **45,116** | **6,041** | **3,910** | **1,109** | **3,767** | **2,274** | **6,004** | **37** | **108,973.5 (106.42 MiB)** |
+| | **Pillars 5–9 Subtotal (20 modules)** | **13,385** | **2,627** | **2,398** | **451** | **1,580** | **1,047** | **2,602** | **25** | **27,127.4 (26.49 MiB)** |
+| | **Pillars 1–9 Subtotal (32 modules)** | **45,116** | **6,041** | **3,910** | **1,134** | **3,768** | **2,273** | **6,004** | **37** | **108,973.5 (106.42 MiB)** |
 | 33 | `FR96GapPCertificateCore.lean` | 1,687 | 375 | 357 | 125 | 235 | 140 | 366 | 9 | 2,820.4 |
 | 34 | `FR96RationalSymPolyClosureCore.lean` | 958 | 78 | 77 | 3 | 23 | 55 | 73 | 5 | 2,409.7 |
 | 35 | `FR96PPTruthTableClosureTheorem.lean` | 942 | 214 | 205 | 79 | 144 | 70 | 214 | 0 | 1,882.4 |
@@ -65,7 +65,18 @@ All counts below are extracted in a single pass directly from the Lean 4.34.0 en
 | 47 | `CookKrajicekPHCollapsesFromBA.lean` | 1,668 | 181 | 138 | 41 | 121 | 60 | 181 | 0 | 3,102.3 |
 | 48 | `NPInPPolyProvabilityAtlas.lean` | 239 | 4 | 4 | 0 | 0 | 4 | 4 | 0 | 335.3 |
 | | **Pillars 10–13 Subtotal (16 modules)** | **15,474** | **2,645** | **2,382** | **556** | **1,603** | **1,042** | **2,626** | **19** | **29,468.2 (28.78 MiB)** |
-| | **Grand Total (48 modules)** | **60,590** | **8,686** | **6,292** | **1,665** | **5,370** | **3,316** | **8,630** | **56** | **138,441.7 (135.20 MiB)** |
+| 49 | `FK09LearningModelsCore.lean` | 2,096 | 586 | 477 | 231 | 556 | 30 | 586 | 0 | 4,749.4 |
+| 50 | `FK09ExactLearningToExpNPTheorem.lean` | 1,928 | 339 | 262 | 131 | 312 | 27 | 339 | 0 | 3,399.0 |
+| 51 | `FK09PACLearningAndNaturalProofsCore.lean` | 881 | 115 | 86 | 7 | 95 | 20 | 115 | 0 | 1,828.1 |
+| 52 | `LearningToLowerBoundsFK09Atlas.lean` | 310 | 7 | 7 | 1 | 2 | 5 | 7 | 0 | 85.5 |
+| | **Pillar 14 Subtotal (FK09, 4 modules)** | **5,215** | **1,047** | **832** | **370** | **965** | **82** | **1,047** | **0** | **10,061.9 (9.83 MiB)** |
+| 53 | `OD04NoiseStabilityCore.lean` | 2,496 | 217 | 206 | 11 | 58 | 159 | 207 | 10 | 4,621.5 |
+| 54 | `OD04HardcoreAmplificationCore.lean` | 1,898 | 112 | 108 | 6 | 56 | 56 | 108 | 4 | 3,934.7 |
+| 55 | `OD04MonotoneNPAmplificationTheorem.lean` | 1,679 | 216 | 176 | 47 | 178 | 38 | 216 | 0 | 3,794.6 |
+| 56 | `NPHardnessAmpODonnell04Atlas.lean` | 724 | 14 | 13 | 0 | 2 | 12 | 14 | 0 | 530.3 |
+| | **Pillar 15 Subtotal (OD04, 4 modules)** | **6,797** | **559** | **503** | **64** | **294** | **265** | **545** | **14** | **12,881.0 (12.58 MiB)** |
+| | **Pillars 10–15 Subtotal (24 modules)** | **27,486** | **4,251** | **3,717** | **990** | **2,862** | **1,389** | **4,218** | **33** | **52,411.2 (51.18 MiB)** |
+| | **Grand Total (56 modules)** | **72,602** | **10,292** | **7,627** | **2,124** | **6,630** | **3,662** | **10,222** | **70** | **161,384.7 (157.60 MiB)** |
 
 ## 2. Paper-to-Lean Theorem & Definition Correspondence
 
@@ -127,7 +138,26 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 | Thm. 14.1 (Advice proof systems, clocked `BH ⊆ P^{NP[log n]} ⊆ P^{NP}`, KPT maximality) | `advice_zero_iff_coNP_eq_NP_and_cookReckhow`, `coNP_subset_NPWithConstAdvice_iff_exists_constAdviceProofSystem`, `coNP_subset_NPWithLogAdvice_iff_exists_logAdviceProofSystem`, `complexity_inclusion_chain`, `exists_maxReachableRound`, `pv_kpt_implies_const_advice_collapse`, `logRound_kpt_implies_log_advice_collapse`, `pv1_kptProof_extracts_sat_student`, `s12_kptProof_extracts_bm_student`, `s22_proof_extracts_fpNP_circuit_witnesser` | `ProofSystemsWithAdviceCore.lean`, `CookKrajicekKPTAdviceCollapse.lean` | 1081, 1098, 1114, 2241, 415, 1036, 1113, 1188, 1209, 1232 | `Std` |
 | Thm. 14.2 (Three-tier `PH` collapses, contrapositive unprovability, & Razborov duality) | `pv_kpt_collapses_PH_to_BH`, `s12_logRound_kpt_collapses_PH_to_PNPLog`, `polyRound_kpt_collapses_PH_to_PNPLog`, `s12_oracleFinder_collapses_PH_to_PNPLog`, `s22_oracleFinder_collapses_PH_to_PNP`, `ph_not_in_sigmaP2_rules_out_all_three_tiers`, `cook_krajicek_2007_grand_atlas` | `CookKrajicekPHCollapsesFromBA.lean`, `NPInPPolyProvabilityAtlas.lean` | 623, 1275, 1310, 1514, 1569, 1651, 231 | `Std` |
 
-## 3. Complete Inventory of the 56 `noncomputable` Declarations
+### Pillar 14 — Fortnow–Klivans (2009) Learning to Circuit Lower Bounds (`Section 15`)
+
+| Paper Item | Lean Identifier | Module | Line | Axioms |
+|---|---|---|---:|---|
+| Def. 15.1 (`CircuitClass`, `DetMQEQLearner`, `PACMQLearner`) | `CircuitClass`, `inBitSizeClassAt_iff`, `inPPoly_iff_exists_polySizeClass`, `DetMQEQLearner`, `RandMQEQLearner`, `PACMQLearner` | `FK09LearningModelsCore.lean` | 56, 92, 102, 149, 261, 499 | `CF` (`DetMQEQLearner`/`PACMQLearner` `#[]`) |
+| Thm. 15.2 (Angluin simulation, Halving, & concrete exact learners) | `detMQEQ_trace_invariance`, `agreeingTuplesCount_eq`, `angluin_eq_simulation_failure_bound`, `halving_eliminates_half`, `halving_eq_bound`, `majority_of_good_hyps_disagree_le`, `parityMQLearner_exact`, `monoConjEQLearner_exact`, `junta_halving_exact_bound` | `FK09LearningModelsCore.lean` | 408, 667, 756, 806, 904, 981, 1564, 2024, 2079 | `CF` (`[propext]`/`[propext, Quot.sound]`; `Std` on `agreeingTuplesCount_eq`, `angluin_eq_simulation_failure_bound`, `parityMQLearner_exact`, `monoConjEQLearner_exact`) |
+| Thm. 15.3 (Deterministic `MQ + EQ` & Chebyshev `PAC + MQ` diagonalizations; downward self-reducibility & `FK09ComplexityWorld` Win-Win) | `firstUnqueried_spec`, `fkDiagEQOracle_consistent`, `fk09_det_exact_learning_implies_lower_bound`, `fk09_det_superpoly_not_inPPoly`, `free_variance_eq`, `free_chebyshev_tail`, `pac_subtree_approx_bound`, `pac_fixed_seed_approx8_bound`, `pac_hard_tables_majority`, `fk09_pac_learning_implies_hard_table`, `bottomUpLearn_exact`, `eexp_not_in_pPoly`, `fk09_win_win_exp_np_lower_bound`, `fk09_win_win_bpexp_lower_bound`, `fk09_pspace_dichotomy` | `FK09ExactLearningToExpNPTheorem.lean` | 107, 512, 718, 729, 885, 992, 1143, 1485, 1544, 1622, 1711, 1795, 1837, 1868, 1900 | `Std` (`CF` on `fkDiagEQOracle_consistent`, `eexp_not_in_pPoly`, `fk09_win_win_exp_np_lower_bound`, `fk09_win_win_bpexp_lower_bound`) |
+| Thm. 15.4 (Natural properties, single-seed PRF breaking, PRF anti-learning, concrete witnesses, & atlas bridges; unclocked `KannanTheorem.InPolySigma2` and `ObliviousSymmetricKannan.InPolyMA_Advice1` conjuncts excluded) | `pacDistinguisher_useful`, `pacDistinguisher_large`, `pac_learning_yields_natural_property`, `weak_pac_learning_yields_natural_property`, `pacEmpiricalDistinguisher_full_eq`, `pac_single_seed_breaks_prf`, `no_pac_learning_with_prf`, `no_weak_pac_learning_with_prf`, `parity_exact_learning_yields_lower_bound`, `monoConj_exact_learning_yields_lower_bound`, `dictator_halving_yields_lower_bound`, `parity_pac_natural_property`, `pac_learning_plus_prg_yields_hard_truth_table`, `weak_pac_learning_plus_prg_yields_hard_truth_table`, `fk09_karp_lipton_win_win_bridge`, `fk09_hierarchy_and_ikw_bridge`, `learning_to_lower_bounds_fk09_atlas` | `FK09PACLearningAndNaturalProofsCore.lean`, `LearningToLowerBoundsFK09Atlas.lean` | 92, 109, 127, 343, 401, 442, 565, 595, 620, 649, 739, 816, 66, 86, 105, 140, 192 | `Std` (`CF` on `pacDistinguisher_useful`, `fk09_karp_lipton_win_win_bridge`) |
+
+### Pillar 15 — O'Donnell (2004) Hardness Amplification Within `NP` (`Section 16`)
+
+| Paper Item | Lean Identifier | Module | Line | Axioms |
+|---|---|---|---:|---|
+| Thm. 16.1 (Boolean Fourier analysis, noise stability, expected bias, Harris/FKG, Poincaré, & `Tribes ∘ RecMaj3` bounds) | `noiseStab_eq_fourier`, `expBiasSq_eq_noiseStab`, `noiseStab_le_expBias`, `expBias_le_sqrt_noiseStab`, `harris_fkg_monotone`, `poincare_inequality`, `recMaj3_noiseStab_succ`, `tribesRecMaj3`, `tribesRecMaj3_noiseStab_and_expBias_le` | `OD04NoiseStabilityCore.lean` | 829, 1103, 1167, 1156, 672, 535, 2350, 2456, 2469 | `Std` |
+| Thm. 16.2 (Hardcore-set direct-product amplification & Yao XOR recovery) | `od04_direct_product_amplification`, `od04_noise_stab_amplification`, `od04_amplification_from_mild_hardness`, `od04_amplification_from_hardcore_set`, `od04_recovers_yao_xor_bound` | `OD04HardcoreAmplificationCore.lean` | 1763, 1817, 1837, 1860, 1883 | `Std` |
+| Thm. 16.3 (Monotone `B2Circuit` `NPVerifierSlice` closure, arbitrary `< 1/2` rate & `1/2 - 1/N^{1/3}` amplification within `NP`, `(1-δ)/k` monotone barrier, & `NW`/Natural Proofs bridges) | `NPVerifierSlice`, `InNPFamily`, `monotone_comp_in_NP`, `parity_witness_comp_unsound`, `od04_tribesRecMaj3_amplification`, `od04_hardness_amp_within_np_rate`, `od04_hardness_amp_within_np`, `od04_monotone_combiner_barrier`, `monotone_vs_parity_expBias_separation`, `od04_impagliazzo_hardcore_bridge`, `od04_yao_xor_monotone_contrast_bridge`, `od04_np_amplification_yields_nw_prg`, `od04_np_amplification_derandomizes_bpp`, `od04_natural_proofs_barrier_bridge`, `np_hardness_amp_odonnell04_atlas` | `OD04MonotoneNPAmplificationTheorem.lean`, `NPHardnessAmpODonnell04Atlas.lean` | 894, 906, 948, 1118, 1243, 1290, 1435, 1578, 1640, 94, 151, 346, 424, 518, 591 | `Std` (`CF` on `NPVerifierSlice`, `InNPFamily`) |
+
+*(40 of 56 modules are 100% computable: `OD04MonotoneNPAmplificationTheorem.lean` and `NPHardnessAmpODonnell04Atlas.lean` have `0` `noncomputable` declarations, while `OD04NoiseStabilityCore.lean` and `OD04HardcoreAmplificationCore.lean` add `14` real-valued Fourier/noise-stability/hybrid-weighting definitions, bringing the 56-module total to `70`.)*
+
+## 3. Complete Inventory of the 70 `noncomputable` Declarations
 
 ### Baseline 12 Modules (`12` declarations)
 
@@ -158,7 +188,7 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 | 34–35 | `PichBoundedArithCircuitLBCore.lean` | `polyOf`, `polyDesign` | 718, 757 | public | Mathlib `Polynomial` (`R[X]`) evaluation and polynomial NW design constructors |
 | 36–37 | `PudlakCryptographicAndOracleSeparations.lean` | `owfLang`, `owfPair` | 101, 162 | public | Classical membership indicator for `∃ x, F.f x = y ∧ F.B x = b` and derived disjoint `NP` pair |
 
-### Pillars 10–13 (`19` declarations; Cook–Krajíček07 has `0`)
+### Pillars 10–15 (`33` declarations; Cook–Krajíček07, FK09, `OD04MonotoneNPAmplificationTheorem`, and `NPHardnessAmpODonnell04Atlas` have `0`)
 
 | # | Module | Declaration | Line | Visibility | Role |
 |---|---|---|---:|---|---|
@@ -166,3 +196,5 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 | 47–51 | `FR96RationalSymPolyClosureCore.lean` | `fr96CommonDen`, `fr96CommonDenTwo`, `fr96RationalEval`, `fr96ClearedGapVal`, `fr96ClearedGapValTwo` | 259, 264, 269, 275, 282 | public | Rational evaluation and common-denominator clearing helpers (all `GapFunc` compilers are computable) |
 | 52–53 | `BFNWLowDegreeExtensionCore.lean` | `selFactorPoly`, `linePoly` | 222, 244 | public | Mathlib `(ZMod p)[X]` univariate line-restriction polynomial constructors |
 | 54–56 | `JerabekAPC1FactoringAndSqrtWitness.lean` | `standardDWPHPSelector`, `modSqrtWitnessOfFactor`, `oddDivisorWitnessOfModSqrt` | 356, 621, 649 | public | Classical `DWPHPSelector` existence witness and selector-parameterized `MODSQRT ↔ FACT` witnesses |
+| 57–66 | `OD04NoiseStabilityCore.lean` | `uniformExpect`, `fourierCoeff`, `influence`, `totalInfluence`, `noiseKernel`, `noiseOp`, `noiseStab`, `restrictedMean`, `expBias`, `expBiasSq` | 130, 319, 461, 465, 715, 719, 723, 934, 939, 944 | public | Real-valued (`ℝ`) Boolean hypercube expectation, Walsh–Fourier coefficients, influences, Bonami–Beckner noise operator/stability, and restriction expected bias |
+| 67–70 | `OD04HardcoreAmplificationCore.lean` | `funcBias`, `tupleWeight`, `hybridCorr`, `easyBitWeight` | 688, 702, 760, 1130 | public | Real-valued (`ℝ`) bias, hybrid-coupling tuple weights, correlation, and easy-bit weight sums |
