@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, PRG Proof Bounds, Formula-vs.-Monomial Hierarchies, Multilinear and Non-Commutative Circuits, Partial-Derivative and Depth-3 Quadratic Bounds, Graph Coloring Gröbner Bounds, and Regular/Homogeneous Formula Hierarchies in Lean 4
+# Algebraic Proof Complexity, Universal-Algebraic CSP Reductions, PRG and Coloring Bounds, Multilinear and Non-Commutative Circuits, Depth-3/4 Partial-Derivative Chasms, Constant-Register $\mathrm{SL}_3$ Compilation, and Strassen Division Elimination in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `151c730c81071583155597281ed4e9e33df10c8d`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `c5c1fef9037e67da47140753390fbaa3c52e869d`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -139,6 +139,18 @@
   - `PNP/RazYehudayoffProductDecompositionCore.lean` (`1,229` LoC)
   - `PNP/RazYehudayoffExpLBAndHierarchy.lean` (`3,222` LoC)
   - `PNP/ConstDepthMultilinearAtlas.lean` (`269` LoC)
+  - `PNP/BenOrCleveThreeRegisterCore.lean` (`411` LoC)
+  - `PNP/BenOrCleveFormulaToSL3Compiler.lean` (`447` LoC)
+  - `PNP/BenOrCleveWidth3ABPEquivalence.lean` (`586` LoC)
+  - `PNP/ConstantRegisterAlgebraicBC92Atlas.lean` (`216` LoC)
+  - `PNP/StrassenHomogenizationCore.lean` (`3,080` LoC)
+  - `PNP/StrassenTruncatedSeriesInversionCore.lean` (`1,304` LoC)
+  - `PNP/StrassenDivisionEliminationTheorem.lean` (`1,944` LoC)
+  - `PNP/DivisionEliminationStrassenAtlas.lean` (`594` LoC)
+  - `PNP/AtseriasOchremiakCSPReductionCore.lean` (`3,464` LoC)
+  - `PNP/AtseriasOchremiakProofSimulations.lean` (`3,481` LoC)
+  - `PNP/AtseriasOchremiakCSPLowerBounds.lean` (`3,491` LoC)
+  - `PNP/ProofComplexityMeetsAlgebraAtlas.lean` (`282` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -158,7 +170,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 136 modules (`264,554` logical LoC / `264,551` `wc -l`, `57,878` audited `.olean` declarations [`28,305` exported], `10,647` `#[]` [`18.40%`], `32,290` choice-free [`55.79%`], `56,945` computable [`98.39%`], `933` noncomputable, `0` `sorry`s, `0` custom axioms).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 148 modules (`283,854` logical LoC / `283,851` `wc -l`, `61,522` audited `.olean` declarations [`29,525` exported], `11,786` `#[]` [`19.16%`], `34,615` choice-free [`56.26%`], `60,535` computable [`98.40%`], `987` noncomputable, `0` `sorry`s, `0` custom axioms, `967.00 MiB` total `.olean`).
 
 ## Disclosure of AI Assistance
 
