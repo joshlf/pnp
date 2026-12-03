@@ -256,6 +256,9 @@ import PNP.BSSV03QuadraticFormDiscrepancyCore
 import PNP.BSSV03SuperlinearTimeSpaceLBTheorem
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
+import PNP.BT88AperiodicMonoidAC0Equiv
+import PNP.BT88MonoidProgramCore
+import PNP.BT88SolvableMonoidACC0Equiv
 import PNP.BalancedTreeFregeDivConq
 import PNP.BasisFormulaBalancing
 import PNP.BatcherMonotoneThresholdProofs
@@ -753,6 +756,7 @@ import PNP.FiniteDiagonal
 import PNP.FiniteDomainIncompletenessAtlas
 import PNP.FiniteDomainIncompletenessConjecturesCore
 import PNP.FiniteFieldKakeyaDvir09Atlas
+import PNP.FiniteMonoidsNC1BT88Atlas
 import PNP.FiniteObstruction
 import PNP.FiniteOracleStages
 import PNP.FiniteSearch

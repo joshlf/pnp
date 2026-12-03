@@ -255,6 +255,9 @@ PNP.BSSV03QuadraticFormDiscrepancyCore
 PNP.BSSV03SuperlinearTimeSpaceLBTheorem
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
+PNP.BT88AperiodicMonoidAC0Equiv
+PNP.BT88MonoidProgramCore
+PNP.BT88SolvableMonoidACC0Equiv
 PNP.BalancedTreeFregeDivConq
 PNP.BasisFormulaBalancing
 PNP.BatcherMonotoneThresholdProofs
@@ -752,6 +755,7 @@ PNP.FiniteDiagonal
 PNP.FiniteDomainIncompletenessAtlas
 PNP.FiniteDomainIncompletenessConjecturesCore
 PNP.FiniteFieldKakeyaDvir09Atlas
+PNP.FiniteMonoidsNC1BT88Atlas
 PNP.FiniteObstruction
 PNP.FiniteOracleStages
 PNP.FiniteSearch
