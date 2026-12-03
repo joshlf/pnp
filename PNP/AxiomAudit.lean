@@ -1134,6 +1134,7 @@ import PNP.MultipartyNOFAndLSProtocolCore
 import PNP.MultiplexorAndKRWToPNotInNC1
 import PNP.MultivariateHenselFactorLifting
 import PNP.NOFThresholdSimulationCore
+import PNP.NPHardnessAmpODonnell04Atlas
 import PNP.NPInPPolyProvabilityAtlas
 import PNP.NW95IteratedBaseFunctionCore
 import PNP.NW95RankHalvingProtocolCore
@@ -1184,6 +1185,9 @@ import PNP.OBDDFeasibleInterpolation
 import PNP.OBDDProofSystemCore
 import PNP.OBDDReorderingSeparations
 import PNP.OBDDUnaryCCRefutation
+import PNP.OD04HardcoreAmplificationCore
+import PNP.OD04MonotoneNPAmplificationTheorem
+import PNP.OD04NoiseStabilityCore
 import PNP.ODonnellSoSBitComplexity
 import PNP.ObjectLogic
 import PNP.ObliviousSymmetricKannan

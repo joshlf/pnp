@@ -1133,6 +1133,7 @@ PNP.MultipartyNOFAndLSProtocolCore
 PNP.MultiplexorAndKRWToPNotInNC1
 PNP.MultivariateHenselFactorLifting
 PNP.NOFThresholdSimulationCore
+PNP.NPHardnessAmpODonnell04Atlas
 PNP.NPInPPolyProvabilityAtlas
 PNP.NW95IteratedBaseFunctionCore
 PNP.NW95RankHalvingProtocolCore
@@ -1183,6 +1184,9 @@ PNP.OBDDFeasibleInterpolation
 PNP.OBDDProofSystemCore
 PNP.OBDDReorderingSeparations
 PNP.OBDDUnaryCCRefutation
+PNP.OD04HardcoreAmplificationCore
+PNP.OD04MonotoneNPAmplificationTheorem
+PNP.OD04NoiseStabilityCore
 PNP.ODonnellSoSBitComplexity
 PNP.ObjectLogic
 PNP.ObliviousSymmetricKannan
