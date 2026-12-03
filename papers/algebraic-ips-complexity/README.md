@@ -2,7 +2,7 @@
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `c5c1fef9037e67da47140753390fbaa3c52e869d`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `31d032da73ec47253a11cfc30254977b4dc36f5d`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -151,6 +151,14 @@
   - `PNP/AtseriasOchremiakProofSimulations.lean` (`3,481` LoC)
   - `PNP/AtseriasOchremiakCSPLowerBounds.lean` (`3,491` LoC)
   - `PNP/ProofComplexityMeetsAlgebraAtlas.lean` (`282` LoC)
+  - `PNP/AGHTPositivstellensatzResLinCore.lean` (`1,722` LoC)
+  - `PNP/AGHTIPSAndTauConjectureCore.lean` (`2,253` LoC)
+  - `PNP/AGHTSemiAlgebraicLowerBounds.lean` (`1,824` LoC)
+  - `PNP/SemiAlgebraicIPSAGHT20Atlas.lean` (`358` LoC)
+  - `PNP/EGOWSubadditiveRankMeasureCore.lean` (`2,475` LoC)
+  - `PNP/EGOWSimplePolyRankCeilingCore.lean` (`1,500` LoC)
+  - `PNP/EGOWDepth3AndDepth4RankBarrier.lean` (`1,596` LoC)
+  - `PNP/ArithmeticRankBarriersEGOW18Atlas.lean` (`393` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -170,7 +178,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 148 modules (`283,854` logical LoC / `283,851` `wc -l`, `61,522` audited `.olean` declarations [`29,525` exported], `11,786` `#[]` [`19.16%`], `34,615` choice-free [`56.26%`], `60,535` computable [`98.40%`], `987` noncomputable, `0` `sorry`s, `0` custom axioms, `967.00 MiB` total `.olean`).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 156 modules (`295,975` logical LoC / `295,972` `wc -l`, `62,805` audited `.olean` declarations [`30,507` exported], `12,046` `#[]` [`19.18%`], `35,287` choice-free [`56.19%`], `61,785` computable [`98.38%`], `1,020` noncomputable, `38/156` `maxHeartbeats` [0/4 in EGOW-18], `0` `sorry`s, `0` custom axioms, `993.51 MiB` total `.olean`).
 
 ## Disclosure of AI Assistance
 
