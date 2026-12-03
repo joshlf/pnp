@@ -393,6 +393,9 @@ import PNP.BranchAndCutSlabGeometryCore
 import PNP.BranchWidthResolutionDichotomyAtlas
 import PNP.BrokenMosquitoScreenRealLB
 import PNP.BruscoliGuglielmiSKSEquivFrege
+import PNP.BunThalerAC0ApproxDegreeLB
+import PNP.BunThalerAndOrDualConstruction
+import PNP.BunThalerDualCompositionCore
 import PNP.BussArbitraryHierarchyGrandAtlas
 import PNP.BussArithmeticalSpeedupSeparations
 import PNP.BussBalancedFormulaAndFregeBridge
@@ -568,6 +571,7 @@ import PNP.DispatchTableFacts
 import PNP.DispatchTableMetadata
 import PNP.DistanceConnectivityFormulasAtlas
 import PNP.DivisionEliminationStrassenAtlas
+import PNP.DualApproxDegreeBunThalerAtlas
 import PNP.DualLightAffineComplete
 import PNP.DualLightAffineFPEquiv
 import PNP.DualLightAffineKernel

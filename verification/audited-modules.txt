@@ -394,6 +394,9 @@ PNP.BranchAndCutSlabGeometryCore
 PNP.BranchWidthResolutionDichotomyAtlas
 PNP.BrokenMosquitoScreenRealLB
 PNP.BruscoliGuglielmiSKSEquivFrege
+PNP.BunThalerAC0ApproxDegreeLB
+PNP.BunThalerAndOrDualConstruction
+PNP.BunThalerDualCompositionCore
 PNP.BussArbitraryHierarchyGrandAtlas
 PNP.BussArithmeticalSpeedupSeparations
 PNP.BussBalancedFormulaAndFregeBridge
@@ -569,6 +572,7 @@ PNP.DispatchTableFacts
 PNP.DispatchTableMetadata
 PNP.DistanceConnectivityFormulasAtlas
 PNP.DivisionEliminationStrassenAtlas
+PNP.DualApproxDegreeBunThalerAtlas
 PNP.DualLightAffineComplete
 PNP.DualLightAffineFPEquiv
 PNP.DualLightAffineKernel
