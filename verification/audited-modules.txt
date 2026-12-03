@@ -498,6 +498,9 @@ PNP.CKSAlternatingTMCore
 PNP.CKSAlternatingTimeVsSpaceCore
 PNP.CSPProofComplexityCore
 PNP.CSPProofComplexityDichotomyAtlas
+PNP.CSV84AC0ReducibilityCore
+PNP.CSV84CarrySaveMajorityEquivCore
+PNP.CSV84CompleteAC0HierarchyTheorem
 PNP.Cai89AC0ParityCorrelationCore
 PNP.Cai89PHToAC0OracleCore
 PNP.Cai89RandomOraclePSPACEvsPHTheorem
@@ -567,6 +570,7 @@ PNP.ConsistencySwitch
 PNP.ConstDepthMultilinearAtlas
 PNP.ConstDepthMultilinearCircuitCore
 PNP.ConstantDepthProofHierarchyAtlas
+PNP.ConstantDepthReducibilityCSV84Atlas
 PNP.ConstantFormulaSpaceFregeAndAC0
 PNP.ConstantRegisterAlgebraicBC92Atlas
 PNP.ConstructiveConcentrationIK10Atlas

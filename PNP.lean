@@ -497,6 +497,9 @@ import PNP.CKSAlternatingTMCore
 import PNP.CKSAlternatingTimeVsSpaceCore
 import PNP.CSPProofComplexityCore
 import PNP.CSPProofComplexityDichotomyAtlas
+import PNP.CSV84AC0ReducibilityCore
+import PNP.CSV84CarrySaveMajorityEquivCore
+import PNP.CSV84CompleteAC0HierarchyTheorem
 import PNP.Cai89AC0ParityCorrelationCore
 import PNP.Cai89PHToAC0OracleCore
 import PNP.Cai89RandomOraclePSPACEvsPHTheorem
@@ -566,6 +569,7 @@ import PNP.ConsistencySwitch
 import PNP.ConstDepthMultilinearAtlas
 import PNP.ConstDepthMultilinearCircuitCore
 import PNP.ConstantDepthProofHierarchyAtlas
+import PNP.ConstantDepthReducibilityCSV84Atlas
 import PNP.ConstantFormulaSpaceFregeAndAC0
 import PNP.ConstantRegisterAlgebraicBC92Atlas
 import PNP.ConstructiveConcentrationIK10Atlas
