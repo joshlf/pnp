@@ -969,6 +969,7 @@ PNP.IntuitionisticFregeLowerBounds
 PNP.IntuitionisticS12Core
 PNP.IntuitionisticSequentLJAndHarropCore
 PNP.IntuitionisticVsClassicalFregeSeparation
+PNP.InvariancePrincipleMOO10Atlas
 PNP.IteratedMatrixMultCore
 PNP.JerabekAPC1FactoringAndSqrtWitness
 PNP.JerabekCutFreeKSQuasiPolySim
@@ -1120,6 +1121,9 @@ PNP.MEFMonotoneThresholdCircuits
 PNP.MNSW98AsymmetricCommCore
 PNP.MNSW98CellProbePredecessorTheorem
 PNP.MNSW98RoundEliminationCore
+PNP.MOO10HypercontractivityInvarianceCore
+PNP.MOO10LowInfluenceGaussianInvarianceCore
+PNP.MOO10NoiseStabilityInvarianceTheorem
 PNP.MZ13DecisionTreeRegularityCore
 PNP.MZ13PRGForPTFTheorem
 PNP.MZ13RegularPTFAndInvarianceCore

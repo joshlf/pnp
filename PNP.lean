@@ -968,6 +968,7 @@ import PNP.IntuitionisticFregeLowerBounds
 import PNP.IntuitionisticS12Core
 import PNP.IntuitionisticSequentLJAndHarropCore
 import PNP.IntuitionisticVsClassicalFregeSeparation
+import PNP.InvariancePrincipleMOO10Atlas
 import PNP.IteratedMatrixMultCore
 import PNP.JerabekAPC1FactoringAndSqrtWitness
 import PNP.JerabekCutFreeKSQuasiPolySim
@@ -1119,6 +1120,9 @@ import PNP.MEFMonotoneThresholdCircuits
 import PNP.MNSW98AsymmetricCommCore
 import PNP.MNSW98CellProbePredecessorTheorem
 import PNP.MNSW98RoundEliminationCore
+import PNP.MOO10HypercontractivityInvarianceCore
+import PNP.MOO10LowInfluenceGaussianInvarianceCore
+import PNP.MOO10NoiseStabilityInvarianceTheorem
 import PNP.MZ13DecisionTreeRegularityCore
 import PNP.MZ13PRGForPTFTheorem
 import PNP.MZ13RegularPTFAndInvarianceCore
