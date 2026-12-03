@@ -758,6 +758,7 @@ import PNP.GalesiThapenDelayerLowerBounds
 import PNP.GalesiThapenGameUpperBoundsAndSearch
 import PNP.GalesiThapenPebbleGameCore
 import PNP.GameInductionAndKTurnSearchCore
+import PNP.GameTreeQueryComplexitySW86Atlas
 import PNP.GeneralFregeSystemsAndBasesCore
 import PNP.GodelProofLengthAndSkeletonCore
 import PNP.GodelSpeedupAndProofLengthAtlas
@@ -1537,6 +1538,9 @@ import PNP.SBISmallRestrictionSwitchingLemma
 import PNP.SOToQBFTranslation
 import PNP.STConnMonotoneDepthLowerBound
 import PNP.STConnMonotoneKWGameCore
+import PNP.SW86GameTreeDecisionCore
+import PNP.SW86GameTreeLowerBoundTheorem
+import PNP.SW86RandomizedAlphaBetaUBCore
 import PNP.SWPartialDerivativeLinearRankCore
 import PNP.SanthanamMA1LowerBound
 import PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
