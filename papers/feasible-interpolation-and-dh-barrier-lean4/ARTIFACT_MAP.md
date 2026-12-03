@@ -1,8 +1,8 @@
 # Artifact Map for `feasible-interpolation-and-dh-barrier-lean4`
 
-This index maps every claim, theorem, and definition in `main.tex` (v5) to its exact verified Lean 4 declaration in `https://github.com/joshlf/pnp` (Lean `v4.34.0`, pinned commit `fe10c19a893675819679f856041741f8dccf5a73` with zero source differences across all 67 modules). All declarations compile with `autoImplicit = false`, `warningAsError = true`, `0` `sorry`, and `0` custom axioms as verified in a single-pass `Lean.collectAxioms` audit over `env.header.moduleData` (`loadExts := true`) and `!Lean.isNoncomputable` (total `.olean` footprint: `391,363,408` bytes [`373.23` MiB], `28/67` modules with elevated `maxHeartbeats`). Modules marked `Comp. P7`, `Comp. P8`, `Comp. SA`, or `Comp. IPC` are credited to companion manuscripts (`papers/resolution-automatability-np-hard/`, `papers/tree-vs-dag-proof-complexity/`, `papers/semi-algebraic-proof-complexity-lean4/`, and `papers/intuitionistic-vs-classical-frege-lean4/`) and integrated here for cross-system interpolation synthesis.
+This index maps every claim, theorem, and definition in `main.tex` (v6) to its exact verified Lean 4 declaration in `https://github.com/joshlf/pnp` (Lean `v4.34.0`, pinned commit `fd1fdb6c1223c1ee41a12512b2e0e241d84bdd41` with zero source differences across all 71 modules). All declarations compile with `autoImplicit = false`, `warningAsError = true`, `0` `sorry`, and `0` custom axioms as verified in a single-pass `Lean.collectAxioms` audit over `env.header.moduleData` (`loadExts := true`) and `!Lean.isNoncomputable` (total `.olean` footprint: `414,148,568` bytes [`394.96` MiB], `28/71` modules with elevated `maxHeartbeats`). Modules marked `Comp. P7`, `Comp. P8`, `Comp. SA`, or `Comp. IPC` are credited to companion manuscripts (`papers/resolution-automatability-np-hard/`, `papers/tree-vs-dag-proof-complexity/`, `papers/semi-algebraic-proof-complexity-lean4/`, and `papers/intuitionistic-vs-classical-frege-lean4/`) and integrated here for cross-system interpolation synthesis.
 
-## 1. Module Inventory Summary (67 Modules, `154,101` LoC, `27,381` Declarations)
+## 1. Module Inventory Summary (71 Modules, `161,743` LoC, `29,029` Declarations)
 
 | Module (`PNP/*.lean`) | Lines | Decls | Exported | `#[]` | Choice-Free | Uses Choice | Comp. | Noncomp. | `maxHeartbeats` | Role |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -59,12 +59,16 @@ This index maps every claim, theorem, and definition in `main.tex` (v5) to its e
 | `KrajicekCommInterpolationCore` | 914 | 343 | 277 | 218 | 343 | 0 | 343 | 0 | default | P9, New |
 | `KrajicekResAndCPCommInterp` | 1,823 | 395 | 340 | 101 | 344 | 51 | 395 | 0 | default | P9, New |
 | `KrajicekS22IndependenceBridge` | 812 | 224 | 193 | 2 | 197 | 27 | 224 | 0 | default | P9, New |
-| `KrajicekCommInterpolationAtlas` | 156 | 26 | 26 | 0 | 23 | 3 | 26 | 0 | default | P9, New |
+| `KrajicekCommInterpolationAtlas` | 156 | 26 | 26 | 0 | 23 | 3 | 26 | 0 | default | P9, Prim. |
+| `Krajicek97CommInterpCore` | 2,997 | 839 | 683 | 528 | 802 | 37 | 839 | 0 | default | P9, New |
+| `Krajicek97MonotoneFeasInterpCore` | 3,470 | 649 | 399 | 220 | 473 | 176 | 646 | 3 | default | P9, New |
+| `Krajicek97SemanticProofLBTheorem` | 840 | 137 | 124 | 35 | 115 | 22 | 137 | 0 | default | P9, New |
+| `FeasibleInterpolationKrajicek97Atlas` | 335 | 23 | 23 | 0 | 0 | 23 | 23 | 0 | default | P9, New |
 | `DiscretelyOrderedModulesCore` | 1,710 | 333 | 328 | 158 | 275 | 58 | 333 | 0 | `1,200,000` | P9, Comp. SA |
 | `KrajicekDOMToCPTranslation` | 1,264 | 617 | 500 | 407 | 584 | 33 | 617 | 0 | `1,200,000` | P9, Comp. SA |
 | `KrajicekDOMInterpolationAndIndependence` | 468 | 80 | 74 | 3 | 47 | 33 | 80 | 0 | `1,200,000` | P9, Comp. SA |
 | `CuttingPlanesFirstOrderDOMAtlas` | 333 | 54 | 54 | 1 | 5 | 49 | 54 | 0 | `1,200,000` | P9, Comp. SA |
-| **Part 9 Subtotal (8 modules)** | **7,480** | **2,072** | **1,792** | **890** | **1,818** | **254** | **2,072** | **0** | **4/8** | **Krajíček Comm & First-Order DOM** |
+| **Part 9 Subtotal (12 modules)** | **15,122** | **3,720** | **3,021** | **1,673** | **3,208** | **512** | **3,717** | **3** | **4/12** | **Krajíček Comm, Semantic & DOM** |
 | `FPPRRandomThetaLogNCNFCore` | 394 | 68 | 68 | 12 | 23 | 45 | 67 | 1 | default | P10, Comp. SA |
 | `FPPRMonotoneRealCircuitInterpolationCore` | 675 | 104 | 101 | 13 | 39 | 65 | 104 | 0 | default | P10, Comp. SA |
 | `FPPRRandomCNFCuttingPlanesLB` | 392 | 46 | 46 | 1 | 22 | 24 | 45 | 1 | default | P10, Comp. SA |
@@ -85,11 +89,11 @@ This index maps every claim, theorem, and definition in `main.tex` (v5) to its e
 | `LSPlusExponentialSizeLowerBounds` | 607 | 55 | 34 | 1 | 17 | 38 | 55 | 0 | default | P12, New |
 | `SemiDefiniteInterpolationHorizonAtlas` | 386 | 4 | 4 | 0 | 0 | 4 | 4 | 0 | default | P12, New |
 | **Part 12 Subtotal (7 modules)** | **15,539** | **2,035** | **855** | **350** | **1,150** | **885** | **2,035** | **0** | **1/7** | **LS/LS+ & Lovász ϑ SDP** |
-| **Primary-Owned Total (50 modules)** | **120,520** | **21,396** | **11,985** | **4,069** | **17,056** | **4,340** | **21,310** | **86** | **19/50** | **Primary Modules** |
+| **Primary-Owned Total (54 modules)** | **128,162** | **23,044** | **13,214** | **4,852** | **18,446** | **4,598** | **22,955** | **89** | **19/54** | **Primary Modules** |
 | **Credited Companions (17 modules)** | **33,581** | **5,985** | **2,882** | **1,755** | **4,458** | **1,527** | **5,980** | **5** | **9/17** | **Comp. P7/P8/SA/IPC** |
-| **Grand Total (67 modules)** | **154,101** | **27,381** | **14,867** | **5,824** | **21,514** | **5,867** | **27,290** | **91** | **28/67** | **50 Primary + 17 Comp.** |
+| **Grand Total (71 modules)** | **161,743** | **29,029** | **16,096** | **6,607** | **22,904** | **6,125** | **28,935** | **94** | **28/71** | **54 Primary + 17 Comp.** |
 
-### Complete `noncomputable` Inventory (`91` Declarations Across `67` Modules; `52/67` Modules `100%` Computable)
+### Complete `noncomputable` Inventory (`94` Declarations Across `71` Modules; `55/71` Modules `100%` Computable)
 
 - **Parts 1–8 (`49` declarations):**
   - Part 2 (`2`): `cpSystem` (`CuttingPlanesVerifierCore.lean:2298`), `cpVerifier` (`CuttingPlanesVerifierCore.lean:2333`).
@@ -98,7 +102,7 @@ This index maps every claim, theorem, and definition in `main.tex` (v5) to its e
   - Part 6 (`18`): `projWireMapHP9` (`MonotoneUnsatCertificateCore.lean:465`); `graphComp`, `graphComps`, `graphRank`, `graphClosure`, `GraphApprox.evalMono`, `GraphApprox.evalComp`, `combineGraphApprox`, `truncateRank`, private `approxPotential`, private `pluckOneStep` (`BitPigeonholeCPLowerBound.lean`); private `bphpInjectivityDeriv` (`UnaryVsBinaryPigeonholeDichotomy.lean:1225`); private `collectLookup`, `fhl16_lemma10_F_to_S`, `fhl16_lemma10_F_to_S_sem`, `fhl16_lemma10_S_to_F` (`SemanticVsSyntacticCPSeparation.lean`); private `fhl16SplitEquivS`, `splitFHL16T` (`FHL16SeparationAndKSemCP.lean`).
   - Part 7 (`0`): 100% computable.
   - Part 8 (`27`): 7 private helpers in `BrokenMosquitoScreenRealLB.lean` (`bmsGraphComp` L997, `bmsGraphComps` L1002, `bmsInjAssigns` L1104, `bmsMonoBlockAssigns` L1113, `bmsWireApprox` L1728, `bmsApproxPotential` L2246, `bmsPluckOneStep` L2249) and 20 classical `Fintype`/finite-set helpers in `HrubesPudlakRandomCNFCPLB.lean` (`instFintypeLit` L75, `satKCNFs` L239, `plantedKCNFs` L421, `kClauseVars0` L737, `kClauseVars1` L742, `isBalancedKClause` L759, `isBad0KClause` L764, `isBad1KClause` L769, `hpGoodIndices` L774, `hpGoodCNF` L778, `clauseVarsSet` L790, `hpCollidingClauses` L1118, `hpBadA` L1278, `hpBad0Assigns` L1741, `hpBad1Assigns` L1753, `hpBadB0` L1765, `hpBadB1` L1775, `hpBadC0` L2226, `hpBadC1` L2236, `hpAllBadKCNFs` L2720).
-- **Part 9 (`0`):** 100% computable across all 8 modules.
+- **Part 9 (`3`):** `resolveLeafTree` (`Krajicek97MonotoneFeasInterpCore.lean:1064`), `dispatchByLeaves` (`Krajicek97MonotoneFeasInterpCore.lean:1122`), `detCommProtoToMonoFormula` (`Krajicek97MonotoneFeasInterpCore.lean:3340`); the remaining 11 modules in Part 9 are 100% computable.
 - **Part 10 (`2`):** `canonicalUnsatCert` (`FPPRRandomThetaLogNCNFCore.lean:183`), `fpprExceptional` (`FPPRRandomCNFCuttingPlanesLB.lean:302`).
 - **Part 11 (`40`):**
   - `PudlakSgallSpanProgramCore.lean` (`12`): `spEvalBool` (L138), `quotientCoordMap` (L401), `spQuotientAlwaysActive` (L458), `mspQuotientAlwaysActive` (L524), `spComplement` (L565), `mspDual` (L680), `spOrCore` (L982), `spOr` (L1253), `mspOr` (L1291), `compileBoolFormulaToSP` (L1374), `compileMonoFormulaToMSP` (L1410), `spCompressCols` (L1552).
@@ -260,7 +264,7 @@ Line counts use Python `splitlines()`. Re-auditing the 42 unchanged baseline mod
 | Random $\Theta(\log n)$-CNF typical events & $2^{\Omega(n^{1/8})}$ `CP` LB | `hpParamL`–`hpParamP`, `hpGoodCNF`, `HrubesPudlakGoodKCNF`, `card_not_hrubesPudlakGoodKCNF_le`, `hp_gamma_mrc_exp_lb`, `hp_unsatCert_of_goodKCNF`, `hrubes_pudlak_random_kcnf_cp_exp_lb` | `HrubesPudlakRandomCNFCPLB` | L695–L713, L778, L2715, L2826, L2923, L3343, L3432 | Yes / No | `[propext, Classical.choice, Quot.sound]` |
 | 4-package real-interpolation, `BMS`, & random-SAT grand atlas | `cp_real_interpolation_package`, `monotone_real_and_cp_explicit_lb_package`, `hrubes_pudlak_random_cnf_lb_package`, `cp_space_lifting_and_stabbing_planes_bridge_package`, `cutting_planes_real_interpolation_and_random_sat_atlas` | `CuttingPlanesRealInterpolationAtlas` | L257, L265, L273, L284, L305 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Part 9 (Krajíček Communication Protocols & First-Order `DOM`, `7,480` LoC; 4 Primary + 4 Companion `SA`)
+### Part 9 (Krajíček Communication Protocols, General Semantic Proofs, & First-Order `DOM`, `15,122` LoC; 8 Primary + 4 Companion `SA`)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -270,6 +274,11 @@ Line counts use Python `splitlines()`. Re-auditing the 42 unchanged baseline mod
 | `Clique–Coloring` LBs (`DAGRes`, `TreeRes`, `CP*`) & real contrast | `krajicek_dagRes_cliqueColoring_exp_lb`, `krajicek_treeRes_cliqueColoring_exp_lb`, `krajicek_cpStar_cliqueColoring_exp_lb`, `cpStar_boolean_vs_cp_real_contrast` | `KrajicekS22IndependenceBridge` | L214, L224, L245, L793 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Split $s$–$t$ connectivity formula extraction & quasipoly `TreeRes` LB | `treeRes_stConn_formula`, `krajicek_treeRes_stConn_lb` | `KrajicekS22IndependenceBridge` | L608, L632 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Bounded-arithmetic independence interfaces & comm. atlas | `krajicek_s22_clique_coloring_independence`, `krajicek_quasipoly_clique_coloring_independence`, `krajicek_comm_interpolation_atlas`, `comm_route_matches_direct_dagRes` | `KrajicekS22IndependenceBridge`, `KrajicekCommInterpolationAtlas` | L670, L721, L122, L147 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| General DAG/tree semantic proofs & line comm. cost (`Res`, `CP*`, poly) | `SplitPred`, `SemanticProof.sound`, `clauseSemLine_hasCommCost`, `cpLineq_hasCommCost_maxWeight`, `splitPolyIneq_hasCommCost` | `Krajicek97CommInterpCore` | L68, L298, L1364, L1493, L1563 | Yes | `#[]` / `[propext, Quot.sound]` / `+choice` |
+| Spira–Brent tree centroid & tree-like semantic interpolation | `semTree_centroid_decomp`, `krajicek_tree_centroid_find_false_axiom`, `krajicek_tree_shared_decision_interp`, `krajicek_tree_monoKW_interp` | `Krajicek97CommInterpCore` | L1866, L2204, L2570, L2951 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| `CommDAGProtocol`, general `c`-bit DAG semantic & Batcher bitonic `CP*` | `CommDAGProtocol`, `commDAGProtocol_to_monotoneCircuit`, `krajicek_dagRes_to_commDAG`, `krajicek_general_dag_semantic_to_monotoneCircuit`, `evalBitonicMerge_sorted`, `krajicek_cpStar_monotone_circuit`, `krajicek_tree_semantic_monotone_formula` | `Krajicek97MonotoneFeasInterpCore` | L81, L562, L714, L1256, L2080, L3316, L3436 | Yes | `#[]` / `[propext, Classical.choice, Quot.sound]` |
+| Unconditional `2^t` semantic `Clique–Coloring` LBs & abstract independence | `cliqueColoring_clausal_zero_bit_leaf_resolver`, `krajicek97_resolution_clique_coloring_exp_lb`, `krajicek97_cpStar_clique_coloring_exp_lb`, `krajicek97_general_comm_semantic_clique_coloring_exp_lb`, `krajicek97_tree_semantic_clique_coloring_depth_lb`, `krajicek97_bounded_arith_monotone_independence`, `krajicek97_bounded_arith_cannot_prove_clique_coloring` | `Krajicek97SemanticProofLBTheorem` | L174, L215, L244, L275, L325, L655, L712 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Landscape contrast & Krajíček 1997 capstone atlas | `krajicek97_interpolation_landscape_contrast`, `feasible_interpolation_krajicek97_atlas`, `krajicek97_superpoly_lower_bound_summary` | `Krajicek97SemanticProofLBTheorem`, `FeasibleInterpolationKrajicek97Atlas` | L779, L269, L304 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Discretely ordered rings/modules, Shepherdson model, & `CP` soundness | `DiscretelyOrderedRing`, `DOMModule`, `dom_zero_or_one`, `shepherdsonPoly_isDOM`, `shepherdson_t_all_divisible`, `shepherdson_no_sqrt_t`, `cp_sound_in_every_dom` | `DiscretelyOrderedModulesCore` | L84, L409, L649, L1084, L1302, L1326, L1697 | Yes | `#[]` / `[propext, Classical.choice, Quot.sound]` |
 | Linear `DOM ↔ CP` translation, `DOM =_p CP`, & Shepherdson sep. | `dom_to_cp_translation`, `domStar_to_cpStar_translation`, `cp_to_dom_embedding`, `dom_complete_for_unsat_cnf`, `dom_propositional_translation`, `dom_p_equiv_cp`, `dom_nonstandard_model_shepherdson` | `KrajicekDOMToCPTranslation` | L858, L866, L929, L949, L1134, L1157, L1239 | Yes | `[propext]` / `[propext, Classical.choice, Quot.sound]` |
 | `DOM`/`DOM*` interpolation, exp. LBs, $\mathsf{TC}^0$-Frege sim., & atlas | `dom_feasible_real_interpolation`, `domStar_feasible_bool_interpolation`, `dom_clique_coloring_exp_lb`, `dom_bms_exp_lb`, `dom_random_kcnf_exp_lb`, `dom_theory_clique_coloring_independence`, `tc0_frege_p_simulates_unaryDOM`, `cutting_planes_first_order_dom_atlas` | `KrajicekDOMInterpolationAndIndependence`, `CuttingPlanesFirstOrderDOMAtlas` | L109, L129, L227, L270, L283, L367, L430, L294 | Yes | `[propext, Classical.choice, Quot.sound]` |
