@@ -34,6 +34,7 @@ import PNP.AC0ModPFregeCountingCore
 import PNP.AC0ModPFregeCountingSeparations
 import PNP.AC0ParityLowerBound
 import PNP.AC0ReducibleTFNPCore
+import PNP.ACCSymPlusBeigelTarui94Atlas
 import PNP.AFTBoundedTreeWidthAndRestartBounds
 import PNP.AFTBoundedWidthCDCLSimulation
 import PNP.AGHTIPSAndTauConjectureCore
@@ -234,6 +235,9 @@ import PNP.BeckmannBussImprovedWitnessing
 import PNP.BeckmannBussLocalImprovementCore
 import PNP.BeckmannBussSecondOrderLIK
 import PNP.BeckmannBussV2LIProvability
+import PNP.BeigelTaruiACCToSymPlusTheorem
+import PNP.BeigelTaruiModulusPolyCore
+import PNP.BeigelTaruiTodaModElimCore
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
 import PNP.BenOrCleveFormulaToSL3Compiler
