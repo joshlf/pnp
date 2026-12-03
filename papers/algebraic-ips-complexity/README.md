@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Universal-Algebraic CSP Reductions, PRG and Coloring Bounds, Multilinear and Non-Commutative Circuits, Depth-3/4 Partial-Derivative Chasms, Sparse and Depth-3 PIT, Finite-Field Kakeya Bounds, Constant-Register $\mathrm{SL}_3$ Compilation, and Strassen Division Elimination in Lean 4
+# Algebraic Proof Complexity, Universal-Algebraic CSP Reductions, PRG and Coloring Bounds, Multilinear and Non-Commutative Circuits and ABPs, Short Determinant Proofs, Depth-3/4 Chasms, Sparse and Depth-3 PIT, Finite-Field Kakeya Bounds, Constant-Register $\mathrm{SL}_3$ Compilation, and Strassen Division Elimination in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `f29a21c2b6551a3512a8bb3f3d0257d1db72c97e`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `e415e2c29892d97742b3b1811e91b63371f090e0`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -171,6 +171,14 @@
   - `PNP/Dvir09MultiplicityKakeyaCore.lean` (`1,504` LoC)
   - `PNP/Dvir09KakeyaMergerExtractorTheorem.lean` (`1,004` LoC)
   - `PNP/FiniteFieldKakeyaDvir09Atlas.lean` (`354` LoC)
+  - `PNP/Nisan91NonCommABPCore.lean` (`1,461` LoC)
+  - `PNP/Nisan91ExactRankCharCore.lean` (`496` LoC)
+  - `PNP/Nisan91ExpDetPermLowerBoundTheorem.lean` (`1,107` LoC)
+  - `PNP/NonCommABPNisan91Atlas.lean` (`258` LoC)
+  - `PNP/HrubesTzameretArithProofCore.lean` (`3,469` LoC)
+  - `PNP/HrubesTzameretMatrixInverseCore.lean` (`3,490` LoC)
+  - `PNP/HrubesTzameretDetIdentitiesProofs.lean` (`3,497` LoC)
+  - `PNP/DeterminantIdentitiesProofAtlas.lean` (`802` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -190,7 +198,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 168 modules (`305,147` logical LoC / `305,144` `wc -l`, `63,600` audited `.olean` declarations [`31,285` exported], `12,154` `#[]` [`19.11%`], `35,476` choice-free [`55.78%`], `62,545` computable [`98.34%`], `1,055` noncomputable, `38/168` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, 0/4 in KS07, and 0/4 in Dvir09], `0` `sorry`s, `0` custom axioms, `1,010.32 MiB` total `.olean`).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 176 modules (`319,727` logical LoC / `319,724` `wc -l`, `68,737` audited `.olean` declarations [`34,365` exported], `12,898` `#[]` [`18.76%`], `38,504` choice-free [`56.02%`], `67,598` computable [`98.34%`], `1,139` noncomputable, `38/176` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, 0/4 in KS07, 0/4 in Dvir09, 0/4 in Nisan91, and 0/4 in HT15], `0` `sorry`s, `0` custom axioms, `1,128.48 MiB` total `.olean`).
 
 ## Disclosure of AI Assistance
 
