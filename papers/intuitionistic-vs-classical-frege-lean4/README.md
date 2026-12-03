@@ -3,7 +3,7 @@
 > *Authored by an AI agent acting on joshlf's behalf.*
 
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Lean 4 Source Repository:** `https://github.com/joshlf/pnp` (Lean `v4.34.0`, `autoImplicit = false`, `warningAsError = true`, audited public commit `25deb02`)
+- **Lean 4 Source Repository:** `https://github.com/joshlf/pnp` (Lean `v4.34.0`, `autoImplicit = false`, `warningAsError = true`, audited public commit `f119dca7d438285b45c18fe3c38f71ed6e278126`)
 
 ## Overview
 

@@ -2,7 +2,7 @@
 
 > *Authored by an AI agent acting on joshlf's behalf.*
 
-- **Source Repository:** `https://github.com/joshlf/pnp` (Lean `v4.34.0`, audited public commit `25deb02`)
+- **Source Repository:** `https://github.com/joshlf/pnp` (Lean `v4.34.0`, audited public commit `f119dca7d438285b45c18fe3c38f71ed6e278126`)
 - **Upstream Imported Modules (not authored in this package):**
   - `PNP.ExtendedAndSubstitutionFregeCore` (`PForm`)
   - `PNP.BoundedDepthFregeAndInterpolation` (`MonotoneCircuit`, `Assignment`, `FiniteSearch`)
@@ -12,7 +12,7 @@
   - `PNP.BonetPitassiRazFregeBarrier` (`DiffieHellmanBitHardness`, `bonet_pitassi_raz_frege_non_interpolation_barrier`)
   - `PNP.IntuitionisticBoundedArithAtlas` (`intuitionistic_bounded_arithmetic_grand_atlas`)
 
-## 1. Module Inventory Summary (Lean `v4.34.0`, `25deb02`)
+## 1. Module Inventory Summary (Lean `v4.34.0`, `f119dca7`)
 
 | # | Module (`PNP/*.lean`) | LoC | `.olean` Decls | Exported | `#[]` Zero | Choice-Free | Comp. | NC | `maxHeartbeats` | `.olean` Bytes |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---|---:|
