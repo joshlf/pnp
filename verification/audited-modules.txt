@@ -676,6 +676,9 @@ PNP.FPHPROABPIPSUpperBound
 PNP.FPPRMonotoneRealCircuitInterpolationCore
 PNP.FPPRRandomCNFCuttingPlanesLB
 PNP.FPPRRandomThetaLogNCNFCore
+PNP.FR96GapPCertificateCore
+PNP.FR96PPTruthTableClosureTheorem
+PNP.FR96RationalSymPolyClosureCore
 PNP.FS11CoNPPolyCollapseAndPCPTheorem
 PNP.FS11InstanceCompressionCore
 PNP.FS11ORDistillationCoverCore
@@ -1158,6 +1161,7 @@ PNP.PCXORSubstitutionCore
 PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
 PNP.PPClosureBeigelReingoldSpielmanAtlas
+PNP.PPTruthTableClosureFR96Atlas
 PNP.PRGHardForResKAndPCRAtlas
 PNP.PRGProofComplexityABSRWAtlas
 PNP.PRSTExpanderSwitchingLemmaCore
