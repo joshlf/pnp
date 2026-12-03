@@ -96,6 +96,7 @@ PNP.AllenderKouckyTC0Amplification
 PNP.AllenderKouckyTC0CompositionCore
 PNP.AlogtimeAndBFVPCore
 PNP.AlonBoppanaSunflowerApproxCore
+PNP.AlternationCKS81Atlas
 PNP.AnnotatedHeytingChecker
 PNP.AnnotatedLJChecker
 PNP.ArithmeticApplication
@@ -454,6 +455,9 @@ PNP.CFKMPTwoSidedDensityRestoreCore
 PNP.CKLMPseudorandomGadgetCore
 PNP.CKLMSimulationLiftingTheorem
 PNP.CKLMUniformityAndHittingCore
+PNP.CKSAPTimeEqPSPACETheorem
+PNP.CKSAlternatingTMCore
+PNP.CKSAlternatingTimeVsSpaceCore
 PNP.CSPProofComplexityCore
 PNP.CSPProofComplexityDichotomyAtlas
 PNP.CanonicalGraphWidthFamilies

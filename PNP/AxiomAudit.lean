@@ -97,6 +97,7 @@ import PNP.AllenderKouckyTC0Amplification
 import PNP.AllenderKouckyTC0CompositionCore
 import PNP.AlogtimeAndBFVPCore
 import PNP.AlonBoppanaSunflowerApproxCore
+import PNP.AlternationCKS81Atlas
 import PNP.AnnotatedHeytingChecker
 import PNP.AnnotatedLJChecker
 import PNP.ArithmeticApplication
@@ -455,6 +456,9 @@ import PNP.CFKMPTwoSidedDensityRestoreCore
 import PNP.CKLMPseudorandomGadgetCore
 import PNP.CKLMSimulationLiftingTheorem
 import PNP.CKLMUniformityAndHittingCore
+import PNP.CKSAPTimeEqPSPACETheorem
+import PNP.CKSAlternatingTMCore
+import PNP.CKSAlternatingTimeVsSpaceCore
 import PNP.CSPProofComplexityCore
 import PNP.CSPProofComplexityDichotomyAtlas
 import PNP.CanonicalGraphWidthFamilies
