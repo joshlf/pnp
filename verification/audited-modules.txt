@@ -1164,6 +1164,9 @@ PNP.PartialDerivMatrixRankBounds
 PNP.PartialDerivativeDepth3BarrierAtlas
 PNP.PatternLanguage
 PNP.PatternMatrixMethodSherstovAtlas
+PNP.PaturiMarkovChebyshevDegreeLB
+PNP.PaturiMinskyPapertSymCore
+PNP.PaturiSymmetricApproxDegreeTheorem
 PNP.PebblingDAGAndBWCore
 PNP.PebblingSubstitutionTimeSpace
 PNP.PerfectMatchingPrincipleCore
@@ -1550,6 +1553,7 @@ PNP.SuperconcentratorPebblingAtlas
 PNP.SupercriticalResolutionCore
 PNP.SupercriticalTradeoffsAtlas
 PNP.SymmetricAlternationKannan
+PNP.SymmetricApproxDegreePaturi92Atlas
 PNP.SymmetryProofComplexityAtlas
 PNP.SymmetryRuleResolutionCore
 PNP.SyntacticMultilinearCalculusCore

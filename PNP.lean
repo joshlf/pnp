@@ -1163,6 +1163,9 @@ import PNP.PartialDerivMatrixRankBounds
 import PNP.PartialDerivativeDepth3BarrierAtlas
 import PNP.PatternLanguage
 import PNP.PatternMatrixMethodSherstovAtlas
+import PNP.PaturiMarkovChebyshevDegreeLB
+import PNP.PaturiMinskyPapertSymCore
+import PNP.PaturiSymmetricApproxDegreeTheorem
 import PNP.PebblingDAGAndBWCore
 import PNP.PebblingSubstitutionTimeSpace
 import PNP.PerfectMatchingPrincipleCore
@@ -1549,6 +1552,7 @@ import PNP.SuperconcentratorPebblingAtlas
 import PNP.SupercriticalResolutionCore
 import PNP.SupercriticalTradeoffsAtlas
 import PNP.SymmetricAlternationKannan
+import PNP.SymmetricApproxDegreePaturi92Atlas
 import PNP.SymmetryProofComplexityAtlas
 import PNP.SymmetryRuleResolutionCore
 import PNP.SyntacticMultilinearCalculusCore
