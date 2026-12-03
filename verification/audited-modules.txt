@@ -982,6 +982,7 @@ PNP.LightLinearLogicStrat
 PNP.LightLinearLogicTokens
 PNP.LinearAlgebraProofSystemCore
 PNP.LinearAndInputResSeparations
+PNP.LinearTimeDetVsNondetPPST83Atlas
 PNP.LocalCorrectness
 PNP.LocalImprovementBoundedArithAtlas
 PNP.LongDistanceQResCore
@@ -1165,6 +1166,9 @@ PNP.PCXORSubstitutionCore
 PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
 PNP.PPClosureBeigelReingoldSpielmanAtlas
+PNP.PPSTBlockComputationDAGCore
+PNP.PPSTLinearTimeSeparationTheorem
+PNP.PPSTSigma4TimeSpeedupCore
 PNP.PPTruthTableClosureFR96Atlas
 PNP.PRGHardForResKAndPCRAtlas
 PNP.PRGProofComplexityABSRWAtlas

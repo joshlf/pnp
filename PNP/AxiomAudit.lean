@@ -983,6 +983,7 @@ import PNP.LightLinearLogicStrat
 import PNP.LightLinearLogicTokens
 import PNP.LinearAlgebraProofSystemCore
 import PNP.LinearAndInputResSeparations
+import PNP.LinearTimeDetVsNondetPPST83Atlas
 import PNP.LocalCorrectness
 import PNP.LocalImprovementBoundedArithAtlas
 import PNP.LongDistanceQResCore
@@ -1166,6 +1167,9 @@ import PNP.PCXORSubstitutionCore
 import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
 import PNP.PPClosureBeigelReingoldSpielmanAtlas
+import PNP.PPSTBlockComputationDAGCore
+import PNP.PPSTLinearTimeSeparationTheorem
+import PNP.PPSTSigma4TimeSpeedupCore
 import PNP.PPTruthTableClosureFR96Atlas
 import PNP.PRGHardForResKAndPCRAtlas
 import PNP.PRGProofComplexityABSRWAtlas
