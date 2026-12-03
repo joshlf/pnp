@@ -1308,6 +1308,7 @@ import PNP.QuantifiedFregeGCore
 import PNP.QuantifiedFregeGEquiv
 import PNP.QuantifiedPropBoundedArithKP90Atlas
 import PNP.QuantifiedRATProofSystemCore
+import PNP.QuantumInteractiveCommRaz99Atlas
 import PNP.QuantumOneWayCommGKKRW08Atlas
 import PNP.QuantumPolyMethodBBCMW01Atlas
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
@@ -1358,6 +1359,9 @@ import PNP.RandomizedQueryAndCommCore
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
+import PNP.Raz99OrthogonalProjectionMeasureCore
+import PNP.Raz99QuantumVsClassicalCommSep
+import PNP.Raz99SubspacePromiseQuantumCore
 import PNP.RazElusiveExistenceAndDepthReduction
 import PNP.RazElusiveToCircuitLowerBounds
 import PNP.RazMcKenzieLiftingTheorem

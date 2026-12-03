@@ -1307,6 +1307,7 @@ PNP.QuantifiedFregeGCore
 PNP.QuantifiedFregeGEquiv
 PNP.QuantifiedPropBoundedArithKP90Atlas
 PNP.QuantifiedRATProofSystemCore
+PNP.QuantumInteractiveCommRaz99Atlas
 PNP.QuantumOneWayCommGKKRW08Atlas
 PNP.QuantumPolyMethodBBCMW01Atlas
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
@@ -1357,6 +1358,9 @@ PNP.RandomizedQueryAndCommCore
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
+PNP.Raz99OrthogonalProjectionMeasureCore
+PNP.Raz99QuantumVsClassicalCommSep
+PNP.Raz99SubspacePromiseQuantumCore
 PNP.RazElusiveExistenceAndDepthReduction
 PNP.RazElusiveToCircuitLowerBounds
 PNP.RazMcKenzieLiftingTheorem
