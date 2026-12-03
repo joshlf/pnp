@@ -1,8 +1,8 @@
-# Artifact Map for `clocked-complexity-barriers` (v3)
+# Artifact Map for `clocked-complexity-barriers` (v4)
 
-This document maps every numbered Definition, Theorem, Proposition, and Corollary in `main.tex` one-to-one to the verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `78b7ac602be5a29e25ec366b43977247794e56bf`, Lean `v4.34.0`).
+This document maps every numbered Definition, Theorem, Proposition, and Corollary in `main.tex` one-to-one to the verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `20bbb1500f1e050e84d88ffeab06003efc0503a2`, Lean `v4.34.0`).
 
-All 63 modules were audited in a single environment-wide pass of `Lean.collectAxioms` and `!Lean.isNoncomputable` over prebuilt `.olean` files (`loadExts := true`), with zero `sorry`s and zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`). All 63 source files are byte-identical between the pinned commit and the audited build. A second pass audited 139 headline declarations of the 28 new modules: 130 depend on `[propext, Classical.choice, Quot.sound]`, and 9 (`MultiTapeTM`, `MultiTapeTM.IsOblivious`, `ffProtocolCheck`, `ROBP`, `formula_kw_partition`, `CoverSystem`, `escapeMat`, `Depth3Circuit`, `rwFormulaSize_le`) are choice-free.
+All 99 modules were audited via environment-wide passes of `Lean.collectAxioms` and `!Lean.isNoncomputable` over prebuilt `.olean` files (`loadExts := true`), with zero `sorry`s and zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`). All 99 source files are byte-identical between the pinned commit and the audited build; none of the 63 v3 modules changed between `78b7ac60` and `20bbb150`.
 
 ---
 
@@ -28,9 +28,19 @@ All 63 modules were audited in a single environment-wide pass of `Lean.collectAx
 | `Depth3Threshold{CircuitCore,RW93Atlas}` + `NOFThresholdSimulationCore` + `RazborovWigdersonDepth3ThresholdLB` | 4 | 1,645 | 253 | 250 | 89 | 130 | 123 | 252 | 1 | 0 | 0 | 2,825,624 |
 | `KrauseWaack{VariationRankCore,SymBottomGateCore,ExpDepth2LowerBounds}` + `VariationRankDepth2ThresholdAtlas` | 4 | 5,414 | 753 | 607 | 161 | 329 | 424 | 746 | 7 | 4 | 3 | 10,816,512 |
 | *Subtotal (pillars 7--13)* | *28* | *31,246* | *5,035* | *4,308* | *1,426* | *3,096* | *1,939* | *5,002* | *33* | *8* | *16* | *70,585,784* |
-| **Total** | **63** | **141,795** | **24,872** | **13,770** | **6,083** | **19,285** | **5,587** | **24,804** | **68** | **18** | **21** | **452,622,408** |
+| `OgiwaraWatanabe{LeftSetCore,TreePruningCore,PeqNPTheorem}` + `BoundedTruthTableSparseOW91Atlas` | 4 | 7,268 | 1,208 | 729 | 295 | 885 | 323 | 1,208 | 0 | 3 | 0 | 16,357,464 |
+| `ForrelationQuantumQueryCore` + `RazTal{AC0FourierTailCore,OracleSeparationTheorem}` + `OracleSeparationBQPPHAtlas` | 4 | 10,468 | 1,937 | 1,668 | 559 | 1,216 | 721 | 1,894 | 43 | 0 | 3 | 34,438,128 |
+| `KvM{OracleCircuitHardnessCore,NWGeneratorForAMCore,AMDerandomizationAndGNICollapse}` + `AMDerandomizationKvM02Atlas` | 4 | 2,238 | 527 | 486 | 233 | 425 | 102 | 524 | 3 | 0 | 1 | 3,750,944 |
+| `Williams{BlockRespectingTMCore,CompGraphToTreeEvalCore,SqrtSpaceSimulationTheorem}` + `SqrtSpaceTimeSimulationRW25Atlas` | 4 | 2,151 | 491 | 472 | 180 | 393 | 98 | 486 | 5 | 0 | 2 | 4,972,200 |
+| `BRS{NewmanRationalSignCore,PPIntersectionClosureCore,RationalPTFAndMajPPTheorem}` + `PPClosureBeigelReingoldSpielmanAtlas` | 4 | 2,483 | 500 | 488 | 138 | 239 | 261 | 486 | 14 | 0 | 3 | 5,843,144 |
+| `FS11{InstanceCompressionCore,ORDistillationCoverCore,CoNPPolyCollapseAndPCPTheorem}` + `InstanceCompressionFS11Atlas` | 4 | 1,600 | 242 | 235 | 75 | 126 | 116 | 239 | 3 | 0 | 3 | 2,320,376 |
+| `Williams{AlternatingEliminationCore,InductiveSpeedupCore,CosPi7SATTimeSpaceLB}` + `InductiveTimeSpaceRW06Atlas` | 4 | 1,561 | 250 | 247 | 58 | 77 | 173 | 249 | 1 | 0 | 2 | 5,301,832 |
+| `Paturi{MinskyPapertSymCore,MarkovChebyshevDegreeLB,SymmetricApproxDegreeTheorem}` + `SymmetricApproxDegreePaturi92Atlas` | 4 | 6,657 | 747 | 420 | 27 | 275 | 472 | 721 | 26 | 0 | 3 | 18,378,072 |
+| `Drucker{MinimaxSymmetricDistCore,StatisticalConcealingCore,ANDDistillationCollapseTheorem}` + `ANDDistillationDrucker15Atlas` | 4 | 1,847 | 230 | 230 | 6 | 35 | 195 | 213 | 17 | 0 | 3 | 2,544,160 |
+| *Subtotal (pillars 14--22)* | *36* | *36,273* | *6,132* | *4,975* | *1,571* | *3,671* | *2,461* | *6,020* | *112* | *3* | *20* | *93,906,320* |
+| **Total** | **99** | **178,068** | **31,004** | **18,745** | **7,654** | **22,956** | **8,048** | **30,824** | **180** | **21** | **41** | **546,528,728** |
 
-Totals: 19,285 / 24,872 choice-free (77.5%), 24,804 computable (99.73%), 6,083 zero-axiom (24.5%), 47 / 63 modules fully computable, 452,622,408 bytes (431.65 MiB) of compiled `.olean`. Per-module counts for the 28 new modules:
+Totals: 22,956 / 31,004 choice-free (74.0%), 30,824 computable (99.42%), 7,654 zero-axiom (24.7%), 67 / 99 modules fully computable, 546,528,728 bytes (521.21 MiB) of compiled `.olean`. Per-module counts for the 28 v3 modules and 36 v4 modules:
 
 | Module | LoC | Decls | Exp. | `#[]` | C-Free | Choice | Comp. | NC | `maxHeartbeats` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -62,11 +72,48 @@ Totals: 19,285 / 24,872 choice-free (77.5%), 24,804 computable (99.73%), 6,083 z
 | `KrauseWaackSymBottomGateCore` | 998 | 344 | 329 | 132 | 208 | 136 | 340 | 4 | 1600000 |
 | `KrauseWaackExpDepth2LowerBounds` | 2,356 | 188 | 75 | 6 | 59 | 129 | 186 | 2 | 2400000 |
 | `VariationRankDepth2ThresholdAtlas` | 414 | 7 | 7 | 0 | 0 | 7 | 7 | 0 | 1600000 |
+| `OgiwaraWatanabeLeftSetCore` | 1,197 | 248 | 201 | 77 | 158 | 90 | 248 | 0 | 1600000 |
+| `OgiwaraWatanabeTreePruningCore` | 1,869 | 301 | 206 | 71 | 274 | 27 | 301 | 0 | 1600000 |
+| `OgiwaraWatanabePeqNPTheorem` | 3,418 | 506 | 309 | 121 | 325 | 181 | 506 | 0 | 1600000 |
+| `BoundedTruthTableSparseOW91Atlas` | 784 | 153 | 13 | 26 | 128 | 25 | 153 | 0 | -- |
+| `ForrelationQuantumQueryCore` | 3,350 | 367 | 351 | 26 | 91 | 276 | 344 | 23 | -- |
+| `RazTalAC0FourierTailCore` | 3,396 | 678 | 589 | 303 | 429 | 249 | 671 | 7 | -- |
+| `RazTalOracleSeparationTheorem` | 3,486 | 887 | 723 | 230 | 695 | 192 | 874 | 13 | -- |
+| `OracleSeparationBQPPHAtlas` | 236 | 5 | 5 | 0 | 1 | 4 | 5 | 0 | -- |
+| `KvMOracleCircuitHardnessCore` | 1,111 | 383 | 348 | 193 | 357 | 26 | 383 | 0 | -- |
+| `KvMNWGeneratorForAMCore` | 523 | 52 | 46 | 3 | 14 | 38 | 49 | 3 | -- |
+| `KvMAMDerandomizationAndGNICollapse` | 418 | 83 | 83 | 37 | 51 | 32 | 83 | 0 | -- |
+| `AMDerandomizationKvM02Atlas` | 186 | 9 | 9 | 0 | 3 | 6 | 9 | 0 | -- |
+| `WilliamsBlockRespectingTMCore` | 834 | 265 | 259 | 146 | 236 | 29 | 265 | 0 | -- |
+| `WilliamsCompGraphToTreeEvalCore` | 458 | 94 | 85 | 13 | 70 | 24 | 89 | 5 | -- |
+| `WilliamsSqrtSpaceSimulationTheorem` | 646 | 116 | 116 | 13 | 77 | 39 | 116 | 0 | -- |
+| `SqrtSpaceTimeSimulationRW25Atlas` | 213 | 16 | 12 | 8 | 10 | 6 | 16 | 0 | -- |
+| `BRSNewmanRationalSignCore` | 720 | 93 | 93 | 0 | 21 | 72 | 90 | 3 | -- |
+| `BRSPPIntersectionClosureCore` | 931 | 218 | 212 | 54 | 88 | 130 | 208 | 10 | -- |
+| `BRSRationalPTFAndMajPPTheorem` | 607 | 157 | 151 | 81 | 121 | 36 | 156 | 1 | -- |
+| `PPClosureBeigelReingoldSpielmanAtlas` | 225 | 32 | 32 | 3 | 9 | 23 | 32 | 0 | -- |
+| `FS11InstanceCompressionCore` | 515 | 101 | 94 | 53 | 88 | 13 | 101 | 0 | -- |
+| `FS11ORDistillationCoverCore` | 354 | 34 | 34 | 1 | 7 | 27 | 34 | 0 | -- |
+| `FS11CoNPPolyCollapseAndPCPTheorem` | 542 | 85 | 85 | 21 | 30 | 55 | 82 | 3 | -- |
+| `InstanceCompressionFS11Atlas` | 189 | 22 | 22 | 0 | 1 | 21 | 22 | 0 | -- |
+| `WilliamsAlternatingEliminationCore` | 558 | 70 | 67 | 4 | 20 | 50 | 69 | 1 | -- |
+| `WilliamsInductiveSpeedupCore` | 269 | 72 | 72 | 35 | 37 | 35 | 72 | 0 | -- |
+| `WilliamsCosPi7SATTimeSpaceLB` | 539 | 100 | 100 | 19 | 20 | 80 | 100 | 0 | -- |
+| `InductiveTimeSpaceRW06Atlas` | 195 | 8 | 8 | 0 | 0 | 8 | 8 | 0 | -- |
+| `PaturiMinskyPapertSymCore` | 1,668 | 238 | 201 | 17 | 74 | 164 | 225 | 13 | -- |
+| `PaturiMarkovChebyshevDegreeLB` | 3,482 | 368 | 154 | 7 | 155 | 213 | 358 | 10 | -- |
+| `PaturiSymmetricApproxDegreeTheorem` | 1,075 | 121 | 45 | 1 | 34 | 87 | 118 | 3 | -- |
+| `SymmetricApproxDegreePaturi92Atlas` | 432 | 20 | 20 | 2 | 12 | 8 | 20 | 0 | -- |
+| `DruckerMinimaxSymmetricDistCore` | 361 | 28 | 28 | 0 | 0 | 28 | 25 | 3 | -- |
+| `DruckerStatisticalConcealingCore` | 842 | 100 | 100 | 0 | 26 | 74 | 88 | 12 | -- |
+| `DruckerANDDistillationCollapseTheorem` | 443 | 78 | 78 | 6 | 8 | 70 | 76 | 2 | -- |
+| `ANDDistillationDrucker15Atlas` | 201 | 24 | 24 | 0 | 1 | 23 | 24 | 0 | -- |
 
-All 63 modules have zero references to legacy `InPoly*` abstractions (`AvoidBootstrapSpec` in `NearMaxCircuitAndLinearBounds` is excluded), and none of the 28 new modules references the excluded Babai--Fortnow--Nisan--Wigderson modules. The 68 `noncomputable` declarations (53 exported, 15 private) are:
+All 99 modules have zero references to legacy `InPoly*` abstractions (`AvoidBootstrapSpec` in `NearMaxCircuitAndLinearBounds` is excluded), and none of the 64 v3/v4 modules references the excluded Babai--Fortnow--Nisan--Wigderson modules. The 180 `noncomputable` declarations (164 exported, 16 private) are:
 
 - **Pillars 1--6 (35):** `UniformEPrMANearMaxBounds` (1: `polyExpPRG_of_hard_table_and_reconstruction` L2308); `MachineAlgebrizationBarrier` (2 exported: `neqSepOracle` L1562, `sepAlgOracle` L2428; 5 private stage helpers `neqStageStep` L1533, `neqStageState` L1555, `sepStageParams` L2138, `sepStageStep` L2392, `sepStageState` L2419); `AffineRelativizationBarrier` (2 exported: `symSepBoolOracle` L1915, `symSepOracle` L1922; 6 private stage helpers `symEvenParams` L860, `symOddParams` L1549, `symSepEvenStep` L1813, `symSepOddStep` L1840, `symSepStageStep` L1865, `symSepStageState` L1909); `AlgebraicNaturalProofsCore` (14 exported: `expToFinsupp` L399, `coeffVec` L423, `polyOfCoeffVec` L428, six `*.toMvPoly` interpreters for `ArithCirc`, `ArithDAG`, `Depth3ProdGate`, `LinearForm`, `Depth3SPS`, and `SetMultilinearCirc`, `partitionMatrix` L2178, `iterPDeriv` L2195, `diagProdPoly` L2513, `blockPartitionMatrix` L2741, `blockInnerProdPoly` L2904; 2 private `linearFormLeftHalf` L2785, `linearFormRightHalf` L2789); `AlgebraicNaturalProofsBarrier` (3: `setMultilinearRank_algNaturalProof` L89, `algNonZeroSet` L292, `algZeroSet` L298).
 - **Pillars 7--13 (33):** `PippengerFischerObliviousTMCore` (1: `compileOCP` L793); `RandomSelfReducibilityCore` (5: `polyLineRestriction` L881, private `permLinePoly` L983, `litArith` L1076, `clauseArith` L1080, `threeCNFArith` L1084); `NisanZuckermanRLVsSpacePRG` (10: `nzStagePrime` L2469, `nzStageP` L2488, `nzStageSeedLen` L2505, `nzStage` L2519, `towerSeedLen` L3015, `towerOutLen` L3020, `nzTower` L3042, `nzPRGSeedLen` L3175, `nzPRG` L3180, `detEnumPRG` L3258); `RazborovApproxBarrierVsMonotoneEscape` (2: `unifOn` L262, `upModel` L872); `MethodOfApproximationsBarrierAtlas` (1: `rho` L73); `RazborovMatrixMeasureCore` (2: `maxLitRank` L984, `maxPosLitRank` L990); `RazborovMonotoneMatrixRankLB` (4: `CoverSystem.monoFn` L95, `escapeVarEquiv` L187, `escapeCoverSystem` L243, `monoEscapeFn` L255); `NOFThresholdSimulationCore` (1: `discOf` L234); `KrauseWaackVariationRankCore` (1: `signRank` L227); `KrauseWaackSymBottomGateCore` (4: `Depth2THRSymCircuit.eval` L592, `Depth2THRLitSymCircuit.eval` L609, `Depth2THRNearlySymCircuit.eval` L670, `Depth2THRModCircuit.eval` L700); `KrauseWaackExpDepth2LowerBounds` (2: private `forsterPotential` L348, `disjTHRLitSymCircuit` L2203).
+- **Pillars 14--22 (112: 111 exported, 1 private):** `ForrelationQuantumQueryCore` (23: `forrCoordEquiv` L88, `hadamard` L210, `hadamardApply` L248, `forrelationReal` L320, `forrelation` L324, `forrelationSlice` L328, `forrelation2QueryState` L346, `applyH1Control` L388, `applyHnData` L420, `applyControlledHn` L432, `forrelation1QueryState` L459, `forrelation1QueryAcceptProb` L467, `forrelation1QueryRejectProb` L471, `uniformExpect` L737, `forrelation1QueryAlg` L1101, `amplifiedForrelationAlg` L1279, `rtEps` L2042, `rtM` L2045, `rtDelta` L2051, `stepZ` L2262, `stoppedWalk` L2782, `roundPMF` L3213, `forrPMF` L3255); `RazTalAC0FourierTailCore` (7: `fourierCoeff` L170, `fourierL1Level` L287, `multilinearExt` L420, `shiftCoordWeight` L463, `shiftRestrictPMF` L477, `ac0BadSet` L2371, `evalAC0OnForr` L3170); `RazTalOracleSeparationTheorem` (13: `compileRunDT` L316, `compileAlternating` L436, `chosenStageLen` L1009, `chosenStageSlice` L1026, `stageState` L1063, `razTalOracle` L1166, `razTalLang` L1197, `applyHadamard1` L1520, `applyCH0` L1553, `applyElemGate` L1575, `applyElemGates` L1609, `runElemCircuit` L1694, `elemAcceptProb` L1705); `KvMNWGeneratorForAMCore` (3: `lagCoef` L384, `lineCorrect` L388, `mle` L460); `WilliamsCompGraphToTreeEvalCore` (5: `encLabel` L315, `decLabel` L323, `encodeTree` L336, `williamsEval` L392, `williamsAccepts` L444); `BRSNewmanRationalSignCore` (3: `newmanPoly` L396, `brsNum` L400, `brsDen` L404); `BRSPPIntersectionClosureCore` (10: `GapTable.fprod` L315, `GapTable.fsum` L319, `GapTable.polyEvalG` L349, `GapTable.mvEvalG` L375, `GapTable.newmanG` L402, `GapTable.brsAG` L427, `GapTable.brsBG` L431, `GapTable.brsG` L443, `pm` L612, `numTrue` L811); `BRSRationalPTFAndMajPPTheorem` (1: `ltfPoly` L271); `FS11CoNPPolyCollapseAndPCPTheorem` (3: `fs11Advice` L213, `encodeCSP` L418, `pcpCompress` L458); `WilliamsAlternatingEliminationCore` (1: `ladder` L515); `PaturiMinskyPapertSymCore` (13: `approxDeg` L584, `univariateApproxDeg` L588, `exactDeg` L592, `ptfDeg` L606, `multilinearizeMonom` L610, `multilinearize` L673, `fallingPoly` L716, `symmetrizeMv` L915, `symmetrizeUni` L919, `liftUniPoly` L1051, `exactSymPoly` L1096, `exactMultilinearPoly` L1119, `forwardDiffStep` L1252); `PaturiMarkovChebyshevDegreeLB` (10: `gridPt` L89, `circleLift` L393, `cosEval` L2322, `cosMul` L2367, `cosPow` L2401, `toEvenSymPoly` L2423, `fejerCosSum` L2446, `paturiK0` L2794, `paturiM0` L2797, `paturiLowerConst` L2801); `PaturiSymmetricApproxDegreeTheorem` (3: `paturiUpperScale` L118, `paturiUpperConst` L123, private `gridTheta` L198); `DruckerMinimaxSymmetricDistCore` (3: `diracDist` L89, `bil` L113, `concealPayoff` L213); `DruckerStatisticalConcealingCore` (12: `push` L90, `diracChannel` L103, `prodDist` L130, `plantDist` L143, `mixChannel` L153, `tv` L189, `kl` L193, `entropy` L197, `offWeight` L390, `marg` L442, `coordInfo` L541, `condProdWeight` L547); `DruckerANDDistillationCollapseTheorem` (2: `plantCh` L153, `druckerGap` L159).
 
 ---
 
@@ -174,5 +221,74 @@ All 63 modules have zero references to legacy `InPoly*` abstractions (`AvoidBoot
 | Sign rank, variation rank, Cover--Schläfli counting | `PNP/KrauseWaackVariationRankCore.lean` | `hasSignRank_thr_of_matRank`, `card_vec_seqVariation_le`, `hasSignRank_le_orderVar_add_one`, `cover_schlafli_central_bound`, `cover_schlafli_affine_bound`, `thr_gateCount_lb_of_signRank` | L308, L547, L812, L1170, L1353, L1638 | `[propext, Classical.choice, Quot.sound]` |
 | Symmetric, modular, and nearly symmetric bottom-gate compression | `PNP/KrauseWaackSymBottomGateCore.lean` | `symGate_matRank_le`, `modGate_matRank_le`, `kw95_thr_sym_signRank_le`, `kw95_modP_sym_fpRank_le` | L342, L389, L630, L915 | `[propext, Classical.choice, Quot.sound]` |
 | Thm. 15.1 (Forster bound, inner-product bound, separations, atlas) | `PNP/KrauseWaackExpDepth2LowerBounds.lean`, `PNP/VariationRankDepth2ThresholdAtlas.lean` | `forster_radial_isotropy`, `forster_signRank_lb`, `ip2Mat_signRank_lb`, `sep_mod2_and2_vs_thr_sym`, `sep_tc0_depth3_vs_thr_sym`, `sep_thr_sym_vs_modP_sym`, `kw95_headline_separations`, `variation_rank_depth2_threshold_grand_atlas` | L1128, L1380, L1972, L2310, L2326, L2344, L314, L352 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 16 --- Ogiwara--Watanabe Bounded Truth-Table Reductions to Sparse Sets
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Sparse/tally sets, `btt` reductions, left set `leftSatWord` | `PNP/OgiwaraWatanabeLeftSetCore.lean` | `IsSparse`, `IsTally`, `ManyOneReduces`, `BTTReduces`, `BoundedTTReduces`, `DisjunctiveBTTReduces`, `ConjunctiveBTTReduces`, `bvLe`, `bvMid`, `bvSucc`, `leftSatWord` | L73, L78, L152, L193, L198, L202, L208, L450, L492, L580, L1044 | `[propext, Classical.choice, Quot.sound]` |
+| Recursive `k`-level tree pruning | `PNP/OgiwaraWatanabeTreePruningCore.lean` | `owPruneToBound`, `owPruneIntervals`, `owPruneIntervals_spec` | L1638, L1802, L1808 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 16.1 (OW91 collapse, Mahaney, Fortune, `P/poly` & GST contrast, atlas) | `PNP/OgiwaraWatanabePeqNPTheorem.lean`, `PNP/BoundedTruthTableSparseOW91Atlas.lean` | `owSatSolver_eq_satWord`, `ogiwara_watanabe_ktt_sparse_implies_inP_satWord`, `ogiwara_watanabe_btt_sparse_implies_p_eq_np`, `ogiwara_watanabe_np_hard_btt_sparse_implies_p_eq_np`, `mahaney_manyOne_sparse_implies_p_eq_np`, `fortune_coManyOne_sparse_implies_p_eq_np`, `mahaney_tally_implies_p_eq_np`, `disjunctive_btt_sparse_implies_p_eq_np`, `conjunctive_btt_sparse_implies_p_eq_np`, `owBound_le_poly`, `isSparse_implies_inPPoly`, `classical_sparse_btt_corollaries`, `gst_refuter_implies_no_btt_sparse_for_sat`, `karp_lipton_vs_ow91_sparse_contrast`, `bounded_truth_table_sparse_ow91_atlas` | L3197, L3293, L3335, L3343, L3353, L3359, L3366, L3373, L3380, L3394 / L660, L694, L726, L740, L768 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 17 --- Raz--Tal Oracle Separation of `BQP` and `PH`
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Quantum Forrelation & discrete truncated walk distribution | `PNP/ForrelationQuantumQueryCore.lean` | `hadamardApply`, `forrelation`, `quantum_forrelation_amplitude_eq`, `forrelation1QueryAlg`, `forrelation1QueryAcceptProb_eq`, `amplifiedForrelationAlg`, `stoppedWalk`, `roundPMF`, `forrPMF` | L248, L324, L359, L1101, L576, L1279, L2782, L3213, L3255 | `[propext, Classical.choice, Quot.sound]` |
+| `AC^0` level-2 Fourier tail & fooling Forrelation | `PNP/RazTalAC0FourierTailCore.lean` | `fourierCoeff`, `fourierL1Level`, `ac0_multi_round_switching`, `ac0_fourier_l1_level2_bound`, `raztal_ac0_fooling_forrelation`, `exists_forrelation_promise_counterexample` | L170, L287, L2421, L3019, L3178, L3208 | `[propext, Classical.choice, Quot.sound]` |
+| Fig. 6 & Thm. 17.1 (`Primrec`-uniform `InBQPA`, triple non-vacuity, full separation, atlas) | `PNP/RazTalOracleSeparationTheorem.lean`, `PNP/OracleSeparationBQPPHAtlas.lean` | `InPHA`, `compileAlternating`, `razTalOracle`, `razTalLang`, `razTalLang_not_inPHA`, `ElemQuantumCircuit`, `InBQPA`, `inBQPA_nonvacuous_unary`, `inBQPA_nonvacuous`, `elemQuantumCircuit_nonuniform_nonvacuous`, `razTalElemCircuit`, `razTalLang_inBQPA`, `raz_tal_oracle_separation_bqp_not_in_ph`, `raz_tal_oracle_separation_full`, `oracle_separation_bqp_ph_grand_atlas` | L133, L436, L1166, L1197, L1203, L1341, L1732, L1748, L1803, L1882, L2835, L3411, L3475, L3480 / L186 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 18 --- Klivans--van Melkebeek Derandomization of `AM` via Oracle Circuits
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Oracle circuits, relativized next-bit predictor, `CSAT` simulation | `PNP/KvMOracleCircuitHardnessCore.lean` | `OCircuit`, `compose_eval`, `FoolsOracleCircuits`, `AvgHardForOracle`, `relativized_yao_next_bit_predictor`, `CSAT`, `existential_verifier_is_sat_oracle_circuit`, `sv_circuit_to_sat_oracle_circuit` | L131, L307, L604, L610, L745, L855, L922, L986 | `[propext, Classical.choice, Quot.sound]` |
+| Relativized NW generator & local line self-correction | `PNP/KvMNWGeneratorForAMCore.lean` | `relativized_nw_generator_fools_oracle_circuits`, `kvm_nw_prg_security`, `kvm_relativized_lde_and_local_correction` | L340, L352, L513 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 18.1 (`AM`/`MA`/`BPP` derandomization, finite dichotomy, atlas) | `PNP/KvMAMDerandomizationAndGNICollapse.lean`, `PNP/AMDerandomizationKvM02Atlas.lean` | `kvm_sat_oracle_prg_derandomizes_am`, `kvm_exp_oracle_hardness_implies_am_eq_np`, `kvm_am_seed_np_or_small_sat_circuit`, `kvm_circuit_ma_derandomization`, `kvm_prg_derandomizes_bpp`, `kvm_relativized_bpp_and_sigma_k_derand`, `trivial_generator_seed_np`, `kvm_published_companions`, `kvm02_atlas` | L233, L276, L292, L368, L387, L411 / L145, L155, L168 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 19 --- Williams (2025) Simulating Time in Square-Root Space
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Block-respecting computation graphs & description bits | `PNP/WilliamsBlockRespectingTMCore.lean` | `block_respecting_two_adj`, `compGraph_indeg_le`, `compGraph_acyclic`, `compGraph_bits_le` | L293, L518, L529, L591 | `[propext, Classical.choice, Quot.sound]` |
+| Self-verifying `TreeEval` reduction & catalytic evaluation | `PNP/WilliamsCompGraphToTreeEvalCore.lean` | `compGraph_treeEval_sound_and_complete`, `williams_catalytic_root_bit`, `williamsEval_eq`, `williamsAccepts_eq` | L287, L356, L401, L451 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 19.1 (packed/unpacked bounds, HPV comparison, pebbling contrast, atlas) | `PNP/WilliamsSqrtSpaceSimulationTheorem.lean`, `PNP/SqrtSpaceTimeSimulationRW25Atlas.lean` | `williams_time_to_space_tradeoff`, `williams_dtime_subset_sqrt_space`, `williams_sqrt_space_unpacked`, `williams_beats_hpv_t_over_log_t`, `williams_beats_hpv_explicit`, `unpacked_beats_hpv_t_over_log_t`, `williams_treeEval_register_bridge`, `pebbling_williams_tree_linear`, `williams_sqrt_space_atlas`, `identityTM`, `identityTM_williams_nonvacuous` | L374, L458, L478, L560, L567, L578, L606, L633 / L164, L187, L205 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 20 --- Beigel--Reingold--Spielman `PP` Closure
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Newman rational sign approximation & combiner `brsH` | `PNP/BRSNewmanRationalSignCore.lean` | `brsH`, `newman_ratio`, `brs_err_bound`, `brsH_sign`, `rational_vs_polynomial_sign_separation` | L95, L195, L238, L274, L691 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 20.1 (`GapTable`, `PPWith` closure, PTF composition, Toda amplification, atlas) | `PNP/BRSPPIntersectionClosureCore.lean`, `PNP/BRSRationalPTFAndMajPPTheorem.lean`, `PNP/PPClosureBeigelReingoldSpielmanAtlas.lean` | `CountTable`, `GapTable`, `PPWith`, `ppWith_majority_form`, `pp_threshold`, `pp_compl`, `pp_and_k`, `pp_maj_k`, `pp_boolean_combination`, `pp_inter`, `pp_union`, `IsPTF`, `ptf_threshold_compose`, `and_two_ltf_isPTF`, `depth3_and_sign`, `toda_gap_amplification`, `brs_atlas` | L62, L138, L493, L541, L628, L653, L720, L816, L849, L898, L912 / L74, L162, L308 / L123, L146, L208 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 21 --- Fortnow--Santhanam Infeasibility of Instance Compression and Succinct PCPs
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Compression definitions & greedy cover | `PNP/FS11InstanceCompressionCore.lean`, `PNP/FS11ORDistillationCoverCore.lean` | `HasPolyORDistillation`, `HasPolyANDDistillation`, `IsCompression`, `IsKernelization`, `IsORComposition`, `greedy_cover`, `greedy_cover_all`, `orDistillation_coNPPoly_certificate` | L233, L238, L424, L436, L442 / L120, L171, L315 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 21.1 (`coNP/poly`, kernels, succinct PCPs, Yap collapse, atlas) | `PNP/FS11CoNPPolyCollapseAndPCPTheorem.lean`, `PNP/InstanceCompressionFS11Atlas.lean` | `hasPolyORDistillation_implies_inCoNPPoly`, `hasPolyANDDistillation_implies_inNPPoly`, `orComposition_compression_implies_inCoNPPoly`, `orComposition_kernel_implies_inCoNPPoly`, `SuccinctPCP`, `succinctPCP_implies_inCoNPPoly`, `satWord_succinctPCP_sigma3_iff_pi3`, `fs11Atlas`, `no_polyORDistillation_satWord`, `no_poly_kernel_satWord`, `no_succinctPCP_satWord`, `advice_collapse_ladder` | L283, L304, L312, L319, L373, L507, L518 / L95, L109, L125, L148, L164 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 22 --- Williams (2006) Inductive Time--Space Lower Bounds for Satisfiability
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Inductive speedup, divide-and-conquer, Chebyshev ladder | `PNP/WilliamsInductiveSpeedupCore.lean`, `PNP/WilliamsAlternatingEliminationCore.lean` | `AltSystem`, `machine_divide_and_conquer`, `machine_two_level_split`, `fortnow_contradiction`, `not_satInTISP_of_cubic`, `ladder`, `ladder_two`, `ladder_strictMono`, `ladder_tendsto_two` | L110, L208, L221, L240 / L300, L515, L518, L522, L546 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 22.1 (`2 cos(pi/7)` LB, space & `Sigma_2` extensions, `c = 2` barrier, atlas) | `PNP/WilliamsCosPi7SATTimeSpaceLB.lean`, `PNP/InductiveTimeSpaceRW06Atlas.lean` | `sat_not_in_tisp_nine_fifths`, `sat_not_in_tisp_18019`, `sat_not_in_tisp_of_lt_two_cos`, `family_stops_at_two_cos`, `barrierSystem`, `quadratic_barrier`, `space_golden_contradiction`, `sigma2_sat_contradiction`, `both_frameworks_stop_at_two`, `pillar_catalytic_contrast`, `williams_inductive_time_space_atlas` | L62, L67, L74, L100, L193, L215, L390, L488, L535 / L163, L181 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 23 --- Paturi (1992) Tight Approximate Degree of Symmetric Boolean Functions
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Minsky--Papert symmetrization & exact degree `n` | `PNP/PaturiMinskyPapertSymCore.lean` | `jumpRadius`, `paturiGamma`, `two_mul_jumpMargin_add`, `approxDeg`, `exactDeg`, `ptfDeg`, `minsky_papert_symmetrization`, `approxDeg_eq_univariateApproxDeg`, `exactDeg_or`, `exactDeg_parity` | L304, L309, L314, L584, L592, L606, L930, L1214, L1492, L1528 | `[propext, Classical.choice, Quot.sound]` |
+| Bernstein, Markov brothers, Coppersmith--Rivlin lower bound | `PNP/PaturiMarkovChebyshevDegreeLB.lean` | `bernstein_deriv_bound`, `markov_brothers_bound`, `iterated_markov_bound`, `coppersmith_rivlin_discrete_sup_bound`, `paturi_symmetric_lower_bound` | L930, L1029, L1366, L2231, L3467 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 23.1 (Fejér upper bound, tight `Theta`, canonical functions, circuit bridges, atlas) | `PNP/PaturiSymmetricApproxDegreeTheorem.lean`, `PNP/SymmetricApproxDegreePaturi92Atlas.lean` | `paturi_approxDeg_upper_bound`, `paturi_symmetric_approxDeg_theta`, `orBoolFn_approxDeg_theta`, `andBoolFn_approxDeg_theta`, `thresholdBoolFn_approxDeg_theta`, `exactBoolFn_approxDeg_theta`, `majorityBoolFn_approxDeg_theta`, `paturi_approx_vs_threshold_deg_contrast`, `paturi_1992_symmetric_approx_degree_atlas`, `parity_circuit_vs_approx_deg_bridge`, `williams_f2_exact_vs_paturi_real_approx_bridge`, `grand_paturi_circuit_and_prf_frontier_synthesis` | L875, L900, L911, L929, L949, L989, L1021, L1057 / L239, L321, L350, L378 | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 24 --- Drucker (2015) Minimax Statistical Concealing and `AND`-Distillation
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Finite channels, `TV^2 <= KL`, mutual-information budget, concealing lemma | `PNP/DruckerStatisticalConcealingCore.lean` | `IsDist`, `IsChannel`, `tv`, `kl`, `entropy`, `tv_sq_le_kl`, `sum_info_le_entropy`, `drucker_concealing_lemma` | L58, L86, L189, L193, L197, L339, L669, L716 | `[propext, Classical.choice, Quot.sound]` |
+| Finite von Neumann minimax & universal concealing law `P*` | `PNP/DruckerMinimaxSymmetricDistCore.lean` | `finite_minimax`, `drucker_universal_concealing_dist`, `drucker_universal_concealing_quarter` | L152, L294, L338 | `[propext, Classical.choice, Quot.sound]` |
+| Thm. 24.1 (`AND`/`OR` statistical gap, conditional collapse bridge, atlas) | `PNP/DruckerANDDistillationCollapseTheorem.lean`, `PNP/ANDDistillationDrucker15Atlas.lean` | `druckerGap`, `drucker_and_gap_quarter`, `drucker_or_gap_quarter`, `drucker_and_collapse_of_coAM`, `druckerAtlas_holds`, `drucker_det_and_collapse` | L159, L263, L300, L419 / L131, L187 | `[propext, Classical.choice, Quot.sound]` |
 
 *Authored by an AI agent acting on joshlf's behalf.*
