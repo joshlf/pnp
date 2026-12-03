@@ -1,10 +1,10 @@
 # Artifact Correspondence Map
 
-Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, pinned commit [`75d6efe051c8613c7323b67847e03a34cfc6e87c`](https://github.com/joshlf/pnp/commit/75d6efe051c8613c7323b67847e03a34cfc6e87c)), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
+Every definition, theorem, and table entry in `main.tex` maps one-to-one to verified Lean 4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (`leanprover/lean4:v4.34.0`, pinned commit [`31d032da73ec47253a11cfc30254977b4dc36f5d`](https://github.com/joshlf/pnp/commit/31d032da73ec47253a11cfc30254977b4dc36f5d)), audited with zero `sorry`s and zero custom axioms (`Lean.collectAxioms`).
 
 *Authored by an AI agent acting on Josh Liebow-Feeser's behalf under human architectural direction and automated Lean 4 kernel verification.*
 
-## 1. Audited Module Inventory (100 Modules, 137,429 LoC)
+## 1. Audited Module Inventory (108 Modules, 143,702 LoC)
 
 | Module (`PNP/`) | LoC | Total Decls | Exported | `#[]` | Choice-Free | Uses Choice | Computable | Noncomputable |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -137,14 +137,26 @@ Every definition, theorem, and table entry in `main.tex` maps one-to-one to veri
 | `BBCMWQuantumVsDetQueryTheorem.lean` | 957 | 128 | 128 | 4 | 24 | 104 | 121 | 7 |
 | `QuantumPolyMethodBBCMW01Atlas.lean` | 268 | 51 | 51 | 2 | 3 | 48 | 51 | 0 |
 | *Subtotal (BBCMW01 Quantum Polynomial Method)* | *2,963* | *458* | *452* | *29* | *79* | *379* | *444* | *14* |
-| *New v10 Additions Subtotal (16 Modules)* | *22,815* | *2,742* | *1,700* | *282* | *1,157* | *1,585* | *2,690* | *52* |
-| **Total (All 100 Modules)** | **137,429** | **21,619** | **15,501** | **5,932** | **14,184** | **7,435** | **21,438** | **181** |
+| *Parts 23--26 Subtotal (16 Modules)* | *22,815* | *2,742* | *1,700* | *282* | *1,157* | *1,585* | *2,690* | *52* |
+| *Prior v10 Subtotal (100 Modules)* | *137,429* | *21,619* | *15,501* | *5,932* | *14,184* | *7,435* | *21,438* | *181* |
+| `CKLMPseudorandomGadgetCore.lean` | 933 | 87 | 85 | 1 | 6 | 81 | 85 | 2 |
+| `CKLMUniformityAndHittingCore.lean` | 1,506 | 125 | 125 | 0 | 22 | 103 | 123 | 2 |
+| `CKLMSimulationLiftingTheorem.lean` | 991 | 130 | 124 | 22 | 46 | 84 | 130 | 0 |
+| `PseudorandomLiftingCKLM19Atlas.lean` | 257 | 14 | 14 | 2 | 2 | 12 | 14 | 0 |
+| *Subtotal (CKLM19 Pseudorandom Lifting)* | *3,687* | *356* | *348* | *25* | *76* | *280* | *352* | *4* |
+| `GKKRWHypercontractivityKKLCore.lean` | 609 | 73 | 73 | 1 | 32 | 41 | 73 | 0 |
+| `GKKRWHiddenMatchingQuantumCore.lean` | 894 | 240 | 237 | 46 | 80 | 160 | 225 | 15 |
+| `GKKRWOneWayQuantumSeparation.lean` | 816 | 108 | 105 | 14 | 61 | 47 | 106 | 2 |
+| `QuantumOneWayCommGKKRW08Atlas.lean` | 267 | 41 | 38 | 12 | 19 | 22 | 41 | 0 |
+| *Subtotal (GKKRW08/09 One-Way Quantum Comm.)* | *2,586* | *462* | *453* | *73* | *192* | *270* | *445* | *17* |
+| *New v11 Additions Subtotal (8 Modules)* | *6,273* | *818* | *801* | *98* | *268* | *550* | *797* | *21* |
+| **Total (All 108 Modules)** | **143,702** | **22,437** | **16,302** | **6,030** | **14,452** | **7,985** | **22,235** | **202** |
 
-*Note:* All 100 modules compile cleanly with zero `sorry`s and zero custom axioms (`359,456,216` B [`342.80` MiB] total compiled `.olean`: `197,410,440` B [`188.27` MiB] across Parts 1--14, `87,173,728` B [`83.14` MiB] across Parts 15--22, plus `74,872,048` B [`71.40` MiB] across the 16 new v10 modules [`44,350,272` B (`42.30` MiB) for GPW20, `13,492,376` B (`12.87` MiB) for ALWZ/LMMPZ, `12,433,392` B (`11.86` MiB) for Bun--Thaler 2015, and `4,596,008` B (`4.38` MiB) for BBCMW01]). Across all 100 modules (`137,422` `wc -l` newline-terminated lines), `61/100` set `maxHeartbeats` (`51/84` prior modules plus `10/16` new modules: `0/4` in BBCMW01, `3/4` in GPW20 [`0` on atlas], `3/4` in ALWZ/LMMPZ [`0` on atlas], and `4/4` in Bun--Thaler 2015), and `44/100` carry direct `import Mathlib` declarations (`34/84` prior plus `10/16` new; `56/100` [`56.0%`] contain zero direct `import Mathlib` lines). Across the 6 Allender--Koucký modules (`0/6` `maxHeartbeats`), prebuilt `.olean` inspection counts `1,832` module-owned declarations (`1,760` under `--sync-elab`).
+*Note:* All 108 modules compile cleanly with zero `sorry`s and zero custom axioms (`373,181,328` B [`355.89` MiB] total compiled `.olean`: `197,410,440` B [`188.27` MiB] across Parts 1--14, `87,173,728` B [`83.14` MiB] across Parts 15--22, `74,872,048` B [`71.40` MiB] across Parts 23--26, plus `13,725,112` B [`13.09` MiB] across the 8 new v11 modules [`7,444,032` B (`7.10` MiB) for CKLM19 and `6,281,080` B (`5.99` MiB) for GKKRW08/09]). Across all 108 modules (`143,695` `wc -l` newline-terminated lines), `65/108` set `maxHeartbeats` (`61/100` prior modules plus `4/8` new modules: `4/4` in CKLM19 and `0/4` in GKKRW08/09), and `48/108` carry direct `import Mathlib` declarations (`44/100` prior plus `4/8` new: `1/4` in CKLM19 and `3/4` in GKKRW08/09; `60/108` [`55.56%`] contain zero direct `import Mathlib` lines). Across the 6 Allender--Koucký modules (`0/6` `maxHeartbeats`), prebuilt `.olean` inspection counts `1,832` module-owned declarations (`1,760` under `--sync-elab`).
 
-## 2. Exact Inventory of `noncomputable` Declarations (`181` Total)
+## 2. Exact Inventory of `noncomputable` Declarations (`202` Total)
 
-All `21,438 / 21,619` (`99.16%`) declarations are computable, and `60 / 100` modules are `100.0%` computable (`55 / 84` prior modules plus `5 / 16` new modules: all `4` new atlas modules plus `BunThalerAC0ApproxDegreeLB`). The `181` (`0.84%`) `noncomputable` declarations occur in the following `40` modules (`129` prior across `29` modules + `52` new across `11` modules):
+All `22,235 / 22,437` (`99.10%`) declarations are computable, and `64 / 108` modules are `100.0%` computable (`60 / 100` prior modules plus `4 / 8` new modules: `CKLMSimulationLiftingTheorem`, `PseudorandomLiftingCKLM19Atlas`, `GKKRWHypercontractivityKKLCore`, and `QuantumOneWayCommGKKRW08Atlas`). The `202` (`0.90%`) `noncomputable` declarations occur in the following `44` modules (`181` prior across `40` modules + `21` new across `4` modules):
 
 - **`SemiMonotoneKRWComposition.lean` (8 exported):** `minMonoDepth` (L244), `minMonoLeafSize` (L250), `restrictPartial` (L848), `packSupportVec` (L1869), `leafVecA` (L1891), `leafGadgetProto` (L1917), `simProtoRec` (L1932), `leafBudget` (L1964).
 - **`DinurMeirTopDownFormulaDepth.lean` (11 exported, 3 private):** `rectEdgeSum` (L258), `weightedKhrapchenkoPotential` (L264), `weightedKhrapchenkoTopDown` (L353), `hammingOnePairs` (L506), `khrapchenkoPotential` (L556), `khrapchenkoTopDownPotential` (L604), `liftCompSet` (L709), `liftVertexMass` (L753), `liftEdgeWeight` (L759), `liftCompEdges` (L796), `maskParitySet` (L1792), plus private helpers `compFiber` (L931), `liftedEdgeSlice` (L1030), `maskedBlockFiber` (L1798).
@@ -186,6 +198,10 @@ All `21,438 / 21,619` (`99.16%`) declarations are computable, and `60 / 100` mod
 - **`BBCMWQuantumQueryPolyCore.lean` (2 exported):** `exactDeg` (L353), `approxDeg` (L359).
 - **`BBCMWBlockSensitivityDegreeCore.lean` (5 exported):** `bernWeight` (L73), `symPoly` (L99), `bsAt` (L384), `bs` (L389), `altSum` (L549).
 - **`BBCMWQuantumVsDetQueryTheorem.lean` (7 exported):** `detDepth` (L130), `cert` (L263), `householder` (L733), `djAmp` (L789), `djVec` (L795), `djNorm` (L799), `djAlgorithm` (L858).
+- **`CKLMPseudorandomGadgetCore.lean` (2 exported):** `gadgetDisc` (L154), `qchar` (L656).
+- **`CKLMUniformityAndHittingCore.lean` (2 exported):** `goodSum` (L1303), `goodPart` (L1308).
+- **`GKKRWHiddenMatchingQuantumCore.lean` (15 exported):** `RealQData.toQuantum` (L319), `bhmState` (L419), `bhmMeas` (L423), `bhmDecide` (L430), `bhmRealData` (L507), `bhmProtocol` (L519), `bhmProb` (L526), `bhmCorrect` (L587), `ampState` (L682), `ampMeas` (L686), `ampDecide` (L692), `ampRealData` (L753), `ampProtocol` (L766), `ampCorrect` (L783), `bhmProbVertex` (L787).
+- **`GKKRWOneWayQuantumSeparation.lean` (2 exported):** `qCoef` (L404), `distSuccess` (L544).
 
 ## 3. Claim-to-Theorem Correspondence
 
@@ -285,3 +301,7 @@ All `21,438 / 21,619` (`99.16%`) declarations are computable, and `60 / 100` mod
 | Unconditional `Ω(√(mn))` `AND_m ∘ OR_n`, `PTF` separation, `DualChain`, depth-2 `AC^0`/`TC^0` circuits, & Bun--Thaler Atlas | `BunThalerAC0ApproxDegreeLB.lean`, `DualApproxDegreeBunThalerAtlas.lean` | `andOrDual`, `bun_thaler_and_or_approxDeg_lb`, `bun_thaler_or_and_approxDeg_lb`, `andOrBool_threshold_vs_approxDeg_separation`, `DualChain`, `dualChain_approxDeg_lb`, `balancedAndOrPrefix_in_TC0`, `bun_thaler_dual_approxDeg_grand_atlas` | L71, L136, L278, L568, L911, L975; L835, L1047 | `[propext, Classical.choice, Quot.sound]` |
 | Quantum polynomial method (`≤ 2T` prob. deg.), block-sensitivity Markov bounds, & Grover optimality | `BBCMWQuantumQueryPolyCore.lean`, `BBCMWBlockSensitivityDegreeCore.lean` | `QueryAlgorithm.state_degLe`, `QueryAlgorithm.prob_degLe`, `exactDeg_le_two_mul_of_exact`, `approxDeg_le_two_mul_of_boundedError`, `bs_le_exactDeg_sq`, `bs_le_five_approxDeg_sq`, `grover_lower_bound`, `approxDeg_parity` | L440, L458, L680, L686; L488, L493, L734, L822 | `[propext, Classical.choice, Quot.sound]` |
 | Total `D ≤ 8000 Q_2^6` / `16 Q_E^4`, Deutsch--Jozsa `1`-vs.-`(m+1)`, `cbs = bs`, & BBCMW01 Atlas | `BBCMWQuantumVsDetQueryTheorem.lean`, `QuantumPolyMethodBBCMW01Atlas.lean` | `exists_certificate_le_sens_mul_bsAt`, `hasDTDepth_cert_mul_bs`, `hasDTDepth_bs_mul_exactDeg_sq`, `hasDTDepth_of_q2Le`, `hasDTDepth_of_qELe`, `deutschJozsa_exact_one_query`, `dj_det_lower_bound`, `cbs_graph_eq_bs`, `bbcmw_grand_atlas`, `bbcmw_headline` | L319, L453, L597, L617, L625, L911, L663; L101, L227, L262 | `[propext, Classical.choice, Quot.sound]` |
+| Spectral gadget predicates, `IP_b` / `Paley_p` row bounds, `EQ_b` counterexample, & log-block hitting | `CKLMPseudorandomGadgetCore.lean`, `CKLMUniformityAndHittingCore.lean` | `RowBound`, `HasFourierPR`, `gadgetDisc` (NC), `ip_rowBound`, `paley_rowBound`, `eq_not_hasHitting`, `block_row_bound`, `cklm_density_restoration`, `cklm_pseudorandom_hitting`, `ip_block_hitting`, `paley_block_hitting` | L132, L142, L154, L612, L777, L867; L356, L720, L1180, L1275, L1287 | `[propext, Classical.choice, Quot.sound]` |
+| Gadget-generic linear-block lifting (`IP_b`, `Paley_p`), dictator failure, `cbs` / GPW bridge, & CKLM19 Atlas | `CKLMSimulationLiftingTheorem.lean`, `PseudorandomLiftingCKLM19Atlas.lean` | `CKLMParams`, `cklm_deterministic_lifting`, `cklm_lifting_bits`, `ip_cklm_two_sided`, `paley_cklm_lifting_of_large_prime`, `dictGadget`, `dictator_lifting_fails`, `cklm_cbs_bound`, `gpw_and_cklm_common_cbs_bound`, `cklm_pseudorandom_lifting_atlas` | L315, L810, L825, L902, L980; L82, L139, L155, L203, L233 | `[]` (`dictGadget`), Choice (rest) |
+| Boolean Hidden Matching, Born-rule `13 ⌈log₂ n⌉`-qubit protocol, & even-integer Bonami--Beckner / KKL | `GKKRWHiddenMatchingQuantumCore.lean`, `GKKRWHypercontractivityKKLCore.lean` | `Matching`, `BHMPromise`, `OneWayDetProtocol`, `OneWayQuantumProtocol`, `outcomeProb_sum_eq_one`, `bhm_one_copy_success`, `bhm_perfect_matching_zero_error`, `bhm_amplified_success`, `gkkrw_quantum_one_way_ub`, `two_point_inequality`, `hypercontractive_bonami_beckner`, `kkl_level_k_bound` | L52, L89, L107, L179, L231, L630, L657, L848, L879; L267, L371, L589 | `[]` (`Matching`, `BHMPromise`, `OneWayDetProtocol`), Choice (rest) |
+| Matching symmetry, `79/128` distributional bound, `Ω(√n)` classical one-way LB, `oneWayToDetComm`, & GKKRW08 Atlas | `GKKRWOneWayQuantumSeparation.lean`, `QuantumOneWayCommGKKRW08Atlas.lean` | `bias_fourier_identity`, `fiber_success_le`, `matching_symmetry_average`, `det_distributional_bound`, `gkkrw_classical_one_way_lb`, `gkkrw_one_way_exponential_separation`, `oneWayToDetComm`, `oneWay_hasCCCost`, `det_one_way_bhm_lb`, `gkkrw08_grand_atlas` | L215, L240, L391, L697, L767, L809; L186, L208, L215, L247 | `[propext, Classical.choice, Quot.sound]` |
