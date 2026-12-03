@@ -709,6 +709,9 @@ PNP.FreshBlock
 PNP.FriedmanS12ConservationOverIS12
 PNP.FunctionalLowerBoundMethodIPS
 PNP.GGKSResolutionLifting
+PNP.GKKRWHiddenMatchingQuantumCore
+PNP.GKKRWHypercontractivityKKLCore
+PNP.GKKRWOneWayQuantumSeparation
 PNP.GKKSDepth4ChasmFrontier
 PNP.GKKSFischerDepth3Chasm
 PNP.GKMPDagLiftingAndRRefLB
@@ -1298,6 +1301,7 @@ PNP.QuantifiedFregeGCore
 PNP.QuantifiedFregeGEquiv
 PNP.QuantifiedPropBoundedArithKP90Atlas
 PNP.QuantifiedRATProofSystemCore
+PNP.QuantumOneWayCommGKKRW08Atlas
 PNP.QuantumPolyMethodBBCMW01Atlas
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore

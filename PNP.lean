@@ -708,6 +708,9 @@ import PNP.FreshBlock
 import PNP.FriedmanS12ConservationOverIS12
 import PNP.FunctionalLowerBoundMethodIPS
 import PNP.GGKSResolutionLifting
+import PNP.GKKRWHiddenMatchingQuantumCore
+import PNP.GKKRWHypercontractivityKKLCore
+import PNP.GKKRWOneWayQuantumSeparation
 import PNP.GKKSDepth4ChasmFrontier
 import PNP.GKKSFischerDepth3Chasm
 import PNP.GKMPDagLiftingAndRRefLB
@@ -1297,6 +1300,7 @@ import PNP.QuantifiedFregeGCore
 import PNP.QuantifiedFregeGEquiv
 import PNP.QuantifiedPropBoundedArithKP90Atlas
 import PNP.QuantifiedRATProofSystemCore
+import PNP.QuantumOneWayCommGKKRW08Atlas
 import PNP.QuantumPolyMethodBBCMW01Atlas
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
