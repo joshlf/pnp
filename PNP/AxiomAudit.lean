@@ -558,6 +558,7 @@ import PNP.ConstDepthMultilinearCircuitCore
 import PNP.ConstantDepthProofHierarchyAtlas
 import PNP.ConstantFormulaSpaceFregeAndAC0
 import PNP.ConstantRegisterAlgebraicBC92Atlas
+import PNP.ConstructiveConcentrationIK10Atlas
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
 import PNP.CookKrajicekKPTAdviceCollapse
@@ -860,6 +861,9 @@ import PNP.HrubesTzameretDetIdentitiesProofs
 import PNP.HrubesTzameretMatrixInverseCore
 import PNP.HrubesWigdersonMatrixInvFormulaLB
 import PNP.HypergraphEntropyFormulaAtlas
+import PNP.IK10ConstructiveConcentrationTheorem
+import PNP.IK10MomentMethodChernoffCore
+import PNP.IK10ReadOnceKWiseConcentrationCore
 import PNP.INW94ROBPAndNetworkFoolingTheorem
 import PNP.INW94RecursiveGeneratorCore
 import PNP.INW94SpectralExpanderCore
