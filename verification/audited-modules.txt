@@ -1166,6 +1166,9 @@ PNP.NewmanWigdersonFormulaSizeLB
 PNP.Nisan91ExactRankCharCore
 PNP.Nisan91ExpDetPermLowerBoundTheorem
 PNP.Nisan91NonCommABPCore
+PNP.NisanHashAveragingApproximationCore
+PNP.NisanRLInSCTheorem
+PNP.NisanStochasticMatrixPowerCore
 PNP.NisanWigdersonDetPermDepth3LB
 PNP.NisanWigdersonESymDepth3LB
 PNP.NisanZuckermanBlockSourcePRG
@@ -1680,6 +1683,7 @@ PNP.SoftLinearLogicNorm
 PNP.SoftLinearLogicSound
 PNP.SoftLinearLogicTokens
 PNP.SpaceBoundedPRGNisanZuckermanAtlas
+PNP.SpaceTimeDerandomizationNisan94Atlas
 PNP.SparseIdentityTestingKS01Atlas
 PNP.SparsificationAndFineGrainedETHAtlas
 PNP.SpiraFormulaBalancing

@@ -1167,6 +1167,9 @@ import PNP.NewmanWigdersonFormulaSizeLB
 import PNP.Nisan91ExactRankCharCore
 import PNP.Nisan91ExpDetPermLowerBoundTheorem
 import PNP.Nisan91NonCommABPCore
+import PNP.NisanHashAveragingApproximationCore
+import PNP.NisanRLInSCTheorem
+import PNP.NisanStochasticMatrixPowerCore
 import PNP.NisanWigdersonDetPermDepth3LB
 import PNP.NisanWigdersonESymDepth3LB
 import PNP.NisanZuckermanBlockSourcePRG
@@ -1681,6 +1684,7 @@ import PNP.SoftLinearLogicNorm
 import PNP.SoftLinearLogicSound
 import PNP.SoftLinearLogicTokens
 import PNP.SpaceBoundedPRGNisanZuckermanAtlas
+import PNP.SpaceTimeDerandomizationNisan94Atlas
 import PNP.SparseIdentityTestingKS01Atlas
 import PNP.SparsificationAndFineGrainedETHAtlas
 import PNP.SpiraFormulaBalancing
