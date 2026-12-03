@@ -1099,6 +1099,9 @@ import PNP.MEFMonotoneThresholdCircuits
 import PNP.MNSW98AsymmetricCommCore
 import PNP.MNSW98CellProbePredecessorTheorem
 import PNP.MNSW98RoundEliminationCore
+import PNP.MZ13DecisionTreeRegularityCore
+import PNP.MZ13PRGForPTFTheorem
+import PNP.MZ13RegularPTFAndInvarianceCore
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
 import PNP.MaltsevLinearCSPLowerBounds
@@ -1300,6 +1303,7 @@ import PNP.PRSimulatesInER
 import PNP.PRWithoutNewVarsEquiv
 import PNP.PTCOmegaNOverLogNPebblingLB
 import PNP.PTCPebblingExpansionSubgraphCore
+import PNP.PTFPseudorandomnessMZ13Atlas
 import PNP.PV1BoundedArithmetic
 import PNP.PV1ToExtendedFregeAxioms
 import PNP.PV1ToExtendedFregeCongruence
