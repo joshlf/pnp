@@ -670,6 +670,7 @@ import PNP.ExpanderNWGeneratorTauCore
 import PNP.ExpanderOddMatchingResLB
 import PNP.ExpanderRestrictionAndTseitinCore
 import PNP.ExpanderSoSLowerBounds
+import PNP.ExpanderSpacePRGINW94Atlas
 import PNP.ExpanderSwitchingFregeAtlas
 import PNP.ExplicitDisperserLinearBounds
 import PNP.ExponentialDomination
@@ -836,6 +837,9 @@ import PNP.HrubesModalFregeLowerBounds
 import PNP.HrubesPudlakRandomCNFCPLB
 import PNP.HrubesWigdersonMatrixInvFormulaLB
 import PNP.HypergraphEntropyFormulaAtlas
+import PNP.INW94ROBPAndNetworkFoolingTheorem
+import PNP.INW94RecursiveGeneratorCore
+import PNP.INW94SpectralExpanderCore
 import PNP.IPSKnapsackPCDegreeLowerBound
 import PNP.IPSPCSizeDegreeTradeoff
 import PNP.IPSSuperlinearTC0WireLowerBound

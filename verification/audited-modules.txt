@@ -671,6 +671,7 @@ PNP.ExpanderNWGeneratorTauCore
 PNP.ExpanderOddMatchingResLB
 PNP.ExpanderRestrictionAndTseitinCore
 PNP.ExpanderSoSLowerBounds
+PNP.ExpanderSpacePRGINW94Atlas
 PNP.ExpanderSwitchingFregeAtlas
 PNP.ExplicitDisperserLinearBounds
 PNP.ExponentialDomination
@@ -837,6 +838,9 @@ PNP.HrubesModalFregeLowerBounds
 PNP.HrubesPudlakRandomCNFCPLB
 PNP.HrubesWigdersonMatrixInvFormulaLB
 PNP.HypergraphEntropyFormulaAtlas
+PNP.INW94ROBPAndNetworkFoolingTheorem
+PNP.INW94RecursiveGeneratorCore
+PNP.INW94SpectralExpanderCore
 PNP.IPSKnapsackPCDegreeLowerBound
 PNP.IPSPCSizeDegreeTradeoff
 PNP.IPSSuperlinearTC0WireLowerBound
