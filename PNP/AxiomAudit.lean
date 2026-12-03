@@ -1046,6 +1046,7 @@ import PNP.LinearAndInputResSeparations
 import PNP.LinearTimeDetVsNondetPPST83Atlas
 import PNP.LocalCorrectness
 import PNP.LocalImprovementBoundedArithAtlas
+import PNP.LogRankVsCommNW95Atlas
 import PNP.LongDistanceQResCore
 import PNP.LovaszSchrijverNOFLowerBoundsAtlas
 import PNP.LovaszSchrijverPSDCore
@@ -1134,6 +1135,9 @@ import PNP.MultiplexorAndKRWToPNotInNC1
 import PNP.MultivariateHenselFactorLifting
 import PNP.NOFThresholdSimulationCore
 import PNP.NPInPPolyProvabilityAtlas
+import PNP.NW95IteratedBaseFunctionCore
+import PNP.NW95RankHalvingProtocolCore
+import PNP.NW95SuperlinearLogRankSepTheorem
 import PNP.NarrowProofsMaximallyLongAtlas
 import PNP.NarrowSpaciousPebblingCore
 import PNP.NarrowVsSpaciousResolutionAtlas

@@ -1045,6 +1045,7 @@ PNP.LinearAndInputResSeparations
 PNP.LinearTimeDetVsNondetPPST83Atlas
 PNP.LocalCorrectness
 PNP.LocalImprovementBoundedArithAtlas
+PNP.LogRankVsCommNW95Atlas
 PNP.LongDistanceQResCore
 PNP.LovaszSchrijverNOFLowerBoundsAtlas
 PNP.LovaszSchrijverPSDCore
@@ -1133,6 +1134,9 @@ PNP.MultiplexorAndKRWToPNotInNC1
 PNP.MultivariateHenselFactorLifting
 PNP.NOFThresholdSimulationCore
 PNP.NPInPPolyProvabilityAtlas
+PNP.NW95IteratedBaseFunctionCore
+PNP.NW95RankHalvingProtocolCore
+PNP.NW95SuperlinearLogRankSepTheorem
 PNP.NarrowProofsMaximallyLongAtlas
 PNP.NarrowSpaciousPebblingCore
 PNP.NarrowVsSpaciousResolutionAtlas
