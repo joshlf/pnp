@@ -901,6 +901,9 @@ import PNP.KPTStudentTeacherCore
 import PNP.KRWBlockCompositionCore
 import PNP.KRWFormulaDepthHorizonAtlas
 import PNP.KRWMonotoneVsNonMonotoneBarrier
+import PNP.KS01DeterministicSparsePITTheorem
+import PNP.KS01IsolatingWeightCore
+import PNP.KS01SparseHittingSetCore
 import PNP.KS04ChebyshevAndDecisionListPTFCore
 import PNP.KS04DNFLearningAndSharpnessTheorem
 import PNP.KS04DNFPtFDegreeNOneThirdCore
@@ -1604,6 +1607,7 @@ import PNP.SoftLinearLogicNorm
 import PNP.SoftLinearLogicSound
 import PNP.SoftLinearLogicTokens
 import PNP.SpaceBoundedPRGNisanZuckermanAtlas
+import PNP.SparseIdentityTestingKS01Atlas
 import PNP.SparsificationAndFineGrainedETHAtlas
 import PNP.SpiraFormulaBalancing
 import PNP.SqrtSpaceTimeSimulationRW25Atlas

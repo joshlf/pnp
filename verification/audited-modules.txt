@@ -902,6 +902,9 @@ PNP.KPTStudentTeacherCore
 PNP.KRWBlockCompositionCore
 PNP.KRWFormulaDepthHorizonAtlas
 PNP.KRWMonotoneVsNonMonotoneBarrier
+PNP.KS01DeterministicSparsePITTheorem
+PNP.KS01IsolatingWeightCore
+PNP.KS01SparseHittingSetCore
 PNP.KS04ChebyshevAndDecisionListPTFCore
 PNP.KS04DNFLearningAndSharpnessTheorem
 PNP.KS04DNFPtFDegreeNOneThirdCore
@@ -1605,6 +1608,7 @@ PNP.SoftLinearLogicNorm
 PNP.SoftLinearLogicSound
 PNP.SoftLinearLogicTokens
 PNP.SpaceBoundedPRGNisanZuckermanAtlas
+PNP.SparseIdentityTestingKS01Atlas
 PNP.SparsificationAndFineGrainedETHAtlas
 PNP.SpiraFormulaBalancing
 PNP.SqrtSpaceTimeSimulationRW25Atlas
