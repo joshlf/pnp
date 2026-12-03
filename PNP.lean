@@ -141,6 +141,9 @@ import PNP.AtseriasPolynomialRefutationThreshold
 import PNP.AutarkyAndDeficiencyResolutionAtlas
 import PNP.AutarkyAndLeanKernelCore
 import PNP.AvoidAndIntuitionisticBounds
+import PNP.BBCMWBlockSensitivityDegreeCore
+import PNP.BBCMWQuantumQueryPolyCore
+import PNP.BBCMWQuantumVsDetQueryTheorem
 import PNP.BBCPFregeForallRedDichotomy
 import PNP.BBIClauseVsTotalSpaceHierarchy
 import PNP.BBIKWaySubspaceAndTotalSpaceCore
@@ -1267,6 +1270,7 @@ import PNP.QuantifiedFregeGCore
 import PNP.QuantifiedFregeGEquiv
 import PNP.QuantifiedPropBoundedArithKP90Atlas
 import PNP.QuantifiedRATProofSystemCore
+import PNP.QuantumPolyMethodBBCMW01Atlas
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
 import PNP.QueryTFNPAndProofDualityCore

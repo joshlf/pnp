@@ -142,6 +142,9 @@ PNP.AuditSupport
 PNP.AutarkyAndDeficiencyResolutionAtlas
 PNP.AutarkyAndLeanKernelCore
 PNP.AvoidAndIntuitionisticBounds
+PNP.BBCMWBlockSensitivityDegreeCore
+PNP.BBCMWQuantumQueryPolyCore
+PNP.BBCMWQuantumVsDetQueryTheorem
 PNP.BBCPFregeForallRedDichotomy
 PNP.BBIClauseVsTotalSpaceHierarchy
 PNP.BBIKWaySubspaceAndTotalSpaceCore
@@ -1268,6 +1271,7 @@ PNP.QuantifiedFregeGCore
 PNP.QuantifiedFregeGEquiv
 PNP.QuantifiedPropBoundedArithKP90Atlas
 PNP.QuantifiedRATProofSystemCore
+PNP.QuantumPolyMethodBBCMW01Atlas
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
 PNP.QueryTFNPAndProofDualityCore
