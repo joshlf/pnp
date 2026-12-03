@@ -786,6 +786,7 @@ PNP.HYElementarySymmetricFormulaLB
 PNP.HYHomogeneousVsNonHomogeneousSeps
 PNP.HajosCalculusCore
 PNP.HajosSimulatesExtendedFrege
+PNP.HalfspaceIntersectionsKOS04Atlas
 PNP.HardMatrixIdentitiesER
 PNP.HardMatrixIdentitiesERCore
 PNP.HardMatrixIdentitiesF2IPS
@@ -883,6 +884,9 @@ PNP.JerrumSnirMonotoneSeparations
 PNP.KKNDirectSumAndIntegralityGapCore
 PNP.KKNFormulaSizeDualityAndBounds
 PNP.KNTConservationAndVTC0Search
+PNP.KOS04HalfspaceLearningAndPTFTheorem
+PNP.KOS04IntersectionSpectralTailCore
+PNP.KOS04PeresHalfspaceNoiseCore
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
 PNP.KRWBlockCompositionCore
