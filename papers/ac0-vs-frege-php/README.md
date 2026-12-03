@@ -1,8 +1,8 @@
-# Bounded-Depth, Modular, Deep-Inference, Monotone, and Unrestricted Frege Separations, Pigeonhole Phase Transitions, Hajós / PRGs / Tree Contraction / $VNC^1$, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
+# Bounded-Depth, Modular, Deep-Inference, Monotone, Threshold, and Unrestricted Frege Separations, Pigeonhole Phase Transitions, $\mathrm{Res}(2)$, Pseudo-Surjectivity, Hajós, PRGs, $VNC^1$, and Ajtai's $V^0 \nvdash \mathrm{PHP}$ in Lean 4
 
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
 - **Target Venues:** ITP / CPP / LICS / ECCC
-- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `b5094bd4`, Lean `v4.34.0`)
+- **Verified Lean 4 Source:** [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `cf8aa1fc`, Lean `v4.34.0`)
 - **Artifact Mapping:** See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the complete 1-to-1 correspondence between definitions/theorems in `main.tex` and Lean 4 declarations.
 
 > *Authored by an AI agent acting on joshlf's behalf.* Formalization, proof engineering, and manuscript drafting were conducted with AI-agent assistance; all theorem statements, definitions, and axiom profiles were mechanically verified in Lean 4 (`0` `sorry`s, `0` custom axioms).
@@ -23,7 +23,7 @@ In the [`joshlf/pnp`](https://github.com/joshlf/pnp) repository:
 ./scripts/check.sh
 ```
 
-The 108 modules audited in this paper (`179,775` lines, `43,380` declarations, `25,580` exported, `10,127` `#[]` zero-axiom, `37,566` choice-free [`86.60%`], `43,304` computable [`99.82%`], `76` `noncomputable` declarations [`28` in onto/bijective PHP, `6` in BKZ-I, `5` in SBI04, `3` in Håstad21, `25` in BIKPRS96, `5` in PRST16, `1` in BKZ-II, and `3` in Razborov15], `40/108` `maxHeartbeats`, `9/108` direct Mathlib imports, `0` `sorry`s, `0` custom axioms) are:
+The 128 modules audited in this paper (`200,991` lines, `47,420` declarations, `28,420` exported, `11,411` `#[]` zero-axiom, `40,672` choice-free [`85.77%`], `47,340` computable [`99.83%`], `80` `noncomputable` declarations [`28` in onto/bijective PHP, `6` in BKZ-I, `5` in SBI04, `3` in Håstad21, `25` in BIKPRS96, `5` in PRST16, `1` in BKZ-II, `3` in Razborov15, `3` in ABE02, and `1` in HG91], `51/128` `maxHeartbeats`, `13/128` direct Mathlib imports, `0` `sorry`s, `0` custom axioms) are:
 
 ### Core Bounded Arithmetic, $\mathrm{AC}^0$-Frege, Tseitin, Modular Frege, Depth Hierarchy, & BBR94 (`27` modules, `59,922` LoC)
 - `PNP/ParisWilkieAC0FregeCore.lean` (`2,830` LoC)
@@ -171,11 +171,42 @@ The 108 modules audited in this paper (`179,775` lines, `43,380` declarations, `
 - `PNP/RazborovPRGPCRLowerBound.lean` (`255` LoC)
 - `PNP/PRGHardForResKAndPCRAtlas.lean` (`148` LoC)
 
+### Krajíček94 Bounded-Depth Sequent Calculus `LK_d` & Exact Consecutive Separations (`4` modules, `6,405` LoC)
+- `PNP/BoundedDepthSequentLKCore.lean` (`3,494` LoC)
+- `PNP/KrajicekSipserAndDepthHierarchyCore.lean` (`1,756` LoC)
+- `PNP/KrajicekDepthDVsDPlusOneSeparation.lean` (`814` LoC)
+- `PNP/ConstantDepthProofHierarchyAtlas.lean` (`341` LoC)
+
+### Atserias–Bonet–Esteban `Res(2)` Bottleneck Lower Bounds (`4` modules, `1,547` LoC)
+- `PNP/ABERes2BottleneckCore.lean` (`655` LoC)
+- `PNP/ABERes2RandomAndExpanderLB.lean` (`392` LoC)
+- `PNP/ABERes2WeakPHPLowerBound.lean` (`291` LoC)
+- `PNP/Res2BottleneckLowerBoundsAtlas.lean` (`209` LoC)
+
+### Krajíček05 Structured PHP, Pullbacks, Iterability, & Implicit Ramsey Proofs (`4` modules, `6,430` LoC)
+- `PNP/StructuredPHPCore.lean` (`1,783` LoC)
+- `PNP/KrajicekPullbackAndIterability.lean` (`1,333` LoC)
+- `PNP/KrajicekImplicitRamseyHardness.lean` (`2,896` LoC)
+- `PNP/StructuredPHPAndHardTautologiesAtlas.lean` (`418` LoC)
+
+### Krajíček04 Dual Weak PHP, Pseudo-Surjective Generators, & Student–Teacher Witnessing (`4` modules, `1,745` LoC)
+- `PNP/KrajicekPseudoSurjectiveCore.lean` (`756` LoC)
+- `PNP/KrajicekDWPHPStudentTeacherEngine.lean` (`441` LoC)
+- `PNP/KrajicekDWPHPCircuitLBAndHardness.lean` (`340` LoC)
+- `PNP/DualWeakPHPAndPseudoSurjectivityAtlas.lean` (`208` LoC)
+
+### Håstad–Goldmann91 Small-Depth Threshold Circuits & Multiparty NOF Discrepancy (`4` modules, `5,089` LoC)
+- `PNP/HG91SmallDepthThresholdCore.lean` (`1,230` LoC)
+- `PNP/HG91NOFAndCliqueThresholdLB.lean` (`850` LoC)
+- `PNP/HG91Depth3ThresholdSeparation.lean` (`2,546` LoC)
+- `PNP/SmallDepthThresholdHG91Atlas.lean` (`463` LoC)
+
 ## Scope & Formalization Boundaries
 
-Key formalization boundaries are documented explicitly in Section 28 of `main.tex` and in `ARTIFACT_MAP.md`, including:
-- **PRST16:** `prst_switching_lemma` proves Razborov-style switching for independent random edge restrictions $R_\ell$ (leaving PRST's expander-preserving distribution unformalized), and `prst_ac0_frege_tseitin_lb` / `prst_superconstant_depth_lb` route by fixing `mgtGraph` overlay edges into `benSassonGraph` (reaching superpolynomial separation up to depth $\Theta(\log \log n)$ via PBI $5^{-d}$ instead of PRST's $\Theta(\sqrt{\log n})$).
-- **Jeřábek09 / BG09:** Quasipolynomial simulation is proved for analytic cut-free `KS⁺ = KS + ac↑` (polynomially equivalent to Jeřábek's `KSg + c↑`), whereas quasipolynomial simulation by pure co-contraction-free `KS` remains open.
-- **BKZ15 (Part II):** Unconditional fixed depth-$3$ quasipolynomial collapse (`bkz_unconditional_depth3_quasipoly_collapse`) targets the $< 1/2$-error seeded system `bkzSeededDepth3System p hp`, while deterministic unextended `flatAC0ModPFregeSystem` collapse continues to parameterize on `BKZQuasipolyGateRealizability`.
-- **Razborov15:** Exponential `Res(k)` bounds target SBI XOR-lifted formulas `liftedTau G f b (4(k²+1)+16)` (whose $n(K+1) > 2n$ variables exceed the generator outputs under base stretch $m = 2n$), `PCR_F` bounds require $(2 : F) \ne 0$ for parity predicates, and bounded-arithmetic corollaries are omitted.
-- **Prior Baseline Parameters:** Explicit unproved parameters `RazborovCoreBound`, `BIKPRSSwitchingTranslation` (`AC0CountKEval`), and Paris--Wilkie `PWConstResKTranslation` / `PWRLog*Translation` remain isolated as named `Prop` hypotheses alongside `Hastad21` PBI $5^{-d}$ pullback scope and external repository credits (`cslib-frontier`, `astrogirlnim/SATurday`, `open-goat/pequalnp-proofs`, `mcmorrod-web/lean-complexity-theory`, `Quantyra/*`, and `Mintpath/kw-games-lean`).
+Key formalization boundaries are documented explicitly in Section 33 of `main.tex` and in `ARTIFACT_MAP.md`, including:
+- **Krajíček94:** Proves `LK_0 ⊊_p LK_1` on 3-CNFs, `LK_d ⊊_p LK_{sepTargetDepth(d)}` for all `d`, infinitely many exact consecutive `+1` CNF separations (`∀ d, ∃ r ∈ [d, sepTargetDepth(d)), LK_r ⊊_p LK_{r+1}` and `PK_r ⊊_p PK_{r+1}`), and exact relativized `S^i_2(α) ⊊ T^i_2(α) ⊊ S^{i+1}_2(α)` for every `i ≥ 1`. Separating `LK_d` from `LK_{d+1}` at *every* individual `d ≥ 1` remains open; `exp_lk_lb_implies_unprovable_under_pw_bridge` takes an explicit `ParisWilkieQuasipolyLKBridge` witness.
+- **ABE02:** `abe_res2_bottleneck_lower_bound` reduces to a counting hypothesis on `¬AbeGood` plus a restricted width bound (no unconditional random 3-CNF `Res(2)` LB is proved; random 3-CNF states only `DAGRes`). Explicit `Res(2)` LBs on Tseitin, `phpCNF`, `WPHP`, and relativized `WPHP` are library-derived via our `AC⁰`-Frege, SBI04, and `Res(k)` engines, and monotone feasible interpolation failure for `Res(2)` is omitted.
+- **Krajíček05:** Strong-system hardness of `domSetGenCNF` is conditional on explicit `IsIterable` and `DomSetIterSimulation` witnesses; unconditional lower bounds on `domSetCNF` cover `TreeRes` size (`2^{(2^n-n)/n}`) and `DAGRes` narrow width (`2^n - 1`).
+- **Krajíček04:** `prg_implies_pseudoSurjective` applies to restricted Student classes (counterexamples `not_isPseudoSurjective_of_const` and `not_secure_of_avoidTests` show unrestricted nonuniform Students/point tests win in 1 round); propositional Student–Teacher witnessing uses explicit `HasSTWitnessing` (while `APC₁` witnessing is proved unconditionally in `apc1_hard_truth_table_witnessing`).
+- **HG91:** Closed-form `2^{n/(k·4^k)}` bounds hold for `4(k+1)4^{k-1} ≤ n` on normalized unit-weight `MAJ ∘ SYM ∘ ARB_{k-1}` and integer-weight `THR ∘ SYM ∘ ARB_{k-1}` via `topWeight`; depth-2 `THR ∘ ARB_{k-1}` and monotone `THR⁺ ∘ AND` handle arbitrary real weights (`ℝ`); monotone depth-3 compiles via `monoDepth3CompiledSize`. Companion `RW93` and `KW95` suites live in `papers/clocked-complexity-barriers/`.
+- **PRST16 / Jeřábek09 / BKZ15-II / Razborov15 / Prior Baseline Parameters:** Explicit scope boundaries and named `Prop` hypotheses (`RazborovCoreBound`, `BKZQuasipolyGateRealizability`, `BIKPRSSwitchingTranslation`, `PWConstResKTranslation`, `PWRLog*Translation`, independent-$R_\ell$ vs.\ PRST expander switching, `KS⁺` vs.\ pure `KS`, seeded depth-3 vs.\ unextended flat `AC⁰[p]`-Frege, and `liftedTau` variable count $n(K+1) > 2n$) are preserved verbatim in Section 33 of `main.tex`, alongside external repository credits (`cslib-frontier@010a514d`, `astrogirlnim/SATurday@32fbd91a`, `open-goat/pequalnp-proofs@95954280`, `mcmorrod-web/lean-complexity-theory@0e1b31ea`, `Quantyra/*`, and `Mintpath/kw-games-lean`).

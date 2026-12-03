@@ -2,9 +2,9 @@
 
 > *Authored by an AI agent acting on joshlf's behalf.*
 
-This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `b5094bd4`, Lean `v4.34.0`).
+This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `cf8aa1fc`, Lean `v4.34.0`).
 
-All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), `37,566/43,380` (`86.60%`) choice-free declarations, and `43,304/43,380` (`99.82%`) computable definitions (including `100.0%` of 92 of the 108 modules: `54/60` baseline modules—all `36` core/weak-PHP modules, all `7` Buss–Thapen modules, all `4` weak-PHP resolution modules, all `5` AGP monotone `MLK`/`MEF` modules, and `2/4` BKZ modules—`27/32` Pillar 13–20 modules—all `20` across AMO15, Pitassi–Urquhart95, Buss93, Krajíček01, and Cook–Morioka05, plus `3/4` SBI04, `3/4` Håstad21, and `1/4` BIKPRS96—and `11/16` Pillar 21–24 modules—all `4` across Jeřábek09/BG09 Deep Inference, `2/4` PRST16, `3/4` BKZ15-II, and `2/4` Razborov15). All `76` (`0.18%`) `noncomputable` declarations across all 108 modules occur in eight pillars:
+All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), `40,672/47,420` (`85.77%`) choice-free declarations, and `47,340/47,420` (`99.83%`) computable definitions (including `100.0%` of 110 of the 128 modules: `54/60` baseline modules—all `36` core/weak-PHP modules, all `7` Buss–Thapen modules, all `4` weak-PHP resolution modules, all `5` AGP monotone `MLK`/`MEF` modules, and `2/4` BKZ modules—`27/32` Pillar 13–20 modules—all `20` across AMO15, Pitassi–Urquhart95, Buss93, Krajíček01, and Cook–Morioka05, plus `3/4` SBI04, `3/4` Håstad21, and `1/4` BIKPRS96—`11/16` Pillar 21–24 modules—all `4` across Jeřábek09/BG09 Deep Inference, `2/4` PRST16, `3/4` BKZ15-II, and `2/4` Razborov15—and `18/20` Pillar 25–29 modules—all `12` across Krajíček94, Krajíček05 Structured PHP, and Krajíček04 dWPHP, plus `3/4` ABE02 and `3/4` HG91). All `80` (`0.17%`) `noncomputable` declarations across all 128 modules occur in ten pillars:
 - **Onto/Bijective PHP (`28`):**
   - `PNP/OntoAndBijectivePHPCore.lean` (`18`: `6` public algebraic lifters/constructors `nsProof_lift_subset`, `pcProof_lift_subset`, `algPCRProof_lift_subset`, `nsProof_graphBijectivePHP`, `pcProof_graphBijectivePHP`, `ontoFPHPAxioms_ns_linear`, plus `12` private `GraphPCTrace`/`pcTraceEmit*` helpers);
   - `PNP/GraphBijectivePHPExpanderResLB.lean` (`3`: private `monoOfFinset`, `mlExp`, `mlMapDomain`);
@@ -29,16 +29,23 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 - **Razborov15 PRG `Res(k)` & `PCR` (`3`):**
   - `PNP/RazborovPRGClosureOperatorCore.lean` (`2`: `closure`, `colClosure`);
   - `PNP/RazborovPRGResKLowerBound.lean` (`1`: `closureFamily`).
+- **ABE02 `Res(2)` Bottleneck Bounds (`3`):**
+  - `PNP/ABERes2BottleneckCore.lean` (`3`: `abeCore` [L444], `abeMatch` [L448], `abeCover` [L452]).
+- **HG91 Small-Depth Threshold Circuits (`1`):**
+  - `PNP/HG91NOFAndCliqueThresholdLB.lean` (`1`: `cliqueAndGate` [L591]).
 
 **Explicit Named Hypotheses:** Conditional results isolate unproved steps as explicit `Prop` parameters (zero axioms):
 - `PNP/RazRazborovWPHPDAGResLB.lean`: `RazborovCoreBound c` (L224) isolates Razborov's (*TCS* 2003) `2^(n / (c * (log₂ |U| + 1)²))` bound on relativized `fwphpOn U n` (also reused by `dagRes_strictly_qp_below_rLogVar_of_razborovCore` in `KrajicekRLogWPHPUpperBounds.lean`, L873).
 - `PNP/BKZFlatAC0ModPFregeCollapse.lean`: `BKZQuasipolyGateRealizability p d` (L1542) isolates the BKZ (2015, §§5–6) propositional gate-witness internalization step for deterministic unextended flat depth-`3` `AC⁰[p]`-Frege collapse (contrasted with the unconditional $< 1/2$-error seeded compilation into `bkzSeededDepth3System p hp` in `BKZBoundedDepthModPCollapse.lean`).
 - `PNP/BIKPRSAC0ModPFregeTranslationBridge.lean`: `BIKPRSSwitchingTranslation p` (`AC0CountKEval`, L408) isolates the switching compilation from arbitrary constant-depth `AC⁰_d`-Frege + `Count_p` proofs to `IS01TreeRefutation p`; unconditional `¬ PSimulates` holds on `is01TreeRefutationSystem p`.
 - `PNP/KrajicekWPHPBoundedArithAndSeparations.lean`: `PWConstResKTranslation` (L516), `PWRLogStrictPHPTranslation`, `PWRLogStrictRelWPHPTranslation`, and `PWGrowingKRelWPHP2nTranslation` isolate scoped Paris–Wilkie `Res(k)`/`R(log)` translation hypotheses.
+- `PNP/KrajicekDepthDVsDPlusOneSeparation.lean`: `ParisWilkieQuasipolyLKBridge` (L697) isolates the quasipolynomial Paris–Wilkie translation witness in `exp_lk_lb_implies_unprovable_under_pw_bridge` (L722).
+- `PNP/KrajicekPullbackAndIterability.lean`: `IsIterable` (L987) and `DomSetIterSimulation` (L1146) isolate the iterability and simulation hypotheses transferring generator hardness to `domSetGenCNF` (`hard_domset_of_iterable_map`, L1214).
+- `PNP/KrajicekDWPHPCircuitLBAndHardness.lean`: `HasSTWitnessing` (L127) isolates Student–Teacher witnessing for concrete propositional proof systems (`circuit_lb_unprovable_of_pseudoSurjective`, L191; contrasted with unconditional `apc1_hard_truth_table_witnessing`, L228).
 
 ---
 
-## Module Summary (Audited Metrics at `b5094bd4`)
+## Module Summary (Audited Metrics at `cf8aa1fc`)
 
 | Lean Module | LoC | Total Decls | Exported | `#[]` Zero-Axiom | Choice-Free | Uses `Classical.choice` | Computable | NC |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -171,8 +178,34 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | `PNP/RazborovPRGPCRLowerBound.lean` | 255 | 18 | 18 | 0 | 8 | 10 | 18 | 0 |
 | `PNP/PRGHardForResKAndPCRAtlas.lean` | 148 | 10 | 10 | 0 | 3 | 7 | 10 | 0 |
 | **Subtotal (Razborov15 PRG `Res(k)` & `PCR`: 4 Modules)** | **1,564** | **200** | **195** | **20** | **84** | **116** | **197** | **3** |
-| **Subtotal (4 New Pillars: 16 Modules)** | **21,597** | **5,148** | **3,474** | **1,421** | **4,374** | **774** | **5,139** | **9** |
-| **Grand Total (108 Modules)** | **179,775** | **43,380** | **25,580** | **10,127** | **37,566** | **5,814** | **43,304** | **76** |
+| **Subtotal (Pillars 21–24: 16 Modules)** | **21,597** | **5,148** | **3,474** | **1,421** | **4,374** | **774** | **5,139** | **9** |
+| `PNP/BoundedDepthSequentLKCore.lean` | 3,494 | 1,259 | 741 | 591 | 1,174 | 85 | 1,259 | 0 |
+| `PNP/KrajicekSipserAndDepthHierarchyCore.lean` | 1,756 | 265 | 132 | 60 | 224 | 41 | 265 | 0 |
+| `PNP/KrajicekDepthDVsDPlusOneSeparation.lean` | 814 | 116 | 75 | 0 | 80 | 36 | 116 | 0 |
+| `PNP/ConstantDepthProofHierarchyAtlas.lean` | 341 | 5 | 5 | 0 | 0 | 5 | 5 | 0 |
+| **Subtotal (Krajíček94 `LK_d` Depth Hierarchy: 4 Modules)** | **6,405** | **1,645** | **953** | **651** | **1,478** | **167** | **1,645** | **0** |
+| `PNP/ABERes2BottleneckCore.lean` | 655 | 100 | 97 | 22 | 48 | 52 | 97 | 3 |
+| `PNP/ABERes2RandomAndExpanderLB.lean` | 392 | 48 | 48 | 0 | 34 | 14 | 48 | 0 |
+| `PNP/ABERes2WeakPHPLowerBound.lean` | 291 | 24 | 24 | 0 | 5 | 19 | 24 | 0 |
+| `PNP/Res2BottleneckLowerBoundsAtlas.lean` | 209 | 6 | 6 | 0 | 0 | 6 | 6 | 0 |
+| **Subtotal (ABE02 `Res(2)` Bottleneck Bounds: 4 Modules)** | **1,547** | **178** | **175** | **22** | **87** | **91** | **175** | **3** |
+| `PNP/StructuredPHPCore.lean` | 1,783 | 379 | 311 | 155 | 327 | 52 | 379 | 0 |
+| `PNP/KrajicekPullbackAndIterability.lean` | 1,333 | 249 | 167 | 34 | 177 | 72 | 249 | 0 |
+| `PNP/KrajicekImplicitRamseyHardness.lean` | 2,896 | 452 | 283 | 77 | 356 | 96 | 452 | 0 |
+| `PNP/StructuredPHPAndHardTautologiesAtlas.lean` | 418 | 5 | 5 | 0 | 0 | 5 | 5 | 0 |
+| **Subtotal (Krajíček05 Structured PHP & Implicit: 4 Modules)** | **6,430** | **1,085** | **766** | **266** | **860** | **225** | **1,085** | **0** |
+| `PNP/KrajicekPseudoSurjectiveCore.lean` | 756 | 209 | 205 | 142 | 152 | 57 | 209 | 0 |
+| `PNP/KrajicekDWPHPStudentTeacherEngine.lean` | 441 | 61 | 61 | 11 | 47 | 14 | 61 | 0 |
+| `PNP/KrajicekDWPHPCircuitLBAndHardness.lean` | 340 | 28 | 28 | 0 | 17 | 11 | 28 | 0 |
+| `PNP/DualWeakPHPAndPseudoSurjectivityAtlas.lean` | 208 | 10 | 10 | 0 | 0 | 10 | 10 | 0 |
+| **Subtotal (Krajíček04 dWPHP & Pseudo-Surjectivity: 4 Modules)** | **1,745** | **308** | **304** | **153** | **216** | **92** | **308** | **0** |
+| `PNP/HG91SmallDepthThresholdCore.lean` | 1,230 | 290 | 290 | 133 | 170 | 120 | 290 | 0 |
+| `PNP/HG91NOFAndCliqueThresholdLB.lean` | 850 | 119 | 111 | 9 | 75 | 44 | 118 | 1 |
+| `PNP/HG91Depth3ThresholdSeparation.lean` | 2,546 | 395 | 221 | 50 | 219 | 176 | 395 | 0 |
+| `PNP/SmallDepthThresholdHG91Atlas.lean` | 463 | 20 | 20 | 0 | 1 | 19 | 20 | 0 |
+| **Subtotal (HG91 Small-Depth Threshold Circuits: 4 Modules)** | **5,089** | **824** | **642** | **192** | **465** | **359** | **823** | **1** |
+| **Subtotal (Pillars 25–29: 20 Modules)** | **21,216** | **4,040** | **2,840** | **1,284** | **3,106** | **934** | **4,036** | **4** |
+| **Grand Total (128 Modules)** | **200,991** | **47,420** | **28,420** | **11,411** | **40,672** | **6,748** | **47,340** | **80** |
 
 ---
 
@@ -364,3 +397,33 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
 |---|---|---|---:|---|
 | Thm. 26.1 (Razborov `closure` / `colClosure`, `small_subsystem_sat`, `ClosureConsistent` `tauCNF` width LB, XOR-lifted `liftedTau` `Res(k)` $2^{\sqrt{n/1208}-2}$ LB, `(2 : F) ≠ 0` `PCR_F` $2^{n/C}$ LB & `ZMod 2` break, `n(K+1) > 2n` no-stretch fact, simultaneous hardness, & Atlas) | `PNP/RazborovPRGClosureOperatorCore.lean`, `PNP/RazborovPRGResKLowerBound.lean`, `PNP/RazborovPRGPCRLowerBound.lean`, `PNP/PRGHardForResKAndPCRAtlas.lean` | `IsExpander`, `explicitNWGenGraph_isExpander`, `closure`, `colClosure`, `colClosure_idem`, `closure_card_le`, `closure_extend`, `small_subsystem_sat`, `ClosureConsistent`, `ClosureConsistent.forth`, `closureFamily`, `tauCNF_width_ge_half`, `liftedTau`, `liftedTau_unsat_iff`, `liftedTau_resK_lb`, `explicit_liftedTau_resK_exp_lb`, `liftXor_pcr_project`, `liftedTau_xor_pc_pcr_deg_lb`, `explicit_liftedTau_xor_pcr_exp_lb`, `explicit_liftedTau_xor_dagRes_exp_lb`, `explicit_liftedTau_simultaneous_hardness`, `base_xor_pc_f2_const_deg`, `liftedTau_vars_exceed_outputs`, `explicit_tauCNF_closure_width_lb`, `prg_hard_for_resK_and_pcr_grand_atlas` | L140, L182, L223, L255, L285, L446, L575, L601 (`Core`) / L111, L181, L216, L276, L438, L444, L466, L492 (`ResK`) / L113, L139, L160, L184, L209, L243, L251 (`PCR`) / L63, L140 (`Atlas`) | `[propext, Quot.sound]` (`liftedTau`) / `[propext, Classical.choice, Quot.sound]` |
+
+### Section 27 --- Bounded-Depth Sequent Calculus `LK_d` & Exact Consecutive Separations (`Krajíček94`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 27.1 (`lkSystem`, `LK_0 ≡_p DAGRes`, `LK_d ≡_p PK_d` ($d \ge 1$), `LK_0 ⊊_p LK_1` on 3-CNFs, infinitely many exact consecutive `+1` CNF separations, exact relativized `S^i_2(α) ⊊ T^i_2(α) ⊊ S^{i+1}_2(α)`, `ParisWilkieQuasipolyLKBridge`, & Atlas) | `PNP/BoundedDepthSequentLKCore.lean`, `PNP/KrajicekSipserAndDepthHierarchyCore.lean`, `PNP/KrajicekDepthDVsDPlusOneSeparation.lean`, `PNP/ConstantDepthProofHierarchyAtlas.lean` | `lkRefutation_sound`, `lkSystem`, `lkRefutation_restrict`, `lk_p_equiv_ac0PKFrege`, `lk0_p_equiv_dagRes`, `lkSipser_one_not_depth_zero`, `lkSipserTautology_derivable`, `krajicekLevel0CNF_lk1_poly_ub`, `krajicekDepthCNF_lkSystem_poly_ub`, `lk0_strictly_below_lk1`, `lk_strict_depth_separation`, `lk_infinitely_many_exact_d_vs_d_plus_one`, `ac0Frege_infinitely_many_exact_d_vs_d_plus_one`, `relativized_buss_exact_level_hierarchy`, `ParisWilkieQuasipolyLKBridge`, `exp_lk_lb_implies_unprovable_under_pw_bridge`, `krajicek_constant_depth_proof_hierarchy_atlas` | L1000, L1011, L1803, L3489 (`Core`) / L1424, L1483, L1560, L1634, L1733 (`Sipser`) / L229, L242, L626, L636, L672, L697, L722 (`Sep`) / L294 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 28 --- Bottleneck Counting & `Res(2)` Lower Bounds (`ABE02`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 28.1 (Abstract `AbeGood` bottleneck engine `abe_res2_bottleneck_lower_bound`, Bernoulli narrowing, library-derived `Res(2)` LBs on Tseitin/`phpCNF`/`WPHP`/relativized `WPHP`, random 3-CNF `DAGRes` contrast, `Res(2) ≱_p CP`, `Res(2) ⊊_p Res(polylog n)`, & Atlas) | `PNP/ABERes2BottleneckCore.lean`, `PNP/ABERes2RandomAndExpanderLB.lean`, `PNP/ABERes2WeakPHPLowerBound.lean`, `PNP/Res2BottleneckLowerBoundsAtlas.lean` | `abeCore`, `abeMatch`, `abeCover`, `AbeGood`, `abe_res2_bottleneck_lower_bound`, `res2_bernoulli_narrow_reduction`, `res2_benSasson_tseitin_exp_lb`, `res2_torus_tseitin_lb`, `res2_lifted_expander_tseitin_lb`, `random_3cnf_dagRes_contrast`, `abe_random_3cnf_route`, `res2_php_exp_lb`, `treeRes2_php_exp_lb`, `cp_vs_res2_php`, `res2_not_p_simulates_cp`, `res2_wphp_exp_lb`, `res2_strictly_below_resPolylog`, `res2_relWPHP_exp_lb`, `res2_bottleneck_lower_bounds_grand_atlas` | L444, L448, L452, L457, L563, L616 (`Core`) / L244, L288, L307, L332, L347 (`ExpLB`) / L87, L93, L106, L124, L146, L178, L194 (`WPHP`) / L178 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 29 --- Structured PHP, Pullbacks, Iterability, & Implicit Ramsey Proofs (`Krajíček05`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 29.1 (Tournament dominating sets, Ramsey bounds, Erdős paradoxical tournaments, pullback collisions, `IsIterable` / `DomSetIterSimulation` transfer to `domSetGenCNF`, poly implicit Ramsey proofs, unconditional `domSetCNF` `TreeRes`/`DAGRes` bounds, & Atlas) | `PNP/StructuredPHPCore.lean`, `PNP/KrajicekPullbackAndIterability.lean`, `PNP/KrajicekImplicitRamseyHardness.lean`, `PNP/StructuredPHPAndHardTautologiesAtlas.lean` | `tournament_domset_exists`, `ramsey_homog_exists`, `erdos_paradoxical_tournament_exists`, `domSetCNF_unsat`, `domSetCNF_sat_paradoxical`, `ramseyExpCNF_unsat`, `pullback_witness_forces_collision`, `wphp_collision_reduces_to_ramsey`, `dwphp_nonimage_reduces_to_domset`, `treeIterTauCNF_unsat_iff`, `IsIterable`, `domSetGenCNF`, `DomSetIterSimulation`, `hard_domset_of_iterable_map`, `kingExpTournament_implicit_cert`, `implicit_proves_diagRamsey_poly`, `strong_iterability_from_implicit_iterability`, `domSetCNF_exp_treeRes_lb`, `domSetCNF_exp_dagRes_width_lb`, `krajicek_structured_php_grand_atlas` | L659, L755, L1127, L1564, L1592, L1780 (`Core`) / L108, L322, L350, L969, L987, L1130, L1146, L1214 (`Pullback`) / L1636, L1822, L2025, L2752, L2847 (`Implicit`) / L353 (`Atlas`) | `[propext, Quot.sound]` (`pullback_witness_forces_collision`) / `[propext, Classical.choice, Quot.sound]` |
+
+### Section 30 --- Dual Weak PHP, Pseudo-Surjective Generators, & Student–Teacher Witnessing (`Krajíček04`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 30.1 (Half-space counting, PRG-to-pseudo-surjectivity, 1-round const. & point-test counterexamples, KPT Student–Teacher engine, `ttGenBits`, `HasSTWitnessing` & unconditional `APC₁` witnessing, NW range-oracle reconstruction, & Atlas) | `PNP/KrajicekPseudoSurjectiveCore.lean`, `PNP/KrajicekDWPHPStudentTeacherEngine.lean`, `PNP/KrajicekDWPHPCircuitLBAndHardness.lean`, `PNP/DualWeakPHPAndPseudoSurjectivityAtlas.lean` | `card_tauTautologies_ge_half`, `IsPseudoSurjective`, `not_isPseudoSurjective_of_const`, `prg_implies_pseudoSurjective`, `not_secure_of_avoidTests`, `kptWins_iff_winsIn`, `krajicek_dwphp_kpt_witnessing`, `nonOutput_ttGenBits_iff_hard`, `truthTable_generator_is_dwphp`, `HasSTWitnessing`, `hardFor_iff_pseudoSurjective_certified`, `circuit_lb_unprovable_of_pseudoSurjective`, `apc1_hard_truth_table_witnessing`, `nw_nonOutput_point_distinguisher`, `nw_range_oracle_reconstruction`, `nw_student_yields_oracle_predictor`, `dual_weak_php_pseudo_surjectivity_grand_atlas` | L175, L404, L428, L698, L718 (`Core`) / L132, L304, L337, L421 (`ST`) / L127, L173, L191, L228, L291, L301, L316 (`LB`) / L193 (`Atlas`) | `#[]` (`not_isPseudoSurjective_of_const`) / `[propext, Quot.sound]` (`hardFor_iff_pseudoSurjective_certified`) / `[propext, Classical.choice, Quot.sound]` |
+
+### Section 31 --- Small-Depth Threshold Circuits & Multiparty NOF Discrepancy (`HG91`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 31.1 (NOF cylinder-intersection protocols, $2^{n/(k\cdot 4^k)}$ `GIP` & `Parity-k-Clique` LBs in `MAJ ∘ SYM ∘ ARB_{k-1}`, strict bottom-fan-in hierarchy, arbitrary real-weight `THR ∘ ARB_{k-1}`, depth-2/3 `IP₂`/`GIP₃`/`CMP_n` separations, monotone depth-2/3 clique & `s-t` connectivity LBs, & Atlas) | `PNP/HG91SmallDepthThresholdCore.lean`, `PNP/HG91NOFAndCliqueThresholdLB.lean`, `PNP/HG91Depth3ThresholdSeparation.lean`, `PNP/SmallDepthThresholdHG91Atlas.lean` | `smallGate_blindTo_and_cylinder`, `hg91_midGate_nof_protocol`, `hg91_thr_sym_arb_gip_lb`, `hg91_maj_sym_arb_gip_lb`, `thr_and_unbounded_gip_lb`, `real_thr_arb_small_cannot_compute_gip`, `hg91_thm1_gip_exp_lb`, `hg91_thm1_growing_k_exp_lb`, `hg91_thm2_parityKClique_exp_lb`, `cliqueAndGate`, `parityKClique_upper_bound`, `hg91_thm3_bottom_fanin_strict_hierarchy`, `hg91_thm4_ip2_depth2_vs_depth3_sep`, `hg91_thm4_gip3_sep`, `cmpFn_single_ltf_exp_weight_lb`, `cmpFn_depth3_maj_maj_arb2_ub`, `real_mono_thr_and_kclique_exp_lb`, `real_mono_thr_and_layeredSTConn_exp_lb`, `monoDepth3CompiledSize`, `hg91_thm5_mono_depth3_clique_exp_lb`, `hg91_thm5_mono_depth3_clique_superpoly`, `hg91_thm5_mono_depth3_const_k_clique_lb`, `hg91_vs_rw93_fanin_tradeoff`, `small_depth_threshold_hg91_grand_atlas` | L154, L191, L298, L316, L523, L812 (`Core`) / L179, L218, L566, L591, L620, L783 (`NOF`) / L126, L158, L295, L747, L1431, L1589, L2449, L2492, L2505, L2527 (`Depth3`) / L159, L418 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
