@@ -237,6 +237,9 @@ import PNP.BeckmannBussImprovedWitnessing
 import PNP.BeckmannBussLocalImprovementCore
 import PNP.BeckmannBussSecondOrderLIK
 import PNP.BeckmannBussV2LIProvability
+import PNP.BeigelAC0PerceptronSwitchingCore
+import PNP.BeigelOraclePNPvPPTheorem
+import PNP.BeigelPerceptronOrderDegreeCore
 import PNP.BeigelTaruiACCToSymPlusTheorem
 import PNP.BeigelTaruiModulusPolyCore
 import PNP.BeigelTaruiTodaModElimCore
@@ -1209,6 +1212,7 @@ import PNP.PaturiMinskyPapertSymCore
 import PNP.PaturiSymmetricApproxDegreeTheorem
 import PNP.PebblingDAGAndBWCore
 import PNP.PebblingSubstitutionTimeSpace
+import PNP.PerceptronsPPOracleBeigel94Atlas
 import PNP.PerfectMatchingPrincipleCore
 import PNP.PerfectMatchingProofComplexityAtlas
 import PNP.PhysicalTMArithmetizedTFNP
