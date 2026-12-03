@@ -4,6 +4,8 @@ Licensed under either of Apache License, Version 2.0 or MIT license at your opti
 -/
 import Mathlib.Algebra.BigOperators.Field
 import Mathlib.Analysis.Real.Sqrt
+import Mathlib.Computability.PartrecCode
+import Mathlib.Computability.Primrec.List
 import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Data.Fintype.Card
 import Mathlib.Data.Nat.Log
@@ -48,18 +50,29 @@ oracle separation `∃ A L, InBQPA A L ∧ ¬ InPHA A L`:
    well-defined limit oracle `razTalOracle`, verifies that every slice `n ≥ 2` satisfies the
    Forrelation promise (`Φ ≥ ε(n)/8` or `|Φ| ≤ ε(n)/16`), and proves
    `razTalLang_not_inPHA : ¬ InPHA razTalOracle razTalLang`.
-5. **Relativized `BQP^A` Upper Bound & Main Theorem:**
-   Defines `InBQPA` over orthogonal quantum query circuit families (`QuantumQueryAlg`), proves
-   `razTalLang_inBQPA` via parallel amplification `amplifiedForrelationAlg` and
-   `chebyshev_amplification` (`O(n^4)` queries, `O(n^5)` qubits and gates), and concludes
-   `raz_tal_oracle_separation_bqp_not_in_ph : ∃ A L, InBQPA A L ∧ ¬ InPHA A L`.
+5. **Non-Vacuous Uniform Elementary-Gate `BQP^A` Upper Bound & Main Theorem:**
+   Defines `ElemQuantumGate` (`{X, CNOT, CCNOT, H, cH0}` plus diagonal oracle phase queries) and
+   `ElemQuantumCircuit` (initialized to `|x⟩ ⊗ |0^{a(|x|)}⟩`, measuring a single output qubit
+   `outQubit`, with actual resource counts `numQubits`, `numQueries`, and `gateCount = gates.length`),
+   defines `InBQPA` over `Primrec`-uniform length-indexed families `C : Nat → ElemQuantumCircuit`,
+   proves three non-vacuity theorems (`inBQPA_nonvacuous_unary`, `inBQPA_nonvacuous`, and the
+   non-uniform Shannon counting bound `elemQuantumCircuit_nonuniform_nonvacuous`), proves
+   `razTalLang_inBQPA` via explicit parallel Forrelation + reversible unary-thermometer threshold
+   circuits `razTalElemCircuit` (`O(n^4)` queries, `O(n^8)` qubits and elementary gates), and
+   concludes `raz_tal_oracle_separation_bqp_not_in_ph : ∃ A L, InBQPA A L ∧ ¬ InPHA A L`.
 
 ## Scope Notes
 
-- `InBQPA` is formalized via polynomial-qubit, polynomial-query, polynomial-gate orthogonal
-  quantum query circuits (`QuantumQueryAlg`), and the witness circuit family `razTalDeciderAlg`
-  is explicitly uniform (parallel repetitions of `forrelation1QueryAlg n` on unary inputs `1^n`
-  with `n ≥ 2`, and a `0`-query constant-reject circuit otherwise).
+- `InBQPA` is formalized via length-indexed, `Primrec`-uniform families of well-formed elementary
+  quantum query circuits (`ElemQuantumCircuit`) over the finite universal real-orthogonal gate set
+  `{X, CNOT, CCNOT, H, cH0}` plus diagonal oracle phase queries, initialized to
+  `|x⟩ ⊗ |0^{a(|x|)}⟩` and measuring a single designated output qubit `outQubit`. Every resource
+  metric (`numQubits`, `numQueries`, `gateCount`) is computed directly from the circuit syntax.
+  Uniformity uses oracle-independent primitive recursion (`Primrec`, slightly broader than
+  `P`-uniformity on oracle-independent unary languages while remaining strictly countable and
+  oracle-blind, so `inBQPA_nonvacuous_unary` holds for every oracle `A`); the concrete witness
+  `razTalElemCircuit` is constructed by explicit nested polynomial loops (`O(n^8)` gates/qubits,
+  `O(n^4)` queries).
 - `InPHA` is formalized directly over physical two-tape oracle Turing machines
   (`PNP.OracleTapeMachine.evalCode`), so `PNP.OracleComplexityClasses.InPA` and `InNPA` embed
   literally at levels `0` and `1`.
@@ -1279,236 +1292,2181 @@ theorem razTalLang_not_inPA : ¬ InPA razTalOracle razTalLang :=
 theorem razTalLang_not_inNPA : ¬ InNPA razTalOracle razTalLang :=
   fun h => razTalLang_not_inPHA (inNPA_imp_inPHA h)
 
-/-! ## Section 5: Relativized `BQP^A` Upper Bound & Main Separation Theorem -/
+/-! ## Section 5: Uniform Elementary-Gate `BQP^A`, Non-Vacuity, and Main Separation Theorem -/
+
+/-- Elementary quantum gate or diagonal oracle phase query acting on qubit indices in `Nat`.
+The non-oracle gates `{X, CNOT, CCNOT, H, cH0}` form a finite universal real-orthogonal gate
+basis; out-of-range or colliding wire indices act as the identity, while `WellFormed` enforces
+strict in-bounds and distinct-wire indices. -/
+inductive ElemQuantumGate : Type where
+  -- Pauli-`X` bit flip on qubit `t`.
+  | x (t : Nat)
+  -- Controlled-NOT flipping `t` when `c = true`.
+  | cnot (c t : Nat)
+  -- Toffoli (CCNOT) flipping `t` when `c₁ = true` and `c₂ = true`.
+  | ccnot (c₁ c₂ t : Nat)
+  -- Single-qubit Hadamard `H` on qubit `t`.
+  | hadamard (t : Nat)
+  -- Controlled-Hadamard applying `H` to `t` when `c = false`.
+  | ch0 (c t : Nat)
+  -- Diagonal oracle phase query `|z⟩ ↦ (-1)^{A(z(w₀), …, z(w_{m-1}))} |z⟩` on `wires`.
+  | oracleQuery (wires : List Nat)
+  deriving DecidableEq
+
+/-- Indicator returning `true` iff an elementary quantum gate is an oracle phase query. -/
+def ElemQuantumGate.isQuery : ElemQuantumGate → Bool
+  | .oracleQuery _ => true
+  | _ => false
+
+/-- Indicator returning `true` iff an elementary quantum gate is classical reversible
+(`X`, `CNOT`, or `CCNOT`). -/
+def ElemQuantumGate.isClassical : ElemQuantumGate → Bool
+  | .x _ | .cnot _ _ | .ccnot _ _ _ => true
+  | _ => false
+
+/-- Well-formedness of an `ElemQuantumGate` on `q` qubits: all wire indices lie in `0..q-1`,
+controlled gates have control(s) distinct from target, and oracle queries read at most `q`
+wires. -/
+def ElemQuantumGate.WellFormed (q : Nat) : ElemQuantumGate → Prop
+  | .x t => t < q
+  | .cnot c t => c < q ∧ t < q ∧ c ≠ t
+  | .ccnot c₁ c₂ t => c₁ < q ∧ c₂ < q ∧ t < q ∧ c₁ ≠ t ∧ c₂ ≠ t
+  | .hadamard t => t < q
+  | .ch0 c t => c < q ∧ t < q ∧ c ≠ t
+  | .oracleQuery wires => wires.length ≤ q ∧ ∀ w ∈ wires, w < q
+
+/-- Elementary quantum query circuit on `n` input qubits (initialized to `|x⟩`) and `numAncillas`
+clean `|0⟩`-initialized ancillas (total `n + numAncillas` qubits), measuring computational-basis
+qubit `outQubit` after executing `gates` in order. -/
+structure ElemQuantumCircuit : Type where
+  -- Number of clean `|0⟩`-initialized ancilla qubits beyond the `n` input qubits.
+  numAncillas : Nat
+  -- Index of the designated measured output qubit.
+  outQubit : Nat
+  -- Ordered list of elementary gates and oracle phase queries.
+  gates : List ElemQuantumGate
+  deriving DecidableEq
+
+/-- Total qubit count `n + C.numAncillas` of `C` on inputs of length `n`. -/
+def ElemQuantumCircuit.numQubits (C : ElemQuantumCircuit) (n : Nat) : Nat := n + C.numAncillas
+
+/-- Actual elementary gate count `C.gates.length` of `C`. -/
+def ElemQuantumCircuit.gateCount (C : ElemQuantumCircuit) : Nat := C.gates.length
+
+/-- Actual oracle query count of `C`. -/
+def ElemQuantumCircuit.numQueries (C : ElemQuantumCircuit) : Nat :=
+  C.gates.countP ElemQuantumGate.isQuery
+
+/-- Well-formedness of an `ElemQuantumCircuit` on input length `n`. -/
+def ElemQuantumCircuit.WellFormed (C : ElemQuantumCircuit) (n : Nat) : Prop :=
+  C.outQubit < n + C.numAncillas ∧ ∀ g ∈ C.gates, g.WellFormed (n + C.numAncillas)
+
+/-! ### `Primcodable` Encoding for Uniform Elementary Quantum Circuits -/
+
+/-- Sum-and-product representation of `ElemQuantumGate` used for `Primcodable`. -/
+abbrev ElemQuantumGateRep : Type :=
+  Nat ⊕ (Nat × Nat) ⊕ (Nat × Nat × Nat) ⊕ Nat ⊕ (Nat × Nat) ⊕ List Nat
+
+/-- Equivalence between `ElemQuantumGate` and `ElemQuantumGateRep`. -/
+def elemQuantumGateEquiv : ElemQuantumGate ≃ ElemQuantumGateRep where
+  toFun
+    | .x t => Sum.inl t
+    | .cnot c t => Sum.inr (Sum.inl (c, t))
+    | .ccnot c₁ c₂ t => Sum.inr (Sum.inr (Sum.inl (c₁, c₂, t)))
+    | .hadamard t => Sum.inr (Sum.inr (Sum.inr (Sum.inl t)))
+    | .ch0 c t => Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inl (c, t)))))
+    | .oracleQuery ws => Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr ws))))
+  invFun
+    | Sum.inl t => .x t
+    | Sum.inr (Sum.inl (c, t)) => .cnot c t
+    | Sum.inr (Sum.inr (Sum.inl (c₁, c₂, t))) => .ccnot c₁ c₂ t
+    | Sum.inr (Sum.inr (Sum.inr (Sum.inl t))) => .hadamard t
+    | Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inl (c, t))))) => .ch0 c t
+    | Sum.inr (Sum.inr (Sum.inr (Sum.inr (Sum.inr ws)))) => .oracleQuery ws
+  left_inv g := by cases g <;> rfl
+  right_inv r := by rcases r with t | (⟨c, t⟩ | (⟨c₁, c₂, t⟩ | (t | (⟨c, t⟩ | ws)))) <;> rfl
+
+/-- `Primcodable` instance on `ElemQuantumGate`. -/
+instance instPrimcodableElemQuantumGate : Primcodable ElemQuantumGate :=
+  Primcodable.ofEquiv ElemQuantumGateRep elemQuantumGateEquiv
+
+/-- Product representation of `ElemQuantumCircuit` used for `Primcodable`. -/
+abbrev ElemQuantumCircuitRep : Type := Nat × Nat × List ElemQuantumGate
+
+/-- Equivalence between `ElemQuantumCircuit` and `ElemQuantumCircuitRep`. -/
+def elemQuantumCircuitEquiv : ElemQuantumCircuit ≃ ElemQuantumCircuitRep where
+  toFun C := (C.numAncillas, C.outQubit, C.gates)
+  invFun r := ⟨r.1, r.2.1, r.2.2⟩
+  left_inv C := by cases C; rfl
+  right_inv r := by rcases r with ⟨_, _, _⟩; rfl
+
+/-- `Primcodable` instance on `ElemQuantumCircuit`. -/
+instance instPrimcodableElemQuantumCircuit : Primcodable ElemQuantumCircuit :=
+  Primcodable.ofEquiv ElemQuantumCircuitRep elemQuantumCircuitEquiv
+
+/-- `ElemQuantumGate.x` is primitive recursive. -/
+private theorem primrec_elemGate_x : Primrec ElemQuantumGate.x :=
+  (Primrec.of_equiv_symm (e := elemQuantumGateEquiv)).comp Primrec.sumInl
+
+/-- `ElemQuantumGate.cnot` is primitive recursive. -/
+private theorem primrec_elemGate_cnot : Primrec₂ ElemQuantumGate.cnot :=
+  (Primrec.of_equiv_symm (e := elemQuantumGateEquiv)).comp (Primrec.sumInr.comp Primrec.sumInl)
+
+/-- `ElemQuantumGate.ccnot` is primitive recursive on `Nat × Nat × Nat`. -/
+private theorem primrec_elemGate_ccnot :
+    Primrec (fun p : Nat × Nat × Nat => ElemQuantumGate.ccnot p.1 p.2.1 p.2.2) :=
+  (Primrec.of_equiv_symm (e := elemQuantumGateEquiv)).comp
+    (Primrec.sumInr.comp (Primrec.sumInr.comp Primrec.sumInl))
+
+/-- `ElemQuantumGate.hadamard` is primitive recursive. -/
+private theorem primrec_elemGate_hadamard : Primrec ElemQuantumGate.hadamard :=
+  (Primrec.of_equiv_symm (e := elemQuantumGateEquiv)).comp
+    (Primrec.sumInr.comp (Primrec.sumInr.comp (Primrec.sumInr.comp Primrec.sumInl)))
+
+/-- `ElemQuantumGate.ch0` is primitive recursive. -/
+private theorem primrec_elemGate_ch0 : Primrec₂ ElemQuantumGate.ch0 :=
+  (Primrec.of_equiv_symm (e := elemQuantumGateEquiv)).comp
+    (Primrec.sumInr.comp (Primrec.sumInr.comp
+      (Primrec.sumInr.comp (Primrec.sumInr.comp Primrec.sumInl))))
+
+/-- `ElemQuantumGate.oracleQuery` is primitive recursive. -/
+private theorem primrec_elemGate_oracleQuery : Primrec ElemQuantumGate.oracleQuery :=
+  (Primrec.of_equiv_symm (e := elemQuantumGateEquiv)).comp
+    (Primrec.sumInr.comp (Primrec.sumInr.comp
+      (Primrec.sumInr.comp (Primrec.sumInr.comp Primrec.sumInr))))
+
+/-- `ElemQuantumCircuit.mk` is primitive recursive on `ElemQuantumCircuitRep`. -/
+private theorem primrec_elemCircuit_mk :
+    Primrec (fun r : ElemQuantumCircuitRep => ElemQuantumCircuit.mk r.1 r.2.1 r.2.2) :=
+  Primrec.of_equiv_symm (e := elemQuantumCircuitEquiv)
+
+/-! ### Exact Orthogonal Quantum Semantics of `ElemQuantumCircuit` -/
+
+/-- Flip bit `t` of a `q`-bit vector `z`. -/
+def flipBit {q : Nat} (z : BitVecN q) (t : Fin q) : BitVecN q :=
+  Function.update z t (!(z t))
+
+/-- `flipBit` is an involution on `BitVecN q`. -/
+@[simp] theorem flipBit_invol {q : Nat} (z : BitVecN q) (t : Fin q) :
+    flipBit (flipBit z t) t = z := by
+  funext i; by_cases hi : i = t
+  · subst hi; simp [flipBit]
+  · simp [flipBit, hi]
+
+/-- Classical reversible basis action of an `ElemQuantumGate` on `BitVecN q`. -/
+def execClassicalGate (q : Nat) (g : ElemQuantumGate) (z : BitVecN q) : BitVecN q :=
+  match g with
+  | .x t => if ht : t < q then flipBit z ⟨t, ht⟩ else z
+  | .cnot c t =>
+      if h : c < q ∧ t < q ∧ c ≠ t then
+        if z ⟨c, h.1⟩ then flipBit z ⟨t, h.2.1⟩ else z
+      else z
+  | .ccnot c₁ c₂ t =>
+      if h : c₁ < q ∧ c₂ < q ∧ t < q ∧ c₁ ≠ t ∧ c₂ ≠ t then
+        if z ⟨c₁, h.1⟩ && z ⟨c₂, h.2.1⟩ then flipBit z ⟨t, h.2.2.1⟩ else z
+      else z
+  | _ => z
+
+/-- Every `execClassicalGate` is an involution on `BitVecN q`. -/
+theorem execClassicalGate_invol (q : Nat) (g : ElemQuantumGate) (z : BitVecN q) :
+    execClassicalGate q g (execClassicalGate q g z) = z := by
+  cases g with
+  | x t =>
+      simp only [execClassicalGate]
+      by_cases ht : t < q <;> simp [ht]
+  | cnot c t =>
+      by_cases h : c < q ∧ t < q ∧ c ≠ t
+      · rcases h with ⟨hcq, htq, hne_nat⟩
+        have hstep : ∀ w : BitVecN q, execClassicalGate q (ElemQuantumGate.cnot c t) w =
+            if w ⟨c, hcq⟩ then flipBit w ⟨t, htq⟩ else w := fun w => by
+          simp [execClassicalGate, hcq, htq, hne_nat]
+        rw [hstep, hstep]
+        have hne : (⟨c, hcq⟩ : Fin q) ≠ ⟨t, htq⟩ := fun heq => hne_nat (Fin.mk.inj heq)
+        cases hc : z ⟨c, hcq⟩
+        · simp [hc]
+        · have hc' : flipBit z ⟨t, htq⟩ ⟨c, hcq⟩ = true := by simp [flipBit, hne, hc]
+          simp [hc, hc']
+      · simp [execClassicalGate, h]
+  | ccnot c₁ c₂ t =>
+      by_cases h : c₁ < q ∧ c₂ < q ∧ t < q ∧ c₁ ≠ t ∧ c₂ ≠ t
+      · rcases h with ⟨h1, h2, htq, hne1_n, hne2_n⟩
+        have hstep : ∀ w : BitVecN q, execClassicalGate q (ElemQuantumGate.ccnot c₁ c₂ t) w =
+            if w ⟨c₁, h1⟩ && w ⟨c₂, h2⟩ then flipBit w ⟨t, htq⟩ else w := fun w => by
+          simp [execClassicalGate, h1, h2, htq, hne1_n, hne2_n]
+        rw [hstep, hstep]
+        have hne1 : (⟨c₁, h1⟩ : Fin q) ≠ ⟨t, htq⟩ := fun heq => hne1_n (Fin.mk.inj heq)
+        have hne2 : (⟨c₂, h2⟩ : Fin q) ≠ ⟨t, htq⟩ := fun heq => hne2_n (Fin.mk.inj heq)
+        cases hc : z ⟨c₁, h1⟩ && z ⟨c₂, h2⟩
+        · simp [hc]
+        · have hc' : (flipBit z ⟨t, htq⟩ ⟨c₁, h1⟩ && flipBit z ⟨t, htq⟩ ⟨c₂, h2⟩) = true := by
+            simp [flipBit, hne1, hne2, hc]
+          simp [hc, hc']
+      · simp [execClassicalGate, h]
+  | hadamard _ | ch0 _ _ | oracleQuery _ => rfl
+
+/-- Left-to-right composition of classical reversible gate actions on `BitVecN q`. -/
+def execClassicalList (q : Nat) : List ElemQuantumGate → BitVecN q → BitVecN q
+  | [], z => z
+  | g :: gs, z => execClassicalList q gs (execClassicalGate q g z)
+
+/-- `execClassicalList` distributes over list concatenation. -/
+theorem execClassicalList_append (q : Nat) (gs₁ gs₂ : List ElemQuantumGate) (z : BitVecN q) :
+    execClassicalList q (gs₁ ++ gs₂) z = execClassicalList q gs₂ (execClassicalList q gs₁ z) := by
+  induction gs₁ generalizing z with
+  | nil => rfl
+  | cons g gs₁ ih => exact ih (execClassicalGate q g z)
+
+/-- Single-qubit Hadamard `H` acting on qubit `t` of a `q`-qubit real state vector. -/
+noncomputable def applyHadamard1 {q : Nat} (t : Fin q) (ψ : BitVecN q → ℝ) (z : BitVecN q) : ℝ :=
+  (Real.sqrt 2)⁻¹ *
+    (ψ (Function.update z t false) + boolSign (z t) * ψ (Function.update z t true))
+
+/-- Single-qubit Hadamard preserves squared Euclidean norm on `BitVecN q`. -/
+theorem applyHadamard1_norm_sq {q : Nat} (t : Fin q) (ψ : BitVecN q → ℝ) :
+    ∑ z : BitVecN q, applyHadamard1 t ψ z ^ 2 = ∑ z : BitVecN q, ψ z ^ 2 := by
+  let e : BitVecN q ≃ (Bool × ({i : Fin q // i ≠ t} → Bool)) :=
+    { toFun := fun z => (z t, fun i => z i.1)
+      invFun := fun p i => if h : i = t then p.1 else p.2 ⟨i, h⟩
+      left_inv := fun z => by funext i; dsimp only; split_ifs with h; exact h ▸ rfl; rfl
+      right_inv := fun p => Prod.ext (by simp) (funext fun i => by simp [i.2]) }
+  rw [← Equiv.sum_comp e.symm, ← Equiv.sum_comp e.symm,
+    Fintype.sum_prod_type_right, Fintype.sum_prod_type_right]
+  congr 1; funext rest
+  simp only [Fintype.sum_bool, applyHadamard1]
+  have hval : ∀ b : Bool, e.symm (b, rest) t = b := fun b => by simp [e]
+  have hupd : ∀ b b' : Bool, Function.update (e.symm (b, rest)) t b' = e.symm (b', rest) := by
+    intro b b'; funext i; simp only [Function.update, e, Equiv.coe_fn_symm_mk]
+    split_ifs with hi
+    · subst hi; rfl
+    · rfl
+  rw [hval true, hval false, hupd true false, hupd true true, hupd false false, hupd false true]
+  simp only [boolSign, ↓reduceIte, Bool.false_eq_true]
+  have h2 : ((Real.sqrt 2)⁻¹) ^ 2 = (2 : ℝ)⁻¹ := by rw [inv_pow, Real.sq_sqrt (by norm_num)]
+  calc
+    ((Real.sqrt 2)⁻¹ * (ψ (e.symm (false, rest)) + -1 * ψ (e.symm (true, rest)))) ^ 2 +
+        ((Real.sqrt 2)⁻¹ * (ψ (e.symm (false, rest)) + 1 * ψ (e.symm (true, rest)))) ^ 2
+        = ((Real.sqrt 2)⁻¹) ^ 2 *
+            (2 * (ψ (e.symm (true, rest)) ^ 2 + ψ (e.symm (false, rest)) ^ 2)) := by ring
+    _ = ψ (e.symm (true, rest)) ^ 2 + ψ (e.symm (false, rest)) ^ 2 := by rw [h2]; ring
+
+/-- Controlled-Hadamard applying `H` to `t` when `c = false` and identity when `c = true`. -/
+noncomputable def applyCH0 {q : Nat} (c t : Fin q) (ψ : BitVecN q → ℝ) (z : BitVecN q) : ℝ :=
+  if z c then ψ z else applyHadamard1 t ψ z
+
+/-- Controlled-Hadamard (`c ≠ t`) preserves squared Euclidean norm on `BitVecN q`. -/
+theorem applyCH0_norm_sq {q : Nat} {c t : Fin q} (hct : c ≠ t) (ψ : BitVecN q → ℝ) :
+    ∑ z : BitVecN q, applyCH0 c t ψ z ^ 2 = ∑ z : BitVecN q, ψ z ^ 2 := by
+  let ψ0 : BitVecN q → ℝ := fun z => if z c then 0 else ψ z
+  let ψ1 : BitVecN q → ℝ := fun z => if z c then ψ z else 0
+  have hterm : ∀ z : BitVecN q, applyCH0 c t ψ z ^ 2 = applyHadamard1 t ψ0 z ^ 2 + ψ1 z ^ 2 := by
+    intro z
+    have hc0 : Function.update z t false c = z c := Function.update_of_ne hct _ _
+    have hc1 : Function.update z t true c = z c := Function.update_of_ne hct _ _
+    cases hzc : z c
+    · simp only [applyCH0, hzc, Bool.false_eq_true, ↓reduceIte, ψ1, zero_pow two_ne_zero, add_zero]
+      congr 1; simp only [applyHadamard1, ψ0, hc0, hc1, hzc, Bool.false_eq_true, ↓reduceIte]
+    · simp only [applyCH0, hzc, ↓reduceIte, ψ1]
+      have h0 : applyHadamard1 t ψ0 z = 0 := by simp [applyHadamard1, ψ0, hc0, hc1, hzc]
+      rw [h0]; ring
+  simp_rw [hterm]; rw [Finset.sum_add_distrib, applyHadamard1_norm_sq, ← Finset.sum_add_distrib]
+  congr 1; funext z; cases hzc : z c <;> simp [ψ0, ψ1, hzc]
+
+/-- Exact real-orthogonal action of a single `ElemQuantumGate` on a `q`-qubit state vector. -/
+noncomputable def applyElemGate (q : Nat) (A : Word → Bool) (g : ElemQuantumGate)
+    (ψ : BitVecN q → ℝ) : BitVecN q → ℝ :=
+  match g with
+  | .x _ | .cnot _ _ | .ccnot _ _ _ => fun z => ψ (execClassicalGate q g z)
+  | .hadamard t => if ht : t < q then applyHadamard1 ⟨t, ht⟩ ψ else ψ
+  | .ch0 c t => if h : c < q ∧ t < q ∧ c ≠ t then applyCH0 ⟨c, h.1⟩ ⟨t, h.2.1⟩ ψ else ψ
+  | .oracleQuery wires =>
+      phaseOracleApply
+        (fun z => A (wires.map fun w => if hw : w < q then z ⟨w, hw⟩ else false)) ψ
+
+/-- Every `ElemQuantumGate` preserves squared Euclidean norm. -/
+theorem applyElemGate_norm_sq (q : Nat) (A : Word → Bool) (g : ElemQuantumGate)
+    (ψ : BitVecN q → ℝ) :
+    ∑ z : BitVecN q, applyElemGate q A g ψ z ^ 2 = ∑ z : BitVecN q, ψ z ^ 2 := by
+  have hcl : ∀ (g₀ : ElemQuantumGate),
+      (∑ z : BitVecN q, ψ (execClassicalGate q g₀ z) ^ 2) = ∑ z : BitVecN q, ψ z ^ 2 := fun g₀ =>
+    Equiv.sum_comp
+      ⟨execClassicalGate q g₀, execClassicalGate q g₀, execClassicalGate_invol q g₀,
+        execClassicalGate_invol q g₀⟩ (fun z => ψ z ^ 2)
+  cases g with
+  | x t => exact hcl (.x t)
+  | cnot c t => exact hcl (.cnot c t)
+  | ccnot c₁ c₂ t => exact hcl (.ccnot c₁ c₂ t)
+  | hadamard t =>
+      simp only [applyElemGate]; split_ifs with ht
+      · exact applyHadamard1_norm_sq ⟨t, ht⟩ ψ
+      · rfl
+  | ch0 c t =>
+      simp only [applyElemGate]; split_ifs with h
+      · exact applyCH0_norm_sq (fun heq => h.2.2 (Fin.mk.inj heq)) ψ
+      · rfl
+  | oracleQuery wires => exact phaseOracle_norm_sq _ ψ
+
+/-- Left-to-right quantum state evolution under a list of `ElemQuantumGate`s. -/
+noncomputable def applyElemGates (q : Nat) (A : Word → Bool) :
+    List ElemQuantumGate → (BitVecN q → ℝ) → (BitVecN q → ℝ)
+  | [], ψ => ψ
+  | g :: gs, ψ => applyElemGates q A gs (applyElemGate q A g ψ)
+
+/-- `applyElemGates` distributes over list concatenation. -/
+theorem applyElemGates_append (q : Nat) (A : Word → Bool)
+    (gs₁ gs₂ : List ElemQuantumGate) (ψ : BitVecN q → ℝ) :
+    applyElemGates q A (gs₁ ++ gs₂) ψ =
+      applyElemGates q A gs₂ (applyElemGates q A gs₁ ψ) := by
+  induction gs₁ generalizing ψ with
+  | nil => rfl
+  | cons g gs₁ ih => exact ih (applyElemGate q A g ψ)
+
+/-- Every list of `ElemQuantumGate`s preserves squared Euclidean norm. -/
+theorem applyElemGates_norm_sq (q : Nat) (A : Word → Bool)
+    (gs : List ElemQuantumGate) (ψ : BitVecN q → ℝ) :
+    ∑ z : BitVecN q, applyElemGates q A gs ψ z ^ 2 = ∑ z : BitVecN q, ψ z ^ 2 := by
+  induction gs generalizing ψ with
+  | nil => rfl
+  | cons g gs ih => rw [applyElemGates, ih, applyElemGate_norm_sq]
+
+/-- Pullback of any computational-basis measurement event through a purely classical reversible
+gate list `gs`. -/
+theorem applyElemGates_classical_sum (q : Nat) (A : Word → Bool)
+    (gs : List ElemQuantumGate) (hcl : ∀ g ∈ gs, g.isClassical = true) :
+    ∀ (P : BitVecN q → Bool) (ψ : BitVecN q → ℝ),
+      (∑ z : BitVecN q, if P z then applyElemGates q A gs ψ z ^ 2 else 0) =
+        ∑ z : BitVecN q, if P (execClassicalList q gs z) then ψ z ^ 2 else 0 := by
+  induction gs with
+  | nil => intro P ψ; rfl
+  | cons g gs ih =>
+      intro P ψ
+      have hg : g.isClassical = true := hcl g (List.mem_cons_self ..)
+      have hgs : ∀ g' ∈ gs, g'.isClassical = true :=
+        fun g' hg' => hcl g' (List.mem_cons_of_mem _ hg')
+      rw [applyElemGates, ih hgs P (applyElemGate q A g ψ)]
+      have happ : applyElemGate q A g ψ = fun z => ψ (execClassicalGate q g z) := by
+        cases g <;> simp [ElemQuantumGate.isClassical] at hg <;> rfl
+      rw [happ]
+      let e : BitVecN q ≃ BitVecN q :=
+        ⟨execClassicalGate q g, execClassicalGate q g,
+          execClassicalGate_invol q g, execClassicalGate_invol q g⟩
+      rw [← Equiv.sum_comp e]
+      apply Finset.sum_congr rfl; intro w _
+      dsimp only [e, Equiv.coe_fn_mk, execClassicalList]
+      rw [execClassicalGate_invol]
+      rfl
+
+/-- Initial computational basis state `|x⟩ ⊗ |0^a⟩` on `x.length + a` qubits. -/
+def initWordKet (x : Word) (a : Nat) (z : BitVecN (x.length + a)) : ℝ :=
+  if (∀ i : Fin x.length, z ⟨i.1, by omega⟩ = x[i.1]'i.2) ∧
+     (∀ j : Fin a, z ⟨x.length + j.1, by omega⟩ = false) then 1 else 0
+
+/-- Canonical computational basis vector `x ++ 0^a` in `BitVecN (x.length + a)`. -/
+def initWordVec (x : Word) (a : Nat) : BitVecN (x.length + a) :=
+  fun i => if h : i.1 < x.length then x[i.1]'h else false
+
+/-- `initWordKet x a` is the indicator of `initWordVec x a`. -/
+theorem initWordKet_eq_ite (x : Word) (a : Nat) (z : BitVecN (x.length + a)) :
+    initWordKet x a z = if z = initWordVec x a then 1 else 0 := by
+  unfold initWordKet
+  have hiff :
+      ((∀ i : Fin x.length, z ⟨i.1, by omega⟩ = x[i.1]'i.2) ∧
+       (∀ j : Fin a, z ⟨x.length + j.1, by omega⟩ = false)) ↔ z = initWordVec x a := by
+    constructor
+    · rintro ⟨hx, ha⟩; funext i; unfold initWordVec
+      split_ifs with hi
+      · exact hx ⟨i.1, hi⟩
+      · have hidx : (⟨x.length + (i.1 - x.length), by omega⟩ : Fin (x.length + a)) = i := by
+          ext; dsimp only; omega
+        simpa [hidx] using ha ⟨i.1 - x.length, by omega⟩
+    · rintro rfl
+      exact ⟨fun i => by simp [initWordVec, i.isLt],
+        fun j => by simp only [initWordVec]; exact dite_eq_right (by omega)⟩
+  by_cases hz : z = initWordVec x a
+  · rw [ite_eq_left (hiff.mpr hz), ite_eq_left hz]
+  · rw [ite_eq_right (mt hiff.mp hz), ite_eq_right hz]
+
+/-- `initWordKet x a` has exact unit norm. -/
+theorem initWordKet_norm_sq (x : Word) (a : Nat) :
+    ∑ z : BitVecN (x.length + a), initWordKet x a z ^ 2 = 1 := by
+  simp_rw [initWordKet_eq_ite]; simp
+
+/-- Final quantum state vector of `C : ElemQuantumCircuit` on input word `x` relative to `A`. -/
+noncomputable def runElemCircuit (C : ElemQuantumCircuit) (A : Word → Bool) (x : Word) :
+    BitVecN (x.length + C.numAncillas) → ℝ :=
+  applyElemGates (x.length + C.numAncillas) A C.gates (initWordKet x C.numAncillas)
+
+/-- The final state of every `ElemQuantumCircuit` has exact unit norm. -/
+theorem runElemCircuit_norm_sq (C : ElemQuantumCircuit) (A : Word → Bool) (x : Word) :
+    ∑ z : BitVecN (x.length + C.numAncillas), runElemCircuit C A x z ^ 2 = 1 := by
+  unfold runElemCircuit; rw [applyElemGates_norm_sq, initWordKet_norm_sq]
+
+/-- Acceptance probability of `C : ElemQuantumCircuit` on input `x` relative to oracle `A`:
+probability of measuring `true` on the designated output qubit `C.outQubit`. -/
+noncomputable def elemAcceptProb (C : ElemQuantumCircuit) (A : Word → Bool) (x : Word) : ℝ :=
+  if ho : C.outQubit < x.length + C.numAncillas then
+    ∑ z : BitVecN (x.length + C.numAncillas),
+      if z ⟨C.outQubit, ho⟩ then runElemCircuit C A x z ^ 2 else 0
+  else 0
+
+/-- Every `ElemQuantumCircuit` has acceptance probability in `[0, 1]`. -/
+theorem elemAcceptProb_bounds (C : ElemQuantumCircuit) (A : Word → Bool) (x : Word) :
+    0 ≤ elemAcceptProb C A x ∧ elemAcceptProb C A x ≤ 1 := by
+  unfold elemAcceptProb; split_ifs with ho
+  · refine ⟨Finset.sum_nonneg fun _ _ => by split_ifs <;> positivity, ?_⟩
+    calc
+      (∑ z : BitVecN (x.length + C.numAncillas),
+          if z ⟨C.outQubit, ho⟩ then runElemCircuit C A x z ^ 2 else 0)
+          ≤ ∑ z : BitVecN (x.length + C.numAncillas), runElemCircuit C A x z ^ 2 :=
+        Finset.sum_le_sum fun _ _ => by split_ifs <;> [exact le_rfl; exact sq_nonneg _]
+      _ = 1 := runElemCircuit_norm_sq C A x
+  · norm_num
+
+/-! ### Non-Vacuous Uniform `InBQPA` Definition & Three Non-Vacuity Theorems -/
 
 /-- Relativized bounded-error quantum polynomial time (`BQP^A`): `L` is decided with two-sided
-error `≤ 1/3` by a family of orthogonal quantum query circuits (`QuantumQueryAlg`) with
-polynomially bounded qubit count, query count, and elementary gate count. -/
+error `≤ 1/3` by a primitive-recursively uniform (`Primrec`) length-indexed family of well-formed
+elementary quantum query circuits `C : Nat → ElemQuantumCircuit` over the finite universal real
+gate set `{X, CNOT, CCNOT, H, cH0}` plus diagonal oracle phase queries, initialized to
+`|x⟩ ⊗ |0^{a(|x|)}⟩` and measuring a single output qubit `outQubit`, with polynomially bounded
+qubit count, query count, and actual gate-list length `gates.length`. -/
 def InBQPA (A : Word → Bool) (L : Word → Bool) : Prop :=
-  ∃ (c_q d_q c_qry d_qry c_g d_g : Nat)
-    (S : Word → Type) (_ : ∀ x, Fintype (S x))
-    (alg : ∀ x : Word, QuantumQueryAlg (S x)),
-    ∀ x : Word,
-      (alg x).numQubits ≤ c_q * (x.length + 1) ^ d_q ∧
-      (alg x).numQueries ≤ c_qry * (x.length + 1) ^ d_qry ∧
-      (alg x).gateCount ≤ c_g * (x.length + 1) ^ d_g ∧
-      (L x = true → (2 / 3 : ℝ) ≤ algAcceptProb (alg x) A) ∧
-      (L x = false → algAcceptProb (alg x) A ≤ 1 / 3)
+  ∃ (c_q d_q c_qry d_qry c_g d_g : Nat) (C : Nat → ElemQuantumCircuit),
+    Primrec C ∧
+    (∀ n : Nat,
+      (C n).WellFormed n ∧
+      (C n).numQubits n ≤ c_q * (n + 1) ^ d_q ∧
+      (C n).numQueries ≤ c_qry * (n + 1) ^ d_qry ∧
+      (C n).gateCount ≤ c_g * (n + 1) ^ d_g) ∧
+    (∀ x : Word,
+      (L x = true → (2 / 3 : ℝ) ≤ elemAcceptProb (C x.length) A x) ∧
+      (L x = false → elemAcceptProb (C x.length) A x ≤ 1 / 3))
 
-/-- Trivial `0`-qubit, `0`-query, `0`-gate constant-reject `QuantumQueryAlg Unit`. -/
-def constRejectQuantumAlg : QuantumQueryAlg Unit where
-  numQubits := 0
-  card_eq := by simp
-  numQueries := 0
-  gateCount := 0
-  initState := fun _ => 1
-  init_norm_sq := by simp
-  layer := fun _ => ⟨id, fun _ => rfl⟩
-  queryWord := fun q => Fin.elim0 q
-  accept := fun _ => false
+/-- **Uniform Unary Diagonalization Non-Vacuity (`inBQPA_nonvacuous_unary`):**
+For every oracle `A : Word → Bool`, there exists a **unary** language `L` that is NOT in
+`InBQPA A`. In particular, uniform `InBQPA` circuits cannot cheat by hardcoding unary slices
+`L(1^n)`. -/
+theorem inBQPA_nonvacuous_unary (A : Word → Bool) :
+    ∃ L : Word → Bool,
+      (∀ x : Word, L x = true → x = List.replicate x.length true) ∧ ¬ InBQPA A L := by
+  classical
+  let diagL : Word → Bool := fun x =>
+    if x = List.replicate x.length true then
+      let code := Denumerable.ofNat Nat.Partrec.Code x.length
+      if ∃ m : Nat, m ∈ code.eval x.length ∧
+          ∃ C : ElemQuantumCircuit, Encodable.decode m = some C ∧
+            (1 / 2 : ℝ) ≤ elemAcceptProb C A x then
+        false
+      else true
+    else false
+  refine ⟨diagL, ?_, ?_⟩
+  · intro x hx; dsimp only [diagL] at hx
+    by_cases h1 : x = List.replicate x.length true
+    · exact h1
+    · rw [ite_eq_right h1] at hx; cases hx
+  · rintro ⟨_, _, _, _, _, _, C, hprim, _, hdec⟩
+    have hpart : Nat.Partrec (fun n => Part.some (Encodable.encode (C n))) :=
+      Nat.Partrec.of_primrec (Primrec.nat_iff.mp (Primrec.encode_iff.mpr hprim))
+    obtain ⟨code, hcode⟩ := Nat.Partrec.Code.exists_code.mp hpart
+    let e : Nat := Encodable.encode code
+    let x : Word := List.replicate e true
+    have hx_len : x.length = e := List.length_replicate
+    have hx_rep : x = List.replicate x.length true := by simp [x]
+    have hof : Denumerable.ofNat Nat.Partrec.Code x.length = code := by
+      rw [hx_len]; exact Denumerable.ofNat_encode code
+    have heval : code.eval x.length = Part.some (Encodable.encode (C x.length)) :=
+      congrFun hcode x.length
+    have hex_iff :
+        (∃ m : Nat, m ∈ (Denumerable.ofNat Nat.Partrec.Code x.length).eval x.length ∧
+          ∃ C' : ElemQuantumCircuit, Encodable.decode m = some C' ∧
+            (1 / 2 : ℝ) ≤ elemAcceptProb C' A x) ↔
+          (1 / 2 : ℝ) ≤ elemAcceptProb (C x.length) A x := by
+      rw [hof, heval]
+      constructor
+      · rintro ⟨m, hm, C', hdm, hge⟩
+        have hm' : m = Encodable.encode (C x.length) := Part.mem_some_iff.mp hm
+        subst hm'; rw [Encodable.encodek] at hdm
+        exact (Option.some.inj hdm) ▸ hge
+      · intro hge
+        exact ⟨Encodable.encode (C x.length), Part.mem_some _, C x.length,
+          Encodable.encodek _, hge⟩
+    by_cases hhalf : (1 / 2 : ℝ) ≤ elemAcceptProb (C x.length) A x
+    · have hLfalse : diagL x = false := by
+        dsimp only [diagL]; rw [ite_eq_left hx_rep, ite_eq_left (hex_iff.mpr hhalf)]
+      linarith [(hdec x).2 hLfalse]
+    · have hLtrue : diagL x = true := by
+        dsimp only [diagL]; rw [ite_eq_left hx_rep, ite_eq_right (mt hex_iff.mp hhalf)]
+      linarith [(hdec x).1 hLtrue]
 
-/-- `constRejectQuantumAlg` accepts with exact probability `0` on every oracle `A`. -/
-theorem constRejectQuantumAlg_acceptProb (A : Word → Bool) :
-    algAcceptProb constRejectQuantumAlg A = 0 := by
-  simp [algAcceptProb, constRejectQuantumAlg]
+/-- **Mandatory Non-Vacuity Theorem (`inBQPA_nonvacuous`):**
+For every oracle `A : Word → Bool`, there exists a language `L : Word → Bool` with
+`¬ InBQPA A L`. -/
+theorem inBQPA_nonvacuous (A : Word → Bool) : ∃ L : Word → Bool, ¬ InBQPA A L :=
+  let ⟨L, _, hnot⟩ := inBQPA_nonvacuous_unary A; ⟨L, hnot⟩
+
+/-- Finite code space bounding all well-formed `ElemQuantumGate`s on at most `Q` qubits. -/
+private abbrev BoundedGateCode (Q : Nat) : Type :=
+  Fin 6 × (Fin (Q + 3) → Option (Fin (Q + 1)))
+
+/-- Finite code space bounding all well-formed `ElemQuantumCircuit`s with `≤ Q` qubits and
+`≤ G` elementary gates. -/
+private abbrev BoundedCircuitCode (Q G : Nat) : Type :=
+  Fin (Q + 1) × Fin (Q + 1) × (Fin G → Option (BoundedGateCode Q))
+
+/-- Encode a wire list (length `≤ Q + 3`, entries `< Q + 1`) into a finite vector. -/
+private def encodeWireTuple (Q : Nat) (ws : List Nat) : Fin (Q + 3) → Option (Fin (Q + 1)) :=
+  fun i => if hi : i.1 < ws.length then
+    if hw : ws[i.1]'hi < Q + 1 then some ⟨ws[i.1]'hi, hw⟩ else none
+  else none
+
+/-- `encodeWireTuple Q` is injective on lists of length `≤ Q + 3` with entries `< Q + 1`. -/
+private theorem encodeWireTuple_inj {Q : Nat} {ws₁ ws₂ : List Nat}
+    (hl₁ : ws₁.length ≤ Q + 3) (hb₁ : ∀ w ∈ ws₁, w < Q + 1)
+    (hl₂ : ws₂.length ≤ Q + 3) (hb₂ : ∀ w ∈ ws₂, w < Q + 1)
+    (heq : encodeWireTuple Q ws₁ = encodeWireTuple Q ws₂) : ws₁ = ws₂ := by
+  have hlen : ws₁.length = ws₂.length := by
+    by_contra hne
+    rcases Nat.lt_or_gt_of_ne hne with hlt | hgt
+    · have h1 := congrFun heq ⟨ws₁.length, by omega⟩
+      have hw2 := hb₂ _ (List.getElem_mem hlt)
+      simp [encodeWireTuple, hlt, hw2] at h1
+    · have h1 := congrFun heq ⟨ws₂.length, by omega⟩
+      have hw1 := hb₁ _ (List.getElem_mem hgt)
+      simp [encodeWireTuple, hgt, hw1] at h1
+  apply List.ext_getElem hlen; intro i h1 h2
+  have hc := congrFun heq ⟨i, by omega⟩
+  have hw1 := hb₁ _ (List.getElem_mem h1)
+  have hw2 := hb₂ _ (List.getElem_mem h2)
+  simp only [encodeWireTuple, h1, h2, hw1, hw2, ↓reduceDIte, Option.some.injEq, Fin.mk.injEq] at hc
+  exact hc
+
+/-- Encode a single `ElemQuantumGate` into `BoundedGateCode Q`. -/
+private def encodeBoundedGate (Q : Nat) : ElemQuantumGate → BoundedGateCode Q
+  | .x t => (⟨0, by omega⟩, encodeWireTuple Q [t])
+  | .cnot c t => (⟨1, by omega⟩, encodeWireTuple Q [c, t])
+  | .ccnot c₁ c₂ t => (⟨2, by omega⟩, encodeWireTuple Q [c₁, c₂, t])
+  | .hadamard t => (⟨3, by omega⟩, encodeWireTuple Q [t])
+  | .ch0 c t => (⟨4, by omega⟩, encodeWireTuple Q [c, t])
+  | .oracleQuery ws => (⟨5, by omega⟩, encodeWireTuple Q ws)
+
+/-- `encodeBoundedGate Q` is injective on gates well-formed for `q ≤ Q`. -/
+private theorem encodeBoundedGate_inj {q Q : Nat} (hq : q ≤ Q) {g₁ g₂ : ElemQuantumGate}
+    (h1 : g₁.WellFormed q) (h2 : g₂.WellFormed q)
+    (heq : encodeBoundedGate Q g₁ = encodeBoundedGate Q g₂) : g₁ = g₂ := by
+  have htag := congrArg Prod.fst heq
+  have hvec := congrArg Prod.snd heq
+  cases g₁ <;> cases g₂ <;> simp [encodeBoundedGate] at htag hvec <;>
+    simp only [ElemQuantumGate.WellFormed] at h1 h2
+  · have hl := encodeWireTuple_inj (by simp) (by intro w hw; simp at hw; omega)
+      (by simp) (by intro w hw; simp at hw; omega) hvec
+    simp only [List.cons.injEq, and_true] at hl; rw [hl]
+  · have hl := encodeWireTuple_inj (by simp) (by intro w hw; simp at hw; omega)
+      (by simp) (by intro w hw; simp at hw; omega) hvec
+    simp only [List.cons.injEq, and_true] at hl; rw [hl.1, hl.2]
+  · have hl := encodeWireTuple_inj (by simp) (by intro w hw; simp at hw; omega)
+      (by simp) (by intro w hw; simp at hw; omega) hvec
+    simp only [List.cons.injEq, and_true] at hl; rw [hl.1, hl.2.1, hl.2.2]
+  · have hl := encodeWireTuple_inj (by simp) (by intro w hw; simp at hw; omega)
+      (by simp) (by intro w hw; simp at hw; omega) hvec
+    simp only [List.cons.injEq, and_true] at hl; rw [hl]
+  · have hl := encodeWireTuple_inj (by simp) (by intro w hw; simp at hw; omega)
+      (by simp) (by intro w hw; simp at hw; omega) hvec
+    simp only [List.cons.injEq, and_true] at hl; rw [hl.1, hl.2]
+  · exact congrArg ElemQuantumGate.oracleQuery (encodeWireTuple_inj
+      (by have := h1.1; omega) (fun w hw => Nat.lt_of_lt_of_le (h1.2 w hw) (by omega))
+      (by have := h2.1; omega) (fun w hw => Nat.lt_of_lt_of_le (h2.2 w hw) (by omega)) hvec)
+
+/-- **Non-Uniform Shannon Counting Non-Vacuity (`elemQuantumCircuit_nonuniform_nonvacuous`):**
+Even without any uniformity restriction, polynomial-size well-formed `ElemQuantumCircuit`s over
+the finite elementary gate basis cannot decide every Boolean function `BitVecN n → Bool` at
+sufficiently large input length `n`. -/
+theorem elemQuantumCircuit_nonuniform_nonvacuous (A : Word → Bool) (c_q d_q c_g d_g : Nat) :
+    ∃ (n : Nat) (f : BitVecN n → Bool),
+      ∀ C : ElemQuantumCircuit,
+        C.WellFormed n →
+        C.numQubits n ≤ c_q * (n + 1) ^ d_q →
+        C.gateCount ≤ c_g * (n + 1) ^ d_g →
+        ¬ (∀ x : BitVecN n,
+            (f x = true → (2 / 3 : ℝ) ≤ elemAcceptProb C A (List.ofFn x)) ∧
+            (f x = false → elemAcceptProb C A (List.ofFn x) ≤ 1 / 3)) := by
+  classical
+  let Cpow : Nat := 2 * (c_q + 2) + (c_g + 1) * (3 + (c_q + 2) * (c_q + 4))
+  let Dpow : Nat := d_g + 2 * d_q + 2
+  obtain ⟨n, _, hdom⟩ := exists_pow_lt_two_pow Cpow Dpow 1
+  let Q : Nat := c_q * (n + 1) ^ d_q
+  let G : Nat := c_g * (n + 1) ^ d_g
+  have hlin_pow : ∀ m : Nat, m ≤ 2 ^ m := fun m => by
+    induction m with
+    | zero => norm_num
+    | succ m ih => rw [pow_succ']; have := Nat.one_le_two_pow (n := m); omega
+  have hcode_card : Fintype.card (BoundedCircuitCode Q G) < 2 ^ (2 ^ n) := by
+    have hgate : 1 + Fintype.card (BoundedGateCode Q) ≤ 2 ^ (3 + (Q + 2) * (Q + 3)) := by
+      have hc : Fintype.card (BoundedGateCode Q) = 6 * (Q + 2) ^ (Q + 3) := by simp [BoundedGateCode]
+      have hb : (Q + 2) ^ (Q + 3) ≤ 2 ^ ((Q + 2) * (Q + 3)) := by
+        rw [pow_mul]; exact Nat.pow_le_pow_left (hlin_pow (Q + 2)) (Q + 3)
+      have hpos : 1 ≤ 2 ^ ((Q + 2) * (Q + 3)) := Nat.one_le_two_pow
+      have h8 : 8 * 2 ^ ((Q + 2) * (Q + 3)) = 2 ^ (3 + (Q + 2) * (Q + 3)) := by rw [pow_add]; norm_num
+      omega
+    have hc : Fintype.card (BoundedCircuitCode Q G) =
+        (Q + 1) * (Q + 1) * (1 + Fintype.card (BoundedGateCode Q)) ^ G := by
+      simp [BoundedCircuitCode, add_comm, mul_assoc]
+    have hmul : Fintype.card (BoundedCircuitCode Q G) ≤
+        2 ^ (2 * (Q + 1) + G * (3 + (Q + 2) * (Q + 3))) := by
+      rw [hc]
+      have h1 := hlin_pow (Q + 1)
+      have h2 : (1 + Fintype.card (BoundedGateCode Q)) ^ G ≤ 2 ^ (G * (3 + (Q + 2) * (Q + 3))) := by
+        simpa [← pow_mul, mul_comm] using Nat.pow_le_pow_left hgate G
+      calc (Q + 1) * (Q + 1) * (1 + Fintype.card (BoundedGateCode Q)) ^ G
+          ≤ 2 ^ (Q + 1) * 2 ^ (Q + 1) * 2 ^ (G * (3 + (Q + 2) * (Q + 3))) :=
+            Nat.mul_le_mul (Nat.mul_le_mul h1 h1) h2
+        _ = 2 ^ (2 * (Q + 1) + G * (3 + (Q + 2) * (Q + 3))) := by
+            rw [← pow_add, ← pow_add]; congr 1; omega
+    have hexp : 2 * (Q + 1) + G * (3 + (Q + 2) * (Q + 3)) ≤ Cpow * (n + 1) ^ Dpow := by
+      have hp1 : 1 ≤ (n + 1) ^ d_q := Nat.one_le_pow d_q _ (by omega)
+      have hsq : 1 ≤ (n + 1) ^ (2 * d_q) := Nat.one_le_pow (2 * d_q) _ (by omega)
+      have hQ2 : Q + 2 ≤ (c_q + 2) * (n + 1) ^ d_q := by dsimp only [Q]; nlinarith
+      have hQ3 : Q + 3 ≤ (c_q + 4) * (n + 1) ^ d_q := by dsimp only [Q]; nlinarith
+      have hG : G ≤ (c_g + 1) * (n + 1) ^ d_g := Nat.mul_le_mul_right _ (Nat.le_succ c_g)
+      have hp2 : (n + 1) ^ d_q ≤ (n + 1) ^ Dpow := Nat.pow_le_pow_right (by omega) (by dsimp only [Dpow]; omega)
+      have hp3 : (n + 1) ^ (d_g + 2 * d_q) ≤ (n + 1) ^ Dpow :=
+        Nat.pow_le_pow_right (by omega) (by dsimp only [Dpow]; omega)
+      have hprod : (Q + 2) * (Q + 3) ≤ ((c_q + 2) * (c_q + 4)) * (n + 1) ^ (2 * d_q) := by
+        calc (Q + 2) * (Q + 3)
+            ≤ ((c_q + 2) * (n + 1) ^ d_q) * ((c_q + 4) * (n + 1) ^ d_q) := Nat.mul_le_mul hQ2 hQ3
+          _ = ((c_q + 2) * (c_q + 4)) * (n + 1) ^ (2 * d_q) := by rw [two_mul, pow_add]; ring
+      have ht1 : 2 * (Q + 1) ≤ 2 * (c_q + 2) * (n + 1) ^ Dpow := by
+        have := Nat.mul_le_mul_left (2 * (c_q + 2)) hp2; nlinarith
+      have ht2 : G * (3 + (Q + 2) * (Q + 3)) ≤
+          ((c_g + 1) * (3 + (c_q + 2) * (c_q + 4))) * (n + 1) ^ Dpow := by
+        have hin : 3 + (Q + 2) * (Q + 3) ≤ (3 + (c_q + 2) * (c_q + 4)) * (n + 1) ^ (2 * d_q) := by nlinarith
+        exact (Nat.mul_le_mul hG hin).trans (by
+          rw [show ((c_g + 1) * (n + 1) ^ d_g) * ((3 + (c_q + 2) * (c_q + 4)) * (n + 1) ^ (2 * d_q)) =
+            ((c_g + 1) * (3 + (c_q + 2) * (c_q + 4))) * (n + 1) ^ (d_g + 2 * d_q) by rw [pow_add]; ring]
+          exact Nat.mul_le_mul_left _ hp3)
+      dsimp only [Cpow]; linarith
+    exact lt_of_le_of_lt (hmul.trans (Nat.pow_le_pow_right (by norm_num) hexp))
+      (Nat.pow_lt_pow_right (by norm_num) hdom)
+  let encodeCirc : (C : ElemQuantumCircuit) →
+      C.WellFormed n → C.numQubits n ≤ Q → C.gateCount ≤ G → BoundedCircuitCode Q G :=
+    fun C hwf hq _ =>
+      (⟨C.numAncillas, by unfold ElemQuantumCircuit.numQubits at hq; omega⟩,
+       ⟨C.outQubit, by have := hwf.1; unfold ElemQuantumCircuit.numQubits at hq; omega⟩,
+       fun i => if hi : i.1 < C.gates.length then some (encodeBoundedGate Q (C.gates[i.1]'hi)) else none)
+  let decodeAndEval (code : BoundedCircuitCode Q G) : BitVecN n → Bool :=
+    if hex : ∃ (C : ElemQuantumCircuit) (hwf : C.WellFormed n)
+        (hq : C.numQubits n ≤ Q) (hg : C.gateCount ≤ G), encodeCirc C hwf hq hg = code then
+      fun x => decide ((1 / 2 : ℝ) ≤ elemAcceptProb (Classical.choose hex) A (List.ofFn x))
+    else fun _ => false
+  have hcard_fn : Fintype.card (BoundedCircuitCode Q G) < Fintype.card (BitVecN n → Bool) := by
+    rw [Fintype.card_fun, Fintype.card_bool, card_bitVecN]; exact hcode_card
+  have hnot_surj : ¬ Function.Surjective decodeAndEval := fun hs =>
+    not_le.mpr hcard_fn (Fintype.card_le_of_surjective decodeAndEval hs)
+  unfold Function.Surjective at hnot_surj; push Not at hnot_surj
+  obtain ⟨f, hf⟩ := hnot_surj
+  refine ⟨n, f, fun C hwf hq hg hdec => ?_⟩
+  let code := encodeCirc C hwf hq hg
+  have hex : ∃ (C' : ElemQuantumCircuit) (hwf' : C'.WellFormed n)
+      (hq' : C'.numQubits n ≤ Q) (hg' : C'.gateCount ≤ G), encodeCirc C' hwf' hq' hg' = code :=
+    ⟨C, hwf, hq, hg, rfl⟩
+  have hC_eq : Classical.choose hex = C := by
+    obtain ⟨hwf', hq', hg', heq'⟩ := Classical.choose_spec hex
+    set C' := Classical.choose hex
+    have ha : C'.numAncillas = C.numAncillas := congrArg (fun r => r.1.1) heq'
+    have ho : C'.outQubit = C.outQubit := congrArg (fun r => r.2.1.1) heq'
+    have hfn := congrArg (fun r => r.2.2) heq'
+    have hlen : C'.gates.length = C.gates.length := by
+      by_contra hne; rcases Nat.lt_or_gt_of_ne hne with hlt | hgt
+      · have hc := congrFun hfn ⟨C'.gates.length, by unfold ElemQuantumCircuit.gateCount at hg; omega⟩
+        dsimp only [code, encodeCirc] at hc; rw [dite_eq_right (Nat.lt_irrefl _), dite_eq_left hlt] at hc; cases hc
+      · have hc := congrFun hfn ⟨C.gates.length, by unfold ElemQuantumCircuit.gateCount at hg'; omega⟩
+        dsimp only [code, encodeCirc] at hc; rw [dite_eq_left hgt, dite_eq_right (Nat.lt_irrefl _)] at hc; cases hc
+    have hgs : C'.gates = C.gates := by
+      apply List.ext_getElem hlen; intro i h1 h2
+      have hc := congrFun hfn ⟨i, by unfold ElemQuantumCircuit.gateCount at hg'; omega⟩
+      dsimp only [code, encodeCirc] at hc; rw [dite_eq_left h1, dite_eq_left h2] at hc
+      exact encodeBoundedGate_inj (q := n + C'.numAncillas)
+        (by unfold ElemQuantumCircuit.numQubits at hq'; exact hq')
+        (hwf'.2 _ (List.getElem_mem h1)) (by rw [ha]; exact hwf.2 _ (List.getElem_mem h2))
+        (Option.some.inj hc)
+    exact (show ∀ {A B : ElemQuantumCircuit}, A.numAncillas = B.numAncillas →
+      A.outQubit = B.outQubit → A.gates = B.gates → A = B by
+      rintro ⟨_, _, _⟩ ⟨_, _, _⟩ rfl rfl rfl; rfl) ha ho hgs
+  apply hf code; funext x; dsimp only [decodeAndEval]; rw [dite_eq_left hex, hC_eq]
+  cases hfx : f x
+  · rw [decide_eq_false_iff_not]; linarith [(hdec x).2 hfx]
+  · rw [decide_eq_true_eq]; linarith [(hdec x).1 hfx]
+
+/-! ### Explicit Uniform Elementary Forrelation + Reversible Thermometer Circuit -/
 
 /-- Repetition count `R(n) = 4 * (32768 * n^2)^2` for Chebyshev amplification of the 1-query
 quantum Forrelation circuit across gap `ε(n)/64 = (32768 * n^2)⁻¹`. -/
-def forrAmpReps (n : Nat) : Nat :=
-  4 * (32768 * n ^ 2) ^ 2
+def forrAmpReps (n : Nat) : Nat := 4 * (32768 * n ^ 2) ^ 2
 
-/-- Acceptance threshold `⌈R(n) * (1/2 + 3 ε(n) / 64)⌉` for `forrAmpReps n` parallel trials. -/
-noncomputable def forrAmpThresh (n : Nat) : Nat :=
-  Nat.ceil ((forrAmpReps n : ℝ) * (1 / 2 + 3 * rtEps n / 64))
+/-- Exact natural-number acceptance threshold `T(n) = 2147483648 * n^4 + 393216 * n^2`,
+which equals `R(n) * (1/2 + 3 ε(n) / 64)` identically for every `n ≥ 1`. -/
+def forrAmpThreshNat (n : Nat) : Nat := 2147483648 * n ^ 4 + 393216 * n ^ 2
 
-/-- Boolean validity predicate for Raz–Tal unary inputs `1^n` with `n ≥ 2`. -/
-def isValidForrInput (x : Word) : Bool :=
-  decide (x = List.replicate x.length true ∧ 2 ≤ x.length)
+/-- `Nat.ceil (R(n) * (1/2 + 3 ε(n) / 64)) = forrAmpThreshNat n` for every `n ≥ 1`. -/
+theorem natCeil_forrAmpThresh_eq {n : Nat} (hn : 1 ≤ n) :
+    Nat.ceil ((forrAmpReps n : ℝ) * (1 / 2 + 3 * rtEps n / 64)) = forrAmpThreshNat n := by
+  have heq : (forrAmpThreshNat n : ℝ) = (forrAmpReps n : ℝ) * (1 / 2 + 3 * rtEps n / 64) := by
+    unfold forrAmpThreshNat forrAmpReps rtEps; push_cast
+    have hn0 : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+    field_simp [hn0]; ring
+  rw [← heq, Nat.ceil_natCast]
 
-/-- State space of the uniform Raz–Tal quantum decider indexed by length `n` and validity flag `b`. -/
-abbrev razTalDeciderSpaceAux (n : Nat) : Bool → Type
-  | true => Fin (forrAmpReps n) → ForrCoord n
-  | false => Unit
+/-- For every `n ≥ 1`, `forrAmpThreshNat n ≤ forrAmpReps n`. -/
+theorem forrAmpThreshNat_le_reps {n : Nat} (hn : 1 ≤ n) : forrAmpThreshNat n ≤ forrAmpReps n := by
+  unfold forrAmpThreshNat forrAmpReps
+  have h1 : n ^ 2 ≤ n ^ 4 := Nat.pow_le_pow_right hn (by omega)
+  nlinarith
 
-/-- `Fintype` instance on `razTalDeciderSpaceAux n b`. -/
-abbrev instFintypeRazTalDeciderSpaceAux (n : Nat) :
-    (b : Bool) → Fintype (razTalDeciderSpaceAux n b)
-  | true => Pi.instFintype
-  | false => PUnit.fintype
+/-- Extract the `k`-bit contiguous subvector starting at offset `base` from `z : BitVecN q`. -/
+def extractBits {q : Nat} (z : BitVecN q) (base k : Nat) (hk : base + k ≤ q) : BitVecN k :=
+  fun i => z ⟨base + i.1, by omega⟩
 
-attribute [instance] instFintypeRazTalDeciderSpaceAux
+/-- Overwrite the `k` contiguous bits `[base, base + k)` of `z : BitVecN q` with `u : BitVecN k`. -/
+def patchBits {q : Nat} (z : BitVecN q) (base k : Nat) (u : BitVecN k) : BitVecN q :=
+  fun i => if h : base ≤ i.1 ∧ i.1 < base + k then u ⟨i.1 - base, by omega⟩ else z i
 
-/-- Explicit uniform quantum circuit family indexed by `(n, b)`: parallel `forrAmpReps n`-copy
-amplification of `forrelation1QueryAlg n` when `b = true`, and `constRejectQuantumAlg` when
-`b = false`. -/
-noncomputable def razTalDeciderAlgAux (n : Nat) :
-    (b : Bool) → QuantumQueryAlg (razTalDeciderSpaceAux n b)
-  | true => amplifiedForrelationAlg n (forrAmpReps n) (forrAmpThresh n)
-  | false => constRejectQuantumAlg
+/-- Patching `z` with its own extracted bits leaves `z` unchanged. -/
+theorem patchBits_extractBits {q : Nat} (z : BitVecN q) (base k : Nat) (hk : base + k ≤ q) :
+    patchBits z base k (extractBits z base k hk) = z := by
+  funext i; unfold patchBits extractBits; split_ifs with h
+  · congr 1; ext; dsimp only; omega
+  · rfl
 
-/-- State space of the uniform Raz–Tal quantum decider on input `x`. -/
-abbrev razTalDeciderSpace (x : Word) : Type :=
-  razTalDeciderSpaceAux x.length (isValidForrInput x)
+/-- Extracting from a patched vector recovers the patched bits. -/
+theorem extractBits_patchBits {q : Nat} (z : BitVecN q) (base k : Nat) (hk : base + k ≤ q)
+    (u : BitVecN k) : extractBits (patchBits z base k u) base k hk = u := by
+  funext i; unfold extractBits patchBits
+  have hi : base ≤ base + i.1 ∧ base + i.1 < base + k := ⟨by omega, by have := i.isLt; omega⟩
+  rw [dite_eq_left hi]; congr 1; ext; dsimp only; omega
 
-/-- `Fintype` instance on `razTalDeciderSpace x`. -/
-abbrev instFintypeRazTalDeciderSpace (x : Word) : Fintype (razTalDeciderSpace x) :=
-  instFintypeRazTalDeciderSpaceAux x.length (isValidForrInput x)
+/-- Range of single-qubit Hadamards on qubits `base, base + 1, …, base + k - 1`. -/
+def hadamardRangeGates (base k : Nat) : List ElemQuantumGate :=
+  (List.range k).map fun i => ElemQuantumGate.hadamard (base + i)
 
-attribute [instance] instFintypeRazTalDeciderSpace
+/-- Exact action of `hadamardRangeGates base k`: applies `H_k` to `[base, base + k)`. -/
+theorem applyElemGates_hadamardRangeGates (q : Nat) (A : Word → Bool) (base : Nat) :
+    ∀ (k : Nat) (hk : base + k ≤ q) (ψ : BitVecN q → ℝ) (z : BitVecN q),
+      applyElemGates q A (hadamardRangeGates base k) ψ z =
+        hadamardApply k (fun u => ψ (patchBits z base k u)) (extractBits z base k hk)
+  | 0, hk, ψ, z => by
+      have h0 : patchBits z base 0 (zeroBitVec 0) = z := by
+        funext i; unfold patchBits; exact dite_eq_right (by omega)
+      simp only [hadamardRangeGates, List.range_zero, List.map_nil, applyElemGates,
+        hadamardApply, hadamard, pow_zero, Real.sqrt_one, inv_one, one_mul]
+      have huniv : (Finset.univ : Finset (BitVecN 0)) = {zeroBitVec 0} := by
+        ext u; simp only [Finset.mem_univ, Finset.mem_singleton, true_iff]
+        funext i; exact Fin.elim0 i
+      rw [huniv, Finset.sum_singleton, chiSign_zero_right, one_mul, h0]
+  | k + 1, hk, ψ, z => by
+      have hsplit : hadamardRangeGates base (k + 1) =
+          hadamardRangeGates base k ++ [ElemQuantumGate.hadamard (base + k)] := by
+        unfold hadamardRangeGates; rw [List.range_succ, List.map_append, List.map_singleton]
+      rw [hsplit, applyElemGates_append]
+      have hlt : base + k < q := by omega
+      have hgate : applyElemGates q A [ElemQuantumGate.hadamard (base + k)]
+          (applyElemGates q A (hadamardRangeGates base k) ψ) z =
+          applyHadamard1 ⟨base + k, hlt⟩ (applyElemGates q A (hadamardRangeGates base k) ψ) z := by
+        simp [applyElemGates, applyElemGate, hlt]
+      rw [hgate]; unfold applyHadamard1
+      rw [applyElemGates_hadamardRangeGates q A base k (by omega) ψ
+            (Function.update z ⟨base + k, hlt⟩ false),
+          applyElemGates_hadamardRangeGates q A base k (by omega) ψ
+            (Function.update z ⟨base + k, hlt⟩ true)]
+      have hext : ∀ b : Bool,
+          extractBits (Function.update z ⟨base + k, hlt⟩ b) base k (by omega) =
+            extractBits z base k (by omega) := fun b => by
+        funext i; unfold extractBits
+        have hne : (⟨base + i.1, by have := i.isLt; omega⟩ : Fin q) ≠ ⟨base + k, hlt⟩ :=
+          fun heq => by have := Fin.mk.inj heq; have := i.isLt; omega
+        exact Function.update_of_ne hne b z
+      rw [hext false, hext true]
+      let e : BitVecN (k + 1) ≃ (Bool × BitVecN k) :=
+        { toFun := fun u => (u ⟨k, Nat.lt_succ_self k⟩, fun i => u ⟨i.1, Nat.lt_succ_of_lt i.2⟩)
+          invFun := fun p i => if h : i.1 < k then p.2 ⟨i.1, h⟩ else p.1
+          left_inv := fun u => by
+            funext i; dsimp only; split_ifs with h
+            · rfl
+            · congr 1; ext; dsimp only; omega
+          right_inv := fun p => Prod.ext (by simp) (funext fun i => by simp [i.isLt]) }
+      unfold hadamardApply hadamard
+      rw [← Equiv.sum_comp e.symm, Fintype.sum_prod_type]; simp only [Fintype.sum_bool]
+      have hsqrt : (Real.sqrt (2 ^ (k + 1) : ℝ))⁻¹ =
+          (Real.sqrt 2)⁻¹ * (Real.sqrt (2 ^ k : ℝ))⁻¹ := by
+        rw [pow_succ', Real.sqrt_mul (by norm_num), mul_inv]
+      have hchi : ∀ (b : Bool) (u : BitVecN k),
+          chiSign (extractBits z base (k + 1) hk) (e.symm (b, u)) =
+            (if b then boolSign (z ⟨base + k, hlt⟩) else 1) *
+              chiSign (extractBits z base k (by omega)) u := by
+        intro b u; unfold chiSign; rw [Fin.prod_univ_castSucc]
+        have hlast : (if extractBits z base (k + 1) hk (Fin.last k) &&
+            e.symm (b, u) (Fin.last k) then (-1 : ℝ) else 1) =
+            if b then boolSign (z ⟨base + k, hlt⟩) else 1 := by
+          simp only [extractBits, Fin.last, e, Equiv.coe_fn_symm_mk, Nat.lt_irrefl, ↓reduceDIte]
+          cases b <;> cases z ⟨base + k, hlt⟩ <;> simp [boolSign]
+        have hinit : ∏ i : Fin k,
+            (if extractBits z base (k + 1) hk i.castSucc && e.symm (b, u) i.castSucc
+              then (-1 : ℝ) else 1) =
+            ∏ i : Fin k, (if extractBits z base k (by omega) i && u i then (-1 : ℝ) else 1) :=
+          Finset.prod_congr rfl fun i _ => by simp [extractBits, e, i.isLt]
+        rw [hlast, hinit, mul_comm]
+      have hpat : ∀ (b : Bool) (u : BitVecN k),
+          patchBits z base (k + 1) (e.symm (b, u)) =
+            patchBits (Function.update z ⟨base + k, hlt⟩ b) base k u := by
+        intro b u; funext i; unfold patchBits
+        by_cases h1 : base ≤ i.1 ∧ i.1 < base + k
+        · rw [dite_eq_left (by omega), dite_eq_left h1]
+          simp [e, show i.1 - base < k by omega]
+        · rw [dite_eq_right h1]
+          by_cases h2 : i.1 = base + k
+          · have hi : i = ⟨base + k, hlt⟩ := Fin.ext h2
+            subst hi; rw [dite_eq_left (by omega), Function.update_self]
+            simp [e, show ¬ (base + k - base < k) by omega]
+          · have hne : i ≠ ⟨base + k, hlt⟩ := fun heq => h2 (congrArg Fin.val heq)
+            rw [dite_eq_right (by omega), Function.update_of_ne hne]
+      simp_rw [hchi, hpat, hsqrt]
+      simp only [↓reduceIte, Bool.false_eq_true, one_mul, Finset.mul_sum]
+      rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib, Finset.mul_sum]
+      apply Finset.sum_congr rfl; intro u _; ring
 
-/-- Explicit uniform quantum circuit family deciding `razTalLang` relative to `razTalOracle`:
-parallel `forrAmpReps n`-copy amplification of `forrelation1QueryAlg n` on valid unary inputs
-`1^n` (`n ≥ 2`), and `constRejectQuantumAlg` otherwise. -/
-noncomputable def razTalDeciderAlg (x : Word) : QuantumQueryAlg (razTalDeciderSpace x) :=
-  razTalDeciderAlgAux x.length (isValidForrInput x)
+/-- Range of controlled-Hadamards (`ctrl = false`) on qubits `base, …, base + k - 1`. -/
+def ch0RangeGates (ctrl base k : Nat) : List ElemQuantumGate :=
+  (List.range k).map fun i => ElemQuantumGate.ch0 ctrl (base + i)
 
-/-- Resource and acceptance-probability reduction of `razTalDeciderAlg` on valid unary inputs. -/
-private theorem razTalDeciderAlg_of_valid {x : Word} (hvalid : isValidForrInput x = true) :
-    (razTalDeciderAlg x).numQubits = forrAmpReps x.length * (x.length + 1) ∧
-    (razTalDeciderAlg x).numQueries = forrAmpReps x.length ∧
-    (razTalDeciderAlg x).gateCount = forrAmpReps x.length * (2 * x.length + 2) ∧
-    algAcceptProb (razTalDeciderAlg x) razTalOracle =
-      algAcceptProb
-        (amplifiedForrelationAlg x.length (forrAmpReps x.length) (forrAmpThresh x.length))
-        razTalOracle := by
-  have haux : ∀ (b : Bool), b = true →
-      (razTalDeciderAlgAux x.length b).numQubits = forrAmpReps x.length * (x.length + 1) ∧
-      (razTalDeciderAlgAux x.length b).numQueries = forrAmpReps x.length ∧
-      (razTalDeciderAlgAux x.length b).gateCount = forrAmpReps x.length * (2 * x.length + 2) ∧
-      algAcceptProb (razTalDeciderAlgAux x.length b) razTalOracle =
-        algAcceptProb
-          (amplifiedForrelationAlg x.length (forrAmpReps x.length) (forrAmpThresh x.length))
-          razTalOracle := by
-    rintro (_ | _) hb
-    · cases hb
-    · exact ⟨rfl, rfl, rfl, rfl⟩
-  exact haux (isValidForrInput x) hvalid
+/-- Exact action of `ch0RangeGates ctrl base k` when `ctrl < base` and `base + k ≤ q`. -/
+theorem applyElemGates_ch0RangeGates (q : Nat) (A : Word → Bool) (ctrl base : Nat)
+    (hcb : ctrl < base) :
+    ∀ (k : Nat) (hk : base + k ≤ q) (ψ : BitVecN q → ℝ) (z : BitVecN q),
+      applyElemGates q A (ch0RangeGates ctrl base k) ψ z =
+        if z ⟨ctrl, by omega⟩ then ψ z
+        else hadamardApply k (fun u => ψ (patchBits z base k u)) (extractBits z base k hk) := by
+  intro k hk ψ z
+  have haux : ∀ (m : Nat) (hm : base + m ≤ q) (φ : BitVecN q → ℝ) (w : BitVecN q),
+      applyElemGates q A (ch0RangeGates ctrl base m) φ w =
+        if w ⟨ctrl, by omega⟩ then φ w
+        else applyElemGates q A (hadamardRangeGates base m) φ w := by
+    intro m; induction m with
+    | zero => intro _ φ w; simp [ch0RangeGates, hadamardRangeGates, applyElemGates]
+    | succ m ih =>
+        intro hm φ w
+        have h1 : ch0RangeGates ctrl base (m + 1) =
+            ch0RangeGates ctrl base m ++ [ElemQuantumGate.ch0 ctrl (base + m)] := by
+          unfold ch0RangeGates; rw [List.range_succ, List.map_append, List.map_singleton]
+        have h2 : hadamardRangeGates base (m + 1) =
+            hadamardRangeGates base m ++ [ElemQuantumGate.hadamard (base + m)] := by
+          unfold hadamardRangeGates; rw [List.range_succ, List.map_append, List.map_singleton]
+        rw [h1, h2, applyElemGates_append, applyElemGates_append]
+        have hlt : base + m < q := by omega
+        have hct : (⟨ctrl, by omega⟩ : Fin q) ≠ ⟨base + m, hlt⟩ :=
+          fun heq => by have := Fin.mk.inj heq; omega
+        have hg1 : applyElemGates q A [ElemQuantumGate.ch0 ctrl (base + m)]
+            (applyElemGates q A (ch0RangeGates ctrl base m) φ) w =
+            applyCH0 ⟨ctrl, by omega⟩ ⟨base + m, hlt⟩
+              (applyElemGates q A (ch0RangeGates ctrl base m) φ) w := by
+          simp [applyElemGates, applyElemGate, show ctrl < q by omega, hlt,
+            show ctrl ≠ base + m by omega]
+        have hg2 : applyElemGates q A [ElemQuantumGate.hadamard (base + m)]
+            (applyElemGates q A (hadamardRangeGates base m) φ) w =
+            applyHadamard1 ⟨base + m, hlt⟩
+              (applyElemGates q A (hadamardRangeGates base m) φ) w := by
+          simp [applyElemGates, applyElemGate, hlt]
+        rw [hg1, hg2]; unfold applyCH0
+        cases hwc : w ⟨ctrl, by omega⟩
+        · simp only [Bool.false_eq_true, ↓reduceIte, applyHadamard1]
+          have hcf : Function.update w ⟨base + m, hlt⟩ false ⟨ctrl, by omega⟩ = false := by
+            rw [Function.update_of_ne hct, hwc]
+          have hct' : Function.update w ⟨base + m, hlt⟩ true ⟨ctrl, by omega⟩ = false := by
+            rw [Function.update_of_ne hct, hwc]
+          rw [ih (by omega) φ (Function.update w ⟨base + m, hlt⟩ false),
+              ih (by omega) φ (Function.update w ⟨base + m, hlt⟩ true), hcf, hct']
+          simp
+        · simp only [↓reduceIte]; rw [ih (by omega) φ w, hwc]; simp
+  rw [haux k hk ψ z]; split_ifs
+  · rfl
+  · exact applyElemGates_hadamardRangeGates q A base k hk ψ z
 
-/-- Resource and acceptance-probability reduction of `razTalDeciderAlg` on invalid inputs. -/
-private theorem razTalDeciderAlg_of_invalid {x : Word} (hinvalid : isValidForrInput x = false) :
-    (razTalDeciderAlg x).numQubits = 0 ∧
-    (razTalDeciderAlg x).numQueries = 0 ∧
-    (razTalDeciderAlg x).gateCount = 0 ∧
-    algAcceptProb (razTalDeciderAlg x) razTalOracle = 0 := by
-  have haux : ∀ (b : Bool), b = false →
-      (razTalDeciderAlgAux x.length b).numQubits = 0 ∧
-      (razTalDeciderAlgAux x.length b).numQueries = 0 ∧
-      (razTalDeciderAlgAux x.length b).gateCount = 0 ∧
-      algAcceptProb (razTalDeciderAlgAux x.length b) razTalOracle = 0 := by
-    rintro (_ | _) hb
-    · exact ⟨rfl, rfl, rfl, constRejectQuantumAlg_acceptProb razTalOracle⟩
-    · cases hb
-  exact haux (isValidForrInput x) hinvalid
+/-- Extract a single `(n + 1)`-qubit Forrelation block `(c, y) : ForrCoord n` starting at `base`. -/
+def extractBlock {q : Nat} (z : BitVecN q) (base n : Nat) (hbn : base + (n + 1) ≤ q) :
+    ForrCoord n := (z ⟨base, by omega⟩, extractBits z (base + 1) n (by omega))
+
+/-- Overwrite the `(n + 1)`-qubit Forrelation block starting at `base` with `p : ForrCoord n`. -/
+def patchBlock {q : Nat} (z : BitVecN q) (base n : Nat) (hbn : base + (n + 1) ≤ q)
+    (p : ForrCoord n) : BitVecN q :=
+  Function.update (patchBits z (base + 1) n p.2) ⟨base, by omega⟩ p.1
+
+/-- Elementary `2n + 3`-gate, `1`-query quantum Forrelation block on `[base, base + n]`. -/
+def forrBlockGates (base n : Nat) : List ElemQuantumGate :=
+  [ElemQuantumGate.hadamard base] ++
+  hadamardRangeGates (base + 1) n ++
+  [ElemQuantumGate.oracleQuery ((List.range (n + 1)).map (base + ·))] ++
+  ch0RangeGates base (base + 1) n ++
+  [ElemQuantumGate.hadamard base]
+
+/-- Exact action of `forrBlockGates base n` on factored states. -/
+theorem applyElemGates_forrBlockGates (q : Nat) (A : Word → Bool) (base n : Nat)
+    (hbn : base + (n + 1) ≤ q) (rest : BitVecN q → ℝ)
+    (hrest : ∀ (z : BitVecN q) (p : ForrCoord n), rest (patchBlock z base n hbn p) = rest z) :
+    ∀ z : BitVecN q,
+      applyElemGates q A (forrBlockGates base n)
+        (fun w => zeroKetControl n (extractBlock w base n hbn) * rest w) z =
+        forrelation1QueryState n (oracleSlice A n) (extractBlock z base n hbn) * rest z := by
+  have hlt0 : base < q := by omega
+  have hrest_upd0 : ∀ (w : BitVecN q) (b : Bool),
+      rest (Function.update w ⟨base, hlt0⟩ b) = rest w := fun w b => by
+    have : Function.update w ⟨base, hlt0⟩ b =
+        patchBlock w base n hbn (b, extractBits w (base + 1) n (by omega)) := by
+      unfold patchBlock; rw [patchBits_extractBits]
+    rw [this, hrest]
+  have hrest_pat : ∀ (w : BitVecN q) (u : BitVecN n),
+      rest (patchBits w (base + 1) n u) = rest w := fun w u => by
+    have : patchBits w (base + 1) n u = patchBlock w base n hbn (w ⟨base, hlt0⟩, u) := by
+      unfold patchBlock; funext i; by_cases hi : i = ⟨base, hlt0⟩
+      · subst hi; simp [patchBits]
+      · simp [Function.update_of_ne hi]
+    rw [this, hrest]
+  have hstep_H1 : ∀ (f : ForrCoord n → ℝ) (w : BitVecN q),
+      applyElemGates q A [ElemQuantumGate.hadamard base]
+        (fun v => f (extractBlock v base n hbn) * rest v) w =
+        applyH1Control n f (extractBlock w base n hbn) * rest w := by
+    intro f w; simp only [applyElemGates, applyElemGate, hlt0, ↓reduceDIte, applyHadamard1]
+    have hext : ∀ b : Bool,
+        extractBlock (Function.update w ⟨base, hlt0⟩ b) base n hbn =
+          (b, extractBits w (base + 1) n (by omega)) := fun b =>
+      Prod.ext (by simp [extractBlock]) (funext fun i => by
+        unfold extractBlock extractBits
+        have hne : (⟨base + 1 + i.1, by have := i.isLt; omega⟩ : Fin q) ≠ ⟨base, hlt0⟩ :=
+          fun h => by have := Fin.mk.inj h; omega
+        exact Function.update_of_ne hne b w)
+    rw [hext false, hext true, hrest_upd0 w false, hrest_upd0 w true]
+    unfold extractBlock applyH1Control; cases w ⟨base, hlt0⟩ <;> simp [boolSign] <;> ring
+  have hstep_Hn : ∀ (f : ForrCoord n → ℝ) (w : BitVecN q),
+      applyElemGates q A (hadamardRangeGates (base + 1) n)
+        (fun v => f (extractBlock v base n hbn) * rest v) w =
+        applyHnData n f (extractBlock w base n hbn) * rest w := by
+    intro f w; rw [applyElemGates_hadamardRangeGates q A (base + 1) n (by omega)]
+    unfold applyHnData hadamardApply extractBlock; rw [Finset.sum_mul]
+    congr 1; funext u
+    have hc : patchBits w (base + 1) n u ⟨base, hlt0⟩ = w ⟨base, hlt0⟩ := by
+      unfold patchBits; exact dite_eq_right (by dsimp only; omega)
+    dsimp only
+    rw [hc, extractBits_patchBits w (base + 1) n (by omega) u, hrest_pat w u]; ring
+  have hstep_Q : ∀ (f : ForrCoord n → ℝ) (w : BitVecN q),
+      applyElemGates q A [ElemQuantumGate.oracleQuery ((List.range (n + 1)).map (base + ·))]
+        (fun v => f (extractBlock v base n hbn) * rest v) w =
+        phaseOracleApply (oracleSlice A n) f (extractBlock w base n hbn) * rest w := by
+    intro f w; simp only [applyElemGates, applyElemGate, phaseOracleApply, oracleSlice]
+    have hword : ((List.range (n + 1)).map (base + ·)).map
+        (fun idx => if hw : idx < q then w ⟨idx, hw⟩ else false) =
+        forrQueryWord n (extractBlock w base n hbn) := by
+      apply List.ext_getElem (by simp [forrQueryWord]); intro i h1 _
+      simp only [List.length_map, List.length_range] at h1
+      rw [List.getElem_map, List.getElem_map, List.getElem_range, dite_eq_left (by omega)]
+      cases i with
+      | zero => simp [forrQueryWord, extractBlock]
+      | succ j =>
+          simp only [forrQueryWord, List.getElem_cons_succ, List.getElem_ofFn, extractBlock,
+            extractBits]
+          congr 1; ext; dsimp only; omega
+    rw [hword]; ring
+  have hstep_cH : ∀ (f : ForrCoord n → ℝ) (w : BitVecN q),
+      applyElemGates q A (ch0RangeGates base (base + 1) n)
+        (fun v => f (extractBlock v base n hbn) * rest v) w =
+        applyControlledHn n f (extractBlock w base n hbn) * rest w := by
+    intro f w; rw [applyElemGates_ch0RangeGates q A base (base + 1) (by omega) n (by omega)]
+    cases hwc : w ⟨base, hlt0⟩
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      unfold applyControlledHn extractBlock hadamardApply; rw [hwc, Finset.sum_mul]
+      congr 1; funext u
+      have hc : patchBits w (base + 1) n u ⟨base, hlt0⟩ = false := by
+        unfold patchBits; rw [dite_eq_right (by dsimp only; omega)]; exact hwc
+      dsimp only
+      rw [hc, extractBits_patchBits w (base + 1) n (by omega) u, hrest_pat w u]; ring
+    · simp only [↓reduceIte, applyControlledHn, extractBlock, hwc]
+  intro z; unfold forrBlockGates forrelation1QueryState
+  rw [applyElemGates_append, applyElemGates_append, applyElemGates_append, applyElemGates_append,
+    funext (hstep_H1 _), funext (hstep_Hn _), funext (hstep_Q _), funext (hstep_cH _)]
+  exact hstep_H1 _ z
+
+/-- Parallel `R`-copy quantum Forrelation gate sequence acting on `[n, n + R * (n + 1))`. -/
+def allForrBlockGates (n R : Nat) : List ElemQuantumGate :=
+  (List.range R).flatMap fun r => forrBlockGates (n + r * (n + 1)) n
+
+/-- Exact quantum state produced by running `allForrBlockGates x.length R` on `initWordKet x a`. -/
+theorem applyElemGates_allForrBlockGates (x : Word) (a R : Nat) (A : Word → Bool)
+    (hR : R * (x.length + 1) ≤ a) :
+    ∀ z : BitVecN (x.length + a),
+      applyElemGates (x.length + a) A (allForrBlockGates x.length R) (initWordKet x a) z =
+        if (∀ i : Fin x.length, z ⟨i.1, by omega⟩ = x[i.1]'i.2) ∧
+           (∀ j : Fin (x.length + a), x.length + R * (x.length + 1) ≤ j.1 → z j = false) then
+          ∏ r : Fin R,
+            forrelation1QueryState x.length (oracleSlice A x.length)
+              (extractBlock z (x.length + r.1 * (x.length + 1)) x.length
+                (by have := r.isLt; nlinarith))
+        else 0 := by
+  have haux : ∀ (k : Nat) (hk : k ≤ R) (z : BitVecN (x.length + a)),
+      applyElemGates (x.length + a) A (allForrBlockGates x.length k) (initWordKet x a) z =
+        (∏ r : Fin k,
+          forrelation1QueryState x.length (oracleSlice A x.length)
+            (extractBlock z (x.length + r.1 * (x.length + 1)) x.length
+              (by have := r.isLt; nlinarith))) *
+        (if (∀ i : Fin x.length, z ⟨i.1, by omega⟩ = x[i.1]'i.2) ∧
+            (∀ j : Fin (x.length + a), x.length + k * (x.length + 1) ≤ j.1 → z j = false) then 1
+         else 0) := by
+    intro k; induction k with
+    | zero =>
+        intro _ z
+        simp only [allForrBlockGates, List.range_zero, List.flatMap_nil, applyElemGates,
+          Finset.univ_eq_empty, Finset.prod_empty, one_mul, Nat.zero_mul, Nat.add_zero, initWordKet]
+        have hiff :
+            ((∀ i : Fin x.length, z ⟨i.1, by omega⟩ = x[i.1]'i.2) ∧
+             (∀ j : Fin a, z ⟨x.length + j.1, by omega⟩ = false)) ↔
+            ((∀ i : Fin x.length, z ⟨i.1, by omega⟩ = x[i.1]'i.2) ∧
+             (∀ j : Fin (x.length + a), x.length ≤ j.1 → z j = false)) := by
+          refine ⟨fun ⟨hx, ha⟩ => ⟨hx, fun j hj => ?_⟩,
+            fun ⟨hx, hq⟩ => ⟨hx, fun j => hq ⟨x.length + j.1, by omega⟩ (by dsimp only; omega)⟩⟩
+          have hidx : (⟨x.length + (j.1 - x.length), by omega⟩ : Fin (x.length + a)) = j := by
+            ext; dsimp only; omega
+          simpa [hidx] using ha ⟨j.1 - x.length, by omega⟩
+        simp only [hiff]
+    | succ k ih =>
+        intro hk z
+        have hmul : (k + 1) * (x.length + 1) = k * (x.length + 1) + 1 + x.length := by ring
+        have hsplit : allForrBlockGates x.length (k + 1) =
+            allForrBlockGates x.length k ++ forrBlockGates (x.length + k * (x.length + 1)) x.length := by
+          unfold allForrBlockGates; rw [List.range_succ, List.flatMap_append, List.flatMap_singleton]
+        rw [hsplit, applyElemGates_append]
+        have hbn : x.length + k * (x.length + 1) + (x.length + 1) ≤ x.length + a := by nlinarith
+        let rest : BitVecN (x.length + a) → ℝ := fun w =>
+          (∏ r : Fin k,
+            forrelation1QueryState x.length (oracleSlice A x.length)
+              (extractBlock w (x.length + r.1 * (x.length + 1)) x.length (by have := r.isLt; nlinarith))) *
+          (if (∀ i : Fin x.length, w ⟨i.1, by omega⟩ = x[i.1]'i.2) ∧
+              (∀ j : Fin (x.length + a), x.length + (k + 1) * (x.length + 1) ≤ j.1 → w j = false)
+           then 1 else 0)
+        have hfact : applyElemGates (x.length + a) A (allForrBlockGates x.length k) (initWordKet x a) =
+            fun w => zeroKetControl x.length
+              (extractBlock w (x.length + k * (x.length + 1)) x.length hbn) * rest w := by
+          funext w; rw [ih (Nat.le_of_succ_le hk) w]
+          have hzk : zeroKetControl x.length
+              (extractBlock w (x.length + k * (x.length + 1)) x.length hbn) =
+              if ∀ j : Fin (x.length + a), x.length + k * (x.length + 1) ≤ j.1 →
+                j.1 < x.length + (k + 1) * (x.length + 1) → w j = false then 1 else 0 := by
+            unfold zeroKetControl zeroKet extractBlock extractBits
+            cases hwc : w ⟨x.length + k * (x.length + 1), by omega⟩
+            · simp only [Bool.false_eq_true, ↓reduceIte]
+              have hiff : (fun i : Fin x.length =>
+                  w ⟨x.length + k * (x.length + 1) + 1 + i.1, by omega⟩) = zeroBitVec x.length ↔
+                  ∀ j : Fin (x.length + a), x.length + k * (x.length + 1) ≤ j.1 →
+                    j.1 < x.length + (k + 1) * (x.length + 1) → w j = false := by
+                refine ⟨fun hz j hj1 hj2 => ?_, fun hall => funext fun i =>
+                  hall ⟨x.length + k * (x.length + 1) + 1 + i.1, by have := i.isLt; omega⟩
+                    (by dsimp only; omega) (by dsimp only; have := i.isLt; omega)⟩
+                by_cases h0 : j.1 = x.length + k * (x.length + 1)
+                · rw [show j = ⟨x.length + k * (x.length + 1), by omega⟩ from Fin.ext h0, hwc]
+                · have h1 := congrFun hz ⟨j.1 - (x.length + k * (x.length + 1) + 1), by omega⟩
+                  have hidx : (⟨x.length + k * (x.length + 1) + 1 +
+                      (j.1 - (x.length + k * (x.length + 1) + 1)), by omega⟩ : Fin (x.length + a)) = j := by
+                    ext; dsimp only; omega
+                  simpa [hidx, zeroBitVec] using h1
+              simp only [hiff]
+            · rw [ite_eq_right (fun hall => by
+                have := hall ⟨x.length + k * (x.length + 1), by omega⟩ (le_refl _) (by dsimp only; omega)
+                rw [hwc] at this; cases this)]
+          have hsp : (∀ j : Fin (x.length + a), x.length + k * (x.length + 1) ≤ j.1 → w j = false) ↔
+              ((∀ j : Fin (x.length + a), x.length + k * (x.length + 1) ≤ j.1 →
+                  j.1 < x.length + (k + 1) * (x.length + 1) → w j = false) ∧
+               (∀ j : Fin (x.length + a), x.length + (k + 1) * (x.length + 1) ≤ j.1 → w j = false)) :=
+            ⟨fun h => ⟨fun j hj _ => h j hj, fun j hj => h j (by omega)⟩,
+             fun ⟨h1, h2⟩ j hj => if hlt : j.1 < x.length + (k + 1) * (x.length + 1) then h1 j hj hlt
+               else h2 j (by omega)⟩
+          rw [hzk]; dsimp only [rest]; simp only [hsp]
+          have hmul_ite : ∀ (v : ℝ) (P Q S : Prop)
+              [Decidable (P ∧ Q ∧ S)] [Decidable Q] [Decidable (P ∧ S)],
+              v * (if P ∧ Q ∧ S then 1 else 0) =
+                (if Q then 1 else 0) * (v * if P ∧ S then 1 else 0) := by
+            intro v P Q S _ _ _; by_cases hP : P <;> by_cases hQ : Q <;> by_cases hS : S <;>
+              simp [hP, hQ, hS]
+          exact hmul_ite _ _ _ _
+        have hrest_inv : ∀ (w : BitVecN (x.length + a)) (p : ForrCoord x.length),
+            rest (patchBlock w (x.length + k * (x.length + 1)) x.length hbn p) = rest w := by
+          intro w p
+          have hout : ∀ (j : Fin (x.length + a)),
+              (j.1 < x.length + k * (x.length + 1) ∨ x.length + (k + 1) * (x.length + 1) ≤ j.1) →
+              patchBlock w (x.length + k * (x.length + 1)) x.length hbn p j = w j := fun j hj => by
+            unfold patchBlock
+            rw [Function.update_of_ne (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)]
+            unfold patchBits; exact dite_eq_right (by omega)
+          dsimp only [rest]; congr 1
+          · apply Finset.prod_congr rfl; intro r _; congr 1; unfold extractBlock
+            refine Prod.ext (hout _ (Or.inl (by dsimp only; have := r.isLt; nlinarith)))
+              (funext fun i => hout _ (Or.inl (by dsimp only; have := r.isLt; have := i.isLt; nlinarith)))
+          · have hx_eq : (∀ i : Fin x.length,
+                patchBlock w (x.length + k * (x.length + 1)) x.length hbn p ⟨i.1, by omega⟩ = x[i.1]'i.2) ↔
+                (∀ i : Fin x.length, w ⟨i.1, by omega⟩ = x[i.1]'i.2) :=
+              forall_congr' fun i => by rw [hout _ (Or.inl (by dsimp only; have := i.isLt; omega))]
+            have ht_eq : (∀ j : Fin (x.length + a), x.length + (k + 1) * (x.length + 1) ≤ j.1 →
+                patchBlock w (x.length + k * (x.length + 1)) x.length hbn p j = false) ↔
+                (∀ j : Fin (x.length + a), x.length + (k + 1) * (x.length + 1) ≤ j.1 → w j = false) :=
+              forall_congr' fun j => imp_congr_right fun hj => by rw [hout j (Or.inr hj)]
+            simp only [hx_eq, ht_eq]
+        rw [hfact, applyElemGates_forrBlockGates (x.length + a) A
+          (x.length + k * (x.length + 1)) x.length hbn rest hrest_inv z]
+        dsimp only [rest]; rw [Fin.prod_univ_castSucc, ← mul_assoc, mul_comm (forrelation1QueryState _ _ _)]
+        rfl
+  intro z; rw [haux R (le_refl R) z]; split_ifs <;> ring
+
+/-! ### Classical Reversible Post-Processing: Unary Check `x = 1^n` & Thermometer Threshold -/
+
+/-- Helper: executing `x t` flips bit `t`. -/
+private theorem execClassicalGate_x {q t : Nat} (ht : t < q) (z : BitVecN q) :
+    execClassicalGate q (ElemQuantumGate.x t) z = flipBit z ⟨t, ht⟩ := by
+  simp only [execClassicalGate]; exact dite_eq_left ht
+
+/-- Helper: executing `cnot c t` onto a clean `0` target `t` copies `z c`. -/
+private theorem execClassicalGate_cnot_clean {q c t : Nat}
+    (hc : c < q) (ht : t < q) (hne : c ≠ t) (z : BitVecN q) (hz0 : z ⟨t, ht⟩ = false) :
+    execClassicalGate q (ElemQuantumGate.cnot c t) z = Function.update z ⟨t, ht⟩ (z ⟨c, hc⟩) := by
+  funext i; simp only [execClassicalGate]; rw [dite_eq_left ⟨hc, ht, hne⟩]
+  by_cases hi : i = ⟨t, ht⟩
+  · subst hi; cases z ⟨c, hc⟩ <;> simp [flipBit, hz0]
+  · cases z ⟨c, hc⟩ <;> simp [flipBit, hi]
+
+/-- Helper: executing `ccnot c₁ c₂ t` onto a clean `0` target `t` writes `z c₁ && z c₂`. -/
+private theorem execClassicalGate_ccnot_clean {q c₁ c₂ t : Nat}
+    (h1 : c₁ < q) (h2 : c₂ < q) (ht : t < q) (hne1 : c₁ ≠ t) (hne2 : c₂ ≠ t)
+    (z : BitVecN q) (hz0 : z ⟨t, ht⟩ = false) :
+    execClassicalGate q (ElemQuantumGate.ccnot c₁ c₂ t) z =
+      Function.update z ⟨t, ht⟩ (z ⟨c₁, h1⟩ && z ⟨c₂, h2⟩) := by
+  funext i; simp only [execClassicalGate]; rw [dite_eq_left ⟨h1, h2, ht, hne1, hne2⟩]
+  by_cases hi : i = ⟨t, ht⟩
+  · subst hi; cases z ⟨c₁, h1⟩ && z ⟨c₂, h2⟩ <;> simp [flipBit, hz0]
+  · cases z ⟨c₁, h1⟩ && z ⟨c₂, h2⟩ <;> simp [flipBit, hi]
+
+/-- Classical reversible `AND`-chain checking `x = 1^n` (`n ≥ 2`) into `[postBase, postBase + n)`. -/
+def allOnesGates (postBase n : Nat) : List ElemQuantumGate :=
+  ElemQuantumGate.cnot 0 postBase ::
+    (List.range (n - 1)).map fun i =>
+      ElemQuantumGate.ccnot (postBase + i) (i + 1) (postBase + i + 1)
+
+/-- Correctness of `allOnesGates`. -/
+theorem execClassicalList_allOnesGates (q postBase n : Nat) (hn : 2 ≤ n)
+    (hpb : n ≤ postBase) (hq : postBase + n ≤ q) (z : BitVecN q)
+    (hzero : ∀ (i : Nat) (hi : i < n), z ⟨postBase + i, by omega⟩ = false) :
+    (∀ j : Fin q, (j.1 < postBase ∨ postBase + n ≤ j.1) →
+      execClassicalList q (allOnesGates postBase n) z j = z j) ∧
+    (execClassicalList q (allOnesGates postBase n) z ⟨postBase + (n - 1), by omega⟩ = true ↔
+      ∀ i : Fin n, z ⟨i.1, by omega⟩ = true) := by
+  have haux : ∀ (k : Nat) (hk : k ≤ n - 1),
+      let gs := ElemQuantumGate.cnot 0 postBase ::
+        (List.range k).map fun i =>
+          ElemQuantumGate.ccnot (postBase + i) (i + 1) (postBase + i + 1)
+      (∀ j : Fin q, (j.1 < postBase ∨ postBase + k + 1 ≤ j.1) →
+        execClassicalList q gs z j = z j) ∧
+      (execClassicalList q gs z ⟨postBase + k, by omega⟩ = true ↔
+        ∀ (i : Nat) (hi : i ≤ k), z ⟨i, by omega⟩ = true) := by
+    intro k; induction k with
+    | zero =>
+        intro _; dsimp only
+        have hz0 : z ⟨postBase, by omega⟩ = false := by simpa using hzero 0 (by omega)
+        simp only [List.range_zero, List.map_nil, execClassicalList]
+        rw [execClassicalGate_cnot_clean (by omega) (by omega) (by omega) z hz0]
+        refine ⟨fun j hj => Function.update_of_ne (fun h => by
+            have := congrArg Fin.val h; dsimp only at this; omega) _ _, ?_⟩
+        simp only [Nat.add_zero, Function.update_self]
+        refine ⟨fun h i hi => ?_, fun h => h 0 (le_refl 0)⟩
+        have hi0 : i = 0 := by omega
+        subst hi0; exact h
+    | succ k ih =>
+        intro hk; obtain ⟨hpres, hbit⟩ := ih (by omega)
+        let gs_prev := ElemQuantumGate.cnot 0 postBase ::
+          (List.range k).map fun i =>
+            ElemQuantumGate.ccnot (postBase + i) (i + 1) (postBase + i + 1)
+        have hsplit : ElemQuantumGate.cnot 0 postBase ::
+            (List.range (k + 1)).map (fun i =>
+              ElemQuantumGate.ccnot (postBase + i) (i + 1) (postBase + i + 1)) =
+            gs_prev ++ [ElemQuantumGate.ccnot (postBase + k) (k + 1) (postBase + k + 1)] := by
+          simp [gs_prev, List.range_succ]
+        dsimp only; rw [hsplit, execClassicalList_append]
+        let w := execClassicalList q gs_prev z
+        have hwk1 : w ⟨k + 1, by omega⟩ = z ⟨k + 1, by omega⟩ :=
+          hpres ⟨k + 1, by omega⟩ (Or.inl (by dsimp only; omega))
+        have hw0 : w ⟨postBase + k + 1, by omega⟩ = false := by
+          dsimp only [w]
+          rw [hpres ⟨postBase + k + 1, by omega⟩ (Or.inr (le_refl _))]
+          simpa [Nat.add_assoc] using hzero (k + 1) (by omega)
+        rw [execClassicalList, execClassicalList,
+          execClassicalGate_ccnot_clean (by omega) (by omega) (by omega) (by omega) (by omega) w hw0]
+        refine ⟨fun j hj => by
+          rw [Function.update_of_ne (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)]
+          exact hpres j (by omega), ?_⟩
+        have hidx : (⟨postBase + (k + 1), by omega⟩ : Fin q) = ⟨postBase + k + 1, by omega⟩ := by
+          ext; dsimp only; omega
+        rw [hidx, Function.update_self, hwk1, Bool.and_eq_true, hbit]
+        refine ⟨fun ⟨h1, h2⟩ i hi => ?_, fun h => ⟨fun i hi => h i (by omega), h (k + 1) (le_refl _)⟩⟩
+        by_cases hik : i ≤ k
+        · exact h1 i hik
+        · have heq : i = k + 1 := by omega
+          subst heq; exact h2
+  obtain ⟨hpres, hbit⟩ := haux (n - 1) (le_refl _)
+  refine ⟨fun j hj => hpres j (by omega), ?_⟩
+  unfold allOnesGates; rw [hbit]
+  exact ⟨fun h i => h i.1 (by have := i.isLt; omega), fun h i hi => h ⟨i, by omega⟩⟩
+
+/-- Classical reversible gates copying negated Forrelation control bits into `[hitBase, hitBase + R)`. -/
+def negCtrlGates (n hitBase R : Nat) : List ElemQuantumGate :=
+  (List.range R).flatMap fun r =>
+    [ElemQuantumGate.x (hitBase + r), ElemQuantumGate.cnot (n + r * (n + 1)) (hitBase + r)]
+
+/-- Correctness of `negCtrlGates`. -/
+theorem execClassicalList_negCtrlGates (q n hitBase R : Nat)
+    (hctrl : n + R * (n + 1) ≤ hitBase) (hq : hitBase + R ≤ q) (z : BitVecN q)
+    (hzero : ∀ (r : Nat) (hr : r < R), z ⟨hitBase + r, by omega⟩ = false) :
+    (∀ j : Fin q, (j.1 < hitBase ∨ hitBase + R ≤ j.1) →
+      execClassicalList q (negCtrlGates n hitBase R) z j = z j) ∧
+    (∀ (r : Nat) (hr : r < R),
+      execClassicalList q (negCtrlGates n hitBase R) z ⟨hitBase + r, by omega⟩ =
+        !(z ⟨n + r * (n + 1), by nlinarith⟩)) := by
+  have haux : ∀ (k : Nat) (hk : k ≤ R),
+      (∀ j : Fin q, (j.1 < hitBase ∨ hitBase + k ≤ j.1) →
+        execClassicalList q (negCtrlGates n hitBase k) z j = z j) ∧
+      (∀ (r : Nat) (hr : r < k),
+        execClassicalList q (negCtrlGates n hitBase k) z ⟨hitBase + r, by omega⟩ =
+          !(z ⟨n + r * (n + 1), by nlinarith⟩)) := by
+    intro k; induction k with
+    | zero => intro _; exact ⟨fun _ _ => rfl, fun _ hr => absurd hr (Nat.not_lt_zero _)⟩
+    | succ k ih =>
+        intro hk; obtain ⟨hpres, hhit⟩ := ih (by omega)
+        have hsplit : negCtrlGates n hitBase (k + 1) =
+            negCtrlGates n hitBase k ++
+              [ElemQuantumGate.x (hitBase + k),
+               ElemQuantumGate.cnot (n + k * (n + 1)) (hitBase + k)] := by
+          unfold negCtrlGates; rw [List.range_succ, List.flatMap_append, List.flatMap_singleton]
+        rw [hsplit, execClassicalList_append]
+        let w := execClassicalList q (negCtrlGates n hitBase k) z
+        have hct_lt : n + k * (n + 1) < hitBase := by nlinarith
+        have hwc : w ⟨n + k * (n + 1), by omega⟩ = z ⟨n + k * (n + 1), by omega⟩ :=
+          hpres ⟨n + k * (n + 1), by omega⟩ (Or.inl hct_lt)
+        have hwt : w ⟨hitBase + k, by omega⟩ = false := by
+          dsimp only [w]
+          rw [hpres ⟨hitBase + k, by omega⟩ (Or.inr (le_refl _))]; exact hzero k (by omega)
+        have hstep : execClassicalList q
+            [ElemQuantumGate.x (hitBase + k),
+             ElemQuantumGate.cnot (n + k * (n + 1)) (hitBase + k)] w =
+            Function.update w ⟨hitBase + k, by omega⟩ (!(z ⟨n + k * (n + 1), by omega⟩)) := by
+          simp only [execClassicalList]
+          rw [execClassicalGate_x (by omega)]
+          simp only [execClassicalGate]
+          rw [dite_eq_left ⟨by omega, by omega, by omega⟩]
+          have hne : (⟨n + k * (n + 1), by omega⟩ : Fin q) ≠ ⟨hitBase + k, by omega⟩ :=
+            fun h => by have := Fin.mk.inj h; omega
+          have hfc : flipBit w ⟨hitBase + k, by omega⟩ ⟨n + k * (n + 1), by omega⟩ =
+              z ⟨n + k * (n + 1), by omega⟩ := by rw [flipBit, Function.update_of_ne hne, hwc]
+          rw [hfc]
+          funext i; by_cases hi : i = ⟨hitBase + k, by omega⟩
+          · subst hi; cases z ⟨n + k * (n + 1), by omega⟩ <;> simp [flipBit, hwt]
+          · cases z ⟨n + k * (n + 1), by omega⟩ <;> simp [flipBit, hi]
+        rw [hstep]
+        refine ⟨fun j hj => by
+          rw [Function.update_of_ne (fun h => by have := congrArg Fin.val h; dsimp only at this; omega)]
+          exact hpres j (by omega), fun r hr => ?_⟩
+        by_cases hrk : r < k
+        · rw [Function.update_of_ne (fun h => by have := Fin.mk.inj h; omega)]
+          exact hhit r hrk
+        · have hr_eq : r = k := by omega
+          subst hr_eq; simp
+  exact haux R (le_refl R)
+
+/-- Reversible 6-gate `OR` gadget writing `a || b` into clean `0` ancilla `out`. -/
+def orGadget (a b out : Nat) : List ElemQuantumGate :=
+  [ElemQuantumGate.x a, ElemQuantumGate.x b, ElemQuantumGate.ccnot a b out,
+   ElemQuantumGate.x out, ElemQuantumGate.x a, ElemQuantumGate.x b]
+
+/-- Exact semantics of `orGadget`. -/
+theorem execClassicalList_orGadget (q a b out : Nat)
+    (ha : a < q) (hb : b < q) (ho : out < q)
+    (hab : a ≠ b) (hao : a ≠ out) (hbo : b ≠ out) (z : BitVecN q)
+    (hzero : z ⟨out, ho⟩ = false) :
+    execClassicalList q (orGadget a b out) z =
+      Function.update z ⟨out, ho⟩ (z ⟨a, ha⟩ || z ⟨b, hb⟩) := by
+  have hne_ab : (⟨a, ha⟩ : Fin q) ≠ ⟨b, hb⟩ := fun h => hab (Fin.mk.inj h)
+  have hne_ao : (⟨a, ha⟩ : Fin q) ≠ ⟨out, ho⟩ := fun h => hao (Fin.mk.inj h)
+  have hne_bo : (⟨b, hb⟩ : Fin q) ≠ ⟨out, ho⟩ := fun h => hbo (Fin.mk.inj h)
+  simp only [orGadget, execClassicalList, execClassicalGate_x ha, execClassicalGate_x hb,
+    execClassicalGate_x ho]
+  have h0 : flipBit (flipBit z ⟨a, ha⟩) ⟨b, hb⟩ ⟨out, ho⟩ = false := by
+    simp [flipBit, hne_ao.symm, hne_bo.symm, hzero]
+  rw [execClassicalGate_ccnot_clean ha hb ho hao hbo _ h0]
+  funext i
+  by_cases hi_o : i = ⟨out, ho⟩
+  · subst hi_o; cases hza : z ⟨a, ha⟩ <;> cases hzb : z ⟨b, hb⟩ <;>
+      simp [flipBit, hne_ab, hne_ab.symm, hne_ao.symm, hne_bo.symm, hza, hzb]
+  · rw [Function.update_of_ne hi_o]
+    by_cases hi_a : i = ⟨a, ha⟩
+    · subst hi_a; cases hza : z ⟨a, ha⟩ <;> cases z ⟨b, hb⟩ <;>
+        simp [flipBit, hne_ab, hne_ao, hza]
+    · by_cases hi_b : i = ⟨b, hb⟩
+      · subst hi_b; cases z ⟨a, ha⟩ <;> cases hzb : z ⟨b, hb⟩ <;>
+          simp [flipBit, hne_ab.symm, hne_bo, hzb]
+      · simp [flipBit, hi_a, hi_b, hi_o]
+
+/-- One row `r` of the reversible unary thermometer counter. -/
+def threshRowGates (hitBase dpBase tmpBase T r : Nat) : List ElemQuantumGate :=
+  ElemQuantumGate.x (dpBase + (r + 1) * (T + 1)) ::
+    (List.range T).flatMap fun j =>
+      ElemQuantumGate.ccnot (dpBase + r * (T + 1) + j) (hitBase + r) (tmpBase + r * T + j) ::
+        orGadget (dpBase + r * (T + 1) + (j + 1)) (tmpBase + r * T + j)
+          (dpBase + (r + 1) * (T + 1) + (j + 1))
+
+/-- Full reversible unary thermometer counter computing `dp[R][T] = (T ≤ #{k < R | hit k})`. -/
+def threshGates (hitBase dpBase tmpBase R T : Nat) : List ElemQuantumGate :=
+  ElemQuantumGate.x dpBase ::
+    (List.range R).flatMap fun r => threshRowGates hitBase dpBase tmpBase T r
+
+/-- Single-column step of `threshRowGates`: executes `ccnot a b t` followed by `orGadget d t o`. -/
+private theorem execClassicalList_threshStep {q a b t d o : Nat}
+    (ha : a < q) (hb : b < q) (ht : t < q) (hd : d < q) (ho : o < q)
+    (hat : a ≠ t) (hbt : b ≠ t) (hdt : d ≠ t) (hdo : d ≠ o) (hto : t ≠ o)
+    (u : BitVecN q) (hut : u ⟨t, ht⟩ = false) (huo : u ⟨o, ho⟩ = false) :
+    execClassicalList q (ElemQuantumGate.ccnot a b t :: orGadget d t o) u =
+      Function.update (Function.update u ⟨t, ht⟩ (u ⟨a, ha⟩ && u ⟨b, hb⟩))
+        ⟨o, ho⟩ (u ⟨d, hd⟩ || (u ⟨a, ha⟩ && u ⟨b, hb⟩)) := by
+  rw [execClassicalList, execClassicalGate_ccnot_clean ha hb ht hat hbt u hut]
+  have hu1_o : Function.update u ⟨t, ht⟩ (u ⟨a, ha⟩ && u ⟨b, hb⟩) ⟨o, ho⟩ = false := by
+    rw [Function.update_of_ne (fun h => hto (Fin.mk.inj h).symm)]; exact huo
+  rw [execClassicalList_orGadget q d t o hd ht ho hdt hdo hto _ hu1_o,
+    Function.update_of_ne (fun h => hdt (Fin.mk.inj h)), Function.update_self]
+
+/-- Exact correctness of a single thermometer row `threshRowGates`. -/
+private theorem execClassicalList_threshRowGates (q hitBase dpBase tmpBase R T r : Nat)
+    (hr : r < R) (h1 : hitBase + R ≤ dpBase) (h2 : dpBase + (R + 1) * (T + 1) ≤ tmpBase)
+    (hq : tmpBase + R * T ≤ q) (z w : BitVecN q) (cnt : Nat)
+    (hw_out : ∀ j : Fin q, (j.1 < dpBase ∨ tmpBase + R * T ≤ j.1) → w j = z j)
+    (hw_cur : ∀ (t : Nat) (ht : t ≤ T), w ⟨dpBase + r * (T + 1) + t, by nlinarith⟩ = true ↔ t ≤ cnt)
+    (hw_dphi : ∀ j : Fin q, dpBase + (r + 1) * (T + 1) ≤ j.1 → j.1 < tmpBase → w j = false)
+    (hw_tmphi : ∀ j : Fin q, tmpBase + r * T ≤ j.1 → j.1 < tmpBase + R * T → w j = false) :
+    let w' := execClassicalList q (threshRowGates hitBase dpBase tmpBase T r) w
+    let cnt' := cnt + if z ⟨hitBase + r, by omega⟩ = true then 1 else 0
+    (∀ j : Fin q, (j.1 < dpBase ∨ tmpBase + R * T ≤ j.1) → w' j = z j) ∧
+    (∀ (t : Nat) (ht : t ≤ T), w' ⟨dpBase + (r + 1) * (T + 1) + t, by nlinarith⟩ = true ↔ t ≤ cnt') ∧
+    (∀ j : Fin q, dpBase + (r + 2) * (T + 1) ≤ j.1 → j.1 < tmpBase → w' j = false) ∧
+    (∀ j : Fin q, tmpBase + (r + 1) * T ≤ j.1 → j.1 < tmpBase + R * T → w' j = false) := by
+  let cnt' := cnt + if z ⟨hitBase + r, by omega⟩ = true then 1 else 0
+  have hcol : ∀ (m : Nat) (hm : m ≤ T),
+      let gs := ElemQuantumGate.x (dpBase + (r + 1) * (T + 1)) ::
+        (List.range m).flatMap fun j =>
+          ElemQuantumGate.ccnot (dpBase + r * (T + 1) + j) (hitBase + r) (tmpBase + r * T + j) ::
+          orGadget (dpBase + r * (T + 1) + (j + 1)) (tmpBase + r * T + j)
+            (dpBase + (r + 1) * (T + 1) + (j + 1))
+      let u := execClassicalList q gs w
+      (∀ j : Fin q, (j.1 < dpBase ∨ tmpBase + R * T ≤ j.1) → u j = z j) ∧
+      (∀ (t : Nat) (ht : t ≤ T),
+        u ⟨dpBase + r * (T + 1) + t, by nlinarith⟩ = w ⟨dpBase + r * (T + 1) + t, by nlinarith⟩) ∧
+      (∀ (t : Nat) (ht : t ≤ m), u ⟨dpBase + (r + 1) * (T + 1) + t, by nlinarith⟩ = true ↔ t ≤ cnt') ∧
+      (∀ (t : Nat), m < t → (ht : t ≤ T) → u ⟨dpBase + (r + 1) * (T + 1) + t, by nlinarith⟩ = false) ∧
+      (∀ (t : Nat), m ≤ t → (ht : t < T) → u ⟨tmpBase + r * T + t, by nlinarith⟩ = false) ∧
+      (∀ j : Fin q, dpBase + (r + 2) * (T + 1) ≤ j.1 → j.1 < tmpBase → u j = false) ∧
+      (∀ j : Fin q, tmpBase + (r + 1) * T ≤ j.1 → j.1 < tmpBase + R * T → u j = false) := by
+    intro m; induction m with
+    | zero =>
+        intro _; dsimp only; simp only [List.range_zero, List.flatMap_nil, execClassicalList]
+        rw [execClassicalGate_x (by nlinarith)]
+        have hfl : ∀ j : Fin q, j.1 ≠ dpBase + (r + 1) * (T + 1) →
+            flipBit w ⟨dpBase + (r + 1) * (T + 1), by nlinarith⟩ j = w j := fun j hj => by
+          rw [flipBit, Function.update_of_ne (fun h => hj (congrArg Fin.val h))]
+        refine ⟨fun j hj => by rw [hfl j (by rcases hj with hl | hr' <;> nlinarith)]; exact hw_out j hj,
+          fun t ht => hfl _ (by dsimp only; nlinarith),
+          fun t ht => by
+            have ht0 : t = 0 := by omega
+            subst ht0; simp [flipBit, hw_dphi ⟨dpBase + (r + 1) * (T + 1), by nlinarith⟩
+              (le_refl _) (by dsimp only; nlinarith)],
+          fun t ht1 ht2 => by
+            rw [hfl _ (by dsimp only; omega)]; exact hw_dphi _ (by dsimp only; omega) (by dsimp only; nlinarith),
+          fun t _ ht2 => by
+            rw [hfl _ (by dsimp only; nlinarith)]
+            exact hw_tmphi _ (by dsimp only; omega) (by dsimp only; nlinarith),
+          fun j hj1 hj2 => by rw [hfl j (by nlinarith)]; exact hw_dphi j (by nlinarith) hj2,
+          fun j hj1 hj2 => by rw [hfl j (by nlinarith)]; exact hw_tmphi j (by nlinarith) hj2⟩
+    | succ m ihm =>
+        intro hm
+        obtain ⟨hu_out, hu_cur, hu_done, hu_rem, hu_tmp, hu_dphi, hu_tmphi⟩ := ihm (by omega)
+        let gs_m := ElemQuantumGate.x (dpBase + (r + 1) * (T + 1)) ::
+          (List.range m).flatMap fun j =>
+            ElemQuantumGate.ccnot (dpBase + r * (T + 1) + j) (hitBase + r) (tmpBase + r * T + j) ::
+            orGadget (dpBase + r * (T + 1) + (j + 1)) (tmpBase + r * T + j)
+              (dpBase + (r + 1) * (T + 1) + (j + 1))
+        let aI := dpBase + r * (T + 1) + m
+        let bI := hitBase + r
+        let tI := tmpBase + r * T + m
+        let dI := dpBase + r * (T + 1) + (m + 1)
+        let oI := dpBase + (r + 1) * (T + 1) + (m + 1)
+        have hsp : ElemQuantumGate.x (dpBase + (r + 1) * (T + 1)) ::
+            (List.range (m + 1)).flatMap (fun j =>
+              ElemQuantumGate.ccnot (dpBase + r * (T + 1) + j) (hitBase + r) (tmpBase + r * T + j) ::
+              orGadget (dpBase + r * (T + 1) + (j + 1)) (tmpBase + r * T + j)
+                (dpBase + (r + 1) * (T + 1) + (j + 1))) =
+            gs_m ++ (ElemQuantumGate.ccnot aI bI tI :: orGadget dI tI oI) := by
+          simp only [gs_m, List.range_succ, List.flatMap_append, List.flatMap_singleton, List.cons_append]; rfl
+        dsimp only; rw [hsp, execClassicalList_append]
+        generalize hu_def : execClassicalList q gs_m w = u
+        rw [hu_def] at hu_out hu_cur hu_done hu_rem hu_tmp hu_dphi hu_tmphi
+        have hstep_dp : (r + 1) * (T + 1) = r * (T + 1) + (T + 1) := by ring
+        have hstep_dp2 : (r + 2) * (T + 1) = (r + 1) * (T + 1) + (T + 1) := by ring
+        have hstep_tmp : (r + 1) * T = r * T + T := by ring
+        have hdp_bound : dpBase + (r + 1) * (T + 1) + (T + 1) ≤ tmpBase := by
+          have : (r + 2) * (T + 1) ≤ (R + 1) * (T + 1) := Nat.mul_le_mul_right _ (by omega)
+          omega
+        have htmp_bound : tmpBase + (r + 1) * T ≤ tmpBase + R * T :=
+          Nat.add_le_add_left (Nat.mul_le_mul_right _ (by omega)) _
+        have ha_lt : aI < q := by dsimp only [aI]; omega
+        have hb_lt : bI < q := by dsimp only [bI]; omega
+        have ht_lt : tI < q := by dsimp only [tI]; omega
+        have hd_lt : dI < q := by dsimp only [dI]; omega
+        have ho_lt : oI < q := by dsimp only [oI]; omega
+        rw [execClassicalList_threshStep ha_lt hb_lt ht_lt hd_lt ho_lt
+          (by dsimp only [aI, tI]; omega) (by dsimp only [bI, tI]; omega)
+          (by dsimp only [dI, tI]; omega) (by dsimp only [dI, oI]; omega)
+          (by dsimp only [tI, oI]; omega) u
+          (hu_tmp m (le_refl m) (by omega)) (hu_rem (m + 1) (by omega) hm)]
+        have hkeep : ∀ j : Fin q, j.1 ≠ oI → j.1 ≠ tI →
+            Function.update (Function.update u ⟨tI, ht_lt⟩ (u ⟨aI, ha_lt⟩ && u ⟨bI, hb_lt⟩))
+              ⟨oI, ho_lt⟩ (u ⟨dI, hd_lt⟩ || (u ⟨aI, ha_lt⟩ && u ⟨bI, hb_lt⟩)) j = u j := fun j hjo hjt => by
+          rw [Function.update_of_ne (fun h => hjo (congrArg Fin.val h)),
+            Function.update_of_ne (fun h => hjt (congrArg Fin.val h))]
+        refine ⟨fun j hj => by rw [hkeep j (by dsimp only [oI]; omega) (by dsimp only [tI]; omega)]; exact hu_out j hj,
+          fun t ht => by rw [hkeep _ (by dsimp only [oI]; omega) (by dsimp only [tI]; omega)]; exact hu_cur t ht,
+          fun t ht => ?_,
+          fun t ht1 ht2 => by
+            rw [hkeep _ (by dsimp only [oI]; omega) (by dsimp only [tI]; omega)]; exact hu_rem t (by omega) ht2,
+          fun t ht1 ht2 => by
+            rw [hkeep _ (by dsimp only [oI]; omega) (by dsimp only [tI]; omega)]; exact hu_tmp t (by omega) ht2,
+          fun j hj1 hj2 => by
+            rw [hkeep j (by dsimp only [oI]; omega) (by dsimp only [tI]; omega)]; exact hu_dphi j hj1 hj2,
+          fun j hj1 hj2 => by
+            rw [hkeep j (by dsimp only [oI]; omega) (by dsimp only [tI]; omega)]; exact hu_tmphi j hj1 hj2⟩
+        by_cases htm : t ≤ m
+        · rw [hkeep _ (by dsimp only [oI]; omega) (by dsimp only [tI]; omega)]; exact hu_done t htm
+        · have ht_eq : t = m + 1 := by omega
+          subst ht_eq
+          rw [Function.update_self, hu_cur (m + 1) hm, hu_cur m (by omega),
+            hu_out ⟨hitBase + r, hb_lt⟩ (Or.inl (by dsimp only; omega)),
+            Bool.or_eq_true, Bool.and_eq_true, hw_cur (m + 1) hm, hw_cur m (by omega)]
+          dsimp only [cnt']; cases z ⟨hitBase + r, hb_lt⟩ <;> simp; omega
+  obtain ⟨h_out, _, h_done, _, _, h_dphi, h_tmphi⟩ := hcol T (le_refl T)
+  exact ⟨h_out, h_done, h_dphi, h_tmphi⟩
+
+/-- Exact correctness of `threshGates` over `Fin R` control indices. -/
+theorem execClassicalList_threshGates (q hitBase dpBase tmpBase R T : Nat)
+    (h1 : hitBase + R ≤ dpBase) (h2 : dpBase + (R + 1) * (T + 1) ≤ tmpBase)
+    (hq : tmpBase + R * T ≤ q) (z : BitVecN q)
+    (hzero : ∀ j : Fin q, dpBase ≤ j.1 → j.1 < tmpBase + R * T → z j = false) :
+    (∀ j : Fin q, (j.1 < dpBase ∨ tmpBase + R * T ≤ j.1) →
+      execClassicalList q (threshGates hitBase dpBase tmpBase R T) z j = z j) ∧
+    (execClassicalList q (threshGates hitBase dpBase tmpBase R T) z
+        ⟨dpBase + R * (T + 1) + T, by nlinarith⟩ = true ↔
+      T ≤ (Finset.univ.filter fun k : Fin R =>
+        z ⟨hitBase + k.1, by have := k.isLt; omega⟩ = true).card) := by
+  let countUpTo (r : Nat) : Nat :=
+    ((Finset.range r).filter fun k =>
+      if hk : k < R then z ⟨hitBase + k, by omega⟩ = true else False).card
+  have houter : ∀ (r : Nat) (hr : r ≤ R),
+      let gs := ElemQuantumGate.x dpBase ::
+        (List.range r).flatMap fun k => threshRowGates hitBase dpBase tmpBase T k
+      let w := execClassicalList q gs z
+      (∀ j : Fin q, (j.1 < dpBase ∨ tmpBase + R * T ≤ j.1) → w j = z j) ∧
+      (∀ (t : Nat) (ht : t ≤ T), w ⟨dpBase + r * (T + 1) + t, by nlinarith⟩ = true ↔ t ≤ countUpTo r) ∧
+      (∀ j : Fin q, dpBase + (r + 1) * (T + 1) ≤ j.1 → j.1 < tmpBase → w j = false) ∧
+      (∀ j : Fin q, tmpBase + r * T ≤ j.1 → j.1 < tmpBase + R * T → w j = false) := by
+    intro r; induction r with
+    | zero =>
+        intro _; dsimp only; simp only [List.range_zero, List.flatMap_nil, execClassicalList]
+        rw [execClassicalGate_x (by nlinarith)]
+        have hfl : ∀ j : Fin q, j.1 ≠ dpBase → flipBit z ⟨dpBase, by nlinarith⟩ j = z j := fun j hj => by
+          rw [flipBit, Function.update_of_ne (fun h => hj (congrArg Fin.val h))]
+        refine ⟨fun j hj => hfl j (by rcases hj with hl | hr' <;> nlinarith), fun t ht => ?_,
+          fun j hj1 hj2 => by rw [hfl j (by nlinarith)]; exact hzero j (by omega) (by nlinarith),
+          fun j hj1 hj2 => by rw [hfl j (by nlinarith)]; exact hzero j (by nlinarith) hj2⟩
+        rw [show countUpTo 0 = 0 by simp [countUpTo]]; by_cases ht0 : t = 0
+        · subst ht0; simp [flipBit, hzero ⟨dpBase, by nlinarith⟩ (le_refl _) (by dsimp only; nlinarith)]
+        · rw [hfl _ (by dsimp only; omega), hzero _ (by dsimp only; omega) (by dsimp only; nlinarith)]
+          simp; omega
+    | succ r ih =>
+        intro hr; obtain ⟨hw_out, hw_cur, hw_dphi, hw_tmphi⟩ := ih (by omega)
+        let gs_prev := ElemQuantumGate.x dpBase ::
+          (List.range r).flatMap fun k => threshRowGates hitBase dpBase tmpBase T k
+        have hsplit : ElemQuantumGate.x dpBase ::
+            (List.range (r + 1)).flatMap (fun k => threshRowGates hitBase dpBase tmpBase T k) =
+            gs_prev ++ threshRowGates hitBase dpBase tmpBase T r := by simp [gs_prev, List.range_succ]
+        dsimp only; rw [hsplit, execClassicalList_append]
+        have hcnt_step : countUpTo (r + 1) =
+            countUpTo r + if z ⟨hitBase + r, by omega⟩ = true then 1 else 0 := by
+          dsimp only [countUpTo]; rw [Finset.range_add_one, Finset.filter_insert]
+          have hnm : r ∉ (Finset.range r).filter
+              (fun k => if hk : k < R then z ⟨hitBase + k, by omega⟩ = true else False) := by simp
+          simp only [show r < R by omega, ↓reduceDIte]
+          split_ifs with hh
+          · rw [Finset.card_insert_of_notMem hnm]
+          · simp
+        rw [hcnt_step]
+        exact execClassicalList_threshRowGates q hitBase dpBase tmpBase R T r (by omega) h1 h2 hq
+          z (execClassicalList q gs_prev z) (countUpTo r) hw_out hw_cur hw_dphi hw_tmphi
+  obtain ⟨h_out, h_done, _, _⟩ := houter R (le_refl R)
+  refine ⟨h_out, ?_⟩
+  have hcard : countUpTo R = (Finset.univ.filter fun k : Fin R =>
+      z ⟨hitBase + k.1, by have := k.isLt; omega⟩ = true).card := by
+    dsimp only [countUpTo]
+    by_cases hR0 : R = 0
+    · subst hR0; simp
+    · symm; apply Finset.card_nbij' (fun k : Fin R => k.1)
+        (fun k => if hk : k < R then ⟨k, hk⟩ else ⟨0, by omega⟩)
+      · intro k hk; simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, Finset.mem_range,
+          k.isLt, ↓reduceDIte, true_and] at hk ⊢; exact hk
+      · intro k hk; simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_range] at hk
+        have hlt : k < R := hk.1; simp only [hlt, ↓reduceDIte] at hk
+        simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and]
+        have hk' : (if h : k < R then (⟨k, h⟩ : Fin R) else ⟨0, by omega⟩).1 = k := by rw [dite_eq_left hlt]
+        simpa [hk'] using hk.2
+      · intro k _; simp [k.isLt]
+      · intro k hk; simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_range] at hk; simp [hk.1]
+  rw [← hcard]; exact h_done T (le_refl T)
+
+/-- Explicit uniform elementary quantum query circuit for `razTalLang` at input length `n`. -/
+def razTalElemCircuit (n : Nat) : ElemQuantumCircuit :=
+  if n < 2 then
+    { numAncillas := 1, outQubit := n, gates := [] }
+  else
+    let R := forrAmpReps n
+    let T := forrAmpThreshNat n
+    let postBase := n + R * (n + 1)
+    let hitBase := postBase + n
+    let dpBase := hitBase + R
+    let tmpBase := dpBase + (R + 1) * (T + 1)
+    let outQ := tmpBase + R * T
+    let numAnc := R * (n + 1) + n + R + (R + 1) * (T + 1) + R * T + 1
+    let gates :=
+      allForrBlockGates n R ++ allOnesGates postBase n ++ negCtrlGates n hitBase R ++
+      threshGates hitBase dpBase tmpBase R T ++
+      [ElemQuantumGate.ccnot (postBase + (n - 1)) (dpBase + R * (T + 1) + T) outQ]
+    { numAncillas := numAnc, outQubit := outQ, gates := gates }
+
+/-! ### `Primrec` Uniformity, Well-Formedness, Resource Bounds & Exact Acceptance -/
+
+/-- `forrAmpReps` is primitive recursive. -/
+private theorem primrec_forrAmpReps : Primrec forrAmpReps := by
+  unfold forrAmpReps
+  have hsq : Primrec (fun n : Nat => n ^ 2) := by
+    simpa [sq] using Primrec.nat_mul.comp Primrec.id Primrec.id
+  have h1 := Primrec.nat_mul.comp (Primrec.const 32768) hsq
+  exact Primrec.nat_mul.comp (Primrec.const 4)
+    (by simpa [sq] using Primrec.nat_mul.comp h1 h1)
+
+/-- `forrAmpThreshNat` is primitive recursive. -/
+private theorem primrec_forrAmpThreshNat : Primrec forrAmpThreshNat := by
+  unfold forrAmpThreshNat
+  have hsq : Primrec (fun n : Nat => n ^ 2) := by
+    simpa [sq] using Primrec.nat_mul.comp Primrec.id Primrec.id
+  have h4 : Primrec (fun n : Nat => n ^ 4) := by
+    have : (fun n : Nat => n ^ 4) = fun n => n ^ 2 * n ^ 2 := by funext n; ring
+    rw [this]; exact Primrec.nat_mul.comp hsq hsq
+  exact Primrec.nat_add.comp
+    (Primrec.nat_mul.comp (Primrec.const 2147483648) h4)
+    (Primrec.nat_mul.comp (Primrec.const 393216) hsq)
+
+/-- `forrBlockGates` is primitive recursive. -/
+private theorem primrec_forrBlockGates : Primrec₂ forrBlockGates := by
+  change Primrec (fun p : Nat × Nat => forrBlockGates p.1 p.2)
+  unfold forrBlockGates hadamardRangeGates ch0RangeGates
+  have h1 : Primrec (fun p : Nat × Nat => [ElemQuantumGate.hadamard p.1]) :=
+    Primrec.list_cons.comp (primrec_elemGate_hadamard.comp Primrec.fst) (Primrec.const [])
+  have h2 : Primrec (fun p : Nat × Nat =>
+      (List.range p.2).map fun i => ElemQuantumGate.hadamard (p.1 + 1 + i)) :=
+    Primrec.list_map (Primrec.list_range.comp Primrec.snd)
+      (show Primrec₂ (fun (p : Nat × Nat) (i : Nat) => ElemQuantumGate.hadamard (p.1 + 1 + i)) from
+        primrec_elemGate_hadamard.comp
+          (Primrec.nat_add.comp
+            (Primrec.nat_add.comp (Primrec.fst.comp Primrec.fst) (Primrec.const 1)) Primrec.snd))
+  have hws : Primrec (fun p : Nat × Nat => (List.range (p.2 + 1)).map (p.1 + ·)) :=
+    Primrec.list_map (Primrec.list_range.comp (Primrec.nat_add.comp Primrec.snd (Primrec.const 1)))
+      (show Primrec₂ (fun (p : Nat × Nat) (i : Nat) => p.1 + i) from
+        Primrec.nat_add.comp (Primrec.fst.comp Primrec.fst) Primrec.snd)
+  have h3 : Primrec (fun p : Nat × Nat =>
+      [ElemQuantumGate.oracleQuery ((List.range (p.2 + 1)).map (p.1 + ·))]) :=
+    Primrec.list_cons.comp (primrec_elemGate_oracleQuery.comp hws) (Primrec.const [])
+  have h4 : Primrec (fun p : Nat × Nat =>
+      (List.range p.2).map fun i => ElemQuantumGate.ch0 p.1 (p.1 + 1 + i)) :=
+    Primrec.list_map (Primrec.list_range.comp Primrec.snd)
+      (show Primrec₂ (fun (p : Nat × Nat) (i : Nat) => ElemQuantumGate.ch0 p.1 (p.1 + 1 + i)) from
+        primrec_elemGate_ch0.comp (Primrec.fst.comp Primrec.fst)
+          (Primrec.nat_add.comp
+            (Primrec.nat_add.comp (Primrec.fst.comp Primrec.fst) (Primrec.const 1)) Primrec.snd))
+  exact Primrec.list_append.comp
+    (Primrec.list_append.comp (Primrec.list_append.comp (Primrec.list_append.comp h1 h2) h3) h4) h1
+
+/-- `orGadget` is primitive recursive on `Nat × Nat × Nat`. -/
+private theorem primrec_orGadget :
+    Primrec (fun p : Nat × Nat × Nat => orGadget p.1 p.2.1 p.2.2) := by
+  unfold orGadget
+  have ha : Primrec (fun p : Nat × Nat × Nat => p.1) := Primrec.fst
+  have hb : Primrec (fun p : Nat × Nat × Nat => p.2.1) := Primrec.fst.comp Primrec.snd
+  have ho : Primrec (fun p : Nat × Nat × Nat => p.2.2) := Primrec.snd.comp Primrec.snd
+  exact Primrec.list_cons.comp (primrec_elemGate_x.comp ha)
+    (Primrec.list_cons.comp (primrec_elemGate_x.comp hb)
+      (Primrec.list_cons.comp (primrec_elemGate_ccnot.comp Primrec.id)
+        (Primrec.list_cons.comp (primrec_elemGate_x.comp ho)
+          (Primrec.list_cons.comp (primrec_elemGate_x.comp ha)
+            (Primrec.list_cons.comp (primrec_elemGate_x.comp hb) (Primrec.const []))))))
+
+/-- `razTalElemCircuit` is primitive recursive (`Primrec`), witnessing oracle-independent
+uniformity of the Raz–Tal quantum circuit family. -/
+theorem razTalElemCircuit_primrec : Primrec razTalElemCircuit := by
+  have hR := primrec_forrAmpReps; have hT := primrec_forrAmpThreshNat
+  have hpost := Primrec.nat_add.comp Primrec.id
+    (Primrec.nat_mul.comp hR (Primrec.nat_add.comp Primrec.id (Primrec.const 1)))
+  have hhit := Primrec.nat_add.comp hpost Primrec.id
+  have hdp := Primrec.nat_add.comp hhit hR
+  have htmp := Primrec.nat_add.comp hdp
+    (Primrec.nat_mul.comp (Primrec.nat_add.comp hR (Primrec.const 1))
+      (Primrec.nat_add.comp hT (Primrec.const 1)))
+  have hout := Primrec.nat_add.comp htmp (Primrec.nat_mul.comp hR hT)
+  have hanc := Primrec.nat_add.comp (Primrec.nat_add.comp (Primrec.nat_add.comp
+    (Primrec.nat_add.comp (Primrec.nat_add.comp
+      (Primrec.nat_mul.comp hR (Primrec.nat_add.comp Primrec.id (Primrec.const 1)))
+      Primrec.id) hR)
+    (Primrec.nat_mul.comp (Primrec.nat_add.comp hR (Primrec.const 1))
+      (Primrec.nat_add.comp hT (Primrec.const 1)))) (Primrec.nat_mul.comp hR hT)) (Primrec.const 1)
+  have hblocks : Primrec (fun n : Nat => allForrBlockGates n (forrAmpReps n)) :=
+    Primrec.list_flatMap (Primrec.list_range.comp hR)
+      (show Primrec₂ (fun (n r : Nat) => forrBlockGates (n + r * (n + 1)) n) from
+        primrec_forrBlockGates.comp
+          (Primrec.nat_add.comp Primrec.fst
+            (Primrec.nat_mul.comp Primrec.snd (Primrec.nat_add.comp Primrec.fst (Primrec.const 1))))
+          Primrec.fst)
+  have hones : Primrec (fun n : Nat => allOnesGates (n + forrAmpReps n * (n + 1)) n) :=
+    Primrec.list_cons.comp (primrec_elemGate_cnot.comp (Primrec.const 0) hpost)
+      (Primrec.list_map
+        (Primrec.list_range.comp (Primrec.nat_sub.comp Primrec.id (Primrec.const 1)))
+        (show Primrec₂ (fun (n i : Nat) =>
+            ElemQuantumGate.ccnot (n + forrAmpReps n * (n + 1) + i) (i + 1)
+              (n + forrAmpReps n * (n + 1) + i + 1)) from
+          primrec_elemGate_ccnot.comp
+            ((Primrec.nat_add.comp (hpost.comp Primrec.fst) Primrec.snd).pair
+              ((Primrec.nat_add.comp Primrec.snd (Primrec.const 1)).pair
+                (Primrec.nat_add.comp (Primrec.nat_add.comp (hpost.comp Primrec.fst) Primrec.snd)
+                  (Primrec.const 1))))))
+  have hneg : Primrec (fun n : Nat =>
+      negCtrlGates n (n + forrAmpReps n * (n + 1) + n) (forrAmpReps n)) :=
+    Primrec.list_flatMap (Primrec.list_range.comp hR)
+      (show Primrec₂ (fun (n r : Nat) =>
+          [ElemQuantumGate.x (n + forrAmpReps n * (n + 1) + n + r),
+           ElemQuantumGate.cnot (n + r * (n + 1)) (n + forrAmpReps n * (n + 1) + n + r)]) from
+        Primrec.list_cons.comp
+          (primrec_elemGate_x.comp (Primrec.nat_add.comp (hhit.comp Primrec.fst) Primrec.snd))
+          (Primrec.list_cons.comp
+            (primrec_elemGate_cnot.comp
+              (Primrec.nat_add.comp Primrec.fst (Primrec.nat_mul.comp Primrec.snd
+                (Primrec.nat_add.comp Primrec.fst (Primrec.const 1))))
+              (Primrec.nat_add.comp (hhit.comp Primrec.fst) Primrec.snd)) (Primrec.const [])))
+  have hrow : Primrec₂ (fun (n r : Nat) =>
+      threshRowGates (n + forrAmpReps n * (n + 1) + n)
+        (n + forrAmpReps n * (n + 1) + n + forrAmpReps n)
+        (n + forrAmpReps n * (n + 1) + n + forrAmpReps n +
+          (forrAmpReps n + 1) * (forrAmpThreshNat n + 1))
+        (forrAmpThreshNat n) r) := by
+    change Primrec (fun nr : Nat × Nat => threshRowGates _ _ _ _ nr.2); unfold threshRowGates
+    have hTnr := hT.comp (Primrec.fst : Primrec (fun nr : Nat × Nat => nr.1))
+    have hT1nr := Primrec.nat_add.comp hTnr (Primrec.const 1)
+    have hdpn := hdp.comp (Primrec.fst : Primrec (fun nr : Nat × Nat => nr.1))
+    have hhitn := hhit.comp (Primrec.fst : Primrec (fun nr : Nat × Nat => nr.1))
+    have htmpn := htmp.comp (Primrec.fst : Primrec (fun nr : Nat × Nat => nr.1))
+    have hhead := primrec_elemGate_x.comp
+      (Primrec.nat_add.comp hdpn
+        (Primrec.nat_mul.comp (Primrec.nat_add.comp Primrec.snd (Primrec.const 1)) hT1nr))
+    have hf1 : Primrec (fun p : (Nat × Nat) × Nat => p.1) := Primrec.fst
+    have hj : Primrec (fun p : (Nat × Nat) × Nat => p.2) := Primrec.snd
+    have hr' : Primrec (fun p : (Nat × Nat) × Nat => p.1.2) := Primrec.snd.comp hf1
+    have ha := Primrec.nat_add.comp
+      (Primrec.nat_add.comp (hdpn.comp hf1) (Primrec.nat_mul.comp hr' (hT1nr.comp hf1))) hj
+    have hb := Primrec.nat_add.comp (hhitn.comp hf1) hr'
+    have ht := Primrec.nat_add.comp
+      (Primrec.nat_add.comp (htmpn.comp hf1) (Primrec.nat_mul.comp hr' (hTnr.comp hf1))) hj
+    have hd := Primrec.nat_add.comp
+      (Primrec.nat_add.comp (hdpn.comp hf1) (Primrec.nat_mul.comp hr' (hT1nr.comp hf1)))
+      (Primrec.nat_add.comp hj (Primrec.const 1))
+    have ho := Primrec.nat_add.comp
+      (Primrec.nat_add.comp (hdpn.comp hf1)
+        (Primrec.nat_mul.comp (Primrec.nat_add.comp hr' (Primrec.const 1)) (hT1nr.comp hf1)))
+      (Primrec.nat_add.comp hj (Primrec.const 1))
+    exact Primrec.list_cons.comp hhead
+      (Primrec.list_flatMap (Primrec.list_range.comp hTnr)
+        (show Primrec₂ _ from Primrec.list_cons.comp (primrec_elemGate_ccnot.comp (ha.pair (hb.pair ht)))
+          (primrec_orGadget.comp (hd.pair (ht.pair ho)))))
+  have hthresh := Primrec.list_cons.comp (primrec_elemGate_x.comp hdp)
+    (Primrec.list_flatMap (Primrec.list_range.comp hR) hrow)
+  have hfinal := Primrec.list_cons.comp (primrec_elemGate_ccnot.comp
+    ((Primrec.nat_add.comp hpost (Primrec.nat_sub.comp Primrec.id (Primrec.const 1))).pair
+      ((Primrec.nat_add.comp (Primrec.nat_add.comp hdp
+        (Primrec.nat_mul.comp hR (Primrec.nat_add.comp hT (Primrec.const 1)))) hT).pair hout)))
+    (Primrec.const [])
+  have hgates := Primrec.list_append.comp (Primrec.list_append.comp
+    (Primrec.list_append.comp (Primrec.list_append.comp hblocks hones) hneg) hthresh) hfinal
+  exact Primrec.ite (PrimrecRel.comp Primrec.nat_lt Primrec.id (Primrec.const 2))
+    (primrec_elemCircuit_mk.comp ((Primrec.const 1).pair (Primrec.id.pair (Primrec.const []))))
+    (primrec_elemCircuit_mk.comp (hanc.pair (hout.pair hgates)))
+
+/-- Every circuit `razTalElemCircuit n` is well-formed on input length `n`. -/
+theorem razTalElemCircuit_wellFormed (n : Nat) : (razTalElemCircuit n).WellFormed n := by
+  unfold razTalElemCircuit ElemQuantumCircuit.WellFormed; split_ifs with hn
+  · dsimp only; exact ⟨by omega, fun _ hg => by cases hg⟩
+  · have hn2 : 2 ≤ n := by omega
+    set R := forrAmpReps n; set T := forrAmpThreshNat n
+    set postBase := n + R * (n + 1); set hitBase := postBase + n; set dpBase := hitBase + R
+    set tmpBase := dpBase + (R + 1) * (T + 1); set outQ := tmpBase + R * T
+    set q := n + (R * (n + 1) + n + R + (R + 1) * (T + 1) + R * T + 1)
+    have hq_eq : q = outQ + 1 := by dsimp only [q, outQ, tmpBase, dpBase, hitBase, postBase]; omega
+    have hle0 : n ≤ postBase := by dsimp only [postBase]; omega
+    have hle1 : postBase + n ≤ hitBase := by dsimp only [hitBase]; omega
+    have hle2 : hitBase + R ≤ dpBase := by dsimp only [dpBase]; omega
+    have hle3 : dpBase + (R + 1) * (T + 1) ≤ tmpBase := by dsimp only [tmpBase]; omega
+    have hle4 : tmpBase + R * T ≤ outQ := by dsimp only [outQ]; omega
+    refine ⟨by dsimp only; omega, fun g hg => ?_⟩
+    dsimp only at hg ⊢; simp only [List.mem_append, List.mem_singleton] at hg
+    rcases hg with ((((hg | hg) | hg) | hg) | rfl)
+    · unfold allForrBlockGates at hg; rw [List.mem_flatMap] at hg
+      obtain ⟨r, hr, hgb⟩ := hg; rw [List.mem_range] at hr
+      have hr_lt : n + r * (n + 1) + (n + 1) ≤ postBase := by dsimp only [postBase]; nlinarith
+      unfold forrBlockGates hadamardRangeGates ch0RangeGates at hgb
+      simp only [List.mem_append, List.mem_singleton, List.mem_map, List.mem_range] at hgb
+      rcases hgb with ((((rfl | ⟨i, hi, rfl⟩) | rfl) | ⟨i, hi, rfl⟩) | rfl)
+      · exact show n + r * (n + 1) < q by omega
+      · exact show n + r * (n + 1) + 1 + i < q by omega
+      · refine ⟨by simp; omega, fun w hw => ?_⟩
+        rw [List.mem_map] at hw; obtain ⟨i, hi, rfl⟩ := hw; rw [List.mem_range] at hi; omega
+      · exact ⟨by omega, by omega, by omega⟩
+      · exact show n + r * (n + 1) < q by omega
+    · unfold allOnesGates at hg; simp only [List.mem_cons, List.mem_map, List.mem_range] at hg
+      rcases hg with rfl | ⟨i, hi, rfl⟩
+      · exact ⟨by omega, by omega, by omega⟩
+      · exact ⟨by omega, by omega, by omega, by omega, by omega⟩
+    · unfold negCtrlGates at hg; rw [List.mem_flatMap] at hg
+      obtain ⟨r, hr, hgr⟩ := hg; rw [List.mem_range] at hr
+      have hr_lt : n + r * (n + 1) < postBase := by dsimp only [postBase]; nlinarith
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hgr
+      rcases hgr with rfl | rfl
+      · exact show hitBase + r < q by omega
+      · exact ⟨by omega, by omega, by omega⟩
+    · unfold threshGates at hg; simp only [List.mem_cons, List.mem_flatMap, List.mem_range] at hg
+      rcases hg with rfl | ⟨r, hr, hgr⟩
+      · exact show dpBase < q by omega
+      · have hdp_r : dpBase + (r + 1) * (T + 1) + (T + 1) ≤ tmpBase := by nlinarith
+        have hdp_r0 : dpBase + r * (T + 1) + (T + 1) ≤ dpBase + (r + 1) * (T + 1) := by nlinarith
+        unfold threshRowGates at hgr; simp only [List.mem_cons, List.mem_flatMap, List.mem_range] at hgr
+        rcases hgr with rfl | ⟨j, hj, hgj⟩
+        · exact show dpBase + (r + 1) * (T + 1) < q by omega
+        · have htmp_rj : tmpBase + r * T + j < outQ := by nlinarith
+          simp only [List.mem_cons, orGadget, List.not_mem_nil, or_false] at hgj
+          rcases hgj with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+            first
+            | (exact ⟨by omega, by omega, by omega, by omega, by omega⟩)
+            | (dsimp only [ElemQuantumGate.WellFormed]; omega)
+    · have hdp_R : dpBase + R * (T + 1) + T < tmpBase := by nlinarith
+      exact ⟨by omega, by omega, by omega, by omega, by omega⟩
+
+/-- Helper: `countP p (l.flatMap f) = l.length * c` when each `f x` has exact count `c`. -/
+private theorem list_countP_flatMap_const {α β : Type} (p : β → Bool) (f : α → List β) (c : Nat)
+    (hf : ∀ x, (f x).countP p = c) (l : List α) : (l.flatMap f).countP p = l.length * c := by
+  induction l with
+  | nil => simp
+  | cons x xs ih => simp [List.flatMap_cons, List.countP_append, hf x, ih]; ring
+
+/-- Helper: `(l.flatMap f).length = l.length * c` when each `f x` has exact length `c`. -/
+private theorem list_length_flatMap_const {α β : Type} (f : α → List β) (c : Nat)
+    (hf : ∀ x, (f x).length = c) (l : List α) : (l.flatMap f).length = l.length * c := by
+  induction l with
+  | nil => simp
+  | cons x xs ih => simp [List.flatMap_cons, hf x, ih]; ring
+
+/-- Polynomial qubit, query, and elementary gate bounds for `razTalElemCircuit n`. -/
+theorem razTalElemCircuit_bounds (n : Nat) :
+    let C_R : Nat := 4 * 32768 ^ 2
+    (razTalElemCircuit n).numQubits n ≤ 16 * C_R ^ 2 * (n + 1) ^ 8 ∧
+    (razTalElemCircuit n).numQueries ≤ C_R * (n + 1) ^ 4 ∧
+    (razTalElemCircuit n).gateCount ≤ 16 * C_R ^ 2 * (n + 1) ^ 8 := by
+  dsimp only; let C_R : Nat := 4 * 32768 ^ 2
+  have hCR_sq : 1 ≤ C_R ^ 2 := by dsimp only [C_R]; norm_num
+  unfold razTalElemCircuit; split_ifs with hn
+  · have hp8 : 1 ≤ (n + 1) ^ 8 := Nat.one_le_pow 8 _ (by omega)
+    exact ⟨by unfold ElemQuantumCircuit.numQubits; dsimp only; nlinarith,
+      by unfold ElemQuantumCircuit.numQueries; simp, by unfold ElemQuantumCircuit.gateCount; simp⟩
+  · have hn2 : 2 ≤ n := by omega
+    have hn1 : 1 ≤ n := by omega
+    set R := forrAmpReps n; set T := forrAmpThreshNat n
+    have hR_le : R ≤ C_R * (n + 1) ^ 4 := by
+      dsimp only [R, forrAmpReps]
+      rw [show 4 * (32768 * n ^ 2) ^ 2 = C_R * n ^ 4 by dsimp only [C_R]; ring]
+      exact Nat.mul_le_mul_left C_R (Nat.pow_le_pow_left (Nat.le_succ n) 4)
+    have hR_pos : 1 ≤ R := by
+      dsimp only [R, forrAmpReps]
+      have h1 : 1 ≤ n ^ 2 := Nat.one_le_pow 2 n hn1
+      have h2 : 1 ≤ (32768 * n ^ 2) ^ 2 := Nat.one_le_pow 2 _ (by omega); omega
+    have hT_le : T ≤ R := forrAmpThreshNat_le_reps hn1
+    have hn_le_R : n + 1 ≤ R := by
+      have : n + 1 ≤ n ^ 2 := by nlinarith
+      dsimp only [R, forrAmpReps]; nlinarith
+    have hR_sq : R * R ≤ C_R ^ 2 * (n + 1) ^ 8 := by
+      simpa [show (C_R * (n + 1) ^ 4) * (C_R * (n + 1) ^ 4) = C_R ^ 2 * (n + 1) ^ 8 by ring] using
+        Nat.mul_le_mul hR_le hR_le
+    have hRn : R * (n + 1) ≤ R * R := Nat.mul_le_mul_left R hn_le_R
+    have hRT : R * T ≤ R * R := Nat.mul_le_mul_left R hT_le
+    have hRT1 : (R + 1) * (T + 1) ≤ 4 * (R * R) := by nlinarith
+    refine ⟨?_, ?_, ?_⟩
+    · unfold ElemQuantumCircuit.numQubits; dsimp only
+      change n + (R * (n + 1) + n + R + (R + 1) * (T + 1) + R * T + 1) ≤ 16 * C_R ^ 2 * (n + 1) ^ 8; nlinarith
+    · unfold ElemQuantumCircuit.numQueries; dsimp only
+      have hq_zero : ∀ gs : List ElemQuantumGate,
+          (∀ g ∈ gs, g.isQuery = false) → gs.countP ElemQuantumGate.isQuery = 0 := fun gs h => by
+        rw [List.countP_eq_zero]; intro g hg; rw [h g hg]; exact Bool.false_ne_true
+      have hq_blocks : (allForrBlockGates n R).countP ElemQuantumGate.isQuery = R := by
+        unfold allForrBlockGates
+        rw [list_countP_flatMap_const _ _ 1 (fun r => by
+          unfold forrBlockGates hadamardRangeGates ch0RangeGates
+          simp only [List.countP_append, List.countP_cons, List.countP_nil, ElemQuantumGate.isQuery]
+          rw [hq_zero _ (fun g hg => by rw [List.mem_map] at hg; rcases hg with ⟨_, _, rfl⟩; rfl),
+            hq_zero _ (fun g hg => by rw [List.mem_map] at hg; rcases hg with ⟨_, _, rfl⟩; rfl)]; simp),
+          List.length_range, mul_one]
+      have hq1 : (allOnesGates (n + R * (n + 1)) n).countP ElemQuantumGate.isQuery = 0 :=
+        hq_zero _ fun g hg => by
+          unfold allOnesGates at hg; simp only [List.mem_cons, List.mem_map] at hg
+          rcases hg with rfl | ⟨_, _, rfl⟩ <;> rfl
+      have hq2 : (negCtrlGates n (n + R * (n + 1) + n) R).countP ElemQuantumGate.isQuery = 0 :=
+        hq_zero _ fun g hg => by
+          unfold negCtrlGates at hg; rw [List.mem_flatMap] at hg; rcases hg with ⟨_, _, h⟩
+          simp only [List.mem_cons, List.not_mem_nil, or_false] at h; rcases h with rfl | rfl <;> rfl
+      have hq3 : (threshGates (n + R * (n + 1) + n) (n + R * (n + 1) + n + R)
+          (n + R * (n + 1) + n + R + (R + 1) * (T + 1)) R T).countP ElemQuantumGate.isQuery = 0 :=
+        hq_zero _ fun g hg => by
+          unfold threshGates at hg; simp only [List.mem_cons, List.mem_flatMap] at hg
+          rcases hg with rfl | ⟨_, _, h⟩; · rfl
+          · unfold threshRowGates at h; simp only [List.mem_cons, List.mem_flatMap] at h
+            rcases h with rfl | ⟨_, _, h'⟩; · rfl
+            · simp only [List.mem_cons, orGadget, List.not_mem_nil, or_false] at h'
+              rcases h' with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+      simp only [List.countP_append, hq_blocks, hq1, hq2, hq3, List.countP_cons, List.countP_nil,
+        ElemQuantumGate.isQuery, Bool.false_eq_true, ↓reduceIte, add_zero]; exact hR_le
+    · unfold ElemQuantumCircuit.gateCount; dsimp only
+      have hl_b : (allForrBlockGates n R).length = R * (2 * n + 3) := by
+        unfold allForrBlockGates
+        rw [list_length_flatMap_const _ (2 * n + 3) (fun _ => by
+          unfold forrBlockGates hadamardRangeGates ch0RangeGates; simp; omega), List.length_range]
+      have hl_1 : (allOnesGates (n + R * (n + 1)) n).length = n := by unfold allOnesGates; simp; omega
+      have hl_n : (negCtrlGates n (n + R * (n + 1) + n) R).length = R * 2 := by
+        unfold negCtrlGates; rw [list_length_flatMap_const _ 2 (fun _ => rfl), List.length_range]
+      have hl_t : (threshGates (n + R * (n + 1) + n) (n + R * (n + 1) + n + R)
+          (n + R * (n + 1) + n + R + (R + 1) * (T + 1)) R T).length = 1 + R * (1 + T * 7) := by
+        unfold threshGates
+        rw [List.length_cons, list_length_flatMap_const _ (1 + T * 7) (fun _ => by
+          unfold threshRowGates
+          rw [List.length_cons, list_length_flatMap_const _ 7 (fun _ => rfl), List.length_range]; omega),
+          List.length_range]; omega
+      simp only [List.length_append, List.length_singleton, hl_b, hl_1, hl_n, hl_t]
+      change R * (2 * n + 3) + n + R * 2 + (1 + R * (1 + T * 7)) + 1 ≤ 16 * C_R ^ 2 * (n + 1) ^ 8; nlinarith
+
+/-- Exact acceptance probability of `razTalElemCircuit x.length` on any input word `x`. -/
+theorem razTalElemCircuit_acceptProb (A : Word → Bool) (x : Word) :
+    elemAcceptProb (razTalElemCircuit x.length) A x =
+      if x = List.replicate x.length true ∧ 2 ≤ x.length then
+        ∑ s : Fin (forrAmpReps x.length) → Bool,
+          if forrAmpThreshNat x.length ≤ trueCount s then
+            binomWeight (forrAmpReps x.length)
+              ((1 + forrelationSlice x.length (oracleSlice A x.length)) / 2) s
+          else 0
+      else 0 := by
+  let n := x.length
+  by_cases hn2 : 2 ≤ n
+  · have hnot_lt : ¬ n < 2 := by omega
+    let R := forrAmpReps n; let T := forrAmpThreshNat n
+    let postBase := n + R * (n + 1); let hitBase := postBase + n; let dpBase := hitBase + R
+    let tmpBase := dpBase + (R + 1) * (T + 1); let outQ := tmpBase + R * T
+    let numAnc := R * (n + 1) + n + R + (R + 1) * (T + 1) + R * T + 1; let q := n + numAnc
+    have hq_eq : q = outQ + 1 := by dsimp only [q, numAnc, outQ, tmpBase, dpBase, hitBase, postBase]; omega
+    let gs_post := allOnesGates postBase n ++ negCtrlGates n hitBase R ++
+      threshGates hitBase dpBase tmpBase R T ++
+      [ElemQuantumGate.ccnot (postBase + (n - 1)) (dpBase + R * (T + 1) + T) outQ]
+    have hcirc : razTalElemCircuit n =
+        { numAncillas := numAnc, outQubit := outQ, gates := allForrBlockGates n R ++ gs_post } := by
+      unfold razTalElemCircuit; rw [ite_eq_right hnot_lt]
+      simp [gs_post, List.append_assoc, R, T, postBase, hitBase, dpBase, tmpBase, outQ, numAnc]
+    have hpost_cl : ∀ g ∈ gs_post, g.isClassical = true := by
+      intro g hg; dsimp only [gs_post] at hg; simp only [List.mem_append, List.mem_singleton] at hg
+      rcases hg with (((hg | hg) | hg) | rfl)
+      · unfold allOnesGates at hg; simp only [List.mem_cons, List.mem_map] at hg
+        rcases hg with rfl | ⟨_, _, rfl⟩ <;> rfl
+      · unfold negCtrlGates at hg; rw [List.mem_flatMap] at hg; rcases hg with ⟨_, _, h⟩
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at h; rcases h with rfl | rfl <;> rfl
+      · unfold threshGates at hg; simp only [List.mem_cons, List.mem_flatMap] at hg
+        rcases hg with rfl | ⟨_, _, h⟩; · rfl
+        · unfold threshRowGates at h; simp only [List.mem_cons, List.mem_flatMap] at h
+          rcases h with rfl | ⟨_, _, h'⟩; · rfl
+          · simp only [List.mem_cons, orGadget, List.not_mem_nil, or_false] at h'
+            rcases h' with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+      · rfl
+    let ψ_mid := applyElemGates q A (allForrBlockGates n R) (initWordKet x numAnc)
+    have hprob_pull : elemAcceptProb (razTalElemCircuit n) A x =
+        ∑ z : BitVecN q, if execClassicalList q gs_post z ⟨outQ, by omega⟩ then ψ_mid z ^ 2 else 0 := by
+      rw [hcirc]; unfold elemAcceptProb runElemCircuit; dsimp only
+      rw [dite_eq_left (by omega), applyElemGates_append]
+      exact applyElemGates_classical_sum q A gs_post hpost_cl (fun z => z ⟨outQ, by omega⟩) ψ_mid
+    rw [hprob_pull]
+    have hpost_sem : ∀ z : BitVecN q, (∀ j : Fin q, postBase ≤ j.1 → z j = false) →
+        (execClassicalList q gs_post z ⟨outQ, by omega⟩ = true ↔
+          (∀ i : Fin n, z ⟨i.1, by omega⟩ = true) ∧
+          T ≤ (Finset.univ.filter fun r : Fin R =>
+            z ⟨n + r.1 * (n + 1), by have := r.isLt; dsimp only [q, numAnc]; nlinarith⟩ = false).card) := by
+      intro z hz0; dsimp only [gs_post]
+      rw [execClassicalList_append, execClassicalList_append, execClassicalList_append]
+      set z1 := execClassicalList q (allOnesGates postBase n) z with hz1_def
+      obtain ⟨hz1_p, hz1_b⟩ := execClassicalList_allOnesGates q postBase n hn2
+        (by dsimp only [postBase]; omega) (by dsimp only [q, numAnc, postBase]; omega) z
+        (fun i hi => hz0 ⟨postBase + i, by dsimp only [q, numAnc, postBase]; omega⟩ (by dsimp only; omega))
+      rw [← hz1_def] at hz1_p hz1_b
+      set z2 := execClassicalList q (negCtrlGates n hitBase R) z1 with hz2_def
+      obtain ⟨hz2_p, hz2_h⟩ := execClassicalList_negCtrlGates q n hitBase R
+        (by dsimp only [hitBase, postBase]; omega) (by dsimp only [q, numAnc, hitBase, postBase]; omega) z1
+        (fun r hr => by
+          rw [hz1_p ⟨hitBase + r, by dsimp only [q, numAnc, hitBase, postBase]; omega⟩
+            (Or.inr (by dsimp only [hitBase]; omega))]
+          exact hz0 ⟨hitBase + r, by dsimp only [q, numAnc, hitBase, postBase]; omega⟩
+            (by dsimp only [hitBase]; omega))
+      rw [← hz2_def] at hz2_p hz2_h
+      set z3 := execClassicalList q (threshGates hitBase dpBase tmpBase R T) z2 with hz3_def
+      obtain ⟨hz3_p, hz3_b⟩ := execClassicalList_threshGates q hitBase dpBase tmpBase R T
+        (by dsimp only [dpBase]; omega) (by dsimp only [tmpBase]; omega) (by omega) z2
+        (fun j hj1 _ => by
+          rw [hz2_p j (Or.inr (by dsimp only [dpBase] at hj1; omega)),
+            hz1_p j (Or.inr (by dsimp only [dpBase, hitBase] at hj1; omega))]
+          exact hz0 j (by dsimp only [dpBase, hitBase] at hj1; omega))
+      rw [← hz3_def] at hz3_p hz3_b
+      have hz3_and : z3 ⟨postBase + (n - 1), by dsimp only [q, numAnc, postBase]; omega⟩ =
+          z1 ⟨postBase + (n - 1), by dsimp only [q, numAnc, postBase]; omega⟩ := by
+        rw [hz3_p _ (Or.inl (by dsimp only [dpBase, hitBase]; omega)),
+          hz2_p _ (Or.inl (by dsimp only [hitBase]; omega))]
+      have hz3_out0 : z3 ⟨outQ, by omega⟩ = false := by
+        rw [hz3_p _ (Or.inr (by dsimp only [outQ]; omega)),
+          hz2_p _ (Or.inr (by dsimp only [outQ, tmpBase, dpBase]; omega)),
+          hz1_p _ (Or.inr (by dsimp only [outQ, tmpBase, dpBase, hitBase]; omega))]
+        exact hz0 ⟨outQ, by omega⟩ (by dsimp only [outQ, tmpBase, dpBase, hitBase]; omega)
+      have hdp_lt_out : dpBase + R * (T + 1) + T < outQ := by dsimp only [outQ, tmpBase]; nlinarith
+      rw [execClassicalList, execClassicalList,
+        execClassicalGate_ccnot_clean (by dsimp only [q, numAnc, postBase]; omega)
+          (by omega) (by omega) (by dsimp only [outQ, tmpBase, dpBase, hitBase]; omega) (by omega) z3 hz3_out0,
+        Function.update_self, Bool.and_eq_true, hz3_and, hz1_b, hz3_b]
+      have hcnt_eq : (Finset.univ.filter fun r : Fin R =>
+          z2 ⟨hitBase + r.1, by have := r.isLt; dsimp only [q, numAnc, hitBase, postBase]; omega⟩ = true).card =
+          (Finset.univ.filter fun r : Fin R =>
+            z ⟨n + r.1 * (n + 1), by have := r.isLt; dsimp only [q, numAnc]; nlinarith⟩ = false).card := by
+        congr 1; ext r; simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+        have hr_lt : n + r.1 * (n + 1) < postBase := by dsimp only [postBase]; have := r.isLt; nlinarith
+        rw [hz2_h r.1 r.isLt, hz1_p ⟨n + r.1 * (n + 1), by omega⟩ (Or.inl hr_lt), Bool.not_eq_true']
+      rw [hcnt_eq]
+    by_cases hx1 : x = List.replicate n true
+    · rw [ite_eq_left ⟨hx1, hn2⟩]
+      have hx_true : ∀ i : Fin n, x[i.1]'i.2 = true := fun i => by
+        have := congrArg (fun l : Word => l[i.1]?) hx1; simp [List.getElem?_eq_getElem i.2] at this; exact this
+      let embedV (v : Fin R → ForrCoord n) : BitVecN q := fun j =>
+        if hj1 : j.1 < n then true
+        else if hj2 : j.1 < postBase then
+          let off := j.1 - n
+          let r : Fin R := ⟨off / (n + 1), Nat.div_lt_of_lt_mul (by
+            rw [mul_comm]; dsimp only [off, postBase] at *; omega)⟩
+          if hrem : off % (n + 1) = 0 then (v r).1
+          else (v r).2 ⟨off % (n + 1) - 1, by have := Nat.mod_lt off (by omega : 0 < n + 1); omega⟩
+        else false
+      have hembed_in : ∀ (v : Fin R → ForrCoord n) (i : Fin n),
+          embedV v ⟨i.1, by omega⟩ = x[i.1]'i.2 := fun v i => by
+        dsimp only [embedV]; rw [dite_eq_left i.isLt, hx_true i]
+      have hembed_post : ∀ (v : Fin R → ForrCoord n) (j : Fin q),
+          postBase ≤ j.1 → embedV v j = false := fun v j hj => by
+        dsimp only [embedV]; rw [dite_eq_right (by dsimp only [postBase] at hj; omega), dite_eq_right (by omega)]
+      have hembed_block : ∀ (v : Fin R → ForrCoord n) (r : Fin R),
+          extractBlock (embedV v) (n + r.1 * (n + 1)) n
+            (by have := r.isLt; dsimp only [q, numAnc]; nlinarith) = v r := by
+        intro v r; unfold extractBlock; apply Prod.ext
+        · dsimp only [embedV]
+          rw [dite_eq_right (by omega), dite_eq_left (by dsimp only [postBase]; have := r.isLt; nlinarith)]
+          have hsub : n + r.1 * (n + 1) - n = r.1 * (n + 1) := by omega
+          rw [dite_eq_left (by rw [hsub]; exact Nat.mul_mod_left r.1 (n + 1))]
+          congr 2; ext; dsimp only; rw [hsub]; exact Nat.mul_div_cancel r.1 (Nat.succ_pos n)
+        · funext i; unfold extractBits; dsimp only [embedV]
+          rw [dite_eq_right (by omega),
+            dite_eq_left (by dsimp only [postBase]; have := r.isLt; have := i.isLt; nlinarith)]
+          have hsub : n + r.1 * (n + 1) + 1 + i.1 - n = (i.1 + 1) + (n + 1) * r.1 := by ring_nf; omega
+          have hdiv : (n + r.1 * (n + 1) + 1 + i.1 - n) / (n + 1) = r.1 := by
+            rw [hsub, Nat.add_mul_div_left _ _ (Nat.succ_pos n), Nat.div_eq_of_lt (by have := i.isLt; omega), zero_add]
+          have hmod : (n + r.1 * (n + 1) + 1 + i.1 - n) % (n + 1) = i.1 + 1 := by
+            rw [hsub, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by have := i.isLt; omega)]
+          rw [dite_eq_right (by omega)]
+          have hr_eq : (⟨(n + r.1 * (n + 1) + 1 + i.1 - n) / (n + 1),
+              Nat.div_lt_of_lt_mul (by have := r.isLt; have := i.isLt; nlinarith)⟩ : Fin R) = r := Fin.ext hdiv
+          have hi_eq : (⟨(n + r.1 * (n + 1) + 1 + i.1 - n) % (n + 1) - 1,
+              by have := Nat.mod_lt (n + r.1 * (n + 1) + 1 + i.1 - n) (Nat.succ_pos n); omega⟩ : Fin n) = i :=
+            Fin.ext (by dsimp only; omega)
+          rw [hr_eq, hi_eq]
+      have hembed_inj : Function.Injective embedV := fun v₁ v₂ h =>
+        funext fun r => by rw [← hembed_block v₁ r, ← hembed_block v₂ r, h]
+      have hmid_eq := applyElemGates_allForrBlockGates x numAnc R A (by dsimp only [numAnc, n]; omega)
+      have hsub : (∑ z : BitVecN q, if execClassicalList q gs_post z ⟨outQ, by omega⟩ then ψ_mid z ^ 2 else 0) =
+          ∑ z ∈ Finset.univ.image embedV,
+            if execClassicalList q gs_post z ⟨outQ, by omega⟩ then ψ_mid z ^ 2 else 0 := by
+        symm; apply Finset.sum_subset (Finset.subset_univ _); intro z _ hznot
+        by_cases hmatch : (∀ i : Fin n, z ⟨i.1, by omega⟩ = x[i.1]'i.2) ∧ (∀ j : Fin q, postBase ≤ j.1 → z j = false)
+        · exfalso; apply hznot; rw [Finset.mem_image]
+          refine ⟨fun r => extractBlock z (n + r.1 * (n + 1)) n (by have := r.isLt; dsimp only [q, numAnc]; nlinarith),
+            Finset.mem_univ _, funext fun j => ?_⟩
+          dsimp only [embedV]
+          by_cases hj1 : j.1 < n
+          · rw [dite_eq_left hj1]; have := hmatch.1 ⟨j.1, hj1⟩; rw [hx_true ⟨j.1, hj1⟩] at this; exact this.symm
+          · rw [dite_eq_right hj1]; by_cases hj2 : j.1 < postBase
+            · rw [dite_eq_left hj2]
+              have hdm : n + (j.1 - n) / (n + 1) * (n + 1) + (j.1 - n) % (n + 1) = j.1 := by
+                have := Nat.div_add_mod (j.1 - n) (n + 1); rw [mul_comm] at this; omega
+              by_cases hrem : (j.1 - n) % (n + 1) = 0
+              · rw [dite_eq_left hrem]; exact congrArg z (Fin.ext (by dsimp only; omega))
+              · rw [dite_eq_right hrem]; exact congrArg z (Fin.ext (by dsimp only; omega))
+            · rw [dite_eq_right hj2]; exact (hmatch.2 j (by omega)).symm
+        · have hzero : ψ_mid z = 0 := by dsimp only [ψ_mid]; rw [hmid_eq z, ite_eq_right hmatch]
+          simp [hzero]
+      rw [hsub, Finset.sum_image (fun _ _ _ _ h => hembed_inj h)]
+      have hsum_v :
+          (∑ v : Fin R → ForrCoord n,
+              if execClassicalList q gs_post (embedV v) ⟨outQ, by omega⟩ then ψ_mid (embedV v) ^ 2 else 0) =
+            ∑ v : Fin R → ForrCoord n,
+              if T ≤ (Finset.univ.filter fun r : Fin R => (v r).1 = false).card then
+                ∏ r : Fin R, forrelation1QueryState n (oracleSlice A n) (v r) ^ 2 else 0 := by
+        congr 1; funext v
+        have hpsi : ψ_mid (embedV v) = ∏ r : Fin R, forrelation1QueryState n (oracleSlice A n) (v r) := by
+          dsimp only [ψ_mid]; rw [hmid_eq (embedV v), ite_eq_left ⟨hembed_in v, hembed_post v⟩]
+          exact Finset.prod_congr rfl fun r _ => by rw [hembed_block v r]
+        have hcond : execClassicalList q gs_post (embedV v) ⟨outQ, by omega⟩ = true ↔
+            T ≤ (Finset.univ.filter fun r : Fin R => (v r).1 = false).card := by
+          rw [hpost_sem (embedV v) (hembed_post v)]
+          have hall1 : ∀ i : Fin n, embedV v ⟨i.1, by omega⟩ = true := fun i => by rw [hembed_in v i, hx_true i]
+          have hcard_eq : (Finset.univ.filter fun r : Fin R =>
+                embedV v ⟨n + r.1 * (n + 1), by have := r.isLt; dsimp only [q, numAnc]; nlinarith⟩ = false).card =
+              (Finset.univ.filter fun r : Fin R => (v r).1 = false).card := by
+            congr 1; ext r; simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+            simpa [extractBlock] using congrArg (· = false) (congrArg Prod.fst (hembed_block v r))
+          rw [hcard_eq]; exact ⟨fun h => h.2, fun h => ⟨hall1, h⟩⟩
+        rw [hpsi, Finset.prod_pow]; simp only [hcond]
+      rw [hsum_v]
+      let e : (Fin R → ForrCoord n) ≃ ((Fin R → Bool) × (Fin R → BitVecN n)) :=
+        { toFun := fun v => (fun r => !(v r).1, fun r => (v r).2)
+          invFun := fun p r => (!(p.1 r), p.2 r)
+          left_inv := fun v => by funext r; cases hvr : v r; simp [hvr]
+          right_inv := fun p => Prod.ext (funext fun r => by simp) rfl }
+      rw [← Equiv.sum_comp e.symm, Fintype.sum_prod_type]
+      congr 1; funext s
+      have hcard : ∀ ys : Fin R → BitVecN n,
+          (Finset.univ.filter fun r : Fin R => (e.symm (s, ys) r).1 = false).card = trueCount s :=
+        fun _ => by unfold trueCount; congr 1; ext r; simp [e]
+      simp_rw [hcard]; split_ifs with hth
+      · simp only [e, Equiv.coe_fn_symm_mk]
+        rw [← Fintype.prod_sum (fun (r : Fin R) (y : BitVecN n) =>
+            forrelation1QueryState n (oracleSlice A n) (!(s r), y) ^ 2)]
+        unfold binomWeight; apply Finset.prod_congr rfl; intro r _
+        cases s r
+        · simp only [Bool.not_false, Bool.false_eq_true, ↓reduceIte]
+          have hrej := forrelation1QueryRejectProb_eq n (oracleSlice A n)
+          unfold forrelation1QueryRejectProb at hrej; rw [hrej]; ring
+        · simp only [Bool.not_true, ↓reduceIte]; exact forrelation1QueryAcceptProb_eq n (oracleSlice A n)
+      · simp
+    · rw [ite_eq_right (fun h => hx1 h.1)]
+      apply Finset.sum_eq_zero; intro z _
+      by_cases hmatch : (∀ i : Fin n, z ⟨i.1, by omega⟩ = x[i.1]'i.2) ∧ (∀ j : Fin q, postBase ≤ j.1 → z j = false)
+      · have hnot_all : ¬ (∀ i : Fin n, z ⟨i.1, by omega⟩ = true) := fun hall => hx1 <| by
+          apply List.ext_getElem (by simp [n]); intro i h1 _
+          rw [List.getElem_replicate, ← hmatch.1 ⟨i, h1⟩]; exact hall ⟨i, h1⟩
+        have ho_f : execClassicalList q gs_post z ⟨outQ, by omega⟩ = false := by
+          cases ho : execClassicalList q gs_post z ⟨outQ, by omega⟩
+          · rfl
+          · exact absurd ((hpost_sem z hmatch.2).mp ho).1 hnot_all
+        simp [ho_f]
+      · have hzero : ψ_mid z = 0 := by
+          dsimp only [ψ_mid]; rw [applyElemGates_allForrBlockGates x numAnc R A (by dsimp only [numAnc, n]; omega) z,
+            ite_eq_right hmatch]
+        simp [hzero]
+  · have hlt : n < 2 := by omega
+    rw [ite_eq_right (fun h => hn2 h.2), show razTalElemCircuit n = { numAncillas := 1, outQubit := n, gates := [] } by
+      unfold razTalElemCircuit; exact ite_eq_left hlt]
+    unfold elemAcceptProb runElemCircuit; dsimp only; rw [dite_eq_left (Nat.lt_add_one n)]; simp only [applyElemGates]
+    apply Finset.sum_eq_zero; intro z _
+    by_cases hz : z ⟨n, Nat.lt_add_one n⟩ = true
+    · rw [ite_eq_left hz, initWordKet, ite_eq_right (by
+        rintro ⟨_, ha⟩; have := ha ⟨0, Nat.zero_lt_one⟩; simp only [Nat.add_zero] at this; rw [hz] at this; cases this)]
+      norm_num
+    · rw [ite_eq_right hz]
 
 /-- **Amplified Quantum Forrelation Upper Bound (`razTalLang_inBQPA`):**
-`razTalLang` is decided in `InBQPA razTalOracle` with `O(n^4)` oracle queries, `O(n^5)` qubits,
-and `O(n^5)` elementary gates. -/
+`razTalLang` is decided in uniform elementary-gate `InBQPA razTalOracle` with `O(n^4)` oracle
+queries, `O(n^8)` qubits, and `O(n^8)` elementary gates. -/
 theorem razTalLang_inBQPA : InBQPA razTalOracle razTalLang := by
   let C_R : Nat := 4 * 32768 ^ 2
-  refine ⟨C_R, 5, C_R, 4, 2 * C_R, 5,
-    razTalDeciderSpace, instFintypeRazTalDeciderSpace, razTalDeciderAlg, fun x => ?_⟩
-  let n := x.length
-  by_cases hvalid : x = List.replicate n true ∧ 2 ≤ n
-  · have hvalid_b : isValidForrInput x = true := by
-      unfold isValidForrInput; rw [decide_eq_true_eq]; exact hvalid
-    obtain ⟨hq, hqry, hg, hacc⟩ := razTalDeciderAlg_of_valid hvalid_b
-    have hn2 : 2 ≤ n := hvalid.2
-    have hn1 : 1 ≤ n := by omega
-    have hR_le : forrAmpReps n ≤ C_R * (n + 1) ^ 4 := by
-      unfold forrAmpReps
-      have h1 : 4 * (32768 * n ^ 2) ^ 2 = C_R * n ^ 4 := by dsimp only [C_R]; ring
-      rw [h1]
-      exact Nat.mul_le_mul_left C_R (Nat.pow_le_pow_left (Nat.le_succ n) 4)
-    have hR_pos : 1 ≤ forrAmpReps n := by
-      unfold forrAmpReps
-      have h2 : 1 ≤ n ^ 2 := Nat.one_le_pow 2 n (by omega)
-      have h3 : 1 ≤ (32768 * n ^ 2) ^ 2 := Nat.one_le_pow 2 _ (by omega)
-      omega
-    have hqubits : (razTalDeciderAlg x).numQubits ≤ C_R * (n + 1) ^ 5 := by
-      rw [hq, pow_succ, ← mul_assoc]
-      exact Nat.mul_le_mul_right (n + 1) hR_le
-    have hqueries : (razTalDeciderAlg x).numQueries ≤ C_R * (n + 1) ^ 4 := by
-      rw [hqry]; exact hR_le
-    have hgates : (razTalDeciderAlg x).gateCount ≤ 2 * C_R * (n + 1) ^ 5 := by
-      rw [hg]
-      change forrAmpReps n * (2 * n + 2) ≤ 2 * C_R * (n + 1) ^ 5
-      rw [show 2 * n + 2 = 2 * (n + 1) by omega, pow_succ]
-      have h1 : forrAmpReps n * (2 * (n + 1)) ≤ C_R * (n + 1) ^ 4 * (2 * (n + 1)) :=
-        Nat.mul_le_mul_right _ hR_le
-      have h2 : C_R * (n + 1) ^ 4 * (2 * (n + 1)) = 2 * C_R * ((n + 1) ^ 4 * (n + 1)) := by ring
-      omega
-    have hprob_eq : algAcceptProb (razTalDeciderAlg x) razTalOracle =
-        ∑ s : Fin (forrAmpReps n) → Bool,
-          if forrAmpThresh n ≤ trueCount s then
-            binomWeight (forrAmpReps n)
-              ((1 + forrelationSlice n (oracleSlice razTalOracle n)) / 2) s
-          else 0 := by
-      rw [hacc]
-      exact amplifiedForrelationAlg_acceptProb n (forrAmpReps n) (forrAmpThresh n) hR_pos
-        razTalOracle
-    -- Apply `chebyshev_amplification` with `θ = 1/2 + 3 ε / 64`, `d = ε / 64`.
-    let p : ℝ := (1 + forrelationSlice n (oracleSlice razTalOracle n)) / 2
-    let θ : ℝ := 1 / 2 + 3 * rtEps n / 64
-    let d : ℝ := rtEps n / 64
-    have heps_pos : 0 < rtEps n := rtEps_pos hn1
-    have hd_pos : 0 < d := by dsimp only [d]; positivity
-    have hΦ_abs := abs_le.mp (abs_forrelationSlice_le_one n (oracleSlice razTalOracle n))
-    have hp0 : 0 ≤ p := by dsimp only [p]; linarith
-    have hp1 : p ≤ 1 := by dsimp only [p]; linarith
-    have hRd2 : 4 ≤ (forrAmpReps n : ℝ) * d ^ 2 := by
-      dsimp only [forrAmpReps, d]
-      unfold rtEps
-      push_cast
-      have hn0 : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
-      have heq : (4 : ℝ) * (32768 * (n : ℝ) ^ 2) ^ 2 * ((512 * (n : ℝ) ^ 2)⁻¹ / 64) ^ 2 = 4 := by
-        field_simp [hn0]; ring
-      linarith
-    have hRd : 2 ≤ (forrAmpReps n : ℝ) * d := by
-      dsimp only [forrAmpReps, d]
-      unfold rtEps
-      push_cast
-      have hn0 : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
-      have heq : (4 : ℝ) * (32768 * (n : ℝ) ^ 2) ^ 2 * ((512 * (n : ℝ) ^ 2)⁻¹ / 64) =
-          4 * 32768 * (n : ℝ) ^ 2 := by
-        field_simp [hn0]; ring
-      rw [heq]
-      have hn1' : (1 : ℝ) ≤ (n : ℝ) ^ 2 := by exact_mod_cast Nat.one_le_pow 2 n (by omega)
-      linarith
-    have hcheb := chebyshev_amplification (R := forrAmpReps n) (θ := θ) (d := d) (p := p)
-      hd_pos hp0 hp1 hRd2 hRd
-    refine ⟨hqubits, hqueries, hgates, fun hLtrue => ?_, fun hLfalse => ?_⟩
-    · unfold razTalLang at hLtrue
-      rw [decide_eq_true_eq] at hLtrue
-      have hpyes : θ + d ≤ p := by
-        dsimp only [θ, d, p]; linarith [hLtrue.2.2]
-      rw [hprob_eq]
-      exact hcheb.1 hpyes
-    · have hnot : ¬ (rtEps n / 8 ≤ forrelationSlice n (oracleSlice razTalOracle n)) := by
-        intro hge
-        have hLtrue : razTalLang x = true := by
-          unfold razTalLang; rw [decide_eq_true_eq]; exact ⟨hvalid.1, hvalid.2, hge⟩
-        exact Bool.false_ne_true (hLfalse.symm.trans hLtrue)
-      have hprom := razTalOracle_promise hn2
-      have hNo : |forrelationSlice n (oracleSlice razTalOracle n)| ≤ rtEps n / 16 := by
-        rcases hprom with hYes | hNo
-        · exact absurd hYes hnot
-        · exact hNo
-      have hpno : p ≤ θ - d := by
-        dsimp only [θ, d, p]; linarith [(abs_le.mp hNo).2]
-      rw [hprob_eq]
-      exact hcheb.2 hpno
-  · -- Malformed or short input (`x ≠ 1^n` or `n < 2`): `razTalLang x = false` and `algAcceptProb = 0`.
-    have hinvalid_b : isValidForrInput x = false := by
-      unfold isValidForrInput; rw [decide_eq_false_iff_not]; exact hvalid
-    obtain ⟨hq0, hqry0, hg0, hprob0⟩ := razTalDeciderAlg_of_invalid hinvalid_b
-    have hLfalse : razTalLang x = false := by
-      unfold razTalLang
-      rw [decide_eq_false_iff_not]
-      intro h; exact hvalid ⟨h.1, h.2.1⟩
-    refine ⟨by rw [hq0]; exact Nat.zero_le _, by rw [hqry0]; exact Nat.zero_le _,
-      by rw [hg0]; exact Nat.zero_le _,
-      fun h => absurd (hLfalse.symm.trans h) Bool.false_ne_true,
-      fun _ => by rw [hprob0]; norm_num⟩
+  refine ⟨16 * C_R ^ 2, 8, C_R, 4, 16 * C_R ^ 2, 8, razTalElemCircuit,
+    razTalElemCircuit_primrec, fun n => ?_, fun x => ?_⟩
+  · obtain ⟨hq, hqry, hg⟩ := razTalElemCircuit_bounds n
+    exact ⟨razTalElemCircuit_wellFormed n, hq, hqry, hg⟩
+  · let n := x.length
+    by_cases hvalid : x = List.replicate n true ∧ 2 ≤ n
+    · have hn2 : 2 ≤ n := hvalid.2
+      have hn1 : 1 ≤ n := by omega
+      have hprob_eq : elemAcceptProb (razTalElemCircuit n) razTalOracle x =
+          ∑ s : Fin (forrAmpReps n) → Bool,
+            if Nat.ceil ((forrAmpReps n : ℝ) * (1 / 2 + 3 * rtEps n / 64)) ≤ trueCount s then
+              binomWeight (forrAmpReps n)
+                ((1 + forrelationSlice n (oracleSlice razTalOracle n)) / 2) s
+            else 0 := by
+        rw [razTalElemCircuit_acceptProb razTalOracle x, ite_eq_left hvalid,
+          natCeil_forrAmpThresh_eq hn1]
+      let p : ℝ := (1 + forrelationSlice n (oracleSlice razTalOracle n)) / 2
+      let θ : ℝ := 1 / 2 + 3 * rtEps n / 64
+      let d : ℝ := rtEps n / 64
+      have heps_pos : 0 < rtEps n := rtEps_pos hn1
+      have hd_pos : 0 < d := by dsimp only [d]; positivity
+      have hΦ_abs := abs_le.mp (abs_forrelationSlice_le_one n (oracleSlice razTalOracle n))
+      have hp0 : 0 ≤ p := by dsimp only [p]; linarith
+      have hp1 : p ≤ 1 := by dsimp only [p]; linarith
+      have hRd2 : 4 ≤ (forrAmpReps n : ℝ) * d ^ 2 := by
+        dsimp only [forrAmpReps, d]; unfold rtEps; push_cast
+        have hn0 : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+        have heq : (4 : ℝ) * (32768 * (n : ℝ) ^ 2) ^ 2 *
+            ((512 * (n : ℝ) ^ 2)⁻¹ / 64) ^ 2 = 4 := by field_simp [hn0]; ring
+        linarith
+      have hRd : 2 ≤ (forrAmpReps n : ℝ) * d := by
+        dsimp only [forrAmpReps, d]; unfold rtEps; push_cast
+        have hn0 : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+        have heq : (4 : ℝ) * (32768 * (n : ℝ) ^ 2) ^ 2 *
+            ((512 * (n : ℝ) ^ 2)⁻¹ / 64) = 4 * 32768 * (n : ℝ) ^ 2 := by field_simp [hn0]; ring
+        rw [heq]
+        have hn1' : (1 : ℝ) ≤ (n : ℝ) ^ 2 := by exact_mod_cast Nat.one_le_pow 2 n hn1
+        linarith
+      have hcheb := chebyshev_amplification (R := forrAmpReps n) (θ := θ) (d := d) (p := p)
+        hd_pos hp0 hp1 hRd2 hRd
+      refine ⟨fun hLtrue => ?_, fun hLfalse => ?_⟩
+      · unfold razTalLang at hLtrue; rw [decide_eq_true_eq] at hLtrue
+        rw [hprob_eq]; exact hcheb.1 (by dsimp only [θ, d, p]; linarith [hLtrue.2.2])
+      · have hnot : ¬ (rtEps n / 8 ≤ forrelationSlice n (oracleSlice razTalOracle n)) := by
+          intro hge
+          have hLt : razTalLang x = true := by
+            unfold razTalLang; rw [decide_eq_true_eq]; exact ⟨hvalid.1, hvalid.2, hge⟩
+          exact Bool.false_ne_true (hLfalse.symm.trans hLt)
+        have hNo : |forrelationSlice n (oracleSlice razTalOracle n)| ≤ rtEps n / 16 :=
+          (razTalOracle_promise hn2).resolve_left hnot
+        rw [hprob_eq]; exact hcheb.2 (by dsimp only [θ, d, p]; linarith [(abs_le.mp hNo).2])
+    · have hprob0 : elemAcceptProb (razTalElemCircuit n) razTalOracle x = 0 := by
+        rw [razTalElemCircuit_acceptProb razTalOracle x, ite_eq_right hvalid]
+      have hLfalse : razTalLang x = false := by
+        unfold razTalLang; rw [decide_eq_false_iff_not]; intro h; exact hvalid ⟨h.1, h.2.1⟩
+      exact ⟨fun h => absurd (hLfalse.symm.trans h) Bool.false_ne_true,
+        fun _ => by rw [hprob0]; norm_num⟩
 
 /-- **Raz–Tal Oracle Separation Theorem (`BQP^A ⊄ PH^A`):**
 There exists a concrete oracle `A : Word → Bool` (`razTalOracle`) and unary language

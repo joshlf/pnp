@@ -1,5 +1,5 @@
 {
-  "verified_at_utc": "2026-12-03T00:56:28.388212+00:00",
+  "verified_at_utc": "2026-12-03T01:13:42.040509+00:00",
   "command": "./scripts/check.sh",
   "proof_inputs_sha256": {
     "PNP.lean": "8569bb60093c9c0b70e8535a19b4a96db11f1496260f9eb0f799ec1e49b91ce1",
@@ -1344,7 +1344,7 @@
     "PNP/RazRazborovWPHPDAGResLB.lean": "dda1bf12eff74af51f055aae3456cecf3a4e687a2651c49cd3cffa8387207b65",
     "PNP/RazShpilkaDeterministicNCPIT.lean": "b5268b09365168708ed12aac58d02cb5d6138c78810a8323e206b7b93ba41994",
     "PNP/RazTalAC0FourierTailCore.lean": "a4ff090db310c019cd323b714969cbf2662f8703d81b7f77d38788e911b81692",
-    "PNP/RazTalOracleSeparationTheorem.lean": "4c4af94fde3c2128fffcf9d9b0b6d1765673aec680aa270799aa8c13a1b44493",
+    "PNP/RazTalOracleSeparationTheorem.lean": "bf5c223a485726f572782afa88ca323517464aafcb17437b5f4de93c2ff1a383",
     "PNP/RazTzameretMultilinearPHPCore.lean": "3047132893a7579054cbe520ef780acb32d47243ee031adee78b6a67093cbad1",
     "PNP/RazTzameretMultilinearPHPProof.lean": "5d4db7cb1b4b9d97776a215e84cae614ea451af3b8a6cf02a2bfe619c3ed155e",
     "PNP/RazYehudayoffExpLBAndHierarchy.lean": "60073ecd2ad5fa859da2365aaca839b15502d59d1c83cf1e4706ce212ef6dc6a",
