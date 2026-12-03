@@ -160,6 +160,9 @@ import PNP.BBCPFregeForallRedDichotomy
 import PNP.BBIClauseVsTotalSpaceHierarchy
 import PNP.BBIKWaySubspaceAndTotalSpaceCore
 import PNP.BBISuperlinearSpaceLowerBound
+import PNP.BBPBondyAndKruskalKatonaFregeUB
+import PNP.BBPCombinatorialTautologiesCore
+import PNP.BBPOddtownMatrixAndFranklBarrier
 import PNP.BBR94Mod6DegreeUpperBound
 import PNP.BCEIPBlackBoxLonelyCore
 import PNP.BCEIPBlackBoxPLSSeparationsCore
@@ -794,6 +797,7 @@ import PNP.HYHomogeneousVsNonHomogeneousSeps
 import PNP.HajosCalculusCore
 import PNP.HajosSimulatesExtendedFrege
 import PNP.HalfspaceIntersectionsKOS04Atlas
+import PNP.HardExamplesForFregeAtlas
 import PNP.HardMatrixIdentitiesER
 import PNP.HardMatrixIdentitiesERCore
 import PNP.HardMatrixIdentitiesF2IPS

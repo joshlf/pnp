@@ -159,6 +159,9 @@ PNP.BBCPFregeForallRedDichotomy
 PNP.BBIClauseVsTotalSpaceHierarchy
 PNP.BBIKWaySubspaceAndTotalSpaceCore
 PNP.BBISuperlinearSpaceLowerBound
+PNP.BBPBondyAndKruskalKatonaFregeUB
+PNP.BBPCombinatorialTautologiesCore
+PNP.BBPOddtownMatrixAndFranklBarrier
 PNP.BBR94Mod6DegreeUpperBound
 PNP.BCEIPBlackBoxLonelyCore
 PNP.BCEIPBlackBoxPLSSeparationsCore
@@ -793,6 +796,7 @@ PNP.HYHomogeneousVsNonHomogeneousSeps
 PNP.HajosCalculusCore
 PNP.HajosSimulatesExtendedFrege
 PNP.HalfspaceIntersectionsKOS04Atlas
+PNP.HardExamplesForFregeAtlas
 PNP.HardMatrixIdentitiesER
 PNP.HardMatrixIdentitiesERCore
 PNP.HardMatrixIdentitiesF2IPS
