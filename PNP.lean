@@ -724,6 +724,9 @@ import PNP.FPPRRandomThetaLogNCNFCore
 import PNP.FR96GapPCertificateCore
 import PNP.FR96PPTruthTableClosureTheorem
 import PNP.FR96RationalSymPolyClosureCore
+import PNP.FS04BPTIMEHierarchyTheorem
+import PNP.FS04DelayedDiagonalizationCore
+import PNP.FS04ProbabilisticAdviceMachineCore
 import PNP.FS11CoNPPolyCollapseAndPCPTheorem
 import PNP.FS11InstanceCompressionCore
 import PNP.FS11ORDistillationCoverCore
@@ -1350,6 +1353,7 @@ import PNP.PrimeVsCompositeACC0BarrierAtlas
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
 import PNP.ProbabilisticBoundedArithmeticAPX1
+import PNP.ProbabilisticHierarchyFS04Atlas
 import PNP.ProjectedShiftedPartialDerivsCore
 import PNP.PromotionSelectorCandidate
 import PNP.ProofAutomatabilityAlgorithmsAtlas

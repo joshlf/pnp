@@ -725,6 +725,9 @@ PNP.FPPRRandomThetaLogNCNFCore
 PNP.FR96GapPCertificateCore
 PNP.FR96PPTruthTableClosureTheorem
 PNP.FR96RationalSymPolyClosureCore
+PNP.FS04BPTIMEHierarchyTheorem
+PNP.FS04DelayedDiagonalizationCore
+PNP.FS04ProbabilisticAdviceMachineCore
 PNP.FS11CoNPPolyCollapseAndPCPTheorem
 PNP.FS11InstanceCompressionCore
 PNP.FS11ORDistillationCoverCore
@@ -1351,6 +1354,7 @@ PNP.PrimeVsCompositeACC0BarrierAtlas
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
 PNP.ProbabilisticBoundedArithmeticAPX1
+PNP.ProbabilisticHierarchyFS04Atlas
 PNP.ProjectedShiftedPartialDerivsCore
 PNP.PromotionSelectorCandidate
 PNP.ProofAutomatabilityAlgorithmsAtlas
