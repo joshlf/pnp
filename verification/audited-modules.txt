@@ -1419,6 +1419,9 @@ PNP.RRefExponentialLowerBound
 PNP.RRefReflectionCore
 PNP.RRefWidth2Proof
 PNP.RRefWidthLowerBound
+PNP.RS10AC0SignRankLowerBoundTheorem
+PNP.RS10ForsterSignRankCore
+PNP.RS10SmoothDualMPPolyCore
 PNP.RSUVBoundedArithEquiv
 PNP.RSUVCrossSortTransfers
 PNP.RSUVIsomorphismCore
@@ -1642,6 +1645,7 @@ PNP.ShiftedPartialDerivativesCore
 PNP.ShpilkaWigdersonDepth3CircuitCore
 PNP.ShpilkaWigdersonQuadraticDepth3LB
 PNP.Sigma2bNormalForm
+PNP.SignRankAC0RazborovSherstov10Atlas
 PNP.SimplexDAGLiftingCore
 PNP.SingletonAutomata
 PNP.SipserDepthPHPUpperBound
