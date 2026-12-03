@@ -590,6 +590,7 @@ import PNP.DegreeKThresholdAndCCProofCore
 import PNP.DeletionAndSubstitutionRedundancyCore
 import PNP.Depth3CharZeroArithmeticAtlas
 import PNP.Depth3HomogeneousCircuitAndPDCore
+import PNP.Depth3IdentityTestingKS07Atlas
 import PNP.Depth3TC0AndPRFFrontier
 import PNP.Depth3ThresholdCircuitCore
 import PNP.Depth3ThresholdRW93Atlas
@@ -912,6 +913,9 @@ import PNP.KS01SparseHittingSetCore
 import PNP.KS04ChebyshevAndDecisionListPTFCore
 import PNP.KS04DNFLearningAndSharpnessTheorem
 import PNP.KS04DNFPtFDegreeNOneThirdCore
+import PNP.KS07ChineseRemainderRankBoundCore
+import PNP.KS07Depth3CircuitCRTCore
+import PNP.KS07DeterministicDepth3PITTheorem
 import PNP.KSSFormulaToDepth4ReductionCore
 import PNP.KSSRegularArithmeticFormulaCore
 import PNP.KSSRegularFormulaSuperpolyLB

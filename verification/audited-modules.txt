@@ -589,6 +589,7 @@ PNP.DegreeKThresholdAndCCProofCore
 PNP.DeletionAndSubstitutionRedundancyCore
 PNP.Depth3CharZeroArithmeticAtlas
 PNP.Depth3HomogeneousCircuitAndPDCore
+PNP.Depth3IdentityTestingKS07Atlas
 PNP.Depth3TC0AndPRFFrontier
 PNP.Depth3ThresholdCircuitCore
 PNP.Depth3ThresholdRW93Atlas
@@ -911,6 +912,9 @@ PNP.KS01SparseHittingSetCore
 PNP.KS04ChebyshevAndDecisionListPTFCore
 PNP.KS04DNFLearningAndSharpnessTheorem
 PNP.KS04DNFPtFDegreeNOneThirdCore
+PNP.KS07ChineseRemainderRankBoundCore
+PNP.KS07Depth3CircuitCRTCore
+PNP.KS07DeterministicDepth3PITTheorem
 PNP.KSSFormulaToDepth4ReductionCore
 PNP.KSSRegularArithmeticFormulaCore
 PNP.KSSRegularFormulaSuperpolyLB
