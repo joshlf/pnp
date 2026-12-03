@@ -839,6 +839,9 @@ import PNP.HardMatrixIdentitiesF2IPS
 import PNP.HardMatrixIdentitiesIPS
 import PNP.HardMatrixIdentitiesIPSAndLA
 import PNP.HardnessVsRandomnessNW
+import PNP.Hastad14CircuitCollapseCore
+import PNP.Hastad14CommonDecisionTreeCore
+import PNP.Hastad14OptimalParityCorrelationTheorem
 import PNP.HastadGridTseitinLowerBound
 import PNP.HastadGridTseitinSwitchingCore
 import PNP.HenkinDQBFAndDependencyCalc
@@ -1296,6 +1299,7 @@ import PNP.ParisWilkieAC0FregeCore
 import PNP.ParisWilkieAC0FregeIndependence
 import PNP.ParisWilkieWoodsHalvingCompiler
 import PNP.ParisWilkieWoodsHalvingCore
+import PNP.ParityCorrelationHastad14Atlas
 import PNP.ParityGamePropositionalCore
 import PNP.ParityGameUPCoUPAndWitnessing
 import PNP.ParityGamesProofComplexityAtlas

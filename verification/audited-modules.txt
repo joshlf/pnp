@@ -838,6 +838,9 @@ PNP.HardMatrixIdentitiesF2IPS
 PNP.HardMatrixIdentitiesIPS
 PNP.HardMatrixIdentitiesIPSAndLA
 PNP.HardnessVsRandomnessNW
+PNP.Hastad14CircuitCollapseCore
+PNP.Hastad14CommonDecisionTreeCore
+PNP.Hastad14OptimalParityCorrelationTheorem
 PNP.HastadGridTseitinLowerBound
 PNP.HastadGridTseitinSwitchingCore
 PNP.HenkinDQBFAndDependencyCalc
@@ -1295,6 +1298,7 @@ PNP.ParisWilkieAC0FregeCore
 PNP.ParisWilkieAC0FregeIndependence
 PNP.ParisWilkieWoodsHalvingCompiler
 PNP.ParisWilkieWoodsHalvingCore
+PNP.ParityCorrelationHastad14Atlas
 PNP.ParityGamePropositionalCore
 PNP.ParityGameUPCoUPAndWitnessing
 PNP.ParityGamesProofComplexityAtlas
