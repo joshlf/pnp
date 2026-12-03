@@ -45,6 +45,9 @@ import PNP.AGPMonotoneSimulationOfLK
 import PNP.AHIMyopicDrunkenDPLLCore
 import PNP.AHIPlantedLinearSatHardnessCore
 import PNP.AHISatisfiableDPLLExpLBTheorem
+import PNP.AKS87ExpanderChernoffCore
+import PNP.AKS87ExpanderWalkHittingCore
+import PNP.AKS87RandomnessEfficientDerandTheorem
 import PNP.ALNRandomRestrictionCliqueLB
 import PNP.ALNRelativizedCliqueCNFCore
 import PNP.ALNWidthSizeTightnessAndHierarchy
@@ -677,6 +680,7 @@ import PNP.ExpanderRestrictionAndTseitinCore
 import PNP.ExpanderSoSLowerBounds
 import PNP.ExpanderSpacePRGINW94Atlas
 import PNP.ExpanderSwitchingFregeAtlas
+import PNP.ExpanderWalkDerandAKS87Atlas
 import PNP.ExplicitDisperserLinearBounds
 import PNP.ExponentialDomination
 import PNP.ExtendedAndSubstitutionFregeBasis

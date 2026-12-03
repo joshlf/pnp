@@ -44,6 +44,9 @@ PNP.AGPMonotoneSimulationOfLK
 PNP.AHIMyopicDrunkenDPLLCore
 PNP.AHIPlantedLinearSatHardnessCore
 PNP.AHISatisfiableDPLLExpLBTheorem
+PNP.AKS87ExpanderChernoffCore
+PNP.AKS87ExpanderWalkHittingCore
+PNP.AKS87RandomnessEfficientDerandTheorem
 PNP.ALNRandomRestrictionCliqueLB
 PNP.ALNRelativizedCliqueCNFCore
 PNP.ALNWidthSizeTightnessAndHierarchy
@@ -676,6 +679,7 @@ PNP.ExpanderRestrictionAndTseitinCore
 PNP.ExpanderSoSLowerBounds
 PNP.ExpanderSpacePRGINW94Atlas
 PNP.ExpanderSwitchingFregeAtlas
+PNP.ExpanderWalkDerandAKS87Atlas
 PNP.ExplicitDisperserLinearBounds
 PNP.ExponentialDomination
 PNP.ExtendedAndSubstitutionFregeBasis
