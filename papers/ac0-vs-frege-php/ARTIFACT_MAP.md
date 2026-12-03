@@ -2,9 +2,9 @@
 
 > *Authored by an AI agent acting on joshlf's behalf.*
 
-This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `fd1fdb6c`, Lean `v4.34.0`).
+This document maps every numbered Definition, Lemma, Theorem, Proposition, and Corollary in `main.tex` one-to-one to verified Lean 4 source declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `e415e2c2`, Lean `v4.34.0`).
 
-All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), `42,994/50,521` (`85.10%`) choice-free declarations, and `50,428/50,521` (`99.82%`) computable definitions (including `100.0%` of 115 of the 136 modules: `54/60` baseline modules—all `36` core/weak-PHP modules, all `7` Buss–Thapen modules, all `4` weak-PHP resolution modules, all `5` AGP monotone `MLK`/`MEF` modules, and `2/4` BKZ modules—`27/32` Pillar 13–20 modules—all `20` across AMO15, Pitassi–Urquhart95, Buss93, Krajíček01, and Cook–Morioka05, plus `3/4` SBI04, `3/4` Håstad21, and `1/4` BIKPRS96—`11/16` Pillar 21–24 modules—all `4` across Jeřábek09/BG09 Deep Inference, `2/4` PRST16, `3/4` BKZ15-II, and `2/4` Razborov15—`18/20` Pillar 25–29 modules—all `12` across Krajíček94, Krajíček05 Structured PHP, and Krajíček04 dWPHP, plus `3/4` ABE02 and `3/4` HG91—and `5/8` Pillar 30–31 modules—`3/4` BBP95 and `2/4` KS04). All `93` (`0.18%`) `noncomputable` declarations across all 136 modules occur in twelve pillars:
+All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable` with zero `sorry`s, zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`), `43,352/51,268` (`84.56%`) choice-free declarations, and `51,165/51,268` (`99.80%`) computable definitions (including `100.0%` of 116 of the 140 modules: `54/60` baseline modules—all `36` core/weak-PHP modules, all `7` Buss–Thapen modules, all `4` weak-PHP resolution modules, all `5` AGP monotone `MLK`/`MEF` modules, and `2/4` BKZ modules—`27/32` Pillar 13–20 modules—all `20` across AMO15, Pitassi–Urquhart95, Buss93, Krajíček01, and Cook–Morioka05, plus `3/4` SBI04, `3/4` Håstad21, and `1/4` BIKPRS96—`11/16` Pillar 21–24 modules—all `4` across Jeřábek09/BG09 Deep Inference, `2/4` PRST16, `3/4` BKZ15-II, and `2/4` Razborov15—`18/20` Pillar 25–29 modules—all `12` across Krajíček94, Krajíček05 Structured PHP, and Krajíček04 dWPHP, plus `3/4` ABE02 and `3/4` HG91—and `6/12` Pillar 30–32 modules—`3/4` BBP95, `2/4` KS04, and `1/4` RS10). All `103` (`0.20%`) `noncomputable` declarations across all 140 modules occur in thirteen pillars:
 - **Onto/Bijective PHP (`28`):**
   - `PNP/OntoAndBijectivePHPCore.lean` (`18`: `6` public algebraic lifters/constructors `nsProof_lift_subset`, `pcProof_lift_subset`, `algPCRProof_lift_subset`, `nsProof_graphBijectivePHP`, `pcProof_graphBijectivePHP`, `ontoFPHPAxioms_ns_linear`, plus `12` private `GraphPCTrace`/`pcTraceEmit*` helpers);
   - `PNP/GraphBijectivePHPExpanderResLB.lean` (`3`: private `monoOfFinset`, `mlExp`, `mlMapDomain`);
@@ -38,6 +38,10 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 - **KS04 DNF PTF & Learning (`10`):**
   - `PNP/KS04ChebyshevAndDecisionListPTFCore.lean` (`4`: `cheb` [L702], `chebArg` [L752], `chebTermPoly` [L756], `chebDNFPoly` [L760]);
   - `PNP/KS04DNFLearningAndSharpnessTheorem.lean` (`6`: `ptfClass` [L120], `posSet` [L125], `ptfFamily` [L130], `ptfVCDim` [L217], `sampleProb` [L266], `lpHyp` [L451]).
+- **RS10 Sign-Rank of `AC⁰` (`10`):**
+  - `PNP/RS10ForsterSignRankCore.lean` (`3`: `signRank` [L160], `ThrOfRects.eval` [L276], private `forsterRatio` [L1037]);
+  - `PNP/RS10SmoothDualMPPolyCore.lean` (`6`: `sliceCard` [L1074], `mpGoodFrac` [L1412], `mpSliceDist` [L1728], `mpBaseDual` [L1752], `mpPointwiseDual` [L2518], `rs10SmoothDual` [L2987]);
+  - `PNP/RS10AC0SignRankLowerBoundTheorem.lean` (`1`: `ThrOfAnds.eval` [L447]).
 
 **Explicit Named Hypotheses:** Conditional results isolate unproved steps as explicit `Prop` parameters (zero axioms):
 - `PNP/RazRazborovWPHPDAGResLB.lean`: `RazborovCoreBound c` (L224) isolates Razborov's (*TCS* 2003) `2^(n / (c * (log₂ |U| + 1)²))` bound on relativized `fwphpOn U n` (also reused by `dagRes_strictly_qp_below_rLogVar_of_razborovCore` in `KrajicekRLogWPHPUpperBounds.lean`, L873).
@@ -50,7 +54,7 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 
 ---
 
-## Module Summary (Audited Metrics at `fd1fdb6c`)
+## Module Summary (Audited Metrics at `e415e2c2`)
 
 | Lean Module | LoC | Total Decls | Exported | `#[]` Zero-Axiom | Choice-Free | Uses `Classical.choice` | Computable | NC |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -219,8 +223,13 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | `PNP/KS04DNFLearningAndSharpnessTheorem.lean` | 645 | 90 | 90 | 1 | 12 | 78 | 84 | 6 |
 | `PNP/DNFLearningPTFKS04Atlas.lean` | 424 | 44 | 44 | 5 | 24 | 20 | 44 | 0 |
 | **Subtotal (KS04 DNF PTF & Learning: 4 Modules)** | **2,515** | **361** | **355** | **68** | **126** | **235** | **351** | **10** |
-| **Subtotal (Pillars 25–31: 28 Modules)** | **32,448** | **7,141** | **5,092** | **1,536** | **5,428** | **1,713** | **7,124** | **17** |
-| **Grand Total (136 Modules)** | **212,223** | **50,521** | **30,672** | **11,663** | **42,994** | **7,527** | **50,428** | **93** |
+| `PNP/RS10ForsterSignRankCore.lean` | 2,825 | 206 | 94 | 29 | 67 | 139 | 203 | 3 |
+| `PNP/RS10SmoothDualMPPolyCore.lean` | 3,213 | 394 | 332 | 9 | 253 | 141 | 388 | 6 |
+| `PNP/RS10AC0SignRankLowerBoundTheorem.lean` | 965 | 96 | 70 | 6 | 38 | 58 | 95 | 1 |
+| `PNP/SignRankAC0RazborovSherstov10Atlas.lean` | 246 | 51 | 51 | 0 | 0 | 51 | 51 | 0 |
+| **Subtotal (RS10 Sign-Rank of `AC⁰`: 4 Modules)** | **7,249** | **747** | **547** | **44** | **358** | **389** | **737** | **10** |
+| **Subtotal (Pillars 25–32: 32 Modules)** | **39,697** | **7,888** | **5,639** | **1,580** | **5,786** | **2,102** | **7,861** | **27** |
+| **Grand Total (140 Modules)** | **219,472** | **51,268** | **31,219** | **11,707** | **43,352** | **7,916** | **51,165** | **103** |
 
 ---
 
@@ -454,3 +463,9 @@ All declarations were audited via `Lean.collectAxioms` and `Lean.isNoncomputable
 | Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
 |---|---|---|---:|---|
 | Thm. 33.1 (Decision-list & Chebyshev $O(\sqrt{n})$ PTFs, $O(n^{1/3}\log s)$ DNF PTF degree bound, $\binom{n}{\le d}+1$ VC dimension, LP consistency & PAC sample complexity, Minsky–Papert $\Theta(n^{1/3})$ sharpness, `AC⁰` DNF & `HG91` bridge, & Atlas) | `PNP/KS04ChebyshevAndDecisionListPTFCore.lean`, `PNP/KS04DNFPtFDegreeNOneThirdCore.lean`, `PNP/KS04DNFLearningAndSharpnessTheorem.lean`, `PNP/DNFLearningPTFKS04Atlas.lean` | `IsPTF`, `decisionList_to_ptf`, `extendedDecisionList_to_ptf`, `chebyshev_T_growth`, `chebyshev_bounded_width_dnf_ptf`, `chebyshev_dnf_ptf_sqrt_n`, `ks04_dnf_ptf_degree_cube_root`, `ks04_dnf_ptf_degree_one_third`, `ks04_polysize_dnf_ptf_degree`, `ks04_dnf_ptf_degree_regimes`, `numFeatures_le`, `ptfVCDim_le`, `LPFeasible`, `lp_learner_pac`, `ks04_dnf_pac_learning`, `ks04_dnf_pac_explicit`, `mpDNF`, `mp_dnf_ptf_degree_lb`, `mp_dnf_ptf_degree_ub`, `ks04_sharpness`, `ac0DNF_toDNF_eval`, `ac0_dnf_ptf_degree`, `ltfGate_isPTF`, `gate_fire_isPTF`, `midGate_isPTF`, `ks04_dnf_learning_atlas` | L79, L655, L686, L724, L827, L869 (`Cheb`) / L405, L504, L536, L555 (`Deg`) / L90, L220, L419, L506, L532, L547, L574, L621, L629, L640 (`Learn`) / L127, L150, L181, L234, L297, L418 (`Atlas`) | `[propext, Classical.choice, Quot.sound]` |
+
+### Section 34 --- Sign-Rank of $\mathrm{AC}^0$, Unbounded-Error Communication, & Threshold Circuits (`RS10`)
+
+| Paper Item (`main.tex`) | Lean Module | Lean Declaration | Line | Audited Axioms |
+|---|---|---|---:|---|
+| Thm. 34.1 (Forster radial isotropic position, Vandermonde perturbation, Paturi–Simon `UPP^{cc}` equivalence, RS10 Thm. 2.1, smooth deg-`(m/2-1)` Minsky–Papert dual off `2m(16/27)^{m²}` exception set, depth-3 linear-size `AC⁰` family `rs10AC0Circuit m` on `262212·m³` bits, `2^{m/4} = 2^{Ω(N^{1/3})}` sign-rank, `AC⁰ ⊄ UPP^{cc}`, `THR ∘ Rect_s`/`THR ∘ AND`/`MAJ ∘ LTF` LBs, `IP_n ∉ AC⁰` vs. `MP_m ∈ AC⁰_3` contrast, concrete `m ∈ {2,8,16,40}` witnesses, & Atlas) | `PNP/RS10ForsterSignRankCore.lean`, `PNP/RS10SmoothDualMPPolyCore.lean`, `PNP/RS10AC0SignRankLowerBoundTheorem.lean`, `PNP/SignRankAC0RazborovSherstov10Atlas.lean` | `signRank`, `signRank_le_iff`, `thrOfRects_signRank_le`, `paturi_simon_exact_equivalence`, `forster_radial_isotropic_position`, `vandermonde_general_position_perturbation`, `rs10_theorem_2_1_signRank_lb`, `forster_spectral_signRank_lb`, `hadamard_ip_signRank_lb`, `mpAC0Circuit_spec`, `rs10LiftedAC0Circuit_spec`, `mpBadInputs_card_le`, `mpBaseDual_isThresholdDual`, `rs10SmoothDual_spec`, `rs10_lifted_smooth_dual_package`, `rs10InputBits_eq`, `rs10AC0Circuit_depth3_linear_size`, `rs10_theorem_1_1_ac0_signRank_lb`, `rs10_theorem_1_1_pow2_lb`, `rs10_sherstov_patternMatrix_bridge`, `rs10_ac0_upp_lower_bound`, `rs10_ac0_upp_linear_in_m`, `rs10_ac0_not_in_polylog_upp`, `rs10_thr_of_rects_exp_lb`, `rs10_thr_of_ands_exp_lb`, `rs10_depth2_maj_ltf_exp_lb`, `ip2Word_not_in_AC0`, `rs10_ip_vs_mp_regime_contrast`, `sign_rank_ac0_razborov_sherstov10_atlas`, `rs10_published_cross_module_bridges`, `rs10_concrete_m2`, `rs10_concrete_m8`, `rs10_concrete_m16`, `rs10_concrete_m40` | L160, L169, L288, L952, L1765, L2247, L2467, L2704, L2801 (`Forster`) / L291, L638, L1298, L1937, L2998, L3144 (`Smooth`) / L81, L108, L220, L289, L298, L331, L340, L361, L424, L514, L612, L906, L945 (`Thm`) / L122, L166, L180, L200, L222, L232 (`Atlas`) | `[propext, Quot.sound]` (`mpAC0Circuit_spec`) / `[propext, Classical.choice, Quot.sound]` |
