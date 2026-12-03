@@ -702,6 +702,9 @@ PNP.ExtractorNumeral
 PNP.FGIPRTWBoundedSPExpLowerBounds
 PNP.FGIPRTWStabbingToCuttingPlanesSim
 PNP.FHL16SeparationAndKSemCP
+PNP.FK09ExactLearningToExpNPTheorem
+PNP.FK09LearningModelsCore
+PNP.FK09PACLearningAndNaturalProofsCore
 PNP.FLMNVOrderingAndPebblingPCLB
 PNP.FLMNVPCRVsPCSeparation
 PNP.FLMSShiftedPDIMMLowerBound
@@ -1000,6 +1003,7 @@ PNP.LSPlusProtectionAndPHPLowerBound
 PNP.LSPlusSemidefiniteCore
 PNP.LanguageTransport
 PNP.LauriaNordstromColoringGroebnerLB
+PNP.LearningToLowerBoundsFK09Atlas
 PNP.LeastNumberPrincipleSeparations
 PNP.LeivantMarionTieredPSpace
 PNP.LeivantMarionTieredPSpaceBridge
