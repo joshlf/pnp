@@ -783,6 +783,9 @@ import PNP.GPWQueryToCommClassLiftingCore
 import PNP.GPWQueryToCommLiftingTheorem
 import PNP.GPWRandomizedRectSimulationCore
 import PNP.GPWRandomizedSeparationsAndBounds
+import PNP.GUV09CondenserAndExtractorTheorem
+import PNP.GUV09ParvareshVardyCodeCore
+import PNP.GUV09UnbalancedExpanderCore
 import PNP.Gal01SelfAvoidingAndCriticalCore
 import PNP.Gal01SpanSizeCharCore
 import PNP.Gal01SuperpolyMonoSpanLBTheorem
@@ -1298,6 +1301,7 @@ import PNP.ParityGameUPCoUPAndWitnessing
 import PNP.ParityGamesProofComplexityAtlas
 import PNP.PartialDerivMatrixRankBounds
 import PNP.PartialDerivativeDepth3BarrierAtlas
+import PNP.ParvareshVardyExtractorGUV09Atlas
 import PNP.PatternLanguage
 import PNP.PatternMatrixMethodSherstovAtlas
 import PNP.PaturiMarkovChebyshevDegreeLB
