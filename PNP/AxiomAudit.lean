@@ -606,6 +606,7 @@ import PNP.Depth3TC0AndPRFFrontier
 import PNP.Depth3ThresholdCircuitCore
 import PNP.Depth3ThresholdRW93Atlas
 import PNP.Depth4IMMLowerBoundAtlas
+import PNP.DeterminantIdentitiesProofAtlas
 import PNP.DeterministicLiftingAndPartitionAtlas
 import PNP.DeterministicQueryLiftingCore
 import PNP.DiagonalReduction
@@ -854,6 +855,9 @@ import PNP.HomogeneousFormulaComplexityAtlas
 import PNP.HomogeneousFormulaDecompCore
 import PNP.HrubesModalFregeLowerBounds
 import PNP.HrubesPudlakRandomCNFCPLB
+import PNP.HrubesTzameretArithProofCore
+import PNP.HrubesTzameretDetIdentitiesProofs
+import PNP.HrubesTzameretMatrixInverseCore
 import PNP.HrubesWigdersonMatrixInvFormulaLB
 import PNP.HypergraphEntropyFormulaAtlas
 import PNP.INW94ROBPAndNetworkFoolingTheorem

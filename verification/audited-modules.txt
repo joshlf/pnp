@@ -605,6 +605,7 @@ PNP.Depth3TC0AndPRFFrontier
 PNP.Depth3ThresholdCircuitCore
 PNP.Depth3ThresholdRW93Atlas
 PNP.Depth4IMMLowerBoundAtlas
+PNP.DeterminantIdentitiesProofAtlas
 PNP.DeterministicLiftingAndPartitionAtlas
 PNP.DeterministicQueryLiftingCore
 PNP.DiagonalReduction
@@ -853,6 +854,9 @@ PNP.HomogeneousFormulaComplexityAtlas
 PNP.HomogeneousFormulaDecompCore
 PNP.HrubesModalFregeLowerBounds
 PNP.HrubesPudlakRandomCNFCPLB
+PNP.HrubesTzameretArithProofCore
+PNP.HrubesTzameretDetIdentitiesProofs
+PNP.HrubesTzameretMatrixInverseCore
 PNP.HrubesWigdersonMatrixInvFormulaLB
 PNP.HypergraphEntropyFormulaAtlas
 PNP.INW94ROBPAndNetworkFoolingTheorem
