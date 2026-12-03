@@ -1330,6 +1330,7 @@ PNP.QuantifiedRATProofSystemCore
 PNP.QuantumInteractiveCommRaz99Atlas
 PNP.QuantumOneWayCommGKKRW08Atlas
 PNP.QuantumPolyMethodBBCMW01Atlas
+PNP.QuantumSymmetricCommRazborov03Atlas
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
 PNP.QueryTFNPAndProofDualityCore
@@ -1393,6 +1394,9 @@ PNP.RazTzameretMultilinearPHPCore
 PNP.RazTzameretMultilinearPHPProof
 PNP.RazYehudayoffExpLBAndHierarchy
 PNP.RazYehudayoffProductDecompositionCore
+PNP.Razborov03GeneralizedDiscrepancyCore
+PNP.Razborov03JohnsonSchemeCore
+PNP.Razborov03QuantumDisjointnessLBTheorem
 PNP.RazborovApproxBarrierVsMonotoneEscape
 PNP.RazborovApproximationModelCore
 PNP.RazborovCircuitLowerBoundFormulaCore

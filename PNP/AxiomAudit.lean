@@ -1331,6 +1331,7 @@ import PNP.QuantifiedRATProofSystemCore
 import PNP.QuantumInteractiveCommRaz99Atlas
 import PNP.QuantumOneWayCommGKKRW08Atlas
 import PNP.QuantumPolyMethodBBCMW01Atlas
+import PNP.QuantumSymmetricCommRazborov03Atlas
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
 import PNP.QueryTFNPAndProofDualityCore
@@ -1394,6 +1395,9 @@ import PNP.RazTzameretMultilinearPHPCore
 import PNP.RazTzameretMultilinearPHPProof
 import PNP.RazYehudayoffExpLBAndHierarchy
 import PNP.RazYehudayoffProductDecompositionCore
+import PNP.Razborov03GeneralizedDiscrepancyCore
+import PNP.Razborov03JohnsonSchemeCore
+import PNP.Razborov03QuantumDisjointnessLBTheorem
 import PNP.RazborovApproxBarrierVsMonotoneEscape
 import PNP.RazborovApproximationModelCore
 import PNP.RazborovCircuitLowerBoundFormulaCore
