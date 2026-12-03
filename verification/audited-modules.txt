@@ -504,6 +504,9 @@ PNP.CSPProofComplexityDichotomyAtlas
 PNP.CSV84AC0ReducibilityCore
 PNP.CSV84CarrySaveMajorityEquivCore
 PNP.CSV84CompleteAC0HierarchyTheorem
+PNP.CT19HardnessAmplificationTC0Core
+PNP.CT19TC0BootstrappingCore
+PNP.CT19ThresholdBootstrappingTheorem
 PNP.Cai89AC0ParityCorrelationCore
 PNP.Cai89PHToAC0OracleCore
 PNP.Cai89RandomOraclePSPACEvsPHTheorem
@@ -1780,6 +1783,7 @@ PNP.T12ToG1Ind
 PNP.T12ToG1LRNEval
 PNP.T22WitnessingCPLS
 PNP.TC0AmplificationAndFrontierAtlas
+PNP.TC0BootstrappingChenTell19Atlas
 PNP.TC0FregeCore
 PNP.TC0FregeParitySim
 PNP.TC0FregeSimulations

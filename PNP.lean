@@ -503,6 +503,9 @@ import PNP.CSPProofComplexityDichotomyAtlas
 import PNP.CSV84AC0ReducibilityCore
 import PNP.CSV84CarrySaveMajorityEquivCore
 import PNP.CSV84CompleteAC0HierarchyTheorem
+import PNP.CT19HardnessAmplificationTC0Core
+import PNP.CT19TC0BootstrappingCore
+import PNP.CT19ThresholdBootstrappingTheorem
 import PNP.Cai89AC0ParityCorrelationCore
 import PNP.Cai89PHToAC0OracleCore
 import PNP.Cai89RandomOraclePSPACEvsPHTheorem
@@ -1779,6 +1782,7 @@ import PNP.T12ToG1Ind
 import PNP.T12ToG1LRNEval
 import PNP.T22WitnessingCPLS
 import PNP.TC0AmplificationAndFrontierAtlas
+import PNP.TC0BootstrappingChenTell19Atlas
 import PNP.TC0FregeCore
 import PNP.TC0FregeParitySim
 import PNP.TC0FregeSimulations
