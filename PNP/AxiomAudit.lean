@@ -1087,6 +1087,7 @@ import PNP.MonotoneDepthConnectivityAtlas
 import PNP.MonotoneKCliqueRandomGraphAtlas
 import PNP.MonotoneKWAndRazborovBarrier
 import PNP.MonotoneMajorityFormulaValiant84Atlas
+import PNP.MonotoneMatchingDepthRW92Atlas
 import PNP.MonotoneNCHierarchyCore
 import PNP.MonotoneNCHierarchySeparations
 import PNP.MonotoneSequentMLKCore
@@ -1411,6 +1412,9 @@ import PNP.RSUVS12ProofToV1
 import PNP.RSUVS12ToV1Compiler
 import PNP.RSUVSOOps
 import PNP.RSUVV1ForwardCompiler
+import PNP.RW92DisjointnessToMatchingRedCore
+import PNP.RW92LinearMatchingDepthLBTheorem
+import PNP.RW92MatchingKWGameCore
 import PNP.RamseyBoundedArithAndTFNP
 import PNP.RamseyFregeUpperBounds
 import PNP.RamseyProofComplexityAtlas

@@ -1086,6 +1086,7 @@ PNP.MonotoneDepthConnectivityAtlas
 PNP.MonotoneKCliqueRandomGraphAtlas
 PNP.MonotoneKWAndRazborovBarrier
 PNP.MonotoneMajorityFormulaValiant84Atlas
+PNP.MonotoneMatchingDepthRW92Atlas
 PNP.MonotoneNCHierarchyCore
 PNP.MonotoneNCHierarchySeparations
 PNP.MonotoneSequentMLKCore
@@ -1410,6 +1411,9 @@ PNP.RSUVS12ProofToV1
 PNP.RSUVS12ToV1Compiler
 PNP.RSUVSOOps
 PNP.RSUVV1ForwardCompiler
+PNP.RW92DisjointnessToMatchingRedCore
+PNP.RW92LinearMatchingDepthLBTheorem
+PNP.RW92MatchingKWGameCore
 PNP.RamseyBoundedArithAndTFNP
 PNP.RamseyFregeUpperBounds
 PNP.RamseyProofComplexityAtlas
