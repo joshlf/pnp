@@ -698,6 +698,7 @@ PNP.FS11InstanceCompressionCore
 PNP.FS11ORDistillationCoverCore
 PNP.FactoringAndModularRootsAtlas
 PNP.FeasibleDisjunctionAndConstructiveProofAtlas
+PNP.FeasibleInterpolationKrajicek97Atlas
 PNP.FeigenbaumFortnowAMProtocolCore
 PNP.FeigenbaumFortnowPHCollapseTheorem
 PNP.FiniteAutomata
@@ -912,6 +913,9 @@ PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
 PNP.KolmogorovRandomStringsCore
 PNP.KornerHypergraphEntropyCore
+PNP.Krajicek97CommInterpCore
+PNP.Krajicek97MonotoneFeasInterpCore
+PNP.Krajicek97SemanticProofLBTheorem
 PNP.KrajicekCommInterpolationAtlas
 PNP.KrajicekCommInterpolationCore
 PNP.KrajicekDOMInterpolationAndIndependence

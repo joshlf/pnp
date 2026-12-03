@@ -699,6 +699,7 @@ import PNP.FS11InstanceCompressionCore
 import PNP.FS11ORDistillationCoverCore
 import PNP.FactoringAndModularRootsAtlas
 import PNP.FeasibleDisjunctionAndConstructiveProofAtlas
+import PNP.FeasibleInterpolationKrajicek97Atlas
 import PNP.FeigenbaumFortnowAMProtocolCore
 import PNP.FeigenbaumFortnowPHCollapseTheorem
 import PNP.FiniteAutomata
@@ -913,6 +914,9 @@ import PNP.KnapsackCPVsSoSIncomparability
 import PNP.KnapsackSymmetricPseudoExpCore
 import PNP.KolmogorovRandomStringsCore
 import PNP.KornerHypergraphEntropyCore
+import PNP.Krajicek97CommInterpCore
+import PNP.Krajicek97MonotoneFeasInterpCore
+import PNP.Krajicek97SemanticProofLBTheorem
 import PNP.KrajicekCommInterpolationAtlas
 import PNP.KrajicekCommInterpolationCore
 import PNP.KrajicekDOMInterpolationAndIndependence
