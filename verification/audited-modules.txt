@@ -36,6 +36,9 @@ PNP.AC0ParityLowerBound
 PNP.AC0ReducibleTFNPCore
 PNP.AFTBoundedTreeWidthAndRestartBounds
 PNP.AFTBoundedWidthCDCLSimulation
+PNP.AGHTIPSAndTauConjectureCore
+PNP.AGHTPositivstellensatzResLinCore
+PNP.AGHTSemiAlgebraicLowerBounds
 PNP.AGPMonotoneSimulationOfLK
 PNP.ALNRandomRestrictionCliqueLB
 PNP.ALNRelativizedCliqueCNFCore
@@ -1490,6 +1493,7 @@ PNP.SelectorCost
 PNP.SelfReduciblePSPACE
 PNP.SemanticVsSyntacticCPSeparation
 PNP.SemanticVsSyntacticCuttingPlanes
+PNP.SemiAlgebraicIPSAGHT20Atlas
 PNP.SemiAlgebraicIncomparabilityAtlas
 PNP.SemiDefiniteInterpolationHorizonAtlas
 PNP.SemiMonotoneKRWComposition

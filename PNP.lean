@@ -36,6 +36,9 @@ import PNP.AC0ParityLowerBound
 import PNP.AC0ReducibleTFNPCore
 import PNP.AFTBoundedTreeWidthAndRestartBounds
 import PNP.AFTBoundedWidthCDCLSimulation
+import PNP.AGHTIPSAndTauConjectureCore
+import PNP.AGHTPositivstellensatzResLinCore
+import PNP.AGHTSemiAlgebraicLowerBounds
 import PNP.AGPMonotoneSimulationOfLK
 import PNP.ALNRandomRestrictionCliqueLB
 import PNP.ALNRelativizedCliqueCNFCore
@@ -1489,6 +1492,7 @@ import PNP.SelectorCost
 import PNP.SelfReduciblePSPACE
 import PNP.SemanticVsSyntacticCPSeparation
 import PNP.SemanticVsSyntacticCuttingPlanes
+import PNP.SemiAlgebraicIPSAGHT20Atlas
 import PNP.SemiAlgebraicIncomparabilityAtlas
 import PNP.SemiDefiniteInterpolationHorizonAtlas
 import PNP.SemiMonotoneKRWComposition
