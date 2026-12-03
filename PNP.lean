@@ -1190,6 +1190,9 @@ import PNP.NPInPPolyProvabilityAtlas
 import PNP.NW95IteratedBaseFunctionCore
 import PNP.NW95RankHalvingProtocolCore
 import PNP.NW95SuperlinearLogRankSepTheorem
+import PNP.NW97Depth3AndMonotoneArithLBTheorem
+import PNP.NW97HomogDepth3SymPolyLBCore
+import PNP.NW97PartialDerivativeDimCore
 import PNP.NarrowProofsMaximallyLongAtlas
 import PNP.NarrowSpaciousPebblingCore
 import PNP.NarrowVsSpaciousResolutionAtlas
@@ -1332,6 +1335,7 @@ import PNP.ParityGameUPCoUPAndWitnessing
 import PNP.ParityGamesProofComplexityAtlas
 import PNP.PartialDerivMatrixRankBounds
 import PNP.PartialDerivativeDepth3BarrierAtlas
+import PNP.PartialDerivativeLBArithNW97Atlas
 import PNP.ParvareshVardyExtractorGUV09Atlas
 import PNP.PatternLanguage
 import PNP.PatternMatrixMethodSherstovAtlas

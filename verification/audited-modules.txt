@@ -1191,6 +1191,9 @@ PNP.NPInPPolyProvabilityAtlas
 PNP.NW95IteratedBaseFunctionCore
 PNP.NW95RankHalvingProtocolCore
 PNP.NW95SuperlinearLogRankSepTheorem
+PNP.NW97Depth3AndMonotoneArithLBTheorem
+PNP.NW97HomogDepth3SymPolyLBCore
+PNP.NW97PartialDerivativeDimCore
 PNP.NarrowProofsMaximallyLongAtlas
 PNP.NarrowSpaciousPebblingCore
 PNP.NarrowVsSpaciousResolutionAtlas
@@ -1333,6 +1336,7 @@ PNP.ParityGameUPCoUPAndWitnessing
 PNP.ParityGamesProofComplexityAtlas
 PNP.PartialDerivMatrixRankBounds
 PNP.PartialDerivativeDepth3BarrierAtlas
+PNP.PartialDerivativeLBArithNW97Atlas
 PNP.ParvareshVardyExtractorGUV09Atlas
 PNP.PatternLanguage
 PNP.PatternMatrixMethodSherstovAtlas
