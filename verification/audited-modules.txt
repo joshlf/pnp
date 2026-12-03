@@ -193,6 +193,9 @@ PNP.BDGMPRedundantArithmeticAC0Core
 PNP.BFNWLowDegreeExtensionCore
 PNP.BFNWPublishableProofsCollapse
 PNP.BFNWSubexpDerandomizationCore
+PNP.BFS09AdviceHierarchyCore
+PNP.BFS09BPExpAndOracleBarrierTheorem
+PNP.BFS09NExpAndMAExpAdviceLBCore
 PNP.BFVPNC1Completeness
 PNP.BGHMPChvatalGomoryProtectionCore
 PNP.BGHMPIntegralityGapsAndLSRank
@@ -1788,6 +1791,7 @@ PNP.TreeResXorAndAtlas
 PNP.TreeVsDAGNearOptimalResolutionAtlas
 PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
+PNP.UnconditionalAdviceBoundsBFS09Atlas
 PNP.UnextractableInvariants
 PNP.UnifiedPropositionalSpaceABSRWAtlas
 PNP.UniformDerandIW01Atlas

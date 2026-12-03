@@ -194,6 +194,9 @@ import PNP.BDGMPRedundantArithmeticAC0Core
 import PNP.BFNWLowDegreeExtensionCore
 import PNP.BFNWPublishableProofsCollapse
 import PNP.BFNWSubexpDerandomizationCore
+import PNP.BFS09AdviceHierarchyCore
+import PNP.BFS09BPExpAndOracleBarrierTheorem
+import PNP.BFS09NExpAndMAExpAdviceLBCore
 import PNP.BFVPNC1Completeness
 import PNP.BGHMPChvatalGomoryProtectionCore
 import PNP.BGHMPIntegralityGapsAndLSRank
@@ -1789,6 +1792,7 @@ import PNP.TreeResXorAndAtlas
 import PNP.TreeVsDAGNearOptimalResolutionAtlas
 import PNP.UltimateKarpLiptonOM
 import PNP.UnaryVsBinaryPigeonholeDichotomy
+import PNP.UnconditionalAdviceBoundsBFS09Atlas
 import PNP.UnextractableInvariants
 import PNP.UnifiedPropositionalSpaceABSRWAtlas
 import PNP.UniformDerandIW01Atlas
