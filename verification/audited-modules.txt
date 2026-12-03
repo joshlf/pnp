@@ -1054,6 +1054,7 @@ PNP.LightLinearLogicTokens
 PNP.LinearAlgebraProofSystemCore
 PNP.LinearAndInputResSeparations
 PNP.LinearTimeDetVsNondetPPST83Atlas
+PNP.ListDecodingPRGSTV01Atlas
 PNP.LocalCorrectness
 PNP.LocalImprovementBoundedArithAtlas
 PNP.LogRankVsCommNW95Atlas
@@ -1607,6 +1608,9 @@ PNP.SBISmallRestrictionSwitchingLemma
 PNP.SOToQBFTranslation
 PNP.STConnMonotoneDepthLowerBound
 PNP.STConnMonotoneKWGameCore
+PNP.STV01HardnessAmpAndPRGTheorem
+PNP.STV01ReedMullerLocalListDecCore
+PNP.STV01ReedSolomonListDecodingCore
 PNP.SW86GameTreeDecisionCore
 PNP.SW86GameTreeLowerBoundTheorem
 PNP.SW86RandomizedAlphaBetaUBCore

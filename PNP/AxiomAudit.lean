@@ -1055,6 +1055,7 @@ import PNP.LightLinearLogicTokens
 import PNP.LinearAlgebraProofSystemCore
 import PNP.LinearAndInputResSeparations
 import PNP.LinearTimeDetVsNondetPPST83Atlas
+import PNP.ListDecodingPRGSTV01Atlas
 import PNP.LocalCorrectness
 import PNP.LocalImprovementBoundedArithAtlas
 import PNP.LogRankVsCommNW95Atlas
@@ -1608,6 +1609,9 @@ import PNP.SBISmallRestrictionSwitchingLemma
 import PNP.SOToQBFTranslation
 import PNP.STConnMonotoneDepthLowerBound
 import PNP.STConnMonotoneKWGameCore
+import PNP.STV01HardnessAmpAndPRGTheorem
+import PNP.STV01ReedMullerLocalListDecCore
+import PNP.STV01ReedSolomonListDecodingCore
 import PNP.SW86GameTreeDecisionCore
 import PNP.SW86GameTreeLowerBoundTheorem
 import PNP.SW86RandomizedAlphaBetaUBCore
