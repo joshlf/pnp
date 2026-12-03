@@ -111,6 +111,7 @@ import PNP.ArithmeticOracleCore
 import PNP.ArithmeticOracleSchedule
 import PNP.ArithmeticPower
 import PNP.ArithmeticPowerLaws
+import PNP.ArithmeticRankBarriersEGOW18Atlas
 import PNP.ArithmeticRawProgramDiagonal
 import PNP.ArithmeticRawProgramSwitch
 import PNP.ArithmeticRectangularArithmetic
@@ -605,6 +606,9 @@ import PNP.EFTFNPCanonicalPair
 import PNP.EFTFNPCanonicalPairCore
 import PNP.EFTFNPCanonicalPairReflection
 import PNP.EFTFNPCanonicalPairSplit
+import PNP.EGOWDepth3AndDepth4RankBarrier
+import PNP.EGOWSimplePolyRankCeilingCore
+import PNP.EGOWSubadditiveRankMeasureCore
 import PNP.EasyWitnessWilliamsBridge
 import PNP.EffectivePSimulationCore
 import PNP.EffectiveSimulationComplexityAtlas

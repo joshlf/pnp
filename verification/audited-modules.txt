@@ -111,6 +111,7 @@ PNP.ArithmeticOracleCore
 PNP.ArithmeticOracleSchedule
 PNP.ArithmeticPower
 PNP.ArithmeticPowerLaws
+PNP.ArithmeticRankBarriersEGOW18Atlas
 PNP.ArithmeticRawProgramDiagonal
 PNP.ArithmeticRawProgramSwitch
 PNP.ArithmeticRectangularArithmetic
@@ -606,6 +607,9 @@ PNP.EFTFNPCanonicalPair
 PNP.EFTFNPCanonicalPairCore
 PNP.EFTFNPCanonicalPairReflection
 PNP.EFTFNPCanonicalPairSplit
+PNP.EGOWDepth3AndDepth4RankBarrier
+PNP.EGOWSimplePolyRankCeilingCore
+PNP.EGOWSubadditiveRankMeasureCore
 PNP.EasyWitnessWilliamsBridge
 PNP.EffectivePSimulationCore
 PNP.EffectiveSimulationComplexityAtlas
