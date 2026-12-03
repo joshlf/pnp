@@ -1155,6 +1155,7 @@ import PNP.ModularFregeXorFlatCore
 import PNP.MonicShiftAndMultiplicityElimCore
 import PNP.MonotoneAlgebraicCore
 import PNP.MonotoneCircuitFromResolutionLB
+import PNP.MonotoneDTLearningOS07Atlas
 import PNP.MonotoneDepthConnectivityAtlas
 import PNP.MonotoneKCliqueRandomGraphAtlas
 import PNP.MonotoneKWAndRazborovBarrier
@@ -1264,6 +1265,9 @@ import PNP.OD04HardcoreAmplificationCore
 import PNP.OD04MonotoneNPAmplificationTheorem
 import PNP.OD04NoiseStabilityCore
 import PNP.ODonnellSoSBitComplexity
+import PNP.OS07FourierConcentrationDTCore
+import PNP.OS07MonotoneDTInfluenceCore
+import PNP.OS07MonotoneDTLearningTheorem
 import PNP.ObjectLogic
 import PNP.ObliviousSymmetricKannan
 import PNP.ObliviousTMCircuitPF79Atlas

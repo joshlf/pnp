@@ -1154,6 +1154,7 @@ PNP.ModularFregeXorFlatCore
 PNP.MonicShiftAndMultiplicityElimCore
 PNP.MonotoneAlgebraicCore
 PNP.MonotoneCircuitFromResolutionLB
+PNP.MonotoneDTLearningOS07Atlas
 PNP.MonotoneDepthConnectivityAtlas
 PNP.MonotoneKCliqueRandomGraphAtlas
 PNP.MonotoneKWAndRazborovBarrier
@@ -1263,6 +1264,9 @@ PNP.OD04HardcoreAmplificationCore
 PNP.OD04MonotoneNPAmplificationTheorem
 PNP.OD04NoiseStabilityCore
 PNP.ODonnellSoSBitComplexity
+PNP.OS07FourierConcentrationDTCore
+PNP.OS07MonotoneDTInfluenceCore
+PNP.OS07MonotoneDTLearningTheorem
 PNP.ObjectLogic
 PNP.ObliviousSymmetricKannan
 PNP.ObliviousTMCircuitPF79Atlas
