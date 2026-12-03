@@ -225,6 +225,9 @@ PNP.BKZFlatAC0ModPFregeCollapse
 PNP.BKZModularApproximateCountingCore
 PNP.BKZModularCountingAxiomsCore
 PNP.BKZTodaCollapseBoundedArith
+PNP.BMRS02BipartiteExpanderStorageCore
+PNP.BMRS02BitprobeMembershipCore
+PNP.BMRS02BitvectorOptimalityTheorem
 PNP.BPSLovaszSchrijverLowerBounds
 PNP.BPSNOFDiscrepancyAndGIPBounds
 PNP.BPTParityGameLowerBoundsAndHierarchy
@@ -1710,6 +1713,7 @@ PNP.StabbingPlanesCore
 PNP.StabbingPlanesLowerBounds
 PNP.StabbingPlanesTseitinAndPHP
 PNP.StandardRoot
+PNP.StaticBitprobeBMRS02Atlas
 PNP.StaticVsDynamicAlgebraicAtlas
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas

@@ -224,6 +224,9 @@ import PNP.BKZFlatAC0ModPFregeCollapse
 import PNP.BKZModularApproximateCountingCore
 import PNP.BKZModularCountingAxiomsCore
 import PNP.BKZTodaCollapseBoundedArith
+import PNP.BMRS02BipartiteExpanderStorageCore
+import PNP.BMRS02BitprobeMembershipCore
+import PNP.BMRS02BitvectorOptimalityTheorem
 import PNP.BPSLovaszSchrijverLowerBounds
 import PNP.BPSNOFDiscrepancyAndGIPBounds
 import PNP.BPTParityGameLowerBoundsAndHierarchy
@@ -1709,6 +1712,7 @@ import PNP.StabbingPlanesCore
 import PNP.StabbingPlanesLowerBounds
 import PNP.StabbingPlanesTseitinAndPHP
 import PNP.StandardRoot
+import PNP.StaticBitprobeBMRS02Atlas
 import PNP.StaticVsDynamicAlgebraicAtlas
 import PNP.StatmanOrevkovNonelementarySpeedup
 import PNP.StockmeyerApproxSharpNPAndAtlas
