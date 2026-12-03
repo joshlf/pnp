@@ -204,6 +204,9 @@ import PNP.BPSLovaszSchrijverLowerBounds
 import PNP.BPSNOFDiscrepancyAndGIPBounds
 import PNP.BPTParityGameLowerBoundsAndHierarchy
 import PNP.BPTParityGameUpperBounds
+import PNP.BRSNewmanRationalSignCore
+import PNP.BRSPPIntersectionClosureCore
+import PNP.BRSRationalPTFAndMajPPTheorem
 import PNP.BSGExpanderClauseSpaceLB
 import PNP.BSGMatchingGameSpaceCore
 import PNP.BSGRandomKCNFSpaceAndWPHP
@@ -1127,6 +1130,7 @@ import PNP.PCRSizeSpaceTradeoffAllFields
 import PNP.PCXORSubstitutionCore
 import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
+import PNP.PPClosureBeigelReingoldSpielmanAtlas
 import PNP.PRGHardForResKAndPCRAtlas
 import PNP.PRGProofComplexityABSRWAtlas
 import PNP.PRSTExpanderSwitchingLemmaCore
