@@ -826,6 +826,7 @@ import PNP.IndexedBoolReaderPhysical
 import PNP.IndexedBoolReaderPosition
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderRestoreConfinement
+import PNP.InductiveTimeSpaceRW06Atlas
 import PNP.InstanceCompressionFS11Atlas
 import PNP.InteractiveAndProbabilisticProofAtlas
 import PNP.InterferenceDeletionAndSRAtlas
@@ -1743,6 +1744,7 @@ import PNP.WhiteBoxTableauDiagonal
 import PNP.WidthAndDegreeOptimalityAtlas
 import PNP.WilkieParisExpIndependence
 import PNP.WilliamsACC0Bridge
+import PNP.WilliamsAlternatingEliminationCore
 import PNP.WilliamsBinaryInstantiation
 import PNP.WilliamsBinaryInstantiationCore
 import PNP.WilliamsBinaryInstantiationDiag
@@ -1750,6 +1752,8 @@ import PNP.WilliamsBinaryInstantiationHierarchy
 import PNP.WilliamsBinaryInstantiationMacros
 import PNP.WilliamsBlockRespectingTMCore
 import PNP.WilliamsCompGraphToTreeEvalCore
+import PNP.WilliamsCosPi7SATTimeSpaceLB
+import PNP.WilliamsInductiveSpeedupCore
 import PNP.WilliamsPolynomialMethod
 import PNP.WilliamsSqrtSpaceSimulationTheorem
 import PNP.WilliamsTC0AndNonUniformBarrier

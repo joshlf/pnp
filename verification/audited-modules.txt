@@ -825,6 +825,7 @@ PNP.IndexedBoolReaderPhysical
 PNP.IndexedBoolReaderPosition
 PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
+PNP.InductiveTimeSpaceRW06Atlas
 PNP.InstanceCompressionFS11Atlas
 PNP.InteractiveAndProbabilisticProofAtlas
 PNP.InterferenceDeletionAndSRAtlas
@@ -1742,6 +1743,7 @@ PNP.WhiteBoxTableauDiagonal
 PNP.WidthAndDegreeOptimalityAtlas
 PNP.WilkieParisExpIndependence
 PNP.WilliamsACC0Bridge
+PNP.WilliamsAlternatingEliminationCore
 PNP.WilliamsBinaryInstantiation
 PNP.WilliamsBinaryInstantiationCore
 PNP.WilliamsBinaryInstantiationDiag
@@ -1749,6 +1751,8 @@ PNP.WilliamsBinaryInstantiationHierarchy
 PNP.WilliamsBinaryInstantiationMacros
 PNP.WilliamsBlockRespectingTMCore
 PNP.WilliamsCompGraphToTreeEvalCore
+PNP.WilliamsCosPi7SATTimeSpaceLB
+PNP.WilliamsInductiveSpeedupCore
 PNP.WilliamsPolynomialMethod
 PNP.WilliamsSqrtSpaceSimulationTheorem
 PNP.WilliamsTC0AndNonUniformBarrier
