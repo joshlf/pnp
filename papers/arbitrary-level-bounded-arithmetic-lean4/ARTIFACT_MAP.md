@@ -1,6 +1,6 @@
 # Artifact Map for `arbitrary-level-bounded-arithmetic-lean4`
 
-This document maps every numbered Definition, Lemma, Proposition, and Theorem in `main.tex` one-to-one to verified Lean~4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `e12edcc`, Lean `v4.34.0`).
+This document maps every numbered Definition, Lemma, Proposition, and Theorem in `main.tex` one-to-one to verified Lean~4 declarations in [`https://github.com/joshlf/pnp`](https://github.com/joshlf/pnp) (public mirror commit `ec2e1275c64bc0db8a0c763c6ec24aad88513cdd`, Lean `v4.34.0`).
 
 All 51 modules are 100% disjoint from our companion bounded-arithmetic papers and were kernel-audited directly in a single Lean~4.34.0 environment via `Lean.collectAxioms` and `Lean.isNoncomputable`, yielding zero `sorry` placeholders and zero custom axioms (`allowed = [propext, Quot.sound, Classical.choice]`).
 
@@ -11,17 +11,17 @@ All 51 modules are 100% disjoint from our companion bounded-arithmetic papers an
 | Subcluster (Modules in `PNP/`) | Files | LoC | Total Decls | Non-Private | `#[]` Zero-Ax | Choice-Free | Choice | Comp. | `nc` |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | **1A:** `SecondOrderPH*`, `SOToQBFTranslation`, `QuantifiedFregeBlockCombinators`, `ViToQuantifiedFregeGi` | 5 | 15,250 | 3,259 | 2,272 | 1,185 | 2,843 | 416 | 3,259 | 0 |
-| **1B:** `Vi0AC0*` ($V^0 \subsetneq V^1$ separation) | 9 | 19,421 | 3,557 | 2,364 | 1,301 | 2,927 | 630 | 3,557 | 0 |
+| **1B:** `Vi0AC0*` ($V^0 \subsetneq V^1$ separation) | 9 | 18,992 | 3,695 | 2,284 | 1,304 | 3,074 | 621 | 3,695 | 0 |
 | **1C:** `ViSOCanonAlphaCore`, `V0ExtSubstCong`, `ViSubstExt*`, `ViEqSubstCong`, `ViWitnessingCore`, `ViHierarchy*`, `ViKPTWitnessing*` | 11 | 29,434 | 8,142 | 3,317 | 2,588 | 6,710 | 1,432 | 8,142 | 0 |
 | **1D:** `ViPH*`, `ViCollapseAndPHSeparation` | 9 | 11,136 | 2,908 | 1,741 | 503 | 2,532 | 376 | 2,905 | 3 |
-| **Part I Subtotal ($V^i \leftrightarrow G_i \leftrightarrow \mathsf{PH}$)** | **34** | **75,241** | **17,866** | **9,694** | **5,577** | **15,012** | **2,854** | **17,863** | **3** |
+| **Part I Subtotal ($V^i \leftrightarrow G_i \leftrightarrow \mathsf{PH}$)** | **34** | **74,812** | **18,004** | **9,614** | **5,580** | **15,159** | **2,845** | **18,001** | **3** |
 | **2A:** `BussHierarchy*` ($S^i_2(\alpha)/T^i_2(\alpha)$, free-cut elim, `BB`, Buss conservation) | 6 | 15,520 | 4,477 | 3,100 | 909 | 4,319 | 158 | 4,477 | 0 |
-| **2B:** `RelativizedHastadSwitchingCore`, `RelativizedSipserCollapse*`, `RelativizedBuss*`, `BussArbitraryHierarchyGrandAtlas` | 7 | 16,866 | 3,919 | 1,555 | 799 | 2,996 | 923 | 3,900 | 19 |
-| **Part II Subtotal ($S^i_2(\alpha) / T^i_2(\alpha)$)** | **13** | **32,386** | **8,396** | **4,655** | **1,708** | **7,315** | **1,081** | **8,377** | **19** |
+| **2B:** `RelativizedHastadSwitchingCore`, `RelativizedSipserCollapse*`, `RelativizedBuss*`, `BussArbitraryHierarchyGrandAtlas` | 7 | 16,553 | 3,698 | 1,550 | 802 | 2,884 | 814 | 3,670 | 28 |
+| **Part II Subtotal ($S^i_2(\alpha) / T^i_2(\alpha)$)** | **13** | **32,073** | **8,175** | **4,650** | **1,711** | **7,203** | **972** | **8,147** | **28** |
 | **3:** `GameInductionAndKTurnSearchCore`, `ParityGameUPCoUPAndWitnessing`, `SkelleyThapenGIHierarchyBounds`, `SubPSPACEGameHierarchyAtlas` | 4 | 9,973 | 2,071 | 874 | 863 | 1,950 | 121 | 2,071 | 0 |
-| **Combined Total** | **51** | **117,600** | **28,333** | **15,223** | **8,148** | **24,277** | **4,056** | **28,311** | **22** |
+| **Combined Total** | **51** | **116,858** | **28,250** | **15,138** | **8,154** | **24,312** | **3,938** | **28,219** | **31** |
 
-Total compiled `.olean` footprint across all 51 modules is `394,278,232` bytes (`376.01` MiB: `261,910,360` bytes in Part I, `107,008,984` bytes in Part II, and `25,358,888` bytes in Part III).
+Total compiled `.olean` footprint across all 51 modules is `379,946,848` bytes (`362.35` MiB: `255,040,368` bytes in Part I, `99,547,592` bytes in Part II, and `25,358,888` bytes in Part III). `37/51` modules set `maxHeartbeats` (`5` at `1,200,000`, `32` at `1,600,000`), and `0/51` directly import Mathlib.
 
 ---
 
@@ -38,7 +38,7 @@ Total compiled `.olean` footprint across all 51 modules is `394,278,232` bytes (
 | `Vi0AC0SymCore` | 2,306 | 809 | 599 | 412 | 770 | 39 | 809 | 0 |
 | `Vi0AC0VarMap` | 2,186 | 335 | 213 | 181 | 253 | 82 | 335 | 0 |
 | `Vi0AC0FormulaRel` | 2,899 | 826 | 600 | 340 | 769 | 57 | 826 | 0 |
-| `Vi0AC0Congr` | 2,554 | 548 | 331 | 152 | 416 | 132 | 548 | 0 |
+| `Vi0AC0Congr` | 2,125 | 686 | 251 | 155 | 563 | 123 | 686 | 0 |
 | `Vi0AC0Elim` | 3,094 | 403 | 154 | 53 | 296 | 107 | 403 | 0 |
 | `Vi0AC0Extract` | 2,207 | 440 | 341 | 144 | 314 | 126 | 440 | 0 |
 | `Vi0AC0PropSound` | 1,546 | 37 | 35 | 1 | 19 | 18 | 37 | 0 |
@@ -75,7 +75,7 @@ Total compiled `.olean` footprint across all 51 modules is `394,278,232` bytes (
 | `RelativizedSipserCollapseCore` | 3,379 | 771 | 588 | 264 | 722 | 49 | 771 | 0 |
 | `RelativizedSipserCollapseDriver` | 1,822 | 296 | 228 | 11 | 229 | 67 | 294 | 2 |
 | `RelativizedBussSi2VsTi2Core` | 1,781 | 345 | 226 | 45 | 287 | 58 | 339 | 6 |
-| `RelativizedBussSi2VsTi2Separation` | 2,805 | 1,124 | 28 | 16 | 700 | 424 | 1,113 | 11 |
+| `RelativizedBussSi2VsTi2Separation` | 2,492 | 903 | 23 | 19 | 588 | 315 | 883 | 20 |
 | `RelativizedBussTi2VsSiSuccSeparation` | 3,462 | 523 | 75 | 52 | 351 | 172 | 523 | 0 |
 | `BussArbitraryHierarchyGrandAtlas` | 259 | 6 | 6 | 0 | 4 | 2 | 6 | 0 |
 | **Part III --- Game Induction $\mathrm{GI}_k$, Parity Games, & Sub-$\mathsf{PSPACE}$ (4 modules)** | | | | | | | | |
@@ -131,7 +131,7 @@ Total compiled `.olean` footprint across all 51 modules is `394,278,232` bytes (
 |---|---|---|---:|---|
 | Thm. 7.1 (Constructive $R^+/R^-$ switching & family survival) | `PNP/RelativizedHastadSwitchingCore.lean`, `PNP/RelativizedSipserCollapseCore.lean` | `BlockDT`, `buildCDT`, `badPos_length_le` / `hastad_family_switch_and_survive` | L87, L861, L3178 / L1055 | `#[]` (`BlockDT`), `[propext, Classical.choice, Quot.sound]` |
 | Thm. 7.2 (Inductive $d$-layer Sipser collapse driver) | `PNP/RelativizedSipserCollapseCore.lean`, `PNP/RelativizedSipserCollapseDriver.lean` | `maxSipserForm`, `bbPiSipserForm` / `sipser_d_layer_collapse_general`, `sipser_kpt_collapse`, `sipser_forms_collapse` | L1535, L1497 / L1468, L1655, L1788 | `[propext]` (`maxSipserForm`), `[propext, Quot.sound]` (`bbPi*`), `[propext, Classical.choice, Quot.sound]` |
-| Thm. 7.3 (Relativized $S^i_2(\alpha) \subsetneq T^i_2(\alpha) \subsetneq S^{i+1}_2(\alpha)$, $i \ge 1$) | `PNP/RelativizedBussSi2VsTi2Core.lean`, `PNP/RelativizedBussSi2VsTi2Separation.lean`, `PNP/RelativizedBussTi2VsSiSuccSeparation.lean` | `fullT2i_proves_maxSipserForm` / `fullS2i_refutes_maxSipserForm`, `s2i_strictly_below_t2i_alpha` / `fullS2i_succ_proves_bbPiSipserForm`, `fullT2i_refutes_bbPiSipserForm`, `t2i_strictly_below_s2i_succ_alpha` | L318 / L2723, L2796 / L333, L3360, L3452 | `[propext, Quot.sound]` (upper bounds), `[propext, Classical.choice, Quot.sound]` (refutations & separations) |
+| Thm. 7.3 (Relativized $S^i_2(\alpha) \subsetneq T^i_2(\alpha) \subsetneq S^{i+1}_2(\alpha)$, $i \ge 1$) | `PNP/RelativizedBussSi2VsTi2Core.lean`, `PNP/RelativizedBussSi2VsTi2Separation.lean`, `PNP/RelativizedBussTi2VsSiSuccSeparation.lean` | `fullT2i_proves_maxSipserForm` / `fullS2i_refutes_maxSipserForm`, `s2i_strictly_below_t2i_alpha` / `fullS2i_succ_proves_bbPiSipserForm`, `fullT2i_refutes_bbPiSipserForm`, `t2i_strictly_below_s2i_succ_alpha` | L318 / L2410, L2483 / L333, L3360, L3452 | `[propext, Quot.sound]` (upper bounds), `[propext, Classical.choice, Quot.sound]` (refutations & separations) |
 | Thm. 7.4 (Infinite strict ladder & Part II Grand Atlas) | `PNP/BussArbitraryHierarchyGrandAtlas.lean` | `relativized_ba_infinite_strict_ladder`, `buss_arbitrary_hierarchy_grand_atlas` | L64, L92 | `[propext, Classical.choice, Quot.sound]` |
 
 ### Section 8 --- Game Induction $\mathrm{GI}_k$, Parity-Game $\mathsf{UP} \cap \mathsf{coUP}$, & Sub-$\mathsf{PSPACE}$ Hierarchy
