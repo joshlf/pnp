@@ -176,6 +176,9 @@ import PNP.BCEIPBlackBoxTFNPCore
 import PNP.BCEIPBlackBoxTFNPSeparations
 import PNP.BCEIPBlackBoxTseitinModQCore
 import PNP.BCIPPebblingNSVsPCExponentialSep
+import PNP.BCKLS14CatalyticSpaceTheorem
+import PNP.BCKLS14CatalyticTC1CompilerCore
+import PNP.BCKLS14TransparentRegisterCore
 import PNP.BCMMRandomGraphKColorLB
 import PNP.BCMMSubcriticalColoringWidthLB
 import PNP.BCW98GroverDisjointnessProtocolCore
@@ -483,6 +486,7 @@ import PNP.Cai89RandomOraclePSPACEvsPHTheorem
 import PNP.CanonicalGraphWidthFamilies
 import PNP.CanonicalPairsAndOptimalSystems
 import PNP.CanonicalPairsInterpolationBridge
+import PNP.CatalyticComputingBCKLS14Atlas
 import PNP.Certificates
 import PNP.Challenge
 import PNP.ChokepointFrontierSynthesis

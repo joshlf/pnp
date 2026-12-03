@@ -175,6 +175,9 @@ PNP.BCEIPBlackBoxTFNPCore
 PNP.BCEIPBlackBoxTFNPSeparations
 PNP.BCEIPBlackBoxTseitinModQCore
 PNP.BCIPPebblingNSVsPCExponentialSep
+PNP.BCKLS14CatalyticSpaceTheorem
+PNP.BCKLS14CatalyticTC1CompilerCore
+PNP.BCKLS14TransparentRegisterCore
 PNP.BCMMRandomGraphKColorLB
 PNP.BCMMSubcriticalColoringWidthLB
 PNP.BCW98GroverDisjointnessProtocolCore
@@ -482,6 +485,7 @@ PNP.Cai89RandomOraclePSPACEvsPHTheorem
 PNP.CanonicalGraphWidthFamilies
 PNP.CanonicalPairsAndOptimalSystems
 PNP.CanonicalPairsInterpolationBridge
+PNP.CatalyticComputingBCKLS14Atlas
 PNP.Certificates
 PNP.Challenge
 PNP.ChokepointFrontierSynthesis
