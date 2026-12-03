@@ -216,6 +216,9 @@ PNP.BISIndependentSetWidthAndSizeLB
 PNP.BISRandomGraphExtensionCore
 PNP.BISRandomGraphIndSetConcentration
 PNP.BISResolutionCliqueAndISLowerBounds
+PNP.BIW06FewSourceExtractorTheorem
+PNP.BIW06SumProductAndAdditiveEnergyCore
+PNP.BIW06ThreeSourceCondenserCore
 PNP.BKPSDPLLOrderedAverageCase
 PNP.BKPSDenseRandomKCNFExpansionCore
 PNP.BKPSSuperlinearResolutionLB
@@ -1155,6 +1158,7 @@ PNP.MovingPacketTerminal
 PNP.MovingPacketWrites
 PNP.MullerPichBoundedArithPhaseTransition
 PNP.MullerPichProvableLBCore
+PNP.MultiSourceExtractorBIW06Atlas
 PNP.MultilinearAlgFregeSimulation
 PNP.MultilinearAlgebraicProofAtlas
 PNP.MultilinearCircuitVsFormulaAtlas
