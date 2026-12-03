@@ -242,6 +242,9 @@ import PNP.BPTParityGameUpperBounds
 import PNP.BRSNewmanRationalSignCore
 import PNP.BRSPPIntersectionClosureCore
 import PNP.BRSRationalPTFAndMajPPTheorem
+import PNP.BS94ComplexModPolyCore
+import PNP.BS94ModCircuitLowerBoundTheorem
+import PNP.BS94PrimePowerAndCompositeDegreeCore
 import PNP.BSGExpanderClauseSpaceLB
 import PNP.BSGMatchingGameSpaceCore
 import PNP.BSGRandomKCNFSpaceAndWPHP
@@ -549,6 +552,7 @@ import PNP.ColoredPLSAndT22Core
 import PNP.CommunicationComplexityClassesCore
 import PNP.CommunicationLandscapeGPWAtlas
 import PNP.CommunicationLiftingGrandAtlas
+import PNP.ComplexModPolyBarringtonStraubing94Atlas
 import PNP.CompositeModularFregeAndV0m
 import PNP.CompositeModulusPolynomialCore
 import PNP.ComprehensionReduction
