@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Universal-Algebraic CSP Reductions, PRG and Coloring Bounds, Multilinear and Non-Commutative Circuits, Depth-3/4 Partial-Derivative Chasms, Sparse PIT, Constant-Register $\mathrm{SL}_3$ Compilation, and Strassen Division Elimination in Lean 4
+# Algebraic Proof Complexity, Universal-Algebraic CSP Reductions, PRG and Coloring Bounds, Multilinear and Non-Commutative Circuits, Depth-3/4 Partial-Derivative Chasms, Sparse and Depth-3 PIT, Constant-Register $\mathrm{SL}_3$ Compilation, and Strassen Division Elimination in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `fd1fdb6c1223c1ee41a12512b2e0e241d84bdd41`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `ec2e1275c64bc0db8a0c763c6ec24aad88513cdd`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -163,6 +163,10 @@
   - `PNP/KS01SparseHittingSetCore.lean` (`718` LoC)
   - `PNP/KS01DeterministicSparsePITTheorem.lean` (`725` LoC)
   - `PNP/SparseIdentityTestingKS01Atlas.lean` (`433` LoC)
+  - `PNP/KS07Depth3CircuitCRTCore.lean` (`470` LoC)
+  - `PNP/KS07ChineseRemainderRankBoundCore.lean` (`1,138` LoC)
+  - `PNP/KS07DeterministicDepth3PITTheorem.lean` (`598` LoC)
+  - `PNP/Depth3IdentityTestingKS07Atlas.lean` (`198` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -182,7 +186,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 160 modules (`299,092` logical LoC / `299,089` `wc -l`, `63,105` audited `.olean` declarations [`30,790` exported], `12,069` `#[]` [`19.13%`], `35,338` choice-free [`56.00%`], `62,077` computable [`98.37%`], `1,028` noncomputable, `38/160` `maxHeartbeats` [0/4 in EGOW-18 and 0/4 in KS01], `0` `sorry`s, `0` custom axioms, `997.45 MiB` total `.olean`).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 164 modules (`301,496` logical LoC / `301,493` `wc -l`, `63,439` audited `.olean` declarations [`31,124` exported], `12,149` `#[]` [`19.15%`], `35,469` choice-free [`55.91%`], `62,403` computable [`98.37%`], `1,036` noncomputable, `38/164` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, and 0/4 in KS07], `0` `sorry`s, `0` custom axioms, `1,003.86 MiB` total `.olean`).
 
 ## Disclosure of AI Assistance
 
