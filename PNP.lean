@@ -891,6 +891,9 @@ import PNP.IRMStrategySoundness
 import PNP.IS01CountingAxiomsVsGatesSep
 import PNP.IS01NullstellensatzOverAC0Trees
 import PNP.IS12PolyTimeWitnessing
+import PNP.IW01BPPNeqExpSubexpSimTheorem
+import PNP.IW01DownwardSelfRedLearningCore
+import PNP.IW01UniformAvgCaseDerandCore
 import PNP.IdealProofSystemAndValiant
 import PNP.IdealProofSystemCore
 import PNP.IdealProofSystemSimulations
@@ -1778,6 +1781,7 @@ import PNP.UltimateKarpLiptonOM
 import PNP.UnaryVsBinaryPigeonholeDichotomy
 import PNP.UnextractableInvariants
 import PNP.UnifiedPropositionalSpaceABSRWAtlas
+import PNP.UniformDerandIW01Atlas
 import PNP.UniformEPrMANearMaxBounds
 import PNP.UniformEPrMANearMaxCheck
 import PNP.UniformEPrMANearMaxCore

@@ -892,6 +892,9 @@ PNP.IRMStrategySoundness
 PNP.IS01CountingAxiomsVsGatesSep
 PNP.IS01NullstellensatzOverAC0Trees
 PNP.IS12PolyTimeWitnessing
+PNP.IW01BPPNeqExpSubexpSimTheorem
+PNP.IW01DownwardSelfRedLearningCore
+PNP.IW01UniformAvgCaseDerandCore
 PNP.IdealProofSystemAndValiant
 PNP.IdealProofSystemCore
 PNP.IdealProofSystemSimulations
@@ -1779,6 +1782,7 @@ PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
 PNP.UnextractableInvariants
 PNP.UnifiedPropositionalSpaceABSRWAtlas
+PNP.UniformDerandIW01Atlas
 PNP.UniformEPrMANearMaxBounds
 PNP.UniformEPrMANearMaxCheck
 PNP.UniformEPrMANearMaxCore
