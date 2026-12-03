@@ -659,6 +659,9 @@ PNP.FPHPROABPIPSUpperBound
 PNP.FPPRMonotoneRealCircuitInterpolationCore
 PNP.FPPRRandomCNFCuttingPlanesLB
 PNP.FPPRRandomThetaLogNCNFCore
+PNP.FS11CoNPPolyCollapseAndPCPTheorem
+PNP.FS11InstanceCompressionCore
+PNP.FS11ORDistillationCoverCore
 PNP.FactoringAndModularRootsAtlas
 PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 PNP.FeigenbaumFortnowAMProtocolCore
@@ -822,6 +825,7 @@ PNP.IndexedBoolReaderPhysical
 PNP.IndexedBoolReaderPosition
 PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
+PNP.InstanceCompressionFS11Atlas
 PNP.InteractiveAndProbabilisticProofAtlas
 PNP.InterferenceDeletionAndSRAtlas
 PNP.IntuitionisticBoundedArithAtlas

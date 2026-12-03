@@ -658,6 +658,9 @@ import PNP.FPHPROABPIPSUpperBound
 import PNP.FPPRMonotoneRealCircuitInterpolationCore
 import PNP.FPPRRandomCNFCuttingPlanesLB
 import PNP.FPPRRandomThetaLogNCNFCore
+import PNP.FS11CoNPPolyCollapseAndPCPTheorem
+import PNP.FS11InstanceCompressionCore
+import PNP.FS11ORDistillationCoverCore
 import PNP.FactoringAndModularRootsAtlas
 import PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 import PNP.FeigenbaumFortnowAMProtocolCore
@@ -821,6 +824,7 @@ import PNP.IndexedBoolReaderPhysical
 import PNP.IndexedBoolReaderPosition
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderRestoreConfinement
+import PNP.InstanceCompressionFS11Atlas
 import PNP.InteractiveAndProbabilisticProofAtlas
 import PNP.InterferenceDeletionAndSRAtlas
 import PNP.IntuitionisticBoundedArithAtlas
