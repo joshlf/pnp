@@ -68,6 +68,9 @@ import PNP.AffineOracleMachines
 import PNP.AffineRelativizationBarrier
 import PNP.AffineRelativizationCore
 import PNP.AgrawalVinayTavenasDepth4Chasm
+import PNP.Ajtai05BooleanBPCore
+import PNP.Ajtai05NonlinearBPLowerBoundTheorem
+import PNP.Ajtai05RamseyRectangleCore
 import PNP.AlekhnovichRazborovExpanderPC
 import PNP.AlekhnovichRazborovReductionCore
 import PNP.AlekhnovichRazborovTseitinWidthLB
@@ -426,6 +429,7 @@ import PNP.BonfanteMarionSupInterpretationsComp
 import PNP.BonfanteMarionSupInterpretationsCore
 import PNP.BonfanteMarionSupInterpretationsDP
 import PNP.BonfanteMarionSupInterpretationsLinear
+import PNP.BooleanBranchingProgramAjtai05Atlas
 import PNP.Boppana97AC0AvgSensTheorem
 import PNP.Boppana97AverageSensitivityCore
 import PNP.Boppana97DNFInfluenceBoundCore

@@ -67,6 +67,9 @@ PNP.AffineOracleMachines
 PNP.AffineRelativizationBarrier
 PNP.AffineRelativizationCore
 PNP.AgrawalVinayTavenasDepth4Chasm
+PNP.Ajtai05BooleanBPCore
+PNP.Ajtai05NonlinearBPLowerBoundTheorem
+PNP.Ajtai05RamseyRectangleCore
 PNP.AlekhnovichRazborovExpanderPC
 PNP.AlekhnovichRazborovReductionCore
 PNP.AlekhnovichRazborovTseitinWidthLB
@@ -425,6 +428,7 @@ PNP.BonfanteMarionSupInterpretationsComp
 PNP.BonfanteMarionSupInterpretationsCore
 PNP.BonfanteMarionSupInterpretationsDP
 PNP.BonfanteMarionSupInterpretationsLinear
+PNP.BooleanBranchingProgramAjtai05Atlas
 PNP.Boppana97AC0AvgSensTheorem
 PNP.Boppana97AverageSensitivityCore
 PNP.Boppana97DNFInfluenceBoundCore
