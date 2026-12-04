@@ -223,6 +223,9 @@ import PNP.BFS09NExpAndMAExpAdviceLBCore
 import PNP.BFS86CommClassSeparationsTheorem
 import PNP.BFS86CommClassTaxonomyCore
 import PNP.BFS86ProjectionReductionsAndCompleteCore
+import PNP.BFTHierarchyAndCheckableExpCore
+import PNP.BFTMAExpNotInPPolyTheorem
+import PNP.BFTNonrelativizingMAExpCore
 import PNP.BFVPNC1Completeness
 import PNP.BGHMPChvatalGomoryProtectionCore
 import PNP.BGHMPIntegralityGapsAndLSRank
@@ -1375,6 +1378,7 @@ import PNP.NonCommDivisionCircuitsCore
 import PNP.NonCommutativeFormulaAndABPCore
 import PNP.NonCommutativeFormulaIPSAndEFSim
 import PNP.NonnegativeJuntasGLMWZAtlas
+import PNP.NonrelativizingSepBFT98Atlas
 import PNP.NordstromClauseSpaceProjectionEngine
 import PNP.NordstromHastadLConfigPebblingCore
 import PNP.NordstromHastadNearOptimalSpaceSeparation

@@ -222,6 +222,9 @@ PNP.BFS09NExpAndMAExpAdviceLBCore
 PNP.BFS86CommClassSeparationsTheorem
 PNP.BFS86CommClassTaxonomyCore
 PNP.BFS86ProjectionReductionsAndCompleteCore
+PNP.BFTHierarchyAndCheckableExpCore
+PNP.BFTMAExpNotInPPolyTheorem
+PNP.BFTNonrelativizingMAExpCore
 PNP.BFVPNC1Completeness
 PNP.BGHMPChvatalGomoryProtectionCore
 PNP.BGHMPIntegralityGapsAndLSRank
@@ -1374,6 +1377,7 @@ PNP.NonCommDivisionCircuitsCore
 PNP.NonCommutativeFormulaAndABPCore
 PNP.NonCommutativeFormulaIPSAndEFSim
 PNP.NonnegativeJuntasGLMWZAtlas
+PNP.NonrelativizingSepBFT98Atlas
 PNP.NordstromClauseSpaceProjectionEngine
 PNP.NordstromHastadLConfigPebblingCore
 PNP.NordstromHastadNearOptimalSpaceSeparation
