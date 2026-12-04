@@ -1797,6 +1797,7 @@ import PNP.SupercriticalResolutionCore
 import PNP.SupercriticalTradeoffsAtlas
 import PNP.SymmetricAlternationKannan
 import PNP.SymmetricApproxDegreePaturi92Atlas
+import PNP.SymmetricCircuitLBZwick91Atlas
 import PNP.SymmetryProofComplexityAtlas
 import PNP.SymmetryRuleResolutionCore
 import PNP.SyntacticMultilinearCalculusCore
@@ -2028,5 +2029,8 @@ import PNP.YapThirdLevelCollapseCore
 import PNP.Zuck07DisperserAndFGLSSCore
 import PNP.Zuck07LinearDegreeCondenserCore
 import PNP.Zuck07MaxCliqueInapproxTheorem
+import PNP.Zwick91FourNCircuitLowerBoundTheorem
+import PNP.Zwick91Mod3AndThresholdCaseCore
+import PNP.Zwick91UnateBasisGateElimCore
 
 run_cmd PNP.Audit.checkModules `PNP

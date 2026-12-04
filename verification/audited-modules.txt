@@ -1796,6 +1796,7 @@ PNP.SupercriticalResolutionCore
 PNP.SupercriticalTradeoffsAtlas
 PNP.SymmetricAlternationKannan
 PNP.SymmetricApproxDegreePaturi92Atlas
+PNP.SymmetricCircuitLBZwick91Atlas
 PNP.SymmetryProofComplexityAtlas
 PNP.SymmetryRuleResolutionCore
 PNP.SyntacticMultilinearCalculusCore
@@ -2027,3 +2028,6 @@ PNP.YapThirdLevelCollapseCore
 PNP.Zuck07DisperserAndFGLSSCore
 PNP.Zuck07LinearDegreeCondenserCore
 PNP.Zuck07MaxCliqueInapproxTheorem
+PNP.Zwick91FourNCircuitLowerBoundTheorem
+PNP.Zwick91Mod3AndThresholdCaseCore
+PNP.Zwick91UnateBasisGateElimCore
