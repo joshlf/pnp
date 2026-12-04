@@ -2,7 +2,7 @@
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `8cbe9a8b291d588202d86a58eab34f08e37ca25c`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `3ff7944c128440013c8aa6c341cd1c0694bd1f0b`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -215,6 +215,10 @@
   - `PNP/Cook85DETEquivalenceWebCore.lean` (`3,497` LoC)
   - `PNP/Cook85DETInNC2AndTaxonomyTheorem.lean` (`3,490` LoC)
   - `PNP/ParallelTaxonomyDETCook85Atlas.lean` (`500` LoC)
+  - `PNP/Val75CNFNonAssocClosureCore.lean` (`917` LoC)
+  - `PNP/Val75SubcubicDivideConquerCore.lean` (`1,123` LoC)
+  - `PNP/Lee02BMMToCFGParsingTheorem.lean` (`1,581` LoC)
+  - `PNP/CFGParsingBMMValiant75Lee02Atlas.lean` (`1,541` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -234,7 +238,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 212 modules (`366,993` logical LoC / `366,990` `wc -l`, `75,588` audited `.olean` declarations [`38,135` exported], `14,624` `#[]` [`19.35%`], `42,559` choice-free [`56.30%`], `74,352` computable [`98.36%`], `1,236` noncomputable, `38/212` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, 0/4 in KS07, 0/4 in Dvir09, 0/4 in Nisan91, 0/4 in HT15, 0/4 in NW97, 0/4 in Raz03, 0/4 in SV15, 0/4 in Hyafil79, 0/4 in BenOr83, 0/4 in Lipton91, 0/4 in HK71, 0/4 in BT88, and 0/4 in Cook85], `0` `sorry`s, `0` custom axioms, `1,259.52 MiB` total `.olean`).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 216 modules (`372,155` logical LoC / `372,152` `wc -l`, `76,568` audited `.olean` declarations [`38,465` exported], `14,826` `#[]` [`19.36%`], `43,194` choice-free [`56.41%`], `75,331` computable [`98.38%`], `1,237` noncomputable, `38/216` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, 0/4 in KS07, 0/4 in Dvir09, 0/4 in Nisan91, 0/4 in HT15, 0/4 in NW97, 0/4 in Raz03, 0/4 in SV15, 0/4 in Hyafil79, 0/4 in BenOr83, 0/4 in Lipton91, 0/4 in HK71, 0/4 in BT88, 0/4 in Cook85, and 0/4 in Val75/Lee02], `0` `sorry`s, `0` custom axioms, `1,272.40 MiB` total `.olean`). For Section 47 (Valiant 1975 / Lee 2002), we prominently credit Bernardy & Jansson (2016, *LMCS* 12(2):6:1–6:28, `doi:10.2168/LMCS-12(2:6)2016`, `arXiv:1601.07724`) for prior Agda mechanization of Valiant's algorithm and `cslib-frontier@1226d0fc` (`Algorithms/Lean/CYK/Basic.lean`, `WordRAM/CYK.lean`) for prior Lean 4 CYK parsing, cite the Peano-free capstone `cfg_parsing_bmm_unconditional_atlas` (`L1431`, isolating `[Entailment.Consistent Peano]` strictly on optional `cfg_parsing_bmm_grand_atlas` at `L1507`), and keep abstract cost interfaces and oblivious-circuit vs. 1-tape `BinaryMachine` boundaries explicitly delineated.
 
 ## Disclosure of AI Assistance
 
