@@ -1098,6 +1098,9 @@ PNP.KS07DeterministicDepth3PITTheorem
 PNP.KSSFormulaToDepth4ReductionCore
 PNP.KSSRegularArithmeticFormulaCore
 PNP.KSSRegularFormulaSuperpolyLB
+PNP.KUW88DeterministicAndRandLBCore
+PNP.KUW88IndependenceOracleCore
+PNP.KUW88ParallelSearchTheorem
 PNP.KW85DeterministicMISInNCTheorem
 PNP.KW85ParallelMISCore
 PNP.KW85SparseHighDegMISCore
@@ -1473,6 +1476,7 @@ PNP.PV76DAGSeparatorAndDepthCore
 PNP.ParallelKtAndWeakProofBarrier
 PNP.ParallelMISKarpWigderson85Atlas
 PNP.ParallelPolyEvalHyafil79Atlas
+PNP.ParallelSearchKUW88Atlas
 PNP.ParallelTaxonomyDETCook85Atlas
 PNP.ParameterizedProofComplexityAtlas
 PNP.ParameterizedProofSystemsCore
