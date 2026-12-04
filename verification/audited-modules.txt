@@ -740,6 +740,7 @@ PNP.ExternalInitializerTableMetadata
 PNP.ExternalParserBounds
 PNP.ExternalParserCases
 PNP.ExternalRotationCopyNodes
+PNP.ExtractorFromPRGTrevisan01Atlas
 PNP.ExtractorNumeral
 PNP.FGIPRTWBoundedSPExpLowerBounds
 PNP.FGIPRTWStabbingToCuttingPlanesSim
@@ -1841,6 +1842,9 @@ PNP.TreeResKAndSpaceCore
 PNP.TreeResKStrictSizeHierarchy
 PNP.TreeResXorAndAtlas
 PNP.TreeVsDAGNearOptimalResolutionAtlas
+PNP.Trev01NWExtractorTheorem
+PNP.Trev01ReconstructionLemmaCore
+PNP.Trev01WeakDesignAndECCCore
 PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
 PNP.UnconditionalAdviceBoundsBFS09Atlas

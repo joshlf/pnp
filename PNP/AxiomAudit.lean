@@ -741,6 +741,7 @@ import PNP.ExternalInitializerTableMetadata
 import PNP.ExternalParserBounds
 import PNP.ExternalParserCases
 import PNP.ExternalRotationCopyNodes
+import PNP.ExtractorFromPRGTrevisan01Atlas
 import PNP.ExtractorNumeral
 import PNP.FGIPRTWBoundedSPExpLowerBounds
 import PNP.FGIPRTWStabbingToCuttingPlanesSim
@@ -1842,6 +1843,9 @@ import PNP.TreeResKAndSpaceCore
 import PNP.TreeResKStrictSizeHierarchy
 import PNP.TreeResXorAndAtlas
 import PNP.TreeVsDAGNearOptimalResolutionAtlas
+import PNP.Trev01NWExtractorTheorem
+import PNP.Trev01ReconstructionLemmaCore
+import PNP.Trev01WeakDesignAndECCCore
 import PNP.UltimateKarpLiptonOM
 import PNP.UnaryVsBinaryPigeonholeDichotomy
 import PNP.UnconditionalAdviceBoundsBFS09Atlas
