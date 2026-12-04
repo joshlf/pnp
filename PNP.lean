@@ -1489,6 +1489,10 @@ import PNP.ParallelSearchKUW88Atlas
 import PNP.ParallelTaxonomyDETCook85Atlas
 import PNP.ParameterizedProofComplexityAtlas
 import PNP.ParameterizedProofSystemsCore
+import PNP.Parikh66CFGSemilinearCore
+import PNP.Parikh66ParikhTheorem
+import PNP.Parikh66TreeDecompositionCore
+import PNP.ParikhTheoremParikh66Atlas
 import PNP.ParisWilkieAC0FregeCore
 import PNP.ParisWilkieAC0FregeIndependence
 import PNP.ParisWilkieWoodsHalvingCompiler

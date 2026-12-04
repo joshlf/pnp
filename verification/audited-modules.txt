@@ -1490,6 +1490,10 @@ PNP.ParallelSearchKUW88Atlas
 PNP.ParallelTaxonomyDETCook85Atlas
 PNP.ParameterizedProofComplexityAtlas
 PNP.ParameterizedProofSystemsCore
+PNP.Parikh66CFGSemilinearCore
+PNP.Parikh66ParikhTheorem
+PNP.Parikh66TreeDecompositionCore
+PNP.ParikhTheoremParikh66Atlas
 PNP.ParisWilkieAC0FregeCore
 PNP.ParisWilkieAC0FregeIndependence
 PNP.ParisWilkieWoodsHalvingCompiler
