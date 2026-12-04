@@ -1170,6 +1170,9 @@ import PNP.LSAndLSPlusDAGProofCore
 import PNP.LSPlusExponentialSizeLowerBounds
 import PNP.LSPlusProtectionAndPHPLowerBound
 import PNP.LSPlusSemidefiniteCore
+import PNP.LT82BitReversalAndSuperconcLBCore
+import PNP.LT82BlackPebbleTradeoffCore
+import PNP.LT82TightTimeSpaceTheorem
 import PNP.LanguageTransport
 import PNP.LauriaNordstromColoringGroebnerLB
 import PNP.LearningToLowerBoundsFK09Atlas
@@ -1501,6 +1504,7 @@ import PNP.PaturiMinskyPapertSymCore
 import PNP.PaturiSymmetricApproxDegreeTheorem
 import PNP.PebblingDAGAndBWCore
 import PNP.PebblingSubstitutionTimeSpace
+import PNP.PebblingTradeoffsLengauerTarjan82Atlas
 import PNP.PerceptronsPPOracleBeigel94Atlas
 import PNP.PerfectMatchingPrincipleCore
 import PNP.PerfectMatchingProofComplexityAtlas

@@ -1171,6 +1171,9 @@ PNP.LSAndLSPlusDAGProofCore
 PNP.LSPlusExponentialSizeLowerBounds
 PNP.LSPlusProtectionAndPHPLowerBound
 PNP.LSPlusSemidefiniteCore
+PNP.LT82BitReversalAndSuperconcLBCore
+PNP.LT82BlackPebbleTradeoffCore
+PNP.LT82TightTimeSpaceTheorem
 PNP.LanguageTransport
 PNP.LauriaNordstromColoringGroebnerLB
 PNP.LearningToLowerBoundsFK09Atlas
@@ -1502,6 +1505,7 @@ PNP.PaturiMinskyPapertSymCore
 PNP.PaturiSymmetricApproxDegreeTheorem
 PNP.PebblingDAGAndBWCore
 PNP.PebblingSubstitutionTimeSpace
+PNP.PebblingTradeoffsLengauerTarjan82Atlas
 PNP.PerceptronsPPOracleBeigel94Atlas
 PNP.PerfectMatchingPrincipleCore
 PNP.PerfectMatchingProofComplexityAtlas
