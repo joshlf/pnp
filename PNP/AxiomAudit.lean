@@ -909,6 +909,9 @@ import PNP.GPWQueryToCommClassLiftingCore
 import PNP.GPWQueryToCommLiftingTheorem
 import PNP.GPWRandomizedRectSimulationCore
 import PNP.GPWRandomizedSeparationsAndBounds
+import PNP.GS66EffectiveBooleanClosureCore
+import PNP.GS66PresburgerSemilinearTheorem
+import PNP.GS66SemilinearAndPresburgerCore
 import PNP.GUV09CondenserAndExtractorTheorem
 import PNP.GUV09ParvareshVardyCodeCore
 import PNP.GUV09UnbalancedExpanderCore
@@ -1907,6 +1910,7 @@ import PNP.SemiAlgebraicIPSAGHT20Atlas
 import PNP.SemiAlgebraicIncomparabilityAtlas
 import PNP.SemiDefiniteInterpolationHorizonAtlas
 import PNP.SemiMonotoneKRWComposition
+import PNP.SemilinearPresburgerGinsburgSpanier66Atlas
 import PNP.SeqCPLSCombinators
 import PNP.SeqCPLSPi1AndInd
 import PNP.SeqCPLSQuantifiers

@@ -908,6 +908,9 @@ PNP.GPWQueryToCommClassLiftingCore
 PNP.GPWQueryToCommLiftingTheorem
 PNP.GPWRandomizedRectSimulationCore
 PNP.GPWRandomizedSeparationsAndBounds
+PNP.GS66EffectiveBooleanClosureCore
+PNP.GS66PresburgerSemilinearTheorem
+PNP.GS66SemilinearAndPresburgerCore
 PNP.GUV09CondenserAndExtractorTheorem
 PNP.GUV09ParvareshVardyCodeCore
 PNP.GUV09UnbalancedExpanderCore
@@ -1906,6 +1909,7 @@ PNP.SemiAlgebraicIPSAGHT20Atlas
 PNP.SemiAlgebraicIncomparabilityAtlas
 PNP.SemiDefiniteInterpolationHorizonAtlas
 PNP.SemiMonotoneKRWComposition
+PNP.SemilinearPresburgerGinsburgSpanier66Atlas
 PNP.SeqCPLSCombinators
 PNP.SeqCPLSPi1AndInd
 PNP.SeqCPLSQuantifiers
