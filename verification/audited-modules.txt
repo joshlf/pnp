@@ -113,6 +113,7 @@ PNP.AlonBoppanaSunflowerApproxCore
 PNP.AlternationCKS81Atlas
 PNP.AnnotatedHeytingChecker
 PNP.AnnotatedLJChecker
+PNP.ApproxGraphColoringWigderson83Atlas
 PNP.ArithmeticApplication
 PNP.ArithmeticCertificateNormalForm
 PNP.ArithmeticCircuitClosure
@@ -2123,6 +2124,9 @@ PNP.WeakVsStrongAutomatabilityAtlas
 PNP.WeightedVsMajorityThresholdGHR92Atlas
 PNP.WhiteBoxTableauDiagonal
 PNP.WidthAndDegreeOptimalityAtlas
+PNP.Wig83GraphColoringCore
+PNP.Wig83KColorRecursiveTheorem
+PNP.Wig83ThreeColorSqrtCore
 PNP.WilkieParisExpIndependence
 PNP.WilliamsACC0Bridge
 PNP.WilliamsAlternatingEliminationCore

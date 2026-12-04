@@ -113,6 +113,7 @@ import PNP.AlonBoppanaSunflowerApproxCore
 import PNP.AlternationCKS81Atlas
 import PNP.AnnotatedHeytingChecker
 import PNP.AnnotatedLJChecker
+import PNP.ApproxGraphColoringWigderson83Atlas
 import PNP.ArithmeticApplication
 import PNP.ArithmeticCertificateNormalForm
 import PNP.ArithmeticCircuitClosure
@@ -2122,6 +2123,9 @@ import PNP.WeakVsStrongAutomatabilityAtlas
 import PNP.WeightedVsMajorityThresholdGHR92Atlas
 import PNP.WhiteBoxTableauDiagonal
 import PNP.WidthAndDegreeOptimalityAtlas
+import PNP.Wig83GraphColoringCore
+import PNP.Wig83KColorRecursiveTheorem
+import PNP.Wig83ThreeColorSqrtCore
 import PNP.WilkieParisExpIndependence
 import PNP.WilliamsACC0Bridge
 import PNP.WilliamsAlternatingEliminationCore
