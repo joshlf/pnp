@@ -114,6 +114,9 @@ PNP.AllenderKouckyTC0CompositionCore
 PNP.AlogtimeAndBFVPCore
 PNP.AlonBoppanaSunflowerApproxCore
 PNP.AlternationCKS81Atlas
+PNP.Ang87DFAMyhillNerodeCore
+PNP.Ang87LStarLearningTheorem
+PNP.Ang87ObservationTableCore
 PNP.AnnotatedHeytingChecker
 PNP.AnnotatedLJChecker
 PNP.ApproxGraphColoringWigderson83Atlas
@@ -753,6 +756,7 @@ PNP.ElusiveFunctionsArithmeticAtlas
 PNP.ElusivePolynomialMapsCore
 PNP.EqualityTransport
 PNP.EstebanToranStrahlerTreeSpace
+PNP.ExactDFALearningAngluin87Atlas
 PNP.ExistentialClockErasure
 PNP.ExistentialPebbleConsistencyCore
 PNP.ExpanderCNFProofComplexityAtlas

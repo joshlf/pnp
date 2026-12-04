@@ -114,6 +114,9 @@ import PNP.AllenderKouckyTC0CompositionCore
 import PNP.AlogtimeAndBFVPCore
 import PNP.AlonBoppanaSunflowerApproxCore
 import PNP.AlternationCKS81Atlas
+import PNP.Ang87DFAMyhillNerodeCore
+import PNP.Ang87LStarLearningTheorem
+import PNP.Ang87ObservationTableCore
 import PNP.AnnotatedHeytingChecker
 import PNP.AnnotatedLJChecker
 import PNP.ApproxGraphColoringWigderson83Atlas
@@ -752,6 +755,7 @@ import PNP.ElusiveFunctionsArithmeticAtlas
 import PNP.ElusivePolynomialMapsCore
 import PNP.EqualityTransport
 import PNP.EstebanToranStrahlerTreeSpace
+import PNP.ExactDFALearningAngluin87Atlas
 import PNP.ExistentialClockErasure
 import PNP.ExistentialPebbleConsistencyCore
 import PNP.ExpanderCNFProofComplexityAtlas
