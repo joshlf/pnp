@@ -949,6 +949,7 @@ PNP.HYHomogeneousVsNonHomogeneousSeps
 PNP.HajosCalculusCore
 PNP.HajosSimulatesExtendedFrege
 PNP.HalfspaceIntersectionsKOS04Atlas
+PNP.HaltingSpaceSipser80Atlas
 PNP.HardExamplesForFregeAtlas
 PNP.HardExamplesResolutionUrquhart87Atlas
 PNP.HardMatrixIdentitiesER
@@ -1884,6 +1885,9 @@ PNP.SignRankAC0RazborovSherstov10Atlas
 PNP.SimplexDAGLiftingCore
 PNP.SimultaneousResourceBoundsPipp79Atlas
 PNP.SingletonAutomata
+PNP.Sipser80BackwardDFSCore
+PNP.Sipser80ConfigTreeCore
+PNP.Sipser80HaltingSpaceTheorem
 PNP.SipserDepthPHPUpperBound
 PNP.SipserDepthTautologiesCore
 PNP.SkelleyThapenGIHierarchyBounds

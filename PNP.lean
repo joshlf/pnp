@@ -948,6 +948,7 @@ import PNP.HYHomogeneousVsNonHomogeneousSeps
 import PNP.HajosCalculusCore
 import PNP.HajosSimulatesExtendedFrege
 import PNP.HalfspaceIntersectionsKOS04Atlas
+import PNP.HaltingSpaceSipser80Atlas
 import PNP.HardExamplesForFregeAtlas
 import PNP.HardExamplesResolutionUrquhart87Atlas
 import PNP.HardMatrixIdentitiesER
@@ -1883,6 +1884,9 @@ import PNP.SignRankAC0RazborovSherstov10Atlas
 import PNP.SimplexDAGLiftingCore
 import PNP.SimultaneousResourceBoundsPipp79Atlas
 import PNP.SingletonAutomata
+import PNP.Sipser80BackwardDFSCore
+import PNP.Sipser80ConfigTreeCore
+import PNP.Sipser80HaltingSpaceTheorem
 import PNP.SipserDepthPHPUpperBound
 import PNP.SipserDepthTautologiesCore
 import PNP.SkelleyThapenGIHierarchyBounds
