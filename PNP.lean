@@ -677,6 +677,7 @@ import PNP.CuttingPlanesWordArith
 import PNP.DAGResolutionVerifier
 import PNP.DAGResolutionWidthSize
 import PNP.DAGResolutionWordCore
+import PNP.DFAMinimizationHopcroft71Atlas
 import PNP.DFKO07BoundedFourierTailCore
 import PNP.DFKO07FourierTailJuntaTheorem
 import PNP.DFKO07LowDegreeJuntaApproxCore
@@ -1000,6 +1001,9 @@ import PNP.HofmannLFPLCostAndMachine
 import PNP.HofmannLFPLHeapSemantics
 import PNP.HomogeneousFormulaComplexityAtlas
 import PNP.HomogeneousFormulaDecompCore
+import PNP.Hop71NLogNComplexityTheorem
+import PNP.Hop71PartitionRefinementCore
+import PNP.Hop71SmallerHalfWorklistCore
 import PNP.HrubesModalFregeLowerBounds
 import PNP.HrubesPudlakRandomCNFCPLB
 import PNP.HrubesTzameretArithProofCore

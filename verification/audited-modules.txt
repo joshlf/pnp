@@ -678,6 +678,7 @@ PNP.CuttingPlanesWordArith
 PNP.DAGResolutionVerifier
 PNP.DAGResolutionWidthSize
 PNP.DAGResolutionWordCore
+PNP.DFAMinimizationHopcroft71Atlas
 PNP.DFKO07BoundedFourierTailCore
 PNP.DFKO07FourierTailJuntaTheorem
 PNP.DFKO07LowDegreeJuntaApproxCore
@@ -1001,6 +1002,9 @@ PNP.HofmannLFPLCostAndMachine
 PNP.HofmannLFPLHeapSemantics
 PNP.HomogeneousFormulaComplexityAtlas
 PNP.HomogeneousFormulaDecompCore
+PNP.Hop71NLogNComplexityTheorem
+PNP.Hop71PartitionRefinementCore
+PNP.Hop71SmallerHalfWorklistCore
 PNP.HrubesModalFregeLowerBounds
 PNP.HrubesPudlakRandomCNFCPLB
 PNP.HrubesTzameretArithProofCore
