@@ -343,7 +343,7 @@ Thm.~\ref{thm:zuck07-inapprox} & \tid{zuck07_max_clique_inapprox}, \tid{zuck07_c
 
 \begin{table}[htbp]
 \centering
-\caption{Principal formalized theorems across Pillars 25--27 (12 modules: OS07, MOO10, and DFKO07; \texttt{joshlf/pnp} commit \texttt{4f7ce3f0}). For OS07, Theorem~1's $\mathrm{poly}(n,s)$ random-walk learner is out of scope and learners operate under uniform $p = 1/2$; for MOO10, expectations act on finite-support \tid{FinRV} product ensembles and \tid{moo10_majority_is_stablest_of_borell} is conditional on uninstantiated \tid{BorellGaussianIsoperimetry}.}
+\caption{Principal formalized theorems across Pillars 25--28 (16 modules: OS07, MOO10, DFKO07, and Trev01; \texttt{joshlf/pnp} commit \texttt{4f7ce3f0}). For OS07, Theorem~1's $\mathrm{poly}(n,s)$ random-walk learner is out of scope and learners operate under uniform $p = 1/2$; for MOO10, expectations act on finite-support \tid{FinRV} product ensembles and \tid{moo10_majority_is_stablest_of_borell} is conditional on uninstantiated \tid{BorellGaussianIsoperimetry}.}
 \label{tab:headline-v6}
 \fontsize{6.9}{8.0}\selectfont
 \setlength{\tabcolsep}{3.1pt}
@@ -361,24 +361,24 @@ Thm.~\ref{thm:moo10-stab} & \tid{moo10_noise_stability_invariance}, \tid{dictato
 Thm.~\ref{thm:dfko07-core} & \tid{hypercontractive_degree_le_even}, \tid{small_inf_deg_le_tail_lower_bound}, \tid{dfko07_bounded_dichotomy} (\tid{DFKO07BoundedFourierTailCore}, \tid{DFKO07LowDegreeJuntaApproxCore}) & $(2,2m)$-hypercontr.\ \& bounded dichotomy & Std \\
 Thm.~\ref{thm:dfko07-main} & \tid{dfko07_bounded_tail_implies_junta_approx}, \tid{dfko07_deg1_far_from_juntas_exp_tail}, \tid{dfko07_boolean_tail_to_boolean_junta}, \tid{dfko07_exact_degree_k_boolean_is_junta} (\tid{DFKO07FourierTailJuntaTheorem}) & Dim.-free junta approx.\ \& $k{\cdot}2^{k-1}$ exact & Std \\
 Thm.~\ref{thm:dfko07-sharp} & \tid{dfko07_boundedness_necessary}, \tid{dfko07_low_inf_tribes_tail_witness}, \tid{bounded_fourier_tails_dfko07_grand_atlas} (\tid{DFKO07FourierTailJuntaTheorem}, \tid{BoundedFourierTailsDFKO07Atlas}) & $\mathrm{Tribes}$/unboundedness \& 5 Fourier bridges & Std \\
+Thm.~\ref{thm:trev01-core} & \tid{rrvWeakDesignTwo}, \tid{binary_johnson_bound}, \tid{explicitRSHadamardCode}, \tid{trevisan_reconstruction_lemma} (\tid{Trev01WeakDesignAndECCCore}, \tid{Trev01ReconstructionLemmaCore}) & RRV weak designs, RS+Had., \& advice recon. & Std \\
+Thm.~\ref{thm:trev01-ext} & \tid{trevisan01_generic_strong_extractor}, \tid{trevisan01_explicit_poly_seed_extractor}, \tid{trevisan01_concrete_sublinear_witness} (\tid{Trev01NWExtractorTheorem}) & $O(\log^2(n/\varepsilon))$-seed sublinear strong ext. & Std \\
+Thm.~\ref{thm:trev01-eq} & \tid{trevisan01_extractor_vs_prg_blackbox_equivalence}, \tid{rts_seed_length_log_lower_bound}, \tid{trevisan01_nw_extractor_atlas_capstone} (\tid{Trev01NWExtractorTheorem}, \tid{ExtractorFromPRGTrevisan01Atlas}) & Ext.$\leftrightarrow$PRG equiv., RTS LB, \& ROBP/NP bridges & Std \\
 \bottomrule
 \end{tabularx}
 \end{table}
 
 \begin{table}[htbp]
 \centering
-\caption{Principal formalized theorems across Pillars 28--32 (20 modules: Trev01, FSW09, Vadhan04, JVV86, and GMRTV12; \texttt{joshlf/pnp} commit \texttt{4f7ce3f0}). ``\#[]'' = zero axioms. For FSW09, we lead with zero-axiom unconditional circuit theorems and abstract \tid{FSW09ComplexityWorld} win-wins, strictly excluding vacuous \tid{concreteFSW09World} and all six unclocked \tid{InPoly*} atlas wrappers; for JVV86, \tid{jvv86_count_sample_equiv} is parameterized over abstract \tid{JVVPolyReductionModel} on exact-$\mathbb{Q}$ \tid{RatDist} (crediting \tid{cslib-frontier}'s concrete PPT TM \tid{Classes/FPAUS/*}); for GMRTV12, fooling targets \tid{ROCNF}/\tid{RODNF} (crediting \tid{cslib-frontier}'s \tid{PRG/ReadOnceBias.lean}, \tid{CNF/KWiseIndependent*.lean}, and \tid{SmallBias.lean}).}
+\caption{Principal formalized theorems across Pillars 29--32 (16 modules: FSW09, Vadhan04, JVV86, and GMRTV12; \texttt{joshlf/pnp} commit \texttt{4f7ce3f0}). ``\#[]'' = zero axioms. For FSW09, we lead with zero-axiom unconditional circuit theorems and abstract \tid{FSW09ComplexityWorld} win-wins, strictly excluding vacuous \tid{concreteFSW09World} and all six unclocked \tid{InPoly*} atlas wrappers; for JVV86, \tid{jvv86_count_sample_equiv} is parameterized over abstract \tid{JVVPolyReductionModel} on exact-$\mathbb{Q}$ \tid{RatDist} (crediting \tid{cslib-frontier}'s concrete PPT TM \tid{Classes/FPAUS/*}); for GMRTV12, fooling targets \tid{ROCNF}/\tid{RODNF} (crediting \tid{cslib-frontier}'s \tid{PRG/ReadOnceBias.lean}, \tid{CNF/KWiseIndependent*.lean}, and \tid{SmallBias.lean}).}
 \label{tab:headline-v7}
-\fontsize{6.9}{8.0}\selectfont
+\fontsize{6.8}{7.8}\selectfont
 \setlength{\tabcolsep}{3.1pt}
-\renewcommand{\arraystretch}{0.90}
+\renewcommand{\arraystretch}{0.86}
 \begin{tabularx}{\textwidth}{@{}l >{\raggedright\arraybackslash}X l c@{}}
 \toprule
 \textbf{Ref.} & \textbf{Lean Theorem Identifier (Module)} & \textbf{Core Claim} & \textbf{Axioms} \\
 \midrule
-Thm.~\ref{thm:trev01-core} & \tid{rrvWeakDesignTwo}, \tid{binary_johnson_bound}, \tid{explicitRSHadamardCode}, \tid{trevisan_reconstruction_lemma} (\tid{Trev01WeakDesignAndECCCore}, \tid{Trev01ReconstructionLemmaCore}) & RRV weak designs, RS+Had., \& advice recon. & Std \\
-Thm.~\ref{thm:trev01-ext} & \tid{trevisan01_generic_strong_extractor}, \tid{trevisan01_explicit_poly_seed_extractor}, \tid{trevisan01_concrete_sublinear_witness} (\tid{Trev01NWExtractorTheorem}) & $O(\log^2(n/\varepsilon))$-seed sublinear strong ext. & Std \\
-Thm.~\ref{thm:trev01-eq} & \tid{trevisan01_extractor_vs_prg_blackbox_equivalence}, \tid{rts_seed_length_log_lower_bound}, \tid{trevisan01_nw_extractor_atlas_capstone} (\tid{Trev01NWExtractorTheorem}, \tid{ExtractorFromPRGTrevisan01Atlas}) & Ext.$\leftrightarrow$PRG equiv., RTS LB, \& ROBP/NP bridges & Std \\
 Thm.~\ref{thm:fsw09-core} & \tid{fsw09_circuit_size_strict_hierarchy}, \tid{sat_witness_circuit_size_bound}, \tid{fixed_poly_karp_lipton_pi2_to_sigma2} (\tid{FSW09FixedPolyCircuitCore}, \tid{FSW09FixedPolyLowerBoundsTheorem}) & $\mathrm{SIZE}(n^k) \subsetneq \mathrm{SIZE}(n^{k+1})$ \& $\Pi_2{\leftrightarrow}\Sigma_2$ & \texttt{\#[]} \\
 Thm.~\ref{thm:fsw09-winwin} & \tid{fsw09_s2p_and_sigma2_cap_pi2_fixed_poly_lb}, \tid{fsw09_np_fixed_poly_from_uniform_sep}, \tid{fsw09_p_np_vs_ma1_fixed_poly_lb}, \tid{fsw09_fixed_poly_oracle_contrast} (\tid{FSW09FixedPolyLowerBoundsTheorem}) & Abstract \tid{FSW09World} win-wins \& oracle contrast & \texttt{\#[]} \\
 Thm.~\ref{thm:vadhan04-samp} & \tid{poly2WiseSampler_isTwoSidedAvgSampler}, \tid{polyKWiseSampler_isAvgSampler}, \tid{extractor_to_avgSampler}, \tid{avgSampler_to_extractor} (\tid{Vadhan04AveragingSamplerCore}) & $\mathbb{Z}/p\mathbb{Z}$ samplers \& Sampler $\leftrightarrow$ Ext.\ equiv. & Std \\
