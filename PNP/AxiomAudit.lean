@@ -1631,6 +1631,7 @@ import PNP.RazborovSymmetricAndArbitraryBarrier
 import PNP.RazborovUnprovabilityBarrier
 import PNP.RazborovUnprovabilityCore
 import PNP.RazborovWigdersonDepth3ThresholdLB
+import PNP.ReadOncePITShpilkaVolkovich15Atlas
 import PNP.ReadingTranslation
 import PNP.RealCommunicationAndDAGProtocolCore
 import PNP.RealCommunicationLiftingSpaceAtlas
@@ -1732,6 +1733,9 @@ import PNP.STConnMonotoneKWGameCore
 import PNP.STV01HardnessAmpAndPRGTheorem
 import PNP.STV01ReedMullerLocalListDecCore
 import PNP.STV01ReedSolomonListDecodingCore
+import PNP.SV15GeneratorAndJustificationCore
+import PNP.SV15ReadOnceFormulaCore
+import PNP.SV15ReadOncePITTheorem
 import PNP.SW86GameTreeDecisionCore
 import PNP.SW86GameTreeLowerBoundTheorem
 import PNP.SW86RandomizedAlphaBetaUBCore

@@ -1630,6 +1630,7 @@ PNP.RazborovSymmetricAndArbitraryBarrier
 PNP.RazborovUnprovabilityBarrier
 PNP.RazborovUnprovabilityCore
 PNP.RazborovWigdersonDepth3ThresholdLB
+PNP.ReadOncePITShpilkaVolkovich15Atlas
 PNP.ReadingTranslation
 PNP.RealCommunicationAndDAGProtocolCore
 PNP.RealCommunicationLiftingSpaceAtlas
@@ -1731,6 +1732,9 @@ PNP.STConnMonotoneKWGameCore
 PNP.STV01HardnessAmpAndPRGTheorem
 PNP.STV01ReedMullerLocalListDecCore
 PNP.STV01ReedSolomonListDecodingCore
+PNP.SV15GeneratorAndJustificationCore
+PNP.SV15ReadOnceFormulaCore
+PNP.SV15ReadOncePITTheorem
 PNP.SW86GameTreeDecisionCore
 PNP.SW86GameTreeLowerBoundTheorem
 PNP.SW86RandomizedAlphaBetaUBCore
