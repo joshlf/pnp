@@ -216,6 +216,9 @@ import PNP.BGHMPTseitinAndKCnfRankLB
 import PNP.BGIPBinomialExpansionDegreeLB
 import PNP.BGIPBinomialIdealAndModPTseitinCore
 import PNP.BGIPDistinctPrimesLinearGapAndSizeLB
+import PNP.BH92CliqueRemovalApproxCore
+import PNP.BH92IndSetApproximationTheorem
+import PNP.BH92RamseySubgraphCore
 import PNP.BHPLiftingTreeResToThKRank
 import PNP.BHPThKStrictHierarchyAndGaps
 import PNP.BHZ87ArthurMerlinAmplifyCore
@@ -1642,6 +1645,7 @@ import PNP.RW92LinearMatchingDepthLBTheorem
 import PNP.RW92MatchingKWGameCore
 import PNP.RamseyBoundedArithAndTFNP
 import PNP.RamseyFregeUpperBounds
+import PNP.RamseyIndSetApproxBoppanaHalldorsson92Atlas
 import PNP.RamseyProofComplexityAtlas
 import PNP.RamseyResolutionAndFregeBounds
 import PNP.RandomCNFCuttingPlanesFPPRAtlas

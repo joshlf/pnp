@@ -217,6 +217,9 @@ PNP.BGHMPTseitinAndKCnfRankLB
 PNP.BGIPBinomialExpansionDegreeLB
 PNP.BGIPBinomialIdealAndModPTseitinCore
 PNP.BGIPDistinctPrimesLinearGapAndSizeLB
+PNP.BH92CliqueRemovalApproxCore
+PNP.BH92IndSetApproximationTheorem
+PNP.BH92RamseySubgraphCore
 PNP.BHPLiftingTreeResToThKRank
 PNP.BHPThKStrictHierarchyAndGaps
 PNP.BHZ87ArthurMerlinAmplifyCore
@@ -1643,6 +1646,7 @@ PNP.RW92LinearMatchingDepthLBTheorem
 PNP.RW92MatchingKWGameCore
 PNP.RamseyBoundedArithAndTFNP
 PNP.RamseyFregeUpperBounds
+PNP.RamseyIndSetApproxBoppanaHalldorsson92Atlas
 PNP.RamseyProofComplexityAtlas
 PNP.RamseyResolutionAndFregeBounds
 PNP.RandomCNFCuttingPlanesFPPRAtlas
