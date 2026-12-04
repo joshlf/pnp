@@ -1662,6 +1662,9 @@ import PNP.RRefWidthLowerBound
 import PNP.RS10AC0SignRankLowerBoundTheorem
 import PNP.RS10ForsterSignRankCore
 import PNP.RS10SmoothDualMPPolyCore
+import PNP.RS59DecisionAndSeparationTheorem
+import PNP.RS59FiniteAutomataCore
+import PNP.RS59TwoWayCrossingTableCore
 import PNP.RSUVBoundedArithEquiv
 import PNP.RSUVCrossSortTransfers
 import PNP.RSUVIsomorphismCore
@@ -2024,6 +2027,7 @@ import PNP.TreeVsDAGNearOptimalResolutionAtlas
 import PNP.Trev01NWExtractorTheorem
 import PNP.Trev01ReconstructionLemmaCore
 import PNP.Trev01WeakDesignAndECCCore
+import PNP.TwoWayAutomataRabinScott59Atlas
 import PNP.UltimateKarpLiptonOM
 import PNP.UnaryVsBinaryPigeonholeDichotomy
 import PNP.UnconditionalAdviceBoundsBFS09Atlas

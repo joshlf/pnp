@@ -1661,6 +1661,9 @@ PNP.RRefWidthLowerBound
 PNP.RS10AC0SignRankLowerBoundTheorem
 PNP.RS10ForsterSignRankCore
 PNP.RS10SmoothDualMPPolyCore
+PNP.RS59DecisionAndSeparationTheorem
+PNP.RS59FiniteAutomataCore
+PNP.RS59TwoWayCrossingTableCore
 PNP.RSUVBoundedArithEquiv
 PNP.RSUVCrossSortTransfers
 PNP.RSUVIsomorphismCore
@@ -2023,6 +2026,7 @@ PNP.TreeVsDAGNearOptimalResolutionAtlas
 PNP.Trev01NWExtractorTheorem
 PNP.Trev01ReconstructionLemmaCore
 PNP.Trev01WeakDesignAndECCCore
+PNP.TwoWayAutomataRabinScott59Atlas
 PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
 PNP.UnconditionalAdviceBoundsBFS09Atlas
