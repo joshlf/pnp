@@ -189,6 +189,9 @@ import PNP.BCW98QuantumVsClassicalDisjSepTheorem
 import PNP.BDGMPAC0FregeNonInterpAndNonAutom
 import PNP.BDGMPDiffieHellmanAC0FregeProofs
 import PNP.BDGMPRedundantArithmeticAC0Core
+import PNP.BF99BPPInPRPSeparationCore
+import PNP.BF99OneSidedTwoSidedCore
+import PNP.BF99ProbabilisticErrorGapTheorem
 import PNP.BFNWLowDegreeExtensionCore
 import PNP.BFNWPublishableProofsCollapse
 import PNP.BFNWSubexpDerandomizationCore
@@ -1295,6 +1298,7 @@ import PNP.OneInThreeSATAllFieldLowerBounds
 import PNP.OneQueryCandidate
 import PNP.OneQueryNames
 import PNP.OneQueryTableFacts
+import PNP.OneVsTwoSidedErrorBF99Atlas
 import PNP.OntoAndBijectivePHPCore
 import PNP.OpenInduction
 import PNP.OptimalProofSystems
