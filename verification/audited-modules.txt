@@ -623,6 +623,9 @@ PNP.ConstantRegisterAlgebraicBC92Atlas
 PNP.ConstructiveConcentrationIK10Atlas
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
+PNP.Cook85DETEquivalenceWebCore
+PNP.Cook85DETInNC2AndTaxonomyTheorem
+PNP.Cook85NC1ReducibilityCore
 PNP.CookKrajicekKPTAdviceCollapse
 PNP.CookKrajicekPHCollapsesFromBA
 PNP.CookMoriokaTreeRecVNC1Core
@@ -1446,6 +1449,7 @@ PNP.PV76DAGSeparatorAndDepthCore
 PNP.ParallelKtAndWeakProofBarrier
 PNP.ParallelMISKarpWigderson85Atlas
 PNP.ParallelPolyEvalHyafil79Atlas
+PNP.ParallelTaxonomyDETCook85Atlas
 PNP.ParameterizedProofComplexityAtlas
 PNP.ParameterizedProofSystemsCore
 PNP.ParisWilkieAC0FregeCore

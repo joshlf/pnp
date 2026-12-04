@@ -622,6 +622,9 @@ import PNP.ConstantRegisterAlgebraicBC92Atlas
 import PNP.ConstructiveConcentrationIK10Atlas
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
+import PNP.Cook85DETEquivalenceWebCore
+import PNP.Cook85DETInNC2AndTaxonomyTheorem
+import PNP.Cook85NC1ReducibilityCore
 import PNP.CookKrajicekKPTAdviceCollapse
 import PNP.CookKrajicekPHCollapsesFromBA
 import PNP.CookMoriokaTreeRecVNC1Core
@@ -1445,6 +1448,7 @@ import PNP.PV76DAGSeparatorAndDepthCore
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.ParallelMISKarpWigderson85Atlas
 import PNP.ParallelPolyEvalHyafil79Atlas
+import PNP.ParallelTaxonomyDETCook85Atlas
 import PNP.ParameterizedProofComplexityAtlas
 import PNP.ParameterizedProofSystemsCore
 import PNP.ParisWilkieAC0FregeCore
