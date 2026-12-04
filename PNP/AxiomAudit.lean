@@ -1133,6 +1133,7 @@ import PNP.MachineAlgebrizationCore
 import PNP.MaltsevLinearCSPLowerBounds
 import PNP.MaltsevLinearCSPSeparations
 import PNP.MaltsevLinearCSPSeparationsCore
+import PNP.MatrixProductLBRaz03Atlas
 import PNP.MatrixProofComplexityAtlas
 import PNP.MatrixRankBarrierAtlas
 import PNP.MemoizedDPLLAndCachingAtlas
@@ -1547,6 +1548,9 @@ import PNP.RandomizedQueryAndCommCore
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
+import PNP.Raz03BoundedCoeffArithCircuitCore
+import PNP.Raz03MatMulN2LogNLowerBoundTheorem
+import PNP.Raz03MatrixProductRankPotentialCore
 import PNP.Raz99OrthogonalProjectionMeasureCore
 import PNP.Raz99QuantumVsClassicalCommSep
 import PNP.Raz99SubspacePromiseQuantumCore

@@ -1132,6 +1132,7 @@ PNP.MachineAlgebrizationCore
 PNP.MaltsevLinearCSPLowerBounds
 PNP.MaltsevLinearCSPSeparations
 PNP.MaltsevLinearCSPSeparationsCore
+PNP.MatrixProductLBRaz03Atlas
 PNP.MatrixProofComplexityAtlas
 PNP.MatrixRankBarrierAtlas
 PNP.MemoizedDPLLAndCachingAtlas
@@ -1546,6 +1547,9 @@ PNP.RandomizedQueryAndCommCore
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
+PNP.Raz03BoundedCoeffArithCircuitCore
+PNP.Raz03MatMulN2LogNLowerBoundTheorem
+PNP.Raz03MatrixProductRankPotentialCore
 PNP.Raz99OrthogonalProjectionMeasureCore
 PNP.Raz99QuantumVsClassicalCommSep
 PNP.Raz99SubspacePromiseQuantumCore
