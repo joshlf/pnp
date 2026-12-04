@@ -923,6 +923,7 @@ PNP.HajosCalculusCore
 PNP.HajosSimulatesExtendedFrege
 PNP.HalfspaceIntersectionsKOS04Atlas
 PNP.HardExamplesForFregeAtlas
+PNP.HardExamplesResolutionUrquhart87Atlas
 PNP.HardMatrixIdentitiesER
 PNP.HardMatrixIdentitiesERCore
 PNP.HardMatrixIdentitiesF2IPS
@@ -1986,6 +1987,9 @@ PNP.UniformTC0ArithmeticLowerBounds
 PNP.UniversalMachineNKt
 PNP.UniversalRelationKRWLowerBound
 PNP.UnrestrictedHomogDepth4Atlas
+PNP.Urquhart87ExpanderTseitinCore
+PNP.Urquhart87ResolutionClauseWidthCore
+PNP.Urquhart87TseitinExpResLBTheorem
 PNP.UrquhartAsymmetricSymResLowerBounds
 PNP.UrquhartDepthAdversaryEngine
 PNP.UrquhartTseitinAndPHPDepthLB
