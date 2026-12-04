@@ -435,6 +435,7 @@ import PNP.BoundedDepthAutomatabilityBarrierAtlas
 import PNP.BoundedDepthFregeAndInterpolation
 import PNP.BoundedDepthSequentLKCore
 import PNP.BoundedErasure
+import PNP.BoundedFourierTailsDFKO07Atlas
 import PNP.BoundedLinearLogicComplete
 import PNP.BoundedLinearLogicConfluence
 import PNP.BoundedLinearLogicCore
@@ -616,6 +617,9 @@ import PNP.CuttingPlanesWordArith
 import PNP.DAGResolutionVerifier
 import PNP.DAGResolutionWidthSize
 import PNP.DAGResolutionWordCore
+import PNP.DFKO07BoundedFourierTailCore
+import PNP.DFKO07FourierTailJuntaTheorem
+import PNP.DFKO07LowDegreeJuntaApproxCore
 import PNP.DNFLearningPTFKS04Atlas
 import PNP.DRNVRealCommRoundLifting
 import PNP.DantchevMartinRhodesWeightedGameLB

@@ -434,6 +434,7 @@ PNP.BoundedDepthAutomatabilityBarrierAtlas
 PNP.BoundedDepthFregeAndInterpolation
 PNP.BoundedDepthSequentLKCore
 PNP.BoundedErasure
+PNP.BoundedFourierTailsDFKO07Atlas
 PNP.BoundedLinearLogicComplete
 PNP.BoundedLinearLogicConfluence
 PNP.BoundedLinearLogicCore
@@ -615,6 +616,9 @@ PNP.CuttingPlanesWordArith
 PNP.DAGResolutionVerifier
 PNP.DAGResolutionWidthSize
 PNP.DAGResolutionWordCore
+PNP.DFKO07BoundedFourierTailCore
+PNP.DFKO07FourierTailJuntaTheorem
+PNP.DFKO07LowDegreeJuntaApproxCore
 PNP.DNFLearningPTFKS04Atlas
 PNP.DRNVRealCommRoundLifting
 PNP.DantchevMartinRhodesWeightedGameLB
