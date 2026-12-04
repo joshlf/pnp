@@ -1678,6 +1678,9 @@ PNP.RawProgramSwitchSyntax
 PNP.Raz03BoundedCoeffArithCircuitCore
 PNP.Raz03MatMulN2LogNLowerBoundTheorem
 PNP.Raz03MatrixProductRankPotentialCore
+PNP.Raz92LinearCeilingProofCore
+PNP.Raz92SubmodularBarrierTheorem
+PNP.Raz92SubmodularMeasureCore
 PNP.Raz99OrthogonalProjectionMeasureCore
 PNP.Raz99QuantumVsClassicalCommSep
 PNP.Raz99SubspacePromiseQuantumCore
@@ -1922,6 +1925,7 @@ PNP.StructuredPHPCore
 PNP.SubPSPACEGameHierarchyAtlas
 PNP.SubResolutionGrandAtlas
 PNP.SubResolutionHierarchyCore
+PNP.SubmodularBarrierRazborov92Atlas
 PNP.SubsetSumROABPIPSLowerBound
 PNP.SubstructuralICCGrandAtlas
 PNP.SuccinctDataStructuresGM07Atlas

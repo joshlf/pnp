@@ -1677,6 +1677,9 @@ import PNP.RawProgramSwitchSyntax
 import PNP.Raz03BoundedCoeffArithCircuitCore
 import PNP.Raz03MatMulN2LogNLowerBoundTheorem
 import PNP.Raz03MatrixProductRankPotentialCore
+import PNP.Raz92LinearCeilingProofCore
+import PNP.Raz92SubmodularBarrierTheorem
+import PNP.Raz92SubmodularMeasureCore
 import PNP.Raz99OrthogonalProjectionMeasureCore
 import PNP.Raz99QuantumVsClassicalCommSep
 import PNP.Raz99SubspacePromiseQuantumCore
@@ -1921,6 +1924,7 @@ import PNP.StructuredPHPCore
 import PNP.SubPSPACEGameHierarchyAtlas
 import PNP.SubResolutionGrandAtlas
 import PNP.SubResolutionHierarchyCore
+import PNP.SubmodularBarrierRazborov92Atlas
 import PNP.SubsetSumROABPIPSLowerBound
 import PNP.SubstructuralICCGrandAtlas
 import PNP.SuccinctDataStructuresGM07Atlas
