@@ -812,6 +812,9 @@ import PNP.FPHPROABPIPSUpperBound
 import PNP.FPPRMonotoneRealCircuitInterpolationCore
 import PNP.FPPRRandomCNFCuttingPlanesLB
 import PNP.FPPRRandomThetaLogNCNFCore
+import PNP.FR74PresburgerFormulaCore
+import PNP.FR74ShortMultiplicationCore
+import PNP.FR74SuperExpLowerBoundTheorem
 import PNP.FR96GapPCertificateCore
 import PNP.FR96PPTruthTableClosureTheorem
 import PNP.FR96RationalSymPolyClosureCore
@@ -1543,6 +1546,7 @@ import PNP.Pratt75LucasPrimalityCore
 import PNP.Pratt75PrimesInNPTheorem
 import PNP.Pratt75SuccinctPrimeTreeCore
 import PNP.PredictabilityAndDeficiencyCore
+import PNP.PresburgerComplexityFischerRabin74Atlas
 import PNP.PrimeVsCompositeACC0BarrierAtlas
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate

@@ -811,6 +811,9 @@ PNP.FPHPROABPIPSUpperBound
 PNP.FPPRMonotoneRealCircuitInterpolationCore
 PNP.FPPRRandomCNFCuttingPlanesLB
 PNP.FPPRRandomThetaLogNCNFCore
+PNP.FR74PresburgerFormulaCore
+PNP.FR74ShortMultiplicationCore
+PNP.FR74SuperExpLowerBoundTheorem
 PNP.FR96GapPCertificateCore
 PNP.FR96PPTruthTableClosureTheorem
 PNP.FR96RationalSymPolyClosureCore
@@ -1542,6 +1545,7 @@ PNP.Pratt75LucasPrimalityCore
 PNP.Pratt75PrimesInNPTheorem
 PNP.Pratt75SuccinctPrimeTreeCore
 PNP.PredictabilityAndDeficiencyCore
+PNP.PresburgerComplexityFischerRabin74Atlas
 PNP.PrimeVsCompositeACC0BarrierAtlas
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
