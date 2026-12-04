@@ -660,6 +660,9 @@ import PNP.ConstantRegisterAlgebraicBC92Atlas
 import PNP.ConstructiveConcentrationIK10Atlas
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
+import PNP.Cook74PCompletenessAndTradeoffTheorem
+import PNP.Cook74PathSystemCore
+import PNP.Cook74PyramidPebbleLowerBoundCore
 import PNP.Cook85DETEquivalenceWebCore
 import PNP.Cook85DETInNC2AndTaxonomyTheorem
 import PNP.Cook85NC1ReducibilityCore
@@ -1553,6 +1556,7 @@ import PNP.PartialDerivMatrixRankBounds
 import PNP.PartialDerivativeDepth3BarrierAtlas
 import PNP.PartialDerivativeLBArithNW97Atlas
 import PNP.ParvareshVardyExtractorGUV09Atlas
+import PNP.PathSystemsCook74Atlas
 import PNP.PatternLanguage
 import PNP.PatternMatrixMethodSherstovAtlas
 import PNP.PaturiMarkovChebyshevDegreeLB

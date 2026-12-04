@@ -659,6 +659,9 @@ PNP.ConstantRegisterAlgebraicBC92Atlas
 PNP.ConstructiveConcentrationIK10Atlas
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
+PNP.Cook74PCompletenessAndTradeoffTheorem
+PNP.Cook74PathSystemCore
+PNP.Cook74PyramidPebbleLowerBoundCore
 PNP.Cook85DETEquivalenceWebCore
 PNP.Cook85DETInNC2AndTaxonomyTheorem
 PNP.Cook85NC1ReducibilityCore
@@ -1552,6 +1555,7 @@ PNP.PartialDerivMatrixRankBounds
 PNP.PartialDerivativeDepth3BarrierAtlas
 PNP.PartialDerivativeLBArithNW97Atlas
 PNP.ParvareshVardyExtractorGUV09Atlas
+PNP.PathSystemsCook74Atlas
 PNP.PatternLanguage
 PNP.PatternMatrixMethodSherstovAtlas
 PNP.PaturiMarkovChebyshevDegreeLB
