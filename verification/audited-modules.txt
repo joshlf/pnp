@@ -47,6 +47,9 @@ PNP.AGPMonotoneSimulationOfLK
 PNP.AHIMyopicDrunkenDPLLCore
 PNP.AHIPlantedLinearSatHardnessCore
 PNP.AHISatisfiableDPLLExpLBTheorem
+PNP.AKLLR79CoverTimeAndUTSCore
+PNP.AKLLR79GraphRandomWalkCore
+PNP.AKLLR79USTCONInRLAndUTSTheorem
 PNP.AKS87ExpanderChernoffCore
 PNP.AKS87ExpanderWalkHittingCore
 PNP.AKS87RandomnessEfficientDerandTheorem
@@ -1661,6 +1664,7 @@ PNP.RandomSATDensityPhaseAtlas
 PNP.RandomSATProofComplexityAtlas
 PNP.RandomSelfReducibilityAtlas
 PNP.RandomSelfReducibilityCore
+PNP.RandomWalkMazeAKLLR79Atlas
 PNP.RandomizedBPTimeSpaceBSSV03Atlas
 PNP.RandomizedLiftingGPW20Atlas
 PNP.RandomizedQueryAndCommCore

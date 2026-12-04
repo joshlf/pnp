@@ -48,6 +48,9 @@ import PNP.AGPMonotoneSimulationOfLK
 import PNP.AHIMyopicDrunkenDPLLCore
 import PNP.AHIPlantedLinearSatHardnessCore
 import PNP.AHISatisfiableDPLLExpLBTheorem
+import PNP.AKLLR79CoverTimeAndUTSCore
+import PNP.AKLLR79GraphRandomWalkCore
+import PNP.AKLLR79USTCONInRLAndUTSTheorem
 import PNP.AKS87ExpanderChernoffCore
 import PNP.AKS87ExpanderWalkHittingCore
 import PNP.AKS87RandomnessEfficientDerandTheorem
@@ -1662,6 +1665,7 @@ import PNP.RandomSATDensityPhaseAtlas
 import PNP.RandomSATProofComplexityAtlas
 import PNP.RandomSelfReducibilityAtlas
 import PNP.RandomSelfReducibilityCore
+import PNP.RandomWalkMazeAKLLR79Atlas
 import PNP.RandomizedBPTimeSpaceBSSV03Atlas
 import PNP.RandomizedLiftingGPW20Atlas
 import PNP.RandomizedQueryAndCommCore
