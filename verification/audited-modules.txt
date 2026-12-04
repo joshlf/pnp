@@ -325,6 +325,9 @@ PNP.BenSassonTreeSpaceLowerBounds
 PNP.BenSassonTreeVsDAGSpaceCore
 PNP.BerkholzResolutionWidthHardness
 PNP.BerkowitzNC2DeterminantCore
+PNP.Berman80AlternatingComplexityTheorem
+PNP.Berman80LinearFormulaCore
+PNP.Berman80SmallWitnessElimCore
 PNP.BeyersdorffGalesiLauriaCliqueDPLLLB
 PNP.BijectivePebbleGameAndCountingLogicCore
 PNP.BinaryAssignmentEnumeration
@@ -1554,6 +1557,7 @@ PNP.Pratt75PrimesInNPTheorem
 PNP.Pratt75SuccinctPrimeTreeCore
 PNP.PredictabilityAndDeficiencyCore
 PNP.PresburgerComplexityFischerRabin74Atlas
+PNP.PresburgerUpperBoundBerman80Atlas
 PNP.PrimeVsCompositeACC0BarrierAtlas
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate

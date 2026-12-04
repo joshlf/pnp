@@ -324,6 +324,9 @@ import PNP.BenSassonTreeSpaceLowerBounds
 import PNP.BenSassonTreeVsDAGSpaceCore
 import PNP.BerkholzResolutionWidthHardness
 import PNP.BerkowitzNC2DeterminantCore
+import PNP.Berman80AlternatingComplexityTheorem
+import PNP.Berman80LinearFormulaCore
+import PNP.Berman80SmallWitnessElimCore
 import PNP.BeyersdorffGalesiLauriaCliqueDPLLLB
 import PNP.BijectivePebbleGameAndCountingLogicCore
 import PNP.BinaryAssignmentEnumeration
@@ -1553,6 +1556,7 @@ import PNP.Pratt75PrimesInNPTheorem
 import PNP.Pratt75SuccinctPrimeTreeCore
 import PNP.PredictabilityAndDeficiencyCore
 import PNP.PresburgerComplexityFischerRabin74Atlas
+import PNP.PresburgerUpperBoundBerman80Atlas
 import PNP.PrimeVsCompositeACC0BarrierAtlas
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
