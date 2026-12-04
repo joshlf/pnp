@@ -1138,6 +1138,7 @@ PNP.LinearTimeDetVsNondetPPST83Atlas
 PNP.ListDecodingPRGSTV01Atlas
 PNP.LocalCorrectness
 PNP.LocalImprovementBoundedArithAtlas
+PNP.LocallyComputableExtractorsVadhan04Atlas
 PNP.LogRankVsCommNW95Atlas
 PNP.LongDistanceQResCore
 PNP.LovaszSchrijverNOFLowerBoundsAtlas
@@ -1985,6 +1986,9 @@ PNP.VTC0PKTStepSoundness
 PNP.VTC0ToTC0FregeCore
 PNP.VTC0ToTC0FregeTranslation
 PNP.VTC0ToVNLCounting
+PNP.Vadhan04AveragingSamplerCore
+PNP.Vadhan04LocalExtractorAndBSMTheorem
+PNP.Vadhan04SampleThenExtractCore
 PNP.Valiant84MajorityAmplifyCore
 PNP.Valiant84RandomFormulaTreeCore
 PNP.Valiant84ShortMonotoneMajTheorem

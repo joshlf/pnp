@@ -1137,6 +1137,7 @@ import PNP.LinearTimeDetVsNondetPPST83Atlas
 import PNP.ListDecodingPRGSTV01Atlas
 import PNP.LocalCorrectness
 import PNP.LocalImprovementBoundedArithAtlas
+import PNP.LocallyComputableExtractorsVadhan04Atlas
 import PNP.LogRankVsCommNW95Atlas
 import PNP.LongDistanceQResCore
 import PNP.LovaszSchrijverNOFLowerBoundsAtlas
@@ -1984,6 +1985,9 @@ import PNP.VTC0PKTStepSoundness
 import PNP.VTC0ToTC0FregeCore
 import PNP.VTC0ToTC0FregeTranslation
 import PNP.VTC0ToVNLCounting
+import PNP.Vadhan04AveragingSamplerCore
+import PNP.Vadhan04LocalExtractorAndBSMTheorem
+import PNP.Vadhan04SampleThenExtractCore
 import PNP.Valiant84MajorityAmplifyCore
 import PNP.Valiant84RandomFormulaTreeCore
 import PNP.Valiant84ShortMonotoneMajTheorem
