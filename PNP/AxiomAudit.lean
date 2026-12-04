@@ -906,6 +906,9 @@ import PNP.HG91NOFAndCliqueThresholdLB
 import PNP.HG91SmallDepthThresholdCore
 import PNP.HHLAffineSubspaceFourierCore
 import PNP.HHLXORProtocolToPDTReduction
+import PNP.HK71BilinearTensorRankCore
+import PNP.HK71StrassenRank7UpperCore
+import PNP.HK71TwoByTwoRankSevenTheorem
 import PNP.HPV77ComputationDAGPebbleCore
 import PNP.HPV77SublinearPebbleStrategyCore
 import PNP.HPV77TimeSpaceSimulationTheorem
@@ -1199,6 +1202,7 @@ import PNP.MachineAlgebrizationCore
 import PNP.MaltsevLinearCSPLowerBounds
 import PNP.MaltsevLinearCSPSeparations
 import PNP.MaltsevLinearCSPSeparationsCore
+import PNP.MatrixMulTensorRankHK71Atlas
 import PNP.MatrixProductLBRaz03Atlas
 import PNP.MatrixProofComplexityAtlas
 import PNP.MatrixRankBarrierAtlas

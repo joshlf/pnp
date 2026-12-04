@@ -905,6 +905,9 @@ PNP.HG91NOFAndCliqueThresholdLB
 PNP.HG91SmallDepthThresholdCore
 PNP.HHLAffineSubspaceFourierCore
 PNP.HHLXORProtocolToPDTReduction
+PNP.HK71BilinearTensorRankCore
+PNP.HK71StrassenRank7UpperCore
+PNP.HK71TwoByTwoRankSevenTheorem
 PNP.HPV77ComputationDAGPebbleCore
 PNP.HPV77SublinearPebbleStrategyCore
 PNP.HPV77TimeSpaceSimulationTheorem
@@ -1198,6 +1201,7 @@ PNP.MachineAlgebrizationCore
 PNP.MaltsevLinearCSPLowerBounds
 PNP.MaltsevLinearCSPSeparations
 PNP.MaltsevLinearCSPSeparationsCore
+PNP.MatrixMulTensorRankHK71Atlas
 PNP.MatrixProductLBRaz03Atlas
 PNP.MatrixProofComplexityAtlas
 PNP.MatrixRankBarrierAtlas
