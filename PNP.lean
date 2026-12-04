@@ -891,6 +891,9 @@ import PNP.GGKSResolutionLifting
 import PNP.GHRThresholdDepthHierarchyTheorem
 import PNP.GHRWeightBoundMurogaCore
 import PNP.GHRWeightedToUnweightedMajCore
+import PNP.GJ78NumberProblemAndPseudoPolyCore
+import PNP.GJ78StrongNPAndFPTASBarrierTheorem
+import PNP.GJ78ThreePartitionReductionCore
 import PNP.GKKRWHiddenMatchingQuantumCore
 import PNP.GKKRWHypercontractivityKKLCore
 import PNP.GKKRWOneWayQuantumSeparation
@@ -1985,6 +1988,7 @@ import PNP.StrassenDegreeGeometrySuperlinearLB
 import PNP.StrassenDivisionEliminationTheorem
 import PNP.StrassenHomogenizationCore
 import PNP.StrassenTruncatedSeriesInversionCore
+import PNP.StrongNPCompletenessGareyJohnson78Atlas
 import PNP.StronglyExpMonotoneSpanAtlas
 import PNP.StructuredPHPAndHardTautologiesAtlas
 import PNP.StructuredPHPCore
