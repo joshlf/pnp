@@ -769,6 +769,9 @@ PNP.FS04ProbabilisticAdviceMachineCore
 PNP.FS11CoNPPolyCollapseAndPCPTheorem
 PNP.FS11InstanceCompressionCore
 PNP.FS11ORDistillationCoverCore
+PNP.FSW09FixedPolyCircuitCore
+PNP.FSW09FixedPolyLowerBoundsTheorem
+PNP.FSW09WinWinCircuitCollapseCore
 PNP.FactoringAndModularRootsAtlas
 PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 PNP.FeasibleInterpolationKrajicek97Atlas
@@ -789,6 +792,7 @@ PNP.FiniteTableMachine
 PNP.FiniteTesting
 PNP.FinitisticConsistencyAndRefCore
 PNP.FirstOrderTreeVsDAGResolutionAtlas
+PNP.FixedPolyCircuitBoundsFSW09Atlas
 PNP.FormulaCachingAndFBDDCore
 PNP.FormulaEvalAndNC1Atlas
 PNP.ForrelationQuantumQueryCore

@@ -768,6 +768,9 @@ import PNP.FS04ProbabilisticAdviceMachineCore
 import PNP.FS11CoNPPolyCollapseAndPCPTheorem
 import PNP.FS11InstanceCompressionCore
 import PNP.FS11ORDistillationCoverCore
+import PNP.FSW09FixedPolyCircuitCore
+import PNP.FSW09FixedPolyLowerBoundsTheorem
+import PNP.FSW09WinWinCircuitCollapseCore
 import PNP.FactoringAndModularRootsAtlas
 import PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 import PNP.FeasibleInterpolationKrajicek97Atlas
@@ -788,6 +791,7 @@ import PNP.FiniteTableMachine
 import PNP.FiniteTesting
 import PNP.FinitisticConsistencyAndRefCore
 import PNP.FirstOrderTreeVsDAGResolutionAtlas
+import PNP.FixedPolyCircuitBoundsFSW09Atlas
 import PNP.FormulaCachingAndFBDDCore
 import PNP.FormulaEvalAndNC1Atlas
 import PNP.ForrelationQuantumQueryCore
