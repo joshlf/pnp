@@ -1492,6 +1492,9 @@ PNP.PoolResLemmaExtract
 PNP.PoolResStageElim
 PNP.PoolResolutionCore
 PNP.PowerFromRandomStringsAtlas
+PNP.Pratt75LucasPrimalityCore
+PNP.Pratt75PrimesInNPTheorem
+PNP.Pratt75SuccinctPrimeTreeCore
 PNP.PredictabilityAndDeficiencyCore
 PNP.PrimeVsCompositeACC0BarrierAtlas
 PNP.PrimitiveDiagonal
@@ -1872,6 +1875,7 @@ PNP.SubResolutionHierarchyCore
 PNP.SubsetSumROABPIPSLowerBound
 PNP.SubstructuralICCGrandAtlas
 PNP.SuccinctDataStructuresGM07Atlas
+PNP.SuccinctPrimeCertPratt75Atlas
 PNP.SumOfSquaresCoreAndDuality
 PNP.SunflowerLiftingLMMPZ22Atlas
 PNP.SuperconcentratorGraphCore

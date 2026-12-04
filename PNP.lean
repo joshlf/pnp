@@ -1491,6 +1491,9 @@ import PNP.PoolResLemmaExtract
 import PNP.PoolResStageElim
 import PNP.PoolResolutionCore
 import PNP.PowerFromRandomStringsAtlas
+import PNP.Pratt75LucasPrimalityCore
+import PNP.Pratt75PrimesInNPTheorem
+import PNP.Pratt75SuccinctPrimeTreeCore
 import PNP.PredictabilityAndDeficiencyCore
 import PNP.PrimeVsCompositeACC0BarrierAtlas
 import PNP.PrimitiveDiagonal
@@ -1871,6 +1874,7 @@ import PNP.SubResolutionHierarchyCore
 import PNP.SubsetSumROABPIPSLowerBound
 import PNP.SubstructuralICCGrandAtlas
 import PNP.SuccinctDataStructuresGM07Atlas
+import PNP.SuccinctPrimeCertPratt75Atlas
 import PNP.SumOfSquaresCoreAndDuality
 import PNP.SunflowerLiftingLMMPZ22Atlas
 import PNP.SuperconcentratorGraphCore
