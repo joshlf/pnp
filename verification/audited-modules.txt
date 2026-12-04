@@ -527,6 +527,7 @@ PNP.ChvatalSzemerediRandomResLB
 PNP.CircuitClosureCollapse
 PNP.CircuitClosureOracle
 PNP.CircuitLowerBoundUnprovabilityAtlas
+PNP.CircuitSizeVsDepthPV76Atlas
 PNP.CircularProofsAtseriasLauriaAtlas
 PNP.CircularResolutionFlowCore
 PNP.CircularResolutionToSheraliAdams
@@ -1356,6 +1357,9 @@ PNP.PV1ToExtendedFregeCore
 PNP.PV1ToExtendedFregeEqAxioms
 PNP.PV1ToExtendedFregeTranslation
 PNP.PV1ToExtendedFregeVectorAlgebra
+PNP.PV76BoundedFanInCircuitSimCore
+PNP.PV76CircuitSizeNonlinearDepthTheorem
+PNP.PV76DAGSeparatorAndDepthCore
 PNP.ParallelKtAndWeakProofBarrier
 PNP.ParameterizedProofComplexityAtlas
 PNP.ParameterizedProofSystemsCore

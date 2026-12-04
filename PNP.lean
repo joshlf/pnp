@@ -526,6 +526,7 @@ import PNP.ChvatalSzemerediRandomResLB
 import PNP.CircuitClosureCollapse
 import PNP.CircuitClosureOracle
 import PNP.CircuitLowerBoundUnprovabilityAtlas
+import PNP.CircuitSizeVsDepthPV76Atlas
 import PNP.CircularProofsAtseriasLauriaAtlas
 import PNP.CircularResolutionFlowCore
 import PNP.CircularResolutionToSheraliAdams
@@ -1355,6 +1356,9 @@ import PNP.PV1ToExtendedFregeCore
 import PNP.PV1ToExtendedFregeEqAxioms
 import PNP.PV1ToExtendedFregeTranslation
 import PNP.PV1ToExtendedFregeVectorAlgebra
+import PNP.PV76BoundedFanInCircuitSimCore
+import PNP.PV76CircuitSizeNonlinearDepthTheorem
+import PNP.PV76DAGSeparatorAndDepthCore
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.ParameterizedProofComplexityAtlas
 import PNP.ParameterizedProofSystemsCore
