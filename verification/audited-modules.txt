@@ -825,6 +825,9 @@ PNP.GKRSMonotoneCircuitFromTFNP
 PNP.GKRSTFNPBlackBoxAndMonotoneSeps
 PNP.GLMWZExtensionComplexityAndLogRankSep
 PNP.GLMWZRectangleToJuntaCore
+PNP.GM07CodeRedundancyTradeoffCore
+PNP.GM07SuccinctCellProbeCore
+PNP.GM07SuccinctRedundancyLBTheorem
 PNP.GPWBlockMinEntropyDensityRestore
 PNP.GPWCommunicationSeparations
 PNP.GPWQueryToCommClassLiftingCore
@@ -1804,6 +1807,7 @@ PNP.SubResolutionGrandAtlas
 PNP.SubResolutionHierarchyCore
 PNP.SubsetSumROABPIPSLowerBound
 PNP.SubstructuralICCGrandAtlas
+PNP.SuccinctDataStructuresGM07Atlas
 PNP.SumOfSquaresCoreAndDuality
 PNP.SunflowerLiftingLMMPZ22Atlas
 PNP.SuperconcentratorGraphCore

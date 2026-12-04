@@ -824,6 +824,9 @@ import PNP.GKRSMonotoneCircuitFromTFNP
 import PNP.GKRSTFNPBlackBoxAndMonotoneSeps
 import PNP.GLMWZExtensionComplexityAndLogRankSep
 import PNP.GLMWZRectangleToJuntaCore
+import PNP.GM07CodeRedundancyTradeoffCore
+import PNP.GM07SuccinctCellProbeCore
+import PNP.GM07SuccinctRedundancyLBTheorem
 import PNP.GPWBlockMinEntropyDensityRestore
 import PNP.GPWCommunicationSeparations
 import PNP.GPWQueryToCommClassLiftingCore
@@ -1803,6 +1806,7 @@ import PNP.SubResolutionGrandAtlas
 import PNP.SubResolutionHierarchyCore
 import PNP.SubsetSumROABPIPSLowerBound
 import PNP.SubstructuralICCGrandAtlas
+import PNP.SuccinctDataStructuresGM07Atlas
 import PNP.SumOfSquaresCoreAndDuality
 import PNP.SunflowerLiftingLMMPZ22Atlas
 import PNP.SuperconcentratorGraphCore
