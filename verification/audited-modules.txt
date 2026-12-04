@@ -845,6 +845,9 @@ PNP.GLMWZRectangleToJuntaCore
 PNP.GM07CodeRedundancyTradeoffCore
 PNP.GM07SuccinctCellProbeCore
 PNP.GM07SuccinctRedundancyLBTheorem
+PNP.GMRTV12IteratedRestrictionPRGCore
+PNP.GMRTV12PseudorandomRestrictCore
+PNP.GMRTV12ROCNFFoolingTheorem
 PNP.GPWBlockMinEntropyDensityRestore
 PNP.GPWCommunicationSeparations
 PNP.GPWQueryToCommClassLiftingCore
@@ -1491,6 +1494,7 @@ PNP.PropositionalLiarGamesCore
 PNP.PropositionalProofLengthsBussAtlas
 PNP.PropositionalRamseyCore
 PNP.PseudorandomLiftingCKLM19Atlas
+PNP.PseudorandomRestrictionsGMRTV12Atlas
 PNP.PublishableProofsBFNWAtlas
 PNP.PudlakCryptographicAndOracleSeparations
 PNP.PudlakCuttingPlanesLowerBound
