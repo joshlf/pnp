@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Universal-Algebraic CSP Reductions, PRG and Coloring Bounds, Multilinear and Non-Commutative Circuits and ABPs, Short Determinant Proofs, Parallel Evaluation and Depth-3/4 Chasms, Sparse, Depth-3, and Read-Once PIT, Finite-Field Kakeya Bounds, Constant-Register $\mathrm{SL}_3$ Compilation, Strassen Division Elimination, and Bounded-Coefficient Matrix-Product Bounds in Lean 4
+# Algebraic Proof Complexity, Universal-Algebraic CSP Reductions, PRG and Coloring Bounds, Multilinear and Non-Commutative Circuits and ABPs, Short Determinant Proofs, Parallel Evaluation and Depth-3/4 Chasms, Sparse, Depth-3, and Read-Once PIT, Finite-Field Kakeya Bounds, Constant-Register $\mathrm{SL}_3$ Compilation, Strassen Division Elimination, Bounded-Coefficient Matrix-Product Bounds, Algebraic Computation Trees, and Permanent Random Self-Reducibility in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `563c6440555a0a72b366b8d29624328e4f2b9751`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `e2e5765fc263992522ef5184541fcfa672933cee`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -195,6 +195,14 @@
   - `PNP/Hyafil79BalancedDecompositionCore.lean` (`1,384` LoC)
   - `PNP/Hyafil79ParallelPolyEvalTheorem.lean` (`897` LoC)
   - `PNP/ParallelPolyEvalHyafil79Atlas.lean` (`730` LoC)
+  - `PNP/BenOr83AlgebraicCompTreeCore.lean` (`1,483` LoC)
+  - `PNP/BenOr83MilnorThomBettiCore.lean` (`1,045` LoC)
+  - `PNP/BenOr83ElementDistinctnessLBTheorem.lean` (`1,515` LoC)
+  - `PNP/AlgebraicCompTreeBenOr83Atlas.lean` (`363` LoC)
+  - `PNP/Lipton91PermRandomSelfRedCore.lean` (`812` LoC)
+  - `PNP/Lipton91AvgToWorstPermCore.lean` (`1,046` LoC)
+  - `PNP/Lipton91PermAverageCaseHardTheorem.lean` (`585` LoC)
+  - `PNP/PermRandomSelfRedLipton91Atlas.lean` (`418` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -214,7 +222,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 192 modules (`341,749` logical LoC / `341,746` `wc -l`, `71,535` audited `.olean` declarations [`35,380` exported], `13,819` `#[]` [`19.32%`], `40,238` choice-free [`56.25%`], `70,351` computable [`98.34%`], `1,184` noncomputable, `38/192` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, 0/4 in KS07, 0/4 in Dvir09, 0/4 in Nisan91, 0/4 in HT15, 0/4 in NW97, 0/4 in Raz03, 0/4 in SV15, and 0/4 in Hyafil79], `0` `sorry`s, `0` custom axioms, `1,180.47 MiB` total `.olean`).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 200 modules (`349,016` logical LoC / `349,013` `wc -l`, `72,647` audited `.olean` declarations [`35,940` exported], `13,986` `#[]` [`19.25%`], `40,581` choice-free [`55.86%`], `71,428` computable [`98.32%`], `1,219` noncomputable, `38/200` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, 0/4 in KS07, 0/4 in Dvir09, 0/4 in Nisan91, 0/4 in HT15, 0/4 in NW97, 0/4 in Raz03, 0/4 in SV15, 0/4 in Hyafil79, 0/4 in BenOr83, and 0/4 in Lipton91], `0` `sorry`s, `0` custom axioms, `1,197.18 MiB` total `.olean`).
 
 ## Disclosure of AI Assistance
 
