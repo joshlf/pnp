@@ -1444,6 +1444,7 @@ import PNP.PolynomialCalculusDistinctPrimesAtlas
 import PNP.PolynomialCalculusLiftingAtlas
 import PNP.PolynomialCalculusPHPCore
 import PNP.PolynomialCalculusSizeDegreeAtlas
+import PNP.PolynomialDimensionSmolensky93Atlas
 import PNP.PoolResBeatsRegularRes
 import PNP.PoolResLemmaExtract
 import PNP.PoolResStageElim
@@ -1781,6 +1782,9 @@ import PNP.SlowProgram
 import PNP.SmallDepthThresholdHG91Atlas
 import PNP.SmallPrimeCRTAndLogTableCore
 import PNP.SmallRestrictionSwitchingAtlas
+import PNP.Smol93AC0pLinearAlgebraLBTheorem
+import PNP.Smol93ExactModAndMajDegreeCore
+import PNP.Smol93HilbertDimensionCore
 import PNP.SoSAndSheraliAdamsAtlas
 import PNP.SoSWordVerifier
 import PNP.SoftLinearLogicComplete

@@ -1445,6 +1445,7 @@ PNP.PolynomialCalculusDistinctPrimesAtlas
 PNP.PolynomialCalculusLiftingAtlas
 PNP.PolynomialCalculusPHPCore
 PNP.PolynomialCalculusSizeDegreeAtlas
+PNP.PolynomialDimensionSmolensky93Atlas
 PNP.PoolResBeatsRegularRes
 PNP.PoolResLemmaExtract
 PNP.PoolResStageElim
@@ -1782,6 +1783,9 @@ PNP.SlowProgram
 PNP.SmallDepthThresholdHG91Atlas
 PNP.SmallPrimeCRTAndLogTableCore
 PNP.SmallRestrictionSwitchingAtlas
+PNP.Smol93AC0pLinearAlgebraLBTheorem
+PNP.Smol93ExactModAndMajDegreeCore
+PNP.Smol93HilbertDimensionCore
 PNP.SoSAndSheraliAdamsAtlas
 PNP.SoSWordVerifier
 PNP.SoftLinearLogicComplete
