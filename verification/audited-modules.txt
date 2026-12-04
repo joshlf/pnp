@@ -1033,6 +1033,9 @@ PNP.KS07DeterministicDepth3PITTheorem
 PNP.KSSFormulaToDepth4ReductionCore
 PNP.KSSRegularArithmeticFormulaCore
 PNP.KSSRegularFormulaSuperpolyLB
+PNP.KW85DeterministicMISInNCTheorem
+PNP.KW85ParallelMISCore
+PNP.KW85SparseHighDegMISCore
 PNP.KWPathCutRoundElimination
 PNP.KabanetsImpagliazzoBmEvalCore
 PNP.KabanetsImpagliazzoPITLowerBound
@@ -1388,6 +1391,7 @@ PNP.PV76BoundedFanInCircuitSimCore
 PNP.PV76CircuitSizeNonlinearDepthTheorem
 PNP.PV76DAGSeparatorAndDepthCore
 PNP.ParallelKtAndWeakProofBarrier
+PNP.ParallelMISKarpWigderson85Atlas
 PNP.ParameterizedProofComplexityAtlas
 PNP.ParameterizedProofSystemsCore
 PNP.ParisWilkieAC0FregeCore
