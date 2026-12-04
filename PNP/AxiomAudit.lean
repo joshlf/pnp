@@ -2023,6 +2023,9 @@ import PNP.TFNPBoundedArithLattice
 import PNP.TFNPProofComplexityGrandAtlas
 import PNP.TFNPSubclassesCore
 import PNP.TFNPUniversalQ4
+import PNP.TW68RankedTreeAutomataCore
+import PNP.TW68TreeDecisionAndWS2STheorem
+import PNP.TW68TreeMyhillNerodeAndPumpingCore
 import PNP.TardosLovaszThetaMonotoneFunction
 import PNP.TardosNonMonotonePolyCircuitAndGap
 import PNP.TextbookHAEquivalence
@@ -2031,6 +2034,7 @@ import PNP.ThresholdGateRestrictionCore
 import PNP.TimeVersusSpaceHPV77Atlas
 import PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 import PNP.TranslationErasure
+import PNP.TreeAutomataThatcherWright68Atlas
 import PNP.TreeCPCommunicationCore
 import PNP.TreeCPDensityCore
 import PNP.TreeCPVsDAGCP

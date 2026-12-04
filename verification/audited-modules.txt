@@ -2022,6 +2022,9 @@ PNP.TFNPBoundedArithLattice
 PNP.TFNPProofComplexityGrandAtlas
 PNP.TFNPSubclassesCore
 PNP.TFNPUniversalQ4
+PNP.TW68RankedTreeAutomataCore
+PNP.TW68TreeDecisionAndWS2STheorem
+PNP.TW68TreeMyhillNerodeAndPumpingCore
 PNP.TardosLovaszThetaMonotoneFunction
 PNP.TardosNonMonotonePolyCircuitAndGap
 PNP.TextbookHAEquivalence
@@ -2030,6 +2033,7 @@ PNP.ThresholdGateRestrictionCore
 PNP.TimeVersusSpaceHPV77Atlas
 PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 PNP.TranslationErasure
+PNP.TreeAutomataThatcherWright68Atlas
 PNP.TreeCPCommunicationCore
 PNP.TreeCPDensityCore
 PNP.TreeCPVsDAGCP
