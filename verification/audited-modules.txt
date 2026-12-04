@@ -672,6 +672,7 @@ PNP.CountMV0Independence
 PNP.CountSampleEquivJVV86Atlas
 PNP.CounterexampleSearch
 PNP.CountingAxiomsVsGatesAtlas
+PNP.CoverabilityTreeKarpMiller69Atlas
 PNP.CriticalBlockSensitivityAtlas
 PNP.CriticalBlockSensitivityCore
 PNP.CuttingPlanesAutomatabilityHardness
@@ -1113,6 +1114,9 @@ PNP.JerabekModSqrtToFactoringReduction
 PNP.JerrumSnirMonotoneSeparations
 PNP.KKNDirectSumAndIntegralityGapCore
 PNP.KKNFormulaSizeDualityAndBounds
+PNP.KM69CoverabilityTreeCore
+PNP.KM69DecidabilityAndSharpnessTheorem
+PNP.KM69OmegaMarkingAndVASCore
 PNP.KNTConservationAndVTC0Search
 PNP.KOS04HalfspaceLearningAndPTFTheorem
 PNP.KOS04IntersectionSpectralTailCore

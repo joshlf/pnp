@@ -673,6 +673,7 @@ import PNP.CountMV0Independence
 import PNP.CountSampleEquivJVV86Atlas
 import PNP.CounterexampleSearch
 import PNP.CountingAxiomsVsGatesAtlas
+import PNP.CoverabilityTreeKarpMiller69Atlas
 import PNP.CriticalBlockSensitivityAtlas
 import PNP.CriticalBlockSensitivityCore
 import PNP.CuttingPlanesAutomatabilityHardness
@@ -1114,6 +1115,9 @@ import PNP.JerabekModSqrtToFactoringReduction
 import PNP.JerrumSnirMonotoneSeparations
 import PNP.KKNDirectSumAndIntegralityGapCore
 import PNP.KKNFormulaSizeDualityAndBounds
+import PNP.KM69CoverabilityTreeCore
+import PNP.KM69DecidabilityAndSharpnessTheorem
+import PNP.KM69OmegaMarkingAndVASCore
 import PNP.KNTConservationAndVTC0Search
 import PNP.KOS04HalfspaceLearningAndPTFTheorem
 import PNP.KOS04IntersectionSpectralTailCore
