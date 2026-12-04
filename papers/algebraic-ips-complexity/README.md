@@ -1,8 +1,8 @@
-# Algebraic Proof Complexity, Universal-Algebraic CSP Reductions, PRG and Coloring Bounds, Multilinear and Non-Commutative Circuits and ABPs, Short Determinant Proofs, Parallel Evaluation and Depth-3/4 Chasms, Sparse, Depth-3, and Read-Once PIT, Finite-Field Kakeya Bounds, Constant-Register $\mathrm{SL}_3$ Compilation, Strassen Division Elimination, Bounded-Coefficient Matrix-Product Bounds, Algebraic Computation Trees, and Permanent Random Self-Reducibility in Lean 4
+# Algebraic Proof Complexity, Universal-Algebraic CSP Reductions, PRG and Coloring Bounds, Multilinear and Non-Commutative Circuits and ABPs, Short Determinant Proofs, Parallel Evaluation and Depth-3/4 Chasms, Sparse, Depth-3, and Read-Once PIT, Finite-Field Kakeya Bounds, Constant-Register $\mathrm{SL}_3$ Compilation, Strassen Division Elimination, Matrix-Multiplication Tensor Rank and Bounded-Coefficient Bounds, Algebraic Computation Trees, and Permanent Random Self-Reducibility in Lean 4
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `e2e5765fc263992522ef5184541fcfa672933cee`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `fc1bc249af80d33d70c16133e727845050db4eea`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -203,6 +203,10 @@
   - `PNP/Lipton91AvgToWorstPermCore.lean` (`1,046` LoC)
   - `PNP/Lipton91PermAverageCaseHardTheorem.lean` (`585` LoC)
   - `PNP/PermRandomSelfRedLipton91Atlas.lean` (`418` LoC)
+  - `PNP/HK71BilinearTensorRankCore.lean` (`1,762` LoC)
+  - `PNP/HK71StrassenRank7UpperCore.lean` (`826` LoC)
+  - `PNP/HK71TwoByTwoRankSevenTheorem.lean` (`1,542` LoC)
+  - `PNP/MatrixMulTensorRankHK71Atlas.lean` (`441` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -222,7 +226,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 200 modules (`349,016` logical LoC / `349,013` `wc -l`, `72,647` audited `.olean` declarations [`35,940` exported], `13,986` `#[]` [`19.25%`], `40,581` choice-free [`55.86%`], `71,428` computable [`98.32%`], `1,219` noncomputable, `38/200` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, 0/4 in KS07, 0/4 in Dvir09, 0/4 in Nisan91, 0/4 in HT15, 0/4 in NW97, 0/4 in Raz03, 0/4 in SV15, 0/4 in Hyafil79, 0/4 in BenOr83, and 0/4 in Lipton91], `0` `sorry`s, `0` custom axioms, `1,197.18 MiB` total `.olean`).
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 204 modules (`353,587` logical LoC / `353,584` `wc -l`, `73,064` audited `.olean` declarations [`36,316` exported], `14,031` `#[]` [`19.20%`], `40,755` choice-free [`55.78%`], `71,844` computable [`98.33%`], `1,220` noncomputable, `38/204` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, 0/4 in KS07, 0/4 in Dvir09, 0/4 in Nisan91, 0/4 in HT15, 0/4 in NW97, 0/4 in Raz03, 0/4 in SV15, 0/4 in Hyafil79, 0/4 in BenOr83, 0/4 in Lipton91, and 0/4 in HK71], `0` `sorry`s, `0` custom axioms, `1,208.55 MiB` total `.olean`).
 
 ## Disclosure of AI Assistance
 
