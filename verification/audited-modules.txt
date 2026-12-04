@@ -820,6 +820,9 @@ PNP.FixedPolyCircuitBoundsFSW09Atlas
 PNP.FormulaCachingAndFBDDCore
 PNP.FormulaEvalAndNC1Atlas
 PNP.ForrelationQuantumQueryCore
+PNP.Fortune79CoSparseImpliesPEqNPTheorem
+PNP.Fortune79SparseCoNPGraphCore
+PNP.Fortune79TreePruningCollapseCore
 PNP.FractionalCoversKKNAtlas
 PNP.FractionalRectangleCoverCore
 PNP.FramedCallCandidate
@@ -1836,6 +1839,7 @@ PNP.SoftLinearLogicTokens
 PNP.SpaceBoundedPRGNisanZuckermanAtlas
 PNP.SpaceDepthRelatingBorodin77Atlas
 PNP.SpaceTimeDerandomizationNisan94Atlas
+PNP.SparseCompleteSetsFortune79Atlas
 PNP.SparseIdentityTestingKS01Atlas
 PNP.SparsificationAndFineGrainedETHAtlas
 PNP.SpiraFormulaBalancing

@@ -819,6 +819,9 @@ import PNP.FixedPolyCircuitBoundsFSW09Atlas
 import PNP.FormulaCachingAndFBDDCore
 import PNP.FormulaEvalAndNC1Atlas
 import PNP.ForrelationQuantumQueryCore
+import PNP.Fortune79CoSparseImpliesPEqNPTheorem
+import PNP.Fortune79SparseCoNPGraphCore
+import PNP.Fortune79TreePruningCollapseCore
 import PNP.FractionalCoversKKNAtlas
 import PNP.FractionalRectangleCoverCore
 import PNP.FramedCallCandidate
@@ -1835,6 +1838,7 @@ import PNP.SoftLinearLogicTokens
 import PNP.SpaceBoundedPRGNisanZuckermanAtlas
 import PNP.SpaceDepthRelatingBorodin77Atlas
 import PNP.SpaceTimeDerandomizationNisan94Atlas
+import PNP.SparseCompleteSetsFortune79Atlas
 import PNP.SparseIdentityTestingKS01Atlas
 import PNP.SparsificationAndFineGrainedETHAtlas
 import PNP.SpiraFormulaBalancing
