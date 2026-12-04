@@ -940,6 +940,9 @@ PNP.HardnessVsRandomnessNW
 PNP.Hastad14CircuitCollapseCore
 PNP.Hastad14CommonDecisionTreeCore
 PNP.Hastad14OptimalParityCorrelationTheorem
+PNP.Hastad98AndreevCubicFormulaLBTheorem
+PNP.Hastad98FormulaShrinkCore
+PNP.Hastad98RestrictionShrink2Core
 PNP.HastadGridTseitinLowerBound
 PNP.HastadGridTseitinSwitchingCore
 PNP.HenkinDQBFAndDependencyCalc
@@ -1844,6 +1847,7 @@ PNP.ShiftedPartialDerivativesAtlas
 PNP.ShiftedPartialDerivativesCore
 PNP.ShpilkaWigdersonDepth3CircuitCore
 PNP.ShpilkaWigdersonQuadraticDepth3LB
+PNP.ShrinkageExponentHastad98Atlas
 PNP.Sigma2bNormalForm
 PNP.SignRankAC0RazborovSherstov10Atlas
 PNP.SimplexDAGLiftingCore

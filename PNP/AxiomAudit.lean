@@ -941,6 +941,9 @@ import PNP.HardnessVsRandomnessNW
 import PNP.Hastad14CircuitCollapseCore
 import PNP.Hastad14CommonDecisionTreeCore
 import PNP.Hastad14OptimalParityCorrelationTheorem
+import PNP.Hastad98AndreevCubicFormulaLBTheorem
+import PNP.Hastad98FormulaShrinkCore
+import PNP.Hastad98RestrictionShrink2Core
 import PNP.HastadGridTseitinLowerBound
 import PNP.HastadGridTseitinSwitchingCore
 import PNP.HenkinDQBFAndDependencyCalc
@@ -1845,6 +1848,7 @@ import PNP.ShiftedPartialDerivativesAtlas
 import PNP.ShiftedPartialDerivativesCore
 import PNP.ShpilkaWigdersonDepth3CircuitCore
 import PNP.ShpilkaWigdersonQuadraticDepth3LB
+import PNP.ShrinkageExponentHastad98Atlas
 import PNP.Sigma2bNormalForm
 import PNP.SignRankAC0RazborovSherstov10Atlas
 import PNP.SimplexDAGLiftingCore
