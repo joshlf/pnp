@@ -813,6 +813,9 @@ PNP.FLMNVOrderingAndPebblingPCLB
 PNP.FLMNVPCRVsPCSeparation
 PNP.FLMSShiftedPDIMMLowerBound
 PNP.FLMSTavenasOptimalityAndChasm
+PNP.FMP82FullBasisFormulaCore
+PNP.FMP82RestrictionAndEliminationCore
+PNP.FMP82SymmetricFormulaLBTheorem
 PNP.FPHPROABPIPSUpperBound
 PNP.FPPRMonotoneRealCircuitInterpolationCore
 PNP.FPPRRandomCNFCuttingPlanesLB
@@ -870,6 +873,7 @@ PNP.FregeTreeAndDepthCore
 PNP.FregeTreeAndLogDepthEquiv
 PNP.FreshBlock
 PNP.FriedmanS12ConservationOverIS12
+PNP.FullBasisFormulaLBFMP82Atlas
 PNP.FunctionalLowerBoundMethodIPS
 PNP.GGKSResolutionLifting
 PNP.GHRThresholdDepthHierarchyTheorem

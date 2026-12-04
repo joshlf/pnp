@@ -812,6 +812,9 @@ import PNP.FLMNVOrderingAndPebblingPCLB
 import PNP.FLMNVPCRVsPCSeparation
 import PNP.FLMSShiftedPDIMMLowerBound
 import PNP.FLMSTavenasOptimalityAndChasm
+import PNP.FMP82FullBasisFormulaCore
+import PNP.FMP82RestrictionAndEliminationCore
+import PNP.FMP82SymmetricFormulaLBTheorem
 import PNP.FPHPROABPIPSUpperBound
 import PNP.FPPRMonotoneRealCircuitInterpolationCore
 import PNP.FPPRRandomCNFCuttingPlanesLB
@@ -869,6 +872,7 @@ import PNP.FregeTreeAndDepthCore
 import PNP.FregeTreeAndLogDepthEquiv
 import PNP.FreshBlock
 import PNP.FriedmanS12ConservationOverIS12
+import PNP.FullBasisFormulaLBFMP82Atlas
 import PNP.FunctionalLowerBoundMethodIPS
 import PNP.GGKSResolutionLifting
 import PNP.GHRThresholdDepthHierarchyTheorem
