@@ -1192,6 +1192,9 @@ import PNP.MNSW98RoundEliminationCore
 import PNP.MOO10HypercontractivityInvarianceCore
 import PNP.MOO10LowInfluenceGaussianInvarianceCore
 import PNP.MOO10NoiseStabilityInvarianceTheorem
+import PNP.MS72ExpSpaceTableauEncodingCore
+import PNP.MS72RegexSquaringExpSpaceTheorem
+import PNP.MS72RegexWithSquaringCore
 import PNP.MZ13DecisionTreeRegularityCore
 import PNP.MZ13PRGForPTFTheorem
 import PNP.MZ13RegularPTFAndInvarianceCore
@@ -1676,6 +1679,7 @@ import PNP.RealCommunicationAndDAGProtocolCore
 import PNP.RealCommunicationLiftingSpaceAtlas
 import PNP.ReckhowBasisIndependenceTheorem
 import PNP.RectangleDAGCore
+import PNP.RegexSquaringExpSpaceMS72Atlas
 import PNP.RegisterMachineBlock
 import PNP.RegularArithmeticFormulasKSSAtlas
 import PNP.RegularResAndROBP

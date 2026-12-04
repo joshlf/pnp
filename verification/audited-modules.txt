@@ -1193,6 +1193,9 @@ PNP.MNSW98RoundEliminationCore
 PNP.MOO10HypercontractivityInvarianceCore
 PNP.MOO10LowInfluenceGaussianInvarianceCore
 PNP.MOO10NoiseStabilityInvarianceTheorem
+PNP.MS72ExpSpaceTableauEncodingCore
+PNP.MS72RegexSquaringExpSpaceTheorem
+PNP.MS72RegexWithSquaringCore
 PNP.MZ13DecisionTreeRegularityCore
 PNP.MZ13PRGForPTFTheorem
 PNP.MZ13RegularPTFAndInvarianceCore
@@ -1677,6 +1680,7 @@ PNP.RealCommunicationAndDAGProtocolCore
 PNP.RealCommunicationLiftingSpaceAtlas
 PNP.ReckhowBasisIndependenceTheorem
 PNP.RectangleDAGCore
+PNP.RegexSquaringExpSpaceMS72Atlas
 PNP.RegisterMachineBlock
 PNP.RegularArithmeticFormulasKSSAtlas
 PNP.RegularResAndROBP
