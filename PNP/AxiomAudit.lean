@@ -481,6 +481,7 @@ import PNP.BoundedLinearLogicTokens
 import PNP.BoundedReplacementSchemaCore
 import PNP.BoundedTranslation
 import PNP.BoundedTruthTableSparseOW91Atlas
+import PNP.BoundedValenceGILuks82Atlas
 import PNP.BoundedWidthCSPResolutionAndSA
 import PNP.BoundedWitnessSearch
 import PNP.BranchAndCutProofComplexityAtlas
@@ -1205,6 +1206,9 @@ import PNP.LovettLargeMonochromaticRectCore
 import PNP.LovettRootRankProtocolTheorem
 import PNP.LowDiscrepancyGadgetCore
 import PNP.LowDiscrepancyLiftingCFKMPAtlas
+import PNP.Luks82BoundedDegreeColorIsoCore
+import PNP.Luks82BoundedValenceGIInPTheorem
+import PNP.Luks82PermutationGroupTowerCore
 import PNP.MEFMonotoneThresholdCircuits
 import PNP.MNSW98AsymmetricCommCore
 import PNP.MNSW98CellProbePredecessorTheorem

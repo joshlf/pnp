@@ -480,6 +480,7 @@ PNP.BoundedLinearLogicTokens
 PNP.BoundedReplacementSchemaCore
 PNP.BoundedTranslation
 PNP.BoundedTruthTableSparseOW91Atlas
+PNP.BoundedValenceGILuks82Atlas
 PNP.BoundedWidthCSPResolutionAndSA
 PNP.BoundedWitnessSearch
 PNP.BranchAndCutProofComplexityAtlas
@@ -1204,6 +1205,9 @@ PNP.LovettLargeMonochromaticRectCore
 PNP.LovettRootRankProtocolTheorem
 PNP.LowDiscrepancyGadgetCore
 PNP.LowDiscrepancyLiftingCFKMPAtlas
+PNP.Luks82BoundedDegreeColorIsoCore
+PNP.Luks82BoundedValenceGIInPTheorem
+PNP.Luks82PermutationGroupTowerCore
 PNP.MEFMonotoneThresholdCircuits
 PNP.MNSW98AsymmetricCommCore
 PNP.MNSW98CellProbePredecessorTheorem
