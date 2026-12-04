@@ -237,6 +237,9 @@ PNP.BISResolutionCliqueAndISLowerBounds
 PNP.BIW06FewSourceExtractorTheorem
 PNP.BIW06SumProductAndAdditiveEnergyCore
 PNP.BIW06ThreeSourceCondenserCore
+PNP.BK95InteractiveCheckAndGraphIsoCore
+PNP.BK95ProgramCheckerCore
+PNP.BK95ProgramCheckingTheorem
 PNP.BKPSDPLLOrderedAverageCase
 PNP.BKPSDenseRandomKCNFExpansionCore
 PNP.BKPSSuperlinearResolutionLB
@@ -1509,6 +1512,7 @@ PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
 PNP.ProbabilisticBoundedArithmeticAPX1
 PNP.ProbabilisticHierarchyFS04Atlas
+PNP.ProgramCheckingBlumKannan95Atlas
 PNP.ProjectedShiftedPartialDerivsCore
 PNP.PromotionSelectorCandidate
 PNP.ProofAutomatabilityAlgorithmsAtlas
