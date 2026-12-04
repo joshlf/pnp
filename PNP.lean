@@ -3,6 +3,9 @@ import PNP.ABERes2RandomAndExpanderLB
 import PNP.ABERes2WeakPHPLowerBound
 import PNP.ABKMRGeneratorDistinguisherFromRK
 import PNP.ABKMRPSPACEAndNEXPInRK
+import PNP.ABO84DepthAmplificationCore
+import PNP.ABO84ProbAC0CircuitCore
+import PNP.ABO84RandomizedAC0CollapseTheorem
 import PNP.ABRWAlgebraicGeneratorLowerBound
 import PNP.ABRWAllFieldGeneratorLowerBound
 import PNP.ABRWDAGResGeneratorLowerBound
@@ -1549,6 +1552,7 @@ import PNP.PresburgerComplexityFischerRabin74Atlas
 import PNP.PrimeVsCompositeACC0BarrierAtlas
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
+import PNP.ProbabilisticAC0AjtaiBenOr84Atlas
 import PNP.ProbabilisticBoundedArithmeticAPX1
 import PNP.ProbabilisticHierarchyFS04Atlas
 import PNP.ProgramCheckingBlumKannan95Atlas
