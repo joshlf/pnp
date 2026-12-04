@@ -1163,6 +1163,9 @@ PNP.LightLinearLogicTokens
 PNP.LinearAlgebraProofSystemCore
 PNP.LinearAndInputResSeparations
 PNP.LinearTimeDetVsNondetPPST83Atlas
+PNP.Lipton91AvgToWorstPermCore
+PNP.Lipton91PermAverageCaseHardTheorem
+PNP.Lipton91PermRandomSelfRedCore
 PNP.ListDecodingPRGSTV01Atlas
 PNP.LocalCorrectness
 PNP.LocalImprovementBoundedArithAtlas
@@ -1438,6 +1441,7 @@ PNP.PebblingSubstitutionTimeSpace
 PNP.PerceptronsPPOracleBeigel94Atlas
 PNP.PerfectMatchingPrincipleCore
 PNP.PerfectMatchingProofComplexityAtlas
+PNP.PermRandomSelfRedLipton91Atlas
 PNP.PhysicalTMArithmetizedTFNP
 PNP.PhysicalTMPPPVerifier
 PNP.PhysicalTMPrimitives

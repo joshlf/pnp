@@ -1164,6 +1164,9 @@ import PNP.LightLinearLogicTokens
 import PNP.LinearAlgebraProofSystemCore
 import PNP.LinearAndInputResSeparations
 import PNP.LinearTimeDetVsNondetPPST83Atlas
+import PNP.Lipton91AvgToWorstPermCore
+import PNP.Lipton91PermAverageCaseHardTheorem
+import PNP.Lipton91PermRandomSelfRedCore
 import PNP.ListDecodingPRGSTV01Atlas
 import PNP.LocalCorrectness
 import PNP.LocalImprovementBoundedArithAtlas
@@ -1439,6 +1442,7 @@ import PNP.PebblingSubstitutionTimeSpace
 import PNP.PerceptronsPPOracleBeigel94Atlas
 import PNP.PerfectMatchingPrincipleCore
 import PNP.PerfectMatchingProofComplexityAtlas
+import PNP.PermRandomSelfRedLipton91Atlas
 import PNP.PhysicalTMArithmetizedTFNP
 import PNP.PhysicalTMPPPVerifier
 import PNP.PhysicalTMPrimitives
