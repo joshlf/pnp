@@ -748,6 +748,9 @@ PNP.FHL16SeparationAndKSemCP
 PNP.FK09ExactLearningToExpNPTheorem
 PNP.FK09LearningModelsCore
 PNP.FK09PACLearningAndNaturalProofsCore
+PNP.FL93IPToAlternatingSimCore
+PNP.FL93InteractiveAlternationTheorem
+PNP.FL93PublicCoinInteractiveCore
 PNP.FLMNVOrderingAndPebblingPCLB
 PNP.FLMNVPCRVsPCSeparation
 PNP.FLMSShiftedPDIMMLowerBound
@@ -966,6 +969,7 @@ PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
 PNP.InductiveTimeSpaceRW06Atlas
 PNP.InstanceCompressionFS11Atlas
+PNP.InteractiveAlternationFL93Atlas
 PNP.InteractiveAndProbabilisticProofAtlas
 PNP.InterferenceDeletionAndSRAtlas
 PNP.IntuitionisticBoundedArithAtlas
