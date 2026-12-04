@@ -756,6 +756,7 @@ import PNP.ElementaryLinearLogicSoundness
 import PNP.ElementaryLinearLogicSoundnessCore
 import PNP.ElusiveFunctionsArithmeticAtlas
 import PNP.ElusivePolynomialMapsCore
+import PNP.EnumerationReliabilityValiant79Atlas
 import PNP.EqualityTransport
 import PNP.EstebanToranStrahlerTreeSpace
 import PNP.ExactDFALearningAngluin87Atlas
@@ -2107,6 +2108,9 @@ import PNP.Vadhan04LocalExtractorAndBSMTheorem
 import PNP.Vadhan04SampleThenExtractCore
 import PNP.Val75CNFNonAssocClosureCore
 import PNP.Val75SubcubicDivideConquerCore
+import PNP.Val79CountingReductionCore
+import PNP.Val79EnumerationReliabilityTheorem
+import PNP.Val79Monotone2SATAndMatchingsCore
 import PNP.Valiant84MajorityAmplifyCore
 import PNP.Valiant84RandomFormulaTreeCore
 import PNP.Valiant84ShortMonotoneMajTheorem

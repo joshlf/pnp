@@ -755,6 +755,7 @@ PNP.ElementaryLinearLogicSoundness
 PNP.ElementaryLinearLogicSoundnessCore
 PNP.ElusiveFunctionsArithmeticAtlas
 PNP.ElusivePolynomialMapsCore
+PNP.EnumerationReliabilityValiant79Atlas
 PNP.EqualityTransport
 PNP.EstebanToranStrahlerTreeSpace
 PNP.ExactDFALearningAngluin87Atlas
@@ -2106,6 +2107,9 @@ PNP.Vadhan04LocalExtractorAndBSMTheorem
 PNP.Vadhan04SampleThenExtractCore
 PNP.Val75CNFNonAssocClosureCore
 PNP.Val75SubcubicDivideConquerCore
+PNP.Val79CountingReductionCore
+PNP.Val79EnumerationReliabilityTheorem
+PNP.Val79Monotone2SATAndMatchingsCore
 PNP.Valiant84MajorityAmplifyCore
 PNP.Valiant84RandomFormulaTreeCore
 PNP.Valiant84ShortMonotoneMajTheorem
