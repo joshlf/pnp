@@ -420,6 +420,9 @@ PNP.BonfanteMarionSupInterpretationsComp
 PNP.BonfanteMarionSupInterpretationsCore
 PNP.BonfanteMarionSupInterpretationsDP
 PNP.BonfanteMarionSupInterpretationsLinear
+PNP.Borodin77DepthSpaceCore
+PNP.Borodin77SavitchMatrixSquareCore
+PNP.Borodin77SpaceDepthEquivTheorem
 PNP.BoundaryExpanderKCNFCore
 PNP.BoundedAcceptance
 PNP.BoundedArithHierarchyConservativity
@@ -1779,6 +1782,7 @@ PNP.SoftLinearLogicNorm
 PNP.SoftLinearLogicSound
 PNP.SoftLinearLogicTokens
 PNP.SpaceBoundedPRGNisanZuckermanAtlas
+PNP.SpaceDepthRelatingBorodin77Atlas
 PNP.SpaceTimeDerandomizationNisan94Atlas
 PNP.SparseIdentityTestingKS01Atlas
 PNP.SparsificationAndFineGrainedETHAtlas

@@ -419,6 +419,9 @@ import PNP.BonfanteMarionSupInterpretationsComp
 import PNP.BonfanteMarionSupInterpretationsCore
 import PNP.BonfanteMarionSupInterpretationsDP
 import PNP.BonfanteMarionSupInterpretationsLinear
+import PNP.Borodin77DepthSpaceCore
+import PNP.Borodin77SavitchMatrixSquareCore
+import PNP.Borodin77SpaceDepthEquivTheorem
 import PNP.BoundaryExpanderKCNFCore
 import PNP.BoundedAcceptance
 import PNP.BoundedArithHierarchyConservativity
@@ -1778,6 +1781,7 @@ import PNP.SoftLinearLogicNorm
 import PNP.SoftLinearLogicSound
 import PNP.SoftLinearLogicTokens
 import PNP.SpaceBoundedPRGNisanZuckermanAtlas
+import PNP.SpaceDepthRelatingBorodin77Atlas
 import PNP.SpaceTimeDerandomizationNisan94Atlas
 import PNP.SparseIdentityTestingKS01Atlas
 import PNP.SparsificationAndFineGrainedETHAtlas

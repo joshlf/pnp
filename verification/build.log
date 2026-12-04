@@ -1,9 +1,9 @@
-ℹ [3953/4166] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [3953/4208] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [5092/5447] Replayed PNP.BISRandomGraphExtensionCore
+ℹ [5092/5189] Replayed PNP.BISRandomGraphExtensionCore
 info: PNP/BISRandomGraphExtensionCore.lean:1348:0: Error in Linarith.normalizeDenominatorsLHS: Expr.rewrite may not produce subgoals.
-ℹ [5662/5943] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [5662/6147] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1840,7 +1840,7 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [5851/5943] Replayed PNP.HHLAffineSubspaceFourierCore
+ℹ [5854/6147] Replayed PNP.HHLAffineSubspaceFourierCore
 info: PNP/HHLAffineSubspaceFourierCore.lean:2022:38: Try this:
   [apply] ring_nf
   
@@ -1853,7 +1853,7 @@ info: PNP/HHLAffineSubspaceFourierCore.lean:2023:39: Try this:
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [6066/6251] Replayed PNP.PaturiMarkovChebyshevDegreeLB
+ℹ [6068/6147] Replayed PNP.PaturiMarkovChebyshevDegreeLB
 info: PNP/PaturiMarkovChebyshevDegreeLB.lean:511:34: Try this:
   [apply] ring_nf
   
@@ -1878,21 +1878,21 @@ info: PNP/PaturiMarkovChebyshevDegreeLB.lean:2663:4: Try this:
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [6067/6251] Replayed PNP.PaturiSymmetricApproxDegreeTheorem
+ℹ [6069/6147] Replayed PNP.PaturiSymmetricApproxDegreeTheorem
 info: PNP/PaturiSymmetricApproxDegreeTheorem.lean:261:4: Try this:
   [apply] ring_nf
   
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [6218/6251] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [6222/6255] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [6245/6251] Built PNP.GM07SuccinctCellProbeCore (3.8s)
-✔ [6246/6251] Built PNP.GM07CodeRedundancyTradeoffCore (9.3s)
-✔ [6247/6251] Built PNP.GM07SuccinctRedundancyLBTheorem (3.4s)
-✔ [6248/6251] Built PNP.SuccinctDataStructuresGM07Atlas (6.3s)
-✔ [6249/6251] Built PNP (6.7s)
-ℹ [6250/6251] Built PNP.AxiomAudit (392s)
-info: PNP/AxiomAudit.lean:2056:0: AXIOM_AUDIT_OK declarations=709207 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (6251 jobs).
+✔ [6249/6255] Built PNP.Borodin77DepthSpaceCore (5.1s)
+✔ [6250/6255] Built PNP.Borodin77SavitchMatrixSquareCore (4.0s)
+✔ [6251/6255] Built PNP.Borodin77SpaceDepthEquivTheorem (2.0s)
+✔ [6252/6255] Built PNP.SpaceDepthRelatingBorodin77Atlas (6.2s)
+✔ [6253/6255] Built PNP (5.6s)
+ℹ [6254/6255] Built PNP.AxiomAudit (422s)
+info: PNP/AxiomAudit.lean:2060:0: AXIOM_AUDIT_OK declarations=710292 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (6255 jobs).
