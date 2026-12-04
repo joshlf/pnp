@@ -1191,6 +1191,9 @@ PNP.LSAndLSPlusDAGProofCore
 PNP.LSPlusExponentialSizeLowerBounds
 PNP.LSPlusProtectionAndPHPLowerBound
 PNP.LSPlusSemidefiniteCore
+PNP.LT79CombinatorialPlanarMapCore
+PNP.LT79FundamentalCycleSepCore
+PNP.LT79PlanarSeparatorTheorem
 PNP.LT82BitReversalAndSuperconcLBCore
 PNP.LT82BlackPebbleTradeoffCore
 PNP.LT82TightTimeSpaceTheorem
@@ -1570,6 +1573,7 @@ PNP.PitassiSanthanamAutomAndQBFBridge
 PNP.PitassiSanthanamEffectiveSeparations
 PNP.PitassiSegerlindDecisionTreeToLSLift
 PNP.PitassiSegerlindTreeLSExpLBAndGaps
+PNP.PlanarSeparatorLiptonTarjan79Atlas
 PNP.PolyTimeTransducerBridge
 PNP.PolynomialCalculusDistinctPrimesAtlas
 PNP.PolynomialCalculusLiftingAtlas

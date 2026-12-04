@@ -1192,6 +1192,9 @@ import PNP.LSAndLSPlusDAGProofCore
 import PNP.LSPlusExponentialSizeLowerBounds
 import PNP.LSPlusProtectionAndPHPLowerBound
 import PNP.LSPlusSemidefiniteCore
+import PNP.LT79CombinatorialPlanarMapCore
+import PNP.LT79FundamentalCycleSepCore
+import PNP.LT79PlanarSeparatorTheorem
 import PNP.LT82BitReversalAndSuperconcLBCore
 import PNP.LT82BlackPebbleTradeoffCore
 import PNP.LT82TightTimeSpaceTheorem
@@ -1571,6 +1574,7 @@ import PNP.PitassiSanthanamAutomAndQBFBridge
 import PNP.PitassiSanthanamEffectiveSeparations
 import PNP.PitassiSegerlindDecisionTreeToLSLift
 import PNP.PitassiSegerlindTreeLSExpLBAndGaps
+import PNP.PlanarSeparatorLiptonTarjan79Atlas
 import PNP.PolyTimeTransducerBridge
 import PNP.PolynomialCalculusDistinctPrimesAtlas
 import PNP.PolynomialCalculusLiftingAtlas
