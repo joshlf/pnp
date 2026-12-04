@@ -1,11 +1,11 @@
 # Artifact Map — Propositional Proof Space, Depth, Branchwidth, Caching, Supercritical Trade-Offs, Parity Games, and Effective Simulation in Lean 4
 
-> **Repository snapshot:** `joshlf/pnp@83a856345157e583c1ba7f99f1e4e9c02377c51a` (Lean `v4.34.0`, zero `sorryAx`, zero custom axioms).
+> **Repository snapshot:** `joshlf/pnp@ad39a7d8592b7c52d21759ca07732993a20511e3` (Lean `v4.34.0`, zero `sorryAx`, zero custom axioms).
 > **Authorship disclosure:** This artifact map and the accompanying manuscript were authored by an AI agent acting on Josh Liebow-Feeser's behalf.
 
 ## 1. Per-Module Live Lean 4.34.0 Kernel Audit
 
-Every constant count below was measured directly from `env.header.moduleData`, official `Lean.collectAxioms` invoked on every constant across all 94 modules, and `Lean.isNoncomputable` against compiled prebuilt `.olean` artifacts byte-identical to `joshlf/pnp@83a856345157e583c1ba7f99f1e4e9c02377c51a` (`maxHeartbeats` overrides appear in `56/94` modules: `44/65` across Stacks 1–16 plus `12/29` across Stacks 17–23 at `1,200,000`–`1,600,000`, and `0/4` in Stacks 17, 21, and 23; direct `import Mathlib` appears in `11/94` modules: `9/65` across Stacks 1–16 plus `SupercriticalResolutionCore` and `RazborovSupercriticalSeparations` in Stack 17, leaving `83/94` = `88.3%` free of direct Mathlib imports).
+Every constant count below was measured directly from `env.header.moduleData`, official `Lean.collectAxioms` invoked on every constant across all 98 modules, and `Lean.isNoncomputable` against compiled prebuilt `.olean` artifacts byte-identical to `joshlf/pnp@ad39a7d8592b7c52d21759ca07732993a20511e3` (`maxHeartbeats` overrides appear in `56/98` modules: `44/65` across Stacks 1–16 plus `12/33` across Stacks 17–24 at `1,200,000`–`1,600,000`, and `0/4` in Stacks 17, 21, 23, and 24; direct `import Mathlib` appears in `15/98` modules: `9/65` across Stacks 1–16, `2` in Stack 17, and `4/4` in Stack 24, leaving `83/98` = `84.7%` free of direct Mathlib imports).
 
 | # | Module (`PNP/*.lean`) | LoC | Total | Exported | `#[]` | Choice-Free (%) | Computable | `nc` | `.olean` Bytes |
 |---:|---|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -126,9 +126,14 @@ Every constant count below was measured directly from `env.header.moduleData`, o
 | 93 | `PitassiSanthanamAutomAndQBFBridge.lean` | 787 | 95 | 73 | 16 | 73 (76.8%) | 95 | 0 | 1,180,784 |
 | 94 | `EffectiveSimulationComplexityAtlas.lean` | 360 | 5 | 5 | 0 | 0 (0.0%) | 5 | 0 | 123,064 |
 | | *Subtotal — Stack 23 PS10 Effective `p`-Simulation (4)* | *3,937* | *421* | *304* | *72* | *240 (57.0%)* | *409* | *12* | *5,406,456* |
-| | **Grand Total (94 modules)** | **128,285** | **26,230** | **14,796** | **5,849** | **16,320 (62.2%)** | **26,102** | **128** | **349,854,320** |
+| 95 | `Urquhart87ExpanderTseitinCore.lean` | 1,068 | 247 | 244 | 92 | 120 (48.6%) | 246 | 1 | 1,888,736 |
+| 96 | `Urquhart87ResolutionClauseWidthCore.lean` | 2,088 | 307 | 238 | 1 | 110 (35.8%) | 305 | 2 | 5,282,584 |
+| 97 | `Urquhart87TseitinExpResLBTheorem.lean` | 2,186 | 402 | 324 | 5 | 190 (47.3%) | 402 | 0 | 7,804,176 |
+| 98 | `HardExamplesResolutionUrquhart87Atlas.lean` | 998 | 86 | 71 | 9 | 27 (31.4%) | 86 | 0 | 1,511,984 |
+| | *Subtotal — Stack 24 Urquhart87 Expander Tseitin Hard Examples (4)* | *6,340* | *1,042* | *877* | *107* | *447 (42.9%)* | *1,039* | *3* | *16,487,480* |
+| | **Grand Total (98 modules)** | **134,625** | **27,272** | **15,673** | **5,956** | **16,767 (61.5%)** | **27,141** | **131** | **366,341,800** |
 
-## 2. Complete `noncomputable` Declaration Inventory (128 / 26,230)
+## 2. Complete `noncomputable` Declaration Inventory (131 / 27,272)
 
 | Module | Lean Identifier(s) | Line(s) | Scope & Reason |
 |---|---|---:|---|
@@ -160,8 +165,10 @@ Every constant count below was measured directly from `env.header.moduleData`, o
 | `PNP/ParityGamePropositionalCore.lean` | `pgEdgeP`, `pgWitnessAssign` (2 exported) | L1308, L1321 | Exported; classical strategy-witness assignment builders for `pgWinCNFOf_sat_iff`. |
 | `PNP/EffectivePSimulationCore.lean` | `wrapEffVerifier0`, `wrapEffVerifier` (2 exported); `wrap0Decider`, `wrapDecider` (2 private) | L591–L715 | Exported and private wrapper verifiers (`Classical.choose`) establishing `effPOptimal_iff_pOptimal`. |
 | `PNP/PitassiSanthanamEffectiveSeparations.lean` | `fastChainVerifier`, `gatedDoubleNegVerifier`, `fastZeroVarVerifier` (3 exported); `fastChainDecider`, `gatedAccFn`, `gatedDecider`, `fastSplitAccFn`, `fastSplitDecider` (5 private) | L540–L763 | Exported and private Cook–Reckhow verifier witnesses separating `≤_p ⊊ ≤_{eff-p}`. |
+| `PNP/Urquhart87ExpanderTseitinCore.lean` | `urquhartExpansion` (1 exported) | L976 | Exported; minimum balanced edge boundary `e(G)` defined via `Nat.find` over finite balanced subsets `|V|/3 ≤ |U| ≤ 2|V|/3`. |
+| `PNP/Urquhart87ResolutionClauseWidthCore.lean` | `urquhartMu`, `avoidingComponent` (2 exported) | L265, L484 | Exported; minimum forcing-subset size `μ(C)` (`Nat.find`) and edge-deleted connected component `avoidingComponent` (`Classical.propDecidable`). |
 
-All remaining `26,102 / 26,230` declarations (`99.51%`)—including `100.0%` across Stacks 2, 5, 6, 8, 10, 11, 14, 16, 18 (`875/875`), and 19 (`784/784`), and all twenty-three grand atlases—are computable.
+All remaining `27,141 / 27,272` declarations (`99.52%`)—including `100.0%` across Stacks 2, 5, 6, 8, 10, 11, 14, 16, 18 (`875/875`), and 19 (`784/784`), and all twenty-four grand atlases—are computable.
 
 ## 3. Paper-to-Lean 4 Theorem and Definition Map
 
@@ -214,3 +221,4 @@ Axiom key: `CF` = `[propext, Quot.sound]` (choice-free); `CL` = `[propext, Class
 | Sec. 25 / Thm. 25.1–25.2 | `FormulaCacheProof`, `CompCacheProof`, `ActiveCacheProof`, `ActiveCompCacheProof`, `FullCacheProof`, `fbdd_p_equiv_regularRes`, `fbdd_p_simulates_fullCache`, `fullCache_p_simulates_fbdd`, `treeRes_strictly_below_formulaCache`, `formulaCache_strictly_below_compCache`, `orderedRes_strictly_below_fbdd`, `orderedRes_not_p_simulates_formulaCache`, `orderedRes_not_p_simulates_compCache`, `poolRes_and_dagRes_exp_separate_fbdd_and_fullCache`, `bips_fbdd_and_caching_lower_bounds_summary`, `memoized_dpll_caching_hierarchy_atlas`, `bips_memoized_dpll_grand_atlas` | `FormulaCachingAndFBDDCore.lean:560,758,1395,1390,1377,2526,2569,3229`, `BIPSFormulaCachingSeparations.lean:691,3377,3388,3397,3403`, `BIPSFBDDAndCachingLowerBounds.lean:540,556`, `MemoizedDPLLAndCachingAtlas.lean:182,355` | `CL` |
 | Sec. 26 / Thm. 26.1–26.2 | `pgCNF_unsat`, `pgDisjointCNF_unsat`, `pgDeterminacyCNF_unsat`, `pgWinCNFOf_sound`, `pgWinCNFOf_sat_iff`, `pgCNF_size`, `dagRes_compose`, `hubPG_dagRes_poly_ub`, `hubPG_frege_poly_ub`, `gi1_reduces_to_pg`, `treeRes_subst_transfer`, `hubPG_treeRes_exp_lb`, `hubPG_treeRes_vs_dagRes_separation`, `bpt_priority_hierarchy_bridge`, `parity_games_proof_complexity_atlas` | `ParityGamePropositionalCore.lean:993,1010,1049,1035,1596,1157`, `BPTParityGameUpperBounds.lean:184,892,913,1156`, `BPTParityGameLowerBoundsAndHierarchy.lean:230,668,678,741`, `ParityGamesProofComplexityAtlas.lean:58` | `CF`/`CL` |
 | Sec. 27 / Thm. 27.1–27.2 | `EffPSim`, `EffSim`, `pSim_implies_effPSim`, `effPSim_preserves_polyBounded`, `effPSim_transfers_superpoly_lb`, `effPOptimal_iff_pOptimal`, `effOptimal_iff_optimal`, `isEffPOptimal_iff_isPOptimal_of_wrapClosed`, `pSim_strictly_stronger_than_effPSim`, `dagRes_tseitin_effectively_simulates_er_proof`, `dagRes_tseitin_effectively_simulates_ef_proof`, `dagRes_formula_only_padding_preserves_php_lb`, `effSim_of_poly_reflection`, `effPSim_of_poly_reflection`, `weakAutom_of_effPSim_autom`, `weakAutom_of_effSim_weakAutom`, `cnfWeakAutom_of_cnfEffSim`, `g0_proves_rfn_implies_ef_and_g1Star_simulate`, `frege_vs_ef_effective_simulation_barrier`, `effective_simulation_complexity_atlas` | `EffectivePSimulationCore.lean:243,261,382,857,883,1021,1030,1041`, `PitassiSanthanamEffectiveSeparations.lean:891,1053,1071,1552,1622,1642`, `PitassiSanthanamAutomAndQBFBridge.lean:141,125,303,446,743`, `EffectiveSimulationComplexityAtlas.lean:315` | `CL` |
+| Sec. 28 / Thm. 28.1–28.2 | `UrqGraph`, `tseitinCNF`, `HasEdgeExpansion`, `urquhartExpansion`, `no_small_balanced_edge_separator`, `ResProof`, `urquhartMu`, `avoidingComponent`, `urquhart87_res_width_ge_expansion`, `urquhart87_res_width_ge_alpha_div_three`, `critical_clause_unique_component`, `dag_res_size_ge_two_pow_of_width_lb`, `urquhart87_exp_res_size_lb`, `urquhart87_expander_tseitin_exp_res_lb`, `urquhart87_exists_linear_expander_family`, `urquhart87_infinite_hard_cnf_family`, `small_graphs_regular`, `cycleC4_explicit_res_refutation`, `pathGraph_urquhartExpansion_eq_one`, `pathGraph_linear_width2_res_refutation`, `urquhart87_gaussian_elim_linear_refutation`, `urqToTseitinGraph`, `tseitinCNF_semantic_equiv`, `urquhart87_vs_bsw_expander_families_bridge`, `urquhart87_eight_regular_linear_bw_tw`, `urquhart87_explicit_mgt_bidirectional_bridge`, `urquhart87_tseitin_four_tier_separation` (Conjunct 5 L946–L951 of `urquhart87_grand_atlas` excluded) | `Urquhart87ExpanderTseitinCore.lean:160,631,970,976,1061`, `Urquhart87ResolutionClauseWidthCore.lean:102,265,484,457,469,511,2016,2078`, `Urquhart87TseitinExpResLBTheorem.lean:94,967,1266,1344,1450,1601,1690,2081`, `HardExamplesResolutionUrquhart87Atlas.lean:108,300,468,575,764,814` | `CL` |
