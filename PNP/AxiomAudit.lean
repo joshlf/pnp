@@ -36,6 +36,7 @@ import PNP.AC0KCliqueLowerBoundAtlas
 import PNP.AC0ModPFregeCountingCore
 import PNP.AC0ModPFregeCountingSeparations
 import PNP.AC0ParityLowerBound
+import PNP.AC0PseudorandomBitsNisan91Atlas
 import PNP.AC0ReducibleTFNPCore
 import PNP.ACCSymPlusBeigelTarui94Atlas
 import PNP.AFTBoundedTreeWidthAndRestartBounds
@@ -1303,9 +1304,12 @@ import PNP.NegativeCertificates
 import PNP.NegativeTranslation
 import PNP.NewmanWigdersonFormulaCoverCore
 import PNP.NewmanWigdersonFormulaSizeLB
+import PNP.Nisan91AC0DesignCore
+import PNP.Nisan91AC0UnconditionalPRGTheorem
 import PNP.Nisan91ExactRankCharCore
 import PNP.Nisan91ExpDetPermLowerBoundTheorem
 import PNP.Nisan91NonCommABPCore
+import PNP.Nisan91ParityHardnessPRGCore
 import PNP.NisanHashAveragingApproximationCore
 import PNP.NisanRLInSCTheorem
 import PNP.NisanStochasticMatrixPowerCore

@@ -35,6 +35,7 @@ PNP.AC0KCliqueLowerBoundAtlas
 PNP.AC0ModPFregeCountingCore
 PNP.AC0ModPFregeCountingSeparations
 PNP.AC0ParityLowerBound
+PNP.AC0PseudorandomBitsNisan91Atlas
 PNP.AC0ReducibleTFNPCore
 PNP.ACCSymPlusBeigelTarui94Atlas
 PNP.AFTBoundedTreeWidthAndRestartBounds
@@ -1302,9 +1303,12 @@ PNP.NegativeCertificates
 PNP.NegativeTranslation
 PNP.NewmanWigdersonFormulaCoverCore
 PNP.NewmanWigdersonFormulaSizeLB
+PNP.Nisan91AC0DesignCore
+PNP.Nisan91AC0UnconditionalPRGTheorem
 PNP.Nisan91ExactRankCharCore
 PNP.Nisan91ExpDetPermLowerBoundTheorem
 PNP.Nisan91NonCommABPCore
+PNP.Nisan91ParityHardnessPRGCore
 PNP.NisanHashAveragingApproximationCore
 PNP.NisanRLInSCTheorem
 PNP.NisanStochasticMatrixPowerCore
