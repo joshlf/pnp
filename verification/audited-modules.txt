@@ -211,6 +211,9 @@ PNP.BGIPBinomialIdealAndModPTseitinCore
 PNP.BGIPDistinctPrimesLinearGapAndSizeLB
 PNP.BHPLiftingTreeResToThKRank
 PNP.BHPThKStrictHierarchyAndGaps
+PNP.BHZ87ArthurMerlinAmplifyCore
+PNP.BHZ87CoNPInAMTheorem
+PNP.BHZ87PHCollapseAndGraphIsoCore
 PNP.BIKPPAllPrimeAlgebraicIncomparability
 PNP.BIKPPNullstellensatzDesignCore
 PNP.BIKPPNullstellensatzDesignLB
@@ -558,6 +561,7 @@ PNP.ClockedGSTTableauEmitter
 PNP.ClockedOracle
 PNP.ClockedSearch
 PNP.CloseParameters
+PNP.CoNPInAMCollapseBHZ87Atlas
 PNP.CoNPQuestionsAndKPT
 PNP.CodedClockedFamily
 PNP.CodedTableMachine

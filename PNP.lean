@@ -210,6 +210,9 @@ import PNP.BGIPBinomialIdealAndModPTseitinCore
 import PNP.BGIPDistinctPrimesLinearGapAndSizeLB
 import PNP.BHPLiftingTreeResToThKRank
 import PNP.BHPThKStrictHierarchyAndGaps
+import PNP.BHZ87ArthurMerlinAmplifyCore
+import PNP.BHZ87CoNPInAMTheorem
+import PNP.BHZ87PHCollapseAndGraphIsoCore
 import PNP.BIKPPAllPrimeAlgebraicIncomparability
 import PNP.BIKPPNullstellensatzDesignCore
 import PNP.BIKPPNullstellensatzDesignLB
@@ -557,6 +560,7 @@ import PNP.ClockedGSTTableauEmitter
 import PNP.ClockedOracle
 import PNP.ClockedSearch
 import PNP.CloseParameters
+import PNP.CoNPInAMCollapseBHZ87Atlas
 import PNP.CoNPQuestionsAndKPT
 import PNP.CodedClockedFamily
 import PNP.CodedTableMachine
