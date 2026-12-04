@@ -1290,6 +1290,7 @@ import PNP.MatrixMulTensorRankHK71Atlas
 import PNP.MatrixProductLBRaz03Atlas
 import PNP.MatrixProofComplexityAtlas
 import PNP.MatrixRankBarrierAtlas
+import PNP.MaxSNPCompletenessPY91Atlas
 import PNP.MemoizedDPLLAndCachingAtlas
 import PNP.MerlinArthurProofSystemsAndCollapse
 import PNP.MethodOfApproximationsBarrierAtlas
@@ -1511,6 +1512,10 @@ import PNP.PV1ToExtendedFregeVectorAlgebra
 import PNP.PV76BoundedFanInCircuitSimCore
 import PNP.PV76CircuitSizeNonlinearDepthTheorem
 import PNP.PV76DAGSeparatorAndDepthCore
+import PNP.PY91ConstantApproxAndAPXCore
+import PNP.PY91MaxCutAndPTASCollapseTheorem
+import PNP.PY91MaxSNPAndLReductionCore
+import PNP.PY91MaxSNPCompletenessTheorem
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.ParallelMISKarpWigderson85Atlas
 import PNP.ParallelPolyEvalHyafil79Atlas
