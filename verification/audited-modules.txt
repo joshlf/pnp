@@ -538,6 +538,7 @@ PNP.CDCLRestartsEquivDAGRes
 PNP.CDCLWidthAndRestartsAtlas
 PNP.CEIDegreeBoundedGroebnerAlg
 PNP.CEIResWidthToPCDegreeAndAutom
+PNP.CFGParsingBMMValiant75Lee02Atlas
 PNP.CFKMPLowDiscrepancyLiftingTheorem
 PNP.CFKMPTwoSidedDensityRestoreCore
 PNP.CKLMPseudorandomGadgetCore
@@ -1160,6 +1161,7 @@ PNP.LanguageTransport
 PNP.LauriaNordstromColoringGroebnerLB
 PNP.LearningToLowerBoundsFK09Atlas
 PNP.LeastNumberPrincipleSeparations
+PNP.Lee02BMMToCFGParsingTheorem
 PNP.LeivantMarionTieredPSpace
 PNP.LeivantMarionTieredPSpaceBridge
 PNP.LeivantMarionTieredPSpaceCore
@@ -2102,6 +2104,8 @@ PNP.VTC0ToVNLCounting
 PNP.Vadhan04AveragingSamplerCore
 PNP.Vadhan04LocalExtractorAndBSMTheorem
 PNP.Vadhan04SampleThenExtractCore
+PNP.Val75CNFNonAssocClosureCore
+PNP.Val75SubcubicDivideConquerCore
 PNP.Valiant84MajorityAmplifyCore
 PNP.Valiant84RandomFormulaTreeCore
 PNP.Valiant84ShortMonotoneMajTheorem

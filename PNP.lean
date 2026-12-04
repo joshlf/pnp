@@ -537,6 +537,7 @@ import PNP.CDCLRestartsEquivDAGRes
 import PNP.CDCLWidthAndRestartsAtlas
 import PNP.CEIDegreeBoundedGroebnerAlg
 import PNP.CEIResWidthToPCDegreeAndAutom
+import PNP.CFGParsingBMMValiant75Lee02Atlas
 import PNP.CFKMPLowDiscrepancyLiftingTheorem
 import PNP.CFKMPTwoSidedDensityRestoreCore
 import PNP.CKLMPseudorandomGadgetCore
@@ -1159,6 +1160,7 @@ import PNP.LanguageTransport
 import PNP.LauriaNordstromColoringGroebnerLB
 import PNP.LearningToLowerBoundsFK09Atlas
 import PNP.LeastNumberPrincipleSeparations
+import PNP.Lee02BMMToCFGParsingTheorem
 import PNP.LeivantMarionTieredPSpace
 import PNP.LeivantMarionTieredPSpaceBridge
 import PNP.LeivantMarionTieredPSpaceCore
@@ -2101,6 +2103,8 @@ import PNP.VTC0ToVNLCounting
 import PNP.Vadhan04AveragingSamplerCore
 import PNP.Vadhan04LocalExtractorAndBSMTheorem
 import PNP.Vadhan04SampleThenExtractCore
+import PNP.Val75CNFNonAssocClosureCore
+import PNP.Val75SubcubicDivideConquerCore
 import PNP.Valiant84MajorityAmplifyCore
 import PNP.Valiant84RandomFormulaTreeCore
 import PNP.Valiant84ShortMonotoneMajTheorem
