@@ -217,6 +217,9 @@ import PNP.BF99ProbabilisticErrorGapTheorem
 import PNP.BFNWLowDegreeExtensionCore
 import PNP.BFNWPublishableProofsCollapse
 import PNP.BFNWSubexpDerandomizationCore
+import PNP.BFPRT73ComparisonModelCore
+import PNP.BFPRT73MedianOfMediansCore
+import PNP.BFPRT73SelectionLowerBoundsTheorem
 import PNP.BFS09AdviceHierarchyCore
 import PNP.BFS09BPExpAndOracleBarrierTheorem
 import PNP.BFS09NExpAndMAExpAdviceLBCore
@@ -1264,6 +1267,7 @@ import PNP.LightLinearLogicStrat
 import PNP.LightLinearLogicTokens
 import PNP.LinearAlgebraProofSystemCore
 import PNP.LinearAndInputResSeparations
+import PNP.LinearSelectionBFPRT73Atlas
 import PNP.LinearTimeDetVsNondetPPST83Atlas
 import PNP.Lipton91AvgToWorstPermCore
 import PNP.Lipton91PermAverageCaseHardTheorem

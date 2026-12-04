@@ -216,6 +216,9 @@ PNP.BF99ProbabilisticErrorGapTheorem
 PNP.BFNWLowDegreeExtensionCore
 PNP.BFNWPublishableProofsCollapse
 PNP.BFNWSubexpDerandomizationCore
+PNP.BFPRT73ComparisonModelCore
+PNP.BFPRT73MedianOfMediansCore
+PNP.BFPRT73SelectionLowerBoundsTheorem
 PNP.BFS09AdviceHierarchyCore
 PNP.BFS09BPExpAndOracleBarrierTheorem
 PNP.BFS09NExpAndMAExpAdviceLBCore
@@ -1263,6 +1266,7 @@ PNP.LightLinearLogicStrat
 PNP.LightLinearLogicTokens
 PNP.LinearAlgebraProofSystemCore
 PNP.LinearAndInputResSeparations
+PNP.LinearSelectionBFPRT73Atlas
 PNP.LinearTimeDetVsNondetPPST83Atlas
 PNP.Lipton91AvgToWorstPermCore
 PNP.Lipton91PermAverageCaseHardTheorem
