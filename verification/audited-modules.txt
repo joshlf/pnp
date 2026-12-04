@@ -20,6 +20,7 @@ PNP.ABSRWUnifiedProofSpaceCore
 PNP.AC02FregeResXorSim
 PNP.AC02FregeWRPBarrier
 PNP.AC02FregeWRPBarrierCore
+PNP.AC0AverageSensitivityBoppana97Atlas
 PNP.AC0FregeDepthHierarchyAtlas
 PNP.AC0FregeDepthHierarchyLB
 PNP.AC0FregeMultiSwitchingCore
@@ -423,6 +424,9 @@ PNP.BonfanteMarionSupInterpretationsComp
 PNP.BonfanteMarionSupInterpretationsCore
 PNP.BonfanteMarionSupInterpretationsDP
 PNP.BonfanteMarionSupInterpretationsLinear
+PNP.Boppana97AC0AvgSensTheorem
+PNP.Boppana97AverageSensitivityCore
+PNP.Boppana97DNFInfluenceBoundCore
 PNP.Borodin77DepthSpaceCore
 PNP.Borodin77SavitchMatrixSquareCore
 PNP.Borodin77SpaceDepthEquivTheorem
