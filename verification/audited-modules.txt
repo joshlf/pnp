@@ -433,6 +433,9 @@ PNP.BonfanteMarionSupInterpretationsCore
 PNP.BonfanteMarionSupInterpretationsDP
 PNP.BonfanteMarionSupInterpretationsLinear
 PNP.BooleanBranchingProgramAjtai05Atlas
+PNP.Boppana86MonotoneDepthCircuitCore
+PNP.Boppana86MonotoneThresholdTheorem
+PNP.Boppana86ThresholdCollapseCore
 PNP.Boppana97AC0AvgSensTheorem
 PNP.Boppana97AverageSensitivityCore
 PNP.Boppana97DNFInfluenceBoundCore
@@ -1244,6 +1247,7 @@ PNP.MonotoneSequentMLKCore
 PNP.MonotoneSpanProgramAndKWCore
 PNP.MonotoneSpanProgramsGal01Atlas
 PNP.MonotoneTFNPDualityAtlas
+PNP.MonotoneThresholdBoppana86Atlas
 PNP.MonotoneUnsatCertificateCore
 PNP.MonotoneVsNonMonotoneGapAtlas
 PNP.MonotoneVsNonMonotoneProofsAtlas
