@@ -619,6 +619,7 @@ PNP.CookThapenPVReplacementBarrier
 PNP.CookUrquhartIPVOmegaRealizability
 PNP.CookUrquhartPVOmegaCore
 PNP.CountMV0Independence
+PNP.CountSampleEquivJVV86Atlas
 PNP.CounterexampleSearch
 PNP.CountingAxiomsVsGatesAtlas
 PNP.CriticalBlockSensitivityAtlas
@@ -1013,6 +1014,9 @@ PNP.IntuitionisticSequentLJAndHarropCore
 PNP.IntuitionisticVsClassicalFregeSeparation
 PNP.InvariancePrincipleMOO10Atlas
 PNP.IteratedMatrixMultCore
+PNP.JVV86ApproxCountFromSamplerCore
+PNP.JVV86CountSampleEquivTheorem
+PNP.JVV86SelfReducibleTreeCore
 PNP.JerabekAPC1FactoringAndSqrtWitness
 PNP.JerabekCutFreeKSQuasiPolySim
 PNP.JerabekModSqrtToFactoringReduction

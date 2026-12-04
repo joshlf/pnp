@@ -618,6 +618,7 @@ import PNP.CookThapenPVReplacementBarrier
 import PNP.CookUrquhartIPVOmegaRealizability
 import PNP.CookUrquhartPVOmegaCore
 import PNP.CountMV0Independence
+import PNP.CountSampleEquivJVV86Atlas
 import PNP.CounterexampleSearch
 import PNP.CountingAxiomsVsGatesAtlas
 import PNP.CriticalBlockSensitivityAtlas
@@ -1012,6 +1013,9 @@ import PNP.IntuitionisticSequentLJAndHarropCore
 import PNP.IntuitionisticVsClassicalFregeSeparation
 import PNP.InvariancePrincipleMOO10Atlas
 import PNP.IteratedMatrixMultCore
+import PNP.JVV86ApproxCountFromSamplerCore
+import PNP.JVV86CountSampleEquivTheorem
+import PNP.JVV86SelfReducibleTreeCore
 import PNP.JerabekAPC1FactoringAndSqrtWitness
 import PNP.JerabekCutFreeKSQuasiPolySim
 import PNP.JerabekModSqrtToFactoringReduction
