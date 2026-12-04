@@ -1488,6 +1488,9 @@ import PNP.PigeonDanceReduction
 import PNP.PigeonholeSurplusPhaseTransitionAtlas
 import PNP.PigeonholeTreeResolution
 import PNP.PigeonholeVariantsAndTFNPAtlas
+import PNP.Pipp79NCSCSimultaneousTheorem
+import PNP.Pipp79ObliviousCircuitEquivCore
+import PNP.Pipp79SimultaneousBoundsCore
 import PNP.PippengerFischerBlockShiftSimulation
 import PNP.PippengerFischerObliviousTMCore
 import PNP.PippengerFischerTLogTCircuitTheorem
@@ -1843,6 +1846,7 @@ import PNP.ShpilkaWigdersonQuadraticDepth3LB
 import PNP.Sigma2bNormalForm
 import PNP.SignRankAC0RazborovSherstov10Atlas
 import PNP.SimplexDAGLiftingCore
+import PNP.SimultaneousResourceBoundsPipp79Atlas
 import PNP.SingletonAutomata
 import PNP.SipserDepthPHPUpperBound
 import PNP.SipserDepthTautologiesCore
