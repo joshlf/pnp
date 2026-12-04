@@ -514,6 +514,9 @@ import PNP.BranchAndCutSlabGeometryCore
 import PNP.BranchWidthResolutionDichotomyAtlas
 import PNP.BrokenMosquitoScreenRealLB
 import PNP.BruscoliGuglielmiSKSEquivFrege
+import PNP.Brzoz64ACIFinitenessAndDFACore
+import PNP.Brzoz64DoubleReversalMinTheorem
+import PNP.Brzoz64ExtendedRegexDerivCore
 import PNP.BunThalerAC0ApproxDegreeLB
 import PNP.BunThalerAndOrDualConstruction
 import PNP.BunThalerDualCompositionCore
@@ -1791,6 +1794,7 @@ import PNP.RealCommunicationAndDAGProtocolCore
 import PNP.RealCommunicationLiftingSpaceAtlas
 import PNP.ReckhowBasisIndependenceTheorem
 import PNP.RectangleDAGCore
+import PNP.RegexDerivativesBrzozowski64Atlas
 import PNP.RegexSquaringExpSpaceMS72Atlas
 import PNP.RegisterMachineBlock
 import PNP.RegularArithmeticFormulasKSSAtlas

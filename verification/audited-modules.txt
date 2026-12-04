@@ -515,6 +515,9 @@ PNP.BranchAndCutSlabGeometryCore
 PNP.BranchWidthResolutionDichotomyAtlas
 PNP.BrokenMosquitoScreenRealLB
 PNP.BruscoliGuglielmiSKSEquivFrege
+PNP.Brzoz64ACIFinitenessAndDFACore
+PNP.Brzoz64DoubleReversalMinTheorem
+PNP.Brzoz64ExtendedRegexDerivCore
 PNP.BunThalerAC0ApproxDegreeLB
 PNP.BunThalerAndOrDualConstruction
 PNP.BunThalerDualCompositionCore
@@ -1792,6 +1795,7 @@ PNP.RealCommunicationAndDAGProtocolCore
 PNP.RealCommunicationLiftingSpaceAtlas
 PNP.ReckhowBasisIndependenceTheorem
 PNP.RectangleDAGCore
+PNP.RegexDerivativesBrzozowski64Atlas
 PNP.RegexSquaringExpSpaceMS72Atlas
 PNP.RegisterMachineBlock
 PNP.RegularArithmeticFormulasKSSAtlas
