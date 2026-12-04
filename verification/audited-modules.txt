@@ -950,6 +950,10 @@ PNP.GraphColoringProofComplexityAtlas
 PNP.GraphIndependentSetProofComplexityAtlas
 PNP.GraphKColoringCNFCore
 PNP.GraphOrderingPrincipleCore
+PNP.Greib65CFGAndLeftRecCore
+PNP.Greib65GreibachTransformCore
+PNP.Greib65RealTimePDATheorem
+PNP.GreibachNormalForm65Atlas
 PNP.GridTseitinAC0FregeAtlas
 PNP.GridTseitinBlockAndKTreeCore
 PNP.GrigorievHirschPHPFormulaProof

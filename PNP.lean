@@ -949,6 +949,10 @@ import PNP.GraphColoringProofComplexityAtlas
 import PNP.GraphIndependentSetProofComplexityAtlas
 import PNP.GraphKColoringCNFCore
 import PNP.GraphOrderingPrincipleCore
+import PNP.Greib65CFGAndLeftRecCore
+import PNP.Greib65GreibachTransformCore
+import PNP.Greib65RealTimePDATheorem
+import PNP.GreibachNormalForm65Atlas
 import PNP.GridTseitinAC0FregeAtlas
 import PNP.GridTseitinBlockAndKTreeCore
 import PNP.GrigorievHirschPHPFormulaProof
