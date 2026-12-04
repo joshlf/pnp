@@ -69,6 +69,9 @@ PNP.APC1RandomizedComplexity
 PNP.APC1WitnessingAndPPLS
 PNP.APC1WitnessingCore
 PNP.APC2HigherApproxCounting
+PNP.AW85IteratedSimplificationCore
+PNP.AW85KWiseRestrictionCore
+PNP.AW85SubexpAC0DerandTheorem
 PNP.AbstractBehavioralSwitch
 PNP.AffineOracleMachines
 PNP.AffineRelativizationBarrier
@@ -2036,6 +2039,7 @@ PNP.UnaryVsBinaryPigeonholeDichotomy
 PNP.UnconditionalAdviceBoundsBFS09Atlas
 PNP.UnextractableInvariants
 PNP.UnifiedPropositionalSpaceABSRWAtlas
+PNP.UniformAC0DerandAjtaiWigderson85Atlas
 PNP.UniformDerandIW01Atlas
 PNP.UniformEPrMANearMaxBounds
 PNP.UniformEPrMANearMaxCheck

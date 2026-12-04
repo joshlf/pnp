@@ -70,6 +70,9 @@ import PNP.APC1RandomizedComplexity
 import PNP.APC1WitnessingAndPPLS
 import PNP.APC1WitnessingCore
 import PNP.APC2HigherApproxCounting
+import PNP.AW85IteratedSimplificationCore
+import PNP.AW85KWiseRestrictionCore
+import PNP.AW85SubexpAC0DerandTheorem
 import PNP.AbstractBehavioralSwitch
 import PNP.AffineOracleMachines
 import PNP.AffineRelativizationBarrier
@@ -2037,6 +2040,7 @@ import PNP.UnaryVsBinaryPigeonholeDichotomy
 import PNP.UnconditionalAdviceBoundsBFS09Atlas
 import PNP.UnextractableInvariants
 import PNP.UnifiedPropositionalSpaceABSRWAtlas
+import PNP.UniformAC0DerandAjtaiWigderson85Atlas
 import PNP.UniformDerandIW01Atlas
 import PNP.UniformEPrMANearMaxBounds
 import PNP.UniformEPrMANearMaxCheck
