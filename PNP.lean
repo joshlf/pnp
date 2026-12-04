@@ -897,6 +897,9 @@ import PNP.HG91NOFAndCliqueThresholdLB
 import PNP.HG91SmallDepthThresholdCore
 import PNP.HHLAffineSubspaceFourierCore
 import PNP.HHLXORProtocolToPDTReduction
+import PNP.HPV77ComputationDAGPebbleCore
+import PNP.HPV77SublinearPebbleStrategyCore
+import PNP.HPV77TimeSpaceSimulationTheorem
 import PNP.HRST17AverageCaseDepthHierarchyTheorem
 import PNP.HRST17ProjectionSwitchingCore
 import PNP.HRST17SipserFunctionCore
@@ -1889,6 +1892,7 @@ import PNP.TardosNonMonotonePolyCircuitAndGap
 import PNP.TextbookHAEquivalence
 import PNP.ThresholdAndNaturalProofsFrontier
 import PNP.ThresholdGateRestrictionCore
+import PNP.TimeVersusSpaceHPV77Atlas
 import PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 import PNP.TranslationErasure
 import PNP.TreeCPCommunicationCore

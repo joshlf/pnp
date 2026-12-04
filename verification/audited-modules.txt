@@ -898,6 +898,9 @@ PNP.HG91NOFAndCliqueThresholdLB
 PNP.HG91SmallDepthThresholdCore
 PNP.HHLAffineSubspaceFourierCore
 PNP.HHLXORProtocolToPDTReduction
+PNP.HPV77ComputationDAGPebbleCore
+PNP.HPV77SublinearPebbleStrategyCore
+PNP.HPV77TimeSpaceSimulationTheorem
 PNP.HRST17AverageCaseDepthHierarchyTheorem
 PNP.HRST17ProjectionSwitchingCore
 PNP.HRST17SipserFunctionCore
@@ -1890,6 +1893,7 @@ PNP.TardosNonMonotonePolyCircuitAndGap
 PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier
 PNP.ThresholdGateRestrictionCore
+PNP.TimeVersusSpaceHPV77Atlas
 PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 PNP.TranslationErasure
 PNP.TreeCPCommunicationCore
