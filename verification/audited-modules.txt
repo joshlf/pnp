@@ -249,6 +249,9 @@ PNP.BIKPRSCrossModulusDesignLowerBound
 PNP.BIKPRSModularCountingNSBasisCore
 PNP.BIPSFBDDAndCachingLowerBounds
 PNP.BIPSFormulaCachingSeparations
+PNP.BIS90AC0FOBitEquivalenceTheorem
+PNP.BIS90DlogtimeUniformityCore
+PNP.BIS90FirstOrderBitLogicCore
 PNP.BISIndependentSetCNFCore
 PNP.BISIndependentSetWidthAndSizeLB
 PNP.BISRandomGraphExtensionCore
@@ -2099,6 +2102,7 @@ PNP.UniformOUPCore
 PNP.UniformPermanentACC0AG94Atlas
 PNP.UniformSATRefuter
 PNP.UniformTC0ArithmeticLowerBounds
+PNP.UniformityWithinNC1BIS90Atlas
 PNP.UniversalMachineNKt
 PNP.UniversalRelationKRWLowerBound
 PNP.UnrestrictedHomogDepth4Atlas

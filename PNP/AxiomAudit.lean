@@ -250,6 +250,9 @@ import PNP.BIKPRSCrossModulusDesignLowerBound
 import PNP.BIKPRSModularCountingNSBasisCore
 import PNP.BIPSFBDDAndCachingLowerBounds
 import PNP.BIPSFormulaCachingSeparations
+import PNP.BIS90AC0FOBitEquivalenceTheorem
+import PNP.BIS90DlogtimeUniformityCore
+import PNP.BIS90FirstOrderBitLogicCore
 import PNP.BISIndependentSetCNFCore
 import PNP.BISIndependentSetWidthAndSizeLB
 import PNP.BISRandomGraphExtensionCore
@@ -2100,6 +2103,7 @@ import PNP.UniformOUPCore
 import PNP.UniformPermanentACC0AG94Atlas
 import PNP.UniformSATRefuter
 import PNP.UniformTC0ArithmeticLowerBounds
+import PNP.UniformityWithinNC1BIS90Atlas
 import PNP.UniversalMachineNKt
 import PNP.UniversalRelationKRWLowerBound
 import PNP.UnrestrictedHomogDepth4Atlas
