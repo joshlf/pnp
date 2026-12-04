@@ -939,6 +939,9 @@ PNP.HrubesTzameretArithProofCore
 PNP.HrubesTzameretDetIdentitiesProofs
 PNP.HrubesTzameretMatrixInverseCore
 PNP.HrubesWigdersonMatrixInvFormulaLB
+PNP.Hyafil79ArithCircuitDegreeCore
+PNP.Hyafil79BalancedDecompositionCore
+PNP.Hyafil79ParallelPolyEvalTheorem
 PNP.HypergraphEntropyFormulaAtlas
 PNP.IK10ConstructiveConcentrationTheorem
 PNP.IK10MomentMethodChernoffCore
@@ -1396,6 +1399,7 @@ PNP.PV76CircuitSizeNonlinearDepthTheorem
 PNP.PV76DAGSeparatorAndDepthCore
 PNP.ParallelKtAndWeakProofBarrier
 PNP.ParallelMISKarpWigderson85Atlas
+PNP.ParallelPolyEvalHyafil79Atlas
 PNP.ParameterizedProofComplexityAtlas
 PNP.ParameterizedProofSystemsCore
 PNP.ParisWilkieAC0FregeCore
