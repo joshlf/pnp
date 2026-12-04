@@ -569,6 +569,9 @@ import PNP.CKLMUniformityAndHittingCore
 import PNP.CKSAPTimeEqPSPACETheorem
 import PNP.CKSAlternatingTMCore
 import PNP.CKSAlternatingTimeVsSpaceCore
+import PNP.CS63ChomskySchutzenbergerTheorem
+import PNP.CS63DyckAndCFGCore
+import PNP.CS63ParseTreeBracketEncodingCore
 import PNP.CSPProofComplexityCore
 import PNP.CSPProofComplexityDichotomyAtlas
 import PNP.CSV84AC0ReducibilityCore
@@ -587,6 +590,7 @@ import PNP.CatalyticComputingBCKLS14Atlas
 import PNP.Certificates
 import PNP.Challenge
 import PNP.ChokepointFrontierSynthesis
+import PNP.ChomskySchutzenberger63Atlas
 import PNP.ChvatalGomoryRankBounds
 import PNP.ChvatalGomoryRankCore
 import PNP.ChvatalSzemerediRandomResLB
