@@ -21,6 +21,7 @@ PNP.AC02FregeResXorSim
 PNP.AC02FregeWRPBarrier
 PNP.AC02FregeWRPBarrierCore
 PNP.AC0AverageSensitivityBoppana97Atlas
+PNP.AC0DepthHierarchyHRST17Atlas
 PNP.AC0FregeDepthHierarchyAtlas
 PNP.AC0FregeDepthHierarchyLB
 PNP.AC0FregeMultiSwitchingCore
@@ -889,6 +890,9 @@ PNP.HG91NOFAndCliqueThresholdLB
 PNP.HG91SmallDepthThresholdCore
 PNP.HHLAffineSubspaceFourierCore
 PNP.HHLXORProtocolToPDTReduction
+PNP.HRST17AverageCaseDepthHierarchyTheorem
+PNP.HRST17ProjectionSwitchingCore
+PNP.HRST17SipserFunctionCore
 PNP.HYElementarySymmetricFormulaLB
 PNP.HYHomogeneousVsNonHomogeneousSeps
 PNP.HajosCalculusCore
