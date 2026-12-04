@@ -1659,6 +1659,9 @@ PNP.RSUVV1ForwardCompiler
 PNP.RW92DisjointnessToMatchingRedCore
 PNP.RW92LinearMatchingDepthLBTheorem
 PNP.RW92MatchingKWGameCore
+PNP.Rack78CoveringInductionCore
+PNP.Rack78EXPSPACEComplexityTheorem
+PNP.Rack78VectorAddSysCore
 PNP.RamseyBoundedArithAndTFNP
 PNP.RamseyFregeUpperBounds
 PNP.RamseyIndSetApproxBoppanaHalldorsson92Atlas
@@ -2052,6 +2055,7 @@ PNP.UrquhartTseitinAndPHPDepthLB
 PNP.V0AndV1LocalSearchWitnessing
 PNP.V0ExtSubstCong
 PNP.V0V1SearchPrincipleExtensions
+PNP.VASCoverabilityRackoff78Atlas
 PNP.VLAndVNLCharacterizations
 PNP.VLAndVNLCompletenessCompilers
 PNP.VLAndVNLGraphPacking
