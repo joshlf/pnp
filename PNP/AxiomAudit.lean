@@ -78,6 +78,7 @@ import PNP.AlekhnovichRazborovWPHardness
 import PNP.AlgebraicAutomatabilityHardness
 import PNP.AlgebraicBlockLifting
 import PNP.AlgebraicChasmAndVPBarrierAtlas
+import PNP.AlgebraicCompTreeBenOr83Atlas
 import PNP.AlgebraicEquationalFregeCore
 import PNP.AlgebraicEquationalFregeDefs
 import PNP.AlgebraicF2PolyWordCore
@@ -293,6 +294,9 @@ import PNP.BeigelTaruiModulusPolyCore
 import PNP.BeigelTaruiTodaModElimCore
 import PNP.BellantoniCookFPCharacterization
 import PNP.BellantoniCookSafeRecCore
+import PNP.BenOr83AlgebraicCompTreeCore
+import PNP.BenOr83ElementDistinctnessLBTheorem
+import PNP.BenOr83MilnorThomBettiCore
 import PNP.BenOrCleveFormulaToSL3Compiler
 import PNP.BenOrCleveThreeRegisterCore
 import PNP.BenOrCleveWidth3ABPEquivalence
