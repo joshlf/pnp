@@ -462,6 +462,9 @@ PNP.BonfanteMarionSupInterpretationsCore
 PNP.BonfanteMarionSupInterpretationsDP
 PNP.BonfanteMarionSupInterpretationsLinear
 PNP.BooleanBranchingProgramAjtai05Atlas
+PNP.Bopp85AmplificationBoundsCore
+PNP.Bopp85OptimalReadOnceLBTheorem
+PNP.Bopp85ReadOnceAmpCore
 PNP.Boppana86MonotoneDepthCircuitCore
 PNP.Boppana86MonotoneThresholdTheorem
 PNP.Boppana86ThresholdCollapseCore
@@ -1587,6 +1590,7 @@ PNP.PresburgerUpperBoundBerman80Atlas
 PNP.PrimeVsCompositeACC0BarrierAtlas
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
+PNP.ProbFormulaAmpBoppana85Atlas
 PNP.ProbabilisticAC0AjtaiBenOr84Atlas
 PNP.ProbabilisticBoundedArithmeticAPX1
 PNP.ProbabilisticHierarchyFS04Atlas

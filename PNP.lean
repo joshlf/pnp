@@ -461,6 +461,9 @@ import PNP.BonfanteMarionSupInterpretationsCore
 import PNP.BonfanteMarionSupInterpretationsDP
 import PNP.BonfanteMarionSupInterpretationsLinear
 import PNP.BooleanBranchingProgramAjtai05Atlas
+import PNP.Bopp85AmplificationBoundsCore
+import PNP.Bopp85OptimalReadOnceLBTheorem
+import PNP.Bopp85ReadOnceAmpCore
 import PNP.Boppana86MonotoneDepthCircuitCore
 import PNP.Boppana86MonotoneThresholdTheorem
 import PNP.Boppana86ThresholdCollapseCore
@@ -1586,6 +1589,7 @@ import PNP.PresburgerUpperBoundBerman80Atlas
 import PNP.PrimeVsCompositeACC0BarrierAtlas
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
+import PNP.ProbFormulaAmpBoppana85Atlas
 import PNP.ProbabilisticAC0AjtaiBenOr84Atlas
 import PNP.ProbabilisticBoundedArithmeticAPX1
 import PNP.ProbabilisticHierarchyFS04Atlas
