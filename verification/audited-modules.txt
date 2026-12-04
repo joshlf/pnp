@@ -278,8 +278,11 @@ PNP.BSSV03SuperlinearTimeSpaceLBTheorem
 PNP.BSWWidthBoundedResAutomator
 PNP.BSWWidthSizeAndExpanderRes
 PNP.BT88AperiodicMonoidAC0Equiv
+PNP.BT88HankelLocatorCore
 PNP.BT88MonoidProgramCore
+PNP.BT88PrimeEvaluationCore
 PNP.BT88SolvableMonoidACC0Equiv
+PNP.BT88SparsePolyInterpolationTheorem
 PNP.BalancedTreeFregeDivConq
 PNP.BasisFormulaBalancing
 PNP.BatcherMonotoneThresholdProofs
@@ -1865,6 +1868,7 @@ PNP.SpaceDepthRelatingBorodin77Atlas
 PNP.SpaceTimeDerandomizationNisan94Atlas
 PNP.SparseCompleteSetsFortune79Atlas
 PNP.SparseIdentityTestingKS01Atlas
+PNP.SparsePolyInterpBenOrTiwari88Atlas
 PNP.SparsificationAndFineGrainedETHAtlas
 PNP.SpiraFormulaBalancing
 PNP.SqrtSpaceTimeSimulationRW25Atlas

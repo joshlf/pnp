@@ -277,8 +277,11 @@ import PNP.BSSV03SuperlinearTimeSpaceLBTheorem
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BT88AperiodicMonoidAC0Equiv
+import PNP.BT88HankelLocatorCore
 import PNP.BT88MonoidProgramCore
+import PNP.BT88PrimeEvaluationCore
 import PNP.BT88SolvableMonoidACC0Equiv
+import PNP.BT88SparsePolyInterpolationTheorem
 import PNP.BalancedTreeFregeDivConq
 import PNP.BasisFormulaBalancing
 import PNP.BatcherMonotoneThresholdProofs
@@ -1864,6 +1867,7 @@ import PNP.SpaceDepthRelatingBorodin77Atlas
 import PNP.SpaceTimeDerandomizationNisan94Atlas
 import PNP.SparseCompleteSetsFortune79Atlas
 import PNP.SparseIdentityTestingKS01Atlas
+import PNP.SparsePolyInterpBenOrTiwari88Atlas
 import PNP.SparsificationAndFineGrainedETHAtlas
 import PNP.SpiraFormulaBalancing
 import PNP.SqrtSpaceTimeSimulationRW25Atlas
