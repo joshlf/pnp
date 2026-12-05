@@ -1121,6 +1121,7 @@ PNP.IndexedBoolReaderPosition
 PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
 PNP.InductiveTimeSpaceRW06Atlas
+PNP.InherentAmbiguityOgden68Atlas
 PNP.InstanceCompressionFS11Atlas
 PNP.InteractiveAlternationFL93Atlas
 PNP.InteractiveAndProbabilisticProofAtlas
@@ -1491,6 +1492,9 @@ PNP.OS07MonotoneDTLearningTheorem
 PNP.ObjectLogic
 PNP.ObliviousSymmetricKannan
 PNP.ObliviousTMCircuitPF79Atlas
+PNP.Ogden68InherentAmbiguityTheorem
+PNP.Ogden68OgdensLemmaCore
+PNP.Ogden68ParseTreeBranchCore
 PNP.OgiwaraWatanabeLeftSetCore
 PNP.OgiwaraWatanabePeqNPTheorem
 PNP.OgiwaraWatanabeTreePruningCore

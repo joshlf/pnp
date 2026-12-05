@@ -1120,6 +1120,7 @@ import PNP.IndexedBoolReaderPosition
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderRestoreConfinement
 import PNP.InductiveTimeSpaceRW06Atlas
+import PNP.InherentAmbiguityOgden68Atlas
 import PNP.InstanceCompressionFS11Atlas
 import PNP.InteractiveAlternationFL93Atlas
 import PNP.InteractiveAndProbabilisticProofAtlas
@@ -1490,6 +1491,9 @@ import PNP.OS07MonotoneDTLearningTheorem
 import PNP.ObjectLogic
 import PNP.ObliviousSymmetricKannan
 import PNP.ObliviousTMCircuitPF79Atlas
+import PNP.Ogden68InherentAmbiguityTheorem
+import PNP.Ogden68OgdensLemmaCore
+import PNP.Ogden68ParseTreeBranchCore
 import PNP.OgiwaraWatanabeLeftSetCore
 import PNP.OgiwaraWatanabePeqNPTheorem
 import PNP.OgiwaraWatanabeTreePruningCore
