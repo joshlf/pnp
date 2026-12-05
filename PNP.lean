@@ -691,6 +691,7 @@ import PNP.CountSampleEquivJVV86Atlas
 import PNP.CounterexampleSearch
 import PNP.CountingAxiomsVsGatesAtlas
 import PNP.CoverabilityTreeKarpMiller69Atlas
+import PNP.CreativeIsomorphismMyhill55Atlas
 import PNP.CriticalBlockSensitivityAtlas
 import PNP.CriticalBlockSensitivityCore
 import PNP.CuttingPlanesAutomatabilityHardness
@@ -1427,6 +1428,9 @@ import PNP.MultilinearTseitinAndSeparations
 import PNP.MultipartyNOFAndLSProtocolCore
 import PNP.MultiplexorAndKRWToPNotInNC1
 import PNP.MultivariateHenselFactorLifting
+import PNP.Myhill55CreativeCompletenessTheorem
+import PNP.Myhill55IsomorphismTheoremCore
+import PNP.Myhill55ReducibilityAndIsoCore
 import PNP.NOFThresholdSimulationCore
 import PNP.NPHardnessAmpODonnell04Atlas
 import PNP.NPInPPolyProvabilityAtlas

@@ -692,6 +692,7 @@ PNP.CountSampleEquivJVV86Atlas
 PNP.CounterexampleSearch
 PNP.CountingAxiomsVsGatesAtlas
 PNP.CoverabilityTreeKarpMiller69Atlas
+PNP.CreativeIsomorphismMyhill55Atlas
 PNP.CriticalBlockSensitivityAtlas
 PNP.CriticalBlockSensitivityCore
 PNP.CuttingPlanesAutomatabilityHardness
@@ -1428,6 +1429,9 @@ PNP.MultilinearTseitinAndSeparations
 PNP.MultipartyNOFAndLSProtocolCore
 PNP.MultiplexorAndKRWToPNotInNC1
 PNP.MultivariateHenselFactorLifting
+PNP.Myhill55CreativeCompletenessTheorem
+PNP.Myhill55IsomorphismTheoremCore
+PNP.Myhill55ReducibilityAndIsoCore
 PNP.NOFThresholdSimulationCore
 PNP.NPHardnessAmpODonnell04Atlas
 PNP.NPInPPolyProvabilityAtlas
