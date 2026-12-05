@@ -1459,7 +1459,7 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Includes Lean~4 formalizations of original-bivalence FLP asynchronous consensus impossibility (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Distributed/\allowbreak{}FLP/\allowbreak{}\{Bivalence,\allowbreak{}Original\}.lean}, 420+189=609 lines, zero \texttt{sorry}, November~2026: \texttt{mTr\_comm}, \texttt{exists\_bivalent\_start}, \texttt{exists\_bivalent\_recvMsg}, \texttt{flp\_impossibility}, \texttt{flp\_original}), general $(f+1)$-round synchronous FloodSet crash consensus (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Distributed/\allowbreak{}FloodSet.lean}, 367 lines, zero \texttt{sorry}: \texttt{floodSet\_solves}, paired with \texttt{CrashConsensus.lean} and \texttt{CrashConsensusRounds.lean} \texttt{f\_add\_one\_le\_of\_solves}), metric TSP and knapsack approximation (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Approximation/\allowbreak{}\{MetricTSP,\allowbreak{}MetricTSPMatching,\allowbreak{}MetricTSPPrim,\allowbreak{}KnapsackFPTAS\}.lean}), Hamiltonian-cycle-to-TSP reduction (\texttt{Graph/\allowbreak{}HamiltonianCycleToTsp.lean}), quadtree structures/packing (\texttt{DataStructures/\allowbreak{}Quadtree/*}, \texttt{Geometry/\allowbreak{}QuadtreePacking.lean}), deterministic Rabin--Karp rolling-hash (\texttt{StringMatching/\allowbreak{}RabinKarp.lean}, 715 lines, zero \texttt{sorry}), Boyer--Moore string search (\texttt{StringMatching/\allowbreak{}BoyerMoore/\allowbreak{}\{Preprocessing,\allowbreak{}Basic,\allowbreak{}Complexity\}.lean}, 1,680 lines, zero \texttt{sorry}: reverse-Z preprocessing, all-occurrences matcher with \texttt{TimeM}, repeated-symbol quadratic and sublinear witnesses), classical string matchers (\texttt{StringMatching/\allowbreak{}\{AhoCorasick,\allowbreak{}KnuthMorrisPratt,\allowbreak{}ZAlgorithm\}.lean}), and Miller--Rabin primality (\texttt{NumberTheory/\allowbreak{}MillerRabin*.lean})},
+  note         = {Includes Lean~4 formalizations of classical computability special sets and isomorphism (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}\{SpecialSets,\allowbreak{}SimpleExistence,\allowbreak{}ImmuneExistence,\allowbreak{}MyhillIsomorphism,\allowbreak{}Degrees\}.lean}, zero \texttt{sorry}, verified at commit \texttt{ad52a65d}, with \texttt{WantedExt/\allowbreak{}TheoryOfComputation/\allowbreak{}FriedbergMuchnik.lean} still unproved), original-bivalence FLP asynchronous consensus impossibility (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Distributed/\allowbreak{}FLP/\allowbreak{}\{Bivalence,\allowbreak{}Original\}.lean}, 420+189=609 lines, zero \texttt{sorry}, November~2026: \texttt{mTr\_comm}, \texttt{exists\_bivalent\_start}, \texttt{exists\_bivalent\_recvMsg}, \texttt{flp\_impossibility}, \texttt{flp\_original}), general $(f+1)$-round synchronous FloodSet crash consensus (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Distributed/\allowbreak{}FloodSet.lean}, 367 lines, zero \texttt{sorry}: \texttt{floodSet\_solves}, paired with \texttt{CrashConsensus.lean} and \texttt{CrashConsensusRounds.lean} \texttt{f\_add\_one\_le\_of\_solves}), metric TSP and knapsack approximation (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Approximation/\allowbreak{}\{MetricTSP,\allowbreak{}MetricTSPMatching,\allowbreak{}MetricTSPPrim,\allowbreak{}KnapsackFPTAS\}.lean}), Hamiltonian-cycle-to-TSP reduction (\texttt{Graph/\allowbreak{}HamiltonianCycleToTsp.lean}), quadtree structures/packing (\texttt{DataStructures/\allowbreak{}Quadtree/*}, \texttt{Geometry/\allowbreak{}QuadtreePacking.lean}), deterministic Rabin--Karp rolling-hash (\texttt{StringMatching/\allowbreak{}RabinKarp.lean}, 715 lines, zero \texttt{sorry}), Boyer--Moore string search (\texttt{StringMatching/\allowbreak{}BoyerMoore/\allowbreak{}\{Preprocessing,\allowbreak{}Basic,\allowbreak{}Complexity\}.lean}, 1,680 lines, zero \texttt{sorry}: reverse-Z preprocessing, all-occurrences matcher with \texttt{TimeM}, repeated-symbol quadratic and sublinear witnesses), classical string matchers (\texttt{StringMatching/\allowbreak{}\{AhoCorasick,\allowbreak{}KnuthMorrisPratt,\allowbreak{}ZAlgorithm\}.lean}), and Miller--Rabin primality (\texttt{NumberTheory/\allowbreak{}MillerRabin*.lean})},
 }
 
 @misc{mcnelly2026tsp,
@@ -1815,4 +1815,143 @@
   pages   = {288--323},
   year    = {1988},
   doi     = {10.1145/42282.42283},
+}
+
+@article{post1944recursively,
+  author  = {Post, Emil L.},
+  title   = {Recursively Enumerable Sets of Positive Integers and Their Decision Problems},
+  journal = {Bulletin of the American Mathematical Society},
+  volume  = {50},
+  number  = {5},
+  pages   = {284--316},
+  year    = {1944},
+  doi     = {10.1090/S0002-9904-1944-08111-1},
+}
+
+@article{friedberg1957two,
+  author  = {Friedberg, Richard M.},
+  title   = {Two Recursively Enumerable Sets of Incomparable Degrees of Unsolvability (Solution of {Post}'s Problem, 1944)},
+  journal = {Proceedings of the National Academy of Sciences},
+  volume  = {43},
+  number  = {2},
+  pages   = {236--238},
+  year    = {1957},
+  doi     = {10.1073/pnas.43.2.236},
+}
+
+@article{friedberg1958three,
+  author  = {Friedberg, Richard M.},
+  title   = {Three Theorems on Recursive Enumeration. {I}. Decomposition. {II}. Maximal Set. {III}. Enumeration without Duplication},
+  journal = {Journal of Symbolic Logic},
+  volume  = {23},
+  number  = {3},
+  pages   = {309--316},
+  year    = {1958},
+  doi     = {10.2307/2964290},
+}
+
+@article{rogers1958godel,
+  author  = {Rogers, Hartley},
+  title   = {G{\"o}del Numberings of Partial Recursive Functions},
+  journal = {Journal of Symbolic Logic},
+  volume  = {23},
+  number  = {3},
+  pages   = {331--341},
+  year    = {1958},
+  doi     = {10.2307/2964292},
+}
+
+@article{sacks1963degrees,
+  author  = {Sacks, Gerald E.},
+  title   = {On the Degrees Less than $\mathbf{0}'$},
+  journal = {Annals of Mathematics},
+  volume  = {77},
+  number  = {2},
+  pages   = {211--231},
+  year    = {1963},
+  doi     = {10.2307/1970214},
+}
+
+@article{martin1966classes,
+  author  = {Martin, Donald A.},
+  title   = {Classes of Recursively Enumerable Sets and Degrees of Unsolvability},
+  journal = {Zeitschrift f{\"u}r mathematische Logik und Grundlagen der Mathematik},
+  volume  = {12},
+  number  = {1},
+  pages   = {295--310},
+  year    = {1966},
+  doi     = {10.1002/malq.19660120125},
+}
+
+@article{owings1967recursion,
+  author  = {Owings, James C.},
+  title   = {Recursion, Metarecursion, and Inclusion},
+  journal = {Journal of Symbolic Logic},
+  volume  = {32},
+  number  = {2},
+  pages   = {173--179},
+  year    = {1967},
+  doi     = {10.2307/2271654},
+}
+
+@book{soare1987recursively,
+  author    = {Soare, Robert I.},
+  title     = {Recursively Enumerable Sets and Degrees},
+  series    = {Perspectives in Mathematical Logic},
+  publisher = {Springer},
+  year      = {1987},
+  doi       = {10.1007/978-3-662-02460-7},
+}
+
+@article{kummer1990easy,
+  author  = {Kummer, Martin},
+  title   = {An Easy Priority-Free Proof of a Theorem of {Friedberg}},
+  journal = {Theoretical Computer Science},
+  volume  = {74},
+  number  = {2},
+  pages   = {249--251},
+  year    = {1990},
+  doi     = {10.1016/0304-3975(90)90141-4},
+}
+
+@article{nedzelsky2008recursion,
+  author  = {Nedzelsky, Michael},
+  title   = {Recursion Theory {I}},
+  journal = {Archive of Formal Proofs},
+  month   = apr,
+  year    = {2008},
+  note    = {\url{https://isa-afp.org/entries/Recursion-Theory-I.html}, Formal proof development (\texttt{Recursion-Theory-I})},
+}
+
+@inproceedings{forster2023myhill,
+  author    = {Forster, Yannick and Jahn, Felix and Smolka, Gert},
+  title     = {A Computational {Cantor}--{Bernstein} and {Myhill}'s Isomorphism Theorem in Constructive Type Theory (Proof Pearl)},
+  booktitle = {Proceedings of the 12th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2023)},
+  pages     = {159--166},
+  publisher = {ACM},
+  year      = {2023},
+  doi       = {10.1145/3573105.3575690},
+  note      = {Accompanying Coq library \texttt{uds-psl/coq-synthetic-computability} (\texttt{theories/Basic/Myhill.v}, verified at commit \texttt{7e019a04})},
+}
+
+@inproceedings{forster2023reducibility,
+  author    = {Forster, Yannick and Jahn, Felix},
+  title     = {Constructive and Synthetic Reducibility Degrees: {Post}'s Problem for Many-One and Truth-Table Reducibility in {Coq}},
+  booktitle = {31st EACSL Annual Conference on Computer Science Logic (CSL 2023)},
+  series    = {LIPIcs},
+  volume    = {252},
+  pages     = {21:1--21:21},
+  publisher = {Schloss Dagstuhl--Leibniz-Zentrum f{\"u}r Informatik},
+  year      = {2023},
+  doi       = {10.4230/LIPIcs.CSL.2023.21},
+  note      = {Accompanying Coq library \texttt{uds-psl/coq-synthetic-computability} (\texttt{theories/\allowbreak{}ReducibilityDegrees/\allowbreak{}\{simple,\allowbreak{}simple\_construction,\allowbreak{}hypersimple,\allowbreak{}hypersimple\_construction\}.v}, verified at commit \texttt{7e019a04})},
+}
+
+@inproceedings{zeng2027constructive,
+  author    = {Zeng, Haoyi and Forster, Yannick and Kirst, Dominik and Nemoto, Takako},
+  title     = {A Constructive Solution to {Post}'s Problem},
+  booktitle = {Proceedings of the 16th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2027)},
+  publisher = {ACM},
+  year      = {2027},
+  note      = {Accepted paper (\url{https://popl27.sigplan.org/home/CPP-2027}); Rocq mechanization of finite-injury priority and a low simple set under $(\neg\neg\Sigma^0_1)\text{-}\mathrm{LEM}$ in \texttt{uds-psl/coq-synthetic-computability} (\texttt{theories/\allowbreak{}PostsProblem/\allowbreak{}\{the\_priority\_method,\allowbreak{}low\_simple\_predicates,\allowbreak{}lowness,\allowbreak{}simpleness\}.v}, verified at commit \texttt{7e019a04})},
 }
