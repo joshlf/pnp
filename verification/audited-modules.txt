@@ -614,6 +614,10 @@ PNP.CatalyticComputingBCKLS14Atlas
 PNP.Certificates
 PNP.Challenge
 PNP.ChokepointFrontierSynthesis
+PNP.Chom59PhraseStructureCore
+PNP.Chom59StrictHierarchyTheorem
+PNP.Chom59Type0TuringEquivCore
+PNP.ChomskyHierarchy1959Atlas
 PNP.ChomskySchutzenberger63Atlas
 PNP.ChvatalGomoryRankBounds
 PNP.ChvatalGomoryRankCore

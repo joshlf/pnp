@@ -613,6 +613,10 @@ import PNP.CatalyticComputingBCKLS14Atlas
 import PNP.Certificates
 import PNP.Challenge
 import PNP.ChokepointFrontierSynthesis
+import PNP.Chom59PhraseStructureCore
+import PNP.Chom59StrictHierarchyTheorem
+import PNP.Chom59Type0TuringEquivCore
+import PNP.ChomskyHierarchy1959Atlas
 import PNP.ChomskySchutzenberger63Atlas
 import PNP.ChvatalGomoryRankBounds
 import PNP.ChvatalGomoryRankCore
