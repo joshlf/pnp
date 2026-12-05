@@ -960,6 +960,7 @@ import PNP.GalesiThapenPebbleGameCore
 import PNP.GameInductionAndKTurnSearchCore
 import PNP.GameTreeQueryComplexitySW86Atlas
 import PNP.GamesAgainstNaturePapadimitriou85Atlas
+import PNP.GedankenExperimentsMoore56Atlas
 import PNP.GeneralFregeSystemsAndBasesCore
 import PNP.GodelProofLengthAndSkeletonCore
 import PNP.GodelSpeedupAndProofLengthAtlas
@@ -1377,6 +1378,9 @@ import PNP.MonotoneThresholdBoppana86Atlas
 import PNP.MonotoneUnsatCertificateCore
 import PNP.MonotoneVsNonMonotoneGapAtlas
 import PNP.MonotoneVsNonMonotoneProofsAtlas
+import PNP.Moore56GedankenExperimentsTheorem
+import PNP.Moore56HomingAndSyncCore
+import PNP.Moore56SequentialMachineCore
 import PNP.MorgensternBoundedCoeffLinearLB
 import PNP.MovingPacketActions
 import PNP.MovingPacketBlocks

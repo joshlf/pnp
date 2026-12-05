@@ -961,6 +961,7 @@ PNP.GalesiThapenPebbleGameCore
 PNP.GameInductionAndKTurnSearchCore
 PNP.GameTreeQueryComplexitySW86Atlas
 PNP.GamesAgainstNaturePapadimitriou85Atlas
+PNP.GedankenExperimentsMoore56Atlas
 PNP.GeneralFregeSystemsAndBasesCore
 PNP.GodelProofLengthAndSkeletonCore
 PNP.GodelSpeedupAndProofLengthAtlas
@@ -1378,6 +1379,9 @@ PNP.MonotoneThresholdBoppana86Atlas
 PNP.MonotoneUnsatCertificateCore
 PNP.MonotoneVsNonMonotoneGapAtlas
 PNP.MonotoneVsNonMonotoneProofsAtlas
+PNP.Moore56GedankenExperimentsTheorem
+PNP.Moore56HomingAndSyncCore
+PNP.Moore56SequentialMachineCore
 PNP.MorgensternBoundedCoeffLinearLB
 PNP.MovingPacketActions
 PNP.MovingPacketBlocks
