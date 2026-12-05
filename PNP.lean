@@ -1331,6 +1331,9 @@ import PNP.MatrixProductLBRaz03Atlas
 import PNP.MatrixProofComplexityAtlas
 import PNP.MatrixRankBarrierAtlas
 import PNP.MaxSNPCompletenessPY91Atlas
+import PNP.McM56EntropyOptimalityTheorem
+import PNP.McM56McMillanAndSardinasCore
+import PNP.McM56UniqueDecodabilityCore
 import PNP.McN66DeterministicMullerCore
 import PNP.McN66DeterminizationCore
 import PNP.McN66OmegaAcceptanceHierarchyTheorem
@@ -2171,6 +2174,7 @@ import PNP.UniformPermanentACC0AG94Atlas
 import PNP.UniformSATRefuter
 import PNP.UniformTC0ArithmeticLowerBounds
 import PNP.UniformityWithinNC1BIS90Atlas
+import PNP.UniqueDecodabilityMcMillan56Atlas
 import PNP.UniversalMachineNKt
 import PNP.UniversalRelationKRWLowerBound
 import PNP.UnrestrictedHomogDepth4Atlas

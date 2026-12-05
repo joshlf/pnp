@@ -1332,6 +1332,9 @@ PNP.MatrixProductLBRaz03Atlas
 PNP.MatrixProofComplexityAtlas
 PNP.MatrixRankBarrierAtlas
 PNP.MaxSNPCompletenessPY91Atlas
+PNP.McM56EntropyOptimalityTheorem
+PNP.McM56McMillanAndSardinasCore
+PNP.McM56UniqueDecodabilityCore
 PNP.McN66DeterministicMullerCore
 PNP.McN66DeterminizationCore
 PNP.McN66OmegaAcceptanceHierarchyTheorem
@@ -2172,6 +2175,7 @@ PNP.UniformPermanentACC0AG94Atlas
 PNP.UniformSATRefuter
 PNP.UniformTC0ArithmeticLowerBounds
 PNP.UniformityWithinNC1BIS90Atlas
+PNP.UniqueDecodabilityMcMillan56Atlas
 PNP.UniversalMachineNKt
 PNP.UniversalRelationKRWLowerBound
 PNP.UnrestrictedHomogDepth4Atlas
