@@ -984,6 +984,9 @@ PNP.GraphOrderingPrincipleCore
 PNP.Greib65CFGAndLeftRecCore
 PNP.Greib65GreibachTransformCore
 PNP.Greib65RealTimePDATheorem
+PNP.Greib73BinaryDyckAndGNFCore
+PNP.Greib73HardestCFLConstructionCore
+PNP.Greib73UniversalCompletenessTheorem
 PNP.GreibachNormalForm65Atlas
 PNP.GridTseitinAC0FregeAtlas
 PNP.GridTseitinBlockAndKTreeCore
@@ -1024,6 +1027,7 @@ PNP.HardMatrixIdentitiesERCore
 PNP.HardMatrixIdentitiesF2IPS
 PNP.HardMatrixIdentitiesIPS
 PNP.HardMatrixIdentitiesIPSAndLA
+PNP.HardestCFLGreibach73Atlas
 PNP.HardnessVsRandomnessNW
 PNP.HartmanisSparseNLCaiSivakumarAtlas
 PNP.Hastad14CircuitCollapseCore

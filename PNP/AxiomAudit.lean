@@ -985,6 +985,9 @@ import PNP.GraphOrderingPrincipleCore
 import PNP.Greib65CFGAndLeftRecCore
 import PNP.Greib65GreibachTransformCore
 import PNP.Greib65RealTimePDATheorem
+import PNP.Greib73BinaryDyckAndGNFCore
+import PNP.Greib73HardestCFLConstructionCore
+import PNP.Greib73UniversalCompletenessTheorem
 import PNP.GreibachNormalForm65Atlas
 import PNP.GridTseitinAC0FregeAtlas
 import PNP.GridTseitinBlockAndKTreeCore
@@ -1025,6 +1028,7 @@ import PNP.HardMatrixIdentitiesERCore
 import PNP.HardMatrixIdentitiesF2IPS
 import PNP.HardMatrixIdentitiesIPS
 import PNP.HardMatrixIdentitiesIPSAndLA
+import PNP.HardestCFLGreibach73Atlas
 import PNP.HardnessVsRandomnessNW
 import PNP.HartmanisSparseNLCaiSivakumarAtlas
 import PNP.Hastad14CircuitCollapseCore
