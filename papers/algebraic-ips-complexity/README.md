@@ -2,7 +2,7 @@
 
 - **Target Venues:** ITP / CPP / LICS / CCC / ECCC
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `3ff7944c128440013c8aa6c341cd1c0694bd1f0b`, Lean `v4.34.0`):**
+- **Primary Lean 4 Modules (Published in `joshlf/pnp` at `21eb4c6aa7ca7cb07295565b9824c723e9f890bb`, Lean `v4.34.0`):**
   - `PNP/IdealProofSystemCore.lean` (`3,299` LoC)
   - `PNP/IdealProofSystemSimulations.lean` (`3,312` LoC)
   - `PNP/IdealProofSystemAndValiant.lean` (`2,820` LoC)
@@ -219,6 +219,10 @@
   - `PNP/Val75SubcubicDivideConquerCore.lean` (`1,123` LoC)
   - `PNP/Lee02BMMToCFGParsingTheorem.lean` (`1,581` LoC)
   - `PNP/CFGParsingBMMValiant75Lee02Atlas.lean` (`1,541` LoC)
+  - `PNP/FM71BoolMatrixAndClosureCore.lean` (`1,220` LoC)
+  - `PNP/FM71BidirectionalEquivalenceCore.lean` (`775` LoC)
+  - `PNP/FM71CircuitAndComplexityTheorem.lean` (`3,473` LoC)
+  - `PNP/BooleanMatrixClosureFischerMeyer71Atlas.lean` (`503` LoC)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
@@ -238,7 +242,7 @@ From the root of the Lean repository (`https://github.com/joshlf/pnp`):
 ./scripts/check.sh
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 216 modules (`372,155` logical LoC / `372,152` `wc -l`, `76,568` audited `.olean` declarations [`38,465` exported], `14,826` `#[]` [`19.36%`], `43,194` choice-free [`56.41%`], `75,331` computable [`98.38%`], `1,237` noncomputable, `38/216` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, 0/4 in KS07, 0/4 in Dvir09, 0/4 in Nisan91, 0/4 in HT15, 0/4 in NW97, 0/4 in Raz03, 0/4 in SV15, 0/4 in Hyafil79, 0/4 in BenOr83, 0/4 in Lipton91, 0/4 in HK71, 0/4 in BT88, 0/4 in Cook85, and 0/4 in Val75/Lee02], `0` `sorry`s, `0` custom axioms, `1,272.40 MiB` total `.olean`). For Section 47 (Valiant 1975 / Lee 2002), we prominently credit Bernardy & Jansson (2016, *LMCS* 12(2):6:1–6:28, `doi:10.2168/LMCS-12(2:6)2016`, `arXiv:1601.07724`) for prior Agda mechanization of Valiant's algorithm and `cslib-frontier@1226d0fc` (`Algorithms/Lean/CYK/Basic.lean`, `WordRAM/CYK.lean`) for prior Lean 4 CYK parsing, cite the Peano-free capstone `cfg_parsing_bmm_unconditional_atlas` (`L1431`, isolating `[Entailment.Consistent Peano]` strictly on optional `cfg_parsing_bmm_grand_atlas` at `L1507`), and keep abstract cost interfaces and oblivious-circuit vs. 1-tape `BinaryMachine` boundaries explicitly delineated.
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact 1-to-1 correspondence between definitions, theorems, and Lean declarations across all 220 modules (`378,126` logical LoC / `378,123` `wc -l`, `77,572` audited `.olean` declarations [`38,867` exported], `15,230` `#[]` [`19.63%`], `43,969` choice-free [`56.68%`], `76,332` computable [`98.40%`], `1,240` noncomputable, `38/220` `maxHeartbeats` [0/4 in EGOW-18, 0/4 in KS01, 0/4 in KS07, 0/4 in Dvir09, 0/4 in Nisan91, 0/4 in HT15, 0/4 in NW97, 0/4 in Raz03, 0/4 in SV15, 0/4 in Hyafil79, 0/4 in BenOr83, 0/4 in Lipton91, 0/4 in HK71, 0/4 in BT88, 0/4 in Cook85, 0/4 in Val75/Lee02, and 0/4 in FM71], `0` `sorry`s, `0` custom axioms, `1,285.67 MiB` total `.olean`). For Section 47 (Valiant 1975 / Lee 2002), we prominently credit Bernardy & Jansson (2016, *LMCS* 12(2):6:1–6:28, `doi:10.2168/LMCS-12(2:6)2016`, `arXiv:1601.07724`) for prior Agda mechanization of Valiant's algorithm and `cslib-frontier@1226d0fc` (`Algorithms/Lean/CYK/Basic.lean`, `WordRAM/CYK.lean`) for prior Lean 4 CYK parsing, cite the Peano-free capstone `cfg_parsing_bmm_unconditional_atlas` (`L1431`, isolating `[Entailment.Consistent Peano]` strictly on optional `cfg_parsing_bmm_grand_atlas` at `L1507`), and keep abstract cost interfaces and oblivious-circuit vs. 1-tape `BinaryMachine` boundaries explicitly delineated. For Section 48 (Fischer–Meyer 1971 & Paterson 1975 / Mehlhorn–Galil 1976), we explicitly credit prior formalizations of $2 \times 2$ block Kleene star (`focs-lab/lean-relational-algebra`, Coq `damien-pous/relation-algebra`, Isabelle/AFP `Kleene_Algebra`), Warshall $O(n^3)$ Boolean transitive closure, Strassen, and general monotone lower bounds (`facebookresearch/atlas-lean`, `cslib-frontier`, Isabelle/AFP `Matrix`/`Transitive-Closure`/`Transitive-Closure-II`/`Relation_Algebra`/`Floyd_Warshall`), and `mathlib4` (`Relation.ReflTransGen`/`TransGen`), make zero priority claim for those subcomponents (candidly noting their omission in `BooleanMatrixClosureFischerMeyer71Atlas.lean:77–78`), and highlight our distinct Peano-free mechanization of bidirectional fan-in-2 Boolean circuit equivalence `BMM ↔ TC` (`fm71_bmm_equiv_tc_complexity`, `fm71_tc_nc2_depth`), exact monotone $r p q$ / $r q (p-1)$ and $n^3$ / $n^2(n-1)$ gate-elimination bounds (`fm71_monotone_bmm_cubic_lb`), kernel-checked `decide` witnesses, and substantive `FiniteAutomata` & Savitch `CKSAPTimeEqPSPACETheorem` bridges (`0/4` `maxHeartbeats`, `3` `noncomputable` adjacency wrappers in the atlas).
 
 ## Disclosure of AI Assistance
 
