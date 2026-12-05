@@ -1212,6 +1212,9 @@ PNP.KristiansenNigglMuZeroCompleteness
 PNP.KristiansenNigglMuZeroSoundness
 PNP.KumarSarafHomogDepth4IMMLowerBound
 PNP.KumarSarafSupportRestrictionCore
+PNP.Kuroda64CSGAndLBACore
+PNP.Kuroda64CSGToNLBACore
+PNP.Kuroda64NLBAToCSGTheorem
 PNP.KvMAMDerandomizationAndGNICollapse
 PNP.KvMNWGeneratorForAMCore
 PNP.KvMOracleCircuitHardnessCore
@@ -1270,6 +1273,7 @@ PNP.LightLinearLogicStrat
 PNP.LightLinearLogicTokens
 PNP.LinearAlgebraProofSystemCore
 PNP.LinearAndInputResSeparations
+PNP.LinearBoundedAutomataKuroda64Atlas
 PNP.LinearSelectionBFPRT73Atlas
 PNP.LinearTimeDetVsNondetPPST83Atlas
 PNP.Lipton91AvgToWorstPermCore

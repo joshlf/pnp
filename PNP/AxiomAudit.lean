@@ -1213,6 +1213,9 @@ import PNP.KristiansenNigglMuZeroCompleteness
 import PNP.KristiansenNigglMuZeroSoundness
 import PNP.KumarSarafHomogDepth4IMMLowerBound
 import PNP.KumarSarafSupportRestrictionCore
+import PNP.Kuroda64CSGAndLBACore
+import PNP.Kuroda64CSGToNLBACore
+import PNP.Kuroda64NLBAToCSGTheorem
 import PNP.KvMAMDerandomizationAndGNICollapse
 import PNP.KvMNWGeneratorForAMCore
 import PNP.KvMOracleCircuitHardnessCore
@@ -1271,6 +1274,7 @@ import PNP.LightLinearLogicStrat
 import PNP.LightLinearLogicTokens
 import PNP.LinearAlgebraProofSystemCore
 import PNP.LinearAndInputResSeparations
+import PNP.LinearBoundedAutomataKuroda64Atlas
 import PNP.LinearSelectionBFPRT73Atlas
 import PNP.LinearTimeDetVsNondetPPST83Atlas
 import PNP.Lipton91AvgToWorstPermCore
