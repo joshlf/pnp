@@ -706,6 +706,7 @@ PNP.CookUrquhartIPVOmegaRealizability
 PNP.CookUrquhartPVOmegaCore
 PNP.CountMV0Independence
 PNP.CountSampleEquivJVV86Atlas
+PNP.CounterMachineTagMinsky61Atlas
 PNP.CounterexampleSearch
 PNP.CountingAxiomsVsGatesAtlas
 PNP.CoverabilityTreeKarpMiller69Atlas
@@ -1424,6 +1425,9 @@ PNP.MethodOfApproximationsBarrierAtlas
 PNP.Milner78AlgorithmWAndUnifyCore
 PNP.Milner78PrincipalTypeAndBlowupTheorem
 PNP.Milner78TypeSystemAndSubstCore
+PNP.Minsky61CounterMachineCore
+PNP.Minsky61PostTagUndecidabilityTheorem
+PNP.Minsky61TwoCounterUniversalCore
 PNP.MinskyPartrec
 PNP.ModalFregeCalculiCore
 PNP.ModalMonotoneFeasibleInterpolation

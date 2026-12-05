@@ -705,6 +705,7 @@ import PNP.CookUrquhartIPVOmegaRealizability
 import PNP.CookUrquhartPVOmegaCore
 import PNP.CountMV0Independence
 import PNP.CountSampleEquivJVV86Atlas
+import PNP.CounterMachineTagMinsky61Atlas
 import PNP.CounterexampleSearch
 import PNP.CountingAxiomsVsGatesAtlas
 import PNP.CoverabilityTreeKarpMiller69Atlas
@@ -1423,6 +1424,9 @@ import PNP.MethodOfApproximationsBarrierAtlas
 import PNP.Milner78AlgorithmWAndUnifyCore
 import PNP.Milner78PrincipalTypeAndBlowupTheorem
 import PNP.Milner78TypeSystemAndSubstCore
+import PNP.Minsky61CounterMachineCore
+import PNP.Minsky61PostTagUndecidabilityTheorem
+import PNP.Minsky61TwoCounterUniversalCore
 import PNP.MinskyPartrec
 import PNP.ModalFregeCalculiCore
 import PNP.ModalMonotoneFeasibleInterpolation
