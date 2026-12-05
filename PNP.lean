@@ -592,6 +592,9 @@ import PNP.CKLMUniformityAndHittingCore
 import PNP.CKSAPTimeEqPSPACETheorem
 import PNP.CKSAlternatingTMCore
 import PNP.CKSAlternatingTimeVsSpaceCore
+import PNP.CR36ChurchRosserAndNormalFormTheorem
+import PNP.CR36ParallelReductionDiamondCore
+import PNP.CR36UntypedLambdaCore
 import PNP.CS63ChomskySchutzenbergerTheorem
 import PNP.CS63DyckAndCFGCore
 import PNP.CS63ParseTreeBracketEncodingCore
@@ -621,6 +624,7 @@ import PNP.Chom59StrictHierarchyTheorem
 import PNP.Chom59Type0TuringEquivCore
 import PNP.ChomskyHierarchy1959Atlas
 import PNP.ChomskySchutzenberger63Atlas
+import PNP.ChurchRosserLambdaCR36Atlas
 import PNP.ChvatalGomoryRankBounds
 import PNP.ChvatalGomoryRankCore
 import PNP.ChvatalSzemerediRandomResLB

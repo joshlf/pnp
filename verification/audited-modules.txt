@@ -593,6 +593,9 @@ PNP.CKLMUniformityAndHittingCore
 PNP.CKSAPTimeEqPSPACETheorem
 PNP.CKSAlternatingTMCore
 PNP.CKSAlternatingTimeVsSpaceCore
+PNP.CR36ChurchRosserAndNormalFormTheorem
+PNP.CR36ParallelReductionDiamondCore
+PNP.CR36UntypedLambdaCore
 PNP.CS63ChomskySchutzenbergerTheorem
 PNP.CS63DyckAndCFGCore
 PNP.CS63ParseTreeBracketEncodingCore
@@ -622,6 +625,7 @@ PNP.Chom59StrictHierarchyTheorem
 PNP.Chom59Type0TuringEquivCore
 PNP.ChomskyHierarchy1959Atlas
 PNP.ChomskySchutzenberger63Atlas
+PNP.ChurchRosserLambdaCR36Atlas
 PNP.ChvatalGomoryRankBounds
 PNP.ChvatalGomoryRankCore
 PNP.ChvatalSzemerediRandomResLB
