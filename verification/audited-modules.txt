@@ -968,6 +968,9 @@ PNP.GedankenExperimentsMoore56Atlas
 PNP.GeneralFregeSystemsAndBasesCore
 PNP.GodelProofLengthAndSkeletonCore
 PNP.GodelSpeedupAndProofLengthAtlas
+PNP.Gold67InductiveInferenceCore
+PNP.Gold67SuperfiniteAndInformantCore
+PNP.Gold67TellTaleAndFiniteThicknessTheorem
 PNP.GoosPitassiCBSLiftingEngine
 PNP.GoosPitassiTseitinAndTreeCPLB
 PNP.GrandBarrierSynthesis
@@ -1289,6 +1292,7 @@ PNP.LightLinearLogicSoundBridge
 PNP.LightLinearLogicSoundStep
 PNP.LightLinearLogicStrat
 PNP.LightLinearLogicTokens
+PNP.LimitLearningGold67Atlas
 PNP.LinearAlgebraProofSystemCore
 PNP.LinearAndInputResSeparations
 PNP.LinearBoundedAutomataKuroda64Atlas

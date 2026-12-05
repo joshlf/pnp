@@ -967,6 +967,9 @@ import PNP.GedankenExperimentsMoore56Atlas
 import PNP.GeneralFregeSystemsAndBasesCore
 import PNP.GodelProofLengthAndSkeletonCore
 import PNP.GodelSpeedupAndProofLengthAtlas
+import PNP.Gold67InductiveInferenceCore
+import PNP.Gold67SuperfiniteAndInformantCore
+import PNP.Gold67TellTaleAndFiniteThicknessTheorem
 import PNP.GoosPitassiCBSLiftingEngine
 import PNP.GoosPitassiTseitinAndTreeCPLB
 import PNP.GrandBarrierSynthesis
@@ -1288,6 +1291,7 @@ import PNP.LightLinearLogicSoundBridge
 import PNP.LightLinearLogicSoundStep
 import PNP.LightLinearLogicStrat
 import PNP.LightLinearLogicTokens
+import PNP.LimitLearningGold67Atlas
 import PNP.LinearAlgebraProofSystemCore
 import PNP.LinearAndInputResSeparations
 import PNP.LinearBoundedAutomataKuroda64Atlas
