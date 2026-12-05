@@ -1559,6 +1559,7 @@ PNP.OgiwaraWatanabeLeftSetCore
 PNP.OgiwaraWatanabePeqNPTheorem
 PNP.OgiwaraWatanabeTreePruningCore
 PNP.OmegaAutomataBuchi62Atlas
+PNP.OmegaHierarchyWagner79Atlas
 PNP.OneInThreeSATAllFieldLowerBounds
 PNP.OneQueryCandidate
 PNP.OneQueryNames
@@ -2384,6 +2385,9 @@ PNP.ViSubstExtCong
 PNP.ViSubstExtCore
 PNP.ViToQuantifiedFregeGi
 PNP.ViWitnessingCore
+PNP.Wagner79CompleteHierarchyTheorem
+PNP.Wagner79MullerChainCore
+PNP.Wagner79WadgeReductionCore
 PNP.WeakAutomatabilityAndReflectionCore
 PNP.WeakPigeonholeCompositionCore
 PNP.WeakPigeonholeRLogAtlas

@@ -1558,6 +1558,7 @@ import PNP.OgiwaraWatanabeLeftSetCore
 import PNP.OgiwaraWatanabePeqNPTheorem
 import PNP.OgiwaraWatanabeTreePruningCore
 import PNP.OmegaAutomataBuchi62Atlas
+import PNP.OmegaHierarchyWagner79Atlas
 import PNP.OneInThreeSATAllFieldLowerBounds
 import PNP.OneQueryCandidate
 import PNP.OneQueryNames
@@ -2383,6 +2384,9 @@ import PNP.ViSubstExtCong
 import PNP.ViSubstExtCore
 import PNP.ViToQuantifiedFregeGi
 import PNP.ViWitnessingCore
+import PNP.Wagner79CompleteHierarchyTheorem
+import PNP.Wagner79MullerChainCore
+import PNP.Wagner79WadgeReductionCore
 import PNP.WeakAutomatabilityAndReflectionCore
 import PNP.WeakPigeonholeCompositionCore
 import PNP.WeakPigeonholeRLogAtlas
