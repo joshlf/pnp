@@ -1420,6 +1420,9 @@ PNP.McN66OmegaAcceptanceHierarchyTheorem
 PNP.MemoizedDPLLAndCachingAtlas
 PNP.MerlinArthurProofSystemsAndCollapse
 PNP.MethodOfApproximationsBarrierAtlas
+PNP.Milner78AlgorithmWAndUnifyCore
+PNP.Milner78PrincipalTypeAndBlowupTheorem
+PNP.Milner78TypeSystemAndSubstCore
 PNP.MinskyPartrec
 PNP.ModalFregeCalculiCore
 PNP.ModalMonotoneFeasibleInterpolation
@@ -1730,6 +1733,7 @@ PNP.PitassiSegerlindDecisionTreeToLSLift
 PNP.PitassiSegerlindTreeLSExpLBAndGaps
 PNP.PlanarSeparatorLiptonTarjan79Atlas
 PNP.PolyTimeTransducerBridge
+PNP.PolymorphicTypesMilner78Atlas
 PNP.PolynomialCalculusDistinctPrimesAtlas
 PNP.PolynomialCalculusLiftingAtlas
 PNP.PolynomialCalculusPHPCore

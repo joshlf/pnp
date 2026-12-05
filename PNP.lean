@@ -1419,6 +1419,9 @@ import PNP.McN66OmegaAcceptanceHierarchyTheorem
 import PNP.MemoizedDPLLAndCachingAtlas
 import PNP.MerlinArthurProofSystemsAndCollapse
 import PNP.MethodOfApproximationsBarrierAtlas
+import PNP.Milner78AlgorithmWAndUnifyCore
+import PNP.Milner78PrincipalTypeAndBlowupTheorem
+import PNP.Milner78TypeSystemAndSubstCore
 import PNP.MinskyPartrec
 import PNP.ModalFregeCalculiCore
 import PNP.ModalMonotoneFeasibleInterpolation
@@ -1729,6 +1732,7 @@ import PNP.PitassiSegerlindDecisionTreeToLSLift
 import PNP.PitassiSegerlindTreeLSExpLBAndGaps
 import PNP.PlanarSeparatorLiptonTarjan79Atlas
 import PNP.PolyTimeTransducerBridge
+import PNP.PolymorphicTypesMilner78Atlas
 import PNP.PolynomialCalculusDistinctPrimesAtlas
 import PNP.PolynomialCalculusLiftingAtlas
 import PNP.PolynomialCalculusPHPCore
