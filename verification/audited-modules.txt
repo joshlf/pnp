@@ -1954,6 +1954,9 @@ PNP.SATUniversalSearch
 PNP.SBIKDNFResolutionLowerBounds
 PNP.SBISmallRestrictionCore
 PNP.SBISmallRestrictionSwitchingLemma
+PNP.SM73ExtendedRegexCore
+PNP.SM73NonElementaryLowerBoundTheorem
+PNP.SM73NonElementaryYardstickCore
 PNP.SOToQBFTranslation
 PNP.STConnMonotoneDepthLowerBound
 PNP.STConnMonotoneKWGameCore
@@ -2329,6 +2332,7 @@ PNP.WitnessBoundedTrigger
 PNP.Witnesses
 PNP.WordCertificates
 PNP.WordNormalization
+PNP.WordProblemsStockmeyerMeyer73Atlas
 PNP.WorstToAverageMetaComplexityAtlas
 PNP.XORCommFourierSparsityCore
 PNP.XORProtocolsHHLAtlas

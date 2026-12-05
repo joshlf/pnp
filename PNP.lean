@@ -1953,6 +1953,9 @@ import PNP.SATUniversalSearch
 import PNP.SBIKDNFResolutionLowerBounds
 import PNP.SBISmallRestrictionCore
 import PNP.SBISmallRestrictionSwitchingLemma
+import PNP.SM73ExtendedRegexCore
+import PNP.SM73NonElementaryLowerBoundTheorem
+import PNP.SM73NonElementaryYardstickCore
 import PNP.SOToQBFTranslation
 import PNP.STConnMonotoneDepthLowerBound
 import PNP.STConnMonotoneKWGameCore
@@ -2328,6 +2331,7 @@ import PNP.WitnessBoundedTrigger
 import PNP.Witnesses
 import PNP.WordCertificates
 import PNP.WordNormalization
+import PNP.WordProblemsStockmeyerMeyer73Atlas
 import PNP.WorstToAverageMetaComplexityAtlas
 import PNP.XORCommFourierSparsityCore
 import PNP.XORProtocolsHHLAtlas
