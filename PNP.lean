@@ -1619,6 +1619,7 @@ import PNP.OracleTapePrimitive
 import PNP.OracleTrigger
 import PNP.OrderedResVsTreeResIncomparability
 import PNP.OrderingPrincipleSeparation
+import PNP.PCFFullAbstractionPlotkin77Atlas
 import PNP.PCRMultilinearizationCore
 import PNP.PCRShadowLocalityAndMatching
 import PNP.PCRSizeDegreeTradeoff
@@ -1732,6 +1733,9 @@ import PNP.PitassiSanthanamEffectiveSeparations
 import PNP.PitassiSegerlindDecisionTreeToLSLift
 import PNP.PitassiSegerlindTreeLSExpLBAndGaps
 import PNP.PlanarSeparatorLiptonTarjan79Atlas
+import PNP.Plotkin77AdequacyLogicalRelCore
+import PNP.Plotkin77PCFSemanticsCore
+import PNP.Plotkin77ParallelOrFullAbstractionTheorem
 import PNP.PolyTimeTransducerBridge
 import PNP.PolymorphicTypesMilner78Atlas
 import PNP.PolynomialCalculusDistinctPrimesAtlas

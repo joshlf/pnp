@@ -1620,6 +1620,7 @@ PNP.OracleTapePrimitive
 PNP.OracleTrigger
 PNP.OrderedResVsTreeResIncomparability
 PNP.OrderingPrincipleSeparation
+PNP.PCFFullAbstractionPlotkin77Atlas
 PNP.PCRMultilinearizationCore
 PNP.PCRShadowLocalityAndMatching
 PNP.PCRSizeDegreeTradeoff
@@ -1733,6 +1734,9 @@ PNP.PitassiSanthanamEffectiveSeparations
 PNP.PitassiSegerlindDecisionTreeToLSLift
 PNP.PitassiSegerlindTreeLSExpLBAndGaps
 PNP.PlanarSeparatorLiptonTarjan79Atlas
+PNP.Plotkin77AdequacyLogicalRelCore
+PNP.Plotkin77PCFSemanticsCore
+PNP.Plotkin77ParallelOrFullAbstractionTheorem
 PNP.PolyTimeTransducerBridge
 PNP.PolymorphicTypesMilner78Atlas
 PNP.PolynomialCalculusDistinctPrimesAtlas
