@@ -1964,6 +1964,9 @@ import PNP.SATUniversalSearch
 import PNP.SBIKDNFResolutionLowerBounds
 import PNP.SBISmallRestrictionCore
 import PNP.SBISmallRestrictionSwitchingLemma
+import PNP.SHL65OfflineSpaceTMCore
+import PNP.SHL65SubLogLogCollapseCore
+import PNP.SHL65TightLogLogWitnessTheorem
 import PNP.SM73ExtendedRegexCore
 import PNP.SM73NonElementaryLowerBoundTheorem
 import PNP.SM73NonElementaryYardstickCore
@@ -2078,6 +2081,7 @@ import PNP.StrongNPCompletenessGareyJohnson78Atlas
 import PNP.StronglyExpMonotoneSpanAtlas
 import PNP.StructuredPHPAndHardTautologiesAtlas
 import PNP.StructuredPHPCore
+import PNP.SubLogLogSpaceSHL65Atlas
 import PNP.SubPSPACEGameHierarchyAtlas
 import PNP.SubResolutionGrandAtlas
 import PNP.SubResolutionHierarchyCore

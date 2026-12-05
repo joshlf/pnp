@@ -1965,6 +1965,9 @@ PNP.SATUniversalSearch
 PNP.SBIKDNFResolutionLowerBounds
 PNP.SBISmallRestrictionCore
 PNP.SBISmallRestrictionSwitchingLemma
+PNP.SHL65OfflineSpaceTMCore
+PNP.SHL65SubLogLogCollapseCore
+PNP.SHL65TightLogLogWitnessTheorem
 PNP.SM73ExtendedRegexCore
 PNP.SM73NonElementaryLowerBoundTheorem
 PNP.SM73NonElementaryYardstickCore
@@ -2079,6 +2082,7 @@ PNP.StrongNPCompletenessGareyJohnson78Atlas
 PNP.StronglyExpMonotoneSpanAtlas
 PNP.StructuredPHPAndHardTautologiesAtlas
 PNP.StructuredPHPCore
+PNP.SubLogLogSpaceSHL65Atlas
 PNP.SubPSPACEGameHierarchyAtlas
 PNP.SubResolutionGrandAtlas
 PNP.SubResolutionHierarchyCore
