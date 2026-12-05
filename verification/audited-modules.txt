@@ -1352,6 +1352,9 @@ PNP.LT82BitReversalAndSuperconcLBCore
 PNP.LT82BlackPebbleTradeoffCore
 PNP.LT82TightTimeSpaceTheorem
 PNP.LTLAutomataVardiWolper94Atlas
+PNP.Landin64BigStepEquivalenceTheorem
+PNP.Landin64EnvironmentClosureCore
+PNP.Landin64SECDMachineCore
 PNP.LanguageTransport
 PNP.LauriaNordstromColoringGroebnerLB
 PNP.LearningToLowerBoundsFK09Atlas
@@ -2101,6 +2104,7 @@ PNP.SATUniversalSearch
 PNP.SBIKDNFResolutionLowerBounds
 PNP.SBISmallRestrictionCore
 PNP.SBISmallRestrictionSwitchingLemma
+PNP.SECDMachineLandin64Atlas
 PNP.SHL65OfflineSpaceTMCore
 PNP.SHL65SubLogLogCollapseCore
 PNP.SHL65TightLogLogWitnessTheorem

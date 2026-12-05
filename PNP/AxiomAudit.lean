@@ -1353,6 +1353,9 @@ import PNP.LT82BitReversalAndSuperconcLBCore
 import PNP.LT82BlackPebbleTradeoffCore
 import PNP.LT82TightTimeSpaceTheorem
 import PNP.LTLAutomataVardiWolper94Atlas
+import PNP.Landin64BigStepEquivalenceTheorem
+import PNP.Landin64EnvironmentClosureCore
+import PNP.Landin64SECDMachineCore
 import PNP.LanguageTransport
 import PNP.LauriaNordstromColoringGroebnerLB
 import PNP.LearningToLowerBoundsFK09Atlas
@@ -2102,6 +2105,7 @@ import PNP.SATUniversalSearch
 import PNP.SBIKDNFResolutionLowerBounds
 import PNP.SBISmallRestrictionCore
 import PNP.SBISmallRestrictionSwitchingLemma
+import PNP.SECDMachineLandin64Atlas
 import PNP.SHL65OfflineSpaceTMCore
 import PNP.SHL65SubLogLogCollapseCore
 import PNP.SHL65TightLogLogWitnessTheorem
