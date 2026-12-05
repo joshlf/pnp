@@ -1342,6 +1342,7 @@ import PNP.LocalCorrectness
 import PNP.LocalImprovementBoundedArithAtlas
 import PNP.LocallyComputableExtractorsVadhan04Atlas
 import PNP.LogRankVsCommNW95Atlas
+import PNP.LogicProgrammingVanEmdenKowalski76Atlas
 import PNP.LongDistanceQResCore
 import PNP.LovaszSchrijverNOFLowerBoundsAtlas
 import PNP.LovaszSchrijverPSDCore
@@ -2262,6 +2263,9 @@ import PNP.V0AndV1LocalSearchWitnessing
 import PNP.V0ExtSubstCong
 import PNP.V0V1SearchPrincipleExtensions
 import PNP.VASCoverabilityRackoff78Atlas
+import PNP.VEK76DatalogPolyAndCompletenessTheorem
+import PNP.VEK76FixedPointAndSLDCore
+import PNP.VEK76HerbrandAndImmediateCore
 import PNP.VLAndVNLCharacterizations
 import PNP.VLAndVNLCompletenessCompilers
 import PNP.VLAndVNLGraphPacking
