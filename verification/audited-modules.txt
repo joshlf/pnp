@@ -77,6 +77,7 @@ PNP.AW85KWiseRestrictionCore
 PNP.AW85SubexpAC0DerandTheorem
 PNP.AbstractBehavioralSwitch
 PNP.AbstractFamiliesGinsburgGreibach69Atlas
+PNP.AbstractInterpretationCousot77Atlas
 PNP.AcceptableNumberingsRogers58Atlas
 PNP.AffineOracleMachines
 PNP.AffineRelativizationBarrier
@@ -719,6 +720,9 @@ PNP.CountSampleEquivJVV86Atlas
 PNP.CounterMachineTagMinsky61Atlas
 PNP.CounterexampleSearch
 PNP.CountingAxiomsVsGatesAtlas
+PNP.Cousot77GaloisLatticeCore
+PNP.Cousot77IntervalAndSignAnalysisTheorem
+PNP.Cousot77WideningAndTransferCore
 PNP.CoverabilityTreeKarpMiller69Atlas
 PNP.CreativeIsomorphismMyhill55Atlas
 PNP.CriticalBlockSensitivityAtlas
