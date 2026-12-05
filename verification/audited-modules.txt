@@ -1108,6 +1108,9 @@ PNP.HrubesTzameretArithProofCore
 PNP.HrubesTzameretDetIdentitiesProofs
 PNP.HrubesTzameretMatrixInverseCore
 PNP.HrubesWigdersonMatrixInvFormulaLB
+PNP.Huet80AbstractRewritingCore
+PNP.Huet80KnuthBendixConfluenceTheorem
+PNP.Huet80TermUnificationCriticalPairCore
 PNP.Hyafil79ArithCircuitDegreeCore
 PNP.Hyafil79BalancedDecompositionCore
 PNP.Hyafil79ParallelPolyEvalTheorem
@@ -2206,6 +2209,7 @@ PNP.TW68TreeDecisionAndWS2STheorem
 PNP.TW68TreeMyhillNerodeAndPumpingCore
 PNP.TardosLovaszThetaMonotoneFunction
 PNP.TardosNonMonotonePolyCircuitAndGap
+PNP.TermRewritingHuet80Atlas
 PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier
 PNP.ThresholdGateRestrictionCore

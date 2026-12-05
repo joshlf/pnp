@@ -1107,6 +1107,9 @@ import PNP.HrubesTzameretArithProofCore
 import PNP.HrubesTzameretDetIdentitiesProofs
 import PNP.HrubesTzameretMatrixInverseCore
 import PNP.HrubesWigdersonMatrixInvFormulaLB
+import PNP.Huet80AbstractRewritingCore
+import PNP.Huet80KnuthBendixConfluenceTheorem
+import PNP.Huet80TermUnificationCriticalPairCore
 import PNP.Hyafil79ArithCircuitDegreeCore
 import PNP.Hyafil79BalancedDecompositionCore
 import PNP.Hyafil79ParallelPolyEvalTheorem
@@ -2205,6 +2208,7 @@ import PNP.TW68TreeDecisionAndWS2STheorem
 import PNP.TW68TreeMyhillNerodeAndPumpingCore
 import PNP.TardosLovaszThetaMonotoneFunction
 import PNP.TardosNonMonotonePolyCircuitAndGap
+import PNP.TermRewritingHuet80Atlas
 import PNP.TextbookHAEquivalence
 import PNP.ThresholdAndNaturalProofsFrontier
 import PNP.ThresholdGateRestrictionCore
