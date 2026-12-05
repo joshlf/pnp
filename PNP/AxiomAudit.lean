@@ -798,6 +798,9 @@ import PNP.EGOWSubadditiveRankMeasureCore
 import PNP.EM65CompositionAndNivatCore
 import PNP.EM65DecidabilityAndSharpnessTheorem
 import PNP.EM65FiniteTransducerCore
+import PNP.Earley70ChartItemsCore
+import PNP.Earley70CompletenessAndSoundnessCore
+import PNP.Earley70CubicAndUnambiguousBoundsTheorem
 import PNP.EasyWitnessWilliamsBridge
 import PNP.EffectivePSimulationCore
 import PNP.EffectiveSimulationComplexityAtlas
@@ -986,6 +989,7 @@ import PNP.GameInductionAndKTurnSearchCore
 import PNP.GameTreeQueryComplexitySW86Atlas
 import PNP.GamesAgainstNaturePapadimitriou85Atlas
 import PNP.GedankenExperimentsMoore56Atlas
+import PNP.GeneralCFGParsingEarley70Atlas
 import PNP.GeneralFregeSystemsAndBasesCore
 import PNP.GodelProofLengthAndSkeletonCore
 import PNP.GodelSpeedupAndProofLengthAtlas

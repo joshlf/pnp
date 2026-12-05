@@ -797,6 +797,9 @@ PNP.EGOWSubadditiveRankMeasureCore
 PNP.EM65CompositionAndNivatCore
 PNP.EM65DecidabilityAndSharpnessTheorem
 PNP.EM65FiniteTransducerCore
+PNP.Earley70ChartItemsCore
+PNP.Earley70CompletenessAndSoundnessCore
+PNP.Earley70CubicAndUnambiguousBoundsTheorem
 PNP.EasyWitnessWilliamsBridge
 PNP.EffectivePSimulationCore
 PNP.EffectiveSimulationComplexityAtlas
@@ -985,6 +988,7 @@ PNP.GameInductionAndKTurnSearchCore
 PNP.GameTreeQueryComplexitySW86Atlas
 PNP.GamesAgainstNaturePapadimitriou85Atlas
 PNP.GedankenExperimentsMoore56Atlas
+PNP.GeneralCFGParsingEarley70Atlas
 PNP.GeneralFregeSystemsAndBasesCore
 PNP.GodelProofLengthAndSkeletonCore
 PNP.GodelSpeedupAndProofLengthAtlas
