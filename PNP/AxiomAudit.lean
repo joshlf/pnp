@@ -452,6 +452,7 @@ import PNP.BinaryUnionBounds
 import PNP.BinaryUnionDecider
 import PNP.BinaryUnionRelocation
 import PNP.BinaryUnpairDriver
+import PNP.BisimulationModalLogicHM85Atlas
 import PNP.BitLengthTFNPBridge
 import PNP.BitPigeonholeCPLowerBound
 import PNP.BlackboardFregeSpaceCore
@@ -1078,6 +1079,9 @@ import PNP.HHLXORProtocolToPDTReduction
 import PNP.HK71BilinearTensorRankCore
 import PNP.HK71StrassenRank7UpperCore
 import PNP.HK71TwoByTwoRankSevenTheorem
+import PNP.HM85AlgebraicLawsAndDistinguishabilityTheorem
+import PNP.HM85LTSAndBisimulationCore
+import PNP.HM85ModalLogicAndHennessyMilnerCore
 import PNP.HPV77ComputationDAGPebbleCore
 import PNP.HPV77SublinearPebbleStrategyCore
 import PNP.HPV77TimeSpaceSimulationTheorem

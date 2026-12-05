@@ -451,6 +451,7 @@ PNP.BinaryUnionBounds
 PNP.BinaryUnionDecider
 PNP.BinaryUnionRelocation
 PNP.BinaryUnpairDriver
+PNP.BisimulationModalLogicHM85Atlas
 PNP.BitLengthTFNPBridge
 PNP.BitPigeonholeCPLowerBound
 PNP.BlackboardFregeSpaceCore
@@ -1077,6 +1078,9 @@ PNP.HHLXORProtocolToPDTReduction
 PNP.HK71BilinearTensorRankCore
 PNP.HK71StrassenRank7UpperCore
 PNP.HK71TwoByTwoRankSevenTheorem
+PNP.HM85AlgebraicLawsAndDistinguishabilityTheorem
+PNP.HM85LTSAndBisimulationCore
+PNP.HM85ModalLogicAndHennessyMilnerCore
 PNP.HPV77ComputationDAGPebbleCore
 PNP.HPV77SublinearPebbleStrategyCore
 PNP.HPV77TimeSpaceSimulationTheorem
