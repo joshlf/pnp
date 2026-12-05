@@ -782,6 +782,9 @@ PNP.EFTFNPCanonicalPairSplit
 PNP.EGOWDepth3AndDepth4RankBarrier
 PNP.EGOWSimplePolyRankCeilingCore
 PNP.EGOWSubadditiveRankMeasureCore
+PNP.EM65CompositionAndNivatCore
+PNP.EM65DecidabilityAndSharpnessTheorem
+PNP.EM65FiniteTransducerCore
 PNP.EasyWitnessWilliamsBridge
 PNP.EffectivePSimulationCore
 PNP.EffectiveSimulationComplexityAtlas
@@ -1798,6 +1801,7 @@ PNP.RandomizedBPTimeSpaceBSSV03Atlas
 PNP.RandomizedLiftingGPW20Atlas
 PNP.RandomizedQueryAndCommCore
 PNP.RangeAvoidanceAndNktAsymmetry
+PNP.RationalTransducersElgotMezei65Atlas
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
 PNP.Raz03BoundedCoeffArithCircuitCore

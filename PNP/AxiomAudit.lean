@@ -783,6 +783,9 @@ import PNP.EFTFNPCanonicalPairSplit
 import PNP.EGOWDepth3AndDepth4RankBarrier
 import PNP.EGOWSimplePolyRankCeilingCore
 import PNP.EGOWSubadditiveRankMeasureCore
+import PNP.EM65CompositionAndNivatCore
+import PNP.EM65DecidabilityAndSharpnessTheorem
+import PNP.EM65FiniteTransducerCore
 import PNP.EasyWitnessWilliamsBridge
 import PNP.EffectivePSimulationCore
 import PNP.EffectiveSimulationComplexityAtlas
@@ -1799,6 +1802,7 @@ import PNP.RandomizedBPTimeSpaceBSSV03Atlas
 import PNP.RandomizedLiftingGPW20Atlas
 import PNP.RandomizedQueryAndCommCore
 import PNP.RangeAvoidanceAndNktAsymmetry
+import PNP.RationalTransducersElgotMezei65Atlas
 import PNP.RawProgramDiagonal
 import PNP.RawProgramSwitchSyntax
 import PNP.Raz03BoundedCoeffArithCircuitCore
