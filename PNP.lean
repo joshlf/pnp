@@ -1325,6 +1325,9 @@ import PNP.MatrixProductLBRaz03Atlas
 import PNP.MatrixProofComplexityAtlas
 import PNP.MatrixRankBarrierAtlas
 import PNP.MaxSNPCompletenessPY91Atlas
+import PNP.McN66DeterministicMullerCore
+import PNP.McN66DeterminizationCore
+import PNP.McN66OmegaAcceptanceHierarchyTheorem
 import PNP.MemoizedDPLLAndCachingAtlas
 import PNP.MerlinArthurProofSystemsAndCollapse
 import PNP.MethodOfApproximationsBarrierAtlas
@@ -1383,6 +1386,7 @@ import PNP.MovingPacketTableFacts
 import PNP.MovingPacketTableMetadata
 import PNP.MovingPacketTerminal
 import PNP.MovingPacketWrites
+import PNP.MullerDeterminizationMcNaughton66Atlas
 import PNP.MullerPichBoundedArithPhaseTransition
 import PNP.MullerPichProvableLBCore
 import PNP.MultiSourceExtractorBIW06Atlas

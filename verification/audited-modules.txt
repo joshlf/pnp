@@ -1326,6 +1326,9 @@ PNP.MatrixProductLBRaz03Atlas
 PNP.MatrixProofComplexityAtlas
 PNP.MatrixRankBarrierAtlas
 PNP.MaxSNPCompletenessPY91Atlas
+PNP.McN66DeterministicMullerCore
+PNP.McN66DeterminizationCore
+PNP.McN66OmegaAcceptanceHierarchyTheorem
 PNP.MemoizedDPLLAndCachingAtlas
 PNP.MerlinArthurProofSystemsAndCollapse
 PNP.MethodOfApproximationsBarrierAtlas
@@ -1384,6 +1387,7 @@ PNP.MovingPacketTableFacts
 PNP.MovingPacketTableMetadata
 PNP.MovingPacketTerminal
 PNP.MovingPacketWrites
+PNP.MullerDeterminizationMcNaughton66Atlas
 PNP.MullerPichBoundedArithPhaseTransition
 PNP.MullerPichProvableLBCore
 PNP.MultiSourceExtractorBIW06Atlas
