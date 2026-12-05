@@ -1324,9 +1324,41 @@
 @misc{yaron2025lean4bdd,
   author       = {Yaron, Eshel},
   title        = {{lean4-bdd: Binary Decision Diagrams in Lean 4}},
-  howpublished = {GitHub repository / Master's thesis, University of Amsterdam},
+  howpublished = {GitHub repository (commit \texttt{89a95e2b}) / Master's thesis, University of Amsterdam},
   year         = {2025},
   url          = {https://github.com/eshelyaron/lean4-bdd},
+}
+
+@article{bryant1986graph,
+  author  = {Bryant, Randal E.},
+  title   = {{Graph-Based Algorithms for Boolean Function Manipulation}},
+  journal = {IEEE Transactions on Computers},
+  volume  = {C-35},
+  number  = {8},
+  year    = {1986},
+  month   = aug,
+  pages   = {677--691},
+  doi     = {10.1109/TC.1986.1676819},
+}
+
+@article{bryant1991complexity,
+  author  = {Bryant, Randal E.},
+  title   = {{On the Complexity of VLSI Implementations and Graph Representations of Boolean Functions with Application to Integer Multiplication}},
+  journal = {IEEE Transactions on Computers},
+  volume  = {40},
+  number  = {2},
+  year    = {1991},
+  pages   = {205--213},
+  doi     = {10.1109/12.73590},
+}
+
+@book{wegener2000branching,
+  author    = {Wegener, Ingo},
+  title     = {{Branching Programs and Binary Decision Diagrams: Theory and Applications}},
+  series    = {SIAM Monographs on Discrete Mathematics and Applications},
+  publisher = {Society for Industrial and Applied Mathematics},
+  year      = {2000},
+  doi       = {10.1137/1.9780898719789},
 }
 
 @phdthesis{reckhow1976lengths,
@@ -1692,4 +1724,12 @@
   pages   = {23--39},
   doi     = {10.1007/s11786-014-0183-z},
   note    = {Accompanying Isabelle/HOL AFP entry \texttt{Planarity\_Certificates}},
+}
+
+@misc{meta2026atlas,
+  author       = {{Meta Platforms, Inc.}},
+  title        = {{ATLAS}: Large-Scale Formalized Mathematics},
+  howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
+  year         = {2026},
+  note         = {Verified at commit \texttt{bf5be684} (November 2026): includes Lean~4 formalizations of reduced ordered BDDs in \texttt{CSLibExt/\allowbreak{}Logics/\allowbreak{}Propositional/\allowbreak{}BDD/\allowbreak{}\{Basic,\allowbreak{}Count,\allowbreak{}Quantify,\allowbreak{}RelationalProduct\}.lean} (commits \texttt{db981716}/\texttt{d5b7e6f4}, $389+177+294+122 = 982$ lines, zero \texttt{sorry}: \texttt{IsROBDD}, \texttt{eq\_iff\_eval\_eq}, \texttt{apply}, \texttt{restrict}, \texttt{existsVar}, \texttt{forallVar}, \texttt{satPath}, \texttt{satCount\_eq\_countModels}, \texttt{relational\_product\_spec}) and \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Complexity/\allowbreak{}ReadOnceBranchingProgram.lean} (commit \texttt{09357cea}, 106 lines)},
 }
