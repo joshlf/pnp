@@ -1650,6 +1650,7 @@ import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate
 import PNP.ProbFormulaAmpBoppana85Atlas
 import PNP.ProbabilisticAC0AjtaiBenOr84Atlas
+import PNP.ProbabilisticAutomataRabin63Atlas
 import PNP.ProbabilisticBoundedArithmeticAPX1
 import PNP.ProbabilisticHierarchyFS04Atlas
 import PNP.ProgramCheckingBlumKannan95Atlas
@@ -1762,6 +1763,9 @@ import PNP.RSUVV1ForwardCompiler
 import PNP.RW92DisjointnessToMatchingRedCore
 import PNP.RW92LinearMatchingDepthLBTheorem
 import PNP.RW92MatchingKWGameCore
+import PNP.Rabin63IsolatedCutPointCore
+import PNP.Rabin63NonRegularAndStabilityTheorem
+import PNP.Rabin63ProbAutomataCore
 import PNP.Rack78CoveringInductionCore
 import PNP.Rack78EXPSPACEComplexityTheorem
 import PNP.Rack78VectorAddSysCore

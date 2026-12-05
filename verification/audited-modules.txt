@@ -1649,6 +1649,7 @@ PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
 PNP.ProbFormulaAmpBoppana85Atlas
 PNP.ProbabilisticAC0AjtaiBenOr84Atlas
+PNP.ProbabilisticAutomataRabin63Atlas
 PNP.ProbabilisticBoundedArithmeticAPX1
 PNP.ProbabilisticHierarchyFS04Atlas
 PNP.ProgramCheckingBlumKannan95Atlas
@@ -1761,6 +1762,9 @@ PNP.RSUVV1ForwardCompiler
 PNP.RW92DisjointnessToMatchingRedCore
 PNP.RW92LinearMatchingDepthLBTheorem
 PNP.RW92MatchingKWGameCore
+PNP.Rabin63IsolatedCutPointCore
+PNP.Rabin63NonRegularAndStabilityTheorem
+PNP.Rabin63ProbAutomataCore
 PNP.Rack78CoveringInductionCore
 PNP.Rack78EXPSPACEComplexityTheorem
 PNP.Rack78VectorAddSysCore
