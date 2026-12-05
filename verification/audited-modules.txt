@@ -282,6 +282,9 @@ PNP.BKZFlatAC0ModPFregeCollapse
 PNP.BKZModularApproximateCountingCore
 PNP.BKZModularCountingAxiomsCore
 PNP.BKZTodaCollapseBoundedArith
+PNP.BM77CorrectnessAndSublinearCore
+PNP.BM77GalilLinearAndLowerBoundTheorem
+PNP.BM77ShiftTablesCore
 PNP.BMRS02BipartiteExpanderStorageCore
 PNP.BMRS02BitprobeMembershipCore
 PNP.BMRS02BitvectorOptimalityTheorem
@@ -2118,6 +2121,7 @@ PNP.StrassenDegreeGeometrySuperlinearLB
 PNP.StrassenDivisionEliminationTheorem
 PNP.StrassenHomogenizationCore
 PNP.StrassenTruncatedSeriesInversionCore
+PNP.StringSearchBoyerMoore77Atlas
 PNP.StrongNPCompletenessGareyJohnson78Atlas
 PNP.StronglyExpMonotoneSpanAtlas
 PNP.StructuredPHPAndHardTautologiesAtlas
