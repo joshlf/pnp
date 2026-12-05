@@ -535,6 +535,9 @@ import PNP.BranchAndCutSlabGeometryCore
 import PNP.BranchWidthResolutionDichotomyAtlas
 import PNP.BrokenMosquitoScreenRealLB
 import PNP.BruscoliGuglielmiSKSEquivFrege
+import PNP.Bryant86CanonicityAndApplyCore
+import PNP.Bryant86OBDDCore
+import PNP.Bryant86OrderingSeparationTheorem
 import PNP.Brzoz64ACIFinitenessAndDFACore
 import PNP.Brzoz64DoubleReversalMinTheorem
 import PNP.Brzoz64ExtendedRegexDerivCore
@@ -1852,6 +1855,7 @@ import PNP.QueryTFNPProofComplexityResBridge
 import PNP.QueryTFNPProofComplexitySACore
 import PNP.QueryTFNPProofComplexitySAResBridge
 import PNP.ROABPAndEvalDimensionCore
+import PNP.ROBDDCanonicityBryant86Atlas
 import PNP.RRefExponentialLowerBound
 import PNP.RRefReflectionCore
 import PNP.RRefWidth2Proof

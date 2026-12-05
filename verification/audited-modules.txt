@@ -534,6 +534,9 @@ PNP.BranchAndCutSlabGeometryCore
 PNP.BranchWidthResolutionDichotomyAtlas
 PNP.BrokenMosquitoScreenRealLB
 PNP.BruscoliGuglielmiSKSEquivFrege
+PNP.Bryant86CanonicityAndApplyCore
+PNP.Bryant86OBDDCore
+PNP.Bryant86OrderingSeparationTheorem
 PNP.Brzoz64ACIFinitenessAndDFACore
 PNP.Brzoz64DoubleReversalMinTheorem
 PNP.Brzoz64ExtendedRegexDerivCore
@@ -1851,6 +1854,7 @@ PNP.QueryTFNPProofComplexityResBridge
 PNP.QueryTFNPProofComplexitySACore
 PNP.QueryTFNPProofComplexitySAResBridge
 PNP.ROABPAndEvalDimensionCore
+PNP.ROBDDCanonicityBryant86Atlas
 PNP.RRefExponentialLowerBound
 PNP.RRefReflectionCore
 PNP.RRefWidth2Proof
