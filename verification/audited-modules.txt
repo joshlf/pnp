@@ -78,6 +78,9 @@ PNP.APC2HigherApproxCounting
 PNP.AW85IteratedSimplificationCore
 PNP.AW85KWiseRestrictionCore
 PNP.AW85SubexpAC0DerandTheorem
+PNP.AW90SharpnessAndWitnessTheorem
+PNP.AW90WidthBoundedOracleCircuitCore
+PNP.AW90WidthReductionAndBinarySearchCore
 PNP.AbstractBehavioralSwitch
 PNP.AbstractFamiliesGinsburgGreibach69Atlas
 PNP.AbstractInterpretationCousot77Atlas
@@ -1652,6 +1655,9 @@ PNP.ODonnellSoSBitComplexity
 PNP.OS07FourierConcentrationDTCore
 PNP.OS07MonotoneDTInfluenceCore
 PNP.OS07MonotoneDTLearningTheorem
+PNP.OS86ComplexityCoresAndDensityCore
+PNP.OS86DensePolyCoresTheoremsCore
+PNP.OS86SharpnessAndWitnessTheorem
 PNP.ObjectLogic
 PNP.ObliviousSymmetricKannan
 PNP.ObliviousTMCircuitPF79Atlas
@@ -1820,6 +1826,7 @@ PNP.PlanarSeparatorLiptonTarjan79Atlas
 PNP.Plotkin77AdequacyLogicalRelCore
 PNP.Plotkin77PCFSemanticsCore
 PNP.Plotkin77ParallelOrFullAbstractionTheorem
+PNP.PolyCoresDensityOrponenSchoning86Atlas
 PNP.PolyTimeTransducerBridge
 PNP.PolymorphicTypesMilner78Atlas
 PNP.PolynomialCalculusDistinctPrimesAtlas
@@ -2544,6 +2551,7 @@ PNP.WeightedAutomataSchutzenberger61Atlas
 PNP.WeightedVsMajorityThresholdGHR92Atlas
 PNP.WhiteBoxTableauDiagonal
 PNP.WidthAndDegreeOptimalityAtlas
+PNP.WidthBoundedRedAllenderWilson90Atlas
 PNP.Wig83GraphColoringCore
 PNP.Wig83KColorRecursiveTheorem
 PNP.Wig83ThreeColorSqrtCore

@@ -78,6 +78,9 @@ import PNP.APC2HigherApproxCounting
 import PNP.AW85IteratedSimplificationCore
 import PNP.AW85KWiseRestrictionCore
 import PNP.AW85SubexpAC0DerandTheorem
+import PNP.AW90SharpnessAndWitnessTheorem
+import PNP.AW90WidthBoundedOracleCircuitCore
+import PNP.AW90WidthReductionAndBinarySearchCore
 import PNP.AbstractBehavioralSwitch
 import PNP.AbstractFamiliesGinsburgGreibach69Atlas
 import PNP.AbstractInterpretationCousot77Atlas
@@ -1651,6 +1654,9 @@ import PNP.ODonnellSoSBitComplexity
 import PNP.OS07FourierConcentrationDTCore
 import PNP.OS07MonotoneDTInfluenceCore
 import PNP.OS07MonotoneDTLearningTheorem
+import PNP.OS86ComplexityCoresAndDensityCore
+import PNP.OS86DensePolyCoresTheoremsCore
+import PNP.OS86SharpnessAndWitnessTheorem
 import PNP.ObjectLogic
 import PNP.ObliviousSymmetricKannan
 import PNP.ObliviousTMCircuitPF79Atlas
@@ -1819,6 +1825,7 @@ import PNP.PlanarSeparatorLiptonTarjan79Atlas
 import PNP.Plotkin77AdequacyLogicalRelCore
 import PNP.Plotkin77PCFSemanticsCore
 import PNP.Plotkin77ParallelOrFullAbstractionTheorem
+import PNP.PolyCoresDensityOrponenSchoning86Atlas
 import PNP.PolyTimeTransducerBridge
 import PNP.PolymorphicTypesMilner78Atlas
 import PNP.PolynomialCalculusDistinctPrimesAtlas
@@ -2543,6 +2550,7 @@ import PNP.WeightedAutomataSchutzenberger61Atlas
 import PNP.WeightedVsMajorityThresholdGHR92Atlas
 import PNP.WhiteBoxTableauDiagonal
 import PNP.WidthAndDegreeOptimalityAtlas
+import PNP.WidthBoundedRedAllenderWilson90Atlas
 import PNP.Wig83GraphColoringCore
 import PNP.Wig83KColorRecursiveTheorem
 import PNP.Wig83ThreeColorSqrtCore
