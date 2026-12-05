@@ -726,6 +726,9 @@ import PNP.DeepInferenceProofComplexityAtlas
 import PNP.DeficiencyLowerBoundsAndAutarkyDuality
 import PNP.DeficiencyMUAndTreeResUB
 import PNP.DegreeKThresholdAndCCProofCore
+import PNP.Dekker54DeficiencyHypersimpleCore
+import PNP.Dekker54ReducibilitySeparationTheorem
+import PNP.Dekker54SimpleSetAndPostCore
 import PNP.DeletionAndSubstitutionRedundancyCore
 import PNP.Depth3CharZeroArithmeticAtlas
 import PNP.Depth3HomogeneousCircuitAndPDCore
@@ -1080,6 +1083,7 @@ import PNP.Hyafil79ArithCircuitDegreeCore
 import PNP.Hyafil79BalancedDecompositionCore
 import PNP.Hyafil79ParallelPolyEvalTheorem
 import PNP.HypergraphEntropyFormulaAtlas
+import PNP.HypersimpleDeficiencyDekker54Atlas
 import PNP.IK10ConstructiveConcentrationTheorem
 import PNP.IK10MomentMethodChernoffCore
 import PNP.IK10ReadOnceKWiseConcentrationCore

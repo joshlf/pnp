@@ -725,6 +725,9 @@ PNP.DeepInferenceProofComplexityAtlas
 PNP.DeficiencyLowerBoundsAndAutarkyDuality
 PNP.DeficiencyMUAndTreeResUB
 PNP.DegreeKThresholdAndCCProofCore
+PNP.Dekker54DeficiencyHypersimpleCore
+PNP.Dekker54ReducibilitySeparationTheorem
+PNP.Dekker54SimpleSetAndPostCore
 PNP.DeletionAndSubstitutionRedundancyCore
 PNP.Depth3CharZeroArithmeticAtlas
 PNP.Depth3HomogeneousCircuitAndPDCore
@@ -1079,6 +1082,7 @@ PNP.Hyafil79ArithCircuitDegreeCore
 PNP.Hyafil79BalancedDecompositionCore
 PNP.Hyafil79ParallelPolyEvalTheorem
 PNP.HypergraphEntropyFormulaAtlas
+PNP.HypersimpleDeficiencyDekker54Atlas
 PNP.IK10ConstructiveConcentrationTheorem
 PNP.IK10MomentMethodChernoffCore
 PNP.IK10ReadOnceKWiseConcentrationCore
