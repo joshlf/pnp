@@ -1143,6 +1143,9 @@ import PNP.KOS04IntersectionSpectralTailCore
 import PNP.KOS04PeresHalfspaceNoiseCore
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore
+import PNP.KR65PrimeDecompositionTheorem
+import PNP.KR65TransformationSemigroupCore
+import PNP.KR65ZeigerHolonomyDecompCore
 import PNP.KRWBlockCompositionCore
 import PNP.KRWFormulaDepthHorizonAtlas
 import PNP.KRWMonotoneVsNonMonotoneBarrier
@@ -1647,6 +1650,7 @@ import PNP.Pratt75SuccinctPrimeTreeCore
 import PNP.PredictabilityAndDeficiencyCore
 import PNP.PresburgerComplexityFischerRabin74Atlas
 import PNP.PresburgerUpperBoundBerman80Atlas
+import PNP.PrimeDecompositionKrohnRhodes65Atlas
 import PNP.PrimeVsCompositeACC0BarrierAtlas
 import PNP.PrimitiveDiagonal
 import PNP.PrimitiveProofPredicate

@@ -1144,6 +1144,9 @@ PNP.KOS04IntersectionSpectralTailCore
 PNP.KOS04PeresHalfspaceNoiseCore
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
+PNP.KR65PrimeDecompositionTheorem
+PNP.KR65TransformationSemigroupCore
+PNP.KR65ZeigerHolonomyDecompCore
 PNP.KRWBlockCompositionCore
 PNP.KRWFormulaDepthHorizonAtlas
 PNP.KRWMonotoneVsNonMonotoneBarrier
@@ -1648,6 +1651,7 @@ PNP.Pratt75SuccinctPrimeTreeCore
 PNP.PredictabilityAndDeficiencyCore
 PNP.PresburgerComplexityFischerRabin74Atlas
 PNP.PresburgerUpperBoundBerman80Atlas
+PNP.PrimeDecompositionKrohnRhodes65Atlas
 PNP.PrimeVsCompositeACC0BarrierAtlas
 PNP.PrimitiveDiagonal
 PNP.PrimitiveProofPredicate
