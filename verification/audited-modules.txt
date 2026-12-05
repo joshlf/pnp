@@ -729,6 +729,11 @@ PNP.Cousot77GaloisLatticeCore
 PNP.Cousot77IntervalAndSignAnalysisTheorem
 PNP.Cousot77WideningAndTransferCore
 PNP.CoverabilityTreeKarpMiller69Atlas
+PNP.Craig57BethDefinabilityAndSharpnessTheorem
+PNP.Craig57MaeharaInterpolationCore
+PNP.Craig57PropSequentCore
+PNP.Craig57SequentAndCutFreeCore
+PNP.CraigInterpolationBeth57Atlas
 PNP.CreativeIsomorphismMyhill55Atlas
 PNP.CriticalBlockSensitivityAtlas
 PNP.CriticalBlockSensitivityCore

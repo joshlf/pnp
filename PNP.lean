@@ -728,6 +728,11 @@ import PNP.Cousot77GaloisLatticeCore
 import PNP.Cousot77IntervalAndSignAnalysisTheorem
 import PNP.Cousot77WideningAndTransferCore
 import PNP.CoverabilityTreeKarpMiller69Atlas
+import PNP.Craig57BethDefinabilityAndSharpnessTheorem
+import PNP.Craig57MaeharaInterpolationCore
+import PNP.Craig57PropSequentCore
+import PNP.Craig57SequentAndCutFreeCore
+import PNP.CraigInterpolationBeth57Atlas
 import PNP.CreativeIsomorphismMyhill55Atlas
 import PNP.CriticalBlockSensitivityAtlas
 import PNP.CriticalBlockSensitivityCore
