@@ -1197,10 +1197,14 @@ import PNP.KabanetsImpagliazzoWitnessIsolation
 import PNP.KaltofenVPFactorClosureTheorem
 import PNP.KannanTheorem
 import PNP.KayalShiftedPDDetPermLB
+import PNP.KleeneAlgebraKozen94Atlas
 import PNP.KnapsackCPVsSoSIncomparability
 import PNP.KnapsackSymmetricPseudoExpCore
 import PNP.KolmogorovRandomStringsCore
 import PNP.KornerHypergraphEntropyCore
+import PNP.Kozen94CompletenessTheorem
+import PNP.Kozen94KleeneAlgebraCore
+import PNP.Kozen94MatrixKleeneCore
 import PNP.Krajicek97CommInterpCore
 import PNP.Krajicek97MonotoneFeasInterpCore
 import PNP.Krajicek97SemanticProofLBTheorem

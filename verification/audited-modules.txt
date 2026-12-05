@@ -1196,10 +1196,14 @@ PNP.KabanetsImpagliazzoWitnessIsolation
 PNP.KaltofenVPFactorClosureTheorem
 PNP.KannanTheorem
 PNP.KayalShiftedPDDetPermLB
+PNP.KleeneAlgebraKozen94Atlas
 PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
 PNP.KolmogorovRandomStringsCore
 PNP.KornerHypergraphEntropyCore
+PNP.Kozen94CompletenessTheorem
+PNP.Kozen94KleeneAlgebraCore
+PNP.Kozen94MatrixKleeneCore
 PNP.Krajicek97CommInterpCore
 PNP.Krajicek97MonotoneFeasInterpCore
 PNP.Krajicek97SemanticProofLBTheorem
