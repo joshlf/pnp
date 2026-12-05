@@ -2028,6 +2028,9 @@ import PNP.SW86RandomizedAlphaBetaUBCore
 import PNP.SWPartialDerivativeLinearRankCore
 import PNP.SanthanamMA1LowerBound
 import PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
+import PNP.Schutz61EquivAndKleeneTheorem
+import PNP.Schutz61HankelMinimalRepCore
+import PNP.Schutz61WeightedAutomataCore
 import PNP.SchwartzZippelAndPITCore
 import PNP.SecondOrderBoundedArithCalculi
 import PNP.SecondOrderBoundedArithCarrySave
@@ -2363,6 +2366,7 @@ import PNP.WeakPigeonholeResolutionAtlas
 import PNP.WeakPigeonholeSubexpResAtlas
 import PNP.WeakPigeonholeTFNPSubclasses
 import PNP.WeakVsStrongAutomatabilityAtlas
+import PNP.WeightedAutomataSchutzenberger61Atlas
 import PNP.WeightedVsMajorityThresholdGHR92Atlas
 import PNP.WhiteBoxTableauDiagonal
 import PNP.WidthAndDegreeOptimalityAtlas
