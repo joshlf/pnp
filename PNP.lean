@@ -171,6 +171,7 @@ import PNP.Arora98ShiftedQuadtreeAndPatchingCore
 import PNP.Arora98StructureAndPTASTheorem
 import PNP.AsymmetricCommDataStructuresMNSW98Atlas
 import PNP.AsymmetricProverDelayerCore
+import PNP.AsyncConsensusFLP85Atlas
 import PNP.AtseriasBonetWeakAutomEquivalence
 import PNP.AtseriasDalmauWidthDuality
 import PNP.AtseriasEvenCoverAnd3XORCore
@@ -867,6 +868,9 @@ import PNP.FLMNVOrderingAndPebblingPCLB
 import PNP.FLMNVPCRVsPCSeparation
 import PNP.FLMSShiftedPDIMMLowerBound
 import PNP.FLMSTavenasOptimalityAndChasm
+import PNP.FLP85AsyncConsensusCore
+import PNP.FLP85ImpossibilityTheorem
+import PNP.FLP85InitialBivalentCore
 import PNP.FM71BidirectionalEquivalenceCore
 import PNP.FM71BoolMatrixAndClosureCore
 import PNP.FM71CircuitAndComplexityTheorem

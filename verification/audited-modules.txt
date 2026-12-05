@@ -171,6 +171,7 @@ PNP.Arora98ShiftedQuadtreeAndPatchingCore
 PNP.Arora98StructureAndPTASTheorem
 PNP.AsymmetricCommDataStructuresMNSW98Atlas
 PNP.AsymmetricProverDelayerCore
+PNP.AsyncConsensusFLP85Atlas
 PNP.AtseriasBonetWeakAutomEquivalence
 PNP.AtseriasDalmauWidthDuality
 PNP.AtseriasEvenCoverAnd3XORCore
@@ -868,6 +869,9 @@ PNP.FLMNVOrderingAndPebblingPCLB
 PNP.FLMNVPCRVsPCSeparation
 PNP.FLMSShiftedPDIMMLowerBound
 PNP.FLMSTavenasOptimalityAndChasm
+PNP.FLP85AsyncConsensusCore
+PNP.FLP85ImpossibilityTheorem
+PNP.FLP85InitialBivalentCore
 PNP.FM71BidirectionalEquivalenceCore
 PNP.FM71BoolMatrixAndClosureCore
 PNP.FM71CircuitAndComplexityTheorem
