@@ -669,6 +669,7 @@ PNP.CodedClockedFamily
 PNP.CodedTableMachine
 PNP.ColoredPLSAndT22Core
 PNP.CommComplexityClassesBFS86Atlas
+PNP.CommunicatingProcessesHoare78Atlas
 PNP.CommunicationComplexityClassesCore
 PNP.CommunicationLandscapeGPWAtlas
 PNP.CommunicationLiftingGrandAtlas
@@ -1133,6 +1134,9 @@ PNP.HiraharaBerlekampWelchCore
 PNP.HiraharaNonBlackBoxGapKt
 PNP.HiraharaRSHadamardCodec
 PNP.HiraharaUnivInterpCore
+PNP.Hoare78AlgebraicLawsDeadlockTheorem
+PNP.Hoare78CSPSyntaxTraceCore
+PNP.Hoare78FailuresRefinementCore
 PNP.HoareCompletenessCook78Atlas
 PNP.HofmannLFPLCharacterization
 PNP.HofmannLFPLCore

@@ -668,6 +668,7 @@ import PNP.CodedClockedFamily
 import PNP.CodedTableMachine
 import PNP.ColoredPLSAndT22Core
 import PNP.CommComplexityClassesBFS86Atlas
+import PNP.CommunicatingProcessesHoare78Atlas
 import PNP.CommunicationComplexityClassesCore
 import PNP.CommunicationLandscapeGPWAtlas
 import PNP.CommunicationLiftingGrandAtlas
@@ -1132,6 +1133,9 @@ import PNP.HiraharaBerlekampWelchCore
 import PNP.HiraharaNonBlackBoxGapKt
 import PNP.HiraharaRSHadamardCodec
 import PNP.HiraharaUnivInterpCore
+import PNP.Hoare78AlgebraicLawsDeadlockTheorem
+import PNP.Hoare78CSPSyntaxTraceCore
+import PNP.Hoare78FailuresRefinementCore
 import PNP.HoareCompletenessCook78Atlas
 import PNP.HofmannLFPLCharacterization
 import PNP.HofmannLFPLCore
