@@ -962,6 +962,12 @@ PNP.GHRWeightedToUnweightedMajCore
 PNP.GJ78NumberProblemAndPseudoPolyCore
 PNP.GJ78StrongNPAndFPTASBarrierTheorem
 PNP.GJ78ThreePartitionReductionCore
+PNP.GJS76CrossoverAndDegreeGadgetCore
+PNP.GJS76DegreeReductionCore
+PNP.GJS76PlanarAndDegreeGraphCore
+PNP.GJS76ReducePlanarityCore
+PNP.GJS76ReductionAndBrooksCore
+PNP.GJS76SimplifiedNPCompleteTheorem
 PNP.GKKRWHiddenMatchingQuantumCore
 PNP.GKKRWHypercontractivityKKLCore
 PNP.GKKRWOneWayQuantumSeparation
@@ -2110,6 +2116,7 @@ PNP.ShrinkageExponentHastad98Atlas
 PNP.Sigma2bNormalForm
 PNP.SignRankAC0RazborovSherstov10Atlas
 PNP.SimplexDAGLiftingCore
+PNP.SimplifiedNPGraphProblemsGJS76Atlas
 PNP.SimultaneousResourceBoundsPipp79Atlas
 PNP.SingletonAutomata
 PNP.Sipser80BackwardDFSCore

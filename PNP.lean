@@ -961,6 +961,12 @@ import PNP.GHRWeightedToUnweightedMajCore
 import PNP.GJ78NumberProblemAndPseudoPolyCore
 import PNP.GJ78StrongNPAndFPTASBarrierTheorem
 import PNP.GJ78ThreePartitionReductionCore
+import PNP.GJS76CrossoverAndDegreeGadgetCore
+import PNP.GJS76DegreeReductionCore
+import PNP.GJS76PlanarAndDegreeGraphCore
+import PNP.GJS76ReducePlanarityCore
+import PNP.GJS76ReductionAndBrooksCore
+import PNP.GJS76SimplifiedNPCompleteTheorem
 import PNP.GKKRWHiddenMatchingQuantumCore
 import PNP.GKKRWHypercontractivityKKLCore
 import PNP.GKKRWOneWayQuantumSeparation
@@ -2109,6 +2115,7 @@ import PNP.ShrinkageExponentHastad98Atlas
 import PNP.Sigma2bNormalForm
 import PNP.SignRankAC0RazborovSherstov10Atlas
 import PNP.SimplexDAGLiftingCore
+import PNP.SimplifiedNPGraphProblemsGJS76Atlas
 import PNP.SimultaneousResourceBoundsPipp79Atlas
 import PNP.SingletonAutomata
 import PNP.Sipser80BackwardDFSCore
