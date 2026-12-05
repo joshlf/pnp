@@ -1459,7 +1459,7 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Includes Lean~4 formalizations of metric TSP and knapsack approximation (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Approximation/\allowbreak{}\{MetricTSP,\allowbreak{}MetricTSPMatching,\allowbreak{}MetricTSPPrim,\allowbreak{}KnapsackFPTAS\}.lean}), Hamiltonian-cycle-to-TSP reduction (\texttt{Graph/\allowbreak{}HamiltonianCycleToTsp.lean}), quadtree structures/packing (\texttt{DataStructures/\allowbreak{}Quadtree/*}, \texttt{Geometry/\allowbreak{}QuadtreePacking.lean}), deterministic Rabin--Karp rolling-hash (\texttt{StringMatching/\allowbreak{}RabinKarp.lean}, 715 lines, zero \texttt{sorry}), Boyer--Moore string search (\texttt{StringMatching/\allowbreak{}BoyerMoore/\allowbreak{}\{Preprocessing,\allowbreak{}Basic,\allowbreak{}Complexity\}.lean}, 1,680 lines, zero \texttt{sorry}: reverse-Z preprocessing, all-occurrences matcher with \texttt{TimeM}, repeated-symbol quadratic and sublinear witnesses), classical string matchers (\texttt{StringMatching/\allowbreak{}\{AhoCorasick,\allowbreak{}KnuthMorrisPratt,\allowbreak{}ZAlgorithm\}.lean}), and Miller--Rabin primality (\texttt{NumberTheory/\allowbreak{}MillerRabin*.lean})},
+  note         = {Includes Lean~4 formalizations of original-bivalence FLP asynchronous consensus impossibility (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Distributed/\allowbreak{}FLP/\allowbreak{}\{Bivalence,\allowbreak{}Original\}.lean}, 420+189=609 lines, zero \texttt{sorry}, November~2026: \texttt{mTr\_comm}, \texttt{exists\_bivalent\_start}, \texttt{exists\_bivalent\_recvMsg}, \texttt{flp\_impossibility}, \texttt{flp\_original}), general $(f+1)$-round synchronous FloodSet crash consensus (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Distributed/\allowbreak{}FloodSet.lean}, 367 lines, zero \texttt{sorry}: \texttt{floodSet\_solves}, paired with \texttt{CrashConsensus.lean} and \texttt{CrashConsensusRounds.lean} \texttt{f\_add\_one\_le\_of\_solves}), metric TSP and knapsack approximation (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Approximation/\allowbreak{}\{MetricTSP,\allowbreak{}MetricTSPMatching,\allowbreak{}MetricTSPPrim,\allowbreak{}KnapsackFPTAS\}.lean}), Hamiltonian-cycle-to-TSP reduction (\texttt{Graph/\allowbreak{}HamiltonianCycleToTsp.lean}), quadtree structures/packing (\texttt{DataStructures/\allowbreak{}Quadtree/*}, \texttt{Geometry/\allowbreak{}QuadtreePacking.lean}), deterministic Rabin--Karp rolling-hash (\texttt{StringMatching/\allowbreak{}RabinKarp.lean}, 715 lines, zero \texttt{sorry}), Boyer--Moore string search (\texttt{StringMatching/\allowbreak{}BoyerMoore/\allowbreak{}\{Preprocessing,\allowbreak{}Basic,\allowbreak{}Complexity\}.lean}, 1,680 lines, zero \texttt{sorry}: reverse-Z preprocessing, all-occurrences matcher with \texttt{TimeM}, repeated-symbol quadratic and sublinear witnesses), classical string matchers (\texttt{StringMatching/\allowbreak{}\{AhoCorasick,\allowbreak{}KnuthMorrisPratt,\allowbreak{}ZAlgorithm\}.lean}), and Miller--Rabin primality (\texttt{NumberTheory/\allowbreak{}MillerRabin*.lean})},
 }
 
 @misc{mcnelly2026tsp,
@@ -1729,4 +1729,90 @@
   doi           = {10.48550/arXiv.2609.18261},
   howpublished  = {\url{https://github.com/PierreSenellart/descriptive-complexity}},
   note          = {Verified at commit \texttt{115a72f3}},
+}
+
+@article{fischer1985impossibility,
+  author  = {Fischer, Michael J. and Lynch, Nancy A. and Paterson, Michael S.},
+  title   = {Impossibility of Distributed Consensus with One Faulty Process},
+  journal = {Journal of the ACM},
+  volume  = {32},
+  number  = {2},
+  pages   = {374--382},
+  year    = {1985},
+  doi     = {10.1145/3149.214121},
+}
+
+@article{volzer2004constructive,
+  author  = {V{\"o}lzer, Hagen},
+  title   = {A Constructive Proof for {FLP}},
+  journal = {Information Processing Letters},
+  volume  = {92},
+  number  = {2},
+  pages   = {83--87},
+  year    = {2004},
+  doi     = {10.1016/j.ipl.2004.06.008},
+}
+
+@inproceedings{bisping2016flp,
+  author    = {Bisping, Benjamin and Brodmann, Paul-David and Jungnickel, Tim and Rickmann, Christina and Seidler, Henning and St{\"u}ber, Anke and Wilhelm-Weidner, Arno and Peters, Kirstin and Nestmann, Uwe},
+  title     = {Mechanical Verification of a Constructive Proof for {FLP}},
+  booktitle = {Interactive Theorem Proving (ITP 2016)},
+  series    = {Lecture Notes in Computer Science},
+  volume    = {9807},
+  pages     = {107--122},
+  publisher = {Springer},
+  year      = {2016},
+  doi       = {10.1007/978-3-319-43144-4_7},
+  note      = {Isabelle/AFP entry \texttt{FLP}, \url{https://www.isa-afp.org/entries/FLP.html}},
+}
+
+@book{lynch1996distributed,
+  author    = {Lynch, Nancy A.},
+  title     = {Distributed Algorithms},
+  publisher = {Morgan Kaufmann},
+  address   = {San Francisco, CA},
+  year      = {1996},
+  isbn      = {978-1-55860-348-6},
+}
+
+@inproceedings{wilcox2015verdi,
+  author    = {Wilcox, James R. and Woos, Doug and Panchekha, Pavel and Tatlock, Zachary and Wang, Xi and Ernst, Michael D. and Anderson, Thomas},
+  title     = {Verdi: A Framework for Implementing and Formally Verifying Distributed Systems},
+  booktitle = {Proceedings of the 36th ACM SIGPLAN Conference on Programming Language Design and Implementation (PLDI 2015)},
+  pages     = {357--368},
+  publisher = {ACM},
+  year      = {2015},
+  doi       = {10.1145/2737924.2737958},
+}
+
+@article{sergey2018disel,
+  author  = {Sergey, Ilya and Wilcox, James R. and Tatlock, Zachary},
+  title   = {Programming and Proving with Distributed Protocols},
+  journal = {Proceedings of the ACM on Programming Languages},
+  volume  = {2},
+  number  = {POPL},
+  pages   = {28:1--28:30},
+  year    = {2018},
+  doi     = {10.1145/3158116},
+}
+
+@inproceedings{benor1983another,
+  author    = {Ben-Or, Michael},
+  title     = {Another Advantage of Free Choice (Extended Abstract): Completely Asynchronous Agreement Protocols},
+  booktitle = {Proceedings of the 2nd Annual ACM Symposium on Principles of Distributed Computing (PODC 1983)},
+  pages     = {27--30},
+  publisher = {ACM},
+  year      = {1983},
+  doi       = {10.1145/800221.806707},
+}
+
+@article{dwork1988consensus,
+  author  = {Dwork, Cynthia and Lynch, Nancy and Stockmeyer, Larry},
+  title   = {Consensus in the Presence of Partial Synchrony},
+  journal = {Journal of the ACM},
+  volume  = {35},
+  number  = {2},
+  pages   = {288--323},
+  year    = {1988},
+  doi     = {10.1145/42282.42283},
 }
