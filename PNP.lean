@@ -282,6 +282,9 @@ import PNP.BKZFlatAC0ModPFregeCollapse
 import PNP.BKZModularApproximateCountingCore
 import PNP.BKZModularCountingAxiomsCore
 import PNP.BKZTodaCollapseBoundedArith
+import PNP.BL69ChurchSynthesisAndSharpnessTheorem
+import PNP.BL69InfiniteGameArenaCore
+import PNP.BL69ParityAndMullerDeterminacyCore
 import PNP.BM77CorrectnessAndSublinearCore
 import PNP.BM77GalilLinearAndLowerBoundTheorem
 import PNP.BM77ShiftTablesCore
@@ -1156,6 +1159,7 @@ import PNP.IndexedBoolReaderPosition
 import PNP.IndexedBoolReaderRestore
 import PNP.IndexedBoolReaderRestoreConfinement
 import PNP.InductiveTimeSpaceRW06Atlas
+import PNP.InfiniteGamesBuchiLandweber69Atlas
 import PNP.InherentAmbiguityOgden68Atlas
 import PNP.InstanceCompressionFS11Atlas
 import PNP.InteractiveAlternationFL93Atlas

@@ -283,6 +283,9 @@ PNP.BKZFlatAC0ModPFregeCollapse
 PNP.BKZModularApproximateCountingCore
 PNP.BKZModularCountingAxiomsCore
 PNP.BKZTodaCollapseBoundedArith
+PNP.BL69ChurchSynthesisAndSharpnessTheorem
+PNP.BL69InfiniteGameArenaCore
+PNP.BL69ParityAndMullerDeterminacyCore
 PNP.BM77CorrectnessAndSublinearCore
 PNP.BM77GalilLinearAndLowerBoundTheorem
 PNP.BM77ShiftTablesCore
@@ -1157,6 +1160,7 @@ PNP.IndexedBoolReaderPosition
 PNP.IndexedBoolReaderRestore
 PNP.IndexedBoolReaderRestoreConfinement
 PNP.InductiveTimeSpaceRW06Atlas
+PNP.InfiniteGamesBuchiLandweber69Atlas
 PNP.InherentAmbiguityOgden68Atlas
 PNP.InstanceCompressionFS11Atlas
 PNP.InteractiveAlternationFL93Atlas
