@@ -768,6 +768,9 @@ import PNP.DeterminantIdentitiesProofAtlas
 import PNP.DeterministicLiftingAndPartitionAtlas
 import PNP.DeterministicQueryLiftingCore
 import PNP.DiagonalReduction
+import PNP.Dijkstra75CompletenessAndDemonicTheorem
+import PNP.Dijkstra75GuardedCommandCore
+import PNP.Dijkstra75WPHealthinessCore
 import PNP.DinurMeirTopDownFormulaDepth
 import PNP.DiscretelyOrderedModulesCore
 import PNP.DisjNPAndFiniteConsistencyAtlas
@@ -1060,6 +1063,7 @@ import PNP.GrigorievPositivstellensatzAndCharSep
 import PNP.GrigorievTseitinAlgebraicAtlas
 import PNP.GrigorievTseitinFourierCosetCore
 import PNP.GroebnerMonomialOrderCore
+import PNP.GuardedCommandsDijkstra75Atlas
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
 import PNP.HFSWordTable

@@ -769,6 +769,9 @@ PNP.DeterminantIdentitiesProofAtlas
 PNP.DeterministicLiftingAndPartitionAtlas
 PNP.DeterministicQueryLiftingCore
 PNP.DiagonalReduction
+PNP.Dijkstra75CompletenessAndDemonicTheorem
+PNP.Dijkstra75GuardedCommandCore
+PNP.Dijkstra75WPHealthinessCore
 PNP.DinurMeirTopDownFormulaDepth
 PNP.DiscretelyOrderedModulesCore
 PNP.DisjNPAndFiniteConsistencyAtlas
@@ -1061,6 +1064,7 @@ PNP.GrigorievPositivstellensatzAndCharSep
 PNP.GrigorievTseitinAlgebraicAtlas
 PNP.GrigorievTseitinFourierCosetCore
 PNP.GroebnerMonomialOrderCore
+PNP.GuardedCommandsDijkstra75Atlas
 PNP.HAClassicalEmbedding
 PNP.HANegativeTranslation
 PNP.HFSWordTable
