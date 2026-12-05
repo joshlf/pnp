@@ -1558,6 +1558,7 @@ PNP.NordstromHastadLConfigPebblingCore
 PNP.NordstromHastadNearOptimalSpaceSeparation
 PNP.NordstromHastadOR2SpaceProjection
 PNP.NordstromSpaceVsWidthSeparation
+PNP.NormalSystemsPost43Atlas
 PNP.NullstellensatzInductionBoundsCore
 PNP.NullstellensatzInductionDegreeLB
 PNP.NullstellensatzSpaceDegreeTradeoff
@@ -1764,6 +1765,9 @@ PNP.PoolResBeatsRegularRes
 PNP.PoolResLemmaExtract
 PNP.PoolResStageElim
 PNP.PoolResolutionCore
+PNP.Post43CanonicalSystemCore
+PNP.Post43NormalReductionCore
+PNP.Post43WordProblemAndSharpnessTheorem
 PNP.PowerFromRandomStringsAtlas
 PNP.Pratt75LucasPrimalityCore
 PNP.Pratt75PrimesInNPTheorem
