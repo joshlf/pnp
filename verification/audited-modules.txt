@@ -1175,6 +1175,9 @@ PNP.KPTStudentTeacherCore
 PNP.KR65PrimeDecompositionTheorem
 PNP.KR65TransformationSemigroupCore
 PNP.KR65ZeigerHolonomyDecompCore
+PNP.KR87PrimeFalsePositiveCore
+PNP.KR87RandomizedMatchingTheorem
+PNP.KR87RollingFingerprintCore
 PNP.KRWBlockCompositionCore
 PNP.KRWFormulaDepthHorizonAtlas
 PNP.KRWMonotoneVsNonMonotoneBarrier
@@ -1841,6 +1844,7 @@ PNP.RandomSelfReducibilityCore
 PNP.RandomWalkMazeAKLLR79Atlas
 PNP.RandomizedBPTimeSpaceBSSV03Atlas
 PNP.RandomizedLiftingGPW20Atlas
+PNP.RandomizedMatchingKarpRabin87Atlas
 PNP.RandomizedQueryAndCommCore
 PNP.RangeAvoidanceAndNktAsymmetry
 PNP.RationalTransducersElgotMezei65Atlas

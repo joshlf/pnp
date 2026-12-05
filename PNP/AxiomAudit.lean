@@ -1176,6 +1176,9 @@ import PNP.KPTStudentTeacherCore
 import PNP.KR65PrimeDecompositionTheorem
 import PNP.KR65TransformationSemigroupCore
 import PNP.KR65ZeigerHolonomyDecompCore
+import PNP.KR87PrimeFalsePositiveCore
+import PNP.KR87RandomizedMatchingTheorem
+import PNP.KR87RollingFingerprintCore
 import PNP.KRWBlockCompositionCore
 import PNP.KRWFormulaDepthHorizonAtlas
 import PNP.KRWMonotoneVsNonMonotoneBarrier
@@ -1842,6 +1845,7 @@ import PNP.RandomSelfReducibilityCore
 import PNP.RandomWalkMazeAKLLR79Atlas
 import PNP.RandomizedBPTimeSpaceBSSV03Atlas
 import PNP.RandomizedLiftingGPW20Atlas
+import PNP.RandomizedMatchingKarpRabin87Atlas
 import PNP.RandomizedQueryAndCommCore
 import PNP.RangeAvoidanceAndNktAsymmetry
 import PNP.RationalTransducersElgotMezei65Atlas
