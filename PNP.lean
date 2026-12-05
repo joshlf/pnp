@@ -697,6 +697,9 @@ import PNP.ConstructivePrenex
 import PNP.Cook74PCompletenessAndTradeoffTheorem
 import PNP.Cook74PathSystemCore
 import PNP.Cook74PyramidPebbleLowerBoundCore
+import PNP.Cook78HoareSoundnessAndWPCore
+import PNP.Cook78RelativeCompletenessTheorem
+import PNP.Cook78WhileSemanticsCore
 import PNP.Cook85DETEquivalenceWebCore
 import PNP.Cook85DETInNC2AndTaxonomyTheorem
 import PNP.Cook85NC1ReducibilityCore
@@ -1107,6 +1110,7 @@ import PNP.HiraharaBerlekampWelchCore
 import PNP.HiraharaNonBlackBoxGapKt
 import PNP.HiraharaRSHadamardCodec
 import PNP.HiraharaUnivInterpCore
+import PNP.HoareCompletenessCook78Atlas
 import PNP.HofmannLFPLCharacterization
 import PNP.HofmannLFPLCore
 import PNP.HofmannLFPLCostAndMachine

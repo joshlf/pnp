@@ -698,6 +698,9 @@ PNP.ConstructivePrenex
 PNP.Cook74PCompletenessAndTradeoffTheorem
 PNP.Cook74PathSystemCore
 PNP.Cook74PyramidPebbleLowerBoundCore
+PNP.Cook78HoareSoundnessAndWPCore
+PNP.Cook78RelativeCompletenessTheorem
+PNP.Cook78WhileSemanticsCore
 PNP.Cook85DETEquivalenceWebCore
 PNP.Cook85DETInNC2AndTaxonomyTheorem
 PNP.Cook85NC1ReducibilityCore
@@ -1108,6 +1111,7 @@ PNP.HiraharaBerlekampWelchCore
 PNP.HiraharaNonBlackBoxGapKt
 PNP.HiraharaRSHadamardCodec
 PNP.HiraharaUnivInterpCore
+PNP.HoareCompletenessCook78Atlas
 PNP.HofmannLFPLCharacterization
 PNP.HofmannLFPLCore
 PNP.HofmannLFPLCostAndMachine

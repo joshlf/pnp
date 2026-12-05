@@ -1,23 +1,23 @@
-ℹ [3931/4006] Replayed PNP.Boppana97AC0AvgSensTheorem
+ℹ [3936/4396] Replayed PNP.Boppana97AC0AvgSensTheorem
 info: PNP/Boppana97AC0AvgSensTheorem.lean:1816:67: Try this:
   [apply] ring_nf
   
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [3983/4006] Replayed PNP.HRST17ProjectionSwitchingCore
+ℹ [3983/4396] Replayed PNP.HRST17ProjectionSwitchingCore
 info: PNP/HRST17ProjectionSwitchingCore.lean:3211:34: Try this:
   [apply] ring_nf
   
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [4138/4428] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4138/4396] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [5225/5386] Replayed PNP.BISRandomGraphExtensionCore
+ℹ [5225/5608] Replayed PNP.BISRandomGraphExtensionCore
 info: PNP/BISRandomGraphExtensionCore.lean:1348:0: Error in Linarith.normalizeDenominatorsLHS: Expr.rewrite may not produce subgoals.
-ℹ [5863/6022] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [5867/5984] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1854,7 +1854,7 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [6113/6389] Replayed PNP.HHLAffineSubspaceFourierCore
+ℹ [6117/6302] Replayed PNP.HHLAffineSubspaceFourierCore
 info: PNP/HHLAffineSubspaceFourierCore.lean:2022:38: Try this:
   [apply] ring_nf
   
@@ -1867,7 +1867,7 @@ info: PNP/HHLAffineSubspaceFourierCore.lean:2023:39: Try this:
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [6463/6736] Replayed PNP.PaturiMarkovChebyshevDegreeLB
+ℹ [6467/6609] Replayed PNP.PaturiMarkovChebyshevDegreeLB
 info: PNP/PaturiMarkovChebyshevDegreeLB.lean:511:34: Try this:
   [apply] ring_nf
   
@@ -1892,21 +1892,21 @@ info: PNP/PaturiMarkovChebyshevDegreeLB.lean:2663:4: Try this:
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [6464/6736] Replayed PNP.PaturiSymmetricApproxDegreeTheorem
+ℹ [6468/6609] Replayed PNP.PaturiSymmetricApproxDegreeTheorem
 info: PNP/PaturiSymmetricApproxDegreeTheorem.lean:261:4: Try this:
   [apply] ring_nf
   
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [6700/6736] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [6720/6744] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [6734/6740] Built PNP.CR36UntypedLambdaCore (1.6s)
-✔ [6735/6740] Built PNP.CR36ParallelReductionDiamondCore (1.3s)
-✔ [6736/6740] Built PNP.CR36ChurchRosserAndNormalFormTheorem (1.1s)
-✔ [6737/6740] Built PNP.ChurchRosserLambdaCR36Atlas (3.2s)
-✔ [6738/6740] Built PNP (8.4s)
-ℹ [6739/6740] Built PNP.AxiomAudit (525s)
-info: PNP/AxiomAudit.lean:2493:0: AXIOM_AUDIT_OK declarations=838269 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (6740 jobs).
+✔ [6738/6744] Built PNP.Cook78WhileSemanticsCore (4.0s)
+✔ [6739/6744] Built PNP.Cook78HoareSoundnessAndWPCore (10s)
+✔ [6740/6744] Built PNP.Cook78RelativeCompletenessTheorem (7.1s)
+✔ [6741/6744] Built PNP.HoareCompletenessCook78Atlas (3.3s)
+✔ [6742/6744] Built PNP (8.1s)
+ℹ [6743/6744] Built PNP.AxiomAudit (499s)
+info: PNP/AxiomAudit.lean:2497:0: AXIOM_AUDIT_OK declarations=839933 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (6744 jobs).
