@@ -948,6 +948,7 @@ PNP.GalesiThapenGameUpperBoundsAndSearch
 PNP.GalesiThapenPebbleGameCore
 PNP.GameInductionAndKTurnSearchCore
 PNP.GameTreeQueryComplexitySW86Atlas
+PNP.GamesAgainstNaturePapadimitriou85Atlas
 PNP.GeneralFregeSystemsAndBasesCore
 PNP.GodelProofLengthAndSkeletonCore
 PNP.GodelSpeedupAndProofLengthAtlas
@@ -1536,6 +1537,9 @@ PNP.PY91ConstantApproxAndAPXCore
 PNP.PY91MaxCutAndPTASCollapseTheorem
 PNP.PY91MaxSNPAndLReductionCore
 PNP.PY91MaxSNPCompletenessTheorem
+PNP.Papa85PSPACECompletenessTheorem
+PNP.Papa85ProbabilisticSpaceSimCore
+PNP.Papa85StochasticGameCore
 PNP.ParallelKtAndWeakProofBarrier
 PNP.ParallelMISKarpWigderson85Atlas
 PNP.ParallelPolyEvalHyafil79Atlas

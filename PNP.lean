@@ -947,6 +947,7 @@ import PNP.GalesiThapenGameUpperBoundsAndSearch
 import PNP.GalesiThapenPebbleGameCore
 import PNP.GameInductionAndKTurnSearchCore
 import PNP.GameTreeQueryComplexitySW86Atlas
+import PNP.GamesAgainstNaturePapadimitriou85Atlas
 import PNP.GeneralFregeSystemsAndBasesCore
 import PNP.GodelProofLengthAndSkeletonCore
 import PNP.GodelSpeedupAndProofLengthAtlas
@@ -1535,6 +1536,9 @@ import PNP.PY91ConstantApproxAndAPXCore
 import PNP.PY91MaxCutAndPTASCollapseTheorem
 import PNP.PY91MaxSNPAndLReductionCore
 import PNP.PY91MaxSNPCompletenessTheorem
+import PNP.Papa85PSPACECompletenessTheorem
+import PNP.Papa85ProbabilisticSpaceSimCore
+import PNP.Papa85StochasticGameCore
 import PNP.ParallelKtAndWeakProofBarrier
 import PNP.ParallelMISKarpWigderson85Atlas
 import PNP.ParallelPolyEvalHyafil79Atlas
