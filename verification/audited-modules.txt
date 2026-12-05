@@ -53,6 +53,9 @@ PNP.AHISatisfiableDPLLExpLBTheorem
 PNP.AKLLR79CoverTimeAndUTSCore
 PNP.AKLLR79GraphRandomWalkCore
 PNP.AKLLR79USTCONInRLAndUTSTheorem
+PNP.AKS83ComparatorAndHalverCore
+PNP.AKS83LogDepthSortingTheorem
+PNP.AKS83SeparatorTreeCore
 PNP.AKS87ExpanderChernoffCore
 PNP.AKS87ExpanderWalkHittingCore
 PNP.AKS87RandomnessEfficientDerandTheorem
@@ -2006,6 +2009,7 @@ PNP.SoftLinearLogicFPEquiv
 PNP.SoftLinearLogicNorm
 PNP.SoftLinearLogicSound
 PNP.SoftLinearLogicTokens
+PNP.SortingNetworkAKS83Atlas
 PNP.SpaceBoundedPRGNisanZuckermanAtlas
 PNP.SpaceDepthRelatingBorodin77Atlas
 PNP.SpaceTimeDerandomizationNisan94Atlas
