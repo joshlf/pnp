@@ -1320,6 +1320,7 @@ import PNP.LT79PlanarSeparatorTheorem
 import PNP.LT82BitReversalAndSuperconcLBCore
 import PNP.LT82BlackPebbleTradeoffCore
 import PNP.LT82TightTimeSpaceTheorem
+import PNP.LTLAutomataVardiWolper94Atlas
 import PNP.LanguageTransport
 import PNP.LauriaNordstromColoringGroebnerLB
 import PNP.LearningToLowerBoundsFK09Atlas
@@ -2364,6 +2365,9 @@ import PNP.VTC0PKTStepSoundness
 import PNP.VTC0ToTC0FregeCore
 import PNP.VTC0ToTC0FregeTranslation
 import PNP.VTC0ToVNLCounting
+import PNP.VW94BuchiTranslationCore
+import PNP.VW94LTLAndTableauCore
+import PNP.VW94ModelCheckAndPSPACETheorem
 import PNP.Vadhan04AveragingSamplerCore
 import PNP.Vadhan04LocalExtractorAndBSMTheorem
 import PNP.Vadhan04SampleThenExtractCore

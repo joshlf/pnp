@@ -1321,6 +1321,7 @@ PNP.LT79PlanarSeparatorTheorem
 PNP.LT82BitReversalAndSuperconcLBCore
 PNP.LT82BlackPebbleTradeoffCore
 PNP.LT82TightTimeSpaceTheorem
+PNP.LTLAutomataVardiWolper94Atlas
 PNP.LanguageTransport
 PNP.LauriaNordstromColoringGroebnerLB
 PNP.LearningToLowerBoundsFK09Atlas
@@ -2365,6 +2366,9 @@ PNP.VTC0PKTStepSoundness
 PNP.VTC0ToTC0FregeCore
 PNP.VTC0ToTC0FregeTranslation
 PNP.VTC0ToVNLCounting
+PNP.VW94BuchiTranslationCore
+PNP.VW94LTLAndTableauCore
+PNP.VW94ModelCheckAndPSPACETheorem
 PNP.Vadhan04AveragingSamplerCore
 PNP.Vadhan04LocalExtractorAndBSMTheorem
 PNP.Vadhan04SampleThenExtractCore
