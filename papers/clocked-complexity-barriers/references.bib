@@ -2452,7 +2452,7 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Includes Lean~4 formalizations of Rice's theorem, the bidirectional Rice--Shapiro theorem, Myhill's isomorphism theorem, productive/creative sets, and RE-completeness in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}\{RiceShapiro,\allowbreak{}Finiteness,\allowbreak{}Totality,\allowbreak{}RiceApplications,\allowbreak{}Undecidable,\allowbreak{}Myhill,\allowbreak{}MyhillIsomorphism,\allowbreak{}SpecialSets,\allowbreak{}REComplete\}.lean}, context-free normal-form/CYK/inverse-homomorphism modules in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/}, and Kleene star simulation in \texttt{MathlibExt/\allowbreak{}Algebra/\allowbreak{}Order/\allowbreak{}Kleene.lean} (October--November 2026)}
+  note         = {Includes Lean~4 formalizations of Rice's theorem, the bidirectional Rice--Shapiro theorem, Myhill's isomorphism theorem, productive/creative/immune/simple sets, simple/immune existence, RE-completeness, and Turing degrees in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}\{RiceShapiro,\allowbreak{}Finiteness,\allowbreak{}Totality,\allowbreak{}RiceApplications,\allowbreak{}Undecidable,\allowbreak{}Myhill,\allowbreak{}MyhillIsomorphism,\allowbreak{}SpecialSets,\allowbreak{}SimpleExistence,\allowbreak{}ImmuneExistence,\allowbreak{}REComplete,\allowbreak{}Degrees,\allowbreak{}TuringReducible\}.lean}, context-free normal-form/CYK/inverse-homomorphism modules in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/}, and Kleene star simulation in \texttt{MathlibExt/\allowbreak{}Algebra/\allowbreak{}Order/\allowbreak{}Kleene.lean} (October--November 2026)}
 }
 
 @misc{salunke2026diagonalean,
@@ -2691,7 +2691,7 @@
   publisher = {Schloss Dagstuhl--Leibniz-Zentrum f{\"u}r Informatik},
   year      = {2023},
   doi       = {10.4230/LIPIcs.CSL.2023.21},
-  note      = {Includes \texttt{theories/\allowbreak{}ReducibilityDegrees/\allowbreak{}simple.v} in \texttt{uds-psl/coq-synthetic-computability}}
+  note      = {Includes \texttt{theories/\allowbreak{}ReducibilityDegrees/\allowbreak{}\{simple,\allowbreak{}simple\_construction,\allowbreak{}hypersimple,\allowbreak{}hypersimple\_construction,\allowbreak{}summary\_reducibility\_degrees\}.v} in \texttt{uds-psl/coq-synthetic-computability}}
 }
 
 @article{ginsburg1962two,
@@ -2733,4 +2733,50 @@
   month   = nov,
   year    = {2013},
   note    = {\url{https://isa-afp.org/entries/Coinductive_Languages.html}, Formal proof development (\texttt{Coinductive\_Languages}; includes coalgebraic \texttt{Context\_Free\_Grammar.thy})}
+}
+
+@article{post1944recursively,
+  author  = {Emil L. Post},
+  title   = {Recursively Enumerable Sets of Positive Integers and Their Decision Problems},
+  journal = {Bulletin of the American Mathematical Society},
+  volume  = {50},
+  number  = {5},
+  pages   = {284--316},
+  year    = {1944},
+  doi     = {10.1090/s0002-9904-1944-08111-1}
+}
+
+@article{dekker1954hypersimple,
+  author  = {J. C. E. Dekker},
+  title   = {A Theorem on Hypersimple Sets},
+  journal = {Proceedings of the American Mathematical Society},
+  volume  = {5},
+  number  = {5},
+  pages   = {791--796},
+  month   = oct,
+  year    = {1954},
+  doi     = {10.1090/s0002-9939-1954-0063995-6}
+}
+
+@article{muchnik1956negative,
+  author  = {Albert A. Muchnik},
+  title   = {On the Unsolvability of the Problem of Reducibility in the Theory of Algorithms},
+  journal = {Doklady Akademii Nauk SSSR},
+  volume  = {108},
+  number  = {2},
+  pages   = {194--197},
+  year    = {1956},
+  note    = {In Russian}
+}
+
+@article{friedberg1957two,
+  author  = {Richard M. Friedberg},
+  title   = {Two Recursively Enumerable Sets of Incomparable Degrees of Unsolvability (Solution of {Post}'s Problem, 1944)},
+  journal = {Proceedings of the National Academy of Sciences},
+  volume  = {43},
+  number  = {2},
+  pages   = {236--238},
+  month   = feb,
+  year    = {1957},
+  doi     = {10.1073/pnas.43.2.236}
 }
