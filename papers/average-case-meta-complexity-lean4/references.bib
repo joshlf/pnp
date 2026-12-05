@@ -1459,7 +1459,7 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Includes Lean~4 formalizations of metric TSP and knapsack approximation (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Approximation/\allowbreak{}\{MetricTSP,\allowbreak{}MetricTSPMatching,\allowbreak{}MetricTSPPrim,\allowbreak{}KnapsackFPTAS\}.lean}), Hamiltonian-cycle-to-TSP reduction (\texttt{Graph/\allowbreak{}HamiltonianCycleToTsp.lean}), quadtree structures/packing (\texttt{DataStructures/\allowbreak{}Quadtree/*}, \texttt{Geometry/\allowbreak{}QuadtreePacking.lean}), deterministic Rabin--Karp rolling-hash and classical string matching (\texttt{StringMatching/\allowbreak{}\{RabinKarp,\allowbreak{}AhoCorasick,\allowbreak{}BoyerMoore/*,\allowbreak{}KnuthMorrisPratt,\allowbreak{}ZAlgorithm\}.lean}), and Miller--Rabin primality (\texttt{NumberTheory/\allowbreak{}MillerRabin*.lean})},
+  note         = {Includes Lean~4 formalizations of metric TSP and knapsack approximation (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Approximation/\allowbreak{}\{MetricTSP,\allowbreak{}MetricTSPMatching,\allowbreak{}MetricTSPPrim,\allowbreak{}KnapsackFPTAS\}.lean}), Hamiltonian-cycle-to-TSP reduction (\texttt{Graph/\allowbreak{}HamiltonianCycleToTsp.lean}), quadtree structures/packing (\texttt{DataStructures/\allowbreak{}Quadtree/*}, \texttt{Geometry/\allowbreak{}QuadtreePacking.lean}), deterministic Rabin--Karp rolling-hash (\texttt{StringMatching/\allowbreak{}RabinKarp.lean}, 715 lines, zero \texttt{sorry}), Boyer--Moore string search (\texttt{StringMatching/\allowbreak{}BoyerMoore/\allowbreak{}\{Preprocessing,\allowbreak{}Basic,\allowbreak{}Complexity\}.lean}, 1,680 lines, zero \texttt{sorry}: reverse-Z preprocessing, all-occurrences matcher with \texttt{TimeM}, repeated-symbol quadratic and sublinear witnesses), classical string matchers (\texttt{StringMatching/\allowbreak{}\{AhoCorasick,\allowbreak{}KnuthMorrisPratt,\allowbreak{}ZAlgorithm\}.lean}), and Miller--Rabin primality (\texttt{NumberTheory/\allowbreak{}MillerRabin*.lean})},
 }
 
 @misc{mcnelly2026tsp,
@@ -1534,4 +1534,99 @@
   year    = {2020},
   issn    = {2150-914x},
   note    = {\url{https://isa-afp.org/entries/BirdKMP.html}, Formal proof development},
+}
+
+@article{boyer1977fast,
+  author  = {Boyer, Robert S. and Moore, J Strother},
+  title   = {A Fast String Searching Algorithm},
+  journal = {Communications of the ACM},
+  volume  = {20},
+  number  = {10},
+  pages   = {762--772},
+  month   = {October},
+  year    = {1977},
+  doi     = {10.1145/359842.359859},
+}
+
+@article{rivest1977worst,
+  author  = {Rivest, Ronald L.},
+  title   = {On the Worst-Case Behavior of String-Searching Algorithms},
+  journal = {SIAM Journal on Computing},
+  volume  = {6},
+  number  = {4},
+  pages   = {669--674},
+  month   = {December},
+  year    = {1977},
+  doi     = {10.1137/0206048},
+}
+
+@article{galil1979improving,
+  author  = {Galil, Zvi},
+  title   = {On Improving the Worst Case Running Time of the {Boyer}--{Moore} String Matching Algorithm},
+  journal = {Communications of the ACM},
+  volume  = {22},
+  number  = {9},
+  pages   = {505--508},
+  month   = {September},
+  year    = {1979},
+  doi     = {10.1145/359146.359148},
+}
+
+@article{yao1979complexity,
+  author  = {Yao, Andrew Chi-Chih},
+  title   = {The Complexity of Pattern Matching for a Random String},
+  journal = {SIAM Journal on Computing},
+  volume  = {8},
+  number  = {3},
+  pages   = {368--387},
+  month   = {August},
+  year    = {1979},
+  doi     = {10.1137/0208029},
+}
+
+@article{horspool1980practical,
+  author  = {Horspool, R. Nigel},
+  title   = {Practical Fast Searching in Strings},
+  journal = {Software: Practice and Experience},
+  volume  = {10},
+  number  = {6},
+  pages   = {501--506},
+  month   = {June},
+  year    = {1980},
+  doi     = {10.1002/spe.4380100608},
+}
+
+@article{cole1994tight,
+  author  = {Cole, Richard},
+  title   = {Tight Bounds on the Complexity of the {Boyer}--{Moore} String Matching Algorithm},
+  journal = {SIAM Journal on Computing},
+  volume  = {23},
+  number  = {5},
+  pages   = {1075--1091},
+  month   = {October},
+  year    = {1994},
+  doi     = {10.1137/S0097539791195543},
+}
+
+@article{crochemore1994speeding,
+  author  = {Crochemore, Maxime and Czumaj, Artur and G{\k{a}}sieniec, Leszek and Jarominek, Stefan and Lecroq, Thierry and Plandowski, Wojciech and Rytter, Wojciech},
+  title   = {Speeding Up Two String-Matching Algorithms},
+  journal = {Algorithmica},
+  volume  = {12},
+  number  = {4--5},
+  pages   = {247--267},
+  year    = {1994},
+  doi     = {10.1007/bf01185427},
+}
+
+@incollection{moore2009mechanically,
+  author    = {Moore, J Strother and Martinez, Matt},
+  title     = {A Mechanically Checked Proof of the Correctness of the {Boyer}--{Moore} Fast String Searching Algorithm},
+  booktitle = {Engineering Methods and Tools for Software Safety and Security},
+  series    = {NATO Science for Peace and Security Series, D: Information and Communication Security},
+  volume    = {22},
+  pages     = {267--284},
+  publisher = {IOS Press},
+  year      = {2009},
+  note      = {Mechanized in ACL2},
 }
