@@ -166,6 +166,9 @@ import PNP.ArithmeticSquareRows
 import PNP.ArithmeticTapeValidity
 import PNP.ArithmeticTapeWords
 import PNP.ArithmeticTranslation
+import PNP.Arora98MetricPerturbationCore
+import PNP.Arora98ShiftedQuadtreeAndPatchingCore
+import PNP.Arora98StructureAndPTASTheorem
 import PNP.AsymmetricCommDataStructuresMNSW98Atlas
 import PNP.AsymmetricProverDelayerCore
 import PNP.AtseriasBonetWeakAutomEquivalence
@@ -805,6 +808,7 @@ import PNP.ElusivePolynomialMapsCore
 import PNP.EnumerationReliabilityValiant79Atlas
 import PNP.EqualityTransport
 import PNP.EstebanToranStrahlerTreeSpace
+import PNP.EuclideanTSPPTASArora98Atlas
 import PNP.ExactDFALearningAngluin87Atlas
 import PNP.ExistentialClockErasure
 import PNP.ExistentialPebbleConsistencyCore

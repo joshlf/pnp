@@ -165,6 +165,9 @@ PNP.ArithmeticSquareRows
 PNP.ArithmeticTapeValidity
 PNP.ArithmeticTapeWords
 PNP.ArithmeticTranslation
+PNP.Arora98MetricPerturbationCore
+PNP.Arora98ShiftedQuadtreeAndPatchingCore
+PNP.Arora98StructureAndPTASTheorem
 PNP.AsymmetricCommDataStructuresMNSW98Atlas
 PNP.AsymmetricProverDelayerCore
 PNP.AtseriasBonetWeakAutomEquivalence
@@ -804,6 +807,7 @@ PNP.ElusivePolynomialMapsCore
 PNP.EnumerationReliabilityValiant79Atlas
 PNP.EqualityTransport
 PNP.EstebanToranStrahlerTreeSpace
+PNP.EuclideanTSPPTASArora98Atlas
 PNP.ExactDFALearningAngluin87Atlas
 PNP.ExistentialClockErasure
 PNP.ExistentialPebbleConsistencyCore
