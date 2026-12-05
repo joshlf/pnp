@@ -76,6 +76,7 @@ import PNP.AW85IteratedSimplificationCore
 import PNP.AW85KWiseRestrictionCore
 import PNP.AW85SubexpAC0DerandTheorem
 import PNP.AbstractBehavioralSwitch
+import PNP.AbstractFamiliesGinsburgGreibach69Atlas
 import PNP.AcceptableNumberingsRogers58Atlas
 import PNP.AffineOracleMachines
 import PNP.AffineRelativizationBarrier
@@ -946,6 +947,9 @@ import PNP.Friedberg58UniqueEnumCore
 import PNP.FriedmanS12ConservationOverIS12
 import PNP.FullBasisFormulaLBFMP82Atlas
 import PNP.FunctionalLowerBoundMethodIPS
+import PNP.GG69AFLClosureAndCharacterizationCore
+import PNP.GG69AFLExamplesAndSeparationTheorem
+import PNP.GG69TrioAndTransducerCore
 import PNP.GGKSResolutionLifting
 import PNP.GHRThresholdDepthHierarchyTheorem
 import PNP.GHRWeightBoundMurogaCore

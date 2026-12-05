@@ -76,6 +76,7 @@ PNP.AW85IteratedSimplificationCore
 PNP.AW85KWiseRestrictionCore
 PNP.AW85SubexpAC0DerandTheorem
 PNP.AbstractBehavioralSwitch
+PNP.AbstractFamiliesGinsburgGreibach69Atlas
 PNP.AcceptableNumberingsRogers58Atlas
 PNP.AffineOracleMachines
 PNP.AffineRelativizationBarrier
@@ -947,6 +948,9 @@ PNP.Friedberg58UniqueEnumCore
 PNP.FriedmanS12ConservationOverIS12
 PNP.FullBasisFormulaLBFMP82Atlas
 PNP.FunctionalLowerBoundMethodIPS
+PNP.GG69AFLClosureAndCharacterizationCore
+PNP.GG69AFLExamplesAndSeparationTheorem
+PNP.GG69TrioAndTransducerCore
 PNP.GGKSResolutionLifting
 PNP.GHRThresholdDepthHierarchyTheorem
 PNP.GHRWeightBoundMurogaCore
