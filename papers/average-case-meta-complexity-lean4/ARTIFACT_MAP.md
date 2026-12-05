@@ -3,13 +3,13 @@
 > **AI Authorship Disclosure:** Portions of this artifact map and its underlying audit scripts were authored by an AI agent acting on Josh Liebow-Feeser's behalf. Every count, line number, axiom list, and computability classification was verified directly against the Lean 4.34.0 kernel over the published `joshlf/pnp` codebase.
 
 - **Repository:** `https://github.com/joshlf/pnp`
-- **Verified commit:** `f1201735` (`https://github.com/joshlf/pnp/commit/f1201735d5bd77d1b4622458d80be9aa35892cf9`)
+- **Verified commit:** `ff0114dd` (`https://github.com/joshlf/pnp/commit/ff0114dd68627480ba375b38f939430e7a3f8cb7`)
 - **Toolchain:** Lean 4.34.0
-- **Totals across 165 modules:** `219,248` lines (`45,116` Pillars 1–9 + `174,132` Pillars 10–42), `31,583` kernel constants (`22,883` exported, `7,308` axiom-free `#[]` [`23.14%`], `19,523` choice-free [`61.81%`], `12,060` Choice [`38.19%`], `31,218` computable [`98.84%`], `365` `noncomputable`, `0` `sorryAx`, `0` custom axioms; Pillar 42 adds `256` non-internal declarations [`809` raw `.olean` constants], all `100%` computable), `9/165` `maxHeartbeats` (`BogdanovTrevisanBlackBoxBarrier.lean:1344` at `400000`, the 3 non-atlas Cook–Krajíček07 modules at `1600000`, `BIW06SumProductAndAdditiveEnergyCore.lean:85` at `800000`, `OS07MonotoneDTInfluenceCore.lean:56`, `OS07FourierConcentrationDTCore.lean:50`, and `MonotoneDTLearningOS07Atlas.lean:89` at `800000`, and `OS07MonotoneDTLearningTheorem.lean:60` at `1200000`; `0/121` across FR96, BFNW93, Jeřábek16, FK09, OD04, STV01, IK10, FS04, GUV09, IW01, BFS09, MZ13, Zuck07, MOO10, DFKO07, Trev01, FSW09, Vadhan04, JVV86, GMRTV12, Pratt75, BK95, Luks82, Angluin87, Valiant79, GJ78, PY91, Arora98, KR87, and BM77), `66/165` zero direct `import Mathlib` (`99/165` import targeted Mathlib lemmas directly, adding `BM77GalilLinearAndLowerBoundTheorem` and `StringSearchBoyerMoore77Atlas` to the 64 prior zero-direct-Mathlib modules), `512,524.5 KiB` (`500.51 MiB`) `.olean`s.
+- **Totals across 169 modules:** `222,632` lines (`45,116` Pillars 1–9 + `177,516` Pillars 10–43), `35,342` kernel constants (`28,733` exported, `8,685` axiom-free `#[]` [`24.57%`], `22,449` choice-free [`63.52%`], `12,893` Choice [`36.48%`], `34,975` computable [`98.96%`], `367` `noncomputable`, `0` `sorryAx`, `0` custom axioms; counted under one convention for all 169 modules: every constant that `env.header.moduleData` records for a module (including compiler-generated auxiliaries), with "exported" meaning not `private`, axioms from `Lean.collectAxioms`, and computability from `Lean.isNoncomputable`; this matches the repository's `AxiomAudit` totals (Pillar 43's `889` declarations equal the delta `818,220 → 819,109` between `db31a2be` and `ff0114dd`). Earlier versions of this paper counted Pillars 33–36 and 41–43 under narrower filters and the exported column of Pillars 25–32 and 37 under a different rule), `9/169` `maxHeartbeats` (`BogdanovTrevisanBlackBoxBarrier.lean:1344` at `400000`, the 3 non-atlas Cook–Krajíček07 modules at `1600000`, `BIW06SumProductAndAdditiveEnergyCore.lean:85` at `800000`, `OS07MonotoneDTInfluenceCore.lean:56`, `OS07FourierConcentrationDTCore.lean:50`, and `MonotoneDTLearningOS07Atlas.lean:89` at `800000`, and `OS07MonotoneDTLearningTheorem.lean:60` at `1200000`; `0/125` across FR96, BFNW93, Jeřábek16, FK09, OD04, STV01, IK10, FS04, GUV09, IW01, BFS09, MZ13, Zuck07, MOO10, DFKO07, Trev01, FSW09, Vadhan04, JVV86, GMRTV12, Pratt75, BK95, Luks82, Angluin87, Valiant79, GJ78, PY91, Arora98, KR87, BM77, and VEK76), `68/169` zero direct `import Mathlib` (`101/169` import targeted Mathlib lemmas directly, adding `VEK76FixedPointAndSLDCore` and `LogicProgrammingVanEmdenKowalski76Atlas` to the 66 prior zero-direct-Mathlib modules), `517,298.1 KiB` (`505.17 MiB`) `.olean`s.
 
-## 1. Per-Module Kernel Audit (All 165 Modules)
+## 1. Per-Module Kernel Audit (All 169 Modules)
 
-All counts below are extracted in a single pass directly from the Lean 4.34.0 environment (`env.header.moduleData`, transitive axiom walk, `Lean.isNoncomputable`) after importing the thirty-nine capstone atlases (`WorstToAverageMetaComplexityAtlas`, `PowerFromRandomStringsAtlas`, `SparsificationAndFineGrainedETHAtlas`, `CircuitLowerBoundUnprovabilityAtlas`, `PichBoundedArithCircuitLBAtlas`, `FiniteDomainIncompletenessAtlas`, `PPTruthTableClosureFR96Atlas`, `PublishableProofsBFNWAtlas`, `FactoringAndModularRootsAtlas`, `NPInPPolyProvabilityAtlas`, `LearningToLowerBoundsFK09Atlas`, `NPHardnessAmpODonnell04Atlas`, `ListDecodingPRGSTV01Atlas`, `ConstructiveConcentrationIK10Atlas`, `ProbabilisticHierarchyFS04Atlas`, `ParvareshVardyExtractorGUV09Atlas`, `UniformDerandIW01Atlas`, `MultiSourceExtractorBIW06Atlas`, `UnconditionalAdviceBoundsBFS09Atlas`, `PTFPseudorandomnessMZ13Atlas`, `DisperserInapproxZuckerman07Atlas`, `MonotoneDTLearningOS07Atlas`, `InvariancePrincipleMOO10Atlas`, `BoundedFourierTailsDFKO07Atlas`, `ExtractorFromPRGTrevisan01Atlas`, `FixedPolyCircuitBoundsFSW09Atlas`, `LocallyComputableExtractorsVadhan04Atlas`, `CountSampleEquivJVV86Atlas`, `PseudorandomRestrictionsGMRTV12Atlas`, `SuccinctPrimeCertPratt75Atlas`, `ProgramCheckingBlumKannan95Atlas`, `BoundedValenceGILuks82Atlas`, `ExactDFALearningAngluin87Atlas`, `EnumerationReliabilityValiant79Atlas`, `StrongNPCompletenessGareyJohnson78Atlas`, `MaxSNPCompletenessPY91Atlas`, `EuclideanTSPPTASArora98Atlas`, `RandomizedMatchingKarpRabin87Atlas`, `StringSearchBoyerMoore77Atlas`).
+All counts below are extracted in a single pass directly from the Lean 4.34.0 environment (`env.header.moduleData`, transitive axiom walk, `Lean.isNoncomputable`) after importing the forty capstone atlases (`WorstToAverageMetaComplexityAtlas`, `PowerFromRandomStringsAtlas`, `SparsificationAndFineGrainedETHAtlas`, `CircuitLowerBoundUnprovabilityAtlas`, `PichBoundedArithCircuitLBAtlas`, `FiniteDomainIncompletenessAtlas`, `PPTruthTableClosureFR96Atlas`, `PublishableProofsBFNWAtlas`, `FactoringAndModularRootsAtlas`, `NPInPPolyProvabilityAtlas`, `LearningToLowerBoundsFK09Atlas`, `NPHardnessAmpODonnell04Atlas`, `ListDecodingPRGSTV01Atlas`, `ConstructiveConcentrationIK10Atlas`, `ProbabilisticHierarchyFS04Atlas`, `ParvareshVardyExtractorGUV09Atlas`, `UniformDerandIW01Atlas`, `MultiSourceExtractorBIW06Atlas`, `UnconditionalAdviceBoundsBFS09Atlas`, `PTFPseudorandomnessMZ13Atlas`, `DisperserInapproxZuckerman07Atlas`, `MonotoneDTLearningOS07Atlas`, `InvariancePrincipleMOO10Atlas`, `BoundedFourierTailsDFKO07Atlas`, `ExtractorFromPRGTrevisan01Atlas`, `FixedPolyCircuitBoundsFSW09Atlas`, `LocallyComputableExtractorsVadhan04Atlas`, `CountSampleEquivJVV86Atlas`, `PseudorandomRestrictionsGMRTV12Atlas`, `SuccinctPrimeCertPratt75Atlas`, `ProgramCheckingBlumKannan95Atlas`, `BoundedValenceGILuks82Atlas`, `ExactDFALearningAngluin87Atlas`, `EnumerationReliabilityValiant79Atlas`, `StrongNPCompletenessGareyJohnson78Atlas`, `MaxSNPCompletenessPY91Atlas`, `EuclideanTSPPTASArora98Atlas`, `RandomizedMatchingKarpRabin87Atlas`, `StringSearchBoyerMoore77Atlas`, `LogicProgrammingVanEmdenKowalski76Atlas`).
 
 | # | Module (`PNP/*.lean`) | LoC | Total | Exported | `#[]` | CF | Choice | Comp | NC | `.olean` (KiB) |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
@@ -121,71 +121,71 @@ All counts below are extracted in a single pass directly from the Lean 4.34.0 en
 | 91 | `Zuck07MaxCliqueInapproxTheorem.lean` | 884 | 112 | 111 | 3 | 7 | 105 | 111 | 1 | 1,533.6 |
 | 92 | `DisperserInapproxZuckerman07Atlas.lean` | 656 | 31 | 24 | 2 | 2 | 29 | 25 | 6 | 910.6 |
 | | **Pillar 24 Subtotal (Zuck07, 4 modules)** | **3,715** | **408** | **397** | **38** | **112** | **296** | **400** | **8** | **6,521.1 (6.37 MiB)** |
-| 93 | `OS07MonotoneDTInfluenceCore.lean` | 1,815 | 356 | 175 | 145 | 236 | 120 | 348 | 8 | 3,875.9 |
-| 94 | `OS07FourierConcentrationDTCore.lean` | 814 | 68 | 43 | 14 | 22 | 46 | 61 | 7 | 1,345.3 |
-| 95 | `OS07MonotoneDTLearningTheorem.lean` | 1,902 | 408 | 137 | 158 | 258 | 150 | 400 | 8 | 4,635.5 |
-| 96 | `MonotoneDTLearningOS07Atlas.lean` | 331 | 63 | 29 | 35 | 43 | 20 | 63 | 0 | 312.8 |
-| | **Pillar 25 Subtotal (OS07, 4 modules)** | **4,862** | **895** | **384** | **352** | **559** | **336** | **872** | **23** | **10,169.4 (9.93 MiB)** |
-| 97 | `MOO10HypercontractivityInvarianceCore.lean` | 2,692 | 322 | 196 | 1 | 75 | 247 | 305 | 17 | 5,097.2 |
-| 98 | `MOO10LowInfluenceGaussianInvarianceCore.lean` | 916 | 64 | 44 | 4 | 16 | 48 | 59 | 5 | 1,270.9 |
-| 99 | `MOO10NoiseStabilityInvarianceTheorem.lean` | 1,481 | 84 | 65 | 1 | 12 | 72 | 78 | 6 | 3,324.7 |
-| 100 | `InvariancePrincipleMOO10Atlas.lean` | 378 | 31 | 26 | 0 | 0 | 31 | 31 | 0 | 213.0 |
-| | **Pillar 26 Subtotal (MOO10, 4 modules)** | **5,467** | **501** | **331** | **6** | **103** | **398** | **473** | **28** | **9,905.9 (9.67 MiB)** |
-| 101 | `DFKO07BoundedFourierTailCore.lean` | 1,456 | 161 | 126 | 0 | 24 | 137 | 149 | 12 | 1,824.7 |
-| 102 | `DFKO07LowDegreeJuntaApproxCore.lean` | 2,683 | 153 | 83 | 2 | 37 | 116 | 143 | 10 | 4,611.1 |
-| 103 | `DFKO07FourierTailJuntaTheorem.lean` | 1,231 | 78 | 41 | 0 | 10 | 68 | 74 | 4 | 2,585.2 |
-| 104 | `BoundedFourierTailsDFKO07Atlas.lean` | 561 | 43 | 31 | 2 | 9 | 34 | 43 | 0 | 799.9 |
-| | **Pillar 27 Subtotal (DFKO07, 4 modules)** | **5,931** | **435** | **281** | **4** | **80** | **355** | **409** | **26** | **9,820.9 (9.59 MiB)** |
-| 105 | `Trev01WeakDesignAndECCCore.lean` | 1,611 | 313 | 101 | 37 | 155 | 158 | 313 | 0 | 4,119.3 |
-| 106 | `Trev01ReconstructionLemmaCore.lean` | 1,451 | 116 | 56 | 4 | 34 | 82 | 109 | 7 | 2,753.4 |
-| 107 | `Trev01NWExtractorTheorem.lean` | 923 | 75 | 24 | 2 | 33 | 42 | 75 | 0 | 1,889.1 |
-| 108 | `ExtractorFromPRGTrevisan01Atlas.lean` | 423 | 17 | 13 | 0 | 3 | 14 | 17 | 0 | 346.6 |
-| | **Pillar 28 Subtotal (Trev01, 4 modules)** | **4,408** | **521** | **194** | **43** | **225** | **296** | **514** | **7** | **9,108.4 (8.89 MiB)** |
-| 109 | `FSW09FixedPolyCircuitCore.lean` | 2,352 | 732 | 303 | 335 | 703 | 29 | 732 | 0 | 4,710.8 |
-| 110 | `FSW09WinWinCircuitCollapseCore.lean` | 611 | 134 | 54 | 8 | 113 | 21 | 134 | 0 | 1,117.9 |
-| 111 | `FSW09FixedPolyLowerBoundsTheorem.lean` | 561 | 267 | 101 | 168 | 257 | 10 | 267 | 0 | 1,385.2 |
+| 93 | `OS07MonotoneDTInfluenceCore.lean` | 1,815 | 356 | 346 | 145 | 236 | 120 | 348 | 8 | 3,875.9 |
+| 94 | `OS07FourierConcentrationDTCore.lean` | 814 | 68 | 65 | 14 | 22 | 46 | 61 | 7 | 1,345.3 |
+| 95 | `OS07MonotoneDTLearningTheorem.lean` | 1,902 | 408 | 382 | 158 | 258 | 150 | 400 | 8 | 4,635.5 |
+| 96 | `MonotoneDTLearningOS07Atlas.lean` | 331 | 63 | 54 | 35 | 43 | 20 | 63 | 0 | 312.8 |
+| | **Pillar 25 Subtotal (OS07, 4 modules)** | **4,862** | **895** | **847** | **352** | **559** | **336** | **872** | **23** | **10,169.4 (9.93 MiB)** |
+| 97 | `MOO10HypercontractivityInvarianceCore.lean` | 2,692 | 322 | 307 | 1 | 75 | 247 | 305 | 17 | 5,097.2 |
+| 98 | `MOO10LowInfluenceGaussianInvarianceCore.lean` | 916 | 64 | 64 | 4 | 16 | 48 | 59 | 5 | 1,270.9 |
+| 99 | `MOO10NoiseStabilityInvarianceTheorem.lean` | 1,481 | 84 | 82 | 1 | 12 | 72 | 78 | 6 | 3,324.7 |
+| 100 | `InvariancePrincipleMOO10Atlas.lean` | 378 | 31 | 31 | 0 | 0 | 31 | 31 | 0 | 213.0 |
+| | **Pillar 26 Subtotal (MOO10, 4 modules)** | **5,467** | **501** | **484** | **6** | **103** | **398** | **473** | **28** | **9,905.9 (9.67 MiB)** |
+| 101 | `DFKO07BoundedFourierTailCore.lean` | 1,456 | 161 | 161 | 0 | 24 | 137 | 149 | 12 | 1,824.7 |
+| 102 | `DFKO07LowDegreeJuntaApproxCore.lean` | 2,683 | 153 | 145 | 2 | 37 | 116 | 143 | 10 | 4,611.1 |
+| 103 | `DFKO07FourierTailJuntaTheorem.lean` | 1,231 | 78 | 78 | 0 | 10 | 68 | 74 | 4 | 2,585.2 |
+| 104 | `BoundedFourierTailsDFKO07Atlas.lean` | 561 | 43 | 43 | 2 | 9 | 34 | 43 | 0 | 799.9 |
+| | **Pillar 27 Subtotal (DFKO07, 4 modules)** | **5,931** | **435** | **427** | **4** | **80** | **355** | **409** | **26** | **9,820.9 (9.59 MiB)** |
+| 105 | `Trev01WeakDesignAndECCCore.lean` | 1,611 | 313 | 244 | 37 | 155 | 158 | 313 | 0 | 4,119.3 |
+| 106 | `Trev01ReconstructionLemmaCore.lean` | 1,451 | 116 | 104 | 4 | 34 | 82 | 109 | 7 | 2,753.4 |
+| 107 | `Trev01NWExtractorTheorem.lean` | 923 | 75 | 67 | 2 | 33 | 42 | 75 | 0 | 1,889.1 |
+| 108 | `ExtractorFromPRGTrevisan01Atlas.lean` | 423 | 17 | 17 | 0 | 3 | 14 | 17 | 0 | 346.6 |
+| | **Pillar 28 Subtotal (Trev01, 4 modules)** | **4,408** | **521** | **432** | **43** | **225** | **296** | **514** | **7** | **9,108.4 (8.89 MiB)** |
+| 109 | `FSW09FixedPolyCircuitCore.lean` | 2,352 | 732 | 627 | 335 | 703 | 29 | 732 | 0 | 4,710.8 |
+| 110 | `FSW09WinWinCircuitCollapseCore.lean` | 611 | 134 | 123 | 8 | 113 | 21 | 134 | 0 | 1,117.9 |
+| 111 | `FSW09FixedPolyLowerBoundsTheorem.lean` | 561 | 267 | 219 | 168 | 257 | 10 | 267 | 0 | 1,385.2 |
 | 112 | `FixedPolyCircuitBoundsFSW09Atlas.lean` | 246 | 6 | 6 | 0 | 0 | 6 | 6 | 0 | 76.3 |
-| | **Pillar 29 Subtotal (FSW09, 4 modules)** | **3,770** | **1,139** | **464** | **511** | **1,073** | **66** | **1,139** | **0** | **7,290.2 (7.12 MiB)** |
-| 113 | `Vadhan04AveragingSamplerCore.lean` | 1,019 | 145 | 81 | 39 | 93 | 52 | 145 | 0 | 2,005.6 |
-| 114 | `Vadhan04SampleThenExtractCore.lean` | 799 | 57 | 21 | 4 | 22 | 35 | 57 | 0 | 1,296.4 |
-| 115 | `Vadhan04LocalExtractorAndBSMTheorem.lean` | 1,155 | 89 | 46 | 19 | 51 | 38 | 89 | 0 | 2,263.8 |
-| 116 | `LocallyComputableExtractorsVadhan04Atlas.lean` | 565 | 25 | 11 | 0 | 12 | 13 | 25 | 0 | 710.3 |
-| | **Pillar 30 Subtotal (Vadhan04, 4 modules)** | **3,538** | **316** | **159** | **62** | **178** | **138** | **316** | **0** | **6,276.1 (6.13 MiB)** |
-| 117 | `JVV86SelfReducibleTreeCore.lean` | 1,499 | 335 | 241 | 16 | 32 | 303 | 335 | 0 | 2,768.1 |
-| 118 | `JVV86ApproxCountFromSamplerCore.lean` | 1,637 | 182 | 57 | 25 | 66 | 116 | 182 | 0 | 4,374.1 |
-| 119 | `JVV86CountSampleEquivTheorem.lean` | 1,659 | 216 | 70 | 8 | 82 | 134 | 216 | 0 | 4,290.8 |
-| 120 | `CountSampleEquivJVV86Atlas.lean` | 632 | 58 | 30 | 1 | 19 | 39 | 58 | 0 | 852.0 |
-| | **Pillar 31 Subtotal (JVV86, 4 modules)** | **5,427** | **791** | **398** | **50** | **199** | **592** | **791** | **0** | **12,285.0 (12.00 MiB)** |
-| 121 | `GMRTV12PseudorandomRestrictCore.lean` | 2,648 | 458 | 240 | 101 | 198 | 260 | 443 | 15 | 4,603.1 |
-| 122 | `GMRTV12IteratedRestrictionPRGCore.lean` | 3,467 | 244 | 98 | 10 | 101 | 143 | 243 | 1 | 9,283.2 |
-| 123 | `GMRTV12ROCNFFoolingTheorem.lean` | 1,752 | 176 | 56 | 26 | 134 | 42 | 174 | 2 | 5,656.1 |
-| 124 | `PseudorandomRestrictionsGMRTV12Atlas.lean` | 696 | 67 | 23 | 9 | 43 | 24 | 67 | 0 | 1,146.2 |
-| | **Pillar 32 Subtotal (GMRTV12, 4 modules)** | **8,563** | **945** | **417** | **146** | **476** | **469** | **927** | **18** | **20,688.6 (20.20 MiB)** |
-| 125 | `Pratt75LucasPrimalityCore.lean` | 433 | 22 | 22 | 0 | 11 | 11 | 22 | 0 | 878.2 |
-| 126 | `Pratt75SuccinctPrimeTreeCore.lean` | 840 | 86 | 86 | 52 | 73 | 13 | 86 | 0 | 2,694.8 |
-| 127 | `Pratt75PrimesInNPTheorem.lean` | 1,038 | 159 | 159 | 59 | 134 | 25 | 159 | 0 | 2,356.6 |
-| 128 | `SuccinctPrimeCertPratt75Atlas.lean` | 287 | 24 | 24 | 0 | 0 | 24 | 24 | 0 | 147.8 |
-| | **Pillar 33 Subtotal (Pratt75, 4 modules)** | **2,598** | **291** | **291** | **111** | **218** | **73** | **291** | **0** | **6,077.4 (5.93 MiB)** |
-| 129 | `BK95ProgramCheckerCore.lean` | 1,128 | 186 | 186 | 67 | 76 | 110 | 186 | 0 | 1,934.9 |
-| 130 | `BK95InteractiveCheckAndGraphIsoCore.lean` | 1,181 | 150 | 150 | 38 | 60 | 90 | 147 | 3 | 2,171.3 |
-| 131 | `BK95ProgramCheckingTheorem.lean` | 2,192 | 224 | 224 | 98 | 114 | 110 | 210 | 14 | 5,450.8 |
-| 132 | `ProgramCheckingBlumKannan95Atlas.lean` | 388 | 9 | 9 | 0 | 0 | 9 | 8 | 1 | 389.2 |
-| | **Pillar 34 Subtotal (BK95, 4 modules)** | **4,889** | **569** | **569** | **203** | **250** | **319** | **551** | **18** | **9,946.2 (9.71 MiB)** |
-| 133 | `Luks82PermutationGroupTowerCore.lean` | 1,527 | 109 | 109 | 3 | 12 | 97 | 102 | 7 | 2,818.4 |
-| 134 | `Luks82BoundedDegreeColorIsoCore.lean` | 2,639 | 120 | 120 | 0 | 0 | 120 | 114 | 6 | 7,144.4 |
-| 135 | `Luks82BoundedValenceGIInPTheorem.lean` | 3,044 | 75 | 75 | 0 | 14 | 61 | 71 | 4 | 10,782.9 |
-| 136 | `BoundedValenceGILuks82Atlas.lean` | 618 | 73 | 73 | 2 | 7 | 66 | 73 | 0 | 532.4 |
-| | **Pillar 35 Subtotal (Luks82, 4 modules)** | **7,828** | **377** | **377** | **5** | **33** | **344** | **360** | **17** | **21,278.2 (20.78 MiB)** |
-| 137 | `Ang87DFAMyhillNerodeCore.lean` | 762 | 66 | 66 | 32 | 50 | 16 | 64 | 2 | 787.6 |
-| 138 | `Ang87ObservationTableCore.lean` | 1,056 | 60 | 60 | 34 | 47 | 13 | 60 | 0 | 1,363.4 |
-| 139 | `Ang87LStarLearningTheorem.lean` | 2,196 | 159 | 159 | 126 | 144 | 15 | 159 | 0 | 4,201.7 |
-| 140 | `ExactDFALearningAngluin87Atlas.lean` | 699 | 36 | 36 | 16 | 22 | 14 | 36 | 0 | 895.8 |
-| | **Pillar 36 Subtotal (Angluin87, 4 modules)** | **4,713** | **321** | **321** | **208** | **263** | **58** | **319** | **2** | **7,248.6 (7.08 MiB)** |
-| 141 | `Val79CountingReductionCore.lean` | 1,832 | 430 | 224 | 111 | 280 | 150 | 429 | 1 | 3,247.2 |
-| 142 | `Val79Monotone2SATAndMatchingsCore.lean` | 3,499 | 484 | 59 | 33 | 300 | 184 | 484 | 0 | 12,353.9 |
-| 143 | `Val79EnumerationReliabilityTheorem.lean` | 486 | 53 | 40 | 11 | 16 | 37 | 53 | 0 | 960.3 |
-| 144 | `EnumerationReliabilityValiant79Atlas.lean` | 440 | 28 | 25 | 0 | 1 | 27 | 28 | 0 | 273.7 |
-| | **Pillar 37 Subtotal (Valiant79, 4 modules)** | **6,257** | **995** | **348** | **155** | **597** | **398** | **994** | **1** | **16,835.2 (16.44 MiB)** |
+| | **Pillar 29 Subtotal (FSW09, 4 modules)** | **3,770** | **1,139** | **975** | **511** | **1,073** | **66** | **1,139** | **0** | **7,290.2 (7.12 MiB)** |
+| 113 | `Vadhan04AveragingSamplerCore.lean` | 1,019 | 145 | 145 | 39 | 93 | 52 | 145 | 0 | 2,005.6 |
+| 114 | `Vadhan04SampleThenExtractCore.lean` | 799 | 57 | 48 | 4 | 22 | 35 | 57 | 0 | 1,296.4 |
+| 115 | `Vadhan04LocalExtractorAndBSMTheorem.lean` | 1,155 | 89 | 89 | 19 | 51 | 38 | 89 | 0 | 2,263.8 |
+| 116 | `LocallyComputableExtractorsVadhan04Atlas.lean` | 565 | 25 | 21 | 0 | 12 | 13 | 25 | 0 | 710.3 |
+| | **Pillar 30 Subtotal (Vadhan04, 4 modules)** | **3,538** | **316** | **303** | **62** | **178** | **138** | **316** | **0** | **6,276.1 (6.13 MiB)** |
+| 117 | `JVV86SelfReducibleTreeCore.lean` | 1,499 | 335 | 329 | 16 | 32 | 303 | 335 | 0 | 2,768.1 |
+| 118 | `JVV86ApproxCountFromSamplerCore.lean` | 1,637 | 182 | 158 | 25 | 66 | 116 | 182 | 0 | 4,374.1 |
+| 119 | `JVV86CountSampleEquivTheorem.lean` | 1,659 | 216 | 213 | 8 | 82 | 134 | 216 | 0 | 4,290.8 |
+| 120 | `CountSampleEquivJVV86Atlas.lean` | 632 | 58 | 58 | 1 | 19 | 39 | 58 | 0 | 852.0 |
+| | **Pillar 31 Subtotal (JVV86, 4 modules)** | **5,427** | **791** | **758** | **50** | **199** | **592** | **791** | **0** | **12,285.0 (12.00 MiB)** |
+| 121 | `GMRTV12PseudorandomRestrictCore.lean` | 2,648 | 458 | 378 | 101 | 198 | 260 | 443 | 15 | 4,603.1 |
+| 122 | `GMRTV12IteratedRestrictionPRGCore.lean` | 3,467 | 244 | 228 | 10 | 101 | 143 | 243 | 1 | 9,283.2 |
+| 123 | `GMRTV12ROCNFFoolingTheorem.lean` | 1,752 | 176 | 176 | 26 | 134 | 42 | 174 | 2 | 5,656.1 |
+| 124 | `PseudorandomRestrictionsGMRTV12Atlas.lean` | 696 | 67 | 64 | 9 | 43 | 24 | 67 | 0 | 1,146.2 |
+| | **Pillar 32 Subtotal (GMRTV12, 4 modules)** | **8,563** | **945** | **846** | **146** | **476** | **469** | **927** | **18** | **20,688.6 (20.20 MiB)** |
+| 125 | `Pratt75LucasPrimalityCore.lean` | 433 | 84 | 81 | 6 | 46 | 38 | 84 | 0 | 878.2 |
+| 126 | `Pratt75SuccinctPrimeTreeCore.lean` | 840 | 256 | 250 | 108 | 233 | 23 | 256 | 0 | 2,694.8 |
+| 127 | `Pratt75PrimesInNPTheorem.lean` | 1,038 | 362 | 325 | 166 | 329 | 33 | 362 | 0 | 2,356.6 |
+| 128 | `SuccinctPrimeCertPratt75Atlas.lean` | 287 | 25 | 25 | 0 | 0 | 25 | 25 | 0 | 147.8 |
+| | **Pillar 33 Subtotal (Pratt75, 4 modules)** | **2,598** | **727** | **681** | **280** | **608** | **119** | **727** | **0** | **6,077.4 (5.93 MiB)** |
+| 129 | `BK95ProgramCheckerCore.lean` | 1,128 | 278 | 269 | 126 | 140 | 138 | 278 | 0 | 1,934.9 |
+| 130 | `BK95InteractiveCheckAndGraphIsoCore.lean` | 1,181 | 285 | 240 | 92 | 166 | 119 | 282 | 3 | 2,171.3 |
+| 131 | `BK95ProgramCheckingTheorem.lean` | 2,192 | 564 | 478 | 233 | 335 | 229 | 549 | 15 | 5,450.8 |
+| 132 | `ProgramCheckingBlumKannan95Atlas.lean` | 388 | 10 | 10 | 0 | 0 | 10 | 9 | 1 | 389.2 |
+| | **Pillar 34 Subtotal (BK95, 4 modules)** | **4,889** | **1,137** | **997** | **451** | **641** | **496** | **1,118** | **19** | **9,946.2 (9.71 MiB)** |
+| 133 | `Luks82PermutationGroupTowerCore.lean` | 1,527 | 305 | 243 | 28 | 99 | 206 | 298 | 7 | 2,818.4 |
+| 134 | `Luks82BoundedDegreeColorIsoCore.lean` | 2,639 | 369 | 296 | 24 | 93 | 276 | 362 | 7 | 7,144.4 |
+| 135 | `Luks82BoundedValenceGIInPTheorem.lean` | 3,044 | 355 | 306 | 17 | 154 | 201 | 351 | 4 | 10,782.9 |
+| 136 | `BoundedValenceGILuks82Atlas.lean` | 618 | 95 | 95 | 6 | 20 | 75 | 95 | 0 | 532.4 |
+| | **Pillar 35 Subtotal (Luks82, 4 modules)** | **7,828** | **1,124** | **940** | **75** | **366** | **758** | **1,106** | **18** | **21,278.2 (20.78 MiB)** |
+| 137 | `Ang87DFAMyhillNerodeCore.lean` | 762 | 91 | 83 | 42 | 67 | 24 | 89 | 2 | 787.6 |
+| 138 | `Ang87ObservationTableCore.lean` | 1,056 | 98 | 77 | 49 | 81 | 17 | 98 | 0 | 1,363.4 |
+| 139 | `Ang87LStarLearningTheorem.lean` | 2,196 | 392 | 268 | 243 | 356 | 36 | 392 | 0 | 4,201.7 |
+| 140 | `ExactDFALearningAngluin87Atlas.lean` | 699 | 72 | 59 | 28 | 48 | 24 | 72 | 0 | 895.8 |
+| | **Pillar 36 Subtotal (Angluin87, 4 modules)** | **4,713** | **653** | **487** | **362** | **552** | **101** | **651** | **2** | **7,248.6 (7.08 MiB)** |
+| 141 | `Val79CountingReductionCore.lean` | 1,832 | 430 | 361 | 111 | 280 | 150 | 429 | 1 | 3,247.2 |
+| 142 | `Val79Monotone2SATAndMatchingsCore.lean` | 3,499 | 484 | 253 | 33 | 300 | 184 | 484 | 0 | 12,353.9 |
+| 143 | `Val79EnumerationReliabilityTheorem.lean` | 486 | 53 | 53 | 11 | 16 | 37 | 53 | 0 | 960.3 |
+| 144 | `EnumerationReliabilityValiant79Atlas.lean` | 440 | 28 | 28 | 0 | 1 | 27 | 28 | 0 | 273.7 |
+| | **Pillar 37 Subtotal (Valiant79, 4 modules)** | **6,257** | **995** | **695** | **155** | **597** | **398** | **994** | **1** | **16,835.2 (16.44 MiB)** |
 | 145 | `GJ78NumberProblemAndPseudoPolyCore.lean` | 1,264 | 438 | 432 | 224 | 419 | 19 | 438 | 0 | 2,379.6 |
 | 146 | `GJ78ThreePartitionReductionCore.lean` | 2,325 | 645 | 641 | 207 | 488 | 157 | 645 | 0 | 10,494.7 |
 | 147 | `GJ78StrongNPAndFPTASBarrierTheorem.lean` | 1,458 | 245 | 245 | 39 | 101 | 144 | 243 | 2 | 3,479.0 |
@@ -202,20 +202,25 @@ All counts below are extracted in a single pass directly from the Lean 4.34.0 en
 | 156 | `Arora98StructureAndPTASTheorem.lean` | 1,463 | 295 | 246 | 32 | 102 | 193 | 282 | 13 | 4,866.9 |
 | 157 | `EuclideanTSPPTASArora98Atlas.lean` | 472 | 73 | 73 | 1 | 4 | 69 | 73 | 0 | 271.3 |
 | | **Pillar 40 Subtotal (Arora98, 4 modules)** | **5,403** | **995** | **905** | **177** | **479** | **516** | **966** | **29** | **14,605.4 (14.26 MiB)** |
-| 158 | `KR87RollingFingerprintCore.lean` | 653 | 38 | 38 | 15 | 36 | 2 | 38 | 0 | 1,381.2 |
-| 159 | `KR87PrimeFalsePositiveCore.lean` | 831 | 106 | 106 | 50 | 71 | 35 | 106 | 0 | 1,819.3 |
-| 160 | `KR87RandomizedMatchingTheorem.lean` | 513 | 25 | 25 | 5 | 12 | 13 | 25 | 0 | 881.0 |
-| 161 | `RandomizedMatchingKarpRabin87Atlas.lean` | 283 | 7 | 7 | 0 | 0 | 7 | 7 | 0 | 163.8 |
-| | **Pillar 41 Subtotal (KR87, 4 modules)** | **2,280** | **176** | **176** | **70** | **119** | **57** | **176** | **0** | **4,245.3 (4.15 MiB)** |
-| 162 | `BM77ShiftTablesCore.lean` | 937 | 109 | 109 | 25 | 105 | 4 | 109 | 0 | 1,921.6 |
-| 163 | `BM77CorrectnessAndSublinearCore.lean` | 704 | 64 | 64 | 27 | 47 | 17 | 64 | 0 | 1,857.0 |
-| 164 | `BM77GalilLinearAndLowerBoundTheorem.lean` | 1,057 | 60 | 60 | 4 | 48 | 12 | 60 | 0 | 4,380.2 |
-| 165 | `StringSearchBoyerMoore77Atlas.lean` | 321 | 23 | 23 | 2 | 3 | 20 | 23 | 0 | 358.4 |
-| | **Pillar 42 Subtotal (BM77, 4 modules)** | **3,019** | **256** | **256** | **58** | **203** | **53** | **256** | **0** | **8,517.2 (8.32 MiB)** |
-| | **Pillars 27–42 Subtotal (65 modules)** | **86,357** | **13,101** | **8,402** | **3,196** | **8,128** | **4,973** | **12,975** | **126** | **212,884.5 (207.90 MiB)** |
-| | **Pillars 21–42 Subtotal (89 modules)** | **120,018** | **18,046** | **12,356** | **4,473** | **10,996** | **7,050** | **17,821** | **225** | **293,841.6 (286.95 MiB)** |
-| | **Pillars 10–42 Subtotal (133 modules)** | **174,132** | **25,542** | **18,973** | **6,174** | **15,755** | **9,787** | **25,214** | **328** | **403,551.0 (394.09 MiB)** |
-| | **Grand Total (165 modules)** | **219,248** | **31,583** | **22,883** | **7,308** | **19,523** | **12,060** | **31,218** | **365** | **512,524.5 (500.51 MiB)** |
+| 158 | `KR87RollingFingerprintCore.lean` | 653 | 107 | 84 | 24 | 105 | 2 | 107 | 0 | 1,381.2 |
+| 159 | `KR87PrimeFalsePositiveCore.lean` | 831 | 230 | 202 | 93 | 163 | 67 | 230 | 0 | 1,819.3 |
+| 160 | `KR87RandomizedMatchingTheorem.lean` | 513 | 64 | 57 | 16 | 46 | 18 | 64 | 0 | 881.0 |
+| 161 | `RandomizedMatchingKarpRabin87Atlas.lean` | 283 | 9 | 8 | 0 | 2 | 7 | 9 | 0 | 163.8 |
+| | **Pillar 41 Subtotal (KR87, 4 modules)** | **2,280** | **410** | **351** | **133** | **316** | **94** | **410** | **0** | **4,245.3 (4.15 MiB)** |
+| 162 | `BM77ShiftTablesCore.lean` | 937 | 279 | 259 | 54 | 275 | 4 | 279 | 0 | 1,921.6 |
+| 163 | `BM77CorrectnessAndSublinearCore.lean` | 704 | 207 | 195 | 60 | 185 | 22 | 207 | 0 | 1,857.0 |
+| 164 | `BM77GalilLinearAndLowerBoundTheorem.lean` | 1,057 | 284 | 252 | 25 | 265 | 19 | 284 | 0 | 4,380.2 |
+| 165 | `StringSearchBoyerMoore77Atlas.lean` | 321 | 39 | 36 | 11 | 18 | 21 | 39 | 0 | 358.4 |
+| | **Pillar 42 Subtotal (BM77, 4 modules)** | **3,019** | **809** | **742** | **150** | **743** | **66** | **809** | **0** | **8,517.2 (8.32 MiB)** |
+| 166 | `VEK76HerbrandAndImmediateCore.lean` | 757 | 294 | 289 | 229 | 266 | 28 | 294 | 0 | 885.8 |
+| 167 | `VEK76FixedPointAndSLDCore.lean` | 502 | 87 | 87 | 58 | 69 | 18 | 87 | 0 | 421.8 |
+| 168 | `VEK76DatalogPolyAndCompletenessTheorem.lean` | 1,251 | 408 | 392 | 234 | 362 | 46 | 408 | 0 | 2,392.0 |
+| 169 | `LogicProgrammingVanEmdenKowalski76Atlas.lean` | 874 | 100 | 83 | 60 | 89 | 11 | 100 | 0 | 1,074.0 |
+| | **Pillar 43 Subtotal (VEK76, 4 modules)** | **3,384** | **889** | **851** | **581** | **786** | **103** | **889** | **0** | **4,773.6 (4.66 MiB)** |
+| | **Pillars 27–43 Subtotal (69 modules)** | **89,741** | **16,860** | **13,636** | **4,573** | **11,054** | **5,806** | **16,732** | **128** | **217,658.1 (212.56 MiB)** |
+| | **Pillars 21–43 Subtotal (93 modules)** | **123,402** | **21,805** | **18,206** | **5,850** | **13,922** | **7,883** | **21,578** | **227** | **298,615.2 (291.62 MiB)** |
+| | **Pillars 10–43 Subtotal (137 modules)** | **177,516** | **29,301** | **24,823** | **7,551** | **18,681** | **10,620** | **28,971** | **330** | **408,324.6 (398.75 MiB)** |
+| | **Grand Total (169 modules)** | **222,632** | **35,342** | **28,733** | **8,685** | **22,449** | **12,893** | **34,975** | **367** | **517,298.1 (505.17 MiB)** |
 
 ## 2. Paper-to-Lean Theorem & Definition Correspondence
 
@@ -525,7 +530,7 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 
 ### Pillar 42 — Boyer–Moore (1977), Rivest (1977), Galil (1979), & Crochemore et al. (1994) String Searching (`Section 43`)
 
-*(Prominently credits `facebookresearch/atlas-lean` [`CSLibExt/Algorithms/Lean/StringMatching/BoyerMoore/{Preprocessing,Basic,Complexity}.lean`, `1,680` lines, `0` `sorry`: finite indexed bad-character + strong good-suffix via reverse Z-algorithm, all-overlapping Boyer–Moore matcher with least positive period + `TimeM`, repeated-symbol quadratic witness, and `a^{m-1}b` in `b^n` sublinear `2⌊n/m⌋` witness `boyerMooreMatches_time_replicate_append`], Moore & Martinez [2009, ACL2], `cslib-frontier` [`KMP/*`, `AhoCorasick/*`, `WordRAM/{KMP,AhoCorasick/*}`], and Isabelle/AFP `Knuth_Morris_Pratt` / `BirdKMP`, candidly noting `StringSearchBoyerMoore77Atlas.lean:L74–81` cites `cslib-frontier` while omitting `atlas-lean` `BoyerMoore/*` and ACL2. ZERO priority claim in Lean 4 or any prover for Boyer–Moore shift tables, all-occurrences correctness, sublinear `⌊n/m⌋` witness, or repeated-symbol quadratic `Ω(nm)` blowup; indisputable retained first-mechanization delta across provers is strictly: [i] adaptive `ProbeTree` Rivest [1977] lower bounds [`rivest_universal_sublinear_lb`, `rivest_worst_case_linear_lb`], [ii] Galil [1979] prefix-remembering linear-time periodic matching [`bmGalilSearch`, `bmGalil_periodic_linear_bound`], [iii] Crochemore et al. [1994] Turbo-Boyer–Moore unconditional `≤ 3n` linear potential bound [`bmTurboCount_linear_bound` at `L760`], and [iv] substantive Bridge 1 [`FiniteAutomata`: `bridge1_sublinear_bm_vs_streaming_dfa` proving `⌊n/m⌋ < dfaStepCount = n`]. STRICT TRAP #1 EXCLUSION: Conjunct [3] of `bridge5_grand_barrier_synthesis` [`StringSearchBoyerMoore77Atlas.lean:L255–259`] exports vacuous `PNP.KannanTheorem.InPolySigma3` at `L256` and is STRICTLY EXCLUDED; `StringSearchBoyerMoore77AtlasPkg` & `stringSearchBoyerMoore77_atlas` [`L270–319`] are 100% CLEAN [projecting only `bridge5_grand_barrier_synthesis.2.1` at `L319`] along with `boyerMoore77_unified_theorem` and Bridges 1–4. Discloses comparison-complexity model over `List α` vs. `O(m + |Σ|)` RAM-indexed preprocessing, Turbo-BM `3n` vs. `2n`, and out-of-scope Cole [1994] / Horspool [1980] / Yao [1979]. Note: Pillar 42 comprises `256` non-internal declarations [`809` raw `.olean` constants], `4/4` modules 100% computable [`0` `noncomputable`], `0/4` `maxHeartbeats`, `0`-Peano, and `0` direct Mathlib in `BM77GalilLinearAndLowerBoundTheorem` and `StringSearchBoyerMoore77Atlas`.)*
+*(Prominently credits `facebookresearch/atlas-lean` [`CSLibExt/Algorithms/Lean/StringMatching/BoyerMoore/{Preprocessing,Basic,Complexity}.lean`, `1,680` lines, `0` `sorry`: finite indexed bad-character + strong good-suffix via reverse Z-algorithm, all-overlapping Boyer–Moore matcher with least positive period + `TimeM`, repeated-symbol quadratic witness, and `a^{m-1}b` in `b^n` sublinear `2⌊n/m⌋` witness `boyerMooreMatches_time_replicate_append`], Moore & Martinez [2009, ACL2], `cslib-frontier` [`KMP/*`, `AhoCorasick/*`, `WordRAM/{KMP,AhoCorasick/*}`], and Isabelle/AFP `Knuth_Morris_Pratt` / `BirdKMP`, candidly noting `StringSearchBoyerMoore77Atlas.lean:L74–81` cites `cslib-frontier` while omitting `atlas-lean` `BoyerMoore/*` and ACL2. ZERO priority claim in Lean 4 or any prover for Boyer–Moore shift tables, all-occurrences correctness, sublinear `⌊n/m⌋` witness, or repeated-symbol quadratic `Ω(nm)` blowup; indisputable retained first-mechanization delta across provers is strictly: [i] adaptive `ProbeTree` Rivest [1977] lower bounds [`rivest_universal_sublinear_lb`, `rivest_worst_case_linear_lb`], [ii] Galil [1979] prefix-remembering linear-time periodic matching [`bmGalilSearch`, `bmGalil_periodic_linear_bound`], [iii] Crochemore et al. [1994] Turbo-Boyer–Moore unconditional `≤ 3n` linear potential bound [`bmTurboCount_linear_bound` at `L760`], and [iv] substantive Bridge 1 [`FiniteAutomata`: `bridge1_sublinear_bm_vs_streaming_dfa` proving `⌊n/m⌋ < dfaStepCount = n`]. STRICT TRAP #1 EXCLUSION: Conjunct [3] of `bridge5_grand_barrier_synthesis` [`StringSearchBoyerMoore77Atlas.lean:L255–259`] exports vacuous `PNP.KannanTheorem.InPolySigma3` at `L256` and is STRICTLY EXCLUDED; `StringSearchBoyerMoore77AtlasPkg` & `stringSearchBoyerMoore77_atlas` [`L270–319`] are 100% CLEAN [projecting only `bridge5_grand_barrier_synthesis.2.1` at `L319`] along with `boyerMoore77_unified_theorem` and Bridges 1–4. Discloses comparison-complexity model over `List α` vs. `O(m + |Σ|)` RAM-indexed preprocessing, Turbo-BM `3n` vs. `2n`, and out-of-scope Cole [1994] / Horspool [1980] / Yao [1979]. Note: Pillar 42 comprises `809` declarations, `4/4` modules 100% computable [`0` `noncomputable`], `0/4` `maxHeartbeats`, `0`-Peano, and `0` direct Mathlib in `BM77GalilLinearAndLowerBoundTheorem` and `StringSearchBoyerMoore77Atlas`.)*
 
 | Paper Item | Lean Identifier | Module | Line | Axioms |
 |---|---|---|---:|---|
@@ -533,9 +538,22 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 | Thm. 43.2 (Galil 1979 prefix-remembering `≤ n` periodic / exact `n` replicate search, Crochemore et al. 1994 Turbo-BM unconditional `≤ 3n` linear potential bound, unified theorem, & 4 kernel-checked `"ANPANMAN"`/`"ABAB"`/`"AAA"` traces) | `PrefixKnown`, `bmGalilSearchWithCount`, `bmGalilSearch`, `bmGalilSearch_eq_allOccurrences`, `IsPeriodicTextFor`, `bmGalil_periodic_linear_bound`, `bmGalil_replicate_exact`, `bmGalilCount_sublinear_best_case`, `TurboMemInv`, `turboShift_safe`, `bmTurboSearchWithCount`, `bmTurboSearch`, `bmTurboSearch_eq_allOccurrences`, `bmTurboCount_linear_bound`, `bmTurboCount_sublinear_best_case`, `bmTurboCount_replicate_exact`, `BoyerMoore77UnifiedPkg`, `boyerMoore77_unified_theorem`, `patANPANMAN`, `patABAB`, `patAAA`, `trace_anpanman_tables`, `trace_anpanman_search`, `trace_abab_periodic_separation`, `trace_aaa_quadratic_vs_linear` | `BM77GalilLinearAndLowerBoundTheorem.lean` | 59, 85, 89, 160, 168, 242, 288, 353, 375, 385, 551, 555, 673, 760, 831, 889, 924, 972, 998, 1001, 1004, 1009, 1023, 1038, 1049 | `CF`/`Std` (`CF`: `bmGalil_periodic_linear_bound`, `bmGalil_replicate_exact`, `turboShift_safe`, `bmTurboCount_replicate_exact`, all 4 `trace_*`; `100%` computable, `0` direct Mathlib, `0` `maxHeartbeats`, `0`-Peano) |
 | Thm. 43.3 (Substantive `FiniteAutomata` BM-vs.-streaming-DFA separation, clean `0`-Peano co-statement Bridges 2–4, & clean `stringSearchBoyerMoore77_atlas` [`L309`, projecting `.2.1` at `L319`] — strictly excluding Trap #1 `bridge5_grand_barrier_synthesis` Conjunct [3] at `L255–259`) | `dfaStepCount`, `dfaStepCount_eq_length`, `occursAt_zero_iff_wordDFA_accepts`, `bridge1_sublinear_bm_vs_streaming_dfa`, `bridge2_cks_alternation_classes`, `bridge3_self_reducible_local_verification`, `bridge4_time_space_tradeoff`, `StringSearchBoyerMoore77AtlasPkg`, `stringSearchBoyerMoore77_atlas` | `StringSearchBoyerMoore77Atlas.lean` | 105, 110, 121, 145, 167, 193, 215, 270, 309 | `#[]`/`CF`/`Std` (`#[]`: `dfaStepCount`; `CF`: `dfaStepCount_eq_length`; `Std`: Bridges 1–4 & clean `stringSearchBoyerMoore77_atlas`; `100%` computable, `0` direct Mathlib, `0` `maxHeartbeats`, `0`-Peano; excludes `bridge5_grand_barrier_synthesis` Conjunct 3 `L255–259`) |
 
-*(104 of 165 modules are 100% computable, adding all four Boyer–Moore (1977) modules to the 100 prior 100%-computable modules, keeping the 165-module non-internal `noncomputable` total at `365`.)*
+### Pillar 43 — Van Emden–Kowalski (1976) Logic-Programming Semantics, SLD-Resolution, & Finite-Domain Datalog (`Section 44`)
 
-## 3. Complete Inventory of the 365 `noncomputable` Declarations
+*(Credits `cslib-frontier` @ `43a7b40d` [`Computability/Complexity/Problems/HornSAT.lean`: forward chaining to a least assignment, `isLeast_assignment`, `solve_eq_true_iff`, Horn-SAT `mem_P` for multi-tape TMs; `Problems/MonotoneCircuitValue/Completeness.lean`: MCVP `logSpaceComplete`; `Logics/Propositional/CNF/Horn.lean`; `Logics/SecondOrder/Horn/{LeastFixedPoint,PolyTime}.lean`], `PierreSenellart/descriptive-complexity` @ `115a72f3` [`DescriptiveComplexity/Problems/HornSat/{Membership,Hardness,Unsat}.lean`, `FixedPointHorn.lean`], Tantow–Gerlach–Mennicke–Krötzsch [ITP 2025, `knowsys/CertifyingDatalog`, `Datalog/Semantics.lean`: `modelAndProofTreeSemanticsEquivalent`], Benzaken–Contejean–Dumbrava [ITP 2017, Coq], Schlichtkrull [JAR 2018, Isabelle/AFP `Resolution_FOL`], and Mathlib `OrderHom.lfp` + Kleene `fixedPoints.lfp_eq_sSup_iterate` [`Mathlib/Order/FixedPoints.lean`], candidly noting `LogicProgrammingVanEmdenKowalski76Atlas.lean:L92–94` names only `OrderHom.lfp` and a generic `leanprover/cslib`. ZERO priority claim in Lean 4 or any prover for any Pillar 43 component. Disclosed boundaries: ground-only SLD-resolution [`L95–98`], a functional `N · programSize` operation count rather than a TM/`BinaryMachine` or Dowling–Gallier linear-time bound [`L99–102`], and MCVP→Horn correctness + linear size without formalized log-space computability or Goldschlager `P`-hardness [docstring `VEK76DatalogPolyAndCompletenessTheorem.lean:L39–41`]. `0` `noncomputable`, `0` `maxHeartbeats`, `0` Peano-consistency hypotheses, `0` `InPoly*`.)*
+
+| Paper Item | Lean Identifier | Module | Line | Axioms |
+|---|---|---|---:|---|
+| Thm. 44.1 (Herbrand universe stages, Herbrand adequacy, model intersection property, least Herbrand model, prefixpoint characterization, finitary and `ω`-continuous `T_P`) | `iUnion_herbrandUniverseStage`, `herbrandEntails_iff_folEntails`, `definite_program_satisfiable`, `vek76_herbrand_model_intersection`, `vek76_herbrand_model_iInter`, `leastHerbrandModel`, `leastHerbrandModel_unique`, `immediateConsequenceHom`, `isHerbrandModel_iff_prefixpoint`, `mem_immediateConsequence_iff_finset`, `immediateConsequence_directed_iUnion`, `immediateConsequence_omega_continuous`, `tpOmega` | `VEK76HerbrandAndImmediateCore.lean` | 248, 534, 454, 461, 471, 489, 506, 585, 598, 610, 649, 663, 720 | `#[]`/`CF`/`Std` (`#[]`: `definite_program_satisfiable`, `leastHerbrandModel`, `tpOmega`; `CF`: `herbrandEntails_iff_folEntails`, `vek76_herbrand_model_intersection`, `vek76_herbrand_model_iInter`, `isHerbrandModel_iff_prefixpoint`; `Std`: `iUnion_herbrandUniverseStage`, `leastHerbrandModel_unique`, `immediateConsequenceHom`, `mem_immediateConsequence_iff_finset`, `immediateConsequence_directed_iUnion`, `immediateConsequence_omega_continuous`) |
+| Thm. 44.2 (`M_P = lfp(T_P) = T_P↑ω` = Herbrand entailment = first-order entailment, ground SLD soundness/completeness, selection independence, five-way equivalence, refutation completeness, finite ground support) | `lfpTP`, `lfpTP_eq_tpOmega`, `leastHerbrandModel_eq_lfpTP`, `vek76_three_way_semantics_equiv`, `SLDRefutes`, `sldRefutes_sound`, `sldRefutes_iff_forall_mem_leastHerbrandModel`, `vek76_sld_iff_least_herbrand_model`, `sldRefutesAny_iff_sldRefutes`, `vek76_five_way_equivalence`, `unsatWithGoal_iff_sldRefutes`, `folUnsatWithGoal_iff_sldRefutes`, `vek76_compactness_ground_support` | `VEK76FixedPointAndSLDCore.lean` | 48, 65, 73, 98, 130, 217, 254, 267, 332, 345, 389, 403, 482 | `#[]`/`CF`/`Std` (`#[]`: `SLDRefutes`; `CF`: `sldRefutes_sound`; `Std`: `lfpTP`, `lfpTP_eq_tpOmega`, `leastHerbrandModel_eq_lfpTP`, `vek76_three_way_semantics_equiv`, `sldRefutes_iff_forall_mem_leastHerbrandModel`, `vek76_sld_iff_least_herbrand_model`, `sldRefutesAny_iff_sldRefutes`, `vek76_five_way_equivalence`, `unsatWithGoal_iff_sldRefutes`, `folUnsatWithGoal_iff_sldRefutes`, `vek76_compactness_ground_support`) |
+| Thm. 44.3 (Finite-domain Datalog: `≤ N`-round convergence, exact `k · programSize P` operation count, computable entailment/Horn-SAT deciders, linear-size MCVP→Horn compiler, `p ∨ q` / `p ← ¬p` sharpness, first-order addition, kernel witnesses) | `propToLogicProg`, `tpRound_eq_tpStep`, `hornIterWithSteps_eq`, `datalog_lfp_converges_le_N`, `decideHornEntails`, `decideHornEntails_iff_leastHerbrandModel`, `decideHornEntails_iff_sldRefutes`, `decideHornSAT`, `decideHornSAT_iff_satisfiable`, `mcvpToHorn`, `mcvpToHorn_length_le`, `mcvpToHorn_programSize_le`, `mcvp_reduces_to_horn_entails`, `mcvp_reduces_to_horn_unsat`, `nonHorn_no_least_herbrand_model`, `negSelf_tp_not_monotone`, `negSelf_no_fixed_point`, `peanoAdd_mem_leastHerbrandModel_iff`, `reach_witness_entails_0_3`, `witness_decideHornSAT_true`, `witness_decideHornSAT_false`, `witness_mcvp_horn_agreement` | `VEK76DatalogPolyAndCompletenessTheorem.lean` | 121, 179, 252, 340, 407, 411, 423, 442, 473, 597, 637, 644, 741, 766, 799, 862, 883, 1083, 1146, 1210, 1214, 1233 | `#[]`/`CF`/`Std` (`#[]`: `propToLogicProg`, `decideHornEntails`, `decideHornSAT`, `mcvpToHorn`; `CF`: `mcvp_reduces_to_horn_entails`, `mcvp_reduces_to_horn_unsat`, `nonHorn_no_least_herbrand_model`, `witness_decideHornSAT_true`, `witness_decideHornSAT_false`; `Std`: `tpRound_eq_tpStep`, `hornIterWithSteps_eq`, `datalog_lfp_converges_le_N`, `decideHornEntails_iff_leastHerbrandModel`, `decideHornEntails_iff_sldRefutes`, `decideHornSAT_iff_satisfiable`, `mcvpToHorn_length_le`, `mcvpToHorn_programSize_le`, `negSelf_tp_not_monotone`, `negSelf_no_fixed_point`, `peanoAdd_mem_leastHerbrandModel_iff`, `reach_witness_entails_0_3`, `witness_mcvp_horn_agreement`) |
+| Thm. 44.4 (Substantive `FiniteAutomata`, `CKSAPTimeEqPSPACETheorem`, and `SelfReduciblePSPACE` bridges; `ComputablePeanoProof` and `GrandBarrierSynthesis` bridges with re-exported co-statement conjuncts; capstone `vek76_grand_atlas`) | `dfaToHorn`, `dfa_accepts_iff_horn_semantics`, `compile_words_iff_horn_semantics`, `primrecPred_peanoAdd_horn`, `horn_entails_and_peano_proof_primrec`, `cksCircuitToMonotone_eval_eq_cval`, `cks_monotone_cvp_horn_sld_equiv`, `atmToHorn`, `atm_accepts_iff_horn_fixpoint`, `hornToFormula`, `hornSAT_qbf_bridge`, `horn_vs_general_sat_barrier_bridge`, `vek76_grand_atlas` | `LogicProgrammingVanEmdenKowalski76Atlas.lean` | 183, 265, 289, 316, 361, 449, 495, 534, 548, 657, 734, 778, 815 | `#[]`/`CF`/`Std` (`#[]`: `dfaToHorn`, `atmToHorn`, `hornToFormula`; `CF`: `cksCircuitToMonotone_eval_eq_cval`; `Std`: `dfa_accepts_iff_horn_semantics`, `compile_words_iff_horn_semantics`, `primrecPred_peanoAdd_horn`, `horn_entails_and_peano_proof_primrec`, `cks_monotone_cvp_horn_sld_equiv`, `atm_accepts_iff_horn_fixpoint`, `hornSAT_qbf_bridge`, `horn_vs_general_sat_barrier_bridge`, `vek76_grand_atlas`) |
+
+*(108 of 169 modules are 100% computable, adding all four Van Emden–Kowalski (1976) modules to the 104 prior 100%-computable modules, the 169-module `noncomputable` total is `367`.)*
+
+## 3. Complete Inventory of the 367 `noncomputable` Declarations
+
+Rows 1–365 below number the declarations listed in v23; the raw convention of Section 1 also counts two auxiliaries noted in place without numbers: the compiler-generated well-founded-recursion helper `queryPolyTree.go._unary` in `BK95ProgramCheckingTheorem.lean` and the `private` helper `permEmbedOfCardLe` (L1031) in `Luks82BoundedDegreeColorIsoCore.lean`.
 
 ### Baseline 12 Modules (`12` declarations)
 
@@ -612,7 +630,7 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 | 229–233 | `MOO10LowInfluenceGaussianInvarianceCore.lean` | `expectBool`, `fourierCoeff`, `noiseKernel`, `noiseOp`, `noiseStab` | 558, 588, 704, 752, 806 | public | Real-valued (`ℝ`) Boolean hypercube expectation, Fourier coefficients, Bonami–Beckner Markov noise kernel/operator, and noise stability |
 | 234–239 | `MOO10NoiseStabilityInvarianceTheorem.lean` | `dictator01`, `maj3PM`, `maj3_01`, `maj3Poly`, `borellBalancedStabPM`, `borellBalancedStab01` | 975, 978, 983, 1076, 1275, 1279 | public | Real-valued `{0, 1}`/`{±1}` Dictator and `MAJ_3` witnesses plus `(2/π) arcsin ρ` Borell Gaussian halfspace stability expressions (`InvariancePrincipleMOO10Atlas` is 100% computable) |
 
-### Pillars 27–42 (`126` non-internal declarations; adding all four Boyer–Moore (1977) modules with `0` to the prior 100%-computable Pillars 27–41 modules)
+### Pillars 27–43 (`128` declarations, including the two unnumbered auxiliaries; adding all four Boyer–Moore (1977) and all four Van Emden–Kowalski (1976) modules with `0` to the prior 100%-computable Pillars 27–41 modules)
 
 | # | Module | Declaration | Line | Visibility | Role |
 |---|---|---|---:|---|---|
@@ -624,10 +642,10 @@ Every theorem listed below was audited via `Lean.collectAxioms`; all depend sole
 | 288 | `GMRTV12IteratedRestrictionPRGCore.lean` | `gmrtvIterBitGen` | 2926 | public | Bitstring-seeded wrapper around iterated milder pseudorandom restrictions (`gmrtvIterDist` is 100% computable) |
 | 289–290 | `GMRTV12ROCNFFoolingTheorem.lean` | `gmrtvROCNFPRG`, `gmrtvROCNFDist` | 283, 289 | public | Main `ROCNF`/`RODNF` PRG and induced rational distribution (`gmrtvROCNFSeedLen` and `PseudorandomRestrictionsGMRTV12Atlas` are 100% computable) |
 | 291–293 | `BK95InteractiveCheckAndGraphIsoCore.lean` | `listToPerm`, `giVerifyYesTree`, `bk95GraphIsoChecker` | 583, 597, 781 | public | `Equiv.ofBijective` permutation builder for the adaptive `GI` `YES`-branch search-to-decision checker and full `GI` program checker (`BK95ProgramCheckerCore` is 100% computable) |
-| 294–307 | `BK95ProgramCheckingTheorem.lean` | `lagrangeBasisNat`, `lagrangeInterpNat`, `arithFormulaPoly`, `ArithOp.evalPoly`, `foldHypercubePoly`, `arithFormulaAtPos`, `honestRoundPoly`, `verifyFoldTranscript`, `queryPolyTree`, `queryPolyTree.go`, `arithFoldIP`, `honestFoldPolys`, `arithFoldCheckerTree`, `arithFoldProgramChecker` | 572, 577, 756, 812, 1146, 1176, 1229, 1354, 1366, 1368, 1445, 1486, 1737, 1761 | public | Mathlib `Polynomial ℚ` Lagrange interpolation and arithmetized-fold `#SAT`/`QBF` sum-check protocol and program checker (all `Beigel` reduction combinators and Freivalds/GCD/rank checkers are computable) |
+| 294–307 | `BK95ProgramCheckingTheorem.lean` | `lagrangeBasisNat`, `lagrangeInterpNat`, `arithFormulaPoly`, `ArithOp.evalPoly`, `foldHypercubePoly`, `arithFormulaAtPos`, `honestRoundPoly`, `verifyFoldTranscript`, `queryPolyTree`, `queryPolyTree.go`, `arithFoldIP`, `honestFoldPolys`, `arithFoldCheckerTree`, `arithFoldProgramChecker` (plus the unnumbered compiler-generated auxiliary `queryPolyTree.go._unary`) | 572, 577, 756, 812, 1146, 1176, 1229, 1354, 1366, 1368, 1445, 1486, 1737, 1761 | public | Mathlib `Polynomial ℚ` Lagrange interpolation and arithmetized-fold `#SAT`/`QBF` sum-check protocol and program checker (all `Beigel` reduction combinators and Freivalds/GCD/rank checkers are computable) |
 | 308 | `ProgramCheckingBlumKannan95Atlas.lean` | `rowLinearPoly` | 168 | public | Mathlib `MvPolynomial (Fin n) F` degree-`1` row-linear polynomial adapter for `freivalds_as_degree_one_schwartz_zippel` |
 | 309–315 | `Luks82PermutationGroupTowerCore.lean` | `basicOrbit`, `ptStabChainSuccEquivProd`, `StrongGeneratingTable.sgsAtLevel`, `StrongGeneratingTable.sgsFinset`, `simsTableEntries`, `simsFilter`, `schreierGenerators` | 144, 207, 477, 483, 943, 1005, 1357 | public | Classical finite-subgroup basic orbits, stabilizer-product equivalences, Sims SGS / filter tables, and Schreier generator sets (`siftSGS` is computable) |
-| 316–321 | `Luks82BoundedDegreeColorIsoCore.lean` | `blockActionHom`, `blockKernel`, `domainOrbit`, `LuksColorIsoTree.leafCount`, `LuksColorIsoTree.nodeCount`, `LuksColorIsoTree.eval` | 388, 433, 771, 2044, 2056, 2068 | public | Classical block-system action homomorphisms/kernels, domain orbits, and recursive `LuksColorIsoTree` evaluation/counting (note: 1 additional `private` internal helper `permEmbedOfCardLe` at L1031 appears in raw `.olean` constants and is excluded by the non-internal filter used across Table 1) |
+| 316–321 | `Luks82BoundedDegreeColorIsoCore.lean` | `blockActionHom`, `blockKernel`, `domainOrbit`, `LuksColorIsoTree.leafCount`, `LuksColorIsoTree.nodeCount`, `LuksColorIsoTree.eval` | 388, 433, 771, 2044, 2056, 2068 | public | Classical block-system action homomorphisms/kernels, domain orbits, and recursive `LuksColorIsoTree` evaluation/counting (plus the unnumbered `private` helper `permEmbedOfCardLe` at L1031, counted in Section 1) |
 | 322–325 | `Luks82BoundedValenceGIInPTheorem.lean` | `tupleActionHom`, `stageAColoring`, `pairActionHom`, `stageBColoring` | 968, 985, 1317, 1333 | public | Classical induced `d`-tuple / pair action homomorphisms and BFS Stage-A/Stage-B colorings (`bridgeGraph`, `simpleGraphToSpec`/`specToSimpleGraph`, and `BoundedValenceGILuks82Atlas` are 100% computable) |
 | 326–327 | `Ang87DFAMyhillNerodeCore.lean` | `AngDFA.equivFinDFA`, `nerodeIndex` | 161, 214 | public | Classical `Fintype.equivFin` DFA state reindexing and `Nat.card (NerodeState L)` Myhill–Nerode index (`Ang87ObservationTableCore`, `Ang87LStarLearningTheorem`, and `ExactDFALearningAngluin87Atlas` are 100% computable) |
 | 328 | `Val79CountingReductionCore.lean` | `toMathPoly` | 412 | public | Embeds computable rational coefficient lists `List ℚ` into Mathlib's `Polynomial ℚ` for Vandermonde uniqueness (`lagrangePolyRat`, `recoverNatCoeffRat`, `Val79Monotone2SATAndMatchingsCore`, `Val79EnumerationReliabilityTheorem`, and `EnumerationReliabilityValiant79Atlas` are 100% computable) |
