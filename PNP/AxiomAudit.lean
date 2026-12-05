@@ -875,6 +875,9 @@ import PNP.FS11ORDistillationCoverCore
 import PNP.FSW09FixedPolyCircuitCore
 import PNP.FSW09FixedPolyLowerBoundsTheorem
 import PNP.FSW09WinWinCircuitCollapseCore
+import PNP.FW65LyndonFactorizationCore
+import PNP.FW65ThueMorseAndAvoidabilityTheorem
+import PNP.FW65WordPeriodicityCore
 import PNP.FactoringAndModularRootsAtlas
 import PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 import PNP.FeasibleInterpolationKrajicek97Atlas
@@ -2333,6 +2336,7 @@ import PNP.WitnessBoundedTrigger
 import PNP.Witnesses
 import PNP.WordCertificates
 import PNP.WordNormalization
+import PNP.WordPeriodicityFineWilf65Atlas
 import PNP.WordProblemsStockmeyerMeyer73Atlas
 import PNP.WorstToAverageMetaComplexityAtlas
 import PNP.XORCommFourierSparsityCore

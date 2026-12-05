@@ -874,6 +874,9 @@ PNP.FS11ORDistillationCoverCore
 PNP.FSW09FixedPolyCircuitCore
 PNP.FSW09FixedPolyLowerBoundsTheorem
 PNP.FSW09WinWinCircuitCollapseCore
+PNP.FW65LyndonFactorizationCore
+PNP.FW65ThueMorseAndAvoidabilityTheorem
+PNP.FW65WordPeriodicityCore
 PNP.FactoringAndModularRootsAtlas
 PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 PNP.FeasibleInterpolationKrajicek97Atlas
@@ -2332,6 +2335,7 @@ PNP.WitnessBoundedTrigger
 PNP.Witnesses
 PNP.WordCertificates
 PNP.WordNormalization
+PNP.WordPeriodicityFineWilf65Atlas
 PNP.WordProblemsStockmeyerMeyer73Atlas
 PNP.WorstToAverageMetaComplexityAtlas
 PNP.XORCommFourierSparsityCore
