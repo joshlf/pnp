@@ -1923,6 +1923,10 @@ PNP.ResolutionSpaceTimeGrandAtlas
 PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
+PNP.Rice53IndexSetAndRecursionCore
+PNP.Rice53RiceShapiroTheorem
+PNP.Rice53RicesTheoremCore
+PNP.RiceShapiroDecisionRice53Atlas
 PNP.RiisCombinatorialGapTheorem
 PNP.RobustSunflowerEncodingLemma
 PNP.RootOfRankCommunicationAtlas

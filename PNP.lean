@@ -1922,6 +1922,10 @@ import PNP.ResolutionSpaceTimeGrandAtlas
 import PNP.ResolutionTimeSpaceTradeoffAtlas
 import PNP.ResolutionWidthGameAndSAAtlas
 import PNP.RestrictedVsGeneralIPSSeparations
+import PNP.Rice53IndexSetAndRecursionCore
+import PNP.Rice53RiceShapiroTheorem
+import PNP.Rice53RicesTheoremCore
+import PNP.RiceShapiroDecisionRice53Atlas
 import PNP.RiisCombinatorialGapTheorem
 import PNP.RobustSunflowerEncodingLemma
 import PNP.RootOfRankCommunicationAtlas
