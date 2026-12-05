@@ -2189,6 +2189,7 @@ import PNP.StrassenHomogenizationCore
 import PNP.StrassenTruncatedSeriesInversionCore
 import PNP.StringSearchBoyerMoore77Atlas
 import PNP.StrongNPCompletenessGareyJohnson78Atlas
+import PNP.StrongNormalizationTait67Atlas
 import PNP.StronglyExpMonotoneSpanAtlas
 import PNP.StructuredPHPAndHardTautologiesAtlas
 import PNP.StructuredPHPCore
@@ -2236,6 +2237,9 @@ import PNP.TFNPUniversalQ4
 import PNP.TW68RankedTreeAutomataCore
 import PNP.TW68TreeDecisionAndWS2STheorem
 import PNP.TW68TreeMyhillNerodeAndPumpingCore
+import PNP.Tait67ComputabilityMethodCore
+import PNP.Tait67StrongNormalizationTheorem
+import PNP.Tait67SystemTAndReductionCore
 import PNP.TardosLovaszThetaMonotoneFunction
 import PNP.TardosNonMonotonePolyCircuitAndGap
 import PNP.TermRewritingHuet80Atlas

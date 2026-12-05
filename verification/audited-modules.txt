@@ -2188,6 +2188,7 @@ PNP.StrassenHomogenizationCore
 PNP.StrassenTruncatedSeriesInversionCore
 PNP.StringSearchBoyerMoore77Atlas
 PNP.StrongNPCompletenessGareyJohnson78Atlas
+PNP.StrongNormalizationTait67Atlas
 PNP.StronglyExpMonotoneSpanAtlas
 PNP.StructuredPHPAndHardTautologiesAtlas
 PNP.StructuredPHPCore
@@ -2235,6 +2236,9 @@ PNP.TFNPUniversalQ4
 PNP.TW68RankedTreeAutomataCore
 PNP.TW68TreeDecisionAndWS2STheorem
 PNP.TW68TreeMyhillNerodeAndPumpingCore
+PNP.Tait67ComputabilityMethodCore
+PNP.Tait67StrongNormalizationTheorem
+PNP.Tait67SystemTAndReductionCore
 PNP.TardosLovaszThetaMonotoneFunction
 PNP.TardosNonMonotonePolyCircuitAndGap
 PNP.TermRewritingHuet80Atlas
