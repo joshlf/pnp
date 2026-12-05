@@ -2504,7 +2504,7 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Includes Lean~4 formalizations of abstract acceptable-numbering Kleene/Rogers fixed-point and Rice's theorem with plain non-injective $s$-$m$-$n$ (\texttt{MathlibExt/\allowbreak{}Computability/\allowbreak{}RiceTheorem.lean}, 126 lines, zero \texttt{sorry}: \texttt{acceptableNumbering\_fixed\_point}, \texttt{rice\_theorem}), Rice's theorem, the bidirectional Rice--Shapiro theorem, Myhill's isomorphism theorem, Kleene's recursion theorem, Church--Turing equivalence, productive/creative/immune/simple sets, simple/immune existence, RE-completeness, and Turing degrees in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}\{RiceShapiro,\allowbreak{}Finiteness,\allowbreak{}Totality,\allowbreak{}RiceApplications,\allowbreak{}Undecidable,\allowbreak{}Myhill,\allowbreak{}MyhillIsomorphism,\allowbreak{}RecursionTheorem,\allowbreak{}ChurchTuring,\allowbreak{}SpecialSets,\allowbreak{}SimpleExistence,\allowbreak{}ImmuneExistence,\allowbreak{}REComplete,\allowbreak{}Degrees,\allowbreak{}TuringReducible\}.lean}, context-free normal-form/CYK/inverse-homomorphism modules in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/}, and Kleene star simulation in \texttt{MathlibExt/\allowbreak{}Algebra/\allowbreak{}Order/\allowbreak{}Kleene.lean} (October--November 2026)}
+  note         = {Includes Lean~4 formalizations of abstract acceptable-numbering Kleene/Rogers fixed-point and Rice's theorem with plain non-injective $s$-$m$-$n$ (\texttt{MathlibExt/\allowbreak{}Computability/\allowbreak{}RiceTheorem.lean}, 126 lines, zero \texttt{sorry}: \texttt{acceptableNumbering\_fixed\_point}, \texttt{rice\_theorem}), Rice's theorem, the bidirectional Rice--Shapiro theorem, Myhill's isomorphism theorem, Kleene's recursion theorem, Church--Turing equivalence, productive/creative/immune/simple sets, simple/immune existence, RE-completeness, and Turing degrees in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}\{RiceShapiro,\allowbreak{}Finiteness,\allowbreak{}Totality,\allowbreak{}RiceApplications,\allowbreak{}Undecidable,\allowbreak{}Myhill,\allowbreak{}MyhillIsomorphism,\allowbreak{}RecursionTheorem,\allowbreak{}ChurchTuring,\allowbreak{}SpecialSets,\allowbreak{}SimpleExistence,\allowbreak{}ImmuneExistence,\allowbreak{}REComplete,\allowbreak{}Degrees,\allowbreak{}TuringReducible\}.lean}, declarative \texttt{Prop}-valued Earley parsing soundness and completeness for arbitrary context-free grammars (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/\allowbreak{}Earley.lean}, 304 lines, zero \texttt{sorry}, committed October~2026: \texttt{Cslib.Language.EarleyItem}, \texttt{EarleyChart}, \texttt{EarleyChartItem}, \texttt{earleyAccepts}, \texttt{yields\_take\_of\_earleyChart}, \texttt{earleyChart\_complete\_of\_yields}, \texttt{earleyAccepts\_iff}) alongside context-free normal-form/CYK/inverse-homomorphism modules in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/}, and Kleene star simulation in \texttt{MathlibExt/\allowbreak{}Algebra/\allowbreak{}Order/\allowbreak{}Kleene.lean} (October--November 2026)}
 }
 
 @misc{salunke2026diagonalean,
@@ -2890,4 +2890,69 @@
   publisher = {Springer},
   year      = {2009},
   doi       = {10.1007/978-3-642-00590-9_12},
+}
+
+@article{earley1970efficient,
+  author  = {Jay Earley},
+  title   = {An Efficient Context-Free Parsing Algorithm},
+  journal = {Communications of the ACM},
+  volume  = {13},
+  number  = {2},
+  pages   = {94--102},
+  year    = {1970},
+  doi     = {10.1145/362007.362035}
+}
+
+@article{aycock2002practical,
+  author  = {John Aycock and R. Nigel Horspool},
+  title   = {Practical {Earley} Parsing},
+  journal = {The Computer Journal},
+  volume  = {45},
+  number  = {6},
+  pages   = {620--630},
+  year    = {2002},
+  doi     = {10.1093/comjnl/45.6.620}
+}
+
+@article{leo1991general,
+  author  = {Joop M. I. M. Leo},
+  title   = {A General Context-Free Parsing Algorithm Running in Linear Time on Every {LR($k$)} Grammar Without Using Lookahead},
+  journal = {Theoretical Computer Science},
+  volume  = {82},
+  number  = {1},
+  pages   = {165--176},
+  year    = {1991},
+  doi     = {10.1016/0304-3975(91)90180-A}
+}
+
+@article{scott2008sppf,
+  author  = {Elizabeth Scott},
+  title   = {{SPPF}-Style Parsing From {Earley} Recognisers},
+  journal = {Electronic Notes in Theoretical Computer Science},
+  volume  = {203},
+  number  = {2},
+  pages   = {53--67},
+  year    = {2008},
+  doi     = {10.1016/j.entcs.2008.03.044}
+}
+
+@article{rau2023earley,
+  author  = {Martin Rau},
+  title   = {Earley Parser},
+  journal = {Archive of Formal Proofs},
+  month   = jul,
+  year    = {2023},
+  note    = {\url{https://isa-afp.org/entries/Earley_Parser.html}, Formal proof development (\texttt{Earley\_Parser})}
+}
+
+@inproceedings{rau2024verified,
+  author    = {Martin Rau and Tobias Nipkow},
+  title     = {A Verified {Earley} Parser},
+  booktitle = {15th International Conference on Interactive Theorem Proving (ITP 2024)},
+  series    = {Leibniz International Proceedings in Informatics (LIPIcs)},
+  volume    = {309},
+  pages     = {31:1--31:18},
+  publisher = {Schloss Dagstuhl -- Leibniz-Zentrum f{\"u}r Informatik},
+  year      = {2024},
+  doi       = {10.4230/LIPIcs.ITP.2024.31}
 }
