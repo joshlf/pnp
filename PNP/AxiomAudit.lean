@@ -77,6 +77,7 @@ import PNP.AW85IteratedSimplificationCore
 import PNP.AW85KWiseRestrictionCore
 import PNP.AW85SubexpAC0DerandTheorem
 import PNP.AbstractBehavioralSwitch
+import PNP.AcceptableNumberingsRogers58Atlas
 import PNP.AffineOracleMachines
 import PNP.AffineRelativizationBarrier
 import PNP.AffineRelativizationCore
@@ -1962,6 +1963,9 @@ import PNP.Rice53RicesTheoremCore
 import PNP.RiceShapiroDecisionRice53Atlas
 import PNP.RiisCombinatorialGapTheorem
 import PNP.RobustSunflowerEncodingLemma
+import PNP.Rogers58AcceptableNumberingCore
+import PNP.Rogers58IsomorphismTheorem
+import PNP.Rogers58PaddingAndTranslationCore
 import PNP.RootOfRankCommunicationAtlas
 import PNP.RossmanAC0GraphPatternCore
 import PNP.RossmanAC0KCliqueLowerBound

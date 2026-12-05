@@ -76,6 +76,7 @@ PNP.AW85IteratedSimplificationCore
 PNP.AW85KWiseRestrictionCore
 PNP.AW85SubexpAC0DerandTheorem
 PNP.AbstractBehavioralSwitch
+PNP.AcceptableNumberingsRogers58Atlas
 PNP.AffineOracleMachines
 PNP.AffineRelativizationBarrier
 PNP.AffineRelativizationCore
@@ -1961,6 +1962,9 @@ PNP.Rice53RicesTheoremCore
 PNP.RiceShapiroDecisionRice53Atlas
 PNP.RiisCombinatorialGapTheorem
 PNP.RobustSunflowerEncodingLemma
+PNP.Rogers58AcceptableNumberingCore
+PNP.Rogers58IsomorphismTheorem
+PNP.Rogers58PaddingAndTranslationCore
 PNP.RootOfRankCommunicationAtlas
 PNP.RossmanAC0GraphPatternCore
 PNP.RossmanAC0KCliqueLowerBound
