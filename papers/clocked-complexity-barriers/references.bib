@@ -2174,7 +2174,7 @@
   title        = {Technical Reference Reports in \texttt{google/zerocopy} (\texttt{reference} branch)},
   howpublished = {GitHub repository, \url{https://github.com/google/zerocopy/tree/reference}},
   year         = {2026},
-  note         = {Includes standalone Lean~4.34.1 formalizations in \texttt{finite-test-suites-teaching-sets-and-bounded-state-completeness} (Moore $n-2$ and $n_1+n_2-2$ distinguishability and black-box non-teachability), \texttt{miniz-deflate-kraft-prefix-tables-and-lz77-overlapping-ring-buffer-matches}, and \texttt{rice-\allowbreak{}theorem-\allowbreak{}from-\allowbreak{}a-\allowbreak{}fixpoint-\allowbreak{}principle-\allowbreak{}and-\allowbreak{}what-\allowbreak{}it-\allowbreak{}does-\allowbreak{}not-\allowbreak{}forbid} (abstract fixpoint-principle Rice's theorem and intensionality boundaries, November 2026)}
+  note         = {Includes standalone Lean~4.34.1 formalizations in \texttt{finite-test-suites-teaching-sets-and-bounded-state-completeness} (Moore $n-2$ and $n_1+n_2-2$ distinguishability and black-box non-teachability), \texttt{miniz-deflate-kraft-prefix-tables-and-lz77-overlapping-ring-buffer-matches}, \texttt{rice-\allowbreak{}theorem-\allowbreak{}from-\allowbreak{}a-\allowbreak{}fixpoint-\allowbreak{}principle-\allowbreak{}and-\allowbreak{}what-\allowbreak{}it-\allowbreak{}does-\allowbreak{}not-\allowbreak{}forbid} (abstract fixpoint-principle Rice's theorem and intensionality boundaries, November 2026), and \texttt{gkat-\allowbreak{}bigkat-\allowbreak{}coalgebraic-\allowbreak{}automata-\allowbreak{}and-\allowbreak{}decidable-\allowbreak{}cfg-\allowbreak{}alignment} (GKAT/BiKAT/BiGKAT without Kozen KA completeness, November 2026)}
 }
 
 @inproceedings{stockmeyer1973word,
@@ -2452,7 +2452,7 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Includes Lean~4 formalizations of Rice's theorem and the bidirectional Rice--Shapiro theorem in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}RiceShapiro.lean} alongside \texttt{Finiteness.lean}, \texttt{Totality.lean}, \texttt{RiceApplications.lean}, and \texttt{Undecidable.lean}, and context-free normal-form/CYK/inverse-homomorphism modules in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/} (October--November 2026)}
+  note         = {Includes Lean~4 formalizations of Rice's theorem, the bidirectional Rice--Shapiro theorem, Myhill's isomorphism theorem, productive/creative sets, and RE-completeness in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}\{RiceShapiro,\allowbreak{}Finiteness,\allowbreak{}Totality,\allowbreak{}RiceApplications,\allowbreak{}Undecidable,\allowbreak{}Myhill,\allowbreak{}MyhillIsomorphism,\allowbreak{}SpecialSets,\allowbreak{}REComplete\}.lean}, context-free normal-form/CYK/inverse-homomorphism modules in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/}, and Kleene star simulation in \texttt{MathlibExt/\allowbreak{}Algebra/\allowbreak{}Order/\allowbreak{}Kleene.lean} (October--November 2026)}
 }
 
 @misc{salunke2026diagonalean,
@@ -2523,4 +2523,173 @@
   month   = apr,
   year    = {1975},
   doi     = {10.1016/s0022-0000(75)80046-8}
+}
+
+@article{kozen1994completeness,
+  author  = {Dexter Kozen},
+  title   = {A Completeness Theorem for {Kleene} Algebras and the Algebra of Regular Events},
+  journal = {Information and Computation},
+  volume  = {110},
+  number  = {2},
+  pages   = {366--390},
+  month   = may,
+  year    = {1994},
+  doi     = {10.1006/inco.1994.1037}
+}
+
+@article{kozen2002complexity,
+  author  = {Dexter Kozen},
+  title   = {On the Complexity of Reasoning in {Kleene} Algebra},
+  journal = {Information and Computation},
+  volume  = {179},
+  number  = {2},
+  pages   = {152--162},
+  month   = dec,
+  year    = {2002},
+  doi     = {10.1006/inco.2001.2960}
+}
+
+@article{redko1964defining,
+  author  = {Valentin N. Redko},
+  title   = {On Defining Relations for the Algebra of Regular Events},
+  journal = {Ukrainskii Matematicheskii Zhurnal},
+  volume  = {16},
+  pages   = {120--126},
+  year    = {1964},
+  note    = {In Russian}
+}
+
+@book{conway1971regular,
+  author    = {John H. Conway},
+  title     = {Regular Algebra and Finite Machines},
+  publisher = {Chapman and Hall},
+  address   = {London},
+  year      = {1971}
+}
+
+@misc{focslab2026relational,
+  author       = {{Foundations of Computer Systems Lab, National University of Singapore}},
+  title        = {{focs-lab/lean-relational-algebra}: Relational Algebra in {Lean~4}},
+  howpublished = {GitHub repository, \url{https://github.com/focs-lab/lean-relational-algebra}},
+  month        = sep,
+  year         = {2026},
+  note         = {Lean~4 / Mathlib formalization of Kleene algebra, matrix Kleene algebra (\texttt{RelationAlgebra/\allowbreak{}Models/\allowbreak{}Matrix.lean}), Kozen's completeness theorem (\texttt{RelationAlgebra/\allowbreak{}Decide/\allowbreak{}KACompleteness.lean}), KAT, and proof-producing tactics (121 \texttt{.lean} files, zero \texttt{sorry})}
+}
+
+@misc{serafin2026morita,
+  author       = {Luke Serafin},
+  title        = {{lserafin17/kleene-morita}: Lean Formalization of {Morita} Rigidity for {Kleene} Algebras},
+  howpublished = {GitHub repository, \url{https://github.com/lserafin17/kleene-morita}},
+  month        = nov,
+  year         = {2026}
+}
+
+@article{braibant2012deciding,
+  author  = {Thomas Braibant and Damien Pous},
+  title   = {Deciding {Kleene} Algebras in {Coq}},
+  journal = {Logical Methods in Computer Science},
+  volume  = {8},
+  number  = {1},
+  pages   = {16},
+  month   = mar,
+  year    = {2012},
+  doi     = {10.2168/lmcs-8(1:16)2012}
+}
+
+@inproceedings{pous2013kleene,
+  author    = {Damien Pous},
+  title     = {{Kleene} Algebra with Tests and {Coq} Tools for \texttt{while} Programs},
+  booktitle = {Interactive Theorem Proving (ITP 2013)},
+  series    = {Lecture Notes in Computer Science},
+  pages     = {180--196},
+  publisher = {Springer},
+  year      = {2013},
+  doi       = {10.1007/978-3-642-39634-2_15},
+  note      = {Accompanying Coq library \texttt{damien-pous/relation-algebra}}
+}
+
+@inproceedings{pous2015symbolic,
+  author    = {Damien Pous},
+  title     = {Symbolic Algorithms for Language Equivalence and {Kleene} Algebra with Tests},
+  booktitle = {Proceedings of the 42nd Annual ACM SIGPLAN--SIGACT Symposium on Principles of Programming Languages (POPL 2015)},
+  pages     = {357--368},
+  publisher = {ACM},
+  month     = jan,
+  year      = {2015},
+  doi       = {10.1145/2676726.2677007}
+}
+
+@article{armstrong2013kleene,
+  author  = {Alasdair Armstrong and Georg Struth and Tjark Weber},
+  title   = {{Kleene} Algebra},
+  journal = {Archive of Formal Proofs},
+  month   = jan,
+  year    = {2013},
+  note    = {\url{https://isa-afp.org/entries/Kleene_Algebra.html}, Formal proof development (\texttt{Kleene\_Algebra})}
+}
+
+@article{armstrong2014kat,
+  author  = {Alasdair Armstrong and Victor B. F. Gomes and Georg Struth},
+  title   = {{Kleene} Algebra with Tests and Demonic Refinement Algebras},
+  journal = {Archive of Formal Proofs},
+  month   = jan,
+  year    = {2014},
+  note    = {\url{https://isa-afp.org/entries/KAT_and_DRA.html}, Formal proof development (\texttt{KAT\_and\_DRA})}
+}
+
+@article{myhill1955creative,
+  author  = {John Myhill},
+  title   = {Creative Sets},
+  journal = {Zeitschrift f{\"u}r Mathematische Logik und Grundlagen der Mathematik},
+  volume  = {1},
+  number  = {2},
+  pages   = {97--108},
+  year    = {1955},
+  doi     = {10.1002/malq.19550010205}
+}
+
+@article{berman1977isomorphisms,
+  author  = {Leonard Berman and Juris Hartmanis},
+  title   = {On Isomorphisms and Density of {NP} and Other Complete Sets},
+  journal = {SIAM Journal on Computing},
+  volume  = {6},
+  number  = {2},
+  pages   = {305--322},
+  month   = jun,
+  year    = {1977},
+  doi     = {10.1137/0206023}
+}
+
+@misc{close2026fixedpoint,
+  author       = {Larsen James Close},
+  title        = {{LarsenClose/fixed-point-formalization}: Fixed-Point Constructions and Computability Theory in {Lean~4}},
+  howpublished = {GitHub repository, \url{https://github.com/LarsenClose/fixed-point-formalization}},
+  month        = mar,
+  year         = {2026},
+  note         = {Includes Lean~4 formalizations of {Myhill}'s isomorphism theorem (\texttt{FixedPoint/\allowbreak{}ChurchTuring/\allowbreak{}Myhill.lean}: \texttt{effective\_myhill\_nat}, \texttt{effective\_myhill\_general}) and {Rogers}'s isomorphism theorem (\texttt{RogersIsomorphism.lean}); 42 files, 8,051 lines, zero \texttt{sorry}, zero custom axioms}
+}
+
+@inproceedings{forster2023myhill,
+  author    = {Yannick Forster and Felix Jahn and Gert Smolka},
+  title     = {A Computational {Cantor}--{Bernstein} and {Myhill}'s Isomorphism Theorem in Constructive Type Theory (Proof Pearl)},
+  booktitle = {Proceedings of the 12th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2023)},
+  pages     = {159--166},
+  publisher = {ACM},
+  month     = jan,
+  year      = {2023},
+  doi       = {10.1145/3573105.3575690},
+  note      = {Accompanying Coq library \texttt{uds-psl/coq-synthetic-computability} (\texttt{theories/Basic/Myhill.v})}
+}
+
+@inproceedings{forster2023reducibility,
+  author    = {Yannick Forster and Felix Jahn},
+  title     = {Constructive and Synthetic Reducibility Degrees: {Post}'s Problem for Many-One and Truth-Table Reducibility in {Coq}},
+  booktitle = {31st EACSL Annual Conference on Computer Science Logic (CSL 2023)},
+  series    = {LIPIcs},
+  volume    = {252},
+  pages     = {21:1--21:21},
+  publisher = {Schloss Dagstuhl--Leibniz-Zentrum f{\"u}r Informatik},
+  year      = {2023},
+  doi       = {10.4230/LIPIcs.CSL.2023.21},
+  note      = {Includes \texttt{theories/\allowbreak{}ReducibilityDegrees/\allowbreak{}simple.v} in \texttt{uds-psl/coq-synthetic-computability}}
 }
