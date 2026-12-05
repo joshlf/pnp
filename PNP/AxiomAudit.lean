@@ -475,6 +475,7 @@ import PNP.BonfanteMarionSupInterpretationsCore
 import PNP.BonfanteMarionSupInterpretationsDP
 import PNP.BonfanteMarionSupInterpretationsLinear
 import PNP.BooleanBranchingProgramAjtai05Atlas
+import PNP.BooleanMatrixClosureFischerMeyer71Atlas
 import PNP.Bopp85AmplificationBoundsCore
 import PNP.Bopp85OptimalReadOnceLBTheorem
 import PNP.Bopp85ReadOnceAmpCore
@@ -861,6 +862,9 @@ import PNP.FLMNVOrderingAndPebblingPCLB
 import PNP.FLMNVPCRVsPCSeparation
 import PNP.FLMSShiftedPDIMMLowerBound
 import PNP.FLMSTavenasOptimalityAndChasm
+import PNP.FM71BidirectionalEquivalenceCore
+import PNP.FM71BoolMatrixAndClosureCore
+import PNP.FM71CircuitAndComplexityTheorem
 import PNP.FMP82FullBasisFormulaCore
 import PNP.FMP82RestrictionAndEliminationCore
 import PNP.FMP82SymmetricFormulaLBTheorem
