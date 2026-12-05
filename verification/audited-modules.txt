@@ -2029,6 +2029,9 @@ PNP.ResolutionSpaceTimeGrandAtlas
 PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
+PNP.Reynolds74ParametricityFreeTheorem
+PNP.Reynolds74ReducibilitySNCore
+PNP.Reynolds74SystemFSyntaxCore
 PNP.Rice53IndexSetAndRecursionCore
 PNP.Rice53RiceShapiroTheorem
 PNP.Rice53RicesTheoremCore
@@ -2225,6 +2228,7 @@ PNP.SymmetricCircuitLBZwick91Atlas
 PNP.SymmetryProofComplexityAtlas
 PNP.SymmetryRuleResolutionCore
 PNP.SyntacticMultilinearCalculusCore
+PNP.SystemFParametricityReynolds74Atlas
 PNP.T12PLSCore
 PNP.T12ToG1BitNot
 PNP.T12ToG1BitNotEval

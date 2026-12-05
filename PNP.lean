@@ -2028,6 +2028,9 @@ import PNP.ResolutionSpaceTimeGrandAtlas
 import PNP.ResolutionTimeSpaceTradeoffAtlas
 import PNP.ResolutionWidthGameAndSAAtlas
 import PNP.RestrictedVsGeneralIPSSeparations
+import PNP.Reynolds74ParametricityFreeTheorem
+import PNP.Reynolds74ReducibilitySNCore
+import PNP.Reynolds74SystemFSyntaxCore
 import PNP.Rice53IndexSetAndRecursionCore
 import PNP.Rice53RiceShapiroTheorem
 import PNP.Rice53RicesTheoremCore
@@ -2224,6 +2227,7 @@ import PNP.SymmetricCircuitLBZwick91Atlas
 import PNP.SymmetryProofComplexityAtlas
 import PNP.SymmetryRuleResolutionCore
 import PNP.SyntacticMultilinearCalculusCore
+import PNP.SystemFParametricityReynolds74Atlas
 import PNP.T12PLSCore
 import PNP.T12ToG1BitNot
 import PNP.T12ToG1BitNotEval
