@@ -888,6 +888,7 @@ import PNP.FM71CircuitAndComplexityTheorem
 import PNP.FMP82FullBasisFormulaCore
 import PNP.FMP82RestrictionAndEliminationCore
 import PNP.FMP82SymmetricFormulaLBTheorem
+import PNP.FOLResolutionRobinson65Atlas
 import PNP.FPHPROABPIPSUpperBound
 import PNP.FPPRMonotoneRealCircuitInterpolationCore
 import PNP.FPPRRandomCNFCuttingPlanesLB
@@ -2018,6 +2019,9 @@ import PNP.Rice53RiceShapiroTheorem
 import PNP.Rice53RicesTheoremCore
 import PNP.RiceShapiroDecisionRice53Atlas
 import PNP.RiisCombinatorialGapTheorem
+import PNP.Robinson65HerbrandCompletenessCore
+import PNP.Robinson65ResolutionTheorem
+import PNP.Robinson65UnificationLiftingCore
 import PNP.RobustSunflowerEncodingLemma
 import PNP.Rogers58AcceptableNumberingCore
 import PNP.Rogers58IsomorphismTheorem

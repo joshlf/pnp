@@ -887,6 +887,7 @@ PNP.FM71CircuitAndComplexityTheorem
 PNP.FMP82FullBasisFormulaCore
 PNP.FMP82RestrictionAndEliminationCore
 PNP.FMP82SymmetricFormulaLBTheorem
+PNP.FOLResolutionRobinson65Atlas
 PNP.FPHPROABPIPSUpperBound
 PNP.FPPRMonotoneRealCircuitInterpolationCore
 PNP.FPPRRandomCNFCuttingPlanesLB
@@ -2017,6 +2018,9 @@ PNP.Rice53RiceShapiroTheorem
 PNP.Rice53RicesTheoremCore
 PNP.RiceShapiroDecisionRice53Atlas
 PNP.RiisCombinatorialGapTheorem
+PNP.Robinson65HerbrandCompletenessCore
+PNP.Robinson65ResolutionTheorem
+PNP.Robinson65UnificationLiftingCore
 PNP.RobustSunflowerEncodingLemma
 PNP.Rogers58AcceptableNumberingCore
 PNP.Rogers58IsomorphismTheorem
