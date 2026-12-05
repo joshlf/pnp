@@ -586,6 +586,9 @@ PNP.CDCLRestartsEquivDAGRes
 PNP.CDCLWidthAndRestartsAtlas
 PNP.CEIDegreeBoundedGroebnerAlg
 PNP.CEIResWidthToPCDegreeAndAutom
+PNP.CES86FixedPointLabelingCore
+PNP.CES86KripkeAndCTLSemanticsCore
+PNP.CES86LinearModelCheckAndFairnessTheorem
 PNP.CFGParsingBMMValiant75Lee02Atlas
 PNP.CFKMPLowDiscrepancyLiftingTheorem
 PNP.CFKMPTwoSidedDensityRestoreCore
@@ -609,6 +612,7 @@ PNP.CSV84CompleteAC0HierarchyTheorem
 PNP.CT19HardnessAmplificationTC0Core
 PNP.CT19TC0BootstrappingCore
 PNP.CT19ThresholdBootstrappingTheorem
+PNP.CTLModelCheckingCES86Atlas
 PNP.Cai89AC0ParityCorrelationCore
 PNP.Cai89PHToAC0OracleCore
 PNP.Cai89RandomOraclePSPACEvsPHTheorem

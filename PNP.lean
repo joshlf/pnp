@@ -585,6 +585,9 @@ import PNP.CDCLRestartsEquivDAGRes
 import PNP.CDCLWidthAndRestartsAtlas
 import PNP.CEIDegreeBoundedGroebnerAlg
 import PNP.CEIResWidthToPCDegreeAndAutom
+import PNP.CES86FixedPointLabelingCore
+import PNP.CES86KripkeAndCTLSemanticsCore
+import PNP.CES86LinearModelCheckAndFairnessTheorem
 import PNP.CFGParsingBMMValiant75Lee02Atlas
 import PNP.CFKMPLowDiscrepancyLiftingTheorem
 import PNP.CFKMPTwoSidedDensityRestoreCore
@@ -608,6 +611,7 @@ import PNP.CSV84CompleteAC0HierarchyTheorem
 import PNP.CT19HardnessAmplificationTC0Core
 import PNP.CT19TC0BootstrappingCore
 import PNP.CT19ThresholdBootstrappingTheorem
+import PNP.CTLModelCheckingCES86Atlas
 import PNP.Cai89AC0ParityCorrelationCore
 import PNP.Cai89PHToAC0OracleCore
 import PNP.Cai89RandomOraclePSPACEvsPHTheorem
