@@ -2055,6 +2055,9 @@ import PNP.ResolutionSpaceTimeGrandAtlas
 import PNP.ResolutionTimeSpaceTradeoffAtlas
 import PNP.ResolutionWidthGameAndSAAtlas
 import PNP.RestrictedVsGeneralIPSSeparations
+import PNP.Reynolds02HeapAndSepConjCore
+import PNP.Reynolds02ListReversalAndAliasingTheorem
+import PNP.Reynolds02SepLogicFrameRuleCore
 import PNP.Reynolds74ParametricityFreeTheorem
 import PNP.Reynolds74ReducibilitySNCore
 import PNP.Reynolds74SystemFSyntaxCore
@@ -2164,6 +2167,7 @@ import PNP.SemiAlgebraicIncomparabilityAtlas
 import PNP.SemiDefiniteInterpolationHorizonAtlas
 import PNP.SemiMonotoneKRWComposition
 import PNP.SemilinearPresburgerGinsburgSpanier66Atlas
+import PNP.SeparationLogicReynolds02Atlas
 import PNP.SeqCPLSCombinators
 import PNP.SeqCPLSPi1AndInd
 import PNP.SeqCPLSQuantifiers

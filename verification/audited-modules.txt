@@ -2054,6 +2054,9 @@ PNP.ResolutionSpaceTimeGrandAtlas
 PNP.ResolutionTimeSpaceTradeoffAtlas
 PNP.ResolutionWidthGameAndSAAtlas
 PNP.RestrictedVsGeneralIPSSeparations
+PNP.Reynolds02HeapAndSepConjCore
+PNP.Reynolds02ListReversalAndAliasingTheorem
+PNP.Reynolds02SepLogicFrameRuleCore
 PNP.Reynolds74ParametricityFreeTheorem
 PNP.Reynolds74ReducibilitySNCore
 PNP.Reynolds74SystemFSyntaxCore
@@ -2163,6 +2166,7 @@ PNP.SemiAlgebraicIncomparabilityAtlas
 PNP.SemiDefiniteInterpolationHorizonAtlas
 PNP.SemiMonotoneKRWComposition
 PNP.SemilinearPresburgerGinsburgSpanier66Atlas
+PNP.SeparationLogicReynolds02Atlas
 PNP.SeqCPLSCombinators
 PNP.SeqCPLSPi1AndInd
 PNP.SeqCPLSQuantifiers
