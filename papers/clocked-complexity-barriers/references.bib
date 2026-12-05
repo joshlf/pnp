@@ -2377,7 +2377,7 @@
   journal = {Archive of Formal Proofs},
   month   = aug,
   year    = {2020},
-  note    = {\url{https://isa-afp.org/entries/Inductive_Inference.html}, Formal proof development (\texttt{Inductive\_Inference})}
+  note    = {\url{https://isa-afp.org/entries/Inductive_Inference.html}, Formal proof development (\texttt{Inductive\_Inference}; includes \texttt{Universal.thy} and \texttt{Standard\_Results.thy} with universal \texttt{r\_univ}, Kleene normal form, and $s$-$m$-$n$, without Rogers's isomorphism theorem)}
 }
 
 @inproceedings{stearns1965hierarchies,
@@ -2452,7 +2452,7 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Includes Lean~4 formalizations of Rice's theorem, the bidirectional Rice--Shapiro theorem, Myhill's isomorphism theorem, productive/creative/immune/simple sets, simple/immune existence, RE-completeness, and Turing degrees in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}\{RiceShapiro,\allowbreak{}Finiteness,\allowbreak{}Totality,\allowbreak{}RiceApplications,\allowbreak{}Undecidable,\allowbreak{}Myhill,\allowbreak{}MyhillIsomorphism,\allowbreak{}SpecialSets,\allowbreak{}SimpleExistence,\allowbreak{}ImmuneExistence,\allowbreak{}REComplete,\allowbreak{}Degrees,\allowbreak{}TuringReducible\}.lean}, context-free normal-form/CYK/inverse-homomorphism modules in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/}, and Kleene star simulation in \texttt{MathlibExt/\allowbreak{}Algebra/\allowbreak{}Order/\allowbreak{}Kleene.lean} (October--November 2026)}
+  note         = {Includes Lean~4 formalizations of abstract acceptable-numbering Kleene/Rogers fixed-point and Rice's theorem with plain non-injective $s$-$m$-$n$ (\texttt{MathlibExt/\allowbreak{}Computability/\allowbreak{}RiceTheorem.lean}, 126 lines, zero \texttt{sorry}: \texttt{acceptableNumbering\_fixed\_point}, \texttt{rice\_theorem}), Rice's theorem, the bidirectional Rice--Shapiro theorem, Myhill's isomorphism theorem, Kleene's recursion theorem, Church--Turing equivalence, productive/creative/immune/simple sets, simple/immune existence, RE-completeness, and Turing degrees in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}\{RiceShapiro,\allowbreak{}Finiteness,\allowbreak{}Totality,\allowbreak{}RiceApplications,\allowbreak{}Undecidable,\allowbreak{}Myhill,\allowbreak{}MyhillIsomorphism,\allowbreak{}RecursionTheorem,\allowbreak{}ChurchTuring,\allowbreak{}SpecialSets,\allowbreak{}SimpleExistence,\allowbreak{}ImmuneExistence,\allowbreak{}REComplete,\allowbreak{}Degrees,\allowbreak{}TuringReducible\}.lean}, context-free normal-form/CYK/inverse-homomorphism modules in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/}, and Kleene star simulation in \texttt{MathlibExt/\allowbreak{}Algebra/\allowbreak{}Order/\allowbreak{}Kleene.lean} (October--November 2026)}
 }
 
 @misc{salunke2026diagonalean,
@@ -2472,7 +2472,7 @@
   month     = jan,
   year      = {2019},
   doi       = {10.1145/3293880.3294091},
-  note      = {Accompanying Coq library \texttt{uds-psl/coq-synthetic-computability}, including \texttt{theories/Basic/Rice.v}}
+  note      = {Accompanying Coq library \texttt{uds-psl/coq-synthetic-computability}, including \texttt{theories/Basic/Rice.v} and \texttt{theories/Axioms/Equivalence.v} (447 lines, synthetic $\mathrm{CT}+\mathrm{SMN} \leftrightarrow \mathrm{SCT} \leftrightarrow \mathrm{EPF} \leftrightarrow \mathrm{EA}$, without Rogers's isomorphism theorem)}
 }
 
 @article{nedzelsky2008recursion,
@@ -2666,7 +2666,7 @@
   howpublished = {GitHub repository, \url{https://github.com/LarsenClose/fixed-point-formalization}},
   month        = mar,
   year         = {2026},
-  note         = {Includes Lean~4 formalizations of {Myhill}'s isomorphism theorem (\texttt{FixedPoint/\allowbreak{}ChurchTuring/\allowbreak{}Myhill.lean}: \texttt{effective\_myhill\_nat}, \texttt{effective\_myhill\_general}) and {Rogers}'s isomorphism theorem (\texttt{RogersIsomorphism.lean}); 42 files, 8,051 lines, zero \texttt{sorry}, zero custom axioms}
+  note         = {Includes Lean~4 formalizations over Mathlib \texttt{Nat.Partrec.Code} of acceptable programming systems (\texttt{FixedPoint/\allowbreak{}ChurchTuring/\allowbreak{}CharacterizationTheorem.lean}, 241 lines: \texttt{CompModel}, \texttt{codeModel}), {Myhill}'s isomorphism theorem (\texttt{Myhill.lean}, 1,178 lines: \texttt{effective\_myhill\_nat}, \texttt{effective\_myhill\_general}), and {Rogers}'s isomorphism theorem (\texttt{RogersIsomorphism.lean}, 714 lines: \texttt{CompModel.pad\_eval}, \texttt{CompModel.injTranslate\_computable}, \texttt{rogers\_isomorphism} [L533], \texttt{CompModel.hasSelfReference\_of\_computable}); 42 files, 8,051 lines, zero \texttt{sorry}, zero custom axioms}
 }
 
 @inproceedings{forster2023myhill,
@@ -2779,4 +2779,28 @@
   month   = feb,
   year    = {1957},
   doi     = {10.1073/pnas.43.2.236}
+}
+
+@article{rogers1958godel,
+  author  = {Rogers, Jr., Hartley},
+  title   = {G{\"o}del Numberings of Partial Recursive Functions},
+  journal = {Journal of Symbolic Logic},
+  volume  = {23},
+  number  = {3},
+  pages   = {331--341},
+  month   = sep,
+  year    = {1958},
+  doi     = {10.2307/2964292}
+}
+
+@article{friedberg1958three,
+  author  = {Richard M. Friedberg},
+  title   = {Three Theorems on Recursive Enumeration. {I}. {Decomposition}. {II}. {Maximal} Set. {III}. {Enumeration} Without Duplication},
+  journal = {Journal of Symbolic Logic},
+  volume  = {23},
+  number  = {3},
+  pages   = {309--316},
+  month   = sep,
+  year    = {1958},
+  doi     = {10.2307/2964290}
 }
