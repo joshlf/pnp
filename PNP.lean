@@ -901,6 +901,7 @@ import PNP.FiniteTableMachine
 import PNP.FiniteTesting
 import PNP.FinitisticConsistencyAndRefCore
 import PNP.FirstOrderTreeVsDAGResolutionAtlas
+import PNP.FixedPointCFLGinsburgRice62Atlas
 import PNP.FixedPolyCircuitBoundsFSW09Atlas
 import PNP.FormulaCachingAndFBDDCore
 import PNP.FormulaEvalAndNC1Atlas
@@ -950,6 +951,9 @@ import PNP.GPWQueryToCommClassLiftingCore
 import PNP.GPWQueryToCommLiftingTheorem
 import PNP.GPWRandomizedRectSimulationCore
 import PNP.GPWRandomizedSeparationsAndBounds
+import PNP.GR62CFGLeastFixedPointCore
+import PNP.GR62LanguageEquationSystemCore
+import PNP.GR62SequentialVsDefinableTheorem
 import PNP.GS66EffectiveBooleanClosureCore
 import PNP.GS66PresburgerSemilinearTheorem
 import PNP.GS66SemilinearAndPresburgerCore

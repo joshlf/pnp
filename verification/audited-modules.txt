@@ -902,6 +902,7 @@ PNP.FiniteTableMachine
 PNP.FiniteTesting
 PNP.FinitisticConsistencyAndRefCore
 PNP.FirstOrderTreeVsDAGResolutionAtlas
+PNP.FixedPointCFLGinsburgRice62Atlas
 PNP.FixedPolyCircuitBoundsFSW09Atlas
 PNP.FormulaCachingAndFBDDCore
 PNP.FormulaEvalAndNC1Atlas
@@ -951,6 +952,9 @@ PNP.GPWQueryToCommClassLiftingCore
 PNP.GPWQueryToCommLiftingTheorem
 PNP.GPWRandomizedRectSimulationCore
 PNP.GPWRandomizedSeparationsAndBounds
+PNP.GR62CFGLeastFixedPointCore
+PNP.GR62LanguageEquationSystemCore
+PNP.GR62SequentialVsDefinableTheorem
 PNP.GS66EffectiveBooleanClosureCore
 PNP.GS66PresburgerSemilinearTheorem
 PNP.GS66SemilinearAndPresburgerCore
