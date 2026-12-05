@@ -1754,11 +1754,11 @@
 }
 
 @misc{muendler2026langlib,
-  author       = {Niels M{\"u}ndler-Sasahara},
+  author       = {Niels M{\"u}ndler-Sasahara and Martin Dvo{\v{r}}{\'a}k},
   title        = {{nielstron/langlib}: Library for Formal Language Theory in {Lean~4}},
   howpublished = {GitHub repository, \url{https://github.com/nielstron/langlib}},
   year         = {2026},
-  note         = {Includes \texttt{GreibachNormalForm.lean} and \texttt{ChomskySchuetzenberger.lean} (PR~\#25, commit \texttt{b986ca27})}
+  note         = {Includes \texttt{GreibachNormalForm.lean} and \texttt{ChomskySchuetzenberger.lean} (PR~\#25, commit \texttt{b986ca27}) and \texttt{CS\_eq\_LBA} (\texttt{PALOMAR-2026-08-27-000011}, commit \texttt{c5fb8340})}
 }
 
 @inproceedings{hilaire2024karpmiller,
@@ -1791,4 +1791,73 @@
   month   = jun,
   year    = {2025},
   note    = {\url{https://isa-afp.org/entries/Chomsky_Schuetzenberger.html}, Formal proof development}
+}
+
+@article{papadimitriou1985games,
+  author  = {Christos H. Papadimitriou},
+  title   = {Games Against Nature},
+  journal = {Journal of Computer and System Sciences},
+  volume  = {31},
+  number  = {2},
+  pages   = {288--301},
+  year    = {1985},
+  doi     = {10.1016/0022-0000(85)90045-5}
+}
+
+@article{schaeffeler2021mdp,
+  author  = {Maximilian Sch{\"a}ffeler and Mohammad Abdulaziz},
+  title   = {Verified Algorithms for Solving {Markov} Decision Processes},
+  journal = {Archive of Formal Proofs},
+  month   = dec,
+  year    = {2021},
+  note    = {\url{https://isa-afp.org/entries/MDP-Algorithms.html}, Formal proof development; companion paper at AAAI 2023}
+}
+
+@inproceedings{vajjha2021certrl,
+  author    = {Koundinya Vajjha and Avraham Shinnar and Barry Trager and Vasily Pestun and Nathan Fulton},
+  title     = {{CertRL}: Formalizing Convergence Proofs for Value and Policy Iteration in {Coq}},
+  booktitle = {Proceedings of the 10th ACM SIGPLAN International Conference on Certified Programs and Proofs (CPP 2021)},
+  pages     = {18--31},
+  publisher = {ACM},
+  year      = {2021},
+  doi       = {10.1145/3437992.3439927}
+}
+
+@incollection{buchi1962decision,
+  author    = {J. Richard B{\"u}chi},
+  title     = {On a Decision Method in Restricted Second Order Arithmetic},
+  booktitle = {Logic, Methodology and Philosophy of Science: Proceedings of the 1960 International Congress},
+  editor    = {Ernest Nagel and Patrick Suppes and Alfred Tarski},
+  pages     = {1--11},
+  publisher = {Stanford University Press},
+  year      = {1962},
+  note      = {Studies in Logic and the Foundations of Mathematics, North-Holland, doi:10.1016/s0049-237x(09)70564-6; reprinted in \emph{The Collected Works of J.\ Richard B{\"u}chi}, Springer, 1990, pp.~425--435, doi:10.1007/978-1-4613-8928-6\_23}
+}
+
+@article{brunner2017buchi,
+  author  = {Julian Brunner},
+  title   = {{B{\"u}chi} Complementation},
+  journal = {Archive of Formal Proofs},
+  month   = oct,
+  year    = {2017},
+  note    = {\url{https://isa-afp.org/entries/Buchi_Complementation.html}, Formal proof development; paired with AFP \texttt{Transition\_Systems\_and\_Automata}}
+}
+
+@misc{lichter2018constructive,
+  author       = {Moritz Lichter and Gert Smolka},
+  title        = {Constructive Analysis of {S1S} and {B{\"u}chi} Automata},
+  howpublished = {arXiv preprint arXiv:1804.04967, \url{https://arxiv.org/abs/1804.04967}},
+  year         = {2018},
+  note         = {Mechanized in Coq}
+}
+
+@article{kuroda1964classes,
+  author  = {S.-Y. Kuroda},
+  title   = {Classes of Languages and Linear-Bounded Automata},
+  journal = {Information and Control},
+  volume  = {7},
+  number  = {2},
+  pages   = {207--223},
+  year    = {1964},
+  doi     = {10.1016/s0019-9958(64)90120-2}
 }
