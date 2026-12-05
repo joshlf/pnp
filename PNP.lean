@@ -590,6 +590,9 @@ import PNP.CT19ThresholdBootstrappingTheorem
 import PNP.Cai89AC0ParityCorrelationCore
 import PNP.Cai89PHToAC0OracleCore
 import PNP.Cai89RandomOraclePSPACEvsPHTheorem
+import PNP.CaiSivakumarNLCollapseTheorem
+import PNP.CaiSivakumarNLDeterminismCore
+import PNP.CaiSivakumarSparseHartmanisCore
 import PNP.CanonicalGraphWidthFamilies
 import PNP.CanonicalPairsAndOptimalSystems
 import PNP.CanonicalPairsInterpolationBridge
@@ -1011,6 +1014,7 @@ import PNP.HardMatrixIdentitiesF2IPS
 import PNP.HardMatrixIdentitiesIPS
 import PNP.HardMatrixIdentitiesIPSAndLA
 import PNP.HardnessVsRandomnessNW
+import PNP.HartmanisSparseNLCaiSivakumarAtlas
 import PNP.Hastad14CircuitCollapseCore
 import PNP.Hastad14CommonDecisionTreeCore
 import PNP.Hastad14OptimalParityCorrelationTheorem
