@@ -1731,5 +1731,55 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Verified at commit \texttt{bf5be684} (November 2026): includes Lean~4 formalizations of reduced ordered BDDs in \texttt{CSLibExt/\allowbreak{}Logics/\allowbreak{}Propositional/\allowbreak{}BDD/\allowbreak{}\{Basic,\allowbreak{}Count,\allowbreak{}Quantify,\allowbreak{}RelationalProduct\}.lean} (commits \texttt{db981716}/\texttt{d5b7e6f4}, $389+177+294+122 = 982$ lines, zero \texttt{sorry}: \texttt{IsROBDD}, \texttt{eq\_iff\_eval\_eq}, \texttt{apply}, \texttt{restrict}, \texttt{existsVar}, \texttt{forallVar}, \texttt{satPath}, \texttt{satCount\_eq\_countModels}, \texttt{relational\_product\_spec}) and \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Complexity/\allowbreak{}ReadOnceBranchingProgram.lean} (commit \texttt{09357cea}, 106 lines)},
+  note         = {Verified at commits \texttt{bf5be684} and \texttt{231f5d10} (November--December 2026): includes Lean~4 formalizations of reduced ordered BDDs in \texttt{CSLibExt/\allowbreak{}Logics/\allowbreak{}Propositional/\allowbreak{}BDD/\allowbreak{}\{Basic,\allowbreak{}Count,\allowbreak{}Quantify,\allowbreak{}RelationalProduct\}.lean} (commits \texttt{db981716}/\texttt{d5b7e6f4}, $389+177+294+122 = 982$ lines, zero \texttt{sorry}: \texttt{IsROBDD}, \texttt{eq\_iff\_eval\_eq}, \texttt{apply}, \texttt{restrict}, \texttt{existsVar}, \texttt{forallVar}, \texttt{satPath}, \texttt{satCount\_eq\_countModels}, \texttt{relational\_product\_spec}), \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Complexity/\allowbreak{}ReadOnceBranchingProgram.lean} (commit \texttt{09357cea}, 106 lines), first-order unification and idempotent MGU in \texttt{CSLibExt/\allowbreak{}Foundations/\allowbreak{}Unification/\allowbreak{}\{Basic,\allowbreak{}Ranked\}.lean} ($730+546 = 1{,}276$ lines, zero \texttt{sorry}: \texttt{unify}, \texttt{unifies\_unify}, \texttt{isMGU\_unify}, \texttt{unify\_comp\_self}, \texttt{unify\_eq\_none\_iff}, \texttt{unification\_through\_curried\_encoding}), Herbrand ground-instance and logic-programming foundations (\texttt{CSLibExt/\allowbreak{}TheoryOfComputation/\allowbreak{}FOLHerbrand.lean} [293 lines], \texttt{CSLibExt/\allowbreak{}Logics/\allowbreak{}FirstOrder/\allowbreak{}\{TermGeneratedGroundInstances,\allowbreak{}Completeness,\allowbreak{}PropositionalBridge\}.lean}, \texttt{CSLibExt/\allowbreak{}Languages/\allowbreak{}LogicProgramming/\allowbreak{}LeastHerbrandModel.lean} [150 lines]), and propositional CNF resolution (\texttt{CSLibExt/\allowbreak{}Logics/\allowbreak{}Propositional/\allowbreak{}CNF/\allowbreak{}Resolution*.lean})},
+}
+
+@article{robinson1965machine,
+  author  = {Robinson, J. A.},
+  title   = {{A Machine-Oriented Logic Based on the Resolution Principle}},
+  journal = {Journal of the ACM},
+  volume  = {12},
+  number  = {1},
+  pages   = {23--41},
+  month   = jan,
+  year    = {1965},
+  doi     = {10.1145/321250.321253},
+}
+
+@phdthesis{herbrand1930recherches,
+  author = {Herbrand, Jacques},
+  title  = {{Recherches sur la th{\'e}orie de la d{\'e}monstration}},
+  school = {Universit{\'e} de Paris},
+  year   = {1930},
+}
+
+@article{schlichtkrull2018resolution,
+  author  = {Schlichtkrull, Anders},
+  title   = {{Formalization of the Resolution Calculus for First-Order Logic}},
+  journal = {Journal of Automated Reasoning},
+  volume  = {61},
+  number  = {1--4},
+  pages   = {455--484},
+  year    = {2018},
+  doi     = {10.1007/s10817-017-9447-z},
+  note    = {Accompanying Isabelle/HOL Archive of Formal Proofs entry \texttt{Resolution\_FOL}},
+}
+
+@misc{less2026inference,
+  author       = {Lohrer, Norman and Le{\ss}mann, Samuel},
+  title        = {{\texttt{inference\_in\_lean}: Proof of Soundness for Resolution in First-Order Logic}},
+  howpublished = {GitHub repository, \url{https://github.com/SamuelLess/inference_in_lean}},
+  year         = {2026},
+  note         = {Verified at commit \texttt{1594d7ce} (August 28, 2026): formalizes ground and general first-order resolution and factoring soundness in \texttt{InferenceInLean/\allowbreak{}F\_Resolution.lean} (253 lines, zero \texttt{sorry}: \texttt{groundResolution\_soundness}, \texttt{generalResolution\_soundness}, \texttt{generalFactorizationRuleSound}), without unification MGU completeness, Herbrand's theorem, or resolution completeness},
+}
+
+@inproceedings{feng2026lcsbench,
+  author        = {Feng, Yuming and Pu, Frederick and An, One and Bastani, Osbert and Zhang, Li and Huang, Jiani and Si, Xujie and Li, Ziyang},
+  title         = {{Theory-Scale Auto-Formalization of Logics for Computer Science}},
+  booktitle     = {Advances in Neural Information Processing Systems (NeurIPS 2026), Evaluations and Datasets Track},
+  year          = {2026},
+  eprint        = {2606.26525},
+  archivePrefix = {arXiv},
+  url           = {https://github.com/SnowBallMacaron/lcs-bench},
+  note          = {Verified at Lean~4.35.0 commit \texttt{ebecde8a} (November 6, 2026): zero-\texttt{sorry} propositional resolution (\texttt{LCS/\allowbreak{}Resolution/*}, 48 files), zero-\texttt{sorry} ground first-order resolution completeness (\texttt{LCS/\allowbreak{}FOResolution/\allowbreak{}GroundResolution/\allowbreak{}Completeness\{,/Proofs\}.lean}, \texttt{ground\_resolution\_completeness}), and \texttt{Method/\allowbreak{}HerbrandBridge.lean} (1,380 lines, zero \texttt{sorry}), while \texttt{Unification/\allowbreak{}Algorithm\{,/Proofs\}}, \texttt{LiftingLemma*}, \texttt{RefutationLifting*}, \texttt{HerbrandLikeTheorem*}, \texttt{ResolutionCompleteness.lean} (L337), and 23 \texttt{LCS/\allowbreak{}Herbrand/} files carry \texttt{sorry}/\texttt{attach\_debt}},
 }
