@@ -941,6 +941,9 @@ PNP.FregeRobustnessAndInvarianceAtlas
 PNP.FregeTreeAndDepthCore
 PNP.FregeTreeAndLogDepthEquiv
 PNP.FreshBlock
+PNP.Friedberg58SplittingAndMaximalCore
+PNP.Friedberg58ThreeTheoremsTheorem
+PNP.Friedberg58UniqueEnumCore
 PNP.FriedmanS12ConservationOverIS12
 PNP.FullBasisFormulaLBFMP82Atlas
 PNP.FunctionalLowerBoundMethodIPS
@@ -1927,6 +1930,7 @@ PNP.RealCommunicationAndDAGProtocolCore
 PNP.RealCommunicationLiftingSpaceAtlas
 PNP.ReckhowBasisIndependenceTheorem
 PNP.RectangleDAGCore
+PNP.RecursiveEnumFriedberg58Atlas
 PNP.RegexDerivativesBrzozowski64Atlas
 PNP.RegexSquaringExpSpaceMS72Atlas
 PNP.RegisterMachineBlock

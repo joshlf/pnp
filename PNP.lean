@@ -940,6 +940,9 @@ import PNP.FregeRobustnessAndInvarianceAtlas
 import PNP.FregeTreeAndDepthCore
 import PNP.FregeTreeAndLogDepthEquiv
 import PNP.FreshBlock
+import PNP.Friedberg58SplittingAndMaximalCore
+import PNP.Friedberg58ThreeTheoremsTheorem
+import PNP.Friedberg58UniqueEnumCore
 import PNP.FriedmanS12ConservationOverIS12
 import PNP.FullBasisFormulaLBFMP82Atlas
 import PNP.FunctionalLowerBoundMethodIPS
@@ -1926,6 +1929,7 @@ import PNP.RealCommunicationAndDAGProtocolCore
 import PNP.RealCommunicationLiftingSpaceAtlas
 import PNP.ReckhowBasisIndependenceTheorem
 import PNP.RectangleDAGCore
+import PNP.RecursiveEnumFriedberg58Atlas
 import PNP.RegexDerivativesBrzozowski64Atlas
 import PNP.RegexSquaringExpSpaceMS72Atlas
 import PNP.RegisterMachineBlock
