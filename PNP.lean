@@ -520,6 +520,9 @@ import PNP.BruscoliGuglielmiSKSEquivFrege
 import PNP.Brzoz64ACIFinitenessAndDFACore
 import PNP.Brzoz64DoubleReversalMinTheorem
 import PNP.Brzoz64ExtendedRegexDerivCore
+import PNP.Buchi62OmegaAutomataCore
+import PNP.Buchi62RamseyComplementationCore
+import PNP.Buchi62S1SDecidabilityTheorem
 import PNP.BunThalerAC0ApproxDegreeLB
 import PNP.BunThalerAndOrDualConstruction
 import PNP.BunThalerDualCompositionCore
@@ -1459,6 +1462,7 @@ import PNP.ObliviousTMCircuitPF79Atlas
 import PNP.OgiwaraWatanabeLeftSetCore
 import PNP.OgiwaraWatanabePeqNPTheorem
 import PNP.OgiwaraWatanabeTreePruningCore
+import PNP.OmegaAutomataBuchi62Atlas
 import PNP.OneInThreeSATAllFieldLowerBounds
 import PNP.OneQueryCandidate
 import PNP.OneQueryNames
