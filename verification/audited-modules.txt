@@ -748,6 +748,7 @@ PNP.DNFLearningPTFKS04Atlas
 PNP.DRNVRealCommRoundLifting
 PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DashLSPlusSDPInterpolation
+PNP.DataTypesAsLatticesScott76Atlas
 PNP.DecoderResources
 PNP.DeepInferenceCalculusOfStructuresCore
 PNP.DeepInferenceProofComplexityAtlas
@@ -2117,6 +2118,9 @@ PNP.Schutz61EquivAndKleeneTheorem
 PNP.Schutz61HankelMinimalRepCore
 PNP.Schutz61WeightedAutomataCore
 PNP.SchwartzZippelAndPITCore
+PNP.Scott76FixedPointAndRetractTheorem
+PNP.Scott76GraphModelLambdaCore
+PNP.Scott76PomegaLatticeCore
 PNP.SecondOrderBoundedArithCalculi
 PNP.SecondOrderBoundedArithCarrySave
 PNP.SecondOrderBoundedArithCore
