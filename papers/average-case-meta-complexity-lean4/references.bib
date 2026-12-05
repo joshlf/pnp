@@ -1459,7 +1459,7 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Includes Lean~4 formalizations of metric TSP and knapsack approximation (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Approximation/\allowbreak{}\{MetricTSP,\allowbreak{}MetricTSPMatching,\allowbreak{}MetricTSPPrim,\allowbreak{}KnapsackFPTAS\}.lean}), Hamiltonian-cycle-to-TSP reduction (\texttt{Graph/\allowbreak{}HamiltonianCycleToTsp.lean}), and quadtree structures/packing (\texttt{DataStructures/\allowbreak{}Quadtree/*}, \texttt{Geometry/\allowbreak{}QuadtreePacking.lean})},
+  note         = {Includes Lean~4 formalizations of metric TSP and knapsack approximation (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Approximation/\allowbreak{}\{MetricTSP,\allowbreak{}MetricTSPMatching,\allowbreak{}MetricTSPPrim,\allowbreak{}KnapsackFPTAS\}.lean}), Hamiltonian-cycle-to-TSP reduction (\texttt{Graph/\allowbreak{}HamiltonianCycleToTsp.lean}), quadtree structures/packing (\texttt{DataStructures/\allowbreak{}Quadtree/*}, \texttt{Geometry/\allowbreak{}QuadtreePacking.lean}), deterministic Rabin--Karp rolling-hash and classical string matching (\texttt{StringMatching/\allowbreak{}\{RabinKarp,\allowbreak{}AhoCorasick,\allowbreak{}BoyerMoore/*,\allowbreak{}KnuthMorrisPratt,\allowbreak{}ZAlgorithm\}.lean}), and Miller--Rabin primality (\texttt{NumberTheory/\allowbreak{}MillerRabin*.lean})},
 }
 
 @misc{mcnelly2026tsp,
@@ -1502,4 +1502,36 @@
   howpublished = {GitHub repository, \url{https://github.com/helli/tsp-approximation}},
   year         = {2019},
   note         = {Metric TSP approximation algorithm formalized within the Isabelle Refinement Framework},
+}
+
+@article{karp1987efficient,
+  author  = {Karp, Richard M. and Rabin, Michael O.},
+  title   = {Efficient Randomized Pattern-Matching Algorithms},
+  journal = {IBM Journal of Research and Development},
+  volume  = {31},
+  number  = {2},
+  pages   = {249--260},
+  month   = {March},
+  year    = {1987},
+  doi     = {10.1147/rd.312.0249},
+}
+
+@article{hellauer2017kmp,
+  author  = {Hellauer, Fabian and Lammich, Peter},
+  title   = {The String Search Algorithm by {Knuth}, {Morris} and {Pratt}},
+  journal = {Archive of Formal Proofs},
+  month   = {December},
+  year    = {2017},
+  issn    = {2150-914x},
+  note    = {\url{https://isa-afp.org/entries/Knuth_Morris_Pratt.html}, Formal proof development},
+}
+
+@article{gammie2020birdkmp,
+  author  = {Gammie, Peter},
+  title   = {Putting the `{K}' into {Bird}'s Derivation of {Knuth}--{Morris}--{Pratt} String Matching},
+  journal = {Archive of Formal Proofs},
+  month   = {August},
+  year    = {2020},
+  issn    = {2150-914x},
+  note    = {\url{https://isa-afp.org/entries/BirdKMP.html}, Formal proof development},
 }
