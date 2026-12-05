@@ -1758,7 +1758,7 @@
   title        = {{nielstron/langlib}: Library for Formal Language Theory in {Lean~4}},
   howpublished = {GitHub repository, \url{https://github.com/nielstron/langlib}},
   year         = {2026},
-  note         = {Includes \texttt{GreibachNormalForm.lean} and \texttt{ChomskySchuetzenberger.lean} (PR~\#25, commit \texttt{b986ca27}) \texttt{CS\_eq\_LBA} (\texttt{PALOMAR-2026-08-27-000011}, commit \texttt{c5fb8340}), and the $\mathrm{LR}(k)$ development \texttt{Grammars/\allowbreak{}LR/*} with \texttt{is\_LRk\_iff\_is\_DPDA} (commit \texttt{54e073a8})}
+  note         = {Includes \texttt{GreibachNormalForm.lean} and \texttt{ChomskySchuetzenberger.lean} (PR~\#25, commit \texttt{b986ca27}), \texttt{CS\_eq\_LBA} (\texttt{PALOMAR-2026-08-27-000011}, commit \texttt{c5fb8340}), the $\mathrm{LR}(k)$ development \texttt{Grammars/\allowbreak{}LR/*} with \texttt{is\_LRk\_iff\_is\_DPDA}, and individual closure, substitution, pumping, and strict-inclusion developments for regular, context-free, and linear languages in \texttt{Classes/\allowbreak{}\{Regular,\allowbreak{}ContextFree,\allowbreak{}Linear\}/\allowbreak{}Closure/*}, \texttt{Classes/\allowbreak{}Linear/\allowbreak{}Pumping/*}, and \texttt{Classes/\allowbreak{}Linear/\allowbreak{}Examples/\allowbreak{}\{AnBn,\allowbreak{}AnBnCmDm\}.lean} (verified at commit \texttt{54e073a8})}
 }
 
 @inproceedings{hilaire2024karpmiller,
@@ -2504,7 +2504,7 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Includes Lean~4 formalizations of abstract acceptable-numbering Kleene/Rogers fixed-point and Rice's theorem with plain non-injective $s$-$m$-$n$ (\texttt{MathlibExt/\allowbreak{}Computability/\allowbreak{}RiceTheorem.lean}, 126 lines, zero \texttt{sorry}: \texttt{acceptableNumbering\_fixed\_point}, \texttt{rice\_theorem}), Rice's theorem, the bidirectional Rice--Shapiro theorem, Myhill's isomorphism theorem, Kleene's recursion theorem, Church--Turing equivalence, productive/creative/immune/simple sets, simple/immune existence, RE-completeness, and Turing degrees in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}\{RiceShapiro,\allowbreak{}Finiteness,\allowbreak{}Totality,\allowbreak{}RiceApplications,\allowbreak{}Undecidable,\allowbreak{}Myhill,\allowbreak{}MyhillIsomorphism,\allowbreak{}RecursionTheorem,\allowbreak{}ChurchTuring,\allowbreak{}SpecialSets,\allowbreak{}SimpleExistence,\allowbreak{}ImmuneExistence,\allowbreak{}REComplete,\allowbreak{}Degrees,\allowbreak{}TuringReducible\}.lean}, declarative \texttt{Prop}-valued Earley parsing soundness and completeness for arbitrary context-free grammars (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/\allowbreak{}Earley.lean}, 304 lines, zero \texttt{sorry}, committed October~2026: \texttt{Cslib.Language.EarleyItem}, \texttt{EarleyChart}, \texttt{EarleyChartItem}, \texttt{earleyAccepts}, \texttt{yields\_take\_of\_earleyChart}, \texttt{earleyChart\_complete\_of\_yields}, \texttt{earleyAccepts\_iff}) alongside context-free normal-form/CYK/inverse-homomorphism modules in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/}, $\omega$-automata and $\omega$-regular language modules (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Automata/\allowbreak{}NA/\allowbreak{}\{Parity,\allowbreak{}ParitySeparator,\allowbreak{}RabinStreett,\allowbreak{}BuchiEmptiness,\allowbreak{}BuchiKosarajuEmptiness,\allowbreak{}BuchiMichel,\allowbreak{}BuchiProjection,\allowbreak{}BuchiRankComplement,\allowbreak{}GeneralizedBuchi\}.lean} and \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}\{BuchiDeterminism,\allowbreak{}OmegaRegularClosure\}.lean}, verified at commit \texttt{95d08549}, while leaving \texttt{McNaughtonWanted.lean} and \texttt{SafraDeterminizationWanted.lean} as \texttt{proof\_wanted}), finite parity-game attractors, uniform positional determinacy, winning records, costed progress-measure verifiers, $\omega$-realizability definitions, and open/closed Gale--Stewart determinacy (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Games/\allowbreak{}\{Parity,\allowbreak{}Attractor,\allowbreak{}ParityDeterminacy,\allowbreak{}Encoded,\allowbreak{}ParityRecords,\allowbreak{}ProgressMeasure,\allowbreak{}OmegaRealizability\}.lean} and \texttt{MathlibExt/\allowbreak{}SetTheory/\allowbreak{}Determinacy/\allowbreak{}GaleStewart.lean}, zero \texttt{sorry}, verified at commits \texttt{a4564ea4}/\texttt{95d08549}, December~2026, while leaving \texttt{WantedExt/\allowbreak{}TheoryOfComputation/\allowbreak{}\{ZielonkaSolverWanted,\allowbreak{}ReactiveSynthesisWanted,\allowbreak{}ParityGameComplexityWanted\}.lean} as \texttt{proof\_wanted}), and Kleene star simulation in \texttt{MathlibExt/\allowbreak{}Algebra/\allowbreak{}Order/\allowbreak{}Kleene.lean} (October--December 2026)}
+  note         = {Includes Lean~4 formalizations of abstract acceptable-numbering Kleene/Rogers fixed-point and Rice's theorem with plain non-injective $s$-$m$-$n$ (\texttt{MathlibExt/\allowbreak{}Computability/\allowbreak{}RiceTheorem.lean}, 126 lines, zero \texttt{sorry}: \texttt{acceptableNumbering\_fixed\_point}, \texttt{rice\_theorem}), Rice's theorem, the bidirectional Rice--Shapiro theorem, Myhill's isomorphism theorem, Kleene's recursion theorem, Church--Turing equivalence, productive/creative/immune/simple sets, simple/immune existence, RE-completeness, and Turing degrees in \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Decidability/\allowbreak{}\{RiceShapiro,\allowbreak{}Finiteness,\allowbreak{}Totality,\allowbreak{}RiceApplications,\allowbreak{}Undecidable,\allowbreak{}Myhill,\allowbreak{}MyhillIsomorphism,\allowbreak{}RecursionTheorem,\allowbreak{}ChurchTuring,\allowbreak{}SpecialSets,\allowbreak{}SimpleExistence,\allowbreak{}ImmuneExistence,\allowbreak{}REComplete,\allowbreak{}Degrees,\allowbreak{}TuringReducible\}.lean}, declarative \texttt{Prop}-valued Earley parsing soundness and completeness for arbitrary context-free grammars (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}ContextFree/\allowbreak{}Earley.lean}, 304 lines, zero \texttt{sorry}, committed October~2026: \texttt{Cslib.Language.EarleyItem}, \texttt{EarleyChart}, \texttt{EarleyChartItem}, \texttt{earleyAccepts}, \texttt{yields\_take\_of\_earleyChart}, \texttt{earleyChart\_complete\_of\_yields}, \texttt{earleyAccepts\_iff}) alongside regular and context-free closure/substitution/homomorphism modules (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}\{RegularHomImage,\allowbreak{}RegularSubstitution\}.lean} and \texttt{ContextFree/\allowbreak{}\{Closure,\allowbreak{}Hom,\allowbreak{}InverseHom,\allowbreak{}InterRegular,\allowbreak{}Substitution\}.lean}) and transducer modules (\texttt{Automata/\allowbreak{}Transducers/\allowbreak{}\{RationalRelation,\allowbreak{}Sequential,\allowbreak{}SynchronousAutomaton\}.lean}, verified at commit \texttt{bf5be684}, while leaving \texttt{ChomskySchutzenbergerWanted.lean} and \texttt{SequentialTransducerImageWanted.lean} as \texttt{proof\_wanted}), $\omega$-automata and $\omega$-regular language modules (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Automata/\allowbreak{}NA/\allowbreak{}\{Parity,\allowbreak{}ParitySeparator,\allowbreak{}RabinStreett,\allowbreak{}BuchiEmptiness,\allowbreak{}BuchiKosarajuEmptiness,\allowbreak{}BuchiMichel,\allowbreak{}BuchiProjection,\allowbreak{}BuchiRankComplement,\allowbreak{}GeneralizedBuchi\}.lean} and \texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Languages/\allowbreak{}\{BuchiDeterminism,\allowbreak{}OmegaRegularClosure\}.lean}, verified at commit \texttt{95d08549}, while leaving \texttt{McNaughtonWanted.lean} and \texttt{SafraDeterminizationWanted.lean} as \texttt{proof\_wanted}), finite parity-game attractors, uniform positional determinacy, winning records, costed progress-measure verifiers, $\omega$-realizability definitions, and open/closed Gale--Stewart determinacy (\texttt{CSLibExt/\allowbreak{}Computability/\allowbreak{}Games/\allowbreak{}\{Parity,\allowbreak{}Attractor,\allowbreak{}ParityDeterminacy,\allowbreak{}Encoded,\allowbreak{}ParityRecords,\allowbreak{}ProgressMeasure,\allowbreak{}OmegaRealizability\}.lean} and \texttt{MathlibExt/\allowbreak{}SetTheory/\allowbreak{}Determinacy/\allowbreak{}GaleStewart.lean}, zero \texttt{sorry}, verified at commits \texttt{a4564ea4}/\texttt{95d08549}, December~2026, while leaving \texttt{WantedExt/\allowbreak{}TheoryOfComputation/\allowbreak{}\{ZielonkaSolverWanted,\allowbreak{}ReactiveSynthesisWanted,\allowbreak{}ParityGameComplexityWanted\}.lean} as \texttt{proof\_wanted}), and Kleene star simulation in \texttt{MathlibExt/\allowbreak{}Algebra/\allowbreak{}Order/\allowbreak{}Kleene.lean} (October--December 2026)}
 }
 
 @misc{salunke2026diagonalean,
@@ -3093,4 +3093,44 @@
   pages   = {37--59},
   year    = {1998},
   doi     = {10.1016/s0304-3975(97)00301-0}
+}
+
+@book{ginsburg1969studies,
+  author    = {Seymour Ginsburg and Sheila Greibach and John Hopcroft},
+  title     = {Studies in Abstract Families of Languages},
+  series    = {Memoirs of the American Mathematical Society},
+  number    = {87},
+  publisher = {American Mathematical Society},
+  year      = {1969},
+  doi       = {10.1090/memo/0087}
+}
+
+@book{berstel1979transductions,
+  author    = {Jean Berstel},
+  title     = {Transductions and Context-Free Languages},
+  publisher = {Vieweg+Teubner Verlag},
+  year      = {1979},
+  isbn      = {978-3-519-02340-1},
+  doi       = {10.1007/978-3-663-09367-1}
+}
+
+@article{ibarra2020semilinearity,
+  author  = {Oscar H. Ibarra and Ian McQuillan},
+  title   = {Semilinearity of Families of Languages},
+  journal = {International Journal of Foundations of Computer Science},
+  volume  = {31},
+  number  = {8},
+  pages   = {1179--1198},
+  year    = {2020},
+  doi     = {10.1142/S0129054120420095},
+  note    = {Expanded preprint \texttt{arXiv:2212.01301}}
+}
+
+@misc{formalpapers2022,
+  author       = {{Google DeepMind}},
+  title        = {Formal Papers 2022: {Lean~4} Formalizations of 2022 {arXiv} Papers},
+  howpublished = {GitHub repository},
+  year         = {2026},
+  url          = {https://github.com/google-deepmind/formal-papers-2022},
+  note         = {Verified at commit \texttt{b568db3c} (December~2026); includes \texttt{arxiv/2212.01301} (formalizing \citet{ibarra2020semilinearity}, zero \texttt{sorry}) with \texttt{AFL.lean} (921 lines: \texttt{LanguageFamily}, \texttt{IsFullTrio}, \texttt{IsFullAFL}, \texttt{regFamily}, \texttt{isFullAFL\_regFamily}, \texttt{trioClosure}, \texttt{aflClosure}, \texttt{nivatFamily}, \texttt{trioClosure\_eq\_nivatFamily} at L521), \texttt{AFLSubst.lean} (651 lines: \texttt{regSubstFamily}, \texttt{isFullAFL\_regSubstFamily\_sup\_reg}, \texttt{aflClosure\_le\_regSubstFamily}), \texttt{CFLNPDA.lean} (1,002 lines: \texttt{isFullTrio\_cflFamily} at L992), and \texttt{\{NCM,ET0L,Indexed\}Trio.lean}}
 }
