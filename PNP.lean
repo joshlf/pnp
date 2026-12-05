@@ -1222,6 +1222,10 @@ import PNP.KayalShiftedPDDetPermLB
 import PNP.KleeneAlgebraKozen94Atlas
 import PNP.KnapsackCPVsSoSIncomparability
 import PNP.KnapsackSymmetricPseudoExpCore
+import PNP.Knuth65LRGrammarAndHandleCore
+import PNP.Knuth65LRkDPDAEquivalenceTheorem
+import PNP.Knuth65LRkDPDAHelpers
+import PNP.Knuth65ViablePrefixAndShiftReduceCore
 import PNP.KolmogorovRandomStringsCore
 import PNP.KornerHypergraphEntropyCore
 import PNP.Kozen94CompletenessTheorem
@@ -1273,6 +1277,7 @@ import PNP.KvMOracleCircuitHardnessCore
 import PNP.LJPropositional
 import PNP.LMMPZSunflowerLiftingTheorem
 import PNP.LN17KColoringReductionFromXORCSP
+import PNP.LRkParsingKnuth65Atlas
 import PNP.LSAndLSPlusDAGProofCore
 import PNP.LSPlusExponentialSizeLowerBounds
 import PNP.LSPlusProtectionAndPHPLowerBound
