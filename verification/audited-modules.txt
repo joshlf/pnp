@@ -155,6 +155,8 @@ PNP.AlonVuAndPodolskiiPTFWeightLB
 PNP.AlternationCKS81Atlas
 PNP.AnalyticCombinatoricsAndVNPChasmAtlas
 PNP.AnalyticDFiniteAndAlgebraicSeriesCore
+PNP.AnalyticRankAndBiasCore
+PNP.AnalyticRankBiasAndNOFCorrelationAtlas
 PNP.Ang87DFAMyhillNerodeCore
 PNP.Ang87LStarLearningTheorem
 PNP.Ang87ObservationTableCore
@@ -745,6 +747,7 @@ PNP.CoNPQuestionsAndKPT
 PNP.CodedClockedFamily
 PNP.CodedTableMachine
 PNP.Cohen16PolyTimeVsMixedDiscCore
+PNP.CohenMoshkovitzJanzerRankEquivalence
 PNP.ColoredPLSAndT22Core
 PNP.CommComplexityClassesBFS86Atlas
 PNP.CommunicatingProcessesHoare78Atlas
@@ -913,6 +916,7 @@ PNP.DualLightAffineSoundImp
 PNP.DualLightAffineSoundMid
 PNP.DualLightAffineUnstratSep
 PNP.DualWeakPHPAndPseudoSurjectivityAtlas
+PNP.DubeConeDecompositionGroebnerBoundCore
 PNP.Dvir09FiniteFieldKakeyaCore
 PNP.Dvir09KakeyaMergerExtractorTheorem
 PNP.Dvir09MultiplicityKakeyaCore
@@ -1099,6 +1103,7 @@ PNP.GHISLowerHammingSignRankCore
 PNP.GHRThresholdDepthHierarchyTheorem
 PNP.GHRWeightBoundMurogaCore
 PNP.GHRWeightedToUnweightedMajCore
+PNP.GI13Quantum1DTIQMAExpCore
 PNP.GIMOWWMulmuleyNNLAndNullConeBarrier
 PNP.GJ78NumberProblemAndPseudoPolyCore
 PNP.GJ78StrongNPAndFPTASBarrierTheorem
@@ -1142,6 +1147,7 @@ PNP.GSV99EntropyApproxNISZKCore
 PNP.GUV09CondenserAndExtractorTheorem
 PNP.GUV09ParvareshVardyCodeCore
 PNP.GUV09UnbalancedExpanderCore
+PNP.GW14QuantifiedDerandCore
 PNP.GabrielovVorobjovSubPfaffianBettiCore
 PNP.Gal01SelfAvoidingAndCriticalCore
 PNP.Gal01SpanSizeCharCore
@@ -1319,6 +1325,7 @@ PNP.IS12PolyTimeWitnessing
 PNP.IW01BPPNeqExpSubexpSimTheorem
 PNP.IW01DownwardSelfRedLearningCore
 PNP.IW01UniformAvgCaseDerandCore
+PNP.IdealMembershipComplexityAndCEIAtlas
 PNP.IdealProofSystemAndValiant
 PNP.IdealProofSystemCore
 PNP.IdealProofSystemSimulations
@@ -1447,6 +1454,7 @@ PNP.Knuth65LRGrammarAndHandleCore
 PNP.Knuth65LRkDPDAEquivalenceTheorem
 PNP.Knuth65LRkDPDAHelpers
 PNP.Knuth65ViablePrefixAndShiftReduceCore
+PNP.KollarJelonekEffectiveNullstellensatzCore
 PNP.KolmogorovRandomStringsCore
 PNP.KornerHypergraphEntropyCore
 PNP.Kozen94CompletenessTheorem
@@ -1597,6 +1605,7 @@ PNP.LorentzianHodgeAndPermanentAtlas
 PNP.LovaszSchrijverNOFLowerBoundsAtlas
 PNP.LovaszSchrijverPSDCore
 PNP.LovaszThetaSDPInterpolation
+PNP.LovettAnalyticSubadditivityAndPRBound
 PNP.LovettDiscrepancyAndRankCore
 PNP.LovettLargeMonochromaticRectCore
 PNP.LovettRootRankProtocolTheorem
@@ -1654,6 +1663,8 @@ PNP.MatrixProductLBRaz03Atlas
 PNP.MatrixProofComplexityAtlas
 PNP.MatrixRankBarrierAtlas
 PNP.MaxSNPCompletenessPY91Atlas
+PNP.MayrMeyerAlgIPSCollapseCore
+PNP.MayrMeyerBinomialEXPSPACECore
 PNP.McM56EntropyOptimalityTheorem
 PNP.McM56McMillanAndSardinasCore
 PNP.McM56UniqueDecodabilityCore
@@ -2105,6 +2116,7 @@ PNP.QRATAndDQBFGrandAtlas
 PNP.QRATSimulatesQEFAndSeparations
 PNP.QuadraticResiduesAndCipollaCore
 PNP.QuadraticSGDepth4PITAtlas
+PNP.QuantifiedDerandLowerBoundAtlas
 PNP.QuantifiedFregeBlockCombinators
 PNP.QuantifiedFregeG0AndG1Star
 PNP.QuantifiedFregeGCore
@@ -2575,6 +2587,8 @@ PNP.TFNPBoundedArithLattice
 PNP.TFNPProofComplexityGrandAtlas
 PNP.TFNPSubclassesCore
 PNP.TFNPUniversalQ4
+PNP.TI1DClassicalNC2TropicalCore
+PNP.TI2DClassicalNExpTilingCore
 PNP.TW68RankedTreeAutomataCore
 PNP.TW68TreeDecisionAndWS2STheorem
 PNP.TW68TreeMyhillNerodeAndPumpingCore
@@ -2584,6 +2598,8 @@ PNP.Tait67SystemTAndReductionCore
 PNP.TardosBUVDPFingerprintingCore
 PNP.TardosLovaszThetaMonotoneFunction
 PNP.TardosNonMonotonePolyCircuitAndGap
+PNP.Tell18TC0QuantifiedDerandTheorem
+PNP.Tell19ModularPolyQuantifiedDerand
 PNP.TensorCodeRobustTestabilityDELMCore
 PNP.TensorSliceAndPartitionRankCore
 PNP.TermRewritingHuet80Atlas
@@ -2596,6 +2612,7 @@ PNP.TopologicalSignRankAndVPAtlas
 PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 PNP.TotalUnimodularityCharacterizationsCore
 PNP.TranslationErasure
+PNP.TranslationInvariantHamiltonianAtlas
 PNP.TreeAutomataThatcherWright68Atlas
 PNP.TreeCPCommunicationCore
 PNP.TreeCPDensityCore

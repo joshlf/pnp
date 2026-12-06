@@ -1,26 +1,26 @@
-ℹ [4117/4135] Replayed PNP.Boppana97AC0AvgSensTheorem
+ℹ [4117/4366] Replayed PNP.Boppana97AC0AvgSensTheorem
 info: PNP/Boppana97AC0AvgSensTheorem.lean:1816:67: Try this:
   [apply] ring_nf
   
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [4143/4486] Replayed PNP.HRST17ProjectionSwitchingCore
+ℹ [4143/4366] Replayed PNP.HRST17ProjectionSwitchingCore
 info: PNP/HRST17ProjectionSwitchingCore.lean:3211:34: Try this:
   [apply] ring_nf
   
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [4231/4486] Replayed PNP.KayalShiftedPDDetPermLB
+ℹ [4231/4366] Replayed PNP.KayalShiftedPDDetPermLB
 info: PNP/KayalShiftedPDDetPermLB.lean:1037:60: Try this:
   [apply] rwa [Nat.mul_comm]
-ℹ [4520/4711] Replayed PNP.NonCommutativeFormulaIPSAndEFSim
+ℹ [4520/4549] Replayed PNP.NonCommutativeFormulaIPSAndEFSim
 info: PNP/NonCommutativeFormulaIPSAndEFSim.lean:1062:70: Try this:
   [apply] abel_nf
-ℹ [5381/5396] Replayed PNP.BISRandomGraphExtensionCore
+ℹ [5390/5590] Replayed PNP.BISRandomGraphExtensionCore
 info: PNP/BISRandomGraphExtensionCore.lean:1348:0: Error in Linarith.normalizeDenominatorsLHS: Expr.rewrite may not produce subgoals.
-ℹ [6197/6265] Replayed PNP.HigmanLinearizationAndMatrixInvUB
+ℹ [6209/6480] Replayed PNP.HigmanLinearizationAndMatrixInvUB
 info: PNP/HigmanLinearizationAndMatrixInvUB.lean:849:0: PANIC at Lean.Expr.appArg! Lean.Expr:936:15: application expected
 backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(+0x98fff45) [0x7fe4b7efff45]
@@ -1857,21 +1857,21 @@ backtrace:
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.Tactic.evalTactic.eval [λ, private]+0xf3) [0x7fe4b3b1dc23]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(<apply/9>+0x8a3) [0x7fe4b7f10173]
 <HOME>/.elan/toolchains/leanprover--lean4---v4.34.0/bin/../lib/lean/libleanshared.so(Lean.Elab.withInfoTreeContext [arity↓] spec at Lean.Elab.Tactic.evalTactic.eval+0x186) [0x7fe4b3b1fa36]
-ℹ [6317/6591] Replayed PNP.Meka17AjtaiLinialResilientCore
+ℹ [6330/6480] Replayed PNP.Meka17AjtaiLinialResilientCore
 info: PNP/Meka17AjtaiLinialResilientCore.lean:1254:76: Try this:
   [apply] ring_nf
   
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [6383/6591] Replayed PNP.LMSDomSetAndCKNSharpnessCore
+ℹ [6396/6480] Replayed PNP.LMSDomSetAndCKNSharpnessCore
 info: PNP/LMSDomSetAndCKNSharpnessCore.lean:1910:78: Try this:
   [apply] ring_nf
   
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [6493/6591] Replayed PNP.HHLAffineSubspaceFourierCore
+ℹ [6507/6724] Replayed PNP.HHLAffineSubspaceFourierCore
 info: PNP/HHLAffineSubspaceFourierCore.lean:2022:38: Try this:
   [apply] ring_nf
   
@@ -1884,7 +1884,7 @@ info: PNP/HHLAffineSubspaceFourierCore.lean:2023:39: Try this:
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [6865/7185] Replayed PNP.PaturiMarkovChebyshevDegreeLB
+ℹ [6885/6979] Replayed PNP.PaturiMarkovChebyshevDegreeLB
 info: PNP/PaturiMarkovChebyshevDegreeLB.lean:511:34: Try this:
   [apply] ring_nf
   
@@ -1909,39 +1909,32 @@ info: PNP/PaturiMarkovChebyshevDegreeLB.lean:2663:4: Try this:
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [6866/7185] Replayed PNP.PaturiSymmetricApproxDegreeTheorem
+ℹ [6886/6979] Replayed PNP.PaturiSymmetricApproxDegreeTheorem
 info: PNP/PaturiSymmetricApproxDegreeTheorem.lean:261:4: Try this:
   [apply] ring_nf
   
   The `ring` tactic failed to close the goal. Use `ring_nf` to obtain a normal form.
     
   Note that `ring` works primarily in *commutative* rings. If you have a noncommutative ring, abelian group or module, consider using `noncomm_ring`, `abel` or `module` instead.
-ℹ [7129/7185] Replayed PNP.UniformOUHCanonicalOptP
+ℹ [7153/7202] Replayed PNP.UniformOUHCanonicalOptP
 info: PNP/UniformOUHCanonicalOptP.lean:2522:8: Try this:
   [apply] rwa [upd_ne _ _ rfl]
-✔ [7165/7189] Built PNP.KMOW17RandomCSPSoSDegreeCore (10s)
-✔ [7166/7189] Built PNP.LGT14HigherOrderCheegerSSECore (12s)
-✔ [7167/7189] Built PNP.TensorSliceAndPartitionRankCore (12s)
-✔ [7168/7189] Built PNP.SV03StatisticalDifferenceClosureCore (14s)
-✔ [7169/7189] Built PNP.BRS11SubexpUniqueGamesAndSSECore (9.1s)
-✔ [7170/7189] Built PNP.BvM99ClassMeasureAndBucketCore (24s)
-✔ [7171/7189] Built PNP.GSV99EntropyApproxNISZKCore (10s)
-✔ [7172/7189] Built PNP.RandomCSPSoSAndGraphSSEAtlas (5.7s)
-✔ [7173/7189] Built PNP.CrootLevPachEllenbergGijswijtCapSet (32s)
-✔ [7174/7189] Built PNP.Watrous02QSZKAndAllenderDasMCSP (28s)
-✔ [7175/7189] Built PNP.NaslundSawinSunflowerAndKRightCorners (12s)
-✔ [7176/7189] Built PNP.StatisticalZeroKnowledgeAndMCSPAtlas (5.7s)
-✔ [7177/7189] Built PNP.SlicePartitionRankAndTensorBarriersAtlas (5.3s)
-✔ [7178/7189] Built PNP.GroupEntropySubspaceCore (66s)
-✔ [7179/7189] Built PNP.BvM99BucketCompilerCore (55s)
-✔ [7180/7189] Built PNP.BvM99SharpnessAndWitnessTheorem (5.1s)
-✔ [7181/7189] Built PNP.BvM99StageCompilerCore (32s)
-✔ [7182/7189] Built PNP.BvM99HardSetsMeasureZeroCore (22s)
-✔ [7183/7189] Built PNP.HardSetsMeasureBuhrmanVanMelkebeek99Atlas (4.3s)
-✔ [7184/7189] Built PNP.GroupEntropyAndSubspaceRankHierarchyCore (75s)
-✔ [7185/7189] Built PNP.VamosSecretSharingAndCsirmazBarrierCore (32s)
-✔ [7186/7189] Built PNP.NonShannonConesAndComplexityAtlas (8.3s)
-✔ [7187/7189] Built PNP (10s)
-ℹ [7188/7189] Built PNP.AxiomAudit (601s)
-info: PNP/AxiomAudit.lean:2855:0: AXIOM_AUDIT_OK declarations=947309 allowed=[propext, Quot.sound, Classical.choice]
-Build completed successfully (7189 jobs).
+✔ [7189/7206] Built PNP.TI1DClassicalNC2TropicalCore (6.9s)
+✔ [7190/7206] Built PNP.MayrMeyerAlgIPSCollapseCore (7.9s)
+✔ [7191/7206] Built PNP.GI13Quantum1DTIQMAExpCore (9.8s)
+✔ [7192/7206] Built PNP.GW14QuantifiedDerandCore (9.9s)
+✔ [7193/7206] Built PNP.TI2DClassicalNExpTilingCore (12s)
+✔ [7194/7206] Built PNP.Tell18TC0QuantifiedDerandTheorem (5.6s)
+✔ [7195/7206] Built PNP.TranslationInvariantHamiltonianAtlas (5.9s)
+✔ [7196/7206] Built PNP.KollarJelonekEffectiveNullstellensatzCore (10s)
+✔ [7197/7206] Built PNP.Tell19ModularPolyQuantifiedDerand (6.5s)
+✔ [7198/7206] Built PNP.IdealMembershipComplexityAndCEIAtlas (6.0s)
+✔ [7199/7206] Built PNP.QuantifiedDerandLowerBoundAtlas (5.7s)
+✔ [7200/7206] Built PNP.AnalyticRankAndBiasCore (30s)
+✔ [7201/7206] Built PNP.LovettAnalyticSubadditivityAndPRBound (9.2s)
+✔ [7202/7206] Built PNP.CohenMoshkovitzJanzerRankEquivalence (8.1s)
+✔ [7203/7206] Built PNP.AnalyticRankBiasAndNOFCorrelationAtlas (8.3s)
+✔ [7204/7206] Built PNP (11s)
+ℹ [7205/7206] Built PNP.AxiomAudit (630s)
+info: PNP/AxiomAudit.lean:2872:0: AXIOM_AUDIT_OK declarations=951343 allowed=[propext, Quot.sound, Classical.choice]
+Build completed successfully (7206 jobs).
