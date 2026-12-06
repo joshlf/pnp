@@ -1329,6 +1329,7 @@ import PNP.KNTConservationAndVTC0Search
 import PNP.KOS04HalfspaceLearningAndPTFTheorem
 import PNP.KOS04IntersectionSpectralTailCore
 import PNP.KOS04PeresHalfspaceNoiseCore
+import PNP.KP20TurnstileROBPSeparationCore
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore
 import PNP.KR65PrimeDecompositionTheorem
@@ -1436,6 +1437,7 @@ import PNP.LLR81SharpnessAndWitnessTheorem
 import PNP.LLR81SplittabilityAndDensityCore
 import PNP.LMMPZSunflowerLiftingTheorem
 import PNP.LN17KColoringReductionFromXORCSP
+import PNP.LNW14LinearSketchCollapseCore
 import PNP.LRSSDPExtendedFormulationLB
 import PNP.LRkParsingKnuth65Atlas
 import PNP.LSAndLSPlusDAGProofCore
@@ -2497,6 +2499,8 @@ import PNP.Trev01ReconstructionLemmaCore
 import PNP.Trev01WeakDesignAndECCCore
 import PNP.TropicalCentralPathCore
 import PNP.TropicalInteriorPointAndSlacknessAtlas
+import PNP.TurnstileFourierSubgroupCore
+import PNP.TurnstileLinearSketchAndROBPAtlas
 import PNP.TwoWayAutomataRabinScott59Atlas
 import PNP.UltimateKarpLiptonOM
 import PNP.UnaryVsBinaryPigeonholeDichotomy

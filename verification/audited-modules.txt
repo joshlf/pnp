@@ -1328,6 +1328,7 @@ PNP.KNTConservationAndVTC0Search
 PNP.KOS04HalfspaceLearningAndPTFTheorem
 PNP.KOS04IntersectionSpectralTailCore
 PNP.KOS04PeresHalfspaceNoiseCore
+PNP.KP20TurnstileROBPSeparationCore
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
 PNP.KR65PrimeDecompositionTheorem
@@ -1435,6 +1436,7 @@ PNP.LLR81SharpnessAndWitnessTheorem
 PNP.LLR81SplittabilityAndDensityCore
 PNP.LMMPZSunflowerLiftingTheorem
 PNP.LN17KColoringReductionFromXORCSP
+PNP.LNW14LinearSketchCollapseCore
 PNP.LRSSDPExtendedFormulationLB
 PNP.LRkParsingKnuth65Atlas
 PNP.LSAndLSPlusDAGProofCore
@@ -2496,6 +2498,8 @@ PNP.Trev01ReconstructionLemmaCore
 PNP.Trev01WeakDesignAndECCCore
 PNP.TropicalCentralPathCore
 PNP.TropicalInteriorPointAndSlacknessAtlas
+PNP.TurnstileFourierSubgroupCore
+PNP.TurnstileLinearSketchAndROBPAtlas
 PNP.TwoWayAutomataRabinScott59Atlas
 PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
