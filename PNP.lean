@@ -60,6 +60,7 @@ import PNP.AHIMyopicDrunkenDPLLCore
 import PNP.AHIPlantedLinearSatHardnessCore
 import PNP.AHISatisfiableDPLLExpLBTheorem
 import PNP.AHKChowRingAndBrandenIngletonCore
+import PNP.AJMRSparseAndPlusMinusRegularNCPIT
 import PNP.AKKLRGowersTesterNaturalPropertyAtlas
 import PNP.AKLLR79CoverTimeAndUTSCore
 import PNP.AKLLR79GraphRandomWalkCore
@@ -87,6 +88,10 @@ import PNP.APC1WitnessingAndPPLS
 import PNP.APC1WitnessingCore
 import PNP.APC2HigherApproxCounting
 import PNP.ARZ99RA00SPLIsolationAndPMCore
+import PNP.AS94DependencyOrderAndSharpnessTheorem
+import PNP.AS94OrderMartingaleAndPMeasureCore
+import PNP.AS94PMeasureUnionAndConservationCore
+import PNP.AS94SparseBPPAndBorelCantelliCore
 import PNP.AV18KasteleynPlanarNCMatchingCore
 import PNP.AW85IteratedSimplificationCore
 import PNP.AW85KWiseRestrictionCore
@@ -378,6 +383,8 @@ import PNP.BST93ClassCollapseEquivalencesTheorem
 import PNP.BST93ExpCompletenessSeparationsCore
 import PNP.BST93LogspaceOracleAndLLCollapseCore
 import PNP.BST93MachineModelCore
+import PNP.BSVDeterministicSparseFactoring
+import PNP.BSVNewtonPolytopeFactorSparsityCore
 import PNP.BSWWidthBoundedResAutomator
 import PNP.BSWWidthSizeAndExpanderRes
 import PNP.BT88AperiodicMonoidAC0Equiv
@@ -666,6 +673,7 @@ import PNP.BvM99HardSetsMeasureZeroCore
 import PNP.BvM99MeasureAndQueryHardnessCore
 import PNP.BvM99SharpnessAndWitnessTheorem
 import PNP.BvM99StageCompilerCore
+import PNP.CBVCPSPlotkin75Atlas
 import PNP.CDCLAssertingLearningCore
 import PNP.CDCLClauseLearning1UIPCore
 import PNP.CDCLRestartsEquivDAGRes
@@ -884,6 +892,7 @@ import PNP.DGGMSpernerStabbingDepthCore
 import PNP.DNFLearningPTFKS04Atlas
 import PNP.DRMNPRMonotoneLiftingKRWCore
 import PNP.DRNVRealCommRoundLifting
+import PNP.DSYBoundedDepthRootClosureAndKT90
 import PNP.DalLagoSchoeppLogspaceGoICore
 import PNP.DalmauJonssonTreewidthDichotomyCore
 import PNP.DanosRegnierReversibleIAMCore
@@ -1095,6 +1104,9 @@ import PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 import PNP.FeasibleInterpolationKrajicek97Atlas
 import PNP.FeigenbaumFortnowAMProtocolCore
 import PNP.FeigenbaumFortnowPHCollapseTheorem
+import PNP.Felleisen91ControlAndStateSeparationTheorem
+import PNP.Felleisen91EliminabilityAndTerminationCore
+import PNP.Felleisen91LanguageAndMacroCore
 import PNP.FerreiraOlivaBoundedDialecticaCore
 import PNP.FineGrainedTreewidthAndMotifAtlas
 import PNP.FiniteAutomata
@@ -1127,6 +1139,7 @@ import PNP.FractionalRectangleCoverCore
 import PNP.FramedCallCandidate
 import PNP.FramedCallLayout
 import PNP.FramedCallTableFacts
+import PNP.Fredman76AndWilliams14PolyMethodAPSP
 import PNP.FreeProbNonCrossingCumulantsCore
 import PNP.FreeProbabilityAndPlantedSoSAtlas
 import PNP.FregeAndEFForallRedCore
@@ -1290,6 +1303,8 @@ import PNP.HPV77TimeSpaceSimulationTheorem
 import PNP.HRST17AverageCaseDepthHierarchyTheorem
 import PNP.HRST17ProjectionSwitchingCore
 import PNP.HRST17SipserFunctionCore
+import PNP.HWYNCStructureAndTensorDecompCore
+import PNP.HWYSumOfSquaresToNCCircuitLB
 import PNP.HYElementarySymmetricFormulaLB
 import PNP.HYHomogeneousVsNonHomogeneousSeps
 import PNP.HajosCalculusCore
@@ -1736,6 +1751,7 @@ import PNP.MZ13RegularPTFAndInvarianceCore
 import PNP.MacMahonMasterVNPChasmCore
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
+import PNP.MacroExpressivenessFelleisen91Atlas
 import PNP.MaltsevLinearCSPLowerBounds
 import PNP.MaltsevLinearCSPSeparations
 import PNP.MaltsevLinearCSPSeparationsCore
@@ -1889,6 +1905,7 @@ import PNP.NonClassicalFregeFrontierAtlas
 import PNP.NonCommABPNisan91Atlas
 import PNP.NonCommDivisionAndCircuitAtlas
 import PNP.NonCommDivisionCircuitsCore
+import PNP.NonCommSoSAndRegularPITAtlas
 import PNP.NonCommutativeFormulaAndABPCore
 import PNP.NonCommutativeFormulaIPSAndEFSim
 import PNP.NonShannonConesAndComplexityAtlas
@@ -2000,6 +2017,7 @@ import PNP.PD06LogCellProbeLowerBoundTheorem
 import PNP.PITBootstrappingAndAlgebraicHardnessAtlas
 import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
+import PNP.PMeasureAndBPPAllenderStrauss94Atlas
 import PNP.PPClosureBeigelReingoldSpielmanAtlas
 import PNP.PPSTBlockComputationDAGCore
 import PNP.PPSTLinearTimeSeparationTheorem
@@ -2117,6 +2135,9 @@ import PNP.PitassiSegerlindTreeLSExpLBAndGaps
 import PNP.PittValiantAndRandomKCNFDNFHardness
 import PNP.PlanarBilabelledIntertwinerCore
 import PNP.PlanarSeparatorLiptonTarjan79Atlas
+import PNP.Plotkin75CBVLambdaCore
+import PNP.Plotkin75CPSTranslationCore
+import PNP.Plotkin75SimulationIndifferenceTheorem
 import PNP.Plotkin77AdequacyLogicalRelCore
 import PNP.Plotkin77PCFSemanticsCore
 import PNP.Plotkin77ParallelOrFullAbstractionTheorem
@@ -2411,6 +2432,7 @@ import PNP.RelativizedWPHPRestingCore
 import PNP.RelativizingRelativizedImmermanMahaney89Atlas
 import PNP.RenamingAndTreeSubstitutionFregeCore
 import PNP.ReplacementInWeakArithmeticAtlas
+import PNP.ReplacementPathsAnd2SSPSubcubicEquiv
 import PNP.Res2BottleneckLowerBoundsAtlas
 import PNP.Res2ProvesResolutionReflection
 import PNP.ResCPExponentialLowerBounds
@@ -2627,6 +2649,7 @@ import PNP.SortingNetworkAKS83Atlas
 import PNP.SpaceBoundedPRGNisanZuckermanAtlas
 import PNP.SpaceDepthRelatingBorodin77Atlas
 import PNP.SpaceTimeDerandomizationNisan94Atlas
+import PNP.SparseAndBoundedDepthFactoringAtlas
 import PNP.SparseCompleteSetsFortune79Atlas
 import PNP.SparseIdentityTestingKS01Atlas
 import PNP.SparsePolyInterpBenOrTiwari88Atlas
@@ -2668,6 +2691,7 @@ import PNP.SubNC2LinearAlgebraAndSPLAtlas
 import PNP.SubPSPACEGameHierarchyAtlas
 import PNP.SubResolutionGrandAtlas
 import PNP.SubResolutionHierarchyCore
+import PNP.SubcubicAPSPAndTropicalBarrierAtlas
 import PNP.SubmodularBarrierRazborov92Atlas
 import PNP.SubsetSumROABPIPSLowerBound
 import PNP.SubstructuralICCGrandAtlas
@@ -2762,6 +2786,7 @@ import PNP.Trev01ReconstructionLemmaCore
 import PNP.Trev01WeakDesignAndECCCore
 import PNP.TropicalCentralPathCore
 import PNP.TropicalInteriorPointAndSlacknessAtlas
+import PNP.TropicalSemiringNonSubtractionCore
 import PNP.Tulsiani09LasserreAndBGMT12GapCore
 import PNP.TurnstileFourierSubgroupCore
 import PNP.TurnstileLinearSketchAndROBPAtlas
