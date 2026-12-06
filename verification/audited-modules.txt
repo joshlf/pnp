@@ -52,6 +52,7 @@ PNP.AGHTIPSAndTauConjectureCore
 PNP.AGHTPositivstellensatzResLinCore
 PNP.AGHTSemiAlgebraicLowerBounds
 PNP.AGPMonotoneSimulationOfLK
+PNP.AGS19VariableBootstrappingCore
 PNP.AH94Depth3ReductionTheoremCore
 PNP.AH94SharpnessAndWitnessTheorem
 PNP.AH94UniformCircuitAndPolyCore
@@ -59,6 +60,7 @@ PNP.AHIMyopicDrunkenDPLLCore
 PNP.AHIPlantedLinearSatHardnessCore
 PNP.AHISatisfiableDPLLExpLBTheorem
 PNP.AHKChowRingAndBrandenIngletonCore
+PNP.AKKLRGowersTesterNaturalPropertyAtlas
 PNP.AKLLR79CoverTimeAndUTSCore
 PNP.AKLLR79GraphRandomWalkCore
 PNP.AKLLR79USTCONInRLAndUTSTheorem
@@ -247,6 +249,7 @@ PNP.BCEIPBlackBoxSoDLowerBound
 PNP.BCEIPBlackBoxTFNPCore
 PNP.BCEIPBlackBoxTFNPSeparations
 PNP.BCEIPBlackBoxTseitinModQCore
+PNP.BCG20CL20WPRGErrorReductionTheorem
 PNP.BCIPPebblingNSVsPCExponentialSep
 PNP.BCKLS14CatalyticSpaceTheorem
 PNP.BCKLS14CatalyticTC1CompilerCore
@@ -791,6 +794,7 @@ PNP.ConstantDepthProofHierarchyAtlas
 PNP.ConstantDepthReducibilityCSV84Atlas
 PNP.ConstantFormulaSpaceFregeAndAC0
 PNP.ConstantRegisterAlgebraicBC92Atlas
+PNP.ConstantVariateHittingSetCore
 PNP.ConstructiveConcentrationIK10Atlas
 PNP.ConstructiveKarpLipton
 PNP.ConstructivePrenex
@@ -835,6 +839,7 @@ PNP.CriticalBlockSensitivityAtlas
 PNP.CriticalBlockSensitivityCore
 PNP.CrootLevPachEllenbergGijswijtCapSet
 PNP.CrootSisaskAlmostPeriodCore
+PNP.CryptoAndImproperLearningBarriersAtlas
 PNP.CuttingPlanesAutomatabilityHardness
 PNP.CuttingPlanesFirstOrderDOMAtlas
 PNP.CuttingPlanesFixedDivisorCore
@@ -891,6 +896,7 @@ PNP.Dijkstra75GuardedCommandCore
 PNP.Dijkstra75WPHealthinessCore
 PNP.DinurMeirTopDownFormulaDepth
 PNP.DiophantineNPHardnessAtlas
+PNP.DiscreteConvexityAndTropicalMatroidAtlas
 PNP.DiscretelyOrderedModulesCore
 PNP.DisjNPAndFiniteConsistencyAtlas
 PNP.DisjointNPPairsCore
@@ -909,6 +915,7 @@ PNP.DisperserInapproxZuckerman07Atlas
 PNP.DistanceConnectivityFormulasAtlas
 PNP.DivisionEliminationStrassenAtlas
 PNP.DoublyEfficientIPAndUniformDerandAtlas
+PNP.DressWenzel92ValuatedMatroidCore
 PNP.DruckerANDDistillationCollapseTheorem
 PNP.DruckerMinimaxSymmetricDistCore
 PNP.DruckerStatisticalConcealingCore
@@ -1100,6 +1107,7 @@ PNP.Friedberg58SplittingAndMaximalCore
 PNP.Friedberg58ThreeTheoremsTheorem
 PNP.Friedberg58UniqueEnumCore
 PNP.FriedmanS12ConservationOverIS12
+PNP.FujishigeYangGrossSubstitutesCore
 PNP.FullBasisFormulaLBFMP82Atlas
 PNP.FunctionalLowerBoundMethodIPS
 PNP.GG69AFLClosureAndCharacterizationCore
@@ -1186,7 +1194,9 @@ PNP.GoldmannKarpinskiAndTorusDualityCore
 PNP.GoodLTCAndQLDPCNLTSAtlas
 PNP.GoosPitassiCBSLiftingEngine
 PNP.GoosPitassiTseitinAndTreeCPLB
+PNP.GowersCorrelationRobustnessCore
 PNP.GowersCubeSumF2Core
+PNP.GowersCubeSumFirstMomentCore
 PNP.GowersDegenerateCubeFloorAndGIPkCore
 PNP.GowersRandomPolyFirstMomentCore
 PNP.GowersUkNaturalProofsWallAtlas
@@ -1293,6 +1303,7 @@ PNP.HomomorphismBasisMobiusCore
 PNP.Hop71NLogNComplexityTheorem
 PNP.Hop71PartitionRefinementCore
 PNP.Hop71SmallerHalfWorklistCore
+PNP.Hoza21SubSaksZhouAndPyneVadhan
 PNP.HrubesModalFregeLowerBounds
 PNP.HrubesPudlakRandomCNFCPLB
 PNP.HrubesTzameretArithProofCore
@@ -1435,6 +1446,7 @@ PNP.KS07DeterministicDepth3PITTheorem
 PNP.KSSFormulaToDepth4ReductionCore
 PNP.KSSRegularArithmeticFormulaCore
 PNP.KSSRegularFormulaSuperpolyLB
+PNP.KST23NearOptimalHSGBootstrapping
 PNP.KUW88DeterministicAndRandLBCore
 PNP.KUW88IndependenceOracleCore
 PNP.KUW88ParallelSearchTheorem
@@ -1458,7 +1470,9 @@ PNP.KarchmerWigderson93NeciporukEDLowerBound
 PNP.KarchmerWigderson93SpanModPLCore
 PNP.KarpinskiMacintyreKoiranSigmoidalLBCore
 PNP.KayalShiftedPDDetPermLB
+PNP.KearnsValiantRSABlumDFACore
 PNP.KerenidisDeWolfNonLinear2LDCCore
+PNP.KharitonovUniformMQTC0Hardness
 PNP.KhovanskiiBihanSottileFewnomialCore
 PNP.KleeneAlgebraKozen94Atlas
 PNP.KnapsackCPVsSoSIncomparability
@@ -1768,6 +1782,7 @@ PNP.MultilinearTseitinAndSeparations
 PNP.MultipartyNOFAndLSProtocolCore
 PNP.MultiplexorAndKRWToPNotInNC1
 PNP.MultivariateHenselFactorLifting
+PNP.Murota98DiscreteConvexFenchelCore
 PNP.Myhill55CreativeCompletenessTheorem
 PNP.Myhill55IsomorphismTheoremCore
 PNP.Myhill55ReducibilityAndIsoCore
@@ -1914,6 +1929,7 @@ PNP.PCXORSubstitutionCore
 PNP.PD06DynamicPartialSumsLBCore
 PNP.PD06InformationTransferTreeCore
 PNP.PD06LogCellProbeLowerBoundTheorem
+PNP.PITBootstrappingAndAlgebraicHardnessAtlas
 PNP.PITDerandomizationBarrierAtlas
 PNP.PKFregeToFregeCompiler
 PNP.PPClosureBeigelReingoldSpielmanAtlas
@@ -2027,6 +2043,7 @@ PNP.PitassiSanthanamAutomAndQBFBridge
 PNP.PitassiSanthanamEffectiveSeparations
 PNP.PitassiSegerlindDecisionTreeToLSLift
 PNP.PitassiSegerlindTreeLSExpLBAndGaps
+PNP.PittValiantAndRandomKCNFDNFHardness
 PNP.PlanarBilabelledIntertwinerCore
 PNP.PlanarSeparatorLiptonTarjan79Atlas
 PNP.Plotkin77AdequacyLogicalRelCore
@@ -2841,6 +2858,8 @@ PNP.WeakPigeonholeSubexpResAtlas
 PNP.WeakPigeonholeTFNPSubclasses
 PNP.WeakVsStrongAutomatabilityAtlas
 PNP.WeightedAutomataSchutzenberger61Atlas
+PNP.WeightedPRGPseudodistCore
+PNP.WeightedPRGSpaceDerandAtlas
 PNP.WeightedVsMajorityThresholdGHR92Atlas
 PNP.WhiteBoxTableauDiagonal
 PNP.WidthAndDegreeOptimalityAtlas

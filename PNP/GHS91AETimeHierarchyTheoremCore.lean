@@ -57,6 +57,29 @@ namespace PNP.GHS91AETimeHierarchyTheoremCore
 
 open PNP.GHS91AEComplexTimeModelCore
 
+private theorem nat_size_add_le (a b : Nat) :
+    Nat.size (a + b) ≤ max (Nat.size a) (Nat.size b) + 1 := by
+  apply Nat.size_le.mpr
+  have ha := Nat.lt_size_self a
+  have hb := Nat.lt_size_self b
+  have h1 := Nat.pow_le_pow_right (by omega : 1 ≤ 2) (le_max_left (Nat.size a) (Nat.size b))
+  have h2 := Nat.pow_le_pow_right (by omega : 1 ≤ 2) (le_max_right (Nat.size a) (Nat.size b))
+  rw [Nat.pow_succ]; omega
+
+private theorem nat_size_mul_le (a b : Nat) :
+    Nat.size (a * b) ≤ Nat.size a + Nat.size b + 1 := by
+  apply Nat.size_le.mpr
+  have hmul := Nat.mul_lt_mul_of_lt_of_lt (Nat.lt_size_self a) (Nat.lt_size_self b)
+  rw [← Nat.pow_add] at hmul
+  have hp := Nat.pow_le_pow_right (by omega : 1 ≤ 2) (Nat.le_succ (Nat.size a + Nat.size b))
+  omega
+
+private theorem nat_mul_succ_succ_le (c t : Nat) : c * t + c + 1 ≤ (c + 1) * (t + 1) := by
+  simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+
+private theorem nat_mul_succ_add2_le (c t : Nat) : c * t + c + 2 ≤ (c + 1) * (t + 2) := by
+  simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul]; omega
+
 /-! ## Section 1: Requirement Indexing & Phase-2 Budgeted Agenda Search -/
 
 /-- Decoded Gödel number of the machine targeted by requirement `r`. -/
@@ -147,6 +170,88 @@ private theorem evalDTM_agendaCond {rem r f t_n C B₂ : Nat} {x : Word} (hrem :
       some (.nat f, 2) := evalDTM_uop hv0 (by dsimp [uopCost]; omega)
   exact evalDTM_uop hsnd (by dsimp [uopCost]; omega)
 
+private theorem evalDTM_var' {f f0 idx : Nat} {env : List Val} (hf : f0 ≤ f)
+    (h1 : 1 ≤ f0 := by decide) : evalDTM f env (.var idx) = some (env.getD idx (.nat 0), 1) :=
+  evalDTM_var (le_trans h1 hf)
+
+private theorem evalDTM_const' {f f0 : Nat} {v : Val} {env : List Val} (hf : f0 ≤ f)
+    (h1 : 1 ≤ f0 := by decide) : evalDTM f env (.const v) = some (v, 1) :=
+  evalDTM_const (le_trans h1 hf)
+
+private theorem evalDTM_fst' {f f0 s : Nat} {env : List Val} {e : DTMProg} {a b : Val}
+    (he : evalDTM f env e = some (.pair a b, s)) (hf : f0 ≤ f) (hs : s + 1 ≤ f0 := by decide) :
+    evalDTM f env (.uop .fst e) = some (a, s + 1) := evalDTM_uop he (le_trans hs hf)
+
+private theorem evalDTM_snd' {f f0 s : Nat} {env : List Val} {e : DTMProg} {a b : Val}
+    (he : evalDTM f env e = some (.pair a b, s)) (hf : f0 ≤ f) (hs : s + 1 ≤ f0 := by decide) :
+    evalDTM f env (.uop .snd e) = some (b, s + 1) := evalDTM_uop he (le_trans hs hf)
+
+private theorem evalDTM_succ {f s : Nat} {env : List Val} {e : DTMProg} {n : Nat}
+    (he : evalDTM f env e = some (.nat n, s)) (hf : s + (n.size + 1) ≤ f) :
+    evalDTM f env (.uop .succ e) = some (.nat (n + 1), s + (n.size + 1)) := evalDTM_uop he hf
+
+private theorem evalDTM_div2 {f s : Nat} {env : List Val} {e : DTMProg} {n : Nat}
+    (he : evalDTM f env e = some (.nat n, s)) (hf : s + (n.size + 1) ≤ f) :
+    evalDTM f env (.uop .div2 e) = some (.nat (n / 2), s + (n.size + 1)) := evalDTM_uop he hf
+
+private theorem evalDTM_natSize {f s : Nat} {env : List Val} {e : DTMProg} {n : Nat}
+    (he : evalDTM f env e = some (.nat n, s)) (hf : s + (n.size + 1) ≤ f) :
+    evalDTM f env (.uop .natSize e) = some (.nat n.size, s + (n.size + 1)) := evalDTM_uop he hf
+
+private theorem evalDTM_add {f s₁ s₂ : Nat} {env : List Val} {e₁ e₂ : DTMProg} {a b : Nat}
+    (h1 : evalDTM f env e₁ = some (.nat a, s₁))
+    (h2 : evalDTM (f - s₁) env e₂ = some (.nat b, s₂))
+    (hf : s₁ + s₂ + (a.size + b.size + 1) ≤ f) :
+    evalDTM f env (.bop .add e₁ e₂) = some (.nat (a + b), s₁ + s₂ + (a.size + b.size + 1)) :=
+  evalDTM_bop h1 h2 hf
+
+private theorem evalDTM_mkPair {f s₁ s₂ : Nat} {env : List Val} {e₁ e₂ : DTMProg} {v₁ v₂ : Val}
+    (h1 : evalDTM f env e₁ = some (v₁, s₁)) (h2 : evalDTM (f - s₁) env e₂ = some (v₂, s₂))
+    (hf : s₁ + s₂ + 1 ≤ f) :
+    evalDTM f env (.bop .mkPair e₁ e₂) = some (.pair v₁ v₂, s₁ + s₂ + 1) := evalDTM_bop h1 h2 hf
+
+private theorem evalDTM_ite_true' {f : Nat} {c t f' : DTMProg} {vc vt : Val} {sc st : Nat}
+    {env : List Val} (hc : evalDTM f env c = some (vc, sc)) (hvc : vc.toBool = true)
+    (ht : evalDTM (f - (sc + 1)) env t = some (vt, st)) :
+    evalDTM f env (.ite c t f') = some (vt, sc + st + 1) :=
+  evalDTM_ite_true hc hvc ht
+    (by have := evalDTM_steps_pos ht; have := evalDTM_steps_le ht; omega)
+
+private theorem evalDTM_ite_false' {f : Nat} {c t f' : DTMProg} {vc vf : Val} {sc sf : Nat}
+    {env : List Val} (hc : evalDTM f env c = some (vc, sc)) (hvc : vc.toBool = false)
+    (hfb : evalDTM (f - (sc + 1)) env f' = some (vf, sf)) :
+    evalDTM f env (.ite c t f') = some (vf, sc + sf + 1) :=
+  evalDTM_ite_false hc hvc hfb
+    (by have := evalDTM_steps_pos hfb; have := evalDTM_steps_le hfb; omega)
+
+private theorem evalDTM_letE' {f : Nat} {vE body : DTMProg} {vv vb : Val} {sv sb : Nat}
+    {env : List Val} (hv : evalDTM f env vE = some (vv, sv))
+    (hb : evalDTM (f - (sv + 1)) (vv :: env) body = some (vb, sb)) :
+    evalDTM f env (.letE vE body) = some (vb, sv + sb + 1) :=
+  evalDTM_letE hv hb (by have := evalDTM_steps_pos hb; have := evalDTM_steps_le hb; omega)
+
+private theorem evalDTM_withInput' {f : Nat} {argE body : DTMProg} {va vb : Val} {sa sb : Nat}
+    {env : List Val} (ha : evalDTM f env argE = some (va, sa))
+    (hb : evalDTM (f - (sa + 1)) [va] body = some (vb, sb)) :
+    evalDTM f env (.withInput argE body) = some (vb, sa + sb + 1) :=
+  evalDTM_withInput ha hb
+    (by have := evalDTM_steps_pos hb; have := evalDTM_steps_le hb; omega)
+
+private theorem evalWhile_steps_pos {fuel : Nat} {env : List Val} {st : Val} {c b : DTMProg}
+    {v : Val} {s : Nat} (h : evalWhile fuel env st c b = some (v, s)) : 1 ≤ s := by
+  rw [evalWhile] at h; split at h; swap; simp at h
+  cases hcond : evalDTM (fuel - 1) (st :: env) c with
+  | none => simp [hcond] at h
+  | some p =>
+      simp only [hcond] at h; split at h
+      · split at h <;> (simp_all; try omega)
+      · split at h; swap; simp at h
+        cases hbody : evalDTM (fuel - (p.2 + 1)) (st :: env) b with
+        | none => simp [hbody] at h
+        | some p2 =>
+            simp only [hbody] at h; split at h; swap; simp at h
+            cases hrec : evalWhile (fuel - (p.2 + p2.2 + 1)) env p2.1 c b <;> (simp_all; try omega)
+
 /-- Upper bound on the step cost of a single Phase-2 agenda iteration at requirement `r` and
 time value `t_n`. -/
 def agendaIterCostBound (r t_n : Nat) : Nat :=
@@ -166,64 +271,65 @@ theorem agendaIterCostBound_le_gap_mul (r : Nat) :
   refine ⟨100 + 2 * r + 6 * Nat.size r + 20 * (Nat.size c + 2) +
       (sz + 1) * (c + 1) * (Nat.log 2 (c + 1) + 4), fun t_n => ?_⟩
   have hszt : Nat.size t_n ≤ t_n + 1 := nat_size_le_succ t_n
-  have hsz_ct : Nat.size (c * t_n) ≤ Nat.size c + Nat.size t_n + 1 := by
-    apply Nat.size_le.mpr
-    have h1 := Nat.lt_size_self c
-    have h2 := Nat.lt_size_self t_n
-    have hmul := Nat.mul_lt_mul_of_lt_of_lt h1 h2
-    rw [← Nat.pow_add] at hmul
-    have hp := Nat.pow_le_pow_right (by omega : 1 ≤ 2)
-      (show Nat.size c + Nat.size t_n ≤ Nat.size c + Nat.size t_n + 1 by omega)
-    omega
-  have hbud_le : c * t_n + c + 1 ≤ (c + 1) * (t_n + 1) := by nlinarith
+  have hsz_ct := nat_size_mul_le c t_n
+  have hbud_le := nat_mul_succ_succ_le c t_n
   have hlog_le : Nat.log 2 (c * t_n + c + 2) + 1 ≤
       (Nat.log 2 (c + 1) + 4) * (Nat.log 2 (t_n + 2) + 1) := by
-    have hprod : c * t_n + c + 2 ≤ (c + 1) * (t_n + 2) := by nlinarith
-    have hmono := Nat.log_mono_right (b := 2) hprod
+    have hmono := Nat.log_mono_right (b := 2) (nat_mul_succ_add2_le c t_n)
     have hmul := nat_log_mul_le (c + 1) (t_n + 2)
     have hpos : 1 ≤ Nat.log 2 (t_n + 2) + 1 := Nat.succ_pos _
-    nlinarith
+    have hA := Nat.le_mul_of_pos_right (Nat.log 2 (c + 1)) hpos
+    have h4 := Nat.mul_le_mul_left 4 hpos
+    rw [Nat.add_mul]; omega
   have hhs : hsSimCost sz (c * t_n + c) ≤
       ((sz + 1) * (c + 1) * (Nat.log 2 (c + 1) + 4)) * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := by
     unfold hsSimCost
-    have h1 : (sz + 1) * (c * t_n + c + 1) ≤ (sz + 1) * ((c + 1) * (t_n + 1)) :=
-      Nat.mul_le_mul_left _ hbud_le
+    have h1 := Nat.mul_le_mul_left (sz + 1) hbud_le
     have h2 := Nat.mul_le_mul h1 hlog_le
-    calc (sz + 1) * (c * t_n + c + 1) * (Nat.log 2 (c * t_n + c + 2) + 1)
-        ≤ (sz + 1) * ((c + 1) * (t_n + 1)) *
-            ((Nat.log 2 (c + 1) + 4) * (Nat.log 2 (t_n + 2) + 1)) := h2
-      _ = (sz + 1) * (c + 1) * (Nat.log 2 (c + 1) + 4) * (t_n + 1) *
-            (Nat.log 2 (t_n + 2) + 1) := by ring
+    simp only [Nat.mul_assoc] at h2 ⊢
+    rw [Nat.mul_left_comm (t_n + 1) (Nat.log 2 (c + 1) + 4)] at h2; exact h2
   have hmul_sz : 6 * (Nat.size c + 1) * (Nat.size t_n + 2) + 2 * Nat.size (c * t_n) ≤
       20 * (Nat.size c + 2) * (t_n + 1) := by
-    have h1 : (Nat.size c + 1) * (Nat.size t_n + 2) ≤ (Nat.size c + 1) * (t_n + 3) :=
+    have h1 : (Nat.size c + 1) * (Nat.size t_n + 2) ≤ (Nat.size c + 1) * (3 * (t_n + 1)) :=
       Nat.mul_le_mul_left _ (by omega)
-    nlinarith
+    rw [Nat.mul_left_comm (Nat.size c + 1) 3] at h1
+    have h2 : Nat.size (c * t_n) ≤ (Nat.size c + 2) * (t_n + 1) := by
+      have hsz_m := nat_size_mul_le c t_n
+      have hsz_t : Nat.size t_n ≤ t_n := Nat.size_le.mpr Nat.lt_two_pow_self
+      have ha : Nat.size c ≤ Nat.size c * (t_n + 1) :=
+        Nat.le_mul_of_pos_right _ (Nat.succ_pos t_n)
+      have hb : 2 * (t_n + 1) ≤ (Nat.size c + 2) * (t_n + 1) :=
+        Nat.mul_le_mul_right _ (by omega : 2 ≤ Nat.size c + 2)
+      have hc : (Nat.size c + 2) * (t_n + 1) = Nat.size c * (t_n + 1) + 2 * (t_n + 1) :=
+        Nat.add_mul _ _ _
+      omega
+    have h3 : 6 * ((Nat.size c + 1) * (Nat.size t_n + 2)) ≤
+        18 * ((Nat.size c + 1) * (t_n + 1)) := by
+      have := Nat.mul_le_mul_left 6 h1; omega
+    have h4 : (Nat.size c + 1) * (t_n + 1) ≤ (Nat.size c + 2) * (t_n + 1) :=
+      Nat.mul_le_mul_right _ (by omega)
+    simp only [Nat.mul_assoc] at h3 ⊢; omega
   have hLpos : 1 ≤ Nat.log 2 (t_n + 2) + 1 := Nat.succ_pos _
-  have hTpos : 1 ≤ (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := by nlinarith
+  have hTpos : 1 ≤ (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := Nat.mul_pos (Nat.succ_pos _) hLpos
   set A := 100 + 2 * r + 6 * Nat.size r
   set B := 20 * (Nat.size c + 2)
   set D := (sz + 1) * (c + 1) * (Nat.log 2 (c + 1) + 4)
   have hA : A ≤ A * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := by
-    have := Nat.le_mul_of_pos_right A hTpos
-    rwa [← Nat.mul_assoc] at this
+    have := Nat.le_mul_of_pos_right A hTpos; rwa [← Nat.mul_assoc] at this
   have hB : B * (t_n + 1) ≤ B * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) :=
     Nat.le_mul_of_pos_right _ hLpos
   have hdist : (A + B + D) * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) =
       A * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) +
       B * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) +
-      D * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := by ring
+      D * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := by simp only [Nat.add_mul]
   have hbound_eq : agendaIterCostBound r t_n =
       A + (6 * (Nat.size c + 1) * (Nat.size t_n + 2) + 2 * Nat.size (c * t_n)) +
         hsSimCost sz (c * t_n + c) := by
-    unfold agendaIterCostBound
-    dsimp only [A, c, sz]
-    omega
+    unfold agendaIterCostBound; dsimp only [A, c, sz]; omega
   rw [hbound_eq]
-  have h1 : B * (t_n + 1) = 20 * (Nat.size c + 2) * (t_n + 1) := rfl
-  have h2 : D * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) =
-      ((sz + 1) * (c + 1) * (Nat.log 2 (c + 1) + 4)) * (t_n + 1) *
-        (Nat.log 2 (t_n + 2) + 1) := rfl
+  change A + (6 * (Nat.size c + 1) * (Nat.size t_n + 2) + 2 * Nat.size (c * t_n)) +
+      hsSimCost sz (c * t_n + c) ≤ _
+  have hB' : B * (t_n + 1) = 20 * (Nat.size c + 2) * (t_n + 1) := rfl
   omega
 
 /-- Exact single-step evaluation of `agendaBodyProg` when `r` is already cancelled
@@ -235,37 +341,31 @@ private theorem evalDTM_agendaBody_cancelled {fuel r f t_n C B₂ : Nat} {x : Wo
         some (.pair (.nat (r + 1)) (.nat 0), s) := by
   set env0 := Val.pair (.nat r) (.nat f) :: agendaEnv t_n x C B₂
   set env1 := Val.nat r :: env0
-  have hv0 : evalDTM fuel env0 (.var 0) = some (.pair (.nat r) (.nat f), 1) := evalDTM_var (by omega)
-  have hfst : evalDTM fuel env0 (.uop .fst (.var 0)) = some (.nat r, 2) :=
-    evalDTM_uop hv0 (by dsimp [uopCost]; omega)
+  have hfc : 20 ≤ fuel := by clear * - hf; omega
+  have hv0 : evalDTM fuel env0 (.var 0) = some (.pair (.nat r) (.nat f), 1) := evalDTM_var' hfc
+  have hfst := evalDTM_fst' hv0 hfc
   set F1 := fuel - 3
+  have hF1 : 17 + r + Nat.size r ≤ F1 := by clear * - hf; dsimp [F1]; omega
+  have hF1c : 17 ≤ F1 := by clear * - hF1; omega
   have hv3 : evalDTM F1 env1 (.var 3) = some (.pair (.word x) (.pair (.nat C) (.nat B₂)), 1) :=
-    evalDTM_var (by dsimp [F1]; omega)
-  have hsnd3 : evalDTM F1 env1 (.uop .snd (.var 3)) = some (.pair (.nat C) (.nat B₂), 2) :=
-    evalDTM_uop hv3 (by dsimp [uopCost, F1]; omega)
-  have hC : evalDTM F1 env1 (.uop .fst (.uop .snd (.var 3))) = some (.nat C, 3) :=
-    evalDTM_uop hsnd3 (by dsimp [uopCost, F1]; omega)
-  have hr : evalDTM (F1 - 3) env1 (.var 0) = some (.nat r, 1) :=
-    evalDTM_var (by dsimp [F1]; omega)
+    evalDTM_var' hF1c
+  have hC := evalDTM_fst' (evalDTM_snd' hv3 hF1c) hF1c
   have htb : evalDTM F1 env1 (.bop .testBit (.uop .fst (.uop .snd (.var 3))) (.var 0)) =
       some (Val.ofBool true, 3 + 1 + (r + 1)) := by
-    have h := evalDTM_bop (op := .testBit) hC hr (by dsimp [bopCost, Val.toNat, F1]; omega)
+    have hF1_3 : 10 ≤ F1 - 3 := by clear * - hF1; omega
+    have hr : evalDTM (F1 - 3) env1 (.var 0) = some (.nat r, 1) := evalDTM_var' hF1_3
+    have h := evalDTM_bop (op := .testBit) hC hr
+      (by clear * - hF1; dsimp [bopCost, Val.toNat]; omega)
     simpa [evalBOp, bopCost, Val.toNat, hcan] using h
   set F2 := F1 - (3 + 1 + (r + 1) + 1)
-  have hr2 : evalDTM F2 env1 (.var 0) = some (.nat r, 1) :=
-    evalDTM_var (by dsimp [F2, F1]; omega)
-  have hsucc : evalDTM F2 env1 (.uop .succ (.var 0)) = some (.nat (r + 1), 1 + (Nat.size r + 1)) :=
-    evalDTM_uop hr2 (by dsimp [uopCost, Val.toNat, F2, F1]; omega)
-  have h0 : evalDTM (F2 - (1 + (Nat.size r + 1))) env1 (.const (.nat 0)) = some (.nat 0, 1) :=
-    evalDTM_const (by dsimp [F2, F1]; omega)
-  have hpair : evalDTM F2 env1 (.bop .mkPair (.uop .succ (.var 0)) (.const (.nat 0))) =
-      some (.pair (.nat (r + 1)) (.nat 0), 1 + (Nat.size r + 1) + 1 + 1) :=
-    evalDTM_bop hsucc h0 (by dsimp [bopCost, F2, F1]; omega)
-  have hfull : evalDTM fuel env0 agendaBodyProg =
-      some (.pair (.nat (r + 1)) (.nat 0),
-        2 + ((3 + 1 + (r + 1)) + (1 + (Nat.size r + 1) + 1 + 1) + 1) + 1) :=
-    evalDTM_letE hfst (evalDTM_ite_true htb rfl hpair (by dsimp [F1]; omega)) (by omega)
-  exact ⟨_, by omega, hfull⟩
+  have hF2 : 11 + Nat.size r ≤ F2 := by clear * - hF1; dsimp [F2]; omega
+  have hF2c : 11 ≤ F2 := by clear * - hF2; omega
+  have hr2 : evalDTM F2 env1 (.var 0) = some (.nat r, 1) := evalDTM_var' hF2c
+  have hsucc := evalDTM_succ hr2 (by clear * - hF2; omega)
+  have hc0 : evalDTM (F2 - (1 + (Nat.size r + 1))) env1 (.const (.nat 0)) = some (.nat 0, 1) :=
+    evalDTM_const' (by clear * - hF2; omega : 4 ≤ F2 - (1 + (Nat.size r + 1)))
+  have hpair := evalDTM_mkPair hsucc hc0 (by clear * - hF2; omega)
+  exact ⟨_, by clear * -; omega, evalDTM_letE' hfst (evalDTM_ite_true' htb rfl hpair)⟩
 
 /-- Exact single-step evaluation of `agendaBodyProg` when `r` is uncancelled
 (`Nat.testBit C r = false`). -/
@@ -287,175 +387,154 @@ private theorem evalDTM_agendaBody_active {fuel r f t_n C B₂ : Nat} {x : Word}
   have hbound : agendaIterCostBound r t_n =
       100 + 2 * r + 6 * Nat.size r + 6 * (Nat.size c + 1) * (Nat.size t_n + 2) +
         2 * Nat.size (c * t_n) + ovh := rfl
+  have hf' : 100 + 2 * r + 6 * Nat.size r + 6 * (Nat.size c + 1) * (Nat.size t_n + 2) +
+      2 * Nat.size (c * t_n) + ovh ≤ fuel := hf
   set env0 := Val.pair (.nat r) (.nat f) :: agendaEnv t_n x C B₂
   set env1 := Val.nat r :: env0
   set env2 := Val.nat q :: env1
   set env3 := Val.nat c :: env2
-  have hv0 : evalDTM fuel env0 (.var 0) = some (.pair (.nat r) (.nat f), 1) := evalDTM_var (by omega)
-  have hfst : evalDTM fuel env0 (.uop .fst (.var 0)) = some (.nat r, 2) :=
-    evalDTM_uop hv0 (by dsimp [uopCost]; omega)
+  have hv0 : evalDTM fuel env0 (.var 0) = some (.pair (.nat r) (.nat f), 1) :=
+    evalDTM_var (by clear * - hf'; omega)
+  have hfc : 10 ≤ fuel := by clear * - hf'; omega
+  have hfst := evalDTM_fst' hv0 hfc
   set F1 := fuel - 3
-  have hC : evalDTM F1 env1 (.uop .fst (.uop .snd (.var 3))) = some (.nat C, 3) := by
-    have a : evalDTM F1 env1 (.var 3) = some (.pair (.word x) (.pair (.nat C) (.nat B₂)), 1) :=
-      evalDTM_var (by dsimp [F1]; omega)
-    have b : evalDTM F1 env1 (.uop .snd (.var 3)) = some (.pair (.nat C) (.nat B₂), 2) :=
-      evalDTM_uop a (by dsimp [uopCost, F1]; omega)
-    exact evalDTM_uop b (by dsimp [uopCost, F1]; omega)
+  have hF1 : 97 + 2 * r + 6 * Nat.size r + 6 * (Nat.size c + 1) * (Nat.size t_n + 2) +
+      2 * Nat.size (c * t_n) + ovh ≤ F1 := by clear * - hf'; dsimp [F1]; omega
+  have hF1c : 10 ≤ F1 := by clear * - hF1; omega
+  have hv3 : evalDTM F1 env1 (.var 3) = some (.pair (.word x) (.pair (.nat C) (.nat B₂)), 1) :=
+    evalDTM_var' hF1c
+  have hC := evalDTM_fst' (evalDTM_snd' hv3 hF1c) hF1c
   have htb : evalDTM F1 env1 (.bop .testBit (.uop .fst (.uop .snd (.var 3))) (.var 0)) =
       some (Val.ofBool false, 3 + 1 + (r + 1)) := by
     have hr : evalDTM (F1 - 3) env1 (.var 0) = some (.nat r, 1) :=
-      evalDTM_var (by dsimp [F1]; omega)
-    have h := evalDTM_bop (op := .testBit) hC hr (by dsimp [bopCost, Val.toNat, F1]; omega)
+      evalDTM_var (by clear * - hF1; omega)
+    have h := evalDTM_bop (op := .testBit) hC hr
+      (by clear * - hF1; dsimp [bopCost, Val.toNat]; omega)
     simpa [evalBOp, bopCost, Val.toNat, hcan] using h
   set F2 := F1 - (3 + 1 + (r + 1) + 1)
+  have hF2 : 91 + r + 6 * Nat.size r + 6 * (Nat.size c + 1) * (Nat.size t_n + 2) +
+      2 * Nat.size (c * t_n) + ovh ≤ F2 := by clear * - hF1; dsimp [F2]; omega
   have hdiv2 : evalDTM F2 env1 (.uop .div2 (.var 0)) = some (.nat q, 1 + (Nat.size r + 1)) := by
-    have hr : evalDTM F2 env1 (.var 0) = some (.nat r, 1) := evalDTM_var (by dsimp [F2, F1]; omega)
-    exact evalDTM_uop hr (by dsimp [uopCost, Val.toNat, F2, F1]; omega)
+    have hr : evalDTM F2 env1 (.var 0) = some (.nat r, 1) := evalDTM_var (by clear * - hF2; omega)
+    exact evalDTM_uop hr (by clear * - hF2; dsimp [uopCost, Val.toNat]; omega)
   set F3 := F2 - (1 + (Nat.size r + 1) + 1)
+  have hF3 : 88 + r + 5 * Nat.size r + 6 * (Nat.size c + 1) * (Nat.size t_n + 2) +
+      2 * Nat.size (c * t_n) + ovh ≤ F3 := by clear * - hF2; dsimp [F3]; omega
   have hunpR : evalDTM F3 env2 (.uop .unpairR (.var 0)) = some (.nat c, 1 + (Nat.size q + 1)) := by
-    have hq0 : evalDTM F3 env2 (.var 0) = some (.nat q, 1) :=
-      evalDTM_var (by dsimp [F3, F2, F1]; omega)
-    exact evalDTM_uop hq0 (by dsimp [uopCost, Val.toNat, F3, F2, F1]; omega)
+    have hq0 : evalDTM F3 env2 (.var 0) = some (.nat q, 1) := evalDTM_var (by clear * - hF3; omega)
+    exact evalDTM_uop hq0 (by clear * - hF3 hszq; dsimp [uopCost, Val.toNat]; omega)
   set F4 := F3 - (1 + (Nat.size q + 1) + 1)
+  have hF4 : 85 + r + 4 * Nat.size r + 6 * (Nat.size c + 1) * (Nat.size t_n + 2) +
+      2 * Nat.size (c * t_n) + ovh ≤ F4 := by clear * - hF3 hszq; dsimp [F4]; omega
   have hcode : evalDTM F4 env3 (.uop .unpairL (.var 1)) =
       some (.nat code, 1 + (Nat.size q + 1)) := by
-    have hq1 : evalDTM F4 env3 (.var 1) = some (.nat q, 1) :=
-      evalDTM_var (by dsimp [F4, F3, F2, F1]; omega)
-    exact evalDTM_uop hq1 (by dsimp [uopCost, Val.toNat, F4, F3, F2, F1]; omega)
+    have hq1 : evalDTM F4 env3 (.var 1) = some (.nat q, 1) := evalDTM_var (by clear * - hF4; omega)
+    exact evalDTM_uop hq1 (by clear * - hF4 hszq; dsimp [uopCost, Val.toNat]; omega)
   set sc := 1 + (Nat.size q + 1)
   have harg : evalDTM (F4 - sc) env3 (.uop .fst (.var 5)) = some (.word x, 2) := by
     have hp : evalDTM (F4 - sc) env3 (.var 5) =
         some (.pair (.word x) (.pair (.nat C) (.nat B₂)), 1) :=
-      evalDTM_var (by dsimp [sc, F4, F3, F2, F1]; omega)
-    exact evalDTM_uop hp (by dsimp [uopCost, sc, F4, F3, F2, F1]; omega)
+      evalDTM_var (by clear * - hF4 hszq; dsimp [sc]; omega)
+    exact evalDTM_fst' hp (by clear * - hF4 hszq; dsimp [sc]; omega : 4 ≤ F4 - sc)
   set F5 := F4 - (sc + 2)
   set sBud := (1 + 1 + (Nat.size c + 1) * (Nat.size t_n + 1)) + 1 +
       (Nat.size (c * t_n) + Nat.size c + 1)
   have hsBud_le : sBud ≤ 6 * (Nat.size c + 1) * (Nat.size t_n + 2) + 2 * Nat.size (c * t_n) := by
     dsimp [sBud]
-    have h1 : Nat.size c ≤ (Nat.size c + 1) * (Nat.size t_n + 2) := by nlinarith
-    nlinarith
+    have h1 := Nat.le_mul_of_pos_right (Nat.size c + 1) (by omega : 1 ≤ Nat.size t_n + 2)
+    have h2 := Nat.mul_le_mul_left (Nat.size c + 1) (by omega : Nat.size t_n + 1 ≤ Nat.size t_n + 2)
+    rw [Nat.mul_assoc]; omega
   have hbud : evalDTM F5 env3 (.bop .add (.bop .mul (.var 0) (.var 4)) (.var 0)) =
       some (.nat bud, sBud) := by
-    have hc0 : evalDTM F5 env3 (.var 0) = some (.nat c, 1) :=
-      evalDTM_var (by dsimp [F5, sc, F4, F3, F2, F1]; omega)
+    have h5le : sBud + 4 ≤ F5 := by
+      clear * - hF4 hsBud_le hszq; dsimp [F5, sc, sBud]; omega
+    have hc0 : evalDTM F5 env3 (.var 0) = some (.nat c, 1) := evalDTM_var (by clear * - h5le; omega)
     have ht4 : evalDTM (F5 - 1) env3 (.var 4) = some (.nat t_n, 1) :=
-      evalDTM_var (by dsimp [F5, sc, F4, F3, F2, F1]; omega)
+      evalDTM_var (by clear * - h5le; omega)
     have hmul : evalDTM F5 env3 (.bop .mul (.var 0) (.var 4)) =
         some (.nat (c * t_n), 1 + 1 + (Nat.size c + 1) * (Nat.size t_n + 1)) :=
-      evalDTM_bop hc0 ht4 (by dsimp [bopCost, Val.toNat, F5, sc, F4, F3, F2, F1, sBud] at hsBud_le ⊢; omega)
+      evalDTM_bop hc0 ht4 (by clear * - h5le; dsimp [bopCost, Val.toNat, sBud] at h5le ⊢; omega)
     have hc1 : evalDTM (F5 - (1 + 1 + (Nat.size c + 1) * (Nat.size t_n + 1))) env3 (.var 0) =
         some (.nat c, 1) :=
-      evalDTM_var (by dsimp [F5, sc, F4, F3, F2, F1, sBud] at hsBud_le ⊢; omega)
-    exact evalDTM_bop hmul hc1 (by dsimp [bopCost, Val.toNat, F5, sc, F4, F3, F2, F1, sBud] at hsBud_le ⊢; omega)
-  have hsim_le : sc + 2 + sBud + ovh ≤ F4 := by
-    dsimp [F4, F3, F2, F1, sc]; omega
+      evalDTM_var (by clear * - h5le; dsimp [sBud] at h5le; omega)
+    exact evalDTM_bop hmul hc1
+      (by clear * - h5le; dsimp [bopCost, Val.toNat, sBud] at h5le ⊢; omega)
+  have hsim_le : sc + 2 + sBud + ovh ≤ F4 := by clear * - hF4 hsBud_le hszq; dsimp [sc]; omega
   have hsim_base := evalDTM_simUniversal hcode harg hbud hsim_le
   set sSim := sc + 2 + sBud + ovh
   set F6 := F4 - (sSim + 1)
-  have hF6 : 20 + Nat.size r ≤ F6 := by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega
+  have hF6 : 20 + Nat.size r ≤ F6 := by
+    clear * - hF4 hsBud_le hszq; dsimp [F6, sSim, sc]; omega
+  have hF6c : 20 ≤ F6 := by clear * - hF6; omega
+  have hF6_3 : 10 + Nat.size r ≤ F6 - 3 := by clear * - hF6; omega
+  have hF6_3c : 10 ≤ F6 - 3 := by clear * - hF6_3; omega
+  have hF6_6 : 7 + Nat.size r ≤ F6 - 3 - 3 := by clear * - hF6_3; omega
+  have hF6_6c : 7 ≤ F6 - 3 - 3 := by clear * - hF6_6; omega
   cases hM : evalDTM bud [Val.word x] (decodeProg code) with
   | none =>
       have hsim : evalDTM F4 env3
           (.simUniversal (.uop .unpairL (.var 1)) (.uop .fst (.var 5))
             (.bop .add (.bop .mul (.var 0) (.var 4)) (.var 0))) =
-          some (.pair (.nat 0) (.nat 0), sSim) := by
-        simpa [Val.toNat, hM] using hsim_base
+          some (.pair (.nat 0) (.nat 0), sSim) := by simpa [Val.toNat, hM] using hsim_base
       set env4 := Val.pair (.nat 0) (.nat 0) :: env3
-      have hfst0 : evalDTM F6 env4 (.uop .fst (.var 0)) = some (.nat 0, 2) :=
-        evalDTM_uop (evalDTM_var (by omega)) (by dsimp [uopCost]; omega)
-      have hr3 : evalDTM (F6 - 3) env4 (.var 3) = some (.nat r, 1) := evalDTM_var (by omega)
-      have hsucc : evalDTM (F6 - 3) env4 (.uop .succ (.var 3)) =
-          some (.nat (r + 1), 1 + (Nat.size r + 1)) :=
-        evalDTM_uop hr3 (by dsimp [uopCost, Val.toNat]; omega)
-      have hpair : evalDTM (F6 - 3) env4 (.bop .mkPair (.uop .succ (.var 3)) (.const (.nat 0))) =
-          some (.pair (.nat (r + 1)) (.nat 0), 1 + (Nat.size r + 1) + 1 + 1) :=
-        evalDTM_bop hsucc (evalDTM_const (by omega)) (by dsimp [bopCost]; omega)
-      have hfull : evalDTM fuel env0 agendaBodyProg =
-          some (.pair (.nat (r + 1)) (.nat 0),
-            2 + ((3 + 1 + (r + 1)) + ((1 + (Nat.size r + 1)) + ((1 + (Nat.size q + 1)) +
-              (sSim + (2 + (1 + (Nat.size r + 1) + 1 + 1) + 1) + 1) + 1) + 1) + 1) + 1) :=
-        evalDTM_letE hfst
-          (evalDTM_ite_false htb rfl
-            (evalDTM_letE hdiv2
-              (evalDTM_letE hunpR
-                (evalDTM_letE hsim
-                  (evalDTM_ite_false hfst0 rfl hpair (by omega))
-                  (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-                (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-              (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-            (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-          (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega)
-      refine ⟨2 + ((3 + 1 + (r + 1)) + ((1 + (Nat.size r + 1)) + ((1 + (Nat.size q + 1)) +
-              (sSim + (2 + (1 + (Nat.size r + 1) + 1 + 1) + 1) + 1) + 1) + 1) + 1) + 1,
-        by dsimp [sSim, sc]; omega, ?_⟩
-      simpa [runClocked, code, bud, c, hM] using hfull
+      have hv0' : evalDTM F6 env4 (.var 0) = some (.pair (.nat 0) (.nat 0), 1) := evalDTM_var' hF6c
+      have hfst0 := evalDTM_fst' hv0' hF6c
+      have hr3 : evalDTM (F6 - 3) env4 (.var 3) = some (.nat r, 1) := evalDTM_var' hF6_3c
+      have hsucc := evalDTM_succ hr3 (by clear * - hF6_3; omega)
+      have hc0 : evalDTM (F6 - 3 - (1 + (Nat.size r + 1))) env4 (.const (.nat 0)) = some (.nat 0, 1) :=
+        evalDTM_const' (by clear * - hF6_3; omega : 4 ≤ F6 - 3 - (1 + (Nat.size r + 1)))
+      have hpair := evalDTM_mkPair hsucc hc0 (by clear * - hF6_3; omega)
+      have hres : (match runClocked (decodeProg (reqCode r)) x (reqCoeff r * t_n + reqCoeff r) with
+          | some (true, _) => .pair (.nat r) (.nat 1)
+          | _ => .pair (.nat (r + 1)) (.nat 0)) = Val.pair (.nat (r + 1)) (.nat 0) := by
+        simp [runClocked, code, bud, c, hM]
+      rw [hres]
+      refine ⟨_, ?_, evalDTM_letE' hfst (evalDTM_ite_false' htb rfl
+        (evalDTM_letE' hdiv2 (evalDTM_letE' hunpR (evalDTM_letE' hsim
+          (evalDTM_ite_false' hfst0 rfl hpair)))))⟩
+      dsimp [sSim, sc]; clear * - hbound hsBud_le hszq; omega
   | some p =>
       rcases p with ⟨vr, sr⟩
       have hsim : evalDTM F4 env3
           (.simUniversal (.uop .unpairL (.var 1)) (.uop .fst (.var 5))
             (.bop .add (.bop .mul (.var 0) (.var 4)) (.var 0))) =
-          some (.pair (.nat 1) vr, sSim) := by
-        simpa [Val.toNat, hM] using hsim_base
+          some (.pair (.nat 1) vr, sSim) := by simpa [Val.toNat, hM] using hsim_base
       set env4 := Val.pair (.nat 1) vr :: env3
-      have hfst1 : evalDTM F6 env4 (.uop .fst (.var 0)) = some (.nat 1, 2) :=
-        evalDTM_uop (evalDTM_var (by omega)) (by dsimp [uopCost]; omega)
-      have hsnd1 : evalDTM (F6 - 3) env4 (.uop .snd (.var 0)) = some (vr, 2) :=
-        evalDTM_uop (evalDTM_var (by omega)) (by dsimp [uopCost]; omega)
+      have hv0' : evalDTM F6 env4 (.var 0) = some (.pair (.nat 1) vr, 1) := evalDTM_var' hF6c
+      have hfst1 := evalDTM_fst' hv0' hF6c
+      have hv0'' : evalDTM (F6 - 3) env4 (.var 0) = some (.pair (.nat 1) vr, 1) := evalDTM_var' hF6_3c
+      have hsnd1 := evalDTM_snd' hv0'' hF6_3c
       cases hvb : vr.toBool with
       | true =>
-          have hpair : evalDTM (F6 - 3 - 3) env4 (.bop .mkPair (.var 3) (.const (.nat 1))) =
-              some (.pair (.nat r) (.nat 1), 3) :=
-            evalDTM_bop (evalDTM_var (by omega)) (evalDTM_const (by omega)) (by dsimp [bopCost]; omega)
-          have hfull : evalDTM fuel env0 agendaBodyProg =
-              some (.pair (.nat r) (.nat 1),
-                2 + ((3 + 1 + (r + 1)) + ((1 + (Nat.size r + 1)) + ((1 + (Nat.size q + 1)) +
-                  (sSim + (2 + (2 + 3 + 1) + 1) + 1) + 1) + 1) + 1) + 1) :=
-            evalDTM_letE hfst
-              (evalDTM_ite_false htb rfl
-                (evalDTM_letE hdiv2
-                  (evalDTM_letE hunpR
-                    (evalDTM_letE hsim
-                      (evalDTM_ite_true hfst1 rfl
-                        (evalDTM_ite_true hsnd1 hvb hpair (by omega)) (by omega))
-                      (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-                    (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-                  (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-                (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-              (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega)
-          refine ⟨2 + ((3 + 1 + (r + 1)) + ((1 + (Nat.size r + 1)) + ((1 + (Nat.size q + 1)) +
-                  (sSim + (2 + (2 + 3 + 1) + 1) + 1) + 1) + 1) + 1) + 1,
-            by dsimp [sSim, sc]; omega, ?_⟩
-          simpa [runClocked, code, bud, c, hM, hvb] using hfull
+          have hv3' : evalDTM (F6 - 3 - 3) env4 (.var 3) = some (.nat r, 1) := evalDTM_var' hF6_6c
+          have hc1 : evalDTM (F6 - 3 - 3 - 1) env4 (.const (.nat 1)) = some (.nat 1, 1) :=
+            evalDTM_const' (by clear * - hF6_6; omega : 4 ≤ F6 - 3 - 3 - 1)
+          have hpair := evalDTM_mkPair hv3' hc1 (by clear * - hF6_6; omega)
+          have hres : (match runClocked (decodeProg (reqCode r)) x (reqCoeff r * t_n + reqCoeff r) with
+              | some (true, _) => .pair (.nat r) (.nat 1)
+              | _ => .pair (.nat (r + 1)) (.nat 0)) = Val.pair (.nat r) (.nat 1) := by
+            simp [runClocked, code, bud, c, hM, hvb]
+          rw [hres]
+          refine ⟨_, ?_, evalDTM_letE' hfst (evalDTM_ite_false' htb rfl
+            (evalDTM_letE' hdiv2 (evalDTM_letE' hunpR (evalDTM_letE' hsim
+              (evalDTM_ite_true' hfst1 rfl (evalDTM_ite_true' hsnd1 hvb hpair))))))⟩
+          dsimp [sSim, sc]; clear * - hbound hsBud_le hszq; omega
       | false =>
-          have hr3 : evalDTM (F6 - 3 - 3) env4 (.var 3) = some (.nat r, 1) := evalDTM_var (by omega)
-          have hsucc : evalDTM (F6 - 3 - 3) env4 (.uop .succ (.var 3)) =
-              some (.nat (r + 1), 1 + (Nat.size r + 1)) :=
-            evalDTM_uop hr3 (by dsimp [uopCost, Val.toNat]; omega)
-          have hpair : evalDTM (F6 - 3 - 3) env4
-              (.bop .mkPair (.uop .succ (.var 3)) (.const (.nat 0))) =
-              some (.pair (.nat (r + 1)) (.nat 0), 1 + (Nat.size r + 1) + 1 + 1) :=
-            evalDTM_bop hsucc (evalDTM_const (by omega)) (by dsimp [bopCost]; omega)
-          have hfull : evalDTM fuel env0 agendaBodyProg =
-              some (.pair (.nat (r + 1)) (.nat 0),
-                2 + ((3 + 1 + (r + 1)) + ((1 + (Nat.size r + 1)) + ((1 + (Nat.size q + 1)) +
-                  (sSim + (2 + (2 + (1 + (Nat.size r + 1) + 1 + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1) :=
-            evalDTM_letE hfst
-              (evalDTM_ite_false htb rfl
-                (evalDTM_letE hdiv2
-                  (evalDTM_letE hunpR
-                    (evalDTM_letE hsim
-                      (evalDTM_ite_true hfst1 rfl
-                        (evalDTM_ite_false hsnd1 hvb hpair (by omega)) (by omega))
-                      (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-                    (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-                  (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-                (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega))
-              (by dsimp [F6, sSim, sc, F4, F3, F2, F1]; omega)
-          refine ⟨2 + ((3 + 1 + (r + 1)) + ((1 + (Nat.size r + 1)) + ((1 + (Nat.size q + 1)) +
-                  (sSim + (2 + (2 + (1 + (Nat.size r + 1) + 1 + 1) + 1) + 1) + 1) + 1) + 1) + 1) + 1,
-            by dsimp [sSim, sc]; omega, ?_⟩
-          simpa [runClocked, code, bud, c, hM, hvb] using hfull
+          have hr3 : evalDTM (F6 - 3 - 3) env4 (.var 3) = some (.nat r, 1) := evalDTM_var' hF6_6c
+          have hsucc := evalDTM_succ hr3 (by clear * - hF6_6; omega)
+          have hc0 : evalDTM (F6 - 3 - 3 - (1 + (Nat.size r + 1))) env4 (.const (.nat 0)) =
+              some (.nat 0, 1) :=
+            evalDTM_const' (by clear * - hF6_6; omega : 4 ≤ F6 - 3 - 3 - (1 + (Nat.size r + 1)))
+          have hpair := evalDTM_mkPair hsucc hc0 (by clear * - hF6_6; omega)
+          have hres : (match runClocked (decodeProg (reqCode r)) x (reqCoeff r * t_n + reqCoeff r) with
+              | some (true, _) => .pair (.nat r) (.nat 1)
+              | _ => .pair (.nat (r + 1)) (.nat 0)) = Val.pair (.nat (r + 1)) (.nat 0) := by
+            simp [runClocked, code, bud, c, hM, hvb]
+          rw [hres]
+          refine ⟨_, ?_, evalDTM_letE' hfst (evalDTM_ite_false' htb rfl
+            (evalDTM_letE' hdiv2 (evalDTM_letE' hunpR (evalDTM_letE' hsim
+              (evalDTM_ite_true' hfst1 rfl (evalDTM_ite_false' hsnd1 hvb hpair))))))⟩
+          dsimp [sSim, sc]; clear * - hbound hsBud_le hszq; omega
 
 /-- Soundness of a single `agendaBodyProg` step for arbitrary fuel `fuel`: if `agendaBodyProg`
 halts on `(r, 0)`, it either returns `(r + 1, 0)` or returns `(r, 1)` with `r` uncancelled and
@@ -586,12 +665,14 @@ theorem agendaPrefixBudget_le_gap_mul (k : Nat) :
       refine ⟨K₁ + K₂ + 10, fun t_n => ?_⟩
       have h1 := hK₁ t_n
       have h2 := hK₂ t_n
-      have hpos : 1 ≤ (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := by nlinarith
-      have h10 : 10 ≤ 10 * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := by nlinarith
+      have hpos : 1 ≤ (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) :=
+        Nat.mul_pos (Nat.succ_pos _) (Nat.succ_pos _)
+      have h10 : 10 ≤ 10 * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := by
+        rw [Nat.mul_assoc]; exact Nat.le_mul_of_pos_right 10 hpos
       have hdist : (K₁ + K₂ + 10) * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) =
           K₁ * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) +
           K₂ * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) +
-          10 * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := by ring
+          10 * (t_n + 1) * (Nat.log 2 (t_n + 2) + 1) := by simp only [Nat.add_mul]
       unfold agendaPrefixBudget
       omega
 
@@ -1097,10 +1178,12 @@ theorem ghsWinner_refutes_infinite_trigger {t T : Nat → Nat} (hgap : TimeHiera
     have hbud : agendaPrefixBudget (r_star + 1) (t x.length) + 10 ≤ T x.length / 2 := by
       have h1 := hK (t x.length)
       have h2 := hN₂ x.length (le_trans (le_max_right _ _) hx)
-      have hpos : 1 ≤ (t x.length + 1) * (Nat.log 2 (t x.length + 2) + 1) := by nlinarith
+      have hpos : 1 ≤ (t x.length + 1) * (Nat.log 2 (t x.length + 2) + 1) :=
+        Nat.mul_pos (Nat.succ_pos _) (Nat.succ_pos _)
       have hdist : (2 * K + 22) * (t x.length + 1) * (Nat.log 2 (t x.length + 2) + 1) =
           2 * (K * (t x.length + 1) * (Nat.log 2 (t x.length + 2) + 1)) +
-          22 * ((t x.length + 1) * (Nat.log 2 (t x.length + 2) + 1)) := by ring
+          22 * ((t x.length + 1) * (Nat.log 2 (t x.length + 2) + 1)) := by
+        simp only [Nat.add_mul, Nat.mul_assoc]
       omega
     -- Check if any uncancelled `j < r_star` triggers on `x`; if so, the smallest such `j` wins on `x`
     -- — contradicting `hN₁`!
@@ -1171,6 +1254,105 @@ def stepWorkProg (P_t P_T : DTMProg) : DTMProg :=
                   (.const (.nat 1)))))
             (.const (.nat 1))))))
 
+private theorem evalDTM_stepWork_body {F4 Tm tm m k cw : Nat} {y : Word}
+    (hm : m ≤ k) (hF4 : 50 * (Tm.size + tm.size + cw.size + k.size + 2) ^ 2 + 40 ≤ F4) :
+    let S := Tm.size + tm.size + cw.size + k.size + 2
+    let env4 := [Val.nat tm, .nat Tm, .nat m, .word y, .pair (.nat k) (.nat cw)]
+    ∃ sFin ≤ 30 * S ^ 2 + 35,
+      evalDTM F4 env4 (.bop .add (.bop .add (.bop .add (.var 1) (.var 0))
+          (.bop .mul (.uop .succ (.uop .fst (.var 4)))
+            (.bop .add (.bop .add (.bop .add (.uop .natSize (.uop .snd (.var 4)))
+              (.uop .natSize (.var 1))) (.uop .natSize (.var 2))) (.const (.nat 1)))))
+        (.const (.nat 1))) =
+        some (.nat (Tm + tm + (k + 1) * (cw.size + Tm.size + m.size + 1) + 1), sFin) := by
+  set S := Tm.size + tm.size + cw.size + k.size + 2
+  set env4 := [Val.nat tm, .nat Tm, .nat m, .word y, .pair (.nat k) (.nat cw)]
+  have hF4' : 50 * S ^ 2 + 40 ≤ F4 := hF4
+  have hS1 : 2 ≤ S := by dsimp [S]; omega
+  have hS_sq : S ≤ S ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_self S
+  have hmS : m.size ≤ S := le_trans (Nat.size_le_size hm) (by dsimp [S]; omega)
+  have hsz1 : Nat.size 1 = 1 := by decide
+  set sA1 := 1 + 1 + (Tm.size + tm.size + 1)
+  have hsA1 : sA1 ≤ 2 * S + 3 := by dsimp [sA1, S]; omega
+  have hv1 : evalDTM F4 env4 (.var 1) = some (.nat Tm, 1) :=
+    evalDTM_var (by clear * - hF4'; omega)
+  have hv0 : evalDTM (F4 - 1) env4 (.var 0) = some (.nat tm, 1) :=
+    evalDTM_var (by clear * - hF4'; omega)
+  have hAdd1 : evalDTM F4 env4 (.bop .add (.var 1) (.var 0)) = some (.nat (Tm + tm), sA1) :=
+    evalDTM_add hv1 hv0 (by clear * - hF4' hS_sq; dsimp [S]; omega)
+  have hF4_A1 : 30 * S ^ 2 + 25 ≤ F4 - sA1 := by clear * - hF4' hsA1 hS_sq; omega
+  have hF4_A1c : 4 ≤ F4 - sA1 := by clear * - hF4_A1; omega
+  set sk1 := 2 + (k.size + 1)
+  have hsk1 : sk1 ≤ S + 3 := by dsimp [sk1, S]; omega
+  have hv4_1 : evalDTM (F4 - sA1) env4 (.var 4) = some (.pair (.nat k) (.nat cw), 1) :=
+    evalDTM_var' hF4_A1c
+  have hk1 := evalDTM_succ (evalDTM_fst' hv4_1 hF4_A1c)
+    (by clear * - hF4_A1 hS_sq; dsimp [S] at *; omega)
+  set F5 := F4 - sA1 - sk1
+  have hF5 : 28 * S ^ 2 + 20 ≤ F5 := by clear * - hF4_A1 hsk1 hS_sq; dsimp [F5]; omega
+  have hF5c : 4 ≤ F5 := by clear * - hF5; omega
+  set s1 := 2 + (cw.size + 1)
+  have hs1 : s1 ≤ S + 3 := by dsimp [s1, S]; omega
+  have hv4_2 : evalDTM F5 env4 (.var 4) = some (.pair (.nat k) (.nat cw), 1) := evalDTM_var' hF5c
+  have hSzcw := evalDTM_natSize (evalDTM_snd' hv4_2 hF5c)
+    (by clear * - hF5 hS_sq; dsimp [S] at *; omega)
+  set s2 := 1 + (Tm.size + 1)
+  have hs2 : s2 ≤ S + 2 := by dsimp [s2, S]; omega
+  have hv1_2 : evalDTM (F5 - s1) env4 (.var 1) = some (.nat Tm, 1) :=
+    evalDTM_var (by clear * - hF5 hs1 hS_sq; omega)
+  have hSzTm := evalDTM_natSize hv1_2 (by clear * - hF5 hs1 hS_sq; dsimp [S] at *; omega)
+  have hsz_cw := nat_size_le_succ cw.size; have hsz_Tm := nat_size_le_succ Tm.size
+  set s12 := s1 + s2 + (cw.size.size + Tm.size.size + 1)
+  have hs12 : s12 ≤ 4 * S + 10 := by clear * - hs1 hs2 hsz_cw hsz_Tm; dsimp [s12, S] at *; omega
+  have hSz12 := evalDTM_add hSzcw hSzTm (by clear * - hF5 hs1 hs2 hsz_cw hsz_Tm hS_sq; dsimp [S] at *; omega)
+  set s3 := 1 + (m.size + 1)
+  have hs3 : s3 ≤ S + 2 := by clear * - hmS; dsimp [s3]; omega
+  have hv2_2 : evalDTM (F5 - s12) env4 (.var 2) = some (.nat m, 1) :=
+    evalDTM_var (by clear * - hF5 hs12 hS_sq; omega)
+  have hSzm := evalDTM_natSize hv2_2 (by clear * - hF5 hs12 hmS hS_sq; omega)
+  have h12 := nat_size_le_succ (cw.size + Tm.size); have hsz_m := nat_size_le_succ m.size
+  set s123 := s12 + s3 + ((cw.size + Tm.size).size + m.size.size + 1)
+  have hs123 : s123 ≤ 8 * S + 16 := by clear * - hs12 hs3 h12 hsz_m; dsimp [s123, S] at *; omega
+  have hSz123 := evalDTM_add hSz12 hSzm (by clear * - hF5 hs12 hs3 h12 hsz_m hS_sq; dsimp [S] at *; omega)
+  have hszm := Nat.size_le_size hm
+  set szSum := cw.size + Tm.size + m.size + 1
+  have hszSum : szSum + 1 ≤ S := by clear * - hszm; dsimp [szSum, S]; omega
+  have h123 := nat_size_le_succ (cw.size + Tm.size + m.size)
+  set sSum := s123 + 1 + ((cw.size + Tm.size + m.size).size + Nat.size 1 + 1)
+  have hsSum : sSum ≤ 12 * S + 22 := by clear * - hs123 h123 hsz1 hszm; dsimp [sSum, S] at *; omega
+  have hc1_1 : evalDTM (F5 - s123) env4 (.const (.nat 1)) = some (.nat 1, 1) :=
+    evalDTM_const (by clear * - hF5 hs123 hS_sq hS1; omega)
+  have hSzAll := evalDTM_add hSz123 hc1_1 (by clear * - hF5 hs123 h123 hsz1 hS_sq; dsimp [S] at *; omega)
+  have hsz_k1 : (k + 1).size ≤ S := by have := nat_size_add_le k 1; clear * - this hsz1; dsimp [S]; omega
+  have hsz_szSum : szSum.size ≤ S := by have := nat_size_le_succ szSum; clear * - this hszSum; omega
+  have hmp_le : ((k + 1).size + 1) * (szSum.size + 1) ≤ 4 * S ^ 2 := by
+    have h1 := Nat.mul_le_mul (by clear * - hsz_k1; omega : (k + 1).size + 1 ≤ S + 1)
+      (by clear * - hsz_szSum; omega : szSum.size + 1 ≤ S + 1)
+    have h2 : (S + 1) * (S + 1) = S ^ 2 + 2 * S + 1 := by
+      rw [Nat.pow_two]; simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+    have := Nat.mul_le_mul_left 2 hS_sq; clear * - h1 h2 this hS1; omega
+  set sMul := sk1 + sSum + ((k + 1).size + 1) * (szSum.size + 1)
+  have hsMul : sMul ≤ 18 * S ^ 2 + 25 := by clear * - hsk1 hsSum hmp_le hS_sq; dsimp [sMul]; omega
+  have hMul := evalDTM_bop (op := .mul) hk1 hSzAll
+    (by clear * - hF4_A1 hsk1 hsSum hmp_le hS_sq; dsimp [szSum] at hmp_le; dsimp [bopCost, Val.toNat]; omega)
+  have hsz_Ttm : (Tm + tm).size ≤ S := by have := nat_size_add_le Tm tm; clear * - this; dsimp [S]; omega
+  have hsz_prod : ((k + 1) * szSum).size ≤ 2 * S + 1 := by
+    have := nat_size_mul_le (k + 1) szSum; clear * - this hsz_k1 hsz_szSum; omega
+  set sA2 := sA1 + sMul + ((Tm + tm).size + ((k + 1) * szSum).size + 1)
+  have hsA2 : sA2 ≤ 24 * S ^ 2 + 30 := by clear * - hsA1 hsMul hsz_Ttm hsz_prod hS_sq; dsimp [sA2]; omega
+  have hAdd2 : evalDTM F4 env4 (.bop .add (.bop .add (.var 1) (.var 0))
+      (.bop .mul (.uop .succ (.uop .fst (.var 4)))
+        (.bop .add (.bop .add (.bop .add (.uop .natSize (.uop .snd (.var 4)))
+          (.uop .natSize (.var 1))) (.uop .natSize (.var 2))) (.const (.nat 1))))) =
+      some (.nat (Tm + tm + (k + 1) * szSum), sA2) :=
+    evalDTM_add hAdd1 hMul (by clear * - hF4' hsA1 hsMul hsz_Ttm hsz_prod hS_sq; omega)
+  have hsz_body : (Tm + tm + (k + 1) * szSum).size ≤ 2 * S + 2 := by
+    have := nat_size_add_le (Tm + tm) ((k + 1) * szSum); clear * - this hsz_Ttm hsz_prod; omega
+  have hc1_2 : evalDTM (F4 - sA2) env4 (.const (.nat 1)) = some (.nat 1, 1) :=
+    evalDTM_const (by clear * - hF4' hsA2 hS_sq hS1; omega)
+  have hAdd3 := evalDTM_add hAdd2 hc1_2 (by clear * - hF4' hsA2 hsz_body hsz1 hS_sq; omega)
+  exact ⟨_, by clear * - hsA2 hsz_body hsz1 hS_sq; omega, hAdd3⟩
+
 /-- Exact evaluation and step bound for `stepWorkProg`. -/
 theorem evalDTM_stepWorkProg {t T : Nat → Nat} (tc_t : TimeConstructible t)
     (tc_T : TimeConstructible T) (k cw fuel : Nat)
@@ -1186,205 +1368,53 @@ theorem evalDTM_stepWorkProg {t T : Nat → Nat} (tc_t : TimeConstructible t)
           4 * (wordOfIdx k).length + 60,
       evalDTM fuel [.pair (.nat k) (.nat cw)] (stepWorkProg tc_t.prog tc_T.prog) =
         some (.nat (stepWork t T k cw), s) := by
-  set y := wordOfIdx k
-  set m := y.length
-  set Tm := T m
-  set tm := t m
+  set y := wordOfIdx k; set m := y.length; set Tm := T m; set tm := t m
   set S := Nat.size Tm + Nat.size tm + Nat.size cw + Nat.size k + 2
-  have hszm : Nat.size m ≤ Nat.size k := Nat.size_le_size (wordOfIdx_length_le k)
   have hS1 : 2 ≤ S := by dsimp [S]; omega
-  have hS_le_sq : S ≤ S ^ 2 := by nlinarith
-  have hTmS : Nat.size Tm ≤ S := by dsimp [S]; omega
-  have htmS : Nat.size tm ≤ S := by dsimp [S]; omega
-  have hcwS : Nat.size cw ≤ S := by dsimp [S]; omega
+  have hS_le_sq : S ≤ S ^ 2 := by rw [Nat.pow_two]; exact Nat.le_mul_self S
   have hkS : Nat.size k ≤ S := by dsimp [S]; omega
-  have hmS : Nat.size m ≤ S := le_trans hszm hkS
-  have hsz_add : ∀ a b, Nat.size (a + b) ≤ max (Nat.size a) (Nat.size b) + 1 := by
-    intro a b
-    apply Nat.size_le.mpr
-    have ha := Nat.lt_size_self a
-    have hb := Nat.lt_size_self b
-    have h1 : 2 ^ Nat.size a ≤ 2 ^ max (Nat.size a) (Nat.size b) :=
-      Nat.pow_le_pow_right (by omega) (le_max_left _ _)
-    have h2 : 2 ^ Nat.size b ≤ 2 ^ max (Nat.size a) (Nat.size b) :=
-      Nat.pow_le_pow_right (by omega) (le_max_right _ _)
-    rw [Nat.pow_succ]; omega
-  have hsz_mul : ∀ a b, Nat.size (a * b) ≤ Nat.size a + Nat.size b + 1 := by
-    intro a b
-    apply Nat.size_le.mpr
-    have hmul := Nat.mul_lt_mul_of_lt_of_lt (Nat.lt_size_self a) (Nat.lt_size_self b)
-    rw [← Nat.pow_add] at hmul
-    have hp := Nat.pow_le_pow_right (by omega : 1 ≤ 2) (Nat.le_succ (Nat.size a + Nat.size b))
-    omega
-  have hsz_sz : ∀ a, Nat.size (Nat.size a) ≤ Nat.size a + 1 := fun a => nat_size_le_succ _
   have hf' : tc_T.coeff * (Tm + 1) + tc_t.coeff * (tm + 1) + 60 * S ^ 2 + 4 * m + 60 ≤ fuel := hf
-  set env0 := [Val.pair (.nat k) (.nat cw)]
-  set env1 := Val.word y :: env0
-  set env2 := Val.nat m :: env1
-  set env3 := Val.nat Tm :: env2
-  set env4 := Val.nat tm :: env3
+  set env0 := [Val.pair (.nat k) (.nat cw)]; set env1 := Val.word y :: env0
+  set env2 := Val.nat m :: env1; set env3 := Val.nat Tm :: env2
+  have hfc : 60 ≤ fuel := by clear * - hf'; omega
+  have hv0 : evalDTM fuel env0 (.var 0) = some (.pair (.nat k) (.nat cw), 1) := evalDTM_var' hfc
   have hy : evalDTM fuel env0 (.uop .wordOfIdx (.uop .fst (.var 0))) =
-      some (.word y, 2 + (Nat.size k + 1)) := by
-    have a : evalDTM fuel env0 (.uop .fst (.var 0)) = some (.nat k, 2) :=
-      evalDTM_uop (evalDTM_var (by omega)) (by dsimp [uopCost]; omega)
-    exact evalDTM_uop a (by dsimp [uopCost, Val.toNat]; omega)
+      some (.word y, 2 + (Nat.size k + 1)) :=
+    evalDTM_uop (evalDTM_fst' hv0 hfc) (by clear * - hf' hkS hS_le_sq; dsimp [uopCost, Val.toNat]; omega)
   set F1 := fuel - (2 + (Nat.size k + 1) + 1)
   have hF1 : tc_T.coeff * (Tm + 1) + tc_t.coeff * (tm + 1) + 58 * S ^ 2 + 4 * m + 54 ≤ F1 := by
-    dsimp [F1]; omega
-  have hm : evalDTM F1 env1 (.uop .wordLen (.var 0)) = some (.nat m, 1 + (m + 1)) := by
-    have hv0 : evalDTM F1 env1 (.var 0) = some (.word y, 1) := evalDTM_var (by omega)
-    exact evalDTM_uop hv0 (by dsimp [uopCost, Val.toWord]; omega)
+    clear * - hf' hkS hS_le_sq; dsimp [F1]; omega
+  have hv0_1 : evalDTM F1 env1 (.var 0) = some (.word y, 1) := evalDTM_var (by clear * - hF1; omega)
+  have hm : evalDTM F1 env1 (.uop .wordLen (.var 0)) = some (.nat m, 1 + (m + 1)) :=
+    evalDTM_uop hv0_1 (by clear * - hF1; dsimp [uopCost, Val.toWord]; omega)
   set F2 := F1 - (1 + (m + 1) + 1)
   have hF2 : tc_T.coeff * (Tm + 1) + tc_t.coeff * (tm + 1) + 58 * S ^ 2 + 3 * m + 50 ≤ F2 := by
-    dsimp [F2]; omega
+    clear * - hF1; dsimp [F2]; omega
   rcases tc_T.spec y with ⟨sT, hsT, heT⟩
   have hsT' : sT ≤ tc_T.coeff * (Tm + 1) := hsT
   have heT' : evalDTM (tc_T.coeff * (Tm + 1)) [Val.word y] tc_T.prog = some (.nat Tm, sT) := heT
-  have hTm : evalDTM F2 env2 (.withInput (.var 1) tc_T.prog) = some (.nat Tm, 1 + sT + 1) := by
-    have hv1 : evalDTM F2 env2 (.var 1) = some (.word y, 1) := evalDTM_var (by omega)
-    exact evalDTM_withInput hv1 (evalDTM_mono heT' (by omega)) (by omega)
+  have hv1_2 : evalDTM F2 env2 (.var 1) = some (.word y, 1) := evalDTM_var (by clear * - hF2; omega)
+  have hTm := evalDTM_withInput' hv1_2 (evalDTM_mono heT' (by clear * - hF2; omega))
   set F3 := F2 - (1 + sT + 1 + 1)
-  have hF3 : tc_t.coeff * (tm + 1) + 58 * S ^ 2 + 3 * m + 46 ≤ F3 := by dsimp [F3]; omega
+  have hF3 : tc_t.coeff * (tm + 1) + 58 * S ^ 2 + 3 * m + 46 ≤ F3 := by
+    clear * - hF2 hsT'; dsimp [F3]; omega
   rcases tc_t.spec y with ⟨st, hst, het⟩
   have hst' : st ≤ tc_t.coeff * (tm + 1) := hst
   have het' : evalDTM (tc_t.coeff * (tm + 1)) [Val.word y] tc_t.prog = some (.nat tm, st) := het
-  have htm : evalDTM F3 env3 (.withInput (.var 2) tc_t.prog) = some (.nat tm, 1 + st + 1) := by
-    have hv2 : evalDTM F3 env3 (.var 2) = some (.word y, 1) := evalDTM_var (by omega)
-    exact evalDTM_withInput hv2 (evalDTM_mono het' (by omega)) (by omega)
+  have hv2_3 : evalDTM F3 env3 (.var 2) = some (.word y, 1) := evalDTM_var (by clear * - hF3; omega)
+  have htm := evalDTM_withInput' hv2_3 (evalDTM_mono het' (by clear * - hF3; omega))
   set F4 := F3 - (1 + st + 1 + 1)
-  have hF4 : 50 * S ^ 2 + 40 ≤ F4 := by dsimp [F4]; omega
-  -- Opaque existential step witnesses keep every arithmetic goal purely linear and fast.
-  have hAdd1_ex : ∃ sA1 ≤ 2 * S + 3,
-      evalDTM F4 env4 (.bop .add (.var 1) (.var 0)) = some (.nat (Tm + tm), sA1) := by
-    have hv1 : evalDTM F4 env4 (.var 1) = some (.nat Tm, 1) := evalDTM_var (by omega)
-    have hv0 : evalDTM (F4 - 1) env4 (.var 0) = some (.nat tm, 1) := evalDTM_var (by omega)
-    exact ⟨1 + 1 + (Nat.size Tm + Nat.size tm + 1), by omega,
-      evalDTM_bop hv1 hv0 (by dsimp [bopCost, Val.toNat]; omega)⟩
-  rcases hAdd1_ex with ⟨sA1, hsA1_le, hAdd1⟩
-  have hk1_ex : ∃ sk1 ≤ S + 3,
-      evalDTM (F4 - sA1) env4 (.uop .succ (.uop .fst (.var 4))) = some (.nat (k + 1), sk1) := by
-    have hv4 : evalDTM (F4 - sA1) env4 (.var 4) = some (.pair (.nat k) (.nat cw), 1) :=
-      evalDTM_var (by omega)
-    have a : evalDTM (F4 - sA1) env4 (.uop .fst (.var 4)) = some (.nat k, 2) :=
-      evalDTM_uop hv4 (by dsimp [uopCost]; omega)
-    exact ⟨2 + (Nat.size k + 1), by omega, evalDTM_uop a (by dsimp [uopCost, Val.toNat]; omega)⟩
-  rcases hk1_ex with ⟨sk1, hsk1_le, hk1⟩
-  set F5 := F4 - sA1 - sk1
-  have hF5 : 40 * S ^ 2 + 25 ≤ F5 := by dsimp [F5]; omega
-  have hSzcw_ex : ∃ s1 ≤ S + 3,
-      evalDTM F5 env4 (.uop .natSize (.uop .snd (.var 4))) = some (.nat (Nat.size cw), s1) := by
-    have hv4 : evalDTM F5 env4 (.var 4) = some (.pair (.nat k) (.nat cw), 1) :=
-      evalDTM_var (by omega)
-    have a : evalDTM F5 env4 (.uop .snd (.var 4)) = some (.nat cw, 2) :=
-      evalDTM_uop hv4 (by dsimp [uopCost]; omega)
-    exact ⟨2 + (Nat.size cw + 1), by omega, evalDTM_uop a (by dsimp [uopCost, Val.toNat]; omega)⟩
-  rcases hSzcw_ex with ⟨s1, hs1_le, hSzcw⟩
-  have hSzTm_ex : ∃ s2 ≤ S + 2,
-      evalDTM (F5 - s1) env4 (.uop .natSize (.var 1)) = some (.nat (Nat.size Tm), s2) := by
-    have hv1 : evalDTM (F5 - s1) env4 (.var 1) = some (.nat Tm, 1) := evalDTM_var (by omega)
-    exact ⟨1 + (Nat.size Tm + 1), by omega,
-      evalDTM_uop hv1 (by dsimp [uopCost, Val.toNat]; omega)⟩
-  rcases hSzTm_ex with ⟨s2, hs2_le, hSzTm⟩
-  have hSz12_ex : ∃ s12 ≤ 4 * S + 10,
-      evalDTM F5 env4
-        (.bop .add (.uop .natSize (.uop .snd (.var 4))) (.uop .natSize (.var 1))) =
-        some (.nat (Nat.size cw + Nat.size Tm), s12) := by
-    have h1 := hsz_sz cw
-    have h2 := hsz_sz Tm
-    exact ⟨s1 + s2 + (Nat.size (Nat.size cw) + Nat.size (Nat.size Tm) + 1), by omega,
-      evalDTM_bop hSzcw hSzTm (by dsimp [bopCost, Val.toNat]; omega)⟩
-  rcases hSz12_ex with ⟨s12, hs12_le, hSz12⟩
-  have hSzm_ex : ∃ s3 ≤ S + 2,
-      evalDTM (F5 - s12) env4 (.uop .natSize (.var 2)) = some (.nat (Nat.size m), s3) := by
-    have hv2 : evalDTM (F5 - s12) env4 (.var 2) = some (.nat m, 1) := evalDTM_var (by omega)
-    exact ⟨1 + (Nat.size m + 1), by omega,
-      evalDTM_uop hv2 (by dsimp [uopCost, Val.toNat]; omega)⟩
-  rcases hSzm_ex with ⟨s3, hs3_le, hSzm⟩
-  have hSz123_ex : ∃ s123 ≤ 8 * S + 16,
-      evalDTM F5 env4
-        (.bop .add (.bop .add (.uop .natSize (.uop .snd (.var 4))) (.uop .natSize (.var 1)))
-          (.uop .natSize (.var 2))) =
-        some (.nat (Nat.size cw + Nat.size Tm + Nat.size m), s123) := by
-    have ha := nat_size_le_succ (Nat.size cw + Nat.size Tm)
-    have hb := hsz_sz m
-    exact ⟨s12 + s3 + (Nat.size (Nat.size cw + Nat.size Tm) + Nat.size (Nat.size m) + 1),
-      by omega, evalDTM_bop hSz12 hSzm (by dsimp [bopCost, Val.toNat]; omega)⟩
-  rcases hSz123_ex with ⟨s123, hs123_le, hSz123⟩
-  set szSum := Nat.size cw + Nat.size Tm + Nat.size m + 1
-  have hszSum_le : szSum ≤ S := by dsimp [szSum, S]; omega
-  have hSzAll_ex : ∃ sSum ≤ 12 * S + 22,
-      evalDTM F5 env4
-        (.bop .add
-          (.bop .add (.bop .add (.uop .natSize (.uop .snd (.var 4))) (.uop .natSize (.var 1)))
-            (.uop .natSize (.var 2)))
-          (.const (.nat 1))) =
-        some (.nat szSum, sSum) := by
-    have h1 := nat_size_le_succ (Nat.size cw + Nat.size Tm + Nat.size m)
-    exact ⟨s123 + 1 + (Nat.size (Nat.size cw + Nat.size Tm + Nat.size m) + 1 + 1),
-      by omega,
-      evalDTM_bop hSz123 (evalDTM_const (by omega)) (by dsimp [bopCost, Val.toNat]; omega)⟩
-  rcases hSzAll_ex with ⟨sSum, hsSum_le, hSzAll⟩
-  have hsz_k1 : Nat.size (k + 1) ≤ S := by
-    have h := hsz_add k 1
-    have hsz1 : Nat.size 1 = 1 := by decide
-    rw [hsz1] at h
-    dsimp [S]
-    omega
-  have hsz_szSum : Nat.size szSum ≤ S := by
-    have h := nat_size_le_succ szSum
-    dsimp [szSum, S] at h ⊢
-    omega
-  have hmp_le : (Nat.size (k + 1) + 1) * (Nat.size szSum + 1) ≤ 4 * S ^ 2 := by
-    have h1 : (Nat.size (k + 1) + 1) * (Nat.size szSum + 1) ≤ (S + 1) * (S + 1) :=
-      Nat.mul_le_mul (by omega) (by omega)
-    nlinarith
-  have hMul_ex : ∃ sMul ≤ 18 * S ^ 2 + 25,
-      evalDTM (F4 - sA1) env4
-        (.bop .mul (.uop .succ (.uop .fst (.var 4)))
-          (.bop .add
-            (.bop .add (.bop .add (.uop .natSize (.uop .snd (.var 4))) (.uop .natSize (.var 1)))
-              (.uop .natSize (.var 2)))
-            (.const (.nat 1)))) =
-        some (.nat ((k + 1) * szSum), sMul) :=
-    ⟨sk1 + sSum + (Nat.size (k + 1) + 1) * (Nat.size szSum + 1), by omega,
-      evalDTM_bop hk1 hSzAll (by dsimp [bopCost, Val.toNat]; omega)⟩
-  rcases hMul_ex with ⟨sMul, hsMul_le, hMul⟩
-  have hsz_Ttm : Nat.size (Tm + tm) ≤ S := by have := hsz_add Tm tm; dsimp [S]; omega
-  have hsz_prod : Nat.size ((k + 1) * szSum) ≤ 2 * S + 1 := by have := hsz_mul (k + 1) szSum; omega
-  have hAdd2_ex : ∃ sA2 ≤ 24 * S ^ 2 + 30,
-      evalDTM F4 env4
-        (.bop .add (.bop .add (.var 1) (.var 0))
-          (.bop .mul (.uop .succ (.uop .fst (.var 4)))
-            (.bop .add
-              (.bop .add (.bop .add (.uop .natSize (.uop .snd (.var 4))) (.uop .natSize (.var 1)))
-                (.uop .natSize (.var 2)))
-              (.const (.nat 1))))) =
-        some (.nat (Tm + tm + (k + 1) * szSum), sA2) :=
-    ⟨sA1 + sMul + (Nat.size (Tm + tm) + Nat.size ((k + 1) * szSum) + 1), by omega,
-      evalDTM_bop hAdd1 hMul (by dsimp [bopCost, Val.toNat]; omega)⟩
-  rcases hAdd2_ex with ⟨sA2, hsA2_le, hAdd2⟩
-  have hsz_body : Nat.size (Tm + tm + (k + 1) * szSum) ≤ 2 * S + 2 := by
-    have := hsz_add (Tm + tm) ((k + 1) * szSum); omega
-  have hAdd3_ex : ∃ sFin ≤ 30 * S ^ 2 + 35,
-      evalDTM F4 env4
-        (.bop .add
-          (.bop .add (.bop .add (.var 1) (.var 0))
-            (.bop .mul (.uop .succ (.uop .fst (.var 4)))
-              (.bop .add
-                (.bop .add (.bop .add (.uop .natSize (.uop .snd (.var 4))) (.uop .natSize (.var 1)))
-                  (.uop .natSize (.var 2)))
-                (.const (.nat 1)))))
-          (.const (.nat 1))) =
-        some (.nat (stepWork t T k cw), sFin) :=
-    ⟨sA2 + 1 + (Nat.size (Tm + tm + (k + 1) * szSum) + 1 + 1), by omega,
-      evalDTM_bop hAdd2 (evalDTM_const (by omega)) (by dsimp [bopCost, Val.toNat]; omega)⟩
-  rcases hAdd3_ex with ⟨sFin, hsFin_le, hAdd3⟩
-  have h4 := evalDTM_letE htm hAdd3 (by omega)
-  have h3 := evalDTM_letE hTm h4 (by omega)
-  have h2 := evalDTM_letE hm h3 (by omega)
-  have h1 := evalDTM_letE hy h2 (by omega)
-  exact ⟨2 + (Nat.size k + 1) + (1 + (m + 1) + (1 + sT + 1 + (1 + st + 1 + sFin + 1) + 1) + 1) + 1,
-    by omega, h1⟩
+  have hF4 : 50 * S ^ 2 + 40 ≤ F4 := by clear * - hF3 hst'; dsimp [F4]; omega
+  rcases evalDTM_stepWork_body (wordOfIdx_length_le k) hF4 with ⟨sFin, hsFin_le, hAdd3⟩
+  have hsFin' : sFin ≤ 30 * S ^ 2 + 35 := hsFin_le
+  have hsw_eq : Tm + tm + (k + 1) * (cw.size + Tm.size + m.size + 1) + 1 = stepWork t T k cw := rfl
+  rw [hsw_eq] at hAdd3
+  have htot : 2 + (Nat.size k + 1) + (1 + (m + 1) + (1 + sT + 1 + (1 + st + 1 + sFin + 1) + 1) + 1) + 1 ≤
+      tc_T.coeff * (Tm + 1) + tc_t.coeff * (tm + 1) + 60 * S ^ 2 + 4 * m + 60 := by
+    clear * - hsT' hst' hsFin' hkS hS_le_sq; omega
+  have h1 := evalDTM_letE' hy (evalDTM_letE' hm (evalDTM_letE' hTm (evalDTM_letE' htm hAdd3)))
+  dsimp only [stepWorkProg]
+  exact ⟨_, htot, h1⟩
 
 /-- Loop condition for `lookupHistProg`: continue while `isPair cur` and the head entry does not
 satisfy `len < m ∧ cw ≤ B₁`. Env: `[cur, pair (nat m) (pair (nat B₁) hist)]`. -/
@@ -1459,6 +1489,81 @@ theorem ghsHistState_bounded (t T : Nat → Nat) (k : Nat) :
       exact hmono (wordOfIdx_length_mono (Nat.le_succ k))
         (ghsCumWork_mono t T (Nat.le_succ k)) ih
 
+private theorem histBounded_succ_inv {m maxCw j : Nat} {cur : Val}
+    (h : HistBounded m maxCw (j + 1) cur) :
+    ∃ len cw C prev, cur = .pair (.pair (.nat len) (.pair (.nat cw) (.nat C))) prev ∧
+      len ≤ m ∧ cw ≤ maxCw ∧ HistBounded m maxCw j prev := by
+  rcases cur with _ | _ | ⟨_ | _ | ⟨len | _ | _, _ | _ | ⟨cw | _ | _, C | _ | _⟩⟩, prev⟩ <;>
+    first | exact False.elim h | exact ⟨len, cw, C, prev, rfl, h⟩
+
+private theorem lookupHistCondProg_eval {m B₁ len cw C Fc : Nat} {prev hist : Val}
+    (hFc : Nat.size len + Nat.size m + Nat.size cw + Nat.size B₁ + 25 ≤ Fc) :
+    ∃ sc ≤ Nat.size len + Nat.size m + Nat.size cw + Nat.size B₁ + 25,
+      evalDTM Fc [.pair (.pair (.nat len) (.pair (.nat cw) (.nat C))) prev,
+          .pair (.nat m) (.pair (.nat B₁) hist)] lookupHistCondProg =
+        some (Val.ofBool (!(decide (len < m ∧ cw ≤ B₁))), sc) := by
+  set st := Val.pair (.pair (.nat len) (.pair (.nat cw) (.nat C))) prev
+  set pkg := Val.pair (.nat m) (.pair (.nat B₁) hist)
+  have hFcc : 25 ≤ Fc := by clear * - hFc; omega
+  have hv0 : evalDTM Fc [st, pkg] (.var 0) = some (st, 1) := evalDTM_var' hFcc
+  have his : evalDTM Fc [st, pkg] (.uop .isPair (.var 0)) = some (.nat 1, 2) :=
+    evalDTM_uop hv0 (by clear * - hFcc; dsimp [uopCost]; omega)
+  set Fc1 := Fc - 3
+  have hFc1c : 19 ≤ Fc1 := by clear * - hFcc; dsimp [Fc1]; omega
+  have hv0' : evalDTM Fc1 [st, pkg] (.var 0) = some (st, 1) := evalDTM_var' hFc1c
+  have hlenE := evalDTM_fst' (evalDTM_fst' hv0' hFc1c) hFc1c
+  have hFc1_3 : 16 ≤ Fc1 - 3 := by clear * - hFc1c; omega
+  have hv1' : evalDTM (Fc1 - 3) [st, pkg] (.var 1) = some (pkg, 1) := evalDTM_var' hFc1_3
+  have hmE := evalDTM_fst' hv1' hFc1_3
+  have hltE : evalDTM Fc1 [st, pkg]
+      (.bop .ltNat (.uop .fst (.uop .fst (.var 0))) (.uop .fst (.var 1))) =
+      some (Val.ofBool (decide (len < m)), 5 + (Nat.size len + Nat.size m + 1)) := by
+    have h := evalDTM_bop (op := .ltNat) hlenE hmE (by clear * - hFc; dsimp [bopCost, Val.toNat, Fc1]; omega)
+    have hev : evalBOp .ltNat (.nat len) (.nat m) = Val.ofBool (decide (len < m)) := by
+      by_cases hlm : len < m <;> simp [evalBOp, Val.toNat, hlm]
+    simpa [hev, bopCost, Val.toNat] using h
+  set slt := 5 + (Nat.size len + Nat.size m + 1)
+  by_cases hlm : len < m
+  · set Fc2 := Fc1 - (slt + 1)
+    have hFc2c : 12 ≤ Fc2 := by clear * - hFc; dsimp [Fc2, Fc1, slt]; omega
+    have hv0'' : evalDTM Fc2 [st, pkg] (.var 0) = some (st, 1) := evalDTM_var' hFc2c
+    have hcwE := evalDTM_fst' (evalDTM_snd' (evalDTM_fst' hv0'' hFc2c) hFc2c) hFc2c
+    have hFc2_4 : 8 ≤ Fc2 - 4 := by clear * - hFc2c; omega
+    have hv1'' : evalDTM (Fc2 - 4) [st, pkg] (.var 1) = some (pkg, 1) := evalDTM_var' hFc2_4
+    have hB1E := evalDTM_fst' (evalDTM_snd' hv1'' hFc2_4) hFc2_4
+    have hleE : evalDTM Fc2 [st, pkg]
+        (.bop .leNat (.uop .fst (.uop .snd (.uop .fst (.var 0)))) (.uop .fst (.uop .snd (.var 1)))) =
+        some (Val.ofBool (decide (cw ≤ B₁)), 7 + (Nat.size cw + Nat.size B₁ + 1)) := by
+      have h := evalDTM_bop (op := .leNat) hcwE hB1E
+        (by clear * - hFc; dsimp [bopCost, Val.toNat, Fc2, Fc1, slt]; omega)
+      have hev : evalBOp .leNat (.nat cw) (.nat B₁) = Val.ofBool (decide (cw ≤ B₁)) := by
+        by_cases hcb : cw ≤ B₁ <;> simp [evalBOp, Val.toNat, hcb]
+      simpa [hev, bopCost, Val.toNat] using h
+    set sle := 7 + (Nat.size cw + Nat.size B₁ + 1)
+    by_cases hcb : cw ≤ B₁
+    · have hc0 : evalDTM (Fc2 - (sle + 1)) [st, pkg] (.const (.nat 0)) = some (.nat 0, 1) :=
+        evalDTM_const' (by clear * - hFc; dsimp [Fc2, Fc1, slt, sle]; omega : 4 ≤ Fc2 - (sle + 1))
+      have hite0 : evalDTM Fc [st, pkg] lookupHistCondProg =
+          some (.nat 0, 2 + (slt + (sle + 1 + 1) + 1) + 1) :=
+        evalDTM_ite_true' his rfl (evalDTM_ite_true' hltE (by simp [hlm])
+          (evalDTM_ite_true' hleE (by simp [hcb]) hc0))
+      refine ⟨2 + (slt + (sle + 1 + 1) + 1) + 1, by clear * -; dsimp [slt, sle]; omega, ?_⟩
+      simpa [hlm, hcb, Val.ofBool] using hite0
+    · have hc1 : evalDTM (Fc2 - (sle + 1)) [st, pkg] (.const (.nat 1)) = some (.nat 1, 1) :=
+        evalDTM_const' (by clear * - hFc; dsimp [Fc2, Fc1, slt, sle]; omega : 4 ≤ Fc2 - (sle + 1))
+      have hite0 : evalDTM Fc [st, pkg] lookupHistCondProg =
+          some (.nat 1, 2 + (slt + (sle + 1 + 1) + 1) + 1) :=
+        evalDTM_ite_true' his rfl (evalDTM_ite_true' hltE (by simp [hlm])
+          (evalDTM_ite_false' hleE (by simp [hcb]) hc1))
+      refine ⟨2 + (slt + (sle + 1 + 1) + 1) + 1, by clear * -; dsimp [slt, sle]; omega, ?_⟩
+      simpa [hlm, hcb, Val.ofBool] using hite0
+  · have hc1 : evalDTM (Fc1 - (slt + 1)) [st, pkg] (.const (.nat 1)) = some (.nat 1, 1) :=
+      evalDTM_const' (by clear * - hFc; dsimp [Fc1, slt]; omega : 4 ≤ Fc1 - (slt + 1))
+    have hite0 : evalDTM Fc [st, pkg] lookupHistCondProg = some (.nat 1, 2 + (slt + 1 + 1) + 1) :=
+      evalDTM_ite_true' his rfl (evalDTM_ite_false' hltE (by simp [hlm]) hc1)
+    refine ⟨2 + (slt + 1 + 1) + 1, by clear * -; dsimp [slt]; omega, ?_⟩
+    simpa [hlm, Val.ofBool] using hite0
+
 /-- Exact evaluation and step bound for `lookupHistProg` on any `HistBounded m maxCw k hist`. -/
 theorem evalDTM_lookupHistProg {m B₁ maxCw k fuel : Nat} {hist : Val}
     (hb : HistBounded m maxCw k hist)
@@ -1468,6 +1573,7 @@ theorem evalDTM_lookupHistProg {m B₁ maxCw k fuel : Nat} {hist : Val}
         some (.nat (lookupHistPure m B₁ hist), s) := by
   set pkg := Val.pair (.nat m) (.pair (.nat B₁) hist)
   set perStep := 4 * Nat.size maxCw + 4 * Nat.size B₁ + 4 * Nat.size m + 30
+  have hper_ge : 30 ≤ perStep := by dsimp [perStep]; omega
   -- First prove the `whileLoop` invariant by induction on `k`.
   have hloop : ∀ (j : Nat) (cur : Val), HistBounded m maxCw j cur →
       ∃ (res : Val) (s : Nat), s ≤ (j + 1) * perStep ∧
@@ -1492,8 +1598,7 @@ theorem evalDTM_lookupHistProg {m B₁ maxCw k fuel : Nat} {hist : Val}
                     some (.nat 0, 4) := by
                   have his : evalDTM (perStep - 1) [.nat 0, pkg] (.uop .isPair (.var 0)) =
                       some (.nat 0, 2) :=
-                    evalDTM_uop (evalDTM_var (by dsimp [perStep]; omega))
-                      (by dsimp [uopCost, perStep]; omega)
+                    evalDTM_uop (evalDTM_var (by omega)) (by dsimp [uopCost, perStep]; omega)
                   exact evalDTM_ite_false his rfl (evalDTM_const (by dsimp [perStep]; omega))
                     (by dsimp [perStep]; omega)
                 simp only [Nat.zero_add, Nat.one_mul, h1, ↓reduceDIte, hcond, Val.toBool,
@@ -1502,174 +1607,48 @@ theorem evalDTM_lookupHistProg {m B₁ maxCw k fuel : Nat} {hist : Val}
         | _ => exact False.elim hcur
     | succ j ih =>
         intro cur hcur
-        cases cur with
-        | pair a prev =>
-            cases a with
-            | pair a1 a2 =>
-                cases a1 with
-                | nat len =>
-                    cases a2 with
-                    | pair b1 b2 =>
-                        cases b1 with
-                        | nat cw =>
-                            cases b2 with
-                            | nat C =>
-                                rcases hcur with ⟨hlen, hcw, hprev⟩
-                                have hszlen : Nat.size len ≤ Nat.size m := Nat.size_le_size hlen
-                                have hszcw : Nat.size cw ≤ Nat.size maxCw := Nat.size_le_size hcw
-                                set Fw := (j + 1 + 1) * perStep
-                                set st := Val.pair (.pair (.nat len) (.pair (.nat cw) (.nat C))) prev
-                                have hFw : 2 * perStep ≤ Fw := by dsimp [Fw]; nlinarith
-                                -- Evaluate `lookupHistCondProg` on `st :: [pkg]`
-                                have hcond_eval : ∃ sc ≤ perStep - 8,
-                                    evalDTM (Fw - 1) [st, pkg] lookupHistCondProg =
-                                      some (Val.ofBool (!(decide (len < m ∧ cw ≤ B₁))), sc) := by
-                                  set Fc := Fw - 1
-                                  have his : evalDTM Fc [st, pkg] (.uop .isPair (.var 0)) =
-                                      some (.nat 1, 2) :=
-                                    evalDTM_uop (evalDTM_var (by dsimp [Fc, perStep]; omega))
-                                      (by dsimp [uopCost, Fc, perStep]; omega)
-                                  set Fc1 := Fc - 3
-                                  have hlenE : evalDTM Fc1 [st, pkg]
-                                      (.uop .fst (.uop .fst (.var 0))) = some (.nat len, 3) := by
-                                    have a : evalDTM Fc1 [st, pkg] (.uop .fst (.var 0)) =
-                                        some (.pair (.nat len) (.pair (.nat cw) (.nat C)), 2) :=
-                                      evalDTM_uop (evalDTM_var (by dsimp [Fc1, Fc, perStep]; omega))
-                                        (by dsimp [uopCost, Fc1, Fc, perStep]; omega)
-                                    exact evalDTM_uop a (by dsimp [uopCost, Fc1, Fc, perStep]; omega)
-                                  have hmE : evalDTM (Fc1 - 3) [st, pkg] (.uop .fst (.var 1)) =
-                                      some (.nat m, 2) :=
-                                    evalDTM_uop (evalDTM_var (by dsimp [Fc1, Fc, perStep]; omega))
-                                      (by dsimp [uopCost, Fc1, Fc, perStep]; omega)
-                                  have hltE : evalDTM Fc1 [st, pkg]
-                                      (.bop .ltNat (.uop .fst (.uop .fst (.var 0)))
-                                        (.uop .fst (.var 1))) =
-                                      some (Val.ofBool (decide (len < m)),
-                                        5 + (Nat.size len + Nat.size m + 1)) := by
-                                    have h := evalDTM_bop (op := .ltNat) hlenE hmE
-                                      (by dsimp [bopCost, Val.toNat, Fc1, Fc, perStep]; omega)
-                                    have hev : evalBOp .ltNat (.nat len) (.nat m) =
-                                        Val.ofBool (decide (len < m)) := by
-                                      by_cases hlm : len < m <;> simp [evalBOp, Val.toNat, hlm]
-                                    simpa [hev, bopCost, Val.toNat] using h
-                                  set slt := 5 + (Nat.size len + Nat.size m + 1)
-                                  by_cases hlm : len < m
-                                  · set Fc2 := Fc1 - (slt + 1)
-                                    have hcwE : evalDTM Fc2 [st, pkg]
-                                        (.uop .fst (.uop .snd (.uop .fst (.var 0)))) =
-                                        some (.nat cw, 4) := by
-                                      have a : evalDTM Fc2 [st, pkg] (.uop .fst (.var 0)) =
-                                          some (.pair (.nat len) (.pair (.nat cw) (.nat C)), 2) :=
-                                        evalDTM_uop (evalDTM_var (by dsimp [Fc2, Fc1, Fc, slt, perStep]; omega))
-                                          (by dsimp [uopCost, Fc2, Fc1, Fc, slt, perStep]; omega)
-                                      have b : evalDTM Fc2 [st, pkg]
-                                          (.uop .snd (.uop .fst (.var 0))) =
-                                          some (.pair (.nat cw) (.nat C), 3) :=
-                                        evalDTM_uop a (by dsimp [uopCost, Fc2, Fc1, Fc, slt, perStep]; omega)
-                                      exact evalDTM_uop b (by dsimp [uopCost, Fc2, Fc1, Fc, slt, perStep]; omega)
-                                    have hB1E : evalDTM (Fc2 - 4) [st, pkg]
-                                        (.uop .fst (.uop .snd (.var 1))) = some (.nat B₁, 3) := by
-                                      have a : evalDTM (Fc2 - 4) [st, pkg] (.uop .snd (.var 1)) =
-                                          some (.pair (.nat B₁) hist, 2) :=
-                                        evalDTM_uop (evalDTM_var (by dsimp [Fc2, Fc1, Fc, slt, perStep]; omega))
-                                          (by dsimp [uopCost, Fc2, Fc1, Fc, slt, perStep]; omega)
-                                      exact evalDTM_uop a (by dsimp [uopCost, Fc2, Fc1, Fc, slt, perStep]; omega)
-                                    have hleE : evalDTM Fc2 [st, pkg]
-                                        (.bop .leNat (.uop .fst (.uop .snd (.uop .fst (.var 0))))
-                                          (.uop .fst (.uop .snd (.var 1)))) =
-                                        some (Val.ofBool (decide (cw ≤ B₁)),
-                                          7 + (Nat.size cw + Nat.size B₁ + 1)) := by
-                                      have h := evalDTM_bop (op := .leNat) hcwE hB1E
-                                        (by dsimp [bopCost, Val.toNat, Fc2, Fc1, Fc, slt, perStep]; omega)
-                                      have hev : evalBOp .leNat (.nat cw) (.nat B₁) =
-                                          Val.ofBool (decide (cw ≤ B₁)) := by
-                                        by_cases hcb : cw ≤ B₁ <;> simp [evalBOp, Val.toNat, hcb]
-                                      simpa [hev, bopCost, Val.toNat] using h
-                                    set sle := 7 + (Nat.size cw + Nat.size B₁ + 1)
-                                    by_cases hcb : cw ≤ B₁
-                                    · have hite0 : evalDTM Fc [st, pkg] lookupHistCondProg =
-                                          some (.nat 0, 2 + (slt + (sle + 1 + 1) + 1) + 1) :=
-                                        evalDTM_ite_true his rfl
-                                          (evalDTM_ite_true hltE (by simp [hlm])
-                                            (evalDTM_ite_true hleE (by simp [hcb])
-                                              (evalDTM_const (by dsimp [Fc2, Fc1, Fc, slt, sle, perStep]; omega))
-                                              (by dsimp [Fc2, Fc1, Fc, slt, sle, perStep]; omega))
-                                            (by dsimp [Fc1, Fc, slt, sle, perStep]; omega))
-                                          (by dsimp [Fc, slt, sle, perStep]; omega)
-                                      refine ⟨2 + (slt + (sle + 1 + 1) + 1) + 1,
-                                        by dsimp [slt, sle, perStep]; omega, ?_⟩
-                                      simpa [hlm, hcb, Val.ofBool] using hite0
-                                    · have hite0 : evalDTM Fc [st, pkg] lookupHistCondProg =
-                                          some (.nat 1, 2 + (slt + (sle + 1 + 1) + 1) + 1) :=
-                                        evalDTM_ite_true his rfl
-                                          (evalDTM_ite_true hltE (by simp [hlm])
-                                            (evalDTM_ite_false hleE (by simp [hcb])
-                                              (evalDTM_const (by dsimp [Fc2, Fc1, Fc, slt, sle, perStep]; omega))
-                                              (by dsimp [Fc2, Fc1, Fc, slt, sle, perStep]; omega))
-                                            (by dsimp [Fc1, Fc, slt, sle, perStep]; omega))
-                                          (by dsimp [Fc, slt, sle, perStep]; omega)
-                                      refine ⟨2 + (slt + (sle + 1 + 1) + 1) + 1,
-                                        by dsimp [slt, sle, perStep]; omega, ?_⟩
-                                      simpa [hlm, hcb, Val.ofBool] using hite0
-                                  · have hite0 : evalDTM Fc [st, pkg] lookupHistCondProg =
-                                        some (.nat 1, 2 + (slt + 1 + 1) + 1) :=
-                                      evalDTM_ite_true his rfl
-                                        (evalDTM_ite_false hltE (by simp [hlm])
-                                          (evalDTM_const (by dsimp [Fc1, Fc, slt, perStep]; omega))
-                                          (by dsimp [Fc1, Fc, slt, perStep]; omega))
-                                        (by dsimp [Fc, slt, perStep]; omega)
-                                    refine ⟨2 + (slt + 1 + 1) + 1,
-                                      by dsimp [slt, perStep]; omega, ?_⟩
-                                    simpa [hlm, Val.ofBool] using hite0
-                                rcases hcond_eval with ⟨sc, hsc, hcond⟩
-                                by_cases hhit : len < m ∧ cw ≤ B₁
-                                · refine ⟨st, sc + 1, by dsimp [perStep] at hsc hFw; omega, ?_,
-                                      ⟨j + 1, hlen, hcw, hprev⟩, ?_⟩
-                                  · rw [evalWhile]
-                                    have hvc : (Val.ofBool (!decide (len < m ∧ cw ≤ B₁))).toBool = false := by
-                                      simp [hhit]
-                                    have h1 : 1 ≤ Fw := by dsimp [perStep] at hFw; omega
-                                    have h2 : sc + 1 ≤ Fw := by dsimp [perStep] at hsc hFw; omega
-                                    simp only [h1, ↓reduceDIte, hcond, hvc, Bool.not_false, ↓reduceIte, h2]
-                                  · simp [st, lookupHistPure, hhit]
-                                · rcases ih prev hprev with ⟨res, s', hs', hw', hresB, hres⟩
-                                  have hrem : s' ≤ Fw - (sc + 2 + 1) := by
-                                    have hFexp : Fw = (j + 1) * perStep + perStep := by
-                                      dsimp [Fw]; ring
-                                    omega
-                                  have hw'' := (evalDTM_evalWhile_exact_fuel _).1 _ _ _ _ _ _ hw'
-                                    (Fw - (sc + 2 + 1)) hrem
-                                  have hbody : evalDTM (Fw - (sc + 1)) [st, pkg] (.uop .snd (.var 0)) =
-                                      some (prev, 2) :=
-                                    evalDTM_uop (evalDTM_var (by dsimp [perStep] at hsc hFw; omega))
-                                      (by dsimp [uopCost, perStep] at hsc hFw ⊢; omega)
-                                  refine ⟨res, sc + 2 + s' + 1, ?_, ?_, hresB, ?_⟩
-                                  · have hFexp : Fw = (j + 1) * perStep + perStep := by
-                                      dsimp [Fw]; ring
-                                    omega
-                                  · rw [evalWhile]
-                                    have h1 : 1 ≤ Fw := by dsimp [perStep] at hFw; omega
-                                    have h2 : sc + 1 ≤ Fw := by dsimp [perStep] at hsc hFw; omega
-                                    have h3 : sc + 2 + 1 ≤ Fw := by dsimp [perStep] at hsc hFw; omega
-                                    have h4 : sc + 2 + s' + 1 ≤ Fw := by
-                                      have hFexp : Fw = (j + 1) * perStep + perStep := by
-                                        dsimp [Fw]; ring
-                                      omega
-                                    simp only [h1, ↓reduceDIte, hcond, hhit, decide_false,
-                                      Bool.not_false, Val.toBool_ofBool, Bool.not_true,
-                                      Bool.false_eq_true, ↓reduceIte, h2, hbody, h3, hw'', h4]
-                                  · simp [st, lookupHistPure, hhit, hres]
-                            | _ => exact False.elim hcur
-                        | _ => exact False.elim hcur
-                    | _ => exact False.elim hcur
-                | _ => exact False.elim hcur
-            | _ => exact False.elim hcur
-        | _ => exact False.elim hcur
+        rcases histBounded_succ_inv hcur with ⟨len, cw, C, prev, rfl, hlen, hcw, hprev⟩
+        have hszlen : Nat.size len ≤ Nat.size m := Nat.size_le_size hlen
+        have hszcw : Nat.size cw ≤ Nat.size maxCw := Nat.size_le_size hcw
+        set Fw := (j + 1 + 1) * perStep
+        set st := Val.pair (.pair (.nat len) (.pair (.nat cw) (.nat C))) prev
+        have hFw : 2 * perStep ≤ Fw := by
+          dsimp [Fw]; rw [Nat.add_mul, Nat.one_mul, Nat.two_mul]
+          exact Nat.add_le_add_right (Nat.le_mul_of_pos_left perStep (Nat.succ_pos j)) perStep
+        have hcond_req : Nat.size len + Nat.size m + Nat.size cw + Nat.size B₁ + 25 ≤ Fw - 1 := by
+          dsimp [perStep] at hFw ⊢; omega
+        rcases lookupHistCondProg_eval (C := C) (prev := prev) (hist := hist) hcond_req with
+          ⟨sc, hsc0, hcond0⟩
+        have hcond : evalDTM (Fw - 1) [st, pkg] lookupHistCondProg =
+            some (Val.ofBool (!(decide (len < m ∧ cw ≤ B₁))), sc) := hcond0
+        have hsc : sc ≤ perStep - 5 := by dsimp [perStep]; omega
+        have hFexp : Fw = (j + 1) * perStep + perStep := by dsimp [Fw]; rw [Nat.add_mul, Nat.one_mul]
+        by_cases hhit : len < m ∧ cw ≤ B₁
+        · refine ⟨st, sc + 1, by dsimp [perStep] at hsc hFw; omega, ?_, ⟨j + 1, hlen, hcw, hprev⟩, ?_⟩
+          · rw [evalWhile]
+            have hvc : (Val.ofBool (!decide (len < m ∧ cw ≤ B₁))).toBool = false := by simp [hhit]
+            have h1 : 1 ≤ Fw := by omega
+            have h2 : sc + 1 ≤ Fw := by omega
+            simp only [h1, ↓reduceDIte, hcond, hvc, Bool.not_false, ↓reduceIte, h2]
+          · simp [st, lookupHistPure, hhit]
+        · rcases ih prev hprev with ⟨res, s', hs', hw', hresB, hres⟩
+          have hrem : s' ≤ Fw - (sc + 2 + 1) := by omega
+          have hw'' := (evalDTM_evalWhile_exact_fuel _).1 _ _ _ _ _ _ hw' (Fw - (sc + 2 + 1)) hrem
+          have hbody : evalDTM (Fw - (sc + 1)) [st, pkg] (.uop .snd (.var 0)) = some (prev, 2) :=
+            evalDTM_uop (evalDTM_var (by omega)) (by dsimp [uopCost]; omega)
+          refine ⟨res, sc + 2 + s' + 1, by omega, ?_, hresB, ?_⟩
+          · rw [evalWhile]
+            have h1 : 1 ≤ Fw := by omega
+            have h2 : sc + 1 ≤ Fw := by omega
+            have h3 : sc + 2 + 1 ≤ Fw := by omega
+            have h4 : sc + 2 + s' + 1 ≤ Fw := by omega
+            simp only [h1, ↓reduceDIte, hcond, hhit, decide_false, Bool.not_false,
+              Val.toBool_ofBool, Bool.not_true, Bool.false_eq_true, ↓reduceIte, h2, hbody, h3, hw'', h4]
+          · simp [st, lookupHistPure, hhit, hres]
   rcases hloop k hist hb with ⟨res, sw, hsw, hweval, ⟨j', hj'⟩, hres⟩
   have hinit : evalDTM fuel [pkg] (.uop .snd (.uop .snd (.var 0))) = some (hist, 3) := by
     have a : evalDTM fuel [pkg] (.uop .snd (.var 0)) = some (.pair (.nat B₁) hist, 2) :=
-      evalDTM_uop (evalDTM_var (by dsimp [perStep] at hf; omega))
-        (by dsimp [uopCost, perStep] at hf ⊢; omega)
+      evalDTM_uop (evalDTM_var (by omega)) (by dsimp [uopCost, perStep] at hf ⊢; omega)
     exact evalDTM_uop a (by dsimp [uopCost, perStep] at hf ⊢; omega)
   have hweval' := (evalDTM_evalWhile_exact_fuel _).1 _ _ _ _ _ _ hweval (fuel - 4) (by omega)
   have hwl : evalDTM fuel [pkg]
@@ -1839,10 +1818,12 @@ theorem t_le_linear_T {t T : Nat → Nat} (hgap : TimeHierarchyGap t T) :
   by_cases hn : n < N
   · have := hB n hn; omega
   · have hT := hN n (by omega)
-    have hpos : 1 ≤ Nat.log 2 (t n + 2) + 1 := Nat.succ_pos _
+    simp only [Nat.one_mul] at hT
     have hmul : t n + 1 ≤ (t n + 1) * (Nat.log 2 (t n + 2) + 1) :=
-      Nat.le_mul_of_pos_right _ hpos
-    nlinarith
+      Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
+    have hB2 := Nat.le_mul_of_pos_left (T n) (Nat.succ_pos B)
+    exact le_trans (Nat.le_succ (t n))
+      (le_trans hmul (le_trans hT (le_trans hB2 (Nat.le_add_right _ _))))
 
 /-- Quadratic lower bound on cumulative lookback work: `k ^ 2 ≤ 2 * ghsCumWork t T k`.
 Used via AM-GM (`H * L ≤ H ^ 2 + L ^ 2`) to amortize `O(log n + log B₁)` comparisons in
@@ -1857,10 +1838,12 @@ theorem sq_le_two_mul_ghsCumWork (t T : Nat → Nat) (k : Nat) :
         unfold stepWork; dsimp only
         have h1 : 1 ≤ (ghsCumWork t T k).size + (T (wordOfIdx k).length).size +
             (wordOfIdx k).length.size + 1 := by omega
-        have h2 : k + 1 ≤ (k + 1) * ((ghsCumWork t T k).size + (T (wordOfIdx k).length).size +
-            (wordOfIdx k).length.size + 1) := Nat.le_mul_of_pos_right _ h1
+        have h2 := Nat.le_mul_of_pos_right (k + 1) h1
         omega
-      nlinarith
+      have hsq : (k + 1) ^ 2 = k ^ 2 + 2 * k + 1 := by
+        rw [Nat.pow_two (k + 1)]; simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]
+        rw [← Nat.pow_two k]; omega
+      omega
 
 private theorem size_le_self (a : Nat) : a.size ≤ a := by
   apply Nat.size_le.mpr
@@ -1874,14 +1857,22 @@ private theorem size_sq_le_linear (m : Nat) : m.size ^ 2 ≤ 36 * (m + 1) := by
 
 private theorem two_mul_le_sq_add_sq (a b : Nat) : 2 * a * b ≤ a ^ 2 + b ^ 2 := by
   rcases le_total a b with hab | hba
-  · have h2 : a * a + b * b = (b - a) * (b - a) + 2 * a * b := by zify [hab]; ring
-    nlinarith
-  · have h2 : a * a + b * b = (a - b) * (a - b) + 2 * a * b := by zify [hba]; ring
-    nlinarith
+  · have hb : b = a + (b - a) := (Nat.add_sub_cancel' hab).symm
+    rw [Nat.pow_two, Nat.pow_two, hb]
+    simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc, Nat.mul_comm a (b - a)]
+    omega
+  · have ha : a = b + (a - b) := (Nat.add_sub_cancel' hba).symm
+    rw [Nat.pow_two, Nat.pow_two, ha]
+    simp only [Nat.add_mul, Nat.mul_add, Nat.mul_assoc, Nat.mul_comm b (a - b)]
+    omega
 
 private theorem sq2_le (a b : Nat) : (a + b) ^ 2 ≤ 2 * (a ^ 2 + b ^ 2) := by
   have h := two_mul_le_sq_add_sq a b
-  have h3 : (a + b) ^ 2 = a ^ 2 + 2 * a * b + b ^ 2 := by ring
+  have h3 : (a + b) ^ 2 = a ^ 2 + 2 * a * b + b ^ 2 := by
+    rw [Nat.pow_two (a + b)]
+    simp only [Nat.add_mul, Nat.mul_add, Nat.mul_comm b a, Nat.mul_assoc 2 a b]
+    rw [← Nat.pow_two a, ← Nat.pow_two b]
+    omega
   omega
 
 private theorem sq5_le (a b c d e : Nat) :
@@ -1900,14 +1891,7 @@ private theorem ghsCumWork_le_cubic {t T : Nat → Nat}
     {c₀ : Nat} (htT : ∀ n, t n ≤ c₀ * T n + c₀) (k : Nat) :
     ∀ j ≤ k, ghsCumWork t T j ≤ 100 * (j + 1) ^ 3 * ((c₀ + 2) * (T (wordOfIdx k).length + 2)) := by
   set M := (c₀ + 2) * (T (wordOfIdx k).length + 2)
-  have hM4 : 4 ≤ M := by dsimp [M]; nlinarith
-  have hsz_mul : ∀ a b, Nat.size (a * b) ≤ Nat.size a + Nat.size b + 1 := by
-    intro a b
-    apply Nat.size_le.mpr
-    have hmul := Nat.mul_lt_mul_of_lt_of_lt (Nat.lt_size_self a) (Nat.lt_size_self b)
-    rw [← Nat.pow_add] at hmul
-    have hp := Nat.pow_le_pow_right (by omega : 1 ≤ 2) (Nat.le_succ (Nat.size a + Nat.size b))
-    omega
+  have hM4 : 4 ≤ M := Nat.mul_le_mul (by omega : 2 ≤ c₀ + 2) (by omega : 2 ≤ T (wordOfIdx k).length + 2)
   intro j hj
   induction j with
   | zero => simp [ghsCumWork, ghsHistState]
@@ -1915,51 +1899,50 @@ private theorem ghsCumWork_le_cubic {t T : Nat → Nat}
       have hcw_j := ih (by omega)
       rw [ghsCumWork_succ]
       set mj := (wordOfIdx j).length
-      have hmj_le_mk : mj ≤ (wordOfIdx k).length := wordOfIdx_length_mono (by omega)
       have hmj_le_j : mj ≤ j := wordOfIdx_length_le j
-      have hTmj : T mj ≤ T (wordOfIdx k).length := hTmono _ _ hmj_le_mk
-      have htmj : t mj ≤ c₀ * T (wordOfIdx k).length + c₀ := by
-        have := htT mj; nlinarith
-      have hTmj_M : T mj + 2 ≤ M := by dsimp [M]; nlinarith
-      have htmj_M : t mj ≤ M := by dsimp [M]; nlinarith
-      have hsz_cw : Nat.size (ghsCumWork t T j) ≤ 15 + 3 * (j + 2) + M := by
-        have h1 : Nat.size (ghsCumWork t T j) ≤ Nat.size (100 * (j + 1) ^ 3 * M) :=
-          Nat.size_le_size hcw_j
-        have h2 := hsz_mul (100 * (j + 1) ^ 3) M
-        have h3 := hsz_mul 100 ((j + 1) ^ 3)
-        have hpow : (j + 1) ^ 3 = (j + 1) * ((j + 1) * (j + 1)) := by ring
-        have h4 : Nat.size ((j + 1) ^ 3) ≤ 3 * Nat.size (j + 1) + 2 := by
-          rw [hpow]
-          have ha := hsz_mul (j + 1) ((j + 1) * (j + 1))
-          have hb := hsz_mul (j + 1) (j + 1)
-          omega
-        have hsz100 : Nat.size 100 = 7 := by decide
-        have hszj : Nat.size (j + 1) ≤ j + 2 := nat_size_le_succ (j + 1)
-        have hszM : Nat.size M ≤ M + 1 := nat_size_le_succ M
+      have hTmj : T mj ≤ T (wordOfIdx k).length := hTmono _ _ (wordOfIdx_length_mono (by omega))
+      have htmj : t mj ≤ c₀ * T (wordOfIdx k).length + c₀ :=
+        le_trans (htT mj) (Nat.add_le_add_right (Nat.mul_le_mul_left c₀ hTmj) c₀)
+      have hTmj_M : T mj + 2 ≤ M :=
+        le_trans (by omega) (Nat.le_mul_of_pos_left _ (by omega : 1 ≤ c₀ + 2))
+      have htmj_M : t mj ≤ M := by
+        have := nat_mul_succ_add2_le c₀ (T (wordOfIdx k).length)
+        have := Nat.mul_le_mul_right (T (wordOfIdx k).length + 2) (by omega : c₀ + 1 ≤ c₀ + 2)
         omega
-      have hsz_Tmj : Nat.size (T mj) ≤ M := by have := size_le_self (T mj); omega
-      have hsz_mj : Nat.size mj ≤ j + 1 := by have := size_le_self mj; omega
+      have hsz_cw : Nat.size (ghsCumWork t T j) ≤ 15 + 3 * (j + 2) + M := by
+        have h1 := Nat.size_le_size hcw_j
+        have h2 := nat_size_mul_le (100 * (j + 1) ^ 3) M
+        have h3 := nat_size_mul_le 100 ((j + 1) ^ 3)
+        have h4 : Nat.size ((j + 1) ^ 3) ≤ 3 * Nat.size (j + 1) + 2 := by
+          rw [Nat.pow_succ _ 2, Nat.pow_two]
+          have := nat_size_mul_le ((j + 1) * (j + 1)) (j + 1)
+          have := nat_size_mul_le (j + 1) (j + 1); omega
+        have hsz100 : Nat.size 100 = 7 := by decide
+        have := nat_size_le_succ (j + 1); have := nat_size_le_succ M; omega
+      have := size_le_self (T mj); have := size_le_self mj
       have hsw_le : stepWork t T j (ghsCumWork t T j) ≤ 30 * (j + 1) ^ 2 * M := by
         set X := (j + 1) ^ 2 * M
-        have hdef : stepWork t T j (ghsCumWork t T j) =
-            T mj + t mj + (j + 1) * ((ghsCumWork t T j).size + (T mj).size + mj.size + 1) + 1 := rfl
-        rw [hdef]
-        have hsum : (ghsCumWork t T j).size + (T mj).size + mj.size + 1 ≤
-            4 * (j + 1) + 2 * M + 25 := by omega
-        have hprod : (j + 1) * ((ghsCumWork t T j).size + (T mj).size + mj.size + 1) ≤
-            (j + 1) * (4 * (j + 1) + 2 * M + 25) := Nat.mul_le_mul_left _ hsum
-        have h4 : 4 * (j + 1) + 2 * M + 25 ≤ 25 * (j + 1) * M := by nlinarith
-        have hprod2 : (j + 1) * (4 * (j + 1) + 2 * M + 25) ≤ (j + 1) * (25 * (j + 1) * M) :=
-          Nat.mul_le_mul_left _ h4
-        have hsq : (j + 1) * (25 * (j + 1) * M) = 25 * X := by dsimp [X]; ring
-        have h2M : T mj + t mj + 1 ≤ 3 * X := by
-          have h1 : 1 ≤ (j + 1) ^ 2 := by nlinarith
-          dsimp [X]; nlinarith
-        have h30 : 30 * (j + 1) ^ 2 * M = 30 * X := by dsimp [X]; ring
+        change T mj + t mj + (j + 1) * ((ghsCumWork t T j).size + (T mj).size + mj.size + 1) + 1 ≤ _
+        have hsum : (ghsCumWork t T j).size + (T mj).size + mj.size + 1 ≤ 25 * ((j + 1) * M) := by
+          have ha : 4 * (j + 1) ≤ (j + 1) * M := by
+            rw [Nat.mul_comm 4]; exact Nat.mul_le_mul_left (j + 1) hM4
+          have hb : 2 * M ≤ 2 * ((j + 1) * M) :=
+            Nat.mul_le_mul_left 2 (Nat.le_mul_of_pos_left M (Nat.succ_pos j))
+          have hc : 25 ≤ 22 * ((j + 1) * M) := by
+            have := Nat.le_mul_of_pos_left M (Nat.succ_pos j); omega
+          omega
+        have hsq : (j + 1) * (25 * ((j + 1) * M)) = 25 * X := by
+          dsimp [X]; rw [Nat.mul_left_comm (j + 1) 25, ← Nat.mul_assoc (j + 1), ← Nat.pow_two]
+        have hMX : M ≤ X := Nat.le_mul_of_pos_left M (Nat.one_le_pow _ _ (Nat.succ_pos _))
+        have hprod := Nat.mul_le_mul_left (j + 1) hsum
+        rw [hsq] at hprod
+        have h30 : 30 * (j + 1) ^ 2 * M = 30 * X := Nat.mul_assoc 30 ((j + 1) ^ 2) M
         omega
       have hdiff : 100 * (j + 1) ^ 3 * M + 30 * (j + 1) ^ 2 * M ≤ 100 * (j + 1 + 1) ^ 3 * M := by
-        have h1 : (j + 1 + 1) ^ 3 = (j + 1) ^ 3 + 3 * (j + 1) ^ 2 + 3 * (j + 1) + 1 := by ring
-        nlinarith
+        rw [← Nat.add_mul]
+        refine Nat.mul_le_mul_right M ?_
+        rw [Nat.pow_succ, Nat.pow_two, Nat.pow_succ, Nat.pow_two]
+        simp only [Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
       omega
 
 /-- Amortized upper bound: the `stepWorkProg` step cost at `(k, ghsCumWork t T k)` is bounded by
@@ -1988,27 +1971,21 @@ private theorem stepWorkProg_cost_le_mul_stepWork {t T : Nat → Nat}
   have hw_tm : tm + 1 ≤ w := by omega
   have hw_k : k + 2 ≤ w := by
     have h1 : 1 ≤ cw.size + Tm.size + m.size + 1 := by omega
-    have h2 : k + 1 ≤ (k + 1) * (cw.size + Tm.size + m.size + 1) := Nat.le_mul_of_pos_right _ h1
+    have h2 := Nat.le_mul_of_pos_right (k + 1) h1
     omega
   have hw_le_CW : w ≤ CW := Nat.le_mul_of_pos_left w (by omega)
   have hCW_pos : 1 ≤ CW := by dsimp [CW]; exact Nat.mul_pos (by omega) (by omega)
   have hcw_le : cw ≤ 100 * (k + 1) ^ 3 * M := ghsCumWork_le_cubic hTmono htT k k (le_refl k)
-  have hsz_mul : ∀ a b, Nat.size (a * b) ≤ Nat.size a + Nat.size b + 1 := by
-    intro a b
-    apply Nat.size_le.mpr
-    have hmul := Nat.mul_lt_mul_of_lt_of_lt (Nat.lt_size_self a) (Nat.lt_size_self b)
-    rw [← Nat.pow_add] at hmul
-    have hp := Nat.pow_le_pow_right (by omega : 1 ≤ 2) (Nat.le_succ (Nat.size a + Nat.size b))
-    omega
   have hsz_cw : cw.size ≤ 12 + 3 * (k + 1).size + M.size := by
     have h1 : cw.size ≤ (100 * (k + 1) ^ 3 * M).size := Nat.size_le_size hcw_le
-    have h2 := hsz_mul (100 * (k + 1) ^ 3) M
-    have h3 := hsz_mul 100 ((k + 1) ^ 3)
-    have hpow : (k + 1) ^ 3 = (k + 1) * ((k + 1) * (k + 1)) := by ring
+    have h2 := nat_size_mul_le (100 * (k + 1) ^ 3) M
+    have h3 := nat_size_mul_le 100 ((k + 1) ^ 3)
+    have hpow : (k + 1) ^ 3 = (k + 1) * ((k + 1) * (k + 1)) := by
+      rw [Nat.pow_succ, Nat.pow_two, Nat.mul_comm _ (k + 1)]
     have h4 : ((k + 1) ^ 3).size ≤ 3 * (k + 1).size + 2 := by
       rw [hpow]
-      have ha := hsz_mul (k + 1) ((k + 1) * (k + 1))
-      have hb := hsz_mul (k + 1) (k + 1)
+      have ha := nat_size_mul_le (k + 1) ((k + 1) * (k + 1))
+      have hb := nat_size_mul_le (k + 1) (k + 1)
       omega
     have hsz100 : Nat.size 100 = 7 := by decide
     omega
@@ -2020,7 +1997,7 @@ private theorem stepWorkProg_cost_le_mul_stepWork {t T : Nat → Nat}
       8 * (Tm.size ^ 2 + tm.size ^ 2 + M.size ^ 2 + 16 * (k + 1).size ^ 2 + 196) := by
     have h0 := Nat.pow_le_pow_left hsz_sum 2
     have h5 := sq5_le Tm.size tm.size M.size (4 * (k + 1).size) 14
-    have h4k : (4 * (k + 1).size) ^ 2 = 16 * (k + 1).size ^ 2 := by ring
+    have h4k : (4 * (k + 1).size) ^ 2 = 16 * (k + 1).size ^ 2 := by rw [Nat.mul_pow]
     have h14 : (14 : Nat) ^ 2 = 196 := by decide
     omega
   have hTm2 := size_sq_le_linear Tm
@@ -2029,8 +2006,8 @@ private theorem stepWorkProg_cost_le_mul_stepWork {t T : Nat → Nat}
   have hk2 := size_sq_le_linear (k + 1)
   have hM_le : M + 1 ≤ 3 * CW := by
     have h1 : Tm + 2 ≤ 2 * w := by omega
-    have h2 : (c₀ + 2) * (Tm + 2) ≤ (c₀ + 2) * (2 * w) := Nat.mul_le_mul_left _ h1
-    have h4 : (c₀ + 2) * (2 * w) = 2 * CW := by dsimp [CW]; ring
+    have h2 := Nat.mul_le_mul_left (c₀ + 2) h1
+    have h4 : (c₀ + 2) * (2 * w) = 2 * CW := by dsimp [CW]; rw [Nat.mul_left_comm]
     dsimp [M]; omega
   have h60_sq : 60 * (Tm.size + tm.size + cw.size + k.size + 2) ^ 2 ≤ 480000 * CW := by
     have hinner : Tm.size ^ 2 + tm.size ^ 2 + M.size ^ 2 + 16 * (k + 1).size ^ 2 + 196 ≤
@@ -2039,7 +2016,8 @@ private theorem stepWorkProg_cost_le_mul_stepWork {t T : Nat → Nat}
   have hT_term : tc_T.coeff * (Tm + 1) ≤ tc_T.coeff * w := Nat.mul_le_mul_left _ hw_Tm
   have ht_term : tc_t.coeff * (tm + 1) ≤ tc_t.coeff * w := Nat.mul_le_mul_left _ hw_tm
   have hdist : (tc_T.coeff + tc_t.coeff + 500000 * (c₀ + 2)) * w =
-      tc_T.coeff * w + tc_t.coeff * w + 500000 * CW := by dsimp [CW]; ring
+      tc_T.coeff * w + tc_t.coeff * w + 500000 * CW := by
+    dsimp [CW]; simp only [Nat.add_mul, Nat.mul_assoc]
   have htail : 4 * m + 60 ≤ 20000 * CW := by omega
   omega
 
@@ -2106,100 +2084,69 @@ private theorem evalDTM_phase1Cond {t T : Nat → Nat} (tc_t : TimeConstructible
   set F2 := F1 - (sLt + 1)
   have hF2 : swBound + 3 * m + 2 * k.size + 3 * n.size + 4 * B₁.size + 4 * cw.size +
       4 * w.size + 38 ≤ F2 := by dsimp [F2]; omega
+  have hF2c : 38 ≤ F2 := by clear * - hF2; omega
   by_cases hmn : m < n
-  · have hcwE : evalDTM F2 env1 (.uop .fst (.uop .snd (.uop .snd (.var 1)))) = some (.nat cw, 4) := by
-      have hv1 : evalDTM F2 env1 (.var 1) = some (stateV, 1) := evalDTM_var (by omega)
-      have hs1 : evalDTM F2 env1 (.uop .snd (.var 1)) =
-          some (.pair (.nat C) (.pair (.nat cw) hist), 2) :=
-        evalDTM_uop hv1 (by dsimp [uopCost]; omega)
-      have hs2 : evalDTM F2 env1 (.uop .snd (.uop .snd (.var 1))) =
-          some (.pair (.nat cw) hist, 3) :=
-        evalDTM_uop hs1 (by dsimp [uopCost]; omega)
-      exact evalDTM_uop hs2 (by dsimp [uopCost]; omega)
+  · have hv0 : evalDTM F2 env1 (.var 0) = some (.nat k, 1) := evalDTM_var' hF2c
+    have hv1 : evalDTM F2 env1 (.var 1) = some (stateV, 1) := evalDTM_var' hF2c
+    have hcwE := evalDTM_fst' (evalDTM_snd' (evalDTM_snd' hv1 hF2c) hF2c) hF2c
     have hpair_ex : evalDTM (F2 - 4) env1
         (.bop .mkPair (.var 0) (.uop .fst (.uop .snd (.uop .snd (.var 1))))) =
         some (.pair (.nat k) (.nat cw), 6) := by
-      have hv0 : evalDTM (F2 - 4) env1 (.var 0) = some (.nat k, 1) := evalDTM_var (by omega)
-      have hv1 : evalDTM (F2 - 4 - 1) env1 (.var 1) = some (stateV, 1) := evalDTM_var (by omega)
-      have hs1 : evalDTM (F2 - 4 - 1) env1 (.uop .snd (.var 1)) =
-          some (.pair (.nat C) (.pair (.nat cw) hist), 2) :=
-        evalDTM_uop hv1 (by dsimp [uopCost]; omega)
-      have hs2 : evalDTM (F2 - 4 - 1) env1 (.uop .snd (.uop .snd (.var 1))) =
-          some (.pair (.nat cw) hist, 3) :=
-        evalDTM_uop hs1 (by dsimp [uopCost]; omega)
-      have hf3 : evalDTM (F2 - 4 - 1) env1 (.uop .fst (.uop .snd (.uop .snd (.var 1)))) =
-          some (.nat cw, 4) := evalDTM_uop hs2 (by dsimp [uopCost]; omega)
-      exact evalDTM_bop hv0 hf3 (by dsimp [bopCost]; omega)
-    rcases evalDTM_stepWorkProg tc_t tc_T k cw (F2 - 4 - (6 + 1)) (le_trans hswB (by omega)) with
-      ⟨ssw, hssw, hesw⟩
+      have hF2_4 : 10 ≤ F2 - 4 - 1 := by clear * - hF2c; omega
+      have hv1' : evalDTM (F2 - 4 - 1) env1 (.var 1) = some (stateV, 1) := evalDTM_var' hF2_4
+      have hcw4 := evalDTM_fst' (evalDTM_snd' (evalDTM_snd' hv1' hF2_4) hF2_4) hF2_4
+      exact evalDTM_mkPair (evalDTM_var (by clear * - hF2c; omega)) hcw4 (by clear * - hF2c; omega)
+    rcases evalDTM_stepWorkProg tc_t tc_T k cw (F2 - 4 - (6 + 1))
+        (le_trans hswB (by clear * - hF2; omega)) with ⟨ssw, hssw, hesw⟩
     have hssw' : ssw ≤ swBound := le_trans hssw hswB
-    have hwi_sw : evalDTM (F2 - 4) env1
-        (.withInput (.bop .mkPair (.var 0) (.uop .fst (.uop .snd (.uop .snd (.var 1)))))
-          (stepWorkProg tc_t.prog tc_T.prog)) = some (.nat w, 6 + ssw + 1) :=
-      evalDTM_withInput hpair_ex hesw (by omega)
-    have hadd_ex : ∃ sAdd ≤ swBound + cw.size + w.size + 14,
-        evalDTM F2 env1
-          (.bop .add (.uop .fst (.uop .snd (.uop .snd (.var 1))))
-            (.withInput (.bop .mkPair (.var 0) (.uop .fst (.uop .snd (.uop .snd (.var 1)))))
-              (stepWorkProg tc_t.prog tc_T.prog))) = some (.nat (cw + w), sAdd) :=
-      ⟨4 + (6 + ssw + 1) + (cw.size + w.size + 1), by omega,
-        evalDTM_bop hcwE hwi_sw (by dsimp [bopCost, Val.toNat]; omega)⟩
-    rcases hadd_ex with ⟨sAdd, hsAdd, hadd⟩
-    have hB1E : evalDTM (F2 - sAdd) env1 (.uop .snd (.var 2)) = some (.nat B₁, 2) := by
-      have hv2 : evalDTM (F2 - sAdd) env1 (.var 2) = some (pkg, 1) := evalDTM_var (by omega)
-      exact evalDTM_uop hv2 (by dsimp [uopCost]; omega)
-    have hsz_add : (cw + w).size ≤ max cw.size w.size + 1 := by
-      apply Nat.size_le.mpr
-      have ha := Nat.lt_size_self cw
-      have hb := Nat.lt_size_self w
-      have h1 : 2 ^ cw.size ≤ 2 ^ max cw.size w.size :=
-        Nat.pow_le_pow_right (by omega) (le_max_left _ _)
-      have h2 : 2 ^ w.size ≤ 2 ^ max cw.size w.size :=
-        Nat.pow_le_pow_right (by omega) (le_max_right _ _)
-      rw [Nat.pow_succ]; omega
-    have hle_ex : ∃ sLe ≤ swBound + 2 * cw.size + 2 * w.size + B₁.size + 20,
-        evalDTM F2 env1
-          (.bop .leNat
-            (.bop .add (.uop .fst (.uop .snd (.uop .snd (.var 1))))
-              (.withInput (.bop .mkPair (.var 0) (.uop .fst (.uop .snd (.uop .snd (.var 1)))))
-                (stepWorkProg tc_t.prog tc_T.prog)))
-            (.uop .snd (.var 2))) = some (Val.ofBool (decide (cw + w ≤ B₁)), sLe) := by
-      have h := evalDTM_bop (op := .leNat) hadd hB1E (by dsimp [bopCost, Val.toNat]; omega)
-      have hev : evalBOp .leNat (.nat (cw + w)) (.nat B₁) = Val.ofBool (decide (cw + w ≤ B₁)) := by
-        by_cases hle : cw + w ≤ B₁ <;> simp [evalBOp, Val.toNat, hle]
-      refine ⟨sAdd + 2 + ((cw + w).size + B₁.size + 1), by omega, ?_⟩
-      simpa [hev, bopCost, Val.toNat] using h
-    rcases hle_ex with ⟨sLe, hsLe, hle⟩
-    have hite : evalDTM F1 env1
-        (.ite (.bop .ltNat (.uop .wordLen (.uop .wordOfIdx (.var 0))) (.uop .fst (.var 2)))
-          (.bop .leNat
-            (.bop .add (.uop .fst (.uop .snd (.uop .snd (.var 1))))
-              (.withInput (.bop .mkPair (.var 0) (.uop .fst (.uop .snd (.uop .snd (.var 1)))))
-                (stepWorkProg tc_t.prog tc_T.prog)))
-            (.uop .snd (.var 2)))
-          (.const (.nat 0))) = some (Val.ofBool (decide (cw + w ≤ B₁)), sLt + sLe + 1) :=
-      evalDTM_ite_true hlt (by simp [hmn]) hle (by omega)
-    have hfull : evalDTM fuel env0 (phase1CondProg tc_t.prog tc_T.prog) =
-        some (Val.ofBool (decide (cw + w ≤ B₁)), 2 + (sLt + sLe + 1) + 1) :=
-      evalDTM_letE hfst hite (by omega)
-    refine ⟨2 + (sLt + sLe + 1) + 1, by omega, ?_⟩
+    have hesw' : evalDTM (F2 - 4 - (6 + 1)) [.pair (.nat k) (.nat cw)]
+        (stepWorkProg tc_t.prog tc_T.prog) = some (.nat w, ssw) := hesw
+    have hadd := evalDTM_add hcwE (evalDTM_withInput' hpair_ex hesw') (by clear * - hF2 hssw'; omega)
+    have hF2_s : 10 ≤ F2 - (4 + (6 + ssw + 1) + (cw.size + w.size + 1)) := by
+      clear * - hF2 hssw'; omega
+    have hv2 : evalDTM (F2 - (4 + (6 + ssw + 1) + (cw.size + w.size + 1))) env1 (.var 2) =
+        some (pkg, 1) := evalDTM_var' hF2_s
+    have hB1E := evalDTM_snd' hv2 hF2_s
+    have hsz_add := nat_size_add_le cw w
+    have hle := evalDTM_bop (op := .leNat) hadd hB1E
+      (by clear * - hF2 hssw' hsz_add; dsimp [bopCost, Val.toNat]; omega)
+    have hev : evalBOp .leNat (.nat (cw + w)) (.nat B₁) = Val.ofBool (decide (cw + w ≤ B₁)) := by
+      by_cases hle : cw + w ≤ B₁ <;> simp [evalBOp, Val.toNat, hle]
+    rw [hev] at hle; simp only [bopCost, Val.toNat] at hle
     have hdec : decide (m < n ∧ cw + w ≤ B₁) = decide (cw + w ≤ B₁) := by simp [hmn]
-    rw [hdec]; exact hfull
-  · have hite : evalDTM F1 env1
-        (.ite (.bop .ltNat (.uop .wordLen (.uop .wordOfIdx (.var 0))) (.uop .fst (.var 2)))
-          (.bop .leNat
-            (.bop .add (.uop .fst (.uop .snd (.uop .snd (.var 1))))
-              (.withInput (.bop .mkPair (.var 0) (.uop .fst (.uop .snd (.uop .snd (.var 1)))))
-                (stepWorkProg tc_t.prog tc_T.prog)))
-            (.uop .snd (.var 2)))
-          (.const (.nat 0))) = some (.nat 0, sLt + 1 + 1) :=
-      evalDTM_ite_false hlt (by simp [hmn]) (evalDTM_const (by omega)) (by omega)
-    have hfull : evalDTM fuel env0 (phase1CondProg tc_t.prog tc_T.prog) =
-        some (.nat 0, 2 + (sLt + 1 + 1) + 1) :=
-      evalDTM_letE hfst hite (by omega)
-    refine ⟨2 + (sLt + 1 + 1) + 1, by omega, ?_⟩
+    rw [hdec]
+    refine ⟨_, ?_, evalDTM_letE' hfst (evalDTM_ite_true' (f' := .const (.nat 0)) hlt (by simp [hmn]) hle)⟩
+    clear * - hsLt hssw' hsz_add; omega
+  · have hite := evalDTM_ite_false' (t := .bop .leNat
+        (.bop .add (.uop .fst (.uop .snd (.uop .snd (.var 1))))
+          (.withInput (.bop .mkPair (.var 0) (.uop .fst (.uop .snd (.uop .snd (.var 1)))))
+            (stepWorkProg tc_t.prog tc_T.prog)))
+        (.uop .snd (.var 2))) hlt (by simp [hmn]) (evalDTM_const' (v := .nat 0) hF2c)
+    have hfull := evalDTM_letE' hfst hite
+    refine ⟨2 + (sLt + 1 + 1) + 1, by clear * - hsLt; omega, ?_⟩
     have hdec : Val.ofBool (decide (m < n ∧ cw + w ≤ B₁)) = .nat 0 := by simp [hmn, Val.ofBool]
     rw [hdec]; exact hfull
+
+private theorem evalDTM_phase1Body_pack {m cwNext Cnext cw C k Cy Tm : Nat}
+    {res y pkg hist : Val} :
+    let stateV := Val.pair (.nat k) (.pair (.nat C) (.pair (.nat cw) hist))
+    let env8 := [Val.nat cwNext, Val.nat Cnext, res, .nat Cy, .nat Tm, .nat m, y, .nat k, stateV, pkg]
+    evalDTM 22 env8
+      (.bop .mkPair (.var 1)
+        (.bop .mkPair (.var 0)
+          (.bop .mkPair (.bop .mkPair (.var 5) (.bop .mkPair (.var 0) (.var 1)))
+            (.uop .snd (.uop .snd (.uop .snd (.var 8))))))) =
+      some (.pair (.nat Cnext) (.pair (.nat cwNext) (histCons m cwNext Cnext hist)), 14) := by
+  dsimp only
+  let stateV := Val.pair (.nat k) (.pair (.nat C) (.pair (.nat cw) hist))
+  let env8 := [Val.nat cwNext, Val.nat Cnext, res, .nat Cy, .nat Tm, .nat m, y, .nat k, stateV, pkg]
+  have hv8 : evalDTM (22 - 1 - 1 - 5) env8 (.var 8) = some (stateV, 1) := evalDTM_var (by decide)
+  have hhist8 := evalDTM_snd' (evalDTM_snd' (evalDTM_snd' hv8 (by decide : 10 ≤ _))
+    (by decide : 10 ≤ _)) (by decide : 10 ≤ _)
+  exact evalDTM_mkPair (evalDTM_var (by decide)) (evalDTM_mkPair (evalDTM_var (by decide))
+    (evalDTM_mkPair (evalDTM_mkPair (evalDTM_var (by decide))
+      (evalDTM_mkPair (evalDTM_var (by decide)) (evalDTM_var (by decide)) (by decide)) (by decide))
+      hhist8 (by decide)) (by decide)) (by decide)
 
 /-- Helper for Steps 7–9 of `phase1BodyProg`: updates the cancelled bitmask `C`, increments
 cumulative work `cw`, and packs the next Phase-1 state tuple. -/
@@ -2289,119 +2236,52 @@ private theorem evalDTM_phase1Body_tail {t T : Nat → Nat} (tc_t : TimeConstruc
       rw [← hres_val]; exact evalDTM_var (by omega)
     have hsnd0 : evalDTM F6 env6 (.uop .snd (.var 0)) = some (.nat f_win, 2) :=
       evalDTM_uop hv0 (by dsimp [uopCost]; omega)
-    have hCE : evalDTM (F6 - 3) env6 (.uop .fst (.uop .snd (.var 6))) = some (.nat C, 3) := by
-      have hv6 : evalDTM (F6 - 3) env6 (.var 6) = some (stateV, 1) := evalDTM_var (by omega)
-      have hs : evalDTM (F6 - 3) env6 (.uop .snd (.var 6)) =
-          some (.pair (.nat C) (.pair (.nat cw) hist), 2) :=
-        evalDTM_uop hv6 (by dsimp [uopCost]; omega)
-      exact evalDTM_uop hs (by dsimp [uopCost]; omega)
+    have hF6_3c : 4 ≤ F6 - 3 := by omega
+    have hv6 : evalDTM (F6 - 3) env6 (.var 6) = some (stateV, 1) := evalDTM_var' hF6_3c
+    have hCE := evalDTM_fst' (evalDTM_snd' hv6 hF6_3c) hF6_3c
     cases f_win with
     | zero =>
         rw [hCnext_eq]; simp only [zero_ne_one, ↓reduceIte]
-        exact ⟨2 + 3 + 1, by omega, evalDTM_ite_false hsnd0 rfl hCE (by omega)⟩
+        exact ⟨_, by omega, evalDTM_ite_false' hsnd0 rfl hCE⟩
     | succ f' =>
         cases f' with
         | zero =>
             rw [hCnext_eq]; simp only [↓reduceIte]
-            have hfst0 : evalDTM (F6 - 3 - 3) env6 (.uop .fst (.var 0)) = some (.nat r_win, 2) := by
-              have hv0' : evalDTM (F6 - 3 - 3) env6 (.var 0) =
-                  some (.pair (.nat r_win) (.nat 1), 1) := by
-                rw [← hres_val]; exact evalDTM_var (by omega)
-              exact evalDTM_uop hv0' (by dsimp [uopCost]; omega)
-            have hsb : evalDTM (F6 - 3) env6
-                (.bop .setBit (.uop .fst (.uop .snd (.var 6))) (.uop .fst (.var 0))) =
-                some (.nat (C ||| (1 <<< r_win)), 3 + 2 + (r_win + 1)) :=
-              evalDTM_bop hCE hfst0 (by dsimp [bopCost, Val.toNat]; omega)
-            exact ⟨2 + (3 + 2 + (r_win + 1)) + 1, by omega,
-              evalDTM_ite_true hsnd0 rfl hsb (by omega)⟩
+            have hF6_6c : 4 ≤ F6 - 3 - 3 := by omega
+            have hv0' : evalDTM (F6 - 3 - 3) env6 (.var 0) = some (.pair (.nat r_win) (.nat 1), 1) := by
+              rw [← hres_val]; exact evalDTM_var' hF6_6c
+            have hsb := evalDTM_bop (op := .setBit) hCE (evalDTM_fst' hv0' hF6_6c)
+              (by clear * - hF6' hw_def hr_le hw_pos; dsimp [bopCost, Val.toNat]; omega)
+            refine ⟨_, ?_, evalDTM_ite_true' hsnd0 rfl hsb⟩
+            have : 2 * (Tm / 2) ≤ Tm := Nat.mul_div_le Tm 2
+            clear * - this hw_def hr_le; dsimp [bopCost, Val.toNat]; omega
         | succ _ => omega
   rcases hCnext_ex with ⟨sC, hsC, hCnextE⟩
   set F7 := F6 - (sC + 1)
   have hF7 : Ksw * w + 50 * w ≤ F7 := by dsimp [F7]; omega
-  have hcwNext_ex : ∃ sCw ≤ Ksw * w + 2 * w + 20,
-      evalDTM F7 env7
-        (.bop .add (.uop .fst (.uop .snd (.uop .snd (.var 7))))
-          (.withInput (.bop .mkPair (.var 6) (.uop .fst (.uop .snd (.uop .snd (.var 7)))))
-            (stepWorkProg tc_t.prog tc_T.prog))) = some (.nat cwNext, sCw) := by
-    have hcw7 : evalDTM F7 env7 (.uop .fst (.uop .snd (.uop .snd (.var 7)))) = some (.nat cw, 4) :=
-      evalDTM_uop (evalDTM_uop (evalDTM_uop (evalDTM_var (by omega)) (by simp [uopCost]; omega))
-        (by simp [uopCost]; omega)) (by simp [uopCost]; omega)
-    have hpair : evalDTM (F7 - 4) env7
-        (.bop .mkPair (.var 6) (.uop .fst (.uop .snd (.uop .snd (.var 7))))) =
-        some (.pair (.nat k) (.nat cw), 6) :=
-      evalDTM_bop (evalDTM_var (by omega))
-        (evalDTM_uop (evalDTM_uop (evalDTM_uop (evalDTM_var (by omega)) (by simp [uopCost]; omega))
-          (by simp [uopCost]; omega)) (by simp [uopCost]; omega))
-        (by simp [bopCost, uopCost]; omega)
-    rcases evalDTM_stepWorkProg tc_t tc_T k cw (F7 - 4 - 7) (le_trans hsw_cost (by omega)) with
-      ⟨ssw, hssw, hesw⟩
-    have hssw' : ssw ≤ Ksw * w := le_trans hssw hsw_cost
-    have hwi : evalDTM (F7 - 4) env7
-        (.withInput (.bop .mkPair (.var 6) (.uop .fst (.uop .snd (.uop .snd (.var 7)))))
-          (stepWorkProg tc_t.prog tc_T.prog)) = some (.nat w, 6 + ssw + 1) :=
-      evalDTM_withInput hpair hesw (by omega)
-    exact ⟨4 + (6 + ssw + 1) + (cw.size + w.size + 1), by omega,
-      evalDTM_bop hcw7 hwi (by dsimp [bopCost, Val.toNat]; omega)⟩
-  rcases hcwNext_ex with ⟨sCw, hsCw, hcwNextE⟩
-  set F8 := F7 - (sCw + 1)
-  have hF8 : w + 25 ≤ F8 := by dsimp [F8]; omega
-  have hpack_ex : ∃ sP ≤ w + 20,
-      evalDTM F8 env8
-        (.bop .mkPair (.uop .succ (.var 7))
-          (.bop .mkPair (.var 1)
-            (.bop .mkPair (.var 0)
-              (.bop .mkPair
-                (.bop .mkPair (.var 5) (.bop .mkPair (.var 0) (.var 1)))
-                (.uop .snd (.uop .snd (.uop .snd (.var 8)))))))) =
-        some (.pair (.nat (k + 1)) (.pair (.nat Cnext) (.pair (.nat cwNext)
-          (histCons m cwNext Cnext hist))), sP) := by
-    have hk1 : evalDTM F8 env8 (.uop .succ (.var 7)) = some (.nat (k + 1), 1 + (k.size + 1)) := by
-      have hv7 : evalDTM F8 env8 (.var 7) = some (.nat k, 1) := evalDTM_var (by omega)
-      exact evalDTM_uop hv7 (by dsimp [uopCost, Val.toNat]; omega)
-    set sk1 := 1 + (k.size + 1)
-    set F9 := F8 - sk1
-    have hF9 : 22 ≤ F9 := by dsimp [F9, sk1]; omega
-    have hv1 : evalDTM F9 env8 (.var 1) = some (.nat Cnext, 1) := evalDTM_var (by omega)
-    have hv0 : evalDTM (F9 - 1) env8 (.var 0) = some (.nat cwNext, 1) := evalDTM_var (by omega)
-    have hv5 : evalDTM (F9 - 1 - 1) env8 (.var 5) = some (.nat m, 1) := evalDTM_var (by omega)
-    have hv0b : evalDTM (F9 - 1 - 1 - 1) env8 (.var 0) = some (.nat cwNext, 1) := evalDTM_var (by omega)
-    have hv1b : evalDTM (F9 - 1 - 1 - 1 - 1) env8 (.var 1) = some (.nat Cnext, 1) :=
-      evalDTM_var (by omega)
-    have hp_cwC : evalDTM (F9 - 1 - 1 - 1) env8 (.bop .mkPair (.var 0) (.var 1)) =
-        some (.pair (.nat cwNext) (.nat Cnext), 3) :=
-      evalDTM_bop hv0b hv1b (by dsimp [bopCost]; omega)
-    have hp_entry : evalDTM (F9 - 1 - 1) env8
-        (.bop .mkPair (.var 5) (.bop .mkPair (.var 0) (.var 1))) =
-        some (.pair (.nat m) (.pair (.nat cwNext) (.nat Cnext)), 5) :=
-      evalDTM_bop hv5 hp_cwC (by dsimp [bopCost]; omega)
-    have hhist8 : evalDTM (F9 - 1 - 1 - 5) env8 (.uop .snd (.uop .snd (.uop .snd (.var 8)))) =
-        some (hist, 4) :=
-      evalDTM_uop (evalDTM_uop (evalDTM_uop (evalDTM_var (by omega)) (by dsimp [uopCost]; omega))
-        (by dsimp [uopCost]; omega)) (by dsimp [uopCost]; omega)
-    have hp_hist : evalDTM (F9 - 1 - 1) env8
-        (.bop .mkPair (.bop .mkPair (.var 5) (.bop .mkPair (.var 0) (.var 1)))
-          (.uop .snd (.uop .snd (.uop .snd (.var 8))))) =
-        some (histCons m cwNext Cnext hist, 10) :=
-      evalDTM_bop hp_entry hhist8 (by dsimp [bopCost]; omega)
-    have hp_cwH : evalDTM (F9 - 1) env8
-        (.bop .mkPair (.var 0)
-          (.bop .mkPair (.bop .mkPair (.var 5) (.bop .mkPair (.var 0) (.var 1)))
-            (.uop .snd (.uop .snd (.uop .snd (.var 8)))))) =
-        some (.pair (.nat cwNext) (histCons m cwNext Cnext hist), 12) :=
-      evalDTM_bop hv0 hp_hist (by dsimp [bopCost]; omega)
-    have hp_CcwH : evalDTM F9 env8
-        (.bop .mkPair (.var 1)
-          (.bop .mkPair (.var 0)
-            (.bop .mkPair (.bop .mkPair (.var 5) (.bop .mkPair (.var 0) (.var 1)))
-              (.uop .snd (.uop .snd (.uop .snd (.var 8))))))) =
-        some (.pair (.nat Cnext) (.pair (.nat cwNext) (histCons m cwNext Cnext hist)), 14) :=
-      evalDTM_bop hv1 hp_cwH (by dsimp [bopCost]; omega)
-    exact ⟨sk1 + 14 + 1, by dsimp [sk1]; omega,
-      evalDTM_bop hk1 hp_CcwH (by dsimp [bopCost, F9, sk1]; omega)⟩
-  rcases hpack_ex with ⟨sP, hsP, hpackE⟩
-  have h8 := evalDTM_letE hcwNextE hpackE (by omega)
-  have h7 := evalDTM_letE hCnextE h8 (by omega)
-  exact ⟨sC + (sCw + sP + 1) + 1, by omega, h7⟩
+  have hF7c : 50 ≤ F7 := by clear * - hF7 hw_pos; omega
+  have hv7 : evalDTM F7 env7 (.var 7) = some (stateV, 1) := evalDTM_var' hF7c
+  have hcw7 := evalDTM_fst' (evalDTM_snd' (evalDTM_snd' hv7 hF7c) hF7c) hF7c
+  have hF7_4 : 10 ≤ F7 - 4 - 1 := by clear * - hF7c; omega
+  have hv7' : evalDTM (F7 - 4 - 1) env7 (.var 7) = some (stateV, 1) := evalDTM_var' hF7_4
+  have hcw7' := evalDTM_fst' (evalDTM_snd' (evalDTM_snd' hv7' hF7_4) hF7_4) hF7_4
+  have hv6' : evalDTM (F7 - 4) env7 (.var 6) = some (.nat k, 1) := evalDTM_var (by clear * - hF7c; omega)
+  have hpair := evalDTM_mkPair hv6' hcw7' (by clear * - hF7c; omega)
+  rcases evalDTM_stepWorkProg tc_t tc_T k cw (F7 - 4 - 7)
+      (le_trans hsw_cost (by clear * - hF7 hw_pos; omega)) with ⟨ssw, hssw, hesw⟩
+  have hssw' : ssw ≤ Ksw * w := le_trans hssw hsw_cost
+  have hesw' : evalDTM (F7 - 4 - 7) [.pair (.nat k) (.nat cw)]
+      (stepWorkProg tc_t.prog tc_T.prog) = some (.nat w, ssw) := hesw
+  have hcwNextE := evalDTM_add hcw7 (evalDTM_withInput' hpair hesw')
+    (by clear * - hF7 hssw' hsz_cw hsz_w hw_pos; omega)
+  set F8 := F7 - (4 + (6 + ssw + 1) + (cw.size + w.size + 1) + 1)
+  have hF8 : w + 25 ≤ F8 := by clear * - hF7 hssw' hsz_cw hsz_w hw_pos; dsimp [F8]; omega
+  have hv7'' : evalDTM F8 env8 (.var 7) = some (.nat k, 1) := evalDTM_var (by clear * - hF8 hw_pos; omega)
+  have hk1 := evalDTM_succ hv7'' (by clear * - hF8 hsz_k; omega)
+  have hF9 : 22 ≤ F8 - (1 + (k.size + 1)) := by clear * - hF8 hsz_k; omega
+  have hpackE := evalDTM_mkPair hk1 (evalDTM_mono evalDTM_phase1Body_pack hF9) (by clear * - hF8 hsz_k; omega)
+  exact ⟨_, by clear * - hsC hssw' hsz_cw hsz_w hsz_k; omega,
+    evalDTM_letE' hCnextE (evalDTM_letE' hcwNextE hpackE)⟩
 
 /-- Generic single-step evaluation of `phase1BodyProg` on any bounded state tuple
 `(k, (C, (cw, hist)))`, free of recursive `ghsHistState` unfolding. -/
@@ -2453,7 +2333,7 @@ private theorem evalDTM_phase1Body_aux {t T : Nat → Nat} (tc_t : TimeConstruct
     exact le_trans h1 (le_trans (Nat.le_mul_of_pos_left _ (Nat.succ_pos k)) hw_prod)
   have hsz_Tm : Tm.size ≤ w := le_trans (size_le_self Tm) (by omega)
   have hKdist : K * w = tc_T.coeff * w + tc_t.coeff * w + Ksw * w + 250 * w := by
-    dsimp [K]; ring
+    dsimp [K]; simp only [Nat.add_mul]
   have hf_exp : tc_T.coeff * w + tc_t.coeff * w + Ksw * w + 250 * w ≤ fuel := by
     have : K * w ≤ fuel := hf; omega
   set stateV := Val.pair (.nat k) (.pair (.nat C) (.pair (.nat cw) hist))
@@ -2463,128 +2343,101 @@ private theorem evalDTM_phase1Body_aux {t T : Nat → Nat} (tc_t : TimeConstruct
   set env2 := Val.word y :: env1
   set env3 := Val.nat m :: env2
   set env4 := Val.nat Tm :: env3
-  have hkE : evalDTM fuel env0 (.uop .fst (.var 0)) = some (.nat k, 2) := by
-    have hv0 : evalDTM fuel env0 (.var 0) = some (stateV, 1) := evalDTM_var (by omega)
-    exact evalDTM_uop hv0 (by dsimp [uopCost]; omega)
+  have hfc : 250 ≤ fuel := by clear * - hf_exp hw_pos; omega
+  have hv0 : evalDTM fuel env0 (.var 0) = some (stateV, 1) := evalDTM_var' hfc
+  have hkE := evalDTM_fst' hv0 hfc
   set F1 := fuel - 3
-  have hF1 : tc_T.coeff * w + tc_t.coeff * w + Ksw * w + 247 * w ≤ F1 := by dsimp [F1]; omega
+  have hF1 : tc_T.coeff * w + tc_t.coeff * w + Ksw * w + 247 * w ≤ F1 := by
+    clear * - hf_exp hw_pos; dsimp [F1]; omega
+  have hF1c : 247 ≤ F1 := by clear * - hF1 hw_pos; omega
   have hy_ex : ∃ sy ≤ w + 4, evalDTM F1 env1 (.uop .wordOfIdx (.var 0)) = some (.word y, sy) := by
-    have hv0 : evalDTM F1 env1 (.var 0) = some (.nat k, 1) := evalDTM_var (by omega)
-    exact ⟨1 + (k.size + 1), by omega, evalDTM_uop hv0 (by dsimp [uopCost, Val.toNat]; omega)⟩
+    have hv0' : evalDTM F1 env1 (.var 0) = some (.nat k, 1) := evalDTM_var' hF1c
+    exact ⟨1 + (k.size + 1), by clear * - hsz_k; omega,
+      evalDTM_uop hv0' (by clear * - hF1 hsz_k hw_pos; dsimp [uopCost, Val.toNat]; omega)⟩
   rcases hy_ex with ⟨sy, hsy, hyE⟩
   set F2 := F1 - (sy + 1)
-  have hF2 : tc_T.coeff * w + tc_t.coeff * w + Ksw * w + 240 * w ≤ F2 := by dsimp [F2]; omega
+  have hF2 : tc_T.coeff * w + tc_t.coeff * w + Ksw * w + 240 * w ≤ F2 := by
+    clear * - hF1 hsy hw_pos; dsimp [F2]; omega
+  have hF2c : 240 ≤ F2 := by clear * - hF2 hw_pos; omega
   have hm_ex : ∃ sm ≤ w + 4, evalDTM F2 env2 (.uop .wordLen (.var 0)) = some (.nat m, sm) := by
-    have hv0 : evalDTM F2 env2 (.var 0) = some (.word y, 1) := evalDTM_var (by omega)
-    exact ⟨1 + (m + 1), by omega, evalDTM_uop hv0 (by dsimp [uopCost, Val.toWord]; omega)⟩
+    have hv0' : evalDTM F2 env2 (.var 0) = some (.word y, 1) := evalDTM_var' hF2c
+    exact ⟨1 + (m + 1), by clear * - hm_le_k hw_k; omega,
+      evalDTM_uop hv0' (by clear * - hF2 hm_le_k hw_k; dsimp [uopCost, Val.toWord]; omega)⟩
   rcases hm_ex with ⟨sm, hsm, hmE⟩
   set F3 := F2 - (sm + 1)
-  have hF3 : tc_T.coeff * w + tc_t.coeff * w + Ksw * w + 233 * w ≤ F3 := by dsimp [F3]; omega
+  have hF3 : tc_T.coeff * w + tc_t.coeff * w + Ksw * w + 233 * w ≤ F3 := by
+    clear * - hF2 hsm hw_pos; dsimp [F3]; omega
+  have hF3c : 233 ≤ F3 := by clear * - hF3 hw_pos; omega
   rcases tc_T.spec y with ⟨sT, hsT, heT⟩
   have hTm_ex : ∃ sTm ≤ tc_T.coeff * w + 4,
       evalDTM F3 env3 (.withInput (.var 1) tc_T.prog) = some (.nat Tm, sTm) := by
-    have hv1 : evalDTM F3 env3 (.var 1) = some (.word y, 1) := evalDTM_var (by omega)
     have hTc_le : tc_T.coeff * (T y.length + 1) ≤ tc_T.coeff * w := Nat.mul_le_mul_left _ hw_Tm
     have hsT' : sT ≤ tc_T.coeff * w := le_trans hsT hTc_le
-    exact ⟨1 + sT + 1, by omega,
-      evalDTM_withInput hv1 (evalDTM_mono heT (by omega)) (by omega)⟩
+    exact ⟨1 + sT + 1, by clear * - hsT'; omega,
+      evalDTM_withInput' (evalDTM_var' hF3c) (evalDTM_mono heT (by clear * - hF3 hw_pos hTc_le; omega))⟩
   rcases hTm_ex with ⟨sTm, hsTm, hTmE⟩
   set F4 := F3 - (sTm + 1)
-  have hF4 : tc_t.coeff * w + Ksw * w + 225 * w ≤ F4 := by dsimp [F4]; omega
+  have hF4 : tc_t.coeff * w + Ksw * w + 225 * w ≤ F4 := by clear * - hF3 hsTm hw_pos; dsimp [F4]; omega
+  have hF4c : 225 ≤ F4 := by clear * - hF4 hw_pos; omega
   set Cy := lookupHistPure m (Tm / 4) hist
   set env5 := Val.nat Cy :: env4
-  have hCy_ex : ∃ sCy ≤ 60 * w + 40,
-      evalDTM F4 env4
-        (.withInput
-          (.bop .mkPair (.var 1)
-            (.bop .mkPair (.uop .div2 (.uop .div2 (.var 0)))
-              (.uop .snd (.uop .snd (.uop .snd (.var 4))))))
-          lookupHistProg) = some (.nat Cy, sCy) := by
-    have hv1 : evalDTM F4 env4 (.var 1) = some (.nat m, 1) := evalDTM_var (by omega)
-    have hdiv_ex : ∃ sd ≤ 2 * w + 6,
-        evalDTM (F4 - 1) env4 (.uop .div2 (.uop .div2 (.var 0))) = some (.nat (Tm / 4), sd) := by
-      have hv0 : evalDTM (F4 - 1) env4 (.var 0) = some (.nat Tm, 1) := evalDTM_var (by omega)
-      have hd1 : evalDTM (F4 - 1) env4 (.uop .div2 (.var 0)) =
-          some (.nat (Tm / 2), 1 + (Tm.size + 1)) :=
-        evalDTM_uop hv0 (by dsimp [uopCost, Val.toNat]; omega)
-      have hsz2 : (Tm / 2).size ≤ Tm.size := Nat.size_le_size (Nat.div_le_self Tm 2)
-      have hd2 := evalDTM_uop (op := .div2) hd1 (by dsimp [uopCost, Val.toNat]; omega)
-      have hdiv4 : Tm / 2 / 2 = Tm / 4 := by omega
-      refine ⟨1 + (Tm.size + 1) + ((Tm / 2).size + 1), by omega, ?_⟩
-      simpa [evalUOp, uopCost, Val.toNat, hdiv4] using hd2
-    rcases hdiv_ex with ⟨sd, hsd, hdiv⟩
-    have hhistE : evalDTM (F4 - 1 - sd) env4 (.uop .snd (.uop .snd (.uop .snd (.var 4)))) =
-        some (hist, 4) :=
-      evalDTM_uop (evalDTM_uop (evalDTM_uop (evalDTM_var (by omega)) (by simp [uopCost]; omega))
-        (by simp [uopCost]; omega)) (by simp [uopCost]; omega)
-    have hinner : evalDTM (F4 - 1) env4
-        (.bop .mkPair (.uop .div2 (.uop .div2 (.var 0)))
-          (.uop .snd (.uop .snd (.uop .snd (.var 4))))) =
-        some (.pair (.nat (Tm / 4)) hist, sd + 4 + 1) :=
-      evalDTM_bop hdiv hhistE (by dsimp [bopCost]; omega)
-    have harg : evalDTM F4 env4
-        (.bop .mkPair (.var 1)
-          (.bop .mkPair (.uop .div2 (.uop .div2 (.var 0)))
-            (.uop .snd (.uop .snd (.uop .snd (.var 4)))))) =
-        some (.pair (.nat m) (.pair (.nat (Tm / 4)) hist), 1 + (sd + 4 + 1) + 1) :=
-      evalDTM_bop hv1 hinner (by dsimp [bopCost]; omega)
-    have hszT4 : (Tm / 4).size ≤ Tm.size := Nat.size_le_size (Nat.div_le_self Tm 4)
-    have hlk_bound : (k + 1) * (4 * cw.size + 4 * (Tm / 4).size + 4 * m.size + 30) + 20 ≤
-        30 * w + 20 := by
-      have h1 : 4 * cw.size + 4 * (Tm / 4).size + 4 * m.size + 30 ≤
-          30 * (cw.size + Tm.size + m.size + 1) := by omega
-      have h2 := Nat.mul_le_mul_left (k + 1) h1
-      have h3 : (k + 1) * (30 * (cw.size + Tm.size + m.size + 1)) =
-          30 * ((k + 1) * (cw.size + Tm.size + m.size + 1)) := by ring
-      omega
-    rcases evalDTM_lookupHistProg (B₁ := Tm / 4) (fuel := F4 - (1 + (sd + 4 + 1) + 1 + 1))
-        hbnd (le_trans hlk_bound (by omega)) with ⟨slk, hslk, helk⟩
-    have hslk' : slk ≤ 30 * w + 20 := le_trans hslk hlk_bound
-    exact ⟨1 + (sd + 4 + 1) + 1 + slk + 1, by omega,
-      evalDTM_withInput harg helk (by omega)⟩
-  rcases hCy_ex with ⟨sCy, hsCy, hCyE⟩
+  have hF4_1 : 220 ≤ F4 - 1 := by clear * - hF4c; omega
+  have hv0' : evalDTM (F4 - 1) env4 (.var 0) = some (.nat Tm, 1) := evalDTM_var' hF4_1
+  have hdiv := evalDTM_div2 (evalDTM_div2 hv0' (by clear * - hF4 hsz_Tm hw_pos; omega))
+    (by clear * - hF4 hsz_Tm hw_pos; have := Nat.size_le_size (Nat.div_le_self Tm 2); omega)
+  have hdiv4 : Tm / 2 / 2 = Tm / 4 := by omega
+  rw [hdiv4] at hdiv
+  set sd := 1 + (Tm.size + 1) + ((Tm / 2).size + 1)
+  have hsd : sd ≤ 2 * w + 6 := by
+    have := Nat.size_le_size (Nat.div_le_self Tm 2); clear * - hsz_Tm this; dsimp [sd]; omega
+  have hF4_sd : 20 ≤ F4 - 1 - sd := by clear * - hF4 hsd hw_pos; omega
+  have hv1 : evalDTM F4 env4 (.var 1) = some (.nat m, 1) := evalDTM_var' hF4c
+  have hv4 : evalDTM (F4 - 1 - sd) env4 (.var 4) = some (stateV, 1) := evalDTM_var' hF4_sd
+  have hhistE := evalDTM_snd' (evalDTM_snd' (evalDTM_snd' hv4 hF4_sd) hF4_sd) hF4_sd
+  have harg := evalDTM_mkPair hv1 (evalDTM_mkPair hdiv hhistE (by clear * - hF4 hsd hw_pos; omega))
+    (by clear * - hF4 hsd hw_pos; omega)
+  have hszT4 := Nat.size_le_size (Nat.div_le_self Tm 4)
+  have hlk_bound : (k + 1) * (4 * cw.size + 4 * (Tm / 4).size + 4 * m.size + 30) + 20 ≤ 30 * w + 20 := by
+    have h1 := Nat.mul_le_mul_left (k + 1)
+      (by clear * - hszT4; omega :
+        4 * cw.size + 4 * (Tm / 4).size + 4 * m.size + 30 ≤ 30 * (cw.size + Tm.size + m.size + 1))
+    rw [Nat.mul_left_comm (k + 1) 30 _] at h1; clear * - h1 hw_prod; omega
+  rcases evalDTM_lookupHistProg (B₁ := Tm / 4) (fuel := F4 - (1 + (sd + 4 + 1) + 1 + 1))
+      hbnd (le_trans hlk_bound (by clear * - hF4 hsd hw_k hsz_Tm; omega)) with ⟨slk, hslk, helk⟩
+  have hCyE := evalDTM_withInput' harg helk
+  set sCy := 1 + (sd + 4 + 1) + 1 + slk + 1
+  have hsCy : sCy ≤ 60 * w + 40 := by
+    have := le_trans hslk hlk_bound; clear * - hsd this hw_pos; dsimp [sCy]; omega
   set F5 := F4 - (sCy + 1)
-  have hF5 : tc_t.coeff * w + Ksw * w + 120 * w ≤ F5 := by dsimp [F5]; omega
+  have hF5 : tc_t.coeff * w + Ksw * w + 120 * w ≤ F5 := by clear * - hF4 hsCy hw_pos; dsimp [F5]; omega
   set res := ghsPhase2Val t y Cy (Tm / 2)
-  have hRes_ex : ∃ sRes ≤ tc_t.coeff * w + 3 * w + 45,
-      evalDTM F5 env5
-        (.withInput
-          (.bop .mkPair (.var 3) (.bop .mkPair (.var 0) (.uop .div2 (.var 1))))
-          (phase2Prog tc_t.prog)) = some (res, sRes) := by
-    have hdiv2 : evalDTM (F5 - 1 - 1) env5 (.uop .div2 (.var 1)) =
-        some (.nat (Tm / 2), 1 + (Tm.size + 1)) :=
-      evalDTM_uop (evalDTM_var (by omega)) (by simp [uopCost, Val.toNat, env5, env4]; omega)
-    have harg : evalDTM F5 env5
-        (.bop .mkPair (.var 3) (.bop .mkPair (.var 0) (.uop .div2 (.var 1)))) =
-        some (.pair (.word y) (.pair (.nat Cy) (.nat (Tm / 2))),
-          1 + (1 + (1 + (Tm.size + 1)) + 1) + 1) :=
-      evalDTM_bop (evalDTM_var (by omega))
-        (evalDTM_bop (evalDTM_var (by omega)) hdiv2 (by dsimp [bopCost]; omega))
-        (by dsimp [bopCost]; omega)
-    have hp2_le : tc_t.coeff * (t y.length + 1) + Tm / 2 + 30 ≤ tc_t.coeff * w + w + 30 := by
-      change tc_t.coeff * (tm + 1) + Tm / 2 + 30 ≤ tc_t.coeff * w + w + 30
-      have := Nat.mul_le_mul_left tc_t.coeff hw_tm
-      omega
-    rcases evalDTM_phase2Prog tc_t y Cy (Tm / 2)
-        (F5 - (1 + (1 + (1 + (Tm.size + 1)) + 1) + 1 + 1))
-        (le_trans hp2_le (by omega)) with ⟨sp2, hsp2, hep2⟩
-    have hsp2' : sp2 ≤ tc_t.coeff * w + w + 30 := le_trans hsp2 hp2_le
-    exact ⟨1 + (1 + (1 + (Tm.size + 1)) + 1) + 1 + sp2 + 1, by omega,
-      evalDTM_withInput harg hep2 (by omega)⟩
-  rcases hRes_ex with ⟨sRes, hsRes, hResE⟩
+  have hv3 : evalDTM F5 env5 (.var 3) = some (.word y, 1) := evalDTM_var (by clear * - hF5 hw_pos; omega)
+  have hv0 : evalDTM (F5 - 1) env5 (.var 0) = some (.nat Cy, 1) := evalDTM_var (by clear * - hF5 hw_pos; omega)
+  have hv1 : evalDTM (F5 - 1 - 1) env5 (.var 1) = some (.nat Tm, 1) :=
+    evalDTM_var (by clear * - hF5 hw_pos; omega)
+  have hdiv2 := evalDTM_div2 hv1 (by clear * - hF5 hsz_Tm hw_pos; omega)
+  have harg2 := evalDTM_mkPair hv3
+    (evalDTM_mkPair hv0 hdiv2 (by clear * - hF5 hsz_Tm hw_pos; omega))
+    (by clear * - hF5 hsz_Tm hw_pos; omega)
+  have hp2_le : tc_t.coeff * (t y.length + 1) + Tm / 2 + 30 ≤ tc_t.coeff * w + w + 30 := by
+    change tc_t.coeff * (tm + 1) + Tm / 2 + 30 ≤ _
+    have := Nat.mul_le_mul_left tc_t.coeff hw_tm; clear * - this hw_Tm; omega
+  rcases evalDTM_phase2Prog tc_t y Cy (Tm / 2) (F5 - (1 + (1 + (1 + (Tm.size + 1)) + 1) + 1 + 1))
+      (le_trans hp2_le (by clear * - hF5 hsz_Tm hw_pos; omega)) with ⟨sp2, hsp2, hep2⟩
+  have hResE := evalDTM_withInput' harg2 hep2
+  set sRes := 1 + (1 + (1 + (Tm.size + 1)) + 1) + 1 + sp2 + 1
+  have hsRes : sRes ≤ tc_t.coeff * w + 3 * w + 45 := by
+    have := le_trans hsp2 hp2_le; clear * - this hsz_Tm hw_pos; dsimp [sRes]; omega
   set F6 := F5 - (sRes + 1)
-  have hF6 : Ksw * w + 65 * w ≤ F6 := by dsimp [F6]; omega
-  rcases evalDTM_phase1Body_tail tc_t tc_T n B₁ k C cw Ksw F6 hist hsw_cost hF6 with
-    ⟨sTail, hsTail, hTailE⟩
+  have hF6 : Ksw * w + 65 * w ≤ F6 := by clear * - hF5 hsRes hw_pos; dsimp [F6]; omega
+  rcases evalDTM_phase1Body_tail tc_t tc_T n B₁ k C cw Ksw F6 hist hsw_cost hF6 with ⟨sTail, hsTail, hTailE⟩
   have hsTail' : sTail ≤ Ksw * w + 5 * w + 60 := hsTail
-  have h6 := evalDTM_letE hResE hTailE (by omega)
-  have h5 := evalDTM_letE hCyE h6 (by omega)
-  have h4 := evalDTM_letE hTmE h5 (by omega)
-  have h3 := evalDTM_letE hmE h4 (by omega)
-  have h2 := evalDTM_letE hyE h3 (by omega)
-  have h1 := evalDTM_letE hkE h2 (by omega)
-  exact ⟨2 + (sy + (sm + (sTm + (sCy + (sRes + sTail + 1) + 1) + 1) + 1) + 1) + 1,
-    by omega, h1⟩
+  have h1 := evalDTM_letE' hkE (evalDTM_letE' hyE (evalDTM_letE' hmE
+    (evalDTM_letE' hTmE (evalDTM_letE' hCyE (evalDTM_letE' hResE hTailE)))))
+  have htot : 2 + (sy + (sm + (sTm + (sCy + (sRes + sTail + 1) + 1) + 1) + 1) + 1) + 1 ≤
+      (tc_T.coeff + tc_t.coeff + Ksw + 250) * w := by
+    change _ ≤ K * w; rw [hKdist]; clear * - hsy hsm hsTm hsCy hsRes hsTail' hw_pos; omega
+  exact ⟨_, htot, h1⟩
 
 /-- Exact evaluation and amortized step bound for `phase1BodyProg` on `phase1StateVal t T k`. -/
 private theorem evalDTM_phase1Body {t T : Nat → Nat} (tc_t : TimeConstructible t)
@@ -2619,42 +2472,31 @@ private theorem evalDTM_phase1Cond_final {t T : Nat → Nat} (tc_t : TimeConstru
   set Tn := T n
   set U := (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) * (cL + 2) * (Tn + 1)
   have hBF_eq : 100000 * (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) * (cL + 2) * (Tn + 1) =
-      100000 * U := by dsimp [U]; ring
+      100000 * U := by
+    dsimp [U]
+    simp only [Nat.mul_assoc]
+  have hB1_le_Tn : B₁ ≤ Tn := Nat.div_le_self Tn 4
   have hU_pos : 1 ≤ U := by
     dsimp [U]; exact Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by omega) (by omega)) (by omega)) (by omega)
-  have hU_Tn : Tn + 1 ≤ U := by
-    have h1 : 1 ≤ (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) * (cL + 2) :=
-      Nat.mul_pos (Nat.mul_pos (by omega) (by omega)) (by omega)
-    exact Nat.le_mul_of_pos_left (Tn + 1) h1
+  have hU_Tn : Tn + 1 ≤ U := Nat.le_mul_of_pos_left _ (Nat.mul_pos (Nat.mul_pos (by omega) (by omega)) (by omega))
   have hU_c0 : (c₀ + 2) * (Tn + 1) ≤ U := by
-    have h1 : 1 ≤ (tc_T.coeff + tc_t.coeff + 1) * (cL + 2) := Nat.mul_pos (by omega) (by omega)
-    have h2 : (c₀ + 2) * (Tn + 1) ≤ ((tc_T.coeff + tc_t.coeff + 1) * (cL + 2)) *
-        ((c₀ + 2) * (Tn + 1)) := Nat.le_mul_of_pos_left _ h1
-    have h3 : ((tc_T.coeff + tc_t.coeff + 1) * (cL + 2)) * ((c₀ + 2) * (Tn + 1)) = U := by
-      dsimp [U]; ring
-    omega
+    have := Nat.le_mul_of_pos_left ((c₀ + 2) * (Tn + 1))
+      (Nat.mul_pos (by omega : 1 ≤ tc_T.coeff + tc_t.coeff + 1) (by omega : 1 ≤ cL + 2))
+    dsimp [U]; simp only [Nat.mul_assoc] at this ⊢; rw [Nat.mul_left_comm (cL + 2) (c₀ + 2)] at this; exact this
   have hU_cL : (cL + 2) * (Tn + 1) ≤ U := by
-    have h1 : 1 ≤ (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) := Nat.mul_pos (by omega) (by omega)
-    have h2 : (cL + 2) * (Tn + 1) ≤ ((tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2)) *
-        ((cL + 2) * (Tn + 1)) := Nat.le_mul_of_pos_left _ h1
-    have h3 : ((tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2)) * ((cL + 2) * (Tn + 1)) = U := by
-      dsimp [U]; ring
-    omega
+    have := Nat.le_mul_of_pos_left ((cL + 2) * (Tn + 1))
+      (Nat.mul_pos (by omega : 1 ≤ tc_T.coeff + tc_t.coeff + 1) (by omega : 1 ≤ c₀ + 2))
+    dsimp [U]; simp only [Nat.mul_assoc] at this ⊢; exact this
   have hU_Tc : tc_T.coeff * (Tn + 1) ≤ U := by
-    have h1 : tc_T.coeff ≤ (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) * (cL + 2) := by
-      have : 1 ≤ (c₀ + 2) * (cL + 2) := Nat.mul_pos (by omega) (by omega)
-      have := Nat.le_mul_of_pos_right (tc_T.coeff + tc_t.coeff + 1) this
-      have hassoc : (tc_T.coeff + tc_t.coeff + 1) * ((c₀ + 2) * (cL + 2)) =
-          (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) * (cL + 2) := by ring
-      omega
-    exact Nat.mul_le_mul_right (Tn + 1) h1
+    have : tc_T.coeff ≤ (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) * (cL + 2) := by
+      have := Nat.le_mul_of_pos_right (tc_T.coeff + tc_t.coeff + 1)
+        (Nat.mul_pos (by omega : 1 ≤ c₀ + 2) (by omega : 1 ≤ cL + 2))
+      rw [← Nat.mul_assoc] at this; omega
+    exact Nat.mul_le_mul_right _ this
   have hU_tc : tc_t.coeff * ((c₀ + 2) * (Tn + 1)) ≤ U := by
-    have h1 : tc_t.coeff * (c₀ + 2) ≤ (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) * (cL + 2) := by
-      have ha : tc_t.coeff * (c₀ + 2) ≤ (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) :=
-        Nat.mul_le_mul_right _ (by omega)
-      exact le_trans ha (Nat.le_mul_of_pos_right _ (by omega))
-    have h2 : tc_t.coeff * ((c₀ + 2) * (Tn + 1)) = (tc_t.coeff * (c₀ + 2)) * (Tn + 1) := by ring
-    rw [h2]; exact Nat.mul_le_mul_right (Tn + 1) h1
+    have ha : tc_t.coeff * (c₀ + 2) ≤ (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) * (cL + 2) :=
+      le_trans (Nat.mul_le_mul_right _ (by omega)) (Nat.le_mul_of_pos_right _ (by omega))
+    rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ ha
   have hHspec := ghsHorizon_spec t T n
   have hHin : InHorizon t T n B₁ H := hHspec.1
   have hHstop : ¬ ((wordOfIdx H).length < n ∧
@@ -2663,7 +2505,10 @@ private theorem evalDTM_phase1Cond_final {t T : Nat → Nat} (tc_t : TimeConstru
   have hH_le : H ≤ B₁ := le_trans (le_ghsCumWork t T H) hcwH_le
   have hn_le_U : n + 1 ≤ U := by
     have h1 : n ≤ cL * Tn + cL := hcL n
-    have h2 : cL * Tn + cL + 1 ≤ (cL + 2) * (Tn + 1) := by nlinarith
+    have h2 : cL * Tn + cL + 1 ≤ (cL + 2) * (Tn + 1) := by
+      rw [Nat.add_mul, Nat.mul_add, Nat.mul_one]
+      have : 1 ≤ 2 * Tn + 2 := by omega
+      omega
     omega
   have hsz_B1_sq : B₁.size ^ 2 ≤ 36 * U := le_trans (size_sq_le_linear B₁) (by omega)
   rw [show 100000 * (tc_T.coeff + tc_t.coeff + 1) * (c₀ + 2) * (cL + 2) * (T n + 1) =
@@ -2671,8 +2516,13 @@ private theorem evalDTM_phase1Cond_final {t T : Nat → Nat} (tc_t : TimeConstru
   by_cases hHlt : (wordOfIdx H).length < n
   · set mH := (wordOfIdx H).length
     have hTmH : T mH ≤ Tn := hTmono mH n (by omega)
-    have htmH : t mH ≤ c₀ * Tn + c₀ := by have := htT mH; nlinarith
-    have htmH_U : t mH + 1 ≤ (c₀ + 2) * (Tn + 1) := by nlinarith
+    have htmH : t mH ≤ c₀ * Tn + c₀ := by
+      have := htT mH
+      have hmul : c₀ * T mH ≤ c₀ * Tn := Nat.mul_le_mul_left c₀ hTmH
+      omega
+    have htmH_U : t mH + 1 ≤ (c₀ + 2) * (Tn + 1) := by
+      rw [Nat.add_mul, Nat.mul_add, Nat.mul_one]
+      omega
     have hsz_TmH : (T mH).size ^ 2 ≤ 36 * U :=
       le_trans (Nat.pow_le_pow_left (Nat.size_le_size hTmH) 2)
         (le_trans (size_sq_le_linear Tn) (by omega))
@@ -2684,39 +2534,33 @@ private theorem evalDTM_phase1Cond_final {t T : Nat → Nat} (tc_t : TimeConstru
     have hsq5 := sq5_le (T mH).size (t mH).size (ghsCumWork t T H).size H.size 2
     have hmH_le : mH ≤ H := wordOfIdx_length_le H
     have hsz_swH_lin : (stepWork t T H (ghsCumWork t T H)).size ≤ 10 * U := by
-      have hsz_mul : ∀ a b : Nat, (a * b).size ≤ a.size + b.size + 1 := by
-        intro a b; apply Nat.size_le.mpr
-        have hmul := Nat.mul_lt_mul_of_lt_of_lt (Nat.lt_size_self a) (Nat.lt_size_self b)
-        rw [← Nat.pow_add] at hmul
-        have hp := Nat.pow_le_pow_right (by omega : 1 ≤ 2) (Nat.le_succ (a.size + b.size))
-        omega
       have h1 : stepWork t T H (ghsCumWork t T H) ≤ 4 * U * U := by
-        have hdef : stepWork t T H (ghsCumWork t T H) =
-            T mH + t mH + (H + 1) * ((ghsCumWork t T H).size + (T mH).size + mH.size + 1) + 1 := rfl
-        rw [hdef]
-        have ha : (ghsCumWork t T H).size ≤ B₁ := le_trans (size_le_self _) hcwH_le
-        have hb : (T mH).size ≤ Tn := le_trans (size_le_self _) hTmH
-        have hc : mH.size ≤ H := le_trans (size_le_self _) hmH_le
-        have hsum : (ghsCumWork t T H).size + (T mH).size + mH.size + 1 ≤ 2 * U := by omega
-        have hmul : (H + 1) * ((ghsCumWork t T H).size + (T mH).size + mH.size + 1) ≤
-            U * (2 * U) := Nat.mul_le_mul (by omega) hsum
-        nlinarith
+        change T mH + t mH + (H + 1) * ((ghsCumWork t T H).size + (T mH).size + mH.size + 1) + 1 ≤ _
+        have ha := le_trans (size_le_self (ghsCumWork t T H)) hcwH_le
+        have hb := le_trans (size_le_self (T mH)) hTmH
+        have hc := le_trans (size_le_self mH) hmH_le
+        have hmul := Nat.mul_le_mul (by omega : H + 1 ≤ U)
+          (by omega : (ghsCumWork t T H).size + (T mH).size + mH.size + 1 ≤ 2 * U)
+        have hU4 : 4 ≤ U := by
+          dsimp [U]
+          exact le_trans (by decide : 4 ≤ 1 * 2 * 2 * 1)
+            (Nat.mul_le_mul (Nat.mul_le_mul (Nat.mul_le_mul (by omega) (by omega)) (by omega)) (by omega))
+        have := Nat.mul_le_mul_right U hU4
+        rw [Nat.mul_left_comm U 2 U] at hmul; rw [Nat.mul_assoc 4 U U]; omega
       have h2 := Nat.size_le_size h1
-      have h3 := hsz_mul (4 * U) U
-      have h4 := hsz_mul 4 U
+      have := nat_size_mul_le (4 * U) U; have := nat_size_mul_le 4 U
       have hsz4 : Nat.size 4 = 3 := by decide
-      have hszU : U.size ≤ U := size_le_self U
-      omega
+      have := size_le_self U; omega
     set swFinal := tc_T.coeff * (T mH + 1) + tc_t.coeff * (t mH + 1) +
         60 * ((T mH).size + (t mH).size + (ghsCumWork t T H).size + H.size + 2) ^ 2 + 4 * mH + 60
     set finalBound := swFinal + 4 * mH + 4 * H.size + 4 * n.size + 4 * B₁.size +
         4 * (ghsCumWork t T H).size + 4 * (stepWork t T H (ghsCumWork t T H)).size + 50
-    have hTc : tc_T.coeff * (T mH + 1) ≤ U := le_trans (Nat.mul_le_mul_left _ (by omega)) hU_Tc
-    have htc : tc_t.coeff * (t mH + 1) ≤ U := le_trans (Nat.mul_le_mul_left _ htmH_U) hU_tc
-    have hsz_H_le : H.size ≤ U := le_trans (size_le_self H) (by omega)
-    have hsz_n_le : n.size ≤ U := le_trans (size_le_self n) (by omega)
-    have hsz_B1_le : B₁.size ≤ U := le_trans (size_le_self B₁) (by omega)
-    have hsz_cw_le : (ghsCumWork t T H).size ≤ U := le_trans (size_le_self _) (by omega)
+    have := le_trans (Nat.mul_le_mul_left _ (by omega : T mH + 1 ≤ Tn + 1)) hU_Tc
+    have := le_trans (Nat.mul_le_mul_left _ htmH_U) hU_tc
+    have := le_trans (size_le_self H) (by omega : H ≤ U)
+    have := le_trans (size_le_self n) (by omega : n ≤ U)
+    have := le_trans (size_le_self B₁) (by omega : B₁ ≤ U)
+    have := le_trans (size_le_self (ghsCumWork t T H)) (by omega : ghsCumWork t T H ≤ U)
     have hfinal_le : finalBound ≤ 100000 * U := by dsimp [finalBound, swFinal]; omega
     rcases evalDTM_phase1Cond tc_t tc_T n B₁ H (ghsHistState t T H).1 (ghsCumWork t T H)
         (100000 * U) swFinal (ghsHistState t T H).2.2 (le_refl _) hfinal_le with ⟨sF, hsF, heF⟩
@@ -2724,77 +2568,75 @@ private theorem evalDTM_phase1Cond_final {t T : Nat → Nat} (tc_t : TimeConstru
     have hdec : Val.ofBool (decide ((wordOfIdx H).length < n ∧
         ghsCumWork t T H + stepWork t T H (ghsCumWork t T H) ≤ B₁)) = .nat 0 := by
       rw [decide_eq_false hHstop]; rfl
-    rw [hdec] at heF
-    exact heF
+    rwa [hdec] at heF
   · set yH := wordOfIdx H
     set mH := yH.length
     have hmH_le : mH ≤ H := wordOfIdx_length_le H
-    have hsz_mH : mH.size ≤ H.size := Nat.size_le_size hmH_le
+    have hsz_mH := Nat.size_le_size hmH_le
     have hsz_H_le : H.size ≤ U := le_trans (size_le_self H) (by omega)
     have hsz_n_le : n.size ≤ U := le_trans (size_le_self n) (by omega)
     set env0 := [phase1StateVal t T H, pkg]
     set env1 := Val.nat H :: env0
-    have hfst : evalDTM (100000 * U) env0 (.uop .fst (.var 0)) = some (.nat H, 2) := by
-      have hv0 : evalDTM (100000 * U) env0 (.var 0) = some (phase1StateVal t T H, 1) :=
-        evalDTM_var (by omega)
-      exact evalDTM_uop hv0 (by dsimp [uopCost]; omega)
+    have hUc : 100 ≤ 100000 * U := by clear * - hU_pos; omega
+    have hv0 : evalDTM (100000 * U) env0 (.var 0) = some (phase1StateVal t T H, 1) :=
+      evalDTM_var' hUc
+    have hfst := evalDTM_fst' hv0 hUc
     set F1 := 100000 * U - 3
-    have hF1 : 99990 * U ≤ F1 := by dsimp [F1]; omega
-    have hlen_ex : ∃ sL ≤ mH + H.size + 4,
-        evalDTM F1 env1 (.uop .wordLen (.uop .wordOfIdx (.var 0))) = some (.nat mH, sL) := by
-      have hv0 : evalDTM F1 env1 (.var 0) = some (.nat H, 1) := evalDTM_var (by omega)
-      have hwi : evalDTM F1 env1 (.uop .wordOfIdx (.var 0)) = some (.word yH, 1 + (H.size + 1)) :=
-        evalDTM_uop hv0 (by dsimp [uopCost, Val.toNat]; omega)
-      exact ⟨1 + (H.size + 1) + (mH + 1), by omega,
-        evalDTM_uop hwi (by dsimp [uopCost, Val.toWord]; omega)⟩
-    rcases hlen_ex with ⟨sL, hsL, hlen⟩
-    have hnE : evalDTM (F1 - sL) env1 (.uop .fst (.var 2)) = some (.nat n, 2) := by
-      have hv2 : evalDTM (F1 - sL) env1 (.var 2) = some (pkg, 1) := evalDTM_var (by omega)
-      exact evalDTM_uop hv2 (by dsimp [uopCost]; omega)
-    have hlt_ex : ∃ sLt ≤ mH + 2 * H.size + n.size + 8,
-        evalDTM F1 env1 (.bop .ltNat (.uop .wordLen (.uop .wordOfIdx (.var 0))) (.uop .fst (.var 2))) =
-          some (Val.ofBool false, sLt) := by
-      have h := evalDTM_bop (op := .ltNat) hlen hnE (by dsimp [bopCost, Val.toNat]; omega)
-      have hev : evalBOp .ltNat (.nat mH) (.nat n) = Val.ofBool false := by
-        simp [evalBOp, Val.toNat, hHlt]
-      refine ⟨sL + 2 + (mH.size + n.size + 1), by omega, ?_⟩
-      simpa [hev, bopCost, Val.toNat] using h
-    rcases hlt_ex with ⟨sLt, hsLt, hlt⟩
-    have hite : evalDTM F1 env1
-        (.ite (.bop .ltNat (.uop .wordLen (.uop .wordOfIdx (.var 0))) (.uop .fst (.var 2)))
-          (.bop .leNat
-            (.bop .add (.uop .fst (.uop .snd (.uop .snd (.var 1))))
-              (.withInput (.bop .mkPair (.var 0) (.uop .fst (.uop .snd (.uop .snd (.var 1)))))
-                (stepWorkProg tc_t.prog tc_T.prog)))
-            (.uop .snd (.var 2)))
-          (.const (.nat 0))) = some (.nat 0, sLt + 1 + 1) :=
-      evalDTM_ite_false hlt rfl (evalDTM_const (by omega)) (by omega)
-    have hfull : evalDTM (100000 * U) env0 (phase1CondProg tc_t.prog tc_T.prog) =
-        some (.nat 0, 2 + (sLt + 1 + 1) + 1) :=
-      evalDTM_letE hfst hite (by omega)
-    exact ⟨2 + (sLt + 1 + 1) + 1, by omega, hfull⟩
+    have hF1 : 99990 * U ≤ F1 := by clear * - hU_pos; dsimp [F1]; omega
+    have hv0' : evalDTM F1 env1 (.var 0) = some (.nat H, 1) :=
+      evalDTM_var (by clear * - hF1 hU_pos; omega)
+    have hwi : evalDTM F1 env1 (.uop .wordOfIdx (.var 0)) = some (.word yH, 1 + (H.size + 1)) :=
+      evalDTM_uop hv0' (by clear * - hF1 hsz_H_le hU_pos; dsimp [uopCost, Val.toNat]; omega)
+    have hlen : evalDTM F1 env1 (.uop .wordLen (.uop .wordOfIdx (.var 0))) =
+        some (.nat mH, 1 + (H.size + 1) + (mH + 1)) :=
+      evalDTM_uop hwi
+        (by clear * - hF1 hmH_le hsz_H_le hH_le hB1_le_Tn hU_Tn hU_pos; dsimp [uopCost, Val.toWord]; omega)
+    have hF1_s : 10 ≤ F1 - (1 + (H.size + 1) + (mH + 1)) := by
+      clear * - hF1 hmH_le hsz_H_le hH_le hB1_le_Tn hU_Tn hU_pos; omega
+    have hv2 : evalDTM (F1 - (1 + (H.size + 1) + (mH + 1))) env1 (.var 2) =
+        some (pkg, 1) := evalDTM_var' hF1_s
+    have hnE := evalDTM_fst' hv2 hF1_s
+    have hlt := evalDTM_bop (op := .ltNat) hlen hnE
+      (by clear * - hF1 hsz_mH hsz_H_le hsz_n_le hmH_le hH_le hB1_le_Tn hU_Tn hU_pos; dsimp [bopCost, Val.toNat]; omega)
+    have hev : evalBOp .ltNat (.nat mH) (.nat n) = Val.ofBool false := by simp [evalBOp, Val.toNat, hHlt]
+    rw [hev] at hlt; simp only [bopCost, Val.toNat] at hlt
+    have hc0 : evalDTM (F1 - (1 + (H.size + 1) + (mH + 1) + 2 + (mH.size + n.size + 1) + 1))
+        env1 (.const (.nat 0)) = some (.nat 0, 1) :=
+      evalDTM_const (by clear * - hF1 hsz_mH hsz_H_le hsz_n_le hmH_le hH_le hB1_le_Tn hU_Tn hU_pos; omega)
+    have hite := evalDTM_ite_false' (t := .bop .leNat
+        (.bop .add (.uop .fst (.uop .snd (.uop .snd (.var 1))))
+          (.withInput (.bop .mkPair (.var 0) (.uop .fst (.uop .snd (.uop .snd (.var 1)))))
+            (stepWorkProg tc_t.prog tc_T.prog)))
+        (.uop .snd (.var 2))) hlt rfl hc0
+    exact ⟨_, by clear * - hsz_mH hsz_H_le hsz_n_le hmH_le hH_le hB1_le_Tn hU_Tn hU_pos; omega,
+      evalDTM_letE' hfst hite⟩
 
 /-- Unfolding lemma for `evalWhile` when the condition evaluates to `false`. -/
 private theorem evalWhile_stop {fuel : Nat} {env : List Val} {st vc : Val} {sc : Nat}
-    {condE bodyE : DTMProg} (h1 : 1 ≤ fuel)
-    (hc : evalDTM (fuel - 1) (st :: env) condE = some (vc, sc))
-    (hvc : vc.toBool = false) (hsc : sc + 1 ≤ fuel) :
+    {condE bodyE : DTMProg} (hc : evalDTM (fuel - 1) (st :: env) condE = some (vc, sc))
+    (hvc : vc.toBool = false) :
     evalWhile fuel env st condE bodyE = some (st, sc + 1) := by
-  rw [evalWhile]; simp only [h1, ↓reduceDIte, hc, hvc, Bool.not_false, ↓reduceIte, hsc]
+  have h1 : 1 ≤ sc := evalDTM_steps_pos hc
+  have h2 : sc ≤ fuel - 1 := evalDTM_steps_le hc
+  rw [evalWhile]
+  simp only [show 1 ≤ fuel by omega, ↓reduceDIte, hc, hvc, Bool.not_false, ↓reduceIte,
+    show sc + 1 ≤ fuel by omega]
 
 /-- Unfolding lemma for `evalWhile` when one iteration executes and the remainder terminates. -/
 private theorem evalWhile_step {fuel : Nat} {env : List Val} {st vc s' sf : Val}
-    {sc sb sr : Nat} {condE bodyE : DTMProg} (h1 : 1 ≤ fuel)
-    (hc : evalDTM (fuel - 1) (st :: env) condE = some (vc, sc))
-    (hvc : vc.toBool = true) (hsc : sc + 1 ≤ fuel)
+    {sc sb sr : Nat} {condE bodyE : DTMProg}
+    (hc : evalDTM (fuel - 1) (st :: env) condE = some (vc, sc)) (hvc : vc.toBool = true)
     (hb : evalDTM (fuel - (sc + 1)) (st :: env) bodyE = some (s', sb))
-    (hscb : sc + sb + 1 ≤ fuel)
-    (hr : evalWhile (fuel - (sc + sb + 1)) env s' condE bodyE = some (sf, sr))
-    (htot : sc + sb + sr + 1 ≤ fuel) :
+    (hr : evalWhile (fuel - (sc + sb + 1)) env s' condE bodyE = some (sf, sr)) :
     evalWhile fuel env st condE bodyE = some (sf, sc + sb + sr + 1) := by
+  have hsr1 : 1 ≤ sr := evalWhile_steps_pos hr
+  have hsr2 : sr ≤ fuel - (sc + sb + 1) := evalWhile_steps_le hr
+  have hsb1 : 1 ≤ sb := evalDTM_steps_pos hb
+  have hsc1 : 1 ≤ sc := evalDTM_steps_pos hc
   rw [evalWhile]
-  simp only [h1, ↓reduceDIte, hc, hvc, Bool.not_true, Bool.false_eq_true, ↓reduceIte,
-    hsc, hb, hscb, hr, htot]
+  simp only [show 1 ≤ fuel by omega, ↓reduceDIte, hc, hvc, Bool.not_true, Bool.false_eq_true,
+    ↓reduceIte, show sc + 1 ≤ fuel by omega, hb, show sc + sb + 1 ≤ fuel by omega, hr,
+    show sc + sb + sr + 1 ≤ fuel by omega]
 
 /-- Inductive `evalWhile` trace for `phase1Prog` advancing from step `k` to horizon `H = k + d`. -/
 private theorem evalDTM_phase1While {t T : Nat → Nat} (tc_t : TimeConstructible t)
@@ -2831,7 +2673,7 @@ private theorem evalDTM_phase1While {t T : Nat → Nat} (tc_t : TimeConstructibl
           0 * (4 * n.size + 4 * B₁.size + 100) + BF + 10
       have hBF_le : BF ≤ F0 - 1 := by dsimp [F0]; omega
       exact ⟨sF + 1, by dsimp [F0]; omega,
-        evalWhile_stop (by dsimp [F0]; omega) (evalDTM_mono heF hBF_le) rfl (by dsimp [F0]; omega)⟩
+        evalWhile_stop (evalDTM_mono heF hBF_le) rfl⟩
   | succ d ih =>
       have hklt : k < H := by omega
       have hcw_le_H : ghsCumWork t T (k + 1) ≤ ghsCumWork t T H := ghsCumWork_mono t T (by omega)
@@ -2847,7 +2689,10 @@ private theorem evalDTM_phase1While {t T : Nat → Nat} (tc_t : TimeConstructibl
           (4 * n.size + 4 * B₁.size + 100) := by
         have hsub : ghsCumWork t T H - ghsCumWork t T k =
             (ghsCumWork t T H - ghsCumWork t T (k + 1)) + w := by omega
-        dsimp [Ftot, Fnext, Kiter]; rw [hsub]; ring
+        dsimp [Ftot, Fnext, Kiter]
+        rw [hsub, Nat.mul_add]
+        simp only [Nat.add_mul]
+        omega
       have hw_def : w = T (wordOfIdx k).length + t (wordOfIdx k).length +
           (k + 1) * ((ghsCumWork t T k).size + (T (wordOfIdx k).length).size +
             (wordOfIdx k).length.size + 1) + 1 := rfl
@@ -2885,8 +2730,8 @@ private theorem evalDTM_phase1While {t T : Nat → Nat} (tc_t : TimeConstructibl
       have her' := (evalDTM_evalWhile_exact_fuel _).1 _ _ _ _ _ _ her (Ftot - (sc + sb + 1)) hrem_le
       have hvc : (Val.ofBool (decide ((wordOfIdx k).length < n ∧
           ghsCumWork t T k + w ≤ B₁))).toBool = true := by simp [hcond_true]
-      exact ⟨sc + sb + sr + 1, by omega,
-        evalWhile_step (by omega) hec hvc (by omega) heb (by omega) her' (by omega)⟩
+      exact ⟨sc + sb + sr + 1, by clear * - hsc' hsb' hsr' hFsplit; omega,
+        evalWhile_step hec hvc heb her'⟩
 
 /-- Exact evaluation and `O(T n)` step bound for `phase1Prog tc_t.prog tc_T.prog` on
 `[pair (nat n) (nat (T n / 4))]`, returning `nat (ghsCancelled t T (ghsHorizon t T n))`. -/
@@ -2929,18 +2774,19 @@ private theorem evalDTM_phase1Prog {t T : Nat → Nat} (tc_t : TimeConstructible
   have hcw0 : ghsCumWork t T 0 = 0 := rfl
   have hamgm : H * (4 * n.size + 4 * B₁.size + 100) ≤
       4 * H ^ 2 + 2 * n.size ^ 2 + 2 * B₁.size ^ 2 + 100 * H := by
-    have h1 := two_mul_le_sq_add_sq H n.size
-    have h2 := two_mul_le_sq_add_sq H B₁.size
-    have hdist : H * (4 * n.size + 4 * B₁.size + 100) =
-        2 * (2 * H * n.size) + 2 * (2 * H * B₁.size) + 100 * H := by ring
-    omega
+    have := two_mul_le_sq_add_sq H n.size; have := two_mul_le_sq_add_sq H B₁.size
+    have h4n : H * (4 * n.size) = 2 * (2 * H * n.size) := by
+      rw [Nat.mul_left_comm H 4, show (4 : Nat) = 2 * 2 from rfl]; simp only [Nat.mul_assoc]
+    have h4b : H * (4 * B₁.size) = 2 * (2 * H * B₁.size) := by
+      rw [Nat.mul_left_comm H 4, show (4 : Nat) = 2 * 2 from rfl]; simp only [Nat.mul_assoc]
+    simp only [Nat.mul_add]; rw [h4n, h4b, Nat.mul_comm H 100]; omega
   have hsw_tot : sw + 20 ≤ C₁ * Tn + C₁ := by
     change sw ≤ Kiter * (ghsCumWork t T H - ghsCumWork t T 0) +
         H * (4 * n.size + 4 * B₁.size + 100) + BF + 10 at hsw
     rw [hcw0, Nat.sub_zero] at hsw
-    have hKit : Kiter * ghsCumWork t T H ≤ Kiter * (Tn + 1) := Nat.mul_le_mul_left _ (by omega)
+    have := Nat.mul_le_mul_left Kiter (by omega : ghsCumWork t T H ≤ Tn + 1)
     have hC1_eq : C₁ * Tn + C₁ = Kiter * (Tn + 1) + BF + 100 * (cL * Tn + cL) + 300 * (Tn + 1) := by
-      dsimp [C₁, BF]; ring
+      dsimp [C₁, BF]; simp only [Nat.add_mul, Nat.mul_add, Nat.mul_one, Nat.mul_assoc 100 cL Tn]; omega
     omega
   set Ftot := C₁ * Tn + C₁
   have hinit : evalDTM Ftot [pkg]
@@ -2983,13 +2829,15 @@ theorem ghsDiagProg_inDTIME {t T : Nat → Nat} (tc_t : TimeConstructible t)
   have hn_le : n ≤ cL * Tn + cL := hcL n
   have htn_le : t n ≤ c₀ * Tn + c₀ := htT n
   have htc_le : tc_t.coeff * (t n + 1) ≤ tc_t.coeff * (c₀ + 1) * (Tn + 1) := by
-    have h1 : t n + 1 ≤ (c₀ + 1) * (Tn + 1) := by nlinarith
+    have h1 : t n + 1 ≤ (c₀ + 1) * (Tn + 1) := by
+      rw [Nat.add_mul, Nat.mul_add, Nat.mul_one]; omega
     have h2 := Nat.mul_le_mul_left tc_t.coeff h1
-    have h3 : tc_t.coeff * ((c₀ + 1) * (Tn + 1)) = tc_t.coeff * (c₀ + 1) * (Tn + 1) := by ring
-    omega
+    rwa [← Nat.mul_assoc] at h2
   have hF_dist : F = tc_T.coeff * (Tn + 1) + (C₁ * Tn + C₁) +
       tc_t.coeff * (c₀ + 1) * (Tn + 1) + (cL * Tn + cL) + 100 * (Tn + 1) := by
-    dsimp [F, Ctot]; ring
+    dsimp [F, Ctot]
+    simp only [Nat.add_mul, Nat.mul_add, Nat.mul_one]
+    omega
   have hsz_Tn : Tn.size ≤ Tn := size_le_self Tn
   -- Step 1: `Tn = evalDTM P_T`
   rcases tc_T.spec x with ⟨sT, hsT, heT⟩
@@ -3000,98 +2848,74 @@ theorem ghsDiagProg_inDTIME {t T : Nat → Nat} (tc_t : TimeConstructible t)
   set env1 := [Val.nat Tn, Val.word x]
   set F1 := F - (sT + 1)
   have hF1 : (C₁ * Tn + C₁) + tc_t.coeff * (c₀ + 1) * (Tn + 1) + (cL * Tn + cL) +
-      99 * Tn + 99 ≤ F1 := by dsimp [F1]; omega
+      99 * Tn + 99 ≤ F1 := by clear * - hF_dist hsT'; dsimp [F1]; omega
   -- Step 2: `C = phase1Prog (n, Tn / 4)`
   set C := ghsCancelled t T (ghsHorizon t T n)
-  have hP1_ex : ∃ sP1 ≤ C₁ * Tn + C₁ + n + 2 * Tn + 16,
-      evalDTM F1 env1
-        (.withInput
-          (.bop .mkPair (.uop .wordLen (.var 1)) (.uop .div2 (.uop .div2 (.var 0))))
-          (phase1Prog tc_t.prog tc_T.prog)) = some (.nat C, sP1) := by
-    have hlen : evalDTM F1 env1 (.uop .wordLen (.var 1)) = some (.nat n, 1 + (n + 1)) := by
-      have hv1 : evalDTM F1 env1 (.var 1) = some (.word x, 1) := evalDTM_var (by omega)
-      exact evalDTM_uop hv1 (by dsimp [uopCost, Val.toWord]; omega)
-    set slen := 1 + (n + 1)
-    have hdiv_ex : ∃ sd ≤ 2 * Tn + 4,
-        evalDTM (F1 - slen) env1 (.uop .div2 (.uop .div2 (.var 0))) = some (.nat (Tn / 4), sd) := by
-      have hv0 : evalDTM (F1 - slen) env1 (.var 0) = some (.nat Tn, 1) :=
-        evalDTM_var (by dsimp [slen]; omega)
-      have hd1 : evalDTM (F1 - slen) env1 (.uop .div2 (.var 0)) =
-          some (.nat (Tn / 2), 1 + (Tn.size + 1)) :=
-        evalDTM_uop hv0 (by dsimp [uopCost, Val.toNat, slen]; omega)
-      have hsz2 : (Tn / 2).size ≤ Tn.size := Nat.size_le_size (Nat.div_le_self Tn 2)
-      have hd2 := evalDTM_uop (op := .div2) hd1 (by dsimp [uopCost, Val.toNat, slen]; omega)
-      have hdiv4 : Tn / 2 / 2 = Tn / 4 := by omega
-      refine ⟨1 + (Tn.size + 1) + ((Tn / 2).size + 1), by omega, ?_⟩
-      simpa [evalUOp, uopCost, Val.toNat, hdiv4] using hd2
-    rcases hdiv_ex with ⟨sd, hsd, hdiv⟩
-    have harg : evalDTM F1 env1
-        (.bop .mkPair (.uop .wordLen (.var 1)) (.uop .div2 (.uop .div2 (.var 0)))) =
-        some (.pair (.nat n) (.nat (Tn / 4)), slen + sd + 1) :=
-      evalDTM_bop hlen hdiv (by dsimp [bopCost, slen]; omega)
-    rcases hP1 n with ⟨s1, hs1, he1⟩
-    have hs1' : s1 ≤ C₁ * Tn + C₁ := hs1
-    have he1_tn : evalDTM (C₁ * Tn + C₁) [.pair (.nat n) (.nat (Tn / 4))]
-        (phase1Prog tc_t.prog tc_T.prog) = some (.nat C, s1) := he1
-    have he1' := evalDTM_mono (fuel₂ := F1 - (slen + sd + 1 + 1)) he1_tn (by dsimp [slen]; omega)
-    exact ⟨slen + sd + 1 + s1 + 1, by dsimp [slen]; omega,
-      evalDTM_withInput harg he1' (by dsimp [slen]; omega)⟩
-  rcases hP1_ex with ⟨sP1, hsP1, hP1E⟩
+  have hv1_1 : evalDTM F1 env1 (.var 1) = some (.word x, 1) := evalDTM_var (by clear * - hF1; omega)
+  have hlen : evalDTM F1 env1 (.uop .wordLen (.var 1)) = some (.nat n, 1 + (n + 1)) :=
+    evalDTM_uop hv1_1 (by clear * - hF1 hn_le; dsimp [uopCost, Val.toWord]; omega)
+  set slen := 1 + (n + 1)
+  have hsz2 := Nat.size_le_size (Nat.div_le_self Tn 2)
+  have hv0_1 : evalDTM (F1 - slen) env1 (.var 0) = some (.nat Tn, 1) :=
+    evalDTM_var (by clear * - hF1 hn_le; dsimp [slen]; omega)
+  have hdiv := evalDTM_div2 (evalDTM_div2 hv0_1 (by clear * - hF1 hn_le hsz_Tn; dsimp [slen]; omega))
+    (by clear * - hF1 hn_le hsz_Tn hsz2; dsimp [slen]; omega)
+  have hdiv4 : Tn / 2 / 2 = Tn / 4 := by omega
+  rw [hdiv4] at hdiv
+  set sd := 1 + (Tn.size + 1) + ((Tn / 2).size + 1)
+  have hsd : sd ≤ 2 * Tn + 4 := by clear * - hsz_Tn hsz2; dsimp [sd]; omega
+  have harg := evalDTM_mkPair hlen hdiv (by clear * - hF1 hn_le hsd; dsimp [slen]; omega)
+  rcases hP1 n with ⟨s1, hs1, he1⟩
+  have hs1' : s1 ≤ C₁ * Tn + C₁ := hs1
+  have he1_tn : evalDTM (C₁ * Tn + C₁) [.pair (.nat n) (.nat (Tn / 4))]
+      (phase1Prog tc_t.prog tc_T.prog) = some (.nat C, s1) := he1
+  have hP1E := evalDTM_withInput' harg (evalDTM_mono (fuel₂ := F1 - (slen + sd + 1 + 1)) he1_tn
+    (by clear * - hF1 hn_le hsd; dsimp [slen]; omega))
+  set sP1 := slen + sd + 1 + s1 + 1
+  have hsP1 : sP1 ≤ C₁ * Tn + C₁ + n + 2 * Tn + 16 := by
+    clear * - hs1' hsd; dsimp [sP1, slen]; omega
   set env2 := Val.nat C :: env1
   set F2 := F1 - (sP1 + 1)
-  have hF2 : tc_t.coeff * (c₀ + 1) * (Tn + 1) + 95 * Tn + 80 ≤ F2 := by dsimp [F2]; omega
+  have hF2 : tc_t.coeff * (c₀ + 1) * (Tn + 1) + 95 * Tn + 80 ≤ F2 := by
+    clear * - hF1 hsP1 hn_le; dsimp [F2]; omega
   -- Step 3: `res = phase2Prog (x, (C, Tn / 2))`
   set res := ghsPhase2Val t x C (Tn / 2)
-  have hP2_ex : ∃ sP2 ≤ tc_t.coeff * (t n + 1) + 2 * Tn + 42,
-      evalDTM F2 env2
-        (.withInput (.bop .mkPair (.var 2) (.bop .mkPair (.var 0) (.uop .div2 (.var 1))))
-          (phase2Prog tc_t.prog)) = some (res, sP2) := by
-    have hv2 : evalDTM F2 env2 (.var 2) = some (.word x, 1) := evalDTM_var (by omega)
-    have hv0 : evalDTM (F2 - 1) env2 (.var 0) = some (.nat C, 1) := evalDTM_var (by omega)
-    have hdiv2 : evalDTM (F2 - 1 - 1) env2 (.uop .div2 (.var 1)) =
-        some (.nat (Tn / 2), 1 + (Tn.size + 1)) := by
-      have hv1 : evalDTM (F2 - 1 - 1) env2 (.var 1) = some (.nat Tn, 1) := evalDTM_var (by omega)
-      exact evalDTM_uop hv1 (by dsimp [uopCost, Val.toNat]; omega)
-    have hinner : evalDTM (F2 - 1) env2 (.bop .mkPair (.var 0) (.uop .div2 (.var 1))) =
-        some (.pair (.nat C) (.nat (Tn / 2)), 1 + (1 + (Tn.size + 1)) + 1) :=
-      evalDTM_bop hv0 hdiv2 (by dsimp [bopCost]; omega)
-    have harg : evalDTM F2 env2
-        (.bop .mkPair (.var 2) (.bop .mkPair (.var 0) (.uop .div2 (.var 1)))) =
-        some (.pair (.word x) (.pair (.nat C) (.nat (Tn / 2))),
-          1 + (1 + (1 + (Tn.size + 1)) + 1) + 1) :=
-      evalDTM_bop hv2 hinner (by dsimp [bopCost]; omega)
-    have hp2_le : tc_t.coeff * (t x.length + 1) + Tn / 2 + 30 ≤
-        tc_t.coeff * (c₀ + 1) * (Tn + 1) + Tn + 30 := by
-      change tc_t.coeff * (t n + 1) + Tn / 2 + 30 ≤ _; omega
-    rcases evalDTM_phase2Prog tc_t x C (Tn / 2)
-        (F2 - (1 + (1 + (1 + (Tn.size + 1)) + 1) + 1 + 1))
-        (le_trans hp2_le (by omega)) with ⟨sp2, hsp2, hep2⟩
+  have hv2 : evalDTM F2 env2 (.var 2) = some (.word x, 1) := evalDTM_var (by clear * - hF2; omega)
+  have hv0_2 : evalDTM (F2 - 1) env2 (.var 0) = some (.nat C, 1) := evalDTM_var (by clear * - hF2; omega)
+  have hv1_2 : evalDTM (F2 - 1 - 1) env2 (.var 1) = some (.nat Tn, 1) :=
+    evalDTM_var (by clear * - hF2; omega)
+  have hdiv2 := evalDTM_div2 hv1_2 (by clear * - hF2 hsz_Tn; omega)
+  have harg2 := evalDTM_mkPair hv2 (evalDTM_mkPair hv0_2 hdiv2 (by clear * - hF2 hsz_Tn; omega))
+    (by clear * - hF2 hsz_Tn; omega)
+  have hp2_le : tc_t.coeff * (t x.length + 1) + Tn / 2 + 30 ≤
+      tc_t.coeff * (c₀ + 1) * (Tn + 1) + Tn + 30 := by
+    change tc_t.coeff * (t n + 1) + Tn / 2 + 30 ≤ _; clear * - htc_le; omega
+  rcases evalDTM_phase2Prog tc_t x C (Tn / 2)
+      (F2 - (1 + (1 + (1 + (Tn.size + 1)) + 1) + 1 + 1))
+      (le_trans hp2_le (by clear * - hF2 hsz_Tn; omega)) with ⟨sp2, hsp2, hep2⟩
+  have hP2E := evalDTM_withInput' harg2 hep2
+  set sP2 := 1 + (1 + (1 + (Tn.size + 1)) + 1) + 1 + sp2 + 1
+  have hsP2 : sP2 ≤ tc_t.coeff * (t n + 1) + 2 * Tn + 42 := by
     have hsp2' : sp2 ≤ tc_t.coeff * (t n + 1) + Tn / 2 + 30 := hsp2
-    exact ⟨1 + (1 + (1 + (Tn.size + 1)) + 1) + 1 + sp2 + 1, by omega,
-      evalDTM_withInput harg hep2 (by omega)⟩
-  rcases hP2_ex with ⟨sP2, hsP2, hP2E⟩
+    clear * - hsp2' hsz_Tn; dsimp [sP2]; omega
   set env3 := res :: env2
   set F3 := F2 - (sP2 + 1)
-  have hF3 : 20 ≤ F3 := by dsimp [F3]; omega
+  have hF3 : 20 ≤ F3 := by clear * - hF2 hsP2 htc_le; dsimp [F3]; omega
   -- Step 4: Output `reqOutBit r_win` if `f_win = 1`, else `0`
   rcases agendaLoop_invariant (Tn / 2) 0 (t n) C (Tn / 2) x with
     ⟨r_win, f_win, hres_eq, _, _, hf_le, _⟩
   have hres_val : res = .pair (.nat r_win) (.nat f_win) := hres_eq
   have hv0 : evalDTM F3 env3 (.var 0) = some (.pair (.nat r_win) (.nat f_win), 1) := by
-    rw [← hres_val]; exact evalDTM_var (by omega)
-  have hsnd0 : evalDTM F3 env3 (.uop .snd (.var 0)) = some (.nat f_win, 2) :=
-    evalDTM_uop hv0 (by dsimp [uopCost]; omega)
+    rw [← hres_val]; exact evalDTM_var' hF3
+  have hsnd0 := evalDTM_snd' hv0 hF3
   cases f_win with
   | zero =>
-      have hite : evalDTM F3 env3 (.ite (.uop .snd (.var 0)) (.uop .mod2 (.uop .fst (.var 0)))
-          (.const (.nat 0))) = some (.nat 0, 2 + 1 + 1) :=
-        evalDTM_ite_false hsnd0 rfl (evalDTM_const (by omega)) (by omega)
+      have hc0 : evalDTM (F3 - 3) env3 (.const (.nat 0)) = some (.nat 0, 1) :=
+        evalDTM_const' (by clear * - hF3; omega : 4 ≤ F3 - 3)
+      have hite := evalDTM_ite_false' (t := .uop .mod2 (.uop .fst (.var 0))) hsnd0 rfl hc0
       have hfull : evalDTM F [Val.word x] (ghsDiagProg tc_t.prog tc_T.prog) =
           some (.nat 0, sT + (sP1 + (sP2 + (2 + 1 + 1) + 1) + 1) + 1) :=
-        evalDTM_letE hT_eval
-          (evalDTM_letE hP1E (evalDTM_letE hP2E hite (by omega))
-            (by dsimp [F2]; omega))
-          (by dsimp [F1]; omega)
+        evalDTM_letE' hT_eval (evalDTM_letE' hP1E (evalDTM_letE' hP2E hite))
       have hlang : ghsLang t T x = false := by
         unfold ghsLang ghsWinner; dsimp only
         rw [show ghsPhase2Val t x (ghsCancelled t T (ghsHorizon t T x.length)) (T x.length / 2) =
@@ -3105,22 +2929,16 @@ theorem ghsDiagProg_inDTIME {t T : Nat → Nat} (tc_t : TimeConstructible t)
   | succ f' =>
       cases f' with
       | zero =>
-          have hfst0 : evalDTM (F3 - 3) env3 (.uop .fst (.var 0)) = some (.nat r_win, 2) := by
-            have hv0' : evalDTM (F3 - 3) env3 (.var 0) = some (.pair (.nat r_win) (.nat 1), 1) := by
-              rw [← hres_val]; exact evalDTM_var (by omega)
-            exact evalDTM_uop hv0' (by dsimp [uopCost]; omega)
+          have hF3_3 : 10 ≤ F3 - 3 := by clear * - hF3; omega
+          have hv0' : evalDTM (F3 - 3) env3 (.var 0) = some (.pair (.nat r_win) (.nat 1), 1) := by
+            rw [← hres_val]; exact evalDTM_var' hF3_3
+          have hfst0 := evalDTM_fst' hv0' hF3_3
           have hmod : evalDTM (F3 - 3) env3 (.uop .mod2 (.uop .fst (.var 0))) =
-              some (.nat (r_win % 2), 3) :=
-            evalDTM_uop hfst0 (by dsimp [uopCost]; omega)
-          have hite : evalDTM F3 env3 (.ite (.uop .snd (.var 0)) (.uop .mod2 (.uop .fst (.var 0)))
-              (.const (.nat 0))) = some (.nat (r_win % 2), 2 + 3 + 1) :=
-            evalDTM_ite_true hsnd0 rfl hmod (by omega)
+              some (.nat (r_win % 2), 3) := evalDTM_uop hfst0 (by clear * - hF3_3; dsimp [uopCost]; omega)
+          have hite := evalDTM_ite_true' (f' := .const (.nat 0)) hsnd0 rfl hmod
           have hfull : evalDTM F [Val.word x] (ghsDiagProg tc_t.prog tc_T.prog) =
               some (.nat (r_win % 2), sT + (sP1 + (sP2 + (2 + 3 + 1) + 1) + 1) + 1) :=
-            evalDTM_letE hT_eval
-              (evalDTM_letE hP1E (evalDTM_letE hP2E hite (by omega))
-                (by dsimp [F2]; omega))
-              (by dsimp [F1]; omega)
+            evalDTM_letE' hT_eval (evalDTM_letE' hP1E (evalDTM_letE' hP2E hite))
           have hlang : ghsLang t T x = reqOutBit r_win := by
             unfold ghsLang ghsWinner; dsimp only
             rw [show ghsPhase2Val t x (ghsCancelled t T (ghsHorizon t T x.length)) (T x.length / 2) =
@@ -3406,7 +3224,10 @@ theorem ghs91_poly_ae_hierarchy_and_bi_immunity :
       unfold runClocked at hs ⊢
       rcases Option.map_eq_some_iff.mp hs with ⟨⟨v, s'⟩, hv, hpair⟩
       have hv' := evalDTM_mono hv (show c * 2 ^ (x.length + 2) + c ≤
-        c * 2 ^ (2 * x.length + 2) + c by nlinarith)
+          c * 2 ^ (2 * x.length + 2) + c by
+        have hle : 2 ^ (x.length + 2) ≤ 2 ^ (2 * x.length + 2) :=
+          Nat.pow_le_pow_right (by omega) (by omega)
+        exact Nat.add_le_add_right (Nat.mul_le_mul_left c hle) c)
       rw [hv']; simpa using hpair
     have hP_sub : ∀ (k : Nat) (S : Lang),
         InDTIME (fun n => (n + 2) ^ k) S → InDTIME (fun n => 2 ^ (n / 2)) S := by
