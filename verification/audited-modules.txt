@@ -86,6 +86,12 @@ PNP.AW85SubexpAC0DerandTheorem
 PNP.AW90SharpnessAndWitnessTheorem
 PNP.AW90WidthBoundedOracleCircuitCore
 PNP.AW90WidthReductionAndBinarySearchCore
+PNP.AW93CHEquivAndScalingCore
+PNP.AW93CountingOperatorAndCHCore
+PNP.AW93SharpnessAndWitnessTheorem
+PNP.AW93ThresholdCircuitAndCHEquivCore
+PNP.AW93TodaAmplificationCore
+PNP.AW93TodaToranPHCollapseCore
 PNP.AbstractBehavioralSwitch
 PNP.AbstractFamiliesGinsburgGreibach69Atlas
 PNP.AbstractInterpretationCousot77Atlas
@@ -765,6 +771,7 @@ PNP.CountSampleEquivJVV86Atlas
 PNP.CounterMachineTagMinsky61Atlas
 PNP.CounterexampleSearch
 PNP.CountingAxiomsVsGatesAtlas
+PNP.CountingHierarchyAllenderWagner93Atlas
 PNP.Cousot77GaloisLatticeCore
 PNP.Cousot77IntervalAndSignAnalysisTheorem
 PNP.Cousot77WideningAndTransferCore
