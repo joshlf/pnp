@@ -4,9 +4,6 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Josh Liebow-Feeser
 -/
 import PNP.Lutz97ExtendedLownessCore
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.Ring
 
 /-!
 # Lutz (1997) Extended Lowness Completions, Resource-Bounded Measure Zero, and Diagonalization
@@ -41,6 +38,78 @@ LNCS 1046, pp. 87–97, `doi:10.1007/3-540-60922-9_8`):
 -/
 
 namespace PNP.Lutz97
+
+private theorem four_le_sq_of_four_le {T : ℕ} (h : 4 ≤ T) : 4 * T ≤ T ^ 2 := by
+  rw [sq]; exact Nat.mul_le_mul_right T h
+
+private theorem k_le_sq_add2 (k : ℕ) : k ≤ (k + 2) ^ 2 :=
+  le_trans (Nat.le_add_right k 2) (Nat.le_self_pow (by decide) _)
+
+private theorem four_sq_mul_8Z3 (k Z3 : ℕ) :
+    4 * ((k + 2) ^ 2 * (8 * Z3)) = (k + 2) ^ 2 * (16 * Z3) + 2 * ((k + 2) ^ 2 * (8 * Z3)) := by
+  set s := (k + 2) ^ 2
+  have h1 : 4 * (s * (8 * Z3)) = 32 * (s * Z3) := by
+    calc 4 * (s * (8 * Z3)) = 4 * (8 * (s * Z3)) := by rw [Nat.mul_left_comm s 8 Z3]
+      _ = 32 * (s * Z3) := (Nat.mul_assoc 4 8 (s * Z3)).symm
+  have h2 : s * (16 * Z3) = 16 * (s * Z3) := Nat.mul_left_comm s 16 Z3
+  have h3 : 2 * (s * (8 * Z3)) = 16 * (s * Z3) := by
+    calc 2 * (s * (8 * Z3)) = 2 * (8 * (s * Z3)) := by rw [Nat.mul_left_comm s 8 Z3]
+      _ = 16 * (s * Z3) := (Nat.mul_assoc 2 8 (s * Z3)).symm
+  rw [h1, h2, h3]; generalize s * Z3 = X; omega
+
+private theorem poly_const_cube (C n : ℕ) :
+    ((PolyBound.const C).mul ((PolyBound.linear 2).mul
+      ((PolyBound.linear 2).mul (PolyBound.linear 2)))).eval n = C * (8 * (n + 1) ^ 3) := by
+  have hmc := (PolyBound.const C).eval_mul
+    ((PolyBound.linear 2).mul ((PolyBound.linear 2).mul (PolyBound.linear 2))) n
+  have hml2 := (PolyBound.linear 2).eval_mul ((PolyBound.linear 2).mul (PolyBound.linear 2)) n
+  have hml3 := (PolyBound.linear 2).eval_mul (PolyBound.linear 2) n
+  have hcC : (PolyBound.const C).eval n = C := by simp [PolyBound.const, PolyBound.eval]
+  have hl2 : (PolyBound.linear 2).eval n = 2 * (n + 1) := by simp [PolyBound.linear, PolyBound.eval]
+  rw [← hmc, hcC, ← hml2, ← hml3, hl2]
+  set y := n + 1
+  have h22 : 2 * y * (2 * y) = 4 * (y * y) := by
+    rw [Nat.mul_assoc 2 y, Nat.mul_left_comm y 2 y, ← Nat.mul_assoc 2 2]
+  have h1 : 2 * y * (2 * y * (2 * y)) = 8 * y ^ 3 := by
+    rw [← Nat.mul_assoc, h22, Nat.mul_assoc 4, Nat.mul_left_comm (y * y) 2 y,
+      Nat.mul_left_comm 4 2, ← Nat.mul_assoc 2 4, ← sq, ← pow_succ]
+  rw [h1]
+
+private theorem bud_400_T3_C0 (tMax : PolyBound) (C0 n : ℕ) :
+    20 * (400 * (tMax.eval n) ^ 3 + C0 * (8 * (n + 1) ^ 3)) ≤
+      ((((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).add
+        ((PolyBound.const C0).mul
+          ((PolyBound.linear 2).mul ((PolyBound.linear 2).mul (PolyBound.linear 2))))).mul
+        (PolyBound.const 20)).eval n := by
+  set T := tMax.eval n; set Z3 := (n + 1) ^ 3
+  have hm1 := (((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).add
+    ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
+      ((PolyBound.linear 2).mul (PolyBound.linear 2))))).eval_mul (PolyBound.const 20) n
+  have ha := ((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).le_add
+    ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
+      ((PolyBound.linear 2).mul (PolyBound.linear 2)))) n
+  have hmt := (PolyBound.const 400).eval_mul (tMax.mul (tMax.mul tMax)) n
+  have hmt2 := tMax.eval_mul (tMax.mul tMax) n
+  have hmt3 := tMax.eval_mul tMax n
+  have hc20 : (PolyBound.const 20).eval n = 20 := by simp [PolyBound.const, PolyBound.eval]
+  have hc400 : (PolyBound.const 400).eval n = 400 := by simp [PolyBound.const, PolyBound.eval]
+  have ht3 : ((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).eval n = 400 * T ^ 3 := by
+    rw [← hmt, hc400, ← hmt2, ← hmt3]; dsimp only [T]; rw [← sq, ← pow_succ']
+  have hc3 := poly_const_cube C0 n
+  have hsum : 400 * T ^ 3 + C0 * (8 * Z3) ≤
+      (((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).add
+        ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
+          ((PolyBound.linear 2).mul (PolyBound.linear 2))))).eval n := by
+    rw [← ht3, ← hc3]; exact ha
+  rw [← hm1, hc20, Nat.mul_comm 20 _]; exact Nat.mul_le_mul_right 20 hsum
+
+private theorem log_mul_16_le {a b Z3 : ℕ} (h1 : a ≤ 16 * b) (hZ : 0 < Z3) :
+    a ≤ 16 * b * (8 * Z3) := by
+  have := Nat.le_mul_of_pos_right (16 * b) (show 0 < 8 * Z3 by omega); omega
+
+private theorem log_mul_16_le_assoc {a b Z3 : ℕ} (h1 : a ≤ 16 * b) (hZ : 0 < Z3) :
+    a ≤ 16 * (b * (8 * Z3)) := by
+  rw [← Nat.mul_assoc]; exact log_mul_16_le h1 hZ
 
 /-!
 ## 1. Census-Sparse `⊆ EL_2`, `TALLY ⊆ EL_2`, `SPARSE ∩ NP ⊆ L_2`, and `P/poly ⊆ EL_3`
@@ -115,42 +184,7 @@ private theorem csInnerBud_ge (V : LutzProg) (tV w₂B : PolyBound) (n : ℕ) :
       16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) + 800
     20 * (400 * T ^ 3 + C0 * (8 * Z3)) ≤ (csInnerBud V tV w₂B).eval n := by
   dsimp only [csInnerBud]
-  set tMax := csInnerTMax V tV
-  set T := tMax.eval n
-  set Z3 := (n + 1) ^ 3
-  set C0 := 4 * (tV.k + 2) ^ 2 + 4 * (w₂B.k + 2) ^ 2 +
-    16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) + 800
-  have hm1 := (((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).add
-    ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
-      ((PolyBound.linear 2).mul (PolyBound.linear 2))))).eval_mul (PolyBound.const 20) n
-  have ha := ((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).le_add
-    ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
-      ((PolyBound.linear 2).mul (PolyBound.linear 2)))) n
-  have hmt := (PolyBound.const 400).eval_mul (tMax.mul (tMax.mul tMax)) n
-  have hmt2 := tMax.eval_mul (tMax.mul tMax) n
-  have hmt3 := tMax.eval_mul tMax n
-  have hmc := (PolyBound.const C0).eval_mul ((PolyBound.linear 2).mul
-    ((PolyBound.linear 2).mul (PolyBound.linear 2))) n
-  have hml2 := (PolyBound.linear 2).eval_mul ((PolyBound.linear 2).mul (PolyBound.linear 2)) n
-  have hml3 := (PolyBound.linear 2).eval_mul (PolyBound.linear 2) n
-  have hc20 : (PolyBound.const 20).eval n = 20 := by simp [PolyBound.const, PolyBound.eval]
-  have hc400 : (PolyBound.const 400).eval n = 400 := by simp [PolyBound.const, PolyBound.eval]
-  have hcC0 : (PolyBound.const C0).eval n = C0 := by simp [PolyBound.const, PolyBound.eval]
-  have hl2 : (PolyBound.linear 2).eval n = 2 * (n + 1) := by simp [PolyBound.linear, PolyBound.eval]
-  have ht3 : ((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).eval n = 400 * T ^ 3 := by
-    rw [← hmt, hc400, ← hmt2, ← hmt3]; dsimp only [T]; ring
-  have hc3 : ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
-      ((PolyBound.linear 2).mul (PolyBound.linear 2)))).eval n = C0 * (8 * Z3) := by
-    rw [← hmc, hcC0, ← hml2, ← hml3, hl2]; dsimp only [Z3]; ring
-  have hsum : 400 * T ^ 3 + C0 * (8 * Z3) ≤
-      (((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).add
-        ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
-          ((PolyBound.linear 2).mul (PolyBound.linear 2))))).eval n := by
-    rw [← ht3, ← hc3]; exact ha
-  rw [← hm1, hc20]
-  have hcomm : 20 * (400 * T ^ 3 + C0 * (8 * Z3)) = (400 * T ^ 3 + C0 * (8 * Z3)) * 20 :=
-    Nat.mul_comm _ _
-  rw [hcomm]; exact Nat.mul_le_mul_right 20 hsum
+  exact bud_400_T3_C0 _ _ n
 
 private def evalAcceptsBool (r : Option (EvalRes × ℕ)) : Bool :=
   match r with
@@ -163,14 +197,14 @@ private theorem csInner_sim_arith {V_S V_c V_a V_b bud T : ℕ}
     (bud + 2) * ((2 * V_S + 4 * (V_a + bud) + 12) + 12 * bud +
       100 * (V_S + V_c + V_a + V_b + (bud + 1) * (V_a + bud + 6)) + 240) ≤ 300 * T ^ 3 := by
   have hT2 : T ≤ T ^ 2 := Nat.le_self_pow (by decide) _
-  have h4T : 4 * T ≤ T ^ 2 := by nlinarith
+  have h4T : 4 * T ≤ T ^ 2 := four_le_sq_of_four_le (by omega)
   have hmul : (bud + 1) * (V_a + bud + 6) ≤ T * T := Nat.mul_le_mul (by omega) h2
   have hsq : T * T = T ^ 2 := (sq T).symm
   have hS : V_S + V_c + V_a + V_b + (bud + 1) * (V_a + bud + 6) ≤ 2 * T ^ 2 := by omega
   have hinner : 2 * V_S + 4 * (V_a + bud) + 12 + 12 * bud +
       100 * (V_S + V_c + V_a + V_b + (bud + 1) * (V_a + bud + 6)) + 240 ≤ 300 * T ^ 2 := by omega
   have hprod := Nat.mul_le_mul (show bud + 2 ≤ T by omega) hinner
-  have hcube : T * (300 * T ^ 2) = 300 * T ^ 3 := by ring
+  have hcube : T * (300 * T ^ 2) = 300 * T ^ 3 := by rw [Nat.mul_left_comm, ← pow_succ']
   omega
 
 private def csInnerIsAccProg (V : LutzProg) (tV : PolyBound) : LutzProg :=
@@ -235,7 +269,7 @@ private theorem eval_csInnerIsAccProg (V : LutzProg) (tV w₂B : PolyBound) (xw�
   have hC0_exp : (4 * (tV.k + 2) ^ 2 + 4 * (w₂B.k + 2) ^ 2 +
       16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) + 800) * (8 * Z3) =
       4 * (tV.k + 2) ^ 2 * (8 * Z3) + 4 * (w₂B.k + 2) ^ 2 * (8 * Z3) +
-      16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) * (8 * Z3) + 800 * (8 * Z3) := by ring
+      16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) * (8 * Z3) + 800 * (8 * Z3) := by simp only [Nat.add_mul]
   rw [hC0_exp] at hbud_ge
   have harg := evalProg_prim_spec O .fstWordOp (.word z)
   have hw₂ := evalProg_prim_spec O .sndWordOp (.word z)
@@ -274,12 +308,12 @@ private theorem eval_csInnerIsAccProg (V : LutzProg) (tV w₂B : PolyBound) (xw�
   have htv_b1 : (tV.k + 2) ^ 2 * (3 * z.length + 1 + 12) ≤ (tV.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have htv_b2 : tV.k * (3 * z.length + 3) ≤ (tV.k + 2) ^ 2 * (8 * Z3) :=
-    Nat.mul_le_mul (by nlinarith) (by omega)
+    Nat.mul_le_mul (k_le_sq_add2 tV.k) (by omega)
   have htv_4 : 4 * (tV.k + 2) ^ 2 * (8 * Z3) =
-      (tV.k + 2) ^ 2 * (16 * Z3) + 2 * ((tV.k + 2) ^ 2 * (8 * Z3)) := by ring
-  have htv_c : 16 * (Nat.log2 tV.c + 4) ≤ 16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) * (8 * Z3) := by
-    have h1 := Nat.le_mul_of_pos_right (16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8)) (show 0 < 8 * Z3 by omega)
-    omega
+      (tV.k + 2) ^ 2 * (16 * Z3) + 2 * ((tV.k + 2) ^ 2 * (8 * Z3)) :=
+    (Nat.mul_assoc 4 _ _).trans (four_sq_mul_8Z3 _ _)
+  have htv_c : 16 * (Nat.log2 tV.c + 4) ≤ 16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) * (8 * Z3) :=
+    log_mul_16_le (by omega) (by omega)
   have hsq_sCh : (sCh.length + 1) ^ 2 ≤ (z.length + 1) ^ 2 := Nat.pow_le_pow_left (by omega) 2
   have hT_le_T3 : T ≤ T ^ 3 := Nat.le_self_pow (by decide) _
   have hV_a : valSize (.word (pairWord xw₁ w₂)) = (pairWord xw₁ w₂).length + 1 := rfl
@@ -343,20 +377,16 @@ private theorem eval_csInnerIsAccProg (V : LutzProg) (tV w₂B : PolyBound) (xw�
       try rw [hvxw₁]
       try rw [hvsCh]
       try rw [hvinpl]
-      linarith only [hBtot_div5, hsim_prod, hval_S, hT_bud, hT_le_T3, hsq_sCh, hZ2, hZ1,
-        hargl, hw₂l, hxw₁l, hsChl, hinpl, hlog_inpl, htv_b1, htv_4, htv_c,
-        hV_a, hV_b, Nat.zero_le z.length, Nat.zero_le bud, Nat.zero_le (T ^ 3),
-        Nat.zero_le (valSize (.nat (encodeProg V))),
-        Nat.zero_le (valSize (.list ((decodeWordChain sCh).reverse.map LutzVal.word))),
-        Nat.zero_le (valSize (.nat bud)),
-        Nat.zero_le ((tV.k + 2) ^ 2 * (8 * Z3)),
-        Nat.zero_le (Nat.log2 tV.c), Nat.zero_le (Nat.log2 w₂B.c)]) hc⟩
+      dsimp only [S] at hval_S ⊢; dsimp only [bud] at hV_b hsim_prod ⊢
+      clear * - hBtot_div5 hsim_prod hval_S hT_bud hT_le_T3 hsq_sCh hZ2 hZ1
+        hargl hw₂l hxw₁l hsChl hinpl hlog_inpl htv_b1 htv_4 htv_c hV_a hV_b
+      omega) hc⟩
   obtain ⟨rc', hc'⟩ := hc_m
   have hsim_sz : valSize simRes ≤ Btot / 5 + z.length + 1 := by
     have h1 := evalProg_done_size_le hc'
     have h2 : valSize (.word z) = z.length + 1 := rfl
     have hsub : Btot / 5 - rc' ≤ Btot / 5 := Nat.sub_le _ _
-    linarith only [h1, h2, hsub]
+    clear * - h1 h2 hsub; omega
   have hlst := evalProg_constVal_spec O (.list [.pair (.nat 1) (.bool true)]) (.word z)
   obtain ⟨racc, hacc⟩ := evalProg_binPrim_spec (op := .listMem) hc' hlst
   have hl1 : Nat.log2 1 = 0 := by decide
@@ -382,7 +412,7 @@ private theorem eval_csInnerIsAccProg (V : LutzProg) (tV w₂B : PolyBound) (xw�
       have hvb : valSize (.bool (evalAcceptsBool (evalProg (totalOracle memO) bud V
           (.word (pairWord xw₁ w₂))))) = 1 := rfl
       rw [hvl, hvb]
-      linarith only [hsim_sz, hdiv2]) hacc⟩
+      clear * - hsim_sz hdiv2; omega) hacc⟩
 
 private theorem eval_csInnerVerProg (V : LutzProg) (tV w₂B : PolyBound) (xw₁ sCh w₂ : Word) :
     let z := pairWord (pairWord xw₁ sCh) w₂
@@ -411,7 +441,7 @@ private theorem eval_csInnerVerProg (V : LutzProg) (tV w₂B : PolyBound) (xw₁
   have hC0_exp : (4 * (tV.k + 2) ^ 2 + 4 * (w₂B.k + 2) ^ 2 +
       16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) + 800) * (8 * Z3) =
       4 * (tV.k + 2) ^ 2 * (8 * Z3) + 4 * (w₂B.k + 2) ^ 2 * (8 * Z3) +
-      16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) * (8 * Z3) + 800 * (8 * Z3) := by ring
+      16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) * (8 * Z3) + 800 * (8 * Z3) := by simp only [Nat.add_mul]
   rw [hC0_exp] at hbud_ge
   have harg := evalProg_prim_spec O .fstWordOp (.word z)
   have hw₂ := evalProg_prim_spec O .sndWordOp (.word z)
@@ -433,12 +463,12 @@ private theorem eval_csInnerVerProg (V : LutzProg) (tV w₂B : PolyBound) (xw₁
   have hwb_b1 : (w₂B.k + 2) ^ 2 * (z.length + 12) ≤ (w₂B.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hwb_b2 : w₂B.k * (z.length + 2) ≤ (w₂B.k + 2) ^ 2 * (8 * Z3) :=
-    Nat.mul_le_mul (by nlinarith) (by omega)
-  have hwb_c : 16 * (Nat.log2 w₂B.c + 4) ≤ 16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) * (8 * Z3) := by
-    have h1 := Nat.le_mul_of_pos_right (16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8)) (show 0 < 8 * Z3 by omega)
-    omega
+    Nat.mul_le_mul (k_le_sq_add2 w₂B.k) (by omega)
+  have hwb_c : 16 * (Nat.log2 w₂B.c + 4) ≤ 16 * (Nat.log2 tV.c + Nat.log2 w₂B.c + 8) * (8 * Z3) :=
+    log_mul_16_le (by omega) (by omega)
   have hwb_4 : 4 * (w₂B.k + 2) ^ 2 * (8 * Z3) =
-      (w₂B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₂B.k + 2) ^ 2 * (8 * Z3)) := by ring
+      (w₂B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₂B.k + 2) ^ 2 * (8 * Z3)) :=
+    (Nat.mul_assoc 4 _ _).trans (four_sq_mul_8Z3 _ _)
   have hok_m : ∃ r, evalProg O (Btot / 10)
       (.comp (.mkPair (.comp (.prim .sndWordOp) (.prim .wordLen))
         (.comp (.comp (.comp (.prim .fstWordOp) (.prim .fstWordOp)) (.prim .wordLen)) (polyEvalProg w₂B)))
@@ -533,6 +563,24 @@ private def csEl2Const (w₁B M innerBudB innerWitB : PolyBound) (innerCode : �
   16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16) +
   60 * (natToWord innerCode).length + 2000
 
+private theorem csEl2Const_mul (w₁B M innerBudB innerWitB : PolyBound) (innerCode Z3 : ℕ) :
+    csEl2Const w₁B M innerBudB innerWitB innerCode * (8 * Z3) =
+      4 * (w₁B.k + 2) ^ 2 * (8 * Z3) + 4 * (M.k + 2) ^ 2 * (8 * Z3) +
+      4 * (innerBudB.k + 2) ^ 2 * (8 * Z3) + 4 * (innerWitB.k + 2) ^ 2 * (8 * Z3) +
+      16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16) * (8 * Z3) +
+      60 * (natToWord innerCode).length * (8 * Z3) + 2000 * (8 * Z3) := by
+  dsimp only [csEl2Const]
+  generalize Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16 = L
+  simp only [Nat.add_mul]
+
+private theorem csEl2Const_mul_assoc (w₁B M innerBudB innerWitB : PolyBound) (innerCode Z3 : ℕ) :
+    csEl2Const w₁B M innerBudB innerWitB innerCode * (8 * Z3) =
+      4 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) + 4 * ((M.k + 2) ^ 2 * (8 * Z3)) +
+      4 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) + 4 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) +
+      16 * ((Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16) * (8 * Z3)) +
+      60 * ((natToWord innerCode).length * (8 * Z3)) + 2000 * (8 * Z3) := by
+  rw [csEl2Const_mul]; simp only [Nat.mul_assoc]
+
 private def csEl2TotBud (tC w₁B M innerBudB innerWitB : PolyBound) (innerCode : ℕ) : PolyBound :=
   let polySum : PolyBound :=
     (((PolyBound.const 60).mul innerBudB).add ((PolyBound.const 60).mul innerWitB)).add
@@ -568,15 +616,9 @@ private theorem csEl2TotBud_ge (tC w₁B M innerBudB innerWitB : PolyBound) (inn
   have h20t := (PolyBound.const 20).eval_mul (tC.comp M) n
   have hc60 : (PolyBound.const 60).eval n = 60 := by simp [PolyBound.const, PolyBound.eval]
   have hc20 : (PolyBound.const 20).eval n = 20 := by simp [PolyBound.const, PolyBound.eval]
-  have hmc := (PolyBound.const cConst).eval_mul
-    ((PolyBound.linear 2).mul ((PolyBound.linear 2).mul (PolyBound.linear 2))) n
-  have hml2 := (PolyBound.linear 2).eval_mul ((PolyBound.linear 2).mul (PolyBound.linear 2)) n
-  have hml3 := (PolyBound.linear 2).eval_mul (PolyBound.linear 2) n
-  have hcC : (PolyBound.const cConst).eval n = cConst := by simp [PolyBound.const, PolyBound.eval]
-  have hl2 : (PolyBound.linear 2).eval n = 2 * (n + 1) := by simp [PolyBound.linear, PolyBound.eval]
   have hcube : ((PolyBound.const cConst).mul ((PolyBound.linear 2).mul
-      ((PolyBound.linear 2).mul (PolyBound.linear 2)))).eval n = cConst * (8 * Z3) := by
-    rw [← hmc, hcC, ← hml2, ← hml3, hl2]; dsimp only [Z3]; ring
+      ((PolyBound.linear 2).mul (PolyBound.linear 2)))).eval n = cConst * (8 * Z3) :=
+    poly_const_cube cConst n
   have hpsum : 60 * innerBudB.eval n + 60 * innerWitB.eval n + 60 * M.eval n +
       20 * tC.eval (M.eval n) ≤ polySum.eval n := by
     dsimp only [polySum]; rw [hc60] at h60a h60b h60c; rw [hc20] at h20t; omega
@@ -632,28 +674,68 @@ private theorem csEl2OkMem_arith {zlen Slen mk lc logm vS logAll Z3 : ℕ}
       (zlen + 1) * (28 * (mk * (zlen + 2)) + 28 * (lc + 1) + 48 * zlen + 160) :=
     Nat.mul_le_mul (by omega) hinner
   have hM_mul : (zlen + 1) * (28 * (mk * (zlen + 2))) ≤ 4 * ((mk + 2) ^ 2 * (8 * Z3)) := by
-    have h1 : 28 * mk ≤ 16 * (mk + 2) ^ 2 := by nlinarith
-    have h2 : (zlen + 1) * (zlen + 2) ≤ 2 * Z3 := by nlinarith
-    have h3 : (zlen + 1) * (28 * (mk * (zlen + 2))) = (28 * mk) * ((zlen + 1) * (zlen + 2)) := by ring
+    have h1 : 28 * mk ≤ 16 * (mk + 2) ^ 2 := by
+      have hsq : 4 * mk ≤ (mk + 2) ^ 2 := by
+        rw [sq, Nat.add_mul, Nat.mul_add, Nat.mul_add]; generalize mk * mk = X; omega
+      clear * - hsq; omega
+    have h2 : (zlen + 1) * (zlen + 2) ≤ 2 * Z3 := by
+      have ha : (zlen + 1) * (zlen + 2) ≤ (zlen + 1) * (2 * (zlen + 1)) :=
+        Nat.mul_le_mul_left _ (by omega)
+      have hb : (zlen + 1) * (2 * (zlen + 1)) = 2 * (zlen + 1) ^ 2 := by
+        rw [Nat.mul_left_comm, ← sq]
+      exact ha.trans (hb ▸ Nat.mul_le_mul_left 2 hZ2)
+    have h3 : (zlen + 1) * (28 * (mk * (zlen + 2))) = (28 * mk) * ((zlen + 1) * (zlen + 2)) := by
+      calc (zlen + 1) * (28 * (mk * (zlen + 2)))
+          = 28 * ((zlen + 1) * (mk * (zlen + 2))) := Nat.mul_left_comm _ _ _
+        _ = 28 * (mk * ((zlen + 1) * (zlen + 2))) := by rw [Nat.mul_left_comm (zlen + 1) mk]
+        _ = (28 * mk) * ((zlen + 1) * (zlen + 2)) := (Nat.mul_assoc 28 mk _).symm
     have h4 := Nat.mul_le_mul h1 h2
-    have h5 : (16 * (mk + 2) ^ 2) * (2 * Z3) = 4 * ((mk + 2) ^ 2 * (8 * Z3)) := by ring
+    have h5 : (16 * (mk + 2) ^ 2) * (2 * Z3) = 4 * ((mk + 2) ^ 2 * (8 * Z3)) := by
+      have ha : (16 * (mk + 2) ^ 2) * (2 * Z3) = 32 * ((mk + 2) ^ 2 * Z3) := by
+        calc (16 * (mk + 2) ^ 2) * (2 * Z3)
+            = 16 * (2 * ((mk + 2) ^ 2 * Z3)) := by
+              rw [Nat.mul_assoc 16, Nat.mul_left_comm ((mk + 2) ^ 2) 2 Z3]
+          _ = 32 * ((mk + 2) ^ 2 * Z3) := (Nat.mul_assoc 16 2 _).symm
+      have hb : 4 * ((mk + 2) ^ 2 * (8 * Z3)) = 32 * ((mk + 2) ^ 2 * Z3) := by
+        calc 4 * ((mk + 2) ^ 2 * (8 * Z3))
+            = 4 * (8 * ((mk + 2) ^ 2 * Z3)) := by rw [Nat.mul_left_comm ((mk + 2) ^ 2) 8 Z3]
+          _ = 32 * ((mk + 2) ^ 2 * Z3) := (Nat.mul_assoc 4 8 _).symm
+      exact ha.trans hb.symm
     omega
   have hmem_t2 : (zlen + 1) * (28 * (lc + 1)) ≤ 16 * ((logAll + 16) * (8 * Z3)) := by
     have h1 : 28 * (lc + 1) ≤ 16 * (logAll + 16) * 2 := by omega
     have h2 := Nat.mul_le_mul (show zlen + 1 ≤ 4 * Z3 by omega) h1
-    have h3 : 4 * Z3 * (16 * (logAll + 16) * 2) = 16 * ((logAll + 16) * (8 * Z3)) := by ring
+    have h3 : 4 * Z3 * (16 * (logAll + 16) * 2) = 16 * ((logAll + 16) * (8 * Z3)) := by
+      generalize logAll + 16 = L
+      have ha : 4 * Z3 * (16 * L * 2) = 128 * (L * Z3) := by
+        calc 4 * Z3 * (16 * L * 2)
+            = 4 * (16 * L * (2 * Z3)) := by
+              rw [Nat.mul_assoc 4, Nat.mul_comm Z3, Nat.mul_assoc (16 * L) 2 Z3]
+          _ = 4 * (32 * (L * Z3)) := by
+              rw [Nat.mul_assoc 16 L (2 * Z3), Nat.mul_left_comm L 2 Z3, ← Nat.mul_assoc 16 2]
+          _ = 128 * (L * Z3) := (Nat.mul_assoc 4 32 _).symm
+      have hb : 16 * (L * (8 * Z3)) = 128 * (L * Z3) := by
+        calc 16 * (L * (8 * Z3))
+            = 16 * (8 * (L * Z3)) := by rw [Nat.mul_left_comm L 8 Z3]
+          _ = 128 * (L * Z3) := (Nat.mul_assoc 16 8 _).symm
+      exact ha.trans hb.symm
     omega
-  have hmem_t3 : (zlen + 1) * (48 * zlen + 160) ≤ 220 * Z3 := by nlinarith
+  have hmem_t3 : (zlen + 1) * (48 * zlen + 160) ≤ 220 * Z3 := by
+    have ha : (zlen + 1) * (48 * zlen + 160) ≤ (zlen + 1) * (220 * (zlen + 1)) :=
+      Nat.mul_le_mul_left _ (by omega)
+    have hb : (zlen + 1) * (220 * (zlen + 1)) = 220 * (zlen + 1) ^ 2 := by
+      rw [Nat.mul_left_comm, ← sq]
+    exact ha.trans (hb ▸ Nat.mul_le_mul_left 220 hZ2)
   have hmem_exp : (zlen + 1) * (28 * (mk * (zlen + 2)) + 28 * (lc + 1) + 48 * zlen + 160) =
       (zlen + 1) * (28 * (mk * (zlen + 2))) + (zlen + 1) * (28 * (lc + 1)) +
-      (zlen + 1) * (48 * zlen + 160) := by ring
+      (zlen + 1) * (48 * zlen + 160) := by simp only [Nat.mul_add, Nat.add_assoc]
   have hMb1 : (mk + 2) ^ 2 * (zlen + 12) ≤ (mk + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hMb4 : 4 * ((mk + 2) ^ 2 * (8 * Z3)) =
-      (mk + 2) ^ 2 * (16 * Z3) + 2 * ((mk + 2) ^ 2 * (8 * Z3)) := by ring
+      (mk + 2) ^ 2 * (16 * Z3) + 2 * ((mk + 2) ^ 2 * (8 * Z3)) := four_sq_mul_8Z3 mk Z3
   have hMc : 8 * (lc + 4) ≤ 16 * ((logAll + 16) * (8 * Z3)) := by
     have h1 := Nat.le_mul_of_pos_right (16 * (logAll + 16)) (show 0 < 8 * Z3 by omega)
-    have h2 : 16 * (logAll + 16) * (8 * Z3) = 16 * ((logAll + 16) * (8 * Z3)) := by ring
+    have h2 : 16 * (logAll + 16) * (8 * Z3) = 16 * ((logAll + 16) * (8 * Z3)) := Nat.mul_assoc _ _ _
     omega
   have hlogm_b : 20 * logm ≤ 4 * ((mk + 2) ^ 2 * (8 * Z3)) + 16 * ((logAll + 16) * (8 * Z3)) := by
     have h1 : 20 * (mk * (zlen + 2)) ≤ (zlen + 1) * (28 * (mk * (zlen + 2))) := by
@@ -693,13 +775,7 @@ private theorem eval_csEl2OkMemProg (A : Lang) (tC w₁B M innerBudB innerWitB :
   change 20 * (60 * innerBudB.eval z.length + 60 * innerWitB.eval z.length + 60 * M.eval z.length +
       20 * tC.eval (M.eval z.length) +
       csEl2Const w₁B M innerBudB innerWitB innerCode * (8 * Z3)) ≤ Ttot at htot_ge
-  have hCexp : csEl2Const w₁B M innerBudB innerWitB innerCode * (8 * Z3) =
-      4 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) + 4 * ((M.k + 2) ^ 2 * (8 * Z3)) +
-      4 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) + 4 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) +
-      16 * ((Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16) * (8 * Z3)) +
-      60 * ((natToWord innerCode).length * (8 * Z3)) + 2000 * (8 * Z3) := by
-    dsimp only [csEl2Const]; ring
-  rw [hCexp] at htot_ge
+  rw [csEl2Const_mul_assoc] at htot_ge
   have hlogx : Nat.log2 x.length ≤ z.length := (Nat.log2_le_self _).trans hxl
   have hlogm_M : Nat.log2 m ≤ M.k * (z.length + 2) + Nat.log2 M.c + 1 := by
     have h1 := log2_polyEval_le M x.length
@@ -730,8 +806,8 @@ private theorem eval_csEl2OkMemProg (A : Lang) (tC w₁B M innerBudB innerWitB :
       (.comp (.comp (.prim .sndWordOp) (.prim .sndWordOp)) unpackWordChainProg) (.word z) =
       some (.done (.list (S.reverse.map LutzVal.word)), r) :=
     ⟨_, evalProg_mono (g₂ := 90 * Z3) (by
-      simp only [valSize]
-      linarith only [hsq_sCh, hZ2, hZ1, hsChl, hwl, Nat.zero_le z.length]) hS_ev⟩
+      simp only [valSize]; dsimp only [sCh] at hsChl hsq_sCh ⊢
+      clear * - hsq_sCh hZ2 hZ1 hsChl hwl; omega) hS_ev⟩
   obtain ⟨rS', hS'⟩ := hS_m
   set N_mem := z.length + M.k * (z.length + 2) + Nat.log2 M.c + 1
   have hmem_body : ∀ v ∈ S.reverse.map LutzVal.word,
@@ -766,8 +842,7 @@ private theorem eval_csEl2OkMemProg (A : Lang) (tC w₁B M innerBudB innerWitB :
       try rw [hvx]
       try rw [hvxl]
       try rw [hvm]
-      linarith only [hTtot_div4, harith, hval_S, hlogx, hlogm_M, hxl, hZ1,
-        Nat.zero_le z.length, Nat.zero_le (Nat.log2 M.c)]) hmem⟩
+      clear * - hTtot_div4 harith hval_S hlogx hlogm_M hxl hZ1; omega) hmem⟩
 
 private theorem eval_csEl2NoRefProg (A : Lang) (tC w₁B M innerBudB innerWitB : PolyBound)
     (innerCode : ℕ) (z : Word) :
@@ -795,13 +870,7 @@ private theorem eval_csEl2NoRefProg (A : Lang) (tC w₁B M innerBudB innerWitB :
   change 20 * (60 * innerBudB.eval z.length + 60 * innerWitB.eval z.length + 60 * M.eval z.length +
       20 * tC.eval (M.eval z.length) +
       csEl2Const w₁B M innerBudB innerWitB innerCode * (8 * Z3)) ≤ Ttot at htot_ge
-  have hCexp : csEl2Const w₁B M innerBudB innerWitB innerCode * (8 * Z3) =
-      4 * (w₁B.k + 2) ^ 2 * (8 * Z3) + 4 * (M.k + 2) ^ 2 * (8 * Z3) +
-      4 * (innerBudB.k + 2) ^ 2 * (8 * Z3) + 4 * (innerWitB.k + 2) ^ 2 * (8 * Z3) +
-      16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16) * (8 * Z3) +
-      60 * (natToWord innerCode).length * (8 * Z3) + 2000 * (8 * Z3) := by
-    dsimp only [csEl2Const]; ring
-  rw [hCexp] at htot_ge
+  rw [csEl2Const_mul] at htot_ge
   have hx := evalProg_prim_spec O .fstWordOp (.word z)
   have hw := evalProg_prim_spec O .sndWordOp (.word z)
   simp only [evalPrim] at hx hw
@@ -834,18 +903,17 @@ private theorem eval_csEl2NoRefProg (A : Lang) (tC w₁B M innerBudB innerWitB :
   have hbb1 : (innerBudB.k + 2) ^ 2 * (z.length + 12) ≤ (innerBudB.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hbb4 : 4 * (innerBudB.k + 2) ^ 2 * (8 * Z3) =
-      (innerBudB.k + 2) ^ 2 * (16 * Z3) + 2 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) := by ring
+      (innerBudB.k + 2) ^ 2 * (16 * Z3) + 2 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) :=
+    (Nat.mul_assoc 4 _ _).trans (four_sq_mul_8Z3 _ _)
   have hwb1' : (innerWitB.k + 2) ^ 2 * (z.length + 12) ≤ (innerWitB.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hwb4' : 4 * (innerWitB.k + 2) ^ 2 * (8 * Z3) =
-      (innerWitB.k + 2) ^ 2 * (16 * Z3) + 2 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) := by ring
+      (innerWitB.k + 2) ^ 2 * (16 * Z3) + 2 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) :=
+    (Nat.mul_assoc 4 _ _).trans (four_sq_mul_8Z3 _ _)
   have hbc' : 8 * (Nat.log2 innerBudB.c + 4) + 8 * (Nat.log2 innerWitB.c + 4) ≤
       16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c +
-        Nat.log2 innerWitB.c + 16) * (8 * Z3) := by
-    have := Nat.le_mul_of_pos_right
-      (16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c +
-        Nat.log2 innerWitB.c + 16)) (show 0 < 8 * Z3 by omega)
-    omega
+        Nat.log2 innerWitB.c + 16) * (8 * Z3) :=
+    log_mul_16_le (by omega) (by omega)
   have hcd_le : 60 * (natToWord innerCode).length ≤ 60 * (natToWord innerCode).length * (8 * Z3) :=
     Nat.le_mul_of_pos_right _ (by omega)
   have hlogb : Nat.log2 (innerBudB.eval x.length) ≤ innerBudB.eval z.length :=
@@ -897,13 +965,7 @@ private theorem eval_csEl2VerProg {A : Lang} {C : LutzProg}
   change 20 * (60 * innerBudB.eval z.length + 60 * innerWitB.eval z.length + 60 * M.eval z.length +
       20 * tC.eval (M.eval z.length) +
       csEl2Const w₁B M innerBudB innerWitB innerCode * (8 * Z3)) ≤ Ttot at htot_ge
-  have hCexp : csEl2Const w₁B M innerBudB innerWitB innerCode * (8 * Z3) =
-      4 * (w₁B.k + 2) ^ 2 * (8 * Z3) + 4 * (M.k + 2) ^ 2 * (8 * Z3) +
-      4 * (innerBudB.k + 2) ^ 2 * (8 * Z3) + 4 * (innerWitB.k + 2) ^ 2 * (8 * Z3) +
-      16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16) * (8 * Z3) +
-      60 * (natToWord innerCode).length * (8 * Z3) + 2000 * (8 * Z3) := by
-    dsimp only [csEl2Const]; ring
-  rw [hCexp] at htot_ge
+  rw [csEl2Const_mul] at htot_ge
   let getX : LutzProg := .prim .fstWordOp
   let getW : LutzProg := .prim .sndWordOp
   let getW₁ : LutzProg := .comp getW (.prim .fstWordOp)
@@ -935,15 +997,13 @@ private theorem eval_csEl2VerProg {A : Lang} {C : LutzProg}
   have hwb1 : (w₁B.k + 2) ^ 2 * (z.length + 12) ≤ (w₁B.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hwb2 : w₁B.k * (z.length + 2) ≤ (w₁B.k + 2) ^ 2 * (8 * Z3) :=
-    Nat.mul_le_mul (by nlinarith) (by omega)
+    Nat.mul_le_mul (k_le_sq_add2 w₁B.k) (by omega)
   have hwb4 : 4 * (w₁B.k + 2) ^ 2 * (8 * Z3) =
-      (w₁B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) := by ring
+      (w₁B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) :=
+    (Nat.mul_assoc 4 _ _).trans (four_sq_mul_8Z3 _ _)
   have hwbc : 16 * (Nat.log2 w₁B.c + 4) ≤
-      16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16) * (8 * Z3) := by
-    have := Nat.le_mul_of_pos_right
-      (16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16))
-      (show 0 < 8 * Z3 by omega)
-    omega
+      16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16) * (8 * Z3) :=
+    log_mul_16_le (by omega) (by omega)
   have hok1_m : ∃ r, evalProg O (Ttot / 8) okW₁ (.word z) =
       some (.done (.bool (decide (w₁.length ≤ w₁B.eval x.length))), r) :=
     ⟨_, evalProg_mono (g₂ := Ttot / 8) (by
@@ -958,8 +1018,8 @@ private theorem eval_csEl2VerProg {A : Lang} {C : LutzProg}
     have hS_m : ∃ r, evalProg O (90 * Z3) getS (.word z) =
         some (.done (.list (S.reverse.map LutzVal.word)), r) :=
       ⟨_, evalProg_mono (g₂ := 90 * Z3) (by
-        simp only [valSize]
-        linarith only [hsq_sCh, hZ2, hZ1, hsChl, hwl, Nat.zero_le z.length]) hS_ev⟩
+        simp only [valSize]; dsimp only [sCh] at hsChl hsq_sCh ⊢
+        clear * - hsq_sCh hZ2 hZ1 hsChl hwl; omega) hS_ev⟩
     obtain ⟨rS', hS'⟩ := hS_m
     obtain ⟨rSlen, hSlen⟩ := evalProg_unPrim_spec (op := .listLen) hS'
     simp only [evalPrim, List.length_map, List.length_reverse] at hSlen
@@ -991,14 +1051,11 @@ private theorem eval_csEl2VerProg {A : Lang} {C : LutzProg}
           have hMb1 : (M.k + 2) ^ 2 * (z.length + 12) ≤ (M.k + 2) ^ 2 * (16 * Z3) :=
             Nat.mul_le_mul_left _ (by omega)
           have hMb4 : 4 * (M.k + 2) ^ 2 * (8 * Z3) =
-              (M.k + 2) ^ 2 * (16 * Z3) + 2 * ((M.k + 2) ^ 2 * (8 * Z3)) := by ring
+              (M.k + 2) ^ 2 * (16 * Z3) + 2 * ((M.k + 2) ^ 2 * (8 * Z3)) :=
+            (Nat.mul_assoc 4 _ _).trans (four_sq_mul_8Z3 _ _)
           have hMc : 8 * (Nat.log2 M.c + 4) ≤
               16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16) *
-                (8 * Z3) := by
-            have := Nat.le_mul_of_pos_right
-              (16 * (Nat.log2 w₁B.c + Nat.log2 M.c + Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 16))
-              (show 0 < 8 * Z3 by omega)
-            omega
+                (8 * Z3) := log_mul_16_le (by omega) (by omega)
           have hok2_m : ∃ r, evalProg O (Ttot / 8) okLen (.word z) =
               some (.done (.bool (decide (S.length = census A m))), r) :=
             ⟨_, evalProg_mono (g₂ := Ttot / 8) (by
@@ -1414,42 +1471,7 @@ private theorem ppInnerBud_ge (V : LutzProg) (tV t_A w₃B : PolyBound) (n : ℕ
         16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) + 800) * (8 * (n + 1) ^ 3)) ≤
       (ppInnerBud V tV t_A w₃B).eval n := by
   dsimp only [ppInnerBud]
-  set tMax := ppInnerTMax V tV t_A
-  set T := tMax.eval n
-  set C0 : ℕ := 4 * (tV.k + 2) ^ 2 + 4 * (w₃B.k + 2) ^ 2 +
-    16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) + 800
-  set Z3 := (n + 1) ^ 3
-  have hm1 := (((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).add
-    ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
-      ((PolyBound.linear 2).mul (PolyBound.linear 2))))).eval_mul (PolyBound.const 20) n
-  have ha := ((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).le_add
-    ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
-      ((PolyBound.linear 2).mul (PolyBound.linear 2)))) n
-  have hmt := (PolyBound.const 400).eval_mul (tMax.mul (tMax.mul tMax)) n
-  have hmt2 := tMax.eval_mul (tMax.mul tMax) n
-  have hmt3 := tMax.eval_mul tMax n
-  have hmc := (PolyBound.const C0).eval_mul
-    ((PolyBound.linear 2).mul ((PolyBound.linear 2).mul (PolyBound.linear 2))) n
-  have hml2 := (PolyBound.linear 2).eval_mul ((PolyBound.linear 2).mul (PolyBound.linear 2)) n
-  have hml3 := (PolyBound.linear 2).eval_mul (PolyBound.linear 2) n
-  have hc400 : (PolyBound.const 400).eval n = 400 := by simp [PolyBound.const, PolyBound.eval]
-  have hcC0 : (PolyBound.const C0).eval n = C0 := by simp [PolyBound.const, PolyBound.eval]
-  have hc20 : (PolyBound.const 20).eval n = 20 := by simp [PolyBound.const, PolyBound.eval]
-  have hl2 : (PolyBound.linear 2).eval n = 2 * (n + 1) := by simp [PolyBound.linear, PolyBound.eval]
-  have ht3 : ((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).eval n = 400 * T ^ 3 := by
-    rw [← hmt, hc400, ← hmt2, ← hmt3]; dsimp only [T]; ring
-  have hc3 : ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
-      ((PolyBound.linear 2).mul (PolyBound.linear 2)))).eval n = C0 * (8 * Z3) := by
-    rw [← hmc, hcC0, ← hml2, ← hml3, hl2]; dsimp only [Z3]; ring
-  have hsum : 400 * T ^ 3 + C0 * (8 * Z3) ≤
-      (((PolyBound.const 400).mul (tMax.mul (tMax.mul tMax))).add
-        ((PolyBound.const C0).mul ((PolyBound.linear 2).mul
-          ((PolyBound.linear 2).mul (PolyBound.linear 2))))).eval n := by
-    rw [← ht3, ← hc3]; exact ha
-  rw [← hm1, hc20]
-  have hcomm : 20 * (400 * T ^ 3 + C0 * (8 * Z3)) = (400 * T ^ 3 + C0 * (8 * Z3)) * 20 :=
-    Nat.mul_comm _ _
-  rw [hcomm]; exact Nat.mul_le_mul_right 20 hsum
+  exact bud_400_T3_C0 _ _ n
 
 private theorem ppInner_sim_arith {V_S V_c V_a V_b bud tA_max zlen T : ℕ}
     (h1 : V_S ≤ T) (h2 : V_a + bud + 6 ≤ T) (h3 : bud + V_c + 10 ≤ T) (h4 : V_b ≤ bud + 1)
@@ -1457,14 +1479,14 @@ private theorem ppInner_sim_arith {V_S V_c V_a V_b bud tA_max zlen T : ℕ}
     (bud + 2) * ((tA_max + 2 * V_S + 8 * (V_a + bud) + 4 * zlen + 40) + 12 * bud +
       100 * (V_S + V_c + V_a + V_b + (bud + 1) * (V_a + bud + 6)) + 240) ≤ 300 * T ^ 3 := by
   have hT2 : T ≤ T ^ 2 := Nat.le_self_pow (by decide) _
-  have h4T : 4 * T ≤ T ^ 2 := by nlinarith
+  have h4T : 4 * T ≤ T ^ 2 := four_le_sq_of_four_le (by omega)
   have hmul : (bud + 1) * (V_a + bud + 6) ≤ T * T := Nat.mul_le_mul (by omega) h2
   have hsq : T * T = T ^ 2 := (sq T).symm
   have hS : V_S + V_c + V_a + V_b + (bud + 1) * (V_a + bud + 6) ≤ 2 * T ^ 2 := by omega
   have hinner : (tA_max + 2 * V_S + 8 * (V_a + bud) + 4 * zlen + 40) + 12 * bud +
       100 * (V_S + V_c + V_a + V_b + (bud + 1) * (V_a + bud + 6)) + 240 ≤ 300 * T ^ 2 := by omega
   have hprod := Nat.mul_le_mul (show bud + 2 ≤ T by omega) hinner
-  have hcube : T * (300 * T ^ 2) = 300 * T ^ 3 := by ring
+  have hcube : T * (300 * T ^ 2) = 300 * T ^ 3 := by rw [Nat.mul_left_comm, ← pow_succ']
   omega
 
 private def ppInnerIsAccProg (V V_A : LutzProg) (tV : PolyBound) : LutzProg :=
@@ -1551,7 +1573,7 @@ private theorem eval_ppInnerIsAccProg {A : Lang} {V V_A : LutzProg} {tV t_A w₃
   have hC0_exp : (4 * (tV.k + 2) ^ 2 + 4 * (w₃B.k + 2) ^ 2 +
       16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) + 800) * (8 * Z3) =
       4 * (tV.k + 2) ^ 2 * (8 * Z3) + 4 * (w₃B.k + 2) ^ 2 * (8 * Z3) +
-      16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) + 800 * (8 * Z3) := by ring
+      16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) + 800 * (8 * Z3) := by simp only [Nat.add_mul]
   rw [hC0_exp] at hbud_ge
   have harg := evalProg_prim_spec O .fstWordOp (.word z)
   have hw₃ := evalProg_prim_spec O .sndWordOp (.word z)
@@ -1597,10 +1619,10 @@ private theorem eval_ppInnerIsAccProg {A : Lang} {V V_A : LutzProg} {tV t_A w₃
   have htv_b1 : (tV.k + 2) ^ 2 * (3 * z.length + 1 + 12) ≤ (tV.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have htv_4 : 4 * (tV.k + 2) ^ 2 * (8 * Z3) =
-      (tV.k + 2) ^ 2 * (16 * Z3) + 2 * ((tV.k + 2) ^ 2 * (8 * Z3)) := by ring
-  have htv_c : 16 * (Nat.log2 tV.c + 4) ≤ 16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) := by
-    have h1 := Nat.le_mul_of_pos_right (16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8)) (show 0 < 8 * Z3 by omega)
-    omega
+      (tV.k + 2) ^ 2 * (16 * Z3) + 2 * ((tV.k + 2) ^ 2 * (8 * Z3)) :=
+    (Nat.mul_assoc 4 _ _).trans (four_sq_mul_8Z3 _ _)
+  have htv_c : 16 * (Nat.log2 tV.c + 4) ≤ 16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) :=
+    log_mul_16_le (by omega) (by omega)
   have hsq_aCh : (aCh.length + 1) ^ 2 ≤ (z.length + 1) ^ 2 := Nat.pow_le_pow_left (by omega) 2
   have hT_le_T3 : T ≤ T ^ 3 := Nat.le_self_pow (by decide) _
   have hV_a : valSize (.word (pairWord xw w₃)) = (pairWord xw w₃).length + 1 := rfl
@@ -1656,20 +1678,16 @@ private theorem eval_ppInnerIsAccProg {A : Lang} {V V_A : LutzProg} {tV t_A w₃
       try rw [hvxw]
       try rw [hvaCh]
       try rw [hvinpl]
-      linarith only [hBtot_div5, hsim_prod, hval_S, hT0_bud, hT_ge, hT_le_T3, hsq_aCh, hZ2, hZ1,
-        hargl, hw₃l, hxwl, haChl, hinpl, hlog_inpl, htv_b1, htv_4, htv_c,
-        hV_a, hV_b, Nat.zero_le z.length, Nat.zero_le bud, Nat.zero_le (T ^ 3),
-        Nat.zero_le (t_A.eval T₀), Nat.zero_le (valSize (.nat (encodeProg V))),
-        Nat.zero_le (valSize (.list ((decodeWordChain aCh).reverse.map LutzVal.word))),
-        Nat.zero_le (valSize (.nat bud)),
-        Nat.zero_le ((tV.k + 2) ^ 2 * (8 * Z3)),
-        Nat.zero_le (Nat.log2 tV.c), Nat.zero_le (Nat.log2 w₃B.c)]) hc⟩
+      dsimp only [advs] at hval_S ⊢; dsimp only [bud] at hV_b hsim_prod ⊢
+      clear * - hBtot_div5 hsim_prod hval_S hT0_bud hT_ge hT_le_T3 hsq_aCh hZ2 hZ1
+        hargl hw₃l hxwl haChl hinpl hlog_inpl htv_b1 htv_4 htv_c hV_a hV_b
+      omega) hc⟩
   obtain ⟨rc', hc'⟩ := hc_m
   have hsim_sz : valSize simRes ≤ Btot / 5 + z.length + 1 := by
     have h1 := evalProg_done_size_le hc'
     have h2 : valSize (.word z) = z.length + 1 := rfl
     have hsub : Btot / 5 - rc' ≤ Btot / 5 := Nat.sub_le _ _
-    linarith only [h1, h2, hsub]
+    clear * - h1 h2 hsub; omega
   have hlst := evalProg_constVal_spec O (.list [.pair (.nat 1) (.bool true)]) (.word z)
   obtain ⟨racc, hacc⟩ := evalProg_binPrim_spec (op := .listMem) hc' hlst
   have hl1 : Nat.log2 1 = 0 := by decide
@@ -1695,7 +1713,7 @@ private theorem eval_ppInnerIsAccProg {A : Lang} {V V_A : LutzProg} {tV t_A w₃
       have hvb : valSize (.bool (evalAcceptsBool (evalProg (totalOracle A) bud V
           (.word (pairWord xw w₃))))) = 1 := rfl
       rw [hvl, hvb]
-      linarith only [hsim_sz, hdiv2]) hacc⟩
+      clear * - hsim_sz hdiv2; omega) hacc⟩
 
 private theorem eval_ppInnerVerProg {A : Lang} {V V_A : LutzProg} {tV t_A w₃B : PolyBound}
     (hfree : isOracleFree V_A = true) (xw aCh w₃ : Word)
@@ -1728,7 +1746,7 @@ private theorem eval_ppInnerVerProg {A : Lang} {V V_A : LutzProg} {tV t_A w₃B 
   have hC0_exp : (4 * (tV.k + 2) ^ 2 + 4 * (w₃B.k + 2) ^ 2 +
       16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) + 800) * (8 * Z3) =
       4 * (tV.k + 2) ^ 2 * (8 * Z3) + 4 * (w₃B.k + 2) ^ 2 * (8 * Z3) +
-      16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) + 800 * (8 * Z3) := by ring
+      16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) + 800 * (8 * Z3) := by simp only [Nat.add_mul]
   rw [hC0_exp] at hbud_ge
   have harg := evalProg_prim_spec O .fstWordOp (.word z)
   have hw₃ := evalProg_prim_spec O .sndWordOp (.word z)
@@ -1750,12 +1768,12 @@ private theorem eval_ppInnerVerProg {A : Lang} {V V_A : LutzProg} {tV t_A w₃B 
   have hwb_b1 : (w₃B.k + 2) ^ 2 * (z.length + 12) ≤ (w₃B.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hwb_b2 : w₃B.k * (z.length + 2) ≤ (w₃B.k + 2) ^ 2 * (8 * Z3) :=
-    Nat.mul_le_mul (by nlinarith) (by omega)
-  have hwb_c : 16 * (Nat.log2 w₃B.c + 4) ≤ 16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) := by
-    have h1 := Nat.le_mul_of_pos_right (16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8)) (show 0 < 8 * Z3 by omega)
-    omega
+    Nat.mul_le_mul (k_le_sq_add2 w₃B.k) (by omega)
+  have hwb_c : 16 * (Nat.log2 w₃B.c + 4) ≤ 16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) :=
+    log_mul_16_le (by omega) (by omega)
   have hwb_4 : 4 * (w₃B.k + 2) ^ 2 * (8 * Z3) =
-      (w₃B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₃B.k + 2) ^ 2 * (8 * Z3)) := by ring
+      (w₃B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₃B.k + 2) ^ 2 * (8 * Z3)) :=
+    (Nat.mul_assoc 4 _ _).trans (four_sq_mul_8Z3 _ _)
   have hok_m : ∃ r, evalProg O (Btot / 10)
       (.comp (.mkPair (.comp (.prim .sndWordOp) (.prim .wordLen))
         (.comp (.comp (.comp (.prim .fstWordOp) (.prim .fstWordOp)) (.prim .wordLen)) (polyEvalProg w₃B)))
@@ -1860,6 +1878,18 @@ private def ppEl3Const (w₁B w₂B M t_A innerBudB innerWitB : PolyBound) (code
     Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) +
   60 * (natToWord innerCode).length + 4 * valSize (.nat codeVA) + 2000
 
+private theorem ppEl3Const_mul (w₁B w₂B M t_A innerBudB innerWitB : PolyBound)
+    (codeVA innerCode Z3 : ℕ) :
+    ppEl3Const w₁B w₂B M t_A innerBudB innerWitB codeVA innerCode * (8 * Z3) =
+      4 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) + 4 * ((w₂B.k + 2) ^ 2 * (8 * Z3)) +
+      4 * ((M.k + 2) ^ 2 * (8 * Z3)) + 4 * ((t_A.k + 2) ^ 2 * (8 * Z3)) +
+      4 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) + 4 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) +
+      16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
+        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) +
+      60 * ((natToWord innerCode).length * (8 * Z3)) +
+      4 * (valSize (.nat codeVA) * (8 * Z3)) + 2000 * (8 * Z3) := by
+  dsimp only [ppEl3Const]; simp only [Nat.add_mul, Nat.mul_assoc]
+
 private def ppEl3TotBud (w₁B w₂B M t_A innerBudB innerWitB : PolyBound)
     (codeVA innerCode : ℕ) : PolyBound :=
   let polySum : PolyBound :=
@@ -1895,15 +1925,9 @@ private theorem ppEl3TotBud_ge (w₁B w₂B M t_A innerBudB innerWitB : PolyBoun
   have h60d := (PolyBound.const 60).eval_mul t_A n
   have hc60 : (PolyBound.const 60).eval n = 60 := by simp [PolyBound.const, PolyBound.eval]
   have hc20 : (PolyBound.const 20).eval n = 20 := by simp [PolyBound.const, PolyBound.eval]
-  have hmc := (PolyBound.const cConst).eval_mul
-    ((PolyBound.linear 2).mul ((PolyBound.linear 2).mul (PolyBound.linear 2))) n
-  have hml2 := (PolyBound.linear 2).eval_mul ((PolyBound.linear 2).mul (PolyBound.linear 2)) n
-  have hml3 := (PolyBound.linear 2).eval_mul (PolyBound.linear 2) n
-  have hcC : (PolyBound.const cConst).eval n = cConst := by simp [PolyBound.const, PolyBound.eval]
-  have hl2 : (PolyBound.linear 2).eval n = 2 * (n + 1) := by simp [PolyBound.linear, PolyBound.eval]
   have hcube : ((PolyBound.const cConst).mul ((PolyBound.linear 2).mul
-      ((PolyBound.linear 2).mul (PolyBound.linear 2)))).eval n = cConst * (8 * Z3) := by
-    rw [← hmc, hcC, ← hml2, ← hml3, hl2]; dsimp only [Z3]; ring
+      ((PolyBound.linear 2).mul (PolyBound.linear 2)))).eval n = cConst * (8 * Z3) :=
+    poly_const_cube cConst n
   have hpsum : 60 * innerBudB.eval n + 60 * innerWitB.eval n + 60 * M.eval n +
       60 * t_A.eval n ≤ polySum.eval n := by
     dsimp only [polySum]; rw [hc60] at h60a h60b h60c h60d; omega
@@ -1970,16 +1994,7 @@ private theorem eval_ppEl3Case3Prog {A : Lang} {V_A : LutzProg}
   change 20 * (60 * innerBudB.eval z.length + 60 * innerWitB.eval z.length + 60 * M.eval z.length +
       60 * t_A.eval z.length +
       ppEl3Const w₁B w₂B M t_A innerBudB innerWitB (encodeProg V_A) innerCode * (8 * Z3)) ≤ Ttot at htot_ge
-  have hCexp : ppEl3Const w₁B w₂B M t_A innerBudB innerWitB (encodeProg V_A) innerCode * (8 * Z3) =
-      4 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) + 4 * ((w₂B.k + 2) ^ 2 * (8 * Z3)) +
-      4 * ((M.k + 2) ^ 2 * (8 * Z3)) + 4 * ((t_A.k + 2) ^ 2 * (8 * Z3)) +
-      4 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) + 4 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) +
-      16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) +
-      60 * ((natToWord innerCode).length * (8 * Z3)) +
-      4 * (valSize (.nat (encodeProg V_A)) * (8 * Z3)) + 2000 * (8 * Z3) := by
-    dsimp only [ppEl3Const]; ring
-  rw [hCexp] at htot_ge
+  rw [ppEl3Const_mul] at htot_ge
   have hZ := evalProg_prim_spec O .fstWordOp (.word z)
   have hU := evalProg_prim_spec O .sndWordOp (.word z)
   simp only [evalPrim] at hZ hU
@@ -2001,18 +2016,11 @@ private theorem eval_ppEl3Case3Prog {A : Lang} {V_A : LutzProg}
   have hMb1 : (M.k + 2) ^ 2 * (z.length + 12) ≤ (M.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hMb4 : 4 * ((M.k + 2) ^ 2 * (8 * Z3)) =
-      (M.k + 2) ^ 2 * (16 * Z3) + 2 * ((M.k + 2) ^ 2 * (8 * Z3)) := by ring
+      (M.k + 2) ^ 2 * (16 * Z3) + 2 * ((M.k + 2) ^ 2 * (8 * Z3)) := four_sq_mul_8Z3 M.k Z3
   have hMc : 8 * (Nat.log2 M.c + 4) + 8 * (Nat.log2 t_A.c + 4) ≤
       16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) := by
-    have h1 := Nat.le_mul_of_pos_right
-      (16 * (Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24)) (show 0 < 8 * Z3 by omega)
-    have h2 : 16 * (Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3) =
-        16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) := by ring
-    omega
+        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) :=
+    log_mul_16_le_assoc (by omega) (by omega)
   have hl1 : Nat.log2 1 = 0 := by decide
   have hokQ_m : ∃ r, evalProg O (Ttot / 16)
       (.comp (.mkPair (.comp (.comp (.mkPair (.constVal (.nat 1)) (.prim .sndWordOp)) (.prim .wordDrop))
@@ -2048,7 +2056,7 @@ private theorem eval_ppEl3Case3Prog {A : Lang} {V_A : LutzProg}
     have htAb1 : (t_A.k + 2) ^ 2 * (z.length + 12) ≤ (t_A.k + 2) ^ 2 * (16 * Z3) :=
       Nat.mul_le_mul_left _ (by omega)
     have htAb4 : 4 * ((t_A.k + 2) ^ 2 * (8 * Z3)) =
-        (t_A.k + 2) ^ 2 * (16 * Z3) + 2 * ((t_A.k + 2) ^ 2 * (8 * Z3)) := by ring
+        (t_A.k + 2) ^ 2 * (16 * Z3) + 2 * ((t_A.k + 2) ^ 2 * (8 * Z3)) := four_sq_mul_8Z3 t_A.k Z3
     have hcd_le : valSize (.nat (encodeProg V_A)) ≤ valSize (.nat (encodeProg V_A)) * (8 * Z3) :=
       Nat.le_mul_of_pos_right _ (by omega)
     have hWl : (sndWord Z).length ≤ z.length := (sndWord_length_le Z).trans hZl
@@ -2062,7 +2070,7 @@ private theorem eval_ppEl3Case3Prog {A : Lang} {V_A : LutzProg}
       ⟨_, evalProg_mono (g₂ := 90 * Z3) (by
         dsimp only [Z, aCh, advs] at hZl hWl haChl hsq_aCh ⊢
         simp only [valSize]
-        linarith only [hsq_aCh, hZ2, hZ1, haChl, hWl, hZl, Nat.zero_le z.length]) hadv⟩
+        clear * - hsq_aCh hZ2 hZ1 haChl hWl hZl; omega) hadv⟩
     obtain ⟨radv', hadv'⟩ := hadv_m
     obtain ⟨ral, hal⟩ := evalProg_binPrim_spec (op := .listGet) hadv' hql'
     simp only [evalPrim] at hal
@@ -2106,11 +2114,8 @@ private theorem eval_ppEl3Case3Prog {A : Lang} {V_A : LutzProg}
         have hvta : valSize (.nat (t_A.eval (List.drop 1 (sndWord z)).length)) =
             Nat.log2 (t_A.eval (List.drop 1 (sndWord z)).length) + 1 := rfl
         rw [hv1, hvql, hvta]
-        linarith only [hTtot_20, hUl, hql, hαl, hlogq, hval_advs, hZ1, htAq, hlogtA, htAb1, htAb4,
-          hMc, hcd_le, Nat.zero_le z.length, Nat.zero_le (t_A.eval z.length),
-          Nat.zero_le (Nat.log2 M.c), Nat.zero_le (Nat.log2 t_A.c),
-          Nat.zero_le ((t_A.k + 2) ^ 2 * (8 * Z3)),
-          Nat.zero_le (valSize (.nat (encodeProg V_A)))]) hsim⟩
+        clear * - hTtot_20 hUl hql hαl hlogq hval_advs hZ1 htAq hlogtA htAb1 htAb4 hMc hcd_le
+        omega) hsim⟩
     obtain ⟨rsim', hsim'⟩ := hsim_m
     obtain ⟨rqa0, hqa0⟩ := evalProg_binPrim_spec (op := .wordCons) hfc hq
     simp only [evalPrim] at hqa0
@@ -2189,7 +2194,7 @@ private theorem eval_ppEl3Case3Prog {A : Lang} {V_A : LutzProg}
           have hvbool : ∀ b : Bool, valSize (.bool b) = 1 := fun _ => rfl
           dsimp only [Z, U, aCh, advs, q, α] at hsim_sz hvl1 ⊢
           rw [hvl1]; simp only [hvbool]
-          linarith only [hT8, hrem, hsim_sz]) hnot⟩
+          clear * - hT8 hrem hsim_sz; omega) hnot⟩
     obtain ⟨rnot', hnot'⟩ := hnot_m
     obtain ⟨ri, hi⟩ := evalProg_ite_true_spec (F := .constVal (.bool false)) hokQ' hnot'
     exact ⟨_, by
@@ -2235,16 +2240,7 @@ private theorem eval_ppEl3Case4Body (A : Lang) (w₁B w₂B M t_A innerBudB inne
   change 20 * (60 * innerBudB.eval z.length + 60 * innerWitB.eval z.length + 60 * M.eval z.length +
       60 * t_A.eval z.length +
       ppEl3Const w₁B w₂B M t_A innerBudB innerWitB codeVA innerCode * (8 * Z3)) ≤ Ttot at htot_ge
-  have hCexp : ppEl3Const w₁B w₂B M t_A innerBudB innerWitB codeVA innerCode * (8 * Z3) =
-      4 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) + 4 * ((w₂B.k + 2) ^ 2 * (8 * Z3)) +
-      4 * ((M.k + 2) ^ 2 * (8 * Z3)) + 4 * ((t_A.k + 2) ^ 2 * (8 * Z3)) +
-      4 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) + 4 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) +
-      16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) +
-      60 * ((natToWord innerCode).length * (8 * Z3)) +
-      4 * (valSize (.nat codeVA) * (8 * Z3)) + 2000 * (8 * Z3) := by
-    dsimp only [ppEl3Const]; ring
-  rw [hCexp] at htot_ge
+  rw [ppEl3Const_mul] at htot_ge
   have hZ := evalProg_prim_spec O .fstWordOp (.word z)
   have hU := evalProg_prim_spec O .sndWordOp (.word z)
   simp only [evalPrim] at hZ hU
@@ -2290,22 +2286,17 @@ private theorem eval_ppEl3Case4Body (A : Lang) (w₁B w₂B M t_A innerBudB inne
   have hbb1 : (innerBudB.k + 2) ^ 2 * (z.length + 12) ≤ (innerBudB.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hbb4 : 4 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) =
-      (innerBudB.k + 2) ^ 2 * (16 * Z3) + 2 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) := by ring
+      (innerBudB.k + 2) ^ 2 * (16 * Z3) + 2 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) :=
+    four_sq_mul_8Z3 innerBudB.k Z3
   have hwb1' : (innerWitB.k + 2) ^ 2 * (z.length + 12) ≤ (innerWitB.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hwb4' : 4 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) =
-      (innerWitB.k + 2) ^ 2 * (16 * Z3) + 2 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) := by ring
+      (innerWitB.k + 2) ^ 2 * (16 * Z3) + 2 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) :=
+    four_sq_mul_8Z3 innerWitB.k Z3
   have hbc' : 8 * (Nat.log2 innerBudB.c + 4) + 8 * (Nat.log2 innerWitB.c + 4) ≤
       16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) := by
-    have h1 := Nat.le_mul_of_pos_right
-      (16 * (Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24)) (show 0 < 8 * Z3 by omega)
-    have h2 : 16 * (Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3) =
-        16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) := by ring
-    omega
+        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) :=
+    log_mul_16_le_assoc (by omega) (by omega)
   have hcd_le : 60 * (natToWord innerCode).length ≤ 60 * ((natToWord innerCode).length * (8 * Z3)) := by
     have h1 := Nat.le_mul_of_pos_right (natToWord innerCode).length (show 0 < 8 * Z3 by omega)
     exact Nat.mul_le_mul_left 60 h1
@@ -2351,16 +2342,7 @@ private theorem eval_ppEl3Case4Prog (A : Lang) (w₁B w₂B M t_A innerBudB inne
   change 20 * (60 * innerBudB.eval z.length + 60 * innerWitB.eval z.length + 60 * M.eval z.length +
       60 * t_A.eval z.length +
       ppEl3Const w₁B w₂B M t_A innerBudB innerWitB codeVA innerCode * (8 * Z3)) ≤ Ttot at htot_ge
-  have hCexp : ppEl3Const w₁B w₂B M t_A innerBudB innerWitB codeVA innerCode * (8 * Z3) =
-      4 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) + 4 * ((w₂B.k + 2) ^ 2 * (8 * Z3)) +
-      4 * ((M.k + 2) ^ 2 * (8 * Z3)) + 4 * ((t_A.k + 2) ^ 2 * (8 * Z3)) +
-      4 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) + 4 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) +
-      16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) +
-      60 * ((natToWord innerCode).length * (8 * Z3)) +
-      4 * (valSize (.nat codeVA) * (8 * Z3)) + 2000 * (8 * Z3) := by
-    dsimp only [ppEl3Const]; ring
-  rw [hCexp] at htot_ge
+  rw [ppEl3Const_mul] at htot_ge
   have hZ := evalProg_prim_spec O .fstWordOp (.word z)
   have hU := evalProg_prim_spec O .sndWordOp (.word z)
   simp only [evalPrim] at hZ hU
@@ -2390,20 +2372,14 @@ private theorem eval_ppEl3Case4Prog (A : Lang) (w₁B w₂B M t_A innerBudB inne
   have hwb1 : (w₂B.k + 2) ^ 2 * (3 * z.length + 1 + 12) ≤ (w₂B.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hwb2 : w₂B.k * (3 * z.length + 3) ≤ (w₂B.k + 2) ^ 2 * (8 * Z3) :=
-    Nat.mul_le_mul (by nlinarith) (by omega)
+    Nat.mul_le_mul (k_le_sq_add2 w₂B.k) (by omega)
   have hwb4 : 4 * ((w₂B.k + 2) ^ 2 * (8 * Z3)) =
-      (w₂B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₂B.k + 2) ^ 2 * (8 * Z3)) := by ring
+      (w₂B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₂B.k + 2) ^ 2 * (8 * Z3)) :=
+    four_sq_mul_8Z3 w₂B.k Z3
   have hwbc : 8 * (Nat.log2 w₂B.c + 4) + Nat.log2 w₂B.c ≤
       16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) := by
-    have h1 := Nat.le_mul_of_pos_right
-      (16 * (Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24)) (show 0 < 8 * Z3 by omega)
-    have h2 : 16 * (Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3) =
-        16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) := by ring
-    omega
+        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) :=
+    log_mul_16_le_assoc (by omega) (by omega)
   have hl1 : Nat.log2 1 = 0 := by decide
   have hok_m : ∃ r, evalProg O (Ttot / 16)
       (.comp (.mkPair (.comp (.comp (.mkPair (.constVal (.nat 1)) (.prim .sndWordOp)) (.prim .wordDrop))
@@ -2478,16 +2454,7 @@ private theorem eval_ppEl3VerProg {A : Lang} {V_A : LutzProg}
   change 20 * (60 * innerBudB.eval z.length + 60 * innerWitB.eval z.length + 60 * M.eval z.length +
       60 * t_A.eval z.length +
       ppEl3Const w₁B w₂B M t_A innerBudB innerWitB (encodeProg V_A) innerCode * (8 * Z3)) ≤ Ttot at htot_ge
-  have hCexp : ppEl3Const w₁B w₂B M t_A innerBudB innerWitB (encodeProg V_A) innerCode * (8 * Z3) =
-      4 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) + 4 * ((w₂B.k + 2) ^ 2 * (8 * Z3)) +
-      4 * ((M.k + 2) ^ 2 * (8 * Z3)) + 4 * ((t_A.k + 2) ^ 2 * (8 * Z3)) +
-      4 * ((innerBudB.k + 2) ^ 2 * (8 * Z3)) + 4 * ((innerWitB.k + 2) ^ 2 * (8 * Z3)) +
-      16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) +
-      60 * ((natToWord innerCode).length * (8 * Z3)) +
-      4 * (valSize (.nat (encodeProg V_A)) * (8 * Z3)) + 2000 * (8 * Z3) := by
-    dsimp only [ppEl3Const]; ring
-  rw [hCexp] at htot_ge
+  rw [ppEl3Const_mul] at htot_ge
   have hZ := evalProg_prim_spec O .fstWordOp (.word z)
   have hU := evalProg_prim_spec O .sndWordOp (.word z)
   simp only [evalPrim] at hZ hU
@@ -2511,27 +2478,22 @@ private theorem eval_ppEl3VerProg {A : Lang} {V_A : LutzProg}
   have hwb1 : (w₁B.k + 2) ^ 2 * (z.length + 12) ≤ (w₁B.k + 2) ^ 2 * (16 * Z3) :=
     Nat.mul_le_mul_left _ (by omega)
   have hwb2 : w₁B.k * (z.length + 2) ≤ (w₁B.k + 2) ^ 2 * (8 * Z3) :=
-    Nat.mul_le_mul (by nlinarith) (by omega)
+    Nat.mul_le_mul (k_le_sq_add2 w₁B.k) (by omega)
   have hwb4 : 4 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) =
-      (w₁B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) := by ring
+      (w₁B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₁B.k + 2) ^ 2 * (8 * Z3)) :=
+    four_sq_mul_8Z3 w₁B.k Z3
   have hwbc : 8 * (Nat.log2 w₁B.c + 4) + Nat.log2 w₁B.c ≤
       16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) := by
-    have h1 := Nat.le_mul_of_pos_right
-      (16 * (Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24)) (show 0 < 8 * Z3 by omega)
-    have h2 : 16 * (Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3) =
-        16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) := by ring
-    omega
+        Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) :=
+    log_mul_16_le_assoc (by omega) (by omega)
   have hok1_m : ∃ r, evalProg O (Ttot / 8)
       (.comp (.mkPair (.comp (.comp (.comp (.prim .fstWordOp) (.prim .sndWordOp)) (.prim .fstWordOp))
         (.prim .wordLen)) (.comp (.comp (.comp (.prim .fstWordOp) (.prim .fstWordOp)) (.prim .wordLen))
         (polyEvalProg w₁B))) (.prim .natLe)) (.word z) =
       some (.done (.bool (decide (w₁.length ≤ w₁B.eval x.length))), r) :=
     ⟨_, evalProg_mono (g₂ := Ttot / 8) (by
-      dsimp only [Z, x, w₁] at hZl hxl hWl hw₁l hlogx hlogw₁ hlogwb ⊢; simp only [valSize]; omega) hok1⟩
+      dsimp only [Z, x, w₁] at hZl hxl hWl hw₁l hlogx hlogw₁ hlogwb ⊢; simp only [valSize]
+      clear * - htot_ge hZ1 hwb1 hwb2 hwb4 hwbc hZl hxl hWl hw₁l hlogx hlogw₁ hlogwb; omega) hok1⟩
   obtain ⟨rok1', hok1'⟩ := hok1_m
   have htc := evalProg_constVal_spec O (.bool true) (.word z)
   by_cases h1 : w₁.length ≤ w₁B.eval x.length
@@ -2545,7 +2507,7 @@ private theorem eval_ppEl3VerProg {A : Lang} {V_A : LutzProg}
       ⟨_, evalProg_mono (g₂ := 90 * Z3) (by
         dsimp only [Z, aCh, advs] at hZl hWl haChl hsq_aCh ⊢
         simp only [valSize]
-        linarith only [hsq_aCh, hZ2, hZ1, haChl, hWl, hZl, Nat.zero_le z.length]) hadv⟩
+        clear * - hsq_aCh hZ2 hZ1 haChl hWl hZl; omega) hadv⟩
     obtain ⟨radv', hadv'⟩ := hadv_m
     obtain ⟨rlen, hlen⟩ := evalProg_unPrim_spec (op := .listLen) hadv'
     simp only [evalPrim, List.length_map] at hlen
@@ -2565,18 +2527,11 @@ private theorem eval_ppEl3VerProg {A : Lang} {V_A : LutzProg}
     have hMb1 : (M.k + 2) ^ 2 * (z.length + 12) ≤ (M.k + 2) ^ 2 * (16 * Z3) :=
       Nat.mul_le_mul_left _ (by omega)
     have hMb4 : 4 * ((M.k + 2) ^ 2 * (8 * Z3)) =
-        (M.k + 2) ^ 2 * (16 * Z3) + 2 * ((M.k + 2) ^ 2 * (8 * Z3)) := by ring
+        (M.k + 2) ^ 2 * (16 * Z3) + 2 * ((M.k + 2) ^ 2 * (8 * Z3)) := four_sq_mul_8Z3 M.k Z3
     have hMc : 8 * (Nat.log2 M.c + 4) ≤
         16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-          Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) := by
-      have h1 := Nat.le_mul_of_pos_right
-        (16 * (Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-          Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24)) (show 0 < 8 * Z3 by omega)
-      have h2 : 16 * (Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-          Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3) =
-          16 * ((Nat.log2 w₁B.c + Nat.log2 w₂B.c + Nat.log2 M.c + Nat.log2 t_A.c +
-          Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) := by ring
-      omega
+          Nat.log2 innerBudB.c + Nat.log2 innerWitB.c + 24) * (8 * Z3)) :=
+      log_mul_16_le_assoc (by omega) (by omega)
     have hl1 : Nat.log2 1 = 0 := by decide
     have hok2_m : ∃ r, evalProg O (Ttot / 8)
         (.comp (.mkPair (.comp (.comp (.comp (.comp (.prim .fstWordOp) (.prim .sndWordOp))
@@ -2587,7 +2542,8 @@ private theorem eval_ppEl3VerProg {A : Lang} {V_A : LutzProg}
         some (.done (.bool (decide (advs.length = M.eval x.length + 1))), r) :=
       ⟨_, evalProg_mono (g₂ := Ttot / 8) (by
         dsimp only [Z, x, aCh, advs] at hZl hxl hlogx hlogA hMm hlogM hlogM1 ⊢
-        simp only [valSize, hl1]; omega) hok2⟩
+        simp only [valSize, hl1]
+        clear * - htot_ge hZ1 hMb1 hMb4 hMc hZl hxl hlogx hlogA hMm hlogM hlogM1; omega) hok2⟩
     obtain ⟨rok2', hok2'⟩ := hok2_m
     by_cases h2 : advs.length = M.eval x.length + 1
     · simp only [h2, decide_true, ↓reduceIte] at hok2' ⊢
@@ -2609,7 +2565,8 @@ private theorem eval_ppEl3VerProg {A : Lang} {V_A : LutzProg}
         exact ⟨_, by
           dsimp only [ppEl3VerProg]
           exact evalProg_mono (g₂ := Ttot) (by
-            dsimp only [U] at hUl; simp only [valSize, hl0]; omega) hi1⟩
+            dsimp only [U] at hUl; simp only [valSize, hl0]
+            clear * - htot_ge hZ1 hUl; omega) hi1⟩
       | false =>
         dsimp only [U] at htb
         simp only [htb, Bool.false_eq_true, ↓reduceIte] at htag ⊢
@@ -2622,16 +2579,22 @@ private theorem eval_ppEl3VerProg {A : Lang} {V_A : LutzProg}
         exact ⟨_, by
           dsimp only [ppEl3VerProg]
           exact evalProg_mono (g₂ := Ttot) (by
-            dsimp only [U] at hUl; simp only [valSize, hl0]; omega) hi1⟩
+            dsimp only [U] at hUl; simp only [valSize, hl0]
+            clear * - htot_ge hZ1 hUl; omega) hi1⟩
     · simp only [h2, decide_false, ↓reduceIte] at hok2' ⊢
       dsimp only [ppEl3VerProg]
-      obtain ⟨ri2, hi2⟩ := evalProg_ite_false_spec hok2' htc
+      obtain ⟨ri2, hi2⟩ := evalProg_ite_false_spec
+        (T := .ite (.comp (.mkPair (.prim .sndWordOp) (.constVal (.nat 0))) (.prim .wordGetBit))
+          (ppEl3Case4Prog w₂B innerBudB innerWitB innerCode) (ppEl3Case3Prog M t_A (encodeProg V_A)))
+        hok2' htc
       obtain ⟨ri1, hi1⟩ := evalProg_ite_true_spec (F := .constVal (.bool true)) hok1' hi2
-      exact ⟨_, evalProg_mono (g₂ := Ttot) (by simp only [valSize]; omega) hi1⟩
+      exact ⟨_, evalProg_mono (g₂ := Ttot) (by
+        simp only [valSize]; clear * - htot_ge hZ1; omega) hi1⟩
   · simp only [h1, decide_false, ↓reduceIte] at hok1' ⊢
     dsimp only [ppEl3VerProg]
     obtain ⟨ri1, hi1⟩ := evalProg_ite_false_spec hok1' htc
-    exact ⟨_, evalProg_mono (g₂ := Ttot) (by simp only [valSize]; omega) hi1⟩
+    exact ⟨_, evalProg_mono (g₂ := Ttot) (by
+      simp only [valSize]; clear * - htot_ge hZ1; omega) hi1⟩
 
 /-- Every language in `P/poly` lies in `EL_3`: `Σ_3^{P, A} ⊆ Σ_2^{P, A ⊕ SAT}`
 (Balcázar–Book–Schöning 1986 / Lutz 1997). -/
@@ -2812,7 +2775,7 @@ theorem lutz97_ppoly_subset_el3 {A : Lang} (hPP : InPPoly A) : InEL 3 A := by
               have hC0 : (4 * (tV.k + 2) ^ 2 + 4 * (w₃B.k + 2) ^ 2 +
                   16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) + 800) * (8 * Z3) =
                   4 * (tV.k + 2) ^ 2 * (8 * Z3) + 4 * (w₃B.k + 2) ^ 2 * (8 * Z3) +
-                  16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) + 800 * (8 * Z3) := by ring
+                  16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) + 800 * (8 * Z3) := by simp only [Nat.add_mul]
               rw [hC0] at hbg0
               have harg0 := evalProg_prim_spec O0 .fstWordOp (.word z0)
               have hw₃0 := evalProg_prim_spec O0 .sndWordOp (.word z0)
@@ -2837,14 +2800,13 @@ theorem lutz97_ppoly_subset_el3 {A : Lang} (hPP : InPPoly A) : InEL 3 A := by
               have hwb10 : (w₃B.k + 2) ^ 2 * (z0.length + 12) ≤ (w₃B.k + 2) ^ 2 * (16 * Z3) :=
                 Nat.mul_le_mul_left _ (by omega)
               have hwb20 : w₃B.k * (z0.length + 2) ≤ (w₃B.k + 2) ^ 2 * (8 * Z3) :=
-                Nat.mul_le_mul (by nlinarith) (by omega)
+                Nat.mul_le_mul (k_le_sq_add2 w₃B.k) (by omega)
               have hwb40 : 4 * (w₃B.k + 2) ^ 2 * (8 * Z3) =
-                  (w₃B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₃B.k + 2) ^ 2 * (8 * Z3)) := by ring
+                  (w₃B.k + 2) ^ 2 * (16 * Z3) + 2 * ((w₃B.k + 2) ^ 2 * (8 * Z3)) :=
+                (Nat.mul_assoc 4 _ _).trans (four_sq_mul_8Z3 _ _)
               have hwbc0 : 16 * (Nat.log2 w₃B.c + 4) ≤
-                  16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) := by
-                have := Nat.le_mul_of_pos_right (16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8))
-                  (show 0 < 8 * Z3 by omega)
-                omega
+                  16 * (Nat.log2 tV.c + Nat.log2 w₃B.c + 8) * (8 * Z3) :=
+                log_mul_16_le (by omega) (by omega)
               have hfc0 := evalProg_constVal_spec O0 (.bool false) (.word z0)
               obtain ⟨ri0, hi0⟩ := evalProg_ite_false_spec (T := ppInnerIsAccProg V V_A tV) hok0 hfc0
               exact ⟨_, evalProg_mono (g₂ := Btot) (by simp only [valSize]; omega) hi0⟩
@@ -3094,7 +3056,8 @@ theorem evalIter_run_of_step {O : Word → Option Bool} {S : LutzProg} {stepB : 
     have h1s := evalIter_shift r0 h1
     have hcomm : m * (stepB + 1) + r0 = r0 + m * (stepB + 1) := Nat.add_comm _ _
     rw [hcomm] at h1s
-    have hbud : (m + 1) * (stepB + 1) = (stepB + m * (stepB + 1)) + 1 := by ring
+    have hbud : (m + 1) * (stepB + 1) = (stepB + m * (stepB + 1)) + 1 := by
+      rw [Nat.add_mul, Nat.one_mul]; omega
     rw [hbud]
     exact ⟨r1 + r0, by simp only [evalIter, hshift, hmin, h1s]⟩
 
@@ -3122,8 +3085,11 @@ theorem valSize_rat_div (a b : ℕ) :
         have hqd : (q.den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr q.den_nz
         have hbd : (b : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr hb
         have hnd := Rat.num_div_den q
-        have : (q.num : ℚ) / (q.den : ℚ) = (a : ℚ) / (b : ℚ) := by rw [hnd]
-        field_simp [hqd, hbd] at this; linarith
+        have hdiv : (q.num : ℚ) / (q.den : ℚ) = (a : ℚ) / (b : ℚ) := by rw [hnd]
+        calc (q.num : ℚ) * (b : ℚ)
+            = ((q.num : ℚ) / (q.den : ℚ)) * (q.den : ℚ) * (b : ℚ) := by rw [div_mul_cancel₀ _ hqd]
+          _ = ((a : ℚ) / (b : ℚ)) * (b : ℚ) * (q.den : ℚ) := by rw [hdiv, mul_right_comm]
+          _ = (a : ℚ) * (q.den : ℚ) := by rw [div_mul_cancel₀ _ hbd]
       have h2 : q.num * (b : ℤ) = (a : ℤ) * (q.den : ℤ) := by exact_mod_cast h1
       have h3 := congrArg Int.natAbs h2
       simpa [Int.natAbs_mul] using h3
@@ -3141,7 +3107,8 @@ theorem valSize_rat_div (a b : ℕ) :
       have hna : q.num.natAbs * k = a := by
         have hqpos : 0 < q.den := Nat.pos_of_ne_zero q.den_nz
         have hmul : q.num.natAbs * k * q.den = a * q.den := by
-          calc q.num.natAbs * k * q.den = q.num.natAbs * (q.den * k) := by ring
+          calc q.num.natAbs * k * q.den = q.num.natAbs * (q.den * k) := by
+                rw [Nat.mul_assoc, Nat.mul_comm k q.den]
             _ = q.num.natAbs * b := by rw [← hk]
             _ = a * q.den := hcross
         exact Nat.eq_of_mul_eq_mul_right hqpos hmul
@@ -3156,15 +3123,19 @@ theorem valSize_rat_div (a b : ℕ) :
 /-- The `p`-martingale `d(w) = 3^{w.count false} / 2^{|w|}` that succeeds on every sparse language. -/
 def sparseMart : Martingale where
   val w := ((3 ^ (w.count false) : ℕ) : ℚ) / ((2 ^ w.length : ℕ) : ℚ)
-  nonneg w := by positivity
+  nonneg w := div_nonneg (Nat.cast_nonneg _) (Nat.cast_nonneg _)
   fair w := by
     have hcf : (w ++ [false]).count false = w.count false + 1 := by simp [List.count_append]
     have hct : (w ++ [true]).count false = w.count false := by simp [List.count_append]
     rw [hcf, hct]
     simp only [List.length_append, List.length_singleton, Nat.pow_add, Nat.pow_one,
       Nat.cast_mul, Nat.cast_ofNat]
-    have h2 : ((2 ^ w.length : ℕ) : ℚ) ≠ 0 := by positivity
-    field_simp [h2]; ring
+    set p3 : ℚ := ((3 ^ w.count false : ℕ) : ℚ)
+    set p2 : ℚ := ((2 ^ w.length : ℕ) : ℚ)
+    rw [← add_div, mul_comm p3 3, mul_comm p2 2]
+    have hn : 3 * 3 ^ w.count false + 3 ^ w.count false = 2 * (2 * 3 ^ w.count false) := by omega
+    have h4 : (3 : ℚ) * p3 + p3 = 2 * (2 * p3) := by dsimp only [p3]; exact_mod_cast hn
+    rw [h4, mul_div_mul_left (2 * p3) p2 two_ne_zero, mul_div_assoc]
 
 private def sparseStepProg : LutzProg :=
   -- State: `(w, (idx, num))`
@@ -3310,7 +3281,12 @@ def sparsePTimeMartingale : PTimeMartingale where
       have h1 := valSize_rat_div (3 ^ w.count false) (2 ^ w.length)
       omega
     have hbud : w.length * (40 * w.length + 80 + 1) + 40 * w.length + 100 ≤
-        160 * (w.length + 1) ^ 2 := by nlinarith
+        160 * (w.length + 1) ^ 2 := by
+      have hsq : (w.length + 1) ^ 2 = w.length * w.length + 2 * w.length + 1 := by
+        rw [sq, Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]
+        generalize w.length * w.length = WW; omega
+      rw [hsq, Nat.mul_add, Nat.mul_add, Nat.mul_left_comm w.length 40 w.length]
+      generalize w.length * w.length = WW; omega
     have hfinal := evalProg_mono (g₂ := (⟨160, 2⟩ : PolyBound).eval w.length)
       (by simp only [valSize] at hval_rat; simp only [PolyBound.eval, valSize, hl0, hl1, hlog2]; omega) hrat
     unfold runRat runVal sparseMartProg sparseMart; dsimp only
@@ -3382,7 +3358,9 @@ theorem lutz97_sparse_has_p_measure_zero : HasPMeasureZero {A : Lang | IsSparse 
       rw [← Int.cast_natCast]; exact Int.cast_le.mpr Int.le_natAbs
     have h0 : (0 : ℚ) ≤ (B.num.natAbs : ℚ) := Nat.cast_nonneg _
     calc B = (B.num : ℚ) / (B.den : ℚ) := (Rat.num_div_den B).symm
-      _ ≤ (B.num.natAbs : ℚ) := by rw [div_le_iff₀ hden_pos]; nlinarith
+      _ ≤ (B.num.natAbs : ℚ) := by
+          rw [div_le_iff₀ hden_pos]
+          exact le_trans hnum_le (le_mul_of_one_le_right h0 hden_ge1)
   let qB : PolyBound := ((PolyBound.const 3).mul ((PolyBound.linear 1).mul p)).add
     (PolyBound.const (3 * K + 20))
   obtain ⟨m₀, hm₀⟩ := exists_poly_le_two_pow qB
@@ -3393,7 +3371,7 @@ theorem lutz97_sparse_has_p_measure_zero : HasPMeasureZero {A : Lang | IsSparse 
     have : 2 ^ 2 ≤ 2 ^ m := Nat.pow_le_pow_right (by decide) (le_max_right _ _)
     exact this
   have hN_ge : 2 ^ m ≤ N := by
-    have : 2 ^ (m + 1) = 2 * 2 ^ m := by rw [Nat.pow_succ]; ring
+    have : 2 ^ (m + 1) = 2 * 2 ^ m := Nat.pow_succ'
     dsimp only [N]; omega
   have hcen_le : census A m ≤ (m + 1) * p.eval m := census_le_of_sparse hp m
   have hq_ge : 3 * ((m + 1) * p.eval m) + (3 * K + 20) ≤ qB.eval m := by
@@ -3439,7 +3417,7 @@ theorem lutz97_sparse_has_p_measure_zero : HasPMeasureZero {A : Lang | IsSparse 
     omega
   refine ⟨N, hK.trans ?_⟩
   change (K : ℚ) ≤ ((3 ^ F : ℕ) : ℚ) / ((2 ^ (charPrefix A N).length : ℕ) : ℚ)
-  rw [charPrefix_length, le_div_iff₀ (by positivity : (0 : ℚ) < ((2 ^ N : ℕ) : ℚ))]
+  rw [charPrefix_length, le_div_iff₀ (Nat.cast_pos.mpr Nat.one_le_two_pow : (0 : ℚ) < ((2 ^ N : ℕ) : ℚ))]
   exact_mod_cast hle_nat
 
 /-- Every tally language is sparse, so `μ_p(TALLY) = 0`. -/

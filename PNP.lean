@@ -221,6 +221,7 @@ import PNP.BBPBondyAndKruskalKatonaFregeUB
 import PNP.BBPCombinatorialTautologiesCore
 import PNP.BBPOddtownMatrixAndFranklBarrier
 import PNP.BBR94Mod6DegreeUpperBound
+import PNP.BBvHFreeMatrixConcentrationCore
 import PNP.BCEIPBlackBoxLonelyCore
 import PNP.BCEIPBlackBoxPLSSeparationsCore
 import PNP.BCEIPBlackBoxSoDCore
@@ -270,6 +271,7 @@ import PNP.BGIPDistinctPrimesLinearGapAndSizeLB
 import PNP.BH92CliqueRemovalApproxCore
 import PNP.BH92IndSetApproximationTheorem
 import PNP.BH92RamseySubgraphCore
+import PNP.BHKKMPPlantedCliqueGraphMatrixSoSCore
 import PNP.BHPLiftingTreeResToThKRank
 import PNP.BHPThKStrictHierarchyAndGaps
 import PNP.BHZ87ArthurMerlinAmplifyCore
@@ -673,6 +675,7 @@ import PNP.CanonicalPairsInterpolationBridge
 import PNP.CatalyticComputingBCKLS14Atlas
 import PNP.Certificates
 import PNP.Challenge
+import PNP.Chan16UnconditionalApproxResistanceCore
 import PNP.ChenEldanLocalizationMLSICore
 import PNP.ChenHiraharaRenS2EAvoidCore
 import PNP.ChenTell21TargetedHSGBootstrapCore
@@ -1040,6 +1043,8 @@ import PNP.FractionalRectangleCoverCore
 import PNP.FramedCallCandidate
 import PNP.FramedCallLayout
 import PNP.FramedCallTableFacts
+import PNP.FreeProbNonCrossingCumulantsCore
+import PNP.FreeProbabilityAndPlantedSoSAtlas
 import PNP.FregeAndEFForallRedCore
 import PNP.FregeRobustnessAndInvarianceAtlas
 import PNP.FregeTreeAndDepthCore
@@ -1856,6 +1861,7 @@ import PNP.PY91MaxCutAndPTASCollapseTheorem
 import PNP.PY91MaxSNPAndLReductionCore
 import PNP.PY91MaxSNPCompletenessTheorem
 import PNP.PagoCPTToBoundedDegEPC
+import PNP.PairwiseIndependentSubgroupCodeCore
 import PNP.Papa85PSPACECompletenessTheorem
 import PNP.Papa85ProbabilisticSpaceSimCore
 import PNP.Papa85StochasticGameCore
@@ -2520,12 +2526,14 @@ import PNP.Trev01ReconstructionLemmaCore
 import PNP.Trev01WeakDesignAndECCCore
 import PNP.TropicalCentralPathCore
 import PNP.TropicalInteriorPointAndSlacknessAtlas
+import PNP.Tulsiani09LasserreAndBGMT12GapCore
 import PNP.TurnstileFourierSubgroupCore
 import PNP.TurnstileLinearSketchAndROBPAtlas
 import PNP.TwoWayAutomataRabinScott59Atlas
 import PNP.UltimateKarpLiptonOM
 import PNP.UnaryVsBinaryPigeonholeDichotomy
 import PNP.UnconditionalAdviceBoundsBFS09Atlas
+import PNP.UnconditionalApproxResistanceAndLasserreAtlas
 import PNP.UnextractableInvariants
 import PNP.UnifiedPropositionalSpaceABSRWAtlas
 import PNP.UniformAC0DerandAjtaiWigderson85Atlas

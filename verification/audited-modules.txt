@@ -222,6 +222,7 @@ PNP.BBPBondyAndKruskalKatonaFregeUB
 PNP.BBPCombinatorialTautologiesCore
 PNP.BBPOddtownMatrixAndFranklBarrier
 PNP.BBR94Mod6DegreeUpperBound
+PNP.BBvHFreeMatrixConcentrationCore
 PNP.BCEIPBlackBoxLonelyCore
 PNP.BCEIPBlackBoxPLSSeparationsCore
 PNP.BCEIPBlackBoxSoDCore
@@ -271,6 +272,7 @@ PNP.BGIPDistinctPrimesLinearGapAndSizeLB
 PNP.BH92CliqueRemovalApproxCore
 PNP.BH92IndSetApproximationTheorem
 PNP.BH92RamseySubgraphCore
+PNP.BHKKMPPlantedCliqueGraphMatrixSoSCore
 PNP.BHPLiftingTreeResToThKRank
 PNP.BHPThKStrictHierarchyAndGaps
 PNP.BHZ87ArthurMerlinAmplifyCore
@@ -674,6 +676,7 @@ PNP.CanonicalPairsInterpolationBridge
 PNP.CatalyticComputingBCKLS14Atlas
 PNP.Certificates
 PNP.Challenge
+PNP.Chan16UnconditionalApproxResistanceCore
 PNP.ChenEldanLocalizationMLSICore
 PNP.ChenHiraharaRenS2EAvoidCore
 PNP.ChenTell21TargetedHSGBootstrapCore
@@ -1041,6 +1044,8 @@ PNP.FractionalRectangleCoverCore
 PNP.FramedCallCandidate
 PNP.FramedCallLayout
 PNP.FramedCallTableFacts
+PNP.FreeProbNonCrossingCumulantsCore
+PNP.FreeProbabilityAndPlantedSoSAtlas
 PNP.FregeAndEFForallRedCore
 PNP.FregeRobustnessAndInvarianceAtlas
 PNP.FregeTreeAndDepthCore
@@ -1857,6 +1862,7 @@ PNP.PY91MaxCutAndPTASCollapseTheorem
 PNP.PY91MaxSNPAndLReductionCore
 PNP.PY91MaxSNPCompletenessTheorem
 PNP.PagoCPTToBoundedDegEPC
+PNP.PairwiseIndependentSubgroupCodeCore
 PNP.Papa85PSPACECompletenessTheorem
 PNP.Papa85ProbabilisticSpaceSimCore
 PNP.Papa85StochasticGameCore
@@ -2521,12 +2527,14 @@ PNP.Trev01ReconstructionLemmaCore
 PNP.Trev01WeakDesignAndECCCore
 PNP.TropicalCentralPathCore
 PNP.TropicalInteriorPointAndSlacknessAtlas
+PNP.Tulsiani09LasserreAndBGMT12GapCore
 PNP.TurnstileFourierSubgroupCore
 PNP.TurnstileLinearSketchAndROBPAtlas
 PNP.TwoWayAutomataRabinScott59Atlas
 PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
 PNP.UnconditionalAdviceBoundsBFS09Atlas
+PNP.UnconditionalApproxResistanceAndLasserreAtlas
 PNP.UnextractableInvariants
 PNP.UnifiedPropositionalSpaceABSRWAtlas
 PNP.UniformAC0DerandAjtaiWigderson85Atlas
