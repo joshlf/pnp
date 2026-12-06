@@ -1,0 +1,576 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,backgrounds,fit}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,Set,IsEmpty,Nonempty},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.65em,
+  belowskip=0.65em,
+  literate=
+    {₀}{{$_0$}}1 {₁}{{$_1$}}1 {₂}{{$_2$}}1 {₃}{{$_3$}}1
+    {⁰}{{$^0$}}1 {¹}{{$^1$}}1 {²}{{$^2$}}1 {³}{{$^3$}}1
+    {→}{{$\to$}}2 {↔}{{$\leftrightarrow$}}2 {∀}{{$\forall$}}1 {∃}{{$\exists$}}1
+    {≤}{{$\le$}}1 {≥}{{$\ge$}}1 {≠}{{$\ne$}}1 {∧}{{$\land$}}1 {∨}{{$\lor$}}1
+    {¬}{{$\neg$}}1 {∈}{{$\in$}}1 {∉}{{$\notin$}}1 {⟨}{{$\langle$}}1 {⟩}{{$\rangle$}}1
+    {·}{{$\cdot$}}1 {α}{{$\alpha$}}1 {β}{{$\beta$}}1 {φ}{{$\varphi$}}1 {ψ}{{$\psi$}}1
+    {ρ}{{$\rho$}}1 {σ}{{$\sigma$}}1 {π}{{$\pi$}}1 {δ}{{$\delta$}}1 {τ}{{$\tau$}}1
+    {Γ}{{$\Gamma$}}1 {Δ}{{$\Delta$}}1 {Φ}{{$\Phi$}}1
+    {Σ}{{$\Sigma$}}1 {Π}{{$\Pi$}}1 {⊕}{{$\oplus$}}1 {⇒}{{$\Rightarrow$}}2
+    {∪}{{$\cup$}}1 {⋃}{{$\bigcup$}}1 {⋂}{{$\bigcap$}}1 {∅}{{$\emptyset$}}1
+    {∗}{{$\ast$}}1 {⊢}{{$\vdash$}}1 {⊥}{{$\bot$}}1 {⊤}{{$\top$}}1 {⊑}{{$\sqsubseteq$}}1
+    {∇}{{$\nabla$}}1 {Δ}{{$\Delta$}}1
+}
+
+\newcommand{\id}[1]{\ifmmode\text{\small\nolinkurl{#1}}\else{\small\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-}
+\makeatother
+\emergencystretch=3em\sloppy
+
+\newcommand{\STLC}{\mathsf{STLC}}
+\newcommand{\HM}{\mathsf{HM}}
+\newcommand{\PR}{\mathsf{PR}}
+\newcommand{\PCF}{\mathsf{PCF}}
+\newcommand{\GCL}{\mathsf{GCL}}
+\newcommand{\CSP}{\mathsf{CSP}}
+\newcommand{\HML}{\mathsf{HML}}
+\newcommand{\SECD}{\mathsf{SECD}}
+\newcommand{\BI}{\mathsf{BI}}
+\newcommand{\LTS}{\mathsf{LTS}}
+\newcommand{\TRS}{\mathsf{TRS}}
+\newcommand{\ARS}{\mathsf{ARS}}
+\newcommand{\PSPACE}{\mathsf{PSPACE}}
+\newcommand{\APTIME}{\mathsf{APTIME}}
+\newcommand{\Ppoly}{\mathsf{P}/\mathsf{poly}}
+\newcommand{\DFA}{\mathsf{DFA}}
+\newcommand{\QBF}{\mathsf{QBF}}
+\newcommand{\wpOp}{\mathsf{wp}}
+\newcommand{\wlpOp}{\mathsf{wlp}}
+\newcommand{\spOp}{\mathsf{sp}}
+\newcommand{\LFO}{\mathcal{L}_{\mathrm{FO}}}
+\newcommand{\LQF}{\mathcal{L}_{\mathrm{QF}}}
+\newcommand{\Pomega}{P_\omega}
+\newcommand{\secdTo}{\mapsto_{\mathrm{SECD}}}
+\newcommand{\sepConj}{\mathbin{\ast}}
+\newcommand{\sepWand}{\mathbin{-\!\ast}}
+\newcommand{\llbracket}{[\![}
+\newcommand{\rrbracket}{]\!]}
+
+\title{\textbf{Programming Language Semantics, Program Logics, and Type Metatheory in Lean~4: Fourteen Classical Foundations with Verified Complexity Bridges}}
+
+\author{
+  Josh Liebow-Feeser\thanks{Authored by an AI agent acting on joshlf's behalf.}\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a self-contained Lean~4.34.0 mechanization of fourteen foundational works in programming language semantics, program logics, concurrency theory, term rewriting, and type metatheory across $56$ modules ($55{,}461$ physical lines, $41{,}544$ logical lines, $15{,}166$ kernel-audited declarations, $89.88\%$ choice-free, $99.84\%$ computable, $0$ \texttt{sorry}, $0$ custom axioms, $0$ \texttt{maxHeartbeats} overrides) in \url{https://github.com/joshlf/pnp} (commit \texttt{2efdcf75}). Grouped into four thematic areas---(1) $\lambda$-calculi, abstract machines, and polymorphic type systems (Church--Rosser~1936, Landin~1964, Tait~1967, Reynolds~1974, Milner~1978); (2) denotational domains, sequentiality, and term rewriting (Scott~1976, Plotkin~1977, Huet~1980); (3) imperative program logics, weakest preconditions, and abstract interpretation (Dijkstra~1975, Cook~1978, Cousot--Cousot~1977, Reynolds~2002); and (4) process calculi and modal bisimulation (Hoare~1978, Hennessy--Milner~1985)---each cluster separates core syntactic/semantic definitions, inductive proof engines, flagship theorems with sharpness counterexamples and kernel-checked \id{decide}/\id{rfl} witnesses, and complexity-theoretic bridges into automata, alternating time/space, and Peano proof-checker boundaries. Beyond formalizing classic positive results, our development pairs almost every landmark with a verified sharpness obstruction: failure of one-step diamond ($\beta$-duplication), $O(1)$ vs.\ $\Omega(k)$ tail-call dump growth, Ackermann $\PR \subsetneq \mathrm{System}\ T$, $2^{2^k}$ let-polymorphism type blowup, $\eta$-extensionality failure in $\Pomega$, non-definability of \id{parallelOr} via ternary sequentiality relations and failure of $\PCF$ full abstraction, non-terminating locally confluent rewriting, unbounded-choice failure of continuity, quantifier-free parity incompleteness in Hoare logic, $x - x$ relational precision loss and unwidened loop divergence, frame-rule unsoundness without modified-variable checks, trace-vs.-failures and trace-vs.-bisimulation process separations, and infinite-branching failure of Hennessy--Milner logic. We report exact \id{CoreM} axiom footprints, isolate all $25$ \texttt{noncomputable} definitions, exclude five \id{InPolySigma3}-dependent atlas wrappers, separate the $11$ consistency-conditional Peano barrier pairings from $17$ unconditional proof-checker comparisons, and situate every cluster against active Lean~4, Isabelle/HOL, and Coq/Rocq formalizations.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Mechanizing programming language semantics and program verification is among the oldest stress tests for interactive theorem provers~\cite{moura2021lean4,nipkow2014concrete,appel2011verified}. Across proof assistants, flagship efforts traditionally focus on one paradigm at a time---rewriting confluence, polymorphic type inference, domain theory, Hoare logic, abstract interpretation, process algebra, or separation logic---leaving their shared abstractions, sharpest failure boundaries, and connections to computability and complexity dispersed across incompatible libraries and conventions.
+
+This paper consolidates and documents a unified Lean~4.34.0 development covering fourteen landmark papers from 1936 through 2002 across $56$ compiled modules ($55{,}461$ lines of code, $15{,}166$ declarations, $114.13$~MiB of compiled \texttt{.olean} artifacts) within \url{https://github.com/joshlf/pnp} (public mirror commit \texttt{2efdcf75}). Every cluster is structured consistently into four modules: two foundational cores defining syntax, operational or denotational semantics, and metatheoretic invariants; one theorem module delivering flagship completeness, confluence, normalization, parametricity, soundness, or separation results alongside executable evaluators verified by \id{rfl}/\id{decide}; and one atlas module linking the semantic machinery to finite automata, alternating Turing machines ($\APTIME = \PSPACE$), quantified Boolean formulas, and proof-system boundaries.
+
+\paragraph{Contributions.}
+Our engineering and mathematical contributions span four axes:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Fourteen uniformly verified PL landmarks with machine-checked sharpness boundaries (\Cref{sec:lambda,sec:domains,sec:logics,sec:concurrency}):} Each cluster pairs classical positive theorems (Church--Rosser confluence and normal-order standardization, SECD-to-$\lambda_v$ equivalence, System~$T$ and System~$F$ strong normalization, syntactic relational parametricity, Algorithm~$W$ principality, $Y = \mathrm{fix}$ in $\Pomega$, $\PCF$ computational adequacy, Critical Pair confluence, Dijkstra's five healthiness laws, Cook relative completeness over $\LFO$ via G\"odel's $\beta$-function, widening/narrowing fixpoint convergence, separation-logic frame soundness and in-place list reversal, $\CSP$ stable failures and Dining Philosophers deadlock freedom, and Hennessy--Milner modal equivalence plus $\mathsf{A1}$--$\mathsf{A4}$ completeness) with explicit Lean counterexamples delineating exact necessary hypotheses.
+  \item \emph{Choice-light, dependency-light Lean~4 proof engineering (\Cref{sec:audit}):} Across $15{,}166$ declarations audited in Lean's \id{CoreM}, $13{,}631$ ($89.88\%$) use no \id{Classical.choice}, $9{,}702$ ($63.97\%$) have empty axiom closure \texttt{\#[]}, and $15{,}141$ ($99.84\%$) are computable, with zero \texttt{sorry}, zero custom axioms, zero \texttt{native\_decide} calls, and zero \texttt{maxHeartbeats} overrides. Thirty-seven of the $56$ modules import no Mathlib modules directly, relying solely on core Lean~4~\cite{moura2021lean4}.
+  \item \emph{Explicit complexity and proof-system bridges with strict hypothesis hygiene (\Cref{sec:bridges}):} The fourteen atlas modules link PL concepts to uniform finite-state automata, CKS81 alternating machines~\cite{chandra1981alternation}, and non-uniform circuit separations~\cite{karp1982turing}. We strictly exclude five \id{InPolySigma3} atlas wrappers from our claims and partition all $28$ Peano-referencing atlas theorems cleanly into $17$ unconditional computable proof-checker comparisons and $11$ explicitly labeled consistency-conditional pairings (\texttt{[Entailment.Consistent Peano]}).
+  \item \emph{Primary-source prior-art synthesis (\Cref{sec:related,sec:limitations}):} We compare every cluster directly against active Lean~4 libraries---specifically Meta's \texttt{atlas-lean}~\cite{meta2026atlas}, \texttt{leanprover/cslib}~\cite{barrett2026cslib}, Ramos's \texttt{Metatheory}~\cite{ramos2026metatheory}, \texttt{DomainTheory}~\cite{ericson2026domaintheory}, \texttt{iris-lean}~\cite{irislean2026repo}, \texttt{splean}~\cite{verselab2026splean}, \texttt{cslib-frontier}~\cite{cslibfrontier2026repo}, \texttt{lean4-pdl}~\cite{borzechowski2026pdl}, \texttt{infinitary-logic}~\cite{freer2026infinitary}, and \texttt{Foundation}~\cite{foundation2026repo}---as well as Isabelle/HOL and Coq/Rocq formalizations, transparently cataloging source-header citation omissions and scope restrictions. We make zero Lean~4 or cross-prover precedence claims for any classical theorem already mechanized in those prior developments (\Cref{sec:limitations}).
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.98\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!55,rounded corners=3pt,fill=#1,align=center,font=\footnotesize,inner sep=4.5pt},
+  track/.style={draw=black!28,dashed,rounded corners=4pt,inner xsep=6pt,inner ysep=7pt},
+  arr/.style={-{Stealth[length=4.5pt]},thick,draw=black!60}
+]
+\node[box=blue!6,text width=3.65cm,anchor=north] (t1a) at (0,0) {\textbf{CR36}~\cite{church1936some}\\De Bruijn $\lambda$, Takahashi $\beta/\beta\eta$, NormOrder};
+\node[box=blue!6,text width=3.65cm,below=3.5mm of t1a] (t1b) {\textbf{Landin64}~\cite{landin1964mechanical}\\SECD $(S,E,C,D)$, TCO \id{TAILAPPLY}, Scope};
+\node[box=blue!6,text width=3.65cm,below=3.5mm of t1b] (t1c) {\textbf{Tait67}~\cite{tait1967intensional}\\System~$T$, Reducibility, Ackermann vs.\ $\PR$};
+\node[box=blue!6,text width=3.65cm,below=3.5mm of t1c] (t1d) {\textbf{Reynolds74}~\cite{reynolds1974towards}\\System~$F$, Candidates, \id{ParamRel}, Free Thms};
+\node[box=blue!6,text width=3.65cm,below=3.5mm of t1d] (t1e) {\textbf{Milner78}~\cite{milner1978theory}\\Core ML, Algo~$W$, $2^{2^k}$ Blowup};
+
+\node[box=teal!7,text width=3.65cm,anchor=north] (t2a) at (4.7,0) {\textbf{Scott76}~\cite{scott1976data}\\$\Pomega$ Graph Model, $Y=\mathrm{fix}$, Rec.\ Retracts};
+\node[box=teal!7,text width=3.65cm,below=14mm of t2a] (t2b) {\textbf{Plotkin77}~\cite{plotkin1977lcf}\\$\PCF$ $\omega$-CPO, Adequacy, \id{SeqRel}, \id{por}};
+\node[box=teal!7,text width=3.65cm,below=14mm of t2b] (t2c) {\textbf{Huet80}~\cite{huet1980confluent}\\ARS/Newman, MGU, Critical Pairs, Orthog.};
+
+\node[box=orange!7,text width=3.65cm,anchor=north] (t3a) at (9.4,0) {\textbf{Dijkstra75}~\cite{dijkstra1975guarded}\\$\GCL$, 5 Healthiness Laws, \id{wp}/\id{wlp}, \id{gcd}};
+\node[box=orange!7,text width=3.65cm,below=7.5mm of t3a] (t3b) {\textbf{Cook78}~\cite{cook1978soundness}\\While, $\LFO$ $\beta$-Coding, $\LQF$ \& Peano Gaps};
+\node[box=orange!7,text width=3.65cm,below=7.5mm of t3b] (t3c) {\textbf{Cousot77}~\cite{cousot1977abstract}\\Galois Best Transf., $\nabla/\Delta$, Sign/Interval};
+\node[box=orange!7,text width=3.65cm,below=7.5mm of t3c] (t3d) {\textbf{Reynolds02}~\cite{reynolds2002separation}\\Heap PCM, $\BI$, Frame Rule, \id{reverseList}};
+
+\node[box=violet!7,text width=3.65cm,anchor=north] (t4a) at (14.1,0) {\textbf{Hoare78}~\cite{hoare1978communicating}\\$\CSP$ Traces \& Stable Failures, Dining Phil.};
+\node[box=violet!7,text width=3.65cm,below=24mm of t4a] (t4b) {\textbf{HM85}~\cite{hennessy1985algebraic}\\$\LTS$ \id{decideBisim}, $\HML$, CCS $\mathsf{A1}$--$\mathsf{A4}$};
+
+\begin{scope}[on background layer]
+  \node[track,fit=(t1a)(t1e),label={[align=center]above:{\footnotesize\textbf{\Cref{sec:lambda}}\\\footnotesize\textbf{$\lambda$-Calculi \& Types}}}] (tr1) {};
+  \node[track,fit=(t2a)(t2c |- t1e.south),label={[align=center]above:{\footnotesize\textbf{\Cref{sec:domains}}\\\footnotesize\textbf{Domains \& Rewriting}}}] (tr2) {};
+  \node[track,fit=(t3a)(t3d |- t1e.south),label={[align=center]above:{\footnotesize\textbf{\Cref{sec:logics}}\\\footnotesize\textbf{Logics \& Abs.\ Interp.}}}] (tr3) {};
+  \node[track,fit=(t4a)(t4b |- t1e.south),label={[align=center]above:{\footnotesize\textbf{\Cref{sec:concurrency}}\\\footnotesize\textbf{Processes \& Modal}}}] (tr4) {};
+\end{scope}
+
+\node[box=gray!10,text width=17.4cm,below=8mm of tr1.south -| {(7.05,0)},anchor=north] (bridges) {\textbf{Cross-Module Atlas Layer (14 \texttt{*Atlas.lean} Modules):} DFA Decidability, $\APTIME = \PSPACE$ Alternating Games, Unconditional Constructive Circuit/Checker Bridges, and Isolated \texttt{[Entailment.Consistent Peano]} Pairings (5 \id{InPolySigma3} Wrappers Excluded)};
+
+\draw[arr] (tr1.south) -- (tr1.south |- bridges.north);
+\draw[arr] (tr2.south) -- (tr2.south |- bridges.north);
+\draw[arr] (tr3.south) -- (tr3.south |- bridges.north);
+\draw[arr] (tr4.south) -- (tr4.south |- bridges.north);
+\end{tikzpicture}
+}
+\caption{Organization of the fourteen PL semantics, program logic, and type metatheory clusters into four core tracks (\Cref{sec:lambda,sec:domains,sec:logics,sec:concurrency}) and a strictly audited atlas bridge layer (\Cref{sec:bridges}).}
+\label{fig:arch}
+\end{figure}
+
+\section{Architecture, Kernel Audit Methodology, and Scope Hygiene}
+\label{sec:audit}
+
+Each of the fourteen clusters occupies four dedicated files under \id{PNP/}: two \id{*Core.lean} modules defining syntax, semantics, and structural invariants; one \id{*Theorem.lean} (or \id{Reynolds74ParametricityFreeTheorem.lean}) module proving the landmark theorems, separation counterexamples, and concrete kernel-checked traces; and one \id{*Atlas.lean} module connecting those theorems to the repository's complexity and proof-system infrastructure. Across the entire development, no module shares mutable state or relies on axioms beyond Lean's standard kernel (\id{propext}, \id{Quot.sound}, and \id{Classical.choice}).
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}llrrrrrrrcr@{}}
+\toprule
+Cluster & Landmark & Files & LoC & Decls & Exp. & \texttt{\#[]} & Choice & NC & Mathlib & \texttt{.olean} (MiB) \\
+\midrule
+\texttt{CR36} & \citet{church1936some} & 4 & 3{,}794 & 736 & 687 & 401 & 52 & 0 & 0/4 & 3.94 \\
+\texttt{Landin64} & \citet{landin1964mechanical} & 4 & 4{,}167 & 1{,}461 & 1{,}300 & 893 & 5 & 0 & 0/4 & 10.84 \\
+\texttt{Tait67} & \citet{tait1967intensional} & 4 & 3{,}653 & 835 & 802 & 704 & 27 & 0 & 1/4 & 9.80 \\
+\texttt{Reynolds74} & \citet{reynolds1974towards} & 4 & 4{,}333 & 1{,}276 & 1{,}199 & 913 & 22 & 0 & 0/4 & 5.44 \\
+\texttt{Milner78} & \citet{milner1978theory} & 4 & 4{,}377 & 1{,}249 & 1{,}128 & 884 & 106 & 0 & 2/4 & 8.58 \\
+\texttt{Scott76} & \citet{scott1976data} & 4 & 3{,}404 & 612 & 593 & 203 & 278 & 0 & 1/4 & 3.22 \\
+\texttt{Plotkin77} & \citet{plotkin1977lcf} & 4 & 4{,}095 & 1{,}346 & 1{,}269 & 965 & 222 & 15 & 0/4 & 11.19 \\
+\texttt{Huet80} & \citet{huet1980confluent} & 4 & 4{,}679 & 1{,}040 & 956 & 612 & 251 & 0 & 1/4 & 7.54 \\
+\texttt{Dijkstra75} & \citet{dijkstra1975guarded} & 4 & 3{,}352 & 963 & 849 & 579 & 20 & 1 & 2/4 & 4.53 \\
+\texttt{Cook78} & \citet{cook1978soundness} & 4 & 6{,}249 & 1{,}664 & 1{,}533 & 1{,}050 & 222 & 1 & 3/4 & 11.70 \\
+\texttt{Cousot77} & \citet{cousot1977abstract} & 4 & 3{,}952 & 1{,}480 & 1{,}283 & 767 & 189 & 6 & 3/4 & 11.92 \\
+\texttt{Reynolds02} & \citet{reynolds2002separation} & 4 & 3{,}351 & 969 & 874 & 681 & 11 & 0 & 0/4 & 5.59 \\
+\texttt{Hoare78} & \citet{hoare1978communicating} & 4 & 3{,}460 & 736 & 701 & 428 & 83 & 0 & 3/4 & 14.97 \\
+\texttt{HM85} & \citet{hennessy1985algebraic} & 4 & 2{,}595 & 799 & 681 & 622 & 47 & 1e/1p & 3/4 & 4.87 \\
+\midrule
+\textbf{Total (56 files)} & \textbf{14 works} & \textbf{56} & \textbf{55{,}461} & \textbf{15{,}166} & \textbf{13{,}855} & \textbf{9{,}702} & \textbf{1{,}535} & \textbf{24e/1p} & \textbf{19/56} & \textbf{114.13} \\
+\bottomrule
+\end{tabular}}
+\caption{Audited kernel metrics across all 56 modules in \texttt{2efdcf75}. Columns give physical \texttt{wc -l} lines, raw \id{CoreM} declarations (\texttt{Decls}), non-private exported declarations (\texttt{Exp.}), empty-axiom declarations (\texttt{\#[]}), declarations depending on \id{Classical.choice} (\texttt{Choice}), \texttt{noncomputable} definitions (\texttt{NC}; exported/private), direct \texttt{import Mathlib} count, and compiled \texttt{.olean} footprint.}
+\label{tab:cluster-metrics}
+\end{table}
+
+\paragraph{Axiom, Computability, and Hygiene Verification.}
+We executed a direct Lean~4.34.0 \id{CoreM} audit over the compiled environment using \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} across all $56$ modules (\Cref{tab:cluster-metrics}), verifying exact source parity against public commit \texttt{2efdcf75}. Across $15{,}166$ declarations ($13{,}855$ exported), $13{,}631$ ($89.88\%$) are completely free of \id{Classical.choice}, $9{,}702$ ($63.97\%$) have empty axiom closure \texttt{\#[]}, and $15{,}141$ ($99.84\%$) are marked computable by the kernel. All $56$ files elaborate under default heartbeats ($0$ \texttt{maxHeartbeats} overrides), contain $0$ \texttt{sorryAx} or custom axioms, and use $0$ \texttt{native\_decide} calls. Nine clusters are $100\%$ computable (\texttt{CR36}, \texttt{Landin64}, \texttt{Tait67}, \texttt{Reynolds74}, \texttt{Milner78}, \texttt{Scott76}, \texttt{Huet80}, \texttt{Reynolds02}, \texttt{Hoare78}), and the remaining five isolate classical noncomputability strictly to $25$ definitions ($24$ exported, $1$ private), cataloged completely in \Cref{tab:noncomputable}.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\textwidth}{@{}l>{\raggedright\arraybackslash}p{5.8cm}r>{\raggedright\arraybackslash}X@{}}
+\toprule
+Module & Declarations (24 exp.\ + 1 priv.) & Count & Mathematical Source of Noncomputability \\
+\midrule
+\id{Dijkstra75} Atlas & \id{reindexDFA} (L371) & 1e & Transport via \id{Fintype.equivFin} \\
+\id{Cook78} Core 2 & \id{exactWhileIters} (L2329) & 1e & Loop iteration index via \id{Nat.find} \\
+\id{Cousot77} Theorem & \texttt{\(\alpha\)Sign}, \id{signGaloisInsertion}, \id{instCompleteLatticeSignDom} & 3e & Classical membership / \id{sSup} on infinite \texttt{Set Int} \\
+\id{Cousot77} Theorem & \texttt{\(\alpha\)Int}, \id{intervalGaloisInsertion}, \id{instCompleteLatticeIntervalDom} & 3e & Classical \id{sInf}/\id{sSup} over \texttt{Set Int} \\
+\id{Plotkin77} Core 1 & \id{flatLub}, \id{instOmegaCPOOption}, \id{semDomain}, \id{semOmegaCPO}, \id{semEnvOmegaCPO}, \id{lookupCont}, \id{lookupEnv}, \id{denote}, \id{denoteClosed}, \id{renameEnv}, \id{substEnv} & 11e & Classical $\omega$-chain least upper bounds in flat domain \id{Option} and recursive \id{OmegaCPO} domains \\
+\id{Plotkin77} Theorem & \id{denotePor}, \id{denotePorClosed}, \id{substPorEnv} & 3e & Denotational semantics extended to $\PCF + \id{por}$ \\
+\id{Plotkin77} Atlas & \id{pcfObserverBarrier} (L138) & 1e & Wraps noncomputable \id{denoteClosed} equality \\
+\id{HM85} Core 1 & \id{bisimNCard} (private, L473) & 1p & \id{Fintype.card} on classical \id{Quotient} partition \\
+\id{HM85} Core 2 & \id{distinguishFormula} (L272) & 1e & Infinitary \id{Classical.choose} on \id{ImageFinite} $\LTS$ \\
+\bottomrule
+\end{tabularx}
+\caption{Complete accounting of all $25$ \texttt{noncomputable} declarations across the $56$ modules. All remaining $15{,}141$ declarations ($99.84\%$) are computable.}
+\label{tab:noncomputable}
+\end{table}
+
+\paragraph{Strict Exclusion of Five \id{InPolySigma3} Wrappers.}
+Five terminal atlas wrappers invoke \id{PNP.KannanTheorem.InPolySigma3} inside conjunctive repository summaries: \id{scott76_bridge_grand_barrier_synthesis} (L365--380), \id{abstractInterpretation_cousot77_grand_atlas} (L263--318), \id{communicatingProcesses_hoare78_grand_atlas} (L353--399), \id{hm85_bridge_grand_barrier_synthesis} (L496--514), and \id{separationLogic_reynolds02_grand_atlas} (L232--295). We strictly exclude all five wrappers from the theorems and claims of this paper. In each case, none of the underlying core, theorem, or remaining atlas declarations---including \id{scott76_data_types_as_lattices_atlas}, \id{hm85_bisimulation_modal_logic_atlas}, \id{abstractInterpretation_cousot77_with_barriers}, \id{communicatingProcesses_hoare78_with_barriers}, and \id{separationLogic_reynolds02_with_barriers}---calls or depends upon those excluded wrappers.
+
+\section{Lambda Calculi, Abstract Machines, and Polymorphic Types}
+\label{sec:lambda}
+
+The five clusters in this section progress from untyped conversion and operational call-by-value evaluation through simply typed recursion to full impredicative polymorphism and ML type inference.
+
+\subsection{Untyped \texorpdfstring{$\lambda$}{lambda}-Calculus, Takahashi Developments, and Standardization (CR36)}
+\label{subsec:cr36}
+
+\id{CR36UntypedLambdaCore} defines de Bruijn terms \id{LTerm} (\id{var}, \id{lam}, \id{app}), simultaneous parallel renaming \id{ren}, substitution \id{subst}, and full non-deterministic one-step reductions \id{BetaStep}, \id{EtaStep}, and \id{BetaEtaStep}. To clarify why parallel reduction is needed, \id{betaStep_not_diamond} (L1499, \texttt{\#[]}) exhibits the classical redex-duplication counterexample $(\lambda x.\, x\,x)\,((\lambda y.\,y)\,z)$ whose one-step $\beta$-reducts cannot rejoin in a single step, while \id{yComb_fixed_point_conv} verifies Curry's fixed-point conversion $Y\,f =_\beta f\,(Y\,f)$ and \id{omega_no_betaNF} (\texttt{\#[]}) proves $\Omega = (\lambda x.\, x\,x)\,(\lambda x.\, x\,x)$ diverges.
+
+\id{CR36ParallelReductionDiamondCore} constructs Tait--Martin-L\"of parallel reduction \id{ParBeta} alongside Takahashi's~\cite{takahashi1995parallel} computable complete development \id{completeDev} and parallel $\beta\eta$-development \id{completeDevBetaEta}.
+
+\begin{theorem}[Church--Rosser, Normal Forms, Consistency, and Standardization~\cite{church1936some,takahashi1995parallel}]
+In \id{CR36ParallelReductionDiamondCore} and \id{CR36ChurchRosserAndNormalFormTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Takahashi Triangle and Confluence:} For all $t, u$, $\id{ParBeta}\ t\ u \to \id{ParBeta}\ u\ (\id{completeDev}\ t)$ (\id{parBeta_completeDev}, \texttt{[propext]}), yielding the diamond property \id{parBeta_diamond} and $\beta$-confluence \id{betaStep_confluent} without \id{Classical.choice}. The $\beta\eta$ system satisfies the parallel triangle \id{parBetaEta_completeDevBetaEta} and is independently verified confluent via both \id{betaEtaStep_confluent} and the abstract \id{hindley_rosen_lemma} (\texttt{\#[]}) paired with \id{beta_eta_commute}.
+  \item \emph{Church--Rosser and Equational Consistency:} Both $\beta$- and $\beta\eta$-conversion satisfy the Church--Rosser theorem (\id{cr36_church_rosser_beta}, \id{cr36_church_rosser_beta_eta}) and unique normal forms (\id{cr36_unique_normal_form}). Equational consistency \id{cr36_lambda_consistency} separates $K \neq_\beta KI$, $K \neq_{\beta\eta} KI$, and all distinct Church numerals.
+  \item \emph{Normal-Order Normalization and Weak-vs.-Strong Separation:} Via Takahashi's standardization theorem (\id{betaStar_to_stdStar}), if $t$ converts to normal form $n$ then leftmost-outermost reduction \id{NormOrderStep} reaches $n$ (\id{cr36_normal_order_normalization}, \texttt{[propext]}). Conversely, \id{weak_vs_strong_normalization_separation} (\texttt{[propext]}) shows $(\lambda x.\,y)\,\Omega$ reaches normal form $y$ in one leftmost-outermost step while rightmost/call-by-value reduction \id{RightmostStep} loops forever.
+\end{enumerate}
+\end{theorem}
+
+The computable reducer \id{evalNormOrder} is verified sound (\id{evalNormOrder_sound}, \texttt{[propext]}) and certifies Church arithmetic ($2+3=5$, $2 \times 3 = 6$) by \id{decide}/\id{rfl} in \id{cr36_concrete_witnesses}.
+
+\subsection{The SECD Machine, Closure Equivalence, and Dump-Depth Bounds (Landin64)}
+\label{subsec:landin64}
+
+\id{Landin64SECDMachineCore} formalizes an applicative expression language \id{AE} with de Bruijn variables, arithmetic, zero-branching, \id{letIn}, and recursive closures \id{fix}, compiling to bytecode \id{Instr} (\id{ACCESS}, \id{CONST}, \id{CLOSURE}, \id{FIXCLOS}, \id{APPLY}, \id{TAILAPPLY}, \id{RETURN}, \id{ADD}, \id{SUB}, \id{BRANCH}) executed by deterministic transition \id{secdStep} over four-register states $(S, E, C, D)$. Following standard Plotkin~$\lambda_v$~\cite{plotkin1975call} conventions, recursive closures use an inductive \id{vRecClos} constructor instead of Landin's original circular store pointers and AST control lists.
+
+\id{Landin64EnvironmentClosureCore} proves \emph{Lexical Closure Soundness} (\id{landin64_env_subst_iff}, \texttt{[propext, Quot.sound]}), proving an exact equivalence between big-step lexical environment evaluation \id{EvalEnv} and Plotkin's substitution semantics \id{EvalSubst} via recursive closure unfolding \id{unfoldVal}, together with static-scope capture (\id{lexical_closure_captures_def_env}, \texttt{[propext]}) and static-vs.-dynamic scoping separation on both de Bruijn \id{AE} and named terms \id{NamedAE} ($6 \neq 15$).
+
+\begin{theorem}[SECD Equivalence, Tail-Call Dump Bounds, and Traces~\cite{landin1964mechanical}]
+Every result in \id{Landin64BigStepEquivalenceTheorem} uses only \texttt{[propext, Quot.sound]} ($0$ \id{Classical.choice}):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Compiler Soundness and Completeness:} \id{landin64_secd_iff_evalEnv} and \id{landin64_secd_iff_evalSubst_nat} prove bidirectional equivalence across the standard SECD machine, \id{EvalEnv}, and \id{EvalSubst}, proved via step-indexed strong induction on \id{SECDStepN}. \id{secd_tail_equiv} extends this equivalence to the tail-call compiler \id{compileTail} emitting \id{TAILAPPLY}.
+  \item \emph{$O(1)$ vs.\ $\Omega(k)$ Dump-Depth Sharpness:} On the tail-recursive countdown family \texttt{countdownProg k}, \id{landin64_dump_depth_sharpness} proves that \id{compileTail} executes within Dump depth $\le 1$ (\texttt{SECDStepMaxDump 1}) for all $k \in \mathbb{N}$, whereas standard \id{compile} reaches Dump depth $\ge k + 1$ (\texttt{SECDReachesDumpDepth (k + 1)}).
+\end{enumerate}
+Concrete \id{decide}/\id{rfl} traces verify recursive factorial ($4! = 24$), closure capture, and depth $1$ vs.\ $5$ on \texttt{countdownProg 4} (\id{landin64_concrete_secd_traces}).
+\end{theorem}
+
+\subsection{G\"odel's System \texorpdfstring{$T$}{T}, Strong Normalization, and Ackermann Separation (Tait67)}
+\label{subsec:tait67}
+
+\id{Tait67SystemTAndReductionCore} defines intrinsically typed de Bruijn terms \texttt{Term\,\(\Gamma\)\,\(\tau\)} with finite types \id{nat} and \id{arr} and higher-order primitive recursor \id{natRec}, under full non-deterministic small-step $\beta+\iota$ reduction \id{Step} (including reduction under $\lambda$ and inside every \id{natRec} argument), proved confluent via Takahashi's \id{parStep_completeDev} (\id{tait67_systemT_confluent}, \texttt{[propext]}).
+
+\id{Tait67ComputabilityMethodCore} defines strong normalization \id{SN} as inductive accessibility \id{Acc} and constructs Tait's reducibility predicate \texttt{Red\,\(\tau\)\,t} satisfying \id{CR1}--\id{CR3}, abstraction closure \id{red_lam}, and recursor closure \id{red_rec} via triple nested well-founded induction on \id{NatOrder} (combining \id{Step} with immediate \id{succ}-subterms), \texttt{SN z}, and \texttt{SN s}.
+
+\begin{theorem}[System~$T$ Strong Normalization and Ackermann Separation~\cite{tait1967intensional,godel1958uber}]
+In \id{Tait67StrongNormalizationTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Strong Normalization and Canonical Numerals:} Every well-typed System~$T$ term is strongly normalizing (\id{tait67_systemT_strong_normalization}, \texttt{[propext, Quot.sound]}), yielding unique normal forms (\id{tait67_exists_unique_normal_form}), computable normalization \id{normalize}, and canonical closed numeral reduction (\id{tait67_canonical_numeral_nf}).
+  \item \emph{Strict Separation $\PR \subsetneq \mathrm{System}\ T$:} \id{primrec_implies_systemTDefinable} embeds all primitive recursive functions into System~$T$, while the higher-order recursor term \texttt{ackTerm : Term [] (.arr .nat (.arr .nat .nat))} computes the exact Ackermann function (\id{ackTerm_eval_eq_ack}, \texttt{[propext, Quot.sound]}), separating System~$T$ from $\PR$ (\id{tait67_primrec_strict_subset_systemT}).
+  \item \emph{Untypability Sharpness:} \id{omega_not_sn} and \id{omega_untypable} (\texttt{\#[]}) prove $\Omega$ loops under $\beta$-reduction and cannot arise as the erasure of any well-typed System~$T$ term.
+\end{enumerate}
+\end{theorem}
+
+\subsection{System \texorpdfstring{$F$}{F}, Binary Parametricity, and Impredicative Separation (Reynolds74)}
+\label{subsec:reynolds74}
+
+\id{Reynolds74SystemFSyntaxCore} mechanizes Church-style de Bruijn System~$F$ (\id{Ty}, \id{Term}, \id{HasType}), Autosubst-style~\cite{schafer2015autosubst} simultaneous type and term substitution algebra, subject reduction, progress, and Church--Rosser confluence. \id{Reynolds74ReducibilitySNCore} defines Girard--Reynolds reducibility candidates \id{Cand}~\cite{girard1989proofs,reynolds1974towards} with impredicative universal quantification \id{allCand}, proving \id{systemF_strong_normalization} (\texttt{[propext, Quot.sound]}), unique normal forms, and logical consistency (\id{systemF_logical_consistency}: no closed term inhabits $\forall \alpha.\,\alpha$).
+
+\id{Reynolds74ParametricityFreeTheorem} builds \emph{syntactic} binary parametricity directly over operational reduction: a \id{ParamRel} is a binary relation on \id{Term} closed under one-step backward $\beta$-expansion on both sides, avoiding Reynolds's~\cite{reynolds1984polymorphism} set-theoretic impossibility while requiring zero \id{Classical.choice}.
+
+\begin{theorem}[Binary Relational Parametricity, Free Theorems, and Rank-1 Separation~\cite{reynolds1974towards,reynolds1983types,wadler1989theorems}]
+All parametricity and separation results in \id{Reynolds74ParametricityFreeTheorem} have axiom closure \texttt{[propext, Quot.sound]} (choice-free):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Abstraction Theorem and Consistency:} \id{parametricity_fundamental_theorem} proves arbitrary typed terms preserve \id{interpRelTy} under related type/term substitutions, giving an independent 3-line proof of logical consistency via \id{emptyParamRel} (\id{parametricity_consistency}).
+  \item \emph{Operational Free Theorems:} Every closed inhabitant of $\forall \alpha.\,\alpha \to \alpha$ reduces to the identity behavior (\id{free_theorem_id}); every closed inhabitant of $\forall \alpha.\,\alpha \to \alpha \to \alpha$ is extensionally $\id{trueF}$ or $\id{falseF}$ (\id{free_theorem_bool}); and every closed Church numeral $n : \forall \alpha.\,(\alpha \to \alpha) \to \alpha \to \alpha$ satisfies Wadler map-fusion (\id{free_theorem_nat_map_fusion}) and unique canonical numeral classification (\id{free_theorem_nat_classification}: $\exists! k,\, \forall A\,f\,x,\, n\ [A]\ f\ x \to^* \id{iterApp}\ k\ f\ x$).
+  \item \emph{Impredicative Separation:} Self-application \id{selfAppF} and Ackermann \id{ackF} typecheck in System~$F$ (\id{ackF_represents}), whereas \id{stlc_rejects_selfApp} and \id{rank1Let_rejects_selfApp} separate System~$F$ strictly from $\STLC$ and rank-1 Hindley--Milner $\lambda$-abstractions (\id{systemF_impredicative_separation}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Algorithm \texorpdfstring{$W$}{W}, Principal Types, and \texorpdfstring{$2^{2^k}$}{2\string^(2\string^k)} Let-Polymorphism Blowup (Milner78)}
+\label{subsec:milner78}
+
+\id{Milner78TypeSystemAndSubstCore} formalizes functional Core ML (\id{Expr} with \id{letIn}, pairs, booleans, integers) and locally nameless type schemes \id{TypeScheme} separating free variables from quantified binders after Naraschewski and Nipkow~\cite{naraschewski1999type}, proving declarative substitution stability (\id{hmHasType_subst}), progress, preservation, and call-by-value soundness (\id{milner78_type_soundness}: well-typed programs cannot get stuck).
+
+\id{Milner78AlgorithmWAndUnifyCore} constructs primitive-recursive Martelli--Montanari unification \id{hmUnify}~\cite{martelli1982efficient} proved to return an idempotent most general unifier (\id{hmUnify_mgu}), alongside computable Algorithm~$W$ (\id{algoW}) tracking fresh variable counters \id{algoW_fresh}.
+
+\begin{theorem}[Damas--Milner Principality, $2^{2^k}$ Blowup, and $\STLC \subsetneq \HM$~\cite{milner1978theory,damas1982principal,mairson1990deciding,kfoury1990ml}]
+In \id{Milner78AlgorithmWAndUnifyCore} and \id{Milner78PrincipalTypeAndBlowupTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Soundness, Completeness, Principality, and Decidability:} \id{milner78_algoW_sound} and \id{milner78_algoW_complete_principal} establish sound and complete principal type inference, yielding decidable closed $\HM$-typability (\id{milner78_principal_type_and_decidability}, \id{instDecidableHMTypableClosed}).
+  \item \emph{Doubly Exponential Type-Size Blowup:} The nested-\id{let} family \texttt{letBlowup k} ($\id{let}\ f_0 = \lambda x.\,(x,x)\ \id{in}\ \dots$) has syntactic AST size $7k + 6$, yet every valid ML type $\tau$ of \texttt{letBlowup k} satisfies $2^{2^k} \le \id{monoSize}\ \tau$ (\id{milner78_let_polymorphism_doubly_exp_type_size}).
+  \item \emph{Strict Expressiveness over $\STLC$:} \id{hm_strictly_more_expressive_than_stlc} embeds $\STLC$ into $\HM$ and separates them on \texttt{let id = \(\lambda\)x.\ x in (id true, id 0)}.
+\end{enumerate}
+\end{theorem}
+
+\section{Denotational Domains, Full Abstraction, and Term Rewriting}
+\label{sec:domains}
+
+The three clusters in this section span denotational models of untyped and typed computation ($\Pomega$ and $\PCF$ $\omega$-CPOs) together with constructive term-rewriting confluence theory.
+
+\subsection{The Graph Model \texorpdfstring{$\Pomega$}{P\_omega}, \texorpdfstring{$Y = \mathrm{fix}$}{Y = fix}, and Data Types as Lattices (Scott76)}
+\label{subsec:scott76}
+
+\id{Scott76PomegaLatticeCore} builds Scott's~\cite{scott1976data} power-set domain $\Pomega = \mathcal{P}(\mathbb{N})$ directly over computable Cantor pairing (\id{pair}/\id{unpair}) and computable binary finite-subset G\"odel coding (\id{finSetOf}/\id{codeOfFinset}). It proves equivalence between finitary approximability and directed-join continuity (\id{scottCont_iff_directed_sup}) and establishes the continuous function-space retraction $[ \Pomega \to_{\mathrm{cont}} \Pomega ] \triangleleft \Pomega$ via \id{graph} and \id{pApp} (\id{scott76_graph_retraction_theorem}). All definitions and theorems across all four \texttt{Scott76} modules are $100\%$ computable ($0$ \texttt{noncomputable} declarations).
+
+\id{Scott76GraphModelLambdaCore} interprets de Bruijn untyped $\lambda$-terms in $\Pomega$, proving $\beta$-conversion soundness (\id{denote_betaConv}), $\llbracket \Omega \rrbracket = \emptyset$ (\id{denote_lamOmega}), $K \neq KI$ consistency (\id{denote_K_ne_KI}), and Church-numeral injectivity (\id{denote_churchNum_injective}). It also pairs restricted $\eta$-soundness on abstractions (\id{denote_etaExpand_lam}) with the sharp finite non-extensionality witness $\{\id{pair}\ 0\ 0\}$ (\id{pApp_etaCounterexample}), proving unrestricted $\eta$ fails in $\Pomega$.
+
+\begin{theorem}[Scott--Park--Wadsworth $Y = \mathrm{fix}$ and Recursive Domain Retracts~\cite{scott1976data,scott1993type}]
+In \id{Scott76FixedPointAndRetractTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Least Fixed Point Operator:} Via finitary rank induction on $\id{finSet}\ k$, Curry's paradoxical combinator \id{lamY} denotes the exact Kleene least fixed-point operator on all Scott-continuous $f : \Pomega \to \Pomega$: $\id{pApp}\ (\id{denoteList}\ []\ \id{lamY})\ (\id{graph}\ f) = \id{fixPomega}\ f$ (\id{scott76_Y_eq_fix}).
+  \item \emph{Data Types and Recursive Equations:} Explicit retracts are constructed for Booleans, flat naturals, sums, products, function spaces (\id{funRetract}), the recursive domain equation $X \cong \mathbb{N} + (X \to X)$ solved as a least fixed point of a retract functor (\id{recNatFunDomain_isRetract}, \id{recNatFunDomain_unfold}), and Scott's universal closure-operator retract \id{universalClosureRetract}.
+\end{enumerate}
+\end{theorem}
+
+\subsection{PCF Adequacy, Sequentiality, and Failure of Full Abstraction (Plotkin77)}
+\label{subsec:plotkin77}
+
+\id{Plotkin77PCFSemanticsCore} formalizes intrinsically typed $\PCF$ (\id{PCFTerm}) over booleans, naturals, and function types with call-by-name small-step semantics \id{PCFStep}, progress (\id{pcf_progress}), and pointed $\omega$-CPO denotational semantics (\id{OmegaCPO}, \id{semDomain}, \id{kleeneFix}, \id{denote}, \id{plotkin77_soundness}). As detailed in \Cref{tab:noncomputable}, fourteen semantic definitions in the \texttt{Plotkin77} core/theorem files are marked \texttt{noncomputable} because flat-domain lubs \id{flatLub} quantify classically over chains.
+
+\id{Plotkin77AdequacyLogicalRelCore} constructs the Tait--Plotkin logical relation \id{LogRel} (downward closed and $\omega$-chain inclusive), proves \id{plotkin77_fundamental_lemma}, and deduces ground computational adequacy (\id{plotkin77_computational_adequacy}) and denotational soundness for contextual equivalence (\id{denotational_eq_implies_contextEquiv}).
+
+\begin{theorem}[Non-Definability of \id{parallelOr}, Failure of Full Abstraction, and $\PCF + \id{por}$~\cite{plotkin1977lcf,sieber1992reasoning}]
+In \id{Plotkin77ParallelOrFullAbstractionTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Parallel-OR Non-Definability:} We construct Scott-continuous \id{parallelOr} and prove the Sieber--Plotkin ternary sequentiality relation \id{SeqRel} is preserved by every $\PCF$ term (\id{plotkin77_seqRel_fundamental}). Because \id{parallelOr} violates \id{SeqRel}, no $\PCF$ term denotes or operationally implements parallel-OR (\id{plotkin77_parallel_or_not_definable}, \id{plotkin77_parallel_or_not_definable_op}).
+  \item \emph{Failure of Full Abstraction and $\PCF + \id{por}$ Separation:} Plotkin's third-order testers \id{testerTrue} and \id{testerFalse} denote distinct elements on \id{parallelOr} yet are contextually equivalent in pure $\PCF$ (\id{plotkin77_failure_of_full_abstraction}). Extending the language to \id{PCFPorTerm} ($\PCF + \id{por}$) provides an operational context separating \id{testerTrue} and \id{testerFalse} (\id{plotkin77_por_separates_testers}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Abstract Reductions, MGU, Critical Pairs, and Orthogonal Confluence (Huet80)}
+\label{subsec:huet80}
+
+\id{Huet80AbstractRewritingCore} mechanizes abstract reduction systems (\id{ARS}) completely free of \id{Classical.choice} across its main theorems: equivalence of Church--Rosser and confluence (\id{cr_iff_confluent}, \texttt{\#[]}), Huet's~\cite{huet1980confluent} Lemma~2.5 strong confluence (\id{strongConf_implies_confluent}, \texttt{\#[]}), Newman's~\cite{newman1942theories} Lemma (\id{huet80_newman_lemma}, \texttt{\#[]}), computable normalizer \id{decideConvOfConvergent} for convergent ARSs, and Huet's 4-element non-terminating locally confluent counterexample (\id{huet80_wcr_not_confluent_counterexample}).
+
+\id{Huet80TermUnificationCriticalPairCore} builds first-order terms \texttt{Term F V}, tree positions with disjointness commutation, constructive Martelli--Montanari unification \id{unify}~\cite{robinson1965machine,martelli1982efficient} proved to return idempotent MGUs (\id{huet80_mgu_theorem}), and computable critical-pair enumeration \id{computeCriticalPairs} verified complete against semantic critical peaks (\id{mem_computeCriticalPairs_iff}).
+
+\begin{theorem}[Critical Pair Lemma, Confluence Decidability, and Orthogonal TRS~\cite{huet1980confluent,knuth1970simple,rosen1973tree}]
+In \id{Huet80KnuthBendixConfluenceTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Critical Pair Lemma and Decidability:} A finite term rewriting system is locally confluent iff all critical pairs are joinable (\id{huet80_critical_pair_lemma}, covering disjoint, variable-overlap, and root/non-variable overlaps). Combined with Newman's lemma, confluence is computable for finite terminating TRSs via \id{decideConfluentOfTerminating} (\id{huet80_terminating_trs_confluence_iff_critical_pairs}).
+  \item \emph{Orthogonal Confluence Without Termination:} Via Tait--Martin-L\"of parallel term steps, every left-linear non-overlapping ($\id{IsOrthogonal}$) TRS is confluent without termination hypotheses (\id{huet80_orthogonal_confluent}), illustrated by the non-terminating orthogonal witness \id{nonTermOrthogonalTRS}.
+  \item \emph{Concrete Benchmarks:} Verified convergence of monoid associativity (\id{assocTRS_convergent}), failure of non-confluent terminating TRS \id{nonConfTRS_not_confluent} via unjoinable critical pair, and \id{rfl}/\id{decide} MGU/occurs-check traces (\id{huet80_unification_concrete_witnesses}).
+\end{enumerate}
+\end{theorem}
+
+\section{Program Logics, Weakest Preconditions, and Abstract Interpretation}
+\label{sec:logics}
+
+The third track formalizes predicate-transformer calculi, relative completeness of axiomatic Hoare logic, Galois-based static analysis, and spatial separation logic.
+
+\subsection{Guarded Commands, Healthiness Laws, and Refinement (Dijkstra75)}
+\label{subsec:dijkstra75}
+
+\id{Dijkstra75GuardedCommandCore} mechanizes the finite-branching Guarded Command Language (\id{Cmd}: \id{skip}, \id{abort}, assign, sequence, guarded \id{ifFi}, guarded \id{doOd}), relational big-step outcomes \id{Eval}, guaranteed demonic termination \id{MustTerm}, and both \id{wp} and \id{wlp} transformers ($99.9\%$ computable, $97.9\%$ choice-free across the cluster).
+
+\begin{theorem}[Healthiness Laws, Operational Completeness, Sharpness, and Refinement~\cite{dijkstra1975guarded,dijkstra1976discipline}]
+In \id{Dijkstra75WPHealthinessCore} and \id{Dijkstra75CompletenessAndDemonicTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Five Healthiness Laws and Pairing:} \id{dijkstra75_five_healthiness_laws} (\texttt{[propext, Quot.sound]}) establishes strictness (excluded miracle), monotonicity, conjunctivity, sub-disjunctivity (strengthening to equality under \id{IsDeterministic}), and upward $\omega$-continuity for every \id{GCL} command. \id{wp_doOd_least_fixpoint} and \id{wlp_doOd_greatest_fixpoint} characterize loops as extremal fixpoints, joined by \id{wp_eq_term_and_wlp}: $\wpOp(S, Q) = \wpOp(S, \top) \land \wlpOp(S, Q)$.
+  \item \emph{Operational Completeness:} \id{wlp_iff_forall_eval} and \id{wp_iff_mustTerm_and_eval} (\texttt{[propext, Quot.sound]}) characterize $\wlpOp$ and $\wpOp$ exactly in terms of \id{Eval} and \id{MustTerm}, yielding the loop invariance-and-variant rule \id{doOd_invariance_variant}.
+  \item \emph{Sharpness Counterexamples:} Nondeterministic coin choice \id{nondetCoin_law4_strict} separates sub-disjunctivity from full disjunctivity (and refutes deterministic $\wpOp$/$\wlpOp$ duality), while unbounded choice \id{chooseAnyNat_violates_law5} satisfies Laws~1--4 while violating Law~5 ($\omega$-continuity).
+  \item \emph{Refinement and Derivations:} \id{refines_iff_operational} characterizes predicate-transformer refinement operationally; verified derivations establish total correctness of guarded \id{maxProg} (refining deterministic \id{maxDetProg}), Euclidean \id{gcdProg}, and division \id{divProg} with concrete \id{rfl}/\id{decide} execution witnesses.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Relative Completeness, G\"odel \texorpdfstring{$\beta$}{beta}-Coding, and Incompleteness Boundaries (Cook78)}
+\label{subsec:cook78}
+
+At $6{,}249$ lines, the \texttt{Cook78} cluster is the largest in our corpus. \id{Cook78WhileSemanticsCore} constructs imperative \id{While} over $\mathbb{N}$-valued stores with deterministic big-step, small-step, and fueled operational semantics (\id{bigStep_iff_smallStepStar}, \texttt{\#[]}; \id{bigStep_iff_exists_fuel}, \texttt{[propext]}) alongside exact Galois adjunction \id{sp_wlp_galois}: $\spOp\ P\ c \subseteq Q \iff P \subseteq \wlpOp\ c\ Q$ (\texttt{\#[]}).
+
+\id{Cook78HoareSoundnessAndWPCore} parameterizes Hoare logic \texttt{HoareProvable\,\(\mathcal{L}\)\,P\,c\,Q} by an assertion language $\mathcal{L} : \texttt{Set Assertion}$ (with consequence drawing semantic entailments from $\mathrm{Th}(\mathbb{N})$)~\cite{hoare1969axiomatic,cook1978soundness,apt1981ten}. Soundness (\id{cook78_hoare_sound}, \texttt{[propext]}), relative completeness (\id{cook78_relative_completeness}, \texttt{\#[]}), and $\wlpOp$/$\spOp$ expressiveness equivalence (\id{isExpressive_iff_isSPExpressive}) are proved generically for any expressive $\mathcal{L}$. Constructing first-order arithmetic \id{FOFormula} ($\LFO$) and sequence packing via G\"odel's $\beta$-function (\id{godelBeta} backed by Mathlib's Chinese remainder theorem), it proves $\LFO$ expressive for both partial and total Hoare logic (\id{cook78_fo_arithmetic_isExpressive}, \id{cook78_fo_arithmetic_complete}, \id{cook78_total_relative_completeness}).
+
+\begin{theorem}[Cook Completeness Sharpness, Undecidability, and Peano Incompleteness~\cite{cook1978soundness,wand1978new}]
+In \id{Cook78RelativeCompletenessTheorem} and \id{HoareCompletenessCook78Atlas}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Incompleteness Without Expressiveness:} For quantifier-free arithmetic $\LQF$, polynomial eventual-constancy along affine store rays proves parity is unexpressible ($\neg \id{IsExpressive}\ \LQF$, \id{qf_not_expressive}), exhibiting the concrete loop \id{parityProg} as valid and $\LFO$-provable yet unprovable in \texttt{HoareProvable\,\(\LQF\)} (\id{cook78_incompleteness_without_expressiveness}).
+  \item \emph{Undecidability and No Effective Complete System:} Compiling arbitrary \id{Nat.Partrec.Code} into \id{While} (\id{compileCode_spec}) reduces non-halting to partial-correctness validity, proving \id{diagValidTriple} is non-semidecidable (\id{cook78_nonhalting_not_partrec_dom}), undecidable (\id{cook78_validTriple_undecidable}), and uncompletable by any computable proof checker (\id{cook78_no_effective_complete_hoare}) or any computable encoding into Peano proof checking (\id{peano_proof_system_cannot_complete_hoare}).
+  \item \emph{Verified Derivations:} Explicit partial and total proofs verify \id{mulByAddProg}, \id{divModProg}, and \id{gcdProg} (\id{gcd_hoare_provable} encoding $\gcd$ inside $\LFO$).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Galois Connections, Optimal Transformers, and Widening (Cousot77)}
+\label{subsec:cousot77}
+
+\id{Cousot77GaloisLatticeCore} formalizes the lattice core of abstract interpretation~\cite{cousot1977abstract,cousot1979systematic,cousot1992comparing} choice-freely across its main theorems (\texttt{[propext, Quot.sound]}): equivalence of $\gamma$-soundness and $\alpha$-soundness, optimality of the best abstract transformer $a \mapsto \alpha(F(\gamma(a)))$ (\id{cousot77_best_transformer_optimal}), least- and greatest-fixpoint soundness (\id{cousot77_lfp_soundness}, \id{cousot77_gfp_soundness}), exact forward completeness (\id{cousot77_lfp_completeness}), and bounded Kleene iteration \id{acc_lfp_computable} under finite chain height \id{HasFiniteHeight}. \id{Cousot77WideningAndTransferCore} mechanizes \id{Widening} ($\nabla$), \id{Narrowing} ($\Delta$), delayed widening, and finite-step post-fixpoint convergence (\id{cousot77_widening_sound_termination}, \id{cousot77_narrowing_sound_refinement}, \id{cousot77_widen_then_narrow_sound}).
+
+\begin{theorem}[Sign \& Interval Domains and Sharpness~\cite{cousot1977abstract}]
+In \id{Cousot77IntervalAndSignAnalysisTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Verified Sign \& Interval Analyzers:} Over a concrete imperative language with collecting semantics \id{collectStmt} (\id{bigStep_mem_collectStmt}), we construct the 7-element sign domain \id{SignDom} (proved height $3$ via \id{signDom_finiteHeight}) with Galois insertion \id{signGaloisInsertion} and computable fixpoint solver \id{analyzeSign_sound}, plus the infinite-height integer interval domain \id{IntervalDom} (\id{intervalDom_infinite_height}) with Galois insertion \id{intervalGaloisInsertion}, guard filtering, widening $\nabla_{\mathrm{int}}$, narrowing $\Delta_{\mathrm{int}}$, and sound two-phase solver \id{solveIntervalLoop_sound}.
+  \item \emph{Relational Precision Loss \& Widening Necessity:} \id{cousot77_sign_precision_loss} separates non-relational interval/sign subtraction $x - x$ from concrete singleton $\{0\}$, while \id{cousot77_interval_needs_widening} contrasts 11-step vs.\ 2-step convergence on bounded counters and proves unwidened Kleene iteration diverges on \texttt{while true do x := x + 1} whereas $\nabla_{\mathrm{int}}$ stabilizes in $2$ steps.
+\end{enumerate}
+\end{theorem}
+
+\subsection{Partial-Heap BI Algebra, Frame Soundness, and Aliasing Sharpness (Reynolds02)}
+\label{subsec:reynolds02}
+
+All $969$ declarations across the four \texttt{Reynolds02} modules are $100\%$ computable ($0$ \texttt{noncomputable}, $0$ Mathlib imports, $98.86\%$ choice-free). \id{Reynolds02HeapAndSepConjCore} constructs finite-support partial heaps \id{Heap} as a cancellative partial commutative monoid with unconditional fresh allocation (\id{Heap.exists_fresh}), separation assertions \id{SAssn}, separating conjunction \id{sepConj} ($\sepConj$), and magic wand \id{sepWand} ($\sepWand$), proving the full Bunched-Implications algebra (\id{reynolds02_bi_algebra_theorem}, \texttt{[propext, Quot.sound]}), non-aliasing, and failure of contraction and weakening.
+
+\id{Reynolds02SepLogicFrameRuleCore} defines pointer commands \id{HeapCmd} with fault-avoiding big-step semantics \id{HeapEval} and safety predicate \id{Safe}. A single joint induction (\id{reynolds02_locality}, \texttt{[propext, Quot.sound]}) establishes both Safety Monotonicity (\id{reynolds02_safety_monotonicity}) and the Frame Property (\id{reynolds02_frame_property})~\cite{reynolds2002separation,ohearn2001local,ishtiaq2001bi,yang2002semantic}, from which follow small-footprint \id{SepHoare} soundness (\id{reynolds02_sepHoare_sound}) and Reynolds's derived backwards magic-wand axioms (\id{sepHoare_mutate_backwards}, \id{sepHoare_dispose_backwards}, \id{sepHoare_alloc_backwards}, \id{sepHoare_lookup_backwards}).
+
+\begin{theorem}[In-Place List Reversal and Separation-Logic Sharpness~\cite{reynolds2002separation}]
+In \id{Reynolds02ListReversalAndAliasingTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{In-Place Reversal Verification:} With inductive singly-linked list segment predicates \id{listSeg} and \id{sll}, \id{reynolds02_reverseList_spec} and \id{reynolds02_reverseList_framed} derive $\{\id{sll}\ i\ xs \sepConj \id{sll}\ r\ ws\}\allowbreak\ \id{reverseList}\allowbreak\ \{\id{sll}\ j\ xs.\mathrm{reverse} \sepConj \id{sll}\ r\ ws\}$ choice-freely (\texttt{[propext, Quot.sound]}), certified by concrete finite-heap execution trace \id{reynolds02_reverseList_concrete_trace} reversing $[10, 20, 30]$ while preserving frame cell $50 \mapsto 999$.
+  \item \emph{Side-Condition \& Aliasing Sharpness:} Omitting the modified-variable check \id{AssnDisjModVars} makes the Frame Rule unsound (\id{frame_rule_unsound_without_modvar_check}, deriving $\{\id{emp} \land x = 0\}\ x := 1\ \{\bot\}$), and \id{reynolds02_aliasing_separation} witnesses why classical $\{x \mapsto 1 \land y \mapsto 1\}$ fails mutation safety when $x = y$ whereas $\{x \mapsto 1 \sepConj y \mapsto 1\}$ succeeds unconditionally.
+\end{enumerate}
+\end{theorem}
+
+\section{Concurrency Calculi, Modal Equivalences, and Bisimulation}
+\label{sec:concurrency}
+
+The final track formalizes CSP failures refinement with concurrent deadlock verification and labeled-transition-system bisimulation with modal and algebraic completeness.
+
+\subsection{CSP Stable Failures, Expansion Law, and Dining Philosophers (Hoare78)}
+\label{subsec:hoare78}
+
+\id{Hoare78CSPSyntaxTraceCore} defines finite-horizon divergence-free processes \texttt{CSPProc E} (\id{stop}, \id{pref}, \id{extChoice} $\square$, \id{intChoice} $\sqcap$, interface parallel $\parallel_A$, hiding $\backslash H$), proving trace healthiness \id{T1}--\id{T2} and trace indistinguishability of external vs.\ internal choice (\id{traceEquiv_extChoice_intChoice}, \texttt{\#[]}). \id{Hoare78FailuresRefinementCore} builds the Brookes--Hoare--Roscoe~\cite{hoare1978communicating,brookes1984theory,hoare1985csp} stable failures model \id{failures}, simultaneously proves domain coherence and axioms \id{F1}--\id{F4} (\id{failures_healthy}), strictly separates failures refinement $\sqsubseteq_F$ from trace refinement $\sqsubseteq_T$ (\id{failuresRefines_strictly_finer_than_traceRefines}, \texttt{\#[]}), and establishes full congruence across all operators (\id{hoare78_flagship_failures_refinement_congruence}).
+
+\begin{theorem}[CSP Equational Completeness, Expansion Law, and Dining Philosophers~\cite{hoare1978communicating,brookes1984theory,hoare1985csp}]
+In \id{Hoare78AlgebraicLawsDeadlockTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Algebraic Laws and Expansion Law:} \id{hoare78_flagship_complete_algebraic_laws} proves commutativity, associativity, idempotence, mutual distributivity of $\square$ and $\sqcap$, prefix distributivity over $\sqcap$, parallel unit/synchronization laws, and the guarded-choice parallel expansion law \id{par_prefixChoice_expansion}.
+  \item \emph{Dining Philosophers Deadlock Separation:} Formalizing cyclic transition systems \id{CSPSystem} satisfying \id{T1}--\id{T2} and \id{F1}--\id{F4}, the symmetric 2-philosopher system \id{symCollege} deadlocks after $[L_0\text{-pick}, L_1\text{-pick}]$ (\id{symCollege_deadlocks}, \id{symDeadlockState_no_enabled_decide}), whereas the ordered-fork asymmetric system \id{asymCollege} is proved deadlock-free for all finite traces of arbitrary length via inductive invariant checking (\id{asymCollege_deadlockFree}, \id{checkAsymInvPreserved_eq_true}).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Bisimulation, Partition Refinement, HML, and CCS (HM85)}
+\label{subsec:hm85}
+
+\id{HM85LTSAndBisimulationCore} characterizes strong bisimilarity \id{Bisim} over arbitrary \texttt{LTS S Act} both coinductively and as the greatest fixed point \texttt{(F\_bisim L).gfp}~\cite{park1981concurrency}, proves $\omega$-approximation coincidence under \id{ImageFinite} (\id{imageFinite_bisim_iff_forall_bisimN}), and implements a computable memoized partition-refinement algorithm \id{decideBisim} over finite \texttt{FinLTS m k} proved sound and complete (\id{decideBisim_eq_true_iff_bisim}).
+
+\id{HM85ModalLogicAndHennessyMilnerCore} defines modal logic \id{HML}, modal-depth stratification \id{hm85_bisimN_iff_hml_depth}, both a general noncomputable formula synthesizer \id{distinguishFormula} and a computable finite-state synthesizer \id{finDistinguishFormula}, and the full Hennessy--Milner equivalence theorem alongside the image-finiteness sharpness counterexample \id{infBranchLTS}.
+
+\begin{theorem}[Hennessy--Milner Theorem, CCS $\mathsf{A1}$--$\mathsf{A4}$, and Vending Separation~\cite{hennessy1985algebraic}]
+In \id{HM85ModalLogicAndHennessyMilnerCore} and \id{HM85AlgebraicLawsAndDistinguishabilityTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Hennessy--Milner Theorem and Counterexample:} On every image-finite $\LTS$, two states are bisimilar iff they satisfy identical $\HML$ formulas (\id{hm85_hennessy_milner_theorem}). When image-finiteness fails, \id{hm85_infinite_branching_counterexample} constructs \id{infBranchLTS} where states $p$ and $q$ agree on all finite depths \id{BisimN} and all $\HML$ formulas yet fail \id{Bisim}.
+  \item \emph{Finite Basic CCS Completeness and Vending Machines:} Over finite prefix-and-choice processes \texttt{Proc Act}, the four axioms $\mathsf{A1}$--$\mathsf{A4}$ (\id{HMEq}) are sound (\id{hm85_algebra_sound}, \texttt{[propext]}) and complete (\id{hm85_algebra_complete}, \texttt{[propext, Quot.sound]}) for \id{Bisim} without decidability assumptions on \id{Act}. \id{hm85_vending_machine_separation} proves $a.(b.0 + c.0)$ and $a.b.0 + a.c.0$ are trace-equivalent yet separated by $\langle a\rangle(\langle b\rangle \top \land \langle c\rangle \top)$, and \id{hm85_left_distributivity_fails} refutes left-distributivity.
+\end{enumerate}
+\end{theorem}
+
+\section{Cross-Module Complexity Bridges and Peano Hypothesis Isolation}
+\label{sec:bridges}
+
+Each cluster includes an \id{*Atlas.lean} module bridging its PL semantics to four structural interfaces in the repository:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Automata \& Non-Regularity:} Bridges connect syntactic blowups to Myhill--Nerode non-regularity (\id{expTwoChurchLang_not_regular} in \texttt{Reynolds74}; \id{doublyExpTypeSizeLang_not_regular} in \texttt{Milner78}), encode finite languages as compact $\Pomega$ sets (\texttt{Scott76}), show $\DFA$ bisimilarity coincides with language equivalence (\id{dfa_bisim_iff_lang_eq}, \texttt{\#[]} in \texttt{HM85}), and verify synchronized $\DFA$ products in $\CSP$ (\texttt{Hoare78}).
+  \item \emph{Alternating Time/Space ($\APTIME = \PSPACE$):} Bridges translate demonic guarded loops into universal alternating Turing machines (\id{demonicLoopATM_accepts_iff_wp} in \texttt{Dijkstra75}), capture bisimulation spoiler/duplicator games as alternating game machines (\id{bisimGameATM_eval_iff_not_bisim} in \texttt{HM85}), prove one-bit $\Sigma_1$ alternation equivalence to \id{porRaw} (\id{sigmaATM_one_bit_exist_iff_porRaw} in \texttt{Plotkin77}), and relate bounded \texttt{While} traces and deadlocks to alternating certification (\texttt{Cook78}, \texttt{Hoare78}).
+  \item \emph{Unconditional Constructive Circuit Barriers:} Nine atlas syntheses (\texttt{CR36}, \texttt{Tait67}, \texttt{Landin64}, \texttt{Reynolds74}, \texttt{Milner78}, \texttt{Scott76}, \texttt{Cook78}, \texttt{Huet80}, \texttt{HM85}) pair landmark PL theorems directly with the repository's choice-free diagonal circuit lower bound \id{diagonalHardLang}\,$\notin$\,\id{InPPoly}~\cite{karp1982turing,kannan1982circuit}, while \id{dijkstra75_guarded_commands_grand_atlas_synthesis} pairs Dijkstra's healthiness laws with \id{seven_way_not_inP_satWord_equivalence} and \id{plotkin77_complete_landmark_package} stands independently. As stated in \Cref{sec:audit}, the five wrappers importing \id{InPolySigma3} are excluded.
+  \item \emph{Strict Isolation of Peano Proof-Checker vs.\ Consistency Hypotheses:} Across all 56 files, \id{Peano} appears exclusively in $28$ atlas theorems and $0$ core or theorem modules. Specifically, $17$ of those $28$ theorems---including \id{peanoProofChecker_systemTDefinable}, \id{peano_proof_system_cannot_complete_hoare}, and \id{bridge_computable_peano_vs_convergent_trs}---make \emph{unconditional} constructive comparisons against computable proof verification \texttt{Proof (V := Nat) Peano} with zero consistency assumption. Only $11$ bridge theorems (\id{cr36_four_barrier_bridge}, \id{landin64_four_barrier_bridge}, \id{tait_1967_four_barrier_bridge}, \id{reynolds_1974_four_barrier_bridge}, \id{milner_1978_four_barrier_bridge}, \id{plotkin77_pcf_and_complexity_barriers_synthesis}, \id{huet_1980_four_barrier_bridge}, \id{cook78_four_barrier_and_peano_bridge}, \id{abstractInterpretation_cousot77_with_barriers}, \id{communicatingProcesses_hoare78_with_barriers}, and \id{separationLogic_reynolds02_with_barriers}) carry the explicit typeclass assumption \texttt{[Entailment.Consistent Peano]}; \texttt{Dijkstra75}, \texttt{Scott76}, and \texttt{HM85} carry none.
+\end{enumerate}
+
+\section{Related Work}
+\label{sec:related}
+
+Programming language semantics and verification have extensive prior mechanizations across Lean~4, Isabelle/HOL, and Coq/Rocq. \Cref{tab:related-work} maps our fourteen clusters onto verified primary sources in the Lean~4 ecosystem alongside canonical Isabelle/HOL and Coq/Rocq landmarks.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{1.9cm}>{\raggedright\arraybackslash}p{3.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Cluster(s) & External Systems Inspected & Shared Mechanized Core & Distinct Scope / Extensions in This Corpus \\
+\midrule
+\texttt{CR36}, \texttt{Tait67}, \texttt{Reynolds74}, \texttt{Milner78} & \texttt{atlas-lean}~\cite{meta2026atlas}, \texttt{Metatheory}~\cite{ramos2026metatheory}, \texttt{cslib}~\cite{barrett2026cslib}, Naraschewski--Nipkow~\cite{naraschewski1999type}, Dubois--M\'enissier-Morain~\cite{dubois1999certification} & De Bruijn/LN confluence, Curry--Feys standardization, and leftmost normalization (\texttt{cslib}, \texttt{Metatheory}); STLC/System~$T$ SN (\texttt{atlas-lean}, \texttt{Metatheory}); System~$F$ SN \& parametricity (\texttt{atlas-lean}, \texttt{Metatheory}); Algorithm~$W$ completeness and CBV type safety (\texttt{atlas-lean}) & Unified choice-free $\beta/\beta\eta$ + \id{NormOrderStep} + weak-vs.-strong separation; System~$T$ $\PR \subsetneq T$ + Ackermann; typed Church \id{ParamRel} + numeral classification + rank-1 HM separation; Mairson--KTU $2^{2^k}$ \id{letBlowup} + $\STLC \subsetneq \HM$; complexity bridges \\
+\texttt{Landin64} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{CEK}, \id{Krivine}), \texttt{Metatheory}~\cite{ramos2026metatheory} & De Bruijn abstract-machine step determinism and simulation & Explicit 4-register $(S,E,C,D)$ bytecode $\SECD$, $\lambda_v$ substitution iff, TCO \id{TAILAPPLY}, $O(1)$ vs.\ $\Omega(k)$ dump bound, static vs.\ dynamic scope \\
+\texttt{Scott76}, \texttt{Plotkin77} & \texttt{DomainTheory}~\cite{ericson2026domaintheory}, \texttt{atlas-lean}~\cite{meta2026atlas} (\id{PCF/*}), \texttt{HOLCF}~\cite{huffman2012holcf} & Scott $\Pomega$ domain theory (\texttt{DomainTheory}), $\PCF$ $\omega$-CPO adequacy, context lemma, and operational activity (\texttt{PCF/Activity.lean} in \texttt{atlas-lean}) & $100\%$ computable Cantor/finset $\Pomega$ + $\eta$-failure witness + complexity bridges; ternary \id{SeqRel}, \id{por} non-definability, full-abstraction failure, and $\PCF+\id{por}$ \\
+\texttt{Huet80} & \texttt{Metatheory}~\cite{ramos2026metatheory}, \texttt{atlas-lean}~\cite{meta2026atlas} (\id{Unification}), \texttt{IsaFoR}/\texttt{CeTA}~\cite{thiemann2009certification}, \texttt{CoLoR}~\cite{blanqui2011color} & ARS confluence hierarchy, Newman's lemma, Robinson/MGU unification, first-order critical-pair completeness, and Knuth--Bendix local confluence (\texttt{Metatheory}) & Computable terminating confluence decider, non-terminating orthogonal parallel confluence, Huet 4-element counterexample, and complexity bridges \\
+\texttt{Dijkstra75}, \texttt{Cook78}, \texttt{Cousot77} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{IMP/*}), \texttt{cslib-frontier}~\cite{cslibfrontier2026repo}, \citet{nipkow2014concrete}, \texttt{Verasco}~\cite{jourdan2015formally} & Guarded step syntax (\texttt{GuardedCommands}), semantic-predicate Hoare completeness (\texttt{HoareCompleteness}), lattice \id{abs_lfp_sound} and parity/sign domains & All 5 \texttt{GCL} healthiness laws + \id{MustTerm} + Law 4/5 counterexamples; $\LFO$ $\beta$-function expressiveness + $\LQF$ parity + \id{Partrec} undecidability; best-transformer optimality + $\nabla/\Delta$ intervals + precision/widening obstructions \\
+\texttt{Reynolds02} & \texttt{iris-lean}~\cite{irislean2026repo}, \texttt{splean}~\cite{verselab2026splean}, \texttt{atlas-lean}~\cite{meta2026atlas} (\id{IMP/Separation*}), \texttt{Iris}~\cite{jung2018iris}, \texttt{VST}~\cite{appel2011verified} & Step-indexed BI/CMRA/MoSeL (\texttt{iris-lean}), CFML tactics (\texttt{splean}), shallow IMP \id{SepValid}/frame (\texttt{atlas-lean}) & Self-contained choice-light $0$-Mathlib educational SL + verified in-place \id{reverseList} + modvar-check unsoundness and aliasing counterexamples \\
+\texttt{Hoare78}, \texttt{HM85} & \texttt{cslib}~\cite{barrett2026cslib}, \texttt{atlas-lean}~\cite{meta2026atlas} (\id{CCS/*}, \id{HML}), \texttt{HOL-CSP}~\cite{taha2019holcsp,crisafulli2023modeling}, \texttt{Foundation}~\cite{foundation2026repo}, \texttt{lean4-pdl}~\cite{borzechowski2026pdl}, \texttt{infinitary-logic}~\cite{freer2026infinitary} & Image-finite \id{theoryEq_eq_bisimilarity} (\texttt{cslib}), CCS expansion, sum equivalence, head normal form, strong congruence, and weak HML (\texttt{atlas-lean}), \texttt{HOL-CSP} recursive processes, PDL/$\mathcal{L}_{\omega_1\omega}$ interpolation & Brookes--Hoare--Roscoe \id{F1}--\id{F4} stable failures, CSP expansion law, \& Dining Philosophers deadlock freedom (\texttt{Hoare78}); computable \id{decideBisim}, syntactic finite-CCS $\mathsf{A1}$--$\mathsf{A4}$ completeness (\id{hm85_algebra_complete}), \id{infBranchLTS}, \& vending separation (\texttt{HM85}) \\
+\bottomrule
+\end{tabularx}
+\caption{Comparison of our fourteen Lean~4 clusters against verified primary sources in Lean~4 (\texttt{atlas-lean} \texttt{57430f00}, \texttt{cslib} \texttt{63e8565c}, \texttt{Metatheory} \texttt{70bae843}, \texttt{DomainTheory} \texttt{5c19a92d}, \texttt{iris-lean} \texttt{75ee3f3d}, \texttt{splean} \texttt{e24286f5}, \texttt{lean4-pdl} \texttt{77fa7c0f}, \texttt{infinitary-logic} \texttt{518a366c}, \texttt{Foundation}), Isabelle/HOL, and Coq/Rocq.}
+\label{tab:related-work}
+\end{table}
+
+\paragraph{Important Overlap Details.}
+During primary-source verification against \texttt{facebookresearch/atlas-lean} (\texttt{57430f00}), \texttt{Arthur742Ramos/Metatheory} (\texttt{70bae843}), and \texttt{leanprover/cslib} (\texttt{63e8565c}), several substantial Lean~4 formalizations merit explicit distinction:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{$\lambda$-Calculi, System~$F$, Algorithm~$W$, $\PCF$, and Term Rewriting:} \texttt{cslib} (\texttt{63e8565c}) mechanizes full $\beta/\beta\eta$ confluence (\id{confluent_fullBeta}, \id{confluent_beta_eta}), Curry--Feys standardization (\id{StandardReduction.lean}), and leftmost normalization (\id{LeftmostReduction.lean}: \id{Leftmost.of_standard}, \id{Leftmost.normalization}), while \texttt{Metatheory} (\texttt{70bae843}) mechanizes de Bruijn Takahashi confluence, System~$F$ strong normalization (\id{Metatheory/SystemF/StrongNormalization.lean}, $3{,}900$ lines), System~$F$ binary parametricity and free theorems (\id{Metatheory/SystemF/Parametricity.lean}: \id{abstraction}, \id{identity_extension}, \id{free_theorem_forall_a_a_to_a_only_identity}, \id{free_theorem_forall_a_a_to_a_to_a_two_inhabitants}, \id{free_theorem_k_combinator_uniqueness}), and first-order TRS critical-pair completeness plus Knuth--Bendix local confluence (\id{Metatheory/TRS/FirstOrder/} modules \id{CriticalPairs.lean}, \id{Confluence.lean}, and \id{Completion.lean}: \id{overlapsOfRules_complete}, \id{criticalPairsOfRules_sound}, \id{criticalPairsComplete_of_steps}, \id{criticalPairsJoinable_of_localConfluent}, \id{localConfluent_of_criticalPairsJoinable}, \id{confluent_of_terminating_criticalPairsJoinable}, \id{confluent_of_knuthBendixComplete}). In parallel, \texttt{atlas-lean} (\texttt{57430f00}) mechanizes erased syntactic System~$F$ parametricity (\id{FreeTheorems.lean}), System~$T$ strong normalization (\id{StrongNormalization.lean}), Damas--Milner Algorithm~$W$ completeness and principality (\id{HindleyMilner/Completeness.lean}), call-by-value operational soundness for Core ML (\id{HindleyMilner/Semantics.lean} \id{K.Step} and \id{HindleyMilner/Safety.lean}: \id{Step.preservation}, \id{progress}, \id{typeSafety}, \id{safe}, \id{typeSafety_of_W}), and $\PCF$ computational adequacy, context lemma, and operational sequentiality activity (\id{PCF/Adequacy.lean}, \id{PCF/ContextLemma.lean}, \id{PCF/Activity.lean}: \id{activity_app}$_1$, \id{activity_app}$_2$, \id{diverges_or_ignores}$_1$, \id{diverges_or_ignores}$_2$). Relative to these developments, our \texttt{CR36} combines choice-free $\beta/\beta\eta$ confluence, \id{NormOrderStep} standardization, weak-vs.-strong separation, and complexity bridges; our \texttt{Reynolds74} builds typed Church-style \id{ParamRel} up to \id{StepStar} with canonical Church-numeral classification, Ackermann representation, and rank-1 $\HM$ separation; our \texttt{Milner78} pairs CBV safety and principality with the Mairson--KTU $2^{2^k}$ \id{letBlowup} lower bound and $\STLC \subsetneq \HM$; our \texttt{Plotkin77} adds Sieber--Plotkin ternary \id{SeqRel}, explicit \id{parallelOr} non-definability, third-order testers, failure of full abstraction, and $\PCF+\id{por}$; and our \texttt{Huet80} adds the computable terminating confluence decider \id{decideConfluentOfTerminating}, non-terminating orthogonal parallel confluence (\id{huet80_orthogonal_confluent}), Huet's 4-element counterexample, and TRS complexity bridges.
+  \item \emph{\texttt{atlas-lean} IMP, Guarded Commands, and Abstract Interpretation:} \texttt{atlas-lean} provides \id{IMP/HoareCompleteness.lean} using semantic predicates \texttt{State \(\to\) Prop} (explicitly noting in its module header that $\LFO$ expressiveness via G\"odel's $\beta$-function is not covered), \id{IMP/GuardedCommands.lean} (syntax and step semantics without \id{wp}/\id{wlp} healthiness or completeness), and \id{AbstractInterpretation.lean}/\id{SignDomain.lean}/\id{IMP/AbstractInterpreter.lean}/\id{IMP/ParityDomain.lean} (noting widening, narrowing, and guard filtering are omitted). Our \texttt{Cook78}, \texttt{Dijkstra75}, and \texttt{Cousot77} directly fill those exact syntactic, healthiness, and widening/narrowing gaps.
+  \item \emph{Separation Logic, Process Calculi, and Modal Equivalences:} \texttt{iris-lean}~\cite{irislean2026repo} supplies full step-indexed BI/CMRA/MoSeL infrastructure and \texttt{splean}~\cite{verselab2026splean} provides CFML-style automation, while \texttt{atlas-lean} formalizes shallow IMP separation logic (\id{IMP/SeparationLogic.lean}, \id{IMP/SeparationRules.lean}); our \texttt{Reynolds02} provides a compact, zero-Mathlib reference formalization focused on locality, backwards magic-wand rules, in-place list reversal, and soundness counterexamples. On modal logic and concurrency, \texttt{cslib}~\cite{barrett2026cslib} proves \id{theoryEq_eq_bisimilarity} non-constructively over \id{ImageFinite} LTSs and \texttt{atlas-lean} formalizes CCS expansion, sum laws, head normal forms, strong bisimulation congruence, and weak $\HML$ (\id{CCS/Expansion.lean} \id{parallel_sum_bisimilar_expansion}, \id{CCS/SumEquivalence.lean} \id{sum_append_comm_bisimilar}/\id{sum_append_assoc}/\id{sum_dedup_bisimilar}, \id{CCS/HeadNormalForm.lean} \id{bisimilar_headNormalForm}, \id{CCS/StrongCongruence.lean}, and \id{HML/WeakSemantics.lean}). Distinctly, our \texttt{HM85} targets syntactic equational completeness (\id{hm85_algebra_complete}: $\id{Bisim} \to \id{HMEq}$ for $\mathsf{A1}$--$\mathsf{A4}$) together with computable partition refinement \id{decideBisim} and \id{finDistinguishFormula}, whereas our \texttt{Hoare78} formalizes \emph{$\CSP$} directly: Brookes--Hoare--Roscoe stable failures (\id{F1}--\id{F4}), $\CSP$ parallel expansion, and Dining Philosophers deadlock freedom. In complementary modal/infinitary domains outside finitary $\HML$, \texttt{lean4-pdl}~\cite{borzechowski2026pdl} proves Craig interpolation for PDL and \texttt{infinitary-logic}~\cite{freer2026infinitary} formalizes $\mathcal{L}_{\omega_1\omega}$ Scott sentences and interpolation.
+\end{itemize}
+
+\section{Threats to Validity, Scope Boundaries, and Limitations}
+\label{sec:limitations}
+
+To avoid overclaiming, we state explicit precedence boundaries, exact model restrictions, source-header credit omissions, and kernel audit boundaries:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Zero Lean~4 or Cross-Prover Precedence Claim:} Consistent with our cross-repository verification in \Cref{sec:related}, this paper makes \textbf{zero claim of precedence in Lean~4 or any other proof assistant} for classical results already formalized elsewhere---including in Lean~4 (\texttt{CR36} confluence and leftmost normalization in \texttt{cslib}/\texttt{Metatheory}; \texttt{Tait67} System~$T$ strong normalization in \texttt{atlas-lean}; \texttt{Reynolds74} System~$F$ strong normalization and syntactic parametricity in \texttt{atlas-lean}/\texttt{Metatheory}; \texttt{Milner78} Algorithm~$W$ and CBV type safety in \texttt{atlas-lean}; \texttt{Scott76} $\Pomega$ in \texttt{DomainTheory}; \texttt{Plotkin77} $\PCF$ adequacy, context lemma, and activity in \texttt{atlas-lean}; \texttt{Huet80} ARS confluence, Newman's lemma, unification, and first-order critical-pair completeness/local confluence in \texttt{Metatheory}/\texttt{atlas-lean}; \texttt{Cook78} semantic completeness in \texttt{atlas-lean}; \texttt{Cousot77} Galois connections and sign/parity domains in \texttt{atlas-lean}/\texttt{Metatheory}; \texttt{Reynolds02} separation logic in \texttt{iris-lean}/\texttt{splean}/\texttt{atlas-lean}; and \texttt{HM85} image-finite Hennessy--Milner logic and CCS expansion/congruence in \texttt{cslib}/\texttt{atlas-lean}), in Isabelle/HOL (\texttt{HOLCF}, \texttt{IsaFoR}/\texttt{CeTA}, \texttt{HOL-CSP}, \citet{nipkow2014concrete}), or in Coq/Rocq (\texttt{Iris}, \texttt{VST}, \texttt{Verasco}, \texttt{CoLoR}, \texttt{CompCert}).
+  \item \emph{Deliberate Scope Restrictions per Cluster:}
+    \begin{itemize}[leftmargin=1.2em]
+      \item \texttt{Tait67} omits G\"odel's Dialectica functional interpretation of Peano Arithmetic.
+      \item \texttt{Landin64} represents recursive closures inductively via \id{vRecClos} on bytecode lists instead of circular heap pointers over Landin's original 1964 AST control list.
+      \item \texttt{Reynolds74} proves strict rank-1 separation on $\lambda$-bound arguments (\id{rank1Let_rejects_selfApp}) and omits second-order arithmetic $\mathrm{PA}_2$ equivalence.
+      \item \texttt{Milner78} models pure functional Core ML without mutable references or the value restriction, and establishes the $2^{2^k}$ type-size lower bound without the full $\mathsf{DEXPTIME}$-completeness reduction~\cite{mairson1990deciding,kfoury1990ml}.
+      \item \texttt{Scott76} formalizes $\Pomega$ ($\S\S 1$--$5$) and omits inverse-limit domains $D_\infty$ and Scott $\S\S 6$--$7$ (\id{LAM}/\id{ENUM}).
+      \item \texttt{Plotkin77} separates $\PCF$ from $\PCF + \id{por}$ via third-order testers, omitting $\PCF + \id{por} + \id{exists}$ full abstraction and game semantics.
+      \item \texttt{Huet80} omits parallel-closed overlapping TRSs and full Knuth--Bendix completion loops (focusing on terminating critical-pair decision and orthogonal confluence).
+      \item \texttt{Dijkstra75} models finite-branching \id{GCL} over $\mathbb{N}$-valued stores (unbounded choice appears only semantically in \id{wpChooseAnyNat} for the Law~5 counterexample).
+      \item \texttt{Cook78} covers non-recursive \texttt{While} over $\mathbb{N}$ stores without procedures or blocks; \id{exactWhileIters} is noncomputable.
+      \item \texttt{Cousot77} formalizes non-relational Sign and Interval domains (leaving relational domains like Octagons to \texttt{atlas-lean}~\cite{meta2026atlas}) with noncomputable \texttt{\(\alpha\)Sign}/\texttt{\(\alpha\)Int}.
+      \item \texttt{Reynolds02} models sequential fault-avoiding heap separation logic without concurrency, fractional permissions, or higher-order step-indexing.
+      \item \texttt{Hoare78} formalizes finite-horizon, divergence-free syntactic \id{CSPProc} processes (omitting unguarded general recursion and the failures-divergences $\bot$ model) alongside unbounded-trace finite-state \id{CSPSystem}.
+      \item \texttt{HM85} proves $\mathsf{A1}$--$\mathsf{A4}$ completeness for finite prefix-and-choice CCS without parallel composition $P \mid Q$, recursion, or weak $\tau$-bisimulation.
+    \end{itemize}
+  \item \emph{Source-Header Citation Omissions:} As detailed in \id{ARTIFACT_MAP.md}, several source module headers inside \texttt{PNP/} predate our cross-repository literature pass or omit newer Lean~4 developments---notably \texttt{atlas-lean}~\cite{meta2026atlas} (\texttt{SystemF}, \texttt{SystemT}, \texttt{HindleyMilner}, \texttt{PCF}, \texttt{IMP}, \texttt{AbstractInterpretation}, \texttt{StaticAnalysis}, \texttt{CCS}, \texttt{HML/WeakSemantics}), \texttt{DomainTheory}~\cite{ericson2026domaintheory} (\texttt{Scott76}), \texttt{Metatheory}~\cite{ramos2026metatheory} (\texttt{CR36}, \texttt{Tait67}, \texttt{Reynolds74}, \texttt{Huet80}), \texttt{iris-lean}~\cite{irislean2026repo}/\texttt{splean}~\cite{verselab2026splean} (\texttt{Reynolds02}), and \texttt{cslib-frontier}~\cite{cslibfrontier2026repo} (\texttt{Cook78}). We document all omissions transparently in \Cref{sec:related} and \id{ARTIFACT_MAP.md} without modifying frozen codebases.
+  \item \emph{Kernel Audit Scope and Exclusions:} Our audit ran \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} in Lean~4.34.0 \id{CoreM} over prebuilt \texttt{.olean}s without re-running external \texttt{lean4checker} environment replay. All five \id{InPolySigma3} atlas wrappers are strictly excluded, and the $11$ consistency-conditional Peano bridges are explicitly isolated from core PL claims.
+\end{enumerate}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We presented a cohesive Lean~4.34.0 formalization uniting fourteen canonical foundations of programming language semantics, type systems, program logics, rewriting, and process concurrency across $56$ modules, $55{,}461$ lines, and $15{,}166$ declarations with zero \texttt{sorry}s and zero custom axioms. By pairing almost every positive landmark theorem with an explicit verified counterexample, maintaining nearly $90\%$ choice-freedom and $99.84\%$ computability, cleanly separating Peano consistency assumptions, and situating every module against contemporary Lean~4 libraries, the development offers an extensible, machine-checked baseline for both foundational PL metatheory and complexity-aware verification research.
+
+\FloatBarrier
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

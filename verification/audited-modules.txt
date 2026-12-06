@@ -318,6 +318,7 @@ PNP.BM77ShiftTablesCore
 PNP.BMRS02BipartiteExpanderStorageCore
 PNP.BMRS02BitprobeMembershipCore
 PNP.BMRS02BitvectorOptimalityTheorem
+PNP.BMS13JacobianFaithfulMapCore
 PNP.BPSLovaszSchrijverLowerBounds
 PNP.BPSNOFDiscrepancyAndGIPBounds
 PNP.BPTParityGameLowerBoundsAndHierarchy
@@ -798,6 +799,7 @@ PNP.CuttingPlanesWordArith
 PNP.DAGResolutionVerifier
 PNP.DAGResolutionWidthSize
 PNP.DAGResolutionWordCore
+PNP.DDS21LogDerivativeDepth4PITCore
 PNP.DFAMinimizationHopcroft71Atlas
 PNP.DFKO07BoundedFourierTailCore
 PNP.DFKO07FourierTailJuntaTheorem
@@ -2274,6 +2276,7 @@ PNP.SWPartialDerivativeLinearRankCore
 PNP.SamplingPhaseTransitionJVV86Atlas
 PNP.SanthanamMA1LowerBound
 PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
+PNP.SaxenaDiagonalDualityPITCore
 PNP.Sch82RecPresentableClassesCore
 PNP.Sch82SharpnessAndWitnessTheorem
 PNP.Sch82UniformDiagonalizationCore
@@ -2393,6 +2396,7 @@ PNP.StronglyExpMonotoneSpanAtlas
 PNP.StructureInNPLLR81Atlas
 PNP.StructuredPHPAndHardTautologiesAtlas
 PNP.StructuredPHPCore
+PNP.StructuredPITJacobianAndDiagonalAtlas
 PNP.SubLogLogSpaceSHL65Atlas
 PNP.SubPSPACEGameHierarchyAtlas
 PNP.SubResolutionGrandAtlas

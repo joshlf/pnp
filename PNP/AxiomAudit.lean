@@ -319,6 +319,7 @@ import PNP.BM77ShiftTablesCore
 import PNP.BMRS02BipartiteExpanderStorageCore
 import PNP.BMRS02BitprobeMembershipCore
 import PNP.BMRS02BitvectorOptimalityTheorem
+import PNP.BMS13JacobianFaithfulMapCore
 import PNP.BPSLovaszSchrijverLowerBounds
 import PNP.BPSNOFDiscrepancyAndGIPBounds
 import PNP.BPTParityGameLowerBoundsAndHierarchy
@@ -799,6 +800,7 @@ import PNP.CuttingPlanesWordArith
 import PNP.DAGResolutionVerifier
 import PNP.DAGResolutionWidthSize
 import PNP.DAGResolutionWordCore
+import PNP.DDS21LogDerivativeDepth4PITCore
 import PNP.DFAMinimizationHopcroft71Atlas
 import PNP.DFKO07BoundedFourierTailCore
 import PNP.DFKO07FourierTailJuntaTheorem
@@ -2275,6 +2277,7 @@ import PNP.SWPartialDerivativeLinearRankCore
 import PNP.SamplingPhaseTransitionJVV86Atlas
 import PNP.SanthanamMA1LowerBound
 import PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
+import PNP.SaxenaDiagonalDualityPITCore
 import PNP.Sch82RecPresentableClassesCore
 import PNP.Sch82SharpnessAndWitnessTheorem
 import PNP.Sch82UniformDiagonalizationCore
@@ -2394,6 +2397,7 @@ import PNP.StronglyExpMonotoneSpanAtlas
 import PNP.StructureInNPLLR81Atlas
 import PNP.StructuredPHPAndHardTautologiesAtlas
 import PNP.StructuredPHPCore
+import PNP.StructuredPITJacobianAndDiagonalAtlas
 import PNP.SubLogLogSpaceSHL65Atlas
 import PNP.SubPSPACEGameHierarchyAtlas
 import PNP.SubResolutionGrandAtlas
