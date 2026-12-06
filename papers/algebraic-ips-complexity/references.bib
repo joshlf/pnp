@@ -1720,5 +1720,709 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Lean~4 formalizations including Warshall $O(n^3)$ Boolean transitive closure (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Graph/\allowbreak{}TransitiveClosure.lean}, 599 lines, zero \texttt{sorry} with \texttt{TimeM}), \texttt{FloydWarshall/*}, Strassen matrix multiplication (\texttt{Matrix/\allowbreak{}Strassen/\allowbreak{}\{Basic,Correctness,Costs\}.lean}), and monotone circuit lower bounds (\texttt{RazborovMonotoneClique.lean})}
+  note         = {Lean~4 formalizations (verified through commit \texttt{bca0c739}, zero \texttt{sorry}) including Warshall $O(n^3)$ Boolean transitive closure (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Graph/\allowbreak{}TransitiveClosure.lean}, 599 lines with \texttt{TimeM}), \texttt{FloydWarshall/*}, Strassen matrix multiplication (\texttt{Matrix/\allowbreak{}Strassen/\allowbreak{}\{Basic,\allowbreak{}Correctness,\allowbreak{}Costs\}.lean}), monotone circuit lower bounds (\texttt{RazborovMonotoneClique.lean}), Lorentzian/M-convex/strong-Mason/Chow-ring/van-der-Waerden/Sinkhorn/MLSI (\texttt{LorentzianPolynomials.lean}, \texttt{Matroid/\allowbreak{}\{BasisLorentzian,\allowbreak{}IndependenceLorentzian,\allowbreak{}MConvex,\allowbreak{}StrongMason,\allowbreak{}ChowRing\}.lean}, \texttt{Matrix/\allowbreak{}\{VanDerWaerden,\allowbreak{}Sinkhorn\}.lean}, \texttt{LogSobolevGap.lean}), Wronskian real-critical points and half-space/dual VC dimension (\texttt{Wronskian/\allowbreak{}RealCriticalPoints.lean}, \texttt{Polynomial/\allowbreak{}Wronskian.lean}, \texttt{HalfspaceVCDim.lean}, \texttt{DualVCDimension.lean}), the Jacobian criterion (\texttt{AlgebraicIndependent/\allowbreak{}Jacobian.lean}), $C$-finite/$P$-recursive sequences (\texttt{CFiniteSequence.lean}, \texttt{PolynomiallyRecursiveMCFinite.lean}), Tutte matrices and Edmonds matroid intersection (\texttt{TutteMatrix.lean}, \texttt{MatroidIntersection.lean}), Pauli expansions and nonlocality (\texttt{Quantum/\allowbreak{}PauliExpansion.lean}, \texttt{QuantumInformation/\allowbreak{}Nonlocality/*}), and quiver GIT (\texttt{AlgebraicGeometry/\allowbreak{}QuiverGIT.lean})}
+}
+
+% --- Non-commutative IPS & nonlocal games (#723) ---
+@article{benewatts2023noncommutative,
+  author  = {Adam Bene Watts and J. William Helton and Igor Klep},
+  title   = {Noncommutative {Nullstellens\"atze} and Perfect Games},
+  journal = {Annales Henri Poincar\'e},
+  volume  = {24},
+  number  = {7},
+  pages   = {2183--2239},
+  year    = {2023},
+  doi     = {10.1007/s00023-022-01262-1},
+  note    = {\texttt{arXiv:2111.14928}}
+}
+
+@article{paddock2023arkhipov,
+  author  = {Connor Paddock and Vincent Russo and Turner Silverthorne and William Slofstra},
+  title   = {Arkhipov's theorem, graph minors, and linear system nonlocal games},
+  journal = {Algebraic Combinatorics},
+  volume  = {6},
+  number  = {4},
+  pages   = {1119--1162},
+  year    = {2023},
+  doi     = {10.5802/alco.292},
+  note    = {\texttt{arXiv:2205.04645}}
+}
+
+@misc{kocurek2025spectral,
+  author       = {Nicholas Kocurek and Chinmay Nirkhe},
+  title        = {Spectral Certificates and Non-commutative Sum-of-Squares Lower Bounds for Hamiltonians},
+  howpublished = {arXiv preprint \texttt{arXiv:2511.02264}},
+  year         = {2025},
+  url          = {https://arxiv.org/abs/2511.02264}
+}
+
+@article{arteche2025quantum,
+  author  = {Noel Arteche and Gaia Carenini and Matthew Gray},
+  title   = {Quantum Automating {$\mathsf{TC}^0$}-{Frege} Is {LWE}-Hard},
+  journal = {computational complexity},
+  volume  = {34},
+  number  = {2},
+  year    = {2025},
+  doi     = {10.1007/s00037-025-00271-w},
+  note    = {\texttt{arXiv:2402.10351}}
+}
+
+@misc{donahue2026pauli,
+  author       = {Alexander Stephen Donahue},
+  title        = {Pauli Contextuality Lab: Verified Spectral Floors and {Peres--Mermin} Contextuality Bounds in {Lean~4}},
+  howpublished = {GitHub repository, \url{https://github.com/0thernes/pauli-contextuality-lab}},
+  year         = {2026},
+  note         = {Commit \texttt{0dd4adaf}, Lean~4.35.0, 69 Lean files, 32 headline theorems in \texttt{Challenge.lean} covering Hoggar spectral floors, disjoint Peres--Mermin square and pentagram degrees, and Jonah's Conjecture~E}
+}
+
+% --- Invariant PIT & Null Cone (#724) ---
+@article{derksen2017polynomial,
+  author  = {Harm Derksen and Visu Makam},
+  title   = {Polynomial degree bounds for matrix semi-invariants},
+  journal = {Advances in Mathematics},
+  volume  = {310},
+  pages   = {44--63},
+  year    = {2017},
+  doi     = {10.1016/j.aim.2017.01.018},
+  note    = {\texttt{arXiv:1512.03393}}
+}
+
+@article{derksen2020algorithms,
+  author  = {Harm Derksen and Visu Makam},
+  title   = {Algorithms for orbit closure separation for invariants and semi-invariants of matrices},
+  journal = {Algebra \& Number Theory},
+  volume  = {14},
+  number  = {10},
+  pages   = {2791--2813},
+  year    = {2020},
+  doi     = {10.2140/ant.2020.14.2791},
+  note    = {\texttt{arXiv:1801.02043}}
+}
+
+@article{derksen2020exponential,
+  author  = {Harm Derksen and Visu Makam},
+  title   = {An exponential lower bound for the degrees of invariants of cubic forms and tensor actions},
+  journal = {Advances in Mathematics},
+  volume  = {368},
+  pages   = {107136},
+  year    = {2020},
+  doi     = {10.1016/j.aim.2020.107136},
+  note    = {\texttt{arXiv:1902.10773}}
+}
+
+@article{ivanyos2018constructive,
+  author  = {G\'abor Ivanyos and Youming Qiao and K. V. Subrahmanyam},
+  title   = {Constructive non-commutative rank computation is in deterministic polynomial time},
+  journal = {computational complexity},
+  volume  = {27},
+  number  = {4},
+  pages   = {561--593},
+  year    = {2018},
+  doi     = {10.1007/s00037-018-0165-7},
+  note    = {\texttt{arXiv:1512.03531}}
+}
+
+@inproceedings{garg2020search,
+  author    = {Ankit Garg and Christian Ikenmeyer and Visu Makam and Rafael Oliveira and Michael Walter and Avi Wigderson},
+  title     = {Search Problems in Algebraic Complexity, {GCT}, and Hardness of Generators for Invariant Rings},
+  booktitle = {Proceedings of the 35th Computational Complexity Conference (CCC 2020)},
+  series    = {LIPIcs},
+  volume    = {169},
+  pages     = {12:1--12:17},
+  year      = {2020},
+  doi       = {10.4230/LIPIcs.CCC.2020.12},
+  note      = {\texttt{arXiv:1910.01251}}
+}
+
+@article{mulmuley2017gct5,
+  author  = {Ketan Mulmuley},
+  title   = {Geometric complexity theory {V}: Efficient algorithms for {Noether} normalization},
+  journal = {Journal of the American Mathematical Society},
+  volume  = {30},
+  number  = {1},
+  pages   = {225--309},
+  year    = {2017},
+  doi     = {10.1090/jams/864},
+  note    = {\texttt{arXiv:1209.5993}}
+}
+
+% --- Fewnomials, sub-Pfaffian Betti, sigmoidal VC, Wronskian real tau (#730) ---
+@article{wilkie1996model,
+  author  = {A. Wilkie},
+  title   = {Model completeness results for expansions of the ordered field of real numbers by restricted {Pfaffian} functions and the exponential function},
+  journal = {Journal of the American Mathematical Society},
+  volume  = {9},
+  number  = {4},
+  pages   = {1051--1094},
+  year    = {1996},
+  doi     = {10.1090/S0894-0347-96-00216-0}
+}
+
+@article{bihan2007new,
+  author  = {Fr\'ed\'eric Bihan and Frank Sottile},
+  title   = {New Fewnomial Upper Bounds from {Gale} Dual Polynomial Systems},
+  journal = {Moscow Mathematical Journal},
+  volume  = {7},
+  number  = {3},
+  pages   = {387--407},
+  year    = {2007},
+  doi     = {10.17323/1609-4514-2007-7-3-387-407}
+}
+
+@incollection{gabrielov2004complexity,
+  author    = {Andrei Gabrielov and Nicolai Vorobjov},
+  title     = {Complexity of computations with {Pfaffian} and {Noetherian} functions},
+  booktitle = {Normal Forms, Bifurcations and Finiteness Problems in Differential Equations},
+  publisher = {Springer},
+  pages     = {211--250},
+  year      = {2004},
+  doi       = {10.1007/978-94-007-1025-2_5}
+}
+
+@article{gabrielov2004betti,
+  author  = {Andrei Gabrielov and Nicolai Vorobjov and Thierry Zell},
+  title   = {Betti Numbers of Semialgebraic and {Sub-Pfaffian} Sets},
+  journal = {Journal of the London Mathematical Society},
+  volume  = {69},
+  number  = {1},
+  pages   = {27--43},
+  year    = {2004},
+  doi     = {10.1112/s0024610703004939}
+}
+
+@article{gabrielov2005betti,
+  author  = {Andrei Gabrielov and Nicolai Vorobjov},
+  title   = {Betti Numbers of Semialgebraic Sets Defined by Quantifier-Free Formulae},
+  journal = {Discrete \& Computational Geometry},
+  volume  = {33},
+  number  = {3},
+  pages   = {395--401},
+  year    = {2005},
+  doi     = {10.1007/s00454-004-1105-7}
+}
+
+@article{goldberg1995bounding,
+  author  = {Paul W. Goldberg and Mark R. Jerrum},
+  title   = {Bounding the {Vapnik-Chervonenkis} Dimension of Concept Classes Parameterized by Real Numbers},
+  journal = {Machine Learning},
+  volume  = {18},
+  number  = {2--3},
+  pages   = {131--148},
+  year    = {1995},
+  doi     = {10.1023/a:1022847329178}
+}
+
+@article{karpinski1997polynomial,
+  author  = {Marek Karpinski and Angus Macintyre},
+  title   = {Polynomial Bounds for {VC} Dimension of Sigmoidal and General {Pfaffian} Neural Networks},
+  journal = {Journal of Computer and System Sciences},
+  volume  = {54},
+  number  = {1},
+  pages   = {169--176},
+  year    = {1997},
+  doi     = {10.1006/jcss.1997.1477}
+}
+
+@inproceedings{koiran1996vc,
+  author    = {Pascal Koiran},
+  title     = {{VC} dimension in circuit complexity},
+  booktitle = {Proceedings of Computational Complexity (CCC 1996)},
+  pages     = {81--85},
+  year      = {1996},
+  doi       = {10.1109/ccc.1996.507671}
+}
+
+@article{koiran2015wronskian,
+  author  = {Pascal Koiran and Natacha Portier and S\'ebastien Tavenas},
+  title   = {A {Wronskian} approach to the real {$\tau$}-conjecture},
+  journal = {Journal of Symbolic Computation},
+  volume  = {68},
+  pages   = {195--214},
+  year    = {2015},
+  doi     = {10.1016/j.jsc.2014.09.036},
+  note    = {\texttt{arXiv:1205.1015}}
+}
+
+@article{koiran2015newton,
+  author  = {Pascal Koiran and Natacha Portier and S\'ebastien Tavenas and St\'ephan Thomass\'e},
+  title   = {A {$\tau$}-Conjecture for {Newton} Polygons},
+  journal = {Foundations of Computational Mathematics},
+  volume  = {15},
+  number  = {1},
+  pages   = {185--197},
+  year    = {2015},
+  doi     = {10.1007/s10208-014-9216-x},
+  note    = {\texttt{arXiv:1308.2286}}
+}
+
+@article{briquel2020real,
+  author  = {Ir\'en\'ee Briquel and Peter B\"urgisser},
+  title   = {The real {$\tau$}-conjecture is true on average},
+  journal = {Random Structures \& Algorithms},
+  volume  = {57},
+  number  = {2},
+  pages   = {279--303},
+  year    = {2020},
+  doi     = {10.1002/rsa.20926},
+  note    = {\texttt{arXiv:1806.00417}}
+}
+
+@misc{osprey2026shubsmale,
+  author       = {{0xOsprey Contributors}},
+  title        = {\texttt{0xOsprey/shub-smale-tau9}: Bounded-Complexity {Shub--Smale} $\tau$-Conjecture Formalization in {Lean~4}},
+  howpublished = {GitHub repository, \url{https://github.com/0xOsprey/shub-smale-tau9}},
+  year         = {2026},
+  note         = {Commit \texttt{ad6ee6dc}, Lean~4.36.0, 23 Lean files, zero \texttt{sorry}s, zero custom axioms: \texttt{L2ReflectionBound.lean} ($\tau \cdot z_{\mathbb{Z}}(P) \le 3 \cdot 2^\tau$), \texttt{WellSpacedSLPs.lean}, \texttt{AddComplexityBound.lean} ($A \le 2$), \texttt{PadicBarrier.lean}, \texttt{RealLowerBound.lean}, \texttt{PureSquaringCollapse.lean}, and \texttt{SubquadraticRefutation.lean}}
+}
+
+@misc{huang2026openmath,
+  author       = {Kolin Huang},
+  title        = {\texttt{kolinhuang0427/open-math-results}: Unconditional Refutation of {KPT '15} Section~6 Wronskian Question and Complexity Counterexamples in {Lean~4}},
+  howpublished = {GitHub repository, \url{https://github.com/kolinhuang0427/open-math-results}},
+  year         = {2026},
+  note         = {Commit \texttt{859c009a}, zero \texttt{sorry}s, zero custom axioms; \texttt{KptWronskianRoots.lean} unconditionally refutes the {KPT '15} Section~6 Wronskian open question at $k = 3$, degree $4$}
+}
+
+% --- Lorentzian polynomials, Hodge theory, matroid MLSI (#732) ---
+@article{branden2020lorentzian,
+  author  = {Petter Br\"and\'en and June Huh},
+  title   = {Lorentzian polynomials},
+  journal = {Annals of Mathematics},
+  volume  = {192},
+  number  = {3},
+  pages   = {821--891},
+  year    = {2020},
+  doi     = {10.4007/annals.2020.192.3.4},
+  note    = {\texttt{arXiv:1902.03719}}
+}
+
+@article{branden2007polynomials,
+  author  = {Petter Br\"and\'en},
+  title   = {Polynomials with the half-plane property and matroid theory},
+  journal = {Advances in Mathematics},
+  volume  = {216},
+  number  = {1},
+  pages   = {302--320},
+  year    = {2007},
+  doi     = {10.1016/j.aim.2007.05.011},
+  note    = {\texttt{arXiv:math/0605678}}
+}
+
+@article{branden2011obstructions,
+  author  = {Petter Br\"and\'en},
+  title   = {Obstructions to determinantal representability},
+  journal = {Advances in Mathematics},
+  volume  = {226},
+  number  = {2},
+  pages   = {1202--1212},
+  year    = {2011},
+  doi     = {10.1016/j.aim.2010.08.003},
+  note    = {\texttt{arXiv:1004.1382}}
+}
+
+@article{wagner2009criterion,
+  author  = {David G. Wagner and Yehua Wei},
+  title   = {A criterion for the half-plane property},
+  journal = {Discrete Mathematics},
+  volume  = {309},
+  number  = {6},
+  pages   = {1385--1390},
+  year    = {2009},
+  doi     = {10.1016/j.disc.2008.02.005}
+}
+
+@article{adiprasito2018hodge,
+  author  = {Karim Adiprasito and June Huh and Eric Katz},
+  title   = {Hodge theory for combinatorial geometries},
+  journal = {Annals of Mathematics},
+  volume  = {188},
+  number  = {2},
+  pages   = {381--452},
+  year    = {2018},
+  doi     = {10.4007/annals.2018.188.2.1},
+  note    = {\texttt{arXiv:1511.02888}}
+}
+
+@inproceedings{anari2019log,
+  author    = {Nima Anari and Kuikui Liu and Shayan Oveis Gharan and Cynthia Vinzant},
+  title     = {Log-concave polynomials {II}: high-dimensional walks and an {FPRAS} for counting bases of a matroid},
+  booktitle = {Proceedings of the 51st Annual ACM SIGACT Symposium on Theory of Computing (STOC 2019)},
+  pages     = {1--12},
+  year      = {2019},
+  doi       = {10.1145/3313276.3316385},
+  note      = {\texttt{arXiv:1811.01816}}
+}
+
+@article{anari2024log3,
+  author  = {Nima Anari and Kuikui Liu and Shayan Oveis Gharan and Cynthia Vinzant},
+  title   = {Log-concave polynomials {III}: {Mason's} ultra-log-concavity conjecture for independent sets of matroids},
+  journal = {Proceedings of the American Mathematical Society},
+  year    = {2024},
+  doi     = {10.1090/proc/16724},
+  note    = {\texttt{arXiv:1811.01600}}
+}
+
+@article{cryan2021modified,
+  author  = {Mary Cryan and Heng Guo and Giorgos Mousa},
+  title   = {Modified log-{Sobolev} inequalities for strongly log-concave distributions},
+  journal = {The Annals of Probability},
+  volume  = {49},
+  number  = {1},
+  pages   = {506--525},
+  year    = {2021},
+  doi     = {10.1214/20-AOP1453},
+  note    = {\texttt{arXiv:1903.06081}}
+}
+
+@article{linial2000deterministic,
+  author  = {Nathan Linial and Alex Samorodnitsky and Avi Wigderson},
+  title   = {A Deterministic Strongly Polynomial Algorithm for Matrix Scaling and Approximate Permanents},
+  journal = {Combinatorica},
+  volume  = {20},
+  number  = {4},
+  pages   = {545--568},
+  year    = {2000},
+  doi     = {10.1007/s004930070007}
+}
+
+@article{gurvits2008vanderwaerden,
+  author  = {Leonid Gurvits},
+  title   = {Van der {Waerden}/{Schrijver--Valiant} like Conjectures and Stable (aka Hyperbolic) Homogeneous Polynomials: One Theorem for all},
+  journal = {Electronic Journal of Combinatorics},
+  volume  = {15},
+  number  = {1},
+  year    = {2008},
+  doi     = {10.37236/790}
+}
+
+@article{jerrum2004polynomial,
+  author  = {Mark Jerrum and Alistair Sinclair and Eric Vigoda},
+  title   = {A polynomial-time approximation algorithm for the permanent of a matrix with nonnegative entries},
+  journal = {Journal of the ACM},
+  volume  = {51},
+  number  = {4},
+  pages   = {671--697},
+  year    = {2004},
+  doi     = {10.1145/1008731.1008738}
+}
+
+@article{aaronson2013computational,
+  author  = {Scott Aaronson and Alex Arkhipov},
+  title   = {The Computational Complexity of Linear Optics},
+  journal = {Theory of Computing},
+  volume  = {9},
+  number  = {1},
+  pages   = {143--252},
+  year    = {2013},
+  doi     = {10.4086/toc.2013.v009a004},
+  note    = {Prelim.\ \emph{STOC} 2011, \texttt{DOI:10.1145/1993636.1993682}; \texttt{arXiv:1011.3245}}
+}
+
+% --- Quasi-NC matching, laminar blossom isolation, Kasteleyn NC (#734) ---
+@article{fenner2021bipartite,
+  author  = {Stephen Fenner and Rohit Gurjar and Thomas Thierauf},
+  title   = {Bipartite Perfect Matching is in {Quasi-NC}},
+  journal = {SIAM Journal on Computing},
+  volume  = {50},
+  number  = {3},
+  pages   = {STOC16-218--STOC16-235},
+  year    = {2021},
+  doi     = {10.1137/16M1097870},
+  note    = {Prelim.\ \emph{STOC} 2016, \texttt{DOI:10.1145/2897518.2897564}; \texttt{arXiv:1601.06319v2}}
+}
+
+@article{gurjar2020linear,
+  author  = {Rohit Gurjar and Thomas Thierauf},
+  title   = {Linear Matroid Intersection is in {Quasi-NC}},
+  journal = {computational complexity},
+  volume  = {29},
+  number  = {2},
+  eid     = {9},
+  year    = {2020},
+  doi     = {10.1007/s00037-020-00200-z},
+  note    = {Prelim.\ \emph{STOC} 2017, \texttt{DOI:10.1145/3055399.3055440}}
+}
+
+@inproceedings{svensson2017matching,
+  author    = {Ola Svensson and Jakub Tarnawski},
+  title     = {The Matching Problem in General Graphs Is in {Quasi-NC}},
+  booktitle = {Proceedings of the 58th Annual IEEE Symposium on Foundations of Computer Science (FOCS 2017)},
+  pages     = {696--707},
+  year      = {2017},
+  doi       = {10.1109/FOCS.2017.70},
+  note      = {\texttt{arXiv:1704.01929v2}}
+}
+
+@article{anari2020planar,
+  author  = {Nima Anari and Vijay V. Vazirani},
+  title   = {Planar Graph Perfect Matching Is in {NC}},
+  journal = {Journal of the ACM},
+  volume  = {67},
+  number  = {4},
+  pages   = {1--34},
+  year    = {2020},
+  doi     = {10.1145/3397504},
+  note    = {Prelim.\ \emph{FOCS} 2018, \texttt{DOI:10.1109/FOCS.2018.00068}; \texttt{arXiv:1709.07822v4}}
+}
+
+@inproceedings{eppstein2019nc,
+  author    = {David Eppstein and Vijay V. Vazirani},
+  title     = {{NC} Algorithms for Computing a Perfect Matching, the Number of Perfect Matchings, and a Maximum Flow in One-Crossing-Minor-Free Graphs},
+  booktitle = {Proceedings of the 31st ACM Symposium on Parallelism in Algorithms and Architectures (SPAA 2019)},
+  pages     = {23--30},
+  year      = {2019},
+  doi       = {10.1145/3323165.3323206}
+}
+
+@article{rothvoss2017matching,
+  author  = {Thomas Rothvo\ss},
+  title   = {The Matching Polytope Has Exponential Extension Complexity},
+  journal = {Journal of the ACM},
+  volume  = {64},
+  number  = {6},
+  pages   = {41:1--41:19},
+  year    = {2017},
+  doi     = {10.1145/3127497},
+  note    = {Prelim.\ \emph{STOC} 2014, \texttt{DOI:10.1145/2591796.2591834}}
+}
+
+@misc{chatterjee2026bipartite,
+  author       = {Abhranil Chatterjee and Sumanta Ghosh and Rohit Gurjar and Roshan Raj and Thomas Thierauf},
+  title        = {Bipartite Matching is in {NC}},
+  howpublished = {Electronic Colloquium on Computational Complexity (ECCC) Report \texttt{TR26-100}, Rev.~\#2},
+  month        = jul,
+  year         = {2026},
+  url          = {https://eccc.weizmann.ac.il/report/2026/100/}
+}
+
+% --- Structured PIT: Saxena diagonal duality, BMS Jacobian, DDS log-derivative (#735) ---
+@inproceedings{saxena2008diagonal,
+  author    = {Nitin Saxena},
+  title     = {Diagonal Circuit Identity Testing and Lower Bounds},
+  booktitle = {Automata, Languages and Programming (ICALP 2008)},
+  series    = {Lecture Notes in Computer Science},
+  pages     = {60--71},
+  publisher = {Springer},
+  year      = {2008},
+  doi       = {10.1007/978-3-540-70575-8_6}
+}
+
+@article{saraf2018blackbox,
+  author  = {Shubhangi Saraf and Ilya Volkovich},
+  title   = {Black-Box Identity Testing of Depth-4 Multilinear Circuits},
+  journal = {Combinatorica},
+  volume  = {38},
+  number  = {5},
+  pages   = {1205--1238},
+  year    = {2018},
+  doi     = {10.1007/s00493-016-3460-4},
+  note    = {Prelim.\ \emph{STOC} 2011, \texttt{DOI:10.1145/1993636.1993693}}
+}
+
+@article{beecken2013algebraic,
+  author  = {Malte Beecken and Johannes Mittmann and Nitin Saxena},
+  title   = {Algebraic independence and blackbox identity testing},
+  journal = {Information and Computation},
+  volume  = {222},
+  pages   = {2--19},
+  year    = {2013},
+  doi     = {10.1016/j.ic.2012.10.004},
+  note    = {\texttt{arXiv:1111.0582v1}}
+}
+
+@article{agrawal2016jacobian,
+  author  = {Manindra Agrawal and Chandan Saha and Ramprasad Saptharishi and Nitin Saxena},
+  title   = {Jacobian Hits Circuits: Hitting Sets, Lower Bounds for Depth-{$D$} Occur-{$k$} Formulas and Depth-3 Transcendence Degree-{$k$} Circuits},
+  journal = {SIAM Journal on Computing},
+  volume  = {45},
+  number  = {4},
+  pages   = {1533--1562},
+  year    = {2016},
+  doi     = {10.1137/130910725},
+  note    = {\texttt{ECCC:TR11-046}}
+}
+
+@inproceedings{dvir2012separating,
+  author    = {Zeev Dvir and Guillaume Malod and Sylvain Perifel and Amir Yehudayoff},
+  title     = {Separating multilinear branching programs and formulas},
+  booktitle = {Proceedings of the 44th Annual ACM Symposium on Theory of Computing (STOC 2012)},
+  pages     = {615--624},
+  year      = {2012},
+  doi       = {10.1145/2213977.2214034}
+}
+
+@inproceedings{dutta2021deterministic,
+  author    = {Pranjal Dutta and Prateek Dwivedi and Nitin Saxena},
+  title     = {Deterministic Identity Testing Paradigms for Bounded Top-Fanin Depth-4 Circuits},
+  booktitle = {Proceedings of the 36th Computational Complexity Conference (CCC 2021)},
+  series    = {LIPIcs},
+  volume    = {200},
+  pages     = {11:1--11:27},
+  year      = {2021},
+  doi       = {10.4230/LIPIcs.CCC.2021.11},
+  note      = {\emph{SIAM J.\ Comput.} 2023 version: \texttt{arXiv:2304.11325v1}}
+}
+
+@inproceedings{kumar2016sums,
+  author    = {Mrinal Kumar and Shubhangi Saraf},
+  title     = {Sums of Products of Polynomials in Few Variables: Lower Bounds and Polynomial Identity Testing},
+  booktitle = {Proceedings of the 31st Conference on Computational Complexity (CCC 2016)},
+  series    = {LIPIcs},
+  volume    = {50},
+  pages     = {35:1--35:29},
+  year      = {2016},
+  publisher = {Schloss Dagstuhl--Leibniz-Zentrum f\"ur Informatik},
+  doi       = {10.4230/LIPIcs.CCC.2016.35},
+  note      = {Preprint \texttt{arXiv:1504.06213v1}}
+}
+
+@misc{chen2026turing,
+  author       = {Yang Chen and Qianyi Wang and Ronghui Yang and Zhanhao Li and Yu Cong and Chen Zhang and Hangfan Zhang and Shao Zhang and Shuai Li and Toru Takisaka and Chao Xu and Yi Zhou and Zhihao Tang and Xiao Wang and Bo Zhang and Shuyue Hu},
+  title        = {Turing Agent: Agentic Formal Verification for Mathematical Research},
+  howpublished = {GitHub repository and arXiv preprint \texttt{arXiv:2611.21299}},
+  year         = {2026},
+  url          = {https://github.com/wangqy031216-cloud/turing-agent-formalizations},
+  note         = {Commit \texttt{ea972e65}, 159 Lean~4 files including characteristic-0 matrix hitting-point formalizations in \texttt{OAI/\allowbreak{}Algebra/\allowbreak{}FormulaHitting/*}}
+}
+
+% --- Analytic combinatorics, #NFA, non-holonomy, MacMahon / Lipshitz VNP chasm (#737) ---
+@book{flajolet2009analytic,
+  author    = {Philippe Flajolet and Robert Sedgewick},
+  title     = {Analytic Combinatorics},
+  publisher = {Cambridge University Press},
+  year      = {2009},
+  doi       = {10.1017/CBO9780511801655}
+}
+
+@inproceedings{bostan2007differential,
+  author    = {Alin Bostan and Fr\'ed\'eric Chyzak and Bruno Salvy and Gr\'egoire Lecerf and \'Eric Schost},
+  title     = {Differential equations for algebraic functions},
+  booktitle = {Proceedings of the 2007 International Symposium on Symbolic and Algebraic Computation (ISSAC 2007)},
+  pages     = {25--32},
+  year      = {2007},
+  doi       = {10.1145/1277548.1277553},
+  note      = {\texttt{arXiv:cs/0703121}}
+}
+
+@article{bostan2007linear,
+  author  = {Alin Bostan and Pierrick Gaudry and \'Eric Schost},
+  title   = {Linear Recurrences with Polynomial Coefficients and Application to Integer Factorization and {Cartier--Manin} Operator},
+  journal = {SIAM Journal on Computing},
+  volume  = {36},
+  number  = {6},
+  pages   = {1777--1806},
+  year    = {2007},
+  doi     = {10.1137/S0097539704443793}
+}
+
+@article{shamir1979factoring,
+  author  = {Adi Shamir},
+  title   = {Factoring numbers in {$O(\log n)$} arithmetic steps},
+  journal = {Information Processing Letters},
+  volume  = {8},
+  number  = {1},
+  pages   = {28--31},
+  year    = {1979},
+  doi     = {10.1016/0020-0190(79)90087-5}
+}
+
+@article{karp1989monte,
+  author  = {Richard M. Karp and Michael Luby and Neal Madras},
+  title   = {{Monte-Carlo} approximation algorithms for enumeration problems},
+  journal = {Journal of Algorithms},
+  volume  = {10},
+  number  = {3},
+  pages   = {429--448},
+  year    = {1989},
+  doi     = {10.1016/0196-6774(89)90038-2}
+}
+
+@inproceedings{alvarez1990very,
+  author    = {Carme \'Alvarez and Birgit Jenner},
+  title     = {A very hard log-space counting class},
+  booktitle = {Proceedings of the Fifth Annual Structure in Complexity Theory Conference (SCT 1990)},
+  pages     = {154--168},
+  year      = {1990},
+  doi       = {10.1109/sct.1990.113964}
+}
+
+@article{arenas2021nfa,
+  author  = {Marcelo Arenas and Luis Alberto Croquevielle and Rajesh Jayaram and Cristian Riveros},
+  title   = {{$\#\mathrm{NFA}$} Admits an {FPRAS}: Efficient Enumeration, Counting, and Uniform Generation for Logspace Classes},
+  journal = {Journal of the ACM},
+  volume  = {68},
+  number  = {6},
+  pages   = {1--40},
+  year    = {2021},
+  doi     = {10.1145/3477045}
+}
+
+@article{flajolet1987analytic,
+  author  = {Philippe Flajolet},
+  title   = {Analytic models and ambiguity of context-free languages},
+  journal = {Theoretical Computer Science},
+  volume  = {49},
+  number  = {2--3},
+  pages   = {283--309},
+  year    = {1987},
+  doi     = {10.1016/0304-3975(87)90011-9}
+}
+
+@article{lipshitz1988diagonal,
+  author  = {Leonard Lipshitz},
+  title   = {The diagonal of a {$D$}-finite power series is {$D$}-finite},
+  journal = {Journal of Algebra},
+  volume  = {113},
+  number  = {2},
+  pages   = {373--378},
+  year    = {1988},
+  doi     = {10.1016/0021-8693(88)90166-4}
+}
+
+@article{malod2008characterizing,
+  author  = {Guillaume Malod and Natacha Portier},
+  title   = {Characterizing {Valiant's} algebraic complexity classes},
+  journal = {Journal of Complexity},
+  volume  = {24},
+  number  = {1},
+  pages   = {16--38},
+  year    = {2008},
+  doi     = {10.1016/j.jco.2006.09.006}
+}
+
+% --- Symmetric algebraic circuits, CPT, rank logic, bounded-degree EPC (#738) ---
+@article{lichter2023separating,
+  author  = {Moritz Lichter},
+  title   = {Separating Rank Logic from Polynomial Time},
+  journal = {Journal of the ACM},
+  volume  = {70},
+  number  = {2},
+  pages   = {1--53},
+  year    = {2023},
+  doi     = {10.1145/3572918},
+  note    = {\texttt{arXiv:2104.12999}}
+}
+
+@inproceedings{pago2023finite,
+  author    = {Benedikt Pago},
+  title     = {Finite Model Theory and Proof Complexity Revisited: Distinguishing Graphs in Choiceless Polynomial Time and the Extended Polynomial Calculus},
+  booktitle = {31st EACSL Annual Conference on Computer Science Logic (CSL 2023)},
+  series    = {LIPIcs},
+  volume    = {252},
+  pages     = {31:1--31:19},
+  year      = {2023},
+  doi       = {10.4230/LIPIcs.CSL.2023.31},
+  note      = {\texttt{arXiv:2206.05086}}
+}
+
+@inproceedings{dawar2026symmetric,
+  author    = {Anuj Dawar and Benedikt Pago and Tim Seppelt},
+  title     = {Symmetric Algebraic Circuits and Homomorphism Polynomials},
+  booktitle = {Proceedings of the 17th Innovations in Theoretical Computer Science Conference (ITCS 2026)},
+  series    = {LIPIcs},
+  volume    = {362},
+  pages     = {46:1--46:15},
+  year      = {2026},
+  doi       = {10.4230/LIPIcs.ITCS.2026.46},
+  note      = {\texttt{arXiv:2502.06740}}
 }
