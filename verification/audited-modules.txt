@@ -176,6 +176,7 @@ PNP.ArithmeticSquareRows
 PNP.ArithmeticTapeValidity
 PNP.ArithmeticTapeWords
 PNP.ArithmeticTranslation
+PNP.ArkhipovMerminPeresNonPlanarLB
 PNP.Arora98MetricPerturbationCore
 PNP.Arora98ShiftedQuadtreeAndPatchingCore
 PNP.Arora98StructureAndPTASTheorem
@@ -786,6 +787,7 @@ PNP.DFAMinimizationHopcroft71Atlas
 PNP.DFKO07BoundedFourierTailCore
 PNP.DFKO07FourierTailJuntaTheorem
 PNP.DFKO07LowDegreeJuntaApproxCore
+PNP.DGGMSpernerStabbingDepthCore
 PNP.DNFLearningPTFKS04Atlas
 PNP.DRNVRealCommRoundLifting
 PNP.DantchevMartinRhodesWeightedGameLB
@@ -809,6 +811,7 @@ PNP.Depth3ThresholdCircuitCore
 PNP.Depth3ThresholdRW93Atlas
 PNP.Depth4IMMLowerBoundAtlas
 PNP.DepthReductionAllenderHertrampf94Atlas
+PNP.DerksenMakamMatrixSemiInvariantsCore
 PNP.DeterminantIdentitiesProofAtlas
 PNP.DeterministicLiftingAndPartitionAtlas
 PNP.DeterministicQueryLiftingCore
@@ -1022,6 +1025,7 @@ PNP.GGKSResolutionLifting
 PNP.GHRThresholdDepthHierarchyTheorem
 PNP.GHRWeightBoundMurogaCore
 PNP.GHRWeightedToUnweightedMajCore
+PNP.GIMOWWMulmuleyNNLAndNullConeBarrier
 PNP.GJ78NumberProblemAndPseudoPolyCore
 PNP.GJ78StrongNPAndFPTASBarrierTheorem
 PNP.GJ78ThreePartitionReductionCore
@@ -1078,6 +1082,7 @@ PNP.GamesAgainstNaturePapadimitriou85Atlas
 PNP.GedankenExperimentsMoore56Atlas
 PNP.GeneralCFGParsingEarley70Atlas
 PNP.GeneralFregeSystemsAndBasesCore
+PNP.GlaserPfetschUnboundedSPLBCore
 PNP.GodelProofLengthAndSkeletonCore
 PNP.GodelSpeedupAndProofLengthAtlas
 PNP.Gold67InductiveInferenceCore
@@ -1209,6 +1214,7 @@ PNP.IPSWireEliminationSwitching
 PNP.IPZSERFReductionsAndETHSETH
 PNP.IPZSparsificationCore
 PNP.IPZSparsificationLemmaBounds
+PNP.IQSArbitraryCharNonCommRankCore
 PNP.IRCalcCore
 PNP.IRMCalcCore
 PNP.IRMCircuitExtraction
@@ -1267,6 +1273,7 @@ PNP.IntuitionisticS12Core
 PNP.IntuitionisticSequentLJAndHarropCore
 PNP.IntuitionisticVsClassicalFregeSeparation
 PNP.InvariancePrincipleMOO10Atlas
+PNP.InvariantPITAndNullConeAtlas
 PNP.IteratedMatrixMultCore
 PNP.JVV86ApproxCountFromSamplerCore
 PNP.JVV86CountSampleEquivTheorem
@@ -1465,6 +1472,7 @@ PNP.Lipton91AvgToWorstPermCore
 PNP.Lipton91PermAverageCaseHardTheorem
 PNP.Lipton91PermRandomSelfRedCore
 PNP.ListDecodingPRGSTV01Atlas
+PNP.LocalCommNCFormulaIPSCore
 PNP.LocalCorrectness
 PNP.LocalImprovementBoundedArithAtlas
 PNP.LocallyComputableExtractorsVadhan04Atlas
@@ -1487,6 +1495,12 @@ PNP.Lutz92AEHighCircuitMeasureCore
 PNP.Lutz92ExplicitAEWitnessCore
 PNP.Lutz92SharpnessAndWitnessTheorem
 PNP.Lutz92SpaceBoundedMeasureAndCircuitCore
+PNP.Lutz97Delta2MeasureAndLownessCore
+PNP.Lutz97ExtendedLownessCore
+PNP.Lutz97MeasureAndDiagonalizationCore
+PNP.Lutz97RandomnessAndLowCollapseCore
+PNP.Lutz97SharpnessAndWitnessTheorem
+PNP.Lutz97UniversalMeasureMartingaleCore
 PNP.Lynch75OracleCostAndBiImmunityCore
 PNP.Lynch75OracleSpeedupAndSparseReductionCore
 PNP.Lynch75SharpnessAndWitnessTheorem
@@ -1508,6 +1522,7 @@ PNP.MachineAlgebrizationCore
 PNP.MaltsevLinearCSPLowerBounds
 PNP.MaltsevLinearCSPSeparations
 PNP.MaltsevLinearCSPSeparationsCore
+PNP.MatchingEFAndUnboundedSPAtlas
 PNP.MatchingVectorBBR94CodesCore
 PNP.MatrixMulTensorRankHK71Atlas
 PNP.MatrixProductLBRaz03Atlas
@@ -1520,6 +1535,7 @@ PNP.McM56UniqueDecodabilityCore
 PNP.McN66DeterministicMullerCore
 PNP.McN66DeterminizationCore
 PNP.McN66OmegaAcceptanceHierarchyTheorem
+PNP.MeasureLownessDelta2PLutz97Atlas
 PNP.MemoizedDPLLAndCachingAtlas
 PNP.MerlinArthurProofSystemsAndCollapse
 PNP.MethodOfApproximationsBarrierAtlas
@@ -1641,6 +1657,7 @@ PNP.NonCommDivisionAndCircuitAtlas
 PNP.NonCommDivisionCircuitsCore
 PNP.NonCommutativeFormulaAndABPCore
 PNP.NonCommutativeFormulaIPSAndEFSim
+PNP.NonlocalGamesAndNCIPSAtlas
 PNP.NonnegativeJuntasGLMWZAtlas
 PNP.NonrelativizingSepBFT98Atlas
 PNP.NordstromClauseSpaceProjectionEngine
@@ -1958,6 +1975,7 @@ PNP.QuantifiedPropBoundedArithKP90Atlas
 PNP.QuantifiedRATProofSystemCore
 PNP.QuantumCommSimulationBCW98Atlas
 PNP.QuantumInteractiveCommRaz99Atlas
+PNP.QuantumKikuchiPauliNCSosCore
 PNP.QuantumMagicHierarchyAndPRALBarrierCore
 PNP.QuantumNaturalProofsAndNLTSAtlas
 PNP.QuantumOneWayCommGKKRW08Atlas
@@ -2170,6 +2188,7 @@ PNP.RossmanDistConnFormulaLowerBound
 PNP.RossmanPathsetFormulaMeasureCore
 PNP.RossmanQuasiSunflowersAndBoundedApprox
 PNP.RossmanThresholdGraphPatternCore
+PNP.RothvossMatchingPolytopeEFLBCore
 PNP.S12AndT12ToGProofCompiler
 PNP.S12FreeCutElimination
 PNP.S12FreeCutEliminationCore
