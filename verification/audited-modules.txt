@@ -145,6 +145,8 @@ PNP.AlmostEverywhereHighLutz92Atlas
 PNP.AlogtimeAndBFVPCore
 PNP.AlonBoppanaSunflowerApproxCore
 PNP.AlternationCKS81Atlas
+PNP.AnalyticCombinatoricsAndVNPChasmAtlas
+PNP.AnalyticDFiniteAndAlgebraicSeriesCore
 PNP.Ang87DFAMyhillNerodeCore
 PNP.Ang87LStarLearningTheorem
 PNP.Ang87ObservationTableCore
@@ -380,6 +382,7 @@ PNP.BenSassonTreeVsDAGSpaceCore
 PNP.Ber76CompleteSetStructureCore
 PNP.Ber76MachineAndSpeedupModelCore
 PNP.Ber76SharpnessAndWitnessTheorem
+PNP.BerkholzGroheSymmetryPCAndMaschkeCore
 PNP.BerkholzResolutionWidthHardness
 PNP.BerkowitzNC2DeterminantCore
 PNP.Berman80AlternatingComplexityTheorem
@@ -910,6 +913,7 @@ PNP.ElusiveFunctionsArithmeticAtlas
 PNP.ElusivePolynomialMapsCore
 PNP.EnumerationReliabilityValiant79Atlas
 PNP.EqualityTransport
+PNP.EquivariantSoSAndProofSymmetryAtlas
 PNP.EstebanToranStrahlerTreeSpace
 PNP.EuclideanTSPPTASArora98Atlas
 PNP.ExactDFALearningAngluin87Atlas
@@ -1117,6 +1121,7 @@ PNP.GraphBijectivePHPExpanderResLB
 PNP.GraphBranchWidthAndTreeWidthCore
 PNP.GraphColoringAndHajosEFAtlas
 PNP.GraphColoringProofComplexityAtlas
+PNP.GraphDensityNonSoSAndBRSTCore
 PNP.GraphIndependentSetProofComplexityAtlas
 PNP.GraphKColoringCNFCore
 PNP.GraphOrderingPrincipleCore
@@ -1496,6 +1501,7 @@ PNP.LinearAndInputResSeparations
 PNP.LinearBoundedAutomataKuroda64Atlas
 PNP.LinearSelectionBFPRT73Atlas
 PNP.LinearTimeDetVsNondetPPST83Atlas
+PNP.LipshitzDiagonalAndMacMahonVNPChasm
 PNP.Lipton91AvgToWorstPermCore
 PNP.Lipton91PermAverageCaseHardTheorem
 PNP.Lipton91PermRandomSelfRedCore
@@ -1546,6 +1552,7 @@ PNP.MS72RegexWithSquaringCore
 PNP.MZ13DecisionTreeRegularityCore
 PNP.MZ13PRGForPTFTheorem
 PNP.MZ13RegularPTFAndInvarianceCore
+PNP.MacMahonMasterVNPChasmCore
 PNP.MachineAlgebrizationBarrier
 PNP.MachineAlgebrizationCore
 PNP.MaltsevLinearCSPLowerBounds
@@ -1648,6 +1655,7 @@ PNP.MultivariateHenselFactorLifting
 PNP.Myhill55CreativeCompletenessTheorem
 PNP.Myhill55IsomorphismTheoremCore
 PNP.Myhill55ReducibilityAndIsoCore
+PNP.NFAHardnessACJRAndNonHolonomyCore
 PNP.NOFThresholdSimulationCore
 PNP.NPHardnessAmpODonnell04Atlas
 PNP.NPInPPolyProvabilityAtlas
@@ -2369,6 +2377,7 @@ PNP.SparseCompleteSetsFortune79Atlas
 PNP.SparseIdentityTestingKS01Atlas
 PNP.SparsePolyInterpBenOrTiwari88Atlas
 PNP.SparsificationAndFineGrainedETHAtlas
+PNP.SpechtSymmetryAdaptedSoSCore
 PNP.SpectralIndependenceCore
 PNP.SpiraFormulaBalancing
 PNP.SqrtSpaceTimeSimulationRW25Atlas

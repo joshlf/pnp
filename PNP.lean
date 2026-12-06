@@ -145,6 +145,8 @@ import PNP.AlmostEverywhereHighLutz92Atlas
 import PNP.AlogtimeAndBFVPCore
 import PNP.AlonBoppanaSunflowerApproxCore
 import PNP.AlternationCKS81Atlas
+import PNP.AnalyticCombinatoricsAndVNPChasmAtlas
+import PNP.AnalyticDFiniteAndAlgebraicSeriesCore
 import PNP.Ang87DFAMyhillNerodeCore
 import PNP.Ang87LStarLearningTheorem
 import PNP.Ang87ObservationTableCore
@@ -379,6 +381,7 @@ import PNP.BenSassonTreeVsDAGSpaceCore
 import PNP.Ber76CompleteSetStructureCore
 import PNP.Ber76MachineAndSpeedupModelCore
 import PNP.Ber76SharpnessAndWitnessTheorem
+import PNP.BerkholzGroheSymmetryPCAndMaschkeCore
 import PNP.BerkholzResolutionWidthHardness
 import PNP.BerkowitzNC2DeterminantCore
 import PNP.Berman80AlternatingComplexityTheorem
@@ -909,6 +912,7 @@ import PNP.ElusiveFunctionsArithmeticAtlas
 import PNP.ElusivePolynomialMapsCore
 import PNP.EnumerationReliabilityValiant79Atlas
 import PNP.EqualityTransport
+import PNP.EquivariantSoSAndProofSymmetryAtlas
 import PNP.EstebanToranStrahlerTreeSpace
 import PNP.EuclideanTSPPTASArora98Atlas
 import PNP.ExactDFALearningAngluin87Atlas
@@ -1116,6 +1120,7 @@ import PNP.GraphBijectivePHPExpanderResLB
 import PNP.GraphBranchWidthAndTreeWidthCore
 import PNP.GraphColoringAndHajosEFAtlas
 import PNP.GraphColoringProofComplexityAtlas
+import PNP.GraphDensityNonSoSAndBRSTCore
 import PNP.GraphIndependentSetProofComplexityAtlas
 import PNP.GraphKColoringCNFCore
 import PNP.GraphOrderingPrincipleCore
@@ -1495,6 +1500,7 @@ import PNP.LinearAndInputResSeparations
 import PNP.LinearBoundedAutomataKuroda64Atlas
 import PNP.LinearSelectionBFPRT73Atlas
 import PNP.LinearTimeDetVsNondetPPST83Atlas
+import PNP.LipshitzDiagonalAndMacMahonVNPChasm
 import PNP.Lipton91AvgToWorstPermCore
 import PNP.Lipton91PermAverageCaseHardTheorem
 import PNP.Lipton91PermRandomSelfRedCore
@@ -1545,6 +1551,7 @@ import PNP.MS72RegexWithSquaringCore
 import PNP.MZ13DecisionTreeRegularityCore
 import PNP.MZ13PRGForPTFTheorem
 import PNP.MZ13RegularPTFAndInvarianceCore
+import PNP.MacMahonMasterVNPChasmCore
 import PNP.MachineAlgebrizationBarrier
 import PNP.MachineAlgebrizationCore
 import PNP.MaltsevLinearCSPLowerBounds
@@ -1647,6 +1654,7 @@ import PNP.MultivariateHenselFactorLifting
 import PNP.Myhill55CreativeCompletenessTheorem
 import PNP.Myhill55IsomorphismTheoremCore
 import PNP.Myhill55ReducibilityAndIsoCore
+import PNP.NFAHardnessACJRAndNonHolonomyCore
 import PNP.NOFThresholdSimulationCore
 import PNP.NPHardnessAmpODonnell04Atlas
 import PNP.NPInPPolyProvabilityAtlas
@@ -2368,6 +2376,7 @@ import PNP.SparseCompleteSetsFortune79Atlas
 import PNP.SparseIdentityTestingKS01Atlas
 import PNP.SparsePolyInterpBenOrTiwari88Atlas
 import PNP.SparsificationAndFineGrainedETHAtlas
+import PNP.SpechtSymmetryAdaptedSoSCore
 import PNP.SpectralIndependenceCore
 import PNP.SpiraFormulaBalancing
 import PNP.SqrtSpaceTimeSimulationRW25Atlas
