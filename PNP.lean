@@ -337,6 +337,7 @@ import PNP.BT88PrimeEvaluationCore
 import PNP.BT88SolvableMonoidACC0Equiv
 import PNP.BT88SparsePolyInterpolationTheorem
 import PNP.BalancedTreeFregeDivConq
+import PNP.BarvinokTaylorLogZeroFreeCore
 import PNP.BasisFormulaBalancing
 import PNP.BatcherMonotoneThresholdProofs
 import PNP.BaurStrassenReverseGradientCore
@@ -788,6 +789,7 @@ import PNP.DFKO07FourierTailJuntaTheorem
 import PNP.DFKO07LowDegreeJuntaApproxCore
 import PNP.DGGMSpernerStabbingDepthCore
 import PNP.DNFLearningPTFKS04Atlas
+import PNP.DRMNPRMonotoneLiftingKRWCore
 import PNP.DRNVRealCommRoundLifting
 import PNP.DantchevMartinRhodesWeightedGameLB
 import PNP.DashLSPlusSDPInterpolation
@@ -1159,6 +1161,7 @@ import PNP.Hastad98FormulaShrinkCore
 import PNP.Hastad98RestrictionShrink2Core
 import PNP.HastadGridTseitinLowerBound
 import PNP.HastadGridTseitinSwitchingCore
+import PNP.HeilmannLiebMatchingsAndHardcoreFPTAS
 import PNP.HenkinDQBFAndDependencyCalc
 import PNP.HerbrandAndCutFreeLKCore
 import PNP.HesseAllenderBarringtonUniformIMUL
@@ -1426,6 +1429,7 @@ import PNP.LauriaNordstromColoringGroebnerLB
 import PNP.LearningToLowerBoundsFK09Atlas
 import PNP.LeastNumberPrincipleSeparations
 import PNP.Lee02BMMToCFGParsingTheorem
+import PNP.LeeYangIsingZeroAccumulationHardness
 import PNP.LeivantMarionTieredPSpace
 import PNP.LeivantMarionTieredPSpaceBridge
 import PNP.LeivantMarionTieredPSpaceCore
@@ -1535,6 +1539,7 @@ import PNP.McN66DeterministicMullerCore
 import PNP.McN66DeterminizationCore
 import PNP.McN66OmegaAcceptanceHierarchyTheorem
 import PNP.MeasureLownessDelta2PLutz97Atlas
+import PNP.MeirStrongCompositionKRWCore
 import PNP.MemoizedDPLLAndCachingAtlas
 import PNP.MerlinArthurProofSystemsAndCollapse
 import PNP.MethodOfApproximationsBarrierAtlas
@@ -2354,6 +2359,7 @@ import PNP.StrassenDivisionEliminationTheorem
 import PNP.StrassenHomogenizationCore
 import PNP.StrassenTruncatedSeriesInversionCore
 import PNP.StringSearchBoyerMoore77Atlas
+import PNP.StrongKRWAndFormulaDepthAtlas
 import PNP.StrongNPCompletenessGareyJohnson78Atlas
 import PNP.StrongNormalizationTait67Atlas
 import PNP.StronglyExpMonotoneSpanAtlas
@@ -2646,10 +2652,12 @@ import PNP.WordNormalization
 import PNP.WordPeriodicityFineWilf65Atlas
 import PNP.WordProblemsStockmeyerMeyer73Atlas
 import PNP.WorstToAverageMetaComplexityAtlas
+import PNP.WuMihajlinSofronovaTopANDCore
 import PNP.XORCommFourierSparsityCore
 import PNP.XORProtocolsHHLAtlas
 import PNP.YaoXORAndImpagliazzoHardcore
 import PNP.YapThirdLevelCollapseCore
+import PNP.ZeroFreePartitionAndPhaseAtlas
 import PNP.Zuck07DisperserAndFGLSSCore
 import PNP.Zuck07LinearDegreeCondenserCore
 import PNP.Zuck07MaxCliqueInapproxTheorem

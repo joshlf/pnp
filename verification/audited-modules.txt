@@ -338,6 +338,7 @@ PNP.BT88PrimeEvaluationCore
 PNP.BT88SolvableMonoidACC0Equiv
 PNP.BT88SparsePolyInterpolationTheorem
 PNP.BalancedTreeFregeDivConq
+PNP.BarvinokTaylorLogZeroFreeCore
 PNP.BasisFormulaBalancing
 PNP.BatcherMonotoneThresholdProofs
 PNP.BaurStrassenReverseGradientCore
@@ -789,6 +790,7 @@ PNP.DFKO07FourierTailJuntaTheorem
 PNP.DFKO07LowDegreeJuntaApproxCore
 PNP.DGGMSpernerStabbingDepthCore
 PNP.DNFLearningPTFKS04Atlas
+PNP.DRMNPRMonotoneLiftingKRWCore
 PNP.DRNVRealCommRoundLifting
 PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DashLSPlusSDPInterpolation
@@ -1160,6 +1162,7 @@ PNP.Hastad98FormulaShrinkCore
 PNP.Hastad98RestrictionShrink2Core
 PNP.HastadGridTseitinLowerBound
 PNP.HastadGridTseitinSwitchingCore
+PNP.HeilmannLiebMatchingsAndHardcoreFPTAS
 PNP.HenkinDQBFAndDependencyCalc
 PNP.HerbrandAndCutFreeLKCore
 PNP.HesseAllenderBarringtonUniformIMUL
@@ -1427,6 +1430,7 @@ PNP.LauriaNordstromColoringGroebnerLB
 PNP.LearningToLowerBoundsFK09Atlas
 PNP.LeastNumberPrincipleSeparations
 PNP.Lee02BMMToCFGParsingTheorem
+PNP.LeeYangIsingZeroAccumulationHardness
 PNP.LeivantMarionTieredPSpace
 PNP.LeivantMarionTieredPSpaceBridge
 PNP.LeivantMarionTieredPSpaceCore
@@ -1536,6 +1540,7 @@ PNP.McN66DeterministicMullerCore
 PNP.McN66DeterminizationCore
 PNP.McN66OmegaAcceptanceHierarchyTheorem
 PNP.MeasureLownessDelta2PLutz97Atlas
+PNP.MeirStrongCompositionKRWCore
 PNP.MemoizedDPLLAndCachingAtlas
 PNP.MerlinArthurProofSystemsAndCollapse
 PNP.MethodOfApproximationsBarrierAtlas
@@ -2355,6 +2360,7 @@ PNP.StrassenDivisionEliminationTheorem
 PNP.StrassenHomogenizationCore
 PNP.StrassenTruncatedSeriesInversionCore
 PNP.StringSearchBoyerMoore77Atlas
+PNP.StrongKRWAndFormulaDepthAtlas
 PNP.StrongNPCompletenessGareyJohnson78Atlas
 PNP.StrongNormalizationTait67Atlas
 PNP.StronglyExpMonotoneSpanAtlas
@@ -2647,10 +2653,12 @@ PNP.WordNormalization
 PNP.WordPeriodicityFineWilf65Atlas
 PNP.WordProblemsStockmeyerMeyer73Atlas
 PNP.WorstToAverageMetaComplexityAtlas
+PNP.WuMihajlinSofronovaTopANDCore
 PNP.XORCommFourierSparsityCore
 PNP.XORProtocolsHHLAtlas
 PNP.YaoXORAndImpagliazzoHardcore
 PNP.YapThirdLevelCollapseCore
+PNP.ZeroFreePartitionAndPhaseAtlas
 PNP.Zuck07DisperserAndFGLSSCore
 PNP.Zuck07LinearDegreeCondenserCore
 PNP.Zuck07MaxCliqueInapproxTheorem
