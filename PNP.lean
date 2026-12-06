@@ -87,6 +87,7 @@ import PNP.APC1RandomizedComplexity
 import PNP.APC1WitnessingAndPPLS
 import PNP.APC1WitnessingCore
 import PNP.APC2HigherApproxCounting
+import PNP.AR05FourierLatticeSmoothingCore
 import PNP.ARZ99RA00SPLIsolationAndPMCore
 import PNP.AS94DependencyOrderAndSharpnessTheorem
 import PNP.AS94OrderMartingaleAndPMeasureCore
@@ -698,6 +699,7 @@ import PNP.CKLMUniformityAndHittingCore
 import PNP.CKSAPTimeEqPSPACETheorem
 import PNP.CKSAlternatingTMCore
 import PNP.CKSAlternatingTimeVsSpaceCore
+import PNP.CLORS23IOPolyPseudodeterministicPrimesTheorem
 import PNP.CM81LookingBackDiagonalizationCore
 import PNP.CM81MachineAndRedModelCore
 import PNP.CM81SharpnessAndWitnessTheorem
@@ -721,6 +723,7 @@ import PNP.CT19HardnessAmplificationTC0Core
 import PNP.CT19TC0BootstrappingCore
 import PNP.CT19ThresholdBootstrappingTheorem
 import PNP.CTLModelCheckingCES86Atlas
+import PNP.CTW23DerandomizationVsRefutationCore
 import PNP.CW85BoundedQuantAndExistentialsCore
 import PNP.CW85SoundnessAndVarianceTheorem
 import PNP.CW85SubtypingAndRecordsCore
@@ -1161,6 +1164,7 @@ import PNP.GG69TrioAndTransducerCore
 import PNP.GGKSResolutionLifting
 import PNP.GGKT05IncompressiblePermutationCore
 import PNP.GGKT05PRGAndCommitmentQueryLBCore
+import PNP.GGR13PseudodeterministicQueryAndClassCore
 import PNP.GHISLowerHammingSignRankCore
 import PNP.GHRThresholdDepthHierarchyTheorem
 import PNP.GHRWeightBoundMurogaCore
@@ -1228,9 +1232,11 @@ import PNP.GameInductionAndKTurnSearchCore
 import PNP.GameTreeQueryComplexitySW86Atlas
 import PNP.GamesAgainstNaturePapadimitriou85Atlas
 import PNP.GapHittingSetAndMPWETHCore
+import PNP.GapSVPGapCVPInNPInterCoNPTheorem
 import PNP.GedankenExperimentsMoore56Atlas
 import PNP.GeneralCFGParsingEarley70Atlas
 import PNP.GeneralFregeSystemsAndBasesCore
+import PNP.GeometricIPSSubsystemLowerBound
 import PNP.GlaserPfetschUnboundedSPLBCore
 import PNP.GoIPartialInvolutionTraceCore
 import PNP.GoIReversibleCatalyticAndNC1Atlas
@@ -1291,6 +1297,9 @@ import PNP.HHLAffineSubspaceFourierCore
 import PNP.HHLMonochromaticSubspaceDischarge
 import PNP.HHLXORProtocolToPDTReduction
 import PNP.HHMBorsukUlamSignRankCore
+import PNP.HHP93CanonicalFormsAndDecideCore
+import PNP.HHP93DependentLambdaPiCore
+import PNP.HHP93HOASAdequacyAndSubjectRedTheorem
 import PNP.HK71BilinearTensorRankCore
 import PNP.HK71StrassenRank7UpperCore
 import PNP.HK71TwoByTwoRankSevenTheorem
@@ -1632,6 +1641,8 @@ import PNP.Landin64SECDMachineCore
 import PNP.LandsbergOttavianiMatMulBorderLB
 import PNP.LanguageTransport
 import PNP.LarsenWilliamsOMvPolyMethodCore
+import PNP.LatticeNPInterCoNPAndBarriersAtlas
+import PNP.LatticeNonHardnessCollapseBarriersCore
 import PNP.LauriaNordstromColoringGroebnerLB
 import PNP.LearningToLowerBoundsFK09Atlas
 import PNP.LeastNumberPrincipleSeparations
@@ -1693,6 +1704,7 @@ import PNP.LocallyComputableExtractorsVadhan04Atlas
 import PNP.LogApproxRankRefutationAtlas
 import PNP.LogRankVsCommNW95Atlas
 import PNP.LogicProgrammingVanEmdenKowalski76Atlas
+import PNP.LogicalFrameworkHHP93Atlas
 import PNP.LogspaceVsPolyReductionsBST93Atlas
 import PNP.LongDistanceQResCore
 import PNP.LookingBackStructureCM81Atlas
@@ -1704,6 +1716,8 @@ import PNP.LovettAnalyticSubadditivityAndPRBound
 import PNP.LovettDiscrepancyAndRankCore
 import PNP.LovettLargeMonochromaticRectCore
 import PNP.LovettRootRankProtocolTheorem
+import PNP.LowDepthAndGeometricIPSBridgeAtlas
+import PNP.LowDepthTensorSubsetSumIPSLB
 import PNP.LowDiscrepancyGadgetCore
 import PNP.LowDiscrepancyLiftingCFKMPAtlas
 import PNP.Luks82BoundedDegreeColorIsoCore
@@ -1900,6 +1914,7 @@ import PNP.NisanWigdersonESymDepth3LB
 import PNP.NisanZuckermanBlockSourcePRG
 import PNP.NisanZuckermanExtractorCore
 import PNP.NisanZuckermanRLVsSpacePRG
+import PNP.NonBlackBoxRefutationAndPseudodeterminismAtlas
 import PNP.NonBlackBoxWitnessingAndS2EAtlas
 import PNP.NonClassicalFregeFrontierAtlas
 import PNP.NonCommABPNisan91Atlas
@@ -2488,6 +2503,15 @@ import PNP.RossmanPathsetPotentialLBCore
 import PNP.RossmanQuasiSunflowersAndBoundedApprox
 import PNP.RossmanThresholdGraphPatternCore
 import PNP.RothvossMatchingPolytopeEFLBCore
+import PNP.Ruzzo81AtlasComplexityHelpers
+import PNP.Ruzzo81AtlasComplexityHelpersB
+import PNP.Ruzzo81AtlasHelpers
+import PNP.Ruzzo81AtlasSavitchHelpers
+import PNP.Ruzzo81AtlasSavitchHelpersB
+import PNP.Ruzzo81AtlasSimHelpers
+import PNP.Ruzzo81CircuitATMSimulationCore
+import PNP.Ruzzo81UniformCircuitCore
+import PNP.Ruzzo81UniformNCCharacterizationTheorem
 import PNP.S12AndT12ToGProofCompiler
 import PNP.S12FreeCutElimination
 import PNP.S12FreeCutEliminationCore
@@ -2800,6 +2824,7 @@ import PNP.UnconditionalXORToPDTAtlas
 import PNP.UnextractableInvariants
 import PNP.UnifiedPropositionalSpaceABSRWAtlas
 import PNP.UniformAC0DerandAjtaiWigderson85Atlas
+import PNP.UniformCircuitComplexityRuzzo81Atlas
 import PNP.UniformDerandIW01Atlas
 import PNP.UniformDiagSchoning82Atlas
 import PNP.UniformEPrMANearMaxBounds
@@ -2870,6 +2895,7 @@ import PNP.VLMultiRunCore
 import PNP.VLVNLSecondOrderAxioms
 import PNP.VLVNLSecondOrderCore
 import PNP.VLVNLUpperInclusions
+import PNP.VNC0HittingSetGeneratorCore
 import PNP.VNC1AndQuantifiedPropAtlas
 import PNP.VNC1FregeReflection
 import PNP.VNC1FregeReflectionCore

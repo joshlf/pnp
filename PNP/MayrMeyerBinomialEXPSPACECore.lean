@@ -184,7 +184,7 @@ theorem predCoeffSum_add {F : Type} [CommRing F] {n : Nat}
   have hca : (p + q).coeff μ = p.coeff μ + q.coeff μ := by
     rw [AddMonoidAlgebra.coeff_add, Finsupp.add_apply]
   rw [hca]
-  split_ifs <;> ring
+  split_ifs <;> simp [add_zero]
 
 /-- Finite-sum linearity of `predCoeffSum`. -/
 theorem predCoeffSum_sum {F : Type} [CommRing F] {n : Nat} {ι : Type}
@@ -203,7 +203,7 @@ theorem predCoeffSum_smul {F : Type} [CommRing F] {n : Nat}
   rw [Finset.mul_sum]
   refine Finset.sum_congr rfl fun μ _ => ?_
   rw [MvPolynomial.coeff_smul, smul_eq_mul]
-  split_ifs <;> ring
+  split_ifs <;> simp [mul_zero]
 
 /-- Value of `predCoeffSum` on a single monomial `MvPolynomial.monomial μ c`. -/
 theorem predCoeffSum_monomial {F : Type} [CommRing F] {n : Nat}
@@ -241,7 +241,7 @@ theorem classCoeffSum_monomial_mul_rule {F : Type} [CommRing F] {n : Nat}
       -predCoeffSum F (BinomialCongr rules α) (MvPolynomial.monomial (δ + r.rhs) (1 : F)) := by
     have hsm : (-1 : F) • MvPolynomial.monomial (δ + r.rhs) (1 : F) =
         -MvPolynomial.monomial (δ + r.rhs) (1 : F) := by simp
-    rw [← hsm, predCoeffSum_smul]; ring
+    rw [← hsm, predCoeffSum_smul, neg_one_mul]
   rw [hneg, predCoeffSum_monomial, predCoeffSum_monomial]
   have hiff : BinomialCongr rules α (δ + r.lhs) ↔ BinomialCongr rules α (δ + r.rhs) :=
     ⟨fun h => .trans h (.step_fwd hr δ), fun h => .trans h (.step_bwd hr δ)⟩
@@ -414,13 +414,9 @@ theorem boundedRuleSpan_of_pureIMPCertificate {F : Type} [Field F] {n : Nat}
       have hmon_deg : polyDeg (MvPolynomial.monomial δ (1 : F) * rulePoly F r) ≤
           polyDeg (MvPolynomial.monomial δ (1 : F)) + polyDeg (rulePoly F r) :=
         MvPolynomial.totalDegree_mul _ _
-      have hmon_self : polyDeg (MvPolynomial.monomial δ (1 : F)) ≤ monoDeg δ := by
-        have h1 := MvPolynomial.totalDegree_monomial_le δ (1 : F)
-        dsimp only [polyDeg]
-        refine le_trans h1 ?_
-        rw [monoDeg_eq_sum]
-        change (δ.sum fun _ e => e) ≤ ∑ i : Fin n, δ i
-        rw [Finsupp.sum_fintype _ _ (fun _ => rfl)]
+      have hmon_self : polyDeg (MvPolynomial.monomial δ (1 : F)) ≤ monoDeg δ :=
+        le_trans (MvPolynomial.totalDegree_monomial_le δ (1 : F))
+          (by rw [monoDeg_eq_sum, Finsupp.sum_fintype _ _ (fun _ => rfl)]; simp)
       omega
   rwa [π.sum_eq_target] at h
 
@@ -439,7 +435,7 @@ theorem boundedClassCoeffSum_eq_zero_of_boundedRuleSpan {F : Type} [Field F] {n 
     boundedClassCoeffSum F rules B α p = 0 := by
   dsimp only [boundedClassCoeffSum]
   induction hp with
-  | zero => simp
+  | zero => exact predCoeffSum_zero _
   | add _ _ ih₁ ih₂ => rw [predCoeffSum_add, ih₁, ih₂, add_zero]
   | smul c _ ih => rw [predCoeffSum_smul, ih, mul_zero]
   | @gen r hr δ hdeg =>
@@ -448,34 +444,25 @@ theorem boundedClassCoeffSum_eq_zero_of_boundedRuleSpan {F : Type} [Field F] {n 
         dsimp only [rulePoly]
         rw [mul_sub, MvPolynomial.monomial_mul_monomial, MvPolynomial.monomial_mul_monomial, one_mul]
       by_cases heq : δ + r.lhs = δ + r.rhs
-      · rw [hmul, heq, sub_self]; simp
-      · have hl_supp : δ + r.lhs ∈ (MvPolynomial.monomial δ (1 : F) * rulePoly F r).support := by
-          rw [hmul, MvPolynomial.mem_support_iff, MvPolynomial.coeff_sub,
-            MvPolynomial.coeff_monomial, MvPolynomial.coeff_monomial,
-            ite_eq_left rfl, ite_eq_right (fun h => heq h.symm), sub_zero]
-          exact one_ne_zero
-        have hr_supp : δ + r.rhs ∈ (MvPolynomial.monomial δ (1 : F) * rulePoly F r).support := by
-          rw [hmul, MvPolynomial.mem_support_iff, MvPolynomial.coeff_sub,
-            MvPolynomial.coeff_monomial, MvPolynomial.coeff_monomial,
-            ite_eq_right heq, ite_eq_left rfl, zero_sub]
-          exact neg_ne_zero.mpr one_ne_zero
-        have hl_deg : monoDeg (δ + r.lhs) ≤ B :=
-          le_trans (monoDeg_le_polyDeg_of_mem_support hl_supp) hdeg
-        have hr_deg : monoDeg (δ + r.rhs) ≤ B :=
-          le_trans (monoDeg_le_polyDeg_of_mem_support hr_supp) hdeg
+      · rw [hmul, heq, sub_self]; exact predCoeffSum_zero _
+      · have hl_deg : monoDeg (δ + r.lhs) ≤ B := le_trans (monoDeg_le_polyDeg_of_mem_support (by
+          rw [hmul, MvPolynomial.mem_support_iff, MvPolynomial.coeff_sub, MvPolynomial.coeff_monomial,
+            MvPolynomial.coeff_monomial, ite_eq_left rfl, ite_eq_right (fun h => heq h.symm), sub_zero]
+          exact one_ne_zero)) hdeg
+        have hr_deg : monoDeg (δ + r.rhs) ≤ B := le_trans (monoDeg_le_polyDeg_of_mem_support (by
+          rw [hmul, MvPolynomial.mem_support_iff, MvPolynomial.coeff_sub, MvPolynomial.coeff_monomial,
+            MvPolynomial.coeff_monomial, ite_eq_left rfl, ite_eq_right heq, zero_sub]
+          exact neg_ne_zero.mpr one_ne_zero)) hdeg
         have hiff : BoundedDegCongr rules B α (δ + r.lhs) ↔
             BoundedDegCongr rules B α (δ + r.rhs) :=
           ⟨fun h => .trans h (.step_fwd hr δ hl_deg hr_deg),
             fun h => .trans h (.step_bwd hr δ hl_deg hr_deg)⟩
-        rw [hmul, sub_eq_add_neg, predCoeffSum_add]
-        have hsm : (-1 : F) • MvPolynomial.monomial (δ + r.rhs) (1 : F) =
-            -MvPolynomial.monomial (δ + r.rhs) (1 : F) := by simp
-        rw [← hsm, predCoeffSum_smul, predCoeffSum_monomial, predCoeffSum_monomial]
+        rw [hmul, sub_eq_add_neg, predCoeffSum_add,
+          ← neg_one_smul F (MvPolynomial.monomial (δ + r.rhs) (1 : F)),
+          predCoeffSum_smul, predCoeffSum_monomial, predCoeffSum_monomial]
         by_cases h1 : BoundedDegCongr rules B α (δ + r.lhs)
-        · have h2 : BoundedDegCongr rules B α (δ + r.rhs) := hiff.mp h1
-          simp [h1, h2]
-        · have h2 : ¬ BoundedDegCongr rules B α (δ + r.rhs) := fun h => h1 (hiff.mpr h)
-          simp [h1, h2]
+        · simp only [h1, hiff.mp h1, ↓reduceIte, mul_one, add_neg_cancel]
+        · simp only [h1, mt hiff.mpr h1, ↓reduceIte, mul_zero, add_zero]
 
 /-- **Degree Cutoff Theorem for Binomial `PureIMP`:**
 Over EVERY `[Field F]`, if `monoDeg α ≤ B` and `¬ BoundedDegCongr rules B α β`, then every
@@ -534,28 +521,20 @@ theorem pureIMPCertificate_compose {F : Type} [Field F] {n : Nat}
       intro k; simp [combAx]
     simp_rw [hget, Finset.sum_mul]
     rw [Finset.sum_comm]
-    calc ∑ j : Fin G.length, ∑ k : Fin axioms.length, termFn k j * axioms[k.val]
-        = ∑ j : Fin G.length,
-            if hgz : G[j.val] = 0 then 0
-            else (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) *
-              (∑ k : Fin axioms.length,
-                ((certs j).axPolys[k.val]'(by rw [(certs j).axLen]; exact k.isLt)) *
-                  axioms[k.val]) := by
-            refine Finset.sum_congr rfl fun j _ => ?_
-            by_cases hgz : G[j.val] = 0
-            · simp [termFn, hgz]
-            · simp only [hgz, ↓reduceDIte, termFn, ↓reduceIte]
-              rw [Finset.mul_sum]
-              refine Finset.sum_congr rfl fun k _ => ?_
-              ring
-      _ = ∑ j : Fin G.length,
-            (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) * G[j.val] := by
-            refine Finset.sum_congr rfl fun j _ => ?_
-            by_cases hgz : G[j.val] = 0
-            · simp [hgz]
-            · simp only [hgz, ↓reduceDIte]
-              rw [(certs j).sum_eq_target]
-      _ = target := π.sum_eq_target
+    have hinner : ∀ j : Fin G.length,
+        (∑ k : Fin axioms.length, termFn k j * axioms[k.val]) =
+          (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) * G[j.val] := by
+      intro j
+      by_cases hgz : G[j.val] = 0
+      · simp [termFn, hgz]
+      · have ht : ∀ k : Fin axioms.length, termFn k j * axioms[k.val] =
+            (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) *
+              (((certs j).axPolys[k.val]'(by rw [(certs j).axLen]; exact k.isLt)) *
+                axioms[k.val]) := fun k => by
+          simp only [termFn, hgz, ↓reduceIte, mul_assoc]
+        simp_rw [ht, ← Finset.mul_sum, (certs j).sum_eq_target]
+    simp_rw [hinner]
+    exact π.sum_eq_target
   refine ⟨⟨combAx, hlen, hsum⟩, ?_⟩
   dsimp only [PureIMPCertificate.deg]
   refine Finset.sup_le fun k _ => ?_
@@ -576,22 +555,19 @@ theorem pureIMPCertificate_compose {F : Type} [Field F] {n : Nat}
       apply hck_ne
       rw [hck_eq, Finset.sum_eq_zero fun j hj => hnone j hj]
     obtain ⟨j₀, _, hj₀⟩ := hsum_nz
+    have hterm_le : ∀ {xs : List (MvPolynomial (Fin n) F)} {t : MvPolynomial (Fin n) F}
+        (c : PureIMPCertificate F xs t) (i : Fin xs.length),
+        c.axPolys[i.val]'(by rw [c.axLen]; exact i.isLt) ≠ 0 → xs[i.val] ≠ 0 →
+        polyDeg (c.axPolys[i.val]'(by rw [c.axLen]; exact i.isLt)) + polyDeg xs[i.val] ≤ c.deg := by
+      intro xs t c i hp hx
+      have h1 := Finset.le_sup (f := fun m : Fin xs.length =>
+        let pm := c.axPolys[m.val]'(by rw [c.axLen]; exact m.isLt)
+        if pm = 0 ∨ xs[m.val] = 0 then 0 else polyDeg pm + polyDeg xs[m.val]) (Finset.mem_univ i)
+      dsimp only [PureIMPCertificate.deg]; rwa [ite_eq_right (fun h => h.elim hp hx)] at h1
     have ha_le : polyDeg axioms[k.val] ≤ D_G := by
-      have hr0 : (certs j₀).axPolys[k.val]'(by rw [(certs j₀).axLen]; exact k.isLt) ≠ 0 := by
-        intro hz
-        apply hj₀
-        dsimp only [termFn]
-        split_ifs <;> simp [hz]
-      have hsup : polyDeg ((certs j₀).axPolys[k.val]'(by rw [(certs j₀).axLen]; exact k.isLt)) +
-          polyDeg axioms[k.val] ≤ (certs j₀).deg := by
-        have h1 := Finset.le_sup (f := fun m : Fin axioms.length =>
-          let pm := (certs j₀).axPolys[m.val]'(by rw [(certs j₀).axLen]; exact m.isLt)
-          if pm = 0 ∨ axioms[m.val] = 0 then 0 else polyDeg pm + polyDeg axioms[m.val])
-          (Finset.mem_univ k)
-        dsimp only [PureIMPCertificate.deg]
-        rwa [ite_eq_right (fun h => h.elim hr0 ha_ne)] at h1
-      have hc0 := hcerts j₀
-      omega
+      have hr0 : (certs j₀).axPolys[k.val]'(by rw [(certs j₀).axLen]; exact k.isLt) ≠ 0 := fun hz => by
+        apply hj₀; dsimp only [termFn]; split_ifs <;> simp [hz]
+      have := le_trans (hterm_le (certs j₀) k hr0 ha_ne) (hcerts j₀); omega
     have hsup_le : (Finset.univ : Finset (Fin G.length)).sup (fun j => polyDeg (termFn k j)) ≤
         π.deg + (D_G - polyDeg axioms[k.val]) := by
       refine Finset.sup_le fun j _ => ?_
@@ -603,32 +579,15 @@ theorem pureIMPCertificate_compose {F : Type} [Field F] {n : Nat}
         let rjk := (certs j).axPolys[k.val]'(by rw [(certs j).axLen]; exact k.isLt)
         change polyDeg (qj * rjk) ≤ π.deg + (D_G - polyDeg axioms[k.val])
         by_cases hqz : qj = 0 ∨ rjk = 0
-        · rcases hqz with hq0 | hr0
-          · rw [hq0, zero_mul]; simp [polyDeg]
-          · rw [hr0, mul_zero]; simp [polyDeg]
+        · rcases hqz with h0 | h0 <;> simp [h0, polyDeg]
         · push Not at hqz
-          rcases hqz with ⟨hq_ne, hr_ne⟩
           have hq_deg : polyDeg qj ≤ π.deg := by
-            have h1 := Finset.le_sup (f := fun m : Fin G.length =>
-              let pm := π.axPolys[m.val]'(by rw [π.axLen]; exact m.isLt)
-              if pm = 0 ∨ G[m.val] = 0 then 0 else polyDeg pm + polyDeg G[m.val])
-              (Finset.mem_univ j)
-            change (if qj = 0 ∨ G[j.val] = 0 then 0 else polyDeg qj + polyDeg G[j.val]) ≤ π.deg at h1
-            rw [ite_eq_right (fun h => h.elim hq_ne hgz)] at h1
-            omega
-          have hr_deg : polyDeg rjk + polyDeg axioms[k.val] ≤ D_G := by
-            have h1 := Finset.le_sup (f := fun m : Fin axioms.length =>
-              let pm := (certs j).axPolys[m.val]'(by rw [(certs j).axLen]; exact m.isLt)
-              if pm = 0 ∨ axioms[m.val] = 0 then 0 else polyDeg pm + polyDeg axioms[m.val])
-              (Finset.mem_univ k)
-            change (if rjk = 0 ∨ axioms[k.val] = 0 then 0 else
-              polyDeg rjk + polyDeg axioms[k.val]) ≤ (certs j).deg at h1
-            rw [ite_eq_right (fun h => h.elim hr_ne ha_ne)] at h1
-            exact le_trans h1 (hcerts j)
+            have h1 := hterm_le π j hqz.1 hgz; change polyDeg qj + polyDeg G[j.val] ≤ π.deg at h1; omega
+          have hr_deg : polyDeg rjk + polyDeg axioms[k.val] ≤ D_G :=
+            le_trans (hterm_le (certs j) k hqz.2 ha_ne) (hcerts j)
           have hmul_le := MvPolynomial.totalDegree_mul qj rjk
           change (qj * rjk).totalDegree ≤ π.deg + (D_G - axioms[k.val].totalDegree)
-          dsimp only [polyDeg] at hq_deg hr_deg
-          omega
+          dsimp only [polyDeg] at hq_deg hr_deg; omega
     omega
 
 /-- **Gröbner Basis Representation Lower Bound:**
@@ -683,7 +642,8 @@ private theorem polyDeg_pow_le_local {R : Type} [CommRing R] {n : Nat}
   | succ m ih =>
       rw [pow_succ']
       refine le_trans (MvPolynomial.totalDegree_mul _ _) ?_
-      have hm : m * p.totalDegree + p.totalDegree = (m + 1) * p.totalDegree := by ring
+      have hm : m * p.totalDegree + p.totalDegree = (m + 1) * p.totalDegree :=
+        (Nat.succ_mul m _).symm
       dsimp only [polyDeg] at ih ⊢; omega
 
 private theorem polyDeg_add_le_max_local {R : Type} [CommRing R] {n : Nat}
@@ -714,6 +674,92 @@ noncomputable def swanson7Rules : List (BinomialRule 7) :=
 noncomputable def swanson7Target (F : Type) [CommRing F] : MvPolynomial (Fin 7) F :=
   MvPolynomial.monomial (Finsupp.single 0 1) 1 - MvPolynomial.monomial (Finsupp.single 1 2) 1
 
+private theorem swanson7_pure_alg {R : Type} [CommRing R] (x0 x1 x2 x3 x4 x5 x6 : R) :
+    1 * (x0 - x4 ^ 2 * x2) + x4 ^ 2 * (x2 - x5 ^ 2 * x3) +
+      x4 ^ 2 * x5 ^ 2 * (x3 - x6 ^ 2) + (x4 * x5 * x6 + x1) * (x4 * x5 * x6 - x1) =
+    x0 - x1 ^ 2 := by
+  have h1 : 1 * (x0 - x4 ^ 2 * x2) = x0 - x4 ^ 2 * x2 := one_mul _
+  have h2 : x4 ^ 2 * (x2 - x5 ^ 2 * x3) = x4 ^ 2 * x2 - x4 ^ 2 * x5 ^ 2 * x3 := by
+    rw [mul_sub, mul_assoc]
+  have h3 : x4 ^ 2 * x5 ^ 2 * (x3 - x6 ^ 2) =
+      x4 ^ 2 * x5 ^ 2 * x3 - (x4 * x5 * x6) ^ 2 := by
+    rw [mul_sub, mul_pow, mul_pow]
+  have h4 : (x4 * x5 * x6 + x1) * (x4 * x5 * x6 - x1) = (x4 * x5 * x6) ^ 2 - x1 ^ 2 := by
+    rw [add_mul, mul_sub, mul_sub, ← sq, ← sq, mul_comm x1 (x4 * x5 * x6), sub_add_sub_cancel]
+  rw [h1, h2, h3, h4, sub_add_sub_cancel, sub_add_sub_cancel, sub_add_sub_cancel]
+
+private theorem swanson7_bool_alg {R : Type} [CommRing R] (x0 x1 x2 x3 x4 x5 x6 : R) :
+    1 * (x0 - x4 ^ 2 * x2) + x4 * (x2 - x5 ^ 2 * x3) + (x4 * x5) * (x3 - x6 ^ 2) +
+      1 * (x4 * x5 * x6 - x1) + 0 * (x0 ^ 2 - x0) + (-1) * (x1 ^ 2 - x1) +
+      0 * (x2 ^ 2 - x2) + 0 * (x3 ^ 2 - x3) + x2 * (x4 ^ 2 - x4) +
+      (x4 * x3) * (x5 ^ 2 - x5) + (x4 * x5) * (x6 ^ 2 - x6) =
+    x0 - x1 ^ 2 := by
+  have h1 : x4 * (x2 - x5 ^ 2 * x3) = x4 * x2 - x4 * x5 ^ 2 * x3 := by rw [mul_sub, mul_assoc]
+  have h2 : (x4 * x5) * (x3 - x6 ^ 2) = x4 * x5 * x3 - x4 * x5 * x6 ^ 2 := by rw [mul_sub]
+  have h3 : x2 * (x4 ^ 2 - x4) = x4 ^ 2 * x2 - x4 * x2 := by
+    rw [mul_sub, mul_comm x2, mul_comm x2]
+  have h4 : (x4 * x3) * (x5 ^ 2 - x5) = x4 * x5 ^ 2 * x3 - x4 * x5 * x3 := by
+    rw [mul_sub, mul_right_comm x4 x3 (x5 ^ 2), mul_right_comm x4 x3 x5]
+  have h5 : (x4 * x5) * (x6 ^ 2 - x6) = x4 * x5 * x6 ^ 2 - x4 * x5 * x6 := by rw [mul_sub]
+  rw [one_mul, h1, h2, one_mul, zero_mul, add_zero, neg_one_mul, neg_sub, zero_mul, add_zero,
+    zero_mul, add_zero, h3, h4, h5]
+  abel
+
+private theorem swanson7_monomials {F : Type} [CommRing F] :
+    (∀ i : Fin 7, (MvPolynomial.X i : MvPolynomial (Fin 7) F) =
+      MvPolynomial.monomial (Finsupp.single i 1) 1) ∧
+    (MvPolynomial.monomial (Finsupp.single 4 2 + Finsupp.single 2 1 : Fin 7 →₀ Nat) (1 : F) =
+      MvPolynomial.X 4 ^ 2 * MvPolynomial.X 2) ∧
+    (MvPolynomial.monomial (Finsupp.single 5 2 + Finsupp.single 3 1 : Fin 7 →₀ Nat) (1 : F) =
+      MvPolynomial.X 5 ^ 2 * MvPolynomial.X 3) ∧
+    (MvPolynomial.monomial (Finsupp.single 6 2 : Fin 7 →₀ Nat) (1 : F) =
+      MvPolynomial.X 6 ^ 2) ∧
+    (MvPolynomial.monomial (Finsupp.single 4 1 + Finsupp.single 5 1 + Finsupp.single 6 1 :
+        Fin 7 →₀ Nat) (1 : F) =
+      MvPolynomial.X 4 * MvPolynomial.X 5 * MvPolynomial.X 6) ∧
+    (MvPolynomial.monomial (Finsupp.single 1 2 : Fin 7 →₀ Nat) (1 : F) =
+      MvPolynomial.X 1 ^ 2) := by
+  have hX : ∀ i : Fin 7, (MvPolynomial.X i : MvPolynomial (Fin 7) F) =
+      MvPolynomial.monomial (Finsupp.single i 1) 1 := fun i => by
+    rw [← pow_one (MvPolynomial.X i), MvPolynomial.X_pow_eq_monomial]
+  refine ⟨hX, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [MvPolynomial.X_pow_eq_monomial, hX 2, MvPolynomial.monomial_mul_monomial, mul_one]
+  · rw [MvPolynomial.X_pow_eq_monomial, hX 3, MvPolynomial.monomial_mul_monomial, mul_one]
+  · rw [MvPolynomial.X_pow_eq_monomial]
+  · rw [hX 4, hX 5, hX 6, MvPolynomial.monomial_mul_monomial,
+      MvPolynomial.monomial_mul_monomial, mul_one, mul_one]
+  · rw [MvPolynomial.X_pow_eq_monomial]
+
+private theorem swanson7Rules_elems :
+    swanson7Rules[0] = ⟨Finsupp.single 0 1, Finsupp.single 4 2 + Finsupp.single 2 1⟩ ∧
+    swanson7Rules[1] = ⟨Finsupp.single 2 1, Finsupp.single 5 2 + Finsupp.single 3 1⟩ ∧
+    swanson7Rules[2] = ⟨Finsupp.single 3 1, Finsupp.single 6 2⟩ ∧
+    swanson7Rules[3] = ⟨Finsupp.single 4 1 + Finsupp.single 5 1 + Finsupp.single 6 1,
+      Finsupp.single 1 1⟩ :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+private theorem polyDeg_swanson7_rules {F : Type} [CommRing F] :
+    polyDeg (rulePoly F swanson7Rules[0]) ≤ 3 ∧
+    polyDeg (rulePoly F swanson7Rules[1]) ≤ 3 ∧
+    polyDeg (rulePoly F swanson7Rules[2]) ≤ 2 ∧
+    polyDeg (rulePoly F swanson7Rules[3]) ≤ 3 := by
+  have hmon : ∀ μ : Fin 7 →₀ Nat,
+      polyDeg (MvPolynomial.monomial μ (1 : F)) ≤ monoDeg μ := fun μ => by
+    refine le_trans (MvPolynomial.totalDegree_monomial_le _ _) ?_
+    rw [monoDeg_eq_sum]; change (μ.sum fun _ e => e) ≤ ∑ i : Fin 7, μ i
+    rw [Finsupp.sum_fintype _ _ (fun _ => rfl)]
+  have hmono_s : ∀ i : Fin 7, ∀ c : Nat, monoDeg (Finsupp.single i c) = c := fun i c => by
+    simp [monoDeg_eq_sum]
+  obtain ⟨h0, h1, h2, h3⟩ := swanson7Rules_elems
+  rw [h0, h1, h2, h3]
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+    (dsimp only [rulePoly]
+     refine le_trans (polyDeg_sub_le_max_local _ _) (max_le (le_trans (hmon _) ?_) (le_trans (hmon _) ?_))
+     all_goals try rw [monoDeg_add]
+     all_goals try rw [monoDeg_add]
+     all_goals repeat rw [hmono_s]
+     all_goals decide)
+
 /-- Every axiom in `swanson7Rules` vanishes at the zero vector, hence `1 ∉ Ideal.span`. -/
 theorem swanson7_zero_solution {F : Type} [CommRing F] [Nontrivial F] :
     (∀ a ∈ rulesToPolys F swanson7Rules, MvPolynomial.eval (0 : Fin 7 → F) a = 0) ∧
@@ -722,20 +768,21 @@ theorem swanson7_zero_solution {F : Type} [CommRing F] [Nontrivial F] :
     intro a ha
     obtain ⟨r, hr, rfl⟩ := List.mem_map.mp ha
     have hne : r.lhs ≠ 0 ∧ r.rhs ≠ 0 := by
-      rcases List.mem_cons.mp hr with rfl | hr1
-      · exact ⟨Finsupp.single_ne_zero.mpr one_ne_zero, fun h => by
-          have := congrArg (fun f : Fin 7 →₀ Nat => f 2) h; simp at this⟩
-      · rcases List.mem_cons.mp hr1 with rfl | hr2
-        · exact ⟨Finsupp.single_ne_zero.mpr one_ne_zero, fun h => by
-            have := congrArg (fun f : Fin 7 →₀ Nat => f 3) h; simp at this⟩
-        · rcases List.mem_cons.mp hr2 with rfl | hr3
-          · exact ⟨Finsupp.single_ne_zero.mpr one_ne_zero, Finsupp.single_ne_zero.mpr (by decide)⟩
-          · rw [List.mem_singleton] at hr3; subst hr3
-            exact ⟨fun h => by have := congrArg (fun f : Fin 7 →₀ Nat => f 4) h; simp at this,
-              Finsupp.single_ne_zero.mpr one_ne_zero⟩
+      simp only [swanson7Rules, List.mem_cons, List.not_mem_nil, or_false] at hr
+      rcases hr with rfl | rfl | rfl | rfl <;>
+        (constructor <;> intro h <;> exact absurd (fun i => DFunLike.congr_fun h i)
+          (by simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.single_apply,
+            Finsupp.coe_zero, Pi.zero_apply]; decide))
     dsimp only [rulePoly]
     rw [map_sub, eval_zero_monomial_of_ne_zero hne.1, eval_zero_monomial_of_ne_zero hne.2, sub_zero]
   exact ⟨heval0, not_one_mem_span_of_eval_zero (0 : Fin 7 → F) heval0⟩
+
+private theorem sum4_zip {α : Type*} [AddCommMonoid α] [Mul α] (a0 a1 a2 a3 b0 b1 b2 b3 : α) :
+    (∑ j : Fin 4,
+      ([a0, a1, a2, a3][j.val]'(by simpa only [List.length_cons, List.length_nil] using j.isLt)) *
+      ([b0, b1, b2, b3][j.val]'(by simpa only [List.length_cons, List.length_nil] using j.isLt))) =
+      a0 * b0 + a1 * b1 + a2 * b2 + a3 * b3 := by
+  rw [Fin.sum_univ_four]; rfl
 
 /-- Explicit `PureIMPCertificate` of degree `≤ 6` for `swanson7Target`. -/
 noncomputable def swanson7PureCert (F : Type) [CommRing F] :
@@ -747,44 +794,32 @@ noncomputable def swanson7PureCert (F : Type) [CommRing F] :
       MvPolynomial.X 4 * MvPolynomial.X 5 * MvPolynomial.X 6 + MvPolynomial.X 1 ]
   axLen := rfl
   sum_eq_target := by
-    have hX : ∀ i : Fin 7, (MvPolynomial.X i : MvPolynomial (Fin 7) F) =
-        MvPolynomial.monomial (Finsupp.single i 1) 1 := fun i => by
-      rw [← pow_one (MvPolynomial.X i), MvPolynomial.X_pow_eq_monomial]
-    have hm42 : MvPolynomial.monomial (Finsupp.single 4 2 + Finsupp.single 2 1 : Fin 7 →₀ Nat) (1 : F) =
-        MvPolynomial.X 4 ^ 2 * MvPolynomial.X 2 := by
-      rw [MvPolynomial.X_pow_eq_monomial, hX 2, MvPolynomial.monomial_mul_monomial, mul_one]
-    have hm52 : MvPolynomial.monomial (Finsupp.single 5 2 + Finsupp.single 3 1 : Fin 7 →₀ Nat) (1 : F) =
-        MvPolynomial.X 5 ^ 2 * MvPolynomial.X 3 := by
-      rw [MvPolynomial.X_pow_eq_monomial, hX 3, MvPolynomial.monomial_mul_monomial, mul_one]
-    have hm62 : MvPolynomial.monomial (Finsupp.single 6 2 : Fin 7 →₀ Nat) (1 : F) =
-        MvPolynomial.X 6 ^ 2 := by
-      rw [MvPolynomial.X_pow_eq_monomial]
-    have hm456 : MvPolynomial.monomial
-        (Finsupp.single 4 1 + Finsupp.single 5 1 + Finsupp.single 6 1 : Fin 7 →₀ Nat) (1 : F) =
-        MvPolynomial.X 4 * MvPolynomial.X 5 * MvPolynomial.X 6 := by
-      rw [hX 4, hX 5, hX 6, MvPolynomial.monomial_mul_monomial,
-        MvPolynomial.monomial_mul_monomial, mul_one, mul_one]
-    have hm12 : MvPolynomial.monomial (Finsupp.single 1 2 : Fin 7 →₀ Nat) (1 : F) =
-        MvPolynomial.X 1 ^ 2 := by
-      rw [MvPolynomial.X_pow_eq_monomial]
+    obtain ⟨hX, hm42, hm52, hm62, hm456, hm12⟩ := swanson7_monomials (F := F)
+    obtain ⟨h0, h1, h2, h3⟩ := swanson7Rules_elems
     let cs : List (MvPolynomial (Fin 7) F) :=
-      [ 1,
-        MvPolynomial.X 4 ^ 2,
-        MvPolynomial.X 4 ^ 2 * MvPolynomial.X 5 ^ 2,
+      [ 1, MvPolynomial.X 4 ^ 2, MvPolynomial.X 4 ^ 2 * MvPolynomial.X 5 ^ 2,
         MvPolynomial.X 4 * MvPolynomial.X 5 * MvPolynomial.X 6 + MvPolynomial.X 1 ]
     let ps := rulesToPolys F swanson7Rules
-    have hv3 : (3 : Fin 4).val = 3 := rfl
+    have hps : ps = [rulePoly F swanson7Rules[0], rulePoly F swanson7Rules[1],
+        rulePoly F swanson7Rules[2], rulePoly F swanson7Rules[3]] := rfl
     change (∑ j : Fin 4,
       (cs[j.val]'(by simpa only [cs, List.length_cons, List.length_nil] using j.isLt)) *
         (ps[j.val]'(by simpa only [ps, rulesToPolys, swanson7Rules, List.length_map,
-          List.length_cons, List.length_nil] using j.isLt))) =
-      swanson7Target F
-    rw [Fin.sum_univ_four]
-    simp only [cs, ps, rulesToPolys, swanson7Rules, rulePoly, swanson7Target,
-      List.map_cons, List.map_nil, Fin.val_zero, Fin.val_one, Fin.val_two, hv3,
-      List.getElem_cons_zero, List.getElem_cons_succ]
+          List.length_cons, List.length_nil] using j.isLt))) = swanson7Target F
+    simp_rw [hps]; dsimp only [cs]; rw [sum4_zip, h0, h1, h2, h3]
+    dsimp only [rulePoly, swanson7Target]
     rw [← hX 0, ← hX 2, ← hX 3, ← hX 1, hm42, hm52, hm62, hm456, hm12]
-    ring
+    exact swanson7_pure_alg _ _ _ _ _ _ _
+
+private theorem fin4_vals :
+    (0 : Fin 4).val = 0 ∧ (1 : Fin 4).val = 1 ∧ (2 : Fin 4).val = 2 ∧ (3 : Fin 4).val = 3 :=
+  ⟨rfl, rfl, rfl, rfl⟩
+
+private theorem fin4_exhaust (j : Fin 4) : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 := by
+  rcases j with ⟨jv, hj⟩
+  rcases (by omega : jv = 0 ∨ jv = 1 ∨ jv = 2 ∨ jv = 3) with rfl | rfl | rfl | rfl <;>
+    first | exact .inl rfl | exact .inr (.inl rfl) | exact .inr (.inr (.inl rfl)) |
+      exact .inr (.inr (.inr rfl))
 
 /-- Upper and exact lower degree separation (`deg = 6` in pure `IMP`) for `swanson7Rules` over
 EVERY `[Field F]`. -/
@@ -793,97 +828,66 @@ theorem swanson7_pureIMP_deg_eq_six {F : Type} [Field F] :
     ∀ π : PureIMPCertificate F (rulesToPolys F swanson7Rules) (swanson7Target F), 6 ≤ π.deg := by
   have hX : ∀ i : Fin 7, polyDeg (MvPolynomial.X i : MvPolynomial (Fin 7) F) ≤ 1 :=
     fun i => polyDeg_X_le i
-  have hmon : ∀ (μ : Fin 7 →₀ Nat),
-      polyDeg (MvPolynomial.monomial μ (1 : F)) ≤ monoDeg μ := fun μ => by
-    refine le_trans (MvPolynomial.totalDegree_monomial_le _ _) ?_
-    rw [monoDeg_eq_sum]; change (μ.sum fun _ e => e) ≤ ∑ i : Fin 7, μ i
-    rw [Finsupp.sum_fintype _ _ (fun _ => rfl)]
-  have hmono_s : ∀ i : Fin 7, ∀ c : Nat, monoDeg (Finsupp.single i c) = c := fun i c => by
-    simp [monoDeg_eq_sum]
-  let ps := rulesToPolys F swanson7Rules
-  have hplen : ps.length = 4 := rfl
-  have ha0 : polyDeg (ps[0]'(by omega)) ≤ 3 := by
-    dsimp only [ps, rulesToPolys, swanson7Rules, rulePoly]
-    refine le_trans (polyDeg_sub_le_max_local _ _) (max_le (le_trans (hmon _) ?_) (le_trans (hmon _) ?_))
-    · rw [hmono_s]; omega
-    · rw [monoDeg_add, hmono_s, hmono_s]
-  have ha1 : polyDeg (ps[1]'(by omega)) ≤ 3 := by
-    dsimp only [ps, rulesToPolys, swanson7Rules, rulePoly]
-    refine le_trans (polyDeg_sub_le_max_local _ _) (max_le (le_trans (hmon _) ?_) (le_trans (hmon _) ?_))
-    · rw [hmono_s]; omega
-    · rw [monoDeg_add, hmono_s, hmono_s]
-  have ha2 : polyDeg (ps[2]'(by omega)) ≤ 2 := by
-    dsimp only [ps, rulesToPolys, swanson7Rules, rulePoly]
-    refine le_trans (polyDeg_sub_le_max_local _ _) (max_le (le_trans (hmon _) ?_) (le_trans (hmon _) ?_))
-    · rw [hmono_s]; omega
-    · rw [hmono_s]
-  have ha3 : polyDeg (ps[3]'(by omega)) ≤ 3 := by
-    dsimp only [ps, rulesToPolys, swanson7Rules, rulePoly]
-    refine le_trans (polyDeg_sub_le_max_local _ _) (max_le (le_trans (hmon _) ?_) (le_trans (hmon _) ?_))
-    · rw [monoDeg_add, monoDeg_add, hmono_s, hmono_s, hmono_s]
-    · rw [hmono_s]; omega
+  obtain ⟨ha0, ha1, ha2, ha3⟩ := polyDeg_swanson7_rules (F := F)
+  have h1 : polyDeg (1 : MvPolynomial (Fin 7) F) ≤ 0 := by simp [polyDeg]
+  have hp42 : polyDeg (MvPolynomial.X (4 : Fin 7) ^ 2 : MvPolynomial (Fin 7) F) ≤ 2 :=
+    le_trans (polyDeg_pow_le_local _ 2) (by have := hX 4; omega)
+  have hp52 : polyDeg (MvPolynomial.X (5 : Fin 7) ^ 2 : MvPolynomial (Fin 7) F) ≤ 2 :=
+    le_trans (polyDeg_pow_le_local _ 2) (by have := hX 5; omega)
+  have hp2 : polyDeg ((MvPolynomial.X (4 : Fin 7) ^ 2 * MvPolynomial.X 5 ^ 2) :
+      MvPolynomial (Fin 7) F) ≤ 4 :=
+    le_trans (polyDeg_mul_le_add_local _ _) (Nat.add_le_add hp42 hp52)
+  have hp3 : polyDeg ((MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 * MvPolynomial.X 6 +
+      MvPolynomial.X 1) : MvPolynomial (Fin 7) F) ≤ 3 := by
+    refine le_trans (polyDeg_add_le_max_local _ _) (max_le ?_ (le_trans (hX 1) (by omega)))
+    refine le_trans (polyDeg_mul_le_add_local _ _) ?_
+    have hm := polyDeg_mul_le_add_local
+      (MvPolynomial.X (4 : Fin 7) : MvPolynomial (Fin 7) F) (MvPolynomial.X 5)
+    have := hX 4; have := hX 5; have := hX 6; omega
   have hub : (swanson7PureCert F).deg ≤ 6 := by
     dsimp only [PureIMPCertificate.deg, swanson7PureCert]
     refine Finset.sup_le fun j _ => ?_
-    fin_cases j <;> split_ifs <;> try exact Nat.zero_le _
-    · have : polyDeg (1 : MvPolynomial (Fin 7) F) ≤ 0 := by simp [polyDeg]
-      change polyDeg (1 : MvPolynomial (Fin 7) F) + polyDeg (ps[0]'(by omega)) ≤ 6; omega
-    · have hp1 : polyDeg (MvPolynomial.X (4 : Fin 7) ^ 2 : MvPolynomial (Fin 7) F) ≤ 2 :=
-        le_trans (polyDeg_pow_le_local _ 2) (by have := hX 4; omega)
-      change polyDeg (MvPolynomial.X (4 : Fin 7) ^ 2 : MvPolynomial (Fin 7) F) +
-        polyDeg (ps[1]'(by omega)) ≤ 6; omega
-    · have hp2 : polyDeg ((MvPolynomial.X (4 : Fin 7) ^ 2 * MvPolynomial.X 5 ^ 2) :
-          MvPolynomial (Fin 7) F) ≤ 4 := by
-        refine le_trans (polyDeg_mul_le_add_local _ _) ?_
-        have h4 := polyDeg_pow_le_local (MvPolynomial.X (4 : Fin 7) : MvPolynomial (Fin 7) F) 2
-        have h5 := polyDeg_pow_le_local (MvPolynomial.X (5 : Fin 7) : MvPolynomial (Fin 7) F) 2
-        have := hX 4; have := hX 5; omega
-      change polyDeg ((MvPolynomial.X (4 : Fin 7) ^ 2 * MvPolynomial.X 5 ^ 2) :
-        MvPolynomial (Fin 7) F) + polyDeg (ps[2]'(by omega)) ≤ 6; omega
-    · have hp3 : polyDeg ((MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 * MvPolynomial.X 6 +
-          MvPolynomial.X 1) : MvPolynomial (Fin 7) F) ≤ 3 := by
-        refine le_trans (polyDeg_add_le_max_local _ _) (max_le ?_ (le_trans (hX 1) (by omega)))
-        refine le_trans (polyDeg_mul_le_add_local _ _) ?_
-        have hm := polyDeg_mul_le_add_local
-          (MvPolynomial.X (4 : Fin 7) : MvPolynomial (Fin 7) F) (MvPolynomial.X 5)
-        have := hX 4; have := hX 5; have := hX 6; omega
-      change polyDeg ((MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 * MvPolynomial.X 6 +
-        MvPolynomial.X 1) : MvPolynomial (Fin 7) F) + polyDeg (ps[3]'(by omega)) ≤ 6; omega
+    split_ifs
+    · exact Nat.zero_le _
+    · let ps := rulesToPolys F swanson7Rules
+      have hlen : ps.length = 4 := rfl
+      have hps (i : Nat) (hi : i < 4 := by omega) :
+          ps[i]'(by omega) = rulePoly F swanson7Rules[i] := List.getElem_map ..
+      rcases fin4_exhaust j with rfl | rfl | rfl | rfl
+      · change polyDeg (1 : MvPolynomial (Fin 7) F) + polyDeg (ps[0]'(by omega)) ≤ 6; rw [hps 0]; omega
+      · change polyDeg (MvPolynomial.X (4 : Fin 7) ^ 2 : MvPolynomial (Fin 7) F) +
+          polyDeg (ps[1]'(by omega)) ≤ 6; rw [hps 1]; omega
+      · change polyDeg ((MvPolynomial.X (4 : Fin 7) ^ 2 * MvPolynomial.X 5 ^ 2) : MvPolynomial (Fin 7) F) +
+          polyDeg (ps[2]'(by omega)) ≤ 6; rw [hps 2]; omega
+      · change polyDeg ((MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 * MvPolynomial.X 6 + MvPolynomial.X 1) :
+          MvPolynomial (Fin 7) F) + polyDeg (ps[3]'(by omega)) ≤ 6; rw [hps 3]; omega
   refine ⟨hub, fun π => ?_⟩
   let Reg0 (μ : Fin 7 →₀ Nat) : Prop :=
-    μ 1 = 0 ∧
-    2 * μ 0 + μ 4 + μ 1 = 2 ∧
-    2 * μ 0 + 2 * μ 2 + μ 5 + μ 1 = 2 ∧
+    μ 1 = 0 ∧ 2 * μ 0 + μ 4 + μ 1 = 2 ∧ 2 * μ 0 + 2 * μ 2 + μ 5 + μ 1 = 2 ∧
     2 * μ 0 + 2 * μ 2 + 2 * μ 3 + μ 6 + μ 1 = 2
-  have hsum7 : ∀ μ : Fin 7 →₀ Nat,
-      monoDeg μ = μ 0 + μ 1 + μ 2 + μ 3 + μ 4 + μ 5 + μ 6 := fun μ => by
+  have hsum7 : ∀ μ : Fin 7 →₀ Nat, monoDeg μ = μ 0 + μ 1 + μ 2 + μ 3 + μ 4 + μ 5 + μ 6 := fun μ => by
     rw [monoDeg_eq_sum, Fin.sum_univ_seven]
+  have hreg_congr : ∀ {l r : Fin 7 →₀ Nat},
+      l 1 = r 1 → 2 * l 0 + l 4 + l 1 = 2 * r 0 + r 4 + r 1 →
+      2 * l 0 + 2 * l 2 + l 5 + l 1 = 2 * r 0 + 2 * r 2 + r 5 + r 1 →
+      2 * l 0 + 2 * l 2 + 2 * l 3 + l 6 + l 1 = 2 * r 0 + 2 * r 2 + 2 * r 3 + r 6 + r 1 →
+      ∀ δ : Fin 7 →₀ Nat, Reg0 (δ + l) ↔ Reg0 (δ + r) := by
+    intro l r h1 hA hB hC δ
+    dsimp only [Reg0]; simp only [Finsupp.coe_add, Pi.add_apply]
+    constructor <;> intro ⟨g1, gA, gB, gC⟩ <;> refine ⟨by omega, by omega, by omega, by omega⟩
   have hstep_iff : ∀ {r : BinomialRule 7}, r ∈ swanson7Rules → ∀ δ : Fin 7 →₀ Nat,
       monoDeg (δ + r.lhs) ≤ 5 → monoDeg (δ + r.rhs) ≤ 5 → (Reg0 (δ + r.lhs) ↔ Reg0 (δ + r.rhs)) := by
     intro r hr δ hl _
-    rcases List.mem_cons.mp hr with rfl | hr1
-    · dsimp only [Reg0]; constructor <;> intro ⟨h1, hA, hB, hC⟩ <;>
-        (simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.single_apply] at h1 hA hB hC ⊢
-         norm_num at h1 hA hB hC ⊢; refine ⟨?_, ?_, ?_, ?_⟩ <;> omega)
-    · rcases List.mem_cons.mp hr1 with rfl | hr2
-      · dsimp only [Reg0]; constructor <;> intro ⟨h1, hA, hB, hC⟩ <;>
-          (simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.single_apply] at h1 hA hB hC ⊢
-           norm_num at h1 hA hB hC ⊢; refine ⟨?_, ?_, ?_, ?_⟩ <;> omega)
-      · rcases List.mem_cons.mp hr2 with rfl | hr3
-        · dsimp only [Reg0]; constructor <;> intro ⟨h1, hA, hB, hC⟩ <;>
-            (simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.single_apply] at h1 hA hB hC ⊢
-             norm_num at h1 hA hB hC ⊢; refine ⟨?_, ?_, ?_, ?_⟩ <;> omega)
-        · rw [List.mem_singleton] at hr3; subst hr3
-          rw [hsum7] at hl
-          simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.single_apply] at hl
-          norm_num at hl
-          dsimp only [Reg0]; constructor
-          · intro ⟨h1, hA, hB, hC⟩
-            simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.single_apply] at h1 hA hB hC ⊢
-            norm_num at h1 hA hB hC ⊢; omega
-          · intro ⟨h1, _⟩
-            simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.single_apply] at h1
-            norm_num at h1
+    simp only [swanson7Rules, List.mem_cons, List.not_mem_nil, or_false] at hr
+    rcases hr with rfl | rfl | rfl | rfl
+    rotate_left 3
+    · rw [hsum7] at hl; dsimp only [Reg0]
+      simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.single_apply, Fin.reduceEq, ↓reduceIte,
+        Nat.add_zero, Nat.zero_add] at hl ⊢
+      constructor <;> intro h <;> omega
+    all_goals
+      refine hreg_congr ?_ ?_ ?_ ?_ δ <;>
+        (simp only [Finsupp.coe_add, Pi.add_apply, Finsupp.single_apply]; decide)
   have hInv : ∀ μ ν : Fin 7 →₀ Nat, BoundedDegCongr swanson7Rules 5 μ ν → (Reg0 μ ↔ Reg0 ν) := by
     intro μ ν h
     induction h with
@@ -904,6 +908,17 @@ of degree `≤ 4` (strictly below the pure `IMP` lower bound `6`). -/
 noncomputable def swanson7BoolAxioms (F : Type) [CommRing F] : List (MvPolynomial (Fin 7) F) :=
   rulesToPolys F swanson7Rules ++ (List.finRange 7).map fun i => MvPolynomial.X i ^ 2 - MvPolynomial.X i
 
+private theorem sum11_zip {α : Type*} [AddCommMonoid α] [Mul α]
+    (a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 b0 b1 b2 b3 b4 b5 b6 b7 b8 b9 b10 : α) :
+    (∑ j : Fin 11,
+      ([a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10][j.val]'
+        (by simpa only [List.length_cons, List.length_nil] using j.isLt)) *
+      ([b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10][j.val]'
+        (by simpa only [List.length_cons, List.length_nil] using j.isLt))) =
+      a0 * b0 + (a1 * b1 + (a2 * b2 + (a3 * b3 + (a4 * b4 + (a5 * b5 +
+        (a6 * b6 + (a7 * b7 + (a8 * b8 + (a9 * b9 + a10 * b10))))))))) := by
+  simp only [Fin.sum_univ_succ, Fin.sum_univ_zero, add_zero]; rfl
+
 /-- Explicit degree-`≤ 4` Boolean `IMP` certificate for `swanson7Target`. -/
 noncomputable def swanson7BoolCert (F : Type) [CommRing F] :
     PureIMPCertificate F (swanson7BoolAxioms F) (swanson7Target F) where
@@ -921,145 +936,84 @@ noncomputable def swanson7BoolCert (F : Type) [CommRing F] :
       MvPolynomial.X 4 * MvPolynomial.X 5 ]
   axLen := rfl
   sum_eq_target := by
-    have hX : ∀ i : Fin 7, (MvPolynomial.X i : MvPolynomial (Fin 7) F) =
-        MvPolynomial.monomial (Finsupp.single i 1) 1 := fun i => by
-      rw [← pow_one (MvPolynomial.X i), MvPolynomial.X_pow_eq_monomial]
-    have hm42 : MvPolynomial.monomial (Finsupp.single 4 2 + Finsupp.single 2 1 : Fin 7 →₀ Nat) (1 : F) =
-        MvPolynomial.X 4 ^ 2 * MvPolynomial.X 2 := by
-      rw [MvPolynomial.X_pow_eq_monomial, hX 2, MvPolynomial.monomial_mul_monomial, mul_one]
-    have hm52 : MvPolynomial.monomial (Finsupp.single 5 2 + Finsupp.single 3 1 : Fin 7 →₀ Nat) (1 : F) =
-        MvPolynomial.X 5 ^ 2 * MvPolynomial.X 3 := by
-      rw [MvPolynomial.X_pow_eq_monomial, hX 3, MvPolynomial.monomial_mul_monomial, mul_one]
-    have hm62 : MvPolynomial.monomial (Finsupp.single 6 2 : Fin 7 →₀ Nat) (1 : F) =
-        MvPolynomial.X 6 ^ 2 := by
-      rw [MvPolynomial.X_pow_eq_monomial]
-    have hm456 : MvPolynomial.monomial
-        (Finsupp.single 4 1 + Finsupp.single 5 1 + Finsupp.single 6 1 : Fin 7 →₀ Nat) (1 : F) =
-        MvPolynomial.X 4 * MvPolynomial.X 5 * MvPolynomial.X 6 := by
-      rw [hX 4, hX 5, hX 6, MvPolynomial.monomial_mul_monomial,
-        MvPolynomial.monomial_mul_monomial, mul_one, mul_one]
-    have hm12 : MvPolynomial.monomial (Finsupp.single 1 2 : Fin 7 →₀ Nat) (1 : F) =
-        MvPolynomial.X 1 ^ 2 := by
-      rw [MvPolynomial.X_pow_eq_monomial]
+    obtain ⟨hX, hm42, hm52, hm62, hm456, hm12⟩ := swanson7_monomials (F := F)
+    obtain ⟨h0, h1, h2, h3⟩ := swanson7Rules_elems
     let cs : List (MvPolynomial (Fin 7) F) :=
       [ 1, MvPolynomial.X 4, MvPolynomial.X 4 * MvPolynomial.X 5, 1, 0, -1, 0, 0,
         MvPolynomial.X 2, MvPolynomial.X 4 * MvPolynomial.X 3,
         MvPolynomial.X 4 * MvPolynomial.X 5 ]
     let ps := swanson7BoolAxioms F
     have hfr : List.finRange 7 = [0, 1, 2, 3, 4, 5, 6] := by decide
-    have hps_eq : ps = rulesToPolys F swanson7Rules ++
-        ([0, 1, 2, 3, 4, 5, 6] : List (Fin 7)).map fun i => MvPolynomial.X i ^ 2 - MvPolynomial.X i := by
-      dsimp only [ps, swanson7BoolAxioms]; rw [hfr]
-    have hget : ∀ (α : Type) [Inhabited α] (l : List α) (i : Nat) (h : i < l.length),
-        l[i]'h = l.getD i default := fun _ _ l i h => by simp [List.getD_eq_getElem?_getD, h]
-    have hfr11 : List.finRange 11 = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] := by decide
-    have hvals :
-        (0 : Fin 11).val = 0 ∧ (1 : Fin 11).val = 1 ∧ (2 : Fin 11).val = 2 ∧
-        (3 : Fin 11).val = 3 ∧ (4 : Fin 11).val = 4 ∧ (5 : Fin 11).val = 5 ∧
-        (6 : Fin 11).val = 6 ∧ (7 : Fin 11).val = 7 ∧ (8 : Fin 11).val = 8 ∧
-        (9 : Fin 11).val = 9 ∧ (10 : Fin 11).val = 10 := by decide
+    have hps_eq : ps =
+        [ rulePoly F swanson7Rules[0], rulePoly F swanson7Rules[1],
+          rulePoly F swanson7Rules[2], rulePoly F swanson7Rules[3],
+          MvPolynomial.X 0 ^ 2 - MvPolynomial.X 0, MvPolynomial.X 1 ^ 2 - MvPolynomial.X 1,
+          MvPolynomial.X 2 ^ 2 - MvPolynomial.X 2, MvPolynomial.X 3 ^ 2 - MvPolynomial.X 3,
+          MvPolynomial.X 4 ^ 2 - MvPolynomial.X 4, MvPolynomial.X 5 ^ 2 - MvPolynomial.X 5,
+          MvPolynomial.X 6 ^ 2 - MvPolynomial.X 6 ] := by
+      dsimp only [ps, swanson7BoolAxioms]; rw [hfr]; rfl
     change (∑ j : Fin 11,
       (cs[j.val]'(by simpa only [cs, List.length_cons, List.length_nil] using j.isLt)) *
-        (ps[j.val]'(by rw [hps_eq]; simpa only [rulesToPolys, swanson7Rules, List.length_append,
-          List.length_map, List.length_cons, List.length_nil] using j.isLt))) =
+        (ps[j.val]'(by rw [hps_eq]; simpa only [List.length_cons, List.length_nil] using j.isLt))) =
       swanson7Target F
-    simp_rw [hget]
-    rw [Fin.sum_univ_def, hfr11, hps_eq]
-    simp only [cs, rulesToPolys, swanson7Rules, rulePoly, swanson7Target,
-      List.map_cons, List.map_nil, List.nil_append, List.cons_append,
-      List.sum_cons, List.sum_nil, hvals, List.getD_cons_zero, List.getD_cons_succ]
+    simp_rw [hps_eq]; dsimp only [cs]; rw [sum11_zip, h0, h1, h2, h3]
+    dsimp only [rulePoly, swanson7Target]
     rw [← hX 0, ← hX 2, ← hX 3, ← hX 1, hm42, hm52, hm62, hm456, hm12]
-    ring
+    simp only [← add_assoc]
+    exact swanson7_bool_alg _ _ _ _ _ _ _
 
 /-- The Boolean `IMP` certificate `swanson7BoolCert` has degree `≤ 4` (`< 6`). -/
 theorem swanson7_boolIMP_deg_le_four {F : Type} [CommRing F] :
     (swanson7BoolCert F).deg ≤ 4 := by
   have hX : ∀ i : Fin 7, polyDeg (MvPolynomial.X i : MvPolynomial (Fin 7) F) ≤ 1 :=
     fun i => polyDeg_X_le i
-  have hmon : ∀ (μ : Fin 7 →₀ Nat),
-      polyDeg (MvPolynomial.monomial μ (1 : F)) ≤ monoDeg μ := fun μ => by
-    refine le_trans (MvPolynomial.totalDegree_monomial_le _ _) ?_
-    rw [monoDeg_eq_sum]; change (μ.sum fun _ e => e) ≤ ∑ i : Fin 7, μ i
-    rw [Finsupp.sum_fintype _ _ (fun _ => rfl)]
-  have hmono_s : ∀ i : Fin 7, ∀ c : Nat, monoDeg (Finsupp.single i c) = c := fun i c => by
-    simp [monoDeg_eq_sum]
   have hba : ∀ i : Fin 7,
       polyDeg (MvPolynomial.X i ^ 2 - MvPolynomial.X i : MvPolynomial (Fin 7) F) ≤ 2 := fun i =>
     le_trans (polyDeg_sub_le_max_local _ _)
       (max_le (le_trans (polyDeg_pow_le_local _ 2) (by have := hX i; omega)) (le_trans (hX i) (by decide)))
+  obtain ⟨ha0, ha1, ha2, ha3⟩ := polyDeg_swanson7_rules (F := F)
   let ps := swanson7BoolAxioms F
-  have hlen : ps.length = 11 := by simp [ps, swanson7BoolAxioms, rulesToPolys, swanson7Rules]
-  have ha0 : polyDeg (ps[0]'(by omega)) ≤ 3 := by
-    dsimp only [ps, swanson7BoolAxioms, rulesToPolys, swanson7Rules, rulePoly]
-    refine le_trans (polyDeg_sub_le_max_local _ _) (max_le (le_trans (hmon _) ?_) (le_trans (hmon _) ?_))
-    · rw [hmono_s]; omega
-    · rw [monoDeg_add, hmono_s, hmono_s]
-  have ha1 : polyDeg (ps[1]'(by omega)) ≤ 3 := by
-    dsimp only [ps, swanson7BoolAxioms, rulesToPolys, swanson7Rules, rulePoly]
-    refine le_trans (polyDeg_sub_le_max_local _ _) (max_le (le_trans (hmon _) ?_) (le_trans (hmon _) ?_))
-    · rw [hmono_s]; omega
-    · rw [monoDeg_add, hmono_s, hmono_s]
-  have ha2 : polyDeg (ps[2]'(by omega)) ≤ 2 := by
-    dsimp only [ps, swanson7BoolAxioms, rulesToPolys, swanson7Rules, rulePoly]
-    refine le_trans (polyDeg_sub_le_max_local _ _) (max_le (le_trans (hmon _) ?_) (le_trans (hmon _) ?_))
-    · rw [hmono_s]; omega
-    · rw [hmono_s]
-  have ha3 : polyDeg (ps[3]'(by omega)) ≤ 3 := by
-    dsimp only [ps, swanson7BoolAxioms, rulesToPolys, swanson7Rules, rulePoly]
-    refine le_trans (polyDeg_sub_le_max_local _ _) (max_le (le_trans (hmon _) ?_) (le_trans (hmon _) ?_))
-    · rw [monoDeg_add, monoDeg_add, hmono_s, hmono_s, hmono_s]
-    · rw [hmono_s]; omega
+  have hlen : ps.length = 11 := by
+    simp [ps, swanson7BoolAxioms, rulesToPolys, swanson7Rules]
+  have h1 : polyDeg (1 : MvPolynomial (Fin 7) F) ≤ 0 := by simp [polyDeg]
+  have hn1 : polyDeg (-1 : MvPolynomial (Fin 7) F) ≤ 0 := by simp [polyDeg]
+  have hm45 : polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 : MvPolynomial (Fin 7) F) ≤ 2 :=
+    le_trans (polyDeg_mul_le_add_local _ _) (by have := hX 4; have := hX 5; omega)
+  have hm43 : polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 3 : MvPolynomial (Fin 7) F) ≤ 2 :=
+    le_trans (polyDeg_mul_le_add_local _ _) (by have := hX 4; have := hX 3; omega)
   dsimp only [PureIMPCertificate.deg, swanson7BoolCert]
   refine Finset.sup_le fun j _ => ?_
-  fin_cases j <;> split_ifs with h0
+  split_ifs with h0
   · exact Nat.zero_le _
-  · have : polyDeg (1 : MvPolynomial (Fin 7) F) ≤ 0 := by simp [polyDeg]
-    change polyDeg (1 : MvPolynomial (Fin 7) F) + polyDeg (ps[0]'(by omega)) ≤ 4; omega
-  · exact Nat.zero_le _
-  · change polyDeg (MvPolynomial.X (4 : Fin 7) : MvPolynomial (Fin 7) F) +
-      polyDeg (ps[1]'(by omega)) ≤ 4; have := hX 4; omega
-  · exact Nat.zero_le _
-  · have hm : polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 : MvPolynomial (Fin 7) F) ≤ 2 :=
-      le_trans (polyDeg_mul_le_add_local _ _) (by have := hX 4; have := hX 5; omega)
-    change polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 : MvPolynomial (Fin 7) F) +
-      polyDeg (ps[2]'(by omega)) ≤ 4; omega
-  · exact Nat.zero_le _
-  · have : polyDeg (1 : MvPolynomial (Fin 7) F) ≤ 0 := by simp [polyDeg]
-    change polyDeg (1 : MvPolynomial (Fin 7) F) + polyDeg (ps[3]'(by omega)) ≤ 4; omega
-  · exact Nat.zero_le _
-  · exfalso; apply h0; left; rfl
-  · exact Nat.zero_le _
-  · have h5 := hba 1
-    have hno : polyDeg (-1 : MvPolynomial (Fin 7) F) ≤ 0 := by simp [polyDeg]
-    have hax5 : ps[5]'(by omega) = MvPolynomial.X 1 ^ 2 - MvPolynomial.X 1 := rfl
-    change polyDeg (-1 : MvPolynomial (Fin 7) F) + polyDeg (ps[5]'(by omega)) ≤ 4
-    rw [hax5]; omega
-  · exact Nat.zero_le _
-  · exfalso; apply h0; left; rfl
-  · exact Nat.zero_le _
-  · exfalso; apply h0; left; rfl
-  · exact Nat.zero_le _
-  · have h4 := hba 4; have := hX 2
-    have hax8 : ps[8]'(by omega) = MvPolynomial.X 4 ^ 2 - MvPolynomial.X 4 := rfl
-    change polyDeg (MvPolynomial.X (2 : Fin 7) : MvPolynomial (Fin 7) F) +
-      polyDeg (ps[8]'(by omega)) ≤ 4
-    rw [hax8]; omega
-  · exact Nat.zero_le _
-  · have h5 := hba 5
-    have hm : polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 3 : MvPolynomial (Fin 7) F) ≤ 2 :=
-      le_trans (polyDeg_mul_le_add_local _ _) (by have := hX 4; have := hX 3; omega)
-    have hax9 : ps[9]'(by omega) = MvPolynomial.X 5 ^ 2 - MvPolynomial.X 5 := rfl
-    change polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 3 : MvPolynomial (Fin 7) F) +
-      polyDeg (ps[9]'(by omega)) ≤ 4
-    rw [hax9]; omega
-  · exact Nat.zero_le _
-  · have h6 := hba 6
-    have hm : polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 : MvPolynomial (Fin 7) F) ≤ 2 :=
-      le_trans (polyDeg_mul_le_add_local _ _) (by have := hX 4; have := hX 5; omega)
-    have hax10 : ps[10]'(by omega) = MvPolynomial.X 6 ^ 2 - MvPolynomial.X 6 := rfl
-    change polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 : MvPolynomial (Fin 7) F) +
-      polyDeg (ps[10]'(by omega)) ≤ 4
-    rw [hax10]; omega
+  · have hrt (k : Nat) (hk : k < 4 := by omega) :
+        ps[k]'(by rw [hlen]; omega) = rulePoly F swanson7Rules[k] := by
+      simp only [ps, swanson7BoolAxioms, rulesToPolys]
+      rw [List.getElem_append_left (by simp [swanson7Rules]; omega), List.getElem_map]; rfl
+    have hbt (k : Nat) (i : Fin 7) (hk : k = 4 + i.val := by rfl) :
+        ps[k]'(by rw [hlen]; omega) = MvPolynomial.X i ^ 2 - MvPolynomial.X i := by
+      subst hk; simp only [ps, swanson7BoolAxioms, rulesToPolys]
+      have hl : (List.map (rulePoly F) swanson7Rules).length = 4 := rfl
+      rw [List.getElem_append_right (by omega)]
+      simp only [hl, Nat.add_sub_cancel_left, List.getElem_map, List.getElem_finRange]; rfl
+    rcases j with ⟨n, hn⟩
+    rw [hlen] at hn
+    match h : n with
+    | 0 => change polyDeg (1 : MvPolynomial (Fin 7) F) + polyDeg (ps[0]'_) ≤ 4; rw [hrt 0]; omega
+    | 1 => change polyDeg (MvPolynomial.X (4 : Fin 7) : MvPolynomial (Fin 7) F) +
+             polyDeg (ps[1]'_) ≤ 4; have := hX 4; rw [hrt 1]; omega
+    | 2 => change polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 : MvPolynomial (Fin 7) F) +
+             polyDeg (ps[2]'_) ≤ 4; rw [hrt 2]; omega
+    | 3 => change polyDeg (1 : MvPolynomial (Fin 7) F) + polyDeg (ps[3]'_) ≤ 4; rw [hrt 3]; omega
+    | 4 | 6 | 7 => exact absurd rfl (fun hc => h0 (Or.inl hc))
+    | 5 => change polyDeg (-1 : MvPolynomial (Fin 7) F) + polyDeg (ps[5]'_) ≤ 4
+           have := hba 1; rw [hbt 5 1]; omega
+    | 8 => change polyDeg (MvPolynomial.X (2 : Fin 7) : MvPolynomial (Fin 7) F) + polyDeg (ps[8]'_) ≤ 4
+           have := hX 2; have := hba 4; rw [hbt 8 4]; omega
+    | 9 => change polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 3 : MvPolynomial (Fin 7) F) +
+             polyDeg (ps[9]'_) ≤ 4; have := hba 5; rw [hbt 9 5]; omega
+    | 10 => change polyDeg (MvPolynomial.X (4 : Fin 7) * MvPolynomial.X 5 : MvPolynomial (Fin 7) F) +
+              polyDeg (ps[10]'_) ≤ 4; have := hba 6; rw [hbt 10 6]; omega
+    | _ + 11 => omega
 
 /-- Doubly-exponential squaring recurrence `mmExp d 0 = d`, `mmExp d (r + 1) = (mmExp d r)^2`. -/
 def mmExp (d : Nat) : Nat → Nat
@@ -1138,14 +1092,6 @@ theorem valAt_mmUnit_eq {k : Nat} (idx₁ idx₂ : Nat) (h₂ : idx₂ < mmNumVa
   · exfalso; subst heq; exact h₁ h₂
   · rw [dite_eq_right h₁, ite_eq_right heq]
 
-private theorem valAt_mmUnit_uncond {k : Nat} (idx₁ idx₂ : Nat) :
-    valAt idx₁ (mmUnit k idx₂) =
-      if idx₂ < mmNumVars k then (if idx₁ = idx₂ then 1 else 0) else 0 := by
-  by_cases h₂ : idx₂ < mmNumVars k
-  · rw [valAt_mmUnit_eq idx₁ idx₂ h₂, ite_eq_left h₂]
-  · have hm : mmUnit k idx₂ = 0 := by dsimp only [mmUnit]; exact dite_eq_right h₂
-    rw [hm, valAt_zero, ite_eq_right h₂]
-
 private theorem valAt_mmUnit_eq_zero_of_ne {k idx₁ idx₂ : Nat} (h : idx₁ ≠ idx₂) :
     valAt idx₁ (mmUnit k idx₂) = 0 := by
   by_cases h₂ : idx₂ < mmNumVars k
@@ -1166,51 +1112,55 @@ def sfNat {k : Nat} (r : Nat) (μ : Fin (mmNumVars k) →₀ Nat) : Nat :=
 
 /-- Additivity of `cNat r`. -/
 @[simp] theorem cNat_add {k : Nat} (r : Nat) (μ ν : Fin (mmNumVars k) →₀ Nat) :
-    cNat r (μ + ν) = cNat r μ + cNat r ν := by simp only [cNat, valAt_add]; ring
+    cNat r (μ + ν) = cNat r μ + cNat r ν := by
+  dsimp only [cNat]; simp only [valAt_add]; ac_rfl
 
 /-- Additivity of `sfNat r`. -/
 @[simp] theorem sfNat_add {k : Nat} (r : Nat) (μ ν : Fin (mmNumVars k) →₀ Nat) :
-    sfNat r (μ + ν) = sfNat r μ + sfNat r ν := by simp only [sfNat, valAt_add]; ring
+    sfNat r (μ + ν) = sfNat r μ + sfNat r ν := by
+  dsimp only [sfNat]; simp only [valAt_add]; exact Nat.add_add_add_comm _ _ _ _
 
 /-- Scalar-multiplication compatibility of `cNat r`. -/
 @[simp] theorem cNat_nsmul {k : Nat} (r t : Nat) (μ : Fin (mmNumVars k) →₀ Nat) :
-    cNat r (t • μ) = t * cNat r μ := by simp only [cNat, valAt_nsmul]; ring
+    cNat r (t • μ) = t * cNat r μ := by
+  dsimp only [cNat]; simp only [valAt_nsmul, Nat.mul_add]
 
 /-- Scalar-multiplication compatibility of `sfNat r`. -/
 @[simp] theorem sfNat_nsmul {k : Nat} (r t : Nat) (μ : Fin (mmNumVars k) →₀ Nat) :
-    sfNat r (t • μ) = t * sfNat r μ := by simp only [sfNat, valAt_nsmul]; ring
+    sfNat r (t • μ) = t * sfNat r μ := by
+  dsimp only [sfNat]; simp only [valAt_nsmul, Nat.mul_add]
 
 private theorem cNat_mmUnit_eq {k : Nat} (r idx : Nat) (hidx : idx < mmNumVars k) :
     cNat r (mmUnit k idx) =
       if 4 + 10 * r ≤ idx then (if idx ≤ 7 + 10 * r then 1 else 0) else 0 := by
-  dsimp only [cNat]
+  dsimp only [cNat, idxC]
   rw [valAt_mmUnit_eq _ _ hidx, valAt_mmUnit_eq _ _ hidx, valAt_mmUnit_eq _ _ hidx,
     valAt_mmUnit_eq _ _ hidx]
-  dsimp only [idxC]; split_ifs <;> omega
+  by_cases hlo : 4 + 10 * r ≤ idx
+  · rw [ite_eq_left hlo]
+    by_cases hhi : idx ≤ 7 + 10 * r
+    · rw [ite_eq_left hhi]
+      have h0 : 4 + 10 * r + (0 : Fin 4).val = 4 + 10 * r := rfl
+      have h1 : 4 + 10 * r + (1 : Fin 4).val = 5 + 10 * r := Nat.add_right_comm 4 (10 * r) 1
+      have h2 : 4 + 10 * r + (2 : Fin 4).val = 6 + 10 * r := Nat.add_right_comm 4 (10 * r) 2
+      have h3 : 4 + 10 * r + (3 : Fin 4).val = 7 + 10 * r := Nat.add_right_comm 4 (10 * r) 3
+      rw [h0, h1, h2, h3]
+      obtain ⟨d, hd⟩ := Nat.exists_eq_add_of_le hlo
+      subst hd
+      rcases (by omega : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3) with rfl | rfl | rfl | rfl <;>
+        (split_ifs <;> omega)
+    · rw [ite_eq_right hhi]
+      rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+        ite_eq_right (by omega)]
+  · rw [ite_eq_right hlo]
+    rw [ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega),
+      ite_eq_right (by omega)]
 
 private theorem sfNat_mmUnit_eq {k : Nat} (r idx : Nat) (hidx : idx < mmNumVars k) :
     sfNat r (mmUnit k idx) = if idx = idxS r then 1 else if idx = idxF r then 1 else 0 := by
   dsimp only [sfNat]
   rw [valAt_mmUnit_eq _ _ hidx, valAt_mmUnit_eq _ _ hidx]
-  dsimp only [idxS, idxF]; split_ifs <;> omega
-
-private theorem cNat_mmUnit_uncond {k : Nat} (r idx : Nat) :
-    cNat r (mmUnit k idx) =
-      if idx < mmNumVars k then
-        (if 4 + 10 * r ≤ idx then (if idx ≤ 7 + 10 * r then 1 else 0) else 0)
-      else 0 := by
-  by_cases h : idx < mmNumVars k
-  · rw [cNat_mmUnit_eq r idx h, ite_eq_left h]
-  · have hm : mmUnit k idx = 0 := by dsimp only [mmUnit]; exact dite_eq_right h
-    rw [hm]; dsimp only [cNat]; simp only [valAt_zero, ite_eq_right h]
-
-private theorem sfNat_mmUnit_uncond {k : Nat} (r idx : Nat) :
-    sfNat r (mmUnit k idx) =
-      if idx < mmNumVars k then (if idx = idxS r then 1 else if idx = idxF r then 1 else 0) else 0 := by
-  by_cases h : idx < mmNumVars k
-  · rw [sfNat_mmUnit_eq r idx h, ite_eq_left h]
-  · have hm : mmUnit k idx = 0 := by dsimp only [mmUnit]; exact dite_eq_right h
-    rw [hm]; dsimp only [sfNat]; simp only [valAt_zero, ite_eq_right h]
+  split_ifs <;> first | rfl | (dsimp only [idxS, idxF] at *; omega)
 
 /-- Level-common control and counter rules shared by level `0` and higher levels `r`. -/
 noncomputable def mmCommonLevelRules (k r : Nat) : List (BinomialRule (mmNumVars k)) :=
@@ -1294,11 +1244,11 @@ theorem mmRuleKind_of_mem {k d : Nat} (hk : 1 ≤ k) {rule : BinomialRule (mmNum
           · exact .ctrl_21 level hlv
           · rw [List.mem_singleton] at hm1'''; subst hm1'''; exact .ctrl_b03 level hlv
     · by_cases hup : level + 1 < k
-      · rw [ite_eq_left_iff.mpr fun hn => absurd hup hn] at hm2
+      · rw [ite_eq_left hup] at hm2
         obtain ⟨j, _, rfl⟩ := List.mem_map.mp hm2; exact .b12_nested level hup j
-      · rw [ite_eq_right_iff.mpr fun hp => absurd hp hup] at hm2
+      · rw [ite_eq_right hup] at hm2
         rw [List.mem_singleton] at hm2; subst hm2; exact .b12_top level hlv hup
-  dsimp only [mmRules] at hr; rw [ite_eq_right_iff.mpr fun hp => absurd hp hk_ne] at hr
+  dsimp only [mmRules] at hr; rw [ite_eq_right hk_ne] at hr
   rcases List.mem_append.mp hr with hr1 | hr2
   · rcases List.mem_append.mp hr1 with hr1a | hr1b
     · rcases List.mem_append.mp hr1a with hrtop | hr0map
@@ -1319,36 +1269,55 @@ theorem mem_mmRules_of_kind {k d : Nat} (hk : 1 ≤ k) {rule : BinomialRule (mmN
     (hkind : MMRuleKind k d rule) : rule ∈ mmRules k d := by
   have hk_ne : k ≠ 0 := by omega
   have hmem_common : ∀ {r : Nat}, r < k → ∀ rl ∈ mmCommonLevelRules k r, rl ∈ mmRules k d := fun {r} hr rl hrl => by
-    dsimp only [mmRules]; rw [ite_eq_right_iff.mpr fun hp => absurd hp hk_ne]
+    dsimp only [mmRules]; rw [ite_eq_right hk_ne]
     rcases r with _ | m
-    · simp [List.mem_append, hrl]
+    · exact List.mem_append_left _ (List.mem_append_right _ hrl)
     · exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨m, List.mem_range.mpr (by omega),
         List.mem_append_right _ hrl⟩)
   cases hkind with
-  | top_start => dsimp only [mmRules]; rw [ite_eq_right_iff.mpr fun hp => absurd hp hk_ne]; simp
-  | top_end => dsimp only [mmRules]; rw [ite_eq_right_iff.mpr fun hp => absurd hp hk_ne]; simp
+  | top_start =>
+      dsimp only [mmRules]; rw [ite_eq_right hk_ne]
+      exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_cons_self ..)))
+  | top_end =>
+      dsimp only [mmRules]; rw [ite_eq_right hk_ne]
+      exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _
+        (List.mem_cons_of_mem _ (List.mem_singleton.mpr rfl))))
   | level0_emit j =>
-      dsimp only [mmRules]; rw [ite_eq_right_iff.mpr fun hp => absurd hp hk_ne]
+      dsimp only [mmRules]; rw [ite_eq_right hk_ne]
       exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
         (List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩)))
   | sub_call m hm =>
-      dsimp only [mmRules]; rw [ite_eq_right_iff.mpr fun hp => absurd hp hk_ne]
-      exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨m, List.mem_range.mpr (by omega), by simp⟩)
+      dsimp only [mmRules]; rw [ite_eq_right hk_ne]
+      exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨m, List.mem_range.mpr (by omega),
+        List.mem_append_left _ (List.mem_cons_self ..)⟩)
   | sub_ret m hm =>
-      dsimp only [mmRules]; rw [ite_eq_right_iff.mpr fun hp => absurd hp hk_ne]
-      exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨m, List.mem_range.mpr (by omega), by simp⟩)
-  | ctrl_01 _ hr | ctrl_32 _ hr | ctrl_21 _ hr | ctrl_b03 _ hr => exact hmem_common hr _ (by simp [mmCommonLevelRules])
+      dsimp only [mmRules]; rw [ite_eq_right hk_ne]
+      exact List.mem_append_right _ (List.mem_flatMap.mpr ⟨m, List.mem_range.mpr (by omega),
+        List.mem_append_left _ (List.mem_cons_of_mem _ (List.mem_singleton.mpr rfl))⟩)
+  | ctrl_01 _ hr | ctrl_32 _ hr | ctrl_21 _ hr | ctrl_b03 _ hr =>
+      exact hmem_common hr _ (by
+        dsimp only [mmCommonLevelRules]
+        simp only [List.mem_append, List.mem_cons, true_or, or_true])
   | b12_nested r hr j =>
       exact hmem_common (Nat.lt_of_succ_lt hr) _ (by
         dsimp only [mmCommonLevelRules]; refine List.mem_append_right _ ?_
-        rw [ite_eq_left_iff.mpr fun hn => absurd hr hn]; exact List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩)
+        rw [ite_eq_left hr]; exact List.mem_map.mpr ⟨j, List.mem_finRange j, rfl⟩)
   | b12_top r hr htop =>
       exact hmem_common hr _ (by
         dsimp only [mmCommonLevelRules]; refine List.mem_append_right _ ?_
-        rw [ite_eq_right_iff.mpr fun hp => absurd hp htop]; simp)
+        rw [ite_eq_right htop]; exact List.mem_singleton.mpr rfl)
 
 /-- Shared level-squaring congruence loop used uniformly across level `0` and all higher levels `r`
 in `mmRules_complete`. -/
+private theorem bc_rw {n : Nat} {R : List (BinomialRule n)} {a b a' b' : Fin n →₀ Nat}
+    (h : BinomialCongr R a b) (ha : a' = a) (hb : b = b') : BinomialCongr R a' b' := by
+  subst ha hb; exact h
+
+private theorem bc_chain {n : Nat} {R : List (BinomialRule n)} {a b c d : Fin n →₀ Nat}
+    (h1 : BinomialCongr R a b) (h2 : BinomialCongr R c d) (hbc : b = c) :
+    BinomialCongr R a d := by
+  subst hbc; exact h1.trans h2
+
 private theorem mmLevel_hloop {k d r : Nat} (_hk : 1 ≤ k) (_hr : r < k)
     (hem : ∀ (i : Fin 4) (δ : Fin (mmNumVars k) →₀ Nat),
       BinomialCongr (mmRules k d) (δ + mmUnit k (idxS r) + mmUnit k (idxC r i))
@@ -1371,28 +1340,13 @@ private theorem mmLevel_hloop {k d r : Nat} (_hk : 1 ≤ k) (_hr : r < k)
       BinomialCongr (mmRules k d)
         (γ + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g + u • mmUnit k (idxB r 1))
         (γ + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g + u • mmUnit k (idxB r 2) + u • bon) := by
-    intro u
-    induction u with
+    intro u; induction u with
     | zero => intro γ; simp; exact .refl _
     | succ v ihv =>
         intro γ
-        have sb := hstep_b12 (γ + v • mmUnit k (idxB r 1))
-        have ih1 := ihv (γ + mmUnit k (idxB r 2) + bon)
-        have e1 : γ + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g + (v + 1) • mmUnit k (idxB r 1) =
-            (γ + v • mmUnit k (idxB r 1)) + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g +
-              mmUnit k (idxB r 1) := by rw [succ_nsmul]; abel
-        have e2 : (γ + v • mmUnit k (idxB r 1)) + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g +
-            bon + mmUnit k (idxB r 2) =
-            (γ + mmUnit k (idxB r 2) + bon) + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g +
-              v • mmUnit k (idxB r 1) := by abel
-        have e3 : (γ + mmUnit k (idxB r 2) + bon) + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g +
-            v • mmUnit k (idxB r 2) + v • bon =
-            γ + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g + (v + 1) • mmUnit k (idxB r 2) +
-              (v + 1) • bon := by rw [succ_nsmul, succ_nsmul]; abel
-        rw [e1] at *
-        rw [e2] at sb
-        rw [e3] at ih1
-        exact sb.trans ih1
+        exact bc_rw (bc_chain (hstep_b12 (γ + v • mmUnit k (idxB r 1)))
+          (ihv (γ + mmUnit k (idxB r 2) + bon)) (by ac_rfl))
+          (by rw [succ_nsmul]; ac_rfl) (by rw [succ_nsmul, succ_nsmul]; ac_rfl)
   induction t generalizing γ with
   | zero => simp; exact (hc21 _).symm
   | succ u ihu =>
@@ -1400,64 +1354,27 @@ private theorem mmLevel_hloop {k d r : Nat} (_hk : 1 ≤ k) (_hr : r < k)
           (γ + g + mmUnit k (idxS r) + mmUnit k (idxC r 1) + (u + 1) • mmUnit k (idxB r 0))
           (γ + g + mmUnit k (idxS r) + mmUnit k (idxC r 2) + u • mmUnit k (idxB r 0) +
             mmUnit k (idxB r 3) + mmExp d r • bon) := by
-        have st1 := (hem 1 (γ + u • mmUnit k (idxB r 0) + g)).add_right (mmUnit k (idxB r 0))
-        have e1 : γ + g + mmUnit k (idxS r) + mmUnit k (idxC r 1) + (u + 1) • mmUnit k (idxB r 0) =
-            (γ + u • mmUnit k (idxB r 0) + g) + mmUnit k (idxS r) + mmUnit k (idxC r 1) +
-              mmUnit k (idxB r 0) := by rw [succ_nsmul]; abel
-        have e2 : (γ + u • mmUnit k (idxB r 0) + g) + mmUnit k (idxF r) + mmUnit k (idxC r 1) +
-            mmExp d r • mmUnit k (idxB r 1) + mmUnit k (idxB r 0) =
-            (γ + u • mmUnit k (idxB r 0) + mmUnit k (idxB r 0)) + mmUnit k (idxF r) +
-              mmUnit k (idxC r 1) + g + mmExp d r • mmUnit k (idxB r 1) := by abel
-        rw [← e1, e2] at st1
-        have st2 := hinner (mmExp d r) (γ + u • mmUnit k (idxB r 0) + mmUnit k (idxB r 0))
-        have e3 : (γ + u • mmUnit k (idxB r 0) + mmUnit k (idxB r 0)) + mmUnit k (idxF r) +
-            mmUnit k (idxC r 1) + g + mmExp d r • mmUnit k (idxB r 2) + mmExp d r • bon =
-            (γ + u • mmUnit k (idxB r 0) + g + mmExp d r • mmUnit k (idxB r 2) + mmExp d r • bon) +
-              mmUnit k (idxF r) + mmUnit k (idxC r 1) + mmUnit k (idxB r 0) := by abel
-        rw [e3] at st2
-        have st3 := hb03 (γ + u • mmUnit k (idxB r 0) + g + mmExp d r • mmUnit k (idxB r 2) +
+        have s1 := (hem 1 (γ + u • mmUnit k (idxB r 0) + g)).add_right (mmUnit k (idxB r 0))
+        have s2 := hinner (mmExp d r) (γ + u • mmUnit k (idxB r 0) + mmUnit k (idxB r 0))
+        have s3 := hb03 (γ + u • mmUnit k (idxB r 0) + g + mmExp d r • mmUnit k (idxB r 2) +
           mmExp d r • bon)
-        have e4 : (γ + u • mmUnit k (idxB r 0) + g + mmExp d r • mmUnit k (idxB r 2) +
-            mmExp d r • bon) + mmUnit k (idxF r) + mmUnit k (idxC r 2) + mmUnit k (idxB r 3) =
-            (γ + u • mmUnit k (idxB r 0) + g + mmUnit k (idxB r 3) + mmExp d r • bon) +
-              mmUnit k (idxF r) + mmUnit k (idxC r 2) + mmExp d r • mmUnit k (idxB r 2) := by abel
-        rw [e4] at st3
-        have st4 := (hem 2 (γ + u • mmUnit k (idxB r 0) + g + mmUnit k (idxB r 3) +
+        have s4 := (hem 2 (γ + u • mmUnit k (idxB r 0) + g + mmUnit k (idxB r 3) +
           mmExp d r • bon)).symm
-        have e5 : (γ + u • mmUnit k (idxB r 0) + g + mmUnit k (idxB r 3) + mmExp d r • bon) +
-            mmUnit k (idxS r) + mmUnit k (idxC r 2) =
-            γ + g + mmUnit k (idxS r) + mmUnit k (idxC r 2) + u • mmUnit k (idxB r 0) +
-              mmUnit k (idxB r 3) + mmExp d r • bon := by abel
-        rw [e5] at st4
-        exact ((st1.trans st2).trans st3).trans st4
+        exact bc_rw (bc_chain (bc_chain (bc_chain s1 s2 (by ac_rfl)) s3 (by ac_rfl)) s4 (by ac_rfl))
+          (by rw [succ_nsmul]; ac_rfl) (by ac_rfl)
       cases u with
       | zero => simpa using h1step
       | succ u' =>
           have hc := hc21 (γ + g + (u' + 1) • mmUnit k (idxB r 0) +
             mmUnit k (idxB r 3) + mmExp d r • bon)
           have ih1 := ihu (γ + mmUnit k (idxB r 3) + mmExp d r • bon)
-          have f1 : γ + g + mmUnit k (idxS r) + mmUnit k (idxC r 2) +
-              (u' + 1) • mmUnit k (idxB r 0) + mmUnit k (idxB r 3) + mmExp d r • bon =
-              (γ + g + (u' + 1) • mmUnit k (idxB r 0) + mmUnit k (idxB r 3) + mmExp d r • bon) +
-                mmUnit k (idxS r) + mmUnit k (idxC r 2) := by abel
-          have f2 : (γ + g + (u' + 1) • mmUnit k (idxB r 0) + mmUnit k (idxB r 3) +
-              mmExp d r • bon) + mmUnit k (idxS r) + mmUnit k (idxC r 1) =
-              (γ + mmUnit k (idxB r 3) + mmExp d r • bon) + g + mmUnit k (idxS r) +
-                mmUnit k (idxC r 1) + (u' + 1) • mmUnit k (idxB r 0) := by abel
-          have f3 : (γ + mmUnit k (idxB r 3) + mmExp d r • bon) + g + mmUnit k (idxS r) +
-              mmUnit k (idxC r 2) + (u' + 1) • mmUnit k (idxB r 3) +
-              ((u' + 1) * mmExp d r) • bon =
-              γ + g + mmUnit k (idxS r) + mmUnit k (idxC r 2) + (u' + 2) • mmUnit k (idxB r 3) +
-                ((u' + 2) * mmExp d r) • bon := by
-            have hmul : (u' + 2) * mmExp d r = mmExp d r + (u' + 1) * mmExp d r := by ring
-            have h2 : (u' + 2) • mmUnit k (idxB r 3) =
-                (u' + 1) • mmUnit k (idxB r 3) + mmUnit k (idxB r 3) := by
-              rw [show u' + 2 = (u' + 1) + 1 from rfl, add_nsmul, one_nsmul]
-            rw [hmul, add_nsmul, h2]; simp only [add_nsmul, one_nsmul]; abel
-          rw [f1] at h1step
-          rw [f2] at hc
-          rw [f3] at ih1
-          exact (h1step.trans hc).trans ih1
+          refine bc_rw (bc_chain (bc_chain h1step hc (by ac_rfl)) ih1 (by ac_rfl)) rfl ?_
+          have hmul : (u' + 2) * mmExp d r = mmExp d r + (u' + 1) * mmExp d r := by
+            rw [Nat.add_comm (mmExp d r), ← Nat.succ_mul]
+          have h2 : (u' + 2) • mmUnit k (idxB r 3) =
+              (u' + 1) • mmUnit k (idxB r 3) + mmUnit k (idxB r 3) := by
+            rw [show u' + 2 = (u' + 1) + 1 from rfl, add_nsmul, one_nsmul]
+          rw [hmul, add_nsmul, h2]; simp only [add_nsmul, one_nsmul]; ac_rfl
 
 private theorem mmLevel_complete_step {k d r : Nat} (hk : 1 ≤ k) (hr : r < k)
     (hem : ∀ (i : Fin 4) (δ : Fin (mmNumVars k) →₀ Nat),
@@ -1472,84 +1389,46 @@ private theorem mmLevel_complete_step {k d r : Nat} (hk : 1 ≤ k) (hr : r < k)
          else 0)) := by
   have hc01 : ∀ γ, BinomialCongr (mmRules k d)
       (γ + mmUnit k (idxF r) + mmUnit k (idxC r 0)) (γ + mmUnit k (idxS r) + mmUnit k (idxC r 1)) :=
-    fun γ => by simpa [add_assoc] using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.ctrl_01 r hr)) γ
+    fun γ => by simpa only [add_assoc] using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.ctrl_01 r hr)) γ
   have hc32 : ∀ γ, BinomialCongr (mmRules k d)
       (γ + mmUnit k (idxF r) + mmUnit k (idxC r 3)) (γ + mmUnit k (idxS r) + mmUnit k (idxC r 2)) :=
-    fun γ => by simpa [add_assoc] using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.ctrl_32 r hr)) γ
+    fun γ => by simpa only [add_assoc] using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.ctrl_32 r hr)) γ
   have hc21 : ∀ γ, BinomialCongr (mmRules k d)
       (γ + mmUnit k (idxS r) + mmUnit k (idxC r 2)) (γ + mmUnit k (idxS r) + mmUnit k (idxC r 1)) :=
-    fun γ => by simpa [add_assoc] using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.ctrl_21 r hr)) γ
+    fun γ => by simpa only [add_assoc] using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.ctrl_21 r hr)) γ
   have hb03 : ∀ γ, BinomialCongr (mmRules k d)
       (γ + mmUnit k (idxF r) + mmUnit k (idxC r 1) + mmUnit k (idxB r 0))
       (γ + mmUnit k (idxF r) + mmUnit k (idxC r 2) + mmUnit k (idxB r 3)) :=
-    fun γ => by simpa [add_assoc] using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.ctrl_b03 r hr)) γ
+    fun γ => by simpa only [add_assoc] using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.ctrl_b03 r hr)) γ
   let g : Fin (mmNumVars k) →₀ Nat := if r + 1 < k then mmUnit k (idxC (r + 1) j) else 0
   let bon : Fin (mmNumVars k) →₀ Nat := if r + 1 < k then mmUnit k (idxB (r + 1) j) else 0
   have hstep_b12 : ∀ γ, BinomialCongr (mmRules k d)
       (γ + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g + mmUnit k (idxB r 1))
-      (γ + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g + bon + mmUnit k (idxB r 2)) := by
-    intro γ
+      (γ + mmUnit k (idxF r) + mmUnit k (idxC r 1) + g + bon + mmUnit k (idxB r 2)) := fun γ => by
     by_cases hup : r + 1 < k
-    · have hg : g = mmUnit k (idxC (r + 1) j) := ite_eq_left hup
-      have hb : bon = mmUnit k (idxB (r + 1) j) := ite_eq_left hup
-      rw [hg, hb]
-      simpa [add_assoc, add_left_comm, add_comm] using
-        BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.b12_nested r hup j)) γ
-    · have hg : g = 0 := ite_eq_right hup
-      have hb : bon = 0 := ite_eq_right hup
-      rw [hg, hb, add_zero, add_zero]
-      simpa [add_assoc] using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.b12_top r hr hup)) γ
+    · dsimp only [g, bon]; rw [ite_eq_left hup, ite_eq_left hup]
+      exact bc_rw (BinomialCongr.step_fwd (mem_mmRules_of_kind (d := d) hk (.b12_nested r hup j)) γ)
+        (by ac_rfl) (by ac_rfl)
+    · dsimp only [g, bon]; rw [ite_eq_right hup, ite_eq_right hup, add_zero, add_zero]
+      simpa only [add_assoc] using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.b12_top r hr hup)) γ
+  have hs1 := bc_rw (bc_chain (hem 0 (δ + g))
+    (hc01 (δ + g + mmExp d r • mmUnit k (idxB r 0))) (by ac_rfl)) (by ac_rfl) (by ac_rfl)
   have hloop := mmLevel_hloop hk hr hem g bon hstep_b12 hc21 hb03 (mmExp d r) δ
-  have hs1 : BinomialCongr (mmRules k d) (δ + mmUnit k (idxS r) + mmUnit k (idxC r 0) + g)
-      (δ + g + mmUnit k (idxS r) + mmUnit k (idxC r 1) + mmExp d r • mmUnit k (idxB r 0)) := by
-    have s1 := hem 0 (δ + g)
-    have s2 := hc01 (δ + g + mmExp d r • mmUnit k (idxB r 0))
-    have e1 : δ + mmUnit k (idxS r) + mmUnit k (idxC r 0) + g =
-        (δ + g) + mmUnit k (idxS r) + mmUnit k (idxC r 0) := by abel
-    have e2 : (δ + g) + mmUnit k (idxF r) + mmUnit k (idxC r 0) +
-        mmExp d r • mmUnit k (idxB r 0) =
-        (δ + g + mmExp d r • mmUnit k (idxB r 0)) + mmUnit k (idxF r) +
-          mmUnit k (idxC r 0) := by abel
-    have e3 : (δ + g + mmExp d r • mmUnit k (idxB r 0)) + mmUnit k (idxS r) +
-        mmUnit k (idxC r 1) =
-        δ + g + mmUnit k (idxS r) + mmUnit k (idxC r 1) +
-          mmExp d r • mmUnit k (idxB r 0) := by abel
-    rw [← e1, e2] at s1
-    rw [e3] at s2
-    exact s1.trans s2
   have hs3 : BinomialCongr (mmRules k d)
       (δ + g + mmUnit k (idxS r) + mmUnit k (idxC r 2) + mmExp d r • mmUnit k (idxB r 3) +
         (mmExp d r * mmExp d r) • bon)
       (δ + mmUnit k (idxS r) + mmUnit k (idxC r 3) +
         (if r + 1 < k then mmUnit k (idxC (r + 1) j) + mmExp d (r + 1) • mmUnit k (idxB (r + 1) j)
          else 0)) := by
-    have c3 := (hc32 (δ + g + mmExp d r • mmUnit k (idxB r 3) +
-      (mmExp d r * mmExp d r) • bon)).symm
-    have e3 := (hem 3 (δ + g + (mmExp d r * mmExp d r) • bon)).symm
-    have z1 : δ + g + mmUnit k (idxS r) + mmUnit k (idxC r 2) + mmExp d r • mmUnit k (idxB r 3) +
-        (mmExp d r * mmExp d r) • bon =
-        (δ + g + mmExp d r • mmUnit k (idxB r 3) + (mmExp d r * mmExp d r) • bon) +
-          mmUnit k (idxS r) + mmUnit k (idxC r 2) := by abel
-    have z2 : (δ + g + mmExp d r • mmUnit k (idxB r 3) + (mmExp d r * mmExp d r) • bon) +
-        mmUnit k (idxF r) + mmUnit k (idxC r 3) =
-        (δ + g + (mmExp d r * mmExp d r) • bon) + mmUnit k (idxF r) + mmUnit k (idxC r 3) +
-          mmExp d r • mmUnit k (idxB r 3) := by abel
-    have z3 : (δ + g + (mmExp d r * mmExp d r) • bon) + mmUnit k (idxS r) + mmUnit k (idxC r 3) =
-        δ + mmUnit k (idxS r) + mmUnit k (idxC r 3) +
-          (if r + 1 < k then mmUnit k (idxC (r + 1) j) + mmExp d (r + 1) • mmUnit k (idxB (r + 1) j)
-           else 0) := by
-      by_cases hup : r + 1 < k
-      · have hg : g = mmUnit k (idxC (r + 1) j) := ite_eq_left hup
-        have hb : bon = mmUnit k (idxB (r + 1) j) := ite_eq_left hup
-        have he : mmExp d (r + 1) = mmExp d r * mmExp d r := by simp [mmExp]; ring
-        rw [ite_eq_left hup, hg, hb, he]; abel
-      · have hg : g = 0 := ite_eq_right hup
-        have hb : bon = 0 := ite_eq_right hup
-        rw [ite_eq_right hup, hg, hb, smul_zero]; abel
-    rw [← z1, z2] at c3
-    rw [z3] at e3
-    exact c3.trans e3
-  exact (hs1.trans hloop).trans hs3
+    refine bc_rw (bc_chain (hc32 (δ + g + mmExp d r • mmUnit k (idxB r 3) +
+      (mmExp d r * mmExp d r) • bon)).symm (hem 3 (δ + g + (mmExp d r * mmExp d r) • bon)).symm
+      (by ac_rfl)) (by ac_rfl) ?_
+    by_cases hup : r + 1 < k
+    · have he : mmExp d (r + 1) = mmExp d r * mmExp d r := by simp [mmExp, sq]
+      dsimp only [g, bon]; rw [ite_eq_left hup, ite_eq_left hup, ite_eq_left hup, he]; ac_rfl
+    · dsimp only [g, bon]; rw [ite_eq_right hup, ite_eq_right hup, ite_eq_right hup, smul_zero]; ac_rfl
+  exact bc_rw (bc_chain (bc_chain hs1 hloop (by ac_rfl)) hs3 (by ac_rfl))
+    (by dsimp only [g]; ac_rfl) rfl
 
 /-- Completeness of `mmRules k d`: for all `k ≥ 1`, `BinomialCongr` connects `sTop` to `fTop`,
 hence `mmTarget F k ∈ Ideal.span (rulesToPolys F (mmRules k d))`. -/
@@ -1564,7 +1443,7 @@ theorem mmRules_complete {F : Type} [CommRing F] {k d : Nat} (hk : 1 ≤ k) :
     induction r with
     | zero =>
         intro _ i δ
-        simpa [mmExp, add_assoc] using
+        simpa only [mmExp, add_assoc] using
           BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.level0_emit i)) δ
     | succ m ih =>
         intro hm1 i δ
@@ -1572,20 +1451,20 @@ theorem mmRules_complete {F : Type} [CommRing F] {k d : Nat} (hk : 1 ≤ k) :
         have s1 : BinomialCongr (mmRules k d) (δ + mmUnit k (idxS (m + 1)) + mmUnit k (idxC (m + 1) i))
             (δ + mmUnit k (idxS m) + mmUnit k (idxC m 0) +
               (if m + 1 < k then mmUnit k (idxC (m + 1) i) else 0)) := by
-          rw [ite_eq_left_iff.mpr fun hn => absurd hm1 hn]
+          rw [ite_eq_left hm1]
           have hstep := BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.sub_call (d := d) m hm1))
             (δ + mmUnit k (idxC (m + 1) i))
-          simpa [add_assoc, add_left_comm, add_comm] using hstep
+          simpa only [add_assoc, add_left_comm, add_comm] using hstep
         have s3 : BinomialCongr (mmRules k d)
             (δ + mmUnit k (idxS m) + mmUnit k (idxC m 3) +
               (if m + 1 < k then mmUnit k (idxC (m + 1) i) +
                 mmExp d (m + 1) • mmUnit k (idxB (m + 1) i) else 0))
             (δ + mmUnit k (idxF (m + 1)) + mmUnit k (idxC (m + 1) i) +
               mmExp d (m + 1) • mmUnit k (idxB (m + 1) i)) := by
-          rw [ite_eq_left_iff.mpr fun hn => absurd hm1 hn]
+          rw [ite_eq_left hm1]
           have hstep := BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.sub_ret (d := d) m hm1))
             (δ + mmUnit k (idxC (m + 1) i) + mmExp d (m + 1) • mmUnit k (idxB (m + 1) i))
-          simpa [add_assoc, add_left_comm, add_comm] using hstep
+          simpa only [add_assoc, add_left_comm, add_comm] using hstep
         exact s1.trans (ih_lvl.trans s3)
   have htop1 : BinomialCongr (mmRules k d) (mmUnit k idxSTop)
       (mmUnit k (idxS (k - 1)) + mmUnit k (idxC (k - 1) 0)) := by
@@ -1595,8 +1474,7 @@ theorem mmRules_complete {F : Type} [CommRing F] {k d : Nat} (hk : 1 ≤ k) :
     simpa using BinomialCongr.step_fwd (mem_mmRules_of_kind hk (.top_end (k := k) (d := d))) 0
   have hmid := mmLevel_complete_step hk (by omega) (hlevel (k - 1) (by omega)) 0 0
   have hnot : ¬ (k - 1 + 1 < k) := by omega
-  rw [ite_eq_right_iff.mpr fun hp => absurd hp hnot, ite_eq_right_iff.mpr fun hp => absurd hp hnot,
-    add_zero, add_zero, zero_add] at hmid
+  rw [ite_eq_right hnot, ite_eq_right hnot, add_zero, add_zero, zero_add] at hmid
   have hcongr := htop1.trans (hmid.trans htop2)
   exact ⟨hcongr, ideal_mem_of_binomialCongr hcongr⟩
 
@@ -1618,17 +1496,18 @@ theorem mmRules_zero_solution {F : Type} [CommRing F] [Nontrivial F] {k d : Nat}
         have := congrArg (valAt idx) h0
         rw [valAt_add, valAt_mmUnit_eq idx idx hidx, ite_eq_left rfl, valAt_zero] at this
         omega
+      have hmnz0 : ∀ idx : Nat, idx < mmNumVars k → mmUnit k idx ≠ 0 := fun idx hidx =>
+        zero_add (mmUnit k idx) ▸ hmnz idx hidx 0
       have hr_nz : r.lhs ≠ 0 ∧ r.rhs ≠ 0 := by
         cases mmRuleKind_of_mem hk hr with
-        | top_start => exact ⟨by simpa using hmnz _ (idxSTop_lt hk) 0, hmnz _ (idxC_lt (by omega) 0) _⟩
-        | top_end => exact ⟨hmnz _ (idxC_lt (by omega) 3) _, by simpa using hmnz _ (idxFTop_lt hk) 0⟩
+        | top_start => exact ⟨hmnz0 _ (idxSTop_lt hk), hmnz _ (idxC_lt (by omega) 0) _⟩
+        | top_end => exact ⟨hmnz _ (idxC_lt (by omega) 3) _, hmnz0 _ (idxFTop_lt hk)⟩
         | level0_emit j => exact ⟨hmnz _ (idxC_lt hk j) _, by
-            rw [add_right_comm]
-            exact hmnz _ (idxC_lt hk j) _⟩
-        | sub_call m hm => exact ⟨by simpa using hmnz _ (idxS_lt hm) 0,
+            rw [add_right_comm]; exact hmnz _ (idxC_lt hk j) _⟩
+        | sub_call m hm => exact ⟨hmnz0 _ (idxS_lt hm),
             hmnz _ (idxC_lt (Nat.lt_of_succ_lt hm) 0) _⟩
         | sub_ret m hm => exact ⟨hmnz _ (idxC_lt (Nat.lt_of_succ_lt hm) 3) _,
-            by simpa using hmnz _ (idxF_lt hm) 0⟩
+            hmnz0 _ (idxF_lt hm)⟩
         | ctrl_01 a ha_lt => exact ⟨hmnz _ (idxC_lt ha_lt 0) _, hmnz _ (idxC_lt ha_lt 1) _⟩
         | ctrl_32 a ha_lt => exact ⟨hmnz _ (idxC_lt ha_lt 3) _, hmnz _ (idxC_lt ha_lt 2) _⟩
         | ctrl_21 a ha_lt => exact ⟨hmnz _ (idxC_lt ha_lt 2) _, hmnz _ (idxC_lt ha_lt 1) _⟩
@@ -1647,150 +1526,180 @@ def MMLinearInvs (k : Nat) (μ : Fin (mmNumVars k) →₀ Nat) : Prop :=
   valAt idxSTop μ + valAt idxFTop μ + cNat (k - 1) μ = 1 ∧
   ∀ r : Nat, r < k → sfNat r μ + (if r = 0 then 0 else cNat (r - 1) μ) = cNat r μ
 
+private def mmTopWt (k : Nat) (u : Fin (mmNumVars k) →₀ Nat) : Nat :=
+  valAt idxSTop u + valAt idxFTop u + cNat (k - 1) u
+
+private def mmLevDiff (k m : Nat) (u : Fin (mmNumVars k) →₀ Nat) : ℤ :=
+  (sfNat m u : ℤ) + (if m = 0 then 0 else (cNat (m - 1) u : ℤ)) - (cNat m u : ℤ)
+
+private theorem mmTopWt_add {k : Nat} (u v : Fin (mmNumVars k) →₀ Nat) :
+    mmTopWt k (u + v) = mmTopWt k u + mmTopWt k v := by
+  dsimp only [mmTopWt]; simp only [valAt_add, cNat_add]; ac_rfl
+
+private theorem mmTopWt_nsmul {k : Nat} (t : Nat) (u : Fin (mmNumVars k) →₀ Nat) :
+    mmTopWt k (t • u) = t * mmTopWt k u := by
+  dsimp only [mmTopWt]; simp only [valAt_nsmul, cNat_nsmul, Nat.mul_add]
+
+private theorem mmLevDiff_add {k m : Nat} (u v : Fin (mmNumVars k) →₀ Nat) :
+    mmLevDiff k m (u + v) = mmLevDiff k m u + mmLevDiff k m v := by
+  dsimp only [mmLevDiff]; simp only [sfNat_add, cNat_add, Nat.cast_add]; split_ifs <;> omega
+
+private theorem mmLevDiff_nsmul {k m : Nat} (t : Nat) (u : Fin (mmNumVars k) →₀ Nat) :
+    mmLevDiff k m (t • u) = (t : ℤ) * mmLevDiff k m u := by
+  dsimp only [mmLevDiff]; simp only [sfNat_nsmul, cNat_nsmul, Nat.cast_mul]
+  split_ifs
+  · rw [Int.add_zero, Int.add_zero, Int.mul_sub]
+  · rw [Int.mul_sub, Int.mul_add]
+
+private theorem mmTopWt_sTop {k : Nat} (hk : 1 ≤ k) : mmTopWt k (mmUnit k idxSTop) = 1 := by
+  dsimp only [mmTopWt]; rw [valAt_mmUnit_self (idxSTop_lt hk),
+    valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxSTop]; omega), cNat]
+  repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxSTop]; omega)]
+
+private theorem mmTopWt_fTop {k : Nat} (hk : 1 ≤ k) : mmTopWt k (mmUnit k idxFTop) = 1 := by
+  dsimp only [mmTopWt]; rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxFTop]; omega),
+    valAt_mmUnit_self (idxFTop_lt hk), cNat]
+  repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxFTop]; omega)]
+
+private theorem mmTopWt_s {k a : Nat} (_ha : a < k) : mmTopWt k (mmUnit k (idxS a)) = 0 := by
+  dsimp only [mmTopWt, cNat]
+  repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxFTop, idxS, idxC]; omega)]
+
+private theorem mmTopWt_f {k a : Nat} (_ha : a < k) : mmTopWt k (mmUnit k (idxF a)) = 0 := by
+  dsimp only [mmTopWt, cNat]
+  repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxFTop, idxF, idxC]; omega)]
+
+private theorem mmTopWt_c {k a : Nat} (ha : a < k) (j : Fin 4) :
+    mmTopWt k (mmUnit k (idxC a j)) = if a = k - 1 then 1 else 0 := by
+  dsimp only [mmTopWt]
+  rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxC]; omega),
+    valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxC]; omega),
+    cNat_mmUnit_eq _ _ (idxC_lt ha j)]
+  dsimp only [idxC]
+  have h1 : 4 + 10 * (k - 1) ≤ 4 + 10 * a + j.val ↔ k - 1 ≤ a := by have := j.isLt; omega
+  have h2 : 4 + 10 * a + j.val ≤ 7 + 10 * (k - 1) ↔ a ≤ k - 1 := by have := j.isLt; omega
+  by_cases heq : a = k - 1
+  · subst heq; rw [ite_eq_left rfl, ite_eq_left (h1.mpr le_rfl), ite_eq_left (h2.mpr le_rfl)]
+  · rw [ite_eq_right heq]
+    have hlt : a < k - 1 := by omega
+    rw [ite_eq_right (fun h => Nat.not_le_of_lt hlt (h1.mp h))]
+
+private theorem mmTopWt_b {k a : Nat} (_ha : a < k) (j : Fin 4) :
+    mmTopWt k (mmUnit k (idxB a j)) = 0 := by
+  dsimp only [mmTopWt, cNat]
+  repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxFTop, idxB, idxC]; omega)]
+
+private theorem cNat_idxC {k a u : Nat} (ha : a < k) (j : Fin 4) :
+    cNat u (mmUnit k (idxC a j)) = if u = a then 1 else 0 := by
+  rw [cNat_mmUnit_eq _ _ (idxC_lt ha j)]
+  dsimp only [idxC]; have := j.isLt
+  split_ifs <;> omega
+
+private theorem mmLevDiff_sTop {k m : Nat} (hk : 1 ≤ k) : mmLevDiff k m (mmUnit k idxSTop) = 0 := by
+  dsimp only [mmLevDiff]
+  simp only [sfNat_mmUnit_eq _ _ (idxSTop_lt hk), cNat_mmUnit_eq _ _ (idxSTop_lt hk)]
+  split_ifs <;> first | rfl | (dsimp only [idxSTop, idxS, idxF] at *; omega)
+
+private theorem mmLevDiff_fTop {k m : Nat} (hk : 1 ≤ k) : mmLevDiff k m (mmUnit k idxFTop) = 0 := by
+  dsimp only [mmLevDiff]
+  simp only [sfNat_mmUnit_eq _ _ (idxFTop_lt hk), cNat_mmUnit_eq _ _ (idxFTop_lt hk)]
+  split_ifs <;> first | rfl | (dsimp only [idxFTop, idxS, idxF] at *; omega)
+
+private theorem mmLevDiff_sf_unit {k a idx m : Nat} (hidx : idx < mmNumVars k)
+    (hS : idx = idxS a ∨ idx = idxF a) :
+    mmLevDiff k m (mmUnit k idx) = if m = a then 1 else 0 := by
+  dsimp only [mmLevDiff]
+  simp only [sfNat_mmUnit_eq _ _ hidx, cNat_mmUnit_eq _ _ hidx]
+  rcases hS with rfl | rfl <;>
+    (split_ifs <;> first | rfl | (dsimp only [idxS, idxF] at *; omega))
+
+private theorem mmLevDiff_c {k a : Nat} (ha : a < k) (j : Fin 4) (m : Nat) :
+    mmLevDiff k m (mmUnit k (idxC a j)) = (if m = a + 1 then 1 else 0) - (if m = a then 1 else 0) := by
+  dsimp only [mmLevDiff]
+  simp only [sfNat_mmUnit_eq _ _ (idxC_lt ha j), cNat_idxC ha j]
+  rw [ite_eq_right (by dsimp only [idxC, idxS]; omega),
+    ite_eq_right (by dsimp only [idxC, idxF]; omega)]
+  split_ifs <;> omega
+
+private theorem mmLevDiff_b {k a : Nat} (ha : a < k) (j : Fin 4) (m : Nat) :
+    mmLevDiff k m (mmUnit k (idxB a j)) = 0 := by
+  dsimp only [mmLevDiff]
+  simp only [sfNat_mmUnit_eq _ _ (idxB_lt ha j), cNat_mmUnit_eq _ _ (idxB_lt ha j)]
+  have := j.isLt
+  split_ifs <;> first | rfl | (dsimp only [idxB, idxS, idxF] at *; omega)
+
+private theorem mmLinearInvs_rule_preserves {k d : Nat} (hk : 1 ≤ k) {rule : BinomialRule (mmNumVars k)}
+    (hmem : rule ∈ mmRules k d) :
+    mmTopWt k rule.lhs = mmTopWt k rule.rhs ∧
+    ∀ m < k, mmLevDiff k m rule.lhs = mmLevDiff k m rule.rhs := by
+  have hsf_s : ∀ {a}, a < k → ∀ m, mmLevDiff k m (mmUnit k (idxS a)) = if m = a then 1 else 0 :=
+    fun ha m => mmLevDiff_sf_unit (idxS_lt ha) (.inl rfl)
+  have hsf_f : ∀ {a}, a < k → ∀ m, mmLevDiff k m (mmUnit k (idxF a)) = if m = a then 1 else 0 :=
+    fun ha m => mmLevDiff_sf_unit (idxF_lt ha) (.inr rfl)
+  have hk1 : k - 1 < k := by omega
+  cases mmRuleKind_of_mem hk hmem with
+  | top_start =>
+      refine ⟨?_, fun m hm => ?_⟩
+      · simp only [mmTopWt_add, mmTopWt_sTop hk, mmTopWt_s hk1, mmTopWt_c hk1 0, ↓reduceIte]
+      · simp only [mmLevDiff_add, mmLevDiff_sTop hk, hsf_s hk1, mmLevDiff_c hk1 0]; omega
+  | top_end =>
+      refine ⟨?_, fun m hm => ?_⟩
+      · simp only [mmTopWt_add, mmTopWt_fTop hk, mmTopWt_s hk1, mmTopWt_c hk1 3, ↓reduceIte]
+      · simp only [mmLevDiff_add, mmLevDiff_fTop hk, hsf_s hk1, mmLevDiff_c hk1 3]; omega
+  | level0_emit j =>
+      refine ⟨?_, fun m _ => ?_⟩
+      · simp only [mmTopWt_add, mmTopWt_nsmul, mmTopWt_s hk, mmTopWt_f hk, mmTopWt_c hk j,
+          mmTopWt_b hk j, Nat.mul_zero, Nat.add_zero]
+      · simp only [mmLevDiff_add, mmLevDiff_nsmul, hsf_s hk, hsf_f hk, mmLevDiff_c hk j,
+          mmLevDiff_b hk j, mul_zero, add_zero]
+  | sub_call a ha =>
+      have ha' := Nat.lt_of_succ_lt ha
+      refine ⟨?_, fun m _ => ?_⟩
+      · simp only [mmTopWt_add, mmTopWt_s ha, mmTopWt_s ha', mmTopWt_c ha' 0, Nat.zero_add]
+        exact (ite_eq_right (by omega)).symm
+      · simp only [mmLevDiff_add, hsf_s ha, hsf_s ha', mmLevDiff_c ha' 0]; omega
+  | sub_ret a ha =>
+      have ha' := Nat.lt_of_succ_lt ha
+      refine ⟨?_, fun m _ => ?_⟩
+      · simp only [mmTopWt_add, mmTopWt_f ha, mmTopWt_s ha', mmTopWt_c ha' 3, Nat.zero_add]
+        exact ite_eq_right (by omega)
+      · simp only [mmLevDiff_add, hsf_f ha, hsf_s ha', mmLevDiff_c ha' 3]; omega
+  | ctrl_01 a ha =>
+      exact ⟨by simp only [mmTopWt_add, mmTopWt_f ha, mmTopWt_s ha, mmTopWt_c ha],
+        fun m _ => by simp only [mmLevDiff_add, hsf_f ha, hsf_s ha, mmLevDiff_c ha]⟩
+  | ctrl_32 a ha =>
+      exact ⟨by simp only [mmTopWt_add, mmTopWt_f ha, mmTopWt_s ha, mmTopWt_c ha],
+        fun m _ => by simp only [mmLevDiff_add, hsf_f ha, hsf_s ha, mmLevDiff_c ha]⟩
+  | ctrl_21 a ha =>
+      exact ⟨by simp only [mmTopWt_add, mmTopWt_s ha, mmTopWt_c ha],
+        fun m _ => by simp only [mmLevDiff_add, hsf_s ha, mmLevDiff_c ha]⟩
+  | ctrl_b03 a ha =>
+      exact ⟨by simp only [mmTopWt_add, mmTopWt_f ha, mmTopWt_c ha, mmTopWt_b ha],
+        fun m _ => by simp only [mmLevDiff_add, hsf_f ha, mmLevDiff_c ha, mmLevDiff_b ha]⟩
+  | b12_nested a ha j =>
+      have ha' := Nat.lt_of_succ_lt ha
+      exact ⟨by simp only [mmTopWt_add, mmTopWt_f ha', mmTopWt_c ha', mmTopWt_c ha, mmTopWt_b ha', mmTopWt_b ha],
+        fun m _ => by simp only [mmLevDiff_add, hsf_f ha', mmLevDiff_c ha', mmLevDiff_c ha,
+          mmLevDiff_b ha', mmLevDiff_b ha, add_zero]⟩
+  | b12_top a ha _ =>
+      exact ⟨by simp only [mmTopWt_add, mmTopWt_f ha, mmTopWt_c ha, mmTopWt_b ha],
+        fun m _ => by simp only [mmLevDiff_add, hsf_f ha, mmLevDiff_c ha, mmLevDiff_b ha]⟩
+
 /-- Every rule step in `mmRules k d` preserves `MMLinearInvs k` in both directions. -/
 theorem mmLinearInvs_of_congr {k d : Nat} (hk : 1 ≤ k) {μ ν : Fin (mmNumVars k) →₀ Nat}
     (h : BinomialCongr (mmRules k d) μ ν) : MMLinearInvs k μ ↔ MMLinearInvs k ν := by
-  let topWt (u : Fin (mmNumVars k) →₀ Nat) : Nat :=
-    valAt idxSTop u + valAt idxFTop u + cNat (k - 1) u
-  let levDiff (m : Nat) (u : Fin (mmNumVars k) →₀ Nat) : ℤ :=
-    (sfNat m u : ℤ) + (if m = 0 then 0 else (cNat (m - 1) u : ℤ)) - (cNat m u : ℤ)
-  have htw_add : ∀ u v, topWt (u + v) = topWt u + topWt v := fun u v => by
-    simp only [topWt, valAt_add, cNat_add]; ring
-  have htw_nsmul : ∀ t u, topWt (t • u) = t * topWt u := fun t u => by
-    simp only [topWt, valAt_nsmul, cNat_nsmul]; ring
-  have hld_add : ∀ m u v, levDiff m (u + v) = levDiff m u + levDiff m v := fun m u v => by
-    simp only [levDiff, sfNat_add, cNat_add]; split_ifs <;> push_cast <;> ring
-  have hld_nsmul : ∀ m (t : Nat) u, levDiff m (t • u) = (t : ℤ) * levDiff m u := fun m t u => by
-    dsimp only [levDiff]; simp only [sfNat_nsmul, cNat_nsmul]
-    by_cases hm0 : m = 0
-    · rw [ite_eq_left hm0, ite_eq_left hm0, Nat.cast_mul, Nat.cast_mul]; ring
-    · rw [ite_eq_right hm0, ite_eq_right hm0, Nat.cast_mul, Nat.cast_mul, Nat.cast_mul]; ring
-  have htw_sTop : topWt (mmUnit k idxSTop) = 1 := by
-    dsimp only [topWt]; rw [valAt_mmUnit_self (idxSTop_lt hk),
-      valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxSTop]; omega), cNat]
-    repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxSTop]; omega)]
-  have htw_fTop : topWt (mmUnit k idxFTop) = 1 := by
-    dsimp only [topWt]; rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxFTop]; omega),
-      valAt_mmUnit_self (idxFTop_lt hk), cNat]
-    repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxFTop]; omega)]
-  have htw_s : ∀ {a}, a < k → topWt (mmUnit k (idxS a)) = 0 := fun ha => by
-    dsimp only [topWt, cNat]
-    repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxFTop, idxS, idxC]; omega)]
-  have htw_f : ∀ {a}, a < k → topWt (mmUnit k (idxF a)) = 0 := fun ha => by
-    dsimp only [topWt, cNat]
-    repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxFTop, idxF, idxC]; omega)]
-  have htw_c : ∀ {a}, a < k → ∀ j : Fin 4,
-      topWt (mmUnit k (idxC a j)) = if a = k - 1 then 1 else 0 := fun ha j => by
-    dsimp only [topWt]
-    rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxC]; omega),
-      valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxC]; omega),
-      cNat_mmUnit_eq _ _ (idxC_lt ha j)]
-    dsimp only [idxC]; split_ifs <;> omega
-  have htw_b : ∀ {a}, a < k → ∀ j : Fin 4, topWt (mmUnit k (idxB a j)) = 0 := fun ha j => by
-    dsimp only [topWt, cNat]
-    repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxFTop, idxB, idxC]; omega)]
-  have hld_sTop : ∀ m, levDiff m (mmUnit k idxSTop) = 0 := fun m => by
-    dsimp only [levDiff]; simp only [sfNat_mmUnit_eq _ _ (idxSTop_lt hk), cNat_mmUnit_eq _ _ (idxSTop_lt hk)]
-    by_cases h0 : m = 0
-    · rw [ite_eq_left h0]; dsimp only [idxSTop, idxS, idxF]; split_ifs <;> omega
-    · rw [ite_eq_right h0]; dsimp only [idxSTop, idxS, idxF]; split_ifs <;> omega
-  have hld_fTop : ∀ m, levDiff m (mmUnit k idxFTop) = 0 := fun m => by
-    dsimp only [levDiff]; simp only [sfNat_mmUnit_eq _ _ (idxFTop_lt hk), cNat_mmUnit_eq _ _ (idxFTop_lt hk)]
-    by_cases h0 : m = 0
-    · rw [ite_eq_left h0]; dsimp only [idxFTop, idxS, idxF]; split_ifs <;> omega
-    · rw [ite_eq_right h0]; dsimp only [idxFTop, idxS, idxF]; split_ifs <;> omega
-  have hld_s : ∀ {a}, a < k → ∀ m, levDiff m (mmUnit k (idxS a)) = if m = a then 1 else 0 :=
-    fun ha m => by
-      dsimp only [levDiff]; simp only [sfNat_mmUnit_eq _ _ (idxS_lt ha), cNat_mmUnit_eq _ _ (idxS_lt ha)]
-      by_cases h0 : m = 0
-      · rw [ite_eq_left h0]; dsimp only [idxS, idxF]; split_ifs <;> omega
-      · rw [ite_eq_right h0]; dsimp only [idxS, idxF]; split_ifs <;> omega
-  have hld_f : ∀ {a}, a < k → ∀ m, levDiff m (mmUnit k (idxF a)) = if m = a then 1 else 0 :=
-    fun ha m => by
-      dsimp only [levDiff]; simp only [sfNat_mmUnit_eq _ _ (idxF_lt ha), cNat_mmUnit_eq _ _ (idxF_lt ha)]
-      by_cases h0 : m = 0
-      · rw [ite_eq_left h0]; dsimp only [idxS, idxF]; split_ifs <;> omega
-      · rw [ite_eq_right h0]; dsimp only [idxS, idxF]; split_ifs <;> omega
-  have hld_c : ∀ {a}, a < k → ∀ (j : Fin 4) (m : Nat),
-      levDiff m (mmUnit k (idxC a j)) = (if m = a + 1 then 1 else 0) - (if m = a then 1 else 0) :=
-    fun ha j m => by
-      dsimp only [levDiff]; simp only [sfNat_mmUnit_eq _ _ (idxC_lt ha j), cNat_mmUnit_eq _ _ (idxC_lt ha j)]
-      by_cases h0 : m = 0
-      · rw [ite_eq_left h0]; dsimp only [idxS, idxF, idxC]; split_ifs <;> omega
-      · rw [ite_eq_right h0]; dsimp only [idxS, idxF, idxC]; split_ifs <;> omega
-  have hld_b : ∀ {a}, a < k → ∀ (j : Fin 4) (m : Nat), levDiff m (mmUnit k (idxB a j)) = 0 :=
-    fun ha j m => by
-      dsimp only [levDiff]; simp only [sfNat_mmUnit_eq _ _ (idxB_lt ha j), cNat_mmUnit_eq _ _ (idxB_lt ha j)]
-      by_cases h0 : m = 0
-      · rw [ite_eq_left h0]; dsimp only [idxS, idxF, idxB]; split_ifs <;> omega
-      · rw [ite_eq_right h0]; dsimp only [idxS, idxF, idxB]; split_ifs <;> omega
-  have hrule : ∀ r ∈ mmRules k d,
-      topWt r.lhs = topWt r.rhs ∧ ∀ m < k, levDiff m r.lhs = levDiff m r.rhs := by
-    intro rule hmem
-    cases mmRuleKind_of_mem hk hmem with
-    | top_start =>
-        refine ⟨?_, fun m hm => ?_⟩
-        · simp only [htw_add, htw_sTop, htw_s (by omega : k - 1 < k),
-            htw_c (by omega : k - 1 < k) 0]
-          simp
-        · simp only [hld_add, hld_sTop, hld_s (by omega : k - 1 < k),
-            hld_c (by omega : k - 1 < k) 0]; omega
-    | top_end =>
-        refine ⟨?_, fun m hm => ?_⟩
-        · simp only [htw_add, htw_fTop, htw_s (by omega : k - 1 < k),
-            htw_c (by omega : k - 1 < k) 3]
-          simp
-        · simp only [hld_add, hld_fTop, hld_s (by omega : k - 1 < k),
-            hld_c (by omega : k - 1 < k) 3]; omega
-    | level0_emit j =>
-        refine ⟨?_, fun m _ => ?_⟩
-        · simp only [htw_add, htw_nsmul, htw_s hk, htw_f hk, htw_c hk j, htw_b hk j]; ring
-        · simp only [hld_add, hld_nsmul, hld_s hk, hld_f hk, hld_c hk j, hld_b hk j]; ring
-    | sub_call a ha =>
-        refine ⟨?_, fun m _ => ?_⟩
-        · simp only [htw_add, htw_s ha, htw_s (Nat.lt_of_succ_lt ha),
-            htw_c (Nat.lt_of_succ_lt ha) 0]
-          rw [ite_eq_right (by omega)]
-        · simp only [hld_add, hld_s ha, hld_s (Nat.lt_of_succ_lt ha),
-            hld_c (Nat.lt_of_succ_lt ha) 0]; ring
-    | sub_ret a ha =>
-        refine ⟨?_, fun m _ => ?_⟩
-        · simp only [htw_add, htw_f ha, htw_s (Nat.lt_of_succ_lt ha),
-            htw_c (Nat.lt_of_succ_lt ha) 3]
-          rw [ite_eq_right (by omega)]
-        · simp only [hld_add, hld_f ha, hld_s (Nat.lt_of_succ_lt ha),
-            hld_c (Nat.lt_of_succ_lt ha) 3]; ring
-    | ctrl_01 a ha =>
-        exact ⟨by simp only [htw_add, htw_f ha, htw_s ha, htw_c ha],
-          fun m _ => by simp only [hld_add, hld_f ha, hld_s ha, hld_c ha]⟩
-    | ctrl_32 a ha =>
-        exact ⟨by simp only [htw_add, htw_f ha, htw_s ha, htw_c ha],
-          fun m _ => by simp only [hld_add, hld_f ha, hld_s ha, hld_c ha]⟩
-    | ctrl_21 a ha =>
-        exact ⟨by simp only [htw_add, htw_s ha, htw_c ha],
-          fun m _ => by simp only [hld_add, hld_s ha, hld_c ha]⟩
-    | ctrl_b03 a ha =>
-        exact ⟨by simp only [htw_add, htw_f ha, htw_c ha, htw_b ha],
-          fun m _ => by simp only [hld_add, hld_f ha, hld_c ha, hld_b ha]⟩
-    | b12_nested a ha j =>
-        exact ⟨by simp only [htw_add, htw_f (Nat.lt_of_succ_lt ha), htw_c (Nat.lt_of_succ_lt ha),
-            htw_c ha, htw_b (Nat.lt_of_succ_lt ha), htw_b ha],
-          fun m _ => by simp only [hld_add, hld_f (Nat.lt_of_succ_lt ha),
-            hld_c (Nat.lt_of_succ_lt ha), hld_c ha, hld_b (Nat.lt_of_succ_lt ha), hld_b ha]; ring⟩
-    | b12_top a ha _ =>
-        exact ⟨by simp only [htw_add, htw_f ha, htw_c ha, htw_b ha],
-          fun m _ => by simp only [hld_add, hld_f ha, hld_c ha, hld_b ha]⟩
-  have hinv_iff : ∀ u, MMLinearInvs k u ↔ topWt u = 1 ∧ ∀ m < k, levDiff m u = 0 := fun u => by
-    simp only [MMLinearInvs, topWt, levDiff]
-    constructor <;> intro ⟨h1, h2⟩ <;> refine ⟨h1, fun m hm => ?_⟩
-    · have := h2 m hm; split_ifs at this ⊢ <;> omega
-    · have := h2 m hm; split_ifs at this ⊢ <;> omega
+  have hinv_iff : ∀ u, MMLinearInvs k u ↔ mmTopWt k u = 1 ∧ ∀ m < k, mmLevDiff k m u = 0 :=
+    fun u => by
+      dsimp only [MMLinearInvs, mmTopWt, mmLevDiff]
+      constructor <;> intro ⟨h1, h2⟩ <;> refine ⟨h1, fun m hm => ?_⟩
+      · have := h2 m hm; split_ifs at this ⊢ <;> omega
+      · have := h2 m hm; split_ifs at this ⊢ <;> omega
   have hstep : ∀ {r} (_ : r ∈ mmRules k d) (δ : Fin (mmNumVars k) →₀ Nat),
       MMLinearInvs k (δ + r.lhs) ↔ MMLinearInvs k (δ + r.rhs) := by
     intro r hr δ
     rw [hinv_iff, hinv_iff]
-    obtain ⟨ht, hl⟩ := hrule r hr
-    simp only [htw_add, hld_add, ht]
+    obtain ⟨ht, hl⟩ := mmLinearInvs_rule_preserves hk hr
+    simp only [mmTopWt_add, mmLevDiff_add, ht]
     exact ⟨fun ⟨h1, h2⟩ => ⟨h1, fun m hm => by rw [← hl m hm]; exact h2 m hm⟩,
       fun ⟨h1, h2⟩ => ⟨h1, fun m hm => by rw [hl m hm]; exact h2 m hm⟩⟩
   induction h with
@@ -1817,53 +1726,28 @@ theorem mmLinearInvs_bounds {k : Nat} (hk : 1 ≤ k) {μ : Fin (mmNumVars k) →
     ∀ r : Nat, r < k →
       cNat r μ ≤ 1 ∧ sfNat r μ ≤ 1 ∧
       (cNat r μ = 0 → sfNat r μ = 0 ∧ (∀ m : Nat, m ≤ r → cNat m μ = 0 ∧ sfNat m μ = 0)) := by
-  have hc_le : ∀ r : Nat, r < k → cNat r μ ≤ 1 := by
-    have hdown : ∀ t : Nat, k - 1 - t < k → cNat (k - 1 - t) μ ≤ 1 := by
-      intro t
-      induction t with
-      | zero => intro _; rw [Nat.sub_zero]; have := h.1; omega
-      | succ m ih =>
-          intro _
-          by_cases h0 : k - 1 - m = 0
-          · have : k - 1 - (m + 1) = k - 1 - m := by omega
-            rw [this]; exact ih (by omega)
-          · have hprev := ih (by omega)
-            have hlev := h.2 (k - 1 - m) (by omega)
-            rw [ite_eq_right h0] at hlev
-            have heq : k - 1 - (m + 1) = (k - 1 - m) - 1 := by omega
-            rw [heq]; omega
-    intro r hr
-    have := hdown (k - 1 - r) (by omega)
-    have heq : k - 1 - (k - 1 - r) = r := by omega
-    rwa [heq] at this
-  have hsf_le : ∀ r : Nat, r < k → sfNat r μ ≤ 1 := fun r hr => by
-    have h1 := hc_le r hr; have h2 := h.2 r hr; omega
-  have hc_zero : ∀ r : Nat, r < k → cNat r μ = 0 →
-      ∀ m : Nat, m ≤ r → cNat m μ = 0 ∧ sfNat m μ = 0 := by
-    intro r hr hrz m hmr
-    have hc_down : ∀ t : Nat, r - t ≤ r → cNat (r - t) μ = 0 := by
-      intro t
-      induction t with
-      | zero => intro _; simpa using hrz
-      | succ u ihu =>
-          intro _
-          by_cases hu0 : r - u = 0
-          · have : r - (u + 1) = r - u := by omega
-            rw [this]; exact ihu (by omega)
-          · have hprev := ihu (by omega)
-            have hlev := h.2 (r - u) (by omega)
-            rw [ite_eq_right hu0, hprev] at hlev
-            have heq : r - (u + 1) = (r - u) - 1 := by omega
-            rw [heq]; omega
-    have hcm := hc_down (r - m) (by omega)
-    have heq : r - (r - m) = m := by omega
-    rw [heq] at hcm
-    have hm_lev := h.2 m (by omega)
-    rw [hcm] at hm_lev
-    exact ⟨hcm, by omega⟩
+  have hc_le : ∀ d r, r + d = k - 1 → cNat r μ ≤ 1 := by
+    intro d; induction d with
+    | zero => intro r hr; rw [Nat.add_zero] at hr; subst hr; have := h.1; omega
+    | succ u ih =>
+        intro r hr; have hprev := ih (r + 1) (by omega)
+        have hlev := h.2 (r + 1) (by omega); rw [ite_eq_right (by omega), Nat.add_sub_cancel] at hlev; omega
+  have hc_zero : ∀ r, r < k → cNat r μ = 0 → ∀ d m, m + d = r → cNat m μ = 0 ∧ sfNat m μ = 0 := by
+    intro r hr hrz d; induction d with
+    | zero =>
+        intro m hm; rw [Nat.add_zero] at hm; subst m
+        have := h.2 r hr; rw [hrz] at this; exact ⟨hrz, by omega⟩
+    | succ u ih =>
+        intro m hm; have hprev := (ih (m + 1) (by omega)).1
+        have hlev := h.2 (m + 1) (by omega)
+        rw [ite_eq_right (by omega), Nat.add_sub_cancel, hprev] at hlev
+        have hcm : cNat m μ = 0 := by omega
+        have hm_lev := h.2 m (by omega); rw [hcm] at hm_lev; exact ⟨hcm, by omega⟩
   intro r hr
-  refine ⟨hc_le r hr, hsf_le r hr, fun hcz => ⟨?_, hc_zero r hr hcz⟩⟩
-  have h1 := h.2 r hr; rw [hcz] at h1; omega
+  have hcr := hc_le (k - 1 - r) r (by omega)
+  have hsr : sfNat r μ ≤ 1 := by have := h.2 r hr; omega
+  exact ⟨hcr, hsr, fun hcz => ⟨(hc_zero r hr hcz 0 r rfl).2,
+    fun m hmr => hc_zero r hr hcz (r - m) m (by omega)⟩⟩
 
 /-- Active `b_{r, 0} + b_{r, 3}` weight on level `r` in `ℤ`. -/
 def activeB14 (k : Nat) (r : Nat) (μ : Fin (mmNumVars k) →₀ Nat) : ℤ :=
@@ -1928,40 +1812,41 @@ theorem remAndDone_eq_zero_of_cNat_eq_zero {d k : Nat} (hk : 1 ≤ k)
     {μ : Fin (mmNumVars k) →₀ Nat} (hq : MMQuadInvs d k μ) :
     ∀ r : Nat, r < k → cNat r μ = 0 →
       (remAndDone d k r μ).1 = 0 ∧ (remAndDone d k r μ).2 = 0 := by
+  have hstep : ∀ r, r < k → cNat r μ = 0 → prevDoneVal d k r μ = 0 →
+      (remAndDone d k r μ).1 = 0 ∧ (remAndDone d k r μ).2 = 0 := fun r hr hcz hpz => by
+    have hlin := (mmLinearInvs_bounds hk hq.1 r hr).2.2 hcz
+    have ⟨hb14, hb23⟩ := hq.2 r hr
+    dsimp only [cNat, sfNat] at hcz hlin
+    have hc0 : valAt (idxC r 0) μ = 0 := by omega
+    have hc1 : valAt (idxC r 1) μ = 0 := by omega
+    have hc2 : valAt (idxC r 2) μ = 0 := by omega
+    have hc3 : valAt (idxC r 3) μ = 0 := by omega
+    have hf : valAt (idxF r) μ = 0 := by omega
+    dsimp only [activeB14] at hb14; dsimp only [activeB23] at hb23
+    rw [hpz, hc0, hc1, hc2, hc3, hf] at hb14
+    rw [hpz, hc1, hc2, hf] at hb23
+    simp only [Nat.cast_zero, Int.mul_zero, Int.add_zero] at hb14 hb23
+    cases r with
+    | zero =>
+        simp only [remAndDone, inLevel, hc0, hc1, hc2, hc3, hf,
+          show valAt (idxB 0 0) μ = 0 by omega, show valAt (idxB 0 1) μ = 0 by omega,
+          Nat.cast_zero, Int.mul_zero, Int.add_zero, Int.sub_zero]
+        exact ⟨trivial, trivial⟩
+    | succ m =>
+        rw [prevDoneVal_succ] at hpz
+        simp only [remAndDone, inLevel, hpz, hc0, hc1, hc2, hc3, hf,
+          show valAt (idxB (m + 1) 0) μ = 0 by omega, show valAt (idxB (m + 1) 1) μ = 0 by omega,
+          Nat.cast_zero, Int.mul_zero, Int.add_zero, Int.sub_zero]
+        exact ⟨trivial, trivial⟩
   intro r
   induction r with
-  | zero =>
-      intro hr hcz
-      have hlin := (mmLinearInvs_bounds hk hq.1 0 hr).2.2 hcz
-      have hc0 : valAt (idxC 0 0) μ = 0 := by dsimp only [cNat] at hcz; omega
-      have hc1 : valAt (idxC 0 1) μ = 0 := by dsimp only [cNat] at hcz; omega
-      have hc2 : valAt (idxC 0 2) μ = 0 := by dsimp only [cNat] at hcz; omega
-      have hc3 : valAt (idxC 0 3) μ = 0 := by dsimp only [cNat] at hcz; omega
-      have hf0 : valAt (idxF 0) μ = 0 := by dsimp only [sfNat] at hlin; omega
-      have ⟨hb14, hb23⟩ := hq.2 0 hr
-      have hb0 : valAt (idxB 0 0) μ = 0 := by
-        dsimp only [activeB14] at hb14; rw [hc0, hc1, hc2, hc3, hf0] at hb14; simp at hb14; omega
-      have hb1 : valAt (idxB 0 1) μ = 0 := by
-        dsimp only [activeB23] at hb23; rw [hc1, hc2, hf0] at hb23; simp at hb23; omega
-      dsimp only [remAndDone, inLevel]; rw [hc0, hc1, hc2, hc3, hf0, hb0, hb1]; simp
+  | zero => intro hr hcz; exact hstep 0 hr hcz (prevDoneVal_zero ..)
   | succ m ih =>
       intro hr hcz
-      have hm : m < k := Nat.lt_of_succ_lt hr
-      have hlin := (mmLinearInvs_bounds hk hq.1 (m + 1) hr).2.2 hcz
       have hprev_c : cNat m μ = 0 := by
-        have := hq.1.2 (m + 1) hr; rw [hcz] at this; simp at this; omega
-      have ih_m := ih hm hprev_c
-      have hc0 : valAt (idxC (m + 1) 0) μ = 0 := by dsimp only [cNat] at hcz; omega
-      have hc1 : valAt (idxC (m + 1) 1) μ = 0 := by dsimp only [cNat] at hcz; omega
-      have hc2 : valAt (idxC (m + 1) 2) μ = 0 := by dsimp only [cNat] at hcz; omega
-      have hc3 : valAt (idxC (m + 1) 3) μ = 0 := by dsimp only [cNat] at hcz; omega
-      have hf : valAt (idxF (m + 1)) μ = 0 := by dsimp only [sfNat] at hlin; omega
-      have ⟨hb14, hb23⟩ := hq.2 (m + 1) hr
-      have hb0 : valAt (idxB (m + 1) 0) μ = 0 := by
-        dsimp only [activeB14] at hb14; rw [hc0, hc1, hc2, hc3, hf] at hb14; simp at hb14; omega
-      have hb1 : valAt (idxB (m + 1) 1) μ = 0 := by
-        dsimp only [activeB23] at hb23; rw [hc1, hc2, hf] at hb23; simp at hb23; omega
-      dsimp only [remAndDone, inLevel]; rw [ih_m.2, hc0, hc1, hc2, hc3, hf, hb0, hb1]; simp
+        have := hq.1.2 (m + 1) hr
+        rw [ite_eq_right (by omega), Nat.add_sub_cancel, hcz, Nat.add_zero] at this; omega
+      exact hstep (m + 1) hr hcz (ih (Nat.lt_of_succ_lt hr) hprev_c).2
 
 private theorem remAndDone_congr_of_agree {d k : Nat} (r : Nat)
     {μ ν : Fin (mmNumVars k) →₀ Nat}
@@ -1978,34 +1863,23 @@ private theorem remAndDone_congr_of_agree {d k : Nat} (r : Nat)
       repeat' rw [hagree _ (by dsimp only [idxB, idxF, idxC]; omega)
         (by dsimp only [idxB, idxF, idxC]; omega)]
 
-private theorem cNat_eq_one_extract {k r : Nat} {μ : Fin (mmNumVars k) →₀ Nat}
-    (hc : cNat r μ = 1) :
-    (valAt (idxC r 0) μ = 1 ∧ valAt (idxC r 1) μ = 0 ∧
-      valAt (idxC r 2) μ = 0 ∧ valAt (idxC r 3) μ = 0) ∨
-    (valAt (idxC r 0) μ = 0 ∧ valAt (idxC r 1) μ = 1 ∧
-      valAt (idxC r 2) μ = 0 ∧ valAt (idxC r 3) μ = 0) ∨
-    (valAt (idxC r 0) μ = 0 ∧ valAt (idxC r 1) μ = 0 ∧
-      valAt (idxC r 2) μ = 1 ∧ valAt (idxC r 3) μ = 0) ∨
-    (valAt (idxC r 0) μ = 0 ∧ valAt (idxC r 1) μ = 0 ∧
-      valAt (idxC r 2) μ = 0 ∧ valAt (idxC r 3) μ = 1) := by
-  dsimp only [cNat] at hc; omega
+private theorem nat_add4_eq_one {a b c d : Nat} (h : a + b + c + d = 1) :
+    (a = 1 ∧ b = 0 ∧ c = 0 ∧ d = 0) ∨ (a = 0 ∧ b = 1 ∧ c = 0 ∧ d = 0) ∨
+    (a = 0 ∧ b = 0 ∧ c = 1 ∧ d = 0) ∨ (a = 0 ∧ b = 0 ∧ c = 0 ∧ d = 1) := by
+  omega
+
+private abbrev MMQuadAt (d k r : Nat) (μ : Fin (mmNumVars k) →₀ Nat) : Prop :=
+  ((valAt (idxB r 0) μ : ℤ) + (valAt (idxB r 3) μ : ℤ) =
+    (mmExp d r : ℤ) * activeB14 k r μ +
+      prevDoneVal d k r μ * ((valAt (idxC r 0) μ : ℤ) + (valAt (idxC r 3) μ : ℤ))) ∧
+  ((valAt (idxB r 1) μ : ℤ) + (valAt (idxB r 2) μ : ℤ) =
+    (mmExp d r : ℤ) * activeB23 k r μ +
+      prevDoneVal d k r μ * ((valAt (idxC r 1) μ : ℤ) + (valAt (idxC r 2) μ : ℤ)))
 
 private theorem quadAt_agree {d k r : Nat} {L R : Fin (mmNumVars k) →₀ Nat}
     (hagree : ∀ idx, 2 + 10 * r ≤ idx → idx < 2 + 10 * (r + 1) → valAt idx L = valAt idx R)
     (hprev : ∀ m, r = m + 1 → (remAndDone d k m L).2 = (remAndDone d k m R).2) :
-    ((valAt (idxB r 0) L : ℤ) + (valAt (idxB r 3) L : ℤ) =
-      (mmExp d r : ℤ) * activeB14 k r L +
-        prevDoneVal d k r L * ((valAt (idxC r 0) L : ℤ) + (valAt (idxC r 3) L : ℤ)) ↔
-     (valAt (idxB r 0) R : ℤ) + (valAt (idxB r 3) R : ℤ) =
-      (mmExp d r : ℤ) * activeB14 k r R +
-        prevDoneVal d k r R * ((valAt (idxC r 0) R : ℤ) + (valAt (idxC r 3) R : ℤ))) ∧
-    ((valAt (idxB r 1) L : ℤ) + (valAt (idxB r 2) L : ℤ) =
-      (mmExp d r : ℤ) * activeB23 k r L +
-        prevDoneVal d k r L * ((valAt (idxC r 1) L : ℤ) + (valAt (idxC r 2) L : ℤ)) ↔
-     (valAt (idxB r 1) R : ℤ) + (valAt (idxB r 2) R : ℤ) =
-      (mmExp d r : ℤ) * activeB23 k r R +
-        prevDoneVal d k r R * ((valAt (idxC r 1) R : ℤ) + (valAt (idxC r 2) R : ℤ))) ∧
-    (remAndDone d k r L).2 = (remAndDone d k r R).2 := by
+    (MMQuadAt d k r L ↔ MMQuadAt d k r R) ∧ (remAndDone d k r L).2 = (remAndDone d k r R).2 := by
   have hb0 := hagree (idxB r 0) (by dsimp only [idxB]; omega) (by dsimp only [idxB]; omega)
   have hb1 := hagree (idxB r 1) (by dsimp only [idxB]; omega) (by dsimp only [idxB]; omega)
   have hb2 := hagree (idxB r 2) (by dsimp only [idxB]; omega) (by dsimp only [idxB]; omega)
@@ -2015,57 +1889,37 @@ private theorem quadAt_agree {d k r : Nat} {L R : Fin (mmNumVars k) →₀ Nat}
   have hc1 := hagree (idxC r 1) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega)
   have hc2 := hagree (idxC r 2) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega)
   have hc3 := hagree (idxC r 3) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega)
-  dsimp only [activeB14, activeB23]
+  dsimp only [MMQuadAt, activeB14, activeB23]
   cases r with
   | zero =>
       dsimp only [remAndDone, inLevel, prevDoneVal]
-      rw [hb0, hb1, hb2, hb3, hf, hc0, hc1, hc2, hc3]
-      exact ⟨Iff.rfl, Iff.rfl, rfl⟩
+      rw [hb0, hb1, hb2, hb3, hf, hc0, hc1, hc2, hc3]; exact ⟨Iff.rfl, rfl⟩
   | succ m =>
       dsimp only [remAndDone, inLevel, prevDoneVal]
-      rw [hprev m rfl, hb0, hb1, hb2, hb3, hf, hc0, hc1, hc2, hc3]
-      exact ⟨Iff.rfl, Iff.rfl, rfl⟩
+      rw [hprev m rfl, hb0, hb1, hb2, hb3, hf, hc0, hc1, hc2, hc3]; exact ⟨Iff.rfl, rfl⟩
 
 private theorem mmQuadInvs_window_lift {d k a topLvl : Nat} (htop : a < topLvl)
-    {L R : Fin (mmNumVars k) →₀ Nat}
-    (hL : MMQuadInvs d k L) (hRlin : MMLinearInvs k R)
+    {L R : Fin (mmNumVars k) →₀ Nat} (hL : MMQuadInvs d k L) (hRlin : MMLinearInvs k R)
     (hbelow : ∀ idx, 2 ≤ idx → idx < 2 + 10 * a → valAt idx L = valAt idx R)
     (habove : ∀ idx, 2 + 10 * topLvl ≤ idx → valAt idx L = valAt idx R)
-    (hmid_quad : ∀ r, r < k → a ≤ r → r < topLvl →
-      ((valAt (idxB r 0) R : ℤ) + (valAt (idxB r 3) R : ℤ) =
-        (mmExp d r : ℤ) * activeB14 k r R +
-          prevDoneVal d k r R * ((valAt (idxC r 0) R : ℤ) + (valAt (idxC r 3) R : ℤ))) ∧
-      ((valAt (idxB r 1) R : ℤ) + (valAt (idxB r 2) R : ℤ) =
-        (mmExp d r : ℤ) * activeB23 k r R +
-          prevDoneVal d k r R * ((valAt (idxC r 1) R : ℤ) + (valAt (idxC r 2) R : ℤ))))
+    (hmid_quad : ∀ r, r < k → a ≤ r → r < topLvl → MMQuadAt d k r R)
     (hdone_top : topLvl < k → (remAndDone d k (topLvl - 1) L).2 = (remAndDone d k (topLvl - 1) R).2) :
     MMQuadInvs d k R := by
   refine ⟨hRlin, fun r hr => ?_⟩
   by_cases hlt : r < a
   · have htr := quadAt_agree (d := d) (k := k) (r := r) (L := L) (R := R)
       (fun idx h1 h2 => hbelow idx (by omega) (by omega))
-      (fun m hm => congrArg Prod.snd
-        (remAndDone_congr_of_agree m fun idx h1 h2 => hbelow idx h1 (by omega)))
-    have hql := hL.2 r hr
-    exact ⟨htr.1.mp hql.1, htr.2.1.mp hql.2⟩
+      (fun m hm => congrArg Prod.snd (remAndDone_congr_of_agree m fun idx h1 h2 => hbelow idx h1 (by omega)))
+    exact htr.1.mp (hL.2 r hr)
   · by_cases hmid : r < topLvl
     · exact hmid_quad r hr (Nat.le_of_not_lt hlt) hmid
     · have hge : topLvl ≤ r := Nat.le_of_not_lt hmid
       have habove_ind : ∀ t, topLvl + t < k →
-          ((valAt (idxB (topLvl + t) 0) R : ℤ) + (valAt (idxB (topLvl + t) 3) R : ℤ) =
-            (mmExp d (topLvl + t) : ℤ) * activeB14 k (topLvl + t) R +
-              (remAndDone d k (topLvl + t - 1) R).2 *
-                ((valAt (idxC (topLvl + t) 0) R : ℤ) + (valAt (idxC (topLvl + t) 3) R : ℤ))) ∧
-          ((valAt (idxB (topLvl + t) 1) R : ℤ) + (valAt (idxB (topLvl + t) 2) R : ℤ) =
-            (mmExp d (topLvl + t) : ℤ) * activeB23 k (topLvl + t) R +
-              (remAndDone d k (topLvl + t - 1) R).2 *
-                ((valAt (idxC (topLvl + t) 1) R : ℤ) + (valAt (idxC (topLvl + t) 2) R : ℤ))) ∧
+          MMQuadAt d k (topLvl + t) R ∧
           (remAndDone d k (topLvl + t) L).2 = (remAndDone d k (topLvl + t) R).2 := by
-        intro t
-        induction t with
+        intro t; induction t with
         | zero =>
-            intro ht0
-            rw [Nat.add_zero] at ht0 ⊢
+            intro ht0; rw [Nat.add_zero] at ht0 ⊢
             have hd0 := hdone_top ht0
             cases htl : topLvl with
             | zero => exfalso; omega
@@ -2073,61 +1927,38 @@ private theorem mmQuadInvs_window_lift {d k a topLvl : Nat} (htop : a < topLvl)
                 rw [htl] at hd0
                 have htr := quadAt_agree (d := d) (k := k) (r := m + 1) (L := L) (R := R)
                   (fun idx h1 _ => habove idx (by rw [htl]; omega))
-                  (fun m' hm' => by
-                    have hm_eq : m' = m := by omega
-                    subst hm_eq; simpa using hd0)
-                have hql := hL.2 (m + 1) (by rw [← htl]; exact ht0)
-                simp only [prevDoneVal_succ] at htr hql
-                exact ⟨htr.1.mp hql.1, htr.2.1.mp hql.2, htr.2.2⟩
+                  (fun m' hm' => by obtain rfl : m' = m := (by omega); simpa using hd0)
+                exact ⟨htr.1.mp (hL.2 (m + 1) (by rw [← htl]; exact ht0)), htr.2⟩
         | succ u ihu =>
             intro htu
             have ih := ihu (by omega)
             have htr := quadAt_agree (d := d) (k := k) (r := topLvl + (u + 1)) (L := L) (R := R)
               (fun idx h1 _ => habove idx (by omega))
-              (fun m' hm' => by
-                have hm_eq : m' = topLvl + u := by omega
-                subst hm_eq; exact ih.2.2)
+              (fun m' hm' => by obtain rfl : m' = topLvl + u := (by omega); exact ih.2)
             have hql := hL.2 (topLvl + (u + 1)) htu
-            rw [← Nat.add_assoc] at hql htr
-            simp only [prevDoneVal_succ] at htr hql
-            exact ⟨htr.1.mp hql.1, htr.2.1.mp hql.2, htr.2.2⟩
-      obtain ⟨t, ht⟩ := Nat.exists_eq_add_of_le hge
-      subst ht
-      have hres := habove_ind t hr
-      have hnz : topLvl + t ≠ 0 := by omega
-      cases htp : topLvl + t with
-      | zero => exact absurd htp hnz
-      | succ m =>
-          simp only [htp, prevDoneVal_succ, Nat.add_sub_cancel] at hres ⊢
-          exact ⟨hres.1, hres.2.1⟩
+            rw [← Nat.add_assoc] at hql htr ⊢
+            exact ⟨htr.1.mp hql, htr.2⟩
+      obtain ⟨t, ht⟩ := Nat.exists_eq_add_of_le hge; subst ht
+      exact (habove_ind t hr).1
 
-/-- Level-`r` coordinate equations `(idxS r..idxB r 3)` and level-`r+1` shifts as `Nat` sums. -/
-private theorem mmIdxNat (r : Nat) :
-    idxS r = 2 + 10 * r ∧ idxF r = 3 + 10 * r ∧
-    idxC r 0 = 4 + 10 * r ∧ idxC r 1 = 5 + 10 * r ∧
-    idxC r 2 = 6 + 10 * r ∧ idxC r 3 = 7 + 10 * r ∧
-    idxB r 0 = 8 + 10 * r ∧ idxB r 1 = 9 + 10 * r ∧
-    idxB r 2 = 10 + 10 * r ∧ idxB r 3 = 11 + 10 * r := by
-  refine ⟨rfl, rfl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (dsimp only [idxC, idxB]; omega)
+private theorem mmQuadAt_zero_iff_eq {d k r : Nat} {L R : Fin (mmNumVars k) →₀ Nat}
+    (hzL : prevDoneVal d k r L = 0) (hzR : prevDoneVal d k r R = 0)
+    (h14 : activeB14 k r L = activeB14 k r R) (h23 : activeB23 k r L = activeB23 k r R)
+    (hb03 : (valAt (idxB r 0) L : ℤ) + valAt (idxB r 3) L = valAt (idxB r 0) R + valAt (idxB r 3) R)
+    (hb12 : (valAt (idxB r 1) L : ℤ) + valAt (idxB r 2) L = valAt (idxB r 1) R + valAt (idxB r 2) R) :
+    MMQuadAt d k r L ↔ MMQuadAt d k r R := by
+  dsimp only [MMQuadAt]; rw [hzL, hzR, h14, h23]; simp only [zero_mul, add_zero]; rw [hb03, hb12]
 
-private theorem mmIdxNat1 (r : Nat) :
-    idxS (r + 1) = 12 + 10 * r ∧ idxF (r + 1) = 13 + 10 * r ∧ idxC (r + 1) 0 = 14 + 10 * r ∧
-    idxC (r + 1) 1 = 15 + 10 * r ∧ idxC (r + 1) 2 = 16 + 10 * r ∧ idxC (r + 1) 3 = 17 + 10 * r ∧
-    idxB (r + 1) 0 = 18 + 10 * r ∧ idxB (r + 1) 1 = 19 + 10 * r ∧ idxB (r + 1) 2 = 20 + 10 * r ∧
-    idxB (r + 1) 3 = 21 + 10 * r := by
-  refine ⟨by dsimp only [idxS]; omega, by dsimp only [idxF]; omega, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
-    (dsimp only [idxC, idxB]; omega)
-
-private theorem mmIdxNat1_mk (r : Nat) :
-    (∀ h : 0 < 4, idxC (r + 1) ⟨0, h⟩ = 14 + 10 * r) ∧ (∀ h : 1 < 4, idxC (r + 1) ⟨1, h⟩ = 15 + 10 * r) ∧
-    (∀ h : 2 < 4, idxC (r + 1) ⟨2, h⟩ = 16 + 10 * r) ∧ (∀ h : 3 < 4, idxC (r + 1) ⟨3, h⟩ = 17 + 10 * r) ∧
-    (∀ h : 0 < 4, idxB (r + 1) ⟨0, h⟩ = 18 + 10 * r) ∧ (∀ h : 1 < 4, idxB (r + 1) ⟨1, h⟩ = 19 + 10 * r) ∧
-    (∀ h : 2 < 4, idxB (r + 1) ⟨2, h⟩ = 20 + 10 * r) ∧ (∀ h : 3 < 4, idxB (r + 1) ⟨3, h⟩ = 21 + 10 * r) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (intro _; dsimp only [idxC, idxB]; omega)
-
-private theorem valAt_mmUnit_add_ten {k a c₁ c₂ : Nat} (hc₂ : c₂ + 10 * a < mmNumVars k) :
-    valAt (c₁ + 10 * a) (mmUnit k (c₂ + 10 * a)) = @ite Nat (c₁ = c₂) (Nat.decEq c₁ c₂) 1 0 := by
-  rw [valAt_mmUnit_eq _ _ hc₂]; simp [Nat.add_right_cancel_iff]
+private theorem mmQuadAt_zero_iff {d k m : Nat} {L R : Fin (mmNumVars k) →₀ Nat}
+    (hzL : prevDoneVal d k m L = 0) (hzR : prevDoneVal d k m R = 0)
+    (hb : ∀ j : Fin 4, valAt (idxB m j) L = valAt (idxB m j) R)
+    (hfL : valAt (idxF m) L = 0) (hfR : valAt (idxF m) R = 0)
+    (hc1L : valAt (idxC m 1) L = 0) (hc2L : valAt (idxC m 2) L = 0)
+    (hc1R : valAt (idxC m 1) R = 0) (hc2R : valAt (idxC m 2) R = 0) :
+    MMQuadAt d k m L ↔ MMQuadAt d k m R := by
+  dsimp only [MMQuadAt, activeB14, activeB23]
+  rw [hzL, hzR, hfL, hfR, hc1L, hc2L, hc1R, hc2R, hb 0, hb 1, hb 2, hb 3]
+  simp only [CharP.cast_eq_zero, zero_mul, mul_zero, add_zero]
 
 private theorem remAndDone_eq_of_pred {d k a u : Nat} (hua : u + 1 = a) (μ : Fin (mmNumVars k) →₀ Nat) :
     remAndDone d k a μ =
@@ -2140,11 +1971,207 @@ private theorem remAndDone_eq_of_pred {d k a u : Nat} (hua : u + 1 = a) (μ : Fi
             (mmExp d a : ℤ) * (valAt (idxF a) μ : ℤ) * (valAt (idxC a 1) μ : ℤ) -
             (remAndDone d k u μ).2 *
               ((mmExp d a : ℤ) * (valAt (idxC a 0) μ : ℤ) + (valAt (idxC a 1) μ : ℤ))) ) := by
-  subst hua; dsimp only [remAndDone]; exact Prod.ext (by ring) (by ring)
+  subst hua; dsimp only [remAndDone]
+  refine Prod.ext ?_ rfl
+  rw [Int.mul_neg, Int.sub_eq_add_neg, Int.add_comm]
 
 private theorem prevDoneVal_eq_of_pred {d k a u : Nat} (hua : u + 1 = a)
     (μ : Fin (mmNumVars k) →₀ Nat) : prevDoneVal d k a μ = (remAndDone d k u μ).2 := by
   subst hua; rfl
+
+private theorem mmQuadInvs_iff_of_window {d k a topLvl : Nat} (htop : a < topLvl)
+    {L R : Fin (mmNumVars k) →₀ Nat}
+    (hlin_iff : MMLinearInvs k L ↔ MMLinearInvs k R)
+    (hbelow : ∀ idx, 2 ≤ idx → idx < 2 + 10 * a → valAt idx L = valAt idx R)
+    (habove : ∀ idx, 2 + 10 * topLvl ≤ idx → valAt idx L = valAt idx R)
+    (hmid_LR : MMQuadInvs d k L → MMLinearInvs k R → ∀ r, r < k → a ≤ r → r < topLvl → MMQuadAt d k r R)
+    (hmid_RL : MMQuadInvs d k R → MMLinearInvs k L → ∀ r, r < k → a ≤ r → r < topLvl → MMQuadAt d k r L)
+    (hdone_top : ∀ {M}, MMLinearInvs k M → MMQuadInvs d k M → (M = L ∨ M = R) → topLvl < k →
+      (remAndDone d k (topLvl - 1) L).2 = (remAndDone d k (topLvl - 1) R).2) :
+    MMQuadInvs d k L ↔ MMQuadInvs d k R := by
+  constructor
+  · intro hL
+    have hRl := hlin_iff.mp hL.1
+    exact mmQuadInvs_window_lift htop hL hRl hbelow habove (hmid_LR hL hRl) (hdone_top hL.1 hL (.inl rfl))
+  · intro hR
+    have hLl := hlin_iff.mpr hR.1
+    exact mmQuadInvs_window_lift htop hR hLl
+      (fun idx h1 h2 => (hbelow idx h1 h2).symm) (fun idx h1 => (habove idx h1).symm)
+      (hmid_RL hR hLl) (fun htl => (hdone_top hR.1 hR (.inr rfl) htl).symm)
+
+private theorem prevDoneVal_eq_zero_of_sf1 {d k a : Nat} (hk : 1 ≤ k) (ha : a < k)
+    {L R M : Fin (mmNumVars k) →₀ Nat}
+    (hagr_below : ∀ idx, 2 ≤ idx → idx < 2 + 10 * a → valAt idx L = valAt idx R)
+    (hMl : MMLinearInvs k M) (hMq : MMQuadInvs d k M) (hpm : M = L ∨ M = R)
+    (hsf1 : sfNat a M = 1) :
+    prevDoneVal d k a L = 0 ∧ prevDoneVal d k a R = 0 := by
+  rcases Nat.eq_zero_or_pos a with rfl | hpos
+  · exact ⟨rfl, rfl⟩
+  · let u := a - 1; have hua : u + 1 = a := by omega
+    rw [prevDoneVal_eq_of_pred hua L, prevDoneVal_eq_of_pred hua R]
+    have hagr2 : (remAndDone d k u L).2 = (remAndDone d k u R).2 :=
+      congrArg Prod.snd (remAndDone_congr_of_agree u fun idx h1 h2 =>
+        hagr_below idx h1 (by omega))
+    have hcu : cNat u M = 0 := by
+      have h1 := hMl.2 a ha
+      have hc := (mmLinearInvs_bounds hk hMl a ha).1
+      rw [ite_eq_right hpos.ne'] at h1
+      dsimp only [u]; omega
+    have hz := (remAndDone_eq_zero_of_cNat_eq_zero hk hMq u (by omega) hcu).2
+    rcases hpm with rfl | rfl
+    · exact ⟨hz, hagr2.symm.trans hz⟩
+    · exact ⟨hagr2.trans hz, hz⟩
+
+private theorem valAt_mmUnit_add2 {k : Nat} (δ : Fin (mmNumVars k) →₀ Nat)
+    {u₁ u₂ idx : Nat} (h1 : u₁ < mmNumVars k) (h2 : u₂ < mmNumVars k) :
+    valAt idx (δ + (mmUnit k u₁ + mmUnit k u₂)) =
+      valAt idx δ + (if idx = u₁ then 1 else 0) + (if idx = u₂ then 1 else 0) := by
+  simp only [valAt_add, valAt_mmUnit_eq _ _ h1, valAt_mmUnit_eq _ _ h2]; ac_rfl
+
+private theorem valAt_mmUnit_add3 {k : Nat} (δ : Fin (mmNumVars k) →₀ Nat)
+    {u₁ u₂ u₃ idx : Nat} (h1 : u₁ < mmNumVars k) (h2 : u₂ < mmNumVars k) (h3 : u₃ < mmNumVars k) :
+    valAt idx (δ + (mmUnit k u₁ + mmUnit k u₂ + mmUnit k u₃)) =
+      valAt idx δ + (if idx = u₁ then 1 else 0) + (if idx = u₂ then 1 else 0) +
+        (if idx = u₃ then 1 else 0) := by
+  simp only [valAt_add, valAt_mmUnit_eq _ _ h1, valAt_mmUnit_eq _ _ h2, valAt_mmUnit_eq _ _ h3]; ac_rfl
+
+private theorem mmQuadInvs_ctrl_common {d k a : Nat} (hk : 1 ≤ k) (ha : a < k)
+    {L R : Fin (mmNumVars k) →₀ Nat}
+    (hlin_iff : MMLinearInvs k L ↔ MMLinearInvs k R)
+    (hagr_out : ∀ idx, idx < 2 + 10 * a ∨ 2 + 10 * (a + 1) ≤ idx → valAt idx L = valAt idx R)
+    (hsf_L : MMLinearInvs k L → sfNat a L = 1) (hsf_R : MMLinearInvs k R → sfNat a R = 1)
+    (hquad_iff : MMLinearInvs k L → prevDoneVal d k a L = 0 → prevDoneVal d k a R = 0 →
+      (MMQuadAt d k a L ↔ MMQuadAt d k a R))
+    (hdone_eq : MMLinearInvs k L → a + 1 < k → prevDoneVal d k a L = 0 → prevDoneVal d k a R = 0 →
+      (remAndDone d k a L).2 = (remAndDone d k a R).2) :
+    MMQuadInvs d k L ↔ MMQuadInvs d k R := by
+  have hbelow : ∀ idx, 2 ≤ idx → idx < 2 + 10 * a → valAt idx L = valAt idx R :=
+    fun idx _ h2 => hagr_out idx (.inl h2)
+  have habove : ∀ idx, 2 + 10 * (a + 1) ≤ idx → valAt idx L = valAt idx R :=
+    fun idx h1 => hagr_out idx (.inr h1)
+  refine mmQuadInvs_iff_of_window (by omega : a < a + 1) hlin_iff hbelow habove ?_ ?_ ?_
+  · intro hL _ r hr hle hlt
+    obtain rfl : a = r := by omega
+    obtain ⟨hzL, hzR⟩ := prevDoneVal_eq_zero_of_sf1 hk ha hbelow hL.1 hL (.inl rfl) (hsf_L hL.1)
+    exact (hquad_iff hL.1 hzL hzR).mp (hL.2 a hr)
+  · intro hR hLl r hr hle hlt
+    obtain rfl : a = r := by omega
+    obtain ⟨hzL, hzR⟩ := prevDoneVal_eq_zero_of_sf1 hk ha hbelow hR.1 hR (.inr rfl) (hsf_R hR.1)
+    exact (hquad_iff hLl hzL hzR).mpr (hR.2 a hr)
+  · intro M hMl hMq hpm htop
+    have hLl : MMLinearInvs k L := by rcases hpm with rfl | rfl; exact hMl; exact hlin_iff.mpr hMl
+    have hsfM : sfNat a M = 1 := by
+      rcases hpm with rfl | rfl; exact hsf_L hMl; exact hsf_R hMl
+    obtain ⟨hzL, hzR⟩ := prevDoneVal_eq_zero_of_sf1 hk ha hbelow hMl hMq hpm hsfM
+    rw [show a + 1 - 1 = a by omega]
+    exact hdone_eq hLl (by omega) hzL hzR
+
+private theorem delta_sc_zero_of_step {k a : Nat} (hk : 1 ≤ k) (ha : a < k)
+    {δ u : Fin (mmNumVars k) →₀ Nat}
+    (hLl : MMLinearInvs k (δ + u))
+    (hsu : sfNat a u = 1) (hcu : cNat a u = 1) :
+    sfNat a (δ + u) = 1 ∧
+    valAt (idxS a) δ = 0 ∧ valAt (idxF a) δ = 0 ∧
+    valAt (idxC a 0) δ = 0 ∧ valAt (idxC a 1) δ = 0 ∧
+    valAt (idxC a 2) δ = 0 ∧ valAt (idxC a 3) δ = 0 := by
+  have hsf_le := (mmLinearInvs_bounds hk hLl a ha).2.1
+  have hc_le := (mmLinearInvs_bounds hk hLl a ha).1
+  rw [sfNat_add, hsu] at hsf_le
+  rw [cNat_add, hcu] at hc_le
+  have hsf_d : sfNat a δ = 0 := by omega
+  have hc_d : cNat a δ = 0 := by omega
+  have hsf1 : sfNat a (δ + u) = 1 := by rw [sfNat_add, hsf_d, hsu]
+  dsimp only [sfNat] at hsf_d
+  dsimp only [cNat] at hc_d
+  exact ⟨hsf1, by omega, by omega, by omega, by omega, by omega, by omega⟩
+
+private theorem ctrl_remAndDone_done_eq {d k a : Nat}
+    {L R : Fin (mmNumVars k) →₀ Nat}
+    (hzL : prevDoneVal d k a L = 0) (hzR : prevDoneVal d k a R = 0)
+    (hin : inLevel k a L = inLevel k a R)
+    (hb1 : valAt (idxB a 1) L = valAt (idxB a 1) R)
+    (hrem : (mmExp d a : ℤ) * (valAt (idxB a 0) L : ℤ) -
+        (mmExp d a : ℤ) * (valAt (idxF a) L : ℤ) * (valAt (idxC a 1) L : ℤ) =
+      (mmExp d a : ℤ) * (valAt (idxB a 0) R : ℤ) -
+        (mmExp d a : ℤ) * (valAt (idxF a) R : ℤ) * (valAt (idxC a 1) R : ℤ)) :
+    (remAndDone d k a L).2 = (remAndDone d k a R).2 := by
+  have h1 : (mmExp d a : ℤ) * valAt (idxB a 0) L + valAt (idxB a 1) R -
+      (mmExp d a : ℤ) * valAt (idxF a) L * valAt (idxC a 1) L =
+    (mmExp d a : ℤ) * valAt (idxB a 0) R + valAt (idxB a 1) R -
+      (mmExp d a : ℤ) * valAt (idxF a) R * valAt (idxC a 1) R := by omega
+  rcases Nat.eq_zero_or_pos a with rfl | hpos
+  · dsimp only [remAndDone]; rw [hin, hb1, h1]
+  · let u := a - 1; have hua : u + 1 = a := by omega
+    rw [prevDoneVal_eq_of_pred hua L] at hzL; rw [prevDoneVal_eq_of_pred hua R] at hzR
+    rw [remAndDone_eq_of_pred hua L, remAndDone_eq_of_pred hua R]
+    dsimp only; rw [hzL, hzR, Int.zero_mul, Int.zero_mul, Int.sub_zero, Int.sub_zero, hin, hb1, h1]
+
+private theorem mmQuadInvs_ctrl_2unit {d k a : Nat} (hk : 1 ≤ k) (ha : a < k)
+    {uL uR : Nat} (huL : uL = idxF a ∨ uL = idxS a) (huR : uR = idxF a ∨ uR = idxS a)
+    {cL cR : Fin 4}
+    (hmem : ⟨mmUnit k uL + mmUnit k (idxC a cL), mmUnit k uR + mmUnit k (idxC a cR)⟩ ∈ mmRules k d)
+    (h14 : activeB14 k a (mmUnit k uL + mmUnit k (idxC a cL)) =
+      activeB14 k a (mmUnit k uR + mmUnit k (idxC a cR)))
+    (h23 : activeB23 k a (mmUnit k uL + mmUnit k (idxC a cL)) =
+      activeB23 k a (mmUnit k uR + mmUnit k (idxC a cR)))
+    (hin : inLevel k a (mmUnit k uL + mmUnit k (idxC a cL)) =
+      inLevel k a (mmUnit k uR + mmUnit k (idxC a cR)))
+    (hfc1 : (valAt (idxF a) (mmUnit k uL + mmUnit k (idxC a cL)) : ℤ) *
+        (valAt (idxC a 1) (mmUnit k uL + mmUnit k (idxC a cL)) : ℤ) =
+      (valAt (idxF a) (mmUnit k uR + mmUnit k (idxC a cR)) : ℤ) *
+        (valAt (idxC a 1) (mmUnit k uR + mmUnit k (idxC a cR)) : ℤ))
+    (δ : Fin (mmNumVars k) →₀ Nat) :
+    MMQuadInvs d k (δ + (mmUnit k uL + mmUnit k (idxC a cL))) ↔
+    MMQuadInvs d k (δ + (mmUnit k uR + mmUnit k (idxC a cR))) := by
+  let U := mmUnit k uL + mmUnit k (idxC a cL); let V := mmUnit k uR + mmUnit k (idxC a cR)
+  let L := δ + U; let R := δ + V
+  have huL_lt : uL < mmNumVars k := by rcases huL with rfl | rfl; exact idxF_lt ha; exact idxS_lt ha
+  have huR_lt : uR < mmNumVars k := by rcases huR with rfl | rfl; exact idxF_lt ha; exact idxS_lt ha
+  have hlin_iff := mmLinearInvs_of_congr hk (.step_fwd hmem δ)
+  have hagr_out : ∀ idx, idx < 2 + 10 * a ∨ 2 + 10 * (a + 1) ≤ idx → valAt idx L = valAt idx R :=
+    fun idx h => by
+      simp only [L, R, U, V, valAt_mmUnit_add2 _ huL_lt (idxC_lt ha cL),
+        valAt_mmUnit_add2 _ huR_lt (idxC_lt ha cR)]
+      rcases huL with rfl | rfl <;> rcases huR with rfl | rfl <;>
+        (dsimp only [idxS, idxF, idxC]; have := cL.isLt; have := cR.isLt; rcases h with h | h <;> (split_ifs <;> omega))
+  have hsf_u : ∀ {u : Nat}, u = idxF a ∨ u = idxS a → ∀ c : Fin 4,
+      sfNat a (mmUnit k u + mmUnit k (idxC a c)) = 1 := fun hu c => by
+    rcases hu with rfl | rfl <;>
+      (rw [sfNat_add, sfNat_mmUnit_eq _ _ (by first | exact idxF_lt ha | exact idxS_lt ha),
+        sfNat_mmUnit_eq _ _ (idxC_lt ha c)]; dsimp only [idxS, idxF, idxC]; have := c.isLt; split_ifs <;> omega)
+  have hc_u : ∀ {u : Nat}, u = idxF a ∨ u = idxS a → ∀ c : Fin 4,
+      cNat a (mmUnit k u + mmUnit k (idxC a c)) = 1 := fun hu c => by
+    rcases hu with rfl | rfl <;>
+      (rw [cNat_add, cNat_mmUnit_eq _ _ (by first | exact idxF_lt ha | exact idxS_lt ha),
+        cNat_idxC ha c]; dsimp only [idxS, idxF]; split_ifs <;> omega)
+  have hsfL : MMLinearInvs k L → _ := fun h => delta_sc_zero_of_step hk ha h (hsf_u huL cL) (hc_u huL cL)
+  have hsfR : MMLinearInvs k R → _ := fun h => delta_sc_zero_of_step hk ha h (hsf_u huR cR) (hc_u huR cR)
+  have hL_eq : ∀ x, valAt x δ = 0 → valAt x L = valAt x U := fun x hx => by
+    dsimp only [L]; rw [valAt_add, hx, Nat.zero_add]
+  have hR_eq : ∀ x, valAt x δ = 0 → valAt x R = valAt x V := fun x hx => by
+    dsimp only [R]; rw [valAt_add, hx, Nat.zero_add]
+  have hBeq : ∀ j : Fin 4, valAt (idxB a j) L = valAt (idxB a j) R := fun j => by
+    simp only [L, R, U, V, valAt_mmUnit_add2 _ huL_lt (idxC_lt ha cL),
+      valAt_mmUnit_add2 _ huR_lt (idxC_lt ha cR)]
+    rcases huL with rfl | rfl <;> rcases huR with rfl | rfl <;>
+      (dsimp only [idxS, idxF, idxC, idxB]; have := j.isLt; have := cL.isLt; have := cR.isLt; split_ifs <;> omega)
+  refine mmQuadInvs_ctrl_common hk ha hlin_iff hagr_out (fun h => (hsfL h).1) (fun h => (hsfR h).1) ?_ ?_
+  · intro hLl hzL hzR
+    obtain ⟨_, _, hfδ, hc0δ, hc1δ, hc2δ, hc3δ⟩ := hsfL hLl
+    refine mmQuadAt_zero_iff_eq hzL hzR ?_ ?_ (by rw [hBeq 0, hBeq 3]) (by rw [hBeq 1, hBeq 2])
+    · dsimp only [activeB14]
+      rw [hL_eq _ hfδ, hL_eq _ hc0δ, hL_eq _ hc1δ, hL_eq _ hc2δ, hL_eq _ hc3δ,
+        hR_eq _ hfδ, hR_eq _ hc0δ, hR_eq _ hc1δ, hR_eq _ hc2δ, hR_eq _ hc3δ]; exact h14
+    · dsimp only [activeB23]
+      rw [hL_eq _ hfδ, hL_eq _ hc1δ, hL_eq _ hc2δ, hR_eq _ hfδ, hR_eq _ hc1δ, hR_eq _ hc2δ]; exact h23
+  · intro hLl _ hzL hzR
+    obtain ⟨_, _, hfδ, hc0δ, hc1δ, hc2δ, hc3δ⟩ := hsfL hLl
+    refine ctrl_remAndDone_done_eq hzL hzR ?_ (hBeq 1) ?_
+    · dsimp only [inLevel]
+      rw [hL_eq _ hfδ, hL_eq _ hc0δ, hL_eq _ hc1δ, hL_eq _ hc2δ, hL_eq _ hc3δ,
+        hR_eq _ hfδ, hR_eq _ hc0δ, hR_eq _ hc1δ, hR_eq _ hc2δ, hR_eq _ hc3δ]
+      exact hin
+    · rw [hBeq 0, hL_eq _ hfδ, hL_eq _ hc1δ, hR_eq _ hfδ, hR_eq _ hc1δ, Int.mul_assoc, Int.mul_assoc, hfc1]
 
 /-- `MMQuadInvs d k` equivalence for the five intra-level control/counter rules at level `a`. -/
 private theorem mmQuadInvs_of_step_ctrl {d k : Nat} (hk : 1 ≤ k)
@@ -2161,187 +2188,180 @@ private theorem mmQuadInvs_of_step_ctrl {d k : Nat} (hk : 1 ≤ k)
         mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxB a 2)⟩ ∧ ¬ a + 1 < k))
     (δ : Fin (mmNumVars k) →₀ Nat) :
     MMQuadInvs d k (δ + rule.lhs) ↔ MMQuadInvs d k (δ + rule.rhs) := by
-  obtain ⟨hS_e, hF_e, hC0_e, hC1_e, hC2_e, hC3_e, hB0_e, hB1_e, hB2_e, hB3_e⟩ := mmIdxNat a
-  have huv : ∀ (c₂ : Nat), c₂ ≤ 11 → ∀ c₁,
-      valAt (c₁ + 10 * a) (mmUnit k (c₂ + 10 * a)) = @ite Nat (c₁ = c₂) (Nat.decEq c₁ c₂) 1 0 := fun c₂ h c₁ =>
-    valAt_mmUnit_add_ten (by dsimp only [mmNumVars]; omega)
-  have u2 := huv 2 (by decide); have u3 := huv 3 (by decide); have u4 := huv 4 (by decide)
-  have u5 := huv 5 (by decide); have u6 := huv 6 (by decide); have u7 := huv 7 (by decide)
-  have u8 := huv 8 (by decide); have u9 := huv 9 (by decide); have u10 := huv 10 (by decide)
-  have u11 := huv 11 (by decide)
-  have hmem : rule ∈ mmRules k d := by
-    rcases hkind with rfl | rfl | rfl | rfl | ⟨rfl, htop⟩ <;>
-      [exact mem_mmRules_of_kind hk (.ctrl_01 a ha); exact mem_mmRules_of_kind hk (.ctrl_32 a ha);
-       exact mem_mmRules_of_kind hk (.ctrl_21 a ha); exact mem_mmRules_of_kind hk (.ctrl_b03 a ha);
-       exact mem_mmRules_of_kind hk (.b12_top a ha htop)]
-  let L := δ + rule.lhs; let R := δ + rule.rhs
-  change MMQuadInvs d k L ↔ MMQuadInvs d k R
-  have hlin_iff : MMLinearInvs k L ↔ MMLinearInvs k R := mmLinearInvs_of_congr hk (.step_fwd hmem δ)
+  have h2val : ∀ (u : Nat) (hu : u = idxF a ∨ u = idxS a) (c : Fin 4),
+      valAt (idxF a) (mmUnit k u + mmUnit k (idxC a c)) = (if u = idxF a then 1 else 0) ∧
+      ∀ j : Fin 4, valAt (idxC a j) (mmUnit k u + mmUnit k (idxC a c)) = if j = c then 1 else 0 :=
+    fun u hu c => by
+      refine ⟨?_, fun j => ?_⟩
+      · rw [valAt_add, valAt_mmUnit_eq _ _ (by rcases hu with rfl | rfl; exact idxF_lt ha; exact idxS_lt ha),
+          valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxC]; have := c.isLt; omega), Nat.add_zero]
+        by_cases hu' : u = idxF a <;> simp [hu', eq_comm]
+      · rw [valAt_add, valAt_mmUnit_eq_zero_of_ne (by
+            rcases hu with rfl | rfl <;> (dsimp only [idxF, idxS, idxC]; have := j.isLt; omega)),
+          Nat.zero_add, valAt_mmUnit_eq _ _ (idxC_lt ha c)]
+        by_cases hj : j = c
+        · subst hj; rw [ite_eq_left rfl, ite_eq_left rfl]
+        · dsimp only [idxC]; rw [ite_eq_right (fun h => hj (Fin.ext (by omega))), ite_eq_right hj]
+  have hFC_1 : ∀ (c : Fin 4), sfNat a (mmUnit k (idxF a) + mmUnit k (idxC a c)) = 1 ∧
+      cNat a (mmUnit k (idxF a) + mmUnit k (idxC a c)) = 1 := fun c =>
+    ⟨by rw [sfNat_add, sfNat_mmUnit_eq _ _ (idxF_lt ha), sfNat_mmUnit_eq _ _ (idxC_lt ha c)]
+        dsimp only [idxS, idxF, idxC]; have := c.isLt; split_ifs <;> omega,
+     by rw [cNat_add, cNat_mmUnit_eq _ _ (idxF_lt ha), cNat_idxC ha c]; dsimp only [idxF]; split_ifs <;> omega⟩
+  have hB_0 : ∀ j : Fin 4, sfNat a (mmUnit k (idxB a j)) = 0 ∧ cNat a (mmUnit k (idxB a j)) = 0 := fun j =>
+    ⟨by rw [sfNat_mmUnit_eq _ _ (idxB_lt ha j)]; dsimp only [idxS, idxF, idxB]; have := j.isLt; split_ifs <;> omega,
+     by rw [cNat_mmUnit_eq _ _ (idxB_lt ha j)]; dsimp only [idxB]; have := j.isLt; split_ifs <;> omega⟩
+  have h2F (c : Fin 4) : valAt (idxF a) (mmUnit k (idxF a) + mmUnit k (idxC a c)) = 1 := by
+    rw [(h2val _ (.inl rfl) c).1, ite_eq_left rfl]
+  have h2S (c : Fin 4) : valAt (idxF a) (mmUnit k (idxS a) + mmUnit k (idxC a c)) = 0 := by
+    rw [(h2val _ (.inr rfl) c).1, ite_eq_right (by dsimp only [idxS, idxF]; omega)]
   rcases hkind with rfl | rfl | rfl | rfl | ⟨rfl, hnot_top⟩
-  all_goals
-    have hagr_out : ∀ idx, idx < 2 + 10 * a ∨ 2 + 10 * (a + 1) ≤ idx → valAt idx L = valAt idx R :=
-      fun idx h => by
-        dsimp only [L, R]; simp only [valAt_add]
-        repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxF, idxC, idxB]; rcases h with h | h <;> omega)]
-    have hsf_δ : MMLinearInvs k L →
-        valAt (2 + 10 * a) δ = 0 ∧ valAt (3 + 10 * a) δ = 0 ∧ valAt (4 + 10 * a) δ = 0 ∧
-        valAt (5 + 10 * a) δ = 0 ∧ valAt (6 + 10 * a) δ = 0 ∧ valAt (7 + 10 * a) δ = 0 := by
-      intro hLl
-      have hcomb := And.intro (mmLinearInvs_bounds hk hLl a ha).2.1 (mmLinearInvs_bounds hk hLl a ha).1
-      dsimp only [L, sfNat, cNat] at hcomb; simp only [valAt_add] at hcomb
-      repeat' (first
-        | rw [hS_e] at hcomb | rw [hF_e] at hcomb | rw [hC0_e] at hcomb | rw [hC1_e] at hcomb
-        | rw [hC2_e] at hcomb | rw [hC3_e] at hcomb | rw [hB0_e] at hcomb | rw [hB1_e] at hcomb
-        | rw [hB2_e] at hcomb | rw [hB3_e] at hcomb | rw [u2] at hcomb | rw [u3] at hcomb | rw [u4] at hcomb
-        | rw [u5] at hcomb | rw [u6] at hcomb | rw [u7] at hcomb | rw [u8] at hcomb | rw [u9] at hcomb
-        | rw [u10] at hcomb | rw [u11] at hcomb)
-      norm_num at hcomb; exact ⟨by omega, by omega, by omega, by omega, by omega, by omega⟩
-    have hprevZ : ∀ {M : Fin (mmNumVars k) →₀ Nat}, MMLinearInvs k M → MMQuadInvs d k M →
-        (M = L ∨ M = R) → prevDoneVal d k a L = 0 ∧ prevDoneVal d k a R = 0 := by
-      intro M hMl hMq hpm
-      rcases Nat.eq_zero_or_pos a with rfl | hpos
-      · exact ⟨rfl, rfl⟩
-      · let u := a - 1; have hua : u + 1 = a := by omega
-        rw [prevDoneVal_eq_of_pred hua L, prevDoneVal_eq_of_pred hua R]
-        have hagr2 : (remAndDone d k u L).2 = (remAndDone d k u R).2 :=
-          congrArg Prod.snd (remAndDone_congr_of_agree u fun idx _ _ => hagr_out idx (.inl (by omega)))
-        have hcu : cNat u M = 0 := by
-          have h1 := hMl.2 a ha; have hsf := (mmLinearInvs_bounds hk hMl a ha).2.1
-          have hsf1 : sfNat a M = 1 := by
-            rcases hpm with rfl | rfl <;>
-              (dsimp only [L, R, sfNat] at hsf ⊢; revert hsf; simp only [valAt_add]
-               repeat' (first
-                 | rw [hS_e] | rw [hF_e] | rw [u2] | rw [u3] | rw [u4] | rw [u5] | rw [u6]
-                 | rw [u7] | rw [u8] | rw [u9] | rw [u10] | rw [u11])
-               norm_num; intro _; omega)
-          have hc := (mmLinearInvs_bounds hk hMl a ha).1; rw [ite_eq_right hpos.ne'] at h1; dsimp only [u]; omega
-        have hz := (remAndDone_eq_zero_of_cNat_eq_zero hk hMq u (by omega) hcu).2
-        rcases hpm with rfl | rfl <;> [exact ⟨hz, hagr2.symm.trans hz⟩; exact ⟨hagr2.trans hz, hz⟩]
-    have hrem2_eq : a + 1 < k → prevDoneVal d k a L = 0 → prevDoneVal d k a R = 0 →
-        valAt (2 + 10 * a) δ = 0 → valAt (3 + 10 * a) δ = 0 → valAt (4 + 10 * a) δ = 0 →
-        valAt (5 + 10 * a) δ = 0 → valAt (6 + 10 * a) δ = 0 → valAt (7 + 10 * a) δ = 0 →
-        (remAndDone d k a L).2 = (remAndDone d k a R).2 := by
-      intro ha1 hzL hzR hsδ hfδ hc0δ hc1δ hc2δ hc3δ
-      first
-      | exact absurd ha1 hnot_top
-      | (rcases Nat.eq_zero_or_pos a with rfl | hpos
-         · dsimp only [L, R, remAndDone, inLevel]; simp only [valAt_add]
-           (try rw [hS_e]); (try rw [hF_e]); (try rw [hC0_e]); (try rw [hC1_e]); (try rw [hC2_e]); (try rw [hC3_e])
-           (try rw [hB0_e]); (try rw [hB1_e]); (try rw [hB3_e]); (try rw [hfδ]); (try rw [hc0δ]); (try rw [hc1δ])
-           (try rw [hc2δ]); (try rw [hc3δ]); (repeat rw [u2]); (repeat rw [u3]); (repeat rw [u4]); (repeat rw [u5])
-           (repeat rw [u6]); (repeat rw [u7]); (repeat rw [u8]); (repeat rw [u11])
-           simp (config := { decide := true }) only; norm_num [Nat.cast_add, Nat.cast_mul] <;> try ring
-         · let u := a - 1; have hua : u + 1 = a := by omega
-           rw [prevDoneVal_eq_of_pred hua L] at hzL; rw [prevDoneVal_eq_of_pred hua R] at hzR
-           rw [remAndDone_eq_of_pred hua L, remAndDone_eq_of_pred hua R]; dsimp only
-           rw [hzL, hzR]; dsimp only [L, R, inLevel]; simp only [valAt_add]
-           (try rw [hS_e]); (try rw [hF_e]); (try rw [hC0_e]); (try rw [hC1_e]); (try rw [hC2_e]); (try rw [hC3_e])
-           (try rw [hB0_e]); (try rw [hB1_e]); (try rw [hB3_e]); (try rw [hfδ]); (try rw [hc0δ]); (try rw [hc1δ])
-           (try rw [hc2δ]); (try rw [hc3δ]); (repeat rw [u2]); (repeat rw [u3]); (repeat rw [u4]); (repeat rw [u5])
-           (repeat rw [u6]); (repeat rw [u7]); (repeat rw [u8]); (repeat rw [u11])
-           simp (config := { decide := true }) only; norm_num [Nat.cast_add, Nat.cast_mul] <;> try ring)
-    constructor
-    · intro hL
-      have hRl := hlin_iff.mp hL.1
-      obtain ⟨hsδ, hfδ, hc0δ, hc1δ, hc2δ, hc3δ⟩ := hsf_δ hL.1
-      obtain ⟨hzL, hzR⟩ := hprevZ hL.1 hL (.inl rfl)
-      refine mmQuadInvs_window_lift (a := a) (topLvl := a + 1) (by omega) hL hRl
-        (fun idx _ h2 => hagr_out idx (.inl h2)) (fun idx h1 => hagr_out idx (.inr h1))
-        (fun r _ _ _ => ?_) (fun htop => ?_)
-      · rw [show r = a by omega]
-        have hql := hL.2 a ha; dsimp only [activeB14, activeB23] at hql ⊢
-        rw [hzL] at hql; rw [hzR]; dsimp only [L, R] at hql ⊢; revert hql; simp only [valAt_add]
-        (try rw [hS_e]); (try rw [hF_e]); (try rw [hC0_e]); (try rw [hC1_e]); (try rw [hC2_e]); (try rw [hC3_e])
-        (try rw [hB0_e]); (try rw [hB1_e]); (try rw [hB2_e]); (try rw [hB3_e]); (try rw [hfδ]); (try rw [hc0δ])
-        (try rw [hc1δ]); (try rw [hc2δ]); (try rw [hc3δ]); (repeat rw [u2]); (repeat rw [u3]); (repeat rw [u4])
-        (repeat rw [u5]); (repeat rw [u6]); (repeat rw [u7]); (repeat rw [u8]); (repeat rw [u9])
-        (repeat rw [u10]); (repeat rw [u11]); simp (config := { decide := true }) only
-        norm_num <;> try (intro _; omega)
-      · rw [show a + 1 - 1 = a by omega]; exact hrem2_eq htop hzL hzR hsδ hfδ hc0δ hc1δ hc2δ hc3δ
-    · intro hR
-      have hLl := hlin_iff.mpr hR.1
-      obtain ⟨hsδ, hfδ, hc0δ, hc1δ, hc2δ, hc3δ⟩ := hsf_δ hLl
-      obtain ⟨hzL, hzR⟩ := hprevZ hR.1 hR (.inr rfl)
-      refine mmQuadInvs_window_lift (a := a) (topLvl := a + 1) (by omega) hR hLl
-        (fun idx _ h2 => (hagr_out idx (.inl h2)).symm) (fun idx h1 => (hagr_out idx (.inr h1)).symm)
-        (fun r _ _ _ => ?_) (fun htop => ?_)
-      · rw [show r = a by omega]
-        have hqr := hR.2 a ha; dsimp only [activeB14, activeB23] at hqr ⊢
-        rw [hzR] at hqr; rw [hzL]; dsimp only [L, R] at hqr ⊢; revert hqr; simp only [valAt_add]
-        (try rw [hS_e]); (try rw [hF_e]); (try rw [hC0_e]); (try rw [hC1_e]); (try rw [hC2_e]); (try rw [hC3_e])
-        (try rw [hB0_e]); (try rw [hB1_e]); (try rw [hB2_e]); (try rw [hB3_e]); (try rw [hfδ]); (try rw [hc0δ])
-        (try rw [hc1δ]); (try rw [hc2δ]); (try rw [hc3δ]); (repeat rw [u2]); (repeat rw [u3]); (repeat rw [u4])
-        (repeat rw [u5]); (repeat rw [u6]); (repeat rw [u7]); (repeat rw [u8]); (repeat rw [u9])
-        (repeat rw [u10]); (repeat rw [u11]); simp (config := { decide := true }) only
-        norm_num <;> try (intro _; omega)
-      · rw [show a + 1 - 1 = a by omega]; exact (hrem2_eq htop hzL hzR hsδ hfδ hc0δ hc1δ hc2δ hc3δ).symm
+  · refine mmQuadInvs_ctrl_2unit hk ha (.inl rfl) (.inr rfl) (mem_mmRules_of_kind hk (.ctrl_01 a ha)) ?_ ?_ ?_ ?_ δ <;>
+      (simp only [activeB14, activeB23, inLevel, h2F 0, h2S 1,
+        (h2val _ (.inl rfl) 0).2, (h2val _ (.inr rfl) 1).2]; decide)
+  · refine mmQuadInvs_ctrl_2unit hk ha (.inl rfl) (.inr rfl) (mem_mmRules_of_kind hk (.ctrl_32 a ha)) ?_ ?_ ?_ ?_ δ <;>
+      (simp only [activeB14, activeB23, inLevel, h2F 3, h2S 2,
+        (h2val _ (.inl rfl) 3).2, (h2val _ (.inr rfl) 2).2]; decide)
+  · refine mmQuadInvs_ctrl_2unit hk ha (.inr rfl) (.inr rfl) (mem_mmRules_of_kind hk (.ctrl_21 a ha)) ?_ ?_ ?_ ?_ δ <;>
+      (simp only [activeB14, activeB23, inLevel, h2S 2, h2S 1,
+        (h2val _ (.inr rfl) 2).2, (h2val _ (.inr rfl) 1).2]; decide)
+  · let L := δ + (mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxB a 0))
+    let R := δ + (mmUnit k (idxF a) + mmUnit k (idxC a 2) + mmUnit k (idxB a 3))
+    have hlin := mmLinearInvs_of_congr hk (.step_fwd (mem_mmRules_of_kind hk (.ctrl_b03 (d := d) a ha)) δ)
+    have hL_eq : ∀ idx, valAt idx L = valAt idx δ + (if idx = idxF a then 1 else 0) +
+        (if idx = idxC a 1 then 1 else 0) + (if idx = idxB a 0 then 1 else 0) :=
+      fun idx => valAt_mmUnit_add3 δ (idxF_lt ha) (idxC_lt ha 1) (idxB_lt ha 0)
+    have hR_eq : ∀ idx, valAt idx R = valAt idx δ + (if idx = idxF a then 1 else 0) +
+        (if idx = idxC a 2 then 1 else 0) + (if idx = idxB a 3 then 1 else 0) :=
+      fun idx => valAt_mmUnit_add3 δ (idxF_lt ha) (idxC_lt ha 2) (idxB_lt ha 3)
+    have hagr : ∀ idx, idx < 2 + 10 * a ∨ 2 + 10 * (a + 1) ≤ idx → valAt idx L = valAt idx R := fun idx h => by
+      rw [hL_eq, hR_eq]; dsimp only [idxF, idxC, idxB]; rcases h with h | h <;> (split_ifs <;> omega)
+    have hsfL := fun h => delta_sc_zero_of_step (δ := δ)
+      (u := mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxB a 0)) hk ha h
+      (by rw [sfNat_add, (hFC_1 1).1, (hB_0 0).1]) (by rw [cNat_add, (hFC_1 1).2, (hB_0 0).2])
+    have hsfR := fun h => delta_sc_zero_of_step (δ := δ)
+      (u := mmUnit k (idxF a) + mmUnit k (idxC a 2) + mmUnit k (idxB a 3)) hk ha h
+      (by rw [sfNat_add, (hFC_1 2).1, (hB_0 3).1]) (by rw [cNat_add, (hFC_1 2).2, (hB_0 3).2])
+    have hvals : MMLinearInvs k L →
+        (valAt (idxF a) L = 1 ∧ valAt (idxF a) R = 1 ∧ valAt (idxC a 0) L = 0 ∧
+         valAt (idxC a 0) R = 0 ∧ valAt (idxC a 1) L = 1 ∧ valAt (idxC a 1) R = 0 ∧
+         valAt (idxC a 2) L = 0 ∧ valAt (idxC a 2) R = 1 ∧ valAt (idxC a 3) L = 0 ∧
+         valAt (idxC a 3) R = 0 ∧ valAt (idxB a 0) L = valAt (idxB a 0) δ + 1 ∧
+         valAt (idxB a 0) R = valAt (idxB a 0) δ ∧ valAt (idxB a 3) L = valAt (idxB a 3) δ ∧
+         valAt (idxB a 3) R = valAt (idxB a 3) δ + 1 ∧ valAt (idxB a 1) L = valAt (idxB a 1) R ∧
+         valAt (idxB a 2) L = valAt (idxB a 2) R) := fun hLl => by
+      obtain ⟨_, _, hfδ, hc0δ, hc1δ, hc2δ, hc3δ⟩ := hsfL hLl
+      simp only [hL_eq, hR_eq, hfδ, hc0δ, hc1δ, hc2δ, hc3δ]; dsimp only [idxF, idxC, idxB]
+      simp only [fin4_vals.1, fin4_vals.2.1, fin4_vals.2.2.1, fin4_vals.2.2.2]
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (split_ifs <;> omega)
+    refine mmQuadInvs_ctrl_common hk ha hlin hagr (fun h => (hsfL h).1) (fun h => (hsfR h).1) ?_ ?_
+    · intro hLl hzL hzR
+      obtain ⟨fL, fR, c0L, c0R, c1L, c1R, c2L, c2R, c3L, c3R, b0L, b0R, b3L, b3R, b1, b2⟩ := hvals hLl
+      refine mmQuadAt_zero_iff_eq hzL hzR ?_ ?_ (by rw [b0L, b0R, b3L, b3R]; push_cast; omega) (by rw [b1, b2])
+      · dsimp only [activeB14]; rw [fL, fR, c0L, c0R, c1L, c1R, c2L, c2R, c3L, c3R]; simp
+      · dsimp only [activeB23]; rw [fL, fR, c1L, c1R, c2L, c2R]; simp
+    · intro hLl _ hzL hzR
+      obtain ⟨fL, fR, c0L, c0R, c1L, c1R, c2L, c2R, c3L, c3R, b0L, b0R, _, _, b1, _⟩ := hvals hLl
+      refine ctrl_remAndDone_done_eq hzL hzR ?_ b1 ?_
+      · dsimp only [inLevel]; rw [fL, fR, c0L, c0R, c1L, c1R, c2L, c2R, c3L, c3R]; simp
+      · rw [b0L, b0R, fL, fR, c1L, c1R]; push_cast
+        rw [Int.mul_add, Int.mul_one, Int.mul_zero, Int.sub_zero]; omega
+  · let L := δ + (mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxB a 1))
+    let R := δ + (mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxB a 2))
+    have hlin := mmLinearInvs_of_congr hk (.step_fwd (mem_mmRules_of_kind hk (.b12_top (d := d) a ha hnot_top)) δ)
+    have hL_eq : ∀ idx, valAt idx L = valAt idx δ + (if idx = idxF a then 1 else 0) +
+        (if idx = idxC a 1 then 1 else 0) + (if idx = idxB a 1 then 1 else 0) :=
+      fun idx => valAt_mmUnit_add3 δ (idxF_lt ha) (idxC_lt ha 1) (idxB_lt ha 1)
+    have hR_eq : ∀ idx, valAt idx R = valAt idx δ + (if idx = idxF a then 1 else 0) +
+        (if idx = idxC a 1 then 1 else 0) + (if idx = idxB a 2 then 1 else 0) :=
+      fun idx => valAt_mmUnit_add3 δ (idxF_lt ha) (idxC_lt ha 1) (idxB_lt ha 2)
+    have hagr : ∀ idx, idx < 2 + 10 * a ∨ 2 + 10 * (a + 1) ≤ idx → valAt idx L = valAt idx R := fun idx h => by
+      rw [hL_eq, hR_eq]; dsimp only [idxF, idxC, idxB]
+      simp only [fin4_vals.2.1, fin4_vals.2.2.1]; rcases h with h | h <;> (split_ifs <;> omega)
+    have hsfL := fun h => delta_sc_zero_of_step (δ := δ)
+      (u := mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxB a 1)) hk ha h
+      (by rw [sfNat_add, (hFC_1 1).1, (hB_0 1).1]) (by rw [cNat_add, (hFC_1 1).2, (hB_0 1).2])
+    have hsfR := fun h => delta_sc_zero_of_step (δ := δ)
+      (u := mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxB a 2)) hk ha h
+      (by rw [sfNat_add, (hFC_1 1).1, (hB_0 2).1]) (by rw [cNat_add, (hFC_1 1).2, (hB_0 2).2])
+    refine mmQuadInvs_ctrl_common hk ha hlin hagr (fun h => (hsfL h).1) (fun h => (hsfR h).1) ?_ ?_
+    · intro _ hzL hzR
+      have hF_eq : valAt (idxF a) L = valAt (idxF a) R := by
+        rw [hL_eq, hR_eq]; dsimp only [idxF, idxB]; split_ifs <;> omega
+      have hC_eq : ∀ j : Fin 4, valAt (idxC a j) L = valAt (idxC a j) R := fun j => by
+        rw [hL_eq, hR_eq]; dsimp only [idxC, idxB]; have := j.isLt; split_ifs <;> omega
+      refine mmQuadAt_zero_iff_eq hzL hzR ?_ ?_ ?_ ?_
+      · dsimp only [activeB14]; rw [hF_eq, hC_eq 0, hC_eq 1, hC_eq 2, hC_eq 3]
+      · dsimp only [activeB23]; rw [hF_eq, hC_eq 1, hC_eq 2]
+      · rw [hL_eq, hR_eq, hL_eq, hR_eq]; dsimp only [idxF, idxC, idxB]; split_ifs <;> omega
+      · rw [hL_eq, hR_eq, hL_eq, hR_eq]; dsimp only [idxF, idxC, idxB]
+        simp only [fin4_vals.2.1, fin4_vals.2.2.1]; split_ifs <;> (push_cast; omega)
+    · intro _ ha1; exact absurd ha1 hnot_top
 
-/-- Level-`a + 1` invariance of `done` and `MMQuadInvs` for `b12_nested a j`. -/
+private theorem b12_step1_done_alg (E2 E1 inL f c0 c1 b0 b1 pL pR i0 i1 : ℤ)
+    (hp : pR = pL + 1) (hc0 : c0 = i0) (hc1 : c1 = i1) :
+    E2 * inL - (E1 * b0 + b1 - E1 * f * c1 - pL * (E1 * c0 + c1)) =
+    E2 * inL - (E1 * (b0 + i0) + (b1 + i1) - E1 * f * c1 - pR * (E1 * c0 + c1)) := by
+  subst hp hc0 hc1
+  have hp1 : (pL + 1) * (E1 * c0 + c1) = pL * (E1 * c0 + c1) + (E1 * c0 + c1) := by
+    rw [Int.add_mul, Int.one_mul]
+  rw [Int.mul_add E1 b0 c0, hp1]; omega
+
+private theorem b12_step1_quad_alg (E a pL pR b0 b3 c0 c3 i0 i3 : ℤ)
+    (hp : pR = pL + 1) (hc0 : c0 = i0) (hc3 : c3 = i3) :
+    (b0 + b3 = E * a + pL * (c0 + c3)) ↔
+    ((b0 + i0) + (b3 + i3) = E * a + pR * (c0 + c3)) := by
+  subst hp hc0 hc3
+  rw [Int.add_mul pL 1 (c0 + c3), Int.one_mul]
+  omega
+
+/-- Level-`a + 1` invariance of `done` and `MMQuadAt` for `b12_nested a j`. -/
 private theorem mmQuadInvs_b12_step1 {d k : Nat} (_hk : 1 ≤ k) (a : Nat) (ha : a + 1 < k)
     (j : Fin 4) (δ : Fin (mmNumVars k) →₀ Nat) :
     let L := δ + (mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxC (a + 1) j) + mmUnit k (idxB a 1))
     let R := δ + (mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxC (a + 1) j) +
       mmUnit k (idxB a 2) + mmUnit k (idxB (a + 1) j))
-    valAt (14 + 10 * a) δ = 0 → valAt (15 + 10 * a) δ = 0 → valAt (16 + 10 * a) δ = 0 →
-    valAt (17 + 10 * a) δ = 0 → (remAndDone d k a R).2 = (remAndDone d k a L).2 + 1 →
+    (∀ t : Fin 4, valAt (idxC (a + 1) t) δ = 0) → (remAndDone d k a R).2 = (remAndDone d k a L).2 + 1 →
     (remAndDone d k (a + 1) L).2 = (remAndDone d k (a + 1) R).2 ∧
-    (((valAt (idxB (a + 1) 0) L : ℤ) + (valAt (idxB (a + 1) 3) L : ℤ) = (mmExp d (a + 1) : ℤ) *
-      activeB14 k (a + 1) L + prevDoneVal d k (a + 1) L * ((valAt (idxC (a + 1) 0) L : ℤ) +
-      (valAt (idxC (a + 1) 3) L : ℤ))) ↔ ((valAt (idxB (a + 1) 0) R : ℤ) + (valAt (idxB (a + 1) 3) R : ℤ) =
-      (mmExp d (a + 1) : ℤ) * activeB14 k (a + 1) R + prevDoneVal d k (a + 1) R *
-      ((valAt (idxC (a + 1) 0) R : ℤ) + (valAt (idxC (a + 1) 3) R : ℤ)))) ∧
-    (((valAt (idxB (a + 1) 1) L : ℤ) + (valAt (idxB (a + 1) 2) L : ℤ) = (mmExp d (a + 1) : ℤ) *
-      activeB23 k (a + 1) L + prevDoneVal d k (a + 1) L * ((valAt (idxC (a + 1) 1) L : ℤ) +
-      (valAt (idxC (a + 1) 2) L : ℤ))) ↔ ((valAt (idxB (a + 1) 1) R : ℤ) + (valAt (idxB (a + 1) 2) R : ℤ) =
-      (mmExp d (a + 1) : ℤ) * activeB23 k (a + 1) R + prevDoneVal d k (a + 1) R *
-      ((valAt (idxC (a + 1) 1) R : ℤ) + (valAt (idxC (a + 1) 2) R : ℤ)))) := by
-  intro L R d0 d1 d2 d3 hdn
-  have hLR : ∀ idx, idx ≠ idxB a 1 → idx ≠ idxB a 2 → idx ≠ idxB (a + 1) j → valAt idx L = valAt idx R :=
-    fun idx h1 h2 h3 => by dsimp only [L, R]; simp only [valAt_add]; rw [valAt_mmUnit_eq_zero_of_ne h1,
-      valAt_mmUnit_eq_zero_of_ne h2, valAt_mmUnit_eq_zero_of_ne h3]
-  have hFLR : valAt (idxF (a + 1)) L = valAt (idxF (a + 1)) R := hLR _ (by dsimp only [idxF, idxB]; omega)
-    (by dsimp only [idxF, idxB]; omega) (by dsimp only [idxF, idxB]; omega)
-  have hCLR : ∀ t : Fin 4, valAt (idxC (a + 1) t) L = valAt (idxC (a + 1) t) R := fun t => hLR _
-    (by dsimp only [idxC, idxB]; omega) (by dsimp only [idxC, idxB]; omega) (by dsimp only [idxC, idxB]; omega)
+      (MMQuadAt d k (a + 1) L ↔ MMQuadAt d k (a + 1) R) := by
+  intro L R hd hdn
+  have ha_lt := Nat.lt_of_succ_lt ha
+  have hL_eq : ∀ idx, valAt idx L = valAt idx δ + (if idx = idxF a then 1 else 0) + (if idx = idxC a 1 then 1 else 0) +
+      (if idx = idxC (a + 1) j then 1 else 0) + (if idx = idxB a 1 then 1 else 0) := fun idx => by
+    simp only [L, valAt_add, valAt_mmUnit_eq _ _ (idxF_lt ha_lt), valAt_mmUnit_eq _ _ (idxC_lt ha_lt 1),
+      valAt_mmUnit_eq _ _ (idxC_lt ha j), valAt_mmUnit_eq _ _ (idxB_lt ha_lt 1)]; ac_rfl
+  have hR_eq : ∀ idx, valAt idx R = valAt idx δ + (if idx = idxF a then 1 else 0) + (if idx = idxC a 1 then 1 else 0) +
+      (if idx = idxC (a + 1) j then 1 else 0) + (if idx = idxB a 2 then 1 else 0) +
+      (if idx = idxB (a + 1) j then 1 else 0) := fun idx => by
+    simp only [R, valAt_add, valAt_mmUnit_eq _ _ (idxF_lt ha_lt), valAt_mmUnit_eq _ _ (idxC_lt ha_lt 1),
+      valAt_mmUnit_eq _ _ (idxC_lt ha j), valAt_mmUnit_eq _ _ (idxB_lt ha_lt 2),
+      valAt_mmUnit_eq _ _ (idxB_lt ha j)]; ac_rfl
+  have hFLR : valAt (idxF (a + 1)) L = valAt (idxF (a + 1)) R := by
+    rw [hL_eq, hR_eq]; dsimp only [idxF, idxC, idxB]; have := j.isLt; split_ifs <;> omega
+  have hCLR : ∀ t : Fin 4, valAt (idxC (a + 1) t) L = valAt (idxC (a + 1) t) R := fun t => by
+    rw [hL_eq, hR_eq]; dsimp only [idxF, idxC, idxB]; have := t.isLt; have := j.isLt; split_ifs <;> omega
   have hBLR : ∀ t : Fin 4, valAt (idxB (a + 1) t) R = valAt (idxB (a + 1) t) L + if t = j then 1 else 0 := fun t => by
-    have htlt := t.isLt; dsimp only [L, R]; simp only [valAt_add]
-    rw [valAt_mmUnit_eq_zero_of_ne (show idxB (a + 1) t ≠ idxB a 1 by dsimp only [idxB]; omega),
-      valAt_mmUnit_eq_zero_of_ne (show idxB (a + 1) t ≠ idxB a 2 by dsimp only [idxB]; omega)]
+    rw [hL_eq, hR_eq]; dsimp only [idxF, idxC, idxB]; have := t.isLt; have := j.isLt
     by_cases ht : t = j
-    · subst ht; rw [valAt_mmUnit_self (by dsimp only [mmNumVars, idxB]; omega), ite_eq_left rfl]; omega
-    · rw [valAt_mmUnit_eq_zero_of_ne (show idxB (a + 1) t ≠ idxB (a + 1) j by
-        dsimp only [idxB]; intro h; exact ht (Fin.ext (by omega))), ite_eq_right ht]; omega
+    · subst ht; split_ifs <;> omega
+    · have := Fin.val_ne_of_ne ht; simp only [ite_eq_right ht]; split_ifs <;> omega
   have hCL : ∀ t : Fin 4, valAt (idxC (a + 1) t) L = if t = j then 1 else 0 := fun t => by
-    have htlt := t.isLt
-    have hd : valAt (idxC (a + 1) t) δ = 0 := by
-      rcases (by fin_cases t <;> simp : t = 0 ∨ t = 1 ∨ t = 2 ∨ t = 3) with rfl | rfl | rfl | rfl <;>
-        [exact (by rw [show idxC (a + 1) 0 = 14 + 10 * a by dsimp only [idxC]; omega]; exact d0);
-         exact (by rw [show idxC (a + 1) 1 = 15 + 10 * a by dsimp only [idxC]; omega]; exact d1);
-         exact (by rw [show idxC (a + 1) 2 = 16 + 10 * a by dsimp only [idxC]; omega]; exact d2);
-         exact (by rw [show idxC (a + 1) 3 = 17 + 10 * a by dsimp only [idxC]; omega]; exact d3)]
-    dsimp only [L]; simp only [valAt_add, hd]
-    rw [valAt_mmUnit_eq_zero_of_ne (show idxC (a + 1) t ≠ idxF a by dsimp only [idxC, idxF]; omega),
-      valAt_mmUnit_eq_zero_of_ne (show idxC (a + 1) t ≠ idxC a 1 by dsimp only [idxC]; omega),
-      valAt_mmUnit_eq_zero_of_ne (show idxC (a + 1) t ≠ idxB a 1 by dsimp only [idxC, idxB]; omega)]
+    rw [hL_eq, hd t]; dsimp only [idxF, idxC, idxB]; have := t.isLt; have := j.isLt
     by_cases ht : t = j
-    · subst ht; rw [valAt_mmUnit_self (by dsimp only [mmNumVars, idxC]; omega), ite_eq_left rfl]
-    · rw [valAt_mmUnit_eq_zero_of_ne (show idxC (a + 1) t ≠ idxC (a + 1) j by
-        dsimp only [idxC]; intro h; exact ht (Fin.ext (by omega))), ite_eq_right ht]
+    · subst ht; split_ifs <;> omega
+    · have := Fin.val_ne_of_ne ht; simp only [ite_eq_right ht]; split_ifs <;> omega
   have ha14 : activeB14 k (a + 1) L = activeB14 k (a + 1) R := by
     dsimp only [activeB14]; rw [hFLR, hCLR 0, hCLR 1, hCLR 2, hCLR 3]
   have ha23 : activeB23 k (a + 1) L = activeB23 k (a + 1) R := by
     dsimp only [activeB23]; rw [hFLR, hCLR 1, hCLR 2]
   have hinL : inLevel k (a + 1) L = inLevel k (a + 1) R := by
     dsimp only [inLevel]; rw [hFLR, hCLR 0, hCLR 1, hCLR 2, hCLR 3]
-  refine ⟨?_, ?_⟩
-  · dsimp only [remAndDone]; rw [hdn, ← hinL, ← hFLR, ← hCLR 0, ← hCLR 1, hBLR 0, hBLR 1, hCL 0, hCL 1]
-    rcases (by fin_cases j <;> simp : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3) with rfl | rfl | rfl | rfl <;>
-      (simp (config := { decide := true }) only [Nat.cast_add]; ring)
-  · dsimp only [prevDoneVal_succ]
-    rw [hdn, ← ha14, ← ha23, ← hCLR 0, ← hCLR 3, ← hCLR 1, ← hCLR 2,
-      hBLR 0, hBLR 3, hBLR 1, hBLR 2, hCL 0, hCL 3, hCL 1, hCL 2]
-    rcases (by fin_cases j <;> simp : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3) with rfl | rfl | rfl | rfl <;>
-      (constructor <;> constructor <;> simp (config := { decide := true }) only [Nat.cast_add] <;> (intro h; linarith))
+  refine ⟨?_, and_congr ?_ ?_⟩
+  · dsimp only [remAndDone]; rw [← hinL, ← hFLR, ← hCLR 0, ← hCLR 1, hBLR 0, hBLR 1]; simp only [Nat.cast_add]
+    exact b12_step1_done_alg _ _ _ _ _ _ _ _ _ _ _ _ hdn (congrArg Nat.cast (hCL 0)) (congrArg Nat.cast (hCL 1))
+  · dsimp only [prevDoneVal_succ]; rw [← ha14, ← hCLR 0, ← hCLR 3, hBLR 0, hBLR 3]; simp only [Nat.cast_add]
+    exact b12_step1_quad_alg _ _ _ _ _ _ _ _ _ _ hdn (congrArg Nat.cast (hCL 0)) (congrArg Nat.cast (hCL 3))
+  · dsimp only [prevDoneVal_succ]; rw [← ha23, ← hCLR 1, ← hCLR 2, hBLR 1, hBLR 2]; simp only [Nat.cast_add]
+    exact b12_step1_quad_alg _ _ _ _ _ _ _ _ _ _ hdn (congrArg Nat.cast (hCL 1)) (congrArg Nat.cast (hCL 2))
 
 /-- `MMQuadInvs d k` equivalence for the nested cross-level step `b12_nested a j`. -/
 private theorem mmQuadInvs_of_step_b12 {d k : Nat} (hk : 1 ≤ k) (a : Nat) (ha : a + 1 < k)
@@ -2353,114 +2373,611 @@ private theorem mmQuadInvs_of_step_b12 {d k : Nat} (hk : 1 ≤ k) (a : Nat) (ha 
   let L := δ + (mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxC (a + 1) j) + mmUnit k (idxB a 1))
   let R := δ + (mmUnit k (idxF a) + mmUnit k (idxC a 1) + mmUnit k (idxC (a + 1) j) +
     mmUnit k (idxB a 2) + mmUnit k (idxB (a + 1) j))
-  change MMQuadInvs d k L ↔ MMQuadInvs d k R
   have ha_lt : a < k := Nat.lt_of_succ_lt ha
-  have hmem := mem_mmRules_of_kind hk (.b12_nested (d := d) a ha j)
-  have hlin_iff : MMLinearInvs k L ↔ MMLinearInvs k R := mmLinearInvs_of_congr hk (.step_fwd hmem δ)
-  obtain ⟨hS_e, hF_e, hC0_e, hC1_e, hC2_e, hC3_e, hB0_e, hB1_e, hB2_e, hB3_e⟩ := mmIdxNat a
-  obtain ⟨_hS1_e, _hF1_e, hC10_e, hC11_e, hC12_e, hC13_e, _hB10_e, _hB11_e, _hB12_e, _hB13_e⟩ := mmIdxNat1 a
-  have hj4 : j = 0 ∨ j = 1 ∨ j = 2 ∨ j = 3 := by fin_cases j <;> simp
-  have huv : ∀ (c₂ : Nat), c₂ ≤ 21 → ∀ c₁,
-      valAt (c₁ + 10 * a) (mmUnit k (c₂ + 10 * a)) = @ite Nat (c₁ = c₂) (Nat.decEq c₁ c₂) 1 0 := fun c₂ h c₁ =>
-    valAt_mmUnit_add_ten (by dsimp only [mmNumVars]; omega)
-  have u3 := huv 3 (by decide); have u5 := huv 5 (by decide); have u9 := huv 9 (by decide)
-  have u10 := huv 10 (by decide); have u14 := huv 14 (by decide); have u15 := huv 15 (by decide)
-  have u16 := huv 16 (by decide); have u17 := huv 17 (by decide)
+  have hlin_iff := mmLinearInvs_of_congr hk (.step_fwd (mem_mmRules_of_kind hk (.b12_nested (d := d) a ha j)) δ)
+  have hLvlA : ∀ idx, idx < 2 + 10 * (a + 1) →
+      valAt idx L = valAt idx δ + (if idx = idxF a then 1 else 0) +
+        (if idx = idxC a 1 then 1 else 0) + (if idx = idxB a 1 then 1 else 0) ∧
+      valAt idx R = valAt idx δ + (if idx = idxF a then 1 else 0) +
+        (if idx = idxC a 1 then 1 else 0) + (if idx = idxB a 2 then 1 else 0) := fun idx hlt => by
+    have := j.isLt
+    have hc1 : valAt idx (mmUnit k (idxC (a + 1) j)) = 0 := valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC]; omega)
+    have hb1 : valAt idx (mmUnit k (idxB (a + 1) j)) = 0 := valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxB]; omega)
+    constructor
+    · simp only [L, valAt_add, valAt_mmUnit_eq _ _ (idxF_lt ha_lt), valAt_mmUnit_eq _ _ (idxC_lt ha_lt 1),
+        hc1, valAt_mmUnit_eq _ _ (idxB_lt ha_lt 1)]; ac_rfl
+    · simp only [R, valAt_add, valAt_mmUnit_eq _ _ (idxF_lt ha_lt), valAt_mmUnit_eq _ _ (idxC_lt ha_lt 1),
+        hc1, valAt_mmUnit_eq _ _ (idxB_lt ha_lt 2), hb1]; ac_rfl
   have hagr_out : ∀ idx, idx < 2 + 10 * a ∨ 2 + 10 * (a + 2) ≤ idx → valAt idx L = valAt idx R := fun idx h => by
-    dsimp only [L, R]; simp only [valAt_add]
-    repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxC, idxB]; rcases h with h | h <;> omega)]
-  have hinfo : MMLinearInvs k L →
-      valAt (2 + 10 * a) δ = 0 ∧ valAt (3 + 10 * a) δ = 0 ∧ valAt (4 + 10 * a) δ = 0 ∧
-      valAt (5 + 10 * a) δ = 0 ∧ valAt (6 + 10 * a) δ = 0 ∧ valAt (7 + 10 * a) δ = 0 ∧
-      valAt (14 + 10 * a) δ = 0 ∧ valAt (15 + 10 * a) δ = 0 ∧ valAt (16 + 10 * a) δ = 0 ∧
-      valAt (17 + 10 * a) δ = 0 := by
-    intro hLl
-    have hcomb := And.intro (mmLinearInvs_bounds hk hLl a ha_lt).2.1
-      (And.intro (mmLinearInvs_bounds hk hLl a ha_lt).1 (mmLinearInvs_bounds hk hLl (a + 1) ha).1)
-    rcases hj4 with rfl | rfl | rfl | rfl <;>
-      (dsimp only [L, sfNat, cNat] at hcomb; simp only [valAt_add] at hcomb
-       (try rw [hS_e] at hcomb); (try rw [hF_e] at hcomb); (try rw [hC0_e] at hcomb); (try rw [hC1_e] at hcomb)
-       (try rw [hC2_e] at hcomb); (try rw [hC3_e] at hcomb); (try rw [hB1_e] at hcomb)
-       (try rw [hC10_e] at hcomb); (try rw [hC11_e] at hcomb); (try rw [hC12_e] at hcomb); (try rw [hC13_e] at hcomb)
-       (repeat rw [u3] at hcomb); (repeat rw [u5] at hcomb); (repeat rw [u9] at hcomb)
-       (repeat rw [u14] at hcomb); (repeat rw [u15] at hcomb); (repeat rw [u16] at hcomb); (repeat rw [u17] at hcomb)
-       simp (config := { decide := true }) only at hcomb; norm_num at hcomb
-       exact ⟨by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega, by omega⟩)
-  have hC1_at : ∀ c, c ≤ 11 → valAt (c + 10 * a) (mmUnit k (idxC (a + 1) j)) = 0 := fun c h =>
-    valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC]; omega)
-  have hB1_at : ∀ c, c ≤ 11 → valAt (c + 10 * a) (mmUnit k (idxB (a + 1) j)) = 0 := fun c h =>
-    valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxB]; omega)
-  have hprevZ : ∀ {M : Fin (mmNumVars k) →₀ Nat}, MMLinearInvs k M → MMQuadInvs d k M →
-      (M = L ∨ M = R) → prevDoneVal d k a L = 0 ∧ prevDoneVal d k a R = 0 := by
+    have := j.isLt
+    have hz : ∀ x, 2 + 10 * a ≤ x → x < 2 + 10 * (a + 2) → valAt idx (mmUnit k x) = 0 := fun x _ _ =>
+      valAt_mmUnit_eq_zero_of_ne (by omega)
+    simp only [L, R, valAt_add,
+      hz (idxF a) (by dsimp only [idxF]; omega) (by dsimp only [idxF]; omega),
+      hz (idxC a 1) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega),
+      hz (idxC (a + 1) j) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega),
+      hz (idxB a 1) (by dsimp only [idxB]; omega) (by dsimp only [idxB]; omega),
+      hz (idxB a 2) (by dsimp only [idxB]; omega) (by dsimp only [idxB]; omega),
+      hz (idxB (a + 1) j) (by dsimp only [idxB]; omega) (by dsimp only [idxB]; omega), add_zero]
+  have hsf_eq : ∀ {M : Fin (mmNumVars k) →₀ Nat}, M = L ∨ M = R → MMLinearInvs k M → sfNat a M = 1 := by
+    intro M hpm hMl; have hsf := (mmLinearInvs_bounds hk hMl a ha_lt).2.1
+    have h1 : valAt (idxF a) M ≥ 1 := by
+      rcases hpm with rfl | rfl <;>
+        (dsimp only [L, R]; simp only [valAt_add]; rw [valAt_mmUnit_self (idxF_lt ha_lt)]; omega)
+    dsimp only [sfNat] at hsf ⊢; omega
+  have hAC : ∀ t : Fin 4,
+      valAt (idxC a t) L = valAt (idxC a t) δ + (if t = 1 then 1 else 0) ∧
+      valAt (idxC a t) R = valAt (idxC a t) δ + (if t = 1 then 1 else 0) := fun t => by
+    have ⟨h1, h2⟩ := hLvlA (idxC a t) (by dsimp only [idxC]; omega); rw [h1, h2]
+    rcases fin4_exhaust t with rfl | rfl | rfl | rfl <;>
+      (dsimp only [idxF, idxC, idxB]; split_ifs <;> omega)
+  have hAFB : valAt (idxF a) L = valAt (idxF a) δ + 1 ∧ valAt (idxF a) R = valAt (idxF a) δ + 1 ∧
+      valAt (idxB a 0) L = valAt (idxB a 0) δ ∧ valAt (idxB a 0) R = valAt (idxB a 0) δ ∧
+      valAt (idxB a 1) L = valAt (idxB a 1) δ + 1 ∧ valAt (idxB a 1) R = valAt (idxB a 1) δ ∧
+      valAt (idxB a 2) L = valAt (idxB a 2) δ ∧ valAt (idxB a 2) R = valAt (idxB a 2) δ + 1 ∧
+      valAt (idxB a 3) L = valAt (idxB a 3) δ ∧ valAt (idxB a 3) R = valAt (idxB a 3) δ := by
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+      ((try rw [(hLvlA _ (by dsimp only [idxF, idxB]; omega)).1]);
+       (try rw [(hLvlA _ (by dsimp only [idxF, idxB]; omega)).2]);
+       dsimp only [idxF, idxC, idxB]; split_ifs <;> omega)
+  have hstep1 : MMLinearInvs k L →
+      (remAndDone d k (a + 1) L).2 = (remAndDone d k (a + 1) R).2 ∧
+        (MMQuadAt d k (a + 1) L ↔ MMQuadAt d k (a + 1) R) := fun hLl => by
+    have hsf_d : sfNat a δ = 0 := by
+      have hsf := hsf_eq (.inl rfl) hLl
+      have hS : valAt (idxS a) L = valAt (idxS a) δ := by
+        have := (hLvlA (idxS a) (by dsimp only [idxS]; omega)).1
+        dsimp only [idxS, idxF, idxC, idxB] at this; split_ifs at this <;> omega
+      dsimp only [sfNat] at hsf ⊢; rw [hAFB.1, hS] at hsf; omega
+    have hc_a := (mmLinearInvs_bounds hk hLl a ha_lt).1
+    have hc_a1 := (mmLinearInvs_bounds hk hLl (a + 1) ha).1
+    have hca_d : cNat a δ = 0 := by
+      dsimp only [cNat] at hc_a ⊢; rw [(hAC 0).1, (hAC 1).1, (hAC 2).1, (hAC 3).1] at hc_a
+      simp only [Fin.reduceEq, ↓reduceIte, add_zero] at hc_a; omega
+    have hca1_d : ∀ t : Fin 4, valAt (idxC (a + 1) t) δ = 0 := fun t => by
+      have h1 : cNat (a + 1) L = cNat (a + 1) δ + 1 := by
+        dsimp only [L]; simp only [cNat_add]
+        rw [cNat_mmUnit_eq _ _ (idxF_lt ha_lt), cNat_mmUnit_eq _ _ (idxC_lt ha_lt 1),
+          cNat_idxC ha j, cNat_mmUnit_eq _ _ (idxB_lt ha_lt 1)]
+        dsimp only [idxF, idxC, idxB]; simp only [fin4_vals.2.1]; split_ifs <;> omega
+      dsimp only [cNat] at hc_a1 h1; rcases fin4_exhaust t with rfl | rfl | rfl | rfl <;> omega
+    dsimp only [sfNat, cNat] at hsf_d hca_d
+    obtain ⟨hLF, hRF, hLB0, hRB0, hLB1, hRB1, _⟩ := hAFB
+    have hC_val : ∀ t : Fin 4, valAt (idxC a t) L = (if t = 1 then 1 else 0) ∧
+        valAt (idxC a t) R = (if t = 1 then 1 else 0) := fun t => by
+      have ⟨_, _⟩ := hAC t; rcases fin4_exhaust t with rfl | rfl | rfl | rfl <;> omega
+    have hF1 : valAt (idxF a) L = 1 ∧ valAt (idxF a) R = 1 := by omega
+    have hin : inLevel k a L = 1 ∧ inLevel k a R = 1 := by
+      simp only [inLevel, hF1.1, hF1.2, (hC_val 0).1, (hC_val 0).2, (hC_val 1).1, (hC_val 1).2,
+        (hC_val 2).1, (hC_val 2).2, (hC_val 3).1, (hC_val 3).2]; exact ⟨rfl, rfl⟩
+    have hdn : (remAndDone d k a R).2 = (remAndDone d k a L).2 + 1 := by
+      rcases Nat.eq_zero_or_pos a with rfl | hpos
+      · dsimp only [remAndDone]
+        rw [hin.1, hin.2, hF1.1, hF1.2, (hC_val 1).1, (hC_val 1).2, hLB0, hRB0, hLB1, hRB1]; push_cast; omega
+      · let u := a - 1; have hua : u + 1 = a := by omega
+        have hagr := congrArg Prod.snd
+          (remAndDone_congr_of_agree (d := d) u fun idx _ _ => hagr_out idx (.inl (by omega)))
+        rw [remAndDone_eq_of_pred hua R, remAndDone_eq_of_pred hua L]; dsimp only
+        rw [hagr, hin.1, hin.2, hF1.1, hF1.2, (hC_val 0).1, (hC_val 0).2, (hC_val 1).1, (hC_val 1).2,
+          hLB0, hRB0, hLB1, hRB1]; push_cast; omega
+    exact mmQuadInvs_b12_step1 hk a ha j δ hca1_d hdn
+  have hquad_a : prevDoneVal d k a L = 0 → prevDoneVal d k a R = 0 →
+      (MMQuadAt d k a L ↔ MMQuadAt d k a R) := fun hzL hzR => by
+    obtain ⟨hLF, hRF, hLB0, hRB0, hLB1, hRB1, hLB2, hRB2, hLB3, hRB3⟩ := hAFB
+    have hLC : ∀ t : Fin 4, valAt (idxC a t) L = valAt (idxC a t) R := fun t =>
+      (hAC t).1.trans (hAC t).2.symm
+    refine mmQuadAt_zero_iff_eq hzL hzR ?_ ?_ (by rw [hLB0, hRB0, hLB3, hRB3]) ?_
+    · dsimp only [activeB14]; rw [hLF, hRF, hLC 0, hLC 1, hLC 2, hLC 3]
+    · dsimp only [activeB23]; rw [hLF, hRF, hLC 1, hLC 2]
+    · rw [hLB1, hRB1, hLB2, hRB2]; push_cast; omega
+  refine mmQuadInvs_iff_of_window (by omega : a < a + 2) hlin_iff
+    (fun idx _ h2 => hagr_out idx (.inl h2)) (fun idx h1 => hagr_out idx (.inr h1)) ?_ ?_ ?_
+  · intro hL _ r hr hle _
+    obtain ⟨hzL, hzR⟩ := prevDoneVal_eq_zero_of_sf1 hk ha_lt (fun idx _ h2 => hagr_out idx (.inl h2))
+      hL.1 hL (.inl rfl) (hsf_eq (.inl rfl) hL.1)
+    rcases eq_or_lt_of_le hle with rfl | _
+    · exact (hquad_a hzL hzR).mp (hL.2 a hr)
+    · obtain rfl : r = a + 1 := by omega
+      exact (hstep1 hL.1).2.mp (hL.2 (a + 1) ha)
+  · intro hR hLl r hr hle _
+    obtain ⟨hzL, hzR⟩ := prevDoneVal_eq_zero_of_sf1 hk ha_lt (fun idx _ h2 => hagr_out idx (.inl h2))
+      hR.1 hR (.inr rfl) (hsf_eq (.inr rfl) hR.1)
+    rcases eq_or_lt_of_le hle with rfl | _
+    · exact (hquad_a hzL hzR).mpr (hR.2 a hr)
+    · obtain rfl : r = a + 1 := by omega
+      exact (hstep1 hLl).2.mpr (hR.2 (a + 1) ha)
+  · intro M hMl _ hpm _
+    have hLl : MMLinearInvs k L := by rcases hpm with rfl | rfl; exact hMl; exact hlin_iff.mpr hMl
+    rw [show a + 2 - 1 = a + 1 by omega]; exact (hstep1 hLl).1
+
+private theorem mmQuadInvs_top_window {d k : Nat} (hk : 1 ≤ k) {L R : Fin (mmNumVars k) →₀ Nat}
+    (hlin_iff : MMLinearInvs k L ↔ MMLinearInvs k R)
+    (hagr : ∀ idx, 2 ≤ idx → idx < 2 + 10 * (k - 1) → valAt idx L = valAt idx R)
+    (hab : ∀ idx, 2 + 10 * k ≤ idx → valAt idx L = valAt idx R)
+    (hcK : MMLinearInvs k L → MMLinearInvs k R → cNat (k - 1) L = 0 ∨ cNat (k - 1) R = 0)
+    (hc12 : MMLinearInvs k L → MMLinearInvs k R →
+      valAt (idxC (k - 1) 1) L = 0 ∧ valAt (idxC (k - 1) 2) L = 0 ∧
+      valAt (idxC (k - 1) 1) R = 0 ∧ valAt (idxC (k - 1) 2) R = 0)
+    (hf0 : MMLinearInvs k L → MMLinearInvs k R → valAt (idxF (k - 1)) L = 0 ∧ valAt (idxF (k - 1)) R = 0)
+    (hb_s : ∀ j : Fin 4, valAt (idxB (k - 1) j) L = valAt (idxB (k - 1) j) R) :
+    MMQuadInvs d k L ↔ MMQuadInvs d k R := by
+  have hk1_lt : k - 1 < k := by omega
+  have hquad_iff : ∀ {M}, MMLinearInvs k M → MMQuadInvs d k M → (M = L ∨ M = R) →
+      (MMQuadAt d k (k - 1) L ↔ MMQuadAt d k (k - 1) R) := by
+    intro M hMl hMq hm
+    have hLl : MMLinearInvs k L := by rcases hm with rfl | rfl; exact hMl; exact hlin_iff.mpr hMl
+    have hRl : MMLinearInvs k R := by rcases hm with rfl | rfl; exact hlin_iff.mp hMl; exact hMl
+    have hdz : prevDoneVal d k (k - 1) L = 0 ∧ prevDoneVal d k (k - 1) R = 0 := by
+      cases hk1 : k - 1 with
+      | zero => exact ⟨rfl, rfl⟩
+      | succ m =>
+          simp only [prevDoneVal_succ]
+          have hagr_m := congrArg Prod.snd (remAndDone_congr_of_agree (d := d) m fun idx h1 _ => hagr idx h1 (by omega))
+          have hcm_eq : cNat m L = cNat m R := by
+            have hCm : ∀ j : Fin 4, valAt (idxC m j) L = valAt (idxC m j) R := fun j =>
+              hagr _ (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega)
+            dsimp only [cNat]; rw [hCm 0, hCm 1, hCm 2, hCm 3]
+          have hcm_LR : cNat m L = 0 ∧ cNat m R = 0 := by
+            rcases hcK hLl hRl with h | h
+            · have := (mmLinearInvs_bounds hk hLl (k - 1) hk1_lt).2.2 h |>.2 m (by omega) |>.1
+              exact ⟨this, hcm_eq.symm.trans this⟩
+            · have := (mmLinearInvs_bounds hk hRl (k - 1) hk1_lt).2.2 h |>.2 m (by omega) |>.1
+              exact ⟨hcm_eq.trans this, this⟩
+          have hcm_M : cNat m M = 0 := by rcases hm with rfl | rfl; exact hcm_LR.1; exact hcm_LR.2
+          have hz := (remAndDone_eq_zero_of_cNat_eq_zero hk hMq m (by omega) hcm_M).2
+          rcases hm with rfl | rfl; exact ⟨hz, hagr_m.symm.trans hz⟩; exact ⟨hagr_m.trans hz, hz⟩
+    obtain ⟨hc1L, hc2L, hc1R, hc2R⟩ := hc12 hLl hRl; obtain ⟨hfL, hfR⟩ := hf0 hLl hRl
+    exact mmQuadAt_zero_iff hdz.1 hdz.2 hb_s hfL hfR hc1L hc2L hc1R hc2R
+  refine mmQuadInvs_iff_of_window (a := k - 1) (topLvl := k) (by omega) hlin_iff hagr hab ?_ ?_ ?_
+  · intro hL _ r hr hle hlt; obtain rfl : r = k - 1 := by omega
+    exact (hquad_iff hL.1 hL (.inl rfl)).mp (hL.2 (k - 1) hr)
+  · intro hR _ r hr hle hlt; obtain rfl : r = k - 1 := by omega
+    exact (hquad_iff hR.1 hR (.inr rfl)).mpr (hR.2 (k - 1) hr)
+  · intro _ _ _ _ hlt; exact absurd hlt (Nat.lt_irrefl k)
+
+private theorem mmQuadInvs_of_step_top_start {d k : Nat} (hk : 1 ≤ k) (δ : Fin (mmNumVars k) →₀ Nat) :
+    MMQuadInvs d k (δ + mmUnit k idxSTop) ↔
+    MMQuadInvs d k (δ + (mmUnit k (idxS (k - 1)) + mmUnit k (idxC (k - 1) 0))) := by
+  let L := δ + mmUnit k idxSTop; let R := δ + (mmUnit k (idxS (k - 1)) + mmUnit k (idxC (k - 1) 0))
+  have hk1_lt : k - 1 < k := by omega
+  have hcL_of : MMLinearInvs k L → cNat (k - 1) L = 0 := fun hLl => by
+    have h1 := hLl.1
+    have hs : valAt idxSTop L ≥ 1 := by dsimp only [L]; rw [valAt_add, valAt_mmUnit_self (idxSTop_lt hk)]; omega
+    omega
+  have hz : ∀ idx, idx ≠ idxSTop → idx ≠ idxS (k - 1) → idx ≠ idxC (k - 1) 0 → valAt idx L = valAt idx R :=
+    fun idx h1 h2 h3 => by
+      simp only [L, R, valAt_add, valAt_mmUnit_eq_zero_of_ne h1, valAt_mmUnit_eq_zero_of_ne h2,
+        valAt_mmUnit_eq_zero_of_ne h3]
+  refine mmQuadInvs_top_window hk
+    (mmLinearInvs_of_congr hk (.step_fwd (mem_mmRules_of_kind hk (.top_start (k := k) (d := d))) δ))
+    (fun idx _ _ => hz idx (by dsimp only [idxSTop]; omega) (by dsimp only [idxS]; omega) (by dsimp only [idxC]; omega))
+    (fun idx _ => hz idx (by dsimp only [idxSTop]; omega) (by dsimp only [idxS]; omega) (by dsimp only [idxC]; omega))
+    (fun hLl _ => .inl (hcL_of hLl)) ?_ ?_
+    (fun j => hz _ (by dsimp only [idxB, idxSTop]; omega) (by dsimp only [idxB, idxS]; omega)
+      (by dsimp only [idxB, idxC]; omega))
+  · intro hLl _
+    have hcL := hcL_of hLl
+    have hcL_d : cNat (k - 1) δ = 0 := by dsimp only [L, cNat] at hcL ⊢; simp only [valAt_add] at hcL; omega
+    have hL_c : ∀ j : Fin 4, valAt (idxC (k - 1) j) L = valAt (idxC (k - 1) j) δ := fun j => by
+      dsimp only [L]; rw [valAt_add, valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxSTop]; omega), Nat.add_zero]
+    dsimp only [cNat] at hcL_d
+    rw [← hz _ (by dsimp only [idxC, idxSTop]; omega) (by dsimp only [idxC, idxS]; omega) (by dsimp only [idxC]; omega),
+      ← hz _ (by dsimp only [idxC, idxSTop]; omega) (by dsimp only [idxC, idxS]; omega) (by dsimp only [idxC]; omega),
+      hL_c 1, hL_c 2]; omega
+  · intro hLl hRl
+    have h1 := (mmLinearInvs_bounds hk hLl (k - 1) hk1_lt).2.2 (hcL_of hLl) |>.1
+    have h2 := (mmLinearInvs_bounds hk hRl (k - 1) hk1_lt).2.1
+    have hsR : valAt (idxS (k - 1)) R ≥ 1 := by
+      dsimp only [R]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt hk1_lt)]; omega
+    dsimp only [R, sfNat] at h1 h2 hsR; omega
+
+private theorem mmQuadInvs_of_step_top_end {d k : Nat} (hk : 1 ≤ k) (δ : Fin (mmNumVars k) →₀ Nat) :
+    MMQuadInvs d k (δ + (mmUnit k (idxS (k - 1)) + mmUnit k (idxC (k - 1) 3))) ↔
+    MMQuadInvs d k (δ + mmUnit k idxFTop) := by
+  let L := δ + (mmUnit k (idxS (k - 1)) + mmUnit k (idxC (k - 1) 3)); let R := δ + mmUnit k idxFTop
+  have hk1_lt : k - 1 < k := by omega
+  have hcR_of : MMLinearInvs k R → cNat (k - 1) R = 0 := fun hRl => by
+    have := hRl.1
+    have hft : valAt idxFTop R ≥ 1 := by dsimp only [R]; rw [valAt_add, valAt_mmUnit_self (idxFTop_lt hk)]; omega
+    omega
+  have hz : ∀ idx, idx ≠ idxS (k - 1) → idx ≠ idxC (k - 1) 3 → idx ≠ idxFTop → valAt idx L = valAt idx R :=
+    fun idx h1 h2 h3 => by
+      simp only [L, R, valAt_add, valAt_mmUnit_eq_zero_of_ne h1, valAt_mmUnit_eq_zero_of_ne h2,
+        valAt_mmUnit_eq_zero_of_ne h3]
+  refine mmQuadInvs_top_window hk
+    (mmLinearInvs_of_congr hk (.step_fwd (mem_mmRules_of_kind hk (.top_end (k := k) (d := d))) δ))
+    (fun idx _ _ => hz idx (by dsimp only [idxS]; omega) (by dsimp only [idxC]; omega) (by dsimp only [idxFTop]; omega))
+    (fun idx _ => hz idx (by dsimp only [idxS]; omega) (by dsimp only [idxC]; omega) (by dsimp only [idxFTop]; omega))
+    (fun _ hRl => .inr (hcR_of hRl)) ?_ ?_
+    (fun j => hz _ (by dsimp only [idxB, idxS]; omega) (by dsimp only [idxB, idxC]; omega)
+      (by dsimp only [idxB, idxFTop]; omega))
+  · intro _ hRl
+    have hcR := hcR_of hRl
+    have hR_val : ∀ j : Fin 4, valAt (idxC (k - 1) j) R = valAt (idxC (k - 1) j) δ := fun j => by
+      dsimp only [R]; rw [valAt_add, valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxFTop]; omega), add_zero]
+    dsimp only [cNat] at hcR; rw [hR_val 0, hR_val 1, hR_val 2, hR_val 3] at hcR
+    rw [hz _ (by dsimp only [idxC, idxS]; omega) (by dsimp only [idxC]; omega) (by dsimp only [idxC, idxFTop]; omega),
+      hz _ (by dsimp only [idxC, idxS]; omega) (by dsimp only [idxC]; omega) (by dsimp only [idxC, idxFTop]; omega),
+      hR_val 1, hR_val 2]; omega
+  · intro hLl hRl
+    have h1 := (mmLinearInvs_bounds hk hRl (k - 1) hk1_lt).2.2 (hcR_of hRl) |>.1
+    have h2 := (mmLinearInvs_bounds hk hLl (k - 1) hk1_lt).2.1
+    have hsL : valAt (idxS (k - 1)) L ≥ 1 := by
+      dsimp only [L]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt hk1_lt)]; omega
+    dsimp only [L, sfNat] at h1 h2 hsL; omega
+
+private theorem level0_emit_quad_alg (d : ℤ) (b0 b1 b2 b3 : ℤ) (j : Fin 4) :
+    ((b0 + b3 = d * ((if j = 1 then (1 : ℤ) else 0) + (if j = 2 then 1 else 0)) ∧
+      b1 + b2 = 0) ↔
+     ((b0 + (if j = 0 then d else 0)) + (b3 + (if j = 3 then d else 0)) = d * 1 ∧
+      (b1 + (if j = 1 then d else 0)) + (b2 + (if j = 2 then d else 0)) =
+        d * ((if j = 1 then (1 : ℤ) else 0) + (if j = 2 then 1 else 0)))) := by
+  rcases fin4_exhaust j with rfl | rfl | rfl | rfl <;> simp <;>
+    (intro _; constructor <;> intro <;> omega)
+
+private theorem mmQuadInvs_of_step_level0_emit {d k : Nat} (hk : 1 ≤ k) (j : Fin 4)
+    (δ : Fin (mmNumVars k) →₀ Nat) :
+    MMQuadInvs d k (δ + (mmUnit k (idxS 0) + mmUnit k (idxC 0 j))) ↔
+    MMQuadInvs d k (δ + (mmUnit k (idxF 0) + mmUnit k (idxC 0 j) + d • mmUnit k (idxB 0 j))) := by
+  let L := δ + (mmUnit k (idxS 0) + mmUnit k (idxC 0 j))
+  let R := δ + (mmUnit k (idxF 0) + mmUnit k (idxC 0 j) + d • mmUnit k (idxB 0 j))
+  have hlin_iff := mmLinearInvs_of_congr hk (.step_fwd (mem_mmRules_of_kind hk (.level0_emit (k := k) (d := d) j)) δ)
+  have hval_δ : MMLinearInvs k L →
+      valAt (idxS 0) δ = 0 ∧ valAt (idxF 0) δ = 0 ∧ ∀ t : Fin 4, valAt (idxC 0 t) δ = 0 := fun hLl => by
+    have hsf := (mmLinearInvs_bounds hk hLl 0 hk).2.1; have hc := (mmLinearInvs_bounds hk hLl 0 hk).1
+    have hsL : valAt (idxS 0) L ≥ valAt (idxS 0) δ + 1 := by
+      dsimp only [L]; simp only [valAt_add, valAt_mmUnit_self (idxS_lt hk)]; omega
+    have hfL : valAt (idxF 0) L ≥ valAt (idxF 0) δ := by dsimp only [L]; simp only [valAt_add]; omega
+    have hc0_d : cNat 0 δ = 0 := by
+      have h1 : cNat 0 L = cNat 0 δ + 1 := by
+        dsimp only [L]; simp only [cNat_add]
+        rw [cNat_mmUnit_eq _ _ (idxS_lt hk), cNat_idxC hk j, ite_eq_right (by dsimp only [idxS]; omega),
+          ite_eq_left rfl, Nat.zero_add]
+      omega
+    dsimp only [sfNat, cNat] at hsf hc0_d
+    exact ⟨by omega, by omega, fun t => by rcases fin4_exhaust t with rfl | rfl | rfl | rfl <;> omega⟩
+  have hab : ∀ idx, 2 + 10 * 1 ≤ idx → valAt idx L = valAt idx R := fun idx h1 => by
+    simp only [L, R, valAt_add, valAt_nsmul, valAt_mmUnit_eq _ _ (idxS_lt hk),
+      valAt_mmUnit_eq _ _ (idxC_lt hk j), valAt_mmUnit_eq _ _ (idxF_lt hk), valAt_mmUnit_eq _ _ (idxB_lt hk j)]
+    dsimp only [idxS, idxC, idxF, idxB]; have := j.isLt; split_ifs <;> omega
+  have hcoords : MMLinearInvs k L →
+      valAt (idxF 0) L = 0 ∧ valAt (idxF 0) R = 1 ∧
+      (∀ t : Fin 4, valAt (idxC 0 t) L = if t = j then 1 else 0) ∧
+      (∀ t : Fin 4, valAt (idxC 0 t) R = if t = j then 1 else 0) ∧
+      (∀ t : Fin 4, valAt (idxB 0 t) L = valAt (idxB 0 t) δ) ∧
+      (∀ t : Fin 4, valAt (idxB 0 t) R = valAt (idxB 0 t) δ + if t = j then d else 0) := fun hLl => by
+    obtain ⟨_, hfδ, hcδ⟩ := hval_δ hLl
+    have hL_eq : ∀ idx, valAt idx L =
+        valAt idx δ + (if idx = idxS 0 then 1 else 0) + (if idx = idxC 0 j then 1 else 0) :=
+      fun idx => valAt_mmUnit_add2 δ (idxS_lt hk) (idxC_lt hk j)
+    have hR_eq : ∀ idx, valAt idx R =
+        valAt idx δ + (if idx = idxF 0 then 1 else 0) + (if idx = idxC 0 j then 1 else 0) +
+        d * (if idx = idxB 0 j then 1 else 0) := fun idx => by
+      simp only [R, valAt_add, valAt_nsmul, valAt_mmUnit_eq _ _ (idxF_lt hk),
+        valAt_mmUnit_eq _ _ (idxC_lt hk j), valAt_mmUnit_eq _ _ (idxB_lt hk j)]; ac_rfl
+    have hLf : valAt (idxF 0) L = 0 := by
+      rw [hL_eq, hfδ]; dsimp only [idxF, idxS, idxC]; have := j.isLt; split_ifs <;> omega
+    have hRf : valAt (idxF 0) R = 1 := by
+      rw [hR_eq, hfδ]; dsimp only [idxF, idxC, idxB]; have := j.isLt; split_ifs <;> omega
+    have hLc : ∀ t : Fin 4, valAt (idxC 0 t) L = if t = j then 1 else 0 := fun t => by
+      rw [hL_eq, hcδ t]; dsimp only [idxC, idxS]; have := t.isLt; have := j.isLt
+      by_cases ht : t = j
+      · subst ht; rw [ite_eq_left rfl]; split_ifs <;> omega
+      · have := Fin.val_ne_of_ne ht; simp only [ite_eq_right ht]; split_ifs <;> omega
+    have hRc : ∀ t : Fin 4, valAt (idxC 0 t) R = if t = j then 1 else 0 := fun t => by
+      rw [← hLc t, hL_eq, hR_eq]; dsimp only [idxC, idxS, idxF, idxB]
+      have := t.isLt; have := j.isLt; split_ifs <;> omega
+    have hLb : ∀ t : Fin 4, valAt (idxB 0 t) L = valAt (idxB 0 t) δ := fun t => by
+      rw [hL_eq]; dsimp only [idxB, idxS, idxC]; have := t.isLt; have := j.isLt; split_ifs <;> omega
+    have hRb : ∀ t : Fin 4, valAt (idxB 0 t) R = valAt (idxB 0 t) δ + if t = j then d else 0 := fun t => by
+      rw [hR_eq]; dsimp only [idxB, idxF, idxC]; have := t.isLt; have := j.isLt
+      by_cases ht : t = j
+      · subst ht; rw [ite_eq_left rfl]; split_ifs <;> omega
+      · have := Fin.val_ne_of_ne ht; rw [ite_eq_right ht]; split_ifs <;> omega
+    exact ⟨hLf, hRf, hLc, hRc, hLb, hRb⟩
+  have hquad_iff : MMLinearInvs k L → (MMQuadAt d k 0 L ↔ MMQuadAt d k 0 R) := fun hLl => by
+    obtain ⟨hLf, hRf, hLc, hRc, hLb, hRb⟩ := hcoords hLl
+    have ha14L : activeB14 k 0 L = (if j = 1 then 1 else 0) + (if j = 2 then 1 else 0) := by
+      dsimp only [activeB14]; rw [hLf, hLc 1, hLc 2]; rcases fin4_exhaust j with rfl | rfl | rfl | rfl <;> simp
+    have ha23L : activeB23 k 0 L = 0 := by dsimp only [activeB23]; rw [hLf, Nat.cast_zero, Int.zero_mul]
+    have ha14R : activeB14 k 0 R = 1 := by
+      dsimp only [activeB14]; rw [hRf, hRc 0, hRc 1, hRc 2, hRc 3]
+      rcases fin4_exhaust j with rfl | rfl | rfl | rfl <;> decide
+    have ha23R : activeB23 k 0 R = (if j = 1 then 1 else 0) + (if j = 2 then 1 else 0) := by
+      dsimp only [activeB23]; rw [hRf, hRc 1, hRc 2]; rcases fin4_exhaust j with rfl | rfl | rfl | rfl <;> decide
+    dsimp only [MMQuadAt]
+    simp only [prevDoneVal_zero, Int.zero_mul, Int.add_zero, ha14L, ha23L, ha14R, ha23R,
+      hLb, hRb, show mmExp d 0 = d from rfl, Nat.cast_add, Nat.cast_ite, Nat.cast_zero, Int.mul_zero]
+    rcases fin4_exhaust j with rfl | rfl | rfl | rfl <;> exact level0_emit_quad_alg d _ _ _ _ _
+  refine mmQuadInvs_iff_of_window (a := 0) (topLvl := 1) (by omega) hlin_iff (fun _ _ _ => by omega) hab ?_ ?_ ?_
+  · intro hL _ r hr _ hlt; obtain rfl : r = 0 := by omega
+    exact (hquad_iff hL.1).mp (hL.2 0 hk)
+  · intro hR hLl r hr _ hlt; obtain rfl : r = 0 := by omega
+    exact (hquad_iff hLl).mpr (hR.2 0 hk)
+  · intro M hMl _ hpm _
+    have hLl : MMLinearInvs k L := by rcases hpm with rfl | rfl; exact hMl; exact hlin_iff.mpr hMl
+    obtain ⟨hLf, hRf, hLc, hRc, hLb, hRb⟩ := hcoords hLl
+    have hinL : inLevel k 0 L = (if j = 1 then 1 else 0) + (if j = 2 then 1 else 0) + (if j = 3 then 1 else 0) := by
+      dsimp only [inLevel]; rw [hLf, hLc 1, hLc 2, hLc 3]
+      simp only [Nat.cast_zero, Int.zero_mul, Int.zero_add]
+      rcases fin4_exhaust j with rfl | rfl | rfl | rfl <;> decide
+    have hinR : inLevel k 0 R = 1 := by
+      dsimp only [inLevel]; rw [hRf, hRc 0, hRc 1, hRc 2, hRc 3]
+      rcases fin4_exhaust j with rfl | rfl | rfl | rfl <;> decide
+    rw [show (1 : Nat) - 1 = 0 by rfl]; dsimp only [remAndDone]
+    rw [hinL, hinR, hLf, hRf, hLc 1, hRc 1, hLb 0, hLb 1, hRb 0, hRb 1,
+      show mmExp d 0 = d from rfl, show mmExp d 1 = d * d by simp only [mmExp, sq]]
+    rcases fin4_exhaust j with rfl | rfl | rfl | rfl <;>
+      (simp only [Fin.reduceEq, ↓reduceIte, Nat.add_zero, Nat.cast_add, Nat.cast_zero,
+        Nat.cast_one, Nat.cast_mul, Int.mul_add, Int.mul_zero, Int.mul_one,
+        Int.add_zero, Int.zero_add]; try abel)
+
+private theorem remAndDone_eq_zero_at_level {d k : Nat} (m : Nat)
+    {M : Fin (mmNumVars k) →₀ Nat}
+    (hp : prevDoneVal d k m M = 0)
+    (hb0 : valAt (idxB m 0) M = 0) (hb1 : valAt (idxB m 1) M = 0)
+    (hf : valAt (idxF m) M = 0)
+    (hc1 : valAt (idxC m 1) M = 0)
+    (hc2 : valAt (idxC m 2) M = 0) (hc3 : valAt (idxC m 3) M = 0) :
+    (remAndDone d k m M).2 = 0 := by
+  cases m with
+  | zero => dsimp only [remAndDone, inLevel]; rw [hb0, hb1, hf, hc1, hc2, hc3]; simp
+  | succ u =>
+      rw [prevDoneVal_succ] at hp
+      dsimp only [remAndDone, inLevel]; rw [hp, hb0, hb1, hf, hc1, hc2, hc3]; simp
+
+private theorem mm_sub_b_zero {d k m : Nat} (hm_lt : m < k) {L R M : Fin (mmNumVars k) →₀ Nat}
+    (hMq : MMQuadInvs d k M) (hpm : M = L ∨ M = R) (hz : prevDoneVal d k m M = 0)
+    (hf : valAt (idxF m) M = 0) (hc1 : valAt (idxC m 1) M = 0) (hc2 : valAt (idxC m 2) M = 0)
+    (hbeq : ∀ j : Fin 4, valAt (idxB m j) L = valAt (idxB m j) R) :
+    ∀ j : Fin 4, valAt (idxB m j) L = 0 ∧ valAt (idxB m j) R = 0 := fun j => by
+  obtain ⟨hq1, hq2⟩ := hMq.2 m hm_lt
+  unfold activeB14 at hq1; unfold activeB23 at hq2
+  rw [hz, hf, hc1, hc2] at hq1 hq2
+  simp only [CharP.cast_eq_zero, zero_mul, mul_zero, add_zero] at hq1 hq2
+  have hM : valAt (idxB m j) M = 0 := by rcases fin4_exhaust j with rfl | rfl | rfl | rfl <;> omega
+  rcases hpm with rfl | rfl; exact ⟨hM, (hbeq j).symm.trans hM⟩; exact ⟨(hbeq j).trans hM, hM⟩
+
+private theorem mm_sub_prev_zero {d k m : Nat} (hk : 1 ≤ k) (hm : m < k)
+    {L R M : Fin (mmNumVars k) →₀ Nat} (hMq : MMQuadInvs d k M) (hpm : M = L ∨ M = R)
+    (hagr_m : ∀ idx, idx < 2 + 10 * m → valAt idx L = valAt idx R)
+    (hcu : ∀ u, u + 1 = m → cNat u M = 0) :
+    prevDoneVal d k m L = 0 ∧ prevDoneVal d k m R = 0 := by
+  cases hm0 : m with
+  | zero => exact ⟨rfl, rfl⟩
+  | succ u =>
+      have hz := (remAndDone_eq_zero_of_cNat_eq_zero hk hMq u (by omega) (hcu u hm0.symm)).2
+      have hpeq : prevDoneVal d k (u + 1) L = prevDoneVal d k (u + 1) R :=
+        congrArg Prod.snd (remAndDone_congr_of_agree u fun idx _ _ => hagr_m idx (by omega))
+      rcases hpm with rfl | rfl
+      · exact ⟨hz, hpeq.symm.trans hz⟩
+      · exact ⟨hpeq.trans hz, hz⟩
+
+private theorem mmQuadInvs_of_step_sub_call {d k : Nat} (hk : 1 ≤ k) (m : Nat) (hm : m + 1 < k)
+    (δ : Fin (mmNumVars k) →₀ Nat) :
+    MMQuadInvs d k (δ + mmUnit k (idxS (m + 1))) ↔
+    MMQuadInvs d k (δ + (mmUnit k (idxS m) + mmUnit k (idxC m 0))) := by
+  let L := δ + mmUnit k (idxS (m + 1)); let R := δ + (mmUnit k (idxS m) + mmUnit k (idxC m 0))
+  have hm_lt : m < k := Nat.lt_of_succ_lt hm
+  have hlin_iff := mmLinearInvs_of_congr hk (.step_fwd (mem_mmRules_of_kind hk (.sub_call (d := d) m hm)) δ)
+  have hz : ∀ x, x ≠ idxS (m + 1) → x ≠ idxS m → x ≠ idxC m 0 → valAt x L = valAt x R := fun x h1 h2 h3 => by
+    simp only [L, R, valAt_add, valAt_mmUnit_eq_zero_of_ne h1, valAt_mmUnit_eq_zero_of_ne h2,
+      valAt_mmUnit_eq_zero_of_ne h3]
+  have hagr_out : ∀ idx, idx < 2 + 10 * m ∨ 2 + 10 * (m + 2) ≤ idx → valAt idx L = valAt idx R := fun idx h =>
+    hz idx (by dsimp only [idxS]; rcases h with h | h <;> omega)
+      (by dsimp only [idxS]; rcases h with h | h <;> omega) (by dsimp only [idxC]; rcases h with h | h <;> omega)
+  have hagr_b : ∀ j : Fin 4, valAt (idxB m j) L = valAt (idxB m j) R := fun j =>
+    hz _ (by dsimp only [idxB, idxS]; omega) (by dsimp only [idxB, idxS]; omega) (by dsimp only [idxB, idxC]; omega)
+  have h1F : valAt (idxF (m + 1)) L = valAt (idxF (m + 1)) R :=
+    hz _ (by dsimp only [idxF, idxS]; omega) (by dsimp only [idxF, idxS]; omega) (by dsimp only [idxF, idxC]; omega)
+  have h1C : ∀ j : Fin 4, valAt (idxC (m + 1) j) L = valAt (idxC (m + 1) j) R := fun j =>
+    hz _ (by dsimp only [idxC, idxS]; have := j.isLt; omega) (by dsimp only [idxC, idxS]; omega)
+      (by dsimp only [idxC]; omega)
+  have h1B : ∀ j : Fin 4, valAt (idxB (m + 1) j) L = valAt (idxB (m + 1) j) R := fun j =>
+    hz _ (by dsimp only [idxB, idxS]; omega) (by dsimp only [idxB, idxS]; omega) (by dsimp only [idxB, idxC]; omega)
+  have hcore : ∀ {M : Fin (mmNumVars k) →₀ Nat}, MMLinearInvs k M → MMQuadInvs d k M → (M = L ∨ M = R) →
+      (MMQuadAt d k m L ↔ MMQuadAt d k m R) ∧ (MMQuadAt d k (m + 1) L ↔ MMQuadAt d k (m + 1) R) ∧
+      (remAndDone d k (m + 1) L).2 = (remAndDone d k (m + 1) R).2 := by
     intro M hMl hMq hpm
-    rcases Nat.eq_zero_or_pos a with rfl | hpos
-    · exact ⟨rfl, rfl⟩
-    · let u := a - 1; have hua : u + 1 = a := by omega
-      rw [prevDoneVal_eq_of_pred hua L, prevDoneVal_eq_of_pred hua R]
-      have hagr2 : (remAndDone d k u L).2 = (remAndDone d k u R).2 :=
-        congrArg Prod.snd (remAndDone_congr_of_agree u fun idx _ _ => hagr_out idx (.inl (by omega)))
-      have hcu : cNat u M = 0 := by
-        have h1 := hMl.2 a ha_lt; have hsf := (mmLinearInvs_bounds hk hMl a ha_lt).2.1
-        have hsf1 : sfNat a M = 1 := by
-          rcases hpm with rfl | rfl <;>
-            (dsimp only [L, R, sfNat] at hsf ⊢; revert hsf; simp only [valAt_add]
-             rw [hS_e, hF_e, hC1_e]; (try rw [hB1_e]); (try rw [hB2_e])
-             (repeat rw [hC1_at 2 (by decide)]); (repeat rw [hC1_at 3 (by decide)])
-             (repeat rw [hB1_at 2 (by decide)]); (repeat rw [hB1_at 3 (by decide)])
-             (repeat rw [u3]); (repeat rw [u5]); (repeat rw [u9]); (repeat rw [u10])
-             simp (config := { decide := true }) only; norm_num; intro _; omega)
-        have hc := (mmLinearInvs_bounds hk hMl a ha_lt).1; rw [ite_eq_right hpos.ne'] at h1; dsimp only [u]; omega
-      have hz := (remAndDone_eq_zero_of_cNat_eq_zero hk hMq u (by omega) hcu).2
-      rcases hpm with rfl | rfl <;> [exact ⟨hz, hagr2.symm.trans hz⟩; exact ⟨hagr2.trans hz, hz⟩]
-  have hdone_eq_succ : valAt (3 + 10 * a) δ = 0 → valAt (4 + 10 * a) δ = 0 →
-      valAt (5 + 10 * a) δ = 0 → valAt (6 + 10 * a) δ = 0 → valAt (7 + 10 * a) δ = 0 →
-      (remAndDone d k a R).2 = (remAndDone d k a L).2 + 1 := by
-    intro hfδ hc0δ hc1δ hc2δ hc3δ
-    rcases Nat.eq_zero_or_pos a with rfl | hpos
-    · dsimp only [L, R, remAndDone, inLevel]; simp only [valAt_add]
-      rw [hF_e, hC0_e, hC1_e, hC2_e, hC3_e, hB0_e, hB1_e, hB2_e]
-      simp (discharger := decide) only [hfδ, hc0δ, hc1δ, hc2δ, hc3δ, hC1_at, hB1_at, u3, u5, u9, u10]
-      simp (config := { decide := true }) only; norm_num [Nat.cast_add, Nat.cast_mul]; ring
-    · let u := a - 1; have hua : u + 1 = a := by omega
-      have hagr := congrArg Prod.snd (remAndDone_congr_of_agree (d := d) u
-        fun idx _ _ => hagr_out idx (.inl (by omega)))
-      rw [remAndDone_eq_of_pred hua R, remAndDone_eq_of_pred hua L]; dsimp only
-      rw [hagr]; generalize (remAndDone d k u R).2 = prev
-      dsimp only [L, R, inLevel]; simp only [valAt_add]
-      rw [hF_e, hC0_e, hC1_e, hC2_e, hC3_e, hB0_e, hB1_e, hB2_e]
-      simp (discharger := decide) only [hfδ, hc0δ, hc1δ, hc2δ, hc3δ, hC1_at, hB1_at, u3, u5, u9, u10]
-      simp (config := { decide := true }) only; norm_num [Nat.cast_add, Nat.cast_mul]; ring
-  constructor
-  · intro hL; have hRl := hlin_iff.mp hL.1
-    obtain ⟨_, hfδ, hc0δ, hc1δ, hc2δ, hc3δ, h10δ, h11δ, h12δ, h13δ⟩ := hinfo hL.1
-    obtain ⟨hzL, hzR⟩ := hprevZ hL.1 hL (.inl rfl)
-    have hs := mmQuadInvs_b12_step1 hk a ha j δ h10δ h11δ h12δ h13δ (hdone_eq_succ hfδ hc0δ hc1δ hc2δ hc3δ)
-    refine mmQuadInvs_window_lift (a := a) (topLvl := a + 2) (by omega) hL hRl
-      (fun idx _ h2 => hagr_out idx (.inl h2)) (fun idx h1 => hagr_out idx (.inr h1))
-      (fun r hr hle _ => ?_) (fun _ => ?_)
-    · rcases eq_or_lt_of_le hle with rfl | _
-      · have hql := hL.2 a ha_lt; dsimp only [activeB14, activeB23] at hql ⊢
-        rw [hzL] at hql; rw [hzR]; revert hql; dsimp only [L, R]; simp only [valAt_add]
-        rw [hF_e, hC0_e, hC1_e, hC2_e, hC3_e, hB0_e, hB1_e, hB2_e, hB3_e]
-        simp (discharger := decide) only [hfδ, hc0δ, hc1δ, hc2δ, hc3δ, hC1_at, hB1_at, u3, u5, u9, u10]
-        simp (config := { decide := true }) only; norm_num; intro _; omega
-      · rw [show r = a + 1 by omega]; have hq1 := hL.2 (a + 1) ha; exact ⟨hs.2.1.mp hq1.1, hs.2.2.mp hq1.2⟩
-    · rw [show a + 2 - 1 = a + 1 by omega]; exact hs.1
-  · intro hR; have hLl := hlin_iff.mpr hR.1
-    obtain ⟨_, hfδ, hc0δ, hc1δ, hc2δ, hc3δ, h10δ, h11δ, h12δ, h13δ⟩ := hinfo hLl
-    obtain ⟨hzL, hzR⟩ := hprevZ hR.1 hR (.inr rfl)
-    have hs := mmQuadInvs_b12_step1 hk a ha j δ h10δ h11δ h12δ h13δ (hdone_eq_succ hfδ hc0δ hc1δ hc2δ hc3δ)
-    refine mmQuadInvs_window_lift (a := a) (topLvl := a + 2) (by omega) hR hLl
-      (fun idx _ h2 => (hagr_out idx (.inl h2)).symm) (fun idx h1 => (hagr_out idx (.inr h1)).symm)
-      (fun r hr hle _ => ?_) (fun _ => ?_)
-    · rcases eq_or_lt_of_le hle with rfl | _
-      · have hqr := hR.2 a ha_lt; dsimp only [activeB14, activeB23] at hqr ⊢
-        rw [hzR] at hqr; rw [hzL]; revert hqr; dsimp only [L, R]; simp only [valAt_add]
-        rw [hF_e, hC0_e, hC1_e, hC2_e, hC3_e, hB0_e, hB1_e, hB2_e, hB3_e]
-        simp (discharger := decide) only [hfδ, hc0δ, hc1δ, hc2δ, hc3δ, hC1_at, hB1_at, u3, u5, u9, u10]
-        simp (config := { decide := true }) only; norm_num; intro _; omega
-      · rw [show r = a + 1 by omega]; have hq1 := hR.2 (a + 1) ha; exact ⟨hs.2.1.mpr hq1.1, hs.2.2.mpr hq1.2⟩
-    · rw [show a + 2 - 1 = a + 1 by omega]; exact hs.1.symm
+    have hLl : MMLinearInvs k L := by rcases hpm with rfl | rfl; exact hMl; exact hlin_iff.mpr hMl
+    have hRl : MMLinearInvs k R := by rcases hpm with rfl | rfl; exact hlin_iff.mp hMl; exact hMl
+    have hsf := (mmLinearInvs_bounds hk hLl (m + 1) hm).2.1
+    have h1 := hLl.2 (m + 1) hm; rw [ite_eq_right (by omega), Nat.add_sub_cancel] at h1
+    have hsfL_val : valAt (idxS (m + 1)) L ≥ 1 := by simp only [L, valAt_add, valAt_mmUnit_self (idxS_lt hm)]; omega
+    have hcLm : cNat m L = 0 := by
+      have := (mmLinearInvs_bounds hk hLl (m + 1) hm).1; dsimp only [sfNat] at hsf h1; omega
+    have hfL : valAt (idxF m) L = 0 := by
+      have := (mmLinearInvs_bounds hk hLl m hm_lt).2.2 hcLm |>.1; dsimp only [sfNat] at this; omega
+    have hfR : valAt (idxF m) R = 0 := by
+      have hsfR := (mmLinearInvs_bounds hk hRl m hm_lt).2.1
+      have hsR : valAt (idxS m) R ≥ 1 := by
+        dsimp only [R]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt hm_lt),
+          valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxC]; omega), add_zero]; omega
+      dsimp only [sfNat] at hsfR; omega
+    have hcR_eq : ∀ j : Fin 4, j ≠ 0 → valAt (idxC m j) R = valAt (idxC m j) L := fun j hj =>
+      (hz _ (by dsimp only [idxC, idxS]; omega) (by dsimp only [idxC, idxS]; omega)
+        (by dsimp only [idxC]; exact fun h => hj (Fin.ext (by omega)))).symm
+    dsimp only [cNat] at hcLm
+    have hcLv : valAt (idxC m 0) L = 0 ∧ valAt (idxC m 1) L = 0 ∧
+        valAt (idxC m 2) L = 0 ∧ valAt (idxC m 3) L = 0 := by omega
+    have hc1R : valAt (idxC m 1) R = 0 := (hcR_eq 1 (by decide)).trans hcLv.2.1
+    have hc2R : valAt (idxC m 2) R = 0 := (hcR_eq 2 (by decide)).trans hcLv.2.2.1
+    have hc3R : valAt (idxC m 3) R = 0 := (hcR_eq 3 (by decide)).trans hcLv.2.2.2
+    have hpZ : prevDoneVal d k m L = 0 ∧ prevDoneVal d k m R = 0 :=
+      mm_sub_prev_zero hk hm_lt hMq hpm (fun idx h => hagr_out idx (.inl h)) fun u hu => by
+        subst hu; rcases hpm with rfl | rfl
+        · exact (mmLinearInvs_bounds hk hMl (u + 1) hm_lt).2.2 (by dsimp only [cNat]; exact hcLm) |>.2 u (by omega) |>.1
+        · have hsf := (mmLinearInvs_bounds hk hMl (u + 1) hm_lt).2.1
+          have hsR : valAt (idxS (u + 1)) R ≥ 1 := by
+            dsimp only [R]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt hm_lt),
+              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxC]; omega), add_zero]; omega
+          have hcR0 : valAt (idxC (u + 1) 0) R ≥ 1 := by
+            dsimp only [R]; rw [valAt_add, valAt_add, valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxS]; omega),
+              valAt_mmUnit_self (idxC_lt hm_lt 0)]; omega
+          have hc := (mmLinearInvs_bounds hk hMl (u + 1) hm_lt).1
+          have h1 := hMl.2 (u + 1) hm_lt; rw [ite_eq_right (by omega), Nat.add_sub_cancel] at h1
+          dsimp only [sfNat, cNat] at hsR hcR0 hsf hc h1 ⊢; omega
+    have hb_eq0 : ∀ j : Fin 4, valAt (idxB m j) L = 0 ∧ valAt (idxB m j) R = 0 := by
+      rcases hpm with rfl | rfl
+      · exact mm_sub_b_zero hm_lt hMq (.inl rfl) hpZ.1 hfL hcLv.2.1 hcLv.2.2.1 hagr_b
+      · exact mm_sub_b_zero hm_lt hMq (.inr rfl) hpZ.2 hfR hc1R hc2R hagr_b
+    have hdL := remAndDone_eq_zero_at_level m hpZ.1 (hb_eq0 0).1 (hb_eq0 1).1 hfL hcLv.2.1 hcLv.2.2.1 hcLv.2.2.2
+    have hdR := remAndDone_eq_zero_at_level m hpZ.2 (hb_eq0 0).2 (hb_eq0 1).2 hfR hc1R hc2R hc3R
+    refine ⟨mmQuadAt_zero_iff hpZ.1 hpZ.2 (fun j => (hb_eq0 j).1.trans (hb_eq0 j).2.symm)
+        hfL hfR hcLv.2.1 hcLv.2.2.1 hc1R hc2R, ?_, ?_⟩
+    · dsimp only [MMQuadAt, activeB14, activeB23, prevDoneVal_succ]
+      simp only [hdL, hdR, h1F, h1C, h1B]
+    · dsimp only [remAndDone, inLevel]
+      simp only [hdL, hdR, h1F, h1C, h1B]
+  refine mmQuadInvs_iff_of_window (a := m) (topLvl := m + 2) (by omega) hlin_iff
+    (fun idx _ h2 => hagr_out idx (.inl h2)) (fun idx h1 => hagr_out idx (.inr h1)) ?_ ?_ ?_
+  · intro hL _ r hr hle _
+    rcases eq_or_lt_of_le hle with rfl | _
+    · exact (hcore hL.1 hL (.inl rfl)).1.mp (hL.2 m hr)
+    · obtain rfl : r = m + 1 := (by omega)
+      exact (hcore hL.1 hL (.inl rfl)).2.1.mp (hL.2 (m + 1) hr)
+  · intro hR _ r hr hle _
+    rcases eq_or_lt_of_le hle with rfl | _
+    · exact (hcore hR.1 hR (.inr rfl)).1.mpr (hR.2 m hr)
+    · obtain rfl : r = m + 1 := (by omega)
+      exact (hcore hR.1 hR (.inr rfl)).2.1.mpr (hR.2 (m + 1) hr)
+  · intro M hMl hMq hpm _; rw [show m + 2 - 1 = m + 1 by omega]; exact (hcore hMl hMq hpm).2.2
+
+private theorem sub_ret_quad_alg (E c0 c1 c2 c3 : ℤ) (hc : c0 + c1 + c2 + c3 = 1) :
+    (E * (0 * c0 + c1 + c2 + 0 * c3) + E * (c0 + c3) = E * (1 * c0 + c1 + c2 + 1 * c3) + 0 * (c0 + c3)) ∧
+    (E * (0 * (c1 + c2)) + E * (c1 + c2) = E * (1 * (c1 + c2)) + 0 * (c1 + c2)) := by
+  have h1 : E * (0 * c0 + c1 + c2 + 0 * c3) + E * (c0 + c3) = E * 1 := by
+    rw [Int.zero_mul, Int.zero_mul, Int.zero_add, Int.add_zero, ← Int.mul_add]; congr 1; rw [← hc]; abel
+  have h2 : E * (1 * c0 + c1 + c2 + 1 * c3) + 0 * (c0 + c3) = E * 1 := by
+    rw [Int.one_mul, Int.one_mul, Int.zero_mul, Int.add_zero, hc]
+  exact ⟨h1.trans h2.symm, by simp⟩
+
+private theorem sub_ret_done_alg (E E2 b0 b1 c0 c1 c2 c3 : ℤ) (hsq : E2 = E * E)
+    (_hc : c0 + c1 + c2 + c3 = 1) :
+    E2 * (0 * c0 + c1 + c2 + c3) - (E * b0 + b1 - E * 0 * c1 - E * (E * c0 + c1)) =
+    E2 * (1 * c0 + c1 + c2 + c3) - (E * b0 + b1 - E * 1 * c1 - 0 * (E * c0 + c1)) := by
+  subst hsq
+  have h1 : (E * E) * (0 * c0 + c1 + c2 + c3) - (E * b0 + b1 - E * 0 * c1 - E * (E * c0 + c1)) =
+      (E * E) * (c0 + c1 + c2 + c3) - (E * b0 + b1 - E * c1) := by
+    simp only [Int.zero_mul, Int.zero_add, Int.mul_zero, Int.sub_zero, Int.mul_add, Int.mul_assoc]; omega
+  have h2 : (E * E) * (1 * c0 + c1 + c2 + c3) - (E * b0 + b1 - E * 1 * c1 - 0 * (E * c0 + c1)) =
+      (E * E) * (c0 + c1 + c2 + c3) - (E * b0 + b1 - E * c1) := by
+    simp only [Int.one_mul, Int.mul_one, Int.zero_mul, Int.sub_zero]
+  exact h1.trans h2.symm
+
+private theorem mmQuadInvs_of_step_sub_ret {d k : Nat} (hk : 1 ≤ k) (m : Nat) (hm : m + 1 < k)
+    (δ : Fin (mmNumVars k) →₀ Nat) :
+    MMQuadInvs d k (δ + (mmUnit k (idxS m) + mmUnit k (idxC m 3))) ↔
+    MMQuadInvs d k (δ + mmUnit k (idxF (m + 1))) := by
+  let L := δ + (mmUnit k (idxS m) + mmUnit k (idxC m 3)); let R := δ + mmUnit k (idxF (m + 1))
+  have hm_lt : m < k := Nat.lt_of_succ_lt hm
+  have hlin_iff := mmLinearInvs_of_congr hk (.step_fwd (mem_mmRules_of_kind hk (.sub_ret (d := d) m hm)) δ)
+  have hz : ∀ x, x ≠ idxS m → x ≠ idxC m 3 → x ≠ idxF (m + 1) → valAt x L = valAt x R := fun x h1 h2 h3 => by
+    simp only [L, R, valAt_add, valAt_mmUnit_eq_zero_of_ne h1, valAt_mmUnit_eq_zero_of_ne h2,
+      valAt_mmUnit_eq_zero_of_ne h3]
+  have hagr_out : ∀ idx, idx < 2 + 10 * m ∨ 2 + 10 * (m + 2) ≤ idx → valAt idx L = valAt idx R := fun idx h =>
+    hz idx (by dsimp only [idxS]; rcases h with h | h <;> omega)
+      (by dsimp only [idxC]; rcases h with h | h <;> omega) (by dsimp only [idxF]; rcases h with h | h <;> omega)
+  have hc1_eq : ∀ j : Fin 4, valAt (idxC (m + 1) j) L = valAt (idxC (m + 1) j) R := fun j =>
+    hz _ (by dsimp only [idxC, idxS]; omega) (by dsimp only [idxC]; omega) (by dsimp only [idxC, idxF]; omega)
+  have hb1_eq : ∀ j : Fin 4, valAt (idxB (m + 1) j) L = valAt (idxB (m + 1) j) R := fun j =>
+    hz _ (by dsimp only [idxB, idxS]; omega) (by dsimp only [idxB, idxC]; omega) (by dsimp only [idxB, idxF]; omega)
+  have hb0_eq : ∀ j : Fin 4, valAt (idxB m j) L = valAt (idxB m j) R := fun j =>
+    hz _ (by dsimp only [idxB, idxS]; omega) (by dsimp only [idxB, idxC]; omega) (by dsimp only [idxB, idxF]; omega)
+  have hcore : ∀ {M : Fin (mmNumVars k) →₀ Nat}, MMLinearInvs k M → MMQuadInvs d k M → (M = L ∨ M = R) →
+      (MMQuadAt d k m L ↔ MMQuadAt d k m R) ∧ (MMQuadAt d k (m + 1) L ↔ MMQuadAt d k (m + 1) R) ∧
+      (remAndDone d k (m + 1) L).2 = (remAndDone d k (m + 1) R).2 := by
+    intro M hMl hMq hpm
+    have hLl : MMLinearInvs k L := by rcases hpm with rfl | rfl; exact hMl; exact hlin_iff.mpr hMl
+    have hRl : MMLinearInvs k R := by rcases hpm with rfl | rfl; exact hlin_iff.mp hMl; exact hMl
+    have hsfL := (mmLinearInvs_bounds hk hLl m hm_lt).2.1
+    have hcLm := (mmLinearInvs_bounds hk hLl m hm_lt).1
+    have hsfR := (mmLinearInvs_bounds hk hRl (m + 1) hm).2.1
+    have hcR1 := (mmLinearInvs_bounds hk hRl (m + 1) hm).1
+    have h1R := hRl.2 (m + 1) hm; rw [ite_eq_right (by omega), Nat.add_sub_cancel] at h1R
+    have : valAt (idxF (m + 1)) R = valAt (idxF (m + 1)) δ + 1 := by
+      dsimp only [R]; rw [valAt_add, valAt_mmUnit_self (idxF_lt hm)]
+    have : valAt (idxF (m + 1)) L = valAt (idxF (m + 1)) δ := by
+      dsimp only [L]; rw [valAt_add, valAt_add,
+        valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxS]; omega),
+        valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxC]; omega), add_zero, add_zero]
+    have hcRm : cNat m R = 0 := by dsimp only [sfNat] at hsfR h1R; omega
+    have hcL1_eq : cNat (m + 1) L = 1 := by
+      dsimp only [sfNat] at hsfR h1R; have : cNat (m + 1) R = 1 := by omega
+      dsimp only [cNat] at this ⊢; rw [hc1_eq 0, hc1_eq 1, hc1_eq 2, hc1_eq 3]; exact this
+    have hfRm : valAt (idxF m) R = 0 := by
+      have := (mmLinearInvs_bounds hk hRl m hm_lt).2.2 hcRm |>.1; dsimp only [sfNat] at this; omega
+    have hSL : valAt (idxS m) L ≥ 1 := by
+      dsimp only [L]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt hm_lt)]; omega
+    have hC3L : valAt (idxC m 3) L = valAt (idxC m 3) δ + 1 := by
+      dsimp only [L]; rw [valAt_add, valAt_add,
+        valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxS]; omega),
+        valAt_mmUnit_self (idxC_lt hm_lt 3), Nat.zero_add]
+    dsimp only [sfNat] at hsfR; dsimp only [sfNat, cNat] at hsfL hcLm
+    have hfLm : valAt (idxF m) L = 0 := by omega
+    have hcL_v : valAt (idxC m 0) L = 0 ∧ valAt (idxC m 1) L = 0 ∧
+        valAt (idxC m 2) L = 0 ∧ valAt (idxC m 3) L = 1 := by omega
+    have hfL1_z : valAt (idxF (m + 1)) L = 0 := by omega
+    have hfR1_z : valAt (idxF (m + 1)) R = 1 := by omega
+    have hcR_v : valAt (idxC m 0) R = 0 ∧ valAt (idxC m 1) R = 0 ∧
+        valAt (idxC m 2) R = 0 ∧ valAt (idxC m 3) R = 0 := by dsimp only [cNat] at hcRm; omega
+    have hpZ : prevDoneVal d k m L = 0 ∧ prevDoneVal d k m R = 0 :=
+      mm_sub_prev_zero hk hm_lt hMq hpm (fun idx h => hagr_out idx (.inl h)) fun u hu => by
+        subst hu
+        have hsfL := (mmLinearInvs_bounds hk hLl (u + 1) hm_lt).2.1
+        have hcL := (mmLinearInvs_bounds hk hLl (u + 1) hm_lt).1
+        have hsL : valAt (idxS (u + 1)) L ≥ 1 := by
+          dsimp only [L]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt hm_lt)]; omega
+        have hC3 : valAt (idxC (u + 1) 3) L ≥ 1 := by
+          dsimp only [L]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxC_lt hm_lt 3)]; omega
+        have h1L := hLl.2 (u + 1) hm_lt; rw [ite_eq_right (by omega), Nat.add_sub_cancel] at h1L
+        have hcuL : cNat u L = 0 := by dsimp only [sfNat, cNat] at hsfL hcL h1L ⊢; omega
+        have hc_LR : cNat u L = cNat u R := by
+          have hC_u : ∀ j : Fin 4, valAt (idxC u j) L = valAt (idxC u j) R := fun j =>
+            hagr_out _ (.inl (by dsimp only [idxC]; omega))
+          dsimp only [cNat]; rw [hC_u 0, hC_u 1, hC_u 2, hC_u 3]
+        rcases hpm with rfl | rfl; exact hcuL; exact hc_LR.symm.trans hcuL
+    have hb_eq0 : ∀ j : Fin 4, valAt (idxB m j) L = 0 ∧ valAt (idxB m j) R = 0 := by
+      rcases hpm with rfl | rfl
+      · exact mm_sub_b_zero hm_lt hMq (.inl rfl) hpZ.1 hfLm hcL_v.2.1 hcL_v.2.2.1 hb0_eq
+      · exact mm_sub_b_zero hm_lt hMq (.inr rfl) hpZ.2 hfRm hcR_v.2.1 hcR_v.2.2.1 hb0_eq
+    have hdL : (remAndDone d k m L).2 = (mmExp d (m + 1) : ℤ) := by
+      rcases hm0 : m with _ | u
+      · dsimp only [remAndDone, inLevel]; rw [hm0] at hb_eq0 hfLm hcL_v
+        rw [(hb_eq0 0).1, (hb_eq0 1).1, hfLm, hcL_v.1, hcL_v.2.1, hcL_v.2.2.1, hcL_v.2.2.2]; simp
+      · have hpz := hpZ.1; rw [hm0, prevDoneVal_succ] at hpz
+        dsimp only [remAndDone, inLevel]; rw [hm0] at hb_eq0 hfLm hcL_v
+        rw [hpz, (hb_eq0 0).1, (hb_eq0 1).1, hfLm, hcL_v.1, hcL_v.2.1, hcL_v.2.2.1, hcL_v.2.2.2]; simp
+    have hdR := remAndDone_eq_zero_at_level m hpZ.2 (hb_eq0 0).2 (hb_eq0 1).2 hfRm
+      hcR_v.2.1 hcR_v.2.2.1 hcR_v.2.2.2
+    have hcsum : (valAt (idxC (m + 1) 0) L : ℤ) + (valAt (idxC (m + 1) 1) L : ℤ) +
+        (valAt (idxC (m + 1) 2) L : ℤ) + (valAt (idxC (m + 1) 3) L : ℤ) = 1 := by
+      dsimp only [cNat] at hcL1_eq; exact_mod_cast hcL1_eq
+    refine ⟨mmQuadAt_zero_iff hpZ.1 hpZ.2 (fun j => (hb_eq0 j).1.trans (hb_eq0 j).2.symm)
+        hfLm hfRm hcL_v.2.1 hcL_v.2.2.1 hcR_v.2.1 hcR_v.2.2.1, ?_, ?_⟩
+    · obtain ⟨hq14, hq23⟩ := sub_ret_quad_alg (mmExp d (m + 1) : ℤ) _ _ _ _ hcsum
+      dsimp only [MMQuadAt, activeB14, activeB23, prevDoneVal_succ]
+      simp only [hdL, hdR, hfL1_z, hfR1_z, ← hc1_eq, ← hb1_eq, Nat.cast_zero, Nat.cast_one]
+      rw [hq14, hq23]
+    · have hsq : (mmExp d (m + 2) : ℤ) = (mmExp d (m + 1) : ℤ) * (mmExp d (m + 1) : ℤ) := by
+        have : mmExp d (m + 2) = mmExp d (m + 1) * mmExp d (m + 1) := by simp [mmExp, sq]
+        exact_mod_cast this
+      dsimp only [remAndDone, inLevel]
+      simp only [hdL, hdR, hfL1_z, hfR1_z, ← hc1_eq, ← hb1_eq, Nat.cast_zero, Nat.cast_one]
+      exact sub_ret_done_alg _ _ _ _ _ _ _ _ hsq hcsum
+  refine mmQuadInvs_iff_of_window (a := m) (topLvl := m + 2) (by omega) hlin_iff
+    (fun idx _ h2 => hagr_out idx (.inl h2)) (fun idx h1 => hagr_out idx (.inr h1)) ?_ ?_ ?_
+  · intro hL _ r hr hle _
+    rcases eq_or_lt_of_le hle with rfl | _
+    · exact (hcore hL.1 hL (.inl rfl)).1.mp (hL.2 m hr)
+    · obtain rfl : r = m + 1 := (by omega)
+      exact (hcore hL.1 hL (.inl rfl)).2.1.mp (hL.2 (m + 1) hr)
+  · intro hR _ r hr hle _
+    rcases eq_or_lt_of_le hle with rfl | _
+    · exact (hcore hR.1 hR (.inr rfl)).1.mpr (hR.2 m hr)
+    · obtain rfl : r = m + 1 := (by omega)
+      exact (hcore hR.1 hR (.inr rfl)).2.1.mpr (hR.2 (m + 1) hr)
+  · intro M hMl hMq hpm _; rw [show m + 2 - 1 = m + 1 by omega]; exact (hcore hMl hMq hpm).2.2
 
 /-- Every rule step in `mmRules k d` preserves `MMQuadInvs d k` in both directions. -/
 theorem mmQuadInvs_of_congr {d k : Nat} (hk : 1 ≤ k) {μ ν : Fin (mmNumVars k) →₀ Nat}
@@ -2469,669 +2986,12 @@ theorem mmQuadInvs_of_congr {d k : Nat} (hk : 1 ≤ k) {μ ν : Fin (mmNumVars k
   have hkind_iff : ∀ {rule : BinomialRule (mmNumVars k)}, MMRuleKind k d rule →
       ∀ δ : Fin (mmNumVars k) →₀ Nat, MMQuadInvs d k (δ + rule.lhs) ↔ MMQuadInvs d k (δ + rule.rhs) := by
     intro rule hkind δ
-    let L := δ + rule.lhs
-    let R := δ + rule.rhs
-    change MMQuadInvs d k L ↔ MMQuadInvs d k R
-    have hmem := mem_mmRules_of_kind hk hkind
-    have hlin_iff : MMLinearInvs k L ↔ MMLinearInvs k R := mmLinearInvs_of_congr hk (.step_fwd hmem δ)
     cases hkind with
-    | top_start =>
-        have hcL_of : MMLinearInvs k L → cNat (k - 1) L = 0 := fun hLl => by
-          have := hLl.1
-          simp only [L, valAt_add, cNat_add, valAt_mmUnit_uncond, cNat_mmUnit_uncond,
-            idxSTop, idxFTop, mmNumVars] at this ⊢
-          split_ifs at this ⊢ <;> omega
-        have hc12 : MMLinearInvs k L → valAt (idxC (k - 1) 1) L = 0 ∧ valAt (idxC (k - 1) 2) L = 0 ∧
-            valAt (idxC (k - 1) 1) R = 0 ∧ valAt (idxC (k - 1) 2) R = 0 := fun hLl => by
-          have hcL := hcL_of hLl
-          simp only [L, R, cNat, valAt_add, valAt_mmUnit_uncond, idxSTop, idxS, idxC, mmNumVars] at hcL ⊢
-          split_ifs at hcL ⊢ <;> omega
-        have hf_zero : MMLinearInvs k L → MMLinearInvs k R →
-            valAt (idxF (k - 1)) L = 0 ∧ valAt (idxF (k - 1)) R = 0 := fun hLl hRl => by
-          have h1 := (mmLinearInvs_bounds hk hLl (k - 1) (by omega)).2.2 (hcL_of hLl) |>.1
-          have h2 := (mmLinearInvs_bounds hk hRl (k - 1) (by omega)).2.1
-          simp only [R, L, sfNat, valAt_add, valAt_mmUnit_uncond, idxSTop, idxS, idxF, idxC, mmNumVars] at h1 h2 ⊢
-          split_ifs at h1 h2 ⊢ <;> omega
-        have hagr : ∀ idx, 2 ≤ idx → idx < 2 + 10 * (k - 1) → valAt idx L = valAt idx R := fun idx h1 h2 => by
-          dsimp only [L, R]; simp only [valAt_add]
-          rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop]; omega),
-            valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS]; omega),
-            valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC]; omega)]
-        have hb_s : ∀ j : Fin 4, valAt (idxB (k - 1) j) L = valAt (idxB (k - 1) j) R := fun j => by
-          dsimp only [L, R]; simp only [valAt_add]
-          rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxB]; omega),
-            valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxB]; omega),
-            valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxB]; omega)]
-        have hab : ∀ idx, 2 + 10 * k ≤ idx → valAt idx L = valAt idx R := fun idx h1 => by
-          dsimp only [L, R]; simp only [valAt_add]
-          rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop]; omega),
-            valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS]; omega),
-            valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC]; omega)]
-        have hdz_pair : ∀ (M : Fin (mmNumVars k) →₀ Nat), MMLinearInvs k M → MMQuadInvs d k M →
-            (M = L ∨ M = R) → prevDoneVal d k (k - 1) L = 0 ∧ prevDoneVal d k (k - 1) R = 0 :=
-          fun M hMl hMq hm => by
-            cases hk1 : k - 1 with
-            | zero => exact ⟨rfl, rfl⟩
-            | succ m =>
-                simp only [prevDoneVal_succ]
-                have hLl : MMLinearInvs k L := by rcases hm with rfl | rfl; exact hMl; exact hlin_iff.mpr hMl
-                have hcL : cNat (k - 1) L = 0 := hcL_of hLl
-                have hc_mL := (mmLinearInvs_bounds hk hLl (k - 1) (by omega)).2.2 hcL |>.2 m (by omega) |>.1
-                have hagr_m := congrArg Prod.snd
-                  (remAndDone_congr_of_agree (d := d) m fun idx h1 _ => hagr idx h1 (by omega))
-                have hcm_eq : cNat m R = cNat m L := by
-                  dsimp only [cNat]
-                  rw [hagr (idxC m 0) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega),
-                    hagr (idxC m 1) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega),
-                    hagr (idxC m 2) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega),
-                    hagr (idxC m 3) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega)]
-                rcases hm with rfl | rfl
-                · have hz := (remAndDone_eq_zero_of_cNat_eq_zero hk hMq m (by omega) hc_mL).2
-                  exact ⟨hz, hagr_m.symm.trans hz⟩
-                · have hz := (remAndDone_eq_zero_of_cNat_eq_zero hk hMq m (by omega)
-                    (by rw [hcm_eq]; exact hc_mL)).2
-                  exact ⟨hagr_m.trans hz, hz⟩
-        constructor
-        · intro hL; have hRl := hlin_iff.mp hL.1
-          obtain ⟨hc1L, hc2L, hc1R, hc2R⟩ := hc12 hL.1; obtain ⟨hfL, hfR⟩ := hf_zero hL.1 hRl
-          obtain ⟨hzL, hzR⟩ := hdz_pair L hL.1 hL (.inl rfl)
-          refine mmQuadInvs_window_lift (a := k - 1) (topLvl := k) (by omega) hL hRl hagr hab
-            (fun r hr _ _ => ?_) (fun hlt => absurd hlt (by omega))
-          obtain rfl : r = k - 1 := by omega
-          have hql := hL.2 (k - 1) hr; dsimp only [activeB14, activeB23] at hql ⊢
-          rw [hzL, hfL, hc1L, hc2L] at hql; rw [hzR, hfR, hc1R, hc2R, ← hb_s 0, ← hb_s 1, ← hb_s 2, ← hb_s 3]
-          simp only [CharP.cast_eq_zero, zero_mul, mul_zero, add_zero] at hql ⊢; exact hql
-        · intro hR; have hLl := hlin_iff.mpr hR.1
-          obtain ⟨hc1L, hc2L, hc1R, hc2R⟩ := hc12 hLl; obtain ⟨hfL, hfR⟩ := hf_zero hLl hR.1
-          obtain ⟨hzL, hzR⟩ := hdz_pair R hR.1 hR (.inr rfl)
-          refine mmQuadInvs_window_lift (a := k - 1) (topLvl := k) (by omega) hR hLl
-            (fun idx h1 h2 => (hagr idx h1 h2).symm) (fun idx h1 => (hab idx h1).symm)
-            (fun r hr _ _ => ?_) (fun hlt => absurd hlt (by omega))
-          obtain rfl : r = k - 1 := by omega
-          have hqr := hR.2 (k - 1) hr; dsimp only [activeB14, activeB23] at hqr ⊢
-          rw [hzR, hfR, hc1R, hc2R] at hqr; rw [hzL, hfL, hc1L, hc2L, hb_s 0, hb_s 1, hb_s 2, hb_s 3]
-          simp only [CharP.cast_eq_zero, zero_mul, mul_zero, add_zero] at hqr ⊢; exact hqr
-    | top_end =>
-        have hcR_of : MMLinearInvs k R → cNat (k - 1) R = 0 := fun hRl => by
-          have := hRl.1
-          have hst : valAt idxSTop R = valAt idxSTop δ := by
-            dsimp only [R]; rw [valAt_add,
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxSTop, idxFTop]; omega), add_zero]
-          have hft : valAt idxFTop R = valAt idxFTop δ + 1 := by
-            dsimp only [R]; rw [valAt_add, valAt_mmUnit_self (idxFTop_lt hk)]
-          omega
-        have hc12 : MMLinearInvs k R →
-            valAt (idxC (k - 1) 1) L = 0 ∧ valAt (idxC (k - 1) 2) L = 0 ∧
-            valAt (idxC (k - 1) 1) R = 0 ∧ valAt (idxC (k - 1) 2) R = 0 := fun hRl => by
-          have hcR := hcR_of hRl
-          have hR_val : ∀ j : Fin 4, valAt (idxC (k - 1) j) R = valAt (idxC (k - 1) j) δ := fun j => by
-            dsimp only [R]; rw [valAt_add, valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxFTop]; omega), add_zero]
-          have hL_c1 : valAt (idxC (k - 1) 1) L = valAt (idxC (k - 1) 1) δ := by
-            dsimp only [L]; rw [valAt_add, valAt_add]
-            repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxS]; omega)]
-            simp
-          have hL_c2 : valAt (idxC (k - 1) 2) L = valAt (idxC (k - 1) 2) δ := by
-            dsimp only [L]; rw [valAt_add, valAt_add]
-            repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxS]; omega)]
-            simp
-          dsimp only [cNat] at hcR; rw [hR_val 0, hR_val 1, hR_val 2, hR_val 3] at hcR
-          rw [hL_c1, hL_c2, hR_val 1, hR_val 2]; omega
-        have hf_zero : MMLinearInvs k L → MMLinearInvs k R →
-            valAt (idxF (k - 1)) L = 0 ∧ valAt (idxF (k - 1)) R = 0 := fun hLl hRl => by
-          have h1 := (mmLinearInvs_bounds hk hRl (k - 1) (by omega)).2.2 (hcR_of hRl) |>.1
-          have h2 := (mmLinearInvs_bounds hk hLl (k - 1) (by omega)).2.1
-          have hLf : valAt (idxF (k - 1)) L = valAt (idxF (k - 1)) δ := by
-            dsimp only [L]; rw [valAt_add, valAt_add]
-            repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxS, idxC]; omega)]
-            simp
-          have hRf : valAt (idxF (k - 1)) R = valAt (idxF (k - 1)) δ := by
-            dsimp only [R]; rw [valAt_add, valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxFTop]; omega), add_zero]
-          have hLs : valAt (idxS (k - 1)) L = valAt (idxS (k - 1)) δ + 1 := by
-            dsimp only [L]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt (by omega)),
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxC]; omega), add_zero]
-          dsimp only [sfNat] at h1 h2; omega
-        have hagr : ∀ idx, 2 ≤ idx → idx < 2 + 10 * (k - 1) → valAt idx L = valAt idx R := fun idx h1 h2 => by
-          dsimp only [L, R]; simp only [valAt_add]
-          repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxC, idxFTop]; omega)]
-        have hb_s : ∀ j : Fin 4, valAt (idxB (k - 1) j) L = valAt (idxB (k - 1) j) R := fun j => by
-          dsimp only [L, R]; simp only [valAt_add]
-          repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxC, idxFTop, idxB]; omega)]
-        have hab : ∀ idx, 2 + 10 * k ≤ idx → valAt idx L = valAt idx R := fun idx h1 => by
-          dsimp only [L, R]; simp only [valAt_add]
-          repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxC, idxFTop]; omega)]
-        have hdz_pair : ∀ (M : Fin (mmNumVars k) →₀ Nat),
-            MMLinearInvs k M → MMQuadInvs d k M → (M = L ∨ M = R) →
-            prevDoneVal d k (k - 1) L = 0 ∧ prevDoneVal d k (k - 1) R = 0 :=
-          fun M hMl hMq hm => by
-            cases hk1 : k - 1 with
-            | zero => exact ⟨rfl, rfl⟩
-            | succ m =>
-                simp only [prevDoneVal_succ]
-                have hRl : MMLinearInvs k R := by
-                  rcases hm with rfl | rfl; exact hlin_iff.mp hMl; exact hMl
-                have hcR : cNat (k - 1) R = 0 := hcR_of hRl
-                have hc_mR : cNat m R = 0 :=
-                  (mmLinearInvs_bounds hk hRl (k - 1) (by omega)).2.2 hcR |>.2 m (by omega) |>.1
-                have hagr_m := congrArg Prod.snd (remAndDone_congr_of_agree (d := d) m
-                  fun idx h1 h2 => hagr idx h1 (by omega))
-                have hcm_eq : cNat m L = cNat m R := by
-                  dsimp only [cNat]
-                  rw [hagr (idxC m 0) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega),
-                    hagr (idxC m 1) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega),
-                    hagr (idxC m 2) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega),
-                    hagr (idxC m 3) (by dsimp only [idxC]; omega) (by dsimp only [idxC]; omega)]
-                rcases hm with rfl | rfl
-                · have hz := (remAndDone_eq_zero_of_cNat_eq_zero hk hMq m (by omega)
-                    (by rw [hcm_eq]; exact hc_mR)).2
-                  exact ⟨hz, hagr_m.symm.trans hz⟩
-                · have hz := (remAndDone_eq_zero_of_cNat_eq_zero hk hMq m (by omega) hc_mR).2
-                  exact ⟨hagr_m.trans hz, hz⟩
-        constructor
-        · intro hL
-          have hRl := hlin_iff.mp hL.1
-          obtain ⟨hc1L, hc2L, hc1R, hc2R⟩ := hc12 hRl
-          obtain ⟨hfL, hfR⟩ := hf_zero hL.1 hRl
-          obtain ⟨hzL, hzR⟩ := hdz_pair L hL.1 hL (.inl rfl)
-          refine mmQuadInvs_window_lift (a := k - 1) (topLvl := k) (by omega) hL hRl hagr hab
-            (fun r hr _ _ => ?_) (fun hlt => absurd hlt (by omega))
-          obtain rfl : r = k - 1 := by omega
-          have hql := hL.2 (k - 1) hr; dsimp only [activeB14, activeB23] at hql ⊢
-          rw [hzL, hfL, hc1L, hc2L] at hql
-          rw [hzR, hfR, hc1R, hc2R, ← hb_s 0, ← hb_s 1, ← hb_s 2, ← hb_s 3]
-          simp only [CharP.cast_eq_zero, zero_mul, mul_zero, add_zero] at hql ⊢
-          exact hql
-        · intro hR
-          have hLl := hlin_iff.mpr hR.1
-          obtain ⟨hc1L, hc2L, hc1R, hc2R⟩ := hc12 hR.1
-          obtain ⟨hfL, hfR⟩ := hf_zero hLl hR.1
-          obtain ⟨hzL, hzR⟩ := hdz_pair R hR.1 hR (.inr rfl)
-          refine mmQuadInvs_window_lift (a := k - 1) (topLvl := k) (by omega) hR hLl
-            (fun idx h1 h2 => (hagr idx h1 h2).symm) (fun idx h1 => (hab idx h1).symm)
-            (fun r hr _ _ => ?_) (fun hlt => absurd hlt (by omega))
-          obtain rfl : r = k - 1 := by omega
-          have hqr := hR.2 (k - 1) hr; dsimp only [activeB14, activeB23] at hqr ⊢
-          rw [hzR, hfR, hc1R, hc2R] at hqr
-          rw [hzL, hfL, hc1L, hc2L, hb_s 0, hb_s 1, hb_s 2, hb_s 3]
-          simp only [CharP.cast_eq_zero, zero_mul, mul_zero, add_zero] at hqr ⊢
-          exact hqr
-    | level0_emit j =>
-        have hL_val : ∀ (j₀ : Fin 4) (u : Nat),
-            valAt u (δ + (mmUnit k (idxS 0) + mmUnit k (idxC 0 j₀))) =
-            valAt u δ + (if u = idxS 0 then 1 else 0) + (if u = idxC 0 j₀ then 1 else 0) := by
-          intro j₀ u
-          rw [valAt_add, valAt_add, valAt_mmUnit_eq _ _ (idxS_lt hk),
-            valAt_mmUnit_eq _ _ (idxC_lt hk j₀), add_assoc]
-        have hR_val : ∀ (j₀ : Fin 4) (u : Nat),
-            valAt u (δ + (mmUnit k (idxF 0) + mmUnit k (idxC 0 j₀) + d • mmUnit k (idxB 0 j₀))) =
-            valAt u δ + (if u = idxF 0 then 1 else 0) + (if u = idxC 0 j₀ then 1 else 0) +
-              d * (if u = idxB 0 j₀ then 1 else 0) := by
-          intro j₀ u
-          rw [valAt_add, valAt_add, valAt_add, valAt_nsmul, valAt_mmUnit_eq _ _ (idxF_lt hk),
-            valAt_mmUnit_eq _ _ (idxC_lt hk j₀), valAt_mmUnit_eq _ _ (idxB_lt hk j₀)]
-          ring
-        have hval_δ : MMLinearInvs k L →
-            valAt (idxS 0) δ = 0 ∧ valAt (idxF 0) δ = 0 ∧ ∀ j' : Fin 4, valAt (idxC 0 j') δ = 0 :=
-          fun hLl => by
-            have hsf := (mmLinearInvs_bounds hk hLl 0 hk).2.1
-            have hc := (mmLinearInvs_bounds hk hLl 0 hk).1
-            dsimp only [L, sfNat, cNat] at hsf hc
-            simp only [hL_val] at hsf hc
-            fin_cases j <;>
-              (dsimp only [idxS, idxF, idxC] at hsf hc ⊢
-               norm_num at hsf hc ⊢
-               exact ⟨by omega, by omega, fun j' => by
-                 fin_cases j' <;> dsimp only [idxC] at hc ⊢ <;> norm_num at hc ⊢ <;> omega⟩)
-        have hab : ∀ idx, 2 + 10 * 1 ≤ idx → valAt idx L = valAt idx R := fun idx h1 => by
-          dsimp only [L, R]; rw [hL_val, hR_val]
-          dsimp only [idxS, idxF, idxC, idxB]
-          have := j.isLt
-          split_ifs <;> simp <;> omega
-        constructor
-        · intro hL
-          have hRl := hlin_iff.mp hL.1
-          obtain ⟨hsδ, hfδ, hcδ⟩ := hval_δ hL.1
-          refine mmQuadInvs_window_lift (a := 0) (topLvl := 1) (by omega) hL hRl
-            (fun idx h1 h2 => by omega) hab (fun r _ _ _ => ?_) (fun _ => ?_)
-          · obtain rfl : r = 0 := by omega
-            have hql := hL.2 0 hk
-            dsimp only [L, R, activeB14, activeB23, prevDoneVal] at hql ⊢
-            fin_cases j <;>
-              (dsimp only at hql ⊢
-               simp only [hL_val, hR_val, hfδ, hcδ 0, hcδ 1, hcδ 2, hcδ 3, mmExp] at hql ⊢
-               dsimp only [idxS, idxF, idxC, idxB] at hql ⊢
-               norm_num at hql ⊢; omega)
-          · dsimp only [L, R]; rw [Nat.sub_self]
-            fin_cases j <;>
-              (dsimp only
-               simp only [remAndDone, inLevel, hL_val, hR_val, hfδ, hcδ 0, hcδ 1, hcδ 2, hcδ 3, mmExp]
-               dsimp only [idxS, idxF, idxC, idxB]
-               norm_num [Nat.cast_add, Nat.cast_mul]; try ring)
-        · intro hR
-          have hLl := hlin_iff.mpr hR.1
-          obtain ⟨hsδ, hfδ, hcδ⟩ := hval_δ hLl
-          refine mmQuadInvs_window_lift (a := 0) (topLvl := 1) (by omega) hR hLl
-            (fun idx h1 h2 => by omega) (fun idx h1 => (hab idx h1).symm)
-            (fun r _ _ _ => ?_) (fun _ => ?_)
-          · obtain rfl : r = 0 := by omega
-            have hqr := hR.2 0 hk
-            dsimp only [L, R, activeB14, activeB23, prevDoneVal] at hqr ⊢
-            fin_cases j <;>
-              (dsimp only at hqr ⊢
-               simp only [hL_val, hR_val, hfδ, hcδ 0, hcδ 1, hcδ 2, hcδ 3, mmExp] at hqr ⊢
-               dsimp only [idxS, idxF, idxC, idxB] at hqr ⊢
-               norm_num at hqr ⊢; omega)
-          · dsimp only [L, R]; rw [Nat.sub_self]
-            fin_cases j <;>
-              (dsimp only
-               simp only [remAndDone, inLevel, hL_val, hR_val, hfδ, hcδ 0, hcδ 1, hcδ 2, hcδ 3, mmExp]
-               dsimp only [idxS, idxF, idxC, idxB]
-               norm_num [Nat.cast_add, Nat.cast_mul]; try ring)
-    | sub_call m hm =>
-        have hm_lt : m < k := Nat.lt_of_succ_lt hm
-        have hagr_out : ∀ idx, idx < 2 + 10 * m ∨ 2 + 10 * (m + 2) ≤ idx → valAt idx L = valAt idx R :=
-          fun idx h => by
-            dsimp only [L, R]; simp only [valAt_add]
-            rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS]; rcases h with h | h <;> omega),
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS]; rcases h with h | h <;> omega),
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC]; rcases h with h | h <;> omega)]
-        have hprev_eq : prevDoneVal d k m L = prevDoneVal d k m R := by
-          cases m with
-          | zero => rfl
-          | succ u =>
-              exact congrArg Prod.snd (remAndDone_congr_of_agree u
-                fun idx h1 h2 => hagr_out idx (.inl (by omega)))
-        have hinfo : MMLinearInvs k L → MMLinearInvs k R →
-            cNat m L = 0 ∧ valAt (idxF m) L = 0 ∧ valAt (idxF m) R = 0 ∧
-            valAt (idxC m 1) R = 0 ∧ valAt (idxC m 2) R = 0 ∧ valAt (idxC m 3) R = 0 := by
-          intro hLl hRl
-          have hsf := (mmLinearInvs_bounds hk hLl (m + 1) hm).2.1
-          have h1 := hLl.2 (m + 1) hm
-          rw [ite_eq_right (by omega)] at h1; simp only [Nat.add_sub_cancel] at h1
-          have hsfL_val : valAt (idxS (m + 1)) L ≥ 1 := by
-            simp only [L, valAt_add, valAt_mmUnit_self (idxS_lt hm)]; omega
-          have hcLm : cNat m L = 0 := by
-            have := (mmLinearInvs_bounds hk hLl (m + 1) hm).1
-            dsimp only [sfNat] at hsf h1; omega
-          have hfL : valAt (idxF m) L = 0 := by
-            have := (mmLinearInvs_bounds hk hLl m hm_lt).2.2 hcLm |>.1; dsimp only [sfNat] at this; omega
-          have hfR : valAt (idxF m) R = 0 := by
-            have hsfR := (mmLinearInvs_bounds hk hRl m hm_lt).2.1
-            have hsR : valAt (idxS m) R ≥ 1 := by
-              dsimp only [R]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt hm_lt),
-                valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxC]; omega), add_zero]; omega
-            dsimp only [sfNat] at hsfR; omega
-          have hcR_eq : ∀ j : Fin 4, j ≠ 0 → valAt (idxC m j) R = valAt (idxC m j) L :=
-            fun j _ => by
-              dsimp only [L, R]; simp only [valAt_add]
-              repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxS]; omega)]
-          dsimp only [cNat] at hcLm
-          have hcR1 := hcR_eq 1 (by decide); have hcR2 := hcR_eq 2 (by decide)
-          have hcR3 := hcR_eq 3 (by decide)
-          exact ⟨by dsimp only [cNat]; exact hcLm, hfL, hfR, by omega, by omega, by omega⟩
-        have hagr_b : ∀ j : Fin 4, valAt (idxB m j) L = valAt (idxB m j) R := fun j => by
-          dsimp only [L, R]; simp only [valAt_add]
-          rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxB, idxS]; omega),
-            valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxB, idxS]; omega),
-            valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxB, idxC]; omega)]
-        have h1_eq : (∀ j : Fin 4, valAt (idxB (m + 1) j) L = valAt (idxB (m + 1) j) R) ∧
-            valAt (idxF (m + 1)) L = valAt (idxF (m + 1)) R ∧
-            (∀ j : Fin 4, valAt (idxC (m + 1) j) L = valAt (idxC (m + 1) j) R) := by
-          refine ⟨fun j => ?_, ?_, fun j => ?_⟩ <;>
-            (dsimp only [L, R]; simp only [valAt_add]
-             repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxB, idxF, idxC, idxS]; omega)])
-        constructor
-        · intro hL
-          have hRl := hlin_iff.mp hL.1
-          obtain ⟨hcLm, hfL, hfR, hc1R, hc2R, hc3R⟩ := hinfo hL.1 hRl
-          have hzeroL := remAndDone_eq_zero_of_cNat_eq_zero hk hL m hm_lt hcLm
-          have hprevZ : prevDoneVal d k m R = 0 := by
-            rw [← hprev_eq]
-            cases hm0 : m with
-            | zero => rfl
-            | succ u =>
-                have hu_lt : u + 1 < k := hm0 ▸ hm_lt
-                have hc_succ : cNat (u + 1) L = 0 := by simpa [hm0] using hcLm
-                exact (remAndDone_eq_zero_of_cNat_eq_zero hk hL u (by omega)
-                  ((mmLinearInvs_bounds hk hL.1 (u + 1) hu_lt).2.2 hc_succ |>.2 u (by omega) |>.1)).2
-          have hprevZL : prevDoneVal d k m L = 0 := hprev_eq.trans hprevZ
-          have hcL_all : valAt (idxC m 0) L = 0 ∧ valAt (idxC m 1) L = 0 ∧
-              valAt (idxC m 2) L = 0 ∧ valAt (idxC m 3) L = 0 := by
-            dsimp only [cNat] at hcLm; omega
-          have hb_L0 : valAt (idxB m 0) L = 0 ∧ valAt (idxB m 1) L = 0 ∧
-              valAt (idxB m 2) L = 0 ∧ valAt (idxB m 3) L = 0 := by
-            obtain ⟨hql1, hql2⟩ := hL.2 m hm_lt
-            unfold activeB14 at hql1; unfold activeB23 at hql2
-            rw [hprevZL, hfL, hcL_all.1, hcL_all.2.1, hcL_all.2.2.1, hcL_all.2.2.2] at hql1
-            rw [hprevZL, hfL, hcL_all.2.1, hcL_all.2.2.1] at hql2
-            have h03 : (valAt (idxB m 0) L : ℤ) + (valAt (idxB m 3) L : ℤ) = 0 := by
-              rw [hql1]; push_cast; ring
-            have h12 : (valAt (idxB m 1) L : ℤ) + (valAt (idxB m 2) L : ℤ) = 0 := by
-              rw [hql2]; push_cast; ring
-            exact ⟨by omega, by omega, by omega, by omega⟩
-          have hb_R0 : ∀ j : Fin 4, valAt (idxB m j) R = 0 := fun j => by
-            rw [← hagr_b j]; fin_cases j <;> simp [hb_L0]
-          have hdone_R : (remAndDone d k m R).2 = 0 := by
-            cases hm0 : m with
-            | zero => dsimp only [remAndDone, inLevel]; rw [hm0] at hb_R0 hfR hc1R hc2R hc3R
-                      rw [hb_R0 0, hb_R0 1, hfR, hc1R, hc2R, hc3R]; simp
-            | succ u => rw [hm0, prevDoneVal_succ] at hprevZ
-                        dsimp only [remAndDone, inLevel]; rw [hm0] at hb_R0 hfR hc1R hc2R hc3R
-                        rw [hprevZ, hb_R0 0, hb_R0 1, hfR, hc1R, hc2R, hc3R]; simp
-          refine mmQuadInvs_window_lift (a := m) (topLvl := m + 2) (by omega) hL hRl
-            (fun idx _ h2 => hagr_out idx (.inl h2)) (fun idx h1 => hagr_out idx (.inr h1))
-            (fun r hr hle _ => ?_) (fun _ => ?_)
-          · rcases eq_or_lt_of_le hle with rfl | _
-            · dsimp only [activeB14, activeB23]
-              rw [hprevZ, hb_R0 0, hb_R0 1, hb_R0 2, hb_R0 3, hfR, hc1R, hc2R, hc3R]; simp
-            · obtain rfl : r = m + 1 := by omega
-              have hq1 := hL.2 (m + 1) hm
-              dsimp only [L, R, activeB14, activeB23, prevDoneVal_succ] at hq1 hzeroL hdone_R ⊢
-              rw [hzeroL.2] at hq1; rw [hdone_R]
-              dsimp only [L, R] at h1_eq
-              rw [← h1_eq.1 0, ← h1_eq.1 1, ← h1_eq.1 2, ← h1_eq.1 3, ← h1_eq.2.1,
-                ← h1_eq.2.2 0, ← h1_eq.2.2 1, ← h1_eq.2.2 2, ← h1_eq.2.2 3]
-              exact hq1
-          · rw [show m + 2 - 1 = m + 1 by omega]; dsimp only [remAndDone, inLevel]
-            dsimp only [L, R] at hzeroL hdone_R h1_eq ⊢
-            rw [hzeroL.2, hdone_R, ← h1_eq.1 0, ← h1_eq.1 1, ← h1_eq.2.1,
-              ← h1_eq.2.2 0, ← h1_eq.2.2 1, ← h1_eq.2.2 2, ← h1_eq.2.2 3]
-        · intro hR
-          have hLl := hlin_iff.mpr hR.1
-          obtain ⟨hcLm, hfL, hfR, hc1R, hc2R, hc3R⟩ := hinfo hLl hR.1
-          have hprevZ_R : prevDoneVal d k m R = 0 := by
-            cases hm0 : m with
-            | zero => rfl
-            | succ u =>
-                have hm0' : m = u + 1 := hm0
-                have hu_lt : u + 1 < k := hm0' ▸ hm_lt
-                have hsf := (mmLinearInvs_bounds hk hR.1 (u + 1) hu_lt).2.1
-                have hsR : valAt (idxS (u + 1)) R ≥ 1 := by
-                  have hs' : valAt (idxS m) R ≥ 1 := by
-                    dsimp only [R]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt hm_lt),
-                      valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxC]; omega), add_zero]; omega
-                  rw [hm0'] at hs'; exact hs'
-                have hcR0 : valAt (idxC (u + 1) 0) R ≥ 1 := by
-                  have hc' : valAt (idxC m 0) R ≥ 1 := by
-                    dsimp only [R]; rw [valAt_add, valAt_add,
-                      valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxS]; omega),
-                      valAt_mmUnit_self (idxC_lt hm_lt 0)]; omega
-                  rw [hm0'] at hc'; exact hc'
-                have hc := (mmLinearInvs_bounds hk hR.1 (u + 1) hu_lt).1
-                have h1 := hR.1.2 (u + 1) hu_lt; rw [ite_eq_right (by omega), Nat.add_sub_cancel] at h1
-                have hcuR : cNat u R = 0 := by
-                  dsimp only [sfNat, cNat] at hsR hcR0 hsf hc h1 ⊢; omega
-                exact (remAndDone_eq_zero_of_cNat_eq_zero hk hR u (by omega) hcuR).2
-          have hb_R0 : valAt (idxB m 0) R = 0 ∧ valAt (idxB m 1) R = 0 ∧
-              valAt (idxB m 2) R = 0 ∧ valAt (idxB m 3) R = 0 := by
-            obtain ⟨hqr1, hqr2⟩ := hR.2 m hm_lt
-            unfold activeB14 at hqr1; unfold activeB23 at hqr2
-            rw [hprevZ_R, hfR, hc1R, hc2R, hc3R] at hqr1; rw [hprevZ_R, hfR, hc1R, hc2R] at hqr2
-            have h03 : (valAt (idxB m 0) R : ℤ) + (valAt (idxB m 3) R : ℤ) = 0 := by
-              rw [hqr1]; push_cast; ring
-            have h12 : (valAt (idxB m 1) R : ℤ) + (valAt (idxB m 2) R : ℤ) = 0 := by
-              rw [hqr2]; push_cast; ring
-            exact ⟨by omega, by omega, by omega, by omega⟩
-          have hb_L0 : ∀ j : Fin 4, valAt (idxB m j) L = 0 := fun j => by
-            rw [hagr_b j]; fin_cases j <;> simp [hb_R0]
-          have hdone_R : (remAndDone d k m R).2 = 0 := by
-            cases hm0 : m with
-            | zero => dsimp only [remAndDone, inLevel]; rw [hm0] at hb_R0 hfR hc1R hc2R hc3R
-                      rw [hb_R0.1, hb_R0.2.1, hfR, hc1R, hc2R, hc3R]; simp
-            | succ u => rw [hm0, prevDoneVal_succ] at hprevZ_R
-                        dsimp only [remAndDone, inLevel]; rw [hm0] at hb_R0 hfR hc1R hc2R hc3R
-                        rw [hprevZ_R, hb_R0.1, hb_R0.2.1, hfR, hc1R, hc2R, hc3R]; simp
-          have hcLv : valAt (idxC m 0) L = 0 ∧ valAt (idxC m 1) L = 0 ∧
-              valAt (idxC m 2) L = 0 ∧ valAt (idxC m 3) L = 0 := by dsimp only [cNat] at hcLm; omega
-          have hprevZ_L : prevDoneVal d k m L = 0 :=
-            hprev_eq.trans hprevZ_R
-          have hdone_L : (remAndDone d k m L).2 = 0 := by
-            cases hm0 : m with
-            | zero => dsimp only [remAndDone, inLevel]; rw [hm0] at hb_L0 hfL hcLv
-                      rw [hb_L0 0, hb_L0 1, hfL, hcLv.1, hcLv.2.1, hcLv.2.2.1, hcLv.2.2.2]; simp
-            | succ u => rw [hm0, prevDoneVal_succ] at hprevZ_L
-                        dsimp only [remAndDone, inLevel]; rw [hm0] at hb_L0 hfL hcLv
-                        rw [hprevZ_L, hb_L0 0, hb_L0 1, hfL, hcLv.1, hcLv.2.1, hcLv.2.2.1, hcLv.2.2.2]; simp
-          refine mmQuadInvs_window_lift (a := m) (topLvl := m + 2) (by omega) hR hLl
-            (fun idx _ h2 => (hagr_out idx (.inl h2)).symm)
-            (fun idx h1 => (hagr_out idx (.inr h1)).symm)
-            (fun r hr hle _ => ?_) (fun _ => ?_)
-          · rcases eq_or_lt_of_le hle with rfl | _
-            · dsimp only [activeB14, activeB23]
-              rw [hprevZ_L, hb_L0 0, hb_L0 1, hb_L0 2, hb_L0 3, hfL, hcLv.1, hcLv.2.1, hcLv.2.2.1,
-                hcLv.2.2.2]; simp
-            · obtain rfl : r = m + 1 := by omega
-              have hqr := hR.2 (m + 1) hm
-              dsimp only [L, R, activeB14, activeB23, prevDoneVal_succ] at hqr hdone_R hdone_L ⊢
-              rw [hdone_R] at hqr; rw [hdone_L]
-              dsimp only [L, R] at h1_eq
-              rw [← h1_eq.1 0, ← h1_eq.1 1, ← h1_eq.1 2, ← h1_eq.1 3, ← h1_eq.2.1,
-                ← h1_eq.2.2 0, ← h1_eq.2.2 1, ← h1_eq.2.2 2, ← h1_eq.2.2 3] at hqr
-              exact hqr
-          · rw [show m + 2 - 1 = m + 1 by omega]; dsimp only [remAndDone, inLevel]
-            dsimp only [L, R] at hdone_R hdone_L h1_eq ⊢
-            rw [hdone_R, hdone_L, ← h1_eq.1 0, ← h1_eq.1 1, ← h1_eq.2.1,
-              ← h1_eq.2.2 0, ← h1_eq.2.2 1, ← h1_eq.2.2 2, ← h1_eq.2.2 3]
-    | sub_ret m hm =>
-        have hm_lt : m < k := Nat.lt_of_succ_lt hm
-        have hagr_out : ∀ idx, idx < 2 + 10 * m ∨ 2 + 10 * (m + 2) ≤ idx → valAt idx L = valAt idx R :=
-          fun idx h => by
-            dsimp only [L, R]; simp only [valAt_add]
-            rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS]; rcases h with h | h <;> omega),
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC]; rcases h with h | h <;> omega),
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF]; rcases h with h | h <;> omega)]
-        have hprev_eq : prevDoneVal d k m L = prevDoneVal d k m R := by
-          cases m with
-          | zero => rfl
-          | succ u =>
-              exact congrArg Prod.snd (remAndDone_congr_of_agree u
-                fun idx h1 h2 => hagr_out idx (.inl (by omega)))
-        have hinfo : MMLinearInvs k L → MMLinearInvs k R →
-            valAt (idxF m) L = 0 ∧ valAt (idxF m) R = 0 ∧
-            valAt (idxC m 0) L = 0 ∧ valAt (idxC m 1) L = 0 ∧
-            valAt (idxC m 2) L = 0 ∧ valAt (idxC m 3) L = 1 ∧ cNat m R = 0 ∧
-            valAt (idxF (m + 1)) L = 0 ∧ valAt (idxF (m + 1)) R = 1 ∧ cNat (m + 1) L = 1 ∧
-            (∀ j : Fin 4, valAt (idxC (m + 1) j) L = valAt (idxC (m + 1) j) R) ∧
-            (∀ j : Fin 4, valAt (idxB (m + 1) j) L = valAt (idxB (m + 1) j) R) ∧
-            (∀ j : Fin 4, valAt (idxB m j) L = valAt (idxB m j) R) := by
-          intro hLl hRl
-          have hsfL := (mmLinearInvs_bounds hk hLl m hm_lt).2.1
-          have hcLm := (mmLinearInvs_bounds hk hLl m hm_lt).1
-          have hsfR := (mmLinearInvs_bounds hk hRl (m + 1) hm).2.1
-          have h1R := hRl.2 (m + 1) hm
-          rw [ite_eq_right (by omega)] at h1R; simp only [Nat.add_sub_cancel] at h1R
-          have hsfR_v : valAt (idxF (m + 1)) R ≥ 1 := by
-            dsimp only [R]; rw [valAt_add, valAt_mmUnit_self (idxF_lt hm)]; omega
-          have hcRm : cNat m R = 0 := by
-            have := (mmLinearInvs_bounds hk hRl (m + 1) hm).1; dsimp only [sfNat] at hsfR h1R; omega
-          have hfRm : valAt (idxF m) R = 0 := by
-            have := (mmLinearInvs_bounds hk hRl m hm_lt).2.2 hcRm |>.1; dsimp only [sfNat] at this; omega
-          have hLs_m : valAt (idxS m) L = valAt (idxS m) δ + 1 := by
-            dsimp only [L]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt hm_lt),
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxS, idxC]; omega), add_zero]
-          have hLf_m : valAt (idxF m) L = valAt (idxF m) δ := by
-            dsimp only [L]; rw [valAt_add, valAt_add,
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxS]; omega),
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxC]; omega), add_zero, add_zero]
-          have hLc3_m : valAt (idxC m 3) L = valAt (idxC m 3) δ + 1 := by
-            dsimp only [L]; rw [valAt_add, valAt_add,
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxS]; omega),
-              valAt_mmUnit_self (idxC_lt hm_lt 3)]
-          have hLc_m : ∀ j : Fin 4, j ≠ 3 → valAt (idxC m j) L = valAt (idxC m j) δ :=
-            fun j hj => by
-              dsimp only [L]; rw [valAt_add, valAt_add,
-                valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxS]; omega),
-                valAt_mmUnit_eq_zero_of_ne (by
-                  intro h; dsimp only [idxC] at h; apply hj
-                  exact Fin.ext (by omega)),
-                add_zero, add_zero]
-          have hLc0_m := hLc_m 0 (by decide); have hLc1_m := hLc_m 1 (by decide)
-          have hLc2_m := hLc_m 2 (by decide)
-          have hcR_m : ∀ j : Fin 4, valAt (idxC m j) R = valAt (idxC m j) δ := fun j => by
-            have := j.isLt
-            dsimp only [R]; rw [valAt_add, valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxF]; omega), add_zero]
-          have hLf_1 : valAt (idxF (m + 1)) L = valAt (idxF (m + 1)) δ := by
-            dsimp only [L]; rw [valAt_add, valAt_add,
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxS]; omega),
-              valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxC]; omega), add_zero, add_zero]
-          have hRf_1 : valAt (idxF (m + 1)) R = valAt (idxF (m + 1)) δ + 1 := by
-            dsimp only [R]; rw [valAt_add, valAt_mmUnit_self (idxF_lt hm)]
-          have hc1_eq : ∀ j : Fin 4, valAt (idxC (m + 1) j) L = valAt (idxC (m + 1) j) R := fun j => by
-            dsimp only [L, R]; simp only [valAt_add]
-            repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxS, idxF]; omega)]
-          have hb1_eq : ∀ j : Fin 4, valAt (idxB (m + 1) j) L = valAt (idxB (m + 1) j) R := fun j => by
-            dsimp only [L, R]; simp only [valAt_add]
-            repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxB, idxS, idxC, idxF]; omega)]
-          have hb0_eq : ∀ j : Fin 4, valAt (idxB m j) L = valAt (idxB m j) R := fun j => by
-            dsimp only [L, R]; simp only [valAt_add]
-            repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxB, idxS, idxC, idxF]; omega)]
-          dsimp only [sfNat, cNat] at hsfL hcLm hsfR h1R hcRm
-          have hc1L_v : cNat (m + 1) L = 1 := by
-            have := (mmLinearInvs_bounds hk hRl (m + 1) hm).1
-            dsimp only [cNat] at this ⊢; rw [hc1_eq 0, hc1_eq 1, hc1_eq 2, hc1_eq 3]; omega
-          exact ⟨by omega, hfRm, by omega, by omega, by omega, by omega,
-            by dsimp only [cNat]; exact hcRm, by omega, by omega, hc1L_v, hc1_eq, hb1_eq, hb0_eq⟩
-        have hprevZ : ∀ {M : Fin (mmNumVars k) →₀ Nat}, MMLinearInvs k M → MMQuadInvs d k M →
-            (M = L ∨ M = R) →
-            prevDoneVal d k m L = 0 ∧ prevDoneVal d k m R = 0 := by
-          intro M hMl hMq hpm
-          rcases Nat.eq_zero_or_pos m with rfl | hpos
-          · exact ⟨rfl, rfl⟩
-          · obtain ⟨u, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : m ≠ 0)
-            have hcu : cNat u M = 0 := by
-              have hLl : MMLinearInvs k L := by
-                rcases hpm with rfl | rfl; exact hMl; exact hlin_iff.mpr hMl
-              have hsfL := (mmLinearInvs_bounds hk hLl (u + 1) hm_lt).2.1
-              have hcL := (mmLinearInvs_bounds hk hLl (u + 1) hm_lt).1
-              have hsL : valAt (idxS (u + 1)) L ≥ 1 := by
-                dsimp only [L]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxS_lt hm_lt)]; omega
-              have hC3 : valAt (idxC (u + 1) 3) L ≥ 1 := by
-                dsimp only [L]; rw [valAt_add, valAt_add, valAt_mmUnit_self (idxC_lt hm_lt 3)]; omega
-              have hsf_L : sfNat (u + 1) L = 1 := by dsimp only [sfNat] at hsfL ⊢; omega
-              have hc_L : cNat (u + 1) L = 1 := by dsimp only [cNat] at hcL ⊢; omega
-              have hc_LR : cNat u L = cNat u R := by
-                dsimp only [cNat]
-                rw [hagr_out (idxC u 0) (.inl (by dsimp only [idxC]; omega)),
-                  hagr_out (idxC u 1) (.inl (by dsimp only [idxC]; omega)),
-                  hagr_out (idxC u 2) (.inl (by dsimp only [idxC]; omega)),
-                  hagr_out (idxC u 3) (.inl (by dsimp only [idxC]; omega))]
-              have hcuL : cNat u L = 0 := by
-                have h1L := hLl.2 (u + 1) hm_lt
-                rw [ite_eq_right (by omega), Nat.add_sub_cancel] at h1L; omega
-              rcases hpm with rfl | rfl <;> [exact hcuL; exact hc_LR.symm.trans hcuL]
-            have hz := (remAndDone_eq_zero_of_cNat_eq_zero hk hMq u (by omega) hcu).2
-            simp only [prevDoneVal_succ]
-            rcases hpm with rfl | rfl <;> [exact ⟨hz, hprev_eq.symm.trans hz⟩;
-              exact ⟨hprev_eq.trans hz, hz⟩]
-        constructor
-        · intro hL
-          have hRl := hlin_iff.mp hL.1
-          obtain ⟨hfLm, hfRm, hcL0, hcL1, hcL2, hcL3, hcRm, hfL1, hfR1, hcL1_eq, hc_eq, hb1_eq,
-            hb0_eq⟩ := hinfo hL.1 hRl
-          obtain ⟨hZ_L, hZ_R⟩ := hprevZ hL.1 hL (.inl rfl)
-          have hbL0 : valAt (idxB m 0) L = 0 ∧ valAt (idxB m 1) L = 0 ∧
-              valAt (idxB m 2) L = 0 ∧ valAt (idxB m 3) L = 0 := by
-            obtain ⟨hql1, hql2⟩ := hL.2 m hm_lt
-            unfold activeB14 at hql1; unfold activeB23 at hql2
-            rw [hZ_L, hfLm, hcL0, hcL1, hcL2, hcL3] at hql1; rw [hZ_L, hfLm, hcL1, hcL2] at hql2
-            have h03 : (valAt (idxB m 0) L : ℤ) + (valAt (idxB m 3) L : ℤ) = 0 := by
-              rw [hql1]; push_cast; ring
-            have h12 : (valAt (idxB m 1) L : ℤ) + (valAt (idxB m 2) L : ℤ) = 0 := by
-              rw [hql2]; push_cast; ring
-            exact ⟨by omega, by omega, by omega, by omega⟩
-          have hbR0 : ∀ j : Fin 4, valAt (idxB m j) R = 0 := fun j => by
-            rw [← hb0_eq j]; fin_cases j <;> simp [hbL0]
-          have hdL : (remAndDone d k m L).2 = (mmExp d (m + 1) : ℤ) := by
-            cases hm0 : m with
-            | zero => dsimp only [remAndDone, inLevel]; rw [hm0] at hbL0 hfLm hcL0 hcL1 hcL2 hcL3
-                      rw [hbL0.1, hbL0.2.1, hfLm, hcL0, hcL1, hcL2, hcL3]; simp
-            | succ u => rw [hm0, prevDoneVal_succ] at hZ_L; dsimp only [remAndDone, inLevel]
-                        rw [hm0] at hbL0 hfLm hcL0 hcL1 hcL2 hcL3
-                        rw [hZ_L, hbL0.1, hbL0.2.1, hfLm, hcL0, hcL1, hcL2, hcL3]; simp
-          have hcR_v : valAt (idxC m 0) R = 0 ∧ valAt (idxC m 1) R = 0 ∧
-              valAt (idxC m 2) R = 0 ∧ valAt (idxC m 3) R = 0 := by dsimp only [cNat] at hcRm; omega
-          have hdR : (remAndDone d k m R).2 = 0 := by
-            cases hm0 : m with
-            | zero => dsimp only [remAndDone, inLevel]; rw [hm0] at hbR0 hfRm hcR_v
-                      rw [hbR0 0, hbR0 1, hfRm, hcR_v.1, hcR_v.2.1, hcR_v.2.2.1, hcR_v.2.2.2]; simp
-            | succ u => rw [hm0, prevDoneVal_succ] at hZ_R; dsimp only [remAndDone, inLevel]
-                        rw [hm0] at hbR0 hfRm hcR_v
-                        rw [hZ_R, hbR0 0, hbR0 1, hfRm, hcR_v.1, hcR_v.2.1, hcR_v.2.2.1, hcR_v.2.2.2]; simp
-          refine mmQuadInvs_window_lift (a := m) (topLvl := m + 2) (by omega) hL hRl
-            (fun idx _ h2 => hagr_out idx (.inl h2)) (fun idx h1 => hagr_out idx (.inr h1))
-            (fun r hr hle _ => ?_) (fun _ => ?_)
-          · rcases eq_or_lt_of_le hle with rfl | _
-            · dsimp only [activeB14, activeB23]
-              rw [hZ_R, hbR0 0, hbR0 1, hbR0 2, hbR0 3, hfRm, hcR_v.1, hcR_v.2.1,
-                hcR_v.2.2.1, hcR_v.2.2.2]; simp
-            · obtain rfl : r = m + 1 := by omega
-              have hq1 := hL.2 (m + 1) hm; rw [prevDoneVal_succ] at hq1 ⊢
-              unfold activeB14 activeB23 at hq1 ⊢
-              rw [hdL, hfL1] at hq1
-              rw [hdR, hfR1, ← hc_eq 0, ← hc_eq 1, ← hc_eq 2, ← hc_eq 3,
-                ← hb1_eq 0, ← hb1_eq 1, ← hb1_eq 2, ← hb1_eq 3]
-              rcases cNat_eq_one_extract hcL1_eq with
-                ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ <;>
-              (rw [h0, h1, h2, h3] at hq1 ⊢; rcases hq1 with ⟨hqa, hqb⟩
-               exact ⟨by rw [hqa]; push_cast; ring, by rw [hqb]; push_cast; ring⟩)
-          · rw [show m + 2 - 1 = m + 1 by omega]; dsimp only [remAndDone, inLevel]
-            rw [hdL, hfL1, hdR, hfR1, ← hc_eq 0, ← hc_eq 1, ← hc_eq 2, ← hc_eq 3,
-              ← hb1_eq 0, ← hb1_eq 1]
-            rcases cNat_eq_one_extract hcL1_eq with
-              ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ <;>
-            (rw [h0, h1, h2, h3]; have hsq : mmExp d (m + 2) = mmExp d (m + 1) ^ 2 := rfl;
-              rw [hsq]; push_cast; ring)
-        · intro hR
-          have hLl := hlin_iff.mpr hR.1
-          obtain ⟨hfLm, hfRm, hcL0, hcL1, hcL2, hcL3, hcRm, hfL1, hfR1, hcL1_eq, hc_eq, hb1_eq,
-            hb0_eq⟩ := hinfo hLl hR.1
-          obtain ⟨hZ_L, hZ_R⟩ := hprevZ hR.1 hR (.inr rfl)
-          have hcR_v : valAt (idxC m 0) R = 0 ∧ valAt (idxC m 1) R = 0 ∧
-              valAt (idxC m 2) R = 0 ∧ valAt (idxC m 3) R = 0 := by dsimp only [cNat] at hcRm; omega
-          have hbR0 : valAt (idxB m 0) R = 0 ∧ valAt (idxB m 1) R = 0 ∧
-              valAt (idxB m 2) R = 0 ∧ valAt (idxB m 3) R = 0 := by
-            obtain ⟨hqr1, hqr2⟩ := hR.2 m hm_lt
-            unfold activeB14 at hqr1; unfold activeB23 at hqr2
-            rw [hZ_R, hfRm, hcR_v.1, hcR_v.2.1, hcR_v.2.2.1, hcR_v.2.2.2] at hqr1
-            rw [hZ_R, hfRm, hcR_v.2.1, hcR_v.2.2.1] at hqr2
-            have h03 : (valAt (idxB m 0) R : ℤ) + (valAt (idxB m 3) R : ℤ) = 0 := by
-              rw [hqr1]; push_cast; ring
-            have h12 : (valAt (idxB m 1) R : ℤ) + (valAt (idxB m 2) R : ℤ) = 0 := by
-              rw [hqr2]; push_cast; ring
-            exact ⟨by omega, by omega, by omega, by omega⟩
-          have hbL0 : ∀ j : Fin 4, valAt (idxB m j) L = 0 := fun j => by
-            rw [hb0_eq j]; fin_cases j <;> simp [hbR0]
-          have hdL : (remAndDone d k m L).2 = (mmExp d (m + 1) : ℤ) := by
-            cases hm0 : m with
-            | zero => dsimp only [remAndDone, inLevel]; rw [hm0] at hbL0 hfLm hcL0 hcL1 hcL2 hcL3
-                      rw [hbL0 0, hbL0 1, hfLm, hcL0, hcL1, hcL2, hcL3]; simp
-            | succ u => rw [hm0, prevDoneVal_succ] at hZ_L; dsimp only [remAndDone, inLevel]
-                        rw [hm0] at hbL0 hfLm hcL0 hcL1 hcL2 hcL3
-                        rw [hZ_L, hbL0 0, hbL0 1, hfLm, hcL0, hcL1, hcL2, hcL3]; simp
-          have hdR := (remAndDone_eq_zero_of_cNat_eq_zero hk hR m hm_lt hcRm).2
-          refine mmQuadInvs_window_lift (a := m) (topLvl := m + 2) (by omega) hR hLl
-            (fun idx _ h2 => (hagr_out idx (.inl h2)).symm)
-            (fun idx h1 => (hagr_out idx (.inr h1)).symm)
-            (fun r hr hle _ => ?_) (fun _ => ?_)
-          · rcases eq_or_lt_of_le hle with rfl | _
-            · dsimp only [activeB14, activeB23]
-              rw [hZ_L, hbL0 0, hbL0 1, hbL0 2, hbL0 3, hfLm, hcL0, hcL1, hcL2, hcL3]; simp
-            · obtain rfl : r = m + 1 := by omega
-              have hqr := hR.2 (m + 1) hm; rw [prevDoneVal_succ] at hqr ⊢
-              unfold activeB14 activeB23 at hqr ⊢
-              rw [hdR, hfR1, ← hc_eq 0, ← hc_eq 1, ← hc_eq 2, ← hc_eq 3,
-                ← hb1_eq 0, ← hb1_eq 1, ← hb1_eq 2, ← hb1_eq 3] at hqr
-              rw [hdL, hfL1]
-              rcases cNat_eq_one_extract hcL1_eq with
-                ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ <;>
-              (rw [h0, h1, h2, h3] at hqr ⊢; rcases hqr with ⟨hqa, hqb⟩
-               exact ⟨by rw [hqa]; push_cast; ring, by rw [hqb]; push_cast; ring⟩)
-          · rw [show m + 2 - 1 = m + 1 by omega]; dsimp only [remAndDone, inLevel]
-            rw [hdR, hfR1, ← hc_eq 0, ← hc_eq 1, ← hc_eq 2, ← hc_eq 3, ← hb1_eq 0, ← hb1_eq 1,
-              hdL, hfL1]
-            rcases cNat_eq_one_extract hcL1_eq with
-              ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ | ⟨h0, h1, h2, h3⟩ <;>
-            (rw [h0, h1, h2, h3]; have hsq : mmExp d (m + 2) = mmExp d (m + 1) ^ 2 := rfl;
-              rw [hsq]; push_cast; ring)
+    | top_start => exact mmQuadInvs_of_step_top_start hk δ
+    | top_end => exact mmQuadInvs_of_step_top_end hk δ
+    | level0_emit j => exact mmQuadInvs_of_step_level0_emit hk j δ
+    | sub_call m hm => exact mmQuadInvs_of_step_sub_call hk m hm δ
+    | sub_ret m hm => exact mmQuadInvs_of_step_sub_ret hk m hm δ
     | ctrl_01 a ha => exact mmQuadInvs_of_step_ctrl hk a ha (.inl rfl) δ
     | ctrl_32 a ha => exact mmQuadInvs_of_step_ctrl hk a ha (.inr (.inl rfl)) δ
     | ctrl_21 a ha => exact mmQuadInvs_of_step_ctrl hk a ha (.inr (.inr (.inl rfl))) δ
@@ -3168,268 +3028,216 @@ theorem mmQuadInvs_sTop {d k : Nat} (hk : 1 ≤ k) : MMQuadInvs d k (mmUnit k id
   dsimp only [activeB14, activeB23]
   rw [hprev r, hb0 r 0, hb0 r 1, hb0 r 2, hb0 r 3, hf0 r, hc0 r 0, hc0 r 1, hc0 r 2, hc0 r 3]; simp
 
+private def mmStartZone (k : Nat) (μ : Fin (mmNumVars k) →₀ Nat) : Prop :=
+  valAt idxFTop μ = 0 ∧ valAt (idxF (k - 1)) μ = 0 ∧
+    valAt (idxC (k - 1) 1) μ = 0 ∧ valAt (idxC (k - 1) 2) μ = 0 ∧
+    valAt (idxC (k - 1) 3) μ = 0
+
+private theorem mm_mono_ge_of_F {d k : Nat} (hk : 1 ≤ k) (μ : Fin (mmNumVars k) →₀ Nat)
+    (hf : valAt (idxF (k - 1)) μ = 1) (hc0 : valAt (idxC (k - 1) 0) μ = 1)
+    (hq : MMQuadInvs d k μ) : mmExp d (k - 1) + 2 ≤ monoDeg μ := by
+  have hk1_lt : k - 1 < k := by omega
+  have hprevZ : prevDoneVal d k (k - 1) μ = 0 := by
+    cases hk1 : k - 1 with
+    | zero => rfl
+    | succ m =>
+        have hsf := (mmLinearInvs_bounds hk hq.1 (m + 1) (by omega)).2.1
+        have hc := (mmLinearInvs_bounds hk hq.1 (m + 1) (by omega)).1
+        have h1 := hq.1.2 (m + 1) (by omega)
+        rw [ite_eq_right (by omega)] at h1; simp only [Nat.add_sub_cancel] at h1
+        dsimp only [sfNat] at hsf h1; rw [hk1] at hf
+        exact (remAndDone_eq_zero_of_cNat_eq_zero hk hq m (by omega) (by omega)).2
+  have hb14 := (hq.2 (k - 1) hk1_lt).1; dsimp only [activeB14] at hb14
+  have hc13 := (mmLinearInvs_bounds hk hq.1 (k - 1) hk1_lt).1; dsimp only [cNat] at hc13
+  rw [hc0] at hc13
+  have hc1z : valAt (idxC (k - 1) 1) μ = 0 := by omega
+  have hc2z : valAt (idxC (k - 1) 2) μ = 0 := by omega
+  have hc3z : valAt (idxC (k - 1) 3) μ = 0 := by omega
+  rw [hprevZ, hf, hc0, hc1z, hc2z, hc3z] at hb14
+  have hbz : valAt (idxB (k - 1) 0) μ + valAt (idxB (k - 1) 3) μ = mmExp d (k - 1) := by omega
+  let vF : Fin (mmNumVars k) := ⟨idxF (k - 1), idxF_lt hk1_lt⟩
+  let vC : Fin (mmNumVars k) := ⟨idxC (k - 1) 0, idxC_lt hk1_lt 0⟩
+  let vB0 : Fin (mmNumVars k) := ⟨idxB (k - 1) 0, idxB_lt hk1_lt 0⟩
+  let vB3 : Fin (mmNumVars k) := ⟨idxB (k - 1) 3, idxB_lt hk1_lt 3⟩
+  have hle_sum : μ vF + μ vC + μ vB0 + μ vB3 ≤ monoDeg μ := by
+    rw [monoDeg_eq_sum]
+    have hne : vF ≠ vC ∧ vF ≠ vB0 ∧ vF ≠ vB3 ∧ vC ≠ vB0 ∧ vC ≠ vB3 ∧ vB0 ≠ vB3 := by
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> (simp [Fin.ext_iff, vF, vC, vB0, vB3, idxF, idxC, idxB]; (try omega))
+    have hsub := Finset.sum_le_sum_of_subset (f := μ) (Finset.subset_univ {vF, vC, vB0, vB3})
+    rw [Finset.sum_insert (by simp [hne]), Finset.sum_insert (by simp [hne]),
+      Finset.sum_insert (by simp [hne]), Finset.sum_singleton] at hsub
+    omega
+  have hval : ∀ {i : Nat} (hi : i < mmNumVars k), μ ⟨i, hi⟩ = valAt i μ := fun hi => by
+    simp [valAt, hi]
+  dsimp only [vF, vC, vB0, vB3] at hle_sum
+  rw [hval (idxF_lt hk1_lt), hval (idxC_lt hk1_lt 0), hval (idxB_lt hk1_lt 0),
+    hval (idxB_lt hk1_lt 3)] at hle_sum
+  omega
+
+private theorem mm_startZone_false_of_pos {k : Nat} {M : Fin (mmNumVars k) →₀ Nat}
+    (hm : valAt (idxF (k - 1)) M ≥ 1 ∨ valAt (idxC (k - 1) 1) M ≥ 1 ∨
+      valAt (idxC (k - 1) 2) M ≥ 1 ∨ valAt (idxC (k - 1) 3) M ≥ 1) :
+    ¬ mmStartZone k M := fun hsz => by
+  rcases hsz with ⟨_, hf, hc1, hc2, hc3⟩; omega
+
+private theorem mm_startZone_eq_of_agree {k : Nat} {L R : Fin (mmNumVars k) →₀ Nat}
+    (h : ∀ idx, idx = idxFTop ∨ idx = idxF (k - 1) ∨ idx = idxC (k - 1) 1 ∨
+      idx = idxC (k - 1) 2 ∨ idx = idxC (k - 1) 3 → valAt idx L = valAt idx R) :
+    mmStartZone k L ↔ mmStartZone k R := by
+  dsimp only [mmStartZone]
+  rw [h _ (.inl rfl), h _ (.inr (.inl rfl)), h _ (.inr (.inr (.inl rfl))),
+    h _ (.inr (.inr (.inr (.inl rfl)))), h _ (.inr (.inr (.inr (.inr rfl))))]
+
+private theorem mm_startZone_ctrl_step {k a : Nat} (_ha : a < k)
+    {L R : Fin (mmNumVars k) →₀ Nat}
+    (hL_hit : a = k - 1 → valAt (idxF (k - 1)) L ≥ 1 ∨ valAt (idxC (k - 1) 1) L ≥ 1 ∨
+      valAt (idxC (k - 1) 2) L ≥ 1 ∨ valAt (idxC (k - 1) 3) L ≥ 1)
+    (hR_hit : a = k - 1 → valAt (idxF (k - 1)) R ≥ 1 ∨ valAt (idxC (k - 1) 1) R ≥ 1 ∨
+      valAt (idxC (k - 1) 2) R ≥ 1 ∨ valAt (idxC (k - 1) 3) R ≥ 1)
+    (h_out : a ≠ k - 1 → ∀ idx, idx = idxFTop ∨ idx = idxF (k - 1) ∨
+      idx = idxC (k - 1) 1 ∨ idx = idxC (k - 1) 2 ∨ idx = idxC (k - 1) 3 → valAt idx L = valAt idx R) :
+    mmStartZone k L ↔ mmStartZone k R := by
+  by_cases hak : a = k - 1
+  · exact ⟨fun h => absurd h (mm_startZone_false_of_pos (hL_hit hak)),
+      fun h => absurd h (mm_startZone_false_of_pos (hR_hit hak))⟩
+  · exact mm_startZone_eq_of_agree (h_out hak)
+
+private theorem mm_startZone_step_iff {d k : Nat} (hk : 1 ≤ k)
+    {r : BinomialRule (mmNumVars k)} (hr : r ∈ mmRules k d) (δ : Fin (mmNumVars k) →₀ Nat)
+    (_hl : monoDeg (δ + r.lhs) ≤ mmExp d (k - 1) + 1)
+    (hrhs : monoDeg (δ + r.rhs) ≤ mmExp d (k - 1) + 1)
+    (_hqL : MMQuadInvs d k (δ + r.lhs)) (hqR : MMQuadInvs d k (δ + r.rhs)) :
+    mmStartZone k (δ + r.lhs) ↔ mmStartZone k (δ + r.rhs) := by
+  have hz : ∀ {x idx : Nat},
+      (idx = idxFTop ∨ idx = idxF (k - 1) ∨ idx = idxC (k - 1) 1 ∨
+        idx = idxC (k - 1) 2 ∨ idx = idxC (k - 1) 3) →
+      (x ≠ idxFTop ∧ x ≠ idxF (k - 1) ∧ x ≠ idxC (k - 1) 1 ∧
+        x ≠ idxC (k - 1) 2 ∧ x ≠ idxC (k - 1) 3) →
+      valAt idx (mmUnit k x) = 0 := fun hi hx =>
+    valAt_mmUnit_eq_zero_of_ne (by rcases hi with rfl | rfl | rfl | rfl | rfl <;> omega)
+  cases mmRuleKind_of_mem hk hr with
+  | top_start =>
+      exact mm_startZone_eq_of_agree fun _ h => by
+        simp only [valAt_add]; repeat' rw [hz h (by dsimp only [idxFTop, idxF, idxC, idxSTop, idxS]; omega)]
+  | top_end =>
+      have hsL : valAt (idxC (k - 1) 3) (δ + (mmUnit k (idxS (k - 1)) + mmUnit k (idxC (k - 1) 3))) ≥ 1 := by
+        simp only [valAt_add, valAt_mmUnit_self (idxC_lt (by omega : k - 1 < k) 3)]; omega
+      have hfR : valAt idxFTop (δ + mmUnit k idxFTop) ≥ 1 := by
+        simp only [valAt_add, valAt_mmUnit_self (idxFTop_lt hk)]; omega
+      dsimp only [mmStartZone]; constructor <;> intro ⟨h1, h2, h3, h4, h5⟩ <;> omega
+  | level0_emit j =>
+      by_cases hk1 : k = 1
+      · subst hk1
+        let R1 := δ + (mmUnit 1 (idxF 0) + mmUnit 1 (idxC 0 j) + d • mmUnit 1 (idxB 0 j))
+        constructor <;> intro hsz <;> exfalso
+        · have hF : valAt (idxF 0) R1 = 1 := by
+            have hsf := (mmLinearInvs_bounds hk hqR.1 0 hk).2.1
+            have h1 : valAt (idxF 0) R1 ≥ 1 := by simp only [R1, valAt_add, valAt_mmUnit_self (idxF_lt hk)]; omega
+            dsimp only [R1, sfNat] at hsf h1 ⊢; omega
+          rcases fin4_exhaust j with rfl | rfl | rfl | rfl
+          · have hC : valAt (idxC 0 0) R1 = 1 := by
+              have hc := (mmLinearInvs_bounds hk hqR.1 0 hk).1
+              have h1 : valAt (idxC 0 0) R1 ≥ 1 := by simp only [R1, valAt_add, valAt_mmUnit_self (idxC_lt hk 0)]; omega
+              dsimp only [R1, cNat] at hc h1 ⊢; omega
+            dsimp only [R1] at hrhs hqR hF hC; have := mm_mono_ge_of_F hk _ hF hC hqR
+            rw [show (1 - 1 : Nat) = 0 by rfl] at this hrhs; omega
+          all_goals
+            dsimp only [mmStartZone] at hsz
+            simp only [valAt_add, valAt_mmUnit_self (idxC_lt hk _)] at hsz; omega
+        · have hfR : valAt (idxF 0) R1 ≥ 1 := by
+            simp only [R1, valAt_add, valAt_mmUnit_self (idxF_lt hk)]; omega
+          dsimp only [R1] at hfR; dsimp only [mmStartZone] at hsz
+          rw [show (1 - 1 : Nat) = 0 by rfl] at hsz; exact absurd hsz.2.1 (by omega)
+      · exact mm_startZone_eq_of_agree fun idx h => by
+          have h13 : idx = idxFTop ∨ 13 ≤ idx := by
+            rcases h with rfl | rfl | rfl | rfl | rfl <;> [exact .inl rfl; exact .inr (by dsimp only [idxF]; omega);
+              exact .inr (by dsimp only [idxC]; omega); exact .inr (by dsimp only [idxC]; omega);
+              exact .inr (by dsimp only [idxC]; omega)]
+          simp only [valAt_add, valAt_nsmul]; have := j.isLt
+          repeat' rw [valAt_mmUnit_eq_zero_of_ne
+            (by dsimp only [idxFTop, idxS, idxC, idxF, idxB] at h13 ⊢; rcases h13 with h | h <;> omega)]
+          simp
+  | sub_call m hm =>
+      exact mm_startZone_eq_of_agree fun _ h => by
+        simp only [valAt_add]; repeat' rw [hz h (by dsimp only [idxFTop, idxF, idxC, idxS]; omega)]
+  | sub_ret m hm =>
+      by_cases hmk : m + 1 = k - 1
+      · let R := δ + mmUnit k (idxF (m + 1))
+        dsimp only at hrhs hqR; constructor
+        · intro ⟨_, _, hc1L, hc2L, hc3L⟩
+          have hc_sum := hqR.1.2 (m + 1) hm; rw [ite_eq_right (by omega), Nat.add_sub_cancel] at hc_sum
+          have hf1 : valAt (idxF (m + 1)) R ≥ 1 := by simp only [R, valAt_add, valAt_mmUnit_self (idxF_lt hm)]; omega
+          have hsfR : sfNat (m + 1) R = 1 := by
+            have h1 := (mmLinearInvs_bounds hk hqR.1 (m + 1) hm).2.1; dsimp only [R, sfNat] at h1 hf1 ⊢; omega
+          have hcm : cNat m R = 0 := by have := (mmLinearInvs_bounds hk hqR.1 (m + 1) hm).1; dsimp only [R] at *; omega
+          have hc_eq : ∀ j : Fin 4, j ≠ 0 →
+              valAt (idxC (m + 1) j) R = valAt (idxC (m + 1) j) (δ + (mmUnit k (idxS m) + mmUnit k (idxC m 3))) :=
+            fun j hj => by
+              simp only [R, valAt_add]
+              repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxF, idxS]; omega)]
+          have hc0R : valAt (idxC (m + 1) 0) R = 1 := by
+            rw [← hmk] at hc1L hc2L hc3L
+            rw [← hc_eq 1 (by decide)] at hc1L; rw [← hc_eq 2 (by decide)] at hc2L
+            rw [← hc_eq 3 (by decide)] at hc3L; rw [hcm, hsfR] at hc_sum
+            dsimp only [R, cNat] at hc_sum hc1L hc2L hc3L ⊢; omega
+          have hfR : valAt (idxF (m + 1)) R = 1 := by dsimp only [sfNat] at hsfR; omega
+          exfalso; dsimp only [R] at hfR hc0R; rw [hmk] at hfR hc0R hqR hrhs
+          have := mm_mono_ge_of_F hk _ hfR hc0R hqR; omega
+        · intro ⟨_, hfR, _⟩
+          exfalso; rw [← hmk] at hfR; simp only [valAt_add, valAt_mmUnit_self (idxF_lt hm)] at hfR; omega
+      · exact mm_startZone_eq_of_agree fun _ h => by
+          simp only [valAt_add]; repeat' rw [hz h (by dsimp only [idxFTop, idxF, idxC, idxS]; omega)]
+  | ctrl_01 a ha =>
+      refine mm_startZone_ctrl_step ha
+        (fun h => .inl (by subst h; simp only [valAt_add, valAt_mmUnit_self (idxF_lt ha)]; omega))
+        (fun h => .inr (.inl (by subst h; simp only [valAt_add, valAt_mmUnit_self (idxC_lt ha 1)]; omega)))
+        (fun h _ hi => by simp only [valAt_add]; repeat' rw [hz hi (by dsimp only [idxFTop, idxF, idxC, idxS]; omega)])
+  | ctrl_32 a ha =>
+      refine mm_startZone_ctrl_step ha
+        (fun h => .inl (by subst h; simp only [valAt_add, valAt_mmUnit_self (idxF_lt ha)]; omega))
+        (fun h => .inr (.inr (.inl (by subst h; simp only [valAt_add, valAt_mmUnit_self (idxC_lt ha 2)]; omega))))
+        (fun h _ hi => by simp only [valAt_add]; repeat' rw [hz hi (by dsimp only [idxFTop, idxF, idxC, idxS]; omega)])
+  | ctrl_21 a ha =>
+      refine mm_startZone_ctrl_step ha
+        (fun h => .inr (.inr (.inl (by subst h; simp only [valAt_add, valAt_mmUnit_self (idxC_lt ha 2)]; omega))))
+        (fun h => .inr (.inl (by subst h; simp only [valAt_add, valAt_mmUnit_self (idxC_lt ha 1)]; omega)))
+        (fun h _ hi => by simp only [valAt_add]; repeat' rw [hz hi (by dsimp only [idxFTop, idxF, idxC, idxS]; omega)])
+  | ctrl_b03 a ha =>
+      exact mm_startZone_ctrl_step ha
+        (fun h => .inl (by subst h; simp only [valAt_add, valAt_mmUnit_self (idxF_lt ha)]; omega))
+        (fun h => .inl (by subst h; simp only [valAt_add, valAt_mmUnit_self (idxF_lt ha)]; omega))
+        (fun h _ hi => by simp only [valAt_add]; repeat' rw [hz hi (by dsimp only [idxFTop, idxF, idxC, idxB]; omega)])
+  | b12_top a ha _ =>
+      exact mm_startZone_ctrl_step ha
+        (fun h => .inl (by subst h; simp only [valAt_add, valAt_mmUnit_self (idxF_lt ha)]; omega))
+        (fun h => .inl (by subst h; simp only [valAt_add, valAt_mmUnit_self (idxF_lt ha)]; omega))
+        (fun h _ hi => by simp only [valAt_add]; repeat' rw [hz hi (by dsimp only [idxFTop, idxF, idxC, idxB]; omega)])
+  | b12_nested a ha j =>
+      exact mm_startZone_eq_of_agree fun idx h => by
+        have hne : ∀ u l, idx ≠ idxB u l := fun u l => by
+          rcases h with rfl | rfl | rfl | rfl | rfl <;>
+            dsimp only [idxFTop, idxF, idxC, idxB] at * <;> omega
+        simp only [valAt_add]
+        rw [valAt_mmUnit_eq_zero_of_ne (hne a 1), valAt_mmUnit_eq_zero_of_ne (hne a 2),
+          valAt_mmUnit_eq_zero_of_ne (hne (a + 1) j)]
+
 /-- Every vertex in `BoundedDegCongr (mmRules k d) (mmExp d (k - 1) + 1) (mmUnit k idxSTop) ν`
 remains in the pre-barrier `StartZone`, proving `¬ BoundedDegCongr ... sTop fTop`. -/
 theorem mmRules_not_boundedDegCongr {d k : Nat} (hk : 1 ≤ k) :
     ¬ BoundedDegCongr (mmRules k d) (mmExp d (k - 1) + 1)
       (mmUnit k idxSTop) (mmUnit k idxFTop) := by
-  let StartZone (μ : Fin (mmNumVars k) →₀ Nat) : Prop :=
-    valAt idxFTop μ = 0 ∧ valAt (idxF (k - 1)) μ = 0 ∧
-      valAt (idxC (k - 1) 1) μ = 0 ∧ valAt (idxC (k - 1) 2) μ = 0 ∧
-      valAt (idxC (k - 1) 3) μ = 0
-  have mono_ge_of_F : ∀ μ : Fin (mmNumVars k) →₀ Nat,
-      valAt (idxF (k - 1)) μ = 1 → valAt (idxC (k - 1) 0) μ = 1 →
-      MMQuadInvs d k μ → mmExp d (k - 1) + 2 ≤ monoDeg μ := by
-    intro μ hf hc0 hq
-    have hprevZ : prevDoneVal d k (k - 1) μ = 0 := by
-      cases hk1 : k - 1 with
-      | zero => rfl
-      | succ m =>
-          have hsf := (mmLinearInvs_bounds hk hq.1 (m + 1) (by omega)).2.1
-          have hc := (mmLinearInvs_bounds hk hq.1 (m + 1) (by omega)).1
-          have h1 := hq.1.2 (m + 1) (by omega)
-          rw [ite_eq_right (by omega)] at h1; simp only [Nat.add_sub_cancel] at h1
-          dsimp only [sfNat] at hsf h1; rw [hk1] at hf
-          exact (remAndDone_eq_zero_of_cNat_eq_zero hk hq m (by omega) (by omega)).2
-    have hb14 := (hq.2 (k - 1) (by omega)).1; dsimp only [activeB14] at hb14
-    have hc13 := (mmLinearInvs_bounds hk hq.1 (k - 1) (by omega)).1; dsimp only [cNat] at hc13
-    rw [hc0] at hc13
-    have hc1z : valAt (idxC (k - 1) 1) μ = 0 := by omega
-    have hc2z : valAt (idxC (k - 1) 2) μ = 0 := by omega
-    have hc3z : valAt (idxC (k - 1) 3) μ = 0 := by omega
-    rw [hprevZ, hf, hc0, hc1z, hc2z, hc3z] at hb14
-    have hbz : valAt (idxB (k - 1) 0) μ + valAt (idxB (k - 1) 3) μ = mmExp d (k - 1) := by omega
-    let vF : Fin (mmNumVars k) := ⟨idxF (k - 1), idxF_lt (by omega)⟩
-    let vC : Fin (mmNumVars k) := ⟨idxC (k - 1) 0, idxC_lt (by omega) 0⟩
-    let vB0 : Fin (mmNumVars k) := ⟨idxB (k - 1) 0, idxB_lt (by omega) 0⟩
-    let vB3 : Fin (mmNumVars k) := ⟨idxB (k - 1) 3, idxB_lt (by omega) 3⟩
-    have hle_sum : μ vF + μ vC + μ vB0 + μ vB3 ≤ monoDeg μ := by
-      rw [monoDeg_eq_sum]
-      let S : Finset (Fin (mmNumVars k)) := {vF, vC, vB0, vB3}
-      have hcard : ∑ x ∈ S, μ x = μ vF + μ vC + μ vB0 + μ vB3 := by
-        have h1 : vF ∉ ({vC, vB0, vB3} : Finset _) := by
-          simp only [Finset.mem_insert, Finset.mem_singleton, Fin.ext_iff, vF, vC, vB0, vB3,
-            idxF, idxC, idxB]; omega
-        have h2 : vC ∉ ({vB0, vB3} : Finset _) := by
-          simp only [Finset.mem_insert, Finset.mem_singleton, Fin.ext_iff, vC, vB0, vB3,
-            idxC, idxB]; omega
-        have h3 : vB0 ∉ ({vB3} : Finset _) := by
-          simp only [Finset.mem_singleton, Fin.ext_iff, vB0, vB3, idxB]; omega
-        simp [S, Finset.sum_insert, h1, h2, h3]; ring
-      have hsub : ∑ x ∈ S, μ x ≤ ∑ x : Fin (mmNumVars k), μ x :=
-        Finset.sum_le_sum_of_subset (Finset.subset_univ S)
-      omega
-    have hvF : valAt (idxF (k - 1)) μ = μ vF := dite_eq_left (idxF_lt (by omega))
-    have hvC : valAt (idxC (k - 1) 0) μ = μ vC := dite_eq_left (idxC_lt (by omega) 0)
-    have hvB0 : valAt (idxB (k - 1) 0) μ = μ vB0 := dite_eq_left (idxB_lt (by omega) 0)
-    have hvB3 : valAt (idxB (k - 1) 3) μ = μ vB3 := dite_eq_left (idxB_lt (by omega) 3)
-    omega
-  have hstep_iff : ∀ {r : BinomialRule (mmNumVars k)}, r ∈ mmRules k d → ∀ δ : Fin (mmNumVars k) →₀ Nat,
-      monoDeg (δ + r.lhs) ≤ mmExp d (k - 1) + 1 →
-      monoDeg (δ + r.rhs) ≤ mmExp d (k - 1) + 1 →
-      MMQuadInvs d k (δ + r.lhs) → MMQuadInvs d k (δ + r.rhs) →
-      (StartZone (δ + r.lhs) ↔ StartZone (δ + r.rhs)) := by
-    intro r hr δ hl hrhs hqL hqR
-    cases mmRuleKind_of_mem hk hr with
-    | top_start =>
-        have hagree_sz : ∀ idx, idx = idxFTop ∨ idx = idxF (k - 1) ∨
-            idx = idxC (k - 1) 1 ∨ idx = idxC (k - 1) 2 ∨ idx = idxC (k - 1) 3 →
-            valAt idx (δ + mmUnit k idxSTop) =
-            valAt idx (δ + (mmUnit k (idxS (k - 1)) + mmUnit k (idxC (k - 1) 0))) := fun idx h => by
-          have h0 : idx ≠ idxSTop := by
-            rcases h with rfl | rfl | rfl | rfl | rfl <;>
-              (dsimp only [idxFTop, idxF, idxC, idxSTop]; omega)
-          have h1 : idx ≠ idxS (k - 1) := by
-            rcases h with rfl | rfl | rfl | rfl | rfl <;>
-              (dsimp only [idxFTop, idxF, idxC, idxS]; omega)
-          have h2 : idx ≠ idxC (k - 1) 0 := by
-            rcases h with rfl | rfl | rfl | rfl | rfl <;>
-              (dsimp only [idxFTop, idxF, idxC]; omega)
-          simp only [valAt_add, valAt_mmUnit_eq_zero_of_ne h0,
-            valAt_mmUnit_eq_zero_of_ne h1, valAt_mmUnit_eq_zero_of_ne h2]
-        dsimp only [StartZone]
-        rw [hagree_sz _ (.inl rfl), hagree_sz _ (.inr (.inl rfl)),
-          hagree_sz _ (.inr (.inr (.inl rfl))), hagree_sz _ (.inr (.inr (.inr (.inl rfl)))),
-          hagree_sz _ (.inr (.inr (.inr (.inr rfl))))]
-    | top_end =>
-        have hsL : valAt (idxC (k - 1) 3)
-            (δ + (mmUnit k (idxS (k - 1)) + mmUnit k (idxC (k - 1) 3))) ≥ 1 := by
-          simp only [valAt_add, valAt_mmUnit_self (idxC_lt (by omega : k - 1 < k) 3)]; omega
-        have hfR : valAt idxFTop (δ + mmUnit k idxFTop) ≥ 1 := by
-          simp only [valAt_add, valAt_mmUnit_self (idxFTop_lt hk)]; omega
-        dsimp only [StartZone]; constructor <;> intro ⟨h1, h2, h3, h4, h5⟩ <;> omega
-    | level0_emit j =>
-        try dsimp only at hl hrhs hqL hqR
-        by_cases hk1 : k = 1
-        · subst hk1
-          constructor <;> intro hsz <;> exfalso
-          · try dsimp only at hsz
-            have hF : valAt (idxF 0)
-                (δ + (mmUnit 1 (idxF 0) + mmUnit 1 (idxC 0 j) + d • mmUnit 1 (idxB 0 j))) = 1 := by
-              have hsf := (mmLinearInvs_bounds hk hqR.1 0 hk).2.1
-              have h1 : valAt (idxF 0)
-                  (δ + (mmUnit 1 (idxF 0) + mmUnit 1 (idxC 0 j) + d • mmUnit 1 (idxB 0 j))) ≥ 1 := by
-                simp only [valAt_add, valAt_mmUnit_self (idxF_lt hk)]; omega
-              dsimp only [sfNat] at hsf; omega
-            have hc0 : valAt (idxC 0 j) (δ + (mmUnit 1 (idxS 0) + mmUnit 1 (idxC 0 j))) ≥ 1 := by
-              simp only [valAt_add, valAt_mmUnit_self (idxC_lt hk j)]; omega
-            fin_cases j
-            · have hC : valAt (idxC 0 0)
-                  (δ + (mmUnit 1 (idxF 0) + mmUnit 1 (idxC 0 0) + d • mmUnit 1 (idxB 0 0))) = 1 := by
-                have hc := (mmLinearInvs_bounds hk hqR.1 0 hk).1
-                have h1 : valAt (idxC 0 0)
-                    (δ + (mmUnit 1 (idxF 0) + mmUnit 1 (idxC 0 0) + d • mmUnit 1 (idxB 0 0))) ≥ 1 := by
-                  simp only [valAt_add, valAt_mmUnit_self (idxC_lt hk 0)]; omega
-                dsimp only [cNat, idxC, idxB] at hc h1 ⊢; norm_num at hc h1 ⊢; omega
-              have := mono_ge_of_F _ hF hC hqR; omega
-            · dsimp only [StartZone, idxC] at hsz hc0; simp only [Nat.sub_self] at hsz
-              norm_num at hsz hc0; exact absurd hsz.2.2.1 (by omega)
-            · dsimp only [StartZone, idxC] at hsz hc0; simp only [Nat.sub_self] at hsz
-              norm_num at hsz hc0; exact absurd hsz.2.2.2.1 (by omega)
-            · dsimp only [StartZone, idxC] at hsz hc0; simp only [Nat.sub_self] at hsz
-              norm_num at hsz hc0; exact absurd hsz.2.2.2.2 (by omega)
-          · try dsimp only at hsz
-            have hfR : valAt (idxF 0)
-                (δ + (mmUnit 1 (idxF 0) + mmUnit 1 (idxC 0 j) + d • mmUnit 1 (idxB 0 j))) ≥ 1 := by
-              simp only [valAt_add, valAt_mmUnit_self (idxF_lt hk)]; omega
-            dsimp only [StartZone] at hsz
-            rw [show (1 - 1 : Nat) = 0 by omega] at hsz; exact absurd hsz.2.1 (by omega)
-        · have hdisj : ∀ idx, idx = idxFTop ∨ 13 ≤ idx →
-              valAt idx (δ + (mmUnit k (idxS 0) + mmUnit k (idxC 0 j))) =
-              valAt idx (δ + (mmUnit k (idxF 0) + mmUnit k (idxC 0 j) + d • mmUnit k (idxB 0 j))) :=
-            fun idx h => by
-              simp only [valAt_add, valAt_nsmul]
-              rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxS] at h ⊢; rcases h with h | h <;> omega),
-                valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxC] at h ⊢; rcases h with h | h <;> omega),
-                valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxF] at h ⊢; rcases h with h | h <;> omega),
-                valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxB] at h ⊢; rcases h with h | h <;> omega)]
-              simp
-          dsimp only [StartZone]
-          rw [hdisj _ (.inl rfl),
-            hdisj _ (.inr (by dsimp only [idxF]; omega)),
-            hdisj _ (.inr (by dsimp only [idxC]; omega)),
-            hdisj _ (.inr (by dsimp only [idxC]; omega)),
-            hdisj _ (.inr (by dsimp only [idxC]; omega))]
-    | sub_call m hm =>
-        have hdisj : ∀ idx, idx = idxFTop ∨ idx = idxF (k - 1) ∨
-            (∃ j : Fin 4, idx = idxC (k - 1) j) →
-            valAt idx (δ + mmUnit k (idxS (m + 1))) =
-            valAt idx (δ + (mmUnit k (idxS m) + mmUnit k (idxC m 0))) := fun idx h => by
-          have hne : ∀ (v : Nat), (2 ≤ v ∧ v < 2 + 10 * (k - 1)) ∨ v = idxS (m + 1) →
-              idx ≠ v := fun v hv => by
-            rcases h with rfl | rfl | ⟨j, rfl⟩ <;> rcases hv with ⟨hv1, hv2⟩ | rfl
-            all_goals
-              (try have := j.isLt)
-              dsimp only [idxFTop, idxF, idxC, idxS] at *
-              omega
-          simp only [valAt_add]
-          rw [valAt_mmUnit_eq_zero_of_ne (hne _ (.inr rfl)),
-            valAt_mmUnit_eq_zero_of_ne (hne _ (.inl ⟨by dsimp only [idxS]; omega,
-              by dsimp only [idxS]; omega⟩)),
-            valAt_mmUnit_eq_zero_of_ne (hne _ (.inl ⟨by dsimp only [idxC]; omega,
-              by dsimp only [idxC]; omega⟩))]
-        dsimp only [StartZone]
-        rw [hdisj _ (.inl rfl), hdisj _ (.inr (.inl rfl)),
-          hdisj _ (.inr (.inr ⟨1, rfl⟩)), hdisj _ (.inr (.inr ⟨2, rfl⟩)),
-          hdisj _ (.inr (.inr ⟨3, rfl⟩))]
-    | sub_ret m hm =>
-        try dsimp only at hl hrhs hqL hqR
-        by_cases hmk : m + 1 = k - 1
-        · constructor
-          · intro ⟨_, _, hc1L, hc2L, hc3L⟩
-            have hc_sum := hqR.1.2 (m + 1) hm
-            have hsfR : sfNat (m + 1) (δ + mmUnit k (idxF (m + 1))) = 1 := by
-              have h1 := (mmLinearInvs_bounds hk hqR.1 (m + 1) hm).2.1
-              have hf1 : valAt (idxF (m + 1)) (δ + mmUnit k (idxF (m + 1))) ≥ 1 := by
-                simp only [valAt_add, valAt_mmUnit_self (idxF_lt hm)]; omega
-              dsimp only [sfNat] at h1 ⊢; omega
-            have hcm : cNat m (δ + mmUnit k (idxF (m + 1))) = 0 := by
-              have hc1 := (mmLinearInvs_bounds hk hqR.1 (m + 1) hm).1
-              rw [ite_eq_right (by omega)] at hc_sum; simp only [Nat.add_sub_cancel] at hc_sum; omega
-            have hc_eq : ∀ j : Fin 3,
-                valAt (idxC (m + 1) ⟨j.val + 1, by omega⟩) (δ + mmUnit k (idxF (m + 1))) =
-                valAt (idxC (m + 1) ⟨j.val + 1, by omega⟩)
-                  (δ + (mmUnit k (idxS m) + mmUnit k (idxC m 3))) :=
-              fun j => by
-                simp only [valAt_add]
-                rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxF]; omega),
-                  valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxS]; omega),
-                  valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC]; omega)]
-            have hc0R : valAt (idxC (m + 1) 0) (δ + mmUnit k (idxF (m + 1))) = 1 := by
-              rw [← hmk] at hc1L hc2L hc3L
-              have hc1R := (hc_eq ⟨0, by decide⟩).trans hc1L
-              have hc2R := (hc_eq ⟨1, by decide⟩).trans hc2L
-              have hc3R := (hc_eq ⟨2, by decide⟩).trans hc3L
-              rw [ite_eq_right (by omega)] at hc_sum; simp only [Nat.add_sub_cancel] at hc_sum
-              rw [hcm, hsfR] at hc_sum
-              dsimp only [cNat, idxC] at hc1R hc2R hc3R hc_sum ⊢
-              norm_num at hc1R hc2R hc3R hc_sum ⊢; omega
-            have hfR : valAt (idxF (m + 1)) (δ + mmUnit k (idxF (m + 1))) = 1 := by
-              have hf1 : valAt (idxF (m + 1)) (δ + mmUnit k (idxF (m + 1))) ≥ 1 := by
-                simp only [valAt_add, valAt_mmUnit_self (idxF_lt hm)]; omega
-              dsimp only [sfNat] at hsfR; omega
-            exfalso
-            rw [hmk] at hfR hc0R hqR hrhs
-            have := mono_ge_of_F _ hfR hc0R hqR; omega
-          · intro ⟨_, hfR, _⟩
-            exfalso
-            rw [← hmk] at hfR
-            simp only [valAt_add, valAt_mmUnit_self (idxF_lt hm)] at hfR; omega
-        · have hdisj : ∀ idx, idx = idxFTop ∨ idx = idxF (k - 1) ∨
-              (∃ j : Fin 4, idx = idxC (k - 1) j) →
-              valAt idx (δ + (mmUnit k (idxS m) + mmUnit k (idxC m 3))) =
-              valAt idx (δ + mmUnit k (idxF (m + 1))) := fun idx h => by
-            have hne : ∀ (v : Nat), 2 ≤ v ∧ v < 2 + 10 * (k - 1) → idx ≠ v := fun v ⟨hv1, hv2⟩ => by
-              rcases h with rfl | rfl | ⟨j, rfl⟩
-              all_goals
-                (try have := j.isLt)
-                dsimp only [idxFTop, idxF, idxC] at *
-                omega
-            simp only [valAt_add]
-            rw [valAt_mmUnit_eq_zero_of_ne (hne _ ⟨by dsimp only [idxS]; omega, by dsimp only [idxS]; omega⟩),
-              valAt_mmUnit_eq_zero_of_ne (hne _ ⟨by dsimp only [idxC]; omega, by dsimp only [idxC]; omega⟩),
-              valAt_mmUnit_eq_zero_of_ne (hne _ ⟨by dsimp only [idxF]; omega, by dsimp only [idxF]; omega⟩)]
-          dsimp only [StartZone]
-          rw [hdisj _ (.inl rfl), hdisj _ (.inr (.inl rfl)), hdisj _ (.inr (.inr ⟨1, rfl⟩)),
-            hdisj _ (.inr (.inr ⟨2, rfl⟩)), hdisj _ (.inr (.inr ⟨3, rfl⟩))]
-    | ctrl_01 a ha | ctrl_32 a ha | ctrl_21 a ha | ctrl_b03 a ha | b12_top a ha _ =>
-        all_goals
-          by_cases hak : a = k - 1
-          · subst hak
-            have hsz_false : ∀ {M : Fin (mmNumVars k) →₀ Nat}, (valAt (idxF (k - 1)) M ≥ 1 ∨
-                valAt (idxC (k - 1) 1) M ≥ 1 ∨ valAt (idxC (k - 1) 2) M ≥ 1 ∨ valAt (idxC (k - 1) 3) M ≥ 1) →
-                ¬ StartZone M := fun hm hsz => by rcases hsz with ⟨_, hf, hc1, hc2, hc3⟩; omega
-            constructor <;> intro hsz <;> exfalso <;>
-              (refine hsz_false ?_ hsz; simp only [valAt_add, valAt_mmUnit_self (idxF_lt ha),
-                 valAt_mmUnit_self (idxC_lt ha _)]; omega)
-          · dsimp only [StartZone]; simp only [valAt_add]
-            repeat' rw [valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxS, idxF, idxC, idxB]; omega)]
-    | b12_nested a ha j =>
-        have hdisj : ∀ idx, idx = idxFTop ∨ idx = idxF (k - 1) ∨ (∃ i : Fin 4, idx = idxC (k - 1) i) →
-            valAt idx (δ + (mmUnit k (idxF a) + mmUnit k (idxC a 1) +
-              mmUnit k (idxC (a + 1) j) + mmUnit k (idxB a 1))) =
-            valAt idx (δ + (mmUnit k (idxF a) + mmUnit k (idxC a 1) +
-              mmUnit k (idxC (a + 1) j) + mmUnit k (idxB a 2) + mmUnit k (idxB (a + 1) j))) := fun idx h => by
-          have hne : ∀ u l, idx ≠ idxB u l := fun u l => by
-            rcases h with rfl | rfl | ⟨i, rfl⟩ <;> (dsimp only [idxFTop, idxF, idxC, idxB] at *; omega)
-          simp only [valAt_add]
-          rw [valAt_mmUnit_eq_zero_of_ne (hne a 1), valAt_mmUnit_eq_zero_of_ne (hne a 2),
-            valAt_mmUnit_eq_zero_of_ne (hne (a + 1) j)]
-        dsimp only [StartZone]
-        rw [hdisj _ (.inl rfl), hdisj _ (.inr (.inl rfl)), hdisj _ (.inr (.inr ⟨1, rfl⟩)),
-          hdisj _ (.inr (.inr ⟨2, rfl⟩)), hdisj _ (.inr (.inr ⟨3, rfl⟩))]
   have hbound : ∀ μ ν : Fin (mmNumVars k) →₀ Nat,
       BoundedDegCongr (mmRules k d) (mmExp d (k - 1) + 1) μ ν →
-      BinomialCongr (mmRules k d) (mmUnit k idxSTop) μ → (StartZone μ ↔ StartZone ν) := by
+      BinomialCongr (mmRules k d) (mmUnit k idxSTop) μ → (mmStartZone k μ ↔ mmStartZone k ν) := by
     intro μ ν hbd hcon
     induction hbd with
     | refl _ _ => exact Iff.rfl
     | @step_fwd r hr δ hl hrhs =>
         have hqL := (mmQuadInvs_of_congr hk hcon).mp (mmQuadInvs_sTop hk)
-        exact hstep_iff hr δ hl hrhs hqL ((mmQuadInvs_of_congr hk (.step_fwd hr δ)).mp hqL)
+        exact mm_startZone_step_iff hk hr δ hl hrhs hqL ((mmQuadInvs_of_congr hk (.step_fwd hr δ)).mp hqL)
     | @step_bwd r hr δ hl hrhs =>
         have hqR := (mmQuadInvs_of_congr hk hcon).mp (mmQuadInvs_sTop hk)
-        exact (hstep_iff hr δ hl hrhs ((mmQuadInvs_of_congr hk (.step_bwd hr δ)).mp hqR) hqR).symm
+        exact (mm_startZone_step_iff hk hr δ hl hrhs ((mmQuadInvs_of_congr hk (.step_bwd hr δ)).mp hqR) hqR).symm
     | @trans μ₁ ν₁ ρ₁ h₁₂ h₂₃ ih₁ ih₂ =>
         have hcon1 : BinomialCongr (mmRules k d) (mmUnit k idxSTop) ν₁ := hcon.trans (by
           clear ih₁ ih₂ h₂₃ hcon; induction h₁₂ with
@@ -3439,12 +3247,9 @@ theorem mmRules_not_boundedDegCongr {d k : Nat} (hk : 1 ≤ k) :
           | trans _ _ a b => exact a.trans b)
         exact (ih₁ hcon).trans (ih₂ hcon1)
   intro hbd; have hiff := hbound _ _ hbd (.refl _)
-  have hs0 : StartZone (mmUnit k idxSTop) :=
-    ⟨valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxSTop]; omega),
-     valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxF, idxSTop]; omega),
-     valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxSTop]; omega),
-     valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxSTop]; omega),
-     valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxC, idxSTop]; omega)⟩
+  have hs0 : mmStartZone k (mmUnit k idxSTop) := by
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
+      exact valAt_mmUnit_eq_zero_of_ne (by dsimp only [idxFTop, idxSTop, idxF, idxC]; omega)
   have hf0 := (hiff.mp hs0).1; rw [valAt_mmUnit_self (idxFTop_lt hk)] at hf0; omega
 
 /-- **Doubly-Exponential Mayr–Meyer Degree Lower Bound (`PureIMP`):**
@@ -3464,7 +3269,8 @@ theorem swanson_J1_complete_and_deg_lb {F : Type} [Field F] (d : Nat) :
     mmTarget F 1 ∈ Ideal.span {f | f ∈ rulesToPolys F (swansonRules d)} ∧
     ∀ π : PureIMPCertificate F (rulesToPolys F (swansonRules d)) (mmTarget F 1), d + 2 ≤ π.deg :=
   ⟨(mmRules_complete (F := F) (k := 1) (d := d) (by omega)).2, fun π => by
-    simpa using mmRules_pureIMP_deg_ge (F := F) (k := 1) (d := d) (by omega) π⟩
+    simpa only [Nat.sub_self, pow_zero, pow_one] using
+      mmRules_pureIMP_deg_ge (F := F) (k := 1) (d := d) (by omega) π⟩
 
 /-- **Gröbner Basis Representation Lower Bound for Mayr–Meyer (`mmRules k d`):**
 Every `grLex` Gröbner basis `G` of `mmRules k d` requires derivation degree `D_G ≥ d ^ (2 ^ (k - 1)) + 1`. -/
@@ -3474,14 +3280,15 @@ theorem mmRules_no_bounded_groebner_cert {F : Type} [Field F] [DecidableEq F] {k
     d ^ (2 ^ (k - 1)) + 1 ≤ D_G := by
   have ht := (mmRules_complete (F := F) (d := d) hk).2
   have hα : monoDeg (mmUnit k idxSTop) ≤ mmExp d (k - 1) + 1 := by
-    dsimp only [mmUnit]; rw [dite_eq_left (idxSTop_lt hk), monoDeg_eq_sum]; simp
+    dsimp only [mmUnit]; rw [dite_eq_left (idxSTop_lt hk), monoDeg_eq_sum]
+    simp only [Finsupp.single_apply, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte]; omega
   have hgt := not_boundedDegCongr_implies_no_bounded_groebner_cert hgb hα (mmRules_not_boundedDegCongr hk) ht hder
   have hpt : polyDeg (mmTarget F k) ≤ 1 := by
     dsimp only [mmTarget]; refine le_trans (polyDeg_sub_le_max_local _ _) (max_le ?_ ?_)
     · exact le_trans (MvPolynomial.totalDegree_monomial_le _ _) (by
-        dsimp only [mmUnit]; rw [dite_eq_left (idxSTop_lt hk)]; simp [Finsupp.sum_single_index])
+        dsimp only [mmUnit]; rw [dite_eq_left (idxSTop_lt hk), Finsupp.sum_single_index rfl]; rfl)
     · exact le_trans (MvPolynomial.totalDegree_monomial_le _ _) (by
-        dsimp only [mmUnit]; rw [dite_eq_left (idxFTop_lt hk)]; simp [Finsupp.sum_single_index])
+        dsimp only [mmUnit]; rw [dite_eq_left (idxFTop_lt hk), Finsupp.sum_single_index rfl]; rfl)
   rw [mmExp_eq_pow_two_pow] at hgt; dsimp only [mmTarget] at hpt
   have hadd := Nat.add_le_add_right hpt D_G; omega
 
