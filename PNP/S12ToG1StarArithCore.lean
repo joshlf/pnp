@@ -104,46 +104,43 @@ def gStarContractIntoL {i : Nat} {a : QForm} {Γ Δ : List QForm} (hm : a ∈ Γ
     gStarCastL (by simp) (gStarMoveLRight [] a p₁ (suf := p₂) d3)
   gStarCastL hEq.symm d4
 
+private theorem gStarContractInto_comb {res d2 g0 p1 s1 s2 s3 s0 L : Nat}
+    (hm1 : d2 ≤ g0 + p1 * s1) (hm2 : res ≤ s3 + d2 + p1 * s2)
+    (hp : p1 ≤ L) (hs1 : s1 = s0) (hs2 : s2 ≤ s0) (hs3 : s3 ≤ s0) :
+    res ≤ g0 + (2 * L + 1) * s0 := by
+  rw [hs1] at hm1
+  have h2le : p1 * s2 ≤ p1 * s0 := Nat.mul_le_mul_left _ hs2
+  have hMulLen : 2 * (p1 * s0) ≤ 2 * L * s0 := by
+    rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ (by omega)
+  simp only [Nat.add_mul, Nat.one_mul] at hMulLen ⊢; omega
+
 /-- Size bound for `gStarContractIntoL`. -/
 theorem gStarContractIntoL_size {i : Nat} {a : QForm} {Γ Δ : List QForm} (hm : a ∈ Γ)
     (d : GStarProof i (a :: Γ) Δ) :
     gStarSize (gStarContractIntoL hm d) ≤
       gStarSize d + (2 * Γ.length + 1) * seqSize (a :: Γ) Δ := by
   dsimp only [gStarContractIntoL]
-  set sp := splitMem a Γ hm
-  set p₁ := sp.1.1
-  set p₂ := sp.1.2
+  set sp := splitMem a Γ hm; set p₁ := sp.1.1; set p₂ := sp.1.2
   have hEq : Γ = p₁ ++ a :: p₂ := sp.2
   set d1 : GStarProof i (([a] ++ p₁) ++ a :: p₂) Δ := gStarCastL (by simp [hEq]) d
   set d2 : GStarProof i (a :: a :: (p₁ ++ p₂)) Δ :=
     gStarCastL (by simp) (gStarMoveLLeft [a] a p₁ (suf := p₂) d1)
   set d3 : GStarProof i ([] ++ a :: (p₁ ++ p₂)) Δ :=
     gStarCastL (by simp) (.contractL a d2)
-  have hLen : p₁.length ≤ Γ.length := by
-    rw [hEq, List.length_append, List.length_cons]; omega
-  have hS1 : seqSize ([a] ++ p₁ ++ [a] ++ p₂) Δ = seqSize (a :: Γ) Δ := by
-    rw [hEq]; simp only [seqSize, qListSize_append, qListSize]; omega
-  have hS2 : seqSize ([] ++ p₁ ++ [a] ++ p₂) Δ ≤ seqSize (a :: Γ) Δ := by
-    rw [hEq]; simp only [seqSize, qListSize_append, qListSize, List.nil_append]; omega
-  have hS3 : seqSize (a :: (p₁ ++ p₂)) Δ ≤ seqSize (a :: Γ) Δ := by
-    rw [hEq]; simp only [seqSize, qListSize_append, qListSize]; omega
   have hm1 := gStarMoveLLeft_size [a] a p₁ (suf := p₂) d1
   have hm2 := gStarMoveLRight_size [] a p₁ (suf := p₂) d3
   have hd1 : gStarSize d1 = gStarSize d := gStarSize_castL _ d
-  have hd2 : gStarSize d2 = gStarSize (gStarMoveLLeft [a] a p₁ (suf := p₂) d1) :=
-    gStarSize_castL _ _
+  have hd2 : gStarSize d2 = gStarSize (gStarMoveLLeft [a] a p₁ (suf := p₂) d1) := gStarSize_castL _ _
   have hd3 : gStarSize d3 = seqSize (a :: (p₁ ++ p₂)) Δ + gStarSize d2 := by
     dsimp only [d3]; rw [gStarSize_castL]; rfl
+  rw [hd1, ← hd2] at hm1
+  rw [hd3] at hm2
   rw [gStarSize_castL, gStarSize_castL]
-  change gStarSize (gStarMoveLRight [] a p₁ (suf := p₂) d3) ≤ _
-  rw [hS1] at hm1
-  have h2le : p₁.length * seqSize ([] ++ p₁ ++ [a] ++ p₂) Δ ≤ p₁.length * seqSize (a :: Γ) Δ :=
-    Nat.mul_le_mul_left _ hS2
-  have hMulLen : 2 * (p₁.length * seqSize (a :: Γ) Δ) ≤ 2 * Γ.length * seqSize (a :: Γ) Δ := by
-    rw [← Nat.mul_assoc]
-    exact Nat.mul_le_mul_right _ (by omega)
-  simp only [Nat.add_mul, Nat.one_mul] at hMulLen ⊢
-  omega
+  exact gStarContractInto_comb hm1 hm2
+    (by rw [hEq, List.length_append, List.length_cons]; omega)
+    (by rw [hEq]; simp only [seqSize, qListSize_append, qListSize]; omega)
+    (by rw [hEq]; simp only [seqSize, qListSize_append, qListSize, List.nil_append]; omega)
+    (by rw [hEq]; simp only [seqSize, qListSize_append, qListSize]; omega)
 
 /-- Contract an extra leading copy `a` on the RHS into an existing occurrence `a ∈ Δ`. -/
 def gStarContractIntoR {i : Nat} {a : QForm} {Γ Δ : List QForm} (hm : a ∈ Δ)
@@ -167,40 +164,27 @@ theorem gStarContractIntoR_size {i : Nat} {a : QForm} {Γ Δ : List QForm} (hm :
     gStarSize (gStarContractIntoR hm d) ≤
       gStarSize d + (2 * Δ.length + 1) * seqSize Γ (a :: Δ) := by
   dsimp only [gStarContractIntoR]
-  set sp := splitMem a Δ hm
-  set p₁ := sp.1.1
-  set p₂ := sp.1.2
+  set sp := splitMem a Δ hm; set p₁ := sp.1.1; set p₂ := sp.1.2
   have hEq : Δ = p₁ ++ a :: p₂ := sp.2
   set d1 : GStarProof i Γ (([a] ++ p₁) ++ a :: p₂) := gStarCastR (by simp [hEq]) d
   set d2 : GStarProof i Γ (a :: a :: (p₁ ++ p₂)) :=
     gStarCastR (by simp) (gStarMoveRLeft [a] a p₁ (suf := p₂) d1)
   set d3 : GStarProof i Γ ([] ++ a :: (p₁ ++ p₂)) :=
     gStarCastR (by simp) (.contractR a d2)
-  have hLen : p₁.length ≤ Δ.length := by
-    rw [hEq, List.length_append, List.length_cons]; omega
-  have hS1 : seqSize Γ ([a] ++ p₁ ++ [a] ++ p₂) = seqSize Γ (a :: Δ) := by
-    rw [hEq]; simp only [seqSize, qListSize_append, qListSize]; omega
-  have hS2 : seqSize Γ ([] ++ p₁ ++ [a] ++ p₂) ≤ seqSize Γ (a :: Δ) := by
-    rw [hEq]; simp only [seqSize, qListSize_append, qListSize, List.nil_append]; omega
-  have hS3 : seqSize Γ (a :: (p₁ ++ p₂)) ≤ seqSize Γ (a :: Δ) := by
-    rw [hEq]; simp only [seqSize, qListSize_append, qListSize]; omega
   have hm1 := gStarMoveRLeft_size [a] a p₁ (suf := p₂) d1
   have hm2 := gStarMoveRRight_size [] a p₁ (suf := p₂) d3
   have hd1 : gStarSize d1 = gStarSize d := gStarSize_castR _ d
-  have hd2 : gStarSize d2 = gStarSize (gStarMoveRLeft [a] a p₁ (suf := p₂) d1) :=
-    gStarSize_castR _ _
+  have hd2 : gStarSize d2 = gStarSize (gStarMoveRLeft [a] a p₁ (suf := p₂) d1) := gStarSize_castR _ _
   have hd3 : gStarSize d3 = seqSize Γ (a :: (p₁ ++ p₂)) + gStarSize d2 := by
     dsimp only [d3]; rw [gStarSize_castR]; rfl
+  rw [hd1, ← hd2] at hm1
+  rw [hd3] at hm2
   rw [gStarSize_castR, gStarSize_castR]
-  change gStarSize (gStarMoveRRight [] a p₁ (suf := p₂) d3) ≤ _
-  rw [hS1] at hm1
-  have h2le : p₁.length * seqSize Γ ([] ++ p₁ ++ [a] ++ p₂) ≤ p₁.length * seqSize Γ (a :: Δ) :=
-    Nat.mul_le_mul_left _ hS2
-  have hMulLen : 2 * (p₁.length * seqSize Γ (a :: Δ)) ≤ 2 * Δ.length * seqSize Γ (a :: Δ) := by
-    rw [← Nat.mul_assoc]
-    exact Nat.mul_le_mul_right _ (by omega)
-  simp only [Nat.add_mul, Nat.one_mul] at hMulLen ⊢
-  omega
+  exact gStarContractInto_comb hm1 hm2
+    (by rw [hEq, List.length_append, List.length_cons]; omega)
+    (by rw [hEq]; simp only [seqSize, qListSize_append, qListSize]; omega)
+    (by rw [hEq]; simp only [seqSize, qListSize_append, qListSize, List.nil_append]; omega)
+    (by rw [hEq]; simp only [seqSize, qListSize_append, qListSize]; omega)
 
 /-- Eliminate a prefix `extra` from the LHS when every element of `extra` already occurs in `Γ`. -/
 def gStarAbsorbPrefixL {i : Nat} : (extra : List QForm) → {Γ Δ : List QForm} →
@@ -210,6 +194,20 @@ def gStarAbsorbPrefixL {i : Nat} : (extra : List QForm) → {Γ Δ : List QForm}
       let hm : a ∈ rest ++ Γ := List.mem_append_right rest (hsub a List.mem_cons_self)
       let d1 := gStarContractIntoL hm d
       gStarAbsorbPrefixL rest (fun x hx => hsub x (List.mem_cons_of_mem _ hx)) d1
+
+private theorem gStarAbsorbPrefix_comb {res d1 g s1 s0 rl l1 l2 gl : Nat}
+    (h1 : d1 ≤ g + (2 * l1 + 1) * s0) (h2 : res ≤ d1 + rl * (2 * l2 + 1) * s1)
+    (hs : s1 ≤ s0) (hl1 : l1 ≤ rl + 1 + gl) (hl2 : l2 ≤ rl + 1 + gl) :
+    res ≤ g + (rl + 1) * (2 * (rl + 1 + gl) + 1) * s0 := by
+  have h1' := Nat.le_trans h1
+    (Nat.add_le_add_left (Nat.mul_le_mul_right _ (by omega : 2 * l1 + 1 ≤ 2 * (rl + 1 + gl) + 1)) _)
+  have h2' := Nat.le_trans h2
+    (Nat.add_le_add_left (Nat.mul_le_mul (Nat.mul_le_mul_left _
+      (by omega : 2 * l2 + 1 ≤ 2 * (rl + 1 + gl) + 1)) hs) _)
+  have hStep : (rl + 1) * (2 * (rl + 1 + gl) + 1) * s0 =
+      rl * (2 * (rl + 1 + gl) + 1) * s0 + (2 * (rl + 1 + gl) + 1) * s0 := by
+    rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
+  omega
 
 /-- Size bound for `gStarAbsorbPrefixL`. -/
 theorem gStarAbsorbPrefixL_size {i : Nat} :
@@ -225,25 +223,10 @@ theorem gStarAbsorbPrefixL_size {i : Nat} :
       have h1 := gStarContractIntoL_size (List.mem_append_right rest (hsub a List.mem_cons_self)) d
       have h2 := gStarAbsorbPrefixL_size rest (fun x hx => hsub x (List.mem_cons_of_mem _ hx))
         (gStarContractIntoL (List.mem_append_right rest (hsub a List.mem_cons_self)) d)
-      have hS : seqSize (rest ++ Γ) Δ ≤ seqSize ((a :: rest) ++ Γ) Δ := by
-        simp only [seqSize, List.cons_append, qListSize]; omega
-      have hL1 : 2 * (rest ++ Γ).length + 1 ≤ 2 * ((a :: rest).length + Γ.length) + 1 := by
-        simp only [List.length_append, List.length_cons]; omega
-      have hL2 : 2 * (rest.length + Γ.length) + 1 ≤ 2 * ((a :: rest).length + Γ.length) + 1 := by
-        simp only [List.length_cons]; omega
-      have h1' : gStarSize (gStarContractIntoL (List.mem_append_right rest (hsub a List.mem_cons_self)) d) ≤
-          gStarSize d + (2 * ((a :: rest).length + Γ.length) + 1) * seqSize ((a :: rest) ++ Γ) Δ :=
-        Nat.le_trans h1 (Nat.add_le_add_left (Nat.mul_le_mul_right _ hL1) _)
-      have h2' : rest.length * (2 * (rest.length + Γ.length) + 1) * seqSize (rest ++ Γ) Δ ≤
-          rest.length * (2 * ((a :: rest).length + Γ.length) + 1) * seqSize ((a :: rest) ++ Γ) Δ :=
-        Nat.mul_le_mul (Nat.mul_le_mul_left _ hL2) hS
-      have hStep : (rest.length + 1) * (2 * ((a :: rest).length + Γ.length) + 1) *
-            seqSize ((a :: rest) ++ Γ) Δ =
-          rest.length * (2 * ((a :: rest).length + Γ.length) + 1) * seqSize ((a :: rest) ++ Γ) Δ +
-            (2 * ((a :: rest).length + Γ.length) + 1) * seqSize ((a :: rest) ++ Γ) Δ := by
-        rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-      simp only [List.length_cons] at h1' h2' hStep ⊢
-      omega
+      simp only [List.length_cons] at h1 h2 ⊢
+      exact gStarAbsorbPrefix_comb h1 h2
+        (by simp only [seqSize, List.cons_append, qListSize]; omega)
+        (by simp only [List.length_append]; omega) (by omega)
 
 /-- Eliminate a prefix `extra` from the RHS when every element of `extra` already occurs in `Δ`. -/
 def gStarAbsorbPrefixR {i : Nat} : (extra : List QForm) → {Γ Δ : List QForm} →
@@ -268,25 +251,10 @@ theorem gStarAbsorbPrefixR_size {i : Nat} :
       have h1 := gStarContractIntoR_size (List.mem_append_right rest (hsub a List.mem_cons_self)) d
       have h2 := gStarAbsorbPrefixR_size rest (fun x hx => hsub x (List.mem_cons_of_mem _ hx))
         (gStarContractIntoR (List.mem_append_right rest (hsub a List.mem_cons_self)) d)
-      have hS : seqSize Γ (rest ++ Δ) ≤ seqSize Γ ((a :: rest) ++ Δ) := by
-        simp only [seqSize, List.cons_append, qListSize]; omega
-      have hL1 : 2 * (rest ++ Δ).length + 1 ≤ 2 * ((a :: rest).length + Δ.length) + 1 := by
-        simp only [List.length_append, List.length_cons]; omega
-      have hL2 : 2 * (rest.length + Δ.length) + 1 ≤ 2 * ((a :: rest).length + Δ.length) + 1 := by
-        simp only [List.length_cons]; omega
-      have h1' : gStarSize (gStarContractIntoR (List.mem_append_right rest (hsub a List.mem_cons_self)) d) ≤
-          gStarSize d + (2 * ((a :: rest).length + Δ.length) + 1) * seqSize Γ ((a :: rest) ++ Δ) :=
-        Nat.le_trans h1 (Nat.add_le_add_left (Nat.mul_le_mul_right _ hL1) _)
-      have h2' : rest.length * (2 * (rest.length + Δ.length) + 1) * seqSize Γ (rest ++ Δ) ≤
-          rest.length * (2 * ((a :: rest).length + Δ.length) + 1) * seqSize Γ ((a :: rest) ++ Δ) :=
-        Nat.mul_le_mul (Nat.mul_le_mul_left _ hL2) hS
-      have hStep : (rest.length + 1) * (2 * ((a :: rest).length + Δ.length) + 1) *
-            seqSize Γ ((a :: rest) ++ Δ) =
-          rest.length * (2 * ((a :: rest).length + Δ.length) + 1) * seqSize Γ ((a :: rest) ++ Δ) +
-            (2 * ((a :: rest).length + Δ.length) + 1) * seqSize Γ ((a :: rest) ++ Δ) := by
-        rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
-      simp only [List.length_cons] at h1' h2' hStep ⊢
-      omega
+      simp only [List.length_cons] at h1 h2 ⊢
+      exact gStarAbsorbPrefix_comb h1 h2
+        (by simp only [seqSize, List.cons_append, qListSize]; omega)
+        (by simp only [List.length_append]; omega) (by omega)
 
 /-- Swap two appended blocks `A ++ B` to `B ++ A` on the LHS using `gStarMoveLRight`. -/
 def gStarSwapBlocksL {i : Nat} : (A : List QForm) → {B Δ : List QForm} →
@@ -1263,6 +1231,26 @@ def g0StarBoolEval {k : Nat} (v : Fin k → Bool) (xs : Fin k → QForm) :
         .impL (φ.inst xs) (ψ.inst xs)
           ((g0StarBoolEval v xs φ Γ Δ).1 h12.1) ((g0StarBoolEval v xs ψ Γ Δ).2 h12.2)⟩
 
+private theorem three_mul_bin (a b x : Nat) :
+    3 * (a + b + 1) * x = 3 * a * x + 3 * b * x + 3 * x := by
+  simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one]
+
+private theorem eval_bin1 {r1 b1 b2 A B X : Nat} (h1 : r1 ≤ X) (hb1 : b1 ≤ A) (hb2 : b2 ≤ B) :
+    r1 + (b1 + b2) ≤ A + B + 3 * X := by omega
+
+private theorem eval_bin2 {r1 r2 b A B X : Nat} (h1 : r1 ≤ X) (h2 : r2 ≤ X) (hb : b ≤ A + B) :
+    r1 + (r2 + b) ≤ A + B + 3 * X := by omega
+
+private theorem eval_bin3 {r1 r2 r3 b A B X : Nat}
+    (h1 : r1 ≤ X) (h2 : r2 ≤ X) (h3 : r3 ≤ X) (hb : b ≤ A + B) :
+    r1 + (r2 + (r3 + b)) ≤ A + B + 3 * X := by omega
+
+private theorem eval_sub_le {p n S a b : Nat} (h : p ≤ 3 * n * (S + a)) :
+    p ≤ 3 * n * (S + (a + b + 1)) := Nat.le_trans h (Nat.mul_le_mul_left _ (by omega))
+
+private theorem eval_sub_leR {p n S a b : Nat} (h : p ≤ 3 * n * (S + b)) :
+    p ≤ 3 * n * (S + (a + b + 1)) := Nat.le_trans h (Nat.mul_le_mul_left _ (by omega))
+
 /-- Linear-in-`φ.size` proof-size bound for `g0StarBoolEval`. -/
 theorem g0StarBoolEval_size {k : Nat} (v : Fin k → Bool) (xs : Fin k → QForm) :
     ∀ (φ : BoolForm k) (Γ Δ : List QForm),
@@ -1280,10 +1268,8 @@ theorem g0StarBoolEval_size {k : Nat} (v : Fin k → Bool) (xs : Fin k → QForm
         simp only [g0StarBoolEval, gStarSize, BoolForm.size, seqSize, qListSize, qSize]; omega,
        fun h => Bool.noConfusion h⟩
   | .var i, Γ, Δ =>
-      ⟨fun _ => by
-        simp only [g0StarBoolEval, gStarSize, BoolForm.size, seqSize, qListSize]; omega,
-       fun _ => by
-        simp only [g0StarBoolEval, gStarSize, BoolForm.size, seqSize, qListSize]; omega⟩
+      ⟨fun _ => by simp only [g0StarBoolEval, gStarSize, BoolForm.size, seqSize, qListSize]; omega,
+       fun _ => by simp only [g0StarBoolEval, gStarSize, BoolForm.size, seqSize, qListSize]; omega⟩
   | .neg φ, Γ, Δ => by
       have ih := g0StarBoolEval_size v xs φ Γ Δ
       set S := seqSize (posLits v xs ++ Γ) (negLits v xs ++ Δ)
@@ -1294,156 +1280,104 @@ theorem g0StarBoolEval_size {k : Nat} (v : Fin k → Bool) (xs : Fin k → QForm
       · have h1 := Nat.le_trans (ih.2 (by simpa only [BoolForm.eval, Bool.not_eq_true'] using ht))
           (Nat.mul_le_mul_left _ (by omega : S + qSize (φ.inst xs) ≤ S + (qSize (φ.inst xs) + 1)))
         have hSdef : seqSize (posLits v xs ++ Γ) (QForm.neg (φ.inst xs) :: (negLits v xs ++ Δ)) =
-            S + (qSize (φ.inst xs) + 1) := by
-          simp only [S, seqSize, qListSize, qSize]; omega
+            S + (qSize (φ.inst xs) + 1) := by simp only [S, seqSize, qListSize, qSize]; omega
         simp only [g0StarBoolEval, gStarSize, BoolForm.size, BoolForm.inst, qSize]
-        rw [hSdef, hDist]
-        exact Nat.le_trans (Nat.add_le_add_left h1 _) (by omega)
+        rw [hSdef, hDist]; exact Nat.le_trans (Nat.add_le_add_left h1 _) (by omega)
       · have h1 := Nat.le_trans (ih.1 (by simpa only [BoolForm.eval, Bool.not_eq_false'] using hf))
           (Nat.mul_le_mul_left _ (by omega : S + qSize (φ.inst xs) ≤ S + (qSize (φ.inst xs) + 1)))
         have hSdef : seqSize (QForm.neg (φ.inst xs) :: (posLits v xs ++ Γ)) (negLits v xs ++ Δ) =
-            S + (qSize (φ.inst xs) + 1) := by
-          simp only [S, seqSize, qListSize, qSize]; omega
+            S + (qSize (φ.inst xs) + 1) := by simp only [S, seqSize, qListSize, qSize]; omega
         simp only [g0StarBoolEval, gStarSize, BoolForm.size, BoolForm.inst, qSize]
-        rw [hSdef, hDist]
-        exact Nat.le_trans (Nat.add_le_add_left h1 _) (by omega)
+        rw [hSdef, hDist]; exact Nat.le_trans (Nat.add_le_add_left h1 _) (by omega)
   | .and φ ψ, Γ, Δ => by
       have ih1 := g0StarBoolEval_size v xs φ Γ Δ
       have ih2 := g0StarBoolEval_size v xs ψ Γ Δ
       set S := seqSize (posLits v xs ++ Γ) (negLits v xs ++ Δ)
       set Q := qSize (φ.inst xs) + qSize (ψ.inst xs) + 1
-      have hDist : 3 * (φ.size + ψ.size + 1) * (S + Q) =
-          3 * φ.size * (S + Q) + 3 * ψ.size * (S + Q) + 3 * (S + Q) := by
-        simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one]; omega
+      have hDist := three_mul_bin φ.size ψ.size (S + Q)
       refine ⟨fun ht => ?_, fun hf => ?_⟩
       · have h12 := Bool.and_eq_true_iff.mp ht
-        have b1 := Nat.le_trans (ih1.1 h12.1) (Nat.mul_le_mul_left _ (by omega : S + qSize (φ.inst xs) ≤ S + Q))
-        have b2 := Nat.le_trans (ih2.1 h12.2) (Nat.mul_le_mul_left _ (by omega : S + qSize (ψ.inst xs) ≤ S + Q))
+        have b1 := eval_sub_le (b := qSize (ψ.inst xs)) (ih1.1 h12.1)
+        have b2 := eval_sub_leR (a := qSize (φ.inst xs)) (ih2.1 h12.2)
         simp only [g0StarBoolEval, gStarSize, BoolForm.size, BoolForm.inst, qSize]
-        change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q)
-        rw [hDist]
-        have hRoot : seqSize (posLits v xs ++ Γ)
-            (QForm.and (φ.inst xs) (ψ.inst xs) :: (negLits v xs ++ Δ)) ≤ S + Q := by
-          simp only [S, Q, seqSize, qListSize, qSize]; omega
-        exact Nat.le_trans (Nat.add_le_add hRoot (Nat.add_le_add b1 b2)) (by omega)
+        change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q); rw [hDist]
+        refine eval_bin1 ?_ b1 b2
+        simp only [S, Q, seqSize, qListSize, qSize]; omega
       · simp only [g0StarBoolEval]
         split
         · next hφ =>
-            have b1 := Nat.le_trans (ih1.2 hφ) (Nat.mul_le_mul_left _ (by omega : S + qSize (φ.inst xs) ≤ S + Q))
+            have b1 := eval_sub_le (b := qSize (ψ.inst xs)) (ih1.2 hφ)
             simp only [gStarSize, BoolForm.size, BoolForm.inst, qSize, List.nil_append]
-            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q)
-            rw [hDist]
-            have hR1 : seqSize (QForm.and (φ.inst xs) (ψ.inst xs) :: (posLits v xs ++ Γ))
-                (negLits v xs ++ Δ) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            have hR2 : seqSize (φ.inst xs :: ψ.inst xs :: (posLits v xs ++ Γ)) (negLits v xs ++ Δ) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            have hR3 : seqSize (ψ.inst xs :: φ.inst xs :: (posLits v xs ++ Γ)) (negLits v xs ++ Δ) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            exact Nat.le_trans (Nat.add_le_add hR1 (Nat.add_le_add hR2 (Nat.add_le_add hR3 b1))) (by omega)
+            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q); rw [hDist]
+            refine eval_bin3 ?_ ?_ ?_ (Nat.le_trans b1 (Nat.le_add_right _ _)) <;>
+              (simp only [S, Q, seqSize, qListSize, qSize]; omega)
         · next hφ =>
             have hψ : ψ.eval v = false := by simp only [BoolForm.eval, hφ, Bool.true_and] at hf; exact hf
-            have b2 := Nat.le_trans (ih2.2 hψ) (Nat.mul_le_mul_left _ (by omega : S + qSize (ψ.inst xs) ≤ S + Q))
+            have b2 := eval_sub_leR (a := qSize (φ.inst xs)) (ih2.2 hψ)
             simp only [gStarSize, BoolForm.size, BoolForm.inst, qSize]
-            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q)
-            rw [hDist]
-            have hR1 : seqSize (QForm.and (φ.inst xs) (ψ.inst xs) :: (posLits v xs ++ Γ))
-                (negLits v xs ++ Δ) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            have hR2 : seqSize (φ.inst xs :: ψ.inst xs :: (posLits v xs ++ Γ)) (negLits v xs ++ Δ) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            exact Nat.le_trans (Nat.add_le_add hR1 (Nat.add_le_add hR2 b2)) (by omega)
+            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q); rw [hDist]
+            refine eval_bin2 ?_ ?_ (Nat.le_trans b2 (Nat.le_add_left _ _)) <;>
+              (simp only [S, Q, seqSize, qListSize, qSize]; omega)
   | .or φ ψ, Γ, Δ => by
       have ih1 := g0StarBoolEval_size v xs φ Γ Δ
       have ih2 := g0StarBoolEval_size v xs ψ Γ Δ
       set S := seqSize (posLits v xs ++ Γ) (negLits v xs ++ Δ)
       set Q := qSize (φ.inst xs) + qSize (ψ.inst xs) + 1
-      have hDist : 3 * (φ.size + ψ.size + 1) * (S + Q) =
-          3 * φ.size * (S + Q) + 3 * ψ.size * (S + Q) + 3 * (S + Q) := by
-        simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one]; omega
+      have hDist := three_mul_bin φ.size ψ.size (S + Q)
       refine ⟨fun ht => ?_, fun hf => ?_⟩
       · simp only [g0StarBoolEval]
         split
         · next hφ =>
-            have b1 := Nat.le_trans (ih1.1 hφ) (Nat.mul_le_mul_left _ (by omega : S + qSize (φ.inst xs) ≤ S + Q))
+            have b1 := eval_sub_le (b := qSize (ψ.inst xs)) (ih1.1 hφ)
             simp only [gStarSize, BoolForm.size, BoolForm.inst, qSize, List.nil_append]
-            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q)
-            rw [hDist]
-            have hR1 : seqSize (posLits v xs ++ Γ)
-                (QForm.or (φ.inst xs) (ψ.inst xs) :: (negLits v xs ++ Δ)) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            have hR2 : seqSize (posLits v xs ++ Γ) (φ.inst xs :: ψ.inst xs :: (negLits v xs ++ Δ)) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            have hR3 : seqSize (posLits v xs ++ Γ) (ψ.inst xs :: φ.inst xs :: (negLits v xs ++ Δ)) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            exact Nat.le_trans (Nat.add_le_add hR1 (Nat.add_le_add hR2 (Nat.add_le_add hR3 b1))) (by omega)
+            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q); rw [hDist]
+            refine eval_bin3 ?_ ?_ ?_ (Nat.le_trans b1 (Nat.le_add_right _ _)) <;>
+              (simp only [S, Q, seqSize, qListSize, qSize]; omega)
         · next hφ =>
             have hψ : ψ.eval v = true := by simp only [BoolForm.eval, hφ, Bool.false_or] at ht; exact ht
-            have b2 := Nat.le_trans (ih2.1 hψ) (Nat.mul_le_mul_left _ (by omega : S + qSize (ψ.inst xs) ≤ S + Q))
+            have b2 := eval_sub_leR (a := qSize (φ.inst xs)) (ih2.1 hψ)
             simp only [gStarSize, BoolForm.size, BoolForm.inst, qSize]
-            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q)
-            rw [hDist]
-            have hR1 : seqSize (posLits v xs ++ Γ)
-                (QForm.or (φ.inst xs) (ψ.inst xs) :: (negLits v xs ++ Δ)) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            have hR2 : seqSize (posLits v xs ++ Γ) (φ.inst xs :: ψ.inst xs :: (negLits v xs ++ Δ)) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            exact Nat.le_trans (Nat.add_le_add hR1 (Nat.add_le_add hR2 b2)) (by omega)
+            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q); rw [hDist]
+            refine eval_bin2 ?_ ?_ (Nat.le_trans b2 (Nat.le_add_left _ _)) <;>
+              (simp only [S, Q, seqSize, qListSize, qSize]; omega)
       · have h12 := Bool.or_eq_false_iff.mp hf
-        have b1 := Nat.le_trans (ih1.2 h12.1) (Nat.mul_le_mul_left _ (by omega : S + qSize (φ.inst xs) ≤ S + Q))
-        have b2 := Nat.le_trans (ih2.2 h12.2) (Nat.mul_le_mul_left _ (by omega : S + qSize (ψ.inst xs) ≤ S + Q))
+        have b1 := eval_sub_le (b := qSize (ψ.inst xs)) (ih1.2 h12.1)
+        have b2 := eval_sub_leR (a := qSize (φ.inst xs)) (ih2.2 h12.2)
         simp only [g0StarBoolEval, gStarSize, BoolForm.size, BoolForm.inst, qSize]
-        change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q)
-        rw [hDist]
-        have hRoot : seqSize (QForm.or (φ.inst xs) (ψ.inst xs) :: (posLits v xs ++ Γ)) (negLits v xs ++ Δ) ≤ S + Q := by
-          simp only [S, Q, seqSize, qListSize, qSize]; omega
-        exact Nat.le_trans (Nat.add_le_add hRoot (Nat.add_le_add b1 b2)) (by omega)
+        change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q); rw [hDist]
+        refine eval_bin1 ?_ b1 b2
+        simp only [S, Q, seqSize, qListSize, qSize]; omega
   | .imp φ ψ, Γ, Δ => by
       have ih1 := g0StarBoolEval_size v xs φ Γ Δ
       have ih2 := g0StarBoolEval_size v xs ψ Γ Δ
       set S := seqSize (posLits v xs ++ Γ) (negLits v xs ++ Δ)
       set Q := qSize (φ.inst xs) + qSize (ψ.inst xs) + 1
-      have hDist : 3 * (φ.size + ψ.size + 1) * (S + Q) =
-          3 * φ.size * (S + Q) + 3 * ψ.size * (S + Q) + 3 * (S + Q) := by
-        simp only [Nat.mul_add, Nat.add_mul, Nat.mul_one]; omega
+      have hDist := three_mul_bin φ.size ψ.size (S + Q)
       refine ⟨fun ht => ?_, fun hf => ?_⟩
       · simp only [g0StarBoolEval]
         split
         · next hφ =>
-            have b1 := Nat.le_trans (ih1.2 hφ) (Nat.mul_le_mul_left _ (by omega : S + qSize (φ.inst xs) ≤ S + Q))
+            have b1 := eval_sub_le (b := qSize (ψ.inst xs)) (ih1.2 hφ)
             simp only [gStarSize, BoolForm.size, BoolForm.inst, qSize]
-            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q)
-            rw [hDist]
-            have hR1 : seqSize (posLits v xs ++ Γ)
-                (QForm.imp (φ.inst xs) (ψ.inst xs) :: (negLits v xs ++ Δ)) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            have hR2 : seqSize (φ.inst xs :: (posLits v xs ++ Γ)) (ψ.inst xs :: (negLits v xs ++ Δ)) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            exact Nat.le_trans (Nat.add_le_add hR1 (Nat.add_le_add hR2 b1)) (by omega)
+            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q); rw [hDist]
+            refine eval_bin2 ?_ ?_ (Nat.le_trans b1 (Nat.le_add_right _ _)) <;>
+              (simp only [S, Q, seqSize, qListSize, qSize]; omega)
         · next hφ =>
             have hψ : ψ.eval v = true := by
               simp only [BoolForm.eval, hφ, Bool.not_true, Bool.false_or] at ht; exact ht
-            have b2 := Nat.le_trans (ih2.1 hψ) (Nat.mul_le_mul_left _ (by omega : S + qSize (ψ.inst xs) ≤ S + Q))
+            have b2 := eval_sub_leR (a := qSize (φ.inst xs)) (ih2.1 hψ)
             simp only [gStarSize, BoolForm.size, BoolForm.inst, qSize]
-            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q)
-            rw [hDist]
-            have hR1 : seqSize (posLits v xs ++ Γ)
-                (QForm.imp (φ.inst xs) (ψ.inst xs) :: (negLits v xs ++ Δ)) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            have hR2 : seqSize (φ.inst xs :: (posLits v xs ++ Γ)) (ψ.inst xs :: (negLits v xs ++ Δ)) ≤ S + Q := by
-              simp only [S, Q, seqSize, qListSize, qSize]; omega
-            exact Nat.le_trans (Nat.add_le_add hR1 (Nat.add_le_add hR2 b2)) (by omega)
+            change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q); rw [hDist]
+            refine eval_bin2 ?_ ?_ (Nat.le_trans b2 (Nat.le_add_left _ _)) <;>
+              (simp only [S, Q, seqSize, qListSize, qSize]; omega)
       · have h12 : φ.eval v = true ∧ ψ.eval v = false := by
           simp only [BoolForm.eval, Bool.or_eq_false_iff, Bool.not_eq_false'] at hf; exact hf
-        have b1 := Nat.le_trans (ih1.1 h12.1) (Nat.mul_le_mul_left _ (by omega : S + qSize (φ.inst xs) ≤ S + Q))
-        have b2 := Nat.le_trans (ih2.2 h12.2) (Nat.mul_le_mul_left _ (by omega : S + qSize (ψ.inst xs) ≤ S + Q))
+        have b1 := eval_sub_le (b := qSize (ψ.inst xs)) (ih1.1 h12.1)
+        have b2 := eval_sub_leR (a := qSize (φ.inst xs)) (ih2.2 h12.2)
         simp only [g0StarBoolEval, gStarSize, BoolForm.size, BoolForm.inst, qSize]
-        change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q)
-        rw [hDist]
-        have hRoot : seqSize (QForm.imp (φ.inst xs) (ψ.inst xs) :: (posLits v xs ++ Γ))
-            (negLits v xs ++ Δ) ≤ S + Q := by
-          simp only [S, Q, seqSize, qListSize, qSize]; omega
-        exact Nat.le_trans (Nat.add_le_add hRoot (Nat.add_le_add b1 b2)) (by omega)
+        change _ ≤ 3 * (φ.size + ψ.size + 1) * (S + Q); rw [hDist]
+        refine eval_bin1 ?_ b1 b2
+        simp only [S, Q, seqSize, qListSize, qSize]; omega
 
 /-- Decidable semantic check whether a `BoolForm k` sequent `Γs ⊢ Δs` holds under valuation `v`. -/
 def boolSeqHoldsAt {k : Nat} (v : Fin k → Bool) (Γs Δs : List (BoolForm k)) : Bool :=
@@ -1539,6 +1473,16 @@ def g0StarOfBoolValid {k : Nat} (xs : Fin k → QForm) (hQF : ∀ j, IsQFree (xs
   g0StarCutElimBool xs hQF (Γs.map (BoolForm.inst xs) ++ Γ) (Δs.map (BoolForm.inst xs) ++ Δ)
     (fun v => g0StarBoolSeqAt v xs Γs Δs Γ Δ (hValid v))
 
+private theorem posNegLits_length_le :
+    ∀ {m : Nat} (w : Fin m → Bool) (ys : Fin m → QForm),
+      (posLits w ys).length ≤ m ∧ (negLits w ys).length ≤ m
+  | 0, _, _ => ⟨Nat.le_refl 0, Nat.le_refl 0⟩
+  | _ + 1, w, ys => by
+      have ih := posNegLits_length_le (fun j => w j.succ) (fun j => ys j.succ)
+      simp only [posLits, negLits, List.length_append]
+      cases w 0 <;> simp only [Bool.false_eq_true, ↓reduceIte, List.length_singleton, List.length_nil] <;>
+        exact ⟨by omega, by omega⟩
+
 /-- Auxiliary size bound for `g0StarCutElimBool` when every valuation leaf has size `≤ B` and every
 atom `xs j` has `qSize (xs j) ≤ A`. -/
 theorem g0StarCutElimBool_size :
@@ -1560,54 +1504,28 @@ theorem g0StarCutElimBool_size :
       have h0 : qSize (xs 0) ≤ A := hxs 0
       have hS_t : seqSize (xs 0 :: Γ) Δ ≤ S + A := by simp only [S, seqSize, qListSize]; omega
       have hS_f : seqSize Γ (xs 0 :: Δ) ≤ S + A := by simp only [S, seqSize, qListSize]; omega
-      have hLenPos : ∀ v' : Fin k → Bool, (posLits v' (fun j => xs j.succ)).length ≤ k := by
-        intro v'
-        have hgen : ∀ {m : Nat} (w : Fin m → Bool) (ys : Fin m → QForm), (posLits w ys).length ≤ m := by
-          intro m
-          induction m with
-          | zero => intro _ _; exact Nat.le_refl 0
-          | succ m' ih =>
-              intro w ys; simp only [posLits, List.length_append]
-              have := ih (fun j => w j.succ) (fun j => ys j.succ)
-              cases w 0 <;> simp only [Bool.false_eq_true, ↓reduceIte, List.length_singleton, List.length_nil] <;> omega
-        exact hgen v' _
-      have hLenNeg : ∀ v' : Fin k → Bool, (negLits v' (fun j => xs j.succ)).length ≤ k := by
-        intro v'
-        have hgen : ∀ {m : Nat} (w : Fin m → Bool) (ys : Fin m → QForm), (negLits w ys).length ≤ m := by
-          intro m
-          induction m with
-          | zero => intro _ _; exact Nat.le_refl 0
-          | succ m' ih =>
-              intro w ys; simp only [negLits, List.length_append]
-              have := ih (fun j => w j.succ) (fun j => ys j.succ)
-              cases w 0 <;> simp only [Bool.false_eq_true, ↓reduceIte, List.length_singleton, List.length_nil] <;> omega
-        exact hgen v' _
       have hBt : ∀ v' : Fin k → Bool, gStarSize (g0StarStepTrue xs Γ Δ h v') ≤ B + k * M := by
         intro v'
-        dsimp only [g0StarStepTrue]
-        rw [gStarSize_castL]
+        dsimp only [g0StarStepTrue]; rw [gStarSize_castL]
         refine Nat.le_trans (gStarMoveLRight_size [] (xs 0) (posLits v' (fun j => xs j.succ)) (suf := Γ) _) ?_
         simp only [gStarSize_castL, gStarSize_castR]
         have hPN := qListSize_posLits_add_negLits v' (fun j => xs j.succ) A (fun j => hxs j.succ)
         have hSeq : seqSize ([] ++ posLits v' (fun j => xs j.succ) ++ [xs 0] ++ Γ)
             (negLits v' (fun j => xs j.succ) ++ Δ) ≤ M := by
           simp only [M, S, seqSize, List.nil_append, qListSize_append, qListSize, Nat.add_mul, Nat.one_mul]; omega
-        have hProd := Nat.mul_le_mul (hLenPos v') hSeq
-        have hBv := hB (Fin.cases true v')
-        omega
+        have hProd := Nat.mul_le_mul (posNegLits_length_le v' (fun j => xs j.succ)).1 hSeq
+        have hBv := hB (Fin.cases true v'); omega
       have hBf : ∀ v' : Fin k → Bool, gStarSize (g0StarStepFalse xs Γ Δ h v') ≤ B + k * M := by
         intro v'
-        dsimp only [g0StarStepFalse]
-        rw [gStarSize_castR]
+        dsimp only [g0StarStepFalse]; rw [gStarSize_castR]
         refine Nat.le_trans (gStarMoveRRight_size [] (xs 0) (negLits v' (fun j => xs j.succ)) (suf := Δ) _) ?_
         simp only [gStarSize_castL, gStarSize_castR]
         have hPN := qListSize_posLits_add_negLits v' (fun j => xs j.succ) A (fun j => hxs j.succ)
         have hSeq : seqSize (posLits v' (fun j => xs j.succ) ++ Γ)
             ([] ++ negLits v' (fun j => xs j.succ) ++ [xs 0] ++ Δ) ≤ M := by
           simp only [M, S, seqSize, List.nil_append, qListSize_append, qListSize, Nat.add_mul, Nat.one_mul]; omega
-        have hProd := Nat.mul_le_mul (hLenNeg v') hSeq
-        have hBv := hB (Fin.cases false v')
-        omega
+        have hProd := Nat.mul_le_mul (posNegLits_length_le v' (fun j => xs j.succ)).2 hSeq
+        have hBv := hB (Fin.cases false v'); omega
       have ihT := g0StarCutElimBool_size (fun j => xs j.succ) (fun j => hQF j.succ) (xs 0 :: Γ) Δ
         (B + k * M) A (fun j => hxs j.succ) (g0StarStepTrue xs Γ Δ h) hBt
       have ihF := g0StarCutElimBool_size (fun j => xs j.succ) (fun j => hQF j.succ) Γ (xs 0 :: Δ)
@@ -1721,6 +1639,18 @@ theorem boolSeqValidAll_sound :
       · exact hSub false h.1
       · exact hSub true h.2
 
+private theorem boolSeqBranch_le {p a b m M A S0 S1 dL k Klen : Nat}
+    (h1 : p ≤ a + (2 * b + 1) * S1) (h2 : a ≤ 3 * m * S0)
+    (hm : m ≤ M) (hS0 : S0 ≤ dL + (k + M) * A) (hS1 : S1 ≤ dL + (k + M) * A) (hB : b ≤ Klen) :
+    p ≤ (3 * M + 2 * Klen + 1) * (dL + (k + M) * A) := by
+  have hA1 := Nat.le_trans h2 (Nat.mul_le_mul (Nat.mul_le_mul_left 3 hm) hS0)
+  have hA2 := Nat.mul_le_mul (by omega : 2 * b + 1 ≤ 2 * Klen + 1) hS1
+  have hSplit : (3 * M + 2 * Klen + 1) * (dL + (k + M) * A) =
+      3 * M * (dL + (k + M) * A) + (2 * Klen + 1) * (dL + (k + M) * A) := by
+    simp only [Nat.add_mul, Nat.one_mul, Nat.add_assoc]
+  rw [hSplit]
+  exact Nat.le_trans h1 (Nat.add_le_add hA1 hA2)
+
 private theorem g0StarBoolSeqAt_size {k : Nat} (v : Fin k → Bool) (xs : Fin k → QForm)
     (Γs Δs : List (BoolForm k)) (Γ Δ : List QForm) (h : boolSeqHoldsAt v Γs Δs = true)
     (A M : Nat) (hA : 1 ≤ A) (hxs : ∀ j, qSize (xs j) ≤ A)
@@ -1733,82 +1663,40 @@ private theorem g0StarBoolSeqAt_size {k : Nat} (v : Fin k → Bool) (xs : Fin k 
   set Δ' := Δs.map (BoolForm.inst xs) ++ Δ
   set S := seqSize Γ' Δ'
   have hPN := qListSize_posLits_add_negLits v xs A hxs
-  have hLenPos : (posLits v xs).length ≤ k := by
-    have hgen : ∀ {m : Nat} (w : Fin m → Bool) (ys : Fin m → QForm), (posLits w ys).length ≤ m := by
-      intro m; induction m with
-      | zero => intro _ _; exact Nat.le_refl 0
-      | succ m' ih =>
-          intro w ys; simp only [posLits, List.length_append]
-          have := ih (fun j => w j.succ) (fun j => ys j.succ)
-          cases w 0 <;> simp only [Bool.false_eq_true, ↓reduceIte, List.length_singleton, List.length_nil] <;> omega
-    exact hgen v xs
-  have hLenNeg : (negLits v xs).length ≤ k := by
-    have hgen : ∀ {m : Nat} (w : Fin m → Bool) (ys : Fin m → QForm), (negLits w ys).length ≤ m := by
-      intro m; induction m with
-      | zero => intro _ _; exact Nat.le_refl 0
-      | succ m' ih =>
-          intro w ys; simp only [negLits, List.length_append]
-          have := ih (fun j => w j.succ) (fun j => ys j.succ)
-          cases w 0 <;> simp only [Bool.false_eq_true, ↓reduceIte, List.length_singleton, List.length_nil] <;> omega
-    exact hgen v xs
+  have hLenPos : (posLits v xs).length ≤ k := (posNegLits_length_le v xs).1
+  have hLenNeg : (negLits v xs).length ≤ k := (posNegLits_length_le v xs).2
   split
   · next g hL =>
       have hgMem : g ∈ Γs := List.mem_of_find?_eq_some hL
       have hgFalse : g.eval v = false := by
         have := List.find?_some hL; simpa only [Bool.not_eq_true'] using this
-      have hgSz : g.size ≤ M := hM.1 g hgMem
       have hqSz : qSize (g.inst xs) ≤ M * A :=
-        Nat.le_trans (BoolForm.qSize_inst_le xs A hA hxs g) (Nat.mul_le_mul_right A hgSz)
+        Nat.le_trans (BoolForm.qSize_inst_le xs A hA hxs g) (Nat.mul_le_mul_right A (hM.1 g hgMem))
       have hIn : g.inst xs ∈ posLits v xs ++ Γ' :=
         List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨g, hgMem, rfl⟩))
-      set d0 := (g0StarBoolEval v xs g Γ' Δ').2 hgFalse
-      have h1 := gStarContractIntoL_size hIn d0
-      have h2 := (g0StarBoolEval_size v xs g Γ' Δ').2 hgFalse
-      have hSeq : seqSize (posLits v xs ++ Γ') (negLits v xs ++ Δ') + qSize (g.inst xs) ≤
-          S + (k + M) * A := by
-        simp only [S, seqSize, qListSize_append, Nat.add_mul]; omega
-      have hSeq2 : seqSize (g.inst xs :: (posLits v xs ++ Γ')) (negLits v xs ++ Δ') ≤
-          S + (k + M) * A := by
-        simp only [S, seqSize, qListSize_append, qListSize, Nat.add_mul]; omega
-      have hLlen : (posLits v xs ++ Γ').length ≤ k + Γs.length + Δs.length + Γ.length + Δ.length := by
-        simp only [Γ', List.length_append, List.length_map]; omega
-      have hA1 : 3 * g.size * (seqSize (posLits v xs ++ Γ') (negLits v xs ++ Δ') + qSize (g.inst xs)) ≤
-          3 * M * (S + (k + M) * A) := Nat.mul_le_mul (by omega) hSeq
-      have hA2 : (2 * (posLits v xs ++ Γ').length + 1) *
-            seqSize (g.inst xs :: (posLits v xs ++ Γ')) (negLits v xs ++ Δ') ≤
-          (2 * (k + Γs.length + Δs.length + Γ.length + Δ.length) + 1) * (S + (k + M) * A) :=
-        Nat.mul_le_mul (by omega) hSeq2
-      rw [Nat.add_assoc, Nat.add_mul]
-      exact Nat.le_trans h1 (Nat.add_le_add (Nat.le_trans h2 hA1) hA2)
+      rw [Nat.add_assoc]
+      refine boolSeqBranch_le (A := A) (M := M) (dL := S) (k := k)
+        (Klen := k + Γs.length + Δs.length + Γ.length + Δ.length)
+        (gStarContractIntoL_size hIn _) ((g0StarBoolEval_size v xs g Γ' Δ').2 hgFalse)
+        (hM.1 g hgMem) (by simp only [S, Γ', Δ', seqSize, qListSize_append, Nat.add_mul]; omega)
+        (by simp only [S, Γ', Δ', seqSize, qListSize_append, qListSize, Nat.add_mul]; omega)
+        (by simp only [Γ', List.length_append, List.length_map]; omega)
   · next hL =>
       split
       · next d hR =>
           have hdMem : d ∈ Δs := List.mem_of_find?_eq_some hR
           have hdTrue : d.eval v = true := List.find?_some hR
-          have hdSz : d.size ≤ M := hM.2 d hdMem
           have hqSz : qSize (d.inst xs) ≤ M * A :=
-            Nat.le_trans (BoolForm.qSize_inst_le xs A hA hxs d) (Nat.mul_le_mul_right A hdSz)
+            Nat.le_trans (BoolForm.qSize_inst_le xs A hA hxs d) (Nat.mul_le_mul_right A (hM.2 d hdMem))
           have hIn : d.inst xs ∈ negLits v xs ++ Δ' :=
             List.mem_append_right _ (List.mem_append_left _ (List.mem_map.mpr ⟨d, hdMem, rfl⟩))
-          set d0 := (g0StarBoolEval v xs d Γ' Δ').1 hdTrue
-          have h1 := gStarContractIntoR_size hIn d0
-          have h2 := (g0StarBoolEval_size v xs d Γ' Δ').1 hdTrue
-          have hSeq : seqSize (posLits v xs ++ Γ') (negLits v xs ++ Δ') + qSize (d.inst xs) ≤
-              S + (k + M) * A := by
-            simp only [S, seqSize, qListSize_append, Nat.add_mul]; omega
-          have hSeq2 : seqSize (posLits v xs ++ Γ') (d.inst xs :: (negLits v xs ++ Δ')) ≤
-              S + (k + M) * A := by
-            simp only [S, seqSize, qListSize_append, qListSize, Nat.add_mul]; omega
-          have hLlen : (negLits v xs ++ Δ').length ≤ k + Γs.length + Δs.length + Γ.length + Δ.length := by
-            simp only [Δ', List.length_append, List.length_map]; omega
-          have hA1 : 3 * d.size * (seqSize (posLits v xs ++ Γ') (negLits v xs ++ Δ') + qSize (d.inst xs)) ≤
-              3 * M * (S + (k + M) * A) := Nat.mul_le_mul (by omega) hSeq
-          have hA2 : (2 * (negLits v xs ++ Δ').length + 1) *
-                seqSize (posLits v xs ++ Γ') (d.inst xs :: (negLits v xs ++ Δ')) ≤
-              (2 * (k + Γs.length + Δs.length + Γ.length + Δ.length) + 1) * (S + (k + M) * A) :=
-            Nat.mul_le_mul (by omega) hSeq2
-          rw [Nat.add_assoc, Nat.add_mul]
-          exact Nat.le_trans h1 (Nat.add_le_add (Nat.le_trans h2 hA1) hA2)
+          rw [Nat.add_assoc]
+          refine boolSeqBranch_le (A := A) (M := M) (dL := S) (k := k)
+            (Klen := k + Γs.length + Δs.length + Γ.length + Δ.length)
+            (gStarContractIntoR_size hIn _) ((g0StarBoolEval_size v xs d Γ' Δ').1 hdTrue)
+            (hM.2 d hdMem) (by simp only [S, Γ', Δ', seqSize, qListSize_append, Nat.add_mul]; omega)
+            (by simp only [S, Γ', Δ', seqSize, qListSize_append, qListSize, Nat.add_mul]; omega)
+            (by simp only [Δ', List.length_append, List.length_map]; omega)
       · next hR =>
           exfalso
           have h1 : Γs.any (fun g => !(g.eval v)) = false := by
@@ -1894,6 +1782,42 @@ private theorem qListSize_map_inst_le {k : Nat} (xs : Fin k → QForm) (A M : Na
       simp only [List.map_cons, qListSize, List.length_cons, Nat.add_mul, Nat.one_mul]
       omega
 
+private theorem g0StarRuleCore_size {k : Nat} (xs : Fin k → QForm) (hQF : ∀ j, IsQFree (xs j) = true)
+    (Γs Δs : List (BoolForm k)) (Γ Δ : List QForm)
+    (hValid : boolSeqValidAll Γs Δs = true) (hIn : ∀ g ∈ Γs, g.inst xs ∈ Γ)
+    (A M : Nat) (hA : 1 ≤ A) (hxs : ∀ j, qSize (xs j) ≤ A)
+    (hM : (∀ g ∈ Γs, g.size ≤ M) ∧ (∀ d ∈ Δs, d.size ≤ M)) :
+    gStarSize (gStarAbsorbPrefixL (Γs.map (BoolForm.inst xs))
+        (fun _ hf => by rcases List.mem_map.mp hf with ⟨g, hg, rfl⟩; exact hIn g hg)
+        (g0StarOfBoolValid xs hQF Γs Δs Γ Δ (boolSeqValidAll_sound hValid))) ≤
+      (2 ^ k * (3 * M + 2 * (k + Γs.length + Δs.length + Γ.length + Δ.length) + 1 + (k * k + k)) +
+        Γs.length * (2 * (Γs.length + Γ.length) + 1)) *
+        (seqSize Γ (Δs.map (BoolForm.inst xs) ++ Δ) + (k + (Γs.length + 1) * M) * A) := by
+  set Γp := Γs.map (BoolForm.inst xs)
+  set Δp := Δs.map (BoolForm.inst xs) ++ Δ
+  have h1 := gStarAbsorbPrefixL_size Γp
+    (fun f hf => by rcases List.mem_map.mp hf with ⟨g, hg, rfl⟩; exact hIn g hg)
+    (g0StarOfBoolValid xs hQF Γs Δs Γ Δ (boolSeqValidAll_sound hValid))
+  have h2 := g0StarOfBoolValid_size xs hQF Γs Δs Γ Δ (boolSeqValidAll_sound hValid) A M hA hxs hM
+  have hLen : Γp.length = Γs.length := List.length_map ..
+  have hQ : qListSize Γp ≤ Γs.length * (M * A) := qListSize_map_inst_le xs A M hA hxs Γs hM.1
+  set S := seqSize Γ Δp
+  have hS1 : seqSize (Γp ++ Γ) Δp + (k + M) * A ≤ S + (k + (Γs.length + 1) * M) * A := by
+    have hMul : Γs.length * (M * A) + (k + M) * A = (k + (Γs.length + 1) * M) * A := by
+      simp only [Nat.add_mul, Nat.one_mul, Nat.mul_assoc]; omega
+    simp only [S, seqSize, qListSize_append] at hQ ⊢; omega
+  have hS2 : seqSize (Γp ++ Γ) Δp ≤ S + (k + (Γs.length + 1) * M) * A := by omega
+  have hB1 : gStarSize (g0StarOfBoolValid xs hQF Γs Δs Γ Δ (boolSeqValidAll_sound hValid)) ≤
+      2 ^ k * (3 * M + 2 * (k + Γs.length + Δs.length + Γ.length + Δ.length) + 1 + (k * k + k)) *
+        (S + (k + (Γs.length + 1) * M) * A) := by
+    rw [Nat.mul_assoc]
+    exact Nat.le_trans h2 (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ hS1))
+  have hB2 : Γp.length * (2 * (Γp.length + Γ.length) + 1) * seqSize (Γp ++ Γ) Δp ≤
+      Γs.length * (2 * (Γs.length + Γ.length) + 1) * (S + (k + (Γs.length + 1) * M) * A) := by
+    rw [hLen]; exact Nat.mul_le_mul_left _ hS2
+  rw [Nat.add_mul]
+  exact Nat.le_trans h1 (Nat.add_le_add hB1 hB2)
+
 /-- Uniform linear-in-`seqSize` size bound for `g0StarRule`. -/
 theorem g0StarRule_size {k : Nat} (xs : Fin k → QForm) (hQF : ∀ j, IsQFree (xs j) = true)
     (Γs : List (BoolForm k)) (goal : BoolForm k) (Γ Δ : List QForm)
@@ -1903,37 +1827,9 @@ theorem g0StarRule_size {k : Nat} (xs : Fin k → QForm) (hQF : ∀ j, IsQFree (
     gStarSize (g0StarRule xs hQF Γs goal Γ Δ hValid hIn) ≤
       (2 ^ k * (3 * M + 2 * (k + Γs.length + 1 + Γ.length + Δ.length) + 1 + (k * k + k)) +
         Γs.length * (2 * (Γs.length + Γ.length) + 1)) *
-        (seqSize Γ (goal.inst xs :: Δ) + (k + (Γs.length + 1) * M) * A) := by
-  dsimp only [g0StarRule]
-  set Γp := Γs.map (BoolForm.inst xs)
-  have h1 := gStarAbsorbPrefixL_size Γp
-    (fun f hf => by rcases List.mem_map.mp hf with ⟨g, hg, rfl⟩; exact hIn g hg)
-    (g0StarOfBoolValid xs hQF Γs [goal] Γ Δ (boolSeqValidAll_sound hValid))
-  have h2 := g0StarOfBoolValid_size xs hQF Γs [goal] Γ Δ (boolSeqValidAll_sound hValid) A M hA hxs
+        (seqSize Γ (goal.inst xs :: Δ) + (k + (Γs.length + 1) * M) * A) :=
+  g0StarRuleCore_size xs hQF Γs [goal] Γ Δ hValid hIn A M hA hxs
     ⟨hM.1, fun d hd => by rcases List.mem_singleton.mp hd with rfl; exact hM.2⟩
-  have hLen : Γp.length = Γs.length := List.length_map ..
-  have hQ : qListSize Γp ≤ Γs.length * (M * A) := qListSize_map_inst_le xs A M hA hxs Γs hM.1
-  set S := seqSize Γ (goal.inst xs :: Δ)
-  have hS1 : seqSize (Γp ++ Γ) (goal.inst xs :: Δ) + (k + M) * A ≤
-      S + (k + (Γs.length + 1) * M) * A := by
-    have hMul : Γs.length * (M * A) + (k + M) * A = (k + (Γs.length + 1) * M) * A := by
-      simp only [Nat.add_mul, Nat.one_mul, Nat.mul_assoc]; omega
-    simp only [S, seqSize, qListSize_append] at hQ ⊢
-    omega
-  have hS2 : seqSize (Γp ++ Γ) (goal.inst xs :: Δ) ≤ S + (k + (Γs.length + 1) * M) * A := by
-    omega
-  have hB1 : gStarSize (g0StarOfBoolValid xs hQF Γs [goal] Γ Δ (boolSeqValidAll_sound hValid)) ≤
-      2 ^ k * (3 * M + 2 * (k + Γs.length + 1 + Γ.length + Δ.length) + 1 + (k * k + k)) *
-        (S + (k + (Γs.length + 1) * M) * A) := by
-    rw [Nat.mul_assoc]
-    refine Nat.le_trans h2 (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ ?_))
-    simpa only [List.map_cons, List.map_nil, List.cons_append, List.nil_append] using hS1
-  have hB2 : Γp.length * (2 * (Γp.length + Γ.length) + 1) * seqSize (Γp ++ Γ) (goal.inst xs :: Δ) ≤
-      Γs.length * (2 * (Γs.length + Γ.length) + 1) * (S + (k + (Γs.length + 1) * M) * A) := by
-    rw [hLen]
-    exact Nat.mul_le_mul_left _ hS2
-  rw [Nat.add_mul]
-  exact Nat.le_trans h1 (Nat.add_le_add hB1 hB2)
 
 /-- Uniform linear-in-`seqSize` size bound for `g0StarRuleBot`. -/
 theorem g0StarRuleBot_size {k : Nat} (xs : Fin k → QForm) (hQF : ∀ j, IsQFree (xs j) = true)
@@ -1943,35 +1839,8 @@ theorem g0StarRuleBot_size {k : Nat} (xs : Fin k → QForm) (hQF : ∀ j, IsQFre
     gStarSize (g0StarRuleBot xs hQF Γs Γ Δ hValid hIn) ≤
       (2 ^ k * (3 * M + 2 * (k + Γs.length + 0 + Γ.length + Δ.length) + 1 + (k * k + k)) +
         Γs.length * (2 * (Γs.length + Γ.length) + 1)) *
-        (seqSize Γ Δ + (k + (Γs.length + 1) * M) * A) := by
-  dsimp only [g0StarRuleBot]
-  set Γp := Γs.map (BoolForm.inst xs)
-  have h1 := gStarAbsorbPrefixL_size Γp
-    (fun f hf => by rcases List.mem_map.mp hf with ⟨g, hg, rfl⟩; exact hIn g hg)
-    (g0StarOfBoolValid xs hQF Γs [] Γ Δ (boolSeqValidAll_sound hValid))
-  have h2 := g0StarOfBoolValid_size xs hQF Γs [] Γ Δ (boolSeqValidAll_sound hValid) A M hA hxs
-    ⟨hM, fun _ h => nomatch h⟩
-  have hLen : Γp.length = Γs.length := List.length_map ..
-  have hQ : qListSize Γp ≤ Γs.length * (M * A) := qListSize_map_inst_le xs A M hA hxs Γs hM
-  set S := seqSize Γ Δ
-  have hS1 : seqSize (Γp ++ Γ) Δ + (k + M) * A ≤ S + (k + (Γs.length + 1) * M) * A := by
-    have hMul : Γs.length * (M * A) + (k + M) * A = (k + (Γs.length + 1) * M) * A := by
-      simp only [Nat.add_mul, Nat.one_mul, Nat.mul_assoc]; omega
-    simp only [S, seqSize, qListSize_append] at hQ ⊢
-    omega
-  have hS2 : seqSize (Γp ++ Γ) Δ ≤ S + (k + (Γs.length + 1) * M) * A := by omega
-  have hB1 : gStarSize (g0StarOfBoolValid xs hQF Γs [] Γ Δ (boolSeqValidAll_sound hValid)) ≤
-      2 ^ k * (3 * M + 2 * (k + Γs.length + 0 + Γ.length + Δ.length) + 1 + (k * k + k)) *
-        (S + (k + (Γs.length + 1) * M) * A) := by
-    rw [Nat.mul_assoc]
-    refine Nat.le_trans h2 (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _ ?_))
-    simpa only [List.map_nil, List.nil_append] using hS1
-  have hB2 : Γp.length * (2 * (Γp.length + Γ.length) + 1) * seqSize (Γp ++ Γ) Δ ≤
-      Γs.length * (2 * (Γs.length + Γ.length) + 1) * (S + (k + (Γs.length + 1) * M) * A) := by
-    rw [hLen]
-    exact Nat.mul_le_mul_left _ hS2
-  rw [Nat.add_mul]
-  exact Nat.le_trans h1 (Nat.add_le_add hB1 hB2)
+        (seqSize Γ Δ + (k + (Γs.length + 1) * M) * A) :=
+  g0StarRuleCore_size xs hQF Γs [] Γ Δ hValid hIn A M hA hxs ⟨hM, fun _ h => nomatch h⟩
 
 /-- Prefix accumulator list `[F (k - 1), ..., F 0]` for continuation-style `G_0^*` cut loops. -/
 def accumList (F : Nat → QForm) : Nat → List QForm
@@ -2071,6 +1940,14 @@ theorem usesVarQ_of_ge_maxFVarList :
 
 /-! ## Section 2: Tseitin Circuit Proof Engine in `G_0^*` & `G_1^*` -/
 
+private theorem substOneFVar_of_unused (u : Nat) (s φ : QForm) (h : usesVarQ u φ = false) :
+    substOneFVar u s φ = φ := by
+  have : substOneFVar u s φ = substFVar QForm.fvar φ := by
+    apply substFVar_congr; intro x hx
+    have hne : x ≠ u := fun hxu => by rw [hxu, h] at hx; exact Bool.noConfusion hx
+    simp [hne]
+  rw [this, substFVar_id]
+
 /-- Single-step existential introduction on the LAST variable `v` of `varRange base (n + 1)`
 with a quantifier-free witness `w` avoiding `base .. base + n - 1`: derives
 `closeExVars (varRange base (n + 1)) (qIff (.fvar (base + n)) w ∧ A)` from `closeExVars (varRange base n) A`. -/
@@ -2126,18 +2003,8 @@ def g1StarCircuitTotalityAux (base : Nat) :
         rw [hVR, closeExVars_append]; rfl
       have hSubNew : openQ 0 w (closeOne 0 newV newBody) = QForm.and (qIff w w) prevDef := by
         rw [openQ_closeOne_eq_substOne newV w 0 newBody hNewBodyLc]
-        have hWId : substOneFVar newV w w = w := by
-          have : substOneFVar newV w w = substFVar QForm.fvar w := by
-            apply substFVar_congr; intro u hu
-            have hne : u ≠ newV := fun h => by rw [h, hNewNotInW] at hu; exact Bool.noConfusion hu
-            simp [hne]
-          rw [this, substFVar_id]
-        have hPId : substOneFVar newV w prevDef = prevDef := by
-          have : substOneFVar newV w prevDef = substFVar QForm.fvar prevDef := by
-            apply substFVar_congr; intro u hu
-            have hne : u ≠ newV := fun h => by rw [h, hNewNotInPrev] at hu; exact Bool.noConfusion hu
-            simp [hne]
-          rw [this, substFVar_id]
+        have hWId : substOneFVar newV w w = w := substOneFVar_of_unused newV w w hNewNotInW
+        have hPId : substOneFVar newV w prevDef = prevDef := substOneFVar_of_unused newV w prevDef hNewNotInPrev
         simp only [newBody, substOneFVar, substFVar, qIff, ↓reduceIte]
         change QForm.and (qIff w (substOneFVar newV w w)) (substOneFVar newV w prevDef) = _
         rw [hWId, hPId]; rfl
@@ -2305,18 +2172,14 @@ theorem g1StarCircuitTotalityAux_size (base : Nat) :
             (Nat.add_le_add (gStarMultiExRSelf_size _ (varRange base n) _) (Nat.le_refl _)) _) _) ?_
       simp only [gStarSize, gStarSize_castR, varRange_length]
       have hnL : n ≤ n * (2 * L + 12) := Nat.le_mul_of_pos_right n (by omega)
+      have hPrevPlusN : qSize prevDef + n ≤ n * (2 * L + 12) + 1 := by
+        have := Nat.mul_le_mul_left n (by omega : 2 * L + 11 ≤ 2 * L + 12)
+        have hadd : n * (2 * L + 10) + n = n * (2 * L + 11) := by simp only [Nat.mul_add]; omega
+        omega
       have hEx1 : seqSize (prevDef :: Γ)
           (QForm.ex (closeOne 0 (base + n) (QForm.and (qIff (.fvar (base + n)) w) prevDef)) :: Δ) + n ≤ 2 * M := by
-        have h1 : qSize prevDef + n ≤ n * (2 * L + 12) + 1 := by
-          have := Nat.mul_le_mul_left n (by omega : 2 * L + 11 ≤ 2 * L + 12)
-          have hadd : n * (2 * L + 10) + n = n * (2 * L + 11) := by simp only [Nat.mul_add]; omega
-          omega
         simp only [seqSize, qListSize, qSize, qSize_closeOne, qIff]; omega
       have hSeqL : seqSize (prevDef :: Γ) (curEx :: Δ) + n ≤ 2 * M := by
-        have h1 : qSize prevDef + n ≤ n * (2 * L + 12) + 1 := by
-          have := Nat.mul_le_mul_left n (by omega : 2 * L + 11 ≤ 2 * L + 12)
-          have hadd : n * (2 * L + 10) + n = n * (2 * L + 11) := by simp only [Nat.mul_add]; omega
-          omega
         simp only [seqSize, qListSize]; omega
       have hMul1 : n * (seqSize (prevDef :: Γ)
           (QForm.ex (closeOne 0 (base + n) (QForm.and (qIff (.fvar (base + n)) w) prevDef)) :: Δ) + n) ≤
@@ -2334,6 +2197,7 @@ theorem g1StarCircuitTotalityAux_size (base : Nat) :
       have hAndSz' : seqSize (prevDef :: Γ) (QForm.and (qIff w w) prevDef :: Δ) +
           (gStarSize (gStarIffRefl (i := 1) (prevDef :: Γ) Δ w) +
             seqSize (prevDef :: Γ) (prevDef :: Δ)) ≤ 9 * M := hAndSz
+      clear * - hAndSz' hMul1 hMul2 hDist4n hGoalAlg hCutS1 hCutS2 hCutS3 hIhM hEx1
       change 2 * M + (2 * M + (2 * M + (n + 1) * (4 * n + 15) * M) +
           (seqSize (prevDef :: Γ)
               (QForm.ex (closeOne 0 (base + n) (QForm.and (qIff (.fvar (base + n)) w) prevDef)) :: Δ) +
@@ -2482,6 +2346,123 @@ def GateMatch.leafSizeLe {op₁ op₂ : GateOp} {Γ Δ : List QForm} (B : Nat) :
   | .eq _ => True
   | .inputCongr _ _ _ _ d => gStarSize d ≤ B
 
+private theorem qfree_vec2 {x0 x1 : QForm} (h0 : IsQFree x0 = true) (h1 : IsQFree x1 = true) :
+    ∀ r : Fin 2, IsQFree (![x0, x1] r) = true
+  | ⟨0, _⟩ => h0 | ⟨1, _⟩ => h1
+
+private theorem qfree_vec3 {x0 x1 x2 : QForm}
+    (h0 : IsQFree x0 = true) (h1 : IsQFree x1 = true) (h2 : IsQFree x2 = true) :
+    ∀ r : Fin 3, IsQFree (![x0, x1, x2] r) = true
+  | ⟨0, _⟩ => h0 | ⟨1, _⟩ => h1 | ⟨2, _⟩ => h2
+
+private theorem qfree_vec4 {x0 x1 x2 x3 : QForm}
+    (h0 : IsQFree x0 = true) (h1 : IsQFree x1 = true)
+    (h2 : IsQFree x2 = true) (h3 : IsQFree x3 = true) :
+    ∀ r : Fin 4, IsQFree (![x0, x1, x2, x3] r) = true
+  | ⟨0, _⟩ => h0 | ⟨1, _⟩ => h1 | ⟨2, _⟩ => h2 | ⟨3, _⟩ => h3
+
+private theorem qsize_vec2 {x0 x1 : QForm} {B : Nat} (h0 : qSize x0 ≤ B) (h1 : qSize x1 ≤ B) :
+    ∀ r : Fin 2, qSize (![x0, x1] r) ≤ B
+  | ⟨0, _⟩ => h0 | ⟨1, _⟩ => h1
+
+private theorem qsize_vec3 {x0 x1 x2 : QForm} {B : Nat}
+    (h0 : qSize x0 ≤ B) (h1 : qSize x1 ≤ B) (h2 : qSize x2 ≤ B) :
+    ∀ r : Fin 3, qSize (![x0, x1, x2] r) ≤ B
+  | ⟨0, _⟩ => h0 | ⟨1, _⟩ => h1 | ⟨2, _⟩ => h2
+
+private theorem qsize_vec4 {x0 x1 x2 x3 : QForm} {B : Nat}
+    (h0 : qSize x0 ≤ B) (h1 : qSize x1 ≤ B) (h2 : qSize x2 ≤ B) (h3 : qSize x3 ≤ B) :
+    ∀ r : Fin 4, qSize (![x0, x1, x2, x3] r) ≤ B
+  | ⟨0, _⟩ => h0 | ⟨1, _⟩ => h1 | ⟨2, _⟩ => h2 | ⟨3, _⟩ => h3
+
+private theorem boolValid_iffTrans :
+    boolSeqValidAll (k := 4)
+      [BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3), BoolForm.iff (.var 2) (.var 3)]
+      [BoolForm.iff (.var 0) (.var 1)] = true := by decide
+
+private theorem boolValid_bot :
+    boolSeqValidAll (k := 2) [BoolForm.iff (.var 0) .bot, BoolForm.iff (.var 1) .bot]
+      [BoolForm.iff (.var 0) (.var 1)] = true := by decide
+
+private theorem boolValid_top :
+    boolSeqValidAll (k := 2) [BoolForm.iff (.var 0) .top, BoolForm.iff (.var 1) .top]
+      [BoolForm.iff (.var 0) (.var 1)] = true := by decide
+
+private theorem boolValid_input :
+    boolSeqValidAll (k := 3) [BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 2)]
+      [BoolForm.iff (.var 0) (.var 1)] = true := by decide
+
+private theorem boolValid_neg :
+    boolSeqValidAll (k := 4)
+      [BoolForm.iff (.var 0) (.neg (.var 2)), BoolForm.iff (.var 1) (.neg (.var 3)),
+       BoolForm.iff (.var 2) (.var 3)]
+      [BoolForm.iff (.var 0) (.var 1)] = true := by decide
+
+private theorem boolValid_and :
+    boolSeqValidAll (k := 4) [BoolForm.iff (.var 0) (.var 1), BoolForm.iff (.var 2) (.var 3)]
+      [BoolForm.iff (.and (.var 0) (.var 2)) (.and (.var 1) (.var 3))] = true := by decide
+
+private theorem boolValid_or :
+    boolSeqValidAll (k := 4) [BoolForm.iff (.var 0) (.var 1), BoolForm.iff (.var 2) (.var 3)]
+      [BoolForm.iff (.or (.var 0) (.var 2)) (.or (.var 1) (.var 3))] = true := by decide
+
+private def g0StarCongrConst (b₁ b₂ j : Nat) (bConst : BoolForm 2) (qConst : QForm) (Γ Δ : List QForm)
+    (hValid : boolSeqValidAll [BoolForm.iff (.var 0) bConst, BoolForm.iff (.var 1) bConst]
+      [BoolForm.iff (.var 0) (.var 1)] = true)
+    (hInst : ∀ x0 x1, bConst.inst ![x0, x1] = qConst)
+    (hMem₁ : qIff (.fvar (b₁ + j)) qConst ∈ Γ)
+    (hMem₂ : qIff (.fvar (b₂ + j)) qConst ∈ Γ) :
+    GStarProof 0 Γ (wireEqF b₁ b₂ j :: Δ) :=
+  g0StarRule ![.fvar (b₁ + j), .fvar (b₂ + j)] (qfree_vec2 rfl rfl)
+    [BoolForm.iff (.var 0) bConst, BoolForm.iff (.var 1) bConst]
+    (BoolForm.iff (.var 0) (.var 1)) Γ Δ hValid
+    (fun g hg => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+      rcases hg with rfl | rfl <;> simp only [BoolForm.inst, BoolForm.iff, hInst]
+      · exact hMem₁
+      · exact hMem₂)
+
+private def g0StarCongrBin (b₁ b₂ j a b : Nat)
+    (bOp : BoolForm 4 → BoolForm 4 → BoolForm 4) (qOp : QForm → QForm → QForm) (Γ Δ : List QForm)
+    (ha : a < j) (hb : b < j)
+    (hValid : boolSeqValidAll [BoolForm.iff (.var 0) (.var 1), BoolForm.iff (.var 2) (.var 3)]
+      [BoolForm.iff (bOp (.var 0) (.var 2)) (bOp (.var 1) (.var 3))] = true)
+    (hInst : ∀ x0 x1 x2 x3,
+      (BoolForm.iff (bOp (.var 0) (.var 2)) (bOp (.var 1) (.var 3))).inst ![x0, x1, x2, x3] =
+        qIff (qOp x0 x2) (qOp x1 x3))
+    (hQF1 : IsQFree (qOp (.fvar (b₁ + a)) (.fvar (b₁ + b))) = true)
+    (hQF2 : IsQFree (qOp (.fvar (b₂ + a)) (.fvar (b₂ + b))) = true)
+    (hSig : IsSigmaQ 0 (qIff (qOp (.fvar (b₁ + a)) (.fvar (b₁ + b)))
+      (qOp (.fvar (b₂ + a)) (.fvar (b₂ + b)))) = true)
+    (hMem₁ : qIff (.fvar (b₁ + j)) (qOp (.fvar (b₁ + a)) (.fvar (b₁ + b))) ∈ Γ)
+    (hMem₂ : qIff (.fvar (b₂ + j)) (qOp (.fvar (b₂ + a)) (.fvar (b₂ + b))) ∈ Γ)
+    (hPrior : ∀ r < j, wireEqF b₁ b₂ r ∈ Γ) :
+    GStarProof 0 Γ (wireEqF b₁ b₂ j :: Δ) :=
+  let op1 := qOp (.fvar (b₁ + a)) (.fvar (b₁ + b))
+  let op2 := qOp (.fvar (b₂ + a)) (.fvar (b₂ + b))
+  let dOp := gStarCastR (congrArg (· :: wireEqF b₁ b₂ j :: Δ) (hInst _ _ _ _))
+    (g0StarRule ![.fvar (b₁ + a), .fvar (b₂ + a), .fvar (b₁ + b), .fvar (b₂ + b)]
+      (qfree_vec4 rfl rfl rfl rfl)
+      [BoolForm.iff (.var 0) (.var 1), BoolForm.iff (.var 2) (.var 3)]
+      (BoolForm.iff (bOp (.var 0) (.var 2)) (bOp (.var 1) (.var 3)))
+      Γ (wireEqF b₁ b₂ j :: Δ) hValid
+      (fun g hg => by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+        rcases hg with rfl | rfl
+        · exact hPrior a ha
+        · exact hPrior b hb))
+  let dFinish := g0StarRule ![.fvar (b₁ + j), .fvar (b₂ + j), op1, op2]
+    (qfree_vec4 rfl rfl hQF1 hQF2)
+    [BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3), BoolForm.iff (.var 2) (.var 3)]
+    (BoolForm.iff (.var 0) (.var 1)) (qIff op1 op2 :: Γ) Δ boolValid_iffTrans
+    (fun g hg => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+      rcases hg with rfl | rfl | rfl
+      · exact List.mem_cons_of_mem _ hMem₁
+      · exact List.mem_cons_of_mem _ hMem₂
+      · exact List.mem_cons_self)
+  .cut (qIff op1 op2) hSig dOp dFinish
+
 /-- Single-gate congruence step in `G_0^*`: given Tseitin equations for `op₁` at `b₁ + j` and
 `op₂` at `b₂ + j`, accumulated prior wire equivalences `accumList (wireEqF b₁ b₂) j`, and a
 `GateMatch` witness, derives `wireEqF b₁ b₂ j` using at most two constant-arity `g0StarRule` calls
@@ -2500,13 +2481,10 @@ def g0StarGateCongrStep (b₁ b₂ j : Nat) (op₁ op₂ : GateOp) (Γ Δ : List
       let hM2 : qIff (.fvar (b₂ + j)) q₂ ∈ Γ := by subst h2; exact hMem₂
       let hq1 : IsQFree q₁ = true := by subst h1; exact hqf₁
       let hq2 : IsQFree q₂ = true := by subst h2; exact hqf₂
-      let xs : Fin 4 → QForm := ![.fvar (b₁ + j), .fvar (b₂ + j), q₁, q₂]
-      let hQF : ∀ r : Fin 4, IsQFree (xs r) = true := fun r => by
-        fin_cases r <;> first | rfl | exact hq1 | exact hq2
       let dStep : GStarProof 0 (qIff q₁ q₂ :: Γ) (wireEqF b₁ b₂ j :: Δ) :=
-        g0StarRule xs hQF
+        g0StarRule ![.fvar (b₁ + j), .fvar (b₂ + j), q₁, q₂] (qfree_vec4 rfl rfl hq1 hq2)
           [BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3), BoolForm.iff (.var 2) (.var 3)]
-          (BoolForm.iff (.var 0) (.var 1)) (qIff q₁ q₂ :: Γ) Δ (by decide)
+          (BoolForm.iff (.var 0) (.var 1)) (qIff q₁ q₂ :: Γ) Δ boolValid_iffTrans
           (fun g hg => by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
             rcases hg with rfl | rfl | rfl
@@ -2519,107 +2497,46 @@ def g0StarGateCongrStep (b₁ b₂ j : Nat) (op₁ op₂ : GateOp) (Γ Δ : List
   | .eq hEq => by
       subst hEq
       cases op₁ with
-      | constFalse =>
-          let xs : Fin 2 → QForm := ![.fvar (b₁ + j), .fvar (b₂ + j)]
-          exact g0StarRule xs (fun r => by fin_cases r <;> rfl)
-            [BoolForm.iff (.var 0) .bot, BoolForm.iff (.var 1) .bot] (BoolForm.iff (.var 0) (.var 1)) Γ Δ (by decide)
-            (fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl <;> assumption)
-      | constTrue =>
-          let xs : Fin 2 → QForm := ![.fvar (b₁ + j), .fvar (b₂ + j)]
-          exact g0StarRule xs (fun r => by fin_cases r <;> rfl)
-            [BoolForm.iff (.var 0) .top, BoolForm.iff (.var 1) .top] (BoolForm.iff (.var 0) (.var 1)) Γ Δ (by decide)
-            (fun g hg => by
-              simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-              rcases hg with rfl | rfl <;> assumption)
+      | constFalse => exact g0StarCongrConst b₁ b₂ j .bot .bot Γ Δ boolValid_bot (fun _ _ => rfl) hMem₁ hMem₂
+      | constTrue => exact g0StarCongrConst b₁ b₂ j .top .top Γ Δ boolValid_top (fun _ _ => rfl) hMem₁ hMem₂
       | input q =>
-          let xs : Fin 3 → QForm := ![.fvar (b₁ + j), .fvar (b₂ + j), q]
-          exact g0StarRule xs (fun r => by fin_cases r <;> first | rfl | exact hqf₁)
+          exact g0StarRule ![.fvar (b₁ + j), .fvar (b₂ + j), q] (qfree_vec3 rfl rfl hqf₁)
             [BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 2)]
-            (BoolForm.iff (.var 0) (.var 1)) Γ Δ (by decide)
+            (BoolForm.iff (.var 0) (.var 1)) Γ Δ boolValid_input
             (fun g hg => by
               simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
               rcases hg with rfl | rfl <;> assumption)
       | copy a =>
-          have ha : a < j := of_decide_eq_true hwf₁
-          let xs : Fin 4 → QForm := ![.fvar (b₁ + j), .fvar (b₂ + j), .fvar (b₁ + a), .fvar (b₂ + a)]
-          exact g0StarRule xs (fun r => by fin_cases r <;> rfl)
+          exact g0StarRule ![.fvar (b₁ + j), .fvar (b₂ + j), .fvar (b₁ + a), .fvar (b₂ + a)]
+            (qfree_vec4 rfl rfl rfl rfl)
             [BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3), BoolForm.iff (.var 2) (.var 3)]
-            (BoolForm.iff (.var 0) (.var 1)) Γ Δ (by decide)
+            (BoolForm.iff (.var 0) (.var 1)) Γ Δ boolValid_iffTrans
             (fun g hg => by
               simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
               rcases hg with rfl | rfl | rfl
               · exact hMem₁
               · exact hMem₂
-              · exact hPrior a ha)
+              · exact hPrior a (of_decide_eq_true hwf₁))
       | neg a =>
-          have ha : a < j := of_decide_eq_true hwf₁
-          let xs : Fin 4 → QForm := ![.fvar (b₁ + j), .fvar (b₂ + j), .fvar (b₁ + a), .fvar (b₂ + a)]
-          exact g0StarRule xs (fun r => by fin_cases r <;> rfl)
+          exact g0StarRule ![.fvar (b₁ + j), .fvar (b₂ + j), .fvar (b₁ + a), .fvar (b₂ + a)]
+            (qfree_vec4 rfl rfl rfl rfl)
             [BoolForm.iff (.var 0) (.neg (.var 2)), BoolForm.iff (.var 1) (.neg (.var 3)),
               BoolForm.iff (.var 2) (.var 3)]
-            (BoolForm.iff (.var 0) (.var 1)) Γ Δ (by decide)
+            (BoolForm.iff (.var 0) (.var 1)) Γ Δ boolValid_neg
             (fun g hg => by
               simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
               rcases hg with rfl | rfl | rfl
               · exact hMem₁
               · exact hMem₂
-              · exact hPrior a ha)
+              · exact hPrior a (of_decide_eq_true hwf₁))
       | and a b =>
           simp only [GateOp.wf, Bool.and_eq_true, decide_eq_true_eq] at hwf₁
-          let op1 := QForm.and (.fvar (b₁ + a)) (.fvar (b₁ + b))
-          let op2 := QForm.and (.fvar (b₂ + a)) (.fvar (b₂ + b))
-          let xs1 : Fin 4 → QForm := ![.fvar (b₁ + a), .fvar (b₂ + a), .fvar (b₁ + b), .fvar (b₂ + b)]
-          let dOp : GStarProof 0 Γ (qIff op1 op2 :: (wireEqF b₁ b₂ j :: Δ)) :=
-            g0StarRule xs1 (fun r => by fin_cases r <;> rfl)
-              [BoolForm.iff (.var 0) (.var 1), BoolForm.iff (.var 2) (.var 3)]
-              (BoolForm.iff (.and (.var 0) (.var 2)) (.and (.var 1) (.var 3)))
-              Γ (wireEqF b₁ b₂ j :: Δ) (by decide)
-              (fun g hg => by
-                simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-                rcases hg with rfl | rfl
-                · exact hPrior a hwf₁.1
-                · exact hPrior b hwf₁.2)
-          let xs2 : Fin 4 → QForm := ![.fvar (b₁ + j), .fvar (b₂ + j), op1, op2]
-          let dFinish : GStarProof 0 (qIff op1 op2 :: Γ) (wireEqF b₁ b₂ j :: Δ) :=
-            g0StarRule xs2 (fun r => by fin_cases r <;> rfl)
-              [BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3), BoolForm.iff (.var 2) (.var 3)]
-              (BoolForm.iff (.var 0) (.var 1)) (qIff op1 op2 :: Γ) Δ (by decide)
-              (fun g hg => by
-                simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-                rcases hg with rfl | rfl | rfl
-                · exact List.mem_cons_of_mem _ hMem₁
-                · exact List.mem_cons_of_mem _ hMem₂
-                · exact List.mem_cons_self)
-          exact .cut (qIff op1 op2) rfl dOp dFinish
+          exact g0StarCongrBin b₁ b₂ j a b .and .and Γ Δ hwf₁.1 hwf₁.2 boolValid_and
+            (fun _ _ _ _ => rfl) rfl rfl rfl hMem₁ hMem₂ hPrior
       | or a b =>
           simp only [GateOp.wf, Bool.and_eq_true, decide_eq_true_eq] at hwf₁
-          let op1 := QForm.or (.fvar (b₁ + a)) (.fvar (b₁ + b))
-          let op2 := QForm.or (.fvar (b₂ + a)) (.fvar (b₂ + b))
-          let xs1 : Fin 4 → QForm := ![.fvar (b₁ + a), .fvar (b₂ + a), .fvar (b₁ + b), .fvar (b₂ + b)]
-          let dOp : GStarProof 0 Γ (qIff op1 op2 :: (wireEqF b₁ b₂ j :: Δ)) :=
-            g0StarRule xs1 (fun r => by fin_cases r <;> rfl)
-              [BoolForm.iff (.var 0) (.var 1), BoolForm.iff (.var 2) (.var 3)]
-              (BoolForm.iff (.or (.var 0) (.var 2)) (.or (.var 1) (.var 3)))
-              Γ (wireEqF b₁ b₂ j :: Δ) (by decide)
-              (fun g hg => by
-                simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-                rcases hg with rfl | rfl
-                · exact hPrior a hwf₁.1
-                · exact hPrior b hwf₁.2)
-          let xs2 : Fin 4 → QForm := ![.fvar (b₁ + j), .fvar (b₂ + j), op1, op2]
-          let dFinish : GStarProof 0 (qIff op1 op2 :: Γ) (wireEqF b₁ b₂ j :: Δ) :=
-            g0StarRule xs2 (fun r => by fin_cases r <;> rfl)
-              [BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3), BoolForm.iff (.var 2) (.var 3)]
-              (BoolForm.iff (.var 0) (.var 1)) (qIff op1 op2 :: Γ) Δ (by decide)
-              (fun g hg => by
-                simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-                rcases hg with rfl | rfl | rfl
-                · exact List.mem_cons_of_mem _ hMem₁
-                · exact List.mem_cons_of_mem _ hMem₂
-                · exact List.mem_cons_self)
-          exact .cut (qIff op1 op2) rfl dOp dFinish
+          exact g0StarCongrBin b₁ b₂ j a b .or .or Γ Δ hwf₁.1 hwf₁.2 boolValid_or
+            (fun _ _ _ _ => rfl) rfl rfl rfl hMem₁ hMem₂ hPrior
 
 private theorem g0StarRule_small_le {k : Nat} (xs : Fin k → QForm) (hQF : ∀ j, IsQFree (xs j) = true)
     (Γs : List (BoolForm k)) (goal : BoolForm k) (Γ Δ : List QForm)
@@ -2705,6 +2622,75 @@ private theorem g0StarBinOp_r2_le (op1 op2 : QForm) (Γ Δ : List QForm) (L : Na
   simp only [List.length_cons, List.length_nil, seqSize, qListSize, qIff, qSize] at hR ⊢
   omega
 
+private theorem boolSizes_iffTrans :
+    (∀ g ∈ ([BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3),
+        BoolForm.iff (.var 2) (.var 3)] : List (BoolForm 4)), g.size ≤ 9) ∧
+      (BoolForm.iff (.var 0) (.var 1) : BoolForm 4).size ≤ 9 := by decide
+
+private theorem boolSizes_iffTrans7 :
+    (∀ g ∈ ([BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3),
+        BoolForm.iff (.var 2) (.var 3)] : List (BoolForm 4)), g.size ≤ 7) ∧
+      (BoolForm.iff (.var 0) (.var 1) : BoolForm 4).size ≤ 7 := by decide
+
+private theorem boolSizes_input :
+    (∀ g ∈ ([BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 2)] : List (BoolForm 3)),
+      g.size ≤ 9) ∧ (BoolForm.iff (.var 0) (.var 1) : BoolForm 3).size ≤ 9 := by decide
+
+private theorem boolSizes_neg :
+    (∀ g ∈ ([BoolForm.iff (.var 0) (.neg (.var 2)), BoolForm.iff (.var 1) (.neg (.var 3)),
+        BoolForm.iff (.var 2) (.var 3)] : List (BoolForm 4)), g.size ≤ 9) ∧
+      (BoolForm.iff (.var 0) (.var 1) : BoolForm 4).size ≤ 9 := by decide
+
+private theorem g0StarCongrConst_size (b₁ b₂ j : Nat) (bConst : BoolForm 2) (qConst : QForm)
+    (Γ Δ : List QForm)
+    (hValid : boolSeqValidAll [BoolForm.iff (.var 0) bConst, BoolForm.iff (.var 1) bConst]
+      [BoolForm.iff (.var 0) (.var 1)] = true)
+    (hInst : ∀ x0 x1, bConst.inst ![x0, x1] = qConst)
+    (hMem₁ : qIff (.fvar (b₁ + j)) qConst ∈ Γ) (hMem₂ : qIff (.fvar (b₂ + j)) qConst ∈ Γ)
+    (L BLeaf : Nat) (hL : 1 ≤ L) (hB : bConst.size ≤ 2) :
+    gStarSize (g0StarCongrConst b₁ b₂ j bConst qConst Γ Δ hValid hInst hMem₁ hMem₂) ≤
+      BLeaf + 400 * (Γ.length + Δ.length + 10) * (seqSize Γ Δ + 120 * L) := by
+  dsimp only [g0StarCongrConst]
+  exact g0StarRule_small_le ![.fvar (b₁ + j), .fvar (b₂ + j)] (qfree_vec2 rfl rfl)
+    [BoolForm.iff (.var 0) bConst, BoolForm.iff (.var 1) bConst] (BoolForm.iff (.var 0) (.var 1))
+    Γ Δ hValid _ L BLeaf hL (qsize_vec2 hL hL) (by decide) (by simp)
+    ⟨fun g hg => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
+      rcases hg with rfl | rfl <;> (simp only [BoolForm.iff, BoolForm.size]; omega), by decide⟩
+    (by simp only [BoolForm.inst, BoolForm.iff, qIff, qSize]; dsimp; simp only [qSize]; omega)
+
+private theorem g0StarCongrBin_size (b₁ b₂ j a b : Nat)
+    (bOp : BoolForm 4 → BoolForm 4 → BoolForm 4) (qOp : QForm → QForm → QForm) (Γ Δ : List QForm)
+    (ha : a < j) (hb : b < j)
+    (hValid : boolSeqValidAll [BoolForm.iff (.var 0) (.var 1), BoolForm.iff (.var 2) (.var 3)]
+      [BoolForm.iff (bOp (.var 0) (.var 2)) (bOp (.var 1) (.var 3))] = true)
+    (hInst : ∀ x0 x1 x2 x3,
+      (BoolForm.iff (bOp (.var 0) (.var 2)) (bOp (.var 1) (.var 3))).inst ![x0, x1, x2, x3] =
+        qIff (qOp x0 x2) (qOp x1 x3))
+    (hQF1 : IsQFree (qOp (.fvar (b₁ + a)) (.fvar (b₁ + b))) = true)
+    (hQF2 : IsQFree (qOp (.fvar (b₂ + a)) (.fvar (b₂ + b))) = true)
+    (hSig : IsSigmaQ 0 (qIff (qOp (.fvar (b₁ + a)) (.fvar (b₁ + b)))
+      (qOp (.fvar (b₂ + a)) (.fvar (b₂ + b)))) = true)
+    (hMem₁ : qIff (.fvar (b₁ + j)) (qOp (.fvar (b₁ + a)) (.fvar (b₁ + b))) ∈ Γ)
+    (hMem₂ : qIff (.fvar (b₂ + j)) (qOp (.fvar (b₂ + a)) (.fvar (b₂ + b))) ∈ Γ)
+    (hPrior : ∀ r < j, wireEqF b₁ b₂ r ∈ Γ) (L BLeaf : Nat) (hL : 1 ≤ L)
+    (hB : (BoolForm.iff (bOp (.var 0) (.var 2)) (bOp (.var 1) (.var 3))).size ≤ 15)
+    (hq1 : qSize (qOp (.fvar (b₁ + a)) (.fvar (b₁ + b))) ≤ 3)
+    (hq2 : qSize (qOp (.fvar (b₂ + a)) (.fvar (b₂ + b))) ≤ 3) :
+    gStarSize (g0StarCongrBin b₁ b₂ j a b bOp qOp Γ Δ ha hb hValid hInst hQF1 hQF2 hSig hMem₁ hMem₂ hPrior) ≤
+      BLeaf + 400 * (Γ.length + Δ.length + 10) * (seqSize Γ Δ + 120 * L) := by
+  dsimp only [g0StarCongrBin]
+  refine g0StarBinOp_step_le b₁ b₂ j _ _ Γ Δ L BLeaf hL _ _ ?_ ?_ hSig
+  · rw [gStarSize_castR]
+    exact g0StarBinOp_r1_le ![.fvar (b₁ + a), .fvar (b₂ + a), .fvar (b₁ + b), .fvar (b₂ + b)]
+      _ _ b₁ b₂ j Γ Δ L hL hValid _ (qsize_vec4 hL hL hL hL) hB
+      (by rw [hInst]; simp only [qIff, qSize]; omega)
+  · have hfv1 : qSize (.fvar (b₁ + j)) ≤ 3 * L := by simp only [qSize]; omega
+    have hfv2 : qSize (.fvar (b₂ + j)) ≤ 3 * L := by simp only [qSize]; omega
+    refine g0StarBinOp_r2_le _ _ Γ Δ L hL hq1 hq2 _ _ boolValid_iffTrans _
+      (qsize_vec4 hfv1 hfv2 (by omega) (by omega)) ?_
+    simp only [BoolForm.inst, BoolForm.iff, qIff, qSize]; dsimp; simp only [qSize]; omega
+
 /-- Uniform linear-in-`seqSize` size bound for `g0StarGateCongrStep`. -/
 theorem g0StarGateCongrStep_size (b₁ b₂ j : Nat) (op₁ op₂ : GateOp) (Γ Δ : List QForm)
     (hwf₁ : op₁.wf j = true) (hwf₂ : op₂.wf j = true)
@@ -2721,108 +2707,49 @@ theorem g0StarGateCongrStep_size (b₁ b₂ j : Nat) (op₁ op₂ : GateOp) (Γ 
   rcases hMatch with ⟨rfl⟩ | ⟨q₁, q₂, rfl, rfl, dLeaf⟩
   · cases op₁ with
     | constFalse =>
-        dsimp only [g0StarGateCongrStep]
-        exact g0StarRule_small_le ![.fvar (b₁ + j), .fvar (b₂ + j)] _ _ _ Γ Δ (by decide) _ L BLeaf hL
-          (fun r => by fin_cases r <;> dsimp <;> simp only [qSize] <;> omega) (by decide) (by decide)
-          ⟨fun g hg => by
-            simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-            rcases hg with rfl | rfl <;> decide,
-           by decide⟩ (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
+        exact g0StarCongrConst_size b₁ b₂ j .bot .bot Γ Δ boolValid_bot (fun _ _ => rfl)
+          hMem₁ hMem₂ L BLeaf hL (by decide)
     | constTrue =>
-        dsimp only [g0StarGateCongrStep]
-        exact g0StarRule_small_le ![.fvar (b₁ + j), .fvar (b₂ + j)] _ _ _ Γ Δ (by decide) _ L BLeaf hL
-          (fun r => by fin_cases r <;> dsimp <;> simp only [qSize] <;> omega) (by decide) (by decide)
-          ⟨fun g hg => by
-            simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-            rcases hg with rfl | rfl <;> decide,
-           by decide⟩ (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
+        exact g0StarCongrConst_size b₁ b₂ j .top .top Γ Δ boolValid_top (fun _ _ => rfl)
+          hMem₁ hMem₂ L BLeaf hL (by decide)
     | input q =>
-        dsimp only [g0StarGateCongrStep]
-        simp only [GateOp.leafSize] at hL1
-        exact g0StarRule_small_le ![.fvar (b₁ + j), .fvar (b₂ + j), q] _ _ _ Γ Δ (by decide) _ L BLeaf hL
-          (fun r => by fin_cases r <;> dsimp <;> first | (simp only [qSize]; omega) | omega)
-          (by decide) (by decide)
-          ⟨fun g hg => by
-            simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-            rcases hg with rfl | rfl <;> decide,
-           by decide⟩ (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
+        dsimp only [g0StarGateCongrStep]; simp only [GateOp.leafSize] at hL1
+        exact g0StarRule_small_le ![.fvar (b₁ + j), .fvar (b₂ + j), q] _ _ _ Γ Δ boolValid_input _ L BLeaf hL
+          (qsize_vec3 hL hL hL1) (by decide) (by decide) boolSizes_input
+          (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
     | copy a =>
         dsimp only [g0StarGateCongrStep]
         exact g0StarRule_small_le ![.fvar (b₁ + j), .fvar (b₂ + j), .fvar (b₁ + a), .fvar (b₂ + a)] _ _ _ Γ Δ
-          (by decide) _ L BLeaf hL (fun r => by fin_cases r <;> dsimp <;> simp only [qSize] <;> omega)
-          (by decide) (by decide)
-          ⟨fun g hg => by
-            simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-            rcases hg with rfl | rfl | rfl <;> decide,
-           by decide⟩ (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
+          boolValid_iffTrans _ L BLeaf hL (qsize_vec4 hL hL hL hL) (by decide) (by decide) boolSizes_iffTrans
+          (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
     | neg a =>
         dsimp only [g0StarGateCongrStep]
         exact g0StarRule_small_le ![.fvar (b₁ + j), .fvar (b₂ + j), .fvar (b₁ + a), .fvar (b₂ + a)] _ _ _ Γ Δ
-          (by decide) _ L BLeaf hL (fun r => by fin_cases r <;> dsimp <;> simp only [qSize] <;> omega)
-          (by decide) (by decide)
-          ⟨fun g hg => by
-            simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-            rcases hg with rfl | rfl | rfl <;> decide,
-           by decide⟩ (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
+          boolValid_neg _ L BLeaf hL (qsize_vec4 hL hL hL hL) (by decide) (by decide) boolSizes_neg
+          (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
     | and a b =>
-        dsimp only [g0StarGateCongrStep]
-        set op1 := QForm.and (.fvar (b₁ + a)) (.fvar (b₁ + b))
-        set op2 := QForm.and (.fvar (b₂ + a)) (.fvar (b₂ + b))
-        refine g0StarBinOp_step_le b₁ b₂ j op1 op2 Γ Δ L BLeaf hL _ _ ?_ ?_ rfl
-        · exact g0StarBinOp_r1_le _ _ _ b₁ b₂ j Γ Δ L hL (by decide) _
-            (fun r => by fin_cases r <;> dsimp <;> simp only [qSize] <;> omega)
-            (by decide) (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
-        · exact g0StarBinOp_r2_le op1 op2 Γ Δ L hL (by simp [op1, qSize]) (by simp [op2, qSize])
-            _ _ (by decide) _
-            (fun r => by fin_cases r <;> dsimp <;> simp only [op1, op2, qSize] <;> omega)
-            (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
+        simp only [GateOp.wf, Bool.and_eq_true, decide_eq_true_eq] at hwf₁
+        exact g0StarCongrBin_size b₁ b₂ j a b .and .and Γ Δ hwf₁.1 hwf₁.2 boolValid_and
+          (fun _ _ _ _ => rfl) rfl rfl rfl hMem₁ hMem₂ hPrior L BLeaf hL (by decide) rfl.le rfl.le
     | or a b =>
-        dsimp only [g0StarGateCongrStep]
-        set op1 := QForm.or (.fvar (b₁ + a)) (.fvar (b₁ + b))
-        set op2 := QForm.or (.fvar (b₂ + a)) (.fvar (b₂ + b))
-        refine g0StarBinOp_step_le b₁ b₂ j op1 op2 Γ Δ L BLeaf hL _ _ ?_ ?_ rfl
-        · exact g0StarBinOp_r1_le _ _ _ b₁ b₂ j Γ Δ L hL (by decide) _
-            (fun r => by fin_cases r <;> dsimp <;> simp only [qSize] <;> omega)
-            (by decide) (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
-        · exact g0StarBinOp_r2_le op1 op2 Γ Δ L hL (by simp [op1, qSize]) (by simp [op2, qSize])
-            _ _ (by decide) _
-            (fun r => by fin_cases r <;> dsimp <;> simp only [op1, op2, qSize] <;> omega)
-            (by simp [BoolForm.inst, BoolForm.iff, qIff, qSize])
+        simp only [GateOp.wf, Bool.and_eq_true, decide_eq_true_eq] at hwf₁
+        exact g0StarCongrBin_size b₁ b₂ j a b .or .or Γ Δ hwf₁.1 hwf₁.2 boolValid_or
+          (fun _ _ _ _ => rfl) rfl rfl rfl hMem₁ hMem₂ hPrior L BLeaf hL (by decide) rfl.le rfl.le
   · dsimp only [g0StarGateCongrStep]
     simp only [GateOp.leafSize] at hL1 hL2
     have hBL' : gStarSize dLeaf ≤ BLeaf := hBL
     simp only [gStarSize, List.nil_append]
-    refine Nat.le_trans (Nat.add_le_add (Nat.le_refl _) (Nat.add_le_add (Nat.le_refl _)
-      (g0StarRule_size ![.fvar (b₁ + j), .fvar (b₂ + j), q₁, q₂] _ _ _
-        (qIff q₁ q₂ :: Γ) Δ (by decide) _ L 7 hL
-        (fun r => by fin_cases r <;> dsimp <;> first | (simp only [qSize]; omega) | omega)
-        ⟨fun g hg => by
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hg
-          rcases hg with rfl | rfl | rfl <;> decide,
-         by decide⟩))) ?_
     have hC1 : 2 ^ 4 * (3 * 7 + 2 * (4 + 3 + 1 + (Γ.length + 1) + Δ.length) + 1 + (4 * 4 + 4)) +
         3 * (2 * (3 + (Γ.length + 1)) + 1) ≤ 200 * (Γ.length + Δ.length + 10) := by omega
     have hC2 : seqSize (qIff q₁ q₂ :: Γ)
           ((BoolForm.iff (.var 0) (.var 1)).inst ![.fvar (b₁ + j), .fvar (b₂ + j), q₁, q₂] :: Δ) +
         (4 + (3 + 1) * 7) * L ≤ seqSize Γ Δ + 120 * L := by
       simp only [seqSize, qListSize, BoolForm.inst, BoolForm.iff, qIff, qSize]
-      dsimp
-      simp only [qSize]; omega
-    have hProd : (2 ^ 4 * (3 * 7 + 2 * (4 +
-          ([BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3),
-            BoolForm.iff (.var 2) (.var 3)] : List (BoolForm 4)).length +
-          1 + (qIff q₁ q₂ :: Γ).length + Δ.length) + 1 + (4 * 4 + 4)) +
-        ([BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3),
-          BoolForm.iff (.var 2) (.var 3)] : List (BoolForm 4)).length *
-          (2 * (([BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3),
-            BoolForm.iff (.var 2) (.var 3)] : List (BoolForm 4)).length + (qIff q₁ q₂ :: Γ).length) + 1)) *
-        (seqSize (qIff q₁ q₂ :: Γ)
-          ((BoolForm.iff (.var 0) (.var 1)).inst ![.fvar (b₁ + j), .fvar (b₂ + j), q₁, q₂] :: Δ) +
-        (4 + (([BoolForm.iff (.var 0) (.var 2), BoolForm.iff (.var 1) (.var 3),
-          BoolForm.iff (.var 2) (.var 3)] : List (BoolForm 4)).length + 1) * 7) * L) ≤
-        200 * (Γ.length + Δ.length + 10) * (seqSize Γ Δ + 120 * L) := by
-      simp only [List.length_cons, List.length_nil]
-      exact Nat.mul_le_mul hC1 hC2
+      dsimp; simp only [qSize]; omega
+    refine Nat.le_trans (Nat.add_le_add (Nat.le_refl _) (Nat.add_le_add (Nat.le_refl _)
+      (Nat.le_trans (g0StarRule_size ![.fvar (b₁ + j), .fvar (b₂ + j), q₁, q₂] _ _ _
+          (qIff q₁ q₂ :: Γ) Δ boolValid_iffTrans _ L 7 hL (qsize_vec4 hL hL hL1 hL2) boolSizes_iffTrans7)
+        (by simp only [List.length_cons, List.length_nil]; exact Nat.mul_le_mul hC1 hC2)))) ?_
     have hHead : seqSize Γ (wireEqF b₁ b₂ j :: Δ) +
         (seqSize Γ (qIff q₁ q₂ :: wireEqF b₁ b₂ j :: Δ) +
           seqSize Γ (wireEqF b₁ b₂ j :: qIff q₁ q₂ :: Δ)) ≤
@@ -2835,10 +2762,7 @@ theorem g0StarGateCongrStep_size (b₁ b₂ j : Nat) (op₁ op₂ : GateOp) (Γ 
         200 * (Γ.length + Δ.length + 10) * (seqSize Γ Δ + 120 * L) +
         200 * (Γ.length + Δ.length + 10) * (seqSize Γ Δ + 120 * L) := by
       rw [← Nat.add_mul, ← Nat.add_mul]
-    rw [h400]
-    have h4eq : Nat.succ (Nat.succ (Nat.succ (Nat.succ 0))) = 4 := rfl
-    simp only [h4eq]
-    omega
+    rw [h400]; omega
 
 /-- **Continuation-Style `G_0^*` Circuit Congruence Elimination (`g0Star_circuit_congr_elim`):**
 Given two circuits `c₁, c₂` of equal size whose Tseitin definitions sit in `Γ` at bases `b₁, b₂`
@@ -2889,22 +2813,17 @@ theorem g0Star_circuit_congr_elim_size (c₁ c₂ : QCircuit) (b₁ b₂ : Nat) 
   refine Nat.le_trans (g0StarAccumCuts_size (wireEqF b₁ b₂) (fun _ => rfl) BStep 7 c₁.size _ dCont
     (fun _ _ => Nat.le_refl 7) ?_) ?_
   · intro j hj
-    have h1 := g0StarGateCongrStep_size b₁ b₂ j
-      (gateAtLt c₁.gatesRev j hj).1
-      (gateAtLt c₂.gatesRev j (Nat.lt_of_lt_of_eq hj hlen)).1
-      (accumList (wireEqF b₁ b₂) j ++ Γ) Δ
-      (wf_of_gateAtAux c₁.wf (gateAtLt c₁.gatesRev j hj).2)
-      (wf_of_gateAtAux c₂.wf (gateAtLt c₂.gatesRev j (Nat.lt_of_lt_of_eq hj hlen)).2)
-      (inputQFree_of_gateAtAux hqf₁ (gateAtLt c₁.gatesRev j hj).2)
-      (inputQFree_of_gateAtAux hqf₂ (gateAtLt c₂.gatesRev j (Nat.lt_of_lt_of_eq hj hlen)).2)
-      (List.mem_append_right _ (hDef₁ _ (mem_circuitDefListAux_of_gateAtAux b₁ (gateAtLt c₁.gatesRev j hj).2)))
-      (List.mem_append_right _ (hDef₂ _
-        (mem_circuitDefListAux_of_gateAtAux b₂ (gateAtLt c₂.gatesRev j (Nat.lt_of_lt_of_eq hj hlen)).2)))
+    set r₁ := gateAtLt c₁.gatesRev j hj
+    set r₂ := gateAtLt c₂.gatesRev j (Nat.lt_of_lt_of_eq hj hlen)
+    have h1 := g0StarGateCongrStep_size b₁ b₂ j r₁.1 r₂.1 (accumList (wireEqF b₁ b₂) j ++ Γ) Δ
+      (wf_of_gateAtAux c₁.wf r₁.2) (wf_of_gateAtAux c₂.wf r₂.2)
+      (inputQFree_of_gateAtAux hqf₁ r₁.2) (inputQFree_of_gateAtAux hqf₂ r₂.2)
+      (List.mem_append_right _ (hDef₁ _ (mem_circuitDefListAux_of_gateAtAux b₁ r₁.2)))
+      (List.mem_append_right _ (hDef₂ _ (mem_circuitDefListAux_of_gateAtAux b₂ r₂.2)))
       (fun _ hr => List.mem_append_left _ (mem_accumList_of_lt (wireEqF b₁ b₂) hr))
       (hMatch j hj) L BLeaf hL
-      (Nat.le_trans (leafSize_of_gateAtAux (gateAtLt c₁.gatesRev j hj).2) (Nat.le_max_left _ _))
-      (Nat.le_trans (leafSize_of_gateAtAux (gateAtLt c₂.gatesRev j (Nat.lt_of_lt_of_eq hj hlen)).2)
-        (Nat.le_max_right _ _))
+      (Nat.le_trans (leafSize_of_gateAtAux r₁.2) (Nat.le_max_left _ _))
+      (Nat.le_trans (leafSize_of_gateAtAux r₂.2) (Nat.le_max_right _ _))
       (hBL j hj)
     have hQ : qListSize (accumList (wireEqF b₁ b₂) j) ≤ j * 7 :=
       qListSize_accumList_le (wireEqF b₁ b₂) 7 j (fun _ _ => Nat.le_refl 7)
@@ -2927,7 +2846,7 @@ theorem g0Star_circuit_congr_elim_size (c₁ c₂ : QCircuit) (b₁ b₂ : Nat) 
           401 * (c₁.size + Γ.length + Δ.length + 10) := by omega
       rw [← Nat.add_mul, h]
     dsimp only [BStep]
-    omega
+    clear * - hTail h401; omega
 
 /-- **Continuation-Style `G_0^*` Circuit Determinism (`g0Star_circuit_det_elim`):**
 For a single circuit `c` evaluated at two wire bases `b₁, b₂`, discharges all wire equivalences
@@ -3027,7 +2946,7 @@ theorem g0Star_circuit_det_size (c : QCircuit) (b₁ b₂ outWire : Nat) (Γ Δ 
         (seqSize Γ Δ + (c.size + 1) * (120 * c.maxLeafSize + 70)) := by
   dsimp only [g0Star_circuit_det]
   rw [gStarSize_castL]
-  set dInner : GStarProof 0 (circuitDefList c b₂ ++ circuitDefList c b₁ ++ Γ) (wireEqF b₁ b₂ outWire :: Δ) :=
+  set dInner :=
     g0Star_circuit_det_elim c b₁ b₂
       (circuitDefList c b₂ ++ circuitDefList c b₁ ++ Γ) (wireEqF b₁ b₂ outWire :: Δ) hqf
       (fun _ h => List.mem_append_left _ (List.mem_append_right _ h))
@@ -3035,12 +2954,13 @@ theorem g0Star_circuit_det_size (c : QCircuit) (b₁ b₂ outWire : Nat) (Γ Δ 
       (.ax (wireEqF b₁ b₂ outWire)
         (List.mem_append_left _ (mem_accumList_of_lt (wireEqF b₁ b₂) hout))
         List.mem_cons_self)
-  set dUnp2 : GStarProof 0 (circuitDef c b₂ :: (circuitDefList c b₁ ++ Γ)) (wireEqF b₁ b₂ outWire :: Δ) :=
-    gStarCastL (congrArg (· :: _) (circuitDef_eq_qConj c b₂))
+  set dUnp2 :=
+    gStarCastL (congrArg (· :: circuitDefList c b₁ ++ Γ) (circuitDef_eq_qConj c b₂))
       (gStarUnpackConjL (circuitDefList c b₂) (gStarCastL (by simp [List.append_assoc]) dInner))
-  set dSwap : GStarProof 0 (circuitDefList c b₁ ++ (circuitDef c b₂ :: Γ)) (wireEqF b₁ b₂ outWire :: Δ) :=
-    gStarCastL (by simp) (gStarMoveLRight [] (circuitDef c b₂) (circuitDefList c b₁) (suf := Γ)
-      (gStarCastL (by simp) dUnp2))
+  set dSwap :=
+    gStarCastL (Γ₂ := circuitDefList c b₁ ++ (circuitDef c b₂ :: Γ)) (by simp)
+      (gStarMoveLRight [] (circuitDef c b₂) (circuitDefList c b₁) (suf := Γ)
+        (gStarCastL (by simp) dUnp2))
   have h1 := gStarUnpackConjL_size (circuitDefList c b₁) (Γ := circuitDef c b₂ :: Γ)
     (Δ := wireEqF b₁ b₂ outWire :: Δ) dSwap
   have h2 : gStarSize dSwap ≤
@@ -3088,6 +3008,7 @@ theorem g0Star_circuit_det_size (c : QCircuit) (b₁ b₂ outWire : Nat) (Γ Δ 
   have hC7 : c.size * 7 ≤ K := by
     have := Nat.mul_le_mul_left c.size (by omega : 7 ≤ 120 * c.maxLeafSize + 70)
     omega
+  have hK70 : 70 ≤ K := Nat.le_trans (by omega) (Nat.le_mul_of_pos_left _ (Nat.succ_pos c.size))
   have hAx : gStarSize (.ax (wireEqF b₁ b₂ outWire)
       (List.mem_append_left _ (mem_accumList_of_lt (wireEqF b₁ b₂) hout))
       List.mem_cons_self : GStarProof 0
@@ -3095,19 +3016,23 @@ theorem g0Star_circuit_det_size (c : QCircuit) (b₁ b₂ outWire : Nat) (Γ Δ 
         (wireEqF b₁ b₂ outWire :: Δ)) ≤ 4 * M := by
     have hAcc := qListSize_accumList_le (wireEqF b₁ b₂) 7 c.size (fun _ _ => Nat.le_refl 7)
     simp only [gStarSize, M, seqSize, qListSize_append, qListSize, wireEqF, qIff, qSize] at hQ1 hQ2 hAcc ⊢
-    omega
+    clear * - hQ1 hQ2 hC1 hC7 hK70 hAcc; omega
   have hM1 : seqSize (circuitDefList c b₂ ++ circuitDefList c b₁ ++ Γ) (wireEqF b₁ b₂ outWire :: Δ) +
       7 * c.size + 120 * c.maxLeafSize ≤ 4 * M := by
-    simp only [M, seqSize, qListSize_append, qListSize, wireEqF, qIff, qSize] at hQ1 hQ2 ⊢; omega
+    simp only [M, seqSize, qListSize_append, qListSize, wireEqF, qIff, qSize] at hQ1 hQ2 ⊢
+    clear * - hQ1 hQ2 hC1 hC7 hKexp; omega
   have hS1 : qListSize (circuitDefList c b₁) +
       seqSize (circuitDef c b₂ :: Γ) (wireEqF b₁ b₂ outWire :: Δ) + 2 ≤ 3 * M := by
-    simp only [M, seqSize, qListSize, wireEqF, qIff, qSize] at hQ1 hDef2 ⊢; omega
+    simp only [M, seqSize, qListSize, wireEqF, qIff, qSize] at hQ1 hDef2 ⊢
+    clear * - hQ1 hDef2 hC1 hC2 hKexp; omega
   have hS2 : seqSize ([] ++ circuitDefList c b₁ ++ [circuitDef c b₂] ++ Γ)
       (wireEqF b₁ b₂ outWire :: Δ) ≤ 3 * M := by
-    simp only [M, seqSize, List.nil_append, qListSize_append, qListSize, wireEqF, qIff, qSize] at hQ1 hDef2 ⊢; omega
+    simp only [M, seqSize, List.nil_append, qListSize_append, qListSize, wireEqF, qIff, qSize] at hQ1 hDef2 ⊢
+    clear * - hQ1 hDef2 hC1 hC2 hKexp; omega
   have hS3 : qListSize (circuitDefList c b₂) +
       seqSize (circuitDefList c b₁ ++ Γ) (wireEqF b₁ b₂ outWire :: Δ) + 2 ≤ 3 * M := by
-    simp only [M, seqSize, qListSize_append, qListSize, wireEqF, qIff, qSize] at hQ1 hQ2 ⊢; omega
+    simp only [M, seqSize, qListSize_append, qListSize, wireEqF, qIff, qSize] at hQ1 hQ2 ⊢
+    clear * - hQ1 hQ2 hC1 hKexp; omega
   have hD4 : c.size * (401 * (c.size + (circuitDefList c b₂ ++ circuitDefList c b₁ ++ Γ).length +
         (wireEqF b₁ b₂ outWire :: Δ).length + 10) *
       (seqSize (circuitDefList c b₂ ++ circuitDefList c b₁ ++ Γ) (wireEqF b₁ b₂ outWire :: Δ) +
@@ -3136,14 +3061,56 @@ theorem g0Star_circuit_det_size (c : QCircuit) (b₁ b₂ outWire : Nat) (Γ Δ 
     (Nat.mul_le_mul (by simp only [N, hL2]; omega : (circuitDefList c b₂).length + 1 ≤ N)
       (by simp only [N, hL2]; omega : (circuitDefList c b₂).length + 1 ≤ N)) hS3
   have hTot := sum5_sq_le (N := N) (M := M) (a₁ := 1203 * 4) (a₂ := 4) (a₃ := 3) (a₄ := 3) (a₅ := 3) (c := 5000)
-    (by omega)
+    (by decide)
   have h4' : gStarSize dInner ≤
       4 * M + c.size * (401 * (c.size + (circuitDefList c b₂ ++ circuitDefList c b₁ ++ Γ).length +
         (wireEqF b₁ b₂ outWire :: Δ).length + 10) *
       (seqSize (circuitDefList c b₂ ++ circuitDefList c b₁ ++ Γ) (wireEqF b₁ b₂ outWire :: Δ) +
         7 * c.size + 120 * c.maxLeafSize)) := Nat.le_trans h4 (Nat.add_le_add_right hAx _)
+  have hU1 := Nat.le_trans h1 (Nat.add_le_add_left hT1 _)
+  have hU2 := Nat.le_trans h2 (Nat.add_le_add_left hT2 _)
+  have hU3 := Nat.le_trans h3 (Nat.add_le_add_left hT3 _)
+  have hU4 := Nat.le_trans h4' (Nat.add_le_add hAxN hD4)
   rw [hSq]
   change gStarSize (gStarUnpackConjL (circuitDefList c b₁) dSwap) ≤ 5000 * (N * N) * M
+  clear * - hU1 hU2 hU3 hU4 hTot
+  omega
+
+private def g1StarSigmaToPiImp (c : QCircuit) (b₁ b₂ outWire : Nat) (Γ Δ : List QForm)
+    (hout : outWire < c.size) (hqf : c.inputsQFree = true) :
+    GStarProof 1 (QForm.and (circuitDef c b₁) (.fvar (b₁ + outWire)) :: Γ)
+      (.imp (circuitDef c b₂) (.fvar (b₂ + outWire)) :: Δ) :=
+  let hDet : GStarProof 1 (circuitDef c b₁ :: circuitDef c b₂ :: .fvar (b₁ + outWire) :: Γ)
+      (wireEqF b₁ b₂ outWire :: .fvar (b₂ + outWire) :: Δ) :=
+    gStarMonoRank (Nat.zero_le 1)
+      (g0Star_circuit_det c b₁ b₂ outWire (.fvar (b₁ + outWire) :: Γ) (.fvar (b₂ + outWire) :: Δ) hout hqf)
+  let hMP0 : GStarProof 1 (wireEqF b₁ b₂ outWire :: .fvar (b₁ + outWire) :: circuitDef c b₂ :: circuitDef c b₁ :: Γ)
+      (.fvar (b₂ + outWire) :: Δ) :=
+    gStarCastL (congrArg (· :: _) (wireEqF_eq_qIff b₁ b₂ outWire))
+      (gStarIffMP (circuitDef c b₂ :: circuitDef c b₁ :: Γ) Δ (.fvar (b₁ + outWire)) (.fvar (b₂ + outWire)))
+  let hMP : GStarProof 1 (wireEqF b₁ b₂ outWire :: circuitDef c b₁ :: circuitDef c b₂ :: .fvar (b₁ + outWire) :: Γ)
+      (.fvar (b₂ + outWire) :: Δ) :=
+    .exchangeL (Γ₁ := [wireEqF b₁ b₂ outWire]) (circuitDef c b₂) (circuitDef c b₁)
+      (.exchangeL (Γ₁ := [wireEqF b₁ b₂ outWire, circuitDef c b₂]) (.fvar (b₁ + outWire)) (circuitDef c b₁)
+        (.exchangeL (Γ₁ := [wireEqF b₁ b₂ outWire]) (.fvar (b₁ + outWire)) (circuitDef c b₂) hMP0))
+  let hBody : GStarProof 1 (circuitDef c b₁ :: circuitDef c b₂ :: .fvar (b₁ + outWire) :: Γ)
+      (.fvar (b₂ + outWire) :: Δ) :=
+    .cut (wireEqF b₁ b₂ outWire) (isSigmaQ1_wireEqF b₁ b₂ outWire) hDet hMP
+  .impR (circuitDef c b₂) (.fvar (b₂ + outWire))
+    (.exchangeL (Γ₁ := []) (QForm.and (circuitDef c b₁) (.fvar (b₁ + outWire))) (circuitDef c b₂)
+      (.andL (circuitDef c b₁) (.fvar (b₁ + outWire))
+        (.exchangeL (Γ₁ := [circuitDef c b₁]) (circuitDef c b₂) (.fvar (b₁ + outWire)) hBody)))
+
+private theorem g1StarSigmaToPiImp_size (c : QCircuit) (b₁ b₂ outWire : Nat) (Γ Δ : List QForm)
+    (hout : outWire < c.size) (hqf : c.inputsQFree = true) :
+    gStarSize (g1StarSigmaToPiImp c b₁ b₂ outWire Γ Δ hout hqf) ≤
+      gStarSize (g0Star_circuit_det c b₁ b₂ outWire (.fvar (b₁ + outWire) :: Γ)
+        (.fvar (b₂ + outWire) :: Δ) hout hqf) +
+      20 * (qListSize Γ + qListSize Δ + qSize (circuitDef c b₁) + qSize (circuitDef c b₂) + 8) := by
+  dsimp only [g1StarSigmaToPiImp]
+  simp only [gStarSize]
+  rw [gStar_mono_rank, gStarSize_castL]
+  simp only [gStarIffMP, gStarSize, List.nil_append, List.cons_append, qListSize, seqSize, qSize, qIff, wireEqF]
   omega
 
 private def g1StarCircuitSigmaToPiAt (c : QCircuit) (outWire b₁ : Nat) (Γ Δ : List QForm)
@@ -3154,28 +3121,7 @@ private def g1StarCircuitSigmaToPiAt (c : QCircuit) (outWire b₁ : Nat) (Γ Δ 
     GStarProof 1 (circuitSigma c outWire :: Γ) (circuitPi c outWire :: Δ) :=
   let b₂ := b₁ + c.size
   have hb₂ : c.maxFVar ≤ b₂ := Nat.le_trans hb₁ (Nat.le_add_right _ _)
-  have hDet : GStarProof 1 (circuitDef c b₁ :: circuitDef c b₂ :: .fvar (b₁ + outWire) :: Γ)
-      (wireEqF b₁ b₂ outWire :: .fvar (b₂ + outWire) :: Δ) :=
-    gStarMonoRank (Nat.zero_le 1)
-      (g0Star_circuit_det c b₁ b₂ outWire (.fvar (b₁ + outWire) :: Γ) (.fvar (b₂ + outWire) :: Δ) hout hqf)
-  have hMP0 : GStarProof 1 (wireEqF b₁ b₂ outWire :: .fvar (b₁ + outWire) :: circuitDef c b₂ :: circuitDef c b₁ :: Γ)
-      (.fvar (b₂ + outWire) :: Δ) :=
-    gStarCastL (congrArg (· :: _) (wireEqF_eq_qIff b₁ b₂ outWire))
-      (gStarIffMP (circuitDef c b₂ :: circuitDef c b₁ :: Γ) Δ (.fvar (b₁ + outWire)) (.fvar (b₂ + outWire)))
-  have hMP : GStarProof 1 (wireEqF b₁ b₂ outWire :: circuitDef c b₁ :: circuitDef c b₂ :: .fvar (b₁ + outWire) :: Γ)
-      (.fvar (b₂ + outWire) :: Δ) :=
-    .exchangeL (Γ₁ := [wireEqF b₁ b₂ outWire]) (circuitDef c b₂) (circuitDef c b₁)
-      (.exchangeL (Γ₁ := [wireEqF b₁ b₂ outWire, circuitDef c b₂]) (.fvar (b₁ + outWire)) (circuitDef c b₁)
-        (.exchangeL (Γ₁ := [wireEqF b₁ b₂ outWire]) (.fvar (b₁ + outWire)) (circuitDef c b₂) hMP0))
-  have hBody : GStarProof 1 (circuitDef c b₁ :: circuitDef c b₂ :: .fvar (b₁ + outWire) :: Γ)
-      (.fvar (b₂ + outWire) :: Δ) :=
-    .cut (wireEqF b₁ b₂ outWire) (isSigmaQ1_wireEqF b₁ b₂ outWire) hDet hMP
-  have hImp : GStarProof 1 (QForm.and (circuitDef c b₁) (.fvar (b₁ + outWire)) :: Γ)
-      (.imp (circuitDef c b₂) (.fvar (b₂ + outWire)) :: Δ) :=
-    .impR (circuitDef c b₂) (.fvar (b₂ + outWire))
-      (.exchangeL (Γ₁ := []) (QForm.and (circuitDef c b₁) (.fvar (b₁ + outWire))) (circuitDef c b₂)
-        (.andL (circuitDef c b₁) (.fvar (b₁ + outWire))
-          (.exchangeL (Γ₁ := [circuitDef c b₁]) (circuitDef c b₂) (.fvar (b₁ + outWire)) hBody)))
+  have hImp := g1StarSigmaToPiImp c b₁ b₂ outWire Γ Δ hout hqf
   have hLcImp : lcQ 0 (.imp (circuitDef c b₂) (.fvar (b₂ + outWire))) = true := by
     have hdef := (Bool.and_eq_true_iff.mp (isQFree_circuitDef c b₂ hqf)).2
     simp only [lcQ, hdef, Bool.and_self]
@@ -3353,33 +3299,46 @@ private theorem g1StarCircuitSigmaToPiAt_size (c : QCircuit) (outWire b₁ : Nat
         (c.size + 1) * (120 * c.maxLeafSize + 70) ≤ M := by
       have hK' : (c.size + 1) * (120 * c.maxLeafSize + 70) + 2 ≤ K := by
         simp only [K, Nat.mul_add, Nat.add_mul, Nat.one_mul]; omega
-      simp only [M, seqSize, qListSize, qSize]; omega
+      simp only [M, seqSize, qListSize, qSize]; clear * - hK'; omega
     exact Nat.mul_le_mul (Nat.mul_le_mul_left 5000 hL) hR
   rw [gStarSize_castL]
   refine Nat.le_trans (gStarMultiExL_size _ (varRange b₁ c.size) _ _ _) ?_
   rw [gStarSize_castR, varRange_length]
   refine Nat.le_trans (Nat.add_le_add (gStarMultiAllR_size _ (varRange (b₁ + c.size) c.size) _ _ _) (Nat.le_refl _)) ?_
   rw [varRange_length]
-  simp only [gStarSize, gStar_mono_rank, List.nil_append]
-  rw [gStarSize_castL]
-  simp only [gStarIffMP, gStarSize, List.cons_append, List.nil_append, qListSize, seqSize, qSize, qIff, wireEqF]
+  refine Nat.le_trans (Nat.add_le_add (Nat.add_le_add
+    (Nat.le_trans (g1StarSigmaToPiImp_size c b₁ (b₁ + c.size) outWire Γ Δ hout hqf) (Nat.add_le_add_right hDetM _))
+    (Nat.le_refl _)) (Nat.le_refl _)) ?_
+  simp only [seqSize, qListSize, qSize]
+  have hD1K : qSize (circuitDef c b₁) ≤ K := by
+    have hm := Nat.mul_le_mul_left c.size (by omega : 2 * c.maxLeafSize + 10 ≤ 120 * c.maxLeafSize + 75)
+    simp only [K, Nat.add_mul, Nat.one_mul]; clear * - hDef1 hm; omega
+  have hD2K : qSize (circuitDef c (b₁ + c.size)) ≤ K := by
+    have hm := Nat.mul_le_mul_left c.size (by omega : 2 * c.maxLeafSize + 10 ≤ 120 * c.maxLeafSize + 75)
+    simp only [K, Nat.add_mul, Nat.one_mul]; clear * - hDef2 hm; omega
+  have hPiK : qSize (circuitPi c outWire) ≤ K := by
+    have hm := Nat.mul_le_mul_left c.size (by omega : 2 * c.maxLeafSize + 11 ≤ 120 * c.maxLeafSize + 75)
+    simp only [circuitPi] at hPi ⊢
+    simp only [K, Nat.add_mul, Nat.one_mul]; clear * - hPi hm; omega
   have hSeqAll : qListSize Γ + qListSize Δ + qSize (circuitDef c b₁) + qSize (circuitDef c (b₁ + c.size)) +
       qSize (circuitPi c outWire) + c.size + 40 ≤ 6 * M := by
-    simp only [M, seqSize, circuitPi] at hDef1 hDef2 hPi ⊢
     have hcs : c.size ≤ K :=
       Nat.le_trans (Nat.le_mul_of_pos_right c.size (by omega : 0 < 120 * c.maxLeafSize + 75))
         (by simp only [K, Nat.add_mul, Nat.one_mul]; omega)
-    omega
+    simp only [M, seqSize]; clear * - hD1K hD2K hPiK hK75 hcs; omega
   have hMEx := mul_lin_sq_le (N := N) (M := M) hN1 (by simp only [N]; omega : c.size ≤ N)
-    (by omega : qSize (circuitDef c b₁) + 1 + 1 + qListSize Γ +
+    (by clear * - hSeqAll; omega : qSize (circuitDef c b₁) + 1 + 1 + qListSize Γ +
       (qSize (circuitPi c outWire) + qListSize Δ) + 1 + c.size ≤ 6 * M)
   have hMAll := mul_lin_sq_le (N := N) (M := M) hN1 (by simp only [N]; omega : c.size ≤ N)
-    (by omega : qSize (circuitDef c b₁) + 1 + 1 + qListSize Γ +
+    (by clear * - hSeqAll; omega : qSize (circuitDef c b₁) + 1 + 1 + qListSize Γ +
       (qSize (circuitDef c (b₁ + c.size)) + 1 + 1 + qListSize Δ) + 1 + c.size ≤ 6 * M)
+  have hLin : 20 * (qListSize Γ + qListSize Δ + qSize (circuitDef c b₁) + qSize (circuitDef c (b₁ + c.size)) + 8) ≤
+      120 * M := by
+    clear * - hSeqAll; omega
   have hConst : 120 * M ≤ 120 * (N * N) * M := mul_one_sq_le hN1
-  have hComb := sum4_sq_le (N := N) (M := M) (a₁ := 5000) (a₂ := 120) (a₃ := 6) (a₄ := 6) (c := 5200) (by omega)
-  simp only [qIff, wireEqF] at hDetM
+  have hComb := sum4_sq_le (N := N) (M := M) (a₁ := 5000) (a₂ := 120) (a₃ := 6) (a₄ := 6) (c := 5200) (by decide)
   rw [hSq]
+  clear * - hLin hMEx hMAll hConst hComb
   omega
 
 /-- Polynomial size bound for `g1Star_circuitSigma_to_circuitPi`. -/
@@ -3417,6 +3376,17 @@ private theorem g1StarCircuitPiToSigmaAt_size (c : QCircuit) (outWire b : Nat) (
   have hcs : c.size ≤ K := by
     have := Nat.mul_le_mul_left c.size (by omega : 1 ≤ 2 * c.maxLeafSize + 20)
     simp only [K, Nat.add_mul, Nat.one_mul, Nat.mul_one] at this ⊢; omega
+  have hDefK : qSize (circuitDef c b) ≤ K := by
+    have hKmul := Nat.mul_le_mul_left c.size (by omega : 2 * c.maxLeafSize + 10 ≤ 2 * c.maxLeafSize + 20)
+    simp only [K, Nat.add_mul, Nat.one_mul] at ⊢; clear * - hDef hKmul; omega
+  have hSigK : qSize (circuitSigma c outWire) ≤ K := by
+    have hKm := Nat.mul_le_mul_left c.size (by omega : 2 * c.maxLeafSize + 11 ≤ 2 * c.maxLeafSize + 20)
+    simp only [circuitSigma] at hSig ⊢
+    simp only [K, Nat.add_mul, Nat.one_mul] at ⊢; clear * - hSig hKm; omega
+  have hPiK : qSize (circuitPi c outWire) ≤ K := by
+    have hKm := Nat.mul_le_mul_left c.size (by omega : 2 * c.maxLeafSize + 11 ≤ 2 * c.maxLeafSize + 20)
+    simp only [circuitPi] at hPi ⊢
+    simp only [K, Nat.add_mul, Nat.one_mul] at ⊢; clear * - hPi hKm; omega
   have hTotBound : (c.size + 1) * (4 * c.size + 15) *
       (seqSize (circuitPi c outWire :: Γ) (circuitSigma c outWire :: Δ) +
         (c.size + 1) * (2 * c.maxLeafSize + 12)) ≤ (4 * 4) * (N * N) * M := by
@@ -3428,11 +3398,13 @@ private theorem g1StarCircuitPiToSigmaAt_size (c : QCircuit) (outWire b : Nat) (
     have hR : seqSize (circuitPi c outWire :: Γ) (circuitSigma c outWire :: Δ) +
         (c.size + 1) * (2 * c.maxLeafSize + 12) ≤ 4 * M := by
       have hK' : (c.size + 1) * (2 * c.maxLeafSize + 12) ≤ K := Nat.mul_le_mul_left _ (by omega)
-      simp only [M, seqSize, qListSize, circuitPi, circuitSigma] at hSig hPi ⊢; omega
+      simp only [M, seqSize, qListSize]; clear * - hSigK hPiK hK'; omega
     exact mul_k1_k2_le hL hR
   have hS : qListSize Γ + qListSize Δ + qSize (circuitDef c b) + qSize (circuitPi c outWire) +
       qSize (circuitSigma c outWire) + c.size + 20 ≤ 6 * M := by
-    simp only [M, seqSize, circuitPi, circuitSigma] at hDef hSig hPi ⊢; omega
+    simp only [M, seqSize]; clear * - hDefK hSigK hPiK hK20 hcs; omega
+  have hKM : K ≤ M := by simp only [M]; omega
+  have hGM : qListSize Γ + qListSize Δ ≤ M := by simp only [M, seqSize]; omega
   rw [show gStarSize (GStarProof.cut _ _ _ _) =
       seqSize (circuitPi c outWire :: Γ) (circuitSigma c outWire :: Δ) +
         (gStarSize _ + gStarSize _) from rfl]
@@ -3459,21 +3431,22 @@ private theorem g1StarCircuitPiToSigmaAt_size (c : QCircuit) (outWire b : Nat) (
   rw [varRange_length]
   simp only [gStarSize, seqSize, qListSize, qSize]
   have hM1 := mul_lin_sq_le (N := N) (M := M) hN1 (by simp only [N]; omega : c.size ≤ N)
-    (by simp only [M, seqSize] at hDef ⊢; omega :
+    (by clear * - hDefK hKM hGM hcs hK20; omega :
       qSize (circuitDef c b) + 1 + 1 + (qSize (circuitDef c b) + qListSize Γ) +
       (qSize (circuitDef c b) + 1 + 1 + qListSize Δ) + 1 + c.size ≤ 6 * M)
   have hM2 := mul_lin_sq_le (N := N) (M := M) hN1 (by simp only [N]; omega : c.size ≤ N)
-    (by simp only [M, seqSize, circuitSigma] at hDef hSig ⊢; omega :
+    (by clear * - hDefK hSigK hKM hGM hcs hK20; omega :
       qSize (circuitDef c b) + 1 + 1 + (qSize (circuitDef c b) + qListSize Γ) +
       (qSize (circuitSigma c outWire) + qListSize Δ) + 1 + c.size ≤ 6 * M)
   have hM3 := mul_lin_sq_le (N := N) (M := M) hN1 (by simp only [N]; omega : c.size ≤ N)
-    (by simp only [M, seqSize, circuitPi, circuitSigma] at hDef hSig hPi ⊢; omega :
+    (by clear * - hS; omega :
       qSize (circuitDef c b) + (qSize (circuitPi c outWire) + qListSize Γ) +
       (qSize (circuitSigma c outWire) + qListSize Δ) + 1 + c.size ≤ 6 * M)
   have hConst : 60 * M ≤ 60 * (N * N) * M := mul_one_sq_le hN1
   have hComb := sum5_sq_le (N := N) (M := M) (a₁ := 4 * 4) (a₂ := 60) (a₃ := 6) (a₄ := 6) (a₅ := 6) (c := 100)
-    (by omega)
+    (by decide)
   rw [hSq]
+  clear * - hTotBound hS hDefK hKM hGM hM1 hM2 hM3 hConst hComb
   omega
 
 /-- Polynomial size bound for `g1Star_circuitPi_to_circuitSigma`. -/

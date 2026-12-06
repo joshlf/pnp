@@ -13,7 +13,6 @@ bounded-depth `AC⁰`-Frege sequent combinators (`pushXorFlatOfParityClauses`, `
 `pushXorFlatEvalFalse`) used by `PNP.ModularFregeGridRefutation`.
 -/
 
-set_option maxHeartbeats 400000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -217,6 +216,88 @@ theorem xorFlat_hasNoXor {n : Nat} (fs : List (AC02Formula n)) (b : Bool)
   · rw [hxf]
     exact h f hf
 
+private theorem mem_cons_hasNoXor {n : Nat} {a : AC02Formula n} {xs : List (AC02Formula n)}
+    (ha : a.hasNoXor = true) (hxs : ∀ x ∈ xs, x.hasNoXor = true) :
+    ∀ x ∈ a :: xs, x.hasNoXor = true := fun x hx => by
+  rcases List.mem_cons.mp hx with rfl | hx'
+  · exact ha
+  · exact hxs x hx'
+
+private theorem mem_cons_depth {n d : Nat} {a : AC02Formula n} {xs : List (AC02Formula n)}
+    (ha : a.depth ≤ d) (hxs : ∀ x ∈ xs, x.depth ≤ d) :
+    ∀ x ∈ a :: xs, x.depth ≤ d := fun x hx => by
+  rcases List.mem_cons.mp hx with rfl | hx'
+  · exact ha
+  · exact hxs x hx'
+
+private theorem mem_append_hasNoXor {n : Nat} {xs ys : List (AC02Formula n)}
+    (hxs : ∀ x ∈ xs, x.hasNoXor = true) (hys : ∀ x ∈ ys, x.hasNoXor = true) :
+    ∀ x ∈ xs ++ ys, x.hasNoXor = true := fun x hx => by
+  rcases List.mem_append.mp hx with h1 | h2
+  · exact hxs x h1
+  · exact hys x h2
+
+private theorem mem_append_depth {n d : Nat} {xs ys : List (AC02Formula n)}
+    (hxs : ∀ x ∈ xs, x.depth ≤ d) (hys : ∀ x ∈ ys, x.depth ≤ d) :
+    ∀ x ∈ xs ++ ys, x.depth ≤ d := fun x hx => by
+  rcases List.mem_append.mp hx with h1 | h2
+  · exact hxs x h1
+  · exact hys x h2
+
+private theorem mem_cons_depth_add {n d k : Nat} {a : AC02Formula n} {xs : List (AC02Formula n)}
+    (ha : a.depth + k ≤ d) (hxs : ∀ x ∈ xs, x.depth + k ≤ d) :
+    ∀ x ∈ a :: xs, x.depth + k ≤ d := fun x hx => by
+  rcases List.mem_cons.mp hx with rfl | hx'
+  · exact ha
+  · exact hxs x hx'
+
+private theorem mem_append_depth_add {n d k : Nat} {xs ys : List (AC02Formula n)}
+    (hxs : ∀ x ∈ xs, x.depth + k ≤ d) (hys : ∀ x ∈ ys, x.depth + k ≤ d) :
+    ∀ x ∈ xs ++ ys, x.depth + k ≤ d := fun x hx => by
+  rcases List.mem_append.mp hx with h1 | h2
+  · exact hxs x h1
+  · exact hys x h2
+
+private theorem mem_singleton_hasNoXor {n : Nat} {a : AC02Formula n}
+    (ha : a.hasNoXor = true) : ∀ x ∈ ([a] : List (AC02Formula n)), x.hasNoXor = true :=
+  fun _ h => by rcases List.mem_singleton.mp h; exact ha
+
+private theorem mem_singleton_depth {n d : Nat} {a : AC02Formula n}
+    (ha : a.depth ≤ d) : ∀ x ∈ ([a] : List (AC02Formula n)), x.depth ≤ d :=
+  fun _ h => by rcases List.mem_singleton.mp h; exact ha
+
+private theorem empty_hasNoXor {n : Nat} :
+    ∀ x ∈ ([] : List (AC02Formula n)), x.hasNoXor = true := fun _ h => by cases h
+
+private theorem empty_depth {n d : Nat} :
+    ∀ x ∈ ([] : List (AC02Formula n)), x.depth ≤ d := fun _ h => by cases h
+
+private theorem xorTerms_elem_hasNoXor {n : Nat} {fs t : List (AC02Formula n)} {b : Bool}
+    (ht : t ∈ xorTerms fs b) (hfs_nx : ∀ f ∈ fs, f.hasNoXor = true) :
+    ∀ y ∈ t, y.hasNoXor = true := fun y hy => by
+  obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht hy <;> rw [hxf] <;> exact hfs_nx f hf
+
+private theorem xorTerms_elem_depth_le {n d : Nat} {fs t : List (AC02Formula n)} {b : Bool}
+    (ht : t ∈ xorTerms fs b) (hfs_d : ∀ f ∈ fs, f.depth + 2 ≤ d) :
+    ∀ y ∈ t, y.depth ≤ d := fun y hy => by
+  obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht hy
+  · rw [hxf]; have := hfs_d f hf; omega
+  · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfs_d f hf; omega
+
+private theorem xorTerms_elem_depth_succ_le {n d : Nat} {fs t : List (AC02Formula n)} {b : Bool}
+    (ht : t ∈ xorTerms fs b) (hfs_d : ∀ f ∈ fs, f.depth + 2 ≤ d) :
+    ∀ y ∈ t, y.depth + 1 ≤ d := fun y hy => by
+  obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht hy
+  · rw [hxf]; have := hfs_d f hf; omega
+  · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfs_d f hf; omega
+
+private theorem xorTerms_andList_hasNoXor {n : Nat} {fs : List (AC02Formula n)} (b : Bool)
+    (hfs_nx : ∀ f ∈ fs, f.hasNoXor = true) :
+    ∀ x ∈ (xorTerms fs b).map AC02Formula.andList, x.hasNoXor = true := by
+  intro x hx
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
+  exact hasNoXor_andList_of t (xorTerms_elem_hasNoXor ht hfs_nx)
+
 private theorem maxDepth_le_of_all {n D : Nat} (xs : List (AC02Formula n))
     (h : ∀ x ∈ xs, x.depth ≤ D) : AC02Formula.depth.maxDepth xs ≤ D := by
   induction xs with
@@ -256,6 +337,92 @@ private theorem hasNoXor_all_of_and_loc {n : Nat} {xs : List (AC02Formula n)}
   dsimp only [AC02Formula.hasNoXor] at h
   rwa [← allNoXor_eq_all_loc xs]
 
+private theorem unpack_step_sz {n : Nat} (t pfx rest Γ Δ : List (AC02Formula n)) (f : AC02Formula n)
+    (ht_eq : t = pfx ++ f :: rest) (maxSz : Nat)
+    (hsz_bound : AC02Formula.size.sumSize t + 2 * (AC02Formula.andList t).size +
+      AC02Formula.size.sumSize Γ + AC02Formula.size.sumSize Δ + 1 ≤ maxSz) :
+    (AC02Formula.andList t).size + (AC02Formula.size.sumSize rest + ((AC02Formula.andList t).size +
+      AC02Formula.size.sumSize Γ)) + AC02Formula.size.sumSize Δ + 1 ≤ maxSz ∧
+    AC02Formula.size.sumSize rest + ((AC02Formula.andList t).size +
+      AC02Formula.size.sumSize Γ) + AC02Formula.size.sumSize Δ + 1 ≤ maxSz := by
+  have hrest_sub : AC02Formula.size.sumSize rest ≤ AC02Formula.size.sumSize t := by
+    rw [ht_eq, sumSize_append, AC02Formula.size.sumSize]
+    exact Nat.le_trans (Nat.le_add_left _ _) (Nat.le_add_left _ _)
+  have h1 : (AC02Formula.andList t).size + (AC02Formula.size.sumSize rest + ((AC02Formula.andList t).size +
+      AC02Formula.size.sumSize Γ)) + AC02Formula.size.sumSize Δ + 1 ≤
+      AC02Formula.size.sumSize t + 2 * (AC02Formula.andList t).size +
+        AC02Formula.size.sumSize Γ + AC02Formula.size.sumSize Δ + 1 := by
+    clear * - hrest_sub; omega
+  have h2 : AC02Formula.size.sumSize rest + ((AC02Formula.andList t).size +
+      AC02Formula.size.sumSize Γ) + AC02Formula.size.sumSize Δ + 1 ≤
+      AC02Formula.size.sumSize t + 2 * (AC02Formula.andList t).size +
+        AC02Formula.size.sumSize Γ + AC02Formula.size.sumSize Δ + 1 := by
+    clear * - hrest_sub; omega
+  exact ⟨Nat.le_trans h1 hsz_bound, Nat.le_trans h2 hsz_bound⟩
+
+private def pushUnpackAndStep {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (t Γ Δ : List (AC02Formula n))
+    (ht_nx : (AC02Formula.andList t).hasNoXor = true)
+    (ht_d : (AC02Formula.andList t).depth ≤ d)
+    (hΓ_nx : ∀ x ∈ Γ, x.hasNoXor = true) (hΔ_nx : ∀ x ∈ Δ, x.hasNoXor = true)
+    (hΓ_d : ∀ x ∈ Γ, x.depth ≤ d) (hΔ_d : ∀ x ∈ Δ, x.depth ≤ d)
+    (hsz_bound : AC02Formula.size.sumSize t + 2 * (AC02Formula.andList t).size +
+      AC02Formula.size.sumSize Γ + AC02Formula.size.sumSize Δ + 1 ≤ maxSz)
+    (pfx rest : List (AC02Formula n)) (f : AC02Formula n) (ht_eq : t = pfx ++ f :: rest)
+    (b : AC0FregeBuilder cnf d maxSz) (i0 : Nat)
+    (hi0 : ac0FregeGet (ac0FregeRun [] b.steps) i0 = some ⟨(f :: rest) ++ .andList t :: Γ, Δ⟩) :
+    BOut b ⟨rest ++ .andList t :: Γ, Δ⟩ 2 := by
+  have hrest_d : ∀ x ∈ rest, x.depth ≤ d := fun x hx =>
+    Nat.le_trans
+      (depth_mem_maxDepth_loc (xs := t)
+        (by rw [ht_eq]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hx)))
+      (by dsimp only [AC02Formula.depth] at ht_d; omega)
+  have hrest_nx : ∀ x ∈ rest, x.hasNoXor = true := fun x hx =>
+    List.all_eq_true.mp (hasNoXor_all_of_and_loc ht_nx) x
+      (by rw [ht_eq]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hx))
+  have hk : pfx.length < t.length := by
+    rw [ht_eq, List.length_append, List.length_cons]
+    omega
+  have hgetD : t.getD pfx.length (.const false) = f := by
+    rw [ht_eq, List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
+      Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
+  have hand_v : (AC0FregeStep.andL i0 pfx.length t (rest ++ .andList t :: Γ) Δ).isValid cnf
+      (ac0FregeRun [] b.steps) = true := by
+    dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hi0 ⊢
+    simp only [Bool.and_eq_true, decide_eq_true_eq]
+    refine ⟨⟨hk, hasNoXor_all_of_and_loc ht_nx⟩, ?_⟩
+    rw [hgetD]
+    exact hi0
+  have htail_d := mem_append_depth hrest_d (mem_cons_depth ht_d hΓ_d)
+  have htail_nx := mem_append_hasNoXor hrest_nx (mem_cons_hasNoXor ht_nx hΓ_nx)
+  have hand_d : (AC0FregeStep.andL i0 pfx.length t (rest ++ .andList t :: Γ) Δ).sequent.depth ≤ d :=
+    seq_depth_le _ Δ (mem_cons_depth ht_d htail_d) hΔ_d
+  have hsz_pair := unpack_step_sz t pfx rest Γ Δ f ht_eq maxSz hsz_bound
+  have hand_s : (AC0FregeStep.andL i0 pfx.length t (rest ++ .andList t :: Γ) Δ).sequent.size ≤ maxSz := by
+    dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
+    rw [sumSize_append, AC02Formula.size.sumSize]
+    exact hsz_pair.1
+  let o1 := BOut.ofPush b (.andL i0 pfx.length t (rest ++ .andList t :: Γ) Δ) hand_v hand_d hand_s
+  have hst_v : (AC0FregeStep.struct o1.idx (rest ++ .andList t :: Γ) Δ).isValid cnf
+      (ac0FregeRun [] o1.builder.steps) = true := by
+    have hget := o1.valid_get
+    dsimp only [AC0FregeStep.isValid, ac0FregeGet, AC0FregeStep.sequent] at hget ⊢
+    rw [hget]
+    simp only [Bool.and_eq_true, listSubsetBool_eq_true_iff]
+    exact ⟨⟨⟨fun x hx => by
+        rcases List.mem_cons.mp hx with rfl | hx1
+        · exact List.mem_append_right _ List.mem_cons_self
+        · exact hx1,
+      fun _ hx => hx⟩, allNoXor_of_forall _ htail_nx⟩, allNoXor_of_forall _ hΔ_nx⟩
+  have hst_d : (AC0Sequent.mk (rest ++ .andList t :: Γ) Δ).depth ≤ d :=
+    seq_depth_le _ Δ htail_d hΔ_d
+  have hst_s : (AC0Sequent.mk (rest ++ .andList t :: Γ) Δ).size ≤ maxSz := by
+    dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
+    rw [sumSize_append, AC02Formula.size.sumSize]
+    exact hsz_pair.2
+  let o2 := BOut.ofPush o1.builder (.struct o1.idx (rest ++ .andList t :: Γ) Δ) hst_v hst_d hst_s
+  exact (o1.seqStep o2).weakenBound (by omega)
+
 private def pushUnpackAndListLoop {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     (t Γ Δ : List (AC02Formula n))
     (ht_nx : (AC02Formula.andList t).hasNoXor = true)
@@ -263,95 +430,30 @@ private def pushUnpackAndListLoop {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     (hΓ_nx : ∀ x ∈ Γ, x.hasNoXor = true) (hΔ_nx : ∀ x ∈ Δ, x.hasNoXor = true)
     (hΓ_d : ∀ x ∈ Γ, x.depth ≤ d) (hΔ_d : ∀ x ∈ Δ, x.depth ≤ d)
     (hsz_bound : AC02Formula.size.sumSize t + 2 * (AC02Formula.andList t).size +
-      AC02Formula.size.sumSize Γ + AC02Formula.size.sumSize Δ + 1 ≤ maxSz) :
-    ∀ (pfx sfx : List (AC02Formula n)), t = pfx ++ sfx →
+      AC02Formula.size.sumSize Γ + AC02Formula.size.sumSize Δ + 1 ≤ maxSz)
+    (sfx : List (AC02Formula n)) :
+    ∀ (pfx : List (AC02Formula n)), t = pfx ++ sfx →
       ∀ (b : AC0FregeBuilder cnf d maxSz) (i0 : Nat),
         ac0FregeGet (ac0FregeRun [] b.steps) i0 = some ⟨sfx ++ .andList t :: Γ, Δ⟩ →
-        BOut b ⟨.andList t :: Γ, Δ⟩ (2 * sfx.length)
-  | _, [], _, b, i0, hi0 =>
-      { builder := b
+        BOut b ⟨.andList t :: Γ, Δ⟩ (2 * sfx.length) := by
+  induction sfx with
+  | nil =>
+      intro pfx _ b i0 hi0
+      exact {
+        builder := b
         idx := i0
         extra := []
         steps_eq := by simp
         extra_le := by simp
         valid_get := hi0 }
-  | pfx, f :: rest, ht_eq, b, i0, hi0 => by
-      have hrest_sub : AC02Formula.size.sumSize rest ≤ AC02Formula.size.sumSize t := by
-        rw [ht_eq, sumSize_append, AC02Formula.size.sumSize]
-        omega
-      have hrest_d : ∀ x ∈ rest, x.depth ≤ d := fun x hx =>
-        Nat.le_trans
-          (depth_mem_maxDepth_loc (xs := t)
-            (by rw [ht_eq]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hx)))
-          (by dsimp only [AC02Formula.depth] at ht_d; omega)
-      have hrest_nx : ∀ x ∈ rest, x.hasNoXor = true := fun x hx =>
-        List.all_eq_true.mp (hasNoXor_all_of_and_loc ht_nx) x
-          (by rw [ht_eq]; exact List.mem_append_right _ (List.mem_cons_of_mem _ hx))
-      have hk : pfx.length < t.length := by
-        rw [ht_eq, List.length_append, List.length_cons]
-        omega
-      have hgetD : t.getD pfx.length (.const false) = f := by
-        rw [ht_eq, List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
-          Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
-      have hand_v : (AC0FregeStep.andL i0 pfx.length t (rest ++ .andList t :: Γ) Δ).isValid cnf
-          (ac0FregeRun [] b.steps) = true := by
-        dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hi0 ⊢
-        simp only [Bool.and_eq_true, decide_eq_true_eq]
-        refine ⟨⟨hk, hasNoXor_all_of_and_loc ht_nx⟩, ?_⟩
-        rw [hgetD]
-        exact hi0
-      have hand_d : (AC0FregeStep.andL i0 pfx.length t (rest ++ .andList t :: Γ) Δ).sequent.depth ≤ d :=
-        seq_depth_le _ Δ
-          (fun x hx => by
-            rcases List.mem_cons.mp hx with rfl | hx1
-            · exact ht_d
-            · rcases List.mem_append.mp hx1 with h1 | h2
-              · exact hrest_d x h1
-              · rcases List.mem_cons.mp h2 with rfl | h3
-                · exact ht_d
-                · exact hΓ_d x h3)
-          hΔ_d
-      have hand_s : (AC0FregeStep.andL i0 pfx.length t (rest ++ .andList t :: Γ) Δ).sequent.size ≤ maxSz := by
-        dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
-        rw [sumSize_append, AC02Formula.size.sumSize]
-        omega
-      let o1 := BOut.ofPush b (.andL i0 pfx.length t (rest ++ .andList t :: Γ) Δ) hand_v hand_d hand_s
-      have hst_v : (AC0FregeStep.struct o1.idx (rest ++ .andList t :: Γ) Δ).isValid cnf
-          (ac0FregeRun [] o1.builder.steps) = true := by
-        have hget := o1.valid_get
-        dsimp only [AC0FregeStep.isValid, ac0FregeGet, AC0FregeStep.sequent] at hget ⊢
-        rw [hget]
-        simp only [Bool.and_eq_true, listSubsetBool_eq_true_iff]
-        refine ⟨⟨⟨fun x hx => by
-            rcases List.mem_cons.mp hx with rfl | hx1
-            · exact List.mem_append_right _ List.mem_cons_self
-            · exact hx1,
-          fun x hx => hx⟩,
-          allNoXor_of_forall _ fun x hx => by
-            rcases List.mem_append.mp hx with h1 | h2
-            · exact hrest_nx x h1
-            · rcases List.mem_cons.mp h2 with rfl | h3
-              · exact ht_nx
-              · exact hΓ_nx x h3⟩,
-          allNoXor_of_forall _ hΔ_nx⟩
-      have hst_d : (AC0Sequent.mk (rest ++ .andList t :: Γ) Δ).depth ≤ d :=
-        seq_depth_le _ Δ
-          (fun x hx => by
-            rcases List.mem_append.mp hx with h1 | h2
-            · exact hrest_d x h1
-            · rcases List.mem_cons.mp h2 with rfl | h3
-              · exact ht_d
-              · exact hΓ_d x h3)
-          hΔ_d
-      have hst_s : (AC0Sequent.mk (rest ++ .andList t :: Γ) Δ).size ≤ maxSz := by
-        dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
-        rw [sumSize_append, AC02Formula.size.sumSize]
-        omega
-      let o2 := BOut.ofPush o1.builder (.struct o1.idx (rest ++ .andList t :: Γ) Δ) hst_v hst_d hst_s
-      have o3 := pushUnpackAndListLoop t Γ Δ ht_nx ht_d hΓ_nx hΔ_nx hΓ_d hΔ_d hsz_bound
-        (pfx ++ [f]) rest (by rw [ht_eq, List.append_assoc, List.singleton_append])
-        o2.builder o2.idx o2.valid_get
-      exact (o1.seqStep (o2.seqStep o3)).weakenBound (by simp [List.length_cons]; omega)
+  | cons f rest ih =>
+      intro pfx ht_eq b i0 hi0
+      let o12 := pushUnpackAndStep t Γ Δ ht_nx ht_d hΓ_nx hΔ_nx hΓ_d hΔ_d hsz_bound
+        pfx rest f ht_eq b i0 hi0
+      let o3 := ih (pfx ++ [f]) (by rw [ht_eq, List.append_assoc, List.singleton_append])
+        o12.builder o12.idx o12.valid_get
+      exact (o12.seqStep o3).weakenBound
+        (Nat.le_of_eq (by rw [List.length_cons, Nat.mul_succ, Nat.add_comm]))
 
 private def pushUnpackAndList {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     (t Γ Δ : List (AC02Formula n))
@@ -368,39 +470,27 @@ private def pushUnpackAndList {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     Nat.le_trans (depth_mem_maxDepth_loc hx) (by dsimp only [AC02Formula.depth] at ht_d; omega)
   have ht_sub_nx : ∀ x ∈ t, x.hasNoXor = true := fun x hx =>
     List.all_eq_true.mp (hasNoXor_all_of_and_loc ht_nx) x hx
+  have htail_d := mem_append_depth ht_sub_d (mem_cons_depth ht_d hΓ_d)
+  have htail_nx := mem_append_hasNoXor ht_sub_nx (mem_cons_hasNoXor ht_nx hΓ_nx)
   have hst_v : (AC0FregeStep.struct i0 (t ++ .andList t :: Γ) Δ).isValid cnf
       (ac0FregeRun [] b.steps) = true := by
     dsimp only [AC0FregeStep.isValid, ac0FregeGet] at hi0 ⊢
     rw [hi0]
     simp only [Bool.and_eq_true, listSubsetBool_eq_true_iff]
-    refine ⟨⟨⟨fun x hx => by
+    exact ⟨⟨⟨fun x hx => by
         rcases List.mem_append.mp hx with h1 | h2
         · exact List.mem_append_left _ h1
         · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2),
-      fun x hx => hx⟩,
-      allNoXor_of_forall _ fun x hx => by
-        rcases List.mem_append.mp hx with h1 | h2
-        · exact ht_sub_nx x h1
-        · rcases List.mem_cons.mp h2 with rfl | h3
-          · exact ht_nx
-          · exact hΓ_nx x h3⟩,
-      allNoXor_of_forall _ hΔ_nx⟩
+      fun _ hx => hx⟩, allNoXor_of_forall _ htail_nx⟩, allNoXor_of_forall _ hΔ_nx⟩
   have hst_d : (AC0Sequent.mk (t ++ .andList t :: Γ) Δ).depth ≤ d :=
-    seq_depth_le _ Δ
-      (fun x hx => by
-        rcases List.mem_append.mp hx with h1 | h2
-        · exact ht_sub_d x h1
-        · rcases List.mem_cons.mp h2 with rfl | h3
-          · exact ht_d
-          · exact hΓ_d x h3)
-      hΔ_d
+    seq_depth_le _ Δ htail_d hΔ_d
   have hst_s : (AC0Sequent.mk (t ++ .andList t :: Γ) Δ).size ≤ maxSz := by
     dsimp only [AC0Sequent.size, AC02Formula.size.sumSize]
     rw [sumSize_append, AC02Formula.size.sumSize]
     omega
   let o1 := BOut.ofPush b (.struct i0 (t ++ .andList t :: Γ) Δ) hst_v hst_d hst_s
   let o2 := pushUnpackAndListLoop t Γ Δ ht_nx ht_d hΓ_nx hΔ_nx hΓ_d hΔ_d hsz_bound
-    [] t rfl o1.builder o1.idx o1.valid_get
+    t [] rfl o1.builder o1.idx o1.valid_get
   exact (o1.seqStep o2).weakenBound (by omega)
 
 /-- Propositional witness that builder `b'` extends `b` by appending steps. -/
@@ -431,79 +521,86 @@ theorem BuilderExtends.get {n : Nat} {cnf : CNF n} {d maxSz : Nat}
   rw [hex]
   exact ac0FregeRun_mono_get b.steps ex i S hi
 
-private def pushMapCollect {α : Type} {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+private def pushMapCollectGen {α : Type} {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     (b0 : AC0FregeBuilder cnf d maxSz)
-    (fn : α → AC02Formula n) (Γ Δ : List (AC02Formula n)) (stepB : Nat)
+    (mkSeq : AC02Formula n → AC0Sequent n)
+    (fn : α → AC02Formula n) (stepB : Nat)
     (mkBranch : (b : AC0FregeBuilder cnf d maxSz) → BuilderExtends b0 b → (x : α) →
-      BOut b ⟨fn x :: Γ, Δ⟩ stepB) :
-    ∀ (xs : List α) (b : AC0FregeBuilder cnf d maxSz), BuilderExtends b0 b →
+      BOut b (mkSeq (fn x)) stepB)
+    (xs : List α) :
+    ∀ (b : AC0FregeBuilder cnf d maxSz), BuilderExtends b0 b →
       { p : AC0FregeBuilder cnf d maxSz × List Nat × List (AC0FregeStep n) //
         p.1.steps = b.steps ++ p.2.2 ∧
         p.2.2.length ≤ xs.length * stepB ∧
         p.2.1.length = xs.length ∧
         (∀ (k : Nat) (hk : k < xs.length),
           ac0FregeGet (ac0FregeRun [] p.1.steps) (p.2.1.getD k 0) =
-            some ⟨fn (xs[k]'hk) :: Γ, Δ⟩) }
-  | [], b, _ => ⟨(b, [], []), by simp⟩
-  | x :: xs, b, hext => by
-      have ih := pushMapCollect b0 fn Γ Δ stepB mkBranch xs b hext
-      let b1 := ih.1.1
-      let idxs1 := ih.1.2.1
-      let ex1 := ih.1.2.2
-      have hext1 : BuilderExtends b0 b1 := hext.trans ⟨ex1, ih.2.1⟩
+            some (mkSeq (fn (xs[k]'hk)))) } := by
+  induction xs with
+  | nil =>
+      intro b _
+      exact ⟨(b, [], []), by simp⟩
+  | cons x xs ih =>
+      intro b hext
+      have res := ih b hext
+      let b1 := res.1.1
+      let idxs1 := res.1.2.1
+      let ex1 := res.1.2.2
+      have hext1 : BuilderExtends b0 b1 := hext.trans ⟨ex1, res.2.1⟩
       let o := mkBranch b1 hext1 x
-      have hex1_len : ex1.length ≤ xs.length * stepB := ih.2.2.1
-      refine ⟨(o.builder, o.idx :: idxs1, ex1 ++ o.extra), ?_⟩
-      refine ⟨by rw [o.steps_eq, ih.2.1, List.append_assoc],
+      have hex1_len : ex1.length ≤ xs.length * stepB := res.2.2.1
+      refine ⟨(o.builder, o.idx :: idxs1, ex1 ++ o.extra),
+        by rw [o.steps_eq, res.2.1, List.append_assoc],
         by
           rw [List.length_append, List.length_cons, Nat.add_mul, Nat.one_mul]
           have := o.extra_le
           omega,
-        by dsimp only [idxs1]; simp [ih.2.2.2.1],
+        by dsimp only [idxs1]; simp [res.2.2.2.1],
         fun k hk => ?_⟩
       cases k with
       | zero => exact o.valid_get
       | succ k' =>
           rw [o.steps_eq]
           exact ac0FregeRun_mono_get b1.steps o.extra _ _
-            (ih.2.2.2.2 k' (Nat.succ_lt_succ_iff.mp hk))
+            (res.2.2.2.2 k' (Nat.succ_lt_succ_iff.mp hk))
+
+private def pushMapCollect {α : Type} {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (b0 : AC0FregeBuilder cnf d maxSz)
+    (fn : α → AC02Formula n) (Γ Δ : List (AC02Formula n)) (stepB : Nat)
+    (mkBranch : (b : AC0FregeBuilder cnf d maxSz) → BuilderExtends b0 b → (x : α) →
+      BOut b ⟨fn x :: Γ, Δ⟩ stepB)
+    (xs : List α) (b : AC0FregeBuilder cnf d maxSz) (hext : BuilderExtends b0 b) :=
+  pushMapCollectGen b0 (fun φ => ⟨φ :: Γ, Δ⟩) fn stepB mkBranch xs b hext
 
 private def pushMapCollectR {α : Type} {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     (b0 : AC0FregeBuilder cnf d maxSz)
     (fn : α → AC02Formula n) (Γ Δ : List (AC02Formula n)) (stepB : Nat)
     (mkBranch : (b : AC0FregeBuilder cnf d maxSz) → BuilderExtends b0 b → (x : α) →
-      BOut b ⟨Γ, fn x :: Δ⟩ stepB) :
-    ∀ (xs : List α) (b : AC0FregeBuilder cnf d maxSz), BuilderExtends b0 b →
-      { p : AC0FregeBuilder cnf d maxSz × List Nat × List (AC0FregeStep n) //
-        p.1.steps = b.steps ++ p.2.2 ∧
-        p.2.2.length ≤ xs.length * stepB ∧
-        p.2.1.length = xs.length ∧
-        (∀ (k : Nat) (hk : k < xs.length),
-          ac0FregeGet (ac0FregeRun [] p.1.steps) (p.2.1.getD k 0) =
-            some ⟨Γ, fn (xs[k]'hk) :: Δ⟩) }
-  | [], b, _ => ⟨(b, [], []), by simp⟩
-  | x :: xs, b, hext => by
-      have ih := pushMapCollectR b0 fn Γ Δ stepB mkBranch xs b hext
-      let b1 := ih.1.1
-      let idxs1 := ih.1.2.1
-      let ex1 := ih.1.2.2
-      have hext1 : BuilderExtends b0 b1 := hext.trans ⟨ex1, ih.2.1⟩
-      let o := mkBranch b1 hext1 x
-      have hex1_len : ex1.length ≤ xs.length * stepB := ih.2.2.1
-      refine ⟨(o.builder, o.idx :: idxs1, ex1 ++ o.extra), ?_⟩
-      refine ⟨by rw [o.steps_eq, ih.2.1, List.append_assoc],
-        by
-          rw [List.length_append, List.length_cons, Nat.add_mul, Nat.one_mul]
-          have := o.extra_le
-          omega,
-        by dsimp only [idxs1]; simp [ih.2.2.2.1],
-        fun k hk => ?_⟩
-      cases k with
-      | zero => exact o.valid_get
-      | succ k' =>
-          rw [o.steps_eq]
-          exact ac0FregeRun_mono_get b1.steps o.extra _ _
-            (ih.2.2.2.2 k' (Nat.succ_lt_succ_iff.mp hk))
+      BOut b ⟨Γ, fn x :: Δ⟩ stepB)
+    (xs : List α) (b : AC0FregeBuilder cnf d maxSz) (hext : BuilderExtends b0 b) :=
+  pushMapCollectGen b0 (fun φ => ⟨Γ, φ :: Δ⟩) fn stepB mkBranch xs b hext
+
+private theorem orL_valid_of_map {α : Type} {n : Nat} {cnf : CNF n}
+    (xs : List α) (fn : α → AC02Formula n) (Γ Δ : List (AC02Formula n))
+    (idxs : List Nat) (steps : List (AC0FregeStep n))
+    (hlen : idxs.length = xs.length)
+    (hΓ_nx : ∀ x ∈ Γ, x.hasNoXor = true) (hΔ_nx : ∀ x ∈ Δ, x.hasNoXor = true)
+    (hget : ∀ (k : Nat) (hk : k < xs.length),
+      ac0FregeGet (ac0FregeRun [] steps) (idxs.getD k 0) = some ⟨fn (xs[k]'hk) :: Γ, Δ⟩) :
+    (AC0FregeStep.orL idxs (xs.map fn) Γ Δ).isValid cnf (ac0FregeRun [] steps) = true := by
+  dsimp only [AC0FregeStep.isValid]
+  simp only [Bool.and_eq_true, decide_eq_true_eq]
+  refine ⟨⟨⟨by rw [hlen, List.length_map], allNoXor_of_forall _ hΓ_nx⟩,
+    allNoXor_of_forall _ hΔ_nx⟩, List.all_eq_true.mpr fun pr hpr => ?_⟩
+  obtain ⟨k, hk, hpr_eq⟩ := List.mem_iff_getElem.mp hpr
+  rw [List.length_zip, hlen, List.length_map, min_self] at hk
+  have hk1 : k < idxs.length := by rw [hlen]; exact hk
+  rw [List.getElem_zip] at hpr_eq
+  rw [← hpr_eq, List.getElem_map]
+  have hk_get := hget k hk
+  dsimp only [ac0FregeGet] at hk_get
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk1, Option.getD_some] at hk_get
+  exact decide_eq_true hk_get
 
 private def pushOrCollect {α : Type} {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     (fn : α → AC02Formula n) (Γ Δ : List (AC02Formula n)) (stepB : Nat)
@@ -521,27 +618,9 @@ private def pushOrCollect {α : Type} {n : Nat} {cnf : CNF n} {d maxSz : Nat}
   let b1 := col.1.1
   let idxs := col.1.2.1
   let ex := col.1.2.2
-  have hor_v : (AC0FregeStep.orL idxs (xs.map fn) Γ Δ).isValid cnf (ac0FregeRun [] b1.steps) = true := by
-    dsimp only [AC0FregeStep.isValid]
-    simp only [Bool.and_eq_true, decide_eq_true_eq]
-    refine ⟨⟨⟨by rw [col.2.2.2.1, List.length_map], allNoXor_of_forall _ hΓ_nx⟩,
-      allNoXor_of_forall _ hΔ_nx⟩, List.all_eq_true.mpr fun pr hpr => ?_⟩
-    obtain ⟨k, hk, hpr_eq⟩ := List.mem_iff_getElem.mp hpr
-    rw [List.length_zip, col.2.2.2.1, List.length_map, min_self] at hk
-    have hk1 : k < idxs.length := by rw [col.2.2.2.1]; exact hk
-    rw [List.getElem_zip] at hpr_eq
-    rw [← hpr_eq, List.getElem_map]
-    have hget := col.2.2.2.2 k hk
-    dsimp only [ac0FregeGet, b1, idxs] at hget
-    rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk1, Option.getD_some] at hget
-    exact decide_eq_true hget
+  have hor_v := @orL_valid_of_map _ n cnf xs fn Γ Δ idxs b1.steps col.2.2.2.1 hΓ_nx hΔ_nx col.2.2.2.2
   have hor_d' : (AC0FregeStep.orL idxs (xs.map fn) Γ Δ).sequent.depth ≤ d :=
-    seq_depth_le _ Δ
-      (fun x hx => by
-        rcases List.mem_cons.mp hx with rfl | hx'
-        · exact hor_d
-        · exact hΓ_d x hx')
-      hΔ_d
+    seq_depth_le _ Δ (mem_cons_depth hor_d hΓ_d) hΔ_d
   have hor_s' : (AC0FregeStep.orL idxs (xs.map fn) Γ Δ).sequent.size ≤ maxSz := by
     dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
     exact hor_sz
@@ -555,7 +634,7 @@ private def pushOrCollect {α : Type} {n : Nat} {cnf : CNF n} {d maxSz : Nat}
       rw [List.length_append]
       have h1 : ex.length ≤ xs.length * stepB := col.2.2.1
       have h2 : o2.extra.length ≤ 1 := o2.extra_le
-      omega
+      clear * - h1 h2; omega
     valid_get := o2.valid_get }
 
 /-- Depth of `xorFlat fs b` is at most `D + 2` when elements have depth `≤ D`. -/
@@ -576,6 +655,11 @@ theorem xorFlat_depth_le {n D : Nat} (fs : List (AC02Formula n)) (b : Bool)
         exact h f hf
     omega
   omega
+
+private theorem xorFlat_depth_le_of {n d : Nat} (hd2 : 2 ≤ d) {fs : List (AC02Formula n)} (b : Bool)
+    (hfs_d : ∀ f ∈ fs, f.depth + 2 ≤ d) : (xorFlat fs b).depth ≤ d :=
+  Nat.le_trans (xorFlat_depth_le fs b (D := d - 2) fun f hf => by have := hfs_d f hf; omega)
+    (by omega)
 
 /-- Eliminate a left `xorFlat` hypothesis by branching over all disjuncts in `xorTerms`. -/
 def pushXorFlatElim {n : Nat} {cnf : CNF n} {d maxSz : Nat}
@@ -911,7 +995,8 @@ private theorem sumSize_map_andList_le {n : Nat} :
       have ih := sumSize_map_andList_le ts M fun u hu => h u (List.mem_cons_of_mem _ hu)
       have h0 := h t List.mem_cons_self
       simp only [List.map_cons, AC02Formula.size.sumSize, AC02Formula.size, List.length_cons]
-      have hmul : (ts.length + 1) * (M + 1) = ts.length * (M + 1) + (M + 1) := by ring
+      have hmul : (ts.length + 1) * (M + 1) = ts.length * (M + 1) + (M + 1) := by
+        rw [Nat.add_mul, Nat.one_mul]
       omega
 
 /-- Exponential upper bound on the formula size of `xorFlat fs b`. -/
@@ -965,145 +1050,106 @@ structure XorTermPos {n : Nat} (f g : AC02Formula n)
   mem_g : t1 ++ g :: t2 ∈ xorTerms (pfx ++ g :: sfx) bPos
   mem_neg_g : t1 ++ .neg g :: t2 ∈ xorTerms (pfx ++ g :: sfx) bNeg
 
+private theorem xorTerms_cons_nil {n : Nat} {h : AC02Formula n} {fs : List (AC02Formula n)}
+    {b : Bool} (ht : [] ∈ xorTerms (h :: fs) b) : False := by
+  simp only [xorTerms, List.mem_append, List.mem_map] at ht
+  rcases ht with ⟨_, _, heq⟩ | ⟨_, _, heq⟩ <;> cases heq
+
+private theorem xorTerms_cons_pos {n : Nat} {h x : AC02Formula n}
+    {fs t' : List (AC02Formula n)} {b : Bool}
+    (ht : x :: t' ∈ xorTerms (h :: fs) b) (hx : x = h) :
+    t' ∈ xorTerms fs (!b) := by
+  simp only [xorTerms, List.mem_append, List.mem_map] at ht
+  rcases ht with ⟨u, hu, heq⟩ | ⟨_, _, heq⟩
+  · cases heq; exact hu
+  · cases heq; exact False.elim (formula_ne_neg h hx.symm)
+
+private theorem xorTerms_cons_neg {n : Nat} {h x : AC02Formula n}
+    {fs t' : List (AC02Formula n)} {b : Bool}
+    (ht : x :: t' ∈ xorTerms (h :: fs) b) (hx : x ≠ h) :
+    x = .neg h ∧ t' ∈ xorTerms fs b := by
+  simp only [xorTerms, List.mem_append, List.mem_map] at ht
+  rcases ht with ⟨_, _, heq⟩ | ⟨u, hu, heq⟩
+  · cases heq; exact False.elim (hx rfl)
+  · cases heq; exact ⟨rfl, hu⟩
+
+private theorem xorTerms_mem_cons_left {n : Nat} {h : AC02Formula n}
+    {fs t : List (AC02Formula n)} {b : Bool} (ht : t ∈ xorTerms fs (!b)) :
+    h :: t ∈ xorTerms (h :: fs) b := by
+  simp only [xorTerms, List.mem_append, List.mem_map]
+  exact Or.inl ⟨t, ht, rfl⟩
+
+private theorem xorTerms_mem_cons_right {n : Nat} {h : AC02Formula n}
+    {fs t : List (AC02Formula n)} {b : Bool} (ht : t ∈ xorTerms fs b) :
+    .neg h :: t ∈ xorTerms (h :: fs) b := by
+  simp only [xorTerms, List.mem_append, List.mem_map]
+  exact Or.inr ⟨t, ht, rfl⟩
+
+private def XorTermPos.consLeft {n : Nat} {a g h : AC02Formula n}
+    {pfx sfx : List (AC02Formula n)} {b1 b2 : Bool} {t' : List (AC02Formula n)}
+    (r : XorTermPos a g pfx sfx (!b1) (!b2) t') :
+    XorTermPos a g (h :: pfx) sfx b1 b2 (h :: t') :=
+  { t1 := h :: r.t1
+    t2 := r.t2
+    eq_pos := congrArg (h :: ·) r.eq_pos
+    len_eq := by simp [r.len_eq]
+    mem_g := xorTerms_mem_cons_left r.mem_g
+    mem_neg_g := xorTerms_mem_cons_left r.mem_neg_g }
+
+private def XorTermPos.consRight {n : Nat} {a g h : AC02Formula n}
+    {pfx sfx : List (AC02Formula n)} {b1 b2 : Bool} {t' : List (AC02Formula n)}
+    (r : XorTermPos a g pfx sfx b1 b2 t') :
+    XorTermPos a g (h :: pfx) sfx b1 b2 (.neg h :: t') :=
+  { t1 := .neg h :: r.t1
+    t2 := r.t2
+    eq_pos := (congrArg (.neg h :: ·) r.eq_pos).trans List.cons_append.symm
+    len_eq := by simp [r.len_eq]
+    mem_g := xorTerms_mem_cons_right r.mem_g
+    mem_neg_g := xorTerms_mem_cons_right r.mem_neg_g }
+
 /-- Locate and replace `f` (or `.neg f`) with `g` (or `.neg g`) in a `xorTerms` disjunct. -/
 def xorTermsReplaceAt {n : Nat} (f g : AC02Formula n) :
     ∀ (pfx sfx : List (AC02Formula n)) (b : Bool) (t : List (AC02Formula n)),
       t ∈ xorTerms (pfx ++ f :: sfx) b →
-      XorTermPos f g pfx sfx b (!b) t ⊕ XorTermPos (.neg f) g pfx sfx (!b) b t
-  | [], sfx, b, [], ht => False.elim (by
-      simp only [List.nil_append, xorTerms, List.mem_append, List.mem_map] at ht
-      rcases ht with ⟨t', _, heq⟩ | ⟨t', _, heq⟩ <;> cases heq)
-  | [], sfx, b, x :: t', ht =>
-      if hx : x = f then
-        Sum.inl {
-          t1 := []
-          t2 := t'
-          eq_pos := by rw [hx]; rfl
-          len_eq := rfl
-          mem_g := by
-            have ht' : t' ∈ xorTerms sfx (!b) := by
-              simp only [List.nil_append, xorTerms, List.mem_append, List.mem_map] at ht
-              rcases ht with ⟨u, hu, heq⟩ | ⟨u, _, heq⟩
-              · cases heq; exact hu
-              · cases heq; exact False.elim (formula_ne_neg f hx.symm)
-            simp only [List.nil_append, xorTerms, List.mem_append, List.mem_map]
-            left
-            exact ⟨t', ht', rfl⟩
-          mem_neg_g := by
-            have ht' : t' ∈ xorTerms sfx (!b) := by
-              simp only [List.nil_append, xorTerms, List.mem_append, List.mem_map] at ht
-              rcases ht with ⟨u, hu, heq⟩ | ⟨u, _, heq⟩
-              · cases heq; exact hu
-              · cases heq; exact False.elim (formula_ne_neg f hx.symm)
-            simp only [List.nil_append, xorTerms, List.mem_append, List.mem_map]
-            right
-            exact ⟨t', ht', rfl⟩ }
-      else
-        Sum.inr {
-          t1 := []
-          t2 := t'
-          eq_pos := by
-            have hxneg : x = .neg f := by
-              simp only [List.nil_append, xorTerms, List.mem_append, List.mem_map] at ht
-              rcases ht with ⟨u, _, heq⟩ | ⟨u, _, heq⟩
-              · cases heq; exact False.elim (hx rfl)
-              · cases heq; rfl
-            rw [hxneg]; rfl
-          len_eq := rfl
-          mem_g := by
-            have ht' : t' ∈ xorTerms sfx b := by
-              simp only [List.nil_append, xorTerms, List.mem_append, List.mem_map] at ht
-              rcases ht with ⟨u, _, heq⟩ | ⟨u, hu, heq⟩
-              · cases heq; exact False.elim (hx rfl)
-              · cases heq; exact hu
-            simp only [List.nil_append, xorTerms, List.mem_append, List.mem_map]
-            left
-            rw [Bool.not_not]
-            exact ⟨t', ht', rfl⟩
-          mem_neg_g := by
-            have ht' : t' ∈ xorTerms sfx b := by
-              simp only [List.nil_append, xorTerms, List.mem_append, List.mem_map] at ht
-              rcases ht with ⟨u, _, heq⟩ | ⟨u, hu, heq⟩
-              · cases heq; exact False.elim (hx rfl)
-              · cases heq; exact hu
-            simp only [List.nil_append, xorTerms, List.mem_append, List.mem_map]
-            right
-            exact ⟨t', ht', rfl⟩ }
-  | h :: pfx, sfx, b, [], ht => False.elim (by
-      simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map] at ht
-      rcases ht with ⟨t', _, heq⟩ | ⟨t', _, heq⟩ <;> cases heq)
-  | h :: pfx, sfx, b, x :: t', ht =>
-      if hx : x = h then by
-        have ht' : t' ∈ xorTerms (pfx ++ f :: sfx) (!b) := by
-          simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map] at ht
-          rcases ht with ⟨u, hu, heq⟩ | ⟨u, _, heq⟩
-          · cases heq; exact hu
-          · cases heq; exact False.elim (formula_ne_neg h hx.symm)
-        rcases xorTermsReplaceAt f g pfx sfx (!b) t' ht' with r | r
-        · exact Sum.inl {
-            t1 := h :: r.t1
-            t2 := r.t2
-            eq_pos := hx ▸ congrArg (h :: ·) r.eq_pos
-            len_eq := by simp [r.len_eq]
-            mem_g := by
-              simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map]
-              left
-              exact ⟨r.t1 ++ g :: r.t2, r.mem_g, rfl⟩
-            mem_neg_g := by
-              simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map]
-              left
-              exact ⟨r.t1 ++ .neg g :: r.t2, by simpa using r.mem_neg_g, rfl⟩ }
-        · exact Sum.inr {
-            t1 := h :: r.t1
-            t2 := r.t2
-            eq_pos := hx ▸ congrArg (h :: ·) r.eq_pos
-            len_eq := by simp [r.len_eq]
-            mem_g := by
-              simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map]
-              left
-              exact ⟨r.t1 ++ g :: r.t2, by simpa using r.mem_g, rfl⟩
-            mem_neg_g := by
-              simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map]
-              left
-              exact ⟨r.t1 ++ .neg g :: r.t2, r.mem_neg_g, rfl⟩ }
-      else by
-        have hxneg : x = .neg h := by
-          simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map] at ht
-          rcases ht with ⟨u, _, heq⟩ | ⟨u, _, heq⟩
-          · cases heq; exact False.elim (hx rfl)
-          · cases heq; rfl
-        have ht' : t' ∈ xorTerms (pfx ++ f :: sfx) b := by
-          simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map] at ht
-          rcases ht with ⟨u, _, heq⟩ | ⟨u, hu, heq⟩
-          · cases heq; exact False.elim (hx rfl)
-          · cases heq; exact hu
-        rcases xorTermsReplaceAt f g pfx sfx b t' ht' with r | r
-        · exact Sum.inl {
-            t1 := .neg h :: r.t1
-            t2 := r.t2
-            eq_pos := by rw [hxneg]; exact (congrArg (.neg h :: ·) r.eq_pos).trans List.cons_append.symm
-            len_eq := by simp [r.len_eq]
-            mem_g := by
-              simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map]
-              right
-              exact ⟨r.t1 ++ g :: r.t2, r.mem_g, rfl⟩
-            mem_neg_g := by
-              simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map]
-              right
-              exact ⟨r.t1 ++ .neg g :: r.t2, r.mem_neg_g, rfl⟩ }
-        · exact Sum.inr {
-            t1 := .neg h :: r.t1
-            t2 := r.t2
-            eq_pos := by rw [hxneg]; exact (congrArg (.neg h :: ·) r.eq_pos).trans List.cons_append.symm
-            len_eq := by simp [r.len_eq]
-            mem_g := by
-              simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map]
-              right
-              exact ⟨r.t1 ++ g :: r.t2, r.mem_g, rfl⟩
-            mem_neg_g := by
-              simp only [List.cons_append, xorTerms, List.mem_append, List.mem_map]
-              right
-              exact ⟨r.t1 ++ .neg g :: r.t2, r.mem_neg_g, rfl⟩ }
+      XorTermPos f g pfx sfx b (!b) t ⊕ XorTermPos (.neg f) g pfx sfx (!b) b t := by
+  intro pfx
+  induction pfx with
+  | nil =>
+      intro sfx b t ht
+      cases t with
+      | nil => exact False.elim (xorTerms_cons_nil ht)
+      | cons x t' =>
+          by_cases hx : x = f
+          · have ht' := xorTerms_cons_pos ht hx
+            exact Sum.inl {
+              t1 := []
+              t2 := t'
+              eq_pos := by rw [hx]; rfl
+              len_eq := rfl
+              mem_g := xorTerms_mem_cons_left ht'
+              mem_neg_g := xorTerms_mem_cons_right ht' }
+          · have hneg := xorTerms_cons_neg ht hx
+            exact Sum.inr {
+              t1 := []
+              t2 := t'
+              eq_pos := by rw [hneg.1]; rfl
+              len_eq := rfl
+              mem_g := xorTerms_mem_cons_left (by simpa [Bool.not_not] using hneg.2)
+              mem_neg_g := xorTerms_mem_cons_right hneg.2 }
+  | cons h pfx ih =>
+      intro sfx b t ht
+      cases t with
+      | nil => exact False.elim (xorTerms_cons_nil ht)
+      | cons x t' =>
+          by_cases hx : x = h
+          · have ht' := xorTerms_cons_pos ht hx
+            rcases ih sfx (!b) t' ht' with r | r
+            · exact Sum.inl (hx ▸ r.consLeft)
+            · exact Sum.inr (hx ▸ r.consLeft)
+          · have hneg := xorTerms_cons_neg ht hx
+            rcases ih sfx b t' hneg.2 with r | r
+            · exact Sum.inl (hneg.1 ▸ r.consRight)
+            · exact Sum.inr (hneg.1 ▸ r.consRight)
 
 private def antiLit {n : Nat} (l : Lit n) : AC02Formula n :=
   litToAC02 ⟨l.var, !l.sign⟩
@@ -1225,393 +1271,316 @@ private def pushAntiNegLitPair {n : Nat} {cnf : CNF n} {d maxSz : Nat}
   let o3 := BOut.ofPush o2.builder (.struct o2.idx (litToAC02 l :: antiTerm pfx) []) h3_v h3_d h3_s
   exact (o1.seqStep (o2.seqStep o3)).weakenBound (by omega)
 
-private theorem parityClauses_cons_extra_le (k totalLen j k1 l m o p q r s : Nat)
-    (hj : j ≤ 1) (hk1 : k1 ≤ 1) (hl : l ≤ 1)
-    (hm : m ≤ 2 ^ k * (4 * totalLen + 24) - 16)
-    (ho : o ≤ 2 ^ k * (4 * totalLen + 24) - 16)
-    (hp : p ≤ 1) (hq : q ≤ 1) (hr : r ≤ 1) (hs : s ≤ 1) :
-    j + k1 + l + m + o + p + q + r + s ≤ 2 ^ (k + 1) * (4 * totalLen + 24) - 16 := by
+private theorem parityClauses_cons_extra_le (k totalLen : Nat) :
+    1 + 1 + 1 + (2 ^ k * (4 * totalLen + 24) - 16 +
+      (2 ^ k * (4 * totalLen + 24) - 16) + (1 + 1 + (1 + 1))) ≤
+      2 ^ (k + 1) * (4 * totalLen + 24) - 16 := by
   have hpow : 1 ≤ 2 ^ k := Nat.one_le_pow _ _ (by omega)
-  have h1 : 16 ≤ 2 ^ k * (4 * totalLen + 24) := by nlinarith
+  have h1 : 16 ≤ 2 ^ k * (4 * totalLen + 24) :=
+    Nat.le_trans (by omega) (Nat.mul_le_mul_right _ hpow)
   rw [Nat.pow_succ, Nat.mul_two, Nat.add_mul]
   omega
+
+private theorem antiTerm_hasNoXor {n : Nat} (pfx : Clause n) :
+    ∀ y ∈ antiTerm pfx, y.hasNoXor = true := fun y hy => by
+  obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
+  exact antiLit_hasNoXor u
+
+private theorem antiTerm_depth_le {n : Nat} (d : Nat) (hd1 : 1 ≤ d) (pfx : Clause n) :
+    ∀ y ∈ antiTerm pfx, y.depth ≤ d := fun y hy => by
+  obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
+  exact Nat.le_trans (antiLit_depth u) hd1
+
+private theorem antiTerm_depth_succ_le {n d : Nat} (hd2 : 2 ≤ d) (pfx : Clause n) :
+    ∀ y ∈ antiTerm pfx, y.depth + 1 ≤ d := fun y hy => by
+  obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
+  exact Nat.le_trans (Nat.succ_le_succ (antiLit_depth u)) hd2
+
+private theorem bout_get_after {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    {b1 : AC0FregeBuilder cnf d maxSz} {S1 : AC0Sequent n} {k : Nat}
+    (o2 : BOut b1 S1 k) {i : Nat} {S0 : AC0Sequent n}
+    (hi : ac0FregeGet (ac0FregeRun [] b1.steps) i = some S0) :
+    ac0FregeGet (ac0FregeRun [] o2.builder.steps) i = some S0 := by
+  have hg := ac0FregeRun_mono_get b1.steps o2.extra i S0 hi
+  rw [← o2.steps_eq] at hg
+  exact hg
+
+private def pushParityBaseFalse {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (hd2 : 2 ≤ d) (fs₀ : List (AC02Formula n)) (target₀ : Bool) (totalLen : Nat)
+    (hfs₀_nx : ∀ f ∈ fs₀, f.hasNoXor = true)
+    (hfs₀_d : ∀ f ∈ fs₀, f.depth = 0)
+    (hsz : (xorFlat fs₀ target₀).size + 4 * totalLen + 12 ≤ maxSz)
+    (pfx : Clause n) (hlen : pfx.length + 0 ≤ totalLen)
+    (hterm : ∀ t ∈ xorTerms (([] : List (Fin n)).map .var) false,
+      antiTerm pfx ++ t ∈ xorTerms fs₀ target₀)
+    (b : AC0FregeBuilder cnf d maxSz) :
+    BOut b ⟨antiTerm pfx, [xorFlat fs₀ target₀]⟩ (2 ^ 0 * (4 * totalLen + 24) - 16) := by
+  have ht_mem : antiTerm pfx ∈ xorTerms fs₀ target₀ := by
+    have h0 := hterm [] (by simp [xorTerms])
+    simpa using h0
+  have hΓ_nx := antiTerm_hasNoXor pfx
+  have hΓ_d := antiTerm_depth_le d (by omega) pfx
+  have ht_d := antiTerm_depth_succ_le hd2 pfx
+  have ha := antiTerm_sumSize pfx
+  have hxf_pos := xorFlat_size_pos fs₀ target₀
+  have hseq_sz : (AC02Formula.andList (antiTerm pfx)).size +
+      AC02Formula.size.sumSize (antiTerm pfx) +
+      AC02Formula.size.sumSize ([] : List (AC02Formula n)) + 1 ≤ maxSz := by
+    dsimp only [AC02Formula.size, AC02Formula.size.sumSize]
+    omega
+  let o1 := pushPackAndListWith (by omega) (antiTerm pfx) (antiTerm pfx) [] 2
+    ht_d hΓ_nx empty_hasNoXor hΓ_d empty_depth hseq_sz b
+    (fun b0 _ x => pushAxStruct x.1 (antiTerm pfx) [] x.2 (hΓ_nx _ x.2)
+      hΓ_nx empty_hasNoXor hΓ_d empty_depth
+      (by have hs := sumSize_mem_le (antiTerm pfx) x.2; omega)
+      (by have hs := sumSize_mem_le (antiTerm pfx) x.2
+          dsimp only [AC02Formula.size.sumSize]; omega) b0)
+  have hxs_nx := xorTerms_andList_hasNoXor target₀ hfs₀_nx
+  have hor_d := xorFlat_depth_le_of (n := n) hd2 target₀ (fun f hf => by rw [hfs₀_d f hf]; exact hd2)
+  have hseq_sz2 : (xorFlat fs₀ target₀).size + AC02Formula.size.sumSize (antiTerm pfx) +
+      AC02Formula.size.sumSize ([] : List (AC02Formula n)) + 1 ≤ maxSz := by
+    dsimp only [AC02Formula.size.sumSize]; omega
+  let o2 := pushOrRFind (.andList (antiTerm pfx)) ((xorTerms fs₀ target₀).map .andList)
+    (antiTerm pfx) [] (List.mem_map_of_mem ht_mem) hxs_nx hor_d hΓ_d
+    empty_depth hseq_sz2 o1.builder o1.idx o1.valid_get
+  exact (o1.seqStep o2).weakenBound (by
+    simp only [Nat.add_zero] at hlen
+    simp only [Nat.pow_zero, Nat.one_mul, antiTerm, List.length_map, List.length_reverse]
+    omega)
+
+private def pushParityBaseTrue {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (hd2 : 2 ≤ d) (fs₀ : List (AC02Formula n)) (target₀ : Bool) (totalLen : Nat)
+    (hfs₀_nx : ∀ f ∈ fs₀, f.hasNoXor = true)
+    (hfs₀_d : ∀ f ∈ fs₀, f.depth = 0)
+    (hsz : (xorFlat fs₀ target₀).size + 4 * totalLen + 12 ≤ maxSz)
+    (pfx : Clause n) (hlen : pfx.length + 0 ≤ totalLen)
+    (hsuf : ∀ c ∈ parityClausesAux [] true, pfx.reverse ++ c ∈ cnf)
+    (b : AC0FregeBuilder cnf d maxSz) :
+    BOut b ⟨antiTerm pfx, [xorFlat fs₀ target₀]⟩ (2 ^ 0 * (4 * totalLen + 24) - 16) := by
+  have hc_mem : pfx.reverse ∈ cnf := by
+    have h0 := hsuf [] (by simp [parityClausesAux])
+    simpa using h0
+  have hΓ_nx := antiTerm_hasNoXor pfx
+  have hΓ_d := antiTerm_depth_le d (by omega) pfx
+  have ha := antiTerm_sumSize pfx
+  have hxf_pos := xorFlat_size_pos fs₀ target₀
+  have hcol := pushMapCollect b (fun (l : { x : Lit n // x ∈ pfx.reverse }) => litToAC02 l.1)
+    (antiTerm pfx) [] 3
+    (fun b0 _ x => pushAntiNegLitPair (by omega) pfx x.1 x.2 (by clear * - hsz hlen hxf_pos; omega) b0)
+    pfx.reverse.attach b (BuilderExtends.refl b)
+  let b1 := hcol.1.1
+  let idxs := hcol.1.2.1
+  let ex1 := hcol.1.2.2
+  have horL_v : (AC0FregeStep.orL idxs (pfx.reverse.map litToAC02) (antiTerm pfx) []).isValid cnf
+      (ac0FregeRun [] b1.steps) = true := by
+    have hmap : pfx.reverse.map litToAC02 = pfx.reverse.attach.map (fun l => litToAC02 l.1) :=
+      List.ext_getElem (by simp) (fun i _ _ => by simp)
+    rw [hmap]
+    exact @orL_valid_of_map _ n cnf pfx.reverse.attach (fun l => litToAC02 l.1) (antiTerm pfx) []
+      idxs b1.steps hcol.2.2.2.1 hΓ_nx empty_hasNoXor hcol.2.2.2.2
+  have hcl_nx : (clauseToAC02 pfx.reverse).hasNoXor = true := by
+    dsimp only [clauseToAC02]
+    exact hasNoXor_orList_of _ fun y hy => by
+      obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
+      dsimp only [litToAC02]
+      cases u.sign <;> rfl
+  have hcl_d : (clauseToAC02 pfx.reverse).depth ≤ d := by
+    dsimp only [clauseToAC02, AC02Formula.depth]
+    have hm : AC02Formula.depth.maxDepth (pfx.reverse.map litToAC02) ≤ 1 := by
+      refine maxDepth_le_of_all _ fun y hy => ?_
+      obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
+      dsimp only [litToAC02]
+      cases u.sign <;> simp [AC02Formula.depth]
+    clear * - hd2 hm; omega
+  have hcl_s : (clauseToAC02 pfx.reverse).size ≤ 2 * pfx.length + 1 := by
+    dsimp only [clauseToAC02, AC02Formula.size]
+    have hs : ∀ c : Clause n, AC02Formula.size.sumSize (c.map litToAC02) ≤ 2 * c.length := by
+      intro c
+      induction c with
+      | nil => simp [AC02Formula.size.sumSize]
+      | cons l ls ih =>
+          simp only [List.map_cons, AC02Formula.size.sumSize, List.length_cons]
+          have hl : (litToAC02 l).size ≤ 2 := by
+            dsimp only [litToAC02]; cases l.sign <;> simp [AC02Formula.size]
+          clear * - ih hl; omega
+    have := hs pfx.reverse
+    rw [List.length_reverse] at this
+    clear * - this; omega
+  have horL_d : (AC0FregeStep.orL idxs (pfx.reverse.map litToAC02) (antiTerm pfx) []).sequent.depth ≤ d :=
+    seq_depth_le _ [] (mem_cons_depth hcl_d hΓ_d) empty_depth
+  have horL_s : (AC0FregeStep.orL idxs (pfx.reverse.map litToAC02) (antiTerm pfx) []).sequent.size ≤ maxSz := by
+    dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
+    change (clauseToAC02 pfx.reverse).size + AC02Formula.size.sumSize (antiTerm pfx) + 0 + 1 ≤ maxSz
+    clear * - hsz hlen ha hcl_s hxf_pos; omega
+  let oOrL := BOut.ofPush b1 (.orL idxs (pfx.reverse.map litToAC02) (antiTerm pfx) []) horL_v horL_d horL_s
+  have hhyp_v : (AC0FregeStep.hyp pfx.reverse).isValid cnf (ac0FregeRun [] oOrL.builder.steps) = true :=
+    decide_eq_true hc_mem
+  have hhyp_d : (AC0FregeStep.hyp pfx.reverse).sequent.depth ≤ d :=
+    seq_depth_le [] [clauseToAC02 pfx.reverse] empty_depth (mem_singleton_depth hcl_d)
+  have hhyp_s : (AC0FregeStep.hyp pfx.reverse).sequent.size ≤ maxSz := by
+    dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
+    clear * - hsz hlen hcl_s hxf_pos; omega
+  let oHyp := BOut.ofPush oOrL.builder (.hyp pfx.reverse) hhyp_v hhyp_d hhyp_s
+  let oWk := pushStruct [] [clauseToAC02 pfx.reverse] (antiTerm pfx) [clauseToAC02 pfx.reverse]
+    (fun _ h => by cases h) (fun _ h => h) hΓ_nx (mem_singleton_hasNoXor hcl_nx)
+    hΓ_d (mem_singleton_depth hcl_d)
+    (by dsimp only [AC02Formula.size.sumSize]; clear * - hsz hlen ha hcl_s hxf_pos; omega)
+    oHyp.builder oHyp.idx oHyp.valid_get
+  have hOrL_at_oWk : ac0FregeGet (ac0FregeRun [] oWk.builder.steps) oOrL.idx =
+      some ⟨clauseToAC02 pfx.reverse :: antiTerm pfx, []⟩ :=
+    bout_get_after oWk (bout_get_after oHyp oOrL.valid_get)
+  let oCut := pushCut (clauseToAC02 pfx.reverse) (antiTerm pfx) [] hΓ_d empty_depth
+    (by dsimp only [AC02Formula.size.sumSize]; clear * - hsz hlen ha hxf_pos; omega)
+    oWk.builder oWk.idx oOrL.idx oWk.valid_get hOrL_at_oWk
+  have hfin_nx := xorFlat_hasNoXor fs₀ target₀ hfs₀_nx
+  have hfin_d := xorFlat_depth_le_of (n := n) hd2 target₀ (fun f hf => by rw [hfs₀_d f hf]; exact hd2)
+  let oFin := pushStruct (antiTerm pfx) [] (antiTerm pfx) [xorFlat fs₀ target₀]
+    (fun _ h => h) (fun _ h => by cases h) hΓ_nx (mem_singleton_hasNoXor hfin_nx)
+    hΓ_d (mem_singleton_depth hfin_d)
+    (by dsimp only [AC02Formula.size.sumSize]; clear * - hsz hlen ha; omega)
+    oCut.builder oCut.idx oCut.valid_get
+  let oTail := ((oOrL.seqStep oHyp).seqStep oWk).seqStep (oCut.seqStep oFin)
+  exact {
+    builder := oTail.builder
+    idx := oTail.idx
+    extra := ex1 ++ oTail.extra
+    steps_eq := by rw [oTail.steps_eq]; dsimp only [b1]; rw [hcol.2.1, List.append_assoc]
+    extra_le := by
+      have h1 : ex1.length ≤ pfx.reverse.attach.length * 3 := hcol.2.2.1
+      rw [List.length_attach, List.length_reverse] at h1
+      have h2 := oTail.extra_le
+      simp only [Nat.add_zero] at hlen
+      simp only [List.length_append, Nat.pow_zero, Nat.one_mul]
+      clear * - h1 h2 hlen; omega
+    valid_get := oTail.valid_get }
+
+private def pushParityStep {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (hd2 : 2 ≤ d) (fs₀ : List (AC02Formula n)) (target₀ : Bool) (totalLen : Nat)
+    (hfs₀_nx : ∀ f ∈ fs₀, f.hasNoXor = true)
+    (hfs₀_d : ∀ f ∈ fs₀, f.depth = 0)
+    (hsz : (xorFlat fs₀ target₀).size + 4 * totalLen + 12 ≤ maxSz)
+    (v : Fin n) (vs : List (Fin n)) (pfx : Clause n)
+    (hlen : pfx.length + (v :: vs).length ≤ totalLen)
+    (mkL : (b' : AC0FregeBuilder cnf d maxSz) →
+      BOut b' ⟨antiTerm (⟨v, false⟩ :: pfx), [xorFlat fs₀ target₀]⟩ (2 ^ vs.length * (4 * totalLen + 24) - 16))
+    (mkR : (b' : AC0FregeBuilder cnf d maxSz) →
+      BOut b' ⟨antiTerm (⟨v, true⟩ :: pfx), [xorFlat fs₀ target₀]⟩ (2 ^ vs.length * (4 * totalLen + 24) - 16))
+    (b : AC0FregeBuilder cnf d maxSz) :
+    BOut b ⟨antiTerm pfx, [xorFlat fs₀ target₀]⟩ (2 ^ (v :: vs).length * (4 * totalLen + 24) - 16) := by
+  have hΓ_nx := antiTerm_hasNoXor pfx
+  have hΓ_d := antiTerm_depth_le d (by omega) pfx
+  have ha := antiTerm_sumSize pfx
+  have hxf_pos := xorFlat_size_pos fs₀ target₀
+  have hfin_nx := xorFlat_hasNoXor fs₀ target₀ hfs₀_nx
+  have hfin_d := xorFlat_depth_le_of (n := n) hd2 target₀ (fun f hf => by rw [hfs₀_d f hf]; exact hd2)
+  have hvar_d : (AC02Formula.var v : AC02Formula n).depth ≤ d := by simp [AC02Formula.depth]
+  have hnvar_d : (AC02Formula.neg (.var v) : AC02Formula n).depth ≤ d := by
+    dsimp only [AC02Formula.depth]; omega
+  let oAx := pushAx (.var v) rfl hvar_d (by simp [AC02Formula.size]; clear * - hsz hlen hxf_pos; omega) b
+  let oNr := pushNegR (.var v) [] [.var v] (by simp [AC02Formula.depth]; clear * - hd2; omega)
+    empty_depth (mem_singleton_depth hvar_d)
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; clear * - hsz hlen hxf_pos; omega)
+    oAx.builder oAx.idx oAx.valid_get
+  let oLem := pushStruct [] [.neg (.var v), .var v] (antiTerm pfx)
+    [.neg (.var v), .var v, xorFlat fs₀ target₀]
+    (fun _ h => by cases h)
+    (fun z hz => by
+      rcases List.mem_cons.mp hz with rfl | hz'
+      · exact List.mem_cons_self
+      · rcases List.mem_singleton.mp hz'
+        exact List.mem_cons_of_mem _ List.mem_cons_self)
+    hΓ_nx (mem_cons_hasNoXor rfl (mem_cons_hasNoXor rfl (mem_singleton_hasNoXor hfin_nx)))
+    hΓ_d (mem_cons_depth hnvar_d (mem_cons_depth hvar_d (mem_singleton_depth hfin_d)))
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; clear * - hsz hlen ha; omega)
+    oNr.builder oNr.idx oNr.valid_get
+  let oL := mkL oLem.builder
+  let oR := mkR oL.builder
+  let oWkL := pushStruct (antiTerm (⟨v, false⟩ :: pfx)) [xorFlat fs₀ target₀]
+    (.var v :: antiTerm pfx) [xorFlat fs₀ target₀]
+    (fun z hz => by
+      rw [antiTerm_cons_var] at hz
+      rcases List.mem_append.mp hz with h1 | h2
+      · exact List.mem_cons_of_mem _ h1
+      · rcases List.mem_singleton.mp h2; exact List.mem_cons_self)
+    (fun _ h => h)
+    (mem_cons_hasNoXor rfl hΓ_nx) (mem_singleton_hasNoXor hfin_nx)
+    (mem_cons_depth hvar_d hΓ_d) (mem_singleton_depth hfin_d)
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; clear * - hsz hlen ha; omega)
+    oR.builder oL.idx (bout_get_after oR oL.valid_get)
+  let oWkR := pushStruct (antiTerm (⟨v, true⟩ :: pfx)) [xorFlat fs₀ target₀]
+    (.neg (.var v) :: antiTerm pfx) [.var v, xorFlat fs₀ target₀]
+    (fun z hz => by
+      rw [antiTerm_cons_negVar] at hz
+      rcases List.mem_append.mp hz with h1 | h2
+      · exact List.mem_cons_of_mem _ h1
+      · rcases List.mem_singleton.mp h2; exact List.mem_cons_self)
+    (fun _ h => List.mem_cons_of_mem _ h)
+    (mem_cons_hasNoXor rfl hΓ_nx) (mem_cons_hasNoXor rfl (mem_singleton_hasNoXor hfin_nx))
+    (mem_cons_depth hnvar_d hΓ_d) (mem_cons_depth hvar_d (mem_singleton_depth hfin_d))
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; clear * - hsz hlen ha; omega)
+    oWkL.builder oR.idx (bout_get_after oWkL oR.valid_get)
+  have hoLem_at_oWkR := bout_get_after oWkR (bout_get_after oWkL (bout_get_after oR (bout_get_after oL oLem.valid_get)))
+  let oCut1 := pushCut (.neg (.var v)) (antiTerm pfx) [.var v, xorFlat fs₀ target₀]
+    hΓ_d (mem_cons_depth hvar_d (mem_singleton_depth hfin_d))
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; clear * - hsz hlen ha; omega)
+    oWkR.builder oLem.idx oWkR.idx hoLem_at_oWkR oWkR.valid_get
+  have hoWkL_at_oCut1 := bout_get_after oCut1 (bout_get_after oWkR oWkL.valid_get)
+  let oCut2 := pushCut (.var v) (antiTerm pfx) [xorFlat fs₀ target₀]
+    hΓ_d (mem_singleton_depth hfin_d)
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; clear * - hsz hlen ha; omega)
+    oCut1.builder oCut1.idx oWkL.idx oCut1.valid_get hoWkL_at_oCut1
+  exact (((oAx.seqStep oNr).seqStep oLem).seqStep
+    ((oL.seqStep oR).seqStep ((oWkL.seqStep oWkR).seqStep (oCut1.seqStep oCut2)))).weakenBound
+    (by simpa only [List.length_cons] using parityClauses_cons_extra_le vs.length totalLen)
 
 private def pushXorFlatOfParityClausesAux {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     (hd2 : 2 ≤ d) (fs₀ : List (AC02Formula n)) (target₀ : Bool) (totalLen : Nat)
     (hfs₀_nx : ∀ f ∈ fs₀, f.hasNoXor = true)
     (hfs₀_d : ∀ f ∈ fs₀, f.depth = 0)
-    (hsz : (xorFlat fs₀ target₀).size + 4 * totalLen + 12 ≤ maxSz) :
-    ∀ (vs : List (Fin n)) (target : Bool) (pfx : Clause n),
+    (hsz : (xorFlat fs₀ target₀).size + 4 * totalLen + 12 ≤ maxSz)
+    (vs : List (Fin n)) :
+    ∀ (target : Bool) (pfx : Clause n),
       pfx.length + vs.length ≤ totalLen →
       (∀ c ∈ parityClausesAux vs target, pfx.reverse ++ c ∈ cnf) →
       (∀ t ∈ xorTerms (vs.map .var) target, antiTerm pfx ++ t ∈ xorTerms fs₀ target₀) →
       (b : AC0FregeBuilder cnf d maxSz) →
-      BOut b ⟨antiTerm pfx, [xorFlat fs₀ target₀]⟩ (2 ^ vs.length * (4 * totalLen + 24) - 16)
-  | [], false, pfx, hlen, _, hterm, b => by
-      have ht_mem : antiTerm pfx ∈ xorTerms fs₀ target₀ := by
-        have h0 := hterm [] (by simp [xorTerms])
-        simpa using h0
-      have hΓ_nx : ∀ y ∈ antiTerm pfx, y.hasNoXor = true := fun y hy => by
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy; exact antiLit_hasNoXor u
-      have hΓ_d : ∀ y ∈ antiTerm pfx, y.depth ≤ d := fun y hy => by
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy; exact Nat.le_trans (antiLit_depth u) (by omega)
-      have ht_d : ∀ y ∈ antiTerm pfx, y.depth + 1 ≤ d := fun y hy => by
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy; exact Nat.le_trans (Nat.succ_le_succ (antiLit_depth u)) hd2
-      have hseq_sz : (AC02Formula.andList (antiTerm pfx)).size +
-          AC02Formula.size.sumSize (antiTerm pfx) +
-          AC02Formula.size.sumSize ([] : List (AC02Formula n)) + 1 ≤ maxSz := by
-        dsimp only [AC02Formula.size, AC02Formula.size.sumSize]
-        have ha := antiTerm_sumSize pfx
-        omega
-      let o1 := pushPackAndListWith (by omega) (antiTerm pfx) (antiTerm pfx) [] 2
-        ht_d hΓ_nx (fun _ h => by cases h) hΓ_d (fun _ h => by cases h) hseq_sz b
-        (fun b0 _ x => pushAxStruct x.1 (antiTerm pfx) [] x.2 (hΓ_nx _ x.2)
-          hΓ_nx (fun _ h => by cases h) hΓ_d (fun _ h => by cases h)
-          (by
-            have ha := antiTerm_sumSize pfx
-            have hs := sumSize_mem_le (antiTerm pfx) x.2
-            omega)
-          (by
-            have ha := antiTerm_sumSize pfx
-            have hs := sumSize_mem_le (antiTerm pfx) x.2
-            dsimp only [AC02Formula.size.sumSize]
-            omega) b0)
-      have hxs_nx : ∀ x ∈ (xorTerms fs₀ target₀).map AC02Formula.andList, x.hasNoXor = true := by
-        intro x hx
-        obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
-        exact hasNoXor_andList_of t fun y hy => by
-          obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht hy
-          · rw [hxf]
-            exact hfs₀_nx f hf
-          · rw [hxf]
-            exact hfs₀_nx f hf
-      have hor_d : (xorFlat fs₀ target₀).depth ≤ d :=
-        Nat.le_trans
-          (xorFlat_depth_le fs₀ target₀ fun f hf => by rw [hfs₀_d f hf])
-          (by omega)
-      have hseq_sz2 : (xorFlat fs₀ target₀).size + AC02Formula.size.sumSize (antiTerm pfx) +
-          AC02Formula.size.sumSize ([] : List (AC02Formula n)) + 1 ≤ maxSz := by
-        dsimp only [AC02Formula.size.sumSize]
-        have ha := antiTerm_sumSize pfx
-        omega
-      let o2 := pushOrRFind (.andList (antiTerm pfx)) ((xorTerms fs₀ target₀).map .andList)
-        (antiTerm pfx) [] (List.mem_map_of_mem ht_mem) hxs_nx hor_d hΓ_d
-        (fun _ h => by cases h) hseq_sz2 o1.builder o1.idx o1.valid_get
-      exact (o1.seqStep o2).weakenBound (by
-        simp only [List.length_nil, Nat.add_zero] at hlen
-        simp only [List.length_nil, Nat.pow_zero, Nat.one_mul, antiTerm, List.length_map, List.length_reverse]
-        omega)
-  | [], true, pfx, hlen, hsuf, _, b => by
-      have hc_mem : pfx.reverse ∈ cnf := by
-        have h0 := hsuf [] (by simp [parityClausesAux])
-        simpa using h0
-      have hΓ_nx : ∀ y ∈ antiTerm pfx, y.hasNoXor = true := fun y hy => by
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
-        exact antiLit_hasNoXor u
-      have hΓ_d : ∀ y ∈ antiTerm pfx, y.depth ≤ d := fun y hy => by
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
-        exact Nat.le_trans (antiLit_depth u) (by omega)
-      have hcol := pushMapCollect b (fun (l : { x : Lit n // x ∈ pfx.reverse }) => litToAC02 l.1)
-        (antiTerm pfx) [] 3
-        (fun b0 _ x => pushAntiNegLitPair (by omega) pfx x.1 x.2 (by omega) b0)
-        pfx.reverse.attach b (BuilderExtends.refl b)
-      let b1 := hcol.1.1
-      let idxs := hcol.1.2.1
-      let ex1 := hcol.1.2.2
-      have horL_v : (AC0FregeStep.orL idxs (pfx.reverse.map litToAC02) (antiTerm pfx) []).isValid cnf
-          (ac0FregeRun [] b1.steps) = true := by
-        dsimp only [AC0FregeStep.isValid]
-        simp only [Bool.and_eq_true, decide_eq_true_eq]
-        refine ⟨⟨⟨by rw [hcol.2.2.2.1, List.length_attach, List.length_map],
-          allNoXor_of_forall _ hΓ_nx⟩, rfl⟩, List.all_eq_true.mpr fun pr hpr => ?_⟩
-        obtain ⟨k, hk, hpr_eq⟩ := List.mem_iff_getElem.mp hpr
-        rw [List.length_zip, hcol.2.2.2.1, List.length_attach, List.length_map, min_self] at hk
-        have hk1 : k < idxs.length := by rw [hcol.2.2.2.1, List.length_attach]; exact hk
-        have hk2 : k < pfx.reverse.attach.length := by rw [List.length_attach]; exact hk
-        rw [List.getElem_zip] at hpr_eq
-        rw [← hpr_eq, List.getElem_map]
-        have hget := hcol.2.2.2.2 k hk2
-        dsimp only [ac0FregeGet, b1, idxs] at hget
-        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk1, Option.getD_some,
-          List.getElem_attach] at hget
-        exact decide_eq_true hget
-      have hcl_nx : (clauseToAC02 pfx.reverse).hasNoXor = true := by
-        dsimp only [clauseToAC02]
-        exact hasNoXor_orList_of _ fun y hy => by
-          obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
-          dsimp only [litToAC02]
-          cases u.sign <;> rfl
-      have hcl_d : (clauseToAC02 pfx.reverse).depth ≤ d := by
-        dsimp only [clauseToAC02, AC02Formula.depth]
-        have hm : AC02Formula.depth.maxDepth (pfx.reverse.map litToAC02) ≤ 1 := by
-          refine maxDepth_le_of_all _ fun y hy => ?_
-          obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
-          dsimp only [litToAC02]
-          cases u.sign <;> simp [AC02Formula.depth]
-        omega
-      have hcl_s : (clauseToAC02 pfx.reverse).size ≤ 2 * pfx.length + 1 := by
-        dsimp only [clauseToAC02, AC02Formula.size]
-        have hs : ∀ c : Clause n, AC02Formula.size.sumSize (c.map litToAC02) ≤ 2 * c.length := by
-          intro c
-          induction c with
-          | nil => simp [AC02Formula.size.sumSize]
-          | cons l ls ih =>
-              simp only [List.map_cons, AC02Formula.size.sumSize, List.length_cons]
-              have hl : (litToAC02 l).size ≤ 2 := by
-                dsimp only [litToAC02]
-                cases l.sign <;> simp [AC02Formula.size]
-              omega
-        have := hs pfx.reverse
-        rw [List.length_reverse] at this
-        omega
-      have horL_d : (AC0FregeStep.orL idxs (pfx.reverse.map litToAC02) (antiTerm pfx) []).sequent.depth ≤ d :=
-        seq_depth_le _ [] (fun y hy => by
-          rcases List.mem_cons.mp hy with rfl | hy'
-          · exact hcl_d
-          · exact hΓ_d y hy') (fun _ h => by cases h)
-      have horL_s : (AC0FregeStep.orL idxs (pfx.reverse.map litToAC02) (antiTerm pfx) []).sequent.size ≤ maxSz := by
-        dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
-        have ha := antiTerm_sumSize pfx
-        change (clauseToAC02 pfx.reverse).size + AC02Formula.size.sumSize (antiTerm pfx) + 0 + 1 ≤ maxSz
-        omega
-      let oOrL := BOut.ofPush b1 (.orL idxs (pfx.reverse.map litToAC02) (antiTerm pfx) []) horL_v horL_d horL_s
-      have hhyp_v : (AC0FregeStep.hyp pfx.reverse).isValid cnf (ac0FregeRun [] oOrL.builder.steps) = true :=
-        decide_eq_true hc_mem
-      have hhyp_d : (AC0FregeStep.hyp pfx.reverse).sequent.depth ≤ d :=
-        seq_depth_le [] [clauseToAC02 pfx.reverse] (fun _ h => by cases h)
-          (fun _ h => by rcases List.mem_singleton.mp h; exact hcl_d)
-      have hhyp_s : (AC0FregeStep.hyp pfx.reverse).sequent.size ≤ maxSz := by
-        dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size.sumSize]
-        omega
-      let oHyp := BOut.ofPush oOrL.builder (.hyp pfx.reverse) hhyp_v hhyp_d hhyp_s
-      let oWk := pushStruct [] [clauseToAC02 pfx.reverse] (antiTerm pfx) [clauseToAC02 pfx.reverse]
-        (fun _ h => by cases h) (fun _ h => h) hΓ_nx
-        (fun _ h => by rcases List.mem_singleton.mp h; exact hcl_nx)
-        hΓ_d (fun _ h => by rcases List.mem_singleton.mp h; exact hcl_d)
-        (by dsimp only [AC02Formula.size.sumSize]; have ha := antiTerm_sumSize pfx; omega)
-        oHyp.builder oHyp.idx oHyp.valid_get
-      have hOrL_mono := ac0FregeRun_mono_get oOrL.builder.steps (oHyp.extra ++ oWk.extra) oOrL.idx _ oOrL.valid_get
-      have hOrL_at_oWk : ac0FregeGet (ac0FregeRun [] oWk.builder.steps) oOrL.idx =
-          some ⟨clauseToAC02 pfx.reverse :: antiTerm pfx, []⟩ := by
-        rw [oWk.steps_eq, oHyp.steps_eq, List.append_assoc]
-        exact hOrL_mono
-      let oCut := pushCut (clauseToAC02 pfx.reverse) (antiTerm pfx) [] hΓ_d (fun _ h => by cases h)
-        (by dsimp only [AC02Formula.size.sumSize]; have ha := antiTerm_sumSize pfx; omega)
-        oWk.builder oWk.idx oOrL.idx oWk.valid_get hOrL_at_oWk
-      have hfin_nx : (xorFlat fs₀ target₀).hasNoXor = true := xorFlat_hasNoXor fs₀ target₀ hfs₀_nx
-      have hfin_d : (xorFlat fs₀ target₀).depth ≤ d :=
-        Nat.le_trans
-          (xorFlat_depth_le fs₀ target₀ fun f hf => by rw [hfs₀_d f hf])
-          (by omega)
-      let oFin := pushStruct (antiTerm pfx) [] (antiTerm pfx) [xorFlat fs₀ target₀]
-        (fun _ h => h) (fun _ h => by cases h) hΓ_nx
-        (fun _ h => by rcases List.mem_singleton.mp h; exact hfin_nx)
-        hΓ_d (fun _ h => by rcases List.mem_singleton.mp h; exact hfin_d)
-        (by dsimp only [AC02Formula.size.sumSize]; have ha := antiTerm_sumSize pfx; omega)
-        oCut.builder oCut.idx oCut.valid_get
-      exact {
-        builder := oFin.builder
-        idx := oFin.idx
-        extra := ex1 ++ oOrL.extra ++ oHyp.extra ++ oWk.extra ++ oCut.extra ++ oFin.extra
-        steps_eq := by
-          rw [oFin.steps_eq, oCut.steps_eq, oWk.steps_eq, oHyp.steps_eq, oOrL.steps_eq]
-          dsimp only [b1]
-          rw [hcol.2.1]
-          dsimp only [ex1]
-          simp [List.append_assoc]
-        extra_le := by
-          have h1 : ex1.length ≤ pfx.reverse.attach.length * 3 := hcol.2.2.1
-          rw [List.length_attach, List.length_reverse] at h1
-          have h2 := oOrL.extra_le
-          have h3 := oHyp.extra_le
-          have h4 := oWk.extra_le
-          have h5 := oCut.extra_le
-          have h6 := oFin.extra_le
-          simp only [List.length_nil, Nat.add_zero] at hlen
-          simp only [List.length_append, List.length_nil, Nat.pow_zero, Nat.one_mul]
-          omega
-        valid_get := oFin.valid_get }
-  | v :: vs, target, pfx, hlen, hsuf, hterm, b => by
-      have hΓ_nx : ∀ y ∈ antiTerm pfx, y.hasNoXor = true := fun y hy => by
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
-        exact antiLit_hasNoXor u
-      have hΓ_d : ∀ y ∈ antiTerm pfx, y.depth ≤ d := fun y hy => by
-        obtain ⟨u, _, rfl⟩ := List.mem_map.mp hy
-        exact Nat.le_trans (antiLit_depth u) (by omega)
-      have hfin_nx : (xorFlat fs₀ target₀).hasNoXor = true := xorFlat_hasNoXor fs₀ target₀ hfs₀_nx
-      have hfin_d : (xorFlat fs₀ target₀).depth ≤ d :=
-        Nat.le_trans
-          (xorFlat_depth_le fs₀ target₀ fun f hf => by rw [hfs₀_d f hf])
-          (by omega)
-      let oAx := pushAx (.var v) rfl (by simp [AC02Formula.depth]) (by simp [AC02Formula.size]; omega) b
-      let oNr := pushNegR (.var v) [] [.var v] (by simp [AC02Formula.depth]; omega)
-        (fun _ h => by cases h)
-        (fun _ h => by rcases List.mem_singleton.mp h; simp [AC02Formula.depth])
-        (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
-        oAx.builder oAx.idx oAx.valid_get
-      let oLem := pushStruct [] [.neg (.var v), .var v] (antiTerm pfx)
-        [.neg (.var v), .var v, xorFlat fs₀ target₀]
-        (fun _ h => by cases h)
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz'
-          · exact List.mem_cons_self
-          · rcases List.mem_singleton.mp hz'
-            exact List.mem_cons_of_mem _ List.mem_cons_self)
-        hΓ_nx
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · rfl
-          · rcases List.mem_cons.mp hz1 with rfl | hz2
-            · rfl
-            · rcases List.mem_singleton.mp hz2; exact hfin_nx)
-        hΓ_d
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz1
-          · dsimp only [AC02Formula.depth]
-            omega
-          · rcases List.mem_cons.mp hz1 with rfl | hz2
-            · simp [AC02Formula.depth]
-            · rcases List.mem_singleton.mp hz2; exact hfin_d)
-        (by
-          dsimp only [AC02Formula.size, AC02Formula.size.sumSize]
-          have ha := antiTerm_sumSize pfx
-          omega)
-        oNr.builder oNr.idx oNr.valid_get
+      BOut b ⟨antiTerm pfx, [xorFlat fs₀ target₀]⟩ (2 ^ vs.length * (4 * totalLen + 24) - 16) := by
+  induction vs with
+  | nil =>
+      intro target pfx hlen hsuf hterm b
+      cases target with
+      | false => exact pushParityBaseFalse hd2 fs₀ target₀ totalLen hfs₀_nx hfs₀_d hsz pfx hlen hterm b
+      | true => exact pushParityBaseTrue hd2 fs₀ target₀ totalLen hfs₀_nx hfs₀_d hsz pfx hlen hsuf b
+  | cons v vs ih =>
+      intro target pfx hlen hsuf hterm b
       have hsufL : ∀ c ∈ parityClausesAux vs (!target), (⟨v, false⟩ :: pfx).reverse ++ c ∈ cnf := fun c hc => by
         rw [List.reverse_cons, List.append_assoc, List.singleton_append]
         exact hsuf (⟨v, false⟩ :: c) (by
           simp only [parityClausesAux, List.mem_append, List.mem_map]
-          left
-          exact ⟨c, hc, rfl⟩)
+          exact Or.inl ⟨c, hc, rfl⟩)
       have htermL : ∀ t ∈ xorTerms (vs.map .var) (!target),
           antiTerm (⟨v, false⟩ :: pfx) ++ t ∈ xorTerms fs₀ target₀ := fun t ht => by
         rw [antiTerm_cons_var, List.append_assoc, List.singleton_append]
         exact hterm (.var v :: t) (by
           simp only [List.map_cons, xorTerms, List.mem_append, List.mem_map]
-          left
-          exact ⟨t, ht, rfl⟩)
-      let oL := pushXorFlatOfParityClausesAux hd2 fs₀ target₀ totalLen hfs₀_nx hfs₀_d hsz
-        vs (!target) (⟨v, false⟩ :: pfx) (by simp only [List.length_cons] at hlen ⊢; omega)
-        hsufL htermL oLem.builder
+          exact Or.inl ⟨t, ht, rfl⟩)
       have hsufR : ∀ c ∈ parityClausesAux vs target, (⟨v, true⟩ :: pfx).reverse ++ c ∈ cnf := fun c hc => by
         rw [List.reverse_cons, List.append_assoc, List.singleton_append]
         exact hsuf (⟨v, true⟩ :: c) (by
           simp only [parityClausesAux, List.mem_append, List.mem_map]
-          right
-          exact ⟨c, hc, rfl⟩)
+          exact Or.inr ⟨c, hc, rfl⟩)
       have htermR : ∀ t ∈ xorTerms (vs.map .var) target,
           antiTerm (⟨v, true⟩ :: pfx) ++ t ∈ xorTerms fs₀ target₀ := fun t ht => by
         rw [antiTerm_cons_negVar, List.append_assoc, List.singleton_append]
         exact hterm (.neg (.var v) :: t) (by
           simp only [List.map_cons, xorTerms, List.mem_append, List.mem_map]
-          right
-          exact ⟨t, ht, rfl⟩)
-      let oR := pushXorFlatOfParityClausesAux hd2 fs₀ target₀ totalLen hfs₀_nx hfs₀_d hsz
-        vs target (⟨v, true⟩ :: pfx) (by simp only [List.length_cons] at hlen ⊢; omega)
-        hsufR htermR oL.builder
-      have hoL_at_oR : ac0FregeGet (ac0FregeRun [] oR.builder.steps) oL.idx =
-          some ⟨antiTerm (⟨v, false⟩ :: pfx), [xorFlat fs₀ target₀]⟩ := by
-        have hg := ac0FregeRun_mono_get oL.builder.steps oR.extra oL.idx _ oL.valid_get
-        rw [← oR.steps_eq] at hg
-        exact hg
-      let oWkL := pushStruct (antiTerm (⟨v, false⟩ :: pfx)) [xorFlat fs₀ target₀]
-        (.var v :: antiTerm pfx) [xorFlat fs₀ target₀]
-        (fun z hz => by
-          rw [antiTerm_cons_var] at hz
-          rcases List.mem_append.mp hz with h1 | h2
-          · exact List.mem_cons_of_mem _ h1
-          · rcases List.mem_singleton.mp h2; exact List.mem_cons_self)
-        (fun _ h => h)
-        (fun z hz => by rcases List.mem_cons.mp hz with rfl | hz'; rfl; exact hΓ_nx z hz')
-        (fun _ h => by rcases List.mem_singleton.mp h; exact hfin_nx)
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz'
-          · simp [AC02Formula.depth]
-          · exact hΓ_d z hz')
-        (fun _ h => by rcases List.mem_singleton.mp h; exact hfin_d)
-        (by
-          dsimp only [AC02Formula.size, AC02Formula.size.sumSize]
-          have ha := antiTerm_sumSize pfx
-          omega)
-        oR.builder oL.idx hoL_at_oR
-      have hoR_at_oWkL : ac0FregeGet (ac0FregeRun [] oWkL.builder.steps) oR.idx =
-          some ⟨antiTerm (⟨v, true⟩ :: pfx), [xorFlat fs₀ target₀]⟩ := by
-        have hg := ac0FregeRun_mono_get oR.builder.steps oWkL.extra oR.idx _ oR.valid_get
-        rw [← oWkL.steps_eq] at hg
-        exact hg
-      let oWkR := pushStruct (antiTerm (⟨v, true⟩ :: pfx)) [xorFlat fs₀ target₀]
-        (.neg (.var v) :: antiTerm pfx) [.var v, xorFlat fs₀ target₀]
-        (fun z hz => by
-          rw [antiTerm_cons_negVar] at hz
-          rcases List.mem_append.mp hz with h1 | h2
-          · exact List.mem_cons_of_mem _ h1
-          · rcases List.mem_singleton.mp h2; exact List.mem_cons_self)
-        (fun _ h => List.mem_cons_of_mem _ h)
-        (fun z hz => by rcases List.mem_cons.mp hz with rfl | hz'; rfl; exact hΓ_nx z hz')
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz'
-          · rfl
-          · rcases List.mem_singleton.mp hz'; exact hfin_nx)
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz'
-          · dsimp only [AC02Formula.depth]
-            omega
-          · exact hΓ_d z hz')
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz'
-          · simp [AC02Formula.depth]
-          · rcases List.mem_singleton.mp hz'; exact hfin_d)
-        (by
-          dsimp only [AC02Formula.size, AC02Formula.size.sumSize]
-          have ha := antiTerm_sumSize pfx
-          omega)
-        oWkL.builder oR.idx hoR_at_oWkL
-      have hoLem_at_oWkR : ac0FregeGet (ac0FregeRun [] oWkR.builder.steps) oLem.idx =
-          some ⟨antiTerm pfx, [.neg (.var v), .var v, xorFlat fs₀ target₀]⟩ := by
-        have hg := ac0FregeRun_mono_get oLem.builder.steps
-          (oL.extra ++ oR.extra ++ oWkL.extra ++ oWkR.extra) oLem.idx _ oLem.valid_get
-        rw [← List.append_assoc, ← List.append_assoc, ← List.append_assoc,
-          ← oL.steps_eq, ← oR.steps_eq, ← oWkL.steps_eq, ← oWkR.steps_eq] at hg
-        exact hg
-      let oCut1 := pushCut (.neg (.var v)) (antiTerm pfx) [.var v, xorFlat fs₀ target₀]
-        hΓ_d (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz'
-          · simp [AC02Formula.depth]
-          · rcases List.mem_singleton.mp hz'; exact hfin_d)
-        (by
-          dsimp only [AC02Formula.size, AC02Formula.size.sumSize]
-          have ha := antiTerm_sumSize pfx
-          omega)
-        oWkR.builder oLem.idx oWkR.idx hoLem_at_oWkR oWkR.valid_get
-      have hoWkL_at_oCut1 : ac0FregeGet (ac0FregeRun [] oCut1.builder.steps) oWkL.idx =
-          some ⟨.var v :: antiTerm pfx, [xorFlat fs₀ target₀]⟩ := by
-        have hg := ac0FregeRun_mono_get oWkL.builder.steps (oWkR.extra ++ oCut1.extra) oWkL.idx _ oWkL.valid_get
-        rw [← List.append_assoc, ← oWkR.steps_eq, ← oCut1.steps_eq] at hg
-        exact hg
-      let oCut2 := pushCut (.var v) (antiTerm pfx) [xorFlat fs₀ target₀]
-        hΓ_d (fun _ h => by rcases List.mem_singleton.mp h; exact hfin_d)
-        (by
-          dsimp only [AC02Formula.size, AC02Formula.size.sumSize]
-          have ha := antiTerm_sumSize pfx
-          omega)
-        oCut1.builder oCut1.idx oWkL.idx oCut1.valid_get hoWkL_at_oCut1
-      exact {
-        builder := oCut2.builder
-        idx := oCut2.idx
-        extra := oAx.extra ++ oNr.extra ++ oLem.extra ++ oL.extra ++ oR.extra ++
-          oWkL.extra ++ oWkR.extra ++ oCut1.extra ++ oCut2.extra
-        steps_eq := by
-          rw [oCut2.steps_eq, oCut1.steps_eq, oWkR.steps_eq, oWkL.steps_eq,
-            oR.steps_eq, oL.steps_eq, oLem.steps_eq, oNr.steps_eq, oAx.steps_eq]
-          simp [List.append_assoc]
-        extra_le := by
-          simp only [List.length_append, List.length_cons]
-          exact parityClauses_cons_extra_le vs.length totalLen
-            oAx.extra.length oNr.extra.length oLem.extra.length oL.extra.length oR.extra.length
-            oWkL.extra.length oWkR.extra.length oCut1.extra.length oCut2.extra.length
-            oAx.extra_le oNr.extra_le oLem.extra_le oL.extra_le oR.extra_le
-            oWkL.extra_le oWkR.extra_le oCut1.extra_le oCut2.extra_le
-        valid_get := oCut2.valid_get }
+          exact Or.inr ⟨t, ht, rfl⟩)
+      have hlen' : (⟨v, false⟩ :: pfx).length + vs.length ≤ totalLen := by
+        simp only [List.length_cons] at hlen ⊢; omega
+      exact pushParityStep hd2 fs₀ target₀ totalLen hfs₀_nx hfs₀_d hsz v vs pfx hlen
+        (ih (!target) (⟨v, false⟩ :: pfx) hlen' hsufL htermL)
+        (ih target (⟨v, true⟩ :: pfx) hlen' hsufR htermR)
+        b
 
 /-- Derive `⊢ xorFlat (es.map .var) target` from the vertex parity clauses in `cnf`. -/
 def pushXorFlatOfParityClauses {n : Nat} {cnf : CNF n} {d maxSz : Nat}
@@ -1628,6 +1597,83 @@ def pushXorFlatOfParityClauses {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     rfl
   exact (pushXorFlatOfParityClausesAux hd2 (es.map .var) target es.length hfs_nx hfs_d hsz
     es target [] (by simp) hsuf (fun t ht => by simpa [antiTerm] using ht) b).weakenBound (by omega)
+
+private theorem merge_outer_bound (lenA lenB lenXA : Nat) (hla : lenXA ≤ 2 ^ lenA) :
+    lenXA * (2 ^ lenB * (2 * lenA + 4 * lenB + 6) + 4 + 2 * lenA + 1) + 1 + 1 + 1 ≤
+      2 ^ (lenA + lenB) * (4 * (lenA + lenB) + 12) + 8 := by
+  have hpB : 1 ≤ 2 ^ lenB := Nat.one_le_pow _ _ (by omega)
+  have htail : 4 + 2 * lenA + 1 ≤ 2 ^ lenB * (2 * lenA + 6) :=
+    Nat.le_trans (by omega) (Nat.mul_le_mul_right _ hpB)
+  have h1 : 2 ^ lenB * (2 * lenA + 4 * lenB + 6) + 4 + 2 * lenA + 1 ≤
+      2 ^ lenB * (4 * (lenA + lenB) + 12) := by
+    have hmulB : 2 ^ lenB * (2 * lenA + 4 * lenB + 6) +
+        2 ^ lenB * (2 * lenA + 6) ≤
+        2 ^ lenB * (4 * (lenA + lenB) + 12) := by
+      rw [← Nat.mul_add]
+      exact Nat.mul_le_mul_left _ (by omega)
+    omega
+  have h2 := Nat.mul_le_mul hla h1
+  rw [← Nat.mul_assoc, ← Nat.pow_add] at h2
+  omega
+
+private def pushXorFlatMergeInner {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (hd2 : 2 ≤ d) (A B : List (AC02Formula n)) (bA bB : Bool)
+    (hB_nx : ∀ f ∈ B, f.hasNoXor = true)
+    (hA_d : ∀ f ∈ A, f.depth + 2 ≤ d) (hB_d : ∀ f ∈ B, f.depth + 2 ≤ d)
+    (hAB_xs_nx : ∀ x ∈ (xorTerms (A ++ B) (xor bA bB)).map AC02Formula.andList, x.hasNoXor = true)
+    (hgoal_d : (xorFlat (A ++ B) (xor bA bB)).depth ≤ d)
+    (hsz_B : ∀ tA ∈ xorTerms A bA, ∀ tB ∈ xorTerms B bB,
+      AC02Formula.size.sumSize tB + 2 * (AC02Formula.andList (tA ++ tB)).size +
+        AC02Formula.size.sumSize tA + (xorFlat (A ++ B) (xor bA bB)).size + 10 ≤ maxSz)
+    (tA : { t : List (AC02Formula n) // t ∈ xorTerms A bA })
+    (htA_nx : ∀ x ∈ tA.1, x.hasNoXor = true) (htA_d : ∀ x ∈ tA.1, x.depth ≤ d)
+    (b1 : AC0FregeBuilder cnf d maxSz)
+    (tB : { t : List (AC02Formula n) // t ∈ xorTerms B bB }) :
+    BOut b1 ⟨tB.1 ++ tA.1, [xorFlat (A ++ B) (xor bA bB)]⟩ (2 * (A.length + B.length) + 2) := by
+  let goalF := xorFlat (A ++ B) (xor bA bB)
+  have hmemAB : tA.1 ++ tB.1 ∈ xorTerms (A ++ B) (xor bA bB) := xorTerms_append_mem tA.2 tB.2
+  have htB_nx := xorTerms_elem_hasNoXor tB.2 hB_nx
+  have hΓ_nx := mem_append_hasNoXor htB_nx htA_nx
+  have hΓ_d := mem_append_depth (xorTerms_elem_depth_le tB.2 hB_d) htA_d
+  have hts_d := mem_append_depth_add (xorTerms_elem_depth_succ_le tA.2 hA_d)
+    (xorTerms_elem_depth_succ_le tB.2 hB_d)
+  have h0 := hsz_B tA.1 tA.2 tB.1 tB.2
+  have h0' := h0
+  rw [size_andList, sumSize_append] at h0'
+  have hpk_sz : (AC02Formula.andList (tA.1 ++ tB.1)).size +
+      AC02Formula.size.sumSize (tB.1 ++ tA.1) +
+      AC02Formula.size.sumSize ([] : List (AC02Formula n)) + 1 ≤ maxSz := by
+    dsimp only [AC02Formula.size.sumSize]
+    rw [sumSize_append]
+    clear * - h0; omega
+  let op1 := pushPackAndListWith (by clear * - hd2; omega) (tA.1 ++ tB.1) (tB.1 ++ tA.1) [] 2
+    hts_d hΓ_nx empty_hasNoXor hΓ_d empty_depth hpk_sz b1
+    (fun b2 _ x => by
+      have hx_mem : x.1 ∈ tB.1 ++ tA.1 := by
+        rcases List.mem_append.mp x.2 with h1 | h2
+        · exact List.mem_append_right _ h1
+        · exact List.mem_append_left _ h2
+      have hs1 := sumSize_mem_le (tA.1 ++ tB.1) x.2
+      rw [sumSize_append] at hs1
+      exact pushAxStruct x.1 (tB.1 ++ tA.1) [] hx_mem (hΓ_nx x.1 hx_mem)
+        hΓ_nx empty_hasNoXor hΓ_d empty_depth
+        (by clear * - h0' hs1; omega)
+        (by dsimp only [AC02Formula.size.sumSize]; rw [sumSize_append]; clear * - h0' hs1; omega)
+        b2)
+  have hor_sz2 : goalF.size + AC02Formula.size.sumSize (tB.1 ++ tA.1) +
+      AC02Formula.size.sumSize ([] : List (AC02Formula n)) + 1 ≤ maxSz := by
+    dsimp only [goalF, AC02Formula.size, AC02Formula.size.sumSize] at h0 ⊢
+    rw [sumSize_append] at h0 ⊢
+    clear * - h0; omega
+  let op2 := pushOrRFind (.andList (tA.1 ++ tB.1))
+    ((xorTerms (A ++ B) (xor bA bB)).map .andList)
+    (tB.1 ++ tA.1) [] (List.mem_map_of_mem hmemAB) hAB_xs_nx hgoal_d hΓ_d
+    empty_depth hor_sz2 op1.builder op1.idx op1.valid_get
+  exact (op1.seqStep op2).weakenBound (by
+    have hl1 := xorTerms_mem_len tA.2
+    have hl2 := xorTerms_mem_len tB.2
+    rw [List.length_append, hl1, hl2]
+    clear * -; omega)
 
 /-- Merge `⊢ xorFlat A bA` and `⊢ xorFlat B bB` into `⊢ xorFlat (A ++ B) (xor bA bB)`. -/
 def pushXorFlatMerge {n : Nat} {cnf : CNF n} {d maxSz : Nat}
@@ -1647,217 +1693,174 @@ def pushXorFlatMerge {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     BOut b ⟨[], [xorFlat (A ++ B) (xor bA bB)]⟩
       (2 ^ (A.length + B.length) * (4 * (A.length + B.length) + 12) + 8) := by
   let goalF := xorFlat (A ++ B) (xor bA bB)
-  have hgoal_nx : goalF.hasNoXor = true := xorFlat_hasNoXor (A ++ B) (xor bA bB) fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hA_nx f h1
-    · exact hB_nx f h2
-  have hgoal_d : goalF.depth ≤ d :=
-    Nat.le_trans (xorFlat_depth_le (A ++ B) (xor bA bB) (D := d - 2) fun f hf => by
-      rcases List.mem_append.mp hf with h1 | h2
-      · have := hA_d f h1; omega
-      · have := hB_d f h2; omega) (by omega)
-  have hAB_xs_nx : ∀ x ∈ (xorTerms (A ++ B) (xor bA bB)).map AC02Formula.andList, x.hasNoXor = true := by
-    intro x hx
-    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
-    exact hasNoXor_andList_of t fun y hy => by
-      obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht hy
-      · rw [hxf]
-        rcases List.mem_append.mp hf with h1 | h2
-        · exact hA_nx f h1
-        · exact hB_nx f h2
-      · rw [hxf]
-        rcases List.mem_append.mp hf with h1 | h2
-        · exact hA_nx f h1
-        · exact hB_nx f h2
+  have hAB_nx := mem_append_hasNoXor hA_nx hB_nx
+  have hAB_d := mem_append_depth_add hA_d hB_d
+  have hgoal_nx : goalF.hasNoXor = true := xorFlat_hasNoXor (A ++ B) (xor bA bB) hAB_nx
+  have hgoal_d : goalF.depth ≤ d := xorFlat_depth_le_of hd2 (xor bA bB) hAB_d
+  have hAB_xs_nx := xorTerms_andList_hasNoXor (xor bA bB) hAB_nx
   have hB_nx' : (xorFlat B bB).hasNoXor = true := xorFlat_hasNoXor B bB hB_nx
-  have hB_d' : (xorFlat B bB).depth ≤ d :=
-    Nat.le_trans (xorFlat_depth_le B bB (D := d - 2) fun f hf => by have := hB_d f hf; omega) (by omega)
+  have hB_d' : (xorFlat B bB).depth ≤ d := xorFlat_depth_le_of hd2 bB hB_d
   have hA_nx' : (xorFlat A bA).hasNoXor = true := xorFlat_hasNoXor A bA hA_nx
-  have hA_d' : (xorFlat A bA).depth ≤ d :=
-    Nat.le_trans (xorFlat_depth_le A bA (D := d - 2) fun f hf => by have := hA_d f hf; omega) (by omega)
+  have hA_d' : (xorFlat A bA).depth ≤ d := xorFlat_depth_le_of hd2 bA hA_d
+  have hBpos := xorFlat_size_pos B bB
   have hElimA := pushXorFlatElim hd2 A [] [goalF] bA
     (2 ^ B.length * (2 * A.length + 4 * B.length + 6) + 4)
-    hA_nx (fun _ h => by cases h) (fun _ h => by rcases List.mem_singleton.mp h with rfl; exact hgoal_nx)
-    hA_d (fun _ h => by cases h) (fun _ h => by rcases List.mem_singleton.mp h with rfl; exact hgoal_d)
+    hA_nx empty_hasNoXor (mem_singleton_hasNoXor hgoal_nx)
+    hA_d empty_depth (mem_singleton_depth hgoal_d)
     (fun tA htA => by
       have h0 := hsz_A tA htA
       dsimp only [goalF, AC02Formula.size.sumSize]
-      have hBpos : 0 < (xorFlat B bB).size := by dsimp only [xorFlat, AC02Formula.size]; omega
-      omega)
-    (by
-      dsimp only [goalF, AC02Formula.size.sumSize]
-      have hBpos : 0 < (xorFlat B bB).size := by dsimp only [xorFlat, AC02Formula.size]; omega
-      omega)
+      clear * - h0 hBpos; omega)
+    (by dsimp only [goalF, AC02Formula.size.sumSize]; clear * - hsz_AB hBpos; omega)
     b
     (fun b0 hext tA => by
       have hjB := hext.get hiB
-      have htA_nx : ∀ y ∈ tA.1, y.hasNoXor = true := fun y hy => by
-        obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem tA.2 hy
-        · rw [hxf]; exact hA_nx f hf
-        · rw [hxf]; exact hA_nx f hf
-      have htA_d : ∀ y ∈ tA.1, y.depth ≤ d := fun y hy => by
-        obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem tA.2 hy
-        · rw [hxf]; have := hA_d f hf; omega
-        · rw [hxf]; dsimp only [AC02Formula.depth]; have := hA_d f hf; omega
+      have htA_nx := xorTerms_elem_hasNoXor tA.2 hA_nx
+      have htA_d := xorTerms_elem_depth_le tA.2 hA_d
+      have htA0 := hsz_A tA.1 tA.2
       let oWkB := pushStruct [] [xorFlat B bB] tA.1 [xorFlat B bB, goalF]
         (fun _ h => by cases h)
         (fun _ h => by rcases List.mem_singleton.mp h with rfl; exact List.mem_cons_self)
-        htA_nx
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz'
-          · exact hB_nx'
-          · rcases List.mem_singleton.mp hz' with rfl; exact hgoal_nx)
-        htA_d
-        (fun z hz => by
-          rcases List.mem_cons.mp hz with rfl | hz'
-          · exact hB_d'
-          · rcases List.mem_singleton.mp hz' with rfl; exact hgoal_d)
-        (by
-          dsimp only [goalF, AC02Formula.size.sumSize]
-          have h0 := hsz_A tA.1 tA.2
-          omega)
+        htA_nx (mem_cons_hasNoXor hB_nx' (mem_singleton_hasNoXor hgoal_nx))
+        htA_d (mem_cons_depth hB_d' (mem_singleton_depth hgoal_d))
+        (by dsimp only [goalF, AC02Formula.size.sumSize]; clear * - htA0; omega)
         b0 iB hjB
       have hElimB := pushXorFlatElim hd2 B tA.1 [goalF] bB (2 * (A.length + B.length) + 2)
-        hB_nx htA_nx (fun _ h => by rcases List.mem_singleton.mp h with rfl; exact hgoal_nx)
-        hB_d htA_d (fun _ h => by rcases List.mem_singleton.mp h with rfl; exact hgoal_d)
+        hB_nx htA_nx (mem_singleton_hasNoXor hgoal_nx)
+        hB_d htA_d (mem_singleton_depth hgoal_d)
         (fun tB htB => by
           have h0 := hsz_B tA.1 tA.2 tB htB
           dsimp only [goalF, AC02Formula.size.sumSize] at h0 ⊢
-          have hlen_sz : (AC02Formula.andList (tA.1 ++ tB)).size =
-              AC02Formula.size.sumSize tA.1 + AC02Formula.size.sumSize tB + 1 := by
-            rw [size_andList, sumSize_append]
-          have htb_sz : (AC02Formula.andList tB).size = AC02Formula.size.sumSize tB + 1 := size_andList tB
-          omega)
-        (by
-          dsimp only [goalF, AC02Formula.size.sumSize]
-          have htA0 := hsz_A tA.1 tA.2
-          omega)
+          rw [size_andList, sumSize_append] at h0
+          have htb_sz := size_andList tB
+          clear * - h0 htb_sz; omega)
+        (by dsimp only [goalF, AC02Formula.size.sumSize]; clear * - htA0; omega)
         oWkB.builder
-        (fun b1 _ tB => by
-          have hmemAB : tA.1 ++ tB.1 ∈ xorTerms (A ++ B) (xor bA bB) := xorTerms_append_mem tA.2 tB.2
-          have htB_nx : ∀ y ∈ tB.1, y.hasNoXor = true := fun y hy => by
-            obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem tB.2 hy
-            · rw [hxf]; exact hB_nx f hf
-            · rw [hxf]; exact hB_nx f hf
-          have hΓ_nx : ∀ y ∈ tB.1 ++ tA.1, y.hasNoXor = true := fun y hy => by
-            rcases List.mem_append.mp hy with h1 | h2
-            · exact htB_nx y h1
-            · exact htA_nx y h2
-          have hΓ_d : ∀ y ∈ tB.1 ++ tA.1, y.depth ≤ d := fun y hy => by
-            rcases List.mem_append.mp hy with h1 | h2
-            · obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem tB.2 h1
-              · rw [hxf]; have := hB_d f hf; omega
-              · rw [hxf]; dsimp only [AC02Formula.depth]; have := hB_d f hf; omega
-            · exact htA_d y h2
-          have hts_d : ∀ y ∈ tA.1 ++ tB.1, y.depth + 1 ≤ d := fun y hy => by
-            rcases List.mem_append.mp hy with h1 | h2
-            · obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem tA.2 h1
-              · rw [hxf]; have := hA_d f hf; omega
-              · rw [hxf]; dsimp only [AC02Formula.depth]; have := hA_d f hf; omega
-            · obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem tB.2 h2
-              · rw [hxf]; have := hB_d f hf; omega
-              · rw [hxf]; dsimp only [AC02Formula.depth]; have := hB_d f hf; omega
-          have hpk_sz : (AC02Formula.andList (tA.1 ++ tB.1)).size +
-              AC02Formula.size.sumSize (tB.1 ++ tA.1) +
-              AC02Formula.size.sumSize ([] : List (AC02Formula n)) + 1 ≤ maxSz := by
-            have h0 := hsz_B tA.1 tA.2 tB.1 tB.2
-            dsimp only [AC02Formula.size.sumSize]
-            rw [sumSize_append]
-            omega
-          let op1 := pushPackAndListWith (by omega) (tA.1 ++ tB.1) (tB.1 ++ tA.1) [] 2
-            hts_d hΓ_nx (fun _ h => by cases h) hΓ_d (fun _ h => by cases h) hpk_sz b1
-            (fun b2 _ x => pushAxStruct x.1 (tB.1 ++ tA.1) []
-              (by
-                rcases List.mem_append.mp x.2 with h1 | h2
-                · exact List.mem_append_right _ h1
-                · exact List.mem_append_left _ h2)
-              (hΓ_nx x.1 (by
-                rcases List.mem_append.mp x.2 with h1 | h2
-                · exact List.mem_append_right _ h1
-                · exact List.mem_append_left _ h2))
-              hΓ_nx (fun _ h => by cases h) hΓ_d (fun _ h => by cases h)
-              (by
-                have h0 := hsz_B tA.1 tA.2 tB.1 tB.2
-                have hs1 := sumSize_mem_le (tA.1 ++ tB.1) x.2
-                rw [size_andList, sumSize_append] at h0
-                rw [sumSize_append] at hs1
-                omega)
-              (by
-                have h0 := hsz_B tA.1 tA.2 tB.1 tB.2
-                have hs1 := sumSize_mem_le (tA.1 ++ tB.1) x.2
-                dsimp only [AC02Formula.size.sumSize]
-                rw [size_andList, sumSize_append] at h0
-                rw [sumSize_append] at hs1 ⊢
-                omega)
-              b2)
-          have hor_sz2 : goalF.size + AC02Formula.size.sumSize (tB.1 ++ tA.1) +
-              AC02Formula.size.sumSize ([] : List (AC02Formula n)) + 1 ≤ maxSz := by
-            have h0 := hsz_B tA.1 tA.2 tB.1 tB.2
-            dsimp only [goalF, AC02Formula.size, AC02Formula.size.sumSize] at h0 ⊢
-            rw [sumSize_append] at h0 ⊢
-            omega
-          let op2 := pushOrRFind (.andList (tA.1 ++ tB.1))
-            ((xorTerms (A ++ B) (xor bA bB)).map .andList)
-            (tB.1 ++ tA.1) [] (List.mem_map_of_mem hmemAB) hAB_xs_nx hgoal_d hΓ_d
-            (fun _ h => by cases h) hor_sz2 op1.builder op1.idx op1.valid_get
-          exact (op1.seqStep op2).weakenBound (by
-            rw [List.length_append, xorTerms_mem_len tA.2, xorTerms_mem_len tB.2]
-            omega))
-      have hoWkB_at_elim : ac0FregeGet (ac0FregeRun [] hElimB.builder.steps) oWkB.idx =
-          some ⟨tA.1, [xorFlat B bB, goalF]⟩ := by
-        have hg := ac0FregeRun_mono_get oWkB.builder.steps hElimB.extra oWkB.idx _ oWkB.valid_get
-        rw [← hElimB.steps_eq] at hg
-        exact hg
-      let oCutB := pushCut (xorFlat B bB) tA.1 [goalF] htA_d
-        (fun _ h => by rcases List.mem_singleton.mp h with rfl; exact hgoal_d)
-        (by have h0 := hsz_A tA.1 tA.2; dsimp only [goalF, AC02Formula.size.sumSize]; omega)
-        hElimB.builder oWkB.idx hElimB.idx hoWkB_at_elim hElimB.valid_get
+        (fun b1 _ tB => pushXorFlatMergeInner hd2 A B bA bB hB_nx hA_d hB_d
+          hAB_xs_nx hgoal_d hsz_B tA htA_nx htA_d b1 tB)
+      let oCutB := pushCut (xorFlat B bB) tA.1 [goalF] htA_d (mem_singleton_depth hgoal_d)
+        (by dsimp only [goalF, AC02Formula.size.sumSize]; clear * - htA0; omega)
+        hElimB.builder oWkB.idx hElimB.idx (bout_get_after hElimB oWkB.valid_get) hElimB.valid_get
       refine congrArg (fun l => AC0Sequent.mk l [goalF]) (List.append_nil tA.1).symm ▸
         ((oWkB.seqStep hElimB).seqStep oCutB).weakenBound ?_
       have hlb := xorTerms_len_le B bB
       have hmul : (xorTerms B bB).length * (2 * (A.length + B.length) + 2 + 2 * B.length + 1) ≤
           2 ^ B.length * (2 * A.length + 4 * B.length + 6) :=
-        Nat.mul_le_mul hlb (by omega)
-      omega)
-  have hiA_at : ac0FregeGet (ac0FregeRun [] hElimA.builder.steps) iA = some ⟨[], [xorFlat A bA]⟩ := by
-    have hg := ac0FregeRun_mono_get b.steps hElimA.extra iA _ hiA
-    rw [← hElimA.steps_eq] at hg
-    exact hg
+        Nat.mul_le_mul hlb (by clear * -; omega)
+      clear * - hmul; omega)
   let oWkA := pushStruct [] [xorFlat A bA] [] [xorFlat A bA, goalF]
     (fun _ h => by cases h)
     (fun _ h => by rcases List.mem_singleton.mp h with rfl; exact List.mem_cons_self)
+    empty_hasNoXor (mem_cons_hasNoXor hA_nx' (mem_singleton_hasNoXor hgoal_nx))
+    empty_depth (mem_cons_depth hA_d' (mem_singleton_depth hgoal_d))
+    (by dsimp only [goalF, AC02Formula.size.sumSize]; clear * - hsz_AB; omega)
+    hElimA.builder iA (bout_get_after hElimA hiA)
+  let oCutA := pushCut (xorFlat A bA) [] [goalF] empty_depth (mem_singleton_depth hgoal_d)
+    (by dsimp only [goalF, AC02Formula.size.sumSize]; clear * - hsz_AB; omega)
+    oWkA.builder oWkA.idx hElimA.idx oWkA.valid_get (bout_get_after oWkA hElimA.valid_get)
+  exact ((hElimA.seqStep oWkA).seqStep oCutA).weakenBound
+    (merge_outer_bound A.length B.length (xorTerms A bA).length (xorTerms_len_le A bA))
+
+private def pushXorSubstOneNegB {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (A B : AC02Formula n) (t Γ₀ : List (AC02Formula n))
+    (hA_nx : A.hasNoXor = true) (hB_nx : B.hasNoXor = true)
+    (hΓ_nx : ∀ x ∈ Γ₀, x.hasNoXor = true)
+    (hΓ_nx' : ∀ y ∈ t ++ Γ₀, y.hasNoXor = true)
+    (hA_d : A.depth + 2 ≤ d) (hB_d : B.depth + 2 ≤ d)
+    (hΓ_d : ∀ x ∈ Γ₀, x.depth ≤ d) (hΓ_d' : ∀ y ∈ t ++ Γ₀, y.depth ≤ d)
+    (hnA_in : .neg A ∈ t ++ Γ₀)
+    (hsz_b : B.size + 1 + A.size + 1 + AC02Formula.size.sumSize Γ₀ + 1 ≤ maxSz)
+    (hsz_t : B.size + 1 + AC02Formula.size.sumSize t + AC02Formula.size.sumSize Γ₀ + 1 ≤ maxSz)
+    (b1 : AC0FregeBuilder cnf d maxSz) (iBA : Nat)
+    (hiBA : ac0FregeGet (ac0FregeRun [] b1.steps) iBA = some ⟨B :: Γ₀, [A]⟩) :
+    BOut b1 ⟨t ++ Γ₀, [.neg B]⟩ 4 := by
+  have hAd : A.depth ≤ d := by omega
+  have hBd : B.depth ≤ d := by omega
+  have hnAd : (AC02Formula.neg A).depth ≤ d := by dsimp only [AC02Formula.depth]; omega
+  have hnBd : (AC02Formula.neg B).depth ≤ d := by dsimp only [AC02Formula.depth]; omega
+  let s1 := pushNegL A (B :: Γ₀) [] (by omega)
+    (mem_cons_depth hBd hΓ_d) empty_depth
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    b1 iBA hiBA
+  let s2 := pushStruct (.neg A :: B :: Γ₀) [] (B :: .neg A :: Γ₀) []
+    (fun y hy => by
+      rcases List.mem_cons.mp hy with rfl | hy1
+      · exact List.mem_cons_of_mem _ List.mem_cons_self
+      · rcases List.mem_cons.mp hy1 with rfl | hy2
+        · exact List.mem_cons_self
+        · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hy2))
     (fun _ h => by cases h)
-    (fun z hz => by
-      rcases List.mem_cons.mp hz with rfl | hz'
-      · exact hA_nx'
-      · rcases List.mem_singleton.mp hz' with rfl; exact hgoal_nx)
-    (fun _ h => by cases h)
-    (fun z hz => by
-      rcases List.mem_cons.mp hz with rfl | hz'
-      · exact hA_d'
-      · rcases List.mem_singleton.mp hz' with rfl; exact hgoal_d)
-    (by dsimp only [goalF, AC02Formula.size.sumSize]; omega)
-    hElimA.builder iA hiA_at
-  have hElimA_at : ac0FregeGet (ac0FregeRun [] oWkA.builder.steps) hElimA.idx =
-      some ⟨[xorFlat A bA], [goalF]⟩ := by
-    have hg := ac0FregeRun_mono_get hElimA.builder.steps oWkA.extra hElimA.idx _ hElimA.valid_get
-    rw [← oWkA.steps_eq] at hg
-    exact hg
-  let oCutA := pushCut (xorFlat A bA) [] [goalF] (fun _ h => by cases h)
-    (fun _ h => by rcases List.mem_singleton.mp h with rfl; exact hgoal_d)
-    (by dsimp only [goalF, AC02Formula.size.sumSize]; omega)
-    oWkA.builder oWkA.idx hElimA.idx oWkA.valid_get hElimA_at
-  refine ((hElimA.seqStep oWkA).seqStep oCutA).weakenBound ?_
-  have hla := xorTerms_len_le A bA
-  have h1 : 2 ^ B.length * (2 * A.length + 4 * B.length + 6) + 4 + 2 * A.length + 1 ≤
-      2 ^ B.length * (4 * (A.length + B.length) + 12) := by
-    have hpB : 1 ≤ 2 ^ B.length := Nat.one_le_pow _ _ (by omega)
-    nlinarith
-  have h2 : (xorTerms A bA).length * (2 ^ B.length * (2 * A.length + 4 * B.length + 6) + 4 + 2 * A.length + 1) ≤
-      2 ^ A.length * (2 ^ B.length * (4 * (A.length + B.length) + 12)) :=
-    Nat.mul_le_mul hla h1
-  rw [← Nat.mul_assoc, ← Nat.pow_add] at h2
-  omega
+    (mem_cons_hasNoXor hB_nx (mem_cons_hasNoXor hA_nx hΓ_nx)) empty_hasNoXor
+    (mem_cons_depth hBd (mem_cons_depth hnAd hΓ_d)) empty_depth
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    s1.builder s1.idx s1.valid_get
+  let s3 := pushNegR B (.neg A :: Γ₀) [] (by omega)
+    (mem_cons_depth hnAd hΓ_d) empty_depth
+    (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    s2.builder s2.idx s2.valid_get
+  let s4 := pushStruct (.neg A :: Γ₀) [.neg B] (t ++ Γ₀) [.neg B]
+    (fun y hy => by
+      rcases List.mem_cons.mp hy with rfl | hy'
+      · exact hnA_in
+      · exact List.mem_append_right _ hy')
+    (fun _ h => h) hΓ_nx' (mem_singleton_hasNoXor hB_nx)
+    hΓ_d' (mem_singleton_depth hnBd)
+    (by simp only [sumSize_append, AC02Formula.size, AC02Formula.size.sumSize]; omega)
+    s3.builder s3.idx s3.valid_get
+  exact (((s1.seqStep s2).seqStep s3).seqStep s4).weakenBound (by omega)
+
+private def pushXorSubstOneBranch {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (hd2 : 2 ≤ d) (fsB : List (AC02Formula n)) (bBool : Bool)
+    (t Γ₀ t1 t2 : List (AC02Formula n)) (litOld litNew : AC02Formula n)
+    (heq_pos : t = t1 ++ litOld :: t2)
+    (ht'_mem : t1 ++ litNew :: t2 ∈ xorTerms fsB bBool)
+    (hfsB_d : ∀ f ∈ fsB, f.depth + 2 ≤ d)
+    (ht_nx : ∀ y ∈ t, y.hasNoXor = true)
+    (hΓ_nx' : ∀ y ∈ t ++ Γ₀, y.hasNoXor = true)
+    (hΓ_d' : ∀ y ∈ t ++ Γ₀, y.depth ≤ d)
+    (hxsB_nx : ∀ x ∈ (xorTerms fsB bBool).map AC02Formula.andList, x.hasNoXor = true)
+    (hgoal_d : (xorFlat fsB bBool).depth ≤ d)
+    (hsz_pack : (AC02Formula.andList (t1 ++ litNew :: t2)).size +
+      AC02Formula.size.sumSize t + AC02Formula.size.sumSize Γ₀ + 1 ≤ maxSz)
+    (hsz_ax : 2 * AC02Formula.size.sumSize t + 1 ≤ maxSz)
+    (hsz_axseq : 2 * AC02Formula.size.sumSize t + AC02Formula.size.sumSize Γ₀ + 1 ≤ maxSz)
+    (hsz_goal : (xorFlat fsB bBool).size + AC02Formula.size.sumSize t + AC02Formula.size.sumSize Γ₀ + 1 ≤ maxSz)
+    (b0 : AC0FregeBuilder cnf d maxSz)
+    (mkNew : (b1 : AC0FregeBuilder cnf d maxSz) → BuilderExtends b0 b1 →
+      BOut b1 ⟨t ++ Γ₀, [litNew]⟩ 4) :
+    BOut b0 ⟨t ++ Γ₀, [xorFlat fsB bBool]⟩ (4 * fsB.length + 2) := by
+  let t' := t1 ++ litNew :: t2
+  have ht'_d := xorTerms_elem_depth_succ_le ht'_mem hfsB_d
+  have hlen_t' : t'.length = fsB.length := xorTerms_mem_len ht'_mem
+  let op1 := pushPackAndListWith (by omega) t' (t ++ Γ₀) [] 4
+    ht'_d hΓ_nx' empty_hasNoXor hΓ_d' empty_depth
+    (by dsimp only [t']
+        simpa only [sumSize_append, AC02Formula.size.sumSize, Nat.add_zero, Nat.add_assoc] using hsz_pack)
+    b0
+    (fun b1 hext1 x => by
+      by_cases hxN : x.1 = litNew
+      · rw [hxN]; exact mkNew b1 hext1
+      · have hx_in_t : x.1 ∈ t := by
+          have hm := x.2
+          dsimp only [t'] at hm
+          rw [heq_pos]
+          rcases List.mem_append.mp hm with h1 | h2
+          · exact List.mem_append_left _ h1
+          · rcases List.mem_cons.mp h2 with hxb | h3
+            · exact False.elim (hxN hxb)
+            · exact List.mem_append_right _ (List.mem_cons_of_mem _ h3)
+        exact (pushAxStruct x.1 (t ++ Γ₀) [] (List.mem_append_left _ hx_in_t)
+          (ht_nx x.1 hx_in_t) hΓ_nx' empty_hasNoXor hΓ_d' empty_depth
+          (by have := sumSize_mem_le t hx_in_t; omega)
+          (by have := sumSize_mem_le t hx_in_t; simp only [sumSize_append, AC02Formula.size.sumSize]; omega)
+          b1).weakenBound (by omega))
+  let op2 := pushOrRFind (.andList t') ((xorTerms fsB bBool).map .andList)
+    (t ++ Γ₀) [] (List.mem_map_of_mem ht'_mem) hxsB_nx
+    (by dsimp only [xorFlat] at hgoal_d; exact hgoal_d) hΓ_d' empty_depth
+    (by dsimp only [xorFlat] at hsz_goal
+        simpa only [sumSize_append, AC02Formula.size.sumSize, Nat.add_zero, Nat.add_assoc] using hsz_goal)
+    op1.builder op1.idx op1.valid_get
+  exact (op1.seqStep op2).weakenBound (by rw [hlen_t']; omega)
 
 /-- Substitute equivalent formula `A ↔ B` under `Γ₀` inside `xorFlat (pfx ++ A :: sfx) b`. -/
 def pushXorFlatSubstOne {n : Nat} {cnf : CNF n} {d maxSz : Nat}
@@ -1889,225 +1892,86 @@ def pushXorFlatSubstOne {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     dsimp only [fsA, fsB]
     simp only [sumSize_append, AC02Formula.size.sumSize] at hsz_max ⊢
     omega
-  have hfsA_nx : ∀ f ∈ fsA, f.hasNoXor = true := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_nx f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; exact hA_nx; exact hs_nx f h3
-  have hfsB_nx : ∀ f ∈ fsB, f.hasNoXor = true := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_nx f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; exact hB_nx; exact hs_nx f h3
-  have hfsA_d : ∀ f ∈ fsA, f.depth + 2 ≤ d := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_d f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; exact hA_d; exact hs_d f h3
-  have hfsB_d : ∀ f ∈ fsB, f.depth + 2 ≤ d := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_d f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; exact hB_d; exact hs_d f h3
+  have hfsA_nx := mem_append_hasNoXor hp_nx (mem_cons_hasNoXor hA_nx hs_nx)
+  have hfsB_nx := mem_append_hasNoXor hp_nx (mem_cons_hasNoXor hB_nx hs_nx)
+  have hfsA_d := mem_append_depth_add hp_d (mem_cons_depth_add hA_d hs_d)
+  have hfsB_d := mem_append_depth_add hp_d (mem_cons_depth_add hB_d hs_d)
   have hgoal_nx : goalF.hasNoXor = true := xorFlat_hasNoXor fsB bBool hfsB_nx
-  have hgoal_d : goalF.depth ≤ d :=
-    Nat.le_trans (xorFlat_depth_le fsB bBool (D := d - 2) fun f hf => by have := hfsB_d f hf; omega)
-      (by omega)
-  have hxsB_nx : ∀ x ∈ (xorTerms fsB bBool).map AC02Formula.andList, x.hasNoXor = true := by
-    intro x hx
-    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
-    exact hasNoXor_andList_of t fun y hy => by
-      obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht hy
-      · rw [hxf]; exact hfsB_nx f hf
-      · rw [hxf]; exact hfsB_nx f hf
+  have hgoal_d : goalF.depth ≤ d := xorFlat_depth_le_of hd2 bBool hfsB_d
+  have hxsB_nx := xorTerms_andList_hasNoXor (fs := fsB) bBool hfsB_nx
   have hlenA : fsA.length = pfx.length + 1 + sfx.length := by simp [fsA]; omega
+  have hlenB : fsB.length = pfx.length + 1 + sfx.length := by simp [fsB]; omega
   have hElim := pushXorFlatElim hd2 fsA Γ₀ [goalF] bBool (4 * (pfx.length + 1 + sfx.length) + 5)
-    hfsA_nx hΓ_nx (fun _ h => by rcases List.mem_singleton.mp h; exact hgoal_nx)
-    hfsA_d hΓ_d (fun _ h => by rcases List.mem_singleton.mp h; exact hgoal_d)
+    hfsA_nx hΓ_nx (mem_singleton_hasNoXor hgoal_nx)
+    hfsA_d hΓ_d (mem_singleton_depth hgoal_d)
     (fun t ht => by
       have hs := xorTerms_sumSize_le ht
       simp only [goalF, fsA, List.length_append, List.length_cons, sumSize_append,
         AC02Formula.size.sumSize, AC02Formula.size] at hs ⊢
       omega)
-    (by
-      dsimp only [goalF, fsA, fsB, AC02Formula.size.sumSize]
-      omega)
+    (by dsimp only [goalF, fsA, fsB, AC02Formula.size.sumSize]; omega)
     b
     (fun b0 hext t => by
-      have ht_nx : ∀ y ∈ t.1, y.hasNoXor = true := fun y hy => by
-        obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem t.2 hy
-        · rw [hxf]; exact hfsA_nx f hf
-        · rw [hxf]; exact hfsA_nx f hf
-      have hΓ_nx' : ∀ y ∈ t.1 ++ Γ₀, y.hasNoXor = true := fun y hy => by
-        rcases List.mem_append.mp hy with h1 | h2
-        · exact ht_nx y h1
-        · exact hΓ_nx y h2
-      have hΓ_d' : ∀ y ∈ t.1 ++ Γ₀, y.depth ≤ d := fun y hy => by
-        rcases List.mem_append.mp hy with h1 | h2
-        · obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem t.2 h1
-          · rw [hxf]; have := hfsA_d f hf; omega
-          · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfsA_d f hf; omega
-        · exact hΓ_d y h2
+      have ht_nx := xorTerms_elem_hasNoXor t.2 hfsA_nx
+      have hΓ_nx' := mem_append_hasNoXor ht_nx hΓ_nx
+      have hΓ_d' := mem_append_depth (xorTerms_elem_depth_le t.2 hfsA_d) hΓ_d
+      have hsz_t : AC02Formula.size.sumSize t.1 ≤
+          AC02Formula.size.sumSize pfx + A.size + AC02Formula.size.sumSize sfx +
+            pfx.length + sfx.length + 1 := by
+        have hs := xorTerms_sumSize_le t.2
+        simp only [fsA, List.length_append, List.length_cons, sumSize_append,
+          AC02Formula.size.sumSize] at hs
+        clear * - hs; omega
       match xorTermsReplaceAt A B pfx sfx bBool t.1 t.2 with
       | Sum.inl pos =>
-        let t' := pos.t1 ++ B :: pos.t2
-        have ht'_mem : t' ∈ xorTerms fsB bBool := pos.mem_g
-        have ht'_d : ∀ y ∈ t', y.depth + 1 ≤ d := fun y hy => by
-          obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht'_mem hy
-          · rw [hxf]; have := hfsB_d f hf; omega
-          · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfsB_d f hf; omega
-        have hlen_t' : t'.length = pfx.length + 1 + sfx.length := by
-          have h1 := xorTerms_mem_len ht'_mem; simp only [fsB, List.length_append, List.length_cons] at h1; omega
         have hsz_t' : AC02Formula.size.sumSize pos.t1 + B.size + AC02Formula.size.sumSize pos.t2 ≤
             AC02Formula.size.sumSize pfx + B.size + AC02Formula.size.sumSize sfx +
               pfx.length + sfx.length + 1 := by
-          have hs := xorTerms_sumSize_le ht'_mem
-          simp only [t', fsB, List.length_append, List.length_cons, sumSize_append,
+          have hs := xorTerms_sumSize_le pos.mem_g
+          simp only [fsB, List.length_append, List.length_cons, sumSize_append,
             AC02Formula.size.sumSize] at hs
-          omega
-        have hsz_t : AC02Formula.size.sumSize t.1 ≤
-            AC02Formula.size.sumSize pfx + A.size + AC02Formula.size.sumSize sfx +
-              pfx.length + sfx.length + 1 := by
-          have hs := xorTerms_sumSize_le t.2
-          simp only [fsA, List.length_append, List.length_cons, sumSize_append,
-            AC02Formula.size.sumSize] at hs
-          omega
+          clear * - hs; omega
         have hA_in : A ∈ t.1 ++ Γ₀ :=
           List.mem_append_left _ (pos.eq_pos ▸ List.mem_append_right _ List.mem_cons_self)
-        let op1 := pushPackAndListWith (by omega) t' (t.1 ++ Γ₀) [] 2
-          ht'_d hΓ_nx' (fun _ h => by cases h) hΓ_d' (fun _ h => by cases h)
-          (by simp only [t', sumSize_append, AC02Formula.size, AC02Formula.size.sumSize]; omega)
+        exact (pushXorSubstOneBranch hd2 fsB bBool t.1 Γ₀ pos.t1 pos.t2 A B
+          pos.eq_pos pos.mem_g hfsB_d ht_nx hΓ_nx' hΓ_d' hxsB_nx hgoal_d
+          (by simp only [sumSize_append, AC02Formula.size, AC02Formula.size.sumSize]
+              clear * - hsz_exp hsz_t hsz_t'; omega)
+          (by clear * - hsz_exp hsz_t; omega) (by clear * - hsz_exp hsz_t; omega)
+          (by clear * - hsz_exp hsz_t; omega)
           b0
-          (fun b1 hext1 x => by
-            by_cases hxB : x.1 = B
-            · have hiAB' : ac0FregeGet (ac0FregeRun [] b1.steps) iAB = some ⟨A :: Γ₀, [x.1]⟩ := by
-                rw [hxB]; exact (hext.trans hext1).get hiAB
-              exact (pushStruct (A :: Γ₀) [x.1] (t.1 ++ Γ₀) [x.1]
-                (fun y hy => by
-                  rcases List.mem_cons.mp hy with rfl | hy'
-                  · exact hA_in
-                  · exact List.mem_append_right _ hy')
-                (fun _ h => h) hΓ_nx' (fun _ h => by rcases List.mem_singleton.mp h; rw [hxB]; exact hB_nx)
-                hΓ_d' (fun _ h => by rcases List.mem_singleton.mp h; rw [hxB]; omega)
-                (by simp only [sumSize_append, AC02Formula.size.sumSize]; rw [hxB]; omega)
-                b1 iAB hiAB').weakenBound (by omega)
-            · have hx_in_t : x.1 ∈ t.1 := by
-                have hm := x.2
-                dsimp only [t'] at hm
-                rw [pos.eq_pos]
-                rcases List.mem_append.mp hm with h1 | h2
-                · exact List.mem_append_left _ h1
-                · rcases List.mem_cons.mp h2 with hxb | h3
-                  · exact False.elim (hxB hxb)
-                  · exact List.mem_append_right _ (List.mem_cons_of_mem _ h3)
-              exact pushAxStruct x.1 (t.1 ++ Γ₀) [] (List.mem_append_left _ hx_in_t)
-                (ht_nx x.1 hx_in_t) hΓ_nx' (fun _ h => by cases h) hΓ_d' (fun _ h => by cases h)
-                (by have := sumSize_mem_le t.1 hx_in_t; omega)
-                (by have := sumSize_mem_le t.1 hx_in_t; simp only [sumSize_append, AC02Formula.size.sumSize]
-                    omega)
-                b1)
-        let op2 := pushOrRFind (.andList t') ((xorTerms fsB bBool).map .andList)
-          (t.1 ++ Γ₀) [] (List.mem_map_of_mem ht'_mem) hxsB_nx hgoal_d hΓ_d'
-          (fun _ h => by cases h)
-          (by dsimp only [xorFlat, fsB] at hsz_exp; simp only [fsB, sumSize_append, AC02Formula.size.sumSize]; omega)
-          op1.builder op1.idx op1.valid_get
-        exact (op1.seqStep op2).weakenBound (by rw [hlen_t']; omega)
+          (fun b1 hext1 => (pushStruct (A :: Γ₀) [B] (t.1 ++ Γ₀) [B]
+            (fun y hy => by
+              rcases List.mem_cons.mp hy with rfl | hy'
+              · exact hA_in
+              · exact List.mem_append_right _ hy')
+            (fun _ h => h) hΓ_nx' (mem_singleton_hasNoXor hB_nx)
+            hΓ_d' (mem_singleton_depth (by clear * - hB_d; omega))
+            (by simp only [sumSize_append, AC02Formula.size.sumSize]; clear * - hsz_exp hsz_t; omega)
+            b1 iAB ((hext.trans hext1).get hiAB)).weakenBound (by clear * -; omega))).weakenBound
+          (by rw [hlenB]; clear * -; omega)
       | Sum.inr pos =>
-        let t' := pos.t1 ++ .neg B :: pos.t2
-        have ht'_mem : t' ∈ xorTerms fsB bBool := pos.mem_neg_g
-        have ht'_d : ∀ y ∈ t', y.depth + 1 ≤ d := fun y hy => by
-          obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht'_mem hy
-          · rw [hxf]; have := hfsB_d f hf; omega
-          · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfsB_d f hf; omega
-        have hlen_t' : t'.length = pfx.length + 1 + sfx.length := by
-          have h1 := xorTerms_mem_len ht'_mem; simp only [fsB, List.length_append, List.length_cons] at h1; omega
-        have hsz_t' : AC02Formula.size.sumSize pos.t1 + B.size + 1 + AC02Formula.size.sumSize pos.t2 ≤
+        have hsz_t' : AC02Formula.size.sumSize pos.t1 + (B.size + 1) + AC02Formula.size.sumSize pos.t2 ≤
             AC02Formula.size.sumSize pfx + B.size + AC02Formula.size.sumSize sfx +
               pfx.length + sfx.length + 1 := by
-          have hs := xorTerms_sumSize_le ht'_mem
-          simp only [t', fsB, List.length_append, List.length_cons, sumSize_append,
+          have hs := xorTerms_sumSize_le pos.mem_neg_g
+          simp only [fsB, List.length_append, List.length_cons, sumSize_append,
             AC02Formula.size.sumSize, AC02Formula.size] at hs
-          omega
-        have hsz_t : AC02Formula.size.sumSize t.1 ≤
-            AC02Formula.size.sumSize pfx + A.size + AC02Formula.size.sumSize sfx +
-              pfx.length + sfx.length + 1 := by
-          have hs := xorTerms_sumSize_le t.2
-          simp only [fsA, List.length_append, List.length_cons, sumSize_append,
-            AC02Formula.size.sumSize] at hs
-          omega
+          clear * - hs; omega
         have hnA_in : .neg A ∈ t.1 ++ Γ₀ :=
           List.mem_append_left _ (pos.eq_pos ▸ List.mem_append_right _ List.mem_cons_self)
-        let op1 := pushPackAndListWith (by omega) t' (t.1 ++ Γ₀) [] 4
-          ht'_d hΓ_nx' (fun _ h => by cases h) hΓ_d' (fun _ h => by cases h)
-          (by simp only [t', sumSize_append, AC02Formula.size, AC02Formula.size.sumSize]; omega)
+        exact (pushXorSubstOneBranch hd2 fsB bBool t.1 Γ₀ pos.t1 pos.t2 (.neg A) (.neg B)
+          pos.eq_pos pos.mem_neg_g hfsB_d ht_nx hΓ_nx' hΓ_d' hxsB_nx hgoal_d
+          (by simp only [sumSize_append, AC02Formula.size, AC02Formula.size.sumSize]
+              clear * - hsz_exp hsz_t hsz_t'; omega)
+          (by clear * - hsz_exp hsz_t; omega) (by clear * - hsz_exp hsz_t; omega)
+          (by clear * - hsz_exp hsz_t; omega)
           b0
-          (fun b1 hext1 x => by
-            by_cases hxB : x.1 = .neg B
-            · let s1 := pushNegL A (B :: Γ₀) [] (by omega)
-                (fun y hy => by rcases List.mem_cons.mp hy with rfl | hy'; omega; exact hΓ_d y hy')
-                (fun _ h => by cases h)
-                (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
-                b1 iBA ((hext.trans hext1).get hiBA)
-              let s2 := pushStruct (.neg A :: B :: Γ₀) [] (B :: .neg A :: Γ₀) []
-                (fun y hy => by
-                  rcases List.mem_cons.mp hy with rfl | hy1
-                  · exact List.mem_cons_of_mem _ List.mem_cons_self
-                  · rcases List.mem_cons.mp hy1 with rfl | hy2
-                    · exact List.mem_cons_self
-                    · exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hy2))
-                (fun _ h => by cases h)
-                (fun y hy => by
-                  rcases List.mem_cons.mp hy with rfl | hy1
-                  · exact hB_nx
-                  · rcases List.mem_cons.mp hy1 with rfl | hy2
-                    · exact hA_nx
-                    · exact hΓ_nx y hy2)
-                (fun _ h => by cases h)
-                (fun y hy => by
-                  rcases List.mem_cons.mp hy with rfl | hy1
-                  · omega
-                  · rcases List.mem_cons.mp hy1 with rfl | hy2
-                    · dsimp only [AC02Formula.depth]; omega
-                    · exact hΓ_d y hy2)
-                (fun _ h => by cases h)
-                (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
-                s1.builder s1.idx s1.valid_get
-              let s3 := pushNegR B (.neg A :: Γ₀) [] (by omega)
-                (fun y hy => by
-                  rcases List.mem_cons.mp hy with rfl | hy'
-                  · dsimp only [AC02Formula.depth]; omega
-                  · exact hΓ_d y hy')
-                (fun _ h => by cases h)
-                (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
-                s2.builder s2.idx s2.valid_get
-              let s4 := pushStruct (.neg A :: Γ₀) [.neg B] (t.1 ++ Γ₀) [x.1]
-                (fun y hy => by
-                  rcases List.mem_cons.mp hy with rfl | hy'
-                  · exact hnA_in
-                  · exact List.mem_append_right _ hy')
-                (fun _ h => by rw [hxB]; exact h) hΓ_nx'
-                (fun _ h => by rcases List.mem_singleton.mp h; rw [hxB]; exact hB_nx)
-                hΓ_d' (fun _ h => by rcases List.mem_singleton.mp h; rw [hxB]; dsimp only [AC02Formula.depth]; omega)
-                (by rw [hxB]; simp only [sumSize_append, AC02Formula.size, AC02Formula.size.sumSize]; omega)
-                s3.builder s3.idx s3.valid_get
-              exact (((s1.seqStep s2).seqStep s3).seqStep s4).weakenBound (by omega)
-            · have hx_in_t : x.1 ∈ t.1 := by
-                have hm := x.2
-                dsimp only [t'] at hm
-                rw [pos.eq_pos]
-                rcases List.mem_append.mp hm with h1 | h2
-                · exact List.mem_append_left _ h1
-                · rcases List.mem_cons.mp h2 with hxb | h3
-                  · exact False.elim (hxB hxb)
-                  · exact List.mem_append_right _ (List.mem_cons_of_mem _ h3)
-              exact (pushAxStruct x.1 (t.1 ++ Γ₀) [] (List.mem_append_left _ hx_in_t)
-                (ht_nx x.1 hx_in_t) hΓ_nx' (fun _ h => by cases h) hΓ_d' (fun _ h => by cases h)
-                (by have := sumSize_mem_le t.1 hx_in_t; omega)
-                (by have := sumSize_mem_le t.1 hx_in_t; simp only [sumSize_append, AC02Formula.size.sumSize]
-                    omega)
-                b1).weakenBound (by omega))
-        let op2 := pushOrRFind (.andList t') ((xorTerms fsB bBool).map .andList)
-          (t.1 ++ Γ₀) [] (List.mem_map_of_mem ht'_mem) hxsB_nx hgoal_d hΓ_d'
-          (fun _ h => by cases h)
-          (by dsimp only [xorFlat, fsB] at hsz_exp; simp only [fsB, sumSize_append, AC02Formula.size.sumSize]; omega)
-          op1.builder op1.idx op1.valid_get
-        exact (op1.seqStep op2).weakenBound (by rw [hlen_t']; omega))
+          (fun b1 hext1 => pushXorSubstOneNegB A B t.1 Γ₀ hA_nx hB_nx hΓ_nx hΓ_nx'
+            hA_d hB_d hΓ_d hΓ_d' hnA_in
+            (by clear * - hsz_exp; omega) (by clear * - hsz_exp hsz_t; omega)
+            b1 iBA ((hext.trans hext1).get hiBA))).weakenBound
+          (by rw [hlenB]; clear * -; omega))
   refine hElim.weakenBound ?_
   have hl := xorTerms_len_le fsA bBool
   rw [hlenA] at hl ⊢
@@ -2213,6 +2077,43 @@ private def pushXorSubstConstTerm {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     op1.builder op1.idx op1.valid_get
   exact (op1.seqStep op2).weakenBound (by rw [hlen_t']; omega)
 
+private theorem l1_fs_hasNoXor {n : Nat} {a : AC02Formula n} {pfx sfx : List (AC02Formula n)}
+    (ha : a.hasNoXor = true) (hp : ∀ f ∈ pfx, f.hasNoXor = true) (hs : ∀ f ∈ sfx, f.hasNoXor = true) :
+    ∀ f ∈ pfx ++ a :: sfx, f.hasNoXor = true :=
+  mem_append_hasNoXor hp (mem_cons_hasNoXor ha hs)
+
+private theorem l1_fs_depth_le {n d : Nat} {a : AC02Formula n} {pfx sfx : List (AC02Formula n)}
+    (ha : a.depth + 2 ≤ d) (hp : ∀ f ∈ pfx, f.depth + 2 ≤ d) (hs : ∀ f ∈ sfx, f.depth + 2 ≤ d) :
+    ∀ f ∈ pfx ++ a :: sfx, f.depth + 2 ≤ d :=
+  mem_append_depth_add hp (mem_cons_depth_add ha hs)
+
+private def pushXorL1Const {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (hd2 : 2 ≤ d) {e : Fin n} (pfx sfx Γ₀ : List (AC02Formula n)) (bBool bC : Bool)
+    (t t1 t2 : List (AC02Formula n))
+    (heq_pos : t = t1 ++ .var e :: t2 ∨ t = t1 ++ .neg (.var e) :: t2)
+    (hmem_neg_g : t1 ++ .neg (.const false) :: t2 ∈ xorTerms (pfx ++ .const false :: sfx) bC)
+    (hfsC_d : ∀ f ∈ pfx ++ .const false :: sfx, f.depth + 2 ≤ d)
+    (ht_nx : ∀ y ∈ t, y.hasNoXor = true) (hΓ_nx' : ∀ y ∈ t ++ Γ₀, y.hasNoXor = true)
+    (hΓ_d' : ∀ y ∈ t ++ Γ₀, y.depth ≤ d)
+    (hxsC_nx : ∀ x ∈ (xorTerms (pfx ++ .const false :: sfx) bC).map AC02Formula.andList, x.hasNoXor = true)
+    (hgoal_d : (xorFlat (pfx ++ .const false :: sfx) bC).depth ≤ d)
+    (ht_mem : t ∈ xorTerms (pfx ++ .var e :: sfx) bBool)
+    (hsz_exp : (xorFlat (pfx ++ .var e :: sfx) bBool).size +
+      (xorFlat (pfx ++ .const false :: sfx) bC).size +
+      3 * (AC02Formula.size.sumSize pfx + AC02Formula.size.sumSize sfx +
+        pfx.length + sfx.length + 4) +
+      AC02Formula.size.sumSize Γ₀ + 20 ≤ maxSz)
+    (b0 : AC0FregeBuilder cnf d maxSz) :
+    BOut b0 ⟨t ++ Γ₀, [xorFlat (pfx ++ .const false :: sfx) bC]⟩
+      (3 * (pfx.length + 1 + sfx.length) + 5) := by
+  have hs1 := xorTerms_sumSize_le hmem_neg_g
+  have hs2 := xorTerms_sumSize_le ht_mem
+  simp only [List.length_append, List.length_cons, sumSize_append,
+    AC02Formula.size.sumSize, AC02Formula.size] at hs1 hs2
+  exact (pushXorSubstConstTerm hd2 pfx sfx Γ₀ bC t t1 t2 heq_pos hmem_neg_g hfsC_d
+    ht_nx hΓ_nx' hΓ_d' hxsC_nx hgoal_d
+    (by omega) (by omega) (by omega) (by omega) (by omega) b0).weakenBound (by omega)
+
 /-- Replace atom `.var e` with `.const false` at L1 under signed assumption `Γ₀`. -/
 def pushXorFlatSubstAtL1 {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     (hd2 : 2 ≤ d) (e : Fin n) (hsig : Bool)
@@ -2234,6 +2135,7 @@ def pushXorFlatSubstAtL1 {n : Nat} {cnf : CNF n} {d maxSz : Nat}
   let fsC := pfx ++ .const false :: sfx
   let bC := xor bBool hsig
   let goalF := xorFlat fsC bC
+  have hposV := xorFlat_size_pos fsV bBool
   have hsz_exp : (xorFlat (pfx ++ .var e :: sfx) bBool).size +
       (xorFlat (pfx ++ .const false :: sfx) (xor bBool hsig)).size +
       3 * (AC02Formula.size.sumSize pfx + AC02Formula.size.sumSize sfx +
@@ -2242,141 +2144,56 @@ def pushXorFlatSubstAtL1 {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     have h0 := hsz_max
     simp only [sumSize_append, AC02Formula.size.sumSize, AC02Formula.size] at h0
     omega
-  have hfsV_nx : ∀ f ∈ fsV, f.hasNoXor = true := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_nx f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; rfl; exact hs_nx f h3
-  have hfsC_nx : ∀ f ∈ fsC, f.hasNoXor = true := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_nx f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; rfl; exact hs_nx f h3
-  have hfsV_d : ∀ f ∈ fsV, f.depth + 2 ≤ d := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_d f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; simp [AC02Formula.depth]; exact hd2; exact hs_d f h3
-  have hfsC_d : ∀ f ∈ fsC, f.depth + 2 ≤ d := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_d f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; simp [AC02Formula.depth]; exact hd2; exact hs_d f h3
+  have hfsV_nx := l1_fs_hasNoXor (a := .var e) rfl hp_nx hs_nx
+  have hfsC_nx := l1_fs_hasNoXor (a := .const false) rfl hp_nx hs_nx
+  have hfsV_d := l1_fs_depth_le (a := .var e) (by simp [AC02Formula.depth]; exact hd2) hp_d hs_d
+  have hfsC_d := l1_fs_depth_le (a := .const false) (by simp [AC02Formula.depth]; exact hd2) hp_d hs_d
   have hgoal_nx : goalF.hasNoXor = true := xorFlat_hasNoXor fsC bC hfsC_nx
-  have hgoal_d : goalF.depth ≤ d :=
-    Nat.le_trans (xorFlat_depth_le fsC bC (D := d - 2) fun f hf => by have := hfsC_d f hf; omega)
-      (by omega)
-  have hxsC_nx : ∀ x ∈ (xorTerms fsC bC).map AC02Formula.andList, x.hasNoXor = true := by
-    intro x hx
-    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
-    exact hasNoXor_andList_of t fun y hy => by
-      obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht hy
-      · rw [hxf]; exact hfsC_nx f hf
-      · rw [hxf]; exact hfsC_nx f hf
+  have hgoal_d : goalF.depth ≤ d := xorFlat_depth_le_of hd2 bC hfsC_d
+  have hxsC_nx := xorTerms_andList_hasNoXor (fs := fsC) bC hfsC_nx
   have hlenV : fsV.length = pfx.length + 1 + sfx.length := by simp [fsV]; omega
   have hElim := pushXorFlatElim hd2 fsV Γ₀ [goalF] bBool (3 * (pfx.length + 1 + sfx.length) + 5)
-    hfsV_nx hΓ_nx (fun _ h => by rcases List.mem_singleton.mp h; exact hgoal_nx)
-    hfsV_d hΓ_d (fun _ h => by rcases List.mem_singleton.mp h; exact hgoal_d)
+    hfsV_nx hΓ_nx (mem_singleton_hasNoXor hgoal_nx)
+    hfsV_d hΓ_d (mem_singleton_depth hgoal_d)
     (fun t ht => by
       have hs := xorTerms_sumSize_le ht
       simp only [goalF, fsV, fsC, bC, List.length_append, List.length_cons, sumSize_append,
         AC02Formula.size.sumSize, AC02Formula.size] at hs ⊢
       omega)
-    (by
-      dsimp only [goalF, fsV, fsC, bC, AC02Formula.size.sumSize]
-      omega)
+    (by dsimp only [goalF, fsV, fsC, bC, AC02Formula.size.sumSize] at hposV ⊢; omega)
     b
     (fun b0 _ t => by
-      have ht_nx : ∀ y ∈ t.1, y.hasNoXor = true := fun y hy => by
-        obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem t.2 hy
-        · rw [hxf]; exact hfsV_nx f hf
-        · rw [hxf]; exact hfsV_nx f hf
-      have hΓ_nx' : ∀ y ∈ t.1 ++ Γ₀, y.hasNoXor = true := fun y hy => by
-        rcases List.mem_append.mp hy with h1 | h2
-        · exact ht_nx y h1
-        · exact hΓ_nx y h2
-      have hΓ_d' : ∀ y ∈ t.1 ++ Γ₀, y.depth ≤ d := fun y hy => by
-        rcases List.mem_append.mp hy with h1 | h2
-        · obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem t.2 h1
-          · rw [hxf]; have := hfsV_d f hf; omega
-          · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfsV_d f hf; omega
-        · exact hΓ_d y h2
+      have ht_nx := xorTerms_elem_hasNoXor t.2 hfsV_nx
+      have hΓ_nx' := mem_append_hasNoXor ht_nx hΓ_nx
+      have hΓ_d' := mem_append_depth (xorTerms_elem_depth_le t.2 hfsV_d) hΓ_d
+      have hsz_same : AC02Formula.size.sumSize t.1 + AC02Formula.size.sumSize Γ₀ + goalF.size + 1 ≤ maxSz := by
+        have hs := xorTerms_sumSize_le t.2
+        simp only [fsV, List.length_append, List.length_cons, sumSize_append,
+          AC02Formula.size.sumSize, AC02Formula.size] at hs
+        dsimp only [goalF, fsC, bC]
+        clear * - hs hsz_exp; omega
       match xorTermsReplaceAt (.var e) (.const false) pfx sfx bBool t.1 t.2 with
       | Sum.inl pos =>
         cases hsig
-        · exact (pushXorSubstSameAtom (by omega) e t.1 Γ₀ goalF
+        · exact (pushXorSubstSameAtom (by clear * - hd2; omega) e t.1 Γ₀ goalF
             (List.mem_append_left _ (pos.eq_pos ▸ List.mem_append_right _ List.mem_cons_self))
             (List.mem_append_right _ hmemΓ) hΓ_nx' hgoal_nx hΓ_d' hgoal_d
-            (by omega) (by omega)
-            (by
-              have hs := xorTerms_sumSize_le t.2
-              simp only [fsV, List.length_append, List.length_cons, sumSize_append,
-                AC02Formula.size.sumSize, AC02Formula.size] at hs
-              dsimp only [goalF, fsC, bC]
-              omega)
-            b0).weakenBound (by omega)
-        · exact (pushXorSubstConstTerm hd2 pfx sfx Γ₀ bC t.1 pos.t1 pos.t2 (Or.inl pos.eq_pos)
-            (by simpa [bC, fsC] using pos.mem_neg_g) hfsC_d ht_nx hΓ_nx' hΓ_d' hxsC_nx hgoal_d
-            (by omega)
-            (by
-              have hs := xorTerms_sumSize_le t.2
-              simp only [fsV, List.length_append, List.length_cons, sumSize_append,
-                AC02Formula.size.sumSize, AC02Formula.size] at hs
-              omega)
-            (by
-              have hs := xorTerms_sumSize_le t.2
-              simp only [fsV, List.length_append, List.length_cons, sumSize_append,
-                AC02Formula.size.sumSize, AC02Formula.size] at hs
-              omega)
-            (by
-              have hs1 := xorTerms_sumSize_le (by simpa [bC, fsC] using pos.mem_neg_g)
-              have hs2 := xorTerms_sumSize_le t.2
-              simp only [fsV, List.length_append, List.length_cons, sumSize_append,
-                AC02Formula.size.sumSize, AC02Formula.size] at hs1 hs2
-              omega)
-            (by
-              have hs := xorTerms_sumSize_le t.2
-              simp only [fsV, List.length_append, List.length_cons, sumSize_append,
-                AC02Formula.size.sumSize, AC02Formula.size] at hs
-              dsimp only [fsC, bC]
-              omega)
-            b0).weakenBound (by omega)
+            (by clear * - hsz_exp; omega) (by clear * - hsz_exp; omega) hsz_same b0).weakenBound
+            (by clear * -; omega)
+        · exact pushXorL1Const hd2 pfx sfx Γ₀ bBool bC t.1 pos.t1 pos.t2 (Or.inl pos.eq_pos)
+            (by simpa [bC] using pos.mem_neg_g) hfsC_d ht_nx hΓ_nx' hΓ_d' hxsC_nx hgoal_d
+            t.2 hsz_exp b0
       | Sum.inr pos =>
         cases hsig
-        · exact (pushXorSubstConstTerm hd2 pfx sfx Γ₀ bC t.1 pos.t1 pos.t2 (Or.inr pos.eq_pos)
-            (by simpa [bC, fsC] using pos.mem_neg_g) hfsC_d ht_nx hΓ_nx' hΓ_d' hxsC_nx hgoal_d
-            (by omega)
-            (by
-              have hs := xorTerms_sumSize_le t.2
-              simp only [fsV, List.length_append, List.length_cons, sumSize_append,
-                AC02Formula.size.sumSize, AC02Formula.size] at hs
-              omega)
-            (by
-              have hs := xorTerms_sumSize_le t.2
-              simp only [fsV, List.length_append, List.length_cons, sumSize_append,
-                AC02Formula.size.sumSize, AC02Formula.size] at hs
-              omega)
-            (by
-              have hs1 := xorTerms_sumSize_le (by simpa [bC, fsC] using pos.mem_neg_g)
-              have hs2 := xorTerms_sumSize_le t.2
-              simp only [fsV, List.length_append, List.length_cons, sumSize_append,
-                AC02Formula.size.sumSize, AC02Formula.size] at hs1 hs2
-              omega)
-            (by
-              have hs := xorTerms_sumSize_le t.2
-              simp only [fsV, List.length_append, List.length_cons, sumSize_append,
-                AC02Formula.size.sumSize, AC02Formula.size] at hs
-              dsimp only [fsC, bC]
-              omega)
-            b0).weakenBound (by omega)
-        · exact (pushXorSubstSameAtom (by omega) e t.1 Γ₀ goalF
+        · exact pushXorL1Const hd2 pfx sfx Γ₀ bBool bC t.1 pos.t1 pos.t2 (Or.inr pos.eq_pos)
+            (by simpa [bC] using pos.mem_neg_g) hfsC_d ht_nx hΓ_nx' hΓ_d' hxsC_nx hgoal_d
+            t.2 hsz_exp b0
+        · exact (pushXorSubstSameAtom (by clear * - hd2; omega) e t.1 Γ₀ goalF
             (List.mem_append_right _ hmemΓ)
             (List.mem_append_left _ (pos.eq_pos ▸ List.mem_append_right _ List.mem_cons_self))
             hΓ_nx' hgoal_nx hΓ_d' hgoal_d
-            (by omega) (by omega)
-            (by
-              have hs := xorTerms_sumSize_le t.2
-              simp only [fsV, List.length_append, List.length_cons, sumSize_append,
-                AC02Formula.size.sumSize, AC02Formula.size] at hs
-              dsimp only [goalF, fsC, bC]
-              omega)
-            b0).weakenBound (by omega))
+            (by clear * - hsz_exp; omega) (by clear * - hsz_exp; omega) hsz_same b0).weakenBound
+            (by clear * -; omega))
   refine hElim.weakenBound ?_
   have hl := xorTerms_len_le fsV bBool
   rw [hlenV] at hl ⊢
@@ -2406,6 +2223,7 @@ def pushXorFlatSubstAtL1Bwd {n : Nat} {cnf : CNF n} {d maxSz : Nat}
   let fsC := pfx ++ .const false :: sfx
   let bC := xor bBool hsig
   let goalF := xorFlat fsV bBool
+  have hposC := xorFlat_size_pos fsC bC
   have hsz_exp : (xorFlat (pfx ++ .var e :: sfx) bBool).size +
       (xorFlat (pfx ++ .const false :: sfx) (xor bBool hsig)).size +
       3 * (AC02Formula.size.sumSize pfx + AC02Formula.size.sumSize sfx +
@@ -2414,79 +2232,46 @@ def pushXorFlatSubstAtL1Bwd {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     have h0 := hsz_max
     simp only [sumSize_append, AC02Formula.size.sumSize, AC02Formula.size] at h0
     omega
-  have hfsV_nx : ∀ f ∈ fsV, f.hasNoXor = true := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_nx f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; rfl; exact hs_nx f h3
-  have hfsC_nx : ∀ f ∈ fsC, f.hasNoXor = true := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_nx f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; rfl; exact hs_nx f h3
-  have hfsV_d : ∀ f ∈ fsV, f.depth + 2 ≤ d := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_d f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; simp [AC02Formula.depth]; exact hd2; exact hs_d f h3
-  have hfsC_d : ∀ f ∈ fsC, f.depth + 2 ≤ d := fun f hf => by
-    rcases List.mem_append.mp hf with h1 | h2
-    · exact hp_d f h1
-    · rcases List.mem_cons.mp h2 with rfl | h3; simp [AC02Formula.depth]; exact hd2; exact hs_d f h3
+  have hfsV_nx := l1_fs_hasNoXor (a := .var e) rfl hp_nx hs_nx
+  have hfsC_nx := l1_fs_hasNoXor (a := .const false) rfl hp_nx hs_nx
+  have hfsV_d := l1_fs_depth_le (a := .var e) (by simp [AC02Formula.depth]; exact hd2) hp_d hs_d
+  have hfsC_d := l1_fs_depth_le (a := .const false) (by simp [AC02Formula.depth]; exact hd2) hp_d hs_d
   have hgoal_nx : goalF.hasNoXor = true := xorFlat_hasNoXor fsV bBool hfsV_nx
-  have hgoal_d : goalF.depth ≤ d :=
-    Nat.le_trans (xorFlat_depth_le fsV bBool (D := d - 2) fun f hf => by have := hfsV_d f hf; omega)
-      (by omega)
-  have hxsV_nx : ∀ x ∈ (xorTerms fsV bBool).map AC02Formula.andList, x.hasNoXor = true := by
-    intro x hx
-    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hx
-    exact hasNoXor_andList_of t fun y hy => by
-      obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht hy
-      · rw [hxf]; exact hfsV_nx f hf
-      · rw [hxf]; exact hfsV_nx f hf
+  have hgoal_d : goalF.depth ≤ d := xorFlat_depth_le_of hd2 bBool hfsV_d
+  have hxsV_nx := xorTerms_andList_hasNoXor (fs := fsV) bBool hfsV_nx
   have hlenC : fsC.length = pfx.length + 1 + sfx.length := by simp [fsC]; omega
   have hElim := pushXorFlatElim hd2 fsC Γ₀ [goalF] bC (3 * (pfx.length + 1 + sfx.length) + 5)
-    hfsC_nx hΓ_nx (fun _ h => by rcases List.mem_singleton.mp h; exact hgoal_nx)
-    hfsC_d hΓ_d (fun _ h => by rcases List.mem_singleton.mp h; exact hgoal_d)
+    hfsC_nx hΓ_nx (mem_singleton_hasNoXor hgoal_nx)
+    hfsC_d hΓ_d (mem_singleton_depth hgoal_d)
     (fun t ht => by
       have hs := xorTerms_sumSize_le ht
       simp only [goalF, fsV, fsC, bC, List.length_append, List.length_cons, sumSize_append,
         AC02Formula.size.sumSize, AC02Formula.size] at hs ⊢
       omega)
-    (by
-      dsimp only [goalF, fsV, fsC, bC, AC02Formula.size.sumSize]
-      omega)
+    (by dsimp only [goalF, fsV, fsC, bC, AC02Formula.size.sumSize] at hposC ⊢; omega)
     b
     (fun b0 _ t => by
-      have ht_nx : ∀ y ∈ t.1, y.hasNoXor = true := fun y hy => by
-        obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem t.2 hy
-        · rw [hxf]; exact hfsC_nx f hf
-        · rw [hxf]; exact hfsC_nx f hf
-      have hΓ_nx' : ∀ y ∈ t.1 ++ Γ₀, y.hasNoXor = true := fun y hy => by
-        rcases List.mem_append.mp hy with h1 | h2
-        · exact ht_nx y h1
-        · exact hΓ_nx y h2
-      have hΓ_d' : ∀ y ∈ t.1 ++ Γ₀, y.depth ≤ d := fun y hy => by
-        rcases List.mem_append.mp hy with h1 | h2
-        · obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem t.2 h1
-          · rw [hxf]; have := hfsC_d f hf; omega
-          · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfsC_d f hf; omega
-        · exact hΓ_d y h2
+      have ht_nx := xorTerms_elem_hasNoXor t.2 hfsC_nx
+      have hΓ_nx' := mem_append_hasNoXor ht_nx hΓ_nx
+      have hΓ_d' := mem_append_depth (xorTerms_elem_depth_le t.2 hfsC_d) hΓ_d
       match xorTermsReplaceAt (.const false) (.var e) pfx sfx bC t.1 t.2 with
       | Sum.inl pos =>
         have hcf_mem : .const false ∈ t.1 ++ Γ₀ :=
           List.mem_append_left _ (pos.eq_pos ▸ List.mem_append_right _ List.mem_cons_self)
-        let o1 := pushConstFalseL (by omega) b0
+        let o1 := pushConstFalseL (by clear * - hsz_exp; omega) b0
         let o2 := pushStruct [.const false] [] (t.1 ++ Γ₀) [goalF]
           (fun _ hz => by rcases List.mem_singleton.mp hz; exact hcf_mem)
-          (fun _ h => by cases h) hΓ_nx' (fun _ h => by rcases List.mem_singleton.mp h; exact hgoal_nx)
-          hΓ_d' (fun _ h => by rcases List.mem_singleton.mp h; exact hgoal_d)
+          (fun _ h => by cases h) hΓ_nx' (mem_singleton_hasNoXor hgoal_nx)
+          hΓ_d' (mem_singleton_depth hgoal_d)
           (by
             have hs := xorTerms_sumSize_le t.2
             simp only [fsC, List.length_append, List.length_cons, sumSize_append,
               AC02Formula.size.sumSize, AC02Formula.size] at hs
-            dsimp only [goalF, fsV, bC, AC02Formula.size.sumSize]
+            dsimp only [goalF, fsV, bC, AC02Formula.size.sumSize] at hposC ⊢
             rw [sumSize_append]
-            omega)
+            clear * - hs hsz_exp; omega)
           o1.builder o1.idx o1.valid_get
-        exact (o1.seqStep o2).weakenBound (by omega)
+        exact (o1.seqStep o2).weakenBound (by clear * -; omega)
       | Sum.inr pos =>
         let litE := if hsig then AC02Formula.var e else AC02Formula.neg (.var e)
         let t' := pos.t1 ++ litE :: pos.t2
@@ -2494,47 +2279,41 @@ def pushXorFlatSubstAtL1Bwd {n : Nat} {cnf : CNF n} {d maxSz : Nat}
           cases hsig
           · simpa [litE, t', bC, fsV] using pos.mem_neg_g
           · simpa [litE, t', bC, fsV] using pos.mem_g
-        have ht'_d : ∀ y ∈ t', y.depth + 1 ≤ d := fun y hy => by
-          obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht'_mem hy
-          · rw [hxf]; have := hfsV_d f hf; omega
-          · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfsV_d f hf; omega
+        have ht'_d := xorTerms_elem_depth_succ_le ht'_mem hfsV_d
         have hlen_t' : t'.length = pfx.length + 1 + sfx.length := by
-          have h1 := xorTerms_mem_len ht'_mem; simp only [fsV, List.length_append, List.length_cons] at h1; omega
+          have h1 := xorTerms_mem_len ht'_mem
+          simp only [fsV, List.length_append, List.length_cons] at h1
+          clear * - h1; omega
         have hsz_t' : AC02Formula.size.sumSize pos.t1 + litE.size + AC02Formula.size.sumSize pos.t2 ≤
             AC02Formula.size.sumSize pfx + AC02Formula.size.sumSize sfx + pfx.length + sfx.length + 2 := by
           have hs := xorTerms_sumSize_le ht'_mem
           simp only [t', fsV, List.length_append, List.length_cons, sumSize_append,
             AC02Formula.size.sumSize, AC02Formula.size] at hs
-          omega
+          clear * - hs; omega
         have hsz_t : AC02Formula.size.sumSize t.1 ≤
             AC02Formula.size.sumSize pfx + AC02Formula.size.sumSize sfx + pfx.length + sfx.length + 2 := by
           have hs := xorTerms_sumSize_le t.2
           simp only [fsC, List.length_append, List.length_cons, sumSize_append,
             AC02Formula.size.sumSize, AC02Formula.size] at hs
-          omega
+          clear * - hs; omega
         have hlit_nx : litE.hasNoXor = true := by dsimp only [litE]; cases hsig <;> rfl
-        have hlit_d : litE.depth ≤ d := by
-          dsimp only [litE]
-          cases hsig
-          · simp only [Bool.false_eq_true, ite_false, AC02Formula.depth]
-            omega
-          · simp only [ite_true, AC02Formula.depth]
-            exact Nat.zero_le d
-        let op1 := pushPackAndListWith (by omega) t' (t.1 ++ Γ₀) [] 2
-          ht'_d hΓ_nx' (fun _ h => by cases h) hΓ_d' (fun _ h => by cases h)
-          (by simp only [t', sumSize_append, AC02Formula.size, AC02Formula.size.sumSize]; omega)
+        let op1 := pushPackAndListWith (by clear * - hd2; omega) t' (t.1 ++ Γ₀) [] 2
+          ht'_d hΓ_nx' empty_hasNoXor hΓ_d' empty_depth
+          (by simp only [t', sumSize_append, AC02Formula.size, AC02Formula.size.sumSize]
+              clear * - hsz_exp hsz_t' hsz_t; omega)
           b0
           (fun b1 _ x => by
             by_cases hxl : x.1 = litE
             · exact pushAxStruct x.1 (t.1 ++ Γ₀) [] (by rw [hxl]; exact List.mem_append_right _ hmemΓ)
                 (by rw [hxl]; exact hlit_nx)
-                hΓ_nx' (fun _ h => by cases h) hΓ_d' (fun _ h => by cases h)
-                (by rw [hxl]; dsimp only [litE]; cases hsig <;> simp [AC02Formula.size] <;> omega)
+                hΓ_nx' empty_hasNoXor hΓ_d' empty_depth
+                (by rw [hxl]; dsimp only [litE]; cases hsig <;> simp [AC02Formula.size] <;>
+                      clear * - hsz_exp <;> omega)
                 (by rw [hxl]; dsimp only [litE]
                     simp only [sumSize_append, AC02Formula.size.sumSize]
                     have hl : (if hsig then AC02Formula.var e else AC02Formula.neg (.var e)).size ≤ 2 := by
                       cases hsig <;> simp [AC02Formula.size]
-                    omega)
+                    clear * - hl hsz_exp hsz_t; omega)
                 b1
             · have hx_in_t : x.1 ∈ t.1 := by
                 have hm := x.2
@@ -2545,18 +2324,20 @@ def pushXorFlatSubstAtL1Bwd {n : Nat} {cnf : CNF n} {d maxSz : Nat}
                 · rcases List.mem_cons.mp h2 with hxc | h3
                   · exact False.elim (hxl hxc)
                   · exact List.mem_append_right _ (List.mem_cons_of_mem _ h3)
+              have hs_x := sumSize_mem_le t.1 hx_in_t
               exact pushAxStruct x.1 (t.1 ++ Γ₀) [] (List.mem_append_left _ hx_in_t)
-                (ht_nx x.1 hx_in_t) hΓ_nx' (fun _ h => by cases h) hΓ_d' (fun _ h => by cases h)
-                (by have := sumSize_mem_le t.1 hx_in_t; omega)
-                (by have := sumSize_mem_le t.1 hx_in_t; simp only [sumSize_append, AC02Formula.size.sumSize]
-                    omega)
+                (ht_nx x.1 hx_in_t) hΓ_nx' empty_hasNoXor hΓ_d' empty_depth
+                (by clear * - hs_x hsz_exp hsz_t; omega)
+                (by simp only [sumSize_append, AC02Formula.size.sumSize]
+                    clear * - hs_x hsz_exp hsz_t; omega)
                 b1)
         let op2 := pushOrRFind (.andList t') ((xorTerms fsV bBool).map .andList)
-          (t.1 ++ Γ₀) [] (List.mem_map_of_mem ht'_mem) hxsV_nx hgoal_d hΓ_d'
-          (fun _ h => by cases h)
-          (by dsimp only [xorFlat] at hsz_exp; simp only [goalF, fsV, sumSize_append, AC02Formula.size.sumSize]; omega)
+          (t.1 ++ Γ₀) [] (List.mem_map_of_mem ht'_mem) hxsV_nx hgoal_d hΓ_d' empty_depth
+          (by dsimp only [xorFlat] at hsz_exp
+              simp only [fsV, sumSize_append, AC02Formula.size.sumSize]
+              clear * - hsz_exp hsz_t; omega)
           op1.builder op1.idx op1.valid_get
-        exact (op1.seqStep op2).weakenBound (by rw [hlen_t']; omega))
+        exact (op1.seqStep op2).weakenBound (by rw [hlen_t']; clear * -; omega))
   refine hElim.weakenBound ?_
   have hl := xorTerms_len_le fsC bC
   rw [hlenC] at hl ⊢
@@ -2611,80 +2392,127 @@ private structure XorMismatch {n : Nat} (fs : List (AC02Formula n)) (bs : List B
 private def findXorMismatch {n : Nat} :
     ∀ (fs : List (AC02Formula n)) (bs : List Bool) (hlen : bs.length = fs.length)
       (b : Bool) (t : List (AC02Formula n)),
-      b = !(xorBoolList bs) → t ∈ xorTerms fs b → XorMismatch fs bs hlen t
-  | [], [], _, _, _, hne, ht => False.elim (by
-      dsimp only [xorBoolList] at hne
-      subst hne
-      simp [xorTerms] at ht)
-  | f :: fs, b0 :: bs, hlen, b, [], _, ht => False.elim (by
-      simp only [xorTerms, List.mem_append, List.mem_map] at ht
-      rcases ht with ⟨_, _, heq⟩ | ⟨_, _, heq⟩ <;> cases heq)
-  | f :: fs, b0 :: bs, hlen, b, x :: t', hne, ht =>
-      have hlen' : bs.length = fs.length := by simp at hlen; exact hlen
-      if hx : x = f then
-        match b0 with
-        | false => {
-            idx := ⟨0, by simp⟩
-            isNeg := false
-            match_bool := rfl
-            mem_t := by simp [hx] }
-        | true =>
-            have ht' : t' ∈ xorTerms fs (!b) := by
-              simp only [xorTerms, List.mem_append, List.mem_map] at ht
-              rcases ht with ⟨u, hu, heq⟩ | ⟨u, _, heq⟩
-              · cases heq; exact hu
-              · cases heq; exact False.elim (formula_ne_neg f hx.symm)
-            have hne' : (!b) = !(xorBoolList bs) := by
-              dsimp only [xorBoolList] at hne
-              rw [Bool.true_xor, Bool.not_not] at hne
-              rw [hne]
-            let m := findXorMismatch fs bs hlen' (!b) t' hne' ht'
-            { idx := ⟨m.idx.1 + 1, by simp [m.idx.2]⟩
-              isNeg := m.isNeg
-              match_bool := m.match_bool
-              mem_t := List.mem_cons_of_mem _ m.mem_t }
-      else
-        have hxneg : x = .neg f := by
-          simp only [xorTerms, List.mem_append, List.mem_map] at ht
-          rcases ht with ⟨_, _, heq⟩ | ⟨_, _, heq⟩
-          · cases heq; exact False.elim (hx rfl)
-          · cases heq; rfl
-        match b0 with
-        | true => {
-            idx := ⟨0, by simp⟩
-            isNeg := true
-            match_bool := rfl
-            mem_t := by simp [hxneg] }
-        | false =>
-            have ht' : t' ∈ xorTerms fs b := by
-              simp only [xorTerms, List.mem_append, List.mem_map] at ht
-              rcases ht with ⟨_, _, heq⟩ | ⟨u, hu, heq⟩
-              · cases heq; exact False.elim (hx rfl)
-              · cases heq; exact hu
-            have hne' : b = !(xorBoolList bs) := by
-              dsimp only [xorBoolList] at hne
-              rw [Bool.false_xor] at hne
-              exact hne
-            let m := findXorMismatch fs bs hlen' b t' hne' ht'
-            { idx := ⟨m.idx.1 + 1, by simp [m.idx.2]⟩
-              isNeg := m.isNeg
-              match_bool := m.match_bool
-              mem_t := List.mem_cons_of_mem _ m.mem_t }
+      b = !(xorBoolList bs) → t ∈ xorTerms fs b → XorMismatch fs bs hlen t := by
+  intro fs
+  induction fs with
+  | nil =>
+      intro bs hlen b t hne ht
+      cases bs with
+      | nil =>
+          dsimp only [xorBoolList] at hne
+          subst hne
+          simp [xorTerms] at ht
+      | cons _ _ => simp at hlen
+  | cons f fs ih =>
+      intro bs hlen b t hne ht
+      cases bs with
+      | nil => simp at hlen
+      | cons b0 bs =>
+          have hlen' : bs.length = fs.length := by simp at hlen; exact hlen
+          cases t with
+          | nil => exact False.elim (xorTerms_cons_nil ht)
+          | cons x t' =>
+              by_cases hx : x = f
+              · cases b0 with
+                | false =>
+                    exact {
+                      idx := ⟨0, by simp⟩
+                      isNeg := false
+                      match_bool := rfl
+                      mem_t := by simp [hx] }
+                | true =>
+                    have ht' := xorTerms_cons_pos ht hx
+                    have hne' : (!b) = !(xorBoolList bs) := by
+                      dsimp only [xorBoolList] at hne
+                      rw [Bool.true_xor, Bool.not_not] at hne
+                      rw [hne]
+                    let m := ih bs hlen' (!b) t' hne' ht'
+                    exact {
+                      idx := ⟨m.idx.1 + 1, by simp [m.idx.2]⟩
+                      isNeg := m.isNeg
+                      match_bool := m.match_bool
+                      mem_t := List.mem_cons_of_mem _ m.mem_t }
+              · have hneg := xorTerms_cons_neg ht hx
+                cases b0 with
+                | true =>
+                    exact {
+                      idx := ⟨0, by simp⟩
+                      isNeg := true
+                      match_bool := rfl
+                      mem_t := by simp [hneg.1] }
+                | false =>
+                    have hne' : b = !(xorBoolList bs) := by
+                      dsimp only [xorBoolList] at hne
+                      rw [Bool.false_xor] at hne
+                      exact hne
+                    let m := ih bs hlen' b t' hne' hneg.2
+                    exact {
+                      idx := ⟨m.idx.1 + 1, by simp [m.idx.2]⟩
+                      isNeg := m.isNeg
+                      match_bool := m.match_bool
+                      mem_t := List.mem_cons_of_mem _ m.mem_t }
 
 private theorem constTerm_getElem {n : Nat} :
     ∀ (fs : List (AC02Formula n)) (bs : List Bool) (j : Nat)
       (hj : j < fs.length) (hje : bs.length = fs.length) (ct : List (AC02Formula n))
       (hct : ct = constTerm fs bs),
       ct[j]'(by rw [hct, constTerm_length fs bs hje]; exact hj) =
-        if bs[j]'(by omega) then fs[j]'hj else .neg (fs[j]'hj)
-  | [], _, j, hj, _, _, _ => by cases hj
-  | _ :: _, [], _, _, hje, _, _ => by simp at hje
-  | _ :: _, _ :: _, 0, _, _, ct, hct => by subst hct; rfl
-  | _ :: fs', _ :: bs', j' + 1, hj, hje, ct, hct => by
-      subst hct
-      simp only [constTerm, List.getElem_cons_succ]
-      exact constTerm_getElem fs' bs' j' (Nat.succ_lt_succ_iff.mp hj) (by simp at hje; exact hje)
-        (constTerm fs' bs') rfl
+        if bs[j]'(by omega) then fs[j]'hj else .neg (fs[j]'hj) := by
+  intro fs
+  induction fs with
+  | nil => intro _ j hj; cases hj
+  | cons f fs' ih =>
+      intro bs j hj hje ct hct
+      cases bs with
+      | nil => simp at hje
+      | cons b0 bs' =>
+          cases j with
+          | zero => subst hct; rfl
+          | succ j' =>
+              subst hct
+              simp only [constTerm, List.getElem_cons_succ]
+              exact ih bs' j' (Nat.succ_lt_succ_iff.mp hj) (by simp at hje; exact hje)
+                (constTerm fs' bs') rfl
+
+private def pushElimConstFalse {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (φ : AC02Formula n) (hφ_nx : φ.hasNoXor = true) (hφ_d : φ.depth ≤ d)
+    (hsz : φ.size + 3 ≤ maxSz)
+    (b0 : AC0FregeBuilder cnf d maxSz) (idx : Nat)
+    (hidx : ac0FregeGet (ac0FregeRun [] b0.steps) idx = some ⟨[φ], [.const false]⟩) :
+    BOut b0 ⟨[φ], []⟩ 3 := by
+  let o1 := pushConstFalseL (by omega) b0
+  let oWk := pushStruct [.const false] [] [.const false, φ] []
+    (fun _ h => by rcases List.mem_singleton.mp h; exact List.mem_cons_self)
+    (fun _ h => by cases h)
+    (mem_cons_hasNoXor rfl (mem_singleton_hasNoXor hφ_nx)) empty_hasNoXor
+    (mem_cons_depth (Nat.zero_le d) (mem_singleton_depth hφ_d)) empty_depth
+    (by dsimp only [AC02Formula.size.sumSize, AC02Formula.size]; omega)
+    o1.builder o1.idx o1.valid_get
+  let oCut := pushCut (.const false) [φ] []
+    (mem_singleton_depth hφ_d) empty_depth
+    (by dsimp only [AC02Formula.size.sumSize]; omega)
+    oWk.builder idx oWk.idx (bout_get_after oWk (bout_get_after o1 hidx)) oWk.valid_get
+  exact ((o1.seqStep oWk).seqStep oCut).weakenBound (by omega)
+
+private def pushElimConstTrue {n : Nat} {cnf : CNF n} {d maxSz : Nat}
+    (φ : AC02Formula n) (hφ_nx : φ.hasNoXor = true) (hφ_d : φ.depth ≤ d)
+    (hsz : φ.size + 3 ≤ maxSz)
+    (b0 : AC0FregeBuilder cnf d maxSz) (idx : Nat)
+    (hidx : ac0FregeGet (ac0FregeRun [] b0.steps) idx = some ⟨[.const true], [φ]⟩) :
+    BOut b0 ⟨[], [φ]⟩ 3 := by
+  let o1 := pushConstTrueR (by omega) b0
+  let oWk := pushStruct [] [.const true] [] [.const true, φ]
+    (fun _ h => by cases h)
+    (fun _ hz => by rcases List.mem_singleton.mp hz; exact List.mem_cons_self)
+    empty_hasNoXor (mem_cons_hasNoXor rfl (mem_singleton_hasNoXor hφ_nx))
+    empty_depth (mem_cons_depth (Nat.zero_le d) (mem_singleton_depth hφ_d))
+    (by dsimp only [AC02Formula.size.sumSize, AC02Formula.size]; omega)
+    o1.builder o1.idx o1.valid_get
+  let oCut := pushCut (.const true) [] [φ]
+    empty_depth (mem_singleton_depth hφ_d)
+    (by dsimp only [AC02Formula.size.sumSize]; omega)
+    oWk.builder oWk.idx idx oWk.valid_get (bout_get_after oWk (bout_get_after o1 hidx))
+  exact ((o1.seqStep oWk).seqStep oCut).weakenBound (by omega)
 
 /-- Derive `⊢ xorFlat fs (xorBoolList bs)` from `fs[k] ↔ .const bs[k]` equivalences. -/
 def pushXorFlatEvalTrue {n : Nat} {cnf : CNF n} {d maxSz : Nat}
@@ -2703,17 +2531,9 @@ def pushXorFlatEvalTrue {n : Nat} {cnf : CNF n} {d maxSz : Nat}
   let t := constTerm fs bs
   have ht_mem : t ∈ xorTerms fs (xorBoolList bs) := constTerm_mem_xorTerms hlen
   have ht_len : t.length = fs.length := constTerm_length fs bs hlen
-  have hxs_nx : ∀ x ∈ (xorTerms fs (xorBoolList bs)).map AC02Formula.andList, x.hasNoXor = true := by
-    intro x hx
-    obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hx
-    exact hasNoXor_andList_of u fun y hy => by
-      obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem hu hy
-      · rw [hxf]; exact hfs_nx f hf
-      · rw [hxf]; exact hfs_nx f hf
+  have hxs_nx := xorTerms_andList_hasNoXor (fs := fs) (xorBoolList bs) hfs_nx
   have hgoal_d : (xorFlat fs (xorBoolList bs)).depth ≤ d :=
-    Nat.le_trans
-      (xorFlat_depth_le fs (xorBoolList bs) (D := d - 2) fun f hf => by have := hfs_d f hf; omega)
-      (by omega)
+    xorFlat_depth_le_of hd2 (xorBoolList bs) hfs_d
   have hsz_t : AC02Formula.size.sumSize t ≤ AC02Formula.size.sumSize fs + fs.length :=
     xorTerms_sumSize_le ht_mem
   let fn : Fin fs.length → AC02Formula n := fun k => t[k.1]'(by omega)
@@ -2722,6 +2542,7 @@ def pushXorFlatEvalTrue {n : Nat} {cnf : CNF n} {d maxSz : Nat}
       have hk : k.1 < fs.length := k.2
       have hpr := hidxs k.1 hk
       have hb_ex := List.getElem_mem (l := fs) hk
+      have hfk_nx := hfs_nx _ hb_ex
       have hfk_d : (fs[k.1]'hk).depth + 1 ≤ d := by have := hfs_d _ hb_ex; omega
       have hfk_sz : (fs[k.1]'hk).size ≤ AC02Formula.size.sumSize fs := sumSize_mem_le fs hb_ex
       have htk := constTerm_getElem fs bs k.1 hk hlen t rfl
@@ -2731,81 +2552,22 @@ def pushXorFlatEvalTrue {n : Nat} {cnf : CNF n} {d maxSz : Nat}
         rw [htk']
         have hi1 : ac0FregeGet (ac0FregeRun [] b0.steps) (idxs[k.1]'(by omega)).1 =
             some ⟨[fs[k.1]'hk], [.const false]⟩ := by
-          have h1 := hpr.1
-          rw [hbk] at h1
-          exact hext.get h1
-        let o1 := pushConstFalseL (by omega) b0
-        have hi1' : ac0FregeGet (ac0FregeRun [] o1.builder.steps) (idxs[k.1]'(by omega)).1 =
-            some ⟨[fs[k.1]'hk], [.const false]⟩ := by
-          have hg := ac0FregeRun_mono_get b0.steps o1.extra (idxs[k.1]'(by omega)).1 _ hi1
-          rw [← o1.steps_eq] at hg
-          exact hg
-        let oWk := pushStruct [.const false] [] [.const false, fs[k.1]'hk] []
-          (fun _ h => by rcases List.mem_singleton.mp h; exact List.mem_cons_self)
-          (fun _ h => by cases h)
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz'
-            · rfl
-            · rcases List.mem_singleton.mp hz'; exact hfs_nx _ hb_ex)
-          (fun _ h => by cases h)
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz'
-            · exact Nat.zero_le d
-            · rcases List.mem_singleton.mp hz'; omega)
-          (fun _ h => by cases h)
-          (by dsimp only [AC02Formula.size.sumSize, AC02Formula.size]; omega)
-          o1.builder o1.idx o1.valid_get
-        have hfalse : ac0FregeGet (ac0FregeRun [] oWk.builder.steps) (idxs[k.1]'(by omega)).1 =
-            some ⟨[fs[k.1]'hk], [.const false]⟩ := by
-          have hg := ac0FregeRun_mono_get o1.builder.steps oWk.extra (idxs[k.1]'(by omega)).1 _ hi1'
-          rw [← oWk.steps_eq] at hg
-          exact hg
-        let oCut := pushCut (.const false) [fs[k.1]'hk] []
-          (fun _ h => by rcases List.mem_singleton.mp h; omega) (fun _ h => by cases h)
-          (by dsimp only [AC02Formula.size.sumSize]; omega)
-          oWk.builder (idxs[k.1]'(by omega)).1 oWk.idx hfalse oWk.valid_get
-        let oNr := pushNegR (fs[k.1]'hk) [] [] hfk_d
-          (fun _ h => by cases h) (fun _ h => by cases h)
-          (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+          have h1 := hpr.1; rw [hbk] at h1; exact hext.get h1
+        let oCut := pushElimConstFalse (fs[k.1]'hk) hfk_nx (by clear * - hfk_d; omega)
+          (by clear * - hsz hfk_sz; omega)
+          b0 (idxs[k.1]'(by clear * - hid_len hk; omega)).1 hi1
+        let oNr := pushNegR (fs[k.1]'hk) [] [] hfk_d empty_depth empty_depth
+          (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; clear * - hsz hfk_sz; omega)
           oCut.builder oCut.idx oCut.valid_get
-        exact (((o1.seqStep oWk).seqStep oCut).seqStep oNr).weakenBound (by omega)
+        exact (oCut.seqStep oNr).weakenBound (by clear * -; omega)
       · have htk' : t[k.1]'(by omega) = fs[k.1]'hk := by simpa [t, hbk] using htk
         rw [htk']
         have hi2 : ac0FregeGet (ac0FregeRun [] b0.steps) (idxs[k.1]'(by omega)).2 =
             some ⟨[.const true], [fs[k.1]'hk]⟩ := by
-          have h2 := hpr.2
-          rw [hbk] at h2
-          exact hext.get h2
-        let o1 := pushConstTrueR (by omega) b0
-        have hi2' : ac0FregeGet (ac0FregeRun [] o1.builder.steps) (idxs[k.1]'(by omega)).2 =
-            some ⟨[.const true], [fs[k.1]'hk]⟩ := by
-          have hg := ac0FregeRun_mono_get b0.steps o1.extra (idxs[k.1]'(by omega)).2 _ hi2
-          rw [← o1.steps_eq] at hg
-          exact hg
-        let oWk := pushStruct [] [.const true] [] [.const true, fs[k.1]'hk]
-          (fun _ h => by cases h) (fun _ hz => by rcases List.mem_singleton.mp hz; exact List.mem_cons_self)
-          (fun _ h => by cases h)
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz'
-            · rfl
-            · rcases List.mem_singleton.mp hz'; exact hfs_nx _ hb_ex)
-          (fun _ h => by cases h)
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz'
-            · exact Nat.zero_le d
-            · rcases List.mem_singleton.mp hz'; omega)
-          (by dsimp only [AC02Formula.size.sumSize, AC02Formula.size]; omega)
-          o1.builder o1.idx o1.valid_get
-        have htrue : ac0FregeGet (ac0FregeRun [] oWk.builder.steps) (idxs[k.1]'(by omega)).2 =
-            some ⟨[.const true], [fs[k.1]'hk]⟩ := by
-          have hg := ac0FregeRun_mono_get o1.builder.steps oWk.extra (idxs[k.1]'(by omega)).2 _ hi2'
-          rw [← oWk.steps_eq] at hg
-          exact hg
-        let oCut := pushCut (.const true) [] [fs[k.1]'hk]
-          (fun _ h => by cases h) (fun _ h => by rcases List.mem_singleton.mp h; omega)
-          (by dsimp only [AC02Formula.size.sumSize]; omega)
-          oWk.builder oWk.idx (idxs[k.1]'(by omega)).2 oWk.valid_get htrue
-        exact ((o1.seqStep oWk).seqStep oCut).weakenBound (by omega))
+          have h2 := hpr.2; rw [hbk] at h2; exact hext.get h2
+        exact (pushElimConstTrue (fs[k.1]'hk) hfk_nx (by clear * - hfk_d; omega)
+          (by clear * - hsz hfk_sz; omega)
+          b0 (idxs[k.1]'(by clear * - hid_len hk; omega)).2 hi2).weakenBound (by clear * -; omega))
     (List.finRange fs.length) b (BuilderExtends.refl b)
   let b1 := hcol.1.1
   let idxsR := hcol.1.2.1
@@ -2825,27 +2587,27 @@ def pushXorFlatEvalTrue {n : Nat} {cnf : CNF n} {d maxSz : Nat}
     have hget := hcol.2.2.2.2 k hk2
     dsimp only [ac0FregeGet, b1, idxsR] at hget
     rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hk1, Option.getD_some] at hget
-    have hfin_k : fn (fr[k]'hk2) = t[k]'(by omega) := by
-      simp [fn, fr]
+    have hfin_k : fn (fr[k]'hk2) = t[k]'(by omega) := by simp [fn, fr]
     rw [hfin_k] at hget
     exact decide_eq_true hget
   have hand_d : (AC0FregeStep.andR idxsR t [] []).sequent.depth ≤ d :=
-    seq_depth_le [] [.andList t] (fun _ h => by cases h) fun y hy => by
+    seq_depth_le [] [.andList t] empty_depth fun y hy => by
       rcases List.mem_singleton.mp hy
       dsimp only [AC02Formula.depth]
-      have hm : AC02Formula.depth.maxDepth t ≤ d - 2 := by
-        refine maxDepth_le_of_all t fun x hx => ?_
-        obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht_mem hx
-        · rw [hxf]; have := hfs_d f hf; omega
-        · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfs_d f hf; omega
-      omega
+      have hm : AC02Formula.depth.maxDepth t ≤ d - 2 :=
+        maxDepth_le_of_all t fun x hx => by
+          have := xorTerms_elem_depth_le ht_mem hfs_d x hx
+          obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem ht_mem hx
+          · rw [hxf]; have := hfs_d f hf; clear * - this; omega
+          · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfs_d f hf; clear * - this; omega
+      clear * - hd2 hm; omega
   have hand_s : (AC0FregeStep.andR idxsR t [] []).sequent.size ≤ maxSz := by
     dsimp only [AC0FregeStep.sequent, AC0Sequent.size, AC02Formula.size, AC02Formula.size.sumSize]
-    omega
+    clear * - hsz hsz_t; omega
   let oAnd := BOut.ofPush b1 (.andR idxsR t [] []) hand_v hand_d hand_s
   let oOr := pushOrRFind (.andList t) ((xorTerms fs (xorBoolList bs)).map .andList) [] []
-    (List.mem_map_of_mem ht_mem) hxs_nx hgoal_d (fun _ h => by cases h) (fun _ h => by cases h)
-    (by dsimp only [xorFlat] at hsz; dsimp only [AC02Formula.size.sumSize]; omega)
+    (List.mem_map_of_mem ht_mem) hxs_nx hgoal_d empty_depth empty_depth
+    (by dsimp only [xorFlat] at hsz; dsimp only [AC02Formula.size.sumSize]; clear * - hsz; omega)
     oAnd.builder oAnd.idx oAnd.valid_get
   exact {
     builder := oOr.builder
@@ -2863,7 +2625,7 @@ def pushXorFlatEvalTrue {n : Nat} {cnf : CNF n} {d maxSz : Nat}
       have h2 := oAnd.extra_le
       have h3 := oOr.extra_le
       simp only [List.length_append]
-      omega
+      clear * - h1 h2 h3; omega
     valid_get := oOr.valid_get }
 
 /-- Refute `xorFlat fs (!(xorBoolList bs)) ⊢` from `fs[k] ↔ .const bs[k]` equivalences. -/
@@ -2882,23 +2644,16 @@ def pushXorFlatEvalFalse {n : Nat} {cnf : CNF n} {d maxSz : Nat}
         some ⟨[.const (bs[k]'(by omega))], [fs[k]'hk]⟩) :
     BOut b ⟨[xorFlat fs (!(xorBoolList bs))], []⟩ (2 ^ fs.length * (2 * fs.length + 6) + 2) := by
   have hElim := pushXorFlatElim hd2 fs [] [] (!(xorBoolList bs)) 5
-    hfs_nx (fun _ h => by cases h) (fun _ h => by cases h)
-    hfs_d (fun _ h => by cases h) (fun _ h => by cases h)
+    hfs_nx empty_hasNoXor empty_hasNoXor hfs_d empty_depth empty_depth
     (fun t ht => by
       have hs := xorTerms_sumSize_le ht
       dsimp only [AC02Formula.size, AC02Formula.size.sumSize]
-      omega)
-    (by dsimp only [AC02Formula.size.sumSize]; omega)
+      clear * - hs hsz; omega)
+    (by dsimp only [AC02Formula.size.sumSize]; clear * - hsz; omega)
     b
     (fun b0 hext t => by
-      have ht_nx : ∀ y ∈ t.1, y.hasNoXor = true := fun y hy => by
-        obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem t.2 hy
-        · rw [hxf]; exact hfs_nx f hf
-        · rw [hxf]; exact hfs_nx f hf
-      have ht_d : ∀ y ∈ t.1, y.depth ≤ d := fun y hy => by
-        obtain ⟨f, hf, hxf | hxf⟩ := xorTerms_mem_elem t.2 hy
-        · rw [hxf]; have := hfs_d f hf; omega
-        · rw [hxf]; dsimp only [AC02Formula.depth]; have := hfs_d f hf; omega
+      have ht_nx := xorTerms_elem_hasNoXor t.2 hfs_nx
+      have ht_d := xorTerms_elem_depth_le t.2 hfs_d
       have hsz_t : AC02Formula.size.sumSize t.1 ≤ AC02Formula.size.sumSize fs + fs.length :=
         xorTerms_sumSize_le t.2
       let mm := findXorMismatch fs bs hlen (!(xorBoolList bs)) t.1 rfl t.2
@@ -2906,7 +2661,7 @@ def pushXorFlatEvalFalse {n : Nat} {cnf : CNF n} {d maxSz : Nat}
       have hk : k < fs.length := mm.idx.2
       have hfk_mem := List.getElem_mem (l := fs) hk
       have hfk_nx := hfs_nx _ hfk_mem
-      have hfk_d : (fs[k]'hk).depth + 1 ≤ d := by have := hfs_d _ hfk_mem; omega
+      have hfk_d : (fs[k]'hk).depth + 1 ≤ d := by have := hfs_d _ hfk_mem; clear * - this; omega
       have hfk_sz : (fs[k]'hk).size ≤ AC02Formula.size.sumSize fs := sumSize_mem_le fs hfk_mem
       have hpr := hidxs k hk
       cases hneg : mm.isNeg
@@ -2915,97 +2670,41 @@ def pushXorFlatEvalFalse {n : Nat} {cnf : CNF n} {d maxSz : Nat}
         have hi1 : ac0FregeGet (ac0FregeRun [] b0.steps) (idxs[k]'(by omega)).1 =
             some ⟨[fs[k]'hk], [.const false]⟩ := by
           have h1 := hpr.1; rw [hbk] at h1; exact hext.get h1
-        let o1 := pushConstFalseL (by omega) b0
-        have hi1' : ac0FregeGet (ac0FregeRun [] o1.builder.steps) (idxs[k]'(by omega)).1 =
-            some ⟨[fs[k]'hk], [.const false]⟩ := by
-          have hg := ac0FregeRun_mono_get b0.steps o1.extra (idxs[k]'(by omega)).1 _ hi1
-          rw [← o1.steps_eq] at hg
-          exact hg
-        let oWk := pushStruct [.const false] [] [.const false, fs[k]'hk] []
-          (fun _ hz => by rcases List.mem_singleton.mp hz; exact List.mem_cons_self)
-          (fun _ h => by cases h)
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz'
-            · rfl
-            · rcases List.mem_singleton.mp hz'; exact hfk_nx)
-          (fun _ h => by cases h)
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz'
-            · exact Nat.zero_le d
-            · rcases List.mem_singleton.mp hz'; omega)
-          (fun _ h => by cases h)
-          (by dsimp only [AC02Formula.size.sumSize, AC02Formula.size]; omega)
-          o1.builder o1.idx o1.valid_get
-        have hfalse : ac0FregeGet (ac0FregeRun [] oWk.builder.steps) (idxs[k]'(by omega)).1 =
-            some ⟨[fs[k]'hk], [.const false]⟩ := by
-          have hg := ac0FregeRun_mono_get o1.builder.steps oWk.extra (idxs[k]'(by omega)).1 _ hi1'
-          rw [← oWk.steps_eq] at hg
-          exact hg
-        let oCut := pushCut (.const false) [fs[k]'hk] []
-          (fun _ h => by rcases List.mem_singleton.mp h; omega) (fun _ h => by cases h)
-          (by dsimp only [AC02Formula.size.sumSize]; omega)
-          oWk.builder (idxs[k]'(by omega)).1 oWk.idx hfalse oWk.valid_get
+        let oCut := pushElimConstFalse (fs[k]'hk) hfk_nx (by clear * - hfk_d; omega)
+          (by clear * - hsz hfk_sz; omega)
+          b0 (idxs[k]'(by clear * - hid_len hk; omega)).1 hi1
         let oFin := pushStruct [fs[k]'hk] [] (t.1 ++ []) []
           (fun _ hz => by rcases List.mem_singleton.mp hz; exact List.mem_append_left _ hf)
           (fun _ h => by cases h)
-          (fun z hz => by rcases List.mem_append.mp hz with h1 | h2; exact ht_nx z h1; cases h2)
-          (fun _ h => by cases h)
-          (fun z hz => by rcases List.mem_append.mp hz with h1 | h2; exact ht_d z h1; cases h2)
-          (fun _ h => by cases h)
-          (by simp only [sumSize_append, AC02Formula.size.sumSize]; rw [← hid_len] at hsz_t; omega)
+          (mem_append_hasNoXor ht_nx empty_hasNoXor) empty_hasNoXor
+          (mem_append_depth ht_d empty_depth) empty_depth
+          (by simp only [sumSize_append, AC02Formula.size.sumSize]
+              clear * - hsz hsz_t; omega)
           oCut.builder oCut.idx oCut.valid_get
-        exact (((o1.seqStep oWk).seqStep oCut).seqStep oFin).weakenBound (by decide)
+        exact (oCut.seqStep oFin).weakenBound (Nat.le_succ 4)
       · have hbk : bs[k]'(by omega) = true := by rw [mm.match_bool, hneg]
         have hnf : .neg (fs[k]'hk) ∈ t.1 := by simpa [hneg] using mm.mem_t
         have hi2 : ac0FregeGet (ac0FregeRun [] b0.steps) (idxs[k]'(by omega)).2 =
             some ⟨[.const true], [fs[k]'hk]⟩ := by
           have h2 := hpr.2; rw [hbk] at h2; exact hext.get h2
-        let o1 := pushConstTrueR (by omega) b0
-        have hi2' : ac0FregeGet (ac0FregeRun [] o1.builder.steps) (idxs[k]'(by omega)).2 =
-            some ⟨[.const true], [fs[k]'hk]⟩ := by
-          have hg := ac0FregeRun_mono_get b0.steps o1.extra (idxs[k]'(by omega)).2 _ hi2
-          rw [← o1.steps_eq] at hg
-          exact hg
-        let oWk := pushStruct [] [.const true] [] [.const true, fs[k]'hk]
-          (fun _ h => by cases h) (fun _ hz => by rcases List.mem_singleton.mp hz; exact List.mem_cons_self)
-          (fun _ h => by cases h)
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz'
-            · rfl
-            · rcases List.mem_singleton.mp hz'; exact hfk_nx)
-          (fun _ h => by cases h)
-          (fun z hz => by
-            rcases List.mem_cons.mp hz with rfl | hz'
-            · exact Nat.zero_le d
-            · rcases List.mem_singleton.mp hz'; omega)
-          (by dsimp only [AC02Formula.size.sumSize, AC02Formula.size]; omega)
-          o1.builder o1.idx o1.valid_get
-        have htrue : ac0FregeGet (ac0FregeRun [] oWk.builder.steps) (idxs[k]'(by omega)).2 =
-            some ⟨[.const true], [fs[k]'hk]⟩ := by
-          have hg := ac0FregeRun_mono_get o1.builder.steps oWk.extra (idxs[k]'(by omega)).2 _ hi2'
-          rw [← oWk.steps_eq] at hg
-          exact hg
-        let oCut := pushCut (.const true) [] [fs[k]'hk]
-          (fun _ h => by cases h) (fun _ h => by rcases List.mem_singleton.mp h; omega)
-          (by dsimp only [AC02Formula.size.sumSize]; omega)
-          oWk.builder oWk.idx (idxs[k]'(by omega)).2 oWk.valid_get htrue
-        let oNl := pushNegL (fs[k]'hk) [] [] hfk_d (fun _ h => by cases h) (fun _ h => by cases h)
-          (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; omega)
+        let oCut := pushElimConstTrue (fs[k]'hk) hfk_nx (by clear * - hfk_d; omega)
+          (by clear * - hsz hfk_sz; omega)
+          b0 (idxs[k]'(by clear * - hid_len hk; omega)).2 hi2
+        let oNl := pushNegL (fs[k]'hk) [] [] hfk_d empty_depth empty_depth
+          (by dsimp only [AC02Formula.size, AC02Formula.size.sumSize]; clear * - hsz hfk_sz; omega)
           oCut.builder oCut.idx oCut.valid_get
         let oFin := pushStruct [.neg (fs[k]'hk)] [] (t.1 ++ []) []
           (fun _ hz => by rcases List.mem_singleton.mp hz; exact List.mem_append_left _ hnf)
           (fun _ h => by cases h)
-          (fun z hz => by rcases List.mem_append.mp hz with h1 | h2; exact ht_nx z h1; cases h2)
-          (fun _ h => by cases h)
-          (fun z hz => by rcases List.mem_append.mp hz with h1 | h2; exact ht_d z h1; cases h2)
-          (fun _ h => by cases h)
-          (by simp only [sumSize_append, AC02Formula.size.sumSize]; omega)
+          (mem_append_hasNoXor ht_nx empty_hasNoXor) empty_hasNoXor
+          (mem_append_depth ht_d empty_depth) empty_depth
+          (by simp only [sumSize_append, AC02Formula.size.sumSize]; clear * - hsz hsz_t; omega)
           oNl.builder oNl.idx oNl.valid_get
-        exact ((((o1.seqStep oWk).seqStep oCut).seqStep oNl).seqStep oFin).weakenBound (by decide))
+        exact ((oCut.seqStep oNl).seqStep oFin).weakenBound (Nat.le_refl 5))
   refine hElim.weakenBound ?_
   have hl := xorTerms_len_le fs (!(xorBoolList bs))
-  have hm := Nat.mul_le_mul hl (by omega : 5 + 2 * fs.length + 1 ≤ 2 * fs.length + 6)
-  omega
+  have hm := Nat.mul_le_mul hl (by clear * -; omega : 5 + 2 * fs.length + 1 ≤ 2 * fs.length + 6)
+  clear * - hm; omega
 
 
 end PNP.ModularFregeXorFlatCore

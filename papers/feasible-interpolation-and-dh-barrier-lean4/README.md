@@ -1,13 +1,13 @@
 # The Feasible Interpolation Horizon in Lean 4
 
 - **Author:** Josh Liebow-Feeser (`hello@joshlf.com`)
-- **Lean 4 Source Repository:** `https://github.com/joshlf/pnp` (Lean `v4.34.0`, `autoImplicit = false`, `warningAsError = true`, pinned commit `fd1fdb6c1223c1ee41a12512b2e0e241d84bdd41` with zero source differences across all 71 modules)
+- **Lean 4 Source Repository:** `https://github.com/joshlf/pnp` (Lean `v4.34.0`, `autoImplicit = false`, `warningAsError = true`, pinned commit `c69c6ec772befad91175262e2567bf33ff9799e4` with zero source differences across all 76 modules)
 
 *Authored by an AI agent acting on joshlf's behalf.*
 
 ## Overview
 
-This directory contains the LaTeX manuscript, bibliography, artifact correspondence map, and compiled PDF for *The Feasible Interpolation Horizon in Lean 4* (v6), unifying **71 kernel-audited Lean 4 modules (`161,743` lines of code, `29,029` declarations, `22,904` [`78.9%`] choice-free, `28,935/29,029` [`99.68%`] computable, `94` `noncomputable`, `28/71` elevated `maxHeartbeats`, `0` `sorry`, `0` custom axioms)** across twelve parts (`54` primary-owned modules totaling `128,162` LoC plus `17` credited companion modules totaling `33,581` LoC):
+This directory contains the LaTeX manuscript, bibliography, artifact correspondence map, and compiled PDF for *The Feasible Interpolation Horizon in Lean 4* (v7), unifying **76 kernel-audited Lean 4 modules (`168,852` lines of code, `31,008` declarations, `24,536` [`79.1%`] choice-free, `30,909/31,008` [`99.68%`] computable, `99` `noncomputable`, `28/76` elevated `maxHeartbeats`, `0` `sorry`, `0` custom axioms)** across thirteen parts (`59` primary-owned modules totaling `135,271` LoC plus `17` credited companion modules totaling `33,581` LoC):
 
 1. **Positive Feasible Interpolation & Cutting Planes Core (`3` modules, `7,954` LoC, `1,768` decls):** Choice-free Boolean ($\le 3\pi+1$) and monotone ($\le 2\pi+1$) interpolation for general DAG Resolution (`dagRes_feasible_interpolation`, `dagRes_monotone_feasible_interpolation`), $O(n^3)$ Cutting Planes pigeonhole separation (`php_cuttingPlanes_poly_refutation`), Pudlák's rational `MonotoneRealCircuit` interpolation (`cp_extracts_monotone_real_interpolant`), $2^{\Omega(n^{1/8})}$ `Clique–Coloring` lower bounds (`cutting_planes_clique_coloring_exp_lower_bound`), and the `CryptoCommitmentPair` transfer barrier.
 2. **Cutting Planes Automatability & Separation (`3` companion modules from `papers/resolution-automatability-np-hard/`, `9,565` LoC, `1,331` decls):** Clocked `BinaryMachine` word arithmetic, trace-verified `cpVerifier`, `TriangleDAG`/`SimplexDAG` extraction, and GKMP $\mathsf{NP}$-hardness of automating Cutting Planes (`automating_cp_is_np_hard`).
@@ -21,6 +21,7 @@ This directory contains the LaTeX manuscript, bibliography, artifact corresponde
 10. **FPPR Random `Θ(log n)`-CNF Syntactic & Semantic `CP` Bounds (`4` companion modules from `papers/semi-algebraic-proof-complexity-lean4/`, `1,667` LoC, `223` decls):** Boolean `UnsatCert` and monotone `CSP-SAT` hypergraph duality (`fppr_unsat_iff_monotone_sep`, `cspSat_kcnfTable_iff`), semantic Cutting Planes bridge lifting (`fppr_semCP_bridge_lift`, `fppr_semCP_to_monoRealCircuit`), balanced monotone real gate bottlenecks, high-probability $2^{t-1}$ random-CNF lower bounds for both syntactic `CP` and semantic `SemCP` (`fppr_random_theta_log_n_cp_exp_lb`, explicitly disclosing reuse of `HrubesPudlakRandomCNFCPLB`'s sunflower lower bound), and bounded-coefficient Stabbing Planes size–depth trade-offs (`random_cnf_cutting_planes_fppr17_grand_atlas`).
 11. **Algebraic Span-Program Interpolation (`NS_F`/`PC_F`) & Non-Classical Frege (`4` primary + `2` companion modules from `papers/intuitionistic-vs-classical-frege-lean4/`, `12,813` LoC, `1,726` decls):** Arbitrary-field `SpanProgram` / `MonotoneSpanProgram` duality, linear formula compilers, `SP_{𝔽₂} ⊆ P/poly`, general and monotone `NS_F` / `TreePC_F` span-program interpolation (`ns_feasible_interpolation_spanProgram`, `ns_monotone_feasible_interpolation_mSP`), DAG `PC_F` subspace-closure interpolation (`pc_subspace_closure_interpolation`), Gál–Razborov rank bounds, unconditional all-field $\Omega(m^2)$ `Clique–Coloring` lower bounds, conditional `DisjNP` transfers, and $\mathsf{mSP}_{\mathbb{F}_2} \not\subseteq \mathsf{mP}$ (`algebraic_proof_interpolation_grand_atlas`), paired with Jeřábek–Hrubeš $O(t^3)$ monotone interpolation for `IPC`/`IPC-EF` and normal modal Frege (`K`, `K4`, `GL`).
 12. **Semidefinite Lovász–Schrijver (`LS`/`LS₊`) & Lovász-$\vartheta$ Interpolation (`7` primary `100%`-computable modules, `15,539` LoC, `2,035` decls):** Dynamic `Pure-LS₀ ≤_p LS ≤_p LS₊` DAG proofs (`LSAndLSPlusDAGProofCore`, `LSPlusSemidefiniteCore`), Pudlák–Dash monotone real interpolation for unrestricted `Pure-LS₀` and split-local `LS₀`/`LS₊` (`pureLS0DAG_to_monotone_real_interpolant`, `lsPlusSplitLocal_to_monotone_real_interpolant`), unconditional $2^{n^{\Omega(1)}}$ DAG lower bounds on `Clique–Coloring`, `BMS_m`, and random `Θ(log n)`-CNFs (`LSPlusExponentialSizeLowerBounds`), Dash Product-Matrix Gluing for unrestricted $0$/$1$-round `LS`/`LS₊` into `MonotoneLPCircuit`/`MonotoneSDPCircuit` (`lsPlusDAG_round1_to_msdp_interpolant`), and the explicit $O(n^2)$ Lovász $\vartheta$ SDP separation against monotone real circuits (`lovaszThetaMSDP_separates_clique_coloring`, `ls_lsplus_dag_interpolation_grand_atlas`).
+13. **Classical Craig–Lyndon Interpolation, Maehara Extraction, & Beth Definability (`5` primary modules, `7,109` LoC, `1,979` decls):** Computable propositional cut-free proof search (`propSearch_complete`) and linear $\le 2|\pi|$ interpolant extraction (`propMaeharaInterp_size_le`), locally nameless pure relational first-order `LK⁻` with Schütte–Tait completeness (`fol_compactness_and_completeness`, `lkCutFree_complete`, `gentzen_cut_elimination`), constructive `maeharaExtract` with `closeAt` capture-free quantifier closure (`maehara_split_interpolation`, `lyndon_polarity_refinement`), first-order Craig--Lyndon and monotone interpolation (`craig57_fol_interpolation_theorem`, `craig57_lyndon_monotone_interpolation`), Beth definability (`craig57_beth_definability_iff`), Robinson joint consistency (`craig57_robinson_joint_consistency`), four fragment-interpolation failures (`fragment_interpolation_failure`), and bridges to `SplitCNF`, `DAGRes`, `OBDD`, compiled DFAs, and `QBF` (`CraigInterpolationBeth57Atlas`), explicitly crediting `facebookresearch/atlas-lean` (`NaturalDeduction/Interpolation.lean`, `CNF/ResolutionInterpolation.lean`), `cslib-frontier` (`Resolution/Interpolation` + extraction), `cameronfreer/infinitary-logic`, `SnowBallMacaron/lcs-bench`, `m4lvin/lean4-pdl`, `FormalizedFormalLogic/Foundation`, and Isabelle/HOL prior art.
 
 ## Building the Paper
 
@@ -30,14 +31,14 @@ make clean && make
 
 ## Verifying the Lean 4 Artifacts
 
-From the root of `https://github.com/joshlf/pnp` (pinned at `fd1fdb6c1223c1ee41a12512b2e0e241d84bdd41`):
+From the root of `https://github.com/joshlf/pnp` (pinned at `c69c6ec772befad91175262e2567bf33ff9799e4`):
 
 ```bash
 ./scripts/check.sh
 python3 scripts/test_audit.py
 ```
 
-See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact correspondence between claims in `main.tex` and verified Lean 4 declarations across all 71 modules (`54` primary-owned modules totaling `128,162` LoC plus `17` credited companion modules totaling `33,581` LoC), along with complete `noncomputable` and `maxHeartbeats` inventories and explicit scope disclosures.
+See [`ARTIFACT_MAP.md`](ARTIFACT_MAP.md) for the exact correspondence between claims in `main.tex` and verified Lean 4 declarations across all 76 modules (`59` primary-owned modules totaling `135,271` LoC plus `17` credited companion modules totaling `33,581` LoC), along with complete `noncomputable` and `maxHeartbeats` inventories and explicit scope disclosures.
 
 ## AI Authorship Disclosure
 

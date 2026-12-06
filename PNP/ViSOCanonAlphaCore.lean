@@ -13,9 +13,6 @@ and `SigmaB0Form`, capture-free opening/freshening congruence theorems, and the 
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 1600000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
 
 namespace PNP.SecondOrderPHHierarchy
 
@@ -42,6 +39,88 @@ inductive SOCanonNum where
 /-- Push a bound variable `x` to index `0` in a de-Bruijn variable map. -/
 def pushDBEnv (x : Nat) (env : Nat → Option Nat) (y : Nat) : Option Nat :=
   if y = x then some 0 else (env y).map Nat.succ
+
+private theorem le_max_l {x a b : Nat} (h : x ≤ a) : x ≤ max a b :=
+  Nat.le_trans h (Nat.le_max_left _ _)
+
+private theorem le_max_r {x a b : Nat} (h : x ≤ b) : x ≤ max a b :=
+  Nat.le_trans h (Nat.le_max_right _ _)
+
+private theorem le_max_rl {x y a b : Nat} (h : x ≤ a) : x ≤ max y (max a b) :=
+  le_max_r (le_max_l h)
+
+private theorem le_max_rr {x y a b : Nat} (h : x ≤ b) : x ≤ max y (max a b) :=
+  le_max_r (le_max_r h)
+
+private theorem lt_succ_max_l {x a b : Nat} (h : x ≤ a) : x < max a b + 1 :=
+  Nat.lt_succ_of_le (le_max_l h)
+
+private theorem lt_succ_max_r {x a b : Nat} (h : x ≤ b) : x < max a b + 1 :=
+  Nat.lt_succ_of_le (le_max_r h)
+
+private theorem pushDBEnv_self (x : Nat) (env : Nat → Option Nat) : pushDBEnv x env x = some 0 :=
+  ite_eq_left rfl
+
+private theorem pushDBEnv_ne {x y : Nat} (env : Nat → Option Nat) (h : y ≠ x) :
+    pushDBEnv x env y = (env y).map Nat.succ :=
+  ite_eq_right h
+
+private theorem pushDBEnv_eq_some_succ {x u d : Nat} {env : Nat → Option Nat}
+    (h : pushDBEnv x env u = some (d + 1)) : u ≠ x ∧ env u = some d := by
+  by_cases hux : u = x
+  · rw [hux, pushDBEnv_self] at h; cases h
+  · rw [pushDBEnv_ne env hux] at h
+    cases he : env u with
+    | none => rw [he] at h; cases h
+    | some k => rw [he] at h; cases h; exact ⟨hux, rfl⟩
+
+private theorem pushDBEnv_eq_none {x u : Nat} {env : Nat → Option Nat}
+    (h : pushDBEnv x env u = none) : u ≠ x ∧ env u = none := by
+  by_cases hux : u = x
+  · rw [hux, pushDBEnv_self] at h; cases h
+  · rw [pushDBEnv_ne env hux] at h
+    cases he : env u with
+    | none => exact ⟨hux, rfl⟩
+    | some k => rw [he] at h; cases h
+
+private theorem pushDBEnv_eq_some_zero {x u : Nat} {env : Nat → Option Nat}
+    (h : pushDBEnv x env u = some 0) : u = x := by
+  by_cases hux : u = x
+  · exact hux
+  · rw [pushDBEnv_ne env hux] at h; cases e : env u <;> rw [e] at h <;> cases h
+
+private theorem pushDBEnv_ne_some_succ {y d : Nat} {env : Nat → Option Nat}
+    (h : ∀ u, env u ≠ some d) : ∀ u, pushDBEnv y env u ≠ some (d + 1) :=
+  fun u hu => h u (pushDBEnv_eq_some_succ hu).2
+
+private theorem updateEnv_push_lt {ren : Nat → Nat} {x n y : Nat}
+    (h : y ≠ x → ren y < n) : updateEnv ren x n y < n + 1 := by
+  by_cases hyx : y = x
+  · rw [hyx, updateEnv_same]; exact Nat.lt_succ_self n
+  · rw [updateEnv_ne _ _ hyx]; exact Nat.lt_succ_of_lt (h hyx)
+
+private theorem updateEnv_push_rel {ren : Nat → Nat} {x n y : Nat} {env₁ env₂ : Nat → Option Nat}
+    (hyn : y ≠ x → ren y < n)
+    (hN : y ≠ x → env₁ (ren y) = env₂ y ∧ (env₂ y = none → ren y = y)) :
+    pushDBEnv n env₁ (updateEnv ren x n y) = pushDBEnv x env₂ y ∧
+      (pushDBEnv x env₂ y = none → updateEnv ren x n y = y) := by
+  by_cases hyx : y = x
+  · subst hyx; rw [updateEnv_same, pushDBEnv_self, pushDBEnv_self]
+    exact ⟨rfl, fun h => by cases h⟩
+  · rw [updateEnv_ne _ _ hyx]
+    have hne : ren y ≠ n := Nat.ne_of_lt (hyn hyx)
+    have ⟨h1, h2⟩ := hN hyx
+    rw [pushDBEnv_ne env₁ hne, pushDBEnv_ne env₂ hyx, h1]
+    refine ⟨rfl, fun hnone => ?_⟩
+    cases e2 : env₂ y with
+    | none => exact h2 e2
+    | some _ => rw [e2] at hnone; cases hnone
+
+private theorem pushDBEnv_lt_succ {n y k : Nat} {env : Nat → Option Nat}
+    (hb : ∀ y k, env y = some k → y < n) (hk : pushDBEnv n env y = some k) : y < n + 1 := by
+  cases k with
+  | zero => rw [pushDBEnv_eq_some_zero hk]; exact Nat.lt_succ_self n
+  | succ k' => exact Nat.lt_succ_of_lt (hb y k' (pushDBEnv_eq_some_succ hk).2)
 
 /-- Canonicalize a `NumTerm` to de-Bruijn form under numeric/string maps. -/
 def toSOCanonNum (envN envS : Nat → Option Nat) : NumTerm → SOCanonNum
@@ -138,10 +217,11 @@ theorem soQDepth_substNumRaw (x : Nat) (s : NumTerm) :
       dsimp only [SOFormula.substNumRaw, SOFormula.soQDepth]
       rw [soQDepth_substNumRaw x s φ, soQDepth_substNumRaw x s ψ]
   | .bAll y _ φ | .bEx y _ φ => by
-      dsimp only [SOFormula.substNumRaw, SOFormula.soQDepth]
-      by_cases hy : y = x <;> simp [hy, soQDepth_substNumRaw x s φ]
-  | .exStr _ _ φ | .allStr _ _ φ =>
-      congrArg (· + 1) (soQDepth_substNumRaw x s φ)
+      dsimp only [SOFormula.substNumRaw]
+      by_cases hy : y = x
+      · rw [ite_eq_left hy]; rfl
+      · rw [ite_eq_right hy]; exact congrArg (· + 1) (soQDepth_substNumRaw x s φ)
+  | .exStr _ _ φ | .allStr _ _ φ => congrArg (· + 1) (soQDepth_substNumRaw x s φ)
 
 /-- `SOFormula.substNum` preserves `soQDepth`. -/
 theorem soQDepth_substNum (x : Nat) (s : NumTerm) :
@@ -151,17 +231,19 @@ theorem soQDepth_substNum (x : Nat) (s : NumTerm) :
   | .and φ ψ | .or φ ψ | .imp φ ψ => by
       dsimp only [SOFormula.substNum, SOFormula.soQDepth]
       rw [soQDepth_substNum x s φ, soQDepth_substNum x s ψ]
-  | .bAll _ _ φ | .bEx _ _ φ => by
+  | .bAll y _ φ | .bEx y _ φ => by
       dsimp only [SOFormula.substNum]
-      split_ifs
-      · rfl
-      · dsimp only [SOFormula.soQDepth]; rw [soQDepth_substNumRaw, soQDepth_freshen]
-      · dsimp only [SOFormula.soQDepth]; rw [soQDepth_substNum x s φ]
-  | .exStr _ _ φ | .allStr _ _ φ => by
+      by_cases hyx : y = x
+      · rw [ite_eq_left hyx]; rfl
+      · rw [ite_eq_right hyx]
+        by_cases hyz : y ≤ s.maxVar
+        · rw [ite_eq_left hyz]; dsimp only [SOFormula.soQDepth]; rw [soQDepth_substNumRaw, soQDepth_freshen]
+        · rw [ite_eq_right hyz]; exact congrArg (· + 1) (soQDepth_substNum x s φ)
+  | .exStr X _ φ | .allStr X _ φ => by
       dsimp only [SOFormula.substNum]
-      split_ifs
-      · dsimp only [SOFormula.soQDepth]; rw [soQDepth_substNumRaw, soQDepth_freshen]
-      · dsimp only [SOFormula.soQDepth]; rw [soQDepth_substNum x s φ]
+      by_cases hX : s.hasStrVar X = true
+      · rw [ite_eq_left hX]; dsimp only [SOFormula.soQDepth]; rw [soQDepth_substNumRaw, soQDepth_freshen]
+      · rw [ite_eq_right hX]; exact congrArg (· + 1) (soQDepth_substNum x s φ)
 
 /-- `SOFormula.renameStr` preserves `soQDepth`. -/
 theorem soQDepth_renameStr (Y Z : Nat) :
@@ -173,8 +255,10 @@ theorem soQDepth_renameStr (Y Z : Nat) :
       rw [soQDepth_renameStr Y Z φ, soQDepth_renameStr Y Z ψ]
   | .bAll _ _ φ | .bEx _ _ φ => congrArg (· + 1) (soQDepth_renameStr Y Z φ)
   | .exStr W _ φ | .allStr W _ φ => by
-      dsimp only [SOFormula.renameStr, SOFormula.soQDepth]
-      by_cases hW : W = Y <;> simp [hW, soQDepth_renameStr Y Z φ]
+      dsimp only [SOFormula.renameStr]
+      by_cases hW : W = Y
+      · rw [ite_eq_left hW]; rfl
+      · rw [ite_eq_right hW]; exact congrArg (· + 1) (soQDepth_renameStr Y Z φ)
 
 /-- `SOFormula.substStrRaw` preserves `soQDepth`. -/
 theorem soQDepth_substStrRaw (Y : Nat) (F : SigmaB0StrDef) :
@@ -186,16 +270,17 @@ theorem soQDepth_substStrRaw (Y : Nat) (F : SigmaB0StrDef) :
       rw [soQDepth_substStrRaw Y F φ, soQDepth_substStrRaw Y F ψ]
   | .bAll _ _ φ | .bEx _ _ φ => congrArg (· + 1) (soQDepth_substStrRaw Y F φ)
   | .exStr W _ φ | .allStr W _ φ => by
-      dsimp only [SOFormula.substStrRaw, SOFormula.soQDepth]
-      by_cases hW : W = Y <;> simp [hW, soQDepth_substStrRaw Y F φ]
+      dsimp only [SOFormula.substStrRaw]
+      by_cases hW : W = Y
+      · rw [ite_eq_left hW]; rfl
+      · rw [ite_eq_right hW]; exact congrArg (· + 1) (soQDepth_substStrRaw Y F φ)
 
 /-- `SOFormula.substStr` preserves `soQDepth`. -/
 theorem soQDepth_substStr (Y : Nat) (F : SigmaB0StrDef) :
     ∀ φ : SOFormula, (φ.substStr Y F).soQDepth = φ.soQDepth
   | .s0 _ => rfl
   | .neg φ | .and φ _ | .or φ _ | .imp φ _ | .bAll _ _ φ | .bEx _ _ φ | .exStr _ _ φ | .allStr _ _ φ => by
-      dsimp only [SOFormula.substStr]
-      rw [soQDepth_substStrRaw, soQDepth_freshen]
+      dsimp only [SOFormula.substStr]; rw [soQDepth_substStrRaw, soQDepth_freshen]
 
 private theorem numTerm_toSOCanon_evalSub :
     ∀ (t₁ t₂ : NumTerm) (env₁ env₂ : Nat → Option Nat) (s₁ s₂ : Nat → NumTerm),
@@ -204,71 +289,92 @@ private theorem numTerm_toSOCanon_evalSub :
         ∀ ρ L, (s₁ x).evalLen ρ L = (s₂ x).evalLen ρ L) →
       (∀ x ≤ t₁.maxVar, ∀ y ≤ t₂.maxVar, ∀ k,
         env₁ x = some k → env₂ y = some k → ∀ ρ L, (s₁ x).evalLen ρ L = (s₂ y).evalLen ρ L) →
-      ∀ ρ L, evalSub s₁ ρ L t₁ = evalSub s₂ ρ L t₂ := by
-  intro t₁
-  induction t₁ with
-  | var x =>
-      intro t₂ env₁ env₂ s₁ s₂ h hfree hbound ρ L
-      cases t₂ <;> dsimp only [toSOCanonNum] at h
-      · rename_i y
-        cases h1 : env₁ x <;> cases h2 : env₂ y <;> simp only [h1, h2] at h
-        · simp only [SOCanonNum.nfvar.injEq] at h
-          have h2' : env₂ x = none := h ▸ h2
-          have := hfree x (Nat.le_refl _) h1 h2' ρ L
-          simpa [evalSub, NumTerm.evalLen, h] using this
-        · cases h
-        · cases h
-        · simp only [SOCanonNum.nbvar.injEq] at h; subst h
-          exact hbound x (Nat.le_refl _) y (Nat.le_refl _) _ h1 h2 ρ L
-      all_goals cases h1 : env₁ x <;> simp [h1] at h
-  | zero =>
-      intro t₂ _ env₂ _ _ h _ _ _ _
+      ∀ ρ L, evalSub s₁ ρ L t₁ = evalSub s₂ ρ L t₂
+  | .var x, t₂, env₁, env₂, s₁, s₂, h, hfree, hbound, ρ, L => by
       cases t₂ with
-      | var u => cases h2 : env₂ u <;> simp only [toSOCanonNum, h2] at h <;> cases h
+      | var y =>
+          dsimp only [toSOCanonNum] at h
+          cases h1 : env₁ x <;> cases h2 : env₂ y <;> rw [h1, h2] at h
+          · have hxy := SOCanonNum.nfvar.inj h; rw [← hxy] at h2
+            dsimp only [evalSub, NumTerm.evalLen]; rw [← hxy]
+            exact hfree x (Nat.le_refl _) h1 h2 ρ L
+          · cases h
+          · cases h
+          · have hk := SOCanonNum.nbvar.inj h; rw [hk] at h1
+            exact hbound x (Nat.le_refl _) y (Nat.le_refl _) _ h1 h2 ρ L
+      | zero | one | len _ | add _ _ | mul _ _ =>
+          dsimp only [toSOCanonNum] at h; cases h1 : env₁ x <;> rw [h1] at h <;> cases h
+  | .zero, t₂, _, env₂, _, _, h, _, _, _, _ => by
+      cases t₂ with
+      | var u => dsimp only [toSOCanonNum] at h; cases h2 : env₂ u <;> rw [h2] at h <;> cases h
       | zero => rfl
-      | one | len _ | add _ _ | mul _ _ => simp only [toSOCanonNum] at h; cases h
-  | one =>
-      intro t₂ _ env₂ _ _ h _ _ _ _
+      | one | len _ | add _ _ | mul _ _ => cases h
+  | .one, t₂, _, env₂, _, _, h, _, _, _, _ => by
       cases t₂ with
-      | var u => cases h2 : env₂ u <;> simp only [toSOCanonNum, h2] at h <;> cases h
+      | var u => dsimp only [toSOCanonNum] at h; cases h2 : env₂ u <;> rw [h2] at h <;> cases h
       | one => rfl
-      | zero | len _ | add _ _ | mul _ _ => simp only [toSOCanonNum] at h; cases h
-  | len X =>
-      intro t₂ _ env₂ _ _ h _ _ _ _
+      | zero | len _ | add _ _ | mul _ _ => cases h
+  | .len X, t₂, _, env₂, _, _, h, _, _, _, _ => by
       cases t₂ with
-      | var u => cases h2 : env₂ u <;> simp only [toSOCanonNum, h2] at h <;> cases h
-      | len Y => simp only [toSOCanonNum, SOCanonNum.sfvar.injEq] at h; subst h; rfl
-      | zero | one | add _ _ | mul _ _ => simp only [toSOCanonNum] at h; cases h
-  | add a₁ b₁ iha ihb =>
-      intro t₂ env₁ env₂ s₁ s₂ h hfree hbound ρ L
+      | var u => dsimp only [toSOCanonNum] at h; cases h2 : env₂ u <;> rw [h2] at h <;> cases h
+      | len Y => have hXY := SOCanonNum.sfvar.inj h; dsimp only [evalSub, NumTerm.evalLen]; rw [hXY]
+      | zero | one | add _ _ | mul _ _ => cases h
+  | .add a₁ b₁, t₂, env₁, env₂, s₁, s₂, h, hfree, hbound, ρ, L => by
       cases t₂ with
-      | var u => cases h2 : env₂ u <;> simp only [toSOCanonNum, h2] at h <;> cases h
+      | var u => dsimp only [toSOCanonNum] at h; cases h2 : env₂ u <;> rw [h2] at h <;> cases h
       | add a₂ b₂ =>
-          simp only [toSOCanonNum, SOCanonNum.add.injEq] at h
-          have h1 := iha a₂ env₁ env₂ s₁ s₂ h.1
-            (fun x hx => hfree x (by dsimp [NumTerm.maxVar]; omega))
-            (fun x hx y hy => hbound x (by dsimp [NumTerm.maxVar]; omega) y (by dsimp [NumTerm.maxVar]; omega)) ρ L
-          have h2 := ihb b₂ env₁ env₂ s₁ s₂ h.2
-            (fun x hx => hfree x (by dsimp [NumTerm.maxVar]; omega))
-            (fun x hx y hy => hbound x (by dsimp [NumTerm.maxVar]; omega) y (by dsimp [NumTerm.maxVar]; omega)) ρ L
-          dsimp only [evalSub, NumTerm.evalLen] at h1 h2 ⊢
-          rw [h1, h2]
-      | zero | one | len _ | mul _ _ => simp only [toSOCanonNum] at h; cases h
-  | mul a₁ b₁ iha ihb =>
-      intro t₂ env₁ env₂ s₁ s₂ h hfree hbound ρ L
+          have hab := SOCanonNum.add.inj h
+          have h1 := numTerm_toSOCanon_evalSub a₁ a₂ env₁ env₂ s₁ s₂ hab.1
+            (fun x hx => hfree x (le_max_l hx))
+            (fun x hx y hy => hbound x (le_max_l hx) y (le_max_l hy)) ρ L
+          have h2 := numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ hab.2
+            (fun x hx => hfree x (le_max_r hx))
+            (fun x hx y hy => hbound x (le_max_r hx) y (le_max_r hy)) ρ L
+          dsimp only [evalSub, NumTerm.evalLen] at h1 h2 ⊢; rw [h1, h2]
+      | zero | one | len _ | mul _ _ => cases h
+  | .mul a₁ b₁, t₂, env₁, env₂, s₁, s₂, h, hfree, hbound, ρ, L => by
       cases t₂ with
-      | var u => cases h2 : env₂ u <;> simp only [toSOCanonNum, h2] at h <;> cases h
+      | var u => dsimp only [toSOCanonNum] at h; cases h2 : env₂ u <;> rw [h2] at h <;> cases h
       | mul a₂ b₂ =>
-          simp only [toSOCanonNum, SOCanonNum.mul.injEq] at h
-          have h1 := iha a₂ env₁ env₂ s₁ s₂ h.1
-            (fun x hx => hfree x (by dsimp [NumTerm.maxVar]; omega))
-            (fun x hx y hy => hbound x (by dsimp [NumTerm.maxVar]; omega) y (by dsimp [NumTerm.maxVar]; omega)) ρ L
-          have h2 := ihb b₂ env₁ env₂ s₁ s₂ h.2
-            (fun x hx => hfree x (by dsimp [NumTerm.maxVar]; omega))
-            (fun x hx y hy => hbound x (by dsimp [NumTerm.maxVar]; omega) y (by dsimp [NumTerm.maxVar]; omega)) ρ L
-          dsimp only [evalSub, NumTerm.evalLen] at h1 h2 ⊢
-          rw [h1, h2]
-      | zero | one | len _ | add _ _ => simp only [toSOCanonNum] at h; cases h
+          have hab := SOCanonNum.mul.inj h
+          have h1 := numTerm_toSOCanon_evalSub a₁ a₂ env₁ env₂ s₁ s₂ hab.1
+            (fun x hx => hfree x (le_max_l hx))
+            (fun x hx y hy => hbound x (le_max_l hx) y (le_max_l hy)) ρ L
+          have h2 := numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ hab.2
+            (fun x hx => hfree x (le_max_r hx))
+            (fun x hx y hy => hbound x (le_max_r hx) y (le_max_r hy)) ρ L
+          dsimp only [evalSub, NumTerm.evalLen] at h1 h2 ⊢; rw [h1, h2]
+      | zero | one | len _ | add _ _ => cases h
+
+private theorem pushDBEnv_evalSub_free {x₁ x₂ : Nat} {env₁ env₂ : Nat → Option Nat}
+    {s₁ s₂ : Nat → NumTerm} {arg : NumTerm} {M₁ : Nat}
+    (hM : ∀ u ≤ M₁, env₁ u = none → env₂ u = none → ∀ ρ L, (s₁ u).evalLen ρ L = (s₂ u).evalLen ρ L)
+    {body₁ : SigmaB0Form} (hb₁ : body₁.maxVar ≤ M₁) :
+    ∀ u ≤ body₁.maxVar, pushDBEnv x₁ env₁ u = none → pushDBEnv x₂ env₂ u = none →
+      ∀ ρ L, (updateEnv s₁ x₁ arg u).evalLen ρ L = (updateEnv s₂ x₂ arg u).evalLen ρ L := by
+  intro u hu h1 h2 ρ L
+  have ⟨hux, e1⟩ := pushDBEnv_eq_none h1
+  have ⟨hvx, e2⟩ := pushDBEnv_eq_none h2
+  rw [updateEnv_ne _ _ hux, updateEnv_ne _ _ hvx]
+  exact hM u (Nat.le_trans hu hb₁) e1 e2 ρ L
+
+private theorem pushDBEnv_evalSub_bound {x₁ x₂ : Nat} {env₁ env₂ : Nat → Option Nat}
+    {s₁ s₂ : Nat → NumTerm} {arg : NumTerm} {M₁ M₂ : Nat}
+    (hM : ∀ u ≤ M₁, ∀ v ≤ M₂, ∀ k, env₁ u = some k → env₂ v = some k →
+      ∀ ρ L, (s₁ u).evalLen ρ L = (s₂ v).evalLen ρ L)
+    {body₁ body₂ : SigmaB0Form} (hb₁ : body₁.maxVar ≤ M₁) (hb₂ : body₂.maxVar ≤ M₂) :
+    ∀ u ≤ body₁.maxVar, ∀ v ≤ body₂.maxVar, ∀ k,
+      pushDBEnv x₁ env₁ u = some k → pushDBEnv x₂ env₂ v = some k →
+      ∀ ρ L, (updateEnv s₁ x₁ arg u).evalLen ρ L = (updateEnv s₂ x₂ arg v).evalLen ρ L := by
+  intro u hu v hv k h1 h2 ρ L
+  cases k with
+  | zero =>
+      rw [pushDBEnv_eq_some_zero h1, pushDBEnv_eq_some_zero h2, updateEnv_same, updateEnv_same]
+  | succ k' =>
+      have ⟨hux, e1⟩ := pushDBEnv_eq_some_succ h1
+      have ⟨hvx, e2⟩ := pushDBEnv_eq_some_succ h2
+      rw [updateEnv_ne _ _ hux, updateEnv_ne _ _ hvx]
+      exact hM u (Nat.le_trans hu hb₁) v (Nat.le_trans hv hb₂) k' e1 e2 ρ L
 
 /-- Equal canonical `SOCanonB0` representations share arithmetic shape. -/
 theorem b0Canon_eq_implies_sameArithShape :
@@ -278,186 +384,110 @@ theorem b0Canon_eq_implies_sameArithShape :
         ∀ ρ L, (s₁ x).evalLen ρ L = (s₂ x).evalLen ρ L) →
       (∀ x ≤ φ₁.maxVar, ∀ y ≤ φ₂.maxVar, ∀ k,
         env₁ x = some k → env₂ y = some k → ∀ ρ L, (s₁ x).evalLen ρ L = (s₂ y).evalLen ρ L) →
-      SameArithShapeEnv [] s₁ s₂ φ₁ φ₂ := by
-  intro φ₁
-  induction φ₁ with
-  | eq a₁ b₁ =>
-      intro φ₂ env₁ env₂ s₁ s₂ heq hfree hbound
-      cases φ₂ <;> simp only [toSOCanonB0] at heq <;> try contradiction
-      rename_i a₂ b₂; simp only [SOCanonB0.eq.injEq] at heq
-      intro ρ L _
-      rw [numTerm_toSOCanon_evalSub a₁ a₂ env₁ env₂ s₁ s₂ heq.1
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega)
-            y (by dsimp [SigmaB0Form.maxVar] at hy ⊢; omega)) ρ L,
-        numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ heq.2
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega)
-            y (by dsimp [SigmaB0Form.maxVar] at hy ⊢; omega)) ρ L]
-  | le a₁ b₁ =>
-      intro φ₂ env₁ env₂ s₁ s₂ heq hfree hbound
-      cases φ₂ <;> simp only [toSOCanonB0] at heq <;> try contradiction
-      rename_i a₂ b₂; simp only [SOCanonB0.le.injEq] at heq
-      intro ρ L _
-      rw [numTerm_toSOCanon_evalSub a₁ a₂ env₁ env₂ s₁ s₂ heq.1
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega)
-            y (by dsimp [SigmaB0Form.maxVar] at hy ⊢; omega)) ρ L,
-        numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ heq.2
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega)
-            y (by dsimp [SigmaB0Form.maxVar] at hy ⊢; omega)) ρ L]
-  | lt a₁ b₁ =>
-      intro φ₂ env₁ env₂ s₁ s₂ heq hfree hbound
-      cases φ₂ <;> simp only [toSOCanonB0] at heq <;> try contradiction
-      rename_i a₂ b₂; simp only [SOCanonB0.lt.injEq] at heq
-      intro ρ L _
-      rw [numTerm_toSOCanon_evalSub a₁ a₂ env₁ env₂ s₁ s₂ heq.1
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega)
-            y (by dsimp [SigmaB0Form.maxVar] at hy ⊢; omega)) ρ L,
-        numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ heq.2
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega)
-            y (by dsimp [SigmaB0Form.maxVar] at hy ⊢; omega)) ρ L]
-  | mem t₁ X₁ =>
-      intro φ₂ env₁ env₂ s₁ s₂ heq hfree hbound
-      cases φ₂ <;> simp only [toSOCanonB0] at heq <;> try contradiction
-      rename_i t₂ X₂; simp only [SOCanonB0.mem.injEq] at heq
-      exact ⟨heq.2.2, fun ρ L _ => numTerm_toSOCanon_evalSub t₁ t₂ env₁ env₂ s₁ s₂ heq.1
-        (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega))
-        (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega)
-          y (by dsimp [SigmaB0Form.maxVar] at hy ⊢; omega)) ρ L⟩
-  | const b₁ =>
-      intro φ₂ _ _ _ _ heq _ _
-      cases φ₂ <;> simp only [toSOCanonB0] at heq <;> try contradiction
-      simp only [SOCanonB0.const.injEq] at heq; exact heq
-  | neg _ ih =>
-      intro φ₂ env₁ env₂ s₁ s₂ heq hfree hbound
-      cases φ₂ <;> simp only [toSOCanonB0] at heq <;> try contradiction
-      simp only [SOCanonB0.neg.injEq] at heq; exact ih _ env₁ env₂ s₁ s₂ heq hfree hbound
-  | and _ _ ih1 ih2 =>
-      intro φ₂ env₁ env₂ s₁ s₂ heq hfree hbound
-      cases φ₂ <;> simp only [toSOCanonB0] at heq <;> try contradiction
-      simp only [SOCanonB0.and.injEq] at heq
-      exact ⟨ih1 _ env₁ env₂ s₁ s₂ heq.1
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar]; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar]; omega) y (by dsimp [SigmaB0Form.maxVar]; omega)),
-        ih2 _ env₁ env₂ s₁ s₂ heq.2
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar]; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar]; omega) y (by dsimp [SigmaB0Form.maxVar]; omega))⟩
-  | or _ _ ih1 ih2 =>
-      intro φ₂ env₁ env₂ s₁ s₂ heq hfree hbound
-      cases φ₂ <;> simp only [toSOCanonB0] at heq <;> try contradiction
-      simp only [SOCanonB0.or.injEq] at heq
-      exact ⟨ih1 _ env₁ env₂ s₁ s₂ heq.1
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar]; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar]; omega) y (by dsimp [SigmaB0Form.maxVar]; omega)),
-        ih2 _ env₁ env₂ s₁ s₂ heq.2
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar]; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar]; omega) y (by dsimp [SigmaB0Form.maxVar]; omega))⟩
-  | bAll x₁ b₁ body₁ ih =>
-      intro φ₂ env₁ env₂ s₁ s₂ heq hfree hbound
-      cases φ₂ <;> simp only [toSOCanonB0] at heq <;> try contradiction
-      rename_i x₂ b₂ body₂; simp only [SOCanonB0.bAll.injEq] at heq
-      refine ⟨fun ρ L _ => numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ heq.1
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega)
-            y (by dsimp [SigmaB0Form.maxVar] at hy ⊢; omega)) ρ L, fun arg => ?_⟩
-      refine ih body₂ (pushDBEnv x₁ env₁) (pushDBEnv x₂ env₂)
-        (updateEnv s₁ x₁ arg) (updateEnv s₂ x₂ arg) heq.2 ?_ ?_
-      · intro u hu h1 h2 ρ L
-        by_cases hux : u = x₁
-        · simp [pushDBEnv, hux] at h1
-        · by_cases hvx : u = x₂
-          · simp [pushDBEnv, hvx] at h2
-          · simp only [pushDBEnv, hux, hvx, ↓reduceIte] at h1 h2
-            cases e1 : env₁ u <;> rw [e1] at h1 <;> simp at h1
-            cases e2 : env₂ u <;> rw [e2] at h2 <;> simp at h2
-            simp only [updateEnv_ne _ _ hux, updateEnv_ne _ _ hvx]
-            exact hfree u (by dsimp [SigmaB0Form.maxVar]; omega) e1 e2 ρ L
-      · intro u hu v hv k h1 h2 ρ L
-        by_cases hux : u = x₁ <;> by_cases hvx : v = x₂
-        · subst hux hvx; simp only [updateEnv_same]
-        · simp [pushDBEnv, hux] at h1; cases h1
-          simp only [pushDBEnv, hvx, ↓reduceIte] at h2
-          cases e2 : env₂ v <;> rw [e2] at h2 <;> simp at h2
-        · simp [pushDBEnv, hvx] at h2; cases h2
-          simp only [pushDBEnv, hux, ↓reduceIte] at h1
-          cases e1 : env₁ u <;> rw [e1] at h1 <;> simp at h1
-        · simp only [pushDBEnv, hux, hvx, ↓reduceIte] at h1 h2
-          cases e1 : env₁ u <;> rw [e1] at h1 <;> simp at h1
-          cases e2 : env₂ v <;> rw [e2] at h2 <;> simp at h2
-          have hveq : _ = _ := Nat.succ.inj (h1.trans h2.symm)
-          rw [← hveq] at e2
-          simp only [updateEnv_ne _ _ hux, updateEnv_ne _ _ hvx]
-          exact hbound u (by dsimp [SigmaB0Form.maxVar]; omega) v (by dsimp [SigmaB0Form.maxVar]; omega) _ e1 e2 ρ L
-  | bEx x₁ b₁ body₁ ih =>
-      intro φ₂ env₁ env₂ s₁ s₂ heq hfree hbound
-      cases φ₂ <;> simp only [toSOCanonB0] at heq <;> try contradiction
-      rename_i x₂ b₂ body₂; simp only [SOCanonB0.bEx.injEq] at heq
-      refine ⟨fun ρ L _ => numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ heq.1
-          (fun x hx => hfree x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega))
-          (fun x hx y hy => hbound x (by dsimp [SigmaB0Form.maxVar] at hx ⊢; omega)
-            y (by dsimp [SigmaB0Form.maxVar] at hy ⊢; omega)) ρ L, fun arg => ?_⟩
-      refine ih body₂ (pushDBEnv x₁ env₁) (pushDBEnv x₂ env₂)
-        (updateEnv s₁ x₁ arg) (updateEnv s₂ x₂ arg) heq.2 ?_ ?_
-      · intro u hu h1 h2 ρ L
-        by_cases hux : u = x₁
-        · simp [pushDBEnv, hux] at h1
-        · by_cases hvx : u = x₂
-          · simp [pushDBEnv, hvx] at h2
-          · simp only [pushDBEnv, hux, hvx, ↓reduceIte] at h1 h2
-            cases e1 : env₁ u <;> rw [e1] at h1 <;> simp at h1
-            cases e2 : env₂ u <;> rw [e2] at h2 <;> simp at h2
-            simp only [updateEnv_ne _ _ hux, updateEnv_ne _ _ hvx]
-            exact hfree u (by dsimp [SigmaB0Form.maxVar]; omega) e1 e2 ρ L
-      · intro u hu v hv k h1 h2 ρ L
-        by_cases hux : u = x₁ <;> by_cases hvx : v = x₂
-        · subst hux hvx; simp only [updateEnv_same]
-        · simp [pushDBEnv, hux] at h1; cases h1
-          simp only [pushDBEnv, hvx, ↓reduceIte] at h2
-          cases e2 : env₂ v <;> rw [e2] at h2 <;> simp at h2
-        · simp [pushDBEnv, hvx] at h2; cases h2
-          simp only [pushDBEnv, hux, ↓reduceIte] at h1
-          cases e1 : env₁ u <;> rw [e1] at h1 <;> simp at h1
-        · simp only [pushDBEnv, hux, hvx, ↓reduceIte] at h1 h2
-          cases e1 : env₁ u <;> rw [e1] at h1 <;> simp at h1
-          cases e2 : env₂ v <;> rw [e2] at h2 <;> simp at h2
-          have hveq : _ = _ := Nat.succ.inj (h1.trans h2.symm)
-          rw [← hveq] at e2
-          simp only [updateEnv_ne _ _ hux, updateEnv_ne _ _ hvx]
-          exact hbound u (by dsimp [SigmaB0Form.maxVar]; omega) v (by dsimp [SigmaB0Form.maxVar]; omega) _ e1 e2 ρ L
+      SameArithShapeEnv [] s₁ s₂ φ₁ φ₂
+  | .eq a₁ b₁, φ₂, env₁, env₂, s₁, s₂, heq, hfree, hbound => by
+      cases φ₂ with
+      | eq a₂ b₂ =>
+          have hab := SOCanonB0.eq.inj heq; intro ρ L _
+          rw [numTerm_toSOCanon_evalSub a₁ a₂ env₁ env₂ s₁ s₂ hab.1
+              (fun x hx => hfree x (le_max_l hx)) (fun x hx y hy => hbound x (le_max_l hx) y (le_max_l hy)) ρ L,
+            numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ hab.2
+              (fun x hx => hfree x (le_max_r hx)) (fun x hx y hy => hbound x (le_max_r hx) y (le_max_r hy)) ρ L]
+      | _ => cases heq
+  | .le a₁ b₁, φ₂, env₁, env₂, s₁, s₂, heq, hfree, hbound => by
+      cases φ₂ with
+      | le a₂ b₂ =>
+          have hab := SOCanonB0.le.inj heq; intro ρ L _
+          rw [numTerm_toSOCanon_evalSub a₁ a₂ env₁ env₂ s₁ s₂ hab.1
+              (fun x hx => hfree x (le_max_l hx)) (fun x hx y hy => hbound x (le_max_l hx) y (le_max_l hy)) ρ L,
+            numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ hab.2
+              (fun x hx => hfree x (le_max_r hx)) (fun x hx y hy => hbound x (le_max_r hx) y (le_max_r hy)) ρ L]
+      | _ => cases heq
+  | .lt a₁ b₁, φ₂, env₁, env₂, s₁, s₂, heq, hfree, hbound => by
+      cases φ₂ with
+      | lt a₂ b₂ =>
+          have hab := SOCanonB0.lt.inj heq; intro ρ L _
+          rw [numTerm_toSOCanon_evalSub a₁ a₂ env₁ env₂ s₁ s₂ hab.1
+              (fun x hx => hfree x (le_max_l hx)) (fun x hx y hy => hbound x (le_max_l hx) y (le_max_l hy)) ρ L,
+            numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ hab.2
+              (fun x hx => hfree x (le_max_r hx)) (fun x hx y hy => hbound x (le_max_r hx) y (le_max_r hy)) ρ L]
+      | _ => cases heq
+  | .mem t₁ _, φ₂, env₁, env₂, s₁, s₂, heq, hfree, hbound => by
+      cases φ₂ with
+      | mem t₂ _ =>
+          have hm := SOCanonB0.mem.inj heq
+          exact ⟨hm.2.2, fun ρ L _ => numTerm_toSOCanon_evalSub t₁ t₂ env₁ env₂ s₁ s₂ hm.1 hfree hbound ρ L⟩
+      | _ => cases heq
+  | .const _, φ₂, _, _, _, _, heq, _, _ => by
+      cases φ₂ with
+      | const _ => exact SOCanonB0.const.inj heq
+      | _ => cases heq
+  | .neg φ₁, φ₂, env₁, env₂, s₁, s₂, heq, hfree, hbound => by
+      cases φ₂ with
+      | neg ψ₂ => exact b0Canon_eq_implies_sameArithShape φ₁ ψ₂ env₁ env₂ s₁ s₂ (SOCanonB0.neg.inj heq) hfree hbound
+      | _ => cases heq
+  | .and φ₁ ψ₁, φ₂, env₁, env₂, s₁, s₂, heq, hfree, hbound => by
+      cases φ₂ with
+      | and φ₂ ψ₂ =>
+          have hsp := SOCanonB0.and.inj heq
+          exact ⟨b0Canon_eq_implies_sameArithShape φ₁ φ₂ env₁ env₂ s₁ s₂ hsp.1
+              (fun x hx => hfree x (le_max_l hx)) (fun x hx y hy => hbound x (le_max_l hx) y (le_max_l hy)),
+            b0Canon_eq_implies_sameArithShape ψ₁ ψ₂ env₁ env₂ s₁ s₂ hsp.2
+              (fun x hx => hfree x (le_max_r hx)) (fun x hx y hy => hbound x (le_max_r hx) y (le_max_r hy))⟩
+      | _ => cases heq
+  | .or φ₁ ψ₁, φ₂, env₁, env₂, s₁, s₂, heq, hfree, hbound => by
+      cases φ₂ with
+      | or φ₂ ψ₂ =>
+          have hsp := SOCanonB0.or.inj heq
+          exact ⟨b0Canon_eq_implies_sameArithShape φ₁ φ₂ env₁ env₂ s₁ s₂ hsp.1
+              (fun x hx => hfree x (le_max_l hx)) (fun x hx y hy => hbound x (le_max_l hx) y (le_max_l hy)),
+            b0Canon_eq_implies_sameArithShape ψ₁ ψ₂ env₁ env₂ s₁ s₂ hsp.2
+              (fun x hx => hfree x (le_max_r hx)) (fun x hx y hy => hbound x (le_max_r hx) y (le_max_r hy))⟩
+      | _ => cases heq
+  | .bAll x₁ b₁ body₁, φ₂, env₁, env₂, s₁, s₂, heq, hfree, hbound => by
+      cases φ₂ with
+      | bAll x₂ b₂ body₂ =>
+          have hb := SOCanonB0.bAll.inj heq
+          refine ⟨fun ρ L _ => numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ hb.1
+              (fun x hx => hfree x (le_max_rl hx))
+              (fun x hx y hy => hbound x (le_max_rl hx) y (le_max_rl hy)) ρ L, fun arg => ?_⟩
+          exact b0Canon_eq_implies_sameArithShape body₁ body₂ (pushDBEnv x₁ env₁) (pushDBEnv x₂ env₂)
+            (updateEnv s₁ x₁ arg) (updateEnv s₂ x₂ arg) hb.2
+            (pushDBEnv_evalSub_free hfree (le_max_rr (Nat.le_refl body₁.maxVar)))
+            (pushDBEnv_evalSub_bound hbound
+              (le_max_rr (Nat.le_refl body₁.maxVar)) (le_max_rr (Nat.le_refl body₂.maxVar)))
+      | _ => cases heq
+  | .bEx x₁ b₁ body₁, φ₂, env₁, env₂, s₁, s₂, heq, hfree, hbound => by
+      cases φ₂ with
+      | bEx x₂ b₂ body₂ =>
+          have hb := SOCanonB0.bEx.inj heq
+          refine ⟨fun ρ L _ => numTerm_toSOCanon_evalSub b₁ b₂ env₁ env₂ s₁ s₂ hb.1
+              (fun x hx => hfree x (le_max_rl hx))
+              (fun x hx y hy => hbound x (le_max_rl hx) y (le_max_rl hy)) ρ L, fun arg => ?_⟩
+          exact b0Canon_eq_implies_sameArithShape body₁ body₂ (pushDBEnv x₁ env₁) (pushDBEnv x₂ env₂)
+            (updateEnv s₁ x₁ arg) (updateEnv s₂ x₂ arg) hb.2
+            (pushDBEnv_evalSub_free hfree (le_max_rr (Nat.le_refl body₁.maxVar)))
+            (pushDBEnv_evalSub_bound hbound
+              (le_max_rr (Nat.le_refl body₁.maxVar)) (le_max_rr (Nat.le_refl body₂.maxVar)))
+      | _ => cases heq
 
 /-- Canonicalization under empty environments is injective on `NumTerm`. -/
 theorem toSOCanonNum_none_inj {t₁ t₂ : NumTerm}
     (h : toSOCanonNum (fun _ => none) (fun _ => none) t₁ =
          toSOCanonNum (fun _ => none) (fun _ => none) t₂) : t₁ = t₂ := by
   induction t₁ generalizing t₂ with
-  | var x =>
-      cases t₂ with
-      | var _ => simp only [toSOCanonNum, SOCanonNum.nfvar.injEq] at h; subst h; rfl
-      | _ => simp only [toSOCanonNum] at h; cases h
-  | zero =>
-      cases t₂ with
-      | zero => rfl
-      | _ => simp only [toSOCanonNum] at h; cases h
-  | one =>
-      cases t₂ with
-      | one => rfl
-      | _ => simp only [toSOCanonNum] at h; cases h
-  | len X =>
-      cases t₂ with
-      | len _ => simp only [toSOCanonNum, SOCanonNum.sfvar.injEq] at h; subst h; rfl
-      | _ => simp only [toSOCanonNum] at h; cases h
+  | var _ => cases t₂ with | var _ => rw [SOCanonNum.nfvar.inj h] | _ => cases h
+  | zero => cases t₂ with | zero => rfl | _ => cases h
+  | one => cases t₂ with | one => rfl | _ => cases h
+  | len _ => cases t₂ with | len _ => rw [SOCanonNum.sfvar.inj h] | _ => cases h
   | add _ _ ih1 ih2 =>
       cases t₂ with
-      | add _ _ => simp only [toSOCanonNum, SOCanonNum.add.injEq] at h; rw [ih1 h.1, ih2 h.2]
-      | _ => simp only [toSOCanonNum] at h; cases h
+      | add _ _ => have hab := SOCanonNum.add.inj h; rw [ih1 hab.1, ih2 hab.2]
+      | _ => cases h
   | mul _ _ ih1 ih2 =>
       cases t₂ with
-      | mul _ _ => simp only [toSOCanonNum, SOCanonNum.mul.injEq] at h; rw [ih1 h.1, ih2 h.2]
-      | _ => simp only [toSOCanonNum] at h; cases h
+      | mul _ _ => have hab := SOCanonNum.mul.inj h; rw [ih1 hab.1, ih2 hab.2]
+      | _ => cases h
 
 private theorem toSOCanonNum_mapVar (renN : Nat → Nat) :
     ∀ (t : NumTerm) (envN₁ envN₂ envS : Nat → Option Nat),
@@ -466,13 +496,14 @@ private theorem toSOCanonNum_mapVar (renN : Nat → Nat) :
   | .var x, envN₁, envN₂, _, hN => by
       dsimp only [NumTerm.mapVar, toSOCanonNum]
       have ⟨h1, h2⟩ := hN x (Nat.le_refl _)
-      cases he : envN₂ x <;> simp only [h1, he]
-      rw [h2 he]
+      rw [h1]; cases he : envN₂ x
+      · rw [h2 he]
+      · rfl
   | .zero, _, _, _, _ | .one, _, _, _, _ | .len _, _, _, _, _ => rfl
   | .add a b, envN₁, envN₂, envS, hN | .mul a b, envN₁, envN₂, envS, hN => by
       dsimp only [NumTerm.mapVar, toSOCanonNum]
-      rw [toSOCanonNum_mapVar renN a envN₁ envN₂ envS (fun y hy => hN y (by dsimp [NumTerm.maxVar]; omega)),
-        toSOCanonNum_mapVar renN b envN₁ envN₂ envS (fun y hy => hN y (by dsimp [NumTerm.maxVar]; omega))]
+      rw [toSOCanonNum_mapVar renN a envN₁ envN₂ envS (fun y hy => hN y (le_max_l hy)),
+        toSOCanonNum_mapVar renN b envN₁ envN₂ envS (fun y hy => hN y (le_max_r hy))]
 
 private theorem toSOCanonNum_mapStr (renS : Nat → Nat) :
     ∀ (t : NumTerm) (envN envS₁ envS₂ : Nat → Option Nat),
@@ -482,12 +513,13 @@ private theorem toSOCanonNum_mapStr (renS : Nat → Nat) :
   | .len X, _, envS₁, envS₂, hS => by
       dsimp only [numTermMapStr, toSOCanonNum]
       have ⟨h1, h2⟩ := hS X (Nat.le_refl _)
-      cases he : envS₂ X <;> simp only [h1, he]
-      rw [h2 he]
+      rw [h1]; cases he : envS₂ X
+      · rw [h2 he]
+      · rfl
   | .add a b, envN, envS₁, envS₂, hS | .mul a b, envN, envS₁, envS₂, hS => by
       dsimp only [numTermMapStr, toSOCanonNum]
-      rw [toSOCanonNum_mapStr renS a envN envS₁ envS₂ (fun X hX => hS X (by dsimp [numTermMaxStrVar]; omega)),
-        toSOCanonNum_mapStr renS b envN envS₁ envS₂ (fun X hX => hS X (by dsimp [numTermMaxStrVar]; omega))]
+      rw [toSOCanonNum_mapStr renS a envN envS₁ envS₂ (fun X hX => hS X (le_max_l hX)),
+        toSOCanonNum_mapStr renS b envN envS₁ envS₂ (fun X hX => hS X (le_max_r hX))]
 
 private theorem b0Freshen_le_snd (ren : Nat → Nat) :
     ∀ (φ : SigmaB0Form) (n : Nat), n ≤ (SigmaB0Form.freshen ren n φ).2
@@ -506,26 +538,26 @@ private theorem toSOCanonB0_mapStr (renS : Nat → Nat) :
   | .le a b, envN, envS₁, envS₂, hS
   | .lt a b, envN, envS₁, envS₂, hS => by
       dsimp only [sigmaB0MapStr, toSOCanonB0]
-      rw [toSOCanonNum_mapStr renS a envN envS₁ envS₂ (fun X hX => hS X (by dsimp [sigmaB0MaxStrVar]; omega)),
-        toSOCanonNum_mapStr renS b envN envS₁ envS₂ (fun X hX => hS X (by dsimp [sigmaB0MaxStrVar]; omega))]
+      rw [toSOCanonNum_mapStr renS a envN envS₁ envS₂ (fun X hX => hS X (le_max_l hX)),
+        toSOCanonNum_mapStr renS b envN envS₁ envS₂ (fun X hX => hS X (le_max_r hX))]
   | .mem t X, envN, envS₁, envS₂, hS => by
       dsimp only [sigmaB0MapStr, toSOCanonB0]
-      have ⟨h1, h2⟩ := hS X (by dsimp [sigmaB0MaxStrVar]; omega)
-      rw [toSOCanonNum_mapStr renS t envN envS₁ envS₂ (fun U hU => hS U (by dsimp [sigmaB0MaxStrVar]; omega))]
-      cases he : envS₂ X <;> simp only [h1, he]
-      rw [h2 he]
+      have ⟨h1, h2⟩ := hS X (Nat.le_max_right _ _)
+      rw [toSOCanonNum_mapStr renS t envN envS₁ envS₂ (fun U hU => hS U (le_max_l hU)), h1]
+      cases he : envS₂ X
+      · rw [h2 he]
+      · rfl
   | .const _, _, _, _, _ => rfl
   | .neg φ, envN, envS₁, envS₂, hS =>
       congrArg SOCanonB0.neg (toSOCanonB0_mapStr renS φ envN envS₁ envS₂ hS)
   | .and φ ψ, envN, envS₁, envS₂, hS | .or φ ψ, envN, envS₁, envS₂, hS => by
       dsimp only [sigmaB0MapStr, toSOCanonB0]
-      rw [toSOCanonB0_mapStr renS φ envN envS₁ envS₂ (fun X hX => hS X (by dsimp [sigmaB0MaxStrVar]; omega)),
-        toSOCanonB0_mapStr renS ψ envN envS₁ envS₂ (fun X hX => hS X (by dsimp [sigmaB0MaxStrVar]; omega))]
+      rw [toSOCanonB0_mapStr renS φ envN envS₁ envS₂ (fun X hX => hS X (le_max_l hX)),
+        toSOCanonB0_mapStr renS ψ envN envS₁ envS₂ (fun X hX => hS X (le_max_r hX))]
   | .bAll x b φ, envN, envS₁, envS₂, hS | .bEx x b φ, envN, envS₁, envS₂, hS => by
       dsimp only [sigmaB0MapStr, toSOCanonB0]
-      rw [toSOCanonNum_mapStr renS b envN envS₁ envS₂ (fun X hX => hS X (by dsimp [sigmaB0MaxStrVar]; omega)),
-        toSOCanonB0_mapStr renS φ (pushDBEnv x envN) envS₁ envS₂
-          (fun X hX => hS X (by dsimp [sigmaB0MaxStrVar]; omega))]
+      rw [toSOCanonNum_mapStr renS b envN envS₁ envS₂ (fun X hX => hS X (le_max_l hX)),
+        toSOCanonB0_mapStr renS φ (pushDBEnv x envN) envS₁ envS₂ (fun X hX => hS X (le_max_r hX))]
 
 /-- Canonicalization `toSOCanonB0` commutes with capture-avoiding `freshen`. -/
 theorem toSOCanonB0_freshen :
@@ -539,12 +571,11 @@ theorem toSOCanonB0_freshen :
   | .le a b, renN, _, envN₁, envN₂, envS, _, hN, _
   | .lt a b, renN, _, envN₁, envN₂, envS, _, hN, _ => by
       dsimp only [SigmaB0Form.freshen, toSOCanonB0]
-      rw [toSOCanonNum_mapVar renN a envN₁ envN₂ envS (fun y hy => hN y (by dsimp [SigmaB0Form.maxVar]; omega)),
-        toSOCanonNum_mapVar renN b envN₁ envN₂ envS (fun y hy => hN y (by dsimp [SigmaB0Form.maxVar]; omega))]
+      rw [toSOCanonNum_mapVar renN a envN₁ envN₂ envS (fun y hy => hN y (le_max_l hy)),
+        toSOCanonNum_mapVar renN b envN₁ envN₂ envS (fun y hy => hN y (le_max_r hy))]
   | .mem t X, renN, _, envN₁, envN₂, envS, _, hN, _ => by
       dsimp only [SigmaB0Form.freshen, toSOCanonB0]
-      cases envS X <;> simp only [toSOCanonNum_mapVar renN t envN₁ envN₂ envS
-        (fun y hy => hN y (by dsimp [SigmaB0Form.maxVar]; omega))]
+      cases envS X <;> simp only [toSOCanonNum_mapVar renN t envN₁ envN₂ envS (fun y hy => hN y hy)]
   | .const _, _, _, _, _, _, _, _, _ => rfl
   | .neg φ, renN, nN, envN₁, envN₂, envS, hlt, hN, hb =>
       congrArg SOCanonB0.neg (toSOCanonB0_freshen φ renN nN envN₁ envN₂ envS hlt hN hb)
@@ -553,39 +584,20 @@ theorem toSOCanonB0_freshen :
       dsimp only [SigmaB0Form.freshen, toSOCanonB0]
       have hfst : nN ≤ (SigmaB0Form.freshen renN nN φ).2 := b0Freshen_le_snd renN φ nN
       rw [toSOCanonB0_freshen φ renN nN envN₁ envN₂ envS
-          (fun y hy => hlt y (by dsimp [SigmaB0Form.maxVar]; omega))
-          (fun y hy => hN y (by dsimp [SigmaB0Form.maxVar]; omega)) hb,
+          (fun y hy => hlt y (le_max_l hy)) (fun y hy => hN y (le_max_l hy)) hb,
         toSOCanonB0_freshen ψ renN _ envN₁ envN₂ envS
-          (fun y hy => Nat.lt_of_lt_of_le (hlt y (by dsimp [SigmaB0Form.maxVar]; omega)) hfst)
-          (fun y hy => hN y (by dsimp [SigmaB0Form.maxVar]; omega))
-          (fun y k hy => Nat.lt_of_lt_of_le (hb y k hy) hfst)]
+          (fun y hy => Nat.lt_of_lt_of_le (hlt y (le_max_r hy)) hfst)
+          (fun y hy => hN y (le_max_r hy)) (fun y k hy => Nat.lt_of_lt_of_le (hb y k hy) hfst)]
   | .bAll x b φ, renN, nN, envN₁, envN₂, envS, hlt, hN, hb
   | .bEx x b φ, renN, nN, envN₁, envN₂, envS, hlt, hN, hb => by
       dsimp only [SigmaB0Form.freshen, toSOCanonB0]
-      rw [toSOCanonNum_mapVar renN b envN₁ envN₂ envS (fun y hy => hN y (by dsimp [SigmaB0Form.maxVar]; omega))]
+      rw [toSOCanonNum_mapVar renN b envN₁ envN₂ envS (fun y hy => hN y (le_max_rl hy))]
       congr 1
       refine toSOCanonB0_freshen φ (updateEnv renN x nN) (nN + 1)
-        (pushDBEnv nN envN₁) (pushDBEnv x envN₂) envS ?_ ?_ ?_
-      · intro y hy
-        by_cases hyx : y = x
-        · subst hyx; simp [updateEnv_same]
-        · simp only [updateEnv_ne _ _ hyx]; exact Nat.lt_succ_of_lt (hlt y (by dsimp [SigmaB0Form.maxVar]; omega))
-      · intro y hy
-        by_cases hyx : y = x
-        · subst hyx; simp [pushDBEnv, updateEnv_same]
-        · simp only [updateEnv_ne _ _ hyx]
-          have hne : renN y ≠ nN := Nat.ne_of_lt (hlt y (by dsimp [SigmaB0Form.maxVar]; omega))
-          have ⟨h1, h2⟩ := hN y (by dsimp [SigmaB0Form.maxVar]; omega)
-          refine ⟨by simp [pushDBEnv, hne, hyx, h1], fun hnone => ?_⟩
-          simp only [pushDBEnv, hyx, ↓reduceIte] at hnone
-          cases e2 : envN₂ y <;> rw [e2] at hnone <;> simp at hnone
-          exact h2 e2
-      · intro y k hk
-        by_cases hyn : y = nN
-        · omega
-        · simp only [pushDBEnv, hyn, ↓reduceIte] at hk
-          cases hk' : envN₁ y <;> rw [hk'] at hk <;> simp at hk
-          exact Nat.lt_succ_of_lt (hb y _ hk')
+        (pushDBEnv nN envN₁) (pushDBEnv x envN₂) envS
+        (fun y hy => updateEnv_push_lt (fun _ => hlt y (le_max_rr hy)))
+        (fun y hy => updateEnv_push_rel (fun _ => hlt y (le_max_rr hy)) (fun _ => hN y (le_max_rr hy)))
+        (fun y k hk => pushDBEnv_lt_succ hb hk)
 
 /-- `SOFormula.freshen` never decreases fresh-variable counters. -/
 theorem soFreshen_le_snd (renN renS : Nat → Nat) :
@@ -631,81 +643,39 @@ theorem toSOCanonSO_freshen :
       dsimp only [SOFormula.freshen, toSOCanonSO]
       have hge := soFreshen_le_snd renN renS φ nN nS
       rw [toSOCanonSO_freshen φ renN renS nN nS envN₁ envN₂ envS₁ envS₂
-          (fun y hy => hltN y (by dsimp [SOFormula.maxNumVar]; omega))
-          (fun y hy => hN y (by dsimp [SOFormula.maxNumVar]; omega)) hbN
-          (fun X hX => hltS X (by dsimp [SOFormula.maxStrVar]; omega))
-          (fun X hX => hS X (by dsimp [SOFormula.maxStrVar]; omega)) hbS,
+          (fun y hy => hltN y (le_max_l hy)) (fun y hy => hN y (le_max_l hy)) hbN
+          (fun X hX => hltS X (le_max_l hX)) (fun X hX => hS X (le_max_l hX)) hbS,
         toSOCanonSO_freshen ψ renN renS _ _ envN₁ envN₂ envS₁ envS₂
-          (fun y hy => Nat.lt_of_lt_of_le (hltN y (by dsimp [SOFormula.maxNumVar]; omega)) hge.1)
-          (fun y hy => hN y (by dsimp [SOFormula.maxNumVar]; omega))
-          (fun y k hy => Nat.lt_of_lt_of_le (hbN y k hy) hge.1)
-          (fun X hX => Nat.lt_of_lt_of_le (hltS X (by dsimp [SOFormula.maxStrVar]; omega)) hge.2)
-          (fun X hX => hS X (by dsimp [SOFormula.maxStrVar]; omega))
-          (fun X k hX => Nat.lt_of_lt_of_le (hbS X k hX) hge.2)]
+          (fun y hy => Nat.lt_of_lt_of_le (hltN y (le_max_r hy)) hge.1)
+          (fun y hy => hN y (le_max_r hy)) (fun y k hy => Nat.lt_of_lt_of_le (hbN y k hy) hge.1)
+          (fun X hX => Nat.lt_of_lt_of_le (hltS X (le_max_r hX)) hge.2)
+          (fun X hX => hS X (le_max_r hX)) (fun X k hy => Nat.lt_of_lt_of_le (hbS X k hy) hge.2)]
   | .bAll x b φ, renN, renS, nN, nS, envN₁, envN₂, envS₁, envS₂, hltN, hN, hbN, hltS, hS, hbS
   | .bEx x b φ, renN, renS, nN, nS, envN₁, envN₂, envS₁, envS₂, hltN, hN, hbN, hltS, hS, hbS => by
       dsimp only [SOFormula.freshen, toSOCanonSO]
       rw [toSOCanonNum_mapVar renN (numTermMapStr renS b) envN₁ envN₂ envS₁
-          (fun y hy => hN y (by rw [numTermMapStr_maxVar] at hy; dsimp [SOFormula.maxNumVar]; omega)),
-        toSOCanonNum_mapStr renS b envN₂ envS₁ envS₂
-          (fun X hX => hS X (by dsimp [SOFormula.maxStrVar]; omega))]
+          (fun y hy => hN y (le_max_rl (by rw [numTermMapStr_maxVar] at hy; exact hy))),
+        toSOCanonNum_mapStr renS b envN₂ envS₁ envS₂ (fun X hX => hS X (le_max_l hX))]
       congr 1
       refine toSOCanonSO_freshen φ (updateEnv renN x nN) renS (nN + 1) nS
-        (pushDBEnv nN envN₁) (pushDBEnv x envN₂) envS₁ envS₂ ?_ ?_ ?_
-        (fun X hX => hltS X (by dsimp [SOFormula.maxStrVar]; omega))
-        (fun X hX => hS X (by dsimp [SOFormula.maxStrVar]; omega)) hbS
-      · intro y hy
-        by_cases hyx : y = x
-        · subst hyx; simp [updateEnv_same]
-        · simp only [updateEnv_ne _ _ hyx]; exact Nat.lt_succ_of_lt (hltN y (by dsimp [SOFormula.maxNumVar]; omega))
-      · intro y hy
-        by_cases hyx : y = x
-        · subst hyx; simp [pushDBEnv, updateEnv_same]
-        · simp only [updateEnv_ne _ _ hyx]
-          have hne : renN y ≠ nN := Nat.ne_of_lt (hltN y (by dsimp [SOFormula.maxNumVar]; omega))
-          have ⟨h1, h2⟩ := hN y (by dsimp [SOFormula.maxNumVar]; omega)
-          refine ⟨by simp [pushDBEnv, hne, hyx, h1], fun hnone => ?_⟩
-          simp only [pushDBEnv, hyx, ↓reduceIte] at hnone
-          cases e2 : envN₂ y <;> rw [e2] at hnone <;> simp at hnone
-          exact h2 e2
-      · intro y k hk
-        by_cases hyn : y = nN
-        · omega
-        · simp only [pushDBEnv, hyn, ↓reduceIte] at hk
-          cases hk' : envN₁ y <;> rw [hk'] at hk <;> simp at hk
-          exact Nat.lt_succ_of_lt (hbN y _ hk')
+        (pushDBEnv nN envN₁) (pushDBEnv x envN₂) envS₁ envS₂
+        (fun y hy => updateEnv_push_lt (fun _ => hltN y (le_max_rr hy)))
+        (fun y hy => updateEnv_push_rel (fun _ => hltN y (le_max_rr hy)) (fun _ => hN y (le_max_rr hy)))
+        (fun y k hk => pushDBEnv_lt_succ hbN hk)
+        (fun X hX => hltS X (le_max_r hX)) (fun X hX => hS X (le_max_r hX)) hbS
   | .exStr X t φ, renN, renS, nN, nS, envN₁, envN₂, envS₁, envS₂, hltN, hN, hbN, hltS, hS, hbS
   | .allStr X t φ, renN, renS, nN, nS, envN₁, envN₂, envS₁, envS₂, hltN, hN, hbN, hltS, hS, hbS => by
       dsimp only [SOFormula.freshen, toSOCanonSO]
       rw [toSOCanonNum_mapVar renN (numTermMapStr renS t) envN₁ envN₂ envS₁
-          (fun y hy => hN y (by rw [numTermMapStr_maxVar] at hy; dsimp [SOFormula.maxNumVar]; omega)),
-        toSOCanonNum_mapStr renS t envN₂ envS₁ envS₂
-          (fun X' hX' => hS X' (by dsimp [SOFormula.maxStrVar]; omega))]
+          (fun y hy => hN y (le_max_l (by rw [numTermMapStr_maxVar] at hy; exact hy))),
+        toSOCanonNum_mapStr renS t envN₂ envS₁ envS₂ (fun X' hX' => hS X' (le_max_rl hX'))]
       congr 1
       refine toSOCanonSO_freshen φ renN (updateEnv renS X nS) nN (nS + 1)
         envN₁ envN₂ (pushDBEnv nS envS₁) (pushDBEnv X envS₂)
-        (fun y hy => hltN y (by dsimp [SOFormula.maxNumVar]; omega))
-        (fun y hy => hN y (by dsimp [SOFormula.maxNumVar]; omega)) hbN ?_ ?_ ?_
-      · intro U hU
-        by_cases hUX : U = X
-        · subst hUX; simp [updateEnv_same]
-        · simp only [updateEnv_ne _ _ hUX]; exact Nat.lt_succ_of_lt (hltS U (by dsimp [SOFormula.maxStrVar]; omega))
-      · intro U hU
-        by_cases hUX : U = X
-        · subst hUX; simp [pushDBEnv, updateEnv_same]
-        · simp only [updateEnv_ne _ _ hUX]
-          have hne : renS U ≠ nS := Nat.ne_of_lt (hltS U (by dsimp [SOFormula.maxStrVar]; omega))
-          have ⟨h1, h2⟩ := hS U (by dsimp [SOFormula.maxStrVar]; omega)
-          refine ⟨by simp [pushDBEnv, hne, hUX, h1], fun hnone => ?_⟩
-          simp only [pushDBEnv, hUX, ↓reduceIte] at hnone
-          cases e2 : envS₂ U <;> rw [e2] at hnone <;> simp at hnone
-          exact h2 e2
-      · intro U k hk
-        by_cases hUn : U = nS
-        · omega
-        · simp only [pushDBEnv, hUn, ↓reduceIte] at hk
-          cases hk' : envS₁ U <;> rw [hk'] at hk <;> simp at hk
-          exact Nat.lt_succ_of_lt (hbS U _ hk')
+        (fun y hy => hltN y (le_max_r hy)) (fun y hy => hN y (le_max_r hy)) hbN
+        (fun U hU => updateEnv_push_lt (fun _ => hltS U (le_max_rr hU)))
+        (fun U hU => updateEnv_push_rel (fun _ => hltS U (le_max_rr hU)) (fun _ => hS U (le_max_rr hU)))
+        (fun U k hk => pushDBEnv_lt_succ hbS hk)
 
 private def openSOCanonNum (z d : Nat) : SOCanonNum → SOCanonNum
   | .nbvar k => if k = d then .nfvar z else .nbvar k
@@ -718,7 +688,7 @@ def openSOCanonB0 (z : Nat) : Nat → SOCanonB0 → SOCanonB0
   | d, .eq a b => .eq (openSOCanonNum z d a) (openSOCanonNum z d b)
   | d, .le a b => .le (openSOCanonNum z d a) (openSOCanonNum z d b)
   | d, .lt a b => .lt (openSOCanonNum z d a) (openSOCanonNum z d b)
-  | d, .mem t X r => .mem (openSOCanonNum z d t) X r
+  | d, .mem t X Xraw => .mem (openSOCanonNum z d t) X Xraw
   | _, .const b => .const b
   | d, .neg φ => .neg (openSOCanonB0 z d φ)
   | d, .and φ ψ => .and (openSOCanonB0 z d φ) (openSOCanonB0 z d ψ)
@@ -746,14 +716,11 @@ private theorem openSOCanonNum_noop {z d : Nat} {envN envS : Nat → Option Nat}
       cases hx : envN x with
       | none => rfl
       | some k =>
-          have hkd : k ≠ d := fun h => hmiss x (by simp [hx, h])
-          simp [openSOCanonNum, hkd]
+          have hkd : k ≠ d := fun h => hmiss x (h ▸ hx)
+          exact ite_eq_right hkd
   | .zero | .one => rfl
   | .len X => by dsimp only [toSOCanonNum]; cases envS X <;> rfl
-  | .add a b => by
-      dsimp only [toSOCanonNum, openSOCanonNum]
-      rw [openSOCanonNum_noop hmiss a, openSOCanonNum_noop hmiss b]
-  | .mul a b => by
+  | .add a b | .mul a b => by
       dsimp only [toSOCanonNum, openSOCanonNum]
       rw [openSOCanonNum_noop hmiss a, openSOCanonNum_noop hmiss b]
 
@@ -761,41 +728,20 @@ private theorem openSOCanonB0_noop {z : Nat} :
     ∀ (φ : SigmaB0Form) (d : Nat) (envN envS : Nat → Option Nat),
       (∀ u, envN u ≠ some d) →
       openSOCanonB0 z d (toSOCanonB0 envN envS φ) = toSOCanonB0 envN envS φ
-  | .eq a b, d, envN, envS, h => by
-      dsimp only [toSOCanonB0, openSOCanonB0]; rw [openSOCanonNum_noop h a, openSOCanonNum_noop h b]
-  | .le a b, d, envN, envS, h => by
-      dsimp only [toSOCanonB0, openSOCanonB0]; rw [openSOCanonNum_noop h a, openSOCanonNum_noop h b]
-  | .lt a b, d, envN, envS, h => by
+  | .eq a b, d, envN, envS, h | .le a b, d, envN, envS, h | .lt a b, d, envN, envS, h => by
       dsimp only [toSOCanonB0, openSOCanonB0]; rw [openSOCanonNum_noop h a, openSOCanonNum_noop h b]
   | .mem t X, d, envN, envS, h => by
       dsimp only [toSOCanonB0]
       cases envS X <;> simp only [openSOCanonB0, openSOCanonNum_noop h t]
   | .const _, _, _, _, _ => rfl
   | .neg φ, d, envN, envS, h => congrArg SOCanonB0.neg (openSOCanonB0_noop φ d envN envS h)
-  | .and φ ψ, d, envN, envS, h => by
+  | .and φ ψ, d, envN, envS, h | .or φ ψ, d, envN, envS, h => by
       dsimp only [toSOCanonB0, openSOCanonB0]
       rw [openSOCanonB0_noop φ d envN envS h, openSOCanonB0_noop ψ d envN envS h]
-  | .or φ ψ, d, envN, envS, h => by
+  | .bAll y b φ, d, envN, envS, h | .bEx y b φ, d, envN, envS, h => by
       dsimp only [toSOCanonB0, openSOCanonB0]
-      rw [openSOCanonB0_noop φ d envN envS h, openSOCanonB0_noop ψ d envN envS h]
-  | .bAll y b φ, d, envN, envS, h => by
-      dsimp only [toSOCanonB0, openSOCanonB0]
-      rw [openSOCanonNum_noop h b, openSOCanonB0_noop φ (d + 1) (pushDBEnv y envN) envS ?_]
-      intro u hu
-      by_cases huy : u = y
-      · simp [pushDBEnv, huy] at hu
-      · simp only [pushDBEnv, huy, ↓reduceIte] at hu
-        cases h1 : envN u <;> rw [h1] at hu <;> simp at hu
-        exact h u (by simp [h1, hu])
-  | .bEx y b φ, d, envN, envS, h => by
-      dsimp only [toSOCanonB0, openSOCanonB0]
-      rw [openSOCanonNum_noop h b, openSOCanonB0_noop φ (d + 1) (pushDBEnv y envN) envS ?_]
-      intro u hu
-      by_cases huy : u = y
-      · simp [pushDBEnv, huy] at hu
-      · simp only [pushDBEnv, huy, ↓reduceIte] at hu
-        cases h1 : envN u <;> rw [h1] at hu <;> simp at hu
-        exact h u (by simp [h1, hu])
+      rw [openSOCanonNum_noop h b,
+        openSOCanonB0_noop φ (d + 1) (pushDBEnv y envN) envS (pushDBEnv_ne_some_succ h)]
 
 private theorem openSOCanon_noop {z : Nat} :
     ∀ (φ : SOFormula) (d : Nat) (envN envS : Nat → Option Nat),
@@ -803,34 +749,13 @@ private theorem openSOCanon_noop {z : Nat} :
       openSOCanon z d (toSOCanonSO envN envS φ) = toSOCanonSO envN envS φ
   | .s0 φ, d, envN, envS, h => congrArg SOCanon.s0 (openSOCanonB0_noop φ d envN envS h)
   | .neg φ, d, envN, envS, h => congrArg SOCanon.neg (openSOCanon_noop φ d envN envS h)
-  | .and φ ψ, d, envN, envS, h => by
+  | .and φ ψ, d, envN, envS, h | .or φ ψ, d, envN, envS, h | .imp φ ψ, d, envN, envS, h => by
       dsimp only [toSOCanonSO, openSOCanon]; rw [openSOCanon_noop φ d envN envS h, openSOCanon_noop ψ d envN envS h]
-  | .or φ ψ, d, envN, envS, h => by
-      dsimp only [toSOCanonSO, openSOCanon]; rw [openSOCanon_noop φ d envN envS h, openSOCanon_noop ψ d envN envS h]
-  | .imp φ ψ, d, envN, envS, h => by
-      dsimp only [toSOCanonSO, openSOCanon]; rw [openSOCanon_noop φ d envN envS h, openSOCanon_noop ψ d envN envS h]
-  | .bAll y b φ, d, envN, envS, h => by
+  | .bAll y b φ, d, envN, envS, h | .bEx y b φ, d, envN, envS, h => by
       dsimp only [toSOCanonSO, openSOCanon]
-      rw [openSOCanonNum_noop h b, openSOCanon_noop φ (d + 1) (pushDBEnv y envN) envS ?_]
-      intro u hu
-      by_cases huy : u = y
-      · simp [pushDBEnv, huy] at hu
-      · simp only [pushDBEnv, huy, ↓reduceIte] at hu
-        cases h1 : envN u <;> rw [h1] at hu <;> simp at hu
-        exact h u (by simp [h1, hu])
-  | .bEx y b φ, d, envN, envS, h => by
-      dsimp only [toSOCanonSO, openSOCanon]
-      rw [openSOCanonNum_noop h b, openSOCanon_noop φ (d + 1) (pushDBEnv y envN) envS ?_]
-      intro u hu
-      by_cases huy : u = y
-      · simp [pushDBEnv, huy] at hu
-      · simp only [pushDBEnv, huy, ↓reduceIte] at hu
-        cases h1 : envN u <;> rw [h1] at hu <;> simp at hu
-        exact h u (by simp [h1, hu])
-  | .exStr X t φ, d, envN, envS, h => by
-      dsimp only [toSOCanonSO, openSOCanon]
-      rw [openSOCanonNum_noop h t, openSOCanon_noop φ d envN (pushDBEnv X envS) h]
-  | .allStr X t φ, d, envN, envS, h => by
+      rw [openSOCanonNum_noop h b,
+        openSOCanon_noop φ (d + 1) (pushDBEnv y envN) envS (pushDBEnv_ne_some_succ h)]
+  | .exStr X t φ, d, envN, envS, h | .allStr X t φ, d, envN, envS, h => by
       dsimp only [toSOCanonSO, openSOCanon]
       rw [openSOCanonNum_noop h t, openSOCanon_noop φ d envN (pushDBEnv X envS) h]
 
@@ -843,54 +768,72 @@ private structure OpenNRel (x z d : Nat) (envN envN' : Nat → Option Nat) : Pro
 private theorem openNRel_push_shadow {x z d : Nat} {envN envN' : Nat → Option Nat}
     (h : OpenNRel x z d envN envN') :
     pushDBEnv x envN' = pushDBEnv x envN ∧ ∀ u, pushDBEnv x envN u ≠ some (d + 1) := by
-  refine ⟨?_, ?_⟩
-  · funext u
-    by_cases hux : u = x
-    · simp [pushDBEnv, hux]
+  refine ⟨funext fun u => ?_, fun u hu => ?_⟩
+  · by_cases hux : u = x
+    · rw [hux, pushDBEnv_self, pushDBEnv_self]
     · rcases h.hag u with ⟨hx, _⟩ | heq
       · exact absurd hx hux
-      · simp [pushDBEnv, hux, heq]
-  · intro u hu
-    by_cases hux : u = x
-    · simp [pushDBEnv, hux] at hu
-    · simp only [pushDBEnv, hux, ↓reduceIte] at hu
-      cases e : envN u <;> rw [e] at hu <;> simp at hu
-      exact hux (h.huniq u (by rw [e, hu]))
+      · rw [pushDBEnv_ne envN' hux, pushDBEnv_ne envN hux, heq]
+  · have ⟨hux, e⟩ := pushDBEnv_eq_some_succ hu
+    exact hux (h.huniq u e)
 
 private theorem openNRel_push {x z d y : Nat} {envN envN' : Nat → Option Nat}
     (h : OpenNRel x z d envN envN') (hyx : y ≠ x) (hyz : y ≠ z) :
     OpenNRel x z (d + 1) (pushDBEnv y envN) (pushDBEnv y envN') where
-  hz := by simp [pushDBEnv, Ne.symm hyz, h.hz]
-  huniq u hu := by
-    by_cases huy : u = y
-    · simp [pushDBEnv, huy] at hu
-    · simp only [pushDBEnv, huy, ↓reduceIte] at hu
-      cases e : envN u <;> rw [e] at hu <;> simp at hu
-      exact h.huniq u (by rw [e, hu])
+  hz := by rw [pushDBEnv_ne envN' hyz.symm, h.hz]; rfl
+  huniq u hu := h.huniq u (pushDBEnv_eq_some_succ hu).2
   hx hpx := by
-    have hxy : x ≠ y := Ne.symm hyx
-    simp only [pushDBEnv, hxy, ↓reduceIte] at hpx
-    cases e : envN x <;> rw [e] at hpx <;> simp at hpx
-    simp [pushDBEnv, hxy, h.hx (by rw [e, hpx])]
+    have ⟨_, e⟩ := pushDBEnv_eq_some_succ hpx
+    rw [pushDBEnv_ne envN' (Ne.symm hyx), h.hx e]; rfl
   hag u := by
     by_cases huy : u = y
-    · right; simp [pushDBEnv, huy]
+    · right; rw [huy, pushDBEnv_self, pushDBEnv_self]
     · by_cases hux : u = x
       · subst hux
         by_cases hdx : envN u = some d
-        · left; exact ⟨rfl, by simp [pushDBEnv, huy, hdx]⟩
+        · left; exact ⟨rfl, by rw [pushDBEnv_ne envN huy, hdx]; rfl⟩
         · right
           rcases h.hag u with ⟨_, hd⟩ | heq
           · exact absurd hd hdx
-          · simp [pushDBEnv, huy, heq]
+          · rw [pushDBEnv_ne envN' huy, pushDBEnv_ne envN huy, heq]
       · right
         rcases h.hag u with ⟨hx, _⟩ | heq
         · exact absurd hx hux
-        · simp [pushDBEnv, huy, heq]
+        · rw [pushDBEnv_ne envN' huy, pushDBEnv_ne envN huy, heq]
 
 /-- Restrict a de-Bruijn environment to variables strictly below `M`. -/
 def restrictDBEnv (M : Nat) (env : Nat → Option Nat) (y : Nat) : Option Nat :=
   if y < M then env y else none
+
+private theorem restrictDBEnv_pos {M y : Nat} (env : Nat → Option Nat) (h : y < M) :
+    restrictDBEnv M env y = env y :=
+  ite_eq_left h
+
+private theorem restrictDBEnv_neg {M y : Nat} (env : Nat → Option Nat) (h : ¬ y < M) :
+    restrictDBEnv M env y = none :=
+  ite_eq_right h
+
+private theorem restrictDBEnv_eq_some {M y k : Nat} {env : Nat → Option Nat}
+    (h : restrictDBEnv M env y = some k) : y < M ∧ env y = some k := by
+  by_cases hlt : y < M
+  · rw [restrictDBEnv_pos env hlt] at h; exact ⟨hlt, h⟩
+  · rw [restrictDBEnv_neg env hlt] at h; cases h
+
+private theorem openNRel_restrict {x z d nextN : Nat} {envN envN' : Nat → Option Nat}
+    (h : OpenNRel x z d envN envN') (hxd : envN x = some d) (hxf : x < nextN) (hzf : z < nextN) :
+    OpenNRel x z d (restrictDBEnv nextN envN) (restrictDBEnv nextN envN') where
+  hz := by rw [restrictDBEnv_pos envN' hzf, h.hz]
+  huniq u hu := h.huniq u (restrictDBEnv_eq_some hu).2
+  hx _ := by rw [restrictDBEnv_pos envN' hxf, h.hx hxd]
+  hag u := by
+    by_cases hux : u = x
+    · subst hux; left; exact ⟨rfl, by rw [restrictDBEnv_pos envN hxf, hxd]⟩
+    · right
+      by_cases hlt : u < nextN
+      · rcases h.hag u with ⟨hx, _⟩ | heq
+        · exact absurd hx hux
+        · rw [restrictDBEnv_pos envN' hlt, restrictDBEnv_pos envN hlt, heq]
+      · rw [restrictDBEnv_neg envN' hlt, restrictDBEnv_neg envN hlt]
 
 /-- Decidable check whether free numeric variable `x` occurs in `t`. -/
 def numHasNumVar (x : Nat) : NumTerm → Bool
@@ -913,12 +856,18 @@ theorem toSOCanonNum_congr_envN :
       (∀ y, numHasNumVar y t = true → envN₁ y = envN₂ y) →
       toSOCanonNum envN₁ envS t = toSOCanonNum envN₂ envS t
   | .var x, envN₁, envN₂, _, h => by
-      dsimp only [toSOCanonNum]; rw [h x (by simp [numHasNumVar])]
+      dsimp only [toSOCanonNum]; rw [h x (beq_self_eq_true x)]
   | .zero, _, _, _, _ | .one, _, _, _, _ | .len _, _, _, _, _ => rfl
   | .add a b, envN₁, envN₂, envS, h | .mul a b, envN₁, envN₂, envS, h => by
       dsimp only [toSOCanonNum]
-      rw [toSOCanonNum_congr_envN a envN₁ envN₂ envS (fun y hy => h y (by simp [numHasNumVar, hy])),
-        toSOCanonNum_congr_envN b envN₁ envN₂ envS (fun y hy => h y (by simp [numHasNumVar, hy]))]
+      rw [toSOCanonNum_congr_envN a envN₁ envN₂ envS (fun y hy => h y (Bool.or_eq_true_iff.mpr (Or.inl hy))),
+        toSOCanonNum_congr_envN b envN₁ envN₂ envS (fun y hy => h y (Bool.or_eq_true_iff.mpr (Or.inr hy)))]
+
+private theorem pushDBEnv_congr_aux {x y : Nat} {env₁ env₂ : Nat → Option Nat}
+    (h : y ≠ x → env₁ y = env₂ y) : pushDBEnv x env₁ y = pushDBEnv x env₂ y := by
+  by_cases hyx : y = x
+  · rw [hyx, pushDBEnv_self, pushDBEnv_self]
+  · rw [pushDBEnv_ne env₁ hyx, pushDBEnv_ne env₂ hyx, h hyx]
 
 /-- Congruence of `toSOCanonB0` on free numeric variables of `φ`. -/
 theorem toSOCanonB0_congr_free :
@@ -927,75 +876,65 @@ theorem toSOCanonB0_congr_free :
       toSOCanonB0 envN₁ envS φ = toSOCanonB0 envN₂ envS φ
   | .eq a b, envN₁, envN₂, envS, h | .le a b, envN₁, envN₂, envS, h | .lt a b, envN₁, envN₂, envS, h => by
       dsimp only [toSOCanonB0]
-      rw [toSOCanonNum_congr_envN a envN₁ envN₂ envS (fun y hy => h y (by simp [b0HasFreeNum, hy])),
-        toSOCanonNum_congr_envN b envN₁ envN₂ envS (fun y hy => h y (by simp [b0HasFreeNum, hy]))]
+      rw [toSOCanonNum_congr_envN a envN₁ envN₂ envS (fun y hy => h y (Bool.or_eq_true_iff.mpr (Or.inl hy))),
+        toSOCanonNum_congr_envN b envN₁ envN₂ envS (fun y hy => h y (Bool.or_eq_true_iff.mpr (Or.inr hy)))]
   | .mem t X, envN₁, envN₂, envS, h => by
       dsimp only [toSOCanonB0]
-      cases envS X <;> simp only [toSOCanonNum_congr_envN t envN₁ envN₂ envS
-        (fun y hy => h y (by simp [b0HasFreeNum, hy]))]
+      cases envS X <;> simp only [toSOCanonNum_congr_envN t envN₁ envN₂ envS (fun y hy => h y hy)]
   | .const _, _, _, _, _ => rfl
   | .neg φ, envN₁, envN₂, envS, h => congrArg SOCanonB0.neg (toSOCanonB0_congr_free φ envN₁ envN₂ envS h)
   | .and φ ψ, envN₁, envN₂, envS, h | .or φ ψ, envN₁, envN₂, envS, h => by
       dsimp only [toSOCanonB0]
-      rw [toSOCanonB0_congr_free φ envN₁ envN₂ envS (fun y hy => h y (by simp [b0HasFreeNum, hy])),
-        toSOCanonB0_congr_free ψ envN₁ envN₂ envS (fun y hy => h y (by simp [b0HasFreeNum, hy]))]
+      rw [toSOCanonB0_congr_free φ envN₁ envN₂ envS (fun y hy => h y (Bool.or_eq_true_iff.mpr (Or.inl hy))),
+        toSOCanonB0_congr_free ψ envN₁ envN₂ envS (fun y hy => h y (Bool.or_eq_true_iff.mpr (Or.inr hy)))]
   | .bAll x b φ, envN₁, envN₂, envS, h | .bEx x b φ, envN₁, envN₂, envS, h => by
       dsimp only [toSOCanonB0]
-      rw [toSOCanonNum_congr_envN b envN₁ envN₂ envS (fun y hy => h y (by simp [b0HasFreeNum, hy]))]
+      rw [toSOCanonNum_congr_envN b envN₁ envN₂ envS (fun y hy => h y (Bool.or_eq_true_iff.mpr (Or.inl hy)))]
       congr 1
       refine toSOCanonB0_congr_free φ (pushDBEnv x envN₁) (pushDBEnv x envN₂) envS fun y hy => ?_
-      by_cases hyx : y = x
-      · simp [pushDBEnv, hyx]
-      · have hyx' : (x == y) = false := beq_false_of_ne (Ne.symm hyx)
-        simp [pushDBEnv, hyx, h y (by simp [b0HasFreeNum, hyx', hy])]
+      refine pushDBEnv_congr_aux fun hyx => h y ?_
+      simp only [b0HasFreeNum, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
+      exact Or.inr ⟨(Ne.symm hyx), hy⟩
 
 /-- Every numeric variable occurring in `t` is bounded by `t.maxVar`. -/
 theorem numHasNumVar_le_maxVar :
     ∀ (t : NumTerm) (y : Nat), numHasNumVar y t = true → y ≤ t.maxVar
-  | .var x, y, h => by simp [numHasNumVar] at h; subst h; exact Nat.le_refl _
+  | .var _, y, h => by simp only [numHasNumVar, beq_iff_eq] at h; rw [h]; exact Nat.le_refl _
   | .add a b, y, h | .mul a b, y, h => by
-      simp only [numHasNumVar, Bool.or_eq_true] at h
-      dsimp only [NumTerm.maxVar]
-      rcases h with h | h
-      · exact Nat.le_trans (numHasNumVar_le_maxVar a y h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (numHasNumVar_le_maxVar b y h) (Nat.le_max_right _ _)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (numHasNumVar_le_maxVar a y h)
+      · exact le_max_r (numHasNumVar_le_maxVar b y h)
 
 /-- Every free numeric variable of `φ` is bounded by `φ.maxVar`. -/
 theorem b0HasFreeNum_le_maxVar :
     ∀ (φ : SigmaB0Form) (y : Nat), b0HasFreeNum y φ = true → y ≤ φ.maxVar
   | .eq a b, y, h | .le a b, y, h | .lt a b, y, h => by
-      simp only [b0HasFreeNum, Bool.or_eq_true] at h; dsimp only [SigmaB0Form.maxVar]
-      rcases h with h | h
-      · exact Nat.le_trans (numHasNumVar_le_maxVar a y h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (numHasNumVar_le_maxVar b y h) (Nat.le_max_right _ _)
-  | .mem t _, y, h => by
-      simp only [b0HasFreeNum] at h
-      exact Nat.le_trans (numHasNumVar_le_maxVar t y h) (by dsimp [SigmaB0Form.maxVar]; omega)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (numHasNumVar_le_maxVar a y h)
+      · exact le_max_r (numHasNumVar_le_maxVar b y h)
+  | .mem t _, y, h => numHasNumVar_le_maxVar t y h
   | .neg φ, y, h => b0HasFreeNum_le_maxVar φ y h
   | .and φ ψ, y, h | .or φ ψ, y, h => by
-      simp only [b0HasFreeNum, Bool.or_eq_true] at h; dsimp only [SigmaB0Form.maxVar]
-      rcases h with h | h
-      · exact Nat.le_trans (b0HasFreeNum_le_maxVar φ y h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (b0HasFreeNum_le_maxVar ψ y h) (Nat.le_max_right _ _)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (b0HasFreeNum_le_maxVar φ y h)
+      · exact le_max_r (b0HasFreeNum_le_maxVar ψ y h)
   | .bAll _ b φ, y, h | .bEx _ b φ, y, h => by
-      simp only [b0HasFreeNum, Bool.or_eq_true, Bool.and_eq_true] at h; dsimp only [SigmaB0Form.maxVar]
-      rcases h with h | ⟨_, h⟩
-      · exact Nat.le_trans (numHasNumVar_le_maxVar b y h) (by omega)
-      · exact Nat.le_trans (b0HasFreeNum_le_maxVar φ y h) (by omega)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_rl (numHasNumVar_le_maxVar b y h)
+      · exact le_max_rr (b0HasFreeNum_le_maxVar φ y (Bool.and_eq_true _ _ |>.mp h).2)
 
 private theorem numHasNumVar_mapVar (ren : Nat → Nat) :
     ∀ (t : NumTerm) (y : Nat), numHasNumVar y (t.mapVar ren) = true →
       ∃ u, u ≤ t.maxVar ∧ ren u = y ∧ numHasNumVar u t = true
   | .var x, y, h => by
       simp only [NumTerm.mapVar, numHasNumVar, beq_iff_eq] at h
-      exact ⟨x, Nat.le_refl _, h, by simp [numHasNumVar]⟩
+      exact ⟨x, Nat.le_refl _, h, beq_self_eq_true x⟩
   | .add a b, y, h | .mul a b, y, h => by
-      simp only [NumTerm.mapVar, numHasNumVar, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · obtain ⟨u, hle, heq, hu⟩ := numHasNumVar_mapVar ren a y h
-        exact ⟨u, Nat.le_trans hle (by dsimp [NumTerm.maxVar]; omega), heq, by simp [numHasNumVar, hu]⟩
+        exact ⟨u, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨u, hle, heq, hu⟩ := numHasNumVar_mapVar ren b y h
-        exact ⟨u, Nat.le_trans hle (by dsimp [NumTerm.maxVar]; omega), heq, by simp [numHasNumVar, hu]⟩
+        exact ⟨u, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
 
 /-- Free numeric variable preimage under `SigmaB0Form.freshen`. -/
 theorem b0HasFreeNum_freshen :
@@ -1003,107 +942,102 @@ theorem b0HasFreeNum_freshen :
       (∀ u ≤ φ.maxVar, ren u < n) →
       b0HasFreeNum y (SigmaB0Form.freshen ren n φ).1 = true →
       ∃ u ≤ φ.maxVar, ren u = y ∧ b0HasFreeNum u φ = true
-  | .eq a b, ren, n, y, _, h | .le a b, ren, n, y, _, h | .lt a b, ren, n, y, _, h => by
-      simp only [SigmaB0Form.freshen, b0HasFreeNum, Bool.or_eq_true] at h
-      rcases h with h | h
+  | .eq a b, ren, _, y, _, h | .le a b, ren, _, y, _, h | .lt a b, ren, _, y, _, h => by
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · obtain ⟨u, hle, heq, hu⟩ := numHasNumVar_mapVar ren a y h
-        exact ⟨u, by dsimp [SigmaB0Form.maxVar]; omega, heq, by simp [b0HasFreeNum, hu]⟩
+        exact ⟨u, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨u, hle, heq, hu⟩ := numHasNumVar_mapVar ren b y h
-        exact ⟨u, by dsimp [SigmaB0Form.maxVar]; omega, heq, by simp [b0HasFreeNum, hu]⟩
+        exact ⟨u, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
   | .mem t _, ren, _, y, _, h => by
-      simp only [SigmaB0Form.freshen, b0HasFreeNum] at h
       obtain ⟨u, hle, heq, hu⟩ := numHasNumVar_mapVar ren t y h
-      exact ⟨u, by dsimp [SigmaB0Form.maxVar]; omega, heq, by simp [b0HasFreeNum, hu]⟩
-  | .neg φ, ren, n, y, hlt, h =>
-      b0HasFreeNum_freshen φ ren n y hlt h
+      exact ⟨u, hle, heq, hu⟩
+  | .neg φ, ren, n, y, hlt, h => b0HasFreeNum_freshen φ ren n y hlt h
   | .and φ ψ, ren, n, y, hlt, h | .or φ ψ, ren, n, y, hlt, h => by
-      simp only [SigmaB0Form.freshen, b0HasFreeNum, Bool.or_eq_true] at h
       have hfst : n ≤ (SigmaB0Form.freshen ren n φ).2 := b0Freshen_le_snd ren φ n
-      rcases h with h | h
-      · obtain ⟨u, hle, heq, hu⟩ :=
-          b0HasFreeNum_freshen φ ren n y (fun u hu => hlt u (by dsimp [SigmaB0Form.maxVar]; omega)) h
-        exact ⟨u, by dsimp [SigmaB0Form.maxVar]; omega, heq, by simp [b0HasFreeNum, hu]⟩
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · obtain ⟨u, hle, heq, hu⟩ := b0HasFreeNum_freshen φ ren n y (fun u hu => hlt u (le_max_l hu)) h
+        exact ⟨u, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨u, hle, heq, hu⟩ := b0HasFreeNum_freshen ψ ren _ y
-          (fun u hu => Nat.lt_of_lt_of_le (hlt u (by dsimp [SigmaB0Form.maxVar]; omega)) hfst) h
-        exact ⟨u, by dsimp [SigmaB0Form.maxVar]; omega, heq, by simp [b0HasFreeNum, hu]⟩
+          (fun u hu => Nat.lt_of_lt_of_le (hlt u (le_max_r hu)) hfst) h
+        exact ⟨u, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
   | .bAll x b φ, ren, n, y, hlt, h | .bEx x b φ, ren, n, y, hlt, h => by
-      simp only [SigmaB0Form.freshen, b0HasFreeNum, Bool.or_eq_true, Bool.and_eq_true,
-        Bool.not_eq_true', beq_eq_false_iff_ne] at h
-      rcases h with h | ⟨hne, h⟩
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · obtain ⟨u, hle, heq, hu⟩ := numHasNumVar_mapVar ren b y h
-        exact ⟨u, by dsimp [SigmaB0Form.maxVar]; omega, heq, by simp [b0HasFreeNum, hu]⟩
-      · obtain ⟨u, hle, heq, hu⟩ := b0HasFreeNum_freshen φ (updateEnv ren x n) (n + 1) y (fun u hu => by
-          by_cases hux : u = x
-          · subst hux; simp [updateEnv_same]
-          · simp only [updateEnv_ne _ _ hux]
-            exact Nat.lt_succ_of_lt (hlt u (by dsimp [SigmaB0Form.maxVar]; omega))) h
-        have hux : u ≠ x := by
-          intro hux; subst hux; simp [updateEnv_same] at heq; exact hne heq
-        simp only [updateEnv_ne _ _ hux] at heq
-        exact ⟨u, by dsimp [SigmaB0Form.maxVar]; omega, heq, by simp [b0HasFreeNum, hux.symm, hu]⟩
+        exact ⟨u, le_max_rl hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
+      · have hne : n ≠ y := by
+          have := (Bool.and_eq_true _ _ |>.mp h).1
+          simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at this; exact this
+        obtain ⟨u, hle, heq, hu⟩ := b0HasFreeNum_freshen φ (updateEnv ren x n) (n + 1) y
+          (fun u hu => updateEnv_push_lt (fun _ => hlt u (le_max_rr hu)))
+          (Bool.and_eq_true _ _ |>.mp h).2
+        have hux : u ≠ x := fun he => hne (by rw [← he, updateEnv_same] at heq; exact heq)
+        rw [updateEnv_ne _ _ hux] at heq
+        refine ⟨u, le_max_rr hle, heq, Bool.or_eq_true_iff.mpr (Or.inr ?_)⟩
+        simp only [Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
+        exact ⟨hux.symm, hu⟩
 
 private theorem numHasNumVar_substNum_var (x z : Nat) :
     ∀ (t : NumTerm) (y : Nat), numHasNumVar y (t.substNum x (.var z)) = true →
       y = z ∨ (y ≠ x ∧ numHasNumVar y t = true)
   | .var u, y, h => by
       dsimp only [NumTerm.substNum] at h
-      by_cases hux : u = x <;> simp only [hux, ↓reduceIte, numHasNumVar, beq_iff_eq] at h
-      · left; exact h.symm
-      · subst h; right; exact ⟨fun he => hux he, by simp [numHasNumVar]⟩
+      by_cases hux : u = x
+      · rw [ite_eq_left hux] at h; simp only [numHasNumVar, beq_iff_eq] at h; exact Or.inl h.symm
+      · rw [ite_eq_right hux] at h; simp only [numHasNumVar, beq_iff_eq] at h; subst h
+        exact Or.inr ⟨hux, beq_self_eq_true u⟩
   | .add a b, y, h | .mul a b, y, h => by
-      simp only [NumTerm.substNum, numHasNumVar, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · rcases numHasNumVar_substNum_var x z a y h with rfl | ⟨hne, ha⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨hne, by simp [numHasNumVar, ha]⟩
+        · exact Or.inr ⟨hne, Bool.or_eq_true_iff.mpr (Or.inl ha)⟩
       · rcases numHasNumVar_substNum_var x z b y h with rfl | ⟨hne, hb⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨hne, by simp [numHasNumVar, hb]⟩
+        · exact Or.inr ⟨hne, Bool.or_eq_true_iff.mpr (Or.inr hb)⟩
 
 private theorem b0HasFreeNum_substNumRaw_var (x z : Nat) :
     ∀ (φ : SigmaB0Form) (y : Nat), b0HasFreeNum y (φ.substNumRaw x (.var z)) = true →
       y = z ∨ (y ≠ x ∧ b0HasFreeNum y φ = true)
   | .eq a b, y, h | .le a b, y, h | .lt a b, y, h => by
-      simp only [SigmaB0Form.substNumRaw, b0HasFreeNum, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · rcases numHasNumVar_substNum_var x z a y h with rfl | ⟨hne, ha⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨hne, by simp [b0HasFreeNum, ha]⟩
+        · exact Or.inr ⟨hne, Bool.or_eq_true_iff.mpr (Or.inl ha)⟩
       · rcases numHasNumVar_substNum_var x z b y h with rfl | ⟨hne, hb⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨hne, by simp [b0HasFreeNum, hb]⟩
+        · exact Or.inr ⟨hne, Bool.or_eq_true_iff.mpr (Or.inr hb)⟩
   | .mem t _, y, h => by
-      simp only [SigmaB0Form.substNumRaw, b0HasFreeNum] at h
       rcases numHasNumVar_substNum_var x z t y h with rfl | ⟨hne, ht⟩
       · exact Or.inl rfl
-      · exact Or.inr ⟨hne, by simp [b0HasFreeNum, ht]⟩
+      · exact Or.inr ⟨hne, ht⟩
   | .neg φ, y, h => b0HasFreeNum_substNumRaw_var x z φ y h
   | .and φ ψ, y, h | .or φ ψ, y, h => by
-      simp only [SigmaB0Form.substNumRaw, b0HasFreeNum, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · rcases b0HasFreeNum_substNumRaw_var x z φ y h with rfl | ⟨hne, h1⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨hne, by simp [b0HasFreeNum, h1]⟩
+        · exact Or.inr ⟨hne, Bool.or_eq_true_iff.mpr (Or.inl h1)⟩
       · rcases b0HasFreeNum_substNumRaw_var x z ψ y h with rfl | ⟨hne, h2⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨hne, by simp [b0HasFreeNum, h2]⟩
+        · exact Or.inr ⟨hne, Bool.or_eq_true_iff.mpr (Or.inr h2)⟩
   | .bAll w b φ, y, h | .bEx w b φ, y, h => by
-      by_cases hwx : w = x <;> simp only [SigmaB0Form.substNumRaw, hwx, ↓reduceIte,
-        b0HasFreeNum, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne] at h
-      · rcases h with h | ⟨hne, hφ⟩
-        · rcases numHasNumVar_substNum_var x z b y h with rfl | ⟨hyx, hb⟩
+      dsimp only [SigmaB0Form.substNumRaw] at h
+      by_cases hwx : w = x
+      · rw [ite_eq_left hwx] at h
+        rcases Bool.or_eq_true_iff.mp h with hb | hφ
+        · rcases numHasNumVar_substNum_var x z b y hb with rfl | ⟨hyx, hb'⟩
           · exact Or.inl rfl
-          · exact Or.inr ⟨hyx, by simp [b0HasFreeNum, hb]⟩
-        · have hyx : y ≠ x := fun he => hne (he.symm)
-          rw [hwx]
-          exact Or.inr ⟨hyx, by simp [b0HasFreeNum, hne, hφ]⟩
-      · rcases h with h | ⟨hne, hφ⟩
-        · rcases numHasNumVar_substNum_var x z b y h with rfl | ⟨hyx, hb⟩
+          · exact Or.inr ⟨hyx, Bool.or_eq_true_iff.mpr (Or.inl hb')⟩
+        · have ⟨hne, hφ'⟩ := Bool.and_eq_true _ _ |>.mp hφ
+          simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at hne
+          rw [hwx] at hne; exact Or.inr ⟨hne.symm, Bool.or_eq_true_iff.mpr (Or.inr hφ)⟩
+      · rw [ite_eq_right hwx] at h
+        rcases Bool.or_eq_true_iff.mp h with hb | hφ
+        · rcases numHasNumVar_substNum_var x z b y hb with rfl | ⟨hyx, hb'⟩
           · exact Or.inl rfl
-          · exact Or.inr ⟨hyx, by simp [b0HasFreeNum, hb]⟩
-        · rcases b0HasFreeNum_substNumRaw_var x z φ y hφ with rfl | ⟨hyx, hφ'⟩
+          · exact Or.inr ⟨hyx, Bool.or_eq_true_iff.mpr (Or.inl hb')⟩
+        · have ⟨hne, hφ'⟩ := Bool.and_eq_true _ _ |>.mp hφ
+          rcases b0HasFreeNum_substNumRaw_var x z φ y hφ' with rfl | ⟨hyx, hφ''⟩
           · exact Or.inl rfl
-          · exact Or.inr ⟨hyx, by simp [b0HasFreeNum, hne, hφ']⟩
+          · exact Or.inr ⟨hyx, Bool.or_eq_true_iff.mpr (Or.inr (Bool.and_eq_true _ _ |>.mpr ⟨hne, hφ''⟩))⟩
 
 private theorem toSOCanonNum_substNum_var {x z d : Nat} {envN envN' envS : Nat → Option Nat}
     (h : OpenNRel x z d envN envN') (hxd : envN x = some d) :
@@ -1112,15 +1046,15 @@ private theorem toSOCanonNum_substNum_var {x z d : Nat} {envN envN' envS : Nat �
   | .var u => by
       dsimp only [NumTerm.substNum]
       by_cases hux : u = x
-      · subst hux; simp only [↓reduceIte, toSOCanonNum, h.hz, hxd, openSOCanonNum]
-      · have heq : envN' u = envN u := by
-          rcases h.hag u with ⟨hx, _⟩ | heq; exact absurd hx hux; exact heq
-        simp only [hux, ↓reduceIte, toSOCanonNum, heq]
+      · subst hux; rw [ite_eq_left rfl]; dsimp only [toSOCanonNum]; rw [h.hz, hxd]; exact (ite_eq_left rfl).symm
+      · rw [ite_eq_right hux]
+        have heq : envN' u = envN u := (h.hag u).resolve_left fun ⟨hx, _⟩ => hux hx
+        dsimp only [toSOCanonNum]; rw [heq]
         cases e : envN u with
         | none => rfl
         | some k =>
-            have hkd : k ≠ d := fun hk => hux (h.huniq u (by rw [e, hk]))
-            simp [openSOCanonNum, hkd]
+            have hkd : k ≠ d := fun hk => hux (h.huniq u (hk ▸ e))
+            exact (ite_eq_right hkd).symm
   | .zero | .one => rfl
   | .len X => by dsimp only [NumTerm.substNum, toSOCanonNum]; cases envS X <;> rfl
   | .add a b | .mul a b => by
@@ -1137,7 +1071,7 @@ theorem toSOCanonB0_substNumRaw_unused :
     intro t; induction t with
     | var u =>
         intro x s h; simp only [numHasNumVar, beq_eq_false_iff_ne] at h
-        simp [NumTerm.substNum, h]
+        exact ite_eq_right h
     | zero | one | len _ => intro _ _ _; rfl
     | add a b ia ib =>
         intro x s h; simp only [numHasNumVar, Bool.or_eq_false_iff] at h
@@ -1150,11 +1084,9 @@ theorem toSOCanonB0_substNumRaw_unused :
       intro x s envN envS h; simp only [b0HasFreeNum, Bool.or_eq_false_iff] at h
       dsimp only [SigmaB0Form.substNumRaw]; rw [hterm a x s h.1, hterm b x s h.2]
   | mem t X =>
-      intro x s envN envS h; simp only [b0HasFreeNum] at h
-      dsimp only [SigmaB0Form.substNumRaw]; rw [hterm t x s h]
+      intro x s envN envS h; dsimp only [SigmaB0Form.substNumRaw]; rw [hterm t x s h]
   | const _ => intro _ _ _ _ _; rfl
-  | neg φ ih =>
-      intro x s envN envS h; exact congrArg SOCanonB0.neg (ih x s envN envS h)
+  | neg φ ih => intro x s envN envS h; exact congrArg SOCanonB0.neg (ih x s envN envS h)
   | and φ ψ i1 i2 | or φ ψ i1 i2 =>
       intro x s envN envS h; simp only [b0HasFreeNum, Bool.or_eq_false_iff] at h
       dsimp only [SigmaB0Form.substNumRaw, toSOCanonB0]; rw [i1 x s envN envS h.1, i2 x s envN envS h.2]
@@ -1164,11 +1096,9 @@ theorem toSOCanonB0_substNumRaw_unused :
         Bool.not_eq_false', beq_iff_eq] at h
       dsimp only [SigmaB0Form.substNumRaw]; rw [hterm b x s h.1]
       by_cases hyx : y = x
-      · simp [hyx]
-      · simp only [hyx, ↓reduceIte, toSOCanonB0]
-        rcases h.2 with hyx' | hf
-        · exact absurd hyx' hyx
-        · rw [ih x s (pushDBEnv y envN) envS hf]
+      · rw [ite_eq_left hyx]
+      · rw [ite_eq_right hyx]; dsimp only [toSOCanonB0]
+        rw [ih x s (pushDBEnv y envN) envS (h.2.resolve_left hyx)]
 
 private theorem toSOCanonB0_substNumRaw_var :
     ∀ (φ : SigmaB0Form) (x z d : Nat) (envN envN' envS : Nat → Option Nat),
@@ -1198,13 +1128,11 @@ private theorem toSOCanonB0_substNumRaw_var :
       by_cases hyx : y = x
       · subst hyx
         have ⟨hpush, hmiss⟩ := openNRel_push_shadow h
-        simp only [↓reduceIte, toSOCanonB0]
-        congr 1
+        rw [ite_eq_left rfl]; congr 1
         rw [hpush, openSOCanonB0_noop φ (d + 1) (pushDBEnv y envN) envS hmiss]
-      · have hyz : y ≠ z := by omega
-        simp only [hyx, ↓reduceIte, toSOCanonB0]
-        congr 1
-        have hxd' : pushDBEnv y envN x = some (d + 1) := by simp [pushDBEnv, Ne.symm hyx, hxd]
+      · have hyz : y ≠ z := Nat.ne_of_gt hybd
+        rw [ite_eq_right hyx]; congr 1
+        have hxd' : pushDBEnv y envN x = some (d + 1) := by rw [pushDBEnv_ne envN (Ne.symm hyx), hxd]; rfl
         exact toSOCanonB0_substNumRaw_var φ x z (d + 1) (pushDBEnv y envN) (pushDBEnv y envN') envS
           hbd (openNRel_push h hyx hyz) hxd'
 
@@ -1216,64 +1144,40 @@ private theorem toSOCanonB0_substNum_var_gen (φ : SigmaB0Form) (x z d : Nat)
   let nextN := max φ.maxVar (NumTerm.var z).maxVar + 1
   let eN := restrictDBEnv nextN envN
   let eN' := restrictDBEnv nextN envN'
-  have hzmax : z < nextN := by dsimp [nextN, NumTerm.maxVar]; omega
+  have hzmax : z < nextN := lt_succ_max_r (Nat.le_refl z)
   have hf := toSOCanonB0_freshen φ id nextN eN eN envS
-    (fun y hy => by dsimp [nextN]; omega)
-    (fun _ _ => ⟨rfl, fun _ => rfl⟩)
-    (fun y k hy => by by_cases hlt : y < nextN; exact hlt; simp [eN, restrictDBEnv, hlt] at hy)
+    (fun y hy => lt_succ_max_l hy) (fun _ _ => ⟨rfl, fun _ => rfl⟩)
+    (fun y k hy => (restrictDBEnv_eq_some hy).1)
   have hb := SigmaB0Form.freshen_boundVarsGe id φ nextN
-  have hcb : toSOCanonB0 envN envS φ = toSOCanonB0 eN envS φ := by
-    refine toSOCanonB0_congr_free φ envN eN envS fun y hy => ?_
-    have hlt : y < nextN := Nat.lt_of_le_of_lt (b0HasFreeNum_le_maxVar φ y hy) (by dsimp [nextN]; omega)
-    simp [eN, restrictDBEnv, hlt]
+  have hcb : toSOCanonB0 envN envS φ = toSOCanonB0 eN envS φ :=
+    toSOCanonB0_congr_free φ envN eN envS fun y hy =>
+      (restrictDBEnv_pos envN (lt_succ_max_l (b0HasFreeNum_le_maxVar φ y hy))).symm
   have hcb' : toSOCanonB0 envN' envS ((SigmaB0Form.freshen id nextN φ).1.substNumRaw x (.var z)) =
       toSOCanonB0 eN' envS ((SigmaB0Form.freshen id nextN φ).1.substNumRaw x (.var z)) := by
-    refine toSOCanonB0_congr_free _ envN' eN' envS fun y hy => ?_
-    have hlt : y < nextN := by
-      rcases b0HasFreeNum_substNumRaw_var x z (SigmaB0Form.freshen id nextN φ).1 y hy with rfl | ⟨_, hf'⟩
-      · exact hzmax
-      · obtain ⟨u, hle, heq, _⟩ := b0HasFreeNum_freshen φ id nextN y (fun u hu => by dsimp [nextN]; omega) hf'
-        subst heq; dsimp [nextN]; omega
-    simp [eN', restrictDBEnv, hlt]
+    refine toSOCanonB0_congr_free _ envN' eN' envS fun y hy => (restrictDBEnv_pos envN' ?_).symm
+    rcases b0HasFreeNum_substNumRaw_var x z (SigmaB0Form.freshen id nextN φ).1 y hy with rfl | ⟨_, hf'⟩
+    · exact hzmax
+    · obtain ⟨u, hle, heq, _⟩ := b0HasFreeNum_freshen φ id nextN y (fun u hu => lt_succ_max_l hu) hf'
+      rw [← heq]; exact lt_succ_max_l hle
   rw [hcb, hcb']
   by_cases hxlt : x < nextN
-  · have hr : OpenNRel x z d eN eN' :=
-      { hz := by simp [eN', restrictDBEnv, hzmax, h.hz]
-        huniq := fun u hu => by
-          by_cases hlt : u < nextN
-          · simp [eN, restrictDBEnv, hlt] at hu; exact h.huniq u hu
-          · simp [eN, restrictDBEnv, hlt] at hu
-        hx := fun _ => by simp [eN', restrictDBEnv, hxlt, h.hx hxd]
-        hag := fun u => by
-          by_cases hux : u = x
-          · subst hux; left; exact ⟨rfl, by simp [eN, restrictDBEnv, hxlt, hxd]⟩
-          · right
-            by_cases hlt : u < nextN
-            · rcases h.hag u with ⟨hx, _⟩ | heq; exact absurd hx hux
-              simp [eN, eN', restrictDBEnv, hlt, heq]
-            · simp [eN, eN', restrictDBEnv, hlt] }
-    have hxd' : eN x = some d := by simp [eN, restrictDBEnv, hxlt, hxd]
+  · have hxd' : eN x = some d := by dsimp only [eN]; rw [restrictDBEnv_pos envN hxlt, hxd]
     rw [toSOCanonB0_substNumRaw_var (SigmaB0Form.freshen id nextN φ).1 x z d eN eN' envS
-      (boundVarsGe_mono (by dsimp [NumTerm.maxVar, nextN]; omega) _ hb) hr hxd', hf]
+      (boundVarsGe_mono (Nat.succ_le_succ (Nat.le_max_right φ.maxVar z)) _ hb)
+      (openNRel_restrict h hxd hxlt hzmax) hxd', hf]
   · have hxfree : b0HasFreeNum x (SigmaB0Form.freshen id nextN φ).1 = false := by
       cases hfx : b0HasFreeNum x (SigmaB0Form.freshen id nextN φ).1
       · rfl
-      · obtain ⟨u, hle, heq, _⟩ := b0HasFreeNum_freshen φ id nextN x (fun u hu => by dsimp [nextN]; omega) hfx
-        exfalso; apply hxlt; subst heq; dsimp [nextN]; omega
-    have heqEnv : eN' = eN := by
-      funext u
+      · obtain ⟨u, hle, heq, _⟩ := b0HasFreeNum_freshen φ id nextN x (fun u hu => lt_succ_max_l hu) hfx
+        exact absurd (heq ▸ lt_succ_max_l hle) hxlt
+    have heqEnv : eN' = eN := funext fun u => by
       by_cases hlt : u < nextN
       · have hux : u ≠ x := fun he => hxlt (he ▸ hlt)
-        rcases h.hag u with ⟨hx, _⟩ | heq
-        · exact absurd hx hux
-        · simp [eN, eN', restrictDBEnv, hlt, heq]
-      · simp [eN, eN', restrictDBEnv, hlt]
-    have hmiss : ∀ u, eN u ≠ some d := by
-      intro u hu
-      by_cases hlt : u < nextN
-      · simp [eN, restrictDBEnv, hlt] at hu
-        exact hxlt ((h.huniq u hu) ▸ hlt)
-      · simp [eN, restrictDBEnv, hlt] at hu
+        have heq := (h.hag u).resolve_left fun ⟨hx, _⟩ => hux hx
+        dsimp only [eN, eN']; rw [restrictDBEnv_pos envN' hlt, restrictDBEnv_pos envN hlt, heq]
+      · dsimp only [eN, eN']; rw [restrictDBEnv_neg envN' hlt, restrictDBEnv_neg envN hlt]
+    have hmiss : ∀ u, eN u ≠ some d := fun u hu =>
+      hxlt ((h.huniq u (restrictDBEnv_eq_some hu).2) ▸ (restrictDBEnv_eq_some hu).1)
     rw [toSOCanonB0_substNumRaw_unused _ x (.var z) eN' envS hxfree, heqEnv, hf,
       openSOCanonB0_noop φ d eN envS hmiss]
 
@@ -1299,13 +1203,11 @@ private theorem toSOCanonSO_substNumRaw_var :
       by_cases hyx : y = x
       · subst hyx
         have ⟨hpush, hmiss⟩ := openNRel_push_shadow h
-        simp only [↓reduceIte, toSOCanonSO]
-        congr 1
+        rw [ite_eq_left rfl]; congr 1
         rw [hpush, openSOCanon_noop φ (d + 1) (pushDBEnv y envN) envS hmiss]
-      · have hyz : y ≠ z := by omega
-        simp only [hyx, ↓reduceIte, toSOCanonSO]
-        congr 1
-        have hxd' : pushDBEnv y envN x = some (d + 1) := by simp [pushDBEnv, Ne.symm hyx, hxd]
+      · have hyz : y ≠ z := Nat.ne_of_gt hybd
+        rw [ite_eq_right hyx]; congr 1
+        have hxd' : pushDBEnv y envN x = some (d + 1) := by rw [pushDBEnv_ne envN (Ne.symm hyx), hxd]; rfl
         exact toSOCanonSO_substNumRaw_var φ x z (d + 1) (pushDBEnv y envN) (pushDBEnv y envN') envS
           hbd (openNRel_push h hyx hyz) hxd'
   | .exStr X t φ, x, z, d, envN, envN', envS, ⟨_, hbd⟩, h, hxd
@@ -1385,11 +1287,11 @@ theorem toSOCanonNum_congr_envS :
       toSOCanonNum envN envS₁ t = toSOCanonNum envN envS₂ t
   | .var _, _, _, _, _ | .zero, _, _, _, _ | .one, _, _, _, _ => rfl
   | .len X, _, envS₁, envS₂, h => by
-      dsimp only [toSOCanonNum]; rw [h X (by simp [numHasStrVar])]
+      dsimp only [toSOCanonNum]; rw [h X (beq_self_eq_true X)]
   | .add a b, envN, envS₁, envS₂, h | .mul a b, envN, envS₁, envS₂, h => by
       dsimp only [toSOCanonNum]
-      rw [toSOCanonNum_congr_envS a envN envS₁ envS₂ (fun X hX => h X (by simp [numHasStrVar, hX])),
-        toSOCanonNum_congr_envS b envN envS₁ envS₂ (fun X hX => h X (by simp [numHasStrVar, hX]))]
+      rw [toSOCanonNum_congr_envS a envN envS₁ envS₂ (fun X hX => h X (Bool.or_eq_true_iff.mpr (Or.inl hX))),
+        toSOCanonNum_congr_envS b envN envS₁ envS₂ (fun X hX => h X (Bool.or_eq_true_iff.mpr (Or.inr hX)))]
 
 /-- Congruence of `toSOCanonB0` on string variables occurring in `φ`. -/
 theorem toSOCanonB0_congr_envS :
@@ -1398,22 +1300,23 @@ theorem toSOCanonB0_congr_envS :
       toSOCanonB0 envN envS₁ φ = toSOCanonB0 envN envS₂ φ
   | .eq a b, envN, envS₁, envS₂, h | .le a b, envN, envS₁, envS₂, h | .lt a b, envN, envS₁, envS₂, h => by
       dsimp only [toSOCanonB0]
-      rw [toSOCanonNum_congr_envS a envN envS₁ envS₂ (fun X hX => h X (by simp [b0HasStrVar, hX])),
-        toSOCanonNum_congr_envS b envN envS₁ envS₂ (fun X hX => h X (by simp [b0HasStrVar, hX]))]
+      rw [toSOCanonNum_congr_envS a envN envS₁ envS₂ (fun X hX => h X (Bool.or_eq_true_iff.mpr (Or.inl hX))),
+        toSOCanonNum_congr_envS b envN envS₁ envS₂ (fun X hX => h X (Bool.or_eq_true_iff.mpr (Or.inr hX)))]
   | .mem t Y, envN, envS₁, envS₂, h => by
       dsimp only [toSOCanonB0]
-      rw [toSOCanonNum_congr_envS t envN envS₁ envS₂ (fun X hX => h X (by simp [b0HasStrVar, hX])),
-        h Y (by simp [b0HasStrVar])]
+      rw [toSOCanonNum_congr_envS t envN envS₁ envS₂ (fun X hX => h X (Bool.or_eq_true_iff.mpr (Or.inl hX))),
+        h Y (Bool.or_eq_true_iff.mpr (Or.inr (beq_self_eq_true Y)))]
   | .const _, _, _, _, _ => rfl
   | .neg φ, envN, envS₁, envS₂, h => congrArg SOCanonB0.neg (toSOCanonB0_congr_envS φ envN envS₁ envS₂ h)
   | .and φ ψ, envN, envS₁, envS₂, h | .or φ ψ, envN, envS₁, envS₂, h => by
       dsimp only [toSOCanonB0]
-      rw [toSOCanonB0_congr_envS φ envN envS₁ envS₂ (fun X hX => h X (by simp [b0HasStrVar, hX])),
-        toSOCanonB0_congr_envS ψ envN envS₁ envS₂ (fun X hX => h X (by simp [b0HasStrVar, hX]))]
+      rw [toSOCanonB0_congr_envS φ envN envS₁ envS₂ (fun X hX => h X (Bool.or_eq_true_iff.mpr (Or.inl hX))),
+        toSOCanonB0_congr_envS ψ envN envS₁ envS₂ (fun X hX => h X (Bool.or_eq_true_iff.mpr (Or.inr hX)))]
   | .bAll x b φ, envN, envS₁, envS₂, h | .bEx x b φ, envN, envS₁, envS₂, h => by
       dsimp only [toSOCanonB0]
-      rw [toSOCanonNum_congr_envS b envN envS₁ envS₂ (fun X hX => h X (by simp [b0HasStrVar, hX])),
-        toSOCanonB0_congr_envS φ (pushDBEnv x envN) envS₁ envS₂ (fun X hX => h X (by simp [b0HasStrVar, hX]))]
+      rw [toSOCanonNum_congr_envS b envN envS₁ envS₂ (fun X hX => h X (Bool.or_eq_true_iff.mpr (Or.inl hX))),
+        toSOCanonB0_congr_envS φ (pushDBEnv x envN) envS₁ envS₂
+          (fun X hX => h X (Bool.or_eq_true_iff.mpr (Or.inr hX)))]
 
 /-- Congruence of `toSOCanonSO` on free numeric and string variables of `φ`. -/
 theorem toSOCanonSO_congr_free :
@@ -1431,68 +1334,65 @@ theorem toSOCanonSO_congr_free :
   | .imp φ ψ, envN₁, envN₂, envS₁, envS₂, hN, hS => by
       dsimp only [toSOCanonSO]
       rw [toSOCanonSO_congr_free φ envN₁ envN₂ envS₁ envS₂
-          (fun y hy => hN y (by simp [soHasFreeNum, hy])) (fun X hX => hS X (by simp [soHasFreeStr, hX])),
+          (fun y hy => hN y (Bool.or_eq_true_iff.mpr (Or.inl hy)))
+          (fun X hX => hS X (Bool.or_eq_true_iff.mpr (Or.inl hX))),
         toSOCanonSO_congr_free ψ envN₁ envN₂ envS₁ envS₂
-          (fun y hy => hN y (by simp [soHasFreeNum, hy])) (fun X hX => hS X (by simp [soHasFreeStr, hX]))]
+          (fun y hy => hN y (Bool.or_eq_true_iff.mpr (Or.inr hy)))
+          (fun X hX => hS X (Bool.or_eq_true_iff.mpr (Or.inr hX)))]
   | .bAll x b φ, envN₁, envN₂, envS₁, envS₂, hN, hS
   | .bEx x b φ, envN₁, envN₂, envS₁, envS₂, hN, hS => by
       dsimp only [toSOCanonSO]
-      rw [toSOCanonNum_congr_envN b envN₁ envN₂ envS₁ (fun y hy => hN y (by simp [soHasFreeNum, hy])),
-        toSOCanonNum_congr_envS b envN₂ envS₁ envS₂ (fun X hX => hS X (by simp [soHasFreeStr, hX]))]
+      rw [toSOCanonNum_congr_envN b envN₁ envN₂ envS₁ (fun y hy => hN y (Bool.or_eq_true_iff.mpr (Or.inl hy))),
+        toSOCanonNum_congr_envS b envN₂ envS₁ envS₂ (fun X hX => hS X (Bool.or_eq_true_iff.mpr (Or.inl hX)))]
       congr 1
       refine toSOCanonSO_congr_free φ (pushDBEnv x envN₁) (pushDBEnv x envN₂) envS₁ envS₂
-        (fun y hy => ?_) (fun X hX => hS X (by simp [soHasFreeStr, hX]))
-      by_cases hyx : y = x
-      · simp [pushDBEnv, hyx]
-      · have hyx' : (x == y) = false := beq_false_of_ne (Ne.symm hyx)
-        simp [pushDBEnv, hyx, hN y (by simp [soHasFreeNum, hyx', hy])]
+        (fun y hy => pushDBEnv_congr_aux fun hyx => by
+          refine hN y (Bool.or_eq_true_iff.mpr (Or.inr ?_))
+          simp only [Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
+          exact ⟨(Ne.symm hyx), hy⟩)
+        (fun X hX => hS X (Bool.or_eq_true_iff.mpr (Or.inr hX)))
   | .exStr W t φ, envN₁, envN₂, envS₁, envS₂, hN, hS
   | .allStr W t φ, envN₁, envN₂, envS₁, envS₂, hN, hS => by
       dsimp only [toSOCanonSO]
-      rw [toSOCanonNum_congr_envN t envN₁ envN₂ envS₁ (fun y hy => hN y (by simp [soHasFreeNum, hy])),
-        toSOCanonNum_congr_envS t envN₂ envS₁ envS₂ (fun X hX => hS X (by simp [soHasFreeStr, hX]))]
+      rw [toSOCanonNum_congr_envN t envN₁ envN₂ envS₁ (fun y hy => hN y (Bool.or_eq_true_iff.mpr (Or.inl hy))),
+        toSOCanonNum_congr_envS t envN₂ envS₁ envS₂ (fun X hX => hS X (Bool.or_eq_true_iff.mpr (Or.inl hX)))]
       congr 1
       refine toSOCanonSO_congr_free φ envN₁ envN₂ (pushDBEnv W envS₁) (pushDBEnv W envS₂)
-        (fun y hy => hN y (by simp [soHasFreeNum, hy])) (fun X hX => ?_)
-      by_cases hXW : X = W
-      · simp [pushDBEnv, hXW]
-      · have hXW' : (W == X) = false := beq_false_of_ne (Ne.symm hXW)
-        simp [pushDBEnv, hXW, hS X (by simp [soHasFreeStr, hXW', hX])]
+        (fun y hy => hN y (Bool.or_eq_true_iff.mpr (Or.inr hy)))
+        (fun X hX => pushDBEnv_congr_aux fun hXW => by
+          refine hS X (Bool.or_eq_true_iff.mpr (Or.inr ?_))
+          simp only [Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
+          exact ⟨hXW.symm, hX⟩)
 
 /-- Every string variable occurring in `t` is bounded by `numTermMaxStrVar t`. -/
 theorem numHasStrVar_le_max :
     ∀ (t : NumTerm) (X : Nat), numHasStrVar X t = true → X ≤ numTermMaxStrVar t
-  | .len Y, X, h => by simp [numHasStrVar] at h; subst h; exact Nat.le_refl _
+  | .len _, X, h => by simp only [numHasStrVar, beq_iff_eq] at h; rw [h]; exact Nat.le_refl _
   | .add a b, X, h | .mul a b, X, h => by
-      simp only [numHasStrVar, Bool.or_eq_true] at h; dsimp only [numTermMaxStrVar]
-      rcases h with h | h
-      · exact Nat.le_trans (numHasStrVar_le_max a X h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (numHasStrVar_le_max b X h) (Nat.le_max_right _ _)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (numHasStrVar_le_max a X h)
+      · exact le_max_r (numHasStrVar_le_max b X h)
 
 /-- Every string variable occurring in `φ` is bounded by `sigmaB0MaxStrVar φ`. -/
 theorem b0HasStrVar_le_max :
     ∀ (φ : SigmaB0Form) (X : Nat), b0HasStrVar X φ = true → X ≤ sigmaB0MaxStrVar φ
   | .eq a b, X, h | .le a b, X, h | .lt a b, X, h => by
-      simp only [b0HasStrVar, Bool.or_eq_true] at h; dsimp only [sigmaB0MaxStrVar]
-      rcases h with h | h
-      · exact Nat.le_trans (numHasStrVar_le_max a X h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (numHasStrVar_le_max b X h) (Nat.le_max_right _ _)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (numHasStrVar_le_max a X h)
+      · exact le_max_r (numHasStrVar_le_max b X h)
   | .mem t Y, X, h => by
-      simp only [b0HasStrVar, Bool.or_eq_true, beq_iff_eq] at h; dsimp only [sigmaB0MaxStrVar]
-      rcases h with h | rfl
-      · exact Nat.le_trans (numHasStrVar_le_max t X h) (Nat.le_max_left _ _)
-      · exact Nat.le_max_right _ _
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (numHasStrVar_le_max t X h)
+      · rw [beq_iff_eq.mp h]; exact Nat.le_max_right _ _
   | .neg φ, X, h => b0HasStrVar_le_max φ X h
   | .and φ ψ, X, h | .or φ ψ, X, h => by
-      simp only [b0HasStrVar, Bool.or_eq_true] at h; dsimp only [sigmaB0MaxStrVar]
-      rcases h with h | h
-      · exact Nat.le_trans (b0HasStrVar_le_max φ X h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (b0HasStrVar_le_max ψ X h) (Nat.le_max_right _ _)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (b0HasStrVar_le_max φ X h)
+      · exact le_max_r (b0HasStrVar_le_max ψ X h)
   | .bAll _ b φ, X, h | .bEx _ b φ, X, h => by
-      simp only [b0HasStrVar, Bool.or_eq_true] at h; dsimp only [sigmaB0MaxStrVar]
-      rcases h with h | h
-      · exact Nat.le_trans (numHasStrVar_le_max b X h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (b0HasStrVar_le_max φ X h) (Nat.le_max_right _ _)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (numHasStrVar_le_max b X h)
+      · exact le_max_r (b0HasStrVar_le_max φ X h)
 
 /-- Every free numeric variable of `φ` is bounded by `φ.maxNumVar`. -/
 theorem soHasFreeNum_le_max :
@@ -1500,20 +1400,17 @@ theorem soHasFreeNum_le_max :
   | .s0 φ, y, h => b0HasFreeNum_le_maxVar φ y h
   | .neg φ, y, h => soHasFreeNum_le_max φ y h
   | .and φ ψ, y, h | .or φ ψ, y, h | .imp φ ψ, y, h => by
-      simp only [soHasFreeNum, Bool.or_eq_true] at h; dsimp only [SOFormula.maxNumVar]
-      rcases h with h | h
-      · exact Nat.le_trans (soHasFreeNum_le_max φ y h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (soHasFreeNum_le_max ψ y h) (Nat.le_max_right _ _)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (soHasFreeNum_le_max φ y h)
+      · exact le_max_r (soHasFreeNum_le_max ψ y h)
   | .bAll _ b φ, y, h | .bEx _ b φ, y, h => by
-      simp only [soHasFreeNum, Bool.or_eq_true, Bool.and_eq_true] at h; dsimp only [SOFormula.maxNumVar]
-      rcases h with h | ⟨_, h⟩
-      · exact Nat.le_trans (numHasNumVar_le_maxVar b y h) (by omega)
-      · exact Nat.le_trans (soHasFreeNum_le_max φ y h) (by omega)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_rl (numHasNumVar_le_maxVar b y h)
+      · exact le_max_rr (soHasFreeNum_le_max φ y (Bool.and_eq_true _ _ |>.mp h).2)
   | .exStr _ t φ, y, h | .allStr _ t φ, y, h => by
-      simp only [soHasFreeNum, Bool.or_eq_true] at h; dsimp only [SOFormula.maxNumVar]
-      rcases h with h | h
-      · exact Nat.le_trans (numHasNumVar_le_maxVar t y h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (soHasFreeNum_le_max φ y h) (Nat.le_max_right _ _)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (numHasNumVar_le_maxVar t y h)
+      · exact le_max_r (soHasFreeNum_le_max φ y h)
 
 /-- Every free string variable of `φ` is bounded by `φ.maxStrVar`. -/
 theorem soHasFreeStr_le_max :
@@ -1521,20 +1418,17 @@ theorem soHasFreeStr_le_max :
   | .s0 φ, X, h => b0HasStrVar_le_max φ X h
   | .neg φ, X, h => soHasFreeStr_le_max φ X h
   | .and φ ψ, X, h | .or φ ψ, X, h | .imp φ ψ, X, h => by
-      simp only [soHasFreeStr, Bool.or_eq_true] at h; dsimp only [SOFormula.maxStrVar]
-      rcases h with h | h
-      · exact Nat.le_trans (soHasFreeStr_le_max φ X h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (soHasFreeStr_le_max ψ X h) (Nat.le_max_right _ _)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (soHasFreeStr_le_max φ X h)
+      · exact le_max_r (soHasFreeStr_le_max ψ X h)
   | .bAll _ b φ, X, h | .bEx _ b φ, X, h => by
-      simp only [soHasFreeStr, Bool.or_eq_true] at h; dsimp only [SOFormula.maxStrVar]
-      rcases h with h | h
-      · exact Nat.le_trans (numHasStrVar_le_max b X h) (Nat.le_max_left _ _)
-      · exact Nat.le_trans (soHasFreeStr_le_max φ X h) (Nat.le_max_right _ _)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_l (numHasStrVar_le_max b X h)
+      · exact le_max_r (soHasFreeStr_le_max φ X h)
   | .exStr _ t φ, X, h | .allStr _ t φ, X, h => by
-      simp only [soHasFreeStr, Bool.or_eq_true, Bool.and_eq_true] at h; dsimp only [SOFormula.maxStrVar]
-      rcases h with h | ⟨_, h⟩
-      · exact Nat.le_trans (numHasStrVar_le_max t X h) (by omega)
-      · exact Nat.le_trans (soHasFreeStr_le_max φ X h) (by omega)
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · exact le_max_rl (numHasStrVar_le_max t X h)
+      · exact le_max_rr (soHasFreeStr_le_max φ X (Bool.and_eq_true _ _ |>.mp h).2)
 
 private theorem numHasNumVar_mapStr (renS : Nat → Nat) :
     ∀ (t : NumTerm) (y : Nat), numHasNumVar y (numTermMapStr renS t) = numHasNumVar y t
@@ -1570,87 +1464,87 @@ theorem soHasFreeNum_freshen :
   | .and φ ψ, renN, renS, nN, nS, y, hlt, h
   | .or φ ψ, renN, renS, nN, nS, y, hlt, h
   | .imp φ ψ, renN, renS, nN, nS, y, hlt, h => by
-      simp only [SOFormula.freshen, soHasFreeNum, Bool.or_eq_true] at h
       have hge := soFreshen_le_snd renN renS φ nN nS
-      rcases h with h | h
-      · obtain ⟨u, hle, heq, hu⟩ := soHasFreeNum_freshen φ renN renS nN nS y
-          (fun u hu => hlt u (by dsimp [SOFormula.maxNumVar]; omega)) h
-        exact ⟨u, by dsimp [SOFormula.maxNumVar]; omega, heq, by simp [soHasFreeNum, hu]⟩
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · obtain ⟨u, hle, heq, hu⟩ := soHasFreeNum_freshen φ renN renS nN nS y (fun u hu => hlt u (le_max_l hu)) h
+        exact ⟨u, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨u, hle, heq, hu⟩ := soHasFreeNum_freshen ψ renN renS _ _ y
-          (fun u hu => Nat.lt_of_lt_of_le (hlt u (by dsimp [SOFormula.maxNumVar]; omega)) hge.1) h
-        exact ⟨u, by dsimp [SOFormula.maxNumVar]; omega, heq, by simp [soHasFreeNum, hu]⟩
+          (fun u hu => Nat.lt_of_lt_of_le (hlt u (le_max_r hu)) hge.1) h
+        exact ⟨u, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
   | .bAll x b φ, renN, renS, nN, nS, y, hlt, h
   | .bEx x b φ, renN, renS, nN, nS, y, hlt, h => by
-      simp only [SOFormula.freshen, soHasFreeNum, Bool.or_eq_true, Bool.and_eq_true,
-        Bool.not_eq_true', beq_eq_false_iff_ne] at h
-      rcases h with h | ⟨hne, h⟩
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · obtain ⟨u, hle, heq, hu⟩ := numHasNumVar_mapVar renN (numTermMapStr renS b) y h
         rw [numTermMapStr_maxVar] at hle; rw [numHasNumVar_mapStr] at hu
-        exact ⟨u, by dsimp [SOFormula.maxNumVar]; omega, heq, by simp [soHasFreeNum, hu]⟩
-      · obtain ⟨u, hle, heq, hu⟩ := soHasFreeNum_freshen φ (updateEnv renN x nN) renS (nN + 1) nS y (fun u hu => by
-          by_cases hux : u = x
-          · subst hux; simp [updateEnv_same]
-          · simp only [updateEnv_ne _ _ hux]; exact Nat.lt_succ_of_lt (hlt u (by dsimp [SOFormula.maxNumVar]; omega))) h
-        have hux : u ≠ x := fun he => by subst he; simp [updateEnv_same] at heq; exact hne heq
-        simp only [updateEnv_ne _ _ hux] at heq
-        exact ⟨u, by dsimp [SOFormula.maxNumVar]; omega, heq, by simp [soHasFreeNum, hux.symm, hu]⟩
+        exact ⟨u, le_max_rl hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
+      · have hne : nN ≠ y := by
+          have := (Bool.and_eq_true _ _ |>.mp h).1
+          simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at this; exact this
+        obtain ⟨u, hle, heq, hu⟩ := soHasFreeNum_freshen φ (updateEnv renN x nN) renS (nN + 1) nS y
+          (fun u hu => updateEnv_push_lt (fun _ => hlt u (le_max_rr hu)))
+          (Bool.and_eq_true _ _ |>.mp h).2
+        have hux : u ≠ x := fun he => hne (by rw [← he, updateEnv_same] at heq; exact heq)
+        rw [updateEnv_ne _ _ hux] at heq
+        refine ⟨u, le_max_rr hle, heq, Bool.or_eq_true_iff.mpr (Or.inr ?_)⟩
+        simp only [Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
+        exact ⟨hux.symm, hu⟩
   | .exStr X t φ, renN, renS, nN, nS, y, hlt, h
   | .allStr X t φ, renN, renS, nN, nS, y, hlt, h => by
-      simp only [SOFormula.freshen, soHasFreeNum, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · obtain ⟨u, hle, heq, hu⟩ := numHasNumVar_mapVar renN (numTermMapStr renS t) y h
         rw [numTermMapStr_maxVar] at hle; rw [numHasNumVar_mapStr] at hu
-        exact ⟨u, by dsimp [SOFormula.maxNumVar]; omega, heq, by simp [soHasFreeNum, hu]⟩
+        exact ⟨u, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨u, hle, heq, hu⟩ := soHasFreeNum_freshen φ renN (updateEnv renS X nS) nN (nS + 1) y
-          (fun u hu => hlt u (by dsimp [SOFormula.maxNumVar]; omega)) h
-        exact ⟨u, by dsimp [SOFormula.maxNumVar]; omega, heq, by simp [soHasFreeNum, hu]⟩
+          (fun u hu => hlt u (le_max_r hu)) h
+        exact ⟨u, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
 
 private theorem soHasFreeNum_substNumRaw_var (x z : Nat) :
     ∀ (φ : SOFormula) (y : Nat), soHasFreeNum y (φ.substNumRaw x (.var z)) = true →
       y = z ∨ (y ≠ x ∧ soHasFreeNum y φ = true)
   | .s0 φ, y, h => by
-      simp only [SOFormula.substNumRaw, soHasFreeNum] at h
-      dsimp only [SigmaB0Form.substNum] at h
+      dsimp only [SOFormula.substNumRaw, soHasFreeNum, SigmaB0Form.substNum] at h
       let nextN := max φ.maxVar (NumTerm.var z).maxVar + 1
       rcases b0HasFreeNum_substNumRaw_var x z (SigmaB0Form.freshen id nextN φ).1 y h with rfl | ⟨hne, hf'⟩
       · exact Or.inl rfl
-      · obtain ⟨u, _, heq, hu⟩ := b0HasFreeNum_freshen φ id nextN y (fun u hu => by dsimp [nextN]; omega) hf'
+      · obtain ⟨u, _, heq, hu⟩ := b0HasFreeNum_freshen φ id nextN y (fun u hu => lt_succ_max_l hu) hf'
         subst heq; exact Or.inr ⟨hne, hu⟩
   | .neg φ, y, h => soHasFreeNum_substNumRaw_var x z φ y h
   | .and φ ψ, y, h | .or φ ψ, y, h | .imp φ ψ, y, h => by
-      simp only [SOFormula.substNumRaw, soHasFreeNum, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · rcases soHasFreeNum_substNumRaw_var x z φ y h with rfl | ⟨hne, h1⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨hne, by simp [soHasFreeNum, h1]⟩
+        · exact Or.inr ⟨hne, Bool.or_eq_true_iff.mpr (Or.inl h1)⟩
       · rcases soHasFreeNum_substNumRaw_var x z ψ y h with rfl | ⟨hne, h2⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨hne, by simp [soHasFreeNum, h2]⟩
+        · exact Or.inr ⟨hne, Bool.or_eq_true_iff.mpr (Or.inr h2)⟩
   | .bAll w b φ, y, h | .bEx w b φ, y, h => by
-      by_cases hwx : w = x <;> simp only [SOFormula.substNumRaw, hwx, ↓reduceIte,
-        soHasFreeNum, Bool.or_eq_true, Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne] at h
-      · rcases h with h | ⟨hne, hφ⟩
-        · rcases numHasNumVar_substNum_var x z b y h with rfl | ⟨hyx, hb⟩
+      dsimp only [SOFormula.substNumRaw] at h
+      by_cases hwx : w = x
+      · rw [ite_eq_left hwx] at h
+        rcases Bool.or_eq_true_iff.mp h with hb | hφ
+        · rcases numHasNumVar_substNum_var x z b y hb with rfl | ⟨hyx, hb'⟩
           · exact Or.inl rfl
-          · exact Or.inr ⟨hyx, by simp [soHasFreeNum, hb]⟩
-        · have hyx : y ≠ x := fun he => hne he.symm
-          rw [hwx]; exact Or.inr ⟨hyx, by simp [soHasFreeNum, hne, hφ]⟩
-      · rcases h with h | ⟨hne, hφ⟩
-        · rcases numHasNumVar_substNum_var x z b y h with rfl | ⟨hyx, hb⟩
+          · exact Or.inr ⟨hyx, Bool.or_eq_true_iff.mpr (Or.inl hb')⟩
+        · have ⟨hne, _⟩ := Bool.and_eq_true _ _ |>.mp hφ
+          simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at hne
+          rw [hwx] at hne; exact Or.inr ⟨hne.symm, Bool.or_eq_true_iff.mpr (Or.inr hφ)⟩
+      · rw [ite_eq_right hwx] at h
+        rcases Bool.or_eq_true_iff.mp h with hb | hφ
+        · rcases numHasNumVar_substNum_var x z b y hb with rfl | ⟨hyx, hb'⟩
           · exact Or.inl rfl
-          · exact Or.inr ⟨hyx, by simp [soHasFreeNum, hb]⟩
-        · rcases soHasFreeNum_substNumRaw_var x z φ y hφ with rfl | ⟨hyx, hφ'⟩
+          · exact Or.inr ⟨hyx, Bool.or_eq_true_iff.mpr (Or.inl hb')⟩
+        · have ⟨hne, hφ'⟩ := Bool.and_eq_true _ _ |>.mp hφ
+          rcases soHasFreeNum_substNumRaw_var x z φ y hφ' with rfl | ⟨hyx, hφ''⟩
           · exact Or.inl rfl
-          · exact Or.inr ⟨hyx, by simp [soHasFreeNum, hne, hφ']⟩
+          · exact Or.inr ⟨hyx, Bool.or_eq_true_iff.mpr (Or.inr (Bool.and_eq_true _ _ |>.mpr ⟨hne, hφ''⟩))⟩
   | .exStr _ t φ, y, h | .allStr _ t φ, y, h => by
-      simp only [SOFormula.substNumRaw, soHasFreeNum, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · rcases numHasNumVar_substNum_var x z t y h with rfl | ⟨hyx, ht⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨hyx, by simp [soHasFreeNum, ht]⟩
+        · exact Or.inr ⟨hyx, Bool.or_eq_true_iff.mpr (Or.inl ht)⟩
       · rcases soHasFreeNum_substNumRaw_var x z φ y h with rfl | ⟨hyx, hφ⟩
         · exact Or.inl rfl
-        · exact Or.inr ⟨hyx, by simp [soHasFreeNum, hφ]⟩
+        · exact Or.inr ⟨hyx, Bool.or_eq_true_iff.mpr (Or.inr hφ)⟩
 
 private theorem numHasStrVar_mapVar (renN : Nat → Nat) :
     ∀ (t : NumTerm) (X : Nat), numHasStrVar X (t.mapVar renN) = numHasStrVar X t
@@ -1663,46 +1557,41 @@ private theorem numHasStrVar_mapStr (renS : Nat → Nat) :
       ∃ U ≤ numTermMaxStrVar t, renS U = X ∧ numHasStrVar U t = true
   | .len W, X, h => by
       simp only [numTermMapStr, numHasStrVar, beq_iff_eq] at h
-      exact ⟨W, Nat.le_refl _, h, by simp [numHasStrVar]⟩
+      exact ⟨W, Nat.le_refl _, h, beq_self_eq_true W⟩
   | .add a b, X, h | .mul a b, X, h => by
-      simp only [numTermMapStr, numHasStrVar, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · obtain ⟨U, hle, heq, hu⟩ := numHasStrVar_mapStr renS a X h
-        exact ⟨U, by dsimp [numTermMaxStrVar]; omega, heq, by simp [numHasStrVar, hu]⟩
+        exact ⟨U, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨U, hle, heq, hu⟩ := numHasStrVar_mapStr renS b X h
-        exact ⟨U, by dsimp [numTermMaxStrVar]; omega, heq, by simp [numHasStrVar, hu]⟩
+        exact ⟨U, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
 
 private theorem b0HasStrVar_mapStr (renS : Nat → Nat) :
     ∀ (φ : SigmaB0Form) (X : Nat), b0HasStrVar X (sigmaB0MapStr renS φ) = true →
       ∃ U ≤ sigmaB0MaxStrVar φ, renS U = X ∧ b0HasStrVar U φ = true
   | .eq a b, X, h | .le a b, X, h | .lt a b, X, h => by
-      simp only [sigmaB0MapStr, b0HasStrVar, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · obtain ⟨U, hle, heq, hu⟩ := numHasStrVar_mapStr renS a X h
-        exact ⟨U, by dsimp [sigmaB0MaxStrVar]; omega, heq, by simp [b0HasStrVar, hu]⟩
+        exact ⟨U, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨U, hle, heq, hu⟩ := numHasStrVar_mapStr renS b X h
-        exact ⟨U, by dsimp [sigmaB0MaxStrVar]; omega, heq, by simp [b0HasStrVar, hu]⟩
+        exact ⟨U, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
   | .mem t W, X, h => by
-      simp only [sigmaB0MapStr, b0HasStrVar, Bool.or_eq_true, beq_iff_eq] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · obtain ⟨U, hle, heq, hu⟩ := numHasStrVar_mapStr renS t X h
-        exact ⟨U, by dsimp [sigmaB0MaxStrVar]; omega, heq, by simp [b0HasStrVar, hu]⟩
-      · exact ⟨W, by dsimp [sigmaB0MaxStrVar]; omega, h, by simp [b0HasStrVar]⟩
+        exact ⟨U, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
+      · exact ⟨W, Nat.le_max_right _ _, beq_iff_eq.mp h, Bool.or_eq_true_iff.mpr (Or.inr (beq_self_eq_true W))⟩
   | .neg φ, X, h => b0HasStrVar_mapStr renS φ X h
   | .and φ ψ, X, h | .or φ ψ, X, h => by
-      simp only [sigmaB0MapStr, b0HasStrVar, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · obtain ⟨U, hle, heq, hu⟩ := b0HasStrVar_mapStr renS φ X h
-        exact ⟨U, by dsimp [sigmaB0MaxStrVar]; omega, heq, by simp [b0HasStrVar, hu]⟩
+        exact ⟨U, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨U, hle, heq, hu⟩ := b0HasStrVar_mapStr renS ψ X h
-        exact ⟨U, by dsimp [sigmaB0MaxStrVar]; omega, heq, by simp [b0HasStrVar, hu]⟩
+        exact ⟨U, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
   | .bAll _ b φ, X, h | .bEx _ b φ, X, h => by
-      simp only [sigmaB0MapStr, b0HasStrVar, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · obtain ⟨U, hle, heq, hu⟩ := numHasStrVar_mapStr renS b X h
-        exact ⟨U, by dsimp [sigmaB0MaxStrVar]; omega, heq, by simp [b0HasStrVar, hu]⟩
+        exact ⟨U, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨U, hle, heq, hu⟩ := b0HasStrVar_mapStr renS φ X h
-        exact ⟨U, by dsimp [sigmaB0MaxStrVar]; omega, heq, by simp [b0HasStrVar, hu]⟩
+        exact ⟨U, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
 
 /-- `SigmaB0Form.freshen` preserves string variable predicate `b0HasStrVar`. -/
 theorem b0HasStrVar_freshen (renN : Nat → Nat) :
@@ -1710,8 +1599,7 @@ theorem b0HasStrVar_freshen (renN : Nat → Nat) :
   | .eq a b, _, X | .le a b, _, X | .lt a b, _, X => by
       dsimp only [SigmaB0Form.freshen, b0HasStrVar]
       rw [numHasStrVar_mapVar renN a X, numHasStrVar_mapVar renN b X]
-  | .mem t _, _, X => by
-      dsimp only [SigmaB0Form.freshen, b0HasStrVar]; rw [numHasStrVar_mapVar renN t X]
+  | .mem t _, _, X => by dsimp only [SigmaB0Form.freshen, b0HasStrVar]; rw [numHasStrVar_mapVar]
   | .const _, _, _ => rfl
   | .neg φ, n, X => b0HasStrVar_freshen renN φ n X
   | .and φ ψ, n, X | .or φ ψ, n, X => by
@@ -1729,46 +1617,44 @@ theorem soHasFreeStr_freshen :
       ∃ U ≤ φ.maxStrVar, renS U = X ∧ soHasFreeStr U φ = true
   | .s0 φ, renN, renS, nN, _, X, _, h => by
       dsimp only [SOFormula.freshen, soHasFreeStr] at h
-      rw [b0HasStrVar_freshen] at h
-      exact b0HasStrVar_mapStr renS φ X h
+      rw [b0HasStrVar_freshen] at h; exact b0HasStrVar_mapStr renS φ X h
   | .neg φ, renN, renS, nN, nS, X, hlt, h => soHasFreeStr_freshen φ renN renS nN nS X hlt h
   | .and φ ψ, renN, renS, nN, nS, X, hlt, h
   | .or φ ψ, renN, renS, nN, nS, X, hlt, h
   | .imp φ ψ, renN, renS, nN, nS, X, hlt, h => by
-      simp only [SOFormula.freshen, soHasFreeStr, Bool.or_eq_true] at h
       have hge := soFreshen_le_snd renN renS φ nN nS
-      rcases h with h | h
-      · obtain ⟨U, hle, heq, hu⟩ := soHasFreeStr_freshen φ renN renS nN nS X
-          (fun U hU => hlt U (by dsimp [SOFormula.maxStrVar]; omega)) h
-        exact ⟨U, by dsimp [SOFormula.maxStrVar]; omega, heq, by simp [soHasFreeStr, hu]⟩
+      rcases Bool.or_eq_true_iff.mp h with h | h
+      · obtain ⟨U, hle, heq, hu⟩ := soHasFreeStr_freshen φ renN renS nN nS X (fun U hU => hlt U (le_max_l hU)) h
+        exact ⟨U, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨U, hle, heq, hu⟩ := soHasFreeStr_freshen ψ renN renS _ _ X
-          (fun U hU => Nat.lt_of_lt_of_le (hlt U (by dsimp [SOFormula.maxStrVar]; omega)) hge.2) h
-        exact ⟨U, by dsimp [SOFormula.maxStrVar]; omega, heq, by simp [soHasFreeStr, hu]⟩
+          (fun U hU => Nat.lt_of_lt_of_le (hlt U (le_max_r hU)) hge.2) h
+        exact ⟨U, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
   | .bAll x b φ, renN, renS, nN, nS, X, hlt, h
   | .bEx x b φ, renN, renS, nN, nS, X, hlt, h => by
-      simp only [SOFormula.freshen, soHasFreeStr, Bool.or_eq_true] at h
-      rcases h with h | h
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · rw [numHasStrVar_mapVar] at h
         obtain ⟨U, hle, heq, hu⟩ := numHasStrVar_mapStr renS b X h
-        exact ⟨U, by dsimp [SOFormula.maxStrVar]; omega, heq, by simp [soHasFreeStr, hu]⟩
+        exact ⟨U, le_max_l hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
       · obtain ⟨U, hle, heq, hu⟩ := soHasFreeStr_freshen φ (updateEnv renN x nN) renS (nN + 1) nS X
-          (fun U hU => hlt U (by dsimp [SOFormula.maxStrVar]; omega)) h
-        exact ⟨U, by dsimp [SOFormula.maxStrVar]; omega, heq, by simp [soHasFreeStr, hu]⟩
+          (fun U hU => hlt U (le_max_r hU)) h
+        exact ⟨U, le_max_r hle, heq, Bool.or_eq_true_iff.mpr (Or.inr hu)⟩
   | .exStr W t φ, renN, renS, nN, nS, X, hlt, h
   | .allStr W t φ, renN, renS, nN, nS, X, hlt, h => by
-      simp only [SOFormula.freshen, soHasFreeStr, Bool.or_eq_true, Bool.and_eq_true,
-        Bool.not_eq_true', beq_eq_false_iff_ne] at h
-      rcases h with h | ⟨hne, h⟩
+      rcases Bool.or_eq_true_iff.mp h with h | h
       · rw [numHasStrVar_mapVar] at h
         obtain ⟨U, hle, heq, hu⟩ := numHasStrVar_mapStr renS t X h
-        exact ⟨U, by dsimp [SOFormula.maxStrVar]; omega, heq, by simp [soHasFreeStr, hu]⟩
-      · obtain ⟨U, hle, heq, hu⟩ := soHasFreeStr_freshen φ renN (updateEnv renS W nS) nN (nS + 1) X (fun U hU => by
-          by_cases hUW : U = W
-          · subst hUW; simp [updateEnv_same]
-          · simp only [updateEnv_ne _ _ hUW]; exact Nat.lt_succ_of_lt (hlt U (by dsimp [SOFormula.maxStrVar]; omega))) h
-        have hUW : U ≠ W := fun he => by subst he; simp [updateEnv_same] at heq; exact hne heq
-        simp only [updateEnv_ne _ _ hUW] at heq
-        exact ⟨U, by dsimp [SOFormula.maxStrVar]; omega, heq, by simp [soHasFreeStr, hUW.symm, hu]⟩
+        exact ⟨U, le_max_rl hle, heq, Bool.or_eq_true_iff.mpr (Or.inl hu)⟩
+      · have hne : nS ≠ X := by
+          have := (Bool.and_eq_true _ _ |>.mp h).1
+          simp only [Bool.not_eq_true', beq_eq_false_iff_ne] at this; exact this
+        obtain ⟨U, hle, heq, hu⟩ := soHasFreeStr_freshen φ renN (updateEnv renS W nS) nN (nS + 1) X
+          (fun U hU => updateEnv_push_lt (fun _ => hlt U (le_max_rr hU)))
+          (Bool.and_eq_true _ _ |>.mp h).2
+        have hUW : U ≠ W := fun he => hne (by rw [← he, updateEnv_same] at heq; exact heq)
+        rw [updateEnv_ne _ _ hUW] at heq
+        refine ⟨U, le_max_rr hle, heq, Bool.or_eq_true_iff.mpr (Or.inr ?_)⟩
+        simp only [Bool.and_eq_true, Bool.not_eq_true', beq_eq_false_iff_ne]
+        exact ⟨hUW.symm, hu⟩
 
 private theorem soHasFreeStr_substNum (x z : Nat) :
     ∀ (φ : SOFormula) (X : Nat), soHasFreeStr X (φ.substNumRaw x (.var z)) = soHasFreeStr X φ := by
@@ -1787,7 +1673,9 @@ private theorem soHasFreeStr_substNum (x z : Nat) :
     | and φ ψ i1 i2 | or φ ψ i1 i2 => intro X; dsimp only [SigmaB0Form.substNumRaw, b0HasStrVar]; rw [i1 X, i2 X]
     | bAll y b φ ih | bEx y b φ ih =>
         intro X; dsimp only [SigmaB0Form.substNumRaw]
-        by_cases hy : y = x <;> simp [hy, b0HasStrVar, hnum b X, ih X]
+        by_cases hy : y = x
+        · rw [ite_eq_left hy]; dsimp only [b0HasStrVar]; rw [hnum b X]
+        · rw [ite_eq_right hy]; dsimp only [b0HasStrVar]; rw [hnum b X, ih X]
   intro φ; induction φ with
   | s0 ψ =>
       intro X; dsimp only [SOFormula.substNumRaw, SigmaB0Form.substNum, soHasFreeStr]
@@ -1797,9 +1685,66 @@ private theorem soHasFreeStr_substNum (x z : Nat) :
       intro X; dsimp only [SOFormula.substNumRaw, soHasFreeStr]; rw [i1 X, i2 X]
   | bAll y b φ ih | bEx y b φ ih =>
       intro X; dsimp only [SOFormula.substNumRaw]
-      by_cases hy : y = x <;> simp [hy, soHasFreeStr, hnum b X, ih X]
+      by_cases hy : y = x
+      · rw [ite_eq_left hy]; dsimp only [soHasFreeStr]; rw [hnum b X]
+      · rw [ite_eq_right hy]; dsimp only [soHasFreeStr]; rw [hnum b X, ih X]
   | exStr _ t φ ih | allStr _ t φ ih =>
       intro X; dsimp only [SOFormula.substNumRaw, soHasFreeStr]; rw [hnum t X, ih X]
+
+private theorem toSOCanonSO_substNum_capture (y : Nat) (φ : SOFormula) (x z d : Nat)
+    (envN envN' envS : Nat → Option Nat) (h : OpenNRel x z d envN envN') (hxd : envN x = some d) :
+    let nextN := max φ.maxNumVar (max x (max y (NumTerm.var z).maxVar)) + 1
+    let nextS := max φ.maxStrVar (numTermMaxStrVar (.var z)) + 1
+    toSOCanonSO (pushDBEnv nextN envN') envS
+      ((φ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw x (.var z)) =
+      openSOCanon z (d + 1) (toSOCanonSO (pushDBEnv y envN) envS φ) := by
+  intro nextN nextS
+  let eN := restrictDBEnv nextN envN
+  let eN' := restrictDBEnv nextN envN'
+  let eS := restrictDBEnv nextS envS
+  have hxf : x < nextN := Nat.lt_succ_of_le (le_max_rl (Nat.le_refl x))
+  have hzf : z < nextN := Nat.lt_succ_of_le (le_max_rr (le_max_r (Nat.le_refl z)))
+  have hxd1 : pushDBEnv nextN eN x = some (d + 1) := by
+    rw [pushDBEnv_ne eN (Nat.ne_of_lt hxf)]; dsimp only [eN]; rw [restrictDBEnv_pos envN hxf, hxd]; rfl
+  have hφn : ∀ u ≤ φ.maxNumVar, u < nextN := fun u hu => lt_succ_max_l hu
+  have hφs : ∀ X ≤ φ.maxStrVar, X < nextS := fun X hX => lt_succ_max_l hX
+  have hf1 := toSOCanonSO_freshen φ (updateEnv id y nextN) id (nextN + 1) nextS
+    (pushDBEnv nextN eN) (pushDBEnv y eN) eS eS
+    (fun u hu => updateEnv_push_lt (fun _ => hφn u hu))
+    (fun u hu => updateEnv_push_rel (fun _ => hφn u hu) (fun _ => ⟨rfl, fun _ => rfl⟩))
+    (fun u k hk => pushDBEnv_lt_succ (fun a _ ha => (restrictDBEnv_eq_some ha).1) hk)
+    hφs (fun _ _ => ⟨rfl, fun _ => rfl⟩) (fun X _ hX => (restrictDBEnv_eq_some hX).1)
+  have hce1 : toSOCanonSO (pushDBEnv y envN) envS φ = toSOCanonSO (pushDBEnv y eN) eS φ :=
+    toSOCanonSO_congr_free φ _ _ _ _
+      (fun u hu => pushDBEnv_congr_aux fun _ => (restrictDBEnv_pos envN (hφn u (soHasFreeNum_le_max φ u hu))).symm)
+      (fun X hX => (restrictDBEnv_pos envS (hφs X (soHasFreeStr_le_max φ X hX))).symm)
+  have hce2 : toSOCanonSO (pushDBEnv nextN envN') envS
+      ((φ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw x (.var z)) =
+      toSOCanonSO (pushDBEnv nextN eN') eS
+      ((φ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw x (.var z)) := by
+    refine toSOCanonSO_congr_free _ _ _ _ _ (fun u hu => ?_) (fun X hX => ?_)
+    · refine pushDBEnv_congr_aux fun hun => (restrictDBEnv_pos envN' ?_).symm
+      rcases soHasFreeNum_substNumRaw_var x z _ u hu with rfl | ⟨_, hf'⟩
+      · exact hzf
+      · obtain ⟨v, hv, heq, _⟩ := soHasFreeNum_freshen φ (updateEnv id y nextN) id (nextN + 1) nextS u
+          (fun v hv => updateEnv_push_lt (fun _ => hφn v hv)) hf'
+        by_cases hvy : v = y
+        · subst hvy; rw [updateEnv_same] at heq; exact absurd heq.symm hun
+        · rw [updateEnv_ne _ _ hvy] at heq; exact heq ▸ hφn v hv
+    · rw [soHasFreeStr_substNum] at hX
+      obtain ⟨U, hU, heq, _⟩ := soHasFreeStr_freshen φ (updateEnv id y nextN) id (nextN + 1) nextS X hφs hX
+      exact (restrictDBEnv_pos envS (heq ▸ hφs U hU)).symm
+  rw [hce2, toSOCanonSO_substNumRaw_var _ x z (d + 1) (pushDBEnv nextN eN) (pushDBEnv nextN eN') eS
+    (soBoundsGe_mono (Nat.le_succ_of_le (Nat.succ_le_of_lt hzf)) (Nat.zero_le _) _ (soFreshen_boundsGe φ _ _ _ _))
+    (openNRel_push (openNRel_restrict h hxd hxf hzf) (Nat.ne_of_lt hxf).symm (Nat.ne_of_lt hzf).symm) hxd1,
+    hf1, hce1]
+
+private theorem toSOCanonSO_substNum_shadow (y : Nat) (φ : SOFormula) (x z d : Nat)
+    (envN envN' envS : Nat → Option Nat) (h : OpenNRel x z d envN envN') (hyx : y = x) :
+    toSOCanonSO (pushDBEnv y envN') envS φ = openSOCanon z (d + 1) (toSOCanonSO (pushDBEnv y envN) envS φ) := by
+  subst hyx
+  have ⟨hpush, hmiss⟩ := openNRel_push_shadow h
+  rw [hpush, openSOCanon_noop φ (d + 1) (pushDBEnv y envN) envS hmiss]
 
 private theorem toSOCanonSO_substNum_var_gen :
     ∀ (φ : SOFormula) (x z d : Nat) (envN envN' envS : Nat → Option Nat),
@@ -1819,215 +1764,38 @@ private theorem toSOCanonSO_substNum_var_gen :
   | .bAll y b φ, x, z, d, envN, envN', envS, h, hxd => by
       dsimp only [SOFormula.substNum]
       by_cases hyx : y = x
-      · subst hyx
-        have ⟨hpush, hmiss⟩ := openNRel_push_shadow h
-        simp only [↓reduceIte, toSOCanonSO, openSOCanon]
-        rw [toSOCanonNum_substNum_var h hxd b, hpush, openSOCanon_noop φ (d + 1) (pushDBEnv y envN) envS hmiss]
-      · by_cases hyz : y ≤ (NumTerm.var z).maxVar
-        · simp only [hyx, ↓reduceIte, hyz, toSOCanonSO, openSOCanon]
-          rw [toSOCanonNum_substNum_var h hxd b]
-          congr 1
-          let nextN := max φ.maxNumVar (max x (max y (NumTerm.var z).maxVar)) + 1
-          let nextS := max φ.maxStrVar (numTermMaxStrVar (.var z)) + 1
-          let eN := restrictDBEnv nextN envN
-          let eN' := restrictDBEnv nextN envN'
-          let eS := restrictDBEnv nextS envS
-          have hxf : x < nextN := by dsimp [nextN]; omega
-          have hzf : z < nextN := by dsimp [nextN, NumTerm.maxVar]; omega
-          have hr : OpenNRel x z d eN eN' :=
-            { hz := by simp [eN', restrictDBEnv, hzf, h.hz]
-              huniq := fun u hu => by
-                by_cases hlt : u < nextN
-                · simp [eN, restrictDBEnv, hlt] at hu; exact h.huniq u hu
-                · simp [eN, restrictDBEnv, hlt] at hu
-              hx := fun _ => by simp [eN', restrictDBEnv, hxf, h.hx hxd]
-              hag := fun u => by
-                by_cases hux : u = x
-                · subst hux; left; exact ⟨rfl, by simp [eN, restrictDBEnv, hxf, hxd]⟩
-                · right
-                  by_cases hlt : u < nextN
-                  · rcases h.hag u with ⟨hx, _⟩ | heq; exact absurd hx hux
-                    simp [eN, eN', restrictDBEnv, hlt, heq]
-                  · simp [eN, eN', restrictDBEnv, hlt] }
-          have hxd1 : pushDBEnv nextN eN x = some (d + 1) := by
-            simp [pushDBEnv, Ne.symm (by omega : nextN ≠ x), eN, restrictDBEnv, hxf, hxd]
-          have hf1 := toSOCanonSO_freshen φ (updateEnv id y nextN) id (nextN + 1) nextS
-            (pushDBEnv nextN eN) (pushDBEnv y eN) eS eS
-            (fun u hu => by
-              by_cases huy : u = y
-              · subst huy; simp [updateEnv_same]
-              · simp [updateEnv_ne _ _ huy]; dsimp [nextN]; omega)
-            (fun u hu => by
-              by_cases huy : u = y
-              · subst huy; simp [pushDBEnv, updateEnv_same]
-              · simp only [updateEnv_ne _ _ huy]
-                have hne : u ≠ nextN := by dsimp [nextN]; omega
-                simp [pushDBEnv, hne, huy])
-            (fun u k hu => by
-              by_cases hun : u = nextN
-              · subst hun; omega
-              · simp only [pushDBEnv, hun, ↓reduceIte] at hu
-                cases e : eN u <;> rw [e] at hu <;> simp at hu
-                by_cases hlt : u < nextN; omega; simp [eN, restrictDBEnv, hlt] at e)
-            (fun X hX => by dsimp [nextS]; omega) (fun _ _ => ⟨rfl, fun _ => rfl⟩)
-            (fun X k hX => by by_cases hlt : X < nextS; exact hlt; simp [eS, restrictDBEnv, hlt] at hX)
-          have hce1 : toSOCanonSO (pushDBEnv y envN) envS φ = toSOCanonSO (pushDBEnv y eN) eS φ := by
-            refine toSOCanonSO_congr_free φ _ _ _ _ (fun u hu => ?_) (fun X hX => ?_)
-            · by_cases huy : u = y
-              · simp [pushDBEnv, huy]
-              · have hlt : u < nextN := by
-                  have := soHasFreeNum_le_max φ u hu; dsimp [nextN]; omega
-                simp [pushDBEnv, huy, eN, restrictDBEnv, hlt]
-            · have hlt : X < nextS := by
-                have := soHasFreeStr_le_max φ X hX; dsimp [nextS]; omega
-              simp [eS, restrictDBEnv, hlt]
-          have hce2 : toSOCanonSO (pushDBEnv nextN envN') envS
-              ((φ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw x (.var z)) =
-              toSOCanonSO (pushDBEnv nextN eN') eS
-              ((φ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw x (.var z)) := by
-            refine toSOCanonSO_congr_free _ _ _ _ _ (fun u hu => ?_) (fun X hX => ?_)
-            · by_cases hun : u = nextN
-              · simp [pushDBEnv, hun]
-              · have hlt : u < nextN := by
-                  rcases soHasFreeNum_substNumRaw_var x z _ u hu with rfl | ⟨_, hf'⟩
-                  · exact hzf
-                  · obtain ⟨v, hv, heq, _⟩ := soHasFreeNum_freshen φ (updateEnv id y nextN)
-                      id (nextN + 1) nextS u (fun v hv => by
-                        by_cases hvy : v = y
-                        · subst hvy; simp [updateEnv_same]
-                        · simp [updateEnv_ne _ _ hvy]; dsimp [nextN]; omega) hf'
-                    by_cases hvy : v = y
-                    · subst hvy; simp [updateEnv_same] at heq; exact absurd heq.symm hun
-                    · simp [updateEnv_ne _ _ hvy] at heq; subst heq; dsimp [nextN]; omega
-                simp [pushDBEnv, hun, eN', restrictDBEnv, hlt]
-            · rw [soHasFreeStr_substNum] at hX
-              obtain ⟨U, hU, heq, _⟩ := soHasFreeStr_freshen φ (updateEnv id y nextN) id (nextN + 1) nextS X
-                (fun U hU => by dsimp [nextS]; omega) hX
-              dsimp only [id] at heq; subst heq
-              have hlt : U < nextS := by dsimp [nextS]; omega
-              simp [eS, restrictDBEnv, hlt]
-          rw [hce2, toSOCanonSO_substNumRaw_var _ x z (d + 1) (pushDBEnv nextN eN) (pushDBEnv nextN eN') eS
-            (soBoundsGe_mono (by dsimp [nextN, NumTerm.maxVar]; omega) (Nat.zero_le _) _
-              (soFreshen_boundsGe φ _ _ _ _))
-            (openNRel_push hr (by dsimp [nextN]; omega) (by dsimp [nextN, NumTerm.maxVar]; omega)) hxd1,
-            hf1, hce1]
-        · simp only [hyx, ↓reduceIte, hyz, toSOCanonSO, openSOCanon]
-          rw [toSOCanonNum_substNum_var h hxd b]
-          congr 1
-          have hyz' : y ≠ z := by dsimp [NumTerm.maxVar] at hyz; omega
-          have hxd' : pushDBEnv y envN x = some (d + 1) := by simp [pushDBEnv, Ne.symm hyx, hxd]
-          exact toSOCanonSO_substNum_var_gen φ x z (d + 1) (pushDBEnv y envN) (pushDBEnv y envN') envS
-            (openNRel_push h hyx hyz') hxd'
+      · rw [ite_eq_left hyx]; dsimp only [toSOCanonSO, openSOCanon]
+        rw [toSOCanonNum_substNum_var h hxd b, toSOCanonSO_substNum_shadow y φ x z d envN envN' envS h hyx]
+      · rw [ite_eq_right hyx]
+        by_cases hyz : y ≤ (NumTerm.var z).maxVar
+        · rw [ite_eq_left hyz]; dsimp only [toSOCanonSO, openSOCanon]
+          rw [toSOCanonNum_substNum_var h hxd b, toSOCanonSO_substNum_capture y φ x z d envN envN' envS h hxd]
+        · rw [ite_eq_right hyz]; dsimp only [toSOCanonSO, openSOCanon]
+          have hyz' : y ≠ z := fun he => hyz (he ▸ Nat.le_refl z)
+          have hxd' : pushDBEnv y envN x = some (d + 1) := by rw [pushDBEnv_ne envN (Ne.symm hyx), hxd]; rfl
+          rw [toSOCanonNum_substNum_var h hxd b,
+            toSOCanonSO_substNum_var_gen φ x z (d + 1) (pushDBEnv y envN) (pushDBEnv y envN') envS
+              (openNRel_push h hyx hyz') hxd']
   | .bEx y b φ, x, z, d, envN, envN', envS, h, hxd => by
       dsimp only [SOFormula.substNum]
       by_cases hyx : y = x
-      · subst hyx
-        have ⟨hpush, hmiss⟩ := openNRel_push_shadow h
-        simp only [↓reduceIte, toSOCanonSO, openSOCanon]
-        rw [toSOCanonNum_substNum_var h hxd b, hpush, openSOCanon_noop φ (d + 1) (pushDBEnv y envN) envS hmiss]
-      · by_cases hyz : y ≤ (NumTerm.var z).maxVar
-        · simp only [hyx, ↓reduceIte, hyz, toSOCanonSO, openSOCanon]
-          rw [toSOCanonNum_substNum_var h hxd b]
-          congr 1
-          let nextN := max φ.maxNumVar (max x (max y (NumTerm.var z).maxVar)) + 1
-          let nextS := max φ.maxStrVar (numTermMaxStrVar (.var z)) + 1
-          let eN := restrictDBEnv nextN envN
-          let eN' := restrictDBEnv nextN envN'
-          let eS := restrictDBEnv nextS envS
-          have hxf : x < nextN := by dsimp [nextN]; omega
-          have hzf : z < nextN := by dsimp [nextN, NumTerm.maxVar]; omega
-          have hr : OpenNRel x z d eN eN' :=
-            { hz := by simp [eN', restrictDBEnv, hzf, h.hz]
-              huniq := fun u hu => by
-                by_cases hlt : u < nextN
-                · simp [eN, restrictDBEnv, hlt] at hu; exact h.huniq u hu
-                · simp [eN, restrictDBEnv, hlt] at hu
-              hx := fun _ => by simp [eN', restrictDBEnv, hxf, h.hx hxd]
-              hag := fun u => by
-                by_cases hux : u = x
-                · subst hux; left; exact ⟨rfl, by simp [eN, restrictDBEnv, hxf, hxd]⟩
-                · right
-                  by_cases hlt : u < nextN
-                  · rcases h.hag u with ⟨hx, _⟩ | heq; exact absurd hx hux
-                    simp [eN, eN', restrictDBEnv, hlt, heq]
-                  · simp [eN, eN', restrictDBEnv, hlt] }
-          have hxd1 : pushDBEnv nextN eN x = some (d + 1) := by
-            simp [pushDBEnv, Ne.symm (by omega : nextN ≠ x), eN, restrictDBEnv, hxf, hxd]
-          have hf1 := toSOCanonSO_freshen φ (updateEnv id y nextN) id (nextN + 1) nextS
-            (pushDBEnv nextN eN) (pushDBEnv y eN) eS eS
-            (fun u hu => by
-              by_cases huy : u = y
-              · subst huy; simp [updateEnv_same]
-              · simp [updateEnv_ne _ _ huy]; dsimp [nextN]; omega)
-            (fun u hu => by
-              by_cases huy : u = y
-              · subst huy; simp [pushDBEnv, updateEnv_same]
-              · simp only [updateEnv_ne _ _ huy]
-                have hne : u ≠ nextN := by dsimp [nextN]; omega
-                simp [pushDBEnv, hne, huy])
-            (fun u k hu => by
-              by_cases hun : u = nextN
-              · subst hun; omega
-              · simp only [pushDBEnv, hun, ↓reduceIte] at hu
-                cases e : eN u <;> rw [e] at hu <;> simp at hu
-                by_cases hlt : u < nextN; omega; simp [eN, restrictDBEnv, hlt] at e)
-            (fun X hX => by dsimp [nextS]; omega) (fun _ _ => ⟨rfl, fun _ => rfl⟩)
-            (fun X k hX => by by_cases hlt : X < nextS; exact hlt; simp [eS, restrictDBEnv, hlt] at hX)
-          have hce1 : toSOCanonSO (pushDBEnv y envN) envS φ = toSOCanonSO (pushDBEnv y eN) eS φ := by
-            refine toSOCanonSO_congr_free φ _ _ _ _ (fun u hu => ?_) (fun X hX => ?_)
-            · by_cases huy : u = y
-              · simp [pushDBEnv, huy]
-              · have hlt : u < nextN := by
-                  have := soHasFreeNum_le_max φ u hu; dsimp [nextN]; omega
-                simp [pushDBEnv, huy, eN, restrictDBEnv, hlt]
-            · have hlt : X < nextS := by
-                have := soHasFreeStr_le_max φ X hX; dsimp [nextS]; omega
-              simp [eS, restrictDBEnv, hlt]
-          have hce2 : toSOCanonSO (pushDBEnv nextN envN') envS
-              ((φ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw x (.var z)) =
-              toSOCanonSO (pushDBEnv nextN eN') eS
-              ((φ.freshen (updateEnv id y nextN) id (nextN + 1) nextS).1.substNumRaw x (.var z)) := by
-            refine toSOCanonSO_congr_free _ _ _ _ _ (fun u hu => ?_) (fun X hX => ?_)
-            · by_cases hun : u = nextN
-              · simp [pushDBEnv, hun]
-              · have hlt : u < nextN := by
-                  rcases soHasFreeNum_substNumRaw_var x z _ u hu with rfl | ⟨_, hf'⟩
-                  · exact hzf
-                  · obtain ⟨v, hv, heq, _⟩ := soHasFreeNum_freshen φ (updateEnv id y nextN)
-                      id (nextN + 1) nextS u (fun v hv => by
-                        by_cases hvy : v = y
-                        · subst hvy; simp [updateEnv_same]
-                        · simp [updateEnv_ne _ _ hvy]; dsimp [nextN]; omega) hf'
-                    by_cases hvy : v = y
-                    · subst hvy; simp [updateEnv_same] at heq; exact absurd heq.symm hun
-                    · simp [updateEnv_ne _ _ hvy] at heq; subst heq; dsimp [nextN]; omega
-                simp [pushDBEnv, hun, eN', restrictDBEnv, hlt]
-            · rw [soHasFreeStr_substNum] at hX
-              obtain ⟨U, hU, heq, _⟩ := soHasFreeStr_freshen φ (updateEnv id y nextN) id (nextN + 1) nextS X
-                (fun U hU => by dsimp [nextS]; omega) hX
-              dsimp only [id] at heq; subst heq
-              have hlt : U < nextS := by dsimp [nextS]; omega
-              simp [eS, restrictDBEnv, hlt]
-          rw [hce2, toSOCanonSO_substNumRaw_var _ x z (d + 1) (pushDBEnv nextN eN) (pushDBEnv nextN eN') eS
-            (soBoundsGe_mono (by dsimp [nextN, NumTerm.maxVar]; omega) (Nat.zero_le _) _
-              (soFreshen_boundsGe φ _ _ _ _))
-            (openNRel_push hr (by dsimp [nextN]; omega) (by dsimp [nextN, NumTerm.maxVar]; omega)) hxd1,
-            hf1, hce1]
-        · simp only [hyx, ↓reduceIte, hyz, toSOCanonSO, openSOCanon]
-          rw [toSOCanonNum_substNum_var h hxd b]
-          congr 1
-          have hyz' : y ≠ z := by dsimp [NumTerm.maxVar] at hyz; omega
-          have hxd' : pushDBEnv y envN x = some (d + 1) := by simp [pushDBEnv, Ne.symm hyx, hxd]
-          exact toSOCanonSO_substNum_var_gen φ x z (d + 1) (pushDBEnv y envN) (pushDBEnv y envN') envS
-            (openNRel_push h hyx hyz') hxd'
-  | .exStr X t φ, x, z, d, envN, envN', envS, h, hxd => by
-      have hf : NumTerm.hasStrVar X (NumTerm.var z) = false := rfl
-      simp only [SOFormula.substNum, hf, Bool.false_eq_true, ↓reduceIte, toSOCanonSO, openSOCanon]
-      rw [toSOCanonNum_substNum_var h hxd t,
-        toSOCanonSO_substNum_var_gen φ x z d envN envN' (pushDBEnv X envS) h hxd]
+      · rw [ite_eq_left hyx]; dsimp only [toSOCanonSO, openSOCanon]
+        rw [toSOCanonNum_substNum_var h hxd b, toSOCanonSO_substNum_shadow y φ x z d envN envN' envS h hyx]
+      · rw [ite_eq_right hyx]
+        by_cases hyz : y ≤ (NumTerm.var z).maxVar
+        · rw [ite_eq_left hyz]; dsimp only [toSOCanonSO, openSOCanon]
+          rw [toSOCanonNum_substNum_var h hxd b, toSOCanonSO_substNum_capture y φ x z d envN envN' envS h hxd]
+        · rw [ite_eq_right hyz]; dsimp only [toSOCanonSO, openSOCanon]
+          have hyz' : y ≠ z := fun he => hyz (he ▸ Nat.le_refl z)
+          have hxd' : pushDBEnv y envN x = some (d + 1) := by rw [pushDBEnv_ne envN (Ne.symm hyx), hxd]; rfl
+          rw [toSOCanonNum_substNum_var h hxd b,
+            toSOCanonSO_substNum_var_gen φ x z (d + 1) (pushDBEnv y envN) (pushDBEnv y envN') envS
+              (openNRel_push h hyx hyz') hxd']
+  | .exStr X t φ, x, z, d, envN, envN', envS, h, hxd
   | .allStr X t φ, x, z, d, envN, envN', envS, h, hxd => by
       have hf : NumTerm.hasStrVar X (NumTerm.var z) = false := rfl
-      simp only [SOFormula.substNum, hf, Bool.false_eq_true, ↓reduceIte, toSOCanonSO, openSOCanon]
+      dsimp only [SOFormula.substNum]; rw [hf, ite_eq_right Bool.false_ne_true]
+      dsimp only [toSOCanonSO, openSOCanon]
       rw [toSOCanonNum_substNum_var h hxd t,
         toSOCanonSO_substNum_var_gen φ x z d envN envN' (pushDBEnv X envS) h hxd]
 
@@ -2090,13 +1858,8 @@ private theorem openSOCanonStrNum_noop {Z d : Nat} {envN envS : Nat → Option N
       dsimp only [toSOCanonNum]
       cases hX : envS X with
       | none => rfl
-      | some k =>
-          have hkd : k ≠ d := fun h => hmiss X (by simp [hX, h])
-          simp [openSOCanonStrNum, hkd]
-  | .add a b => by
-      dsimp only [toSOCanonNum, openSOCanonStrNum]
-      rw [openSOCanonStrNum_noop hmiss a, openSOCanonStrNum_noop hmiss b]
-  | .mul a b => by
+      | some k => exact ite_eq_right fun (h : k = d) => hmiss X (h ▸ hX)
+  | .add a b | .mul a b => by
       dsimp only [toSOCanonNum, openSOCanonStrNum]
       rw [openSOCanonStrNum_noop hmiss a, openSOCanonStrNum_noop hmiss b]
 
@@ -2104,35 +1867,22 @@ private theorem openSOCanonStrB0_noop {Z : Nat} :
     ∀ (φ : SigmaB0Form) (d : Nat) (envN envS : Nat → Option Nat),
       (∀ U, envS U ≠ some d) →
       openSOCanonStrB0 Z d (toSOCanonB0 envN envS φ) = toSOCanonB0 envN envS φ
-  | .eq a b, d, envN, envS, h => by
-      dsimp only [toSOCanonB0, openSOCanonStrB0]
-      rw [openSOCanonStrNum_noop h a, openSOCanonStrNum_noop h b]
-  | .le a b, d, envN, envS, h => by
-      dsimp only [toSOCanonB0, openSOCanonStrB0]
-      rw [openSOCanonStrNum_noop h a, openSOCanonStrNum_noop h b]
-  | .lt a b, d, envN, envS, h => by
+  | .eq a b, d, envN, envS, h | .le a b, d, envN, envS, h | .lt a b, d, envN, envS, h => by
       dsimp only [toSOCanonB0, openSOCanonStrB0]
       rw [openSOCanonStrNum_noop h a, openSOCanonStrNum_noop h b]
   | .mem t X, d, envN, envS, h => by
       dsimp only [toSOCanonB0]
       cases hX : envS X with
-      | none => simp [openSOCanonStrB0, openSOCanonStrNum_noop h t]
+      | none => dsimp only [openSOCanonStrB0]; rw [openSOCanonStrNum_noop h t]
       | some k =>
-          have hkd : k ≠ d := fun he => h X (by simp [hX, he])
-          simp [openSOCanonStrB0, hkd, openSOCanonStrNum_noop h t]
+          dsimp only [openSOCanonStrB0]
+          rw [ite_eq_right fun (he : k = d) => h X (he ▸ hX), openSOCanonStrNum_noop h t]
   | .const _, _, _, _, _ => rfl
-  | .neg φ, d, envN, envS, h =>
-      congrArg SOCanonB0.neg (openSOCanonStrB0_noop φ d envN envS h)
-  | .and φ ψ, d, envN, envS, h => by
+  | .neg φ, d, envN, envS, h => congrArg SOCanonB0.neg (openSOCanonStrB0_noop φ d envN envS h)
+  | .and φ ψ, d, envN, envS, h | .or φ ψ, d, envN, envS, h => by
       dsimp only [toSOCanonB0, openSOCanonStrB0]
       rw [openSOCanonStrB0_noop φ d envN envS h, openSOCanonStrB0_noop ψ d envN envS h]
-  | .or φ ψ, d, envN, envS, h => by
-      dsimp only [toSOCanonB0, openSOCanonStrB0]
-      rw [openSOCanonStrB0_noop φ d envN envS h, openSOCanonStrB0_noop ψ d envN envS h]
-  | .bAll y b φ, d, envN, envS, h => by
-      dsimp only [toSOCanonB0, openSOCanonStrB0]
-      rw [openSOCanonStrNum_noop h b, openSOCanonStrB0_noop φ d (pushDBEnv y envN) envS h]
-  | .bEx y b φ, d, envN, envS, h => by
+  | .bAll y b φ, d, envN, envS, h | .bEx y b φ, d, envN, envS, h => by
       dsimp only [toSOCanonB0, openSOCanonStrB0]
       rw [openSOCanonStrNum_noop h b, openSOCanonStrB0_noop φ d (pushDBEnv y envN) envS h]
 
@@ -2140,43 +1890,18 @@ private theorem openSOCanonStr_noop {Z : Nat} :
     ∀ (φ : SOFormula) (d : Nat) (envN envS : Nat → Option Nat),
       (∀ U, envS U ≠ some d) →
       openSOCanonStr Z d (toSOCanonSO envN envS φ) = toSOCanonSO envN envS φ
-  | .s0 φ, d, envN, envS, h =>
-      congrArg SOCanon.s0 (openSOCanonStrB0_noop φ d envN envS h)
-  | .neg φ, d, envN, envS, h =>
-      congrArg SOCanon.neg (openSOCanonStr_noop φ d envN envS h)
-  | .and φ ψ, d, envN, envS, h => by
+  | .s0 φ, d, envN, envS, h => congrArg SOCanon.s0 (openSOCanonStrB0_noop φ d envN envS h)
+  | .neg φ, d, envN, envS, h => congrArg SOCanon.neg (openSOCanonStr_noop φ d envN envS h)
+  | .and φ ψ, d, envN, envS, h | .or φ ψ, d, envN, envS, h | .imp φ ψ, d, envN, envS, h => by
       dsimp only [toSOCanonSO, openSOCanonStr]
       rw [openSOCanonStr_noop φ d envN envS h, openSOCanonStr_noop ψ d envN envS h]
-  | .or φ ψ, d, envN, envS, h => by
-      dsimp only [toSOCanonSO, openSOCanonStr]
-      rw [openSOCanonStr_noop φ d envN envS h, openSOCanonStr_noop ψ d envN envS h]
-  | .imp φ ψ, d, envN, envS, h => by
-      dsimp only [toSOCanonSO, openSOCanonStr]
-      rw [openSOCanonStr_noop φ d envN envS h, openSOCanonStr_noop ψ d envN envS h]
-  | .bAll y b φ, d, envN, envS, h => by
+  | .bAll y b φ, d, envN, envS, h | .bEx y b φ, d, envN, envS, h => by
       dsimp only [toSOCanonSO, openSOCanonStr]
       rw [openSOCanonStrNum_noop h b, openSOCanonStr_noop φ d (pushDBEnv y envN) envS h]
-  | .bEx y b φ, d, envN, envS, h => by
+  | .exStr W t φ, d, envN, envS, h | .allStr W t φ, d, envN, envS, h => by
       dsimp only [toSOCanonSO, openSOCanonStr]
-      rw [openSOCanonStrNum_noop h b, openSOCanonStr_noop φ d (pushDBEnv y envN) envS h]
-  | .exStr W t φ, d, envN, envS, h => by
-      dsimp only [toSOCanonSO, openSOCanonStr]
-      rw [openSOCanonStrNum_noop h t, openSOCanonStr_noop φ (d + 1) envN (pushDBEnv W envS) ?_]
-      intro U hU
-      by_cases hUW : U = W
-      · simp [pushDBEnv, hUW] at hU
-      · simp only [pushDBEnv, hUW, ↓reduceIte] at hU
-        cases e : envS U <;> rw [e] at hU <;> simp at hU
-        exact h U (by simp [e, hU])
-  | .allStr W t φ, d, envN, envS, h => by
-      dsimp only [toSOCanonSO, openSOCanonStr]
-      rw [openSOCanonStrNum_noop h t, openSOCanonStr_noop φ (d + 1) envN (pushDBEnv W envS) ?_]
-      intro U hU
-      by_cases hUW : U = W
-      · simp [pushDBEnv, hUW] at hU
-      · simp only [pushDBEnv, hUW, ↓reduceIte] at hU
-        cases e : envS U <;> rw [e] at hU <;> simp at hU
-        exact h U (by simp [e, hU])
+      rw [openSOCanonStrNum_noop h t,
+        openSOCanonStr_noop φ (d + 1) envN (pushDBEnv W envS) (pushDBEnv_ne_some_succ h)]
 
 private structure OpenSRel (Y Z d : Nat) (envS envS' : Nat → Option Nat) : Prop where
   hz : envS' Z = none
@@ -2187,50 +1912,38 @@ private structure OpenSRel (Y Z d : Nat) (envS envS' : Nat → Option Nat) : Pro
 private theorem openSRel_push_shadow {Y Z d : Nat} {envS envS' : Nat → Option Nat}
     (h : OpenSRel Y Z d envS envS') :
     pushDBEnv Y envS' = pushDBEnv Y envS ∧ ∀ U, pushDBEnv Y envS U ≠ some (d + 1) := by
-  refine ⟨?_, ?_⟩
-  · funext U
-    by_cases hUY : U = Y
-    · simp [pushDBEnv, hUY]
+  refine ⟨funext fun U => ?_, fun U hU => ?_⟩
+  · by_cases hUY : U = Y
+    · rw [hUY, pushDBEnv_self, pushDBEnv_self]
     · rcases h.hag U with ⟨hY, _⟩ | heq
       · exact absurd hY hUY
-      · simp [pushDBEnv, hUY, heq]
-  · intro U hU
-    by_cases hUY : U = Y
-    · simp [pushDBEnv, hUY] at hU
-    · simp only [pushDBEnv, hUY, ↓reduceIte] at hU
-      cases e : envS U <;> rw [e] at hU <;> simp at hU
-      exact hUY (h.huniq U (by rw [e, hU]))
+      · rw [pushDBEnv_ne envS' hUY, pushDBEnv_ne envS hUY, heq]
+  · have ⟨hUY, e⟩ := pushDBEnv_eq_some_succ hU
+    exact hUY (h.huniq U e)
 
 private theorem openSRel_push {Y Z d W : Nat} {envS envS' : Nat → Option Nat}
     (h : OpenSRel Y Z d envS envS') (hWY : W ≠ Y) (hWZ : W ≠ Z) :
     OpenSRel Y Z (d + 1) (pushDBEnv W envS) (pushDBEnv W envS') where
-  hz := by simp [pushDBEnv, Ne.symm hWZ, h.hz]
-  huniq U hU := by
-    by_cases hUW : U = W
-    · simp [pushDBEnv, hUW] at hU
-    · simp only [pushDBEnv, hUW, ↓reduceIte] at hU
-      cases e : envS U <;> rw [e] at hU <;> simp at hU
-      exact h.huniq U (by rw [e, hU])
+  hz := by rw [pushDBEnv_ne envS' hWZ.symm, h.hz]; rfl
+  huniq U hU := h.huniq U (pushDBEnv_eq_some_succ hU).2
   hY hp := by
-    have hYW : Y ≠ W := Ne.symm hWY
-    simp only [pushDBEnv, hYW, ↓reduceIte] at hp
-    cases e : envS Y <;> rw [e] at hp <;> simp at hp
-    simp [pushDBEnv, hYW, h.hY (by rw [e, hp])]
+    have ⟨_, e⟩ := pushDBEnv_eq_some_succ hp
+    rw [pushDBEnv_ne envS' (Ne.symm hWY), h.hY e]; rfl
   hag U := by
     by_cases hUW : U = W
-    · right; simp [pushDBEnv, hUW]
+    · right; rw [hUW, pushDBEnv_self, pushDBEnv_self]
     · by_cases hUY : U = Y
       · subst hUY
         by_cases hdY : envS U = some d
-        · left; exact ⟨rfl, by simp [pushDBEnv, hUW, hdY]⟩
+        · left; exact ⟨rfl, by rw [pushDBEnv_ne envS hUW, hdY]; rfl⟩
         · right
           rcases h.hag U with ⟨_, hd⟩ | heq
           · exact absurd hd hdY
-          · simp [pushDBEnv, hUW, heq]
+          · rw [pushDBEnv_ne envS' hUW, pushDBEnv_ne envS hUW, heq]
       · right
         rcases h.hag U with ⟨hY, _⟩ | heq
         · exact absurd hY hUY
-        · simp [pushDBEnv, hUW, heq]
+        · rw [pushDBEnv_ne envS' hUW, pushDBEnv_ne envS hUW, heq]
 
 private theorem toSOCanonNum_renameStr {Y Z d : Nat} {envN envS envS' : Nat → Option Nat}
     (h : OpenSRel Y Z d envS envS') (hYd : envS Y = some d) :
@@ -2241,20 +1954,13 @@ private theorem toSOCanonNum_renameStr {Y Z d : Nat} {envN envS envS' : Nat → 
   | .len U => by
       dsimp only [numTermRenameStr, toSOCanonNum]
       by_cases hUY : U = Y
-      · subst hUY; simp [↓reduceIte, h.hz, hYd, openSOCanonStrNum]
-      · simp only [hUY, ↓reduceIte]
-        rcases h.hag U with ⟨hY, _⟩ | heq
-        · exact absurd hY hUY
-        · rw [heq]
-          cases hU : envS U with
-          | none => rfl
-          | some k =>
-              have hkd : k ≠ d := fun hk => hUY (h.huniq U (by rw [hU, hk]))
-              simp [openSOCanonStrNum, hkd]
-  | .add a b => by
-      dsimp only [numTermRenameStr, toSOCanonNum, openSOCanonStrNum]
-      rw [toSOCanonNum_renameStr h hYd a, toSOCanonNum_renameStr h hYd b]
-  | .mul a b => by
+      · subst hUY; rw [ite_eq_left rfl, h.hz, hYd]; exact (ite_eq_left rfl).symm
+      · rw [ite_eq_right hUY]
+        rw [(h.hag U).resolve_left fun ⟨hY, _⟩ => hUY hY]
+        cases hU : envS U with
+        | none => rfl
+        | some k => exact (ite_eq_right fun (hk : k = d) => hUY (h.huniq U (hk ▸ hU))).symm
+  | .add a b | .mul a b => by
       dsimp only [numTermRenameStr, toSOCanonNum, openSOCanonStrNum]
       rw [toSOCanonNum_renameStr h hYd a, toSOCanonNum_renameStr h hYd b]
 
@@ -2263,45 +1969,31 @@ private theorem toSOCanonB0_renameStr {Y Z d : Nat} :
       OpenSRel Y Z d envS envS' → envS Y = some d →
       toSOCanonB0 envN envS' (sigmaB0RenameStr Y Z φ) =
         openSOCanonStrB0 Z d (toSOCanonB0 envN envS φ)
-  | .eq a b, envN, envS, envS', h, hYd => by
-      dsimp only [sigmaB0RenameStr, toSOCanonB0, openSOCanonStrB0]
-      rw [toSOCanonNum_renameStr h hYd a, toSOCanonNum_renameStr h hYd b]
-  | .le a b, envN, envS, envS', h, hYd => by
-      dsimp only [sigmaB0RenameStr, toSOCanonB0, openSOCanonStrB0]
-      rw [toSOCanonNum_renameStr h hYd a, toSOCanonNum_renameStr h hYd b]
+  | .eq a b, envN, envS, envS', h, hYd
+  | .le a b, envN, envS, envS', h, hYd
   | .lt a b, envN, envS, envS', h, hYd => by
       dsimp only [sigmaB0RenameStr, toSOCanonB0, openSOCanonStrB0]
       rw [toSOCanonNum_renameStr h hYd a, toSOCanonNum_renameStr h hYd b]
   | .mem t U, envN, envS, envS', h, hYd => by
       dsimp only [sigmaB0RenameStr, toSOCanonB0]
       by_cases hUY : U = Y
-      · subst hUY
-        simp only [↓reduceIte, h.hz, hYd, openSOCanonStrB0, toSOCanonNum_renameStr h hYd t]
-      · simp only [hUY, ↓reduceIte]
-        rcases h.hag U with ⟨hY, _⟩ | heq
-        · exact absurd hY hUY
-        · rw [heq]
-          cases hU : envS U with
-          | none => simp [openSOCanonStrB0, toSOCanonNum_renameStr h hYd t]
-          | some k =>
-              have hkd : k ≠ d := fun hk => hUY (h.huniq U (by rw [hU, hk]))
-              simp [openSOCanonStrB0, hkd, toSOCanonNum_renameStr h hYd t]
+      · subst hUY; rw [ite_eq_left rfl, h.hz, hYd]
+        dsimp only [openSOCanonStrB0]; rw [ite_eq_left rfl, toSOCanonNum_renameStr h hYd t]
+      · rw [ite_eq_right hUY]
+        rw [(h.hag U).resolve_left fun ⟨hY, _⟩ => hUY hY]
+        cases hU : envS U with
+        | none => dsimp only [openSOCanonStrB0]; rw [toSOCanonNum_renameStr h hYd t]
+        | some k =>
+            dsimp only [openSOCanonStrB0]
+            rw [ite_eq_right fun (hk : k = d) => hUY (h.huniq U (hk ▸ hU)), toSOCanonNum_renameStr h hYd t]
   | .const _, _, _, _, _, _ => rfl
   | .neg φ, envN, envS, envS', h, hYd =>
       congrArg SOCanonB0.neg (toSOCanonB0_renameStr φ envN envS envS' h hYd)
-  | .and φ ψ, envN, envS, envS', h, hYd => by
+  | .and φ ψ, envN, envS, envS', h, hYd | .or φ ψ, envN, envS, envS', h, hYd => by
       dsimp only [sigmaB0RenameStr, toSOCanonB0, openSOCanonStrB0]
       rw [toSOCanonB0_renameStr φ envN envS envS' h hYd,
         toSOCanonB0_renameStr ψ envN envS envS' h hYd]
-  | .or φ ψ, envN, envS, envS', h, hYd => by
-      dsimp only [sigmaB0RenameStr, toSOCanonB0, openSOCanonStrB0]
-      rw [toSOCanonB0_renameStr φ envN envS envS' h hYd,
-        toSOCanonB0_renameStr ψ envN envS envS' h hYd]
-  | .bAll x b φ, envN, envS, envS', h, hYd => by
-      dsimp only [sigmaB0RenameStr, toSOCanonB0, openSOCanonStrB0]
-      rw [toSOCanonNum_renameStr h hYd b,
-        toSOCanonB0_renameStr φ (pushDBEnv x envN) envS envS' h hYd]
-  | .bEx x b φ, envN, envS, envS', h, hYd => by
+  | .bAll x b φ, envN, envS, envS', h, hYd | .bEx x b φ, envN, envS, envS', h, hYd => by
       dsimp only [sigmaB0RenameStr, toSOCanonB0, openSOCanonStrB0]
       rw [toSOCanonNum_renameStr h hYd b,
         toSOCanonB0_renameStr φ (pushDBEnv x envN) envS envS' h hYd]
@@ -2316,78 +2008,40 @@ private theorem toSOCanonSO_renameStr_gen {Y Z : Nat} :
       congrArg SOCanon.s0 (toSOCanonB0_renameStr φ envN envS envS' h hYd)
   | .neg φ, d, envN, envS, envS', h, hYd, hZ =>
       congrArg SOCanon.neg (toSOCanonSO_renameStr_gen φ d envN envS envS' h hYd hZ)
-  | .and φ ψ, d, envN, envS, envS', h, hYd, hZ => by
-      have h1 : Z = Y ∨ φ.hasBoundStrVar Z = false := hZ.imp id fun hh => by
-        simp only [SOFormula.hasBoundStrVar, Bool.or_eq_false_iff] at hh; exact hh.1
-      have h2 : Z = Y ∨ ψ.hasBoundStrVar Z = false := hZ.imp id fun hh => by
-        simp only [SOFormula.hasBoundStrVar, Bool.or_eq_false_iff] at hh; exact hh.2
-      dsimp only [SOFormula.renameStr, toSOCanonSO, openSOCanonStr]
-      rw [toSOCanonSO_renameStr_gen φ d envN envS envS' h hYd h1,
-        toSOCanonSO_renameStr_gen ψ d envN envS envS' h hYd h2]
-  | .or φ ψ, d, envN, envS, envS', h, hYd, hZ => by
-      have h1 : Z = Y ∨ φ.hasBoundStrVar Z = false := hZ.imp id fun hh => by
-        simp only [SOFormula.hasBoundStrVar, Bool.or_eq_false_iff] at hh; exact hh.1
-      have h2 : Z = Y ∨ ψ.hasBoundStrVar Z = false := hZ.imp id fun hh => by
-        simp only [SOFormula.hasBoundStrVar, Bool.or_eq_false_iff] at hh; exact hh.2
-      dsimp only [SOFormula.renameStr, toSOCanonSO, openSOCanonStr]
-      rw [toSOCanonSO_renameStr_gen φ d envN envS envS' h hYd h1,
-        toSOCanonSO_renameStr_gen ψ d envN envS envS' h hYd h2]
+  | .and φ ψ, d, envN, envS, envS', h, hYd, hZ
+  | .or φ ψ, d, envN, envS, envS', h, hYd, hZ
   | .imp φ ψ, d, envN, envS, envS', h, hYd, hZ => by
-      have h1 : Z = Y ∨ φ.hasBoundStrVar Z = false := hZ.imp id fun hh => by
-        simp only [SOFormula.hasBoundStrVar, Bool.or_eq_false_iff] at hh; exact hh.1
-      have h2 : Z = Y ∨ ψ.hasBoundStrVar Z = false := hZ.imp id fun hh => by
-        simp only [SOFormula.hasBoundStrVar, Bool.or_eq_false_iff] at hh; exact hh.2
+      have h1 : Z = Y ∨ φ.hasBoundStrVar Z = false := hZ.imp id fun hh =>
+        (Bool.or_eq_false_iff.mp hh).1
+      have h2 : Z = Y ∨ ψ.hasBoundStrVar Z = false := hZ.imp id fun hh =>
+        (Bool.or_eq_false_iff.mp hh).2
       dsimp only [SOFormula.renameStr, toSOCanonSO, openSOCanonStr]
       rw [toSOCanonSO_renameStr_gen φ d envN envS envS' h hYd h1,
         toSOCanonSO_renameStr_gen ψ d envN envS envS' h hYd h2]
-  | .bAll x b φ, d, envN, envS, envS', h, hYd, hZ => by
-      dsimp only [SOFormula.renameStr, toSOCanonSO, openSOCanonStr]
-      rw [toSOCanonNum_renameStr h hYd b,
-        toSOCanonSO_renameStr_gen φ d (pushDBEnv x envN) envS envS' h hYd hZ]
+  | .bAll x b φ, d, envN, envS, envS', h, hYd, hZ
   | .bEx x b φ, d, envN, envS, envS', h, hYd, hZ => by
       dsimp only [SOFormula.renameStr, toSOCanonSO, openSOCanonStr]
       rw [toSOCanonNum_renameStr h hYd b,
         toSOCanonSO_renameStr_gen φ d (pushDBEnv x envN) envS envS' h hYd hZ]
-  | .exStr W t φ, d, envN, envS, envS', h, hYd, hZ => by
-      dsimp only [SOFormula.renameStr, toSOCanonSO, openSOCanonStr]
-      rw [toSOCanonNum_renameStr h hYd t]
-      by_cases hWY : W = Y
-      · subst hWY
-        have ⟨hpush, hmiss⟩ := openSRel_push_shadow h
-        simp only [↓reduceIte, toSOCanonSO]
-        rw [hpush, openSOCanonStr_noop φ (d + 1) envN (pushDBEnv W envS) hmiss]
-      · have hWZ : W ≠ Z := by
-          rcases hZ with rfl | hh
-          · exact hWY
-          · simp only [SOFormula.hasBoundStrVar, Bool.or_eq_false_iff,
-              decide_eq_false_iff_not] at hh
-            exact hh.1
-        have hZφ : Z = Y ∨ φ.hasBoundStrVar Z = false := hZ.imp id fun hh => by
-          simp only [SOFormula.hasBoundStrVar, Bool.or_eq_false_iff] at hh; exact hh.2
-        have hYd' : pushDBEnv W envS Y = some (d + 1) := by simp [pushDBEnv, Ne.symm hWY, hYd]
-        simp only [hWY, ↓reduceIte, toSOCanonSO]
-        rw [toSOCanonSO_renameStr_gen φ (d + 1) envN (pushDBEnv W envS) (pushDBEnv W envS')
-          (openSRel_push h hWY hWZ) hYd' hZφ]
+  | .exStr W t φ, d, envN, envS, envS', h, hYd, hZ
   | .allStr W t φ, d, envN, envS, envS', h, hYd, hZ => by
       dsimp only [SOFormula.renameStr, toSOCanonSO, openSOCanonStr]
       rw [toSOCanonNum_renameStr h hYd t]
+      congr 1
       by_cases hWY : W = Y
       · subst hWY
         have ⟨hpush, hmiss⟩ := openSRel_push_shadow h
-        simp only [↓reduceIte, toSOCanonSO]
-        rw [hpush, openSOCanonStr_noop φ (d + 1) envN (pushDBEnv W envS) hmiss]
+        rw [ite_eq_left rfl, hpush, openSOCanonStr_noop φ (d + 1) envN (pushDBEnv W envS) hmiss]
       · have hWZ : W ≠ Z := by
           rcases hZ with rfl | hh
           · exact hWY
-          · simp only [SOFormula.hasBoundStrVar, Bool.or_eq_false_iff,
-              decide_eq_false_iff_not] at hh
-            exact hh.1
-        have hZφ : Z = Y ∨ φ.hasBoundStrVar Z = false := hZ.imp id fun hh => by
-          simp only [SOFormula.hasBoundStrVar, Bool.or_eq_false_iff] at hh; exact hh.2
-        have hYd' : pushDBEnv W envS Y = some (d + 1) := by simp [pushDBEnv, Ne.symm hWY, hYd]
-        simp only [hWY, ↓reduceIte, toSOCanonSO]
-        rw [toSOCanonSO_renameStr_gen φ (d + 1) envN (pushDBEnv W envS) (pushDBEnv W envS')
-          (openSRel_push h hWY hWZ) hYd' hZφ]
+          · exact decide_eq_false_iff_not.mp (Bool.or_eq_false_iff.mp hh).1
+        have hZφ : Z = Y ∨ φ.hasBoundStrVar Z = false := hZ.imp id fun hh =>
+          (Bool.or_eq_false_iff.mp hh).2
+        have hYd' : pushDBEnv W envS Y = some (d + 1) := by rw [pushDBEnv_ne envS (Ne.symm hWY), hYd]; rfl
+        rw [ite_eq_right hWY]
+        exact toSOCanonSO_renameStr_gen φ (d + 1) envN (pushDBEnv W envS) (pushDBEnv W envS')
+          (openSRel_push h hWY hWZ) hYd' hZφ
 
 /-- Opening top-level string binder `Y` with `Z` matches `SOFormula.renameStr`. -/
 theorem toSOCanonSO_renameStr_open0 (Y Z : Nat) (φ : SOFormula)
@@ -2396,77 +2050,88 @@ theorem toSOCanonSO_renameStr_open0 (Y Z : Nat) (φ : SOFormula)
       openSOCanonStr Z 0 (toSOCanonSO (fun _ => none) (pushDBEnv Y (fun _ => none)) φ) :=
   toSOCanonSO_renameStr_gen φ 0 (fun _ => none) (pushDBEnv Y (fun _ => none)) (fun _ => none)
     { hz := rfl
-      huniq := fun U hU => by
-        by_cases hUY : U = Y <;> simp [pushDBEnv, hUY] at hU ⊢
+      huniq := fun _ hU => pushDBEnv_eq_some_zero hU
       hY := fun _ => rfl
       hag := fun U => by
         by_cases hUY : U = Y
-        · subst hUY; left; exact ⟨rfl, by simp [pushDBEnv]⟩
-        · right; simp [pushDBEnv, hUY] }
-    (by simp [pushDBEnv]) hZ
+        · subst hUY; left; exact ⟨rfl, pushDBEnv_self U _⟩
+        · right; rw [pushDBEnv_ne _ hUY]; rfl }
+    (pushDBEnv_self Y _) hZ
+
+private theorem openNRel_push_zero (x z : Nat) : OpenNRel x z 0 (pushDBEnv x (fun _ => none)) (fun _ => none) where
+  hz := rfl
+  huniq _ hu := pushDBEnv_eq_some_zero hu
+  hx _ := rfl
+  hag u := by
+    by_cases hux : u = x
+    · subst hux; left; exact ⟨rfl, pushDBEnv_self u _⟩
+    · right; rw [pushDBEnv_ne _ hux]; rfl
 
 /-- Opening top-level numeric binder `x` with `z` matches `SOFormula.substNum`. -/
 theorem toSOCanonSO_substNum_open0 (x z : Nat) (φ : SOFormula) :
     toSOCanonSO (fun _ => none) (fun _ => none) (φ.substNum x (.var z)) =
       openSOCanon z 0 (toSOCanonSO (pushDBEnv x (fun _ => none)) (fun _ => none) φ) :=
+  let hr := openNRel_push_zero x z
   toSOCanonSO_substNum_var φ x z 0 (pushDBEnv x (fun _ => none)) (fun _ => none) (fun _ => none)
-    (fun u hu => by by_cases hux : u = x <;> simp [pushDBEnv, hux] at hu ⊢)
-    rfl (fun _ => rfl)
-    (fun u => by
-      by_cases hux : u = x
-      · subst hux; left; exact ⟨rfl, by simp [pushDBEnv]⟩
-      · right; simp [pushDBEnv, hux])
-    (by simp [pushDBEnv])
+    hr.huniq hr.hz hr.hx hr.hag (pushDBEnv_self x _)
 
 private theorem soQDepth_eq_of_toSOCanonSO :
     ∀ (φ₁ φ₂ : SOFormula) (envN₁ envS₁ envN₂ envS₂ : Nat → Option Nat),
       toSOCanonSO envN₁ envS₁ φ₁ = toSOCanonSO envN₂ envS₂ φ₂ →
       φ₁.soQDepth = φ₂.soQDepth
   | .s0 _, φ₂, _, _, _, _, h => by
-      cases φ₂ <;> simp only [toSOCanonSO] at h <;> try contradiction
-      rfl
+      cases φ₂ with
+      | s0 _ => rfl
+      | _ => cases h
   | .neg φ₁, φ₂, eN1, eS1, eN2, eS2, h => by
-      cases φ₂ <;> simp only [toSOCanonSO] at h <;> try contradiction
-      rename_i ψ₂; simp only [SOCanon.neg.injEq] at h
-      exact congrArg (· + 1) (soQDepth_eq_of_toSOCanonSO φ₁ ψ₂ eN1 eS1 eN2 eS2 h)
+      cases φ₂ with
+      | neg ψ₂ => exact congrArg (· + 1) (soQDepth_eq_of_toSOCanonSO φ₁ ψ₂ eN1 eS1 eN2 eS2 (SOCanon.neg.inj h))
+      | _ => cases h
   | .and a₁ b₁, φ₂, eN1, eS1, eN2, eS2, h => by
-      cases φ₂ <;> simp only [toSOCanonSO] at h <;> try contradiction
-      rename_i a₂ b₂; simp only [SOCanon.and.injEq] at h
-      dsimp only [SOFormula.soQDepth]
-      rw [soQDepth_eq_of_toSOCanonSO a₁ a₂ eN1 eS1 eN2 eS2 h.1,
-        soQDepth_eq_of_toSOCanonSO b₁ b₂ eN1 eS1 eN2 eS2 h.2]
+      cases φ₂ with
+      | and a₂ b₂ =>
+          have hab := SOCanon.and.inj h; dsimp only [SOFormula.soQDepth]
+          rw [soQDepth_eq_of_toSOCanonSO a₁ a₂ eN1 eS1 eN2 eS2 hab.1,
+            soQDepth_eq_of_toSOCanonSO b₁ b₂ eN1 eS1 eN2 eS2 hab.2]
+      | _ => cases h
   | .or a₁ b₁, φ₂, eN1, eS1, eN2, eS2, h => by
-      cases φ₂ <;> simp only [toSOCanonSO] at h <;> try contradiction
-      rename_i a₂ b₂; simp only [SOCanon.or.injEq] at h
-      dsimp only [SOFormula.soQDepth]
-      rw [soQDepth_eq_of_toSOCanonSO a₁ a₂ eN1 eS1 eN2 eS2 h.1,
-        soQDepth_eq_of_toSOCanonSO b₁ b₂ eN1 eS1 eN2 eS2 h.2]
+      cases φ₂ with
+      | or a₂ b₂ =>
+          have hab := SOCanon.or.inj h; dsimp only [SOFormula.soQDepth]
+          rw [soQDepth_eq_of_toSOCanonSO a₁ a₂ eN1 eS1 eN2 eS2 hab.1,
+            soQDepth_eq_of_toSOCanonSO b₁ b₂ eN1 eS1 eN2 eS2 hab.2]
+      | _ => cases h
   | .imp a₁ b₁, φ₂, eN1, eS1, eN2, eS2, h => by
-      cases φ₂ <;> simp only [toSOCanonSO] at h <;> try contradiction
-      rename_i a₂ b₂; simp only [SOCanon.imp.injEq] at h
-      dsimp only [SOFormula.soQDepth]
-      rw [soQDepth_eq_of_toSOCanonSO a₁ a₂ eN1 eS1 eN2 eS2 h.1,
-        soQDepth_eq_of_toSOCanonSO b₁ b₂ eN1 eS1 eN2 eS2 h.2]
+      cases φ₂ with
+      | imp a₂ b₂ =>
+          have hab := SOCanon.imp.inj h; dsimp only [SOFormula.soQDepth]
+          rw [soQDepth_eq_of_toSOCanonSO a₁ a₂ eN1 eS1 eN2 eS2 hab.1,
+            soQDepth_eq_of_toSOCanonSO b₁ b₂ eN1 eS1 eN2 eS2 hab.2]
+      | _ => cases h
   | .bAll x₁ _ ψ₁, φ₂, eN1, eS1, eN2, eS2, h => by
-      cases φ₂ <;> simp only [toSOCanonSO] at h <;> try contradiction
-      rename_i x₂ _ ψ₂; simp only [SOCanon.bAll.injEq] at h
-      exact congrArg (· + 1)
-        (soQDepth_eq_of_toSOCanonSO ψ₁ ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 h.2)
+      cases φ₂ with
+      | bAll x₂ _ ψ₂ =>
+          exact congrArg (· + 1)
+            (soQDepth_eq_of_toSOCanonSO ψ₁ ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 (SOCanon.bAll.inj h).2)
+      | _ => cases h
   | .bEx x₁ _ ψ₁, φ₂, eN1, eS1, eN2, eS2, h => by
-      cases φ₂ <;> simp only [toSOCanonSO] at h <;> try contradiction
-      rename_i x₂ _ ψ₂; simp only [SOCanon.bEx.injEq] at h
-      exact congrArg (· + 1)
-        (soQDepth_eq_of_toSOCanonSO ψ₁ ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 h.2)
+      cases φ₂ with
+      | bEx x₂ _ ψ₂ =>
+          exact congrArg (· + 1)
+            (soQDepth_eq_of_toSOCanonSO ψ₁ ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 (SOCanon.bEx.inj h).2)
+      | _ => cases h
   | .exStr X₁ _ ψ₁, φ₂, eN1, eS1, eN2, eS2, h => by
-      cases φ₂ <;> simp only [toSOCanonSO] at h <;> try contradiction
-      rename_i X₂ _ ψ₂; simp only [SOCanon.exStr.injEq] at h
-      exact congrArg (· + 1)
-        (soQDepth_eq_of_toSOCanonSO ψ₁ ψ₂ eN1 (pushDBEnv X₁ eS1) eN2 (pushDBEnv X₂ eS2) h.2)
+      cases φ₂ with
+      | exStr X₂ _ ψ₂ =>
+          exact congrArg (· + 1)
+            (soQDepth_eq_of_toSOCanonSO ψ₁ ψ₂ eN1 (pushDBEnv X₁ eS1) eN2 (pushDBEnv X₂ eS2) (SOCanon.exStr.inj h).2)
+      | _ => cases h
   | .allStr X₁ _ ψ₁, φ₂, eN1, eS1, eN2, eS2, h => by
-      cases φ₂ <;> simp only [toSOCanonSO] at h <;> try contradiction
-      rename_i X₂ _ ψ₂; simp only [SOCanon.allStr.injEq] at h
-      exact congrArg (· + 1)
-        (soQDepth_eq_of_toSOCanonSO ψ₁ ψ₂ eN1 (pushDBEnv X₁ eS1) eN2 (pushDBEnv X₂ eS2) h.2)
+      cases φ₂ with
+      | allStr X₂ _ ψ₂ =>
+          exact congrArg (· + 1)
+            (soQDepth_eq_of_toSOCanonSO ψ₁ ψ₂ eN1 (pushDBEnv X₁ eS1) eN2 (pushDBEnv X₂ eS2) (SOCanon.allStr.inj h).2)
+      | _ => cases h
 
 private theorem isRank_eq_of_toSOCanonSO :
     ∀ (r : Nat) (φ₁ φ₂ : SOFormula) (envN₁ envS₁ envN₂ envS₂ : Nat → Option Nat),
@@ -2474,91 +2139,97 @@ private theorem isRank_eq_of_toSOCanonSO :
       IsSigmaB r φ₁ = IsSigmaB r φ₂ ∧ IsPiB r φ₁ = IsPiB r φ₂
   | 0, φ₁, φ₂, eN1, eS1, eN2, eS2, h => by
       induction φ₁ generalizing φ₂ eN1 eS1 eN2 eS2 with
-      | s0 _ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> first | exact ⟨rfl, rfl⟩ | cases h
+      | s0 _ => cases φ₂ with | s0 _ => exact ⟨rfl, rfl⟩ | _ => cases h
       | neg ψ₁ ih =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i ψ₂; simp only [SOCanon.neg.injEq] at h
-          exact ih ψ₂ eN1 eS1 eN2 eS2 h
+          cases φ₂ with | neg ψ₂ => exact ih ψ₂ eN1 eS1 eN2 eS2 (SOCanon.neg.inj h) | _ => cases h
       | and a₁ b₁ iha ihb =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i a₂ b₂; simp only [SOCanon.and.injEq] at h
-          have ha := iha a₂ eN1 eS1 eN2 eS2 h.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 h.2
-          simp only [isSigmaB_zero, isPiB_zero, hasNoStrQuant] at ha hb ⊢
-          exact ⟨by rw [ha.1, hb.1], by rw [ha.2, hb.2]⟩
+          cases φ₂ with
+          | and a₂ b₂ =>
+              have hab := SOCanon.and.inj h
+              have ha := iha a₂ eN1 eS1 eN2 eS2 hab.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 hab.2
+              simp only [isSigmaB_zero, isPiB_zero, hasNoStrQuant] at ha hb ⊢
+              exact ⟨by rw [ha.1, hb.1], by rw [ha.2, hb.2]⟩
+          | _ => cases h
       | or a₁ b₁ iha ihb =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i a₂ b₂; simp only [SOCanon.or.injEq] at h
-          have ha := iha a₂ eN1 eS1 eN2 eS2 h.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 h.2
-          simp only [isSigmaB_zero, isPiB_zero, hasNoStrQuant] at ha hb ⊢
-          exact ⟨by rw [ha.1, hb.1], by rw [ha.2, hb.2]⟩
+          cases φ₂ with
+          | or a₂ b₂ =>
+              have hab := SOCanon.or.inj h
+              have ha := iha a₂ eN1 eS1 eN2 eS2 hab.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 hab.2
+              simp only [isSigmaB_zero, isPiB_zero, hasNoStrQuant] at ha hb ⊢
+              exact ⟨by rw [ha.1, hb.1], by rw [ha.2, hb.2]⟩
+          | _ => cases h
       | imp a₁ b₁ iha ihb =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i a₂ b₂; simp only [SOCanon.imp.injEq] at h
-          have ha := iha a₂ eN1 eS1 eN2 eS2 h.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 h.2
-          simp only [isSigmaB_zero, isPiB_zero, hasNoStrQuant] at ha hb ⊢
-          exact ⟨by rw [ha.1, hb.1], by rw [ha.2, hb.2]⟩
+          cases φ₂ with
+          | imp a₂ b₂ =>
+              have hab := SOCanon.imp.inj h
+              have ha := iha a₂ eN1 eS1 eN2 eS2 hab.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 hab.2
+              simp only [isSigmaB_zero, isPiB_zero, hasNoStrQuant] at ha hb ⊢
+              exact ⟨by rw [ha.1, hb.1], by rw [ha.2, hb.2]⟩
+          | _ => cases h
       | bAll x₁ _ ψ₁ ih =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i x₂ _ ψ₂; simp only [SOCanon.bAll.injEq] at h
-          exact ih ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 h.2
+          cases φ₂ with
+          | bAll x₂ _ ψ₂ => exact ih ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 (SOCanon.bAll.inj h).2
+          | _ => cases h
       | bEx x₁ _ ψ₁ ih =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i x₂ _ ψ₂; simp only [SOCanon.bEx.injEq] at h
-          exact ih ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 h.2
-      | exStr _ _ _ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> first | exact ⟨rfl, rfl⟩ | cases h
-      | allStr _ _ _ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> first | exact ⟨rfl, rfl⟩ | cases h
+          cases φ₂ with
+          | bEx x₂ _ ψ₂ => exact ih ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 (SOCanon.bEx.inj h).2
+          | _ => cases h
+      | exStr _ _ _ => cases φ₂ with | exStr _ _ _ => exact ⟨rfl, rfl⟩ | _ => cases h
+      | allStr _ _ _ => cases φ₂ with | allStr _ _ _ => exact ⟨rfl, rfl⟩ | _ => cases h
   | r + 1, φ₁, φ₂, eN1, eS1, eN2, eS2, h => by
       induction φ₁ generalizing φ₂ eN1 eS1 eN2 eS2 with
-      | s0 _ => cases φ₂ <;> simp only [toSOCanonSO] at h <;> first | exact ⟨rfl, rfl⟩ | cases h
+      | s0 _ => cases φ₂ with | s0 _ => exact ⟨rfl, rfl⟩ | _ => cases h
       | neg ψ₁ ih =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i ψ₂; simp only [SOCanon.neg.injEq] at h
-          have hh := ih ψ₂ eN1 eS1 eN2 eS2 h
-          exact ⟨hh.2, hh.1⟩
+          cases φ₂ with
+          | neg ψ₂ => have hh := ih ψ₂ eN1 eS1 eN2 eS2 (SOCanon.neg.inj h); exact ⟨hh.2, hh.1⟩
+          | _ => cases h
       | and a₁ b₁ iha ihb =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i a₂ b₂; simp only [SOCanon.and.injEq] at h
-          have ha := iha a₂ eN1 eS1 eN2 eS2 h.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 h.2
-          simp only [isSigmaB_succ_and, isPiB_succ_and, ha.1, ha.2, hb.1, hb.2, and_self]
+          cases φ₂ with
+          | and a₂ b₂ =>
+              have hab := SOCanon.and.inj h
+              have ha := iha a₂ eN1 eS1 eN2 eS2 hab.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 hab.2
+              simp only [isSigmaB_succ_and, isPiB_succ_and, ha.1, ha.2, hb.1, hb.2, and_self]
+          | _ => cases h
       | or a₁ b₁ iha ihb =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i a₂ b₂; simp only [SOCanon.or.injEq] at h
-          have ha := iha a₂ eN1 eS1 eN2 eS2 h.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 h.2
-          simp only [isSigmaB_succ_or, isPiB_succ_or, ha.1, ha.2, hb.1, hb.2, and_self]
+          cases φ₂ with
+          | or a₂ b₂ =>
+              have hab := SOCanon.or.inj h
+              have ha := iha a₂ eN1 eS1 eN2 eS2 hab.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 hab.2
+              simp only [isSigmaB_succ_or, isPiB_succ_or, ha.1, ha.2, hb.1, hb.2, and_self]
+          | _ => cases h
       | imp a₁ b₁ iha ihb =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i a₂ b₂; simp only [SOCanon.imp.injEq] at h
-          have ha := iha a₂ eN1 eS1 eN2 eS2 h.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 h.2
-          simp only [isSigmaB_succ_imp, isPiB_succ_imp, ha.1, ha.2, hb.1, hb.2, and_self]
+          cases φ₂ with
+          | imp a₂ b₂ =>
+              have hab := SOCanon.imp.inj h
+              have ha := iha a₂ eN1 eS1 eN2 eS2 hab.1; have hb := ihb b₂ eN1 eS1 eN2 eS2 hab.2
+              simp only [isSigmaB_succ_imp, isPiB_succ_imp, ha.1, ha.2, hb.1, hb.2, and_self]
+          | _ => cases h
       | bAll x₁ _ ψ₁ ih =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i x₂ _ ψ₂; simp only [SOCanon.bAll.injEq] at h
-          exact ih ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 h.2
+          cases φ₂ with
+          | bAll x₂ _ ψ₂ => exact ih ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 (SOCanon.bAll.inj h).2
+          | _ => cases h
       | bEx x₁ _ ψ₁ ih =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i x₂ _ ψ₂; simp only [SOCanon.bEx.injEq] at h
-          exact ih ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 h.2
+          cases φ₂ with
+          | bEx x₂ _ ψ₂ => exact ih ψ₂ (pushDBEnv x₁ eN1) eS1 (pushDBEnv x₂ eN2) eS2 (SOCanon.bEx.inj h).2
+          | _ => cases h
       | exStr X₁ t₁ ψ₁ ih =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i X₂ t₂ ψ₂; simp only [SOCanon.exStr.injEq] at h
-          have hsub := ih ψ₂ eN1 (pushDBEnv X₁ eS1) eN2 (pushDBEnv X₂ eS2) h.2
-          have hprev := (isRank_eq_of_toSOCanonSO r (.exStr X₁ t₁ ψ₁) (.exStr X₂ t₂ ψ₂)
-            eN1 eS1 eN2 eS2 (by simp only [toSOCanonSO, h.1, h.2])).1
-          refine ⟨?_, ?_⟩
-          · simp only [isSigmaB_succ_exStr]; exact hsub.1
-          · simp only [isPiB_succ_exStr]; exact hprev
+          cases φ₂ with
+          | exStr X₂ t₂ ψ₂ =>
+              have hsub := ih ψ₂ eN1 (pushDBEnv X₁ eS1) eN2 (pushDBEnv X₂ eS2) (SOCanon.exStr.inj h).2
+              have hprev := (isRank_eq_of_toSOCanonSO r (.exStr X₁ t₁ ψ₁) (.exStr X₂ t₂ ψ₂)
+                eN1 eS1 eN2 eS2 h).1
+              rw [isSigmaB_succ_exStr, isPiB_succ_exStr, isSigmaB_succ_exStr, isPiB_succ_exStr]
+              exact ⟨hsub.1, hprev⟩
+          | _ => cases h
       | allStr X₁ t₁ ψ₁ ih =>
-          cases φ₂ <;> simp only [toSOCanonSO] at h <;> try cases h
-          rename_i X₂ t₂ ψ₂; simp only [SOCanon.allStr.injEq] at h
-          have hsub := ih ψ₂ eN1 (pushDBEnv X₁ eS1) eN2 (pushDBEnv X₂ eS2) h.2
-          have hprev := (isRank_eq_of_toSOCanonSO r (.allStr X₁ t₁ ψ₁) (.allStr X₂ t₂ ψ₂)
-            eN1 eS1 eN2 eS2 (by simp only [toSOCanonSO, h.1, h.2])).2
-          refine ⟨?_, ?_⟩
-          · simp only [isSigmaB_succ_allStr]; exact hprev
-          · simp only [isPiB_succ_allStr]; exact hsub.2
+          cases φ₂ with
+          | allStr X₂ t₂ ψ₂ =>
+              have hsub := ih ψ₂ eN1 (pushDBEnv X₁ eS1) eN2 (pushDBEnv X₂ eS2) (SOCanon.allStr.inj h).2
+              have hprev := (isRank_eq_of_toSOCanonSO r (.allStr X₁ t₁ ψ₁) (.allStr X₂ t₂ ψ₂)
+                eN1 eS1 eN2 eS2 h).2
+              rw [isSigmaB_succ_allStr, isPiB_succ_allStr, isSigmaB_succ_allStr, isPiB_succ_allStr]
+              exact ⟨hprev, hsub.2⟩
+          | _ => cases h
 
 /-- Weaken a length-declaration context on the left in `ViProof`. -/
 def viWeakLenPrefix {i : Nat} :
@@ -2566,6 +2237,54 @@ def viWeakLenPrefix {i : Nat} :
       ViProof i [] Γ Δ → ViProof i L Γ Δ
   | [], _, _, pf => pf
   | p :: L, _, _, pf => .weakLen p (viWeakLenPrefix L pf)
+
+private def viOfSOCanonS0 (i : Nat) (ψ₁ : SigmaB0Form) (φ₂ : SOFormula)
+    (hcan : toSOCanonSO (fun _ => none) (fun _ => none) (.s0 ψ₁) =
+      toSOCanonSO (fun _ => none) (fun _ => none) φ₂) : ViProof i [] [.s0 ψ₁] [φ₂] :=
+  match φ₂ with
+  | .s0 ψ₂ =>
+      have hs := b0Canon_eq_implies_sameArithShape ψ₁ ψ₂ (fun _ => none) (fun _ => none)
+        NumTerm.var NumTerm.var (SOCanon.s0.inj hcan) (fun _ _ _ _ _ _ => rfl)
+        (fun _ _ _ _ _ h => by cases h)
+      .ofV0Ext (Γ := [ψ₁]) (Δ := [ψ₂]) (v0ShapeEq ψ₁ ψ₂ hs).1
+  | .neg _ | .and _ _ | .or _ _ | .imp _ _ | .bAll _ _ _ | .bEx _ _ _ | .exStr _ _ _ | .allStr _ _ _ =>
+      False.elim (by cases hcan)
+
+private theorem vi_rank_symm (i : Nat) (φ₁ φ₂ : SOFormula)
+    (hcan : toSOCanonSO (fun _ => none) (fun _ => none) φ₁ =
+      toSOCanonSO (fun _ => none) (fun _ => none) φ₂)
+    (hrank : IsSigmaOrPiB (max 1 i) φ₁ = true) : IsSigmaOrPiB (max 1 i) φ₂ = true := by
+  have hr := isRank_eq_of_toSOCanonSO (max 1 i) φ₁ φ₂ _ _ _ _ hcan
+  simp only [IsSigmaOrPiB, ← hr.1, ← hr.2]; exact hrank
+
+private theorem vi_bBinder_fresh (x₁ x₂ : Nat) (b₁ : NumTerm) (ψ₁ ψ₂ : SOFormula) :
+    let z := max ψ₁.maxNumVar (max ψ₂.maxNumVar (max b₁.maxVar (max x₁ x₂))) + 1
+    b₁.maxVar < z ∧ ψ₁.maxNumVar < z ∧ ψ₂.maxNumVar < z ∧
+      (∀ γ ∈ [SOFormula.bAll x₁ b₁ ψ₁], γ.maxNumVar < z) ∧
+      (∀ δ ∈ [SOFormula.bEx x₂ b₁ ψ₂], δ.maxNumVar < z) := by
+  intro z
+  have hb : b₁.maxVar < z := Nat.lt_succ_of_le (le_max_rr (le_max_l (Nat.le_refl _)))
+  have h1 : ψ₁.maxNumVar < z := Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have h2 : ψ₂.maxNumVar < z := Nat.lt_succ_of_le (le_max_rl (Nat.le_refl ψ₂.maxNumVar))
+  have hx1 : x₁ < z := Nat.lt_succ_of_le (le_max_rr (le_max_rl (Nat.le_refl x₁)))
+  have hx2 : x₂ < z := Nat.lt_succ_of_le (le_max_rr (le_max_rr (Nat.le_refl x₂)))
+  refine ⟨hb, h1, h2, fun γ hγ => ?_, fun δ hδ => ?_⟩
+  · rcases List.mem_singleton.mp hγ with rfl
+    exact Nat.max_lt.mpr ⟨hx1, Nat.max_lt.mpr ⟨hb, h1⟩⟩
+  · rcases List.mem_singleton.mp hδ with rfl
+    exact Nat.max_lt.mpr ⟨hx2, Nat.max_lt.mpr ⟨hb, h2⟩⟩
+
+private theorem vi_strBinder_fresh (W₁ W₂ Z : Nat) (t₁ : NumTerm) (ψ₁ ψ₂ : SOFormula)
+    (hZ : Z = max ψ₁.maxStrVar (max ψ₂.maxStrVar (max (numTermMaxStrVar t₁) (max W₁ W₂))) + 1) :
+    ψ₁.hasStrVar Z = false ∧ ψ₂.hasStrVar Z = false ∧ t₁.hasStrVar Z = false ∧
+      W₁ ≠ Z ∧ W₂ ≠ Z := by
+  have h1 : ψ₁.maxStrVar < Z := hZ ▸ Nat.lt_succ_of_le (Nat.le_max_left _ _)
+  have h2 : ψ₂.maxStrVar < Z := hZ ▸ Nat.lt_succ_of_le (le_max_rl (Nat.le_refl ψ₂.maxStrVar))
+  have ht : numTermMaxStrVar t₁ < Z := hZ ▸ Nat.lt_succ_of_le (le_max_rr (le_max_l (Nat.le_refl _)))
+  have hW1 : W₁ < Z := hZ ▸ Nat.lt_succ_of_le (le_max_rr (le_max_rl (Nat.le_refl W₁)))
+  have hW2 : W₂ < Z := hZ ▸ Nat.lt_succ_of_le (le_max_rr (le_max_rr (Nat.le_refl W₂)))
+  exact ⟨SOFormula.hasStrVar_of_gt ψ₁ h1, SOFormula.hasStrVar_of_gt ψ₂ h2,
+    numTerm_hasStrVar_of_gt t₁ ht, Nat.ne_of_lt hW1, Nat.ne_of_lt hW2⟩
 
 private def viOfSOCanonAux (i : Nat) :
     ∀ (n : Nat) (φ₁ φ₂ : SOFormula),
@@ -2576,171 +2295,156 @@ private def viOfSOCanonAux (i : Nat) :
       ViProof i [] [φ₁] [φ₂]
   | 0, φ₁, φ₂, hqd, _, hcan => by
       cases φ₁ with
-      | s0 ψ₁ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at hcan <;> try contradiction
-          rename_i ψ₂; simp only [SOCanon.s0.injEq] at hcan
-          have hs := b0Canon_eq_implies_sameArithShape ψ₁ ψ₂ (fun _ => none) (fun _ => none)
-            NumTerm.var NumTerm.var hcan (fun _ _ _ _ _ _ => rfl)
-            (fun _ _ _ _ _ h => by simp at h)
-          exact .ofV0Ext (Γ := [ψ₁]) (Δ := [ψ₂]) (v0ShapeEq ψ₁ ψ₂ hs).1
-      | neg _ | and _ _ | or _ _ | imp _ _ | bAll _ _ _ | bEx _ _ _
-      | exStr _ _ _ | allStr _ _ _ =>
-          simp only [SOFormula.soQDepth] at hqd; omega
+      | s0 ψ₁ => exact viOfSOCanonS0 i ψ₁ φ₂ hcan
+      | neg _ | and _ _ | or _ _ | imp _ _ | bAll _ _ _ | bEx _ _ _ | exStr _ _ _ | allStr _ _ _ =>
+          exact nomatch hqd
   | n + 1, φ₁, φ₂, hqd, hrank, hcan => by
-      have hrank2 : IsSigmaOrPiB (max 1 i) φ₂ = true := by
-        have hr := isRank_eq_of_toSOCanonSO (max 1 i) φ₁ φ₂ _ _ _ _ hcan
-        simp only [IsSigmaOrPiB, ← hr.1, ← hr.2]; exact hrank
-      have hqd2 : φ₂.soQDepth ≤ n + 1 :=
-        (soQDepth_eq_of_toSOCanonSO φ₁ φ₂ _ _ _ _ hcan).symm ▸ hqd
       cases φ₁ with
-      | s0 ψ₁ =>
-          exact viOfSOCanonAux i 0 (.s0 ψ₁) φ₂ (Nat.le_refl 0) hrank hcan
+      | s0 ψ₁ => exact viOfSOCanonS0 i ψ₁ φ₂ hcan
       | neg ψ₁ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at hcan <;> try contradiction
-          rename_i ψ₂; simp only [SOCanon.neg.injEq] at hcan
-          have hqd' : ψ₂.soQDepth ≤ n := by
-            simp only [SOFormula.soQDepth] at hqd2; omega
-          have hrank' : IsSigmaOrPiB (max 1 i) ψ₂ = true := by
-            simpa only [isSigmaOrPiB_neg] using hrank2
-          have ih := viOfSOCanonAux i n ψ₂ ψ₁ hqd' hrank' hcan.symm
-          exact .negR ψ₂ (viSwapL (.negL ψ₁ ih))
+          cases φ₂ with
+          | neg ψ₂ =>
+              have hqd2 : (SOFormula.neg ψ₂).soQDepth ≤ n + 1 :=
+                (soQDepth_eq_of_toSOCanonSO (.neg ψ₁) (.neg ψ₂) _ _ _ _ hcan).symm ▸ hqd
+              have hr2 : IsSigmaOrPiB (max 1 i) (.neg ψ₂) = true := vi_rank_symm i _ _ hcan hrank
+              have ih := viOfSOCanonAux i n ψ₂ ψ₁ (Nat.le_of_succ_le_succ hqd2)
+                (by simpa only [isSigmaOrPiB_neg] using hr2) (SOCanon.neg.inj hcan).symm
+              exact .negR ψ₂ (viSwapL (.negL ψ₁ ih))
+          | _ => exact False.elim (by cases hcan)
       | and a₁ b₁ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at hcan <;> try contradiction
-          rename_i a₂ b₂; simp only [SOCanon.and.injEq] at hcan
-          have ha := isSigmaOrPiB_and_elim hrank
-          have ih1 := viOfSOCanonAux i n a₁ a₂ (by simp only [SOFormula.soQDepth] at hqd; omega)
-            ha.1 hcan.1
-          have ih2 := viOfSOCanonAux i n b₁ b₂ (by simp only [SOFormula.soQDepth] at hqd; omega)
-            ha.2 hcan.2
-          exact .andL a₁ b₁ (.andR a₂ b₂ (viStructL (by viMem) ih1) (viStructL (by viMem) ih2))
+          cases φ₂ with
+          | and a₂ b₂ =>
+              have hcan' := SOCanon.and.inj hcan
+              have ha := isSigmaOrPiB_and_elim hrank
+              have hqd' : max a₁.soQDepth b₁.soQDepth ≤ n := Nat.le_of_succ_le_succ hqd
+              have ih1 := viOfSOCanonAux i n a₁ a₂ (Nat.le_trans (Nat.le_max_left _ _) hqd') ha.1 hcan'.1
+              have ih2 := viOfSOCanonAux i n b₁ b₂ (Nat.le_trans (Nat.le_max_right _ _) hqd') ha.2 hcan'.2
+              exact .andL a₁ b₁ (.andR a₂ b₂ (viStructL (by viMem) ih1) (viStructL (by viMem) ih2))
+          | _ => exact False.elim (by cases hcan)
       | or a₁ b₁ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at hcan <;> try contradiction
-          rename_i a₂ b₂; simp only [SOCanon.or.injEq] at hcan
-          have ha := isSigmaOrPiB_or_elim hrank
-          have ih1 := viOfSOCanonAux i n a₁ a₂ (by simp only [SOFormula.soQDepth] at hqd; omega)
-            ha.1 hcan.1
-          have ih2 := viOfSOCanonAux i n b₁ b₂ (by simp only [SOFormula.soQDepth] at hqd; omega)
-            ha.2 hcan.2
-          exact .orR a₂ b₂ (.orL a₁ b₁ (viStructR (by viMem) ih1) (viStructR (by viMem) ih2))
+          cases φ₂ with
+          | or a₂ b₂ =>
+              have hcan' := SOCanon.or.inj hcan
+              have ha := isSigmaOrPiB_or_elim hrank
+              have hqd' : max a₁.soQDepth b₁.soQDepth ≤ n := Nat.le_of_succ_le_succ hqd
+              have ih1 := viOfSOCanonAux i n a₁ a₂ (Nat.le_trans (Nat.le_max_left _ _) hqd') ha.1 hcan'.1
+              have ih2 := viOfSOCanonAux i n b₁ b₂ (Nat.le_trans (Nat.le_max_right _ _) hqd') ha.2 hcan'.2
+              exact .orR a₂ b₂ (.orL a₁ b₁ (viStructR (by viMem) ih1) (viStructR (by viMem) ih2))
+          | _ => exact False.elim (by cases hcan)
       | imp a₁ b₁ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at hcan <;> try contradiction
-          rename_i a₂ b₂; simp only [SOCanon.imp.injEq] at hcan
-          have ha := isSigmaOrPiB_imp_elim hrank
-          have hb := isSigmaOrPiB_imp_elim hrank2
-          have ih1 := viOfSOCanonAux i n a₂ a₁ (by simp only [SOFormula.soQDepth] at hqd2; omega)
-            hb.1 hcan.1.symm
-          have ih2 := viOfSOCanonAux i n b₁ b₂ (by simp only [SOFormula.soQDepth] at hqd; omega)
-            ha.2 hcan.2
-          exact .impR a₂ b₂
-            (viSwapL (.impL a₁ b₁ (viSwapR (.weakR b₂ ih1)) (viSwapL (.weakL a₂ ih2))))
+          cases φ₂ with
+          | imp a₂ b₂ =>
+              have hcan' := SOCanon.imp.inj hcan
+              have ha := isSigmaOrPiB_imp_elim hrank
+              have hb := isSigmaOrPiB_imp_elim (vi_rank_symm i _ _ hcan hrank)
+              have hqd2 : (SOFormula.imp a₂ b₂).soQDepth ≤ n + 1 :=
+                (soQDepth_eq_of_toSOCanonSO (.imp a₁ b₁) (.imp a₂ b₂) _ _ _ _ hcan).symm ▸ hqd
+              have hqd2' : max a₂.soQDepth b₂.soQDepth ≤ n := Nat.le_of_succ_le_succ hqd2
+              have ih1 := viOfSOCanonAux i n a₂ a₁ (Nat.le_trans (Nat.le_max_left _ _) hqd2') hb.1 hcan'.1.symm
+              have ih2 := viOfSOCanonAux i n b₁ b₂
+                (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_of_succ_le_succ hqd)) ha.2 hcan'.2
+              exact .impR a₂ b₂
+                (viSwapL (.impL a₁ b₁ (viSwapR (.weakR b₂ ih1)) (viSwapL (.weakL a₂ ih2))))
+          | _ => exact False.elim (by cases hcan)
       | bAll x₁ b₁ ψ₁ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at hcan <;> try contradiction
-          rename_i x₂ b₂ ψ₂; simp only [SOCanon.bAll.injEq] at hcan
-          have hbeq : b₁ = b₂ := toSOCanonNum_none_inj hcan.1
-          subst hbeq
-          let z := max ψ₁.maxNumVar (max ψ₂.maxNumVar (max b₁.maxVar (max x₁ x₂))) + 1
-          have hcan' : toSOCanonSO (fun _ => none) (fun _ => none) (ψ₁.substNum x₁ (.var z)) =
-              toSOCanonSO (fun _ => none) (fun _ => none) (ψ₂.substNum x₂ (.var z)) := by
-            rw [toSOCanonSO_substNum_open0, toSOCanonSO_substNum_open0, hcan.2]
-          have hqd' : (ψ₁.substNum x₁ (.var z)).soQDepth ≤ n := by
-            rw [soQDepth_substNum]; simp only [SOFormula.soQDepth] at hqd; omega
-          have hr' : IsSigmaOrPiB (max 1 i) (ψ₁.substNum x₁ (.var z)) = true := by
-            rw [isSigmaOrPiB_substNum]; exact isSigmaOrPiB_bAll_elim hrank
-          have ih := viOfSOCanonAux i n _ _ hqd' hr' hcan'
-          have hlow : AllSigmaOrPiB (max 1 i) [SOFormula.bAll x₁ b₁ ψ₁] = true := by
-            simp [AllSigmaOrPiB, hrank]
-          have hfr : (∀ p ∈ ([] : List (Nat × NumTerm)), p.2.maxVar < z) ∧ b₁.maxVar < z ∧
-              ψ₂.maxNumVar < z ∧ (∀ γ ∈ [SOFormula.bAll x₁ b₁ ψ₁], γ.maxNumVar < z) ∧
-              (∀ δ ∈ ([] : List SOFormula), δ.maxNumVar < z) :=
-            ⟨(fun _ h => nomatch h), by dsimp [z]; omega, by dsimp [z]; omega,
-             fun γ hγ => by
-               rcases List.mem_singleton.mp hγ with rfl
-               dsimp [SOFormula.maxNumVar, z]; omega,
-             (fun _ h => nomatch h)⟩
-          exact .bAllR x₂ z b₁ ψ₂ hlow rfl hfr (.bAllL x₁ b₁ (.var z) ψ₁ ih)
+          cases φ₂ with
+          | bAll x₂ b₂ ψ₂ =>
+              have hcan' := SOCanon.bAll.inj hcan
+              have hbeq : b₁ = b₂ := toSOCanonNum_none_inj hcan'.1
+              subst hbeq
+              let z := max ψ₁.maxNumVar (max ψ₂.maxNumVar (max b₁.maxVar (max x₁ x₂))) + 1
+              have hcan'' : toSOCanonSO (fun _ => none) (fun _ => none) (ψ₁.substNum x₁ (.var z)) =
+                  toSOCanonSO (fun _ => none) (fun _ => none) (ψ₂.substNum x₂ (.var z)) := by
+                rw [toSOCanonSO_substNum_open0, toSOCanonSO_substNum_open0, hcan'.2]
+              have hqd' : (ψ₁.substNum x₁ (.var z)).soQDepth ≤ n := by
+                rw [soQDepth_substNum]; exact Nat.le_of_succ_le_succ hqd
+              have hr' : IsSigmaOrPiB (max 1 i) (ψ₁.substNum x₁ (.var z)) = true := by
+                rw [isSigmaOrPiB_substNum]; exact isSigmaOrPiB_bAll_elim hrank
+              have ih := viOfSOCanonAux i n _ _ hqd' hr' hcan''
+              have hlow : AllSigmaOrPiB (max 1 i) [SOFormula.bAll x₁ b₁ ψ₁] = true := by
+                simp [AllSigmaOrPiB, hrank]
+              have ⟨hbz, _, h2z, hγz, _⟩ := vi_bBinder_fresh x₁ x₂ b₁ ψ₁ ψ₂
+              exact .bAllR x₂ z b₁ ψ₂ hlow rfl
+                ⟨(fun _ h => nomatch h), hbz, h2z, hγz, (fun _ h => nomatch h)⟩
+                (.bAllL x₁ b₁ (.var z) ψ₁ ih)
+          | _ => exact False.elim (by cases hcan)
       | bEx x₁ b₁ ψ₁ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at hcan <;> try contradiction
-          rename_i x₂ b₂ ψ₂; simp only [SOCanon.bEx.injEq] at hcan
-          have hbeq : b₁ = b₂ := toSOCanonNum_none_inj hcan.1
-          subst hbeq
-          let z := max ψ₁.maxNumVar (max ψ₂.maxNumVar (max b₁.maxVar (max x₁ x₂))) + 1
-          have hcan' : toSOCanonSO (fun _ => none) (fun _ => none) (ψ₁.substNum x₁ (.var z)) =
-              toSOCanonSO (fun _ => none) (fun _ => none) (ψ₂.substNum x₂ (.var z)) := by
-            rw [toSOCanonSO_substNum_open0, toSOCanonSO_substNum_open0, hcan.2]
-          have hqd' : (ψ₁.substNum x₁ (.var z)).soQDepth ≤ n := by
-            rw [soQDepth_substNum]; simp only [SOFormula.soQDepth] at hqd; omega
-          have hr' : IsSigmaOrPiB (max 1 i) (ψ₁.substNum x₁ (.var z)) = true := by
-            rw [isSigmaOrPiB_substNum]; exact isSigmaOrPiB_bEx_elim hrank
-          have ih := viOfSOCanonAux i n _ _ hqd' hr' hcan'
-          have hlow : AllSigmaOrPiB (max 1 i) [SOFormula.bEx x₂ b₁ ψ₂] = true := by
-            simp [AllSigmaOrPiB, hrank2]
-          have hfr : (∀ p ∈ ([] : List (Nat × NumTerm)), p.2.maxVar < z) ∧ b₁.maxVar < z ∧
-              ψ₁.maxNumVar < z ∧ (∀ γ ∈ ([] : List SOFormula), γ.maxNumVar < z) ∧
-              (∀ δ ∈ [SOFormula.bEx x₂ b₁ ψ₂], δ.maxNumVar < z) :=
-            ⟨(fun _ h => nomatch h), by dsimp [z]; omega, by dsimp [z]; omega,
-             (fun _ h => nomatch h),
-             fun δ hδ => by
-               rcases List.mem_singleton.mp hδ with rfl
-               dsimp [SOFormula.maxNumVar, z]; omega⟩
-          exact .bExL x₁ z b₁ ψ₁ rfl hlow hfr (.bExR x₂ b₁ (.var z) ψ₂ ih)
+          cases φ₂ with
+          | bEx x₂ b₂ ψ₂ =>
+              have hcan' := SOCanon.bEx.inj hcan
+              have hbeq : b₁ = b₂ := toSOCanonNum_none_inj hcan'.1
+              subst hbeq
+              let z := max ψ₁.maxNumVar (max ψ₂.maxNumVar (max b₁.maxVar (max x₁ x₂))) + 1
+              have hcan'' : toSOCanonSO (fun _ => none) (fun _ => none) (ψ₁.substNum x₁ (.var z)) =
+                  toSOCanonSO (fun _ => none) (fun _ => none) (ψ₂.substNum x₂ (.var z)) := by
+                rw [toSOCanonSO_substNum_open0, toSOCanonSO_substNum_open0, hcan'.2]
+              have hqd' : (ψ₁.substNum x₁ (.var z)).soQDepth ≤ n := by
+                rw [soQDepth_substNum]; exact Nat.le_of_succ_le_succ hqd
+              have hr' : IsSigmaOrPiB (max 1 i) (ψ₁.substNum x₁ (.var z)) = true := by
+                rw [isSigmaOrPiB_substNum]; exact isSigmaOrPiB_bEx_elim hrank
+              have ih := viOfSOCanonAux i n _ _ hqd' hr' hcan''
+              have hrank2 : IsSigmaOrPiB (max 1 i) (.bEx x₂ b₁ ψ₂) = true := vi_rank_symm i _ _ hcan hrank
+              have hlow : AllSigmaOrPiB (max 1 i) [SOFormula.bEx x₂ b₁ ψ₂] = true := by
+                simp [AllSigmaOrPiB, hrank2]
+              have ⟨hbz, h1z, _, _, hδz⟩ := vi_bBinder_fresh x₁ x₂ b₁ ψ₁ ψ₂
+              exact .bExL x₁ z b₁ ψ₁ rfl hlow
+                ⟨(fun _ h => nomatch h), hbz, h1z, (fun _ h => nomatch h), hδz⟩
+                (.bExR x₂ b₁ (.var z) ψ₂ ih)
+          | _ => exact False.elim (by cases hcan)
       | exStr W₁ t₁ ψ₁ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at hcan <;> try contradiction
-          rename_i W₂ t₂ ψ₂; simp only [SOCanon.exStr.injEq] at hcan
-          have hteq : t₁ = t₂ := toSOCanonNum_none_inj hcan.1
-          subst hteq
-          let Z := max ψ₁.maxStrVar (max ψ₂.maxStrVar (max (numTermMaxStrVar t₁) (max W₁ W₂))) + 1
-          have hZ1 : ψ₁.hasStrVar Z = false := SOFormula.hasStrVar_of_gt ψ₁ (by dsimp [Z]; omega)
-          have hZ2 : ψ₂.hasStrVar Z = false := SOFormula.hasStrVar_of_gt ψ₂ (by dsimp [Z]; omega)
-          have hcan' : toSOCanonSO (fun _ => none) (fun _ => none) (ψ₁.renameStr W₁ Z) =
-              toSOCanonSO (fun _ => none) (fun _ => none) (ψ₂.renameStr W₂ Z) := by
-            rw [toSOCanonSO_renameStr_open0 W₁ Z ψ₁
-                (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₁ hZ1)),
-              toSOCanonSO_renameStr_open0 W₂ Z ψ₂
-                (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₂ hZ2)),
-              hcan.2]
-          have hqd' : (ψ₁.renameStr W₁ Z).soQDepth ≤ n := by
-            rw [soQDepth_renameStr]; simp only [SOFormula.soQDepth] at hqd; omega
-          have hr' : IsSigmaOrPiB (max 1 i) (ψ₁.renameStr W₁ Z) = true := by
-            rw [isSigmaOrPiB_renameStr]; exact isSigmaOrPiB_exStr_elim hrank
-          have ih := viWeakLenPrefix [(Z, t₁)] (viOfSOCanonAux i n _ _ hqd' hr' hcan')
-          have hZt : t₁.hasStrVar Z = false := numTerm_hasStrVar_of_gt t₁ (by dsimp [Z]; omega)
-          refine .exStrL W₁ Z t₁ ψ₁ (fun _ h => by cases h) hZt
-            (fun _ h => by cases h) (fun δ hδ => ?_) (Or.inr hZ1)
-            (.exStrRename W₂ Z t₁ ψ₂ List.mem_cons_self
-              (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₂ hZ2)) ih)
-          rcases List.mem_singleton.mp hδ with rfl
-          dsimp [SOFormula.hasFreeStrVar]
-          have hW2Z : W₂ ≠ Z := by dsimp [Z]; omega
-          simp [hZt, hW2Z, SOFormula.hasFreeStrVar_false_of_hasStrVar_false ψ₂ hZ2]
+          cases φ₂ with
+          | exStr W₂ t₂ ψ₂ =>
+              have hcan' := SOCanon.exStr.inj hcan
+              have hteq : t₁ = t₂ := toSOCanonNum_none_inj hcan'.1
+              subst hteq
+              let Z := max ψ₁.maxStrVar (max ψ₂.maxStrVar (max (numTermMaxStrVar t₁) (max W₁ W₂))) + 1
+              have ⟨hZ1, hZ2, hZt, _, hW2Z⟩ := vi_strBinder_fresh W₁ W₂ Z t₁ ψ₁ ψ₂ rfl
+              have hcan'' : toSOCanonSO (fun _ => none) (fun _ => none) (ψ₁.renameStr W₁ Z) =
+                  toSOCanonSO (fun _ => none) (fun _ => none) (ψ₂.renameStr W₂ Z) := by
+                rw [toSOCanonSO_renameStr_open0 W₁ Z ψ₁
+                    (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₁ hZ1)),
+                  toSOCanonSO_renameStr_open0 W₂ Z ψ₂
+                    (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₂ hZ2)),
+                  hcan'.2]
+              have hqd' : (ψ₁.renameStr W₁ Z).soQDepth ≤ n := by
+                rw [soQDepth_renameStr]; exact Nat.le_of_succ_le_succ hqd
+              have hr' : IsSigmaOrPiB (max 1 i) (ψ₁.renameStr W₁ Z) = true := by
+                rw [isSigmaOrPiB_renameStr]; exact isSigmaOrPiB_exStr_elim hrank
+              have ih := viWeakLenPrefix [(Z, t₁)] (viOfSOCanonAux i n _ _ hqd' hr' hcan'')
+              refine .exStrL W₁ Z t₁ ψ₁ (fun _ h => nomatch h) hZt
+                (fun _ h => nomatch h) (fun δ hδ => ?_) (Or.inr hZ1)
+                (.exStrRename W₂ Z t₁ ψ₂ List.mem_cons_self
+                  (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₂ hZ2)) ih)
+              rcases List.mem_singleton.mp hδ with rfl
+              dsimp [SOFormula.hasFreeStrVar]; simp [hZt, hW2Z, SOFormula.hasFreeStrVar_false_of_hasStrVar_false ψ₂ hZ2]
+          | _ => exact False.elim (by cases hcan)
       | allStr W₁ t₁ ψ₁ =>
-          cases φ₂ <;> simp only [toSOCanonSO] at hcan <;> try contradiction
-          rename_i W₂ t₂ ψ₂; simp only [SOCanon.allStr.injEq] at hcan
-          have hteq : t₁ = t₂ := toSOCanonNum_none_inj hcan.1
-          subst hteq
-          let Z := max ψ₁.maxStrVar (max ψ₂.maxStrVar (max (numTermMaxStrVar t₁) (max W₁ W₂))) + 1
-          have hZ1 : ψ₁.hasStrVar Z = false := SOFormula.hasStrVar_of_gt ψ₁ (by dsimp [Z]; omega)
-          have hZ2 : ψ₂.hasStrVar Z = false := SOFormula.hasStrVar_of_gt ψ₂ (by dsimp [Z]; omega)
-          have hcan' : toSOCanonSO (fun _ => none) (fun _ => none) (ψ₁.renameStr W₁ Z) =
-              toSOCanonSO (fun _ => none) (fun _ => none) (ψ₂.renameStr W₂ Z) := by
-            rw [toSOCanonSO_renameStr_open0 W₁ Z ψ₁
-                (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₁ hZ1)),
-              toSOCanonSO_renameStr_open0 W₂ Z ψ₂
-                (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₂ hZ2)),
-              hcan.2]
-          have hqd' : (ψ₁.renameStr W₁ Z).soQDepth ≤ n := by
-            rw [soQDepth_renameStr]; simp only [SOFormula.soQDepth] at hqd; omega
-          have hr' : IsSigmaOrPiB (max 1 i) (ψ₁.renameStr W₁ Z) = true := by
-            rw [isSigmaOrPiB_renameStr]; exact isSigmaOrPiB_allStr_elim hrank
-          have ih := viWeakLenPrefix [(Z, t₁)] (viOfSOCanonAux i n _ _ hqd' hr' hcan')
-          have hZt : t₁.hasStrVar Z = false := numTerm_hasStrVar_of_gt t₁ (by dsimp [Z]; omega)
-          refine .allStrR W₂ Z t₁ ψ₂ (fun _ h => by cases h) hZt
-            (fun γ hγ => ?_) (fun _ h => by cases h) (Or.inr hZ2)
-            (.allStrRename W₁ Z t₁ ψ₁ List.mem_cons_self
-              (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₁ hZ1)) ih)
-          rcases List.mem_singleton.mp hγ with rfl
-          dsimp [SOFormula.hasFreeStrVar]
-          have hW1Z : W₁ ≠ Z := by dsimp [Z]; omega
-          simp [hZt, hW1Z, SOFormula.hasFreeStrVar_false_of_hasStrVar_false ψ₁ hZ1]
+          cases φ₂ with
+          | allStr W₂ t₂ ψ₂ =>
+              have hcan' := SOCanon.allStr.inj hcan
+              have hteq : t₁ = t₂ := toSOCanonNum_none_inj hcan'.1
+              subst hteq
+              let Z := max ψ₁.maxStrVar (max ψ₂.maxStrVar (max (numTermMaxStrVar t₁) (max W₁ W₂))) + 1
+              have ⟨hZ1, hZ2, hZt, hW1Z, _⟩ := vi_strBinder_fresh W₁ W₂ Z t₁ ψ₁ ψ₂ rfl
+              have hcan'' : toSOCanonSO (fun _ => none) (fun _ => none) (ψ₁.renameStr W₁ Z) =
+                  toSOCanonSO (fun _ => none) (fun _ => none) (ψ₂.renameStr W₂ Z) := by
+                rw [toSOCanonSO_renameStr_open0 W₁ Z ψ₁
+                    (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₁ hZ1)),
+                  toSOCanonSO_renameStr_open0 W₂ Z ψ₂
+                    (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₂ hZ2)),
+                  hcan'.2]
+              have hqd' : (ψ₁.renameStr W₁ Z).soQDepth ≤ n := by
+                rw [soQDepth_renameStr]; exact Nat.le_of_succ_le_succ hqd
+              have hr' : IsSigmaOrPiB (max 1 i) (ψ₁.renameStr W₁ Z) = true := by
+                rw [isSigmaOrPiB_renameStr]; exact isSigmaOrPiB_allStr_elim hrank
+              have ih := viWeakLenPrefix [(Z, t₁)] (viOfSOCanonAux i n _ _ hqd' hr' hcan'')
+              refine .allStrR W₂ Z t₁ ψ₂ (fun _ h => nomatch h) hZt
+                (fun γ hγ => ?_) (fun _ h => nomatch h) (Or.inr hZ2)
+                (.allStrRename W₁ Z t₁ ψ₁ List.mem_cons_self
+                  (Or.inr (SOFormula.hasBoundStrVar_false_of_hasStrVar_false ψ₁ hZ1)) ih)
+              rcases List.mem_singleton.mp hγ with rfl
+              dsimp [SOFormula.hasFreeStrVar]; simp [hZt, hW1Z, SOFormula.hasFreeStrVar_false_of_hasStrVar_false ψ₁ hZ1]
+          | _ => exact False.elim (by cases hcan)
 
 /-- Syntactic `ViProof` equivalence for de-Bruijn alpha-equivalent `Σ^B_i ∪ Π^B_i` formulas
 (`i`-bounded at `max 1 i`). -/
@@ -2756,15 +2460,7 @@ theorem toSOCanonB0_substNum_open_push (x z : Nat) (φ : SigmaB0Form) :
     toSOCanonB0 (fun _ => none) (fun _ => none) (φ.substNum x (.var z)) =
       openSOCanonB0 z 0 (toSOCanonB0 (pushDBEnv x (fun _ => none)) (fun _ => none) φ) :=
   toSOCanonB0_substNum_var_gen φ x z 0 (pushDBEnv x (fun _ => none)) (fun _ => none)
-    (fun _ => none)
-    { hz := rfl
-      huniq := fun u hu => by by_cases hux : u = x <;> simp [pushDBEnv, hux] at hu ⊢
-      hx := fun _ => rfl
-      hag := fun u => by
-        by_cases hux : u = x
-        · subst hux; left; exact ⟨rfl, by simp [pushDBEnv]⟩
-        · right; simp [pushDBEnv, hux] }
-    (by simp [pushDBEnv])
+    (fun _ => none) (openNRel_push_zero x z) (pushDBEnv_self x _)
 
 /-- Open top-level numeric binder `x` with fresh variable `z` inside `SigmaB0Form.substNumRaw`. -/
 theorem toSOCanonB0_substNumRaw_open_push (x z : Nat) (φ : SigmaB0Form)
@@ -2772,14 +2468,6 @@ theorem toSOCanonB0_substNumRaw_open_push (x z : Nat) (φ : SigmaB0Form)
     toSOCanonB0 (fun _ => none) (fun _ => none) (φ.substNumRaw x (.var z)) =
       openSOCanonB0 z 0 (toSOCanonB0 (pushDBEnv x (fun _ => none)) (fun _ => none) φ) :=
   toSOCanonB0_substNumRaw_var φ x z 0 (pushDBEnv x (fun _ => none)) (fun _ => none)
-    (fun _ => none) hb
-    { hz := rfl
-      huniq := fun u hu => by by_cases hux : u = x <;> simp [pushDBEnv, hux] at hu ⊢
-      hx := fun _ => rfl
-      hag := fun u => by
-        by_cases hux : u = x
-        · subst hux; left; exact ⟨rfl, by simp [pushDBEnv]⟩
-        · right; simp [pushDBEnv, hux] }
-    (by simp [pushDBEnv])
+    (fun _ => none) hb (openNRel_push_zero x z) (pushDBEnv_self x _)
 
 end PNP.SecondOrderPHHierarchy

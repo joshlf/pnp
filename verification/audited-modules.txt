@@ -3,6 +3,7 @@ PNP.ABERes2RandomAndExpanderLB
 PNP.ABERes2WeakPHPLowerBound
 PNP.ABKMRGeneratorDistinguisherFromRK
 PNP.ABKMRPSPACEAndNEXPInRK
+PNP.ABNNLTSAndCCNNTGateLowerBoundCore
 PNP.ABO84DepthAmplificationCore
 PNP.ABO84ProbAC0CircuitCore
 PNP.ABO84RandomizedAC0CollapseTheorem
@@ -594,6 +595,12 @@ PNP.BussThapenDeletionCollapseAndPolyProofs
 PNP.BussThapenPRToSPRDiscrepancy
 PNP.BussThapenRATNoDeletionLowerBound
 PNP.BussTreeContractionFormulaEval
+PNP.BvM99BucketCompilerCore
+PNP.BvM99ClassMeasureAndBucketCore
+PNP.BvM99HardSetsMeasureZeroCore
+PNP.BvM99MeasureAndQueryHardnessCore
+PNP.BvM99SharpnessAndWitnessTheorem
+PNP.BvM99StageCompilerCore
 PNP.CDCLAssertingLearningCore
 PNP.CDCLClauseLearning1UIPCore
 PNP.CDCLRestartsEquivDAGRes
@@ -612,6 +619,10 @@ PNP.CKLMUniformityAndHittingCore
 PNP.CKSAPTimeEqPSPACETheorem
 PNP.CKSAlternatingTMCore
 PNP.CKSAlternatingTimeVsSpaceCore
+PNP.CM81LookingBackDiagonalizationCore
+PNP.CM81MachineAndRedModelCore
+PNP.CM81SharpnessAndWitnessTheorem
+PNP.CM81SubrecursiveLatticeAndPairsCore
 PNP.CR36ChurchRosserAndNormalFormTheorem
 PNP.CR36ParallelReductionDiamondCore
 PNP.CR36UntypedLambdaCore
@@ -639,6 +650,7 @@ PNP.CanonicalPairsInterpolationBridge
 PNP.CatalyticComputingBCKLS14Atlas
 PNP.Certificates
 PNP.Challenge
+PNP.ChenEldanLocalizationMLSICore
 PNP.ChenHiraharaRenS2EAvoidCore
 PNP.ChokepointFrontierSynthesis
 PNP.Chom59PhraseStructureCore
@@ -712,6 +724,7 @@ PNP.ConsFreeProgramsCore
 PNP.ConsistencySwitch
 PNP.ConstDepthMultilinearAtlas
 PNP.ConstDepthMultilinearCircuitCore
+PNP.ConstantDepthAlgebraicAndIPSAtlas
 PNP.ConstantDepthProofHierarchyAtlas
 PNP.ConstantDepthReducibilityCSV84Atlas
 PNP.ConstantFormulaSpaceFregeAndAC0
@@ -1028,6 +1041,7 @@ PNP.GKRSMonotoneCircuitFromTFNP
 PNP.GKRSTFNPBlackBoxAndMonotoneSeps
 PNP.GLMWZExtensionComplexityAndLogRankSep
 PNP.GLMWZRectangleToJuntaCore
+PNP.GLWGVToNC0AvoidCore
 PNP.GM07CodeRedundancyTradeoffCore
 PNP.GM07SuccinctCellProbeCore
 PNP.GM07SuccinctRedundancyLBTheorem
@@ -1129,6 +1143,7 @@ PNP.HardMatrixIdentitiesERCore
 PNP.HardMatrixIdentitiesF2IPS
 PNP.HardMatrixIdentitiesIPS
 PNP.HardMatrixIdentitiesIPSAndLA
+PNP.HardSetsMeasureBuhrmanVanMelkebeek99Atlas
 PNP.HardestCFLGreibach73Atlas
 PNP.HardnessVsRandomnessNW
 PNP.HartmanisSparseNLCaiSivakumarAtlas
@@ -1314,6 +1329,7 @@ PNP.KabanetsImpagliazzoWitnessIsolation
 PNP.KaltofenVPFactorClosureTheorem
 PNP.KannanTheorem
 PNP.KayalShiftedPDDetPermLB
+PNP.KerenidisDeWolfNonLinear2LDCCore
 PNP.KleeneAlgebraKozen94Atlas
 PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
@@ -1375,11 +1391,15 @@ PNP.LLR81SharpnessAndWitnessTheorem
 PNP.LLR81SplittabilityAndDensityCore
 PNP.LMMPZSunflowerLiftingTheorem
 PNP.LN17KColoringReductionFromXORCSP
+PNP.LRSSDPExtendedFormulationLB
 PNP.LRkParsingKnuth65Atlas
 PNP.LSAndLSPlusDAGProofCore
 PNP.LSPlusExponentialSizeLowerBounds
 PNP.LSPlusProtectionAndPHPLowerBound
 PNP.LSPlusSemidefiniteCore
+PNP.LSTConstantDepthConversionCore
+PNP.LSTSetMultilinearImbalancedCore
+PNP.LSTSharpnessAndWitnessTheorem
 PNP.LT79CombinatorialPlanarMapCore
 PNP.LT79FundamentalCycleSepCore
 PNP.LT79PlanarSeparatorTheorem
@@ -1451,6 +1471,7 @@ PNP.LocallyComputableExtractorsVadhan04Atlas
 PNP.LogRankVsCommNW95Atlas
 PNP.LogicProgrammingVanEmdenKowalski76Atlas
 PNP.LongDistanceQResCore
+PNP.LookingBackStructureCM81Atlas
 PNP.LovaszSchrijverNOFLowerBoundsAtlas
 PNP.LovaszSchrijverPSDCore
 PNP.LovaszThetaSDPInterpolation
@@ -1487,6 +1508,7 @@ PNP.MachineAlgebrizationCore
 PNP.MaltsevLinearCSPLowerBounds
 PNP.MaltsevLinearCSPSeparations
 PNP.MaltsevLinearCSPSeparationsCore
+PNP.MatchingVectorBBR94CodesCore
 PNP.MatrixMulTensorRankHK71Atlas
 PNP.MatrixProductLBRaz03Atlas
 PNP.MatrixProofComplexityAtlas
@@ -1743,6 +1765,11 @@ PNP.PV1ToExtendedFregeVectorAlgebra
 PNP.PV76BoundedFanInCircuitSimCore
 PNP.PV76CircuitSizeNonlinearDepthTheorem
 PNP.PV76DAGSeparatorAndDepthCore
+PNP.PY86CookLevinAndCVPCompletenessCore
+PNP.PY86DetCVPAndCompletenessCore
+PNP.PY86SharpnessAndWitnessTheorem
+PNP.PY86Succinct3SATAndGraphNExpCompleteCore
+PNP.PY86SuccinctCircuitAndNExpModelCore
 PNP.PY91ConstantApproxAndAPXCore
 PNP.PY91MaxCutAndPTASCollapseTheorem
 PNP.PY91MaxSNPAndLReductionCore
@@ -1757,6 +1784,7 @@ PNP.ParallelSearchKUW88Atlas
 PNP.ParallelTaxonomyDETCook85Atlas
 PNP.ParameterizedProofComplexityAtlas
 PNP.ParameterizedProofSystemsCore
+PNP.ParhamRobustInfectiousnessMH1Core
 PNP.Parikh66CFGSemilinearCore
 PNP.Parikh66ParikhTheorem
 PNP.Parikh66TreeDecompositionCore
@@ -1827,6 +1855,7 @@ PNP.Plotkin77AdequacyLogicalRelCore
 PNP.Plotkin77PCFSemanticsCore
 PNP.Plotkin77ParallelOrFullAbstractionTheorem
 PNP.PolyCoresDensityOrponenSchoning86Atlas
+PNP.PolyEnumReducibilitySelman78Atlas
 PNP.PolyTimeTransducerBridge
 PNP.PolymorphicTypesMilner78Atlas
 PNP.PolynomialCalculusDistinctPrimesAtlas
@@ -1920,6 +1949,7 @@ PNP.QParityFregeForallRedUpperBound
 PNP.QRATAndDQBFGrandAtlas
 PNP.QRATSimulatesQEFAndSeparations
 PNP.QuadraticResiduesAndCipollaCore
+PNP.QuadraticSGDepth4PITAtlas
 PNP.QuantifiedFregeBlockCombinators
 PNP.QuantifiedFregeG0AndG1Star
 PNP.QuantifiedFregeGCore
@@ -1928,7 +1958,10 @@ PNP.QuantifiedPropBoundedArithKP90Atlas
 PNP.QuantifiedRATProofSystemCore
 PNP.QuantumCommSimulationBCW98Atlas
 PNP.QuantumInteractiveCommRaz99Atlas
+PNP.QuantumMagicHierarchyAndPRALBarrierCore
+PNP.QuantumNaturalProofsAndNLTSAtlas
 PNP.QuantumOneWayCommGKKRW08Atlas
+PNP.QuantumPinskerSDPEntropyCore
 PNP.QuantumPolyMethodBBCMW01Atlas
 PNP.QuantumSymmetricCommRazborov03Atlas
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
@@ -1966,15 +1999,18 @@ PNP.RSUVS12ProofToV1
 PNP.RSUVS12ToV1Compiler
 PNP.RSUVSOOps
 PNP.RSUVV1ForwardCompiler
+PNP.RW17SlacknessAndLaurentZetaCore
 PNP.RW92DisjointnessToMatchingRedCore
 PNP.RW92LinearMatchingDepthLBTheorem
 PNP.RW92MatchingKWGameCore
+PNP.RWZDemiBitsAvoidAndAPC1Core
 PNP.Rabin63IsolatedCutPointCore
 PNP.Rabin63NonRegularAndStabilityTheorem
 PNP.Rabin63ProbAutomataCore
 PNP.Rack78CoveringInductionCore
 PNP.Rack78EXPSPACEComplexityTheorem
 PNP.Rack78VectorAddSysCore
+PNP.RainbowCycleKikuchi3LCCLB
 PNP.RamseyBoundedArithAndTFNP
 PNP.RamseyFregeUpperBounds
 PNP.RamseyIndSetApproxBoppanaHalldorsson92Atlas
@@ -1999,6 +2035,7 @@ PNP.RandomizedLiftingGPW20Atlas
 PNP.RandomizedMatchingKarpRabin87Atlas
 PNP.RandomizedQueryAndCommCore
 PNP.RangeAvoidanceAndNktAsymmetry
+PNP.RangeAvoidanceAndResXorAtlas
 PNP.RationalTransducersElgotMezei65Atlas
 PNP.RawProgramDiagonal
 PNP.RawProgramSwitchSyntax
@@ -2094,6 +2131,7 @@ PNP.ResKSwitchingAndSeparations
 PNP.ResKSwitchingCore
 PNP.ResKVerifierCore
 PNP.ResXorLinearAlgebraCore
+PNP.ResXorStiflingBoundedDepthLB
 PNP.ResolutionAutomatabilityHardness
 PNP.ResolutionBlackboardSpaceCore
 PNP.ResolutionDepthAndSearchTreeCore
@@ -2162,6 +2200,7 @@ PNP.SATUniversalSearch
 PNP.SBIKDNFResolutionLowerBounds
 PNP.SBISmallRestrictionCore
 PNP.SBISmallRestrictionSwitchingLemma
+PNP.SDPLasserreAndInformationSoSAtlas
 PNP.SECDMachineLandin64Atlas
 PNP.SHL65OfflineSpaceTMCore
 PNP.SHL65SubLogLogCollapseCore
@@ -2182,6 +2221,7 @@ PNP.SW86GameTreeDecisionCore
 PNP.SW86GameTreeLowerBoundTheorem
 PNP.SW86RandomizedAlphaBetaUBCore
 PNP.SWPartialDerivativeLinearRankCore
+PNP.SamplingPhaseTransitionJVV86Atlas
 PNP.SanthanamMA1LowerBound
 PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
 PNP.Sch82RecPresentableClassesCore
@@ -2212,6 +2252,11 @@ PNP.SelectedDispatchCandidate
 PNP.SelectedListDecoder
 PNP.SelectorCost
 PNP.SelfReduciblePSPACE
+PNP.Selman78NPCharacterizationAndSepCore
+PNP.Selman78PolyEnumOperatorCore
+PNP.Selman78SharpnessAndWitnessTheorem
+PNP.Selman78TowerDiagCore
+PNP.Selman78WordMachineCore
 PNP.SemanticVsSyntacticCPSeparation
 PNP.SemanticVsSyntacticCuttingPlanes
 PNP.SemiAlgebraicIPSAGHT20Atlas
@@ -2248,6 +2293,7 @@ PNP.SipserDepthPHPUpperBound
 PNP.SipserDepthTautologiesCore
 PNP.SkelleyThapenGIHierarchyBounds
 PNP.SlowProgram
+PNP.SlySunPhaseCoexistenceHardnessCore
 PNP.SmallDepthThresholdHG91Atlas
 PNP.SmallPrimeCRTAndLogTableCore
 PNP.SmallRestrictionSwitchingAtlas
@@ -2270,6 +2316,7 @@ PNP.SparseCompleteSetsFortune79Atlas
 PNP.SparseIdentityTestingKS01Atlas
 PNP.SparsePolyInterpBenOrTiwari88Atlas
 PNP.SparsificationAndFineGrainedETHAtlas
+PNP.SpectralIndependenceCore
 PNP.SpiraFormulaBalancing
 PNP.SqrtSpaceTimeSimulationRW25Atlas
 PNP.SquareClockedFamily
@@ -2283,6 +2330,7 @@ PNP.StaticBitprobeBMRS02Atlas
 PNP.StaticVsDynamicAlgebraicAtlas
 PNP.StatmanOrevkovNonelementarySpeedup
 PNP.StockmeyerApproxSharpNPAndAtlas
+PNP.StraighteningAndConstantDepthIPSCore
 PNP.StrassenDegreeGeometrySuperlinearLB
 PNP.StrassenDivisionEliminationTheorem
 PNP.StrassenHomogenizationCore
@@ -2302,6 +2350,7 @@ PNP.SubmodularBarrierRazborov92Atlas
 PNP.SubsetSumROABPIPSLowerBound
 PNP.SubstructuralICCGrandAtlas
 PNP.SuccinctDataStructuresGM07Atlas
+PNP.SuccinctGraphsNExpPapadimitriouYannakakis86Atlas
 PNP.SuccinctPrimeCertPratt75Atlas
 PNP.SumOfSquaresCoreAndDuality
 PNP.SunflowerLiftingLMMPZ22Atlas

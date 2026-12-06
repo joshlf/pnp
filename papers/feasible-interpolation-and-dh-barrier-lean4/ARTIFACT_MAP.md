@@ -1,8 +1,8 @@
 # Artifact Map for `feasible-interpolation-and-dh-barrier-lean4`
 
-This index maps every claim, theorem, and definition in `main.tex` (v6) to its exact verified Lean 4 declaration in `https://github.com/joshlf/pnp` (Lean `v4.34.0`, pinned commit `fd1fdb6c1223c1ee41a12512b2e0e241d84bdd41` with zero source differences across all 71 modules). All declarations compile with `autoImplicit = false`, `warningAsError = true`, `0` `sorry`, and `0` custom axioms as verified in a single-pass `Lean.collectAxioms` audit over `env.header.moduleData` (`loadExts := true`) and `!Lean.isNoncomputable` (total `.olean` footprint: `414,148,568` bytes [`394.96` MiB], `28/71` modules with elevated `maxHeartbeats`). Modules marked `Comp. P7`, `Comp. P8`, `Comp. SA`, or `Comp. IPC` are credited to companion manuscripts (`papers/resolution-automatability-np-hard/`, `papers/tree-vs-dag-proof-complexity/`, `papers/semi-algebraic-proof-complexity-lean4/`, and `papers/intuitionistic-vs-classical-frege-lean4/`) and integrated here for cross-system interpolation synthesis.
+This index maps every claim, theorem, and definition in `main.tex` (v7) to its exact verified Lean 4 declaration in `https://github.com/joshlf/pnp` (Lean `v4.34.0`, pinned commit `c69c6ec772befad91175262e2567bf33ff9799e4` with zero source differences across all 76 modules). All declarations compile with `autoImplicit = false`, `warningAsError = true`, `0` `sorry`, and `0` custom axioms as verified in a single-pass `Lean.collectAxioms` audit over `env.header.moduleData` (`loadExts := true`) and `!Lean.isNoncomputable` (total `.olean` footprint: `429,621,656` bytes [`409.72` MiB], comprising `414,148,568` bytes for Parts 1–12 plus `15,473,088` bytes [`14.76` MiB] for Part 13; `28/76` modules with elevated `maxHeartbeats`, `0/5` in Part 13). Modules marked `Comp. P7`, `Comp. P8`, `Comp. SA`, or `Comp. IPC` are credited to companion manuscripts (`papers/resolution-automatability-np-hard/`, `papers/tree-vs-dag-proof-complexity/`, `papers/semi-algebraic-proof-complexity-lean4/`, and `papers/intuitionistic-vs-classical-frege-lean4/`) and integrated here for cross-system interpolation synthesis.
 
-## 1. Module Inventory Summary (71 Modules, `161,743` LoC, `29,029` Declarations)
+## 1. Module Inventory Summary (76 Modules, `168,852` LoC, `31,008` Declarations)
 
 | Module (`PNP/*.lean`) | Lines | Decls | Exported | `#[]` | Choice-Free | Uses Choice | Comp. | Noncomp. | `maxHeartbeats` | Role |
 | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- |
@@ -89,11 +89,17 @@ This index maps every claim, theorem, and definition in `main.tex` (v6) to its e
 | `LSPlusExponentialSizeLowerBounds` | 607 | 55 | 34 | 1 | 17 | 38 | 55 | 0 | default | P12, New |
 | `SemiDefiniteInterpolationHorizonAtlas` | 386 | 4 | 4 | 0 | 0 | 4 | 4 | 0 | default | P12, New |
 | **Part 12 Subtotal (7 modules)** | **15,539** | **2,035** | **855** | **350** | **1,150** | **885** | **2,035** | **0** | **1/7** | **LS/LS+ & Lovász ϑ SDP** |
-| **Primary-Owned Total (54 modules)** | **128,162** | **23,044** | **13,214** | **4,852** | **18,446** | **4,598** | **22,955** | **89** | **19/54** | **Primary Modules** |
+| `Craig57PropSequentCore` | 1,735 | 485 | 394 | 324 | 477 | 8 | 485 | 0 | default | P13, New |
+| `Craig57SequentAndCutFreeCore` | 2,110 | 766 | 697 | 531 | 673 | 93 | 762 | 4 | default | P13, New |
+| `Craig57MaeharaInterpolationCore` | 1,566 | 298 | 52 | 56 | 99 | 199 | 298 | 0 | default | P13, New |
+| `Craig57BethDefinabilityAndSharpnessTheorem` | 981 | 322 | 295 | 232 | 286 | 36 | 321 | 1 | default | P13, New |
+| `CraigInterpolationBeth57Atlas` | 717 | 108 | 71 | 65 | 97 | 11 | 108 | 0 | default | P13, New |
+| **Part 13 Subtotal (5 modules)** | **7,109** | **1,979** | **1,509** | **1,208** | **1,632** | **347** | **1,974** | **5** | **0/5** | **Classical Craig, Maehara, & Beth** |
+| **Primary-Owned Total (59 modules)** | **135,271** | **25,023** | **14,723** | **6,060** | **20,078** | **4,945** | **24,929** | **94** | **19/59** | **Primary Modules** |
 | **Credited Companions (17 modules)** | **33,581** | **5,985** | **2,882** | **1,755** | **4,458** | **1,527** | **5,980** | **5** | **9/17** | **Comp. P7/P8/SA/IPC** |
-| **Grand Total (71 modules)** | **161,743** | **29,029** | **16,096** | **6,607** | **22,904** | **6,125** | **28,935** | **94** | **28/71** | **54 Primary + 17 Comp.** |
+| **Grand Total (76 modules)** | **168,852** | **31,008** | **17,605** | **7,815** | **24,536** | **6,472** | **30,909** | **99** | **28/76** | **59 Primary + 17 Comp.** |
 
-### Complete `noncomputable` Inventory (`94` Declarations Across `71` Modules; `55/71` Modules `100%` Computable)
+### Complete `noncomputable` Inventory (`99` Declarations Across `76` Modules; `58/76` Modules `100%` Computable)
 
 - **Parts 1–8 (`49` declarations):**
   - Part 2 (`2`): `cpSystem` (`CuttingPlanesVerifierCore.lean:2298`), `cpVerifier` (`CuttingPlanesVerifierCore.lean:2333`).
@@ -110,8 +116,9 @@ This index maps every claim, theorem, and definition in `main.tex` (v6) to its e
   - `PudlakSgallPCInterpolationAndBounds.lean` (`9`): `pcLinesRMonos` (L117), `pcRMonos` (L122), `pcAmbientSubspace` (L226), `pcBaseSubspace` (L288), `pcClosureStep` (L298), `pcClosureIter` (L306), `maxAxPolySize` (L731), `maxAxPolyDeg` (L736), `cliqueColorSplitSys` (L1371).
   - `AlgebraicProofInterpolationAtlas`, `DisjunctionFreeMonotoneInterpolation`, `ModalMonotoneFeasibleInterpolation` (`0`): 100% computable.
 - **Part 12 (`0`):** 100% computable across all 7 modules.
+- **Part 13 (`5`):** `evalTerm` (`Craig57SequentAndCutFreeCore.lean:670`), `eval` (`Craig57SequentAndCutFreeCore.lean:676`), `schutteStep` (`Craig57SequentAndCutFreeCore.lean:1447`), `schutteSeq` (`Craig57SequentAndCutFreeCore.lean:1488`), and `evalEq` (`Craig57BethDefinabilityAndSharpnessTheorem.lean:517`); `Craig57PropSequentCore`, `Craig57MaeharaInterpolationCore`, and `CraigInterpolationBeth57Atlas` are `100%` computable.
 
-Line counts use Python `splitlines()`. Re-auditing the 42 unchanged baseline modules over full `env.header.moduleData.constNames` at `fe10c19a` counts 18 internal axiom-free computable compiler declarations above v4's filtered count, with identical LoC, choice counts, and 49 baseline `noncomputable` declarations.
+Line counts use Python `splitlines()`. Re-auditing all 71 baseline modules over full `env.header.moduleData.constNames` at `c69c6ec` yields exact agreement with `v6` across every count, alongside all 5 Part 13 modules.
 
 ---
 
@@ -307,7 +314,7 @@ Line counts use Python `splitlines()`. Re-auditing the 42 unchanged baseline mod
 | Intuitionistic `Π`-closure circuits, feasible disjunction, & `IPC`/`EF` FI | `clPiCircuit_size_le`, `nmIPC_feasible_disjunction`, `nmIPC_monotone_interpolation`, `ipcFrege_monotone_interpolation`, `ipcEF_monotone_interpolation` | `DisjunctionFreeMonotoneInterpolation` | L1056, L2285, L3041, L3301, L3325 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Normal modal Frege (`GL`, `K4`, `K`) monotone FI & disjunction | `modalSplitGoal`, `glFrege_monotone_interpolation`, `k4Frege_monotone_interpolation`, `kFrege_monotone_interpolation`, `glFrege_feasible_disjunction` | `ModalMonotoneFeasibleInterpolation` | L430, L694, L764, L786, L1708 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Part 12 (Semidefinite Lovász–Schrijver `LS`/`LS₊` & Lovász-$artheta$ Interpolation, `15,539` LoC, `100%` Computable)
+### Part 12 (Semidefinite Lovász–Schrijver `LS`/`LS₊` & Lovász-$ϑ$ Interpolation, `15,539` LoC, `100%` Computable)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |
@@ -319,7 +326,26 @@ Line counts use Python `splitlines()`. Re-auditing the 42 unchanged baseline mod
 | Unconditional $2^{n^{\Omega(1)}}$ `Clique–Coloring`, `BMS_m`, & random-CNF LBs | `pureLS0DAG_clique_coloring_tight_exp_size_lb`, `lsPlusSplitLocal_clique_coloring_tight_exp_size_lb`, `pureLS0DAG_bms_exp_size_lb`, `lsPlusSplitLocal_bms_exp_size_lb`, `pureLS0DAG_random_cnf_exp_size_lb`, `lsPlus_round1_clique_coloring_and_bms_msdp` | `LSPlusExponentialSizeLowerBounds` | L211, L220, L273, L284, L470, L493 | Yes | `[propext, Classical.choice, Quot.sound]` |
 | Semidefinite & lift-and-project interpolation horizon grand atlas | `ls_lsplus_dag_hierarchy_and_round_atlas`, `ls_lsplus_monotone_real_interpolation_atlas`, `ls_lsplus_sdp_and_frege_horizon_atlas`, `ls_lsplus_dag_interpolation_grand_atlas` | `SemiDefiniteInterpolationHorizonAtlas` | L127, L182, L254, L318 | Yes | `[propext, Classical.choice, Quot.sound]` |
 
-### Cross-Referenced Support Modules (Imported by Parts 5–8 / Synthesis)
+### Part 13 (Classical Craig–Lyndon Interpolation, Maehara Extraction, Beth Definability, & Robinson Joint Consistency, `7,109` LoC)
+
+| Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
+| :--- | :--- | :--- | ---: | :--- | :--- |
+| Propositional syntax, polarity, & cut-free calculus | `PropFormula`, `PropValidSeq`, `PropLKCutFree`, `propLKCutFree_sound` | `Craig57PropSequentCore` | L32, L110, L127, L174 | Yes | `#[]` / `[propext, Classical.choice, Quot.sound]` |
+| Terminating cut-free propositional proof search & countermodels | `propSearch`, `propSearch_none_countermodel`, `propSearch_complete` | `Craig57PropSequentCore` | L391, L460, L711 | Yes | `[propext, Quot.sound]` |
+| Linear-size propositional Maehara–Craig–Lyndon extractor | `propMaeharaInterp`, `propMaeharaInterp_size_le`, `propMaeharaInterp_spec`, `propCraigInterp`, `propCraigInterp_spec` | `Craig57PropSequentCore` | L772, L819, L1663, L1683, L1691 | Yes | `[propext]`–`[propext, Classical.choice, Quot.sound]` |
+| Locally nameless FO relational syntax & Tarski semantics | `Term`, `FOLFormula`, `openAt`, `closeAt`, `FOLModel`, `evalTerm`, `eval`, `ValidSeq`, `SemEntails` | `Craig57SequentAndCutFreeCore` | L54, L60, L233, L249, L661, L670, L676, L689, L694 | Yes / No | `#[]` / `[propext, Classical.choice]` |
+| Cut-free relational `LK⁻`, `LKWithCut`, renaming, & soundness | `LKCutFree`, `LKWithCut`, `lk_rename_weak`, `lkCutFree_sound`, `lkWithCut_sound` | `Craig57SequentAndCutFreeCore` | L862, L913, L921, L1072, L1268 | Yes | `#[]` / `[propext, Classical.choice, Quot.sound]` |
+| Schütte–Tait search completeness, Gentzen cut-elim, & compactness | `schutteStep`, `schutteSeq`, `fol_compactness_and_completeness`, `lkCutFree_complete`, `gentzen_cut_elimination`, `fol_compactness` | `Craig57SequentAndCutFreeCore` | L1447, L1488, L1988, L2053, L2062, L2069 | No / Yes | `[propext, Classical.choice, Quot.sound]` |
+| Constructive FO Maehara extraction & Lyndon polarity | `LyndonPolar`, `SharedFVars`, `maeharaExtract`, `maeharaInterp`, `lyndon_polarity_refinement`, `maehara_split_interpolation` | `Craig57MaeharaInterpolationCore` | L129, L136, L1195, L1237, L1248, L1271 | Yes | `#[]` / `[propext, Classical.choice, Quot.sound]` |
+| Semantic monotonicity & FO/prop Craig–Lyndon theorems | `eval_signed_monotone`, `propEval_signed_monotone`, `craig57_fol_interpolation_theorem`, `craig57_fol_sentence_interpolation`, `craig57_lyndon_monotone_interpolation`, `craig57_prop_lyndon_monotone_interpolation` | `Craig57MaeharaInterpolationCore` | L1315, L1366, L1437, L1494, L1517, L1545 | Yes | `[propext]` / `[propext, Classical.choice, Quot.sound]` |
+| Beth definability theorem & full equivalence | `ImplicitlyDefines`, `ExplicitlyDefines`, `craig57_beth_definability_theorem`, `implicitlyDefines_of_explicitlyDefines`, `craig57_beth_definability_iff` | `Craig57BethDefinabilityAndSharpnessTheorem` | L122, L132, L145, L316, L343 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Robinson joint consistency & linear cut-free size bound | `craig57_robinson_joint_consistency`, `craig57_robinson_joint_consistency_syntactic`, `craig57_linear_proof_size_interpolant_bound` | `Craig57BethDefinabilityAndSharpnessTheorem` | L368, L440, L460 | Yes | `[propext, Classical.choice, Quot.sound]` |
+| Equality/fragment sharpness & `rfl`/`decide` witnesses | `EQFormula`, `evalEq`, `fol_posEq_and_eqFree_interpolation_failure`, `prop_conjFree_pos_interpolation_failure`, `prop_botFree_interpolation_failure`, `lyndon_positivity_sharpness`, `fragment_interpolation_failure`, `propWitness1_craig_rfl`, `propWitness1_vocab_and_polarity_decide`, `propWitness2_craig_rfl`, `folWitness_maehara_rfl` | `Craig57BethDefinabilityAndSharpnessTheorem` | L492, L517, L674, L758, L803, L822, L841, L884, L893, L920, L961 | Yes / No | `#[]`–`[propext, Classical.choice, Quot.sound]` |
+| `SplitCNF`, `DAGRes`, `OBDD`, DFA, `QBF`, & grand synthesis bridges | `cnfToProp`, `splitCNF_craig_lyndon_bridge`, `craig57_dagRes_feasible_interpolation_bridge`, `craig57_obdd_feasible_interpolation_bridge`, `craig57_finite_automata_separation_bridge`, `craig57_qbf_and_finite_search_bridge`, `craig57_grand_barrier_synthesis_bridge` | `CraigInterpolationBeth57Atlas` | L91, L219, L329, L385, L520, L617, L673 | Yes | `#[]` / `[propext, Classical.choice, Quot.sound]` |
+
+*Prior-Art & Scope Note (Part 13):* All five Part 13 modules (`Craig57*`, `CraigInterpolationBeth57Atlas`) omit external formal-methods prior-art references in their headers. Manuscript Sections 1, 13, and 14 explicitly credit `facebookresearch/atlas-lean@ab5bf006` (zero-`sorry` propositional Craig interpolation in `CSLibExt/Logics/Propositional/NaturalDeduction/Interpolation.lean` [265 lines: `exists_interpolant`, `exists_interpolant_cpl`] and McMillan linear-storage resolution feasible interpolation in `CSLibExt/Logics/Propositional/CNF/ResolutionInterpolation.lean` [349 lines: `extract`, `extract_spec`], while leaving `WantedExt/TheoryOfComputation/{FOLCraigInterpolation,FOLBethDefinability,FOLCutElimination}Wanted.lean` as `theorem_wanted`), `cslib-frontier@9df9602d` (zero-`sorry` `Logics/Propositional/Resolution/{Interpolation,Interpolation/{Extraction,MonotoneExtraction,PolyTime}}.lean`), `cameronfreer/infinitary-logic@518a366c` (post-`v7.0.0`, October 20, 2026: arbitrary-language $L_{\omega_1\omega}$ `craig_interpolation` and `lyndon_interpolation`), `SnowBallMacaron/lcs-bench@ebecde8a` (`LCS/CutElim/{Interpolation,Beth,Robinson,Hauptsatz}`, noting `@[attach_debt]`/`sorry` open in `KeyLemma`, `Equality/Craig`, `Beth/{Without,With}Equality`, `Robinson.lean:821`, and `Hauptsatz/Completeness`), `m4lvin/lean4-pdl@77fa7c0f` (`Pdl/Interpolation`, `Pdl/Beth.lean`), `FormalizedFormalLogic/Foundation@175a8c13` (`FirstOrder/LK/Hauptsatz.lean` `hauptsatz`, noting `CutFree.lean` defines `IsCutFree`; `GL/Gentzen/Maehara.lean`), Isabelle/HOL AFP `Propositional_Proof_Systems` (Michaelis & Nipkow), and Ridge's Nominal Isabelle first-order Craig interpolation (`arXiv:cs/0607058`), making zero precedence claims against those libraries and scoping our delta strictly to zero-`sorry` finitary cut-free $\mathsf{LK}^-$ Schütte–Tait completeness, constructive `maeharaExtract` with Lyndon polarity, Beth definability, Robinson joint consistency, linear $\le 2|\pi|$ propositional interpolation, fragment-sharpness counterexamples, and proof-complexity bridges (`SplitCNF`, `DAGRes`, `OBDD`, DFAs, `QBF`).
+
+### Cross-Referenced Support Modules (Imported by Parts 5–8 & 13 / Synthesis)
 
 | Paper Claim / Concept | Lean Declaration | Module (`PNP/*.lean`) | Line | Comp. | Verified Axioms |
 | :--- | :--- | :--- | ---: | :--- | :--- |

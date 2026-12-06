@@ -4,13 +4,9 @@ Licensed under either of Apache License, Version 2.0 or MIT license at your opti
 -/
 import PNP.PY91MaxSNPAndLReductionCore
 import PNP.PY91ConstantApproxAndAPXCore
-import Mathlib.Analysis.Real.Sqrt
 import Mathlib.Analysis.Complex.Trigonometric
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Bounds
-import Mathlib.Algebra.BigOperators.Field
-import Mathlib.Algebra.Order.BigOperators.Ring.Finset
 import Mathlib.Data.Fintype.Prod
-import Mathlib.Tactic.FieldSimp
 
 /-!
 # Papadimitriou–Yannakakis Theorem 2 & 3: `MAX SNP`-Completeness Web
@@ -87,23 +83,23 @@ private def ggSy {m : Nat} [NeZero m] (v : Grid m) : Grid m := ⟨v.1, v.2 + 1�
 
 private def ggPermT1 (m : Nat) [NeZero m] : Equiv.Perm (Grid m) where
   toFun := ggT1; invFun := ggT1Inv
-  left_inv v := by ext <;> simp [ggT1, ggT1Inv]
-  right_inv v := by ext <;> simp [ggT1, ggT1Inv]
+  left_inv v := by ext <;> simp only [ggT1, ggT1Inv, add_sub_cancel_right]
+  right_inv v := by ext <;> simp only [ggT1, ggT1Inv, sub_add_cancel]
 
 private def ggPermT2 (m : Nat) [NeZero m] : Equiv.Perm (Grid m) where
   toFun := ggT2; invFun := ggT2Inv
-  left_inv v := by ext <;> simp [ggT2, ggT2Inv]
-  right_inv v := by ext <;> simp [ggT2, ggT2Inv]
+  left_inv v := by ext <;> simp only [ggT2, ggT2Inv, add_sub_cancel_right]
+  right_inv v := by ext <;> simp only [ggT2, ggT2Inv, sub_add_cancel]
 
 private def ggPermSx (m : Nat) [NeZero m] : Equiv.Perm (Grid m) where
   toFun := ggSx; invFun v := ⟨v.1 - 1, v.2⟩
-  left_inv v := by ext <;> simp [ggSx]
-  right_inv v := by ext <;> simp [ggSx]
+  left_inv v := by ext <;> simp only [ggSx, add_sub_cancel_right]
+  right_inv v := by ext <;> simp only [ggSx, sub_add_cancel]
 
 private def ggPermSy (m : Nat) [NeZero m] : Equiv.Perm (Grid m) where
   toFun := ggSy; invFun v := ⟨v.1, v.2 - 1⟩
-  left_inv v := by ext <;> simp [ggSy]
-  right_inv v := by ext <;> simp [ggSy]
+  left_inv v := by ext <;> simp only [ggSy, add_sub_cancel_right]
+  right_inv v := by ext <;> simp only [ggSy, sub_add_cancel]
 
 -- Grid root-of-unity phase `exp (2π i k / m)`.
 private noncomputable def ggOmega (m : Nat) (k : Int) : Complex :=
@@ -121,7 +117,8 @@ private lemma ggOmega_neg (m : Nat) (k : Int) : ggOmega m (-k) = star (ggOmega m
 private lemma ggOmega_mul_nat (m : Nat) (k : Int) (n : Nat) :
     ggOmega m (k * (n : Int)) = (ggOmega m k) ^ n := by
   induction n with
-  | zero => simp [ggOmega]
+  | zero =>
+      simp only [Int.natCast_zero, mul_zero, pow_zero, ggOmega, Int.cast_zero, zero_div, Complex.exp_zero]
   | succ n ih =>
       rw [Nat.cast_succ, mul_add, mul_one, ggOmega_add, ih, pow_succ]
 
@@ -144,10 +141,11 @@ private lemma ggOmega_ortho (m : Nat) [NeZero m] (k : Int) :
     have hterm : ∀ x : Fin m, ggOmega m ((m : Int) * q * (x.val : Int)) = 1 := fun x => by
       rw [show (m : Int) * q * (x.val : Int) = (m : Int) * (q * (x.val : Int)) by ring]
       exact ggOmega_mul_m m hm _
-    simp [hterm]
+    simp only [hterm, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one]
   · have hne1 : ggOmega m k ≠ 1 := by
       intro heq; rw [ggOmega, Complex.exp_eq_one_iff] at heq; rcases heq with ⟨n, hn⟩
-      have h2pi : (2 * Real.pi * Complex.I : Complex) ≠ 0 := by simp [Real.pi_ne_zero, Complex.I_ne_zero]
+      have h2pi : (2 * Real.pi * Complex.I : Complex) ≠ 0 :=
+        mul_ne_zero (mul_ne_zero two_ne_zero (Complex.ofReal_ne_zero.mpr Real.pi_ne_zero)) Complex.I_ne_zero
       have hn' : (k : Complex) / (m : Complex) = (n : Complex) :=
         mul_left_cancel₀ h2pi (by linear_combination hn)
       have hn'' : (k : Complex) = ((m * n : Int) : Complex) := by
@@ -172,8 +170,20 @@ private noncomputable def ggDft {m : Nat} (f : Grid m → Complex) (a b : Fin m)
 
 private lemma ggDft_zero_zero {m : Nat} [NeZero m] (f : Grid m → Complex) :
     ggDft f 0 0 = ∑ v : Grid m, f v := by
-  simp only [ggDft, ggChi, Fin.val_zero, Int.natCast_zero, zero_mul, add_zero]
-  simp [ggOmega]
+  simp only [ggDft, ggChi, Fin.val_zero, Int.natCast_zero, zero_mul, add_zero, ggOmega, Int.cast_zero,
+    zero_div, mul_zero, Complex.exp_zero, star_one, mul_one]
+
+private lemma int_mul_lt_bounds_eq_zero {m q d : Int} (hm : 0 < m)
+    (hlo : -m < d) (hhi : d < m) (hq : m * q = d) : q = 0 := by
+  by_contra hne
+  rcases Int.lt_trichotomy q 0 with hn | rfl | hp
+  · have : m * q ≤ -m := by
+      simpa [mul_neg_one] using Int.mul_le_mul_of_nonneg_left (by omega : q ≤ -1) (le_of_lt hm)
+    omega
+  · exact hne rfl
+  · have : m ≤ m * q := by
+      simpa [mul_one] using Int.mul_le_mul_of_nonneg_left (by omega : 1 ≤ q) (le_of_lt hm)
+    omega
 
 private lemma ggChi_ortho {m : Nat} [NeZero m] (v w : Grid m) :
     (∑ p : Grid m, star (ggChi p.1 p.2 v.1 v.2) * ggChi p.1 p.2 w.1 w.2) =
@@ -193,25 +203,21 @@ private lemma ggChi_ortho {m : Nat} [NeZero m] (v w : Grid m) :
     rw [ggOmega_ortho m ((x' : Int) - (x : Int))]
     congr 1; simp only [eq_iff_iff]; constructor
     · rintro ⟨q, hq⟩
-      have hq0 : q = 0 := by
-        by_contra hne; rcases Int.lt_trichotomy q 0 with hn | rfl | hp
-        · have : (m : Int) * q ≤ - (m : Int) := by nlinarith
-          omega
-        · exact hne rfl
-        · have : (m : Int) ≤ (m : Int) * q := by nlinarith
-          omega
+      have hq0 := int_mul_lt_bounds_eq_zero (Int.natCast_pos.mpr hm)
+        (by have := x.isLt; have := x'.isLt; omega)
+        (by have := x.isLt; have := x'.isLt; omega) hq.symm
       subst hq0; simp only [mul_zero] at hq; exact Fin.ext (by omega)
-    · rintro rfl; exact ⟨0, by simp⟩
+    · rintro rfl; exact ⟨0, by simp only [sub_self, mul_zero]⟩
   rw [hdiag v.1 w.1, hdiag v.2 w.2]
   by_cases h1 : w.1 = v.1 <;> by_cases h2 : w.2 = v.2
   · have heq : v = w := Prod.ext h1.symm h2.symm
-    simp [heq, h1, h2, sq]
+    simp only [heq, h1, h2, ↓reduceIte, sq]
   · have hne : v ≠ w := fun h => h2 (congrArg Prod.snd h).symm
-    simp [hne, h1, h2]
+    simp only [hne, h1, h2, ↓reduceIte, mul_zero]
   · have hne : v ≠ w := fun h => h1 (congrArg Prod.fst h).symm
-    simp [hne, h1]
+    simp only [hne, h1, ↓reduceIte, zero_mul]
   · have hne : v ≠ w := fun h => h1 (congrArg Prod.fst h).symm
-    simp [hne, h1]
+    simp only [hne, h1, ↓reduceIte, zero_mul]
 
 private lemma ggDft_plancherel {m : Nat} [NeZero m] (f : Grid m → Complex) :
     (m : ℝ) ^ 2 * (∑ v : Grid m, ‖f v‖ ^ 2) = ∑ p : Grid m, ‖ggDft f p.1 p.2‖ ^ 2 := by
@@ -288,7 +294,8 @@ private lemma fin_val_two_mul_dvd {m : Nat} [NeZero m] (x : Fin m) :
   refine ⟨q - ((2 / m : Nat) : Int) * (x.val : Int), ?_⟩
   linear_combination hq + (x.val : Int) * hdiv
 
-private lemma ggOmega_zero (m : Nat) : ggOmega m 0 = 1 := by simp [ggOmega]
+private lemma ggOmega_zero (m : Nat) : ggOmega m 0 = 1 := by
+  simp only [ggOmega, Int.cast_zero, zero_div, mul_zero, Complex.exp_zero]
 
 private lemma ggDft_T1 {m : Nat} [NeZero m] (f : Grid m → Complex) (a b : Fin m) :
     ggDft (fun v => f (ggT1 v)) a b = ggDft f a (b - 2 * a) := by
@@ -318,6 +325,14 @@ private lemma ggDft_T2 {m : Nat} [NeZero m] (f : Grid m → Complex) (a b : Fin 
   refine ⟨(b.val : Int) * (q1 - q2) - (v.1.val : Int) * (q3 - q4), ?_⟩
   linear_combination (b.val : Int) * hq1 - (b.val : Int) * hq2 - (v.1.val : Int) * hq3 + (v.1.val : Int) * hq4
 
+private lemma fin_val_one_dvd (m : Nat) [NeZero m] :
+    (m : Int) ∣ (((1 : Fin m).val : Int) - 1) := by
+  have h1v : (1 : Fin m).val = 1 % m := rfl
+  have hd := Nat.div_add_mod 1 m; rw [← h1v] at hd
+  have hdiv : (m : Int) * ((1 / m : Nat) : Int) + ((1 : Fin m).val : Int) = 1 := by
+    simpa [Nat.cast_add, Nat.cast_mul] using congrArg Int.ofNat hd
+  exact ⟨-((1 / m : Nat) : Int), by linarith⟩
+
 private lemma ggDft_Sx {m : Nat} [NeZero m] (f : Grid m → Complex) (a b : Fin m) :
     ggDft (fun v => f (ggSx v)) a b = ggOmega m (a.val : Int) * ggDft f a b := by
   have hm : 0 < m := Nat.pos_of_ne_zero (NeZero.ne m)
@@ -325,14 +340,9 @@ private lemma ggDft_Sx {m : Nat} [NeZero m] (f : Grid m → Complex) (a b : Fin 
   refine ggDft_perm f (ggPermSx m) a b a b (a.val : Int) fun v => ?_
   simp only [ggPermSx, Equiv.coe_fn_symm_mk, ggChi, ← ggOmega_add]
   apply ggOmega_eq_of_dvd_sub m hm
-  have h1 := fin_val_sub_dvd v.1 1
-  have h1v : (1 : Fin m).val = 1 % m := rfl
-  have hd := Nat.div_add_mod 1 m; rw [← h1v] at hd
-  have hdiv : (m : Int) * ((1 / m : Nat) : Int) + ((1 : Fin m).val : Int) = 1 := by
-    simpa [Nat.cast_add, Nat.cast_mul] using congrArg Int.ofNat hd
-  rcases h1 with ⟨q1, hq1⟩
-  refine ⟨(a.val : Int) * (q1 + ((1 / m : Nat) : Int)), ?_⟩
-  linear_combination (a.val : Int) * hq1 - (a.val : Int) * hdiv
+  rcases fin_val_sub_dvd v.1 1 with ⟨q1, hq1⟩
+  rcases fin_val_one_dvd m with ⟨q2, hq2⟩
+  exact ⟨(a.val : Int) * (q1 - q2), by linear_combination (a.val : Int) * hq1 - (a.val : Int) * hq2⟩
 
 private lemma ggDft_Sy {m : Nat} [NeZero m] (f : Grid m → Complex) (a b : Fin m) :
     ggDft (fun v => f (ggSy v)) a b = ggOmega m (b.val : Int) * ggDft f a b := by
@@ -341,14 +351,9 @@ private lemma ggDft_Sy {m : Nat} [NeZero m] (f : Grid m → Complex) (a b : Fin 
   refine ggDft_perm f (ggPermSy m) a b a b (b.val : Int) fun v => ?_
   simp only [ggPermSy, Equiv.coe_fn_symm_mk, ggChi, ← ggOmega_add]
   apply ggOmega_eq_of_dvd_sub m hm
-  have h1 := fin_val_sub_dvd v.2 1
-  have h1v : (1 : Fin m).val = 1 % m := rfl
-  have hd := Nat.div_add_mod 1 m; rw [← h1v] at hd
-  have hdiv : (m : Int) * ((1 / m : Nat) : Int) + ((1 : Fin m).val : Int) = 1 := by
-    simpa [Nat.cast_add, Nat.cast_mul] using congrArg Int.ofNat hd
-  rcases h1 with ⟨q1, hq1⟩
-  refine ⟨(b.val : Int) * (q1 + ((1 / m : Nat) : Int)), ?_⟩
-  linear_combination (b.val : Int) * hq1 - (b.val : Int) * hdiv
+  rcases fin_val_sub_dvd v.2 1 with ⟨q1, hq1⟩
+  rcases fin_val_one_dvd m with ⟨q2, hq2⟩
+  exact ⟨(b.val : Int) * (q1 - q2), by linear_combination (b.val : Int) * hq1 - (b.val : Int) * hq2⟩
 
 /-- Canonical signed representative of `a : Fin m` in `(-m / 2, m / 2]`. -/
 private def ggSignedRep (m : Nat) (a : Fin m) : Int :=
@@ -363,10 +368,10 @@ private lemma ggSignedRep_eq_zero_iff (m : Nat) [NeZero m] (a : Fin m) :
   have hlt := a.isLt; dsimp only [ggSignedRep]; split_ifs with h
   · constructor <;> intro he
     · exact Fin.ext (by rw [Fin.val_zero]; omega)
-    · subst he; simp
+    · subst he; simp only [Fin.val_zero, Int.natCast_zero]
   · constructor <;> intro he
     · exfalso; omega
-    · subst he; simp at h
+    · subst he; simp only [Fin.val_zero, mul_zero, Nat.zero_le, not_true_eq_false] at h
 
 private lemma ggOmega_signedRep (m : Nat) [NeZero m] (a : Fin m) :
     ggOmega m (ggSignedRep m a) = ggOmega m (a.val : Int) := by
@@ -387,7 +392,9 @@ private lemma norm_exp_mul_I_sub_one_sq (θ : ℝ) :
     have := Real.cos_two_mul (θ / 2)
     rw [show 2 * (θ / 2) = θ by ring, Real.cos_sq'] at this; linarith
   have hsc := Real.sin_sq_add_cos_sq θ
-  nlinarith
+  calc (Real.cos θ - 1) ^ 2 + Real.sin θ ^ 2
+      = (Real.sin θ ^ 2 + Real.cos θ ^ 2) + 1 - 2 * Real.cos θ := by ring
+    _ = 4 * Real.sin (θ / 2) ^ 2 := by rw [hsc, hcos]; ring
 
 private lemma norm_ggOmega_sub_one_sq (m : Nat) [NeZero m] (a : Fin m) :
     16 * (((ggSignedRep m a : ℝ) / (m : ℝ)) ^ 2) ≤ ‖ggOmega m (a.val : Int) - 1‖ ^ 2 := by
@@ -423,7 +430,7 @@ private lemma norm_ggOmega_sub_one_sq (m : Nat) [NeZero m] (a : Fin m) :
           rw [← Real.sin_neg]; exact Real.sin_nonneg_of_nonneg_of_le_pi (neg_nonneg.mpr h) hpi
         rw [abs_of_nonpos h, Real.sin_neg, abs_of_nonpos (by linarith)]
     rw [← sq_abs (Real.sin (θ / 2)), habs]
-    nlinarith [hsin, hpos]
+    exact pow_le_pow_left₀ hpos hsin 2
   have heq2 : (2 / Real.pi) * |θ / 2| = 2 * |((k : Int) : ℝ)| / (m : ℝ) := by
     have heq : θ / 2 = Real.pi * ((k : ℝ) / (m : ℝ)) := by simp only [θ]; ring
     rw [heq, abs_mul, abs_of_pos Real.pi_pos, abs_div, abs_of_pos hmR]
@@ -453,92 +460,111 @@ private lemma fourthRoot_le_of_le_pow4 {x y c : ℝ} (_hx : 0 ≤ x) (hc : 0 ≤
     (h : x ≤ y * c ^ 4) : Real.sqrt (Real.sqrt (x / y)) ≤ c := by
   have h1 : x / y ≤ c ^ 4 := (div_le_iff₀ hy).mpr (by linarith)
   have h2 : Real.sqrt (x / y) ≤ c ^ 2 := by
-    rw [Real.sqrt_le_iff]; refine ⟨sq_nonneg c, by nlinarith [h1]⟩
+    rw [Real.sqrt_le_iff]; refine ⟨sq_nonneg c, ?_⟩
+    rw [show (c ^ 2) ^ 2 = c ^ 4 by ring]; exact h1
   calc Real.sqrt (Real.sqrt (x / y)) ≤ Real.sqrt (c ^ 2) := Real.sqrt_le_sqrt h2
     _ = c := Real.sqrt_sq hc
 
-private lemma ggPhi_interval_helper {t lo hi d1 d2 d3 d4 c1 c2 c3 c4 : ℝ}
-    (htlo : lo ≤ t) (hthi : t ≤ hi) (hlo : 0 ≤ lo)
-    (hd1p : 0 < d1) (hd2p : 0 < d2) (hd3p : 0 < d3) (hd4p : 0 < d4)
-    (hc1 : 0 ≤ c1) (hc2 : 0 ≤ c2) (hc3 : 0 ≤ c3) (hc4 : 0 ≤ c4)
-    (h1d : d1 ≤ 5 * t ^ 2 + 4 * t + 1) (h2d : d2 ≤ 5 * t ^ 2 - 4 * t + 1)
-    (h3d : d3 ≤ t ^ 2 + 4 * t + 5) (h4d : d4 ≤ t ^ 2 - 4 * t + 5)
-    (h1c : 1 + hi ^ 2 ≤ d1 * c1 ^ 4) (h2c : 1 + hi ^ 2 ≤ d2 * c2 ^ 4)
-    (h3c : 1 + hi ^ 2 ≤ d3 * c3 ^ 4) (h4c : 1 + hi ^ 2 ≤ d4 * c4 ^ 4)
-    (hsum : c1 + c2 + c3 + c4 ≤ 77 / 20) :
+private lemma gg_quad_lo_le {lo t a b c d : ℝ} (ht : lo ≤ t) (ha : 0 ≤ a)
+    (hb : 0 ≤ 2 * a * lo + b) (hd : d ≤ a * lo ^ 2 + b * lo + c) : d ≤ a * t ^ 2 + b * t + c := by
+  have h1 : (a * t ^ 2 + b * t + c) - (a * lo ^ 2 + b * lo + c) =
+      (t - lo) * (a * (t - lo) + (2 * a * lo + b)) := by ring
+  have h2 := mul_nonneg (sub_nonneg.mpr ht) (add_nonneg (mul_nonneg ha (sub_nonneg.mpr ht)) hb)
+  linarith
+
+private lemma gg_step320 {t poly : ℝ} {hi d c : Nat} (ht0 : 0 ≤ t) (hthi : t ≤ (hi : ℝ) / 8)
+    (hpoly : (d : ℝ) / 320 ≤ poly) (hc : (64 + hi ^ 2) * 5 * 256 ^ 4 ≤ d * c ^ 4) :
+    Real.sqrt (Real.sqrt ((1 + t ^ 2) / poly)) ≤ (c : ℝ) / 256 := by
+  have hd : 0 < d := Nat.pos_of_ne_zero fun h => by
+    rw [h, Nat.zero_mul] at hc; have hp : 0 < (64 + hi ^ 2) * 5 * 256 ^ 4 := by positivity
+    omega
+  have h1 : 1 + t ^ 2 ≤ 1 + ((hi : ℝ) / 8) ^ 2 := by
+    have hsq : ((hi : ℝ) / 8) ^ 2 - t ^ 2 = ((hi : ℝ) / 8 - t) * ((hi : ℝ) / 8 + t) := by ring
+    linarith [mul_nonneg (sub_nonneg.mpr hthi) (add_nonneg (le_trans ht0 hthi) ht0)]
+  have hcast : (64 + (hi : ℝ) ^ 2) * 320 * (256 : ℝ) ^ 4 ≤ 64 * (d : ℝ) * (c : ℝ) ^ 4 := by
+    exact_mod_cast (by linarith [Nat.mul_le_mul_left 64 hc] : (64 + hi ^ 2) * 320 * 256 ^ 4 ≤ 64 * d * c ^ 4)
+  have h1c : 1 + ((hi : ℝ) / 8) ^ 2 ≤ ((d : ℝ) / 320) * ((c : ℝ) / 256) ^ 4 := by
+    rw [show 1 + ((hi : ℝ) / 8) ^ 2 = (64 + (hi : ℝ) ^ 2) / 64 by ring, div_pow, ← mul_div_mul_comm,
+      div_le_div_iff₀ (by norm_num) (by positivity)]
+    linarith
+  exact fourthRoot_le_of_le_pow4 (add_nonneg zero_le_one (sq_nonneg t)) (by positivity)
+    (lt_of_lt_of_le (div_pos (Nat.cast_pos.mpr hd) (by norm_num)) hpoly)
+    (le_trans h1 (le_trans h1c (mul_le_mul_of_nonneg_right hpoly (by positivity))))
+
+private def ggD2 (lo hi : Nat) : Nat :=
+  if 5 * hi ≤ 16 then 5 * (5 * hi ^ 2 + 64 - 32 * hi)
+  else if 16 ≤ 5 * lo then 5 * (5 * lo ^ 2 + 64 - 32 * lo) else 64
+
+private def ggIntvOK (lo hi c1 c2 c3 c4 : Nat) : Bool :=
+  decide (lo ≤ hi) && decide (hi ≤ 8) &&
+  decide ((64 + hi ^ 2) * 5 * 256 ^ 4 ≤ 5 * (5 * lo ^ 2 + 32 * lo + 64) * c1 ^ 4) &&
+  decide ((64 + hi ^ 2) * 5 * 256 ^ 4 ≤ ggD2 lo hi * c2 ^ 4) &&
+  decide ((64 + hi ^ 2) * 5 * 256 ^ 4 ≤ 5 * (lo ^ 2 + 32 * lo + 320) * c3 ^ 4) &&
+  decide ((64 + hi ^ 2) * 5 * 256 ^ 4 ≤ 5 * (hi ^ 2 + 320 - 32 * hi) * c4 ^ 4) &&
+  decide (c1 + c2 + c3 + c4 ≤ 985)
+
+private lemma gg_quad_hi_le {hi t a b c d : ℝ} (ht : t ≤ hi) (ha : 0 ≤ a)
+    (hb : 2 * a * hi + b ≤ 0) (hd : d ≤ a * hi ^ 2 + b * hi + c) : d ≤ a * t ^ 2 + b * t + c := by
+  have h1 : (a * t ^ 2 + b * t + c) - (a * hi ^ 2 + b * hi + c) =
+      (hi - t) * (a * (hi - t) - (2 * a * hi + b)) := by ring
+  linarith [mul_nonneg (sub_nonneg.mpr ht) (add_nonneg (mul_nonneg ha (sub_nonneg.mpr ht)) (neg_nonneg.mpr hb))]
+
+private lemma ggPhi_interval_nat {t : ℝ} (lo hi c1 c2 c3 c4 : Nat)
+    (htlo : (lo : ℝ) / 8 ≤ t) (hthi : t ≤ (hi : ℝ) / 8)
+    (hok : ggIntvOK lo hi c1 c2 c3 c4 = true) :
     Real.sqrt (Real.sqrt ((1 + t ^ 2) / (5 * t ^ 2 + 4 * t + 1))) +
     Real.sqrt (Real.sqrt ((1 + t ^ 2) / (5 * t ^ 2 - 4 * t + 1))) +
     Real.sqrt (Real.sqrt ((1 + t ^ 2) / (t ^ 2 + 4 * t + 5))) +
     Real.sqrt (Real.sqrt ((1 + t ^ 2) / (t ^ 2 - 4 * t + 5))) ≤ 77 / 20 := by
-  have ht0 : 0 ≤ t := le_trans hlo htlo
-  have hnum : 1 + t ^ 2 ≤ 1 + hi ^ 2 := by nlinarith
-  have hnonneg : 0 ≤ 1 + t ^ 2 := by positivity
-  have b1 : Real.sqrt (Real.sqrt ((1 + t ^ 2) / (5 * t ^ 2 + 4 * t + 1))) ≤ c1 :=
-    fourthRoot_le_of_le_pow4 hnonneg hc1 (lt_of_lt_of_le hd1p h1d)
-      (le_trans hnum (le_trans h1c (mul_le_mul_of_nonneg_right h1d (by positivity))))
-  have b2 : Real.sqrt (Real.sqrt ((1 + t ^ 2) / (5 * t ^ 2 - 4 * t + 1))) ≤ c2 :=
-    fourthRoot_le_of_le_pow4 hnonneg hc2 (lt_of_lt_of_le hd2p h2d)
-      (le_trans hnum (le_trans h2c (mul_le_mul_of_nonneg_right h2d (by positivity))))
-  have b3 : Real.sqrt (Real.sqrt ((1 + t ^ 2) / (t ^ 2 + 4 * t + 5))) ≤ c3 :=
-    fourthRoot_le_of_le_pow4 hnonneg hc3 (lt_of_lt_of_le hd3p h3d)
-      (le_trans hnum (le_trans h3c (mul_le_mul_of_nonneg_right h3d (by positivity))))
-  have b4 : Real.sqrt (Real.sqrt ((1 + t ^ 2) / (t ^ 2 - 4 * t + 5))) ≤ c4 :=
-    fourthRoot_le_of_le_pow4 hnonneg hc4 (lt_of_lt_of_le hd4p h4d)
-      (le_trans hnum (le_trans h4c (mul_le_mul_of_nonneg_right h4d (by positivity))))
-  linarith
+  simp only [ggIntvOK, Bool.and_eq_true, decide_eq_true_eq] at hok
+  rcases hok with ⟨⟨⟨⟨⟨⟨_, hhi8⟩, h1c⟩, h2c⟩, h3c⟩, h4c⟩, hsum⟩
+  have ht0 : 0 ≤ t := le_trans (div_nonneg (Nat.cast_nonneg lo) (by norm_num)) htlo
+  have h5lt : ∀ k : Nat, 32 * k < 5 * k ^ 2 + 64 := fun k => by
+    exact_mod_cast (by linarith [sq_nonneg ((k : ℝ) - 16 / 5)] : (32 : ℝ) * k < 5 * (k : ℝ) ^ 2 + 64)
+  have h4le : 32 * hi ≤ hi ^ 2 + 320 := Nat.le_trans (Nat.mul_le_mul_left 32 hhi8) (by omega)
+  have h1d : ((5 * (5 * lo ^ 2 + 32 * lo + 64) : Nat) : ℝ) / 320 ≤ 5 * t ^ 2 + 4 * t + 1 :=
+    gg_quad_lo_le htlo (by norm_num) (by positivity) (le_of_eq (by push_cast; ring))
+  have h3d : ((5 * (lo ^ 2 + 32 * lo + 320) : Nat) : ℝ) / 320 ≤ t ^ 2 + 4 * t + 5 :=
+    (gg_quad_lo_le (a := 1) (b := 4) (c := 5) htlo zero_le_one (by positivity)
+      (le_of_eq (by push_cast; ring))).trans_eq (by ring)
+  have h4d : ((5 * (hi ^ 2 + 320 - 32 * hi) : Nat) : ℝ) / 320 ≤ t ^ 2 - 4 * t + 5 := by
+    have : (hi : ℝ) ≤ 8 := by exact_mod_cast hhi8
+    exact (gg_quad_hi_le (a := 1) (b := -4) (c := 5) hthi zero_le_one (by linarith)
+      (le_of_eq (by rw [Nat.cast_mul, Nat.cast_sub h4le]; push_cast; ring))).trans_eq (by ring)
+  have h2d : (ggD2 lo hi : ℝ) / 320 ≤ 5 * t ^ 2 - 4 * t + 1 := by
+    dsimp only [ggD2]; split_ifs with hhi25 hlo25
+    · have : 5 * (hi : ℝ) ≤ 16 := by exact_mod_cast hhi25
+      exact (gg_quad_hi_le (a := 5) (b := -4) (c := 1) hthi (by norm_num) (by linarith)
+        (le_of_eq (by rw [Nat.cast_mul, Nat.cast_sub (le_of_lt (h5lt hi))]; push_cast; ring))).trans_eq (by ring)
+    · have : 16 ≤ 5 * (lo : ℝ) := by exact_mod_cast hlo25
+      exact (gg_quad_lo_le (a := 5) (b := -4) (c := 1) htlo (by norm_num) (by linarith)
+        (le_of_eq (by rw [Nat.cast_mul, Nat.cast_sub (le_of_lt (h5lt lo))]; push_cast; ring))).trans_eq (by ring)
+    · linarith [sq_nonneg (t - 2 / 5), show ((64 : Nat) : ℝ) / 320 = 1 / 5 by norm_num]
+  have b1 := gg_step320 ht0 hthi h1d h1c; have b2 := gg_step320 ht0 hthi h2d h2c
+  have b3 := gg_step320 ht0 hthi h3d h3c; have b4 := gg_step320 ht0 hthi h4d h4c
+  have hsumR : ((c1 + c2 + c3 + c4 : Nat) : ℝ) ≤ 985 := by exact_mod_cast hsum
+  push_cast at hsumR; linarith
 
 private lemma gg_unit_interval_bound {t : ℝ} (ht0 : 0 ≤ t) (ht1 : t ≤ 1) :
     Real.sqrt (Real.sqrt ((1 + t ^ 2) / (5 * t ^ 2 + 4 * t + 1))) +
     Real.sqrt (Real.sqrt ((1 + t ^ 2) / (5 * t ^ 2 - 4 * t + 1))) +
     Real.sqrt (Real.sqrt ((1 + t ^ 2) / (t ^ 2 + 4 * t + 5))) +
     Real.sqrt (Real.sqrt ((1 + t ^ 2) / (t ^ 2 - 4 * t + 5))) ≤ 77 / 20 := by
-  by_cases h1 : t ≤ 1 / 8
-  · exact ggPhi_interval_helper (d1 := 1) (d2 := 37 / 64) (d3 := 5) (d4 := 289 / 64)
-      (c1 := 257 / 256) (c2 := 295 / 256) (c3 := 43 / 64) (c4 := 177 / 256)
-      ht0 h1 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-      (by norm_num) (by norm_num) (by nlinarith) (by nlinarith) (by nlinarith) (by nlinarith)
-      (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-  · by_cases h2 : t ≤ 2 / 8
-    · exact ggPhi_interval_helper (d1 := 101 / 64) (d2 := 5 / 16) (d3 := 353 / 64) (d4 := 65 / 16)
-        (c1 := 29 / 32) (c2 := 87 / 64) (c3 := 85 / 128) (c4 := 23 / 32)
-        (le_of_not_ge h1) h2 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-        (by norm_num) (by norm_num) (by norm_num) (by nlinarith) (by nlinarith) (by nlinarith) (by nlinarith)
-        (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-    · by_cases h3 : t ≤ 3 / 8
-      · exact ggPhi_interval_helper (d1 := 37 / 16) (d2 := 13 / 64) (d3 := 97 / 16) (d4 := 233 / 64)
-          (c1 := 215 / 256) (c2 := 395 / 256) (c3 := 169 / 256) (c4 := 3 / 4)
-          (le_of_not_ge h2) h3 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-          (by norm_num) (by norm_num) (by norm_num) (by nlinarith) (by nlinarith) (by nlinarith) (by nlinarith)
-          (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-      · by_cases h4 : t ≤ 4 / 8
-        · exact ggPhi_interval_helper (d1 := 205 / 64) (d2 := 1 / 5) (d3 := 425 / 64) (d4 := 13 / 4)
-            (c1 := 203 / 256) (c2 := 405 / 256) (c3 := 169 / 256) (c4 := 101 / 128)
-            (le_of_not_ge h3) h4 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-            (by norm_num) (by norm_num) (by norm_num) (by nlinarith) (by nlinarith [sq_nonneg (t - 2 / 5)])
-            (by nlinarith) (by nlinarith) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-        · by_cases h5 : t ≤ 5 / 8
-          · exact ggPhi_interval_helper (d1 := 17 / 4) (d2 := 1 / 4) (d3 := 29 / 4) (d4 := 185 / 64)
-              (c1 := 97 / 128) (c2 := 197 / 128) (c3 := 85 / 128) (c4 := 107 / 128)
-              (le_of_not_ge h4) h5 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-              (by norm_num) (by norm_num) (by norm_num) (by nlinarith) (by nlinarith) (by nlinarith) (by nlinarith)
-              (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-          · by_cases h6 : t ≤ 6 / 8
-            · exact ggPhi_interval_helper (d1 := 349 / 64) (d2 := 29 / 64) (d3 := 505 / 64) (d4 := 41 / 16)
-                (c1 := 47 / 64) (c2 := 349 / 256) (c3 := 171 / 256) (c4 := 227 / 256)
-                (le_of_not_ge h5) h6 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-                (by norm_num) (by norm_num) (by norm_num) (by nlinarith) (by nlinarith) (by nlinarith) (by nlinarith)
-                (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-            · by_cases h7 : t ≤ 7 / 8
-              · exact ggPhi_interval_helper (d1 := 109 / 16) (d2 := 13 / 16) (d3 := 137 / 16)
-                  (d4 := 145 / 64) (c1 := 183 / 256) (c2 := 311 / 256) (c3 := 173 / 256) (c4 := 241 / 256)
-                  (le_of_not_ge h6) h7 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-                  (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by nlinarith) (by nlinarith)
-                  (by nlinarith) (by nlinarith) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-              · exact ggPhi_interval_helper (d1 := 533 / 64) (d2 := 85 / 64) (d3 := 593 / 64) (d4 := 2)
-                  (c1 := 45 / 64) (c2 := 71 / 64) (c3 := 175 / 256) (c4 := 1)
-                  (le_of_not_ge h7) ht1 (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
-                  (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by nlinarith) (by nlinarith)
-                  (by nlinarith) (by nlinarith) (by norm_num) (by norm_num) (by norm_num) (by norm_num) (by norm_num)
+  by_cases h1 : t ≤ ((1 : Nat) : ℝ) / 8
+  · exact ggPhi_interval_nat 0 1 257 295 172 177 (by simpa only [Nat.cast_zero, zero_div] using ht0) h1 (by decide)
+  · by_cases h2 : t ≤ ((2 : Nat) : ℝ) / 8
+    · exact ggPhi_interval_nat 1 2 232 348 170 184 (le_of_not_ge h1) h2 (by decide)
+    · by_cases h3 : t ≤ ((3 : Nat) : ℝ) / 8
+      · exact ggPhi_interval_nat 2 3 215 395 169 192 (le_of_not_ge h2) h3 (by decide)
+      · by_cases h4 : t ≤ ((4 : Nat) : ℝ) / 8
+        · exact ggPhi_interval_nat 3 4 203 405 169 202 (le_of_not_ge h3) h4 (by decide)
+        · by_cases h5 : t ≤ ((5 : Nat) : ℝ) / 8
+          · exact ggPhi_interval_nat 4 5 194 394 170 214 (le_of_not_ge h4) h5 (by decide)
+          · by_cases h6 : t ≤ ((6 : Nat) : ℝ) / 8
+            · exact ggPhi_interval_nat 5 6 188 349 171 227 (le_of_not_ge h5) h6 (by decide)
+            · by_cases h7 : t ≤ ((7 : Nat) : ℝ) / 8
+              · exact ggPhi_interval_nat 6 7 183 311 173 241 (le_of_not_ge h6) h7 (by decide)
+              · exact ggPhi_interval_nat 7 8 180 284 175 256 (le_of_not_ge h7) (by linarith) (by decide)
 
 private lemma ggPhi_div_eq {x y u v : ℝ} (hxy : 0 < x ^ 2 + y ^ 2) (_huv : 0 < u ^ 2 + v ^ 2) :
     ggPhi u v / ggPhi x y = Real.sqrt (Real.sqrt ((x ^ 2 + y ^ 2) / (u ^ 2 + v ^ 2))) := by
@@ -557,9 +583,11 @@ private lemma ggPhi_nonneg_le {x y : ℝ} (hx : 0 ≤ x) (hxy : x ≤ y) (hy : 0
   set t : ℝ := x / y
   have ht0 : 0 ≤ t := div_nonneg hx (le_of_lt hy)
   have ht1 : t ≤ 1 := (div_le_one hy).mpr hxy
-  have hq : ∀ a b : ℝ, 0 < a ^ 2 + b ^ 2 →
-      (x ^ 2 + y ^ 2) / (a ^ 2 + b ^ 2) = (1 + t ^ 2) / ((a / y) ^ 2 + (b / y) ^ 2) := fun a b hab => by
-    simp only [t]; field_simp [ne_of_gt hy, ne_of_gt hab]; ring
+  have hy0 := ne_of_gt hy
+  have hq : ∀ {a b : ℝ}, 0 < a ^ 2 + b ^ 2 → ∀ p : ℝ,
+      ((a / y) ^ 2 + (b / y) ^ 2 = p) →
+      ggPhi a b / ggPhi x y = Real.sqrt (Real.sqrt ((1 + t ^ 2) / p)) := fun hab _ hp => by
+    rw [ggPhi_div_eq hxy0 hab, ← hp]; simp only [t]; congr 2; field_simp [hy0, ne_of_gt hab]; ring
   have hd1 : 0 < x ^ 2 + (y + 2 * x) ^ 2 := by positivity
   have hd2 : 0 < x ^ 2 + (y - 2 * x) ^ 2 := by
     have h0 : 0 ≤ (y - 2 * x) ^ 2 := sq_nonneg _
@@ -568,18 +596,25 @@ private lemma ggPhi_nonneg_le {x y : ℝ} (hx : 0 ≤ x) (hxy : x ≤ y) (hy : 0
     · have : 0 < x ^ 2 := sq_pos_of_pos hxp; linarith
   have hd3 : 0 < (x + 2 * y) ^ 2 + y ^ 2 := by positivity
   have hd4 : 0 < (x - 2 * y) ^ 2 + y ^ 2 := by positivity
-  rw [ggPhi_div_eq hxy0 hd1, ggPhi_div_eq hxy0 hd2, ggPhi_div_eq hxy0 hd3, ggPhi_div_eq hxy0 hd4]
-  rw [hq _ _ hd1, hq _ _ hd2, hq _ _ hd3, hq _ _ hd4]
-  have s1 : (x / y) ^ 2 + ((y + 2 * x) / y) ^ 2 = 5 * t ^ 2 + 4 * t + 1 := by
-    simp only [t]; field_simp [ne_of_gt hy]; ring
-  have s2 : (x / y) ^ 2 + ((y - 2 * x) / y) ^ 2 = 5 * t ^ 2 - 4 * t + 1 := by
-    simp only [t]; field_simp [ne_of_gt hy]; ring
-  have s3 : ((x + 2 * y) / y) ^ 2 + (y / y) ^ 2 = t ^ 2 + 4 * t + 5 := by
-    simp only [t]; field_simp [ne_of_gt hy]; ring
-  have s4 : ((x - 2 * y) / y) ^ 2 + (y / y) ^ 2 = t ^ 2 - 4 * t + 5 := by
-    simp only [t]; field_simp [ne_of_gt hy]; ring
-  rw [s1, s2, s3, s4]
+  rw [hq hd1 (5 * t ^ 2 + 4 * t + 1) (by simp only [t]; field_simp [hy0]; ring),
+    hq hd2 (5 * t ^ 2 - 4 * t + 1) (by simp only [t]; field_simp [hy0]; ring),
+    hq hd3 (t ^ 2 + 4 * t + 5) (by simp only [t]; field_simp [hy0]; ring),
+    hq hd4 (t ^ 2 - 4 * t + 5) (by simp only [t]; field_simp [hy0]; ring)]
   exact gg_unit_interval_bound ht0 ht1
+
+private lemma ggPhi_sum_neg_right (x y : ℝ) :
+    ggPhi x (-y + 2 * x) + ggPhi x (-y - 2 * x) + ggPhi (x + 2 * -y) (-y) + ggPhi (x - 2 * -y) (-y) =
+      ggPhi x (y + 2 * x) + ggPhi x (y - 2 * x) + ggPhi (x + 2 * y) y + ggPhi (x - 2 * y) y := by
+  rw [show (-y + 2 * x) = -(y - 2 * x) by ring, show (-y - 2 * x) = -(y + 2 * x) by ring,
+    ggPhi_neg_right, ggPhi_neg_right, ggPhi_neg_right, ggPhi_neg_right,
+    show x + 2 * -y = x - 2 * y by ring, show x - 2 * -y = x + 2 * y by ring]; ring
+
+private lemma ggPhi_sum_neg_left (x y : ℝ) :
+    ggPhi (-x) (y + 2 * -x) + ggPhi (-x) (y - 2 * -x) + ggPhi (-x + 2 * y) y + ggPhi (-x - 2 * y) y =
+      ggPhi x (y + 2 * x) + ggPhi x (y - 2 * x) + ggPhi (x + 2 * y) y + ggPhi (x - 2 * y) y := by
+  rw [ggPhi_neg_left, ggPhi_neg_left, show (-x + 2 * y) = -(x - 2 * y) by ring,
+    show (-x - 2 * y) = -(x + 2 * y) by ring, ggPhi_neg_left, ggPhi_neg_left,
+    show y + 2 * -x = y - 2 * x by ring, show y - 2 * -x = y + 2 * x by ring]; ring
 
 private lemma ggPhi_potential_bound (x y : ℝ) (h : x ^ 2 + y ^ 2 ≠ 0) :
     ggPhi x (y + 2 * x) + ggPhi x (y - 2 * x) + ggPhi (x + 2 * y) y + ggPhi (x - 2 * y) y ≤
@@ -589,53 +624,44 @@ private lemma ggPhi_potential_bound (x y : ℝ) (h : x ^ 2 + y ^ 2 ≠ 0) :
         (77 / 20) * ggPhi a b := by
     intro a b ha hb hab
     rcases le_total a b with hle | hge
-    · exact ggPhi_nonneg_le ha hle (lt_of_le_of_ne hb fun h0 => hab (by nlinarith [h0]))
-    · have ha0 : 0 < a := lt_of_le_of_ne ha fun h0 => hab (by nlinarith [h0])
+    · exact ggPhi_nonneg_le ha hle
+        (lt_of_le_of_ne hb fun h0 => hab (by have ha0 : a = 0 := le_antisymm (h0 ▸ hle) ha; simp [ha0, ← h0]))
+    · have ha0 : 0 < a :=
+        lt_of_le_of_ne ha fun h0 => hab (by have hb0 : b = 0 := le_antisymm (h0 ▸ hge) hb; simp [← h0, hb0])
       have hs := ggPhi_nonneg_le hb hge ha0
       rw [ggPhi_swap b (a + 2 * b), ggPhi_swap b (a - 2 * b), ggPhi_swap (b + 2 * a) a,
         ggPhi_swap (b - 2 * a) a, ggPhi_swap b a] at hs
       linarith
-  rcases le_total 0 x with hx | hx <;> rcases le_total 0 y with hy | hy
-  · exact h1 x y hx hy h
-  · have := h1 x (-y) hx (neg_nonneg.mpr hy) (by simpa [neg_sq] using h)
-    have e1 : ggPhi x (-y + 2 * x) = ggPhi x (y - 2 * x) := by rw [← ggPhi_neg_right]; congr 1; ring
-    have e2 : ggPhi x (-y - 2 * x) = ggPhi x (y + 2 * x) := by rw [← ggPhi_neg_right]; congr 1; ring
-    have e3 : ggPhi (x + 2 * -y) (-y) = ggPhi (x - 2 * y) y := by rw [ggPhi_neg_right]; congr 1; ring
-    have e4 : ggPhi (x - 2 * -y) (-y) = ggPhi (x + 2 * y) y := by rw [ggPhi_neg_right]; congr 1; ring
-    rw [e1, e2, e3, e4, ggPhi_neg_right] at this; linarith
-  · have := h1 (-x) y (neg_nonneg.mpr hx) hy (by simpa [neg_sq] using h)
-    have e1 : ggPhi (-x) (y + 2 * -x) = ggPhi x (y - 2 * x) := by rw [ggPhi_neg_left]; congr 1; ring
-    have e2 : ggPhi (-x) (y - 2 * -x) = ggPhi x (y + 2 * x) := by rw [ggPhi_neg_left]; congr 1; ring
-    have e3 : ggPhi (-x + 2 * y) y = ggPhi (x - 2 * y) y := by rw [← ggPhi_neg_left]; congr 1; ring
-    have e4 : ggPhi (-x - 2 * y) y = ggPhi (x + 2 * y) y := by rw [← ggPhi_neg_left]; congr 1; ring
-    rw [e1, e2, e3, e4, ggPhi_neg_left] at this; linarith
-  · have := h1 (-x) (-y) (neg_nonneg.mpr hx) (neg_nonneg.mpr hy) (by simpa [neg_sq] using h)
-    have e1 : ggPhi (-x) (-y + 2 * -x) = ggPhi x (y + 2 * x) := by rw [ggPhi_neg_left, ← ggPhi_neg_right]; congr 1; ring
-    have e2 : ggPhi (-x) (-y - 2 * -x) = ggPhi x (y - 2 * x) := by rw [ggPhi_neg_left, ← ggPhi_neg_right]; congr 1; ring
-    have e3 : ggPhi (-x + 2 * -y) (-y) = ggPhi (x + 2 * y) y := by rw [← ggPhi_neg_left, ggPhi_neg_right]; congr 1; ring
-    have e4 : ggPhi (-x - 2 * -y) (-y) = ggPhi (x - 2 * y) y := by rw [← ggPhi_neg_left, ggPhi_neg_right]; congr 1; ring
-    rw [e1, e2, e3, e4, ggPhi_neg_left, ggPhi_neg_right] at this; linarith
+  have hy_nonneg : ∀ a b : ℝ, 0 ≤ a → a ^ 2 + b ^ 2 ≠ 0 →
+      ggPhi a (b + 2 * a) + ggPhi a (b - 2 * a) + ggPhi (a + 2 * b) b + ggPhi (a - 2 * b) b ≤
+        (77 / 20) * ggPhi a b := by
+    intro a b ha hab
+    rcases le_total 0 b with hb | hb
+    · exact h1 a b ha hb hab
+    · have := h1 a (-b) ha (neg_nonneg.mpr hb) (by simpa only [neg_sq] using hab)
+      rwa [ggPhi_sum_neg_right, ggPhi_neg_right] at this
+  rcases le_total 0 x with hx | hx
+  · exact hy_nonneg x y hx h
+  · have := hy_nonneg (-x) y (neg_nonneg.mpr hx) (by simpa only [neg_sq] using h)
+    rwa [ggPhi_sum_neg_left, ggPhi_neg_left] at this
 
 private noncomputable def ggEnergy (m : Nat) [NeZero m] (g : Grid m → Complex) : ℝ :=
   (∑ v : Grid m, ‖g (ggT1 v) - g v‖ ^ 2) + (∑ v : Grid m, ‖g (ggT2 v) - g v‖ ^ 2) +
     10 * ((∑ v : Grid m, ‖g (ggSx v) - g v‖ ^ 2) + (∑ v : Grid m, ‖g (ggSy v) - g v‖ ^ 2))
 
+private lemma ggSignedRep_sub_val_dvd {m : Nat} (x : Fin m) :
+    (m : Int) ∣ (ggSignedRep m x - (x.val : Int)) := by
+  dsimp only [ggSignedRep]; split_ifs <;> [exact ⟨0, by ring⟩; exact ⟨-1, by ring⟩]
+
 private lemma ggSignedRep_eq_of_dvd {m : Nat} [NeZero m] (x : Fin m) (v : Int)
     (hbd : -(m : Int) < 2 * v ∧ 2 * v ≤ m) (hdvd : (m : Int) ∣ (x.val - v)) :
     ggSignedRep m x = v := by
   have hm : 0 < m := Nat.pos_of_ne_zero (NeZero.ne m)
-  have hs : (m : Int) ∣ (ggSignedRep m x - (x.val : Int)) := by
-    dsimp only [ggSignedRep]; split_ifs with h <;> [exact ⟨0, by ring⟩; exact ⟨-1, by ring⟩]
-  rcases dvd_add hs hdvd with ⟨q, hq⟩
+  rcases dvd_add (ggSignedRep_sub_val_dvd x) hdvd with ⟨q, hq⟩
   have h3 := ggSignedRep_bounds m x
-  have hq0 : q = 0 := by
-    by_contra hne
-    rcases Int.lt_trichotomy q 0 with hn | rfl | hp
-    · have : (m : Int) * q ≤ -(m : Int) := by nlinarith
-      omega
-    · exact hne rfl
-    · have : (m : Int) ≤ (m : Int) * q := by nlinarith
-      omega
+  have hq0 := int_mul_lt_bounds_eq_zero (Int.natCast_pos.mpr hm)
+    (by omega : -(m : Int) < ggSignedRep m x - v) (by omega : ggSignedRep m x - v < m)
+    (by linarith : (m : Int) * q = ggSignedRep m x - v)
   subst hq0; omega
 
 private lemma ggSignedRep_sub_two_mul {m : Nat} [NeZero m] (a b : Fin m)
@@ -644,11 +670,7 @@ private lemma ggSignedRep_sub_two_mul {m : Nat} [NeZero m] (a b : Fin m)
     ggSignedRep m (a - 2 * b) = ggSignedRep m a - 2 * ggSignedRep m b := by
   refine ggSignedRep_eq_of_dvd (a - 2 * b) _ hbd ?_
   rcases fin_val_sub_dvd a (2 * b) with ⟨q1, hq1⟩; rcases fin_val_two_mul_dvd b with ⟨q2, hq2⟩
-  have hs1 : (m : Int) ∣ (ggSignedRep m a - (a.val : Int)) := by
-    dsimp only [ggSignedRep]; split_ifs <;> [exact ⟨0, by ring⟩; exact ⟨-1, by ring⟩]
-  have hs2 : (m : Int) ∣ (ggSignedRep m b - (b.val : Int)) := by
-    dsimp only [ggSignedRep]; split_ifs <;> [exact ⟨0, by ring⟩; exact ⟨-1, by ring⟩]
-  rcases hs1 with ⟨r1, hr1⟩; rcases hs2 with ⟨r2, hr2⟩
+  rcases ggSignedRep_sub_val_dvd a with ⟨r1, hr1⟩; rcases ggSignedRep_sub_val_dvd b with ⟨r2, hr2⟩
   exact ⟨q1 - q2 - r1 + 2 * r2, by linear_combination hq1 - hq2 - hr1 + 2 * hr2⟩
 
 private lemma ggSignedRep_add_two_mul {m : Nat} [NeZero m] (a b : Fin m)
@@ -660,11 +682,7 @@ private lemma ggSignedRep_add_two_mul {m : Nat} [NeZero m] (a b : Fin m)
   have hdZ : (m : Int) * ((a.val + (2 * b).val) / m : Nat) + ((a + 2 * b).val : Int) =
       (a.val : Int) + ((2 * b).val : Int) := by simpa [Nat.cast_add, Nat.cast_mul] using congrArg Int.ofNat hd
   rcases fin_val_two_mul_dvd b with ⟨q2, hq2⟩
-  have hs1 : (m : Int) ∣ (ggSignedRep m a - (a.val : Int)) := by
-    dsimp only [ggSignedRep]; split_ifs <;> [exact ⟨0, by ring⟩; exact ⟨-1, by ring⟩]
-  have hs2 : (m : Int) ∣ (ggSignedRep m b - (b.val : Int)) := by
-    dsimp only [ggSignedRep]; split_ifs <;> [exact ⟨0, by ring⟩; exact ⟨-1, by ring⟩]
-  rcases hs1 with ⟨r1, hr1⟩; rcases hs2 with ⟨r2, hr2⟩
+  rcases ggSignedRep_sub_val_dvd a with ⟨r1, hr1⟩; rcases ggSignedRep_sub_val_dvd b with ⟨r2, hr2⟩
   exact ⟨-((a.val + (2 * b).val) / m : Nat) + q2 - r1 - 2 * r2, by linear_combination hdZ + hq2 - hr1 - 2 * hr2⟩
 
 private lemma ggDft_sub {m : Nat} (f g : Grid m → Complex) (a b : Fin m) :
@@ -752,9 +770,13 @@ private lemma gg_shear_sq_le {m : Nat} (_hm16 : 16 ≤ m) [NeZero m] {a b : Fin 
   have hw := ggInBox_no_wrap _hm16 hb ha
   rw [ggSignedRep_add_two_mul b a hw.2, ggSignedRep_sub_two_mul b a hw.1]
   push_cast
-  have h1 := sq_nonneg ((ggSignedRep m a : ℝ) - 2 * (ggSignedRep m b : ℝ))
-  have h2 := sq_nonneg ((ggSignedRep m a : ℝ) + 2 * (ggSignedRep m b : ℝ))
-  constructor <;> nlinarith
+  set x : ℝ := (ggSignedRep m a : ℝ); set y : ℝ := (ggSignedRep m b : ℝ)
+  have hx2 : 0 ≤ (x - 2 * y) ^ 2 := sq_nonneg _
+  have hy2 : 0 ≤ y ^ 2 := sq_nonneg y
+  have h1 : 0 ≤ (x + 2 * y) ^ 2 := sq_nonneg _
+  have hid1 : 6 * (x ^ 2 + y ^ 2) - (x ^ 2 + (y + 2 * x) ^ 2) = (x - 2 * y) ^ 2 + y ^ 2 := by ring
+  have hid2 : 6 * (x ^ 2 + y ^ 2) - (x ^ 2 + (y - 2 * x) ^ 2) = (x + 2 * y) ^ 2 + y ^ 2 := by ring
+  exact ⟨by linarith, by linarith⟩
 
 private lemma gg_outBox_shift_lb {m : Nat} (hm : 0 < m) [NeZero m] (x : Fin m)
     (hx : ¬(8 * Int.natAbs (ggSignedRep m x) ≤ m)) :
@@ -765,12 +787,14 @@ private lemma gg_outBox_shift_lb {m : Nat} (hm : 0 < m) [NeZero m] (x : Fin m)
     have hlt : (m : Int) < 8 * |ggSignedRep m x| := by
       have := Nat.lt_of_not_ge hx
       have hz : (m : Int) < 8 * ((ggSignedRep m x).natAbs : Int) := by exact_mod_cast this
-      simpa [← Int.abs_eq_natAbs] using hz
+      simpa only [← Int.abs_eq_natAbs] using hz
     exact_mod_cast hlt
   have hlb := norm_ggOmega_sub_one_sq m x
+  have hm_sq : (m : ℝ) ^ 2 ≤ 64 * ((ggSignedRep m x : ℝ)) ^ 2 := by
+    have h := pow_le_pow_left₀ (le_of_lt hmR) (le_of_lt hgt) 2
+    rw [mul_pow, sq_abs] at h; linarith
   have hsq : (1 / 64 : ℝ) ≤ ((ggSignedRep m x : ℝ) / (m : ℝ)) ^ 2 := by
-    rw [div_pow, le_div_iff₀ hm2R, ← sq_abs (ggSignedRep m x : ℝ)]
-    nlinarith [sq_nonneg (m : ℝ)]
+    rw [div_pow, le_div_iff₀ hm2R]; linarith
   linarith
 
 private lemma ggEnergy_ge_gap {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (g : Grid m → Complex)
@@ -780,13 +804,13 @@ private lemma ggEnergy_ge_gap {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (g : Grid m �
   have hmR : (0 : ℝ) < (m : ℝ) := Nat.cast_pos.mpr hm
   have hm2R : (0 : ℝ) < (m : ℝ) ^ 2 := sq_pos_of_pos hmR
   suffices hscaled :
-      (3 / 40 : ℝ) * ((m : ℝ) ^ 2 * ∑ v : Grid m, ‖g v‖ ^ 2) ≤ (m : ℝ) ^ 2 * ggEnergy m g by
-    have hinv : (0 : ℝ) < ((m : ℝ) ^ 2)⁻¹ := inv_pos.mpr hm2R
-    nlinarith [mul_inv_cancel₀ (ne_of_gt hm2R)]
+      (3 / 40 : ℝ) * ((m : ℝ) ^ 2 * ∑ v : Grid m, ‖g v‖ ^ 2) ≤ (m : ℝ) ^ 2 * ggEnergy m g from
+    le_of_mul_le_mul_left (by linarith : (m : ℝ) ^ 2 * ((3 / 40 : ℝ) * ∑ v : Grid m, ‖g v‖ ^ 2) ≤
+      (m : ℝ) ^ 2 * ggEnergy m g) hm2R
   rw [ggDft_plancherel, ggEnergy_plancherel]
   have hf0 : ggDft g 0 0 = 0 := by rw [ggDft_zero_zero, hmean]
   let H : Grid m → ℝ := fun p => ‖ggDft g p.1 p.2‖
-  have hH0 : H 0 = 0 := by simp [H, hf0]
+  have hH0 : H 0 = 0 := by change ‖ggDft g 0 0‖ = 0; rw [hf0, norm_zero]
   have hrhs_H : ∑ p : Grid m, (3 / 40 : ℝ) * H p ^ 2 ≤
       ∑ p : Grid m,
         ((H ⟨p.1, p.2 - 2 * p.1⟩ - H p) ^ 2 + (H ⟨p.1 - 2 * p.2, p.2⟩ - H p) ^ 2 +
@@ -798,44 +822,35 @@ private lemma ggEnergy_ge_gap {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (g : Grid m �
            10 * ((‖ggOmega m (p.1.val : Int) - 1‖ ^ 2 + ‖ggOmega m (p.2.val : Int) - 1‖ ^ 2) *
              ‖ggDft g p.1 p.2‖ ^ 2)) := by
     intro hmain; rw [Finset.mul_sum]; refine le_trans hmain (Finset.sum_le_sum fun p _ => ?_)
-    have htri1 : (H ⟨p.1, p.2 - 2 * p.1⟩ - H p) ^ 2 ≤
-        ‖ggDft g p.1 (p.2 - 2 * p.1) - ggDft g p.1 p.2‖ ^ 2 := by
-      have habs := abs_norm_sub_norm_le (ggDft g p.1 (p.2 - 2 * p.1)) (ggDft g p.1 p.2)
-      rw [← sq_abs (H ⟨p.1, p.2 - 2 * p.1⟩ - H p)]
-      exact pow_le_pow_left₀ (abs_nonneg _) habs 2
-    have htri2 : (H ⟨p.1 - 2 * p.2, p.2⟩ - H p) ^ 2 ≤
-        ‖ggDft g (p.1 - 2 * p.2) p.2 - ggDft g p.1 p.2‖ ^ 2 := by
-      have habs := abs_norm_sub_norm_le (ggDft g (p.1 - 2 * p.2) p.2) (ggDft g p.1 p.2)
-      rw [← sq_abs (H ⟨p.1 - 2 * p.2, p.2⟩ - H p)]
-      exact pow_le_pow_left₀ (abs_nonneg _) habs 2
-    dsimp only [H] at htri1 htri2 ⊢; linarith
+    have htri : ∀ q : Grid m, (H q - H p) ^ 2 ≤ ‖ggDft g q.1 q.2 - ggDft g p.1 p.2‖ ^ 2 := fun q => by
+      rw [← sq_abs (H q - H p)]
+      exact pow_le_pow_left₀ (abs_nonneg _) (abs_norm_sub_norm_le (ggDft g q.1 q.2) (ggDft g p.1 p.2)) 2
+    have h1 := htri ⟨p.1, p.2 - 2 * p.1⟩; have h2 := htri ⟨p.1 - 2 * p.2, p.2⟩
+    dsimp only [H] at h1 h2 ⊢; linarith
   apply hrhs_H
   by_cases hm16 : m < 16
   · refine Finset.sum_le_sum fun p _ => ?_
     by_cases hp0 : p = 0
-    · subst hp0
-      rw [hH0]; norm_num; positivity
-    · have hsh : 16 / (225 : ℝ) ≤ ‖ggOmega m (p.1.val : Int) - 1‖ ^ 2 + ‖ggOmega m (p.2.val : Int) - 1‖ ^ 2 := by
-        have hm15 : (m : ℝ) ≤ 15 := by exact_mod_cast (by omega : m ≤ 15)
-        have hnz : p.1 ≠ 0 ∨ p.2 ≠ 0 := by
-          by_contra hbot; apply hp0; exact Prod.ext (not_not.mp (not_or.mp hbot).1) (not_not.mp (not_or.mp hbot).2)
-        have hcoord : ∀ c : Fin m, c ≠ 0 → 16 / (225 : ℝ) ≤ ‖ggOmega m (c.val : Int) - 1‖ ^ 2 := fun c hne => by
-          have hs := (ggSignedRep_eq_zero_iff m c).not.mpr hne
-          have h1 : (1 : ℝ) ≤ ((ggSignedRep m c : Int) : ℝ) ^ 2 := by
-            have hcases : ggSignedRep m c ≤ -1 ∨ 1 ≤ ggSignedRep m c := by omega
-            exact_mod_cast (by rcases hcases with h | h <;> nlinarith : (1 : Int) ≤ ggSignedRep m c ^ 2)
-          have hlb := norm_ggOmega_sub_one_sq m c
-          have : (m : ℝ) ^ 2 ≤ 225 := by nlinarith
-          have h1' : (1 : ℝ) / 225 ≤ (ggSignedRep m c : ℝ) ^ 2 / (m : ℝ) ^ 2 :=
-            div_le_div₀ (by positivity) h1 (by positivity) this
-          rw [div_pow] at hlb; linarith
+    · subst hp0; rw [hH0]; norm_num; positivity
+    · have hm15 : (m : ℝ) ≤ 15 := by exact_mod_cast (by omega : m ≤ 15)
+      have hnz : p.1 ≠ 0 ∨ p.2 ≠ 0 := by
+        by_contra hbot; apply hp0; rw [not_or] at hbot; exact Prod.ext (not_not.mp hbot.1) (not_not.mp hbot.2)
+      have hcoord : ∀ c : Fin m, c ≠ 0 → 16 / (225 : ℝ) ≤ ‖ggOmega m (c.val : Int) - 1‖ ^ 2 := fun c hne => by
+        have h1 : (1 : ℝ) ≤ (ggSignedRep m c : ℝ) ^ 2 := by
+          rw [← sq_abs]
+          exact one_le_pow₀ (by exact_mod_cast Int.one_le_abs ((ggSignedRep_eq_zero_iff m c).not.mpr hne))
+        have hm_sq : (m : ℝ) ^ 2 ≤ 225 := by linarith [pow_le_pow_left₀ (Nat.cast_nonneg m) hm15 2]
+        have hlb := norm_ggOmega_sub_one_sq m c
+        rw [div_pow] at hlb
+        linarith [div_le_div₀ (by positivity) h1 (by positivity) hm_sq]
+      have hsh : 16 / (225 : ℝ) ≤ ‖ggOmega m (p.1.val : Int) - 1‖ ^ 2 + ‖ggOmega m (p.2.val : Int) - 1‖ ^ 2 := by
         rcases hnz with hne1 | hne2
-        · have := hcoord p.1 hne1; have := sq_nonneg ‖ggOmega m (p.2.val : Int) - 1‖; linarith
-        · have := hcoord p.2 hne2; have := sq_nonneg ‖ggOmega m (p.1.val : Int) - 1‖; linarith
-      have hs1 : 0 ≤ (H ⟨p.1, p.2 - 2 * p.1⟩ - H p) ^ 2 := sq_nonneg _
-      have hs2 : 0 ≤ (H ⟨p.1 - 2 * p.2, p.2⟩ - H p) ^ 2 := sq_nonneg _
-      have hHsq : 0 ≤ H p ^ 2 := sq_nonneg _
-      nlinarith
+        · linarith [hcoord p.1 hne1, sq_nonneg ‖ggOmega m (p.2.val : Int) - 1‖]
+        · linarith [hcoord p.2 hne2, sq_nonneg ‖ggOmega m (p.1.val : Int) - 1‖]
+      have hnorm_pos : (3 / 40 : ℝ) ≤
+          10 * (‖ggOmega m (p.1.val : Int) - 1‖ ^ 2 + ‖ggOmega m (p.2.val : Int) - 1‖ ^ 2) := by linarith
+      have hmul := mul_le_mul_of_nonneg_right hnorm_pos (sq_nonneg (H p))
+      linarith [sq_nonneg (H ⟨p.1, p.2 - 2 * p.1⟩ - H p), sq_nonneg (H ⟨p.1 - 2 * p.2, p.2⟩ - H p)]
   · have hm16' : 16 ≤ m := Nat.le_of_not_lt hm16
     let inBox : Grid m → Bool := fun p =>
       decide (p ≠ 0) && decide (8 * Int.natAbs (ggSignedRep m p.1) ≤ m) &&
@@ -843,14 +858,14 @@ private lemma ggEnergy_ge_gap {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (g : Grid m �
     let keep : Grid m → Grid m → Bool := fun u v => inBox u || inBox v
     let f1 : Equiv.Perm (Grid m) :=
       { toFun := fun p => ⟨p.1, p.2 - 2 * p.1⟩, invFun := fun p => ⟨p.1, p.2 + 2 * p.1⟩
-        left_inv := fun p => by ext <;> simp
-        right_inv := fun p => by ext <;> simp }
+        left_inv := fun p => Prod.ext rfl (sub_add_cancel _ _)
+        right_inv := fun p => Prod.ext rfl (add_sub_cancel_right _ _) }
     let f2 : Equiv.Perm (Grid m) :=
       { toFun := fun p => ⟨p.1 - 2 * p.2, p.2⟩, invFun := fun p => ⟨p.1 + 2 * p.2, p.2⟩
-        left_inv := fun p => by ext <;> simp
-        right_inv := fun p => by ext <;> simp }
-    have hf1_0 : f1 0 = 0 := by ext <;> simp [f1]
-    have hf2_0 : f2 0 = 0 := by ext <;> simp [f2]
+        left_inv := fun p => Prod.ext (sub_add_cancel _ _) rfl
+        right_inv := fun p => Prod.ext (add_sub_cancel_right _ _) rfl }
+    have hf1_0 : f1 0 = 0 := Prod.ext rfl (by dsimp [f1]; rw [mul_zero, sub_zero])
+    have hf2_0 : f2 0 = 0 := Prod.ext (by dsimp [f2]; rw [mul_zero, sub_zero]) rfl
     have hperm_step : ∀ (T : Equiv.Perm (Grid m)), T 0 = 0 →
         ∑ p : Grid m,
           (if keep p (T p) then (1 - ggWeight m (T p) / ggWeight m p) * H p ^ 2 else 0) +
@@ -873,8 +888,8 @@ private lemma ggEnergy_ge_gap {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (g : Grid m �
         have h3 : 0 ≤ (H (T p) - H p) ^ 2 := sq_nonneg _
         linarith
       · simp only [hk, Bool.false_eq_true, ↓reduceIte, add_zero]; positivity
-    have hf1s_0 : f1.symm 0 = 0 := by ext <;> simp [f1]
-    have hf2s_0 : f2.symm 0 = 0 := by ext <;> simp [f2]
+    have hf1s_0 : f1.symm 0 = 0 := Prod.ext rfl (by dsimp [f1]; rw [mul_zero, add_zero])
+    have hf2s_0 : f2.symm 0 = 0 := Prod.ext (by dsimp [f2]; rw [mul_zero, add_zero]) rfl
     have hsum1 := hperm_step f1 hf1_0
     have hsum2 := hperm_step f2 hf2_0
     have hcomb : ∑ p : Grid m, (1 / 2 : ℝ) *
@@ -883,18 +898,10 @@ private lemma ggEnergy_ge_gap {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (g : Grid m �
          (if keep p (f2 p) then (1 - ggWeight m (f2 p) / ggWeight m p) * H p ^ 2 else 0) +
          (if keep p (f2.symm p) then (1 - ggWeight m (f2.symm p) / ggWeight m p) * H p ^ 2 else 0)) ≤
         ∑ p : Grid m, ((H ⟨p.1, p.2 - 2 * p.1⟩ - H p) ^ 2 + (H ⟨p.1 - 2 * p.2, p.2⟩ - H p) ^ 2) := by
-      rw [← Finset.mul_sum, Finset.sum_add_distrib]
-      have h1' : ∑ p : Grid m,
-          ((if keep p (f1 p) then (1 - ggWeight m (f1 p) / ggWeight m p) * H p ^ 2 else 0) +
-           (if keep p (f1.symm p) then (1 - ggWeight m (f1.symm p) / ggWeight m p) * H p ^ 2 else 0)) ≤
-          2 * ∑ p : Grid m, (H ⟨p.1, p.2 - 2 * p.1⟩ - H p) ^ 2 := by
-        simpa [f1, Finset.sum_add_distrib] using hsum1
-      have h2' : ∑ p : Grid m,
-          ((if keep p (f2 p) then (1 - ggWeight m (f2 p) / ggWeight m p) * H p ^ 2 else 0) +
-           (if keep p (f2.symm p) then (1 - ggWeight m (f2.symm p) / ggWeight m p) * H p ^ 2 else 0)) ≤
-          2 * ∑ p : Grid m, (H ⟨p.1 - 2 * p.2, p.2⟩ - H p) ^ 2 := by
-        simpa [f2, Finset.sum_add_distrib] using hsum2
-      simp only [Finset.sum_add_distrib] at h1' h2' ⊢
+      rw [← Finset.mul_sum]; simp only [Finset.sum_add_distrib] at hsum1 hsum2 ⊢
+      have hgoal : (∑ p : Grid m, (H ⟨p.1, p.2 - 2 * p.1⟩ - H p) ^ 2) +
+          ∑ p : Grid m, (H ⟨p.1 - 2 * p.2, p.2⟩ - H p) ^ 2 =
+          (∑ p : Grid m, (H (f1 p) - H p) ^ 2) + ∑ p : Grid m, (H (f2 p) - H p) ^ 2 := rfl
       linarith
     have hinner : ∀ p : Grid m, inBox p = true →
         (1 / 2 : ℝ) *
@@ -903,13 +910,10 @@ private lemma ggEnergy_ge_gap {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (g : Grid m �
            (if keep p (f2 p) then (1 - ggWeight m (f2 p) / ggWeight m p) * H p ^ 2 else 0) +
            (if keep p (f2.symm p) then (1 - ggWeight m (f2.symm p) / ggWeight m p) * H p ^ 2 else 0)) ≥
         (3 / 40 : ℝ) * H p ^ 2 := fun p hp => by
+      have hk_of : ∀ q : Grid m, keep p q = true := fun q => (Bool.or_eq_true _ _).mpr (Or.inl hp)
+      simp only [hk_of, ↓reduceIte]
       simp only [inBox, Bool.and_eq_true, decide_eq_true_eq] at hp
       rcases hp with ⟨⟨hp0, ha⟩, hb⟩
-      have hk1 : keep p (f1 p) = true := by simp [keep, inBox, hp0, ha, hb]
-      have hk2 : keep p (f1.symm p) = true := by simp [keep, inBox, hp0, ha, hb]
-      have hk3 : keep p (f2 p) = true := by simp [keep, inBox, hp0, ha, hb]
-      have hk4 : keep p (f2.symm p) = true := by simp [keep, inBox, hp0, ha, hb]
-      simp only [hk1, hk2, hk3, hk4, ↓reduceIte]
       have hn1 : f1 p ≠ 0 := fun h => hp0 (f1.injective (h.trans hf1_0.symm))
       have hn2 : f1.symm p ≠ 0 := fun h => hp0 (f1.symm.injective (h.trans hf1s_0.symm))
       have hn3 : f2 p ≠ 0 := fun h => hp0 (f2.injective (h.trans hf2_0.symm))
@@ -933,10 +937,20 @@ private lemma ggEnergy_ge_gap {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (g : Grid m �
           ((ggSignedRep_eq_zero_iff m p.2).mp (Int.cast_eq_zero.mp (sq_eq_zero_iff.mp h2))))
       have hpot := ggPhi_potential_bound (ggSignedRep m p.1) (ggSignedRep m p.2) hnz_xy
       rw [← hw_ne p hp0, ← hr1, ← hr2, ← hr3, ← hr4] at hpot
-      have hdiv : (ggWeight m (f1 p) / ggWeight m p + ggWeight m (f1.symm p) / ggWeight m p +
-          ggWeight m (f2 p) / ggWeight m p + ggWeight m (f2.symm p) / ggWeight m p) ≤ 77 / 20 := by
+      have hdiv : ggWeight m (f1 p) / ggWeight m p + ggWeight m (f1.symm p) / ggWeight m p +
+          ggWeight m (f2 p) / ggWeight m p + ggWeight m (f2.symm p) / ggWeight m p ≤ 77 / 20 := by
         rw [← add_div, ← add_div, ← add_div, div_le_iff₀ (ggWeight_pos p)]; linarith
-      have hH2 : 0 ≤ H p ^ 2 := sq_nonneg _; nlinarith
+      have hfac : (1 - ggWeight m (f1 p) / ggWeight m p) * H p ^ 2 +
+          (1 - ggWeight m (f1.symm p) / ggWeight m p) * H p ^ 2 +
+          (1 - ggWeight m (f2 p) / ggWeight m p) * H p ^ 2 +
+          (1 - ggWeight m (f2.symm p) / ggWeight m p) * H p ^ 2 =
+          (4 - (ggWeight m (f1 p) / ggWeight m p + ggWeight m (f1.symm p) / ggWeight m p +
+            ggWeight m (f2 p) / ggWeight m p + ggWeight m (f2.symm p) / ggWeight m p)) * H p ^ 2 := by ring
+      have hle4 : (3 / 20 : ℝ) ≤
+          4 - (ggWeight m (f1 p) / ggWeight m p + ggWeight m (f1.symm p) / ggWeight m p +
+            ggWeight m (f2 p) / ggWeight m p + ggWeight m (f2.symm p) / ggWeight m p) := by linarith
+      have hbd := mul_le_mul_of_nonneg_right hle4 (sq_nonneg (H p))
+      linarith
     have houter_edge : ∀ (T : Equiv.Perm (Grid m)) (p : Grid m), p ≠ 0 →
         (∀ q : Grid m, inBox q = true → (T p = q) →
           (ggSignedRep m p.1 : ℝ) ^ 2 + (ggSignedRep m p.2 : ℝ) ^ 2 ≤
@@ -962,76 +976,66 @@ private lemma ggEnergy_ge_gap {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (g : Grid m �
           dsimp only [ggWeight]; split_ifs with h; exact absurd h hT0; rfl
         have hratio : ggWeight m (T p) / ggWeight m p ≤ 8 / 5 := by
           rw [hwT, hwp, ggPhi_div_eq (hpos_sum p hp0) (hpos_sum (T p) hT0)]
+          have h6pow : (6 : ℝ) ≤ (8 / 5 : ℝ) ^ 4 := by norm_num
+          have hpow := mul_le_mul_of_nonneg_left h6pow (le_of_lt (hpos_sum (T p) hT0))
+          rw [mul_comm 6 _] at hnorm
           exact fourthRoot_le_of_le_pow4 (le_of_lt (hpos_sum p hp0)) (by norm_num) (hpos_sum (T p) hT0)
-            (le_trans hnorm (by nlinarith))
-        simp only [hk, ↓reduceIte]; have hH2 : 0 ≤ H p ^ 2 := sq_nonneg _; nlinarith
-      · simp only [hk, Bool.false_eq_true, ↓reduceIte]; have hH2 : 0 ≤ H p ^ 2 := sq_nonneg _; nlinarith
-    have houter_f1 : ∀ p q : Grid m, inBox q = true → f1 p = q →
+            (le_trans hnorm hpow)
+        simp only [hk, ↓reduceIte]
+        exact mul_le_mul_of_nonneg_right (by linarith) (sq_nonneg (H p))
+      · simp only [hk, Bool.false_eq_true, ↓reduceIte]
+        have hH2 : 0 ≤ H p ^ 2 := sq_nonneg _
+        linarith
+    have houter_f : ∀ p q : Grid m, inBox q = true →
+        (f1 p = q ∨ f1.symm p = q ∨ f2 p = q ∨ f2.symm p = q) →
         (ggSignedRep m p.1 : ℝ) ^ 2 + (ggSignedRep m p.2 : ℝ) ^ 2 ≤
-          6 * ((ggSignedRep m q.1 : ℝ) ^ 2 + (ggSignedRep m q.2 : ℝ) ^ 2) := fun p q hq hfpq => by
-      have hpq := (Equiv.eq_symm_apply f1).mpr hfpq
+          6 * ((ggSignedRep m q.1 : ℝ) ^ 2 + (ggSignedRep m q.2 : ℝ) ^ 2) := fun p q hq hor => by
       simp only [inBox, Bool.and_eq_true, decide_eq_true_eq] at hq
-      rw [show p.1 = q.1 by rw [hpq]; rfl, show p.2 = q.2 + 2 * q.1 by rw [hpq]; rfl]
-      exact (gg_shear_sq_le hm16' hq.1.2 hq.2).1
-    have houter_f1s : ∀ p q : Grid m, inBox q = true → f1.symm p = q →
-        (ggSignedRep m p.1 : ℝ) ^ 2 + (ggSignedRep m p.2 : ℝ) ^ 2 ≤
-          6 * ((ggSignedRep m q.1 : ℝ) ^ 2 + (ggSignedRep m q.2 : ℝ) ^ 2) := fun p q hq hfpq => by
-      have hpq := (Equiv.symm_apply_eq f1).mp hfpq
-      simp only [inBox, Bool.and_eq_true, decide_eq_true_eq] at hq
-      rw [show p.1 = q.1 by rw [hpq]; rfl, show p.2 = q.2 - 2 * q.1 by rw [hpq]; rfl]
-      exact (gg_shear_sq_le hm16' hq.1.2 hq.2).2
-    have houter_f2 : ∀ p q : Grid m, inBox q = true → f2 p = q →
-        (ggSignedRep m p.1 : ℝ) ^ 2 + (ggSignedRep m p.2 : ℝ) ^ 2 ≤
-          6 * ((ggSignedRep m q.1 : ℝ) ^ 2 + (ggSignedRep m q.2 : ℝ) ^ 2) := fun p q hq hfpq => by
-      have hpq := (Equiv.eq_symm_apply f2).mpr hfpq
-      simp only [inBox, Bool.and_eq_true, decide_eq_true_eq] at hq
-      rw [show p.1 = q.1 + 2 * q.2 by rw [hpq]; rfl, show p.2 = q.2 by rw [hpq]; rfl]
-      linarith [(gg_shear_sq_le hm16' hq.2 hq.1.2).1]
-    have houter_f2s : ∀ p q : Grid m, inBox q = true → f2.symm p = q →
-        (ggSignedRep m p.1 : ℝ) ^ 2 + (ggSignedRep m p.2 : ℝ) ^ 2 ≤
-          6 * ((ggSignedRep m q.1 : ℝ) ^ 2 + (ggSignedRep m q.2 : ℝ) ^ 2) := fun p q hq hfpq => by
-      have hpq := (Equiv.symm_apply_eq f2).mp hfpq
-      simp only [inBox, Bool.and_eq_true, decide_eq_true_eq] at hq
-      rw [show p.1 = q.1 - 2 * q.2 by rw [hpq]; rfl, show p.2 = q.2 by rw [hpq]; rfl]
-      linarith [(gg_shear_sq_le hm16' hq.2 hq.1.2).2]
+      rcases hor with h | h | h | h
+      · have hpq := (Equiv.eq_symm_apply f1).mpr h
+        rw [show p.1 = q.1 by rw [hpq]; rfl, show p.2 = q.2 + 2 * q.1 by rw [hpq]; rfl]
+        exact (gg_shear_sq_le hm16' hq.1.2 hq.2).1
+      · have hpq := (Equiv.symm_apply_eq f1).mp h
+        rw [show p.1 = q.1 by rw [hpq]; rfl, show p.2 = q.2 - 2 * q.1 by rw [hpq]; rfl]
+        exact (gg_shear_sq_le hm16' hq.1.2 hq.2).2
+      · have hpq := (Equiv.eq_symm_apply f2).mpr h
+        rw [show p.1 = q.1 + 2 * q.2 by rw [hpq]; rfl, show p.2 = q.2 by rw [hpq]; rfl, add_comm,
+          add_comm ((ggSignedRep m q.1 : ℝ) ^ 2)]
+        exact (gg_shear_sq_le hm16' hq.2 hq.1.2).1
+      · have hpq := (Equiv.symm_apply_eq f2).mp h
+        rw [show p.1 = q.1 - 2 * q.2 by rw [hpq]; rfl, show p.2 = q.2 by rw [hpq]; rfl, add_comm,
+          add_comm ((ggSignedRep m q.1 : ℝ) ^ 2)]
+        exact (gg_shear_sq_le hm16' hq.2 hq.1.2).2
     refine le_trans ?_ (le_of_le_of_eq (add_le_add hcomb (le_refl _)) (Finset.sum_add_distrib).symm)
     rw [← Finset.sum_add_distrib]
     refine Finset.sum_le_sum fun p _ => ?_
     by_cases hp0 : p = 0
     · subst hp0
-      have hk1 : keep 0 (f1 0) = false := by simp [keep, inBox, hf1_0]
-      have hk2 : keep 0 (f1.symm 0) = false := by simp [keep, inBox, hf1s_0]
-      have hk3 : keep 0 (f2 0) = false := by simp [keep, inBox, hf2_0]
-      have hk4 : keep 0 (f2.symm 0) = false := by simp [keep, inBox, hf2s_0]
-      simp [hH0, hk1, hk2, hk3, hk4]
+      have hk_zero : ∀ T : Equiv.Perm (Grid m), T 0 = 0 → keep 0 (T 0) = false := fun T hT => by
+        simp only [keep, inBox, ne_eq, not_true_eq_false, decide_false, Bool.false_and, hT, Bool.or_self]
+      simp only [hH0, hk_zero f1 hf1_0, hk_zero f1.symm hf1s_0, hk_zero f2 hf2_0, hk_zero f2.symm hf2s_0,
+        Bool.false_eq_true, ↓reduceIte, zero_pow (by decide : 2 ≠ 0), mul_zero, add_zero, le_refl]
     · by_cases hin : inBox p = true
-      · have hg := hinner p hin
-        have hs0 : 0 ≤ 10 * (‖ggOmega m (p.1.val : Int) - 1‖ ^ 2 + ‖ggOmega m (p.2.val : Int) - 1‖ ^ 2) * H p ^ 2 := by
-          positivity
-        linarith
+      · linarith [hinner p hin,
+          show 0 ≤ 10 * (‖ggOmega m (p.1.val : Int) - 1‖ ^ 2 + ‖ggOmega m (p.2.val : Int) - 1‖ ^ 2) * H p ^ 2
+            by positivity]
       · have hnot : inBox p = false := Bool.eq_false_iff.mpr hin
-        have hg1 := houter_edge f1 p hp0 (houter_f1 p) hnot
-        have hg2 := houter_edge f1.symm p hp0 (houter_f1s p) hnot
-        have hg3 := houter_edge f2 p hp0 (houter_f2 p) hnot
-        have hg4 := houter_edge f2.symm p hp0 (houter_f2s p) hnot
+        have hg1 := houter_edge f1 p hp0 (fun q hq h => houter_f p q hq (Or.inl h)) hnot
+        have hg2 := houter_edge f1.symm p hp0 (fun q hq h => houter_f p q hq (Or.inr (Or.inl h))) hnot
+        have hg3 := houter_edge f2 p hp0 (fun q hq h => houter_f p q hq (Or.inr (Or.inr (Or.inl h)))) hnot
+        have hg4 := houter_edge f2.symm p hp0 (fun q hq h => houter_f p q hq (Or.inr (Or.inr (Or.inr h)))) hnot
         have hbig : ¬(8 * Int.natAbs (ggSignedRep m p.1) ≤ m) ∨
             ¬(8 * Int.natAbs (ggSignedRep m p.2) ≤ m) := by
           by_contra hbot; rw [not_or, not_not, not_not] at hbot
-          have : inBox p = true := by simp [inBox, hp0, hbot.1, hbot.2]
-          exact hin this
+          exact hin (by simp only [inBox, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨⟨hp0, hbot.1⟩, hbot.2⟩)
         have hshift : (1 / 4 : ℝ) ≤ ‖ggOmega m (p.1.val : Int) - 1‖ ^ 2 + ‖ggOmega m (p.2.val : Int) - 1‖ ^ 2 := by
           rcases hbig with hb1 | hb2
-          · have h1 := gg_outBox_shift_lb hm p.1 hb1
-            have h0 : 0 ≤ ‖ggOmega m (p.2.val : Int) - 1‖ ^ 2 := sq_nonneg _
-            linarith
-          · have h2 := gg_outBox_shift_lb hm p.2 hb2
-            have h0 : 0 ≤ ‖ggOmega m (p.1.val : Int) - 1‖ ^ 2 := sq_nonneg _
-            linarith
-        have hH2 : 0 ≤ H p ^ 2 := sq_nonneg _
-        have hs10 : (5 / 2 : ℝ) * H p ^ 2 ≤
-            10 * (‖ggOmega m (p.1.val : Int) - 1‖ ^ 2 + ‖ggOmega m (p.2.val : Int) - 1‖ ^ 2) * H p ^ 2 := by
-          exact mul_le_mul_of_nonneg_right (by linarith) hH2
-        linarith
+          · linarith [gg_outBox_shift_lb hm p.1 hb1, sq_nonneg ‖ggOmega m (p.2.val : Int) - 1‖]
+          · linarith [gg_outBox_shift_lb hm p.2 hb2, sq_nonneg ‖ggOmega m (p.1.val : Int) - 1‖]
+        have h52 : (5 / 2 : ℝ) ≤ 10 * (‖ggOmega m (p.1.val : Int) - 1‖ ^ 2 + ‖ggOmega m (p.2.val : Int) - 1‖ ^ 2) := by
+          linarith
+        have hs10 := mul_le_mul_of_nonneg_right h52 (sq_nonneg (H p))
+        linarith [sq_nonneg (H p)]
 
 private lemma perm_directed_cut_eq {α : Type} [Fintype α] [DecidableEq α] (T : Equiv.Perm α) (A : α → Bool) :
     (Finset.univ.filter fun v : α => A v = true ∧ A (T v) = false).card =
@@ -1042,7 +1046,7 @@ private lemma perm_directed_cut_eq {α : Type} [Fintype α] [DecidableEq α] (T 
   have hsplit : ∀ v : α, I v - I (T v) =
       (if A v = true ∧ A (T v) = false then 1 else 0) -
       (if A v = false ∧ A (T v) = true then 1 else 0) := fun v => by
-    cases h1 : A v <;> cases h2 : A (T v) <;> simp [I, h1, h2]
+    cases h1 : A v <;> cases h2 : A (T v) <;> simp only [I, h1, h2] <;> decide
   simp_rw [hsplit, Finset.sum_sub_distrib, Finset.sum_boole] at hdiff
   exact_mod_cast (by linarith : ((Finset.univ.filter fun v : α => A v = true ∧ A (T v) = false).card : Int) =
     (Finset.univ.filter fun v : α => A v = false ∧ A (T v) = true).card)
@@ -1060,7 +1064,7 @@ private lemma perm_neq_eq_two_mul_dir {α : Type} [Fintype α] [DecidableEq α] 
       (Finset.univ.filter fun v : α => A v = true ∧ A (T v) = false) ∪
       (Finset.univ.filter fun v : α => A v = false ∧ A (T v) = true) := by
     ext v; simp only [Finset.mem_filter, Finset.mem_univ, Finset.mem_union, true_and]
-    cases h1 : A v <;> cases h2 : A (T v) <;> simp
+    cases A v <;> cases A (T v) <;> decide
   rw [hunion, Finset.card_union_of_disjoint hdisj, perm_directed_cut_eq T A]; ring
 
 private def ggDirCut {m : Nat} (T : Grid m → Grid m) (A : Grid m → Bool) : Nat :=
@@ -1083,14 +1087,14 @@ theorem gg_expander_cut {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (A : Grid m → Boo
     have hm2R : (0 : ℝ) < (m : ℝ) ^ 2 := by positivity
     let g : Grid m → Complex := fun v => (((if B v then (1 : ℝ) else 0) - (k : ℝ) / (m : ℝ) ^ 2 : ℝ) : Complex)
     have hcard_grid : (Fintype.card (Grid m) : ℝ) = (m : ℝ) ^ 2 := by
-      simp [Grid, Fintype.card_prod, Fintype.card_fin, sq]
+      simp only [Grid, Fintype.card_prod, Fintype.card_fin, Nat.cast_mul, sq]
     have hsumB : (∑ v : Grid m, (if B v then (1 : ℝ) else 0)) = (k : ℝ) := by
-      simp [k, Finset.sum_boole]
+      simp only [k, Finset.sum_boole]
     have hmean : ∑ v : Grid m, g v = 0 := by
       have hr : ∑ v : Grid m, ((if B v then (1 : ℝ) else 0) - (k : ℝ) / (m : ℝ) ^ 2) = 0 := by
         rw [Finset.sum_sub_distrib, hsumB, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, hcard_grid]
         field_simp [ne_of_gt hm2R]; ring
-      simpa [g, ← Complex.ofReal_sum] using congrArg Complex.ofReal hr
+      simpa only [g, Complex.ofReal_sum, Complex.ofReal_zero] using congrArg Complex.ofReal hr
     have hnorm2 : ∑ v : Grid m, ‖g v‖ ^ 2 = (k : ℝ) * (1 - (k : ℝ) / (m : ℝ) ^ 2) := by
       have hterm : ∀ v : Grid m, ‖g v‖ ^ 2 =
           ((if B v then (1 : ℝ) else 0) ^ 2 - 2 * ((k : ℝ) / (m : ℝ) ^ 2) * (if B v then (1 : ℝ) else 0) +
@@ -1098,7 +1102,8 @@ theorem gg_expander_cut {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (A : Grid m → Boo
         dsimp only [g]; rw [Complex.norm_real, Real.norm_eq_abs, sq_abs]; ring
       have hsq : ∑ v : Grid m, (if B v then (1 : ℝ) else 0) ^ 2 = (k : ℝ) := by
         have h1 : ∀ v : Grid m, (if B v then (1 : ℝ) else 0) ^ 2 = if B v then 1 else 0 := fun v => by
-          cases B v <;> simp
+          cases B v <;> simp only [↓reduceIte, Bool.false_eq_true, one_pow, ne_eq, OfNat.ofNat_ne_zero,
+            not_false_eq_true, zero_pow]
         simp_rw [h1]; exact hsumB
       have hlin : ∑ v : Grid m, 2 * ((k : ℝ) / (m : ℝ) ^ 2) * (if B v then (1 : ℝ) else 0) =
           2 * ((k : ℝ) / (m : ℝ) ^ 2) * (k : ℝ) := by rw [← Finset.mul_sum, hsumB]
@@ -1131,11 +1136,10 @@ theorem gg_expander_cut {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (A : Grid m → Boo
     have hk_le : 2 * (k : ℝ) ≤ (m : ℝ) ^ 2 := by exact_mod_cast hB
     have hhalf_f : (1 / 2 : ℝ) ≤ 1 - (k : ℝ) / (m : ℝ) ^ 2 := by
       rw [le_sub_comm, div_le_iff₀ hm2R]; linarith
-    have hk0 : (0 : ℝ) ≤ (k : ℝ) := Nat.cast_nonneg k
-    have hfinalR : (k : ℝ) ≤ 54 * (ggBadCount m B : ℝ) := by
-      have : (3 / 80 : ℝ) * (k : ℝ) ≤ (3 / 40 : ℝ) * ((k : ℝ) * (1 - (k : ℝ) / (m : ℝ) ^ 2)) := by
-        nlinarith
-      linarith
+    have hm1 : (3 / 80 : ℝ) * (k : ℝ) ≤ (3 / 40 : ℝ) * ((k : ℝ) * (1 - (k : ℝ) / (m : ℝ) ^ 2)) := by
+      have hsub := mul_le_mul_of_nonneg_left hhalf_f (Nat.cast_nonneg k)
+      linarith [mul_le_mul_of_nonneg_left hsub (by norm_num : (0 : ℝ) ≤ 3 / 40)]
+    have hfinalR : (k : ℝ) ≤ 54 * (ggBadCount m B : ℝ) := by linarith
     exact_mod_cast hfinalR
   set k : Nat := (Finset.univ.filter fun v : Grid m => A v = true).card
   by_cases hk : 2 * k ≤ m ^ 2
@@ -1147,19 +1151,18 @@ theorem gg_expander_cut {m : Nat} (hm2 : 2 ≤ m) [NeZero m] (A : Grid m → Boo
         rw [← Finset.card_union_of_disjoint]
         · have hun : (Finset.univ.filter fun v : Grid m => A v = true) ∪
               (Finset.univ.filter fun v : Grid m => B v = true) = Finset.univ := by
-            ext v; simp [B]
+            ext v; simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_univ, true_and, iff_true, B]
+            cases A v <;> decide
           rw [hun, Finset.card_univ]
         · rw [Finset.disjoint_left]; intro v h1 h2
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and, B] at h1 h2
-          rw [h1] at h2; cases h2
-      have hcard : Fintype.card (Grid m) = m ^ 2 := by simp [Grid, Fintype.card_prod, Fintype.card_fin, sq]
+          simp only [Finset.mem_filter, Finset.mem_univ, true_and, B] at h1 h2; rw [h1] at h2; cases h2
+      have hcard : Fintype.card (Grid m) = m ^ 2 := by simp only [Grid, Fintype.card_prod, Fintype.card_fin, sq]
       omega
     have hB : 2 * (Finset.univ.filter fun v : Grid m => B v = true).card ≤ m ^ 2 := by omega
     have hbad : ggBadCount m B = ggBadCount m A := by
       have hdir : ∀ T : Equiv.Perm (Grid m), ggDirCut T B = ggDirCut T A := fun T => by
-        dsimp only [ggDirCut]
-        rw [perm_directed_cut_eq T A]
-        congr 1; ext v; simp [B]
+        dsimp only [ggDirCut]; rw [perm_directed_cut_eq T A]
+        congr 1; ext v; simp only [B, Bool.not_eq_false', Bool.not_eq_true']
       dsimp only [ggBadCount]
       have d1 : ggDirCut ggT1 B = ggDirCut ggT1 A := hdir (ggPermT1 m)
       have d2 : ggDirCut ggT2 B = ggDirCut ggT2 A := hdir (ggPermT2 m)
@@ -1182,7 +1185,8 @@ private def sndPoly {α β : Type} (ca : ValCodec α) (cb : ValCodec β) :
 private def polyTime_repeatN {γ α : Type} {cg : ValCodec γ} {ca : ValCodec α} (n : Nat)
     {f : γ → α} (hf : PolyTime cg ca f) :
     PolyTime cg (codecList ca) (fun e => (List.range n).map fun _ => f e) :=
-  polyTime_listMap (polyTime_rangeBounded n 0 (polyTime_const cg codecNat n) fun _ => by simp)
+  polyTime_listMap (polyTime_rangeBounded n 0 (polyTime_const cg codecNat n) fun _ => by
+    simp only [Nat.pow_zero, Nat.mul_one, le_refl])
     (polyTime_comp hf (polyTime_fst (polyTime_id (codecProd cg codecNat))))
 
 private def polyTime_mkLit {γ : Type} {cg : ValCodec γ} {vFn : γ → Nat} {bFn : γ → Bool}
@@ -1197,12 +1201,6 @@ private def polyTime_mkClause2 {γ : Type} {cg : ValCodec γ} {l1Fn l2Fn : γ �
   let h := polyTime_listCons h1 (polyTime_listCons h2 (polyTime_const cg (codecList codecLit) []))
   ⟨h.prog, fun e => h.spec e⟩
 
-private def polyTime_mkClause2Pair {γ : Type} {cg : ValCodec γ} {l1Fn l2Fn : γ → Lit}
-    (h1 : PolyTime cg codecLit l1Fn) (h2 : PolyTime cg codecLit l2Fn) :
-    PolyTime cg codecClause2 (fun e => ⟨l1Fn e, l2Fn e⟩) :=
-  let h := polyTime_pair h1 h2
-  ⟨h.prog, fun e => h.spec e⟩
-
 private def polyTime_mkCNF3 {γ : Type} {cg : ValCodec γ} (C D : Nat)
     {nvFn : γ → Nat} {clsFn : γ → List Clause3}
     (wf : ∀ e, ∀ cl ∈ clsFn e, ∀ l ∈ cl.lits, l.var < nvFn e)
@@ -1214,28 +1212,12 @@ private def polyTime_mkCNF3 {γ : Type} {cg : ValCodec γ} (C D : Nat)
   ⟨h.prog, fun e => by
     have hs := h.spec e
     have henc_u : (codecList codecBool).encode (List.replicate (nvFn e) false) =
-        codecUnaryNat.encode (nvFn e) := by simp [codecList, codecUnaryNat, codecBool]
+        codecUnaryNat.encode (nvFn e) := by
+      simp only [codecList, codecUnaryNat, codecBool, List.map_replicate]
     dsimp only [codecProd] at hs
     change h.prog.eval (cg.encode e) = _ at hs
     rw [henc_u] at hs
-    simpa [codecCNF3Inst, codecUnaryNatList] using hs⟩
-
-private def polyTime_mkCNF2 {γ : Type} {cg : ValCodec γ} (C D : Nat)
-    {nvFn : γ → Nat} {clsFn : γ → List Clause2}
-    (wf : ∀ e, ∀ cl ∈ clsFn e, cl.l1.var < nvFn e ∧ cl.l2.var < nvFn e)
-    (hnv : PolyTime cg codecNat nvFn)
-    (hcls : PolyTime cg (codecList codecClause2) clsFn)
-    (hb : ∀ e, nvFn e ≤ C * ((cg.encode e).size + 1) ^ D) :
-    PolyTime cg codecCNF2Inst (fun e => ⟨nvFn e, clsFn e, wf e⟩) :=
-  let h := polyTime_pair (polyTime_replicate (ca := codecBool) C D false hnv hb) hcls
-  ⟨h.prog, fun e => by
-    have hs := h.spec e
-    have henc_u : (codecList codecBool).encode (List.replicate (nvFn e) false) =
-        codecUnaryNat.encode (nvFn e) := by simp [codecList, codecUnaryNat, codecBool]
-    dsimp only [codecProd] at hs
-    change h.prog.eval (cg.encode e) = _ at hs
-    rw [henc_u] at hs
-    simpa [codecCNF2Inst, codecUnaryNatList] using hs⟩
+    simpa only [codecCNF3Inst, codecUnaryNatList] using hs⟩
 
 private def polyTime_mkMultiGraph {γ : Type} {cg : ValCodec γ} (C D : Nat)
     {nvFn : γ → Nat} {edgesFn : γ → List (Nat × Nat)}
@@ -1248,11 +1230,12 @@ private def polyTime_mkMultiGraph {γ : Type} {cg : ValCodec γ} (C D : Nat)
   ⟨h.prog, fun e => by
     have hs := h.spec e
     have henc_u : (codecList codecBool).encode (List.replicate (nvFn e) false) =
-        codecUnaryNat.encode (nvFn e) := by simp [codecList, codecUnaryNat, codecBool]
+        codecUnaryNat.encode (nvFn e) := by
+      simp only [codecList, codecUnaryNat, codecBool, List.map_replicate]
     dsimp only [codecProd] at hs
     change h.prog.eval (cg.encode e) = _ at hs
     rw [henc_u] at hs
-    simpa [codecMultiGraphInst, codecUnaryNatList, codecProd] using hs⟩
+    simpa only [codecMultiGraphInst, codecUnaryNatList, codecProd] using hs⟩
 
 private def findGridSide (bound occ : Nat) : Nat :=
   ((List.range (bound + 3)).filter fun m => decide (2 ≤ m) && decide (occ ≤ m * m)).getD 0 0
@@ -1271,17 +1254,18 @@ private def findGridSide_poly {γ : Type} {cg : ValCodec γ} (C D : Nat)
   polyTime_listGetD 0 (polyTime_listFilter hr hp) (polyTime_const cg codecNat 0)
 
 private lemma list_pairwise_range_le (N : Nat) : (List.range N).Pairwise (· ≤ ·) :=
-  List.pairwise_iff_getElem.mpr fun _ _ _ _ hij => by simp; omega
+  List.pairwise_iff_getElem.mpr fun _ _ _ _ hij => by
+    simp only [List.getElem_range]; omega
 
 private lemma list_getD_zero_mem {xs : List Nat} (hne : xs ≠ []) : xs.getD 0 0 ∈ xs := by
   cases xs with
   | nil => exact absurd rfl hne
-  | cons a t => simp [List.getD]
+  | cons a t => simp only [List.getD_cons_zero, List.mem_cons, true_or]
 
 private lemma list_getD_zero_le_of_mem {xs : List Nat} (hs : xs.Pairwise (· ≤ ·))
     {y : Nat} (hy : y ∈ xs) : xs.getD 0 0 ≤ y := by
   cases xs with
-  | nil => simp at hy
+  | nil => simp only [List.not_mem_nil] at hy
   | cons a t =>
       simp only [List.getD_cons_zero]
       rcases List.mem_cons.mp hy with rfl | ht
@@ -1295,7 +1279,8 @@ private lemma findGridSide_spec {bound occ : Nat} (hocc2 : 2 ≤ occ) (hocc_le :
   have hmem_top : bound + 2 ∈ L := by
     rw [List.mem_filter]; refine ⟨List.mem_range.mpr (by omega), ?_⟩
     simp only [Bool.and_eq_true, decide_eq_true_eq]
-    have : bound ≤ (bound + 2) * (bound + 2) := by nlinarith
+    have : bound ≤ (bound + 2) * (bound + 2) :=
+      le_trans (Nat.le_add_right bound 2) (Nat.le_mul_self (bound + 2))
     exact ⟨by omega, by omega⟩
   have hm_mem : L.getD 0 0 ∈ L := list_getD_zero_mem (List.ne_nil_of_mem hmem_top)
   have hm_pred : 2 ≤ L.getD 0 0 ∧ occ ≤ L.getD 0 0 * L.getD 0 0 := by
@@ -1312,29 +1297,39 @@ private lemma findGridSide_spec {bound occ : Nat} (hocc2 : 2 ≤ occ) (hocc_le :
         change m ≤ m - 1 at hle; omega
       have hlt : (m - 1) * (m - 1) < occ := Nat.lt_of_not_ge hnot_occ
       have hadd : m = (m - 1) + 1 := by omega
-      have hle4 : ((m - 1) + 1) * ((m - 1) + 1) ≤ 4 * ((m - 1) * (m - 1)) := by nlinarith [show 2 ≤ m - 1 by omega]
+      have hk2 : 2 ≤ m - 1 := by omega
+      have hle4 : ((m - 1) + 1) * ((m - 1) + 1) ≤ 4 * ((m - 1) * (m - 1)) := by
+        have hstep : (m - 1) + 1 ≤ 2 * (m - 1) := by omega
+        calc ((m - 1) + 1) * ((m - 1) + 1)
+            ≤ (2 * (m - 1)) * (2 * (m - 1)) := Nat.mul_le_mul hstep hstep
+          _ = 4 * ((m - 1) * (m - 1)) := by ring
       rw [← hadd] at hle4; omega
   exact ⟨hm_pred.1, hm_pred.2, hm_ub⟩
+
+private lemma list_map_eq_range_map_getD {α β : Type} (xs : List α) (d : α) (f : α → β) :
+    xs.map f = (List.range xs.length).map fun i => f (xs.getD i d) := by
+  refine List.ext_getElem? fun i => ?_
+  by_cases hi : i < xs.length
+  · simp only [List.getElem?_map, List.getElem?_eq_getElem hi, List.getElem?_range hi,
+      Option.map_some, List.getD_eq_getElem?_getD, Option.getD_some]
+  · have hge := Nat.le_of_not_lt hi
+    have hr : (List.range xs.length)[i]? = none := List.getElem?_eq_none (by rw [List.length_range]; exact hge)
+    simp only [List.getElem?_map, List.getElem?_eq_none hge, hr, Option.map_none]
 
 private lemma clause3_occCount_eq_sum (clauses : List Clause3) (v : Nat) :
     varOccCount clauses v =
       ((List.range clauses.length).map fun j =>
         (clauses.getD j (.c1 ⟨0, false⟩)).occCount v).sum := by
-  dsimp only [varOccCount]
-  congr 1
-  refine List.ext_getElem? fun i => ?_
-  by_cases hi : i < clauses.length
-  · simp [hi, List.getD_eq_getElem?_getD]
-  · simp [hi]
+  rw [varOccCount, list_map_eq_range_map_getD clauses (.c1 ⟨0, false⟩) (fun cl => cl.occCount v)]
 
 private lemma clause3_occCount_le_three (cl : Clause3) (v : Nat) : cl.occCount v ≤ 3 := by
-  cases cl <;> simp [Clause3.occCount, Clause3.lits, List.countP_cons]
+  cases cl <;> simp only [Clause3.occCount, Clause3.lits, List.countP_cons, List.countP_nil, Nat.zero_add]
   all_goals repeat (split_ifs <;> omega)
 
 private lemma varOccCount_le_three_mul (clauses : List Clause3) (v : Nat) :
     varOccCount clauses v ≤ 3 * clauses.length := by
   induction clauses with
-  | nil => simp [varOccCount]
+  | nil => simp only [varOccCount, List.map_nil, List.sum_nil, List.length_nil, mul_zero, le_refl]
   | cons cl cs ih =>
       simp only [varOccCount, List.map_cons, List.sum_cons, List.length_cons] at ih ⊢
       have := clause3_occCount_le_three cl v
@@ -1345,45 +1340,46 @@ private lemma sum_varOccCount_le (clauses : List Clause3) (nv : Nat)
     ((List.range nv).map (varOccCount clauses)).sum ≤ 3 * clauses.length := by
   have hmap_add : ∀ (xs : List Nat) (f g : Nat → Nat),
       (xs.map fun v => f v + g v).sum = (xs.map f).sum + (xs.map g).sum := fun xs f g => by
-    induction xs with | nil => simp | cons _ _ ih => simp [ih]; omega
+    induction xs with | nil => rfl | cons _ _ ih => simp only [List.map_cons, List.sum_cons, ih]; omega
+  have h1 : ∀ l : Lit, ((List.range nv).map fun v => (decide (l.var = v)).toNat).sum ≤ 1 := fun l => by
+    have hs : ∀ xs : List Nat, xs.Nodup → (xs.map fun v => (decide (l.var = v)).toNat).sum ≤ 1 := fun xs hnd => by
+      induction xs with
+      | nil => exact Nat.zero_le _
+      | cons a t ih =>
+          rcases List.nodup_cons.mp hnd with ⟨ha, ht⟩
+          by_cases h : l.var = a
+          · have hz : (t.map fun v => (decide (l.var = v)).toNat).sum = 0 := by
+              rw [List.sum_eq_zero_iff]; intro x hx; rcases List.mem_map.mp hx with ⟨u, hu, rfl⟩
+              have hne : l.var ≠ u := fun he => ha (h ▸ he ▸ hu)
+              simp only [decide_eq_false hne, Bool.toNat_false]
+            rw [List.map_cons, List.sum_cons, hz, h, decide_eq_true rfl, Bool.toNat_true]
+          · simp only [List.map_cons, List.sum_cons, decide_eq_false h, Bool.toNat_false, zero_add]; exact ih ht
+    exact hs (List.range nv) List.nodup_range
+  have hswap : ∀ ls : List Lit,
+      ((List.range nv).map fun v => ls.countP fun l => decide (l.var = v)).sum ≤ ls.length := fun ls => by
+    induction ls with
+    | nil =>
+        have hz : ((List.range nv).map fun _ => (0 : Nat)).sum = 0 :=
+          List.sum_eq_zero_iff.mpr fun _ hx => by rcases List.mem_map.mp hx with ⟨_, _, rfl⟩; rfl
+        simpa only [List.countP_nil] using Nat.le_trans (le_of_eq hz) (Nat.zero_le _)
+    | cons l ls ihs =>
+        have hm1 : (fun v => (l :: ls).countP fun l' => decide (l'.var = v)) =
+            fun v => (decide (l.var = v)).toNat + ls.countP fun l' => decide (l'.var = v) := by
+          funext v; simp only [List.countP_cons]; by_cases hv : l.var = v <;> simp [hv, Nat.add_comm]
+        rw [hm1, hmap_add]; have := h1 l; simp only [List.length_cons]; omega
   induction clauses with
-  | nil => simp [varOccCount, List.sum_eq_zero_iff]
+  | nil =>
+      rw [List.sum_eq_zero_iff.mpr fun _ hx => by rcases List.mem_map.mp hx with ⟨_, _, rfl⟩; rfl]
+      exact Nat.zero_le _
   | cons cl cs ih =>
       have ih' := ih fun c hc => hwf c (List.mem_cons_of_mem _ hc)
-      have h1 : ∀ (l : Lit) (n : Nat), l.var < n →
-          ((List.range n).map fun v => (decide (l.var = v)).toNat).sum ≤ 1 := by
-        intro l n hln
-        induction n with
-        | zero => simp at hln
-        | succ k ihk =>
-            rw [List.range_succ, List.map_append, List.map_singleton, List.sum_append, List.sum_singleton]
-            by_cases hk : l.var = k
-            · have hz : ((List.range k).map fun v => (decide (l.var = v)).toNat).sum = 0 := by
-                rw [List.sum_eq_zero_iff]; intro x hx; rcases List.mem_map.mp hx with ⟨u, hu, rfl⟩
-                have hne : l.var ≠ u := by have := List.mem_range.mp hu; omega
-                simp [decide_eq_false hne]
-              rw [hz]; simp [hk]
-            · have := ihk (by omega); simp [hk]; omega
-      have hswap : ∀ (ls : List Lit), (∀ l ∈ ls, l.var < nv) →
-          ((List.range nv).map fun v => ls.countP fun l => decide (l.var = v)).sum ≤ ls.length := fun ls => by
-        induction ls with
-        | nil => simp
-        | cons l ls ihs =>
-            intro hls
-            have hm1 : (fun v => (l :: ls).countP fun l' => decide (l'.var = v)) =
-                fun v => (decide (l.var = v)).toNat + ls.countP fun l' => decide (l'.var = v) := by
-              ext v; simp [List.countP_cons]; by_cases hv : l.var = v <;> simp [hv, Nat.add_comm]
-            rw [hm1, hmap_add]
-            have := h1 l nv (hls l List.mem_cons_self)
-            have := ihs fun l' hl' => hls l' (List.mem_cons_of_mem _ hl')
-            simp [List.length_cons]; omega
-      have hcl : ((List.range nv).map (Clause3.occCount · cl)).sum ≤ 3 :=
-        le_trans (hswap cl.lits (hwf cl List.mem_cons_self)) (by cases cl <;> simp [Clause3.lits])
-      have hsplit2 : ((List.range nv).map (varOccCount (cl :: cs))).sum =
-          ((List.range nv).map fun v => cl.occCount v).sum + ((List.range nv).map (varOccCount cs)).sum := by
-        rw [show varOccCount (cl :: cs) = fun v => cl.occCount v + varOccCount cs v from
-          funext fun v => by simp [varOccCount], hmap_add]
-      rw [hsplit2]; simp [List.length_cons]; omega
+      have hcl : ((List.range nv).map fun v => cl.occCount v).sum ≤ 3 := by
+        simp_rw [show ∀ v, cl.occCount v = cl.lits.countP fun l => decide (l.var = v) from
+          fun v => by simp [Clause3.occCount]]
+        exact le_trans (hswap cl.lits) (by cases cl <;> simp [Clause3.lits])
+      rw [show varOccCount (cl :: cs) = fun v => cl.occCount v + varOccCount cs v from
+        funext fun v => by simp only [varOccCount, List.map_cons, List.sum_cons], hmap_add]
+      simp only [List.length_cons]; omega
 
 -- Shared Gabber–Galil block sizing helper: `1` variable when occurrence count `≤ 1`,
 -- and an `m × m` grid (`2 ≤ m`, `occ ≤ m^2 ≤ 4 * occ`) otherwise.
@@ -1400,22 +1396,15 @@ private def ggBlockSide_poly {γ : Type} {cg : ValCodec γ} (C D : Nat)
     PolyTime cg codecNat (fun e => ggBlockSide (bFn e) (occFn e)) :=
   let h := polyTime_ite (polyTime_natLe ho (polyTime_const cg codecNat 1))
     (polyTime_const cg codecNat 1) (findGridSide_poly C D hb ho hcap)
-  ⟨h.prog, fun e => by simpa [ggBlockSide] using h.spec e⟩
-
-private def ggBlockSize_poly {γ : Type} {cg : ValCodec γ} (C D : Nat)
-    {bFn occFn : γ → Nat} (hb : PolyTime cg codecNat bFn) (ho : PolyTime cg codecNat occFn)
-    (hcap : ∀ e, bFn e + 3 ≤ C * ((cg.encode e).size + 1) ^ D) :
-    PolyTime cg codecNat (fun e => ggBlockSize (bFn e) (occFn e)) :=
-  let hs := ggBlockSide_poly C D hb ho hcap
-  polyTime_natMul hs hs
+  ⟨h.prog, fun e => by rw [h.spec e]; simp only [ggBlockSide, decide_eq_true_eq]⟩
 
 private lemma ggBlockSize_pos {bound occ : Nat} (hle : occ ≤ bound) :
     1 ≤ ggBlockSize bound occ := by
   dsimp only [ggBlockSize, ggBlockSide]
   split_ifs with h
-  · simp
-  · have := (findGridSide_spec (by omega : 2 ≤ occ) hle).1
-    nlinarith
+  · simp only [Nat.mul_one, le_refl]
+  · have h1 := (findGridSide_spec (by omega : 2 ≤ occ) hle).1
+    exact Nat.le_trans (by decide : 1 ≤ 2 * 2) (Nat.mul_le_mul h1 h1)
 
 private lemma ggBlockSize_ge_occ {bound occ : Nat} (hle : occ ≤ bound) :
     occ ≤ ggBlockSize bound occ := by
@@ -1431,55 +1420,58 @@ private lemma ggBlockSize_le_four_occ {bound occ : Nat} (hle : occ ≤ bound) (h
   simp only [hn1, ↓reduceIte]
   exact (findGridSide_spec h2 hle).2.2
 
+private lemma list_filter_sum_insert_le (f : Nat → Nat) (xs : List Nat) (v : Nat) (p q : Nat → Bool)
+    (hpq : ∀ x ∈ xs, p x = true → q x = true) (hpv : p v = false) (hqv : q v = true) :
+    ((xs.filter p).map f).sum + (if v ∈ xs then f v else 0) ≤ ((xs.filter q).map f).sum := by
+  induction xs with
+  | nil => simp only [List.filter_nil, List.map_nil, List.sum_nil, List.not_mem_nil, ↓reduceIte, add_zero, le_refl]
+  | cons a t ih =>
+      have iht := ih (fun x hx => hpq x (List.mem_cons_of_mem _ hx))
+      have hmono : ∀ ys : List Nat, (∀ x ∈ ys, p x = true → q x = true) →
+          ((ys.filter p).map f).sum ≤ ((ys.filter q).map f).sum := fun ys => by
+        induction ys with
+        | nil => intro _; simp only [List.filter_nil, List.map_nil, List.sum_nil, le_refl]
+        | cons b bs ihb =>
+            intro hys; have ihb' := ihb fun x hx => hys x (List.mem_cons_of_mem _ hx)
+            cases hpb : p b <;> cases hqb : q b <;> simp only [List.filter_cons, hpb, hqb, ↓reduceIte,
+              Bool.false_eq_true, List.map_cons, List.sum_cons]
+            · omega
+            · omega
+            · exact absurd (hys b List.mem_cons_self hpb) (by rw [hqb]; decide)
+            · omega
+      by_cases hav : a = v
+      · subst hav; have hm := hmono t fun x hx => hpq x (List.mem_cons_of_mem _ hx)
+        simp only [List.filter_cons, hpv, hqv, Bool.false_eq_true, ↓reduceIte,
+          List.map_cons, List.sum_cons, List.mem_cons, true_or]; omega
+      · have hne : v ≠ a := fun h => hav h.symm
+        simp only [List.mem_cons, hne, false_or]
+        cases hpa : p a <;> cases hqa : q a <;> simp only [List.filter_cons, hpa, hqa, ↓reduceIte,
+          Bool.false_eq_true, List.map_cons, List.sum_cons]
+        · exact iht
+        · omega
+        · exact absurd (hpq a List.mem_cons_self hpa) (by rw [hqa]; decide)
+        · omega
+
 private lemma list_filter_sum_add_le (f : Nat → Nat) (xs : List Nat) (v : Nat) :
     ((xs.filter fun u => decide (u < v)).map f).sum + (if v ∈ xs then f v else 0) ≤
       (xs.map f).sum := by
-  induction xs with
-  | nil => simp
-  | cons a t ih =>
-      have hle_sub : ∀ ys : List Nat, ((ys.filter fun u => decide (u < v)).map f).sum ≤
-          (ys.map f).sum := fun ys => by
-        induction ys with | nil => simp | cons b bs ihb => by_cases hb : b < v <;> simp [hb] <;> omega
-      by_cases ha : a < v
-      · have hne : v ≠ a := Nat.ne_of_gt ha
-        simp [ha, hne]; omega
-      · by_cases hav : a = v
-        · subst a; have hsub := hle_sub t; by_cases hm : v ∈ t <;> simp [hm] <;> omega
-        · have hne : v ≠ a := fun h => hav h.symm
-          simp [ha, hne]; exact le_trans ih (Nat.le_add_left _ _)
+  have hflt : xs.filter (fun _ => true) = xs := by induction xs <;> simp_all
+  simpa only [hflt] using list_filter_sum_insert_le f xs v (fun u => decide (u < v)) (fun _ => true)
+    (fun _ _ _ => rfl) (decide_eq_false (Nat.lt_irrefl v)) rfl
 
 private lemma list_filter_sum_lt_le (f : Nat → Nat) (xs : List Nat) {u v : Nat} (huv : u < v) :
     ((xs.filter fun w => decide (w < u)).map f).sum + (if u ∈ xs then f u else 0) ≤
-      ((xs.filter fun w => decide (w < v)).map f).sum := by
-  induction xs with
-  | nil => simp
-  | cons a t ih =>
-      by_cases hau : a < u
-      · have hav : a < v := lt_trans hau huv
-        have hne : u ≠ a := Nat.ne_of_gt hau
-        simp [hau, hav, hne]; omega
-      · by_cases hav : a < v
-        · by_cases hua : u = a
-          · subst hua
-            have hle : ((t.filter fun w => decide (w < u)).map f).sum ≤
-                ((t.filter fun w => decide (w < v)).map f).sum := by
-              clear ih; induction t with
-              | nil => simp
-              | cons b bs ihb =>
-                  by_cases hbu : b < u
-                  · have hbv : b < v := lt_trans hbu huv; simp [hbu, hbv]; omega
-                  · by_cases hbv : b < v <;> simp [hbu, hbv] <;> omega
-            simp [hav]; omega
-          · simp [hau, hav, hua]; omega
-        · have hua : u ≠ a := fun h => by subst h; exact hav huv
-          simp [hau, hav, hua]; exact ih
+      ((xs.filter fun w => decide (w < v)).map f).sum :=
+  list_filter_sum_insert_le f xs u (fun w => decide (w < u)) (fun w => decide (w < v))
+    (fun _ _ hw => decide_eq_true (lt_trans (of_decide_eq_true hw) huv))
+    (decide_eq_false (Nat.lt_irrefl u)) (decide_eq_true huv)
 
 private lemma ggBlockSide_pos {bound occ : Nat} (hle : occ ≤ bound) :
     0 < ggBlockSide bound occ := by
   have hpos := ggBlockSize_pos hle
   change 1 ≤ ggBlockSide bound occ * ggBlockSide bound occ at hpos
   by_contra h0; have hm0 : ggBlockSide bound occ = 0 := by omega
-  simp [hm0] at hpos
+  rw [hm0, Nat.mul_zero] at hpos; exact absurd hpos (by decide)
 
 -- Variable-occurrence offset in the Gabber–Galil expansion of a clause list.
 private def ggVarOffset (clauses : List Clause3) (nv v : Nat) : Nat :=
@@ -1496,7 +1488,7 @@ private lemma ggVarOffset_add_blockSize_le {clauses : List Clause3} {nv v : Nat}
       ggTotalVars clauses nv := by
   have hs := list_filter_sum_add_le (fun u => ggBlockSize (3 * clauses.length) (varOccCount clauses u))
     (List.range nv) v
-  simpa [ggVarOffset, ggTotalVars, List.mem_range.mpr hv] using hs
+  simpa only [ggVarOffset, ggTotalVars, List.mem_range.mpr hv, ↓reduceIte] using hs
 
 private lemma ggVarOffset_disjoint {clauses : List Clause3} {nv u v : Nat} (huv : u < v)
     (hv : v < nv) :
@@ -1504,7 +1496,7 @@ private lemma ggVarOffset_disjoint {clauses : List Clause3} {nv u v : Nat} (huv 
       ggVarOffset clauses nv v := by
   have hs := list_filter_sum_lt_le (fun w => ggBlockSize (3 * clauses.length) (varOccCount clauses w))
     (List.range nv) huv
-  simpa [ggVarOffset, List.mem_range.mpr (lt_trans huv hv)] using hs
+  simpa only [ggVarOffset, List.mem_range.mpr (lt_trans huv hv), ↓reduceIte] using hs
 
 private lemma ggTotalVars_le_twelve_mul (clauses : List Clause3) (nv : Nat)
     (hwf : ∀ cl ∈ clauses, ∀ l ∈ cl.lits, l.var < nv) :
@@ -1521,7 +1513,7 @@ private lemma ggTotalVars_le_twelve_mul (clauses : List Clause3) (nv : Nat)
       (xs.map fun u => ggBlockSize (3 * clauses.length) (varOccCount clauses u)).sum ≤
         xs.length + 4 * (xs.map (varOccCount clauses)).sum := by
     intro xs; induction xs with
-    | nil => simp
+    | nil => simp only [List.map_nil, List.sum_nil, List.length_nil, mul_zero, add_zero, le_refl]
     | cons a t ih =>
         have ha := hterm a
         simp only [List.map_cons, List.sum_cons, List.length_cons] at ih ⊢
@@ -1586,7 +1578,7 @@ private lemma prefixClauseOcc_add_le {clauses : List Clause3} {cIdx v : Nat}
   rw [clause3_occCount_eq_sum]
   have hs := list_filter_sum_add_le (fun j => (clauses.getD j (.c1 ⟨0, false⟩)).occCount v)
     (List.range clauses.length) cIdx
-  simpa [prefixClauseOcc, List.mem_range.mpr hc] using hs
+  simpa only [prefixClauseOcc, List.mem_range.mpr hc, ↓reduceIte] using hs
 
 private lemma prefixClauseOcc_lt_of_lt {clauses : List Clause3} {c1 c2 v : Nat}
     (h12 : c1 < c2) (hc2 : c2 < clauses.length) :
@@ -1594,7 +1586,7 @@ private lemma prefixClauseOcc_lt_of_lt {clauses : List Clause3} {c1 c2 v : Nat}
       prefixClauseOcc clauses c2 v := by
   have hs := list_filter_sum_lt_le (fun j => (clauses.getD j (.c1 ⟨0, false⟩)).occCount v)
     (List.range clauses.length) h12
-  simpa [prefixClauseOcc, List.mem_range.mpr (lt_trans h12 hc2)] using hs
+  simpa only [prefixClauseOcc, List.mem_range.mpr (lt_trans h12 hc2), ↓reduceIte] using hs
 
 private def clauseSlotOffsets : Clause3 → List (Lit × Nat)
   | .c1 l1 => [(l1, 0)]
@@ -1606,29 +1598,29 @@ private def clauseSlotOffsets : Clause3 → List (Lit × Nat)
 private lemma rewriteClause_lits_map (x : CNF3Inst) (cIdx : Nat) (cl : Clause3) :
     (rewriteClause x cIdx cl).lits =
       (clauseSlotOffsets cl).map fun p => rewriteClauseLit x cIdx p.2 p.1 := by
-  cases cl <;> simp [rewriteClause, Clause3.lits, clauseSlotOffsets]
+  cases cl <;> simp only [rewriteClause, Clause3.lits, clauseSlotOffsets, List.map_cons, List.map_nil]
 
 private lemma clauseSlotOffsets_bounds (cl : Clause3) :
     ∀ p ∈ clauseSlotOffsets cl, p.2 < cl.occCount p.1.var := by
   cases cl with
-  | c1 l1 => simp [clauseSlotOffsets, Clause3.occCount, Clause3.lits]
+  | c1 l1 =>
+      intro p hp; rw [List.mem_singleton.mp hp]
+      simp [Clause3.occCount, Clause3.lits]
   | c2 l1 l2 =>
-      intro p hp
-      simp only [clauseSlotOffsets, List.mem_cons, List.not_mem_nil, or_false] at hp
-      rcases hp with rfl | rfl <;> by_cases h12 : l1.var = l2.var <;>
-        simp [Clause3.occCount, Clause3.lits, List.countP_cons, h12]
+      intro p hp; simp only [clauseSlotOffsets, List.mem_cons, List.not_mem_nil, or_false] at hp
+      rcases hp with rfl | rfl <;>
+        simp [Clause3.occCount, Clause3.lits, List.countP_cons, List.countP_nil]
   | c3 l1 l2 l3 =>
-      intro p hp
-      simp only [clauseSlotOffsets, List.mem_cons, List.not_mem_nil, or_false] at hp
+      intro p hp; simp only [clauseSlotOffsets, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl | rfl <;>
-        by_cases h12 : l1.var = l2.var <;> by_cases h13 : l1.var = l3.var <;>
-        by_cases h23 : l2.var = l3.var <;>
-        simp [Clause3.occCount, Clause3.lits, List.countP_cons, h12, h13, h23]
+        simp [Clause3.occCount, Clause3.lits, List.countP_cons, List.countP_nil]
+      all_goals omega
 
 private lemma clauseSlotOffsets_mem (cl : Clause3) :
     ∀ p ∈ clauseSlotOffsets cl, p.1 ∈ cl.lits := by
   cases cl with
-  | c1 l1 => intro p hp; simp only [clauseSlotOffsets, List.mem_singleton] at hp; rw [hp]; simp [Clause3.lits]
+  | c1 l1 =>
+      intro p hp; rw [List.mem_singleton.mp hp]; simp [Clause3.lits]
   | c2 l1 l2 =>
       intro p hp; simp only [clauseSlotOffsets, List.mem_cons, List.not_mem_nil, or_false] at hp
       rcases hp with rfl | rfl <;> simp [Clause3.lits]
@@ -1650,24 +1642,21 @@ private lemma rewriteClause_eval_eq (x : CNF3Inst) (cIdx : Nat) (cl : Clause3) (
     (rewriteClause x cIdx cl).eval y = cl.eval a := by
   cases hcl : cl with
   | c1 l1 =>
-      have h1 := h (l1, 0) (by simp [hcl, clauseSlotOffsets])
-      simp [Clause3.eval, Clause3.toTriple, rewriteClause, h1]
+      have h1 := h (l1, 0) (by simp only [hcl, clauseSlotOffsets, List.mem_singleton])
+      simp only [Clause3.eval, Clause3.toTriple, rewriteClause, h1]
   | c2 l1 l2 =>
-      let i2 := if l1.var == l2.var then 1 else 0
-      have h1 := h (l1, 0) (by simp [hcl, clauseSlotOffsets])
-      have h2 := h (l2, i2) (by simp [hcl, clauseSlotOffsets, i2])
-      simp only [Clause3.eval, Clause3.toTriple, rewriteClause] at h1 h2 ⊢
-      rw [h1, show (if (l1.var == l2.var) = true then 1 else 0) = i2 from rfl, h2]
+      set i2 := if l1.var == l2.var then 1 else 0
+      have h1 := h (l1, 0) (by rw [hcl, clauseSlotOffsets]; exact List.mem_cons_self)
+      have h2 := h (l2, i2) (by rw [hcl, clauseSlotOffsets]; exact List.mem_cons_of_mem _ List.mem_cons_self)
+      simp only [Clause3.eval, Clause3.toTriple, rewriteClause] at h1 h2 ⊢; rw [h1, h2]
   | c3 l1 l2 l3 =>
-      let i2 := if l1.var == l2.var then 1 else 0
-      let i3 := (if l1.var == l3.var then 1 else 0) + (if l2.var == l3.var then 1 else 0)
-      have h1 := h (l1, 0) (by simp [hcl, clauseSlotOffsets])
-      have h2 := h (l2, i2) (by simp [hcl, clauseSlotOffsets, i2])
-      have h3 := h (l3, i3) (by simp [hcl, clauseSlotOffsets, i3])
-      simp only [Clause3.eval, Clause3.toTriple, rewriteClause] at h1 h2 h3 ⊢
-      rw [h1, show (if (l1.var == l2.var) = true then 1 else 0) = i2 from rfl, h2,
-        show (if (l1.var == l3.var) = true then 1 else 0) +
-          (if (l2.var == l3.var) = true then 1 else 0) = i3 from rfl, h3]
+      set i2 := if l1.var == l2.var then 1 else 0
+      set i3 := (if l1.var == l3.var then 1 else 0) + (if l2.var == l3.var then 1 else 0)
+      have h1 := h (l1, 0) (by rw [hcl, clauseSlotOffsets]; exact List.mem_cons_self)
+      have h2 := h (l2, i2) (by rw [hcl, clauseSlotOffsets]; exact List.mem_cons_of_mem _ List.mem_cons_self)
+      have h3 := h (l3, i3)
+        (by rw [hcl, clauseSlotOffsets]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))
+      simp only [Clause3.eval, Clause3.toTriple, rewriteClause] at h1 h2 h3 ⊢; rw [h1, h2, h3]
 
 private lemma rewriteClause_vars_lt (x : CNF3Inst) (cIdx : Nat) (hc : cIdx < x.clauses.length) :
     let cl := x.clauses.getD cIdx (.c1 ⟨0, false⟩)
@@ -1676,13 +1665,19 @@ private lemma rewriteClause_vars_lt (x : CNF3Inst) (cIdx : Nat) (hc : cIdx < x.c
   rw [rewriteClause_lits_map, List.mem_map] at hl
   rcases hl with ⟨p, hp, rfl⟩
   have hcl_mem : cl ∈ x.clauses := by
-    rw [show cl = x.clauses[cIdx] by simp [cl, hc]]; exact List.getElem_mem hc
+    rw [show cl = x.clauses[cIdx] by simp only [cl, List.getD_eq_getElem?_getD,
+      List.getElem?_eq_getElem hc, Option.getD_some]]
+    exact List.getElem_mem hc
   have hv : p.1.var < x.numVars := x.vars_lt cl hcl_mem p.1 (clauseSlotOffsets_mem cl p hp)
   have h1 := prefixClauseOcc_add_le (clauses := x.clauses) (v := p.1.var) hc
   have hk : p.2 < (x.clauses.getD cIdx (.c1 ⟨0, false⟩)).occCount p.1.var := clauseSlotOffsets_bounds cl p hp
   have h3 := ggBlockSize_ge_occ (varOccCount_le_three_mul x.clauses p.1.var)
   have h4 := ggVarOffset_add_blockSize_le (clauses := x.clauses) (nv := x.numVars) hv
   dsimp only [rewriteClauseLit]; omega
+
+private lemma grid_flat_lt {r c m : Nat} (hr : r < m) (hc : c < m) : r * m + c < m * m :=
+  Nat.lt_of_lt_of_le (Nat.add_lt_add_left hc (r * m))
+    (Nat.succ_mul r m ▸ Nat.mul_le_mul_right m hr)
 
 private lemma expStepClauses_var_bounds {m off copies : Nat} {step : Nat → Nat → Nat × Nat}
     (hstep : ∀ r c, r < m → c < m → (step r c).1 < m ∧ (step r c).2 < m) :
@@ -1695,11 +1690,28 @@ private lemma expStepClauses_var_bounds {m off copies : Nat} {step : Nat → Nat
   · simp only [List.mem_singleton] at hcl'; subst hcl'
     simp only [Clause3.lits, List.mem_cons, List.not_mem_nil, or_false] at hl
     rcases hl with rfl | rfl
-    · have : r * m + c < m * m := by nlinarith
+    · have : r * m + c < m * m := grid_flat_lt hr hc
       dsimp only; omega
     · have hs := hstep r c hr hc
-      have : (step r c).1 * m + (step r c).2 < m * m := by nlinarith [hs.1, hs.2]
+      have : (step r c).1 * m + (step r c).2 < m * m := grid_flat_lt hs.1 hs.2
       dsimp only; omega
+
+private lemma expClausesForVar_mem_spec (x : CNF3Inst) (v : Nat) (cl : Clause3)
+    (hcl : cl ∈ expClausesForVar x v) :
+    let m := ggBlockSide (3 * x.clauses.length) (varOccCount x.clauses v)
+    let off := ggVarOffset x.clauses x.numVars v
+    ∃ copies step, (∀ r c, r < m → c < m → (step r c).1 < m ∧ (step r c).2 < m) ∧
+      cl ∈ expStepClauses m off copies step := by
+  dsimp only [expClausesForVar] at hcl; split_ifs at hcl with h1
+  · simp at hcl
+  · have hm_pos : 0 < ggBlockSide (3 * x.clauses.length) (varOccCount x.clauses v) :=
+      ggBlockSide_pos (varOccCount_le_three_mul x.clauses v)
+    simp only [List.mem_append] at hcl
+    rcases hcl with ((hcl | hcl) | hcl) | hcl
+    · exact ⟨54, _, fun _ c _ hc => ⟨Nat.mod_lt _ hm_pos, hc⟩, hcl⟩
+    · exact ⟨54, _, fun r _ hr _ => ⟨hr, Nat.mod_lt _ hm_pos⟩, hcl⟩
+    · exact ⟨540, _, fun _ c _ hc => ⟨Nat.mod_lt _ hm_pos, hc⟩, hcl⟩
+    · exact ⟨540, _, fun r _ hr _ => ⟨hr, Nat.mod_lt _ hm_pos⟩, hcl⟩
 
 private lemma max3SATToMax3SATB_vars_lt (x : CNF3Inst) :
     ∀ cl ∈ max3SATToMax3SATBClauses x, ∀ l ∈ cl.lits, l.var < ggTotalVars x.clauses x.numVars := by
@@ -1708,21 +1720,11 @@ private lemma max3SATToMax3SATB_vars_lt (x : CNF3Inst) :
     List.mem_range] at hcl
   rcases hcl with ⟨cIdx, hc, rfl⟩ | ⟨v, hv, hcl⟩
   · exact rewriteClause_vars_lt x cIdx hc l hl
-  · dsimp only [expClausesForVar] at hcl
-    split_ifs at hcl with h1
-    · simp at hcl
-    · set m := ggBlockSide (3 * x.clauses.length) (varOccCount x.clauses v)
-      have hm_pos : 0 < m := ggBlockSide_pos (varOccCount_le_three_mul x.clauses v)
-      have htot := ggVarOffset_add_blockSize_le (clauses := x.clauses) (nv := x.numVars) hv
-      change _ + m * m ≤ _ at htot
-      simp only [List.mem_append] at hcl
-      have hb : ggVarOffset x.clauses x.numVars v ≤ l.var ∧ l.var < ggVarOffset x.clauses x.numVars v + m * m := by
-        rcases hcl with ((hcl | hcl) | hcl) | hcl
-        · exact expStepClauses_var_bounds (fun r c _ hc => ⟨Nat.mod_lt _ hm_pos, hc⟩) cl hcl l hl
-        · exact expStepClauses_var_bounds (fun r c hr _ => ⟨hr, Nat.mod_lt _ hm_pos⟩) cl hcl l hl
-        · exact expStepClauses_var_bounds (fun r c _ hc => ⟨Nat.mod_lt _ hm_pos, hc⟩) cl hcl l hl
-        · exact expStepClauses_var_bounds (fun r c hr _ => ⟨hr, Nat.mod_lt _ hm_pos⟩) cl hcl l hl
-      omega
+  · rcases expClausesForVar_mem_spec x v cl hcl with ⟨_, _, hst, hcl'⟩
+    have hb := expStepClauses_var_bounds hst cl hcl' l hl
+    have htot := ggVarOffset_add_blockSize_le (clauses := x.clauses) (nv := x.numVars) hv
+    change _ + ggBlockSide _ _ * ggBlockSide _ _ ≤ _ at htot
+    omega
 
 private lemma varOccCount_append (cs1 cs2 : List Clause3) (v : Nat) :
     varOccCount (cs1 ++ cs2) v = varOccCount cs1 v + varOccCount cs2 v := by
@@ -1943,8 +1945,9 @@ private lemma add_mod_inj {m a b c : Nat} (hm : 0 < m) (hb : b < m) (hc : c < m)
       m * qu + (b + a) % m = u + a → m * qv + (b + a) % m = v + a → u = v := by
     intro u v qu qv hv huv hu hv'
     have hq : qu ≤ qv := by
-      by_contra hlt; have : qv + 1 ≤ qu := by omega
-      have : m * qv + m ≤ m * qu := by nlinarith
+      by_contra hlt; have hlt' : qv + 1 ≤ qu := by omega
+      have : m * qv + m ≤ m * qu := by
+        rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left m hlt'
       omega
     have hmul : m * (qv - qu) = v - u := by rw [Nat.mul_sub_left_distrib]; omega
     rcases Nat.eq_zero_or_pos (qv - qu) with h0 | hpos
@@ -1991,13 +1994,11 @@ private lemma expClausesForVar_varOccCount_le (x : CNF3Inst) (v z : Nat) (_hv : 
       dsimp only [varOccCount]; rw [List.sum_eq_zero_iff]
       intro c hc; rw [List.mem_map] at hc; rcases hc with ⟨cl, hcl, rfl⟩
       simp only [Clause3.occCount, List.countP_eq_zero]; intro l hl heq
-      simp only [List.mem_append] at hcl
-      have hl' : off ≤ l.var ∧ l.var < off + m * m := by
-        rcases hcl with ((hcl | hcl) | hcl) | hcl
-        · exact expStepClauses_var_bounds (fun r c _ hc => ⟨Nat.mod_lt _ hm_pos, hc⟩) cl hcl l hl
-        · exact expStepClauses_var_bounds (fun r c hr _ => ⟨hr, Nat.mod_lt _ hm_pos⟩) cl hcl l hl
-        · exact expStepClauses_var_bounds (fun r c _ hc => ⟨Nat.mod_lt _ hm_pos, hc⟩) cl hcl l hl
-        · exact expStepClauses_var_bounds (fun r c hr _ => ⟨hr, Nat.mod_lt _ hm_pos⟩) cl hcl l hl
+      have hcl' : cl ∈ expClausesForVar x v := by
+        dsimp only [expClausesForVar]; simp only [h1, ↓reduceIte]; exact hcl
+      rcases expClausesForVar_mem_spec x v cl hcl' with ⟨_, _, hst, hstep⟩
+      have hl' := expStepClauses_var_bounds hst cl hstep l hl
+      change off ≤ l.var ∧ l.var < off + m * m at hl'
       have hzeq : l.var = z := of_decide_eq_true heq
       change z < off ∨ off + m * m ≤ z at hz
       omega
@@ -2007,33 +2008,26 @@ private lemma max3SATToMax3SATB_occ_le (x : CNF3Inst) (z : Nat) :
   dsimp only [max3SATToMax3SATBClauses]
   rw [varOccCount_append, varOccCount_flatMap]
   have h1 := origClauses_varOccCount_le_one x z
+  have hdisj : ∀ a b : Nat, a < b → a < x.numVars → b < x.numVars →
+      0 < varOccCount (expClausesForVar x a) z → 0 < varOccCount (expClausesForVar x b) z → False := by
+    intro a b hab ha hb hpa hpb
+    have hd := ggVarOffset_disjoint (clauses := x.clauses) hab hb
+    have hz0 := (expClausesForVar_varOccCount_le x a z ha).2
+    have hnz : ¬(z < ggVarOffset x.clauses x.numVars a ∨
+        ggVarOffset x.clauses x.numVars a + ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses a) ≤ z) :=
+      fun h => by have := hz0 h; omega
+    have hz_lt_b : z < ggVarOffset x.clauses x.numVars b := lt_of_lt_of_le (by omega) hd
+    have hz0b := (expClausesForVar_varOccCount_le x b z hb).2 (Or.inl hz_lt_b)
+    omega
   have h2 := sum_unique_le_bound (List.range x.numVars)
     (fun v => varOccCount (expClausesForVar x v) z) 2376
     (fun v hv => (expClausesForVar_varOccCount_le x v z (List.mem_range.mp hv)).1)
     (fun u v hu hv hpu hpv => by
       have hu' := List.mem_range.mp hu; have hv' := List.mem_range.mp hv
       rcases lt_trichotomy u v with hlt | heq | hgt
-      · have hd := ggVarOffset_disjoint (clauses := x.clauses) hlt hv'
-        have hz0 := (expClausesForVar_varOccCount_le x u z hu').2
-        have hnz : ¬(z < ggVarOffset x.clauses x.numVars u ∨
-            ggVarOffset x.clauses x.numVars u + ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses u) ≤ z) :=
-          fun h => by have := hz0 h; omega
-        have hz_ub : z < ggVarOffset x.clauses x.numVars u +
-            ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses u) := by omega
-        have hz_lt_v : z < ggVarOffset x.clauses x.numVars v := lt_of_lt_of_le hz_ub hd
-        have hz0v := (expClausesForVar_varOccCount_le x v z hv').2 (Or.inl hz_lt_v)
-        omega
+      · exact absurd hpv (fun h => hdisj u v hlt hu' hv' hpu h)
       · exact heq
-      · have hd := ggVarOffset_disjoint (clauses := x.clauses) hgt hu'
-        have hz0 := (expClausesForVar_varOccCount_le x v z hv').2
-        have hnz : ¬(z < ggVarOffset x.clauses x.numVars v ∨
-            ggVarOffset x.clauses x.numVars v + ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses v) ≤ z) :=
-          fun h => by have := hz0 h; omega
-        have hz_ub : z < ggVarOffset x.clauses x.numVars v +
-            ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses v) := by omega
-        have hz_lt_u : z < ggVarOffset x.clauses x.numVars u := lt_of_lt_of_le hz_ub hd
-        have hz0u := (expClausesForVar_varOccCount_le x u z hu').2 (Or.inl hz_lt_u)
-        omega)
+      · exact absurd hpu (fun h => hdisj v u hgt hv' hu' hpv h))
     List.nodup_range
   change _ + _ ≤ 2377
   omega
@@ -2042,6 +2036,25 @@ private def max3SATToMax3SATB (x : CNF3Inst) : CNF3BInst ggSatBound :=
   ⟨⟨ggTotalVars x.clauses x.numVars, max3SATToMax3SATBClauses x, max3SATToMax3SATB_vars_lt x⟩,
    by simp only [List.all_eq_true, decide_eq_true_eq]
       intro v _; exact max3SATToMax3SATB_occ_le x v⟩
+
+private lemma val_size_prod_fst {α β : Type} (ca : ValCodec α) (cb : ValCodec β) (p : α × β) :
+    (ca.encode p.1).size ≤ ((codecProd ca cb).encode p).size := by
+  simp only [codecProd, Val.size]; omega
+
+private lemma expStepClauses_eq_flatten (m off copies : Nat) (step : Nat → Nat → Nat × Nat) :
+    expStepClauses m off copies step =
+      ((List.range copies).map fun _ =>
+        (List.range m).flatMap fun r =>
+          (List.range m).flatMap fun c =>
+            let q := step r c
+            if decide (r = q.1) && decide (c = q.2) then []
+            else [Clause3.c2 ⟨off + r * m + c, true⟩ ⟨off + q.1 * m + q.2, false⟩]).flatten := by
+  have hfl : ∀ (xs : List Nat) (l : List Clause3),
+      (xs.map fun _ => l).flatten = xs.flatMap fun _ => l := fun xs l => by
+    induction xs with
+    | nil => rfl
+    | cons _ t ih => simp only [List.map_cons, List.flatten_cons, List.flatMap_cons, ih]
+  exact (hfl _ _).symm
 
 private def varOccCount_poly {γ : Type} {cg : ValCodec γ} {clsFn : γ → List Clause3} {vFn : γ → Nat}
     (hcls : PolyTime cg (codecList codecClause3) clsFn) (hv : PolyTime cg codecNat vFn) :
@@ -2063,69 +2076,41 @@ private def expStepClauses_poly {γ : Type} {cg : ValCodec γ} (C D copies : Nat
   let cR := codecProd cg codecNat
   let cRC := codecProd cR codecNat
   let hmR := polyTime_comp hm (polyTime_fst (polyTime_id cR))
-  let hr_range : PolyTime cg (codecList codecNat) (fun e => List.range (mFn e)) :=
-    polyTime_rangeBounded C D hm hmCap
-  let hc_range : PolyTime cR (codecList codecNat) (fun p => List.range (mFn p.1)) :=
-    polyTime_rangeBounded C D hmR fun p => by
-      have hsz : (cg.encode p.1).size ≤ (cR.encode p).size := by
-        simp only [cR, codecProd, Val.size]; omega
-      exact le_trans (hmCap p.1) (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) _))
-  let hge : PolyTime cRC cg (fun w => w.1.1) :=
-    polyTime_comp (polyTime_fst (polyTime_id cR)) (polyTime_fst (polyTime_id cRC))
-  let hr : PolyTime cRC codecNat (fun w => w.1.2) :=
-    polyTime_comp (polyTime_snd (polyTime_id cR)) (polyTime_fst (polyTime_id cRC))
-  let hc : PolyTime cRC codecNat (fun w => w.2) := polyTime_snd (polyTime_id cRC)
+  let hr_range := polyTime_rangeBounded C D hm hmCap
+  let hc_range := polyTime_rangeBounded C D hmR fun p => by
+    have hsz := val_size_prod_fst cg codecNat p
+    exact le_trans (hmCap p.1) (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (Nat.succ_le_succ hsz) _))
+  let hge := polyTime_comp (fstPoly cg codecNat) (fstPoly cR codecNat)
+  let hr := polyTime_comp (sndPoly cg codecNat) (fstPoly cR codecNat)
+  let hc := sndPoly cR codecNat
   let hmRC := polyTime_comp hm hge
-  let hq : PolyTime cRC (codecProd codecNat codecNat) (fun w => step (mFn w.1.1) w.1.2 w.2) :=
-    polyTime_comp hstep (polyTime_pair hmRC (polyTime_pair hr hc))
-  let hq1 := polyTime_fst hq
-  let hq2 := polyTime_snd hq
+  let hq := polyTime_comp hstep (polyTime_pair hmRC (polyTime_pair hr hc))
+  let hq1 := polyTime_fst hq; let hq2 := polyTime_snd hq
   let hoffRC := polyTime_comp hoff hge
   let hpIdx := polyTime_natAdd (polyTime_natAdd hoffRC (polyTime_natMul hr hmRC)) hc
   let hqIdx := polyTime_natAdd (polyTime_natAdd hoffRC (polyTime_natMul hq1 hmRC)) hq2
   let hCl := polyTime_mkClause2
     (polyTime_mkLit hpIdx (polyTime_const cRC codecBool true))
     (polyTime_mkLit hqIdx (polyTime_const cRC codecBool false))
-  let hCond := polyTime_boolAnd (polyTime_eq hr hq1) (polyTime_eq hc hq2)
-  let hInner : PolyTime cRC (codecList codecClause3) (fun w =>
-      let q := step (mFn w.1.1) w.1.2 w.2
-      if decide (w.1.2 = q.1) && decide (w.2 = q.2) then []
-      else [Clause3.c2 ⟨offFn w.1.1 + w.1.2 * mFn w.1.1 + w.2, true⟩
-        ⟨offFn w.1.1 + q.1 * mFn w.1.1 + q.2, false⟩]) :=
-    polyTime_ite hCond (polyTime_const cRC (codecList codecClause3) [])
-      (polyTime_listCons hCl (polyTime_const cRC (codecList codecClause3) []))
-  let hRow := polyTime_listFlatMap hc_range hInner
-  let hGrid := polyTime_listFlatMap hr_range hRow
-  let hAll := polyTime_listFlatten (polyTime_repeatN copies hGrid)
+  let cNil := polyTime_const cRC (codecList codecClause3) []
+  let hInner := polyTime_ite (polyTime_boolAnd (polyTime_eq hr hq1) (polyTime_eq hc hq2))
+    cNil (polyTime_listCons hCl cNil)
+  let hAll := polyTime_listFlatten
+    (polyTime_repeatN copies (polyTime_listFlatMap hr_range (polyTime_listFlatMap hc_range hInner)))
   ⟨hAll.prog, fun e => by
     have hs := hAll.spec e
-    have hfl : ∀ (xs : List Nat) (l : List Clause3),
-        (xs.map fun _ => l).flatten = xs.flatMap fun _ => l := fun xs l => by
-      induction xs with
-      | nil => rfl
-      | cons _ t ih => simp only [List.map_cons, List.flatten_cons, List.flatMap_cons, ih]
-    have hgrid : expStepClauses (mFn e) (offFn e) copies (step (mFn e)) =
-        ((List.range copies).map fun _ =>
-          (List.range (mFn e)).flatMap fun r =>
-            (List.range (mFn e)).flatMap fun c =>
-              let q := step (mFn e) r c
-              if decide (r = q.1) && decide (c = q.2) then []
-              else [Clause3.c2 ⟨offFn e + r * mFn e + c, true⟩ ⟨offFn e + q.1 * mFn e + q.2, false⟩]).flatten :=
-      (hfl _ _).symm
-    rw [← hgrid] at hs
+    rw [← expStepClauses_eq_flatten (mFn e) (offFn e) copies (step (mFn e))] at hs
     exact hs⟩
 
 private def cnf3GGBlockSidePoly :
     PolyTime (codecProd codecCNF3Inst codecNat) codecNat
       (fun p => ggBlockSide (3 * p.1.clauses.length) (varOccCount p.1.clauses p.2)) :=
   let cXN := codecProd codecCNF3Inst codecNat
-  let hx : PolyTime cXN codecCNF3Inst Prod.fst := fstPoly _ _
+  let hx := fstPoly codecCNF3Inst codecNat
   let hBound := polyTime_natMul (polyTime_const cXN codecNat 3) (polyTime_listLen (polyTime_comp cnf3ClausesPoly hx))
   let hOcc := varOccCount_poly (polyTime_comp cnf3ClausesPoly hx) (sndPoly _ _)
   ggBlockSide_poly 3 1 hBound hOcc fun p => by
-    have hb := (cnf3Inst_size_bounds p.1).2
-    have hsz : (codecCNF3Inst.encode p.1).size ≤ ((codecProd codecCNF3Inst codecNat).encode p).size := by
-      simp only [codecProd, Val.size]; omega
+    have hb := (cnf3Inst_size_bounds p.1).2; have hsz := val_size_prod_fst codecCNF3Inst codecNat p
     simp only [Nat.pow_one]; omega
 
 private def cnf3GGBlockSizePoly :
@@ -2174,93 +2159,78 @@ private def prefixClauseOcc_poly :
     (polyTime_listCountP (polyTime_comp clause3LitsPoly hGet)
       (polyTime_eq (polyTime_comp litVarPoly (sndPoly (codecProd cEnv codecNat) codecLit)) hvGet)))
 
-private def max3SATToMax3SATB_poly :
-    PolyTime codecCNF3Inst (codecCNF3BInst ggSatBound) max3SATToMax3SATB :=
-  let hnv := cnf3NumVarsPoly; let hcls := cnf3ClausesPoly
-  let cXN := codecProd codecCNF3Inst codecNat
-  let hxXN : PolyTime cXN codecCNF3Inst Prod.fst := fstPoly _ _
-  let hvXN : PolyTime cXN codecNat Prod.snd := sndPoly _ _
-  let hOccXN := varOccCount_poly (polyTime_comp hcls hxXN) hvXN
-  let hmXN := cnf3GGBlockSidePoly; let hBlockSizeXN := cnf3GGBlockSizePoly
-  let hTotalVars : PolyTime codecCNF3Inst codecNat (fun x => ggTotalVars x.clauses x.numVars) :=
-    polyTime_listSum (polyTime_listMap
-      (polyTime_rangeBounded 1 1 hnv fun x => by have := (cnf3Inst_size_bounds x).1; simp; omega)
-      hBlockSizeXN)
+private lemma cnf3_numVars_cap (x : CNF3Inst) :
+    x.numVars ≤ 1 * ((codecCNF3Inst.encode x).size + 1) ^ 1 := by
+  have hb := (cnf3Inst_size_bounds x).1; simp only [Nat.one_mul, Nat.pow_one]; omega
+
+private lemma cnf3_clauses_cap (x : CNF3Inst) :
+    x.clauses.length ≤ 1 * ((codecCNF3Inst.encode x).size + 1) ^ 1 := by
+  have hb := (cnf3Inst_size_bounds x).2; simp only [Nat.one_mul, Nat.pow_one]; omega
+
+private lemma cnf3GGBlockSide_cap (p : CNF3Inst × Nat) :
+    ggBlockSide (3 * p.1.clauses.length) (varOccCount p.1.clauses p.2) ≤
+      3 * (((codecProd codecCNF3Inst codecNat).encode p).size + 1) ^ 1 := by
+  have h1 : ggBlockSide (3 * p.1.clauses.length) (varOccCount p.1.clauses p.2) ≤ 3 * p.1.clauses.length + 2 := by
+    dsimp only [ggBlockSide]; split_ifs
+    · omega
+    · set L := (List.range (3 * p.1.clauses.length + 3)).filter fun m =>
+          decide (2 ≤ m) && decide (varOccCount p.1.clauses p.2 ≤ m * m)
+      by_cases hne : L = []
+      · simp only [findGridSide, L, hne, List.getD_nil]; omega
+      · have hr := List.mem_range.mp (List.mem_filter.mp (list_getD_zero_mem hne)).1
+        exact le_trans (Nat.lt_succ_iff.mp hr) (by omega)
+  have hb := (cnf3Inst_size_bounds p.1).2
+  have hsz := val_size_prod_fst codecCNF3Inst codecNat p
+  simp only [Nat.pow_one]; omega
+
+private def rewriteClause_poly :
+    PolyTime (codecProd codecCNF3Inst codecNat) codecClause3
+      (fun p => rewriteClause p.1 p.2 (p.1.clauses.getD p.2 (.c1 ⟨0, false⟩))) :=
   let cRew := codecProd codecCNF3Inst codecNat
+  let hxXN := fstPoly codecCNF3Inst codecNat; let hvXN := sndPoly codecCNF3Inst codecNat
   let cRwEnv := codecProd cRew (codecProd codecLit codecNat)
-  let hRwLit : PolyTime cRwEnv codecLit (fun p => rewriteClauseLit p.1.1 p.1.2 p.2.2 p.2.1) :=
-    let hx' : PolyTime cRwEnv codecCNF3Inst (fun p => p.1.1) :=
-      polyTime_comp hxXN (fstPoly cRew (codecProd codecLit codecNat))
-    let hc' : PolyTime cRwEnv codecNat (fun p => p.1.2) :=
-      polyTime_comp hvXN (fstPoly cRew (codecProd codecLit codecNat))
-    let hl' : PolyTime cRwEnv codecLit (fun p => p.2.1) :=
-      polyTime_comp (fstPoly codecLit codecNat) (sndPoly cRew (codecProd codecLit codecNat))
-    let hk' : PolyTime cRwEnv codecNat (fun p => p.2.2) :=
-      polyTime_comp (sndPoly codecLit codecNat) (sndPoly cRew (codecProd codecLit codecNat))
+  let hRwLit :=
+    let hx' := polyTime_comp hxXN (fstPoly cRew (codecProd codecLit codecNat))
+    let hc' := polyTime_comp hvXN (fstPoly cRew (codecProd codecLit codecNat))
+    let hl' := polyTime_comp (fstPoly codecLit codecNat) (sndPoly cRew (codecProd codecLit codecNat))
+    let hk' := polyTime_comp (sndPoly codecLit codecNat) (sndPoly cRew (codecProd codecLit codecNat))
     let hvar := polyTime_comp litVarPoly hl'
-    let hOff : PolyTime cRwEnv codecNat (fun p => ggVarOffset p.1.1.clauses p.1.1.numVars p.2.1.var) :=
-      polyTime_comp (f := fun q : CNF3Inst × Nat => ggVarOffset q.1.clauses q.1.numVars q.2)
-        cnf3GGOffsetPoly (polyTime_pair hx' hvar)
-    let hPr : PolyTime cRwEnv codecNat (fun p => prefixClauseOcc p.1.1.clauses p.1.2 p.2.1.var) :=
-      polyTime_comp (f := fun q : CNF3Inst × Nat × Nat => prefixClauseOcc q.1.clauses q.2.1 q.2.2)
-        prefixClauseOcc_poly (polyTime_pair hx' (polyTime_pair hc' hvar))
-    polyTime_mkLit (polyTime_natAdd hOff (polyTime_natAdd hPr hk'))
-      (polyTime_comp litNegPoly hl')
+    let hOff := polyTime_comp (f := fun q : CNF3Inst × Nat => ggVarOffset q.1.clauses q.1.numVars q.2)
+      cnf3GGOffsetPoly (polyTime_pair hx' hvar)
+    let hPr := polyTime_comp (f := fun q : CNF3Inst × Nat × Nat => prefixClauseOcc q.1.clauses q.2.1 q.2.2)
+      prefixClauseOcc_poly (polyTime_pair hx' (polyTime_pair hc' hvar))
+    polyTime_mkLit (polyTime_natAdd hOff (polyTime_natAdd hPr hk')) (polyTime_comp litNegPoly hl')
+  let c0 := polyTime_const cRew codecNat 0; let c1 := polyTime_const cRew codecNat 1
   let hLitsAt := polyTime_comp clause3LitsPoly
-    (polyTime_listGetD (.c1 ⟨0, false⟩) (polyTime_comp hcls hxXN) hvXN)
+    (polyTime_listGetD (.c1 ⟨0, false⟩) (polyTime_comp cnf3ClausesPoly hxXN) hvXN)
   let hLenAt := polyTime_listLen hLitsAt
-  let hl1 := polyTime_listGetD ⟨0, false⟩ hLitsAt (polyTime_const _ codecNat 0)
-  let hl2 := polyTime_listGetD ⟨0, false⟩ hLitsAt (polyTime_const _ codecNat 1)
-  let hl3 := polyTime_listGetD ⟨0, false⟩ hLitsAt (polyTime_const _ codecNat 2)
-  let hv1 := polyTime_comp litVarPoly hl1
-  let hv2 := polyTime_comp litVarPoly hl2
+  let hl1 := polyTime_listGetD ⟨0, false⟩ hLitsAt c0
+  let hl2 := polyTime_listGetD ⟨0, false⟩ hLitsAt c1
+  let hl3 := polyTime_listGetD ⟨0, false⟩ hLitsAt (polyTime_const cRew codecNat 2)
+  let hv1 := polyTime_comp litVarPoly hl1; let hv2 := polyTime_comp litVarPoly hl2
   let hv3 := polyTime_comp litVarPoly hl3
-  let hi2 := polyTime_ite (polyTime_eq hv1 hv2) (polyTime_const _ codecNat 1) (polyTime_const _ codecNat 0)
-  let hi3 := polyTime_natAdd
-    (polyTime_ite (polyTime_eq hv1 hv3) (polyTime_const _ codecNat 1) (polyTime_const _ codecNat 0))
-    (polyTime_ite (polyTime_eq hv2 hv3) (polyTime_const _ codecNat 1) (polyTime_const _ codecNat 0))
-  let hr1 := polyTime_comp hRwLit (polyTime_pair (polyTime_id cRew) (polyTime_pair hl1 (polyTime_const _ codecNat 0)))
+  let hi2 := polyTime_ite (polyTime_eq hv1 hv2) c1 c0
+  let hi3 := polyTime_natAdd (polyTime_ite (polyTime_eq hv1 hv3) c1 c0) (polyTime_ite (polyTime_eq hv2 hv3) c1 c0)
+  let hr1 := polyTime_comp hRwLit (polyTime_pair (polyTime_id cRew) (polyTime_pair hl1 c0))
   let hr2 := polyTime_comp hRwLit (polyTime_pair (polyTime_id cRew) (polyTime_pair hl2 hi2))
   let hr3 := polyTime_comp hRwLit (polyTime_pair (polyTime_id cRew) (polyTime_pair hl3 hi3))
-  let hRewCl : PolyTime cRew codecClause3
-      (fun p => rewriteClause p.1 p.2 (p.1.clauses.getD p.2 (.c1 ⟨0, false⟩))) :=
-    let h' := polyTime_ite (polyTime_eq hLenAt (polyTime_const _ codecNat 1))
-      (polyTime_listCons hr1 (polyTime_const _ (codecList codecLit) []))
-      (polyTime_ite (polyTime_eq hLenAt (polyTime_const _ codecNat 2))
-        (polyTime_listCons hr1 (polyTime_listCons hr2 (polyTime_const _ (codecList codecLit) [])))
-        (polyTime_listCons hr1
-          (polyTime_listCons hr2 (polyTime_listCons hr3 (polyTime_const _ (codecList codecLit) [])))))
-    ⟨h'.prog, fun p => by
-      have hs := h'.spec p
-      cases hcl : p.1.clauses.getD p.2 (.c1 ⟨0, false⟩)
-      · simp only [hcl, Clause3.lits, List.length_cons, List.length_nil, List.getD_cons_zero,
-          Nat.zero_add, decide_true, ↓reduceIte, rewriteClause, codecClause3] at hs ⊢
-        exact hs
-      · simp only [hcl, Clause3.lits, List.length_cons, List.length_nil, List.getD_cons_zero,
-          List.getD_cons_succ, decide_true, ↓reduceIte, rewriteClause, codecClause3] at hs ⊢
-        exact hs
-      · simp only [hcl, Clause3.lits, List.length_cons, List.length_nil, List.getD_cons_zero,
-          List.getD_cons_succ, rewriteClause, codecClause3] at hs ⊢
-        exact hs⟩
-  let hOrigClauses := polyTime_listMap
-    (polyTime_rangeBounded 1 1 (polyTime_listLen hcls) fun x => by have := (cnf3Inst_size_bounds x).2; simp; omega)
-    hRewCl
-  let hmCap : ∀ p : CNF3Inst × Nat,
-      ggBlockSide (3 * p.1.clauses.length) (varOccCount p.1.clauses p.2) ≤
-        3 * ((cXN.encode p).size + 1) ^ 1 := fun p => by
-    have h1 : ggBlockSide (3 * p.1.clauses.length) (varOccCount p.1.clauses p.2) ≤ 3 * p.1.clauses.length + 2 := by
-      dsimp only [ggBlockSide]; split_ifs
-      · omega
-      · set L := (List.range (3 * p.1.clauses.length + 3)).filter fun m =>
-            decide (2 ≤ m) && decide (varOccCount p.1.clauses p.2 ≤ m * m)
-        by_cases hne : L = []
-        · simp [findGridSide, L, hne]
-        · have hr := List.mem_range.mp (List.mem_filter.mp (list_getD_zero_mem hne)).1
-          exact le_trans (Nat.lt_succ_iff.mp hr) (by omega)
-    have hb := (cnf3Inst_size_bounds p.1).2
-    have hsz : (codecCNF3Inst.encode p.1).size ≤ ((codecProd codecCNF3Inst codecNat).encode p).size := by
-      simp only [codecProd, Val.size]; omega
-    simp only [cXN, Nat.pow_one]; omega
+  let hNil := polyTime_const cRew (codecList codecLit) []
+  let h' := polyTime_ite (polyTime_eq hLenAt c1) (polyTime_listCons hr1 hNil)
+    (polyTime_ite (polyTime_eq hLenAt (polyTime_const cRew codecNat 2))
+      (polyTime_listCons hr1 (polyTime_listCons hr2 hNil))
+      (polyTime_listCons hr1 (polyTime_listCons hr2 (polyTime_listCons hr3 hNil))))
+  ⟨h'.prog, fun p => by
+    have hs := h'.spec p
+    cases hcl : p.1.clauses.getD p.2 (.c1 ⟨0, false⟩) <;>
+      simp only [hcl, Clause3.lits, List.length_cons, List.length_nil, List.getD_cons_zero,
+        List.getD_cons_succ, Nat.zero_add, decide_true, ↓reduceIte, rewriteClause, codecClause3] at hs ⊢ <;>
+      exact hs⟩
+
+private def expClausesForVar_poly :
+    PolyTime (codecProd codecCNF3Inst codecNat) (codecList codecClause3)
+      (fun p => expClausesForVar p.1 p.2) :=
+  let cXN := codecProd codecCNF3Inst codecNat
+  let hOccXN := varOccCount_poly (polyTime_comp cnf3ClausesPoly (fstPoly _ _)) (sndPoly _ _)
   let cStep := codecProd codecNat (codecProd codecNat codecNat)
   let hsm : PolyTime cStep codecNat (fun q => q.1) := ⟨.fst, fun _ => rfl⟩
   let hsr : PolyTime cStep codecNat (fun q => q.2.1) :=
@@ -2268,23 +2238,35 @@ private def max3SATToMax3SATB_poly :
   let hsc : PolyTime cStep codecNat (fun q => q.2.2) :=
     polyTime_comp (sndPoly codecNat codecNat) (sndPoly codecNat (codecProd codecNat codecNat))
   let htwo := polyTime_const cStep codecNat 2; let hone := polyTime_const cStep codecNat 1
-  let hStepT1 := expStepClauses_poly 3 1 54 hmXN cnf3GGOffsetPoly (step := fun m r c => ((r + 2 * c) % m, c))
-    (polyTime_pair (polyTime_natMod (polyTime_natAdd hsr (polyTime_natMul htwo hsc)) hsm) hsc) hmCap
-  let hStepT2 := expStepClauses_poly 3 1 54 hmXN cnf3GGOffsetPoly (step := fun m r c => (r, (c + 2 * r) % m))
-    (polyTime_pair hsr (polyTime_natMod (polyTime_natAdd hsc (polyTime_natMul htwo hsr)) hsm)) hmCap
-  let hStepSx := expStepClauses_poly 3 1 540 hmXN cnf3GGOffsetPoly (step := fun m r c => ((r + 1) % m, c))
-    (polyTime_pair (polyTime_natMod (polyTime_natAdd hsr hone) hsm) hsc) hmCap
-  let hStepSy := expStepClauses_poly 3 1 540 hmXN cnf3GGOffsetPoly (step := fun m r c => (r, (c + 1) % m))
-    (polyTime_pair hsr (polyTime_natMod (polyTime_natAdd hsc hone) hsm)) hmCap
-  let hExpVar : PolyTime cXN (codecList codecClause3) (fun p => expClausesForVar p.1 p.2) :=
-    let h := polyTime_ite (polyTime_natLe hOccXN (polyTime_const cXN codecNat 1))
-      (polyTime_const cXN (codecList codecClause3) [])
-      (polyTime_listAppend (polyTime_listAppend (polyTime_listAppend hStepT1 hStepT2) hStepSx) hStepSy)
-    ⟨h.prog, fun p => by
-      dsimp only [expClausesForVar]
-      by_cases h1 : varOccCount p.1.clauses p.2 ≤ 1 <;> simpa [h1] using h.spec p⟩
+  let hStepT1 := expStepClauses_poly 3 1 54 cnf3GGBlockSidePoly cnf3GGOffsetPoly
+    (step := fun m r c => ((r + 2 * c) % m, c))
+    (polyTime_pair (polyTime_natMod (polyTime_natAdd hsr (polyTime_natMul htwo hsc)) hsm) hsc) cnf3GGBlockSide_cap
+  let hStepT2 := expStepClauses_poly 3 1 54 cnf3GGBlockSidePoly cnf3GGOffsetPoly
+    (step := fun m r c => (r, (c + 2 * r) % m))
+    (polyTime_pair hsr (polyTime_natMod (polyTime_natAdd hsc (polyTime_natMul htwo hsr)) hsm)) cnf3GGBlockSide_cap
+  let hStepSx := expStepClauses_poly 3 1 540 cnf3GGBlockSidePoly cnf3GGOffsetPoly
+    (step := fun m r c => ((r + 1) % m, c))
+    (polyTime_pair (polyTime_natMod (polyTime_natAdd hsr hone) hsm) hsc) cnf3GGBlockSide_cap
+  let hStepSy := expStepClauses_poly 3 1 540 cnf3GGBlockSidePoly cnf3GGOffsetPoly
+    (step := fun m r c => (r, (c + 1) % m))
+    (polyTime_pair hsr (polyTime_natMod (polyTime_natAdd hsc hone) hsm)) cnf3GGBlockSide_cap
+  let h := polyTime_ite (polyTime_natLe hOccXN (polyTime_const cXN codecNat 1))
+    (polyTime_const cXN (codecList codecClause3) [])
+    (polyTime_listAppend (polyTime_listAppend (polyTime_listAppend hStepT1 hStepT2) hStepSx) hStepSy)
+  ⟨h.prog, fun p => by
+    have hs := h.spec p
+    dsimp only [expClausesForVar] at hs ⊢
+    by_cases h1 : varOccCount p.1.clauses p.2 ≤ 1 <;> simp [h1] at hs ⊢ <;> exact hs⟩
+
+private def max3SATToMax3SATB_poly :
+    PolyTime codecCNF3Inst (codecCNF3BInst ggSatBound) max3SATToMax3SATB :=
+  let hTotalVars : PolyTime codecCNF3Inst codecNat (fun x => ggTotalVars x.clauses x.numVars) :=
+    polyTime_listSum (polyTime_listMap (polyTime_rangeBounded 1 1 cnf3NumVarsPoly cnf3_numVars_cap)
+      cnf3GGBlockSizePoly)
+  let hOrigClauses := polyTime_listMap
+    (polyTime_rangeBounded 1 1 (polyTime_listLen cnf3ClausesPoly) cnf3_clauses_cap) rewriteClause_poly
   let hExpAll := polyTime_listFlatMap
-    (polyTime_rangeBounded 1 1 hnv fun x => by have := (cnf3Inst_size_bounds x).1; simp; omega) hExpVar
+    (polyTime_rangeBounded 1 1 cnf3NumVarsPoly cnf3_numVars_cap) expClausesForVar_poly
   let hInst := polyTime_mkCNF3 13 1 (fun x => max3SATToMax3SATB_vars_lt x) hTotalVars
     (polyTime_listAppend hOrigClauses hExpAll) (fun x => by
       have h1 := ggTotalVars_le_twelve_mul x.clauses x.numVars x.vars_lt
@@ -2417,15 +2399,9 @@ private lemma ggLiftSol_eval_all (x : CNF3Inst) (a : List Bool) :
       rw [hl p.1.var _ hv (by omega)]
     have heq_cls : ((List.range x.clauses.length).map fun cIdx =>
         (rewriteClause x cIdx (x.clauses.getD cIdx (.c1 ⟨0, false⟩))).eval (ggLiftSol x a)) =
-        x.clauses.map (Clause3.eval a) := List.ext_getElem? fun i => by
-      by_cases hi : i < x.clauses.length
-      · simp only [List.getElem?_map, List.getElem?_range hi, Option.map_some, List.getElem?_eq_getElem hi,
-          Option.some.injEq, hev i hi]
-        congr 1; simp [hi]
-      · have hge := Nat.le_of_not_lt hi
-        have h1 : (List.range x.clauses.length)[i]? = none := List.getElem?_eq_none (by simpa using hge)
-        have h2 : x.clauses[i]? = none := List.getElem?_eq_none hge
-        simp [List.getElem?_map, h1, h2]
+        x.clauses.map (Clause3.eval a) := by
+      rw [list_map_eq_range_map_getD x.clauses (.c1 ⟨0, false⟩) (Clause3.eval a)]
+      exact List.map_congr_left fun i hi => hev i (List.mem_range.mp hi)
     have hcp : ∀ {α : Type} (xs : List α) (p : α → Bool),
         xs.countP p = ((xs.map p).map Bool.toNat).sum := fun xs p => by
       induction xs with | nil => simp | cons hd _ ih => simp [List.countP_cons, ih]; cases p hd <;> simp [Nat.add_comm]
@@ -2434,32 +2410,21 @@ private lemma ggLiftSol_eval_all (x : CNF3Inst) (a : List Bool) :
       ((List.range x.numVars).flatMap (expClausesForVar x)).length := by
     rw [List.countP_eq_length]; intro cl hcl
     simp only [List.mem_flatMap, List.mem_range] at hcl; rcases hcl with ⟨v, hv, hcl⟩
-    dsimp only [expClausesForVar] at hcl; split_ifs at hcl with h1
-    · simp at hcl
-    · set m := ggBlockSide (3 * x.clauses.length) (varOccCount x.clauses v)
-      have hm_eq : m * m = ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses v) := rfl
-      have hm_pos : 0 < m := ggBlockSide_pos (varOccCount_le_three_mul x.clauses v)
-      have hexp_sat : ∀ copies step, (∀ r c, r < m → c < m → (step r c).1 < m ∧ (step r c).2 < m) →
-          cl ∈ expStepClauses m (ggVarOffset x.clauses x.numVars v) copies step → cl.eval (ggLiftSol x a) = true :=
-        fun copies step hst hcl' => by
-          simp only [expStepClauses, List.mem_flatMap, List.mem_range] at hcl'
-          rcases hcl' with ⟨_, _, r, hr, c, hc, hm⟩; split_ifs at hm with hs
-          · simp at hm
-          · simp only [List.mem_singleton] at hm; subst hm
-            have hrc : r * m + c < ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses v) := by
-              rw [← hm_eq]; nlinarith
-            have hs' := hst r c hr hc
-            have hqc : (step r c).1 * m + (step r c).2 <
-                ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses v) := by
-              rw [← hm_eq]; nlinarith [hs'.1, hs'.2]
-            simp only [Clause3.eval, Clause3.toTriple, Lit.eval]
-            rw [Nat.add_assoc, Nat.add_assoc, hl v _ hv hrc, hl v _ hv hqc]; cases a.getD v false <;> rfl
-      simp only [List.mem_append] at hcl
-      rcases hcl with ((hcl | hcl) | hcl) | hcl
-      · exact hexp_sat 54 _ (fun _ c _ hc => ⟨Nat.mod_lt _ hm_pos, hc⟩) hcl
-      · exact hexp_sat 54 _ (fun r _ hr _ => ⟨hr, Nat.mod_lt _ hm_pos⟩) hcl
-      · exact hexp_sat 540 _ (fun _ c _ hc => ⟨Nat.mod_lt _ hm_pos, hc⟩) hcl
-      · exact hexp_sat 540 _ (fun r _ hr _ => ⟨hr, Nat.mod_lt _ hm_pos⟩) hcl
+    rcases expClausesForVar_mem_spec x v cl hcl with ⟨_, step, hst, hcl'⟩
+    set m := ggBlockSide (3 * x.clauses.length) (varOccCount x.clauses v)
+    have hm_eq : m * m = ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses v) := rfl
+    simp only [expStepClauses, List.mem_flatMap, List.mem_range] at hcl'
+    rcases hcl' with ⟨_, _, r, hr, c, hc, hm⟩; split_ifs at hm with hs
+    · simp at hm
+    · simp only [List.mem_singleton] at hm; subst hm
+      have hrc : r * m + c < ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses v) := by
+        rw [← hm_eq]; exact grid_flat_lt hr hc
+      have hs' := hst r c hr hc
+      have hqc : (step r c).1 * m + (step r c).2 <
+          ggBlockSize (3 * x.clauses.length) (varOccCount x.clauses v) := by
+        rw [← hm_eq]; exact grid_flat_lt hs'.1 hs'.2
+      simp only [Clause3.eval, Clause3.toTriple, Lit.eval]
+      rw [Nat.add_assoc, Nat.add_assoc, hl v _ hv hrc, hl v _ hv hqc]; cases a.getD v false <;> rfl
   dsimp only [max3SATToMax3SATB, max3SATToMax3SATBClauses]; rw [List.countP_append, hrew, hexp]
 
 private def ggMajPullback (x : CNF3Inst) (y : List Bool) : List Bool :=
@@ -2489,7 +2454,8 @@ private def ggMajPullback_poly :
     have hsz : (codecCNF3Inst.encode q.1.1).size ≤ ((codecProd cXY codecNat).encode q).size := by
       simp only [cXY, codecProd, Val.size]; omega
     have hsq : ((codecProd cXY codecNat).encode q).size + 1 ≤
-        (((codecProd cXY codecNat).encode q).size + 1) ^ 2 := by nlinarith
+        (((codecProd cXY codecNat).encode q).size + 1) ^ 2 := by
+      rw [Nat.pow_two]; exact Nat.le_mul_self _
     exact le_trans hle (by omega)
   let hOffW : PolyTime (codecProd cXYV codecNat) codecNat
       (fun w => ggVarOffset w.1.1.1.clauses w.1.1.1.numVars w.1.2) :=
@@ -2508,7 +2474,7 @@ private def ggMajPullback_poly :
 private lemma list_map_range_sum (k : Nat) (g : Nat → Nat) :
     ((List.range k).map g).sum = ∑ i ∈ Finset.range k, g i := by
   induction k with
-  | zero => simp
+  | zero => simp only [List.range_zero, List.map_nil, List.sum_nil, Finset.range_zero, Finset.sum_empty]
   | succ k ih =>
       rw [List.range_succ, List.map_append, List.map_singleton, List.sum_append,
         List.sum_singleton, Finset.sum_range_succ, ih]
@@ -2517,7 +2483,7 @@ private lemma list_map_range_mul_sum (k m : Nat) (g : Nat → Nat) :
     ((List.range (k * m)).map g).sum =
       ((List.range k).map fun r => ((List.range m).map fun c => g (r * m + c)).sum).sum := by
   induction k with
-  | zero => simp
+  | zero => simp only [Nat.zero_mul, List.range_zero, List.map_nil, List.sum_nil]
   | succ k ih =>
       rw [Nat.succ_mul, List.range_add, List.map_append, List.sum_append, List.range_succ,
         List.map_append, List.map_singleton, List.sum_append, List.sum_singleton, ih]
@@ -2526,7 +2492,11 @@ private lemma list_map_range_mul_sum (k m : Nat) (g : Nat → Nat) :
 private lemma countP_eq_sum_range {p : Nat → Bool} {n : Nat} :
     (List.range n).countP p = ((List.range n).map fun j => (p j).toNat).sum := by
   have haux : ∀ xs : List Nat, xs.countP p = (xs.map fun j => (p j).toNat).sum := fun xs => by
-    induction xs with | nil => simp | cons a t ih => simp [List.countP_cons, ih]; cases p a <;> simp [Nat.add_comm]
+    induction xs with
+    | nil => simp only [List.countP_nil, List.map_nil, List.sum_nil]
+    | cons a t ih =>
+        simp only [List.countP_cons, List.map_cons, List.sum_cons, ih]
+        cases p a <;> simp [Nat.add_comm]
   exact haux (List.range n)
 
 private lemma countP_range_mono {p : Nat → Bool} {a b : Nat} (hab : a ≤ b) :
@@ -2536,11 +2506,17 @@ private lemma countP_range_mono {p : Nat → Bool} {a b : Nat} (hab : a ≤ b) :
 
 private lemma countP_compl_add (xs : List Bool) :
     xs.countP (fun b => b) + xs.countP (fun b => !b) = xs.length := by
-  induction xs with | nil => simp | cons b t ih => cases b <;> simp <;> omega
+  induction xs with
+  | nil => simp only [List.countP_nil, add_zero, List.length_nil]
+  | cons b t ih =>
+      cases b <;> simp only [List.countP_cons, Bool.false_eq_true, Bool.not_false, Bool.not_true,
+        ↓reduceIte, List.length_cons] <;> omega
 
 private lemma countP_flatMap_eq_sum {α β : Type} (xs : List α) (f : α → List β) (p : β → Bool) :
     (xs.flatMap f).countP p = (xs.map fun a => (f a).countP p).sum := by
-  induction xs with | nil => simp | cons a t ih => simp [List.flatMap_cons, List.countP_append, ih]
+  induction xs with
+  | nil => simp only [List.flatMap_nil, List.countP_nil, List.map_nil, List.sum_nil]
+  | cons a t ih => simp only [List.flatMap_cons, List.countP_append, List.map_cons, List.sum_cons, ih]
 
 private lemma expStepClauses_unsat_eq {m off copies : Nat} [NeZero m]
     (step : Grid m → Grid m) (stepN : Nat → Nat → Nat × Nat)
@@ -2567,7 +2543,7 @@ private lemma expStepClauses_unsat_eq {m off copies : Nat} [NeZero m]
       · simp only [hloop, Bool.false_eq_true, ↓reduceIte, List.countP_cons, List.countP_nil, Nat.zero_add,
           Clause3.eval, Clause3.toTriple, Lit.eval, Bool.not_or, A, Nat.add_assoc]
         cases y.getD (off + (r.val * m + c.val)) false <;>
-          cases y.getD (off + ((step (r, c)).1.val * m + (step (r, c)).2.val)) false <;> simp
+          cases y.getD (off + ((step (r, c)).1.val * m + (step (r, c)).2.val)) false <;> rfl
     have houter : (List.range m).map (fun r => ((List.range m).flatMap fun c =>
         let q := stepN r c; if decide (r = q.1) && decide (c = q.2) then []
         else [Clause3.c2 ⟨off + r * m + c, true⟩ ⟨off + q.1 * m + q.2, false⟩]).countP (fun cl => !cl.eval y)) =
@@ -2584,7 +2560,11 @@ private lemma expStepClauses_unsat_eq {m off copies : Nat} [NeZero m]
     by_cases hi : i < copies
     · simp only [List.getElem?_map, List.getElem?_range hi, Option.map_some, List.getElem?_replicate, hi, ↓reduceIte]
       exact congrArg some hone
-    · simp [hi]
+    · have hge := Nat.le_of_not_lt hi
+      have h1 : (List.range copies)[i]? = none := List.getElem?_eq_none (by rw [List.length_range]; exact hge)
+      have h2 : (List.replicate copies (ggDirCut step A))[i]? = none :=
+        List.getElem?_eq_none (by rw [List.length_replicate]; exact hge)
+      simp only [List.getElem?_map, h1, h2, Option.map_none]
   rw [hconst, List.sum_replicate, smul_eq_mul]
 
 private lemma gg_var_slot_discrepancy_le (x : CNF3Inst) (y : List Bool) (v : Nat) (hv : v < x.numVars) :
@@ -2596,14 +2576,14 @@ private lemma gg_var_slot_discrepancy_le (x : CNF3Inst) (y : List Bool) (v : Nat
   set t := (List.range b).countP fun j => y.getD (off + j) false; set bit := decide (b < 2 * t)
   have hbit_eq : (ggMajPullback x y).getD v false = bit := by
     dsimp only [ggMajPullback]; rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range hv]
-    simp [bit, off, b, t, ggBlockSize, m, occ]
+    rfl
   rw [hbit_eq]
   have hocc_le_b : occ ≤ b := ggBlockSize_ge_occ (varOccCount_le_three_mul x.clauses v)
   have hstep1 := countP_range_mono (p := fun j => y.getD (off + j) false != bit) hocc_le_b
-  have ht_le_b : t ≤ b := by simpa [t] using List.countP_le_length (l := List.range b)
+  have ht_le_b : t ≤ b := by simpa only [List.length_range] using List.countP_le_length (l := List.range b)
   have hstep2 : (List.range b).countP (fun j => y.getD (off + j) false != bit) = min t (b - t) := by
     by_cases hbt : bit = true
-    · have hlt : b < 2 * t := of_decide_eq_true (by simpa [bit] using hbt)
+    · have hlt : b < 2 * t := of_decide_eq_true (by simpa only [bit] using hbt)
       have hc : (List.range b).countP (fun j => y.getD (off + j) false != true) =
           (List.range b).countP (fun j => !y.getD (off + j) false) := by
         congr 1; ext j; cases y.getD (off + j) false <;> rfl
@@ -2612,14 +2592,14 @@ private lemma gg_var_slot_discrepancy_le (x : CNF3Inst) (y : List Bool) (v : Nat
         simpa only [List.length_map, List.length_range, List.countP_map, Function.comp_def] using
           countP_compl_add ((List.range b).map fun j => y.getD (off + j) false)
       rw [hbt, hc]; change _ = min t (b - t); omega
-    · have hle : 2 * t ≤ b := Nat.le_of_not_lt (by simpa [bit] using hbt)
+    · have hle : 2 * t ≤ b := Nat.le_of_not_lt fun h => hbt (by dsimp only [bit]; exact decide_eq_true h)
       have hbf : bit = false := Bool.eq_false_iff.mpr hbt
       have hc : (List.range b).countP (fun j => y.getD (off + j) false != false) = t := by
         dsimp only [t]; congr 1; ext j; cases y.getD (off + j) false <;> rfl
       rw [hbf, hc]; omega
   refine le_trans hstep1 (le_trans (le_of_eq hstep2) ?_); dsimp only [expClausesForVar]
   by_cases h1 : occ ≤ 1
-  · have hb1 : b = 1 := by simp [b, m, ggBlockSide, h1]
+  · have hb1 : b = 1 := by simp only [b, m, ggBlockSide, h1, ↓reduceIte, mul_one]
     rw [hb1] at ht_le_b ⊢; omega
   · have hn1 : ¬(occ ≤ 1) := h1; simp only [occ] at hn1 ⊢; simp only [hn1, ↓reduceIte]
     have hm2 : 2 ≤ m := by
@@ -2643,13 +2623,16 @@ private lemma gg_var_slot_discrepancy_le (x : CNF3Inst) (y : List Bool) (v : Nat
       refine Finset.sum_congr rfl fun r _ => by simp only [r.isLt, ↓reduceDIte, Fin.eta]
     have hexp_cut := gg_expander_cut hm2 A; rw [← ht_card, sq] at hexp_cut
     have hT1 := expStepClauses_unsat_eq (m := m) (off := off) (copies := 54) ggT1 (fun r c => ((r + 2 * c) % m, c))
-      (fun r c => Prod.ext (by simp [ggT1, Fin.val_add, Fin.val_mul, Nat.add_mod, Nat.mul_mod]) rfl) y
+      (fun r c => Prod.ext (by simp [ggT1, Fin.val_add, Fin.val_mul]) rfl) y
     have hT2 := expStepClauses_unsat_eq (m := m) (off := off) (copies := 54) ggT2 (fun r c => (r, (c + 2 * r) % m))
-      (fun r c => Prod.ext rfl (by simp [ggT2, Fin.val_add, Fin.val_mul, Nat.add_mod, Nat.mul_mod])) y
+      (fun r c => Prod.ext rfl (by simp [ggT2, Fin.val_add, Fin.val_mul])) y
+    have hS_step : ∀ a : Fin m, (a + 1).val = (a.val + 1) % m := fun a => by
+      have h1 : (1 : Fin m).val = 1 := Nat.mod_eq_of_lt (Nat.lt_of_lt_of_le (by decide) hm2)
+      rw [Fin.val_add, h1]
     have hSx := expStepClauses_unsat_eq (m := m) (off := off) (copies := 540) ggSx (fun r c => ((r + 1) % m, c))
-      (fun r c => Prod.ext (by simp [ggSx, Fin.val_add, Nat.add_mod]) rfl) y
+      (fun r c => Prod.ext (hS_step r).symm rfl) y
     have hSy := expStepClauses_unsat_eq (m := m) (off := off) (copies := 540) ggSy (fun r c => (r, (c + 1) % m))
-      (fun r c => Prod.ext rfl (by simp [ggSy, Fin.val_add, Nat.add_mod])) y
+      (fun r c => Prod.ext rfl (hS_step c).symm) y
     simp only [List.countP_append]; change _ ≤ _
     rw [show ggBlockSide (3 * x.clauses.length) (varOccCount x.clauses v) = m from rfl,
       show ggVarOffset x.clauses x.numVars v = off from rfl, hT1, hT2, hSx, hSy]
@@ -2672,7 +2655,10 @@ private lemma gg_orig_discrepancy_le (x : CNF3Inst) (y : List Bool) :
     simp only [badClauses, Finset.mem_filter, Finset.mem_range] at hcIdx
     rcases hcIdx with ⟨hc, hrew, hfa⟩
     set cl := x.clauses.getD cIdx (.c1 ⟨0, false⟩)
-    have hcl_mem : cl ∈ x.clauses := by rw [show cl = x.clauses[cIdx] by simp [cl, hc]]; exact List.getElem_mem hc
+    have hcl_mem : cl ∈ x.clauses := by
+      rw [show cl = x.clauses[cIdx] by simp only [cl, List.getD_eq_getElem?_getD,
+        List.getElem?_eq_getElem hc, Option.getD_some]]
+      exact List.getElem_mem hc
     by_contra hnone; push Not at hnone
     have hev := rewriteClause_eval_eq x cIdx cl a y fun p hp => by
       have hv := x.vars_lt cl hcl_mem p.1 (clauseSlotOffsets_mem cl p hp)
@@ -2697,12 +2683,12 @@ private lemma gg_orig_discrepancy_le (x : CNF3Inst) (y : List Bool) :
         have hc1' := Finset.mem_range.mp (Finset.mem_filter.mp hc1).1
         have hc2' := Finset.mem_range.mp (Finset.mem_filter.mp hc2).1
         have hs1 := (hslot_wit c1 hc1).choose_spec; have hs2 := (hslot_wit c2 hc2).choose_spec
-        have h1f : c1 ∈ badClauses := hc1; have h2f : c2 ∈ badClauses := hc2
-        simp only [wit, h1f, h2f, ↓reduceDIte] at heq
+        have hcf1 : c1 ∈ badClauses := hc1; have hcf2 : c2 ∈ badClauses := hc2
+        simp only [wit, hcf1, hcf2, ↓reduceDIte] at heq
         rcases Sigma.ext_iff.mp heq with ⟨hvar_eq, hpos_heq⟩
         have hpos_eq := eq_of_heq hpos_heq; dsimp only at hvar_eq hpos_eq
-        have hlit_eq : (rewriteClauseLit x c1 (hslot_wit c1 h1f).choose.2 (hslot_wit c1 h1f).choose.1).var =
-            (rewriteClauseLit x c2 (hslot_wit c2 h2f).choose.2 (hslot_wit c2 h2f).choose.1).var := by
+        let p1 := (hslot_wit c1 hc1).choose; let p2 := (hslot_wit c2 hc2).choose
+        have hlit_eq : (rewriteClauseLit x c1 p1.2 p1.1).var = (rewriteClauseLit x c2 p2.2 p2.1).var := by
           dsimp only [rewriteClauseLit]; rw [hpos_eq, hvar_eq]
         exact (ggSlot_inj x c1 c2 hc1' hc2' _ _ _ _
           (clauseSlotOffsets_mem _ _ hs1.1) (clauseSlotOffsets_mem _ _ hs2.1)
@@ -2725,18 +2711,12 @@ private lemma gg_orig_discrepancy_le (x : CNF3Inst) (y : List Bool) :
           (x.clauses.getD cIdx (.c1 ⟨0, false⟩)).eval a).countP (fun b => b) := by
       rw [show x.clauses.countP (Clause3.eval a) = (x.clauses.map (Clause3.eval a)).countP (fun b => b) by
         rw [List.countP_map]; rfl]
-      congr 1; refine List.ext_getElem? fun i => ?_
-      by_cases hi : i < x.clauses.length
-      · simp [hi]
-      · have hge := Nat.le_of_not_lt hi
-        have h1 : (List.range x.clauses.length)[i]? = none := List.getElem?_eq_none (by simpa using hge)
-        have h2 : x.clauses[i]? = none := List.getElem?_eq_none hge
-        simp [h1, h2]
+      rw [list_map_eq_range_map_getD x.clauses (.c1 ⟨0, false⟩) (Clause3.eval a)]
     rw [hsat_a, List.countP_map, List.countP_map, countP_eq_sum_range, countP_eq_sum_range,
       list_map_range_sum, list_map_range_sum, Finset.card_eq_sum_ones, Finset.sum_filter, ← Finset.sum_add_distrib]
     refine Finset.sum_le_sum fun i _ => ?_; dsimp only [Function.comp]
     cases (rewriteClause x i (x.clauses.getD i (.c1 ⟨0, false⟩))).eval y <;>
-      cases (x.clauses.getD i (.c1 ⟨0, false⟩)).eval a <;> simp
+      cases (x.clauses.getD i (.c1 ⟨0, false⟩)).eval a <;> decide
   omega
 
 private lemma optVal_le_clauses_max3SAT (x : CNF3Inst) : max3SAT.optVal x ≤ x.clauses.length :=
@@ -2752,14 +2732,15 @@ def py91_max3sat_to_max3satB : LReduction max3SAT (max3SATB ggSatBound) 28514 1 
   f_poly := max3SATToMax3SATB_poly
   g := ggMajPullback
   g_poly := ggMajPullback_poly
-  g_valid x y _ := by simp [max3SAT, ggMajPullback]
+  g_valid x y _ := by simp only [max3SAT, ggMajPullback, List.length_map, List.length_range, decide_true]
   opt_bound x := by
     have hx : max3SAT.optVal x ≤ x.clauses.length := optVal_le_clauses_max3SAT x
     have hopt_le := optVal_le_clauses_max3SAT (max3SATToMax3SATB x).val
     have hlen := max3SATToMax3SATB_clauses_len_le x
     have hhalf := optVal_max3SAT_ge_half_clauses x
     have hopt_eq : (max3SATB ggSatBound).optVal (max3SATToMax3SATB x) =
-        max3SAT.optVal (max3SATToMax3SATB x).val := by simp [max3SATB, MaxOptProblem.optVal, restrictProblem]
+        max3SAT.optVal (max3SATToMax3SATB x).val := by
+      simp only [max3SATB, MaxOptProblem.optVal, restrictProblem]
     have hnat : (max3SATB ggSatBound).optVal (max3SATToMax3SATB x) ≤ 28514 * max3SAT.optVal x := by omega
     exact_mod_cast hnat
   gap_bound x y hy := by
@@ -2768,7 +2749,8 @@ def py91_max3sat_to_max3satB : LReduction max3SAT (max3SATB ggSatBound) 28514 1 
     rcases ha_att with ⟨a_opt, ha_val, ha_eq⟩
     dsimp only [max3SAT] at a_opt ha_eq
     have ha_lift_val : (max3SATB ggSatBound).valid (max3SATToMax3SATB x) (ggLiftSol x a_opt) = true := by
-      simp [max3SATB, restrictProblem, max3SAT, (ggLiftSol_spec x a_opt).1, max3SATToMax3SATB]
+      simp only [max3SATB, restrictProblem, max3SAT, (ggLiftSol_spec x a_opt).1, max3SATToMax3SATB,
+        decide_true]
     have hopt_lb : max3SAT.optVal x + ((List.range x.numVars).flatMap (expClausesForVar x)).length ≤
         (max3SATB ggSatBound).optVal (max3SATToMax3SATB x) := by
       have h1 := (max3SATB ggSatBound).val_le_optVal ha_lift_val
@@ -2788,7 +2770,7 @@ def py91_max3sat_to_max3satB : LReduction max3SAT (max3SATB ggSatBound) 28514 1 
       rw [List.countP_append, List.countP_map, List.countP_map]; rfl
     have hdisc := gg_orig_discrepancy_le x y
     have hva : max3SAT.val x (ggMajPullback x y) ≤ max3SAT.optVal x :=
-      max3SAT.val_le_optVal (by simp [max3SAT, ggMajPullback])
+      max3SAT.val_le_optVal (by simp only [max3SAT, ggMajPullback, List.length_map, List.length_range, decide_true])
     have hvy : (max3SATB ggSatBound).val (max3SATToMax3SATB x) y ≤
         (max3SATB ggSatBound).optVal (max3SATToMax3SATB x) :=
       (max3SATB ggSatBound).val_le_optVal hy
@@ -2838,7 +2820,9 @@ private lemma list_countP_eq_finset_range_card (xs : List Bool) (n : Nat) (hn : 
   have hs' : ∀ ys : List Bool,
       ys.countP (fun b => b) = ((List.range ys.length).map fun i => (ys.getD i false).toNat).sum :=
     fun ys => by
-      induction ys with | nil => simp | cons a t ih =>
+      induction ys with
+      | nil => simp only [List.countP_nil, List.length_nil, List.range_zero, List.map_nil, List.sum_nil]
+      | cons a t ih =>
         simp only [List.countP_cons, List.length_cons, List.range_succ_eq_map, List.map_cons,
           List.sum_cons, List.getD_cons_zero]
         have hshift : List.map (fun i => Bool.toNat ((a :: t).getD i false))
@@ -2852,11 +2836,7 @@ private lemma list_map_eq_range_getD {α : Type} (xs : List α) (d : α) (f : α
     xs.countP f = ((Finset.range xs.length).filter fun i => f (xs.getD i d) = true).card := by
   rw [show xs.countP f = ((List.range xs.length).map fun i => f (xs.getD i d)).countP (fun b => b) by
     rw [show xs.countP f = (xs.map f).countP (fun b => b) by rw [List.countP_map]; rfl]
-    congr 1; refine List.ext_getElem? fun i => ?_
-    by_cases hi : i < xs.length <;> [simp [hi]; (
-      have hge := Nat.le_of_not_lt hi
-      have h1 : (List.range xs.length)[i]? = none := List.getElem?_eq_none (by simpa using hge)
-      have h2 : xs[i]? = none := List.getElem?_eq_none hge; simp [h1, h2])]]
+    rw [list_map_eq_range_map_getD xs d f]]
   rw [List.countP_map, countP_eq_sum_range, list_map_range_sum, Finset.card_eq_sum_ones, Finset.sum_filter]
   refine Finset.sum_congr rfl fun i _ => ?_; dsimp only [Function.comp]; cases f (xs.getD i d) <;> rfl
 
@@ -2878,10 +2858,8 @@ private def sat3LitAt_poly {γ : Type} {cg : ValCodec γ} {xFn : γ → CNF3Inst
       (polyTime_snd (polyTime_snd htri)))
   ⟨h.prog, fun e => by
     have hp := h.spec e; dsimp only [sat3LitAt]
-    rcases (by omega : uFn e % 3 = 0 ∨ uFn e % 3 = 1 ∨ uFn e % 3 = 2) with hm | hm | hm
-    · simp [hm, litAt3] at hp ⊢; exact hp
-    · simp [hm, litAt3] at hp ⊢; exact hp
-    · simp [hm, litAt3] at hp ⊢; exact hp⟩
+    rcases (by omega : uFn e % 3 = 0 ∨ uFn e % 3 = 1 ∨ uFn e % 3 = 2) with hm | hm | hm <;>
+      simp [hm, litAt3] at hp ⊢ <;> exact hp⟩
 
 private def sat3Conflict (x : CNF3Inst) (u v : Nat) : Bool :=
   let lu := sat3LitAt x u; let lv := sat3LitAt x v
@@ -2889,8 +2867,9 @@ private def sat3Conflict (x : CNF3Inst) (u v : Nat) : Bool :=
 
 private lemma sat3Conflict_symm (x : CNF3Inst) (u v : Nat) :
     sat3Conflict x u v = sat3Conflict x v u := by
-  dsimp only [sat3Conflict]; simp only [eq_comm]
-  cases (sat3LitAt x u).neg <;> cases (sat3LitAt x v).neg <;> simp
+  dsimp only [sat3Conflict]
+  cases h1 : (sat3LitAt x u).neg <;> cases h2 : (sat3LitAt x v).neg <;>
+    simp [eq_comm]
 
 private def sat3Conflict_poly :
     PolyTime (codecProd codecCNF3Inst (codecProd codecNat codecNat)) codecBool
@@ -2904,7 +2883,8 @@ private def sat3Conflict_poly :
       (polyTime_boolNot (polyTime_eq (polyTime_comp litNegPoly hlu) (polyTime_comp litNegPoly hlv))))
   ⟨h.prog, fun q => by
     have hs := h.spec q; dsimp only [sat3Conflict]
-    by_cases hneg : (sat3LitAt q.1 q.2.1).neg = (sat3LitAt q.1 q.2.2).neg <;> simp [hneg] at hs ⊢ <;> exact hs⟩
+    cases h1 : (sat3LitAt q.1 q.2.1).neg <;> cases h2 : (sat3LitAt q.1 q.2.2).neg <;>
+      simp [h1, h2] at hs ⊢ <;> exact hs⟩
 
 private def sat3ConflictEdges (x : CNF3Inst) : List (Nat × Nat) :=
   let n := 3 * x.clauses.length
@@ -2921,10 +2901,9 @@ private lemma sat3LitAt_mem (x : CNF3Inst) (u : Nat) :
     sat3LitAt x u ∈ (x.clauses.getD (u / 3) (.c1 ⟨0, false⟩)).lits := by
   dsimp only [sat3LitAt]
   cases hcl : x.clauses.getD (u / 3) (.c1 ⟨0, false⟩) <;>
-    (rcases (by omega : u % 3 = 0 ∨ u % 3 = 1 ∨ u % 3 = 2) with hm | hm | hm
-     · simp [hm, litAt3, Clause3.toTriple, Clause3.lits]
-     · simp [hm, litAt3, Clause3.toTriple, Clause3.lits]
-     · simp [hm, litAt3, Clause3.toTriple, Clause3.lits])
+    rcases (by omega : u % 3 = 0 ∨ u % 3 = 1 ∨ u % 3 = 2) with hm | hm | hm <;>
+    simp only [hm, litAt3, Clause3.toTriple, Clause3.lits, List.mem_cons, List.not_mem_nil, or_false,
+      or_true, true_or]
 
 private lemma sat3ConflictEdges_deg_le {B : Nat} (x : CNF3BInst B) (w : Nat) :
     graphDeg (sat3ConflictEdges x.val) w ≤ 3 * B + 2 := by
@@ -2951,7 +2930,7 @@ private lemma sat3ConflictEdges_deg_le {B : Nat} (x : CNF3BInst B) (w : Nat) :
           simp only [Finset.mem_coe, List.mem_toFinset, List.mem_filter, Bool.or_eq_true, decide_eq_true_eq] at he1 he2
           have h12_1 := (hmem_e e1.1 e1.2).mp he1.1; have h12_2 := (hmem_e e2.1 e2.2).mp he2.1
           rcases he1.2 with he1a | he1b <;> rcases he2.2 with he2a | he2b <;> dsimp only at heq
-          · simp only [he1a, he2a, ↓reduceIte] at heq; exact Prod.ext (he1a.trans he2a.symm) heq
+          · rw [he1a, he2a] at heq; simp only [↓reduceIte] at heq; exact Prod.ext (he1a.trans he2a.symm) heq
           · have hne2 : e2.1 ≠ w := he2b ▸ Nat.ne_of_lt h12_2.1
             simp only [he1a, hne2, ↓reduceIte] at heq; omega
           · have hne1 : e1.1 ≠ w := he1b ▸ Nat.ne_of_lt h12_1.1
@@ -2969,22 +2948,20 @@ private lemma sat3ConflictEdges_deg_le {B : Nat} (x : CNF3BInst B) (w : Nat) :
       · exact Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hzn, hne, hdiv.symm⟩)
       · exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hzn, hv.symm, hn.symm⟩)
     have hsame_le : sameC.card ≤ 2 := by
-      have hsub3 : sameC ⊆ {3 * (w / 3), 3 * (w / 3) + 1, 3 * (w / 3) + 2} \ {w} := fun z hz => by
+      let S3 : Finset Nat := {3 * (w / 3), 3 * (w / 3) + 1, 3 * (w / 3) + 2}
+      have hsub3 : sameC ⊆ S3.erase w := fun z hz => by
         simp only [sameC, Finset.mem_filter, Finset.mem_range] at hz
-        simp only [Finset.mem_sdiff, Finset.mem_insert, Finset.mem_singleton]; exact ⟨by omega, hz.2.1⟩
-      have h3c : ({3 * (w / 3), 3 * (w / 3) + 1, 3 * (w / 3) + 2} : Finset Nat).card ≤ 3 :=
-        le_trans (Finset.card_insert_le _ _) (le_trans (Nat.succ_le_succ (Finset.card_insert_le _ _)) (by simp))
-      have hwin : w ∈ ({3 * (w / 3), 3 * (w / 3) + 1, 3 * (w / 3) + 2} : Finset Nat) := by
-        simp only [Finset.mem_insert, Finset.mem_singleton]; omega
-      have hsdiff := Finset.card_sdiff_add_card_eq_card (Finset.singleton_subset_iff.mpr hwin)
-      have := Finset.card_le_card hsub3; simp only [Finset.card_singleton] at hsdiff; omega
+        simp only [Finset.mem_erase, Finset.mem_insert, Finset.mem_singleton, S3]; exact ⟨hz.2.1, by omega⟩
+      have h3c : S3.card ≤ 3 := le_trans (Finset.card_insert_le _ _)
+        (le_trans (Nat.succ_le_succ (Finset.card_insert_le _ _)) (by simp only [Finset.card_singleton, le_refl]))
+      have hwin : w ∈ S3 := by simp only [Finset.mem_insert, Finset.mem_singleton, S3]; omega
+      have her := Finset.card_erase_of_mem hwin
+      have := Finset.card_le_card hsub3; omega
     have hopp_le : oppV.card ≤ 3 * B := by
       set v0 := (sat3LitAt x.val w).var
       have hm : x.val.clauses.getD (w / 3) (.c1 ⟨0, false⟩) ∈ x.val.clauses := by
-        have hw3 : w < 3 * x.val.clauses.length := hw
         have hdiv : w / 3 < x.val.clauses.length := by omega
-        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hdiv, Option.getD_some]
-        exact List.getElem_mem hdiv
+        rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hdiv, Option.getD_some]; exact List.getElem_mem hdiv
       have hoccB : varOccCount x.val.clauses v0 ≤ B := by
         have hprop := x.property; simp only [List.all_eq_true, decide_eq_true_eq, List.mem_range] at hprop
         exact hprop v0 (x.val.vars_lt _ hm _ (sat3LitAt_mem x.val w))
@@ -2998,17 +2975,13 @@ private lemma sat3ConflictEdges_deg_le {B : Nat} (x : CNF3BInst B) (w : Nat) :
         rw [← clause3_occCount_eq_sum] at hsum; omega
       have hsub_sigma : oppV ⊆ (goodC.sigma fun _ => Finset.range 3).image fun p => 3 * p.1 + p.2 := fun z hz => by
         simp only [oppV, Finset.mem_filter, Finset.mem_range] at hz
-        have hzn : z < 3 * x.val.clauses.length := hz.1
-        have hdz : z / 3 < x.val.clauses.length := by omega
-        have hmz : z % 3 < 3 := by omega
         simp only [Finset.mem_image, Finset.mem_sigma, goodC, Finset.mem_filter, Finset.mem_range]
-        refine ⟨⟨z / 3, z % 3⟩, ⟨⟨hdz, ?_⟩, hmz⟩, by dsimp only; omega⟩
+        refine ⟨⟨z / 3, z % 3⟩, ⟨⟨by dsimp only; omega, ?_⟩, Nat.mod_lt z (by omega)⟩, Nat.div_add_mod z 3⟩
         dsimp only; rw [show v0 = (sat3LitAt x.val z).var from hz.2.1.symm]
         exact List.countP_pos_iff.mpr ⟨sat3LitAt x.val z, sat3LitAt_mem x.val z, decide_eq_true rfl⟩
       have hcard : (goodC.sigma fun _ => Finset.range 3).card = 3 * goodC.card := by
-        simp [Finset.card_sigma, Nat.mul_comm]
-      have := le_trans (Finset.card_le_card hsub_sigma) (le_trans Finset.card_image_le (le_of_eq hcard))
-      omega
+        simp only [Finset.card_sigma, Finset.sum_const, Finset.card_range, smul_eq_mul, Nat.mul_comm]
+      have := le_trans (Finset.card_le_card hsub_sigma) (le_trans Finset.card_image_le (le_of_eq hcard)); omega
     exact le_trans hdeg_le (le_trans (Finset.card_le_card hsub) (le_trans (Finset.card_union_le _ _) (by omega)))
   · have hzero : graphDeg edges w = 0 := by
       rw [graphDeg, List.length_eq_zero_iff, List.eq_nil_iff_forall_not_mem]
@@ -3031,12 +3004,10 @@ private def sat3BToIS_poly (B : Nat) :
   let hN_cap : ∀ x : CNF3BInst B, 3 * x.val.clauses.length ≤ 3 * ((codecCNF3Inst.encode x.val).size + 1) ^ 1 :=
     fun x => by have := (cnf3Inst_size_bounds x.val).2; simp only [Nat.pow_one]; omega
   let hR := polyTime_rangeBounded 3 1 hN hN_cap; let cXU := codecProd (codecCNF3BInst B) codecNat
-  let hxU := polyTime_comp hx (fstPoly (codecCNF3BInst B) codecNat)
-  let huXU : PolyTime cXU codecNat Prod.snd := sndPoly (codecCNF3BInst B) codecNat
+  let hxU := polyTime_comp hx (fstPoly (codecCNF3BInst B) codecNat); let huXU := sndPoly (codecCNF3BInst B) codecNat
   let hRU := polyTime_rangeBounded 3 1 (polyTime_comp hN (fstPoly _ _)) fun p => by
     have hsub : ((codecCNF3BInst B).encode p.1).size = (codecCNF3Inst.encode p.1.val).size := rfl
-    have hsz : ((codecCNF3BInst B).encode p.1).size ≤ ((codecProd (codecCNF3BInst B) codecNat).encode p).size := by
-      simp only [codecProd, Val.size]; omega
+    have hsz := val_size_prod_fst (codecCNF3BInst B) codecNat p
     have hc := hN_cap p.1; simp only [Nat.pow_one] at hc ⊢; omega
   let huW : PolyTime (codecProd cXU codecNat) codecNat (fun q => q.1.2) := polyTime_comp huXU (fstPoly cXU codecNat)
   let hvW : PolyTime (codecProd cXU codecNat) codecNat (fun q => q.2) := sndPoly cXU codecNat
@@ -3058,21 +3029,21 @@ private def sat3ISPullback_poly (B : Nat) :
     PolyTime (codecProd (codecCNF3BInst B) (codecList codecBool)) (codecList codecBool)
       (fun p => sat3ISPullback p.1.val p.2) :=
   let cXS := codecProd (codecCNF3BInst B) (codecList codecBool)
-  let hx : PolyTime cXS codecCNF3Inst (fun p => p.1.val) := polyTime_comp (polyTime_subtypeVal _ _) (fstPoly _ _)
+  let hx : PolyTime cXS codecCNF3Inst (fun p => p.1.val) :=
+    polyTime_comp (polyTime_subtypeVal _ _) (fstPoly (codecCNF3BInst B) (codecList codecBool))
   let hVRange := polyTime_rangeBounded 1 1 (polyTime_comp cnf3NumVarsPoly hx) fun p => by
-    have := (cnf3Inst_size_bounds p.1.val).1
+    have hbd := cnf3_numVars_cap p.1.val
     have hsub : ((codecCNF3BInst B).encode p.1).size = (codecCNF3Inst.encode p.1.val).size := rfl
-    have hsz : (codecCNF3Inst.encode p.1.val).size ≤ (cXS.encode p).size := by
-      dsimp only [cXS]; simp only [codecProd, Val.size]; omega
-    simp only [Nat.one_mul, Nat.pow_one]; omega
-  let cXSV := codecProd cXS codecNat; let hxV := polyTime_comp hx (fstPoly _ _)
+    have hsz := val_size_prod_fst (codecCNF3BInst B) (codecList codecBool) p
+    dsimp only [cXS]; rw [← hsub] at hbd; simp only [Nat.one_mul, Nat.pow_one] at hbd ⊢; omega
+  let cXSV := codecProd cXS codecNat; let hxV := polyTime_comp hx (fstPoly cXS codecNat)
   let hURange := polyTime_rangeBounded 3 1
     (polyTime_natMul (polyTime_const _ codecNat 3) (polyTime_listLen (polyTime_comp cnf3ClausesPoly hxV))) fun q => by
-      have := (cnf3Inst_size_bounds q.1.1.val).2
+      have hbd := cnf3_clauses_cap q.1.1.val
       have hsub : ((codecCNF3BInst B).encode q.1.1).size = (codecCNF3Inst.encode q.1.1.val).size := rfl
-      have hsz : (codecCNF3Inst.encode q.1.1.val).size ≤ ((codecProd cXS codecNat).encode q).size := by
-        simp only [cXS, codecProd, Val.size]; omega
-      simp only [Nat.pow_one]; omega
+      have hsz := val_size_prod_fst cXS codecNat q
+      have hsz2 := val_size_prod_fst (codecCNF3BInst B) (codecList codecBool) q.1
+      dsimp only [cXS] at hsz ⊢; rw [← hsub] at hbd; simp only [Nat.one_mul, Nat.pow_one] at hbd ⊢; omega
   let hlit := sat3LitAt_poly (polyTime_comp hxV (fstPoly cXSV codecNat)) (sndPoly cXSV codecNat)
   let hS := polyTime_comp (polyTime_comp (sndPoly _ _) (fstPoly cXS codecNat)) (fstPoly cXSV codecNat)
   polyTime_listMap hVRange (polyTime_listAny hURange (polyTime_boolAnd
@@ -3094,8 +3065,9 @@ def py91_max3satB_to_maxIS_B (B : Nat) : LReduction (max3SATB B) (maxISB (3 * B 
     (fun x S hS => by
       simp only [maxISB, sat3BToIS, Bool.and_eq_true, decide_eq_true_eq, isIndSetBool, List.all_eq_true] at hS
       rcases hS with ⟨hSlen, hSind⟩
-      have hpull_len : (sat3ISPullback x.val S).length = x.val.numVars := by simp [sat3ISPullback]
-      refine ⟨by simpa [max3SATB, restrictProblem, max3SAT] using hpull_len, ?_⟩
+      have hpull_len : (sat3ISPullback x.val S).length = x.val.numVars := by
+        simp only [sat3ISPullback, List.length_map, List.length_range]
+      refine ⟨by simpa only [max3SATB, restrictProblem, max3SAT, decide_eq_true_eq] using hpull_len, ?_⟩
       change S.countP (fun b => b) ≤ x.val.clauses.countP (Clause3.eval (sat3ISPullback x.val S))
       have hmem_e : ∀ u v, u < v → v < 3 * x.val.clauses.length →
           sat3Conflict x.val u v = true → !(S.getD u false && S.getD v false) = true :=
@@ -3110,7 +3082,8 @@ def py91_max3satB_to_maxIS_B (B : Nat) : LReduction (max3SATB B) (maxISB (3 * B 
         rcases Nat.lt_trichotomy u v with hlt | rfl | hgt
         · have := hmem_e u v hlt hvn hcf'; simp [hu, hv] at this
         · exact hne rfl
-        · have := hmem_e v u hgt hun ((sat3Conflict_symm x.val u v) ▸ hcf'); simp [hu, hv] at this
+        · have := hmem_e v u hgt hun ((sat3Conflict_symm x.val u v) ▸ hcf')
+          simp [hu, hv] at this
       have hsat_u : ∀ u < 3 * x.val.clauses.length, S.getD u false = true →
           (sat3LitAt x.val u).eval (sat3ISPullback x.val S) = true := by
         intro u hun hu
@@ -3133,7 +3106,7 @@ def py91_max3satB_to_maxIS_B (B : Nat) : LReduction (max3SATB B) (maxISB (3 * B 
                 !(sat3LitAt x.val z).neg) = false := by
             rw [← Bool.not_eq_true]; intro hany; rcases List.any_eq_true.mp hany with ⟨z, hz, hcond⟩
             simp only [Bool.and_eq_true, Bool.not_eq_true', decide_eq_true_eq] at hcond
-            have hne : z ≠ u := fun he => by subst he; rw [hneg] at hcond; simp at hcond
+            have hne : z ≠ u := fun he => by subst he; rw [hneg] at hcond; exact absurd hcond.2 (by decide)
             have hcf := hno_edge z u (List.mem_range.mp hz) hun hcond.1.1 hu hne
             simp [sat3Conflict, hcond.1.2, hcond.2, hneg] at hcf
           simp [hnone]
@@ -3142,17 +3115,18 @@ def py91_max3satB_to_maxIS_B (B : Nat) : LReduction (max3SATB B) (maxISB (3 * B 
       refine Finset.card_le_card_of_injOn (fun u => u / 3) (fun u hu => ?_) (fun u1 hu1 u2 hu2 heq => ?_)
       · simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_range] at hu ⊢
         refine ⟨by omega, ?_⟩
-        have hlu := hsat_u u hu.1 hu.2; dsimp only [sat3LitAt] at hlu
-        dsimp only [Clause3.eval]
+        have hlu := hsat_u u hu.1 hu.2; dsimp only [sat3LitAt, Clause3.eval] at hlu ⊢
         rcases (by omega : u % 3 = 0 ∨ u % 3 = 1 ∨ u % 3 = 2) with h0 | h1 | h2
         · simp [h0, litAt3] at hlu; simp [hlu]
         · simp [h1, litAt3] at hlu; simp [hlu]
         · simp [h2, litAt3] at hlu; simp [hlu]
       · simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_range] at hu1 hu2
-        by_contra hne; have hcf := hno_edge u1 u2 hu1.1 hu2.1 hu1.2 hu2.2 hne; simp [sat3Conflict, heq] at hcf)
+        by_contra hne; have hcf := hno_edge u1 u2 hu1.1 hu2.1 hu1.2 hu2.2 hne
+        simp [sat3Conflict, heq] at hcf)
     (fun x a _ha => by
       dsimp only [max3SATB, restrictProblem, max3SAT] at x a
-      have hlen : (sat3ISLift x.val a).length = 3 * x.val.clauses.length := by simp [sat3ISLift]
+      have hlen : (sat3ISLift x.val a).length = 3 * x.val.clauses.length := by
+        simp only [sat3ISLift, List.length_map, List.length_range]
       have hl_sat : ∀ u < 3 * x.val.clauses.length, (sat3ISLift x.val a).getD u false = true →
           (sat3LitAt x.val u).eval a = true ∧ (u % 3 = 0 ∨
             (u % 3 = 1 ∧ ((x.val.clauses.getD (u / 3) (.c1 ⟨0, false⟩)).toTriple).1.eval a = false) ∨
@@ -3189,8 +3163,8 @@ def py91_max3satB_to_maxIS_B (B : Nat) : LReduction (max3SATB B) (maxISB (3 * B 
             rw [hlu] at f2; cases f2
         · have hl1 := hu.1; have hl2 := hv.1; dsimp only [Lit.eval] at hl1 hl2; rw [hveq] at hl1
           cases hneg1 : (sat3LitAt x.val u).neg <;> cases hneg2 : (sat3LitAt x.val v).neg <;>
-            simp [hneg1, hneg2] at hl1 hl2 hneg <;> rw [hl1] at hl2 <;> cases hl2
-      refine ⟨by simp [maxISB, sat3BToIS, hlen, hind], ?_⟩
+            simp [hneg1, hneg2] at hl1 hl2 hneg <;> (rw [hl1] at hl2; cases hl2)
+      refine ⟨by simp only [maxISB, sat3BToIS, hlen, hind, decide_true, Bool.and_self], ?_⟩
       change x.val.clauses.countP (Clause3.eval a) ≤ (sat3ISLift x.val a).countP (fun b => b)
       rw [list_map_eq_range_getD x.val.clauses (.c1 ⟨0, false⟩) (Clause3.eval a),
         list_countP_eq_finset_range_card _ (3 * x.val.clauses.length) hlen]
@@ -3208,7 +3182,8 @@ def py91_max3satB_to_maxIS_B (B : Nat) : LReduction (max3SATB B) (maxISB (3 * B 
             | _ => !t.1.eval a && !t.2.1.eval a && t.2.2.eval a := by
           intro j hj; dsimp only [sat3ISLift]
           rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range (by omega)]
-          simp [Nat.mul_add_div (by decide : 0 < 3), Nat.div_eq_of_lt hj, Nat.mod_eq_of_lt hj]
+          simp only [Option.map_some, Option.getD_some, Nat.mul_add_div (by decide : 0 < 3),
+            Nat.div_eq_of_lt hj, Nat.add_zero, Nat.mul_add_mod_self_left, Nat.mod_eq_of_lt hj]
         rw [hl 0 (by omega), hl 1 (by omega), hl 2 (by omega)]; dsimp only [Clause3.eval]
         cases (x.val.clauses.getD c (.c1 ⟨0, false⟩)).toTriple.1.eval a <;>
           cases (x.val.clauses.getD c (.c1 ⟨0, false⟩)).toTriple.2.1.eval a <;>

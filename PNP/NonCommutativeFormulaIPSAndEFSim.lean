@@ -3,7 +3,6 @@ Copyright (c) 2026 Josh Liebow-Feeser. All rights reserved.
 Released under Apache 2.0 or MIT license as described in the file LICENSE.
 Authors: Josh Liebow-Feeser
 -/
-import Mathlib.Tactic.NoncommRing
 import PNP.RazShpilkaDeterministicNCPIT
 import PNP.PKFregeToFregeCompiler
 import PNP.IdealProofSystemSimulations
@@ -440,35 +439,24 @@ theorem ncFormulaIPS_check_opCount_bound {F : Type*} [Field F] [DecidableEq F] {
   have hB8 : 8 ≤ B := by dsimp [B]; omega
   have hB1 : 1 ≤ B := by omega
   have hF0_sz : F0.size ≤ cert.size := by
-    have hs := size_substFormula_le (ncIPSZeroSubst F n cnf.length commPairs.length) 1
-      (fun idx => by unfold ncIPSZeroSubst; split_ifs <;> simp [NCFormula.size])
-      (by omega) cert
-    simpa [one_mul] using hs
+    simpa only [one_mul] using size_substFormula_le (ncIPSZeroSubst F n cnf.length commPairs.length) 1
+      (fun idx => by unfold ncIPSZeroSubst; split_ifs <;> simp only [NCFormula.size, le_rfl])
+      le_rfl cert
   have hF1_sz : F1.size ≤ B * cert.size + 3 := by
     have hcB : ∀ c ∈ cnf, (clauseZeroPoly F c).size ≤ B := fun c hc => by
-      have hlen := length_lt_cnfSize hc
-      have hcz := size_clauseZeroPoly_le (R := F) c
-      dsimp [B]
-      omega
-    have hs := size_substFormula_le (ncIPSAxiomSubst F cnf commPairs) B
+      have := length_lt_cnfSize hc; have := size_clauseZeroPoly_le (R := F) c; dsimp only [B]; omega
+    have := size_substFormula_le (ncIPSAxiomSubst F cnf commPairs) B
       (size_ncIPSAxiomSubst_le cnf commPairs B hcB hB8) hB1 cert
-    dsimp [F1]
-    simp only [NCFormula.size, NCFormula.sub, NCFormula.one]
-    omega
+    dsimp only [F1]; simp only [NCFormula.size, NCFormula.sub, NCFormula.one]; omega
   have hF0_le : F0.size ≤ B * cert.size + 3 := by
     have hc : cert.size ≤ B * cert.size := Nat.le_mul_of_pos_left _ hB1
     omega
-  have hp0 : F0.size ^ 7 ≤ (B * cert.size + 3) ^ 7 := Nat.pow_le_pow_left hF0_le 7
-  have hp1 : F1.size ^ 7 ≤ (B * cert.size + 3) ^ 7 := Nat.pow_le_pow_left hF1_sz 7
-  have hle0 : 421 * (n + 1) * F0.size ^ 7 ≤ 421 * (n + 1) * (B * cert.size + 3) ^ 7 :=
-    Nat.mul_le_mul_left _ hp0
-  have hle1 : 421 * (n + 1) * F1.size ^ 7 ≤ 421 * (n + 1) * (B * cert.size + 3) ^ 7 :=
-    Nat.mul_le_mul_left _ hp1
-  calc
-    (ncFormulaZeroTestCounted F0).ops + (ncFormulaZeroTestCounted F1).ops ≤
-        421 * (n + 1) * F0.size ^ 7 + 421 * (n + 1) * F1.size ^ 7 := Nat.add_le_add hb0 hb1
-    _ ≤ 421 * (n + 1) * (B * cert.size + 3) ^ 7 +
-          421 * (n + 1) * (B * cert.size + 3) ^ 7 := Nat.add_le_add hle0 hle1
+  have hp0 := Nat.mul_le_mul_left (421 * (n + 1)) (Nat.pow_le_pow_left hF0_le 7)
+  have hp1 := Nat.mul_le_mul_left (421 * (n + 1)) (Nat.pow_le_pow_left hF1_sz 7)
+  calc (ncFormulaZeroTestCounted F0).ops + (ncFormulaZeroTestCounted F1).ops
+      ≤ 421 * (n + 1) * F0.size ^ 7 + 421 * (n + 1) * F1.size ^ 7 := Nat.add_le_add hb0 hb1
+    _ ≤ 421 * (n + 1) * (B * cert.size + 3) ^ 7 + 421 * (n + 1) * (B * cert.size + 3) ^ 7 :=
+        Nat.add_le_add hp0 hp1
     _ = 842 * (n + 1) * (B * cert.size + 3) ^ 7 := by ring
 
 /-- Cook–Reckhow verification package for `NCFormula-IPS_F`: over any decidable field `F`,
@@ -786,12 +774,16 @@ def ncFormulaIPSToExtIPS {F : Type*} [Field F] {n : Nat} {cnf : CNF n}
         | mul a b iha ihb => exact congrArg₂ NCFormula.mul iha ihb
       refine congrArg (fun σ => substFormula σ π.cert) (funext fun idx => ?_)
       unfold ncExtIPSAxiomSubst ncIPSAxiomSubst
-      dsimp
-      split_ifs <;> first
-        | exact False.elim (by omega)
-        | rfl
-        | exact Eq.symm (hmap_any _ (fun _ => rfl) _)
-        | (simp only [List.getElem_map]; exact Eq.symm (hmap_any _ (fun _ => rfl) _))
+      dsimp only []
+      by_cases h1 : idx.val < n
+      · simp only [h1, Nat.add_zero, ↓reduceDIte, NCFormula.mapVars]; rfl
+      · by_cases h2 : idx.val < n + cnf.length
+        · simp only [h1, h2, Nat.add_zero, ↓reduceDIte]
+        · by_cases h3 : idx.val < n + cnf.length + n
+          · simp only [h1, h2, h3, Nat.add_zero, ↓reduceDIte]
+            exact Eq.symm (hmap_any _ (fun _ => rfl) _)
+          · simp only [h1, h2, h3, Nat.add_zero, ↓reduceDIte, List.getElem_map]
+            exact Eq.symm (hmap_any _ (fun _ => rfl) _)
     rw [hs, evalFormal_mapVars_eq_rename]
     have hone : ((substFormula (ncIPSAxiomSubst F cnf π.commPairs) π.cert).sub .one).evalFormal = 0 :=
       π.one_eq
@@ -1022,6 +1014,62 @@ lemma isNullWitness_mulRight {F : Type*} [Field F] {n m : Nat} {cnf : CNF n}
   · simp [substFormula, NCFormula.evalFormal, substFormula_liftPure_zero, h.1]
   · simp [substFormula, NCFormula.evalFormal, substFormula_liftPure_axiom, h.2]
 
+private lemma sq_add1_le (a : Nat) (_ha : 1 ≤ a) : 2 * a ^ 2 + 1 ≤ 2 * (a + 1) ^ 2 := by
+  have heq : (a + 1) ^ 2 = a ^ 2 + 2 * a + 1 := by ring
+  omega
+
+private lemma sq_sum_bnd (a b : Nat) (ha : 1 ≤ a) (hb : 1 ≤ b) :
+    2 * a ^ 2 + 2 * b ^ 2 + a + b + 3 ≤ 2 * (a + b + 1) ^ 2 := by
+  have : 1 ≤ a * b := Nat.mul_pos ha hb
+  have heq : (a + b + 1) ^ 2 = a ^ 2 + b ^ 2 + 2 * (a * b) + 2 * a + 2 * b + 1 := by ring
+  omega
+
+private lemma pow5_add3_bnd (a b : Nat) :
+    a^5 + b^5 + 30*(a^2*b^2) + 5*a + 5*b + 1 ≤ (1 + a + b)^5 := by
+  have heq : (1 + a + b)^5 = (a^5 + b^5 + 30*(a^2*b^2) + 5*a + 5*b + 1) +
+      (5*a^4*b + 10*a^3*b^2 + 10*a^2*b^3 + 5*a*b^4 + 5*a^4 + 20*a^3*b + 20*a*b^3 +
+        5*b^4 + 10*a^3 + 30*a^2*b + 30*a*b^2 + 10*b^3 + 10*a^2 + 20*a*b + 10*b^2) := by ring
+  omega
+
+private lemma nc_add_neg_comm {R : Type*} [Ring R] (a b c d : R) :
+    (a + -b) + (c + -d) = (a + c) + -(b + d) := by
+  rw [neg_add]; abel
+
+private lemma nc_commVar_mul {R : Type*} [Ring R] (x f g : R) :
+    (x * f + -(f * x)) * g + f * (x * g + -(g * x)) = x * (f * g) + -(f * g * x) := by
+  simp only [add_mul, mul_add, neg_mul, mul_neg, mul_assoc]; abel
+
+private lemma nc_comm_mul {R : Type*} [Ring R] (f g v : R) :
+    f * (g * v + -(v * g)) + (f * v + -(v * f)) * g = f * g * v + -(v * (f * g)) := by
+  simp only [mul_add, add_mul, mul_neg, neg_mul, mul_assoc]; abel
+
+private lemma nc_var_idem {R : Type*} [Ring R] (x : R) :
+    x * x + -x = (1 + -x) * (1 + -x) + -(1 + -x) := by
+  simp only [add_mul, mul_add, one_mul, mul_one, mul_neg, neg_mul]; abel
+
+private lemma nc_imp_idem {R : Type*} [Ring R] (a b : R) :
+    (1 + -a) * ((b * (1 + -a) + -((1 + -a) * b)) * b) + (a * a + -a) * (b * b) +
+      (1 + -a) * (b * b + -b) = (1 + -a) * b * ((1 + -a) * b) + -((1 + -a) * b) := by
+  simp only [mul_add, add_mul, one_mul, mul_one, mul_neg, neg_mul, mul_assoc]; abel
+
+private lemma nc_absorb_step {R : Type*} [Ring R] (t p d : R) :
+    t * (1 + -p) * (d * p + -(p * d)) + t * (-(p * p + -p) * d) = t * (1 + -p) * d * p := by
+  simp only [mul_add, add_mul, mul_one, mul_neg, neg_mul, mul_assoc]; abel
+
+private lemma nc_extFwd_eq {R : Type*} [Ring R] (x d : R) :
+    -(d * d + -d) + -((1 + -x + -d) * d) = (1 + -(1 + -x)) * d := by
+  rw [add_mul, add_mul, one_mul, neg_mul, neg_mul, neg_add, neg_add, neg_add, neg_neg, neg_neg,
+    neg_add, neg_neg, ← add_assoc (1 : R), add_neg_cancel, zero_add]; abel
+
+private lemma nc_extBwd_eq {R : Type*} [Ring R] (x d : R) :
+    -((1 + -x) * (1 + -x) + -(1 + -x)) + (1 + -x + -d) * (1 + -x) = (1 + -d) * (1 + -x) := by
+  simp only [mul_add, add_mul, one_mul, mul_one, mul_neg, neg_mul]; abel
+
+private lemma nc_axK_eq {R : Type*} [Ring R] (a b : R) :
+    -(a * a + -a) * (1 + -b) + (1 + -a) * ((1 + -b) * a + -(a * (1 + -b))) =
+      (1 + -a) * ((1 + -b) * a) := by
+  simp only [mul_add, add_mul, one_mul, mul_one, mul_neg, neg_mul, mul_assoc]; abel
+
 /-- Single-variable commutator expansion witnessing `x_a * V - V * x_a`. -/
 def commVarLeft {F : Type*} [Zero F] {n m cnfLen : Nat} (a : Fin (n + m)) :
     NCFormula F (n + m) → NCFormula F (extWitnessLen n m cnfLen)
@@ -1048,27 +1096,22 @@ private lemma ncFormula_size_pos {R : Type*} {N : Nat} : ∀ F : NCFormula R N, 
 /-- Syntactic size of `commVarLeft a V` is at most `2 * V.size ^ 2`. -/
 lemma size_commVarLeft_le {F : Type*} [Zero F] {n m cnfLen : Nat} (a : Fin (n + m)) :
     ∀ V : NCFormula F (n + m), (commVarLeft (cnfLen := cnfLen) a V).size ≤ 2 * V.size ^ 2
-  | .const _ => by simp [commVarLeft, NCFormula.zero, NCFormula.size]
-  | .var _ => by simp [commVarLeft, NCFormula.size]
+  | .const _ => by simp only [commVarLeft, NCFormula.zero, NCFormula.size]; omega
+  | .var _ => by simp only [commVarLeft, NCFormula.size]; omega
   | .add f g => by
     have ihf := size_commVarLeft_le (cnfLen := cnfLen) a f
     have ihg := size_commVarLeft_le (cnfLen := cnfLen) a g
-    have hf := ncFormula_size_pos f
-    have hg := ncFormula_size_pos g
-    simp only [commVarLeft, NCFormula.size]
-    nlinarith
+    have hsb := sq_sum_bnd f.size g.size (ncFormula_size_pos f) (ncFormula_size_pos g)
+    simp only [commVarLeft, NCFormula.size]; omega
   | .neg f => by
     have ihf := size_commVarLeft_le (cnfLen := cnfLen) a f
-    have hf := ncFormula_size_pos f
-    simp only [commVarLeft, NCFormula.size]
-    nlinarith
+    have hs1 := sq_add1_le f.size (ncFormula_size_pos f)
+    simp only [commVarLeft, NCFormula.size]; omega
   | .mul f g => by
     have ihf := size_commVarLeft_le (cnfLen := cnfLen) a f
     have ihg := size_commVarLeft_le (cnfLen := cnfLen) a g
-    have hf := ncFormula_size_pos f
-    have hg := ncFormula_size_pos g
-    simp only [commVarLeft, NCFormula.size, size_liftPure]
-    nlinarith
+    have hsb := sq_sum_bnd f.size g.size (ncFormula_size_pos f) (ncFormula_size_pos g)
+    simp only [commVarLeft, NCFormula.size, size_liftPure]; omega
 
 /-- Correctness of `commVarLeft a V`: null-witnesses `x_a * V - V * x_a`. -/
 theorem isNullWitness_commVarLeft {F : Type*} [Field F] {n m : Nat} (cnf : CNF n)
@@ -1079,8 +1122,7 @@ theorem isNullWitness_commVarLeft {F : Type*} [Field F] {n m : Nat} (cnf : CNF n
     refine isNullWitness_congr (isNullWitness_zero cnf extDefs) ?_
     simp only [NCFormula.zero, NCFormula.sub, NCFormula.evalFormal,
       show (ncC (0 : F) : NCPoly F (n + m)) = 0 from map_zero _]
-    have hc : ncX a * ncC c = ncC c * ncX a := by
-      rw [ncC, ← Algebra.commutes c (ncX a)]
+    have hc : ncX a * ncC c = ncC c * ncX a := by rw [ncC, ← Algebra.commutes c (ncX a)]
     rw [hc, add_neg_cancel]
   | .var b => isNullWitness_comm cnf extDefs a b
   | .add f g => by
@@ -1088,18 +1130,18 @@ theorem isNullWitness_commVarLeft {F : Type*} [Field F] {n m : Nat} (cnf : CNF n
       (isNullWitness_add (isNullWitness_commVarLeft cnf extDefs a f)
         (isNullWitness_commVarLeft cnf extDefs a g)) ?_
     simp only [NCFormula.sub, NCFormula.evalFormal]
-    noncomm_ring
+    rw [mul_add, add_mul]; exact nc_add_neg_comm _ _ _ _
   | .neg f => by
     refine isNullWitness_congr (isNullWitness_neg (isNullWitness_commVarLeft cnf extDefs a f)) ?_
     simp only [NCFormula.sub, NCFormula.evalFormal]
-    noncomm_ring
+    rw [neg_add, mul_neg, neg_mul]
   | .mul f g => by
     have ihf := isNullWitness_commVarLeft cnf extDefs a f
     have ihg := isNullWitness_commVarLeft cnf extDefs a g
     refine isNullWitness_congr
       (isNullWitness_add (isNullWitness_mulRight ihf g) (isNullWitness_mulLeft f ihg)) ?_
     simp only [NCFormula.sub, NCFormula.evalFormal]
-    noncomm_ring
+    exact nc_commVar_mul _ _ _
 
 /-- Bilinear commutator expansion witnessing `U * V - V * U` using quadratically many axiom
 terms. -/
@@ -1117,19 +1159,17 @@ lemma size_commWitness_le {F : Type*} [Zero F] {n m cnfLen : Nat} :
     ∀ U V : NCFormula F (n + m),
       (commWitness (cnfLen := cnfLen) U V).size ≤ 2 * U.size ^ 2 * V.size ^ 2
   | .const _, V => by
-    have hV := ncFormula_size_pos V
-    simp only [commWitness, NCFormula.zero, NCFormula.size]
-    nlinarith
+    have hV2 : 1 ≤ V.size ^ 2 := Nat.one_le_pow 2 _ (ncFormula_size_pos V)
+    simp only [commWitness, NCFormula.zero, NCFormula.size]; omega
   | .var a, V => by
-    simpa [commWitness, NCFormula.size] using size_commVarLeft_le (cnfLen := cnfLen) a V
+    simpa only [commWitness, NCFormula.size, one_pow, mul_one] using
+      size_commVarLeft_le (cnfLen := cnfLen) a V
   | .add f g, V => by
     have ihf := size_commWitness_le (cnfLen := cnfLen) f V
     have ihg := size_commWitness_le (cnfLen := cnfLen) g V
-    have hV := ncFormula_size_pos V
-    have hf := ncFormula_size_pos f
-    have hg := ncFormula_size_pos g
-    have hV2 : 1 ≤ V.size ^ 2 := by nlinarith
-    have hfg : 2 * f.size ^ 2 + 2 * g.size ^ 2 + 1 ≤ 2 * (f.size + g.size + 1) ^ 2 := by nlinarith
+    have hV2 : 1 ≤ V.size ^ 2 := Nat.one_le_pow 2 _ (ncFormula_size_pos V)
+    have hfg : 2 * f.size ^ 2 + 2 * g.size ^ 2 + 1 ≤ 2 * (f.size + g.size + 1) ^ 2 :=
+      le_trans (by omega) (sq_sum_bnd f.size g.size (ncFormula_size_pos f) (ncFormula_size_pos g))
     simp only [commWitness, NCFormula.size]
     calc (commWitness (cnfLen := cnfLen) f V).size +
           (commWitness (cnfLen := cnfLen) g V).size + 1
@@ -1138,29 +1178,25 @@ lemma size_commWitness_le {F : Type*} [Zero F] {n m cnfLen : Nat} :
       _ ≤ 2 * (f.size + g.size + 1) ^ 2 * V.size ^ 2 := Nat.mul_le_mul_right _ hfg
   | .neg f, V => by
     have ihf := size_commWitness_le (cnfLen := cnfLen) f V
-    have hV := ncFormula_size_pos V
-    have hf := ncFormula_size_pos f
+    have hV2 : 1 ≤ V.size ^ 2 := Nat.one_le_pow 2 _ (ncFormula_size_pos V)
+    have hf1 := sq_add1_le f.size (ncFormula_size_pos f)
     simp only [commWitness, NCFormula.size]
-    nlinarith
+    calc (commWitness (cnfLen := cnfLen) f V).size + 1
+        ≤ 2 * f.size ^ 2 * V.size ^ 2 + V.size ^ 2 := by omega
+      _ = (2 * f.size ^ 2 + 1) * V.size ^ 2 := by ring
+      _ ≤ 2 * (f.size + 1) ^ 2 * V.size ^ 2 := Nat.mul_le_mul_right _ hf1
   | .mul f g, V => by
     have ihf := size_commWitness_le (cnfLen := cnfLen) f V
     have ihg := size_commWitness_le (cnfLen := cnfLen) g V
-    have hV := ncFormula_size_pos V
-    have hf := ncFormula_size_pos f
-    have hg := ncFormula_size_pos g
-    have hV2 : 1 ≤ V.size ^ 2 := by nlinarith
-    have hfg : 2 * f.size ^ 2 + 2 * g.size ^ 2 + f.size + g.size + 3 ≤
-        2 * (f.size + g.size + 1) ^ 2 := by nlinarith
+    have hV2 : 1 ≤ V.size ^ 2 := Nat.one_le_pow 2 _ (ncFormula_size_pos V)
+    have hfg := sq_sum_bnd f.size g.size (ncFormula_size_pos f) (ncFormula_size_pos g)
+    have hmul : f.size + g.size + 3 ≤ (f.size + g.size + 3) * V.size ^ 2 :=
+      Nat.le_mul_of_pos_right _ (by omega)
     simp only [commWitness, NCFormula.size, size_liftPure]
     calc f.size + (commWitness (cnfLen := cnfLen) g V).size + 1 +
           ((commWitness (cnfLen := cnfLen) f V).size + g.size + 1) + 1
         ≤ 2 * f.size ^ 2 * V.size ^ 2 + 2 * g.size ^ 2 * V.size ^ 2 +
-            (f.size + g.size + 3) := by omega
-      _ ≤ 2 * f.size ^ 2 * V.size ^ 2 + 2 * g.size ^ 2 * V.size ^ 2 +
-            (f.size + g.size + 3) * V.size ^ 2 := by
-          have hmul : f.size + g.size + 3 ≤ (f.size + g.size + 3) * V.size ^ 2 :=
-            Nat.le_mul_of_pos_right _ (by omega)
-          omega
+            (f.size + g.size + 3) * V.size ^ 2 := by omega
       _ = (2 * f.size ^ 2 + 2 * g.size ^ 2 + f.size + g.size + 3) * V.size ^ 2 := by ring
       _ ≤ 2 * (f.size + g.size + 1) ^ 2 * V.size ^ 2 := Nat.mul_le_mul_right _ hfg
 
@@ -1173,8 +1209,7 @@ theorem isNullWitness_commWitness {F : Type*} [Field F] {n m : Nat} (cnf : CNF n
     refine isNullWitness_congr (isNullWitness_zero cnf extDefs) ?_
     simp only [NCFormula.zero, NCFormula.sub, NCFormula.evalFormal,
       show (ncC (0 : F) : NCPoly F (n + m)) = 0 from map_zero _]
-    have hc : ncC c * V.evalFormal = V.evalFormal * ncC c := by
-      rw [ncC, Algebra.commutes c V.evalFormal]
+    have hc : ncC c * V.evalFormal = V.evalFormal * ncC c := by rw [ncC, Algebra.commutes c V.evalFormal]
     rw [hc, add_neg_cancel]
   | .var a, V => isNullWitness_commVarLeft cnf extDefs a V
   | .add f g, V => by
@@ -1182,18 +1217,18 @@ theorem isNullWitness_commWitness {F : Type*} [Field F] {n m : Nat} (cnf : CNF n
       (isNullWitness_add (isNullWitness_commWitness cnf extDefs f V)
         (isNullWitness_commWitness cnf extDefs g V)) ?_
     simp only [NCFormula.sub, NCFormula.evalFormal]
-    noncomm_ring
+    rw [add_mul, mul_add]; exact nc_add_neg_comm _ _ _ _
   | .neg f, V => by
     refine isNullWitness_congr (isNullWitness_neg (isNullWitness_commWitness cnf extDefs f V)) ?_
     simp only [NCFormula.sub, NCFormula.evalFormal]
-    noncomm_ring
+    rw [neg_add, neg_mul, mul_neg]
   | .mul f g, V => by
     have ihf := isNullWitness_commWitness cnf extDefs f V
     have ihg := isNullWitness_commWitness cnf extDefs g V
     refine isNullWitness_congr
       (isNullWitness_add (isNullWitness_mulLeft f ihg) (isNullWitness_mulRight ihf g)) ?_
     simp only [NCFormula.sub, NCFormula.evalFormal]
-    noncomm_ring
+    exact nc_comm_mul _ _ _
 
 /-- Structural witness for Boolean idempotence `P^2 - P` where `P = fregeFalsityPoly F φ`. -/
 def boolIdemWitness (F : Type*) [Zero F] [One F] {n m cnfLen : Nat} :
@@ -1216,55 +1251,29 @@ lemma size_boolIdemWitness_le {F : Type*} [Zero F] [One F] {n m cnfLen : Nat} :
   | .var _ => by simp [boolIdemWitness, FregeFormula.formSize, NCFormula.size]
   | .falsum => by simp [boolIdemWitness, NCFormula.zero, FregeFormula.formSize, NCFormula.size]
   | .imp ψ χ => by
+    let A := fregeFalsityPoly F ψ; let B := fregeFalsityPoly F χ; let C := NCFormula.sub .one A
     have ih1 := size_boolIdemWitness_le (F := F) (cnfLen := cnfLen) ψ
     have ih2 := size_boolIdemWitness_le (F := F) (cnfLen := cnfLen) χ
-    have hA : (fregeFalsityPoly F ψ).size ≤ 6 * ψ.formSize := size_fregeFalsityPoly_le ψ
-    have hB : (fregeFalsityPoly F χ).size ≤ 6 * χ.formSize := size_fregeFalsityPoly_le χ
-    have hψ := FregeFormula.formSize_pos ψ
-    have hχ := FregeFormula.formSize_pos χ
-    have hc : (NCFormula.sub (.one : NCFormula F (n + m)) (fregeFalsityPoly F ψ)).size ≤
-        9 * ψ.formSize := by
-      simp only [NCFormula.sub, NCFormula.one, NCFormula.size]
-      omega
-    have hcw := size_commWitness_le (cnfLen := cnfLen) (fregeFalsityPoly F χ)
-      (NCFormula.sub .one (fregeFalsityPoly F ψ))
-    have hcw' : (commWitness (cnfLen := cnfLen) (fregeFalsityPoly F χ)
-        (NCFormula.sub .one (fregeFalsityPoly F ψ))).size ≤
-        5832 * (ψ.formSize ^ 2 * χ.formSize ^ 2) := by
-      calc (commWitness _ _).size
-          ≤ 2 * (fregeFalsityPoly F χ).size ^ 2 *
-              (NCFormula.sub (.one : NCFormula F (n + m)) (fregeFalsityPoly F ψ)).size ^ 2 := hcw
-        _ ≤ 2 * (6 * χ.formSize) ^ 2 * (9 * ψ.formSize) ^ 2 := by
-            gcongr
+    have hA : A.size ≤ 6 * ψ.formSize := size_fregeFalsityPoly_le ψ
+    have hB : B.size ≤ 6 * χ.formSize := size_fregeFalsityPoly_le χ
+    have hψ := FregeFormula.formSize_pos ψ; have hχ := FregeFormula.formSize_pos χ
+    have hc : C.size ≤ 9 * ψ.formSize := by
+      simp only [C, NCFormula.sub, NCFormula.one, NCFormula.size]; omega
+    let CW := commWitness (cnfLen := cnfLen) B C
+    have hcw' : CW.size ≤ 5832 * (ψ.formSize ^ 2 * χ.formSize ^ 2) := by
+      calc CW.size ≤ 2 * B.size ^ 2 * C.size ^ 2 := size_commWitness_le B C
+        _ ≤ 2 * (6 * χ.formSize) ^ 2 * (9 * ψ.formSize) ^ 2 := by gcongr
         _ = 5832 * (ψ.formSize ^ 2 * χ.formSize ^ 2) := by ring
-    let CW := commWitness (cnfLen := cnfLen) (fregeFalsityPoly F χ)
-      (NCFormula.sub .one (fregeFalsityPoly F ψ))
-    have hcw'' : CW.size ≤ 5832 * (ψ.formSize ^ 2 * χ.formSize ^ 2) := hcw'
     dsimp only [boolIdemWitness]
+    dsimp only [A, B, C, CW] at hA hB hc hcw'
+    simp only [NCFormula.sub, NCFormula.one] at hcw'
     simp only [NCFormula.size, size_liftPure, NCFormula.sub, NCFormula.one, FregeFormula.formSize]
-    dsimp only [CW] at hcw''
-    simp only [NCFormula.sub, NCFormula.one] at hcw''
-    have hbinom : ψ.formSize ^ 5 + χ.formSize ^ 5 + 30 * ψ.formSize ^ 2 * χ.formSize ^ 2 +
-        5 * ψ.formSize + 5 * χ.formSize + 1 ≤ (1 + ψ.formSize + χ.formSize) ^ 5 := by
-      have heq : (1 + ψ.formSize + χ.formSize) ^ 5 =
-          (ψ.formSize ^ 5 + χ.formSize ^ 5 + 30 * ψ.formSize ^ 2 * χ.formSize ^ 2 +
-            5 * ψ.formSize + 5 * χ.formSize + 1) +
-          (5 * ψ.formSize ^ 4 * χ.formSize + 10 * ψ.formSize ^ 3 * χ.formSize ^ 2 +
-            10 * ψ.formSize ^ 2 * χ.formSize ^ 3 + 5 * ψ.formSize * χ.formSize ^ 4 +
-            5 * ψ.formSize ^ 4 + 20 * ψ.formSize ^ 3 * χ.formSize +
-            20 * ψ.formSize * χ.formSize ^ 3 + 5 * χ.formSize ^ 4 +
-            10 * ψ.formSize ^ 3 + 30 * ψ.formSize ^ 2 * χ.formSize +
-            30 * ψ.formSize * χ.formSize ^ 2 + 10 * χ.formSize ^ 3 +
-            10 * ψ.formSize ^ 2 + 20 * ψ.formSize * χ.formSize + 10 * χ.formSize ^ 2) := by ring
-      omega
+    have hbinom := pow5_add3_bnd ψ.formSize χ.formSize
     calc _ ≤ 5000 * ψ.formSize ^ 5 + 5000 * χ.formSize ^ 5 +
-            5832 * (ψ.formSize ^ 2 * χ.formSize ^ 2) + 16 * ψ.formSize + 18 * χ.formSize + 11 := by
-          omega
-      _ ≤ 5000 * (ψ.formSize ^ 5 + χ.formSize ^ 5 + 30 * (ψ.formSize ^ 2 * χ.formSize ^ 2) +
-            5 * ψ.formSize + 5 * χ.formSize + 1) := by omega
-      _ ≤ 5000 * (1 + ψ.formSize + χ.formSize) ^ 5 := by
-          rw [Nat.mul_assoc 30] at hbinom
-          exact Nat.mul_le_mul_left 5000 hbinom
+            5832 * (ψ.formSize ^ 2 * χ.formSize ^ 2) + 16 * ψ.formSize + 18 * χ.formSize + 11 := by omega
+      _ ≤ 5000 * (ψ.formSize^5 + χ.formSize^5 + 30*(ψ.formSize^2*χ.formSize^2) +
+            5*ψ.formSize + 5*χ.formSize + 1) := by omega
+      _ ≤ 5000 * (1 + ψ.formSize + χ.formSize) ^ 5 := Nat.mul_le_mul_left 5000 hbinom
 
 /-- Correctness of `boolIdemWitness F φ`: null-witnesses `P^2 - P` for
 `P = fregeFalsityPoly F φ`. -/
@@ -1277,13 +1286,13 @@ theorem isNullWitness_boolIdemWitness {F : Type*} [Field F] {n m : Nat} (cnf : C
     refine isNullWitness_congr (isNullWitness_bool cnf extDefs v) ?_
     simp only [boolAxiomPoly, fregeFalsityPoly, NCFormula.sub, NCFormula.evalFormal,
       show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _]
-    noncomm_ring
+    exact nc_var_idem _
   | .falsum => by
     refine isNullWitness_congr (isNullWitness_zero cnf extDefs) ?_
     simp only [NCFormula.zero, fregeFalsityPoly, NCFormula.sub, NCFormula.evalFormal,
       show (ncC (0 : F) : NCPoly F (n + m)) = 0 from map_zero _,
-      show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _]
-    noncomm_ring
+      show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _, mul_one]
+    exact (add_neg_cancel _).symm
   | .imp ψ χ => by
     have ih1 := isNullWitness_boolIdemWitness (F := F) cnf extDefs ψ
     have ih2 := isNullWitness_boolIdemWitness (F := F) cnf extDefs χ
@@ -1297,7 +1306,7 @@ theorem isNullWitness_boolIdemWitness {F : Type*} [Field F] {n m : Nat} (cnf : C
     refine isNullWitness_congr (isNullWitness_add hswap (isNullWitness_add hleft hright)) ?_
     simp only [fregeFalsityPoly, NCFormula.sub, NCFormula.one, NCFormula.evalFormal,
       show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _]
-    noncomm_ring
+    rw [← add_assoc]; exact nc_imp_idem _ _
 
 /-! ## Section 5: Telescoping Product Compilation from Extended Frege -/
 
@@ -1317,15 +1326,15 @@ private lemma findClauseFin_spec {n : Nat} :
     rcases h with ⟨c', hc', hce⟩
     dsimp only [findClauseFin]
     by_cases heq : clauseToFrege c = φ
-    · refine ⟨⟨0, Nat.zero_lt_succ cs.length⟩, by simp [heq], heq⟩
+    · refine ⟨⟨0, Nat.zero_lt_succ cs.length⟩, ?_, heq⟩
+      simp only [heq, ↓reduceIte]
     · have hcs : φ ∈ cs.map clauseToFrege := by
         rcases List.mem_cons.mp hc' with rfl | hmem
         · exact False.elim (heq hce)
         · exact List.mem_map.mpr ⟨c', hmem, hce⟩
       obtain ⟨j, hj1, hj2⟩ := findClauseFin_spec cs hcs
-      refine ⟨⟨j.val + 1, Nat.succ_lt_succ j.isLt⟩, ?_, ?_⟩
-      · simp [heq, hj1]
-      · simpa using hj2
+      refine ⟨⟨j.val + 1, Nat.succ_lt_succ j.isLt⟩, ?_, hj2⟩
+      simp only [heq, ↓reduceIte, hj1]; rfl
 
 /-- Ordered prefix product `∏_{φ ∈ fs} (1 - fregeFalsityPoly F φ)` over `NCFormula F N`. -/
 def efPrefixProd (F : Type*) [One F] {N : Nat} (fs : List (FregeFormula N)) : NCFormula F N :=
@@ -1511,14 +1520,15 @@ theorem isNullWitness_absorbFactorWitness {F : Type*} [Field F] {n m : Nat} (cnf
     rw [← h2, h1]
   have hprod : (efPrefixProd F prev).evalFormal =
       ((efPrefixProd F (prev.take k)).evalFormal *
-        (1 - (fregeFalsityPoly F φ).evalFormal)) *
+        (1 + -(fregeFalsityPoly F φ).evalFormal)) *
         (efPrefixProd F (prev.drop (k + 1))).evalFormal := by
-    conv_lhs => rw [hsplit]
+    conv_lhs =>
+      rw [hsplit]
+      dsimp only [efPrefixProd]
+      rw [List.foldl_append, List.foldl_cons, evalFormal_efPrefixProd_foldl]
     dsimp only [efPrefixProd]
-    rw [List.foldl_append, List.foldl_cons, evalFormal_efPrefixProd_foldl]
     simp only [NCFormula.evalFormal, NCFormula.sub, NCFormula.one,
-      show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _, hφeq]
-    noncomm_ring
+      show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _, hφeq, mul_assoc]
   have hcw := isNullWitness_commWitness (F := F) cnf extDefs
     (efPrefixProd F (prev.drop (k + 1))) (fregeFalsityPoly F φ)
   have ht1 := isNullWitness_mulLeft
@@ -1529,7 +1539,7 @@ theorem isNullWitness_absorbFactorWitness {F : Type*} [Field F] {n m : Nat} (cnf
   refine isNullWitness_congr (isNullWitness_add ht1 ht2) ?_
   simp only [NCFormula.evalFormal, NCFormula.sub, NCFormula.one,
     show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _, hprod]
-  noncomm_ring
+  exact nc_absorb_step _ _ _
 
 /-- Null-witness for a single non-`mp` step `s : EFStep n m`, witnessing
 `fregeFalsityPoly F (s.formula extDefs prev)`. -/
@@ -1581,6 +1591,13 @@ def efAxiomStepWitness (F : Type*) [Zero F] [One F] {n m : Nat}
     NCFormula.add wU wRest
   | .mp _ _ => .zero
 
+private lemma axS_pow5_bnd (M : Nat) (hM : 3 ≤ M) :
+    5000 * (M + 2) ^ 5 + 5000 * M ^ 5 + 5832 * M ^ 4 + 32 * M + 45 ≤ 6000 * (2 * M + 3) ^ 5 := by
+  have heq1 : (M + 2) ^ 5 = M ^ 5 + 10 * M ^ 4 + 40 * M ^ 3 + 80 * M ^ 2 + 80 * M + 32 := by ring
+  have heq2 : (2 * M + 3) ^ 5 =
+      32 * M ^ 5 + 240 * M ^ 4 + 720 * M ^ 3 + 1080 * M ^ 2 + 810 * M + 243 := by ring
+  rw [heq1, heq2]; omega
+
 /-- Syntactic size of `efAxiomStepWitness F cnf extDefs s` is at most
 `6000 * (s.formula extDefs prev).formSize ^ 5`. -/
 lemma size_efAxiomStepWitness_le {F : Type*} [Zero F] [One F] {n m : Nat}
@@ -1591,12 +1608,12 @@ lemma size_efAxiomStepWitness_le {F : Type*} [Zero F] [One F] {n m : Nat}
   | .hyp ψ => by
     dsimp only [efAxiomStepWitness]
     have hpos := FregeFormula.formSize_pos (EFStep.formula extDefs prev (.hyp ψ))
-    cases findClauseFin cnf ψ <;> simp [NCFormula.zero, NCFormula.size] <;>
+    cases findClauseFin cnf ψ <;> simp only [NCFormula.zero, NCFormula.size] <;>
       exact Nat.le_trans (by decide) (Nat.mul_le_mul_left 6000 (Nat.one_le_pow 5 _ hpos))
   | .extFwd i => by
     dsimp only [efAxiomStepWitness, EFStep.formula]
     split_ifs with hi
-    · let D := extDefs.getD i .falsum
+    · set D := extDefs.getD i .falsum
       have hbi := size_boolIdemWitness_le (F := F) (cnfLen := cnf.length) D
       have hPD : (fregeFalsityPoly F D).size ≤ 6 * D.formSize := size_fregeFalsityPoly_le D
       have hD : 1 ≤ D.formSize := FregeFormula.formSize_pos D
@@ -1609,49 +1626,31 @@ lemma size_efAxiomStepWitness_le {F : Type*} [Zero F] [One F] {n m : Nat}
             (liftPure (cnfLen := cnf.length) (fregeFalsityPoly F D)))).size ≤
           (boolIdemWitness (cnfLen := cnf.length) F D).size +
             (fregeFalsityPoly F D).size + 6 := by
-        simp only [NCFormula.sub, NCFormula.size, size_liftPure]
-        omega
-      have hpow : D.formSize ^ 5 + 6 * D.formSize + 6 ≤ (2 + D.formSize) ^ 5 := by
-        have heq : (2 + D.formSize) ^ 5 =
-            D.formSize ^ 5 + 10 * D.formSize ^ 4 + 40 * D.formSize ^ 3 +
-              80 * D.formSize ^ 2 + 80 * D.formSize + 32 := by ring
-        omega
-      calc _ ≤ (boolIdemWitness (cnfLen := cnf.length) F D).size +
-            (fregeFalsityPoly F D).size + 6 := hsz
-        _ ≤ 5000 * D.formSize ^ 5 + 6 * D.formSize + 6 := by omega
-        _ ≤ 6000 * (D.formSize ^ 5 + 6 * D.formSize + 6) := by omega
-        _ ≤ 6000 * (2 + D.formSize) ^ 5 := Nat.mul_le_mul_left 6000 hpow
-        _ = 6000 * (FregeFormula.imp (.var ⟨n + i, by omega⟩) D).formSize ^ 5 := by rw [hf]
-    · have hpos := FregeFormula.formSize_pos (.falsum : FregeFormula (n + m))
-      have h1 := Nat.one_le_pow 5 _ hpos
-      simp [NCFormula.zero, NCFormula.size]
-      omega
+        simp only [NCFormula.sub, NCFormula.size, size_liftPure]; omega
+      have h5 : D.formSize ^ 5 ≤ (2 + D.formSize) ^ 5 := Nat.pow_le_pow_left (by omega) 5
+      have hself : 2 + D.formSize ≤ (2 + D.formSize) ^ 5 := Nat.le_self_pow (by omega) (2 + D.formSize)
+      rw [hf]; omega
+    · have h1 := Nat.one_le_pow 5 _ (FregeFormula.formSize_pos (.falsum : FregeFormula (n + m)))
+      simp only [NCFormula.zero, NCFormula.size]; omega
   | .extBwd i => by
     dsimp only [efAxiomStepWitness, EFStep.formula]
     split_ifs with hi
     · have hf : (FregeFormula.imp (extDefs.getD i .falsum) (.var ⟨n + i, by omega⟩)).formSize ≥ 3 := by
         have hposD := FregeFormula.formSize_pos (extDefs.getD i .falsum)
-        simp only [FregeFormula.formSize] at *
-        omega
+        simp only [FregeFormula.formSize] at *; omega
       have hbi : (boolIdemWitness (cnfLen := cnf.length) F
           (.var ⟨n + i, by omega⟩ : FregeFormula (n + m))).size = 1 := rfl
       have hpx : (fregeFalsityPoly F (.var ⟨n + i, by omega⟩ : FregeFormula (n + m))).size ≤ 4 := by
-        simp [fregeFalsityPoly, NCFormula.sub, NCFormula.size]
+        simp only [fregeFalsityPoly, NCFormula.sub, NCFormula.size]; omega
       have h3 : 243 ≤
-          (FregeFormula.imp (extDefs.getD i .falsum) (.var ⟨n + i, by omega⟩)).formSize ^ 5 := by
-        calc 243 = 3 ^ 5 := by decide
-          _ ≤ _ := Nat.pow_le_pow_left hf 5
-      simp only [NCFormula.size, size_liftPure]
-      rw [hbi]
-      omega
-    · have hpos := FregeFormula.formSize_pos (.falsum : FregeFormula (n + m))
-      have h1 := Nat.one_le_pow 5 _ hpos
-      simp [NCFormula.zero, NCFormula.size]
-      omega
+          (FregeFormula.imp (extDefs.getD i .falsum) (.var ⟨n + i, by omega⟩)).formSize ^ 5 :=
+        le_trans (by decide) (Nat.pow_le_pow_left hf 5)
+      simp only [NCFormula.size, size_liftPure]; rw [hbi]; omega
+    · have h1 := Nat.one_le_pow 5 _ (FregeFormula.formSize_pos (.falsum : FregeFormula (n + m)))
+      simp only [NCFormula.zero, NCFormula.size]; omega
   | .axK φ ψ => by
     dsimp only [efAxiomStepWitness, EFStep.formula]
-    have hφ := FregeFormula.formSize_pos φ
-    have hψ := FregeFormula.formSize_pos ψ
+    have hφ := FregeFormula.formSize_pos φ; have hψ := FregeFormula.formSize_pos ψ
     have hbi := size_boolIdemWitness_le (F := F) (cnfLen := cnf.length) φ
     have hB : (fregeFalsityPoly F ψ).size ≤ 6 * ψ.formSize := size_fregeFalsityPoly_le ψ
     have hA : (fregeFalsityPoly F φ).size ≤ 6 * φ.formSize := size_fregeFalsityPoly_le φ
@@ -1661,8 +1660,7 @@ lemma size_efAxiomStepWitness_le {F : Type*} [Zero F] [One F] {n m : Nat}
         (NCFormula.sub .one (fregeFalsityPoly F ψ)) (fregeFalsityPoly F φ)).size ≤
         5832 * (φ.formSize ^ 2 * ψ.formSize ^ 2) := by
       have h1mb : (NCFormula.sub (.one : NCFormula F (n + m)) (fregeFalsityPoly F ψ)).size ≤
-          9 * ψ.formSize := by
-        simp [NCFormula.sub, NCFormula.one, NCFormula.size]; omega
+          9 * ψ.formSize := by simp only [NCFormula.sub, NCFormula.one, NCFormula.size]; omega
       calc (commWitness _ _).size
           ≤ 2 * (NCFormula.sub (.one : NCFormula F (n + m)) (fregeFalsityPoly F ψ)).size ^ 2 *
               (fregeFalsityPoly F φ).size ^ 2 := hcw
@@ -1671,20 +1669,9 @@ lemma size_efAxiomStepWitness_le {F : Type*} [Zero F] [One F] {n m : Nat}
     have hgoal : (φ.imp (ψ.imp φ)).formSize = 2 + 2 * φ.formSize + ψ.formSize := by
       simp only [FregeFormula.formSize]; omega
     have hpow : φ.formSize ^ 5 + 30 * (φ.formSize ^ 2 * ψ.formSize ^ 2) +
-        5 * φ.formSize + 5 * ψ.formSize + 1 ≤ (2 + 2 * φ.formSize + ψ.formSize) ^ 5 := by
-      have h5 : (1 + φ.formSize + ψ.formSize) ^ 5 ≤ (2 + 2 * φ.formSize + ψ.formSize) ^ 5 :=
-        Nat.pow_le_pow_left (by omega) 5
-      have heq : (1 + φ.formSize + ψ.formSize) ^ 5 =
-          (φ.formSize ^ 5 + 30 * (φ.formSize ^ 2 * ψ.formSize ^ 2) +
-            5 * φ.formSize + 5 * ψ.formSize + 1) +
-          (ψ.formSize ^ 5 + 5 * φ.formSize ^ 4 * ψ.formSize +
-            10 * φ.formSize ^ 3 * ψ.formSize ^ 2 + 10 * φ.formSize ^ 2 * ψ.formSize ^ 3 +
-            5 * φ.formSize * ψ.formSize ^ 4 + 5 * φ.formSize ^ 4 +
-            20 * φ.formSize ^ 3 * ψ.formSize + 20 * φ.formSize * ψ.formSize ^ 3 +
-            5 * ψ.formSize ^ 4 + 10 * φ.formSize ^ 3 + 30 * φ.formSize ^ 2 * ψ.formSize +
-            30 * φ.formSize * ψ.formSize ^ 2 + 10 * ψ.formSize ^ 3 +
-            10 * φ.formSize ^ 2 + 20 * φ.formSize * ψ.formSize + 10 * ψ.formSize ^ 2) := by ring
-      omega
+        5 * φ.formSize + 5 * ψ.formSize + 1 ≤ (2 + 2 * φ.formSize + ψ.formSize) ^ 5 :=
+      le_trans (by omega) (le_trans (pow5_add3_bnd φ.formSize ψ.formSize)
+        (Nat.pow_le_pow_left (by omega : 1 + φ.formSize + ψ.formSize ≤ 2 + 2 * φ.formSize + ψ.formSize) 5))
     simp only [NCFormula.size, size_liftPure, NCFormula.sub, NCFormula.one] at hcw' ⊢
     rw [hgoal]
     calc _ ≤ 5000 * φ.formSize ^ 5 + 5832 * (φ.formSize ^ 2 * ψ.formSize ^ 2) +
@@ -1695,33 +1682,19 @@ lemma size_efAxiomStepWitness_le {F : Type*} [Zero F] [One F] {n m : Nat}
   | .axDN φ => by
     dsimp only [efAxiomStepWitness, EFStep.formula]
     have hbi := size_boolIdemWitness_le (F := F) (cnfLen := cnf.length) φ
-    have hφ := FregeFormula.formSize_pos φ
+    have h1 := Nat.one_le_pow 5 _ (FregeFormula.formSize_pos φ)
+    have h5 : φ.formSize ^ 5 ≤ (2 * φ.formSize + 5) ^ 5 := Nat.pow_le_pow_left (by omega) 5
     have hgoal : (φ.neg.neg.imp φ).formSize = 2 * φ.formSize + 5 := by
       simp only [FregeFormula.formSize, FregeFormula.neg]; omega
-    simp only [NCFormula.size]
-    rw [hgoal]
-    have hpow : φ.formSize ^ 5 + 1 ≤ (2 * φ.formSize + 5) ^ 5 := by
-      have : φ.formSize + 1 ≤ 2 * φ.formSize + 5 := by omega
-      have h5 : (φ.formSize + 1) ^ 5 ≤ (2 * φ.formSize + 5) ^ 5 := Nat.pow_le_pow_left this 5
-      have heq : (φ.formSize + 1) ^ 5 =
-          (φ.formSize ^ 5 + 1) + (5 * φ.formSize ^ 4 + 10 * φ.formSize ^ 3 +
-            10 * φ.formSize ^ 2 + 5 * φ.formSize) := by ring
-      omega
-    omega
+    simp only [NCFormula.size]; rw [hgoal]; omega
   | .axS φ ψ χ => by
     dsimp only [efAxiomStepWitness, EFStep.formula]
-    have hφ := FregeFormula.formSize_pos φ
-    have hψ := FregeFormula.formSize_pos ψ
+    have hφ := FregeFormula.formSize_pos φ; have hψ := FregeFormula.formSize_pos ψ
     have hχ := FregeFormula.formSize_pos χ
-    let Uform := φ.imp (ψ.imp χ)
-    let M := φ.formSize + ψ.formSize + χ.formSize
+    let Uform := φ.imp (ψ.imp χ); let M := φ.formSize + ψ.formSize + χ.formSize
     have hSform : (EFStep.formula extDefs prev (.axS φ ψ χ)).formSize = 6 + 3 * φ.formSize +
-        2 * ψ.formSize + 2 * χ.formSize := by
-      simp only [EFStep.formula, FregeFormula.formSize]; omega
-    have hM : 6 + 3 * φ.formSize + 2 * ψ.formSize + 2 * χ.formSize ≥ 2 * M + 3 := by
-      dsimp [M]; omega
-    have hUform : Uform.formSize = M + 2 := by
-      dsimp [Uform, M]; simp only [FregeFormula.formSize]; omega
+        2 * ψ.formSize + 2 * χ.formSize := by simp only [EFStep.formula, FregeFormula.formSize]; omega
+    have hUform : Uform.formSize = M + 2 := by dsimp [Uform, M]; simp only [FregeFormula.formSize]; omega
     have hbiU := size_boolIdemWitness_le (F := F) (cnfLen := cnf.length) Uform
     have hbiφ := size_boolIdemWitness_le (F := F) (cnfLen := cnf.length) φ
     have hA : (fregeFalsityPoly F φ).size ≤ 6 * φ.formSize := size_fregeFalsityPoly_le φ
@@ -1734,8 +1707,7 @@ lemma size_efAxiomStepWitness_le {F : Type*} [Zero F] [One F] {n m : Nat}
       have h0 := size_commWitness_le (cnfLen := cnf.length) (fregeFalsityPoly F ψ)
         (NCFormula.sub .one (fregeFalsityPoly F φ))
       have h1ma : (NCFormula.sub (.one : NCFormula F (n + m)) (fregeFalsityPoly F φ)).size ≤
-          9 * φ.formSize := by
-        simp [NCFormula.sub, NCFormula.one, NCFormula.size]; omega
+          9 * φ.formSize := by simp only [NCFormula.sub, NCFormula.one, NCFormula.size]; omega
       calc (commWitness _ _).size
           ≤ 2 * (fregeFalsityPoly F ψ).size ^ 2 *
               (NCFormula.sub (.one : NCFormula F (n + m)) (fregeFalsityPoly F φ)).size ^ 2 := h0
@@ -1747,34 +1719,16 @@ lemma size_efAxiomStepWitness_le {F : Type*} [Zero F] [One F] {n m : Nat}
         _ = 5832 * M ^ 4 := by ring
     simp only [NCFormula.size, size_liftPure, NCFormula.sub, NCFormula.one] at hcw ⊢
     have hM3 : 3 ≤ M := by dsimp [M]; omega
-    have hSge : 2 * M + 3 ≤
-        (EFStep.formula extDefs prev (.axS φ ψ χ)).formSize := by
-      dsimp only [EFStep.formula] at hSform ⊢; omega
-    have hpow : (2 * M + 3) ^ 5 ≤
-        (EFStep.formula extDefs prev (.axS φ ψ χ)).formSize ^ 5 :=
-      Nat.pow_le_pow_left hSge 5
-    have hmain : 5000 * (M + 2) ^ 5 + 5000 * M ^ 5 + 5832 * M ^ 4 + 32 * M + 45 ≤
-        6000 * (2 * M + 3) ^ 5 := by
-      have heq1 : (M + 2) ^ 5 = M ^ 5 + 10 * M ^ 4 + 40 * M ^ 3 + 80 * M ^ 2 + 80 * M + 32 := by ring
-      have heq2 : (2 * M + 3) ^ 5 =
-          32 * M ^ 5 + 240 * M ^ 4 + 720 * M ^ 3 + 1080 * M ^ 2 + 810 * M + 243 := by ring
-      rw [heq1, heq2]
-      omega
+    have hSge : 2 * M + 3 ≤ (EFStep.formula extDefs prev (.axS φ ψ χ)).formSize := by
+      dsimp only [EFStep.formula] at hSform ⊢; dsimp only [M]; omega
+    have hpow := Nat.pow_le_pow_left hSge 5
+    have hmain := axS_pow5_bnd M hM3
     have hφM : φ.formSize ^ 5 ≤ M ^ 5 := Nat.pow_le_pow_left (by dsimp [M]; omega) 5
-    dsimp only [Uform] at hbiU hU hUform ⊢
-    calc _ ≤ 5000 * (φ.imp (ψ.imp χ)).formSize ^ 5 + 5000 * φ.formSize ^ 5 + 5832 * M ^ 4 +
-            12 * φ.formSize + 12 * ψ.formSize + 12 * χ.formSize + 6 * (M + 2) + 27 := by
-          omega
-      _ ≤ 5000 * (M + 2) ^ 5 + 5000 * M ^ 5 + 5832 * M ^ 4 + 32 * M + 45 := by
-          rw [hUform]; omega
-      _ ≤ 6000 * (2 * M + 3) ^ 5 := hmain
-      _ ≤ 6000 * (EFStep.formula extDefs prev (.axS φ ψ χ)).formSize ^ 5 := by
-          exact Nat.mul_le_mul_left 6000 hpow
+    dsimp only [Uform] at hbiU hU hUform ⊢; rw [hUform] at hbiU
+    exact le_trans (by dsimp only [M] at *; omega) (le_trans hmain (Nat.mul_le_mul_left 6000 hpow))
   | .mp i j => by
-    have hpos := FregeFormula.formSize_pos (EFStep.formula extDefs prev (.mp i j))
-    have h1 := Nat.one_le_pow 5 _ hpos
-    simp [efAxiomStepWitness, NCFormula.zero, NCFormula.size]
-    omega
+    have h1 := Nat.one_le_pow 5 _ (FregeFormula.formSize_pos (EFStep.formula extDefs prev (.mp i j)))
+    simp only [efAxiomStepWitness, NCFormula.zero, NCFormula.size]; omega
 
 /-- Correctness of `efAxiomStepWitness`: for every non-`mp` valid `EFStep`, null-witnesses
 `fregeFalsityPoly F (s.formula extDefs prev)`. -/
@@ -1805,7 +1759,7 @@ theorem isNullWitness_efAxiomStepWitness {F : Type*} [Field F] {n m : Nat}
     refine isNullWitness_congr hwl ?_
     simp only [extDefAxiomPoly, fregeFalsityPoly, NCFormula.sub, NCFormula.evalFormal,
       show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _]
-    noncomm_ring
+    exact nc_extFwd_eq _ _
   | extBwd i =>
     simp only [EFStep.isValid, Bool.and_eq_true] at hs
     have hi : i < m := of_decide_eq_true hs.1
@@ -1818,7 +1772,7 @@ theorem isNullWitness_efAxiomStepWitness {F : Type*} [Field F] {n m : Nat}
     refine isNullWitness_congr hwr ?_
     simp only [extDefAxiomPoly, fregeFalsityPoly, NCFormula.sub, NCFormula.evalFormal,
       show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _, X]
-    noncomm_ring
+    exact nc_extBwd_eq _ _
   | axK φ ψ =>
     dsimp only [efAxiomStepWitness, EFStep.formula]
     have hbi := isNullWitness_boolIdemWitness (F := F) cnf extDefs φ
@@ -1829,14 +1783,15 @@ theorem isNullWitness_efAxiomStepWitness {F : Type*} [Field F] {n m : Nat}
     refine isNullWitness_congr (isNullWitness_add h1 h2) ?_
     simp only [fregeFalsityPoly, NCFormula.sub, NCFormula.one, NCFormula.evalFormal,
       show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _]
-    noncomm_ring
+    exact nc_axK_eq _ _
   | axDN φ =>
     dsimp only [efAxiomStepWitness, EFStep.formula]
     have hbi := isNullWitness_boolIdemWitness (F := F) cnf extDefs φ
     refine isNullWitness_congr (isNullWitness_neg hbi) ?_
     simp only [fregeFalsityPoly, FregeFormula.neg, NCFormula.sub, NCFormula.evalFormal,
-      show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _]
-    noncomm_ring
+      show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _, mul_one,
+      neg_add, neg_neg, ← add_assoc, add_neg_cancel, zero_add]
+    rw [add_mul, one_mul, neg_mul]; exact add_comm _ _
   | axS φ ψ χ =>
     dsimp only [efAxiomStepWitness, EFStep.formula]
     have hU := isNullWitness_boolIdemWitness (F := F) cnf extDefs (φ.imp (ψ.imp χ))
@@ -1852,7 +1807,10 @@ theorem isNullWitness_efAxiomStepWitness {F : Type*} [Field F] {n m : Nat}
     refine isNullWitness_congr (isNullWitness_add (isNullWitness_neg hU) hwR) ?_
     simp only [fregeFalsityPoly, NCFormula.sub, NCFormula.one, NCFormula.evalFormal,
       show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _]
-    noncomm_ring
+    generalize (fregeFalsityPoly F φ).evalFormal = A
+    generalize (fregeFalsityPoly F ψ).evalFormal = B
+    generalize (fregeFalsityPoly F χ).evalFormal = C
+    simp only [mul_add, add_mul, one_mul, mul_one, mul_neg, neg_mul, mul_assoc]; abel
   | mp i j => exact False.elim (hnonmp i j rfl)
 
 /-- Single telescoping step incrementing the prefix product witness `C` from `prev` to
@@ -1927,12 +1885,11 @@ private theorem isNullWitness_efStepTelescope {F : Type*} [Field F] {n m : Nat}
       (.sub .one (efPrefixProd F (prev ++ [s.formula extDefs prev]))) := by
   have hT_next : (efPrefixProd F (prev ++ [s.formula extDefs prev])).evalFormal =
       (efPrefixProd F prev).evalFormal *
-        (1 - (fregeFalsityPoly F (s.formula extDefs prev)).evalFormal) := by
+        (1 + -(fregeFalsityPoly F (s.formula extDefs prev)).evalFormal) := by
     dsimp only [efPrefixProd]
     rw [List.foldl_append, List.foldl_cons, List.foldl_nil]
     simp only [NCFormula.evalFormal, NCFormula.sub, NCFormula.one,
       show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _]
-    noncomm_ring
   dsimp only [efStepTelescope]
   have hΔ : IsNullWitness cnf extDefs
       (match s with
@@ -1965,7 +1922,7 @@ private theorem isNullWitness_efStepTelescope {F : Type*} [Field F] {n m : Nat}
           (isNullWitness_mulRight hai (fregeFalsityPoly F ψ))) ?_
         simp only [fregeFalsityPoly, NCFormula.sub, NCFormula.evalFormal,
           show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _]
-        noncomm_ring
+        rw [add_mul, one_mul, mul_add, neg_mul, mul_neg, ← mul_assoc, neg_add_cancel_right]
     | hyp ψ =>
       exact isNullWitness_mulLeft _
         (isNullWitness_efAxiomStepWitness cnf extDefs prev (.hyp ψ) hs (fun _ _ h => by cases h))
@@ -1987,8 +1944,8 @@ private theorem isNullWitness_efStepTelescope {F : Type*} [Field F] {n m : Nat}
         (isNullWitness_efAxiomStepWitness cnf extDefs prev (.axDN φ) hs (fun _ _ h => by cases h))
   refine isNullWitness_congr (isNullWitness_add hC hΔ) ?_
   simp only [NCFormula.evalFormal, NCFormula.sub, NCFormula.one,
-    show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _, hT_next]
-  noncomm_ring
+    show (ncC (1 : F) : NCPoly F (n + m)) = 1 from map_one _, hT_next,
+    mul_add, mul_one, mul_neg, neg_add, neg_neg, add_assoc]
 
 /-- Sequential telescoping loop producing a null-witness for `1 - efPrefixProd F (efRun ...)`. -/
 def efRunTelescope (F : Type*) [Zero F] [One F] {n m : Nat}
@@ -2047,6 +2004,31 @@ private lemma efRunTelescope_spec {F : Type*} [Field F] {n m : Nat}
     simp only [efRunTelescope, List.length_cons, Nat.add_mul, Nat.one_mul]
     omega
 
+private lemma compileEFDerivToNCExtIPS_witnesses (F : Type*) [Field F] {n : Nat} {cnf : CNF n}
+    (π : EFProof cnf) :
+    IsNullWitness cnf π.extDefs (efRunTelescope F cnf π.extDefs [] .zero π.steps)
+      (.sub .one (efPrefixProd F (efRun π.extDefs [] π.steps))) ∧
+    IsNullWitness cnf π.extDefs
+      (absorbFactorWitness F (efRun π.extDefs [] π.steps) (π.steps.length - 1))
+      ((efPrefixProd F (efRun π.extDefs [] π.steps)).mul
+        (fregeFalsityPoly F (liftFormula π.extCount .falsum))) := by
+  have hC0 : IsNullWitness (F := F) cnf π.extDefs .zero (.sub .one (efPrefixProd F [])) := by
+    refine isNullWitness_congr (isNullWitness_zero cnf π.extDefs) ?_
+    simp only [NCFormula.zero, efPrefixProd, List.foldl_nil, NCFormula.sub, NCFormula.one,
+      NCFormula.evalFormal, show (ncC (0 : F) : NCPoly F (n + π.extCount)) = 0 from map_zero _,
+      show (ncC (1 : F) : NCPoly F (n + π.extCount)) = 1 from map_one _]
+    exact (add_neg_cancel _).symm
+  have hB : 1 ≤ fregeListFormSize (efRun π.extDefs [] π.steps) + 1 := by omega
+  have hT := (efRunTelescope_spec (F := F) cnf π.extDefs π.steps [] .zero hC0 π.valid
+    (fregeListFormSize (efRun π.extDefs [] π.steps) + 1) (by omega) hB).1
+  have hlen : π.steps.length - 1 < (efRun π.extDefs [] π.steps).length := by
+    have := List.length_pos_of_ne_nil π.nonempty
+    rw [efRun_length, List.length_nil, Nat.zero_add]; omega
+  have hBot := isNullWitness_absorbFactorWitness (F := F) cnf π.extDefs
+    (efRun π.extDefs [] π.steps) (π.steps.length - 1) hlen
+  rw [π.last_eq] at hBot
+  exact ⟨hT, hBot⟩
+
 /-- Constructive polynomial-size compilation from any Extended Frege refutation `π : EFProof cnf`
 into an `NCFormulaExtIPSProof F cnf` over any field `F`. -/
 def compileEFDerivToNCExtIPS (F : Type*) [Field F] {n : Nat} {cnf : CNF n} (π : EFProof cnf) :
@@ -2061,42 +2043,15 @@ def compileEFDerivToNCExtIPS (F : Type*) [Field F] {n : Nat} {cnf : CNF n} (π :
     let Wbot := absorbFactorWitness F (efRun π.extDefs [] π.steps) (π.steps.length - 1)
     NCFormula.add Cfin Wbot
   zero_eq := by
-    have hC0 : IsNullWitness (F := F) cnf π.extDefs .zero (.sub .one (efPrefixProd F [])) := by
-      refine isNullWitness_congr (isNullWitness_zero cnf π.extDefs) ?_
-      simp [NCFormula.zero, efPrefixProd, NCFormula.sub, NCFormula.one, NCFormula.evalFormal,
-        show (ncC (0 : F) : NCPoly F (n + π.extCount)) = 0 from map_zero _,
-        show (ncC (1 : F) : NCPoly F (n + π.extCount)) = 1 from map_one _]
-    have hB : 1 ≤ fregeListFormSize (efRun π.extDefs [] π.steps) + 1 := by omega
-    have hT := (efRunTelescope_spec (F := F) cnf π.extDefs π.steps [] .zero hC0 π.valid
-      (fregeListFormSize (efRun π.extDefs [] π.steps) + 1) (by omega) hB).1
-    have hlen : π.steps.length - 1 < (efRun π.extDefs [] π.steps).length := by
-      have := List.length_pos_of_ne_nil π.nonempty
-      rw [efRun_length, List.length_nil, Nat.zero_add]
-      omega
-    have hBot := isNullWitness_absorbFactorWitness (F := F) cnf π.extDefs
-      (efRun π.extDefs [] π.steps) (π.steps.length - 1) hlen
+    obtain ⟨hT, hBot⟩ := compileEFDerivToNCExtIPS_witnesses F π
     exact (isNullWitness_add hT hBot).1
   one_eq := by
-    have hC0 : IsNullWitness (F := F) cnf π.extDefs .zero (.sub .one (efPrefixProd F [])) := by
-      refine isNullWitness_congr (isNullWitness_zero cnf π.extDefs) ?_
-      simp [NCFormula.zero, efPrefixProd, NCFormula.sub, NCFormula.one, NCFormula.evalFormal,
-        show (ncC (0 : F) : NCPoly F (n + π.extCount)) = 0 from map_zero _,
-        show (ncC (1 : F) : NCPoly F (n + π.extCount)) = 1 from map_one _]
-    have hB : 1 ≤ fregeListFormSize (efRun π.extDefs [] π.steps) + 1 := by omega
-    have hT := (efRunTelescope_spec (F := F) cnf π.extDefs π.steps [] .zero hC0 π.valid
-      (fregeListFormSize (efRun π.extDefs [] π.steps) + 1) (by omega) hB).1
-    have hlen : π.steps.length - 1 < (efRun π.extDefs [] π.steps).length := by
-      have := List.length_pos_of_ne_nil π.nonempty
-      rw [efRun_length, List.length_nil, Nat.zero_add]
-      omega
-    have hBot := isNullWitness_absorbFactorWitness (F := F) cnf π.extDefs
-      (efRun π.extDefs [] π.steps) (π.steps.length - 1) hlen
-    rw [π.last_eq] at hBot
+    obtain ⟨hT, hBot⟩ := compileEFDerivToNCExtIPS_witnesses F π
     have h1 := (isNullWitness_add hT hBot).2
     rw [NCFormula.evalFormal_sub, NCFormula.evalFormal_one, h1]
     simp only [fregeFalsityPoly, liftFormula, NCFormula.sub, NCFormula.one, NCFormula.evalFormal,
-      show (ncC (1 : F) : NCPoly F (n + π.extCount)) = 1 from map_one _]
-    noncomm_ring
+      show (ncC (1 : F) : NCPoly F (n + π.extCount)) = 1 from map_one _, mul_one]
+    abel
 
 private lemma sum_formSize_eq_fregeListFormSize {N : Nat} :
     ∀ fs : List (FregeFormula N), (fs.map FregeFormula.formSize).sum = fregeListFormSize fs
@@ -2122,29 +2077,22 @@ private lemma compileEFDerivToNCExtIPS_size_bound (F : Type*) [Field F] {n : Nat
       8000000000 * (EFDeriv.symbolSize π + cnfSize cnf + n + 2) ^ 6 := by
   let Z := EFDeriv.symbolSize π + cnfSize cnf + n + 2
   have hZ2 : 2 ≤ Z := by dsimp [Z]; omega
+  have hsym : EFDeriv.symbolSize π =
+      fregeListFormSize π.extDefs + fregeListFormSize (efRun π.extDefs [] π.steps) := rfl
   let B := fregeListFormSize (efRun π.extDefs [] π.steps) + 1
   have hB1 : 1 ≤ B := by dsimp [B]; omega
-  have hBZ : B ≤ Z := by
-    have hsym : EFDeriv.symbolSize π =
-        fregeListFormSize π.extDefs + fregeListFormSize (efRun π.extDefs [] π.steps) := rfl
-    dsimp [B, Z]; rw [hsym]; omega
+  have hBZ : B ≤ Z := by dsimp [B, Z]; rw [hsym]; omega
   have hsteps_le : π.steps.length ≤ Z := by
     have h1 := length_le_fregeListFormSize (efRun π.extDefs [] π.steps)
-    rw [efRun_length, List.length_nil, Nat.zero_add] at h1
-    have hsym : EFDeriv.symbolSize π =
-        fregeListFormSize π.extDefs + fregeListFormSize (efRun π.extDefs [] π.steps) := rfl
-    dsimp [Z]; rw [hsym]; omega
+    rw [efRun_length, List.length_nil, Nat.zero_add] at h1; dsimp [Z]; rw [hsym]; omega
   have hext_le : π.extCount ≤ Z := by
-    have h1 := length_le_fregeListFormSize π.extDefs
-    rw [π.extLen] at h1
-    have hsym : EFDeriv.symbolSize π =
-        fregeListFormSize π.extDefs + fregeListFormSize (efRun π.extDefs [] π.steps) := rfl
-    dsimp [Z]; rw [hsym]; omega
+    have h1 := length_le_fregeListFormSize π.extDefs; rw [π.extLen] at h1; dsimp [Z]; rw [hsym]; omega
   have hC0 : IsNullWitness (F := F) cnf π.extDefs .zero (.sub .one (efPrefixProd F [])) := by
     refine isNullWitness_congr (isNullWitness_zero cnf π.extDefs) ?_
-    simp [NCFormula.zero, efPrefixProd, NCFormula.sub, NCFormula.one, NCFormula.evalFormal,
-      show (ncC (0 : F) : NCPoly F (n + π.extCount)) = 0 from map_zero _,
+    simp only [NCFormula.zero, efPrefixProd, List.foldl_nil, NCFormula.sub, NCFormula.one,
+      NCFormula.evalFormal, show (ncC (0 : F) : NCPoly F (n + π.extCount)) = 0 from map_zero _,
       show (ncC (1 : F) : NCPoly F (n + π.extCount)) = 1 from map_one _]
+    exact (add_neg_cancel _).symm
   have hTsz := (efRunTelescope_spec (F := F) cnf π.extDefs π.steps [] .zero hC0 π.valid B
     (by dsimp [B]; omega) hB1).2
   have hlen : π.steps.length - 1 < (efRun π.extDefs [] π.steps).length := by
@@ -2153,51 +2101,32 @@ private lemma compileEFDerivToNCExtIPS_size_bound (F : Type*) [Field F] {n : Nat
   have hBotsz := size_absorbFactorWitness_le (F := F) (cnfLen := cnf.length)
     (efRun π.extDefs [] π.steps) (π.steps.length - 1) hlen
   have h10B : 10 * B + 2 ≤ 12 * Z := by omega
-  have h10P : 10 * fregeListFormSize (efRun π.extDefs [] π.steps) + 2 ≤ 12 * Z := by
-    dsimp [B] at h10B; omega
-  have h10B5 : (10 * B + 2) ^ 5 ≤ 12 ^ 5 * Z ^ 5 := by
-    calc (10 * B + 2) ^ 5 ≤ (12 * Z) ^ 5 := Nat.pow_le_pow_left h10B 5
-      _ = 12 ^ 5 * Z ^ 5 := Nat.mul_pow 12 Z 5
-  have h10P5 : (10 * fregeListFormSize (efRun π.extDefs [] π.steps) + 2) ^ 5 ≤ 12 ^ 5 * Z ^ 5 := by
-    calc (10 * fregeListFormSize (efRun π.extDefs [] π.steps) + 2) ^ 5
-        ≤ (12 * Z) ^ 5 := Nat.pow_le_pow_left h10P 5
-      _ = 12 ^ 5 * Z ^ 5 := Nat.mul_pow 12 Z 5
+  have h10B5 : (10 * B + 2) ^ 5 ≤ 12 ^ 5 * Z ^ 5 :=
+    le_trans (Nat.pow_le_pow_left h10B 5) (Nat.mul_pow 12 Z 5).le
+  have h10P5 : (10 * fregeListFormSize (efRun π.extDefs [] π.steps) + 2) ^ 5 ≤ 12 ^ 5 * Z ^ 5 :=
+    le_trans (Nat.pow_le_pow_left (by dsimp [B] at h10B; omega) 5) (Nat.mul_pow 12 Z 5).le
   have hcomm : (allCommPairs (n + π.extCount)).length ≤ Z ^ 2 := by
     rw [length_allCommPairs]
     have hnp : n + π.extCount ≤ Z := by
-      have h1 := length_le_fregeListFormSize π.extDefs
-      rw [π.extLen] at h1
-      dsimp only [Z, EFDeriv.symbolSize]
-      omega
+      have h1 := length_le_fregeListFormSize π.extDefs; rw [π.extLen] at h1
+      dsimp only [Z, EFDeriv.symbolSize]; omega
     calc (n + π.extCount) * (n + π.extCount) = (n + π.extCount) ^ 2 := by ring
       _ ≤ Z ^ 2 := Nat.pow_le_pow_left hnp 2
   have hZ1_6 : 1 ≤ Z ^ 6 := Nat.one_le_pow 6 Z (by omega)
   have hZ5_6 : Z ^ 5 ≤ Z ^ 6 := Nat.pow_le_pow_right (by omega) (by decide)
   have hZ2_6 : Z ^ 2 ≤ Z ^ 6 := Nat.pow_le_pow_right (by omega) (by decide)
   have hZ1_6' : Z ≤ Z ^ 6 := Nat.le_self_pow (by decide) Z
-  have hSsteps : π.steps.length * (25000 * (10 * B + 2) ^ 5) ≤
-      25000 * 12 ^ 5 * Z ^ 6 := by
+  have hSsteps : π.steps.length * (25000 * (10 * B + 2) ^ 5) ≤ 25000 * 12 ^ 5 * Z ^ 6 := by
     calc π.steps.length * (25000 * (10 * B + 2) ^ 5)
         ≤ Z * (25000 * (12 ^ 5 * Z ^ 5)) := Nat.mul_le_mul hsteps_le (Nat.mul_le_mul_left _ h10B5)
       _ = 25000 * 12 ^ 5 * Z ^ 6 := by ring
   dsimp only [NCFormulaExtIPSProof.size, compileEFDerivToNCExtIPS]
   rw [sum_formSize_eq_fregeListFormSize]
-  have hzero : (NCFormula.zero : NCFormula F (extWitnessLen n π.extCount cnf.length)).size = 1 :=
-    rfl
-  simp only [NCFormula.size] at hTsz ⊢
-  rw [hzero] at hTsz
-  have hextDefsZ : fregeListFormSize π.extDefs ≤ Z := by
-    have hsym : EFDeriv.symbolSize π =
-        fregeListFormSize π.extDefs + fregeListFormSize (efRun π.extDefs [] π.steps) := rfl
-    dsimp [Z]; rw [hsym]; omega
-  calc fregeListFormSize π.extDefs +
-          ((efRunTelescope F cnf π.extDefs [] .zero π.steps).size +
-            (absorbFactorWitness F (efRun π.extDefs [] π.steps) (π.steps.length - 1)).size + 1) +
-          (allCommPairs (n + π.extCount)).length
-      ≤ Z + ((1 + 25000 * 12 ^ 5 * Z ^ 6) + 6000 * (12 ^ 5 * Z ^ 5) + 1) + Z ^ 2 := by
-        omega
-    _ ≤ Z ^ 6 + (Z ^ 6 + 25000 * 12 ^ 5 * Z ^ 6 + 6000 * 12 ^ 5 * Z ^ 6 + Z ^ 6) + Z ^ 6 := by
-        omega
+  have hzero : (NCFormula.zero : NCFormula F (extWitnessLen n π.extCount cnf.length)).size = 1 := rfl
+  simp only [NCFormula.size] at hTsz ⊢; rw [hzero] at hTsz
+  have hextDefsZ : fregeListFormSize π.extDefs ≤ Z := by dsimp [Z]; rw [hsym]; omega
+  calc _ ≤ Z + ((1 + 25000 * 12 ^ 5 * Z ^ 6) + 6000 * (12 ^ 5 * Z ^ 5) + 1) + Z ^ 2 := by omega
+    _ ≤ Z ^ 6 + (Z ^ 6 + 25000 * 12 ^ 5 * Z ^ 6 + 6000 * 12 ^ 5 * Z ^ 6 + Z ^ 6) + Z ^ 6 := by omega
     _ ≤ 8000000000 * Z ^ 6 := by norm_num; omega
 
 /-! ## Section 6: Zero-Extension Projection and Forward `p`-Simulations -/
@@ -2222,12 +2151,12 @@ def ncFormulaExtIPSZeroExtToIPS {F : Type*} [Field F] {n : Nat} {cnf : CNF n}
       rw [mapVars_substFormula]
       refine congrArg (fun σ => substFormula σ π.cert) (funext fun idx => ?_)
       unfold ncIPSZeroSubst ncExtIPSZeroSubst
-      dsimp
-      split_ifs with h1 h1' h1''
-      · rfl
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · rfl
+      dsimp only []
+      by_cases h1 : idx.val < n
+      · have h1' : idx.val < n + π.extCount := by omega
+        simp only [h1, h1', ↓reduceDIte, NCFormula.mapVars, ρ, Fin.cast_mk]
+      · have h1' : ¬ idx.val < n + π.extCount := by omega
+        simp only [h1, h1', ↓reduceDIte, NCFormula.mapVars]
     rw [hs, evalFormal_mapVars_eq_rename, π.zero_eq, map_zero]
   one_eq := by
     rw [NCFormula.evalFormal_sub, NCFormula.evalFormal_one, substFormula_mapVars]
@@ -2237,8 +2166,7 @@ def ncFormulaExtIPSZeroExtToIPS {F : Type*} [Field F] {n : Nat} {cnf : CNF n}
       intro G
       induction G with
       | const _ => rfl
-      | var v =>
-        exact congrArg NCFormula.var (Fin.ext (by simp [ρ]))
+      | var v => exact congrArg NCFormula.var (Fin.ext rfl)
       | add a b iha ihb => exact congrArg₂ NCFormula.add iha ihb
       | neg a ih => exact congrArg NCFormula.neg ih
       | mul a b iha ihb => exact congrArg₂ NCFormula.mul iha ihb
@@ -2250,34 +2178,27 @@ def ncFormulaExtIPSZeroExtToIPS {F : Type*} [Field F] {n : Nat} {cnf : CNF n}
       rw [mapVars_substFormula]
       refine congrArg (fun σ => substFormula σ π.cert) (funext fun idx => ?_)
       unfold ncIPSAxiomSubst ncExtIPSAxiomSubst
-      dsimp
-      split_ifs with h1 h2 h3 h1' h2' h3' h4'
-      · rfl
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · have hcl : cnf[idx.val - n]'(by omega) = cnf[idx.val - (n + π.extCount)]'(by omega) := by
-          have hcongr : ∀ {i j : Nat} (hi : i < cnf.length) (hj : j < cnf.length),
-              i = j → cnf[i]'hi = cnf[j]'hj := by
-            intro i j hi hj hij; subst hij; rfl
-          exact hcongr _ _ (by omega)
-        rw [hcl]
-        exact (hmap_cast (clauseZeroPoly F cnf[idx.val - (n + π.extCount)])).symm
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · simp [boolAxiomPoly, NCFormula.mapVars, NCFormula.sub, ρ, Fin.cast, hext]
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · exact False.elim (by omega)
-      · simp [commAxiomPoly, NCFormula.mapVars, NCFormula.sub, List.getElem_map, ρ, Fin.cast, hext]
+      dsimp only []
+      by_cases h1 : idx.val < n
+      · have h1' : idx.val < n + π.extCount := by omega
+        simp only [h1, h1', ↓reduceDIte, NCFormula.mapVars, ρ, Fin.cast_mk]
+      · have h1' : ¬ idx.val < n + π.extCount := by omega
+        by_cases h2 : idx.val < n + cnf.length
+        · have h2' : idx.val < (n + π.extCount) + cnf.length := by omega
+          simp only [h1, h1', h2, h2', ↓reduceDIte]
+          have hcl : cnf[idx.val - n]'(by omega) = cnf[idx.val - (n + π.extCount)]'(by omega) := by
+            congr 1; omega
+          rw [hcl]; exact (hmap_cast _).symm
+        · have h2' : ¬ idx.val < (n + π.extCount) + cnf.length := by omega
+          have h3' : ¬ idx.val < (n + π.extCount) + cnf.length + π.extCount := by omega
+          by_cases h3 : idx.val < n + cnf.length + n
+          · have h4' : idx.val < (n + π.extCount) + cnf.length + π.extCount + (n + π.extCount) := by omega
+            simp only [h1, h1', h2, h2', h3, h3', h4', ↓reduceDIte]
+            simp only [boolAxiomPoly, NCFormula.mapVars, NCFormula.sub, ρ, Fin.cast, hext, Nat.add_zero]
+          · have h4' : ¬ idx.val < (n + π.extCount) + cnf.length + π.extCount + (n + π.extCount) := by omega
+            simp only [h1, h1', h2, h2', h3, h3', h4', ↓reduceDIte]
+            simp only [commAxiomPoly, NCFormula.mapVars, NCFormula.sub, List.getElem_map,
+              ρ, Fin.cast, hext, Nat.add_zero]
     rw [hs, evalFormal_mapVars_eq_rename]
     have hone := π.one_eq
     rw [NCFormula.evalFormal_sub, NCFormula.evalFormal_one, sub_eq_zero] at hone
