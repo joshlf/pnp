@@ -76,6 +76,7 @@ PNP.ALWZSpreadDistributionCore
 PNP.AMDerandomizationKvM02Atlas
 PNP.AMORelWPHPDNFRefutationLB
 PNP.AMORelWPHPSwitchingLemma
+PNP.AMRSSVMerminPeresQuantumIsoCore
 PNP.ANDDistillationDrucker15Atlas
 PNP.APC1ApproxCountingCore
 PNP.APC1RandomizedComplexity
@@ -693,6 +694,7 @@ PNP.CanonicalGraphWidthFamilies
 PNP.CanonicalPairsAndOptimalSystems
 PNP.CanonicalPairsInterpolationBridge
 PNP.CatalyticComputingBCKLS14Atlas
+PNP.CategoryAndMeasureLutz90Atlas
 PNP.Certificates
 PNP.Challenge
 PNP.Chan16UnconditionalApproxResistanceCore
@@ -1283,6 +1285,9 @@ PNP.HypersimpleDeficiencyDekker54Atlas
 PNP.IK10ConstructiveConcentrationTheorem
 PNP.IK10MomentMethodChernoffCore
 PNP.IK10ReadOnceKWiseConcentrationCore
+PNP.IM89SharpnessAndWitnessTheorem
+PNP.IM89SparseNPOracleBarrierCore
+PNP.IM89TwoOracleCompositionCore
 PNP.INW94ROBPAndNetworkFoolingTheorem
 PNP.INW94RecursiveGeneratorCore
 PNP.INW94SpectralExpanderCore
@@ -1387,6 +1392,7 @@ PNP.KR87PrimeFalsePositiveCore
 PNP.KR87RandomizedMatchingTheorem
 PNP.KR87RollingFingerprintCore
 PNP.KRRNoSignalingPolytopeDelegationCore
+PNP.KRSZNPAHierarchyQuantumIsoCore
 PNP.KRWBlockCompositionCore
 PNP.KRWFormulaDepthHorizonAtlas
 PNP.KRWMonotoneVsNonMonotoneBarrier
@@ -1591,6 +1597,10 @@ PNP.LowDiscrepancyLiftingCFKMPAtlas
 PNP.Luks82BoundedDegreeColorIsoCore
 PNP.Luks82BoundedValenceGIInPTheorem
 PNP.Luks82PermutationGroupTowerCore
+PNP.Lutz90CategoryVsMeasureAndCircuitCore
+PNP.Lutz90CircuitAndOrthogonalityCore
+PNP.Lutz90ResourceCategoryAndBanachCore
+PNP.Lutz90SharpnessAndWitnessTheorem
 PNP.Lutz92AEHighCircuitMeasureCore
 PNP.Lutz92ExplicitAEWitnessCore
 PNP.Lutz92SharpnessAndWitnessTheorem
@@ -1979,6 +1989,7 @@ PNP.PitassiSanthanamAutomAndQBFBridge
 PNP.PitassiSanthanamEffectiveSeparations
 PNP.PitassiSegerlindDecisionTreeToLSLift
 PNP.PitassiSegerlindTreeLSExpLBAndGaps
+PNP.PlanarBilabelledIntertwinerCore
 PNP.PlanarSeparatorLiptonTarjan79Atlas
 PNP.Plotkin77AdequacyLogicalRelCore
 PNP.Plotkin77PCFSemanticsCore
@@ -2089,10 +2100,12 @@ PNP.QuantifiedPropBoundedArithKP90Atlas
 PNP.QuantifiedRATProofSystemCore
 PNP.QuantumCommSimulationBCW98Atlas
 PNP.QuantumInteractiveCommRaz99Atlas
+PNP.QuantumIsomorphismAndProofLatticeAtlas
 PNP.QuantumKikuchiPauliNCSosCore
 PNP.QuantumMagicHierarchyAndPRALBarrierCore
 PNP.QuantumNaturalProofsAndNLTSAtlas
 PNP.QuantumOneWayCommGKKRW08Atlas
+PNP.QuantumPermGroupPlanarIntertwinerCore
 PNP.QuantumPinskerSDPEntropyCore
 PNP.QuantumPolyMethodBBCMW01Atlas
 PNP.QuantumSpanProgramAtlasAndBarriers
@@ -2257,6 +2270,7 @@ PNP.RelativizedT12PLSWitnessing
 PNP.RelativizedT12VsT22Separation
 PNP.RelativizedWPHPDNFAtlas
 PNP.RelativizedWPHPRestingCore
+PNP.RelativizingRelativizedImmermanMahaney89Atlas
 PNP.RenamingAndTreeSubstitutionFregeCore
 PNP.ReplacementInWeakArithmeticAtlas
 PNP.Res2BottleneckLowerBoundsAtlas
@@ -2294,6 +2308,7 @@ PNP.Rice53RiceShapiroTheorem
 PNP.Rice53RicesTheoremCore
 PNP.RiceShapiroDecisionRice53Atlas
 PNP.RiisCombinatorialGapTheorem
+PNP.RobersonSeppeltLasserreTreewidthCore
 PNP.Robinson65HerbrandCompletenessCore
 PNP.Robinson65ResolutionTheorem
 PNP.Robinson65UnificationLiftingCore
@@ -2579,6 +2594,7 @@ PNP.TreeResKAndSpaceCore
 PNP.TreeResKStrictSizeHierarchy
 PNP.TreeResXorAndAtlas
 PNP.TreeVsDAGNearOptimalResolutionAtlas
+PNP.TreewidthLasserreSharpnessCore
 PNP.Trev01NWExtractorTheorem
 PNP.Trev01ReconstructionLemmaCore
 PNP.Trev01WeakDesignAndECCCore
