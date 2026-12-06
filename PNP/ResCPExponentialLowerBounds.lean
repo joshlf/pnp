@@ -3,7 +3,6 @@ Copyright (c) 2026 Josh Liebow-Feeser.
 Licensed under either of Apache License, Version 2.0 or MIT license at your option.
 -/
 import Mathlib.Data.Nat.Log
-import Mathlib.Tactic
 import PNP.BoundedDepthFregeAndInterpolation
 import PNP.PudlakRealMonotoneCore
 import PNP.MonotoneKWAndRazborovBarrier
@@ -59,7 +58,6 @@ separations for Krajíček's Disjunctive Cutting Planes systems `R(CP)`, `R_k(CP
      `DAGRes ⊊_p R(CP)`, and `Res(k) ⊊_p R(CP)`, as well as `¬ PSimulates (resKSystem k) R_1(CP)`.
 -/
 
-set_option maxHeartbeats 1600000
 set_option linter.unusedSimpArgs false
 set_option linter.unusedSectionVars false
 
@@ -82,6 +80,70 @@ open PNP.ResKSwitchingAndSeparations
 open PNP.TreeCPCommunicationCore
 open PNP.DisjunctiveCuttingPlanes
 open PNP.ResCPFeasibleInterpolationCore
+
+
+private theorem cpBuilder_push_ext {n : Nat} {cnf : CNF n} {b b' : CPBuilder cnf}
+    {s : CPStep n} (hst : b'.steps = b.steps ++ [s]) :
+    b'.steps.length = b.steps.length + 1 ∧ b.steps.length ≤ b'.steps.length ∧
+    (∀ q < b.steps.length, b'.run.getD q (.zero n) = b.run.getD q (.zero n)) :=
+  ⟨by rw [hst, List.length_append, List.length_singleton],
+   by rw [hst, List.length_append, List.length_singleton]; exact Nat.le_succ _,
+   fun q hq => (b.run_mono hst hq).2⟩
+
+private theorem cpBuilder_ext_trans {n : Nat} {cnf : CNF n} {b₁ b₂ b₃ : CPBuilder cnf}
+    (hl12 : b₁.steps.length ≤ b₂.steps.length)
+    (hg12 : ∀ q < b₁.steps.length, b₂.run.getD q (.zero n) = b₁.run.getD q (.zero n))
+    (hl23 : b₂.steps.length ≤ b₃.steps.length)
+    (hg23 : ∀ q < b₂.steps.length, b₃.run.getD q (.zero n) = b₂.run.getD q (.zero n)) :
+    b₁.steps.length ≤ b₃.steps.length ∧
+    ∀ q < b₁.steps.length, b₃.run.getD q (.zero n) = b₁.run.getD q (.zero n) :=
+  ⟨Nat.le_trans hl12 hl23, fun q hq => by rw [hg23 q (Nat.lt_of_lt_of_le hq hl12), hg12 q hq]⟩
+
+private theorem uSim_unary_bound (n M S R0 u1 u3 : Nat) (hM : M ≤ S) (hS : 2 ≤ S) (hn : n ≤ S)
+    (hR0 : R0 ≤ (n + 1) * M)
+    (hu1 : u1 ≤ 8 * n + n * M + M + 14)
+    (hu3 : u3 ≤ 5 + M + 2 * (n * M) + 2 * ((n + 1) * S)) :
+    u1 + n * (24 + 4 * (n * (M + M) + (R0 + n * M)) + 8 * M + 6 * (n * M) + 4 * n) + u3 ≤
+      80 * (n + 1) ^ 2 * S := by
+  have hnM : n * M ≤ (n + 1) * S :=
+    Nat.le_trans (Nat.mul_le_mul_left n hM) (Nat.mul_le_mul_right S (Nat.le_succ n))
+  have hn1M : (n + 1) * M ≤ (n + 1) * S := Nat.mul_le_mul_left (n + 1) hM
+  have hM1 : M ≤ (n + 1) * S := Nat.le_trans hM (Nat.le_mul_of_pos_left S (Nat.succ_pos n))
+  have hnS1 : n ≤ (n + 1) * S := Nat.le_trans hn (Nat.le_mul_of_pos_left S (Nat.succ_pos n))
+  have h21 : 2 ≤ (n + 1) * S := Nat.le_trans hS (Nat.le_mul_of_pos_left S (Nat.succ_pos n))
+  have hsq : (n + 1) * S ≤ (n + 1) ^ 2 * S := by
+    rw [Nat.pow_two, Nat.mul_assoc]; exact Nat.le_mul_of_pos_left _ (Nat.succ_pos n)
+  have hloop_t : 24 + 4 * (n * (M + M) + (R0 + n * M)) + 8 * M + 6 * (n * M) + 4 * n ≤
+      50 * ((n + 1) * S) := by
+    have hMM : n * (M + M) = n * M + n * M := Nat.mul_add n M M; omega
+  have hloop : n * (24 + 4 * (n * (M + M) + (R0 + n * M)) + 8 * M + 6 * (n * M) + 4 * n) ≤
+      50 * (n + 1) ^ 2 * S := by
+    have h3 : (n + 1) * (50 * ((n + 1) * S)) = 50 * (n + 1) ^ 2 * S := by rw [Nat.pow_two]; ac_rfl
+    exact Nat.le_trans (Nat.mul_le_mul_left n hloop_t) (h3 ▸ Nat.mul_le_mul_right _ (Nat.le_succ n))
+  have hht : u1 + u3 ≤ 30 * (n + 1) ^ 2 * S := by
+    have h1 := Nat.le_trans (by omega : u1 + u3 ≤ 30 * ((n + 1) * S)) (Nat.mul_le_mul_left 30 hsq)
+    rwa [← Nat.mul_assoc 30 ((n + 1) ^ 2) S] at h1
+  have h80 : 80 * (n + 1) ^ 2 * S = 30 * (n + 1) ^ 2 * S + 50 * (n + 1) ^ 2 * S := by
+    rw [show (80 : Nat) = 30 + 50 from rfl, Nat.add_mul, Nat.add_mul]
+  omega
+
+private theorem uSimWeaken_coeff_bit (a₀ a : Bool) (himp : a₀ = true → a = true) :
+    (if a₀ then (1 : Int) else 0) + ((if a && !a₀ then 1 else 0 : Nat) : Int) =
+      (if a then (1 : Int) else 0) := by
+  cases a₀ <;> cases a <;> first | rfl | exact False.elim (Bool.false_ne_true (himp rfl))
+
+private theorem uSimResolve_coeff_bit (aL aR a : Bool)
+    (hL : aL = true → a = true) (hR : aR = true → a = true) :
+    (if aL then (1 : Int) else 0) + (if aR then (1 : Int) else 0) +
+      ((if a then 2 - ((if aL then 1 else 0) + (if aR then 1 else 0)) else 0 : Nat) : Int) =
+      2 * (if a then (1 : Int) else 0) := by
+  cases aL <;> cases aR <;> cases a <;>
+    first | rfl | exact False.elim (Bool.false_ne_true (hL rfl)) | exact False.elim (Bool.false_ne_true (hR rfl))
+
+private theorem canon_coeff_split (p q : Bool) (hnot : ¬(p = true ∧ q = true)) :
+    (if p then (1 : Int) else if q then -1 else 0) =
+      (if p then (1 : Int) else 0) - (if q then (1 : Int) else 0) := by
+  cases p <;> cases q <;> first | rfl | exact False.elim (hnot ⟨rfl, rfl⟩)
 
 /-! ## Section 1: Bounded-Width `R_k(CP)` & `Unary-R_k(CP)` Lower Bounds on `Clique–Coloring` -/
 
@@ -145,6 +207,11 @@ theorem cliqueColoringSplitCNF_maxZLiterals_both_le_one (n k : Nat) :
     ⟨cliqueColoringSplitCNF_maxZLiterals_le_one n k,
      cliqueColoringSplitCNF_maxZLiteralsB_le_one n k⟩
 
+private theorem cliqueColoringSplitCNF_maxZ_sq_le_one (n k : Nat) :
+    max (maxZLiterals (cliqueColoringSplitCNF n k).clausesA)
+        (maxZLiterals (cliqueColoringSplitCNF n k).clausesB) ^ 2 ≤ 1 := by
+  simpa only [Nat.one_pow] using Nat.pow_le_pow_left (cliqueColoringSplitCNF_maxZLiterals_both_le_one n k) 2
+
 private theorem separatesMRCCliqueColoring_of_splitMRC {n k : Nat} {C : MonotoneRealCircuit (n * n)}
     (hSep : SeparatesMRC C
       (fun z => ∃ x, (cliqueColoringSplitCNF n k).evalA x z = true)
@@ -168,10 +235,8 @@ theorem rcpBoundedWidth_clique_coloring_weight_exp_lb {t n k W : Nat}
   have hlb := monotone_real_circuit_clique_coloring_exp_lb ht hn
     (strictlySeparatesMRCCliqueColoring_of_separates
       (separatesMRCCliqueColoring_of_splitMRC hSep))
-  have hmaxZ := cliqueColoringSplitCNF_maxZLiterals_both_le_one n (t ^ 2 + 1)
-  have hsq : max (maxZLiterals S.clausesA) (maxZLiterals S.clausesB) ^ 2 ≤ 1 := by
-    have := Nat.pow_le_pow_left hmaxZ 2
-    simpa only [Nat.one_pow] using this
+  have hsq : max (maxZLiterals S.clausesA) (maxZLiterals S.clausesB) ^ 2 ≤ 1 :=
+    cliqueColoringSplitCNF_maxZ_sq_le_one n (t ^ 2 + 1)
   have hmul : (max (maxZLiterals S.clausesA) (maxZLiterals S.clausesB) ^ 2 +
       2 * (2 * W + 1) ^ (k + 1)) * π.steps.length ≤
       (1 + 2 * (2 * W + 1) ^ (k + 1)) * π.steps.length :=
@@ -198,10 +263,8 @@ theorem rcpBoundedWidth_weight_clique_coloring_superpoly (k W A d : Nat) :
   have hlt := hbound I
     (strictlySeparatesMRCCliqueColoring_of_separates
       (separatesMRCCliqueColoring_of_splitMRC hSep))
-  have hmaxZ := cliqueColoringSplitCNF_maxZLiterals_both_le_one n c
-  have hsq : max (maxZLiterals S.clausesA) (maxZLiterals S.clausesB) ^ 2 ≤ 1 := by
-    have := Nat.pow_le_pow_left hmaxZ 2
-    simpa only [Nat.one_pow] using this
+  have hsq : max (maxZLiterals S.clausesA) (maxZLiterals S.clausesB) ^ 2 ≤ 1 :=
+    cliqueColoringSplitCNF_maxZ_sq_le_one n c
   have hleI : I.size ≤ M * π.steps.length :=
     Nat.le_trans hsz (Nat.mul_le_mul_right _ (Nat.add_le_add_right hsq _))
   by_contra hnot
@@ -232,10 +295,8 @@ theorem unaryRCPBoundedWidth_clique_coloring_poly_lb {t n k : Nat}
   have hlb := monotone_real_circuit_clique_coloring_exp_lb ht hn
     (strictlySeparatesMRCCliqueColoring_of_separates
       (separatesMRCCliqueColoring_of_splitMRC hSep))
-  have hmaxZ := cliqueColoringSplitCNF_maxZLiterals_both_le_one n (t ^ 2 + 1)
-  have hsq : max (maxZLiterals S.clausesA) (maxZLiterals S.clausesB) ^ 2 ≤ 1 := by
-    have := Nat.pow_le_pow_left hmaxZ 2
-    simpa only [Nat.one_pow] using this
+  have hsq : max (maxZLiterals S.clausesA) (maxZLiterals S.clausesB) ^ 2 ≤ 1 :=
+    cliqueColoringSplitCNF_maxZ_sq_le_one n (t ^ 2 + 1)
   let U := π.toRCPProof.unarySize
   have hbound1 : I.size ≤ (1 + 2 * (2 * U + 1) ^ (k + 1)) * U :=
     Nat.le_trans hsz (Nat.mul_le_mul_right U (Nat.add_le_add_right hsq _))
@@ -337,10 +398,8 @@ theorem unaryRCPBoundedWidth_clique_coloring_superpoly (k A d : Nat) :
   have hlt := hbound I
     (strictlySeparatesMRCCliqueColoring_of_separates
       (separatesMRCCliqueColoring_of_splitMRC hSep))
-  have hmaxZ := cliqueColoringSplitCNF_maxZLiterals_both_le_one n c
-  have hsq : max (maxZLiterals S.clausesA) (maxZLiterals S.clausesB) ^ 2 ≤ 1 := by
-    have := Nat.pow_le_pow_left hmaxZ 2
-    simpa only [Nat.one_pow] using this
+  have hsq : max (maxZLiterals S.clausesA) (maxZLiterals S.clausesB) ^ 2 ≤ 1 :=
+    cliqueColoringSplitCNF_maxZ_sq_le_one n c
   let U := π.toRCPProof.unarySize
   have hI_le : I.size ≤ 3 * (2 * U + 1) ^ (k + 2) := by
     have hpow1 : 1 ≤ (2 * U + 1) ^ (k + 1) := Nat.pow_pos (by omega)
@@ -522,7 +581,9 @@ private theorem cpStepBitSize_le_unary_add {n : Nat} (prev : List (CPLineq n)) (
 private theorem cpStepsBitSizeAux_le_unary {n : Nat} :
     ∀ (prev : List (CPLineq n)) (ss : List (CPStep n)),
       cpStepsBitSizeAux prev ss ≤ cpStepsUnarySizeAux prev ss + (3 * n + 2) * ss.length
-  | _, [] => by simp [cpStepsBitSizeAux, cpStepsUnarySizeAux]
+  | _, [] => by
+      simp only [cpStepsBitSizeAux, cpStepsUnarySizeAux, List.length_nil, Nat.mul_zero,
+        Nat.add_zero, Nat.le_refl]
   | prev, s :: ss => by
       dsimp only [cpStepsBitSizeAux, cpStepsUnarySizeAux, List.length_cons]
       have hs := cpStepBitSize_le_unary_add prev s
@@ -569,7 +630,8 @@ private theorem int_ediv_natAbs_le {a : Int} {d : Nat} (hd : 0 < d) :
       have hmul : (d : Int) * (a + 1) ≤ (d : Int) * (a / (d : Int)) :=
         Int.mul_le_mul_of_nonneg_left hq1 (Int.le_of_lt hd0)
       have hda : a + (d : Int) ≤ (d : Int) * (a + 1) := by
-        have hdiff : (d : Int) * (a + 1) - (a + (d : Int)) = ((d : Int) - 1) * a := by ring
+        have hdiff : (d : Int) * (a + 1) - (a + (d : Int)) = ((d : Int) - 1) * a := by
+          rw [Int.mul_add, Int.mul_one, Int.sub_mul, Int.one_mul]; omega
         have hnn : 0 ≤ ((d : Int) - 1) * a := Int.mul_nonneg (by omega) ha
         omega
       omega
@@ -580,7 +642,8 @@ private theorem int_ediv_natAbs_le {a : Int} {d : Nat} (hd : 0 < d) :
       have hmul : (d : Int) * (a / (d : Int)) ≤ (d : Int) * (a - 1) :=
         Int.mul_le_mul_of_nonneg_left hq_lt (Int.le_of_lt hd0)
       have hda : (d : Int) * (a - 1) ≤ a - (d : Int) := by
-        have hdiff : (d : Int) * (a - 1) - (a - (d : Int)) = ((d : Int) - 1) * a := by ring
+        have hdiff : (d : Int) * (a - 1) - (a - (d : Int)) = ((d : Int) - 1) * a := by
+          rw [Int.mul_sub, Int.mul_one, Int.sub_mul, Int.one_mul]; omega
         have hnp : ((d : Int) - 1) * a ≤ 0 := Int.mul_nonpos_of_nonneg_of_nonpos (by omega) (by omega)
         omega
       omega
@@ -760,7 +823,7 @@ private theorem cplineqUnaryWeight_phpLine_le (n : Nat) {l : CPLineq ((n + 1) * 
     cplineqUnaryWeight l ≤ 4 * (n + 1) ^ 3 := by
   have h1 := cplineqUnaryWeight_le_of_bounds hc hr
   have hsq : (n + 1) * n * (n + 1) ≤ (n + 1) ^ 3 := by
-    have h3 : (n + 1) ^ 3 = (n + 1) * (n + 1) * (n + 1) := by ring
+    have h3 : (n + 1) ^ 3 = (n + 1) * (n + 1) * (n + 1) := by rw [Nat.pow_succ, Nat.pow_two]
     rw [h3]
     exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.le_succ n))
   have hlin : 2 * (n + 1) + 1 ≤ 3 * (n + 1) ^ 3 := by
@@ -794,11 +857,9 @@ private theorem php_cpStepUnarySize_scale_le (n : Nat) {k : Nat} (hk : k ≤ n)
     refine cplineqUnaryWeight_phpLine_le n (fun v => ?_) ?_
     · dsimp only [CPLineq.scale]
       rw [Int.natAbs_mul, Int.natAbs_natCast]
-      have := hc v
-      nlinarith
-    · dsimp only [CPLineq.scale]
-      rw [Int.natAbs_mul, Int.natAbs_natCast]
-      nlinarith
+      have h1 := Nat.mul_le_mul_left k (hc v); rw [Nat.mul_one] at h1; omega
+    · dsimp only [CPLineq.scale]; rw [Int.natAbs_mul, Int.natAbs_natCast]
+      have h1 := Nat.mul_le_mul_left k hr; rw [Nat.mul_one] at h1; omega
   have hkn : k ≤ (n + 1) ^ 3 := by
     have hpos : 1 ≤ (n + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos n)
     calc k ≤ n := hk
@@ -821,15 +882,6 @@ private structure PHPOut (n : Nat) (base : CPBuilder (phpCNF n))
     cpStepsUnarySizeAux [] base.steps + budget * (18 * (n + 1) ^ 3)
   spec : P (b.run.getD idx (.zero _))
 
-private theorem php_ext_trans {n : Nat} {b₁ b₂ b₃ : CPBuilder (phpCNF n)}
-    (hl12 : b₁.steps.length ≤ b₂.steps.length)
-    (hg12 : ∀ k < b₁.steps.length, b₂.run.getD k (.zero _) = b₁.run.getD k (.zero _))
-    (hl23 : b₂.steps.length ≤ b₃.steps.length)
-    (hg23 : ∀ k < b₂.steps.length, b₃.run.getD k (.zero _) = b₂.run.getD k (.zero _)) :
-    b₁.steps.length ≤ b₃.steps.length ∧
-    ∀ k < b₁.steps.length, b₃.run.getD k (.zero _) = b₁.run.getD k (.zero _) :=
-  ⟨Nat.le_trans hl12 hl23, fun k hk => by rw [hg23 k (Nat.lt_of_lt_of_le hk hl12), hg12 k hk]⟩
-
 private def phpPushAdd {n : Nat} (b : CPBuilder (phpCNF n)) {i j : Nat}
     (hi : i < b.steps.length) (hj : j < b.steps.length)
     (h1c : ∀ v, ((b.run.getD i (.zero _)).coeffs v).natAbs ≤ n + 1)
@@ -837,24 +889,106 @@ private def phpPushAdd {n : Nat} (b : CPBuilder (phpCNF n)) {i j : Nat}
     (h2c : ∀ v, ((b.run.getD j (.zero _)).coeffs v).natAbs ≤ n + 1)
     (h2r : (b.run.getD j (.zero _)).rhs.natAbs ≤ 2 * (n + 1)) :
     { p : CPBuilder (phpCNF n) × Nat //
-      p.1.steps = b.steps ++ [.add i j] ∧
-      p.2 = b.steps.length ∧
-      p.2 < p.1.steps.length ∧
+      p.1.steps = b.steps ++ [.add i j] ∧ p.2 = b.steps.length ∧ p.2 < p.1.steps.length ∧
       p.1.run.getD p.2 (.zero _) = (b.run.getD i (.zero _)).add (b.run.getD j (.zero _)) ∧
       p.1.steps.length = b.steps.length + 1 ∧
       (∀ k < b.steps.length, p.1.run.getD k (.zero _) = b.run.getD k (.zero _)) ∧
       cpStepsUnarySizeAux [] p.1.steps ≤ cpStepsUnarySizeAux [] b.steps + 18 * (n + 1) ^ 3 } := by
   have hv : (CPStep.add i j).isValid (phpCNF n) b.run = true := by
-    dsimp only [CPStep.isValid]
-    rw [b.run_length, decide_eq_true hi, decide_eq_true hj]; rfl
+    dsimp only [CPStep.isValid]; rw [b.run_length, decide_eq_true hi, decide_eq_true hj]; rfl
   obtain ⟨⟨b', idx⟩, hst, hidx, hlt, hget, _, hun⟩ := b.push (.add i j) hv
   dsimp only at hst hidx hlt hget hun
   have hu : cpStepUnarySize b.run (.add i j) ≤ 18 * (n + 1) ^ 3 :=
     php_cpStepUnarySize_add_le n h1c h1r h2c h2r
-  refine ⟨(b', idx), hst, hidx, hlt, hget, ?_, fun k hk => ?_, ?_⟩
-  · rw [hst, List.length_append, List.length_singleton]
-  · exact (b.run_mono hst hk).2
-  · dsimp only; omega
+  obtain ⟨hlen, _, hg⟩ := cpBuilder_push_ext hst
+  exact ⟨(b', idx), hst, hidx, hlt, hget, hlen, hg, by dsimp only; omega⟩
+
+private theorem php_axiom_step_unary_le (n : Nat) {run : List (CPLineq ((n + 1) * n))}
+    {c : Clause ((n + 1) * n)}
+    (hc : ∀ v, ((clauseToCPLineq c).coeffs v).natAbs ≤ n + 1)
+    (hr : (clauseToCPLineq c).rhs.natAbs ≤ 2 * (n + 1)) :
+    cpStepUnarySize run (.axiomClause c) ≤ 18 * (n + 1) ^ 3 := by
+  dsimp only [cpStepUnarySize]
+  have hw := cplineqUnaryWeight_phpLine_le n hc hr
+  have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n)
+  omega
+
+private theorem phpPushAxiomAndAdd {n : Nat} {P : CPLineq ((n + 1) * n) → Prop} {B : Nat}
+    {base : CPBuilder (phpCNF n)} (prev : PHPOut n base P B)
+    (c : Clause ((n + 1) * n)) (hc_mem : c ∈ phpCNF n)
+    (hpc : ∀ v, ((prev.b.run.getD prev.idx (.zero _)).coeffs v).natAbs ≤ n + 1)
+    (hpr : (prev.b.run.getD prev.idx (.zero _)).rhs.natAbs ≤ 2 * (n + 1))
+    (hcc : ∀ v, ((clauseToCPLineq c).coeffs v).natAbs ≤ n + 1)
+    (hcr : (clauseToCPLineq c).rhs.natAbs ≤ 2 * (n + 1))
+    (Q : CPLineq ((n + 1) * n) → Prop)
+    (hspec : Q ((prev.b.run.getD prev.idx (.zero _)).add (clauseToCPLineq c))) :
+    Nonempty (PHPOut n base Q (B + 2)) := by
+  have hc_val : (CPStep.axiomClause c).isValid (phpCNF n) prev.b.run = true := decide_eq_true hc_mem
+  obtain ⟨⟨b₁, cIdx⟩, hst1, _, hc_lt, hc_eq, _, hu1⟩ := prev.b.push (.axiomClause c) hc_val
+  dsimp only at hst1 hc_lt hc_eq hu1
+  obtain ⟨hlen1, hext1, hg1⟩ := cpBuilder_push_ext hst1
+  have hu1_step := php_axiom_step_unary_le n (run := prev.b.run) hcc hcr
+  have hprev_lt₁ : prev.idx < b₁.steps.length := by rw [hlen1]; exact Nat.lt_succ_of_lt prev.idx_lt
+  have hprev_eq1 : b₁.run.getD prev.idx (.zero _) = prev.b.run.getD prev.idx (.zero _) := hg1 prev.idx prev.idx_lt
+  obtain ⟨⟨b₂, addIdx⟩, _, _, hadd_lt, hadd_eq, hlen2, hg2, hu2⟩ :=
+    phpPushAdd b₁ hprev_lt₁ hc_lt (fun v => hprev_eq1 ▸ hpc v) (hprev_eq1 ▸ hpr)
+      (fun v => by rw [hc_eq]; exact hcc v) (by rw [hc_eq]; exact hcr)
+  dsimp only at hadd_lt hadd_eq hlen2 hg2 hu2
+  have hext12 := cpBuilder_ext_trans prev.ext_len prev.ext_get hext1 hg1
+  have hext23 := cpBuilder_ext_trans hext12.1 hext12.2 (by rw [hlen2]; exact Nat.le_succ _) hg2
+  exact ⟨{
+    b := b₂, idx := addIdx, idx_lt := hadd_lt, ext_len := hext23.1, ext_get := hext23.2,
+    len_le := by have hp := prev.len_le; omega,
+    unary_le := by
+      have hp := prev.unary_le; set C := 18 * (n + 1) ^ 3
+      have hmul : (B + 2) * C = B * C + C + C := by rw [Nat.add_mul]; omega
+      omega,
+    spec := by rw [hadd_eq, hprev_eq1, hc_eq]; exact hspec }⟩
+
+private abbrev PhpPairwiseInv (n m k : Nat) (j : Fin n) (l : CPLineq ((n + 1) * n)) : Prop :=
+  (∀ v : Fin ((n + 1) * n), l.coeffs v =
+    if (decodePhpVar n v).2 == j then
+      if (decodePhpVar n v).1.val ≤ m then -(m : Int) - (if (decodePhpVar n v).1.val < k then 1 else 0)
+      else if (decodePhpVar n v).1.val == m + 1 then -(k : Int)
+      else 0
+    else 0) ∧
+  l.rhs = -((m : Int) + (k : Int))
+
+private theorem phpAddPairwiseLoop_step {n m k' : Nat} (hm : m + 1 < n + 1) (hk : k' + 1 ≤ m + 1)
+    (j : Fin n) {base : CPBuilder (phpCNF n)} (prev : PHPOut n base (PhpPairwiseInv n m k' j) (2 * k')) :
+    Nonempty (PHPOut n base (PhpPairwiseInv n m (k' + 1) j) (2 * (k' + 1))) := by
+  let i₁ : Fin (n + 1) := ⟨k', by omega⟩
+  let i₂ : Fin (n + 1) := ⟨m + 1, hm⟩
+  let c := phpInjectivityClause n i₁ i₂ j
+  have hspec : PhpPairwiseInv n m (k' + 1) j
+      ((prev.b.run.getD prev.idx (.zero _)).add (clauseToCPLineq c)) := by
+    dsimp only [CPLineq.add]
+    refine ⟨fun v => ?_, by dsimp only; rw [prev.spec.2, rcpLB_phpInjectivity_rhs]; omega⟩
+    dsimp only; rw [prev.spec.1 v, rcpLB_phpInjectivity_coeffs, phpVar_beq_decode, phpVar_beq_decode]
+    dsimp only [i₁, i₂]
+    by_cases hj : ((decodePhpVar n v).2 == j) = true
+    · simp only [hj, Bool.true_and, ↓reduceIte]
+      by_cases hrm : (decodePhpVar n v).1.val ≤ m
+      · have hnot_m1 : ((decodePhpVar n v).1.val == m + 1) = false := beq_false_of_ne (by omega)
+        simp only [hrm, hnot_m1, ↓reduceIte, Bool.false_eq_true]
+        by_cases hrk : (decodePhpVar n v).1.val < k'
+        · simp only [hrk, Nat.lt_succ_of_lt hrk, beq_false_of_ne (Nat.ne_of_lt hrk),
+            ↓reduceIte, Bool.false_eq_true, Int.add_zero]
+        · by_cases heqk : (decodePhpVar n v).1.val = k'
+          · simp only [hrk, ↓reduceIte, beq_iff_eq.mpr heqk, Nat.lt_succ_of_le (Nat.le_of_eq heqk)]; omega
+          · simp only [hrk, show ¬((decodePhpVar n v).1.val < k' + 1) by omega,
+              beq_false_of_ne heqk, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
+      · simp only [hrm, ↓reduceIte, beq_false_of_ne (show (decodePhpVar n v).1.val ≠ k' by omega),
+          Bool.false_eq_true, Int.add_zero]
+        by_cases hm1 : ((decodePhpVar n v).1.val == m + 1) = true
+        · simp only [hm1, ↓reduceIte]; omega
+        · simp only [hm1, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
+    · simp only [hj, Bool.false_and, ↓reduceIte, Bool.false_eq_true, Int.add_zero, Int.zero_add]
+  exact (show 2 * (k' + 1) = 2 * k' + 2 from rfl) ▸ phpPushAxiomAndAdd prev c
+    (phpInjectivityClause_mem_phpCNF (n := n) (by exact hk) j)
+    (fun v => by rw [prev.spec.1 v]; split_ifs <;> omega) (by rw [prev.spec.2]; omega)
+    (fun v => by rw [rcpLB_phpInjectivity_coeffs]; omega) (by rw [rcpLB_phpInjectivity_rhs]; omega)
+    (PhpPairwiseInv n m (k' + 1) j) hspec
 
 private theorem phpAddPairwiseLoop (n m : Nat) (hm : m + 1 < n + 1) (j : Fin n) :
     ∀ (k : Nat), k ≤ m + 1 →
@@ -864,22 +998,11 @@ private theorem phpAddPairwiseLoop (n m : Nat) (hm : m + 1 < n + 1) (j : Fin n) 
         (base.run.getD accIdx (.zero _)).coeffs v =
           if (decodePhpVar n v).2 == j && (decodePhpVar n v).1.val ≤ m then -(m : Int) else 0) →
       (base.run.getD accIdx (.zero _)).rhs = -(m : Int) →
-      Nonempty (PHPOut n base
-        (fun l =>
-          (∀ v : Fin ((n + 1) * n), l.coeffs v =
-            if (decodePhpVar n v).2 == j then
-              if (decodePhpVar n v).1.val ≤ m then
-                -(m : Int) - (if (decodePhpVar n v).1.val < k then 1 else 0)
-              else if (decodePhpVar n v).1.val == m + 1 then -(k : Int)
-              else 0
-            else 0) ∧
-          l.rhs = -((m : Int) + (k : Int)))
-        (2 * k))
+      Nonempty (PHPOut n base (PhpPairwiseInv n m k j) (2 * k))
   | 0, _, base, accIdx, hacc_lt, hacc_c, hacc_r =>
       ⟨{
         b := base, idx := accIdx, idx_lt := hacc_lt,
-        ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl,
-        len_le := Nat.le_refl _,
+        ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl, len_le := Nat.le_refl _,
         unary_le := by simp only [Nat.mul_zero, Nat.zero_mul, Nat.add_zero]; exact Nat.le_refl _,
         spec := by
           refine ⟨fun v => ?_, by rw [Int.ofNat_zero, Int.add_zero]; exact hacc_r⟩
@@ -888,275 +1011,186 @@ private theorem phpAddPairwiseLoop (n m : Nat) (hm : m + 1 < n + 1) (j : Fin n) 
           · have hjb : ((decodePhpVar n v).2 == j) = true := beq_iff_eq.mpr hj
             by_cases hrm : (decodePhpVar n v).1.val ≤ m
             · rw [decide_eq_true hrm]
-              simp only [hjb, hrm, Nat.not_lt_zero, ↓reduceIte, Bool.true_and,
-                Bool.false_eq_true, Int.sub_zero]
+              simp only [hjb, hrm, Nat.not_lt_zero, ↓reduceIte, Bool.true_and, Bool.false_eq_true, Int.sub_zero]
             · rw [decide_eq_false hrm]
               cases hr1 : (decodePhpVar n v).1.val == m + 1 <;>
-                simp only [hjb, hrm, hr1, Bool.true_and, ↓reduceIte, Bool.false_eq_true,
-                  Int.ofNat_zero, Int.neg_zero]
-          · have hjb : ((decodePhpVar n v).2 == j) = false := beq_false_of_ne hj
-            simp only [hjb, Bool.false_and, Bool.false_eq_true, ↓reduceIte] }⟩
-  | k' + 1, hk, base, accIdx, hacc_lt, hacc_c, hacc_r => by
-      obtain ⟨prev⟩ := phpAddPairwiseLoop n m hm j k' (Nat.le_of_succ_le hk)
-        base accIdx hacc_lt hacc_c hacc_r
-      let i₁ : Fin (n + 1) := ⟨k', by omega⟩
-      let i₂ : Fin (n + 1) := ⟨m + 1, hm⟩
-      let c := phpInjectivityClause n i₁ i₂ j
-      have hc_val : (CPStep.axiomClause c).isValid (phpCNF n) prev.b.run = true :=
-        decide_eq_true (phpInjectivityClause_mem_phpCNF (n := n) (by exact hk) j)
-      obtain ⟨⟨b₁, cIdx⟩, hst1, hcIdx, hc_lt, hc_eq, _, hu1⟩ := prev.b.push (.axiomClause c) hc_val
-      dsimp only at hst1 hcIdx hc_lt hc_eq hu1
-      have hu1_step : cpStepUnarySize prev.b.run (.axiomClause c) ≤ 18 * (n + 1) ^ 3 := by
-        dsimp only [cpStepUnarySize]
-        have hw := cplineqUnaryWeight_phpLine_le n (l := clauseToCPLineq c)
-          (fun v => by rw [rcpLB_phpInjectivity_coeffs]; omega)
-          (by rw [rcpLB_phpInjectivity_rhs]; omega)
-        have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n)
-        omega
-      have hprev_lt₁ : prev.idx < b₁.steps.length := by
-        rw [hst1, List.length_append, List.length_singleton]; exact Nat.lt_succ_of_lt prev.idx_lt
-      have hacc_eq1 : b₁.run.getD prev.idx (.zero _) = prev.b.run.getD prev.idx (.zero _) :=
-        (prev.b.run_mono hst1 prev.idx_lt).2
-      have hpc : ∀ v, ((b₁.run.getD prev.idx (.zero _)).coeffs v).natAbs ≤ n + 1 := fun v => by
-        rw [hacc_eq1, prev.spec.1 v]
-        split_ifs <;> omega
-      have hpr : (b₁.run.getD prev.idx (.zero _)).rhs.natAbs ≤ 2 * (n + 1) := by
-        rw [hacc_eq1, prev.spec.2]; omega
-      have hcc : ∀ v, ((b₁.run.getD cIdx (.zero _)).coeffs v).natAbs ≤ n + 1 := fun v => by
-        rw [hc_eq]; dsimp only [CPStep.ineq]; rw [rcpLB_phpInjectivity_coeffs]; omega
-      have hcr : (b₁.run.getD cIdx (.zero _)).rhs.natAbs ≤ 2 * (n + 1) := by
-        rw [hc_eq]; dsimp only [CPStep.ineq]; rw [rcpLB_phpInjectivity_rhs]; omega
-      obtain ⟨⟨b₂, addIdx⟩, hst2, haddIdx, hadd_lt, hadd_eq, hlen2, hg2, hu2⟩ :=
-        phpPushAdd b₁ hprev_lt₁ hc_lt hpc hpr hcc hcr
-      dsimp only at hst2 haddIdx hadd_lt hadd_eq hlen2 hg2 hu2
-      have hext1 : prev.b.steps.length ≤ b₁.steps.length := by
-        rw [hst1, List.length_append, List.length_singleton]; exact Nat.le_succ _
-      have hg1 : ∀ q < prev.b.steps.length, b₁.run.getD q (.zero _) = prev.b.run.getD q (.zero _) :=
-        fun q hq => (prev.b.run_mono hst1 hq).2
-      have hext12 := php_ext_trans prev.ext_len prev.ext_get hext1 hg1
-      have hext23 := php_ext_trans hext12.1 hext12.2 (by rw [hlen2]; exact Nat.le_succ _) hg2
-      refine ⟨{
-        b := b₂, idx := addIdx, idx_lt := hadd_lt,
-        ext_len := hext23.1, ext_get := hext23.2,
-        len_le := by
-          have h1 : b₁.steps.length = prev.b.steps.length + 1 := by
-            rw [hst1, List.length_append, List.length_singleton]
-          have hp := prev.len_le
-          omega,
-        unary_le := by
-          have hp := prev.unary_le
-          have hm : 2 * k' * (18 * (n + 1) ^ 3) + 18 * (n + 1) ^ 3 + 18 * (n + 1) ^ 3 =
-              (2 * (k' + 1)) * (18 * (n + 1) ^ 3) := by ring
-          omega,
-        spec := by
-          rw [hadd_eq, hacc_eq1, hc_eq]
-          dsimp only [CPStep.ineq, CPLineq.add]
-          refine ⟨fun v => ?_, ?_⟩
-          · rw [prev.spec.1 v, rcpLB_phpInjectivity_coeffs, phpVar_beq_decode, phpVar_beq_decode]
-            dsimp only [i₁, i₂]
-            by_cases hj : ((decodePhpVar n v).2 == j) = true
-            · simp only [hj, Bool.true_and, ↓reduceIte]
-              by_cases hrm : (decodePhpVar n v).1.val ≤ m
-              · have hnot_m1 : ((decodePhpVar n v).1.val == m + 1) = false :=
-                  beq_false_of_ne (by omega)
-                simp only [hrm, hnot_m1, ↓reduceIte, Bool.false_eq_true]
-                by_cases hrk : (decodePhpVar n v).1.val < k'
-                · have hlt1 : (decodePhpVar n v).1.val < k' + 1 := Nat.lt_succ_of_lt hrk
-                  have hnek : ((decodePhpVar n v).1.val == k') = false :=
-                    beq_false_of_ne (Nat.ne_of_lt hrk)
-                  simp only [hrk, hlt1, hnek, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
-                · by_cases heqk : (decodePhpVar n v).1.val = k'
-                  · have hlt1 : (decodePhpVar n v).1.val < k' + 1 := heqk ▸ Nat.lt_succ_self _
-                    have heqkb : ((decodePhpVar n v).1.val == k') = true := beq_iff_eq.mpr heqk
-                    simp only [hrk, ↓reduceIte, heqkb, hlt1]
-                    omega
-                  · have hlt1 : ¬((decodePhpVar n v).1.val < k' + 1) := by omega
-                    have hnek : ((decodePhpVar n v).1.val == k') = false := beq_false_of_ne heqk
-                    simp only [hrk, hlt1, hnek, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
-              · simp only [hrm, ↓reduceIte]
-                have hnek : ((decodePhpVar n v).1.val == k') = false := beq_false_of_ne (by omega)
-                simp only [hnek, Bool.false_eq_true, ↓reduceIte, Int.add_zero]
-                by_cases hm1 : ((decodePhpVar n v).1.val == m + 1) = true
-                · simp only [hm1, ↓reduceIte]; omega
-                · simp only [hm1, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
-            · simp only [hj, Bool.false_and, ↓reduceIte, Bool.false_eq_true, Int.add_zero, Int.zero_add]
-          · rw [prev.spec.2, rcpLB_phpInjectivity_rhs]; omega }⟩
+                simp only [hjb, hrm, hr1, Bool.true_and, ↓reduceIte, Bool.false_eq_true, Int.ofNat_zero, Int.neg_zero]
+          · simp only [beq_false_of_ne hj, Bool.false_and, Bool.false_eq_true, ↓reduceIte] }⟩
+  | k' + 1, hk, base, accIdx, hacc_lt, hacc_c, hacc_r =>
+      (phpAddPairwiseLoop n m hm j k' (Nat.le_of_succ_le hk) base accIdx hacc_lt hacc_c hacc_r).elim
+        fun prev => phpAddPairwiseLoop_step hm hk j prev
+
+private abbrev PhpHoleInv (n m : Nat) (j : Fin n) (l : CPLineq ((n + 1) * n)) : Prop :=
+  (∀ v : Fin ((n + 1) * n), l.coeffs v =
+    if (decodePhpVar n v).2 == j && (decodePhpVar n v).1.val ≤ m then -1 else 0) ∧
+  l.rhs = -1
+
+private theorem phpHoleStep_zero {n : Nat} (j : Fin n) (base : CPBuilder (phpCNF n)) :
+    Nonempty (PHPOut n base (PhpHoleInv n 0 j) (1 + 0 * (2 * n + 2))) := by
+  let v₀ := phpVar n ⟨0, Nat.zero_lt_succ n⟩ j
+  obtain ⟨⟨b₁, axIdx⟩, hst1, haxIdx, hax_lt, hax_eq, _, hu1⟩ := base.push (.axiomUpper v₀) rfl
+  dsimp only at hst1 haxIdx hax_lt hax_eq hu1
+  obtain ⟨hlen1, hext1, hg1⟩ := cpBuilder_push_ext hst1
+  have hu1_step : cpStepUnarySize base.run (.axiomUpper v₀) ≤ 18 * (n + 1) ^ 3 := by
+    dsimp only [cpStepUnarySize]
+    have hw := cplineqUnaryWeight_phpLine_le n (l := spBoxUpper v₀)
+      (fun v => by dsimp only [spBoxUpper]; split_ifs <;> omega) (by dsimp only [spBoxUpper]; omega)
+    have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n)
+    omega
+  refine ⟨{
+    b := b₁, idx := axIdx, idx_lt := hax_lt, ext_len := hext1, ext_get := hg1,
+    len_le := by rw [hlen1, Nat.zero_mul, Nat.add_zero],
+    unary_le := by simp only [Nat.zero_mul, Nat.add_zero, Nat.one_mul]; omega,
+    spec := by
+      rw [hax_eq]; refine ⟨fun v => ?_, rfl⟩; dsimp only [CPStep.ineq]
+      by_cases hv : v = v₀
+      · subst hv; rw [rcpLB_decodePhpVar_phpVar]
+        simp only [beq_self_eq_true, Bool.true_and, Nat.zero_le, decide_true, ↓reduceIte]
+      · simp only [beq_false_of_ne hv, Bool.false_eq_true, ↓reduceIte]; symm
+        by_cases hj : (decodePhpVar n v).2 = j
+        · by_cases hrow : (decodePhpVar n v).1.val ≤ 0
+          · exfalso; apply hv
+            have h0 : (decodePhpVar n v).1 = ⟨0, Nat.zero_lt_succ n⟩ := Fin.ext (Nat.eq_zero_of_le_zero hrow)
+            rw [← phpVar_decodePhpVar (n := n) v, h0, hj]
+          · simp only [beq_iff_eq.mpr hj, Bool.true_and, decide_eq_false hrow]; rfl
+        · simp only [beq_false_of_ne hj, Bool.false_and]; rfl }⟩
+
+private theorem phpHoleStep_succ {n m' : Nat} (hm : m' + 1 < n + 1) (j : Fin n)
+    {base : CPBuilder (phpCNF n)} (prev : PHPOut n base (PhpHoleInv n m' j) (1 + m' * (2 * n + 2))) :
+    Nonempty (PHPOut n base (PhpHoleInv n (m' + 1) j) (1 + (m' + 1) * (2 * n + 2))) := by
+  have hsc_val : (CPStep.scale m' prev.idx).isValid (phpCNF n) prev.b.run = true := by
+    dsimp only [CPStep.isValid]; rw [prev.b.run_length]; exact decide_eq_true prev.idx_lt
+  obtain ⟨⟨b₁, scIdx⟩, hst1, hscIdx, hsc_lt, hsc_eq, _, hu1⟩ := prev.b.push (.scale m' prev.idx) hsc_val
+  dsimp only at hst1 hscIdx hsc_lt hsc_eq hu1
+  obtain ⟨hlen1, hext1, hg1⟩ := cpBuilder_push_ext hst1
+  have hu1_step : cpStepUnarySize prev.b.run (.scale m' prev.idx) ≤ 18 * (n + 1) ^ 3 :=
+    php_cpStepUnarySize_scale_le n (by omega)
+      (fun v => by rw [prev.spec.1 v]; split_ifs <;> decide) (by rw [prev.spec.2]; decide)
+  have hsc_c : ∀ v : Fin ((n + 1) * n), (b₁.run.getD scIdx (.zero _)).coeffs v =
+      if (decodePhpVar n v).2 == j && (decodePhpVar n v).1.val ≤ m' then -(m' : Int) else 0 := by
+    intro v; rw [hsc_eq]; dsimp only [CPStep.ineq, CPLineq.scale]; rw [prev.spec.1 v]
+    split_ifs <;> omega
+  have hsc_r : (b₁.run.getD scIdx (.zero _)).rhs = -(m' : Int) := by
+    rw [hsc_eq]; dsimp only [CPStep.ineq, CPLineq.scale]; rw [prev.spec.2]; exact Int.mul_neg_one _
+  obtain ⟨loop⟩ := phpAddPairwiseLoop n m' hm j (m' + 1) (Nat.le_refl _) b₁ scIdx hsc_lt hsc_c hsc_r
+  have hdiv_all : (List.finRange ((n + 1) * n)).all
+      (fun v => (loop.b.run.getD loop.idx (.zero _)).coeffs v % ((m' + 1 : Nat) : Int) == 0) = true := by
+    rw [List.all_eq_true]; intro v _; rw [beq_iff_eq, loop.spec.1 v]
+    by_cases hj : ((decodePhpVar n v).2 == j) = true
+    · simp only [hj, Bool.true_and, ↓reduceIte]
+      by_cases hrm : (decodePhpVar n v).1.val ≤ m'
+      · simp only [hrm, Nat.lt_succ_of_le hrm, ↓reduceIte]
+        rw [show -(m' : Int) - 1 = -((m' + 1 : Nat) : Int) by omega, Int.neg_emod_self]
+      · simp only [hrm, ↓reduceIte]
+        by_cases hm1 : ((decodePhpVar n v).1.val == m' + 1) = true
+        · simp only [hm1, ↓reduceIte]; exact Int.neg_emod_self _
+        · simp only [hm1, ↓reduceIte, Bool.false_eq_true, Int.zero_emod]
+    · simp only [hj, ↓reduceIte, Bool.false_eq_true, Int.zero_emod]
+  have hdiv_val : (CPStep.div (m' + 1) loop.idx).isValid (phpCNF n) loop.b.run = true := by
+    dsimp only [CPStep.isValid]
+    rw [loop.b.run_length, decide_eq_true loop.idx_lt, decide_eq_true (Nat.succ_pos m'), hdiv_all]; rfl
+  obtain ⟨⟨b₂, divIdx⟩, hst2, hdivIdx, hdiv_lt, hdiv_eq, _, hu2⟩ :=
+    loop.b.push (.div (m' + 1) loop.idx) hdiv_val
+  dsimp only at hst2 hdivIdx hdiv_lt hdiv_eq hu2
+  obtain ⟨hlen2, hext2, hg2⟩ := cpBuilder_push_ext hst2
+  have hu2_step : cpStepUnarySize loop.b.run (.div (m' + 1) loop.idx) ≤ 18 * (n + 1) ^ 3 := by
+    dsimp only [cpStepUnarySize]
+    have hw1 := cplineqUnaryWeight_phpLine_le n
+      (fun v => by rw [loop.spec.1 v]; split_ifs <;> omega) (by rw [loop.spec.2]; omega)
+    have hw2 := cplineqUnaryWeight_div_le (loop.b.run.getD loop.idx (.zero _)) (by omega : 0 < m' + 1)
+    have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n)
+    have hm1_le : m' + 1 ≤ (n + 1) ^ 3 := by
+      rw [Nat.pow_succ]; exact Nat.le_trans (by omega) (Nat.le_mul_of_pos_left _ (Nat.pow_pos (Nat.succ_pos n)))
+    omega
+  have hext12 := cpBuilder_ext_trans prev.ext_len prev.ext_get hext1 hg1
+  have hext13 := cpBuilder_ext_trans hext12.1 hext12.2 loop.ext_len loop.ext_get
+  have hext_fin := cpBuilder_ext_trans hext13.1 hext13.2 hext2 hg2
+  refine ⟨{
+    b := b₂, idx := divIdx, idx_lt := hdiv_lt, ext_len := hext_fin.1, ext_get := hext_fin.2,
+    len_le := by
+      have hp := prev.len_le; have hl := loop.len_le
+      have haddm : (m' + 1) * (2 * n + 2) = m' * (2 * n + 2) + (2 * n + 2) := by rw [Nat.add_mul, Nat.one_mul]
+      omega,
+    unary_le := by
+      have hp := prev.unary_le; have hl := loop.unary_le; set C := 18 * (n + 1) ^ 3
+      have hbudget : 1 + m' * (2 * n + 2) + 1 + 2 * (m' + 1) + 1 ≤ 1 + (m' + 1) * (2 * n + 2) := by
+        rw [Nat.add_mul, Nat.one_mul]; omega
+      have hle_mul := Nat.mul_le_mul_right C hbudget
+      have hexp : (1 + m' * (2 * n + 2) + 1 + 2 * (m' + 1) + 1) * C =
+          (1 + m' * (2 * n + 2)) * C + C + (2 * (m' + 1)) * C + C := by simp only [Nat.add_mul, Nat.one_mul]
+      omega,
+    spec := by
+      rw [hdiv_eq]; dsimp only [CPStep.ineq, CPLineq.div]
+      refine ⟨fun v => ?_, by
+        dsimp only
+        rw [loop.spec.2, show -((m' : Int) + ((m' + 1 : Nat) : Int)) = -(2 * (m' : Int) + 1) by omega]
+        exact ceilDiv_neg_two_mul_add_one m'⟩
+      dsimp only; rw [loop.spec.1 v]
+      by_cases hj : ((decodePhpVar n v).2 == j) = true
+      · simp only [hj, Bool.true_and, ↓reduceIte]
+        by_cases hrm : (decodePhpVar n v).1.val ≤ m'
+        · simp only [hrm, Nat.lt_succ_of_le hrm, Nat.le_succ_of_le hrm, decide_true, ↓reduceIte]
+          rw [show -(m' : Int) - 1 = -((m' + 1 : Nat) : Int) by omega, Int.neg_ediv_of_dvd (Int.dvd_refl _),
+            Int.ediv_self (Int.ofNat_ne_zero.mpr (Nat.succ_ne_zero m'))]
+        · simp only [hrm, ↓reduceIte]
+          by_cases hm1 : ((decodePhpVar n v).1.val == m' + 1) = true
+          · simp only [hm1, Nat.le_of_eq (beq_iff_eq.mp hm1), decide_true, ↓reduceIte]
+            rw [Int.neg_ediv_of_dvd (Int.dvd_refl _),
+              Int.ediv_self (Int.ofNat_ne_zero.mpr (Nat.succ_ne_zero m'))]
+          · have hnot1 : ¬((decodePhpVar n v).1.val ≤ m' + 1) := fun hle =>
+              hrm (by have hne : (decodePhpVar n v).1.val ≠ m' + 1 := fun e => hm1 (beq_iff_eq.mpr e); omega)
+            simp only [hm1, hnot1, decide_false, ↓reduceIte, Bool.false_eq_true, Int.zero_ediv]
+      · simp only [hj, Bool.false_and, Bool.false_eq_true, ↓reduceIte, Int.zero_ediv] }⟩
 
 private theorem phpHoleStep (n : Nat) (j : Fin n) :
     ∀ (m : Nat), m < n + 1 →
-    ∀ (base : CPBuilder (phpCNF n)),
-      Nonempty (PHPOut n base
-        (fun l =>
-          (∀ v : Fin ((n + 1) * n), l.coeffs v =
-            if (decodePhpVar n v).2 == j && (decodePhpVar n v).1.val ≤ m then -1 else 0) ∧
-          l.rhs = -1)
-        (1 + m * (2 * n + 2)))
-  | 0, _, base => by
-      let v₀ := phpVar n ⟨0, Nat.zero_lt_succ n⟩ j
-      obtain ⟨⟨b₁, axIdx⟩, hst1, haxIdx, hax_lt, hax_eq, _, hu1⟩ := base.push (.axiomUpper v₀) rfl
-      dsimp only at hst1 haxIdx hax_lt hax_eq hu1
-      have hu1_step : cpStepUnarySize base.run (.axiomUpper v₀) ≤ 18 * (n + 1) ^ 3 := by
-        dsimp only [cpStepUnarySize]
-        have hw : cplineqUnaryWeight (spBoxUpper v₀) ≤ 4 * (n + 1) ^ 3 :=
-          cplineqUnaryWeight_phpLine_le n (l := spBoxUpper v₀)
-            (fun v => by dsimp only [spBoxUpper]; split_ifs <;> omega)
-            (by dsimp only [spBoxUpper]; omega)
-        have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n)
-        omega
-      refine ⟨{
-        b := b₁, idx := axIdx, idx_lt := hax_lt,
-        ext_len := by rw [hst1, List.length_append, List.length_singleton]; exact Nat.le_succ _,
-        ext_get := fun k hk => (base.run_mono hst1 hk).2,
-        len_le := by rw [hst1, List.length_append, List.length_singleton, Nat.zero_mul, Nat.add_zero],
-        unary_le := by simp only [Nat.zero_mul, Nat.add_zero, Nat.one_mul]; omega,
-        spec := by
-          rw [hax_eq]
-          refine ⟨fun v => ?_, rfl⟩
-          dsimp only [CPStep.ineq]
-          by_cases hv : v = v₀
-          · subst hv; rw [rcpLB_decodePhpVar_phpVar]
-            simp only [beq_self_eq_true, Bool.true_and, Nat.zero_le, decide_true, ↓reduceIte]
-          · have hbf : (v == v₀) = false := beq_false_of_ne hv
-            simp only [hbf, Bool.false_eq_true, ↓reduceIte]
-            symm
-            by_cases hj : (decodePhpVar n v).2 = j
-            · by_cases hrow : (decodePhpVar n v).1.val ≤ 0
-              · exfalso; apply hv
-                have h0 : (decodePhpVar n v).1 = ⟨0, Nat.zero_lt_succ n⟩ :=
-                  Fin.ext (Nat.eq_zero_of_le_zero hrow)
-                rw [← phpVar_decodePhpVar (n := n) v, h0, hj]
-              · simp only [beq_iff_eq.mpr hj, Bool.true_and, decide_eq_false hrow]; rfl
-            · simp only [beq_false_of_ne hj, Bool.false_and]; rfl }⟩
-  | m' + 1, hm, base => by
-      obtain ⟨prev⟩ := phpHoleStep n j m' (Nat.lt_of_succ_lt hm) base
-      have hsc_val : (CPStep.scale m' prev.idx).isValid (phpCNF n) prev.b.run = true := by
-        dsimp only [CPStep.isValid]; rw [prev.b.run_length]; exact decide_eq_true prev.idx_lt
-      obtain ⟨⟨b₁, scIdx⟩, hst1, hscIdx, hsc_lt, hsc_eq, _, hu1⟩ :=
-        prev.b.push (.scale m' prev.idx) hsc_val
-      dsimp only at hst1 hscIdx hsc_lt hsc_eq hu1
-      have hu1_step : cpStepUnarySize prev.b.run (.scale m' prev.idx) ≤ 18 * (n + 1) ^ 3 :=
-        php_cpStepUnarySize_scale_le n (by omega)
-          (fun v => by rw [prev.spec.1 v]; split_ifs <;> decide)
-          (by rw [prev.spec.2]; decide)
-      have hsc_c : ∀ v : Fin ((n + 1) * n),
-          (b₁.run.getD scIdx (.zero _)).coeffs v =
-            if (decodePhpVar n v).2 == j && (decodePhpVar n v).1.val ≤ m' then -(m' : Int) else 0 := by
-        intro v
-        rw [hsc_eq]; dsimp only [CPStep.ineq, CPLineq.scale]; rw [prev.spec.1 v]
-        split_ifs <;> omega
-      have hsc_r : (b₁.run.getD scIdx (.zero _)).rhs = -(m' : Int) := by
-        rw [hsc_eq]; dsimp only [CPStep.ineq, CPLineq.scale]; rw [prev.spec.2]; exact Int.mul_neg_one _
-      obtain ⟨loop⟩ := phpAddPairwiseLoop n m' hm j (m' + 1) (Nat.le_refl _) b₁ scIdx hsc_lt hsc_c hsc_r
-      have hdiv_all : (List.finRange ((n + 1) * n)).all
-          (fun v => (loop.b.run.getD loop.idx (.zero _)).coeffs v % ((m' + 1 : Nat) : Int) == 0) =
-            true := by
-        rw [List.all_eq_true]
-        intro v _
-        rw [beq_iff_eq, loop.spec.1 v]
-        by_cases hj : ((decodePhpVar n v).2 == j) = true
-        · simp only [hj, Bool.true_and, ↓reduceIte]
-          by_cases hrm : (decodePhpVar n v).1.val ≤ m'
-          · have hltm1 : (decodePhpVar n v).1.val < m' + 1 := Nat.lt_succ_of_le hrm
-            simp only [hrm, hltm1, ↓reduceIte]
-            have hneg : -(m' : Int) - 1 = -((m' + 1 : Nat) : Int) := by omega
-            rw [hneg, Int.neg_emod_self]
-          · simp only [hrm, ↓reduceIte]
-            by_cases hm1 : ((decodePhpVar n v).1.val == m' + 1) = true
-            · simp only [hm1, ↓reduceIte]; exact Int.neg_emod_self _
-            · simp only [hm1, ↓reduceIte, Bool.false_eq_true, Int.zero_emod]
-        · simp only [hj, ↓reduceIte, Bool.false_eq_true, Int.zero_emod]
-      have hdiv_val : (CPStep.div (m' + 1) loop.idx).isValid (phpCNF n) loop.b.run = true := by
-        dsimp only [CPStep.isValid]
-        rw [loop.b.run_length, decide_eq_true loop.idx_lt, decide_eq_true (Nat.succ_pos m'),
-          hdiv_all]
-        rfl
-      obtain ⟨⟨b₂, divIdx⟩, hst2, hdivIdx, hdiv_lt, hdiv_eq, _, hu2⟩ :=
-        loop.b.push (.div (m' + 1) loop.idx) hdiv_val
-      dsimp only at hst2 hdivIdx hdiv_lt hdiv_eq hu2
-      have hu2_step : cpStepUnarySize loop.b.run (.div (m' + 1) loop.idx) ≤ 18 * (n + 1) ^ 3 := by
-        dsimp only [cpStepUnarySize]
-        have hlc : ∀ v, ((loop.b.run.getD loop.idx (.zero _)).coeffs v).natAbs ≤ n + 1 := fun v => by
-          rw [loop.spec.1 v]; split_ifs <;> omega
-        have hlr : (loop.b.run.getD loop.idx (.zero _)).rhs.natAbs ≤ 2 * (n + 1) := by
-          rw [loop.spec.2]; omega
-        have hw1 := cplineqUnaryWeight_phpLine_le n hlc hlr
-        have hw2 : cplineqUnaryWeight ((loop.b.run.getD loop.idx (.zero _)).div (m' + 1)) ≤
-            cplineqUnaryWeight (loop.b.run.getD loop.idx (.zero _)) :=
-          cplineqUnaryWeight_div_le (loop.b.run.getD loop.idx (.zero _)) (Nat.succ_pos m')
-        have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n)
-        have hm1_le : m' + 1 ≤ (n + 1) ^ 3 := by
-          have hpos : 1 ≤ (n + 1) ^ 2 := Nat.pow_pos (Nat.succ_pos n)
-          calc m' + 1 ≤ n + 1 := by omega
-            _ = (n + 1) * 1 := (Nat.mul_one _).symm
-            _ ≤ (n + 1) * (n + 1) ^ 2 := Nat.mul_le_mul_left _ hpos
-            _ = (n + 1) ^ 3 := by rw [← Nat.pow_succ']
-        omega
-      have hext1 : prev.b.steps.length ≤ b₁.steps.length := by
-        rw [hst1, List.length_append, List.length_singleton]; exact Nat.le_succ _
-      have hg1 : ∀ q < prev.b.steps.length, b₁.run.getD q (.zero _) = prev.b.run.getD q (.zero _) :=
-        fun q hq => (prev.b.run_mono hst1 hq).2
-      have hext12 := php_ext_trans prev.ext_len prev.ext_get hext1 hg1
-      have hext13 := php_ext_trans hext12.1 hext12.2 loop.ext_len loop.ext_get
-      have hext2 : loop.b.steps.length ≤ b₂.steps.length := by
-        rw [hst2, List.length_append, List.length_singleton]; exact Nat.le_succ _
-      have hg2 : ∀ q < loop.b.steps.length, b₂.run.getD q (.zero _) = loop.b.run.getD q (.zero _) :=
-        fun q hq => (loop.b.run_mono hst2 hq).2
-      have hext_fin := php_ext_trans hext13.1 hext13.2 hext2 hg2
-      refine ⟨{
-        b := b₂, idx := divIdx, idx_lt := hdiv_lt,
-        ext_len := hext_fin.1, ext_get := hext_fin.2,
-        len_le := by
-          have h1 : b₁.steps.length = prev.b.steps.length + 1 := by
-            rw [hst1, List.length_append, List.length_singleton]
-          have h2 : b₂.steps.length = loop.b.steps.length + 1 := by
-            rw [hst2, List.length_append, List.length_singleton]
-          have hp := prev.len_le
-          have hl := loop.len_le
-          have haddm : (m' + 1) * (2 * n + 2) = m' * (2 * n + 2) + (2 * n + 2) := by
-            rw [Nat.add_mul, Nat.one_mul]
-          omega,
-        unary_le := by
-          have hp := prev.unary_le
-          have hl := loop.unary_le
-          set C := 18 * (n + 1) ^ 3
-          have hbudget : 1 + m' * (2 * n + 2) + 1 + 2 * (m' + 1) + 1 ≤
-              1 + (m' + 1) * (2 * n + 2) := by
-            rw [Nat.add_mul, Nat.one_mul]; omega
-          have hle_mul := Nat.mul_le_mul_right C hbudget
-          have hexp : (1 + m' * (2 * n + 2) + 1 + 2 * (m' + 1) + 1) * C =
-              (1 + m' * (2 * n + 2)) * C + C + (2 * (m' + 1)) * C + C := by ring
-          omega,
-        spec := by
-          rw [hdiv_eq]; dsimp only [CPStep.ineq, CPLineq.div]
-          refine ⟨fun v => ?_, ?_⟩
-          · rw [loop.spec.1 v]
-            by_cases hj : ((decodePhpVar n v).2 == j) = true
-            · simp only [hj, Bool.true_and, ↓reduceIte]
-              by_cases hrm : (decodePhpVar n v).1.val ≤ m'
-              · have hltm1 : (decodePhpVar n v).1.val < m' + 1 := Nat.lt_succ_of_le hrm
-                have hle1 : (decodePhpVar n v).1.val ≤ m' + 1 := Nat.le_succ_of_le hrm
-                simp only [hrm, hltm1, hle1, decide_true, ↓reduceIte]
-                have hneg : -(m' : Int) - 1 = -((m' + 1 : Nat) : Int) := by omega
-                rw [hneg, Int.neg_ediv_of_dvd (Int.dvd_refl _),
-                  Int.ediv_self (Int.ofNat_ne_zero.mpr (Nat.succ_ne_zero m'))]
-              · simp only [hrm, ↓reduceIte]
-                by_cases hm1 : ((decodePhpVar n v).1.val == m' + 1) = true
-                · have hle1 : (decodePhpVar n v).1.val ≤ m' + 1 :=
-                    Nat.le_of_eq (beq_iff_eq.mp hm1)
-                  simp only [hm1, hle1, decide_true, ↓reduceIte]
-                  rw [Int.neg_ediv_of_dvd (Int.dvd_refl _),
-                    Int.ediv_self (Int.ofNat_ne_zero.mpr (Nat.succ_ne_zero m'))]
-                · have hnot1 : ¬((decodePhpVar n v).1.val ≤ m' + 1) := by
-                    intro hle; apply hrm
-                    have hne : (decodePhpVar n v).1.val ≠ m' + 1 := fun heq =>
-                      hm1 (beq_iff_eq.mpr heq)
-                    omega
-                  simp only [hm1, hnot1, decide_false, ↓reduceIte, Bool.false_eq_true, Int.zero_ediv]
-            · simp only [hj, Bool.false_and, Bool.false_eq_true, ↓reduceIte, Int.zero_ediv]
-          · rw [loop.spec.2]
-            have hrhs : -((m' : Int) + ((m' + 1 : Nat) : Int)) = -(2 * (m' : Int) + 1) := by omega
-            rw [hrhs]
-            exact ceilDiv_neg_two_mul_add_one m' }⟩
+    ∀ (base : CPBuilder (phpCNF n)), Nonempty (PHPOut n base (PhpHoleInv n m j) (1 + m * (2 * n + 2)))
+  | 0, _, base => phpHoleStep_zero j base
+  | m' + 1, hm, base =>
+      (phpHoleStep n j m' (Nat.lt_of_succ_lt hm) base).elim fun prev => phpHoleStep_succ hm j prev
+
+private abbrev PhpAllHolesInv (n k : Nat) (l : CPLineq ((n + 1) * n)) : Prop :=
+  (∀ v : Fin ((n + 1) * n), l.coeffs v = if (decodePhpVar n v).2.val < k then -1 else 0) ∧
+  l.rhs = -(k : Int)
+
+private theorem phpAllHoles_step {n k' : Nat} (hk : k' + 1 ≤ n) {base : CPBuilder (phpCNF n)}
+    (prev : PHPOut n base (PhpAllHolesInv n k') (k' * (2 + n * (2 * n + 2)))) :
+    Nonempty (PHPOut n base (PhpAllHolesInv n (k' + 1)) ((k' + 1) * (2 + n * (2 * n + 2)))) := by
+  let j : Fin n := ⟨k', hk⟩
+  obtain ⟨hole⟩ := phpHoleStep n j n (Nat.lt_succ_self n) prev.b
+  have hprev_lt : prev.idx < hole.b.steps.length := Nat.lt_of_lt_of_le prev.idx_lt hole.ext_len
+  have hprev_eq : hole.b.run.getD prev.idx (.zero _) = prev.b.run.getD prev.idx (.zero _) :=
+    hole.ext_get prev.idx prev.idx_lt
+  obtain ⟨⟨b₁, addIdx⟩, _, _, hadd_lt, hadd_eq, hlen1, hg1, hu1⟩ := phpPushAdd hole.b hprev_lt hole.idx_lt
+    (fun v => by rw [hprev_eq, prev.spec.1 v]; split_ifs <;> omega) (by rw [hprev_eq, prev.spec.2]; omega)
+    (fun v => by rw [hole.spec.1 v]; split_ifs <;> omega) (by rw [hole.spec.2]; omega)
+  dsimp only at hadd_lt hadd_eq hlen1 hg1 hu1
+  have hext12 := cpBuilder_ext_trans prev.ext_len prev.ext_get hole.ext_len hole.ext_get
+  have hext_fin := cpBuilder_ext_trans hext12.1 hext12.2 (by rw [hlen1]; exact Nat.le_succ _) hg1
+  refine ⟨{
+    b := b₁, idx := addIdx, idx_lt := hadd_lt, ext_len := hext_fin.1, ext_get := hext_fin.2,
+    len_le := by have hp := prev.len_le; have hh := hole.len_le; rw [Nat.succ_mul k']; omega,
+    unary_le := by
+      have hp := prev.unary_le; have hh := hole.unary_le; set C := 18 * (n + 1) ^ 3
+      have hexp : (k' + 1) * (2 + n * (2 * n + 2)) * C =
+          k' * (2 + n * (2 * n + 2)) * C + (1 + n * (2 * n + 2)) * C + C := by
+        rw [Nat.succ_mul]; simp only [Nat.add_mul, Nat.one_mul]; omega
+      omega,
+    spec := by
+      rw [hadd_eq, hprev_eq]; dsimp only [CPLineq.add]
+      refine ⟨fun v => ?_, by dsimp only; rw [prev.spec.2, hole.spec.2]; omega⟩
+      dsimp only; rw [prev.spec.1 v, hole.spec.1 v]
+      rw [decide_eq_true (Nat.le_of_lt_succ (decodePhpVar n v).1.isLt), Bool.and_true]
+      by_cases hlt : (decodePhpVar n v).2.val < k'
+      · have hne : ((decodePhpVar n v).2 == j) = false :=
+          beq_false_of_ne (fun heq => by have hv := congrArg Fin.val heq; dsimp only [j] at hv; omega)
+        simp only [hlt, hne, Nat.lt_succ_of_lt hlt, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
+      · by_cases heq : (decodePhpVar n v).2 = j
+        · simp only [hlt, beq_iff_eq.mpr heq, show (decodePhpVar n v).2.val < k' + 1 by rw [heq]; dsimp only [j]; omega,
+            ↓reduceIte, Bool.false_eq_true]; omega
+        · have hvne : (decodePhpVar n v).2.val ≠ k' := fun h => heq (Fin.ext h)
+          simp only [hlt, beq_false_of_ne heq, show ¬((decodePhpVar n v).2.val < k' + 1) by omega,
+            ↓reduceIte, Bool.false_eq_true, Int.add_zero] }⟩
 
 private theorem phpAllHoles (n : Nat) (_hn : 1 ≤ n) :
     ∀ (k : Nat), k ≤ n →
@@ -1164,76 +1198,47 @@ private theorem phpAllHoles (n : Nat) (_hn : 1 ≤ n) :
       zeroIdx < base.steps.length →
       (∀ v, (base.run.getD zeroIdx (.zero _)).coeffs v = 0) →
       (base.run.getD zeroIdx (.zero _)).rhs = 0 →
-      Nonempty (PHPOut n base
-        (fun l =>
-          (∀ v : Fin ((n + 1) * n),
-            l.coeffs v = if (decodePhpVar n v).2.val < k then -1 else 0) ∧
-          l.rhs = -(k : Int))
-        (k * (2 + n * (2 * n + 2))))
+      Nonempty (PHPOut n base (PhpAllHolesInv n k) (k * (2 + n * (2 * n + 2))))
   | 0, _, base, zeroIdx, hz_lt, hz_c, hz_r =>
       ⟨{
         b := base, idx := zeroIdx, idx_lt := hz_lt,
-        ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl,
-        len_le := Nat.le_add_right _ _,
+        ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl, len_le := Nat.le_add_right _ _,
         unary_le := by simp only [Nat.mul_zero, Nat.zero_mul, Nat.add_zero]; exact Nat.le_refl _,
         spec := ⟨fun v => by simp only [Nat.not_lt_zero, ↓reduceIte]; exact hz_c v,
           by rw [Int.ofNat_zero, Int.neg_zero]; exact hz_r⟩ }⟩
-  | k' + 1, hk, base, zeroIdx, hz_lt, hz_c, hz_r => by
-      obtain ⟨prev⟩ := phpAllHoles n _hn k' (Nat.le_of_succ_le hk) base zeroIdx hz_lt hz_c hz_r
-      let j : Fin n := ⟨k', hk⟩
-      obtain ⟨hole⟩ := phpHoleStep n j n (Nat.lt_succ_self n) prev.b
-      have hprev_lt : prev.idx < hole.b.steps.length := Nat.lt_of_lt_of_le prev.idx_lt hole.ext_len
-      have hprev_eq : hole.b.run.getD prev.idx (.zero _) = prev.b.run.getD prev.idx (.zero _) :=
-        hole.ext_get prev.idx prev.idx_lt
-      have hpc : ∀ v, ((hole.b.run.getD prev.idx (.zero _)).coeffs v).natAbs ≤ n + 1 := fun v => by
-        rw [hprev_eq, prev.spec.1 v]; split_ifs <;> omega
-      have hpr : (hole.b.run.getD prev.idx (.zero _)).rhs.natAbs ≤ 2 * (n + 1) := by
-        rw [hprev_eq, prev.spec.2]; omega
-      have hhc : ∀ v, ((hole.b.run.getD hole.idx (.zero _)).coeffs v).natAbs ≤ n + 1 := fun v => by
-        rw [hole.spec.1 v]; split_ifs <;> omega
-      have hhr : (hole.b.run.getD hole.idx (.zero _)).rhs.natAbs ≤ 2 * (n + 1) := by
-        rw [hole.spec.2]; omega
-      obtain ⟨⟨b₁, addIdx⟩, hst1, haddIdx, hadd_lt, hadd_eq, hlen1, hg1, hu1⟩ :=
-        phpPushAdd hole.b hprev_lt hole.idx_lt hpc hpr hhc hhr
-      dsimp only at hst1 haddIdx hadd_lt hadd_eq hlen1 hg1 hu1
-      have hext12 := php_ext_trans prev.ext_len prev.ext_get hole.ext_len hole.ext_get
-      have hext_fin := php_ext_trans hext12.1 hext12.2 (by rw [hlen1]; exact Nat.le_succ _) hg1
-      refine ⟨{
-        b := b₁, idx := addIdx, idx_lt := hadd_lt,
-        ext_len := hext_fin.1, ext_get := hext_fin.2,
-        len_le := by
-          have hp := prev.len_le; have hh := hole.len_le
-          have hexp_len : (k' + 1) * (2 + n * (2 * n + 2)) =
-              k' * (2 + n * (2 * n + 2)) + (2 + n * (2 * n + 2)) := by
-            rw [Nat.succ_mul]
-          omega,
-        unary_le := by
-          have hp := prev.unary_le; have hh := hole.unary_le
-          set C := 18 * (n + 1) ^ 3
-          have hexp : (k' + 1) * (2 + n * (2 * n + 2)) * C =
-              k' * (2 + n * (2 * n + 2)) * C + (1 + n * (2 * n + 2)) * C + C := by ring
-          omega,
-        spec := by
-          rw [hadd_eq, hprev_eq]; dsimp only [CPLineq.add]
-          refine ⟨fun v => ?_, ?_⟩
-          · rw [prev.spec.1 v, hole.spec.1 v]
-            have hle_n : (decodePhpVar n v).1.val ≤ n := Nat.le_of_lt_succ (decodePhpVar n v).1.isLt
-            rw [decide_eq_true hle_n, Bool.and_true]
-            by_cases hlt : (decodePhpVar n v).2.val < k'
-            · have hne : ((decodePhpVar n v).2 == j) = false :=
-                beq_false_of_ne (fun heq => by have hv := congrArg Fin.val heq; dsimp only [j] at hv; omega)
-              have hlt1 : (decodePhpVar n v).2.val < k' + 1 := Nat.lt_succ_of_lt hlt
-              simp only [hlt, hne, hlt1, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
-            · by_cases heq : (decodePhpVar n v).2 = j
-              · have hjb : ((decodePhpVar n v).2 == j) = true := beq_iff_eq.mpr heq
-                have hlt1 : (decodePhpVar n v).2.val < k' + 1 := by rw [heq]; dsimp only [j]; omega
-                simp only [hlt, hjb, hlt1, ↓reduceIte, Bool.false_eq_true]
-                omega
-              · have hne : ((decodePhpVar n v).2 == j) = false := beq_false_of_ne heq
-                have hvne : (decodePhpVar n v).2.val ≠ k' := fun h => heq (Fin.ext h)
-                have hnot1 : ¬((decodePhpVar n v).2.val < k' + 1) := by omega
-                simp only [hlt, hne, hnot1, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
-          · rw [prev.spec.2, hole.spec.2]; omega }⟩
+  | k' + 1, hk, base, zeroIdx, hz_lt, hz_c, hz_r =>
+      (phpAllHoles n _hn k' (Nat.le_of_succ_le hk) base zeroIdx hz_lt hz_c hz_r).elim
+        fun prev => phpAllHoles_step hk prev
+
+private abbrev PhpAllPigeonsInv (n k : Nat) (l : CPLineq ((n + 1) * n)) : Prop :=
+  (∀ v : Fin ((n + 1) * n), l.coeffs v = if (decodePhpVar n v).1.val < k then 1 else 0) ∧
+  l.rhs = (k : Int)
+
+private theorem phpAllPigeons_step {n k' : Nat} (hk : k' + 1 ≤ n + 1) {base : CPBuilder (phpCNF n)}
+    (prev : PHPOut n base (PhpAllPigeonsInv n k') (2 * k')) :
+    Nonempty (PHPOut n base (PhpAllPigeonsInv n (k' + 1)) (2 * (k' + 1))) := by
+  let i : Fin (n + 1) := ⟨k', hk⟩
+  let c := phpTotalityClause n i
+  have hspec : PhpAllPigeonsInv n (k' + 1)
+      ((prev.b.run.getD prev.idx (.zero _)).add (clauseToCPLineq c)) := by
+    dsimp only [CPLineq.add]
+    refine ⟨fun v => ?_, by dsimp only; rw [prev.spec.2, rcpLB_phpTotality_rhs]; omega⟩
+    dsimp only; rw [prev.spec.1 v, rcpLB_phpTotality_coeffs]
+    by_cases hlt : (decodePhpVar n v).1.val < k'
+    · have hne : ((decodePhpVar n v).1 == i) = false :=
+        beq_false_of_ne (fun heq => by have hv := congrArg Fin.val heq; dsimp only [i] at hv; omega)
+      simp only [hlt, hne, Nat.lt_succ_of_lt hlt, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
+    · by_cases heq : (decodePhpVar n v).1 = i
+      · simp only [hlt, beq_iff_eq.mpr heq, show (decodePhpVar n v).1.val < k' + 1 by rw [heq]; dsimp only [i]; omega,
+          ↓reduceIte, Bool.false_eq_true]; rfl
+      · have hvne : (decodePhpVar n v).1.val ≠ k' := fun h => heq (Fin.ext h)
+        simp only [hlt, beq_false_of_ne heq, show ¬((decodePhpVar n v).1.val < k' + 1) by omega,
+          ↓reduceIte, Bool.false_eq_true, Int.add_zero]
+  exact (show 2 * (k' + 1) = 2 * k' + 2 from rfl) ▸ phpPushAxiomAndAdd prev c
+    (phpTotalityClause_mem_phpCNF n i)
+    (fun v => by rw [prev.spec.1 v]; split_ifs <;> omega) (by rw [prev.spec.2]; omega)
+    (fun v => by rw [rcpLB_phpTotality_coeffs]; split_ifs <;> omega) (by rw [rcpLB_phpTotality_rhs]; omega)
+    (PhpAllPigeonsInv n (k' + 1)) hspec
 
 private theorem phpAllPigeons (n : Nat) :
     ∀ (k : Nat), k ≤ n + 1 →
@@ -1241,87 +1246,17 @@ private theorem phpAllPigeons (n : Nat) :
       zeroIdx < base.steps.length →
       (∀ v, (base.run.getD zeroIdx (.zero _)).coeffs v = 0) →
       (base.run.getD zeroIdx (.zero _)).rhs = 0 →
-      Nonempty (PHPOut n base
-        (fun l =>
-          (∀ v : Fin ((n + 1) * n),
-            l.coeffs v = if (decodePhpVar n v).1.val < k then 1 else 0) ∧
-          l.rhs = (k : Int))
-        (2 * k))
+      Nonempty (PHPOut n base (PhpAllPigeonsInv n k) (2 * k))
   | 0, _, base, zeroIdx, hz_lt, hz_c, hz_r =>
       ⟨{
         b := base, idx := zeroIdx, idx_lt := hz_lt,
-        ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl,
-        len_le := Nat.le_refl _,
+        ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl, len_le := Nat.le_refl _,
         unary_le := by simp only [Nat.mul_zero, Nat.zero_mul, Nat.add_zero]; exact Nat.le_refl _,
         spec := ⟨fun v => by simp only [Nat.not_lt_zero, ↓reduceIte]; exact hz_c v,
           by rw [Int.ofNat_zero]; exact hz_r⟩ }⟩
-  | k' + 1, hk, base, zeroIdx, hz_lt, hz_c, hz_r => by
-      obtain ⟨prev⟩ := phpAllPigeons n k' (Nat.le_of_succ_le hk) base zeroIdx hz_lt hz_c hz_r
-      let i : Fin (n + 1) := ⟨k', hk⟩
-      let c := phpTotalityClause n i
-      have hc_val : (CPStep.axiomClause c).isValid (phpCNF n) prev.b.run = true :=
-        decide_eq_true (phpTotalityClause_mem_phpCNF n i)
-      obtain ⟨⟨b₁, cIdx⟩, hst1, hcIdx, hc_lt, hc_eq, _, hu1⟩ := prev.b.push (.axiomClause c) hc_val
-      dsimp only at hst1 hcIdx hc_lt hc_eq hu1
-      have hu1_step : cpStepUnarySize prev.b.run (.axiomClause c) ≤ 18 * (n + 1) ^ 3 := by
-        dsimp only [cpStepUnarySize]
-        have hw := cplineqUnaryWeight_phpLine_le n (l := clauseToCPLineq c)
-          (fun v => by rw [rcpLB_phpTotality_coeffs]; split_ifs <;> omega)
-          (by rw [rcpLB_phpTotality_rhs]; omega)
-        have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n)
-        omega
-      have hprev_lt₁ : prev.idx < b₁.steps.length := by
-        rw [hst1, List.length_append, List.length_singleton]; exact Nat.lt_succ_of_lt prev.idx_lt
-      have hprev_eq1 : b₁.run.getD prev.idx (.zero _) = prev.b.run.getD prev.idx (.zero _) :=
-        (prev.b.run_mono hst1 prev.idx_lt).2
-      have hpc : ∀ v, ((b₁.run.getD prev.idx (.zero _)).coeffs v).natAbs ≤ n + 1 := fun v => by
-        rw [hprev_eq1, prev.spec.1 v]; split_ifs <;> omega
-      have hpr : (b₁.run.getD prev.idx (.zero _)).rhs.natAbs ≤ 2 * (n + 1) := by
-        rw [hprev_eq1, prev.spec.2]; omega
-      have hcc : ∀ v, ((b₁.run.getD cIdx (.zero _)).coeffs v).natAbs ≤ n + 1 := fun v => by
-        rw [hc_eq]; dsimp only [CPStep.ineq]; rw [rcpLB_phpTotality_coeffs]; split_ifs <;> omega
-      have hcr : (b₁.run.getD cIdx (.zero _)).rhs.natAbs ≤ 2 * (n + 1) := by
-        rw [hc_eq]; dsimp only [CPStep.ineq]; rw [rcpLB_phpTotality_rhs]; omega
-      obtain ⟨⟨b₂, addIdx⟩, hst2, haddIdx, hadd_lt, hadd_eq, hlen2, hg2, hu2⟩ :=
-        phpPushAdd b₁ hprev_lt₁ hc_lt hpc hpr hcc hcr
-      dsimp only at hst2 haddIdx hadd_lt hadd_eq hlen2 hg2 hu2
-      have hext1 : prev.b.steps.length ≤ b₁.steps.length := by
-        rw [hst1, List.length_append, List.length_singleton]; exact Nat.le_succ _
-      have hg1 : ∀ q < prev.b.steps.length, b₁.run.getD q (.zero _) = prev.b.run.getD q (.zero _) :=
-        fun q hq => (prev.b.run_mono hst1 hq).2
-      have hext12 := php_ext_trans prev.ext_len prev.ext_get hext1 hg1
-      have hext23 := php_ext_trans hext12.1 hext12.2 (by rw [hlen2]; exact Nat.le_succ _) hg2
-      refine ⟨{
-        b := b₂, idx := addIdx, idx_lt := hadd_lt,
-        ext_len := hext23.1, ext_get := hext23.2,
-        len_le := by
-          have h1 : b₁.steps.length = prev.b.steps.length + 1 := by
-            rw [hst1, List.length_append, List.length_singleton]
-          have hp := prev.len_le
-          omega,
-        unary_le := by
-          have hp := prev.unary_le
-          have hm : 2 * k' * (18 * (n + 1) ^ 3) + 18 * (n + 1) ^ 3 + 18 * (n + 1) ^ 3 =
-              (2 * (k' + 1)) * (18 * (n + 1) ^ 3) := by ring
-          omega,
-        spec := by
-          rw [hadd_eq, hprev_eq1, hc_eq]; dsimp only [CPStep.ineq, CPLineq.add]
-          refine ⟨fun v => ?_, ?_⟩
-          · rw [prev.spec.1 v, rcpLB_phpTotality_coeffs]
-            by_cases hlt : (decodePhpVar n v).1.val < k'
-            · have hne : ((decodePhpVar n v).1 == i) = false :=
-                beq_false_of_ne (fun heq => by have hv := congrArg Fin.val heq; dsimp only [i] at hv; omega)
-              have hlt1 : (decodePhpVar n v).1.val < k' + 1 := Nat.lt_succ_of_lt hlt
-              simp only [hlt, hne, hlt1, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
-            · by_cases heq : (decodePhpVar n v).1 = i
-              · have hib : ((decodePhpVar n v).1 == i) = true := beq_iff_eq.mpr heq
-                have hlt1 : (decodePhpVar n v).1.val < k' + 1 := by rw [heq]; dsimp only [i]; omega
-                simp only [hlt, hib, hlt1, ↓reduceIte, Bool.false_eq_true]; rfl
-              · have hne : ((decodePhpVar n v).1 == i) = false := beq_false_of_ne heq
-                have hvne : (decodePhpVar n v).1.val ≠ k' := fun h => heq (Fin.ext h)
-                have hnot1 : ¬((decodePhpVar n v).1.val < k' + 1) := by omega
-                simp only [hlt, hne, hnot1, ↓reduceIte, Bool.false_eq_true, Int.add_zero]
-          · rw [prev.spec.2, rcpLB_phpTotality_rhs]; omega }⟩
+  | k' + 1, hk, base, zeroIdx, hz_lt, hz_c, hz_r =>
+      (phpAllPigeons n k' (Nat.le_of_succ_le hk) base zeroIdx hz_lt hz_c hz_r).elim
+        fun prev => phpAllPigeons_step hk prev
 
 /-- **Explicit `O(n^3)`-Step, `O(n^6)`-Weight Cutting Planes Refutation of `PHP_n`:**
 Constructs a Cutting Planes refutation `π : CPProof (phpCNF n)` with simultaneously polynomial
@@ -1349,8 +1284,8 @@ theorem cp_php_poly_small_weight (n : Nat) :
             exact ⟨fun v _ => rfl, rfl⟩ }
       have hsz : π.size = 1 := rfl
       have hun : cpProofUnaryWeightSize π = 3 := by
-        simp [cpProofUnaryWeightSize, cpStepsUnarySizeAux, cpStepUnarySize, π,
-          cplineqUnaryWeight, clauseToCPLineq, intSum_nil]
+        simp only [cpProofUnaryWeightSize, cpStepsUnarySizeAux, cpStepUnarySize, π,
+          cplineqUnaryWeight, clauseToCPLineq, intSum_nil, List.foldl_nil, Int.natAbs_one]; decide
       have hbit : cpProofBitSize π ≤ cpProofUnaryWeightSize π + (3 * ((0 + 1) * 0) + 2) * π.size :=
         cpProofBitSize_le_unary π
       refine ⟨π, by omega, by omega, by omega⟩
@@ -1417,13 +1352,16 @@ theorem cp_php_poly_small_weight (n : Nat) :
         { steps := bFin.steps, valid := bFin.valid, nonempty := hne, last_contra := hcontra }
       have h3 : (n + 1) ^ 3 = (n + 1) ^ 2 * (n + 1) := Nat.pow_succ (n + 1) 2
       have h1 : 2 + n * (2 * n + 2) ≤ 2 * (n + 1) ^ 2 := by
-        have hsq : (n + 1) ^ 2 = n * n + 2 * n + 1 := by ring
-        have hmul : n * (2 * n + 2) = 2 * (n * n) + 2 * n := by ring
+        have hsq : (n + 1) ^ 2 = n * n + 2 * n + 1 := by
+          rw [Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.one_mul, Nat.mul_one]; omega
+        have hmul : n * (2 * n + 2) = 2 * (n * n) + 2 * n := by
+          rw [Nat.mul_add, Nat.mul_left_comm n 2 n, Nat.mul_comm n 2]
         rw [hsq, hmul]; omega
       have hholes_bound : n * (2 + n * (2 * n + 2)) ≤ 2 * (n + 1) ^ 3 := by
         have hstep2 := Nat.le_trans (Nat.mul_le_mul_left n h1)
           (Nat.mul_le_mul_right _ (Nat.le_succ n))
-        have hcube : (n + 1) * (2 * (n + 1) ^ 2) = 2 * (n + 1) ^ 3 := by ring
+        have hcube : (n + 1) * (2 * (n + 1) ^ 2) = 2 * (n + 1) ^ 3 := by
+          rw [Nat.mul_left_comm, ← Nat.pow_succ']
         exact hcube ▸ hstep2
       have hlin_bound : 2 + 2 * (n + 1) + 1 ≤ (n + 1) ^ 3 := by
         have h2le : 2 ≤ n + 1 := Nat.succ_le_succ hn
@@ -1440,33 +1378,25 @@ theorem cp_php_poly_small_weight (n : Nat) :
         omega
       have hub2 : cpStepsUnarySizeAux [] b2.steps ≤ 2 * (18 * (n + 1) ^ 3) := by
         have hb0_u : cpStepsUnarySizeAux [] b0.steps = 0 := rfl
+        have hw_ax0 : cplineqUnaryWeight (spBoxNonneg (phpVar n ⟨0, Nat.zero_lt_succ n⟩ ⟨0, hn⟩)) ≤
+            4 * (n + 1) ^ 3 :=
+          cplineqUnaryWeight_phpLine_le n (fun v => by dsimp only [spBoxNonneg]; split_ifs <;> omega)
+            (by dsimp only [spBoxNonneg]; omega)
         have hu1s : cpStepUnarySize b0.run (.axiomNonneg (phpVar n ⟨0, Nat.zero_lt_succ n⟩ ⟨0, hn⟩)) ≤
             18 * (n + 1) ^ 3 := by
-          dsimp only [cpStepUnarySize]
-          have hw := cplineqUnaryWeight_phpLine_le n
-            (l := spBoxNonneg (phpVar n ⟨0, Nat.zero_lt_succ n⟩ ⟨0, hn⟩))
-            (fun v => by dsimp only [spBoxNonneg]; split_ifs <;> omega)
-            (by dsimp only [spBoxNonneg]; omega)
-          have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n)
-          omega
+          dsimp only [cpStepUnarySize]; have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n); omega
         have hu2s : cpStepUnarySize b1.run (.scale 0 0) ≤ 18 * (n + 1) ^ 3 := by
           dsimp only [cpStepUnarySize]
           have hget0 : b1.run.getD 0 (.zero _) = b1.run.getD ax0Idx (.zero _) :=
             congrArg (fun k => b1.run.getD k (.zero _)) hax0Idx.symm
           have h10 : b1.run.getD 0 (.zero _) = spBoxNonneg (phpVar n ⟨0, Nat.zero_lt_succ n⟩ ⟨0, hn⟩) := by
             rw [hget0, hax0_eq]; rfl
-          have hw1 : cplineqUnaryWeight (b1.run.getD 0 (.zero _)) ≤ 4 * (n + 1) ^ 3 := by
-            rw [h10]
-            exact cplineqUnaryWeight_phpLine_le n
-              (l := spBoxNonneg (phpVar n ⟨0, Nat.zero_lt_succ n⟩ ⟨0, hn⟩))
-              (fun v => by dsimp only [spBoxNonneg]; split_ifs <;> omega)
-              (by dsimp only [spBoxNonneg]; omega)
-          have hw2 : cplineqUnaryWeight ((b1.run.getD 0 (.zero _)).scale 0) ≤ 4 * (n + 1) ^ 3 := by
-            refine cplineqUnaryWeight_phpLine_le n (fun v => ?_) ?_
-            · dsimp only [CPLineq.scale]; rw [Int.natCast_zero, Int.zero_mul]; omega
-            · dsimp only [CPLineq.scale]; rw [Int.natCast_zero, Int.zero_mul]; omega
-          have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n)
-          omega
+          have hw1 : cplineqUnaryWeight (b1.run.getD 0 (.zero _)) ≤ 4 * (n + 1) ^ 3 := h10 ▸ hw_ax0
+          have hw2 : cplineqUnaryWeight ((b1.run.getD 0 (.zero _)).scale 0) ≤ 4 * (n + 1) ^ 3 :=
+            cplineqUnaryWeight_phpLine_le n
+              (fun v => by dsimp only [CPLineq.scale]; rw [Int.natCast_zero, Int.zero_mul]; omega)
+              (by dsimp only [CPLineq.scale]; rw [Int.natCast_zero, Int.zero_mul]; omega)
+          have hc3 : 1 ≤ (n + 1) ^ 3 := Nat.pow_pos (Nat.succ_pos n); omega
         omega
       have hunary : cpProofUnaryWeightSize π ≤ 54 * (n + 1) ^ 6 := by
         dsimp only [cpProofUnaryWeightSize, π]
@@ -1474,14 +1404,16 @@ theorem cp_php_poly_small_weight (n : Nat) :
         have hp := pigOut.unary_le
         set C := 18 * (n + 1) ^ 3
         have hexp : (2 + n * (2 + n * (2 * n + 2)) + 2 * (n + 1) + 1) * C =
-            2 * C + n * (2 + n * (2 * n + 2)) * C + 2 * (n + 1) * C + C := by ring
+            2 * C + n * (2 + n * (2 * n + 2)) * C + 2 * (n + 1) * C + C := by
+          simp only [Nat.add_mul, Nat.one_mul]
         have hstep_le : cpStepsUnarySizeAux [] bFin.steps ≤
-            (2 + n * (2 + n * (2 * n + 2)) + 2 * (n + 1) + 1) * C := by
-          omega
+            (2 + n * (2 + n * (2 * n + 2)) + 2 * (n + 1) + 1) * C := by omega
         calc cpStepsUnarySizeAux [] bFin.steps
             ≤ (2 + n * (2 + n * (2 * n + 2)) + 2 * (n + 1) + 1) * C := hstep_le
           _ ≤ (3 * (n + 1) ^ 3) * C := Nat.mul_le_mul_right C htot_steps
-          _ = 54 * (n + 1) ^ 6 := by dsimp only [C]; ring
+          _ = 54 * (n + 1) ^ 6 := by
+              dsimp only [C]
+              rw [Nat.mul_assoc 3, Nat.mul_left_comm ((n + 1) ^ 3) 18, ← Nat.mul_assoc 3 18, ← Nat.pow_add]
       have hbit : cpProofBitSize π ≤ 70 * (n + 1) ^ 6 := by
         have hb := cpProofBitSize_le_unary π
         have hlin : 3 * ((n + 1) * n) + 2 ≤ 5 * (n + 1) ^ 3 := by
@@ -1495,7 +1427,8 @@ theorem cp_php_poly_small_weight (n : Nat) :
         have hprod : (3 * ((n + 1) * n) + 2) * π.size ≤ 15 * (n + 1) ^ 6 := by
           calc (3 * ((n + 1) * n) + 2) * π.size
               ≤ (5 * (n + 1) ^ 3) * (3 * (n + 1) ^ 3) := Nat.mul_le_mul hlin hcubic
-            _ = 15 * (n + 1) ^ 6 := by ring
+            _ = 15 * (n + 1) ^ 6 := by
+                rw [Nat.mul_assoc 5, Nat.mul_left_comm ((n + 1) ^ 3) 3, ← Nat.mul_assoc 5 3, ← Nat.pow_add]
         omega
       exact ⟨π, hcubic, hunary, hbit⟩
 
@@ -1542,7 +1475,7 @@ private theorem ceilDiv_two_mul_sub_one (R : Int) : ceilDiv (2 * R - 1) 2 = R :=
 private theorem rcpLB_memBool_iff {α : Type} [DecidableEq α] {x : α} {xs : List α} :
     memBool x xs = true ↔ x ∈ xs := by
   induction xs with
-  | nil => simp [memBool]
+  | nil => simp only [memBool, List.any_nil, List.not_mem_nil, Bool.false_eq_true]
   | cons y ys ih =>
       simp only [memBool, List.any_cons, Bool.or_eq_true, decide_eq_true_eq, List.mem_cons]
       exact or_congr_right ih
@@ -1574,13 +1507,13 @@ private theorem uCountEq_le_length {α : Type} [DecidableEq α] (xs : List α) (
 private theorem uCountEq_pos_iff_mem {α : Type} [DecidableEq α] (xs : List α) (a : α) :
     0 < uCountEq xs a ↔ a ∈ xs := by
   induction xs with
-  | nil => simp [uCountEq]
+  | nil => simp only [uCountEq, Nat.not_lt_zero, List.not_mem_nil]
   | cons x xs ih =>
       dsimp only [uCountEq, List.mem_cons]
       by_cases hxa : x = a
-      · subst hxa; simp
+      · subst hxa; simp only [↓reduceIte, Nat.zero_lt_one, List.mem_cons, true_or, Nat.add_pos_left]
       · have hne : a ≠ x := Ne.symm hxa
-        simp [hxa, hne, ih]
+        simp only [hxa, ↓reduceIte, Nat.zero_add, ih, List.mem_cons, hne, false_or]
 
 private theorem rcpLB_intSum_le {α : Type} (xs : List α) (f g : α → Int)
     (h : ∀ x ∈ xs, f x ≤ g x) : intSum xs f ≤ intSum xs g := by
@@ -1594,7 +1527,7 @@ private theorem uClauseToCPLineq_coeffs {n : Nat} (c : Clause n) (v : Fin n) :
     (clauseToCPLineq c).coeffs v =
       (uCountEq c ⟨v, true⟩ : Int) - (uCountEq c ⟨v, false⟩ : Int) := by
   induction c with
-  | nil => simp [clauseToCPLineq, uCountEq, intSum_nil]
+  | nil => simp only [clauseToCPLineq, uCountEq, intSum_nil, Int.ofNat_zero, Int.sub_zero]
   | cons l ls ih =>
       rcases l with ⟨lv, lsgn⟩
       dsimp only [clauseToCPLineq, uCountEq] at ih ⊢
@@ -1623,7 +1556,7 @@ private theorem uCountNeg_eq {n : Nat} (c : Clause n) (v : Fin n) :
     (uCountEq c ⟨v, false⟩ : Int) =
       intSum c (fun l => if l.var == v then (if l.sign then 0 else 1) else 0) := by
   induction c with
-  | nil => simp [uCountEq, intSum_nil]
+  | nil => simp only [uCountEq, intSum_nil, Int.ofNat_zero]
   | cons l ls ih =>
       rcases l with ⟨lv, lsgn⟩
       dsimp only [uCountEq]; rw [intSum_cons, ← ih]
@@ -1653,7 +1586,7 @@ private theorem uClauseToCPLineq_rhs {n : Nat} (c : Clause n) :
   rw [h1, intSum_comm]
   refine intSum_congr fun l _ => ?_
   rw [rcpLB_intSum_single_of_nodup (List.nodup_finRange n) (List.mem_finRange l.var)
-    (fun w _ hne => by rw [beq_false_of_ne (Ne.symm hne)]; simp)]
+    (fun w _ hne => by rw [beq_false_of_ne (Ne.symm hne)]; rfl)]
   simp only [beq_self_eq_true, ↓reduceIte]
 
 private theorem canonClauseIneq_bounds {n : Nat} (c : Clause n) :
@@ -1685,15 +1618,6 @@ private structure UOut {n : Nat} (cnf : CNF n) (base : CPBuilder cnf)
   len_le : b.steps.length ≤ base.steps.length + budget
   unary_le : cpStepsUnarySizeAux [] b.steps ≤ cpStepsUnarySizeAux [] base.steps + uBudget
   spec : P (b.run.getD idx (.zero n))
-
-private theorem u_ext_trans {n : Nat} {cnf : CNF n} {b₁ b₂ b₃ : CPBuilder cnf}
-    (hl12 : b₁.steps.length ≤ b₂.steps.length)
-    (hg12 : ∀ k < b₁.steps.length, b₂.run.getD k (.zero n) = b₁.run.getD k (.zero n))
-    (hl23 : b₂.steps.length ≤ b₃.steps.length)
-    (hg23 : ∀ k < b₂.steps.length, b₃.run.getD k (.zero n) = b₂.run.getD k (.zero n)) :
-    b₁.steps.length ≤ b₃.steps.length ∧
-    ∀ k < b₁.steps.length, b₃.run.getD k (.zero n) = b₁.run.getD k (.zero n) :=
-  ⟨Nat.le_trans hl12 hl23, fun k hk => by rw [hg23 k (Nat.lt_of_lt_of_le hk hl12), hg12 k hk]⟩
 
 private theorem uSimAddBound {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
     (curIdx : Nat) (hcur : curIdx < base.steps.length)
@@ -1736,10 +1660,16 @@ private theorem uSimAddBound {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
     · exact spBoxUpper_unaryWeight_le v
   have hw_sc : cplineqUnaryWeight ((ax.ineq base.run).scale k) ≤ n * k + k + 1 := by
     refine cplineqUnaryWeight_le_of_bounds (B := k) (R := k) (fun w => ?_) ?_
-    · cases isUpper <;> dsimp only [ax, CPStep.ineq, CPLineq.scale] <;>
-        rw [Int.natAbs_mul, Int.natAbs_natCast] <;> by_cases hwv : w = v <;> simp [hwv]
-    · cases isUpper <;> dsimp only [ax, CPStep.ineq, CPLineq.scale] <;>
-        rw [Int.natAbs_mul, Int.natAbs_natCast] <;> simp
+    · cases isUpper <;> simp only [ax, CPStep.ineq, CPLineq.scale, spBoxNonneg, spBoxUpper,
+          Bool.false_eq_true, ↓reduceIte] <;>
+        (by_cases hwv : w = v
+         · simp only [beq_iff_eq.mpr hwv, ↓reduceIte, Int.natAbs_mul, Int.natAbs_natCast,
+             Int.natAbs_one, Int.natAbs_neg, Nat.mul_one, Nat.le_refl]
+         · simp only [beq_false_of_ne hwv, ↓reduceIte, Bool.false_eq_true, Int.natAbs_mul,
+             Int.natAbs_natCast, Int.natAbs_zero, Nat.mul_zero, Nat.zero_le])
+    · cases isUpper <;> simp only [ax, CPStep.ineq, CPLineq.scale, spBoxNonneg, spBoxUpper,
+        ↓reduceIte, Bool.false_eq_true, Int.natAbs_mul, Int.natAbs_natCast, Int.natAbs_zero,
+        Int.natAbs_neg, Int.natAbs_one, Nat.mul_zero, Nat.mul_one, Nat.zero_le, Nat.le_refl]
   have hw_cur : cplineqUnaryWeight (base.run.getD curIdx (.zero n)) ≤ n * M + R + 1 :=
     cplineqUnaryWeight_le_of_bounds hcur_c hcur_r
   have hu1_b : cpStepUnarySize base.run ax ≤ 1 + (n + 2) := by
@@ -1757,45 +1687,122 @@ private theorem uSimAddBound {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
     have hadd_le := cplineqUnaryWeight_add_le (base.run.getD curIdx (.zero n))
       ((ax.ineq base.run).scale k)
     omega
-  have hext1 : base.steps.length ≤ b1.steps.length := by
-    rw [hst1, List.length_append, List.length_singleton]; exact Nat.le_succ _
-  have hext2 : b1.steps.length ≤ b2.steps.length := by
-    rw [hst2, List.length_append, List.length_singleton]; exact Nat.le_succ _
-  have hext3 : b2.steps.length ≤ b3.steps.length := by
-    rw [hst3, List.length_append, List.length_singleton]; exact Nat.le_succ _
-  have hext12 := u_ext_trans hext1 (fun q hq => (base.run_mono hst1 hq).2)
-    hext2 (fun q hq => (b1.run_mono hst2 hq).2)
-  have hext_fin := u_ext_trans hext12.1 hext12.2 hext3 (fun q hq => (b2.run_mono hst3 hq).2)
+  obtain ⟨h1, hext1, hg1⟩ := cpBuilder_push_ext hst1
+  obtain ⟨h2, hext2, hg2⟩ := cpBuilder_push_ext hst2
+  obtain ⟨h3, hext3, hg3⟩ := cpBuilder_push_ext hst3
+  have hext12 := cpBuilder_ext_trans hext1 hg1 hext2 hg2
+  have hext_fin := cpBuilder_ext_trans hext12.1 hext12.2 hext3 hg3
   refine ⟨{
-    b := b3, idx := addIdx, idx_lt := hadd_lt,
-    ext_len := hext_fin.1, ext_get := hext_fin.2,
-    len_le := by
-      have h1 : b1.steps.length = base.steps.length + 1 := by
-        rw [hst1, List.length_append, List.length_singleton]
-      have h2 : b2.steps.length = b1.steps.length + 1 := by
-        rw [hst2, List.length_append, List.length_singleton]
-      have h3 : b3.steps.length = b2.steps.length + 1 := by
-        rw [hst3, List.length_append, List.length_singleton]
-      omega,
+    b := b3, idx := addIdx, idx_lt := hadd_lt, ext_len := hext_fin.1, ext_get := hext_fin.2,
+    len_le := by omega,
     unary_le := by
       omega,
     spec := by
       rw [hadd_eq]
       dsimp only [CPStep.ineq, CPLineq.add]
       rw [hcur_eq, hsc_eq']
-      cases isUpper
-      · refine ⟨fun w => ?_, ?_⟩
-        · dsimp only [ax, CPStep.ineq, CPLineq.scale]
-          by_cases hwv : w = v
-          · simp [hwv, beq_iff_eq.mpr hwv]
-          · simp [hwv, beq_false_of_ne hwv]
-        · dsimp only [ax, CPStep.ineq, CPLineq.scale]; simp
-      · refine ⟨fun w => ?_, ?_⟩
-        · dsimp only [ax, CPStep.ineq, CPLineq.scale]
-          by_cases hwv : w = v
-          · simp [hwv, beq_iff_eq.mpr hwv]
-          · simp [hwv, beq_false_of_ne hwv]
-        · dsimp only [ax, CPStep.ineq, CPLineq.scale]; simp }⟩
+      cases isUpper <;>
+        ( refine ⟨fun w => ?_, ?_⟩
+          · simp only [ax, CPStep.ineq, CPLineq.scale, spBoxNonneg, spBoxUpper,
+              Bool.false_eq_true, ↓reduceIte]
+            by_cases hwv : w = v
+            · simp only [beq_iff_eq.mpr hwv, ↓reduceIte, Int.mul_one, Int.mul_neg]
+            · simp only [beq_false_of_ne hwv, Bool.false_eq_true, ↓reduceIte,
+                Int.mul_zero, Int.add_zero]
+          · simp only [ax, CPStep.ineq, CPLineq.scale, spBoxNonneg, spBoxUpper,
+              Bool.false_eq_true, ↓reduceIte, Int.mul_zero, Int.add_zero, Int.mul_neg, Int.mul_one] ) }⟩
+
+private theorem uOut_of_taut {n : Nat} {cnf : CNF n} {base : CPBuilder cnf}
+    {zeroIdx : Nat} (hz_lt : zeroIdx < base.steps.length)
+    (hz_eq : base.run.getD zeroIdx (.zero n) = .zero n)
+    {c : Clause n} (htaut : clauseIsTaut c = true) (b1 b2 : Nat) :
+    Nonempty (UOut cnf base (fun l => l = canonClauseIneq c) b1 b2) :=
+  ⟨{ b := base, idx := zeroIdx, idx_lt := hz_lt, ext_len := Nat.le_refl _,
+     ext_get := fun _ _ => rfl, len_le := Nat.le_add_right _ _, unary_le := Nat.le_add_right _ _,
+     spec := by rw [hz_eq]; dsimp only [canonClauseIneq]; rw [htaut]; rfl }⟩
+
+private theorem clause_notBoth_of_not_taut {n : Nat} {c : Clause n}
+    (htaut : ¬clauseIsTaut c = true) (w : Fin n) :
+    ¬(clauseHasPos c w = true ∧ clauseHasNeg c w = true) :=
+  fun ⟨hp, hn⟩ => htaut ((rcpLB_clauseIsTaut_iff c).mpr
+    ⟨w, rcpLB_memBool_iff.mp hp, rcpLB_memBool_iff.mp hn⟩)
+
+private abbrev UAdjInv {n : Nat} (vs : List (Fin n)) (dPos dNeg : Fin n → Nat)
+    (init : CPLineq n) (l : CPLineq n) : Prop :=
+  (∀ w : Fin n, l.coeffs w = init.coeffs w + (if w ∈ vs then (dPos w : Int) - (dNeg w : Int) else 0)) ∧
+  l.rhs = init.rhs - intSum vs (fun v => (dNeg v : Int))
+
+private theorem uSimAdjustVars_step {n : Nat} {cnf : CNF n} (v : Fin n) (vs : List (Fin n))
+    (hnd : (v :: vs).Nodup) (dPos dNeg : Fin n → Nat) (base : CPBuilder cnf) (startIdx : Nat)
+    (hstart : startIdx < base.steps.length) (B0 R0 K : Nat)
+    (hK : ∀ w : Fin n, dPos w ≤ K ∧ dNeg w ≤ K)
+    (hB_vs : ∀ w ∈ v :: vs, ((base.run.getD startIdx (.zero n)).coeffs w).natAbs ≤ B0)
+    (hB_all : ∀ w : Fin n, ((base.run.getD startIdx (.zero n)).coeffs w).natAbs ≤ B0 + K)
+    (hR0 : (base.run.getD startIdx (.zero n)).rhs.natAbs ≤ R0)
+    (ih : ∀ (b' : CPBuilder cnf) (idx' : Nat), idx' < b'.steps.length →
+      (∀ w ∈ vs, ((b'.run.getD idx' (.zero n)).coeffs w).natAbs ≤ B0) →
+      (∀ w : Fin n, ((b'.run.getD idx' (.zero n)).coeffs w).natAbs ≤ B0 + K) →
+      (b'.run.getD idx' (.zero n)).rhs.natAbs ≤ R0 + K →
+      Nonempty (UOut cnf b' (UAdjInv vs dPos dNeg (b'.run.getD idx' (.zero n))) (6 * vs.length)
+        (vs.length * (24 + 4 * (n * (B0 + K) + (R0 + K + vs.length * K)) + 8 * K + 6 * (n * K) + 4 * n)))) :
+    Nonempty (UOut cnf base (UAdjInv (v :: vs) dPos dNeg (base.run.getD startIdx (.zero n)))
+      (6 * (v :: vs).length)
+      ((v :: vs).length * (24 + 4 * (n * (B0 + K) + (R0 + (v :: vs).length * K)) + 8 * K + 6 * (n * K) + 4 * n))) := by
+  have ⟨hv_nin, _⟩ := List.nodup_cons.mp hnd
+  have hBv : ((base.run.getD startIdx (.zero n)).coeffs v).natAbs ≤ B0 := hB_vs v List.mem_cons_self
+  have hR_le1 : (base.run.getD startIdx (.zero n)).rhs.natAbs ≤ R0 + (v :: vs).length * K :=
+    Nat.le_trans hR0 (Nat.le_add_right _ _)
+  obtain ⟨out1⟩ := uSimAddBound base startIdx hstart v false (dPos v) hB_all hR_le1
+  have h1_c : ∀ w : Fin n, ((out1.b.run.getD out1.idx (.zero n)).coeffs w).natAbs ≤ B0 + K := fun w => by
+    rw [out1.spec.1 w]
+    by_cases hwv : w = v
+    · subst hwv; have := (hK w).1; simp only [beq_self_eq_true, ↓reduceIte, Bool.false_eq_true]; omega
+    · simp only [beq_false_of_ne hwv, Bool.false_eq_true, ↓reduceIte, Int.add_zero]; exact hB_all w
+  have h1_r : (out1.b.run.getD out1.idx (.zero n)).rhs.natAbs ≤ R0 + (v :: vs).length * K := by
+    rw [out1.spec.2]; simpa only [Bool.false_eq_true, ↓reduceIte, Int.add_zero] using hR_le1
+  obtain ⟨out2⟩ := uSimAddBound out1.b out1.idx out1.idx_lt v true (dNeg v) h1_c h1_r
+  have h2_c_vs : ∀ w ∈ vs, ((out2.b.run.getD out2.idx (.zero n)).coeffs w).natAbs ≤ B0 := fun w hw => by
+    rw [out2.spec.1 w, out1.spec.1 w]
+    have hwv : w ≠ v := fun heq => hv_nin (heq ▸ hw)
+    simp only [beq_false_of_ne hwv, Bool.false_eq_true, ↓reduceIte, Int.add_zero]
+    exact hB_vs w (List.mem_cons_of_mem _ hw)
+  have h2_c_all : ∀ w : Fin n, ((out2.b.run.getD out2.idx (.zero n)).coeffs w).natAbs ≤ B0 + K := fun w => by
+    rw [out2.spec.1 w, out1.spec.1 w]
+    by_cases hwv : w = v
+    · subst hwv; have := (hK w).1; have := (hK w).2
+      simp only [beq_self_eq_true, ↓reduceIte, Bool.false_eq_true]; omega
+    · simp only [beq_false_of_ne hwv, Bool.false_eq_true, ↓reduceIte, Int.add_zero]; exact hB_all w
+  have h2_r : (out2.b.run.getD out2.idx (.zero n)).rhs.natAbs ≤ R0 + K := by
+    rw [out2.spec.2, out1.spec.2]; have := (hK v).2
+    simp only [Bool.false_eq_true, ↓reduceIte, Int.add_zero, ↓reduceIte]; omega
+  obtain ⟨out3⟩ := ih out2.b out2.idx out2.idx_lt h2_c_vs h2_c_all h2_r
+  have hext12 := cpBuilder_ext_trans out1.ext_len out1.ext_get out2.ext_len out2.ext_get
+  have hext_fin := cpBuilder_ext_trans hext12.1 hext12.2 out3.ext_len out3.ext_get
+  refine ⟨{
+    b := out3.b, idx := out3.idx, idx_lt := out3.idx_lt, ext_len := hext_fin.1, ext_get := hext_fin.2,
+    len_le := by have h1 := out1.len_le; have h2 := out2.len_le; have h3 := out3.len_le
+                 have hlen_eq : (v :: vs).length = vs.length + 1 := rfl; omega,
+    unary_le := by
+      have hu1 := out1.unary_le; have hu2 := out2.unary_le; have hu3 := out3.unary_le
+      have hk1 := (hK v).1; have hk2 := (hK v).2
+      have hR_eq : R0 + K + vs.length * K = R0 + (v :: vs).length * K := by rw [List.length_cons, Nat.succ_mul]; omega
+      have hu3' : cpStepsUnarySizeAux [] out3.b.steps ≤ cpStepsUnarySizeAux [] out2.b.steps +
+          vs.length * (24 + 4 * (n * (B0 + K) + (R0 + (v :: vs).length * K)) + 8 * K + 6 * (n * K) + 4 * n) :=
+        Nat.le_trans hu3 (by rw [hR_eq])
+      set C := 24 + 4 * (n * (B0 + K) + (R0 + (v :: vs).length * K)) + 8 * K + 6 * (n * K) + 4 * n
+      have htail : (12 + 2 * (n * (B0 + K) + (R0 + (v :: vs).length * K)) + 4 * dPos v + 3 * (n * dPos v) + 2 * n) +
+          (12 + 2 * (n * (B0 + K) + (R0 + (v :: vs).length * K)) + 4 * dNeg v + 3 * (n * dNeg v) + 2 * n) ≤ C := by
+        have := Nat.mul_le_mul_left n hk1; have := Nat.mul_le_mul_left n hk2; dsimp only [C]; omega
+      have hcons : (v :: vs).length * C = vs.length * C + C := by rw [List.length_cons, Nat.succ_mul]
+      omega,
+    spec := by
+      refine ⟨fun w => ?_, by
+        rw [out3.spec.2, out2.spec.2, out1.spec.2, intSum_cons]
+        simp only [Bool.false_eq_true, ↓reduceIte, Int.add_zero]; omega⟩
+      rw [out3.spec.1 w, out2.spec.1 w, out1.spec.1 w]
+      by_cases hwv : w = v
+      · subst hwv; simp only [List.mem_cons, true_or, ↓reduceIte, beq_self_eq_true, hv_nin, Bool.false_eq_true]; omega
+      · simp only [beq_false_of_ne hwv, Bool.false_eq_true, ↓reduceIte, List.mem_cons, hwv, false_or, Int.add_zero] }⟩
 
 private theorem uSimAdjustVars {n : Nat} {cnf : CNF n} :
     ∀ (vs : List (Fin n)), vs.Nodup →
@@ -1806,110 +1813,20 @@ private theorem uSimAdjustVars {n : Nat} {cnf : CNF n} :
       (∀ w ∈ vs, ((base.run.getD startIdx (.zero n)).coeffs w).natAbs ≤ B0) →
       (∀ w : Fin n, ((base.run.getD startIdx (.zero n)).coeffs w).natAbs ≤ B0 + K) →
       (base.run.getD startIdx (.zero n)).rhs.natAbs ≤ R0 →
-      Nonempty (UOut cnf base
-        (fun l =>
-          (∀ w : Fin n, l.coeffs w =
-            (base.run.getD startIdx (.zero n)).coeffs w +
-              (if w ∈ vs then (dPos w : Int) - (dNeg w : Int) else 0)) ∧
-          l.rhs = (base.run.getD startIdx (.zero n)).rhs -
-            intSum vs (fun v => (dNeg v : Int)))
+      Nonempty (UOut cnf base (UAdjInv vs dPos dNeg (base.run.getD startIdx (.zero n)))
         (6 * vs.length)
         (vs.length * (24 + 4 * (n * (B0 + K) + (R0 + vs.length * K)) + 8 * K + 6 * (n * K) + 4 * n)))
   | [], _, _, _, base, startIdx, hstart, _, _, _, _, _, _, _ =>
       ⟨{
         b := base, idx := startIdx, idx_lt := hstart,
-        ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl,
-        len_le := Nat.le_refl _,
+        ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl, len_le := Nat.le_refl _,
         unary_le := by simp only [List.length_nil, Nat.zero_mul, Nat.add_zero]; exact Nat.le_refl _,
-        spec := ⟨fun _ => by simp, by simp [intSum_nil]⟩ }⟩
-  | v :: vs, hnd, dPos, dNeg, base, startIdx, hstart, B0, R0, K, hK, hB_vs, hB_all, hR0 => by
-      have ⟨hv_nin, hvs_nd⟩ := List.nodup_cons.mp hnd
-      have hBv : ((base.run.getD startIdx (.zero n)).coeffs v).natAbs ≤ B0 :=
-        hB_vs v List.mem_cons_self
-      have hR_le1 : (base.run.getD startIdx (.zero n)).rhs.natAbs ≤ R0 + (v :: vs).length * K :=
-        Nat.le_trans hR0 (Nat.le_add_right _ _)
-      obtain ⟨out1⟩ := uSimAddBound base startIdx hstart v false (dPos v) hB_all hR_le1
-      have h1_c : ∀ w : Fin n, ((out1.b.run.getD out1.idx (.zero n)).coeffs w).natAbs ≤ B0 + K :=
-        fun w => by
-          rw [out1.spec.1 w]
-          by_cases hwv : w = v
-          · subst hwv; have := (hK w).1
-            simp only [beq_self_eq_true, ↓reduceIte, Bool.false_eq_true]; omega
-          · have hbf : (w == v) = false := beq_false_of_ne hwv
-            simp only [hbf, Bool.false_eq_true, ↓reduceIte, Int.add_zero]
-            exact hB_all w
-      have h1_r : (out1.b.run.getD out1.idx (.zero n)).rhs.natAbs ≤ R0 + (v :: vs).length * K := by
-        rw [out1.spec.2]; simpa only [Bool.false_eq_true, ↓reduceIte, Int.add_zero] using hR_le1
-      obtain ⟨out2⟩ := uSimAddBound out1.b out1.idx out1.idx_lt v true (dNeg v) h1_c h1_r
-      have h2_c_vs : ∀ w ∈ vs, ((out2.b.run.getD out2.idx (.zero n)).coeffs w).natAbs ≤ B0 :=
-        fun w hw => by
-          rw [out2.spec.1 w, out1.spec.1 w]
-          have hwv : w ≠ v := fun heq => hv_nin (heq ▸ hw)
-          have hbf : (w == v) = false := beq_false_of_ne hwv
-          simp only [hbf, Bool.false_eq_true, ↓reduceIte, Int.add_zero]
-          exact hB_vs w (List.mem_cons_of_mem _ hw)
-      have h2_c_all : ∀ w : Fin n, ((out2.b.run.getD out2.idx (.zero n)).coeffs w).natAbs ≤ B0 + K :=
-        fun w => by
-          rw [out2.spec.1 w, out1.spec.1 w]
-          by_cases hwv : w = v
-          · subst hwv; have := (hK w).1; have := (hK w).2
-            simp only [beq_self_eq_true, ↓reduceIte, Bool.false_eq_true]; omega
-          · have hbf : (w == v) = false := beq_false_of_ne hwv
-            simp only [hbf, Bool.false_eq_true, ↓reduceIte, Int.add_zero]
-            exact hB_all w
-      have h2_r : (out2.b.run.getD out2.idx (.zero n)).rhs.natAbs ≤ R0 + K := by
-        rw [out2.spec.2, out1.spec.2]
-        have := (hK v).2
-        simp only [Bool.false_eq_true, ↓reduceIte, Int.add_zero, ↓reduceIte]
-        omega
-      obtain ⟨out3⟩ := uSimAdjustVars vs hvs_nd dPos dNeg out2.b out2.idx out2.idx_lt
-        B0 (R0 + K) K hK h2_c_vs h2_c_all h2_r
-      have hext12 := u_ext_trans out1.ext_len out1.ext_get out2.ext_len out2.ext_get
-      have hext_fin := u_ext_trans hext12.1 hext12.2 out3.ext_len out3.ext_get
-      refine ⟨{
-        b := out3.b, idx := out3.idx, idx_lt := out3.idx_lt,
-        ext_len := hext_fin.1, ext_get := hext_fin.2,
-        len_le := by
-          have h1 := out1.len_le; have h2 := out2.len_le; have h3 := out3.len_le
-          have hlen_eq : (v :: vs).length = vs.length + 1 := rfl
-          omega,
-        unary_le := by
-          have hu1 := out1.unary_le; have hu2 := out2.unary_le; have hu3 := out3.unary_le
-          have hk1 := (hK v).1; have hk2 := (hK v).2
-          have hR_eq : R0 + K + vs.length * K = R0 + (v :: vs).length * K := by
-            rw [List.length_cons, Nat.succ_mul]; omega
-          have hu3' : cpStepsUnarySizeAux [] out3.b.steps ≤
-              cpStepsUnarySizeAux [] out2.b.steps +
-                vs.length * (24 + 4 * (n * (B0 + K) + (R0 + (v :: vs).length * K)) +
-                  8 * K + 6 * (n * K) + 4 * n) :=
-            Nat.le_trans hu3 (by rw [hR_eq])
-          set C := 24 + 4 * (n * (B0 + K) + (R0 + (v :: vs).length * K)) +
-            8 * K + 6 * (n * K) + 4 * n
-          have htail : (12 + 2 * (n * (B0 + K) + (R0 + (v :: vs).length * K)) +
-              4 * dPos v + 3 * (n * dPos v) + 2 * n) +
-              (12 + 2 * (n * (B0 + K) + (R0 + (v :: vs).length * K)) +
-              4 * dNeg v + 3 * (n * dNeg v) + 2 * n) ≤ C := by
-            have hn1 : n * dPos v ≤ n * K := Nat.mul_le_mul_left n hk1
-            have hn2 : n * dNeg v ≤ n * K := Nat.mul_le_mul_left n hk2
-            dsimp only [C]
-            omega
-          have hcons : (v :: vs).length * C = vs.length * C + C := by
-            rw [List.length_cons, Nat.succ_mul]
-          omega,
-        spec := by
-          refine ⟨fun w => ?_, ?_⟩
-          · rw [out3.spec.1 w, out2.spec.1 w, out1.spec.1 w]
-            by_cases hwv : w = v
-            · subst hwv
-              simp only [List.mem_cons, true_or, ↓reduceIte, beq_self_eq_true, hv_nin,
-                Bool.false_eq_true]
-              omega
-            · have hbf : (w == v) = false := beq_false_of_ne hwv
-              simp only [hbf, Bool.false_eq_true, ↓reduceIte, List.mem_cons, hwv, false_or,
-                Int.add_zero]
-          · rw [out3.spec.2, out2.spec.2, out1.spec.2, intSum_cons]
-            simp only [Bool.false_eq_true, ↓reduceIte, Int.add_zero]
-            omega }⟩
+        spec := ⟨fun _ => by simp only [List.not_mem_nil, ↓reduceIte, Int.add_zero],
+          by simp only [intSum_nil, Int.sub_zero]⟩ }⟩
+  | v :: vs, hnd, dPos, dNeg, base, startIdx, hstart, B0, R0, K, hK, hB_vs, hB_all, hR0 =>
+      uSimAdjustVars_step v vs hnd dPos dNeg base startIdx hstart B0 R0 K hK hB_vs hB_all hR0
+        fun b' idx' hidx' hc1 hc2 hr =>
+          uSimAdjustVars vs (List.nodup_cons.mp hnd).2 dPos dNeg b' idx' hidx' B0 (R0 + K) K hK hc1 hc2 hr
 
 private theorem uSimDivStep {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
     (idx : Nat) (hidx : idx < base.steps.length) (d : Nat) (hd : 0 < d)
@@ -1939,6 +1856,25 @@ private theorem uSimDivStep {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
       omega,
     spec := by rw [hdiv_eq]; rfl }⟩
 
+private theorem uCountEq_eq_zero_of_false {n : Nat} (c : Clause n) (v : Fin n) (s : Bool)
+    (hf : (if s then clauseHasPos c v else clauseHasNeg c v) = false) :
+    uCountEq c ⟨v, s⟩ = 0 := by
+  cases hc : uCountEq c ⟨v, s⟩ with
+  | zero => rfl
+  | succ m =>
+      exfalso
+      have ht : (if s then clauseHasPos c v else clauseHasNeg c v) = true := by
+        cases s <;> exact rcpLB_memBool_iff.mpr ((uCountEq_pos_iff_mem c _).mp (by omega))
+      rw [hf] at ht; cases ht
+
+private theorem intSum_finRange_bool_le {n : Nat} (P : Fin n → Bool) :
+    0 ≤ intSum (List.finRange n) (fun v => if P v then (1 : Int) else 0) ∧
+    intSum (List.finRange n) (fun v => if P v then (1 : Int) else 0) ≤ (n : Int) := by
+  refine ⟨intSum_nonneg fun _ _ => by split_ifs <;> omega, ?_⟩
+  have hc' : intSum (List.finRange n) (fun _ => (1 : Int)) = (n : Int) := by
+    rw [intSum_const, List.length_finRange, Int.mul_one]
+  exact hc' ▸ rcpLB_intSum_le _ _ _ fun _ _ => by split_ifs <;> omega
+
 private theorem uSimAxiomClause {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
     (zeroIdx : Nat) (hzero_lt : zeroIdx < base.steps.length)
     (hzero_eq : base.run.getD zeroIdx (.zero n) = .zero n)
@@ -1946,15 +1882,9 @@ private theorem uSimAxiomClause {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
     Nonempty (UOut cnf base (fun l => l = canonClauseIneq c) (6 * n + 2)
       (80 * (n + 1) ^ 2 * (cnfSize cnf + n + 2))) := by
   by_cases htaut : clauseIsTaut c = true
-  · refine ⟨{
-      b := base, idx := zeroIdx, idx_lt := hzero_lt,
-      ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl,
-      len_le := Nat.le_add_right _ _, unary_le := Nat.le_add_right _ _,
-      spec := by rw [hzero_eq]; dsimp only [canonClauseIneq]; rw [htaut]; rfl }⟩
+  · exact uOut_of_taut hzero_lt hzero_eq htaut _ _
   · have htautF : clauseIsTaut c = false := Bool.eq_false_iff.mpr htaut
-    have hnotBoth : ∀ v : Fin n, ¬ (clauseHasPos c v = true ∧ clauseHasNeg c v = true) :=
-      fun v ⟨hp, hn⟩ => htaut ((rcpLB_clauseIsTaut_iff c).mpr
-        ⟨v, rcpLB_memBool_iff.mp hp, rcpLB_memBool_iff.mp hn⟩)
+    have hnotBoth := clause_notBoth_of_not_taut htaut
     have hax_val : (CPStep.axiomClause c).isValid cnf base.run = true := decide_eq_true hc
     obtain ⟨⟨b1, cIdx⟩, hst1, hcIdx, hc_lt, hc_eq, _, hu1⟩ :=
       base.push (.axiomClause c) hax_val
@@ -1986,7 +1916,7 @@ private theorem uSimAxiomClause {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
           rw [h2, intSum_comm]
           refine intSum_congr fun l _ => ?_
           rw [rcpLB_intSum_single_of_nodup (List.nodup_finRange n) (List.mem_finRange l.var)
-            (fun w _ hne => by rw [beq_false_of_ne (Ne.symm hne)]; simp)]
+            (fun w _ hne => by rw [beq_false_of_ne (Ne.symm hne)]; rfl)]
           simp only [beq_self_eq_true, ↓reduceIte]
         rw [h1]
         have hc_const : intSum c (fun _ => (1 : Int)) = (c.length : Int) := by
@@ -2004,37 +1934,16 @@ private theorem uSimAxiomClause {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
       simp only [List.mem_finRange, ↓reduceIte, dPos, dNeg]
       by_cases hp : clauseHasPos c v = true
       · have hn : clauseHasNeg c v = false := Bool.eq_false_iff.mpr fun h => hnotBoth v ⟨hp, h⟩
-        have hcn0 : uCountEq c ⟨v, false⟩ = 0 := by
-          cases hc0' : uCountEq c ⟨v, false⟩ with
-          | zero => rfl
-          | succ m =>
-              exfalso
-              have hnt : clauseHasNeg c v = true :=
-                rcpLB_memBool_iff.mpr ((uCountEq_pos_iff_mem c ⟨v, false⟩).mp (by omega))
-              rw [hn] at hnt; cases hnt
+        have hcn0 : uCountEq c ⟨v, false⟩ = 0 := uCountEq_eq_zero_of_false c v false hn
         have hle : uCountEq c ⟨v, true⟩ ≤ M := Nat.le_trans (uCountEq_le_length c _) (Nat.le_succ _)
         simp only [hp, hn, Bool.false_eq_true, ↓reduceIte, hcn0]; omega
       · have hpF : clauseHasPos c v = false := Bool.eq_false_iff.mpr hp
-        have hcp0 : uCountEq c ⟨v, true⟩ = 0 := by
-          cases hc0' : uCountEq c ⟨v, true⟩ with
-          | zero => rfl
-          | succ m =>
-              exfalso
-              have hpt : clauseHasPos c v = true :=
-                rcpLB_memBool_iff.mpr ((uCountEq_pos_iff_mem c ⟨v, true⟩).mp (by omega))
-              rw [hpF] at hpt; cases hpt
+        have hcp0 : uCountEq c ⟨v, true⟩ = 0 := uCountEq_eq_zero_of_false c v true hpF
         by_cases hn : clauseHasNeg c v = true
         · have hle : uCountEq c ⟨v, false⟩ ≤ M := Nat.le_trans (uCountEq_le_length c _) (Nat.le_succ _)
           simp only [hpF, hn, Bool.false_eq_true, ↓reduceIte, hcp0]; omega
         · have hnF : clauseHasNeg c v = false := Bool.eq_false_iff.mpr hn
-          have hcn0 : uCountEq c ⟨v, false⟩ = 0 := by
-            cases hc0' : uCountEq c ⟨v, false⟩ with
-            | zero => rfl
-            | succ m =>
-                exfalso
-                have hnt : clauseHasNeg c v = true :=
-                  rcpLB_memBool_iff.mpr ((uCountEq_pos_iff_mem c ⟨v, false⟩).mp (by omega))
-                rw [hnF] at hnt; cases hnt
+          have hcn0 : uCountEq c ⟨v, false⟩ = 0 := uCountEq_eq_zero_of_false c v false hnF
           simp only [hpF, hnF, Bool.false_eq_true, ↓reduceIte, hcp0, hcn0]; omega
     have hrhs_adj : (adj.b.run.getD adj.idx (.zero n)).rhs =
         1 - (M : Int) * intSum (List.finRange n) (fun v => if clauseHasNeg c v then 1 else 0) := by
@@ -2049,31 +1958,18 @@ private theorem uSimAxiomClause {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
         · have hle : uCountEq c ⟨v, false⟩ ≤ M := Nat.le_trans (uCountEq_le_length c _) (Nat.le_succ _)
           simp only [hn, ↓reduceIte]; omega
         · have hnF : clauseHasNeg c v = false := Bool.eq_false_iff.mpr hn
-          have hcn0 : uCountEq c ⟨v, false⟩ = 0 := by
-            cases hc0' : uCountEq c ⟨v, false⟩ with
-            | zero => rfl
-            | succ m =>
-                exfalso
-                have hnt : clauseHasNeg c v = true :=
-                  rcpLB_memBool_iff.mpr ((uCountEq_pos_iff_mem c ⟨v, false⟩).mp (by omega))
-                rw [hnF] at hnt; cases hnt
+          have hcn0 : uCountEq c ⟨v, false⟩ = 0 := uCountEq_eq_zero_of_false c v false hnF
           simp only [hnF, Bool.false_eq_true, ↓reduceIte, hcn0]; omega
       omega
     have hdiv_all : ∀ v : Fin n, (adj.b.run.getD adj.idx (.zero n)).coeffs v % (M : Int) = 0 := by
       intro v; rw [hcoeff_adj v, Int.mul_emod_right]
     have hadj_c : ∀ v : Fin n, ((adj.b.run.getD adj.idx (.zero n)).coeffs v).natAbs ≤ M := fun v => by
       rw [hcoeff_adj v, Int.natAbs_mul, Int.natAbs_natCast]
-      split_ifs <;> simp
+      split_ifs <;> simp only [Int.natAbs_one, Int.natAbs_neg, Int.natAbs_zero, Nat.mul_one,
+        Nat.mul_zero, Nat.le_refl, Nat.zero_le]
     have hadj_r : (adj.b.run.getD adj.idx (.zero n)).rhs.natAbs ≤ (n + 1) * M := by
       rw [hrhs_adj]
-      have h0 : 0 ≤ intSum (List.finRange n) (fun v => if clauseHasNeg c v then (1 : Int) else 0) :=
-        intSum_nonneg fun _ _ => by split_ifs <;> omega
-      have hle : intSum (List.finRange n) (fun v => if clauseHasNeg c v then (1 : Int) else 0) ≤
-          (n : Int) := by
-        have hc' : intSum (List.finRange n) (fun _ => (1 : Int)) = (n : Int) := by
-          rw [intSum_const, List.length_finRange, Int.mul_one]
-        rw [← hc']
-        exact rcpLB_intSum_le _ _ _ fun _ _ => by split_ifs <;> omega
+      obtain ⟨h0, hle⟩ := intSum_finRange_bool_le (clauseHasNeg c)
       have hmul : (M : Int) * intSum (List.finRange n) (fun v => if clauseHasNeg c v then 1 else 0) ≤
           (n : Int) * (M : Int) := by
         have := Int.mul_le_mul_of_nonneg_left hle (Int.natCast_nonneg M)
@@ -2083,21 +1979,16 @@ private theorem uSimAxiomClause {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
       rw [Nat.add_mul, Nat.one_mul]
       omega
     obtain ⟨divOut⟩ := uSimDivStep adj.b adj.idx adj.idx_lt M hMpos hdiv_all hadj_c hadj_r
-    have hext1 : base.steps.length ≤ b1.steps.length := by
-      rw [hst1, List.length_append, List.length_singleton]; exact Nat.le_succ _
-    have hext12 := u_ext_trans hext1 (fun q hq => (base.run_mono hst1 hq).2)
-      adj.ext_len adj.ext_get
-    have hext_fin := u_ext_trans hext12.1 hext12.2 divOut.ext_len divOut.ext_get
+    obtain ⟨h1, hext1, hg1⟩ := cpBuilder_push_ext hst1
+    have hext12 := cpBuilder_ext_trans hext1 hg1 adj.ext_len adj.ext_get
+    have hext_fin := cpBuilder_ext_trans hext12.1 hext12.2 divOut.ext_len divOut.ext_get
     refine ⟨{
       b := divOut.b, idx := divOut.idx, idx_lt := divOut.idx_lt,
       ext_len := hext_fin.1, ext_get := hext_fin.2,
       len_le := by
-        have h1 : b1.steps.length = base.steps.length + 1 := by
-          rw [hst1, List.length_append, List.length_singleton]
         have h2 : adj.b.steps.length ≤ b1.steps.length + 6 * n :=
           Nat.le_trans adj.len_le (by rw [List.length_finRange])
-        have h3 := divOut.len_le
-        omega,
+        have h3 := divOut.len_le; omega,
       unary_le := by
         have hu1_b : cpStepUnarySize base.run (.axiomClause c) ≤ 1 + (n * M + M + 1) := by
           dsimp only [cpStepUnarySize]
@@ -2110,29 +2001,19 @@ private theorem uSimAxiomClause {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
             simpa only [hc_eq, CPStep.ineq] using hr0
           have := cplineqUnaryWeight_le_of_bounds hc' hr'
           omega
-        have hu_adj : cpStepsUnarySizeAux [] adj.b.steps ≤
-            cpStepsUnarySizeAux [] b1.steps +
-              n * (24 + 4 * (n * (M + M) + (M + n * M)) + 8 * M + 6 * (n * M) + 4 * n) :=
+        have hu_adj : cpStepsUnarySizeAux [] adj.b.steps ≤ cpStepsUnarySizeAux [] b1.steps +
+            n * (24 + 4 * (n * (M + M) + (M + n * M)) + 8 * M + 6 * (n * M) + 4 * n) :=
           Nat.le_trans adj.unary_le (by rw [List.length_finRange])
-        have hu_div := divOut.unary_le
-        set S := cnfSize cnf + n + 2
-        have hM_S : M ≤ S := by dsimp only [S]; omega
-        have hS2 : 2 ≤ S := by dsimp only [S]; omega
-        have hnS : n ≤ S := by dsimp only [S]; omega
-        have h_term1 : 24 + 4 * (n * (M + M) + (M + n * M)) + 8 * M + 6 * (n * M) + 4 * n ≤
-            50 * (n + 1) * S := by
-          have h1 : n * (M + M) ≤ 2 * n * S := by nlinarith
-          have h2 : M + n * M ≤ (n + 1) * S := by nlinarith
-          have h3 : n * M ≤ n * S := by nlinarith
-          nlinarith
-        have h_loop : n * (24 + 4 * (n * (M + M) + (M + n * M)) + 8 * M + 6 * (n * M) + 4 * n) ≤
-            50 * (n + 1) ^ 2 * S := by
-          have := Nat.mul_le_mul_left n h_term1
-          nlinarith
-        have h_div_b : 1 + M + 2 * (n * M + (n + 1) * M + 1) ≤ 10 * (n + 1) ^ 2 * S := by
-          nlinarith
-        have h_ax_b : 1 + (n * M + M + 1) ≤ 10 * (n + 1) ^ 2 * S := by nlinarith
-        nlinarith,
+        have hu_div := divOut.unary_le; set S := cnfSize cnf + n + 2
+        have hM1S : (n + 1) * M ≤ (n + 1) * S := Nat.mul_le_mul_left (n + 1) (by omega)
+        have hu3_le : 1 + M + 2 * (n * M + (n + 1) * M + 1) ≤
+            5 + M + 2 * (n * M) + 2 * ((n + 1) * S) := by
+          have := Nat.mul_le_mul_left 2 hM1S; rw [Nat.mul_add, Nat.mul_add]; omega
+        have hbound := uSim_unary_bound n M S M
+          (1 + (n * M + M + 1)) (1 + M + 2 * (n * M + (n + 1) * M + 1))
+          (by omega) (by omega) (by omega) (Nat.le_mul_of_pos_left M (Nat.succ_pos n))
+          (by omega) hu3_le
+        omega,
       spec := by
         rw [divOut.spec]
         dsimp only [CPLineq.div, canonClauseIneq]
@@ -2149,10 +2030,11 @@ private theorem uSimAxiomClause {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
                   ((l.filter (fun v => clauseHasNeg c v)).length : Int) from h (List.finRange n)
             intro l
             induction l with
-            | nil => simp [intSum_nil]
+            | nil => simp only [intSum_nil, List.filter_nil, List.length_nil, Int.ofNat_zero]
             | cons x xs ih =>
                 rw [intSum_cons, List.filter_cons, ih]
-                (cases clauseHasNeg c x <;> simp); omega
+                cases clauseHasNeg c x <;> simp only [↓reduceIte, Bool.false_eq_true,
+                  List.length_cons, Int.natCast_add, Int.ofNat_one, Int.add_zero] <;> omega
           rw [hK_eq]
           dsimp only [ceilDiv]
           have hnum : -(1 - (M : Int) * (K : Int)) = ((M : Int) * (K : Int) - 1) := by omega
@@ -2160,7 +2042,7 @@ private theorem uSimAxiomClause {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
           by_cases hK0 : K = 0
           · simp only [hK0, Int.ofNat_zero, Int.mul_zero, Int.sub_zero]
             have hm1 : (-1 : Int) / (M : Int) = -1 := by
-              have hq : (-1 : Int) = (M : Int) * (-1) + ((M - 1 : Nat) : Int) := by rw [hM1]; ring
+              have hq : (-1 : Int) = (M : Int) * (-1) + ((M - 1 : Nat) : Int) := by rw [hM1]; omega
               conv_lhs => rw [hq]
               rw [Int.mul_add_ediv_left _ _ (by omega),
                 Int.ediv_eq_zero_of_lt (by omega) (by omega), Int.add_zero]
@@ -2170,7 +2052,7 @@ private theorem uSimAxiomClause {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
             have hK1 : (K : Int) = ((K - 1 : Nat) : Int) + 1 := by omega
             have hnum2 : -(1 - (M : Int) * (K : Int)) =
                 ((M - 1 : Nat) : Int) + (M : Int) * ((K - 1 : Nat) : Int) := by
-              rw [hM1, hK1]; ring
+              rw [hM1, hK1, Int.mul_add, Int.mul_one]; omega
             rw [hnum2, Int.add_mul_ediv_left _ _ (by omega),
               Int.ediv_eq_zero_of_lt (by omega) (by omega), Int.zero_add]
             omega }⟩
@@ -2184,15 +2066,9 @@ private theorem uSimWeaken {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
     Nonempty (UOut cnf base (fun l => l = canonClauseIneq c) (6 * n + 2)
       (80 * (n + 1) ^ 2 * (cnfSize cnf + n + 2))) := by
   by_cases htaut : clauseIsTaut c = true
-  · refine ⟨{
-      b := base, idx := zeroIdx, idx_lt := hzero_lt,
-      ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl,
-      len_le := Nat.le_add_right _ _, unary_le := Nat.le_add_right _ _,
-      spec := by rw [hzero_eq]; dsimp only [canonClauseIneq]; rw [htaut]; rfl }⟩
+  · exact uOut_of_taut hzero_lt hzero_eq htaut _ _
   · have htautF : clauseIsTaut c = false := Bool.eq_false_iff.mpr htaut
-    have hnotBoth : ∀ v : Fin n, ¬ (clauseHasPos c v = true ∧ clauseHasNeg c v = true) :=
-      fun v ⟨hp, hn⟩ => htaut ((rcpLB_clauseIsTaut_iff c).mpr
-        ⟨v, rcpLB_memBool_iff.mp hp, rcpLB_memBool_iff.mp hn⟩)
+    have hnotBoth := clause_notBoth_of_not_taut htaut
     have ht0F : clauseIsTaut c₀ = false := by
       cases h : clauseIsTaut c₀ with
       | false => rfl
@@ -2222,16 +2098,10 @@ private theorem uSimWeaken {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
               n * (24 + 4 * (n * (1 + 1) + (n + 1 + n * 1)) + 8 * 1 + 6 * (n * 1) + 4 * n) :=
           Nat.le_trans adj.unary_le (by rw [List.length_finRange])
         set S := cnfSize cnf + n + 2
-        have hS : n + 1 ≤ S := by dsimp only [S]; omega
-        have hS2 : 2 ≤ S := by dsimp only [S]; omega
-        have hn1 : n ≤ S := by dsimp only [S]; omega
-        have ht1 : 24 + 4 * (n * (1 + 1) + (n + 1 + n * 1)) + 8 * 1 + 6 * (n * 1) + 4 * n ≤
-            50 * (n + 1) * S := by nlinarith
-        have ht2 : n * (24 + 4 * (n * (1 + 1) + (n + 1 + n * 1)) + 8 * 1 + 6 * (n * 1) + 4 * n) ≤
-            80 * (n + 1) ^ 2 * S := by
-          have := Nat.mul_le_mul_left n ht1
-          nlinarith
-        exact Nat.le_trans h (Nat.add_le_add_left ht2 _),
+        have hbound := uSim_unary_bound n 1 S (n + 1) 0 0
+          (by omega) (by omega) (by omega) (by rw [Nat.mul_one])
+          (by omega) (by omega)
+        omega,
       spec := by
         apply cplineq_ext
         · intro v
@@ -2242,15 +2112,11 @@ private theorem uSimWeaken {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
             fun h => rcpLB_memBool_iff.mpr (hsub _ (rcpLB_memBool_iff.mp h))
           have hneg_imp : clauseHasNeg c₀ v = true → clauseHasNeg c v = true :=
             fun h => rcpLB_memBool_iff.mpr (hsub _ (rcpLB_memBool_iff.mp h))
-          cases hp₀ : clauseHasPos c₀ v <;> cases hn₀ : clauseHasNeg c₀ v <;>
-            cases hp : clauseHasPos c v <;> cases hn : clauseHasNeg c v <;>
-            simp only [hp₀, hn₀, hp, hn, Bool.not_true, Bool.not_false, Bool.and_true,
-              Bool.and_false, Bool.false_eq_true, ↓reduceIte]
-          all_goals first
-            | rfl
-            | exact False.elim (hnotBoth v ⟨hp, hn⟩)
-            | (have := hpos_imp hp₀; rw [hp] at this; cases this)
-            | (have := hneg_imp hn₀; rw [hn] at this; cases this)
+          have hnotBoth0 : ¬(clauseHasPos c₀ v = true ∧ clauseHasNeg c₀ v = true) := by
+            intro ⟨hp0, hn0⟩; exact hnotBoth v ⟨hpos_imp hp0, hneg_imp hn0⟩
+          rw [canon_coeff_split _ _ hnotBoth0, canon_coeff_split _ _ (hnotBoth v)]
+          have hp_eq := uSimWeaken_coeff_bit _ _ hpos_imp
+          have hn_eq := uSimWeaken_coeff_bit _ _ hneg_imp; omega
         · rw [adj.spec.2, hspec0]
           dsimp only [canonClauseIneq]; rw [ht0F, htautF]
           simp only [Bool.false_eq_true, ↓reduceIte]
@@ -2262,8 +2128,7 @@ private theorem uSimWeaken {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
             dsimp only [dNeg]
             have hneg_imp : clauseHasNeg c₀ v = true → clauseHasNeg c v = true :=
               fun h => rcpLB_memBool_iff.mpr (hsub _ (rcpLB_memBool_iff.mp h))
-            cases hn₀ : clauseHasNeg c₀ v <;> cases hn : clauseHasNeg c v <;> simp
-            have := hneg_imp hn₀; rw [hn] at this; cases this
+            exact uSimWeaken_coeff_bit _ _ hneg_imp
           omega }⟩
 
 private theorem uSimResolve {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
@@ -2279,15 +2144,9 @@ private theorem uSimResolve {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
     Nonempty (UOut cnf base (fun l => l = canonClauseIneq c) (6 * n + 2)
       (80 * (n + 1) ^ 2 * (cnfSize cnf + n + 2))) := by
   by_cases htaut : clauseIsTaut c = true
-  · refine ⟨{
-      b := base, idx := zeroIdx, idx_lt := hzero_lt,
-      ext_len := Nat.le_refl _, ext_get := fun _ _ => rfl,
-      len_le := Nat.le_add_right _ _, unary_le := Nat.le_add_right _ _,
-      spec := by rw [hzero_eq]; dsimp only [canonClauseIneq]; rw [htaut]; rfl }⟩
+  · exact uOut_of_taut hzero_lt hzero_eq htaut _ _
   · have htautF : clauseIsTaut c = false := Bool.eq_false_iff.mpr htaut
-    have hnotBoth : ∀ w : Fin n, ¬ (clauseHasPos c w = true ∧ clauseHasNeg c w = true) :=
-      fun w ⟨hp, hn⟩ => htaut ((rcpLB_clauseIsTaut_iff c).mpr
-        ⟨w, rcpLB_memBool_iff.mp hp, rcpLB_memBool_iff.mp hn⟩)
+    have hnotBoth := clause_notBoth_of_not_taut htaut
     by_cases htL : clauseIsTaut cL = true
     · obtain ⟨u, hup, hun⟩ := (rcpLB_clauseIsTaut_iff cL).mp htL
       by_cases huv : u = v
@@ -2349,12 +2208,8 @@ private theorem uSimResolve {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
           | false => rfl
           | true => exact False.elim (htR ((rcpLB_clauseIsTaut_iff cR).mpr
               ⟨v, rcpLB_memBool_iff.mp h, hvR⟩))
-        have hnotBothL : ∀ w, ¬ (clauseHasPos cL w = true ∧ clauseHasNeg cL w = true) :=
-          fun w ⟨hp, hn⟩ => htL ((rcpLB_clauseIsTaut_iff cL).mpr
-            ⟨w, rcpLB_memBool_iff.mp hp, rcpLB_memBool_iff.mp hn⟩)
-        have hnotBothR : ∀ w, ¬ (clauseHasPos cR w = true ∧ clauseHasNeg cR w = true) :=
-          fun w ⟨hp, hn⟩ => htR ((rcpLB_clauseIsTaut_iff cR).mpr
-            ⟨w, rcpLB_memBool_iff.mp hp, rcpLB_memBool_iff.mp hn⟩)
+        have hnotBothL := clause_notBoth_of_not_taut htL
+        have hnotBothR := clause_notBoth_of_not_taut htR
         have hcoeff_adj : ∀ w : Fin n,
             (adj.b.run.getD adj.idx (.zero n)).coeffs w =
               2 * (if clauseHasPos c w then 1 else if clauseHasNeg c w then -1 else 0) := by
@@ -2367,8 +2222,9 @@ private theorem uSimResolve {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
           · subst hwv
             simp only [hpvL, hnvL, hpvR, hnvR, ne_eq, not_true_eq_false, false_and,
               Bool.false_eq_true, ↓reduceIte]
-            cases hp : clauseHasPos c w <;> cases hn : clauseHasNeg c w <;> simp
-            exact False.elim (hnotBoth w ⟨hp, hn⟩)
+            cases hp : clauseHasPos c w <;> cases hn : clauseHasNeg c w <;>
+              first | exact False.elim (hnotBoth w ⟨hp, hn⟩) |
+                (simp only [↓reduceIte, Bool.false_eq_true]; omega)
           · have hpL_imp : clauseHasPos cL w = true → clauseHasPos c w = true := fun h =>
               rcpLB_memBool_iff.mpr ((hsubL _ (rcpLB_memBool_iff.mp h)).elim
                 (fun e => absurd (congrArg Lit.var e) hwv) id)
@@ -2382,18 +2238,11 @@ private theorem uSimResolve {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
               rcpLB_memBool_iff.mpr ((hsubR _ (rcpLB_memBool_iff.mp h)).elim
                 (fun e => absurd (congrArg Lit.var e) hwv) id)
             simp only [hwv, ne_eq, not_false_eq_true, true_and]
-            cases hpL : clauseHasPos cL w <;> cases hnL : clauseHasNeg cL w <;>
-              cases hpR : clauseHasPos cR w <;> cases hnR : clauseHasNeg cR w <;>
-              cases hp : clauseHasPos c w <;> cases hn : clauseHasNeg c w
-            all_goals first
-              | exact False.elim (hnotBoth w ⟨hp, hn⟩)
-              | exact False.elim (hnotBothL w ⟨hpL, hnL⟩)
-              | exact False.elim (hnotBothR w ⟨hpR, hnR⟩)
-              | (have := hpL_imp hpL; rw [hp] at this; exact absurd this Bool.false_ne_true)
-              | (have := hnL_imp hnL; rw [hn] at this; exact absurd this Bool.false_ne_true)
-              | (have := hpR_imp hpR; rw [hp] at this; exact absurd this Bool.false_ne_true)
-              | (have := hnR_imp hnR; rw [hn] at this; exact absurd this Bool.false_ne_true)
-              | rfl
+            rw [canon_coeff_split _ _ (hnotBothL w), canon_coeff_split _ _ (hnotBothR w),
+              canon_coeff_split _ _ (hnotBoth w)]
+            have hp_eq := uSimResolve_coeff_bit _ _ _ hpL_imp hpR_imp
+            have hn_eq := uSimResolve_coeff_bit _ _ _ hnL_imp hnR_imp
+            rw [Int.mul_sub, ← hp_eq, ← hn_eq]; omega
         have hrhs_adj : (adj.b.run.getD adj.idx (.zero n)).rhs =
             2 * (1 - intSum (List.finRange n) (fun w => if clauseHasNeg c w then 1 else 0)) - 1 := by
           rw [adj.spec.2, hsum_eq']
@@ -2424,7 +2273,10 @@ private theorem uSimResolve {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
                   · subst hwv
                     simp only [hnvL, hnvR, beq_self_eq_true, ne_eq, not_true_eq_false, false_and,
                       Bool.false_eq_true, ↓reduceIte]
-                    cases clauseHasNeg c w <;> simp
+                    cases clauseHasNeg c w
+                    · simp only [↓reduceIte, Bool.false_eq_true, Int.zero_add, Int.add_zero,
+                        Int.mul_zero, Nat.cast_zero]
+                    · simp only [↓reduceIte, Bool.false_eq_true]; omega
                   · have hbf : (w == v) = false := beq_false_of_ne hwv
                     have hnL_imp : clauseHasNeg cL w = true → clauseHasNeg c w = true := fun h =>
                       rcpLB_memBool_iff.mpr ((hsubL _ (rcpLB_memBool_iff.mp h)).elim
@@ -2434,12 +2286,7 @@ private theorem uSimResolve {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
                         (fun e => absurd (congrArg Lit.var e) hwv) id)
                     simp only [hwv, hbf, ne_eq, not_false_eq_true, true_and,
                       Bool.false_eq_true, ↓reduceIte]
-                    cases hnL : clauseHasNeg cL w <;> cases hnR : clauseHasNeg cR w <;>
-                      cases hn : clauseHasNeg c w
-                    all_goals first
-                      | (have := hnL_imp hnL; rw [hn] at this; exact absurd this Bool.false_ne_true)
-                      | (have := hnR_imp hnR; rw [hn] at this; exact absurd this Bool.false_ne_true)
-                      | rfl
+                    rw [Int.zero_add]; exact uSimResolve_coeff_bit _ _ _ hnL_imp hnR_imp
               _ = 1 + 2 * intSum (List.finRange n) (fun w => if clauseHasNeg c w then (1 : Int) else 0) := by
                   rw [intSum_add, hv1, ← intSum_mul_left]
           omega
@@ -2449,31 +2296,19 @@ private theorem uSimResolve {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
           rw [hcoeff_adj w]; split_ifs <;> decide
         have hadj_r : (adj.b.run.getD adj.idx (.zero n)).rhs.natAbs ≤ 2 * n + 3 := by
           rw [hrhs_adj]
-          have h0 : 0 ≤ intSum (List.finRange n) (fun w => if clauseHasNeg c w then (1 : Int) else 0) :=
-            intSum_nonneg fun _ _ => by split_ifs <;> omega
-          have hle : intSum (List.finRange n) (fun w => if clauseHasNeg c w then (1 : Int) else 0) ≤
-              (n : Int) := by
-            have hc' : intSum (List.finRange n) (fun _ => (1 : Int)) = (n : Int) := by
-              rw [intSum_const, List.length_finRange, Int.mul_one]
-            rw [← hc']
-            exact rcpLB_intSum_le _ _ _ fun _ _ => by split_ifs <;> omega
+          obtain ⟨h0, hle⟩ := intSum_finRange_bool_le (clauseHasNeg c)
           omega
         obtain ⟨divOut⟩ := uSimDivStep adj.b adj.idx adj.idx_lt 2 (by decide) hdiv_all hadj_c hadj_r
-        have hext1 : base.steps.length ≤ b1.steps.length := by
-          rw [hst1, List.length_append, List.length_singleton]; exact Nat.le_succ _
-        have hext12 := u_ext_trans hext1 (fun q hq => (base.run_mono hst1 hq).2)
-          adj.ext_len adj.ext_get
-        have hext_fin := u_ext_trans hext12.1 hext12.2 divOut.ext_len divOut.ext_get
+        obtain ⟨h1, hext1, hg1⟩ := cpBuilder_push_ext hst1
+        have hext12 := cpBuilder_ext_trans hext1 hg1 adj.ext_len adj.ext_get
+        have hext_fin := cpBuilder_ext_trans hext12.1 hext12.2 divOut.ext_len divOut.ext_get
         refine ⟨{
           b := divOut.b, idx := divOut.idx, idx_lt := divOut.idx_lt,
           ext_len := hext_fin.1, ext_get := hext_fin.2,
           len_le := by
-            have h1 : b1.steps.length = base.steps.length + 1 := by
-              rw [hst1, List.length_append, List.length_singleton]
             have h2 : adj.b.steps.length ≤ b1.steps.length + 6 * n :=
               Nat.le_trans adj.len_le (by rw [List.length_finRange])
-            have h3 := divOut.len_le
-            omega,
+            have h3 := divOut.len_le; omega,
           unary_le := by
             have hu1_b : cpStepUnarySize base.run (.add idxL idxR) ≤ 8 * n + 14 := by
               dsimp only [cpStepUnarySize]; rw [hspecL, hspecR]
@@ -2487,18 +2322,16 @@ private theorem uSimResolve {n : Nat} {cnf : CNF n} (base : CPBuilder cnf)
               Nat.le_trans adj.unary_le (by rw [List.length_finRange])
             have hu_div := divOut.unary_le
             set S := cnfSize cnf + n + 2
-            have hS : n + 1 ≤ S := by dsimp only [S]; omega
-            have hS2 : 2 ≤ S := by dsimp only [S]; omega
-            have hnS : n ≤ S := by dsimp only [S]; omega
-            have hadd_b : 8 * n + 14 ≤ 14 * (n + 1) * S := by nlinarith
-            have hdiv_b : 1 + 2 + 2 * (n * 2 + (2 * n + 3) + 1) ≤ 12 * (n + 1) * S := by nlinarith
-            have hloop_term : 24 + 4 * (n * (2 + 2) + (2 * n + 2 + n * 2)) +
-                8 * 2 + 6 * (n * 2) + 4 * n ≤ 50 * (n + 1) * S := by nlinarith
-            have hloop : n * (24 + 4 * (n * (2 + 2) + (2 * n + 2 + n * 2)) +
-                8 * 2 + 6 * (n * 2) + 4 * n) ≤ 50 * (n + 1) ^ 2 * S := by
-              have := Nat.mul_le_mul_left n hloop_term
-              nlinarith
-            nlinarith,
+            have hS2 : 2 * n + 2 ≤ (n + 1) * S := by
+              have := Nat.mul_le_mul_left (n + 1) (by omega : 2 ≤ S)
+              rw [Nat.mul_comm, Nat.mul_add, Nat.mul_one] at this; exact this
+            have hu3_le : 1 + 2 + 2 * (n * 2 + (2 * n + 3) + 1) ≤
+                5 + 2 + 2 * (n * 2) + 2 * ((n + 1) * S) := by
+              have := Nat.mul_le_mul_left 2 hS2; rw [Nat.mul_add, Nat.mul_add]; omega
+            have hbound := uSim_unary_bound n 2 S (2 * n + 2)
+              (8 * n + 14) (1 + 2 + 2 * (n * 2 + (2 * n + 3) + 1))
+              (by omega) (by omega) (by omega) (by omega) (by omega) hu3_le
+            omega,
           spec := by
             rw [divOut.spec]
             dsimp only [CPLineq.div, canonClauseIneq]
@@ -2520,87 +2353,84 @@ private theorem rcpLB_getD_append_single {α : Type} (d : α) (xs : List α) (x 
   simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_refl _),
     Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
 
+private theorem uSimDagStep_single {n : Nat} (cnf : CNF n) (s : DAGResStep n)
+    (prevC : List (Clause n)) (base : CPBuilder cnf) (zeroIdx : Nat)
+    (hz_lt : zeroIdx < base.steps.length) (hz_eq : base.run.getD zeroIdx (.zero n) = .zero n)
+    (idxMap : List Nat)
+    (hinv : ∀ i < prevC.length, idxMap.getD i 0 < base.steps.length ∧
+      base.run.getD (idxMap.getD i 0) (.zero n) = canonClauseIneq (prevC.getD i []))
+    (hs_val : s.isValid cnf prevC = true) :
+    Nonempty (UOut cnf base (fun l => l = canonClauseIneq s.clause) (6 * n + 2)
+      (80 * (n + 1) ^ 2 * (cnfSize cnf + n + 2))) := by
+  cases s with
+  | axiomClause c =>
+      simp only [DAGResStep.isValid, decide_eq_true_eq] at hs_val
+      exact uSimAxiomClause base zeroIdx hz_lt hz_eq c hs_val
+  | weaken idx c =>
+      dsimp only [DAGResStep.isValid] at hs_val
+      cases hget : prevC[idx]? with
+      | none => rw [hget] at hs_val; cases hs_val
+      | some c₀ =>
+          rw [hget] at hs_val
+          obtain ⟨hi_lt, _⟩ := List.getElem?_eq_some_iff.mp hget
+          have hsub : ∀ l ∈ c₀, l ∈ c := fun l hl => of_decide_eq_true (List.all_eq_true.mp hs_val l hl)
+          have ⟨hidx0_lt, hspec0⟩ := hinv idx hi_lt
+          have hc0_eq : prevC.getD idx [] = c₀ := by rw [List.getD_eq_getElem?_getD, hget]; rfl
+          rw [hc0_eq] at hspec0
+          exact uSimWeaken base zeroIdx hz_lt hz_eq c₀ c hsub (idxMap.getD idx 0) hidx0_lt hspec0
+  | resolve v iL iR c =>
+      dsimp only [DAGResStep.isValid] at hs_val
+      cases hL : prevC[iL]? with
+      | none => rw [hL] at hs_val; cases hs_val
+      | some cL =>
+          cases hR : prevC[iR]? with
+          | none => rw [hL, hR] at hs_val; cases hs_val
+          | some cR =>
+              rw [hL, hR] at hs_val
+              simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, Bool.or_eq_true] at hs_val
+              obtain ⟨hiL_lt, _⟩ := List.getElem?_eq_some_iff.mp hL
+              obtain ⟨hiR_lt, _⟩ := List.getElem?_eq_some_iff.mp hR
+              have hcL_eq : prevC.getD iL [] = cL := by rw [List.getD_eq_getElem?_getD, hL]; rfl
+              have hcR_eq : prevC.getD iR [] = cR := by rw [List.getD_eq_getElem?_getD, hR]; rfl
+              obtain ⟨hL_lt, hL_eq⟩ := hinv iL hiL_lt
+              obtain ⟨hR_lt, hR_eq⟩ := hinv iR hiR_lt
+              rw [hcL_eq] at hL_eq; rw [hcR_eq] at hR_eq
+              exact uSimResolve base zeroIdx hz_lt hz_eq v cL cR c
+                hs_val.1.1.1 hs_val.1.1.2 hs_val.1.2 hs_val.2 (idxMap.getD iL 0) (idxMap.getD iR 0)
+                hL_lt hR_lt hL_eq hR_eq
+
+private abbrev UDagInv {n : Nat} (cnf : CNF n) (allC : List (Clause n))
+    (b : CPBuilder cnf) (idxMap : List Nat) : Prop :=
+  idxMap.length = allC.length ∧
+  ∀ i < allC.length, idxMap.getD i 0 < b.steps.length ∧
+    b.run.getD (idxMap.getD i 0) (.zero n) = canonClauseIneq (allC.getD i [])
+
 private theorem uSimDagSteps {n : Nat} (cnf : CNF n) :
-    ∀ (ss : List (DAGResStep n)) (prevC : List (Clause n))
-      (base : CPBuilder cnf) (zeroIdx : Nat),
-      zeroIdx < base.steps.length →
-      base.run.getD zeroIdx (.zero n) = .zero n →
-      ∀ (idxMap : List Nat),
-        idxMap.length = prevC.length →
-        (∀ i < prevC.length,
-          idxMap.getD i 0 < base.steps.length ∧
+    ∀ (ss : List (DAGResStep n)) (prevC : List (Clause n)) (base : CPBuilder cnf) (zeroIdx : Nat),
+      zeroIdx < base.steps.length → base.run.getD zeroIdx (.zero n) = .zero n →
+      ∀ (idxMap : List Nat), idxMap.length = prevC.length →
+        (∀ i < prevC.length, idxMap.getD i 0 < base.steps.length ∧
           base.run.getD (idxMap.getD i 0) (.zero n) = canonClauseIneq (prevC.getD i [])) →
         dagStepsValid cnf prevC ss = true →
         ∃ (bFin : CPBuilder cnf) (idxMap' : List Nat),
           bFin.steps.length ≤ base.steps.length + (6 * n + 2) * ss.length ∧
           cpStepsUnarySizeAux [] bFin.steps ≤
             cpStepsUnarySizeAux [] base.steps + ss.length * (80 * (n + 1) ^ 2 * (cnfSize cnf + n + 2)) ∧
-          idxMap'.length = (prevC ++ ss.map DAGResStep.clause).length ∧
-          ∀ i < (prevC ++ ss.map DAGResStep.clause).length,
-            idxMap'.getD i 0 < bFin.steps.length ∧
-            bFin.run.getD (idxMap'.getD i 0) (.zero n) =
-              canonClauseIneq ((prevC ++ ss.map DAGResStep.clause).getD i [])
+          UDagInv cnf (prevC ++ ss.map DAGResStep.clause) bFin idxMap'
   | [], prevC, base, _, _, _, idxMap, hmlen, hinv, _ =>
       ⟨base, idxMap, Nat.le_refl _,
         by simp only [List.length_nil, Nat.zero_mul, Nat.add_zero]; exact Nat.le_refl _,
-        by simpa using hmlen, by simpa using hinv⟩
+        by simpa only [UDagInv, List.map_nil, List.append_nil] using ⟨hmlen, hinv⟩⟩
   | s :: ss, prevC, base, zeroIdx, hz_lt, hz_eq, idxMap, hlen, hinv, hv => by
       simp only [dagStepsValid, Bool.and_eq_true] at hv
-      rcases hv with ⟨hs_val, hss_val⟩
-      have hstep : Nonempty (UOut cnf base (fun l => l = canonClauseIneq s.clause) (6 * n + 2)
-          (80 * (n + 1) ^ 2 * (cnfSize cnf + n + 2))) := by
-        cases s with
-        | axiomClause c =>
-            simp only [DAGResStep.isValid, decide_eq_true_eq] at hs_val
-            exact uSimAxiomClause base zeroIdx hz_lt hz_eq c hs_val
-        | weaken idx c =>
-            dsimp only [DAGResStep.isValid] at hs_val
-            cases hget : prevC[idx]? with
-            | none => rw [hget] at hs_val; cases hs_val
-            | some c₀ =>
-                rw [hget] at hs_val
-                obtain ⟨hi_lt, hget_eq⟩ := List.getElem?_eq_some_iff.mp hget
-                have hsub : ∀ l ∈ c₀, l ∈ c := fun l hl =>
-                  of_decide_eq_true (List.all_eq_true.mp hs_val l hl)
-                have ⟨hidx0_lt, hspec0⟩ := hinv idx hi_lt
-                have hc0_eq : prevC.getD idx [] = c₀ := by
-                  rw [List.getD_eq_getElem?_getD, hget]; rfl
-                rw [hc0_eq] at hspec0
-                exact uSimWeaken base zeroIdx hz_lt hz_eq c₀ c hsub (idxMap.getD idx 0)
-                  hidx0_lt hspec0
-        | resolve v iL iR c =>
-            dsimp only [DAGResStep.isValid] at hs_val
-            cases hL : prevC[iL]? with
-            | none => rw [hL] at hs_val; cases hs_val
-            | some cL =>
-                cases hR : prevC[iR]? with
-                | none => rw [hL, hR] at hs_val; cases hs_val
-                | some cR =>
-                    rw [hL, hR] at hs_val
-                    simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true,
-                      Bool.or_eq_true] at hs_val
-                    obtain ⟨hiL_lt, _⟩ := List.getElem?_eq_some_iff.mp hL
-                    obtain ⟨hiR_lt, _⟩ := List.getElem?_eq_some_iff.mp hR
-                    have hcL_eq : prevC.getD iL [] = cL := by
-                      rw [List.getD_eq_getElem?_getD, hL]; rfl
-                    have hcR_eq : prevC.getD iR [] = cR := by
-                      rw [List.getD_eq_getElem?_getD, hR]; rfl
-                    obtain ⟨hL_lt, hL_eq⟩ := hinv iL hiL_lt
-                    obtain ⟨hR_lt, hR_eq⟩ := hinv iR hiR_lt
-                    rw [hcL_eq] at hL_eq; rw [hcR_eq] at hR_eq
-                    exact uSimResolve base zeroIdx hz_lt hz_eq v cL cR c
-                      hs_val.1.1.1 hs_val.1.1.2 hs_val.1.2 hs_val.2
-                      (idxMap.getD iL 0) (idxMap.getD iR 0) hL_lt hR_lt hL_eq hR_eq
-      obtain ⟨out⟩ := hstep
+      obtain ⟨out⟩ := uSimDagStep_single cnf s prevC base zeroIdx hz_lt hz_eq idxMap hinv hv.1
       have hz_lt' : zeroIdx < out.b.steps.length := Nat.lt_of_lt_of_le hz_lt out.ext_len
-      have hz_eq' : out.b.run.getD zeroIdx (.zero n) = .zero n := by
-        rw [out.ext_get zeroIdx hz_lt, hz_eq]
+      have hz_eq' : out.b.run.getD zeroIdx (.zero n) = .zero n := by rw [out.ext_get zeroIdx hz_lt, hz_eq]
       have hinv1 : ∀ i < (prevC ++ [s.clause]).length,
           (idxMap ++ [out.idx]).getD i 0 < out.b.steps.length ∧
           out.b.run.getD ((idxMap ++ [out.idx]).getD i 0) (.zero n) =
             canonClauseIneq ((prevC ++ [s.clause]).getD i []) := by
-        intro i hi
-        rw [List.length_append, List.length_singleton] at hi
+        intro i hi; rw [List.length_append, List.length_singleton] at hi
         by_cases hlt : i < prevC.length
         · have hlt' : i < idxMap.length := hlen ▸ hlt
           rw [rcpLB_getD_append_left 0 idxMap [out.idx] hlt',
@@ -2609,24 +2439,19 @@ private theorem uSimDagSteps {n : Nat} (cnf : CNF n) :
           exact ⟨Nat.lt_of_lt_of_le h1 out.ext_len, by rw [out.ext_get _ h1, h2]⟩
         · have heq : i = prevC.length := by omega
           subst heq
-          have h1 : (idxMap ++ [out.idx]).getD prevC.length 0 = out.idx := by
-            rw [← hlen]; exact rcpLB_getD_append_single 0 idxMap out.idx
-          have h2 : (prevC ++ [s.clause]).getD prevC.length [] = s.clause :=
-            rcpLB_getD_append_single [] prevC s.clause
-          rw [h1, h2]
+          rw [show (idxMap ++ [out.idx]).getD prevC.length 0 = out.idx from
+              hlen ▸ rcpLB_getD_append_single 0 idxMap out.idx,
+            rcpLB_getD_append_single [] prevC s.clause]
           exact ⟨out.idx_lt, out.spec⟩
       obtain ⟨bFin, idxMap', hb_len, hu_len, hmap_len, hb_inv⟩ :=
         uSimDagSteps cnf ss (prevC ++ [s.clause]) out.b zeroIdx hz_lt' hz_eq'
-          (idxMap ++ [out.idx]) (by simp [hlen]) hinv1 hss_val
-      refine ⟨bFin, idxMap', ?_, ?_, ?_, ?_⟩
-      · have h1 := out.len_le
-        rw [List.length_cons, Nat.mul_add, Nat.mul_one]
-        omega
-      · have h1 := out.unary_le
-        rw [List.length_cons, Nat.succ_mul]
-        omega
-      · simpa only [List.map_cons, List.append_assoc, List.singleton_append] using hmap_len
-      · simpa only [List.map_cons, List.append_assoc, List.singleton_append] using hb_inv
+          (idxMap ++ [out.idx]) (by simp only [List.length_append, List.length_singleton, hlen]) hinv1 hv.2
+      refine ⟨bFin, idxMap', ?_, ?_, ?_⟩
+      · have h1 := out.len_le; rw [List.length_cons, Nat.mul_add, Nat.mul_one]; omega
+      · have h1 := out.unary_le; rw [List.length_cons, Nat.succ_mul]; omega
+      · have h1 : idxMap'.length = (prevC ++ s.clause :: ss.map DAGResStep.clause).length := by
+          simpa only [List.append_assoc, List.singleton_append] using hmap_len
+        exact ⟨h1, by simpa only [UDagInv, List.map_cons, List.append_assoc, List.singleton_append] using hb_inv⟩
 
 /-- **Constructive Compilation `DAGRes → Unary-CP` (`DAGRes ≤_p Unary-CP`):**
 Every general `DAGResProof` of size `S` compiles to a Cutting Planes refutation `CPProof` with
@@ -2657,8 +2482,8 @@ theorem dagRes_to_unaryCP {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
             List.all_eq_true, Bool.and_eq_true]
           exact ⟨fun v _ => rfl, rfl⟩ }
     have hu : cpProofUnaryWeightSize πCP = 3 := by
-      simp [cpProofUnaryWeightSize, cpStepsUnarySizeAux, cpStepUnarySize, πCP,
-        cplineqUnaryWeight, clauseToCPLineq, intSum_nil]
+      simp only [cpProofUnaryWeightSize, cpStepsUnarySizeAux, cpStepUnarySize, πCP,
+        cplineqUnaryWeight, clauseToCPLineq, intSum_nil, List.foldl_nil, Int.natAbs_one]; decide
     refine ⟨πCP, ?_⟩
     rw [hu]
     have hpow : 1 ≤ (π.size + cnfSize cnf + 0 + 2) ^ 4 := Nat.pow_pos (by omega)
@@ -2676,12 +2501,14 @@ theorem dagRes_to_unaryCP {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
       congrArg (fun k => b2.run.getD k (.zero n)) hidx1.symm
     have hz_eq' : b2.run.getD 1 (.zero n) = .zero n := by
       rw [hget1, hz_eq]; dsimp only [CPStep.ineq, CPLineq.scale, CPLineq.zero]
-      apply cplineq_ext <;> simp [Int.zero_mul]
+      apply cplineq_ext
+      · intro v; simp only [Int.ofNat_zero, Int.zero_mul]
+      · simp only [Int.ofNat_zero, Int.zero_mul]
     have hlen2 : b2.steps.length = 2 := by
       rw [hst2, hst1, List.length_append, List.length_append]; rfl
     have hz_lt1 : 1 < b2.steps.length := by rw [hlen2]; decide
     obtain ⟨bFin, idxMap, _, hu_len, hmap_len, hb_inv⟩ :=
-      uSimDagSteps cnf π.steps [] b2 1 hz_lt1 hz_eq' [] rfl (fun _ hi => by simp at hi) π.valid
+      uSimDagSteps cnf π.steps [] b2 1 hz_lt1 hz_eq' [] rfl (fun _ hi => by cases hi) π.valid
     simp only [List.nil_append, List.length_nil, Nat.zero_add] at hb_inv hmap_len
     have hpos : 0 < π.steps.length := List.length_pos_of_ne_nil π.nonempty
     let mapped := π.steps.map DAGResStep.clause
@@ -2707,7 +2534,9 @@ theorem dagRes_to_unaryCP {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
       have hsub : bOut.steps.length - 1 = finIdx := by rw [hfinIdx, hlenOut, Nat.add_sub_cancel]
       rw [hsub, hfin_eq]; dsimp only [CPStep.ineq]; rw [hidx_eq]
       have : (canonClauseIneq ([] : Clause n)).scale 1 = canonClauseIneq ([] : Clause n) := by
-        apply cplineq_ext <;> simp [CPLineq.scale]
+        apply cplineq_ext
+        · intro v; simp only [CPLineq.scale, Int.natCast_one, Int.one_mul]
+        · simp only [CPLineq.scale, Int.natCast_one, Int.one_mul]
       rw [this]; exact canonClauseIneq_nil_isContradiction n
     have hne : bOut.steps ≠ [] := fun h => by rw [h, List.length_nil] at hlenOut; cases hlenOut
     let πCP : CPProof cnf :=
@@ -2733,8 +2562,8 @@ theorem dagRes_to_unaryCP {n : Nat} {cnf : CNF n} (π : DAGResProof cnf) :
       have hw2 : cplineqUnaryWeight ((spBoxNonneg (⟨0, hnpos⟩ : Fin n)).scale 0) ≤ n * 0 + 0 + 1 :=
         cplineqUnaryWeight_le_of_bounds (n := n) (B := 0) (R := 0)
           (l := (spBoxNonneg (⟨0, hnpos⟩ : Fin n)).scale 0)
-          (fun v => by simp [CPLineq.scale])
-          (by simp [CPLineq.scale])
+          (fun v => by simp only [CPLineq.scale, Int.natCast_zero, Int.zero_mul, Int.natAbs_zero, Nat.zero_le])
+          (by simp only [CPLineq.scale, Int.natCast_zero, Int.zero_mul, Int.natAbs_zero, Nat.zero_le])
       simp only [Nat.mul_one, Nat.mul_zero] at hw1 hw2
       omega
     have hlast_u : cpStepUnarySize bFin.run (.scale 1 (idxMap.getD (π.steps.length - 1) 0)) ≤
@@ -2821,7 +2650,8 @@ theorem r1cp_bit_p_simulates_dagRes : PSimulates (boundedWidthRCPSystem 1) dagRe
   have hprod : (3 * n + 2) * πCP.size ≤ 300 * Z ^ 5 := by
     calc (3 * n + 2) * πCP.size
         ≤ (3 * Z) * (100 * Z ^ 4) := Nat.mul_le_mul hlin (Nat.le_trans hlen_u hle)
-      _ = 300 * (Z * Z ^ 4) := by ring
+      _ = 300 * (Z * Z ^ 4) := by
+          rw [Nat.mul_assoc 3, Nat.mul_left_comm Z 100, ← Nat.mul_assoc 3 100]
       _ = 300 * Z ^ 5 := by rw [hZ5]
   have hle5 : 100 * Z ^ 4 ≤ 100 * Z ^ 5 := by
     have : Z ^ 4 ≤ Z ^ 5 := by rw [hZ5]; exact Nat.le_mul_of_pos_left _ hZ1
@@ -2915,94 +2745,64 @@ private theorem php_sim_base_bound {C D n : Nat} (sz : Nat) (hsz : sz ≤ C * (n
     Nat.le_trans hvar (Nat.mul_le_mul_left 3 (Nat.pow_le_pow_right h1n (Nat.le_max_right D 3)))
   have hadd : C * (n + 2) ^ max D 3 + 4 * (n + 2) ^ max D 3 + 3 * (n + 2) ^ max D 3 =
       (C + 7) * (n + 2) ^ max D 3 := by
-    ring
+    have : C + 7 = C + 4 + 3 := rfl
+    rw [this, Nat.add_mul, Nat.add_mul]
   omega
+
+private theorem php_sim_poly_bound {c p C D n sz dst : Nat}
+    (hsz : sz ≤ C * (n + 2) ^ D)
+    (hdst : dst ≤ c * (sz + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ p) :
+    dst ≤ c * (C + 7) ^ p * (n + 2) ^ (p * max D 3) := by
+  have h1 := Nat.le_trans hdst (Nat.mul_le_mul_left c (Nat.pow_le_pow_left (php_sim_base_bound sz hsz) p))
+  rwa [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm (max D 3) p, ← Nat.mul_assoc] at h1
 
 private theorem dagRes_cannot_p_simulate_of_php_poly (S : CNFProofSystem)
     (hpoly : ∃ C D : Nat, ∀ n : Nat, ∃ π : S.Proof (phpCNF n), S.size π ≤ C * (n + 2) ^ D) :
     ¬ PSimulates dagResSystem S := by
-  intro ⟨c, p, hsim⟩
-  obtain ⟨C, D, hC⟩ := hpoly
+  intro ⟨c, p, hsim⟩; obtain ⟨C, D, hC⟩ := hpoly
   obtain ⟨n, _, hlb⟩ := dagRes_php_superpoly_lower_bound (p * max D 3) (c * (C + 7) ^ p)
-  obtain ⟨πS, hπS⟩ := hC n
-  obtain ⟨πD, hπD⟩ := hsim (cnf := phpCNF n) πS
-  have hgt := hlb πD
-  have hbase := php_sim_base_bound (S.size πS) hπS
-  have hup : πD.size ≤ c * (C + 7) ^ p * (n + 2) ^ (p * max D 3) := by
-    calc πD.size
-        ≤ c * (S.size πS + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ p := hπD
-      _ ≤ c * ((C + 7) * (n + 2) ^ max D 3) ^ p :=
-          Nat.mul_le_mul_left c (Nat.pow_le_pow_left hbase p)
-      _ = c * ((C + 7) ^ p * ((n + 2) ^ max D 3) ^ p) := by rw [Nat.mul_pow]
-      _ = c * (C + 7) ^ p * (n + 2) ^ (p * max D 3) := by
-          rw [← Nat.pow_mul, Nat.mul_comm (max D 3) p, Nat.mul_assoc]
-  omega
+  obtain ⟨πS, hπS⟩ := hC n; obtain ⟨πD, hπD⟩ := hsim (cnf := phpCNF n) πS
+  dsimp only [dagResSystem] at hπD
+  have hgt := hlb πD; have hup := php_sim_poly_bound hπS hπD; omega
 
 private theorem resK_cannot_p_simulate_of_php_poly (k : Nat) (S : CNFProofSystem)
     (hpoly : ∃ C D : Nat, ∀ n : Nat, ∃ π : S.Proof (phpCNF n), S.size π ≤ C * (n + 2) ^ D) :
     ¬ PSimulates (resKSystem k) S := by
-  intro ⟨c, p, hsim⟩
-  obtain ⟨C, D, hC⟩ := hpoly
+  intro ⟨c, p, hsim⟩; obtain ⟨C, D, hC⟩ := hpoly
   obtain ⟨n, _, hlb⟩ := resK_php_superpoly_lower_bound k (p * max D 3) (c * (C + 7) ^ p)
-  obtain ⟨πS, hπS⟩ := hC n
-  obtain ⟨πK, hπK⟩ := hsim (cnf := phpCNF n) πS
-  have hgt := hlb πK
-  have hbase := php_sim_base_bound (S.size πS) hπS
-  have hup : πK.symbolSize ≤ c * (C + 7) ^ p * (n + 2) ^ (p * max D 3) := by
-    calc πK.symbolSize
-        ≤ c * (S.size πS + cnfSize (phpCNF n) + (n + 1) * n + 2) ^ p := hπK
-      _ ≤ c * ((C + 7) * (n + 2) ^ max D 3) ^ p :=
-          Nat.mul_le_mul_left c (Nat.pow_le_pow_left hbase p)
-      _ = c * ((C + 7) ^ p * ((n + 2) ^ max D 3) ^ p) := by rw [Nat.mul_pow]
-      _ = c * (C + 7) ^ p * (n + 2) ^ (p * max D 3) := by
-          rw [← Nat.pow_mul, Nat.mul_comm (max D 3) p, Nat.mul_assoc]
+  obtain ⟨πS, hπS⟩ := hC n; obtain ⟨πK, hπK⟩ := hsim (cnf := phpCNF n) πS
+  dsimp only [resKSystem] at hπK
+  have hgt := hlb πK; have hup := php_sim_poly_bound hπS hπK; omega
+
+private theorem php_poly_pow_le {n D x C k : Nat} (hx : x ≤ C * (n + 1) ^ D + k) :
+    x ≤ (C + k) * (n + 2) ^ D := by
+  have h1 := Nat.mul_le_mul_left C (Nat.pow_le_pow_left (by omega : n + 1 ≤ n + 2) D)
+  have h2 := Nat.mul_le_mul_left k (Nat.pow_pos (by omega : 0 < n + 2) (n := D))
+  have h3 : (C + k) * (n + 2) ^ D = C * (n + 2) ^ D + k * (n + 2) ^ D := Nat.add_mul C k _
   omega
 
 private theorem r1cp_lines_php_poly_helper :
     ∃ C D : Nat, ∀ n : Nat,
       ∃ π : (lineBoundedWidthRCPSystem 1).Proof (phpCNF n),
-        (lineBoundedWidthRCPSystem 1).size π ≤ C * (n + 2) ^ D := by
-  refine ⟨4, 3, fun n => ?_⟩
-  obtain ⟨π, hlen, _, _⟩ := r1cp_php_poly_size n
-  refine ⟨π, ?_⟩
-  dsimp only [lineBoundedWidthRCPSystem, RCPProof.numLines]
-  have h1 : (n + 1) ^ 3 ≤ (n + 2) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-  have hpos : 1 ≤ (n + 2) ^ 3 := Nat.pow_pos (by omega)
-  omega
+        (lineBoundedWidthRCPSystem 1).size π ≤ C * (n + 2) ^ D :=
+  ⟨4, 3, fun n => let ⟨π, hlen, _, _⟩ := r1cp_php_poly_size n; ⟨π, php_poly_pow_le hlen⟩⟩
 
 private theorem r1cp_unary_php_poly_helper :
     ∃ C D : Nat, ∀ n : Nat,
       ∃ π : (unaryBoundedWidthRCPSystem 1).Proof (phpCNF n),
-        (unaryBoundedWidthRCPSystem 1).size π ≤ C * (n + 2) ^ D := by
-  refine ⟨109, 6, fun n => ?_⟩
-  obtain ⟨π, _, hun, _⟩ := r1cp_php_poly_size n
-  refine ⟨π, ?_⟩
-  dsimp only [unaryBoundedWidthRCPSystem]
-  have h1 : (n + 1) ^ 6 ≤ (n + 2) ^ 6 := Nat.pow_le_pow_left (by omega) 6
-  have hpos : 1 ≤ (n + 2) ^ 6 := Nat.pow_pos (by omega)
-  omega
+        (unaryBoundedWidthRCPSystem 1).size π ≤ C * (n + 2) ^ D :=
+  ⟨109, 6, fun n => let ⟨π, _, hun, _⟩ := r1cp_php_poly_size n; ⟨π, php_poly_pow_le hun⟩⟩
 
 private theorem r1cp_bit_php_poly_helper :
     ∃ C D : Nat, ∀ n : Nat,
       ∃ π : (boundedWidthRCPSystem 1).Proof (phpCNF n),
-        (boundedWidthRCPSystem 1).size π ≤ C * (n + 2) ^ D := by
-  refine ⟨141, 6, fun n => ?_⟩
-  obtain ⟨π, _, _, hbit⟩ := r1cp_php_poly_size n
-  refine ⟨π, ?_⟩
-  dsimp only [boundedWidthRCPSystem]
-  have h1 : (n + 1) ^ 6 ≤ (n + 2) ^ 6 := Nat.pow_le_pow_left (by omega) 6
-  have hpos : 1 ≤ (n + 2) ^ 6 := Nat.pow_pos (by omega)
-  omega
+        (boundedWidthRCPSystem 1).size π ≤ C * (n + 2) ^ D :=
+  ⟨141, 6, fun n => let ⟨π, _, _, hbit⟩ := r1cp_php_poly_size n; ⟨π, php_poly_pow_le hbit⟩⟩
 
 private theorem treeRCP_php_poly_helper :
     ∃ C D : Nat, ∀ n : Nat,
-      ∃ π : treeRCPSystem.Proof (phpCNF n), treeRCPSystem.size π ≤ C * (n + 2) ^ D := by
-  refine ⟨64, 4, fun n => ?_⟩
-  obtain ⟨π, hsz⟩ := treeRCP_php_poly_size n
-  refine ⟨π, ?_⟩
-  dsimp only [treeRCPSystem]
-  have h1 : (n + 1) ^ 4 ≤ (n + 2) ^ 4 := Nat.pow_le_pow_left (by omega) 4
-  omega
+      ∃ π : treeRCPSystem.Proof (phpCNF n), treeRCPSystem.size π ≤ C * (n + 2) ^ D :=
+  ⟨64, 4, fun n => let ⟨π, hsz⟩ := treeRCP_php_poly_size n; ⟨π, php_poly_pow_le (k := 0) hsz⟩⟩
 
 /-- General DAG Resolution cannot `p`-simulate line-count `R_1(CP)`. -/
 theorem dagRes_cannot_p_simulate_r1cp_lines :
