@@ -101,6 +101,8 @@ PNP.AbstractFamiliesGinsburgGreibach69Atlas
 PNP.AbstractInterpretationCousot77Atlas
 PNP.AcceptableNumberingsRogers58Atlas
 PNP.AdlemanHuang92Genus2WeilRPTheorem
+PNP.AdlemanManders78QuadCongruenceTheorem
+PNP.AdlemanManders78QuadDiophantineTheorem
 PNP.AffineOracleMachines
 PNP.AffineRelativizationBarrier
 PNP.AffineRelativizationCore
@@ -838,6 +840,7 @@ PNP.DGGMSpernerStabbingDepthCore
 PNP.DNFLearningPTFKS04Atlas
 PNP.DRMNPRMonotoneLiftingKRWCore
 PNP.DRNVRealCommRoundLifting
+PNP.DalmauJonssonTreewidthDichotomyCore
 PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DashLSPlusSDPInterpolation
 PNP.DataTypesAsLatticesScott76Atlas
@@ -870,6 +873,7 @@ PNP.Dijkstra75CompletenessAndDemonicTheorem
 PNP.Dijkstra75GuardedCommandCore
 PNP.Dijkstra75WPHealthinessCore
 PNP.DinurMeirTopDownFormulaDepth
+PNP.DiophantineNPHardnessAtlas
 PNP.DiscretelyOrderedModulesCore
 PNP.DisjNPAndFiniteConsistencyAtlas
 PNP.DisjointNPPairsCore
@@ -1037,6 +1041,7 @@ PNP.FeasibleDisjunctionAndConstructiveProofAtlas
 PNP.FeasibleInterpolationKrajicek97Atlas
 PNP.FeigenbaumFortnowAMProtocolCore
 PNP.FeigenbaumFortnowPHCollapseTheorem
+PNP.FineGrainedTreewidthAndMotifAtlas
 PNP.FiniteAutomata
 PNP.FiniteComprehension
 PNP.FiniteCover
@@ -1157,6 +1162,10 @@ PNP.GoldmannKarpinskiAndTorusDualityCore
 PNP.GoodLTCAndQLDPCNLTSAtlas
 PNP.GoosPitassiCBSLiftingEngine
 PNP.GoosPitassiTseitinAndTreeCPLB
+PNP.GowersCubeSumF2Core
+PNP.GowersDegenerateCubeFloorAndGIPkCore
+PNP.GowersRandomPolyFirstMomentCore
+PNP.GowersUkNaturalProofsWallAtlas
 PNP.GrandBarrierSynthesis
 PNP.GraphBijectivePHPExpanderResLB
 PNP.GraphBranchWidthAndTreeWidthCore
@@ -1253,6 +1262,7 @@ PNP.HofmannLFPLCostAndMachine
 PNP.HofmannLFPLHeapSemantics
 PNP.HomogeneousFormulaComplexityAtlas
 PNP.HomogeneousFormulaDecompCore
+PNP.HomomorphismBasisMobiusCore
 PNP.Hop71NLogNComplexityTheorem
 PNP.Hop71PartitionRefinementCore
 PNP.Hop71SmallerHalfWorklistCore
@@ -1478,6 +1488,9 @@ PNP.LLR81NPCompleteAndImmuneStructureCore
 PNP.LLR81SharpnessAndWitnessTheorem
 PNP.LLR81SplittabilityAndDensityCore
 PNP.LMMPZSunflowerLiftingTheorem
+PNP.LMSBlockEncodingColoringCore
+PNP.LMSDomSetAndCKNSharpnessCore
+PNP.LMSPathwidthSETHReductionCore
 PNP.LN17KColoringReductionFromXORCSP
 PNP.LNW14LinearSketchCollapseCore
 PNP.LRSSDPExtendedFormulationLB
@@ -2402,6 +2415,7 @@ PNP.SeqCPLSCombinators
 PNP.SeqCPLSPi1AndInd
 PNP.SeqCPLSQuantifiers
 PNP.SeymourR10AndRegularMatroidDecompCore
+PNP.SharpW1MotifDichotomyCore
 PNP.SheraliAdamsCore
 PNP.SheraliAdamsCountingLogicAtlas
 PNP.SheraliAdamsPHPLowerBound
@@ -2418,6 +2432,7 @@ PNP.ShpilkaWigdersonQuadraticDepth3LB
 PNP.ShrinkageExponentHastad98Atlas
 PNP.Sigma2bNormalForm
 PNP.SignRankAC0RazborovSherstov10Atlas
+PNP.SignedSubsetSumCRTCore
 PNP.Simon98CollisionOracleCRHFBarrierCore
 PNP.SimplexDAGLiftingCore
 PNP.SimplifiedNPGraphProblemsGJS76Atlas
