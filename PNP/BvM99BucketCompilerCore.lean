@@ -36,6 +36,141 @@ open scoped BigOperators
 open PNP.BvM99MeasureAndQueryHardnessCore
 open PNP.BvM99ClassMeasureAndBucketCore
 
+private theorem two_mul_le_mul_succ (x : ℕ) (hx : 1 ≤ x) : 2 * x ≤ x * (x + 1) := by
+  rw [Nat.mul_comm 2 x]; exact Nat.mul_le_mul_left x (Nat.succ_le_succ hx)
+
+private theorem le_sq_self (n : ℕ) : n + 1 ≤ (n + 1) ^ 2 := by
+  rw [Nat.pow_two]; exact Nat.le_mul_of_pos_right _ (Nat.succ_pos n)
+
+private theorem sq_le_cu {B : ℕ} (h1B : 1 ≤ B) : B ^ 2 ≤ B ^ 3 := by
+  rw [Nat.pow_succ]; exact Nat.le_mul_of_pos_right _ h1B
+
+private theorem succ_pow_chain {B : ℕ} (h1B : 1 ≤ B) :
+    2 * (B + 1) ≤ (B + 1) ^ 2 ∧ 2 * (B + 1) ^ 2 ≤ (B + 1) ^ 3 ∧
+    2 * (B + 1) ^ 3 ≤ (B + 1) ^ 4 ∧ 4 ≤ (B + 1) ^ 2 ∧ 8 ≤ (B + 1) ^ 3 := by
+  have h2 : 2 ≤ B + 1 := Nat.succ_le_succ h1B
+  have h1 : 2 * (B + 1) ≤ (B + 1) ^ 2 := (Nat.mul_le_mul_right (B + 1) h2).trans_eq (Nat.pow_two _).symm
+  have h3 : 2 * (B + 1) ^ 2 ≤ (B + 1) ^ 3 :=
+    (Nat.mul_le_mul_right ((B + 1) ^ 2) h2).trans_eq (Nat.pow_succ' ..).symm
+  have h4 : 2 * (B + 1) ^ 3 ≤ (B + 1) ^ 4 :=
+    (Nat.mul_le_mul_right ((B + 1) ^ 3) h2).trans_eq (Nat.pow_succ' ..).symm
+  exact ⟨h1, h3, h4, by omega, by omega⟩
+
+private theorem log2_le_of_le_pow {x n : ℕ} (hx : x ≤ 2 ^ n) : Nat.log 2 x ≤ n := by
+  have h := Nat.log_mono_right (b := 2) hx
+  rwa [Nat.log_pow Nat.one_lt_two] at h
+
+private theorem valSize_nat_le_of_le_pow {x n : ℕ} (hx : x ≤ 2 ^ n) :
+    valSize (.nat x) ≤ n + 1 := by
+  simp only [valSize]; exact Nat.succ_le_succ (log2_le_of_le_pow hx)
+
+private theorem valSize_mul_succ_le {s n : ℕ} (hs : s ≤ n) :
+    valSize (.nat (s * (s + 1))) ≤ 2 * n + 4 := by
+  have hmul := log2_mul_le s (s + 1)
+  have hls := log2_le_self s
+  have hls1 := log2_le_self (s + 1)
+  simp only [valSize]; omega
+
+private theorem valSize_tri_le {s n : ℕ} (hs : s ≤ n) :
+    valSize (.nat (s * (s + 1) / 2)) ≤ 2 * n + 4 := by
+  have hdiv : Nat.log 2 (s * (s + 1) / 2) ≤ Nat.log 2 (s * (s + 1)) :=
+    Nat.log_mono_right (Nat.div_le_self _ 2)
+  have hmul := valSize_mul_succ_le hs
+  simp only [valSize] at hmul ⊢; omega
+
+private theorem valSize_wordList_sq_le {qs : List Word} {B : ℕ}
+    (hql : qs.length ≤ B) (hwy : ∀ y ∈ qs, y.length ≤ B) :
+    valSize (.list (qs.map Val.word)) ≤ (B + 1) ^ 2 := by
+  have h1 := le_trans (valSize_wordList_le qs B hwy) (Nat.succ_le_succ (Nat.mul_le_mul_right _ hql))
+  have h2 : B * (B + 2) + 1 = (B + 1) ^ 2 := by
+    rw [Nat.pow_two, Nat.add_mul, Nat.one_mul, Nat.mul_add, Nat.mul_add]; omega
+  omega
+
+private theorem map_word_getElem_eq {xs : List Word} {i : ℕ} (hi : i < xs.length) :
+    (xs.map Val.word).getD i (.nat 0) = .word xs[i] := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hi,
+    Option.map_some, Option.getD_some]
+
+private theorem map_word_getD_eq {xs : List Word} {i : ℕ} (hi : i < xs.length) :
+    (xs.map Val.word).getD i (.nat 0) = .word (xs.getD i []) := by
+  rw [map_word_getElem_eq hi, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi,
+    Option.getD_some]
+
+private theorem valSize_mem_list_le : ∀ (ys : List Val), ∀ z ∈ ys, valSize z ≤ valSize (.list ys)
+  | [], _, hz => nomatch hz
+  | y :: ys, z, hz => by
+    rw [valSize_list_cons]
+    rcases List.mem_cons.mp hz with rfl | htl
+    · omega
+    · exact le_trans (valSize_mem_list_le ys z htl) (by omega)
+
+private theorem polyFuel2_8_cost_le {cn n c P : ℕ} (h1 : 1 ≤ P) (hn : n + 1 ≤ 8 * P)
+    (hcn : cn ≤ 8 * P) (hpow : (n + 1) ^ 2 ≤ 8 * P) :
+    valSize (.nat c) + 1 +
+      (2 * (cn + valSize (.nat (n + 1)) + 1 + 2 * (Nat.log 2 (n + 1) + 2) + 4) + 3) +
+      valSize (.nat (c * (n + 1) ^ 2)) + 1 ≤ 9 * (c * P) + 200 * P := by
+  have h0 := polyFuelProg_cost_le (c := c) (k := 2) h1 hn hcn hpow
+  have hvc : valSize (.nat c) ≤ c + 1 := by simp only [valSize]; have := log2_le_self c; omega
+  have h1' : valSize (.nat c) + 2 * (2 * 8 + 3 * 2 * 8 + 10) + c * 8 + 10 ≤ 9 * c + 200 := by
+    omega
+  have h2 := le_trans h0 (Nat.mul_le_mul_right P h1')
+  rwa [Nat.add_mul, Nat.mul_assoc 9 c P] at h2
+
+private theorem mul_const_sq_reassoc (A x k : ℕ) :
+    A * (x + 1) * (k * (x + 1)) = k * A * (x + 1) ^ 2 := by
+  rw [Nat.pow_two, Nat.mul_assoc, Nat.mul_left_comm (x + 1) k (x + 1), ← Nat.mul_assoc,
+    Nat.mul_comm A k, Nat.mul_assoc, ← Nat.mul_assoc]
+
+private theorem mul64_const_sq {x k B : ℕ} (hx : x + 1 ≤ B) (hk : k ≤ 20 * B) :
+    64 * (x + 1) * k ≤ 1280 * B ^ 2 := by
+  rw [Nat.mul_assoc 64 (x + 1) k]
+  refine le_trans (Nat.mul_le_mul_left 64 (Nat.mul_le_mul hx hk)) ?_
+  rw [Nat.mul_left_comm B 20 B, ← Nat.pow_two, ← Nat.mul_assoc]
+
+private theorem len_mul_sq_le {L A C B : ℕ} (hL : L ≤ B + 1) (hA : A ≤ C * (B + 1) ^ 2) :
+    L * A ≤ C * (B + 1) ^ 3 := by
+  have h1 := Nat.mul_le_mul hL hA
+  rw [Nat.mul_left_comm (B + 1) C ((B + 1) ^ 2), ← Nat.pow_succ'] at h1
+  exact h1
+
+private theorem len_mul_cu_le {L A C B : ℕ} (hL : L ≤ B + 1) (hA : A ≤ C * (B + 1) ^ 3) :
+    L * A ≤ C * (B + 1) ^ 4 := by
+  have h1 := Nat.mul_le_mul hL hA
+  rw [Nat.mul_left_comm (B + 1) C ((B + 1) ^ 3), ← Nat.pow_succ'] at h1
+  exact h1
+
+private theorem len_mul_sq_add_w_le {L A C W B : ℕ} (hL : L ≤ B + 1)
+    (hA : A ≤ C * (B + 1) ^ 2) : L * (A + W) ≤ C * (B + 1) ^ 3 + (B + 1) * W := by
+  rw [Nat.mul_add]
+  exact Nat.add_le_add (len_mul_sq_le hL hA) (Nat.mul_le_mul_right W hL)
+
+private theorem runsIn_mono_r {H : Oracle} {p : WordProg} {env : List Val} {v : Val} {c c' : ℕ}
+    (h : RunsIn H p env v c) (hc : c ≤ c') : RunsIn H p env v c' := runsIn_mono hc h
+
+private theorem bvm99_call_le {pcs pf argCost bodyCost pcsB3 pfB bodyB kOut B3 : ℕ}
+    (h1B3 : 1 ≤ B3) (hpcs : pcs ≤ pcsB3) (hpf : pf ≤ pfB)
+    (harg : argCost ≤ 190 * B3) (hbody : bodyCost ≤ bodyB) (hsum : pfB + 3 * bodyB + 196 * B3 ≤ kOut) :
+    pcs + pf + argCost + 3 * bodyCost + 6 ≤ pcsB3 + kOut := by
+  have : (6 : ℕ) ≤ 6 * B3 := Nat.le_mul_of_pos_right 6 h1B3
+  omega
+
+private theorem bvm99Guard_hthen_arith {a b c d e C_br B3 : ℕ} (h1B3 : 1 ≤ B3)
+    (hC : a + b + 2 * c + 16 * d + 320 * e + 65504 * B3 ≤ C_br * B3) :
+    (a + (16 * d + 400 * B3)) + (64 * B3 + ((b + (320 * e + 400 * B3)) +
+      ((c + 16500 * B3) + ((c + 16500 * B3) + 2000 * B3 + 1) + 1) + 1) + 1) + 1 ≤ C_br * B3 := by
+  have h5 : (5 : ℕ) ≤ 5 * B3 := Nat.le_mul_of_pos_right 5 h1B3
+  have h35874 : (35869 + 5) * B3 ≤ 65504 * B3 := Nat.mul_le_mul_right B3 (by decide)
+  rw [Nat.add_mul] at h35874; omega
+
+private theorem bvm99Guard_htop_arith {logE vsN vsCap C_br G B3 : ℕ} (h1B3 : 1 ≤ B3)
+    (hCbr : C_br * B3 + 32 * B3 = G * B3) (hvsN : vsN ≤ B3) (hvsCap : vsCap ≤ B3)
+    (hlogG : 32 * logE ≤ G * logE) :
+    logE + 1 + vsN + 1 + 1 + vsN + 1 + vsCap + 1 +
+      (logE + 1 + vsN + 1 + 1 + (logE + 1) + 1 + (vsCap + 1) + 2 + max (C_br * B3) 4 + 1) + 1 ≤
+    G * (logE + B3) := by
+  have h32 : (32 : ℕ) ≤ 32 * B3 := Nat.le_mul_of_pos_right 32 h1B3
+  rw [Nat.mul_add, ← hCbr]; omega
+
 /-! ## Section 1: Active-Stage Products, Cantor Pairing, and Guarded Simulation -/
 
 /-- Generalized `stageProductMartingale` theorem allowing inactive stages (`active j = false`,
@@ -97,8 +232,7 @@ theorem isMartingale_activeStageProduct {lo hi : ℕ → ℕ} {active : ℕ → 
       congr 1
       exact Finset.prod_congr rfl fun j hj =>
         hother j (Finset.mem_of_mem_erase hj) (Finset.ne_of_mem_erase hj) b
-    rw [hprod_w, hprod_b false, hprod_b true, ← add_mul, ← (hd j₀).2 w]
-    ring
+    rw [hprod_w, hprod_b false, hprod_b true, ← add_mul, ← mul_assoc, ← (hd j₀).2 w]
   · push Not at hact
     have hall : ∀ j ∈ Finset.range (K (m + 1)), ∀ b, stageD j (w ++ [b]) = stageD j w := by
       intro j hj b
@@ -115,8 +249,7 @@ theorem isMartingale_activeStageProduct {lo hi : ℕ → ℕ} {active : ℕ → 
     have h1 : ∏ j ∈ Finset.range (K (m + 1)), stageD j (w ++ [true]) =
         ∏ j ∈ Finset.range (K (m + 1)), stageD j w :=
       Finset.prod_congr rfl fun j hj => hall j hj true
-    rw [h0, h1]
-    ring
+    rw [h0, h1, two_mul]
 
 /-- Cantor pairing function `cantorPair a b = (a + b) * (a + b + 1) / 2 + b`. -/
 def cantorPair (a b : ℕ) : ℕ :=
@@ -167,7 +300,7 @@ theorem cantor_spec (a b n : ℕ) :
       · omega
       · have hge1 : 1 ≤ triRoot m := Nat.pos_of_ne_zero hne
         have h1 : triRoot m ≤ (triRoot m) * (triRoot m + 1) / 2 := by
-          have : 2 * triRoot m ≤ triRoot m * (triRoot m + 1) := by nlinarith
+          have : 2 * triRoot m ≤ triRoot m * (triRoot m + 1) := two_mul_le_mul_succ _ hge1
           omega
         exact le_trans h1 h.1
     have hlt : m < (triRoot m + 1) * (triRoot m + 2) / 2 := by
@@ -176,7 +309,7 @@ theorem cantor_spec (a b n : ℕ) :
       · have := h.2.2 (triRoot m + 1) hlt1 hge; omega
       · have hm0 : triRoot m = m := by omega
         rw [hm0] at hge
-        have : 2 * (m + 1) ≤ (m + 1) * (m + 2) := by nlinarith
+        have : 2 * (m + 1) ≤ (m + 1) * (m + 2) := two_mul_le_mul_succ (m + 1) (Nat.succ_pos m)
         omega
     exact ⟨h.1, hlt, hle_m⟩
   have hn := htr n
@@ -187,8 +320,9 @@ theorem cantor_spec (a b n : ℕ) :
     have h2 : cantorPair a b < (a + b + 1) * (a + b + 2) / 2 := by
       unfold cantorPair
       have htri_step : (a + b + 1) * (a + b + 2) / 2 = (a + b) * (a + b + 1) / 2 + (a + b + 1) := by
-        have hmul : (a + b + 1) * (a + b + 2) = (a + b) * (a + b + 1) + 2 * (a + b + 1) := by ring
-        rw [hmul, Nat.add_mul_div_left _ _ (by omega : 0 < 2)]
+        have hmul : (a + b + 1) * (a + b + 2) = (a + b) * (a + b + 1) + 2 * (a + b + 1) := by
+          simp only [Nat.add_mul, Nat.mul_add]; omega
+        rw [hmul, Nat.add_mul_div_left _ _ Nat.zero_lt_two]
       omega
     have hmono : ∀ x y, x < y → (x + 1) * (x + 2) / 2 ≤ y * (y + 1) / 2 := fun x y hxy =>
       Nat.div_le_div_right (Nat.mul_le_mul (by omega) (by omega))
@@ -222,24 +356,16 @@ theorem decodeRed7_spec (code_q code_e C cq kq ce ke e : ℕ) :
     (decodeRed7 e).1 ≤ e ∧ (decodeRed7 e).2.1 ≤ e ∧ (decodeRed7 e).2.2.1 ≤ e ∧
     (decodeRed7 e).2.2.2.1 ≤ e ∧ (decodeRed7 e).2.2.2.2.1 ≤ e ∧
     (decodeRed7 e).2.2.2.2.2.1 ≤ e ∧ (decodeRed7 e).2.2.2.2.2.2 ≤ e := by
-  have h := cantor_spec
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  have hf := fun x => (cantor_spec 0 0 x).2.2.1
+  have hs := fun x => (cantor_spec 0 0 x).2.2.2.1
+  refine ⟨?_, hf e, le_trans (hf _) (hs e), le_trans (hf _) (le_trans (hs _) (hs e)),
+    le_trans (hf _) (le_trans (hs _) (le_trans (hs _) (hs e))),
+    le_trans (hf _) (le_trans (hs _) (le_trans (hs _) (le_trans (hs _) (hs e)))),
+    le_trans (hf _) (le_trans (hs _) (le_trans (hs _) (le_trans (hs _) (le_trans (hs _) (hs e))))),
+    le_trans (hs _) (le_trans (hs _) (le_trans (hs _) (le_trans (hs _) (le_trans (hs _) (hs e)))))⟩
   · unfold decodeRed7 encodeRed7
+    have h := cantor_spec
     simp only [(h _ _ 0).2.2.2.2.1, (h _ _ 0).2.2.2.2.2]
-  · exact (h 0 0 e).2.2.1
-  · exact le_trans (h 0 0 _).2.2.1 (h 0 0 e).2.2.2.1
-  · exact le_trans (h 0 0 _).2.2.1 (le_trans (h 0 0 _).2.2.2.1 (h 0 0 e).2.2.2.1)
-  · exact le_trans (h 0 0 _).2.2.1
-      (le_trans (h 0 0 _).2.2.2.1 (le_trans (h 0 0 _).2.2.2.1 (h 0 0 e).2.2.2.1))
-  · exact le_trans (h 0 0 _).2.2.1
-      (le_trans (h 0 0 _).2.2.2.1 (le_trans (h 0 0 _).2.2.2.1
-        (le_trans (h 0 0 _).2.2.2.1 (h 0 0 e).2.2.2.1)))
-  · exact le_trans (h 0 0 _).2.2.1
-      (le_trans (h 0 0 _).2.2.2.1 (le_trans (h 0 0 _).2.2.2.1
-        (le_trans (h 0 0 _).2.2.2.1 (le_trans (h 0 0 _).2.2.2.1 (h 0 0 e).2.2.2.1))))
-  · exact le_trans (h 0 0 _).2.2.2.1
-      (le_trans (h 0 0 _).2.2.2.1 (le_trans (h 0 0 _).2.2.2.1
-        (le_trans (h 0 0 _).2.2.2.1 (le_trans (h 0 0 _).2.2.2.1 (h 0 0 e).2.2.2.1))))
 
 /-- Capped exponentiation `min (base ^ exp) (cap + 1)` via `foldl` over `List.range exp`,
 preventing intermediate bit-length blowup when `exp` is large. -/
@@ -292,22 +418,23 @@ theorem poly_le_two_pow_self (c k : ℕ) :
   have hpow_pos : 1 ≤ 2 ^ (2 * (c + 1) * (M + 1) + 4) := Nat.one_le_two_pow
   have h2npos : 2 ^ n + 2 ≠ 0 := Nat.succ_ne_zero _
   have hlog_n : n ≤ Nat.log 2 (2 ^ n + 2) :=
-    (Nat.le_log_iff_pow_le (by norm_num : 1 < 2) h2npos).mpr (Nat.le_add_right _ _)
+    (Nat.le_log_iff_pow_le Nat.one_lt_two h2npos).mpr (Nat.le_add_right _ _)
   have h1 : (n + 1) ^ (k + 1) ≤ M * (2 ^ n + 1) := by
     have hle : n + 1 ≤ Nat.log 2 (2 ^ n + 2) + 1 := by omega
     exact le_trans (Nat.pow_le_pow_left hle (k + 1)) (hM (2 ^ n))
   have h2 : M * (2 ^ n + 1) ≤ 2 * (M + 1) * 2 ^ n := by
     have : 1 ≤ 2 ^ n := Nat.one_le_two_pow
-    calc M * (2 ^ n + 1) ≤ (M + 1) * (2 * 2 ^ n) := Nat.mul_le_mul (by omega) (by omega)
-      _ = 2 * (M + 1) * 2 ^ n := by ring
+    rw [Nat.mul_right_comm 2 (M + 1) (2 ^ n), Nat.mul_comm (2 * 2 ^ n) (M + 1)]
+    exact Nat.mul_le_mul (Nat.le_succ M) (by omega)
   have h3 : 2 * (M + 1) * (c * (n + 1) ^ k) ≤ (n + 1) ^ (k + 1) := by
     have hbig : 2 * (M + 1) * c ≤ n + 1 := by
       have : 2 * (c + 1) * (M + 1) + 4 ≤ 2 ^ (2 * (c + 1) * (M + 1) + 4) := nat_le_two_pow _
-      have : 2 * (M + 1) * c ≤ 2 * (c + 1) * (M + 1) := by nlinarith
+      have hc : 2 * (M + 1) * c ≤ 2 * (c + 1) * (M + 1) := by
+        have hle := Nat.mul_le_mul_right (M + 1) (Nat.mul_le_mul_left 2 (Nat.le_succ c))
+        rwa [Nat.mul_right_comm 2 c (M + 1)] at hle
       omega
-    calc 2 * (M + 1) * (c * (n + 1) ^ k) = (2 * (M + 1) * c) * (n + 1) ^ k := by ring
-      _ ≤ (n + 1) * (n + 1) ^ k := Nat.mul_le_mul_right _ hbig
-      _ = (n + 1) ^ (k + 1) := (pow_succ' _ _).symm
+    rw [← Nat.mul_assoc, pow_succ']
+    exact Nat.mul_le_mul_right _ hbig
   exact Nat.le_of_mul_le_mul_left (le_trans h3 (le_trans h1 h2)) (by omega : 0 < 2 * (M + 1))
 
 /-- Guard predicate ensuring reduction code `e` at input length `n` satisfies `e ≤ 2 ^ n`,
@@ -368,10 +495,9 @@ theorem bvm99Guard_spec {α : ℚ} (hα0 : 0 ≤ α) (hα1 : α < 1) (e n : ℕ)
     have hfq : cq * (m + 1) ^ kq ≤ 2 ^ m := hN1 m hmN1
     have hfe : ce * (m + qBound α C m + 1) ^ ke ≤ 2 ^ m := by
       have hmq : m + qBound α C m + 1 ≤ 2 * (m + 1) := by omega
-      calc ce * (m + qBound α C m + 1) ^ ke
-          ≤ ce * (2 * (m + 1)) ^ ke := Nat.mul_le_mul_left ce (Nat.pow_le_pow_left hmq ke)
-        _ = (ce * 2 ^ ke) * (m + 1) ^ ke := by rw [Nat.mul_pow]; ring
-        _ ≤ 2 ^ m := hN2 m hmN2
+      have h1 := Nat.mul_le_mul_left ce (Nat.pow_le_pow_left hmq ke)
+      rw [Nat.mul_pow, ← Nat.mul_assoc] at h1
+      exact le_trans h1 (hN2 m hmN2)
     unfold bvm99Guard
     rw [hdec]; dsimp only
     refine decide_eq_true ⟨le_trans hme (nat_le_two_pow m), h6, ?_, ?_⟩
@@ -756,12 +882,13 @@ theorem polyFuelProg_cost_simple {cn n c k A P : ℕ}
   have h0 := polyFuelProg_cost_le (c := c) (k := k) h1 hn hcn hpow
   have hvc : valSize (.nat c) ≤ c + 1 := valSize_nat_le c
   have h1' : valSize (.nat c) + k * (2 * A + 3 * k * A + 10) + c * A + 10 ≤
-      c * (A + 1) + k * (2 * A + 3 * k * A + 10) + 12 := by nlinarith
+      c * (A + 1) + k * (2 * A + 3 * k * A + 10) + 12 := by
+    rw [Nat.mul_add c A 1, Nat.mul_one]; omega
   exact le_trans h0 (Nat.mul_le_mul_right P h1')
 
 /-- Exact bit-size of powers of two: `valSize (.nat (2 ^ k)) = k + 1`. -/
 theorem valSize_nat_pow2 (k : ℕ) : valSize (.nat (2 ^ k)) = k + 1 := by
-  simp [valSize, Nat.log_pow (by omega : 1 < 2)]
+  simp [valSize, Nat.log_pow Nat.one_lt_two]
 
 /-- `qBound α C n ≤ n` unconditionally. -/
 theorem qBound_le (α : ℚ) (C n : ℕ) : qBound α C n ≤ n := by
@@ -843,14 +970,8 @@ theorem runsIn_triRootProg (n : ℕ) :
     have hvs_a : valSize (.nat (acc s)) ≤ n + 1 := le_trans (valSize_nat_le _) (by omega)
     have hvs_n : valSize (.nat n) ≤ n + 1 := valSize_nat_le n
     have hvs_2 : valSize (.nat 2) ≤ 3 := valSize_nat_le 2
-    have hvs_mul : valSize (.nat (s * (s + 1))) ≤ 2 * n + 4 := by
-      simp only [valSize]
-      have := log2_mul_le s (s + 1)
-      have := log2_le_self s; have := log2_le_self (s + 1); omega
-    have hvs_div : valSize (.nat (s * (s + 1) / 2)) ≤ 2 * n + 4 := by
-      have : Nat.log 2 (s * (s + 1) / 2) ≤ Nat.log 2 (s * (s + 1)) :=
-        Nat.log_mono_right (Nat.div_le_self _ 2)
-      simp only [valSize] at hvs_mul ⊢; omega
+    have hvs_mul : valSize (.nat (s * (s + 1))) ≤ 2 * n + 4 := valSize_mul_succ_le (by omega)
+    have hvs_div : valSize (.nat (s * (s + 1) / 2)) ≤ 2 * n + 4 := valSize_tri_le (by omega)
     omega
   have hv0 : RunsIn (fun _ => false) (.var 0) [.nat n] (.nat n) (valSize (.nat n) + 1) :=
     runsIn_var_eq rfl
@@ -861,9 +982,12 @@ theorem runsIn_triRootProg (n : ℕ) :
   have hvs_n : valSize (.nat n) ≤ n + 1 := valSize_nat_le n
   have hvs_n1 : valSize (.nat (n + 1)) ≤ n + 2 := valSize_nat_le (n + 1)
   have hvs_0 : valSize (.nat 0) = 1 := by simp [valSize]
-  have hsq : (n + 1) * (32 * (n + 1) + 1) ≤ 33 * (n + 1) ^ 2 := by nlinarith
-  have hlin : n + 1 ≤ (n + 1) ^ 2 := by nlinarith
-  nlinarith
+  have hsq : (n + 1) * (32 * (n + 1) + 1) ≤ 33 * (n + 1) ^ 2 := by
+    have h1 := Nat.mul_le_mul_left (n + 1) (by omega : 32 * (n + 1) + 1 ≤ 33 * (n + 1))
+    rw [Nat.mul_left_comm (n + 1) 33 (n + 1), ← Nat.pow_two] at h1
+    exact h1
+  have hlin : n + 1 ≤ (n + 1) ^ 2 := le_sq_self n
+  omega
 
 /-- Closed 1-argument `WordProg` computing `.pair (.nat (cantorFst n)) (.nat (cantorSnd n))`
 from `[.nat n]`. -/
@@ -895,7 +1019,7 @@ theorem runsIn_cantorUnpairProg (n : ℕ) :
     rcases eq_or_ne s 0 with h0 | hne
     · omega
     · have hs1 : 1 ≤ s := Nat.pos_of_ne_zero hne
-      have h2s : 2 * s ≤ s * (s + 1) := by nlinarith
+      have h2s : 2 * s ≤ s * (s + 1) := two_mul_le_mul_succ _ hs1
       have hdiv : s ≤ s * (s + 1) / 2 := by omega
       exact le_trans hdiv hspec.1
   have hv0 : RunsIn (fun _ => false) (.var 0) [.nat n] (.nat n) (valSize (.nat n) + 1) :=
@@ -921,31 +1045,28 @@ theorem runsIn_cantorUnpairProg (n : ℕ) :
   have hfull := runsIn_letIn htri (runsIn_letIn hsub hpair)
   refine runsIn_mono ?_ hfull
   set P := (n + 1) ^ 2
-  have h1P : 1 ≤ P := Nat.one_le_pow _ _ (by omega)
-  have hn1P : n + 1 ≤ P := by dsimp only [P]; nlinarith
+  have h1P : 1 ≤ P := Nat.one_le_pow _ _ (Nat.succ_pos n)
+  have hn1P : n + 1 ≤ P := le_sq_self n
   have hvsn : valSize (.nat n) ≤ n + 1 := valSize_nat_le n
   have hvss : valSize (.nat s) ≤ n + 1 := le_trans (valSize_nat_le s) (by omega)
   have hvss1 : valSize (.nat (s + 1)) ≤ n + 2 := le_trans (valSize_nat_le (s + 1)) (by omega)
   have hvsb : valSize (.nat b) ≤ n + 1 := le_trans (valSize_nat_le b) (by have := hspec.2.2.2.1; omega)
   have hvsa : valSize (.nat a) ≤ n + 1 := le_trans (valSize_nat_le a) (by have := hspec.2.2.1; omega)
   have hvs2 : valSize (.nat 2) ≤ 3 := valSize_nat_le 2
-  have hvsmul : valSize (.nat (s * (s + 1))) ≤ 2 * n + 4 := by
-    simp only [valSize]
-    have := log2_mul_le s (s + 1); have := log2_le_self s; have := log2_le_self (s + 1); omega
-  have hvsdiv : valSize (.nat (s * (s + 1) / 2)) ≤ 2 * n + 4 := by
-    have : Nat.log 2 (s * (s + 1) / 2) ≤ Nat.log 2 (s * (s + 1)) :=
-      Nat.log_mono_right (Nat.div_le_self _ 2)
-    simp only [valSize] at hvsmul ⊢; omega
+  have hvsmul : valSize (.nat (s * (s + 1))) ≤ 2 * n + 4 := valSize_mul_succ_le hs_le
+  have hvsdiv : valSize (.nat (s * (s + 1) / 2)) ≤ 2 * n + 4 := valSize_tri_le hs_le
   have hsub_eq : n - s * (s + 1) / 2 = b := rfl
   have ha_eq : s - b = a := rfl
   rw [hsub_eq, ha_eq]
   have hpf_le := polyFuelProg_cost_simple (cn := valSize (.nat n) + 1) (n := n) (c := 64) (k := 2)
     (A := 2) (P := P) h1P (by omega) (by omega) (by dsimp only [P]; omega)
   have hpe : progCodeSize triRootProg ≤ progCodeSize triRootProg * P := Nat.le_mul_of_pos_right _ h1P
-  have hcu : cantorUnpairConst * P = progCodeSize triRootProg * P + 4096 * P := by
-    dsimp only [cantorUnpairConst]; ring
-  clear hv0 hpf htri h1v0 h1v1 hsub h2v0 h2v1 hfst hpair hfull hspec
-  linarith [hpf_le, hpe, hcu, hvsn, hvss, hvss1, hvsb, hvsa, hvs2, hvsmul, hvsdiv, h1P, hn1P]
+  have hcu : cantorUnpairConst * (n + 1) ^ 2 = progCodeSize triRootProg * (n + 1) ^ 2 + 4096 * (n + 1) ^ 2 := by
+    dsimp only [cantorUnpairConst]; rw [Nat.add_mul]
+  dsimp only [P] at *
+  rw [hcu]
+  clear hv0 hpf htri h1v0 h1v1 hsub h2v0 h2v1 hfst hpair hfull hspec hcu
+  omega
 
 /-- Nested `Val.pair` representation of `decodeRed7 e`. -/
 def decodeRed7Val (e : ℕ) : Val :=
@@ -1003,8 +1124,8 @@ theorem runsIn_decodeRed7Prog (e : ℕ) :
   have hfe : ∀ x ≤ e, cantorFst x ≤ e ∧ cantorSnd x ≤ e := fun x hx =>
     ⟨le_trans (hc x).2.2.1 hx, le_trans (hc x).2.2.2.1 hx⟩
   set P := (e + 1) ^ 2
-  have h1P : 1 ≤ P := Nat.one_le_pow _ _ (by omega)
-  have he1P : e + 1 ≤ P := by dsimp only [P]; nlinarith
+  have h1P : 1 ≤ P := Nat.one_le_pow _ _ (Nat.succ_pos e)
+  have he1P : e + 1 ≤ P := le_sq_self e
   have hvsp : ∀ x ≤ e, valSize (.pair (.nat (cantorFst x)) (.nat (cantorSnd x))) ≤ 2 * e + 3 := by
     intro x hx; rw [valSize_pair]
     have h1 := valSize_nat_le (cantorFst x); have h2 := valSize_nat_le (cantorSnd x)
@@ -1020,18 +1141,16 @@ theorem runsIn_decodeRed7Prog (e : ℕ) :
     have hcall := runsIn_callPureProg_le hpf harg (runsIn_cantorUnpairProg x)
     refine runsIn_mono ?_ hcall
     have hpow : (x + 1) ^ 2 ≤ P := Nat.pow_le_pow_left (by omega) 2
-    have hpf_le := polyFuelProg_cost_simple (cn := ca) (n := x) (c := cantorUnpairConst) (k := 2)
-      (A := 8) (P := P) h1P (by omega) hca (by omega)
+    have hpf_le := polyFuel2_8_cost_le (cn := ca) (n := x) (c := cantorUnpairConst) (P := P)
+      h1P (by omega) hca (by omega)
     have hmul : cantorUnpairConst * (x + 1) ^ 2 ≤ cantorUnpairConst * P :=
       Nat.mul_le_mul_left _ hpow
     have hpe : progCodeSize cantorUnpairProg ≤ progCodeSize cantorUnpairProg * P :=
       Nat.le_mul_of_pos_right _ h1P
-    have hpf_exp : (cantorUnpairConst * (8 + 1) + 2 * (2 * 8 + 3 * 2 * 8 + 10) + 12) * P =
-        9 * (cantorUnpairConst * P) + 160 * P := by ring
     have hrhs_exp : (progCodeSize cantorUnpairProg + 14 * cantorUnpairConst + 512) * P =
-        progCodeSize cantorUnpairProg * P + 14 * (cantorUnpairConst * P) + 512 * P := by ring
-    clear hpf hcall harg
-    linarith [hpf_le, hpf_exp, hrhs_exp, hmul, hpe, hca, h1P]
+        progCodeSize cantorUnpairProg * P + 14 * (cantorUnpairConst * P) + 512 * P := by
+      rw [Nat.add_mul, Nat.add_mul, Nat.mul_assoc]
+    rw [hrhs_exp]; omega
   have hc0 := hstepU [.nat e] e (.var 0) (valSize (.nat e) + 1) (le_refl e)
     (by have := valSize_nat_le e; omega) (runsIn_var_eq rfl)
   have hsnd_call : ∀ (env : List Val) (a b : ℕ), a ≤ e → b ≤ e →
@@ -1063,17 +1182,14 @@ theorem runsIn_decodeRed7Prog (e : ℕ) :
   have hf3 := hfst_i 2 _ _ (hfe e3 he3).1 he4 rfl
   have hf4 := hfst_i 1 _ _ (hfe e4 he4).1 he5 rfl
   have hv5 : RunsIn (fun _ => false) (.var 0) env6 p5 (valSize p5 + 1) := runsIn_var_eq rfl
-  have hp4 := runsIn_mkPair hf4 hv5
-  have hp3 := runsIn_mkPair hf3 hp4
-  have hp2 := runsIn_mkPair hf2 hp3
-  have hp1 := runsIn_mkPair hf1 hp2
-  have hp0 := runsIn_mkPair hf0 hp1
-  have hbody := runsIn_letIn hc0 (runsIn_letIn hc1 (runsIn_letIn hc2
-    (runsIn_letIn hc3 (runsIn_letIn hc4 (runsIn_letIn hc5 hp0)))))
+  have hp0 := runsIn_mkPair hf0 (runsIn_mkPair hf1 (runsIn_mkPair hf2
+    (runsIn_mkPair hf3 (runsIn_mkPair hf4 hv5))))
   have hval : Val.pair (.nat (cantorFst e)) (.pair (.nat (cantorFst e1))
       (.pair (.nat (cantorFst e2)) (.pair (.nat (cantorFst e3))
         (.pair (.nat (cantorFst e4)) p5)))) = decodeRed7Val e := rfl
-  rw [hval] at hbody
+  rw [hval] at hp0
+  have hbody := runsIn_letIn hc0 (runsIn_letIn hc1 (runsIn_letIn hc2
+    (runsIn_letIn hc3 (runsIn_letIn hc4 (runsIn_letIn hc5 hp0)))))
   refine runsIn_mono ?_ hbody
   have hvs_all : valSize p5 ≤ 2 * e + 3 := hvsp e5 he5
   have hvs_nat : ∀ x ≤ e, valSize (.nat x) ≤ e + 1 := fun x hx => le_trans (valSize_nat_le x) (by omega)
@@ -1087,19 +1203,20 @@ theorem runsIn_decodeRed7Prog (e : ℕ) :
   have hvs_t1 : valSize (.pair (.nat (cantorFst e1)) (.pair (.nat (cantorFst e2))
       (.pair (.nat (cantorFst e3)) (.pair (.nat (cantorFst e4)) p5)))) ≤ 6 * e + 11 := by
     rw [valSize_pair]; have := hvs_nat _ (hfe e1 he1).1; omega
-  have hvn0 := hvs_nat _ (hfe e (le_refl e)).1
-  have hvn1 := hvs_nat _ (hfe e1 he1).1
-  have hvn2 := hvs_nat _ (hfe e2 he2).1
-  have hvn3 := hvs_nat _ (hfe e3 he3).1
+  have hvs_dec : valSize (decodeRed7Val e) ≤ 7 * e + 13 := by
+    rw [← hval, valSize_pair]; have := hvs_nat _ (hfe e (le_refl e)).1; omega
+  have hvn0 := hvs_nat _ (hfe e (le_refl e)).1; have hvn1 := hvs_nat _ (hfe e1 he1).1
+  have hvn2 := hvs_nat _ (hfe e2 he2).1; have hvn3 := hvs_nat _ (hfe e3 he3).1
   have hvn4 := hvs_nat _ (hfe e4 he4).1
   have hdc : decodeRed7Const * P =
       6 * (progCodeSize cantorUnpairProg * P) + 96 * (cantorUnpairConst * P) + 4096 * P := by
-    dsimp only [decodeRed7Const]; ring
+    dsimp only [decodeRed7Const]; rw [Nat.add_mul, Nat.add_mul, Nat.mul_assoc, Nat.mul_assoc]
   have hstep_exp : (progCodeSize cantorUnpairProg + 14 * cantorUnpairConst + 512) * P =
-      progCodeSize cantorUnpairProg * P + 14 * (cantorUnpairConst * P) + 512 * P := by ring
+      progCodeSize cantorUnpairProg * P + 14 * (cantorUnpairConst * P) + 512 * P := by
+    rw [Nat.add_mul, Nat.add_mul, Nat.mul_assoc]
   rw [hdc, hstep_exp]
-  clear hc0 hc1 hc2 hc3 hc4 hc5 hf0 hf1 hf2 hf3 hf4 hv5 hp0 hp1 hp2 hp3 hp4 hbody hstepU hsnd_call
-    hfst_i hvsp hfe hc hdc hstep_exp
+  clear hc0 hc1 hc2 hc3 hc4 hc5 hf0 hf1 hf2 hf3 hf4 hv5 hp0 hbody hstepU hsnd_call
+    hfst_i hvsp hfe hc hdc hstep_exp hval
   omega
 
 /-- Closed 1-argument `WordProg` computing `cappedPow base exp cap` from
@@ -1193,10 +1310,19 @@ theorem runsIn_cappedPowProg (base exp cap : ℕ) :
   have h1S : 1 ≤ S := by dsimp only [S]; omega
   have hmax_init : max (valSize inp + 1 + valSize (.nat cap) + 1 + valSize (.nat (cap + 1)) + 1)
       (valSize (.nat 1) + 1) ≤ 5 * S := by omega
-  have hmul_le : exp * (40 * S + 1) ≤ 41 * (exp + 1) * S := by nlinarith
-  have h23 : 23 * S ≤ 23 * (exp + 1) * S := by nlinarith
-  clear hv0 hcnt hcap0 hinit hfold hstep hacc_le
-  linarith [hvs_b, hvs_e, hvs_c, hvs_c1, hvs_be, hvs_inp, hvs1, h1S, hmax_init, hmul_le, h23]
+  have hmul_le : exp * (40 * S + 1) ≤ 41 * (exp + 1) * S := by
+    have h1 := Nat.mul_le_mul_left exp (by omega : 40 * S + 1 ≤ 41 * S)
+    have h2 : exp * (41 * S) ≤ 41 * (exp + 1) * S :=
+      (Nat.mul_le_mul_right (41 * S) (Nat.le_succ exp)).trans_eq
+        (by rw [Nat.mul_left_comm (exp + 1) 41 S, ← Nat.mul_assoc])
+    exact le_trans h1 h2
+  have h23 : 23 * S ≤ 23 * (exp + 1) * S := by
+    rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 23 (Nat.le_mul_of_pos_left S (Nat.succ_pos exp))
+  have h64 : 64 * (exp + 1) * S = 41 * (exp + 1) * S + 23 * (exp + 1) * S := by
+    rw [← Nat.add_mul, ← Nat.add_mul]
+  rw [h64]
+  clear hv0 hcnt hcap0 hinit hfold hstep hacc_le h64
+  omega
 
 /-- Closed 1-argument `WordProg` computing `qBound α C n` from `[.pair (.nat C) (.nat n)]`. -/
 def qBoundProg (α : ℚ) : WordProg :=
@@ -1234,7 +1360,7 @@ theorem runsIn_qBoundProg (α : ℚ) (C n : ℕ) :
     have h3 := log2_le_self (n + 1)
     simp only [valSize] at h2
     have h4 : p * (Nat.log 2 (n + 1) + 2) ≤ p * S := Nat.mul_le_mul_left p (by omega)
-    have h5 : (p + 2) * S = p * S + 2 * S := by ring
+    have h5 : (p + 2) * S = p * S + 2 * S := Nat.add_mul p 2 S
     omega
   have hv0 : RunsIn (fun _ => false) (.var 0) [inp] inp (valSize inp + 1) := runsIn_var_eq rfl
   have hrhs := runsIn_natMul (runsIn_fst hv0) (runsIn_powProg (runsIn_natSucc (runsIn_snd hv0)) p)
@@ -1274,27 +1400,34 @@ theorem runsIn_qBoundProg (α : ℚ) (C n : ℕ) :
         (d + 2) ^ 2 * 4 * S := by
       have h1 : d * (Nat.log 2 q + 2) ≤ d * (2 * S) := Nat.mul_le_mul_left d (by omega)
       have h2 : valSize (.nat q) + 1 + d * (Nat.log 2 q + 2) + 4 ≤ (2 * d + 6) * S := by
-        have : (2 * d + 6) * S = 2 * d * S + 6 * S := by ring
-        have : d * (2 * S) = 2 * d * S := by ring
-        omega
+        rw [Nat.add_mul, Nat.mul_assoc]; rw [Nat.mul_left_comm d 2 S] at h1; omega
       have h3 : d * (valSize (.nat q) + 1 + d * (Nat.log 2 q + 2) + 4) ≤ d * ((2 * d + 6) * S) :=
         Nat.mul_le_mul_left d h2
-      have h4 : d * (2 * d + 6) + 3 ≤ (d + 2) ^ 2 * 4 := by nlinarith
+      have h4 : d * (2 * d + 6) + 3 ≤ (d + 2) ^ 2 * 4 := by
+        rw [Nat.pow_two, Nat.mul_add d (2 * d) 6, Nat.mul_left_comm d 2 d]
+        simp only [Nat.add_mul, Nat.mul_add]; omega
       have h5 : (d * (2 * d + 6) + 3) * S ≤ (d + 2) ^ 2 * 4 * S := Nat.mul_le_mul_right S h4
-      have h6 : d * ((2 * d + 6) * S) + 3 * S = (d * (2 * d + 6) + 3) * S := by ring
+      have h6 : d * ((2 * d + 6) * S) + 3 * S = (d * (2 * d + 6) + 3) * S := by
+        rw [Nat.add_mul (d * (2 * d + 6)) 3 S, Nat.mul_assoc]
       omega
-    have hdp : ((d + 2) ^ 2 * 4 + (p + 2) + 8) * S ≤ (d + p + 4) ^ 2 * 16 * S :=
-      Nat.mul_le_mul_right S (by nlinarith)
-    have hdp_exp : ((d + 2) ^ 2 * 4 + (p + 2) + 8) * S =
-        (d + 2) ^ 2 * 4 * S + (p + 2) * S + 8 * S := by ring
+    clear hv0 hrhs hqv hav hrv hite hacc_eq
+    have hdp : ((d + 2) ^ 2 * 4 + (p + 2) + 8) * S ≤ (d + p + 4) ^ 2 * 16 * S := by
+      refine Nat.mul_le_mul_right S ?_
+      have hdp_le : p + 2 ≤ d + p + 4 := Nat.add_le_add (Nat.le_add_left p d) (by decide : 2 ≤ 4)
+      have hsq : (d + 2) ^ 2 ≤ (d + p + 4) ^ 2 :=
+        Nat.pow_le_pow_left (Nat.add_le_add (Nat.le_add_right d p) (by decide : 2 ≤ 4)) 2
+      have hlin : p + 4 ≤ (d + p + 4) ^ 2 := le_trans (Nat.le_add_left (p + 4) d) (le_sq_self (d + p + 3))
+      have h16 : 16 ≤ (d + p + 4) ^ 2 := Nat.pow_le_pow_left (Nat.le_add_left 4 (d + p)) 2
+      omega
+    have hdp_exp : ((d + 2) ^ 2 * 4 + (p + 2) + 8) * S = (d + 2) ^ 2 * 4 * S + (p + 2) * S + 8 * S := by
+      rw [Nat.add_mul, Nat.add_mul]
     omega
   let env1 := [Val.nat rhs, inp]
   have h1v1 : RunsIn (fun _ => false) (.var 1) env1 inp (valSize inp + 1) := runsIn_var_eq rfl
-  have hcnt := runsIn_natSucc (runsIn_snd h1v1)
-  have hinit := runsIn_constNat (fun _ => false) env1 0
-  have hfold := runsIn_foldNat_inv (fun k => .nat (acc k)) hcnt hinit hstep
-  have hfull := runsIn_letIn hrhs hfold
-  refine runsIn_mono ?_ hfull
+  have hfold := runsIn_foldNat_inv (fun k => .nat (acc k))
+    (runsIn_natSucc (runsIn_snd h1v1)) (runsIn_constNat (fun _ => false) env1 0) hstep
+  refine runsIn_mono ?_ (runsIn_letIn hrhs hfold)
+  clear hv0 hrhs hstep h1v1 hfold
   have hvs0 : valSize (.nat 0) = 1 := by simp [valSize]
   have h1S : 1 ≤ S := by dsimp only [S]; omega
   have hlogn1 : Nat.log 2 (n + 1) ≤ S := le_trans (log2_le_self (n + 1)) (by omega)
@@ -1303,43 +1436,49 @@ theorem runsIn_qBoundProg (α : ℚ) (C n : ℕ) :
     have h1 : p * (Nat.log 2 (n + 1) + 2) ≤ p * (2 * S) := Nat.mul_le_mul_left p (by omega)
     have h2 : valSize inp + 1 + valSize (.nat n) + 1 + valSize (.nat (n + 1)) + 1 +
         p * (Nat.log 2 (n + 1) + 2) + 4 ≤ (2 * p + 12) * S := by
-      have : (2 * p + 12) * S = 2 * p * S + 12 * S := by ring
-      have : p * (2 * S) = 2 * p * S := by ring
-      omega
-    have h3 : p * (valSize inp + 1 + valSize (.nat n) + 1 + valSize (.nat (n + 1)) + 1 +
-        p * (Nat.log 2 (n + 1) + 2) + 4) ≤ p * ((2 * p + 12) * S) := Nat.mul_le_mul_left p h2
-    have h4 : p * (2 * p + 12) + 3 ≤ (p + 2) ^ 2 * 8 := by nlinarith
-    have h5 : (p * (2 * p + 12) + 3) * S ≤ (p + 2) ^ 2 * 8 * S := Nat.mul_le_mul_right S h4
-    have h6 : p * ((2 * p + 12) * S) + 3 * S = (p * (2 * p + 12) + 3) * S := by ring
+      rw [Nat.add_mul, Nat.mul_assoc]; rw [Nat.mul_left_comm p 2 S] at h1; omega
+    have h3 := Nat.mul_le_mul_left p h2
+    have h4 : p * (2 * p + 12) + 3 ≤ (p + 2) ^ 2 * 8 := by
+      rw [Nat.pow_two, Nat.mul_add p (2 * p) 12, Nat.mul_left_comm p 2 p]
+      simp only [Nat.add_mul, Nat.mul_add]; omega
+    have h5 := Nat.mul_le_mul_right S h4
+    have h6 : p * ((2 * p + 12) * S) + 3 * S = (p * (2 * p + 12) + 3) * S := by
+      rw [Nat.add_mul (p * (2 * p + 12)) 3 S, Nat.mul_assoc]
     omega
   have hmul_step : (n + 1) * ((d + p + 4) ^ 2 * 16 * S + 1) ≤ (d + p + 4) ^ 2 * 17 * (n + 1) * S := by
     have h1 : (d + p + 4) ^ 2 * 16 * S + 1 ≤ (d + p + 4) ^ 2 * 17 * S := by
-      have : 1 ≤ (d + p + 4) ^ 2 * S := Nat.mul_pos (by positivity) h1S
-      have : (d + p + 4) ^ 2 * 17 * S = (d + p + 4) ^ 2 * 16 * S + (d + p + 4) ^ 2 * S := by ring
+      have : 1 ≤ (d + p + 4) ^ 2 * S := Nat.mul_pos (Nat.pow_pos (Nat.succ_pos _)) h1S
+      have h17 : (d + p + 4) ^ 2 * 17 * S = (d + p + 4) ^ 2 * 16 * S + (d + p + 4) ^ 2 * S := by
+        rw [Nat.mul_succ ((d + p + 4) ^ 2) 16, Nat.add_mul ((d + p + 4) ^ 2 * 16) ((d + p + 4) ^ 2) S]
       omega
-    calc (n + 1) * ((d + p + 4) ^ 2 * 16 * S + 1)
-        ≤ (n + 1) * ((d + p + 4) ^ 2 * 17 * S) := Nat.mul_le_mul_left _ h1
-      _ = (d + p + 4) ^ 2 * 17 * (n + 1) * S := by ring
+    have h2 : (n + 1) * ((d + p + 4) ^ 2 * 17 * S) = (d + p + 4) ^ 2 * 17 * (n + 1) * S := by
+      rw [Nat.mul_left_comm (n + 1) ((d + p + 4) ^ 2 * 17) S, ← Nat.mul_assoc]
+    exact (Nat.mul_le_mul_left (n + 1) h1).trans_eq h2
   have hdp_big : ((p + 2) ^ 2 * 8 + (p + 2) + 16) * S ≤ (d + p + 4) ^ 2 * 16 * S := by
     refine Nat.mul_le_mul_right S ?_
-    have hsq : (p + 2) ^ 2 ≤ (d + p + 4) ^ 2 := Nat.pow_le_pow_left (by omega) 2
-    have hlin : p + 2 ≤ (d + p + 4) ^ 2 := by nlinarith
-    have h16 : 16 ≤ (d + p + 4) ^ 2 :=
-      le_trans (by norm_num : 16 ≤ 4 ^ 2) (Nat.pow_le_pow_left (by omega) 2)
+    have hdp_le : p + 2 ≤ d + p + 4 := Nat.add_le_add (Nat.le_add_left p d) (by decide : 2 ≤ 4)
+    have hsq : (p + 2) ^ 2 ≤ (d + p + 4) ^ 2 := Nat.pow_le_pow_left hdp_le 2
+    have hlin : p + 2 ≤ (d + p + 4) ^ 2 := le_trans hdp_le (le_sq_self (d + p + 3))
+    have h16 : 16 ≤ (d + p + 4) ^ 2 := Nat.pow_le_pow_left (Nat.le_add_left 4 (d + p)) 2
     omega
-  have hdp_exp : ((p + 2) ^ 2 * 8 + (p + 2) + 16) * S =
-      (p + 2) ^ 2 * 8 * S + (p + 2) * S + 16 * S := by ring
+  have hdp_exp : ((p + 2) ^ 2 * 8 + (p + 2) + 16) * S = (p + 2) ^ 2 * 8 * S + (p + 2) * S + 16 * S := by
+    rw [Nat.add_mul, Nat.add_mul]
   have hdp_n1 : (d + p + 4) ^ 2 * 16 * S ≤ (d + p + 4) ^ 2 * 16 * (n + 1) * S := by
-    calc (d + p + 4) ^ 2 * 16 * S = (d + p + 4) ^ 2 * 16 * 1 * S := by ring
-      _ ≤ (d + p + 4) ^ 2 * 16 * (n + 1) * S :=
-          Nat.mul_le_mul_right S (Nat.mul_le_mul_left _ (by omega))
-  have hqb_exp : qBoundConst α * (n + 1) * S =
+    rw [Nat.mul_assoc ((d + p + 4) ^ 2 * 16) (n + 1) S]
+    exact Nat.mul_le_mul_left _ (Nat.le_mul_of_pos_left S (Nat.succ_pos n))
+  have hqb_exp : qBoundConst α * (n + 1) * (Nat.log 2 C + n + 16) =
       (d + p + 4) ^ 2 * 17 * (n + 1) * S + (d + p + 4) ^ 2 * 16 * (n + 1) * S +
       (d + p + 4) ^ 2 * 31 * (n + 1) * S := by
-    dsimp only [qBoundConst, d, p]; ring
-  clear hv0 hrhs hstep h1v1 hcnt hinit hfold hfull
-  linarith [hvs_C, hvs_n, hvs_n1, hvs_inp, hvs_rhs, hvs0, h1S, hpp_le, hmul_step, hdp_big,
-    hdp_exp, hdp_n1, hqb_exp]
+    dsimp only [qBoundConst, d, p, S]
+    have hsub : (α.den + α.num.toNat + 4) ^ 2 * 64 = (α.den + α.num.toNat + 4) ^ 2 * 17 +
+        (α.den + α.num.toNat + 4) ^ 2 * 16 + (α.den + α.num.toNat + 4) ^ 2 * 31 := by
+      rw [← Nat.mul_add, ← Nat.mul_add]
+    rw [hsub, Nat.add_mul, Nat.add_mul, Nat.add_mul, Nat.add_mul]
+  rw [hqb_exp]; dsimp only [rhs] at hvs_rhs
+  have ht : 16 * S ≤ (d + p + 4) ^ 2 * 31 * (n + 1) * S :=
+    Nat.mul_le_mul_right S (Nat.mul_le_mul (Nat.mul_le_mul
+      (Nat.pow_le_pow_left (Nat.le_add_left 4 (d + p)) 2) (by decide : 1 ≤ 31)) (Nat.succ_pos n))
+  clear hqb_exp; omega
 
 /-- Closed 1-argument `WordProg` computing `bvm99Guard α e n` from `[.pair (.nat e) (.nat n)]`. -/
 def bvm99GuardProg (α : ℚ) : WordProg :=
@@ -1412,8 +1551,8 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
   have h1B : 1 ≤ B := Nat.succ_pos (2 ^ n)
   have h1B2 : 1 ≤ B2 := Nat.one_le_pow _ _ h1B
   have h1B3 : 1 ≤ B3 := Nat.one_le_pow _ _ h1B
-  have hBB2 : B ≤ B2 := by dsimp only [B2]; nlinarith
-  have hB2B3 : B2 ≤ B3 := by dsimp only [B2, B3]; nlinarith
+  have hBB2 : B ≤ B2 := by dsimp only [B2]; rw [Nat.pow_two]; exact Nat.le_mul_of_pos_right _ h1B
+  have hB2B3 : B2 ≤ B3 := by dsimp only [B2, B3]; exact sq_le_cu h1B
   have hnB : n + 1 ≤ B := by have := nat_le_two_pow n; dsimp only [B]; omega
   have hvs_n : valSize (.nat n) ≤ B := le_trans (valSize_nat_le n) hnB
   have hvs_cap : valSize (.nat (2 ^ n)) ≤ B := by rw [valSize_nat_pow2]; exact hnB
@@ -1471,9 +1610,8 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
     have hkq_le : kq ≤ 2 ^ n := le_trans hsp.2.2.2.2.2.1 he_le
     have hce_le : ce ≤ 2 ^ n := le_trans hsp.2.2.2.2.2.2.1 he_le
     have hke_le : ke ≤ 2 ^ n := le_trans hsp.2.2.2.2.2.2.2 he_le
-    have hvs_le2n : ∀ x ≤ 2 ^ n, valSize (.nat x) ≤ B := fun x hx => by
-      have : Nat.log 2 x ≤ Nat.log 2 (2 ^ n) := Nat.log_mono_right hx
-      simp only [valSize, Nat.log_pow (by omega : 1 < 2)] at *; omega
+    have hvs_le2n : ∀ x ≤ 2 ^ n, valSize (.nat x) ≤ B := fun x hx =>
+      le_trans (valSize_nat_le_of_le_pow hx) (by dsimp only [B]; omega)
     have hvs_e : valSize (.nat e) ≤ B := hvs_le2n e he_le
     have hvs_inp : valSize inp ≤ 3 * B := by dsimp only [inp]; rw [valSize_pair]; omega
     have hdec_val : decodeRed7Val e =
@@ -1481,14 +1619,16 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
           (.pair (.nat kq) (.pair (.nat ce) (.nat ke)))))) := by
       unfold decodeRed7Val; rw [hdec]
     set dv := decodeRed7Val e
+    have hvs_C : valSize (.nat C) ≤ B := hvs_le2n C hC_le
+    have hvs_cq : valSize (.nat cq) ≤ B := hvs_le2n cq hcq_le
+    have hvs_kq : valSize (.nat kq) ≤ B := hvs_le2n kq hkq_le
+    have hvs_ce : valSize (.nat ce) ≤ B := hvs_le2n ce hce_le
+    have hvs_ke : valSize (.nat ke) ≤ B := hvs_le2n ke hke_le
+    have hvs_code_q : valSize (.nat code_q) ≤ B := hvs_le2n code_q (le_trans hsp.2.1 he_le)
+    have hvs_code_e : valSize (.nat code_e) ≤ B := hvs_le2n code_e (le_trans hsp.2.2.1 he_le)
     have hvs_dv : valSize dv ≤ 16 * B := by
       rw [hdec_val]; repeat rw [valSize_pair]
-      have := hvs_le2n code_q (le_trans hsp.2.1 he_le)
-      have := hvs_le2n code_e (le_trans hsp.2.2.1 he_le)
-      have := hvs_le2n C hC_le; have := hvs_le2n cq hcq_le
-      have := hvs_le2n kq hkq_le; have := hvs_le2n ce hce_le; have := hvs_le2n ke hke_le; omega
-    have htail : ∀ a b : Val, valSize b ≤ valSize (.pair a b) := fun a b => by
-      rw [valSize_pair]; omega
+      omega
     -- Step 1: decodeRed7
     have hpf1 := runsIn_polyFuelProg he1 decodeRed7Const 2
     have hcall1 := runsIn_callPureProg_le hpf1 he1 (runsIn_decodeRed7Prog e)
@@ -1501,12 +1641,8 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
     have hC_ex : RunsIn (fun _ => false) (.unop .fst (.unop .snd (.unop .snd (.var 0))))
         env2 (.nat C) (64 * B) := by
       refine runsIn_mono ?_ (runsIn_fst (runsIn_snd (runsIn_snd h2v0)))
-      have h1 : valSize (.pair (.nat code_e) (.pair (.nat C) (.pair (.nat cq)
-          (.pair (.nat kq) (.pair (.nat ce) (.nat ke)))))) ≤ valSize dv := by
-        rw [hdec_val]; exact htail _ _
-      have h2 : valSize (.pair (.nat C) (.pair (.nat cq)
-          (.pair (.nat kq) (.pair (.nat ce) (.nat ke))))) ≤ valSize dv := le_trans (htail _ _) h1
-      have := hvs_le2n C hC_le; omega
+      rw [hdec_val]; repeat rw [valSize_pair]
+      omega
     -- Step 3: qBound
     set q := qBound α C n
     have hq_le : q ≤ n := qBound_le α C n
@@ -1520,11 +1656,9 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
     have hqb_run : RunsIn (fun _ => false) (qBoundProg α) [.pair (.nat C) (.nat n)] (.nat q)
         (20 * qBoundConst α * (n + 1) ^ 2) := by
       refine runsIn_mono ?_ (runsIn_qBoundProg α C n)
-      have hlogC : Nat.log 2 C ≤ n := by
-        have := Nat.log_mono_right (b := 2) hC_le; rwa [Nat.log_pow (by omega : 1 < 2)] at this
-      calc qBoundConst α * (n + 1) * (Nat.log 2 C + n + 16)
-          ≤ qBoundConst α * (n + 1) * (20 * (n + 1)) := Nat.mul_le_mul_left _ (by omega)
-        _ = 20 * qBoundConst α * (n + 1) ^ 2 := by ring
+      have hlogC : Nat.log 2 C ≤ n := log2_le_of_le_pow hC_le
+      have h1 := Nat.mul_le_mul_left (qBoundConst α * (n + 1)) (by omega : Nat.log 2 C + n + 16 ≤ 20 * (n + 1))
+      rwa [mul_const_sq_reassoc] at h1
     have hcall2 := runsIn_callPureProg_le hpf2 h3pair hqb_run
     -- Step 4: cp1 = cappedPow (n + 1) kq (2 ^ n)
     set cp1 := cappedPow (n + 1) kq (2 ^ n)
@@ -1541,30 +1675,17 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
         (.unop .fst (.unop .snd (.unop .snd (.unop .snd (.unop .snd (.var 2))))))
         env4 (.nat kq) (128 * B) := by
       refine runsIn_mono ?_ (runsIn_fst (runsIn_snd (runsIn_snd (runsIn_snd (runsIn_snd h4v2)))))
-      have h1 : valSize (.pair (.nat code_e) (.pair (.nat C) (.pair (.nat cq)
-          (.pair (.nat kq) (.pair (.nat ce) (.nat ke)))))) ≤ valSize dv := by
-        rw [hdec_val]; exact htail _ _
-      have h2 : valSize (.pair (.nat C) (.pair (.nat cq)
-          (.pair (.nat kq) (.pair (.nat ce) (.nat ke))))) ≤ valSize dv := le_trans (htail _ _) h1
-      have h3 : valSize (.pair (.nat cq) (.pair (.nat kq) (.pair (.nat ce) (.nat ke)))) ≤ valSize dv :=
-        le_trans (htail _ _) h2
-      have h4 : valSize (.pair (.nat kq) (.pair (.nat ce) (.nat ke))) ≤ valSize dv :=
-        le_trans (htail _ _) h3
-      have := hvs_le2n kq hkq_le; omega
+      rw [hdec_val]; repeat rw [valSize_pair]
+      omega
     have h4arg := runsIn_mkPair (runsIn_mkPair h4n1 h4kq) h4v3
     have hpf3 := runsIn_polyFuelProg h4v3 1280 2
     have hcp1_run : RunsIn (fun _ => false) cappedPowProg
         [.pair (.pair (.nat (n + 1)) (.nat kq)) (.nat (2 ^ n))] (.nat cp1) (1280 * B2) := by
       refine runsIn_mono ?_ (runsIn_cappedPowProg (n + 1) kq (2 ^ n))
       have hlog1 : Nat.log 2 (n + 1) ≤ B := le_trans (log2_le_self (n + 1)) hnB
-      have hlog2 : Nat.log 2 kq ≤ B := by
-        have := Nat.log_mono_right (b := 2) hkq_le; rw [Nat.log_pow (by omega : 1 < 2)] at this; omega
-      have hlog3 : Nat.log 2 (2 ^ n) ≤ B := by rw [Nat.log_pow (by omega : 1 < 2)]; omega
-      have h20 : Nat.log 2 (n + 1) + Nat.log 2 kq + Nat.log 2 (2 ^ n) + 16 ≤ 20 * B := by omega
-      have hkqB : kq + 1 ≤ B := by dsimp only [B]; omega
-      calc 64 * (kq + 1) * (Nat.log 2 (n + 1) + Nat.log 2 kq + Nat.log 2 (2 ^ n) + 16)
-          ≤ 64 * B * (20 * B) := Nat.mul_le_mul (Nat.mul_le_mul_left 64 hkqB) h20
-        _ = 1280 * B2 := by dsimp only [B2]; ring
+      have hlog2 : Nat.log 2 kq ≤ B := le_trans (log2_le_of_le_pow hkq_le) (by dsimp only [B]; omega)
+      have hlog3 : Nat.log 2 (2 ^ n) ≤ B := le_trans (log2_le_of_le_pow (le_refl _)) (by dsimp only [B]; omega)
+      exact mul64_const_sq (by dsimp only [B]; omega) (by omega)
     have hcall3 := runsIn_callPureProg_le hpf3 h4arg hcp1_run
     -- Step 5: cp2 = cappedPow (n + q + 1) ke (2 ^ n)
     set cp2 := cappedPow (n + q + 1) ke (2 ^ n)
@@ -1584,31 +1705,17 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
         env5 (.nat ke) (144 * B) := by
       refine runsIn_mono ?_
         (runsIn_snd (runsIn_snd (runsIn_snd (runsIn_snd (runsIn_snd (runsIn_snd h5v3))))))
-      have h1 : valSize (.pair (.nat code_e) (.pair (.nat C) (.pair (.nat cq)
-          (.pair (.nat kq) (.pair (.nat ce) (.nat ke)))))) ≤ valSize dv := by
-        rw [hdec_val]; exact htail _ _
-      have h2 : valSize (.pair (.nat C) (.pair (.nat cq)
-          (.pair (.nat kq) (.pair (.nat ce) (.nat ke))))) ≤ valSize dv := le_trans (htail _ _) h1
-      have h3 : valSize (.pair (.nat cq) (.pair (.nat kq) (.pair (.nat ce) (.nat ke)))) ≤ valSize dv :=
-        le_trans (htail _ _) h2
-      have h4 : valSize (.pair (.nat kq) (.pair (.nat ce) (.nat ke))) ≤ valSize dv :=
-        le_trans (htail _ _) h3
-      have h5 : valSize (.pair (.nat ce) (.nat ke)) ≤ valSize dv := le_trans (htail _ _) h4
-      have := hvs_le2n ke hke_le; omega
+      rw [hdec_val]; repeat rw [valSize_pair]
+      omega
     have h5arg := runsIn_mkPair (runsIn_mkPair h5nq1 h5ke) h5v4
     have hpf4 := runsIn_polyFuelProg h5v4 1280 2
     have hcp2_run : RunsIn (fun _ => false) cappedPowProg
         [.pair (.pair (.nat (n + q + 1)) (.nat ke)) (.nat (2 ^ n))] (.nat cp2) (1280 * B2) := by
       refine runsIn_mono ?_ (runsIn_cappedPowProg (n + q + 1) ke (2 ^ n))
       have hlog1 : Nat.log 2 (n + q + 1) ≤ 2 * B := le_trans (log2_le_self _) (by omega)
-      have hlog2 : Nat.log 2 ke ≤ B := by
-        have := Nat.log_mono_right (b := 2) hke_le; rw [Nat.log_pow (by omega : 1 < 2)] at this; omega
-      have hlog3 : Nat.log 2 (2 ^ n) ≤ B := by rw [Nat.log_pow (by omega : 1 < 2)]; omega
-      have h20 : Nat.log 2 (n + q + 1) + Nat.log 2 ke + Nat.log 2 (2 ^ n) + 16 ≤ 20 * B := by omega
-      have hkeB : ke + 1 ≤ B := by dsimp only [B]; omega
-      calc 64 * (ke + 1) * (Nat.log 2 (n + q + 1) + Nat.log 2 ke + Nat.log 2 (2 ^ n) + 16)
-          ≤ 64 * B * (20 * B) := Nat.mul_le_mul (Nat.mul_le_mul_left 64 hkeB) h20
-        _ = 1280 * B2 := by dsimp only [B2]; ring
+      have hlog2 : Nat.log 2 ke ≤ B := le_trans (log2_le_of_le_pow hke_le) (by dsimp only [B]; omega)
+      have hlog3 : Nat.log 2 (2 ^ n) ≤ B := le_trans (log2_le_of_le_pow (le_refl _)) (by dsimp only [B]; omega)
+      exact mul64_const_sq (by dsimp only [B]; omega) (by omega)
     have hcall4 := runsIn_callPureProg_le hpf4 h5arg hcp2_run
     -- Step 6: final boolean conjunction
     let env6 := [Val.nat cp2, Val.nat cp1, Val.nat q, Val.nat C, dv, Val.nat (2 ^ n), inp]
@@ -1631,30 +1738,15 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
         (.unop .fst (.unop .snd (.unop .snd (.unop .snd (.var 4)))))
         env6 (.nat cq) (112 * B) := by
       refine runsIn_mono ?_ (runsIn_fst (runsIn_snd (runsIn_snd (runsIn_snd h6v4))))
-      have h1 : valSize (.pair (.nat code_e) (.pair (.nat C) (.pair (.nat cq)
-          (.pair (.nat kq) (.pair (.nat ce) (.nat ke)))))) ≤ valSize dv := by
-        rw [hdec_val]; exact htail _ _
-      have h2 : valSize (.pair (.nat C) (.pair (.nat cq)
-          (.pair (.nat kq) (.pair (.nat ce) (.nat ke))))) ≤ valSize dv := le_trans (htail _ _) h1
-      have h3 : valSize (.pair (.nat cq) (.pair (.nat kq) (.pair (.nat ce) (.nat ke)))) ≤ valSize dv :=
-        le_trans (htail _ _) h2
-      have := hvs_le2n cq hcq_le; omega
+      rw [hdec_val]; repeat rw [valSize_pair]
+      omega
     have h6ce : RunsIn (fun _ => false)
         (.unop .fst (.unop .snd (.unop .snd (.unop .snd (.unop .snd (.unop .snd (.var 4)))))))
         env6 (.nat ce) (144 * B) := by
       refine runsIn_mono ?_
         (runsIn_fst (runsIn_snd (runsIn_snd (runsIn_snd (runsIn_snd (runsIn_snd h6v4))))))
-      have h1 : valSize (.pair (.nat code_e) (.pair (.nat C) (.pair (.nat cq)
-          (.pair (.nat kq) (.pair (.nat ce) (.nat ke)))))) ≤ valSize dv := by
-        rw [hdec_val]; exact htail _ _
-      have h2 : valSize (.pair (.nat C) (.pair (.nat cq)
-          (.pair (.nat kq) (.pair (.nat ce) (.nat ke))))) ≤ valSize dv := le_trans (htail _ _) h1
-      have h3 : valSize (.pair (.nat cq) (.pair (.nat kq) (.pair (.nat ce) (.nat ke)))) ≤ valSize dv :=
-        le_trans (htail _ _) h2
-      have h4 : valSize (.pair (.nat kq) (.pair (.nat ce) (.nat ke))) ≤ valSize dv :=
-        le_trans (htail _ _) h3
-      have h5 : valSize (.pair (.nat ce) (.nat ke)) ≤ valSize dv := le_trans (htail _ _) h4
-      have := hvs_le2n ce hce_le; omega
+      rw [hdec_val]; repeat rw [valSize_pair]
+      omega
     have h6res := runsIn_boolAnd h6c1
       (runsIn_boolAnd (runsIn_natLe (runsIn_natMul h6cq h6v1) h6v5)
         (runsIn_natLe (runsIn_natMul h6ce h6v0) h6v5))
@@ -1665,46 +1757,47 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
       by_cases h1 : 6 * (q + 1) ≤ n <;> by_cases h2 : cq * cp1 ≤ 2 ^ n <;>
         by_cases h3 : ce * cp2 ≤ 2 ^ n <;> simp [he_le, h1, h2, h3, q, cp1, cp2]
     rw [hbool_eq] at h6res
-    have hfull := runsIn_letIn hcall1 (runsIn_letIn hC_ex (runsIn_letIn hcall2
-      (runsIn_letIn hcall3 (runsIn_letIn hcall4 h6res))))
-    refine runsIn_mono ?_ hfull
     have h2B : 2 ≤ B := by dsimp only [B]; have := Nat.one_le_two_pow (n := n); omega
     have h4B2 : 4 * B ≤ 4 * B2 := Nat.mul_le_mul_left 4 hBB2
-    have hpf1_le := polyFuelProg_cost_simple
-      (cn := valSize inp + 1 + valSize (.nat e) + 1) (n := e) (c := decodeRed7Const) (k := 2)
-      (A := 8) (P := B2) h1B2 (by omega) (by omega)
-      (le_trans (Nat.pow_le_pow_left (by omega : e + 1 ≤ B) 2) (by dsimp only [B2]; omega))
-    have hpf2_le := polyFuelProg_cost_simple
-      (cn := valSize inp + 1 + valSize (.nat n) + 1) (n := n) (c := 20 * qBoundConst α) (k := 2)
-      (A := 8) (P := B2) h1B2 (by omega) (by omega)
-      (le_trans (Nat.pow_le_pow_left (by omega : n + 1 ≤ B) 2) (by dsimp only [B2]; omega))
-    have hpf3_le := polyFuelProg_cost_simple
-      (cn := valSize (.nat (2 ^ n)) + 1) (n := 2 ^ n) (c := 1280) (k := 2) (A := 8) (P := B2)
-      h1B2 (by omega) (by omega) (by dsimp only [B2, B]; omega)
-    have hvs_cp1 : valSize (.nat cp1) ≤ B + 2 := by
-      have h1 : Nat.log 2 cp1 ≤ Nat.log 2 (2 ^ n + 1) :=
-        Nat.log_mono_right (cappedPow_spec (n + 1) kq (2 ^ n)).1
+    have hpf1_le' := le_trans (polyFuel2_8_cost_le
+        (cn := valSize inp + 1 + valSize (.nat e) + 1) (n := e) (c := decodeRed7Const) (P := B2)
+        h1B2 (by omega) (by omega)
+        (le_trans (Nat.pow_le_pow_left (by omega : e + 1 ≤ B) 2) (by dsimp only [B2]; omega)))
+      (Nat.add_le_add (Nat.mul_le_mul_left 9 (Nat.mul_le_mul_left _ hB2B3)) (Nat.mul_le_mul_left 200 hB2B3))
+    have hpf2_le' :
+        valSize (.nat (20 * qBoundConst α)) + 1 +
+          (2 * (valSize inp + 1 + valSize (.nat n) + 1 + valSize (.nat (n + 1)) + 1 +
+            2 * (Nat.log 2 (n + 1) + 2) + 4) + 3) +
+          valSize (.nat (20 * qBoundConst α * (n + 1) ^ 2)) + 1 ≤
+        180 * (qBoundConst α * B3) + 200 * B3 := by
+      refine le_trans (polyFuel2_8_cost_le
+          (cn := valSize inp + 1 + valSize (.nat n) + 1) (n := n) (c := 20 * qBoundConst α) (P := B2)
+          h1B2 (by omega) (by omega)
+          (le_trans (Nat.pow_le_pow_left (by omega : n + 1 ≤ B) 2) (by dsimp only [B2]; omega))) ?_
+      rw [Nat.mul_assoc 20 (qBoundConst α) B2, ← Nat.mul_assoc 9 20]
+      exact Nat.add_le_add (Nat.mul_le_mul_left 180 (Nat.mul_le_mul_left _ hB2B3))
+        (Nat.mul_le_mul_left 200 hB2B3)
+    have hpf3_le' := le_trans (polyFuelProg_cost_simple
+        (cn := valSize (.nat (2 ^ n)) + 1) (n := 2 ^ n) (c := 1280) (k := 2) (A := 8) (P := B2)
+        h1B2 (le_trans hBB2 (Nat.le_mul_of_pos_left B2 (by decide : 1 ≤ 8))) (by omega)
+        (by dsimp only [B2, B]; exact Nat.le_mul_of_pos_left _ (by decide : 1 ≤ 8)))
+      (le_trans (Nat.mul_le_mul_right B2 (by omega : 1280 * (8 + 1) + 2 * (2 * 8 + 3 * 2 * 8 + 10) + 12 ≤ 12000))
+        (Nat.mul_le_mul_left 12000 hB2B3))
+    have hvs_cp : ∀ b k, valSize (.nat (cappedPow b k (2 ^ n))) ≤ B + 2 := fun b k => by
+      have h1 : Nat.log 2 (cappedPow b k (2 ^ n)) ≤ Nat.log 2 (2 ^ n + 1) :=
+        Nat.log_mono_right (cappedPow_spec b k (2 ^ n)).1
       have h2 := log2_add_le (2 ^ n) 1
-      rw [Nat.log_pow (by omega : 1 < 2), Nat.log_one_right] at h2
+      rw [Nat.log_pow Nat.one_lt_two, Nat.log_one_right] at h2
       simp only [valSize]; omega
-    have hvs_cp2 : valSize (.nat cp2) ≤ B + 2 := by
-      have h1 : Nat.log 2 cp2 ≤ Nat.log 2 (2 ^ n + 1) :=
-        Nat.log_mono_right (cappedPow_spec (n + q + 1) ke (2 ^ n)).1
-      have h2 := log2_add_le (2 ^ n) 1
-      rw [Nat.log_pow (by omega : 1 < 2), Nat.log_one_right] at h2
-      simp only [valSize]; omega
-    have hvs_C : valSize (.nat C) ≤ B := hvs_le2n C hC_le
-    have hvs_kq : valSize (.nat kq) ≤ B := hvs_le2n kq hkq_le
-    have hvs_ke : valSize (.nat ke) ≤ B := hvs_le2n ke hke_le
+    have hvs_cp1 : valSize (.nat cp1) ≤ B + 2 := hvs_cp (n + 1) kq
+    have hvs_cp2 : valSize (.nat cp2) ≤ B + 2 := hvs_cp (n + q + 1) ke
     have hvs_q : valSize (.nat q) ≤ B := le_trans (valSize_nat_le q) (by omega)
     have hvs_q1 : valSize (.nat (q + 1)) ≤ 2 * B := le_trans (valSize_nat_le (q + 1)) (by omega)
     have hvs_6q : valSize (.nat (6 * (q + 1))) ≤ 8 * B := le_trans (valSize_nat_le _) (by omega)
     have hvs_m1 : valSize (.nat (cq * cp1)) ≤ 3 * B := by
-      have h1 := log2_mul_le cq cp1; have h2 := hvs_le2n cq hcq_le
-      simp only [valSize] at hvs_cp1 h2 ⊢; omega
+      have h1 := log2_mul_le cq cp1; simp only [valSize] at hvs_cp1 hvs_cq ⊢; omega
     have hvs_m2 : valSize (.nat (ce * cp2)) ≤ 3 * B := by
-      have h1 := log2_mul_le ce cp2; have h2 := hvs_le2n ce hce_le
-      simp only [valSize] at hvs_cp2 h2 ⊢; omega
+      have h1 := log2_mul_le ce cp2; simp only [valSize] at hvs_cp2 hvs_ce ⊢; omega
     have hvs_6 : valSize (.nat 6) ≤ 7 := valSize_nat_le 6
     have hvs_n1 : valSize (.nat (n + 1)) ≤ 2 * B := le_trans (valSize_nat_le (n + 1)) (by omega)
     have hvs_nq : valSize (.nat (n + q)) ≤ 2 * B := le_trans (valSize_nat_le _) (by omega)
@@ -1712,62 +1805,43 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
     have hvs_p2a : valSize (.pair (.nat (n + 1)) (.nat kq)) ≤ 4 * B := by rw [valSize_pair]; omega
     have hvs_p3a : valSize (.pair (.nat (n + q + 1)) (.nat ke)) ≤ 5 * B := by rw [valSize_pair]; omega
     have hdec_e2 : decodeRed7Const * (e + 1) ^ 2 ≤ decodeRed7Const * B3 :=
-      le_trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) 2))
-        (Nat.mul_le_mul_left _ hB2B3)
-    have hqb_n2 : 20 * qBoundConst α * (n + 1) ^ 2 ≤ 20 * (qBoundConst α * B3) := by
-      have h1 : 20 * qBoundConst α * (n + 1) ^ 2 ≤ 20 * qBoundConst α * B3 :=
-        le_trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) 2))
-          (Nat.mul_le_mul_left _ hB2B3)
-      simpa [Nat.mul_assoc] using h1
-    have h1280_b2 : 1280 * (2 ^ n + 1) ^ 2 ≤ 1280 * B3 := Nat.mul_le_mul_left 1280 hB2B3
-    have hpf1_b : (decodeRed7Const * (8 + 1) + 2 * (2 * 8 + 3 * 2 * 8 + 10) + 12) * B2 ≤
-        9 * (decodeRed7Const * B3) + 200 * B3 := by
-      have h1 : (decodeRed7Const * (8 + 1) + 2 * (2 * 8 + 3 * 2 * 8 + 10) + 12) * B2 ≤
-          (9 * decodeRed7Const + 200) * B3 :=
-        le_trans (Nat.mul_le_mul_right B2 (by omega)) (Nat.mul_le_mul_left _ hB2B3)
-      have h2 : (9 * decodeRed7Const + 200) * B3 = 9 * (decodeRed7Const * B3) + 200 * B3 := by ring
-      rwa [h2] at h1
-    have hpf1_le' := le_trans hpf1_le hpf1_b
-    have hpf2_b : (20 * qBoundConst α * (8 + 1) + 2 * (2 * 8 + 3 * 2 * 8 + 10) + 12) * B2 ≤
-        180 * (qBoundConst α * B3) + 200 * B3 := by
-      have h1 : (20 * qBoundConst α * (8 + 1) + 2 * (2 * 8 + 3 * 2 * 8 + 10) + 12) * B2 ≤
-          (180 * qBoundConst α + 200) * B3 :=
-        le_trans (Nat.mul_le_mul_right B2 (by omega)) (Nat.mul_le_mul_left _ hB2B3)
-      have h2 : (180 * qBoundConst α + 200) * B3 = 180 * (qBoundConst α * B3) + 200 * B3 := by ring
-      rwa [h2] at h1
-    have hpf2_le' := le_trans hpf2_le hpf2_b
-    have hpf3_le' := le_trans hpf3_le
-      (le_trans (Nat.mul_le_mul_right B2 (by omega : 1280 * (8 + 1) + 2 * (2 * 8 + 3 * 2 * 8 + 10) + 12 ≤ 12000))
-        (Nat.mul_le_mul_left 12000 hB2B3))
-    have hpe1 : progCodeSize decodeRed7Prog ≤ progCodeSize decodeRed7Prog * B3 :=
-      Nat.le_mul_of_pos_right _ h1B3
-    have hpe2 : progCodeSize (qBoundProg α) ≤ progCodeSize (qBoundProg α) * B3 :=
-      Nat.le_mul_of_pos_right _ h1B3
-    have hpe3 : progCodeSize cappedPowProg ≤ progCodeSize cappedPowProg * B3 :=
-      Nat.le_mul_of_pos_right _ h1B3
-    have hC_br_ge : progCodeSize decodeRed7Prog + progCodeSize (qBoundProg α) +
-        2 * progCodeSize cappedPowProg + 16 * decodeRed7Const + 320 * qBoundConst α + 65504 ≤
-        C_br := by
-      dsimp only [C_br, bvm99GuardConst]; omega
+      le_trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) 2)) (Nat.mul_le_mul_left _ hB2B3)
+    have hqb_n2 : 20 * qBoundConst α * (n + 1) ^ 2 ≤ 20 * (qBoundConst α * B3) :=
+      (le_trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (by omega) 2)) (Nat.mul_le_mul_left _ hB2B3)).trans_eq
+        (Nat.mul_assoc 20 (qBoundConst α) B3)
+    have h1280_B2 : 1280 * B2 ≤ 1280 * B3 := Nat.mul_le_mul_left 1280 hB2B3
     have hB_le_B3 : B ≤ B3 := le_trans hBB2 hB2B3
-    have hC_B3 : progCodeSize decodeRed7Prog * B3 + progCodeSize (qBoundProg α) * B3 +
-        2 * (progCodeSize cappedPowProg * B3) + 16 * (decodeRed7Const * B3) +
-        320 * (qBoundConst α * B3) + 65504 * B3 ≤ C_br * B3 := by
-      have hdist : (progCodeSize decodeRed7Prog + progCodeSize (qBoundProg α) +
-          2 * progCodeSize cappedPowProg + 16 * decodeRed7Const + 320 * qBoundConst α + 65504) * B3 =
-          progCodeSize decodeRed7Prog * B3 + progCodeSize (qBoundProg α) * B3 +
-          2 * (progCodeSize cappedPowProg * B3) + 16 * (decodeRed7Const * B3) +
-          320 * (qBoundConst α * B3) + 65504 * B3 := by ring
-      rw [← hdist]; exact Nat.mul_le_mul_right B3 hC_br_ge
-    clear hpf1 hcall1 hC_ex hpf2 hqb_run hcall2 h4kq hpf3 hcp1_run hcall3 h5ke hpf4 hcp2_run hcall4
-      h6c1 h6cq h6ce h6res hfull h2v0 h3v0 h3v3 h3n h3pair h4v2 h4v3 h4v4 h4n1 h4arg h5v1 h5v3
-      h5v4 h5v5 h5nq1 h5arg h6v0 h6v1 h6v2 h6v4 h6v5 h6v6 hsp hdec_val htail hvs_le2n
-      hpf1_le hpf2_le hpf3_le hpf1_b hpf2_b
-    linarith [hpf1_le', hpf2_le', hpf3_le', h1280_b2, hvs_cp1, hvs_cp2, hvs_C, hvs_kq, hvs_ke,
-      hvs_q, hvs_q1, hvs_6q, hvs_m1, hvs_m2, hvs_6, hvs_n1, hvs_nq, hvs_nq1, hvs_p2a, hvs_p3a,
-      hdec_e2, hqb_n2, hvs_e, hvs_n, hvs_cap, hvs_inp, hvs_dv, hpe1, hpe2, hpe3,
-      h1B, h1B2, h1B3, hBB2, hB2B3, hB_le_B3, hC_B3,
-      Nat.zero_le (decodeRed7Const * B3), Nat.zero_le (qBoundConst α * B3)]
+    have hc1' := runsIn_mono_r hcall1 (bvm99_call_le (kOut := 16 * (decodeRed7Const * B3) + 400 * B3)
+      h1B3 (Nat.le_mul_of_pos_right _ h1B3) hpf1_le' (by omega) hdec_e2
+      (by
+        have h12 : (9 + 3) * (decodeRed7Const * B3) ≤ 16 * (decodeRed7Const * B3) :=
+          Nat.mul_le_mul_right _ (by decide)
+        rw [Nat.add_mul] at h12; omega))
+    have hC_ex' := runsIn_mono_r hC_ex (Nat.mul_le_mul_left 64 hB_le_B3)
+    have hc2' := runsIn_mono_r hcall2 (bvm99_call_le (kOut := 320 * (qBoundConst α * B3) + 400 * B3)
+      h1B3 (Nat.le_mul_of_pos_right _ h1B3) hpf2_le' (by omega) hqb_n2
+      (by
+        have h240 : (180 + 3 * 20) * (qBoundConst α * B3) ≤ 320 * (qBoundConst α * B3) :=
+          Nat.mul_le_mul_right _ (by decide)
+        rw [Nat.add_mul, Nat.mul_assoc 3 20] at h240; omega))
+    have hc3' := runsIn_mono_r hcall3
+      (bvm99_call_le (kOut := 16500 * B3) h1B3 (Nat.le_mul_of_pos_right _ h1B3) hpf3_le' (by omega) h1280_B2 (by omega))
+    have hc4' := runsIn_mono_r hcall4
+      (bvm99_call_le (kOut := 16500 * B3) h1B3 (Nat.le_mul_of_pos_right _ h1B3) hpf3_le' (by omega) h1280_B2 (by omega))
+    have h6res' := runsIn_mono_r h6res (c' := 2000 * B3) (by
+      clear hpf1 hcall1 hC_ex hpf2 hqb_run hcall2 h4kq hpf3 hcp1_run hcall3 h5ke hpf4 hcp2_run hcall4
+        h6c1 h6cq h6ce h6res h2v0 h3v0 h3v3 h3n h3pair h4v2 h4v3 h4v4 h4n1 h4arg h5v1 h5v3
+        h5v4 h5v5 h5nq1 h5arg h6v0 h6v1 h6v2 h6v4 h6v5 h6v6 hsp hdec_val hvs_le2n
+        hpf1_le' hpf2_le' hpf3_le' hc1' hC_ex' hc2' hc3' hc4'
+      omega)
+    have hfull := runsIn_letIn hc1' (runsIn_letIn hC_ex' (runsIn_letIn hc2'
+      (runsIn_letIn hc3' (runsIn_letIn hc4' h6res'))))
+    have hC_br_ge : progCodeSize decodeRed7Prog + progCodeSize (qBoundProg α) +
+        2 * progCodeSize cappedPowProg + 16 * decodeRed7Const + 320 * qBoundConst α + 65504 ≤ C_br := by
+      dsimp only [C_br, bvm99GuardConst]; omega
+    have hC_B3 := Nat.mul_le_mul_right B3 hC_br_ge
+    simp only [Nat.add_mul, Nat.mul_assoc] at hC_B3
+    exact runsIn_mono (bvm99Guard_hthen_arith h1B3 hC_B3) hfull
   have helse : decide (e ≤ 2 ^ n) = false →
       RunsIn (fun _ => false) (.constBool false) env1 (.bool (bvm99Guard α e n)) 4 := by
     intro hne
@@ -1783,16 +1857,17 @@ theorem runsIn_bvm99GuardProg (α : ℚ) (e n : ℕ) :
   rw [hite_eq] at hite
   have htop := runsIn_letIn hcap0 hite
   refine runsIn_mono ?_ htop
+  have hvs_b : valSize (.bool (bvm99Guard α e n)) = 1 := valSize_bool _
   have hvs_e : valSize (.nat e) = Nat.log 2 e + 1 := by simp [valSize]
   have hvs_inp : valSize inp = Nat.log 2 e + 1 + valSize (.nat n) + 1 := by
     dsimp only [inp]; rw [valSize_pair, hvs_e]
-  have hmax_le : max (C_br * B3) 4 ≤ C_br * B3 + 4 := by omega
+  have hC32 : 32 ≤ bvm99GuardConst α := by dsimp only [bvm99GuardConst]; exact Nat.le_add_left 32 _
   have hCbr_add : C_br * B3 + 32 * B3 = bvm99GuardConst α * B3 := by
-    have : 32 ≤ bvm99GuardConst α := by dsimp only [bvm99GuardConst]; omega
-    dsimp only [C_br]; rw [← Nat.add_mul, Nat.sub_add_cancel this]
-  have hC32 : 32 ≤ bvm99GuardConst α := by dsimp only [bvm99GuardConst]; omega
-  have hB_le_B3 : B ≤ B3 := le_trans hBB2 hB2B3
-  nlinarith [hvs_e, hvs_inp, hvs_n, hvs_cap, hmax_le, hCbr_add, hC32, h1B3, hB_le_B3]
+    dsimp only [C_br]; rw [← Nat.add_mul, Nat.sub_add_cancel hC32]
+  rw [hvs_inp, hvs_e]
+  change _ ≤ bvm99GuardConst α * (Nat.log 2 e + B3)
+  exact bvm99Guard_htop_arith h1B3 hCbr_add (le_trans hvs_n (le_trans hBB2 hB2B3))
+    (le_trans hvs_cap (le_trans hBB2 hB2B3)) (Nat.mul_le_mul_right _ hC32)
 
 /-! ### Reusable `foldNat` Combinators and Compiled Bucket/Martingale Subroutines -/
 
@@ -1811,10 +1886,10 @@ theorem valSize_list_uniform_le (xs : List Val) (M : ℕ) (hM : ∀ v ∈ xs, va
   induction xs with
   | nil => simp [valSize]
   | cons x xs ih =>
-    rw [valSize_list_cons, List.length_cons]
+    rw [valSize_list_cons, List.length_cons, Nat.succ_mul]
     have hx := hM x (List.mem_cons_self ..)
     have htl := ih fun v hv => hM v (List.mem_cons_of_mem _ hv)
-    nlinarith
+    omega
 
 /-- Generic `foldNat` counter computing `((List.range k).filter p).length`. -/
 def foldCountProg (cntExpr predExpr : WordProg) : WordProg :=
@@ -1851,7 +1926,7 @@ theorem runsIn_foldCountProg {H : Oracle} {env : List Val} {cntExpr predExpr : W
     (by simpa [acc] using runsIn_constNat H env 0) hstep
   refine runsIn_mono ?_ hfold
   have h0 : valSize (.nat 0) = 1 := by simp [valSize]
-  have hmul : k * (cp + 2 * k + 9 + 1) = k * (cp + 2 * k + 10) := by ring
+  have hmul : k * (cp + 2 * k + 9 + 1) = k * (cp + 2 * k + 10) := by simp only [Nat.add_assoc]
   omega
 
 /-- Generic `foldNat` existential test computing `(List.range k).any p`. -/
@@ -1881,7 +1956,7 @@ theorem runsIn_foldAnyProg {H : Oracle} {env : List Val} {cntExpr predExpr : Wor
   have hfold := runsIn_foldNat_inv (fun m => .bool (acc m)) hc
     (by simpa [acc] using runsIn_constBool H env false) hstep
   refine runsIn_mono ?_ hfold
-  have hmul : k * (cp + 5 + 1) = k * (cp + 6) := by ring
+  have hmul : k * (cp + 5 + 1) = k * (cp + 6) := by simp only [Nat.add_assoc]
   omega
 
 /-- Generic `foldNat` universal test computing `(List.range k).all p`. -/
@@ -1911,7 +1986,7 @@ theorem runsIn_foldAllProg {H : Oracle} {env : List Val} {cntExpr predExpr : Wor
   have hfold := runsIn_foldNat_inv (fun m => .bool (acc m)) hc
     (by simpa [acc] using runsIn_constBool H env true) hstep
   refine runsIn_mono ?_ hfold
-  have hmul : k * (cp + 5 + 1) = k * (cp + 6) := by ring
+  have hmul : k * (cp + 5 + 1) = k * (cp + 6) := by simp only [Nat.add_assoc]
   omega
 
 /-- Generic `foldNat` word builder computing `(List.range k).map f`. -/
@@ -1945,7 +2020,7 @@ theorem runsIn_foldWordProg {H : Oracle} {env : List Val} {cntExpr bitExpr : Wor
   have hfold := runsIn_foldNat_inv (fun m => .word (acc m)) hc
     (by simpa [acc] using runsIn_nilWord H env) hstep
   refine runsIn_mono ?_ hfold
-  have hmul : k * (cb + 2 * k + 11 + 1) = k * (cb + 2 * k + 12) := by ring
+  have hmul : k * (cb + 2 * k + 11 + 1) = k * (cb + 2 * k + 12) := by simp only [Nat.add_assoc]
   omega
 
 /-- Generic `foldNat` list builder computing `(List.range k).map f`. -/
@@ -1984,14 +2059,16 @@ theorem runsIn_foldListProg {H : Oracle} {env : List Val} {cntExpr elemExpr : Wo
     have h2 := hvs_acc (i + 1) (by omega)
     have h3 := hM i hi
     have h4 : valSize (.list []) = 1 := by simp [valSize]
-    have h5 : i * (M + 1) ≤ k * (M + 1) := Nat.mul_le_mul_right _ (by omega)
-    have h6 : (i + 1) * (M + 1) ≤ (k + 1) * (M + 1) := Nat.mul_le_mul_right _ (by omega)
-    nlinarith
+    have h5 : (i + 1) * (M + 1) = i * (M + 1) + (M + 1) := by rw [Nat.add_mul, Nat.one_mul]
+    have h6 : 2 * ((i + 1) * (M + 1)) + 2 * (M + 1) ≤ 2 * (k + 1) * (M + 1) := by
+      have hmul := Nat.mul_le_mul_left 2 (Nat.mul_le_mul_right (M + 1) (by omega : i + 2 ≤ k + 1))
+      rwa [Nat.add_mul (i + 1) 1 (M + 1), Nat.one_mul, Nat.mul_add, ← Nat.mul_assoc 2 (k + 1)] at hmul
+    omega
   have hfold := runsIn_foldNat_inv (fun m => .list (acc m)) hc
     (by simpa [acc] using runsIn_nilList H env) hstep
   refine runsIn_mono ?_ hfold
   have hmul : k * (ce + 2 * (k + 1) * (M + 1) + 15 + 1) = k * (ce + 2 * (k + 1) * (M + 1) + 16) := by
-    ring
+    simp only [Nat.add_assoc]
   omega
 
 /-- Generic `foldNat` first-index finder computing `((List.range k).find? p).getD k`. -/
@@ -2078,7 +2155,7 @@ theorem runsIn_foldFindProg {H : Oracle} {env : List Val} {cntExpr predExpr : Wo
   have hlet := runsIn_letIn hc hfold
   refine runsIn_mono ?_ hlet
   have h3 : valSize (.nat k) ≤ k + 1 := valSize_nat_le k
-  have hmul : k * (cp + 4 * k + 13 + 1) = k * (cp + 4 * k + 14) := by ring
+  have hmul : k * (cp + 4 * k + 13 + 1) = k * (cp + 4 * k + 14) := by simp only [Nat.add_assoc]
   omega
 
 /-- Closed 1-argument `WordProg` computing `simQ` from `[.pair (.pair (.nat code_q)
@@ -2129,10 +2206,7 @@ theorem runsIn_simQRawProg (code_q q fq : ℕ) (x : Word) (B : ℕ)
   have hvs_p1 : valSize (.pair (.nat code_q) (.pair (.nat q) (.nat fq))) ≤ 3 * B + 5 := by
     rw [valSize_pair]; omega
   have hvs_inp : valSize inp ≤ 4 * B + 7 := by dsimp only [inp]; rw [valSize_pair]; omega
-  have hB1 : 2 * (B + 1) ≤ (B + 1) ^ 2 := by nlinarith
-  have hB2 : 2 * (B + 1) ^ 2 ≤ (B + 1) ^ 3 := by nlinarith
-  have hB_sq : 4 ≤ (B + 1) ^ 2 := by nlinarith
-  have hB_cu : 8 ≤ (B + 1) ^ 3 := by nlinarith
+  obtain ⟨hB1, hB2, _, hB_sq, hB_cu⟩ := succ_pow_chain h1B
   have hB13 : B + 1 ≤ (B + 1) ^ 3 := by omega
   have hv0 : RunsIn (fun _ => false) (.var 0) [inp] inp (valSize inp + 1) := runsIn_var_eq rfl
   have hsim := runsIn_simProg_any (runsIn_fst (runsIn_fst hv0))
@@ -2221,15 +2295,7 @@ theorem runsIn_simQRawProg (code_q q fq : ℕ) (x : Word) (B : ℕ)
           have hmem : vi ∈ vs := by
             dsimp only [vi]; rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi']
             exact List.getElem_mem hi'
-          have hmem_le : ∀ (ys : List Val), ∀ z ∈ ys, valSize z ≤ valSize (.list ys) := fun ys => by
-            induction ys with
-            | nil => intro _ hz; cases hz
-            | cons y ys ihy =>
-              intro z hz; rw [valSize_list_cons]
-              rcases List.mem_cons.mp hz with rfl | htl
-              · omega
-              · exact le_trans (ihy z htl) (by omega)
-          exact le_trans (hmem_le vs vi hmem) hvs_vs
+          exact le_trans (valSize_mem_list_le vs vi hmem) hvs_vs
         let envS2 := vi :: envS
         have hs2v0 : RunsIn (fun _ => false) (.var 0) envS2 vi (valSize vi + 1) := runsIn_var_eq rfl
         have hweq := runsIn_binop (op := .wordEq) hs2v0 hs2v0
@@ -2259,15 +2325,7 @@ theorem runsIn_simQRawProg (code_q q fq : ℕ) (x : Word) (B : ℕ)
           have hj' : j < vs.length := lt_of_lt_of_le hj (min_le_left _ _)
           have hmem : vs.getD j (.nat 0) ∈ vs := by
             rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj']; exact List.getElem_mem hj'
-          have hmem_le : ∀ (ys : List Val), ∀ z ∈ ys, valSize z ≤ valSize (.list ys) := fun ys => by
-            induction ys with
-            | nil => intro _ hz; cases hz
-            | cons y ys ihy =>
-              intro z hz; rw [valSize_list_cons]
-              rcases List.mem_cons.mp hz with rfl | htl
-              · omega
-              · exact le_trans (ihy z htl) (by omega)
-          have hle1 := le_trans (hmem_le vs _ hmem) hvs_vs
+          have hle1 := le_trans (valSize_mem_list_le vs _ hmem) hvs_vs
           cases hgj : vs.getD j (.nat 0) with
           | word w => rw [hgj] at hle1; exact hle1
           | nat _ | bool _ | rat _ | pair _ _ | list _ => simp [Val.toWord, valSize]; omega)
@@ -2292,15 +2350,13 @@ theorem runsIn_simQRawProg (code_q q fq : ℕ) (x : Word) (B : ℕ)
         exact le_trans (valSize_nat_le _) (by omega)
       have hvs_lvs : valSize (.nat vs.length) ≤ B + 1 := le_trans (valSize_nat_le _) (by omega)
       have hvs_t : valSize (.bool true) = 1 := valSize_bool true
-      have hB4 : 4 * (B + 1) ≤ (B + 1) ^ 3 := by nlinarith
+      have hB4 : 4 * (B + 1) ≤ (B + 1) ^ 3 := by
+        rw [Nat.pow_succ]; exact Nat.mul_le_mul_right _ hB_sq
       have hk_mul : k * (10 * B + 20 + 2 * (k + 1) * (B + 1) + 16) ≤ 40 * (B + 1) ^ 3 := by
         have h1 : 2 * (k + 1) * (B + 1) ≤ 2 * (B + 1) ^ 2 := by
-          calc 2 * (k + 1) * (B + 1) ≤ 2 * (B + 1) * (B + 1) :=
-                Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 2 (by omega))
-            _ = 2 * (B + 1) ^ 2 := by ring
-        have h2 : 10 * B + 20 + 2 * (k + 1) * (B + 1) + 16 ≤ 40 * (B + 1) ^ 2 := by omega
-        calc k * _ ≤ (B + 1) * (40 * (B + 1) ^ 2) := Nat.mul_le_mul (by omega) h2
-          _ = 40 * (B + 1) ^ 3 := by ring
+          rw [Nat.pow_two, ← Nat.mul_assoc]
+          exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 2 (by omega))
+        exact len_mul_sq_le (by omega : k ≤ B + 1) (by omega)
       clear hsim h1v0 h1v0' hsnd1 h2v0 h2v2 hcons0 hlen0 hlt0 hq2 hl2 hcnt hf_step hfl
       omega
     | nat n' | bool b' | word w' | rat q' | pair a' b' =>
@@ -2466,18 +2522,13 @@ theorem runsIn_dedupFilterProg (keepShort : Bool) (m : ℕ) (qs : List Word) (B 
         · exact hih.2 y h1
         · simp only [List.mem_singleton] at h2; subst h2; exact hwy _ (List.getElem_mem hk')
       · exact ⟨Nat.le_succ_of_le hih.1, hih.2⟩
-  have hvs_qs : valSize (.list (qs.map Val.word)) ≤ (B + 1) ^ 2 := by
-    have := valSize_wordList_le qs B hwy; nlinarith
+  have hvs_qs : valSize (.list (qs.map Val.word)) ≤ (B + 1) ^ 2 := valSize_wordList_sq_le hql hwy
   have hvs_m : valSize (.nat m) ≤ B + 1 := le_trans (valSize_nat_le m) (by omega)
   have hvs_km : valSize (.pair (.bool keepShort) (.nat m)) ≤ B + 3 := by
     rw [valSize_pair, valSize_bool]; omega
   have hvs_inp : valSize inp ≤ (B + 1) ^ 2 + B + 4 := by
     dsimp only [inp]; rw [valSize_pair]; omega
-  have hB1 : 2 * (B + 1) ≤ (B + 1) ^ 2 := by nlinarith
-  have hB2 : 2 * (B + 1) ^ 2 ≤ (B + 1) ^ 3 := by nlinarith
-  have hB3 : 2 * (B + 1) ^ 3 ≤ (B + 1) ^ 4 := by nlinarith
-  have hB_sq : 4 ≤ (B + 1) ^ 2 := by nlinarith
-  have hB_cu : 8 ≤ (B + 1) ^ 3 := by nlinarith
+  obtain ⟨hB1, hB2, hB3, hB_sq, hB_cu⟩ := succ_pow_chain h1B
   have hstep : ∀ i < qs.length,
       RunsIn (fun _ => false)
         (.letIn (.binop .listGet (.var 0) (.unop .snd (.var 2)))
@@ -2497,17 +2548,14 @@ theorem runsIn_dedupFilterProg (keepShort : Bool) (m : ℕ) (qs : List Word) (B 
     have hy_len : y.length ≤ B := hwy y (List.getElem_mem hi)
     have hacc_i := hacc_props i (le_of_lt hi)
     have hacc_len : (acc i).length ≤ i := hacc_i.1
-    have hvs_acc : valSize (.list ((acc i).map Val.word)) ≤ (B + 1) ^ 2 := by
-      have := valSize_wordList_le (acc i) B hacc_i.2; nlinarith
+    have hvs_acc : valSize (.list ((acc i).map Val.word)) ≤ (B + 1) ^ 2 :=
+      valSize_wordList_sq_le (le_trans hacc_len (by omega)) hacc_i.2
     let envS := [Val.nat i, Val.list ((acc i).map Val.word), inp]
     have hv0 : RunsIn (fun _ => false) (.var 0) envS (.nat i) (valSize (.nat i) + 1) :=
       runsIn_var_eq rfl
     have hv2 : RunsIn (fun _ => false) (.var 2) envS inp (valSize inp + 1) := runsIn_var_eq rfl
     have hget := runsIn_listGet hv0 (runsIn_snd hv2)
-    have hget_eq : (qs.map Val.word).getD i (.nat 0) = .word y := by
-      have hi' : i < (qs.map Val.word).length := by simpa using hi
-      simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi', y]
-    rw [hget_eq] at hget
+    rw [map_word_getElem_eq (by simpa using hi)] at hget
     let envL := Val.word y :: envS
     have hlv0 : RunsIn (fun _ => false) (.var 0) envL (.word y) (valSize (.word y) + 1) :=
       runsIn_var_eq rfl
@@ -2534,10 +2582,7 @@ theorem runsIn_dedupFilterProg (keepShort : Bool) (m : ℕ) (qs : List Word) (B 
             (valSize (.list ((acc i).map Val.word)) + 1) := runsIn_var_eq rfl
         have hgj := runsIn_listGet hjv0 hjv4
         have hj' : j < (acc i).length := by simpa using hj
-        have hgj_eq : ((acc i).map Val.word).getD j (.nat 0) = .word ((acc i).getD j []) := by
-          have h1 : j < ((acc i).map Val.word).length := by simpa using hj'
-          simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, List.getElem?_eq_getElem hj']
-        rw [hgj_eq] at hgj
+        rw [map_word_getD_eq hj'] at hgj
         refine runsIn_mono ?_ (runsIn_wordEq hgj hjv2)
         have hvs_j : valSize (.nat j) ≤ B + 1 := le_trans (valSize_nat_le j) (by omega)
         have hvs_y : valSize (.word y) ≤ B + 1 := by simp [valSize]; omega
@@ -2559,7 +2604,9 @@ theorem runsIn_dedupFilterProg (keepShort : Bool) (m : ℕ) (qs : List Word) (B 
       | false =>
         by_contra hne
         have htr : (List.range (acc i).length).any hasP = true := by
-          cases h : (List.range (acc i).length).any hasP <;> simp_all
+          cases h : (List.range (acc i).length).any hasP
+          · exact False.elim (hne h)
+          · rfl
         rw [List.any_eq_true] at htr
         rcases htr with ⟨j, hj, hjeq⟩
         have hj' := List.mem_range.mp hj
@@ -2587,6 +2634,7 @@ theorem runsIn_dedupFilterProg (keepShort : Bool) (m : ℕ) (qs : List Word) (B 
     refine runsIn_mono ?_ hlet
     have hvs_i : valSize (.nat i) ≤ B + 1 := le_trans (valSize_nat_le i) (by omega)
     have hvs_y : valSize (.word y) ≤ B + 1 := by simp [valSize]; omega
+    have hvs_qsi : valSize (.word qs[i]) ≤ B + 1 := hvs_y
     have hvs_yl : valSize (.nat y.length) ≤ B + 1 := le_trans (valSize_nat_le _) (by omega)
     have hvs_al : valSize (.nat ((acc i).map Val.word).length) ≤ B + 1 := by
       simp only [List.length_map]; exact le_trans (valSize_nat_le _) (by omega)
@@ -2599,11 +2647,8 @@ theorem runsIn_dedupFilterProg (keepShort : Bool) (m : ℕ) (qs : List Word) (B 
     have hvs_b : valSize (.bool keepShort) = 1 := valSize_bool _
     have hlen_acc : ((acc i).map Val.word).length ≤ B := by simp; omega
     have hscan_mul : ((acc i).map Val.word).length * (4 * (B + 1) ^ 2 + 8 * B + 20 + 6) ≤
-        16 * (B + 1) ^ 3 := by
-      have h1 : 4 * (B + 1) ^ 2 + 8 * B + 20 + 6 ≤ 16 * (B + 1) ^ 2 := by nlinarith
-      calc ((acc i).map Val.word).length * _ ≤ (B + 1) * (16 * (B + 1) ^ 2) :=
-            Nat.mul_le_mul (by omega) h1
-        _ = 16 * (B + 1) ^ 3 := by ring
+        16 * (B + 1) ^ 3 :=
+      len_mul_sq_le (by omega) (by omega)
     clear hv0 hv2 hget hlv0 hlv2 hlv3 hpy hscan hcond happ hite hlet
     omega
   have hv0 : RunsIn (fun _ => false) (.var 0) [inp] inp (valSize inp + 1) := runsIn_var_eq rfl
@@ -2621,11 +2666,8 @@ theorem runsIn_dedupFilterProg (keepShort : Bool) (m : ℕ) (qs : List Word) (B 
   refine runsIn_mono ?_ hfold
   have hvs_ql : valSize (.nat (qs.map Val.word).length) ≤ B + 1 := by
     simp only [List.length_map]; exact le_trans (valSize_nat_le _) (by omega)
-  have hql_mul : (qs.map Val.word).length * (32 * (B + 1) ^ 3 + 1) ≤ 33 * (B + 1) ^ 4 := by
-    have h1 : 32 * (B + 1) ^ 3 + 1 ≤ 33 * (B + 1) ^ 3 := by nlinarith
-    calc (qs.map Val.word).length * _ ≤ (B + 1) * (33 * (B + 1) ^ 3) :=
-          Nat.mul_le_mul (by simp; omega) h1
-      _ = 33 * (B + 1) ^ 4 := by ring
+  have hql_mul : (qs.map Val.word).length * (32 * (B + 1) ^ 3 + 1) ≤ 33 * (B + 1) ^ 4 :=
+    len_mul_cu_le (by simp; omega) (by omega)
   clear hv0 hcnt hfold hstep
   omega
 
@@ -2651,15 +2693,10 @@ theorem runsIn_wordListEqProg (xs ys : List Word) (B : ℕ) (h1B : 1 ≤ B)
       [.pair (.list (xs.map Val.word)) (.list (ys.map Val.word))]
       (.bool (decide (xs = ys))) (32 * (B + 1) ^ 3) := by
   set inp : Val := .pair (.list (xs.map Val.word)) (.list (ys.map Val.word))
-  have hvs_x : valSize (.list (xs.map Val.word)) ≤ (B + 1) ^ 2 := by
-    have := valSize_wordList_le xs B hxs; nlinarith
-  have hvs_y : valSize (.list (ys.map Val.word)) ≤ (B + 1) ^ 2 := by
-    have := valSize_wordList_le ys B hys; nlinarith
-  have hvs_inp : valSize inp ≤ 2 * (B + 1) ^ 2 + 2 := by dsimp only [inp]; rw [valSize_pair]; nlinarith
-  have hB1 : 2 * (B + 1) ≤ (B + 1) ^ 2 := by nlinarith
-  have hB2 : 2 * (B + 1) ^ 2 ≤ (B + 1) ^ 3 := by nlinarith
-  have hB_sq : 4 ≤ (B + 1) ^ 2 := by nlinarith
-  have hB_cu : 8 ≤ (B + 1) ^ 3 := by nlinarith
+  have hvs_x : valSize (.list (xs.map Val.word)) ≤ (B + 1) ^ 2 := valSize_wordList_sq_le hxl hxs
+  have hvs_y : valSize (.list (ys.map Val.word)) ≤ (B + 1) ^ 2 := valSize_wordList_sq_le hyl hys
+  have hvs_inp : valSize inp ≤ 2 * (B + 1) ^ 2 + 2 := by dsimp only [inp]; rw [valSize_pair]; omega
+  obtain ⟨hB1, hB2, _, hB_sq, hB_cu⟩ := succ_pow_chain h1B
   have hv0 : RunsIn (fun _ => false) (.var 0) [inp] inp (valSize inp + 1) := runsIn_var_eq rfl
   have hcond := runsIn_natEq (runsIn_listLen (runsIn_fst hv0)) (runsIn_listLen (runsIn_snd hv0))
   have hite := runsIn_ite hcond
@@ -2678,13 +2715,7 @@ theorem runsIn_wordListEqProg (xs ys : List Word) (B : ℕ) (h1B : 1 ≤ B)
           have hiy : i < ys.length := hle ▸ hi'
           have hgx := runsIn_listGet hsv0 (runsIn_fst hsv2)
           have hgy := runsIn_listGet hsv0 (runsIn_snd hsv2)
-          have hgx_eq : (xs.map Val.word).getD i (.nat 0) = .word (xs.getD i []) := by
-            have h1 : i < (xs.map Val.word).length := by simpa using hi'
-            simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, List.getElem?_eq_getElem hi']
-          have hgy_eq : (ys.map Val.word).getD i (.nat 0) = .word (ys.getD i []) := by
-            have h1 : i < (ys.map Val.word).length := by simpa using hiy
-            simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, List.getElem?_eq_getElem hiy]
-          rw [hgx_eq] at hgx; rw [hgy_eq] at hgy
+          rw [map_word_getD_eq hi'] at hgx; rw [map_word_getD_eq hiy] at hgy
           refine runsIn_mono ?_ (runsIn_wordEq hgx hgy)
           have hvs_i : valSize (.nat i) ≤ B + 1 := le_trans (valSize_nat_le i) (by omega)
           have hvs_xi : valSize (.word (xs.getD i [])) ≤ B + 1 := by
@@ -2695,7 +2726,7 @@ theorem runsIn_wordListEqProg (xs ys : List Word) (B : ℕ) (h1B : 1 ≤ B)
             have hm : ys.getD i [] ∈ ys := by
               rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hiy]; exact List.getElem_mem hiy
             have := hys _ hm; simp only [valSize]; omega
-          nlinarith)
+          omega)
       have hall_eq : (List.range (xs.map Val.word).length).all p = decide (xs = ys) := by
         rw [List.length_map]
         by_cases heq : xs = ys
@@ -2726,11 +2757,8 @@ theorem runsIn_wordListEqProg (xs ys : List Word) (B : ℕ) (h1B : 1 ≤ B)
   have hvs_yl : valSize (.nat (ys.map Val.word).length) ≤ B + 1 := by
     simp only [List.length_map]; exact le_trans (valSize_nat_le _) (by omega)
   have hvs_f : valSize (.bool false) = 1 := valSize_bool false
-  have hmul : (xs.map Val.word).length * (8 * (B + 1) ^ 2 + 16 + 6) ≤ 14 * (B + 1) ^ 3 := by
-    have h1 : 8 * (B + 1) ^ 2 + 16 + 6 ≤ 14 * (B + 1) ^ 2 := by nlinarith
-    calc (xs.map Val.word).length * _ ≤ (B + 1) * (14 * (B + 1) ^ 2) :=
-          Nat.mul_le_mul (by simp; omega) h1
-      _ = 14 * (B + 1) ^ 3 := by ring
+  have hmul : (xs.map Val.word).length * (8 * (B + 1) ^ 2 + 16 + 6) ≤ 14 * (B + 1) ^ 3 :=
+    len_mul_sq_le (by simp; omega) (by omega)
   have hmax_le : max (valSize inp + 1 + valSize (.list (xs.map Val.word)) + 1 +
       valSize (.nat (xs.map Val.word).length) + 1 + 2 +
       (xs.map Val.word).length * (8 * (B + 1) ^ 2 + 16 + 6) + 1) 2 ≤
@@ -2852,9 +2880,9 @@ theorem runsIn_combineAnswersProg (m : ℕ) (qs : List Word) (zMask uMask B : �
   let p2b : Val := .pair (.nat zMask) (.nat uMask)
   let p2 : Val := .pair p2a p2b
   let inp : Val := .pair p1 p2
-  have hvs_q : valSize vq ≤ (B + 1) ^ 2 := by have := valSize_wordList_le qs B hwy; nlinarith
-  have hvs_s : valSize vs ≤ (B + 1) ^ 2 := by have := valSize_wordList_le qs_s B hw_s; nlinarith
-  have hvs_l : valSize vl ≤ (B + 1) ^ 2 := by have := valSize_wordList_le qs_l B hw_l; nlinarith
+  have hvs_q : valSize vq ≤ (B + 1) ^ 2 := valSize_wordList_sq_le hql hwy
+  have hvs_s : valSize vs ≤ (B + 1) ^ 2 := valSize_wordList_sq_le hqsl hw_s
+  have hvs_l : valSize vl ≤ (B + 1) ^ 2 := valSize_wordList_sq_le hqll hw_l
   have hvs_m : valSize (.nat m) ≤ B + 1 := le_trans (valSize_nat_le m) (by omega)
   have hvs_z : valSize (.nat zMask) ≤ B + 1 := by simp [valSize]; omega
   have hvs_u : valSize (.nat uMask) ≤ B + 1 := by simp [valSize]; omega
@@ -2864,11 +2892,7 @@ theorem runsIn_combineAnswersProg (m : ℕ) (qs : List Word) (zMask uMask B : �
   have hvs_p2 : valSize p2 ≤ 2 * (B + 1) ^ 2 + 2 * B + 5 := by dsimp only [p2]; rw [valSize_pair]; omega
   have hvs_inp : valSize inp ≤ 3 * (B + 1) ^ 2 + 3 * B + 8 := by dsimp only [inp]; rw [valSize_pair]; omega
   simp only [inp, p1, p2, p2a, p2b, vq, vs, vl] at hvs_q hvs_s hvs_l hvs_p1 hvs_p2a hvs_p2b hvs_p2 hvs_inp
-  have hB1 : 2 * (B + 1) ≤ (B + 1) ^ 2 := by nlinarith
-  have hB2 : 2 * (B + 1) ^ 2 ≤ (B + 1) ^ 3 := by nlinarith
-  have hB3 : 2 * (B + 1) ^ 3 ≤ (B + 1) ^ 4 := by nlinarith
-  have hB_sq : 4 ≤ (B + 1) ^ 2 := by nlinarith
-  have hB_cu : 8 ≤ (B + 1) ^ 3 := by nlinarith
+  obtain ⟨hB1, hB2, hB3, hB_sq, hB_cu⟩ := succ_pow_chain h1B
   let f : ℕ → Bool := fun i =>
     let y := qs.getD i []
     if y.length ≤ m then maskBit zMask (qs_s.idxOf y) else maskBit uMask (qs_l.idxOf y)
@@ -2887,10 +2911,7 @@ theorem runsIn_combineAnswersProg (m : ℕ) (qs : List Word) (zMask uMask B : �
         runsIn_var_eq rfl
       have hsv2 : RunsIn (fun _ => false) (.var 2) envS inp (valSize inp + 1) := runsIn_var_eq rfl
       have hget := runsIn_listGet hsv0 (runsIn_snd (runsIn_fst hsv2))
-      have hget_eq : (qs.map Val.word).getD i (.nat 0) = .word y := by
-        have h1 : i < (qs.map Val.word).length := by simpa using hi'
-        simp [y, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, List.getElem?_eq_getElem hi']
-      rw [hget_eq] at hget
+      rw [map_word_getD_eq hi'] at hget
       let envL := Val.word y :: envS
       have hlv0 : RunsIn (fun _ => false) (.var 0) envL (.word y) (valSize (.word y) + 1) :=
         runsIn_var_eq rfl
@@ -2943,11 +2964,7 @@ theorem runsIn_combineAnswersProg (m : ℕ) (qs : List Word) (zMask uMask B : �
             have hjv3 : RunsIn (fun _ => false) (.var 3) envJ (.word y) (valSize (.word y) + 1) := runsIn_var_eq rfl
             have hjv6 : RunsIn (fun _ => false) (.var 6) envJ inp (valSize inp + 1) := runsIn_var_eq rfl
             have hgj := runsIn_listGet hjv0 (hgetL hjv6)
-            have hgj_eq : (tgt.map Val.word).getD j (.nat 0) = .word (tgt.getD j []) := by
-              rw [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_eq_getElem hj',
-                Option.map_some, Option.getD_some, List.getD_eq_getElem?_getD,
-                List.getElem?_eq_getElem hj', Option.getD_some]
-            rw [hgj_eq] at hgj
+            rw [map_word_getD_eq hj'] at hgj
             refine runsIn_mono ?_ (runsIn_wordEq hgj hjv3)
             have h1 : valSize (.nat j) ≤ B + 1 := le_trans (valSize_nat_le j) (by omega)
             have h2 : valSize (.word y) ≤ B + 1 := by simp only [valSize]; omega
@@ -2956,7 +2973,7 @@ theorem runsIn_combineAnswersProg (m : ℕ) (qs : List Word) (zMask uMask B : �
                 rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj', Option.getD_some]
                 exact List.getElem_mem hj'
               have := htw _ hm'; simp only [valSize]; omega
-            clear hv0 hcnt hsv0 hsv2 hget hlv0 hlv3 hcond hgetL hjv0 hjv3 hjv6 hgj hgj_eq f hwy
+            clear hv0 hcnt hsv0 hsv2 hget hlv0 hlv3 hcond hgetL hjv0 hjv3 hjv6 hgj f hwy
               hw_s hw_l htw
             simp only [inp, p1, p2, p2a, p2b, vq, vs, vl]; omega)
         have hidx_eq : ((List.range (tgt.map Val.word).length).find?
@@ -2969,10 +2986,7 @@ theorem runsIn_combineAnswersProg (m : ℕ) (qs : List Word) (zMask uMask B : �
         have h3 : (tgt.map Val.word).length *
             (24 * (B + 1) ^ 2 + 4 * (tgt.map Val.word).length + 14) ≤ 32 * (B + 1) ^ 3 := by
           clear hv0 hcnt hsv0 hsv2 hget hlv0 hlv3 hcond hgetL hff hidx_eq f hwy hw_s hw_l htw
-          have ha : 24 * (B + 1) ^ 2 + 4 * (tgt.map Val.word).length + 14 ≤ 32 * (B + 1) ^ 2 := by omega
-          calc (tgt.map Val.word).length * _ ≤ (B + 1) * (32 * (B + 1) ^ 2) :=
-                Nat.mul_le_mul (Nat.le_succ_of_le h2) ha
-            _ = 32 * (B + 1) ^ 3 := by ring
+          exact len_mul_sq_le (Nat.le_succ_of_le h2) (by omega)
         clear hv0 hcnt hsv0 hsv2 hget hlv0 hlv3 hcond hgetL hff hidx_eq f hwy hw_s hw_l htw
         simp only [inp, p1, p2, p2a, p2b, vq, vs, vl]; omega
       have hfind_s := hfind_gen true
@@ -2992,11 +3006,12 @@ theorem runsIn_combineAnswersProg (m : ℕ) (qs : List Word) (zMask uMask B : �
       refine runsIn_mono ?_ hlet
       have h1 : valSize (.nat i) ≤ B + 1 := le_trans (valSize_nat_le i) (by omega)
       have h2 : valSize (.word y) ≤ B + 1 := by simp only [valSize]; omega
+      have h2' : valSize (.word (qs.getD i [])) ≤ B + 1 := h2
       have h3 : valSize (.nat y.length) ≤ B + 1 := le_trans (valSize_nat_le _) (by omega)
       have h4 : qs_s.idxOf y ≤ B := le_trans List.idxOf_le_length hqsl
       have h5 : qs_l.idxOf y ≤ B := le_trans List.idxOf_le_length hqll
       clear hv0 hcnt hsv0 hsv2 hget hlv0 hlv3 hcond hfind_gen hfind_s hfind_l hite hlet hval_eq
-        hget_eq f hwy hw_s hw_l
+        f hwy hw_s hw_l
       simp only [inp, p1, p2, p2a, p2b, vq, vs, vl]
       omega)
   have hres_eq : (List.range (qs.map Val.word).length).map f =
@@ -3015,11 +3030,8 @@ theorem runsIn_combineAnswersProg (m : ℕ) (qs : List Word) (zMask uMask B : �
   have h1 : valSize (.nat (qs.map Val.word).length) ≤ B + 1 :=
     le_trans (valSize_nat_le _) (Nat.succ_le_succ hqlen)
   have hmul : (qs.map Val.word).length *
-      (80 * (B + 1) ^ 3 + 2 * (qs.map Val.word).length + 12) ≤ 96 * (B + 1) ^ 4 := by
-    have ha : 80 * (B + 1) ^ 3 + 2 * (qs.map Val.word).length + 12 ≤ 96 * (B + 1) ^ 3 := by omega
-    calc (qs.map Val.word).length * _ ≤ (B + 1) * (96 * (B + 1) ^ 3) :=
-          Nat.mul_le_mul (Nat.le_succ_of_le hqlen) ha
-      _ = 96 * (B + 1) ^ 4 := by ring
+      (80 * (B + 1) ^ 3 + 2 * (qs.map Val.word).length + 12) ≤ 96 * (B + 1) ^ 4 :=
+    len_mul_cu_le (Nat.le_succ_of_le hqlen) (by omega)
   simp only [inp, p1, p2, p2a, p2b, vq, vs, vl]
   omega
 
@@ -3110,8 +3122,7 @@ theorem runsIn_querySubsetMartProg (qs : List Word) (P : (Fin qs.length → Bool
   let vq : Val := .list (qs.map Val.word)
   let p1 : Val := .pair vq (.word truthBits)
   let inp : Val := .pair p1 (.word w)
-  have hvs_q : valSize vq ≤ (B + 1) ^ 2 := by
-    have := valSize_wordList_le qs B hwy; nlinarith
+  have hvs_q : valSize vq ≤ (B + 1) ^ 2 := valSize_wordList_sq_le (le_trans (nat_le_two_pow k) h2q) hwy
   have hvs_tb : valSize (.word truthBits) ≤ B + 1 := by simp [valSize]; omega
   have hvs_p1 : valSize p1 ≤ (B + 1) ^ 2 + B + 2 := by dsimp only [p1]; rw [valSize_pair]; omega
   have hvs_w : valSize (.word w) = w.length + 1 := by simp [valSize]
@@ -3120,17 +3131,9 @@ theorem runsIn_querySubsetMartProg (qs : List Word) (P : (Fin qs.length → Bool
   have hvs_wtn : ∀ y ∈ qs, valSize (.nat (wordToNat y)) ≤ B + 2 := fun y hy => by
     have hb := (wordToNat_bounds y).2
     have hyl := hwy y hy
-    have hpow : 2 ^ (y.length + 1) ≤ 2 ^ (B + 1) := Nat.pow_le_pow_right (by omega) (by omega)
-    have hlog : Nat.log 2 (wordToNat y) ≤ B + 1 := by
-      have hle : wordToNat y ≤ 2 ^ (B + 1) := by omega
-      have := Nat.log_mono_right (b := 2) hle
-      rwa [Nat.log_pow (by omega : 1 < 2)] at this
-    simp only [valSize]; omega
-  have hB1 : 2 * (B + 1) ≤ (B + 1) ^ 2 := by nlinarith
-  have hB2 : 2 * (B + 1) ^ 2 ≤ (B + 1) ^ 3 := by nlinarith
-  have hB3 : 2 * (B + 1) ^ 3 ≤ (B + 1) ^ 4 := by nlinarith
-  have hB_sq : 4 ≤ (B + 1) ^ 2 := by nlinarith
-  have hB_cu : 8 ≤ (B + 1) ^ 3 := by nlinarith
+    have hpow : 2 ^ (y.length + 1) ≤ 2 ^ (B + 1) := Nat.pow_le_pow_right Nat.one_lt_two.le (by omega)
+    exact le_trans (valSize_nat_le_of_le_pow (n := B + 1) (by omega)) (by omega)
+  obtain ⟨hB1, hB2, hB3, hB_sq, hB_cu⟩ := succ_pow_chain h1B
   -- Step 1: `knownBits`
   let kbFn : ℕ → Bool := fun j => decide (wordToNat (qs.getD j []) < w.length)
   let knownBits : Word := (List.range k).map kbFn
@@ -3144,10 +3147,7 @@ theorem runsIn_querySubsetMartProg (qs : List Word) (P : (Fin qs.length → Bool
         runsIn_var_eq rfl
       have hjv2 : RunsIn (fun _ => false) (.var 2) envJ inp (valSize inp + 1) := runsIn_var_eq rfl
       have hgj := runsIn_listGet hjv0 (runsIn_fst (runsIn_fst hjv2))
-      have hgj_eq : (qs.map Val.word).getD j (.nat 0) = .word (qs.getD j []) := by
-        have h1 : j < (qs.map Val.word).length := by simpa using hj'
-        simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, List.getElem?_eq_getElem hj']
-      rw [hgj_eq] at hgj
+      rw [map_word_getD_eq hj'] at hgj
       refine runsIn_mono ?_ (runsIn_natLt (runsIn_wordToNat hgj) (runsIn_wordLen (runsIn_snd hjv2)))
       have hm : qs.getD j [] ∈ qs := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj']; exact List.getElem_mem hj'
@@ -3175,10 +3175,7 @@ theorem runsIn_querySubsetMartProg (qs : List Word) (P : (Fin qs.length → Bool
         runsIn_var_eq rfl
       have hjv3 : RunsIn (fun _ => false) (.var 3) envJ inp (valSize inp + 1) := runsIn_var_eq rfl
       have hgj := runsIn_listGet hjv0 (runsIn_fst (runsIn_fst hjv3))
-      have hgj_eq : (qs.map Val.word).getD j (.nat 0) = .word (qs.getD j []) := by
-        have h1 : j < (qs.map Val.word).length := by simpa using hj'
-        simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h1, List.getElem?_eq_getElem hj']
-      rw [hgj_eq] at hgj
+      rw [map_word_getD_eq hj'] at hgj
       refine runsIn_mono ?_ (runsIn_wordGet (runsIn_wordToNat hgj) (runsIn_snd hjv3))
       have hm : qs.getD j [] ∈ qs := by
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hj']; exact List.getElem_mem hj'
@@ -3205,7 +3202,8 @@ theorem runsIn_querySubsetMartProg (qs : List Word) (P : (Fin qs.length → Bool
       have hmv4 : RunsIn (fun _ => false) (.var 4) envM inp (valSize inp + 1) := runsIn_var_eq rfl
       refine runsIn_mono ?_ (runsIn_wordGet hmv0 (runsIn_snd (runsIn_fst hmv4)))
       have h1 : valSize (.nat m) ≤ B + 1 := le_trans (valSize_nat_le m) (by omega)
-      nlinarith)
+      clear hv0 hkb hab h1v1 h2v2 hmv0 hmv4
+      simp only [inp, p1, vq] at *; omega)
   have htot_eq : ((List.range truthBits.length).filter (fun m => truthBits.getD m false)).length =
       total := by
     dsimp only [total]
@@ -3325,10 +3323,29 @@ theorem runsIn_querySubsetMartProg (qs : List Word) (P : (Fin qs.length → Bool
           have h2 : valSize (.nat (qs.map Val.word).length) ≤ B + 1 := by
             simp only [List.length_map]; exact le_trans (valSize_nat_le _) (by omega)
           have hmul : (qs.map Val.word).length * (12 * B + 56 + 6) ≤ 24 * (B + 1) ^ 2 := by
-            have hb : (qs.map Val.word).length ≤ B := by simp; omega
-            have h1' : 12 * B + 56 + 6 ≤ 24 * (B + 1) + 38 := by omega
+            have hk_le' : (qs.map Val.word).length ≤ B := by simp; omega
+            have hk_le_pow : 2 ^ k ≤ B := h2q
             clear hv0 hkb hab htot hisz h1v1 h2v2 h3v0 h3v3 hkn h4v4 hmv0 hmv6 htb_m hall
-            nlinarith
+            rcases (by omega : B = 1 ∨ B = 2 ∨ B = 3 ∨ 4 ≤ B) with rfl | rfl | rfl | h4
+            · have hk0 : k = 0 := by
+                rcases Nat.eq_zero_or_pos k with h0 | hpos
+                · exact h0
+                · have : 2 ^ 1 ≤ 2 ^ k := Nat.pow_le_pow_right Nat.one_lt_two.le hpos; omega
+              have hql0 : (qs.map Val.word).length = 0 := by simp [k] at hk0; simp [hk0]
+              rw [hql0]; omega
+            · have hk1 : k ≤ 1 := by
+                by_contra hgt
+                have : 2 ^ 2 ≤ 2 ^ k := Nat.pow_le_pow_right Nat.one_lt_two.le (by omega); omega
+              have hql1 : (qs.map Val.word).length ≤ 1 := by simpa [k] using hk1
+              exact le_trans (Nat.mul_le_mul_right _ hql1) (by omega)
+            · have hk1 : k ≤ 1 := by
+                by_contra hgt
+                have : 2 ^ 2 ≤ 2 ^ k := Nat.pow_le_pow_right Nat.one_lt_two.le (by omega); omega
+              have hql1 : (qs.map Val.word).length ≤ 1 := by simpa [k] using hk1
+              exact le_trans (Nat.mul_le_mul_right _ hql1) (by omega)
+            · have hprod := Nat.mul_le_mul (by omega : (qs.map Val.word).length ≤ B + 1)
+                (by omega : 12 * B + 56 + 6 ≤ 24 * (B + 1))
+              rwa [Nat.mul_left_comm (B + 1) 24 (B + 1), ← Nat.pow_two] at hprod
           clear hv0 hkb hab htot hisz h1v1 h2v2 h3v0 h3v3 hkn h4v4 hmv0 hmv6 htb_m hall
           simp only [inp, p1, vq] at *
           omega)
@@ -3411,20 +3428,15 @@ theorem runsIn_querySubsetMartProg (qs : List Word) (P : (Fin qs.length → Bool
     unfold queryKnownCount; exact le_trans (Finset.card_le_univ _) (by simp [k])
   have hmc_le : querySubsetCount qs P w ≤ B := by
     unfold querySubsetCount
-    have : (Finset.univ.filter fun u : Fin qs.length → Bool =>
-        P u = true ∧ ∀ j : Fin qs.length, wordToNat qs[j] < w.length →
-          u j = w.getD (wordToNat qs[j]) false).card ≤ Fintype.card (Fin k → Bool) :=
-      Finset.card_le_univ _
-    simp only [Fintype.card_pi, Fintype.card_bool, Finset.prod_const, Finset.card_univ,
-      Fintype.card_fin] at this
-    exact le_trans this h2q
+    have hcard : (Finset.univ.filter fun u : Fin qs.length → Bool => P u = true ∧
+        ∀ j : Fin qs.length, wordToNat qs[j] < w.length → u j = w.getD (wordToNat qs[j]) false).card ≤
+        Fintype.card (Fin k → Bool) := Finset.card_le_univ _
+    simp only [Fintype.card_pi, Fintype.card_bool, Finset.prod_const, Finset.card_univ, Fintype.card_fin] at hcard
+    exact le_trans hcard h2q
   have hvs_tot : valSize (.nat total) ≤ B + 1 := le_trans (valSize_nat_le _) (by omega)
-  have hvs_kn : valSize (.nat (queryKnownCount qs w)) ≤ B + 1 :=
-    le_trans (valSize_nat_le _) (by omega)
-  have hvs_mc : valSize (.nat (querySubsetCount qs P w)) ≤ B + 1 :=
-    le_trans (valSize_nat_le _) (by omega)
-  have hvs_2kn : valSize (.nat (2 ^ queryKnownCount qs w)) ≤ B + 1 := by
-    rw [valSize_nat_pow2]; omega
+  have hvs_kn : valSize (.nat (queryKnownCount qs w)) ≤ B + 1 := le_trans (valSize_nat_le _) (by omega)
+  have hvs_mc : valSize (.nat (querySubsetCount qs P w)) ≤ B + 1 := le_trans (valSize_nat_le _) (by omega)
+  have hvs_2kn : valSize (.nat (2 ^ queryKnownCount qs w)) ≤ B + 1 := by rw [valSize_nat_pow2]; omega
   have hvs_rnat : ∀ m ≤ B, valSize (.rat (m : ℚ)) ≤ B + 3 := fun m hm => by
     simp only [valSize, Rat.num_natCast, Rat.den_natCast, Int.natAbs_natCast, Nat.log_one_right]
     have := log2_le_self m; omega
@@ -3442,53 +3454,39 @@ theorem runsIn_querySubsetMartProg (qs : List Word) (P : (Fin qs.length → Bool
     simp only [List.length_map]; exact le_trans (valSize_nat_le _) (by omega)
   have hvs_tbl : valSize (.nat truthBits.length) ≤ B + 1 := le_trans (valSize_nat_le _) (by omega)
   have hvs_1 : valSize (.nat 1) = 1 := by simp [valSize]
-  have h_kb_mul : (qs.map Val.word).length *
-      (6 * (B + 1) ^ 2 + 4 * w.length + 12 * B + 32 + 2 * (qs.map Val.word).length + 12) ≤
-      24 * (B + 1) ^ 3 + 4 * ((B + 1) * w.length) := by
+  have h_kb_mul : (qs.map Val.word).length * (6 * (B + 1) ^ 2 + 4 * w.length + 12 * B + 32 +
+      2 * (qs.map Val.word).length + 12) ≤ 24 * (B + 1) ^ 3 + 4 * ((B + 1) * w.length) := by
     have hlen : (qs.map Val.word).length ≤ B := by simp; omega
-    have h1 : 6 * (B + 1) ^ 2 + 12 * B + 32 + 2 * (qs.map Val.word).length + 12 ≤ 24 * (B + 1) ^ 2 := by
-      omega
-    have h2 : (qs.map Val.word).length ≤ B + 1 := by omega
-    calc (qs.map Val.word).length * _
-        = (qs.map Val.word).length * (6 * (B + 1) ^ 2 + 12 * B + 32 +
-            2 * (qs.map Val.word).length + 12) +
-          (qs.map Val.word).length * (4 * w.length) := by ring
-      _ ≤ (B + 1) * (24 * (B + 1) ^ 2) + (B + 1) * (4 * w.length) :=
-          Nat.add_le_add (Nat.mul_le_mul h2 h1) (Nat.mul_le_mul_right _ h2)
-      _ = 24 * (B + 1) ^ 3 + 4 * ((B + 1) * w.length) := by ring
-  have h_tot_mul : truthBits.length *
-      (4 * (B + 1) ^ 2 + 2 * w.length + 12 * B + 20 + 2 * truthBits.length + 10) ≤
-      20 * (B + 1) ^ 3 + 2 * ((B + 1) * w.length) := by
-    have h1 : 4 * (B + 1) ^ 2 + 12 * B + 20 + 2 * truthBits.length + 10 ≤ 20 * (B + 1) ^ 2 := by
-      omega
-    calc truthBits.length * _
-        = truthBits.length * (4 * (B + 1) ^ 2 + 12 * B + 20 + 2 * truthBits.length + 10) +
-          truthBits.length * (2 * w.length) := by ring
-      _ ≤ (B + 1) * (20 * (B + 1) ^ 2) + (B + 1) * (2 * w.length) :=
-          Nat.add_le_add (Nat.mul_le_mul (by omega) h1) (Nat.mul_le_mul_right _ (by omega))
-      _ = 20 * (B + 1) ^ 3 + 2 * ((B + 1) * w.length) := by ring
+    have h1 := len_mul_sq_add_w_le (L := (qs.map Val.word).length) (A := 6 * (B + 1) ^ 2 +
+      12 * B + 32 + 2 * (qs.map Val.word).length + 12) (W := 4 * w.length) (C := 24) (B := B)
+      (by omega) (by omega)
+    rw [Nat.mul_left_comm (B + 1) 4 w.length] at h1
+    have h2 : 6 * (B + 1) ^ 2 + 4 * w.length + 12 * B + 32 + 2 * (qs.map Val.word).length + 12 ≤
+        6 * (B + 1) ^ 2 + 12 * B + 32 + 2 * (qs.map Val.word).length + 12 + 4 * w.length := by omega
+    exact le_trans (Nat.mul_le_mul_left _ h2) h1
+  have h_tot_mul : truthBits.length * (4 * (B + 1) ^ 2 + 2 * w.length + 12 * B + 20 +
+      2 * truthBits.length + 10) ≤ 20 * (B + 1) ^ 3 + 2 * ((B + 1) * w.length) := by
+    have h1 := len_mul_sq_add_w_le (L := truthBits.length) (A := 4 * (B + 1) ^ 2 + 12 * B + 20 +
+      2 * truthBits.length + 10) (W := 2 * w.length) (C := 20) (B := B) (by omega) (by omega)
+    rw [Nat.mul_left_comm (B + 1) 2 w.length] at h1
+    have h2 : 4 * (B + 1) ^ 2 + 2 * w.length + 12 * B + 20 + 2 * truthBits.length + 10 ≤
+        4 * (B + 1) ^ 2 + 12 * B + 20 + 2 * truthBits.length + 10 + 2 * w.length := by omega
+    exact le_trans (Nat.mul_le_mul_left _ h2) h1
   have h_kn_mul : (qs.map Val.word).length * (4 * B + 12 + 2 * (qs.map Val.word).length + 10) ≤
       16 * (B + 1) ^ 3 := by
     have hlen : (qs.map Val.word).length ≤ B := by simp; omega
-    have h1 : 4 * B + 12 + 2 * (qs.map Val.word).length + 10 ≤ 16 * (B + 1) ^ 2 := by omega
-    calc (qs.map Val.word).length * _ ≤ (B + 1) * (16 * (B + 1) ^ 2) :=
-          Nat.mul_le_mul (by omega) h1
-      _ = 16 * (B + 1) ^ 3 := by ring
-  have h_mc_mul : truthBits.length *
-      (36 * (B + 1) ^ 2 + 2 * w.length + 32 + 2 * truthBits.length + 10) ≤
-      56 * (B + 1) ^ 3 + 2 * ((B + 1) * w.length) := by
-    have h1 : 36 * (B + 1) ^ 2 + 32 + 2 * truthBits.length + 10 ≤ 56 * (B + 1) ^ 2 := by omega
-    calc truthBits.length * _
-        = truthBits.length * (36 * (B + 1) ^ 2 + 32 + 2 * truthBits.length + 10) +
-          truthBits.length * (2 * w.length) := by ring
-      _ ≤ (B + 1) * (56 * (B + 1) ^ 2) + (B + 1) * (2 * w.length) :=
-          Nat.add_le_add (Nat.mul_le_mul (by omega) h1) (Nat.mul_le_mul_right _ (by omega))
-      _ = 56 * (B + 1) ^ 3 + 2 * ((B + 1) * w.length) := by ring
+    exact len_mul_sq_le (L := (qs.map Val.word).length) (B := B) (by omega) (by omega)
+  have h_mc_mul : truthBits.length * (36 * (B + 1) ^ 2 + 2 * w.length + 32 +
+      2 * truthBits.length + 10) ≤ 56 * (B + 1) ^ 3 + 2 * ((B + 1) * w.length) := by
+    have h1 := len_mul_sq_add_w_le (L := truthBits.length) (A := 36 * (B + 1) ^ 2 + 32 +
+      2 * truthBits.length + 10) (W := 2 * w.length) (C := 56) (B := B) (by omega) (by omega)
+    rw [Nat.mul_left_comm (B + 1) 2 w.length] at h1
+    have h2 : 36 * (B + 1) ^ 2 + 2 * w.length + 32 + 2 * truthBits.length + 10 ≤
+        36 * (B + 1) ^ 2 + 32 + 2 * truthBits.length + 10 + 2 * w.length := by omega
+    exact le_trans (Nat.mul_le_mul_left _ h2) h1
   have hw_le : w.length ≤ (B + 1) * w.length := Nat.le_mul_of_pos_left _ (by omega)
-  have hBw_exp : 32 * (B + 1) * (w.length + 1) = 32 * ((B + 1) * w.length) + 32 * (B + 1) := by ring
-  clear hvs_rnat
-  simp only [inp, p1, vq] at *
-  rw [hBw_exp]
-  omega
+  have hBw_exp : 32 * (B + 1) * (w.length + 1) = 32 * ((B + 1) * w.length) + 32 * (B + 1) := by
+    rw [Nat.mul_add, Nat.mul_one, Nat.mul_assoc]
+  clear hvs_rnat; simp only [inp, p1, vq] at *; rw [hBw_exp]; omega
 
 end PNP.BvM99BucketCompilerCore
