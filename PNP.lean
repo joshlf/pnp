@@ -80,6 +80,7 @@ import PNP.APC1RandomizedComplexity
 import PNP.APC1WitnessingAndPPLS
 import PNP.APC1WitnessingCore
 import PNP.APC2HigherApproxCounting
+import PNP.AV18KasteleynPlanarNCMatchingCore
 import PNP.AW85IteratedSimplificationCore
 import PNP.AW85KWiseRestrictionCore
 import PNP.AW85SubexpAC0DerandTheorem
@@ -946,6 +947,7 @@ import PNP.ExtractorFromPRGTrevisan01Atlas
 import PNP.ExtractorNumeral
 import PNP.FGIPRTWBoundedSPExpLowerBounds
 import PNP.FGIPRTWStabbingToCuttingPlanesSim
+import PNP.FGT16BipartiteQuasiNCMatchingCore
 import PNP.FHL16SeparationAndKSemCP
 import PNP.FK09ExactLearningToExpNPTheorem
 import PNP.FK09LearningModelsCore
@@ -2007,6 +2009,7 @@ import PNP.QuantumOneWayCommGKKRW08Atlas
 import PNP.QuantumPinskerSDPEntropyCore
 import PNP.QuantumPolyMethodBBCMW01Atlas
 import PNP.QuantumSymmetricCommRazborov03Atlas
+import PNP.QuasiNCMatchingAndIsolationAtlas
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
 import PNP.QueryTFNPAndProofDualityCore
@@ -2254,6 +2257,7 @@ import PNP.SM73ExtendedRegexCore
 import PNP.SM73NonElementaryLowerBoundTheorem
 import PNP.SM73NonElementaryYardstickCore
 import PNP.SOToQBFTranslation
+import PNP.ST17LaminarBlossomIsolationCore
 import PNP.STConnMonotoneDepthLowerBound
 import PNP.STConnMonotoneKWGameCore
 import PNP.STV01HardnessAmpAndPRGTheorem

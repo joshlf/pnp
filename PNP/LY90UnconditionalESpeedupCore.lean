@@ -408,6 +408,42 @@ theorem evalWordProg_sim_none {pC pI pB : WordProg} {x yC yI yB : Word}
     hbud, ↓reduceDIte, hS]
   exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
 
+private theorem ewId (x : Word) : evalWordProg 1 .id x = some (x, 1) :=
+  evalWordProg_id x (le_refl 1)
+
+private theorem ewConst {w : Word} (x : Word) (t : Nat := w.length + 1)
+    (ht : w.length + 1 ≤ t := by omega) :
+    evalWordProg t (.const w) x = some (w, w.length + 1) :=
+  evalWordProg_const w x ht
+
+private theorem ewConst2 (a b : Bool) (x : Word) :
+    evalWordProg 3 (.const [a, b]) x = some ([a, b], 3) :=
+  evalWordProg_const [a, b] x (le_refl 3)
+
+private theorem ewPairL_enc {p : WordProg} {x y a b : Word} {f s F : Nat}
+    (h : evalWordProg f p x = some (y, s)) (heq : y = encPair a b := by rfl)
+    (hF : max f (s + y.length + 1) ≤ F := by omega) :
+    evalWordProg F (.pairL p) x = some (a, s + y.length + 1) := by
+  subst heq; simpa only [pairLeft_encPair] using evalWordProg_pairL h hF
+
+private theorem ewPairR_enc {p : WordProg} {x y a b : Word} {f s F : Nat}
+    (h : evalWordProg f p x = some (y, s)) (heq : y = encPair a b := by rfl)
+    (hF : max f (s + y.length + 1) ≤ F := by omega) :
+    evalWordProg F (.pairR p) x = some (b, s + y.length + 1) := by
+  subst heq; simpa only [pairRight_encPair] using evalWordProg_pairR h hF
+
+private theorem ewTail {p : WordProg} {x : Word} {b : Bool} {tl : Word} {f s F : Nat}
+    (h : evalWordProg f p x = some (b :: tl, s)) (hF : max f (s + 1) ≤ F := by omega) :
+    evalWordProg F (.tail p) x = some (tl, s + 1) :=
+  evalWordProg_tail h hF
+
+private theorem ewNotBool {p : WordProg} {x : Word} {b : Bool} {tl : Word} {f s F : Nat}
+    (h : evalWordProg f p x = some (b :: tl, s)) (hF : max f (s + 3) ≤ F := by omega) :
+    evalWordProg F (notBoolProg p) x = some ([!b], s + 3) := by
+  have h1 := evalWordProg_notBoolProg h hF
+  have hb : (!toBool (b :: tl)) = !b := by cases b <;> rfl
+  rwa [hb] at h1
+
 /-- `WordProg` loop body deciding strict inequality `a < b` on unary pairs
 `true :: encPair (natToUnary a) (natToUnary b)`. -/
 def ltUnaryStepProg : WordProg :=
@@ -434,151 +470,85 @@ private theorem evalWordProg_ltUnaryStep (a b : Nat) {F : Nat}
           | 0, _ + 1 => [false, true]
           | _ + 1, 0 => [false, false]
           | a' + 1, b' + 1 => true :: encPair (natToUnary a') (natToUnary b'), s) := by
-  set u := natToUnary a
-  set v := natToUnary b
-  set p := encPair u v
+  let u := natToUnary a
+  let v := natToUnary b
+  let p := encPair u v
   have hp_len : p.length = 2 * a + 1 + b := by simp [p, u, v]
-  have ht0 : evalWordProg F (.tail .id) (true :: p) = some (p, 2) := by
-    unfold evalWordProg
-    rw [embedProg, embedProg, evalOracleProg, evalOracleProg]
-    have h1 : guardSteps F 1 (true :: p) = some (true :: p, 1) :=
-      guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-    simp only [h1]
-    exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-  have hpl : ∀ M, p.length + 2 ≤ M → evalWordProg M (.pairL .id) p = some (u, p.length + 2) := by
-    intro M hM; unfold evalWordProg
-    rw [embedProg, embedProg, evalOracleProg, evalOracleProg]
-    have h1 : guardSteps M 1 p = some (p, 1) := guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-    simp only [h1]
-    exact guardSteps_eq_some.mpr ⟨by omega, by simp [p], by omega⟩
-  have hpr : ∀ M, p.length + 2 ≤ M → evalWordProg M (.pairR .id) p = some (v, p.length + 2) := by
-    intro M hM; unfold evalWordProg
-    rw [embedProg, embedProg, evalOracleProg, evalOracleProg]
-    have h1 : guardSteps M 1 p = some (p, 1) := guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-    simp only [h1]
-    exact guardSteps_eq_some.mpr ⟨by omega, by simp [p], by omega⟩
+  have ht0 := ewTail (ewId (true :: p)) (F := 2)
+  have hpl : ∀ M, p.length + 2 ≤ M → evalWordProg M (.pairL .id) p = some (u, 1 + p.length + 1) :=
+    fun M hM => ewPairL_enc (ewId p) rfl (F := M)
+  have hpr : ∀ M, p.length + 2 ≤ M → evalWordProg M (.pairR .id) p = some (v, 1 + p.length + 1) :=
+    fun M hM => ewPairR_enc (ewId p) rfl (F := M)
   cases a with
   | zero =>
       have hu : u = [] := rfl
       cases b with
       | zero =>
           have hv : v = [] := rfl
-          refine ⟨2 + ((p.length + 2) + ((p.length + 2) + 3 + 1) + 1), by omega, ?_⟩
-          unfold evalWordProg at ht0 ⊢
-          rw [ltUnaryStepProg, embedProg, evalOracleProg]; simp only [ht0]
-          have hl1 := hpl (F - 2) (by omega); unfold evalWordProg at hl1
-          rw [embedProg, evalOracleProg]; simp only [hl1, hu]
-          have hr1 := hpr (F - 2 - (p.length + 2) - 1) (by omega); unfold evalWordProg at hr1
-          rw [embedProg, evalOracleProg]; simp only [hr1, hv]
-          rw [embedProg, evalOracleProg]
-          have hc : guardSteps (F - 2 - (p.length + 2) - 1 - (p.length + 2) - 1)
-              (([false, false] : Word).length + 1) [false, false] = some ([false, false], 3) :=
-            guardSteps_eq_some.mpr ⟨by simp; omega, rfl, rfl⟩
-          simp only [hc]
-          have hb1 : guardSteps (F - 2 - (p.length + 2) - 1) ((p.length + 2) + 3 + 1)
-              [false, false] = some ([false, false], (p.length + 2) + 3 + 1) :=
-            guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-          simp only [hb1]
-          have hb2 : guardSteps (F - 2) ((p.length + 2) + ((p.length + 2) + 3 + 1) + 1)
-              [false, false] = some ([false, false], (p.length + 2) + ((p.length + 2) + 3 + 1) + 1) :=
-            guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-          simp only [hb2]
-          exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
+          refine ⟨_, And.symm ⟨by
+            rw [ltUnaryStepProg]
+            exact evalWordProg_comp (F := F) ht0
+              (evalWordProg_branch_nil (F := F - 2) (hu ▸ hpl (p.length + 2) (le_refl _))
+                (evalWordProg_branch_nil (F := F - 2 - (1 + p.length + 1) - 1)
+                  (hv ▸ hpr (p.length + 2) (le_refl _)) (ewConst2 false false p) (by omega)) (by omega))
+              (by omega), by omega⟩⟩
       | succ b' =>
           have hv : v = true :: natToUnary b' := by simp [v, natToUnary, List.replicate_succ]
-          refine ⟨2 + ((p.length + 2) + ((p.length + 2) + 3 + 1) + 1), by omega, ?_⟩
-          unfold evalWordProg at ht0 ⊢
-          rw [ltUnaryStepProg, embedProg, evalOracleProg]; simp only [ht0]
-          have hl1 := hpl (F - 2) (by omega); unfold evalWordProg at hl1
-          rw [embedProg, evalOracleProg]; simp only [hl1, hu]
-          have hr1 := hpr (F - 2 - (p.length + 2) - 1) (by omega); unfold evalWordProg at hr1
-          rw [embedProg, evalOracleProg]; simp only [hr1, hv]
-          rw [embedProg, evalOracleProg]
-          have hc : guardSteps (F - 2 - (p.length + 2) - 1 - (p.length + 2) - 1)
-              (([false, true] : Word).length + 1) [false, true] = some ([false, true], 3) :=
-            guardSteps_eq_some.mpr ⟨by simp; omega, rfl, rfl⟩
-          simp only [hc]
-          have hb1 : guardSteps (F - 2 - (p.length + 2) - 1) ((p.length + 2) + 3 + 1)
-              [false, true] = some ([false, true], (p.length + 2) + 3 + 1) :=
-            guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-          simp only [hb1]
-          have hb2 : guardSteps (F - 2) ((p.length + 2) + ((p.length + 2) + 3 + 1) + 1)
-              [false, true] = some ([false, true], (p.length + 2) + ((p.length + 2) + 3 + 1) + 1) :=
-            guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-          simp only [hb2]
-          exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
+          refine ⟨_, And.symm ⟨by
+            rw [ltUnaryStepProg]
+            exact evalWordProg_comp (F := F) ht0
+              (evalWordProg_branch_nil (F := F - 2) (hu ▸ hpl (p.length + 2) (le_refl _))
+                (evalWordProg_branch_true (F := F - 2 - (1 + p.length + 1) - 1)
+                  (hv ▸ hpr (p.length + 2) (le_refl _)) (ewConst2 false true p) (by omega)) (by omega))
+              (by omega), by omega⟩⟩
   | succ a' =>
       have hu : u = true :: natToUnary a' := by simp [u, natToUnary, List.replicate_succ]
       cases b with
       | zero =>
           have hv : v = [] := rfl
-          refine ⟨2 + ((p.length + 2) + ((p.length + 2) + 3 + 1) + 1), by omega, ?_⟩
-          unfold evalWordProg at ht0 ⊢
-          rw [ltUnaryStepProg, embedProg, evalOracleProg]; simp only [ht0]
-          have hl1 := hpl (F - 2) (by omega); unfold evalWordProg at hl1
-          rw [embedProg, evalOracleProg]; simp only [hl1, hu]
-          have hr1 := hpr (F - 2 - (p.length + 2) - 1) (by omega); unfold evalWordProg at hr1
-          rw [embedProg, evalOracleProg]; simp only [hr1, hv]
-          rw [embedProg, evalOracleProg]
-          have hc : guardSteps (F - 2 - (p.length + 2) - 1 - (p.length + 2) - 1)
-              (([false, false] : Word).length + 1) [false, false] = some ([false, false], 3) :=
-            guardSteps_eq_some.mpr ⟨by simp; omega, rfl, rfl⟩
-          simp only [hc]
-          have hb1 : guardSteps (F - 2 - (p.length + 2) - 1) ((p.length + 2) + 3 + 1)
-              [false, false] = some ([false, false], (p.length + 2) + 3 + 1) :=
-            guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-          simp only [hb1]
-          have hb2 : guardSteps (F - 2) ((p.length + 2) + ((p.length + 2) + 3 + 1) + 1)
-              [false, false] = some ([false, false], (p.length + 2) + ((p.length + 2) + 3 + 1) + 1) :=
-            guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-          simp only [hb2]
-          exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
+          refine ⟨_, And.symm ⟨by
+            rw [ltUnaryStepProg]
+            exact evalWordProg_comp (F := F) ht0
+              (evalWordProg_branch_true (F := F - 2) (hu ▸ hpl (p.length + 2) (le_refl _))
+                (evalWordProg_branch_nil (F := F - 2 - (1 + p.length + 1) - 1)
+                  (hv ▸ hpr (p.length + 2) (le_refl _)) (ewConst2 false false p) (by omega)) (by omega))
+              (by omega), by omega⟩⟩
       | succ b' =>
           have hv : v = true :: natToUnary b' := by simp [v, natToUnary, List.replicate_succ]
-          set F3 := F - 2 - (p.length + 2) - 1 - (p.length + 2) - 1
-          have htlL : evalWordProg (p.length + 3) (.tail (.pairL .id)) p =
-              some (natToUnary a', p.length + 3) := by
-            have h1 := hpl (p.length + 3) (by omega)
-            unfold evalWordProg at h1 ⊢
-            rw [embedProg, evalOracleProg]; simp only [h1, hu]
-            exact guardSteps_eq_some.mpr ⟨by omega, rfl, by omega⟩
-          have htlR : evalWordProg (p.length + 3) (.tail (.pairR .id)) p =
-              some (natToUnary b', p.length + 3) := by
-            have h1 := hpr (p.length + 3) (by omega)
-            unfold evalWordProg at h1 ⊢
-            rw [embedProg, evalOracleProg]; simp only [h1, hv]
-            exact guardSteps_eq_some.mpr ⟨by omega, rfl, by omega⟩
-          have hmk_b : 2 * (p.length + 3) + (p.length + 3) +
-              5 * (natToUnary a').length + (natToUnary b').length + 5 ≤ F3 := by
-            simp only [natToUnary_length]; omega
-          obtain ⟨smk, hsmk, hmk⟩ := evalWordProg_mkPairProg htlL htlR hmk_b
-          simp only [natToUnary_length] at hsmk
-          refine ⟨2 + ((p.length + 2) + ((p.length + 2) + (smk + 1) + 1) + 1), by omega, ?_⟩
-          unfold evalWordProg at ht0 hmk ⊢
-          dsimp only [F3] at hmk
-          rw [ltUnaryStepProg, embedProg, evalOracleProg]; simp only [ht0]
-          have hl1 := hpl (F - 2) (by omega); unfold evalWordProg at hl1
-          rw [embedProg, evalOracleProg]; simp only [hl1, hu]
-          have hr1 := hpr (F - 2 - (p.length + 2) - 1) (by omega); unfold evalWordProg at hr1
-          rw [embedProg, evalOracleProg]; simp only [hr1, hv]
-          rw [embedProg, evalOracleProg]; simp only [hmk]
-          have hc : guardSteps (F - 2 - (p.length + 2) - 1 - (p.length + 2) - 1) (smk + 1)
-              (true :: encPair (natToUnary a') (natToUnary b')) =
-              some (true :: encPair (natToUnary a') (natToUnary b'), smk + 1) :=
-            guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-          simp only [hc]
-          have hb1 : guardSteps (F - 2 - (p.length + 2) - 1) ((p.length + 2) + (smk + 1) + 1)
-              (true :: encPair (natToUnary a') (natToUnary b')) =
-              some (true :: encPair (natToUnary a') (natToUnary b'), (p.length + 2) + (smk + 1) + 1) :=
-            guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-          simp only [hb1]
-          have hb2 : guardSteps (F - 2) ((p.length + 2) + ((p.length + 2) + (smk + 1) + 1) + 1)
-              (true :: encPair (natToUnary a') (natToUnary b')) =
-              some (true :: encPair (natToUnary a') (natToUnary b'),
-                (p.length + 2) + ((p.length + 2) + (smk + 1) + 1) + 1) :=
-            guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-          simp only [hb2]
-          exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
+          have htlL := ewTail (hu ▸ hpl (p.length + 2) (le_refl _)) (F := 1 + p.length + 2)
+          have htlR := ewTail (hv ▸ hpr (p.length + 2) (le_refl _)) (F := 1 + p.length + 2)
+          set Fmk := 2 * (1 + p.length + 2) + (1 + p.length + 2) +
+            5 * (natToUnary a').length + (natToUnary b').length + 5
+          obtain ⟨smk, hsmk, hmk⟩ := evalWordProg_mkPairProg htlL htlR (F := Fmk) (le_refl _)
+          have hsmk_le : smk ≤ Fmk := evalWordProg_steps_le hmk
+          have hFmk_le : Fmk ≤ 3 * p.length + 5 * a' + b' + 14 := by
+            dsimp only [Fmk]; simp only [natToUnary_length]; omega
+          have hcons := evalWordProg_cons (F := Fmk + 1) true hmk (by omega)
+          refine ⟨_, And.symm ⟨by
+            rw [ltUnaryStepProg]
+            exact evalWordProg_comp (F := F) ht0
+              (evalWordProg_branch_true (F := F - 2) (hu ▸ hpl (p.length + 2) (le_refl _))
+                (evalWordProg_branch_true (F := F - 2 - (1 + p.length + 1) - 1)
+                  (hv ▸ hpr (p.length + 2) (le_refl _)) hcons (by omega)) (by omega))
+              (by omega), by omega⟩⟩
+
+private theorem ltUnary_step_le (a b : Nat) :
+    16 * a + 10 * b + 37 ≤ 36 * (a + 1) * (a + b + 1) + 4 := by
+  have h1 : 16 * a + 10 * b + 37 ≤ 36 * (a + b + 1) + 4 := by omega
+  have h2 : (a + b + 1) ≤ (a + 1) * (a + b + 1) := Nat.le_mul_of_pos_left _ (Nat.succ_pos a)
+  have h3 : 36 * (a + b + 1) ≤ 36 * ((a + 1) * (a + b + 1)) := Nat.mul_le_mul_left 36 h2
+  rw [← Nat.mul_assoc] at h3; omega
+
+private theorem ltUnary_rec_le (a b : Nat) :
+    36 * (a + 1) * (a + b + 1) + 4 + (16 * (a + 1) + 10 * (b + 1) + 36) ≤
+      36 * (a + 2) * (a + b + 3) + 4 := by
+  have h1 : 36 * (a + 2) * (a + b + 3) =
+      36 * (a + 1) * (a + b + 1) + 36 * (2 * (a + 1) + (a + b + 1) + 2) := by
+    rw [show a + 2 = (a + 1) + 1 by omega, show a + b + 3 = (a + b + 1) + 2 by omega,
+      Nat.mul_assoc 36, Nat.add_mul, Nat.mul_add, Nat.mul_add, Nat.one_mul,
+      Nat.mul_assoc 36, Nat.mul_add]
+    omega
+  omega
 
 /-- Exact evaluation of `ltUnaryProg` on `encPair (natToUnary a) (natToUnary b)` in
 `≤ 40 * (a + 1) * (a + b + 2)` steps. -/
@@ -595,72 +565,51 @@ theorem evalWordProg_ltUnaryProg (a b : Nat) {F : Nat}
     induction a with
     | zero =>
         intro b M hM
-        have hM0 : M ≠ 0 := by nlinarith
-        have hstep_b : 16 * 0 + 10 * b + 35 ≤ M - 1 := by
-          have : 16 * 0 + 10 * b + 35 + 1 ≤ M := by nlinarith
-          omega
+        have hstep_b : 16 * 0 + 10 * b + 35 ≤ M - 1 := by have := ltUnary_step_le 0 b; omega
         obtain ⟨s1, hs1, h1⟩ := evalWordProg_ltUnaryStep 0 b (F := M - 1) hstep_b
         cases b with
         | zero =>
-            have h1_le : 1 + s1 + 1 ≤ M := by nlinarith
-            have h2 : evalWordProg (M - 1 - s1) (.iter ltUnaryStepProg) [false, false] =
-                some ([false, false], 1) :=
-              evalWordProg_iter_false _ _ (by omega)
-            refine ⟨1 + s1 + 1, by nlinarith, ?_⟩
-            unfold evalWordProg at h1 h2 ⊢
-            rw [embedProg, evalOracleProg]; simp only [hM0, ↓reduceDIte, h1]
-            rw [embedProg] at h2; simp only [h2]
-            exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
+            have h2 := evalWordProg_iter_false ltUnaryStepProg [false] (F := 1) (le_refl 1)
+            refine ⟨1 + s1 + 1, by have := ltUnary_step_le 0 0; omega, evalWordProg_iter_true h1 h2 (by omega)⟩
         | succ b' =>
-            have h1_le : 1 + s1 + 1 ≤ M := by nlinarith
-            have h2 : evalWordProg (M - 1 - s1) (.iter ltUnaryStepProg) [false, true] =
-                some ([false, true], 1) :=
-              evalWordProg_iter_false _ _ (by omega)
-            refine ⟨1 + s1 + 1, by nlinarith, ?_⟩
-            unfold evalWordProg at h1 h2 ⊢
-            rw [embedProg, evalOracleProg]; simp only [hM0, ↓reduceDIte, h1]
-            rw [embedProg] at h2; simp only [h2]
-            exact guardSteps_eq_some.mpr ⟨by omega, by simp, rfl⟩
+            have h2 := evalWordProg_iter_false ltUnaryStepProg [true] (F := 1) (le_refl 1)
+            refine ⟨1 + s1 + 1, by have := ltUnary_step_le 0 (b' + 1); omega, evalWordProg_iter_true h1 h2 (by omega)⟩
     | succ a' ih =>
         intro b M hM
-        have hM0 : M ≠ 0 := by nlinarith
         have hstep_b : 16 * (a' + 1) + 10 * b + 35 ≤ M - 1 := by
-          have : 16 * (a' + 1) + 10 * b + 35 + 1 ≤ M := by nlinarith
-          omega
+          have := ltUnary_step_le (a' + 1) b; omega
         obtain ⟨s1, hs1, h1⟩ := evalWordProg_ltUnaryStep (a' + 1) b (F := M - 1) hstep_b
         cases b with
         | zero =>
-            have h1_le : 1 + s1 + 1 ≤ M := by nlinarith
-            have h2 : evalWordProg (M - 1 - s1) (.iter ltUnaryStepProg) [false, false] =
-                some ([false, false], 1) :=
-              evalWordProg_iter_false _ _ (by omega)
-            refine ⟨1 + s1 + 1, by nlinarith, ?_⟩
-            unfold evalWordProg at h1 h2 ⊢
-            rw [embedProg, evalOracleProg]; simp only [hM0, ↓reduceDIte, h1]
-            rw [embedProg] at h2; simp only [h2]
-            exact guardSteps_eq_some.mpr ⟨by omega, by simp, rfl⟩
+            have hs : 16 * (a' + 1) + 10 * 0 + 37 ≤ 36 * (a' + 1 + 1) * (a' + 1 + 0 + 1) + 4 :=
+              ltUnary_step_le (a' + 1) 0
+            have h2 := evalWordProg_iter_false ltUnaryStepProg [false] (F := 1) (le_refl 1)
+            refine ⟨1 + s1 + 1, by omega, evalWordProg_iter_true (F := M) h1 h2 (by omega)⟩
         | succ b' =>
-            have hrem_b : 36 * (a' + 1) * (a' + b' + 1) + 4 ≤ M - 1 - s1 := by
-              have : 36 * (a' + 1) * (a' + b' + 1) + 4 + 1 + s1 ≤ M := by nlinarith
-              omega
+            dsimp only at h1
+            have hrec : 36 * (a' + 1) * (a' + b' + 1) + 4 + (16 * (a' + 1) + 10 * (b' + 1) + 36) ≤
+                36 * (a' + 1 + 1) * (a' + 1 + (b' + 1) + 1) + 4 := by
+              rw [show a' + 1 + 1 = a' + 2 by omega, show a' + 1 + (b' + 1) + 1 = a' + b' + 3 by omega]
+              exact ltUnary_rec_le a' b'
+            have hrem_b : 36 * (a' + 1) * (a' + b' + 1) + 4 ≤ M - 1 - s1 := by omega
             obtain ⟨s2, hs2, h2⟩ := ih b' (M - 1 - s1) hrem_b
-            refine ⟨1 + s1 + s2, by nlinarith, ?_⟩
-            unfold evalWordProg at h1 h2 ⊢
-            rw [embedProg, evalOracleProg]; simp only [hM0, ↓reduceDIte, h1]
-            rw [embedProg] at h2; simp only [h2]
-            exact guardSteps_eq_some.mpr ⟨by nlinarith, by simp, rfl⟩
-  have hc : evalWordProg 2 (.cons true .id) (encPair (natToUnary a) (natToUnary b)) =
-      some (true :: encPair (natToUnary a) (natToUnary b), 2) :=
-    evalWordProg_cons true (evalWordProg_id (F := 1) _ (le_refl 1)) (by decide)
-  have hloop_b : 36 * (a + 1) * (a + b + 1) + 4 ≤ F - 2 := by
-    have : 36 * (a + 1) * (a + b + 1) + 4 + 2 ≤ F := by nlinarith
+            simp only [Nat.succ_lt_succ_iff]
+            refine ⟨1 + s1 + s2, by omega,
+              evalWordProg_iter_true (F := M) (f₂ := M - 1 - s1) h1 h2 (by omega)⟩
+  have hc := evalWordProg_cons (F := 2) true (ewId (encPair (natToUnary a) (natToUnary b))) (by omega)
+  have h40 : 36 * (a + 1) * (a + b + 1) + 8 ≤ 40 * (a + 1) * (a + b + 2) := by
+    have h1 : 36 * (a + 1) * (a + b + 1) ≤ 36 * (a + 1) * (a + b + 2) :=
+      Nat.mul_le_mul_left _ (by omega)
+    have h2 : 8 ≤ 4 * (a + 1) * (a + b + 2) := by
+      have hp : 1 * 2 ≤ (a + 1) * (a + b + 2) := Nat.mul_le_mul (Nat.succ_pos a) (by omega)
+      have hm := Nat.mul_le_mul_left 4 hp
+      rw [← Nat.mul_assoc 4 (a + 1)] at hm; exact Nat.le_trans (by decide : 8 ≤ 4 * (1 * 2)) hm
+    have h4 : 40 * (a + 1) * (a + b + 2) = 36 * (a + 1) * (a + b + 2) + 4 * (a + 1) * (a + b + 2) := by
+      rw [show (40 : Nat) = 36 + 4 by rfl, Nat.add_mul, Nat.add_mul]
     omega
-  obtain ⟨sl, hsl, hl⟩ := hloop a b (F - 2) hloop_b
-  have htot : 2 + (sl + 2) ≤ F := by nlinarith
-  have htl : evalWordProg 2 (.tail .id) [false, decide (a < b)] =
-      some ([decide (a < b)], 2) :=
-    evalWordProg_tail (evalWordProg_id (F := 1) _ (le_refl 1)) (by decide)
-  refine ⟨2 + (sl + 2), by nlinarith, ?_⟩
+  obtain ⟨sl, hsl, hl⟩ := hloop a b (F - 2) (by omega)
+  have htl := ewTail (ewId [false, decide (a < b)]) (F := 2)
+  refine ⟨2 + (sl + 2), by omega, ?_⟩
   exact evalWordProg_comp hc (evalWordProg_comp (F := F - 2) hl htl (by omega)) (by omega)
 
 /-- Non-adaptive 1-query truth-table reducibility `A ≤_{1-tt}^{t} B`: a concrete `WordProg`
@@ -683,13 +632,8 @@ theorem manyOneRedIn_implies_nonAdaptiveOneTT {t : Nat → Nat} {A B : Word → 
   obtain ⟨y, s, hs, hAB⟩ := hp x
   have hsle := evalWordProg_steps_le hs
   refine ⟨false, true, y, s + 1 + 1, ?_, by rw [hAB]; cases B y <;> rfl⟩
-  unfold evalWordProg at hs ⊢
-  rw [embedProg, embedProg, evalOracleProg, evalOracleProg]
-  simp only [evalOracleProg_mono _ (fuel₂ := t x.length + 2) (by omega) _ x hs]
-  have h1 : guardSteps (t x.length + 2) (s + 1) (true :: y) = some (true :: y, s + 1) :=
-    guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-  simp only [h1]
-  exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
+  exact evalWordProg_cons (F := t x.length + 2) false
+    (evalWordProg_cons (F := t x.length + 1) true hs (by omega)) (by omega)
 
 /-- Deterministic time transfer for non-adaptive 1-query truth-table reductions: if
 `A ≤_{1-tt}^{t₁} B` and `B ∈ InDTIME t₂` with monotone `t₂`, then `A` is decided in
@@ -1117,65 +1061,41 @@ private theorem evalWordProg_diagPairStep (e r : Nat) {F : Nat}
       evalWordProg F diagPairStepProg (encPair (natToUnary e) (natToUnary r)) =
         some (if r = 0 then encPair (natToUnary 0) (natToUnary (e + 1))
           else encPair (natToUnary (e + 1)) (natToUnary (r - 1)), s) := by
-  set u := natToUnary e
-  set v := natToUnary r
-  set p := encPair u v
+  let u := natToUnary e
+  let v := natToUnary r
+  let p := encPair u v
   have hp_len : p.length = 2 * e + 1 + r := by simp [p, u, v]
-  have hpl : ∀ M, p.length + 2 ≤ M → evalWordProg M (.pairL .id) p = some (u, p.length + 2) := by
-    intro M hM; unfold evalWordProg
-    rw [embedProg, embedProg, evalOracleProg, evalOracleProg]
-    have h1 : guardSteps M 1 p = some (p, 1) := guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-    simp only [h1]
-    exact guardSteps_eq_some.mpr ⟨by omega, by simp [p], by omega⟩
-  have hpr : ∀ M, p.length + 2 ≤ M → evalWordProg M (.pairR .id) p = some (v, p.length + 2) := by
-    intro M hM; unfold evalWordProg
-    rw [embedProg, embedProg, evalOracleProg, evalOracleProg]
-    have h1 : guardSteps M 1 p = some (p, 1) := guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-    simp only [h1]
-    exact guardSteps_eq_some.mpr ⟨by omega, by simp [p], by omega⟩
-  have hconsL : evalWordProg (p.length + 3) (.cons true (.pairL .id)) p =
-      some (natToUnary (e + 1), p.length + 3) := by
-    have h1 := hpl (p.length + 3) (by omega)
-    unfold evalWordProg at h1 ⊢
-    rw [embedProg, evalOracleProg]; simp only [h1]
+  have hpl : ∀ M, p.length + 2 ≤ M → evalWordProg M (.pairL .id) p = some (u, 1 + p.length + 1) :=
+    fun M hM => ewPairL_enc (ewId p) rfl (F := M)
+  have hpr : ∀ M, p.length + 2 ≤ M → evalWordProg M (.pairR .id) p = some (v, 1 + p.length + 1) :=
+    fun M hM => ewPairR_enc (ewId p) rfl (F := M)
+  have hconsL : evalWordProg (1 + p.length + 2) (.cons true (.pairL .id)) p =
+      some (natToUnary (e + 1), 1 + p.length + 2) := by
     have hnat : true :: u = natToUnary (e + 1) := by simp [u, natToUnary, List.replicate_succ]
-    exact guardSteps_eq_some.mpr ⟨by omega, hnat, by omega⟩
+    simpa only [hnat] using evalWordProg_cons (F := 1 + p.length + 2) true (hpl (p.length + 2) (le_refl _)) (by omega)
   cases r with
   | zero =>
       have hv : v = [] := rfl
-      have hc0 : evalWordProg 1 (.const []) p = some ([], 1) := by
-        unfold evalWordProg; rw [embedProg, evalOracleProg]
-        exact guardSteps_eq_some.mpr ⟨by simp, rfl, rfl⟩
-      have hmk_b : 2 * 1 + (p.length + 3) + 5 * ([] : Word).length +
-          (natToUnary (e + 1)).length + 5 ≤ F - (p.length + 2) - 1 := by
+      have hc0 := ewConst (w := ([] : Word)) p 1 (by decide)
+      have hmk_b : 2 * 1 + (1 + p.length + 2) + 5 * ([] : Word).length +
+          (natToUnary (e + 1)).length + 5 ≤ F - (1 + p.length + 1) - 1 := by
         simp only [List.length_nil, natToUnary_length]; omega
       obtain ⟨smk, hsmk, hmk⟩ := evalWordProg_mkPairProg hc0 hconsL hmk_b
       simp only [List.length_nil, natToUnary_length] at hsmk
-      refine ⟨(p.length + 2) + smk + 1, by omega, ?_⟩
-      have hr0 := hpr F (by omega)
-      unfold evalWordProg at hr0 hmk ⊢
-      rw [diagPairStepProg, embedProg, evalOracleProg]
-      simp only [hr0, hv, hmk]
-      exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
+      refine ⟨(1 + p.length + 1) + smk + 1, by omega, ?_⟩
+      rw [diagPairStepProg]
+      exact evalWordProg_branch_nil (hv ▸ hpr F (by omega)) hmk (by omega)
   | succ r' =>
       have hv : v = true :: natToUnary r' := by simp [v, natToUnary, List.replicate_succ]
-      have htlR : evalWordProg (p.length + 3) (.tail (.pairR .id)) p =
-          some (natToUnary r', p.length + 3) := by
-        have h1 := hpr (p.length + 3) (by omega)
-        unfold evalWordProg at h1 ⊢
-        rw [embedProg, evalOracleProg]; simp only [h1, hv]
-        exact guardSteps_eq_some.mpr ⟨by omega, rfl, by omega⟩
-      have hmk_b : 2 * (p.length + 3) + (p.length + 3) +
-          5 * (natToUnary (e + 1)).length + (natToUnary r').length + 5 ≤ F - (p.length + 2) - 1 := by
+      have htlR := ewTail (hv ▸ hpr (p.length + 2) (le_refl _)) (F := 1 + p.length + 2)
+      have hmk_b : 2 * (1 + p.length + 2) + (1 + p.length + 2) +
+          5 * (natToUnary (e + 1)).length + (natToUnary r').length + 5 ≤ F - (1 + p.length + 1) - 1 := by
         simp only [natToUnary_length]; omega
       obtain ⟨smk, hsmk, hmk⟩ := evalWordProg_mkPairProg hconsL htlR hmk_b
       simp only [natToUnary_length] at hsmk
-      refine ⟨(p.length + 2) + smk + 1, by omega, ?_⟩
-      have hr0 := hpr F (by omega)
-      unfold evalWordProg at hr0 hmk ⊢
-      rw [diagPairStepProg, embedProg, evalOracleProg]
-      simp only [hr0, hv, hmk]
-      exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
+      refine ⟨(1 + p.length + 1) + smk + 1, by omega, ?_⟩
+      rw [diagPairStepProg]
+      exact evalWordProg_branch_true (hv ▸ hpr F (by omega)) hmk (by omega)
 
 private theorem evalWordProg_nextDiagLen (L : Nat) {F : Nat}
     (hF : 160 * 2 ^ (2 * L) + 250 ≤ F) :
@@ -1183,34 +1103,23 @@ private theorem evalWordProg_nextDiagLen (L : Nat) {F : Nat}
       evalWordProg F nextDiagLenProg (natToUnary L) =
         some (natToUnary (2 ^ L + L + 4), s) := by
   have h2L : L ≤ 2 ^ L := Nat.lt_two_pow_self.le
-  have h2sq : 2 ^ L ≤ 2 ^ (2 * L) := Nat.pow_le_pow_right (by decide) (by omega)
-  have h1_b : 140 * 2 ^ (2 * (natToUnary L).length) + 200 ≤ F := by
-    simp only [natToUnary_length]; omega
+  have h2sq : 2 ^ L ≤ 2 ^ (2 * L) := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
+  have h1_b : 140 * 2 ^ (2 * (natToUnary L).length) + 200 ≤ F := by simp only [natToUnary_length]; omega
   obtain ⟨sp, hsp, hp⟩ := evalWordProg_pow2UnaryProg (natToUnary L) h1_b
   simp only [natToUnary_length] at hsp hp
-  have hid : evalWordProg (F - sp) .id (natToUnary L) = some (natToUnary L, 1) := by
-    unfold evalWordProg; rw [embedProg, evalOracleProg]
-    exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
-  have hc4 : evalWordProg (F - sp - 1) (.const [true, true, true, true]) (natToUnary L) =
-      some ([true, true, true, true], 5) := by
-    unfold evalWordProg; rw [embedProg, evalOracleProg]
-    exact guardSteps_eq_some.mpr ⟨by simp; omega, rfl, rfl⟩
-  have happ1 : evalWordProg (F - sp) (.append .id (.const [true, true, true, true])) (natToUnary L) =
-      some (natToUnary L ++ [true, true, true, true], 1 + 5 + L + 4 + 1) := by
-    unfold evalWordProg at hid hc4 ⊢
-    rw [embedProg, evalOracleProg]; simp only [hid, hc4, natToUnary_length]
-    exact guardSteps_eq_some.mpr ⟨by simp; omega, rfl, by rfl⟩
-  refine ⟨sp + (1 + 5 + L + 4 + 1) + 2 ^ L + (L + 4) + 1, by omega, ?_⟩
-  unfold evalWordProg at hp happ1 ⊢
-  rw [nextDiagLenProg, embedProg, evalOracleProg]; simp only [hp, happ1]
+  have happ := evalWordProg_append (ewId (natToUnary L))
+    (ewConst (w := [true, true, true, true]) (natToUnary L) 5 (by decide))
+    (F := F - sp) (by simp only [natToUnary_length, List.length_cons, List.length_nil]; omega)
+  simp only [natToUnary_length, List.length_cons, List.length_nil] at happ
   have hlen1 : (natToUnary (2 ^ L)).length = 2 ^ L := natToUnary_length _
   have hlen2 : (natToUnary L ++ [true, true, true, true]).length = L + 4 := by simp
   have hcat : natToUnary (2 ^ L) ++ (natToUnary L ++ [true, true, true, true]) =
       natToUnary (2 ^ L + L + 4) := by
-    rw [natToUnary, natToUnary, natToUnary, List.replicate_add, List.replicate_add,
-      List.append_assoc]; rfl
-  rw [hlen1, hlen2, hcat]
-  exact guardSteps_eq_some.mpr ⟨by omega, rfl, rfl⟩
+    rw [natToUnary, natToUnary, natToUnary, List.replicate_add, List.replicate_add, List.append_assoc]; rfl
+  refine ⟨sp + (1 + 5 + L + 4 + 1) + 2 ^ L + (L + 4) + 1, by omega, ?_⟩
+  rw [nextDiagLenProg, ← hcat]
+  have h := evalWordProg_append hp happ (F := F) (by rw [hlen1, hlen2]; omega)
+  rwa [hlen1, hlen2] at h
 
 private theorem diagPair_step_encPair (s : Nat) :
     (if (diagPair s).2 = 0 then encPair (natToUnary 0) (natToUnary ((diagPair s).1 + 1))
@@ -1234,63 +1143,51 @@ private theorem evalWordProg_stageLookupStep (w : Word) (s M : Nat)
             (natToUnary (diagPair (s + 1)).2))) (diagWord (s + 1))
           else false :: encPair (natToUnary (diagPair s).1) (diagWord s), t) := by
   have h2w : w.length ≤ 2 ^ w.length := Nat.lt_two_pow_self.le
-  have h1w : 1 ≤ 2 ^ w.length := Nat.one_le_pow _ 2 (by decide)
-  have h2sq : 2 ^ w.length ≤ 2 ^ (2 * w.length) := Nat.pow_le_pow_right (by decide) (by omega)
+  have h1w : 1 ≤ 2 ^ w.length := Nat.one_le_two_pow
+  have h2sq : 2 ^ w.length ≤ 2 ^ (2 * w.length) := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
   have h2sq_eq : 2 ^ (2 * w.length) = 2 ^ w.length * 2 ^ w.length := by rw [Nat.two_mul, Nat.pow_add]
-  set e := (diagPair s).1
-  set r := (diagPair s).2
-  set L := diagLen s
-  set er := encPair (natToUnary e) (natToUnary r)
-  set wer := encPair w er
-  set st := encPair wer (natToUnary L)
+  let e := (diagPair s).1
+  let r := (diagPair s).2
+  let L := diagLen s
+  let er := encPair (natToUnary e) (natToUnary r)
+  let wer := encPair w er
+  let st := encPair wer (natToUnary L)
   have her_len : er.length = 2 * e + 1 + r := by simp [er]
   have hwer_len : wer.length = 2 * w.length + 1 + er.length := by simp [wer]
   have hst_len : st.length = 2 * wer.length + 1 + L := by simp [st]
   have hst_le : st.length ≤ 2 * 2 ^ w.length + 9 * w.length + 15 := by omega
-  have ht0 : evalWordProg 2 (.tail .id) (true :: st) = some (st, 2) :=
-    evalWordProg_tail (evalWordProg_id (F := 1) _ (le_refl 1)) (by decide)
-  have hpL : evalWordProg (st.length + 2) (.pairL .id) st = some (wer, st.length + 2) := by
-    have h := evalWordProg_pairL (F := st.length + 2) (evalWordProg_id (F := 1) st (le_refl 1))
-      (by omega)
-    rw [show 1 + st.length + 1 = st.length + 2 by omega] at h
-    simpa only [st, pairLeft_encPair] using h
-  have hpR : evalWordProg (st.length + 2) (.pairR .id) st =
-      some (natToUnary L, st.length + 2) := by
-    have h := evalWordProg_pairR (F := st.length + 2) (evalWordProg_id (F := 1) st (le_refl 1))
-      (by omega)
-    rw [show 1 + st.length + 1 = st.length + 2 by omega] at h
-    simpa only [st, pairRight_encPair] using h
-  have hpLL : evalWordProg (st.length + wer.length + 3) (.pairL (.pairL .id)) st =
-      some (w, st.length + wer.length + 3) := by
-    have h := evalWordProg_pairL (F := st.length + wer.length + 3) hpL (by omega)
-    rw [show st.length + 2 + wer.length + 1 = st.length + wer.length + 3 by omega] at h
-    simpa only [wer, pairLeft_encPair] using h
-  have hpRL : evalWordProg (st.length + wer.length + 3) (.pairR (.pairL .id)) st =
-      some (er, st.length + wer.length + 3) := by
-    have h := evalWordProg_pairR (F := st.length + wer.length + 3) hpL (by omega)
-    rw [show st.length + 2 + wer.length + 1 = st.length + wer.length + 3 by omega] at h
-    simpa only [wer, pairRight_encPair] using h
-  have hpLRL : evalWordProg (st.length + wer.length + er.length + 4)
-      (.pairL (.pairR (.pairL .id))) st =
-      some (natToUnary e, st.length + wer.length + er.length + 4) := by
-    have h := evalWordProg_pairL (F := st.length + wer.length + er.length + 4) hpRL (by omega)
-    rw [show st.length + wer.length + 3 + er.length + 1 = st.length + wer.length + er.length + 4
-      by omega] at h
-    simpa only [er, pairLeft_encPair] using h
+  have ht0 := ewTail (ewId (true :: st)) (F := 2)
+  have hpL := ewPairL_enc (ewId st) rfl (F := st.length + 2)
+  have hpR := ewPairR_enc (ewId st) rfl (F := st.length + 2)
+  have hpLL := ewPairL_enc hpL rfl (F := st.length + wer.length + 3)
+  have hpRL := ewPairR_enc hpL rfl (F := st.length + wer.length + 3)
+  have hpLRL := ewPairL_enc hpRL rfl (F := st.length + wer.length + er.length + 4)
   have htu : evalWordProg (st.length + wer.length + 2 * w.length + 8)
       (.comp (.pairL (.pairL .id)) toUnaryLenProg) st =
-      some (natToUnary w.length, (st.length + wer.length + 3) + (2 * w.length + 5)) :=
+      some (natToUnary w.length, (1 + st.length + 1 + wer.length + 1) + (2 * w.length + 5)) :=
     evalWordProg_comp hpLL (evalWordProg_toUnaryLenProg w (le_refl _)) (by omega)
   set FmkC := 2 * (st.length + 2) + (st.length + wer.length + 2 * w.length + 8) +
       5 * (natToUnary L).length + (natToUnary w.length).length + 5
   obtain ⟨smkC, hsmkC, hmkC⟩ := evalWordProg_mkPairProg hpR htu (F := FmkC) (le_refl _)
   simp only [natToUnary_length] at hsmkC
+  have hsmkC_le : smkC ≤ FmkC := evalWordProg_steps_le hmkC
+  have hFmkC_le : FmkC ≤ 12 * 2 ^ w.length + 50 * w.length + 100 := by
+    dsimp only [FmkC]; simp only [natToUnary_length]; omega
   have hlt_b : 40 * (L + 1) * (L + w.length + 2) ≤ 1400 * 2 ^ (2 * w.length) + 1500 := by
     have hL2 : L + 1 ≤ 2 * 2 ^ w.length + 5 := by omega
     have hLw : L + w.length + 2 ≤ 3 * 2 ^ w.length + 6 := by omega
-    have hprod : (L + 1) * (L + w.length + 2) ≤ (2 * 2 ^ w.length + 5) * (3 * 2 ^ w.length + 6) :=
-      Nat.mul_le_mul hL2 hLw
-    nlinarith
+    have hprod := Nat.mul_le_mul hL2 hLw
+    have hexp : (2 * 2 ^ w.length + 5) * (3 * 2 ^ w.length + 6) =
+        6 * (2 ^ w.length * 2 ^ w.length) + 27 * 2 ^ w.length + 30 := by
+      rw [Nat.add_mul, Nat.mul_add, Nat.mul_add,
+        show 2 * 2 ^ w.length * (3 * 2 ^ w.length) = 6 * (2 ^ w.length * 2 ^ w.length) by
+          rw [Nat.mul_assoc, Nat.mul_left_comm (2 ^ w.length) 3, ← Nat.mul_assoc],
+        show 2 * 2 ^ w.length * 6 = 12 * 2 ^ w.length by rw [Nat.mul_right_comm],
+        show 5 * (3 * 2 ^ w.length) = 15 * 2 ^ w.length by rw [← Nat.mul_assoc]]
+      omega
+    rw [hexp, ← h2sq_eq] at hprod
+    have h40 := Nat.mul_le_mul_left 40 hprod
+    rw [← Nat.mul_assoc] at h40; omega
   obtain ⟨slt, hslt, hlt⟩ := evalWordProg_ltUnaryProg L w.length
     (F := 40 * (L + 1) * (L + w.length + 2)) (le_refl _)
   set Fc := max FmkC (smkC + 40 * (L + 1) * (L + w.length + 2))
@@ -1299,99 +1196,61 @@ private theorem evalWordProg_stageLookupStep (w : Word) (s M : Nat)
       st = some ([decide (L < w.length)], smkC + slt) :=
     evalWordProg_comp hmkC hlt (le_refl _)
   have hFc_le : Fc ≤ 1500 * 2 ^ (2 * w.length) + 2000 := by
-    dsimp only [Fc, FmkC]; simp only [natToUnary_length]; omega
+    dsimp only [Fc]; omega
   by_cases hLt : L < w.length
-  · have hdec : decide (L < w.length) = true := decide_eq_true hLt
-    rw [hdec] at hcond
+  · rw [decide_eq_true hLt] at hcond
     have h2L : 2 ^ (2 * L) ≤ 2 ^ (2 * w.length) := h2L_le hLt
-    have hdp_f : 25 * e + 15 * r + 35 ≤ 25 * w.length + 35 := by omega
-    obtain ⟨sdp, hsdp, hdp⟩ := evalWordProg_diagPairStep e r (F := 25 * w.length + 35) hdp_f
+    obtain ⟨sdp, hsdp, hdp⟩ := evalWordProg_diagPairStep e r (F := 25 * w.length + 35) (by omega)
     have hdp' : evalWordProg (25 * w.length + 35) diagPairStepProg er =
         some (encPair (natToUnary (diagPair (s + 1)).1) (natToUnary (diagPair (s + 1)).2), sdp) := by
       have hEq := diagPair_step_encPair s
       simpa only [er, e, r, hEq] using hdp
-    have hcomp_dp : evalWordProg ((st.length + wer.length + 3) + (25 * w.length + 35))
-        (.comp (.pairR (.pairL .id)) diagPairStepProg) st =
-        some (encPair (natToUnary (diagPair (s + 1)).1) (natToUnary (diagPair (s + 1)).2),
-          (st.length + wer.length + 3) + sdp) :=
-      evalWordProg_comp hpRL hdp' (by omega)
-    set er' := encPair (natToUnary (diagPair (s + 1)).1) (natToUnary (diagPair (s + 1)).2)
+    have hcomp_dp := evalWordProg_comp hpRL hdp' (F := (st.length + wer.length + 3) + (25 * w.length + 35)) (by omega)
+    let er' := encPair (natToUnary (diagPair (s + 1)).1) (natToUnary (diagPair (s + 1)).2)
     have her'_len : er'.length ≤ 3 * w.length + 4 := by
       have hsum1 : (diagPair (s + 1)).1 + (diagPair (s + 1)).2 ≤ w.length + 1 := by
         rw [diagPair]
         cases hr : diagPair s with
         | mk e0 r0 =>
-            have : e0 + r0 ≤ w.length := by dsimp only [e, r] at hsum; rw [hr] at hsum; exact hsum
+            have : e0 + r0 ≤ w.length := by rw [hr] at hsum; exact hsum
             cases r0 <;> simp <;> omega
       simp only [er', encPair_length, natToUnary_length]; omega
     set Fmk1 := 2 * (st.length + wer.length + 3) +
       ((st.length + wer.length + 3) + (25 * w.length + 35)) + 5 * w.length + er'.length + 5
     obtain ⟨smk1, hsmk1, hmk1⟩ := evalWordProg_mkPairProg hpLL hcomp_dp (F := Fmk1) (le_refl _)
-    obtain ⟨snl, hsnl, hnl⟩ := evalWordProg_nextDiagLen L
-      (F := 160 * 2 ^ (2 * L) + 250) (le_refl _)
+    obtain ⟨snl, hsnl, hnl⟩ := evalWordProg_nextDiagLen L (F := 160 * 2 ^ (2 * L) + 250) (le_refl _)
     have hnl_eq : natToUnary (2 ^ L + L + 4) = diagWord (s + 1) := rfl
     rw [hnl_eq] at hnl
-    have hcomp_nl : evalWordProg ((st.length + 2) + (160 * 2 ^ (2 * L) + 250))
-        (.comp (.pairR .id) nextDiagLenProg) st =
-        some (diagWord (s + 1), (st.length + 2) + snl) :=
-      evalWordProg_comp hpR hnl (by omega)
+    have hcomp_nl := evalWordProg_comp hpR hnl (F := (st.length + 2) + (160 * 2 ^ (2 * L) + 250)) (by omega)
     have hdw1_len : (diagWord (s + 1)).length ≤ 2 ^ w.length + w.length + 4 := by
       simp only [diagWord, natToUnary_length, diagLen]
-      have h2L' : 2 ^ diagLen s ≤ 2 ^ w.length := Nat.pow_le_pow_right (by decide) (by omega)
-      dsimp only [L] at hLt
+      have h2L' : 2 ^ diagLen s ≤ 2 ^ w.length := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
       omega
     set Fmk2 := 2 * Fmk1 + ((st.length + 2) + (160 * 2 ^ (2 * L) + 250)) +
       5 * (encPair w er').length + (diagWord (s + 1)).length + 5
     obtain ⟨smk2, hsmk2, hmk2⟩ := evalWordProg_mkPairProg hmk1 hcomp_nl (F := Fmk2) (le_refl _)
+    have hsmk2_le : smk2 ≤ Fmk2 := evalWordProg_steps_le hmk2
     have hFmk2_le : Fmk2 ≤ 350 * 2 ^ (2 * w.length) + 1200 := by
-      dsimp only [Fmk2, Fmk1]
-      simp only [encPair_length]
-      omega
-    have hconsT : evalWordProg (Fmk2 + 1)
-        (.cons true (mkPairProg
-          (mkPairProg (.pairL (.pairL .id)) (.comp (.pairR (.pairL .id)) diagPairStepProg))
-          (.comp (.pairR .id) nextDiagLenProg))) st =
-        some (true :: encPair (encPair w er') (diagWord (s + 1)), smk2 + 1) :=
-      evalWordProg_cons true hmk2 (by omega)
-    have hbr : evalWordProg (M - 2)
-        (.branch
-          (.comp (mkPairProg (.pairR .id) (.comp (.pairL (.pairL .id)) toUnaryLenProg)) ltUnaryProg)
-          (.cons false (mkPairProg (.pairL (.pairR (.pairL .id))) (.pairR .id)))
-          (.cons false (mkPairProg (.pairL (.pairR (.pairL .id))) (.pairR .id)))
-          (.cons true (mkPairProg
-            (mkPairProg (.pairL (.pairL .id)) (.comp (.pairR (.pairL .id)) diagPairStepProg))
-            (.comp (.pairR .id) nextDiagLenProg)))) st =
-        some (true :: encPair (encPair w er') (diagWord (s + 1)),
-          (smkC + slt) + (smk2 + 1) + 1) :=
-      evalWordProg_branch_true hcond hconsT (by omega)
-    refine ⟨2 + ((smkC + slt) + (smk2 + 1) + 1), by omega, ?_⟩
-    simp only [hLt, ↓reduceIte]
-    exact evalWordProg_comp ht0 hbr (by omega)
-  · have hdec : decide (L < w.length) = false := decide_eq_false hLt
-    rw [hdec] at hcond
+      dsimp only [Fmk2, Fmk1]; simp only [encPair_length]; omega
+    have hconsT := evalWordProg_cons (F := Fmk2 + 1) true hmk2 (by omega)
+    have hLt' : diagLen s < w.length := hLt
+    refine ⟨_, And.symm ⟨by
+      simp only [hLt', ↓reduceIte]
+      exact evalWordProg_comp (F := M) ht0 (evalWordProg_branch_true (F := M - 2) hcond hconsT (by omega)) (by omega),
+      by omega⟩⟩
+  · rw [decide_eq_false hLt] at hcond
     set FmkF := 2 * (st.length + wer.length + er.length + 4) + (st.length + 2) +
       5 * (natToUnary e).length + (natToUnary L).length + 5
     obtain ⟨smkF, hsmkF, hmkF⟩ := evalWordProg_mkPairProg hpLRL hpR (F := FmkF) (le_refl _)
+    have hsmkF_le : smkF ≤ FmkF := evalWordProg_steps_le hmkF
     have hFmkF_le : FmkF ≤ 200 * 2 ^ (2 * w.length) + 600 := by
       dsimp only [FmkF]; simp only [natToUnary_length]; omega
-    have hconsF : evalWordProg (FmkF + 1)
-        (.cons false (mkPairProg (.pairL (.pairR (.pairL .id))) (.pairR .id))) st =
-        some (false :: encPair (natToUnary e) (natToUnary L), smkF + 1) :=
-      evalWordProg_cons false hmkF (by omega)
-    have hbr : evalWordProg (M - 2)
-        (.branch
-          (.comp (mkPairProg (.pairR .id) (.comp (.pairL (.pairL .id)) toUnaryLenProg)) ltUnaryProg)
-          (.cons false (mkPairProg (.pairL (.pairR (.pairL .id))) (.pairR .id)))
-          (.cons false (mkPairProg (.pairL (.pairR (.pairL .id))) (.pairR .id)))
-          (.cons true (mkPairProg
-            (mkPairProg (.pairL (.pairL .id)) (.comp (.pairR (.pairL .id)) diagPairStepProg))
-            (.comp (.pairR .id) nextDiagLenProg)))) st =
-        some (false :: encPair (natToUnary e) (natToUnary L),
-          (smkC + slt) + (smkF + 1) + 1) :=
-      evalWordProg_branch_false hcond hconsF (by omega)
-    refine ⟨2 + ((smkC + slt) + (smkF + 1) + 1), by omega, ?_⟩
-    simp only [hLt, ↓reduceIte]
-    exact evalWordProg_comp ht0 hbr (by omega)
+    have hconsF := evalWordProg_cons (F := FmkF + 1) false hmkF (by omega)
+    have hLt' : ¬ diagLen s < w.length := hLt
+    refine ⟨_, And.symm ⟨by
+      simp only [hLt', ↓reduceIte]
+      exact evalWordProg_comp (F := M) ht0 (evalWordProg_branch_false (F := M - 2) hcond hconsF (by omega)) (by omega),
+      by omega⟩⟩
 
 private theorem evalWordProg_stageLookupLoop (w : Word) (fuel : Nat) :
     ∀ (s M : Nat),
@@ -1405,7 +1264,7 @@ private theorem evalWordProg_stageLookupLoop (w : Word) (fuel : Nat) :
             (natToUnary (diagPair s).2))) (diagWord s)) =
           some (false :: encPair (natToUnary (diagPair (findStageAux w.length s fuel)).1)
             (diagWord (findStageAux w.length s fuel)), t) := by
-  set B := 2000 * 2 ^ (2 * w.length) + 4000
+  let B := 2000 * 2 ^ (2 * w.length) + 4000
   have hB_ge : 4000 ≤ B := by dsimp only [B]; omega
   induction fuel with
   | zero =>
@@ -1416,23 +1275,19 @@ private theorem evalWordProg_stageLookupLoop (w : Word) (fuel : Nat) :
         cases s with
         | zero => simp [diagPair]
         | succ s' =>
-            have h1 := diagPair_sum_le (s' + 1)
-            have h2 := hprev s' (Nat.lt_succ_self s')
-            have h3 := diagLen_ge s'
-            omega
-      have hM_eq : (0 + 1) * (B + 4) + 4 = B + 8 := by ring
+            have h1 := diagPair_sum_le (s' + 1); have h2 := hprev s' (Nat.lt_succ_self s')
+            have h3 := diagLen_ge s'; omega
+      have hM_eq : (0 + 1) * (B + 4) + 4 = B + 8 := by rw [Nat.one_mul]
       change (0 + 1) * (B + 4) + 4 ≤ M at hM
       rw [hM_eq] at hM
-      have hst_b : B ≤ M - 1 := by omega
       obtain ⟨t1, ht1, h1⟩ := evalWordProg_stageLookupStep w s (M - 1) hleL hsum
-        (fun h => absurd h hnotlt) hst_b
+        (fun h => absurd h hnotlt) (by omega)
       simp only [hnotlt, ↓reduceIte] at h1
       have h2 := evalWordProg_iter_false stageLookupStepProg
         (encPair (natToUnary (diagPair s).1) (diagWord s)) (F := 1) (le_refl 1)
       have ht1_le : t1 ≤ B := ht1
       refine ⟨1 + t1 + 1, ?_, evalWordProg_iter_true h1 h2 (by omega)⟩
-      change 1 + t1 + 1 ≤ (0 + 1) * (B + 4) + 4
-      rw [hM_eq]; omega
+      change 1 + t1 + 1 ≤ (0 + 1) * (B + 4) + 4; rw [hM_eq]; omega
   | succ fuel' ih =>
       intro s M hprev hge hleL hM
       rw [findStageAux]
@@ -1440,17 +1295,19 @@ private theorem evalWordProg_stageLookupLoop (w : Word) (fuel : Nat) :
         cases s with
         | zero => simp [diagPair]
         | succ s' =>
-            have h1 := diagPair_sum_le (s' + 1)
-            have h2 := hprev s' (Nat.lt_succ_self s')
-            have h3 := diagLen_ge s'
-            omega
-      have hmul_eq : (fuel' + 1 + 1) * (B + 4) = (fuel' + 1) * (B + 4) + (B + 4) := by ring
+            have h1 := diagPair_sum_le (s' + 1); have h2 := hprev s' (Nat.lt_succ_self s')
+            have h3 := diagLen_ge s'; omega
+      have hmul_eq : (fuel' + 1 + 1) * (B + 4) = (fuel' + 1) * (B + 4) + (B + 4) := Nat.succ_mul _ _
       change (fuel' + 1 + 1) * (B + 4) + 4 ≤ M at hM
       rw [hmul_eq] at hM
       have hP0 : 0 ≤ (fuel' + 1) * (B + 4) := Nat.zero_le _
-      have hstep_b : B ≤ M - 1 := Nat.le_sub_of_add_le (by linarith)
+      have hstep_b : B ≤ M - 1 := by
+        have hB4 : B + 4 ≤ (fuel' + 1) * (B + 4) + (B + 4) + 4 :=
+          Nat.le_trans (Nat.le_add_left (B + 4) _) (Nat.le_add_right _ 4)
+        have hBM : B + 4 ≤ M := Nat.le_trans hB4 hM
+        exact Nat.le_sub_of_add_le (le_trans (Nat.add_le_add_left (by decide : 1 ≤ 4) B) hBM)
       obtain ⟨t1, ht1, h1⟩ := evalWordProg_stageLookupStep w s (M - 1) hleL hsum
-        (fun h => Nat.pow_le_pow_right (by decide) (by omega)) hstep_b
+        (fun h => Nat.pow_le_pow_right Nat.zero_lt_two (by omega)) hstep_b
       have ht1_le : t1 ≤ B := ht1
       by_cases hlt : diagLen s < w.length
       · simp only [hlt, ↓reduceIte] at h1 ⊢
@@ -1461,28 +1318,26 @@ private theorem evalWordProg_stageLookupLoop (w : Word) (fuel : Nat) :
           · exact hlt
         have hleL' : diagLen (s + 1) ≤ 2 ^ w.length + w.length + 4 := by
           rw [diagLen]
-          have : 2 ^ diagLen s ≤ 2 ^ w.length := Nat.pow_le_pow_right (by decide) (by omega)
+          have : 2 ^ diagLen s ≤ 2 ^ w.length := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
           omega
-        have hM' : (fuel' + 1) * (B + 4) + 4 ≤ M - 1 - t1 :=
-          Nat.le_sub_of_add_le (Nat.le_sub_of_add_le (by linarith))
+        have hM' : (fuel' + 1) * (B + 4) + 4 ≤ M - 1 - t1 := by
+          have ht4 : 1 + t1 ≤ B + 4 := by
+            rw [Nat.add_comm 1 t1]; exact Nat.add_le_add ht1_le (by decide : 1 ≤ 4)
+          have hP1 : (fuel' + 1) * (B + 4) + 4 + (1 + t1) ≤ (fuel' + 1) * (B + 4) + (B + 4) + 4 := by
+            rw [Nat.add_right_comm ((fuel' + 1) * (B + 4)) 4]
+            exact Nat.add_le_add_right (Nat.add_le_add_left ht4 _) 4
+          have hleM : (fuel' + 1) * (B + 4) + 4 + (1 + t1) ≤ M := Nat.le_trans hP1 hM
+          rw [Nat.add_comm 1 t1, ← Nat.add_assoc] at hleM
+          exact Nat.le_sub_of_add_le (Nat.le_sub_of_add_le hleM)
         obtain ⟨t2, ht2, h2⟩ := ih (s + 1) (M - 1 - t1) hprev' (by omega) hleL' hM'
         have ht2_le : t2 ≤ (fuel' + 1) * (B + 4) + 4 := ht2
-        have h1M : 1 + (M - 1) ≤ M := by omega
-        have h1t1M : 1 + t1 + (M - 1 - t1) ≤ M := by
-          have : 1 + t1 ≤ M := by linarith
-          omega
-        have hiter_b : max (1 + (M - 1)) (1 + t1 + (M - 1 - t1)) ≤ M := max_le h1M h1t1M
-        refine ⟨1 + t1 + t2, ?_, evalWordProg_iter_true h1 h2 hiter_b⟩
-        change 1 + t1 + t2 ≤ (fuel' + 1 + 1) * (B + 4) + 4
-        rw [hmul_eq]; linarith
+        refine ⟨1 + t1 + t2, ?_, evalWordProg_iter_true h1 h2 (by omega)⟩
+        change 1 + t1 + t2 ≤ (fuel' + 1 + 1) * (B + 4) + 4; rw [hmul_eq]; omega
       · simp only [hlt, ↓reduceIte] at h1 ⊢
         have h2 := evalWordProg_iter_false stageLookupStepProg
           (encPair (natToUnary (diagPair s).1) (diagWord s)) (F := 1) (le_refl 1)
-        have h1M : 1 + (M - 1) ≤ M := by omega
-        have h1t1 : 1 + t1 + 1 ≤ M := by linarith
-        refine ⟨1 + t1 + 1, ?_, evalWordProg_iter_true h1 h2 (max_le h1M h1t1)⟩
-        change 1 + t1 + 1 ≤ (fuel' + 1 + 1) * (B + 4) + 4
-        rw [hmul_eq]; linarith
+        refine ⟨1 + t1 + 1, ?_, evalWordProg_iter_true h1 h2 (by omega)⟩
+        change 1 + t1 + 1 ≤ (fuel' + 1 + 1) * (B + 4) + 4; rw [hmul_eq]; omega
 
 /-- Exact `InE` evaluation of `stageLookupProg w`: computes
 `encPair (natToUnary (diagPair (findStage w.length)).1) (diagWord (findStage w.length))`
@@ -1494,55 +1349,52 @@ theorem evalWordProg_stageLookupProg (w : Word) {F : Nat}
         some (encPair (natToUnary (diagPair (findStage w.length)).1)
           (diagWord (findStage w.length)), s) := by
   have h2w : w.length ≤ 2 ^ w.length := Nat.lt_two_pow_self.le
-  have h2sq : 2 ^ w.length ≤ 2 ^ (2 * w.length) := Nat.pow_le_pow_right (by decide) (by omega)
-  have h2cb : 2 ^ (2 * w.length) ≤ 2 ^ (3 * w.length) := Nat.pow_le_pow_right (by decide) (by omega)
+  have h2sq : 2 ^ w.length ≤ 2 ^ (2 * w.length) := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
+  have h2cb : 2 ^ (2 * w.length) ≤ 2 ^ (3 * w.length) := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
   have h2cb_eq : 2 ^ (3 * w.length) = 2 ^ w.length * 2 ^ (2 * w.length) := by
     rw [show 3 * w.length = w.length + 2 * w.length by omega, Nat.pow_add]
-  have hid := evalWordProg_id (F := 1) w (le_refl 1)
-  have hc0 := evalWordProg_const (F := (encPair [] []).length + 1) (encPair [] []) w (le_refl _)
+  have hid := ewId w
+  have hc0 := ewConst (w := encPair [] []) w (t := (encPair [] []).length + 1) (le_refl _)
   set Fmk0 := 2 * 1 + ((encPair [] []).length + 1) + 5 * w.length + (encPair [] []).length + 5
   obtain ⟨smk0, _, hmk0⟩ := evalWordProg_mkPairProg hid hc0 (F := Fmk0) (le_refl _)
-  have hc4 := evalWordProg_const (F := (natToUnary 4).length + 1) (natToUnary 4) w (le_refl _)
-  set FmkI := 2 * Fmk0 + ((natToUnary 4).length + 1) +
-    5 * (encPair w (encPair [] [])).length + (natToUnary 4).length + 5
+  have hc4 := ewConst (w := natToUnary 4) w 5 (by decide)
+  set FmkI := 2 * Fmk0 + 5 + 5 * (encPair w (encPair [] [])).length + (natToUnary 4).length + 5
   obtain ⟨smkI, _, hmkI⟩ := evalWordProg_mkPairProg hmk0 hc4 (F := FmkI) (le_refl _)
   have hsmkI_le : smkI ≤ FmkI := evalWordProg_steps_le hmkI
-  have hinit : evalWordProg (FmkI + 1)
-      (.cons true (mkPairProg (mkPairProg .id (.const (encPair [] []))) (.const (natToUnary 4)))) w =
-      some (true :: encPair (encPair w (encPair [] [])) (natToUnary 4), smkI + 1) :=
-    evalWordProg_cons true hmkI (by omega)
+  have hinit := evalWordProg_cons (F := FmkI + 1) true hmkI (by omega)
   have hFmkI_le : FmkI ≤ 30 * w.length + 100 := by
     dsimp only [FmkI, Fmk0]; simp only [encPair_length, natToUnary_length, List.length_nil]; omega
   have hw_le : w.length + 1 ≤ 2 ^ w.length := by
     induction w.length with
-    | zero => decide
+    | zero => exact le_refl 1
     | succ k ih => rw [Nat.pow_succ]; omega
   have h1 : (w.length + 1) * 2 ^ (2 * w.length) ≤ 2 ^ (3 * w.length) := by
     rw [h2cb_eq]; exact Nat.mul_le_mul_right _ hw_le
   have h2 : w.length + 1 ≤ 2 ^ (3 * w.length) := le_trans hw_le (le_trans h2sq h2cb)
   have hmul : (w.length + 1) * (2000 * 2 ^ (2 * w.length) + 4004) ≤ 6004 * 2 ^ (3 * w.length) := by
-    have : (w.length + 1) * (2000 * 2 ^ (2 * w.length) + 4004) =
-        2000 * ((w.length + 1) * 2 ^ (2 * w.length)) + 4004 * (w.length + 1) := by ring
-    omega
-  have hloop_bound' : (w.length + 1) * (2000 * 2 ^ (2 * w.length) + 4004) + 4 ≤ F - (smkI + 1) :=
-    Nat.le_sub_of_add_le (by linarith)
-  have hloop_bound2 : (w.length + 1) * (2000 * 2 ^ (2 * w.length) + 4004) + 4 + 2 ≤ F - (smkI + 1) :=
-    Nat.le_sub_of_add_le (by linarith)
+    rw [Nat.mul_add, ← Nat.mul_assoc, Nat.mul_comm (w.length + 1) 2000, Nat.mul_assoc]; omega
+  have h1cb : 1 ≤ 2 ^ (3 * w.length) := Nat.one_le_two_pow
+  have hloop_b : (w.length + 1) * (2000 * 2 ^ (2 * w.length) + 4004) + 4 ≤ F - (smkI + 1) := by
+    have hsmk_le : smkI + 1 ≤ 30 * w.length + 101 := by omega
+    have hw_c : 30 * w.length + 101 ≤ 1900 * 2 ^ (3 * w.length) + 7900 := by
+      have : w.length ≤ 2 ^ (3 * w.length) := le_trans h2w (le_trans h2sq h2cb)
+      omega
+    have h1_sum : (w.length + 1) * (2000 * 2 ^ (2 * w.length) + 4004) + 4 + (smkI + 1) ≤
+        6004 * 2 ^ (3 * w.length) + 4 + (1900 * 2 ^ (3 * w.length) + 7900) :=
+      Nat.add_le_add (Nat.add_le_add_right hmul 4) (le_trans hsmk_le hw_c)
+    have h7904 : ∀ t : Nat, 6004 * t + 4 + (1900 * t + 7900) ≤ 8000 * t + 8000 := by
+      clear h2w h2sq h2cb h2cb_eq hid hc0 hmk0 hc4 hmkI hsmkI_le hinit hFmkI_le hw_le
+        h1 h2 hmul h1cb hF hsmk_le hw_c h1_sum
+      intro t; omega
+    exact Nat.le_sub_of_add_le (le_trans h1_sum (le_trans (h7904 _) hF))
   obtain ⟨tl, htl_le, hl⟩ := evalWordProg_stageLookupLoop w w.length 0 (F - (smkI + 1))
     (fun _ h => absurd h (Nat.not_lt_zero _)) (by omega)
-    (by rw [diagLen]; have : 1 ≤ 2 ^ w.length := Nat.one_le_pow _ 2 (by decide); omega)
-    hloop_bound'
-  set res := encPair (natToUnary (diagPair (findStage w.length)).1) (diagWord (findStage w.length))
-  have htl : evalWordProg 2 (.tail .id) (false :: res) = some (res, 2) :=
-    evalWordProg_tail (evalWordProg_id (F := 1) (false :: res) (le_refl 1)) (by decide)
-  have htot_le : (smkI + 1) + (tl + 2) ≤ 8000 * 2 ^ (3 * w.length) + 8000 := by linarith
-  have hcb1 : max (F - (smkI + 1)) (tl + 2) ≤ F - (smkI + 1) := max_le (le_refl _) (by linarith)
-  have hsmkI_lt : smkI + 1 ≤ F := by linarith
-  have hcb2 : max (FmkI + 1) (smkI + 1 + (F - (smkI + 1))) ≤ F :=
-    max_le (by linarith) (by omega)
-  refine ⟨(smkI + 1) + (tl + 2), htot_le, ?_⟩
+    (by rw [diagLen]; have : 1 ≤ 2 ^ w.length := Nat.one_le_two_pow; omega) hloop_b
+  let res := encPair (natToUnary (diagPair (findStage w.length)).1) (diagWord (findStage w.length))
+  have htl := ewTail (ewId (false :: res)) (F := 2)
+  refine ⟨(smkI + 1) + (tl + 2), by omega, ?_⟩
   rw [stageLookupProg]
-  exact evalWordProg_comp hinit (evalWordProg_comp (F := F - (smkI + 1)) hl htl hcb1) hcb2
+  exact evalWordProg_comp hinit (evalWordProg_comp (F := F - (smkI + 1)) hl htl (by omega)) (by omega)
 
 /-- Boolean XOR combinator for pure `WordProg`s: outputs `[xor (toBool y₁) (toBool y₂)]`. -/
 def xorBitProg (p₁ p₂ : WordProg) : WordProg :=
@@ -1561,6 +1413,15 @@ theorem evalWordProg_xorBitProg {p₁ p₂ : WordProg} {x y₁ y₂ : Word} {f�
   unfold evalWordProg at h₁ h₂ ⊢
   rw [heq]
   exact evalOracleProg_xorBool h₁ h₂ hF
+
+private theorem ewXorBit {p₁ p₂ : WordProg} {x : Word} {b₁ b₂ : Bool} {f₁ f₂ s₁ s₂ F : Nat}
+    (h₁ : evalWordProg f₁ p₁ x = some ([b₁], s₁))
+    (h₂ : evalWordProg f₂ p₂ x = some ([b₂], s₂))
+    (hF : max f₁ (max (f₂ + s₁ + 1) (s₁ + s₂ + 4)) ≤ F := by omega) :
+    evalWordProg F (xorBitProg p₁ p₂) x = some ([xor b₁ b₂], s₁ + s₂ + 4) := by
+  have h := evalWordProg_xorBitProg h₁ h₂ hF
+  have hb : xor (toBool [b₁]) (toBool [b₂]) = xor b₁ b₂ := by cases b₁ <;> cases b₂ <;> rfl
+  rwa [hb] at h
 
 /-- Recursive tail-call selector for `ly90EOracleDispatchProg` when `b = false`,
 `q ≠ false :: w`, `q ≠ true :: w`, and `q.length < (false :: w).length`. -/
@@ -1683,89 +1544,38 @@ private theorem evalWordProg_ly90EOracleLenCheck (acc b₀ b₁ : Bool) (w q : W
           ly90RecOut acc b₀ b₁ q
         else false :: [xor (!b₀) acc], tlc) := by
   intro cur st rest s2
-  have h1w : 1 ≤ 2 ^ w.length := Nat.one_le_pow _ 2 (by decide)
+  have h1w : 1 ≤ 2 ^ w.length := Nat.one_le_two_pow
   have h2w : w.length ≤ 2 ^ w.length := Nat.lt_two_pow_self.le
-  have h2sq : 2 ^ w.length ≤ 2 ^ (2 * w.length) := Nat.pow_le_pow_right (by decide) (by omega)
+  have h2sq : 2 ^ w.length ≤ 2 ^ (2 * w.length) := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
   have h2sq_eq : 2 ^ (2 * w.length) = 2 ^ w.length * 2 ^ w.length := by rw [Nat.two_mul, Nat.pow_add]
   have hst_len : st.length = 4 + w.length := by simp [st, cur]; omega
   have hrest_len : rest.length ≤ 4 * 2 ^ w.length + 2 * w.length + 20 := by
     simp only [rest, encPair_length, unary_length, List.length_cons]; omega
   have hs2_le : s2.length ≤ 4 * 2 ^ w.length + 4 * w.length + 30 := by
     simp only [s2, encPair_length, List.length_cons]; omega
-  have hpL : evalWordProg (s2.length + 2) (.pairL .id) s2 = some (st, s2.length + 2) := by
-    have h := evalWordProg_pairL (F := s2.length + 2) (evalWordProg_id (F := 1) s2 (le_refl 1)) (by omega)
-    rw [show 1 + s2.length + 1 = s2.length + 2 by omega] at h
-    simpa only [s2, pairLeft_encPair] using h
-  have hpR : evalWordProg (s2.length + 2) (.pairR .id) s2 = some (true :: rest, s2.length + 2) := by
-    have h := evalWordProg_pairR (F := s2.length + 2) (evalWordProg_id (F := 1) s2 (le_refl 1)) (by omega)
-    rw [show 1 + s2.length + 1 = s2.length + 2 by omega] at h
-    simpa only [s2, pairRight_encPair] using h
-  have hacc : evalWordProg (s2.length + st.length + 3) (.pairL (.pairL .id)) s2 =
-      some ([acc], s2.length + st.length + 3) := by
-    have h := evalWordProg_pairL (F := s2.length + st.length + 3) hpL (by omega)
-    rw [show s2.length + 2 + st.length + 1 = s2.length + st.length + 3 by omega] at h
-    simpa only [st, pairLeft_encPair] using h
-  have hcur : evalWordProg (s2.length + st.length + 3) (.pairR (.pairL .id)) s2 =
-      some (cur, s2.length + st.length + 3) := by
-    have h := evalWordProg_pairR (F := s2.length + st.length + 3) hpL (by omega)
-    rw [show s2.length + 2 + st.length + 1 = s2.length + st.length + 3 by omega] at h
-    simpa only [st, pairRight_encPair] using h
-  have hnotAcc : evalWordProg (s2.length + st.length + 6)
-      (notBoolProg (.pairL (.pairL .id))) s2 = some ([!acc], s2.length + st.length + 6) := by
-    have h := evalWordProg_notBoolProg (F := s2.length + st.length + 6) hacc (by omega)
-    rw [show s2.length + st.length + 3 + 3 = s2.length + st.length + 6 by omega] at h
-    have htb : (!toBool [acc]) = !acc := by cases acc <;> rfl
-    rw [htb] at h; exact h
-  have htlSim : evalWordProg (s2.length + 3) (.tail (.pairR .id)) s2 = some (rest, s2.length + 3) := by
-    have h := evalWordProg_tail (F := s2.length + 3) hpR (by omega)
-    simpa only [List.tail_cons] using h
-  have hout_ev : evalWordProg (s2.length + rest.length + 4) (.pairR (.tail (.pairR .id))) s2 =
-      some (b₀ :: b₁ :: q, s2.length + rest.length + 4) := by
-    have h := evalWordProg_pairR (F := s2.length + rest.length + 4) htlSim (by omega)
-    rw [show s2.length + 3 + rest.length + 1 = s2.length + rest.length + 4 by omega] at h
-    simpa only [rest, pairRight_encPair] using h
-  have htlOut : evalWordProg (s2.length + rest.length + 5) (.tail (.pairR (.tail (.pairR .id)))) s2 =
-      some (b₁ :: q, s2.length + rest.length + 5) := by
-    have h := evalWordProg_tail (F := s2.length + rest.length + 5) hout_ev (by omega)
-    simpa only [List.tail_cons] using h
-  have hq_ev : evalWordProg (s2.length + rest.length + 6)
-      (.tail (.tail (.pairR (.tail (.pairR .id))))) s2 =
-      some (q, s2.length + rest.length + 6) := by
-    have h := evalWordProg_tail (F := s2.length + rest.length + 6) htlOut (by omega)
-    simpa only [List.tail_cons] using h
-  have hnegB0 : evalWordProg (s2.length + rest.length + 7)
-      (notBoolProg (.pairR (.tail (.pairR .id)))) s2 =
-      some ([!b₀], s2.length + rest.length + 7) := by
-    have h := evalWordProg_notBoolProg (F := s2.length + rest.length + 7) hout_ev (by omega)
-    rw [show s2.length + rest.length + 4 + 3 = s2.length + rest.length + 7 by omega] at h
-    have htb : (!toBool (b₀ :: b₁ :: q)) = !b₀ := by cases b₀ <;> rfl
-    rw [htb] at h; exact h
-  set Fxor := (s2.length + rest.length + 7) + (s2.length + st.length + 3) + 4
-  have hFxor_le : Fxor ≤ 15 * 2 ^ w.length + 15 * w.length + 120 := by
-    dsimp only [Fxor]; omega
-  have hxorB : evalWordProg Fxor
-      (xorBitProg (notBoolProg (.pairR (.tail (.pairR .id)))) (.pairL (.pairL .id))) s2 =
-      some ([xor (!b₀) acc], Fxor) := by
-    have h := evalWordProg_xorBitProg (F := Fxor) hnegB0 hacc (by omega)
-    have htb : xor (toBool [!b₀]) (toBool [acc]) = xor (!b₀) acc := by
-      cases b₀ <;> cases acc <;> rfl
-    simpa only [htb] using h
-  have hxorNegB0 : evalWordProg (Fxor + 1)
-      (.cons false (xorBitProg (notBoolProg (.pairR (.tail (.pairR .id))))
-        (.pairL (.pairL .id)))) s2 = some (false :: [xor (!b₀) acc], Fxor + 1) :=
-    evalWordProg_cons false hxorB (by omega)
-  have htuQ : evalWordProg ((s2.length + rest.length + 6) + (2 * q.length + 5))
-      (.comp (.tail (.tail (.pairR (.tail (.pairR .id))))) toUnaryLenProg) s2 =
-      some (natToUnary q.length, (s2.length + rest.length + 6) + (2 * q.length + 5)) :=
-    evalWordProg_comp hq_ev (evalWordProg_toUnaryLenProg q (le_refl _)) (by omega)
-  have htuC : evalWordProg ((s2.length + st.length + 3) + (2 * cur.length + 5))
-      (.comp (.pairR (.pairL .id)) toUnaryLenProg) s2 =
-      some (natToUnary cur.length, (s2.length + st.length + 3) + (2 * cur.length + 5)) :=
-    evalWordProg_comp hcur (evalWordProg_toUnaryLenProg cur (le_refl _)) (by omega)
-  set FmkL := 2 * ((s2.length + rest.length + 6) + (2 * q.length + 5)) +
+  have hpL := ewPairL_enc (ewId s2) rfl (F := s2.length + 2)
+  have hpR := ewPairR_enc (ewId s2) rfl (F := s2.length + 2)
+  have hacc := ewPairL_enc hpL rfl (F := s2.length + st.length + 3)
+  have hcur := ewPairR_enc hpL rfl (F := s2.length + st.length + 3)
+  have hnotAcc := ewNotBool hacc (F := s2.length + st.length + 6)
+  have htlSim := ewTail hpR (F := s2.length + 3)
+  have hout_ev := ewPairR_enc htlSim rfl (F := s2.length + rest.length + 5)
+  have htlOut := ewTail hout_ev (F := s2.length + rest.length + 6)
+  have hq_ev := ewTail htlOut (F := s2.length + rest.length + 7)
+  have hnegB0 := ewNotBool hout_ev (F := s2.length + rest.length + 8)
+  set Fxor := (s2.length + rest.length + 8) + (s2.length + st.length + 3) + 4
+  have hFxor_le : Fxor ≤ 15 * 2 ^ w.length + 15 * w.length + 120 := by dsimp only [Fxor]; omega
+  have hxorB := ewXorBit hnegB0 hacc (F := Fxor)
+  have hxorNegB0 := evalWordProg_cons (F := Fxor + 1) false hxorB (by omega)
+  have htuQ := evalWordProg_comp hq_ev (evalWordProg_toUnaryLenProg q (le_refl _))
+    (F := (s2.length + rest.length + 7) + (2 * q.length + 5)) (by omega)
+  have htuC := evalWordProg_comp hcur (evalWordProg_toUnaryLenProg cur (le_refl _))
+    (F := (s2.length + st.length + 3) + (2 * cur.length + 5)) (by omega)
+  set FmkL := 2 * ((s2.length + rest.length + 7) + (2 * q.length + 5)) +
     ((s2.length + st.length + 3) + (2 * cur.length + 5)) +
     5 * (natToUnary q.length).length + (natToUnary cur.length).length + 5
   obtain ⟨smkL, hsmkL, hmkL⟩ := evalWordProg_mkPairProg htuQ htuC (F := FmkL) (le_refl _)
+  have hsmkL_le : smkL ≤ FmkL := evalWordProg_steps_le hmkL
   have hFmkL_le : FmkL ≤ 50 * 2 ^ w.length + 50 * w.length + 300 := by
     dsimp only [FmkL]; simp only [natToUnary_length, cur, List.length_cons]; omega
   have hlt_b : 40 * (q.length + 1) * (q.length + cur.length + 2) ≤
@@ -1774,7 +1584,17 @@ private theorem evalWordProg_ly90EOracleLenCheck (acc b₀ b₁ : Bool) (w q : W
     have hqc : q.length + cur.length + 2 ≤ 3 * 2 ^ w.length + 3 := by
       simp only [cur, List.length_cons]; omega
     have hprod := Nat.mul_le_mul hq1 hqc
-    nlinarith
+    have hexp : (2 * 2 ^ w.length + 1) * (3 * 2 ^ w.length + 3) =
+        6 * (2 ^ w.length * 2 ^ w.length) + 9 * 2 ^ w.length + 3 := by
+      rw [Nat.add_mul, Nat.mul_add, Nat.mul_add,
+        show 2 * 2 ^ w.length * (3 * 2 ^ w.length) = 6 * (2 ^ w.length * 2 ^ w.length) by
+          rw [Nat.mul_assoc, Nat.mul_left_comm (2 ^ w.length) 3, ← Nat.mul_assoc],
+        show 2 * 2 ^ w.length * 3 = 6 * 2 ^ w.length by rw [Nat.mul_right_comm],
+        Nat.one_mul]
+      omega
+    rw [hexp, ← h2sq_eq] at hprod
+    have h40 := Nat.mul_le_mul_left 40 hprod
+    rw [← Nat.mul_assoc] at h40; omega
   obtain ⟨slt, hslt, hlt⟩ := evalWordProg_ltUnaryProg q.length cur.length
     (F := 40 * (q.length + 1) * (q.length + cur.length + 2)) (le_refl _)
   set Fcond := max FmkL (smkL + 40 * (q.length + 1) * (q.length + cur.length + 2))
@@ -1783,80 +1603,67 @@ private theorem evalWordProg_ly90EOracleLenCheck (acc b₀ b₁ : Bool) (w q : W
         toUnaryLenProg) (.comp (.pairR (.pairL .id)) toUnaryLenProg)) ltUnaryProg) s2 =
       some ([decide (q.length < cur.length)], smkL + slt) :=
     evalWordProg_comp hmkL hlt (le_refl _)
-  have hFcond_le : Fcond ≤ 1100 * 2 ^ (2 * w.length) + 1600 := by
-    dsimp only [Fcond]; omega
+  have hcond_le : smkL + slt ≤ Fcond := evalWordProg_steps_le hcond
+  have hFcond_le : Fcond ≤ 1100 * 2 ^ (2 * w.length) + 1600 := by dsimp only [Fcond]; omega
   by_cases hqlt : q.length < (false :: w).length
-  · have hqlt' : q.length < cur.length := hqlt
-    rw [decide_eq_true hqlt'] at hcond
+  · rw [decide_eq_true hqlt] at hcond
     simp only [hqlt, ↓reduceIte]
     set Frec := Flc - (smkL + slt) - 1
     have hFrec_ge : 150 * 2 ^ (2 * w.length) + 800 ≤ Frec := by omega
     have hrec : ∃ trec, trec ≤ 150 * 2 ^ (2 * w.length) + 800 ∧
-        evalWordProg Frec ly90EOracleRecProg s2 =
-          some (ly90RecOut acc b₀ b₁ q, trec) := by
+        evalWordProg Frec ly90EOracleRecProg s2 = some (ly90RecOut acc b₀ b₁ q, trec) := by
       cases b₀ with
       | false =>
           cases b₁ with
           | false =>
-              refine ⟨(s2.length + rest.length + 4) +
-                  ((s2.length + rest.length + 5) + (Fxor + 1) + 1) + 1, by omega, ?_⟩
-              rw [ly90EOracleRecProg, ly90RecOut]
-              exact evalWordProg_branch_false hout_ev
-                (evalWordProg_branch_false
-                  (F := Frec - (s2.length + rest.length + 4) - 1)
-                  htlOut hxorNegB0 (by omega)) (by omega)
+              refine ⟨_, And.symm ⟨by
+                rw [ly90EOracleRecProg, ly90RecOut]
+                exact evalWordProg_branch_false (F := Frec) hout_ev
+                  (evalWordProg_branch_false (F := Frec - (s2.length + rest.length + 5) - 1)
+                    htlOut hxorNegB0 (by omega)) (by omega), by omega⟩⟩
           | true =>
               set FmkN := 2 * (s2.length + st.length + 6) +
-                (s2.length + rest.length + 6) + 5 * ([!acc] : Word).length + q.length + 5
-              obtain ⟨smkN, hsmkN, hmkN⟩ := evalWordProg_mkPairProg hnotAcc hq_ev
-                (F := FmkN) (le_refl _)
+                (s2.length + rest.length + 7) + 5 * ([!acc] : Word).length + q.length + 5
+              obtain ⟨smkN, hsmkN, hmkN⟩ := evalWordProg_mkPairProg hnotAcc hq_ev (F := FmkN) (le_refl _)
+              have hsmkN_le : smkN ≤ FmkN := evalWordProg_steps_le hmkN
               have hFmkN_le : FmkN ≤ 40 * 2 ^ w.length + 40 * w.length + 200 := by
                 dsimp only [FmkN]; simp only [List.length_singleton]; omega
               have hcN := evalWordProg_cons (F := FmkN + 1) true hmkN (by omega)
-              refine ⟨(s2.length + rest.length + 4) +
-                  ((s2.length + rest.length + 5) + (smkN + 1) + 1) + 1, by omega, ?_⟩
-              rw [ly90EOracleRecProg, ly90RecOut]
-              exact evalWordProg_branch_false hout_ev
-                (evalWordProg_branch_true
-                  (F := Frec - (s2.length + rest.length + 4) - 1)
-                  htlOut hcN (by omega)) (by omega)
+              refine ⟨_, And.symm ⟨by
+                rw [ly90EOracleRecProg, ly90RecOut]
+                exact evalWordProg_branch_false (F := Frec) hout_ev
+                  (evalWordProg_branch_true (F := Frec - (s2.length + rest.length + 5) - 1)
+                    htlOut hcN (by omega)) (by omega), by omega⟩⟩
       | true =>
           cases b₁ with
           | false =>
               set FmkK := 2 * (s2.length + st.length + 3) +
-                (s2.length + rest.length + 6) + 5 * ([acc] : Word).length + q.length + 5
-              obtain ⟨smkK, hsmkK, hmkK⟩ := evalWordProg_mkPairProg hacc hq_ev
-                (F := FmkK) (le_refl _)
+                (s2.length + rest.length + 7) + 5 * ([acc] : Word).length + q.length + 5
+              obtain ⟨smkK, hsmkK, hmkK⟩ := evalWordProg_mkPairProg hacc hq_ev (F := FmkK) (le_refl _)
+              have hsmkK_le : smkK ≤ FmkK := evalWordProg_steps_le hmkK
               have hFmkK_le : FmkK ≤ 40 * 2 ^ w.length + 40 * w.length + 200 := by
                 dsimp only [FmkK]; simp only [List.length_singleton]; omega
               have hcK := evalWordProg_cons (F := FmkK + 1) true hmkK (by omega)
-              refine ⟨(s2.length + rest.length + 4) +
-                  ((s2.length + rest.length + 5) + (smkK + 1) + 1) + 1, by omega, ?_⟩
-              rw [ly90EOracleRecProg, ly90RecOut]
-              exact evalWordProg_branch_true hout_ev
-                (evalWordProg_branch_false
-                  (F := Frec - (s2.length + rest.length + 4) - 1)
-                  htlOut hcK (by omega)) (by omega)
+              refine ⟨_, And.symm ⟨by
+                rw [ly90EOracleRecProg, ly90RecOut]
+                exact evalWordProg_branch_true (F := Frec) hout_ev
+                  (evalWordProg_branch_false (F := Frec - (s2.length + rest.length + 5) - 1)
+                    htlOut hcK (by omega)) (by omega), by omega⟩⟩
           | true =>
-              refine ⟨(s2.length + rest.length + 4) +
-                  ((s2.length + rest.length + 5) + (Fxor + 1) + 1) + 1, by omega, ?_⟩
-              rw [ly90EOracleRecProg, ly90RecOut]
-              exact evalWordProg_branch_true hout_ev
-                (evalWordProg_branch_true
-                  (F := Frec - (s2.length + rest.length + 4) - 1)
-                  htlOut hxorNegB0 (by omega)) (by omega)
+              refine ⟨_, And.symm ⟨by
+                rw [ly90EOracleRecProg, ly90RecOut]
+                exact evalWordProg_branch_true (F := Frec) hout_ev
+                  (evalWordProg_branch_true (F := Frec - (s2.length + rest.length + 5) - 1)
+                    htlOut hxorNegB0 (by omega)) (by omega), by omega⟩⟩
     obtain ⟨trec, htrec, hrec_ev⟩ := hrec
-    have hcond_le : smkL + slt ≤ Fcond := evalWordProg_steps_le hcond
     refine ⟨(smkL + slt) + trec + 1, by omega, ?_⟩
     rw [ly90EOracleLenCheckProg]
-    exact evalWordProg_branch_true (F := Flc) (fb := Frec) hcond hrec_ev
-      (by dsimp only [Frec]; omega)
-  · have hqlt' : ¬ q.length < cur.length := hqlt
-    rw [decide_eq_false hqlt'] at hcond
+    exact evalWordProg_branch_true (F := Flc) (fb := Frec) hcond hrec_ev (by dsimp only [Frec]; omega)
+  · rw [decide_eq_false hqlt] at hcond
     simp only [hqlt, ↓reduceIte]
-    refine ⟨(smkL + slt) + (Fxor + 1) + 1, by omega, ?_⟩
-    rw [ly90EOracleLenCheckProg]
-    exact evalWordProg_branch_false (F := Flc) hcond hxorNegB0 (by omega)
+    refine ⟨_, And.symm ⟨by
+      rw [ly90EOracleLenCheckProg]; exact evalWordProg_branch_false (F := Flc) hcond hxorNegB0 (by omega),
+      by omega⟩⟩
 
 private theorem evalWordProg_ly90EOracleDispatch (acc b : Bool) (w simRes : Word)
     (hsim_len : simRes.length ≤ 4 * 2 ^ w.length + 2 * w.length + 20)
@@ -1882,47 +1689,23 @@ private theorem evalWordProg_ly90EOracleDispatch (acc b : Bool) (w simRes : Word
                     false :: [xor (!b₀) acc]
               | _ => false :: [if b then acc else !acc]
           | _ => false :: [if b then acc else !acc], t) := by
-  have h1w : 1 ≤ 2 ^ w.length := Nat.one_le_pow _ 2 (by decide)
+  have h1w : 1 ≤ 2 ^ w.length := Nat.one_le_two_pow
   have h2w : w.length ≤ 2 ^ w.length := Nat.lt_two_pow_self.le
-  have h2sq : 2 ^ w.length ≤ 2 ^ (2 * w.length) := Nat.pow_le_pow_right (by decide) (by omega)
+  have h2sq : 2 ^ w.length ≤ 2 ^ (2 * w.length) := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
   have h2sq_eq : 2 ^ (2 * w.length) = 2 ^ w.length * 2 ^ w.length := by rw [Nat.two_mul, Nat.pow_add]
-  set cur := b :: w
-  set st := encPair [acc] cur
-  set s2 := encPair st simRes
+  let cur := b :: w
+  let st := encPair [acc] cur
+  let s2 := encPair st simRes
   have hst_len : st.length = 4 + w.length := by simp [st, cur]; omega
   have hs2_len : s2.length = 2 * st.length + 1 + simRes.length := by simp [s2]
   have hs2_le : s2.length ≤ 4 * 2 ^ w.length + 4 * w.length + 30 := by omega
-  have hpL : evalWordProg (s2.length + 2) (.pairL .id) s2 = some (st, s2.length + 2) := by
-    have h := evalWordProg_pairL (F := s2.length + 2) (evalWordProg_id (F := 1) s2 (le_refl 1)) (by omega)
-    rw [show 1 + s2.length + 1 = s2.length + 2 by omega] at h
-    simpa only [s2, pairLeft_encPair] using h
-  have hpR : evalWordProg (s2.length + 2) (.pairR .id) s2 = some (simRes, s2.length + 2) := by
-    have h := evalWordProg_pairR (F := s2.length + 2) (evalWordProg_id (F := 1) s2 (le_refl 1)) (by omega)
-    rw [show 1 + s2.length + 1 = s2.length + 2 by omega] at h
-    simpa only [s2, pairRight_encPair] using h
-  have hacc : evalWordProg (s2.length + st.length + 3) (.pairL (.pairL .id)) s2 =
-      some ([acc], s2.length + st.length + 3) := by
-    have h := evalWordProg_pairL (F := s2.length + st.length + 3) hpL (by omega)
-    rw [show s2.length + 2 + st.length + 1 = s2.length + st.length + 3 by omega] at h
-    simpa only [st, pairLeft_encPair] using h
-  have hcur : evalWordProg (s2.length + st.length + 3) (.pairR (.pairL .id)) s2 =
-      some (cur, s2.length + st.length + 3) := by
-    have h := evalWordProg_pairR (F := s2.length + st.length + 3) hpL (by omega)
-    rw [show s2.length + 2 + st.length + 1 = s2.length + st.length + 3 by omega] at h
-    simpa only [st, pairRight_encPair] using h
-  have hw2 : evalWordProg (s2.length + st.length + 4) (.tail (.pairR (.pairL .id))) s2 =
-      some (w, s2.length + st.length + 4) := by
-    have h := evalWordProg_tail (F := s2.length + st.length + 4) hcur (by omega)
-    simpa only [cur, List.tail_cons] using h
-  have hnotAcc : evalWordProg (s2.length + st.length + 6)
-      (notBoolProg (.pairL (.pairL .id))) s2 = some ([!acc], s2.length + st.length + 6) := by
-    have h := evalWordProg_notBoolProg (F := s2.length + st.length + 6) hacc (by omega)
-    rw [show s2.length + st.length + 3 + 3 = s2.length + st.length + 6 by omega] at h
-    have htb : (!toBool [acc]) = !acc := by cases acc <;> rfl
-    rw [htb] at h; exact h
-  have hkeep : evalWordProg (s2.length + st.length + 4) (.cons false (.pairL (.pairL .id))) s2 =
-      some (false :: [acc], s2.length + st.length + 4) :=
-    evalWordProg_cons false hacc (by omega)
+  have hpL := ewPairL_enc (ewId s2) rfl (F := s2.length + 2)
+  have hpR := ewPairR_enc (ewId s2) rfl (F := s2.length + 2)
+  have hacc := ewPairL_enc hpL rfl (F := s2.length + st.length + 3)
+  have hcur := ewPairR_enc hpL rfl (F := s2.length + st.length + 3)
+  have hw2 := ewTail hcur (F := s2.length + st.length + 4)
+  have hnotAcc := ewNotBool hacc (F := s2.length + st.length + 6)
+  have hkeep := evalWordProg_cons (F := s2.length + st.length + 4) false hacc (by omega)
   have hfb : ∀ M, 3 * s2.length + 3 * st.length + 20 ≤ M →
       ∃ tf, tf ≤ 3 * s2.length + 3 * st.length + 20 ∧
         evalWordProg M (.cons false (.branch (.pairR (.pairL .id)) (.pairL (.pairL .id))
@@ -1931,60 +1714,62 @@ private theorem evalWordProg_ly90EOracleDispatch (acc b : Bool) (w simRes : Word
     intro M hM
     cases b with
     | false =>
-        refine ⟨(s2.length + st.length + 3) + (s2.length + st.length + 6) + 1 + 1, by omega, ?_⟩
-        exact evalWordProg_cons false
-          (evalWordProg_branch_false (F := M - 1) hcur hnotAcc (by omega)) (by omega)
+        refine ⟨_, by omega, evalWordProg_cons false
+          (evalWordProg_branch_false (F := M - 1) hcur hnotAcc (by omega)) (by omega)⟩
     | true =>
-        refine ⟨(s2.length + st.length + 3) + (s2.length + st.length + 3) + 1 + 1, by omega, ?_⟩
-        exact evalWordProg_cons false
-          (evalWordProg_branch_true (F := M - 1) hcur hacc (by omega)) (by omega)
+        refine ⟨_, by omega, evalWordProg_cons false
+          (evalWordProg_branch_true (F := M - 1) hcur hacc (by omega)) (by omega)⟩
   rcases hsim_spec with rfl | ⟨ts, out, hts, hout, rfl⟩
   · obtain ⟨tf, htf, hfb_ev⟩ := hfb (F - (s2.length + 2) - 1) (by omega)
-    refine ⟨(s2.length + 2) + tf + 1, by omega, ?_⟩
-    rw [ly90EOracleDispatchProg]
-    exact evalWordProg_branch_false hpR hfb_ev (by omega)
-  · set rest := encPair (unary ts) out
+    refine ⟨_, And.symm ⟨by
+      rw [ly90EOracleDispatchProg]; exact evalWordProg_branch_false (F := F) hpR hfb_ev (by omega),
+      by omega⟩⟩
+  · let rest := encPair (unary ts) out
     have hrest_len : rest.length ≤ 4 * 2 ^ w.length + 2 * w.length + 20 := by
-      simp only [List.length_cons] at hsim_len; omega
-    have htlSim : evalWordProg (s2.length + 3) (.tail (.pairR .id)) s2 =
-        some (rest, s2.length + 3) := by
-      have h := evalWordProg_tail (F := s2.length + 3) hpR (by omega)
-      simpa only [List.tail_cons] using h
-    have hout_ev : evalWordProg (s2.length + rest.length + 4)
-        (.pairR (.tail (.pairR .id))) s2 = some (out, s2.length + rest.length + 4) := by
-      have h := evalWordProg_pairR (F := s2.length + rest.length + 4) htlSim (by omega)
-      rw [show s2.length + 3 + rest.length + 1 = s2.length + rest.length + 4 by omega] at h
-      simpa only [rest, pairRight_encPair] using h
-    simp only [rest, pairRight_encPair]
+      dsimp only [rest]; simp only [List.length_cons] at hsim_len; omega
+    have htlSim := ewTail hpR (F := s2.length + 3)
+    have hout_ev : evalWordProg (s2.length + rest.length + 4) (.pairR (.tail (.pairR .id))) s2 =
+        some (out, (1 + s2.length + 1 + 1) + rest.length + 1) :=
+      ewPairR_enc htlSim rfl (F := s2.length + rest.length + 4) (by dsimp only [rest]; omega)
+    dsimp only; rw [pairRight_encPair]
     cases hout_c : out with
     | nil =>
         rw [hout_c] at hout_ev
         obtain ⟨tf, htf, hfb_ev⟩ := hfb (F - (s2.length + 2) - 1 - (s2.length + rest.length + 4) - 1) (by omega)
-        refine ⟨(s2.length + 2) + ((s2.length + rest.length + 4) + tf + 1) + 1, by omega, ?_⟩
-        rw [ly90EOracleDispatchProg]
-        exact evalWordProg_branch_true hpR
-          (evalWordProg_branch_nil (F := F - (s2.length + 2) - 1) hout_ev hfb_ev (by omega))
-          (by omega)
+        have hbr1 : evalWordProg (F - (s2.length + 2) - 1)
+            (.branch (.pairR (.tail (.pairR .id)))
+              (.cons false (.branch (.pairR (.pairL .id)) (.pairL (.pairL .id))
+                (notBoolProg (.pairL (.pairL .id))) (.pairL (.pairL .id))))
+              (.branch (.tail (.pairR (.tail (.pairR .id))))
+                (.cons false (.branch (.pairR (.pairL .id)) (.pairL (.pairL .id))
+                  (notBoolProg (.pairL (.pairL .id))) (.pairL (.pairL .id))))
+                ly90EOracleMainCaseProg ly90EOracleMainCaseProg)
+              (.branch (.tail (.pairR (.tail (.pairR .id))))
+                (.cons false (.branch (.pairR (.pairL .id)) (.pairL (.pairL .id))
+                  (notBoolProg (.pairL (.pairL .id))) (.pairL (.pairL .id))))
+                ly90EOracleMainCaseProg ly90EOracleMainCaseProg)) s2 =
+            some (false :: [if b then acc else !acc],
+              (1 + s2.length + 1 + 1 + rest.length + 1) + tf + 1) :=
+          evalWordProg_branch_nil hout_ev hfb_ev (by omega)
+        dsimp only
+        have hs2_eq : encPair (encPair [acc] (b :: w)) (true :: encPair (unary ts) []) = s2 := by
+          dsimp only [s2, st, cur]; rw [hout_c]
+        refine ⟨(1 + s2.length + 1) + ((1 + s2.length + 1 + 1 + rest.length + 1) + tf + 1) + 1, by omega, ?_⟩
+        rw [ly90EOracleDispatchProg, hs2_eq]
+        apply evalWordProg_branch_true (F := F) hpR hbr1
+        omega
     | cons b₀ tl₁ =>
         rw [hout_c] at hout_ev
-        have htlOut : evalWordProg (s2.length + rest.length + 5)
-            (.tail (.pairR (.tail (.pairR .id)))) s2 = some (tl₁, s2.length + rest.length + 5) := by
-          have h := evalWordProg_tail (F := s2.length + rest.length + 5) hout_ev (by omega)
-          simpa only [List.tail_cons] using h
+        have htlOut := ewTail hout_ev (F := s2.length + rest.length + 5)
         cases htl1 : tl₁ with
         | nil =>
             rw [htl1] at htlOut
             obtain ⟨tf, htf, hfb_ev⟩ := hfb
               (F - (s2.length + 2) - 1 - (s2.length + rest.length + 4) - 1 -
                 (s2.length + rest.length + 5) - 1) (by omega)
-            have hbr2 : evalWordProg (F - (s2.length + 2) - 1 - (s2.length + rest.length + 4) - 1)
-                (.branch (.tail (.pairR (.tail (.pairR .id))))
-                  (.cons false (.branch (.pairR (.pairL .id)) (.pairL (.pairL .id))
-                    (notBoolProg (.pairL (.pairL .id))) (.pairL (.pairL .id))))
-                  ly90EOracleMainCaseProg ly90EOracleMainCaseProg) s2 =
-                some (false :: [if b then acc else !acc],
-                  (s2.length + rest.length + 5) + tf + 1) :=
-              evalWordProg_branch_nil htlOut hfb_ev (by omega)
+            have hbr2 := evalWordProg_branch_nil
+              (F := F - (s2.length + 2) - 1 - (s2.length + rest.length + 4) - 1)
+              (pF := ly90EOracleMainCaseProg) (pT := ly90EOracleMainCaseProg) htlOut hfb_ev (by omega)
             have hbr1 : evalWordProg (F - (s2.length + 2) - 1)
                 (.branch (.pairR (.tail (.pairR .id)))
                   (.cons false (.branch (.pairR (.pairL .id)) (.pairL (.pairL .id))
@@ -1998,73 +1783,43 @@ private theorem evalWordProg_ly90EOracleDispatch (acc b : Bool) (w simRes : Word
                       (notBoolProg (.pairL (.pairL .id))) (.pairL (.pairL .id))))
                     ly90EOracleMainCaseProg ly90EOracleMainCaseProg)) s2 =
                 some (false :: [if b then acc else !acc],
-                  (s2.length + rest.length + 4) + ((s2.length + rest.length + 5) + tf + 1) + 1) := by
+                  (1 + s2.length + 1 + 1 + rest.length + 1) +
+                    ((1 + s2.length + 1 + 1 + rest.length + 1 + 1) + tf + 1) + 1) := by
               cases b₀ with
               | false => exact evalWordProg_branch_false hout_ev hbr2 (by omega)
               | true => exact evalWordProg_branch_true hout_ev hbr2 (by omega)
-            refine ⟨(s2.length + 2) + ((s2.length + rest.length + 4) +
-                ((s2.length + rest.length + 5) + tf + 1) + 1) + 1, by omega, ?_⟩
-            rw [ly90EOracleDispatchProg]
-            exact evalWordProg_branch_true hpR hbr1 (by omega)
+            dsimp only
+            have hs2_eq : encPair (encPair [acc] (b :: w)) (true :: encPair (unary ts) [b₀]) = s2 := by
+              dsimp only [s2, st, cur]; rw [hout_c, htl1]
+            refine ⟨(1 + s2.length + 1) + ((1 + s2.length + 1 + 1 + rest.length + 1) +
+              ((1 + s2.length + 1 + 1 + rest.length + 1 + 1) + tf + 1) + 1) + 1, by omega, ?_⟩
+            rw [ly90EOracleDispatchProg, hs2_eq]
+            apply evalWordProg_branch_true (F := F) hpR hbr1
+            omega
         | cons b₁ q =>
             rw [htl1] at htlOut
             rw [hout_c, htl1] at hout
             have hq_len : q.length ≤ w.length + 2 ^ w.length := by
               simp only [List.length_cons] at hout; omega
-            have hq_ev : evalWordProg (s2.length + rest.length + 6)
-                (.tail (.tail (.pairR (.tail (.pairR .id))))) s2 =
-                some (q, s2.length + rest.length + 6) := by
-              have h := evalWordProg_tail (F := s2.length + rest.length + 6) htlOut (by omega)
-              simpa only [List.tail_cons] using h
-            have hnegB0 : evalWordProg (s2.length + rest.length + 7)
-                (notBoolProg (.pairR (.tail (.pairR .id)))) s2 =
-                some ([!b₀], s2.length + rest.length + 7) := by
-              have h := evalWordProg_notBoolProg (F := s2.length + rest.length + 7) hout_ev (by omega)
-              rw [show s2.length + rest.length + 4 + 3 = s2.length + rest.length + 7 by omega] at h
-              have htb : (!toBool (b₀ :: tl₁)) = !b₀ := by cases b₀ <;> rfl
-              rw [htb] at h; exact h
+            have hq_ev := ewTail htlOut (F := s2.length + rest.length + 6)
+            have hnegB0 := ewNotBool hout_ev (F := s2.length + rest.length + 7)
             set Fxor := (s2.length + rest.length + 7) + (s2.length + st.length + 3) + 4
-            have hxorB : evalWordProg Fxor
-                (xorBitProg (notBoolProg (.pairR (.tail (.pairR .id)))) (.pairL (.pairL .id))) s2 =
-                some ([xor (!b₀) acc], Fxor) := by
-              have h := evalWordProg_xorBitProg (F := Fxor) hnegB0 hacc (by omega)
-              have htb : xor (toBool [!b₀]) (toBool [acc]) = xor (!b₀) acc := by
-                cases b₀ <;> cases acc <;> rfl
-              simpa only [htb] using h
-            have hxorNegB0 : evalWordProg (Fxor + 1)
-                (.cons false (xorBitProg (notBoolProg (.pairR (.tail (.pairR .id))))
-                  (.pairL (.pairL .id)))) s2 = some (false :: [xor (!b₀) acc], Fxor + 1) :=
-              evalWordProg_cons false hxorB (by omega)
-            have hcfw : evalWordProg (s2.length + st.length + 5)
-                (.cons false (.tail (.pairR (.pairL .id)))) s2 =
-                some (false :: w, s2.length + st.length + 5) :=
-              evalWordProg_cons false hw2 (by omega)
-            have hctw : evalWordProg (s2.length + st.length + 5)
-                (.cons true (.tail (.pairR (.pairL .id)))) s2 =
-                some (true :: w, s2.length + st.length + 5) :=
-              evalWordProg_cons true hw2 (by omega)
+            have hxorB := ewXorBit hnegB0 hacc (F := Fxor)
+            have hxorNegB0 := evalWordProg_cons (F := Fxor + 1) false hxorB (by omega)
+            have hcfw := evalWordProg_cons (F := s2.length + st.length + 5) false hw2 (by omega)
+            have hctw := evalWordProg_cons (F := s2.length + st.length + 5) true hw2 (by omega)
             set Feqf := (s2.length + rest.length + 6) + (s2.length + st.length + 5) +
               min q.length (false :: w).length + 1
-            have heqf : evalWordProg Feqf
-                (.eq (.tail (.tail (.pairR (.tail (.pairR .id)))))
-                  (.cons false (.tail (.pairR (.pairL .id))))) s2 =
-                some ([decide (q = false :: w)], Feqf) :=
-              evalWordProg_eq hq_ev hcfw (by omega)
+            have heqf := evalWordProg_eq hq_ev hcfw (F := Feqf) (by omega)
             set Feqt := (s2.length + rest.length + 6) + (s2.length + st.length + 5) +
               min q.length (true :: w).length + 1
-            have heqt : evalWordProg Feqt
-                (.eq (.tail (.tail (.pairR (.tail (.pairR .id)))))
-                  (.cons true (.tail (.pairR (.pairL .id))))) s2 =
-                some ([decide (q = true :: w)], Feqt) :=
-              evalWordProg_eq hq_ev hctw (by omega)
+            have heqt := evalWordProg_eq hq_ev hctw (F := Feqt) (by omega)
             have hmin_le : min q.length (w.length + 1) ≤ w.length + 1 := Nat.min_le_right _ _
-            have hFxor_le : Fxor ≤ 15 * 2 ^ w.length + 15 * w.length + 120 := by
-              dsimp only [Fxor]; omega
+            have hFxor_le : Fxor ≤ 15 * 2 ^ w.length + 15 * w.length + 120 := by dsimp only [Fxor]; omega
             have hFeqf_le : Feqf ≤ 15 * 2 ^ w.length + 15 * w.length + 120 := by
               dsimp only [Feqf]; simp only [List.length_cons]; omega
             have hFeqt_le : Feqt ≤ 15 * 2 ^ w.length + 15 * w.length + 120 := by
               dsimp only [Feqt]; simp only [List.length_cons]; omega
-            -- Evaluate `ly90EOracleMainCaseProg`
             set Fm := F - (s2.length + 2) - 1 - (s2.length + rest.length + 4) - 1 -
               (s2.length + rest.length + 5) - 1
             have hFm_ge : 1400 * 2 ^ (2 * w.length) + 3000 ≤ Fm := by omega
@@ -2085,18 +1840,17 @@ private theorem evalWordProg_ly90EOracleDispatch (acc b : Bool) (w simRes : Word
                 simp only [hqf, ↓reduceIte]
                 cases b with
                 | false =>
-                    refine ⟨Feqf + ((s2.length + st.length + 3) + (s2.length + st.length + 4) + 1) + 1,
-                      by omega, ?_⟩
-                    rw [ly90EOracleMainCaseProg]
-                    exact evalWordProg_branch_true heqf
-                      (evalWordProg_branch_false (F := Fm - Feqf - 1) hcur hkeep (by omega))
-                      (by omega)
+                    refine ⟨_, And.symm ⟨by
+                      rw [ly90EOracleMainCaseProg]
+                      exact evalWordProg_branch_true (F := Fm) heqf
+                        (evalWordProg_branch_false (F := Fm - Feqf - 1) hcur hkeep (by omega)) (by omega),
+                      by omega⟩⟩
                 | true =>
-                    refine ⟨Feqf + ((s2.length + st.length + 3) + (Fxor + 1) + 1) + 1, by omega, ?_⟩
-                    rw [ly90EOracleMainCaseProg]
-                    exact evalWordProg_branch_true heqf
-                      (evalWordProg_branch_true (F := Fm - Feqf - 1) hcur hxorNegB0 (by omega))
-                      (by omega)
+                    refine ⟨_, And.symm ⟨by
+                      rw [ly90EOracleMainCaseProg]
+                      exact evalWordProg_branch_true (F := Fm) heqf
+                        (evalWordProg_branch_true (F := Fm - Feqf - 1) hcur hxorNegB0 (by omega)) (by omega),
+                      by omega⟩⟩
               · rw [decide_eq_false hqf] at heqf
                 simp only [hqf, ↓reduceIte]
                 by_cases hqt : q = true :: w
@@ -2104,34 +1858,30 @@ private theorem evalWordProg_ly90EOracleDispatch (acc b : Bool) (w simRes : Word
                   simp only [hqt, ↓reduceIte]
                   cases b with
                   | false =>
-                      refine ⟨Feqf + (Feqt + ((s2.length + st.length + 3) + (Fxor + 1) + 1) + 1) + 1,
-                        by omega, ?_⟩
-                      rw [ly90EOracleMainCaseProg]
-                      exact evalWordProg_branch_false heqf
-                        (evalWordProg_branch_true (F := Fm - Feqf - 1) heqt
-                          (evalWordProg_branch_false (F := Fm - Feqf - 1 - Feqt - 1)
-                            hcur hxorNegB0 (by omega)) (by omega)) (by omega)
+                      refine ⟨_, And.symm ⟨by
+                        rw [ly90EOracleMainCaseProg]
+                        exact evalWordProg_branch_false (F := Fm) heqf
+                          (evalWordProg_branch_true (F := Fm - Feqf - 1) heqt
+                            (evalWordProg_branch_false (F := Fm - Feqf - 1 - Feqt - 1)
+                              hcur hxorNegB0 (by omega)) (by omega)) (by omega), by omega⟩⟩
                   | true =>
-                      refine ⟨Feqf + (Feqt + ((s2.length + st.length + 3) +
-                          (s2.length + st.length + 4) + 1) + 1) + 1, by omega, ?_⟩
-                      rw [ly90EOracleMainCaseProg]
-                      exact evalWordProg_branch_false heqf
-                        (evalWordProg_branch_true (F := Fm - Feqf - 1) heqt
-                          (evalWordProg_branch_true (F := Fm - Feqf - 1 - Feqt - 1)
-                            hcur hkeep (by omega)) (by omega)) (by omega)
+                      refine ⟨_, And.symm ⟨by
+                        rw [ly90EOracleMainCaseProg]
+                        exact evalWordProg_branch_false (F := Fm) heqf
+                          (evalWordProg_branch_true (F := Fm - Feqf - 1) heqt
+                            (evalWordProg_branch_true (F := Fm - Feqf - 1 - Feqt - 1)
+                              hcur hkeep (by omega)) (by omega)) (by omega), by omega⟩⟩
                 · rw [decide_eq_false hqt] at heqt
                   simp only [hqt, ↓reduceIte]
                   cases b with
                   | true =>
-                      refine ⟨Feqf + (Feqt + ((s2.length + st.length + 3) +
-                          (s2.length + st.length + 4) + 1) + 1) + 1, by omega, ?_⟩
-                      rw [ly90EOracleMainCaseProg]
-                      exact evalWordProg_branch_false heqf
-                        (evalWordProg_branch_false (F := Fm - Feqf - 1) heqt
-                          (evalWordProg_branch_true (F := Fm - Feqf - 1 - Feqt - 1)
-                            hcur hkeep (by omega)) (by omega)) (by omega)
+                      refine ⟨_, And.symm ⟨by
+                        rw [ly90EOracleMainCaseProg]
+                        exact evalWordProg_branch_false (F := Fm) heqf
+                          (evalWordProg_branch_false (F := Fm - Feqf - 1) heqt
+                            (evalWordProg_branch_true (F := Fm - Feqf - 1 - Feqt - 1)
+                              hcur hkeep (by omega)) (by omega)) (by omega), by omega⟩⟩
                   | false =>
-                      -- Evaluate `ly90EOracleLenCheckProg`
                       set Flc := Fm - Feqf - 1 - Feqt - 1 - (s2.length + st.length + 3) - 1
                       have hFlc_ge : 1300 * 2 ^ (2 * w.length) + 2500 ≤ Flc := by omega
                       have hlc : ∃ tlc, tlc ≤ 1300 * 2 ^ (2 * w.length) + 2500 ∧
@@ -2142,21 +1892,14 @@ private theorem evalWordProg_ly90EOracleDispatch (acc b : Bool) (w simRes : Word
                         have h := evalWordProg_ly90EOracleLenCheck acc b₀ b₁ w q ts hts hq_len hFlc_ge
                         simpa only [s2, st, cur, rest, hout_c, htl1] using h
                       obtain ⟨tlc, htlc, hlc_ev⟩ := hlc
-                      have hb3 : max (s2.length + st.length + 3)
-                          ((s2.length + st.length + 3) + Flc + 1) ≤ Fm - Feqf - 1 - Feqt - 1 := by
-                        dsimp only [Flc]; clear * - hFm_ge hFeqf_le hFeqt_le hs2_le hst_len h2w h2sq; omega
-                      have hb2 : max Feqt (Feqt + (Fm - Feqf - 1 - Feqt - 1) + 1) ≤ Fm - Feqf - 1 := by
-                        clear * - hFm_ge hFeqf_le hFeqt_le h2w h2sq; omega
-                      have hb1 : max Feqf (Feqf + (Fm - Feqf - 1) + 1) ≤ Fm := by
-                        clear * - hFm_ge hFeqf_le h2w h2sq; omega
-                      refine ⟨Feqf + (Feqt + ((s2.length + st.length + 3) + tlc + 1) + 1) + 1, by omega, ?_⟩
-                      rw [ly90EOracleMainCaseProg]
-                      exact evalWordProg_branch_false heqf
-                        (evalWordProg_branch_false (F := Fm - Feqf - 1) heqt
-                          (evalWordProg_branch_false (F := Fm - Feqf - 1 - Feqt - 1)
-                            hcur hlc_ev hb3) hb2) hb1
+                      refine ⟨_, And.symm ⟨by
+                        rw [ly90EOracleMainCaseProg]
+                        exact evalWordProg_branch_false (F := Fm) heqf
+                          (evalWordProg_branch_false (F := Fm - Feqf - 1) heqt
+                            (evalWordProg_branch_false (F := Fm - Feqf - 1 - Feqt - 1)
+                              hcur hlc_ev (by omega)) (by omega)) (by omega), by omega⟩⟩
             obtain ⟨tm, htm, hm_ev⟩ := hmain
-            set mainOut : Word :=
+            let mainOut : Word :=
               if q = false :: w then
                 if b then false :: [xor (!b₀) acc] else false :: [acc]
               else if q = true :: w then
@@ -2172,7 +1915,7 @@ private theorem evalWordProg_ly90EOracleDispatch (acc b : Bool) (w simRes : Word
                   (.cons false (.branch (.pairR (.pairL .id)) (.pairL (.pairL .id))
                     (notBoolProg (.pairL (.pairL .id))) (.pairL (.pairL .id))))
                   ly90EOracleMainCaseProg ly90EOracleMainCaseProg) s2 =
-                some (mainOut, (s2.length + rest.length + 5) + tm + 1) := by
+                some (mainOut, (1 + s2.length + 1 + 1 + rest.length + 1 + 1) + tm + 1) := by
               cases b₁ with
               | false => exact evalWordProg_branch_false htlOut hm_ev (by omega)
               | true => exact evalWordProg_branch_true htlOut hm_ev (by omega)
@@ -2188,74 +1931,69 @@ private theorem evalWordProg_ly90EOracleDispatch (acc b : Bool) (w simRes : Word
                     (.cons false (.branch (.pairR (.pairL .id)) (.pairL (.pairL .id))
                       (notBoolProg (.pairL (.pairL .id))) (.pairL (.pairL .id))))
                     ly90EOracleMainCaseProg ly90EOracleMainCaseProg)) s2 =
-                some (mainOut, (s2.length + rest.length + 4) + ((s2.length + rest.length + 5) + tm + 1) + 1) := by
+                some (mainOut, (1 + s2.length + 1 + 1 + rest.length + 1) +
+                  ((1 + s2.length + 1 + 1 + rest.length + 1 + 1) + tm + 1) + 1) := by
               cases b₀ with
               | false => exact evalWordProg_branch_false hout_ev hbr2 (by omega)
               | true => exact evalWordProg_branch_true hout_ev hbr2 (by omega)
-            refine ⟨(s2.length + 2) + ((s2.length + rest.length + 4) +
-                ((s2.length + rest.length + 5) + tm + 1) + 1) + 1, by omega, ?_⟩
-            rw [ly90EOracleDispatchProg]
-            exact evalWordProg_branch_true hpR hbr1 (by omega)
+            dsimp only
+            have hs2_eq : encPair (encPair [acc] (b :: w)) (true :: encPair (unary ts) (b₀ :: b₁ :: q)) = s2 := by
+              dsimp only [s2, st, cur]; rw [hout_c, htl1]
+            refine ⟨(1 + s2.length + 1) + ((1 + s2.length + 1 + 1 + rest.length + 1) +
+              ((1 + s2.length + 1 + 1 + rest.length + 1 + 1) + tm + 1) + 1) + 1, by omega, ?_⟩
+            rw [ly90EOracleDispatchProg, hs2_eq]
+            apply evalWordProg_branch_true (F := F) hpR hbr1
+            omega
+
+private theorem ly90_fmk2_le (p q wl : Nat) (h1 : wl ≤ p) (h2 : p ≤ q) :
+    2 * (p + 5 * wl + 22) + (200 * q + 600) + 5 * (3 + (wl + 1)) +
+      (4 * p + 2 * wl + 20) + 5 ≤ 300 * q + 1000 := by omega
 
 private theorem evalWordProg_ly90EOracleStep (acc : Bool) (cur : Word) {F : Nat}
     (hF : 12000 * 2 ^ (3 * cur.length) + 16000 ≤ F) :
     ∃ t, t ≤ 12000 * 2 ^ (3 * cur.length) + 16000 ∧
       evalWordProg F ly90EOracleStepProg (true :: encPair [acc] cur) =
         some (ly90EStepSpec acc cur, t) := by
-  set st := encPair [acc] cur
+  let st := encPair [acc] cur
   have hst_len : st.length = 3 + cur.length := by simp [st]
-  have ht0 : evalWordProg 2 (.tail .id) (true :: st) = some (st, 2) :=
-    evalWordProg_tail (evalWordProg_id (F := 1) _ (le_refl 1)) (by decide)
-  have hpL : evalWordProg (st.length + 2) (.pairL .id) st = some ([acc], st.length + 2) := by
-    have h := evalWordProg_pairL (F := st.length + 2) (evalWordProg_id (F := 1) st (le_refl 1)) (by omega)
-    rw [show 1 + st.length + 1 = st.length + 2 by omega] at h
-    simpa only [st, pairLeft_encPair] using h
-  have hpR : evalWordProg (st.length + 2) (.pairR .id) st = some (cur, st.length + 2) := by
-    have h := evalWordProg_pairR (F := st.length + 2) (evalWordProg_id (F := 1) st (le_refl 1)) (by omega)
-    rw [show 1 + st.length + 1 = st.length + 2 by omega] at h
-    simpa only [st, pairRight_encPair] using h
+  have ht0 := ewTail (ewId (true :: st)) (F := 2)
+  have hpL := ewPairL_enc (ewId st) rfl (F := st.length + 2)
+  have hpR := ewPairR_enc (ewId st) rfl (F := st.length + 2)
   cases cur with
   | nil =>
       rw [ly90EStepSpec]
       simp only [List.length_nil, Nat.mul_zero, Nat.pow_zero, Nat.mul_one] at hF hst_len
       have hcf := evalWordProg_cons (F := st.length + 3) false hpL (by omega)
-      have hbr : evalWordProg (F - 2)
-          (.branch (.pairR .id) (.cons false (.pairL .id))
-            ly90EOracleNonEmptyProg ly90EOracleNonEmptyProg) st =
-          some (false :: [acc], (st.length + 2) + (st.length + 3) + 1) :=
-        evalWordProg_branch_nil hpR hcf (by omega)
-      refine ⟨2 + ((st.length + 2) + (st.length + 3) + 1), by simp; omega, ?_⟩
-      rw [ly90EOracleStepProg]
-      exact evalWordProg_comp ht0 hbr (by omega)
+      have hbr := evalWordProg_branch_nil (F := F - 2) (pF := ly90EOracleNonEmptyProg)
+        (pT := ly90EOracleNonEmptyProg) hpR hcf (by omega)
+      refine ⟨_, And.symm ⟨by
+        rw [ly90EOracleStepProg]; exact evalWordProg_comp (F := F) ht0 hbr (by omega), by omega⟩⟩
   | cons b w =>
       have h2w : w.length ≤ 2 ^ w.length := Nat.lt_two_pow_self.le
-      have h1w : 1 ≤ 2 ^ w.length := Nat.one_le_pow _ 2 (by decide)
-      have h2sq : 2 ^ w.length ≤ 2 ^ (2 * w.length) := Nat.pow_le_pow_right (by decide) (by omega)
-      have h2cb : 2 ^ (2 * w.length) ≤ 2 ^ (3 * w.length) := Nat.pow_le_pow_right (by decide) (by omega)
+      have h1w : 1 ≤ 2 ^ w.length := Nat.one_le_two_pow
+      have h2sq : 2 ^ w.length ≤ 2 ^ (2 * w.length) := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
+      have h2cb : 2 ^ (2 * w.length) ≤ 2 ^ (3 * w.length) := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
       have h2cb_s : 2 ^ (3 * w.length) ≤ 2 ^ (3 * (b :: w).length) :=
-        Nat.pow_le_pow_right (by decide) (by simp)
+        Nat.pow_le_pow_right Nat.zero_lt_two (by simp)
       have h2cb_8 : 8 * 2 ^ (3 * w.length) = 2 ^ (3 * (b :: w).length) := by
         simp only [List.length_cons]
-        rw [show 3 * (w.length + 1) = 3 * w.length + 3 by omega, Nat.pow_add]; ring
-      -- Evaluate `ly90EOracleNonEmptyProg` on `st = encPair [acc] (b :: w)`
+        rw [show 3 * (w.length + 1) = 3 * w.length + 3 by omega, Nat.pow_add, Nat.mul_comm]
       set Fne := F - 2 - (st.length + 2) - 1
       have hFne_ge : 11000 * 2 ^ (3 * (b :: w).length) + 15000 ≤ Fne := by
         have hw3 : w.length ≤ 2 ^ (3 * (w.length + 1)) := by
           have := le_trans (le_trans h2w (le_trans h2sq h2cb)) h2cb_s
           simpa only [List.length_cons] using this
         simp only [List.length_cons] at hst_len hF h2cb_8 ⊢; omega
-      have htw : evalWordProg (st.length + 3) (.tail (.pairR .id)) st = some (w, st.length + 3) := by
-        have h := evalWordProg_tail (F := st.length + 3) hpR (by omega)
-        simpa only [List.tail_cons] using h
-      set e := (diagPair (findStage w.length)).1
-      set dw := diagWord (findStage w.length)
-      set stageInfo := encPair (natToUnary e) dw
+      have htw := ewTail hpR (F := st.length + 3)
       obtain ⟨tsl, htsl, hsl⟩ := evalWordProg_stageLookupProg w
         (F := 8000 * 2 ^ (3 * w.length) + 8000) (le_refl _)
-      have hcomp_sl : evalWordProg ((st.length + 3) + (8000 * 2 ^ (3 * w.length) + 8000))
-          (.comp (.tail (.pairR .id)) stageLookupProg) st =
-          some (stageInfo, (st.length + 3) + tsl) :=
-        evalWordProg_comp htw hsl (max_le (Nat.le_add_right _ _) (le_refl _))
+      have htw_le : 1 + st.length + 1 + 1 ≤ st.length + 3 := by generalize st.length = k; omega
+      have hcomp_sl := evalWordProg_comp htw hsl
+        (F := (st.length + 3) + (8000 * 2 ^ (3 * w.length) + 8000))
+        (Nat.max_le.mpr ⟨Nat.le_add_right _ _, Nat.add_le_add_right htw_le _⟩)
+      let e := (diagPair (findStage w.length)).1
+      let dw := diagWord (findStage w.length)
+      let stageInfo := encPair (natToUnary e) dw
       have hdw_len : dw.length ≤ 2 ^ w.length + w.length + 4 := by
         simp only [dw, diagWord, natToUnary_length]
         cases hfs : findStage w.length with
@@ -2263,7 +2001,7 @@ private theorem evalWordProg_ly90EOracleStep (acc : Bool) (cur : Word) {F : Nat}
         | succ s' =>
             have hlt := (findStage_spec w.length).2 s' (by rw [hfs]; exact Nat.lt_succ_self s')
             rw [diagLen]
-            have : 2 ^ diagLen s' ≤ 2 ^ w.length := Nat.pow_le_pow_right (by decide) (by omega)
+            have : 2 ^ diagLen s' ≤ 2 ^ w.length := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
             omega
       have he_le : e ≤ w.length := by
         cases hfs : findStage w.length with
@@ -2275,55 +2013,28 @@ private theorem evalWordProg_ly90EOracleStep (acc : Bool) (cur : Word) {F : Nat}
             simp only [e, hfs]; omega
       have hsi_len : stageInfo.length ≤ 2 ^ w.length + 3 * w.length + 5 := by
         simp only [stageInfo, encPair_length, natToUnary_length]; omega
-      have hid_st := evalWordProg_id (F := 1) st (le_refl 1)
+      have hid_st := ewId st
       set Fmk1 := 2 * 1 + ((st.length + 3) + (8000 * 2 ^ (3 * w.length) + 8000)) +
         5 * st.length + stageInfo.length + 5
       obtain ⟨smk1, hsmk1, hmk1⟩ := evalWordProg_mkPairProg hid_st hcomp_sl (F := Fmk1) (le_refl _)
-      set s1 := encPair st stageInfo
+      have hsmk1_le : smk1 ≤ Fmk1 := evalWordProg_steps_le hmk1
+      let s1 := encPair st stageInfo
       have hs1_len : s1.length ≤ 2 ^ w.length + 5 * w.length + 20 := by
         simp only [s1, encPair_length]; simp only [List.length_cons] at hst_len; omega
       have hFmk1_le : Fmk1 ≤ 9000 * 2 ^ (3 * w.length) + 9000 := by
         dsimp only [Fmk1]; simp only [List.length_cons] at hst_len; omega
       have hne_ev : ∃ tne, tne ≤ 11000 * 2 ^ (3 * (b :: w).length) + 15000 ∧
           evalWordProg Fne ly90EOracleNonEmptyProg st = some (ly90EStepSpec acc (b :: w), tne) := by
-        have hs1L : evalWordProg (s1.length + 2) (.pairL .id) s1 = some (st, s1.length + 2) := by
-          have h := evalWordProg_pairL (F := s1.length + 2) (evalWordProg_id (F := 1) s1 (le_refl 1)) (by omega)
-          rw [show 1 + s1.length + 1 = s1.length + 2 by omega] at h
-          simpa only [s1, pairLeft_encPair] using h
-        have hs1R : evalWordProg (s1.length + 2) (.pairR .id) s1 = some (stageInfo, s1.length + 2) := by
-          have h := evalWordProg_pairR (F := s1.length + 2) (evalWordProg_id (F := 1) s1 (le_refl 1)) (by omega)
-          rw [show 1 + s1.length + 1 = s1.length + 2 by omega] at h
-          simpa only [s1, pairRight_encPair] using h
-        have hs1_acc : evalWordProg (s1.length + st.length + 3) (.pairL (.pairL .id)) s1 =
-            some ([acc], s1.length + st.length + 3) := by
-          have h := evalWordProg_pairL (F := s1.length + st.length + 3) hs1L (by omega)
-          rw [show s1.length + 2 + st.length + 1 = s1.length + st.length + 3 by omega] at h
-          simpa only [st, pairLeft_encPair] using h
-        have hs1_cur : evalWordProg (s1.length + st.length + 3) (.pairR (.pairL .id)) s1 =
-            some (b :: w, s1.length + st.length + 3) := by
-          have h := evalWordProg_pairR (F := s1.length + st.length + 3) hs1L (by omega)
-          rw [show s1.length + 2 + st.length + 1 = s1.length + st.length + 3 by omega] at h
-          simpa only [st, pairRight_encPair] using h
-        have hs1_w : evalWordProg (s1.length + st.length + 4) (.tail (.pairR (.pairL .id))) s1 =
-            some (w, s1.length + st.length + 4) := by
-          have h := evalWordProg_tail (F := s1.length + st.length + 4) hs1_cur (by omega)
-          simpa only [List.tail_cons] using h
-        have hs1_e : evalWordProg (s1.length + stageInfo.length + 3) (.pairL (.pairR .id)) s1 =
-            some (natToUnary e, s1.length + stageInfo.length + 3) := by
-          have h := evalWordProg_pairL (F := s1.length + stageInfo.length + 3) hs1R (by omega)
-          rw [show s1.length + 2 + stageInfo.length + 1 = s1.length + stageInfo.length + 3 by omega] at h
-          simpa only [stageInfo, pairLeft_encPair] using h
-        have hs1_dw : evalWordProg (s1.length + stageInfo.length + 3) (.pairR (.pairR .id)) s1 =
-            some (dw, s1.length + stageInfo.length + 3) := by
-          have h := evalWordProg_pairR (F := s1.length + stageInfo.length + 3) hs1R (by omega)
-          rw [show s1.length + 2 + stageInfo.length + 1 = s1.length + stageInfo.length + 3 by omega] at h
-          simpa only [stageInfo, pairRight_encPair] using h
+        have hs1L := ewPairL_enc (ewId s1) rfl (F := s1.length + 2)
+        have hs1R := ewPairR_enc (ewId s1) rfl (F := s1.length + 2)
+        have hs1_acc := ewPairL_enc hs1L rfl (F := s1.length + st.length + 3)
+        have hs1_cur := ewPairR_enc hs1L rfl (F := s1.length + st.length + 3)
+        have hs1_w := ewTail hs1_cur (F := s1.length + st.length + 4)
+        have hs1_e := ewPairL_enc hs1R rfl (F := s1.length + stageInfo.length + 3)
+        have hs1_dw := ewPairR_enc hs1R rfl (F := s1.length + stageInfo.length + 3)
         set Feq := (s1.length + st.length + 4) + (s1.length + stageInfo.length + 3) +
           min w.length dw.length + 1
-        have heq_ev : evalWordProg Feq
-            (.eq (.tail (.pairR (.pairL .id))) (.pairR (.pairR .id))) s1 =
-            some ([decide (w = dw)], Feq) :=
-          evalWordProg_eq hs1_w hs1_dw (by omega)
+        have heq_ev := evalWordProg_eq hs1_w hs1_dw (F := Feq) (by omega)
         have hFeq_le : Feq ≤ 10 * 2 ^ w.length + 25 * w.length + 80 := by
           have : min w.length dw.length ≤ w.length := Nat.min_le_left _ _
           dsimp only [Feq]; simp only [List.length_cons] at hst_len; omega
@@ -2331,10 +2042,8 @@ private theorem evalWordProg_ly90EOracleStep (acc : Bool) (cur : Word) {F : Nat}
         · rw [decide_eq_true hwdw] at heq_ev
           obtain ⟨sp2, hsp2, hp2⟩ := evalWordProg_pow2UnaryProg w
             (F := 140 * 2 ^ (2 * w.length) + 200) (le_refl _)
-          have hbud : evalWordProg ((s1.length + st.length + 4) + (140 * 2 ^ (2 * w.length) + 200))
-              (.comp (.tail (.pairR (.pairL .id))) pow2UnaryProg) s1 =
-              some (natToUnary (2 ^ w.length), (s1.length + st.length + 4) + sp2) :=
-            evalWordProg_comp hs1_w hp2 (by omega)
+          have hbud := evalWordProg_comp hs1_w hp2
+            (F := (s1.length + st.length + 4) + (140 * 2 ^ (2 * w.length) + 200)) (by omega)
           set Fsim := 200 * 2 ^ (2 * w.length) + 600
           have hsim_ex : ∃ simRes tsim, tsim ≤ Fsim ∧
               simRes.length ≤ 4 * 2 ^ w.length + 2 * w.length + 20 ∧
@@ -2349,15 +2058,9 @@ private theorem evalWordProg_ly90EOracleStep (acc : Bool) (cur : Word) {F : Nat}
                 have hS' : evalWordProg (natToUnary (2 ^ w.length)).length
                     (decodeProg (natToUnary e).length) w = none := by
                   simpa only [natToUnary_length] using hS
-                have hFsim_b : max (s1.length + stageInfo.length + 3)
-                    (max ((s1.length + stageInfo.length + 3) + (s1.length + st.length + 4))
-                      (max ((s1.length + stageInfo.length + 3) + (s1.length + st.length + 4) +
-                          ((s1.length + st.length + 4) + (140 * 2 ^ (2 * w.length) + 200)))
-                        ((s1.length + stageInfo.length + 3) + (s1.length + st.length + 4) +
-                          ((s1.length + st.length + 4) + sp2) + (natToUnary (2 ^ w.length)).length + 2))) ≤ Fsim := by
-                  dsimp only [Fsim]; simp only [natToUnary_length, List.length_cons] at hst_len ⊢; omega
-                refine ⟨[false], _, ?_, by simp, evalWordProg_sim_none hs1_e hs1_w hbud hS' hFsim_b,
-                  Or.inl ⟨rfl, rfl⟩⟩
+                have hsim := evalWordProg_sim_none (F := Fsim) hs1_e hs1_w hbud hS'
+                  (by dsimp only [Fsim]; simp only [natToUnary_length, List.length_cons] at hst_len ⊢; omega)
+                refine ⟨[false], _, ?_, by simp, hsim, Or.inl ⟨rfl, rfl⟩⟩
                 dsimp only [Fsim]; simp only [natToUnary_length, List.length_cons] at hst_len ⊢; omega
             | some rS =>
                 obtain ⟨out, ts⟩ := rS
@@ -2367,25 +2070,25 @@ private theorem evalWordProg_ly90EOracleStep (acc : Bool) (cur : Word) {F : Nat}
                 have hS' : evalWordProg (natToUnary (2 ^ w.length)).length
                     (decodeProg (natToUnary e).length) w = some (out, ts) := by
                   simpa only [natToUnary_length] using hS
-                have hFsim_b : max (s1.length + stageInfo.length + 3)
-                    (max ((s1.length + stageInfo.length + 3) + (s1.length + st.length + 4))
-                      (max ((s1.length + stageInfo.length + 3) + (s1.length + st.length + 4) +
-                          ((s1.length + st.length + 4) + (140 * 2 ^ (2 * w.length) + 200)))
-                        (max ((s1.length + stageInfo.length + 3) + (s1.length + st.length + 4) +
-                            ((s1.length + st.length + 4) + sp2) + (natToUnary (2 ^ w.length)).length + 1)
-                          ((s1.length + stageInfo.length + 3) + (s1.length + st.length + 4) +
-                            ((s1.length + st.length + 4) + sp2) + 2 * ts + out.length + 5)))) ≤ Fsim := by
-                  dsimp only [Fsim]; simp only [natToUnary_length, List.length_cons] at hst_len ⊢; omega
-                refine ⟨true :: encPair (unary ts) out, _, ?_, by simp; omega,
-                  evalWordProg_sim_some hs1_e hs1_w hbud hS' hFsim_b,
+                have hsim := evalWordProg_sim_some (F := Fsim) hs1_e hs1_w hbud hS'
+                  (by dsimp only [Fsim]; simp only [natToUnary_length, List.length_cons] at hst_len ⊢; omega)
+                refine ⟨true :: encPair (unary ts) out, _, ?_, by simp; omega, hsim,
                   Or.inr ⟨ts, out, hts, hout, rfl, rfl⟩⟩
                 dsimp only [Fsim]; simp only [List.length_cons] at hst_len ⊢; omega
           obtain ⟨simRes, tsim, htsim, hsim_len, hsim_ev, hsim_cases⟩ := hsim_ex
           set Fmk2 := 2 * (s1.length + 2) + Fsim + 5 * st.length + simRes.length + 5
           obtain ⟨smk2, hsmk2, hmk2⟩ := evalWordProg_mkPairProg hs1L hsim_ev (F := Fmk2) (le_refl _)
+          have hsmk2_le : smk2 ≤ Fmk2 := evalWordProg_steps_le hmk2
           have hFmk2_le : Fmk2 ≤ 300 * 2 ^ (2 * w.length) + 1000 := by
-            simp only [List.length_cons] at hst_len
-            dsimp only [Fmk2, Fsim]; linarith
+            have hst' : st.length ≤ 3 + (w.length + 1) := by simpa only [List.length_cons] using hst_len.le
+            have h_step : Fmk2 ≤ 2 * (2 ^ w.length + 5 * w.length + 22) +
+                (200 * 2 ^ (2 * w.length) + 600) + 5 * (3 + (w.length + 1)) +
+                (4 * 2 ^ w.length + 2 * w.length + 20) + 5 := by
+              dsimp only [Fmk2, Fsim]
+              exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add (Nat.add_le_add
+                (Nat.mul_le_mul_left 2 (Nat.add_le_add_right hs1_len 2)) (le_refl _))
+                (Nat.mul_le_mul_left 5 hst')) hsim_len) (le_refl _)
+            exact le_trans h_step (ly90_fmk2_le _ _ _ h2w h2sq)
           have hsim_spec : simRes = [false] ∨
               ∃ ts out, ts ≤ 2 ^ w.length ∧ out.length ≤ w.length + 2 ^ w.length ∧
                 simRes = true :: encPair (unary ts) out := by
@@ -2410,48 +2113,50 @@ private theorem evalWordProg_ly90EOracleStep (acc : Bool) (cur : Word) {F : Nat}
                         false :: [xor (!b₀) acc]
                   | _ => false :: [if b then acc else !acc]
               | _ => false :: [if b then acc else !acc]) = ly90EStepSpec acc (b :: w) := by
+            have hwdw' : w = diagWord (findStage w.length) := hwdw
             rw [ly90EStepSpec]; dsimp only
-            rw [ite_eq_left_of_eq_true _ _ (eq_true hwdw)]
+            rw [ite_eq_left_of_eq_true _ _ (eq_true hwdw')]
             rcases hsim_cases with ⟨rfl, hnone⟩ | ⟨ts, out, _, _, rfl, hsome⟩
-            · dsimp only [e] at hnone; simp only [hnone]
-            · dsimp only [e] at hsome; simp only [hsome, pairRight_encPair]
+            · dsimp only [e] at hnone; rw [hnone]
+            · dsimp only [e] at hsome; dsimp only; rw [hsome, pairRight_encPair]
               cases out with
               | nil => rfl
-              | cons b0 tl =>
-                  cases tl with
-                  | nil => rfl
-                  | cons b1 q => rfl
+              | cons b0 tl => cases tl <;> rfl
           rw [hdisp_eq] at hdisp
           have hcompD := evalWordProg_comp (F := Fmk2 + (1600 * 2 ^ (2 * w.length) + 4000))
             hmk2 hdisp (by omega)
-          refine ⟨smk1 + (Feq + (smk2 + tdisp) + 1), by omega, ?_⟩
-          rw [ly90EOracleNonEmptyProg]
-          exact evalWordProg_comp hmk1
-            (evalWordProg_branch_true (F := Fne - smk1) heq_ev hcompD (by omega)) (by omega)
+          refine ⟨_, And.symm ⟨by
+            rw [ly90EOracleNonEmptyProg]
+            exact evalWordProg_comp (F := Fne) hmk1
+              (evalWordProg_branch_true (F := Fne - smk1) heq_ev hcompD (by omega)) (by omega),
+            by omega⟩⟩
         · rw [decide_eq_false hwdw] at heq_ev
           have hcf := evalWordProg_cons (F := s1.length + st.length + 4) false hs1_acc (by omega)
           have hspec : ly90EStepSpec acc (b :: w) = false :: [acc] := by
-            rw [ly90EStepSpec]; dsimp only; rw [ite_eq_right_of_eq_false _ _ (eq_false hwdw)]
+            have hwdw' : w ≠ diagWord (findStage w.length) := hwdw
+            rw [ly90EStepSpec]; dsimp only
+            rw [ite_eq_right_of_eq_false _ _ (eq_false hwdw')]
           rw [hspec]
-          refine ⟨smk1 + (Feq + (s1.length + st.length + 4) + 1), by omega, ?_⟩
-          rw [ly90EOracleNonEmptyProg]
-          exact evalWordProg_comp hmk1
-            (evalWordProg_branch_false (F := Fne - smk1) heq_ev hcf (by omega)) (by omega)
+          refine ⟨_, And.symm ⟨by
+            rw [ly90EOracleNonEmptyProg]
+            exact evalWordProg_comp (F := Fne) hmk1
+              (evalWordProg_branch_false (F := Fne - smk1) heq_ev hcf (by omega)) (by omega),
+            by omega⟩⟩
       obtain ⟨tne, htne, hne⟩ := hne_ev
       have hbr : evalWordProg (F - 2)
           (.branch (.pairR .id) (.cons false (.pairL .id))
             ly90EOracleNonEmptyProg ly90EOracleNonEmptyProg) st =
-          some (ly90EStepSpec acc (b :: w), (st.length + 2) + tne + 1) := by
+          some (ly90EStepSpec acc (b :: w), (1 + st.length + 1) + tne + 1) := by
         cases b with
         | false => exact evalWordProg_branch_false hpR hne (by omega)
         | true => exact evalWordProg_branch_true hpR hne (by omega)
-      refine ⟨2 + ((st.length + 2) + tne + 1), ?_, ?_⟩
-      · have hw_le3 : w.length ≤ 2 ^ (3 * (w.length + 1)) := by
-          have := le_trans (le_trans h2w (le_trans h2sq h2cb)) h2cb_s
-          simpa only [List.length_cons] using this
-        simp only [List.length_cons] at hst_len htne ⊢; omega
-      · rw [ly90EOracleStepProg]
-        exact evalWordProg_comp ht0 hbr (by omega)
+      have hw_le3 : w.length ≤ 2 ^ (3 * (w.length + 1)) := by
+        have := le_trans (le_trans h2w (le_trans h2sq h2cb)) h2cb_s
+        simpa only [List.length_cons] using this
+      refine ⟨(1 + 1) + ((1 + st.length + 1) + tne + 1), by
+        simp only [List.length_cons] at hst_len htne ⊢; omega, ?_⟩
+      rw [ly90EOracleStepProg]
+      exact evalWordProg_comp (F := F) ht0 hbr (by omega)
 
 private theorem evalWordProg_ly90EOracleLoop : ∀ (n : Nat) (cur : Word) (acc : Bool) (M : Nat),
     cur.length ≤ n →
@@ -2473,30 +2178,32 @@ private theorem evalWordProg_ly90EOracleLoop : ∀ (n : Nat) (cur : Word) (acc :
       refine ⟨1 + t1 + 1, by simp at hM ht1 ⊢; omega, evalWordProg_iter_true h1 h2 (by simp at hM ht1 ⊢; omega)⟩
   | succ n' ih =>
       intro cur acc M hlen hM
-      set B := 12000 * 2 ^ (3 * (n' + 1)) + 16000
+      let B := 12000 * 2 ^ (3 * (n' + 1)) + 16000
       have hB_ge : 16000 ≤ B := by dsimp only [B]; omega
-      have hmul_eq : (n' + 1 + 1) * (B + 4) = (n' + 1) * (B + 4) + (B + 4) := by ring
+      have hmul_eq : (n' + 1 + 1) * (B + 4) = (n' + 1) * (B + 4) + (B + 4) := Nat.succ_mul _ _
       change (n' + 1 + 1) * (B + 4) + 4 ≤ M at hM
       rw [hmul_eq] at hM
       have hP0 : 0 ≤ (n' + 1) * (B + 4) := Nat.zero_le _
       have h2cur : 2 ^ (3 * cur.length) ≤ 2 ^ (3 * (n' + 1)) :=
-        Nat.pow_le_pow_right (by decide) (by omega)
-      have hstep_b : 12000 * 2 ^ (3 * cur.length) + 16000 ≤ M - 1 :=
-        Nat.le_sub_of_add_le (by dsimp only [B] at hM hP0; linarith)
-      obtain ⟨t1, ht1, h1⟩ := evalWordProg_ly90EOracleStep acc cur hstep_b
-      have ht1_le : t1 ≤ B := by dsimp only [B]; omega
+        Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
+      have hstep_b : 12000 * 2 ^ (3 * cur.length) + 16000 ≤ M - 1 := by
+        have hB4 : B + 4 ≤ (n' + 1) * (B + 4) + (B + 4) + 4 :=
+          Nat.le_trans (Nat.le_add_left (B + 4) _) (Nat.le_add_right _ 4)
+        have hBM : B + 4 ≤ M := Nat.le_trans hB4 hM
+        have hB_le : 12000 * 2 ^ (3 * cur.length) + 16000 ≤ B := by
+          clear hM hmul_eq hBM hB4 ih; dsimp only [B]; omega
+        exact Nat.le_sub_of_add_le (le_trans (Nat.add_le_add_right hB_le 1)
+          (le_trans (Nat.add_le_add_left (by decide : 1 ≤ 4) B) hBM))
+      obtain ⟨t1, ht1, h1⟩ := evalWordProg_ly90EOracleStep acc cur (F := M - 1) hstep_b
+      have ht1_le : t1 ≤ B := by clear hM hmul_eq ih; dsimp only [B]; omega
       cases cur with
       | nil =>
           rw [ly90EStepSpec] at h1
           have h2 := evalWordProg_iter_false ly90EOracleStepProg [acc] (F := 1) (le_refl 1)
           simp only [ly90EOracle, Bool.xor_false]
-          have h1M : 1 + (M - 1) ≤ M := by omega
-          have h1t1 : 1 + t1 + 1 ≤ M := by linarith
-          refine ⟨1 + t1 + 1, ?_, evalWordProg_iter_true h1 h2 (max_le h1M h1t1)⟩
-          change 1 + t1 + 1 ≤ (n' + 1 + 1) * (B + 4) + 4
-          rw [hmul_eq]; linarith
+          refine ⟨1 + t1 + 1, ?_, evalWordProg_iter_true h1 h2 (by omega)⟩
+          change 1 + t1 + 1 ≤ (n' + 1 + 1) * (B + 4) + 4; rw [hmul_eq]; omega
       | cons b w =>
-          have h1M : 1 + (M - 1) ≤ M := by omega
           have hfin : ∀ resBit : Bool,
               ly90EStepSpec acc (b :: w) = false :: [resBit] →
               resBit = xor acc (ly90EOracle (b :: w)) →
@@ -2507,184 +2214,189 @@ private theorem evalWordProg_ly90EOracleLoop : ∀ (n : Nat) (cur : Word) (acc :
             rw [hsp, hbit] at h1
             have h2 := evalWordProg_iter_false ly90EOracleStepProg
               [xor acc (ly90EOracle (b :: w))] (F := 1) (le_refl 1)
-            have h1t1 : 1 + t1 + 1 ≤ M := by linarith
-            refine ⟨1 + t1 + 1, ?_, evalWordProg_iter_true h1 h2 (max_le h1M h1t1)⟩
-            rw [hmul_eq]; linarith
-          -- Case split matching `ly90EStepSpec` and `ly90EOracle`
+            refine ⟨1 + t1 + 1, ?_, evalWordProg_iter_true h1 h2 (by omega)⟩
+            rw [hmul_eq]; omega
           by_cases hdw : w = diagWord (findStage w.length)
-          · cases hev : evalWordProg (2 ^ w.length) (decodeProg (diagPair (findStage w.length)).1) w with
+          · have hsp0 : ly90EStepSpec acc (b :: w) =
+                match evalWordProg (2 ^ w.length) (decodeProg (diagPair (findStage w.length)).1) w with
+                | some (b₀ :: b₁ :: q, _) =>
+                    if q = false :: w then (if b then false :: [xor (!b₀) acc] else false :: [acc])
+                    else if q = true :: w then (if b then false :: [acc] else false :: [xor (!b₀) acc])
+                    else if b then false :: [acc]
+                    else if q.length < (b :: w).length then ly90RecOut acc b₀ b₁ q
+                    else false :: [xor (!b₀) acc]
+                | _ => false :: [if b then acc else !acc] := by
+              rw [ly90EStepSpec]; dsimp only; simp only [eq_true hdw, ↓reduceIte]
+            have hor0 : ly90EOracle (b :: w) =
+                match evalWordProg (2 ^ w.length) (decodeProg (diagPair (findStage w.length)).1) w with
+                | some (b₀ :: b₁ :: q, _) =>
+                    if q = false :: w then (if b then !b₀ else false)
+                    else if q = true :: w then (if b then false else !b₀)
+                    else if b then false
+                    else if hlt : q.length < (b :: w).length then
+                      !(if ly90EOracle q then b₁ else b₀)
+                    else !b₀
+                | _ => !b := by
+              rw [ly90EOracle]; dsimp only; simp only [eq_true hdw, ↓reduceIte]
+            cases hev : evalWordProg (2 ^ w.length) (decodeProg (diagPair (findStage w.length)).1) w with
             | none =>
                 apply hfin (if b then acc else !acc)
-                · rw [ly90EStepSpec]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]; simp only [hev]
-                · rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]; simp only [hev]
-                  cases b <;> cases acc <;> rfl
+                · simp only [hsp0, hev]
+                · simp only [hor0, hev]; cases b <;> cases acc <;> rfl
             | some rS =>
                 rcases rS with ⟨out, ts⟩
                 cases out with
                 | nil =>
                     apply hfin (if b then acc else !acc)
-                    · rw [ly90EStepSpec]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]; simp only [hev]
-                    · rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]; simp only [hev]
-                      cases b <;> cases acc <;> rfl
+                    · simp only [hsp0, hev]
+                    · simp only [hor0, hev]; cases b <;> cases acc <;> rfl
                 | cons b₀ tl₁ =>
                     cases tl₁ with
                     | nil =>
                         apply hfin (if b then acc else !acc)
-                        · rw [ly90EStepSpec]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]; simp only [hev]
-                        · rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]; simp only [hev]
-                          cases b <;> cases acc <;> rfl
+                        · simp only [hsp0, hev]
+                        · simp only [hor0, hev]; cases b <;> cases acc <;> rfl
                     | cons b₁ q =>
                         by_cases hqf : q = false :: w
                         · apply hfin (if b then xor (!b₀) acc else acc)
-                          · rw [ly90EStepSpec]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                            simp only [hev, hqf, ↓reduceIte]; cases b <;> rfl
-                          · rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                            simp only [hev, hqf, ↓reduceIte]
-                            cases b <;> cases b₀ <;> cases acc <;> rfl
+                          · simp only [hsp0, hev, hqf, ↓reduceIte]; cases b <;> rfl
+                          · simp only [hor0, hev, hqf, ↓reduceIte]; cases b <;> cases b₀ <;> cases acc <;> rfl
                         · by_cases hqt : q = true :: w
                           · apply hfin (if b then acc else xor (!b₀) acc)
-                            · rw [ly90EStepSpec]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                              simp only [hev, hqt, ↓reduceIte, List.cons.injEq, reduceCtorEq, false_and]
+                            · simp only [hsp0, hev, hqt, ↓reduceIte, List.cons.injEq, reduceCtorEq, false_and]
                               cases b <;> rfl
-                            · rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                              simp only [hev, hqt, ↓reduceIte, List.cons.injEq, reduceCtorEq, false_and]
+                            · simp only [hor0, hev, hqt, ↓reduceIte, List.cons.injEq, reduceCtorEq, false_and]
                               cases b <;> cases b₀ <;> cases acc <;> rfl
                           · cases b with
                             | true =>
                                 apply hfin acc
-                                · rw [ly90EStepSpec]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                  simp only [hev, hqf, hqt, ↓reduceIte]
-                                · rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                  simp only [hev, hqf, hqt, ↓reduceIte]
-                                  cases acc <;> rfl
+                                · simp only [hsp0, hev, hqf, hqt, ↓reduceIte]
+                                · simp only [hor0, hev, hqf, hqt, ↓reduceIte]; cases acc <;> rfl
                             | false =>
                                 by_cases hqlt : q.length < (false :: w).length
                                 · have hq_n' : q.length ≤ n' := by simp only [List.length_cons] at hlen hqlt; omega
                                   have hB_mono : 12000 * 2 ^ (3 * n') + 16004 ≤ B + 4 := by
-                                    have : 2 ^ (3 * n') ≤ 2 ^ (3 * (n' + 1)) :=
-                                      Nat.pow_le_pow_right (by decide) (by omega)
-                                    dsimp only [B]; linarith
-                                  have hsub_le : (n' + 1) * (12000 * 2 ^ (3 * n') + 16004) ≤ (n' + 1) * (B + 4) :=
-                                    Nat.mul_le_mul_left _ hB_mono
-                                  have hM' : (n' + 1) * (12000 * 2 ^ (3 * n') + 16004) + 4 ≤ M - 1 - t1 :=
-                                    Nat.le_sub_of_add_le (Nat.le_sub_of_add_le (by linarith))
-                                  have h1t1M : 1 + t1 + (M - 1 - t1) ≤ M := by
-                                    have h1le : 1 + t1 ≤ M := by linarith
-                                    rw [Nat.sub_sub]
-                                    exact (Nat.add_sub_of_le h1le).le
+                                    have h2pow : 2 ^ (3 * n') ≤ 2 ^ (3 * (n' + 1)) :=
+                                      Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
+                                    clear hM hmul_eq ih h1 ht1 ht1_le; dsimp only [B]; omega
+                                  have hsub_le := Nat.mul_le_mul_left (n' + 1) hB_mono
+                                  have hM' : (n' + 1) * (12000 * 2 ^ (3 * n') + 16004) + 4 ≤ M - 1 - t1 := by
+                                    have hsub_4 : (n' + 1) * (12000 * 2 ^ (3 * n') + 16004) + 4 + (1 + t1) ≤
+                                        (n' + 1) * (B + 4) + 4 + (1 + t1) :=
+                                      Nat.add_le_add_right (Nat.add_le_add_right hsub_le 4) (1 + t1)
+                                    have ht4 : 1 + t1 ≤ B + 4 := by
+                                      rw [Nat.add_comm 1 t1]; exact Nat.add_le_add ht1_le (by decide : 1 ≤ 4)
+                                    have hP1 : (n' + 1) * (B + 4) + 4 + (1 + t1) ≤
+                                        (n' + 1) * (B + 4) + (B + 4) + 4 := by
+                                      rw [Nat.add_right_comm ((n' + 1) * (B + 4)) 4]
+                                      exact Nat.add_le_add_right (Nat.add_le_add_left ht4 _) 4
+                                    have hleM : (n' + 1) * (12000 * 2 ^ (3 * n') + 16004) + 4 + (1 + t1) ≤ M :=
+                                      le_trans hsub_4 (le_trans hP1 hM)
+                                    rw [Nat.add_comm 1 t1, ← Nat.add_assoc] at hleM
+                                    exact Nat.le_sub_of_add_le (Nat.le_sub_of_add_le hleM)
                                   cases b₀ with
                                   | false =>
                                       cases b₁ with
                                       | false =>
                                           apply hfin (xor true acc)
-                                          · rw [ly90EStepSpec]; dsimp only
-                                            rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                            simp only [hev, hqf, hqt, hqlt, ↓reduceIte, Bool.false_eq_true, ly90RecOut]
-                                          · rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                            simp only [hev, hqf, hqt, hqlt, ↓reduceIte, ↓reduceDIte, Bool.false_eq_true]
-                                            cases ly90EOracle q <;> cases acc <;> rfl
+                                          · simp only [hsp0, hev, hqf, hqt, hqlt, ↓reduceIte,
+                                              Bool.false_eq_true, ly90RecOut]
+                                          · simp only [hor0, hev, hqf, hqt, hqlt, ↓reduceIte,
+                                              ↓reduceDIte, Bool.false_eq_true]
+                                            cases ly90EOracle q <;> cases acc <;> simp
                                       | true =>
                                           have hsp : ly90EStepSpec acc (false :: w) = true :: encPair [!acc] q := by
-                                            rw [ly90EStepSpec]; dsimp only
-                                            rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                            simp only [hev, hqf, hqt, hqlt, ↓reduceIte, Bool.false_eq_true, ly90RecOut]
+                                            simp only [hsp0, hev, hqf, hqt, hqlt, ↓reduceIte,
+                                              Bool.false_eq_true, ly90RecOut]
                                           rw [hsp] at h1
                                           obtain ⟨t2, ht2, h2⟩ := ih q (!acc) (M - 1 - t1) hq_n' hM'
                                           have hbit :
                                               xor (!acc) (ly90EOracle q) = xor acc (ly90EOracle (false :: w)) := by
-                                            rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                            simp only [hev, hqf, hqt, hqlt, ↓reduceIte, ↓reduceDIte, Bool.false_eq_true]
-                                            cases ly90EOracle q <;> cases acc <;> rfl
+                                            simp only [hor0, hev, hqf, hqt, hqlt, ↓reduceIte,
+                                              ↓reduceDIte, Bool.false_eq_true]
+                                            cases ly90EOracle q <;> cases acc <;> simp
                                           rw [hbit] at h2
-                                          refine ⟨1 + t1 + t2, ?_, evalWordProg_iter_true h1 h2 (max_le h1M h1t1M)⟩
-                                          change 1 + t1 + t2 ≤ (n' + 1 + 1) * (B + 4) + 4
-                                          rw [hmul_eq]; linarith
+                                          refine ⟨1 + t1 + t2, ?_, evalWordProg_iter_true h1 h2 (by omega)⟩
+                                          change 1 + t1 + t2 ≤ (n' + 1 + 1) * (B + 4) + 4; rw [hmul_eq]; omega
                                   | true =>
                                       cases b₁ with
                                       | false =>
                                           have hsp : ly90EStepSpec acc (false :: w) = true :: encPair [acc] q := by
-                                            rw [ly90EStepSpec]; dsimp only
-                                            rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                            simp only [hev, hqf, hqt, hqlt, ↓reduceIte, Bool.false_eq_true, ly90RecOut]
+                                            simp only [hsp0, hev, hqf, hqt, hqlt, ↓reduceIte,
+                                              Bool.false_eq_true, ly90RecOut]
                                           rw [hsp] at h1
                                           obtain ⟨t2, ht2, h2⟩ := ih q acc (M - 1 - t1) hq_n' hM'
-                                          have hbit : xor acc (ly90EOracle q) = xor acc (ly90EOracle (false :: w)) := by
-                                            rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                            simp only [hev, hqf, hqt, hqlt, ↓reduceIte, ↓reduceDIte, Bool.false_eq_true]
-                                            cases ly90EOracle q <;> cases acc <;> rfl
+                                          have hbit :
+                                              xor acc (ly90EOracle q) = xor acc (ly90EOracle (false :: w)) := by
+                                            simp only [hor0, hev, hqf, hqt, hqlt, ↓reduceIte,
+                                              ↓reduceDIte, Bool.false_eq_true]
+                                            cases ly90EOracle q <;> cases acc <;> simp
                                           rw [hbit] at h2
-                                          refine ⟨1 + t1 + t2, ?_, evalWordProg_iter_true h1 h2 (max_le h1M h1t1M)⟩
-                                          change 1 + t1 + t2 ≤ (n' + 1 + 1) * (B + 4) + 4
-                                          rw [hmul_eq]; linarith
+                                          refine ⟨1 + t1 + t2, ?_, evalWordProg_iter_true h1 h2 (by omega)⟩
+                                          change 1 + t1 + t2 ≤ (n' + 1 + 1) * (B + 4) + 4; rw [hmul_eq]; omega
                                       | true =>
                                           apply hfin (xor false acc)
-                                          · rw [ly90EStepSpec]; dsimp only
-                                            rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                            simp only [hev, hqf, hqt, hqlt, ↓reduceIte, Bool.false_eq_true, ly90RecOut]
-                                          · rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                            simp only [hev, hqf, hqt, hqlt, ↓reduceIte, ↓reduceDIte, Bool.false_eq_true]
-                                            cases ly90EOracle q <;> cases acc <;> rfl
+                                          · simp only [hsp0, hev, hqf, hqt, hqlt, ↓reduceIte,
+                                              Bool.false_eq_true, ly90RecOut]
+                                          · simp only [hor0, hev, hqf, hqt, hqlt, ↓reduceIte,
+                                              ↓reduceDIte, Bool.false_eq_true]
+                                            cases ly90EOracle q <;> cases acc <;> simp
                                 · apply hfin (xor (!b₀) acc)
-                                  · rw [ly90EStepSpec]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                    simp only [hev, hqf, hqt, hqlt, ↓reduceIte, Bool.false_eq_true]
-                                  · rw [ly90EOracle]; dsimp only; rw [ite_eq_left_of_eq_true _ _ (eq_true hdw)]
-                                    simp only [hev, hqf, hqt, hqlt, ↓reduceIte, ↓reduceDIte, Bool.false_eq_true]
+                                  · simp only [hsp0, hev, hqf, hqt, hqlt, ↓reduceIte, Bool.false_eq_true]
+                                  · simp only [hor0, hev, hqf, hqt, hqlt, ↓reduceIte, ↓reduceDIte,
+                                      Bool.false_eq_true]
                                     cases b₀ <;> cases acc <;> rfl
           · apply hfin acc
-            · rw [ly90EStepSpec]; dsimp only; rw [ite_eq_right_of_eq_false _ _ (eq_false hdw)]
-            · rw [ly90EOracle]; dsimp only; rw [ite_eq_right_of_eq_false _ _ (eq_false hdw), Bool.xor_false]
+            · rw [ly90EStepSpec]; dsimp only; simp only [hdw, ↓reduceIte]
+            · rw [ly90EOracle]; dsimp only; simp only [hdw, ↓reduceIte, Bool.xor_false]
 
 /-- Unconditional `InE` membership of `ly90EOracle`: decided by `ly90EOracleProg` in
 `≤ 40000 * 2 ^ (4 * n)` steps. -/
 theorem ly90EOracle_inE : InE ly90EOracle := by
   refine ⟨40000, 4, ly90EOracleProg, fun x => ?_⟩
-  set F := 40000 * 2 ^ (4 * x.length)
-  have h1x : 1 ≤ 2 ^ x.length := Nat.one_le_pow _ 2 (by decide)
+  let F := 40000 * 2 ^ (4 * x.length)
+  have h1x : 1 ≤ 2 ^ x.length := Nat.one_le_two_pow
   have hx_le : x.length + 1 ≤ 2 ^ x.length := by
     induction x.length with
-    | zero => decide
+    | zero => exact le_refl 1
     | succ k ih => rw [Nat.pow_succ]; omega
-  have h2_34 : 2 ^ (3 * x.length) ≤ 2 ^ (4 * x.length) :=
-    Nat.pow_le_pow_right (by decide) (by omega)
-  have h2_14 : 2 ^ x.length ≤ 2 ^ (4 * x.length) :=
-    Nat.pow_le_pow_right (by decide) (by omega)
+  have h2_34 : 2 ^ (3 * x.length) ≤ 2 ^ (4 * x.length) := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
+  have h2_14 : 2 ^ x.length ≤ 2 ^ (4 * x.length) := Nat.pow_le_pow_right Nat.zero_lt_two (by omega)
   have h2_4eq : 2 ^ (4 * x.length) = 2 ^ x.length * 2 ^ (3 * x.length) := by
     rw [show 4 * x.length = x.length + 3 * x.length by omega, Nat.pow_add]
   have hprod : (x.length + 1) * 2 ^ (3 * x.length) ≤ 2 ^ (4 * x.length) := by
     rw [h2_4eq]; exact Nat.mul_le_mul_right _ hx_le
   have hmul : (x.length + 1) * (12000 * 2 ^ (3 * x.length) + 16004) ≤ 28004 * 2 ^ (4 * x.length) := by
-    have : (x.length + 1) * (12000 * 2 ^ (3 * x.length) + 16004) =
-        12000 * ((x.length + 1) * 2 ^ (3 * x.length)) + 16004 * (x.length + 1) := by ring
+    rw [Nat.mul_add, ← Nat.mul_assoc, Nat.mul_comm (x.length + 1) 12000, Nat.mul_assoc]
     have : x.length + 1 ≤ 2 ^ (4 * x.length) := le_trans hx_le h2_14
     omega
-  have hcF := evalWordProg_const (F := 2) [false] x (by decide)
-  have hid := evalWordProg_id (F := 1) x (le_refl 1)
-  set Fmk := 2 * 2 + 1 + 5 * ([false] : Word).length + x.length + 5
+  have hcF := ewConst (w := [false]) x 2 (by decide)
+  have hid := ewId x
+  let Fmk := 2 * 2 + 1 + 5 * ([false] : Word).length + x.length + 5
   obtain ⟨smk, hsmk, hmk⟩ := evalWordProg_mkPairProg hcF hid (F := Fmk) (le_refl _)
   have hFmk_le : Fmk ≤ x.length + 20 := by dsimp only [Fmk]; simp; omega
   have hsmk_le : smk ≤ Fmk := evalWordProg_steps_le hmk
-  have hinit : evalWordProg (Fmk + 1) (.cons true (mkPairProg (.const [false]) .id)) x =
-      some (true :: encPair [false] x, smk + 1) :=
-    evalWordProg_cons true hmk (by omega)
-  have hF_def : F = 40000 * 2 ^ (4 * x.length) := rfl
+  have hinit := evalWordProg_cons (F := Fmk + 1) true hmk (by omega)
   have hx4 : x.length + 1 ≤ 2 ^ (4 * x.length) := le_trans hx_le h2_14
   have h1_4 : 1 ≤ 2 ^ (4 * x.length) := le_trans h1x h2_14
-  have hM_b : (x.length + 1) * (12000 * 2 ^ (3 * x.length) + 16004) + 4 ≤ F - (smk + 1) :=
-    Nat.le_sub_of_add_le (by linarith)
-  have hM_b2 : (x.length + 1) * (12000 * 2 ^ (3 * x.length) + 16004) + 4 + 2 ≤ F - (smk + 1) :=
-    Nat.le_sub_of_add_le (by linarith)
+  have hloop_b : (x.length + 1) * (12000 * 2 ^ (3 * x.length) + 16004) + 4 ≤ F - (smk + 1) := by
+    have hsum_F : (x.length + 1) * (12000 * 2 ^ (3 * x.length) + 16004) + 4 + (smk + 1) ≤
+        28004 * 2 ^ (4 * x.length) + 4 + (x.length + 21) :=
+      Nat.add_le_add (Nat.add_le_add_right hmul 4) (by clear hmul hprod; omega)
+    exact Nat.le_sub_of_add_le (le_trans hsum_F (by clear hmul hprod; dsimp only [F]; omega))
   obtain ⟨tl, htl_le, hl⟩ := evalWordProg_ly90EOracleLoop x.length x false (F - (smk + 1))
-    (le_refl _) hM_b
+    (le_refl _) hloop_b
   simp only [Bool.false_xor] at hl
-  have htl := evalWordProg_tail (F := 2)
-    (evalWordProg_id (F := 1) (false :: [ly90EOracle x]) (le_refl 1)) (by decide)
-  have hcb1 : max (F - (smk + 1)) (tl + 2) ≤ F - (smk + 1) := max_le (le_refl _) (by linarith)
-  have hsmk_lt : smk + 1 ≤ F := by linarith
-  have hcb2 : max (Fmk + 1) (smk + 1 + (F - (smk + 1))) ≤ F :=
-    max_le (by linarith) (by omega)
+  have htl := ewTail (ewId (false :: [ly90EOracle x])) (F := 2)
+  have htl_b : tl + 2 ≤ F - (smk + 1) := by
+    have h1 : tl + 2 ≤ 28004 * 2 ^ (4 * x.length) + 6 :=
+      Nat.add_le_add_right (le_trans htl_le (Nat.add_le_add_right hmul 4)) 2
+    have h2 : (28004 * 2 ^ (4 * x.length) + 6) + (smk + 1) ≤ F := by
+      clear hmul hprod htl_le hl hloop_b; dsimp only [F]; omega
+    exact Nat.le_sub_of_add_le (le_trans (Nat.add_le_add_right h1 _) h2)
   refine ⟨[ly90EOracle x], (smk + 1) + (tl + 2), ?_, by cases ly90EOracle x <;> rfl⟩
   rw [ly90EOracleProg]
-  exact evalWordProg_comp hinit (evalWordProg_comp (F := F - (smk + 1)) hl htl hcb1) hcb2
+  exact evalWordProg_comp (F := F) hinit (evalWordProg_comp (F := F - (smk + 1)) hl htl (by omega)) (by omega)
 
 /-- Unconditional `InE` membership of `ly90ELang`: computed by running `ly90EOracleProg` on
 `false :: x` and `true :: x` and XORing the two bits. -/
@@ -2698,7 +2410,7 @@ theorem ly90ELang_inE : InE ly90ELang := by
     intro b
     obtain ⟨y, s, hs, htb⟩ := hpB (b :: x)
     simp only [List.length_cons] at hs
-    have hc := evalWordProg_cons (F := 2) b (evalWordProg_id (F := 1) x (le_refl 1)) (by decide)
+    have hc := evalWordProg_cons (F := 2) b (ewId x) (by omega)
     exact ⟨y, 2 + s, evalWordProg_comp hc hs (by omega), htb⟩
   obtain ⟨y₀, s₀, h₀, htb₀⟩ := h1 false
   obtain ⟨y₁, s₁, h₁, htb₁⟩ := h1 true
@@ -2706,13 +2418,14 @@ theorem ly90ELang_inE : InE ly90ELang := by
   have hs₁ := evalWordProg_steps_le h₁
   have hpow : 2 ^ (d * (x.length + 1)) = 2 ^ d * 2 ^ (d * x.length) := by
     rw [Nat.mul_add, Nat.mul_one, Nat.pow_add, Nat.mul_comm]
-  have h1p : 1 ≤ 2 ^ (d * x.length) := Nat.one_le_pow _ 2 (by decide)
+  have h1p : 1 ≤ 2 ^ (d * x.length) := Nat.one_le_two_pow
   have hF_ge : max (c * 2 ^ (d * (x.length + 1)) + 2)
       (max (c * 2 ^ (d * (x.length + 1)) + 2 + s₀ + 1) (s₀ + s₁ + 4)) ≤
       (2 * c * 2 ^ d + 20) * 2 ^ (d * x.length) := by
     rw [hpow] at hs₀ hs₁ ⊢
     have hmul : (2 * c * 2 ^ d + 20) * 2 ^ (d * x.length) =
-        2 * (c * (2 ^ d * 2 ^ (d * x.length))) + 20 * 2 ^ (d * x.length) := by ring
+        2 * (c * (2 ^ d * 2 ^ (d * x.length))) + 20 * 2 ^ (d * x.length) := by
+      rw [Nat.add_mul]; refine congrArg (· + _) ?_; ac_rfl
     omega
   refine ⟨[xor (toBool y₀) (toBool y₁)], s₀ + s₁ + 4, evalWordProg_xorBitProg h₀ h₁ hF_ge, ?_⟩
   rw [ly90ELang, ← htb₀, ← htb₁]

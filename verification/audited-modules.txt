@@ -80,6 +80,7 @@ PNP.APC1RandomizedComplexity
 PNP.APC1WitnessingAndPPLS
 PNP.APC1WitnessingCore
 PNP.APC2HigherApproxCounting
+PNP.AV18KasteleynPlanarNCMatchingCore
 PNP.AW85IteratedSimplificationCore
 PNP.AW85KWiseRestrictionCore
 PNP.AW85SubexpAC0DerandTheorem
@@ -947,6 +948,7 @@ PNP.ExtractorFromPRGTrevisan01Atlas
 PNP.ExtractorNumeral
 PNP.FGIPRTWBoundedSPExpLowerBounds
 PNP.FGIPRTWStabbingToCuttingPlanesSim
+PNP.FGT16BipartiteQuasiNCMatchingCore
 PNP.FHL16SeparationAndKSemCP
 PNP.FK09ExactLearningToExpNPTheorem
 PNP.FK09LearningModelsCore
@@ -2008,6 +2010,7 @@ PNP.QuantumOneWayCommGKKRW08Atlas
 PNP.QuantumPinskerSDPEntropyCore
 PNP.QuantumPolyMethodBBCMW01Atlas
 PNP.QuantumSymmetricCommRazborov03Atlas
+PNP.QuasiNCMatchingAndIsolationAtlas
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
 PNP.QueryTFNPAndProofDualityCore
@@ -2255,6 +2258,7 @@ PNP.SM73ExtendedRegexCore
 PNP.SM73NonElementaryLowerBoundTheorem
 PNP.SM73NonElementaryYardstickCore
 PNP.SOToQBFTranslation
+PNP.ST17LaminarBlossomIsolationCore
 PNP.STConnMonotoneDepthLowerBound
 PNP.STConnMonotoneKWGameCore
 PNP.STV01HardnessAmpAndPRGTheorem
