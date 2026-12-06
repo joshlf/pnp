@@ -44,6 +44,9 @@ import PNP.AC0ParityLowerBound
 import PNP.AC0PseudorandomBitsNisan91Atlas
 import PNP.AC0ReducibleTFNPCore
 import PNP.ACCSymPlusBeigelTarui94Atlas
+import PNP.AD94ClockRegionEquivalenceCore
+import PNP.AD94RegionEmptinessAndComplementTheorem
+import PNP.AD94TimedAutomataClockCore
 import PNP.ADLNVSubspaceLLSAndTropicalMPGBound
 import PNP.AETimeHierarchyGeskeHuynhSeiferas91Atlas
 import PNP.AFTBoundedTreeWidthAndRestartBounds
@@ -129,6 +132,7 @@ import PNP.AlgebraicBlockLifting
 import PNP.AlgebraicCSPDichotomyProofAtlas
 import PNP.AlgebraicChasmAndVPBarrierAtlas
 import PNP.AlgebraicCompTreeBenOr83Atlas
+import PNP.AlgebraicEffectsPlotkinPower03Atlas
 import PNP.AlgebraicEquationalFregeCore
 import PNP.AlgebraicEquationalFregeDefs
 import PNP.AlgebraicF2PolyWordCore
@@ -361,6 +365,7 @@ import PNP.BPSLovaszSchrijverLowerBounds
 import PNP.BPSNOFDiscrepancyAndGIPBounds
 import PNP.BPTParityGameLowerBoundsAndHierarchy
 import PNP.BPTParityGameUpperBounds
+import PNP.BRRY14RegularAndKNP11PermROBPPRGCore
 import PNP.BRS11SubexpUniqueGamesAndSSECore
 import PNP.BRSNewmanRationalSignCore
 import PNP.BRSPPIntersectionClosureCore
@@ -693,6 +698,9 @@ import PNP.CFL83ExactlyNBehrendProtocol
 import PNP.CGW89BoxNormConstructiveMachine
 import PNP.CGW89BoxNormLargenessCore
 import PNP.CGW89FourCycleQuasirandomCore
+import PNP.CH88CoCEncodingsAndSeparationTheorem
+import PNP.CH88LambdaCubeSubjectRedCore
+import PNP.CH88PureTypeSystemCore
 import PNP.CKLMPseudorandomGadgetCore
 import PNP.CKLMSimulationLiftingTheorem
 import PNP.CKLMUniformityAndHittingCore
@@ -708,9 +716,15 @@ import PNP.CMSApproximateRankUpperBound
 import PNP.CONGESTAliceBobCutSimulationCore
 import PNP.CP22QLDADecidabilityAndWitnessCore
 import PNP.CPS06StampVarietiesAndWreathCore
+import PNP.CPSEquationalSabryFelleisen93Atlas
 import PNP.CR36ChurchRosserAndNormalFormTheorem
 import PNP.CR36ParallelReductionDiamondCore
 import PNP.CR36UntypedLambdaCore
+import PNP.CR73RAMToTMSimHelpers
+import PNP.CR73RAMToTMSimulationCore
+import PNP.CR73RAMToTMSubroutines
+import PNP.CR73RandomAccessMachineCore
+import PNP.CR73TimeHierarchyAndSharpnessTheorem
 import PNP.CS63ChomskySchutzenbergerTheorem
 import PNP.CS63DyckAndCFGCore
 import PNP.CS63ParseTreeBracketEncodingCore
@@ -733,6 +747,7 @@ import PNP.Cai89RandomOraclePSPACEvsPHTheorem
 import PNP.CaiSivakumarNLCollapseTheorem
 import PNP.CaiSivakumarNLDeterminismCore
 import PNP.CaiSivakumarSparseHartmanisCore
+import PNP.CalculusOfConstructionsCH88Atlas
 import PNP.CanonicalGraphWidthFamilies
 import PNP.CanonicalPairsAndOptimalSystems
 import PNP.CanonicalPairsInterpolationBridge
@@ -977,6 +992,7 @@ import PNP.Dvir09FiniteFieldKakeyaCore
 import PNP.Dvir09KakeyaMergerExtractorTheorem
 import PNP.Dvir09MultiplicityKakeyaCore
 import PNP.DynamicCellProbePD06Atlas
+import PNP.DynamicLogicFischerLadner79Atlas
 import PNP.DynamicMatrixInverseAndDETCore
 import PNP.DynamicalSatisfiabilityResKSpace
 import PNP.ECPPGoldwasserKilianDownrunCore
@@ -1063,6 +1079,9 @@ import PNP.FHL16SeparationAndKSemCP
 import PNP.FK09ExactLearningToExpNPTheorem
 import PNP.FK09LearningModelsCore
 import PNP.FK09PACLearningAndNaturalProofsCore
+import PNP.FL79FiltrationFiniteModelCore
+import PNP.FL79PDLSyntaxKripkeCore
+import PNP.FL79SegerbergCompleteAndHoareTheorem
 import PNP.FL93IPToAlternatingSimCore
 import PNP.FL93InteractiveAlternationTheorem
 import PNP.FL93PublicCoinInteractiveCore
@@ -1473,6 +1492,8 @@ import PNP.JerabekModSqrtToFactoringReduction
 import PNP.JerrumSnirMonotoneSeparations
 import PNP.KKNDirectSumAndIntegralityGapCore
 import PNP.KKNFormulaSizeDualityAndBounds
+import PNP.KLSSSupportTruncationCore
+import PNP.KLSSUnrestrictedHomogDepth4LB
 import PNP.KM69CoverabilityTreeCore
 import PNP.KM69DecidabilityAndSharpnessTheorem
 import PNP.KM69OmegaMarkingAndVASCore
@@ -1512,6 +1533,7 @@ import PNP.KSSFormulaToDepth4ReductionCore
 import PNP.KSSRegularArithmeticFormulaCore
 import PNP.KSSRegularFormulaSuperpolyLB
 import PNP.KST23NearOptimalHSGBootstrapping
+import PNP.KSTMultiRicDepth4IMMLowerBound
 import PNP.KSY14LocalDecodingAndKopparty15ListDec
 import PNP.KUW88DeterministicAndRandLBCore
 import PNP.KUW88IndependenceOracleCore
@@ -1753,6 +1775,7 @@ import PNP.MOO10NoiseStabilityInvarianceTheorem
 import PNP.MPW92MobilityAndEncodingTheorem
 import PNP.MPW92PiCalculusSyntaxCore
 import PNP.MPW92ReductionAndStructCongCore
+import PNP.MRT19Width3AndDPT24WhiteBoxBPLTheorem
 import PNP.MS72ExpSpaceTableauEncodingCore
 import PNP.MS72RegexSquaringExpSpaceTheorem
 import PNP.MS72RegexWithSquaringCore
@@ -2033,6 +2056,9 @@ import PNP.PITBootstrappingAndAlgebraicHardnessAtlas
 import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
 import PNP.PMeasureAndBPPAllenderStrauss94Atlas
+import PNP.PP03AlgebraicOpAndGenericEffectCore
+import PNP.PP03FreeModelAndHandlerCore
+import PNP.PP03StateExceptionAndNonAlgTheorem
 import PNP.PPClosureBeigelReingoldSpielmanAtlas
 import PNP.PPSTBlockComputationDAGCore
 import PNP.PPSTLinearTimeSeparationTheorem
@@ -2292,6 +2318,7 @@ import PNP.QueryTFNPProofComplexityBridge
 import PNP.QueryTFNPProofComplexityResBridge
 import PNP.QueryTFNPProofComplexitySACore
 import PNP.QueryTFNPProofComplexitySAResBridge
+import PNP.RAMTimeEquivCookReckhow73Atlas
 import PNP.ROABPAndEvalDimensionCore
 import PNP.ROBDDCanonicityBryant86Atlas
 import PNP.RRRConstantRoundSpaceIPCore
@@ -2324,6 +2351,7 @@ import PNP.RSUVS12ToV1Compiler
 import PNP.RSUVSOOps
 import PNP.RSUVV1ForwardCompiler
 import PNP.RTV04BlackBoxReductionTaxonomyCore
+import PNP.RV05DerandomizedSquaringCore
 import PNP.RW17SlacknessAndLaurentZetaCore
 import PNP.RW92DisjointnessToMatchingRedCore
 import PNP.RW92LinearMatchingDepthLBTheorem
@@ -2544,6 +2572,9 @@ import PNP.SBISmallRestrictionCore
 import PNP.SBISmallRestrictionSwitchingLemma
 import PNP.SDPLasserreAndInformationSoSAtlas
 import PNP.SECDMachineLandin64Atlas
+import PNP.SF93EquationalCorrespondenceTheorem
+import PNP.SF93InverseUnCPSTransCore
+import PNP.SF93LambdaCAndCPSCore
 import PNP.SHKKNPPWMSTAndCKPQuadraticCONGESTCore
 import PNP.SHL65OfflineSpaceTMCore
 import PNP.SHL65SubLogLogCollapseCore
@@ -2671,6 +2702,7 @@ import PNP.SoftLinearLogicSound
 import PNP.SoftLinearLogicTokens
 import PNP.SortingNetworkAKS83Atlas
 import PNP.SpaceBoundedPRGNisanZuckermanAtlas
+import PNP.SpaceBoundedPRGsAndDerandSquaringAtlas
 import PNP.SpaceDepthRelatingBorodin77Atlas
 import PNP.SpaceTimeDerandomizationNisan94Atlas
 import PNP.SparseAndBoundedDepthFactoringAtlas
@@ -2782,6 +2814,7 @@ import PNP.ThresholdAndNaturalProofsFrontier
 import PNP.ThresholdGateRestrictionCore
 import PNP.ThresholdWeightsAndTorusAtlas
 import PNP.TimeVersusSpaceHPV77Atlas
+import PNP.TimedAutomataAlurDill94Atlas
 import PNP.TopologicalSignRankAndVPAtlas
 import PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 import PNP.TotalUnimodularityCharacterizationsCore
@@ -2866,6 +2899,7 @@ import PNP.UniqueDecodabilityMcMillan56Atlas
 import PNP.UniversalMachineNKt
 import PNP.UniversalRelationKRWLowerBound
 import PNP.UnorderedROBPFourierGrowthCore
+import PNP.UnrestrictedDepth4AndMultiRicAtlas
 import PNP.UnrestrictedHomogDepth4Atlas
 import PNP.Urquhart87ExpanderTseitinCore
 import PNP.Urquhart87ResolutionClauseWidthCore
