@@ -1025,6 +1025,7 @@ import PNP.GG69AFLClosureAndCharacterizationCore
 import PNP.GG69AFLExamplesAndSeparationTheorem
 import PNP.GG69TrioAndTransducerCore
 import PNP.GGKSResolutionLifting
+import PNP.GHISLowerHammingSignRankCore
 import PNP.GHRThresholdDepthHierarchyTheorem
 import PNP.GHRWeightBoundMurogaCore
 import PNP.GHRWeightedToUnweightedMajCore
@@ -1126,6 +1127,7 @@ import PNP.HG91NOFAndCliqueThresholdLB
 import PNP.HG91SmallDepthThresholdCore
 import PNP.HHLAffineSubspaceFourierCore
 import PNP.HHLXORProtocolToPDTReduction
+import PNP.HHMBorsukUlamSignRankCore
 import PNP.HK71BilinearTensorRankCore
 import PNP.HK71StrassenRank7UpperCore
 import PNP.HK71TwoByTwoRankSevenTheorem
@@ -2424,6 +2426,7 @@ import PNP.TextbookHAEquivalence
 import PNP.ThresholdAndNaturalProofsFrontier
 import PNP.ThresholdGateRestrictionCore
 import PNP.TimeVersusSpaceHPV77Atlas
+import PNP.TopologicalSignRankAndVPAtlas
 import PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 import PNP.TranslationErasure
 import PNP.TreeAutomataThatcherWright68Atlas
@@ -2659,6 +2662,7 @@ import PNP.XORCommFourierSparsityCore
 import PNP.XORProtocolsHHLAtlas
 import PNP.YaoXORAndImpagliazzoHardcore
 import PNP.YapThirdLevelCollapseCore
+import PNP.Z2TopologicalSignRankCore
 import PNP.ZeroFreePartitionAndPhaseAtlas
 import PNP.Zuck07DisperserAndFGLSSCore
 import PNP.Zuck07LinearDegreeCondenserCore

@@ -1024,6 +1024,7 @@ PNP.GG69AFLClosureAndCharacterizationCore
 PNP.GG69AFLExamplesAndSeparationTheorem
 PNP.GG69TrioAndTransducerCore
 PNP.GGKSResolutionLifting
+PNP.GHISLowerHammingSignRankCore
 PNP.GHRThresholdDepthHierarchyTheorem
 PNP.GHRWeightBoundMurogaCore
 PNP.GHRWeightedToUnweightedMajCore
@@ -1125,6 +1126,7 @@ PNP.HG91NOFAndCliqueThresholdLB
 PNP.HG91SmallDepthThresholdCore
 PNP.HHLAffineSubspaceFourierCore
 PNP.HHLXORProtocolToPDTReduction
+PNP.HHMBorsukUlamSignRankCore
 PNP.HK71BilinearTensorRankCore
 PNP.HK71StrassenRank7UpperCore
 PNP.HK71TwoByTwoRankSevenTheorem
@@ -2423,6 +2425,7 @@ PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier
 PNP.ThresholdGateRestrictionCore
 PNP.TimeVersusSpaceHPV77Atlas
+PNP.TopologicalSignRankAndVPAtlas
 PNP.TotalSymbolSpaceLowerBoundsAndAtlas
 PNP.TranslationErasure
 PNP.TreeAutomataThatcherWright68Atlas
@@ -2658,6 +2661,7 @@ PNP.XORCommFourierSparsityCore
 PNP.XORProtocolsHHLAtlas
 PNP.YaoXORAndImpagliazzoHardcore
 PNP.YapThirdLevelCollapseCore
+PNP.Z2TopologicalSignRankCore
 PNP.ZeroFreePartitionAndPhaseAtlas
 PNP.Zuck07DisperserAndFGLSSCore
 PNP.Zuck07LinearDegreeCondenserCore
