@@ -51,6 +51,36 @@ namespace PNP.OS86
 
 /-! ## Section 1: Finite Consistent Covers, Timeout Combinator, and `InAPT` -/
 
+private theorem sq_ge_four (n : Nat) : 4 ≤ (n + 2) * (n + 2) :=
+  Nat.mul_le_mul (by omega : 2 ≤ n + 2) (by omega : 2 ≤ n + 2)
+
+private theorem mul_const_swap (c1 c2 a b : Nat) :
+    c1 * a * (c2 * b) = c1 * c2 * (b * a) := by
+  rw [Nat.mul_assoc c1 a (c2 * b), Nat.mul_left_comm a c2 b, ← Nat.mul_assoc c1 c2 (a * b),
+    Nat.mul_comm a b]
+
+private theorem pow_add_one_ge_add_one {a m : Nat} (ha : 2 ≤ a) :
+    a ^ m + 1 ≤ a ^ (m + 1) := by
+  have h1 : 1 ≤ a ^ m := Nat.one_le_pow _ _ (by omega)
+  have h2 : 2 * a ^ m ≤ a ^ m * a := by
+    rw [Nat.mul_comm 2]; exact Nat.mul_le_mul_left _ ha
+  rw [Nat.pow_succ]; omega
+
+private theorem runClocked_evalSteps (cap : Nat) (p : WordProg) (y : Word) (t rem : Nat)
+    (hrem : rem ≤ cap) (ht : t + 1 ≤ rem) :
+    runClocked cap (fun q z fl _ => evalSteps q z fl) p y t rem hrem =
+      some (evalWP p y t, t + 1) := by
+  unfold runClocked evalWP
+  simp only [ht, dite_true]
+  cases evalSteps p y t <;> rfl
+
+private theorem runClocked_const (cap : Nat) (b : Bool) (y : Word) (rem : Nat)
+    (hrem : rem ≤ cap) (ht : 2 ≤ rem) :
+    runClocked cap (fun q z fl _ => evalSteps q z fl) (.const b) y 1 rem hrem =
+      some (some b, 2) := by
+  unfold runClocked
+  simp only [ht, dite_true, evalSteps]
+
 /-- Builds a finite lookup table for `A` on all words of length `< cutoff`. -/
 def buildPatchTable (A : Lang) (cutoff : Nat) : List (Word × Bool) :=
   match cutoff with
@@ -101,11 +131,9 @@ theorem evalSteps_timeoutProg_none (K : Nat) (x : Word) {fuel : Nat}
   | succ f =>
     unfold timeoutProg
     simp only [evalSteps, fnCost]
-    have hge : 1 ≤ (x.length + 2) ^ K := Nat.one_le_pow _ _ (by omega)
-    have h2 : 2 ≤ x.length + 2 := by omega
-    have hpow : (x.length + 2) ^ (K + 1) = (x.length + 2) ^ K * (x.length + 2) := by ring
-    have hgt : ¬ (x.length + 2) ^ (K + 1) + 1 ≤ f := by nlinarith
-    simp [hgt]
+    have hpow := pow_add_one_ge_add_one (m := K) (by omega : 2 ≤ x.length + 2)
+    have hgt : ¬ (x.length + 2) ^ (K + 1) + 1 ≤ f := by omega
+    simp only [hgt, ↓reduceIte]
 
 /-- If some `(p, k) ∈ L` halts on `x` within `(|x|+2)^k` steps and all entries in `L` are
 `ConsistentInPoly` with `A`, then `clockedTryList fb L` halts with `some (A x)` within
@@ -122,9 +150,9 @@ theorem evalWP_clockedTryList_hit {A : Lang} {fb : WordProg} {L : List (WordProg
     simp only [clockedTryList, List.length_cons, maxExpList]
     let M := max k (maxExpList rest)
     let T := (rest.length + 1 + 1) * ((x.length + 2) ^ M + 1)
+    have hTeq : T = (rest.length + 1) * ((x.length + 2) ^ M + 1) + ((x.length + 2) ^ M + 1) :=
+      Nat.succ_mul (rest.length + 1) ((x.length + 2) ^ M + 1)
     have hMpos : 1 ≤ (x.length + 2) ^ M := Nat.one_le_pow _ _ (by omega)
-    have hTge : 2 * ((x.length + 2) ^ M + 1) ≤ T := by
-      dsimp [T]; nlinarith
     have hT : T = (T - 1) + 1 := by omega
     have hck : (x.length + 2) ^ k ≤ (x.length + 2) ^ M :=
       Nat.pow_le_pow_right (by omega) (le_max_left _ _)
@@ -153,8 +181,6 @@ theorem evalWP_clockedTryList_hit {A : Lang} {fb : WordProg} {L : List (WordProg
           Nat.pow_le_pow_right (by omega) (le_max_right _ _)
         have hmul : (rest.length + 1) * ((x.length + 2) ^ maxExpList rest + 1) ≤
             (rest.length + 1) * ((x.length + 2) ^ M + 1) := Nat.mul_le_mul_left _ (by omega)
-        have hexp : T = (rest.length + 1) * ((x.length + 2) ^ M + 1) + ((x.length + 2) ^ M + 1) := by
-          dsimp [T]; ring
         omega
       have hmon := evalWP_mono hih hrem_ge
       unfold evalWP at hmon
@@ -207,34 +233,67 @@ private theorem poly_bound_clockedTryList (L : List (WordProg × Nat)) (extra : 
   let K := M + L.length + extra + 4
   have hL : L.length + 1 ≤ 2 ^ (L.length + 1) := Nat.le_of_lt Nat.lt_two_pow_self
   have hL2 : 2 ^ (L.length + 1) ≤ (n + 2) ^ (L.length + 1) := Nat.pow_le_pow_left (by omega) _
-  have h1 : (n + 2) ^ M + 1 ≤ (n + 2) ^ (M + 1) := by
-    have : 1 ≤ (n + 2) ^ M := Nat.one_le_pow _ _ (by omega)
-    have : (n + 2) ^ (M + 1) = (n + 2) ^ M * (n + 2) := by ring
-    nlinarith
-  have hmul : (L.length + 1) * ((n + 2) ^ M + 1) ≤
-      (n + 2) ^ (L.length + 1) * (n + 2) ^ (M + 1) :=
-    Nat.mul_le_mul (le_trans hL hL2) h1
-  have hcomb : (n + 2) ^ (L.length + 1) * (n + 2) ^ (M + 1) =
-      (n + 2) ^ (L.length + M + 2) := by rw [← Nat.pow_add]; ring_nf
-  have hleK2 : (n + 2) ^ (L.length + M + 2) ≤ (n + 2) ^ (K - 2) :=
+  have h1 : (n + 2) ^ M + 1 ≤ (n + 2) ^ (M + 1) := pow_add_one_ge_add_one (by omega)
+  have hmul : (L.length + 1) * ((n + 2) ^ M + 1) ≤ (n + 2) ^ (M + L.length + 2) := by
+    have hmul0 := Nat.mul_le_mul (le_trans hL hL2) h1
+    rw [← Nat.pow_add, show L.length + 1 + (M + 1) = M + L.length + 2 by omega] at hmul0
+    exact hmul0
+  have hleK2 : (n + 2) ^ (M + L.length + 2) ≤ (n + 2) ^ (K - 2) :=
     Nat.pow_le_pow_right (by omega) (by dsimp [K]; omega)
   have hKeq : K = (K - 2) + 2 := by dsimp [K]; omega
-  have hgeK2 : 1 ≤ (n + 2) ^ (K - 2) := Nat.one_le_pow _ _ (by omega)
-  have h4 : 4 ≤ (n + 2) * (n + 2) := by nlinarith
-  have hpowK : (n + 2) ^ K = (n + 2) ^ (K - 2) * ((n + 2) * (n + 2)) := by
-    conv_lhs => rw [hKeq]
-    ring
   have h4K : 4 * (n + 2) ^ (K - 2) ≤ (n + 2) ^ K := by
-    rw [hpowK]
-    calc 4 * (n + 2) ^ (K - 2) = (n + 2) ^ (K - 2) * 4 := Nat.mul_comm _ _
-      _ ≤ (n + 2) ^ (K - 2) * ((n + 2) * (n + 2)) := Nat.mul_le_mul_left _ h4
-  have h1K : (L.length + 1) * ((n + 2) ^ M + 1) ≤ (n + 2) ^ (K - 2) := by
-    calc (L.length + 1) * ((n + 2) ^ M + 1)
-        ≤ (n + 2) ^ (L.length + 1) * (n + 2) ^ (M + 1) := hmul
-      _ = (n + 2) ^ (L.length + M + 2) := hcomb
-      _ ≤ (n + 2) ^ (K - 2) := hleK2
+    rw [hKeq, Nat.pow_add, Nat.pow_two, Nat.mul_comm 4]
+    exact Nat.mul_le_mul_left _ (sq_ge_four n)
+  have hgeK2 : 1 ≤ (n + 2) ^ (K - 2) := Nat.one_le_pow _ _ (by omega)
   change (L.length + 1) * ((n + 2) ^ M + 1) + 2 ≤ (n + 2) ^ K - 1
   omega
+
+private theorem evalWP_clockedTryList_const_false {A : Lang} {x : Word} (hAx : A x = false)
+    (L : List (WordProg × Nat)) (hL : ∀ pk ∈ L, ConsistentInPoly pk.1 pk.2 A) :
+    evalWP (clockedTryList (.const false) L) x
+      ((L.length + 1) * ((x.length + 2) ^ maxExpList L + 1) + 1) = some false := by
+  induction L with
+  | nil =>
+    simp only [clockedTryList, List.length_nil, maxExpList, Nat.pow_zero]
+    unfold evalWP; simp [evalSteps]
+  | cons pk rest ih =>
+    rcases pk with ⟨p, k⟩
+    simp only [clockedTryList, List.length_cons, maxExpList]
+    let M' := max k (maxExpList rest)
+    let T' := (rest.length + 1 + 1) * ((x.length + 2) ^ M' + 1) + 1
+    have hTeq : T' = (rest.length + 1) * ((x.length + 2) ^ M' + 1) +
+        ((x.length + 2) ^ M' + 1) + 1 := by
+      dsimp [T']; rw [Nat.add_mul, Nat.one_mul]
+    have hM' : 1 ≤ (x.length + 2) ^ M' := Nat.one_le_pow _ _ (by omega)
+    have hT' : T' = (T' - 1) + 1 := by omega
+    have hck : (x.length + 2) ^ k ≤ (x.length + 2) ^ M' :=
+      Nat.pow_le_pow_right (by omega) (le_max_left _ _)
+    have hck_le : (x.length + 2) ^ k ≤ T' - 1 := by omega
+    change evalWP (.clockedTry p k (clockedTryList (.const false) rest)) x T' = some false
+    unfold evalWP; rw [hT']; simp only [evalSteps, hck_le, ite_true]
+    cases hp : evalSteps p x ((x.length + 2) ^ k) with
+    | some r =>
+      have hwp : evalWP p x ((x.length + 2) ^ k) = some r.1 := by simp [evalWP, hp]
+      have hr := hL (p, k) (List.mem_cons_self ..) x r.1 hwp
+      rw [hAx] at hr
+      simp [hr]
+    | none =>
+      have hih := ih (fun qk hm => hL qk (List.mem_cons_of_mem _ hm))
+      have hrem : (rest.length + 1) * ((x.length + 2) ^ maxExpList rest + 1) + 1 ≤
+          T' - 1 - (x.length + 2) ^ k := by
+        have hrm : (x.length + 2) ^ maxExpList rest ≤ (x.length + 2) ^ M' :=
+          Nat.pow_le_pow_right (by omega) (le_max_right _ _)
+        have hmul : (rest.length + 1) * ((x.length + 2) ^ maxExpList rest + 1) ≤
+            (rest.length + 1) * ((x.length + 2) ^ M' + 1) := Nat.mul_le_mul_left _ (by omega)
+        omega
+      have hmon := evalWP_mono hih hrem
+      unfold evalWP at hmon
+      cases hfb : evalSteps (clockedTryList (.const false) rest) x
+          (T' - 1 - (x.length + 2) ^ k) with
+      | none => rw [hfb] at hmon; cases hmon
+      | some r2 =>
+        rw [hfb] at hmon; simp only [Option.map_some, Option.some.injEq] at hmon ⊢
+        exact hmon
 
 /-- If a finite list `L` of `ConsistentInPoly` programs covers every `x ∈ A` of length `≥ cutoff`,
 then `A ∈ InP`. -/
@@ -270,60 +329,10 @@ theorem inP_of_finite_consistent_cover {A : Lang} {L : List (WordProg × Nat)} {
         some (A x) := by
       cases hAx : A x with
       | true =>
-        have hhit := hcov x (by omega) hAx
-        have hres := evalWP_clockedTryList_hit (fb := .const false) hcons hhit
+        have hres := evalWP_clockedTryList_hit (fb := .const false) hcons (hcov x (by omega) hAx)
         rw [hAx] at hres
         exact evalWP_mono hres (by omega)
-      | false =>
-        have hfalse : ∀ (L' : List (WordProg × Nat)),
-            (∀ pk ∈ L', ConsistentInPoly pk.1 pk.2 A) →
-            evalWP (clockedTryList (.const false) L') x
-              ((L'.length + 1) * ((x.length + 2) ^ maxExpList L' + 1) + 1) = some false := by
-          intro L' hL'
-          induction L' with
-          | nil =>
-            simp only [clockedTryList, List.length_nil, maxExpList, Nat.pow_zero]
-            unfold evalWP; simp [evalSteps]
-          | cons pk rest ih =>
-            rcases pk with ⟨p, k⟩
-            simp only [clockedTryList, List.length_cons, maxExpList]
-            let M' := max k (maxExpList rest)
-            let T' := (rest.length + 1 + 1) * ((x.length + 2) ^ M' + 1) + 1
-            have hM' : 1 ≤ (x.length + 2) ^ M' := Nat.one_le_pow _ _ (by omega)
-            have hT'ge : 2 * ((x.length + 2) ^ M' + 1) + 1 ≤ T' := by dsimp [T']; nlinarith
-            have hT' : T' = (T' - 1) + 1 := by omega
-            have hck : (x.length + 2) ^ k ≤ (x.length + 2) ^ M' :=
-              Nat.pow_le_pow_right (by omega) (le_max_left _ _)
-            have hck_le : (x.length + 2) ^ k ≤ T' - 1 := by omega
-            change evalWP (.clockedTry p k (clockedTryList (.const false) rest)) x T' = some false
-            unfold evalWP; rw [hT']; simp only [evalSteps, hck_le, ite_true]
-            cases hp : evalSteps p x ((x.length + 2) ^ k) with
-            | some r =>
-              have hwp : evalWP p x ((x.length + 2) ^ k) = some r.1 := by simp [evalWP, hp]
-              have hr := hL' (p, k) (List.mem_cons_self ..) x r.1 hwp
-              rw [hAx] at hr
-              simp [hr]
-            | none =>
-              have hih := ih (fun qk hm => hL' qk (List.mem_cons_of_mem _ hm))
-              have hrem : (rest.length + 1) * ((x.length + 2) ^ maxExpList rest + 1) + 1 ≤
-                  T' - 1 - (x.length + 2) ^ k := by
-                have hrm : (x.length + 2) ^ maxExpList rest ≤ (x.length + 2) ^ M' :=
-                  Nat.pow_le_pow_right (by omega) (le_max_right _ _)
-                have hmul : (rest.length + 1) * ((x.length + 2) ^ maxExpList rest + 1) ≤
-                    (rest.length + 1) * ((x.length + 2) ^ M' + 1) :=
-                  Nat.mul_le_mul_left _ (by omega)
-                have hexp : T' = (rest.length + 1) * ((x.length + 2) ^ M' + 1) +
-                    ((x.length + 2) ^ M' + 1) + 1 := by dsimp [T']; ring
-                omega
-              have hmon := evalWP_mono hih hrem
-              unfold evalWP at hmon
-              cases hfb : evalSteps (clockedTryList (.const false) rest) x
-                  (T' - 1 - (x.length + 2) ^ k) with
-              | none => rw [hfb] at hmon; cases hmon
-              | some r2 =>
-                rw [hfb] at hmon; simp only [Option.map_some, Option.some.injEq] at hmon ⊢
-                exact hmon
-        exact hfalse L hcons
+      | false => exact evalWP_clockedTryList_const_false hAx L hcons
     have hmon : evalWP body x ((x.length + 2) ^ K - 1) = some (A x) :=
       evalWP_mono hbody (by
         have hbl : (L.length + 1) * ((x.length + 2) ^ maxExpList L + 1) + 2 ≤ (x.length + 2) ^ K - 1 :=
@@ -581,18 +590,9 @@ theorem checkCancelList_eval {cap : Nat} {mA : WordProg} {i B : Nat} {ws : List 
     have hB1 : B + 1 ≤ rem := by omega
     have hC1 : (w.length + 2) ^ agendaExp i + 1 ≤ rem - (B + 1) := by omega
     have hS2 : (B + 1) + ((w.length + 2) ^ agendaExp i + 1) + 1 ≤ rem := by omega
-    have hrc1 : runClocked cap (fun q y t _ => evalSteps q y t) mA w B rem hrem =
-        some (evalWP mA w B, B + 1) := by
-      unfold runClocked evalWP
-      simp only [hB1, dite_true]
-      cases evalSteps mA w B <;> rfl
-    have hrc2 : runClocked cap (fun q y t _ => evalSteps q y t) (agendaProg i) w
-        ((w.length + 2) ^ agendaExp i) (rem - (B + 1)) (by omega) =
-        some (evalWP (agendaProg i) w ((w.length + 2) ^ agendaExp i),
-          (w.length + 2) ^ agendaExp i + 1) := by
-      unfold runClocked evalWP
-      simp only [hC1, dite_true]
-      cases evalSteps (agendaProg i) w ((w.length + 2) ^ agendaExp i) <;> rfl
+    have hrc1 := runClocked_evalSteps cap mA w B rem hrem hB1
+    have hrc2 := runClocked_evalSteps cap (agendaProg i) w ((w.length + 2) ^ agendaExp i)
+      (rem - (B + 1)) (by omega) hC1
     unfold checkCancelList
     rw [hrc1]
     have hB1' : B + 1 ≤ rem := hB1
@@ -671,13 +671,8 @@ theorem checkAgendaList_eval {cap : Nat} {mA : WordProg} {ws : List Word} {B : N
     | false =>
       simp only [Bool.false_eq_true, ↓reduceIte]
       have hC1 : (x.length + 2) ^ agendaExp i + 1 ≤ rem - s1 := by omega
-      have hrc : runClocked cap (fun q y t _ => evalSteps q y t) (agendaProg i) x
-          ((x.length + 2) ^ agendaExp i) (rem - s1) (by omega) =
-          some (evalWP (agendaProg i) x ((x.length + 2) ^ agendaExp i),
-            (x.length + 2) ^ agendaExp i + 1) := by
-        unfold runClocked evalWP
-        simp only [hC1, dite_true]
-        cases evalSteps (agendaProg i) x ((x.length + 2) ^ agendaExp i) <;> rfl
+      have hrc := runClocked_evalSteps cap (agendaProg i) x ((x.length + 2) ^ agendaExp i)
+        (rem - s1) (by omega) hC1
       rw [hrc]
       have hS2 : s1 + ((x.length + 2) ^ agendaExp i + 1) + 1 ≤ rem := by omega
       simp only [hS2, dite_true]
@@ -846,8 +841,8 @@ theorem buildCensusTable_eval {A : Lang} {mA : WordProg} {T_A : Nat → Nat}
     have hsplit : (wordsUpTo (l + 1)).length * coreSingleFuel n extraA + (l + 1 + 1) =
         ((wordsUpTo l).length * coreSingleFuel n extraA + (l + 1)) +
           ((wordsOfLen (l + 1)).length * coreSingleFuel n extraA + 1) := by
-      simp only [wordsUpTo, List.length_append]
-      ring
+      simp only [wordsUpTo, List.length_append, Nat.add_mul]
+      omega
     obtain ⟨s1, hs1le, hs1eq⟩ := ih hrem (by omega) (by omega)
     unfold buildCensusTable
     rw [hs1eq]
@@ -921,8 +916,8 @@ theorem evalWP_coreSearch_decides {A : Lang} {mA : WordProg} {T_A : Nat → Nat}
           (2 * Nat.log 2 (n + 2) + 2) * coreSingleFuel n (extraA n) :=
         Nat.mul_le_mul_right _ hws_le
       have hadd : (2 * Nat.log 2 (n + 2) + 2) * coreSingleFuel n (extraA n) +
-          coreSingleFuel n (extraA n) = (2 * Nat.log 2 (n + 2) + 3) * coreSingleFuel n (extraA n) := by
-        ring
+          coreSingleFuel n (extraA n) = (2 * Nat.log 2 (n + 2) + 3) * coreSingleFuel n (extraA n) :=
+        (Nat.succ_mul (2 * Nat.log 2 (n + 2) + 2) _).symm
       omega
     obtain ⟨s1, hs1le, hs1eq⟩ := buildCensusTable_eval hdec (proper := proper)
       (nonSparse := nonSparse) (cap := F) (n := n) (lim := coreHorizon n) (extraA := extraA n)
@@ -943,35 +938,34 @@ theorem evalWP_coreSearch_decides {A : Lang} {mA : WordProg} {T_A : Nat → Nat}
     rw [hs2eq]
     simp [coreLang, coreStageSpec, h3, n]
 
+private theorem two_pow_step (L k : Nat) :
+    2 ^ ((L + 1) * (k + 1)) = 2 ^ ((L + 1) * k) * 2 ^ (L + 1) := by
+  rw [Nat.mul_add, Nat.mul_one, Nat.pow_add]
+
 /-- Upper bound `coreSearchFuel n 0 ≤ 2 ^ ((Nat.log 2 (n + 2)) ^ 2 + 34)` for all `n`. -/
 theorem coreSearchFuel_zero_le_quadLog (n : Nat) :
     coreSearchFuel n 0 ≤ 2 ^ ((Nat.log 2 (n + 2)) ^ 2 + 34) := by
   set L := Nat.log 2 (n + 2)
   have hn_lt : n + 2 < 2 ^ (L + 1) := Nat.lt_pow_succ_log_self (by omega) (n + 2)
-  have hpowL1 : 1 ≤ 2 ^ (L + 1) := Nat.one_le_pow _ _ (by omega)
   have hL_le_pow : L + 1 ≤ 2 ^ (L + 1) := Nat.le_of_lt Nat.lt_two_pow_self
-  have hcap_le : coreCap n ≤ L / 4 := le_rfl
-  have hpow_cap : (n + 2) ^ coreCap n ≤ 2 ^ ((L + 1) * (L / 4)) := by
-    calc (n + 2) ^ coreCap n ≤ (2 ^ (L + 1)) ^ (L / 4) := Nat.pow_le_pow_left (by omega) _
-      _ = 2 ^ ((L + 1) * (L / 4)) := (Nat.pow_mul 2 _ _).symm
-  have h1pow : 1 ≤ 2 ^ ((L + 1) * (L / 4)) := Nat.one_le_pow _ _ (by omega)
+  have hpow_cap : (n + 2) ^ coreCap n ≤ 2 ^ ((L + 1) * (L / 4)) :=
+    le_trans (Nat.pow_le_pow_left (by omega) _) (Nat.pow_mul 2 _ _).symm.le
   -- Bound `cancelListFuel`:
-  have hcf_inner : n + 2 + (n + 2) ^ coreCap n + 3 ≤ 4 * 2 ^ ((L + 1) * (L / 4 + 1)) := by
-    have hmul : 2 ^ ((L + 1) * (L / 4 + 1)) = 2 ^ ((L + 1) * (L / 4)) * 2 ^ (L + 1) := by
-      rw [← Nat.pow_add]; exact congrArg (2 ^ ·) (by ring)
-    have h2 : 2 ≤ 2 ^ (L + 1) := by
-      have : 2 ^ 1 ≤ 2 ^ (L + 1) := Nat.pow_le_pow_right (by omega) (by omega); omega
-    nlinarith
+  have hL1_le_1 : 2 ^ (L + 1) ≤ 2 ^ ((L + 1) * (L / 4 + 1)) :=
+    Nat.pow_le_pow_right (by omega) (Nat.le_mul_of_pos_right _ (by omega))
+  have hcap_le_1 : (n + 2) ^ coreCap n ≤ 2 ^ ((L + 1) * (L / 4 + 1)) :=
+    le_trans hpow_cap (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (by omega)))
+  have hpos1 : 1 ≤ 2 ^ ((L + 1) * (L / 4 + 1)) := Nat.one_le_pow _ _ (by omega)
+  have hcf_inner : n + 2 + (n + 2) ^ coreCap n + 3 ≤ 4 * 2 ^ ((L + 1) * (L / 4 + 1)) := by omega
   have hws2 : 2 * L + 2 ≤ 2 * 2 ^ (L + 1) := by omega
   have hcf : cancelListFuel (2 * L + 2) (n + 2) n (coreCap n) ≤
       16 * 2 ^ ((L + 1) * (L / 4 + 2)) := by
     unfold cancelListFuel
-    have hmul : 2 ^ ((L + 1) * (L / 4 + 2)) = 2 ^ ((L + 1) * (L / 4 + 1)) * 2 ^ (L + 1) := by
-      rw [← Nat.pow_add]; exact congrArg (2 ^ ·) (by ring)
     have hpos : 1 ≤ 2 ^ ((L + 1) * (L / 4 + 2)) := Nat.one_le_pow _ _ (by omega)
     have hstep := Nat.mul_le_mul hws2 hcf_inner
     have hrew : 2 * 2 ^ (L + 1) * (4 * 2 ^ ((L + 1) * (L / 4 + 1))) =
-        8 * 2 ^ ((L + 1) * (L / 4 + 2)) := by rw [hmul]; ring
+        8 * 2 ^ ((L + 1) * (L / 4 + 2)) := by
+      rw [mul_const_swap, show 2 * 4 = 8 from rfl, ← two_pow_step L (L / 4 + 1)]
     omega
   -- Bound `coreSingleFuel n 0`:
   have hsf : coreSingleFuel n 0 ≤ 64 * 2 ^ ((L + 1) * (L / 4 + 3)) := by
@@ -981,14 +975,13 @@ theorem coreSearchFuel_zero_le_quadLog (n : Nat) :
     have hcap2 : coreCap n ≤ 2 ^ (L + 1) := by unfold coreCap; omega
     have hpos2 : 1 ≤ 2 ^ ((L + 1) * (L / 4 + 2)) := Nat.one_le_pow _ _ (by omega)
     have hcap_le2 : (n + 2) ^ coreCap n ≤ 2 ^ ((L + 1) * (L / 4 + 2)) :=
-      le_trans hpow_cap (Nat.pow_le_pow_right (by omega) (by nlinarith))
+      le_trans hpow_cap (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ (by omega)))
     have hinner : cancelListFuel (2 * L + 2) (n + 2) n (coreCap n) + (n + 2) ^ coreCap n + 2 ≤
         20 * 2 ^ ((L + 1) * (L / 4 + 2)) := by omega
     have hmul := Nat.mul_le_mul hcap2 hinner
-    have hexp : 2 ^ ((L + 1) * (L / 4 + 3)) = 2 ^ ((L + 1) * (L / 4 + 2)) * 2 ^ (L + 1) := by
-      rw [← Nat.pow_add]; exact congrArg (2 ^ ·) (by ring)
     have hrew : 2 ^ (L + 1) * (20 * 2 ^ ((L + 1) * (L / 4 + 2))) =
-        20 * 2 ^ ((L + 1) * (L / 4 + 3)) := by rw [hexp]; ring
+        20 * 2 ^ ((L + 1) * (L / 4 + 3)) := by
+      rw [Nat.mul_left_comm, Nat.mul_comm (2 ^ (L + 1)), ← two_pow_step L (L / 4 + 2)]
     have hpos3 : 1 ≤ 2 ^ ((L + 1) * (L / 4 + 3)) := Nat.one_le_pow _ _ (by omega)
     omega
   -- Bound `coreSearchFuel n 0`:
@@ -996,19 +989,18 @@ theorem coreSearchFuel_zero_le_quadLog (n : Nat) :
   change ((2 * L + 3) * coreSingleFuel n 0 + (L + 3)) + 1 ≤ 2 ^ (L ^ 2 + 34)
   have h2L3 : 2 * L + 3 ≤ 4 * 2 ^ (L + 1) := by omega
   have hmul := Nat.mul_le_mul h2L3 hsf
-  have hexp4 : 2 ^ ((L + 1) * (L / 4 + 4)) = 2 ^ ((L + 1) * (L / 4 + 3)) * 2 ^ (L + 1) := by
-    rw [← Nat.pow_add]; exact congrArg (2 ^ ·) (by ring)
   have hrew : 4 * 2 ^ (L + 1) * (64 * 2 ^ ((L + 1) * (L / 4 + 3))) =
-      256 * 2 ^ ((L + 1) * (L / 4 + 4)) := by rw [hexp4]; ring
+      256 * 2 ^ ((L + 1) * (L / 4 + 4)) := by
+    rw [mul_const_swap, show 4 * 64 = 256 from rfl, ← two_pow_step L (L / 4 + 3)]
   have hpos4 : 1 ≤ 2 ^ ((L + 1) * (L / 4 + 4)) := Nat.one_le_pow _ _ (by omega)
   have hL_le4 : L + 3 + 1 ≤ 4 * 2 ^ ((L + 1) * (L / 4 + 4)) := by
     have : L + 1 ≤ 2 ^ ((L + 1) * (L / 4 + 4)) :=
-      le_trans hL_le_pow (Nat.pow_le_pow_right (by omega) (by nlinarith))
+      le_trans hL_le_pow (Nat.pow_le_pow_right (by omega) (Nat.le_mul_of_pos_right _ (by omega)))
     omega
   have hcomb : (2 * L + 3) * coreSingleFuel n 0 + (L + 3) + 1 ≤
       512 * 2 ^ ((L + 1) * (L / 4 + 4)) := by omega
   have h512 : 512 * 2 ^ ((L + 1) * (L / 4 + 4)) = 2 ^ ((L + 1) * (L / 4 + 4) + 9) := by
-    have h9 : 512 = 2 ^ 9 := by norm_num
+    have h9 : 512 = 2 ^ 9 := rfl
     rw [h9, ← Nat.pow_add, Nat.add_comm]
   have hq := quadLog_exp_bound L
   have hfin : 2 ^ ((L + 1) * (L / 4 + 4) + 9) ≤ 2 ^ (L ^ 2 + 34) :=
@@ -1459,49 +1451,54 @@ theorem pair4Word_length (a b c d : Word) :
     (pair4Word a b c d).length = 2 * a.length + 2 * b.length + 2 * c.length + d.length + 6 := by
   simp only [pair4Word, pairWord_length]; omega
 
+private theorem doubleBits_append_bit (l : List Bool) (b : Bool) :
+    doubleBits (l ++ [b]) = doubleBits l ++ [b, b] := by
+  induction l with
+  | nil => cases b <;> rfl
+  | cons a as ih => cases a <;> simp [doubleBits, ih]
+
+private theorem unpairWordAux_spec (n : Nat) :
+    ∀ acc rest u v : Word, rest.length ≤ n → unpairWordAux acc rest = some (u, v) →
+      doubleBits acc.reverse ++ rest = doubleBits u ++ [false, true] ++ v ∧
+      u.length ≤ acc.length + rest.length := by
+  induction n with
+  | zero =>
+    intro acc rest u v hlen h'
+    cases rest with
+    | nil => simp [unpairWordAux] at h'
+    | cons _ _ => simp at hlen
+  | succ n ihn =>
+    intro acc rest u v hlen h'
+    cases rest with
+    | nil => simp [unpairWordAux] at h'
+    | cons b1 r1 =>
+      cases r1 with
+      | nil => simp [unpairWordAux] at h'
+      | cons b2 r2 =>
+        cases b1 <;> cases b2 <;> simp only [unpairWordAux] at h'
+        · have hrec := ihn (false :: acc) r2 u v (by simp at hlen; omega) h'
+          refine ⟨?_, by simp at hrec ⊢; omega⟩
+          simpa [List.reverse_cons, doubleBits_append_bit, List.append_assoc] using hrec.1
+        · injection h' with hpair
+          have hu : acc.reverse = u := congrArg Prod.fst hpair
+          have hv : r2 = v := congrArg Prod.snd hpair
+          subst hu hv
+          exact ⟨by simp [List.append_assoc], by simp⟩
+        · cases h'
+        · have hrec := ihn (true :: acc) r2 u v (by simp at hlen; omega) h'
+          refine ⟨?_, by simp at hrec ⊢; omega⟩
+          simpa [List.reverse_cons, doubleBits_append_bit, List.append_assoc] using hrec.1
+
+private theorem unpairWord_spec {z u v : Word} (h : unpairWord z = some (u, v)) :
+    pairWord u v = z ∧ u.length ≤ z.length := by
+  have hs := unpairWordAux_spec z.length [] z u v le_rfl h
+  exact ⟨by simpa [pairWord, doubleBits] using hs.1.symm, by simpa using hs.2⟩
+
 /-- Upper bound on lengths of components decoded by `unpair4Word`. -/
 theorem unpair4Word_lengths {w eW xW tW pW : Word}
     (h : unpair4Word w = some (eW, xW, tW, pW)) :
     eW.length ≤ w.length ∧ xW.length ≤ w.length ∧ tW.length ≤ w.length ∧ pW.length ≤ w.length ∧
       pair4Word eW xW tW pW = w := by
-  have hunp : ∀ u v z, unpairWord z = some (u, v) → pairWord u v = z := by
-    intro u v z hz
-    have hgen : ∀ n acc rest, rest.length ≤ n → unpairWordAux acc rest = some (u, v) →
-        doubleBits acc.reverse ++ rest = doubleBits u ++ [false, true] ++ v := by
-      intro n
-      induction n with
-      | zero =>
-        intro acc rest hlen h'
-        cases rest with
-        | nil => simp [unpairWordAux] at h'
-        | cons _ _ => simp at hlen
-      | succ n ihn =>
-        intro acc rest hlen h'
-        cases rest with
-        | nil => simp [unpairWordAux] at h'
-        | cons b1 r1 =>
-          cases r1 with
-          | nil => simp [unpairWordAux] at h'
-          | cons b2 r2 =>
-            cases b1 <;> cases b2 <;> simp only [unpairWordAux] at h'
-            · have hrec := ihn (false :: acc) r2 (by simp at hlen; omega) h'
-              have hdb : doubleBits (acc.reverse ++ [false]) = doubleBits acc.reverse ++ [false, false] := by
-                clear hrec; induction acc.reverse with
-                | nil => rfl
-                | cons a as iha => simp [doubleBits, iha]
-              simpa [List.reverse_cons, hdb, List.append_assoc] using hrec
-            · injection h' with hpair
-              have hu : acc.reverse = u := congrArg Prod.fst hpair
-              have hv : r2 = v := congrArg Prod.snd hpair
-              subst hu hv; simp [List.append_assoc]
-            · cases h'
-            · have hrec := ihn (true :: acc) r2 (by simp at hlen; omega) h'
-              have hdb : doubleBits (acc.reverse ++ [true]) = doubleBits acc.reverse ++ [true, true] := by
-                clear hrec; induction acc.reverse with
-                | nil => rfl
-                | cons a as iha => simp [doubleBits, iha]
-              simpa [List.reverse_cons, hdb, List.append_assoc] using hrec
-    simpa [pairWord, doubleBits] using (hgen z.length [] z le_rfl hz).symm
   unfold unpair4Word at h
   cases h1 : unpairWord w with
   | none => rw [h1] at h; cases h
@@ -1520,15 +1517,40 @@ theorem unpair4Word_lengths {w eW xW tW pW : Word}
         rw [h3] at h; dsimp only at h; injection h with heq
         simp only [Prod.mk.injEq] at heq
         rcases heq with ⟨he1, he2, he3, he4⟩
-        subst he1; subst he2; subst he3; subst he4
+        subst he1 he2 he3 he4
         have hEq : pair4Word a1 a2 a3 a4 = w := by
           unfold pair4Word
-          rw [hunp a3 a4 r2 h3, hunp a2 r2 r1 h2, hunp a1 r1 w h1]
+          rw [(unpairWord_spec h3).1, (unpairWord_spec h2).1, (unpairWord_spec h1).1]
         have hlen := pair4Word_length a1 a2 a3 a4
         rw [hEq] at hlen
         exact ⟨by omega, by omega, by omega, by omega, hEq⟩
 
 /-! ### Exact Linear-Time Evaluation of `prunedBFS .id (.const false/true) 0` -/
+
+private theorem prunedBFS_4w_le_fuel (n : Nat) : 4 * n + 36 ≤ (4 * n + 36) ^ 2 + 23 := by
+  have h : 4 * n + 36 ≤ (4 * n + 36) ^ 2 := by
+    rw [Nat.pow_two]; exact Nat.le_mul_of_pos_right _ (by omega)
+  omega
+
+private theorem leafClock_le_prunedBFS_fuel_arith (A w : Nat) (hw : w ≤ A) :
+    A * A + (w + 10) ≤ (A + 4) * (A + 4) := by
+  rw [Nat.add_mul, Nat.mul_add, Nat.mul_add]; omega
+
+private theorem leafClock_le_prunedBFS_fuel {a b w : Nat} (ha : a ≤ w) (hb : b ≤ w) :
+    leafClock a b + w + 10 ≤ (4 * w + 36) ^ 2 + 23 := by
+  unfold leafClock
+  have h1 : (2 * a + 2 * b + 32) ^ 2 ≤ (4 * w + 32) ^ 2 := Nat.pow_le_pow_left (by omega) 2
+  have h2 := leafClock_le_prunedBFS_fuel_arith (4 * w + 32) w (by omega)
+  rw [← Nat.pow_two (4 * w + 32), ← Nat.pow_two (4 * w + 32 + 4),
+    show 4 * w + 32 + 4 = 4 * w + 36 by omega] at h2
+  omega
+
+private theorem prunedBFS_good_of_not_bad {tW q : Word}
+    (hbad : (tW != unaryWord tW.length || decide (tW.length < q.length)) = true → False) :
+    tW = unaryWord tW.length ∧ q.length ≤ tW.length := by
+  have hb := Bool.or_eq_false_iff.mp (Bool.eq_false_iff.mpr hbad)
+  exact ⟨by simpa [bne_eq_false_iff_eq] using hb.1,
+    by have := of_decide_eq_false hb.2; omega⟩
 
 /-- Exact behavior of `prunedBFS .id (.const false) 0`: checks well-formedness, `q.length = tW.length`,
 and `evalWP eProg (pairWord xW q) (leafClock xW.length tW.length) == some true` in
@@ -1548,7 +1570,8 @@ theorem evalWP_prunedBFS_false_zero (w : Word) {fuel : Nat}
     unfold evalWP
     simp only [evalSteps]
     unfold prunedBFSExec
-    have h0 : w.length + 1 ≤ F := by nlinarith
+    have hFbig : 4 * w.length + 36 ≤ F := le_trans (prunedBFS_4w_le_fuel w.length) (by omega)
+    have h0 : w.length + 1 ≤ F := by omega
     simp only [h0, dite_true]
     cases hu : unpair4Word w with
     | none => simp
@@ -1565,32 +1588,16 @@ theorem evalWP_prunedBFS_false_zero (w : Word) {fuel : Nat}
           have hne : (tW.length != q.length) = true := bne_iff_ne.mpr (by omega)
           simp [hne]
       · simp only [hbad, Bool.false_eq_true, ↓reduceIte]
-        have hgood : tW = unaryWord tW.length ∧ q.length ≤ tW.length := by
-          have hb : (tW != unaryWord tW.length) = false ∧ decide (tW.length < q.length) = false := by
-            have hbf : (tW != unaryWord tW.length || decide (tW.length < q.length)) = false :=
-              Bool.eq_false_iff.mpr hbad
-            exact Bool.or_eq_false_iff.mp hbf
-          exact ⟨by simpa [bne_eq_false_iff_eq] using hb.1, by
-            have := of_decide_eq_false hb.2; omega⟩
+        have hgood := prunedBFS_good_of_not_bad hbad
         by_cases hEq : q.length = tW.length
         · have hdiff : tW.length - q.length = 0 := by omega
           rw [hdiff]
           unfold prunedBFSLoop prunedBFSLeaves
           dsimp only
-          have hlc_le : leafClock xW.length tW.length + w.length + 10 ≤ F := by
-            unfold leafClock
-            have h1 : 2 * xW.length + 2 * tW.length + 32 ≤ 4 * w.length + 32 := by omega
-            nlinarith
-          have hrc : runClocked F (fun q y t _ => evalSteps q y t)
-              (decodeWP (decodeNatWord eW)) (pairWord xW q) (leafClock xW.length tW.length)
-              (F - (w.length + 1)) (by omega) =
-              some (evalWP (decodeWP (decodeNatWord eW)) (pairWord xW q)
-                (leafClock xW.length tW.length), leafClock xW.length tW.length + 1) := by
-            unfold runClocked evalWP
-            have hc : leafClock xW.length tW.length + 1 ≤ F - (w.length + 1) := by omega
-            simp only [hc, dite_true]
-            cases evalSteps (decodeWP (decodeNatWord eW)) (pairWord xW q)
-              (leafClock xW.length tW.length) <;> rfl
+          have hlc_le : leafClock xW.length tW.length + w.length + 10 ≤ F :=
+            le_trans (leafClock_le_prunedBFS_fuel hlen.2.1 hlen.2.2.1) (by omega)
+          have hrc := runClocked_evalSteps F (decodeWP (decodeNatWord eW)) (pairWord xW q)
+            (leafClock xW.length tW.length) (F - (w.length + 1)) (by omega) (by omega)
           rw [hrc]
           have hs1 : leafClock xW.length tW.length + 1 ≤ F - (w.length + 1) := by omega
           simp only [hs1, dite_true]
@@ -1648,7 +1655,6 @@ theorem evalWP_prunedBFS_false_zero (w : Word) {fuel : Nat}
             rw [hlen.2.2.2.2] at h2
             simp only [List.length_append, List.length_singleton] at h1
             omega
-          have hFbig : 4 * w.length + 36 ≤ F := by nlinarith
           have hstep1 : ∀ (b : Bool) (rem : Nat) (hr : rem ≤ F) (rest : List Word),
               w.length + 8 ≤ rem →
               prunedBFSStep F (fun q y t _ => evalSteps q y t) .id (.const false) 0
@@ -1662,17 +1668,10 @@ theorem evalWP_prunedBFS_false_zero (w : Word) {fuel : Nat}
             simp only [evalFn, fnCost, hlen_c b, Nat.pow_zero, List.length_nil, zero_mul, zero_add]
             have h1 : w.length + 1 + 1 + 1 ≤ rem := by omega
             simp only [h1, dite_true]
-            have hrc : runClocked F (fun q y t _ => evalSteps q y t) (.const false)
-                (pair4Word eW xW tW (q ++ [b])) 1 (rem - (w.length + 1 + 1 + 1)) (by omega) =
-                some (some false, 2) := by
-              unfold runClocked
-              have h2 : 1 + 1 ≤ rem - (w.length + 1 + 1 + 1) := by omega
-              simp only [h2, dite_true, evalSteps]
-            rw [hrc]
+            rw [runClocked_const F false (pair4Word eW xW tW (q ++ [b]))
+              (rem - (w.length + 1 + 1 + 1)) (by omega) (by omega)]
             have h2 : w.length + 1 + 1 + 1 + 2 + 1 ≤ rem := by omega
-            simp only [h2, dite_true]
-            have heq : w.length + 1 + 1 + 1 + 2 + 1 = w.length + 6 := by omega
-            simp only [heq]
+            simp only [h2, dite_true, show w.length + 1 + 1 + 1 + 2 + 1 = w.length + 6 by omega]
             rfl
           rw [hstep1 false (F - (w.length + 1)) (by omega) [q ++ [true]] (by omega)]
           rw [hstep1 true (F - (w.length + 1) - (w.length + 6)) (by omega) [] (by omega)]
@@ -1709,7 +1708,8 @@ theorem evalWP_prunedBFS_true_zero (w : Word) {fuel : Nat}
     unfold evalWP
     simp only [evalSteps]
     unfold prunedBFSExec
-    have h0 : w.length + 1 ≤ F := by nlinarith
+    have hFbig : 4 * w.length + 36 ≤ F := le_trans (prunedBFS_4w_le_fuel w.length) (by omega)
+    have h0 : w.length + 1 ≤ F := by omega
     simp only [h0, dite_true]
     cases hu : unpair4Word w with
     | none => simp
@@ -1720,13 +1720,7 @@ theorem evalWP_prunedBFS_true_zero (w : Word) {fuel : Nat}
       by_cases hbad : (tW != unaryWord tW.length || decide (tW.length < q.length)) = true
       · simp [hbad]
       · simp only [hbad, Bool.false_eq_true, ↓reduceIte]
-        have hgood : tW = unaryWord tW.length ∧ q.length ≤ tW.length := by
-          have hb : (tW != unaryWord tW.length) = false ∧ decide (tW.length < q.length) = false := by
-            have hbf : (tW != unaryWord tW.length || decide (tW.length < q.length)) = false :=
-              Bool.eq_false_iff.mpr hbad
-            exact Bool.or_eq_false_iff.mp hbf
-          exact ⟨by simpa [bne_eq_false_iff_eq] using hb.1, by
-            have := of_decide_eq_false hb.2; omega⟩
+        have hgood := prunedBFS_good_of_not_bad hbad
         by_cases hlt : q.length < tW.length
         · simp only [hlt, ite_true]
           have hdiff : tW.length - q.length = (tW.length - q.length - 1) + 1 := by omega
@@ -1740,18 +1734,11 @@ theorem evalWP_prunedBFS_true_zero (w : Word) {fuel : Nat}
             rw [hlen.2.2.2.2] at h2
             simp only [List.length_append, List.length_singleton] at h1
             omega
-          have hFbig : 4 * w.length + 36 ≤ F := by nlinarith
           simp only [evalFn, fnCost, hlen_c, Nat.pow_zero, List.length_nil, zero_mul, zero_add]
           have h1 : w.length + 1 + 1 + 1 ≤ F - (w.length + 1) := by omega
           simp only [h1, dite_true]
-          have hrc : runClocked F (fun q y t _ => evalSteps q y t) (.const true)
-              (pair4Word eW xW tW (q ++ [false])) 1
-              (F - (w.length + 1) - (w.length + 1 + 1 + 1)) (by omega) =
-              some (some true, 2) := by
-            unfold runClocked
-            have h2 : 1 + 1 ≤ F - (w.length + 1) - (w.length + 1 + 1 + 1) := by omega
-            simp only [h2, dite_true, evalSteps]
-          rw [hrc]
+          rw [runClocked_const F true (pair4Word eW xW tW (q ++ [false]))
+            (F - (w.length + 1) - (w.length + 1 + 1 + 1)) (by omega) (by omega)]
           have h2 : w.length + 1 + 1 + 1 + 2 + 1 ≤ F - (w.length + 1) := by omega
           simp only [h2, dite_true]
           simp
@@ -1761,20 +1748,10 @@ theorem evalWP_prunedBFS_true_zero (w : Word) {fuel : Nat}
           rw [hdiff]
           unfold prunedBFSLoop prunedBFSLeaves
           dsimp only
-          have hlc_le : leafClock xW.length tW.length + w.length + 10 ≤ F := by
-            unfold leafClock
-            have h1 : 2 * xW.length + 2 * tW.length + 32 ≤ 4 * w.length + 32 := by omega
-            nlinarith
-          have hrc : runClocked F (fun q y t _ => evalSteps q y t)
-              (decodeWP (decodeNatWord eW)) (pairWord xW q) (leafClock xW.length tW.length)
-              (F - (w.length + 1)) (by omega) =
-              some (evalWP (decodeWP (decodeNatWord eW)) (pairWord xW q)
-                (leafClock xW.length tW.length), leafClock xW.length tW.length + 1) := by
-            unfold runClocked evalWP
-            have hc : leafClock xW.length tW.length + 1 ≤ F - (w.length + 1) := by omega
-            simp only [hc, dite_true]
-            cases evalSteps (decodeWP (decodeNatWord eW)) (pairWord xW q)
-              (leafClock xW.length tW.length) <;> rfl
+          have hlc_le : leafClock xW.length tW.length + w.length + 10 ≤ F :=
+            le_trans (leafClock_le_prunedBFS_fuel hlen.2.1 hlen.2.2.1) (by omega)
+          have hrc := runClocked_evalSteps F (decodeWP (decodeNatWord eW)) (pairWord xW q)
+            (leafClock xW.length tW.length) (F - (w.length + 1)) (by omega) (by omega)
           rw [hrc]
           have hs1 : leafClock xW.length tW.length + 1 ≤ F - (w.length + 1) := by omega
           simp only [hs1, dite_true]
@@ -1890,161 +1867,152 @@ theorem evalWP_or_of_le {p q : WordProg} {y : Word} {T F : Nat} {bp bq : Bool}
           have hs2' := evalSteps_mono T q y (F - s1) r2.1 r2.2 (by omega) hs2
           rw [hs2']; simp [hq]
 
+private theorem pairWord_add2_le_cube {w suf : Word} (hsuf : suf.length ≤ (w.length + 2) ^ 1) :
+    (pairWord w suf).length + 2 ≤ (w.length + 2) ^ 3 := by
+  simp only [pairWord_length, pow_one] at hsuf ⊢
+  have h1 : 4 * (w.length + 2) ≤ (w.length + 2) ^ 3 := by
+    rw [Nat.pow_succ, Nat.pow_succ, Nat.pow_one]
+    exact Nat.mul_le_mul_right _ (sq_ge_four w.length)
+  omega
+
+private theorem univNP_inNP_quad (n D a b : Nat)
+    (ha : a ≤ (n + 2) ^ (3 * D)) (hb : b ≤ (n + 2) ^ (3 * D)) :
+    a + ((4 * b + 36) ^ 2 + 24) + 1 ≤ (n + 2) ^ (6 * D + 15) := by
+  set P := (n + 2) ^ (3 * D)
+  have hP1 : 1 ≤ P := Nat.one_le_pow _ _ (by omega)
+  have h4b : 4 * b + 36 ≤ 40 * P := by omega
+  have hsq : (4 * b + 36) ^ 2 ≤ 1600 * (n + 2) ^ (6 * D) := by
+    have h1 := Nat.pow_le_pow_left h4b 2
+    have hP2 : P * P = (n + 2) ^ (6 * D) := by
+      dsimp [P]; rw [← Nat.pow_add, show 3 * D + 3 * D = 6 * D by omega]
+    rw [Nat.pow_two, Nat.pow_two, mul_const_swap 40 40 P P, show 40 * 40 = 1600 from rfl,
+      hP2, ← Nat.pow_two] at h1
+    exact h1
+  have h2048 : 2048 ≤ (n + 2) ^ 15 :=
+    le_trans (by omega : 2048 ≤ 2 ^ 15) (Nat.pow_le_pow_left (by omega) 15)
+  have hmul : 2048 * (n + 2) ^ (6 * D) ≤ (n + 2) ^ (6 * D + 15) := by
+    rw [Nat.pow_add, Nat.mul_comm 2048]; exact Nat.mul_le_mul_left _ h2048
+  have hPsq1 : 1 ≤ (n + 2) ^ (6 * D) := Nat.one_le_pow _ _ (by omega)
+  have hle_p : a ≤ (n + 2) ^ (6 * D) :=
+    le_trans ha (Nat.pow_le_pow_right (by omega) (by omega))
+  omega
+
+private theorem univNP_inNP_bound {d1 d2 D Kt3 Kt : Nat}
+    (hD : D = max d1 d2 + 1) (hKt3 : Kt3 = 6 * D + 15) (hKt : Kt = Kt3 + 3)
+    (hd1 : ∀ y, fnCost (.fst .id) y ≤ (y.length + 2) ^ d1 ∧
+      (evalFn (.fst .id) y).length ≤ (y.length + 2) ^ d1)
+    (hd2 : ∀ y, fnCost fnExtendWitness y ≤ (y.length + 2) ^ d2 ∧
+      (evalFn fnExtendWitness y).length ≤ (y.length + 2) ^ d2)
+    (w suf : Word) (hsuf : suf.length ≤ (w.length + 2) ^ 1) :
+    fnCost (.fst .id) (pairWord w suf) +
+      ((4 * (evalFn (.fst .id) (pairWord w suf)).length + 36) ^ 2 + 24) + 1 ≤
+      (w.length + 2) ^ Kt3 ∧
+    fnCost fnExtendWitness (pairWord w suf) +
+      ((4 * (evalFn fnExtendWitness (pairWord w suf)).length + 36) ^ 2 + 24) + 1 ≤
+      (w.length + 2) ^ Kt3 ∧
+    4 * (w.length + 2) ^ Kt3 + 4 ≤ (w.length + 2) ^ Kt := by
+  have hz := pairWord_add2_le_cube hsuf
+  have hpow3 : ∀ d, d ≤ D → ((pairWord w suf).length + 2) ^ d ≤ (w.length + 2) ^ (3 * D) :=
+    fun d hd => le_trans (Nat.pow_le_pow_left hz _)
+      (le_trans (Nat.pow_mul _ _ _).symm.le (Nat.pow_le_pow_right (by omega) (by omega)))
+  have h1 := hd1 (pairWord w suf); have hp1 := hpow3 d1 (by omega)
+  have h2 := hd2 (pairWord w suf); have hp2 := hpow3 d2 (by omega)
+  have h8 : 8 ≤ (w.length + 2) ^ 3 :=
+    le_trans (by omega : 8 ≤ 2 ^ 3) (Nat.pow_le_pow_left (by omega) 3)
+  have hT1 : 1 ≤ (w.length + 2) ^ Kt3 := Nat.one_le_pow _ _ (by omega)
+  have h8T : 8 * (w.length + 2) ^ Kt3 ≤ (w.length + 2) ^ Kt := by
+    rw [hKt, Nat.pow_add, Nat.mul_comm 8]
+    exact Nat.mul_le_mul_left ((w.length + 2) ^ Kt3) h8
+  have hq1 := univNP_inNP_quad w.length D _ _ (le_trans h1.1 hp1) (le_trans h1.2 hp1)
+  have hq2 := univNP_inNP_quad w.length D _ _ (le_trans h2.1 hp2) (le_trans h2.2 hp2)
+  rw [← hKt3] at hq1 hq2
+  exact ⟨hq1, hq2, le_trans (by omega : 4 * (w.length + 2) ^ Kt3 + 4 ≤ 8 * (w.length + 2) ^ Kt3) h8T⟩
+
+private theorem univNP_inNP_ver {d1 d2 : Nat}
+    (hd1 : ∀ y, fnCost (.fst .id) y ≤ (y.length + 2) ^ d1 ∧
+      (evalFn (.fst .id) y).length ≤ (y.length + 2) ^ d1)
+    (hd2 : ∀ y, fnCost fnExtendWitness y ≤ (y.length + 2) ^ d2 ∧
+      (evalFn fnExtendWitness y).length ≤ (y.length + 2) ^ d2)
+    (w suf : Word) (hsuf : suf.length ≤ (w.length + 2) ^ 1) :
+    evalWP univNPVerifier (pairWord w suf) ((w.length + 2) ^ (6 * (max d1 d2 + 1) + 18)) =
+      some (match unpair4Word w with
+        | none => false
+        | some (eW, xW, tW, pW) =>
+          if tW != unaryWord tW.length || tW.length < pW.length then false
+          else if pW.length = tW.length then
+            evalWP (decodeWP (decodeNatWord eW)) (pairWord xW pW)
+              (leafClock xW.length tW.length) == some true
+          else
+            (tW.length == (pW ++ suf).length) &&
+              (evalWP (decodeWP (decodeNatWord eW)) (pairWord xW (pW ++ suf))
+                (leafClock xW.length tW.length) == some true)) := by
+  obtain ⟨hb1, hb2, hb3⟩ := univNP_inNP_bound (Kt := 6 * (max d1 d2 + 1) + 18)
+    rfl rfl (by omega) hd1 hd2 w suf hsuf
+  set Tsub := (w.length + 2) ^ (6 * (max d1 d2 + 1) + 15)
+  have hfst : evalFn (.fst .id) (pairWord w suf) = w := by simp [evalFn]
+  have hleaf := evalWP_comp_of_le (f := .fst .id) (p := .prunedBFS .id (.const false) 0)
+    (y := pairWord w suf) (F := Tsub)
+    (evalWP_prunedBFS_false_zero (evalFn (.fst .id) (pairWord w suf)) le_rfl) hb1
+  have hwf := evalWP_comp_of_le (f := .fst .id) (p := .prunedBFS .id (.const true) 0)
+    (y := pairWord w suf) (F := Tsub)
+    (evalWP_prunedBFS_true_zero (evalFn (.fst .id) (pairWord w suf)) le_rfl) hb1
+  have hext := evalWP_comp_of_le (f := fnExtendWitness) (p := .prunedBFS .id (.const false) 0)
+    (y := pairWord w suf) (F := Tsub)
+    (evalWP_prunedBFS_false_zero (evalFn fnExtendWitness (pairWord w suf)) le_rfl) hb2
+  have hand := evalWP_and_of_le hwf hext (F := 2 * Tsub + 1) le_rfl
+  have hor := evalWP_or_of_le (evalWP_mono hleaf (by omega : Tsub ≤ 2 * Tsub + 1)) hand
+    (F := (w.length + 2) ^ (6 * (max d1 d2 + 1) + 18)) (by omega)
+  unfold univNPVerifier
+  rw [hor, hfst]
+  refine congrArg some ?_
+  cases hu : unpair4Word w with
+  | none => simp
+  | some tup =>
+    rcases tup with ⟨eW, xW, tW, pW⟩
+    have hEqW := (unpair4Word_lengths hu).2.2.2.2
+    rw [← hEqW, evalFn_fnExtendWitness, unpair4Word_pair4Word]
+    dsimp only
+    by_cases hbad : (tW != unaryWord tW.length || decide (tW.length < pW.length)) = true
+    · simp only [hbad, ite_true, Bool.false_and, Bool.or_false]
+      rw [Bool.or_eq_true] at hbad
+      rcases hbad with h1 | h2
+      · simp [h1]
+      · have : tW.length < pW.length := of_decide_eq_true h2
+        have hne : (tW.length != pW.length) = true := bne_iff_ne.mpr (by omega)
+        simp [hne]
+    · have hgood := prunedBFS_good_of_not_bad hbad
+      simp only [hbad, Bool.false_eq_true, ↓reduceIte]
+      by_cases hEq : pW.length = tW.length
+      · have hne1 : (tW != unaryWord tW.length || tW.length != pW.length) = false := by
+          have h1 : (tW != unaryWord tW.length) = false := bne_eq_false_iff_eq.mpr hgood.1
+          have h2 : (tW.length != pW.length) = false := bne_eq_false_iff_eq.mpr hEq.symm
+          simp only [h1, h2, Bool.or_self]
+        have hltf : ¬ pW.length < tW.length := by omega
+        rw [hne1]
+        simp only [Bool.false_eq_true, ↓reduceIte, hEq]
+        cases (evalWP (decodeWP (decodeNatWord eW)) (pairWord xW pW)
+          (leafClock xW.length tW.length) == some true) <;> simp
+      · have hlt : pW.length < tW.length := by omega
+        have hne1 : (tW != unaryWord tW.length || tW.length != pW.length) = true := by
+          have : (tW.length != pW.length) = true := bne_iff_ne.mpr (by omega)
+          simp [this]
+        rw [hne1]
+        simp only [ite_true, hlt, Bool.false_or, Bool.true_and, hEq, ite_false]
+        have htu : (tW != unaryWord tW.length) = false := bne_eq_false_iff_eq.mpr hgood.1
+        simp only [htu, Bool.false_or]
+        by_cases hlenEq : tW.length = (pW ++ suf).length
+        · simp [hlenEq]
+        · have hne2 : (tW.length != (pW ++ suf).length) = true := bne_iff_ne.mpr hlenEq
+          have hbeq : (tW.length == (pW ++ suf).length) = false := beq_false_of_ne hlenEq
+          rw [hne2, hbeq]; simp
+
 /-- `univNPLang` belongs to `InNP`, witnessed by `univNPVerifier` with `k_w = 1`. -/
 theorem univNPLang_inNP : InNP univNPLang := by
   obtain ⟨d1, hd1⟩ := fnCost_poly_bound (.fst .id)
   obtain ⟨d2, hd2⟩ := fnCost_poly_bound fnExtendWitness
-  set D := max d1 d2 + 1
-  set Kt3 := 6 * D + 15
-  set Kt := Kt3 + 3
-  have hlen_pair : ∀ (w suf : Word), suf.length ≤ (w.length + 2) ^ 1 →
-      (pairWord w suf).length + 2 ≤ (w.length + 2) ^ 3 := by
-    intro w suf hsuf
-    simp only [pairWord_length, pow_one] at hsuf ⊢
-    have hpow : (w.length + 2) ^ 3 = (w.length + 2) * (w.length + 2) * (w.length + 2) := by ring
-    nlinarith
-  have hbound : ∀ (w suf : Word), suf.length ≤ (w.length + 2) ^ 1 →
-      let z := pairWord w suf
-      let Tsub := (w.length + 2) ^ Kt3
-      fnCost (.fst .id) z + ((4 * (evalFn (.fst .id) z).length + 36) ^ 2 + 24) + 1 ≤ Tsub ∧
-      fnCost fnExtendWitness z +
-        ((4 * (evalFn fnExtendWitness z).length + 36) ^ 2 + 24) + 1 ≤ Tsub ∧
-      4 * Tsub + 4 ≤ (w.length + 2) ^ Kt := by
-    intro w suf hsuf
-    dsimp only
-    set z := pairWord w suf
-    have hz : z.length + 2 ≤ (w.length + 2) ^ 3 := hlen_pair w suf hsuf
-    have hD1 : fnCost (.fst .id) z ≤ (w.length + 2) ^ (3 * D) ∧
-        (evalFn (.fst .id) z).length ≤ (w.length + 2) ^ (3 * D) := by
-      have h1 := hd1 z
-      have hp : (z.length + 2) ^ d1 ≤ (w.length + 2) ^ (3 * D) :=
-        calc (z.length + 2) ^ d1 ≤ ((w.length + 2) ^ 3) ^ d1 := Nat.pow_le_pow_left hz _
-          _ = (w.length + 2) ^ (3 * d1) := (Nat.pow_mul _ _ _).symm
-          _ ≤ (w.length + 2) ^ (3 * D) := Nat.pow_le_pow_right (by omega) (by omega)
-      exact ⟨le_trans h1.1 hp, le_trans h1.2 hp⟩
-    have hD2 : fnCost fnExtendWitness z ≤ (w.length + 2) ^ (3 * D) ∧
-        (evalFn fnExtendWitness z).length ≤ (w.length + 2) ^ (3 * D) := by
-      have h2 := hd2 z
-      have hp : (z.length + 2) ^ d2 ≤ (w.length + 2) ^ (3 * D) :=
-        calc (z.length + 2) ^ d2 ≤ ((w.length + 2) ^ 3) ^ d2 := Nat.pow_le_pow_left hz _
-          _ = (w.length + 2) ^ (3 * d2) := (Nat.pow_mul _ _ _).symm
-          _ ≤ (w.length + 2) ^ (3 * D) := Nat.pow_le_pow_right (by omega) (by omega)
-      exact ⟨le_trans h2.1 hp, le_trans h2.2 hp⟩
-    have hquad : ∀ a b : Nat, a ≤ (w.length + 2) ^ (3 * D) → b ≤ (w.length + 2) ^ (3 * D) →
-        a + ((4 * b + 36) ^ 2 + 24) + 1 ≤ (w.length + 2) ^ Kt3 := by
-      intro a b ha hb
-      set P := (w.length + 2) ^ (3 * D)
-      have hP1 : 1 ≤ P := Nat.one_le_pow _ _ (by omega)
-      have hsq : (4 * b + 36) ^ 2 ≤ 1600 * (P * P) := by nlinarith
-      have hP2 : P * P = (w.length + 2) ^ (6 * D) := by
-        dsimp [P]; rw [← Nat.pow_add]; congr 1; omega
-      have h2048 : 2048 ≤ (w.length + 2) ^ 15 := by
-        have h1 : 2 ^ 15 ≤ (w.length + 2) ^ 15 := Nat.pow_le_pow_left (by omega) 15
-        have h2 : 2048 ≤ 2 ^ 15 := by decide
-        omega
-      have hT : (w.length + 2) ^ Kt3 = (w.length + 2) ^ (6 * D) * (w.length + 2) ^ 15 :=
-        Nat.pow_add (w.length + 2) (6 * D) 15
-      have hPsq1 : 1 ≤ (w.length + 2) ^ (6 * D) := Nat.one_le_pow _ _ (by omega)
-      have hmul : 2048 * (w.length + 2) ^ (6 * D) ≤ (w.length + 2) ^ Kt3 :=
-        calc 2048 * (w.length + 2) ^ (6 * D)
-            = (w.length + 2) ^ (6 * D) * 2048 := Nat.mul_comm _ _
-          _ ≤ (w.length + 2) ^ (6 * D) * (w.length + 2) ^ 15 := Nat.mul_le_mul_left _ h2048
-          _ = (w.length + 2) ^ Kt3 := hT.symm
-      have hle_p : a ≤ (w.length + 2) ^ (6 * D) :=
-        le_trans ha (Nat.pow_le_pow_right (by omega) (by omega))
-      rw [hP2] at hsq
-      omega
-    have h8 : 8 ≤ (w.length + 2) ^ 3 := by
-      have h1 : 2 ^ 3 ≤ (w.length + 2) ^ 3 := Nat.pow_le_pow_left (by omega) 3
-      omega
-    have hT3 : (w.length + 2) ^ Kt = (w.length + 2) ^ Kt3 * (w.length + 2) ^ 3 :=
-      Nat.pow_add (w.length + 2) Kt3 3
-    have hT1 : 1 ≤ (w.length + 2) ^ Kt3 := Nat.one_le_pow _ _ (by omega)
-    have h8T : 8 * (w.length + 2) ^ Kt3 ≤ (w.length + 2) ^ Kt :=
-      calc 8 * (w.length + 2) ^ Kt3
-          = (w.length + 2) ^ Kt3 * 8 := Nat.mul_comm _ _
-        _ ≤ (w.length + 2) ^ Kt3 * (w.length + 2) ^ 3 := Nat.mul_le_mul_left _ h8
-        _ = (w.length + 2) ^ Kt := hT3.symm
-    refine ⟨hquad _ _ hD1.1 hD1.2, hquad _ _ hD2.1 hD2.2, by omega⟩
-  have hver : ∀ (w suf : Word), suf.length ≤ (w.length + 2) ^ 1 →
-      evalWP univNPVerifier (pairWord w suf) ((w.length + 2) ^ Kt) =
-        some (match unpair4Word w with
-          | none => false
-          | some (eW, xW, tW, pW) =>
-            if tW != unaryWord tW.length || tW.length < pW.length then false
-            else if pW.length = tW.length then
-              evalWP (decodeWP (decodeNatWord eW)) (pairWord xW pW)
-                (leafClock xW.length tW.length) == some true
-            else
-              (tW.length == (pW ++ suf).length) &&
-                (evalWP (decodeWP (decodeNatWord eW)) (pairWord xW (pW ++ suf))
-                  (leafClock xW.length tW.length) == some true)) := by
-    intro w suf hsuf
-    obtain ⟨hb1, hb2, hb3⟩ := hbound w suf hsuf
-    set Tsub := (w.length + 2) ^ Kt3
-    have hfst : evalFn (.fst .id) (pairWord w suf) = w := by simp [evalFn]
-    have hleaf := evalWP_comp_of_le (f := .fst .id) (p := .prunedBFS .id (.const false) 0)
-      (y := pairWord w suf) (F := Tsub)
-      (evalWP_prunedBFS_false_zero (evalFn (.fst .id) (pairWord w suf)) le_rfl) hb1
-    have hwf := evalWP_comp_of_le (f := .fst .id) (p := .prunedBFS .id (.const true) 0)
-      (y := pairWord w suf) (F := Tsub)
-      (evalWP_prunedBFS_true_zero (evalFn (.fst .id) (pairWord w suf)) le_rfl) hb1
-    have hext := evalWP_comp_of_le (f := fnExtendWitness) (p := .prunedBFS .id (.const false) 0)
-      (y := pairWord w suf) (F := Tsub)
-      (evalWP_prunedBFS_false_zero (evalFn fnExtendWitness (pairWord w suf)) le_rfl) hb2
-    have hand := evalWP_and_of_le hwf hext (F := 2 * Tsub + 1) le_rfl
-    have hor := evalWP_or_of_le (evalWP_mono hleaf (by omega : Tsub ≤ 2 * Tsub + 1)) hand
-      (F := (w.length + 2) ^ Kt) (by omega)
-    unfold univNPVerifier
-    rw [hor, hfst]
-    congr 1
-    cases hu : unpair4Word w with
-    | none => simp
-    | some tup =>
-      rcases tup with ⟨eW, xW, tW, pW⟩
-      have hEqW := (unpair4Word_lengths hu).2.2.2.2
-      rw [← hEqW, evalFn_fnExtendWitness, unpair4Word_pair4Word]
-      dsimp only
-      by_cases hbad : (tW != unaryWord tW.length || decide (tW.length < pW.length)) = true
-      · simp only [hbad, ite_true, Bool.false_and, Bool.or_false]
-        rw [Bool.or_eq_true] at hbad
-        rcases hbad with h1 | h2
-        · simp [h1]
-        · have : tW.length < pW.length := of_decide_eq_true h2
-          have hne : (tW.length != pW.length) = true := bne_iff_ne.mpr (by omega)
-          simp [hne]
-      · have hgood : tW = unaryWord tW.length ∧ pW.length ≤ tW.length := by
-          have hb : (tW != unaryWord tW.length) = false ∧ decide (tW.length < pW.length) = false := by
-            have hbf : (tW != unaryWord tW.length || decide (tW.length < pW.length)) = false :=
-              Bool.eq_false_iff.mpr hbad
-            exact Bool.or_eq_false_iff.mp hbf
-          exact ⟨by simpa [bne_eq_false_iff_eq] using hb.1, by
-            have := of_decide_eq_false hb.2; omega⟩
-        simp only [hbad, Bool.false_eq_true, ↓reduceIte]
-        by_cases hEq : pW.length = tW.length
-        · have hne1 : (tW != unaryWord tW.length || tW.length != pW.length) = false := by
-            have h1 : (tW != unaryWord tW.length) = false := bne_eq_false_iff_eq.mpr hgood.1
-            have h2 : (tW.length != pW.length) = false := bne_eq_false_iff_eq.mpr hEq.symm
-            simp only [h1, h2, Bool.or_self]
-          have hltf : ¬ pW.length < tW.length := by omega
-          rw [hne1]
-          simp only [Bool.false_eq_true, ↓reduceIte, hEq]
-          cases (evalWP (decodeWP (decodeNatWord eW)) (pairWord xW pW)
-            (leafClock xW.length tW.length) == some true) <;> simp
-        · have hlt : pW.length < tW.length := by omega
-          have hne1 : (tW != unaryWord tW.length || tW.length != pW.length) = true := by
-            have : (tW.length != pW.length) = true := bne_iff_ne.mpr (by omega)
-            simp [this]
-          rw [hne1]
-          simp only [ite_true, hlt, Bool.false_or, Bool.true_and, hEq, ite_false]
-          have htu : (tW != unaryWord tW.length) = false := bne_eq_false_iff_eq.mpr hgood.1
-          simp only [htu, Bool.false_or]
-          by_cases hlenEq : tW.length = (pW ++ suf).length
-          · simp [hlenEq]
-          · have hne2 : (tW.length != (pW ++ suf).length) = true := bne_iff_ne.mpr hlenEq
-            have hbeq : (tW.length == (pW ++ suf).length) = false := beq_false_of_ne hlenEq
-            rw [hne2, hbeq]; simp
-  refine ⟨univNPVerifier, 1, Kt, fun w suf hsuf => ⟨_, hver w suf hsuf⟩, fun w => ?_⟩
+  have hver := univNP_inNP_ver hd1 hd2
+  refine ⟨univNPVerifier, 1, 6 * (max d1 d2 + 1) + 18,
+    fun w suf hsuf => ⟨_, hver w suf hsuf⟩, fun w => ?_⟩
   constructor
   · intro hU
     unfold univNPLang at hU
@@ -2068,10 +2036,7 @@ theorem univNPLang_inNP : InNP univNPLang := by
         by_cases hEq : pW.length = tW.length
         · have hs0 : suf = [] := List.eq_nil_of_length_eq_zero (by omega)
           subst hs0; simp at hsuf_acc; simp [hEq, hsuf_acc]
-        · have hle_pw : pW.length ≤ tW.length := by
-            have : decide (tW.length < pW.length) = false :=
-              (Bool.or_eq_false_iff.mp (Bool.eq_false_iff.mpr hbad)).2
-            have := of_decide_eq_false this; omega
+        · have hle_pw : pW.length ≤ tW.length := (prunedBFS_good_of_not_bad hbad).2
           have htot : tW.length = (pW ++ suf).length := by simp; omega
           simp only [hEq, ite_false, ← htot, beq_self_eq_true, Bool.true_and, hsuf_acc]
   · rintro ⟨suf, hsuf_le, hacc⟩
@@ -2113,25 +2078,7 @@ private theorem evalFn_fst_length_le (u : Word) : (evalFn (.fst .id) u).length �
   simp only [evalFn]
   cases h : unpairWord u with
   | none => simp
-  | some p =>
-    have hgen : ∀ n acc rest, rest.length ≤ n → unpairWordAux acc rest = some p →
-        p.1.length ≤ acc.length + rest.length := by
-      intro n; induction n with
-      | zero => intro acc rest hl h'; cases rest <;> simp [unpairWordAux] at h' hl
-      | succ n ihn =>
-        intro acc rest hl h'
-        cases rest with
-        | nil => simp [unpairWordAux] at h'
-        | cons b1 r1 =>
-          cases r1 with
-          | nil => simp [unpairWordAux] at h'
-          | cons b2 r2 =>
-            cases b1 <;> cases b2 <;> simp only [unpairWordAux] at h'
-            · have := ihn (false :: acc) r2 (by simp at hl; omega) h'; simp at this ⊢; omega
-            · injection h' with hp; subst hp; simp
-            · cases h'
-            · have := ihn (true :: acc) r2 (by simp at hl; omega) h'; simp at this ⊢; omega
-    simpa using hgen u.length [] u le_rfl h
+  | some p => exact (unpairWord_spec h).2
 
 /-- Exact linear-in-`(x.length + u.length + (x.length+2)^kw)` cost bound for `fnLenCheckQuery kw`. -/
 private theorem fnCost_lenCheckQuery_le (kw : Nat) (x u : Word) :
@@ -2178,6 +2125,20 @@ private theorem lenCheck_cost_arith (a b : Nat) :
     (24 * a + 24 * b + 12 * b + 64) + (20 * b + 1800) + 1 ≤ 100 * a + 100 * b + 2000 := by
   omega
 
+private theorem leafClock_ge_200 {a t : Nat} (ht : 4096 ≤ t) :
+    2 * (100 * a + 100 * t + 2000) + 1 ≤ leafClock a t := by
+  unfold leafClock
+  have h1 : 200 * (2 * a + 2 * t + 32) ≤ (2 * a + 2 * t + 32) * (2 * a + 2 * t + 32) :=
+    Nat.mul_le_mul_right _ (by omega)
+  have hlin : 2 * (100 * a + 100 * t + 2000) + 1 ≤ 200 * (2 * a + 2 * t + 32) := by
+    rw [Nat.mul_add, Nat.mul_add, ← Nat.mul_assoc, ← Nat.mul_assoc]; omega
+  rw [Nat.pow_two]; exact le_trans hlin h1
+
+private theorem half_le_sub_one {a b : Nat} (h : 2 * a + 1 ≤ b) : a ≤ b - 1 := by omega
+
+private theorem leafClock_pos (a b : Nat) : 1 ≤ leafClock a b := by
+  unfold leafClock; exact Nat.one_le_pow _ _ (by omega)
+
 /-- Every `A ∈ InNP` polynomial-time many-one reduces to `univNPLang` (`univNPLang_npHard`). -/
 theorem univNPLang_npHard : IsNPHard univNPLang := by
   intro A hA
@@ -2202,27 +2163,23 @@ theorem univNPLang_npHard : IsNPHard univNPLang := by
     have h2 : (x.length + 2) ^ 12 ≤ t := Nat.pow_le_pow_right (by omega) (by dsimp [K]; omega)
     omega
   have h2M_le_t : 2 * (x.length + 2) ^ kw + 4 ≤ t := by
+    have h2 : (x.length + 2) ^ K = (x.length + 2) ^ kw * (x.length + 2) ^ (kw + kt + 12) := by
+      rw [← Nat.pow_add, show kw + (kw + kt + 12) = K by dsimp [K]; omega]
+    have h3 : 4096 ≤ (x.length + 2) ^ (kw + kt + 12) :=
+      le_trans (le_trans (by omega : 4096 ≤ 2 ^ 12) (Nat.pow_le_pow_left (by omega) 12))
+        (Nat.pow_le_pow_right (by omega) (by omega))
     have h1 : 4096 * (x.length + 2) ^ kw ≤ t := by
-      have h2 : (x.length + 2) ^ K = (x.length + 2) ^ kw * (x.length + 2) ^ (kw + kt + 12) := by
-        rw [← Nat.pow_add]; congr 1; dsimp [K]; omega
-      have h3 : 4096 ≤ (x.length + 2) ^ (kw + kt + 12) := by
-        have ha : 2 ^ 12 ≤ (x.length + 2) ^ 12 := Nat.pow_le_pow_left (by omega) 12
-        have hb : (x.length + 2) ^ 12 ≤ (x.length + 2) ^ (kw + kt + 12) :=
-          Nat.pow_le_pow_right (by omega) (by omega)
-        omega
       dsimp only [t]; rw [h2, Nat.mul_comm ((x.length + 2) ^ kw)]
       exact Nat.mul_le_mul_right _ h3
     have hM1 : 1 ≤ (x.length + 2) ^ kw := Nat.one_le_pow _ _ (by omega)
-    nlinarith
+    omega
   have hM2_le_t : 4096 * ((x.length + 2) ^ kw * (x.length + 2) ^ kw) ≤ t := by
     have h2 : (x.length + 2) ^ K =
         ((x.length + 2) ^ kw * (x.length + 2) ^ kw) * (x.length + 2) ^ (kt + 12) := by
-      rw [← Nat.pow_add, ← Nat.pow_add]; congr 1; dsimp [K]; omega
-    have h3 : 4096 ≤ (x.length + 2) ^ (kt + 12) := by
-      have ha : 2 ^ 12 ≤ (x.length + 2) ^ 12 := Nat.pow_le_pow_left (by omega) 12
-      have hb : (x.length + 2) ^ 12 ≤ (x.length + 2) ^ (kt + 12) :=
-        Nat.pow_le_pow_right (by omega) (by omega)
-      omega
+      rw [← Nat.pow_add, ← Nat.pow_add, show kw + kw + (kt + 12) = K by dsimp [K]; omega]
+    have h3 : 4096 ≤ (x.length + 2) ^ (kt + 12) :=
+      le_trans (le_trans (by omega : 4096 ≤ 2 ^ 12) (Nat.pow_le_pow_left (by omega) 12))
+        (Nat.pow_le_pow_right (by omega) (by omega))
     dsimp only [t]; rw [h2, Nat.mul_comm ((x.length + 2) ^ kw * (x.length + 2) ^ kw)]
     exact Nat.mul_le_mul_right _ h3
   -- Exact evaluation of `lenCheck` on `pairWord x u` for any `u` of length `t`:
@@ -2236,7 +2193,7 @@ theorem univNPLang_npHard : IsNPHard univNPLang := by
     have hQlen : Q.length = 2 * ((x.length + 2) ^ kw + 1) + w.length + 6 := by
       simp [Q, pair4Word_length]
     have hw_le_u : w.length ≤ t := by rw [← hu]; exact evalFn_fst_length_le u
-    -- Run `prunedBFS .id (.const true) 0` on `Q` with fuel `20 * t + 1800` (linear or leafClock 0 (M+1)):
+    -- Run `prunedBFS .id (.const true) 0` on `Q` with fuel `20 * t + 1800`:
     have hbfs : evalWP (.prunedBFS .id (.const true) 0) Q (20 * t + 1800) =
         some (decide (w.length ≤ (x.length + 2) ^ kw)) := by
       set F := 20 * t + 1799
@@ -2267,14 +2224,9 @@ theorem univNPLang_npHard : IsNPHard univNPLang := by
           simp only [evalFn, fnCost, hlen_c, Nat.pow_zero, List.length_nil, zero_mul, zero_add]
           have h1 : Q.length + 1 + 1 + 1 ≤ F - (Q.length + 1) := by omega
           simp only [h1, dite_true]
-          have hrc : runClocked F (fun q y t _ => evalSteps q y t) (.const true)
-              (pair4Word [] [] (unaryWord ((x.length + 2) ^ kw + 1)) (w ++ [false])) 1
-              (F - (Q.length + 1) - (Q.length + 1 + 1 + 1)) (by omega) =
-              some (some true, 2) := by
-            unfold runClocked
-            have h2 : 1 + 1 ≤ F - (Q.length + 1) - (Q.length + 1 + 1 + 1) := by omega
-            simp only [h2, dite_true, evalSteps]
-          rw [hrc]
+          rw [runClocked_const F true
+            (pair4Word [] [] (unaryWord ((x.length + 2) ^ kw + 1)) (w ++ [false]))
+            (F - (Q.length + 1) - (Q.length + 1 + 1 + 1)) (by omega) (by omega)]
           have h2 : Q.length + 1 + 1 + 1 + 2 + 1 ≤ F - (Q.length + 1) := by omega
           simp only [h2, dite_true]
           simp [hle]
@@ -2285,8 +2237,13 @@ theorem univNPLang_npHard : IsNPHard univNPLang := by
           dsimp only
           have hlc_small : leafClock 0 ((x.length + 2) ^ kw + 1) ≤ 10 * t := by
             unfold leafClock
-            have hM1 : 1 ≤ (x.length + 2) ^ kw := Nat.one_le_pow _ _ (by omega)
-            nlinarith
+            set M := (x.length + 2) ^ kw
+            have hM1 : 1 ≤ M := Nat.one_le_pow _ _ (by omega)
+            have hlin : 2 * 0 + 2 * (M + 1) + 32 ≤ 36 * M := by omega
+            have hsq := Nat.pow_le_pow_left hlin 2
+            rw [Nat.pow_two, Nat.pow_two, mul_const_swap 36 36 M M,
+              show 36 * 36 = 1296 from rfl, ← Nat.pow_two (2 * 0 + 2 * (M + 1) + 32)] at hsq
+            omega
           have hrc : runClocked F (fun q y t _ => evalSteps q y t) (decodeWP (decodeNatWord []))
               (pairWord [] w) (leafClock 0 ((x.length + 2) ^ kw + 1))
               (F - (Q.length + 1)) (by omega) =
@@ -2297,7 +2254,7 @@ theorem univNPLang_npHard : IsNPHard univNPLang := by
             have hdec0 : decodeWP (decodeNatWord []) = .const false := by
               rw [show decodeNatWord [] = 0 from rfl, decodeWP]; simp [decodeBool]
             rw [hdec0]
-            have hlc_pos : 1 ≤ leafClock 0 ((x.length + 2) ^ kw + 1) := by unfold leafClock; nlinarith
+            have hlc_pos := leafClock_pos 0 ((x.length + 2) ^ kw + 1)
             have hls : leafClock 0 ((x.length + 2) ^ kw + 1) =
                 (leafClock 0 ((x.length + 2) ^ kw + 1) - 1) + 1 := by omega
             rw [hls]; simp [evalSteps]
@@ -2321,8 +2278,7 @@ theorem univNPLang_npHard : IsNPHard univNPLang := by
       exact le_trans (Nat.add_le_add_right (Nat.add_le_add_right hcq _) 1)
         (lenCheck_cost_arith x.length t)
   -- Total fuel `leafClock x.length t` comfortably exceeds `2 * (100 * x.length + 100 * t + 2000) + 1`:
-  have hlc_big : 2 * (100 * x.length + 100 * t + 2000) + 1 ≤ leafClock x.length t := by
-    unfold leafClock; nlinarith
+  have hlc_big := leafClock_ge_200 (a := x.length) ht_ge_4096
   apply Bool.eq_iff_iff.mpr
   rw [univNPLang_pair4_iff, hiff x]
   simp only [List.length_nil, Nat.zero_le, Nat.sub_zero, List.nil_append, decodeNatWord_encodeNatWord,
@@ -2358,16 +2314,13 @@ theorem univNPLang_npHard : IsNPHard univNPLang := by
         · omega
       rw [decide_eq_true hw_le] at hl
       have hand := evalWP_and_of_le hl hv_ext (F := leafClock x.length t) hlc_big
-      have hbeq : b = true := by
-        have := evalWP_unique hev (by simpa [eProg] using hand)
-        exact this.symm
+      have hbeq : b = true := (evalWP_unique hev (by simpa [eProg] using hand)).symm
       subst hbeq
       exact ⟨w, hw_le, hb⟩
     · rw [decide_eq_false hw_le] at hl
-      -- `lenCheck` returns `false`, so `eProg = .and lenCheck _` returns `false`, contradicting `hev`!
       have hev_f : evalWP eProg (pairWord x u) (leafClock x.length t) = some false := by
         unfold evalWP at hl ⊢
-        have hlc_pos : 1 ≤ leafClock x.length t := by unfold leafClock; nlinarith
+        have hlc_pos := leafClock_pos x.length t
         have hls : leafClock x.length t = (leafClock x.length t - 1) + 1 := by omega
         rw [hls]; simp only [eProg, evalSteps]
         cases hs1 : evalSteps lenCheck (pairWord x u) (100 * x.length + 100 * t + 2000) with
@@ -2375,13 +2328,11 @@ theorem univNPLang_npHard : IsNPHard univNPLang := by
         | some r1 =>
           rw [hs1] at hl; simp only [Option.map_some, Option.some.injEq] at hl
           have hmono_le : 100 * x.length + 100 * t + 2000 ≤ leafClock x.length t - 1 :=
-            Nat.le_sub_of_add_le (le_trans
-              (Nat.add_le_add_right (Nat.le_mul_of_pos_left _ (by decide : 0 < 2)) 1) hlc_big)
+            half_le_sub_one hlc_big
           have hs1' := evalSteps_mono _ lenCheck (pairWord x u) (leafClock x.length t - 1)
             r1.1 r1.2 hmono_le hs1
           rw [hs1']; rcases r1 with ⟨b1, s1⟩; dsimp only at hl; subst hl; simp
-      have := evalWP_unique hev hev_f
-      exact Bool.noConfusion this
+      exact Bool.noConfusion (evalWP_unique hev hev_f)
 
 /-- `univNPLang` is `≤_m^p`-complete for `InNP`. -/
 theorem univNPLang_npComplete : IsNPComplete univNPLang := ⟨univNPLang_inNP, univNPLang_npHard⟩
@@ -2450,17 +2401,34 @@ theorem prunedBFSStep_spec {B : Lang} {f : WordFn} {mB : WordProg} {kB : Nat}
     have hcost_le : fnCost f inst + 1 + ((y.length + 2) ^ kB + 1) +
         (seen.length * (y.length + 1) + 1) ≤ stepMax := by dsimp [stepMax]; omega
     have h1 : fnCost f inst + 1 ≤ rem := by omega
-    have hrc : runClocked cap (fun q y fl _ => evalSteps q y fl) mB y ((y.length + 2) ^ kB)
-        (rem - (fnCost f inst + 1)) (by omega) =
-        some (evalWP mB y ((y.length + 2) ^ kB), (y.length + 2) ^ kB + 1) := by
-      unfold runClocked evalWP
-      have hc : (y.length + 2) ^ kB + 1 ≤ rem - (fnCost f inst + 1) := by omega
-      simp only [hc, dite_true]
-      cases evalSteps mB y ((y.length + 2) ^ kB) <;> rfl
+    have hrc := runClocked_evalSteps cap mB y ((y.length + 2) ^ kB) (rem - (fnCost f inst + 1))
+      (by omega) (by omega)
     have h2 : fnCost f inst + 1 + ((y.length + 2) ^ kB + 1) +
         (seen.length * (y.length + 1) + 1) ≤ rem := by omega
     set sc := fnCost f inst + 1 + ((y.length + 2) ^ kB + 1) + (seen.length * (y.length + 1) + 1)
     have hsc_le : sc ≤ stepMax := hcost_le
+    have hstep_eq : prunedBFSStep cap (fun q y fl _ => evalSteps q y fl) f mB kB eW xW
+        (unaryWord t) seen acc (q :: qs) rem hrem =
+        match evalWP mB y ((y.length + 2) ^ kB) with
+        | some true => some (.inl true, sc)
+        | some false =>
+          match prunedBFSStep cap (fun q y fl _ => evalSteps q y fl) f mB kB eW xW
+              (unaryWord t) seen acc qs (rem - sc) (by omega) with
+          | none => none
+          | some (res, s3) => some (res, sc + s3)
+        | none =>
+          let seen' := if y ∈ seen then seen else y :: seen
+          let acc' := if y ∈ seen then acc else q :: acc
+          match prunedBFSStep cap (fun q y fl _ => evalSteps q y fl) f mB kB eW xW
+              (unaryWord t) seen' acc' qs (rem - sc) (by omega) with
+          | none => none
+          | some (res, s3) => some (res, sc + s3) := by
+      conv_lhs => unfold prunedBFSStep; dsimp only
+      have h1' : fnCost f (pair4Word eW xW (unaryWord t) q) + 1 ≤ rem := h1
+      have h2' : fnCost f (pair4Word eW xW (unaryWord t) q) + 1 + ((y.length + 2) ^ kB + 1) +
+          (seen.length * ((evalFn f (pair4Word eW xW (unaryWord t) q)).length + 1) + 1) ≤ rem := h2
+      conv_lhs => simp only [h1', dite_true]; rw [hrc]; simp only [h2', dite_true]
+      rfl
     cases ho : evalWP mB y ((y.length + 2) ^ kB) with
     | some b =>
       have hBy : b = B y := hcons y b ho
@@ -2468,40 +2436,13 @@ theorem prunedBFSStep_spec {B : Lang} {f : WordFn} {mB : WordProg} {kB : Nat}
       cases b with
       | true =>
         refine ⟨.inl true, sc, by omega, ?_, rfl, q, List.mem_cons_self .., hU_eq⟩
-        unfold prunedBFSStep
-        dsimp only
-        have h1' : fnCost f (pair4Word eW xW (unaryWord t) q) + 1 ≤ rem := h1
-        have hrc' : runClocked cap (fun q y fl _ => evalSteps q y fl) mB
-            (evalFn f (pair4Word eW xW (unaryWord t) q))
-            (((evalFn f (pair4Word eW xW (unaryWord t) q)).length + 2) ^ kB)
-            (rem - (fnCost f (pair4Word eW xW (unaryWord t) q) + 1)) (by omega) =
-            some (evalWP mB y ((y.length + 2) ^ kB), (y.length + 2) ^ kB + 1) := hrc
-        have h2' : fnCost f (pair4Word eW xW (unaryWord t) q) + 1 + ((y.length + 2) ^ kB + 1) +
-            (seen.length * ((evalFn f (pair4Word eW xW (unaryWord t) q)).length + 1) + 1) ≤ rem := h2
-        simp only [h1', dite_true]
-        rw [hrc']; simp only [h2', dite_true, ho]; rfl
+        rw [hstep_eq, ho]
       | false =>
         obtain ⟨res, s3, hs3le, hs3eq, hspec⟩ := ih seen acc hseen_nd hseen_U hacc_len hacc_L
           hacc_cov (fun u hu => hcands_L u (List.mem_cons_of_mem _ hu))
           (rem := rem - sc) (by omega) (by omega)
         refine ⟨res, sc + s3, by omega, ?_, ?_⟩
-        · unfold prunedBFSStep
-          dsimp only
-          have h1' : fnCost f (pair4Word eW xW (unaryWord t) q) + 1 ≤ rem := h1
-          have hrc' : runClocked cap (fun q y fl _ => evalSteps q y fl) mB
-              (evalFn f (pair4Word eW xW (unaryWord t) q))
-              (((evalFn f (pair4Word eW xW (unaryWord t) q)).length + 2) ^ kB)
-              (rem - (fnCost f (pair4Word eW xW (unaryWord t) q) + 1)) (by omega) =
-              some (evalWP mB y ((y.length + 2) ^ kB), (y.length + 2) ^ kB + 1) := hrc
-          have h2' : fnCost f (pair4Word eW xW (unaryWord t) q) + 1 + ((y.length + 2) ^ kB + 1) +
-              (seen.length * ((evalFn f (pair4Word eW xW (unaryWord t) q)).length + 1) + 1) ≤
-                rem := h2
-          simp only [h1', dite_true]
-          rw [hrc']; simp only [h2', dite_true, ho]
-          change (match prunedBFSStep cap (fun q y fl _ => evalSteps q y fl) f mB kB eW xW
-              (unaryWord t) seen acc qs (rem - sc) (by omega) with
-              | none => none | some (res, s3) => some (res, sc + s3)) = some (res, sc + s3)
-          rw [hs3eq]
+        · rw [hstep_eq, ho]; dsimp only; rw [hs3eq]
         · cases res with
           | inl b0 =>
             rcases hspec with ⟨rfl, q0, hq0, hU0⟩
@@ -2555,22 +2496,7 @@ theorem prunedBFSStep_spec {B : Lang} {f : WordFn} {mB : WordProg} {kB : Nat}
         hacc'_cov (fun u hu => hcands_L u (List.mem_cons_of_mem _ hu))
         (rem := rem - sc) (by omega) (by omega)
       refine ⟨res, sc + s3, by omega, ?_, ?_⟩
-      · unfold prunedBFSStep
-        dsimp only
-        have h1' : fnCost f (pair4Word eW xW (unaryWord t) q) + 1 ≤ rem := h1
-        have hrc' : runClocked cap (fun q y fl _ => evalSteps q y fl) mB
-            (evalFn f (pair4Word eW xW (unaryWord t) q))
-            (((evalFn f (pair4Word eW xW (unaryWord t) q)).length + 2) ^ kB)
-            (rem - (fnCost f (pair4Word eW xW (unaryWord t) q) + 1)) (by omega) =
-            some (evalWP mB y ((y.length + 2) ^ kB), (y.length + 2) ^ kB + 1) := hrc
-        have h2' : fnCost f (pair4Word eW xW (unaryWord t) q) + 1 + ((y.length + 2) ^ kB + 1) +
-            (seen.length * ((evalFn f (pair4Word eW xW (unaryWord t) q)).length + 1) + 1) ≤ rem := h2
-        simp only [h1', dite_true]
-        rw [hrc']; simp only [h2', dite_true, ho]
-        change (match prunedBFSStep cap (fun q y fl _ => evalSteps q y fl) f mB kB eW xW
-            (unaryWord t) seen' acc' qs (rem - sc) (by omega) with
-            | none => none | some (res, s3) => some (res, sc + s3)) = some (res, sc + s3)
-        rw [hs3eq]
+      · rw [hstep_eq, ho]; dsimp only; rw [hs3eq]
       · cases res with
         | inl b0 =>
           rcases hspec with ⟨rfl, q0, hq0, hU0⟩
@@ -2631,14 +2557,8 @@ theorem prunedBFSLeaves_spec {cap : Nat} {eW xW : Word} {t : Nat} (qs : List Wor
     have hsplit : (q :: qs).length * (leafClock xW.length t + 1) + 1 =
         (leafClock xW.length t + 1) + (qs.length * (leafClock xW.length t + 1) + 1) := by
       simp [Nat.succ_mul]; omega
-    have hrc : runClocked cap (fun q y fl _ => evalSteps q y fl)
-        (decodeWP (decodeNatWord eW)) (pairWord xW q) (leafClock xW.length t) rem hrem =
-        some (evalWP (decodeWP (decodeNatWord eW)) (pairWord xW q) (leafClock xW.length t),
-          leafClock xW.length t + 1) := by
-      unfold runClocked evalWP
-      have hc : leafClock xW.length t + 1 ≤ rem := by omega
-      simp only [hc, dite_true]
-      cases evalSteps (decodeWP (decodeNatWord eW)) (pairWord xW q) (leafClock xW.length t) <;> rfl
+    have hrc := runClocked_evalSteps cap (decodeWP (decodeNatWord eW)) (pairWord xW q)
+      (leafClock xW.length t) rem hrem (by omega)
     unfold prunedBFSLeaves
     dsimp only
     rw [hrc]
@@ -2733,7 +2653,8 @@ theorem prunedBFSLoop_spec {B : Lang} {f : WordFn} {mB : WordProg} {kB : Nat}
         rcases (univNPLang_expand_iff eW xW t p (by omega)).mp hU with h0 | h1
         · exact ⟨p ++ [false], List.mem_flatMap.mpr ⟨p, hp, by simp⟩, h0⟩
         · exact ⟨p ++ [true], List.mem_flatMap.mpr ⟨p, hp, by simp⟩, h1⟩
-    have hsplit : (lv + 1) * perLv + leafBud = perLv + (lv * perLv + leafBud) := by ring
+    have hsplit : (lv + 1) * perLv + leafBud = perLv + (lv * perLv + leafBud) := by
+      rw [Nat.succ_mul]; omega
     have hstep_le : (expandFrontier fr).length * (maxF + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4) + 1 ≤
         perLv := by
       rw [hexp_len]
@@ -2781,6 +2702,102 @@ theorem prunedBFSLoop_spec {B : Lang} {f : WordFn} {mB : WordProg} {kB : Nat}
         simpa using hnf_iff
       exact hb2.trans (hnf_iff'.trans hexp_iff)
 
+private theorem prunedBFS_np_fuel_ok {D dU kB wLen xLen t pLen : Nat}
+    (hD : 1 ≤ D) (hx : xLen ≤ wLen) (ht : t ≤ wLen) (hp : pLen ≤ t) :
+    let E := (3 * D + 2) * (dU + kB + 2) + 6
+    let K := (2 * E + 4) + 8
+    let maxY := (wLen + 2) ^ (3 * D)
+    let Wmax := (maxY + 2) ^ dU
+    (t - pLen) * (2 * Wmax * (maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4) + 1) +
+      (Wmax * (leafClock xLen t + 1) + 1) ≤ (wLen + 2) ^ K - 1 - (wLen + 1) := by
+  dsimp only
+  set E := (3 * D + 2) * (dU + kB + 2) + 6
+  set K8 := 2 * E + 4
+  set K := K8 + 8
+  set maxY := (wLen + 2) ^ (3 * D)
+  set Wmax := (maxY + 2) ^ dU
+  have hM2 : maxY + 2 ≤ (wLen + 2) ^ (3 * D + 2) := by
+    have h1 : 1 ≤ maxY := Nat.one_le_pow _ _ (by omega)
+    have h4m : 4 * maxY ≤ maxY * ((wLen + 2) * (wLen + 2)) := by
+      rw [Nat.mul_comm 4]; exact Nat.mul_le_mul_left _ (sq_ge_four wLen)
+    have hp : (wLen + 2) ^ (3 * D + 2) = maxY * ((wLen + 2) * (wLen + 2)) := by
+      dsimp [maxY]; rw [Nat.pow_add, Nat.pow_two]
+    omega
+  have hW_le : Wmax ≤ (wLen + 2) ^ ((3 * D + 2) * dU) :=
+    le_trans (Nat.pow_le_pow_left hM2 _) (Nat.pow_mul _ _ _).symm.le
+  have hB_le : (maxY + 2) ^ kB ≤ (wLen + 2) ^ ((3 * D + 2) * kB) :=
+    le_trans (Nat.pow_le_pow_left hM2 _) (Nat.pow_mul _ _ _).symm.le
+  have hEdU : (3 * D + 2) * dU + (3 * D + 2) ≤ E := by
+    rw [← Nat.mul_succ]
+    exact le_trans (Nat.mul_le_mul_left _ (by omega : dU + 1 ≤ dU + kB + 2)) (Nat.le_add_right _ 6)
+  have hEkB : (3 * D + 2) * kB ≤ E :=
+    le_trans (Nat.mul_le_mul_left _ (by omega : kB ≤ dU + kB + 2)) (Nat.le_add_right _ 6)
+  have hE3D : 3 * D ≤ E :=
+    le_trans (le_trans (by omega : 3 * D ≤ (3 * D + 2) * 1)
+      (Nat.mul_le_mul_left _ (by omega : 1 ≤ dU + kB + 2))) (Nat.le_add_right _ 6)
+  have hE1 : 1 ≤ (wLen + 2) ^ E := Nat.one_le_pow _ _ (by omega)
+  have hmaxY_E : maxY ≤ (wLen + 2) ^ E := Nat.pow_le_pow_right (by omega) hE3D
+  have hW_E : Wmax ≤ (wLen + 2) ^ E :=
+    le_trans hW_le (Nat.pow_le_pow_right (by omega) (by omega))
+  have hB_E : (maxY + 2) ^ kB ≤ (wLen + 2) ^ E :=
+    le_trans hB_le (Nat.pow_le_pow_right (by omega) hEkB)
+  have hWM_E : Wmax * (maxY + 1) ≤ (wLen + 2) ^ E := by
+    have hm := Nat.mul_le_mul hW_le (by omega : maxY + 1 ≤ (wLen + 2) ^ (3 * D + 2))
+    rw [← Nat.pow_add] at hm
+    exact le_trans hm (Nat.pow_le_pow_right (by omega) hEdU)
+  have hlc_E : leafClock xLen t + 1 ≤ (wLen + 2) ^ 11 := by
+    unfold leafClock
+    have h1 : 2 * xLen + 2 * t + 32 ≤ 20 * (wLen + 2) := by omega
+    have hw2 : 1 ≤ (wLen + 2) ^ 2 := Nat.one_le_pow _ _ (by omega)
+    have hsq : (2 * xLen + 2 * t + 32) ^ 2 + 1 ≤ 401 * (wLen + 2) ^ 2 := by
+      have hp := Nat.pow_le_pow_left h1 2
+      rw [Nat.pow_two, Nat.pow_two, mul_const_swap 20 20 (wLen + 2) (wLen + 2),
+        show 20 * 20 = 400 from rfl, ← Nat.pow_two (2 * xLen + 2 * t + 32),
+        ← Nat.pow_two (wLen + 2)] at hp
+      omega
+    have h512 : 401 ≤ (wLen + 2) ^ 9 :=
+      le_trans (by omega : 401 ≤ 2 ^ 9) (Nat.pow_le_pow_left (by omega) 9)
+    rw [show 11 = 9 + 2 by omega, Nat.pow_add]
+    exact le_trans hsq (Nat.mul_le_mul_right _ h512)
+  have h256 : 256 ≤ (wLen + 2) ^ 8 :=
+    le_trans (by omega : 256 ≤ 2 ^ 8) (Nat.pow_le_pow_left (by omega) 8)
+  have hT8 : (wLen + 2) ^ K = (wLen + 2) ^ K8 * (wLen + 2) ^ 8 := Nat.pow_add (wLen + 2) K8 8
+  have hK8_ge : 1 ≤ (wLen + 2) ^ K8 := Nat.one_le_pow _ _ (by omega)
+  have hinner : maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4 ≤ 8 * (wLen + 2) ^ E := by omega
+  have hterm1 : (t - pLen) * (2 * Wmax * (maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4) + 1) ≤
+      17 * ((wLen + 2) ^ E * ((wLen + 2) ^ E * (wLen + 2))) := by
+    have hm1 := Nat.mul_le_mul (Nat.mul_le_mul_left 2 hW_E) hinner
+    have hE2 : 1 ≤ (wLen + 2) ^ E * (wLen + 2) ^ E := Nat.mul_le_mul hE1 hE1
+    have h2W : 2 * Wmax * (maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4) + 1 ≤
+        17 * ((wLen + 2) ^ E * (wLen + 2) ^ E) := by
+      rw [mul_const_swap 2 8 ((wLen + 2) ^ E) ((wLen + 2) ^ E),
+        show 2 * 8 = 16 from rfl] at hm1
+      omega
+    have hm2 := Nat.mul_le_mul (by omega : t - pLen ≤ wLen + 2) h2W
+    rw [Nat.mul_left_comm (wLen + 2) 17, Nat.mul_comm (wLen + 2) (_ * _), Nat.mul_assoc ((wLen + 2) ^ E)] at hm2
+    exact hm2
+  have hEsq1 : (wLen + 2) ^ E * ((wLen + 2) ^ E * (wLen + 2)) ≤ (wLen + 2) ^ K8 := by
+    rw [← mul_assoc, ← Nat.pow_add, ← pow_succ]
+    exact Nat.pow_le_pow_right (by omega) (by dsimp [K8]; omega)
+  have hterm2 : Wmax * (leafClock xLen t + 1) + 1 ≤ 2 * (wLen + 2) ^ K8 := by
+    have hm := Nat.mul_le_mul hW_E hlc_E
+    have hEge : 10 ≤ E :=
+      le_trans (Nat.mul_le_mul (by omega : 5 ≤ 3 * D + 2) (by omega : 2 ≤ dU + kB + 2))
+        (Nat.le_add_right _ 6)
+    have hE11 : (wLen + 2) ^ E * (wLen + 2) ^ 11 ≤ (wLen + 2) ^ K8 := by
+      rw [← Nat.pow_add]; exact Nat.pow_le_pow_right (by omega) (by dsimp [K8]; omega)
+    have hle1 := le_trans hm hE11
+    omega
+  have hw_small : wLen + 2 ≤ (wLen + 2) ^ K8 := by
+    simpa using Nat.pow_le_pow_right (by omega : 1 ≤ wLen + 2) (by dsimp [K8]; omega : 1 ≤ K8)
+  have hT256 : 256 * (wLen + 2) ^ K8 ≤ (wLen + 2) ^ K := by
+    rw [hT8, Nat.mul_comm 256]; exact Nat.mul_le_mul_left _ h256
+  have hterm1' := le_trans hterm1 (Nat.mul_le_mul_left 17 hEsq1)
+  have hleT : (t - pLen) * (2 * Wmax * (maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4) + 1) +
+      (Wmax * (leafClock xLen t + 1) + 1) + (wLen + 2) ≤ (wLen + 2) ^ K := by
+    omega
+  omega
+
 /-- Exact polynomial-time collapse (`InAPT B → (univNPLang ≤_m^p B) → InP univNPLang`) via
 Mahaney–Orponen–Schöning pruned BFS. -/
 theorem prunedBFS_decides_univNP_inP {B : Lang}
@@ -2800,12 +2817,12 @@ theorem prunedBFS_decides_univNP_inP {B : Lang}
   unfold evalWP; rw [hTsucc]; simp only [evalSteps]; unfold prunedBFSExec
   have hw1 : w.length + 1 ≤ T - 1 := by
     have h2 : (w.length + 2) ^ 2 ≤ T := Nat.pow_le_pow_right (by omega) (by dsimp [K]; omega)
-    have hsq : w.length + 2 ≤ (w.length + 2) ^ 2 := by nlinarith
-    nlinarith
+    have hsq : w.length + 2 ≤ (w.length + 2) ^ 2 := by
+      rw [Nat.pow_two]; exact Nat.le_mul_of_pos_right _ (by omega)
+    omega
   simp only [hw1, dite_true]
   cases hu : unpair4Word w with
-  | none =>
-    simp [univNPLang, hu]
+  | none => simp [univNPLang, hu]
   | some tup =>
     rcases tup with ⟨eW, xW, tW, pW⟩
     have hlen := unpair4Word_lengths hu
@@ -2813,11 +2830,7 @@ theorem prunedBFS_decides_univNP_inP {B : Lang}
     by_cases hbad : (tW != unaryWord tW.length || decide (tW.length < pW.length)) = true
     · simp [univNPLang, hu, hbad]
     · simp only [hbad, Bool.false_eq_true, ↓reduceIte]
-      have hgood : tW = unaryWord tW.length ∧ pW.length ≤ tW.length := by
-        have hb : (tW != unaryWord tW.length) = false ∧ decide (tW.length < pW.length) = false :=
-          Bool.or_eq_false_iff.mp (Bool.eq_false_iff.mpr hbad)
-        exact ⟨by simpa [bne_eq_false_iff_eq] using hb.1, by
-          have := of_decide_eq_false hb.2; omega⟩
+      have hgood := prunedBFS_good_of_not_bad hbad
       set t := tW.length
       set maxY := (w.length + 2) ^ (3 * D)
       set Wmax := (maxY + 2) ^ dU
@@ -2827,15 +2840,17 @@ theorem prunedBFS_decides_univNP_inP {B : Lang}
           (evalFn f (pair4Word eW xW (unaryWord t) q)).length ≤ maxY := by
         intro q hq
         have hql : (pair4Word eW xW (unaryWord t) q).length + 2 ≤ (w.length + 2) ^ 3 := by
+          have hwl := pair4Word_length eW xW tW pW
+          rw [hlen.2.2.2.2] at hwl
           rw [pair4Word_length, unaryWord_length]
-          have hpow : (w.length + 2) ^ 3 = (w.length + 2) * (w.length + 2) * (w.length + 2) := by ring
-          nlinarith
+          have h1 : 4 * (w.length + 2) ≤ (w.length + 2) ^ 3 := by
+            rw [Nat.pow_succ, Nat.pow_succ, Nat.pow_one]
+            exact Nat.mul_le_mul_right _ (sq_ge_four w.length)
+          omega
         have hb := hdf (pair4Word eW xW (unaryWord t) q)
         have hp : ((pair4Word eW xW (unaryWord t) q).length + 2) ^ df ≤ maxY :=
-          calc ((pair4Word eW xW (unaryWord t) q).length + 2) ^ df
-              ≤ ((w.length + 2) ^ 3) ^ df := Nat.pow_le_pow_left hql _
-            _ = (w.length + 2) ^ (3 * df) := (Nat.pow_mul _ _ _).symm
-            _ ≤ (w.length + 2) ^ (3 * D) := Nat.pow_le_pow_right (by omega) (by omega)
+          le_trans (Nat.pow_le_pow_left hql _)
+            (le_trans (Nat.pow_mul _ _ _).symm.le (Nat.pow_le_pow_right (by omega) (by omega)))
         exact ⟨le_trans hb.1 hp, le_trans hb.2 hp⟩
       have hW : ∀ ys : List Word, ys.Nodup →
           (∀ y ∈ ys, y.length ≤ maxY ∧ (evalWP mB y ((y.length + 2) ^ kB)).isSome = false) →
@@ -2847,105 +2862,8 @@ theorem prunedBFS_decides_univNP_inP {B : Lang}
           obtain ⟨hyl, hyu⟩ := hys y hy
           exact List.mem_filter.mpr ⟨(mem_wordsUpTo_iff maxY y).mpr hyl, by simp [hyu]⟩
         exact le_trans (nodup_length_le_of_subset hnd hsub) (hdU maxY)
-      have hfuel_ok : (t - pW.length) *
-          (2 * Wmax * (maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4) + 1) +
-          (Wmax * (leafClock xW.length t + 1) + 1) ≤ T - 1 - (w.length + 1) := by
-        have hM2 : maxY + 2 ≤ (w.length + 2) ^ (3 * D + 2) := by
-          have h1 : 1 ≤ maxY := Nat.one_le_pow _ _ (by omega)
-          have h4 : 4 ≤ (w.length + 2) * (w.length + 2) := by nlinarith
-          have hp : (w.length + 2) ^ (3 * D + 2) = maxY * ((w.length + 2) * (w.length + 2)) := by
-            dsimp [maxY]; ring
-          nlinarith
-        have hW_le : Wmax ≤ (w.length + 2) ^ ((3 * D + 2) * dU) := by
-          calc Wmax = (maxY + 2) ^ dU := rfl
-            _ ≤ ((w.length + 2) ^ (3 * D + 2)) ^ dU := Nat.pow_le_pow_left hM2 _
-            _ = (w.length + 2) ^ ((3 * D + 2) * dU) := (Nat.pow_mul _ _ _).symm
-        have hB_le : (maxY + 2) ^ kB ≤ (w.length + 2) ^ ((3 * D + 2) * kB) := by
-          calc (maxY + 2) ^ kB ≤ ((w.length + 2) ^ (3 * D + 2)) ^ kB := Nat.pow_le_pow_left hM2 _
-            _ = (w.length + 2) ^ ((3 * D + 2) * kB) := (Nat.pow_mul _ _ _).symm
-        have hE1 : 1 ≤ (w.length + 2) ^ E := Nat.one_le_pow _ _ (by omega)
-        have hmaxY_E : maxY ≤ (w.length + 2) ^ E :=
-          Nat.pow_le_pow_right (by omega) (by dsimp [E]; nlinarith)
-        have hW_E : Wmax ≤ (w.length + 2) ^ E :=
-          le_trans hW_le (Nat.pow_le_pow_right (by omega) (by dsimp [E]; nlinarith))
-        have hB_E : (maxY + 2) ^ kB ≤ (w.length + 2) ^ E :=
-          le_trans hB_le (Nat.pow_le_pow_right (by omega) (by dsimp [E]; nlinarith))
-        have hM1_E : maxY + 1 ≤ (w.length + 2) ^ (3 * D + 2) := by omega
-        have hWM_E : Wmax * (maxY + 1) ≤ (w.length + 2) ^ E := by
-          have hm := Nat.mul_le_mul hW_le hM1_E
-          rw [← Nat.pow_add] at hm
-          exact le_trans hm (Nat.pow_le_pow_right (by omega) (by dsimp [E]; nlinarith))
-        have hlc_E : leafClock xW.length t + 1 ≤ (w.length + 2) ^ 11 := by
-          unfold leafClock
-          have h1 : 2 * xW.length + 2 * t + 32 ≤ 20 * (w.length + 2) := by omega
-          have hsq : (2 * xW.length + 2 * t + 32) ^ 2 + 1 ≤ 401 * (w.length + 2) ^ 2 := by
-            nlinarith
-          have h512 : 401 ≤ (w.length + 2) ^ 9 := by
-            have : 2 ^ 9 ≤ (w.length + 2) ^ 9 := Nat.pow_le_pow_left (by omega) 9
-            have : 401 ≤ 2 ^ 9 := by decide
-            omega
-          have hpow11 : (w.length + 2) ^ 11 = (w.length + 2) ^ 9 * (w.length + 2) ^ 2 := by
-            rw [← Nat.pow_add]
-          rw [hpow11]
-          exact le_trans hsq (Nat.mul_le_mul_right _ h512)
-        have h256 : 256 ≤ (w.length + 2) ^ 8 := by
-          have : 2 ^ 8 ≤ (w.length + 2) ^ 8 := Nat.pow_le_pow_left (by omega) 8; omega
-        have hT8 : (w.length + 2) ^ K = (w.length + 2) ^ K8 * (w.length + 2) ^ 8 :=
-          Nat.pow_add (w.length + 2) K8 8
-        have hK8_ge : 1 ≤ (w.length + 2) ^ K8 := Nat.one_le_pow _ _ (by omega)
-        have hinner : maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4 ≤ 8 * (w.length + 2) ^ E := by
-          omega
-        have hterm1 : (t - pW.length) *
-            (2 * Wmax * (maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4) + 1) ≤
-            17 * ((w.length + 2) ^ E * ((w.length + 2) ^ E * (w.length + 2))) := by
-          have ht1 : t - pW.length ≤ w.length + 2 := by omega
-          have hm1 := Nat.mul_le_mul (Nat.mul_le_mul_left 2 hW_E) hinner
-          have h2W : 2 * Wmax * (maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4) + 1 ≤
-              17 * ((w.length + 2) ^ E * (w.length + 2) ^ E) := by nlinarith
-          have hm2 := Nat.mul_le_mul ht1 h2W
-          have hrew : (w.length + 2) * (17 * ((w.length + 2) ^ E * (w.length + 2) ^ E)) =
-              17 * ((w.length + 2) ^ E * ((w.length + 2) ^ E * (w.length + 2))) := by ring
-          omega
-        have hEsq1 : (w.length + 2) ^ E * ((w.length + 2) ^ E * (w.length + 2)) ≤
-            (w.length + 2) ^ K8 := by
-          have : (w.length + 2) ^ E * ((w.length + 2) ^ E * (w.length + 2)) =
-              (w.length + 2) ^ (E + E + 1) := by
-            rw [← mul_assoc, ← Nat.pow_add, ← pow_succ]
-          rw [this]; apply Nat.pow_le_pow_right (by omega); dsimp [K8]; omega
-        have hterm2 : Wmax * (leafClock xW.length t + 1) + 1 ≤ 2 * (w.length + 2) ^ K8 := by
-          have hm := Nat.mul_le_mul hW_E hlc_E
-          have hE11 : (w.length + 2) ^ E * (w.length + 2) ^ 11 ≤ (w.length + 2) ^ K8 := by
-            rw [← Nat.pow_add]
-            apply Nat.pow_le_pow_right (by omega)
-            have hD1 : 1 ≤ D := by dsimp [D]; omega
-            have hEge : 10 ≤ E := by
-              have := Nat.mul_le_mul (by omega : 5 ≤ 3 * D + 2) (by omega : 2 ≤ dU + kB + 2)
-              dsimp [E]; omega
-            dsimp [K8]; omega
-          have hle1 : Wmax * (leafClock xW.length t + 1) ≤ (w.length + 2) ^ K8 :=
-            le_trans hm hE11
-          omega
-        have hw_small : w.length + 2 ≤ (w.length + 2) ^ K8 := by
-          simpa using Nat.pow_le_pow_right (by omega : 1 ≤ w.length + 2)
-            (by dsimp [K8]; omega : 1 ≤ K8)
-        have hT256 : 256 * (w.length + 2) ^ K8 ≤ T :=
-          calc 256 * (w.length + 2) ^ K8
-              = (w.length + 2) ^ K8 * 256 := Nat.mul_comm _ _
-            _ ≤ (w.length + 2) ^ K8 * (w.length + 2) ^ 8 := Nat.mul_le_mul_left _ h256
-            _ = T := hT8.symm
-        have hterm1' : (t - pW.length) *
-            (2 * Wmax * (maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4) + 1) ≤
-            17 * (w.length + 2) ^ K8 :=
-          le_trans hterm1 (Nat.mul_le_mul_left 17 hEsq1)
-        have hsum256 : (t - pW.length) *
-            (2 * Wmax * (maxY + (maxY + 2) ^ kB + Wmax * (maxY + 1) + 4) + 1) +
-            (Wmax * (leafClock xW.length t + 1) + 1) + (w.length + 2) ≤
-            256 * (w.length + 2) ^ K8 := by
-          clear hT256 hEsq1 hterm1 hinner hT8 h256 hlc_E hWM_E hM1_E hB_E hW_E hmaxY_E hE1
-            hB_le hW_le hM2
-          omega
-        have hleT := le_trans hsum256 hT256
-        omega
+      have hfuel_ok := prunedBFS_np_fuel_ok (D := D) (dU := dU) (kB := kB)
+        (by omega) hlen.2.1 hlen.2.2.1 hgood.2
       rw [hgood.1]
       obtain ⟨b, s, _, heq, hbiff⟩ := prunedBFSLoop_spec hf hconsB hW1 hW hY
         (t - pW.length) [pW] (by simp [hW1]) (fun q hq => by
@@ -2957,6 +2875,97 @@ theorem prunedBFS_decides_univNP_inP {B : Lang}
       rw [hbiff]
       simp only [List.mem_singleton, exists_eq_left]
       rw [← hgood.1, hlen.2.2.2.2]
+
+private theorem sq_le_quad {p : Nat} (hp : 1 ≤ p) : p * p ≤ p * (p * (p * p)) := by
+  have h2 : 1 ≤ p * p := Nat.mul_le_mul hp hp
+  have h := Nat.mul_le_mul_left (p * p) h2
+  rw [Nat.mul_one, Nat.mul_assoc p p (p * p)] at h
+  exact h
+
+private theorem le_sq_of_one_le {a p : Nat} (ha : a ≤ p) (hp : 1 ≤ p) : a ≤ p * p := by
+  have h := Nat.mul_le_mul_left p hp
+  rw [Nat.mul_one] at h
+  exact le_trans ha h
+
+private theorem univNP_inEXP_fuel_ok {wLen xLen t pLen maxY Wmax T : Nat}
+    (hx : xLen ≤ wLen) (ht : t ≤ wLen) (hp : pLen ≤ t)
+    (hmaxY : maxY = 7 * wLen + 10) (hWmax : Wmax = 2 ^ (maxY + 1)) (hT : T = 2 ^ ((wLen + 2) ^ 6)) :
+    (t - pLen) * (2 * Wmax * (maxY + (maxY + 2) ^ 0 + Wmax * (maxY + 1) + 4) + 1) +
+      (Wmax * (leafClock xLen t + 1) + 1) ≤ T - 1 - (wLen + 1) := by
+  have hW1 : 1 ≤ Wmax := by rw [hWmax]; exact Nat.one_le_pow _ _ (by omega)
+  have hm1 : maxY + 5 ≤ Wmax := by
+    have hbase : ∀ m, 10 ≤ m → m + 5 ≤ 2 ^ (m + 1) := by
+      intro m hm
+      induction m, hm using Nat.le_induction with
+      | base => omega
+      | succ m hm ihm => rw [Nat.pow_succ, Nat.mul_two]; omega
+    rw [hWmax]; exact hbase maxY (by omega)
+  have hlc_le : leafClock xLen t + 1 ≤ Wmax := by
+    unfold leafClock
+    have h1 : 2 * xLen + 2 * t + 32 ≤ 4 * wLen + 32 := by omega
+    have hbase : ∀ n : Nat, (4 * n + 32) ^ 2 + 1 ≤ 2 ^ (7 * n + 11) := by
+      intro n
+      induction n with
+      | zero => omega
+      | succ n ihn =>
+        have hsq : (4 * (n + 1) + 32) ^ 2 ≤ 4 * (4 * n + 32) ^ 2 := by
+          have hlin : 4 * (n + 1) + 32 ≤ 2 * (4 * n + 32) := by omega
+          have hp := Nat.pow_le_pow_left hlin 2
+          rw [Nat.pow_two, Nat.pow_two, mul_const_swap 2 2 (4 * n + 32) (4 * n + 32),
+            show 2 * 2 = 4 from rfl, ← Nat.pow_two (4 * (n + 1) + 32),
+            ← Nat.pow_two (4 * n + 32)] at hp
+          exact hp
+        have hp : 2 ^ (7 * (n + 1) + 11) = 128 * 2 ^ (7 * n + 11) := by
+          rw [show 7 * (n + 1) + 11 = (7 * n + 11) + 7 by omega, Nat.pow_add,
+            show 2 ^ 7 = 128 from rfl, Nat.mul_comm]
+        omega
+    rw [hWmax, hmaxY]
+    exact le_trans (Nat.add_le_add_right (Nat.pow_le_pow_left h1 2) 1) (hbase wLen)
+  have hinner : maxY + (maxY + 2) ^ 0 + Wmax * (maxY + 1) + 4 ≤ 2 * (Wmax * Wmax) := by
+    simp only [Nat.pow_zero]
+    have h1 := Nat.mul_le_mul_left Wmax (by omega : maxY + 2 ≤ Wmax)
+    rw [Nat.mul_succ] at h1
+    have hW2 : 1 ≤ Wmax * Wmax := Nat.mul_le_mul hW1 hW1
+    omega
+  have hterm1 : (t - pLen) *
+      (2 * Wmax * (maxY + (maxY + 2) ^ 0 + Wmax * (maxY + 1) + 4) + 1) ≤
+      5 * (Wmax * (Wmax * (Wmax * Wmax))) := by
+    have hm1' := Nat.mul_le_mul_left (2 * Wmax) hinner
+    have hW3 : 1 ≤ Wmax * (Wmax * Wmax) := Nat.mul_le_mul hW1 (Nat.mul_le_mul hW1 hW1)
+    have h1 : 2 * Wmax * (maxY + (maxY + 2) ^ 0 + Wmax * (maxY + 1) + 4) + 1 ≤
+        5 * (Wmax * (Wmax * Wmax)) := by
+      rw [mul_const_swap 2 2 Wmax (Wmax * Wmax), show 2 * 2 = 4 from rfl,
+        Nat.mul_comm (Wmax * Wmax) Wmax] at hm1'
+      omega
+    have hm2 := Nat.mul_le_mul (by omega : t - pLen ≤ Wmax) h1
+    rw [Nat.mul_left_comm Wmax 5, Nat.mul_comm Wmax (Wmax * (Wmax * Wmax)),
+      Nat.mul_assoc Wmax (Wmax * Wmax) Wmax, Nat.mul_comm (Wmax * Wmax) Wmax] at hm2
+    exact hm2
+  have hW4 : Wmax * (Wmax * (Wmax * Wmax)) = 2 ^ (4 * (maxY + 1)) := by
+    rw [hWmax, ← Nat.pow_add, ← Nat.pow_add, ← Nat.pow_add,
+      show maxY + 1 + (maxY + 1 + (maxY + 1 + (maxY + 1))) = 4 * (maxY + 1) by omega]
+  have hbig : 8 * 2 ^ (4 * (maxY + 1)) ≤ T := by
+    rw [hT, show (8 : Nat) = 2 ^ 3 from rfl, Nat.mul_comm, ← Nat.pow_add]
+    apply Nat.pow_le_pow_right (by omega)
+    have h3 : (wLen + 2) ^ 3 = (wLen + 2) * (wLen + 2) * (wLen + 2) := by
+      rw [Nat.pow_succ, Nat.pow_succ, Nat.pow_one]
+    have h3ge : 4 * wLen + 8 ≤ (wLen + 2) ^ 3 := by
+      rw [h3]; exact Nat.mul_le_mul (sq_ge_four wLen) (le_refl (wLen + 2))
+    have h8_3 : 8 ≤ (wLen + 2) ^ 3 :=
+      le_trans (by omega : 8 ≤ 2 ^ 3) (Nat.pow_le_pow_left (by omega) 3)
+    have h6 : 8 * (4 * wLen + 8) ≤ (wLen + 2) ^ 6 := by
+      rw [show (6 : Nat) = 3 + 3 by omega, Nat.pow_add]
+      exact Nat.mul_le_mul h8_3 h3ge
+    omega
+  have hterm2 : Wmax * (leafClock xLen t + 1) + 1 ≤ 2 * (Wmax * Wmax) := by
+    have hm := Nat.mul_le_mul_left Wmax hlc_le
+    have hW2 : 1 ≤ Wmax * Wmax := Nat.mul_le_mul hW1 hW1
+    omega
+  have hW24 : Wmax * Wmax ≤ 2 ^ (4 * (maxY + 1)) := hW4 ▸ sq_le_quad hW1
+  have hwl : wLen + 2 ≤ 2 ^ (4 * (maxY + 1)) :=
+    hW4 ▸ le_trans (le_sq_of_one_le (by omega : wLen + 2 ≤ Wmax) hW1) (sq_le_quad hW1)
+  rw [hW4] at hterm1
+  omega
 
 /-- Unconditional `InNP ⊆ InEXP`: `prunedBFS .id (.comp (.unaryPoly 1) (.const false)) 0` decides
 `univNPLang` in `EXP`, so every `NP` language belongs to `InEXP` (and is decidable). -/
@@ -2992,11 +3001,7 @@ theorem univNPLang_inEXP : InEXP univNPLang := by
     by_cases hbad : (tW != unaryWord tW.length || decide (tW.length < pW.length)) = true
     · simp [univNPLang, hu, hbad]
     · simp only [hbad, Bool.false_eq_true, ↓reduceIte]
-      have hgood : tW = unaryWord tW.length ∧ pW.length ≤ tW.length := by
-        have hb : (tW != unaryWord tW.length) = false ∧ decide (tW.length < pW.length) = false :=
-          Bool.or_eq_false_iff.mp (Bool.eq_false_iff.mpr hbad)
-        exact ⟨by simpa [bne_eq_false_iff_eq] using hb.1, by
-          have := of_decide_eq_false hb.2; omega⟩
+      have hgood := prunedBFS_good_of_not_bad hbad
       set t := tW.length
       set maxY := 7 * w.length + 10
       set Wmax := 2 ^ (maxY + 1)
@@ -3014,78 +3019,7 @@ theorem univNPLang_inEXP : InEXP univNPLang := by
         have hsub : ∀ y ∈ ys, y ∈ wordsUpTo maxY :=
           fun y hy => (mem_wordsUpTo_iff maxY y).mpr (hys y hy).1
         exact le_trans (nodup_length_le_of_subset hnd hsub) (wordsUpTo_length_le maxY)
-      have hfuel_ok : (t - pW.length) *
-          (2 * Wmax * (maxY + (maxY + 2) ^ 0 + Wmax * (maxY + 1) + 4) + 1) +
-          (Wmax * (leafClock xW.length t + 1) + 1) ≤ T - 1 - (w.length + 1) := by
-        have hm1 : maxY + 2 ≤ Wmax := by
-          have : maxY + 1 ≤ 2 ^ (maxY + 1) := Nat.le_of_lt Nat.lt_two_pow_self
-          have : 1 ≤ maxY + 1 := by omega
-          have h10 : maxY + 2 ≤ 2 ^ (maxY + 1) := by
-            have hbase : ∀ m, 10 ≤ m → m + 2 ≤ 2 ^ (m + 1) := by
-              intro m hm
-              induction m, hm using Nat.le_induction with
-              | base => decide
-              | succ m hm ihm =>
-                have h2 : 2 ^ (m + 1 + 1) = 2 ^ (m + 1) + 2 ^ (m + 1) := by ring
-                omega
-            exact hbase maxY (by dsimp [maxY]; omega)
-          exact h10
-        have hlc_le : leafClock xW.length t + 1 ≤ Wmax := by
-          unfold leafClock
-          have h1 : 2 * xW.length + 2 * t + 32 ≤ 4 * w.length + 32 := by omega
-          have h2 : (4 * w.length + 32) ^ 2 + 1 ≤ 2 ^ (7 * w.length + 11) := by
-            have hbase : ∀ n : Nat, (4 * n + 32) ^ 2 + 1 ≤ 2 ^ (7 * n + 11) := by
-              intro n
-              induction n with
-              | zero => decide
-              | succ n ihn =>
-                have hp : 2 ^ (7 * (n + 1) + 11) = 128 * 2 ^ (7 * n + 11) := by
-                  have h7 : 7 * (n + 1) + 11 = (7 * n + 11) + 7 := by omega
-                  rw [h7, Nat.pow_add]; ring
-                nlinarith
-            exact hbase w.length
-          dsimp [Wmax, maxY]; nlinarith
-        have hinner : maxY + (maxY + 2) ^ 0 + Wmax * (maxY + 1) + 4 ≤ 2 * (Wmax * Wmax) := by
-          simp only [Nat.pow_zero]; nlinarith
-        have hterm1 : (t - pW.length) *
-            (2 * Wmax * (maxY + (maxY + 2) ^ 0 + Wmax * (maxY + 1) + 4) + 1) ≤
-            5 * (Wmax * (Wmax * (Wmax * Wmax))) := by
-          have htW : t - pW.length ≤ Wmax := by omega
-          have h1 : 2 * Wmax * (maxY + (maxY + 2) ^ 0 + Wmax * (maxY + 1) + 4) + 1 ≤
-              5 * (Wmax * (Wmax * Wmax)) := by nlinarith
-          have hm := Nat.mul_le_mul htW h1
-          have hrew : Wmax * (5 * (Wmax * (Wmax * Wmax))) =
-              5 * (Wmax * (Wmax * (Wmax * Wmax))) := by ring
-          omega
-        have hW4 : Wmax * (Wmax * (Wmax * Wmax)) = 2 ^ (4 * (maxY + 1)) := by
-          dsimp [Wmax]; rw [← Nat.pow_add, ← Nat.pow_add, ← Nat.pow_add]; congr 1; ring
-        have hbig : 8 * 2 ^ (4 * (maxY + 1)) ≤ T := by
-          have h8 : 8 * 2 ^ (4 * (maxY + 1)) = 2 ^ (4 * (maxY + 1) + 3) := by
-            have : 8 = 2 ^ 3 := by decide
-            rw [this, ← Nat.pow_add, Nat.add_comm]
-          rw [h8]
-          apply Nat.pow_le_pow_right (by omega)
-          have hcub : ∀ n : Nat, 4 * (7 * n + 11) + 3 ≤ (n + 2) ^ 6 := by
-            intro n
-            have h6 : (n + 2) ^ 6 = ((n + 2) ^ 3) * ((n + 2) ^ 3) := by ring
-            have h3 : (n + 2) ^ 3 = (n + 2) * (n + 2) * (n + 2) := by ring
-            have h3ge : 4 * n + 8 ≤ (n + 2) ^ 3 := by nlinarith
-            nlinarith
-          exact hcub w.length
-        have hterm2 : Wmax * (leafClock xW.length t + 1) + 1 ≤ 2 * (Wmax * Wmax) := by nlinarith
-        have hW24 : Wmax * Wmax ≤ Wmax * (Wmax * (Wmax * Wmax)) := by
-          have hW2 : 1 ≤ Wmax * Wmax := Nat.mul_le_mul hW1 hW1
-          calc Wmax * Wmax = Wmax * Wmax * 1 := (Nat.mul_one _).symm
-            _ ≤ Wmax * Wmax * (Wmax * Wmax) := Nat.mul_le_mul_left _ hW2
-            _ = Wmax * (Wmax * (Wmax * Wmax)) := by ring
-        have hwl : w.length + 2 ≤ Wmax * (Wmax * (Wmax * Wmax)) := by
-          have h1 : w.length + 2 ≤ Wmax := by dsimp [maxY] at hm1; omega
-          have h2 : Wmax ≤ Wmax * Wmax := by
-            calc Wmax = Wmax * 1 := (Nat.mul_one _).symm
-              _ ≤ Wmax * Wmax := Nat.mul_le_mul_left _ hW1
-          omega
-        rw [hW4] at hterm1 hW24 hwl
-        omega
+      have hfuel_ok := univNP_inEXP_fuel_ok hlen.2.1 hlen.2.2.1 hgood.2 rfl rfl rfl
       rw [hgood.1]
       obtain ⟨b, s, _, heq, hbiff⟩ := prunedBFSLoop_spec (fun _ => rfl) hcons0 hW1 hW hY
         (t - pW.length) [pW] (by simp [hW1]) (fun q hq => by
@@ -3097,6 +3031,17 @@ theorem univNPLang_inEXP : InEXP univNPLang := by
       rw [hbiff]
       simp only [List.mem_singleton, exists_eq_left]
       rw [← hgood.1, hlen.2.2.2.2]
+
+private theorem inNP_pow_add_two_le {n m K : Nat} (hm : m ≤ K - 1) (hK : 2 ≤ K) :
+    (n + 2) ^ m + 2 ≤ (n + 2) ^ K := by
+  have h1 : (n + 2) ^ m ≤ (n + 2) ^ (K - 1) := Nat.pow_le_pow_right (by omega) hm
+  have hge : 2 ≤ (n + 2) ^ (K - 1) :=
+    le_trans (Nat.pow_le_pow_left (by omega : 2 ≤ n + 2) 1)
+      (Nat.pow_le_pow_right (by omega) (by omega : 1 ≤ K - 1))
+  have hmul : 2 * (n + 2) ^ (K - 1) ≤ (n + 2) ^ (K - 1) * (n + 2) := by
+    rw [Nat.mul_comm 2]; exact Nat.mul_le_mul_left _ (by omega)
+  rw [show K = (K - 1) + 1 by omega, Nat.pow_succ]
+  omega
 
 /-- Every language in `InNP` belongs to `InEXP` and is therefore decidable (`IsDecidable`). -/
 theorem inNP_subset_inEXP {A : Lang} (hA : InNP A) : InEXP A := by
@@ -3111,57 +3056,29 @@ theorem inNP_subset_inEXP {A : Lang} (hA : InNP A) : InEXP A := by
   have h2 := (hdf x).2
   have hbase : (evalFn f x).length + 2 ≤ (x.length + 2) ^ (df + 2) := by
     have hge : 1 ≤ (x.length + 2) ^ df := Nat.one_le_pow _ _ (by omega)
-    have h4 : 4 ≤ (x.length + 2) * (x.length + 2) := by nlinarith
-    have hpow : (x.length + 2) ^ (df + 2) = (x.length + 2) ^ df * ((x.length + 2) * (x.length + 2)) := by
-      ring
-    nlinarith
-  have hpk : ((evalFn f x).length + 2) ^ k ≤ (x.length + 2) ^ ((df + 2) * k) := by
-    calc ((evalFn f x).length + 2) ^ k
-        ≤ ((x.length + 2) ^ (df + 2)) ^ k := Nat.pow_le_pow_left hbase k
-      _ = (x.length + 2) ^ ((df + 2) * k) := (Nat.pow_mul _ _ _).symm
+    have h4m : 4 * (x.length + 2) ^ df ≤ (x.length + 2) ^ (df + 2) := by
+      rw [Nat.pow_add, Nat.pow_two, Nat.mul_comm 4]
+      exact Nat.mul_le_mul_left _ (sq_ge_four x.length)
+    omega
+  have hpk : ((evalFn f x).length + 2) ^ k ≤ (x.length + 2) ^ ((df + 2) * k) :=
+    le_trans (Nat.pow_le_pow_left hbase k) (Nat.pow_mul _ _ _).symm.le
   have hcf_exp : fnCost f x + 1 ≤ 2 ^ ((x.length + 2) ^ (df + 1)) := by
     have hlt : fnCost f x < 2 ^ (fnCost f x) := Nat.lt_two_pow_self
     have hle : fnCost f x ≤ (x.length + 2) ^ (df + 1) :=
       le_trans h1 (Nat.pow_le_pow_right (by omega) (by omega))
-    have hp2 : 2 ^ (fnCost f x) ≤ 2 ^ ((x.length + 2) ^ (df + 1)) :=
-      Nat.pow_le_pow_right (by omega) hle
+    have hp2 := Nat.pow_le_pow_right (by omega : 1 ≤ 2) hle
     omega
-  have hK1 : (x.length + 2) ^ (df + 1) + 2 ≤ (x.length + 2) ^ K := by
-    have h1' : (x.length + 2) ^ (df + 1) ≤ (x.length + 2) ^ (K - 1) :=
-      Nat.pow_le_pow_right (by omega) (by dsimp [K]; omega)
-    have hge : 2 ≤ (x.length + 2) ^ (K - 1) := by
-      have : 2 ^ 1 ≤ (x.length + 2) ^ (K - 1) :=
-        le_trans (Nat.pow_le_pow_left (by omega) 1) (Nat.pow_le_pow_right (by omega) (by dsimp [K]; omega))
-      omega
-    have hKeq : K = (K - 1) + 1 := by omega
-    have hpow : (x.length + 2) ^ K = (x.length + 2) ^ (K - 1) * (x.length + 2) := by
-      conv_lhs => rw [hKeq]
-      ring
-    nlinarith
-  have hK2 : ((evalFn f x).length + 2) ^ k + 2 ≤ (x.length + 2) ^ K := by
-    have h1' : (x.length + 2) ^ ((df + 2) * k) ≤ (x.length + 2) ^ (K - 1) :=
-      Nat.pow_le_pow_right (by omega) (by dsimp [K]; omega)
-    have hge : 2 ≤ (x.length + 2) ^ (K - 1) := by
-      have : 2 ^ 1 ≤ (x.length + 2) ^ (K - 1) :=
-        le_trans (Nat.pow_le_pow_left (by omega) 1) (Nat.pow_le_pow_right (by omega) (by dsimp [K]; omega))
-      omega
-    have hKeq : K = (K - 1) + 1 := by omega
-    have hpow : (x.length + 2) ^ K = (x.length + 2) ^ (K - 1) * (x.length + 2) := by
-      conv_lhs => rw [hKeq]
-      ring
-    nlinarith
+  have hK1 : (x.length + 2) ^ (df + 1) + 2 ≤ (x.length + 2) ^ K :=
+    inNP_pow_add_two_le (by dsimp [K]; omega) (by dsimp [K]; omega)
+  have hK2 : ((evalFn f x).length + 2) ^ k + 2 ≤ (x.length + 2) ^ K :=
+    le_trans (Nat.add_le_add_right hpk 2) (inNP_pow_add_two_le (by dsimp [K]; omega) (by dsimp [K]; omega))
   have hsum : fnCost f x + 2 ^ (((evalFn f x).length + 2) ^ k) + 1 ≤ T := by
     have ha : 2 ^ ((x.length + 2) ^ (df + 1)) * 4 ≤ T := by
       have : 2 ^ ((x.length + 2) ^ (df + 1) + 2) ≤ T := Nat.pow_le_pow_right (by omega) hK1
-      have h4 : 2 ^ ((x.length + 2) ^ (df + 1) + 2) = 2 ^ ((x.length + 2) ^ (df + 1)) * 4 := by
-        rw [Nat.pow_add]
-      omega
+      rw [Nat.pow_add] at this; exact this
     have hb : 2 ^ (((evalFn f x).length + 2) ^ k) * 4 ≤ T := by
       have : 2 ^ (((evalFn f x).length + 2) ^ k + 2) ≤ T := Nat.pow_le_pow_right (by omega) hK2
-      have h4 : 2 ^ (((evalFn f x).length + 2) ^ k + 2) =
-          2 ^ (((evalFn f x).length + 2) ^ k) * 4 := by
-        rw [Nat.pow_add]
-      omega
+      rw [Nat.pow_add] at this; exact this
     omega
   rw [hf x]
   exact evalWP_comp_of_le (hp (evalFn f x)) hsum

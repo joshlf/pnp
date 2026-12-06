@@ -499,6 +499,7 @@ PNP.BinaryUnpairDriver
 PNP.BisimulationModalLogicHM85Atlas
 PNP.BitLengthTFNPBridge
 PNP.BitPigeonholeCPLowerBound
+PNP.BlackBoxCryptoSeparationsAtlas
 PNP.BlackBoxEfficiencyAndAC0AmpAtlas
 PNP.BlackboardFregeSpaceCore
 PNP.BlackboardProofSpaceCore
@@ -650,6 +651,9 @@ PNP.CFKMPLowDiscrepancyLiftingTheorem
 PNP.CFKMPTwoSidedDensityRestoreCore
 PNP.CFL83BehrendCornerFreeColoringCore
 PNP.CFL83ExactlyNBehrendProtocol
+PNP.CGW89BoxNormConstructiveMachine
+PNP.CGW89BoxNormLargenessCore
+PNP.CGW89FourCycleQuasirandomCore
 PNP.CKLMPseudorandomGadgetCore
 PNP.CKLMSimulationLiftingTheorem
 PNP.CKLMUniformityAndHittingCore
@@ -1281,6 +1285,7 @@ PNP.IPZSERFReductionsAndETHSETH
 PNP.IPZSparsificationCore
 PNP.IPZSparsificationLemmaBounds
 PNP.IQSArbitraryCharNonCommRankCore
+PNP.IR89HeavyQueryKeyAgreementBarrierCore
 PNP.IRCalcCore
 PNP.IRMCalcCore
 PNP.IRMCircuitExtraction
@@ -2084,6 +2089,7 @@ PNP.QuantumTannerAndLiftedProductQLDPCCore
 PNP.QuasiNCMatchingAndIsolationAtlas
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
+PNP.QuasirandomNaturalPropertyAtlas
 PNP.QueryTFNPAndProofDualityCore
 PNP.QueryTFNPAndReductionsCore
 PNP.QueryTFNPProofComplexityBridge
@@ -2118,6 +2124,7 @@ PNP.RSUVS12ProofToV1
 PNP.RSUVS12ToV1Compiler
 PNP.RSUVSOOps
 PNP.RSUVV1ForwardCompiler
+PNP.RTV04BlackBoxReductionTaxonomyCore
 PNP.RW17SlacknessAndLaurentZetaCore
 PNP.RW92DisjointnessToMatchingRedCore
 PNP.RW92LinearMatchingDepthLBTheorem
@@ -2411,6 +2418,7 @@ PNP.ShpilkaWigdersonQuadraticDepth3LB
 PNP.ShrinkageExponentHastad98Atlas
 PNP.Sigma2bNormalForm
 PNP.SignRankAC0RazborovSherstov10Atlas
+PNP.Simon98CollisionOracleCRHFBarrierCore
 PNP.SimplexDAGLiftingCore
 PNP.SimplifiedNPGraphProblemsGJS76Atlas
 PNP.SimultaneousResourceBoundsPipp79Atlas

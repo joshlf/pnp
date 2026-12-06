@@ -498,6 +498,7 @@ import PNP.BinaryUnpairDriver
 import PNP.BisimulationModalLogicHM85Atlas
 import PNP.BitLengthTFNPBridge
 import PNP.BitPigeonholeCPLowerBound
+import PNP.BlackBoxCryptoSeparationsAtlas
 import PNP.BlackBoxEfficiencyAndAC0AmpAtlas
 import PNP.BlackboardFregeSpaceCore
 import PNP.BlackboardProofSpaceCore
@@ -649,6 +650,9 @@ import PNP.CFKMPLowDiscrepancyLiftingTheorem
 import PNP.CFKMPTwoSidedDensityRestoreCore
 import PNP.CFL83BehrendCornerFreeColoringCore
 import PNP.CFL83ExactlyNBehrendProtocol
+import PNP.CGW89BoxNormConstructiveMachine
+import PNP.CGW89BoxNormLargenessCore
+import PNP.CGW89FourCycleQuasirandomCore
 import PNP.CKLMPseudorandomGadgetCore
 import PNP.CKLMSimulationLiftingTheorem
 import PNP.CKLMUniformityAndHittingCore
@@ -1280,6 +1284,7 @@ import PNP.IPZSERFReductionsAndETHSETH
 import PNP.IPZSparsificationCore
 import PNP.IPZSparsificationLemmaBounds
 import PNP.IQSArbitraryCharNonCommRankCore
+import PNP.IR89HeavyQueryKeyAgreementBarrierCore
 import PNP.IRCalcCore
 import PNP.IRMCalcCore
 import PNP.IRMCircuitExtraction
@@ -2083,6 +2088,7 @@ import PNP.QuantumTannerAndLiftedProductQLDPCCore
 import PNP.QuasiNCMatchingAndIsolationAtlas
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 import PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
+import PNP.QuasirandomNaturalPropertyAtlas
 import PNP.QueryTFNPAndProofDualityCore
 import PNP.QueryTFNPAndReductionsCore
 import PNP.QueryTFNPProofComplexityBridge
@@ -2117,6 +2123,7 @@ import PNP.RSUVS12ProofToV1
 import PNP.RSUVS12ToV1Compiler
 import PNP.RSUVSOOps
 import PNP.RSUVV1ForwardCompiler
+import PNP.RTV04BlackBoxReductionTaxonomyCore
 import PNP.RW17SlacknessAndLaurentZetaCore
 import PNP.RW92DisjointnessToMatchingRedCore
 import PNP.RW92LinearMatchingDepthLBTheorem
@@ -2410,6 +2417,7 @@ import PNP.ShpilkaWigdersonQuadraticDepth3LB
 import PNP.ShrinkageExponentHastad98Atlas
 import PNP.Sigma2bNormalForm
 import PNP.SignRankAC0RazborovSherstov10Atlas
+import PNP.Simon98CollisionOracleCRHFBarrierCore
 import PNP.SimplexDAGLiftingCore
 import PNP.SimplifiedNPGraphProblemsGJS76Atlas
 import PNP.SimultaneousResourceBoundsPipp79Atlas
