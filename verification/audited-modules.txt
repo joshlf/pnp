@@ -643,6 +643,8 @@ PNP.CM81LookingBackDiagonalizationCore
 PNP.CM81MachineAndRedModelCore
 PNP.CM81SharpnessAndWitnessTheorem
 PNP.CM81SubrecursiveLatticeAndPairsCore
+PNP.CP22QLDADecidabilityAndWitnessCore
+PNP.CPS06StampVarietiesAndWreathCore
 PNP.CR36ChurchRosserAndNormalFormTheorem
 PNP.CR36ParallelReductionDiamondCore
 PNP.CR36UntypedLambdaCore
@@ -1329,6 +1331,7 @@ PNP.KOS04HalfspaceLearningAndPTFTheorem
 PNP.KOS04IntersectionSpectralTailCore
 PNP.KOS04PeresHalfspaceNoiseCore
 PNP.KP20TurnstileROBPSeparationCore
+PNP.KPT05WireLinearAC0LowerBoundCore
 PNP.KPTStudentTeacherAndT12PLS
 PNP.KPTStudentTeacherCore
 PNP.KR65PrimeDecompositionTheorem
@@ -1399,6 +1402,7 @@ PNP.KrajicekDWPHPStudentTeacherEngine
 PNP.KrajicekDepthDVsDPlusOneSeparation
 PNP.KrajicekDiagonalizationHierarchy
 PNP.KrajicekImplicitRamseyHardness
+PNP.KrajicekOliveiraRandFIAndCLOCore
 PNP.KrajicekPseudoSurjectiveCore
 PNP.KrajicekPudlakGiWitnessingTheorem
 PNP.KrajicekPudlakQPCWitnessCore
@@ -1664,6 +1668,7 @@ PNP.Myhill55CreativeCompletenessTheorem
 PNP.Myhill55IsomorphismTheoremCore
 PNP.Myhill55ReducibilityAndIsoCore
 PNP.NFAHardnessACJRAndNonHolonomyCore
+PNP.NOFDisjointnessAndRandFIAtlas
 PNP.NOFThresholdSimulationCore
 PNP.NPHardnessAmpODonnell04Atlas
 PNP.NPInPPolyProvabilityAtlas
@@ -2344,8 +2349,10 @@ PNP.SheraliAdamsCountingLogicAtlas
 PNP.SheraliAdamsPHPLowerBound
 PNP.SheraliAdamsToCircularResolution
 PNP.SherstovApproxDegreeDualCore
+PNP.SherstovDirectionalDerivNOFDisjCore
 PNP.SherstovDiscrepancyAndCommLB
 PNP.SherstovPatternMatrixSpectrumCore
+PNP.SherstovThresholdDegAndBHPDischarge
 PNP.ShiftedPartialDerivativesAtlas
 PNP.ShiftedPartialDerivativesCore
 PNP.ShpilkaWigdersonDepth3CircuitCore
@@ -2700,6 +2707,7 @@ PNP.WilliamsPolynomialMethod
 PNP.WilliamsSqrtSpaceSimulationTheorem
 PNP.WilliamsTC0AndNonUniformBarrier
 PNP.WindowCollapseAndMetaComplexity
+PNP.WireLinearAC0AndQLDAAtlas
 PNP.WitnessBoundedSwitch
 PNP.WitnessBoundedTrigger
 PNP.Witnesses

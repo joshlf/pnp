@@ -644,6 +644,8 @@ import PNP.CM81LookingBackDiagonalizationCore
 import PNP.CM81MachineAndRedModelCore
 import PNP.CM81SharpnessAndWitnessTheorem
 import PNP.CM81SubrecursiveLatticeAndPairsCore
+import PNP.CP22QLDADecidabilityAndWitnessCore
+import PNP.CPS06StampVarietiesAndWreathCore
 import PNP.CR36ChurchRosserAndNormalFormTheorem
 import PNP.CR36ParallelReductionDiamondCore
 import PNP.CR36UntypedLambdaCore
@@ -1330,6 +1332,7 @@ import PNP.KOS04HalfspaceLearningAndPTFTheorem
 import PNP.KOS04IntersectionSpectralTailCore
 import PNP.KOS04PeresHalfspaceNoiseCore
 import PNP.KP20TurnstileROBPSeparationCore
+import PNP.KPT05WireLinearAC0LowerBoundCore
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore
 import PNP.KR65PrimeDecompositionTheorem
@@ -1400,6 +1403,7 @@ import PNP.KrajicekDWPHPStudentTeacherEngine
 import PNP.KrajicekDepthDVsDPlusOneSeparation
 import PNP.KrajicekDiagonalizationHierarchy
 import PNP.KrajicekImplicitRamseyHardness
+import PNP.KrajicekOliveiraRandFIAndCLOCore
 import PNP.KrajicekPseudoSurjectiveCore
 import PNP.KrajicekPudlakGiWitnessingTheorem
 import PNP.KrajicekPudlakQPCWitnessCore
@@ -1665,6 +1669,7 @@ import PNP.Myhill55CreativeCompletenessTheorem
 import PNP.Myhill55IsomorphismTheoremCore
 import PNP.Myhill55ReducibilityAndIsoCore
 import PNP.NFAHardnessACJRAndNonHolonomyCore
+import PNP.NOFDisjointnessAndRandFIAtlas
 import PNP.NOFThresholdSimulationCore
 import PNP.NPHardnessAmpODonnell04Atlas
 import PNP.NPInPPolyProvabilityAtlas
@@ -2345,8 +2350,10 @@ import PNP.SheraliAdamsCountingLogicAtlas
 import PNP.SheraliAdamsPHPLowerBound
 import PNP.SheraliAdamsToCircularResolution
 import PNP.SherstovApproxDegreeDualCore
+import PNP.SherstovDirectionalDerivNOFDisjCore
 import PNP.SherstovDiscrepancyAndCommLB
 import PNP.SherstovPatternMatrixSpectrumCore
+import PNP.SherstovThresholdDegAndBHPDischarge
 import PNP.ShiftedPartialDerivativesAtlas
 import PNP.ShiftedPartialDerivativesCore
 import PNP.ShpilkaWigdersonDepth3CircuitCore
@@ -2701,6 +2708,7 @@ import PNP.WilliamsPolynomialMethod
 import PNP.WilliamsSqrtSpaceSimulationTheorem
 import PNP.WilliamsTC0AndNonUniformBarrier
 import PNP.WindowCollapseAndMetaComplexity
+import PNP.WireLinearAC0AndQLDAAtlas
 import PNP.WitnessBoundedSwitch
 import PNP.WitnessBoundedTrigger
 import PNP.Witnesses
