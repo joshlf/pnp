@@ -45,6 +45,7 @@ PNP.AC0PseudorandomBitsNisan91Atlas
 PNP.AC0ReducibleTFNPCore
 PNP.ACCSymPlusBeigelTarui94Atlas
 PNP.ADLNVSubspaceLLSAndTropicalMPGBound
+PNP.AETimeHierarchyGeskeHuynhSeiferas91Atlas
 PNP.AFTBoundedTreeWidthAndRestartBounds
 PNP.AFTBoundedWidthCDCLSimulation
 PNP.AGHTIPSAndTauConjectureCore
@@ -221,7 +222,11 @@ PNP.AtseriasPolynomialRefutationThreshold
 PNP.AuditSupport
 PNP.AutarkyAndDeficiencyResolutionAtlas
 PNP.AutarkyAndLeanKernelCore
+PNP.AvgNPToTFNPWitnessingCore
 PNP.AvoidAndIntuitionisticBounds
+PNP.AvoidArthurMerlinAndTFNPAtlas
+PNP.AvoidDualGoldwasserSipserAMCore
+PNP.AvoidInAMIntersectCoAMTheorem
 PNP.BBCMWBlockSensitivityDegreeCore
 PNP.BBCMWQuantumQueryPolyCore
 PNP.BBCMWQuantumVsDetQueryTheorem
@@ -326,6 +331,9 @@ PNP.BL69ChurchSynthesisAndSharpnessTheorem
 PNP.BL69InfiniteGameArenaCore
 PNP.BL69ParityAndMullerDeterminacyCore
 PNP.BLMPrivatePACStableHistCore
+PNP.BLS85QualOracleAccessAndClassCore
+PNP.BLS85QualitativeEquivalenceTheoremsCore
+PNP.BLS85SharpnessAndWitnessTheorem
 PNP.BLW94AlgorithmicRandomnessCore
 PNP.BLW94AlmostClassesCore
 PNP.BLW94ProbabilityVsRandomnessCore
@@ -826,6 +834,7 @@ PNP.CreativeIsomorphismMyhill55Atlas
 PNP.CriticalBlockSensitivityAtlas
 PNP.CriticalBlockSensitivityCore
 PNP.CrootLevPachEllenbergGijswijtCapSet
+PNP.CrootSisaskAlmostPeriodCore
 PNP.CuttingPlanesAutomatabilityHardness
 PNP.CuttingPlanesFirstOrderDOMAtlas
 PNP.CuttingPlanesFixedDivisorCore
@@ -1103,6 +1112,9 @@ PNP.GHISLowerHammingSignRankCore
 PNP.GHRThresholdDepthHierarchyTheorem
 PNP.GHRWeightBoundMurogaCore
 PNP.GHRWeightedToUnweightedMajCore
+PNP.GHS91AEComplexTimeModelCore
+PNP.GHS91AETimeHierarchyTheoremCore
+PNP.GHS91SharpnessAndWitnessTheorem
 PNP.GI13Quantum1DTIQMAExpCore
 PNP.GIMOWWMulmuleyNNLAndNullConeBarrier
 PNP.GJ78NumberProblemAndPseudoPolyCore
@@ -1213,6 +1225,7 @@ PNP.HG91Depth3ThresholdSeparation
 PNP.HG91NOFAndCliqueThresholdLB
 PNP.HG91SmallDepthThresholdCore
 PNP.HHLAffineSubspaceFourierCore
+PNP.HHLMonochromaticSubspaceDischarge
 PNP.HHLXORProtocolToPDTReduction
 PNP.HHMBorsukUlamSignRankCore
 PNP.HK71BilinearTensorRankCore
@@ -1801,6 +1814,7 @@ PNP.NonCommDivisionCircuitsCore
 PNP.NonCommutativeFormulaAndABPCore
 PNP.NonCommutativeFormulaIPSAndEFSim
 PNP.NonShannonConesAndComplexityAtlas
+PNP.NondetLimitsRackoffSeiferas81Atlas
 PNP.NonlocalGamesAndNCIPSAtlas
 PNP.NonnegativeJuntasGLMWZAtlas
 PNP.NonrelativizingSepBFT98Atlas
@@ -2116,6 +2130,7 @@ PNP.QRATAndDQBFGrandAtlas
 PNP.QRATSimulatesQEFAndSeparations
 PNP.QuadraticResiduesAndCipollaCore
 PNP.QuadraticSGDepth4PITAtlas
+PNP.QualitativeRelativizationsBLS85Atlas
 PNP.QuantifiedDerandLowerBoundAtlas
 PNP.QuantifiedFregeBlockCombinators
 PNP.QuantifiedFregeG0AndG1Star
@@ -2160,6 +2175,9 @@ PNP.RS10SmoothDualMPPolyCore
 PNP.RS59DecisionAndSeparationTheorem
 PNP.RS59FiniteAutomataCore
 PNP.RS59TwoWayCrossingTableCore
+PNP.RS81OracleNondetTimeCore
+PNP.RS81RelativizedCollapseTheoremsCore
+PNP.RS81SharpnessAndWitnessTheorem
 PNP.RSUVBoundedArithEquiv
 PNP.RSUVCrossSortTransfers
 PNP.RSUVIsomorphismCore
@@ -2407,6 +2425,7 @@ PNP.SW86GameTreeLowerBoundTheorem
 PNP.SW86RandomizedAlphaBetaUBCore
 PNP.SWPartialDerivativeLinearRankCore
 PNP.SamplingPhaseTransitionJVV86Atlas
+PNP.SandersBogolyubovRuzsaTheorem
 PNP.SanthanamMA1LowerBound
 PNP.SasakiHajekJerrumLocalMCMCBarrier
 PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
@@ -2645,6 +2664,7 @@ PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
 PNP.UnconditionalAdviceBoundsBFS09Atlas
 PNP.UnconditionalApproxResistanceAndLasserreAtlas
+PNP.UnconditionalXORToPDTAtlas
 PNP.UnextractableInvariants
 PNP.UnifiedPropositionalSpaceABSRWAtlas
 PNP.UniformAC0DerandAjtaiWigderson85Atlas

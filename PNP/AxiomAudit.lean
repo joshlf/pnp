@@ -46,6 +46,7 @@ import PNP.AC0PseudorandomBitsNisan91Atlas
 import PNP.AC0ReducibleTFNPCore
 import PNP.ACCSymPlusBeigelTarui94Atlas
 import PNP.ADLNVSubspaceLLSAndTropicalMPGBound
+import PNP.AETimeHierarchyGeskeHuynhSeiferas91Atlas
 import PNP.AFTBoundedTreeWidthAndRestartBounds
 import PNP.AFTBoundedWidthCDCLSimulation
 import PNP.AGHTIPSAndTauConjectureCore
@@ -222,7 +223,11 @@ import PNP.AtseriasPolynomialRefutationThreshold
 import PNP.AuditSupport
 import PNP.AutarkyAndDeficiencyResolutionAtlas
 import PNP.AutarkyAndLeanKernelCore
+import PNP.AvgNPToTFNPWitnessingCore
 import PNP.AvoidAndIntuitionisticBounds
+import PNP.AvoidArthurMerlinAndTFNPAtlas
+import PNP.AvoidDualGoldwasserSipserAMCore
+import PNP.AvoidInAMIntersectCoAMTheorem
 import PNP.BBCMWBlockSensitivityDegreeCore
 import PNP.BBCMWQuantumQueryPolyCore
 import PNP.BBCMWQuantumVsDetQueryTheorem
@@ -327,6 +332,9 @@ import PNP.BL69ChurchSynthesisAndSharpnessTheorem
 import PNP.BL69InfiniteGameArenaCore
 import PNP.BL69ParityAndMullerDeterminacyCore
 import PNP.BLMPrivatePACStableHistCore
+import PNP.BLS85QualOracleAccessAndClassCore
+import PNP.BLS85QualitativeEquivalenceTheoremsCore
+import PNP.BLS85SharpnessAndWitnessTheorem
 import PNP.BLW94AlgorithmicRandomnessCore
 import PNP.BLW94AlmostClassesCore
 import PNP.BLW94ProbabilityVsRandomnessCore
@@ -827,6 +835,7 @@ import PNP.CreativeIsomorphismMyhill55Atlas
 import PNP.CriticalBlockSensitivityAtlas
 import PNP.CriticalBlockSensitivityCore
 import PNP.CrootLevPachEllenbergGijswijtCapSet
+import PNP.CrootSisaskAlmostPeriodCore
 import PNP.CuttingPlanesAutomatabilityHardness
 import PNP.CuttingPlanesFirstOrderDOMAtlas
 import PNP.CuttingPlanesFixedDivisorCore
@@ -1104,6 +1113,9 @@ import PNP.GHISLowerHammingSignRankCore
 import PNP.GHRThresholdDepthHierarchyTheorem
 import PNP.GHRWeightBoundMurogaCore
 import PNP.GHRWeightedToUnweightedMajCore
+import PNP.GHS91AEComplexTimeModelCore
+import PNP.GHS91AETimeHierarchyTheoremCore
+import PNP.GHS91SharpnessAndWitnessTheorem
 import PNP.GI13Quantum1DTIQMAExpCore
 import PNP.GIMOWWMulmuleyNNLAndNullConeBarrier
 import PNP.GJ78NumberProblemAndPseudoPolyCore
@@ -1214,6 +1226,7 @@ import PNP.HG91Depth3ThresholdSeparation
 import PNP.HG91NOFAndCliqueThresholdLB
 import PNP.HG91SmallDepthThresholdCore
 import PNP.HHLAffineSubspaceFourierCore
+import PNP.HHLMonochromaticSubspaceDischarge
 import PNP.HHLXORProtocolToPDTReduction
 import PNP.HHMBorsukUlamSignRankCore
 import PNP.HK71BilinearTensorRankCore
@@ -1802,6 +1815,7 @@ import PNP.NonCommDivisionCircuitsCore
 import PNP.NonCommutativeFormulaAndABPCore
 import PNP.NonCommutativeFormulaIPSAndEFSim
 import PNP.NonShannonConesAndComplexityAtlas
+import PNP.NondetLimitsRackoffSeiferas81Atlas
 import PNP.NonlocalGamesAndNCIPSAtlas
 import PNP.NonnegativeJuntasGLMWZAtlas
 import PNP.NonrelativizingSepBFT98Atlas
@@ -2117,6 +2131,7 @@ import PNP.QRATAndDQBFGrandAtlas
 import PNP.QRATSimulatesQEFAndSeparations
 import PNP.QuadraticResiduesAndCipollaCore
 import PNP.QuadraticSGDepth4PITAtlas
+import PNP.QualitativeRelativizationsBLS85Atlas
 import PNP.QuantifiedDerandLowerBoundAtlas
 import PNP.QuantifiedFregeBlockCombinators
 import PNP.QuantifiedFregeG0AndG1Star
@@ -2161,6 +2176,9 @@ import PNP.RS10SmoothDualMPPolyCore
 import PNP.RS59DecisionAndSeparationTheorem
 import PNP.RS59FiniteAutomataCore
 import PNP.RS59TwoWayCrossingTableCore
+import PNP.RS81OracleNondetTimeCore
+import PNP.RS81RelativizedCollapseTheoremsCore
+import PNP.RS81SharpnessAndWitnessTheorem
 import PNP.RSUVBoundedArithEquiv
 import PNP.RSUVCrossSortTransfers
 import PNP.RSUVIsomorphismCore
@@ -2408,6 +2426,7 @@ import PNP.SW86GameTreeLowerBoundTheorem
 import PNP.SW86RandomizedAlphaBetaUBCore
 import PNP.SWPartialDerivativeLinearRankCore
 import PNP.SamplingPhaseTransitionJVV86Atlas
+import PNP.SandersBogolyubovRuzsaTheorem
 import PNP.SanthanamMA1LowerBound
 import PNP.SasakiHajekJerrumLocalMCMCBarrier
 import PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
@@ -2646,6 +2665,7 @@ import PNP.UltimateKarpLiptonOM
 import PNP.UnaryVsBinaryPigeonholeDichotomy
 import PNP.UnconditionalAdviceBoundsBFS09Atlas
 import PNP.UnconditionalApproxResistanceAndLasserreAtlas
+import PNP.UnconditionalXORToPDTAtlas
 import PNP.UnextractableInvariants
 import PNP.UnifiedPropositionalSpaceABSRWAtlas
 import PNP.UniformAC0DerandAjtaiWigderson85Atlas
