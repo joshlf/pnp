@@ -7,10 +7,7 @@ import Mathlib.Data.Nat.Log
 import Mathlib.Data.Nat.Pairing
 import Mathlib.Data.Rat.Lemmas
 import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
 import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Ring
 
 /-!
 # Lutz (1997) Core: Clocked Oracle Computation, `Δ_2^P`-Martingales, and Extended Lowness
@@ -56,6 +53,42 @@ LNCS 1046, pp. 87–97, 1996, `doi:10.1007/3-540-60922-9_8`):
 set_option autoImplicit false
 
 namespace PNP.Lutz97
+
+section ArithHelpers
+private theorem mul_add_div_mod {m x r : ℕ} (hr : r < m) :
+    (m * x + r) / m = x ∧ (m * x + r) % m = r :=
+  ⟨by rw [Nat.mul_add_div (Nat.zero_lt_of_lt hr), Nat.div_eq_of_lt hr, Nat.add_zero],
+   by rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hr]⟩
+private theorem pred_div2_lt {n : ℕ} (hn : n ≠ 0) : (n - 1) / 2 < n :=
+  Nat.lt_of_le_of_lt (Nat.div_le_self _ _) (Nat.sub_lt (Nat.pos_of_ne_zero hn) Nat.zero_lt_one)
+private theorem div_lt_nz {k m : ℕ} (hk : k ≠ 0) (hm : 1 < m) : k / m < k :=
+  Nat.div_lt_self (Nat.pos_of_ne_zero hk) hm
+private theorem div9_lt {k : ℕ} (hk : k ≠ 0) : k / 9 < k := div_lt_nz hk (by decide)
+private theorem unpair_lt_of_lt {a b : ℕ} (h : a < b) :
+    (Nat.unpair a).1 < b ∧ (Nat.unpair a).2 < b :=
+  ⟨Nat.lt_of_le_of_lt (Nat.unpair_left_le a) h, Nat.lt_of_le_of_lt (Nat.unpair_right_le a) h⟩
+private theorem exp_dom_le (c k m : ℕ) (hm : 1 ≤ m) : c + m * k ≤ (c + k + 1) * m := by
+  rw [Nat.add_mul, Nat.add_mul, Nat.one_mul, Nat.mul_comm k m]
+  exact Nat.le_trans (Nat.add_le_add_right (Nat.le_mul_of_pos_right c hm) _) (Nat.le_add_right _ _)
+private theorem log2_le_of_lt_two_pow {n k : ℕ} (h : n < 2 ^ (k + 1)) : Nat.log2 n ≤ k := by
+  by_cases hn : n = 0
+  · rw [hn]; exact Nat.zero_le k
+  · exact Nat.lt_succ_iff.mp (Nat.lt_of_not_ge fun hge =>
+      Nat.not_lt_of_ge ((Nat.pow_le_pow_right (Nat.succ_pos 1) hge).trans (Nat.log2_self_le hn)) h)
+private theorem min_lt_succ (a b : ℕ) : min a b < b + 1 :=
+  Nat.lt_succ_of_le (Nat.min_le_right a b)
+private theorem rat_valSize_arith {a b c d e f : ℕ}
+    (he : e ≤ max (a + d + 1) (c + b + 1) + 1) (hf : f ≤ b + d + 1) :
+    e + f + 2 ≤ 2 * (a + b + 2 + (c + d + 2)) + 6 := by
+  rcases le_total (a + d + 1) (c + b + 1) with h | h
+  · rw [max_eq_right h] at he; omega
+  · rw [max_eq_left h] at he; omega
+private theorem simArgs_size_arith {a b c d : ℕ} (ha : 1 ≤ a) (hb : 1 ≤ b) (hc : 1 ≤ c) :
+    d + 5 ≤ a + (b + (d + c + 1) + 1) + 1 := by omega
+private theorem rat_add_bud_le {g₁ g₂ L s1 s2 s3 : ℕ}
+    (hs1 : s1 ≤ L + 1 + g₁) (hs2 : s2 ≤ L + 1 + g₂) (hs3 : s3 ≤ 2 * (s1 + s2) + 6) :
+    g₁ + g₂ + s1 + s2 + 2 + (s3 + 1) + 1 ≤ 6 * (g₁ + g₂ + L) + 20 := by omega
+end ArithHelpers
 
 /-! ## Section 1: Binary Words, Length-Lex Order, Codecs, and Resource Bounds -/
 
@@ -103,6 +136,7 @@ def natToWord (n : ℕ) : Word :=
   if _h : n = 0 then []
   else natToWord ((n - 1) / 2) ++ [decide ((n - 1) % 2 = 1)]
 termination_by n
+decreasing_by exact pred_div2_lt ‹_›
 
 /-- `natToWord 0 = []`. -/
 @[simp] theorem natToWord_zero : natToWord 0 = [] := by
@@ -122,70 +156,78 @@ theorem natToWord_succ (n : ℕ) :
     rw [wordToNat_append_singleton]
     cases b with
     | false =>
-      have hdiv : (2 * wordToNat w) / 2 = wordToNat w := by omega
-      have hmod : (2 * wordToNat w) % 2 = 0 := by omega
-      simp only [Bool.false_eq_true, ↓reduceIte, natToWord_succ, hdiv, hmod, ih]; rfl
+      have hdm := mul_add_div_mod (x := wordToNat w) (r := 0) (m := 2) (by decide)
+      rw [Nat.add_zero] at hdm
+      simp only [Bool.false_eq_true, ↓reduceIte, natToWord_succ, hdm.1, hdm.2, ih]; rfl
     | true =>
-      have h1 : 2 * wordToNat w + 2 = (2 * wordToNat w + 1) + 1 := by omega
-      have hdiv : (2 * wordToNat w + 1) / 2 = wordToNat w := by omega
-      have hmod : (2 * wordToNat w + 1) % 2 = 1 := by omega
-      simp only [↓reduceIte, h1, natToWord_succ, hdiv, hmod, ih]; rfl
+      have hdm := mul_add_div_mod (x := wordToNat w) (r := 1) (m := 2) (by decide)
+      simp only [↓reduceIte, natToWord_succ, hdm.1, hdm.2, ih]; rfl
 
 /-- Round-trip law: `wordToNat (natToWord n) = n`. -/
 @[simp] theorem wordToNat_natToWord (n : ℕ) : wordToNat (natToWord n) = n := by
   induction n using Nat.strong_induction_on with
   | h n ih =>
     cases n with
-    | zero => simp [natToWord_zero]
+    | zero => rw [natToWord_zero]; rfl
     | succ m =>
-      rw [natToWord_succ, wordToNat_append_singleton, ih (m / 2) (by omega)]
-      rcases Nat.mod_two_eq_zero_or_one m with hm | hm <;> simp [hm] <;> omega
+      rw [natToWord_succ, wordToNat_append_singleton,
+        ih (m / 2) (Nat.lt_succ_of_le (Nat.div_le_self m 2))]
+      have hd := Nat.div_add_mod m 2
+      rcases Nat.mod_two_eq_zero_or_one m with hm | hm
+      · rw [hm, Nat.add_zero] at hd; rw [hm]; exact congrArg (· + 1) hd
+      · rw [hm] at hd; rw [hm]; exact congrArg (· + 1) hd
 
 /-- Injectivity of `natToWord`. -/
 theorem natToWord_injective : Function.Injective natToWord := fun _ _ h => by
-  have := congrArg wordToNat h; simpa using this
+  have h' := congrArg wordToNat h; rw [wordToNat_natToWord, wordToNat_natToWord] at h'; exact h'
 
 /-- Injectivity of `wordToNat`. -/
 theorem wordToNat_injective : Function.Injective wordToNat := fun _ _ h => by
-  have := congrArg natToWord h; simpa using this
+  have h' := congrArg natToWord h; rw [natToWord_wordToNat, natToWord_wordToNat] at h'; exact h'
 
 /-- Strict upper bound `wordToNat w + 1 < 2 ^ (w.length + 1)`. -/
 theorem wordToNat_succ_lt_two_pow_succ (w : Word) : wordToNat w + 1 < 2 ^ (w.length + 1) := by
   induction w using List.reverseRecOn with
-  | nil => simp
+  | nil => decide
   | append_singleton w b ih =>
-    rw [wordToNat_append_singleton, List.length_append, List.length_singleton]
-    have hpow : 2 ^ (w.length + 1 + 1) = 2 * 2 ^ (w.length + 1) := by rw [Nat.pow_succ]; ring
+    rw [wordToNat_append_singleton, List.length_append, List.length_singleton, Nat.pow_succ]
     cases b <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
 
 /-- Upper bound `wordToNat w < 2 ^ (w.length + 1)`. -/
-theorem wordToNat_lt_two_pow_succ (w : Word) : wordToNat w < 2 ^ (w.length + 1) := by
-  have := wordToNat_succ_lt_two_pow_succ w; omega
+theorem wordToNat_lt_two_pow_succ (w : Word) : wordToNat w < 2 ^ (w.length + 1) :=
+  Nat.lt_of_succ_lt (wordToNat_succ_lt_two_pow_succ w)
 
 /-- Lower bound `2 ^ w.length - 1 ≤ wordToNat w`. -/
 theorem two_pow_sub_one_le_wordToNat (w : Word) : 2 ^ w.length - 1 ≤ wordToNat w := by
   induction w using List.reverseRecOn with
-  | nil => simp
+  | nil => decide
   | append_singleton w b ih =>
-    rw [wordToNat_append_singleton, List.length_append, List.length_singleton, Nat.pow_succ]
-    have h1 : 1 ≤ 2 ^ w.length := Nat.one_le_two_pow
-    cases b <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
+    rw [wordToNat_append_singleton, List.length_append, List.length_singleton, Nat.pow_succ,
+      Nat.mul_comm _ 2]
+    have h2 : 2 * 2 ^ w.length - 2 ≤ 2 * wordToNat w := by
+      have := Nat.mul_le_mul_left 2 ih; rwa [Nat.mul_sub_left_distrib, Nat.mul_one] at this
+    have h3 : 2 * 2 ^ w.length - 1 ≤ 2 * wordToNat w + 1 := by
+      have hge2 : 2 ≤ 2 * 2 ^ w.length := Nat.mul_le_mul_left 2 Nat.one_le_two_pow
+      rw [show 2 * 2 ^ w.length - 1 = 2 * 2 ^ w.length - 2 + 1 from Nat.sub_add_comm hge2 (m := 1)]
+      exact Nat.add_le_add_right h2 1
+    cases b <;> simp only [Bool.false_eq_true, ↓reduceIte]
+    · exact h3
+    · exact Nat.le_trans h3 (Nat.le_succ _)
 
 /-- Logarithmic length bound `(natToWord n).length ≤ Nat.log2 (n + 1)`. -/
 theorem natToWord_length_le_log2 (n : ℕ) : (natToWord n).length ≤ Nat.log2 (n + 1) := by
   have h1 := two_pow_sub_one_le_wordToNat (natToWord n)
   rw [wordToNat_natToWord] at h1
-  have hpow : 2 ^ (natToWord n).length ≤ n + 1 := by
-    have hp : 1 ≤ 2 ^ (natToWord n).length := Nat.one_le_two_pow
-    omega
-  exact (Nat.le_log2 (by omega)).mpr hpow
+  have hpow : 2 ^ (natToWord n).length ≤ n + 1 :=
+    (Nat.sub_add_cancel (Nat.one_le_two_pow (n := (natToWord n).length))).symm ▸
+      Nat.add_le_add_right h1 1
+  exact (Nat.le_log2 (Nat.succ_ne_zero n)).mpr hpow
 
 /-- Linear length bound `(natToWord n).length ≤ n`. -/
 theorem natToWord_length_le (n : ℕ) : (natToWord n).length ≤ n := by
   have h1 := two_pow_sub_one_le_wordToNat (natToWord n)
   rw [wordToNat_natToWord] at h1
-  have h2 : (natToWord n).length < 2 ^ (natToWord n).length := Nat.lt_two_pow_self
-  omega
+  exact Nat.le_trans (Nat.le_sub_one_of_lt Nat.lt_two_pow_self) h1
 
 /-- Length-`n` characteristic prefix `[A (natToWord 0), …, A (natToWord (n - 1))]` of a language. -/
 def charPrefix (A : Lang) : ℕ → Word
@@ -202,15 +244,14 @@ def charPrefix (A : Lang) : ℕ → Word
 theorem charPrefix_getD (A : Lang) {i n : ℕ} (hi : i < n) :
     (charPrefix A n).getD i false = A (natToWord i) := by
   induction n with
-  | zero => omega
+  | zero => exact absurd hi (Nat.not_lt_zero i)
   | succ n ih =>
     simp only [charPrefix]
-    by_cases hlt : i < n
-    · have hlen : i < (charPrefix A n).length := by simp [hlt]
-      simp only [List.getD_eq_getElem?_getD, List.getElem?_append_left hlen]
-      simpa [List.getD_eq_getElem?_getD] using ih hlt
-    · obtain rfl : i = n := by omega
-      have hle : (charPrefix A i).length ≤ i := by simp
+    rcases Nat.lt_or_eq_of_le (Nat.lt_succ_iff.mp hi) with hlt | rfl
+    · have hlen : i < (charPrefix A n).length := (charPrefix_length A n).symm ▸ hlt
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hlen, ← List.getD_eq_getElem?_getD]
+      exact ih hlt
+    · have hle : (charPrefix A i).length ≤ i := Nat.le_of_eq (charPrefix_length A i)
       simp only [List.getD_eq_getElem?_getD, List.getElem?_append_right hle, charPrefix_length,
         Nat.sub_self, List.getElem?_cons_zero, Option.getD_some]
 
@@ -218,14 +259,13 @@ theorem charPrefix_getD (A : Lang) {i n : ℕ} (hi : i < n) :
 theorem charPrefix_take (A : Lang) {k n : ℕ} (hk : k ≤ n) :
     (charPrefix A n).take k = charPrefix A k := by
   induction n with
-  | zero =>
-    obtain rfl : k = 0 := by omega
-    rfl
+  | zero => rw [Nat.eq_zero_of_le_zero hk]; rfl
   | succ n ih =>
-    by_cases hle : k ≤ n
-    · rw [charPrefix, List.take_append_of_le_length (by simp [hle])]; exact ih hle
-    · obtain rfl : k = n + 1 := by omega
-      exact List.take_of_length_le (by simp)
+    rcases Nat.lt_or_eq_of_le hk with hlt | rfl
+    · have hle := Nat.lt_succ_iff.mp hlt
+      rw [charPrefix, List.take_append_of_le_length ((charPrefix_length A n).symm ▸ hle)]
+      exact ih hle
+    · exact List.take_of_length_le (Nat.le_of_eq (charPrefix_length A (n + 1)))
 
 /-- Self-delimiting unary encoding `1^n 0` of `n : ℕ`. -/
 def unary (n : ℕ) : Word := List.replicate n true ++ [false]
@@ -250,18 +290,23 @@ def parseUnary : Word → Option (ℕ × Word)
 
 /-- Soundness of `parseUnary`: any successful parse splits `xs` as `unary n ++ rest`. -/
 theorem parseUnary_sound :
-    ∀ {xs : Word} {n : ℕ} {rest : Word}, parseUnary xs = some (n, rest) → xs = unary n ++ rest
-  | [], _, _, h => by cases h
-  | false :: _, _, _, h => by
-    simp only [parseUnary, Option.some.injEq, Prod.mk.injEq] at h
-    rcases h with ⟨rfl, rfl⟩; rfl
-  | true :: _, _, _, h => by
-    simp only [parseUnary, Option.map_eq_some_iff] at h
-    rcases h with ⟨⟨m, r⟩, hm, hp⟩
-    rcases Prod.mk.inj hp with ⟨rfl, rfl⟩
-    have ih := parseUnary_sound hm
-    simp only [unary, List.replicate_succ, List.cons_append] at ih ⊢
-    exact congrArg (List.cons true) ih
+    ∀ {xs : Word} {n : ℕ} {rest : Word}, parseUnary xs = some (n, rest) → xs = unary n ++ rest := by
+  intro xs
+  induction xs with
+  | nil => intro _ _ h; cases h
+  | cons b bs ih =>
+    intro n rest h
+    cases b with
+    | false =>
+      simp only [parseUnary, Option.some.injEq, Prod.mk.injEq] at h
+      rcases h with ⟨rfl, rfl⟩; rfl
+    | true =>
+      simp only [parseUnary, Option.map_eq_some_iff] at h
+      rcases h with ⟨⟨m, r⟩, hm, hp⟩
+      rcases Prod.mk.inj hp with ⟨rfl, rfl⟩
+      have hih := ih hm
+      simp only [unary, List.replicate_succ, List.cons_append] at hih ⊢
+      exact congrArg (List.cons true) hih
 
 /-- Self-delimiting pairing of two binary words `x` and `w`. -/
 def pairWord (x w : Word) : Word := unary x.length ++ x ++ w
@@ -281,50 +326,49 @@ def sndWord (xs : Word) : Word := match unpairWord xs with | some p => p.2 | non
 /-- Exact bit-length of `pairWord x w`: `2 * |x| + |w| + 1`. -/
 @[simp] theorem pairWord_length (x w : Word) :
     (pairWord x w).length = 2 * x.length + w.length + 1 := by
-  simp only [pairWord, List.length_append, unary_length]; omega
+  simp only [pairWord, List.length_append, unary_length]
+  rw [Nat.two_mul, Nat.add_right_comm x.length 1, Nat.add_right_comm _ 1]
 
 /-- Round-trip law: `unpairWord (pairWord x w) = some (x, w)`. -/
 @[simp] theorem unpairWord_pairWord (x w : Word) : unpairWord (pairWord x w) = some (x, w) := by
   unfold unpairWord pairWord
   rw [List.append_assoc, parseUnary_append]
-  have hle : x.length ≤ (x ++ w).length := by simp
+  have hle : x.length ≤ (x ++ w).length := List.length_append ▸ Nat.le_add_right _ _
   simp only [hle, ↓reduceIte, List.take_left, List.drop_left]
 
 /-- Exact first projection on `pairWord x w`. -/
-@[simp] theorem fstWord_pairWord (x w : Word) : fstWord (pairWord x w) = x := by simp [fstWord]
+@[simp] theorem fstWord_pairWord (x w : Word) : fstWord (pairWord x w) = x := by
+  rw [fstWord, unpairWord_pairWord]
 
 /-- Exact second projection on `pairWord x w`. -/
-@[simp] theorem sndWord_pairWord (x w : Word) : sndWord (pairWord x w) = w := by simp [sndWord]
+@[simp] theorem sndWord_pairWord (x w : Word) : sndWord (pairWord x w) = w := by
+  rw [sndWord, unpairWord_pairWord]
 
 /-- `fstWord xs` is never longer than `xs`. -/
 theorem fstWord_length_le (xs : Word) : (fstWord xs).length ≤ xs.length := by
   unfold fstWord unpairWord
   cases hp : parseUnary xs with
-  | none => simp
+  | none => exact Nat.zero_le _
   | some p =>
     rcases p with ⟨n, rest⟩
-    have hsound := parseUnary_sound hp
-    dsimp only; split_ifs with hle
-    · simp only [List.length_take, Nat.min_eq_left hle]
-      have : xs.length = n + 1 + rest.length := by
-        rw [hsound, List.length_append, unary_length]
-      omega
-    · simp
+    by_cases hle : n ≤ rest.length
+    · simp only [hle, ↓reduceIte, List.length_take, Nat.min_eq_left hle]
+      rw [parseUnary_sound hp, List.length_append, unary_length]
+      exact Nat.le_trans (Nat.le_succ n) (Nat.le_add_right _ _)
+    · simp only [hle, ↓reduceIte]; exact Nat.zero_le _
 
 /-- `sndWord xs` is never longer than `xs`. -/
 theorem sndWord_length_le (xs : Word) : (sndWord xs).length ≤ xs.length := by
   unfold sndWord unpairWord
   cases hp : parseUnary xs with
-  | none => simp
+  | none => exact Nat.zero_le _
   | some p =>
     rcases p with ⟨n, rest⟩
-    have hsound := parseUnary_sound hp
-    dsimp only; split_ifs with hle
-    · simp only [List.length_drop]
-      have : xs.length = n + 1 + rest.length := by
-        rw [hsound, List.length_append, unary_length]
-      omega
-    · simp
+    by_cases hle : n ≤ rest.length
+    · simp only [hle, ↓reduceIte, List.length_drop]
+      rw [parseUnary_sound hp, List.length_append, unary_length]
+      exact Nat.le_trans (Nat.sub_le _ _) (Nat.le_add_left _ _)
+    · simp only [hle, ↓reduceIte]; exact Nat.zero_le _
 
 /-- Exact lexicographic enumeration of all `2 ^ k` binary words of length `k`. -/
 def wordsOfLen : ℕ → List Word
@@ -335,7 +379,9 @@ def wordsOfLen : ℕ → List Word
 @[simp] theorem wordsOfLen_length (k : ℕ) : (wordsOfLen k).length = 2 ^ k := by
   induction k with
   | zero => rfl
-  | succ k ih => simp [wordsOfLen, ih, Nat.pow_succ]; ring
+  | succ k ih =>
+    rw [wordsOfLen, List.length_append, List.length_map, List.length_map, ih, Nat.pow_succ,
+      Nat.mul_two]
 
 /-- Membership in `wordsOfLen k` characterizes exact length `k`. -/
 theorem mem_wordsOfLen_iff (k : ℕ) (w : Word) : w ∈ wordsOfLen k ↔ w.length = k := by
@@ -423,7 +469,8 @@ def PolyBound.mul (p q : PolyBound) : PolyBound := ⟨p.c * q.c, p.k + q.k⟩
 /-- `p.eval n * q.eval n = (p.mul q).eval n`. -/
 theorem PolyBound.eval_mul (p q : PolyBound) (n : ℕ) :
     p.eval n * q.eval n = (p.mul q).eval n := by
-  simp only [PolyBound.mul, PolyBound.eval, Nat.pow_add]; ring
+  simp only [PolyBound.mul, PolyBound.eval, Nat.pow_add]
+  rw [Nat.mul_assoc, Nat.mul_left_comm ((n + 1) ^ p.k), ← Nat.mul_assoc]
 
 /-- Composition upper bound for `p.eval (q.eval n)`. -/
 def PolyBound.comp (p q : PolyBound) : PolyBound :=
@@ -431,14 +478,14 @@ def PolyBound.comp (p q : PolyBound) : PolyBound :=
 
 /-- `p.eval (q.eval n) ≤ (p.comp q).eval n`. -/
 theorem PolyBound.le_comp (p q : PolyBound) (n : ℕ) : p.eval (q.eval n) ≤ (p.comp q).eval n := by
-  have h1 : 1 ≤ (n + 1) ^ q.k := Nat.one_le_pow _ _ (Nat.succ_pos n)
   have hbase : q.eval n + 1 ≤ (q.c + 1) * (n + 1) ^ q.k := by
-    simp only [PolyBound.eval, Nat.add_mul, Nat.one_mul]; omega
+    rw [PolyBound.eval, Nat.add_mul, Nat.one_mul]
+    exact Nat.add_le_add_left (Nat.one_le_pow _ _ (Nat.succ_pos n)) _
   calc
     p.eval (q.eval n) = p.c * (q.eval n + 1) ^ p.k := rfl
     _ ≤ p.c * ((q.c + 1) * (n + 1) ^ q.k) ^ p.k :=
       Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hbase _)
-    _ = p.c * (q.c + 1) ^ p.k * ((n + 1) ^ q.k) ^ p.k := by rw [Nat.mul_pow]; ring
+    _ = p.c * (q.c + 1) ^ p.k * ((n + 1) ^ q.k) ^ p.k := by rw [Nat.mul_pow, Nat.mul_assoc]
     _ = (p.comp q).eval n := by
       simp only [PolyBound.comp, PolyBound.eval, ← Nat.pow_mul, Nat.mul_comm q.k p.k]
 
@@ -461,7 +508,7 @@ def ExpBound.eval (e : ExpBound) (n : ℕ) : ℕ := 2 ^ (e.c * (n + 1) ^ e.k)
 
 /-- Monotonicity of `ExpBound.eval`. -/
 theorem ExpBound.eval_mono (e : ExpBound) {a b : ℕ} (h : a ≤ b) : e.eval a ≤ e.eval b :=
-  Nat.pow_le_pow_right (by omega)
+  Nat.pow_le_pow_right (Nat.succ_pos 1)
     (Nat.mul_le_mul_left e.c (Nat.pow_le_pow_left (Nat.add_le_add_right h 1) e.k))
 
 /-- Converts a `PolyBound` into a dominating `ExpBound` with exponent degree `1`. -/
@@ -479,7 +526,8 @@ theorem PolyBound.eval_le_toExpBound (p : PolyBound) (n : ℕ) :
     _ ≤ 2 ^ p.c * 2 ^ ((n + 1) * p.k) := Nat.mul_le_mul h1 h3
     _ = 2 ^ (p.c + (n + 1) * p.k) := (Nat.pow_add 2 _ _).symm
     _ ≤ 2 ^ ((p.c + p.k + 1) * (n + 1) ^ 1) := by
-      apply Nat.pow_le_pow_right (by omega); simp only [Nat.pow_one]; nlinarith
+      rw [Nat.pow_one]
+      exact Nat.pow_le_pow_right (Nat.succ_pos 1) (exp_dom_le p.c p.k (n + 1) (Nat.succ_pos n))
     _ = p.toExpBound.eval n := rfl
 
 /-! ## Section 2: Concrete Budget-Clocked Oracle Combinator Programs (`LutzProg`) -/
@@ -514,13 +562,12 @@ def decodeInt (k : ℕ) : ℤ :=
 @[simp] theorem decodeInt_encodeInt (z : ℤ) : decodeInt (encodeInt z) = z := by
   cases z with
   | ofNat n =>
-    simp only [encodeInt, decodeInt, Nat.mul_mod_right, ↓reduceIte]
-    have : 2 * n / 2 = n := by omega
-    rw [this]
+    have hdm := mul_add_div_mod (x := n) (r := 0) (m := 2) (by decide)
+    rw [Nat.add_zero] at hdm
+    simp only [encodeInt, decodeInt, hdm.2, ↓reduceIte, hdm.1]
   | negSucc n =>
-    simp only [encodeInt, decodeInt]
-    have hdiv : (2 * n + 1) / 2 = n := by omega
-    simp [hdiv]
+    have hdm := mul_add_div_mod (x := n) (r := 1) (m := 2) (by decide)
+    simp only [encodeInt, decodeInt, hdm.2, hdm.1, one_ne_zero, ↓reduceIte]
 
 /-- Explicit encoding of `ℚ` into `ℕ` via `(encodeInt q.num, q.den)`. -/
 def encodeRat (q : ℚ) : ℕ := Nat.pair (encodeInt q.num) q.den
@@ -565,11 +612,9 @@ def decodeVal (k : ℕ) : LutzVal :=
     | _ => .nil
 termination_by k
 decreasing_by
-  all_goals
-    have hq : k / 7 < k := Nat.div_lt_self (by omega) (by omega)
-    have h1 := Nat.unpair_left_le (k / 7)
-    have h2 := Nat.unpair_right_le (k / 7)
-    omega
+  · exact (unpair_lt_of_lt (div_lt_nz ‹_› (by decide))).1
+  · exact (unpair_lt_of_lt (div_lt_nz ‹_› (by decide))).2
+  · exact div_lt_nz ‹_› (by decide)
 where
   -- Decode a list of `LutzVal`s from `ℕ`.
   decodeValList (m : ℕ) : List LutzVal :=
@@ -577,60 +622,54 @@ where
     else decodeVal (Nat.unpair (m - 1)).1 :: decodeValList (Nat.unpair (m - 1)).2
   termination_by m
   decreasing_by
-    all_goals
-      have h1 := Nat.unpair_left_le (m - 1)
-      have h2 := Nat.unpair_right_le (m - 1)
-      omega
+    · exact (unpair_lt_of_lt (Nat.sub_lt (Nat.pos_of_ne_zero ‹_›) Nat.zero_lt_one)).1
+    · exact (unpair_lt_of_lt (Nat.sub_lt (Nat.pos_of_ne_zero ‹_›) Nat.zero_lt_one)).2
 
 /-- Round-trip law `decodeVal (encodeVal v) = v`. -/
 @[simp] theorem decodeVal_encodeVal (v : LutzVal) : decodeVal (encodeVal v) = v := by
   match v with
-  | .nil => unfold decodeVal; simp [encodeVal]
-  | .bool b => unfold decodeVal; cases b <;> simp [encodeVal]
+  | .nil => unfold decodeVal; rfl
+  | .bool b => unfold decodeVal; cases b <;> rfl
   | .nat n =>
     unfold decodeVal
-    have hdiv : (7 * n + 2) / 7 = n := by omega
-    have hmod : (7 * n + 2) % 7 = 2 := by omega
-    simp [encodeVal, hdiv, hmod]
+    have hdm := mul_add_div_mod (x := n) (r := 2) (m := 7) (by decide)
+    simp only [encodeVal, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2]
   | .word w =>
     unfold decodeVal
-    have hdiv : (7 * wordToNat w + 3) / 7 = wordToNat w := by omega
-    have hmod : (7 * wordToNat w + 3) % 7 = 3 := by omega
-    simp [encodeVal, hdiv, hmod]
+    have hdm := mul_add_div_mod (x := wordToNat w) (r := 3) (m := 7) (by decide)
+    simp only [encodeVal, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2, natToWord_wordToNat]
   | .rat q =>
     unfold decodeVal
-    have hdiv : (7 * encodeRat q + 4) / 7 = encodeRat q := by omega
-    have hmod : (7 * encodeRat q + 4) % 7 = 4 := by omega
-    simp [encodeVal, hdiv, hmod]
+    have hdm := mul_add_div_mod (x := encodeRat q) (r := 4) (m := 7) (by decide)
+    simp only [encodeVal, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2, decodeRat_encodeRat]
   | .pair a b =>
     conv_lhs => unfold decodeVal
-    have hne : 7 * Nat.pair (encodeVal a) (encodeVal b) + 5 ≠ 0 := by omega
-    have hdiv : (7 * Nat.pair (encodeVal a) (encodeVal b) + 5) / 7 =
-        Nat.pair (encodeVal a) (encodeVal b) := by omega
-    have hmod : (7 * Nat.pair (encodeVal a) (encodeVal b) + 5) % 7 = 5 := by omega
-    simp only [encodeVal, hne, ↓reduceIte, hdiv, hmod, Nat.unpair_pair]
+    have hdm := mul_add_div_mod (x := Nat.pair (encodeVal a) (encodeVal b)) (r := 5) (m := 7)
+      (by decide)
+    simp only [encodeVal, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2, Nat.unpair_pair]
     rw [decodeVal_encodeVal a, decodeVal_encodeVal b]
   | .list xs =>
     conv_lhs => unfold decodeVal
-    have hne : 7 * encodeVal.encodeValList xs + 6 ≠ 0 := by omega
-    have hdiv : (7 * encodeVal.encodeValList xs + 6) / 7 = encodeVal.encodeValList xs := by omega
-    have hmod : (7 * encodeVal.encodeValList xs + 6) % 7 = 6 := by omega
-    simp only [encodeVal, hne, ↓reduceIte, hdiv, hmod]
-    congr 1; exact decodeValList_encodeValList xs
+    have hdm := mul_add_div_mod (x := encodeVal.encodeValList xs) (r := 6) (m := 7) (by decide)
+    simp only [encodeVal, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2]
+    exact congrArg LutzVal.list (decodeValList_encodeValList xs)
 where
   decodeValList_encodeValList : ∀ xs : List LutzVal,
       decodeVal.decodeValList (encodeVal.encodeValList xs) = xs
-    | [] => by unfold decodeVal.decodeValList; simp [encodeVal.encodeValList]
+    | [] => by unfold decodeVal.decodeValList; rfl
     | x :: xs => by
       conv_lhs => unfold decodeVal.decodeValList
-      simp only [encodeVal.encodeValList, Nat.add_eq_zero_iff, one_ne_zero, and_false, ↓reduceIte,
-        Nat.add_sub_cancel, Nat.unpair_pair]
+      simp only [encodeVal.encodeValList, Nat.succ_ne_zero, ↓reduceIte, Nat.add_sub_cancel,
+        Nat.unpair_pair]
       rw [decodeVal_encodeVal x, decodeValList_encodeValList xs]
 
 /-- Decidable equality on `LutzVal` induced by injective `encodeVal`. -/
 instance : DecidableEq LutzVal := fun a b =>
   decidable_of_iff (encodeVal a = encodeVal b)
-    ⟨fun h => by have := congrArg decodeVal h; simpa using this, congrArg encodeVal⟩
+    ⟨fun h => by
+      have h' := congrArg decodeVal h
+      rw [decodeVal_encodeVal, decodeVal_encodeVal] at h'; exact h',
+     congrArg encodeVal⟩
 
 /-- Explicit bit-length / representation size of a `LutzVal` (always `≥ 1`). -/
 def valSize : LutzVal → ℕ
@@ -659,91 +698,69 @@ theorem valSize_pos : ∀ v : LutzVal, 1 ≤ valSize v
 
 private theorem log2_mono {a b : ℕ} (h : a ≤ b) : Nat.log2 a ≤ Nat.log2 b := by
   by_cases ha : a = 0
-  · subst ha; simp
-  · exact (Nat.le_log2 (by omega)).mpr ((Nat.log2_self_le ha).trans h)
+  · subst ha; exact Nat.zero_le _
+  · exact (Nat.le_log2 (Nat.ne_of_gt (Nat.lt_of_lt_of_le (Nat.pos_of_ne_zero ha) h))).mpr
+      ((Nat.log2_self_le ha).trans h)
 
 private theorem log2_mul_le (a b : ℕ) : Nat.log2 (a * b) ≤ Nat.log2 a + Nat.log2 b + 1 := by
-  by_cases ha : a = 0
-  · subst ha; simp
-  by_cases hb : b = 0
-  · subst hb; simp
-  have h1 : a < 2 ^ (Nat.log2 a + 1) := Nat.lt_log2_self
-  have h2 : b < 2 ^ (Nat.log2 b + 1) := Nat.lt_log2_self
-  have hmul : a * b < 2 ^ (Nat.log2 a + Nat.log2 b + 2) := by
-    calc a * b < 2 ^ (Nat.log2 a + 1) * 2 ^ (Nat.log2 b + 1) := Nat.mul_lt_mul'' h1 h2
-      _ = 2 ^ (Nat.log2 a + Nat.log2 b + 2) := by rw [← Nat.pow_add]; ring_nf
-  by_contra hgt
-  have hlt : Nat.log2 a + Nat.log2 b + 2 ≤ Nat.log2 (a * b) := by omega
-  have hge : 2 ^ (Nat.log2 a + Nat.log2 b + 2) ≤ a * b :=
-    (Nat.pow_le_pow_right (by omega) hlt).trans (Nat.log2_self_le (Nat.mul_ne_zero ha hb))
-  omega
+  apply log2_le_of_lt_two_pow
+  calc a * b < 2 ^ (Nat.log2 a + 1) * 2 ^ (Nat.log2 b + 1) :=
+        Nat.mul_lt_mul'' Nat.lt_log2_self Nat.lt_log2_self
+    _ = 2 ^ (Nat.log2 a + Nat.log2 b + 1 + 1) := by
+        rw [← Nat.pow_add]; exact congrArg (2 ^ ·) (by omega)
 
 private theorem log2_add_le (a b : ℕ) : Nat.log2 (a + b) ≤ max (Nat.log2 a) (Nat.log2 b) + 1 := by
-  by_cases hab : a + b = 0
-  · rw [hab]; simp
-  have ha : a < 2 ^ (max (Nat.log2 a) (Nat.log2 b) + 1) :=
-    Nat.lt_of_lt_of_le Nat.lt_log2_self (Nat.pow_le_pow_right (by omega) (by omega))
-  have hb : b < 2 ^ (max (Nat.log2 a) (Nat.log2 b) + 1) :=
-    Nat.lt_of_lt_of_le Nat.lt_log2_self (Nat.pow_le_pow_right (by omega) (by omega))
-  have hsum : a + b < 2 ^ (max (Nat.log2 a) (Nat.log2 b) + 2) := by rw [Nat.pow_succ]; omega
-  by_contra hgt
-  have hlt : max (Nat.log2 a) (Nat.log2 b) + 2 ≤ Nat.log2 (a + b) := by omega
-  have hge : 2 ^ (max (Nat.log2 a) (Nat.log2 b) + 2) ≤ a + b :=
-    (Nat.pow_le_pow_right (by omega) hlt).trans (Nat.log2_self_le hab)
-  omega
+  apply log2_le_of_lt_two_pow
+  set m := max (Nat.log2 a) (Nat.log2 b) + 1
+  have ha : a < 2 ^ m := Nat.lt_of_lt_of_le Nat.lt_log2_self
+    (Nat.pow_le_pow_right (Nat.succ_pos 1) (Nat.add_le_add_right (le_max_left _ _) 1))
+  have hb : b < 2 ^ m := Nat.lt_of_lt_of_le Nat.lt_log2_self
+    (Nat.pow_le_pow_right (Nat.succ_pos 1) (Nat.add_le_add_right (le_max_right _ _) 1))
+  rw [Nat.pow_succ, Nat.mul_two]
+  exact Nat.add_lt_add ha hb
 
 /-- Bit-size bound for rational addition `p + q`. -/
 theorem valSize_rat_add (p q : ℚ) :
     valSize (.rat (p + q)) ≤ 2 * (valSize (.rat p) + valSize (.rat q)) + 6 := by
+  have hpd : (p.den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr p.den_nz
+  have hqd : (q.den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr q.den_nz
   have hpq : ((p + q).num : ℚ) / ((p + q).den : ℚ) =
       ((p.num : ℚ) * (q.den : ℚ) + (q.num : ℚ) * (p.den : ℚ)) / ((p.den : ℚ) * (q.den : ℚ)) := by
     rw [Rat.num_div_den (p + q)]
-    have hp := Rat.num_div_den p
-    have hq := Rat.num_div_den q
-    have hpd : (p.den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr p.den_nz
-    have hqd : (q.den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr q.den_nz
-    conv_lhs => rw [← hp, ← hq]
-    field_simp
+    conv_lhs => rw [← Rat.num_div_den p, ← Rat.num_div_den q]
+    rw [div_add_div _ _ hpd hqd, mul_comm (p.den : ℚ) (q.num : ℚ)]
   have hcross_q : ((p + q).num : ℚ) * ((p.den : ℚ) * (q.den : ℚ)) =
-      ((p.num : ℚ) * (q.den : ℚ) + (q.num : ℚ) * (p.den : ℚ)) * ((p + q).den : ℚ) := by
-    have h1 : ((p + q).den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (p + q).den_nz
-    have h2 : (p.den : ℚ) * (q.den : ℚ) ≠ 0 :=
-      mul_ne_zero (Nat.cast_ne_zero.mpr p.den_nz) (Nat.cast_ne_zero.mpr q.den_nz)
-    exact (div_eq_div_iff h1 h2).mp hpq
+      ((p.num : ℚ) * (q.den : ℚ) + (q.num : ℚ) * (p.den : ℚ)) * ((p + q).den : ℚ) :=
+    (div_eq_div_iff (Nat.cast_ne_zero.mpr (p + q).den_nz) (mul_ne_zero hpd hqd)).mp hpq
   have hcross_z : (p + q).num * (p.den * q.den : ℤ) =
       (p.num * q.den + q.num * p.den) * (p + q).den := by exact_mod_cast hcross_q
   have hcross_n : (p + q).num.natAbs * (p.den * q.den) =
       (p.num * q.den + q.num * p.den).natAbs * (p + q).den := by
     have h := congrArg Int.natAbs hcross_z
-    simpa [Int.natAbs_mul] using h
+    rwa [Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_natCast, Int.natAbs_natCast,
+      Int.natAbs_natCast] at h
   have hden : (p + q).den ≤ p.den * q.den := by
     have hdvd : (p + q).den ∣ (p + q).num.natAbs * (p.den * q.den) :=
-      ⟨(p.num * q.den + q.num * p.den).natAbs, by linarith⟩
-    have hdvd2 : (p + q).den ∣ p.den * q.den := (p + q).reduced.symm.dvd_of_dvd_mul_left hdvd
-    exact Nat.le_of_dvd (Nat.mul_pos (Nat.pos_of_ne_zero p.den_nz) (Nat.pos_of_ne_zero q.den_nz)) hdvd2
+      ⟨(p.num * q.den + q.num * p.den).natAbs, by rw [Nat.mul_comm (p + q).den]; exact hcross_n⟩
+    exact Nat.le_of_dvd (Nat.mul_pos (Nat.pos_of_ne_zero p.den_nz) (Nat.pos_of_ne_zero q.den_nz))
+      ((p + q).reduced.symm.dvd_of_dvd_mul_left hdvd)
   have hnum : (p + q).num.natAbs ≤ p.num.natAbs * q.den + q.num.natAbs * p.den := by
     have hd : (p + q).num.natAbs ≤ (p.num * q.den + q.num * p.den).natAbs := by
       by_cases hzero : (p.num * q.den + q.num * p.den).natAbs = 0
-      · rw [hzero, zero_mul] at hcross_n
-        have hpos : p.den * q.den ≠ 0 := Nat.mul_ne_zero p.den_nz q.den_nz
-        have : (p + q).num.natAbs = 0 := (Nat.mul_eq_zero.mp hcross_n).resolve_right hpos
-        omega
-      · have hdvd : (p + q).num.natAbs ∣ (p.num * q.den + q.num * p.den).natAbs * (p + q).den :=
-          ⟨p.den * q.den, by linarith⟩
-        have hdvd2 : (p + q).num.natAbs ∣ (p.num * q.den + q.num * p.den).natAbs :=
-          (p + q).reduced.dvd_of_dvd_mul_right hdvd
-        exact Nat.le_of_dvd (Nat.pos_of_ne_zero hzero) hdvd2
+      · rw [hzero, Nat.zero_mul] at hcross_n
+        rw [(Nat.mul_eq_zero.mp hcross_n).resolve_right (Nat.mul_ne_zero p.den_nz q.den_nz)]
+        exact Nat.zero_le _
+      · exact Nat.le_of_dvd (Nat.pos_of_ne_zero hzero)
+          ((p + q).reduced.dvd_of_dvd_mul_right ⟨p.den * q.den, hcross_n.symm⟩)
     have htri := Int.natAbs_add_le (p.num * q.den) (q.num * p.den)
-    simp only [Int.natAbs_mul, Int.natAbs_natCast] at htri
-    omega
+    rw [Int.natAbs_mul, Int.natAbs_mul, Int.natAbs_natCast, Int.natAbs_natCast] at htri
+    exact Nat.le_trans hd htri
   have hlogN : Nat.log2 (p + q).num.natAbs ≤
-      max (Nat.log2 (p.num.natAbs * q.den)) (Nat.log2 (q.num.natAbs * p.den)) + 1 :=
-    (log2_mono hnum).trans (log2_add_le _ _)
-  have hlogM1 := log2_mul_le p.num.natAbs q.den
-  have hlogM2 := log2_mul_le q.num.natAbs p.den
-  have hlogD : Nat.log2 (p + q).den ≤ Nat.log2 p.den + Nat.log2 q.den + 1 :=
-    (log2_mono hden).trans (log2_mul_le _ _)
-  simp only [valSize]; omega
+      max (Nat.log2 p.num.natAbs + Nat.log2 q.den + 1)
+        (Nat.log2 q.num.natAbs + Nat.log2 p.den + 1) + 1 :=
+    ((log2_mono hnum).trans (log2_add_le _ _)).trans
+      (Nat.add_le_add_right (max_le_max (log2_mul_le _ _) (log2_mul_le _ _)) 1)
+  exact rat_valSize_arith hlogN ((log2_mono hden).trans (log2_mul_le _ _))
 
 /-- Elementary non-recursive operations supported by `LutzProg`. -/
 inductive LutzPrim : Type where
@@ -1013,60 +1030,48 @@ def decodeProg (k : ℕ) : LutzProg :=
     | _ => .id
 termination_by k
 decreasing_by
-  all_goals
-    have hq : k / 9 < k := Nat.div_lt_self (by omega) (by omega)
-    have h1 := Nat.unpair_left_le (k / 9)
-    have h2 := Nat.unpair_right_le (k / 9)
-    have h3 := Nat.unpair_left_le (Nat.unpair (k / 9)).2
-    have h4 := Nat.unpair_right_le (Nat.unpair (k / 9)).2
-    omega
+  all_goals with_reducible first
+    | exact (unpair_lt_of_lt (div9_lt ‹_›)).1
+    | exact (unpair_lt_of_lt (div9_lt ‹_›)).2
+    | exact (unpair_lt_of_lt (unpair_lt_of_lt (div9_lt ‹_›)).2).1
+    | exact (unpair_lt_of_lt (unpair_lt_of_lt (div9_lt ‹_›)).2).2
 
 /-- Round-trip law `decodeProg (encodeProg P) = P`. -/
 @[simp] theorem decodeProg_encodeProg (P : LutzProg) : decodeProg (encodeProg P) = P := by
   induction P with
-  | id => unfold decodeProg; simp [encodeProg]
-  | query => unfold decodeProg; simp [encodeProg]
-  | simTable => unfold decodeProg; simp [encodeProg]
+  | id => unfold decodeProg; rfl
+  | query => unfold decodeProg; rfl
+  | simTable => unfold decodeProg; rfl
   | constVal v =>
     unfold decodeProg
-    have hdiv : (9 * encodeVal v + 1) / 9 = encodeVal v := by omega
-    have hmod : (9 * encodeVal v + 1) % 9 = 1 := by omega
-    simp [encodeProg, hdiv, hmod]
+    have hdm := mul_add_div_mod (x := encodeVal v) (r := 1) (m := 9) (by decide)
+    simp only [encodeProg, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2, decodeVal_encodeVal]
   | prim op =>
     unfold decodeProg
-    have hdiv : (9 * encodePrim op + 2) / 9 = encodePrim op := by omega
-    have hmod : (9 * encodePrim op + 2) % 9 = 2 := by omega
-    simp [encodeProg, hdiv, hmod]
+    have hdm := mul_add_div_mod (x := encodePrim op) (r := 2) (m := 9) (by decide)
+    simp only [encodeProg, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2, decodePrim_encodePrim]
   | comp P Q ihP ihQ =>
     conv_lhs => unfold decodeProg
-    have hne : 9 * Nat.pair (encodeProg P) (encodeProg Q) + 3 ≠ 0 := by omega
-    have hdiv : (9 * Nat.pair (encodeProg P) (encodeProg Q) + 3) / 9 =
-        Nat.pair (encodeProg P) (encodeProg Q) := by omega
-    have hmod : (9 * Nat.pair (encodeProg P) (encodeProg Q) + 3) % 9 = 3 := by omega
-    simp only [encodeProg, hne, ↓reduceIte, hdiv, hmod, Nat.unpair_pair, ihP, ihQ]
+    have hdm := mul_add_div_mod (x := Nat.pair (encodeProg P) (encodeProg Q)) (r := 3) (m := 9)
+      (by decide)
+    simp only [encodeProg, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2, Nat.unpair_pair, ihP, ihQ]
   | mkPair P Q ihP ihQ =>
     conv_lhs => unfold decodeProg
-    have hne : 9 * Nat.pair (encodeProg P) (encodeProg Q) + 4 ≠ 0 := by omega
-    have hdiv : (9 * Nat.pair (encodeProg P) (encodeProg Q) + 4) / 9 =
-        Nat.pair (encodeProg P) (encodeProg Q) := by omega
-    have hmod : (9 * Nat.pair (encodeProg P) (encodeProg Q) + 4) % 9 = 4 := by omega
-    simp only [encodeProg, hne, ↓reduceIte, hdiv, hmod, Nat.unpair_pair, ihP, ihQ]
+    have hdm := mul_add_div_mod (x := Nat.pair (encodeProg P) (encodeProg Q)) (r := 4) (m := 9)
+      (by decide)
+    simp only [encodeProg, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2, Nat.unpair_pair, ihP, ihQ]
   | ite C T F ihC ihT ihF =>
     conv_lhs => unfold decodeProg
-    have hne : 9 * Nat.pair (encodeProg C) (Nat.pair (encodeProg T) (encodeProg F)) + 5 ≠ 0 := by
-      omega
-    have hdiv : (9 * Nat.pair (encodeProg C) (Nat.pair (encodeProg T) (encodeProg F)) + 5) / 9 =
-        Nat.pair (encodeProg C) (Nat.pair (encodeProg T) (encodeProg F)) := by omega
-    have hmod : (9 * Nat.pair (encodeProg C) (Nat.pair (encodeProg T) (encodeProg F)) + 5) % 9 = 5 :=
-      by omega
-    simp only [encodeProg, hne, ↓reduceIte, hdiv, hmod, Nat.unpair_pair, ihC, ihT, ihF]
+    have hdm := mul_add_div_mod
+      (x := Nat.pair (encodeProg C) (Nat.pair (encodeProg T) (encodeProg F))) (r := 5) (m := 9)
+      (by decide)
+    simp only [encodeProg, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2, Nat.unpair_pair,
+      ihC, ihT, ihF]
   | iter C S ihC ihS =>
     conv_lhs => unfold decodeProg
-    have hne : 9 * Nat.pair (encodeProg C) (encodeProg S) + 6 ≠ 0 := by omega
-    have hdiv : (9 * Nat.pair (encodeProg C) (encodeProg S) + 6) / 9 =
-        Nat.pair (encodeProg C) (encodeProg S) := by omega
-    have hmod : (9 * Nat.pair (encodeProg C) (encodeProg S) + 6) % 9 = 6 := by omega
-    simp only [encodeProg, hne, ↓reduceIte, hdiv, hmod, Nat.unpair_pair, ihC, ihS]
+    have hdm := mul_add_div_mod (x := Nat.pair (encodeProg C) (encodeProg S)) (r := 6) (m := 9)
+      (by decide)
+    simp only [encodeProg, Nat.succ_ne_zero, ↓reduceIte, hdm.1, hdm.2, Nat.unpair_pair, ihC, ihS]
 
 /-- Outcome of evaluating a `LutzProg` against a partial oracle `O : Word → Option Bool`. -/
 inductive EvalRes : Type where
@@ -1090,27 +1095,24 @@ private theorem decodeSimArgs_valSize_lt {v : LutzVal} {code : ℕ} {tbl : List 
   cases v with
   | pair v1 v2 =>
     cases v1 with
-    | nat _ =>
+    | nat n1 =>
       cases v2 with
       | pair v3 v4 =>
         cases v3 with
-        | list _ =>
+        | list l =>
           cases v4 with
           | pair av' v5 =>
             cases v5 with
-            | nat _ =>
-              simp only [decodeSimArgs, Option.some.injEq, Prod.mk.injEq] at h
-              rcases h with ⟨_, _, rfl, _⟩
-              have h1 := valSize_pos (.list ‹_›)
-              have h2 := valSize_pos (.nat ‹_›)
-              have h3 := valSize_pos (.nat ‹_›)
-              simp only [valSize] at h1 h2 h3 ⊢; omega
-            | _ => simp [decodeSimArgs] at h
-          | _ => simp [decodeSimArgs] at h
-        | _ => simp [decodeSimArgs] at h
-      | _ => simp [decodeSimArgs] at h
-    | _ => simp [decodeSimArgs] at h
-  | _ => simp [decodeSimArgs] at h
+            | nat n2 =>
+              rcases Prod.mk.inj (Option.some.inj h) with ⟨rfl, rfl, rfl, rfl⟩
+              exact simArgs_size_arith (valSize_pos (.nat n1)) (valSize_pos (.list tbl))
+                (valSize_pos (.nat bud))
+            | _ => cases h
+          | _ => cases h
+        | _ => cases h
+      | _ => cases h
+    | _ => cases h
+  | _ => cases h
 
 mutual
   /-- Budget-clocked operational evaluator for `LutzProg` with partial oracle `O`, returning
@@ -1171,6 +1173,12 @@ mutual
             | some (.need q, _) => .pair (.nat 2) (.word q)
           some (.done resVal, g - (bud + 4))
         else none
+  termination_by g _ _ => g
+  decreasing_by
+    all_goals with_reducible first
+      | exact Nat.lt_succ_self _
+      | exact min_lt_succ _ _
+      | exact Nat.lt_succ_of_le (Nat.le_trans (Nat.le_add_right _ 4) ‹_›)
 
   /-- Iterates `stepP` `n` times under strictly decreasing budget. -/
   def evalIter (O : Word → Option Bool) : ℕ → ℕ → LutzProg → LutzVal → Option (EvalRes × ℕ)
@@ -1181,6 +1189,11 @@ mutual
       | none => none
       | some (.need q, g₁) => some (.need q, g₁)
       | some (.done w, g₁) => evalIter O (min g₁ g) n stepP w
+  termination_by g _ _ _ => g
+  decreasing_by
+    all_goals with_reducible first
+      | exact Nat.lt_succ_self _
+      | exact min_lt_succ _ _
 end
 
 /-- Convenience runner returning the output `LutzVal` against a total oracle `A`. -/
@@ -1213,6 +1226,93 @@ def runRat (A : Oracle) (g : ℕ) (P : LutzProg) (x : Word) : Option ℚ :=
   | some (.rat q) => some q
   | _ => none
 
+section EvalHelpers
+private theorem some_snd_eq {α β : Type} {a a' : α} {b b' : β}
+    (h : some (a, b) = some (a', b')) : b = b' := (Prod.mk.inj (Option.some.inj h)).2
+private theorem no_done_eq_need {v : LutzVal} {q : Word} {r₁ r₂ : ℕ}
+    (h : some (EvalRes.done v, r₁) = some (EvalRes.need q, r₂)) : False :=
+  EvalRes.noConfusion (Prod.mk.inj (Option.some.inj h)).1
+private theorem ite_some_eq {p : Prop} [Decidable p] {α : Type} {a b : α}
+    (h : (if p then some a else none) = some b) : p ∧ a = b := by
+  by_cases hp : p <;> simp only [hp, ↓reduceIte] at h
+  · exact ⟨hp, Option.some.inj h⟩
+  · cases h
+private theorem ite_some_lt_succ {c g₀ r : ℕ} {a b : EvalRes}
+    (h : (if c ≤ g₀ then some (a, g₀ - c) else none) = some (b, r)) : r < g₀ + 1 :=
+  (Prod.mk.inj (ite_some_eq h).2).2 ▸ Nat.lt_succ_of_le (Nat.sub_le g₀ c)
+private theorem ite_some_shift {c g₀ k r : ℕ} {a b : EvalRes}
+    (h : (if c ≤ g₀ then some (a, g₀ - c) else none) = some (b, r)) :
+    (if c ≤ g₀ + k then some (a, g₀ + k - c) else none) = some (b, r + k) := by
+  rcases ite_some_eq h with ⟨hle, hEq⟩; rcases Prod.mk.inj hEq with ⟨rfl, rfl⟩
+  simp only [Nat.le_trans hle (Nat.le_add_right _ _), ↓reduceIte, Nat.sub_add_comm hle]
+private theorem min_eq_left_lt {a b : ℕ} (h : a < b) : min a b = a := Nat.min_eq_left (Nat.le_of_lt h)
+private theorem min_add_eq_left_lt {a b : ℕ} (h : a < b) (k : ℕ) : min (a + k) (b + k) = a + k :=
+  Nat.min_eq_left (Nat.add_le_add_right (Nat.le_of_lt h) k)
+private theorem size_cost_le {c g₂ g₀ v : ℕ} (hle : c ≤ g₂) (hg2 : g₂ ≤ g₀) :
+    c ≤ v + (g₀ + 1 - (g₂ - c)) :=
+  Nat.le_trans (Nat.le_trans (Nat.le_of_eq (Nat.sub_sub_self hle).symm)
+    (Nat.sub_le_sub_right (Nat.le_trans hg2 (Nat.le_succ g₀)) _)) (Nat.le_add_left _ _)
+private theorem size_need_le {s v g₀ g1 : ℕ} (h : s ≤ v + (g₀ - g1)) : s ≤ v + (g₀ + 1 - g1) :=
+  Nat.le_trans h (Nat.add_le_add_left (Nat.sub_le_sub_right (Nat.le_succ g₀) g1) v)
+private theorem size_chain_le {s1 s2 v g₀ g1 r : ℕ} (h1 : s1 ≤ v + (g₀ - g1))
+    (h2 : s2 ≤ s1 + (g1 - r)) (hg1 : g1 ≤ g₀) (hr : r ≤ g1) : s2 ≤ v + (g₀ + 1 - r) := by
+  have h := Nat.le_trans h2 (Nat.add_le_add_right h1 (g1 - r))
+  rw [Nat.add_assoc, ← Nat.add_sub_assoc hr, Nat.sub_add_cancel hg1] at h
+  exact Nat.le_trans h (Nat.add_le_add_left (Nat.sub_le_sub_right (Nat.le_succ g₀) r) v)
+private theorem size_skip_le {s2 v g₀ g1 r : ℕ} (h2 : s2 ≤ v + (g1 - r)) (hg1 : g1 ≤ g₀) :
+    s2 ≤ v + (g₀ + 1 - r) :=
+  Nat.le_trans h2 (Nat.add_le_add_left (Nat.sub_le_sub_right (Nat.le_trans hg1 (Nat.le_succ g₀)) r) v)
+private theorem simTable_res_le {av v s bud rsim g₀ k : ℕ} (hvs : av + 5 ≤ v)
+    (hle : bud + 4 ≤ g₀) (hs : s ≤ av + (bud - rsim)) (hk : k ≤ 3) :
+    s + k ≤ v + (g₀ + 1 - (g₀ - (bud + 4))) := by
+  have hd : g₀ + 1 - (g₀ - (bud + 4)) = bud + 5 := by
+    rw [Nat.succ_sub (Nat.sub_le _ _), Nat.sub_sub_self hle]
+  rw [hd]; omega
+private theorem qbound_fail {qs : List Word} {v g₀ : ℕ} {e : Option (EvalRes × ℕ)}
+    (hl : qs.length ≤ g₀) (hm : ∀ q ∈ qs, q.length < v + g₀) (he : e = none) :
+    qs.length ≤ g₀ + 1 ∧ (∀ res r, e = some (res, r) → qs.length ≤ g₀ + 1 - r) ∧
+    (∀ q ∈ qs, q.length < v + (g₀ + 1)) :=
+  ⟨Nat.le_trans hl (Nat.le_succ _), (fun _ _ h => nomatch he.symm.trans h),
+   fun q hq => Nat.lt_succ_of_lt (hm q hq)⟩
+private theorem qbound_pause {qs : List Word} {v g₀ g1 : ℕ} {r1 : EvalRes} {e : Option (EvalRes × ℕ)}
+    (hl : qs.length ≤ g₀) (hr : qs.length ≤ g₀ - g1) (hm : ∀ q ∈ qs, q.length < v + g₀)
+    (he : e = some (r1, g1)) :
+    qs.length ≤ g₀ + 1 ∧ (∀ res r, e = some (res, r) → qs.length ≤ g₀ + 1 - r) ∧
+    (∀ q ∈ qs, q.length < v + (g₀ + 1)) :=
+  ⟨Nat.le_trans hl (Nat.le_succ _), fun _ _ h =>
+    some_snd_eq (he.symm.trans h) ▸ Nat.le_trans hr (Nat.sub_le_sub_right (Nat.le_succ _) _),
+   fun q hq => Nat.lt_succ_of_lt (hm q hq)⟩
+private theorem qbound_append {qs1 qs2 : List Word} {v v2 g₀ g1 : ℕ}
+    (hr1 : qs1.length ≤ g₀ - g1) (hm1 : ∀ q ∈ qs1, q.length < v + g₀)
+    (hl2 : qs2.length ≤ g1) (hm2 : ∀ q ∈ qs2, q.length < v2 + g1)
+    (hg1 : g1 ≤ g₀) (hv2 : v2 ≤ v + (g₀ - g1)) :
+    (qs1 ++ qs2).length ≤ g₀ + 1 ∧ (∀ q ∈ qs1 ++ qs2, q.length < v + (g₀ + 1)) := by
+  refine ⟨by rw [List.length_append]
+             exact Nat.le_trans (Nat.add_le_add hr1 hl2)
+               (Nat.le_trans (Nat.le_of_eq (Nat.sub_add_cancel hg1)) (Nat.le_succ _)),
+          fun q hq => ?_⟩
+  rcases List.mem_append.mp hq with hq | hq
+  · exact Nat.lt_succ_of_lt (hm1 q hq)
+  · have h1 := Nat.lt_of_lt_of_le (hm2 q hq) (Nat.add_le_add_right hv2 g1)
+    rw [Nat.add_assoc, Nat.sub_add_cancel hg1] at h1; exact Nat.lt_succ_of_lt h1
+private theorem qbound_rem_append {qs1 qs2 : List Word} {g₀ g1 r : ℕ}
+    (hr1 : qs1.length ≤ g₀ - g1) (hr2 : qs2.length ≤ g1 - r) (hg1 : g1 ≤ g₀) (hr : r ≤ g1) :
+    (qs1 ++ qs2).length ≤ g₀ + 1 - r := by
+  rw [List.length_append]
+  have h := Nat.add_le_add hr1 hr2
+  rw [← Nat.add_sub_assoc hr, Nat.sub_add_cancel hg1] at h
+  exact Nat.le_trans h (Nat.sub_le_sub_right (Nat.le_succ _) _)
+private theorem qbound_seq {qs1 qs2 : List Word} {v v2 g₀ g1 : ℕ} {e₁ e₂ : Option (EvalRes × ℕ)}
+    (hr1 : qs1.length ≤ g₀ - g1) (hm1 : ∀ q ∈ qs1, q.length < v + g₀)
+    (hl2 : qs2.length ≤ g1) (hr2 : ∀ res r, e₂ = some (res, r) → qs2.length ≤ g1 - r)
+    (hm2 : ∀ q ∈ qs2, q.length < v2 + g1) (hg1 : g1 ≤ g₀) (hv2 : v2 ≤ v + (g₀ - g1))
+    (heq : e₁ = e₂) (hrem : ∀ res r, e₂ = some (res, r) → r ≤ g1) :
+    (qs1 ++ qs2).length ≤ g₀ + 1 ∧ (∀ res r, e₁ = some (res, r) → (qs1 ++ qs2).length ≤ g₀ + 1 - r) ∧
+    (∀ q ∈ qs1 ++ qs2, q.length < v + (g₀ + 1)) :=
+  have ha := qbound_append hr1 hm1 hl2 hm2 hg1 hv2
+  ⟨ha.1, fun res r h => qbound_rem_append hr1 (hr2 res r (heq ▸ h)) hg1 (hrem res r (heq ▸ h)), ha.2⟩
+end EvalHelpers
+
 private theorem eval_rem_le_mutual :
     ∀ g : ℕ,
       (∀ O P v res r, evalProg O g P v = some (res, r) → r < g) ∧
@@ -1223,99 +1323,75 @@ private theorem eval_rem_le_mutual :
     constructor
     · intro O P v res r he
       cases g with
-      | zero => simp [evalProg] at he
+      | zero => simp only [evalProg] at he; cases he
       | succ g₀ =>
-        have ihP := (ih g₀ (by omega)).1
+        have ihP := (ih g₀ (Nat.lt_succ_self g₀)).1
         cases P with
-        | id => simp only [evalProg, Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
-        | constVal _ | prim _ =>
-          simp only [evalProg] at he; split_ifs at he with hle
-          simp only [Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
+        | id => simp only [evalProg] at he; exact some_snd_eq he ▸ Nat.lt_succ_self g₀
+        | constVal _ | prim _ => simp only [evalProg] at he; exact ite_some_lt_succ he
         | query =>
           cases v with
           | word q0 =>
             simp only [evalProg] at he
-            cases ho : O q0 <;>
-              (simp only [ho, Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega)
-          | _ => simp [evalProg] at he
+            cases ho : O q0 <;> (rw [ho] at he; exact some_snd_eq he ▸ Nat.lt_succ_self g₀)
+          | _ => simp only [evalProg] at he; cases he
         | simTable =>
           simp only [evalProg] at he
-          cases hd : decodeSimArgs v with
-          | none => simp [hd] at he
-          | some t =>
-            rcases t with ⟨code, tbl, av, bud⟩; simp only [hd] at he
-            split_ifs at he with hle
-            simp only [Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
+          rcases hd : decodeSimArgs v with _ | ⟨_, _, _, _⟩
+          · rw [hd] at he; cases he
+          · rw [hd] at he; exact ite_some_lt_succ he
         | comp P Q =>
           simp only [evalProg] at he
-          cases h1 : evalProg O g₀ P v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := ihP O P v r1 g1 h1
-            cases r1 with
-            | need _ => simp only [Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
-            | done w => have h2 := (ih (min g1 g₀) (by omega)).1 O Q w res r he; omega
+          rcases h1 : evalProg O g₀ P v with _ | ⟨w | _, g1⟩ <;> rw [h1] at he
+          · cases he
+          · exact Nat.lt_trans ((ih _ (min_lt_succ g1 g₀)).1 O Q w res r he) (min_lt_succ g1 g₀)
+          · exact some_snd_eq he ▸ Nat.lt_succ_of_lt (ihP O P v _ g1 h1)
         | mkPair P Q =>
           simp only [evalProg] at he
-          cases h1 : evalProg O g₀ P v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := ihP O P v r1 g1 h1
-            cases r1 with
-            | need _ => simp only [Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
-            | done a =>
-              cases h2 : evalProg O (min g1 g₀) Q v with
-              | none => simp [h2] at he
-              | some p2 =>
-                rcases p2 with ⟨r2, g2⟩; simp only [h2] at he
-                have hg2 := (ih (min g1 g₀) (by omega)).1 O Q v r2 g2 h2
-                cases r2 with
-                | need _ => simp only [Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
-                | done b =>
-                  dsimp only at he; split_ifs at he with hle
-                  simp only [Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
+          rcases h1 : evalProg O g₀ P v with _ | ⟨a | _, g1⟩ <;> rw [h1] at he
+          · cases he
+          · dsimp only at he
+            rcases h2 : evalProg O (min g1 g₀) Q v with _ | ⟨b | _, g2⟩ <;> rw [h2] at he
+            · cases he
+            · dsimp only at he
+              exact Nat.lt_trans (ite_some_lt_succ he)
+                (Nat.lt_of_le_of_lt ((ih _ (min_lt_succ g1 g₀)).1 O Q v _ g2 h2) (min_lt_succ g1 g₀))
+            · exact some_snd_eq he ▸
+                Nat.lt_trans ((ih _ (min_lt_succ g1 g₀)).1 O Q v _ g2 h2) (min_lt_succ g1 g₀)
+          · exact some_snd_eq he ▸ Nat.lt_succ_of_lt (ihP O P v _ g1 h1)
         | ite C T F =>
           simp only [evalProg] at he
-          cases h1 : evalProg O g₀ C v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := ihP O C v r1 g1 h1
-            cases r1 with
-            | need _ => simp only [Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
-            | done val =>
-              cases val with
-              | bool b =>
-                cases b
-                · have h2 := (ih (min g1 g₀) (by omega)).1 O F v res r he; omega
-                · have h2 := (ih (min g1 g₀) (by omega)).1 O T v res r he; omega
-              | _ => simp at he
+          rcases h1 : evalProg O g₀ C v with _ | ⟨val | _, g1⟩ <;> rw [h1] at he
+          · cases he
+          · cases val with
+            | bool b =>
+              cases b <;> exact Nat.lt_trans
+                ((ih _ (min_lt_succ g1 g₀)).1 O _ v res r he) (min_lt_succ g1 g₀)
+            | _ => cases he
+          · exact some_snd_eq he ▸ Nat.lt_succ_of_lt (ihP O C v _ g1 h1)
         | iter C S =>
           simp only [evalProg] at he
-          cases h1 : evalProg O g₀ C v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := ihP O C v r1 g1 h1
-            cases r1 with
-            | need _ => simp only [Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
-            | done val =>
-              cases val with
-              | nat n => have h2 := (ih (min g1 g₀) (by omega)).2 O n S v res r he; omega
-              | _ => simp at he
+          rcases h1 : evalProg O g₀ C v with _ | ⟨val | _, g1⟩ <;> rw [h1] at he
+          · cases he
+          · cases val with
+            | nat n =>
+              exact Nat.lt_of_le_of_lt ((ih _ (min_lt_succ g1 g₀)).2 O n S v res r he)
+                (min_lt_succ g1 g₀)
+            | _ => cases he
+          · exact some_snd_eq he ▸ Nat.lt_succ_of_lt (ihP O C v _ g1 h1)
     · intro O n S v res r he
       cases n with
-      | zero => simp only [evalIter, Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
+      | zero => simp only [evalIter] at he; exact Nat.le_of_eq (some_snd_eq he).symm
       | succ n₀ =>
         cases g with
-        | zero => simp [evalIter] at he
+        | zero => simp only [evalIter] at he; cases he
         | succ g₀ =>
           simp only [evalIter] at he
-          cases h1 : evalProg O g₀ S v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := (ih g₀ (by omega)).1 O S v r1 g1 h1
-            cases r1 with
-            | need _ => simp only [Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨_, rfl⟩; omega
-            | done w => have h2 := (ih (min g1 g₀) (by omega)).2 O n₀ S w res r he; omega
+          rcases h1 : evalProg O g₀ S v with _ | ⟨w | _, g1⟩ <;> rw [h1] at he
+          · cases he
+          · exact Nat.le_of_lt (Nat.lt_of_le_of_lt
+              ((ih _ (min_lt_succ g1 g₀)).2 O n₀ S w res r he) (min_lt_succ g1 g₀))
+          · exact some_snd_eq he ▸ Nat.le_of_lt (Nat.lt_succ_of_lt ((ih g₀ (Nat.lt_succ_self g₀)).1 O S v _ g1 h1))
 
 /-- Every successful `evalProg` strictly consumes at least `1` unit of budget. -/
 theorem evalProg_rem_lt {O g P v res r} (h : evalProg O g P v = some (res, r)) : r < g :=
@@ -1337,153 +1413,86 @@ private theorem eval_shift_mutual :
     constructor
     · intro O P v res r k he
       cases g with
-      | zero => simp [evalProg] at he
+      | zero => simp only [evalProg] at he; cases he
       | succ g₀ =>
-        have hadd : g₀ + 1 + k = (g₀ + k) + 1 := by omega
-        rw [hadd]; have ihP := (ih g₀ (by omega)).1
+        rw [Nat.succ_add]; have ihP := (ih g₀ (Nat.lt_succ_self g₀)).1
         cases P with
-        | id =>
-          simp only [evalProg, Option.some.injEq, Prod.mk.injEq] at he ⊢
-          rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
-        | constVal c =>
-          simp only [evalProg] at he ⊢; split_ifs at he with hle
-          have hle' : valSize c ≤ g₀ + k := by omega
-          simp only [hle', ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at he ⊢
-          rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, by omega⟩
-        | prim op =>
-          simp only [evalProg] at he ⊢; split_ifs at he with hle
-          have hle' : valSize (evalPrim op v) ≤ g₀ + k := by omega
-          simp only [hle', ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at he ⊢
-          rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, by omega⟩
+        | id => simp only [evalProg] at he ⊢; rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; rfl
+        | constVal _ | prim _ => simp only [evalProg] at he ⊢; exact ite_some_shift he
         | query =>
           cases v with
           | word q0 =>
             simp only [evalProg] at he ⊢
             cases ho : O q0 <;>
-              (simp only [ho, Option.some.injEq, Prod.mk.injEq] at he ⊢
-               rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩)
-          | _ => simp [evalProg] at he
+              (simp only [ho] at he ⊢; rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; rfl)
+          | _ => simp only [evalProg] at he; cases he
         | simTable =>
           simp only [evalProg] at he ⊢
-          cases hd : decodeSimArgs v with
-          | none => simp [hd] at he
-          | some t =>
-            rcases t with ⟨code, tbl, av, bud⟩; simp only [hd] at he ⊢
-            split_ifs at he with hle
-            have hle' : bud + 4 ≤ g₀ + k := by omega
-            simp only [hle', ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at he ⊢
-            rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, by omega⟩
+          rcases hd : decodeSimArgs v with _ | ⟨_, _, _, _⟩
+          · simp only [hd] at he; cases he
+          · simp only [hd] at he ⊢; exact ite_some_shift he
         | comp P Q =>
           simp only [evalProg] at he ⊢
-          cases h1 : evalProg O g₀ P v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := evalProg_rem_lt h1
-            rw [ihP O P v r1 g1 k h1]
-            cases r1 with
-            | need _ =>
-              simp only [Option.some.injEq, Prod.mk.injEq] at he ⊢
-              rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
-            | done w =>
-              dsimp only at he ⊢
-              have hm1 : min g1 g₀ = g1 := by omega
-              have hm2 : min (g1 + k) (g₀ + k) = g1 + k := by omega
-              rw [hm1] at he; rw [hm2]; exact (ih g1 (by omega)).1 O Q w res r k he
+          rcases h1 : evalProg O g₀ P v with _ | ⟨w | _, g1⟩
+          · rw [h1] at he; cases he
+          · rw [h1] at he; have hg1 := evalProg_rem_lt h1; rw [ihP O P v _ g1 k h1]
+            dsimp only at he ⊢; rw [min_eq_left_lt hg1] at he; rw [min_add_eq_left_lt hg1 k]
+            exact (ih g1 (Nat.lt_succ_of_lt hg1)).1 O Q w res r k he
+          · rw [h1] at he; rw [ihP O P v _ g1 k h1]
+            rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; rfl
         | mkPair P Q =>
           simp only [evalProg] at he ⊢
-          cases h1 : evalProg O g₀ P v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := evalProg_rem_lt h1
-            rw [ihP O P v r1 g1 k h1]
-            cases r1 with
-            | need _ =>
-              simp only [Option.some.injEq, Prod.mk.injEq] at he ⊢
-              rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
-            | done a =>
-              dsimp only at he ⊢
-              have hm1 : min g1 g₀ = g1 := by omega
-              have hm1' : min (g1 + k) (g₀ + k) = g1 + k := by omega
-              rw [hm1] at he; rw [hm1']
-              cases h2 : evalProg O g1 Q v with
-              | none => simp [h2] at he
-              | some p2 =>
-                rcases p2 with ⟨r2, g2⟩; simp only [h2] at he
-                rw [(ih g1 (by omega)).1 O Q v r2 g2 k h2]
-                cases r2 with
-                | need _ =>
-                  simp only [Option.some.injEq, Prod.mk.injEq] at he ⊢
-                  rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
-                | done b =>
-                  dsimp only at he ⊢; split_ifs at he with hle
-                  have hle' : valSize a + valSize b + 1 ≤ g2 + k := by omega
-                  simp only [hle', ↓reduceIte, Option.some.injEq, Prod.mk.injEq] at he ⊢
-                  rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, by omega⟩
+          rcases h1 : evalProg O g₀ P v with _ | ⟨a | _, g1⟩
+          · rw [h1] at he; cases he
+          · rw [h1] at he; have hg1 := evalProg_rem_lt h1; rw [ihP O P v _ g1 k h1]
+            dsimp only at he ⊢; rw [min_eq_left_lt hg1] at he; rw [min_add_eq_left_lt hg1 k]
+            rcases h2 : evalProg O g1 Q v with _ | ⟨b | _, g2⟩
+            · rw [h2] at he; cases he
+            · rw [h2] at he; rw [(ih g1 (Nat.lt_succ_of_lt hg1)).1 O Q v _ g2 k h2]; exact ite_some_shift he
+            · rw [h2] at he; rw [(ih g1 (Nat.lt_succ_of_lt hg1)).1 O Q v _ g2 k h2]
+              rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; rfl
+          · rw [h1] at he; rw [ihP O P v _ g1 k h1]
+            rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; rfl
         | ite C T F =>
           simp only [evalProg] at he ⊢
-          cases h1 : evalProg O g₀ C v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := evalProg_rem_lt h1
-            rw [ihP O C v r1 g1 k h1]
-            cases r1 with
-            | need _ =>
-              simp only [Option.some.injEq, Prod.mk.injEq] at he ⊢
-              rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
-            | done val =>
-              have hm1 : min g1 g₀ = g1 := by omega
-              have hm1' : min (g1 + k) (g₀ + k) = g1 + k := by omega
-              cases val with
-              | bool b =>
-                cases b <;> (dsimp only at he ⊢; rw [hm1] at he; rw [hm1'])
-                · exact (ih g1 (by omega)).1 O F v res r k he
-                · exact (ih g1 (by omega)).1 O T v res r k he
-              | _ => simp at he
+          rcases h1 : evalProg O g₀ C v with _ | ⟨val | _, g1⟩
+          · rw [h1] at he; cases he
+          · rw [h1] at he; have hg1 := evalProg_rem_lt h1; rw [ihP O C v _ g1 k h1]
+            cases val with
+            | bool b =>
+              cases b <;> (
+                dsimp only at he ⊢; rw [min_eq_left_lt hg1] at he; rw [min_add_eq_left_lt hg1 k]
+                exact (ih g1 (Nat.lt_succ_of_lt hg1)).1 O _ v res r k he)
+            | _ => cases he
+          · rw [h1] at he; rw [ihP O C v _ g1 k h1]
+            rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; rfl
         | iter C S =>
           simp only [evalProg] at he ⊢
-          cases h1 : evalProg O g₀ C v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := evalProg_rem_lt h1
-            rw [ihP O C v r1 g1 k h1]
-            cases r1 with
-            | need _ =>
-              simp only [Option.some.injEq, Prod.mk.injEq] at he ⊢
-              rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
-            | done val =>
-              have hm1 : min g1 g₀ = g1 := by omega
-              have hm1' : min (g1 + k) (g₀ + k) = g1 + k := by omega
-              cases val with
-              | nat n =>
-                dsimp only at he ⊢; rw [hm1] at he; rw [hm1']
-                exact (ih g1 (by omega)).2 O n S v res r k he
-              | _ => simp at he
+          rcases h1 : evalProg O g₀ C v with _ | ⟨val | _, g1⟩
+          · rw [h1] at he; cases he
+          · rw [h1] at he; have hg1 := evalProg_rem_lt h1; rw [ihP O C v _ g1 k h1]
+            cases val with
+            | nat n =>
+              dsimp only at he ⊢; rw [min_eq_left_lt hg1] at he; rw [min_add_eq_left_lt hg1 k]
+              exact (ih g1 (Nat.lt_succ_of_lt hg1)).2 O n S v res r k he
+            | _ => cases he
+          · rw [h1] at he; rw [ihP O C v _ g1 k h1]
+            rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; rfl
     · intro O n S v res r k he
       cases n with
-      | zero =>
-        simp only [evalIter, Option.some.injEq, Prod.mk.injEq] at he ⊢
-        rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
+      | zero => simp only [evalIter] at he ⊢; rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; rfl
       | succ n₀ =>
         cases g with
-        | zero => simp [evalIter] at he
+        | zero => simp only [evalIter] at he; cases he
         | succ g₀ =>
-          have hadd : g₀ + 1 + k = (g₀ + k) + 1 := by omega
-          rw [hadd]; simp only [evalIter] at he ⊢
-          cases h1 : evalProg O g₀ S v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := evalProg_rem_lt h1
-            rw [(ih g₀ (by omega)).1 O S v r1 g1 k h1]
-            cases r1 with
-            | need _ =>
-              simp only [Option.some.injEq, Prod.mk.injEq] at he ⊢
-              rcases he with ⟨rfl, rfl⟩; exact ⟨rfl, rfl⟩
-            | done w =>
-              dsimp only at he ⊢
-              have hm1 : min g1 g₀ = g1 := by omega
-              have hm1' : min (g1 + k) (g₀ + k) = g1 + k := by omega
-              rw [hm1] at he; rw [hm1']
-              exact (ih g1 (by omega)).2 O n₀ S w res r k he
+          rw [Nat.succ_add]; simp only [evalIter] at he ⊢
+          rcases h1 : evalProg O g₀ S v with _ | ⟨w | _, g1⟩
+          · rw [h1] at he; cases he
+          · rw [h1] at he; have hg1 := evalProg_rem_lt h1; rw [(ih g₀ (Nat.lt_succ_self g₀)).1 O S v _ g1 k h1]
+            dsimp only at he ⊢; rw [min_eq_left_lt hg1] at he; rw [min_add_eq_left_lt hg1 k]
+            exact (ih g1 (Nat.lt_succ_of_lt hg1)).2 O n₀ S w res r k he
+          · rw [h1] at he; rw [(ih g₀ (Nat.lt_succ_self g₀)).1 O S v _ g1 k h1]
+            rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; rfl
 
 /-- Exact budget-slack shift law for `evalProg`. -/
 theorem evalProg_shift {O g P v res r} (k : ℕ) (h : evalProg O g P v = some (res, r)) :
@@ -1499,52 +1508,59 @@ theorem evalIter_shift {O g n S v res r} (k : ℕ) (h : evalIter O g n S v = som
 theorem evalProg_mono {O g₁ g₂ P v res r} (hle : g₁ ≤ g₂)
     (h : evalProg O g₁ P v = some (res, r)) :
     evalProg O g₂ P v = some (res, r + (g₂ - g₁)) := by
-  have heq : g₁ + (g₂ - g₁) = g₂ := by omega
-  simpa [heq] using evalProg_shift (g₂ - g₁) h
+  have hs := evalProg_shift (g₂ - g₁) h
+  rwa [Nat.add_sub_of_le hle] at hs
+
+private theorem runVal_eq_some {A g P v out} (h : runVal A g P v = some out) :
+    ∃ r, evalProg (totalOracle A) g P v = some (.done out, r) := by
+  unfold runVal at h
+  rcases he : evalProg (totalOracle A) g P v with _ | ⟨val | _, r⟩ <;> rw [he] at h
+  · cases h
+  · rcases Option.some.inj h with rfl; exact ⟨r, rfl⟩
+  · cases h
+private theorem runBool_eq_some {A g P x b} (h : runBool A g P x = some b) :
+    ∃ r, evalProg (totalOracle A) g P (.word x) = some (.done (.bool b), r) := by
+  unfold runBool at h
+  rcases hv : runVal A g P (.word x) with _ | v <;> rw [hv] at h
+  · cases h
+  · cases v with | bool _ => rcases Option.some.inj h with rfl; exact runVal_eq_some hv | _ => cases h
+private theorem runRat_eq_some {A g P x q} (h : runRat A g P x = some q) :
+    ∃ r, evalProg (totalOracle A) g P (.word x) = some (.done (.rat q), r) := by
+  unfold runRat at h
+  rcases hv : runVal A g P (.word x) with _ | v <;> rw [hv] at h
+  · cases h
+  · cases v with | rat _ => rcases Option.some.inj h with rfl; exact runVal_eq_some hv | _ => cases h
 
 /-- Budget monotonicity for `runVal`. -/
 theorem runVal_mono {A g₁ g₂ P v out} (hle : g₁ ≤ g₂) (h : runVal A g₁ P v = some out) :
     runVal A g₂ P v = some out := by
-  unfold runVal at h ⊢
-  cases he : evalProg (totalOracle A) g₁ P v with
-  | none => simp [he] at h
-  | some p =>
-    rcases p with ⟨res, r⟩; simp only [he] at h
-    cases res with
-    | need _ => simp at h
-    | done val => simp only [Option.some.injEq] at h; subst h; rw [evalProg_mono hle he]
+  obtain ⟨_, he⟩ := runVal_eq_some h; unfold runVal; rw [evalProg_mono hle he]
 
 /-- Budget monotonicity for `runBool`. -/
 theorem runBool_mono {A g₁ g₂ P x b} (hle : g₁ ≤ g₂) (h : runBool A g₁ P x = some b) :
     runBool A g₂ P x = some b := by
-  unfold runBool at h ⊢
-  cases hv : runVal A g₁ P (.word x) with
-  | none => simp [hv] at h
-  | some val => simp only [hv] at h; rw [runVal_mono hle hv]; exact h
+  obtain ⟨_, he⟩ := runBool_eq_some h; unfold runBool runVal; rw [evalProg_mono hle he]
 
 /-- Budget monotonicity for `runNat`. -/
 theorem runNat_mono {A g₁ g₂ P x n} (hle : g₁ ≤ g₂) (h : runNat A g₁ P x = some n) :
     runNat A g₂ P x = some n := by
   unfold runNat at h ⊢
   cases hv : runVal A g₁ P (.word x) with
-  | none => simp [hv] at h
-  | some val => simp only [hv] at h; rw [runVal_mono hle hv]; exact h
+  | none => rw [hv] at h; cases h
+  | some _ => rw [hv] at h; rwa [runVal_mono hle hv]
 
 /-- Budget monotonicity for `runWord`. -/
 theorem runWord_mono {A g₁ g₂ P x w} (hle : g₁ ≤ g₂) (h : runWord A g₁ P x = some w) :
     runWord A g₂ P x = some w := by
   unfold runWord at h ⊢
   cases hv : runVal A g₁ P (.word x) with
-  | none => simp [hv] at h
-  | some val => simp only [hv] at h; rw [runVal_mono hle hv]; exact h
+  | none => rw [hv] at h; cases h
+  | some _ => rw [hv] at h; rwa [runVal_mono hle hv]
 
 /-- Budget monotonicity for `runRat`. -/
 theorem runRat_mono {A g₁ g₂ P x q} (hle : g₁ ≤ g₂) (h : runRat A g₁ P x = some q) :
     runRat A g₂ P x = some q := by
-  unfold runRat at h ⊢
-  cases hv : runVal A g₁ P (.word x) with
-  | none => simp [hv] at h
-  | some val => simp only [hv] at h; rw [runVal_mono hle hv]; exact h
+  obtain ⟨_, he⟩ := runRat_eq_some h; unfold runRat runVal; rw [evalProg_mono hle he]
 
 /-- Output/query bit-size measure for `EvalRes`. -/
 def resSize : EvalRes → ℕ
@@ -1563,164 +1579,120 @@ private theorem eval_size_bound_mutual :
     constructor
     · intro O P v res r he
       cases g with
-      | zero => simp [evalProg] at he
+      | zero => simp only [evalProg] at he; cases he
       | succ g₀ =>
-        have ihP := (ih g₀ (by omega)).1
+        have ihP := (ih g₀ (Nat.lt_succ_self g₀)).1
         cases P with
         | id =>
-          simp only [evalProg, Option.some.injEq, Prod.mk.injEq] at he
-          rcases he with ⟨rfl, rfl⟩; simp [resSize]
+          simp only [evalProg] at he
+          rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩
+          exact Nat.le_add_right _ _
         | constVal _ | prim _ =>
-          simp only [evalProg] at he; split_ifs at he with hle
-          simp only [Option.some.injEq, Prod.mk.injEq] at he
-          rcases he with ⟨rfl, rfl⟩; simp only [resSize]; omega
+          simp only [evalProg] at he
+          rcases ite_some_eq he with ⟨hle, hEq⟩
+          rcases Prod.mk.inj hEq with ⟨rfl, rfl⟩
+          exact size_cost_le hle (Nat.le_refl g₀)
         | query =>
           cases v with
           | word q0 =>
             simp only [evalProg] at he
-            cases ho : O q0 <;>
-              (simp only [ho, Option.some.injEq, Prod.mk.injEq] at he
-               rcases he with ⟨rfl, rfl⟩; simp only [resSize, valSize]; omega)
-          | _ => simp [evalProg] at he
+            cases ho : O q0
+            · rw [ho] at he; rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩
+              exact Nat.le_add_right _ _
+            · rw [ho] at he; rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩
+              exact Nat.le_trans (valSize_pos (.word q0)) (Nat.le_add_right _ _)
+          | _ => simp only [evalProg] at he; cases he
         | simTable =>
           simp only [evalProg] at he
           cases hd : decodeSimArgs v with
-          | none => simp [hd] at he
+          | none => rw [hd] at he; cases he
           | some t =>
-            rcases t with ⟨code, tbl, av, bud⟩; simp only [hd] at he
-            split_ifs at he with hle
-            simp only [Option.some.injEq, Prod.mk.injEq] at he; rcases he with ⟨rfl, rfl⟩
+            rcases t with ⟨code, tbl, av, bud⟩; rw [hd] at he
+            rcases ite_some_eq he with ⟨hle, hEq⟩
+            rcases Prod.mk.inj hEq with ⟨rfl, rfl⟩
             have hvs := decodeSimArgs_valSize_lt hd
-            have hbud : bud < g₀ + 1 := by omega
+            have hbud : bud < g₀ + 1 := Nat.lt_succ_of_le (Nat.le_trans (Nat.le_add_right _ 4) hle)
             cases hsim : evalProg (lookupTable tbl) bud (decodeProg code) av with
-            | none => simp only [resSize, valSize, Nat.log2_zero]; omega
+            | none =>
+              have h0 : resSize (.done (.pair (.nat 0) .nil)) = 3 := rfl
+              rw [h0]
+              exact Nat.le_trans (Nat.le_trans (Nat.le_trans (by decide) (Nat.le_add_left 5 _)) hvs)
+                (Nat.le_add_right _ _)
             | some ps =>
               rcases ps with ⟨rs, rsim⟩
               have hss := (ih bud hbud).1 (lookupTable tbl) (decodeProg code) av rs rsim hsim
-              have hsr := evalProg_rem_lt hsim
               cases rs with
               | done out =>
-                simp only [resSize, valSize] at hss ⊢
-                have hl1 : Nat.log2 1 = 0 := rfl
-                omega
+                have h1 : resSize (.done (.pair (.nat 1) out)) = valSize out + 2 := by
+                  change (Nat.log2 1 + 1) + valSize out + 1 = valSize out + 2
+                  have hl1 : Nat.log2 1 = 0 := rfl; rw [hl1, Nat.zero_add, Nat.add_comm 1, Nat.add_assoc]
+                rw [h1]; exact simTable_res_le hvs hle hss (by decide)
               | need q =>
-                simp only [resSize, valSize] at hss ⊢
-                have hl2 : Nat.log2 2 = 1 := rfl
-                omega
+                have h2 : resSize (.done (.pair (.nat 2) (.word q))) = (q.length + 1) + 3 := by
+                  change (Nat.log2 2 + 1) + (q.length + 1) + 1 = (q.length + 1) + 3
+                  have hl2 : Nat.log2 2 = 1 := rfl; rw [hl2, Nat.add_comm 2, Nat.add_assoc]
+                rw [h2]; exact simTable_res_le hvs hle hss (Nat.le_refl 3)
         | comp P Q =>
           simp only [evalProg] at he
-          cases h1 : evalProg O g₀ P v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he
-            have hg1 := evalProg_rem_lt h1; have hs1 := ihP O P v r1 g1 h1
-            cases r1 with
-            | need _ =>
-              simp only [Option.some.injEq, Prod.mk.injEq] at he
-              rcases he with ⟨rfl, rfl⟩; omega
-            | done w =>
-              dsimp only at he
-              have hm : min g1 g₀ = g1 := by omega
-              rw [hm] at he
-              have hg2 := evalProg_rem_lt he
-              have hs2 := (ih g1 (by omega)).1 O Q w res r he
-              simp only [resSize] at hs1; omega
+          rcases h1 : evalProg O g₀ P v with _ | ⟨w | _, g1⟩ <;> rw [h1] at he
+          · cases he
+          · have hg1 := evalProg_rem_lt h1; dsimp only at he; rw [min_eq_left_lt hg1] at he
+            exact size_chain_le (ihP O P v _ g1 h1) ((ih g1 (Nat.lt_succ_of_lt hg1)).1 O Q w res r he)
+              (Nat.le_of_lt hg1) (Nat.le_of_lt (evalProg_rem_lt he))
+          · rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; exact size_need_le (ihP O P v _ g1 h1)
         | mkPair P Q =>
           simp only [evalProg] at he
-          cases h1 : evalProg O g₀ P v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he
-            have hg1 := evalProg_rem_lt h1; have hs1 := ihP O P v r1 g1 h1
-            cases r1 with
-            | need _ =>
-              simp only [Option.some.injEq, Prod.mk.injEq] at he
-              rcases he with ⟨rfl, rfl⟩; omega
-            | done a =>
-              dsimp only at he
-              have hm : min g1 g₀ = g1 := by omega
-              rw [hm] at he
-              cases h2 : evalProg O g1 Q v with
-              | none => simp [h2] at he
-              | some p2 =>
-                rcases p2 with ⟨r2, g2⟩; simp only [h2] at he
-                have hg2 := evalProg_rem_lt h2
-                have hs2 := (ih g1 (by omega)).1 O Q v r2 g2 h2
-                cases r2 with
-                | need _ =>
-                  simp only [Option.some.injEq, Prod.mk.injEq] at he
-                  rcases he with ⟨rfl, rfl⟩; omega
-                | done b =>
-                  dsimp only at he; split_ifs at he with hle
-                  simp only [Option.some.injEq, Prod.mk.injEq] at he
-                  rcases he with ⟨rfl, rfl⟩; simp only [resSize, valSize]; omega
+          rcases h1 : evalProg O g₀ P v with _ | ⟨a | _, g1⟩ <;> rw [h1] at he
+          · cases he
+          · have hg1 := evalProg_rem_lt h1; dsimp only at he; rw [min_eq_left_lt hg1] at he
+            rcases h2 : evalProg O g1 Q v with _ | ⟨b | _, g2⟩ <;> rw [h2] at he
+            · cases he
+            · rcases ite_some_eq he with ⟨hle, hEq⟩; rcases Prod.mk.inj hEq with ⟨rfl, rfl⟩
+              exact size_cost_le hle (Nat.le_of_lt (Nat.lt_trans (evalProg_rem_lt h2) hg1))
+            · rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩
+              exact size_skip_le ((ih g1 (Nat.lt_succ_of_lt hg1)).1 O Q v _ g2 h2) (Nat.le_of_lt hg1)
+          · rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; exact size_need_le (ihP O P v _ g1 h1)
         | ite C T F =>
           simp only [evalProg] at he
-          cases h1 : evalProg O g₀ C v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he
-            have hg1 := evalProg_rem_lt h1; have hs1 := ihP O C v r1 g1 h1
-            cases r1 with
-            | need _ =>
-              simp only [Option.some.injEq, Prod.mk.injEq] at he
-              rcases he with ⟨rfl, rfl⟩; omega
-            | done val =>
-              have hm : min g1 g₀ = g1 := by omega
-              cases val with
-              | bool b =>
-                cases b <;> (dsimp only at he; rw [hm] at he)
-                · have hg2 := evalProg_rem_lt he
-                  have hs2 := (ih g1 (by omega)).1 O F v res r he; omega
-                · have hg2 := evalProg_rem_lt he
-                  have hs2 := (ih g1 (by omega)).1 O T v res r he; omega
-              | _ => simp at he
+          rcases h1 : evalProg O g₀ C v with _ | ⟨val | _, g1⟩ <;> rw [h1] at he
+          · cases he
+          · have hg1 := evalProg_rem_lt h1
+            cases val with
+            | bool b =>
+              cases b <;> (
+                dsimp only at he; rw [min_eq_left_lt hg1] at he
+                exact size_skip_le ((ih g1 (Nat.lt_succ_of_lt hg1)).1 O _ v res r he) (Nat.le_of_lt hg1))
+            | _ => cases he
+          · rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; exact size_need_le (ihP O C v _ g1 h1)
         | iter C S =>
           simp only [evalProg] at he
-          cases h1 : evalProg O g₀ C v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he
-            have hg1 := evalProg_rem_lt h1; have hs1 := ihP O C v r1 g1 h1
-            cases r1 with
-            | need _ =>
-              simp only [Option.some.injEq, Prod.mk.injEq] at he
-              rcases he with ⟨rfl, rfl⟩; omega
-            | done val =>
-              have hm : min g1 g₀ = g1 := by omega
-              cases val with
-              | nat n =>
-                dsimp only at he; rw [hm] at he
-                have hg2 := evalIter_rem_le he
-                have hs2 := (ih g1 (by omega)).2 O n S v res r he; omega
-              | _ => simp at he
+          rcases h1 : evalProg O g₀ C v with _ | ⟨val | _, g1⟩ <;> rw [h1] at he
+          · cases he
+          · have hg1 := evalProg_rem_lt h1
+            cases val with
+            | nat n =>
+              dsimp only at he; rw [min_eq_left_lt hg1] at he
+              exact size_skip_le ((ih g1 (Nat.lt_succ_of_lt hg1)).2 O n S v res r he) (Nat.le_of_lt hg1)
+            | _ => cases he
+          · rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; exact size_need_le (ihP O C v _ g1 h1)
     · intro O n S v res r he
       cases n with
       | zero =>
-        simp only [evalIter, Option.some.injEq, Prod.mk.injEq] at he
-        rcases he with ⟨rfl, rfl⟩; simp [resSize]
+        simp only [evalIter] at he
+        rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩; exact Nat.le_add_right _ _
       | succ n₀ =>
         cases g with
-        | zero => simp [evalIter] at he
+        | zero => simp only [evalIter] at he; cases he
         | succ g₀ =>
           simp only [evalIter] at he
-          cases h1 : evalProg O g₀ S v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he
-            have hg1 := evalProg_rem_lt h1
-            have hs1 := (ih g₀ (by omega)).1 O S v r1 g1 h1
-            cases r1 with
-            | need _ =>
-              simp only [Option.some.injEq, Prod.mk.injEq] at he
-              rcases he with ⟨rfl, rfl⟩; omega
-            | done w =>
-              dsimp only at he
-              have hm : min g1 g₀ = g1 := by omega
-              rw [hm] at he
-              have hg2 := evalIter_rem_le he
-              have hs2 := (ih g1 (by omega)).2 O n₀ S w res r he
-              simp only [resSize] at hs1; omega
+          rcases h1 : evalProg O g₀ S v with _ | ⟨w | _, g1⟩ <;> rw [h1] at he
+          · cases he
+          · have hg1 := evalProg_rem_lt h1; dsimp only at he; rw [min_eq_left_lt hg1] at he
+            exact size_chain_le ((ih g₀ (Nat.lt_succ_self g₀)).1 O S v _ g1 h1)
+              ((ih g1 (Nat.lt_succ_of_lt hg1)).2 O n₀ S w res r he)
+              (Nat.le_of_lt hg1) (evalIter_rem_le he)
+          · rcases Prod.mk.inj (Option.some.inj he) with ⟨rfl, rfl⟩
+            exact size_need_le ((ih g₀ (Nat.lt_succ_self g₀)).1 O S v _ g1 h1)
 
 /-- Every value output by `evalProg` has bit-size `≤ valSize v + (g - r)`. -/
 theorem evalProg_done_size_le {O g P v w r} (h : evalProg O g P v = some (.done w, r)) :
@@ -1729,9 +1701,8 @@ theorem evalProg_done_size_le {O g P v w r} (h : evalProg O g P v = some (.done 
 
 /-- Every paused query returned by `evalProg` has length `< valSize v + (g - r)`. -/
 theorem evalProg_need_length_lt {O g P v q r} (h : evalProg O g P v = some (.need q, r)) :
-    q.length < valSize v + (g - r) := by
-  have := (eval_size_bound_mutual g).1 O P v (.need q) r h
-  simp only [resSize] at this; omega
+    q.length < valSize v + (g - r) :=
+  (eval_size_bound_mutual g).1 O P v (.need q) r h
 
 mutual
   /-- Exact chronological list of oracle queries issued during `evalProg O g P v`. -/
@@ -1764,6 +1735,11 @@ mutual
       match evalProg O g C v with
       | some (.done (.nat n), g₁) => qs1 ++ queriesIter O (min g₁ g) n S v
       | _ => qs1
+  termination_by g _ _ => g
+  decreasing_by
+    all_goals with_reducible first
+      | exact Nat.lt_succ_self _
+      | exact min_lt_succ _ _
 
   /-- Exact chronological list of oracle queries issued during `evalIter`. -/
   def queriesIter (O : Word → Option Bool) : ℕ → ℕ → LutzProg → LutzVal → List Word
@@ -1774,6 +1750,11 @@ mutual
       match evalProg O g S v with
       | some (.done w, g₁) => qs1 ++ queriesIter O (min g₁ g) n S w
       | _ => qs1
+  termination_by g _ _ _ => g
+  decreasing_by
+    all_goals with_reducible first
+      | exact Nat.lt_succ_self _
+      | exact min_lt_succ _ _
 end
 
 private theorem queries_bound_mutual :
@@ -1792,188 +1773,107 @@ private theorem queries_bound_mutual :
     constructor
     · intro O P v
       cases g with
-      | zero => simp [queriesProg, evalProg]
+      | zero =>
+        exact ⟨by simp only [queriesProg, List.length_nil, Nat.le_refl],
+          fun _ _ h => (by simp only [evalProg] at h; cases h),
+          fun _ h => (by simp only [queriesProg] at h; cases h)⟩
       | succ g₀ =>
-        have ihP := (ih g₀ (by omega)).1
+        have ihP := (ih g₀ (Nat.lt_succ_self g₀)).1
         cases P with
-        | id | constVal _ | prim _ | simTable => simp [queriesProg]
+        | id | constVal _ | prim _ | simTable =>
+          exact ⟨by simp only [queriesProg, List.length_nil]; exact Nat.zero_le _,
+            fun _ _ _ => (by simp only [queriesProg, List.length_nil]; exact Nat.zero_le _),
+            fun _ h => (by simp only [queriesProg] at h; cases h)⟩
         | query =>
           cases v with
           | word q0 =>
-            refine ⟨by simp [queriesProg], fun res r he => ?_, fun q hq => ?_⟩
+            refine ⟨by simp only [queriesProg, List.length_singleton]; exact Nat.succ_le_succ (Nat.zero_le _),
+              fun res r he => ?_, fun q hq => ?_⟩
             · simp only [evalProg] at he
               cases ho : O q0 <;>
-                (simp only [ho, Option.some.injEq, Prod.mk.injEq] at he
-                 rcases he with ⟨rfl, rfl⟩; simp [queriesProg])
+                (rw [ho] at he; rw [← some_snd_eq he, Nat.add_sub_cancel_left]
+                 simp only [queriesProg, List.length_singleton, Nat.le_refl])
             · simp only [queriesProg, List.mem_singleton] at hq; subst hq
-              simp only [valSize]; omega
-          | _ => simp [queriesProg]
+              exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (Nat.le_add_right _ _)
+          | _ =>
+            exact ⟨by simp only [queriesProg, List.length_nil]; exact Nat.zero_le _,
+              fun _ _ _ => (by simp only [queriesProg, List.length_nil]; exact Nat.zero_le _),
+              fun _ h => (by simp only [queriesProg] at h; cases h)⟩
         | comp P Q =>
           simp only [queriesProg]; obtain ⟨hl1, hr1, hm1⟩ := ihP O P v
-          cases h1 : evalProg O g₀ P v with
-          | none =>
-            dsimp only
-            exact ⟨by omega, fun _ _ he => by simp [evalProg, h1] at he,
-              fun q hq => by have := hm1 q hq; omega⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1; have hq1 := hr1 r1 g1 h1
-            cases r1 with
-            | need _ =>
-              dsimp only
-              refine ⟨by omega, fun res r he => ?_, fun q hq => by have := hm1 q hq; omega⟩
-              simp only [evalProg, h1, Option.some.injEq, Prod.mk.injEq] at he
-              rcases he with ⟨rfl, rfl⟩; omega
-            | done w =>
-              dsimp only
-              have hs1 := evalProg_done_size_le h1
-              obtain ⟨hl2, hr2, hm2⟩ := (ih (min g1 g₀) (by omega)).1 O Q w
-              refine ⟨by simp only [List.length_append]; omega, ?_, ?_⟩
-              · intro res r he; simp only [evalProg, h1] at he
-                have hq2 := hr2 res r he; have hg2 := evalProg_rem_lt he
-                simp only [List.length_append]; omega
-              · intro q hq; rcases List.mem_append.mp hq with hq | hq
-                · have := hm1 q hq; omega
-                · have := hm2 q hq; omega
+          rcases h1 : evalProg O g₀ P v with _ | ⟨w | _, g1⟩
+          · exact qbound_fail hl1 hm1 (by simp only [evalProg, h1])
+          · have hg1 := evalProg_rem_lt h1; dsimp only; rw [min_eq_left_lt hg1]
+            obtain ⟨hl2, hr2, hm2⟩ := (ih g1 (Nat.lt_succ_of_lt hg1)).1 O Q w
+            exact qbound_seq (hr1 _ g1 h1) hm1 hl2 hr2 hm2 (Nat.le_of_lt hg1) (evalProg_done_size_le h1)
+              (by simp only [evalProg, h1, min_eq_left_lt hg1]) (fun _ _ h => Nat.le_of_lt (evalProg_rem_lt h))
+          · exact qbound_pause hl1 (hr1 _ g1 h1) hm1 (by simp only [evalProg, h1]; rfl)
         | mkPair P Q =>
           simp only [queriesProg]; obtain ⟨hl1, hr1, hm1⟩ := ihP O P v
-          cases h1 : evalProg O g₀ P v with
-          | none =>
-            dsimp only
-            exact ⟨by omega, fun _ _ he => by simp [evalProg, h1] at he,
-              fun q hq => by have := hm1 q hq; omega⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1; have hq1 := hr1 r1 g1 h1
-            cases r1 with
-            | need _ =>
-              dsimp only
-              refine ⟨by omega, fun res r he => ?_, fun q hq => by have := hm1 q hq; omega⟩
-              simp only [evalProg, h1, Option.some.injEq, Prod.mk.injEq] at he
-              rcases he with ⟨rfl, rfl⟩; omega
-            | done a =>
-              dsimp only
-              obtain ⟨hl2, hr2, hm2⟩ := (ih (min g1 g₀) (by omega)).1 O Q v
-              refine ⟨by simp only [List.length_append]; omega, ?_, ?_⟩
-              · intro res r he; simp only [evalProg, h1] at he
-                cases h2 : evalProg O (min g1 g₀) Q v with
-                | none => simp [h2] at he
-                | some p2 =>
-                  rcases p2 with ⟨r2, g2⟩; simp only [h2] at he
-                  have hq2 := hr2 r2 g2 h2; have hg2 := evalProg_rem_lt h2
-                  cases r2 with
-                  | need _ =>
-                    simp only [Option.some.injEq, Prod.mk.injEq] at he
-                    rcases he with ⟨rfl, rfl⟩; simp only [List.length_append]; omega
-                  | done b =>
-                    dsimp only at he; split_ifs at he with hle
-                    simp only [Option.some.injEq, Prod.mk.injEq] at he
-                    rcases he with ⟨rfl, rfl⟩; simp only [List.length_append]; omega
-              · intro q hq; rcases List.mem_append.mp hq with hq | hq
-                · have := hm1 q hq; omega
-                · have := hm2 q hq; omega
+          rcases h1 : evalProg O g₀ P v with _ | ⟨a | _, g1⟩
+          · exact qbound_fail hl1 hm1 (by simp only [evalProg, h1])
+          · have hg1 := evalProg_rem_lt h1; have hq1 := hr1 _ g1 h1; dsimp only; rw [min_eq_left_lt hg1]
+            obtain ⟨hl2, hr2, hm2⟩ := (ih g1 (Nat.lt_succ_of_lt hg1)).1 O Q v
+            have ha := qbound_append hq1 hm1 hl2 hm2 (Nat.le_of_lt hg1) (Nat.le_add_right _ _)
+            refine ⟨ha.1, fun res r he => ?_, ha.2⟩
+            simp only [evalProg, h1, min_eq_left_lt hg1] at he
+            rcases h2 : evalProg O g1 Q v with _ | ⟨b | _, g2⟩ <;> rw [h2] at he
+            · cases he
+            · rcases ite_some_eq he with ⟨_, hEq⟩; rw [← (Prod.mk.inj hEq).2]
+              exact Nat.le_trans (qbound_rem_append hq1 (hr2 _ g2 h2) (Nat.le_of_lt hg1)
+                (Nat.le_of_lt (evalProg_rem_lt h2))) (Nat.sub_le_sub_left (Nat.sub_le _ _) _)
+            · exact some_snd_eq he ▸ qbound_rem_append hq1 (hr2 _ g2 h2) (Nat.le_of_lt hg1)
+                (Nat.le_of_lt (evalProg_rem_lt h2))
+          · exact qbound_pause hl1 (hr1 _ g1 h1) hm1 (by simp only [evalProg, h1]; rfl)
         | ite C T F =>
           simp only [queriesProg]; obtain ⟨hl1, hr1, hm1⟩ := ihP O C v
-          cases h1 : evalProg O g₀ C v with
-          | none =>
-            dsimp only
-            exact ⟨by omega, fun _ _ he => by simp [evalProg, h1] at he,
-              fun q hq => by have := hm1 q hq; omega⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1; have hq1 := hr1 r1 g1 h1
-            cases r1 with
-            | need _ =>
-              dsimp only
-              refine ⟨by omega, fun res r he => ?_, fun q hq => by have := hm1 q hq; omega⟩
-              simp only [evalProg, h1, Option.some.injEq, Prod.mk.injEq] at he
-              rcases he with ⟨rfl, rfl⟩; omega
-            | done val =>
-              cases val with
-              | bool b =>
-                cases b
-                · dsimp only
-                  obtain ⟨hl2, hr2, hm2⟩ := (ih (min g1 g₀) (by omega)).1 O F v
-                  refine ⟨by simp only [List.length_append]; omega, ?_, ?_⟩
-                  · intro res r he; simp only [evalProg, h1] at he
-                    have hq2 := hr2 res r he; have hg2 := evalProg_rem_lt he
-                    simp only [List.length_append]; omega
-                  · intro q hq; rcases List.mem_append.mp hq with hq | hq
-                    · have := hm1 q hq; omega
-                    · have := hm2 q hq; omega
-                · dsimp only
-                  obtain ⟨hl2, hr2, hm2⟩ := (ih (min g1 g₀) (by omega)).1 O T v
-                  refine ⟨by simp only [List.length_append]; omega, ?_, ?_⟩
-                  · intro res r he; simp only [evalProg, h1] at he
-                    have hq2 := hr2 res r he; have hg2 := evalProg_rem_lt he
-                    simp only [List.length_append]; omega
-                  · intro q hq; rcases List.mem_append.mp hq with hq | hq
-                    · have := hm1 q hq; omega
-                    · have := hm2 q hq; omega
-              | _ =>
-                dsimp only
-                exact ⟨by omega, fun _ _ he => by simp [evalProg, h1] at he,
-                  fun q hq => by have := hm1 q hq; omega⟩
+          rcases h1 : evalProg O g₀ C v with _ | ⟨val | _, g1⟩
+          · exact qbound_fail hl1 hm1 (by simp only [evalProg, h1])
+          · have hg1 := evalProg_rem_lt h1
+            cases val with
+            | bool b =>
+              cases b <;> (
+                dsimp only; rw [min_eq_left_lt hg1]
+                obtain ⟨hl2, hr2, hm2⟩ := (ih g1 (Nat.lt_succ_of_lt hg1)).1 O _ v
+                exact qbound_seq (hr1 _ g1 h1) hm1 hl2 hr2 hm2 (Nat.le_of_lt hg1) (Nat.le_add_right _ _)
+                  (by simp only [evalProg, h1, min_eq_left_lt hg1])
+                  (fun _ _ h => Nat.le_of_lt (evalProg_rem_lt h)))
+            | _ => exact qbound_fail hl1 hm1 (by simp only [evalProg, h1])
+          · exact qbound_pause hl1 (hr1 _ g1 h1) hm1 (by simp only [evalProg, h1]; rfl)
         | iter C S =>
           simp only [queriesProg]; obtain ⟨hl1, hr1, hm1⟩ := ihP O C v
-          cases h1 : evalProg O g₀ C v with
-          | none =>
-            dsimp only
-            exact ⟨by omega, fun _ _ he => by simp [evalProg, h1] at he,
-              fun q hq => by have := hm1 q hq; omega⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1; have hq1 := hr1 r1 g1 h1
-            cases r1 with
-            | need _ =>
-              dsimp only
-              refine ⟨by omega, fun res r he => ?_, fun q hq => by have := hm1 q hq; omega⟩
-              simp only [evalProg, h1, Option.some.injEq, Prod.mk.injEq] at he
-              rcases he with ⟨rfl, rfl⟩; omega
-            | done val =>
-              cases val with
-              | nat n =>
-                dsimp only
-                obtain ⟨hl2, hr2, hm2⟩ := (ih (min g1 g₀) (by omega)).2 O n S v
-                refine ⟨by simp only [List.length_append]; omega, ?_, ?_⟩
-                · intro res r he; simp only [evalProg, h1] at he
-                  have hq2 := hr2 res r he; have hg2 := evalIter_rem_le he
-                  simp only [List.length_append]; omega
-                · intro q hq; rcases List.mem_append.mp hq with hq | hq
-                  · have := hm1 q hq; omega
-                  · have := hm2 q hq; omega
-              | _ =>
-                dsimp only
-                exact ⟨by omega, fun _ _ he => by simp [evalProg, h1] at he,
-                  fun q hq => by have := hm1 q hq; omega⟩
+          rcases h1 : evalProg O g₀ C v with _ | ⟨val | _, g1⟩
+          · exact qbound_fail hl1 hm1 (by simp only [evalProg, h1])
+          · have hg1 := evalProg_rem_lt h1
+            cases val with
+            | nat n =>
+              dsimp only; rw [min_eq_left_lt hg1]
+              obtain ⟨hl2, hr2, hm2⟩ := (ih g1 (Nat.lt_succ_of_lt hg1)).2 O n S v
+              exact qbound_seq (hr1 _ g1 h1) hm1 hl2 hr2 hm2 (Nat.le_of_lt hg1) (Nat.le_add_right _ _)
+                (by simp only [evalProg, h1, min_eq_left_lt hg1]) (fun _ _ h => evalIter_rem_le h)
+            | _ => exact qbound_fail hl1 hm1 (by simp only [evalProg, h1])
+          · exact qbound_pause hl1 (hr1 _ g1 h1) hm1 (by simp only [evalProg, h1]; rfl)
     · intro O n S v
       cases n with
-      | zero => simp [queriesIter]
+      | zero =>
+        exact ⟨by simp only [queriesIter, List.length_nil]; exact Nat.zero_le _,
+          fun _ _ _ => (by simp only [queriesIter, List.length_nil]; exact Nat.zero_le _),
+          fun _ h => (by simp only [queriesIter] at h; cases h)⟩
       | succ n₀ =>
         cases g with
-        | zero => simp [queriesIter, evalIter]
+        | zero =>
+          exact ⟨by simp only [queriesIter, List.length_nil, Nat.le_refl],
+            fun _ _ h => (by simp only [evalIter] at h; cases h),
+            fun _ h => (by simp only [queriesIter] at h; cases h)⟩
         | succ g₀ =>
-          simp only [queriesIter]; obtain ⟨hl1, hr1, hm1⟩ := (ih g₀ (by omega)).1 O S v
-          cases h1 : evalProg O g₀ S v with
-          | none =>
-            dsimp only
-            exact ⟨by omega, fun _ _ he => by simp [evalIter, h1] at he,
-              fun q hq => by have := hm1 q hq; omega⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1; have hq1 := hr1 r1 g1 h1
-            cases r1 with
-            | need _ =>
-              dsimp only
-              refine ⟨by omega, fun res r he => ?_, fun q hq => by have := hm1 q hq; omega⟩
-              simp only [evalIter, h1, Option.some.injEq, Prod.mk.injEq] at he
-              rcases he with ⟨rfl, rfl⟩; omega
-            | done w =>
-              dsimp only
-              have hs1 := evalProg_done_size_le h1
-              obtain ⟨hl2, hr2, hm2⟩ := (ih (min g1 g₀) (by omega)).2 O n₀ S w
-              refine ⟨by simp only [List.length_append]; omega, ?_, ?_⟩
-              · intro res r he; simp only [evalIter, h1] at he
-                have hq2 := hr2 res r he; have hg2 := evalIter_rem_le he
-                simp only [List.length_append]; omega
-              · intro q hq; rcases List.mem_append.mp hq with hq | hq
-                · have := hm1 q hq; omega
-                · have := hm2 q hq; omega
+          simp only [queriesIter]; obtain ⟨hl1, hr1, hm1⟩ := (ih g₀ (Nat.lt_succ_self g₀)).1 O S v
+          rcases h1 : evalProg O g₀ S v with _ | ⟨w | _, g1⟩
+          · exact qbound_fail hl1 hm1 (by simp only [evalIter, h1])
+          · have hg1 := evalProg_rem_lt h1; dsimp only; rw [min_eq_left_lt hg1]
+            obtain ⟨hl2, hr2, hm2⟩ := (ih g1 (Nat.lt_succ_of_lt hg1)).2 O n₀ S w
+            exact qbound_seq (hr1 _ g1 h1) hm1 hl2 hr2 hm2 (Nat.le_of_lt hg1) (evalProg_done_size_le h1)
+              (by simp only [evalIter, h1, min_eq_left_lt hg1]) (fun _ _ h => evalIter_rem_le h)
+          · exact qbound_pause hl1 (hr1 _ g1 h1) hm1 (by simp only [evalIter, h1]; rfl)
 
 /-- Running `evalProg` with budget `g` makes at most `g` oracle queries. -/
 theorem queriesProg_length_le (O : Word → Option Bool) (g : ℕ) (P : LutzProg) (v : LutzVal) :
@@ -1999,138 +1899,102 @@ private theorem eval_and_queries_congr_mutual :
     constructor
     · intro O₁ O₂ P v hcongr
       cases g with
-      | zero => simp [evalProg, queriesProg]
+      | zero => exact ⟨by simp only [evalProg], by simp only [queriesProg]⟩
       | succ g₀ =>
-        have ihP := (ih g₀ (by omega)).1
+        have ihP := (ih g₀ (Nat.lt_succ_self g₀)).1
         cases P with
-        | id | constVal _ | prim _ | simTable => simp [evalProg, queriesProg]
+        | id | constVal _ | prim _ | simTable =>
+          exact ⟨by simp only [evalProg], by simp only [queriesProg]⟩
         | query =>
           cases v with
           | word q0 =>
-            have hq0 : O₁ q0 = O₂ q0 := hcongr q0 (by simp [queriesProg])
-            simp [evalProg, queriesProg, hq0]
-          | _ => simp [evalProg, queriesProg]
+            have hq0 : O₁ q0 = O₂ q0 := hcongr q0 (by simp only [queriesProg, List.mem_singleton])
+            exact ⟨by simp only [evalProg, hq0], by simp only [queriesProg]⟩
+          | _ => exact ⟨by simp only [evalProg], by simp only [queriesProg]⟩
         | comp P Q =>
-          have h1c : ∀ q ∈ queriesProg O₁ g₀ P v, O₁ q = O₂ q := fun q hq => by
-            apply hcongr; simp only [queriesProg]
-            cases evalProg O₁ g₀ P v with
-            | none => exact hq
-            | some p => rcases p with ⟨r1, _⟩; cases r1 <;> simp [hq]
+          have h1c : ∀ q ∈ queriesProg O₁ g₀ P v, O₁ q = O₂ q := fun q hq => hcongr q (by
+            simp only [queriesProg]; rcases evalProg O₁ g₀ P v with _ | ⟨_ | _, _⟩
+            · exact hq
+            · exact List.mem_append_left _ hq
+            · exact hq)
           obtain ⟨he1, hq1⟩ := ihP O₁ O₂ P v h1c
           simp only [evalProg, queriesProg, ← he1, ← hq1]
-          cases h1 : evalProg O₁ g₀ P v with
-          | none => exact ⟨rfl, rfl⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => exact ⟨rfl, rfl⟩
-            | done w =>
-              have h2c : ∀ q ∈ queriesProg O₁ (min g1 g₀) Q w, O₁ q = O₂ q := fun q hq => by
-                apply hcongr; simp only [queriesProg, h1]; exact List.mem_append_right _ hq
-              obtain ⟨he2, hq2⟩ := (ih (min g1 g₀) (by omega)).1 O₁ O₂ Q w h2c
-              exact ⟨he2, congrArg (_ ++ ·) hq2⟩
+          rcases h1 : evalProg O₁ g₀ P v with _ | ⟨w | _, g1⟩
+          · exact ⟨rfl, rfl⟩
+          · obtain ⟨he2, hq2⟩ := (ih _ (min_lt_succ g1 g₀)).1 O₁ O₂ Q w fun q hq =>
+              hcongr q (by simp only [queriesProg, h1]; exact List.mem_append_right _ hq)
+            exact ⟨he2, congrArg (_ ++ ·) hq2⟩
+          · exact ⟨rfl, rfl⟩
         | mkPair P Q =>
-          have h1c : ∀ q ∈ queriesProg O₁ g₀ P v, O₁ q = O₂ q := fun q hq => by
-            apply hcongr; simp only [queriesProg]
-            cases evalProg O₁ g₀ P v with
-            | none => exact hq
-            | some p => rcases p with ⟨r1, _⟩; cases r1 <;> simp [hq]
+          have h1c : ∀ q ∈ queriesProg O₁ g₀ P v, O₁ q = O₂ q := fun q hq => hcongr q (by
+            simp only [queriesProg]; rcases evalProg O₁ g₀ P v with _ | ⟨_ | _, _⟩
+            · exact hq
+            · exact List.mem_append_left _ hq
+            · exact hq)
           obtain ⟨he1, hq1⟩ := ihP O₁ O₂ P v h1c
           simp only [evalProg, queriesProg, ← he1, ← hq1]
-          cases h1 : evalProg O₁ g₀ P v with
-          | none => exact ⟨rfl, rfl⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => exact ⟨rfl, rfl⟩
-            | done a =>
-              dsimp only
-              have h2c : ∀ q ∈ queriesProg O₁ (min g1 g₀) Q v, O₁ q = O₂ q := fun q hq => by
-                apply hcongr; simp only [queriesProg, h1]; exact List.mem_append_right _ hq
-              obtain ⟨he2, hq2⟩ := (ih (min g1 g₀) (by omega)).1 O₁ O₂ Q v h2c
-              rw [he2]; exact ⟨rfl, congrArg (_ ++ ·) hq2⟩
+          rcases h1 : evalProg O₁ g₀ P v with _ | ⟨_ | _, g1⟩
+          · exact ⟨rfl, rfl⟩
+          · dsimp only
+            obtain ⟨he2, hq2⟩ := (ih _ (min_lt_succ g1 g₀)).1 O₁ O₂ Q v fun q hq =>
+              hcongr q (by simp only [queriesProg, h1]; exact List.mem_append_right _ hq)
+            rw [he2]; exact ⟨rfl, congrArg (_ ++ ·) hq2⟩
+          · exact ⟨rfl, rfl⟩
         | ite C T F =>
-          have h1c : ∀ q ∈ queriesProg O₁ g₀ C v, O₁ q = O₂ q := fun q hq => by
-            apply hcongr; simp only [queriesProg]
-            cases evalProg O₁ g₀ C v with
-            | none => exact hq
-            | some p =>
-              rcases p with ⟨r1, _⟩
-              cases r1 with
-              | need _ => exact hq
-              | done val => cases val with | bool b => cases b <;> simp [hq] | _ => exact hq
+          have h1c : ∀ q ∈ queriesProg O₁ g₀ C v, O₁ q = O₂ q := fun q hq => hcongr q (by
+            simp only [queriesProg]; rcases evalProg O₁ g₀ C v with _ | ⟨val | _, _⟩
+            · exact hq
+            · cases val with | bool b => cases b <;> exact List.mem_append_left _ hq | _ => exact hq
+            · exact hq)
           obtain ⟨he1, hq1⟩ := ihP O₁ O₂ C v h1c
           simp only [evalProg, queriesProg, ← he1, ← hq1]
-          cases h1 : evalProg O₁ g₀ C v with
-          | none => exact ⟨rfl, rfl⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => exact ⟨rfl, rfl⟩
-            | done val =>
-              cases val with
-              | bool b =>
-                cases b
-                · have h2c : ∀ q ∈ queriesProg O₁ (min g1 g₀) F v, O₁ q = O₂ q := fun q hq => by
-                    apply hcongr; simp only [queriesProg, h1]; exact List.mem_append_right _ hq
-                  obtain ⟨he2, hq2⟩ := (ih (min g1 g₀) (by omega)).1 O₁ O₂ F v h2c
-                  exact ⟨he2, congrArg (_ ++ ·) hq2⟩
-                · have h2c : ∀ q ∈ queriesProg O₁ (min g1 g₀) T v, O₁ q = O₂ q := fun q hq => by
-                    apply hcongr; simp only [queriesProg, h1]; exact List.mem_append_right _ hq
-                  obtain ⟨he2, hq2⟩ := (ih (min g1 g₀) (by omega)).1 O₁ O₂ T v h2c
-                  exact ⟨he2, congrArg (_ ++ ·) hq2⟩
-              | _ => exact ⟨rfl, rfl⟩
+          rcases h1 : evalProg O₁ g₀ C v with _ | ⟨val | _, g1⟩
+          · exact ⟨rfl, rfl⟩
+          · cases val with
+            | bool b =>
+              cases b <;> (
+                obtain ⟨he2, hq2⟩ := (ih _ (min_lt_succ g1 g₀)).1 O₁ O₂ _ v fun q hq =>
+                  hcongr q (by simp only [queriesProg, h1]; exact List.mem_append_right _ hq)
+                exact ⟨he2, congrArg (_ ++ ·) hq2⟩)
+            | _ => exact ⟨rfl, rfl⟩
+          · exact ⟨rfl, rfl⟩
         | iter C S =>
-          have h1c : ∀ q ∈ queriesProg O₁ g₀ C v, O₁ q = O₂ q := fun q hq => by
-            apply hcongr; simp only [queriesProg]
-            cases evalProg O₁ g₀ C v with
-            | none => exact hq
-            | some p =>
-              rcases p with ⟨r1, _⟩
-              cases r1 with
-              | need _ => exact hq
-              | done val => cases val with | nat _ => simp [hq] | _ => exact hq
+          have h1c : ∀ q ∈ queriesProg O₁ g₀ C v, O₁ q = O₂ q := fun q hq => hcongr q (by
+            simp only [queriesProg]; rcases evalProg O₁ g₀ C v with _ | ⟨val | _, _⟩
+            · exact hq
+            · cases val with | nat _ => exact List.mem_append_left _ hq | _ => exact hq
+            · exact hq)
           obtain ⟨he1, hq1⟩ := ihP O₁ O₂ C v h1c
           simp only [evalProg, queriesProg, ← he1, ← hq1]
-          cases h1 : evalProg O₁ g₀ C v with
-          | none => exact ⟨rfl, rfl⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => exact ⟨rfl, rfl⟩
-            | done val =>
-              cases val with
-              | nat n =>
-                have h2c : ∀ q ∈ queriesIter O₁ (min g1 g₀) n S v, O₁ q = O₂ q := fun q hq => by
-                  apply hcongr; simp only [queriesProg, h1]; exact List.mem_append_right _ hq
-                obtain ⟨he2, hq2⟩ := (ih (min g1 g₀) (by omega)).2 O₁ O₂ n S v h2c
-                exact ⟨he2, congrArg (_ ++ ·) hq2⟩
-              | _ => exact ⟨rfl, rfl⟩
+          rcases h1 : evalProg O₁ g₀ C v with _ | ⟨val | _, g1⟩
+          · exact ⟨rfl, rfl⟩
+          · cases val with
+            | nat n =>
+              obtain ⟨he2, hq2⟩ := (ih _ (min_lt_succ g1 g₀)).2 O₁ O₂ n S v fun q hq =>
+                hcongr q (by simp only [queriesProg, h1]; exact List.mem_append_right _ hq)
+              exact ⟨he2, congrArg (_ ++ ·) hq2⟩
+            | _ => exact ⟨rfl, rfl⟩
+          · exact ⟨rfl, rfl⟩
     · intro O₁ O₂ n S v hcongr
       cases n with
-      | zero => simp [evalIter, queriesIter]
+      | zero => exact ⟨by simp only [evalIter], by simp only [queriesIter]⟩
       | succ n₀ =>
         cases g with
-        | zero => simp [evalIter, queriesIter]
+        | zero => exact ⟨by simp only [evalIter], by simp only [queriesIter]⟩
         | succ g₀ =>
-          have h1c : ∀ q ∈ queriesProg O₁ g₀ S v, O₁ q = O₂ q := fun q hq => by
-            apply hcongr; simp only [queriesIter]
-            cases evalProg O₁ g₀ S v with
-            | none => exact hq
-            | some p1 => rcases p1 with ⟨r1, _⟩; cases r1 <;> simp [hq]
-          obtain ⟨he1, hq1⟩ := (ih g₀ (by omega)).1 O₁ O₂ S v h1c
+          have h1c : ∀ q ∈ queriesProg O₁ g₀ S v, O₁ q = O₂ q := fun q hq => hcongr q (by
+            simp only [queriesIter]; rcases evalProg O₁ g₀ S v with _ | ⟨_ | _, _⟩
+            · exact hq
+            · exact List.mem_append_left _ hq
+            · exact hq)
+          obtain ⟨he1, hq1⟩ := (ih g₀ (Nat.lt_succ_self g₀)).1 O₁ O₂ S v h1c
           simp only [evalIter, queriesIter, ← he1, ← hq1]
-          cases h1 : evalProg O₁ g₀ S v with
-          | none => exact ⟨rfl, rfl⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => exact ⟨rfl, rfl⟩
-            | done w =>
-              have h2c : ∀ q ∈ queriesIter O₁ (min g1 g₀) n₀ S w, O₁ q = O₂ q := fun q hq => by
-                apply hcongr; simp only [queriesIter, h1]; exact List.mem_append_right _ hq
-              obtain ⟨he2, hq2⟩ := (ih (min g1 g₀) (by omega)).2 O₁ O₂ n₀ S w h2c
-              exact ⟨he2, congrArg (_ ++ ·) hq2⟩
+          rcases h1 : evalProg O₁ g₀ S v with _ | ⟨w | _, g1⟩
+          · exact ⟨rfl, rfl⟩
+          · obtain ⟨he2, hq2⟩ := (ih _ (min_lt_succ g1 g₀)).2 O₁ O₂ n₀ S w fun q hq =>
+              hcongr q (by simp only [queriesIter, h1]; exact List.mem_append_right _ hq)
+            exact ⟨he2, congrArg (_ ++ ·) hq2⟩
+          · exact ⟨rfl, rfl⟩
 
 /-- Oracle-agreement locality: if `O₁` and `O₂` agree on all queries made during `evalProg O₁ g P v`,
 then both the evaluation result and query trace are identical. -/
@@ -2151,84 +2015,65 @@ private theorem eval_oracleFree_mutual :
     constructor
     · intro O₁ O₂ P v hfree
       cases g with
-      | zero => simp [evalProg, queriesProg]
+      | zero => exact ⟨by simp only [evalProg], by simp only [queriesProg]⟩
       | succ g₀ =>
-        have ihP := (ih g₀ (by omega)).1
+        have ihP := (ih g₀ (Nat.lt_succ_self g₀)).1
         cases P with
-        | id | constVal _ | prim _ | simTable => simp [evalProg, queriesProg]
-        | query => simp [isOracleFree] at hfree
+        | id | constVal _ | prim _ | simTable =>
+          exact ⟨by simp only [evalProg], by simp only [queriesProg]⟩
+        | query => cases hfree
         | comp P Q =>
-          simp only [isOracleFree, Bool.and_eq_true] at hfree
-          obtain ⟨he1, hq1⟩ := ihP O₁ O₂ P v hfree.1
+          rcases Bool.and_eq_true _ _ |>.mp hfree with ⟨hf1, hf2⟩
+          obtain ⟨he1, hq1⟩ := ihP O₁ O₂ P v hf1
           simp only [evalProg, queriesProg, ← he1, hq1, List.nil_append]
-          cases h1 : evalProg O₁ g₀ P v with
-          | none => exact ⟨rfl, rfl⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => exact ⟨rfl, rfl⟩
-            | done w => exact (ih (min g1 g₀) (by omega)).1 O₁ O₂ Q w hfree.2
+          rcases evalProg O₁ g₀ P v with _ | ⟨w | _, g1⟩
+          · exact ⟨rfl, rfl⟩
+          · exact (ih _ (min_lt_succ g1 g₀)).1 O₁ O₂ Q w hf2
+          · exact ⟨rfl, rfl⟩
         | mkPair P Q =>
-          simp only [isOracleFree, Bool.and_eq_true] at hfree
-          obtain ⟨he1, hq1⟩ := ihP O₁ O₂ P v hfree.1
+          rcases Bool.and_eq_true _ _ |>.mp hfree with ⟨hf1, hf2⟩
+          obtain ⟨he1, hq1⟩ := ihP O₁ O₂ P v hf1
           simp only [evalProg, queriesProg, ← he1, hq1, List.nil_append]
-          cases h1 : evalProg O₁ g₀ P v with
-          | none => exact ⟨rfl, rfl⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => exact ⟨rfl, rfl⟩
-            | done a =>
-              dsimp only
-              obtain ⟨he2, hq2⟩ := (ih (min g1 g₀) (by omega)).1 O₁ O₂ Q v hfree.2
-              rw [he2]; exact ⟨rfl, hq2⟩
+          rcases evalProg O₁ g₀ P v with _ | ⟨_ | _, g1⟩
+          · exact ⟨rfl, rfl⟩
+          · dsimp only
+            obtain ⟨he2, hq2⟩ := (ih _ (min_lt_succ g1 g₀)).1 O₁ O₂ Q v hf2
+            rw [he2]; exact ⟨rfl, hq2⟩
+          · exact ⟨rfl, rfl⟩
         | ite C T F =>
-          simp only [isOracleFree, Bool.and_eq_true] at hfree
-          obtain ⟨he1, hq1⟩ := ihP O₁ O₂ C v hfree.1.1
+          rcases Bool.and_eq_true _ _ |>.mp hfree with ⟨hCT, hfF⟩
+          rcases Bool.and_eq_true _ _ |>.mp hCT with ⟨hfC, hfT⟩
+          obtain ⟨he1, hq1⟩ := ihP O₁ O₂ C v hfC
           simp only [evalProg, queriesProg, ← he1, hq1, List.nil_append]
-          cases h1 : evalProg O₁ g₀ C v with
-          | none => exact ⟨rfl, rfl⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => exact ⟨rfl, rfl⟩
-            | done val =>
-              cases val with
-              | bool b =>
-                cases b
-                · exact (ih (min g1 g₀) (by omega)).1 O₁ O₂ F v hfree.2
-                · exact (ih (min g1 g₀) (by omega)).1 O₁ O₂ T v hfree.1.2
-              | _ => exact ⟨rfl, rfl⟩
+          rcases evalProg O₁ g₀ C v with _ | ⟨val | _, g1⟩
+          · exact ⟨rfl, rfl⟩
+          · cases val with
+            | bool b => cases b <;> exact (ih _ (min_lt_succ g1 g₀)).1 O₁ O₂ _ v (by assumption)
+            | _ => exact ⟨rfl, rfl⟩
+          · exact ⟨rfl, rfl⟩
         | iter C S =>
-          simp only [isOracleFree, Bool.and_eq_true] at hfree
-          obtain ⟨he1, hq1⟩ := ihP O₁ O₂ C v hfree.1
+          rcases Bool.and_eq_true _ _ |>.mp hfree with ⟨hf1, hf2⟩
+          obtain ⟨he1, hq1⟩ := ihP O₁ O₂ C v hf1
           simp only [evalProg, queriesProg, ← he1, hq1, List.nil_append]
-          cases h1 : evalProg O₁ g₀ C v with
-          | none => exact ⟨rfl, rfl⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => exact ⟨rfl, rfl⟩
-            | done val =>
-              cases val with
-              | nat n => exact (ih (min g1 g₀) (by omega)).2 O₁ O₂ n S v hfree.2
-              | _ => exact ⟨rfl, rfl⟩
+          rcases evalProg O₁ g₀ C v with _ | ⟨val | _, g1⟩
+          · exact ⟨rfl, rfl⟩
+          · cases val with
+            | nat n => exact (ih _ (min_lt_succ g1 g₀)).2 O₁ O₂ n S v hf2
+            | _ => exact ⟨rfl, rfl⟩
+          · exact ⟨rfl, rfl⟩
     · intro O₁ O₂ n S v hfree
       cases n with
-      | zero => simp [evalIter, queriesIter]
+      | zero => exact ⟨by simp only [evalIter], by simp only [queriesIter]⟩
       | succ n₀ =>
         cases g with
-        | zero => simp [evalIter, queriesIter]
+        | zero => exact ⟨by simp only [evalIter], by simp only [queriesIter]⟩
         | succ g₀ =>
-          obtain ⟨he1, hq1⟩ := (ih g₀ (by omega)).1 O₁ O₂ S v hfree
+          obtain ⟨he1, hq1⟩ := (ih g₀ (Nat.lt_succ_self g₀)).1 O₁ O₂ S v hfree
           simp only [evalIter, queriesIter, ← he1, hq1, List.nil_append]
-          cases h1 : evalProg O₁ g₀ S v with
-          | none => exact ⟨rfl, rfl⟩
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => exact ⟨rfl, rfl⟩
-            | done w => exact (ih (min g1 g₀) (by omega)).2 O₁ O₂ n₀ S w hfree
+          rcases evalProg O₁ g₀ S v with _ | ⟨w | _, g1⟩
+          · exact ⟨rfl, rfl⟩
+          · exact (ih _ (min_lt_succ g1 g₀)).2 O₁ O₂ n₀ S w hfree
+          · exact ⟨rfl, rfl⟩
 
 /-- An oracle-free program evaluates identically under every pair of partial oracles `O₁, O₂`. -/
 theorem evalProg_oracleFree (O₁ O₂ : Word → Option Bool) (g : ℕ) {P : LutzProg}
@@ -2260,84 +2105,63 @@ where
     | h g ih =>
       intro O P v out r he q hq
       cases g with
-      | zero => simp [evalProg] at he
+      | zero => simp only [evalProg] at he; cases he
       | succ g₀ =>
         cases P with
-        | id | constVal _ | prim _ | simTable => simp [queriesProg] at hq
+        | id | constVal _ | prim _ | simTable => simp only [queriesProg] at hq; cases hq
         | query =>
           cases v with
           | word q0 =>
             simp only [queriesProg, List.mem_singleton] at hq; subst hq
             simp only [evalProg] at he
             cases ho : O q with
-            | none => simp [ho] at he
+            | none => rw [ho] at he; cases he
             | some b => exact ⟨b, rfl⟩
-          | _ => simp [queriesProg] at hq
+          | _ => simp only [queriesProg] at hq; cases hq
         | comp P Q =>
-          simp only [evalProg] at he; simp only [queriesProg] at hq
-          cases h1 : evalProg O g₀ P v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he hq; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => simp at he
-            | done w =>
-              rcases List.mem_append.mp hq with hq | hq
-              · exact ih g₀ (by omega) O P v w g1 h1 q hq
-              · exact ih (min g1 g₀) (by omega) O Q w out r he q hq
+          simp only [evalProg, queriesProg] at he hq
+          rcases h1 : evalProg O g₀ P v with _ | ⟨w | _, g1⟩ <;> rw [h1] at he hq
+          · cases he
+          · rcases List.mem_append.mp hq with hq | hq
+            · exact ih g₀ (Nat.lt_succ_self g₀) O P v w g1 h1 q hq
+            · exact ih _ (min_lt_succ g1 g₀) O Q w out r he q hq
+          · cases he
         | mkPair P Q =>
-          simp only [evalProg] at he; simp only [queriesProg] at hq
-          cases h1 : evalProg O g₀ P v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he hq; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => simp at he
-            | done a =>
-              cases h2 : evalProg O (min g1 g₀) Q v with
-              | none => simp [h2] at he
-              | some p2 =>
-                rcases p2 with ⟨r2, g2⟩; simp only [h2] at he
-                cases r2 with
-                | need _ => simp at he
-                | done b =>
-                  rcases List.mem_append.mp hq with hq | hq
-                  · exact ih g₀ (by omega) O P v a g1 h1 q hq
-                  · exact ih (min g1 g₀) (by omega) O Q v b g2 h2 q hq
+          simp only [evalProg, queriesProg] at he hq
+          rcases h1 : evalProg O g₀ P v with _ | ⟨a | _, g1⟩ <;> rw [h1] at he hq
+          · cases he
+          · dsimp only at he
+            rcases h2 : evalProg O (min g1 g₀) Q v with _ | ⟨b | _, g2⟩ <;> rw [h2] at he
+            · cases he
+            · rcases List.mem_append.mp hq with hq | hq
+              · exact ih g₀ (Nat.lt_succ_self g₀) O P v a g1 h1 q hq
+              · exact ih _ (min_lt_succ g1 g₀) O Q v b g2 h2 q hq
+            · cases he
+          · cases he
         | ite C T F =>
-          simp only [evalProg] at he; simp only [queriesProg] at hq
-          cases h1 : evalProg O g₀ C v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he hq; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => simp at he
-            | done val =>
-              cases val with
-              | bool b =>
-                cases b
-                · rcases List.mem_append.mp hq with hq | hq
-                  · exact ih g₀ (by omega) O C v (.bool false) g1 h1 q hq
-                  · exact ih (min g1 g₀) (by omega) O F v out r he q hq
-                · rcases List.mem_append.mp hq with hq | hq
-                  · exact ih g₀ (by omega) O C v (.bool true) g1 h1 q hq
-                  · exact ih (min g1 g₀) (by omega) O T v out r he q hq
-              | _ => simp at he
+          simp only [evalProg, queriesProg] at he hq
+          rcases h1 : evalProg O g₀ C v with _ | ⟨val | _, g1⟩ <;> rw [h1] at he hq
+          · cases he
+          · cases val with
+            | bool b =>
+              cases b <;> rcases List.mem_append.mp hq with hq | hq
+              · exact ih g₀ (Nat.lt_succ_self g₀) O C v (.bool false) g1 h1 q hq
+              · exact ih _ (min_lt_succ g1 g₀) O F v out r he q hq
+              · exact ih g₀ (Nat.lt_succ_self g₀) O C v (.bool true) g1 h1 q hq
+              · exact ih _ (min_lt_succ g1 g₀) O T v out r he q hq
+            | _ => cases he
+          · cases he
         | iter C S =>
-          simp only [evalProg] at he; simp only [queriesProg] at hq
-          cases h1 : evalProg O g₀ C v with
-          | none => simp [h1] at he
-          | some p1 =>
-            rcases p1 with ⟨r1, g1⟩; simp only [h1] at he hq; have hg1 := evalProg_rem_lt h1
-            cases r1 with
-            | need _ => simp at he
-            | done val =>
-              cases val with
-              | nat n =>
-                rcases List.mem_append.mp hq with hq | hq
-                · exact ih g₀ (by omega) O C v (.nat n) g1 h1 q hq
-                · exact queriesIter_answered ih (min g1 g₀) (by omega) O n S v out r he q hq
-              | _ => simp at he
+          simp only [evalProg, queriesProg] at he hq
+          rcases h1 : evalProg O g₀ C v with _ | ⟨val | _, g1⟩ <;> rw [h1] at he hq
+          · cases he
+          · cases val with
+            | nat n =>
+              rcases List.mem_append.mp hq with hq | hq
+              · exact ih g₀ (Nat.lt_succ_self g₀) O C v (.nat n) g1 h1 q hq
+              · exact queriesIter_answered ih _ (min_lt_succ g1 g₀) O n S v out r he q hq
+            | _ => cases he
+          · cases he
   queriesIter_answered {g : ℕ}
       (ih : ∀ m < g, ∀ O P v out r, evalProg O m P v = some (.done out, r) →
         ∀ q ∈ queriesProg O m P v, ∃ b, O q = some b) :
@@ -2345,23 +2169,19 @@ where
         ∀ q ∈ queriesIter O m n S v, ∃ b, O q = some b := by
     intro m hm O n
     induction n generalizing m with
-    | zero => intro S v out r _ q hq; simp [queriesIter] at hq
+    | zero => intro S v out r _ q hq; simp only [queriesIter] at hq; cases hq
     | succ n₀ ihn =>
       intro S v out r he q hq
       cases m with
-      | zero => simp [evalIter] at he
+      | zero => simp only [evalIter] at he; cases he
       | succ m₀ =>
-        simp only [evalIter] at he; simp only [queriesIter] at hq
-        cases h1 : evalProg O m₀ S v with
-        | none => simp [h1] at he
-        | some p1 =>
-          rcases p1 with ⟨r1, g1⟩; simp only [h1] at he hq; have hg1 := evalProg_rem_lt h1
-          cases r1 with
-          | need _ => simp at he
-          | done w =>
-            rcases List.mem_append.mp hq with hq | hq
-            · exact ih m₀ (by omega) O S v w g1 h1 q hq
-            · exact ihn (min g1 m₀) (by omega) S w out r he q hq
+        simp only [evalIter, queriesIter] at he hq
+        rcases h1 : evalProg O m₀ S v with _ | ⟨w | _, g1⟩ <;> rw [h1] at he hq
+        · cases he
+        · rcases List.mem_append.mp hq with hq | hq
+          · exact ih m₀ (Nat.lt_trans (Nat.lt_succ_self m₀) hm) O S v w g1 h1 q hq
+          · exact ihn _ (Nat.lt_trans (min_lt_succ g1 m₀) hm) S w out r he q hq
+        · cases he
 
 /-- Table completeness: if `tbl` answers every query issued by `evalProg (totalOracle A) g P v`
 with `A q`, then `evalProg (lookupTable tbl) g P v` produces the exact same outcome. -/
@@ -2377,30 +2197,33 @@ def buildQueryTable (A : Oracle) (qs : List Word) : List LutzVal :=
 /-- `lookupTable (buildQueryTable A qs) q = some (A q)` whenever `q ∈ qs`. -/
 theorem lookupTable_buildQueryTable_of_mem (A : Oracle) :
     ∀ {qs : List Word} {q : Word}, q ∈ qs →
-      lookupTable (buildQueryTable A qs) q = some (A q)
-  | [], _, h => by cases h
-  | q₀ :: rest, q, h => by
-    simp only [buildQueryTable, List.map_cons, lookupTable]
+      lookupTable (buildQueryTable A qs) q = some (A q) := by
+  intro qs
+  induction qs with
+  | nil => intro _ h; cases h
+  | cons q₀ rest ih =>
+    intro q h
+    change (if q₀ == q then some (A q₀) else lookupTable (buildQueryTable A rest) q) = some (A q)
     by_cases heq : q₀ = q
-    · subst heq; simp
-    · have hbeq : (q₀ == q) = false := beq_false_of_ne heq
-      rw [hbeq]; simp only [Bool.false_eq_true, ↓reduceIte]
+    · subst heq; simp only [beq_self_eq_true, ↓reduceIte]
+    · simp only [beq_false_of_ne heq, Bool.false_eq_true, ↓reduceIte]
       rcases List.mem_cons.mp h with rfl | hmem
       · exact absurd rfl heq
-      · exact lookupTable_buildQueryTable_of_mem A hmem
+      · exact ih hmem
 
 /-- Every entry answered by `buildQueryTable A qs` agrees with `A`. -/
 theorem lookupTable_buildQueryTable_sound (A : Oracle) :
     ∀ {qs : List Word} {q : Word} {b : Bool},
-      lookupTable (buildQueryTable A qs) q = some b → A q = b
-  | [], _, _, h => by simp [buildQueryTable, lookupTable] at h
-  | q₀ :: rest, q, b, h => by
-    simp only [buildQueryTable, List.map_cons, lookupTable] at h
+      lookupTable (buildQueryTable A qs) q = some b → A q = b := by
+  intro qs
+  induction qs with
+  | nil => intro _ _ h; cases h
+  | cons q₀ rest ih =>
+    intro q b h
+    change (if q₀ == q then some (A q₀) else lookupTable (buildQueryTable A rest) q) = some b at h
     by_cases heq : q₀ = q
-    · subst heq; simp at h; exact h
-    · have hbeq : (q₀ == q) = false := beq_false_of_ne heq
-      rw [hbeq] at h; simp only [Bool.false_eq_true, ↓reduceIte] at h
-      exact lookupTable_buildQueryTable_sound A h
+    · subst heq; simp only [beq_self_eq_true, ↓reduceIte] at h; exact Option.some.inj h
+    · simp only [beq_false_of_ne heq, Bool.false_eq_true, ↓reduceIte] at h; exact ih h
 
 /-- Under a total oracle `totalOracle A`, `evalProg` never pauses with `.need`. -/
 theorem evalProg_total_no_need (A : Oracle) (g : ℕ) (P : LutzProg) (v : LutzVal) (q : Word) (r : ℕ) :
@@ -2416,87 +2239,68 @@ where
       constructor
       · intro P v q r he
         cases g with
-        | zero => simp [evalProg] at he
+        | zero => simp only [evalProg] at he; cases he
         | succ g₀ =>
-          have ihP := (ih g₀ (by omega)).1
+          have ihP := (ih g₀ (Nat.lt_succ_self g₀)).1
           cases P with
-          | id => simp [evalProg] at he
-          | constVal _ | prim _ => simp only [evalProg] at he; split_ifs at he; simp at he
-          | query => cases v <;> simp [evalProg, totalOracle] at he
+          | id => simp only [evalProg] at he; exact no_done_eq_need he
+          | constVal _ | prim _ =>
+            simp only [evalProg] at he; exact no_done_eq_need (congrArg some (ite_some_eq he).2)
+          | query =>
+            cases v with
+            | word q0 => simp only [evalProg, totalOracle] at he; exact no_done_eq_need he
+            | _ => simp only [evalProg] at he; cases he
           | simTable =>
             simp only [evalProg] at he
             cases hd : decodeSimArgs v with
-            | none => simp [hd] at he
+            | none => rw [hd] at he; cases he
             | some t =>
-              rcases t with ⟨code, tbl, av, bud⟩; simp only [hd] at he
-              split_ifs at he; simp at he
+              rcases t with ⟨_, _, _, _⟩; rw [hd] at he
+              exact no_done_eq_need (congrArg some (ite_some_eq he).2)
           | comp P Q =>
             simp only [evalProg] at he
-            cases h1 : evalProg (totalOracle A) g₀ P v with
-            | none => simp [h1] at he
-            | some p1 =>
-              rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := evalProg_rem_lt h1
-              cases r1 with
-              | need q0 => exact ihP P v q0 g1 h1
-              | done w => exact (ih (min g1 g₀) (by omega)).1 Q w q r he
+            rcases h1 : evalProg (totalOracle A) g₀ P v with _ | ⟨w | q0, g1⟩ <;> rw [h1] at he
+            · cases he
+            · exact (ih _ (min_lt_succ g1 g₀)).1 Q w q r he
+            · exact ihP P v q0 g1 h1
           | mkPair P Q =>
             simp only [evalProg] at he
-            cases h1 : evalProg (totalOracle A) g₀ P v with
-            | none => simp [h1] at he
-            | some p1 =>
-              rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := evalProg_rem_lt h1
-              cases r1 with
-              | need q0 => exact ihP P v q0 g1 h1
-              | done a =>
-                cases h2 : evalProg (totalOracle A) (min g1 g₀) Q v with
-                | none => simp [h2] at he
-                | some p2 =>
-                  rcases p2 with ⟨r2, g2⟩; simp only [h2] at he
-                  cases r2 with
-                  | need q0 => exact (ih (min g1 g₀) (by omega)).1 Q v q0 g2 h2
-                  | done b => dsimp only at he; split_ifs at he; simp at he
+            rcases h1 : evalProg (totalOracle A) g₀ P v with _ | ⟨a | q0, g1⟩ <;> rw [h1] at he
+            · cases he
+            · dsimp only at he
+              rcases h2 : evalProg (totalOracle A) (min g1 g₀) Q v with _ | ⟨b | q0, g2⟩ <;> rw [h2] at he
+              · cases he
+              · dsimp only at he; exact no_done_eq_need (congrArg some (ite_some_eq he).2)
+              · exact (ih _ (min_lt_succ g1 g₀)).1 Q v q0 g2 h2
+            · exact ihP P v q0 g1 h1
           | ite C T F =>
             simp only [evalProg] at he
-            cases h1 : evalProg (totalOracle A) g₀ C v with
-            | none => simp [h1] at he
-            | some p1 =>
-              rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := evalProg_rem_lt h1
-              cases r1 with
-              | need q0 => exact ihP C v q0 g1 h1
-              | done val =>
-                cases val with
-                | bool b =>
-                  cases b
-                  · exact (ih (min g1 g₀) (by omega)).1 F v q r he
-                  · exact (ih (min g1 g₀) (by omega)).1 T v q r he
-                | _ => simp at he
+            rcases h1 : evalProg (totalOracle A) g₀ C v with _ | ⟨val | q0, g1⟩ <;> rw [h1] at he
+            · cases he
+            · cases val with
+              | bool b => cases b <;> exact (ih _ (min_lt_succ g1 g₀)).1 _ v q r he
+              | _ => cases he
+            · exact ihP C v q0 g1 h1
           | iter C S =>
             simp only [evalProg] at he
-            cases h1 : evalProg (totalOracle A) g₀ C v with
-            | none => simp [h1] at he
-            | some p1 =>
-              rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := evalProg_rem_lt h1
-              cases r1 with
-              | need q0 => exact ihP C v q0 g1 h1
-              | done val =>
-                cases val with
-                | nat n => exact (ih (min g1 g₀) (by omega)).2 n S v q r he
-                | _ => simp at he
+            rcases h1 : evalProg (totalOracle A) g₀ C v with _ | ⟨val | q0, g1⟩ <;> rw [h1] at he
+            · cases he
+            · cases val with
+              | nat n => exact (ih _ (min_lt_succ g1 g₀)).2 n S v q r he
+              | _ => cases he
+            · exact ihP C v q0 g1 h1
       · intro n S v q r he
         cases n with
-        | zero => simp [evalIter] at he
+        | zero => simp only [evalIter] at he; exact no_done_eq_need he
         | succ n₀ =>
           cases g with
-          | zero => simp [evalIter] at he
+          | zero => simp only [evalIter] at he; cases he
           | succ g₀ =>
             simp only [evalIter] at he
-            cases h1 : evalProg (totalOracle A) g₀ S v with
-            | none => simp [h1] at he
-            | some p1 =>
-              rcases p1 with ⟨r1, g1⟩; simp only [h1] at he; have hg1 := evalProg_rem_lt h1
-              cases r1 with
-              | need q0 => exact (ih g₀ (by omega)).1 S v q0 g1 h1
-              | done w => exact (ih (min g1 g₀) (by omega)).2 n₀ S w q r he
+            rcases h1 : evalProg (totalOracle A) g₀ S v with _ | ⟨w | q0, g1⟩ <;> rw [h1] at he
+            · cases he
+            · exact (ih _ (min_lt_succ g1 g₀)).2 n₀ S w q r he
+            · exact (ih g₀ (Nat.lt_succ_self g₀)).1 S v q0 g1 h1
 
 /-- Syntactic oracle substitution: replaces every `.query` node in `P` with `Q`. -/
 def substOracle (Q : LutzProg) : LutzProg → LutzProg
@@ -2516,14 +2320,18 @@ theorem isOracleFree_substOracle {Q : LutzProg} (hQ : isOracleFree Q = true) :
   | .id => rfl
   | .constVal _ => rfl
   | .prim _ => rfl
-  | .comp P₁ P₂ => by simp [substOracle, isOracleFree, isOracleFree_substOracle hQ P₁,
-      isOracleFree_substOracle hQ P₂]
-  | .mkPair P₁ P₂ => by simp [substOracle, isOracleFree, isOracleFree_substOracle hQ P₁,
-      isOracleFree_substOracle hQ P₂]
-  | .ite C T F => by simp [substOracle, isOracleFree, isOracleFree_substOracle hQ C,
-      isOracleFree_substOracle hQ T, isOracleFree_substOracle hQ F]
-  | .iter C S => by simp [substOracle, isOracleFree, isOracleFree_substOracle hQ C,
-      isOracleFree_substOracle hQ S]
+  | .comp P₁ P₂ => by
+    simp only [substOracle, isOracleFree, isOracleFree_substOracle hQ P₁,
+      isOracleFree_substOracle hQ P₂, Bool.and_self]
+  | .mkPair P₁ P₂ => by
+    simp only [substOracle, isOracleFree, isOracleFree_substOracle hQ P₁,
+      isOracleFree_substOracle hQ P₂, Bool.and_self]
+  | .ite C T F => by
+    simp only [substOracle, isOracleFree, isOracleFree_substOracle hQ C,
+      isOracleFree_substOracle hQ T, isOracleFree_substOracle hQ F, Bool.and_self]
+  | .iter C S => by
+    simp only [substOracle, isOracleFree, isOracleFree_substOracle hQ C,
+      isOracleFree_substOracle hQ S, Bool.and_self]
   | .query => hQ
   | .simTable => rfl
 
@@ -2535,21 +2343,17 @@ theorem evalIter_spec (O : Word → Option Bool) (stepP : LutzProg) (stepBud : �
     ∀ n k, ∃ r, evalIter O (n * (stepBud + 1)) n stepP (f k) = some (.done (f (k + n)), r) := by
   intro n
   induction n with
-  | zero => intro k; exact ⟨0, by simp [evalIter]⟩
+  | zero => intro k; exact ⟨0, by simp only [evalIter, Nat.zero_mul, Nat.add_zero]⟩
   | succ n ih =>
     intro k
-    have hmul : (n + 1) * (stepBud + 1) = (stepBud + n * (stepBud + 1)) + 1 := by ring
+    have hmul : (n + 1) * (stepBud + 1) = (stepBud + n * (stepBud + 1)) + 1 := by
+      rw [Nat.add_mul, Nat.one_mul, Nat.add_comm _ (stepBud + 1), Nat.add_right_comm]
     obtain ⟨r1, hr1⟩ := hstep k
     have h1s := evalProg_shift (n * (stepBud + 1)) hr1
-    have hr1lt := evalProg_rem_lt hr1
-    have hmin : min (r1 + n * (stepBud + 1)) (stepBud + n * (stepBud + 1)) =
-        r1 + n * (stepBud + 1) := by omega
+    have hmin := min_add_eq_left_lt (evalProg_rem_lt hr1) (n * (stepBud + 1))
     obtain ⟨r2, hr2⟩ := ih (k + 1)
     have h2s := evalIter_shift r1 hr2
-    have hcomm : n * (stepBud + 1) + r1 = r1 + n * (stepBud + 1) := Nat.add_comm _ _
-    rw [hcomm] at h2s
-    have hkn : k + 1 + n = k + (n + 1) := by omega
-    rw [hkn] at h2s
+    rw [Nat.add_comm _ r1, Nat.add_assoc k 1 n, Nat.add_comm 1 n] at h2s
     refine ⟨r2 + r1, ?_⟩
     rw [hmul]; simp only [evalIter, h1s, hmin, h2s]
 
@@ -2560,11 +2364,9 @@ theorem evalProg_comp_spec {O : Word → Option Bool} {P Q : LutzProg} {v w z : 
     (h2 : evalProg O b2 Q w = some (.done z, r2)) :
     ∃ r, evalProg O (b1 + b2 + 1) (.comp P Q) v = some (.done z, r) := by
   have h1s := evalProg_shift b2 h1
-  have hr1 := evalProg_rem_lt h1
-  have hmin : min (r1 + b2) (b1 + b2) = r1 + b2 := by omega
+  have hmin := min_add_eq_left_lt (evalProg_rem_lt h1) b2
   have h2s := evalProg_shift r1 h2
-  have hcomm : b2 + r1 = r1 + b2 := Nat.add_comm _ _
-  rw [hcomm] at h2s
+  rw [Nat.add_comm b2 r1] at h2s
   exact ⟨r2 + r1, by simp only [evalProg, h1s, hmin, h2s]⟩
 
 /-- Budget bound helper for `.mkPair`. -/
@@ -2576,37 +2378,34 @@ theorem evalProg_mkPair_spec {O : Word → Option Bool} {P Q : LutzProg} {v a b 
       some (.done (.pair a b), r) := by
   set S := valSize a + valSize b + 1
   have h1s := evalProg_shift (b2 + S) h1
-  have hr1 := evalProg_rem_lt h1
-  have hmin : min (r1 + (b2 + S)) (b1 + (b2 + S)) = r1 + (b2 + S) := by omega
+  have hmin := min_add_eq_left_lt (evalProg_rem_lt h1) (b2 + S)
   have h2s := evalProg_shift (r1 + S) h2
-  have hcomm : b2 + (r1 + S) = r1 + (b2 + S) := by omega
-  rw [hcomm] at h2s
-  have hle : S ≤ r2 + (r1 + S) := by omega
-  have htop : b1 + b2 + valSize a + valSize b + 2 = (b1 + (b2 + S)) + 1 := by omega
+  rw [Nat.add_left_comm b2 r1 S] at h2s
+  have hle : S ≤ r2 + (r1 + S) := Nat.le_trans (Nat.le_add_left S r1) (Nat.le_add_left _ r2)
+  have htop : b1 + b2 + valSize a + valSize b + 2 = (b1 + (b2 + S)) + 1 := by
+    simp only [S, Nat.add_assoc]
   refine ⟨r2 + (r1 + S) - S, ?_⟩
-  rw [htop]; simp only [evalProg, h1s, hmin, h2s]
-  dsimp only [S] at hle ⊢
+  rw [htop]; simp only [evalProg, h1s, hmin, h2s, S] at hle ⊢
   simp only [hle, ↓reduceIte]
 
 /-- Budget bound helper for `.prim`. -/
 theorem evalProg_prim_spec (O : Word → Option Bool) (op : LutzPrim) (v : LutzVal) :
     evalProg O (valSize (evalPrim op v) + 1) (.prim op) v = some (.done (evalPrim op v), 0) := by
-  simp [evalProg]
+  simp only [evalProg, Nat.le_refl, ↓reduceIte, Nat.sub_self]
 
 /-- Budget bound helper for `.constVal`. -/
 theorem evalProg_constVal_spec (O : Word → Option Bool) (c v : LutzVal) :
     evalProg O (valSize c + 1) (.constVal c) v = some (.done c, 0) := by
-  simp [evalProg]
+  simp only [evalProg, Nat.le_refl, ↓reduceIte, Nat.sub_self]
 
 /-- Budget bound helper for `.id`. -/
 theorem evalProg_id_spec (O : Word → Option Bool) (v : LutzVal) :
-    evalProg O 1 .id v = some (.done v, 0) := by
-  simp [evalProg]
+    evalProg O 1 .id v = some (.done v, 0) := by simp only [evalProg]
 
 /-- Budget bound helper for `.query` against a total oracle `A`. -/
 theorem evalProg_query_spec (A : Oracle) (q : Word) :
     evalProg (totalOracle A) 1 .query (.word q) = some (.done (.bool (A q)), 0) := by
-  simp [evalProg, totalOracle]
+  simp only [evalProg, totalOracle]
 
 /-! ## Section 3: Concrete Clocked Complexity Classes and Canonical `satOracle` -/
 
@@ -2723,17 +2522,21 @@ theorem satOracle_spec (code : ℕ) (arg budW witLenW : Word) :
   · rintro ⟨k, hk, w, hw, hmatch⟩
     have hlen : w.length = k := (mem_wordsOfLen_iff k w).mp hw
     cases he : evalProg (lookupTable []) budW.length (decodeProg code) (.word (pairWord arg w)) with
-    | none => simp [he] at hmatch
+    | none => rw [he] at hmatch; cases hmatch
     | some p =>
-      rcases p with ⟨res, r⟩; simp only [he] at hmatch
+      rcases p with ⟨res, r⟩; rw [he] at hmatch
       cases res with
-      | need _ => simp at hmatch
+      | need _ => cases hmatch
       | done val =>
         cases val with
-        | bool b => cases b <;> [simp at hmatch; exact ⟨w, by omega, r, he⟩]
-        | _ => simp at hmatch
+        | bool b =>
+          cases b
+          · cases hmatch
+          · exact ⟨w, hlen ▸ Nat.lt_succ_iff.mp hk, r, he⟩
+        | _ => cases hmatch
   · rintro ⟨w, hle, r, he⟩
-    exact ⟨w.length, by omega, w, (mem_wordsOfLen_iff w.length w).mpr rfl, by simp [he]⟩
+    exact ⟨w.length, Nat.lt_succ_of_le hle, w, (mem_wordsOfLen_iff w.length w).mpr rfl,
+      by rw [he]⟩
 
 /-- A sparse language whose cumulative census `|A ∩ {0,1}^{≤ m}|` is computable in `FP^{A ⊕ SAT}`
 (covering both `TALLY` and `SPARSE ∩ NP`). -/
@@ -2747,33 +2550,22 @@ def IsCensusSparse (A : Lang) : Prop :=
 theorem inP_compl {A : Oracle} {L : Lang} (h : InP A L) : InP A (fun x => !L x) := by
   rcases h with ⟨P, tB, hP⟩
   refine ⟨.comp P (.prim .boolNot), tB.add (PolyBound.const 4), fun x => ?_⟩
-  have hrun := hP x
-  unfold runBool runVal at hrun ⊢
-  cases he : evalProg (totalOracle A) (tB.eval x.length) P (.word x) with
-  | none => simp [he] at hrun
-  | some p =>
-    rcases p with ⟨res, r⟩; simp only [he] at hrun
-    cases res with
-    | need _ => simp at hrun
-    | done val =>
-      cases val with
-      | bool b =>
-        simp only [Option.some.injEq] at hrun; subst hrun
-        have hprim : evalProg (totalOracle A) 2 (.prim .boolNot) (.bool (L x)) =
-            some (.done (.bool (!L x)), 0) := by
-          simpa [evalPrim, valSize] using evalProg_prim_spec (totalOracle A) .boolNot (.bool (L x))
-        obtain ⟨r', hr'⟩ := evalProg_comp_spec he hprim
-        have hle : tB.eval x.length + 2 + 1 ≤ (tB.add (PolyBound.const 4)).eval x.length := by
-          have h1 := tB.le_add (PolyBound.const 4) x.length
-          have h4 : (PolyBound.const 4).eval x.length = 4 := by simp [PolyBound.const, PolyBound.eval]
-          omega
-        rw [evalProg_mono hle hr']
-      | _ => simp at hrun
+  obtain ⟨_, he⟩ := runBool_eq_some (hP x)
+  have hprim : evalProg (totalOracle A) 2 (.prim .boolNot) (.bool (L x)) =
+      some (.done (.bool (!L x)), 0) :=
+    evalProg_prim_spec (totalOracle A) .boolNot (.bool (L x))
+  obtain ⟨_, hr'⟩ := evalProg_comp_spec he hprim
+  have h1 := tB.le_add (PolyBound.const 4) x.length
+  have h4 : (PolyBound.const 4).eval x.length = 4 := Nat.mul_one 4
+  have hle : tB.eval x.length + 2 + 1 ≤ (tB.add (PolyBound.const 4)).eval x.length := by
+    rw [h4] at h1; rw [Nat.add_assoc]; exact Nat.le_trans (Nat.add_le_add_left (by decide) _) h1
+  unfold runBool runVal; rw [evalProg_mono hle hr']
 
 /-- Every oracle `A` is decidable in `P^A` via a single `.query`. -/
 theorem inP_self (A : Oracle) : InP A A :=
   ⟨.query, PolyBound.const 1, fun x => by
-    simp [runBool, runVal, PolyBound.const, PolyBound.eval, evalProg, totalOracle]⟩
+    simp only [runBool, runVal, PolyBound.const, PolyBound.eval, Nat.pow_zero, Nat.mul_one,
+      evalProg, totalOracle]⟩
 
 /-- `Σ_0^{P, A}` is identically `P^A`. -/
 theorem inSigmaP_zero_iff (A : Oracle) (L : Lang) : InSigmaP A 0 L ↔ InP A L := Iff.rfl
@@ -2795,15 +2587,13 @@ theorem inSigmaP_one_iff (A : Oracle) (L : Lang) : InSigmaP A 1 L ↔ InNP A L :
   · rintro ⟨V, tB, wB, htot, hL⟩
     let B : Lang := fun z => (runBool A (tB.eval z.length) V z).getD false
     have hBP : InP A B := ⟨V, tB, fun z => by
-      obtain ⟨b, hb⟩ := htot z
-      simp only [B, hb, Option.getD_some]⟩
+      obtain ⟨b, hb⟩ := htot z; simp only [B, hb, Option.getD_some]⟩
     refine ⟨B, wB, (inPiP_zero_iff A B).mpr hBP, fun x => ?_⟩
     rw [hL x]
     constructor <;> rintro ⟨w, hw, hbw⟩ <;> refine ⟨w, hw, ?_⟩
     · simp only [B, hbw, Option.getD_some]
     · obtain ⟨b, hb⟩ := htot (pairWord x w)
-      simp only [B, hb, Option.getD_some] at hbw
-      rw [hb, hbw]
+      simp only [B, hb, Option.getD_some] at hbw; rw [hb, hbw]
 
 /-- `P^A ⊆ NP^A`. -/
 theorem inP_subset_inNP {A : Oracle} {L : Lang} (h : InP A L) : InNP A L := by
@@ -2812,34 +2602,27 @@ theorem inP_subset_inNP {A : Oracle} {L : Lang} (h : InP A L) : InNP A L := by
   let B : Lang := fun z => L (fstWord z)
   have hBP : InP A B := by
     refine ⟨.comp (.prim .fstWordOp) P, tB.add (PolyBound.linear 3), fun z => ?_⟩
-    have h1 := evalProg_prim_spec (totalOracle A) .fstWordOp (.word z)
-    have hf : (fstWord z).length ≤ z.length := fstWord_length_le z
-    have hrun := hP (fstWord z)
-    unfold runBool runVal at hrun ⊢
-    cases he : evalProg (totalOracle A) (tB.eval (fstWord z).length) P (.word (fstWord z)) with
-    | none => simp [he] at hrun
-    | some p =>
-      rcases p with ⟨res, r⟩; simp only [he] at hrun
-      cases res with
-      | need _ => simp at hrun
-      | done val =>
-        cases val with
-        | bool b =>
-          simp only [Option.some.injEq] at hrun; subst hrun
-          obtain ⟨r', hr'⟩ := evalProg_comp_spec h1 he
-          have hbud : valSize (evalPrim .fstWordOp (.word z)) + 1 + tB.eval (fstWord z).length + 1 ≤
-              (tB.add (PolyBound.linear 3)).eval z.length := by
-            have ha := tB.le_add (PolyBound.linear 3) z.length
-            have hm := tB.eval_mono hf
-            have hlin : (PolyBound.linear 3).eval z.length = 3 * (z.length + 1) := by
-              simp [PolyBound.linear, PolyBound.eval]
-            simp only [evalPrim, valSize]
-            omega
-          rw [evalProg_mono hbud hr']
-        | _ => simp at hrun
+    have h1 : evalProg (totalOracle A) ((fstWord z).length + 2) (.prim .fstWordOp) (.word z) =
+        some (.done (.word (fstWord z)), 0) :=
+      evalProg_prim_spec (totalOracle A) .fstWordOp (.word z)
+    have hf := fstWord_length_le z
+    obtain ⟨_, he⟩ := runBool_eq_some (hP (fstWord z))
+    obtain ⟨_, hr'⟩ := evalProg_comp_spec h1 he
+    have ha := tB.le_add (PolyBound.linear 3) z.length
+    have hlin : (PolyBound.linear 3).eval z.length = 3 * (z.length + 1) := by
+      rw [PolyBound.linear, PolyBound.eval, Nat.pow_one]
+    have hbud : (fstWord z).length + 2 + tB.eval (fstWord z).length + 1 ≤
+        (tB.add (PolyBound.linear 3)).eval z.length := by
+      rw [hlin] at ha
+      have h3 : (fstWord z).length + 3 ≤ 3 * (z.length + 1) := by
+        rw [Nat.mul_add, Nat.mul_one]
+        exact Nat.add_le_add_right (Nat.le_trans hf (Nat.le_mul_of_pos_left _ (Nat.succ_pos 2))) 3
+      rw [Nat.add_right_comm _ _ 1, Nat.add_assoc _ 2 1, Nat.add_comm]
+      exact Nat.le_trans (Nat.add_le_add (tB.eval_mono hf) h3) ha
+    unfold runBool runVal; rw [evalProg_mono hbud hr']
   exact ⟨B, PolyBound.const 0, (inPiP_zero_iff A B).mpr hBP, fun x =>
-    ⟨fun hx => ⟨[], by simp [PolyBound.const, PolyBound.eval], by simp [B, hx]⟩,
-     fun ⟨_, _, hw⟩ => by simpa [B] using hw⟩⟩
+    ⟨fun hx => ⟨[], Nat.le_refl 0, by simp only [B, fstWord_pairWord, hx]⟩,
+     fun ⟨_, _, hw⟩ => by simp only [B, fstWord_pairWord] at hw; exact hw⟩⟩
 
 /-- `P^A ⊆ co-NP^A`. -/
 theorem inP_subset_inCoNP {A : Oracle} {L : Lang} (h : InP A L) : InCoNP A L :=
@@ -2868,28 +2651,32 @@ theorem inP_subset_inE {A : Oracle} {L : Lang} (h : InP A L) : InE A L := by
   rcases h with ⟨P, tB, hP⟩
   refine ⟨P, tB.c + tB.k + 1, fun x => ?_⟩
   have hle : tB.eval x.length ≤ 2 ^ ((tB.c + tB.k + 1) * (x.length + 1)) := by
-    simpa [PolyBound.toExpBound, ExpBound.eval, Nat.pow_one] using tB.eval_le_toExpBound x.length
+    have := tB.eval_le_toExpBound x.length
+    rwa [PolyBound.toExpBound, ExpBound.eval, Nat.pow_one] at this
   exact runBool_mono hle (hP x)
 
 /-- Every `E^A` language belongs to `EXP^A`. -/
 theorem inE_subset_inEXP {A : Oracle} {L : Lang} (h : InE A L) : InEXP A L := by
   rcases h with ⟨P, c, hP⟩
-  exact ⟨P, ⟨c, 1⟩, fun x => by simpa [ExpBound.eval, Nat.pow_one] using hP x⟩
+  exact ⟨P, ⟨c, 1⟩, fun x => by rw [ExpBound.eval, Nat.pow_one]; exact hP x⟩
 
 /-- Every `P/linear(c)` language belongs to `P/poly`. -/
 theorem inPLinear_subset_inPPoly {c : ℕ} {L : Lang} (h : InPLinear c L) : InPPoly L := by
   rcases h with ⟨V, tB, hfree, hV⟩
   refine ⟨V, tB, PolyBound.linear c, hfree, fun n => ?_⟩
   obtain ⟨α, hα, hdec⟩ := hV n
-  exact ⟨α, le_trans hα (by simp [PolyBound.linear, PolyBound.eval]; nlinarith), hdec⟩
+  exact ⟨α, Nat.le_trans hα (by
+    rw [PolyBound.linear, PolyBound.eval, Nat.pow_one]
+    exact Nat.mul_le_mul_left c (Nat.le_succ n)), hdec⟩
 
 /-- Every `P/log` language belongs to `P/poly`. -/
 theorem inPLog_subset_inPPoly {L : Lang} (h : InPLog L) : InPPoly L := by
   rcases h with ⟨c, V, tB, hfree, hV⟩
   refine ⟨V, tB, PolyBound.linear c, hfree, fun n => ?_⟩
   obtain ⟨α, hα, hdec⟩ := hV n
-  have hlog : Nat.log2 n ≤ n := Nat.log2_le_self n
-  exact ⟨α, le_trans hα (by simp [PolyBound.linear, PolyBound.eval]; nlinarith), hdec⟩
+  exact ⟨α, Nat.le_trans hα (by
+    rw [PolyBound.linear, PolyBound.eval, Nat.pow_one]
+    exact Nat.mul_le_mul_left c (Nat.add_le_add_right (Nat.log2_le_self n) 1)), hdec⟩
 
 /-- Every tally language is sparse (at most `1` string of each length). -/
 theorem isTally_imp_isSparse {A : Lang} (h : IsTally A) : IsSparse A := by
@@ -2924,19 +2711,22 @@ def Martingale.Succeeds (d : Martingale) (A : Lang) : Prop :=
 def Martingale.add (d₁ d₂ : Martingale) : Martingale where
   val w := d₁.val w + d₂.val w
   nonneg w := add_nonneg (d₁.nonneg w) (d₂.nonneg w)
-  fair w := by linarith [d₁.fair w, d₂.fair w]
+  fair w := by rw [add_add_add_comm, d₁.fair w, d₂.fair w, mul_add]
 
 /-- Nonnegative rational scalar multiple of a martingale. -/
 def Martingale.scale (c : ℚ) (hc : 0 ≤ c) (d : Martingale) : Martingale where
   val w := c * d.val w
   nonneg w := mul_nonneg hc (d.nonneg w)
-  fair w := by rw [← mul_add, d.fair w]; ring
+  fair w := by rw [← mul_add, d.fair w, mul_left_comm]
 
 /-- Exact Kraft conservation law for martingales: `∑_{|w| = n} d(w) = 2 ^ n * d([])`. -/
 theorem martingale_kraft_conservation (d : Martingale) :
-    ∀ n : ℕ, ((wordsOfLen n).map d.val).sum = (2 : ℚ) ^ n * d.val []
-  | 0 => by simp [wordsOfLen]
-  | n + 1 => by
+    ∀ n : ℕ, ((wordsOfLen n).map d.val).sum = (2 : ℚ) ^ n * d.val [] := by
+  intro n
+  induction n with
+  | zero => simp only [wordsOfLen, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+      add_zero, pow_zero, one_mul]
+  | succ n ih =>
     have hperm := (wordsOfLen_succ_perm_append n).map d.val
     rw [hperm.sum_eq, List.map_append, List.sum_append, List.map_map, List.map_map]
     have hsum : ∀ l : List Word,
@@ -2945,11 +2735,10 @@ theorem martingale_kraft_conservation (d : Martingale) :
       intro l
       induction l with
       | nil => simp
-      | cons w ws ih =>
+      | cons w ws ihs =>
         simp only [List.map_cons, List.sum_cons, Function.comp_apply]
-        linarith [d.fair w, ih]
-    rw [hsum (wordsOfLen n), martingale_kraft_conservation d n, pow_succ]
-    ring
+        rw [add_add_add_comm, d.fair w, ihs, mul_add]
+    rw [hsum (wordsOfLen n), ih, pow_succ', mul_assoc]
 
 /-- Stopping-time value function: freezes capital the first time any prefix hits `≥ lam`. -/
 def stopAtVal (d : Martingale) (lam : ℚ) : Word → ℚ :=
@@ -2971,38 +2760,32 @@ private theorem stopAtVal_aux_append (d : Martingale) (lam : ℚ) :
   | nil =>
     simp only [List.nil_append, List.length_nil, Nat.le_zero, exists_eq_left, List.take_nil,
       List.append_nil, stopAtVal.aux]
-    split_ifs with h <;> rfl
+    by_cases h : lam ≤ d.val pref <;> simp only [h, ↓reduceIte]
   | cons a us ih =>
     simp only [List.cons_append, stopAtVal.aux]
     by_cases hp : lam ≤ d.val pref
-    · simp [hp]
     · simp only [hp, ↓reduceIte]
-      rw [ih (pref ++ [a])]
+    · simp only [hp, ↓reduceIte, ih (pref ++ [a])]
       by_cases hpa : lam ≤ d.val (pref ++ [a])
       · have hex : ∃ k ≤ (a :: us).length, lam ≤ d.val (pref ++ (a :: us).take k) :=
-          ⟨1, by simp, by simpa using hpa⟩
+          ⟨1, Nat.succ_le_succ (Nat.zero_le _), hpa⟩
         simp only [hpa, hex, ↓reduceIte]
-        cases us with
-        | nil => rfl
-        | cons _ _ => simp [stopAtVal.aux, hpa]
+        cases us with | nil => rfl | cons _ _ => simp only [stopAtVal.aux, hpa, ↓reduceIte]
       · simp only [hpa, ↓reduceIte]
         have heq_ex : (∃ k ≤ us.length, lam ≤ d.val (pref ++ [a] ++ us.take k)) ↔
             (∃ k ≤ (a :: us).length, lam ≤ d.val (pref ++ (a :: us).take k)) := by
           constructor
           · rintro ⟨k, hk, h⟩
-            exact ⟨k + 1, by simp; omega, by simpa [List.append_assoc] using h⟩
+            exact ⟨k + 1, Nat.succ_le_succ hk, by rwa [List.append_assoc] at h⟩
           · rintro ⟨k, hk, h⟩
             cases k with
-            | zero => simp at h; exact absurd h hp
-            | succ k₀ =>
-              exact ⟨k₀, by simp at hk; omega, by simpa [List.append_assoc] using h⟩
+            | zero => rw [List.take_zero, List.append_nil] at h; exact absurd h hp
+            | succ k₀ => exact ⟨k₀, Nat.le_of_succ_le_succ hk, by rwa [List.append_assoc]⟩
         by_cases hex : ∃ k ≤ us.length, lam ≤ d.val (pref ++ [a] ++ us.take k)
-        · have hex' := heq_ex.mp hex
-          simp only [hex, hex', ↓reduceIte]
-        · have hex' : ¬ ∃ k ≤ (a :: us).length, lam ≤ d.val (pref ++ (a :: us).take k) :=
-            fun h => hex (heq_ex.mpr h)
-          simp only [hex, hex', ↓reduceIte]
-          congr 1; simp [List.append_assoc]
+        · simp only [hex, heq_ex.mp hex, ↓reduceIte]
+        · simp only [hex, show ¬ ∃ k ≤ (a :: us).length, lam ≤ d.val (pref ++ (a :: us).take k)
+            from fun h => hex (heq_ex.mpr h), ↓reduceIte]
+          exact congrArg d.val (by simp only [List.append_assoc, List.cons_append, List.nil_append])
 
 /-- Stopped martingale `stopAt d lam`: freezes capital once a prefix reaches `≥ lam`. -/
 def stopAt (d : Martingale) (lam : ℚ) : Martingale where
@@ -3013,54 +2796,56 @@ def stopAt (d : Martingale) (lam : ℚ) : Martingale where
     induction rest generalizing pref with
     | nil => exact d.nonneg pref
     | cons b bs ih =>
-      simp only [stopAtVal.aux]; split_ifs
-      · exact d.nonneg pref
-      · exact ih (pref ++ [b])
+      simp only [stopAtVal.aux]
+      by_cases h : lam ≤ d.val pref
+      · simp only [h, ↓reduceIte]; exact d.nonneg pref
+      · simp only [h, ↓reduceIte]; exact ih (pref ++ [b])
   fair w := by
     simp only [stopAtVal]
     rw [stopAtVal_aux_append d lam [] w false, stopAtVal_aux_append d lam [] w true]
-    split_ifs with h1 h2
-    · have : stopAtVal.aux d lam [] w = d.val [] := by
-        cases w with | nil => rfl | cons b bs => simp [stopAtVal.aux, h1]
-      rw [this]; ring
-    · ring
-    · have heq : stopAtVal.aux d lam [] w = d.val w := by
-        suffices ∀ pref u, (¬ ∃ k ≤ u.length, lam ≤ d.val (pref ++ u.take k)) →
-            stopAtVal.aux d lam pref u = d.val (pref ++ u) by
-          simpa using this [] w h2
-        intro pref u hu
-        induction u generalizing pref with
-        | nil => simp [stopAtVal.aux]
-        | cons a us ih =>
-          have hpref : ¬ lam ≤ d.val pref := fun h => hu ⟨0, Nat.zero_le _, by simpa using h⟩
-          simp only [stopAtVal.aux, hpref, ↓reduceIte]
-          have hus : ¬ ∃ k ≤ us.length, lam ≤ d.val (pref ++ [a] ++ us.take k) := by
-            rintro ⟨k, hk, h⟩
-            exact hu ⟨k + 1, by simp; omega, by simpa [List.append_assoc] using h⟩
-          simpa [List.append_assoc] using ih (pref ++ [a]) hus
-      rw [heq]; simp only [List.nil_append]; exact d.fair w
+    by_cases h1 : lam ≤ d.val []
+    · simp only [h1, ↓reduceIte]
+      have : stopAtVal.aux d lam [] w = d.val [] := by
+        cases w with | nil => rfl | cons _ _ => simp only [stopAtVal.aux, h1, ↓reduceIte]
+      rw [this, two_mul]
+    · simp only [h1, ↓reduceIte]
+      by_cases h2 : ∃ k ≤ w.length, lam ≤ d.val ([] ++ w.take k)
+      · simp only [h2, ↓reduceIte, two_mul]
+      · simp only [h2, ↓reduceIte]
+        have heq : stopAtVal.aux d lam [] w = d.val w := by
+          suffices ∀ pref u, (¬ ∃ k ≤ u.length, lam ≤ d.val (pref ++ u.take k)) →
+              stopAtVal.aux d lam pref u = d.val (pref ++ u) from this [] w h2
+          intro pref u hu
+          induction u generalizing pref with
+          | nil => rw [stopAtVal.aux, List.append_nil]
+          | cons a us ih =>
+            have hpref : ¬ lam ≤ d.val pref :=
+              fun h => hu ⟨0, Nat.zero_le _, by rwa [List.take_zero, List.append_nil]⟩
+            simp only [stopAtVal.aux, hpref, ↓reduceIte]
+            have hus : ¬ ∃ k ≤ us.length, lam ≤ d.val (pref ++ [a] ++ us.take k) :=
+              fun ⟨k, hk, h⟩ => hu ⟨k + 1, Nat.succ_le_succ hk, by rwa [List.append_assoc] at h⟩
+            rw [ih (pref ++ [a]) hus, List.append_assoc, List.singleton_append]
+        rw [heq, List.nil_append]; exact d.fair w
 
 /-- If any prefix `w.take k` (`k ≤ w.length`) exceeds `lam`, then `(stopAt d lam).val w ≥ lam`. -/
 theorem stopAt_ge_of_prefix (d : Martingale) (lam : ℚ) :
     ∀ (w : Word) (k : ℕ), k ≤ w.length → lam ≤ d.val (w.take k) → lam ≤ (stopAt d lam).val w := by
   intro w k hk hlam
   suffices ∀ pref u k, k ≤ u.length → lam ≤ d.val (pref ++ u.take k) →
-      lam ≤ stopAtVal.aux d lam pref u by
-    simpa [stopAt, stopAtVal] using this [] w k hk (by simpa using hlam)
+      lam ≤ stopAtVal.aux d lam pref u from this [] w k hk hlam
   intro pref u
   induction u generalizing pref with
-  | nil => intro k hk h; simp [stopAtVal.aux] at h ⊢; exact h
+  | nil => intro k _ h; rwa [List.take_nil, List.append_nil] at h
   | cons a us ih =>
     intro k hk h
     simp only [stopAtVal.aux]
     by_cases hp : lam ≤ d.val pref
-    · simp [hp]
+    · simp only [hp, ↓reduceIte]
     · simp only [hp, ↓reduceIte]
       cases k with
-      | zero => simp at h; exact absurd h hp
+      | zero => rw [List.take_zero, List.append_nil] at h; exact absurd h hp
       | succ k₀ =>
-        apply ih (pref ++ [a]) k₀ (by simp at hk; omega)
-        simpa [List.append_assoc] using h
+        exact ih (pref ++ [a]) k₀ (Nat.le_of_succ_le_succ hk) (by rwa [List.append_assoc])
 
 /-- Exact Ville prefix exceedance inequality: for every martingale `d`, horizon `n`, and
 threshold `lam`, the count of length-`n` strings whose prefix ever reaches `≥ lam` satisfies
@@ -3082,14 +2867,14 @@ theorem martingale_ville_prefix_bound (d : Martingale) (n : ℕ) (lam : ℚ) :
       have hwl : w.length = n := hl w (List.mem_cons_self ..)
       have ih' := ih (fun u hu => hl u (List.mem_cons_of_mem _ hu))
       simp only [List.filter_cons, List.map_cons, List.sum_cons]
-      split_ifs with hp
-      · simp only [decide_eq_true_eq] at hp
-        rcases hp with ⟨k, hk, hdk⟩
-        have hst := stopAt_ge_of_prefix d lam w k (by omega) hdk
-        simp only [List.length_cons, Nat.cast_add, Nat.cast_one]
-        linarith
-      · have hnn := (stopAt d lam).nonneg w
-        linarith
+      by_cases hp : (decide (∃ k ≤ n, lam ≤ d.val (w.take k))) = true
+      · simp only [hp, ↓reduceIte]
+        rcases of_decide_eq_true hp with ⟨k, hk, hdk⟩
+        have hst := stopAt_ge_of_prefix d lam w k (hwl.symm ▸ hk) hdk
+        rw [List.length_cons, Nat.cast_add, Nat.cast_one, add_mul, one_mul, add_comm]
+        exact add_le_add hst ih'
+      · simp only [hp]
+        exact le_add_of_nonneg_of_le ((stopAt d lam).nonneg w) ih'
   exact hle (wordsOfLen n) (fun w hw => (mem_wordsOfLen_iff n w).mp hw)
 
 /-- Polynomial-time computable martingale (`p`-martingale, oracle-free). -/
@@ -3211,7 +2996,10 @@ private theorem poly_le_p2_bound (p : PolyBound) (n : ℕ) :
     _ ≤ 2 ^ p.c * 2 ^ ((Nat.log2 (n + 1) + 1) * p.k) := Nat.mul_le_mul hc hpow
     _ = 2 ^ (p.c + (Nat.log2 (n + 1) + 1) * p.k) := (Nat.pow_add 2 _ _).symm
     _ ≤ 2 ^ ((p.c + p.k + 2) * (Nat.log2 (n + 1) + 1) ^ 1) := by
-      apply Nat.pow_le_pow_right (by omega); simp only [Nat.pow_one]; nlinarith
+      rw [Nat.pow_one]
+      exact Nat.pow_le_pow_right (Nat.succ_pos 1)
+        (Nat.le_trans (exp_dom_le p.c p.k (Nat.log2 (n + 1) + 1) (Nat.succ_pos _))
+          (Nat.mul_le_mul_right _ (Nat.le_succ _)))
     _ = (ExpBound.mk (p.c + p.k + 2) 1).eval (Nat.log2 (n + 1)) := rfl
 
 /-- `μ_p(X) = 0 → μ_{p_2}(X) = 0`. -/
@@ -3227,155 +3015,112 @@ theorem hasPMeasureZero_imp_hasEMeasureZero {X : Set Lang} (h : HasPMeasureZero 
   rcases h with ⟨d, hd⟩
   refine ⟨⟨d.toMartingale, d.prog, d.bound.c + d.bound.k + 1, d.oracleFree, fun w => ?_⟩, hd⟩
   have hle : d.bound.eval w.length ≤ 2 ^ ((d.bound.c + d.bound.k + 1) * (w.length + 1)) := by
-    simpa [PolyBound.toExpBound, ExpBound.eval, Nat.pow_one] using d.bound.eval_le_toExpBound w.length
+    have := d.bound.eval_le_toExpBound w.length
+    rwa [PolyBound.toExpBound, ExpBound.eval, Nat.pow_one] at this
   exact runRat_mono hle (d.computes w)
 
 private theorem runRat_add_prog {A : Oracle} {P₁ P₂ : LutzProg} {g₁ g₂ : ℕ} {w : Word} {q₁ q₂ : ℚ}
     (h1 : runRat A g₁ P₁ w = some q₁) (h2 : runRat A g₂ P₂ w = some q₂) :
     runRat A (6 * (g₁ + g₂ + w.length) + 20) (.comp (.mkPair P₁ P₂) (.prim .ratAdd)) w =
       some (q₁ + q₂) := by
-  unfold runRat runVal at h1 h2 ⊢
-  cases he1 : evalProg (totalOracle A) g₁ P₁ (.word w) with
-  | none => simp [he1] at h1
-  | some p1 =>
-    rcases p1 with ⟨r1, rem1⟩; simp only [he1] at h1
-    cases r1 with
-    | need _ => simp at h1
-    | done v1 =>
-      cases v1 with
-      | rat a1 =>
-        simp only [Option.some.injEq] at h1; rcases h1 with rfl
-        cases he2 : evalProg (totalOracle A) g₂ P₂ (.word w) with
-        | none => simp [he2] at h2
-        | some p2 =>
-          rcases p2 with ⟨r2, rem2⟩; simp only [he2] at h2
-          cases r2 with
-          | need _ => simp at h2
-          | done v2 =>
-            cases v2 with
-            | rat a2 =>
-              simp only [Option.some.injEq] at h2; rcases h2 with rfl
-              have hs1 := evalProg_done_size_le he1
-              have hs2 := evalProg_done_size_le he2
-              simp only [valSize] at hs1 hs2
-              obtain ⟨rm, hm⟩ := evalProg_mkPair_spec he1 he2
-              have hp := evalProg_prim_spec (totalOracle A) .ratAdd (.pair (.rat a1) (.rat a2))
-              obtain ⟨rf, hf⟩ := evalProg_comp_spec hm hp
-              have hsz := valSize_rat_add a1 a2
-              have hbud : g₁ + g₂ + valSize (.rat a1) + valSize (.rat a2) + 2 +
-                  (valSize (evalPrim .ratAdd (.pair (.rat a1) (.rat a2))) + 1) + 1 ≤
-                  6 * (g₁ + g₂ + w.length) + 20 := by
-                simp only [evalPrim, valSize] at hs1 hs2 hsz ⊢; omega
-              simp only [evalProg_mono hbud hf, evalPrim]
-            | _ => simp at h2
-      | _ => simp at h1
+  obtain ⟨_, he1⟩ := runRat_eq_some h1
+  obtain ⟨_, he2⟩ := runRat_eq_some h2
+  have hs1 : valSize (.rat q₁) ≤ w.length + 1 + g₁ :=
+    Nat.le_trans (evalProg_done_size_le he1) (Nat.add_le_add_left (Nat.sub_le _ _) _)
+  have hs2 : valSize (.rat q₂) ≤ w.length + 1 + g₂ :=
+    Nat.le_trans (evalProg_done_size_le he2) (Nat.add_le_add_left (Nat.sub_le _ _) _)
+  obtain ⟨_, hm⟩ := evalProg_mkPair_spec he1 he2
+  have hp : evalProg (totalOracle A) (valSize (.rat (q₁ + q₂)) + 1) (.prim .ratAdd)
+      (.pair (.rat q₁) (.rat q₂)) = some (.done (.rat (q₁ + q₂)), 0) :=
+    evalProg_prim_spec (totalOracle A) .ratAdd (.pair (.rat q₁) (.rat q₂))
+  obtain ⟨_, hf⟩ := evalProg_comp_spec hm hp
+  unfold runRat runVal
+  rw [evalProg_mono (rat_add_bud_le hs1 hs2 (valSize_rat_add q₁ q₂)) hf]
+
+private theorem poly_union_budget_le (p₁ p₂ : PolyBound) (n : ℕ) :
+    6 * (p₁.eval n + p₂.eval n + n) + 20 ≤
+      (((PolyBound.const 6).mul ((p₁.add p₂).add (PolyBound.linear 1))).add
+        (PolyBound.const 20)).eval n := by
+  have h1 := p₁.le_add p₂ n
+  have h2 := (p₁.add p₂).le_add (PolyBound.linear 1) n
+  have h3 := ((PolyBound.const 6).mul ((p₁.add p₂).add (PolyBound.linear 1))).le_add
+    (PolyBound.const 20) n
+  have hmul := (PolyBound.const 6).eval_mul ((p₁.add p₂).add (PolyBound.linear 1)) n
+  have h6 : (PolyBound.const 6).eval n = 6 := Nat.mul_one 6
+  have h20 : (PolyBound.const 20).eval n = 20 := Nat.mul_one 20
+  have hlin : (PolyBound.linear 1).eval n = n + 1 := by
+    rw [PolyBound.linear, PolyBound.eval, Nat.pow_one, Nat.one_mul]
+  rw [h6] at hmul; rw [h20, ← hmul] at h3; rw [hlin] at h2
+  have hsum : p₁.eval n + p₂.eval n + n ≤ ((p₁.add p₂).add (PolyBound.linear 1)).eval n :=
+    Nat.le_trans (Nat.add_le_add h1 (Nat.le_succ n)) h2
+  exact Nat.le_trans (Nat.add_le_add_right (Nat.mul_le_mul_left 6 hsum) 20) h3
+
+private theorem martingale_add_succeeds_union {d₁ d₂ : Martingale} {X Y : Set Lang}
+    (hd₁ : ∀ A ∈ X, d₁.Succeeds A) (hd₂ : ∀ A ∈ Y, d₂.Succeeds A) :
+    ∀ A ∈ X ∪ Y, (d₁.add d₂).Succeeds A := by
+  intro A hA B0
+  rcases hA with hAX | hAY
+  · obtain ⟨n, hn⟩ := hd₁ A hAX B0
+    exact ⟨n, le_add_of_le_of_nonneg hn (d₂.nonneg _)⟩
+  · obtain ⟨n, hn⟩ := hd₂ A hAY B0
+    exact ⟨n, le_add_of_nonneg_of_le (d₁.nonneg _) hn⟩
 
 /-- Finite-union closure of `HasPMeasureZero`. -/
 theorem hasPMeasureZero_union {X Y : Set Lang} (hX : HasPMeasureZero X) (hY : HasPMeasureZero Y) :
     HasPMeasureZero (X ∪ Y) := by
-  rcases hX with ⟨d₁, hd₁⟩
-  rcases hY with ⟨d₂, hd₂⟩
-  set S : PolyBound := (d₁.bound.add d₂.bound).add (PolyBound.linear 1)
-  set B : PolyBound := ((PolyBound.const 6).mul S).add (PolyBound.const 20)
-  refine ⟨⟨d₁.toMartingale.add d₂.toMartingale, .comp (.mkPair d₁.prog d₂.prog) (.prim .ratAdd),
-    B, by simp [isOracleFree, d₁.oracleFree, d₂.oracleFree], fun w => ?_⟩, ?_⟩
-  · have hrun := runRat_add_prog (d₁.computes w) (d₂.computes w)
-    have hle : 6 * (d₁.bound.eval w.length + d₂.bound.eval w.length + w.length) + 20 ≤
-        B.eval w.length := by
-      have h1 := d₁.bound.le_add d₂.bound w.length
-      have h2 := (d₁.bound.add d₂.bound).le_add (PolyBound.linear 1) w.length
-      have h3 := ((PolyBound.const 6).mul S).le_add (PolyBound.const 20) w.length
-      have hmul := (PolyBound.const 6).eval_mul S w.length
-      have h6 : (PolyBound.const 6).eval w.length = 6 := by simp [PolyBound.const, PolyBound.eval]
-      have h20 : (PolyBound.const 20).eval w.length = 20 := by simp [PolyBound.const, PolyBound.eval]
-      have hlin : (PolyBound.linear 1).eval w.length = w.length + 1 := by
-        simp [PolyBound.linear, PolyBound.eval]
-      dsimp only [B, S] at h3 hmul ⊢
-      rw [h6] at hmul
-      omega
-    exact runRat_mono hle hrun
-  · intro A hA B0
-    rcases hA with hAX | hAY
-    · obtain ⟨n, hn⟩ := hd₁ A hAX B0
-      exact ⟨n, by simp only [Martingale.add]; linarith [d₂.nonneg (charPrefix A n)]⟩
-    · obtain ⟨n, hn⟩ := hd₂ A hAY B0
-      exact ⟨n, by simp only [Martingale.add]; linarith [d₁.nonneg (charPrefix A n)]⟩
+  rcases hX with ⟨d₁, hd₁⟩; rcases hY with ⟨d₂, hd₂⟩
+  exact ⟨⟨d₁.toMartingale.add d₂.toMartingale, .comp (.mkPair d₁.prog d₂.prog) (.prim .ratAdd),
+    ((PolyBound.const 6).mul ((d₁.bound.add d₂.bound).add (PolyBound.linear 1))).add
+      (PolyBound.const 20),
+    by simp only [isOracleFree, d₁.oracleFree, d₂.oracleFree, Bool.and_self],
+    fun w => runRat_mono (poly_union_budget_le d₁.bound d₂.bound w.length)
+      (runRat_add_prog (d₁.computes w) (d₂.computes w))⟩,
+    martingale_add_succeeds_union hd₁ hd₂⟩
 
 /-- Finite-union closure of `HasDelta2PMeasureZero`. -/
 theorem hasDelta2PMeasureZero_union {X Y : Set Lang} (hX : HasDelta2PMeasureZero X)
     (hY : HasDelta2PMeasureZero Y) : HasDelta2PMeasureZero (X ∪ Y) := by
-  rcases hX with ⟨d₁, hd₁⟩
-  rcases hY with ⟨d₂, hd₂⟩
-  set S : PolyBound := (d₁.bound.add d₂.bound).add (PolyBound.linear 1)
-  set B : PolyBound := ((PolyBound.const 6).mul S).add (PolyBound.const 20)
-  refine ⟨⟨d₁.toMartingale.add d₂.toMartingale, .comp (.mkPair d₁.prog d₂.prog) (.prim .ratAdd),
-    B, fun w => ?_⟩, ?_⟩
-  · have hrun := runRat_add_prog (d₁.computes w) (d₂.computes w)
-    have hle : 6 * (d₁.bound.eval w.length + d₂.bound.eval w.length + w.length) + 20 ≤
-        B.eval w.length := by
-      have h1 := d₁.bound.le_add d₂.bound w.length
-      have h2 := (d₁.bound.add d₂.bound).le_add (PolyBound.linear 1) w.length
-      have h3 := ((PolyBound.const 6).mul S).le_add (PolyBound.const 20) w.length
-      have hmul := (PolyBound.const 6).eval_mul S w.length
-      have h6 : (PolyBound.const 6).eval w.length = 6 := by simp [PolyBound.const, PolyBound.eval]
-      have h20 : (PolyBound.const 20).eval w.length = 20 := by simp [PolyBound.const, PolyBound.eval]
-      have hlin : (PolyBound.linear 1).eval w.length = w.length + 1 := by
-        simp [PolyBound.linear, PolyBound.eval]
-      dsimp only [B, S] at h3 hmul ⊢
-      rw [h6] at hmul
-      omega
-    exact runRat_mono hle hrun
-  · intro A hA B0
-    rcases hA with hAX | hAY
-    · obtain ⟨n, hn⟩ := hd₁ A hAX B0
-      exact ⟨n, by simp only [Martingale.add]; linarith [d₂.nonneg (charPrefix A n)]⟩
-    · obtain ⟨n, hn⟩ := hd₂ A hAY B0
-      exact ⟨n, by simp only [Martingale.add]; linarith [d₁.nonneg (charPrefix A n)]⟩
+  rcases hX with ⟨d₁, hd₁⟩; rcases hY with ⟨d₂, hd₂⟩
+  exact ⟨⟨d₁.toMartingale.add d₂.toMartingale, .comp (.mkPair d₁.prog d₂.prog) (.prim .ratAdd),
+    ((PolyBound.const 6).mul ((d₁.bound.add d₂.bound).add (PolyBound.linear 1))).add
+      (PolyBound.const 20),
+    fun w => runRat_mono (poly_union_budget_le d₁.bound d₂.bound w.length)
+      (runRat_add_prog (d₁.computes w) (d₂.computes w))⟩,
+    martingale_add_succeeds_union hd₁ hd₂⟩
+
+private theorem exp_union_bud_le (c₁ c₂ n : ℕ) :
+    6 * (2 ^ (c₁ * (n + 1)) + 2 ^ (c₂ * (n + 1)) + n) + 20 ≤ 2 ^ ((max c₁ c₂ + 7) * (n + 1)) := by
+  set m := max c₁ c₂; set P := 2 ^ ((m + 1) * (n + 1))
+  have hm : ∀ k, k ≤ m + 1 → 2 ^ (k * (n + 1)) ≤ P := fun _ hk =>
+    Nat.pow_le_pow_right (Nat.succ_pos 1) (Nat.mul_le_mul_right _ hk)
+  have h1 := hm c₁ (Nat.le_trans (le_max_left _ _) (Nat.le_succ m))
+  have h2 := hm c₂ (Nat.le_trans (le_max_right _ _) (Nat.le_succ m))
+  have hw : n ≤ P := Nat.le_trans (Nat.le_trans (Nat.le_succ _) (Nat.le_of_lt Nat.lt_two_pow_self))
+    (Nat.pow_le_pow_right (Nat.succ_pos 1) (Nat.le_mul_of_pos_left _ (Nat.succ_pos m)))
+  have h64 : 64 * P ≤ 2 ^ ((m + 7) * (n + 1)) := by
+    change 2 ^ 6 * 2 ^ ((m + 1) * (n + 1)) ≤ _; rw [← Nat.pow_add]
+    apply Nat.pow_le_pow_right (Nat.succ_pos 1)
+    rw [show m + 7 = 6 + (m + 1) from by omega, Nat.add_mul 6 (m + 1)]
+    exact Nat.add_le_add_right (Nat.le_mul_of_pos_right 6 (Nat.succ_pos _)) _
+  have h38 : 6 * (2 ^ (c₁ * (n + 1)) + 2 ^ (c₂ * (n + 1)) + n) + 20 ≤ 64 * P := by
+    have hP : 1 ≤ P := Nat.one_le_two_pow; omega
+  exact Nat.le_trans h38 h64
 
 /-- Finite-union closure of `HasEMeasureZero`. -/
 theorem hasEMeasureZero_union {X Y : Set Lang} (hX : HasEMeasureZero X) (hY : HasEMeasureZero Y) :
     HasEMeasureZero (X ∪ Y) := by
-  rcases hX with ⟨d₁, hd₁⟩
-  rcases hY with ⟨d₂, hd₂⟩
-  set m := max d₁.c d₂.c
-  set c := m + 7
-  refine ⟨⟨d₁.toMartingale.add d₂.toMartingale, .comp (.mkPair d₁.prog d₂.prog) (.prim .ratAdd),
-    c, by simp [isOracleFree, d₁.oracleFree, d₂.oracleFree], fun w => ?_⟩, ?_⟩
-  · have hrun := runRat_add_prog (d₁.computes w) (d₂.computes w)
-    have h1 : 2 ^ (d₁.c * (w.length + 1)) ≤ 2 ^ (m * (w.length + 1)) :=
-      Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_right _ (le_max_left _ _))
-    have h2 : 2 ^ (d₂.c * (w.length + 1)) ≤ 2 ^ (m * (w.length + 1)) :=
-      Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_right _ (le_max_right _ _))
-    have hw : w.length ≤ 2 ^ (w.length + 1) :=
-      le_trans (Nat.le_succ _) (Nat.le_of_lt Nat.lt_two_pow_self)
-    have hpow : 6 * (2 ^ (d₁.c * (w.length + 1)) + 2 ^ (d₂.c * (w.length + 1)) + w.length) + 20 ≤
-        2 ^ (c * (w.length + 1)) := by
-      have hge1 : 1 ≤ 2 ^ ((m + 1) * (w.length + 1)) := Nat.one_le_two_pow
-      have hge2 : 2 ^ (w.length + 1) ≤ 2 ^ ((m + 1) * (w.length + 1)) :=
-        Nat.pow_le_pow_right (by omega) (Nat.le_mul_of_pos_left _ (by omega))
-      have hm1 : 2 ^ (m * (w.length + 1)) ≤ 2 ^ ((m + 1) * (w.length + 1)) :=
-        Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_right _ (Nat.le_succ m))
-      have h64 : 64 * 2 ^ ((m + 1) * (w.length + 1)) ≤ 2 ^ (c * (w.length + 1)) := by
-        have h64eq : 64 = 2 ^ 6 := rfl
-        rw [h64eq, ← Nat.pow_add]
-        apply Nat.pow_le_pow_right (by omega)
-        have hpos : 1 ≤ w.length + 1 := Nat.succ_pos _
-        change 6 + (m + 1) * (w.length + 1) ≤ (m + 7) * (w.length + 1)
-        nlinarith
-      omega
-    exact runRat_mono hpow hrun
-  · intro A hA B0
-    rcases hA with hAX | hAY
-    · obtain ⟨n, hn⟩ := hd₁ A hAX B0
-      exact ⟨n, by simp only [Martingale.add]; linarith [d₂.nonneg (charPrefix A n)]⟩
-    · obtain ⟨n, hn⟩ := hd₂ A hAY B0
-      exact ⟨n, by simp only [Martingale.add]; linarith [d₁.nonneg (charPrefix A n)]⟩
+  rcases hX with ⟨d₁, hd₁⟩; rcases hY with ⟨d₂, hd₂⟩
+  exact ⟨⟨d₁.toMartingale.add d₂.toMartingale, .comp (.mkPair d₁.prog d₂.prog) (.prim .ratAdd),
+    max d₁.c d₂.c + 7, by simp only [isOracleFree, d₁.oracleFree, d₂.oracleFree, Bool.and_self],
+    fun w => runRat_mono (exp_union_bud_le d₁.c d₂.c w.length)
+      (runRat_add_prog (d₁.computes w) (d₂.computes w))⟩,
+    martingale_add_succeeds_union hd₁ hd₂⟩
 
 /-- Constant martingale `d(w) = 1`, used for empty-set measure zero. -/
 def constOnePTimeMartingale : PTimeMartingale where
   val _ := 1
-  nonneg _ := by norm_num
-  fair _ := by norm_num
+  nonneg _ := zero_le_one
+  fair _ := (two_mul (1 : ℚ)).symm
   prog := .constVal (.rat 1)
   bound := PolyBound.const 4
   oracleFree := rfl

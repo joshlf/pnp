@@ -487,6 +487,7 @@ PNP.BinaryUnpairDriver
 PNP.BisimulationModalLogicHM85Atlas
 PNP.BitLengthTFNPBridge
 PNP.BitPigeonholeCPLowerBound
+PNP.BlackBoxEfficiencyAndAC0AmpAtlas
 PNP.BlackboardFregeSpaceCore
 PNP.BlackboardProofSpaceCore
 PNP.BlackboardSpaceSimulations
@@ -564,6 +565,7 @@ PNP.BoundedTruthTableSparseOW91Atlas
 PNP.BoundedValenceGILuks82Atlas
 PNP.BoundedWidthCSPResolutionAndSA
 PNP.BoundedWitnessSearch
+PNP.Bourgain05Raz05SubHalfTwoSourceCore
 PNP.BranchAndCutProofComplexityAtlas
 PNP.BranchAndCutSlabGeometryCore
 PNP.BranchWidthResolutionDichotomyAtlas
@@ -717,6 +719,7 @@ PNP.CoNPInAMCollapseBHZ87Atlas
 PNP.CoNPQuestionsAndKPT
 PNP.CodedClockedFamily
 PNP.CodedTableMachine
+PNP.Cohen16PolyTimeVsMixedDiscCore
 PNP.ColoredPLSAndT22Core
 PNP.CommComplexityClassesBFS86Atlas
 PNP.CommunicatingProcessesHoare78Atlas
@@ -935,6 +938,7 @@ PNP.ExpanderSpacePRGINW94Atlas
 PNP.ExpanderSwitchingFregeAtlas
 PNP.ExpanderWalkDerandAKS87Atlas
 PNP.ExplicitDisperserLinearBounds
+PNP.ExplicitLowEntropyDisperserAndROBPAtlas
 PNP.ExponentialDomination
 PNP.ExtendedAndSubstitutionFregeBasis
 PNP.ExtendedAndSubstitutionFregeCore
@@ -1053,6 +1057,8 @@ PNP.GG69AFLClosureAndCharacterizationCore
 PNP.GG69AFLExamplesAndSeparationTheorem
 PNP.GG69TrioAndTransducerCore
 PNP.GGKSResolutionLifting
+PNP.GGKT05IncompressiblePermutationCore
+PNP.GGKT05PRGAndCommitmentQueryLBCore
 PNP.GHISLowerHammingSignRankCore
 PNP.GHRThresholdDepthHierarchyTheorem
 PNP.GHRWeightBoundMurogaCore
@@ -1121,6 +1127,7 @@ PNP.GodelSpeedupAndProofLengthAtlas
 PNP.Gold67InductiveInferenceCore
 PNP.Gold67SuperfiniteAndInformantCore
 PNP.Gold67TellTaleAndFiniteThicknessTheorem
+PNP.GoodLTCAndQLDPCNLTSAtlas
 PNP.GoosPitassiCBSLiftingEngine
 PNP.GoosPitassiTseitinAndTreeCPLB
 PNP.GrandBarrierSynthesis
@@ -1302,6 +1309,7 @@ PNP.InstanceCompressionFS11Atlas
 PNP.InteractiveAlternationFL93Atlas
 PNP.InteractiveAndProbabilisticProofAtlas
 PNP.InterferenceDeletionAndSRAtlas
+PNP.InterlacingFamiliesAndRamanujanAtlas
 PNP.IntuitionisticBoundedArithAtlas
 PNP.IntuitionisticFregeAndExtCore
 PNP.IntuitionisticFregeLowerBounds
@@ -1471,6 +1479,7 @@ PNP.LearningToLowerBoundsFK09Atlas
 PNP.LeastNumberPrincipleSeparations
 PNP.Lee02BMMToCFGParsingTheorem
 PNP.LeeYangIsingZeroAccumulationHardness
+PNP.LeftRightCayleySquareComplexCore
 PNP.LeivantMarionTieredPSpace
 PNP.LeivantMarionTieredPSpaceBridge
 PNP.LeivantMarionTieredPSpaceCore
@@ -1479,6 +1488,7 @@ PNP.LeivantMarionTieredPSpaceSound
 PNP.LeivantMarionTieredPSpaceTier1
 PNP.LeivantTieredWordRecCore
 PNP.LeivantTieredWordRecFPEquiv
+PNP.Li23FlipFlopSumsetRamseyCore
 PNP.LiTzameretWangCertVerify
 PNP.LiTzameretWangEABP
 PNP.LiTzameretWangEABPBridge
@@ -1560,6 +1570,9 @@ PNP.MOO10NoiseStabilityInvarianceTheorem
 PNP.MS72ExpSpaceTableauEncodingCore
 PNP.MS72RegexSquaringExpSpaceTheorem
 PNP.MS72RegexWithSquaringCore
+PNP.MSS15InterlacingRamanujanCore
+PNP.MSS15KS2RealStableBarrierCore
+PNP.MSS15RealStabilityFoundation
 PNP.MZ13DecisionTreeRegularityCore
 PNP.MZ13PRGForPTFTheorem
 PNP.MZ13RegularPTFAndInvarianceCore
@@ -1584,6 +1597,7 @@ PNP.McN66DeterminizationCore
 PNP.McN66OmegaAcceptanceHierarchyTheorem
 PNP.MeasureLownessDelta2PLutz97Atlas
 PNP.MeirStrongCompositionKRWCore
+PNP.Meka17AjtaiLinialResilientCore
 PNP.MemoizedDPLLAndCachingAtlas
 PNP.MerlinArthurProofSystemsAndCollapse
 PNP.MetastabilityCapacityAndLocalMCMCAtlas
@@ -2034,6 +2048,7 @@ PNP.QuantumOneWayCommGKKRW08Atlas
 PNP.QuantumPinskerSDPEntropyCore
 PNP.QuantumPolyMethodBBCMW01Atlas
 PNP.QuantumSymmetricCommRazborov03Atlas
+PNP.QuantumTannerAndLiftedProductQLDPCCore
 PNP.QuasiNCMatchingAndIsolationAtlas
 PNP.QuasiPolyAC0FregeAndResPolylogWPHP
 PNP.QuasiPolyAC0FregeAndResPolylogWPHPCore
@@ -2475,6 +2490,7 @@ PNP.Tait67StrongNormalizationTheorem
 PNP.Tait67SystemTAndReductionCore
 PNP.TardosLovaszThetaMonotoneFunction
 PNP.TardosNonMonotonePolyCircuitAndGap
+PNP.TensorCodeRobustTestabilityDELMCore
 PNP.TermRewritingHuet80Atlas
 PNP.TextbookHAEquivalence
 PNP.ThresholdAndNaturalProofsFrontier
@@ -2672,6 +2688,7 @@ PNP.ViSubstExtCong
 PNP.ViSubstExtCore
 PNP.ViToQuantifiedFregeGi
 PNP.ViWitnessingCore
+PNP.Viola05ShaltielViola10AC0AmpBarrierCore
 PNP.Wagner79CompleteHierarchyTheorem
 PNP.Wagner79MullerChainCore
 PNP.Wagner79WadgeReductionCore
