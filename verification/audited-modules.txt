@@ -242,6 +242,7 @@ PNP.BCW98QuantumVsClassicalDisjSepTheorem
 PNP.BDGMPAC0FregeNonInterpAndNonAutom
 PNP.BDGMPDiffieHellmanAC0FregeProofs
 PNP.BDGMPRedundantArithmeticAC0Core
+PNP.BEGKPotentialCapacityAndHittingCore
 PNP.BF99BPPInPRPSeparationCore
 PNP.BF99OneSidedTwoSidedCore
 PNP.BF99ProbabilisticErrorGapTheorem
@@ -629,6 +630,7 @@ PNP.CES86FixedPointLabelingCore
 PNP.CES86KripkeAndCTLSemanticsCore
 PNP.CES86LinearModelCheckAndFairnessTheorem
 PNP.CFGParsingBMMValiant75Lee02Atlas
+PNP.CFIZ2kRankLogicVsCPTCore
 PNP.CFKMPLowDiscrepancyLiftingTheorem
 PNP.CFKMPTwoSidedDensityRestoreCore
 PNP.CKLMPseudorandomGadgetCore
@@ -814,6 +816,8 @@ PNP.DRNVRealCommRoundLifting
 PNP.DantchevMartinRhodesWeightedGameLB
 PNP.DashLSPlusSDPInterpolation
 PNP.DataTypesAsLatticesScott76Atlas
+PNP.DawarPagoSeppeltSymVPCore
+PNP.DawarPagoSeppeltSymVPOrbitCore
 PNP.DecoderResources
 PNP.DeepInferenceCalculusOfStructuresCore
 PNP.DeepInferenceProofComplexityAtlas
@@ -1035,6 +1039,7 @@ PNP.FregeAndEFForallRedCore
 PNP.FregeRobustnessAndInvarianceAtlas
 PNP.FregeTreeAndDepthCore
 PNP.FregeTreeAndLogDepthEquiv
+PNP.FreidlinWentzellAndHolleyStroockCore
 PNP.FreshBlock
 PNP.Friedberg58SplittingAndMaximalCore
 PNP.Friedberg58ThreeTheoremsTheorem
@@ -1575,6 +1580,7 @@ PNP.MeasureLownessDelta2PLutz97Atlas
 PNP.MeirStrongCompositionKRWCore
 PNP.MemoizedDPLLAndCachingAtlas
 PNP.MerlinArthurProofSystemsAndCollapse
+PNP.MetastabilityCapacityAndLocalMCMCAtlas
 PNP.MethodOfApproximationsBarrierAtlas
 PNP.Milner78AlgorithmWAndUnifyCore
 PNP.Milner78PrincipalTypeAndBlowupTheorem
@@ -1829,6 +1835,7 @@ PNP.PY91ConstantApproxAndAPXCore
 PNP.PY91MaxCutAndPTASCollapseTheorem
 PNP.PY91MaxSNPAndLReductionCore
 PNP.PY91MaxSNPCompletenessTheorem
+PNP.PagoCPTToBoundedDegEPC
 PNP.Papa85PSPACECompletenessTheorem
 PNP.Papa85ProbabilisticSpaceSimCore
 PNP.Papa85StochasticGameCore
@@ -2283,6 +2290,7 @@ PNP.SW86RandomizedAlphaBetaUBCore
 PNP.SWPartialDerivativeLinearRankCore
 PNP.SamplingPhaseTransitionJVV86Atlas
 PNP.SanthanamMA1LowerBound
+PNP.SasakiHajekJerrumLocalMCMCBarrier
 PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
 PNP.SaxenaDiagonalDualityPITCore
 PNP.Sch82RecPresentableClassesCore
@@ -2424,6 +2432,7 @@ PNP.SupercriticalResolutionCore
 PNP.SupercriticalTradeoffsAtlas
 PNP.SymmetricAlternationKannan
 PNP.SymmetricApproxDegreePaturi92Atlas
+PNP.SymmetricCircuitAndEPCAtlas
 PNP.SymmetricCircuitLBZwick91Atlas
 PNP.SymmetryProofComplexityAtlas
 PNP.SymmetryRuleResolutionCore

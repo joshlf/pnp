@@ -241,6 +241,7 @@ import PNP.BCW98QuantumVsClassicalDisjSepTheorem
 import PNP.BDGMPAC0FregeNonInterpAndNonAutom
 import PNP.BDGMPDiffieHellmanAC0FregeProofs
 import PNP.BDGMPRedundantArithmeticAC0Core
+import PNP.BEGKPotentialCapacityAndHittingCore
 import PNP.BF99BPPInPRPSeparationCore
 import PNP.BF99OneSidedTwoSidedCore
 import PNP.BF99ProbabilisticErrorGapTheorem
@@ -628,6 +629,7 @@ import PNP.CES86FixedPointLabelingCore
 import PNP.CES86KripkeAndCTLSemanticsCore
 import PNP.CES86LinearModelCheckAndFairnessTheorem
 import PNP.CFGParsingBMMValiant75Lee02Atlas
+import PNP.CFIZ2kRankLogicVsCPTCore
 import PNP.CFKMPLowDiscrepancyLiftingTheorem
 import PNP.CFKMPTwoSidedDensityRestoreCore
 import PNP.CKLMPseudorandomGadgetCore
@@ -813,6 +815,8 @@ import PNP.DRNVRealCommRoundLifting
 import PNP.DantchevMartinRhodesWeightedGameLB
 import PNP.DashLSPlusSDPInterpolation
 import PNP.DataTypesAsLatticesScott76Atlas
+import PNP.DawarPagoSeppeltSymVPCore
+import PNP.DawarPagoSeppeltSymVPOrbitCore
 import PNP.DecoderResources
 import PNP.DeepInferenceCalculusOfStructuresCore
 import PNP.DeepInferenceProofComplexityAtlas
@@ -1034,6 +1038,7 @@ import PNP.FregeAndEFForallRedCore
 import PNP.FregeRobustnessAndInvarianceAtlas
 import PNP.FregeTreeAndDepthCore
 import PNP.FregeTreeAndLogDepthEquiv
+import PNP.FreidlinWentzellAndHolleyStroockCore
 import PNP.FreshBlock
 import PNP.Friedberg58SplittingAndMaximalCore
 import PNP.Friedberg58ThreeTheoremsTheorem
@@ -1574,6 +1579,7 @@ import PNP.MeasureLownessDelta2PLutz97Atlas
 import PNP.MeirStrongCompositionKRWCore
 import PNP.MemoizedDPLLAndCachingAtlas
 import PNP.MerlinArthurProofSystemsAndCollapse
+import PNP.MetastabilityCapacityAndLocalMCMCAtlas
 import PNP.MethodOfApproximationsBarrierAtlas
 import PNP.Milner78AlgorithmWAndUnifyCore
 import PNP.Milner78PrincipalTypeAndBlowupTheorem
@@ -1828,6 +1834,7 @@ import PNP.PY91ConstantApproxAndAPXCore
 import PNP.PY91MaxCutAndPTASCollapseTheorem
 import PNP.PY91MaxSNPAndLReductionCore
 import PNP.PY91MaxSNPCompletenessTheorem
+import PNP.PagoCPTToBoundedDegEPC
 import PNP.Papa85PSPACECompletenessTheorem
 import PNP.Papa85ProbabilisticSpaceSimCore
 import PNP.Papa85StochasticGameCore
@@ -2282,6 +2289,7 @@ import PNP.SW86RandomizedAlphaBetaUBCore
 import PNP.SWPartialDerivativeLinearRankCore
 import PNP.SamplingPhaseTransitionJVV86Atlas
 import PNP.SanthanamMA1LowerBound
+import PNP.SasakiHajekJerrumLocalMCMCBarrier
 import PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
 import PNP.SaxenaDiagonalDualityPITCore
 import PNP.Sch82RecPresentableClassesCore
@@ -2423,6 +2431,7 @@ import PNP.SupercriticalResolutionCore
 import PNP.SupercriticalTradeoffsAtlas
 import PNP.SymmetricAlternationKannan
 import PNP.SymmetricApproxDegreePaturi92Atlas
+import PNP.SymmetricCircuitAndEPCAtlas
 import PNP.SymmetricCircuitLBZwick91Atlas
 import PNP.SymmetryProofComplexityAtlas
 import PNP.SymmetryRuleResolutionCore
