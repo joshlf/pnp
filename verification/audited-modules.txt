@@ -1,6 +1,7 @@
 PNP.ABERes2BottleneckCore
 PNP.ABERes2RandomAndExpanderLB
 PNP.ABERes2WeakPHPLowerBound
+PNP.ABGJLogBarrierAndAGVLowerBoundCore
 PNP.ABKMRGeneratorDistinguisherFromRK
 PNP.ABKMRPSPACEAndNEXPInRK
 PNP.ABNNLTSAndCCNNTGateLowerBoundCore
@@ -42,6 +43,7 @@ PNP.AC0ParityLowerBound
 PNP.AC0PseudorandomBitsNisan91Atlas
 PNP.AC0ReducibleTFNPCore
 PNP.ACCSymPlusBeigelTarui94Atlas
+PNP.ADLNVSubspaceLLSAndTropicalMPGBound
 PNP.AFTBoundedTreeWidthAndRestartBounds
 PNP.AFTBoundedWidthCDCLSimulation
 PNP.AGHTIPSAndTauConjectureCore
@@ -54,6 +56,7 @@ PNP.AH94UniformCircuitAndPolyCore
 PNP.AHIMyopicDrunkenDPLLCore
 PNP.AHIPlantedLinearSatHardnessCore
 PNP.AHISatisfiableDPLLExpLBTheorem
+PNP.AHKChowRingAndBrandenIngletonCore
 PNP.AKLLR79CoverTimeAndUTSCore
 PNP.AKLLR79GraphRandomWalkCore
 PNP.AKLLR79USTCONInRLAndUTSTheorem
@@ -63,6 +66,7 @@ PNP.AKS83SeparatorTreeCore
 PNP.AKS87ExpanderChernoffCore
 PNP.AKS87ExpanderWalkHittingCore
 PNP.AKS87RandomnessEfficientDerandTheorem
+PNP.ALGVMatroidBasisMLSI
 PNP.ALNRandomRestrictionCliqueLB
 PNP.ALNRelativizedCliqueCNFCore
 PNP.ALNWidthSizeTightnessAndHierarchy
@@ -551,6 +555,7 @@ PNP.BoundedWitnessSearch
 PNP.BranchAndCutProofComplexityAtlas
 PNP.BranchAndCutSlabGeometryCore
 PNP.BranchWidthResolutionDichotomyAtlas
+PNP.BrandenHuhLorentzianCore
 PNP.BrokenMosquitoScreenRealLB
 PNP.BruscoliGuglielmiSKSEquivFrege
 PNP.Bryant86CanonicityAndApplyCore
@@ -654,6 +659,7 @@ PNP.Certificates
 PNP.Challenge
 PNP.ChenEldanLocalizationMLSICore
 PNP.ChenHiraharaRenS2EAvoidCore
+PNP.ChenTell21TargetedHSGBootstrapCore
 PNP.ChokepointFrontierSynthesis
 PNP.Chom59PhraseStructureCore
 PNP.Chom59StrictHierarchyTheorem
@@ -839,6 +845,7 @@ PNP.DispatchTableMetadata
 PNP.DisperserInapproxZuckerman07Atlas
 PNP.DistanceConnectivityFormulasAtlas
 PNP.DivisionEliminationStrassenAtlas
+PNP.DoublyEfficientIPAndUniformDerandAtlas
 PNP.DruckerANDDistillationCollapseTheorem
 PNP.DruckerMinimaxSymmetricDistCore
 PNP.DruckerStatisticalConcealingCore
@@ -1070,6 +1077,7 @@ PNP.GS66SemilinearAndPresburgerCore
 PNP.GUV09CondenserAndExtractorTheorem
 PNP.GUV09ParvareshVardyCodeCore
 PNP.GUV09UnbalancedExpanderCore
+PNP.GabrielovVorobjovSubPfaffianBettiCore
 PNP.Gal01SelfAvoidingAndCriticalCore
 PNP.Gal01SpanSizeCharCore
 PNP.Gal01SuperpolyMonoSpanLBTheorem
@@ -1307,6 +1315,7 @@ PNP.KR65ZeigerHolonomyDecompCore
 PNP.KR87PrimeFalsePositiveCore
 PNP.KR87RandomizedMatchingTheorem
 PNP.KR87RollingFingerprintCore
+PNP.KRRNoSignalingPolytopeDelegationCore
 PNP.KRWBlockCompositionCore
 PNP.KRWFormulaDepthHorizonAtlas
 PNP.KRWMonotoneVsNonMonotoneBarrier
@@ -1340,8 +1349,10 @@ PNP.KabanetsImpagliazzoShamirQBF
 PNP.KabanetsImpagliazzoWitnessIsolation
 PNP.KaltofenVPFactorClosureTheorem
 PNP.KannanTheorem
+PNP.KarpinskiMacintyreKoiranSigmoidalLBCore
 PNP.KayalShiftedPDDetPermLB
 PNP.KerenidisDeWolfNonLinear2LDCCore
+PNP.KhovanskiiBihanSottileFewnomialCore
 PNP.KleeneAlgebraKozen94Atlas
 PNP.KnapsackCPVsSoSIncomparability
 PNP.KnapsackSymmetricPseudoExpCore
@@ -1486,6 +1497,7 @@ PNP.LogRankVsCommNW95Atlas
 PNP.LogicProgrammingVanEmdenKowalski76Atlas
 PNP.LongDistanceQResCore
 PNP.LookingBackStructureCM81Atlas
+PNP.LorentzianHodgeAndPermanentAtlas
 PNP.LovaszSchrijverNOFLowerBoundsAtlas
 PNP.LovaszSchrijverPSDCore
 PNP.LovaszThetaSDPInterpolation
@@ -1999,6 +2011,7 @@ PNP.QueryTFNPProofComplexitySACore
 PNP.QueryTFNPProofComplexitySAResBridge
 PNP.ROABPAndEvalDimensionCore
 PNP.ROBDDCanonicityBryant86Atlas
+PNP.RRRConstantRoundSpaceIPCore
 PNP.RRefExponentialLowerBound
 PNP.RRefReflectionCore
 PNP.RRefWidth2Proof
@@ -2448,6 +2461,8 @@ PNP.TreeVsDAGNearOptimalResolutionAtlas
 PNP.Trev01NWExtractorTheorem
 PNP.Trev01ReconstructionLemmaCore
 PNP.Trev01WeakDesignAndECCCore
+PNP.TropicalCentralPathCore
+PNP.TropicalInteriorPointAndSlacknessAtlas
 PNP.TwoWayAutomataRabinScott59Atlas
 PNP.UltimateKarpLiptonOM
 PNP.UnaryVsBinaryPigeonholeDichotomy
@@ -2656,6 +2671,7 @@ PNP.WordNormalization
 PNP.WordPeriodicityFineWilf65Atlas
 PNP.WordProblemsStockmeyerMeyer73Atlas
 PNP.WorstToAverageMetaComplexityAtlas
+PNP.WronskianRealTauNewtonPolygonVPAtlas
 PNP.WuMihajlinSofronovaTopANDCore
 PNP.XORCommFourierSparsityCore
 PNP.XORProtocolsHHLAtlas
