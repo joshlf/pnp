@@ -48,7 +48,6 @@ degree), and `Sherali–Adams` (`SA` rank):
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 2400000
 
 namespace PNP.AtseriasOchremiakProofSimulations
 
@@ -118,6 +117,82 @@ theorem saDerives_sumJuntas {n B : Nat} (cnf : CNF n) (js : List (JuntaTerm n))
   | cons J rest ih =>
       exact saDerives_add (saDerives_junta cnf J (hB J List.mem_cons_self))
         (ih fun K hK => hB K (List.mem_cons_of_mem _ hK))
+
+private theorem foldr_add_eval {n : Nat} {α : Type} (f : α → MLPoly n)
+    (ls : List α) (a : Assignment n) :
+    (ls.foldr (fun x acc => (f x).add acc) (MLPoly.zero n)).eval a =
+      (ls.map fun x => (f x).eval a).sum := by
+  induction ls with
+  | nil => simp only [List.foldr_nil, List.map_nil, List.sum_nil, MLPoly.eval_zero]
+  | cons x xs ih =>
+      rw [List.foldr_cons, List.map_cons, List.sum_cons, MLPoly.eval_add, ih]
+
+private theorem foldr_mul_eval {n : Nat} {α : Type} (f : α → MLPoly n)
+    (ls : List α) (a : Assignment n) :
+    (ls.foldr (fun x acc => (f x).mul acc) (MLPoly.one n)).eval a =
+      (ls.map fun x => (f x).eval a).prod := by
+  induction ls with
+  | nil => simp only [List.foldr_nil, List.map_nil, List.prod_nil, MLPoly.eval_one]
+  | cons x xs ih =>
+      rw [List.foldr_cons, List.map_cons, List.prod_cons, MLPoly.eval_mul, ih]
+
+private theorem foldr_mul_maxDeg_le {n B : Nat} {α : Type} (f : α → MLPoly n)
+    (hf : ∀ x, (f x).maxDeg ≤ B) (ls : List α) :
+    (ls.foldr (fun x acc => (f x).mul acc) (MLPoly.one n)).maxDeg ≤ B * ls.length := by
+  induction ls with
+  | nil =>
+      simp only [List.foldr_nil, List.length_nil, Nat.mul_zero]
+      rw [MLPoly.maxDeg_le_iff]; intro mc hmc _
+      obtain rfl := List.mem_singleton.mp hmc; exact Nat.le_refl 0
+  | cons x rest ih =>
+      rw [List.foldr_cons, List.length_cons]
+      have h1 := MLPoly.maxDeg_mul_le (f x) (rest.foldr (fun y acc => (f y).mul acc) (MLPoly.one n))
+      have h2 := hf x; rw [Nat.mul_succ, Nat.add_comm]; omega
+
+private theorem junta_list_eval {n : Nat} {α : Type} (g : α → Lit n)
+    (ls : List α) (a : Assignment n) :
+    (if (ls.map g).all (·.eval a) then (1 : Int) else 0) =
+      (ls.map fun x => if (g x).eval a then (1 : Int) else 0).prod := by
+  induction ls with
+  | nil => simp only [List.map_nil, List.all_nil, ↓reduceIte, List.prod_nil]
+  | cons x xs ih =>
+      rw [List.map_cons, List.all_cons, List.map_cons, List.prod_cons, ← ih]
+      cases (g x).eval a <;>
+        simp only [Bool.false_and, Bool.true_and, Bool.false_eq_true, ↓reduceIte, zero_mul, one_mul]
+
+private theorem saDerives_foldr_add {n D : Nat} {cnf : CNF n} {α : Type}
+    (f : α → MLPoly n) (ls : List α) (h : ∀ x ∈ ls, SADerivesAtDeg cnf D (f x)) :
+    SADerivesAtDeg cnf D (ls.foldr (fun x acc => (f x).add acc) (MLPoly.zero n)) := by
+  induction ls with
+  | nil => exact saDerives_zero cnf D
+  | cons x xs ih => exact saDerives_add (h x List.mem_cons_self) (ih fun y hy => h y (List.mem_cons_of_mem _ hy))
+
+private theorem foldr_add_eval_filter_ne1 {n : Nat} {α : Type} [DecidableEq α]
+    (f : α → MLPoly n) (b : α) (αv : Assignment n) :
+    ∀ ls : List α, ls.Nodup → b ∈ ls →
+      (ls.foldr (fun x acc => (f x).add acc) (MLPoly.zero n)).eval αv =
+        (f b).eval αv + ((ls.filter fun x => decide (x ≠ b)).foldr
+          (fun x acc => (f x).add acc) (MLPoly.zero n)).eval αv := by
+  intro ls hnd hmem; induction ls with
+  | nil => cases hmem
+  | cons x xs ih =>
+      obtain ⟨hx_nin, hxs_nd⟩ := List.nodup_cons.mp hnd
+      rw [List.foldr_cons, MLPoly.eval_add, List.filter_cons]
+      rcases List.mem_cons.mp hmem with hbx | hrest
+      · subst hbx
+        have hflt : xs.filter (fun y => decide (y ≠ b)) = xs :=
+          List.filter_eq_self.mpr fun y hy => decide_eq_true fun heq => hx_nin (heq ▸ hy)
+        rw [decide_eq_false (not_not.mpr rfl), hflt]; rfl
+      · have hne : x ≠ b := fun heq => hx_nin (heq ▸ hrest)
+        simp [hne, MLPoly.eval_add, ih hxs_nd hrest]; ring
+
+private theorem intSum_map_bool {n : Nat} {α : Type} (g : α → Lit n)
+    (ls : List α) (a : Assignment n) :
+    intSum (ls.map g) (fun l => if l.eval a then 1 else 0) =
+      (ls.map fun x => if (g x).eval a then (1 : Int) else 0).sum := by
+  induction ls with
+  | nil => simp only [List.map_nil, intSum_nil, List.sum_nil]
+  | cons x xs ih => rw [List.map_cons, intSum_cons, List.map_cons, List.sum_cons, ih]
 
 /-- Substitute `P : Fin N_big → MLPoly N_0` into a multilinear polynomial `p : MLPoly N_big`. -/
 def substMLPoly {N_big N_0 : Nat} (P : Fin N_big → MLPoly N_0) (p : MLPoly N_big) : MLPoly N_0 :=
@@ -196,36 +271,41 @@ private theorem substMLPoly_sub {N_big N_0 : Nat} (P : Fin N_big → MLPoly N_0)
   rw [MLPoly.eval_eq_of_equiv (substMLPoly_add P p _) a, MLPoly.eval_add,
     MLPoly.eval_eq_of_equiv (substMLPoly_scale P (-1) q) a, MLPoly.eval_scale,
     MLPoly.eval_add, MLPoly.eval_scale]
-
 private theorem substMLPoly_one {N_big N_0 : Nat} (P : Fin N_big → MLPoly N_0) :
     (substMLPoly P (MLPoly.one N_big)).Equiv (MLPoly.one N_0) := by
   apply mlPoly_equiv_of_eval_eq; intro a
   rw [substMLPoly_eval, MLPoly.eval_one]; dsimp only [MLPoly.one]
   rw [intSum_cons, intSum_nil]; simp [Monomial.one]
-
 private theorem substMLPoly_var {N_big N_0 : Nat} (P : Fin N_big → MLPoly N_0) (u : Fin N_big) :
     (substMLPoly P (MLPoly.var u)).Equiv (P u) := by
   apply mlPoly_equiv_of_eval_eq; intro a
   rw [substMLPoly_eval]; dsimp only [MLPoly.var]
   rw [intSum_cons, intSum_nil]; simp [Monomial.var]
+private theorem substMLPoly_eval_sub {N_big N_0 : Nat} (P : Fin N_big → MLPoly N_0)
+    (p q : MLPoly N_big) (a : Assignment N_0) :
+    (substMLPoly P (p.sub q)).eval a = (substMLPoly P p).eval a - (substMLPoly P q).eval a := by
+  rw [MLPoly.eval_eq_of_equiv (substMLPoly_sub P p q) a, mlPoly_eval_sub]
+private theorem substMLPoly_eval_one {N_big N_0 : Nat} (P : Fin N_big → MLPoly N_0)
+    (a : Assignment N_0) : (substMLPoly P (MLPoly.one N_big)).eval a = 1 := by
+  rw [MLPoly.eval_eq_of_equiv (substMLPoly_one P) a, MLPoly.eval_one]
+private theorem substMLPoly_eval_var {N_big N_0 : Nat} (P : Fin N_big → MLPoly N_0)
+    (u : Fin N_big) (a : Assignment N_0) : (substMLPoly P (MLPoly.var u)).eval a = (P u).eval a :=
+  MLPoly.eval_eq_of_equiv (substMLPoly_var P u) a
+private theorem substMLPoly_foldr_add_eval {N_big N_0 : Nat} (P : Fin N_big → MLPoly N_0)
+    {α : Type} (f : α → MLPoly N_big) (ls : List α) (a : Assignment N_0) :
+    (substMLPoly P (ls.foldr (fun x acc => (f x).add acc) (MLPoly.zero N_big))).eval a =
+      (ls.map fun x => (substMLPoly P (f x)).eval a).sum := by
+  induction ls with
+  | nil => rw [List.foldr_nil, List.map_nil, List.sum_nil, substMLPoly_eval]; simp only [MLPoly.zero, intSum_nil]
+  | cons x xs ih =>
+      rw [List.foldr_cons, List.map_cons, List.sum_cons,
+        MLPoly.eval_eq_of_equiv (substMLPoly_add P _ _) a, MLPoly.eval_add, ih]
 
 /-- Degree bound for `substMLPoly P p`. -/
 theorem substMLPoly_maxDeg_le {N_big N_0 B : Nat} (P : Fin N_big → MLPoly N_0)
     (hB : ∀ u, (P u).maxDeg ≤ B) (p : MLPoly N_big) :
     (substMLPoly P p).maxDeg ≤ B * p.maxDeg := by
-  have hprod : ∀ us : List (Fin N_big),
-      (us.foldr (fun u acc => (P u).mul acc) (MLPoly.one N_0)).maxDeg ≤ B * us.length := by
-    intro us; induction us with
-    | nil =>
-        simp only [List.foldr_nil, List.length_nil, Nat.mul_zero]
-        rw [MLPoly.maxDeg_le_iff]; intro mc hmc _
-        obtain rfl := List.mem_singleton.mp hmc; exact Nat.le_refl 0
-    | cons u rest ih =>
-        rw [List.foldr_cons, List.length_cons]
-        have h1 := MLPoly.maxDeg_mul_le (P u)
-          (rest.foldr (fun v acc' => (P v).mul acc') (MLPoly.one N_0))
-        have h2 := hB u; have : B * (rest.length + 1) = B + B * rest.length := by ring
-        omega
+  have hprod := foldr_mul_maxDeg_le P hB
   have hgo : ∀ ts : List (Monomial N_big × Int),
       (∀ mc ∈ ts, mc.2 ≠ 0 → mc.1.vars.length ≤ p.maxDeg) →
       (ts.foldr (fun mc acc =>
@@ -256,16 +336,8 @@ theorem substMLPoly_mul_saZero {N_big N_0 B D_idem : Nat} {cnf_0 : CNF N_0}
     SAZeroDerives cnf_0 (B * (p.maxDeg + q.maxDeg) + D_idem)
       (((substMLPoly P p).mul (substMLPoly P q)).sub (substMLPoly P (p.mul q))) := by
   let evalList (us : List (Fin N_big)) : MLPoly N_0 := us.foldr (fun u acc => (P u).mul acc) (MLPoly.one N_0)
-  have hevalList_deg : ∀ us : List (Fin N_big), (evalList us).maxDeg ≤ B * us.length := fun us => by
-    induction us with
-    | nil =>
-        rw [List.length_nil, Nat.mul_zero, MLPoly.maxDeg_le_iff]; intro mc hmc _
-        obtain rfl := List.mem_singleton.mp hmc; exact Nat.le_refl 0
-    | cons u rest ih =>
-        change ((P u).mul (evalList rest)).maxDeg ≤ B * (rest.length + 1)
-        have := MLPoly.maxDeg_mul_le (P u) (evalList rest); have := hB u
-        have : B * (rest.length + 1) = B + B * rest.length := by ring
-        omega
+  have hevalList_deg : ∀ us : List (Fin N_big), (evalList us).maxDeg ≤ B * us.length :=
+    foldr_mul_maxDeg_le P hB
   have hevalList_eval : ∀ (us : List (Fin N_big)) (a : Assignment N_0),
       (evalList us).eval a = us.foldr (fun u acc => (P u).eval a * acc) 1 := fun us a => by
     induction us with | nil => simp [evalList, MLPoly.eval_one] | cons u rest ih => simp [evalList, MLPoly.eval_mul, ih]
@@ -288,8 +360,8 @@ theorem substMLPoly_mul_saZero {N_big N_0 B D_idem : Nat} {cnf_0 : CNF N_0}
         · refine saZero_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
               simp [evalList, MLPoly.eval_mul, mlPoly_eval_sub]; ring)
             (saZero_mono (by
-              have := hB x; have : B * (rest.length + 1) = B + B * rest.length := by ring
-              simp only [List.length_cons]; omega) (saZero_mul_left (P x) (ih hrest)))
+              have := hB x; simp only [List.length_cons]; rw [Nat.mul_succ, Nat.add_comm]; omega)
+              (saZero_mul_left (P x) (ih hrest)))
   have hmerge : ∀ (xs ys : List (Fin N_big)), ys.Nodup →
       ∃ zs : List (Fin N_big), zs.Nodup ∧ (∀ v, v ∈ zs ↔ v ∈ xs ∨ v ∈ ys) ∧ zs.length ≤ xs.length + ys.length ∧
         SAZeroDerives cnf_0 (B * (xs.length + ys.length) + D_idem)
@@ -303,16 +375,12 @@ theorem substMLPoly_mul_saZero {N_big N_0 B D_idem : Nat} {cnf_0 : CNF N_0}
         have hdeg1 : (P x).maxDeg + (B * (rest.length + ys.length) + D_idem) ≤
             B * ((x :: rest).length + ys.length) + D_idem := by
           have := hB x; simp only [List.length_cons]
-          have : B * (rest.length + 1 + ys.length) = B + B * (rest.length + ys.length) := by ring
-          omega
+          rw [Nat.add_right_comm rest.length 1 ys.length, Nat.mul_succ, Nat.add_comm]; omega
         by_cases hx : x ∈ zs
         · refine ⟨zs, hzs_nd, (fun v => by
-              rw [List.mem_cons, hzs_iff]; constructor
-              · rintro (h | h); · exact Or.inl (Or.inr h)
-                · exact Or.inr h
-              · rintro ((rfl | h) | h); · exact (hzs_iff _).mp hx
-                · exact Or.inl h
-                · exact Or.inr h),
+              rw [List.mem_cons, hzs_iff]
+              exact ⟨by rintro (h | h); exacts [Or.inl (Or.inr h), Or.inr h],
+                by rintro ((rfl | h) | h); exacts [(hzs_iff _).mp hx, Or.inl h, Or.inr h]⟩),
             by simp only [List.length_cons]; omega, ?_⟩
           refine saZero_of_equiv ?_ (saZero_add (saZero_mono hdeg1 (saZero_mul_left (P x) hzs_der))
             (saZero_mono (by
@@ -321,7 +389,7 @@ theorem substMLPoly_mul_saZero {N_big N_0 B D_idem : Nat} {cnf_0 : CNF N_0}
           apply mlPoly_equiv_of_eval_eq; intro a
           simp [evalList, MLPoly.eval_add, mlPoly_eval_sub, MLPoly.eval_mul]; ring
         · refine ⟨x :: zs, List.nodup_cons.mpr ⟨hx, hzs_nd⟩,
-            (fun v => by rw [List.mem_cons, List.mem_cons, hzs_iff]; tauto),
+            (fun v => by rw [List.mem_cons, List.mem_cons, hzs_iff, or_assoc]),
             by simp only [List.length_cons]; omega, ?_⟩
           refine saZero_of_equiv ?_ (saZero_mono hdeg1 (saZero_mul_left (P x) hzs_der))
           apply mlPoly_equiv_of_eval_eq; intro a
@@ -435,7 +503,7 @@ theorem sa_junta_subst_deg_le {N_big N_0 B D_cl D_comp D_idem : Nat}
     | true =>
         exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
           have hlt : saLitPoly l = MLPoly.var l.var := by simp [saLitPoly, PNP.SheraliAdamsCore.litPoly, hp]
-          rw [MLPoly.eval_zero, mlPoly_eval_sub, hlt, MLPoly.eval_eq_of_equiv (substMLPoly_var P l.var) a]; simp [P])
+          rw [MLPoly.eval_zero, mlPoly_eval_sub, hlt, substMLPoly_eval_var]; simp [P])
           (saZero_zero cnf_0 D_comp)
     | false =>
         refine saZero_of_equiv (mlPoly_equiv_of_eval_eq fun a => ?_) (saZero_neg (hcomp l.var))
@@ -445,9 +513,7 @@ theorem sa_junta_subst_deg_le {N_big N_0 B D_cl D_comp D_idem : Nat}
             cases h : β l.var <;> simp [Lit.eval, hp, h]
         rw [mlPoly_eval_neg, mlPoly_eval_sub, MLPoly.eval_add, MLPoly.eval_one, mlPoly_eval_sub,
           MLPoly.eval_eq_of_equiv (substMLPoly_equiv_of_equiv P hlt) a,
-          MLPoly.eval_eq_of_equiv (substMLPoly_sub P _ _) a, mlPoly_eval_sub,
-          MLPoly.eval_eq_of_equiv (substMLPoly_one P) a, MLPoly.eval_one,
-          MLPoly.eval_eq_of_equiv (substMLPoly_var P l.var) a]
+          substMLPoly_eval_sub, substMLPoly_eval_one, substMLPoly_eval_var]
         dsimp only [P, Q]; simp only [Bool.false_eq_true, ↓reduceIte]; ring
   have hjunta_mul_der : ∀ (ls : List (Lit N_big)) (d₀ : Nat) (q : MLPoly N_0), SADerivesAtDeg cnf_0 d₀ q →
       SADerivesAtDeg cnf_0 (B * ls.length + d₀)
@@ -465,7 +531,7 @@ theorem sa_junta_subst_deg_le {N_big N_0 B D_cl D_comp D_idem : Nat}
           cases l.sign with
           | true => exact saDerives_mul_sumJuntas (posJ l.var) (hBpos l.var) ih
           | false => exact saDerives_mul_sumJuntas (negJ l.var) (hBneg l.var) ih
-        have : B * (rest.length + 1) = B + B * rest.length := by ring
+        rw [Nat.mul_succ, Nat.add_comm] at *
         exact saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by simp [MLPoly.eval_mul]; ring)
           (saDerives_mono (by omega) hstep)
   have hlist_diff : ∀ (ls : List (Lit N_big)), SAZeroDerives cnf_0 (B * ls.length + D_comp + D_idem)
@@ -481,17 +547,8 @@ theorem sa_junta_subst_deg_le {N_big N_0 B D_cl D_comp D_idem : Nat}
         let R := rest.foldr (fun l' acc => (if l'.sign then P l'.var else Q l'.var).mul acc) (MLPoly.one N_0)
         let L := if l.sign then P l.var else Q l.var
         have hLdeg : L.maxDeg ≤ B := by dsimp only [L]; split_ifs <;> [exact hBP _; exact hBQ _]
-        have htailDeg : tailBig.maxDeg ≤ rest.length := by
-          clear ih R L hLdeg; induction rest with
-          | nil =>
-              rw [MLPoly.maxDeg_le_iff]; intro mc hmc _
-              obtain rfl := List.mem_singleton.mp hmc; exact Nat.le_refl 0
-          | cons l' rs ihr =>
-              change ((saLitPoly l').mul _).maxDeg ≤ rs.length + 1
-              have := MLPoly.maxDeg_mul_le (saLitPoly l')
-                (rs.foldr (fun l'' acc => (saLitPoly l'').mul acc) (MLPoly.one N_big))
-              have : (saLitPoly l').maxDeg ≤ 1 := litPoly_maxDeg_le l'
-              omega
+        have htailDeg : tailBig.maxDeg ≤ rest.length :=
+          Nat.one_mul rest.length ▸ foldr_mul_maxDeg_le saLitPoly litPoly_maxDeg_le rest
         have h1 : SAZeroDerives cnf_0 (B * (rest.length + 1) + D_comp + D_idem)
             ((substMLPoly P ((saLitPoly l).mul tailBig)).sub
               ((substMLPoly P (saLitPoly l)).mul (substMLPoly P tailBig))) := by
@@ -509,7 +566,7 @@ theorem sa_junta_subst_deg_le {N_big N_0 B D_cl D_comp D_idem : Nat}
             (saZero_mono (by omega) (saZero_mul_left (substMLPoly P tailBig) (hlit_sub l)))
         have h3 : SAZeroDerives cnf_0 (B * (rest.length + 1) + D_comp + D_idem)
             (L.mul ((substMLPoly P tailBig).sub R)) := by
-          have : B * (rest.length + 1) = B + B * rest.length := by ring
+          rw [Nat.mul_succ, Nat.add_comm]
           exact saZero_mono (by omega) (saZero_mul_left L ih)
         exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
             simp only [List.foldr_cons, MLPoly.eval_add, mlPoly_eval_sub, MLPoly.eval_mul]
@@ -518,18 +575,15 @@ theorem sa_junta_subst_deg_le {N_big N_0 B D_cl D_comp D_idem : Nat}
   have hjunta_eq_fold : ∀ J : JuntaTerm N_big,
       J.toMLPoly.Equiv ((dedupLits J.lits).foldr (fun l acc => (saLitPoly l).mul acc) (MLPoly.one N_big)) := fun J =>
     mlPoly_equiv_of_eval_eq fun a => by
-      rw [JuntaTerm.toMLPoly_eval]
-      have hgo : ∀ ls : List (Lit N_big), (if ls.all (fun l => l.eval a) then (1 : Int) else 0) =
-          (ls.foldr (fun l acc => (saLitPoly l).mul acc) (MLPoly.one N_big)).eval a := fun ls => by
-        induction ls with
-        | nil => simp [MLPoly.eval_one]
-        | cons l rest ih =>
-            rw [List.all_cons, List.foldr_cons, MLPoly.eval_mul, ← ih, PNP.SheraliAdamsCore.litPoly_eval]
-            cases l.eval a <;> simp
+      rw [JuntaTerm.toMLPoly_eval, foldr_mul_eval saLitPoly]
       have hded : J.evalBool a = (dedupLits J.lits).all (fun l => l.eval a) := by
         rw [Bool.eq_iff_iff, junta_evalBool_eq_true_iff, List.all_eq_true]
         exact ⟨fun h l hl => h l (mem_dedupLits.mp hl), fun h l hl => h l (mem_dedupLits.mpr hl)⟩
-      rw [hded, hgo]
+      rw [hded]; induction (dedupLits J.lits) with
+      | nil => simp only [List.all_nil, ↓reduceIte, List.map_nil, List.prod_nil]
+      | cons l rest ih =>
+          rw [List.all_cons, List.map_cons, List.prod_cons, ← ih, PNP.SheraliAdamsCore.litPoly_eval]
+          cases l.eval a <;> simp
   have hax_term : ∀ t ∈ π.axiomTerms,
       SADerivesAtDeg cnf_0 D
         (substMLPoly P (MLPoly.scale (t.coeff : Int) (t.junta.toMLPoly.mul (saClausePoly t.clause)))) := by
@@ -589,9 +643,10 @@ theorem sa_junta_subst_deg_le {N_big N_0 B D_cl D_comp D_idem : Nat}
       (∀ x ∈ ls, SADerivesAtDeg cnf_0 D (substMLPoly P (f x))) →
       SADerivesAtDeg cnf_0 D (substMLPoly P (ls.foldr (fun x acc => (f x).add acc) (MLPoly.zero N_big))) := by
     intro α f ls hls; induction ls with
-    | nil => exact saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
-        rw [List.foldr_nil, MLPoly.eval_zero, substMLPoly_eval]
-        simp [MLPoly.zero, intSum_nil]) (saDerives_zero cnf_0 D)
+    | nil =>
+        exact saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
+          rw [List.foldr_nil, MLPoly.eval_zero, substMLPoly_eval]; simp [MLPoly.zero, intSum_nil])
+          (saDerives_zero cnf_0 D)
     | cons x xs ih =>
         exact saDerives_of_equiv (substMLPoly_add P _ _).symm
           (saDerives_add (hls x List.mem_cons_self) (ih fun y hy => hls y (List.mem_cons_of_mem _ hy)))
@@ -610,17 +665,19 @@ theorem cspCNF_excl_saZero {σ : RelSig} (A B : RelStruct σ) (v : Fin A.dom)
     SAZeroDerives (cspCNF A B) 2 ((MLPoly.var (cspVar A B v a₁)).mul (MLPoly.var (cspVar A B v a₂))) := by
   have hcl_mem : SADerivesAtDeg (cspCNF A B) 1
       (((MLPoly.one (A.dom * B.dom)).sub (MLPoly.var (cspVar A B v a₁))).sub (MLPoly.var (cspVar A B v a₂))) := by
-    rcases Nat.lt_or_gt_of_ne (fun h => hne (Fin.ext h)) with hlt | hgt
-    · exact saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
+    have huniq : ∀ u₁ u₂ : Fin B.dom, u₁.val < u₂.val →
+        SADerivesAtDeg (cspCNF A B) 1
+          (((MLPoly.one (A.dom * B.dom)).sub (MLPoly.var (cspVar A B v u₁))).sub
+            (MLPoly.var (cspVar A B v u₂))) := fun u₁ u₂ hlt =>
+      saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
         rw [PNP.SheraliAdamsCore.clausePoly_eval_eq]
         simp only [uniqClause, intSum_cons, intSum_nil, mlPoly_eval_sub, MLPoly.eval_one, mlPoly_eval_var]
-        cases h1 : a (cspVar A B v a₁) <;> cases h2 : a (cspVar A B v a₂) <;> simp [Lit.eval, h1, h2])
+        cases h1 : a (cspVar A B v u₁) <;> cases h2 : a (cspVar A B v u₂) <;> simp [Lit.eval, h1, h2])
         (saDerives_clause (uniqClause_mem_cspCNF A B v hlt) (by dsimp only [clauseAxDeg, uniqClause]; simp))
-    · exact saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
-        rw [PNP.SheraliAdamsCore.clausePoly_eval_eq]
-        simp only [uniqClause, intSum_cons, intSum_nil, mlPoly_eval_sub, MLPoly.eval_one, mlPoly_eval_var]
-        cases h1 : a (cspVar A B v a₁) <;> cases h2 : a (cspVar A B v a₂) <;> simp [Lit.eval, h1, h2])
-        (saDerives_clause (uniqClause_mem_cspCNF A B v hgt) (by dsimp only [clauseAxDeg, uniqClause]; simp))
+    rcases Nat.lt_or_gt_of_ne (fun h => hne (Fin.ext h)) with hlt | hgt
+    · exact huniq a₁ a₂ hlt
+    · refine saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
+        simp only [mlPoly_eval_sub]; ring) (huniq a₂ a₁ hgt)
   refine ⟨saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
       rw [JuntaTerm.toMLPoly_eval, MLPoly.eval_mul, mlPoly_eval_var, mlPoly_eval_var]
       cases h1 : a (cspVar A B v a₁) <;> cases h2 : a (cspVar A B v a₂) <;> simp [JuntaTerm.evalBool, Lit.eval, h1, h2])
@@ -647,53 +704,51 @@ theorem cspCNF_domain_partition_saZero {σ : RelSig} (A B : RelStruct σ) (v : F
     refine saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => ?_) (saDerives_clause (domainClause_mem_cspCNF A B v)
       (show clauseAxDeg (domainClause A B v) ≤ max B.dom 2 by dsimp only [clauseAxDeg]; split_ifs <;> omega))
     rw [PNP.SheraliAdamsCore.clausePoly_eval_eq, mlPoly_eval_sub, MLPoly.eval_one]
-    suffices intSum (domainClause A B v) (fun l => if l.eval a then 1 else 0) = S.eval a by omega
-    dsimp only [domainClause, S]
-    induction (List.finRange B.dom) with
-    | nil => simp [intSum_nil, MLPoly.eval_zero]
-    | cons x xs ih =>
-        rw [List.map_cons, intSum_cons, List.foldr_cons, MLPoly.eval_add, mlPoly_eval_var, ih]
-        cases hx : a (cspVar A B v x) <;> simp [Lit.eval, hx]
-  let rec prodSub : ∀ (as : List (Fin B.dom)), as.Nodup →
+    dsimp only [domainClause, S]; rw [intSum_map_bool, foldr_add_eval]
+    congr 2; refine List.map_congr_left fun x _ => ?_
+    rw [mlPoly_eval_var]; cases h : a (cspVar A B v x) <;> simp [Lit.eval, h]
+  have prodSub : ∀ (as : List (Fin B.dom)), as.Nodup →
       SAZeroDerives (cspCNF A B) (max as.length 2)
         ((as.foldr (fun a acc => ((MLPoly.one _).sub (MLPoly.var (cspVar A B v a))).mul acc)
             (MLPoly.one (A.dom * B.dom))).sub
           ((MLPoly.one (A.dom * B.dom)).sub
-            (as.foldr (fun a acc => (MLPoly.var (cspVar A B v a)).add acc) (MLPoly.zero (A.dom * B.dom)))))
-    | [], _ => saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
+            (as.foldr (fun a acc => (MLPoly.var (cspVar A B v a)).add acc) (MLPoly.zero (A.dom * B.dom))))) := by
+    intro as; induction as with
+    | nil => intro _; exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
         simp [MLPoly.eval_zero, mlPoly_eval_sub, MLPoly.eval_one]) (saZero_zero _ _)
-    | [a], _ => saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
-        simp [MLPoly.eval_zero, mlPoly_eval_sub, MLPoly.eval_add, MLPoly.eval_mul, MLPoly.eval_one]) (saZero_zero _ _)
-    | [a, b], hnd =>
-        have hab : a ≠ b := fun h => (List.nodup_cons.mp hnd).1 (h ▸ List.mem_cons_self)
-        saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
-          simp [MLPoly.eval_zero, mlPoly_eval_sub, MLPoly.eval_add, MLPoly.eval_mul, MLPoly.eval_one]; ring)
-          (cspCNF_excl_saZero A B v hab)
-    | a :: b :: c :: rest, hnd => by
-        obtain ⟨ha_nin, hrest_nd⟩ := List.nodup_cons.mp hnd
-        let Xa := MLPoly.var (cspVar A B v a)
-        have h1Xa_deg : ((MLPoly.one (A.dom * B.dom)).sub Xa).maxDeg ≤ 1 :=
-          Nat.le_trans (MLPoly.maxDeg_add_le _ _) (Nat.max_le.mpr
-            ⟨by rw [MLPoly.maxDeg_le_iff]; intro mc hmc _; obtain rfl := List.mem_singleton.mp hmc; exact Nat.zero_le 1,
-             Nat.le_trans (MLPoly.maxDeg_scale_le _ _) (by
-               rw [MLPoly.maxDeg_le_iff]; intro m hm _; obtain rfl := List.mem_singleton.mp hm; exact Nat.le_refl 1)⟩)
-        have ht1 := saZero_mono (show ((MLPoly.one _).sub Xa).maxDeg + max (b :: c :: rest).length 2 ≤
-            max (a :: b :: c :: rest).length 2 by simp only [List.length_cons]; omega)
-          (saZero_mul_left ((MLPoly.one _).sub Xa) (prodSub (b :: c :: rest) hrest_nd))
-        have hgo : ∀ bs : List (Fin B.dom), (∀ u ∈ bs, a ≠ u) → SAZeroDerives (cspCNF A B) 2
-            (Xa.mul (bs.foldr (fun u acc => (MLPoly.var (cspVar A B v u)).add acc) (MLPoly.zero _))) := by
-          intro bs hbs; induction bs with
-          | nil =>
-              exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by simp [MLPoly.eval_zero, MLPoly.eval_mul])
-                (saZero_zero _ 2)
-          | cons u bs' ihb =>
-              exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
-                  simp [MLPoly.eval_add, MLPoly.eval_mul, Xa]; ring)
-                (saZero_add (cspCNF_excl_saZero A B v (hbs u List.mem_cons_self))
-                  (ihb fun w hw => hbs w (List.mem_cons_of_mem _ hw)))
-        exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
-            simp only [List.foldr_cons, MLPoly.eval_add, mlPoly_eval_sub, MLPoly.eval_mul, MLPoly.eval_one, Xa]; ring)
-          (saZero_add ht1 (saZero_mono (Nat.le_max_right _ _) (hgo (b :: c :: rest) fun u hu heq => ha_nin (heq ▸ hu))))
+    | cons a rest ih =>
+        intro hnd; rcases rest with _ | ⟨b, _ | ⟨c, rest'⟩⟩
+        · exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
+            simp [MLPoly.eval_zero, mlPoly_eval_sub, MLPoly.eval_add, MLPoly.eval_mul, MLPoly.eval_one])
+            (saZero_zero _ _)
+        · have hab : a ≠ b := fun h => (List.nodup_cons.mp hnd).1 (h ▸ List.mem_cons_self)
+          exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
+            simp [MLPoly.eval_zero, mlPoly_eval_sub, MLPoly.eval_add, MLPoly.eval_mul, MLPoly.eval_one]; ring)
+            (cspCNF_excl_saZero A B v hab)
+        · obtain ⟨ha_nin, hrest_nd⟩ := List.nodup_cons.mp hnd
+          let Xa := MLPoly.var (cspVar A B v a)
+          have h1Xa_deg : ((MLPoly.one (A.dom * B.dom)).sub Xa).maxDeg ≤ 1 := by
+            dsimp only [MLPoly.sub]; exact Nat.le_trans (MLPoly.maxDeg_add_le _ _)
+              (Nat.max_le.mpr ⟨by simp [MLPoly.one, MLPoly.maxDeg],
+                Nat.le_trans (MLPoly.maxDeg_scale_le _ _) (by simp [Xa, MLPoly.var, MLPoly.maxDeg])⟩)
+          have ht1 := saZero_mono (show ((MLPoly.one _).sub Xa).maxDeg + max (b :: c :: rest').length 2 ≤
+              max (a :: b :: c :: rest').length 2 by simp only [List.length_cons]; omega)
+            (saZero_mul_left ((MLPoly.one _).sub Xa) (ih hrest_nd))
+          have hgo : ∀ bs : List (Fin B.dom), (∀ u ∈ bs, a ≠ u) → SAZeroDerives (cspCNF A B) 2
+              (Xa.mul (bs.foldr (fun u acc => (MLPoly.var (cspVar A B v u)).add acc) (MLPoly.zero _))) := by
+            intro bs hbs; induction bs with
+            | nil =>
+                exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by simp [MLPoly.eval_zero, MLPoly.eval_mul])
+                  (saZero_zero _ 2)
+            | cons u bs' ihb =>
+                exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
+                    simp [MLPoly.eval_add, MLPoly.eval_mul, Xa]; ring)
+                  (saZero_add (cspCNF_excl_saZero A B v (hbs u List.mem_cons_self))
+                    (ihb fun w hw => hbs w (List.mem_cons_of_mem _ hw)))
+          exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
+              simp only [List.foldr_cons, MLPoly.eval_add, mlPoly_eval_sub, MLPoly.eval_mul, MLPoly.eval_one, Xa]; ring)
+            (saZero_add ht1 (saZero_mono (Nat.le_max_right _ _)
+              (hgo (b :: c :: rest') fun u hu heq => ha_nin (heq ▸ hu))))
   refine ⟨hpos, ?_⟩
   let Jall : JuntaTerm (A.dom * B.dom) := ⟨(List.finRange B.dom).map fun a => ⟨cspVar A B v a, false⟩⟩
   have hJdeg : Jall.deg ≤ max B.dom 2 := by
@@ -705,16 +760,12 @@ theorem cspCNF_domain_partition_saZero {σ : RelSig} (A B : RelStruct σ) (v : F
   have hJeq : Jall.toMLPoly.eval α = ((List.finRange B.dom).foldr
       (fun a acc => ((MLPoly.one _).sub (MLPoly.var (cspVar A B v a))).mul acc)
       (MLPoly.one (A.dom * B.dom))).eval α := by
-    rw [JuntaTerm.toMLPoly_eval]
-    suffices hgo : ∀ as : List (Fin B.dom),
-        (if (as.map fun a => (⟨cspVar A B v a, false⟩ : Lit _)).all (fun l => l.eval α) then (1 : Int) else 0) =
-        (as.foldr (fun a acc => ((MLPoly.one _).sub (MLPoly.var (cspVar A B v a))).mul acc) (MLPoly.one _)).eval α by
-      simpa [Jall, JuntaTerm.evalBool] using hgo (List.finRange B.dom)
-    intro as; induction as with
-    | nil => simp [MLPoly.eval_one]
-    | cons x xs ih =>
-        simp only [List.map_cons, List.all_cons, List.foldr_cons, MLPoly.eval_mul, mlPoly_eval_sub,
-          MLPoly.eval_one, mlPoly_eval_var, Lit.eval, ← ih]; cases α (cspVar A B v x) <;> simp
+    rw [JuntaTerm.toMLPoly_eval, JuntaTerm.evalBool,
+      junta_list_eval (fun a => ⟨cspVar A B v a, false⟩),
+      foldr_mul_eval (fun a => (MLPoly.one (A.dom * B.dom)).sub (MLPoly.var (cspVar A B v a)))]
+    congr 1; refine List.map_congr_left fun a _ => ?_
+    rw [mlPoly_eval_sub, MLPoly.eval_one, mlPoly_eval_var]
+    cases h : α (cspVar A B v a) <;> simp [Lit.eval, h]
   rw [MLPoly.eval_add, hJeq, mlPoly_eval_neg, mlPoly_eval_sub, mlPoly_eval_neg,
     mlPoly_eval_sub, mlPoly_eval_sub, MLPoly.eval_one]; ring
 
@@ -733,16 +784,11 @@ theorem cspCNF_relForbid_saZero {σ : RelSig} (A B : RelStruct σ) (r : Fin σ.n
   have hJeq : J.toMLPoly.Equiv ((List.finRange (σ.arity r)).foldr
       (fun i acc => (MLPoly.var (cspVar A B (t i) (b i))).mul acc) (MLPoly.one (A.dom * B.dom))) :=
     mlPoly_equiv_of_eval_eq fun α => by
-      rw [JuntaTerm.toMLPoly_eval]
-      suffices hgo : ∀ is : List (Fin (σ.arity r)),
-          (if (is.map fun i => (⟨cspVar A B (t i) (b i), true⟩ : Lit _)).all (·.eval α) then (1 : Int) else 0) =
-          (is.foldr (fun i acc => (MLPoly.var (cspVar A B (t i) (b i))).mul acc) (MLPoly.one _)).eval α by
-        simpa [J, JuntaTerm.evalBool] using hgo (List.finRange (σ.arity r))
-      intro is; induction is with
-      | nil => simp [MLPoly.eval_one]
-      | cons i rest ih =>
-          simp only [List.map_cons, List.all_cons, List.foldr_cons, MLPoly.eval_mul, mlPoly_eval_var, Lit.eval, ← ih]
-          cases α (cspVar A B (t i) (b i)) <;> simp
+      rw [JuntaTerm.toMLPoly_eval, JuntaTerm.evalBool,
+        junta_list_eval (fun i => ⟨cspVar A B (t i) (b i), true⟩),
+        foldr_mul_eval (fun i => MLPoly.var (cspVar A B (t i) (b i)))]
+      congr 1; refine List.map_congr_left fun i _ => ?_
+      rw [mlPoly_eval_var]; cases h : α (cspVar A B (t i) (b i)) <;> simp [Lit.eval, h]
   refine ⟨saDerives_of_equiv hJeq (saDerives_junta (cspCNF A B) J (by omega)), ?_⟩
   have hcl := saDerives_clause (relForbidClause_mem_cspCNF A B r t b hA hB)
     (show clauseAxDeg (relForbidClause A B r t b) ≤ 1 by dsimp only [clauseAxDeg]; split_ifs <;> omega)
@@ -757,13 +803,9 @@ theorem cspCNF_relForbid_saZero {σ : RelSig} (A B : RelStruct σ) (r : Fin σ.n
         simpa [Lit.eval] using (junta_evalBool_eq_true_iff J α).mp hJ
           ⟨cspVar A B (t i) (b i), true⟩ (List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩)
       have hsum0 : intSum (relForbidClause A B r t b) (fun l => if l.eval α then 1 else 0) = 0 := by
-        dsimp only [relForbidClause]
-        suffices hgo : ∀ is : List (Fin (σ.arity r)),
-            intSum (is.map fun i => (⟨cspVar A B (t i) (b i), false⟩ : Lit _))
-              (fun l => if l.eval α then 1 else 0) = 0 from hgo _
-        intro is; induction is with
-        | nil => exact intSum_nil _
-        | cons i rest ih => rw [List.map_cons, intSum_cons, ih]; simp [Lit.eval, hall i]
+        dsimp only [relForbidClause]; rw [intSum_map_bool]
+        exact List.sum_eq_zero fun x hx => by
+          obtain ⟨i, _, rfl⟩ := List.mem_map.mp hx; simp [Lit.eval, hall i]
       rw [hsum0]; simp
 
 /-- **Telescoping Clause-Transfer Lemma (`sum_q_sub_one_add_prod_p_saDerives`):**
@@ -784,17 +826,14 @@ theorem sum_q_sub_one_add_prod_p_saDerives {n B D_comp : Nat} {α : Type} {cnf :
         exact saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
           simp [MLPoly.eval_zero, mlPoly_eval_sub, MLPoly.eval_one]) (saDerives_zero cnf _)
     | cons x rest ih =>
-        have hstep1 := saDerives_mono (show B + (B * rest.length + D_comp) ≤
-            B * (x :: rest).length + D_comp by
-            simp only [List.length_cons]
-            have : B * (rest.length + 1) = B + B * rest.length := by ring
-            omega) (saDerives_mul_sumJuntas (posJ x) (hBpos x) ih)
+        have hstep1 := saDerives_mono (show B + (B * rest.length + D_comp) ≤ B * (x :: rest).length + D_comp by
+            rw [List.length_cons, Nat.mul_succ, Nat.add_comm]; omega)
+          (saDerives_mul_sumJuntas (posJ x) (hBpos x) ih)
         have hstep2 : SADerivesAtDeg cnf (B * (x :: rest).length + D_comp) ((MLPoly.one n).sub (sumJuntas (posJ x))) :=
           saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
               simp [MLPoly.eval_add, mlPoly_eval_sub, mlPoly_eval_neg, MLPoly.eval_one]; ring)
-            (saDerives_add (saDerives_mono (by
-                have : B * (x :: rest).length = B + B * rest.length := by simp only [List.length_cons]; ring
-                omega) (saDerives_sumJuntas cnf (negJ x) (hBneg x)))
+            (saDerives_add (saDerives_mono (by rw [List.length_cons, Nat.mul_succ, Nat.add_comm]; omega)
+              (saDerives_sumJuntas cnf (negJ x) (hBneg x)))
               (saDerives_mono (Nat.le_add_left _ _) (hcomp x).2))
         exact saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
           simp [List.foldr_cons, MLPoly.eval_add, mlPoly_eval_sub, MLPoly.eval_mul, MLPoly.eval_one]; ring)
@@ -805,22 +844,9 @@ theorem sum_q_sub_one_add_prod_p_saDerives {n B D_comp : Nat} {α : Type} {cnf :
         simp [MLPoly.eval_zero, MLPoly.eval_add, mlPoly_eval_sub, MLPoly.eval_one]) (saDerives_zero cnf _)
   | cons x rest ih =>
       have hmul_le : B * rest.length + B ≤ B * (x :: rest).length := by
-        simp only [List.length_cons]
-        have : B * (rest.length + 1) = B + B * rest.length := by ring
-        omega
-      have hprod_deg : (rest.foldr (fun y acc => (sumJuntas (posJ y)).mul acc) (MLPoly.one n)).maxDeg ≤
-          B * rest.length := by
-        clear ih hmul_le; induction rest with
-        | nil =>
-            rw [List.foldr_nil, MLPoly.maxDeg_le_iff]; intro mc hmc _
-            obtain rfl := List.mem_singleton.mp hmc; exact Nat.zero_le _
-        | cons y ys ihy =>
-            rw [List.foldr_cons, List.length_cons]
-            have := MLPoly.maxDeg_mul_le (sumJuntas (posJ y))
-              (ys.foldr (fun z acc => (sumJuntas (posJ z)).mul acc) (MLPoly.one n))
-            have := sumJuntas_maxDeg_le (posJ y) (hBpos y)
-            have : B * (ys.length + 1) = B + B * ys.length := by ring
-            omega
+        simp only [List.length_cons]; rw [Nat.mul_succ, Nat.add_comm]
+      have hprod_deg := foldr_mul_maxDeg_le (fun y => sumJuntas (posJ y))
+        (fun y => sumJuntas_maxDeg_le (posJ y) (hBpos y)) rest
       refine saDerives_of_equiv ?_
         (saDerives_add (saDerives_mono (by omega) ih)
           (saDerives_add (saDerives_mono (by omega) (saDerives_mul_sumJuntas (negJ x) (hBneg x) (h1sub rest)))
@@ -868,26 +894,16 @@ theorem csp_junta_subst_saRank {σ₁ : RelSig} {N₀ B D_comp D_idem D_dom D_re
             (((List.finRange B₁.dom).foldr (fun a acc => (MLPoly.var (cspVar A₁ B₁ v a)).add acc)
               (MLPoly.zero _)).sub (MLPoly.one _)) :=
           mlPoly_equiv_of_eval_eq fun β => by
-            rw [PNP.SheraliAdamsCore.clausePoly_eval_eq, mlPoly_eval_sub, MLPoly.eval_one]; dsimp only [domainClause]
-            suffices hgo : ∀ as : List (Fin B₁.dom),
-                intSum (as.map fun a => (⟨cspVar A₁ B₁ v a, true⟩ : Lit _)) (fun l => if l.eval β then 1 else 0) =
-                (as.foldr (fun a acc => (MLPoly.var (cspVar A₁ B₁ v a)).add acc) (MLPoly.zero _)).eval β by rw [hgo]
-            intro as; induction as with
-            | nil => simp [intSum_nil, MLPoly.eval_zero]
-            | cons a rest ih =>
-                rw [List.map_cons, intSum_cons, List.foldr_cons, MLPoly.eval_add, mlPoly_eval_var, ih]
-                cases hba : β (cspVar A₁ B₁ v a) <;> simp [Lit.eval, hba]
+            rw [PNP.SheraliAdamsCore.clausePoly_eval_eq, mlPoly_eval_sub, MLPoly.eval_one]
+            dsimp only [domainClause]; rw [intSum_map_bool, foldr_add_eval]
+            congr 2; refine List.map_congr_left fun a _ => ?_
+            rw [mlPoly_eval_var]; cases hba : β (cspVar A₁ B₁ v a) <;> simp [Lit.eval, hba]
         rw [mlPoly_eval_sub, MLPoly.eval_one, MLPoly.eval_eq_of_equiv (substMLPoly_equiv_of_equiv P h1) α,
-          MLPoly.eval_eq_of_equiv (substMLPoly_sub P _ _) α, mlPoly_eval_sub,
-          MLPoly.eval_eq_of_equiv (substMLPoly_one P) α, MLPoly.eval_one]
-        suffices hgo : ∀ as : List (Fin B₁.dom),
-            (substMLPoly P (as.foldr (fun a acc => (MLPoly.var (cspVar A₁ B₁ v a)).add acc) (MLPoly.zero _))).eval α =
-            (as.foldr (fun a acc => (sumJuntas (posJ v a)).add acc) (MLPoly.zero N₀)).eval α by rw [hgo]
-        intro as; induction as with
-        | nil => rw [List.foldr_nil, List.foldr_nil, MLPoly.eval_zero, substMLPoly_eval]; simp [MLPoly.zero, intSum_nil]
-        | cons a rest ih =>
-            rw [List.foldr_cons, List.foldr_cons, MLPoly.eval_eq_of_equiv (substMLPoly_add P _ _) α,
-              MLPoly.eval_add, MLPoly.eval_add, ih, MLPoly.eval_eq_of_equiv (substMLPoly_var P _) α]; simp [P, posU]
+          substMLPoly_eval_sub, substMLPoly_eval_one,
+          substMLPoly_foldr_add_eval P (fun a => MLPoly.var (cspVar A₁ B₁ v a)),
+          foldr_add_eval (fun a => sumJuntas (posJ v a))]
+        congr 2; refine List.map_congr_left fun a _ => ?_
+        rw [substMLPoly_eval_var]; simp only [P, posU, cspVarVert_cspVar, cspVarVal_cspVar]
       · obtain ⟨v, _, hv⟩ := List.mem_flatMap.mp huniq_c
         obtain ⟨a₁, _, ha₁⟩ := List.mem_flatMap.mp hv
         obtain ⟨a₂, _, ha₂⟩ := List.mem_filterMap.mp ha₁
@@ -895,12 +911,9 @@ theorem csp_junta_subst_saRank {σ₁ : RelSig} {N₀ B D_comp D_idem D_dom D_re
         have hne : a₁ ≠ a₂ := fun h => Nat.ne_of_lt hlt (congrArg Fin.val h)
         let remSum : MLPoly N₀ := ((List.finRange B₁.dom).filter fun a => decide (a ≠ a₁ ∧ a ≠ a₂)).foldr
           (fun a acc => (sumJuntas (posJ v a)).add acc) (MLPoly.zero N₀)
-        have hrem_der : SADerivesAtDeg cnf₀ B remSum := by
-          suffices hgo : ∀ as : List (Fin B₁.dom),
-              SADerivesAtDeg cnf₀ B (as.foldr (fun a acc => (sumJuntas (posJ v a)).add acc) (MLPoly.zero N₀)) from hgo _
-          intro as; induction as with
-          | nil => exact saDerives_zero cnf₀ B
-          | cons a rest ih => exact saDerives_add (saDerives_sumJuntas cnf₀ (posJ v a) (hBpos v a)) ih
+        have hrem_der : SADerivesAtDeg cnf₀ B remSum :=
+          saDerives_foldr_add (fun a => sumJuntas (posJ v a)) _ fun a _ =>
+            saDerives_sumJuntas cnf₀ (posJ v a) (hBpos v a)
         refine saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun α => ?_)
           (saDerives_add (saDerives_mono (show B ≤ D_cl by dsimp only [D_cl]; omega) hrem_der)
             (saDerives_mono (show D_dom ≤ D_cl by dsimp only [D_cl]; omega) (hdom v).2))
@@ -911,37 +924,20 @@ theorem csp_junta_subst_saRank {σ₁ : RelSig} {N₀ B D_comp D_idem D_dom D_re
             simp only [uniqClause, intSum_cons, intSum_nil, mlPoly_eval_sub, MLPoly.eval_one, mlPoly_eval_var]
             cases h1 : β (cspVar A₁ B₁ v a₁) <;> cases h2 : β (cspVar A₁ B₁ v a₂) <;> simp [Lit.eval, h1, h2]
         rw [MLPoly.eval_eq_of_equiv (substMLPoly_equiv_of_equiv P hcl_eq) α,
-          MLPoly.eval_eq_of_equiv (substMLPoly_sub P _ _) α, mlPoly_eval_sub,
-          MLPoly.eval_eq_of_equiv (substMLPoly_sub P _ _) α, mlPoly_eval_sub,
-          MLPoly.eval_eq_of_equiv (substMLPoly_one P) α, MLPoly.eval_one,
-          MLPoly.eval_eq_of_equiv (substMLPoly_var P _) α, MLPoly.eval_eq_of_equiv (substMLPoly_var P _) α,
+          substMLPoly_eval_sub, substMLPoly_eval_sub, substMLPoly_eval_one,
+          substMLPoly_eval_var, substMLPoly_eval_var,
           MLPoly.eval_add, mlPoly_eval_neg, mlPoly_eval_sub, MLPoly.eval_one]
         simp only [P, posU, cspVarVert_cspVar, cspVarVal_cspVar]
-        have hgen : ∀ (xs : List (Fin B₁.dom)), xs.Nodup →
-            (xs.foldr (fun a acc => (sumJuntas (posJ v a)).add acc) (MLPoly.zero N₀)).eval α =
-            (if a₁ ∈ xs then (sumJuntas (posJ v a₁)).eval α else 0) +
-            (if a₂ ∈ xs then (sumJuntas (posJ v a₂)).eval α else 0) +
-            ((xs.filter fun a => decide (a ≠ a₁ ∧ a ≠ a₂)).foldr
-              (fun a acc => (sumJuntas (posJ v a)).add acc) (MLPoly.zero N₀)).eval α := by
-          intro xs hxs; induction xs with
-          | nil => simp [MLPoly.eval_zero]
-          | cons a rest ih =>
-              obtain ⟨ha_nin, hrest_nd⟩ := List.nodup_cons.mp hxs
-              rw [List.foldr_cons, MLPoly.eval_add, List.filter_cons, ih hrest_nd]
-              by_cases h1 : a = a₁
-              · subst h1
-                simp only [ne_eq, not_true_eq_false, false_and, decide_false, Bool.false_eq_true, ↓reduceIte,
-                  List.mem_cons, true_or, hne.symm, false_or, ha_nin]; ring
-              · by_cases h2 : a = a₂
-                · subst h2
-                  simp only [ne_eq, not_true_eq_false, and_false, decide_false, Bool.false_eq_true, ↓reduceIte,
-                    List.mem_cons, true_or, hne, false_or, ha_nin]; ring
-                · have htr : decide (a ≠ a₁ ∧ a ≠ a₂) = true := decide_eq_true ⟨h1, h2⟩
-                  rw [htr]
-                  simp only [↓reduceIte, List.foldr_cons, MLPoly.eval_add, List.mem_cons,
-                    Ne.symm h1, Ne.symm h2, false_or]; ring
-        have hg := hgen (List.finRange B₁.dom) (List.nodup_finRange _)
-        simp only [List.mem_finRange, ↓reduceIte] at hg; dsimp only [remSum]; omega
+        have hg1 := foldr_add_eval_filter_ne1 (fun a => sumJuntas (posJ v a)) a₁ α
+          (List.finRange B₁.dom) (List.nodup_finRange _) (List.mem_finRange a₁)
+        have hg2 := foldr_add_eval_filter_ne1 (fun a => sumJuntas (posJ v a)) a₂ α
+          ((List.finRange B₁.dom).filter fun a => decide (a ≠ a₁))
+          ((List.nodup_finRange _).filter _) (List.mem_filter.mpr ⟨List.mem_finRange a₂, decide_eq_true hne.symm⟩)
+        rw [List.filter_filter] at hg2
+        have hflt : ((List.finRange B₁.dom).filter fun x => decide (x ≠ a₂) && decide (x ≠ a₁)) =
+            ((List.finRange B₁.dom).filter fun a => decide (a ≠ a₁ ∧ a ≠ a₂)) := by
+          congr 1; funext x; cases Decidable.em (x = a₁) <;> cases Decidable.em (x = a₂) <;> simp [*]
+        rw [hflt] at hg2; dsimp only [remSum]; omega
     · obtain ⟨r, _, hr⟩ := List.mem_flatMap.mp hrel_c
       obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hr
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hbt
@@ -978,37 +974,26 @@ theorem csp_junta_subst_saRank {σ₁ : RelSig} {N₀ B D_comp D_idem D_dom D_re
             ((MLPoly.one _).sub (MLPoly.var (cspVar A₁ B₁ (t i) (b i)))).add acc)
             (MLPoly.zero _)).sub (MLPoly.one _)) :=
         mlPoly_equiv_of_eval_eq fun β => by
-          rw [PNP.SheraliAdamsCore.clausePoly_eval_eq, mlPoly_eval_sub, MLPoly.eval_one]; dsimp only [relForbidClause]
-          suffices hgo : ∀ is : List (Fin (σ₁.arity r)),
-              intSum (is.map fun i => (⟨cspVar A₁ B₁ (t i) (b i), false⟩ : Lit _))
-                (fun l => if l.eval β then 1 else 0) =
-              (is.foldr (fun i acc => ((MLPoly.one _).sub (MLPoly.var (cspVar A₁ B₁ (t i) (b i)))).add acc)
-                (MLPoly.zero _)).eval β by rw [hgo]
-          intro is; induction is with
-          | nil => simp [intSum_nil, MLPoly.eval_zero]
-          | cons i rest ih =>
-              rw [List.map_cons, intSum_cons, List.foldr_cons, MLPoly.eval_add, mlPoly_eval_sub,
-                MLPoly.eval_one, mlPoly_eval_var, ih]
-              cases hbi : β (cspVar A₁ B₁ (t i) (b i)) <;> simp [Lit.eval, hbi]
+          rw [PNP.SheraliAdamsCore.clausePoly_eval_eq, mlPoly_eval_sub, MLPoly.eval_one]
+          dsimp only [relForbidClause]; rw [intSum_map_bool, foldr_add_eval]
+          congr 2; refine List.map_congr_left fun i _ => ?_
+          rw [mlPoly_eval_sub, MLPoly.eval_one, mlPoly_eval_var]
+          cases hbi : β (cspVar A₁ B₁ (t i) (b i)) <;> simp [Lit.eval, hbi]
       rw [MLPoly.eval_eq_of_equiv (substMLPoly_equiv_of_equiv P h1) α,
-        MLPoly.eval_eq_of_equiv (substMLPoly_sub P _ _) α, mlPoly_eval_sub,
-        MLPoly.eval_eq_of_equiv (substMLPoly_one P) α, MLPoly.eval_one]
-      suffices hgo : ∀ is : List (Fin (σ₁.arity r)),
-          (substMLPoly P (is.foldr (fun i acc =>
-            ((MLPoly.one _).sub (MLPoly.var (cspVar A₁ B₁ (t i) (b i)))).add acc) (MLPoly.zero _))).eval α =
-          (is.foldr (fun i acc =>
-            ((MLPoly.one N₀).sub (sumJuntas (posJ (t i) (b i)))).add acc) (MLPoly.zero N₀)).eval α by
-        rw [hgo, MLPoly.eval_add, MLPoly.eval_add, MLPoly.eval_add, mlPoly_eval_sub,
-          MLPoly.eval_one, mlPoly_eval_neg, mlPoly_eval_sub]; ring
-      intro is; induction is with
-      | nil => rw [List.foldr_nil, List.foldr_nil, MLPoly.eval_zero, substMLPoly_eval]; simp [MLPoly.zero, intSum_nil]
-      | cons i rest ih =>
-          rw [List.foldr_cons, List.foldr_cons, MLPoly.eval_eq_of_equiv (substMLPoly_add P _ _) α,
-            MLPoly.eval_add, MLPoly.eval_add, ih]
-          congr 1
-          rw [MLPoly.eval_eq_of_equiv (substMLPoly_sub P _ _) α, mlPoly_eval_sub,
-            MLPoly.eval_eq_of_equiv (substMLPoly_one P) α, MLPoly.eval_one,
-            MLPoly.eval_eq_of_equiv (substMLPoly_var P _) α, mlPoly_eval_sub, MLPoly.eval_one]; simp [P, posU]
+        substMLPoly_eval_sub, substMLPoly_eval_one,
+        substMLPoly_foldr_add_eval P (fun i => (MLPoly.one _).sub (MLPoly.var (cspVar A₁ B₁ (t i) (b i)))),
+        MLPoly.eval_add, MLPoly.eval_add, MLPoly.eval_add, mlPoly_eval_sub,
+        MLPoly.eval_one, mlPoly_eval_neg, mlPoly_eval_sub,
+        foldr_add_eval (fun i => (MLPoly.one N₀).sub (sumJuntas (posJ (t i) (b i))))]
+      have hmap : List.map (fun i =>
+            (substMLPoly P ((MLPoly.one _).sub (MLPoly.var (cspVar A₁ B₁ (t i) (b i))))).eval α)
+            (List.finRange (σ₁.arity r)) =
+          List.map (fun i => ((MLPoly.one N₀).sub (sumJuntas (posJ (t i) (b i)))).eval α)
+            (List.finRange (σ₁.arity r)) := by
+        refine List.map_congr_left fun i _ => ?_
+        rw [substMLPoly_eval_sub, substMLPoly_eval_one, substMLPoly_eval_var, mlPoly_eval_sub, MLPoly.eval_one]
+        simp only [P, posU, cspVarVert_cspVar, cspVarVal_cspVar]
+      rw [hmap]; ring
   refine ⟨fun {d} ⟨π, hπ⟩ => ?_⟩
   obtain ⟨π', hπ'⟩ := sa_junta_subst_deg_le posU negU
     (fun u => hBpos _ _) (fun u => hBneg _ _) (fun u => hcomp _ _) (fun u => hidem _ _) hcl π
@@ -1024,11 +1009,9 @@ private theorem isMonoSorted_filter_of_chain {n : Nat} (p : Fin n → Bool) :
     | cons x xs ih =>
         rw [List.filter_cons]; cases p x with
         | false => exact ih (List.IsChain.tail hch)
-        | true =>
-            exact List.isChain_iff_pairwise.mpr (List.pairwise_cons.mpr
-              ⟨fun y hy => (List.pairwise_cons.mp (List.isChain_iff_pairwise.mp hch)).1 y
-                  (List.mem_filter.mp hy).1,
-                List.isChain_iff_pairwise.mp (ih (List.IsChain.tail hch))⟩)
+        | true => exact List.isChain_iff_pairwise.mpr (List.pairwise_cons.mpr
+            ⟨fun y hy => (List.pairwise_cons.mp (List.isChain_iff_pairwise.mp hch)).1 y (List.mem_filter.mp hy).1,
+              List.isChain_iff_pairwise.mp (ih (List.IsChain.tail hch))⟩)
   suffices hgo : ∀ xs : List (Fin n), List.IsChain (fun a b : Fin n => a.val < b.val) xs → IsMonoSorted xs from
     hgo _ hch_f
   intro xs; induction xs with
@@ -1037,10 +1020,9 @@ private theorem isMonoSorted_filter_of_chain {n : Nat} (p : Fin n → Bool) :
       intro hch'; cases rest with
       | nil => rfl
       | cons b bs =>
-          dsimp only [IsMonoSorted]
           have hab : a.val < b.val :=
             ((List.isChain_cons_cons (R := fun x y : Fin n => x.val < y.val)).mp hch').1
-          simp only [decide_eq_true hab, Bool.true_and]; exact ih (List.IsChain.tail hch')
+          simp only [IsMonoSorted, decide_eq_true hab, Bool.true_and]; exact ih (List.IsChain.tail hch')
 
 private def monomialOfFinsupp {n : Nat} (μ : Fin n →₀ Nat) : Monomial n where
   vars := (List.finRange n).filter fun i => decide (0 < μ i)
@@ -1140,32 +1122,29 @@ theorem saZero_of_nsDerives_int {σ : RelSig} (A B : RelStruct σ) {d : Nat}
     · exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
         rw [MLPoly.eval_zero, MLPoly.eval_mul, mvToML_eval, hq0, map_zero, zero_mul]) (saZero_zero _ _)
     · exact saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
-        have ha0' : sys[j.val] = 0 := ha0
-        rw [MLPoly.eval_zero, MLPoly.eval_mul, mvToML_eval, mvToML_eval, ha0', map_zero, mul_zero]) (saZero_zero _ _)
+        rw [MLPoly.eval_zero, MLPoly.eval_mul, mvToML_eval, mvToML_eval,
+          show sys[j.val] = 0 from ha0, map_zero, mul_zero]) (saZero_zero _ _)
     · have hdeg' : polyDeg q + polyDeg a ≤ d := hdeg
       have hqm := mvToML_maxDeg_le q
       dsimp only [cspPolySys] at ha_mem
       rcases List.mem_append.mp ha_mem with h12 | hrel_m
       · rcases List.mem_append.mp h12 with hdom_m | hexcl_m
         · obtain ⟨v, _, hav⟩ := List.mem_map.mp hdom_m
-          have hav' : domainPoly Int A B v = sys[j.val] := hav
           refine saZero_mono (by omega) (saZero_mul_left (mvToML q)
             (saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => ?_) (cspCNF_domain_partition_saZero A B v)))
-          rw [mlPoly_eval_sub, MLPoly.eval_one, mvToML_eval, ← hav', domainPoly, map_sub, map_sum, map_one]
-          congr 1; rw [Fin.sum_univ_def]
-          induction (List.finRange B.dom) with
-          | nil => simp [MLPoly.eval_zero]
-          | cons x xs ih =>
-              rw [List.foldr_cons, List.map_cons, List.sum_cons, MLPoly.eval_add, mlPoly_eval_var, ih]
-              simp [boolAssign]
+          rw [mlPoly_eval_sub, MLPoly.eval_one, mvToML_eval, show sys[j.val] = domainPoly Int A B v from hav.symm,
+            domainPoly, map_sub, map_sum, map_one,
+            Fin.sum_univ_def, foldr_add_eval (fun x => MLPoly.var (cspVar A B v x))]
+          congr 2; refine List.map_congr_left fun x _ => ?_
+          rw [mlPoly_eval_var]; cases h : α (cspVar A B v x) <;> simp [boolAssign, h]
         · obtain ⟨v, _, hv⟩ := List.mem_flatMap.mp hexcl_m
           obtain ⟨a₁, _, ha₁⟩ := List.mem_flatMap.mp hv
           obtain ⟨a₂, _, ha₂⟩ := List.mem_filterMap.mp ha₁
           split_ifs at ha₂ with hne; injection ha₂ with hae
-          have hae' : exclPoly Int A B v a₁ a₂ = sys[j.val] := hae
           refine saZero_mono (by omega) (saZero_mul_left (mvToML q)
             (saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
-              rw [MLPoly.eval_mul, mlPoly_eval_var, mlPoly_eval_var, mvToML_eval, ← hae', exclPoly, map_mul]
+              rw [MLPoly.eval_mul, mlPoly_eval_var, mlPoly_eval_var, mvToML_eval,
+                show sys[j.val] = exclPoly Int A B v a₁ a₂ from hae.symm, exclPoly, map_mul]
               simp [boolAssign]) (cspCNF_excl_saZero A B v hne)))
       · obtain ⟨r, _, hr⟩ := List.mem_flatMap.mp hrel_m
         obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hr
@@ -1173,27 +1152,23 @@ theorem saZero_of_nsDerives_int {σ : RelSig} (A B : RelStruct σ) {d : Nat}
         have hAt : A.rel r t = true := (List.mem_filter.mp ht).2
         have hBb : B.rel r b = false := by
           have h0 := (List.mem_filter.mp hb).2; cases h2 : B.rel r b <;> simp [h2] at h0 ⊢
-        have hab' : relForbidPoly Int A B r t b = sys[j.val] := hab
         have hdeg_a : polyDeg a = σ.arity r := by rw [← hab]; exact polyDeg_prod_X_int_eq _
         refine saZero_mono (by omega) (saZero_mul_left (mvToML q)
           (saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => ?_) (cspCNF_relForbid_saZero A B r t b hAt hBb)))
-        rw [mvToML_eval, ← hab', relForbidPoly, map_prod, Fin.prod_univ_def]
-        induction (List.finRange (σ.arity r)) with
-        | nil => simp [MLPoly.eval_one]
-        | cons i rs ih =>
-            rw [List.foldr_cons, List.map_cons, List.prod_cons, MLPoly.eval_mul, mlPoly_eval_var, ih]
-            simp [boolAssign]
+        rw [mvToML_eval, show sys[j.val] = relForbidPoly Int A B r t b from hab.symm,
+          relForbidPoly, map_prod, Fin.prod_univ_def,
+          foldr_mul_eval (fun i => MLPoly.var (cspVar A B (t i) (b i)))]
+        congr 1; refine List.map_congr_left fun i _ => ?_
+        rw [mlPoly_eval_var]; cases h : α (cspVar A B (t i) (b i)) <;> simp [boolAssign, h]
   refine saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => ?_) (saZero_sum (List.finRange nAx) _ hterm)
   rw [mvToML_eval, ← hsum, map_add, map_sum, map_sum]
   have hbool0 : ∑ i : Fin (A.dom * B.dom), MvPolynomial.eval (boolAssign Int α)
       (bP i * (MvPolynomial.X i ^ 2 - MvPolynomial.X i)) = 0 :=
     Finset.sum_eq_zero fun i _ => by rw [map_mul, eval_boolAxiom, mul_zero]
-  rw [hbool0, add_zero, Fin.sum_univ_def]
-  induction (List.finRange nAx) with
-  | nil => simp [MLPoly.eval_zero]
-  | cons j rest ih =>
-      rw [List.foldr_cons, List.map_cons, List.sum_cons, MLPoly.eval_add, MLPoly.eval_mul,
-        mvToML_eval, mvToML_eval, ih, map_mul]
+  rw [hbool0, add_zero, Fin.sum_univ_def,
+    foldr_add_eval (fun j : Fin nAx => (mvToML (axP[j.val]'(hl.symm ▸ j.isLt))).mul (mvToML (sys[j.val])))]
+  congr 1; refine List.map_congr_left fun j _ => ?_
+  rw [MLPoly.eval_mul, mvToML_eval, mvToML_eval, map_mul]
 
 /-- **Generic Integer-NS to `SARankRed` Transfer (`csp_saRank_of_ns_juntas`):** given any degree-`≤ D`
 integer Nullstellensatz polynomial substitution `θ` from `cspPolySys Int A₁ B₁` to
@@ -1224,11 +1199,9 @@ theorem csp_saRank_of_ns_juntas {σ₁ σ₂ : RelSig} {m D : Nat}
     refine saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => ?_)
       (saZero_of_nsDerives_int A₂ B₂ (hax _ (domainPoly_mem_cspPolySys Int A₁ B₁ u)))
     rw [mvToML_eval, domainPoly, map_sub, map_sum, map_one, map_sub, map_sum, map_one,
-      mlPoly_eval_sub, MLPoly.eval_one, Fin.sum_univ_def]; congr 1
-    induction (List.finRange B₁.dom) with
-    | nil => simp [MLPoly.eval_zero]
-    | cons b bs ih =>
-        rw [List.foldr_cons, List.map_cons, List.sum_cons, MLPoly.eval_add, ih, MvPolynomial.bind₁_X_right, heval]
+      mlPoly_eval_sub, MLPoly.eval_one, Fin.sum_univ_def, foldr_add_eval (fun b => sumJuntas (posJ u b))]
+    congr 1; congr 1; refine List.map_congr_left fun b _ => ?_
+    rw [MvPolynomial.bind₁_X_right, heval]
   refine csp_junta_subst_saRank (B := m) (D_comp := D') (D_idem := D') (D_dom := D') (D_rel := D')
     A₁ B₁ (cspCNF A₂ B₂) posJ negJ hBpos hBneg ?_ ?_ hdom_sa ?_
   · intro u b
@@ -1244,23 +1217,8 @@ theorem csp_saRank_of_ns_juntas {σ₁ σ₂ : RelSig} {m D : Nat}
           | nil => simp [MLPoly.eval_zero]
           | cons J Js ihJ =>
               rw [List.cons_append, List.foldr_cons, List.foldr_cons, MLPoly.eval_add, MLPoly.eval_add, ihJ]; ring
-    have hsplit : ∀ ls : List (Fin B₁.dom), ls.Nodup → b ∈ ls →
-        (ls.foldr (fun b' acc => (sumJuntas (posJ u b')).add acc) (MLPoly.zero _)).eval α =
-        (sumJuntas (posJ u b)).eval α + ((ls.filter fun b' => decide (b' ≠ b)).foldr
-          (fun b' acc => (sumJuntas (posJ u b')).add acc) (MLPoly.zero _)).eval α := by
-      intro ls hnd hmem; induction ls with
-      | nil => cases hmem
-      | cons x xs ih =>
-          obtain ⟨hx_nin, hxs_nd⟩ := List.nodup_cons.mp hnd
-          rw [List.foldr_cons, MLPoly.eval_add, List.filter_cons]
-          rcases List.mem_cons.mp hmem with hbx | hrest
-          · subst hbx
-            have hflt : xs.filter (fun b' => decide (b' ≠ b)) = xs :=
-              List.filter_eq_self.mpr fun y hy => decide_eq_true fun heq => hx_nin (heq ▸ hy)
-            rw [decide_eq_false (not_not.mpr rfl), hflt]; simp only [Bool.false_eq_true, ↓reduceIte]
-          · have hne : x ≠ b := fun heq => hx_nin (heq ▸ hrest)
-            simp [hne, MLPoly.eval_add, ih hxs_nd hrest]; ring
-    rw [hflat, hsplit (List.finRange B₁.dom) (List.nodup_finRange _) (List.mem_finRange b)]
+    rw [hflat, foldr_add_eval_filter_ne1 (fun b' => sumJuntas (posJ u b')) b α
+      (List.finRange B₁.dom) (List.nodup_finRange _) (List.mem_finRange b)]
   · intro u b
     refine saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => by
       rw [mvToML_eval, map_sub, map_pow, mlPoly_eval_sub, MLPoly.eval_mul, ← heval]; ring)
@@ -1268,11 +1226,10 @@ theorem csp_saRank_of_ns_juntas {σ₁ σ₂ : RelSig} {m D : Nat}
   · intro r tup a hEt hBa
     refine saZero_of_equiv (mlPoly_equiv_of_eval_eq fun α => ?_)
       (saZero_of_nsDerives_int A₂ B₂ (hax _ (relForbidPoly_mem_cspPolySys Int A₁ B₁ r tup a hEt hBa)))
-    rw [mvToML_eval, relForbidPoly, map_prod, map_prod, Fin.prod_univ_def]
-    induction (List.finRange (σ₁.arity r)) with
-    | nil => simp [MLPoly.eval_one]
-    | cons i rs ih =>
-        rw [List.foldr_cons, List.map_cons, List.prod_cons, MLPoly.eval_mul, ih, MvPolynomial.bind₁_X_right, heval]
+    rw [mvToML_eval, relForbidPoly, map_prod, map_prod, Fin.prod_univ_def,
+      foldr_mul_eval (fun i => sumJuntas (posJ (tup i) (a i)))]
+    congr 1; refine List.map_congr_left fun i _ => ?_
+    rw [MvPolynomial.bind₁_X_right, heval]
 
 /-! ## Section 2: Homomorphic Equivalence & Core Invariance (`Res`, `NS`, `PC`, `SA`) -/
 
@@ -1308,10 +1265,7 @@ theorem kConsistency_cspCNF_assign_vertex {σ : RelSig} {A B : RelStruct σ} {M 
                 exact ih σ₀ hσ₀ (by simp only [List.length_cons] at hcap; omega) fun c hc hnin => by
                   by_cases hca : c = a
                   · subst hca; exact hcur
-                  · exact hall_false c hc (fun hm => by
-                      rcases List.mem_cons.mp hm with rfl | hr
-                      · exact hca rfl
-                      · exact hnin hr)
+                  · exact hall_false c hc fun hm => (List.mem_cons.mp hm).elim hca hnin
         | none =>
             have hcap1 : assignCard σ₀ + 1 ≤ M := by simp only [List.length_cons] at hcap; omega
             obtain ⟨b, hb⟩ := H.forth (cspVar A B v a) hσ₀ hcap1
@@ -1328,10 +1282,7 @@ theorem kConsistency_cspCNF_assign_vertex {σ : RelSig} {A B : RelStruct σ} {M 
                     · subst hca; simp [assignSet]
                     · have hne : cspVar A B v c ≠ cspVar A B v a := fun h => hca (cspVar_inj h).2
                       simp only [assignSet, hne, ↓reduceIte]
-                      exact hall_false c hc (fun hm => by
-                        rcases List.mem_cons.mp hm with rfl | hr
-                        · exact hca rfl
-                        · exact hnin hr)
+                      exact hall_false c hc fun hm => (List.mem_cons.mp hm).elim hca hnin
                 exact ⟨a', σ₁, hσ₁, SubAssign.trans hsub hsub1, ha'⟩
   obtain ⟨a, σ₁, hσ₁, hsub, ha⟩ := hgo (List.finRange B.dom) ρ hρ
     (by rw [List.length_finRange]; exact hroom) (fun _ h1 h2 => absurd h1 h2)
@@ -1387,115 +1338,118 @@ theorem hom_pullback_resWidth {σ : RelSig} (A : RelStruct σ) {B B' : RelStruct
       H.mem ρ ∧ assignCard ρ ≤ assignCard ρ' ∧
       (∀ (v : Fin A.dom) (b' : Fin B'.dom) (val : Bool), ρ' (cspVar A B' v b') = some val →
         ∃ a : Fin B.dom, ρ (cspVar A B v a) = some true ∧ decide (f.toFun a = b') = val)
-  refine
+  have hloc : ∀ {ρ'}, pushMem ρ' → LocallyConsistent (cspCNF A B') ρ' := fun {ρ'} ⟨_, ρ, hρ, _, hcov⟩ => by
+    rw [locallyConsistent_iff]; intro c hc
+    cases hfals_b : c.falsifiedBy ρ' with
+    | false => rfl
+    | true =>
+    exfalso
+    have hfals := (Clause.falsifiedBy_iff _ _).mp hfals_b
+    dsimp only [cspCNF] at hc
+    rcases List.mem_append.mp hc with h12 | hrel
+    · rcases List.mem_append.mp h12 with hdom | huniq
+      · obtain ⟨v, _, rfl⟩ := List.mem_map.mp hdom
+        obtain ⟨a, ha_ρ, _⟩ := hcov v _ false (hfals ⟨cspVar A B' v (f.toFun ⟨0, B.dom_pos⟩), true⟩
+          (List.mem_map.mpr ⟨_, List.mem_finRange _, rfl⟩))
+        obtain ⟨a', ha'_ρ, heq_f⟩ := hcov v (f.toFun a) false
+          (hfals ⟨cspVar A B' v (f.toFun a), true⟩ (List.mem_map.mpr ⟨_, List.mem_finRange _, rfl⟩))
+        have haeq := locallyConsistent_cspCNF_unique (H.locally_consistent hρ) v ha'_ρ ha_ρ
+        subst haeq; simp at heq_f
+      · obtain ⟨v, _, hv⟩ := List.mem_flatMap.mp huniq
+        obtain ⟨b₁, _, hb₁⟩ := List.mem_flatMap.mp hv
+        obtain ⟨b₂, _, hb₂⟩ := List.mem_filterMap.mp hb₁
+        split_ifs at hb₂ with hlt; injection hb₂ with hceq; subst hceq
+        obtain ⟨a₁, ha₁, hf1⟩ := hcov v b₁ true (hfals ⟨cspVar A B' v b₁, false⟩ (by simp [uniqClause]))
+        obtain ⟨a₂, ha₂, hf2⟩ := hcov v b₂ true (hfals ⟨cspVar A B' v b₂, false⟩ (by simp [uniqClause]))
+        have haeq := locallyConsistent_cspCNF_unique (H.locally_consistent hρ) v ha₁ ha₂
+        subst haeq
+        exact Nat.ne_of_lt hlt (congrArg Fin.val
+          ((of_decide_eq_true hf1).symm.trans (of_decide_eq_true hf2)))
+    · obtain ⟨r, _, hr⟩ := List.mem_flatMap.mp hrel
+      obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hr
+      obtain ⟨b', hb', rfl⟩ := List.mem_map.mp hbt
+      have hAt : A.rel r t = true := (List.mem_filter.mp ht).2
+      have hB'b : B'.rel r b' = false := by
+        have h0 := (List.mem_filter.mp hb').2; cases h2 : B'.rel r b' <;> simp [h2] at h0 ⊢
+      have hex_a : ∀ i : Fin (σ.arity r), ∃ a : Fin B.dom,
+          ρ (cspVar A B (t i) a) = some true ∧ f.toFun a = b' i := fun i => by
+        obtain ⟨a, ha, hfa⟩ := hcov (t i) (b' i) true
+          (hfals ⟨cspVar A B' (t i) (b' i), false⟩ (List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩))
+        exact ⟨a, ha, of_decide_eq_true hfa⟩
+      choose a ha hfa using hex_a
+      have hBa : B.rel r a = false := by
+        cases h2 : B.rel r a with
+        | false => rfl
+        | true => have hfb := f.map_rel r a h2; rw [funext hfa, hB'b] at hfb; cases hfb
+      have hlc := (locallyConsistent_iff _ _).mp (H.locally_consistent hρ)
+        (relForbidClause A B r t a) (relForbidClause_mem_cspCNF A B r t a hAt hBa)
+      have hf : (relForbidClause A B r t a).falsifiedBy ρ = true := by
+        rw [Clause.falsifiedBy_iff]; intro l hl
+        obtain ⟨i, _, rfl⟩ := List.mem_map.mp hl; simp [ha i]
+      rw [hf] at hlc; cases hlc
+  have hdc : ∀ {ρ'₁ ρ'₂}, pushMem ρ'₂ → SubAssign ρ'₁ ρ'₂ → pushMem ρ'₁ :=
+    fun {ρ'₁ ρ'₂} ⟨hcard₂, ρ, hρ, _, hcov₂⟩ hsub => by
+    have hcard₁ := Nat.le_trans (assignCard_mono_of_subAssign hsub) hcard₂
+    let domVerts : List (Fin A.dom) := (assignDom ρ'₁).map (cspVarVert A B')
+    let ρ_res : PartialAssign (A.dom * B.dom) := fun u =>
+      if cspVarVert A B u ∈ domVerts ∧ ρ u = some true then some true else none
+    have hsub_ρ : SubAssign ρ_res ρ := fun u val hu => by
+      dsimp only [ρ_res] at hu; split_ifs at hu with hc; injection hu with hval; subst hval; exact hc.2
+    have hcard_res : assignCard ρ_res ≤ assignCard ρ'₁ := by
+      have hinj : ∀ u₁ u₂, u₁ ∈ assignDom ρ_res → u₂ ∈ assignDom ρ_res →
+          cspVarVert A B u₁ = cspVarVert A B u₂ → u₁ = u₂ := fun u₁ u₂ hu₁ hu₂ hveq => by
+        have h1 := (mem_assignDom_iff ρ_res u₁).mp hu₁
+        have h2 := (mem_assignDom_iff ρ_res u₂).mp hu₂
+        dsimp only [ρ_res] at h1 h2
+        split_ifs at h1 with hc1 <;> [split_ifs at h2 with hc2; simp at h1]
+        · have hve := locallyConsistent_cspCNF_unique (H.locally_consistent hρ) (cspVarVert A B u₁)
+            (by rw [cspVar_vert_val]; exact hc1.2) (by rw [hveq, cspVar_vert_val]; exact hc2.2)
+          rw [← cspVar_vert_val A B u₁, ← cspVar_vert_val A B u₂, hveq, hve]
+        · simp at h2
+      have hlen := nodup_length_le_of_subset ((assignDom ρ_res).map (cspVarVert A B)) domVerts
+        ((List.nodup_map_iff_inj_on (assignDom_nodup ρ_res)).mpr fun _ h1 _ h2 => hinj _ _ h1 h2)
+        fun v hv => by
+          obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
+          have h1 := (mem_assignDom_iff ρ_res u).mp hu; dsimp only [ρ_res] at h1
+          split_ifs at h1 with hc; · exact hc.1
+          · simp at h1
+      dsimp only [assignCard, domVerts] at hlen ⊢; rw [List.length_map, List.length_map] at hlen; exact hlen
+    refine ⟨hcard₁, ρ_res, H.downward_closed hρ hsub_ρ, hcard_res, fun v b' val hval => ?_⟩
+    obtain ⟨a, ha, hfa⟩ := hcov₂ v b' val (hsub _ _ hval)
+    have hv_mem : v ∈ domVerts := List.mem_map.mpr
+      ⟨cspVar A B' v b', (mem_assignDom_iff ρ'₁ _).mpr (by rw [hval]; simp), cspVarVert_cspVar _ _ _ _⟩
+    exact ⟨a, by simp [ρ_res, cspVarVert_cspVar, hv_mem, ha], hfa⟩
+  have hforth : ∀ {ρ'} u, pushMem ρ' → assignCard ρ' + 1 ≤ k + 1 → ∃ val, pushMem (assignSet ρ' u val) :=
+    fun {ρ'} u ⟨hcard, ρ, hρ, hleρ, hcov⟩ hcap => by
+    let v := cspVarVert A B' u; let b' := cspVarVal A B' u
+    cases h : ρ' u with
+    | some val => exact ⟨val, by rw [assignSet_eq_self_of_some h]; exact ⟨hcard, ρ, hρ, hleρ, hcov⟩⟩
+    | none =>
+      obtain ⟨a, ha, _⟩ := kConsistency_cspCNF_assign_vertex H hρ (by omega) v
+      refine ⟨decide (f.toFun a = b'), ?_, assignSet ρ (cspVar A B v a) true, ha, ?_, ?_⟩
+      · have := assignCard_assignSet_le ρ' u (decide (f.toFun a = b')); omega
+      · have := assignCard_assignSet_le ρ (cspVar A B v a) true
+        have := assignCard_assignSet_of_none h (decide (f.toFun a = b')); omega
+      · intro v₀ b₀ val₀ hval₀
+        by_cases heq_u : cspVar A B' v₀ b₀ = u
+        · rw [heq_u] at hval₀; simp only [assignSet, ↓reduceIte] at hval₀
+          injection hval₀ with hveq; subst hveq
+          rw [← cspVar_vert_val A B' u] at heq_u
+          obtain ⟨rfl, rfl⟩ := cspVar_inj heq_u; exact ⟨a, by simp [assignSet, v], rfl⟩
+        · simp only [assignSet, heq_u, ↓reduceIte] at hval₀
+          obtain ⟨a₀, ha₀, hfa₀⟩ := hcov v₀ b₀ val₀ hval₀
+          by_cases hsame : cspVar A B v₀ a₀ = cspVar A B v a
+          · obtain ⟨rfl, rfl⟩ := cspVar_inj hsame; exact ⟨a₀, by simp [assignSet], hfa₀⟩
+          · exact ⟨a₀, by simp [assignSet, hsame, ha₀], hfa₀⟩
+  exact
     { mem := pushMem
       witness := emptyAssign (A.dom * B'.dom)
       witness_mem := ⟨by simp [assignCard_emptyAssign], emptyAssign _, H.emptyAssign_mem,
         by simp [assignCard_emptyAssign], fun _ _ _ h => by simp [emptyAssign] at h⟩
       card_le := fun h => h.1
-      locally_consistent := fun {ρ'} ⟨_, ρ, hρ, _, hcov⟩ => by
-        rw [locallyConsistent_iff]; intro c hc
-        cases hfals_b : c.falsifiedBy ρ' with
-        | false => rfl
-        | true =>
-        exfalso
-        have hfals := (Clause.falsifiedBy_iff _ _).mp hfals_b
-        dsimp only [cspCNF] at hc
-        rcases List.mem_append.mp hc with h12 | hrel
-        · rcases List.mem_append.mp h12 with hdom | huniq
-          · obtain ⟨v, _, rfl⟩ := List.mem_map.mp hdom
-            obtain ⟨a, ha_ρ, _⟩ := hcov v _ false (hfals ⟨cspVar A B' v (f.toFun ⟨0, B.dom_pos⟩), true⟩
-              (List.mem_map.mpr ⟨_, List.mem_finRange _, rfl⟩))
-            obtain ⟨a', ha'_ρ, heq_f⟩ := hcov v (f.toFun a) false
-              (hfals ⟨cspVar A B' v (f.toFun a), true⟩ (List.mem_map.mpr ⟨_, List.mem_finRange _, rfl⟩))
-            have haeq := locallyConsistent_cspCNF_unique (H.locally_consistent hρ) v ha'_ρ ha_ρ
-            subst haeq; simp at heq_f
-          · obtain ⟨v, _, hv⟩ := List.mem_flatMap.mp huniq
-            obtain ⟨b₁, _, hb₁⟩ := List.mem_flatMap.mp hv
-            obtain ⟨b₂, _, hb₂⟩ := List.mem_filterMap.mp hb₁
-            split_ifs at hb₂ with hlt; injection hb₂ with hceq; subst hceq
-            obtain ⟨a₁, ha₁, hf1⟩ := hcov v b₁ true (hfals ⟨cspVar A B' v b₁, false⟩ (by simp [uniqClause]))
-            obtain ⟨a₂, ha₂, hf2⟩ := hcov v b₂ true (hfals ⟨cspVar A B' v b₂, false⟩ (by simp [uniqClause]))
-            have haeq := locallyConsistent_cspCNF_unique (H.locally_consistent hρ) v ha₁ ha₂
-            subst haeq
-            exact Nat.ne_of_lt hlt (congrArg Fin.val
-              ((of_decide_eq_true hf1).symm.trans (of_decide_eq_true hf2)))
-        · obtain ⟨r, _, hr⟩ := List.mem_flatMap.mp hrel
-          obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hr
-          obtain ⟨b', hb', rfl⟩ := List.mem_map.mp hbt
-          have hAt : A.rel r t = true := (List.mem_filter.mp ht).2
-          have hB'b : B'.rel r b' = false := by
-            have h0 := (List.mem_filter.mp hb').2; cases h2 : B'.rel r b' <;> simp [h2] at h0 ⊢
-          have hex_a : ∀ i : Fin (σ.arity r), ∃ a : Fin B.dom,
-              ρ (cspVar A B (t i) a) = some true ∧ f.toFun a = b' i := fun i => by
-            obtain ⟨a, ha, hfa⟩ := hcov (t i) (b' i) true
-              (hfals ⟨cspVar A B' (t i) (b' i), false⟩ (List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩))
-            exact ⟨a, ha, of_decide_eq_true hfa⟩
-          choose a ha hfa using hex_a
-          have hBa : B.rel r a = false := by
-            cases h2 : B.rel r a with
-            | false => rfl
-            | true => have hfb := f.map_rel r a h2; rw [funext hfa, hB'b] at hfb; cases hfb
-          have hlc := (locallyConsistent_iff _ _).mp (H.locally_consistent hρ)
-            (relForbidClause A B r t a) (relForbidClause_mem_cspCNF A B r t a hAt hBa)
-          have hf : (relForbidClause A B r t a).falsifiedBy ρ = true := by
-            rw [Clause.falsifiedBy_iff]; intro l hl
-            obtain ⟨i, _, rfl⟩ := List.mem_map.mp hl; simp [ha i]
-          rw [hf] at hlc; cases hlc
-      downward_closed := fun {ρ'₁ ρ'₂} ⟨hcard₂, ρ, hρ, _, hcov₂⟩ hsub => by
-        have hcard₁ := Nat.le_trans (assignCard_mono_of_subAssign hsub) hcard₂
-        let domVerts : List (Fin A.dom) := (assignDom ρ'₁).map (cspVarVert A B')
-        let ρ_res : PartialAssign (A.dom * B.dom) := fun u =>
-          if cspVarVert A B u ∈ domVerts ∧ ρ u = some true then some true else none
-        have hsub_ρ : SubAssign ρ_res ρ := fun u val hu => by
-          dsimp only [ρ_res] at hu; split_ifs at hu with hc; injection hu with hval; subst hval; exact hc.2
-        have hcard_res : assignCard ρ_res ≤ assignCard ρ'₁ := by
-          have hinj : ∀ u₁ u₂, u₁ ∈ assignDom ρ_res → u₂ ∈ assignDom ρ_res →
-              cspVarVert A B u₁ = cspVarVert A B u₂ → u₁ = u₂ := fun u₁ u₂ hu₁ hu₂ hveq => by
-            have h1 := (mem_assignDom_iff ρ_res u₁).mp hu₁
-            have h2 := (mem_assignDom_iff ρ_res u₂).mp hu₂
-            dsimp only [ρ_res] at h1 h2
-            split_ifs at h1 with hc1 <;> [split_ifs at h2 with hc2; simp at h1]
-            · have hve := locallyConsistent_cspCNF_unique (H.locally_consistent hρ) (cspVarVert A B u₁)
-                (by rw [cspVar_vert_val]; exact hc1.2) (by rw [hveq, cspVar_vert_val]; exact hc2.2)
-              rw [← cspVar_vert_val A B u₁, ← cspVar_vert_val A B u₂, hveq, hve]
-            · simp at h2
-          have hlen := nodup_length_le_of_subset ((assignDom ρ_res).map (cspVarVert A B)) domVerts
-            ((List.nodup_map_iff_inj_on (assignDom_nodup ρ_res)).mpr fun _ h1 _ h2 => hinj _ _ h1 h2)
-            fun v hv => by
-              obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-              have h1 := (mem_assignDom_iff ρ_res u).mp hu; dsimp only [ρ_res] at h1
-              split_ifs at h1 with hc; · exact hc.1
-              · simp at h1
-          dsimp only [assignCard, domVerts] at hlen ⊢; rw [List.length_map, List.length_map] at hlen; exact hlen
-        refine ⟨hcard₁, ρ_res, H.downward_closed hρ hsub_ρ, hcard_res, fun v b' val hval => ?_⟩
-        obtain ⟨a, ha, hfa⟩ := hcov₂ v b' val (hsub _ _ hval)
-        have hv_mem : v ∈ domVerts := List.mem_map.mpr
-          ⟨cspVar A B' v b', (mem_assignDom_iff ρ'₁ _).mpr (by rw [hval]; simp), cspVarVert_cspVar _ _ _ _⟩
-        exact ⟨a, by simp [ρ_res, cspVarVert_cspVar, hv_mem, ha], hfa⟩
-      forth := fun {ρ'} u ⟨hcard, ρ, hρ, hleρ, hcov⟩ hcap => by
-        let v := cspVarVert A B' u; let b' := cspVarVal A B' u
-        cases h : ρ' u with
-        | some val => exact ⟨val, by rw [assignSet_eq_self_of_some h]; exact ⟨hcard, ρ, hρ, hleρ, hcov⟩⟩
-        | none =>
-          obtain ⟨a, ha, _⟩ := kConsistency_cspCNF_assign_vertex H hρ (by omega) v
-          refine ⟨decide (f.toFun a = b'), ?_, assignSet ρ (cspVar A B v a) true, ha, ?_, ?_⟩
-          · have := assignCard_assignSet_le ρ' u (decide (f.toFun a = b')); omega
-          · have := assignCard_assignSet_le ρ (cspVar A B v a) true
-            have := assignCard_assignSet_of_none h (decide (f.toFun a = b')); omega
-          · intro v₀ b₀ val₀ hval₀
-            by_cases heq_u : cspVar A B' v₀ b₀ = u
-            · rw [heq_u] at hval₀; simp only [assignSet, ↓reduceIte] at hval₀
-              injection hval₀ with hveq; subst hveq
-              have hv0 : v₀ = v := by simpa [v] using congrArg (cspVarVert A B') heq_u
-              have hb0 : b₀ = b' := by simpa [b'] using congrArg (cspVarVal A B') heq_u
-              subst hv0; subst hb0; exact ⟨a, by simp [assignSet], rfl⟩
-            · simp only [assignSet, heq_u, ↓reduceIte] at hval₀
-              obtain ⟨a₀, ha₀, hfa₀⟩ := hcov v₀ b₀ val₀ hval₀
-              by_cases hsame : cspVar A B v₀ a₀ = cspVar A B v a
-              · obtain ⟨hv0, ha_eq⟩ := cspVar_inj hsame; subst hv0; subst ha_eq
-                exact ⟨a₀, by simp [assignSet], hfa₀⟩
-              · exact ⟨a₀, by simp [assignSet, hsame, ha₀], hfa₀⟩ }
+      locally_consistent := hloc
+      downward_closed := hdc
+      forth := hforth }
 
 /-- **Homomorphic Equivalence Invariance for `Res` Width (`homEquiv_preserves_resWidth`):**
 if `HomEquiv B B'`, `cspCNF A B` and `cspCNF A B'` have the same narrow Resolution width up to
@@ -1503,9 +1457,9 @@ template-only additive constants `B.dom` and `B'.dom`. -/
 theorem homEquiv_preserves_resWidth {σ : RelSig} (A : RelStruct σ) {B B' : RelStruct σ}
     (heq : HomEquiv B B') :
     CNFWidthRed 1 B.dom (cspCNF A B') (cspCNF A B) ∧
-    CNFWidthRed 1 B'.dom (cspCNF A B) (cspCNF A B') :=
-  ⟨let ⟨f⟩ := heq.1; hom_pullback_resWidth A f,
-   let ⟨g⟩ := heq.2; hom_pullback_resWidth A g⟩
+    CNFWidthRed 1 B'.dom (cspCNF A B) (cspCNF A B') := by
+  obtain ⟨f⟩ := heq.1; obtain ⟨g⟩ := heq.2
+  exact ⟨hom_pullback_resWidth A f, hom_pullback_resWidth A g⟩
 
 private theorem sum_ite_sq_sub_eq (R : Type) [CommRing R] {n : Nat} {β : Type}
     [Fintype β] [DecidableEq β] (P : β → Prop) [DecidablePred P]
@@ -1618,9 +1572,10 @@ any homomorphism `f : Hom B B'` yields a linear degree-`1` polynomial substituti
 `PolyRed R 1 (max 2 σ.maxArity + 1) (cspPolySys R A B') (cspPolySys R A B)`. -/
 theorem hom_pullback_polyRed (R : Type) [CommRing R] {σ : RelSig}
     (A : RelStruct σ) {B B' : RelStruct σ} (f : Hom B B') :
-    PolyRed R 1 (max 2 σ.maxArity + 1) (cspPolySys R A B') (cspPolySys R A B) :=
-  let ⟨hdeg, hax, hbool⟩ := homTheta_ns_valid R A f
-  by simpa only [max_self] using polyRed_of_subst R _ hdeg hax hbool
+    PolyRed R 1 (max 2 σ.maxArity + 1) (cspPolySys R A B') (cspPolySys R A B) := by
+  obtain ⟨hdeg, hax, hbool⟩ := homTheta_ns_valid R A f
+  have hred := polyRed_of_subst R _ hdeg hax hbool
+  rwa [max_self] at hred
 
 /-- **Homomorphic Equivalence Invariance for `NS_R` Degree (`homEquiv_preserves_nsDeg`):**
 if `HomEquiv B B'`, `cspPolySys R A B'` and `cspPolySys R A B` have the same `NS_R` degree up to
@@ -1630,9 +1585,10 @@ theorem homEquiv_preserves_nsDeg (R : Type) [CommRing R] {σ : RelSig}
     (∀ {d : Nat}, (∃ π : AlgNSRefutation R (cspPolySys R A B'), π.deg ≤ d) →
       ∃ π' : AlgNSRefutation R (cspPolySys R A B), π'.deg ≤ d + (max 2 σ.maxArity + 1)) ∧
     (∀ {d : Nat}, (∃ π : AlgNSRefutation R (cspPolySys R A B), π.deg ≤ d) →
-      ∃ π' : AlgNSRefutation R (cspPolySys R A B'), π'.deg ≤ d + (max 2 σ.maxArity + 1)) :=
-  ⟨let ⟨f⟩ := heq.1; fun h => by simpa [Nat.one_mul] using (hom_pullback_polyRed R A f).liftNS h,
-   let ⟨g⟩ := heq.2; fun h => by simpa [Nat.one_mul] using (hom_pullback_polyRed R A g).liftNS h⟩
+      ∃ π' : AlgNSRefutation R (cspPolySys R A B'), π'.deg ≤ d + (max 2 σ.maxArity + 1)) := by
+  obtain ⟨f⟩ := heq.1; obtain ⟨g⟩ := heq.2
+  exact ⟨fun h => by have := (hom_pullback_polyRed R A f).liftNS h; rwa [Nat.one_mul] at this,
+         fun h => by have := (hom_pullback_polyRed R A g).liftNS h; rwa [Nat.one_mul] at this⟩
 
 /-- **Homomorphic Equivalence Invariance for `PC_R` Degree (`homEquiv_preserves_pcDeg`):**
 if `HomEquiv B B'`, `cspPolySys R A B'` and `cspPolySys R A B` have the same `PC_R` degree up to
@@ -1642,9 +1598,10 @@ theorem homEquiv_preserves_pcDeg (R : Type) [CommRing R] {σ : RelSig}
     (∀ {d : Nat}, (∃ π : PCProof R (cspPolySys R A B'), π.deg ≤ d) →
       ∃ π' : PCProof R (cspPolySys R A B), π'.deg ≤ d + (max 2 σ.maxArity + 1)) ∧
     (∀ {d : Nat}, (∃ π : PCProof R (cspPolySys R A B), π.deg ≤ d) →
-      ∃ π' : PCProof R (cspPolySys R A B'), π'.deg ≤ d + (max 2 σ.maxArity + 1)) :=
-  ⟨let ⟨f⟩ := heq.1; fun h => by simpa [Nat.one_mul] using (hom_pullback_polyRed R A f).liftPC h,
-   let ⟨g⟩ := heq.2; fun h => by simpa [Nat.one_mul] using (hom_pullback_polyRed R A g).liftPC h⟩
+      ∃ π' : PCProof R (cspPolySys R A B'), π'.deg ≤ d + (max 2 σ.maxArity + 1)) := by
+  obtain ⟨f⟩ := heq.1; obtain ⟨g⟩ := heq.2
+  exact ⟨fun h => by have := (hom_pullback_polyRed R A f).liftPC h; rwa [Nat.one_mul] at this,
+         fun h => by have := (hom_pullback_polyRed R A g).liftPC h; rwa [Nat.one_mul] at this⟩
 
 /-- **One-Way Homomorphism Pullback for `SA` Rank (`hom_pullback_saRank`):**
 any homomorphism `f : Hom B B'` yields a degree-preserving `SARankRed` with multiplicative factor
@@ -1661,18 +1618,19 @@ theorem hom_pullback_saRank {σ : RelSig} (A : RelStruct σ) {B B' : RelStruct �
   refine csp_saRank_of_ns_juntas (m := 1) A B' A B _ posJ
     (fun _ _ _ hJ => by obtain ⟨_, _, rfl⟩ := List.mem_map.mp hJ; simp [JuntaTerm.deg_ofLit])
     (fun v b' α => ?_) hax hbool
-  rw [map_sum, Fin.sum_univ_def]; simp only [cspVarVert_cspVar, cspVarVal_cspVar]
+  rw [map_sum, Fin.sum_univ_def]; simp only [cspVarVert_cspVar, cspVarVal_cspVar, sumJuntas]
+  rw [foldr_add_eval, List.map_map]
   suffices hgo : ∀ as : List (Fin B.dom),
-      (sumJuntas ((as.filter fun a => decide (f.toFun a = b')).map fun a =>
-        JuntaTerm.ofLit ⟨cspVar A B v a, true⟩)).eval α =
+      ((as.filter fun a => decide (f.toFun a = b')).map fun a =>
+        (JuntaTerm.ofLit ⟨cspVar A B v a, true⟩).toMLPoly.eval α).sum =
       (as.map fun a => (MvPolynomial.eval (boolAssign Int α))
         (if f.toFun a = b' then MvPolynomial.X (cspVar A B v a) else 0)).sum from hgo _
   intro as; induction as with
-  | nil => simp [sumJuntas, MLPoly.eval_zero]
+  | nil => simp only [List.filter_nil, List.map_nil, List.sum_nil]
   | cons a rest ih =>
       rw [List.filter_cons, List.map_cons, List.sum_cons]
       by_cases h : f.toFun a = b'
-      · simp [h, sumJuntas, MLPoly.eval_add, JuntaTerm.toMLPoly_eval, JuntaTerm.ofLit,
+      · simp [h, JuntaTerm.toMLPoly_eval, JuntaTerm.ofLit,
           JuntaTerm.evalBool, Lit.eval, boolAssign, ← ih]
       · simp [h, ih]
 
@@ -1686,8 +1644,9 @@ theorem homEquiv_preserves_saRank {σ : RelSig} (A : RelStruct σ) {B B' : RelSt
     SARankRed 1 (1 + max (max D₁ 1) (max (1 * σ.maxArity + D₁) D₁) + D₁ + D₁)
       (cspCNF A B') (cspCNF A B) ∧
     SARankRed 1 (1 + max (max D₂ 1) (max (1 * σ.maxArity + D₂) D₂) + D₂ + D₂)
-      (cspCNF A B) (cspCNF A B') :=
-  ⟨let ⟨f⟩ := heq.1; hom_pullback_saRank A f, let ⟨g⟩ := heq.2; hom_pullback_saRank A g⟩
+      (cspCNF A B) (cspCNF A B') := by
+  obtain ⟨f⟩ := heq.1; obtain ⟨g⟩ := heq.2
+  exact ⟨hom_pullback_saRank A f, hom_pullback_saRank A g⟩
 
 /-- **Core Retraction Invariance Across All Four Proof Systems (`coreRetract_preserves_all`):**
 every core retraction `CoreRetract B C` preserves `Res` width, `NS_R` degree, `PC_R` degree, and
@@ -2036,6 +1995,29 @@ private theorem ppVertSpec_relExist {σ σ' : RelSig} {B : RelStruct σ} {B' : R
     intro c₁ c₂ he l₁ l₂ hv; subst he; congr 1; funext a' ha'; congr 1; exact Fin.ext hv
   exact hcast _ cIdx hc_eq _ l hm
 
+private theorem ppVertSpec_instDomArg {σ σ' : RelSig} {B : RelStruct σ} {B' : RelStruct σ'}
+    (I : PPInterpWitness B B') (A : RelStruct σ') (v : Fin A.dom)
+    (k : Fin (I.dim + I.domFormula.numExist)) :
+    ppVertSpec I A (instDomArg I A v k) =
+      PPVertSpec.single v (fun b' => ppJoin (I.sec b') (ppDomWit I b') k) := by
+  dsimp only [instDomArg, ppJoin]; split_ifs <;> [rw [ppVertSpec_base]; rw [ppVertSpec_domExist]]
+
+private theorem rel_eq_true_of_locallyConsistent {σ : RelSig} {A B : RelStruct σ}
+    {ρ : PartialAssign (A.dom * B.dom)} (hloc : LocallyConsistent (cspCNF A B) ρ)
+    {r : Fin σ.numRel} {t : Fin (σ.arity r) → Fin A.dom} (hAt : A.rel r t = true)
+    (a : Fin (σ.arity r) → Fin B.dom) (ha : ∀ i, ρ (cspVar A B (t i) (a i)) = some true) :
+    B.rel r a = true := by
+  cases hr : B.rel r a with
+  | true => rfl
+  | false =>
+      exfalso
+      have hlc := (locallyConsistent_iff _ _).mp hloc
+        (relForbidClause A B r t a) (relForbidClause_mem_cspCNF A B r t a hAt hr)
+      have hf : (relForbidClause A B r t a).falsifiedBy ρ = true := by
+        rw [Clause.falsifiedBy_iff]; intro l hl
+        obtain ⟨i, _, rfl⟩ := List.mem_map.mp hl; simp [ha i]
+      rw [hf] at hlc; cases hlc
+
 /-- **Equisatisfiability of `ppInterpExpand` (`ppInterpExpand_sat_iff`):**
 `CSPSat (ppInterpExpand I A) B ↔ CSPSat A B'`. -/
 theorem ppInterpExpand_sat_iff {σ σ' : RelSig} {B : RelStruct σ} {B' : RelStruct σ'}
@@ -2108,23 +2090,21 @@ theorem ppInterpExpand_sat_iff {σ σ' : RelSig} {B : RelStruct σ} {B' : RelStr
       have h1 := hg (t i); rw [hb' i] at h1; exact Option.some.inj h1.symm]
     exact hB'b
   · rintro ⟨g⟩
+    let hrel_c : ∀ cIdx : Fin (allConstraints A).length, B'.rel ((allConstraints A).get cIdx).1
+        (fun i => g.toFun (((allConstraints A).get cIdx).2 i)) = true := fun cIdx =>
+      g.map_rel _ _ ((mem_allConstraints_iff A _).mp (List.get_mem _ _))
     let h₀ : Fin (ppExpandDom I A) → Fin B.dom := fun u =>
       match ppVertSpec I A u with
       | PPVertSpec.single v val => val (g.toFun v)
       | PPVertSpec.relC cIdx val =>
-          let c := (allConstraints A).get cIdx
-          val (fun i => g.toFun (c.2 i))
-            (g.map_rel c.1 c.2 ((mem_allConstraints_iff A c).mp (List.get_mem _ _)))
+          val (fun i => g.toFun (((allConstraints A).get cIdx).2 i)) (hrel_c cIdx)
       | PPVertSpec.const b₀ => b₀
     have hh₀_domArg : ∀ v k, h₀ (instDomArg I A v k) =
         ppJoin (I.sec (g.toFun v)) (ppDomWit I (g.toFun v)) k := fun v k => by
-      dsimp only [instDomArg, ppJoin, h₀]; split_ifs with hk
-      · rw [ppVertSpec_base]
-      · rw [ppVertSpec_domExist]
+      dsimp only [h₀]; rw [ppVertSpec_instDomArg]
     have hh₀_relArg : ∀ cIdx k, h₀ (instRelArg I A cIdx k) =
         ppJoin (flattenBlock fun i => I.sec (g.toFun (((allConstraints A).get cIdx).2 i)))
-          (ppRelWit I _ (fun i => g.toFun (((allConstraints A).get cIdx).2 i))
-            (g.map_rel _ _ ((mem_allConstraints_iff A _).mp (List.get_mem _ _)))) k := fun cIdx k => by
+          (ppRelWit I _ (fun i => g.toFun (((allConstraints A).get cIdx).2 i)) (hrel_c cIdx)) k := fun cIdx k => by
       dsimp only [instRelArg, ppJoin, flattenBlock, h₀]
       by_cases hk : k.val < σ'.arity ((allConstraints A).get cIdx).1 * I.dim
       · simp only [hk, I.dim_pos, ↓reduceDIte]; rw [ppVertSpec_base]
@@ -2134,8 +2114,7 @@ theorem ppInterpExpand_sat_iff {σ σ' : RelSig} {B : RelStruct σ} {B' : RelStr
         rintro u w (⟨v, a₁, a₂, ha, rfl, rfl⟩ | ⟨cIdx, a₁, a₂, ha, rfl, rfl⟩)
         · have he := ppDomWit_spec I (g.toFun v) (PPAtom.eq a₁ a₂) ha
           dsimp only [PPAtom.eval] at he; rw [hh₀_domArg, hh₀_domArg]; exact of_decide_eq_true he
-        · have he := ppRelWit_spec I _ _
-            (g.map_rel _ _ ((mem_allConstraints_iff A _).mp (List.get_mem _ _))) (PPAtom.eq a₁ a₂) ha
+        · have he := ppRelWit_spec I _ _ (hrel_c cIdx) (PPAtom.eq a₁ a₂) ha
           dsimp only [PPAtom.eval] at he; rw [hh₀_relArg, hh₀_relArg]; exact of_decide_eq_true he
       intro u w h; induction h with
       | refl => rfl
@@ -2149,11 +2128,9 @@ theorem ppInterpExpand_sat_iff {σ σ' : RelSig} {B : RelStruct σ} {B' : RelStr
       exact ppDomWit_spec I (g.toFun v) (PPAtom.rel r args) ha
     · rw [show (fun i => h₀ (ppRep I A (instRelArg I A cIdx (args i)))) =
           fun i => ppJoin (flattenBlock fun i' => I.sec (g.toFun (((allConstraints A).get cIdx).2 i')))
-            (ppRelWit I _ (fun i' => g.toFun (((allConstraints A).get cIdx).2 i'))
-              (g.map_rel _ _ ((mem_allConstraints_iff A _).mp (List.get_mem _ _)))) (args i) from
+            (ppRelWit I _ (fun i' => g.toFun (((allConstraints A).get cIdx).2 i')) (hrel_c cIdx)) (args i) from
         funext fun i => by rw [← hh₀_eqv (ppEqv_ppRep I A _), hh₀_relArg]]
-      exact ppRelWit_spec I _ _
-        (g.map_rel _ _ ((mem_allConstraints_iff A _).mp (List.get_mem _ _))) (PPAtom.rel r args) ha
+      exact ppRelWit_spec I _ _ (hrel_c cIdx) (PPAtom.rel r args) ha
 
 /-- **Equisatisfiability of `ppDefExpand` (`ppDefExpand_sat_iff`):**
 `CSPSat (ppDefExpand D A) B ↔ CSPSat A B'`. -/
@@ -2170,15 +2147,20 @@ private theorem kConsistency_cspCNF_assign_list {σ' : RelSig} {A B' : RelStruct
       H'.mem ρ → assignCard ρ + vs.length + B'.dom ≤ M →
       ∃ ρ₁ : PartialAssign (A.dom * B'.dom),
         H'.mem ρ₁ ∧ SubAssign ρ ρ₁ ∧ assignCard ρ₁ ≤ assignCard ρ + vs.length ∧
-        ∀ v ∈ vs, ∃ b' : Fin B'.dom, ρ₁ (cspVar A B' v b') = some true
-  | [], ρ, hρ, _ => ⟨ρ, hρ, SubAssign.refl ρ, Nat.le_refl _, fun _ h => by cases h⟩
-  | v :: rest, ρ, hρ, hroom => by
-      obtain ⟨b', hb', hsub1⟩ := kConsistency_cspCNF_assign_vertex H' hρ (by simp at hroom; omega) v
+        ∀ v ∈ vs, ∃ b' : Fin B'.dom, ρ₁ (cspVar A B' v b') = some true := by
+  intro vs; induction vs with
+  | nil =>
+      intro ρ hρ _
+      exact ⟨ρ, hρ, SubAssign.refl ρ, Nat.le_refl _, fun _ h => by cases h⟩
+  | cons v rest ih =>
+      intro ρ hρ hroom
+      obtain ⟨b', hb', hsub1⟩ := kConsistency_cspCNF_assign_vertex H' hρ
+        (by simp only [List.length_cons] at hroom; omega) v
       have hcard1 : assignCard (assignSet ρ (cspVar A B' v b') true) ≤ assignCard ρ + 1 :=
         assignCard_assignSet_le ρ _ true
       obtain ⟨ρ₁, hρ₁, hsub2, hcard2, hall⟩ :=
-        kConsistency_cspCNF_assign_list H' rest hb' (by simp at hroom; omega)
-      refine ⟨ρ₁, hρ₁, SubAssign.trans hsub1 hsub2, by simp; omega, fun w hw => ?_⟩
+        ih hb' (by simp only [List.length_cons] at hroom; omega)
+      refine ⟨ρ₁, hρ₁, SubAssign.trans hsub1 hsub2, by simp only [List.length_cons]; omega, fun w hw => ?_⟩
       rcases List.mem_cons.mp hw with rfl | hmem
       · exact ⟨b', hsub2 _ _ (by simp [assignSet])⟩
       · exact hall w hmem
@@ -2247,21 +2229,9 @@ private theorem ppSpecEvalAt_of_verts {σ σ' : RelSig} {B : RelStruct σ} {B' :
       let a' : Fin (σ'.arity ((allConstraints A).get cIdx).1) → Fin B'.dom := fun i => Classical.choose (hch i)
       have ha'_ρ : ∀ i, ρ' (cspVar A B' (((allConstraints A).get cIdx).2 i) (a' i)) = some true :=
         fun i => Classical.choose_spec (hch i)
-      have ha'_rel : B'.rel ((allConstraints A).get cIdx).1 a' = true := by
-        cases hrel : B'.rel ((allConstraints A).get cIdx).1 a' with
-        | true => rfl
-        | false =>
-            exfalso
-            have hAt := (mem_allConstraints_iff A _).mp (List.get_mem (allConstraints A) cIdx)
-            have hlc := (locallyConsistent_iff _ _).mp hloc
-              (relForbidClause A B' ((allConstraints A).get cIdx).1 ((allConstraints A).get cIdx).2 a')
-              (relForbidClause_mem_cspCNF A B' ((allConstraints A).get cIdx).1
-                ((allConstraints A).get cIdx).2 a' hAt hrel)
-            have hf : (relForbidClause A B' ((allConstraints A).get cIdx).1
-                ((allConstraints A).get cIdx).2 a').falsifiedBy ρ' = true := by
-              rw [Clause.falsifiedBy_iff]; intro l hl
-              obtain ⟨i, _, rfl⟩ := List.mem_map.mp hl; simp only [ha'_ρ i]; rfl
-            rw [hf] at hlc; cases hlc
+      have ha'_rel : B'.rel ((allConstraints A).get cIdx).1 a' = true :=
+        rel_eq_true_of_locallyConsistent hloc ((mem_allConstraints_iff A _).mp (List.get_mem (allConstraints A) cIdx))
+          a' ha'_ρ
       exact ⟨val a' ha'_rel, a', ha'_rel, ha'_ρ, rfl⟩
   | const b₀ => exact ⟨b₀, rfl⟩
 
@@ -2275,20 +2245,16 @@ private theorem assignCard_union_restrictToVerts_le {σ' : RelSig} (A B' : RelSt
   let posDom : List (Fin (A.dom * B'.dom)) :=
     (assignDom ρ_u).filter fun u => decide (u ∉ assignDom ρ₀)
   have hnd_pos : posDom.Nodup := (assignDom_nodup ρ_u).filter _
+  have hnin : ∀ u ∈ posDom, (ρ₀ u).isSome = false := fun u hu => by
+    cases h : ρ₀ u with
+    | none => rfl
+    | some _ => exfalso; exact of_decide_eq_true (List.mem_filter.mp hu).2 ((mem_assignDom_iff ρ₀ u).mpr (by simp [h]))
   have hinj : ∀ u₁ ∈ posDom, ∀ u₂ ∈ posDom, cspVarVert A B' u₁ = cspVarVert A B' u₂ → u₁ = u₂ := by
     intro u₁ hu₁ u₂ hu₂ hveq
     have h1 := List.mem_filter.mp hu₁; have h2 := List.mem_filter.mp hu₂
-    have hnin1 : (ρ₀ u₁).isSome = false := by
-      cases h : ρ₀ u₁ with
-      | none => rfl
-      | some val => exfalso; exact of_decide_eq_true h1.2 ((mem_assignDom_iff ρ₀ u₁).mpr (by simp [h]))
-    have hnin2 : (ρ₀ u₂).isSome = false := by
-      cases h : ρ₀ u₂ with
-      | none => rfl
-      | some val => exfalso; exact of_decide_eq_true h2.2 ((mem_assignDom_iff ρ₀ u₂).mpr (by simp [h]))
     have hd1 := (mem_assignDom_iff ρ_u u₁).mp h1.1
     have hd2 := (mem_assignDom_iff ρ_u u₂).mp h2.1
-    dsimp only [ρ_u] at hd1 hd2; simp only [hnin1, hnin2, Bool.false_eq_true, false_or] at hd1 hd2
+    dsimp only [ρ_u] at hd1 hd2; simp only [hnin u₁ hu₁, hnin u₂ hu₂, Bool.false_eq_true, false_or] at hd1 hd2
     split_ifs at hd1 with hc1
     · split_ifs at hd2 with hc2
       · have hv1 : ρ' (cspVar A B' (cspVarVert A B' u₁) (cspVarVal A B' u₁)) = some true := by
@@ -2304,13 +2270,8 @@ private theorem assignCard_union_restrictToVerts_le {σ' : RelSig} (A B' : RelSt
       (List.nodup_map_iff_inj_on hnd_pos).mpr hinj
     have hlen := nodup_length_le_of_subset (posDom.map (cspVarVert A B')) vs hnd_m fun v hv => by
       obtain ⟨u, hu, rfl⟩ := List.mem_map.mp hv
-      have h1 := List.mem_filter.mp hu
-      have hnin1 : (ρ₀ u).isSome = false := by
-        cases h : ρ₀ u with
-        | none => rfl
-        | some val => exfalso; exact of_decide_eq_true h1.2 ((mem_assignDom_iff ρ₀ u).mpr (by simp [h]))
-      have hd1 := (mem_assignDom_iff ρ_u u).mp h1.1
-      dsimp only [ρ_u] at hd1; simp only [hnin1, Bool.false_eq_true, false_or] at hd1
+      have hd1 := (mem_assignDom_iff ρ_u u).mp (List.mem_filter.mp hu).1
+      dsimp only [ρ_u] at hd1; simp only [hnin u hu, Bool.false_eq_true, false_or] at hd1
       split_ifs at hd1 with hc1; · exact hc1.1
       · simp at hd1
     simpa [List.length_map] using hlen
@@ -2360,15 +2321,13 @@ private theorem kConsistency_ppEqv_agree {σ σ' : RelSig} {B : RelStruct σ} {B
       ∃ ρ₂ : PartialAssign (A.dom * B'.dom),
         H'.mem ρ₂ ∧ SubAssign ρ₀ ρ₂ ∧ assignCard ρ₂ ≤ K + max 1 σ'.maxArity ∧
         ppSpecEvalAt I A ρ₂ (ppVertSpec I A w) b := by
+  let P (z : Fin (ppExpandDom I A)) (b : Fin B.dom) (ρ : PartialAssign (A.dom * B'.dom)) : Prop :=
+    H'.mem ρ ∧ SubAssign ρ₀ ρ ∧ assignCard ρ ≤ K + max 1 σ'.maxArity ∧ ppSpecEvalAt I A ρ (ppVertSpec I A z) b
   have hstep_edge : ∀ {x y : Fin (ppExpandDom I A)}, ppEqEdge I A x y →
       ∀ {ρ₁ : PartialAssign (A.dom * B'.dom)} {b : Fin B.dom},
         H'.mem ρ₁ → SubAssign ρ₀ ρ₁ → assignCard ρ₁ ≤ K + max 1 σ'.maxArity →
-        (ppSpecEvalAt I A ρ₁ (ppVertSpec I A x) b →
-          ∃ ρ₂, H'.mem ρ₂ ∧ SubAssign ρ₀ ρ₂ ∧ assignCard ρ₂ ≤ K + max 1 σ'.maxArity ∧
-            ppSpecEvalAt I A ρ₂ (ppVertSpec I A y) b) ∧
-        (ppSpecEvalAt I A ρ₁ (ppVertSpec I A y) b →
-          ∃ ρ₂, H'.mem ρ₂ ∧ SubAssign ρ₀ ρ₂ ∧ assignCard ρ₂ ≤ K + max 1 σ'.maxArity ∧
-            ppSpecEvalAt I A ρ₂ (ppVertSpec I A x) b) := by
+        (ppSpecEvalAt I A ρ₁ (ppVertSpec I A x) b → ∃ ρ₂, P y b ρ₂) ∧
+        (ppSpecEvalAt I A ρ₁ (ppVertSpec I A y) b → ∃ ρ₂, P x b ρ₂) := by
     intro x y hedge ρ₁ b hρ₁ hsub₀₁ hcard₁
     have hboth : ∃ ρ_b : PartialAssign (A.dom * B'.dom),
         H'.mem ρ_b ∧ SubAssign ρ₁ ρ_b ∧
@@ -2381,9 +2340,7 @@ private theorem kConsistency_ppEqv_agree {σ σ' : RelSig} {B : RelStruct σ} {B
         have heq_a := of_decide_eq_true (ppDomWit_spec I b' (PPAtom.eq a₁ a₂) ha)
         have hspec_arg : ∀ k, ppSpecEvalAt I A ρ_b (ppVertSpec I A (instDomArg I A v k))
             (ppJoin (I.sec b') (ppDomWit I b') k) := fun k => by
-          dsimp only [instDomArg, ppJoin]; split_ifs with hk
-          · rw [ppVertSpec_base]; exact ⟨b', hb', rfl⟩
-          · rw [ppVertSpec_domExist]; exact ⟨b', hb', rfl⟩
+          rw [ppVertSpec_instDomArg]; exact ⟨b', hb', rfl⟩
         exact ⟨ρ_b, hρ_b, hsub_b, _, hspec_arg a₁, heq_a ▸ hspec_arg a₂⟩
       · let c := (allConstraints A).get cIdx
         let vs := (List.finRange (σ'.arity c.1)).map c.2
@@ -2396,18 +2353,9 @@ private theorem kConsistency_ppEqv_agree {σ σ' : RelSig} {B : RelStruct σ} {B
         let a' : Fin (σ'.arity c.1) → Fin B'.dom := fun i => Classical.choose (hch i)
         have ha'_ρ : ∀ i, ρ_b (cspVar A B' (c.2 i) (a' i)) = some true :=
           fun i => Classical.choose_spec (hch i)
-        have ha'_rel : B'.rel c.1 a' = true := by
-          cases hr : B'.rel c.1 a' with
-          | true => rfl
-          | false =>
-              exfalso
-              have hAt := (mem_allConstraints_iff A c).mp (List.get_mem (allConstraints A) cIdx)
-              have hlc := (locallyConsistent_iff _ _).mp (H'.locally_consistent hρ_b)
-                (relForbidClause A B' c.1 c.2 a') (relForbidClause_mem_cspCNF A B' c.1 c.2 a' hAt hr)
-              have hf : (relForbidClause A B' c.1 c.2 a').falsifiedBy ρ_b = true := by
-                rw [Clause.falsifiedBy_iff]; intro l hl
-                obtain ⟨i, _, rfl⟩ := List.mem_map.mp hl; simp [ha'_ρ i]
-              rw [hf] at hlc; cases hlc
+        have ha'_rel : B'.rel c.1 a' = true :=
+          rel_eq_true_of_locallyConsistent (H'.locally_consistent hρ_b)
+            ((mem_allConstraints_iff A c).mp (List.get_mem (allConstraints A) cIdx)) a' ha'_ρ
         have heq_a := of_decide_eq_true (ppRelWit_spec I c.1 a' ha'_rel (PPAtom.eq a₁ a₂) ha)
         have hspec_arg : ∀ k, ppSpecEvalAt I A ρ_b (ppVertSpec I A (instRelArg I A cIdx k))
             (ppJoin (flattenBlock fun i => I.sec (a' i)) (ppRelWit I c.1 a' ha'_rel) k) := fun k => by
@@ -2419,10 +2367,7 @@ private theorem kConsistency_ppEqv_agree {σ σ' : RelSig} {B : RelStruct σ} {B
             exact ⟨a', ha'_rel, ha'_ρ, rfl⟩
         exact ⟨ρ_b, hρ_b, hsub_b, _, hspec_arg a₁, heq_a ▸ hspec_arg a₂⟩
     obtain ⟨ρ_b, hρ_b, hsub_b, b_c, hbx, hby⟩ := hboth
-    have hrestrict : ∀ (z : Fin (ppExpandDom I A)),
-        ppSpecEvalAt I A ρ_b (ppVertSpec I A z) b →
-        ∃ ρ₂, H'.mem ρ₂ ∧ SubAssign ρ₀ ρ₂ ∧ assignCard ρ₂ ≤ K + max 1 σ'.maxArity ∧
-          ppSpecEvalAt I A ρ₂ (ppVertSpec I A z) b := by
+    have hrestrict : ∀ z, ppSpecEvalAt I A ρ_b (ppVertSpec I A z) b → ∃ ρ₂, P z b ρ₂ := by
       intro z hbz
       let vs := ppSpecSupport I A (ppVertSpec I A z)
       let ρ₂ : PartialAssign (A.dom * B'.dom) := fun u =>
@@ -2472,178 +2417,166 @@ theorem ppInterp_preserves_resWidth {σ σ' : RelSig} {B : RelStruct σ} {B' : R
   rw [HasNarrowRes, (atserias_dalmau_width_duality (cspCNF E B) k).2.1] at href
   refine ⟨fun H' => href.elim ?_⟩
   have hM_ge : m * (k + 1) + 3 * m + B'.dom ≤ m * k + (4 * m + B'.dom) + 1 := by
-    have : m * (k + 1) = m * k + m := by ring
-    omega
-  refine
-    { mem := fun ρ =>
-        assignCard ρ ≤ k + 1 ∧
-        ∃ ρ' : PartialAssign (A.dom * B'.dom),
-          H'.mem ρ' ∧ assignCard ρ' ≤ m * assignCard ρ ∧
-          ∀ (u : Fin E.dom) (b : Fin B.dom) (val : Bool),
-            ρ (cspVar E B u b) = some val →
-            ∃ b₀ : Fin B.dom, ppSpecEvalAt I A ρ' (ppVertSpec I A (ppRep I A u)) b₀ ∧
-              val = decide (b₀ = b)
+    have : m * (k + 1) = m * k + m := Nat.mul_succ m k; omega
+  let pushMem : PartialAssign (E.dom * B.dom) → Prop := fun ρ =>
+    assignCard ρ ≤ k + 1 ∧ ∃ ρ' : PartialAssign (A.dom * B'.dom),
+      H'.mem ρ' ∧ assignCard ρ' ≤ m * assignCard ρ ∧
+      ∀ (u : Fin E.dom) (b : Fin B.dom) (val : Bool), ρ (cspVar E B u b) = some val →
+        ∃ b₀ : Fin B.dom, ppSpecEvalAt I A ρ' (ppVertSpec I A (ppRep I A u)) b₀ ∧ val = decide (b₀ = b)
+  have hloc : ∀ {ρ}, pushMem ρ → LocallyConsistent (cspCNF E B) ρ := fun {ρ} ⟨hcard, ρ', hρ', hleρ', hcov⟩ => by
+    rw [locallyConsistent_iff]; intro c hc
+    by_contra hnotf
+    have hf : c.falsifiedBy ρ = true := by cases h : c.falsifiedBy ρ <;> simp [h] at hnotf ⊢
+    dsimp only [cspCNF] at hc
+    rcases List.mem_append.mp hc with h12 | hrel_c
+    · rcases List.mem_append.mp h12 with hdom_c | huniq_c
+      · obtain ⟨u, _, rfl⟩ := List.mem_map.mp hdom_c
+        have hall : ∀ b : Fin B.dom, ρ (cspVar E B u b) = some false := fun b =>
+          lit_falsified_eq ((List.all_eq_true.mp hf) ⟨cspVar E B u b, true⟩
+            (List.mem_map.mpr ⟨b, List.mem_finRange b, rfl⟩))
+        obtain ⟨b₀, hb₀, _⟩ := hcov u ⟨0, B.dom_pos⟩ false (hall ⟨0, B.dom_pos⟩)
+        obtain ⟨b₁, hb₁, heq1⟩ := hcov u b₀ false (hall b₀)
+        rw [ppSpecEvalAt_unique I A (H'.locally_consistent hρ') hb₀ hb₁] at heq1; simp at heq1
+      · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp huniq_c
+        obtain ⟨b₁, _, hb₁⟩ := List.mem_flatMap.mp hu
+        obtain ⟨b₂, _, hb₂⟩ := List.mem_filterMap.mp hb₁
+        split_ifs at hb₂ with hlt; injection hb₂ with hceq; subst hceq
+        obtain ⟨c₁, hc₁, heq1⟩ := hcov u b₁ true
+          (lit_falsified_eq ((List.all_eq_true.mp hf) ⟨cspVar E B u b₁, false⟩ (by simp [uniqClause])))
+        obtain ⟨c₂, hc₂, heq2⟩ := hcov u b₂ true
+          (lit_falsified_eq ((List.all_eq_true.mp hf) ⟨cspVar E B u b₂, false⟩ (by simp [uniqClause])))
+        have heqc := ppSpecEvalAt_unique I A (H'.locally_consistent hρ') hc₁ hc₂
+        exact Nat.ne_of_lt hlt (congrArg Fin.val
+          ((of_decide_eq_true heq1.symm).symm.trans (heqc.trans (of_decide_eq_true heq2.symm))))
+    · obtain ⟨r, _, hr⟩ := List.mem_flatMap.mp hrel_c
+      obtain ⟨tup, htup, hbtup⟩ := List.mem_flatMap.mp hr
+      obtain ⟨a, ha_m, rfl⟩ := List.mem_map.mp hbtup
+      have hEt : E.rel r tup = true := (List.mem_filter.mp htup).2
+      have hBa : B.rel r a = false := by
+        have h0 := (List.mem_filter.mp ha_m).2; cases h2 : B.rel r a <;> simp [h2] at h0 ⊢
+      have hρ_a : ∀ i, ∃ b₀, ppSpecEvalAt I A ρ' (ppVertSpec I A (ppRep I A (tup i))) b₀ ∧ b₀ = a i := fun i => by
+        obtain ⟨b₀, hb₀, heq⟩ := hcov (tup i) (a i) true (lit_falsified_eq ((List.all_eq_true.mp hf)
+          ⟨cspVar E B (tup i) (a i), false⟩ (List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩)))
+        exact ⟨b₀, hb₀, of_decide_eq_true heq.symm⟩
+      have hcardρ' : assignCard ρ' ≤ m * (k + 1) :=
+        le_trans hleρ' (Nat.mul_le_mul_left m hcard)
+      simp only [E, ppInterpExpand, decide_eq_true_eq] at hEt
+      rcases hEt with ⟨v, args, hatom, rfl⟩ | ⟨cIdx, args, hatom, rfl⟩
+      · obtain ⟨ρ_g, hρ_g, hsub_g, hcard_g, hcov_g⟩ := kConsistency_cspCNF_assign_list H' [v] hρ'
+          (by simp only [List.length_singleton]; have : 1 ≤ m := Nat.le_max_left _ _; omega)
+        obtain ⟨b', hb'⟩ := hcov_g v List.mem_cons_self
+        have heq_a : ∀ i, ppJoin (I.sec b') (ppDomWit I b') (args i) = a i := by
+          intro i
+          have hsp_i : ppSpecEvalAt I A ρ_g (ppVertSpec I A (instDomArg I A v (args i)))
+              (ppJoin (I.sec b') (ppDomWit I b') (args i)) := by
+            rw [ppVertSpec_instDomArg]; exact ⟨b', hb', rfl⟩
+          have hcard_g' : assignCard ρ_g ≤ m * (k + 1) + m := by
+            simp only [List.length_singleton] at hcard_g; have : 1 ≤ m := Nat.le_max_left _ _; omega
+          obtain ⟨ρ₂, hρ₂, hsub₂, _, hrep_i⟩ := kConsistency_ppEqv_agree I A H' hρ_g hcard_g'
+            (by omega) (ppEqv_ppRep I A (instDomArg I A v (args i))) hρ_g (SubAssign.refl _)
+            (by omega) hsp_i
+          obtain ⟨b₀, hb₀, rfl⟩ := hρ_a i
+          rw [ppRep_idemp] at hb₀
+          exact ppSpecEvalAt_unique I A (H'.locally_consistent hρ₂) hrep_i
+            (ppSpecEvalAt_mono I A (SubAssign.trans hsub_g hsub₂) hb₀)
+        have hBrel := ppDomWit_spec I b' (PPAtom.rel r args) hatom
+        dsimp only [PPAtom.eval] at hBrel; rw [funext heq_a, hBa] at hBrel; cases hBrel
+      · let c := (allConstraints A).get cIdx
+        let vs := (List.finRange (σ'.arity c.1)).map c.2
+        have hvslen : vs.length ≤ m := by
+          dsimp only [vs, m]; rw [List.length_map, List.length_finRange]
+          exact le_trans (σ'.arity_le_maxArity _) (Nat.le_max_right _ _)
+        obtain ⟨ρ_g, hρ_g, hsub_g, hcard_g, hcov_g⟩ := kConsistency_cspCNF_assign_list H' vs hρ' (by omega)
+        have hch : ∀ i, ∃ b' : Fin B'.dom, ρ_g (cspVar A B' (c.2 i) b') = some true :=
+          fun i => hcov_g _ (List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩)
+        let a' : Fin (σ'.arity c.1) → Fin B'.dom := fun i => Classical.choose (hch i)
+        have ha'_ρ : ∀ i, ρ_g (cspVar A B' (c.2 i) (a' i)) = some true :=
+          fun i => Classical.choose_spec (hch i)
+        have ha'_rel : B'.rel c.1 a' = true :=
+          rel_eq_true_of_locallyConsistent (H'.locally_consistent hρ_g)
+            ((mem_allConstraints_iff A c).mp (List.get_mem (allConstraints A) cIdx)) a' ha'_ρ
+        have heq_a : ∀ i, ppJoin (flattenBlock fun j => I.sec (a' j))
+            (ppRelWit I c.1 a' ha'_rel) (args i) = a i := by
+          intro i
+          have hsp_i : ppSpecEvalAt I A ρ_g (ppVertSpec I A (instRelArg I A cIdx (args i)))
+              (ppJoin (flattenBlock fun j => I.sec (a' j)) (ppRelWit I c.1 a' ha'_rel) (args i)) := by
+            dsimp only [instRelArg, ppJoin, flattenBlock, c]
+            by_cases hk : (args i).val < σ'.arity ((allConstraints A).get cIdx).1 * I.dim
+            · simp only [hk, I.dim_pos, ↓reduceDIte]; rw [ppVertSpec_base]; exact ⟨a' _, ha'_ρ _, rfl⟩
+            · simp only [hk, ↓reduceDIte]; rw [ppVertSpec_relExist]; exact ⟨a', ha'_rel, ha'_ρ, rfl⟩
+          have hcard_g' : assignCard ρ_g ≤ m * (k + 1) + m := by omega
+          obtain ⟨ρ₂, hρ₂, hsub₂, _, hrep_i⟩ := kConsistency_ppEqv_agree I A H' hρ_g hcard_g'
+            (by omega) (ppEqv_ppRep I A (instRelArg I A cIdx (args i))) hρ_g (SubAssign.refl _)
+            (by omega) hsp_i
+          obtain ⟨b₀, hb₀, rfl⟩ := hρ_a i
+          rw [ppRep_idemp] at hb₀
+          exact ppSpecEvalAt_unique I A (H'.locally_consistent hρ₂) hrep_i
+            (ppSpecEvalAt_mono I A (SubAssign.trans hsub_g hsub₂) hb₀)
+        have hBrel := ppRelWit_spec I c.1 a' ha'_rel (PPAtom.rel r args) hatom
+        dsimp only [PPAtom.eval] at hBrel; rw [funext heq_a, hBa] at hBrel; cases hBrel
+  have hdc : ∀ {ρ₁ ρ₂}, pushMem ρ₂ → SubAssign ρ₁ ρ₂ → pushMem ρ₁ :=
+    fun {ρ₁ ρ₂} ⟨hcard₂, ρ', hρ', _, hcov₂⟩ hsub => by
+    have hcard₁ := le_trans (assignCard_mono_of_subAssign hsub) hcard₂
+    let vs : List (Fin A.dom) := (assignDom ρ₁).flatMap fun u =>
+      ppSpecSupport I A (ppVertSpec I A (ppRep I A (cspVarVert E B u)))
+    let ρ'_res : PartialAssign (A.dom * B'.dom) := fun w =>
+      if (emptyAssign (A.dom * B'.dom) w).isSome ∨ (cspVarVert A B' w ∈ vs ∧ ρ' w = some true) then
+        ρ' w else none
+    have hsub_ρ' : SubAssign ρ'_res ρ' := fun w val hw => by
+      dsimp only [ρ'_res] at hw; split_ifs at hw; exact hw
+    have hvs_len : vs.length ≤ m * assignCard ρ₁ := by
+      dsimp only [vs, assignCard]
+      induction (assignDom ρ₁) with
+      | nil => simp
+      | cons u us ih =>
+          rw [List.flatMap_cons, List.length_append, List.length_cons]
+          have h1 := ppSpecSupport_length_le I A (ppVertSpec I A (ppRep I A (cspVarVert E B u)))
+          rw [Nat.mul_succ]; omega
+    have hcard_res : assignCard ρ'_res ≤ m * assignCard ρ₁ := by
+      have h1 := assignCard_union_restrictToVerts_le (ρ₀ := emptyAssign (A.dom * B'.dom)) A B'
+        (H'.locally_consistent hρ') vs
+      rw [assignCard_emptyAssign, Nat.zero_add] at h1; exact le_trans h1 hvs_len
+    refine ⟨hcard₁, ρ'_res, H'.downward_closed hρ' hsub_ρ', hcard_res, fun u b val hval => ?_⟩
+    obtain ⟨b₀, hb₀, heq⟩ := hcov₂ u b val (hsub _ _ hval)
+    have hu_dom : cspVar E B u b ∈ assignDom ρ₁ := (mem_assignDom_iff ρ₁ _).mpr (by rw [hval]; simp)
+    exact ⟨b₀, ppSpecEvalAt_restrict_union I A (emptyAssign _) ρ' vs _
+      (fun v hv => List.mem_flatMap.mpr ⟨cspVar E B u b, hu_dom, by simpa [cspVarVert_cspVar] using hv⟩) hb₀, heq⟩
+  have hforth : ∀ {ρ} var, pushMem ρ → assignCard ρ + 1 ≤ k + 1 → ∃ val, pushMem (assignSet ρ var val) :=
+    fun {ρ} var ⟨hcard, ρ', hρ', hleρ', hcov⟩ hcap => by
+    let u := cspVarVert E B var; let b := cspVarVal E B var
+    cases hnone : ρ var with
+    | some val => exact ⟨val, by rw [assignSet_eq_self_of_some hnone]; exact ⟨hcard, ρ', hρ', hleρ', hcov⟩⟩
+    | none =>
+      let vs := ppSpecSupport I A (ppVertSpec I A (ppRep I A u))
+      have hvslen : vs.length ≤ m := ppSpecSupport_length_le I A _
+      have hcardρ' : assignCard ρ' ≤ m * k := le_trans hleρ' (Nat.mul_le_mul_left m (by omega))
+      obtain ⟨ρ₁', hρ₁', hsub₁', hcard₁', hcov₁'⟩ :=
+        kConsistency_cspCNF_assign_list H' vs hρ' (by omega)
+      obtain ⟨b₀, hb₀⟩ := ppSpecEvalAt_of_verts I A (H'.locally_consistent hρ₁')
+        (ppVertSpec I A (ppRep I A u)) hcov₁'
+      refine ⟨decide (b₀ = b), ?_, ρ₁', hρ₁', ?_, ?_⟩
+      · have := assignCard_assignSet_le ρ var (decide (b₀ = b)); omega
+      · have h1 := assignCard_assignSet_of_none hnone (decide (b₀ = b))
+        rw [h1, Nat.mul_succ]; omega
+      · intro u₀ b₁ val₀ hval₀
+        by_cases heq_v : cspVar E B u₀ b₁ = var
+        · rw [heq_v] at hval₀; simp only [assignSet, ↓reduceIte] at hval₀
+          injection hval₀ with hveq; subst hveq
+          rw [← cspVar_vert_val E B var] at heq_v
+          obtain ⟨rfl, rfl⟩ := cspVar_inj heq_v; exact ⟨b₀, hb₀, rfl⟩
+        · simp only [assignSet, heq_v, ↓reduceIte] at hval₀
+          obtain ⟨c₀, hc₀, heqc⟩ := hcov u₀ b₁ val₀ hval₀
+          exact ⟨c₀, ppSpecEvalAt_mono I A hsub₁' hc₀, heqc⟩
+  exact
+    { mem := pushMem
       witness := emptyAssign (E.dom * B.dom)
       witness_mem := ⟨by simp [assignCard_emptyAssign], emptyAssign (A.dom * B'.dom),
         H'.downward_closed H'.witness_mem (emptyAssign_subAssign _),
         by simp [assignCard_emptyAssign], fun _ _ _ h => by cases h⟩
       card_le := fun h => h.1
-      locally_consistent := fun {ρ} ⟨hcard, ρ', hρ', hleρ', hcov⟩ => by
-        rw [locallyConsistent_iff]; intro c hc
-        by_contra hnotf
-        have hf : c.falsifiedBy ρ = true := by cases h : c.falsifiedBy ρ <;> simp [h] at hnotf ⊢
-        dsimp only [cspCNF] at hc
-        rcases List.mem_append.mp hc with h12 | hrel_c
-        · rcases List.mem_append.mp h12 with hdom_c | huniq_c
-          · obtain ⟨u, _, rfl⟩ := List.mem_map.mp hdom_c
-            have hall : ∀ b : Fin B.dom, ρ (cspVar E B u b) = some false := fun b =>
-              lit_falsified_eq ((List.all_eq_true.mp hf) ⟨cspVar E B u b, true⟩
-                (List.mem_map.mpr ⟨b, List.mem_finRange b, rfl⟩))
-            obtain ⟨b₀, hb₀, _⟩ := hcov u ⟨0, B.dom_pos⟩ false (hall ⟨0, B.dom_pos⟩)
-            obtain ⟨b₁, hb₁, heq1⟩ := hcov u b₀ false (hall b₀)
-            rw [ppSpecEvalAt_unique I A (H'.locally_consistent hρ') hb₀ hb₁] at heq1; simp at heq1
-          · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp huniq_c
-            obtain ⟨b₁, _, hb₁⟩ := List.mem_flatMap.mp hu
-            obtain ⟨b₂, _, hb₂⟩ := List.mem_filterMap.mp hb₁
-            split_ifs at hb₂ with hlt; injection hb₂ with hceq; subst hceq
-            obtain ⟨c₁, hc₁, heq1⟩ := hcov u b₁ true
-              (lit_falsified_eq ((List.all_eq_true.mp hf) ⟨cspVar E B u b₁, false⟩ (by simp [uniqClause])))
-            obtain ⟨c₂, hc₂, heq2⟩ := hcov u b₂ true
-              (lit_falsified_eq ((List.all_eq_true.mp hf) ⟨cspVar E B u b₂, false⟩ (by simp [uniqClause])))
-            have heqc := ppSpecEvalAt_unique I A (H'.locally_consistent hρ') hc₁ hc₂
-            exact Nat.ne_of_lt hlt (congrArg Fin.val
-              ((of_decide_eq_true heq1.symm).symm.trans (heqc.trans (of_decide_eq_true heq2.symm))))
-        · obtain ⟨r, _, hr⟩ := List.mem_flatMap.mp hrel_c
-          obtain ⟨tup, htup, hbtup⟩ := List.mem_flatMap.mp hr
-          obtain ⟨a, ha_m, rfl⟩ := List.mem_map.mp hbtup
-          have hEt : E.rel r tup = true := (List.mem_filter.mp htup).2
-          have hBa : B.rel r a = false := by
-            have h0 := (List.mem_filter.mp ha_m).2; cases h2 : B.rel r a <;> simp [h2] at h0 ⊢
-          have hρ_a : ∀ i, ∃ b₀, ppSpecEvalAt I A ρ' (ppVertSpec I A (ppRep I A (tup i))) b₀ ∧ b₀ = a i := fun i => by
-            obtain ⟨b₀, hb₀, heq⟩ := hcov (tup i) (a i) true (lit_falsified_eq ((List.all_eq_true.mp hf)
-              ⟨cspVar E B (tup i) (a i), false⟩ (List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩)))
-            exact ⟨b₀, hb₀, of_decide_eq_true heq.symm⟩
-          have hcardρ' : assignCard ρ' ≤ m * (k + 1) :=
-            le_trans hleρ' (Nat.mul_le_mul_left m hcard)
-          simp only [E, ppInterpExpand, decide_eq_true_eq] at hEt
-          rcases hEt with ⟨v, args, hatom, rfl⟩ | ⟨cIdx, args, hatom, rfl⟩
-          · obtain ⟨ρ_g, hρ_g, hsub_g, hcard_g, hcov_g⟩ := kConsistency_cspCNF_assign_list H' [v] hρ'
-              (by simp only [List.length_singleton]; have : 1 ≤ m := Nat.le_max_left _ _; omega)
-            obtain ⟨b', hb'⟩ := hcov_g v List.mem_cons_self
-            have heq_a : ∀ i, ppJoin (I.sec b') (ppDomWit I b') (args i) = a i := by
-              intro i
-              have hsp_i : ppSpecEvalAt I A ρ_g (ppVertSpec I A (instDomArg I A v (args i)))
-                  (ppJoin (I.sec b') (ppDomWit I b') (args i)) := by
-                dsimp only [instDomArg, ppJoin]; split_ifs with hk
-                · rw [ppVertSpec_base]; exact ⟨b', hb', rfl⟩
-                · rw [ppVertSpec_domExist]; exact ⟨b', hb', rfl⟩
-              have hcard_g' : assignCard ρ_g ≤ m * (k + 1) + m := by
-                simp only [List.length_singleton] at hcard_g; have : 1 ≤ m := Nat.le_max_left _ _; omega
-              obtain ⟨ρ₂, hρ₂, hsub₂, _, hrep_i⟩ := kConsistency_ppEqv_agree I A H' hρ_g hcard_g'
-                (by omega) (ppEqv_ppRep I A (instDomArg I A v (args i))) hρ_g (SubAssign.refl _)
-                (by omega) hsp_i
-              obtain ⟨b₀, hb₀, rfl⟩ := hρ_a i
-              rw [ppRep_idemp] at hb₀
-              exact ppSpecEvalAt_unique I A (H'.locally_consistent hρ₂) hrep_i
-                (ppSpecEvalAt_mono I A (SubAssign.trans hsub_g hsub₂) hb₀)
-            have hBrel := ppDomWit_spec I b' (PPAtom.rel r args) hatom
-            dsimp only [PPAtom.eval] at hBrel; rw [funext heq_a, hBa] at hBrel; cases hBrel
-          · let c := (allConstraints A).get cIdx
-            let vs := (List.finRange (σ'.arity c.1)).map c.2
-            have hvslen : vs.length ≤ m := by
-              dsimp only [vs, m]; rw [List.length_map, List.length_finRange]
-              exact le_trans (σ'.arity_le_maxArity _) (Nat.le_max_right _ _)
-            obtain ⟨ρ_g, hρ_g, hsub_g, hcard_g, hcov_g⟩ := kConsistency_cspCNF_assign_list H' vs hρ' (by omega)
-            have hch : ∀ i, ∃ b' : Fin B'.dom, ρ_g (cspVar A B' (c.2 i) b') = some true :=
-              fun i => hcov_g _ (List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩)
-            let a' : Fin (σ'.arity c.1) → Fin B'.dom := fun i => Classical.choose (hch i)
-            have ha'_ρ : ∀ i, ρ_g (cspVar A B' (c.2 i) (a' i)) = some true :=
-              fun i => Classical.choose_spec (hch i)
-            have ha'_rel : B'.rel c.1 a' = true := by
-              cases hr : B'.rel c.1 a' with
-              | true => rfl
-              | false =>
-                  exfalso
-                  have hAt := (mem_allConstraints_iff A c).mp (List.get_mem (allConstraints A) cIdx)
-                  have hlc := (locallyConsistent_iff _ _).mp (H'.locally_consistent hρ_g)
-                    (relForbidClause A B' c.1 c.2 a') (relForbidClause_mem_cspCNF A B' c.1 c.2 a' hAt hr)
-                  have hf2 : (relForbidClause A B' c.1 c.2 a').falsifiedBy ρ_g = true := by
-                    rw [Clause.falsifiedBy_iff]; intro l hl
-                    obtain ⟨i, _, rfl⟩ := List.mem_map.mp hl; simp [ha'_ρ i]
-                  rw [hf2] at hlc; cases hlc
-            have heq_a : ∀ i, ppJoin (flattenBlock fun j => I.sec (a' j))
-                (ppRelWit I c.1 a' ha'_rel) (args i) = a i := by
-              intro i
-              have hsp_i : ppSpecEvalAt I A ρ_g (ppVertSpec I A (instRelArg I A cIdx (args i)))
-                  (ppJoin (flattenBlock fun j => I.sec (a' j)) (ppRelWit I c.1 a' ha'_rel) (args i)) := by
-                dsimp only [instRelArg, ppJoin, flattenBlock, c]
-                by_cases hk : (args i).val < σ'.arity ((allConstraints A).get cIdx).1 * I.dim
-                · simp only [hk, I.dim_pos, ↓reduceDIte]; rw [ppVertSpec_base]; exact ⟨a' _, ha'_ρ _, rfl⟩
-                · simp only [hk, ↓reduceDIte]; rw [ppVertSpec_relExist]; exact ⟨a', ha'_rel, ha'_ρ, rfl⟩
-              have hcard_g' : assignCard ρ_g ≤ m * (k + 1) + m := by omega
-              obtain ⟨ρ₂, hρ₂, hsub₂, _, hrep_i⟩ := kConsistency_ppEqv_agree I A H' hρ_g hcard_g'
-                (by omega) (ppEqv_ppRep I A (instRelArg I A cIdx (args i))) hρ_g (SubAssign.refl _)
-                (by omega) hsp_i
-              obtain ⟨b₀, hb₀, rfl⟩ := hρ_a i
-              rw [ppRep_idemp] at hb₀
-              exact ppSpecEvalAt_unique I A (H'.locally_consistent hρ₂) hrep_i
-                (ppSpecEvalAt_mono I A (SubAssign.trans hsub_g hsub₂) hb₀)
-            have hBrel := ppRelWit_spec I c.1 a' ha'_rel (PPAtom.rel r args) hatom
-            dsimp only [PPAtom.eval] at hBrel; rw [funext heq_a, hBa] at hBrel; cases hBrel
-      downward_closed := fun {ρ₁ ρ₂} ⟨hcard₂, ρ', hρ', _, hcov₂⟩ hsub => by
-        have hcard₁ := le_trans (assignCard_mono_of_subAssign hsub) hcard₂
-        let vs : List (Fin A.dom) := (assignDom ρ₁).flatMap fun u =>
-          ppSpecSupport I A (ppVertSpec I A (ppRep I A (cspVarVert E B u)))
-        let ρ'_res : PartialAssign (A.dom * B'.dom) := fun w =>
-          if (emptyAssign (A.dom * B'.dom) w).isSome ∨ (cspVarVert A B' w ∈ vs ∧ ρ' w = some true) then
-            ρ' w else none
-        have hsub_ρ' : SubAssign ρ'_res ρ' := fun w val hw => by
-          dsimp only [ρ'_res] at hw; split_ifs at hw; exact hw
-        have hvs_len : vs.length ≤ m * assignCard ρ₁ := by
-          dsimp only [vs, assignCard]
-          induction (assignDom ρ₁) with
-          | nil => simp
-          | cons u us ih =>
-              rw [List.flatMap_cons, List.length_append, List.length_cons]
-              have h1 := ppSpecSupport_length_le I A (ppVertSpec I A (ppRep I A (cspVarVert E B u)))
-              have h2 : m * (us.length + 1) = m * us.length + m := by ring
-              omega
-        have hcard_res : assignCard ρ'_res ≤ m * assignCard ρ₁ := by
-          have h1 := assignCard_union_restrictToVerts_le (ρ₀ := emptyAssign (A.dom * B'.dom)) A B'
-            (H'.locally_consistent hρ') vs
-          rw [assignCard_emptyAssign, Nat.zero_add] at h1; exact le_trans h1 hvs_len
-        refine ⟨hcard₁, ρ'_res, H'.downward_closed hρ' hsub_ρ', hcard_res, fun u b val hval => ?_⟩
-        obtain ⟨b₀, hb₀, heq⟩ := hcov₂ u b val (hsub _ _ hval)
-        have hu_dom : cspVar E B u b ∈ assignDom ρ₁ := (mem_assignDom_iff ρ₁ _).mpr (by rw [hval]; simp)
-        exact ⟨b₀, ppSpecEvalAt_restrict_union I A (emptyAssign _) ρ' vs _
-          (fun v hv => List.mem_flatMap.mpr ⟨cspVar E B u b, hu_dom, by simpa [cspVarVert_cspVar] using hv⟩) hb₀, heq⟩
-      forth := fun {ρ} var ⟨hcard, ρ', hρ', hleρ', hcov⟩ hcap => by
-        let u := cspVarVert E B var; let b := cspVarVal E B var
-        cases hnone : ρ var with
-        | some val => exact ⟨val, by rw [assignSet_eq_self_of_some hnone]; exact ⟨hcard, ρ', hρ', hleρ', hcov⟩⟩
-        | none =>
-          let vs := ppSpecSupport I A (ppVertSpec I A (ppRep I A u))
-          have hvslen : vs.length ≤ m := ppSpecSupport_length_le I A _
-          have hcardρ' : assignCard ρ' ≤ m * k := le_trans hleρ' (Nat.mul_le_mul_left m (by omega))
-          obtain ⟨ρ₁', hρ₁', hsub₁', hcard₁', hcov₁'⟩ :=
-            kConsistency_cspCNF_assign_list H' vs hρ' (by omega)
-          obtain ⟨b₀, hb₀⟩ := ppSpecEvalAt_of_verts I A (H'.locally_consistent hρ₁')
-            (ppVertSpec I A (ppRep I A u)) hcov₁'
-          refine ⟨decide (b₀ = b), ?_, ρ₁', hρ₁', ?_, ?_⟩
-          · have := assignCard_assignSet_le ρ var (decide (b₀ = b)); omega
-          · have h1 := assignCard_assignSet_of_none hnone (decide (b₀ = b))
-            have h2 : m * (assignCard ρ + 1) = m * assignCard ρ + m := by ring
-            rw [h1, h2]; omega
-          · intro u₀ b₁ val₀ hval₀
-            by_cases heq_v : cspVar E B u₀ b₁ = var
-            · rw [heq_v] at hval₀; simp only [assignSet, ↓reduceIte] at hval₀
-              injection hval₀ with hveq; subst hveq
-              have hu0 : u₀ = u := by simpa [u] using congrArg (cspVarVert E B) heq_v
-              have hb1 : b₁ = b := by simpa [b] using congrArg (cspVarVal E B) heq_v
-              subst hu0; subst hb1; exact ⟨b₀, hb₀, rfl⟩
-            · simp only [assignSet, heq_v, ↓reduceIte] at hval₀
-              obtain ⟨c₀, hc₀, heqc⟩ := hcov u₀ b₁ val₀ hval₀
-              exact ⟨c₀, ppSpecEvalAt_mono I A hsub₁' hc₀, heqc⟩ }
+      locally_consistent := hloc
+      downward_closed := hdc
+      forth := hforth }
 
 private theorem polyDeg_prod_le (R : Type) [CommRing R] {n B : Nat} {α : Type}
     (s : Finset α) (f : α → MvPolynomial (Fin n) R) (hf : ∀ i ∈ s, polyDeg (f i) ≤ B) :
@@ -2662,8 +2595,9 @@ private theorem polyDeg_prod_le (R : Type) [CommRing R] {n B : Nat} {α : Type}
 private theorem polyDeg_prod_X_le (R : Type) [CommRing R] {n : Nat} {α : Type}
     (s : Finset α) (f : α → Fin n) :
     polyDeg (∏ i ∈ s, (MvPolynomial.X (f i) : MvPolynomial (Fin n) R)) ≤ s.card := by
-  simpa [Nat.one_mul] using polyDeg_prod_le R (B := 1) s (fun i => MvPolynomial.X (f i))
+  have h := polyDeg_prod_le R (B := 1) s (fun i => MvPolynomial.X (f i))
     (fun i _ => polyDeg_X_le (R := R) (f i))
+  rwa [Nat.one_mul] at h
 
 private theorem nsDerives_tuple_partition (R : Type) [CommRing R] {σ' : RelSig}
     (A B' : RelStruct σ') {k : Nat} (t : Fin k → Fin A.dom) :
@@ -2684,9 +2618,10 @@ private theorem nsDerives_tuple_partition (R : Type) [CommRing R] {σ' : RelSig}
         let P_s : MvPolynomial (Fin (A.dom * B'.dom)) R :=
           ∏ i ∈ s, ∑ b' : Fin B'.dom, MvPolynomial.X (cspVar A B' (t i) b')
         have hP_deg : polyDeg P_s ≤ s.card := by
-          simpa [Nat.one_mul] using polyDeg_prod_le R (B := 1) s
+          have hp := polyDeg_prod_le R (B := 1) s
             (fun i => ∑ b' : Fin B'.dom, (MvPolynomial.X (cspVar A B' (t i) b') : MvPolynomial _ R))
             (fun _ _ => le_trans (polyDeg_sum_le Finset.univ _) (Finset.sup_le fun _ _ => polyDeg_X_le _))
+          rwa [Nat.one_mul] at hp
         have hdom_a : NSDerivesAtDeg R (cspPolySys R A B') 1 (S_a - 1) :=
           nsDerives_axiom_mem (domainPoly_mem_cspPolySys R A B' (t a)) (polyDeg_domainPoly_le R A B' (t a))
         have hmul := nsDerives_mul_poly P_s hdom_a
@@ -2696,7 +2631,8 @@ private theorem nsDerives_tuple_partition (R : Type) [CommRing R] {σ' : RelSig}
           nsDerives_mono (by omega) ih
         have hcomb := nsDerives_add h1 h2
         convert hcomb using 1; dsimp only [S_a, P_s]; ring
-  simpa using hgo Finset.univ
+  have h := hgo Finset.univ
+  rwa [Finset.card_univ, Fintype.card_fin] at h
 
 private theorem nsDerives_tuple_mul_excl (R : Type) [CommRing R] {σ' : RelSig}
     (A B' : RelStruct σ') {k : Nat} (t : Fin k → Fin A.dom)
@@ -2755,7 +2691,8 @@ private theorem nsDerives_tuple_bool (R : Type) [CommRing R] {σ' : RelSig}
           (nsDerives_mul_poly Xx ih)
         have hcomb := nsDerives_add h1 h2
         convert hcomb using 1; dsimp only [Xx, Pxs]; ring
-  simpa using hgo Finset.univ
+  have h := hgo Finset.univ
+  rwa [Finset.card_univ, Fintype.card_fin] at h
 
 private theorem nsDerives_prod_sub_prod (R : Type) [CommRing R] {n B D : Nat}
     {ax : List (MvPolynomial (Fin n) R)} {α : Type} [DecidableEq α]
@@ -2769,7 +2706,7 @@ private theorem nsDerives_prod_sub_prod (R : Type) [CommRing R] {n B D : Nat}
       rw [Finset.prod_insert ha, Finset.prod_insert ha, Finset.card_insert_of_notMem ha]
       have hPf : polyDeg (∏ x ∈ s, f x) ≤ B * s.card :=
         polyDeg_prod_le R s f fun x hx => hf x (Finset.mem_insert_of_mem hx)
-      have hBstep : B * (s.card + 1) = B + B * s.card := by ring
+      have hBstep : B * (s.card + 1) = B * s.card + B := Nat.mul_succ B s.card
       have h1 := nsDerives_mono (show polyDeg (∏ x ∈ s, f x) + D ≤ B * (s.card + 1) + D by omega)
         (nsDerives_mul_poly (∏ x ∈ s, f x) (hdiff a (Finset.mem_insert_self a s)))
       have h2 := nsDerives_mono
@@ -2804,16 +2741,22 @@ private theorem polyDeg_ppTheta0_le (R : Type) [CommRing R] {σ σ' : RelSig}
   cases ppVertSpec I A w with
   | single v val =>
       refine le_trans (polyDeg_sum_le Finset.univ _) (Finset.sup_le fun b' _ => ?_)
-      split_ifs; · exact le_trans (polyDeg_X_le _) (Nat.le_max_left _ _)
-      · simp [polyDeg]
+      split_ifs
+      · exact le_trans (polyDeg_X_le _) (Nat.le_max_left _ _)
+      · rw [polyDeg, MvPolynomial.totalDegree_zero]; exact Nat.zero_le _
   | relC cIdx val =>
       refine le_trans (polyDeg_sum_le Finset.univ _) (Finset.sup_le fun a' _ => ?_)
       split_ifs
-      · exact le_trans (polyDeg_prod_X_le R Finset.univ _)
-          (by simpa using le_trans (σ'.arity_le_maxArity _) (Nat.le_max_right 1 _))
-      · simp [polyDeg]
-      · simp [polyDeg]
-  | const b₀ => dsimp only; split_ifs <;> simp [polyDeg]
+      · have hp := polyDeg_prod_X_le R Finset.univ
+          (fun i => cspVar A B' (((allConstraints A).get cIdx).2 i) (a' i))
+        rw [Finset.card_fin] at hp
+        exact le_trans hp (le_trans (σ'.arity_le_maxArity _) (Nat.le_max_right 1 _))
+      · rw [polyDeg, MvPolynomial.totalDegree_zero]; exact Nat.zero_le _
+      · rw [polyDeg, MvPolynomial.totalDegree_zero]; exact Nat.zero_le _
+  | const b₀ =>
+      dsimp only; split_ifs
+      · rw [polyDeg, MvPolynomial.totalDegree_one]; exact Nat.zero_le _
+      · rw [polyDeg, MvPolynomial.totalDegree_zero]; exact Nat.zero_le _
 
 private theorem nsDerives_prod_sum_ite_of_pair_excl (R : Type) [CommRing R]
     {n k B_g D_mul : Nat} {ax : List (MvPolynomial (Fin n) R)} {β : Type}
@@ -2852,6 +2795,202 @@ private theorem nsDerives_prod_sum_ite_of_pair_excl (R : Type) [CommRing R]
   · push Not at hall; obtain ⟨i₀, hi₀⟩ := hall
     rw [Finset.prod_eq_zero (Finset.mem_univ i₀) (by simp [hi₀])]; exact nsDerives_zero _ _
 
+private theorem dite_rel_ite_eq {α : Type} [Zero α] (p : Prop) [Decidable p]
+    (q : p → Prop) [∀ h, Decidable (q h)] (v : α) :
+    (if h : p then if q h then v else 0 else 0) = if (∃ h : p, q h) then v else 0 := by
+  by_cases hp : p
+  · by_cases hq : q hp <;> simp only [hp, hq, ↓reduceDIte, ↓reduceIte, exists_true_left]
+  · rw [dite_eq_right_iff.mpr fun h => absurd h hp, ite_eq_right_iff.mpr fun ⟨h, _⟩ => absurd h hp]
+
+private theorem ppTheta_rel_lift (R : Type) [CommRing R] {σ σ' : RelSig}
+    {B : RelStruct σ} {B' : RelStruct σ'} (I : PPInterpWitness B B') (A : RelStruct σ')
+    (cIdx : Fin (allConstraints A).length)
+    (k : Fin (σ'.arity ((allConstraints A).get cIdx).1 * I.dim +
+      (I.relFormula ((allConstraints A).get cIdx).1).numExist)) (b : Fin B.dom) :
+    NSDerivesAtDeg R (cspPolySys R A B') (2 * max 1 σ'.maxArity + 1)
+      (ppTheta0 R I A (instRelArg I A cIdx k) b -
+        ∑ a' : Fin (σ'.arity ((allConstraints A).get cIdx).1) → Fin B'.dom,
+          if ha' : B'.rel ((allConstraints A).get cIdx).1 a' = true then
+            if ppJoin (flattenBlock fun i => I.sec (a' i))
+                (ppRelWit I ((allConstraints A).get cIdx).1 a' ha') k = b then
+              ∏ i, MvPolynomial.X (cspVar A B' (((allConstraints A).get cIdx).2 i) (a' i))
+            else 0 else 0) := by
+  let m := max 1 σ'.maxArity
+  let D_eq := 2 * m + 1
+  let r' := ((allConstraints A).get cIdx).1; let t := ((allConstraints A).get cIdx).2
+  have hAt : A.rel r' t = true := (mem_allConstraints_iff A _).mp (List.get_mem _ _)
+  have har : σ'.arity r' ≤ m := le_trans (σ'.arity_le_maxArity r') (Nat.le_max_right 1 _)
+  dsimp only [instRelArg, ppJoin, flattenBlock]
+  by_cases hk : k.val < σ'.arity ((allConstraints A).get cIdx).1 * I.dim
+  · simp only [hk, I.dim_pos, ↓reduceDIte]
+    let i₀ : Fin (σ'.arity r') :=
+      ⟨k.val / I.dim, Nat.div_lt_of_lt_mul (Nat.lt_of_lt_of_eq hk (Nat.mul_comm _ _))⟩
+    let j₀ : Fin I.dim := ⟨k.val % I.dim, Nat.mod_lt k.val I.dim_pos⟩
+    have hth : ppTheta0 R I A (ppBaseVert I A (t i₀) j₀) b =
+        ∑ b' : Fin B'.dom, if I.sec b' j₀ = b then MvPolynomial.X (cspVar A B' (t i₀) b') else 0 := by
+      dsimp only [ppTheta0]; rw [ppVertSpec_base]
+    have hpart' : NSDerivesAtDeg R (cspPolySys R A B') D_eq
+        (ppTheta0 R I A (ppBaseVert I A (t i₀) j₀) b *
+          (1 - ∑ a' : Fin (σ'.arity r') → Fin B'.dom, ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)))) := by
+      have hpart := nsDerives_mul_poly (ppTheta0 R I A (ppBaseVert I A (t i₀) j₀) b)
+        (nsDerives_neg (nsDerives_tuple_partition R A B' t))
+      have := polyDeg_ppTheta0_le R I A (ppBaseVert I A (t i₀) j₀) b
+      exact nsDerives_mono
+        (show polyDeg (ppTheta0 R I A (ppBaseVert I A (t i₀) j₀) b) + max 1 (σ'.arity r') ≤ D_eq by
+          dsimp only [D_eq, m]; omega)
+        (by convert hpart using 1; ring)
+    have hprod_eq : NSDerivesAtDeg R (cspPolySys R A B') D_eq
+        (ppTheta0 R I A (ppBaseVert I A (t i₀) j₀) b *
+            (∑ a' : Fin (σ'.arity r') → Fin B'.dom, ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i))) -
+          ∑ a' : Fin (σ'.arity r') → Fin B'.dom, if ha' : B'.rel r' a' = true then
+              if I.sec (a' i₀) j₀ = b then ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 else 0) := by
+      rw [hth, Finset.sum_mul]
+      have hrew : (∑ b' : Fin B'.dom,
+            (if I.sec b' j₀ = b then (MvPolynomial.X (cspVar A B' (t i₀) b') : MvPolynomial _ R) else 0) *
+              ∑ a' : Fin (σ'.arity r') → Fin B'.dom, ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i))) -
+          (∑ a' : Fin (σ'.arity r') → Fin B'.dom, if ha' : B'.rel r' a' = true then
+              if I.sec (a' i₀) j₀ = b then ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 else 0) =
+          ∑ a' : Fin (σ'.arity r') → Fin B'.dom,
+            ((∑ b' : Fin B'.dom,
+              (if I.sec b' j₀ = b then MvPolynomial.X (cspVar A B' (t i₀) b') else 0) *
+                ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i))) -
+              (if ha' : B'.rel r' a' = true then
+                if I.sec (a' i₀) j₀ = b then ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 else 0)) := by
+        simp_rw [Finset.mul_sum]; rw [Finset.sum_comm, Finset.sum_sub_distrib]
+      rw [hrew]; refine nsDerives_sum Finset.univ _ fun a' _ => ?_
+      let restP : MvPolynomial (Fin (A.dom * B'.dom)) R :=
+        ∏ i ∈ Finset.univ.erase i₀, MvPolynomial.X (cspVar A B' (t i) (a' i))
+      have hrest_deg : polyDeg restP ≤ σ'.arity r' := by
+        have hp := polyDeg_prod_X_le R (Finset.univ.erase i₀) (fun i => cspVar A B' (t i) (a' i))
+        rw [Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_fin] at hp
+        exact le_trans hp (Nat.sub_le _ _)
+      have hsplit : ∑ b' : Fin B'.dom,
+          (if I.sec b' j₀ = b then (MvPolynomial.X (cspVar A B' (t i₀) b') : MvPolynomial _ R) else 0) *
+            ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) =
+          (if I.sec (a' i₀) j₀ = b then restP * (MvPolynomial.X (cspVar A B' (t i₀) (a' i₀)) ^ 2 -
+              MvPolynomial.X (cspVar A B' (t i₀) (a' i₀))) +
+            ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0) +
+          ∑ b' ∈ Finset.univ.erase (a' i₀),
+            if I.sec b' j₀ = b then restP * exclPoly R A B' (t i₀) b' (a' i₀) else 0 := by
+        rw [← Finset.add_sum_erase _ _ (Finset.mem_univ (a' i₀))]; congr 1
+        · by_cases hsec : I.sec (a' i₀) j₀ = b
+          · simp only [hsec, ↓reduceIte]
+            rw [← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i₀)]; dsimp only [restP]; ring
+          · simp only [hsec, ↓reduceIte, zero_mul]
+        · refine Finset.sum_congr rfl fun b' _ => ?_
+          by_cases hsec : I.sec b' j₀ = b
+          · simp only [hsec, ↓reduceIte]
+            rw [← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i₀)]; dsimp only [restP, exclPoly]; ring
+          · simp only [hsec, ↓reduceIte, zero_mul]
+      rw [hsplit]
+      have hexcl_sum : NSDerivesAtDeg R (cspPolySys R A B') D_eq
+          (∑ b' ∈ Finset.univ.erase (a' i₀),
+            if I.sec b' j₀ = b then restP * exclPoly R A B' (t i₀) b' (a' i₀) else 0) :=
+        nsDerives_sum _ _ fun b' hb' => by
+          by_cases hsec : I.sec b' j₀ = b
+          · simp only [hsec, ↓reduceIte]
+            exact nsDerives_mono (show polyDeg restP + 2 ≤ D_eq by dsimp only [D_eq]; omega)
+              (nsDerives_mul_poly restP (nsDerives_axiom_mem
+                (exclPoly_mem_cspPolySys R A B' (t i₀) (Finset.mem_erase.mp hb').1)
+                (polyDeg_exclPoly_le _ _ _ _ _ _)))
+          · simp only [hsec, ↓reduceIte]; exact nsDerives_zero _ _
+      have hbool_t : NSDerivesAtDeg R (cspPolySys R A B') D_eq
+          (if I.sec (a' i₀) j₀ = b then restP * (MvPolynomial.X (cspVar A B' (t i₀) (a' i₀)) ^ 2 -
+            MvPolynomial.X (cspVar A B' (t i₀) (a' i₀))) else 0) := by
+        by_cases hsec : I.sec (a' i₀) j₀ = b
+        · simp only [hsec, ↓reduceIte]
+          exact nsDerives_mono (show polyDeg restP + 2 ≤ D_eq by dsimp only [D_eq]; omega)
+            (nsDerives_mul_poly restP (nsDerives_bool _ _ (le_refl 2)))
+        · simp only [hsec, ↓reduceIte]; exact nsDerives_zero _ _
+      have hbe := nsDerives_add hbool_t hexcl_sum
+      by_cases hrel : B'.rel r' a' = true
+      · simp only [hrel, ↓reduceDIte]
+        by_cases hsec : I.sec (a' i₀) j₀ = b
+        · simp only [hsec, ↓reduceIte] at hbe ⊢; convert hbe using 1; ring
+        · simp only [hsec, ↓reduceIte, zero_add] at hbe ⊢; rwa [sub_zero]
+      · have hfa : B'.rel r' a' = false := Bool.eq_false_iff.mpr hrel
+        rw [dite_eq_right_iff.mpr fun h => absurd h hrel, sub_zero]
+        by_cases hsec : I.sec (a' i₀) j₀ = b
+        · have hrf : NSDerivesAtDeg R (cspPolySys R A B') D_eq
+              (∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i))) :=
+            nsDerives_axiom_mem (relForbidPoly_mem_cspPolySys R A B' r' t a' hAt hfa)
+              (le_trans (polyDeg_relForbidPoly_le R A B' r' t a') (by dsimp only [D_eq]; omega))
+          have hd := nsDerives_add hbe hrf
+          simp only [hsec, ↓reduceIte] at hd ⊢; convert hd using 1; ring
+        · simp only [hsec, ↓reduceIte, zero_add] at hbe ⊢; exact hbe
+    convert nsDerives_add hpart' hprod_eq using 1; ring
+  · simp only [hk, ↓reduceDIte]
+    have hk_sub : k.val - σ'.arity ((allConstraints A).get cIdx).1 * I.dim <
+        (I.relFormula ((allConstraints A).get cIdx).1).numExist := by have := k.isLt; omega
+    have hth : ppTheta0 R I A (ppRelExistVert I A cIdx ⟨_, hk_sub⟩) b =
+        ∑ a' : Fin (σ'.arity r') → Fin B'.dom, if ha' : B'.rel r' a' = true then
+            if ppRelWit I r' a' ha' ⟨_, hk_sub⟩ = b then
+              ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 else 0 := by
+      dsimp only [ppTheta0]; rw [ppVertSpec_relExist]
+    rw [hth, sub_self]; exact nsDerives_zero _ _
+
+private theorem ppTheta_eqv_ns (R : Type) [CommRing R] {σ σ' : RelSig}
+    {B : RelStruct σ} {B' : RelStruct σ'} (I : PPInterpWitness B B') (A : RelStruct σ')
+    {u w : Fin (ppExpandDom I A)} (b : Fin B.dom) (heqv : ppEqv I A u w) :
+    NSDerivesAtDeg R (cspPolySys R A B') (2 * max 1 σ'.maxArity + 1)
+      (ppTheta0 R I A u b - ppTheta0 R I A w b) := by
+  have hedge : ∀ {x y : Fin (ppExpandDom I A)}, ppEqEdge I A x y →
+      NSDerivesAtDeg R (cspPolySys R A B') (2 * max 1 σ'.maxArity + 1)
+        (ppTheta0 R I A x b - ppTheta0 R I A y b) := by
+    intro x y he
+    rcases he with ⟨v, a₁, a₂, ha, rfl, rfl⟩ | ⟨cIdx, a₁, a₂, ha, rfl, rfl⟩
+    · have h1 : ∀ k, ppTheta0 R I A (instDomArg I A v k) b = ∑ b' : Fin B'.dom,
+          if ppJoin (I.sec b') (ppDomWit I b') k = b then MvPolynomial.X (cspVar A B' v b') else 0 := fun k => by
+        dsimp only [ppTheta0]; rw [ppVertSpec_instDomArg]
+      rw [h1 a₁, h1 a₂, Finset.sum_congr rfl fun b' _ => by
+        rw [of_decide_eq_true (ppDomWit_spec I b' (PPAtom.eq a₁ a₂) ha)], sub_self]
+      exact nsDerives_zero _ _
+    · have hsame : (∑ a' : Fin (σ'.arity ((allConstraints A).get cIdx).1) → Fin B'.dom,
+          if ha' : B'.rel ((allConstraints A).get cIdx).1 a' = true then
+            if ppJoin (flattenBlock fun i => I.sec (a' i)) (ppRelWit I _ a' ha') a₁ = b then
+              (∏ i, MvPolynomial.X (cspVar A B' (((allConstraints A).get cIdx).2 i) (a' i)) :
+                MvPolynomial _ R) else 0 else 0) =
+        (∑ a' : Fin (σ'.arity ((allConstraints A).get cIdx).1) → Fin B'.dom,
+          if ha' : B'.rel ((allConstraints A).get cIdx).1 a' = true then
+            if ppJoin (flattenBlock fun i => I.sec (a' i)) (ppRelWit I _ a' ha') a₂ = b then
+              ∏ i, MvPolynomial.X (cspVar A B' (((allConstraints A).get cIdx).2 i) (a' i)) else 0 else 0) :=
+        Finset.sum_congr rfl fun a' _ => by
+          by_cases ha' : B'.rel ((allConstraints A).get cIdx).1 a' = true
+          · simp only [ha', ↓reduceDIte]; rw [of_decide_eq_true (ppRelWit_spec I _ a' ha' (PPAtom.eq a₁ a₂) ha)]
+          · split_ifs; rfl
+      have hcomb := nsDerives_add (ppTheta_rel_lift R I A cIdx a₁ b) (nsDerives_neg (ppTheta_rel_lift R I A cIdx a₂ b))
+      rw [hsame] at hcomb; convert hcomb using 1; ring
+  induction heqv with
+  | refl => rw [sub_self]; exact nsDerives_zero _ _
+  | tail _ hstep ih =>
+      have hs := hstep.elim hedge fun h' => by convert nsDerives_neg (hedge h') using 1; ring
+      convert nsDerives_add ih hs using 1; ring
+
+private theorem ppTheta_excl_relC (R : Type) [CommRing R] {σ σ' : RelSig}
+    {B : RelStruct σ} (A : RelStruct σ') (B' : RelStruct σ') {r' : Fin σ'.numRel}
+    (t : Fin (σ'.arity r') → Fin A.dom)
+    (val : (a' : Fin (σ'.arity r') → Fin B'.dom) → B'.rel r' a' = true → Fin B.dom)
+    {b₁ b₂ : Fin B.dom} (hne : b₁ ≠ b₂) {m : Nat} (har : σ'.arity r' ≤ m) :
+    NSDerivesAtDeg R (cspPolySys R A B') (max 2 (2 * m))
+      ((∑ a' : Fin (σ'.arity r') → Fin B'.dom, if ha' : B'.rel r' a' = true then
+          if val a' ha' = b₁ then ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 else 0) *
+       (∑ a' : Fin (σ'.arity r') → Fin B'.dom, if ha' : B'.rel r' a' = true then
+          if val a' ha' = b₂ then ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 else 0)) := by
+  rw [Finset.sum_mul]; refine nsDerives_sum Finset.univ _ fun a₁ _ => ?_
+  rw [Finset.mul_sum]; refine nsDerives_sum Finset.univ _ fun a₂ _ => ?_
+  by_cases h1 : B'.rel r' a₁ = true
+  · by_cases hv1 : val a₁ h1 = b₁
+    · by_cases h2 : B'.rel r' a₂ = true
+      · by_cases hv2 : val a₂ h2 = b₂
+        · simp only [h1, hv1, h2, hv2, ↓reduceDIte, ↓reduceIte]
+          have hnea : a₁ ≠ a₂ := fun heq => by subst heq; exact hne (hv1.symm.trans hv2)
+          exact nsDerives_mono (show 2 * σ'.arity r' ≤ max 2 (2 * m) by omega)
+            (nsDerives_tuple_mul_excl R A B' t hnea)
+        · simp [h2, hv2]; exact nsDerives_zero _ _
+      · simp [h2]; exact nsDerives_zero _ _
+    · simp [h1, hv1]; exact nsDerives_zero _ _
+  · simp [h1]; exact nsDerives_zero _ _
+
 private theorem ppTheta_ns_valid (R : Type) [CommRing R] {σ σ' : RelSig}
     {B : RelStruct σ} {B' : RelStruct σ'} (I : PPInterpWitness B B') (A : RelStruct σ') :
     let E := ppInterpExpand I A
@@ -2866,154 +3005,7 @@ private theorem ppTheta_ns_valid (R : Type) [CommRing R] {σ σ' : RelSig}
   have hm1 : 1 ≤ m := Nat.le_max_left _ _
   let D_eq := 2 * m + 1
   have h3m : 3 * m ≤ (σ.maxArity + 3) * m := Nat.mul_le_mul_right m (by omega)
-  have hrel_lift : ∀ (cIdx : Fin (allConstraints A).length)
-      (k : Fin (σ'.arity ((allConstraints A).get cIdx).1 * I.dim +
-        (I.relFormula ((allConstraints A).get cIdx).1).numExist)) (b : Fin B.dom),
-      NSDerivesAtDeg R (cspPolySys R A B') D_eq
-        (ppTheta0 R I A (instRelArg I A cIdx k) b -
-          ∑ a' : Fin (σ'.arity ((allConstraints A).get cIdx).1) → Fin B'.dom,
-            if ha' : B'.rel ((allConstraints A).get cIdx).1 a' = true then
-              if ppJoin (flattenBlock fun i => I.sec (a' i))
-                  (ppRelWit I ((allConstraints A).get cIdx).1 a' ha') k = b then
-                ∏ i, MvPolynomial.X (cspVar A B' (((allConstraints A).get cIdx).2 i) (a' i))
-              else 0 else 0) := by
-    intro cIdx k b
-    let r' := ((allConstraints A).get cIdx).1; let t := ((allConstraints A).get cIdx).2
-    have hAt : A.rel r' t = true := (mem_allConstraints_iff A _).mp (List.get_mem _ _)
-    have har : σ'.arity r' ≤ m := le_trans (σ'.arity_le_maxArity r') (Nat.le_max_right 1 _)
-    dsimp only [instRelArg, ppJoin, flattenBlock]
-    by_cases hk : k.val < σ'.arity ((allConstraints A).get cIdx).1 * I.dim
-    · simp only [hk, I.dim_pos, ↓reduceDIte]
-      let i₀ : Fin (σ'.arity r') :=
-        ⟨k.val / I.dim, Nat.div_lt_of_lt_mul (Nat.lt_of_lt_of_eq hk (Nat.mul_comm _ _))⟩
-      let j₀ : Fin I.dim := ⟨k.val % I.dim, Nat.mod_lt k.val I.dim_pos⟩
-      have hth : ppTheta0 R I A (ppBaseVert I A (t i₀) j₀) b =
-          ∑ b' : Fin B'.dom, if I.sec b' j₀ = b then MvPolynomial.X (cspVar A B' (t i₀) b') else 0 := by
-        dsimp only [ppTheta0]; rw [ppVertSpec_base]
-      have hpart' : NSDerivesAtDeg R (cspPolySys R A B') D_eq
-          (ppTheta0 R I A (ppBaseVert I A (t i₀) j₀) b *
-            (1 - ∑ a' : Fin (σ'.arity r') → Fin B'.dom, ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)))) := by
-        have hpart := nsDerives_mul_poly (ppTheta0 R I A (ppBaseVert I A (t i₀) j₀) b)
-          (nsDerives_neg (nsDerives_tuple_partition R A B' t))
-        have := polyDeg_ppTheta0_le R I A (ppBaseVert I A (t i₀) j₀) b
-        exact nsDerives_mono
-          (show polyDeg (ppTheta0 R I A (ppBaseVert I A (t i₀) j₀) b) + max 1 (σ'.arity r') ≤ D_eq by
-            dsimp only [D_eq]; omega)
-          (by convert hpart using 1; ring)
-      have hprod_eq : NSDerivesAtDeg R (cspPolySys R A B') D_eq
-          (ppTheta0 R I A (ppBaseVert I A (t i₀) j₀) b *
-              (∑ a' : Fin (σ'.arity r') → Fin B'.dom, ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i))) -
-            ∑ a' : Fin (σ'.arity r') → Fin B'.dom, if ha' : B'.rel r' a' = true then
-                if I.sec (a' i₀) j₀ = b then ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 else 0) := by
-        rw [hth, Finset.sum_mul]
-        have hrew : (∑ b' : Fin B'.dom,
-              (if I.sec b' j₀ = b then (MvPolynomial.X (cspVar A B' (t i₀) b') : MvPolynomial _ R) else 0) *
-                ∑ a' : Fin (σ'.arity r') → Fin B'.dom, ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i))) -
-            (∑ a' : Fin (σ'.arity r') → Fin B'.dom, if ha' : B'.rel r' a' = true then
-                if I.sec (a' i₀) j₀ = b then ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 else 0) =
-            ∑ a' : Fin (σ'.arity r') → Fin B'.dom,
-              ((∑ b' : Fin B'.dom,
-                (if I.sec b' j₀ = b then MvPolynomial.X (cspVar A B' (t i₀) b') else 0) *
-                  ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i))) -
-                (if ha' : B'.rel r' a' = true then
-                  if I.sec (a' i₀) j₀ = b then ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 else 0)) := by
-          simp_rw [Finset.mul_sum]; rw [Finset.sum_comm, Finset.sum_sub_distrib]
-        rw [hrew]; refine nsDerives_sum Finset.univ _ fun a' _ => ?_
-        let restP : MvPolynomial (Fin (A.dom * B'.dom)) R :=
-          ∏ i ∈ Finset.univ.erase i₀, MvPolynomial.X (cspVar A B' (t i) (a' i))
-        have hrest_deg : polyDeg restP ≤ σ'.arity r' :=
-          le_trans (polyDeg_prod_X_le R _ _) (by simp [Finset.card_erase_of_mem])
-        have hsplit : ∑ b' : Fin B'.dom,
-            (if I.sec b' j₀ = b then (MvPolynomial.X (cspVar A B' (t i₀) b') : MvPolynomial _ R) else 0) *
-              ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) =
-            (if I.sec (a' i₀) j₀ = b then restP * (MvPolynomial.X (cspVar A B' (t i₀) (a' i₀)) ^ 2 -
-                MvPolynomial.X (cspVar A B' (t i₀) (a' i₀))) +
-              ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0) +
-            ∑ b' ∈ Finset.univ.erase (a' i₀),
-              if I.sec b' j₀ = b then restP * exclPoly R A B' (t i₀) b' (a' i₀) else 0 := by
-          rw [← Finset.add_sum_erase _ _ (Finset.mem_univ (a' i₀))]; congr 1
-          · split_ifs
-            · rw [← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i₀)]; dsimp only [restP]; ring
-            · rfl
-          · refine Finset.sum_congr rfl fun b' _ => ?_
-            split_ifs
-            · rw [← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i₀)]; dsimp only [restP, exclPoly]; ring
-            · simp
-        rw [hsplit]
-        have hexcl_sum : NSDerivesAtDeg R (cspPolySys R A B') D_eq
-            (∑ b' ∈ Finset.univ.erase (a' i₀),
-              if I.sec b' j₀ = b then restP * exclPoly R A B' (t i₀) b' (a' i₀) else 0) :=
-          nsDerives_sum _ _ fun b' hb' => by
-            split_ifs
-            · exact nsDerives_mono (show polyDeg restP + 2 ≤ D_eq by dsimp only [D_eq]; omega)
-                (nsDerives_mul_poly restP (nsDerives_axiom_mem
-                  (exclPoly_mem_cspPolySys R A B' (t i₀) (Finset.mem_erase.mp hb').1)
-                  (polyDeg_exclPoly_le _ _ _ _ _ _)))
-            · exact nsDerives_zero _ _
-        have hbool_t : NSDerivesAtDeg R (cspPolySys R A B') D_eq
-            (if I.sec (a' i₀) j₀ = b then restP * (MvPolynomial.X (cspVar A B' (t i₀) (a' i₀)) ^ 2 -
-              MvPolynomial.X (cspVar A B' (t i₀) (a' i₀))) else 0) := by
-          split_ifs
-          · exact nsDerives_mono (show polyDeg restP + 2 ≤ D_eq by dsimp only [D_eq]; omega)
-              (nsDerives_mul_poly restP (nsDerives_bool _ _ (le_refl 2)))
-          · exact nsDerives_zero _ _
-        by_cases hrel : B'.rel r' a' = true
-        · simp only [hrel, ↓reduceDIte]; convert nsDerives_add hbool_t hexcl_sum using 1; split_ifs <;> ring
-        · have hfa : B'.rel r' a' = false := by cases h : B'.rel r' a' <;> simp [h] at hrel ⊢
-          have hd0 : (if ha' : B'.rel r' a' = true then if I.sec (a' i₀) j₀ = b then
-              (∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) : MvPolynomial _ R) else 0 else 0) = 0 := by
-            split_ifs; rfl
-          rw [hd0, sub_zero]
-          have hrf : NSDerivesAtDeg R (cspPolySys R A B') D_eq
-              (if I.sec (a' i₀) j₀ = b then ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0) := by
-            split_ifs
-            · exact nsDerives_axiom_mem (relForbidPoly_mem_cspPolySys R A B' r' t a' hAt hfa)
-                (le_trans (polyDeg_relForbidPoly_le R A B' r' t a') (by dsimp only [D_eq]; omega))
-            · exact nsDerives_zero _ _
-          convert nsDerives_add (nsDerives_add hbool_t hrf) hexcl_sum using 1; split_ifs <;> ring
-      convert nsDerives_add hpart' hprod_eq using 1; ring
-    · simp only [hk, ↓reduceDIte]
-      have hk_sub : k.val - σ'.arity ((allConstraints A).get cIdx).1 * I.dim <
-          (I.relFormula ((allConstraints A).get cIdx).1).numExist := by have := k.isLt; omega
-      have hth : ppTheta0 R I A (ppRelExistVert I A cIdx ⟨_, hk_sub⟩) b =
-          ∑ a' : Fin (σ'.arity r') → Fin B'.dom, if ha' : B'.rel r' a' = true then
-              if ppRelWit I r' a' ha' ⟨_, hk_sub⟩ = b then
-                ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 else 0 := by
-        dsimp only [ppTheta0]; rw [ppVertSpec_relExist]
-      rw [hth, sub_self]; exact nsDerives_zero _ _
-  have hppEqv_ns : ∀ {u w : Fin (ppExpandDom I A)} (b : Fin B.dom),
-      ppEqv I A u w → NSDerivesAtDeg R (cspPolySys R A B') D_eq (ppTheta0 R I A u b - ppTheta0 R I A w b) := by
-    have hedge : ∀ {u w : Fin (ppExpandDom I A)} (b : Fin B.dom),
-        ppEqEdge I A u w → NSDerivesAtDeg R (cspPolySys R A B') D_eq (ppTheta0 R I A u b - ppTheta0 R I A w b) := by
-      intro u w b he
-      rcases he with ⟨v, a₁, a₂, ha, rfl, rfl⟩ | ⟨cIdx, a₁, a₂, ha, rfl, rfl⟩
-      · have h1 : ∀ k, ppTheta0 R I A (instDomArg I A v k) b = ∑ b' : Fin B'.dom,
-            if ppJoin (I.sec b') (ppDomWit I b') k = b then MvPolynomial.X (cspVar A B' v b') else 0 := fun k => by
-          dsimp only [instDomArg, ppJoin, ppTheta0]; split_ifs <;> [rw [ppVertSpec_base]; rw [ppVertSpec_domExist]]
-        rw [h1 a₁, h1 a₂, Finset.sum_congr rfl fun b' _ => by
-          rw [of_decide_eq_true (ppDomWit_spec I b' (PPAtom.eq a₁ a₂) ha)], sub_self]
-        exact nsDerives_zero _ _
-      · have hsame : (∑ a' : Fin (σ'.arity ((allConstraints A).get cIdx).1) → Fin B'.dom,
-            if ha' : B'.rel ((allConstraints A).get cIdx).1 a' = true then
-              if ppJoin (flattenBlock fun i => I.sec (a' i)) (ppRelWit I _ a' ha') a₁ = b then
-                (∏ i, MvPolynomial.X (cspVar A B' (((allConstraints A).get cIdx).2 i) (a' i)) :
-                  MvPolynomial _ R) else 0 else 0) =
-          (∑ a' : Fin (σ'.arity ((allConstraints A).get cIdx).1) → Fin B'.dom,
-            if ha' : B'.rel ((allConstraints A).get cIdx).1 a' = true then
-              if ppJoin (flattenBlock fun i => I.sec (a' i)) (ppRelWit I _ a' ha') a₂ = b then
-                ∏ i, MvPolynomial.X (cspVar A B' (((allConstraints A).get cIdx).2 i) (a' i)) else 0 else 0) :=
-          Finset.sum_congr rfl fun a' _ => by
-            by_cases ha' : B'.rel ((allConstraints A).get cIdx).1 a' = true
-            · simp only [ha', ↓reduceDIte]; rw [of_decide_eq_true (ppRelWit_spec I _ a' ha' (PPAtom.eq a₁ a₂) ha)]
-            · split_ifs; rfl
-        have hcomb := nsDerives_add (hrel_lift cIdx a₁ b) (nsDerives_neg (hrel_lift cIdx a₂ b))
-        rw [hsame] at hcomb; convert hcomb using 1; ring
-    intro u w b heqv; induction heqv with
-    | refl => rw [sub_self]; exact nsDerives_zero _ _
-    | tail _ hstep ih =>
-        have hs : NSDerivesAtDeg R (cspPolySys R A B') D_eq (ppTheta0 R I A _ b - ppTheta0 R I A _ b) :=
-          hstep.elim (hedge b) fun h' => by convert nsDerives_neg (hedge b h') using 1; ring
-        convert nsDerives_add ih hs using 1; ring
+  have h3m_add : (σ.maxArity + 3) * m = σ.maxArity * m + 3 * m := Nat.add_mul _ 3 m
   refine ⟨fun u => polyDeg_ppTheta0_le R I A _ _, ?_, fun u => ?_⟩
   · intro p hp; dsimp only [cspPolySys] at hp
     rcases List.mem_append.mp hp with h12 | hrel_p
@@ -3029,8 +3021,8 @@ private theorem ppTheta_ns_valid (R : Type) [CommRing R] {σ σ' : RelSig}
                 if val b' = b then (MvPolynomial.X (cspVar A B' v b') : MvPolynomial _ R) else 0) - 1 =
                 domainPoly R A B' v := by
               dsimp only [domainPoly]; congr 1; refine Finset.sum_congr rfl fun b' _ => ?_
-              rw [Finset.sum_eq_single (val b') (fun _ _ hne => by simp [Ne.symm hne])
-                (fun h => absurd (Finset.mem_univ _) h)]; simp
+              rw [Finset.sum_eq_single (val b') (fun _ _ hne => ite_eq_right_iff.mpr fun h => absurd h.symm hne)
+                (fun h => absurd (Finset.mem_univ _) h)]; simp only [↓reduceIte]
             rw [h1]
             exact nsDerives_axiom_mem (domainPoly_mem_cspPolySys R A B' v)
               (le_trans (polyDeg_domainPoly_le R A B' v) hm1)
@@ -3051,22 +3043,23 @@ private theorem ppTheta_ns_valid (R : Type) [CommRing R] {σ σ' : RelSig}
                   (if B'.rel r' a' = false then relForbidPoly R A B' r' t a' else 0) := fun a' => by
                 by_cases ha' : B'.rel r' a' = true
                 · simp only [ha', Bool.true_eq_false, ↓reduceDIte, ↓reduceIte, sub_zero]
-                  rw [Finset.sum_eq_single (val a' ha') (fun _ _ hne => by simp [Ne.symm hne])
-                    (fun h => absurd (Finset.mem_univ _) h)]; simp
-                · have hfa : B'.rel r' a' = false := by cases h : B'.rel r' a' <;> simp [h] at ha' ⊢
-                  rw [Finset.sum_eq_zero fun _ _ => by split_ifs; rfl]
+                  rw [Finset.sum_eq_single (val a' ha') (fun _ _ hne => ite_eq_right_iff.mpr fun h => absurd h.symm hne)
+                    (fun h => absurd (Finset.mem_univ _) h)]; simp only [↓reduceIte]
+                · have hfa : B'.rel r' a' = false := Bool.eq_false_iff.mpr ha'
+                  rw [Finset.sum_eq_zero fun _ _ => dite_eq_right_iff.mpr fun h => absurd h ha']
                   simp only [hfa, ↓reduceIte, relForbidPoly]; ring
               rw [Finset.sum_congr rfl fun a' _ => hsum a', Finset.sum_sub_distrib]; ring
             rw [h1]
             refine nsDerives_sub (nsDerives_mono (show max 1 (σ'.arity r') ≤ m by omega)
                 (nsDerives_tuple_partition R A B' t)) (nsDerives_sum Finset.univ _ fun a' _ => ?_)
-            split_ifs with hfa
-            · exact nsDerives_axiom_mem (relForbidPoly_mem_cspPolySys R A B' r' t a' hAt hfa)
+            by_cases hfa : B'.rel r' a' = false
+            · simp only [hfa, ↓reduceIte]
+              exact nsDerives_axiom_mem (relForbidPoly_mem_cspPolySys R A B' r' t a' hAt hfa)
                 (le_trans (polyDeg_relForbidPoly_le R A B' r' t a') har)
-            · exact nsDerives_zero _ _
+            · simp only [ite_eq_right_iff.mpr fun h => absurd h hfa]; exact nsDerives_zero _ _
         | const b₀ =>
             dsimp only
-            rw [Finset.sum_eq_single b₀ (fun _ _ hne => by simp [Ne.symm hne])
+            rw [Finset.sum_eq_single b₀ (fun _ _ hne => ite_eq_right_iff.mpr fun h => absurd h.symm hne)
               (fun h => absurd (Finset.mem_univ _) h)]
             simp only [↓reduceIte, sub_self]; exact nsDerives_zero _ _
       · obtain ⟨u, _, hu⟩ := List.mem_flatMap.mp hexcl_p
@@ -3080,25 +3073,17 @@ private theorem ppTheta_ns_valid (R : Type) [CommRing R] {σ σ' : RelSig}
         | single v val =>
             dsimp only; rw [Finset.sum_mul]; refine nsDerives_sum Finset.univ _ fun a₁ _ => ?_
             rw [Finset.mul_sum]; refine nsDerives_sum Finset.univ _ fun a₂ _ => ?_
-            by_cases h1 : val a₁ = b₁ <;> by_cases h2 : val a₂ = b₂
-            · simp only [h1, h2, ↓reduceIte]
-              exact nsDerives_axiom_mem (exclPoly_mem_cspPolySys R A B' v
-                  fun heq => hne (h1.symm.trans (by rw [heq]; exact h2)))
-                (le_trans (polyDeg_exclPoly_le _ _ _ _ _ _) (Nat.le_max_left _ _))
-            all_goals simp [h1, h2]; exact nsDerives_zero _ _
+            by_cases h1 : val a₁ = b₁
+            · by_cases h2 : val a₂ = b₂
+              · simp only [h1, h2, ↓reduceIte]
+                exact nsDerives_axiom_mem (exclPoly_mem_cspPolySys R A B' v
+                    fun heq => hne (h1.symm.trans (by rw [heq]; exact h2)))
+                  (le_trans (polyDeg_exclPoly_le _ _ _ _ _ _) (Nat.le_max_left _ _))
+              · simp only [h2, ↓reduceIte, mul_zero]; exact nsDerives_zero _ _
+            · simp only [h1, ↓reduceIte, zero_mul]; exact nsDerives_zero _ _
         | relC cIdx val =>
-            dsimp only
-            let r' := ((allConstraints A).get cIdx).1; let t := ((allConstraints A).get cIdx).2
-            have har : σ'.arity r' ≤ m := le_trans (σ'.arity_le_maxArity r') (Nat.le_max_right 1 _)
-            rw [Finset.sum_mul]; refine nsDerives_sum Finset.univ _ fun a₁ _ => ?_
-            rw [Finset.mul_sum]; refine nsDerives_sum Finset.univ _ fun a₂ _ => ?_
-            split_ifs with h1 hv1 h2 hv2
-            all_goals first
-              | (rw [mul_zero]; exact nsDerives_zero _ _)
-              | (rw [zero_mul]; exact nsDerives_zero _ _)
-              | (have hnea : a₁ ≠ a₂ := fun heq => by subst heq; exact hne (hv1.symm.trans hv2)
-                 exact nsDerives_mono (show 2 * σ'.arity r' ≤ max 2 (2 * m) by omega)
-                   (nsDerives_tuple_mul_excl R A B' t hnea))
+            exact ppTheta_excl_relC R A B' ((allConstraints A).get cIdx).2 val hne
+              (le_trans (σ'.arity_le_maxArity _) (Nat.le_max_right 1 _))
         | const b₀ =>
             dsimp only; by_cases h1 : b₀ = b₁
             · subst h1; simp only [↓reduceIte, hne, mul_zero]; exact nsDerives_zero _ _
@@ -3115,27 +3100,24 @@ private theorem ppTheta_ns_valid (R : Type) [CommRing R] {σ σ' : RelSig}
       simp only [E, ppInterpExpand, decide_eq_true_eq] at hEt
       have htel_deg : m * (Finset.univ : Finset (Fin (σ.arity r))).card + D_eq ≤ D_ax := by
         rw [Finset.card_fin]; have := Nat.mul_le_mul_right m har_r
-        have : (σ.maxArity + 3) * m = σ.maxArity * m + 3 * m := by ring
-        have : m * σ.arity r = σ.arity r * m := by ring
-        dsimp only [D_eq, D_ax]; omega
+        have := Nat.mul_comm m (σ.arity r); dsimp only [D_eq, D_ax]; omega
       rcases hEt with ⟨v, args, hatom, rfl⟩ | ⟨cIdx, args, hatom, rfl⟩
       · have htel := nsDerives_prod_sub_prod R (Finset.univ : Finset (Fin (σ.arity r)))
           (fun i => ppTheta0 R I A (ppRep I A (ppRep I A (instDomArg I A v (args i)))) (a i))
           (fun i => ppTheta0 R I A (instDomArg I A v (args i)) (a i))
           (fun i _ => polyDeg_ppTheta0_le R I A _ _) (fun i _ => polyDeg_ppTheta0_le R I A _ _)
-          (fun i _ => by rw [ppRep_idemp]; exact hppEqv_ns (a i) (ppEqv_symm I A (ppEqv_ppRep I A _)))
+          (fun i _ => by rw [ppRep_idemp]; exact ppTheta_eqv_ns R I A (a i) (ppEqv_symm I A (ppEqv_ppRep I A _)))
         have hbase : NSDerivesAtDeg R (cspPolySys R A B') D_ax
             (∏ i : Fin (σ.arity r), ppTheta0 R I A (instDomArg I A v (args i)) (a i)) := by
           have harg_eq : ∀ i, ppTheta0 R I A (instDomArg I A v (args i)) (a i) = ∑ b' : Fin B'.dom,
               if ppJoin (I.sec b') (ppDomWit I b') (args i) = a i then
                 MvPolynomial.X (cspVar A B' v b') else 0 := fun i => by
-            dsimp only [instDomArg, ppJoin, ppTheta0]; split_ifs <;> [rw [ppVertSpec_base]; rw [ppVertSpec_domExist]]
+            dsimp only [ppTheta0]; rw [ppVertSpec_instDomArg]
           simp_rw [harg_eq]; by_cases h0 : 0 < σ.arity r
           · refine nsDerives_mono (show 1 * (σ.arity r - 2) + 2 ≤ D_ax by
                 have : σ.arity r ≤ σ.maxArity * m := le_trans har_r (by
                   calc σ.maxArity = σ.maxArity * 1 := (Nat.mul_one _).symm
                     _ ≤ σ.maxArity * m := Nat.mul_le_mul_left _ hm1)
-                have : (σ.maxArity + 3) * m = σ.maxArity * m + 3 * m := by ring
                 dsimp only [D_ax]; omega)
               (nsDerives_prod_sum_ite_of_pair_excl R h0
                 (fun i b' => ppJoin (I.sec b') (ppDomWit I b') (args i) = a i)
@@ -3162,31 +3144,32 @@ private theorem ppTheta_ns_valid (R : Type) [CommRing R] {σ σ' : RelSig}
             if ha' : B'.rel r' a' = true then
               if ppJoin (flattenBlock fun j => I.sec (a' j)) (ppRelWit I r' a' ha') (args i) = a i then
                 ∏ j, MvPolynomial.X (cspVar A B' (t j) (a' j)) else 0 else 0 := fun i =>
-          Finset.sum_congr rfl fun a' _ => by
-          by_cases ha' : B'.rel r' a' = true
-          · by_cases hv : ppJoin (flattenBlock fun j => I.sec (a' j)) (ppRelWit I r' a' ha') (args i) = a i
-            · have hp : P_rel i a' := ⟨ha', hv⟩; simp only [ha', hv, hp, ↓reduceDIte, ↓reduceIte]
-            · have hp : ¬ P_rel i a' := fun ⟨_, h⟩ => hv h; simp only [ha', hv, hp, ↓reduceDIte, ↓reduceIte]
-          · have hp : ¬ P_rel i a' := fun ⟨h, _⟩ => ha' h; split_ifs; rfl
+          Finset.sum_congr rfl fun a' _ => (dite_rel_ite_eq _ _ _).symm
         have hlifted_deg : ∀ i, polyDeg (lifted i) ≤ m := fun i =>
           le_trans (polyDeg_sum_le Finset.univ _) (Finset.sup_le fun a' _ => by
-            split_ifs; · exact le_trans (polyDeg_prod_X_le R Finset.univ _) (by rw [Finset.card_fin]; exact har)
-            · simp [polyDeg])
+            by_cases hp : P_rel i a'
+            · simp only [hp, ↓reduceIte]
+              have hx := polyDeg_prod_X_le R Finset.univ (fun j => cspVar A B' (t j) (a' j))
+              rw [Finset.card_fin] at hx; exact le_trans hx har
+            · simp only [hp, ↓reduceIte, polyDeg, MvPolynomial.totalDegree_zero]; exact Nat.zero_le _)
         have htel := nsDerives_prod_sub_prod R (Finset.univ : Finset (Fin (σ.arity r)))
           (fun i => ppTheta0 R I A (ppRep I A (ppRep I A (instRelArg I A cIdx (args i)))) (a i))
           lifted (fun i _ => polyDeg_ppTheta0_le R I A _ _) (fun i _ => hlifted_deg i)
           (fun i _ => by
             rw [ppRep_idemp, hlifted_eq i]
-            convert nsDerives_add (hppEqv_ns (a i) (ppEqv_symm I A (ppEqv_ppRep I A (instRelArg I A cIdx (args i)))))
-              (hrel_lift cIdx (args i) (a i)) using 1; ring)
+            convert nsDerives_add
+              (ppTheta_eqv_ns R I A (a i) (ppEqv_symm I A (ppEqv_ppRep I A (instRelArg I A cIdx (args i)))))
+              (ppTheta_rel_lift R I A cIdx (args i) (a i)) using 1; ring)
         have hbase : NSDerivesAtDeg R (cspPolySys R A B') D_ax (∏ i : Fin (σ.arity r), lifted i) := by
           by_cases h0 : 0 < σ.arity r
           · refine nsDerives_mono (show m * (σ.arity r - 2) + 2 * σ'.arity r' ≤ D_ax by
                 have := Nat.mul_le_mul_left m (le_trans (Nat.sub_le (σ.arity r) 2) har_r)
-                have : (σ.maxArity + 3) * m = m * σ.maxArity + 3 * m := by ring
-                dsimp only [D_ax]; omega)
-              (nsDerives_prod_sum_ite_of_pair_excl R h0 P_rel (fun a' => ∏ j, MvPolynomial.X (cspVar A B' (t j) (a' j)))
-                (fun _ => le_trans (polyDeg_prod_X_le R Finset.univ _) (by rw [Finset.card_fin]; exact har))
+                have := Nat.mul_comm σ.maxArity m; dsimp only [D_ax]; omega)
+              (nsDerives_prod_sum_ite_of_pair_excl R h0 P_rel
+                (fun a' => ∏ j, MvPolynomial.X (cspVar A B' (t j) (a' j)))
+                (fun x => by
+                  have hx := polyDeg_prod_X_le R Finset.univ (fun j => cspVar A B' (t j) (x j))
+                  rw [Finset.card_fin] at hx; exact le_trans hx har)
                 (fun _ _ hne => nsDerives_tuple_mul_excl R A B' t hne)
                 (fun a₀ hall => by
                   obtain ⟨ha', _⟩ := hall ⟨0, h0⟩
@@ -3219,8 +3202,7 @@ private theorem ppTheta_ns_valid (R : Type) [CommRing R] {σ σ' : RelSig}
         dsimp only; rw [sum_ite_sq_sub_eq R (fun b' : Fin B'.dom => val b' = cspVarVal E B u)]
         refine nsDerives_add (nsDerives_sum Finset.univ _ fun b' _ => ?_)
           (nsDerives_sum Finset.univ _ fun b₁ _ => nsDerives_sum Finset.univ _ fun b₂ _ => ?_)
-        · split_ifs; · exact nsDerives_bool _ _ (Nat.le_max_left _ _)
-          · exact nsDerives_zero _ _
+        · split_ifs <;> [exact nsDerives_bool _ _ (Nat.le_max_left _ _); exact nsDerives_zero _ _]
         · split_ifs with hc
           · exact nsDerives_axiom_mem (exclPoly_mem_cspPolySys R A B' v hc.1)
               (le_trans (polyDeg_exclPoly_le _ _ _ _ _ _) (Nat.le_max_left _ _))
@@ -3235,26 +3217,18 @@ private theorem ppTheta_ns_valid (R : Type) [CommRing R] {σ σ' : RelSig}
               if val a' ha' = cspVarVal E B u then
                 (∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) : MvPolynomial _ R) else 0 else 0) =
             ∑ a' : Fin (σ'.arity r') → Fin B'.dom, if f a' then ∏ i, MvPolynomial.X (cspVar A B' (t i) (a' i)) else 0 :=
-          Finset.sum_congr rfl fun a' _ => by
-            by_cases ha' : B'.rel r' a' = true
-            · by_cases hv : val a' ha' = cspVarVal E B u
-              · have hf : f a' := ⟨ha', hv⟩; simp only [ha', hv, hf, ↓reduceDIte, ↓reduceIte]
-              · have hf : ¬ f a' := fun ⟨_, h⟩ => hv h; simp only [ha', hv, hf, ↓reduceDIte, ↓reduceIte]
-            · have hf : ¬ f a' := fun ⟨h, _⟩ => ha' h; split_ifs; rfl
+          Finset.sum_congr rfl fun a' _ => dite_rel_ite_eq _ _ _
         rw [hsum_eq, sum_ite_sq_sub_eq R f]
         refine nsDerives_add (nsDerives_sum Finset.univ _ fun a' _ => ?_)
           (nsDerives_sum Finset.univ _ fun a₁ _ => nsDerives_sum Finset.univ _ fun a₂ _ => ?_)
-        · split_ifs
-          · exact nsDerives_mono (show 2 * σ'.arity r' + 1 ≤ max 2 (2 * m + 1) by omega)
-              (nsDerives_tuple_bool R A B' t a')
-          · exact nsDerives_zero _ _
-        · split_ifs with hc
-          · exact nsDerives_mono (show 2 * σ'.arity r' ≤ max 2 (2 * m + 1) by omega)
-              (nsDerives_tuple_mul_excl R A B' t hc.1)
-          · exact nsDerives_zero _ _
+        · split_ifs <;> [exact nsDerives_mono (show 2 * σ'.arity r' + 1 ≤ max 2 (2 * m + 1) by omega)
+            (nsDerives_tuple_bool R A B' t a'); exact nsDerives_zero _ _]
+        · split_ifs with hc <;> [exact nsDerives_mono (show 2 * σ'.arity r' ≤ max 2 (2 * m + 1) by omega)
+            (nsDerives_tuple_mul_excl R A B' t hc.1); exact nsDerives_zero _ _]
     | const b₀ =>
-        dsimp only; split_ifs <;>
-          (simp only [one_pow, zero_pow (by decide : 2 ≠ 0), sub_self]; exact nsDerives_zero _ _)
+        dsimp only; by_cases h : b₀ = cspVarVal E B u <;>
+          simp only [h, ↓reduceIte, one_pow, zero_pow (by decide : 2 ≠ 0), sub_self] <;>
+          exact nsDerives_zero _ _
 
 /-- **Atserias–Ochremiak `pp`-Interpretation Preservation for `NS_R` and `PC_R`
 (`ppInterp_preserves_polyRed`):** any `PPInterpWitness B B'` induces a bounded-degree polynomial
@@ -3297,15 +3271,10 @@ private theorem tupleJunta_eval {σ' : RelSig} (A B' : RelStruct σ') {k : Nat}
     (t : Fin k → Fin A.dom) (a' : Fin k → Fin B'.dom) (α : Assignment (A.dom * B'.dom)) :
     (tupleJunta A B' t a').toMLPoly.eval α =
       ∏ i : Fin k, MvPolynomial.eval (boolAssign Int α) (MvPolynomial.X (cspVar A B' (t i) (a' i))) := by
-  rw [JuntaTerm.toMLPoly_eval, Fin.prod_univ_def]; dsimp only [tupleJunta, JuntaTerm.evalBool]
-  suffices hgo : ∀ is : List (Fin k),
-      (if (is.map fun i => (⟨cspVar A B' (t i) (a' i), true⟩ : Lit _)).all (·.eval α) then (1 : Int) else 0) =
-      (is.map fun i => MvPolynomial.eval (boolAssign Int α) (MvPolynomial.X (cspVar A B' (t i) (a' i)))).prod from hgo _
-  intro is; induction is with
-  | nil => simp
-  | cons i rest ih =>
-      rw [List.map_cons, List.all_cons, List.map_cons, List.prod_cons, MvPolynomial.eval_X, ← ih]
-      cases h : α (cspVar A B' (t i) (a' i)) <;> simp [Lit.eval, boolAssign, h]
+  rw [JuntaTerm.toMLPoly_eval, Fin.prod_univ_def, tupleJunta, JuntaTerm.evalBool,
+    junta_list_eval (fun i => ⟨cspVar A B' (t i) (a' i), true⟩)]
+  congr 1; refine List.map_congr_left fun i _ => ?_
+  rw [MvPolynomial.eval_X]; cases h : α (cspVar A B' (t i) (a' i)) <;> simp [Lit.eval, boolAssign, h]
 
 private noncomputable def ppPosJ0 {σ σ' : RelSig} {B : RelStruct σ} {B' : RelStruct σ'}
     (I : PPInterpWitness B B') (A : RelStruct σ') (w : Fin (ppExpandDom I A)) (b : Fin B.dom) :
