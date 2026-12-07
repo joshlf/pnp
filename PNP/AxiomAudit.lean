@@ -164,6 +164,8 @@ import PNP.AW93SharpnessAndWitnessTheorem
 import PNP.AW93ThresholdCircuitAndCHEquivCore
 import PNP.AW93TodaAmplificationCore
 import PNP.AW93TodaToranPHCollapseCore
+import PNP.AaronsonBQPQPolyInPPPolyTheorem
+import PNP.AaronsonDruckerMajorityCertQMAPoly
 import PNP.AbstractBehavioralSwitch
 import PNP.AbstractFamiliesGinsburgGreibach69Atlas
 import PNP.AbstractInterpretationCousot77Atlas
@@ -447,6 +449,7 @@ import PNP.BH92RamseySubgraphCore
 import PNP.BH95LowDensityAndLogAdviceCore
 import PNP.BH95SharpnessAndWitnessTheorem
 import PNP.BH95SuperSparseCollapseCore
+import PNP.BHHILR21GrammarApproxLowerBoundCore
 import PNP.BHKK07CDLMNOPSW16SubsetSETHCore
 import PNP.BHKKMPPlantedCliqueGraphMatrixSoSCore
 import PNP.BHL95SharpnessAndWitnessTheorem
@@ -1108,6 +1111,7 @@ import PNP.CompositeEProcessDualityTheorem
 import PNP.CompositeModularFregeAndV0m
 import PNP.CompositeModulusPolynomialCore
 import PNP.ComprehensionReduction
+import PNP.CompressedIndexingAndSuccinctRankLBAtlas
 import PNP.ComputablePeanoProof
 import PNP.ComputableTableCompiler
 import PNP.ComputationalMonadsMoggi91Atlas
@@ -1136,6 +1140,7 @@ import PNP.ConstantDepthReducibilityCSV84Atlas
 import PNP.ConstantFormulaSpaceFregeAndAC0
 import PNP.ConstantRegisterAlgebraicBC92Atlas
 import PNP.ConstantVariateHittingSetCore
+import PNP.ConstrainedMNLChoiceAndBanditSynthesisAtlas
 import PNP.ConstructiveConcentrationIK10Atlas
 import PNP.ConstructiveKarpLipton
 import PNP.ConstructivePrenex
@@ -1602,6 +1607,7 @@ import PNP.GIMOWWMulmuleyNNLAndNullConeBarrier
 import PNP.GJ78NumberProblemAndPseudoPolyCore
 import PNP.GJ78StrongNPAndFPTASBarrierTheorem
 import PNP.GJ78ThreePartitionReductionCore
+import PNP.GJL21BalancedSLPAndBLRSSW15HeavyPathCore
 import PNP.GJS76CrossoverAndDegreeGadgetCore
 import PNP.GJS76DegreeReductionCore
 import PNP.GJS76PlanarAndDegreeGraphCore
@@ -2018,11 +2024,14 @@ import PNP.InvariantPITAndNullConeAtlas
 import PNP.InverseGapWeightingSquareCBCore
 import PNP.IsolationMatchingRNC2MVV87Atlas
 import PNP.IteratedMatrixMultCore
+import PNP.IterativeRoundingAndDegreeTreeAtlas
+import PNP.IterativeRoundingSndpAndKEcssCore
 import PNP.JLRXMultiCollisionPPPAndRamseyCore
 import PNP.JMMSV03Byrka10UFLBifactorDualFitCore
 import PNP.JVV86ApproxCountFromSamplerCore
 import PNP.JVV86CountSampleEquivTheorem
 import PNP.JVV86SelfReducibleTreeCore
+import PNP.JainSkewSupermodularUncrossingCore
 import PNP.JainVazirani01UFLPrimalDualLMPCore
 import PNP.JerabekAPC1FactoringAndSqrtWitness
 import PNP.JerabekCutFreeKSQuasiPolySim
@@ -2416,6 +2425,9 @@ import PNP.MLModulesLeroy94Atlas
 import PNP.MM69BlumMeasureAndHonestyCore
 import PNP.MM69HonestyTheoremCore
 import PNP.MM69UnionTheoremAndSharpnessTheorem
+import PNP.MNLBanditEpochUCBAndMinimaxLowerCore
+import PNP.MNLHyperplaneSwapAndCardFailureCore
+import PNP.MNLTotallyUnimodularLPAndKnapsackHardnessCore
 import PNP.MNSW98AsymmetricCommCore
 import PNP.MNSW98CellProbePredecessorTheorem
 import PNP.MNSW98RoundEliminationCore
@@ -3100,6 +3112,8 @@ import PNP.QuantifiedFregeGEquiv
 import PNP.QuantifiedPropBoundedArithKP90Atlas
 import PNP.QuantifiedRATProofSystemCore
 import PNP.QuantitativeRelativBLS84Atlas
+import PNP.QuantumAdviceDeMerlinizationAtlas
+import PNP.QuantumAdviceGentlePostselCore
 import PNP.QuantumCommSimulationBCW98Atlas
 import PNP.QuantumInteractiveCommRaz99Atlas
 import PNP.QuantumIsomorphismAndProofLatticeAtlas
@@ -3564,6 +3578,7 @@ import PNP.SimplexDAGLiftingCore
 import PNP.SimplicialCoboundaryExpansionCore
 import PNP.SimplifiedNPGraphProblemsGJS76Atlas
 import PNP.SimultaneousResourceBoundsPipp79Atlas
+import PNP.SinghLauBoundedDegreeTreeCore
 import PNP.SingletonAutomata
 import PNP.SinkXORFourierApproxCore
 import PNP.SinkXORRandomizedCommLBTheorem
@@ -3936,6 +3951,7 @@ import PNP.VTC0ToVNLCounting
 import PNP.VW94BuchiTranslationCore
 import PNP.VW94LTLAndTableauCore
 import PNP.VW94ModelCheckAndPSPACETheorem
+import PNP.VY13CompressedRandomAccessCellProbeTheorem
 import PNP.Vadhan04AveragingSamplerCore
 import PNP.Vadhan04LocalExtractorAndBSMTheorem
 import PNP.Vadhan04SampleThenExtractCore
