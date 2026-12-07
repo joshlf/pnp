@@ -45,10 +45,6 @@ affine/Maltsev tier of the Atserias–Ochremiak (*LICS 2018* / *ACM Trans. Compu
   `PNP.ExpanderCNFProofComplexityAtlas`, and `PNP.AC02FregeWRPBarrierCore`.
 -/
 
-set_option maxHeartbeats 2400000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.MaltsevLinearCSPSeparationsCore
 
 open Classical in
@@ -94,41 +90,34 @@ theorem div_sq_over_linear_ge_two {n A B : Nat} (hA : 1 ≤ A) (hB : 1 ≤ B)
     (hn : 2 * A * A * B ≤ n) :
     n / (2 * A * A * B) ≤ (n / A) ^ 2 / (B * n) := by
   let q := n / A
-  have hq_lb : 2 * A * B ≤ q := by
-    dsimp only [q]
-    refine (Nat.le_div_iff_mul_le hA).mpr ?_
-    calc (2 * A * B) * A = 2 * A * A * B := by ring
-      _ ≤ n := hn
-  have hq_pos : 1 ≤ q := by
-    have h1 : 1 ≤ 2 * A * B := Nat.mul_pos (Nat.mul_pos (by decide) hA) hB
-    omega
+  have hq_lb : 2 * A * B ≤ q := (Nat.le_div_iff_mul_le hA).mpr (by
+    rw [Nat.mul_right_comm (2 * A) B A]; exact hn)
+  have hq_pos : 1 ≤ q := Nat.le_trans (Nat.mul_pos (Nat.mul_pos Nat.zero_lt_two hA) hB) hq_lb
   have hn_ub : B * n ≤ (2 * A * B) * q := by
     have hdm := Nat.div_add_mod n A
     have hmod := Nat.mod_lt n hA
-    have hq_def : n / A = q := rfl
-    rw [hq_def] at hdm
-    have h1 : n ≤ A * q + A := by omega
-    have hA_le : A ≤ A * q := Nat.le_mul_of_pos_right A hq_pos
+    have h1 : n ≤ A * q + A := by change A * q + n % A = n at hdm; omega
     have h2 : n ≤ 2 * A * q := by
+      have hA_le : A ≤ A * q := Nat.le_mul_of_pos_right A hq_pos
       calc n ≤ A * q + A := h1
         _ ≤ A * q + A * q := Nat.add_le_add_left hA_le _
-        _ = 2 * A * q := by ring
+        _ = 2 * A * q := by rw [← Nat.two_mul, Nat.mul_assoc]
     calc B * n ≤ B * (2 * A * q) := Nat.mul_le_mul_left B h2
-      _ = (2 * A * B) * q := by ring
+      _ = (2 * A * B) * q := (Nat.mul_left_comm B (2 * A) q).trans (Nat.mul_assoc (2 * A) B q).symm
   have hdiv_eq : n / (2 * A * A * B) = q / (2 * A * B) := by
     dsimp only [q]
     rw [Nat.div_div_eq_div_mul]
-    congr 1; ring
-  have hBn_pos : 0 < B * n := Nat.mul_pos hB (by
-    have h1 : 1 ≤ 2 * A * A * B := Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide) hA) hA) hB
-    omega)
+    congr 1
+    exact show 2 * A * A * B = A * (2 * A * B) by ring
+  have hBn_pos : 0 < B * n :=
+    Nat.mul_pos hB (Nat.lt_of_lt_of_le (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos Nat.zero_lt_two hA) hA) hB) hn)
   refine (Nat.le_div_iff_mul_le hBn_pos).mpr ?_
   calc (n / (2 * A * A * B)) * (B * n)
       ≤ (q / (2 * A * B)) * ((2 * A * B) * q) := by
         rw [hdiv_eq]; exact Nat.mul_le_mul_left _ hn_ub
-    _ = ((q / (2 * A * B)) * (2 * A * B)) * q := by ring
+    _ = ((q / (2 * A * B)) * (2 * A * B)) * q := (Nat.mul_assoc _ _ _).symm
     _ ≤ q * q := Nat.mul_le_mul_right q (Nat.div_mul_le_self q (2 * A * B))
-    _ = (n / A) ^ 2 := by rw [Nat.pow_two]
+    _ = (n / A) ^ 2 := (Nat.pow_two q).symm
 
 /-- **Master `SoS`-to-Combinatorial Lower-Bound Engine (`sosPseudo_implies_unboundedWidth_dagRes_sa_sos_exp_lb`):**
 Given any `I : CSPInstance Γ n` (`0 < d`) whose CNF encoding `cspToCNF I` (width `≤ W`, variables
@@ -157,9 +146,8 @@ theorem sosPseudo_implies_unboundedWidth_dagRes_sa_sos_exp_lb
     (∀ π : SoSProof (cspToCNF I),
       n / C < π.degree ∧ 2 ^ (n / C) ≤ π.monomialSize ∧ 2 ^ (n / C) ≤ π.size) := by
   intro C
-  have hn_pos : 1 ≤ n := by
-    have h1 : 1 ≤ C := Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide) hA) hA) (Nat.succ_pos B)
-    omega
+  have hn_pos : 1 ≤ n :=
+    Nat.le_trans (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by omega : 0 < 128) hA) hA) (Nat.succ_pos B)) hn_big
   have hN_pos : 1 ≤ n * d := Nat.mul_pos hn_pos hd
   have hcw : cnfWidth (cspToCNF I) ≤ W := Nat.le_trans (cspToCNF_width_le I) hW_ge
   let dSA := D / 2
@@ -174,126 +162,103 @@ theorem sosPseudo_implies_unboundedWidth_dagRes_sa_sos_exp_lb
   have hq2_div : n / C ≤ (n / (2 * A)) ^ 2 / ((8 * (B + 1)) * n) := by
     have hle : 2 * (2 * A) * (2 * A) * (8 * (B + 1)) ≤ C := by dsimp only [C]; ring_nf; omega
     have h1 := Nat.div_le_div_left (a := n) hle
-      (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos (by decide) (by omega : 1 ≤ 2 * A)) (by omega)) h8B1)
+      (Nat.mul_pos (Nat.mul_pos (Nat.mul_pos Nat.zero_lt_two (by omega : 1 ≤ 2 * A)) (by omega)) h8B1)
     exact Nat.le_trans h1 (div_sq_over_linear_ge_two (by omega : 1 ≤ 2 * A) h8B1 (Nat.le_trans hle hn_big))
   have hn_div_2A : n / (2 * A) = (n / A) / 2 := by
     rw [Nat.mul_comm 2 A, ← Nat.div_div_eq_div_mul]
   have hn_div_4A : n / (4 * A) = (n / A) / 4 := by
     rw [Nat.mul_comm 4 A, ← Nat.div_div_eq_div_mul]
   have hC_ge_4A : 4 * A ≤ C := by
-    have hA2 : A ≤ A * A := Nat.le_mul_of_pos_right A hA
-    have hB1 : 1 ≤ B + 1 := Nat.succ_pos B
-    have h1 : 4 * A ≤ 128 * (A * A) := by omega
-    calc 4 * A ≤ 128 * (A * A) := h1
-      _ = 128 * A * A := by ring
-      _ ≤ 128 * A * A * (B + 1) := Nat.le_mul_of_pos_right _ hB1
+    have h1 : 4 * A ≤ 128 * (A * A) := by
+      have := Nat.le_mul_of_pos_right A hA; omega
+    calc 4 * A ≤ 128 * A * A := by rw [Nat.mul_assoc]; exact h1
+      _ ≤ C := Nat.le_mul_of_pos_right _ (Nat.succ_pos B)
   have hnC_le_4A : n / C ≤ n / (4 * A) := Nat.div_le_div_left hC_ge_4A h4A
   have h4A_pos : 1 ≤ n / (4 * A) := (Nat.le_div_iff_mul_le h4A).mpr (by omega)
+  have hnA_nn : 0 ≤ n / A := Nat.zero_le _
+  have hD_ge20 : 20 ≤ D := by
+    have hW2 : 2 ≤ W := le_trans (le_max_left _ _) (le_trans (le_max_right _ _) hW_ge)
+    omega
   refine ⟨?_, ?_, ?_, ?_⟩
   · -- 1. Unbounded `CSPKConsistency I p`
     intro p hp1 hpD
     by_contra hno
-    have hempty : IsEmpty (CSPKConsistency I p) := ⟨fun H => hno ⟨H⟩⟩
-    obtain ⟨_, _, _, ⟨σ, _, hdeg, _⟩⟩ := (csp_kConsistency_duality hd I).2 p hp1 hempty
+    obtain ⟨_, _, _, ⟨σ, _, hdeg, _⟩⟩ := (csp_kConsistency_duality hd I).2 p hp1 ⟨fun H => hno ⟨H⟩⟩
     have hdeg_le : σ.degree ≤ dSA := by
-      have hmax : max (p * d - 1) (max d (max 2 Γ.maxArity)) ≤ p * d + W := by
-        exact Nat.max_le.mpr ⟨by omega, Nat.le_trans hW_ge (Nat.le_add_left _ _)⟩
-      dsimp only [dSA] at hpD ⊢
-      omega
+      have hmax : max (p * d - 1) (max d (max 2 Γ.maxArity)) ≤ p * d + W :=
+        Nat.max_le.mpr ⟨by omega, Nat.le_trans hW_ge (Nat.le_add_left _ _)⟩
+      dsimp only [dSA] at hpD ⊢; omega
     exact sa_pseudoExpectation_blocks_sa_refutation E_sa σ hdeg_le
   · -- 2. `DAGRes` width & size LB via `SA` simulation + `BSW`
-    have hmin_w : ∀ π' : DAGResProof (cspToCNF I), dSA ≤ π'.width := by
-      intro π'
+    have hmin_w : ∀ π' : DAGResProof (cspToCNF I), dSA ≤ π'.width := fun π' => by
       by_contra hlt
-      have hle : π'.width + 1 ≤ dSA := by omega
-      have hdeg := (sa_simulates_dagRes_size_and_width π').2.1
-      exact sa_pseudoExpectation_blocks_sa_refutation E_sa (dagResToSA π') (Nat.le_trans hdeg hle)
+      exact sa_pseudoExpectation_blocks_sa_refutation E_sa (dagResToSA π')
+        (Nat.le_trans (sa_simulates_dagRes_size_and_width π').2.1 (by omega))
     intro π
-    have hpw := hmin_w π
     have hbsw := (bsw_general_width_size_tradeoff (cspToCNF I)).2.2.2 dSA hmin_w π
     have hsub_ge : n / (2 * A) ≤ dSA - cnfWidth (cspToCNF I) := by
       dsimp only [dSA]; rw [hn_div_2A]; omega
     have hden_le : 8 * (n * d) ≤ (8 * (B + 1)) * n := by
-      calc 8 * (n * d) ≤ 8 * (B * n) := Nat.mul_le_mul_left 8 hN_le
-        _ ≤ 8 * ((B + 1) * n) := Nat.mul_le_mul_left 8 (Nat.mul_le_mul_right n (Nat.le_succ B))
-        _ = (8 * (B + 1)) * n := by ring
+      rw [Nat.mul_assoc 8 (B + 1) n]
+      exact Nat.mul_le_mul_left 8 (le_trans hN_le (Nat.mul_le_mul_right n (Nat.le_succ B)))
     have hexp_le : n / C ≤ (dSA - cnfWidth (cspToCNF I)) ^ 2 / (8 * (n * d)) :=
-      Nat.le_trans hq2_div
-        (Nat.le_trans (Nat.div_le_div_left hden_le (Nat.mul_pos (by decide) hN_pos))
-          (Nat.div_le_div_right (Nat.pow_le_pow_left hsub_ge 2)))
+      Nat.le_trans hq2_div (Nat.le_trans (Nat.div_le_div_left hden_le (Nat.mul_pos (by omega) hN_pos))
+        (Nat.div_le_div_right (Nat.pow_le_pow_left hsub_ge 2)))
     have hw_gt : n / C < dSA := by
       dsimp only [dSA]
-      have h1 : n / (4 * A) < (n / A) / 2 + 8 := by rw [hn_div_4A]; omega
+      have hq4 : (n / A) / 4 ≤ (n / A) / 2 := Nat.div_le_div_left (by omega) Nat.zero_lt_two
       omega
-    exact ⟨Nat.lt_of_lt_of_le hw_gt hpw,
-      Nat.le_trans (Nat.pow_le_pow_right (by decide) hexp_le) hbsw⟩
+    exact ⟨Nat.lt_of_lt_of_le hw_gt (hmin_w π),
+      Nat.le_trans (Nat.pow_le_pow_right Nat.zero_lt_two hexp_le) hbsw⟩
   · -- 3. `SA` degree & size LB via `Atserias–Hakoniemi`
     intro π
     have hdeg_gt : dSA < π.degree := by
-      by_contra hle
-      exact sa_pseudoExpectation_blocks_sa_refutation E_sa π (Nat.le_of_not_lt hle)
+      by_contra hle; exact sa_pseudoExpectation_blocks_sa_refutation E_sa π (Nat.le_of_not_lt hle)
     let k := (dSA - 1) / 2
     have hk : k + 1 ≤ dSA := by dsimp only [k, dSA]; omega
-    have htc := sa_degree_to_size_lb hN_pos E_sa hk π
-    have hsz := sa_degree_to_saSize_lb hN_pos E_sa hk π
     have hq_k : n / (4 * A) ≤ k := by dsimp only [k, dSA]; rw [hn_div_4A]; omega
     have hd_lb : k ≤ dSA - k - 1 := by dsimp only [k, dSA]; omega
+    have hk_le_n : k ≤ n := by dsimp only [k, dSA]; omega
+    have hk_pos : 0 < k := by dsimp only [k, dSA]; omega
     have hden_num : 2 * (n * d) + k ≤ (4 * (B + 1)) * n := by
-      have hk_le_n : k ≤ n := by dsimp only [k, dSA]; omega
-      calc 2 * (n * d) + k ≤ 2 * (B * n) + n := Nat.add_le_add (Nat.mul_le_mul_left 2 hN_le) hk_le_n
-        _ ≤ 4 * (B * n) + 4 * n := by omega
+      calc 2 * (n * d) + k ≤ 4 * (B * n) + 4 * n := by have := Nat.mul_le_mul_left 2 hN_le; omega
         _ = (4 * (B + 1)) * n := by ring
-    have hr_ub : (2 * (n * d) + k) / (k + 1) ≤ ((4 * (B + 1)) * n) / k := by
-      calc (2 * (n * d) + k) / (k + 1)
-          ≤ (2 * (n * d) + k) / k := Nat.div_le_div_left (Nat.le_succ k) (by omega)
-        _ ≤ ((4 * (B + 1)) * n) / k := Nat.div_le_div_right hden_num
-    have hq_pos1 : 0 < (2 * (n * d) + k) / (k + 1) := by
-      have hkn : k + 1 ≤ 2 * (n * d) + k := by omega
-      exact Nat.div_pos hkn (Nat.succ_pos k)
+    have hr_ub : (2 * (n * d) + k) / (k + 1) ≤ ((4 * (B + 1)) * n) / k :=
+      Nat.le_trans (Nat.div_le_div_left (Nat.le_succ k) hk_pos) (Nat.div_le_div_right hden_num)
     have h1 : k / (((4 * (B + 1)) * n) / k) ≤ (dSA - k - 1) / ((2 * (n * d) + k) / (k + 1)) :=
-      Nat.le_trans (Nat.div_le_div_left hr_ub hq_pos1) (Nat.div_le_div_right hd_lb)
-    have hq_pos2 : 0 < ((4 * (B + 1)) * n) / k := by
-      have hkn : k ≤ (4 * (B + 1)) * n := by omega
-      exact Nat.div_pos hkn (by omega)
+      Nat.le_trans (Nat.div_le_div_left hr_ub (Nat.div_pos (by omega) (Nat.succ_pos k)))
+        (Nat.div_le_div_right hd_lb)
+    have hq_pos2 : 0 < ((4 * (B + 1)) * n) / k := Nat.div_pos (by omega) hk_pos
     have h2 : (k * k) / ((4 * (B + 1)) * n) ≤ k / (((4 * (B + 1)) * n) / k) := by
-      have hkm : (((4 * (B + 1)) * n) / k) * k ≤ (4 * (B + 1)) * n := Nat.div_mul_le_self _ _
       calc (k * k) / ((4 * (B + 1)) * n)
           ≤ (k * k) / ((((4 * (B + 1)) * n) / k) * k) :=
-            Nat.div_le_div_left hkm (Nat.mul_pos hq_pos2 (by omega))
+            Nat.div_le_div_left (Nat.div_mul_le_self _ _) (Nat.mul_pos hq_pos2 hk_pos)
         _ = k / (((4 * (B + 1)) * n) / k) := by
-            rw [Nat.mul_comm (((4 * (B + 1)) * n) / k) k, Nat.mul_div_mul_left _ _ (by omega)]
+            rw [Nat.mul_comm (((4 * (B + 1)) * n) / k) k, Nat.mul_div_mul_left _ _ hk_pos]
     have h3 : (n / (4 * A)) ^ 2 / ((4 * (B + 1)) * n) ≤ (k * k) / ((4 * (B + 1)) * n) := by
       rw [Nat.pow_two]; exact Nat.div_le_div_right (Nat.mul_le_mul hq_k hq_k)
-    have hpow_le : n / C ≤ (dSA - k - 1) / ((2 * (n * d) + k) / (k + 1)) :=
-      Nat.le_trans hdiv_base (Nat.le_trans h3 (Nat.le_trans h2 h1))
-    have hdeg_C : n / C < π.degree := by
-      have hle : n / C ≤ dSA := by dsimp only [dSA]; rw [hn_div_4A] at hnC_le_4A; omega
-      exact Nat.lt_of_le_of_lt hle hdeg_gt
+    have hpow_le := Nat.le_trans hdiv_base (Nat.le_trans h3 (Nat.le_trans h2 h1))
+    have hdeg_C : n / C < π.degree :=
+      Nat.lt_of_le_of_lt (by dsimp only [dSA]; rw [hn_div_4A] at hnC_le_4A; omega) hdeg_gt
     exact ⟨hdeg_C,
-      Nat.le_trans (Nat.pow_le_pow_right (by decide) hpow_le) htc,
-      Nat.le_trans (Nat.pow_le_pow_right (by decide) hpow_le) hsz⟩
+      Nat.le_trans (Nat.pow_le_pow_right Nat.zero_lt_two hpow_le) (sa_degree_to_size_lb hN_pos E_sa hk π),
+      Nat.le_trans (Nat.pow_le_pow_right Nat.zero_lt_two hpow_le) (sa_degree_to_saSize_lb hN_pos E_sa hk π)⟩
   · -- 4. `SoS` degree & size LB via `Atserias–Hakoniemi`
     intro π
     have hdeg_gt : D < π.degree := by
-      by_contra hle
-      exact sos_sound_via_pseudoExpectation E π (Nat.le_of_not_lt hle)
-    have hquad := sos_degree_to_monomial_size_lb_quad (n := n * d) (D := D)
-      hN_pos (by omega) E π
-    have hq_D : n / (4 * A) ≤ (D - 2) / 4 := by rw [hn_div_4A]; omega
+      by_contra hle; exact sos_sound_via_pseudoExpectation E π (Nat.le_of_not_lt hle)
     have hden_le : 2 * (n * d + D) ≤ (4 * (B + 1)) * n := by
-      calc 2 * (n * d + D) ≤ 2 * (B * n + n) := Nat.mul_le_mul_left 2 (Nat.add_le_add hN_le hD_ub)
-        _ ≤ 4 * (B * n + n) := by omega
-        _ = (4 * (B + 1)) * n := by ring
+      have : 2 * (n * d + D) ≤ 4 * (B * n + n) := by
+        have := Nat.add_le_add hN_le hD_ub; omega
+      rwa [← Nat.add_one_mul, ← Nat.mul_assoc] at this
     have hpow_le : n / C ≤ ((D - 2) / 4) ^ 2 / (2 * (n * d + D)) :=
-      Nat.le_trans hdiv_base
-        (Nat.le_trans (Nat.div_le_div_left hden_le (by omega))
-          (Nat.div_le_div_right (Nat.pow_le_pow_left hq_D 2)))
+      Nat.le_trans hdiv_base (Nat.le_trans (Nat.div_le_div_left hden_le (by omega))
+        (Nat.div_le_div_right (Nat.pow_le_pow_left (by rw [hn_div_4A]; omega) 2)))
     have hmono : 2 ^ (n / C) ≤ π.monomialSize :=
-      Nat.le_trans (Nat.pow_le_pow_right (by decide) hpow_le) hquad
-    have hdeg_C : n / C < π.degree := by
-      have hle : n / C ≤ D := by rw [hn_div_4A] at hnC_le_4A; omega
-      exact Nat.lt_of_le_of_lt hle hdeg_gt
-    exact ⟨hdeg_C, hmono, Nat.le_trans hmono (SoSProof.monomialSize_le_size π)⟩
+      Nat.le_trans (Nat.pow_le_pow_right Nat.zero_lt_two hpow_le)
+        (sos_degree_to_monomial_size_lb_quad (n := n * d) (D := D) hN_pos (by omega) E π)
+    exact ⟨Nat.lt_of_le_of_lt (by rw [hn_div_4A] at hnC_le_4A; omega) hdeg_gt, hmono,
+      Nat.le_trans hmono (SoSProof.monomialSize_le_size π)⟩
 
 /-! ## Section 1: Expander `CSP(LIN_2)` & `CSP(LIN_3)`, `QOmega` `Mod_3` `SoS`, & Unbounded Width -/
 
@@ -311,14 +276,14 @@ contradictory arity-`0` constraint `0 = 1`). -/
 def expanderMod2CSP (n : Nat) : CSPInstance (linTemplate 2 8) n :=
   if _hn : n = 0 then
     { constraints :=
-        [{ rel := linRel 2 0 ⟨1, by decide⟩
-           rel_mem := linRel_mem_linTemplate (by decide) ⟨1, by decide⟩
+        [{ rel := linRel 2 0 ⟨1, Nat.one_lt_two⟩
+           rel_mem := linRel_mem_linTemplate (Nat.zero_le 8) ⟨1, Nat.one_lt_two⟩
            scope := Fin.elim0 }] }
   else
     { constraints :=
         (List.finRange (2 * n)).map fun i =>
           let S := rowSupport (explicitExpanderMat n) i
-          let rhs : Fin 2 := if expanderMod2RHS n i then ⟨1, by decide⟩ else ⟨0, by decide⟩
+          let rhs : Fin 2 := if expanderMod2RHS n i then ⟨1, Nat.one_lt_two⟩ else ⟨0, Nat.zero_lt_two⟩
           { rel := linRel 2 S.length rhs
             rel_mem := linRel_mem_linTemplate (rowSupport_explicitExpander_le_8 n i) rhs
             scope := fun t => S[t.val] } }
@@ -335,10 +300,8 @@ private theorem finSumNat_getElem {n p : Nat} (φ : Fin n → Fin p) :
       let hd : Nat := (φ x).val
       have hmap : (List.finRange (x :: xs).length).map
             (fun t : Fin (x :: xs).length => (φ ((x :: xs).get t)).val) =
-          hd :: (List.finRange xs.length).map (fun t : Fin xs.length => (φ (xs.get t)).val) := by
-        apply List.ext_getElem
-        · simp
-        · intro k hk1 hk2
+          hd :: (List.finRange xs.length).map (fun t : Fin xs.length => (φ (xs.get t)).val) :=
+        List.ext_getElem (by simp) fun k hk1 hk2 => by
           cases k with
           | zero => simp [hd]
           | succ m => simp
@@ -377,7 +340,7 @@ theorem expanderMod2CSP_eval_iff (n : Nat) (φ : Fin n → Fin 2) :
                 intro init
                 rw [List.filter_cons, List.foldl_cons]
                 cases hM : explicitExpanderMat n i j with
-                | false => simp [hM, ih init]
+                | false => simp [ih init]
                 | true =>
                     simp only [↓reduceIte, Bool.true_and, xorList]
                     rw [← ih (xor init (decide ((φ j).val = 1)))]
@@ -396,17 +359,11 @@ theorem expanderMod2CSP_eval_iff (n : Nat) (φ : Fin n → Fin 2) :
           | cons j js ih =>
               simp only [List.map_cons, List.sum_cons, xorList]
               have hlt : (φ j).val < 2 := (φ j).isLt
-              have hmod : ((φ j).val + (js.map fun j => (φ j).val).sum) % 2 =
-                  ((φ j).val % 2 + (js.map fun j => (φ j).val).sum % 2) % 2 := Nat.add_mod _ _ 2
-              rw [hmod, ih]
+              rw [Nat.add_mod, ih]
               have hj01 : (φ j).val = 0 ∨ (φ j).val = 1 := by omega
               rcases hj01 with hval | hval
-              · have hm : (φ j).val % 2 = 0 := by rw [hval]
-                have hd : decide ((φ j).val = 1) = false := by rw [hval]; decide
-                simp only [hm, hd]; cases xorList (fun j => decide ((φ j).val = 1)) js <;> decide
-              · have hm : (φ j).val % 2 = 1 := by rw [hval]
-                have hd : decide ((φ j).val = 1) = true := by rw [hval]; decide
-                simp only [hm, hd]; cases xorList (fun j => decide ((φ j).val = 1)) js <;> decide
+              · simp [hval]; cases xorList (fun j => decide ((φ j).val = 1)) js <;> simp
+              · simp [hval]; cases xorList (fun j => decide ((φ j).val = 1)) js <;> simp
         rw [finSumNat_getElem φ S, hgen S]
       constructor
       · intro h
@@ -434,8 +391,8 @@ over `𝔽₃` (with a contradictory arity-`0` constraint `0 = 1` at `n = 0`). -
 def expanderMod3CSP (n : Nat) : CSPInstance (linTemplate 3 8) n :=
   if _hn : n = 0 then
     { constraints :=
-        [{ rel := linRel 3 0 ⟨1, by decide⟩
-           rel_mem := linRel_mem_linTemplate (by decide) ⟨1, by decide⟩
+        [{ rel := linRel 3 0 ⟨1, Nat.succ_lt_succ Nat.zero_lt_two⟩
+           rel_mem := linRel_mem_linTemplate (Nat.zero_le 8) ⟨1, Nat.succ_lt_succ Nat.zero_lt_two⟩
            scope := Fin.elim0 }] }
   else
     { constraints :=
@@ -462,19 +419,18 @@ theorem expanderMod3CSP_unsat (n : Nat) : CSPUnsat (expanderMod3CSP n) := by
         have hmat : zmodRowEval (explicitExpanderMat n) x = expanderMod3RHS n := by
           funext i
           have hc := (CSPInstance.eval_eq_true_iff _ φ).mp hev
-            _ (by simp only [expanderMod3CSP, hn0, ↓reduceDIte];
+            _ (by simp only [expanderMod3CSP, hn0, ↓reduceDIte]
                   exact List.mem_map.mpr ⟨i, List.mem_finRange i, rfl⟩)
           dsimp only [CSPConstraint.satisfiedBy, linRel] at hc
           have hmod := of_decide_eq_true hc
           let S := rowSupport (explicitExpanderMat n) i
-          have hfin_eq := finSumNat_getElem φ S
           have hz_sum : ∀ l : List (Fin n),
               (l.map fun j => ((φ j).val : ZMod 3)).sum = ((l.map fun j => (φ j).val).sum : ZMod 3) := by
             intro l; induction l with
             | nil => simp
             | cons j js ih => simp [ih]
           dsimp only [zmodRowEval, x]
-          rw [hz_sum S, ← hfin_eq]
+          rw [hz_sum S, ← finSumNat_getElem φ S]
           apply ZMod.val_injective 3
           rw [ZMod.val_natCast, hmod]
         have h1 := zmodInner_rowEval_eq_colEval (explicitExpanderMat n) (expanderMod3Dual n) x
@@ -508,7 +464,7 @@ private theorem substMonoQML_maxDeg_le {M N B : Nat} (P : Fin N → QMLPoly M)
       simp only [List.foldr_cons, List.length_cons]
       have hmul := QMLPoly.maxDeg_mul_le (P v) (vs.foldr (fun v acc => (P v).mul acc) (QMLPoly.one M))
       have hv := hB v
-      have hmul_eq : B * (vs.length + 1) = B * vs.length + B := by ring
+      have hmul_eq : B * (vs.length + 1) = B * vs.length + B := Nat.mul_succ B vs.length
       omega
 
 /-- Degree bound for `substQML P q` under a degree-`≤ B` substitution `P`. -/
@@ -620,10 +576,9 @@ noncomputable def pullbackSoSPseudoExpectation {M N D B : Nat} {F_base : CNF M} 
     refine E.sq_nonneg (substQML P q) ?_
     have h1 := substQML_maxDeg_le P hB q
     have hmul : 2 * (B * q.maxDeg) ≤ D := by
-      have hdiv : B * (D / B) ≤ D := Nat.mul_div_le D B
-      calc 2 * (B * q.maxDeg) = B * (2 * q.maxDeg) := by ring
+      calc 2 * (B * q.maxDeg) = B * (2 * q.maxDeg) := Nat.mul_left_comm 2 B q.maxDeg
         _ ≤ B * (D / B) := Nat.mul_le_mul_left B hq
-        _ ≤ D := hdiv
+        _ ≤ D := Nat.mul_div_le D B
     omega
   axiom_nonneg c hc r hr := by
     rw [evalLinearQ_substQML_eq]
@@ -637,13 +592,113 @@ noncomputable def pullbackSoSPseudoExpectation {M N D B : Nat} {F_base : CNF M} 
 
 private theorem map_finRange_lit_zipWith {n : Nat} :
     ∀ (vs : List (Fin n)) (g : Fin vs.length → Bool),
-      (List.finRange vs.length).map (fun k => (⟨vs[k.val], g k⟩ : Lit n)) =
+      (List.finRange vs.length).map (fun k => (⟨vs[k.val]'k.isLt, g k⟩ : Lit n)) =
         List.zipWith Lit.mk vs ((List.finRange vs.length).map g) := by
   intro vs g
-  apply List.ext_getElem
-  · simp
-  · intro k hk1 hk2
-    simp
+  exact List.ext_getElem (by simp) fun k hk1 hk2 => by simp
+
+private theorem mod2_parityClauses_mem {n : Nat} (S : List (Fin n)) (τ : Fin S.length → Fin 2)
+    (tgt : Bool) (hτ_ne : (finSumNat τ % 2 == if tgt then 1 else 0) = false) :
+    ((List.finRange S.length).map fun k => (⟨S[k.val]'k.isLt, decide ((τ k).val = 0)⟩ : Lit n)) ∈
+      parityClausesAux S tgt := by
+  have hmem_aux : ∀ (vs : List (Fin n)) (signs : List Bool) (t : Bool),
+      vs.length = signs.length →
+      (signs.count false % 2 == if t then 1 else 0) = false →
+      List.zipWith Lit.mk vs signs ∈ parityClausesAux vs t := by
+    intro vs
+    induction vs with
+    | nil =>
+        intro signs t hlen hpar
+        cases signs with
+        | nil => cases t <;> simp [parityClausesAux] at hpar ⊢
+        | cons _ _ => simp at hlen
+    | cons v rest ih =>
+        intro signs t hlen hpar
+        cases signs with
+        | nil => simp at hlen
+        | cons s ss =>
+            dsimp only [List.zipWith, parityClausesAux]
+            rw [List.mem_append, List.mem_map, List.mem_map]
+            cases s with
+            | false =>
+                left
+                refine ⟨List.zipWith Lit.mk rest ss, ih ss (!t) (by simpa using hlen) ?_, rfl⟩
+                simp only [List.count_cons, beq_self_eq_true, ↓reduceIte] at hpar
+                cases t <;> simp at hpar ⊢ <;> omega
+            | true =>
+                right
+                refine ⟨List.zipWith Lit.mk rest ss, ih ss t (by simpa using hlen) ?_, rfl⟩
+                simp only [List.count_cons, show (true == false) = false by rfl,
+                  Bool.false_eq_true, ↓reduceIte] at hpar
+                exact hpar
+  let signs : List Bool := (List.finRange S.length).map fun k => decide ((τ k).val = 0)
+  rw [map_finRange_lit_zipWith S (fun k => decide ((τ k).val = 0))]
+  refine hmem_aux S signs tgt ((List.length_map _).trans List.length_finRange).symm ?_
+  have hcnt : signs.count false = finSumNat τ := by
+    dsimp only [signs, finSumNat]
+    have hgen : ∀ l : List (Fin S.length),
+        (l.map fun k => decide ((τ k).val = 0)).count false = (l.map fun k => (τ k).val).sum := by
+      intro l; induction l with
+      | nil => rfl
+      | cons x ks ih =>
+          dsimp only [List.map]
+          simp only [List.count_cons, List.sum_cons, ih]
+          have hlt : (τ x).val < 2 := (τ x).isLt
+          have h01 : (τ x).val = 0 ∨ (τ x).val = 1 := by omega
+          rcases h01 with h0 | h1
+          · simp [h0]
+          · simp [h1]; omega
+    exact hgen (List.finRange S.length)
+  rwa [hcnt]
+
+private theorem mod2_forb_clause_equiv {n : Nat} (P : Fin (n * 2) → QMLPoly n)
+    (hbool : ∀ v a, (P v).evalQ a = 0 ∨ (P v).evalQ a = 1)
+    (hphi : ∀ (a : Assignment n) (j : Fin n) (b : Fin 2),
+      decide ((P (homVar j b)).evalQ a = 1) = decide (b.val = if a j then 1 else 0))
+    (S : List (Fin n)) (τ : Fin S.length → Fin 2) :
+    (substQML P (QMLPoly.ofClause
+      (((List.finRange S.length).map fun i_1 => (S[i_1.val]'i_1.isLt, τ i_1)).map
+        fun p => (⟨homVar p.1 p.2, false⟩ : Lit (n * 2))))).Equiv
+      (QMLPoly.ofClause ((List.finRange S.length).map fun k =>
+        (⟨S[k.val]'k.isLt, decide ((τ k).val = 0)⟩ : Lit n))) := by
+  apply qmlPoly_equiv_of_evalQ_eq
+  intro a
+  rw [evalQ_substQML P hbool]
+  dsimp only [QMLPoly.ofClause]
+  rw [QMLPoly.evalQ_ofMLPoly, QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq,
+    SheraliAdamsCore.clausePoly_eval_eq]
+  refine congrArg (fun x : Int => ((x - 1 : Int) : ℚ)) ?_
+  have hc_lits : (((List.finRange S.length).map fun i_1 => (S[i_1.val]'i_1.isLt, τ i_1)).map
+      fun p => (⟨homVar p.1 p.2, false⟩ : Lit (n * 2))) =
+      (List.finRange S.length).map fun k => (⟨homVar (S[k.val]'k.isLt) (τ k), false⟩ : Lit (n * 2)) :=
+    List.map_map.trans (List.map_congr_left fun _ _ => rfl)
+  rw [hc_lits]
+  dsimp only [ThresholdAndNaturalProofsFrontier.intSum]
+  have hfold : ∀ (l : List (Fin S.length)) (init : Int),
+      (l.map fun k => (⟨homVar (S[k.val]'k.isLt) (τ k), false⟩ : Lit (n * 2))).foldl
+        (fun acc l₀ => acc + if l₀.eval (fun v => decide ((P v).evalQ a = 1)) = true
+          then 1 else 0) init =
+      (l.map fun k => (⟨S[k.val]'k.isLt, decide ((τ k).val = 0)⟩ : Lit n)).foldl
+        (fun acc l₀ => acc + if l₀.eval a = true then 1 else 0) init := by
+    intro l
+    induction l with
+    | nil => intro init; rfl
+    | cons x ks ih =>
+        intro init
+        have hlt_eq : (⟨homVar (S[x.val]'x.isLt) (τ x), false⟩ : Lit (n * 2)).eval
+            (fun v => decide ((P v).evalQ a = 1)) =
+            (⟨S[x.val]'x.isLt, decide ((τ x).val = 0)⟩ : Lit n).eval a := by
+          have hpk := hphi a (S[x.val]'x.isLt) (τ x)
+          simp only [Lit.eval, hpk]
+          have hlt : (τ x).val < 2 := (τ x).isLt
+          have h01 : (τ x).val = 0 ∨ (τ x).val = 1 := by omega
+          rcases h01 with h0 | h1
+          · rw [h0]; cases ha : a (S[x.val]'x.isLt) <;> rfl
+          · rw [h1]; cases ha : a (S[x.val]'x.isLt) <;> rfl
+        dsimp only [List.map, List.foldl]
+        rw [hlt_eq]
+        exact ih _
+  exact hfold (List.finRange S.length) 0
 
 /-- Concrete `SoSPseudoExpectation` for `cspToCNF (expanderMod2CSP n)` (`n ≥ 12080`) of degree
 `2 * ((n / 604 - 1) / 2) - 16`, pulled back from `explicitExpander_sos_pseudoExpectation` via the
@@ -652,7 +707,7 @@ noncomputable def expanderMod2CSP_sos_pseudoExpectation (n : Nat) (hn : 12080 �
     SoSPseudoExpectation (2 * ((n / 604 - 1) / 2) - 16) (cspToCNF (expanderMod2CSP n)) := by
   let E := explicitExpander_sos_pseudoExpectation n hn (expanderMod2RHS n)
   let P : Fin (n * 2) → QMLPoly n := fun w =>
-    let jv := decodeHomVar (by decide : 0 < 2) w
+    let jv := decodeHomVar Nat.zero_lt_two w
     if jv.2.val = 0 then QMLPoly.ofLit ⟨jv.1, false⟩ else QMLPoly.ofLit ⟨jv.1, true⟩
   have hP1 : ∀ w, (P w).maxDeg ≤ 1 := fun w => by
     dsimp only [P]; split_ifs <;> exact QMLPoly.maxDeg_ofLit_le _
@@ -676,13 +731,11 @@ noncomputable def expanderMod2CSP_sos_pseudoExpectation (n : Nat) (hn : 12080 �
       intro a; rw [QMLPoly.evalQ_mul, h0 a, mul_zero, QMLPoly.evalQ_zero]
     rw [evalLinearQ_eq_of_equiv _ heq, evalLinearQ_zero]
   have hdec_val : ∀ (j : Fin n) (a : Assignment n),
-      (P (cspVar j ⟨0, by decide⟩)).evalQ a = (if a j then 0 else 1) ∧
-      (P (cspVar j ⟨1, by decide⟩)).evalQ a = (if a j then 1 else 0) := by
+      (P (cspVar j ⟨0, Nat.zero_lt_two⟩)).evalQ a = (if a j then 0 else 1) ∧
+      (P (cspVar j ⟨1, Nat.one_lt_two⟩)).evalQ a = (if a j then 1 else 0) := by
     intro j a
-    have h0 : decodeHomVar (by decide : 0 < 2) (cspVar j ⟨0, by decide⟩) = (j, ⟨0, by decide⟩) :=
-      decodeHomVar_cspVar (by decide) j ⟨0, by decide⟩
-    have h1 : decodeHomVar (by decide : 0 < 2) (cspVar j ⟨1, by decide⟩) = (j, ⟨1, by decide⟩) :=
-      decodeHomVar_cspVar (by decide) j ⟨1, by decide⟩
+    have h0 := decodeHomVar_cspVar Nat.zero_lt_two j ⟨0, Nat.zero_lt_two⟩
+    have h1 := decodeHomVar_cspVar Nat.zero_lt_two j ⟨1, Nat.one_lt_two⟩
     dsimp only [P]
     rw [h0, h1]
     simp only [↓reduceIte, show ((1 : Nat) = 0) ↔ False by decide,
@@ -692,51 +745,59 @@ noncomputable def expanderMod2CSP_sos_pseudoExpectation (n : Nat) (hn : 12080 �
       decide ((P (homVar j b)).evalQ a = 1) = decide (b.val = if a j then 1 else 0) := by
     intro a j b
     have hdv := hdec_val j a
-    fin_cases b
-    · rw [show homVar j ⟨0, by decide⟩ = cspVar j ⟨0, by decide⟩ from rfl, hdv.1]
-      cases a j <;> decide
-    · rw [show homVar j ⟨1, by decide⟩ = cspVar j ⟨1, by decide⟩ from rfl, hdv.2]
-      cases a j <;> decide
+    have hb01 : b.val = 0 ∨ b.val = 1 := by have := b.isLt; omega
+    rcases hb01 with hb | hb
+    · have hbeq : b = ⟨0, Nat.zero_lt_two⟩ := Fin.ext hb
+      rw [hbeq, show homVar j ⟨0, Nat.zero_lt_two⟩ = cspVar j ⟨0, Nat.zero_lt_two⟩ from rfl, hdv.1]
+      cases a j <;> rfl
+    · have hbeq : b = ⟨1, Nat.one_lt_two⟩ := Fin.ext hb
+      rw [hbeq, show homVar j ⟨1, Nat.one_lt_two⟩ = cspVar j ⟨1, Nat.one_lt_two⟩ from rfl, hdv.2]
+      cases a j <;> rfl
   dsimp only [cspToCNF, homCNF] at hc
   rcases List.mem_append.mp hc with hdom_uniq | hforb
   · rcases List.mem_append.mp hdom_uniq with hdom | huniq
-    · -- Domain clause `[+x_{j, 0}, +x_{j, 1}]` evaluates to `0` everywhere!
-      obtain ⟨j, _, rfl⟩ := List.mem_map.mp hdom
+    · obtain ⟨j, _, rfl⟩ := List.mem_map.mp hdom
       apply hzero_case
       intro a
       rw [evalQ_substQML P hPbool]
-      have hfr2 : List.finRange 2 = [⟨0, by decide⟩, ⟨1, by decide⟩] := by decide
+      have hfr2 : List.finRange 2 = [⟨0, Nat.zero_lt_two⟩, ⟨1, Nat.one_lt_two⟩] := rfl
       rw [hfr2]
       dsimp only [QMLPoly.ofClause]
       rw [QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq]
-      have h0 := hphi_eq a j ⟨0, by decide⟩
-      have h1 := hphi_eq a j ⟨1, by decide⟩
+      have h0 := hphi_eq a j ⟨0, Nat.zero_lt_two⟩
+      have h1 := hphi_eq a j ⟨1, Nat.one_lt_two⟩
       simp only [List.map_cons, List.map_nil, ThresholdAndNaturalProofsFrontier.intSum,
         List.foldl_cons, List.foldl_nil, Lit.eval, beq_iff_eq, h0, h1]
-      cases a j <;> norm_num
-    · -- Uniqueness clause `[¬x_{j, a₀}, ¬x_{j, b₀}]` (`a₀ ≠ b₀` in `Fin 2`) evaluates to `0`!
-      obtain ⟨j, _, hj⟩ := List.mem_flatMap.mp huniq
+      cases a j <;> simp
+    · obtain ⟨j, _, hj⟩ := List.mem_flatMap.mp huniq
       obtain ⟨a₀, _, ha₀⟩ := List.mem_flatMap.mp hj
       obtain ⟨b₀, hb₀_f, rfl⟩ := List.mem_map.mp ha₀
       have hne : a₀ ≠ b₀ := of_decide_eq_true (List.mem_filter.mp hb₀_f).2
       apply hzero_case
       intro a
       rw [evalQ_substQML P hPbool]
-      have h0 := hphi_eq a j ⟨0, by decide⟩
-      have h1 := hphi_eq a j ⟨1, by decide⟩
+      have h0 := hphi_eq a j ⟨0, Nat.zero_lt_two⟩
+      have h1 := hphi_eq a j ⟨1, Nat.one_lt_two⟩
       dsimp only [QMLPoly.ofClause]
       rw [QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq]
-      fin_cases a₀ <;> fin_cases b₀
-      · exact absurd rfl hne
-      · simp only [ThresholdAndNaturalProofsFrontier.intSum, List.foldl_cons, List.foldl_nil,
+      have ha01 : a₀.val = 0 ∨ a₀.val = 1 := by have := a₀.isLt; omega
+      have hb01 : b₀.val = 0 ∨ b₀.val = 1 := by have := b₀.isLt; omega
+      rcases ha01 with ha0 | ha0 <;> rcases hb01 with hb0 | hb0
+      · exact absurd (Fin.ext (ha0.trans hb0.symm)) hne
+      · have ha0' : a₀ = ⟨0, Nat.zero_lt_two⟩ := Fin.ext ha0
+        have hb0' : b₀ = ⟨1, Nat.one_lt_two⟩ := Fin.ext hb0
+        rw [ha0', hb0']
+        simp only [ThresholdAndNaturalProofsFrontier.intSum, List.foldl_cons, List.foldl_nil,
           Lit.eval, beq_iff_eq, h0, h1]
-        cases a j <;> norm_num
-      · simp only [ThresholdAndNaturalProofsFrontier.intSum, List.foldl_cons, List.foldl_nil,
+        cases a j <;> simp
+      · have ha0' : a₀ = ⟨1, Nat.one_lt_two⟩ := Fin.ext ha0
+        have hb0' : b₀ = ⟨0, Nat.zero_lt_two⟩ := Fin.ext hb0
+        rw [ha0', hb0']
+        simp only [ThresholdAndNaturalProofsFrontier.intSum, List.foldl_cons, List.foldl_nil,
           Lit.eval, beq_iff_eq, h0, h1]
-        cases a j <;> norm_num
-      · exact absurd rfl hne
-  · -- Forbidden-tuple clause of row `i`: equals `QMLPoly.ofClause c'` for a clause `c'` of `f2LinearSystemCNF`!
-    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hforb
+        cases a j <;> simp
+      · exact absurd (Fin.ext (ha0.trans hb0.symm)) hne
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hforb
     dsimp only [cspToRelHom] at ht
     obtain ⟨con, hcon, ht_con⟩ := List.mem_flatMap.mp ht
     have hn0 : n ≠ 0 := by omega
@@ -744,11 +805,12 @@ noncomputable def expanderMod2CSP_sos_pseudoExpectation (n : Nat) (hn : 12080 �
     obtain ⟨i, _, rfl⟩ := List.mem_map.mp hcon
     obtain ⟨τ, hτ_f, rfl⟩ := List.mem_map.mp ht_con
     let S := rowSupport (explicitExpanderMat n) i
-    let cl : Clause (n * 2) := (((List.finRange S.length).map fun i_1 => (S[i_1.val], τ i_1)).map
+    let cl : Clause (n * 2) := (((List.finRange S.length).map fun i_1 => (S[i_1.val]'i_1.isLt, τ i_1)).map
       fun p => (⟨homVar p.1 p.2, false⟩ : Lit (n * 2)))
     let c' : Clause n := (List.finRange S.length).map fun k =>
-      ⟨S[k.val], decide ((τ k).val = 0)⟩
-    have hτ_false : (linRel 2 S.length (if expanderMod2RHS n i then ⟨1, by decide⟩ else ⟨0, by decide⟩)).holds τ =
+      ⟨S[k.val]'k.isLt, decide ((τ k).val = 0)⟩
+    have hτ_false : (linRel 2 S.length
+        (if expanderMod2RHS n i then ⟨1, Nat.one_lt_two⟩ else ⟨0, Nat.zero_lt_two⟩)).holds τ =
         false := by
       have hb := (List.mem_filter.mp hτ_f).2
       cases hr' : (linRel 2 S.length _).holds τ with
@@ -756,118 +818,20 @@ noncomputable def expanderMod2CSP_sos_pseudoExpectation (n : Nat) (hn : 12080 �
       | true => rw [hr'] at hb; cases hb
     have hc'_in : c' ∈ f2LinearSystemCNF (explicitExpanderMat n) (expanderMod2RHS n) := by
       rw [f2LinearSystemCNF, List.mem_flatMap]
-      refine ⟨i, List.mem_finRange i, ?_⟩
-      -- Every parity clause of length `S.length` with wrong parity belongs to `parityClausesAux S (b i)`!
-      have hmem_aux : ∀ (vs : List (Fin n)) (signs : List Bool) (tgt : Bool),
-          vs.length = signs.length →
-          (signs.count false % 2 == if tgt then 1 else 0) = false →
-          List.zipWith Lit.mk vs signs ∈ parityClausesAux vs tgt := by
-        intro vs
-        induction vs with
-        | nil =>
-            intro signs tgt hlen hpar
-            cases signs with
-            | nil =>
-                cases tgt <;> simp [parityClausesAux] at hpar ⊢
-            | cons _ _ => simp at hlen
-        | cons v rest ih =>
-            intro signs tgt hlen hpar
-            cases signs with
-            | nil => simp at hlen
-            | cons s ss =>
-                dsimp only [List.zipWith, parityClausesAux]
-                rw [List.mem_append, List.mem_map, List.mem_map]
-                cases s with
-                | false =>
-                    left
-                    refine ⟨List.zipWith Lit.mk rest ss, ih ss (!tgt) (by simpa using hlen) ?_, rfl⟩
-                    simp only [List.count_cons, beq_self_eq_true, ↓reduceIte] at hpar
-                    cases tgt <;> simp at hpar ⊢ <;> omega
-                | true =>
-                    right
-                    refine ⟨List.zipWith Lit.mk rest ss, ih ss tgt (by simpa using hlen) ?_, rfl⟩
-                    simp only [List.count_cons, show (true == false) = false by decide,
-                      Bool.false_eq_true, ↓reduceIte] at hpar
-                    exact hpar
-      let signs : List Bool := (List.finRange S.length).map fun k => decide ((τ k).val = 0)
-      have hc'_zip : c' = List.zipWith Lit.mk S signs :=
-        map_finRange_lit_zipWith S (fun k => decide ((τ k).val = 0))
-      rw [hc'_zip]
-      refine hmem_aux S signs (expanderMod2RHS n i) ?_ ?_
-      · dsimp only [signs]; exact ((List.length_map _).trans List.length_finRange).symm
-      have hcnt : signs.count false = finSumNat τ := by
-        dsimp only [signs, finSumNat]
-        have hgen : ∀ l : List (Fin S.length),
-            (l.map fun k => decide ((τ k).val = 0)).count false = (l.map fun k => (τ k).val).sum := by
-          intro l
-          induction l with
-          | nil => rfl
-          | cons x ks ih =>
-              dsimp only [List.map]
-              simp only [List.count_cons, List.sum_cons, ih]
-              have hlt : (τ x).val < 2 := (τ x).isLt
-              have h01 : (τ x).val = 0 ∨ (τ x).val = 1 := by omega
-              rcases h01 with h0 | h1
-              · have h0' : (τ x : Nat) = 0 := h0
-                simp [h0']
-              · have h1' : (τ x : Nat) = 1 := h1
-                simp [h1']; omega
-        exact hgen (List.finRange S.length)
-      rw [hcnt]
+      refine ⟨i, List.mem_finRange i, mod2_parityClauses_mem S τ (expanderMod2RHS n i) ?_⟩
       dsimp only [linRel] at hτ_false
       rw [decide_eq_false_iff_not] at hτ_false
-      by_cases hbi : expanderMod2RHS n i = true
-      · simp only [hbi, ↓reduceIte] at hτ_false ⊢
-        rw [beq_eq_false_iff_ne]
-        exact hτ_false
-      · have hbf : expanderMod2RHS n i = false := Bool.eq_false_iff.mpr hbi
-        simp only [hbf, Bool.false_eq_true, ↓reduceIte] at hτ_false ⊢
-        rw [beq_eq_false_iff_ne]
-        exact hτ_false
-    have heq_cl : (substQML P (QMLPoly.ofClause cl)).Equiv (QMLPoly.ofClause c') := by
-      apply qmlPoly_equiv_of_evalQ_eq
-      intro a
-      rw [evalQ_substQML P hPbool]
-      dsimp only [QMLPoly.ofClause]
-      rw [QMLPoly.evalQ_ofMLPoly, QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq,
-        SheraliAdamsCore.clausePoly_eval_eq]
-      congr 1; congr 1
-      have hc_lits : cl = (List.finRange S.length).map fun k =>
-          (⟨homVar S[k.val] (τ k), false⟩ : Lit (n * 2)) :=
-        List.map_map.trans (List.map_congr_left fun _ _ => rfl)
-      rw [hc_lits]
-      dsimp only [c', ThresholdAndNaturalProofsFrontier.intSum]
-      have hfold : ∀ (l : List (Fin S.length)) (init : Int),
-          (l.map fun k => (⟨homVar S[k.val] (τ k), false⟩ : Lit (n * 2))).foldl
-            (fun acc l₀ => acc + if l₀.eval (fun v => decide ((P v).evalQ a = 1)) = true
-              then 1 else 0) init =
-          (l.map fun k => (⟨S[k.val], decide ((τ k).val = 0)⟩ : Lit n)).foldl
-            (fun acc l₀ => acc + if l₀.eval a = true then 1 else 0) init := by
-        intro l
-        induction l with
-        | nil => intro init; rfl
-        | cons x ks ih =>
-            intro init
-            have hlt_eq : (⟨homVar S[x.val] (τ x), false⟩ : Lit (n * 2)).eval
-                (fun v => decide ((P v).evalQ a = 1)) =
-                (⟨S[x.val], decide ((τ x).val = 0)⟩ : Lit n).eval a := by
-              have hpk := hphi_eq a S[x.val] (τ x)
-              simp only [Lit.eval, beq_iff_eq, hpk]
-              have hlt : (τ x).val < 2 := (τ x).isLt
-              have h01 : (τ x).val = 0 ∨ (τ x).val = 1 := by omega
-              rcases h01 with h0 | h1
-              · rw [h0]; cases ha : a S[x.val] <;> decide
-              · rw [h1]; cases ha : a S[x.val] <;> decide
-            dsimp only [List.map, List.foldl]
-            rw [hlt_eq]
-            exact ih _
-      exact hfold (List.finRange S.length) 0
+      cases hbi : expanderMod2RHS n i <;> simp only [hbi, ↓reduceIte, Bool.false_eq_true] at hτ_false ⊢ <;>
+        exact beq_eq_false_iff_ne.mpr hτ_false
+    have heq_cl := mod2_forb_clause_equiv P hPbool hphi_eq S τ
     have heq_prod : (((substQML P r).mul (substQML P r)).mul
         (substQML P (QMLPoly.ofClause cl))).Equiv
         (((substQML P r).mul (substQML P r)).mul (QMLPoly.ofClause c')) := by
       apply qmlPoly_equiv_of_evalQ_eq
       intro a
-      simp only [QMLPoly.evalQ_mul, QMLPoly.evalQ_eq_of_equiv heq_cl a]
+      simp only [QMLPoly.evalQ_mul]
+      exact congrArg (((substQML P r).evalQ a * (substQML P r).evalQ a) * ·)
+        (QMLPoly.evalQ_eq_of_equiv heq_cl a)
     change 0 ≤ evalLinearQ E.mono (((substQML P r).mul (substQML P r)).mul (substQML P (QMLPoly.ofClause cl)))
     rw [evalLinearQ_eq_of_equiv _ heq_prod]
     refine E.axiom_nonneg c' hc'_in (substQML P r) ?_
@@ -883,12 +847,9 @@ noncomputable def expanderMod2CSP_sos_pseudoExpectation (n : Nat) (hn : 12080 �
       · have h2 : cl = [] := by
           rw [← List.length_eq_zero_iff, ← hcl_eq, List.length_eq_zero_iff]; exact hc0
         simp [hc0, h2]
-      · have h2 : cl ≠ [] := by
-          intro hnil
-          apply hc0
-          rw [← List.length_eq_zero_iff, hcl_eq, hnil]; rfl
+      · have h2 : cl ≠ [] := fun hnil => hc0 (by rw [← List.length_eq_zero_iff, hcl_eq, hnil]; rfl)
         simp [hc0, h2]
-    have hr_deg : 2 * r.maxDeg + clauseAxDeg cl ≤ 2 * ((n / 604 - 1) / 2) - 16 := by assumption
+    have hr_deg : 2 * r.maxDeg + clauseAxDeg cl ≤ 2 * ((n / 604 - 1) / 2) - 16 := hr
     rw [hax_eq]
     omega
 
@@ -922,35 +883,32 @@ private instance : CommRing QOmega where
   sub x y := QOmega.add x (QOmega.neg y)
   mul := QOmega.mul
   add_assoc a b c := by
-    cases a; cases b; cases c; change QOmega.add (QOmega.add _ _) _ = QOmega.add _ (QOmega.add _ _)
-    ext <;> dsimp [QOmega.add] <;> ring
+    cases a; cases b; cases c
+    ext <;> exact add_assoc _ _ _
   zero_add a := by
-    cases a; change QOmega.add QOmega.zero _ = _
-    ext <;> dsimp [QOmega.add, QOmega.zero] <;> ring
+    cases a; ext <;> exact zero_add _
   add_zero a := by
-    cases a; change QOmega.add _ QOmega.zero = _
-    ext <;> dsimp [QOmega.add, QOmega.zero] <;> ring
+    cases a; ext <;> exact add_zero _
   add_comm a b := by
-    cases a; cases b; change QOmega.add _ _ = QOmega.add _ _
-    ext <;> dsimp [QOmega.add] <;> ring
+    cases a; cases b; ext <;> exact add_comm _ _
   neg_add_cancel a := by
-    cases a; change QOmega.add (QOmega.neg _) _ = QOmega.zero
-    ext <;> dsimp [QOmega.add, QOmega.neg, QOmega.zero] <;> ring
+    cases a; ext <;> exact neg_add_cancel _
   sub_eq_add_neg _ _ := rfl
   nsmul := fun n x => ⟨(n : ℚ) * x.re, (n : ℚ) * x.im⟩
   nsmul_zero := by intro x; ext <;> change ((0 : Nat) : ℚ) * _ = (0 : ℚ) <;> simp
   nsmul_succ := by
     intro n x; ext <;> change ((n + 1 : Nat) : ℚ) * _ = ((n : Nat) : ℚ) * _ + _ <;>
-      simp only [Nat.cast_add, Nat.cast_one] <;> ring
+      simp only [Nat.cast_add, Nat.cast_one, add_mul, one_mul]
   zsmul := fun n x => ⟨(n : ℚ) * x.re, (n : ℚ) * x.im⟩
   zsmul_zero' := by intro x; ext <;> change ((0 : Int) : ℚ) * _ = (0 : ℚ) <;> simp
   zsmul_succ' := by
     intro n x; ext <;>
       change ((Int.ofNat n.succ : Int) : ℚ) * _ = ((Int.ofNat n : Int) : ℚ) * _ + _ <;>
-      simp only [Int.ofNat_eq_natCast, Nat.cast_succ, Int.cast_add, Int.cast_one, Int.cast_natCast] <;> ring
+      simp only [Int.ofNat_eq_natCast, Nat.cast_succ, Int.cast_add, Int.cast_one, Int.cast_natCast,
+        add_mul, one_mul]
   zsmul_neg' := by
     intro n x; ext <;> change ((Int.negSucc n : ℚ) * _) = -(((n.succ : Nat) : ℚ) * _) <;>
-      push_cast <;> ring
+      push_cast <;> exact neg_mul _ _
   mul_assoc a b c := by
     cases a; cases b; cases c; change QOmega.mul (QOmega.mul _ _) _ = QOmega.mul _ (QOmega.mul _ _)
     ext <;> dsimp [QOmega.mul] <;> ring
@@ -971,10 +929,10 @@ private instance : CommRing QOmega where
     ext <;> dsimp [QOmega.mul, QOmega.add] <;> ring
   zero_mul a := by
     cases a; change QOmega.mul QOmega.zero _ = QOmega.zero
-    ext <;> dsimp [QOmega.mul, QOmega.zero] <;> ring
+    ext <;> simp [QOmega.mul, QOmega.zero]
   mul_zero a := by
     cases a; change QOmega.mul _ QOmega.zero = QOmega.zero
-    ext <;> dsimp [QOmega.mul, QOmega.zero] <;> ring
+    ext <;> simp [QOmega.mul, QOmega.zero]
 
 @[simp] private theorem qomega_zero_re : (0 : QOmega).re = 0 := rfl
 @[simp] private theorem qomega_zero_im : (0 : QOmega).im = 0 := rfl
@@ -1016,7 +974,7 @@ private theorem qomega_conj_mul (x y : QOmega) : (x * y).conj = x.conj * y.conj 
 private theorem qomega_conj_sum {ι : Type*} (s : Finset ι) (f : ι → QOmega) :
     (∑ i ∈ s, f i).conj = ∑ i ∈ s, (f i).conj := by
   induction s using Finset.induction with
-  | empty => ext <;> change _ = (0 : ℚ) <;> simp [QOmega.conj, Zero.zero, QOmega.zero]
+  | empty => ext <;> change _ = (0 : ℚ) <;> simp [QOmega.conj]
   | @insert a t ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, qomega_conj_add, ih]
 
 private theorem qomega_re_sum {ι : Type*} (s : Finset ι) (f : ι → QOmega) :
@@ -1084,9 +1042,7 @@ private theorem sum_omegaPow_mul (c : ZMod 3) :
   rw [huniv, h12]
   rcases zmod3_cases_m3 c with rfl | rfl | rfl
   · simp only [↓reduceIte, zero_mul, omegaPow, hv0]
-    ext
-    · simp; norm_num
-    · simp
+    ext <;> simp; norm_num
   · have hne : (1 : ZMod 3) ≠ 0 := by decide
     simp only [hne, ↓reduceIte, one_mul, mul_zero, omegaPow, hv0, hv1, hv2]
     ext <;> simp
@@ -1193,6 +1149,12 @@ private theorem boundary_zmod3ColSum_wt_lb {m n r c : Nat} {M : F2Matrix m n}
 private def enc3 {n : Nat} (a : Fin n → ZMod 3) : Assignment (n * 3) :=
   encodeCSPAssign (d := 3) (fun j => ⟨(a j).val, ZMod.val_lt (a j)⟩)
 
+private theorem mod3_enc3_homVar {n : Nat} (a : Fin n → ZMod 3) (j : Fin n) (v : Fin 3) :
+    enc3 a (homVar j v) = decide ((⟨(a j).val, ZMod.val_lt (a j)⟩ : Fin 3) = v) := by
+  dsimp only [enc3, encodeCSPAssign]
+  simp only [Nat.zero_lt_succ, ↓reduceDIte]
+  rw [show homVar j v = cspVar j v from rfl, decodeHomVar_cspVar]
+
 private def chi3 {n : Nat} (V a : Fin n → ZMod 3) : QOmega :=
   omegaPow (zmod3Dot V a)
 
@@ -1217,7 +1179,7 @@ private theorem sum_chi3_ortho {n : Nat} (V : Fin n → ZMod 3) :
   | zero =>
       have hV : V = fun _ => 0 := funext fun j => Fin.elim0 j
       subst hV
-      simp [chi3, zmod3Dot, omegaPow, QOmega.ofQ, One.one, QOmega.one]
+      simp [chi3, zmod3Dot, omegaPow, QOmega.ofQ]
   | succ n ih =>
       let e : (ZMod 3 × (Fin n → ZMod 3)) ≃ (Fin (n + 1) → ZMod 3) :=
         { toFun := fun ⟨x, f⟩ => Fin.cons x f
@@ -1751,7 +1713,7 @@ private theorem gs_sq_nonneg3 {m n r c K : Nat} {M : F2Matrix m n} (b : Fin m �
           by_cases hV : vecWt3 V ≤ q.maxDeg
           · simp only [hV, ↓reduceIte]
           · simp only [hV, ↓reduceIte, qHat3_eq_zero_of_maxDeg_lt q (Nat.lt_of_not_ge hV)]
-            have hz : (0 : QOmega).conj = 0 := by ext <;> simp [QOmega.conj, Zero.zero, QOmega.zero]
+            have hz : (0 : QOmega).conj = 0 := by ext <;> simp [QOmega.conj]
             rw [hz]; ring
         · simp only [hU, ↓reduceIte]
           refine Finset.sum_eq_zero fun V _ => ?_
@@ -1772,11 +1734,11 @@ private theorem gs_sq_nonneg3 {m n r c K : Nat} {M : F2Matrix m n} (b : Fin m �
       refine Finset.sum_congr rfl fun U _ => ?_
       rw [Finset.mul_sum]
       refine Finset.sum_congr rfl fun V _ => ?_
-      have hz : (0 : QOmega).conj = 0 := by ext <;> simp [QOmega.conj, Zero.zero, QOmega.zero]
+      have hz : (0 : QOmega).conj = 0 := by ext <;> simp [QOmega.conj]
       by_cases hU : (⟦U⟧ : Quotient s) = C <;> by_cases hV : (⟦V⟧ : Quotient s) = C
       · simp only [hU, hV, and_self, ↓reduceIte, qomega_conj_mul]; ring
       · simp [hU, hV, hz]
-      · simp [hU, hV, hz]
+      · simp [hU, hV]
       · simp [hU, hV, hz]
     simp_rw [hexp]
     conv_rhs => rw [Finset.sum_comm]
@@ -1837,14 +1799,9 @@ private theorem indTerm3_evalQ_enc3 {n : Nat} (α : Fin n → ZMod 3) (vs : List
             fun heq => h (ZMod.val_injective 3 (congrArg Fin.val heq))
           simp [h, hne]
       rw [hv]
-      by_cases hj : a j = α j <;> by_cases hjs : ∀ k ∈ js, a k = α k
-      · simp [hj, hjs]
-      · have hna : ¬ ∀ k ∈ j :: js, a k = α k := fun h => hjs (fun k hk => h k (List.mem_cons_of_mem _ hk))
-        simp [hj, hjs, hna]
-      · have hna : ¬ ∀ k ∈ j :: js, a k = α k := fun h => hj (h j List.mem_cons_self)
-        simp [hj, hjs, hna]
-      · have hna : ¬ ∀ k ∈ j :: js, a k = α k := fun h => hj (h j List.mem_cons_self)
-        simp [hj, hjs, hna]
+      by_cases hj : a j = α j
+      · by_cases hjs : ∀ k ∈ js, a k = α k <;> simp [hj, hjs]
+      · simp [hj]
 
 private def suppAssigns3 {n : Nat} : List (Fin n) → List (Fin n → ZMod 3)
   | [] => [fun _ => 0]
@@ -1955,6 +1912,402 @@ private theorem suppAssigns3_partition {n : Nat} (vs : List (Fin n)) (hnd : vs.N
           show (2 : ZMod 3) ≠ 0 by decide, show (2 : ZMod 3) ≠ 1 by decide,
           add_zero, zero_add]
 
+private theorem mod3_dom_clause_eval {n : Nat} (j : Fin n) (a : Fin n → ZMod 3) :
+    (QMLPoly.ofClause ((List.finRange 3).map fun v => (⟨homVar j v, true⟩ : Lit (n * 3)))).evalQ (enc3 a) = 0 := by
+  have hfr3 : List.finRange 3 = [⟨0, Nat.zero_lt_succ 2⟩, ⟨1, Nat.succ_lt_succ Nat.zero_lt_two⟩,
+      ⟨2, Nat.succ_lt_succ (Nat.succ_lt_succ Nat.zero_lt_one)⟩] := rfl
+  rw [hfr3]
+  dsimp only [QMLPoly.ofClause]
+  rw [QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq]
+  simp only [List.map_cons, List.map_nil, ThresholdAndNaturalProofsFrontier.intSum,
+    List.foldl_cons, List.foldl_nil, Lit.eval, beq_iff_eq, mod3_enc3_homVar]
+  set vj : Fin 3 := ⟨(a j).val, ZMod.val_lt (a j)⟩
+  have h012 : vj = ⟨0, Nat.zero_lt_succ 2⟩ ∨ vj = ⟨1, Nat.succ_lt_succ Nat.zero_lt_two⟩ ∨
+      vj = ⟨2, Nat.succ_lt_succ (Nat.succ_lt_succ Nat.zero_lt_one)⟩ := by
+    have hlt := vj.isLt
+    rcases Nat.lt_trichotomy vj.val 1 with h0 | h1 | h2
+    · exact Or.inl (Fin.ext (Nat.lt_one_iff.mp h0))
+    · exact Or.inr (Or.inl (Fin.ext h1))
+    · exact Or.inr (Or.inr (Fin.ext (by change vj.val = 2; omega)))
+  rcases h012 with hv | hv | hv <;> simp [hv]
+
+private theorem mod3_uniq_clause_eval_sq {n : Nat} (j : Fin n) (a₀ b₀ c₀ : Fin 3)
+    (hne : a₀ ≠ b₀) (hc₀ : c₀.val = 3 - a₀.val - b₀.val) (a : Fin n → ZMod 3) :
+    (QMLPoly.ofClause [⟨homVar j a₀, false⟩, ⟨homVar j b₀, false⟩]).evalQ (enc3 a) =
+      (QMLPoly.var (cspVar j c₀)).evalQ (enc3 a) * (QMLPoly.var (cspVar j c₀)).evalQ (enc3 a) := by
+  dsimp only [QMLPoly.ofClause, QMLPoly.var]
+  rw [QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq]
+  simp only [ThresholdAndNaturalProofsFrontier.intSum, List.foldl_cons, List.foldl_nil,
+    Lit.eval, QMLPoly.evalQ, ratSum_cons, ratSum_nil, add_zero, one_mul, monoEvalQ,
+    Monomial.eval, Monomial.var, List.all_cons, List.all_nil, Bool.and_true, cspVar, mod3_enc3_homVar]
+  set vj : Fin 3 := ⟨(a j).val, ZMod.val_lt (a j)⟩
+  have ha_lt := a₀.isLt
+  have hb_lt := b₀.isLt
+  have hc_lt := c₀.isLt
+  have hv_lt := vj.isLt
+  have hne_val : a₀.val ≠ b₀.val := fun h => hne (Fin.ext h)
+  have hca : c₀ ≠ a₀ := fun h => by have := congrArg Fin.val h; omega
+  have hcb : c₀ ≠ b₀ := fun h => by have := congrArg Fin.val h; omega
+  have hv_cases : vj = a₀ ∨ vj = b₀ ∨ vj = c₀ := by
+    by_cases hva : vj = a₀
+    · exact Or.inl hva
+    · by_cases hvb : vj = b₀
+      · exact Or.inr (Or.inl hvb)
+      · have hva' : vj.val ≠ a₀.val := fun h => hva (Fin.ext h)
+        have hvb' : vj.val ≠ b₀.val := fun h => hvb (Fin.ext h)
+        exact Or.inr (Or.inr (Fin.ext (by omega)))
+  rcases hv_cases with rfl | rfl | rfl
+  · simp [hne, hca.symm]
+  · simp [hne.symm, hcb.symm]
+  · simp [hca, hcb]
+
+private theorem qHat3_neg_shift {n : Nat} (f : QMLPoly (n * 3)) (u V : Fin n → ZMod 3) :
+    (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
+      ∑ a : Fin n → ZMod 3, QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => u j - V j) a) =
+    qHat3 f (fun j => V j - u j) := by
+  dsimp only [qHat3]
+  refine congrArg (QOmega.ofQ (1 / (3 : ℚ) ^ n) * ·) (Finset.sum_congr rfl fun a _ => ?_)
+  refine congrArg (QOmega.ofQ (f.evalQ (enc3 a)) * ·) (congrArg (fun g => chi3 g a) ?_)
+  funext j; exact (neg_sub (V j) (u j)).symm
+
+private theorem mod3_forb_row_shift {n r K : Nat} {M : F2Matrix (2 * n) n} (b : Fin (2 * n) → ZMod 3)
+    (hbe : IsBoundaryExpander M r 2) (h2K : 2 * K ≤ r) (i : Fin (2 * n))
+    (rowV : Fin n → ZMod 3) (hrow_def : rowV = fun j => if M i j then 1 else 0)
+    (hrow_wt : vecWt3 rowV ≤ 8) (f : QMLPoly (n * 3)) (hf_deg : f.maxDeg + 8 ≤ 2 * K) (c : ZMod 3) :
+    (∑ V : Fin n → ZMod 3,
+      qHat3 f (fun j => V j - c * rowV j) * gsChiExp3 M b K V) =
+    omegaPow (c * b i) * (∑ V : Fin n → ZMod 3, qHat3 f V * gsChiExp3 M b K V) := by
+  let sh : (Fin n → ZMod 3) ≃ (Fin n → ZMod 3) :=
+    { toFun := fun V j => V j - c * rowV j
+      invFun := fun U j => U j + c * rowV j
+      left_inv := fun V => funext fun j => sub_add_cancel (V j) (c * rowV j)
+      right_inv := fun U => funext fun j => add_sub_cancel_right (U j) (c * rowV j) }
+  rw [Fintype.sum_equiv sh _ (fun U => qHat3 f U * gsChiExp3 M b K (fun j => U j + c * rowV j))
+    (fun V => by dsimp only [sh, Equiv.coe_fn_mk]; simp only [sub_add_cancel]), Finset.mul_sum]
+  refine Finset.sum_congr rfl fun U _ => ?_
+  by_cases hUdeg : f.maxDeg < vecWt3 U
+  · rw [qHat3_eq_zero_of_maxDeg_lt f hUdeg, zero_mul, zero_mul, mul_zero]
+  · have hU2K : vecWt3 U ≤ 2 * K := by have := Nat.le_of_not_lt hUdeg; omega
+    have hcrow_wt : vecWt3 (fun j => c * rowV j) ≤ 8 := by
+      have hsub : Finset.univ.filter (fun j : Fin n => c * rowV j ≠ 0) ⊆
+          Finset.univ.filter (fun j : Fin n => rowV j ≠ 0) := by
+        intro j hj; simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj ⊢
+        exact fun h0 => hj (by rw [h0, mul_zero])
+      exact le_trans (Finset.card_le_card hsub) hrow_wt
+    have hUr2K : vecWt3 (fun j => U j + c * rowV j) ≤ 2 * K :=
+      Nat.le_trans (vecWt3_add_le U _) (by omega)
+    let ei : Fin (2 * n) → ZMod 3 := fun t => if t = i then c else 0
+    have hei_wt : vecWt3 ei ≤ 1 := by
+      have hsub : Finset.univ.filter (fun t : Fin (2 * n) => ei t ≠ 0) ⊆ {i} := by
+        intro t ht; simp only [Finset.mem_filter, Finset.mem_univ, true_and, ei] at ht
+        rw [Finset.mem_singleton]; by_contra hne; simp [hne] at ht
+      exact le_trans (Finset.card_le_card hsub) (by simp)
+    have hei_col : zmod3ColSum M ei = fun j => c * rowV j := by
+      rw [zmod3ColSum_single]; funext j; simp [hrow_def]
+    have hei_dot : zmod3Dot ei b = c * b i := by
+      dsimp only [zmod3Dot, ei]
+      rw [Finset.sum_eq_single i (fun t _ hne => by simp [hne])
+        (fun h => absurd (Finset.mem_univ i) h)]
+      simp
+    have hgs_eq : gsChiExp3 M b K (fun j => U j + c * rowV j) =
+        omegaPow (c * b i) * gsChiExp3 M b K U := by
+      by_cases hexU : ∃ lam : Fin (2 * n) → ZMod 3, vecWt3 lam ≤ K ∧ zmod3ColSum M lam = U
+      · obtain ⟨lam, hlam, hcol⟩ := hexU
+        have hcol' : zmod3ColSum M (fun t => lam t + ei t) = fun j => U j + c * rowV j := by
+          rw [zmod3ColSum_add, hcol, hei_col]
+        have hwt' : vecWt3 (fun t => lam t + ei t) ≤ K := by
+          have hbd := boundary_zmod3ColSum_wt_lb hbe (Nat.le_trans (vecWt3_add_le lam ei) (by omega))
+          rw [hcol'] at hbd
+          exact Nat.le_of_mul_le_mul_left (Nat.le_trans hbd hUr2K) Nat.zero_lt_two
+        have hL := gsChiExp3_of_witness b hbe Nat.zero_lt_two h2K hwt'
+        rw [hcol'] at hL
+        have hR := gsChiExp3_of_witness b hbe Nat.zero_lt_two h2K hlam
+        rw [hcol] at hR
+        rw [hL, hR, ← omegaPow_add]; congr 1
+        dsimp only [zmod3Dot] at hei_dot ⊢
+        simp_rw [add_mul, Finset.sum_add_distrib]
+        rw [hei_dot, add_comm]
+      · by_cases hexUr : ∃ lam : Fin (2 * n) → ZMod 3, vecWt3 lam ≤ K ∧
+            zmod3ColSum M lam = fun j => U j + c * rowV j
+        · exfalso
+          obtain ⟨lam, hlam, hcol⟩ := hexUr
+          have hcol' : zmod3ColSum M (fun t => lam t - ei t) = U := by
+            rw [zmod3ColSum_sub, hcol, hei_col]; funext j; exact add_sub_cancel_right _ _
+          have hwt' : vecWt3 (fun t => lam t - ei t) ≤ K := by
+            have hbd := boundary_zmod3ColSum_wt_lb hbe (Nat.le_trans (vecWt3_sub_le lam ei) (by omega))
+            rw [hcol'] at hbd
+            exact Nat.le_of_mul_le_mul_left (Nat.le_trans hbd hU2K) Nat.zero_lt_two
+          exact hexU ⟨fun t => lam t - ei t, hwt', hcol'⟩
+        · dsimp only [gsChiExp3]; simp only [hexU, hexUr, ↓reduceDIte, mul_zero]
+    rw [hgs_eq, mul_left_comm]
+
+private theorem mod3_rowSat3_id {n : Nat} (rowV : Fin n → ZMod 3) (bi : ZMod 3)
+    (a : Fin n → ZMod 3) :
+    QOmega.ofQ (if zmod3Dot rowV a = bi then 1 else 0) =
+      QOmega.ofQ (1 / 3) * (1 + omegaPow (-bi) * chi3 rowV a +
+        omegaPow bi * chi3 (fun j => -rowV j) a) := by
+  have hdot : zmod3Dot (fun j => -rowV j) a = -zmod3Dot rowV a := by
+    dsimp only [zmod3Dot]; rw [← Finset.sum_neg_distrib]
+    exact Finset.sum_congr rfl fun j _ => neg_mul _ _
+  dsimp only [chi3]
+  rw [hdot, ← omegaPow_add, ← omegaPow_add,
+    show -bi + zmod3Dot rowV a = zmod3Dot rowV a - bi from neg_add_eq_sub _ _,
+    show bi + -zmod3Dot rowV a = -(zmod3Dot rowV a - bi) from by rw [← sub_eq_add_neg, neg_sub]]
+  set diff := zmod3Dot rowV a - bi
+  have hval : ∀ d : ZMod 3, QOmega.ofQ (if d = 0 then 1 else 0) =
+      QOmega.ofQ (1 / 3) * (1 + omegaPow d + omegaPow (-d)) := by
+    intro d
+    rcases zmod3_cases_m3 d with rfl | rfl | rfl
+    · simp only [↓reduceIte, neg_zero, omegaPow_zero]
+      ext
+      · simp; norm_num
+      · simp
+    · have hne : (1 : ZMod 3) ≠ 0 := by decide
+      simp only [hne, ↓reduceIte, omegaPow, show (1 : ZMod 3).val = 1 by rfl,
+        show (-(1 : ZMod 3)).val = 2 by rfl]
+      ext <;> simp
+    · have hne : (2 : ZMod 3) ≠ 0 := by decide
+      simp only [hne, ↓reduceIte, omegaPow, show (2 : ZMod 3).val = 2 by rfl,
+        show (-(2 : ZMod 3)).val = 1 by rfl]
+      ext <;> simp
+  have heq_cond : (zmod3Dot rowV a = bi) ↔ (diff = 0) := sub_eq_zero.symm
+  simp only [heq_cond]
+  exact hval diff
+
+private theorem mod3_forb_proj_eq {n r K : Nat} {M : F2Matrix (2 * n) n} (b : Fin (2 * n) → ZMod 3)
+    (hbe : IsBoundaryExpander M r 2) (h2K : 2 * K ≤ r) (i : Fin (2 * n))
+    (rowV : Fin n → ZMod 3) (hrow_def : rowV = fun j => if M i j then 1 else 0)
+    (hrow_wt : vecWt3 rowV ≤ 8) (f : QMLPoly (n * 3)) (hf_deg : f.maxDeg + 8 ≤ 2 * K) :
+    (∑ V : Fin n → ZMod 3,
+      (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
+        ∑ a : Fin n → ZMod 3, QOmega.ofQ (f.evalQ (enc3 a) * if zmod3Dot rowV a = b i then 1 else 0) *
+          chi3 (fun j => -V j) a) * gsChiExp3 M b K V) =
+    ∑ V : Fin n → ZMod 3, qHat3 f V * gsChiExp3 M b K V := by
+  have h1 := mod3_forb_row_shift b hbe h2K i rowV hrow_def hrow_wt f hf_deg 1
+  have h2 := mod3_forb_row_shift b hbe h2K i rowV hrow_def hrow_wt f hf_deg 2
+  have h1' : omegaPow (-b i) * (∑ V, qHat3 f (fun j => V j - 1 * rowV j) * gsChiExp3 M b K V) =
+      ∑ V, qHat3 f V * gsChiExp3 M b K V := by
+    rw [h1, ← mul_assoc, ← omegaPow_add, one_mul, neg_add_cancel, omegaPow_zero, one_mul]
+  have h2' : omegaPow (b i) * (∑ V, qHat3 f (fun j => V j - 2 * rowV j) * gsChiExp3 M b K V) =
+      ∑ V, qHat3 f V * gsChiExp3 M b K V := by
+    rw [h2, ← mul_assoc, ← omegaPow_add]
+    have h3b : b i + 2 * b i = 0 := by
+      have hmul3 : b i + 2 * b i = (3 : ZMod 3) * b i := by ring
+      rw [hmul3, show (3 : ZMod 3) = 0 by decide, zero_mul]
+    rw [h3b, omegaPow_zero, one_mul]
+  have hsum3 : (∑ V : Fin n → ZMod 3,
+        (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
+          ∑ a : Fin n → ZMod 3, QOmega.ofQ (f.evalQ (enc3 a) * if zmod3Dot rowV a = b i then 1 else 0) *
+            chi3 (fun j => -V j) a) * gsChiExp3 M b K V) =
+      QOmega.ofQ (1 / 3) * (
+        (∑ V, qHat3 f V * gsChiExp3 M b K V) +
+        omegaPow (-b i) * (∑ V, qHat3 f (fun j => V j - 1 * rowV j) * gsChiExp3 M b K V) +
+        omegaPow (b i) * (∑ V, qHat3 f (fun j => V j - 2 * rowV j) * gsChiExp3 M b K V)) := by
+    simp_rw [← qHat3_neg_shift f (1 * rowV ·), ← qHat3_neg_shift f (2 * rowV ·)]
+    simp_rw [Finset.mul_sum]
+    rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun V _ => ?_
+    have hdist : ∀ a : Fin n → ZMod 3,
+        QOmega.ofQ (f.evalQ (enc3 a) * if zmod3Dot rowV a = b i then 1 else 0) * chi3 (fun j => -V j) a =
+        QOmega.ofQ (1 / 3) * (
+          QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => -V j) a +
+          omegaPow (-b i) * (QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => 1 * rowV j - V j) a) +
+          omegaPow (b i) * (QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => 2 * rowV j - V j) a)) := fun a => by
+      have hm : QOmega.ofQ (f.evalQ (enc3 a) * if zmod3Dot rowV a = b i then 1 else 0) =
+          QOmega.ofQ (f.evalQ (enc3 a)) * QOmega.ofQ (if zmod3Dot rowV a = b i then 1 else 0) := by
+        ext <;> simp
+      rw [hm, mod3_rowSat3_id rowV (b i) a]
+      have hc1 : chi3 rowV a * chi3 (fun j => -V j) a = chi3 (fun j => 1 * rowV j - V j) a := by
+        rw [← chi3_add_left]; congr 1; funext j; rw [one_mul, sub_eq_add_neg]
+      have hc2 : chi3 (fun j => -rowV j) a * chi3 (fun j => -V j) a =
+          chi3 (fun j => 2 * rowV j - V j) a := by
+        rw [← chi3_add_left]; congr 1; funext j
+        have h2m : (-1 : ZMod 3) = 2 := by decide
+        rw [← neg_one_mul, h2m, sub_eq_add_neg]
+      calc QOmega.ofQ (f.evalQ (enc3 a)) *
+            (QOmega.ofQ (1 / 3) * (1 + omegaPow (-b i) * chi3 rowV a +
+              omegaPow (b i) * chi3 (fun j => -rowV j) a)) * chi3 (fun j => -V j) a
+          = QOmega.ofQ (1 / 3) * (
+              QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => -V j) a +
+              omegaPow (-b i) * (QOmega.ofQ (f.evalQ (enc3 a)) *
+                (chi3 rowV a * chi3 (fun j => -V j) a)) +
+              omegaPow (b i) * (QOmega.ofQ (f.evalQ (enc3 a)) *
+                (chi3 (fun j => -rowV j) a * chi3 (fun j => -V j) a))) := by ring
+        _ = _ := by rw [hc1, hc2]
+    simp_rw [hdist, ← Finset.mul_sum, Finset.sum_add_distrib, ← Finset.mul_sum]
+    dsimp only [qHat3]; ring
+  rw [hsum3, h1', h2']
+  have h3q : QOmega.ofQ 3 = 1 + 1 + 1 := by ext; (simp; norm_num); simp
+  have hinv : QOmega.ofQ (1 / 3) * QOmega.ofQ 3 = 1 := by ext <;> simp
+  have h3 : QOmega.ofQ (1 / 3) * ((∑ V, qHat3 f V * gsChiExp3 M b K V) +
+      (∑ V, qHat3 f V * gsChiExp3 M b K V) + (∑ V, qHat3 f V * gsChiExp3 M b K V)) =
+      (QOmega.ofQ (1 / 3) * QOmega.ofQ 3) * (∑ V, qHat3 f V * gsChiExp3 M b K V) := by
+    rw [h3q]; ring
+  rw [h3, hinv, one_mul]
+
+private def mod3ForbClause {n : Nat} (S : List (Fin n)) (τ : Fin S.length → Fin 3) : Clause (n * 3) :=
+  ((List.finRange S.length).map fun k => (S[k.val]'k.isLt, τ k)).map fun p => ⟨homVar p.1 p.2, false⟩
+
+private def mod3RowSat3 {n : Nat} (M : F2Matrix (2 * n) n) (b : Fin (2 * n) → ZMod 3)
+    (i : Fin (2 * n)) (x : Fin n → ZMod 3) : ℚ :=
+  if zmod3Dot (fun j => if M i j then 1 else 0) x = b i then 1 else 0
+
+private def mod3ForbDecomp {n : Nat} (M : F2Matrix (2 * n) n) (b : Fin (2 * n) → ZMod 3)
+    (i : Fin (2 * n)) (τ : Fin (rowSupport M i).length → Fin 3) (rPoly : QMLPoly (n * 3)) :
+    QMLPoly (n * 3) :=
+  let S := rowSupport M i
+  let cl := mod3ForbClause S τ
+  (suppAssigns3 S).foldr
+    (fun α acc => (((rPoly.mul (indTerm3 α S)).mul (rPoly.mul (indTerm3 α S))).scale
+      ((QMLPoly.ofClause cl).evalQ (enc3 α) * mod3RowSat3 M b i α)).add acc)
+    (QMLPoly.zero (n * 3))
+
+private theorem mod3_forb_decomp_eval {n : Nat} (M : F2Matrix (2 * n) n) (b : Fin (2 * n) → ZMod 3)
+    (i : Fin (2 * n)) (τ : Fin (rowSupport M i).length → Fin 3) (rPoly : QMLPoly (n * 3))
+    (a : Fin n → ZMod 3) :
+    (mod3ForbDecomp M b i τ rPoly).evalQ (enc3 a) =
+      ((rPoly.mul rPoly).mul (QMLPoly.ofClause (mod3ForbClause (rowSupport M i) τ))).evalQ (enc3 a) *
+        mod3RowSat3 M b i a := by
+  let S := rowSupport M i
+  let cl := mod3ForbClause S τ
+  let rowV : Fin n → ZMod 3 := fun j => if M i j then 1 else 0
+  let coeff3 (α : Fin n → ZMod 3) : ℚ := (QMLPoly.ofClause cl).evalQ (enc3 α) * mod3RowSat3 M b i α
+  change ((suppAssigns3 S).foldr
+    (fun α acc => (((rPoly.mul (indTerm3 α S)).mul (rPoly.mul (indTerm3 α S))).scale (coeff3 α)).add acc)
+    (QMLPoly.zero (n * 3))).evalQ (enc3 a) = _
+  have hfold : ∀ xs : List (Fin n → ZMod 3),
+      (xs.foldr (fun α acc => (((rPoly.mul (indTerm3 α S)).mul
+        (rPoly.mul (indTerm3 α S))).scale (coeff3 α)).add acc)
+        (QMLPoly.zero (n * 3))).evalQ (enc3 a) =
+      (xs.map fun α => (coeff3 α * rPoly.evalQ (enc3 a) * rPoly.evalQ (enc3 a)) *
+        (indTerm3 α S).evalQ (enc3 a)).sum := by
+    intro xs; induction xs with
+    | nil => simp [QMLPoly.evalQ_zero]
+    | cons α rest ihr =>
+        simp only [List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale, QMLPoly.evalQ_mul,
+          List.map_cons, List.sum_cons, ihr]
+        have hsq : (indTerm3 α S).evalQ (enc3 a) * (indTerm3 α S).evalQ (enc3 a) =
+            (indTerm3 α S).evalQ (enc3 a) := by
+          rw [indTerm3_evalQ_enc3]; split_ifs <;> simp
+        have hmul : coeff3 α * ((rPoly.evalQ (enc3 a) * (indTerm3 α S).evalQ (enc3 a)) *
+            (rPoly.evalQ (enc3 a) * (indTerm3 α S).evalQ (enc3 a))) =
+            coeff3 α * rPoly.evalQ (enc3 a) * rPoly.evalQ (enc3 a) *
+              ((indTerm3 α S).evalQ (enc3 a) * (indTerm3 α S).evalQ (enc3 a)) := by ring
+        rw [hmul, hsq]
+  rw [hfold (suppAssigns3 S), suppAssigns3_partition S ((List.nodup_finRange n).filter _)
+    (fun α => coeff3 α * rPoly.evalQ (enc3 a) * rPoly.evalQ (enc3 a)) a]
+  have hcoeff_res : coeff3 (restrictToList3 S a) = coeff3 a := by
+    dsimp only [coeff3]
+    congr 1
+    · dsimp only [QMLPoly.ofClause]
+      rw [QMLPoly.evalQ_ofMLPoly, QMLPoly.evalQ_ofMLPoly,
+        SheraliAdamsCore.clausePoly_eval_eq, SheraliAdamsCore.clausePoly_eval_eq]
+      refine congrArg (fun x : Int => ((x - 1 : Int) : ℚ)) ?_
+      have hfl : ∀ l : List (Lit (n * 3)),
+          (∀ lt ∈ l, (decodeHomVar (Nat.zero_lt_succ 2) lt.var).1 ∈ S) →
+          ThresholdAndNaturalProofsFrontier.intSum l
+            (fun lt => if lt.eval (enc3 (restrictToList3 S a)) then (1 : Int) else 0) =
+          ThresholdAndNaturalProofsFrontier.intSum l
+            (fun lt => if lt.eval (enc3 a) then (1 : Int) else 0) := by
+        intro l hl
+        refine ThresholdAndNaturalProofsFrontier.intSum_congr fun lt hlt => ?_
+        have hltS := hl lt hlt
+        simp only [Lit.eval, enc3, encodeCSPAssign, Nat.zero_lt_succ, ↓reduceDIte,
+          restrictToList3, hltS, ↓reduceIte]
+      refine hfl cl fun lt hlt => ?_
+      obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hlt
+      obtain ⟨k, _, rfl⟩ := List.mem_map.mp hp
+      change (decodeHomVar (Nat.zero_lt_succ 2) (cspVar (S[k.val]'k.isLt) (τ k))).1 ∈ S
+      rw [decodeHomVar_cspVar]
+      exact List.getElem_mem k.isLt
+    · dsimp only [mod3RowSat3]
+      have hdot_eq : zmod3Dot rowV (restrictToList3 S a) = zmod3Dot rowV a := by
+        dsimp only [zmod3Dot]; refine Finset.sum_congr rfl fun j _ => ?_
+        by_cases hM : M i j
+        · have hjS : j ∈ S := List.mem_filter.mpr ⟨List.mem_finRange j, hM⟩
+          simp [rowV, hM, restrictToList3, hjS]
+        · simp [rowV, hM]
+      rw [hdot_eq]
+  rw [hcoeff_res]
+  dsimp only [coeff3]
+  simp only [QMLPoly.evalQ_mul]; ring
+
+private theorem mod3_forb_decomp_nonneg {n r K : Nat} {M : F2Matrix (2 * n) n} (b : Fin (2 * n) → ZMod 3)
+    (hbe : IsBoundaryExpander M r 2) (hwt : HasBoundedRowWeight M 8) (h2K : 2 * K ≤ r)
+    (i : Fin (2 * n)) (τ : Fin (rowSupport M i).length → Fin 3)
+    (hτ_false : (linRel 3 (rowSupport M i).length ⟨(b i).val, ZMod.val_lt _⟩).holds τ = false)
+    (rPoly : QMLPoly (n * 3)) (hr8 : rPoly.maxDeg + 8 ≤ K) :
+    0 ≤ evalLinearQ (gsMono3 M b K) (mod3ForbDecomp M b i τ rPoly) := by
+  let S := rowSupport M i
+  let cl := mod3ForbClause S τ
+  let rowV : Fin n → ZMod 3 := fun j => if M i j then 1 else 0
+  let coeff3 (α : Fin n → ZMod 3) : ℚ := (QMLPoly.ofClause cl).evalQ (enc3 α) * mod3RowSat3 M b i α
+  change 0 ≤ evalLinearQ (gsMono3 M b K) ((suppAssigns3 S).foldr
+    (fun α acc => (((rPoly.mul (indTerm3 α S)).mul (rPoly.mul (indTerm3 α S))).scale (coeff3 α)).add acc)
+    (QMLPoly.zero (n * 3)))
+  have hnn : ∀ xs : List (Fin n → ZMod 3),
+      0 ≤ evalLinearQ (gsMono3 M b K) (xs.foldr
+        (fun α acc => (((rPoly.mul (indTerm3 α S)).mul
+          (rPoly.mul (indTerm3 α S))).scale (coeff3 α)).add acc) (QMLPoly.zero (n * 3))) := by
+    intro xs; induction xs with
+    | nil => simp [evalLinearQ_zero]
+    | cons α rest ihxs =>
+        simp only [List.foldr_cons, evalLinearQ_add, evalLinearQ_scale]
+        refine add_nonneg (mul_nonneg ?_
+          (gs_sq_nonneg3 b hbe Nat.zero_lt_two h2K (rPoly.mul (indTerm3 α S)) ?_)) ihxs
+        · dsimp only [coeff3, mod3RowSat3]
+          by_cases hrow : zmod3Dot (fun j => if M i j then 1 else 0) α = b i
+          · simp only [hrow, ↓reduceIte, mul_one]
+            refine (QMLPoly.evalQ_ofClause_nonneg cl (enc3 α)).mpr ?_
+            have hsum_α : finSumNat (fun k : Fin S.length => ⟨(α (S[k.val]'k.isLt)).val, ZMod.val_lt _⟩) % 3 =
+                (b i).val := by
+              have hdot_S : zmod3Dot (fun j => if M i j then 1 else 0) α = (S.map α).sum := by
+                change zmod3Dot rowV α = (S.map α).sum
+                dsimp only [zmod3Dot, S, rowSupport]
+                have hfilt : ∀ l : List (Fin n),
+                    ((l.filter fun j => M i j).map α).sum =
+                      (l.map fun j => rowV j * α j).sum := by
+                  intro l; induction l with
+                  | nil => simp
+                  | cons j js ihl =>
+                      rw [List.filter_cons, List.map_cons, List.sum_cons]
+                      cases hM : M i j <;> simp [rowV, hM, ihl]
+                rw [hfilt (List.finRange n), Fin.sum_univ_def]
+              rw [hdot_S] at hrow
+              have hfin_eq := finSumNat_getElem (fun j => (⟨(α j).val, ZMod.val_lt _⟩ : Fin 3)) S
+              have hz_sum : ∀ l : List (Fin n),
+                  ((l.map fun j => (α j).val).sum : ZMod 3) = (l.map α).sum := by
+                intro l; induction l with
+                | nil => simp
+                | cons j js ih => simp [ih]
+              rw [hfin_eq, ← ZMod.val_natCast (n := 3), hz_sum S, hrow]
+            have hex_diff : ∃ k : Fin S.length, (α (S[k.val]'k.isLt)).val ≠ (τ k).val := by
+              by_contra hall
+              push Not at hall
+              have hfun : (fun k : Fin S.length => (⟨(α (S[k.val]'k.isLt)).val, ZMod.val_lt _⟩ : Fin 3)) = τ :=
+                funext fun k => Fin.ext (hall k)
+              rw [hfun] at hsum_α
+              dsimp only [linRel] at hτ_false
+              rw [hsum_α] at hτ_false
+              simp at hτ_false
+            obtain ⟨k, hk_ne⟩ := hex_diff
+            dsimp only [Clause.eval]
+            rw [List.any_eq_true]
+            refine ⟨⟨homVar (S[k.val]'k.isLt) (τ k), false⟩, ?_, ?_⟩
+            · exact List.mem_map.mpr ⟨(S[k.val]'k.isLt, τ k),
+                List.mem_map.mpr ⟨k, List.mem_finRange k, rfl⟩, rfl⟩
+            · simp only [Lit.eval, mod3_enc3_homVar]
+              have hne : (⟨(α (S[k.val]'k.isLt)).val, ZMod.val_lt _⟩ : Fin 3) ≠ τ k :=
+                fun h => hk_ne (congrArg Fin.val h)
+              change (decide ((⟨(α (S[k.val]'k.isLt)).val, ZMod.val_lt _⟩ : Fin 3) = τ k) == false) = true
+              simp [hne]
+          · simp [hrow]
+        · have h1 := QMLPoly.maxDeg_mul_le rPoly (indTerm3 α S)
+          have h2 := indTerm3_maxDeg_le α S
+          have h3 : S.length ≤ 8 := hwt i
+          omega
+  exact hnn (suppAssigns3 S)
+
 /-- **Cyclotomic `ℚ(ω)` Grigoriev–Schoenebeck `SoSPseudoExpectation` for `expanderMod3CSP n`
 (`expanderMod3CSP_sos_pseudoExpectation`):**
 for every `n ≥ 12080`, `cspToCNF (expanderMod3CSP n)` admits a valid `SoSPseudoExpectation` of
@@ -1968,8 +2321,6 @@ noncomputable def expanderMod3CSP_sos_pseudoExpectation (n : Nat) (hn : 12080 �
   have hbe : IsBoundaryExpander M r 2 := explicitExpanderMat_boundary_expander n (by omega)
   have hwt : HasBoundedRowWeight M 8 := explicitExpanderMat_rowWeight_le_8 n (by omega)
   have h2K : 2 * K ≤ r := by dsimp only [K]; omega
-  have hK1 : K + 1 ≤ r := by dsimp only [K, r]; omega
-  have hWK : 16 ≤ 2 * K := by dsimp only [K, r]; omega
   refine
     { mono := gsMono3 M b K
       norm_one := by
@@ -1977,94 +2328,39 @@ noncomputable def expanderMod3CSP_sos_pseudoExpectation (n : Nat) (hn : 12080 �
         simp_rw [qHat3_one]
         have hz : gsChiExp3 M b K (fun _ => 0) = 1 := by
           have h0 : zmod3ColSum M (fun _ => 0) = fun _ => 0 := zmod3ColSum_zero M
-          rw [← h0, gsChiExp3_of_witness b hbe (by omega) h2K (by rw [vecWt3_zero]; exact Nat.zero_le K)]
+          rw [← h0, gsChiExp3_of_witness b hbe Nat.zero_lt_two h2K (by rw [vecWt3_zero]; exact Nat.zero_le K)]
           simp [zmod3Dot, omegaPow_zero]
-        simp [hz, One.one, QOmega.one]
-      sq_nonneg := fun q hq => gs_sq_nonneg3 b hbe (by omega) h2K q (by dsimp only [K, r] at hq ⊢; omega)
+        simp [hz]
+      sq_nonneg := fun q hq => gs_sq_nonneg3 b hbe Nat.zero_lt_two h2K q (by dsimp only [K, r] at hq ⊢; omega)
       axiom_nonneg := ?_ }
   intro c hc rPoly hr
   have hn0 : n ≠ 0 := by omega
   dsimp only [cspToCNF, homCNF] at hc
   rcases List.mem_append.mp hc with hdom_uniq | hforb
   · rcases List.mem_append.mp hdom_uniq with hdom | huniq
-    · -- Domain clause `[+x_{j,0}, +x_{j,1}, +x_{j,2}]` evaluates to `0` on every `enc3 a`!
-      obtain ⟨j, _, rfl⟩ := List.mem_map.mp hdom
+    · obtain ⟨j, _, rfl⟩ := List.mem_map.mp hdom
       rw [evalLinearQ_gsMono3]
       have h0 : ∀ V, qHat3 ((rPoly.mul rPoly).mul (QMLPoly.ofClause _)) V = 0 := fun V => by
         rw [qHat3_eq_of_eval3 (g := QMLPoly.zero (n * 3))]
         · dsimp only [qHat3]; simp_rw [QMLPoly.evalQ_zero]; change QOmega.ofQ _ * ∑ _, 0 * _ = 0; simp
         · intro a
-          rw [QMLPoly.evalQ_mul, QMLPoly.evalQ_zero]
-          have hcl0 : (QMLPoly.ofClause ((List.finRange 3).map fun v =>
-              (⟨homVar j v, true⟩ : Lit (n * 3)))).evalQ (enc3 a) = 0 := by
-            have hfr3 : List.finRange 3 = [⟨0, by decide⟩, ⟨1, by decide⟩, ⟨2, by decide⟩] := by decide
-            rw [hfr3]
-            dsimp only [QMLPoly.ofClause]
-            rw [QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq]
-            have hdv : ∀ v : Fin 3, enc3 a (homVar j v) =
-                decide ((⟨(a j).val, ZMod.val_lt _⟩ : Fin 3) = v) := fun v => by
-              dsimp only [enc3, encodeCSPAssign]
-              simp only [show (0 : Nat) < 3 by decide, ↓reduceDIte]
-              rw [show homVar j v = cspVar j v from rfl, decodeHomVar_cspVar]
-            simp only [List.map_cons, List.map_nil, ThresholdAndNaturalProofsFrontier.intSum,
-              List.foldl_cons, List.foldl_nil, Lit.eval, beq_iff_eq, hdv]
-            set vj : Fin 3 := ⟨(a j).val, ZMod.val_lt (a j)⟩
-            have h012 : vj = ⟨0, by decide⟩ ∨ vj = ⟨1, by decide⟩ ∨ vj = ⟨2, by decide⟩ := by
-              have hlt := vj.isLt
-              rcases Nat.lt_trichotomy vj.val 1 with h0 | h1 | h2
-              · exact Or.inl (Fin.ext (by simp only [Fin.val_mk]; omega))
-              · exact Or.inr (Or.inl (Fin.ext (by simp only [Fin.val_mk]; exact h1)))
-              · exact Or.inr (Or.inr (Fin.ext (by simp only [Fin.val_mk] at hlt ⊢; omega)))
-            rcases h012 with hv | hv | hv <;> simp [hv]
-          rw [hcl0, mul_zero]
-      simp [h0, Zero.zero, QOmega.zero]
-    · -- Uniqueness clause `[¬x_{j, a₀}, ¬x_{j, b₀}]` (`a₀ ≠ b₀`) equals `x_{j, c₀}²` on `enc3 a`!
-      obtain ⟨j, _, hj⟩ := List.mem_flatMap.mp huniq
+          rw [QMLPoly.evalQ_mul, QMLPoly.evalQ_zero, mod3_dom_clause_eval j a, mul_zero]
+      simp [h0]
+    · obtain ⟨j, _, hj⟩ := List.mem_flatMap.mp huniq
       obtain ⟨a₀, _, ha₀⟩ := List.mem_flatMap.mp hj
       obtain ⟨b₀, hb₀_f, rfl⟩ := List.mem_map.mp ha₀
       have hne : a₀ ≠ b₀ := of_decide_eq_true (List.mem_filter.mp hb₀_f).2
-      have hval_ne : a₀.val ≠ b₀.val := fun h => hne (Fin.ext h)
       let c₀ : Fin 3 := ⟨3 - a₀.val - b₀.val, by have := a₀.isLt; have := b₀.isLt; omega⟩
       let q' : QMLPoly (n * 3) := rPoly.mul (QMLPoly.var (cspVar j c₀))
       have hev_eq : ∀ a : Fin n → ZMod 3,
           ((rPoly.mul rPoly).mul (QMLPoly.ofClause
             [⟨homVar j a₀, false⟩, ⟨homVar j b₀, false⟩])).evalQ (enc3 a) =
           (q'.mul q').evalQ (enc3 a) := fun a => by
-        simp only [q', QMLPoly.evalQ_mul]
-        have hcl_eq : (QMLPoly.ofClause [⟨homVar j a₀, false⟩, ⟨homVar j b₀, false⟩]).evalQ (enc3 a) =
-            (QMLPoly.var (cspVar j c₀)).evalQ (enc3 a) * (QMLPoly.var (cspVar j c₀)).evalQ (enc3 a) := by
-          dsimp only [QMLPoly.ofClause, QMLPoly.var]
-          rw [QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq]
-          have hdv : ∀ v : Fin 3, enc3 a (homVar j v) =
-              decide ((⟨(a j).val, ZMod.val_lt _⟩ : Fin 3) = v) := fun v => by
-            dsimp only [enc3, encodeCSPAssign]
-            simp only [show (0 : Nat) < 3 by decide, ↓reduceDIte]
-            rw [show homVar j v = cspVar j v from rfl, decodeHomVar_cspVar]
-          simp only [ThresholdAndNaturalProofsFrontier.intSum, List.foldl_cons, List.foldl_nil,
-            Lit.eval, QMLPoly.evalQ, ratSum_cons, ratSum_nil, add_zero, one_mul, monoEvalQ,
-            Monomial.eval, Monomial.var, List.all_cons, List.all_nil, Bool.and_true, cspVar, hdv]
-          set vj : Fin 3 := ⟨(a j).val, ZMod.val_lt (a j)⟩
-          have h012 : vj = ⟨0, by decide⟩ ∨ vj = ⟨1, by decide⟩ ∨ vj = ⟨2, by decide⟩ := by
-            have hlt := vj.isLt
-            rcases Nat.lt_trichotomy vj.val 1 with h0 | h1 | h2
-            · exact Or.inl (Fin.ext (by simp only [Fin.val_mk]; omega))
-            · exact Or.inr (Or.inl (Fin.ext (by simp only [Fin.val_mk]; exact h1)))
-            · exact Or.inr (Or.inr (Fin.ext (by simp only [Fin.val_mk] at hlt ⊢; omega)))
-          fin_cases a₀ <;> fin_cases b₀
-          · exact absurd rfl hne
-          · rcases h012 with hv | hv | hv <;> simp [c₀, hv, hdv]
-          · rcases h012 with hv | hv | hv <;> simp [c₀, hv, hdv]
-          · rcases h012 with hv | hv | hv <;> simp [c₀, hv, hdv]
-          · exact absurd rfl hne
-          · rcases h012 with hv | hv | hv <;> simp [c₀, hv, hdv]
-          · rcases h012 with hv | hv | hv <;> simp [c₀, hv, hdv]
-          · rcases h012 with hv | hv | hv <;> simp [c₀, hv, hdv]
-          · exact absurd rfl hne
-        rw [hcl_eq]; ring
+        simp only [q', QMLPoly.evalQ_mul, mod3_uniq_clause_eval_sq j a₀ b₀ c₀ hne rfl a]; ring
       rw [evalLinearQ_gsMono3]
       simp_rw [qHat3_eq_of_eval3 hev_eq]
       rw [← evalLinearQ_gsMono3]
-      refine gs_sq_nonneg3 b hbe (by omega) h2K q' ?_
+      refine gs_sq_nonneg3 b hbe Nat.zero_lt_two h2K q' ?_
       have h1 := QMLPoly.maxDeg_mul_le rPoly (QMLPoly.var (cspVar j c₀))
       have h2 : (QMLPoly.var (cspVar j c₀)).maxDeg ≤ 1 := by
         simp [QMLPoly.var, QMLPoly.maxDeg, Monomial.var, Monomial.deg]
@@ -2072,16 +2368,14 @@ noncomputable def expanderMod3CSP_sos_pseudoExpectation (n : Nat) (hn : 12080 �
       rw [hax_eq] at hr
       dsimp only [q', K, r] at h1 hr ⊢
       omega
-  · -- Forbidden-tuple clause of row `i` (`S := rowSupport M i`, `|S| ≤ 8`)
-    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hforb
+  · obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hforb
     dsimp only [cspToRelHom] at ht
     obtain ⟨con, hcon, ht_con⟩ := List.mem_flatMap.mp ht
     simp only [expanderMod3CSP, hn0, ↓reduceDIte] at hcon
     obtain ⟨i, _, rfl⟩ := List.mem_map.mp hcon
     obtain ⟨τ, hτ_f, rfl⟩ := List.mem_map.mp ht_con
     let S := rowSupport M i
-    let cl : Clause (n * 3) :=
-      ((List.finRange S.length).map fun k => (S[k.val], τ k)).map fun p => ⟨homVar p.1 p.2, false⟩
+    let cl := mod3ForbClause S τ
     let f : QMLPoly (n * 3) := (rPoly.mul rPoly).mul (QMLPoly.ofClause cl)
     let rowV : Fin n → ZMod 3 := fun j => if M i j then 1 else 0
     have hrow_wt : vecWt3 rowV ≤ 8 := by
@@ -2101,360 +2395,27 @@ noncomputable def expanderMod3CSP_sos_pseudoExpectation (n : Nat) (hn : 12080 �
       dsimp only [f] at h1 ⊢
       dsimp only [K, r] at hr ⊢
       omega
-    -- Step 1: row-shift invariance `E_QOmega[f * χ_{c·row_i}] = ω^{c · b i} · E_QOmega[f]` for `c ∈ {1, 2}`!
-    have hshift_sum : ∀ (c : ZMod 3),
-        (∑ V : Fin n → ZMod 3,
-          (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
-            ∑ a : Fin n → ZMod 3, QOmega.ofQ (f.evalQ (enc3 a)) *
-              chi3 (fun j => c * rowV j - V j) a) * gsChiExp3 M b K V) =
-        omegaPow (c * b i) * (∑ V : Fin n → ZMod 3, qHat3 f V * gsChiExp3 M b K V) := fun c => by
-      have hrew : ∀ V : Fin n → ZMod 3,
-          (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
-            ∑ a : Fin n → ZMod 3, QOmega.ofQ (f.evalQ (enc3 a)) *
-              chi3 (fun j => c * rowV j - V j) a) =
-          qHat3 f (fun j => V j - c * rowV j) := fun V => by
-        dsimp only [qHat3]; congr 1; refine Finset.sum_congr rfl fun a _ => ?_
-        congr 1; congr 1; funext j; ring
-      simp_rw [hrew]
-      let sh : (Fin n → ZMod 3) ≃ (Fin n → ZMod 3) :=
-        { toFun := fun V j => V j - c * rowV j
-          invFun := fun U j => U j + c * rowV j
-          left_inv := fun V => funext fun j => by ring
-          right_inv := fun U => funext fun j => by ring }
-      rw [Fintype.sum_equiv sh _ (fun U => qHat3 f U * gsChiExp3 M b K (fun j => U j + c * rowV j))
-        (fun V => by
-          dsimp only [sh, Equiv.coe_fn_mk]
-          have h : (fun j => V j - c * rowV j + c * rowV j) = V := funext fun j => by ring
-          rw [h]), Finset.mul_sum]
-      refine Finset.sum_congr rfl fun U _ => ?_
-      by_cases hUdeg : f.maxDeg < vecWt3 U
-      · rw [qHat3_eq_zero_of_maxDeg_lt f hUdeg]; ring
-      · have hUle : vecWt3 U ≤ f.maxDeg := Nat.le_of_not_lt hUdeg
-        have hU2K : vecWt3 U ≤ 2 * K := by omega
-        have hcrow_wt : vecWt3 (fun j => c * rowV j) ≤ 8 := by
-          have hsub : Finset.univ.filter (fun j : Fin n => c * rowV j ≠ 0) ⊆
-              Finset.univ.filter (fun j : Fin n => rowV j ≠ 0) := by
-            intro j hj
-            simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj ⊢
-            intro h0; exact hj (by rw [h0, mul_zero])
-          exact le_trans (Finset.card_le_card hsub) hrow_wt
-        have hUr2K : vecWt3 (fun j => U j + c * rowV j) ≤ 2 * K :=
-          Nat.le_trans (vecWt3_add_le U _) (by omega)
-        let ei : Fin (2 * n) → ZMod 3 := fun t => if t = i then c else 0
-        have hei_wt : vecWt3 ei ≤ 1 := by
-          have hsub : Finset.univ.filter (fun t : Fin (2 * n) => ei t ≠ 0) ⊆ {i} := by
-            intro t ht; simp only [Finset.mem_filter, Finset.mem_univ, true_and, ei] at ht
-            rw [Finset.mem_singleton]; by_contra hne; simp [hne] at ht
-          exact le_trans (Finset.card_le_card hsub) (by simp)
-        have hei_col : zmod3ColSum M ei = fun j => c * rowV j := by
-          rw [zmod3ColSum_single]; funext j; dsimp only [rowV]; cases M i j <;> simp
-        have hei_dot : zmod3Dot ei b = c * b i := by
-          dsimp only [zmod3Dot, ei]
-          rw [Finset.sum_eq_single i]
-          · simp
-          · intro t _ hne; simp [hne]
-          · intro h; exact absurd (Finset.mem_univ i) h
-        have hgs_eq : gsChiExp3 M b K (fun j => U j + c * rowV j) =
-            omegaPow (c * b i) * gsChiExp3 M b K U := by
-          by_cases hexU : ∃ lam : Fin (2 * n) → ZMod 3, vecWt3 lam ≤ K ∧ zmod3ColSum M lam = U
-          · obtain ⟨lam, hlam, hcol⟩ := hexU
-            have hcol' : zmod3ColSum M (fun t => lam t + ei t) = fun j => U j + c * rowV j := by
-              rw [zmod3ColSum_add, hcol, hei_col]
-            have hwt' : vecWt3 (fun t => lam t + ei t) ≤ K := by
-              have hbd := boundary_zmod3ColSum_wt_lb hbe (Nat.le_trans (vecWt3_add_le lam ei) (by omega))
-              rw [hcol'] at hbd
-              exact Nat.le_of_mul_le_mul_left (Nat.le_trans hbd hUr2K) (by decide : 1 ≤ 2)
-            have hL := gsChiExp3_of_witness b hbe (by decide) h2K hwt'
-            rw [hcol'] at hL
-            have hR := gsChiExp3_of_witness b hbe (by decide) h2K hlam
-            rw [hcol] at hR
-            rw [hL, hR, ← omegaPow_add]; congr 1
-            dsimp only [zmod3Dot]; rw [← hei_dot]; dsimp only [zmod3Dot]
-            rw [← Finset.sum_add_distrib]
-            refine Finset.sum_congr rfl fun t _ => by ring
-          · by_cases hexUr : ∃ lam : Fin (2 * n) → ZMod 3, vecWt3 lam ≤ K ∧
-                zmod3ColSum M lam = fun j => U j + c * rowV j
-            · exfalso
-              obtain ⟨lam, hlam, hcol⟩ := hexUr
-              have hcol' : zmod3ColSum M (fun t => lam t - ei t) = U := by
-                rw [zmod3ColSum_sub, hcol, hei_col]; funext j; ring
-              have hwt' : vecWt3 (fun t => lam t - ei t) ≤ K := by
-                have hbd := boundary_zmod3ColSum_wt_lb hbe (Nat.le_trans (vecWt3_sub_le lam ei) (by omega))
-                rw [hcol'] at hbd
-                exact Nat.le_of_mul_le_mul_left (Nat.le_trans hbd hU2K) (by decide : 1 ≤ 2)
-              exact hexU ⟨fun t => lam t - ei t, hwt', hcol'⟩
-            · dsimp only [gsChiExp3]
-              simp only [hexU, hexUr, ↓reduceDIte, mul_zero]
-        rw [hgs_eq]; ring
-    -- Step 2: average `1 + ω^{-b i} χ_{row_i} + ω^{b i} χ_{-row_i} = 3 · 1_{row_i(a) = b i}`!
-    let rowSat3 (a : Fin n → ZMod 3) : ℚ :=
-      if zmod3Dot rowV a = b i then 1 else 0
-    have hsat_id : ∀ a : Fin n → ZMod 3,
-        QOmega.ofQ (rowSat3 a) =
-          QOmega.ofQ (1 / 3) * (1 + omegaPow (-b i) * chi3 rowV a +
-            omegaPow (b i) * chi3 (fun j => -rowV j) a) := fun a => by
-      have hdot : zmod3Dot (fun j => -rowV j) a = -zmod3Dot rowV a := by
-        dsimp only [zmod3Dot]; rw [← Finset.sum_neg_distrib]
-        refine Finset.sum_congr rfl fun j _ => neg_mul _ _
-      dsimp only [chi3]
-      rw [hdot, ← omegaPow_add, ← omegaPow_add]
-      set diff := zmod3Dot rowV a - b i
-      have h1 : -b i + zmod3Dot rowV a = diff := by dsimp only [diff]; ring
-      have h2 : b i + -zmod3Dot rowV a = -diff := by dsimp only [diff]; ring
-      rw [h1, h2]
-      dsimp only [rowSat3]
-      by_cases heq : zmod3Dot rowV a = b i
-      · have hd0 : diff = 0 := sub_eq_zero.mpr heq
-        simp only [heq, ↓reduceIte, hd0, neg_zero, omegaPow_zero]
-        ext <;> simp only [qomega_ofQ_re, qomega_ofQ_im, qomega_mul_re, qomega_mul_im,
-          qomega_add_re, qomega_add_im, qomega_one_re, qomega_one_im] <;> norm_num
-      · have hne : diff ≠ 0 := sub_ne_zero.mpr heq
-        simp only [heq, ↓reduceIte]
-        rcases zmod3_cases_m3 diff with hd0 | hd1 | hd2
-        · exact absurd hd0 hne
-        · rw [hd1]
-          have h10 : (1 : ZMod 3).val = 1 := rfl
-          have h1n : (-1 : ZMod 3).val = 2 := rfl
-          ext <;> simp only [omegaPow, qomega_ofQ_re, qomega_ofQ_im, qomega_mul_re, qomega_mul_im,
-            qomega_add_re, qomega_add_im, qomega_one_re, qomega_one_im, h10, h1n] <;> norm_num
-        · rw [hd2]
-          have h20 : (2 : ZMod 3).val = 2 := rfl
-          have h2n : (-2 : ZMod 3).val = 1 := rfl
-          ext <;> simp only [omegaPow, qomega_ofQ_re, qomega_ofQ_im, qomega_mul_re, qomega_mul_im,
-            qomega_add_re, qomega_add_im, qomega_one_re, qomega_one_im, h20, h2n] <;> norm_num
-    -- Step 3: `E_QOmega[f * rowSat3] = E_QOmega[f]`!
-    have hproj_eq : (∑ V : Fin n → ZMod 3,
-          (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
-            ∑ a : Fin n → ZMod 3, QOmega.ofQ (f.evalQ (enc3 a) * rowSat3 a) *
-              chi3 (fun j => -V j) a) * gsChiExp3 M b K V) =
-        ∑ V : Fin n → ZMod 3, qHat3 f V * gsChiExp3 M b K V := by
-      have h1 := hshift_sum 1
-      have h2 := hshift_sum 2
-      have h1' : omegaPow (-b i) * (∑ V, (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
-          ∑ a, QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => 1 * rowV j - V j) a) *
-            gsChiExp3 M b K V) = ∑ V, qHat3 f V * gsChiExp3 M b K V := by
-        rw [h1, ← mul_assoc, ← omegaPow_add, one_mul, neg_add_cancel, omegaPow_zero, one_mul]
-      have h2' : omegaPow (b i) * (∑ V, (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
-          ∑ a, QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => 2 * rowV j - V j) a) *
-            gsChiExp3 M b K V) = ∑ V, qHat3 f V * gsChiExp3 M b K V := by
-        rw [h2, ← mul_assoc, ← omegaPow_add]
-        have h3b : b i + 2 * b i = 0 := by
-          have hmul3 : b i + 2 * b i = (3 : ZMod 3) * b i := by ring
-          rw [hmul3, show (3 : ZMod 3) = 0 by decide, zero_mul]
-        rw [h3b, omegaPow_zero, one_mul]
-      have hsum3 : (∑ V : Fin n → ZMod 3,
-            (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
-              ∑ a : Fin n → ZMod 3, QOmega.ofQ (f.evalQ (enc3 a) * rowSat3 a) *
-                chi3 (fun j => -V j) a) * gsChiExp3 M b K V) =
-          QOmega.ofQ (1 / 3) * (
-            (∑ V, qHat3 f V * gsChiExp3 M b K V) +
-            omegaPow (-b i) * (∑ V, (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
-              ∑ a, QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => 1 * rowV j - V j) a) *
-                gsChiExp3 M b K V) +
-            omegaPow (b i) * (∑ V, (QOmega.ofQ (1 / (3 : ℚ) ^ n) *
-              ∑ a, QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => 2 * rowV j - V j) a) *
-                gsChiExp3 M b K V)) := by
-        simp_rw [Finset.mul_sum]
-        rw [← Finset.sum_add_distrib, ← Finset.sum_add_distrib, Finset.mul_sum]
-        refine Finset.sum_congr rfl fun V _ => ?_
-        have hdist : ∀ a : Fin n → ZMod 3,
-            QOmega.ofQ (f.evalQ (enc3 a) * rowSat3 a) * chi3 (fun j => -V j) a =
-            QOmega.ofQ (1 / 3) * (
-              QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => -V j) a +
-              omegaPow (-b i) * (QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => 1 * rowV j - V j) a) +
-              omegaPow (b i) * (QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => 2 * rowV j - V j) a)) := fun a => by
-          have hm : QOmega.ofQ (f.evalQ (enc3 a) * rowSat3 a) =
-              QOmega.ofQ (f.evalQ (enc3 a)) * QOmega.ofQ (rowSat3 a) := by
-            ext <;> simp only [qomega_ofQ_re, qomega_ofQ_im, qomega_mul_re, qomega_mul_im] <;> ring
-          rw [hm, hsat_id a]
-          have hc1 : chi3 rowV a * chi3 (fun j => -V j) a = chi3 (fun j => 1 * rowV j - V j) a := by
-            rw [← chi3_add_left]; congr 1; funext j; ring
-          have hc2 : chi3 (fun j => -rowV j) a * chi3 (fun j => -V j) a =
-              chi3 (fun j => 2 * rowV j - V j) a := by
-            rw [← chi3_add_left]; congr 1; funext j
-            have h2m : (-1 : ZMod 3) = 2 := by decide
-            calc -rowV j + -V j = (-1 : ZMod 3) * rowV j - V j := by ring
-              _ = 2 * rowV j - V j := by rw [h2m]
-          calc QOmega.ofQ (f.evalQ (enc3 a)) *
-                (QOmega.ofQ (1 / 3) * (1 + omegaPow (-b i) * chi3 rowV a +
-                  omegaPow (b i) * chi3 (fun j => -rowV j) a)) * chi3 (fun j => -V j) a
-              = QOmega.ofQ (1 / 3) * (
-                  QOmega.ofQ (f.evalQ (enc3 a)) * chi3 (fun j => -V j) a +
-                  omegaPow (-b i) * (QOmega.ofQ (f.evalQ (enc3 a)) *
-                    (chi3 rowV a * chi3 (fun j => -V j) a)) +
-                  omegaPow (b i) * (QOmega.ofQ (f.evalQ (enc3 a)) *
-                    (chi3 (fun j => -rowV j) a * chi3 (fun j => -V j) a))) := by
-                ring
-            _ = _ := by rw [hc1, hc2]
-        simp_rw [hdist, ← Finset.mul_sum, Finset.sum_add_distrib, ← Finset.mul_sum]
-        dsimp only [qHat3]
-        ring
-      rw [hsum3, h1', h2']
-      have h3 : QOmega.ofQ (1 / 3) * ((∑ V, qHat3 f V * gsChiExp3 M b K V) +
-          (∑ V, qHat3 f V * gsChiExp3 M b K V) + (∑ V, qHat3 f V * gsChiExp3 M b K V)) =
-          (QOmega.ofQ (1 / 3) * QOmega.ofQ 3) * (∑ V, qHat3 f V * gsChiExp3 M b K V) := by
-        have h3q : QOmega.ofQ 3 = 1 + 1 + 1 := by
-          ext
-          · simp; norm_num
-          · simp
-        rw [h3q]; ring
-      rw [h3]
-      have hinv : QOmega.ofQ (1 / 3) * QOmega.ofQ 3 = 1 := by
-        ext
-        · simp
-        · simp
-      rw [hinv, one_mul]
-    -- Step 4: partition `f(enc3 a) * rowSat3 a` across `suppAssigns3 S` into nonnegative squares!
-    let coeff3 (α : Fin n → ZMod 3) : ℚ := (QMLPoly.ofClause cl).evalQ (enc3 α) * rowSat3 α
-    let decomp : QMLPoly (n * 3) := (suppAssigns3 S).foldr
-      (fun α acc => (((rPoly.mul (indTerm3 α S)).mul
-        (rPoly.mul (indTerm3 α S))).scale (coeff3 α)).add acc)
-      (QMLPoly.zero (n * 3))
-    have hdecomp_eval : ∀ a : Fin n → ZMod 3,
-        decomp.evalQ (enc3 a) = f.evalQ (enc3 a) * rowSat3 a := fun a => by
-      have hfold : ∀ xs : List (Fin n → ZMod 3),
-          (xs.foldr (fun α acc => (((rPoly.mul (indTerm3 α S)).mul
-            (rPoly.mul (indTerm3 α S))).scale (coeff3 α)).add acc)
-            (QMLPoly.zero (n * 3))).evalQ (enc3 a) =
-          (xs.map fun α => (coeff3 α * rPoly.evalQ (enc3 a) * rPoly.evalQ (enc3 a)) *
-            (indTerm3 α S).evalQ (enc3 a)).sum := by
-        intro xs; induction xs with
-        | nil => simp [QMLPoly.evalQ_zero]
-        | cons α rest ihr =>
-            simp only [List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale, QMLPoly.evalQ_mul,
-              List.map_cons, List.sum_cons, ihr]
-            have hsq : (indTerm3 α S).evalQ (enc3 a) * (indTerm3 α S).evalQ (enc3 a) =
-                (indTerm3 α S).evalQ (enc3 a) := by
-              rw [indTerm3_evalQ_enc3]; split_ifs <;> ring
-            have hmul : coeff3 α * ((rPoly.evalQ (enc3 a) * (indTerm3 α S).evalQ (enc3 a)) *
-                (rPoly.evalQ (enc3 a) * (indTerm3 α S).evalQ (enc3 a))) =
-                coeff3 α * rPoly.evalQ (enc3 a) * rPoly.evalQ (enc3 a) *
-                  ((indTerm3 α S).evalQ (enc3 a) * (indTerm3 α S).evalQ (enc3 a)) := by ring
-            rw [hmul, hsq]
-      rw [hfold (suppAssigns3 S), suppAssigns3_partition S ((List.nodup_finRange n).filter _)
-        (fun α => coeff3 α * rPoly.evalQ (enc3 a) * rPoly.evalQ (enc3 a)) a]
-      have hcoeff_res : coeff3 (restrictToList3 S a) = coeff3 a := by
-        dsimp only [coeff3]
-        congr 1
-        · dsimp only [QMLPoly.ofClause]
-          rw [QMLPoly.evalQ_ofMLPoly, QMLPoly.evalQ_ofMLPoly,
-            SheraliAdamsCore.clausePoly_eval_eq, SheraliAdamsCore.clausePoly_eval_eq]
-          congr 1; congr 1
-          have hfl : ∀ l : List (Lit (n * 3)),
-              (∀ lt ∈ l, (decodeHomVar (by decide : 0 < 3) lt.var).1 ∈ S) →
-              ThresholdAndNaturalProofsFrontier.intSum l
-                (fun lt => if lt.eval (enc3 (restrictToList3 S a)) then (1 : Int) else 0) =
-              ThresholdAndNaturalProofsFrontier.intSum l
-                (fun lt => if lt.eval (enc3 a) then (1 : Int) else 0) := by
-            intro l hl
-            refine ThresholdAndNaturalProofsFrontier.intSum_congr fun lt hlt => ?_
-            have hltS := hl lt hlt
-            have hev_eq : lt.eval (enc3 (restrictToList3 S a)) = lt.eval (enc3 a) := by
-              simp only [Lit.eval, enc3, encodeCSPAssign, show (0 : Nat) < 3 by decide, ↓reduceDIte,
-                restrictToList3, hltS, ↓reduceIte]
-            rw [hev_eq]
-          refine hfl cl fun lt hlt => ?_
-          dsimp only [cl] at hlt
-          obtain ⟨p, hp, rfl⟩ := List.mem_map.mp hlt
-          obtain ⟨k, _, rfl⟩ := List.mem_map.mp hp
-          change (decodeHomVar (by decide : 0 < 3) (cspVar S[k.val] (τ k))).1 ∈ S
-          rw [decodeHomVar_cspVar]
-          exact List.getElem_mem k.isLt
-        · dsimp only [rowSat3]
-          have hdot_eq : zmod3Dot rowV (restrictToList3 S a) = zmod3Dot rowV a := by
-            dsimp only [zmod3Dot]; refine Finset.sum_congr rfl fun j _ => ?_
-            by_cases hM : M i j
-            · have hjS : j ∈ S := List.mem_filter.mpr ⟨List.mem_finRange j, hM⟩
-              simp [rowV, hM, restrictToList3, hjS]
-            · simp [rowV, hM]
-          rw [hdot_eq]
-      rw [hcoeff_res]
-      dsimp only [f, coeff3]
-      simp only [QMLPoly.evalQ_mul]
-      ring
+    have hproj_eq := mod3_forb_proj_eq b hbe h2K i rowV rfl hrow_wt f hf_deg
+    let decomp := mod3ForbDecomp M b i τ rPoly
     have heq_main : evalLinearQ (gsMono3 M b K) f = evalLinearQ (gsMono3 M b K) decomp := by
       rw [evalLinearQ_gsMono3, evalLinearQ_gsMono3, ← hproj_eq]
-      congr 1; refine Finset.sum_congr rfl fun V _ => ?_
-      congr 1; dsimp only [qHat3]; congr 1
-      refine Finset.sum_congr rfl fun a _ => by rw [hdecomp_eval a]
+      refine congrArg QOmega.re (Finset.sum_congr rfl fun V _ =>
+        congrArg (· * gsChiExp3 M b K V) (congrArg (QOmega.ofQ (1 / (3 : ℚ) ^ n) * ·)
+          (Finset.sum_congr rfl fun a _ =>
+            congrArg (· * chi3 (fun j => -V j) a)
+              (congrArg QOmega.ofQ (mod3_forb_decomp_eval M b i τ rPoly a).symm))))
     change 0 ≤ evalLinearQ (gsMono3 M b K) f
     rw [heq_main]
-    have hnn : ∀ xs : List (Fin n → ZMod 3),
-        0 ≤ evalLinearQ (gsMono3 M b K) (xs.foldr
-          (fun α acc => (((rPoly.mul (indTerm3 α S)).mul
-            (rPoly.mul (indTerm3 α S))).scale (coeff3 α)).add acc) (QMLPoly.zero (n * 3))) := by
-      intro xs; induction xs with
-      | nil => simp [evalLinearQ_zero]
-      | cons α rest ihxs =>
-          simp only [List.foldr_cons, evalLinearQ_add, evalLinearQ_scale]
-          refine add_nonneg (mul_nonneg ?_
-            (gs_sq_nonneg3 b hbe (by decide) h2K (rPoly.mul (indTerm3 α S)) ?_)) ihxs
-          · dsimp only [coeff3, rowSat3]
-            by_cases hrow : zmod3Dot rowV α = b i
-            · simp only [hrow, ↓reduceIte, mul_one]
-              refine (QMLPoly.evalQ_ofClause_nonneg cl (enc3 α)).mpr ?_
-              -- `α` satisfies row `i`, while `τ` violates row `i`, so `enc3 α` satisfies `cl`!
-              have hτ_false : (linRel 3 S.length ⟨(b i).val, ZMod.val_lt _⟩).holds τ = false := by
-                have hb := (List.mem_filter.mp hτ_f).2
-                cases hr' : (linRel 3 S.length _).holds τ with
-                | false => rfl
-                | true => rw [hr'] at hb; cases hb
-              have hsum_α : finSumNat (fun k : Fin S.length => ⟨(α S[k.val]).val, ZMod.val_lt _⟩) % 3 =
-                  (b i).val := by
-                have hdot_S : zmod3Dot rowV α = (S.map α).sum := by
-                  dsimp only [zmod3Dot, S, rowSupport]
-                  have hfilt : ∀ l : List (Fin n),
-                      ((l.filter fun j => M i j).map α).sum =
-                        (l.map fun j => rowV j * α j).sum := by
-                    intro l; induction l with
-                    | nil => simp
-                    | cons j js ihl =>
-                        rw [List.filter_cons, List.map_cons, List.sum_cons]
-                        cases hM : M i j <;> simp [rowV, hM, ihl]
-                  rw [hfilt (List.finRange n), Fin.sum_univ_def]
-                rw [hdot_S] at hrow
-                have hfin_eq : finSumNat (fun k : Fin S.length =>
-                    (⟨(α S[k.val]).val, ZMod.val_lt _⟩ : Fin 3)) = (S.map fun j => (α j).val).sum :=
-                  finSumNat_getElem (fun j => (⟨(α j).val, ZMod.val_lt _⟩ : Fin 3)) S
-                have hz_sum : ∀ l : List (Fin n),
-                    ((l.map fun j => (α j).val).sum : ZMod 3) = (l.map α).sum := by
-                  intro l; induction l with
-                  | nil => simp
-                  | cons j js ih => simp [ih]
-                rw [hfin_eq, ← ZMod.val_natCast (n := 3), hz_sum S, hrow]
-              have hex_diff : ∃ k : Fin S.length, (α S[k.val]).val ≠ (τ k).val := by
-                by_contra hall
-                push Not at hall
-                have hfun : (fun k : Fin S.length => (⟨(α S[k.val]).val, ZMod.val_lt _⟩ : Fin 3)) = τ :=
-                  funext fun k => Fin.ext (hall k)
-                rw [hfun] at hsum_α
-                dsimp only [linRel] at hτ_false
-                rw [hsum_α] at hτ_false
-                simp at hτ_false
-              obtain ⟨k, hk_ne⟩ := hex_diff
-              dsimp only [Clause.eval]
-              rw [List.any_eq_true]
-              refine ⟨⟨homVar S[k.val] (τ k), false⟩, ?_, ?_⟩
-              · dsimp only [cl]
-                exact List.mem_map.mpr ⟨(S[k.val], τ k),
-                  List.mem_map.mpr ⟨k, List.mem_finRange k, rfl⟩, rfl⟩
-              · have hdv : enc3 α (homVar S[k.val] (τ k)) =
-                    decide ((⟨(α S[k.val]).val, ZMod.val_lt _⟩ : Fin 3) = τ k) := by
-                  dsimp only [enc3, encodeCSPAssign]
-                  simp only [show (0 : Nat) < 3 by decide, ↓reduceDIte]
-                  rw [show homVar S[k.val] (τ k) = cspVar S[k.val] (τ k) from rfl, decodeHomVar_cspVar]
-                simp only [Lit.eval, hdv]
-                change (decide ((⟨(α S[k.val]).val, ZMod.val_lt _⟩ : Fin 3) = τ k) == false) = true
-                have hne : (⟨(α S[k.val]).val, ZMod.val_lt _⟩ : Fin 3) ≠ τ k :=
-                  fun h => hk_ne (congrArg Fin.val h)
-                simp [hne]
-            · simp [hrow]
-          · have h1 := QMLPoly.maxDeg_mul_le rPoly (indTerm3 α S)
-            have h2 := indTerm3_maxDeg_le α S
-            have h3 : S.length ≤ 8 := hwt i
-            dsimp only [K, r] at hr ⊢
-            omega
-    exact hnn (suppAssigns3 S)
+    have hτ_false : (linRel 3 S.length ⟨(b i).val, ZMod.val_lt _⟩).holds τ = false := by
+      have hb := (List.mem_filter.mp hτ_f).2
+      cases hr' : (linRel 3 S.length _).holds τ with
+      | false => rfl
+      | true => rw [hr'] at hb; cases hb
+    have hr8 : rPoly.maxDeg + 8 ≤ K := by
+      have hax1 : clauseAxDeg cl ≤ 1 := by dsimp only [clauseAxDeg]; split_ifs <;> decide
+      dsimp only [K, r] at hr ⊢
+      omega
+    exact mod3_forb_decomp_nonneg b hbe hwt h2K i τ hτ_false rPoly hr8
 
 private theorem list_nodup_length_le_of_subset {α : Type} [DecidableEq α] :
     ∀ {xs ys : List α}, xs.Nodup → (∀ x ∈ xs, x ∈ ys) → xs.length ≤ ys.length
@@ -2483,11 +2444,73 @@ private theorem list_nodup_length_le_of_subset {α : Type} [DecidableEq α] :
         exact hgen ys hx_ys
       rw [List.length_cons]; omega
 
-private theorem mod3_width_arith (k : Nat) :
-    let p := max 1 k
-    let n := max 12080 (604 * (12 * p + 120))
-    3 * p + 9 ≤ (2 * ((n / 604 - 1) / 2) - 16) / 2 := by
-  intro p n; omega
+private theorem linTemplate_maxArity_le (p : Nat) : (linTemplate p 8).maxArity ≤ 8 := by
+  have hgen : ∀ (l : List (RelSymbol p)), (∀ R ∈ l, R.arity ≤ 8) →
+      l.foldl (fun acc R => max acc R.arity) 0 ≤ 8 := by
+    intro l
+    suffices ∀ acc, acc ≤ 8 → (∀ R ∈ l, R.arity ≤ 8) →
+        l.foldl (fun a R => max a R.arity) acc ≤ 8 from this 0 (Nat.zero_le 8)
+    induction l with
+    | nil => intro acc ha _; exact ha
+    | cons R rest ih =>
+        intro acc ha hR
+        exact ih (max acc R.arity) (Nat.max_le.mpr ⟨ha, hR R List.mem_cons_self⟩)
+          (fun S hS => hR S (List.mem_cons_of_mem R hS))
+  refine hgen _ fun R hR => ?_
+  dsimp only [linTemplate] at hR
+  obtain ⟨r, hr, hR'⟩ := List.mem_flatMap.mp hR
+  obtain ⟨_, _, rfl⟩ := List.mem_map.mp hR'
+  exact Nat.lt_succ_iff.mp (List.mem_range.mp hr)
+
+private def restrictCSPKConsistency {d n : Nat} {Γ : RelTemplate d} {I : CSPInstance Γ n}
+    {p k : Nat} (hk : k ≤ p) (H : CSPKConsistency I p) : CSPKConsistency I k where
+  mem := fun f => H.mem f ∧ (relDom f).length ≤ k
+  witness := fun _ => none
+  witness_mem := ⟨H.empty_mem, by
+    have h0 : relDom (fun (_ : Fin n) => (none : Option (Fin d))) = [] :=
+      List.filter_eq_nil_iff.mpr fun _ _ => by simp
+    rw [h0]; exact Nat.zero_le k⟩
+  card_le := fun h => h.2
+  consistent := fun h => H.consistent h.1
+  downward := by
+    rintro f' f h hsub
+    exact ⟨H.downward h.1 hsub, by
+      have hdom_sub : ∀ v ∈ relDom f', v ∈ relDom f := fun v hv => by
+        dsimp only [relDom] at hv ⊢; rw [List.mem_filter] at hv ⊢
+        refine ⟨hv.1, ?_⟩
+        cases hf' : f' v with
+        | none => rw [hf'] at hv; simp at hv
+        | some a => rw [hsub v a hf']; rfl
+      exact Nat.le_trans
+        (list_nodup_length_le_of_subset ((List.nodup_finRange n).filter _) hdom_sub) h.2⟩
+  forth := fun v h hlt => by
+    obtain ⟨b, hb⟩ := H.forth v h.1 (Nat.lt_of_lt_of_le hlt hk)
+    exact ⟨b, hb, Nat.le_trans (relDom_relSet_length_le _ v b) hlt⟩
+
+private theorem linTemplate_kConsistency {c p n k : Nat} (hp : 0 < p)
+    (I : CSPInstance (linTemplate p 8) n) (hc : c = 2 ∨ c = 3)
+    (hE : SoSPseudoExpectation (2 * ((n / 604 - 1) / 2) - 16) (cspToCNF I))
+    (hn : n = max 12080 (604 * (4 * p * max 1 k + 120))) (hcp : c = p) :
+    Nonempty (CSPKConsistency I k) := by
+  subst hcp
+  let q := max 1 k
+  have hma := linTemplate_maxArity_le c
+  have hne_q : Nonempty (CSPKConsistency I q) := by
+    by_contra hno
+    have hempty : IsEmpty (CSPKConsistency I q) := ⟨fun H => hno ⟨H⟩⟩
+    obtain ⟨_, _, _, ⟨σ, _, hdeg, _⟩⟩ := (csp_kConsistency_duality hp I).2 q (le_max_left 1 k) hempty
+    let D := 2 * ((n / 604 - 1) / 2) - 16
+    let E_sa := sosPseudo_to_saPseudo hE (Nat.mul_div_le D 2)
+    have hqc : q * c = c * q := Nat.mul_comm q c
+    have h1 : max (q * c - 1) (max c (max 2 (linTemplate c 8).maxArity)) ≤ c * q + 8 :=
+      Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, by omega⟩⟩⟩
+    have hn_ge : 604 * (4 * c * q + 120) ≤ n := hn ▸ le_max_right _ _
+    have hdiv : 4 * c * q + 120 ≤ n / 604 :=
+      (Nat.le_div_iff_mul_le (by decide : 0 < 604)).mpr (by rw [Nat.mul_comm]; exact hn_ge)
+    have harith : c * q + 9 ≤ D / 2 := by dsimp only [D]; rcases hc with rfl | rfl <;> omega
+    exact sa_pseudoExpectation_blocks_sa_refutation E_sa σ (le_trans (le_trans hdeg (Nat.add_le_add_right h1 1)) harith)
+  obtain ⟨H⟩ := hne_q
+  exact ⟨restrictCSPKConsistency (le_max_right 1 k) H⟩
 
 /-- **Unbounded Width of Affine `LIN_2` and `LIN_3` (`linTemplate_unbounded_width`):**
 For both `p = 2` and `p = 3`, `linTemplate p 8` admits no majority (or `m`-near-unanimity)
@@ -2506,121 +2529,13 @@ theorem linTemplate_unbounded_width :
       fun m => linTemplate_no_nearUnanimity (p := 3) (k := 8) (by decide) (by decide) m⟩,
     ?_, ?_⟩
   · intro k
-    let p := max 1 k
-    let n := max 12080 (604 * (8 * p + 120))
-    refine ⟨n, expanderMod2CSP_unsat n, ?_⟩
-    have hE := expanderMod2CSP_sos_pseudoExpectation n (le_max_left _ _)
-    have hma : (linTemplate 2 8).maxArity ≤ 8 := by
-      have hgen : ∀ (l : List (RelSymbol 2)), (∀ R ∈ l, R.arity ≤ 8) →
-          l.foldl (fun acc R => max acc R.arity) 0 ≤ 8 := by
-        intro l; suffices ∀ acc, acc ≤ 8 → (∀ R ∈ l, R.arity ≤ 8) →
-            l.foldl (fun a R => max a R.arity) acc ≤ 8 from this 0 (by decide)
-        induction l with
-        | nil => intro acc ha _; exact ha
-        | cons R rest ih =>
-            intro acc ha hR
-            exact ih (max acc R.arity) (Nat.max_le.mpr ⟨ha, hR R List.mem_cons_self⟩)
-              (fun S hS => hR S (List.mem_cons_of_mem R hS))
-      refine hgen _ fun R hR => ?_
-      dsimp only [linTemplate] at hR
-      obtain ⟨r, hr, hR'⟩ := List.mem_flatMap.mp hR
-      obtain ⟨_, _, rfl⟩ := List.mem_map.mp hR'
-      exact Nat.lt_succ_iff.mp (List.mem_range.mp hr)
-    have hD_lb : n / 1208 + (2 * 8 + 16) ≤ 2 * ((n / 604 - 1) / 2) - 16 := by dsimp only [n]; omega
-    -- Direct 4-line contradiction via `csp_kConsistency_duality` + `sosPseudo_to_saPseudo`:
-    have hp1 : 1 ≤ p := le_max_left 1 k
-    have hne_p : Nonempty (CSPKConsistency (expanderMod2CSP n) p) := by
-      by_contra hno
-      have hempty : IsEmpty (CSPKConsistency (expanderMod2CSP n) p) := ⟨fun H => hno ⟨H⟩⟩
-      obtain ⟨_, _, _, ⟨σ, _, hdeg, _⟩⟩ := (csp_kConsistency_duality (by decide) (expanderMod2CSP n)).2 p hp1 hempty
-      let D := 2 * ((n / 604 - 1) / 2) - 16
-      let E_sa := sosPseudo_to_saPseudo hE (show 2 * (D / 2) ≤ D by omega)
-      have h1 : max (p * 2 - 1) (max 2 (max 2 (linTemplate 2 8).maxArity)) ≤ 2 * p + 8 :=
-        Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, by omega⟩⟩⟩
-      have hdeg1 : σ.degree ≤ 2 * p + 9 := le_trans hdeg (Nat.add_le_add_right h1 1)
-      have hD_le : 2 * p + 9 ≤ D / 2 := by dsimp only [D, n]; omega
-      exact sa_pseudoExpectation_blocks_sa_refutation E_sa σ (le_trans hdeg1 hD_le)
-    obtain ⟨H⟩ := hne_p
-    exact ⟨{ mem := fun f => H.mem f ∧ (relDom f).length ≤ k
-             witness := fun _ => none
-             witness_mem := ⟨H.empty_mem, by
-               have h0 : relDom (fun (_ : Fin n) => (none : Option (Fin 2))) = [] :=
-                 List.filter_eq_nil_iff.mpr fun _ _ => by simp
-               rw [h0]; exact Nat.zero_le k⟩
-             card_le := fun h => h.2
-             consistent := fun h => H.consistent h.1
-             downward := by
-               rintro f' f h hsub
-               exact ⟨H.downward h.1 hsub, by
-                 have hdom_sub : ∀ v ∈ relDom f', v ∈ relDom f := fun v hv => by
-                   dsimp only [relDom] at hv ⊢; rw [List.mem_filter] at hv ⊢
-                   refine ⟨hv.1, ?_⟩
-                   cases hf' : f' v with
-                   | none => rw [hf'] at hv; simp at hv
-                   | some a => rw [hsub v a hf']; rfl
-                 exact Nat.le_trans
-                   (list_nodup_length_le_of_subset ((List.nodup_finRange n).filter _) hdom_sub)
-                   h.2⟩
-             forth := fun v h hlt => by
-               obtain ⟨b, hb⟩ := H.forth v h.1 (by dsimp only [p]; omega)
-               exact ⟨b, hb, Nat.le_trans (relDom_relSet_length_le _ v b) hlt⟩ }⟩
+    let n := max 12080 (604 * (4 * 2 * max 1 k + 120))
+    exact ⟨n, expanderMod2CSP_unsat n, linTemplate_kConsistency Nat.zero_lt_two
+      (expanderMod2CSP n) (Or.inl rfl) (expanderMod2CSP_sos_pseudoExpectation n (le_max_left _ _)) rfl rfl⟩
   · intro k
-    let p := max 1 k
-    let n := max 12080 (604 * (12 * p + 120))
-    refine ⟨n, expanderMod3CSP_unsat n, ?_⟩
-    have hE := expanderMod3CSP_sos_pseudoExpectation n (le_max_left _ _)
-    have hma : (linTemplate 3 8).maxArity ≤ 8 := by
-      have hgen : ∀ (l : List (RelSymbol 3)), (∀ R ∈ l, R.arity ≤ 8) →
-          l.foldl (fun acc R => max acc R.arity) 0 ≤ 8 := by
-        intro l; suffices ∀ acc, acc ≤ 8 → (∀ R ∈ l, R.arity ≤ 8) →
-            l.foldl (fun a R => max a R.arity) acc ≤ 8 from this 0 (by decide)
-        induction l with
-        | nil => intro acc ha _; exact ha
-        | cons R rest ih =>
-            intro acc ha hR
-            exact ih (max acc R.arity) (Nat.max_le.mpr ⟨ha, hR R List.mem_cons_self⟩)
-              (fun S hS => hR S (List.mem_cons_of_mem R hS))
-      refine hgen _ fun R hR => ?_
-      dsimp only [linTemplate] at hR
-      obtain ⟨r, hr, hR'⟩ := List.mem_flatMap.mp hR
-      obtain ⟨_, _, rfl⟩ := List.mem_map.mp hR'
-      exact Nat.lt_succ_iff.mp (List.mem_range.mp hr)
-    have hp1 : 1 ≤ p := le_max_left 1 k
-    have hne_p : Nonempty (CSPKConsistency (expanderMod3CSP n) p) := by
-      by_contra hno
-      have hempty : IsEmpty (CSPKConsistency (expanderMod3CSP n) p) := ⟨fun H => hno ⟨H⟩⟩
-      obtain ⟨_, _, _, ⟨σ, _, hdeg, _⟩⟩ := (csp_kConsistency_duality (by decide) (expanderMod3CSP n)).2 p hp1 hempty
-      let D := 2 * ((n / 604 - 1) / 2) - 16
-      let E_sa := sosPseudo_to_saPseudo hE (show 2 * (D / 2) ≤ D by omega)
-      have h1 : max (p * 3 - 1) (max 3 (max 2 (linTemplate 3 8).maxArity)) ≤ 3 * p + 8 :=
-        Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, Nat.max_le.mpr ⟨by omega, by omega⟩⟩⟩
-      have hdeg1 : σ.degree ≤ 3 * p + 9 := le_trans hdeg (Nat.add_le_add_right h1 1)
-      exact sa_pseudoExpectation_blocks_sa_refutation E_sa σ
-        (le_trans hdeg1 (mod3_width_arith k))
-    obtain ⟨H⟩ := hne_p
-    exact ⟨{ mem := fun f => H.mem f ∧ (relDom f).length ≤ k
-             witness := fun _ => none
-             witness_mem := ⟨H.empty_mem, by
-               have h0 : relDom (fun (_ : Fin n) => (none : Option (Fin 3))) = [] :=
-                 List.filter_eq_nil_iff.mpr fun _ _ => by simp
-               rw [h0]; exact Nat.zero_le k⟩
-             card_le := fun h => h.2
-             consistent := fun h => H.consistent h.1
-             downward := by
-               rintro f' f h hsub
-               exact ⟨H.downward h.1 hsub, by
-                 have hdom_sub : ∀ v ∈ relDom f', v ∈ relDom f := fun v hv => by
-                   dsimp only [relDom] at hv ⊢; rw [List.mem_filter] at hv ⊢
-                   refine ⟨hv.1, ?_⟩
-                   cases hf' : f' v with
-                   | none => rw [hf'] at hv; simp at hv
-                   | some a => rw [hsub v a hf']; rfl
-                 exact Nat.le_trans
-                   (list_nodup_length_le_of_subset ((List.nodup_finRange n).filter _) hdom_sub)
-                   h.2⟩
-             forth := fun v h hlt => by
-               obtain ⟨b, hb⟩ := H.forth v h.1 (by dsimp only [p]; omega)
-               exact ⟨b, hb, Nat.le_trans (relDom_relSet_length_le _ v b) hlt⟩ }⟩
+    let n := max 12080 (604 * (4 * 3 * max 1 k + 120))
+    exact ⟨n, expanderMod3CSP_unsat n, linTemplate_kConsistency (Nat.zero_lt_succ 2)
+      (expanderMod3CSP n) (Or.inr rfl) (expanderMod3CSP_sos_pseudoExpectation n (le_max_left _ _)) rfl rfl⟩
 
 
 end PNP.MaltsevLinearCSPSeparationsCore

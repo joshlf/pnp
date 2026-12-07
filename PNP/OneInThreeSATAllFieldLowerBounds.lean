@@ -49,10 +49,6 @@ Constructively complements `cslib-community/cslib-frontier` (`Logics/Polymorphis
 `PNP.MaltsevLinearCSPSeparationsCore`, and `PNP.MaltsevLinearCSPLowerBounds`.
 -/
 
-set_option maxHeartbeats 2400000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.OneInThreeSATAllFieldLowerBounds
 
 open Classical in
@@ -106,28 +102,36 @@ private theorem oneInThreeCon_satisfiedBy {n : Nat} (a b c : Fin n) (φ : Fin n 
 private theorem fin2_add_add_eq_one_const {a b c : Fin 2} (h : a.val + b.val + c.val = 1)
     (heq : a = b) : a = fin2Zero ∧ c = fin2One := by
   subst heq
-  fin_cases a <;> fin_cases c <;> simp_all [fin2Zero, fin2One]
+  have ha := a.isLt
+  have hc := c.isLt
+  exact ⟨Fin.ext (by dsimp only [fin2Zero]; omega), Fin.ext (by dsimp only [fin2One]; omega)⟩
 
 private theorem fin2_xor_neg_aux {x nx z : Fin 2} (hz : z = fin2Zero)
     (h : x.val + nx.val + z.val = 1) : nx.val = 1 - x.val := by
-  subst hz; fin_cases x <;> fin_cases nx <;> simp_all [fin2Zero]
+  subst hz; dsimp only [fin2Zero] at h; omega
 
 private theorem fin2_nor_spec {a b nw p r t : Fin 2}
     (h1 : a.val + p.val + nw.val = 1)
     (h2 : b.val + r.val + nw.val = 1)
     (h3 : p.val + r.val + t.val = 1) :
     nw.val = (1 - a.val) * (1 - b.val) := by
-  fin_cases a <;> fin_cases b <;> fin_cases nw <;> fin_cases p <;> fin_cases r <;> fin_cases t <;>
-    simp_all
+  have ha := a.isLt; have hb := b.isLt; have hnw := nw.isLt
+  rcases (by omega : nw.val = 0 ∨ nw.val = 1) with hn | hn
+  · rw [hn]
+    rcases (by omega : a.val = 1 ∨ b.val = 1) with ha1 | hb1
+    · simp [ha1]
+    · simp [hb1]
+  · have ha0 : a.val = 0 := by omega
+    have hb0 : b.val = 0 := by omega
+    rw [hn, ha0, hb0]
 
 private theorem fin2_or2_spec {a b z p r t : Fin 2} (hz : z = fin2Zero)
     (h1 : a.val + p.val + z.val = 1)
     (h2 : b.val + r.val + z.val = 1)
     (h3 : p.val + r.val + t.val = 1) :
     a.val = 1 ∨ b.val = 1 := by
-  subst hz
-  fin_cases a <;> fin_cases b <;> fin_cases p <;> fin_cases r <;> fin_cases t <;>
-    simp_all [fin2Zero]
+  subst hz; dsimp only [fin2Zero] at h1 h2
+  have ha := a.isLt; have hb := b.isLt; omega
 
 private def ppDefLin2_0 (rhs : Fin 2) : PPDef oneInThreeTemplate (linRel 2 0 rhs) :=
   if h0 : rhs.val = 0 then
@@ -163,61 +167,37 @@ private def ppDefLin2_1 (rhs : Fin 2) : PPDef oneInThreeTemplate (linRel 2 1 rhs
     spec := fun x => by
       let x' : Fin 1 → Fin 2 := x
       dsimp only [linRel, finSumNat]
-      have hsum1 : ((List.finRange 1).map fun t : Fin 1 => (x' t).val).sum = (x' ⟨0, by decide⟩).val := by
-        simp
+      have hsum1 : ((List.finRange 1).map fun t : Fin 1 => (x' t).val).sum = (x' 0).val := by simp
       change decide (((List.finRange 1).map fun t : Fin 1 => (x' t).val).sum % 2 = rhs.val) = true ↔
         ∃ y : Fin 2 → Fin 2, ({ constraints := [c0, c1] } : CSPInstance oneInThreeTemplate (1 + 2)).eval
           (finAppend x' y) = true
-      rw [hsum1, Nat.mod_eq_of_lt (x' ⟨0, by decide⟩).isLt]
+      rw [hsum1, Nat.mod_eq_of_lt (x' 0).isLt]
       constructor
       · intro hholds
-        have hmod : (x' ⟨0, by decide⟩).val = rhs.val := of_decide_eq_true hholds
-        refine ⟨fun i => if i.val = 0 then fin2Zero else fin2One, ?_⟩
-        refine (CSPInstance.eval_eq_true_iff _ _).mpr fun con hcon => ?_
+        have hmod : (x' 0).val = rhs.val := of_decide_eq_true hholds
+        refine ⟨fun i => if i.val = 0 then fin2Zero else fin2One,
+          (CSPInstance.eval_eq_true_iff _ _).mpr fun con hcon => ?_⟩
         rcases List.mem_cons.mp hcon with rfl | hcon2
-        · dsimp only [c0]; rw [oneInThreeCon_satisfiedBy]; simp [vZ, vO, finAppend, fin2Zero, fin2One]
+        · rw [oneInThreeCon_satisfiedBy]; rfl
         · obtain rfl := List.mem_singleton.mp hcon2
           dsimp only [c1]; split_ifs with hr0
-          · rw [oneInThreeCon_satisfiedBy]
-            have hx0 : (x' ⟨0, by decide⟩).val = 0 := by omega
-            have hv0 : finAppend x' (fun i => if i.val = 0 then fin2Zero else fin2One) vX =
-                x' ⟨0, by decide⟩ := rfl
-            have hvz : finAppend x' (fun i => if i.val = 0 then fin2Zero else fin2One) vZ =
-                fin2Zero := rfl
-            have hvo : finAppend x' (fun i => if i.val = 0 then fin2Zero else fin2One) vO =
-                fin2One := rfl
-            rw [hv0, hvz, hvo]
-            simp only [fin2Zero, fin2One, Fin.val_zero, Fin.val_one]
-            omega
-          · rw [oneInThreeCon_satisfiedBy]
-            have h1 : rhs.val = 1 := by have := rhs.isLt; omega
-            have hx1 : (x' ⟨0, by decide⟩).val = 1 := by omega
-            have hv0 : finAppend x' (fun i => if i.val = 0 then fin2Zero else fin2One) vX =
-                x' ⟨0, by decide⟩ := rfl
-            have hvz : finAppend x' (fun i => if i.val = 0 then fin2Zero else fin2One) vZ =
-                fin2Zero := rfl
-            rw [hv0, hvz]
-            simp only [fin2Zero, Fin.val_zero]
-            omega
+          · rw [oneInThreeCon_satisfiedBy]; change (x' 0).val + 0 + 1 = 1; omega
+          · rw [oneInThreeCon_satisfiedBy]; have := rhs.isLt; change (x' 0).val + 0 + 0 = 1; omega
       · rintro ⟨y, hev⟩
         have hall := (CSPInstance.eval_eq_true_iff _ _).mp hev
         have h0 := (oneInThreeCon_satisfiedBy vZ vZ vO (finAppend x' y)).mp (hall c0 List.mem_cons_self)
         have h1 := hall c1 (List.mem_cons_of_mem c0 List.mem_cons_self)
         obtain ⟨hz, ho⟩ := fin2_add_add_eq_one_const h0 rfl
-        have hy0 : finAppend x' y vZ = fin2Zero := hz
-        have hy1 : finAppend x' y vO = fin2One := ho
-        have hx0 : finAppend x' y vX = x' ⟨0, by decide⟩ := rfl
         dsimp only [c1] at h1
         split_ifs at h1 with hr0
-        · rw [oneInThreeCon_satisfiedBy, hx0, hy0, hy1] at h1
-          have hxv : (x' ⟨0, by decide⟩).val = 0 := by
-            simp only [fin2Zero, fin2One, Fin.val_zero, Fin.val_one] at h1; omega
+        · rw [oneInThreeCon_satisfiedBy] at h1
+          change (x' 0).val + (finAppend x' y vZ).val + (finAppend x' y vO).val = 1 at h1
+          rw [hz, ho] at h1; dsimp only [fin2Zero, fin2One] at h1
           exact decide_eq_true (by omega)
-        · rw [oneInThreeCon_satisfiedBy, hx0, hy0] at h1
-          have hxv : (x' ⟨0, by decide⟩).val = 1 := by
-            simp only [fin2Zero, Fin.val_zero] at h1; omega
-          have hr1 : rhs.val = 1 := by have := rhs.isLt; omega
-          exact decide_eq_true (by omega) }
+        · rw [oneInThreeCon_satisfiedBy] at h1
+          change (x' 0).val + (finAppend x' y vZ).val + (finAppend x' y vZ).val = 1 at h1
+          rw [hz] at h1; dsimp only [fin2Zero] at h1
+          have := rhs.isLt; exact decide_eq_true (by omega) }
 
 private def ppDefLin2_2 (rhs : Fin 2) : PPDef oneInThreeTemplate (linRel 2 2 rhs) :=
   let vX0 : Fin (2 + 3) := ⟨0, by decide⟩
@@ -235,9 +215,8 @@ private def ppDefLin2_2 (rhs : Fin 2) : PPDef oneInThreeTemplate (linRel 2 2 rhs
       let x' : Fin 2 → Fin 2 := x
       dsimp only [linRel, finSumNat]
       have hsum2 : ((List.finRange 2).map fun t : Fin 2 => (x' t).val).sum =
-          (x' ⟨0, by decide⟩).val + (x' ⟨1, by decide⟩).val := by
-        rw [List.finRange_succ, List.finRange_succ, List.finRange_zero]
-        simp [Nat.add_assoc]
+          (x' 0).val + (x' 1).val := by
+        rw [List.finRange_succ, List.finRange_succ, List.finRange_zero]; simp
       change decide (((List.finRange 2).map fun t : Fin 2 => (x' t).val).sum % 2 = rhs.val) = true ↔
         ∃ y : Fin 3 → Fin 2, ({ constraints := cs } : CSPInstance oneInThreeTemplate (2 + 3)).eval
           (finAppend x' y) = true
@@ -248,72 +227,80 @@ private def ppDefLin2_2 (rhs : Fin 2) : PPDef oneInThreeTemplate (linRel 2 2 rhs
         let yFn : Fin 3 → Fin 2 := fun i => match i.val with
           | 0 => fin2Zero
           | 1 => fin2One
-          | _ => ⟨1 - (x' ⟨0, by decide⟩).val, by have := (x' ⟨0, by decide⟩).isLt; omega⟩
+          | _ => ⟨1 - (x' 0).val, by have := (x' 0).isLt; omega⟩
         refine ⟨yFn, (CSPInstance.eval_eq_true_iff _ _).mpr fun con hcon => ?_⟩
+        have hlt0 := (x' 0).isLt; have hlt1 := (x' 1).isLt
         dsimp only [cs] at hcon
         split_ifs at hcon with hr1
         · rcases List.mem_cons.mp hcon with rfl | hcon2
-          · dsimp only [c0]; rw [oneInThreeCon_satisfiedBy]; simp [vZ, vO, finAppend, yFn, fin2Zero, fin2One]
+          · rw [oneInThreeCon_satisfiedBy]; rfl
           · obtain rfl := List.mem_singleton.mp hcon2
-            rw [oneInThreeCon_satisfiedBy]
-            have hx01 : (x' ⟨0, by decide⟩).val + (x' ⟨1, by decide⟩).val = 1 := by
-              have hlt0 := (x' ⟨0, by decide⟩).isLt; have hlt1 := (x' ⟨1, by decide⟩).isLt; omega
-            have hv0 : finAppend x' yFn vX0 = x' ⟨0, by decide⟩ := rfl
-            have hv1 : finAppend x' yFn vX1 = x' ⟨1, by decide⟩ := rfl
-            have hvz : finAppend x' yFn vZ = fin2Zero := rfl
-            rw [hv0, hv1, hvz]; simp only [fin2Zero, Fin.val_zero]; omega
+            rw [oneInThreeCon_satisfiedBy]; change (x' 0).val + (x' 1).val + 0 = 1; omega
         · have hr0 : rhs.val = 0 := by have := rhs.isLt; omega
-          have hx01 : (x' ⟨0, by decide⟩).val = (x' ⟨1, by decide⟩).val := by
-            have hlt0 := (x' ⟨0, by decide⟩).isLt; have hlt1 := (x' ⟨1, by decide⟩).isLt; omega
           rcases List.mem_cons.mp hcon with rfl | hcon2
-          · dsimp only [c0]; rw [oneInThreeCon_satisfiedBy]; simp [vZ, vO, finAppend, yFn, fin2Zero, fin2One]
+          · rw [oneInThreeCon_satisfiedBy]; rfl
           · rcases List.mem_cons.mp hcon2 with rfl | hcon3
-            · rw [oneInThreeCon_satisfiedBy]
-              have hv0 : finAppend x' yFn vX0 = x' ⟨0, by decide⟩ := rfl
-              have hvn : (finAppend x' yFn vNx).val = 1 - (x' ⟨0, by decide⟩).val := rfl
-              have hvz : finAppend x' yFn vZ = fin2Zero := rfl
-              rw [hv0, hvz, hvn]
-              have hlt0 := (x' ⟨0, by decide⟩).isLt; simp [fin2Zero]; omega
+            · rw [oneInThreeCon_satisfiedBy]; change (x' 0).val + (1 - (x' 0).val) + 0 = 1; omega
             · obtain rfl := List.mem_singleton.mp hcon3
-              rw [oneInThreeCon_satisfiedBy]
-              have hv1 : finAppend x' yFn vX1 = x' ⟨1, by decide⟩ := rfl
-              have hvn : (finAppend x' yFn vNx).val = 1 - (x' ⟨0, by decide⟩).val := rfl
-              have hvz : finAppend x' yFn vZ = fin2Zero := rfl
-              rw [hv1, hvz, hvn]
-              have hlt0 := (x' ⟨0, by decide⟩).isLt
-              simp only [fin2Zero, Fin.val_zero]; omega
+              rw [oneInThreeCon_satisfiedBy]; change (1 - (x' 0).val) + (x' 1).val + 0 = 1; omega
       · rintro ⟨y, hev⟩
         have hall := (CSPInstance.eval_eq_true_iff _ _).mp hev
         have h0 := (oneInThreeCon_satisfiedBy vZ vZ vO (finAppend x' y)).mp
-          (hall c0 (by dsimp only [cs]; split_ifs <;> simp))
+          (hall c0 (by dsimp only [cs]; split_ifs <;> exact List.mem_cons_self))
         obtain ⟨hz, _⟩ := fin2_add_add_eq_one_const h0 rfl
-        have hyZ : finAppend x' y vZ = fin2Zero := hz
-        have hx0 : finAppend x' y vX0 = x' ⟨0, by decide⟩ := rfl
-        have hx1 : finAppend x' y vX1 = x' ⟨1, by decide⟩ := rfl
+        have hlt0 := (x' 0).isLt; have hlt1 := (x' 1).isLt
         dsimp only [cs] at hall
         split_ifs at hall with hr1
         · have h1 := (oneInThreeCon_satisfiedBy vX0 vX1 vZ (finAppend x' y)).mp
-            (hall (oneInThreeCon vX0 vX1 vZ) (by simp))
-          rw [hx0, hx1, hyZ] at h1
-          have hsum : (x' ⟨0, by decide⟩).val + (x' ⟨1, by decide⟩).val = 1 := by simp [fin2Zero] at h1; exact h1
+            (hall _ (List.mem_cons_of_mem _ List.mem_cons_self))
+          change (x' 0).val + (x' 1).val + (finAppend x' y vZ).val = 1 at h1
+          rw [hz] at h1; dsimp only [fin2Zero] at h1
           exact decide_eq_true (by omega)
         · have hr0 : rhs.val = 0 := by have := rhs.isLt; omega
           have h1 := (oneInThreeCon_satisfiedBy vX0 vNx vZ (finAppend x' y)).mp
-            (hall (oneInThreeCon vX0 vNx vZ) (by simp))
+            (hall _ (List.mem_cons_of_mem _ List.mem_cons_self))
           have h2 := (oneInThreeCon_satisfiedBy vNx vX1 vZ (finAppend x' y)).mp
-            (hall (oneInThreeCon vNx vX1 vZ) (by simp))
-          rw [hx0] at h1; rw [hx1] at h2
-          have hnx1 := fin2_xor_neg_aux hyZ h1
-          have hnx2 : (finAppend x' y vNx).val + (x' ⟨1, by decide⟩).val + 0 = 1 := by
-            rw [hyZ] at h2; simpa [fin2Zero] using h2
-          have hx01 : (x' ⟨0, by decide⟩).val = (x' ⟨1, by decide⟩).val := by
-            have hlt0 := (x' ⟨0, by decide⟩).isLt; have hlt1 := (x' ⟨1, by decide⟩).isLt; omega
+            (hall _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self)))
+          have hnx1 := fin2_xor_neg_aux hz h1
+          rw [hz] at h2; dsimp only [fin2Zero] at h2
+          change (finAppend x' y vNx).val + (x' 1).val + 0 = 1 at h2
+          change (finAppend x' y vNx).val = 1 - (x' 0).val at hnx1
           exact decide_eq_true (by omega) }
 
 private theorem nat_bool01_prod_lt2 (a b : Nat) (ha : a < 2) (hb : b < 2) :
     a * b < 2 ∧ a * (1 - b) + (1 - a) * b < 2 := by
   rcases (by omega : a = 0 ∨ a = 1) with rfl | rfl <;>
   rcases (by omega : b = 0 ∨ b = 1) with rfl | rfl <;> decide
+
+private theorem ppDefLin2_3_fwd_arith (a0 a1 : Nat) (h0 : a0 < 2) (h1 : a1 < 2) :
+    let u := 1 - a0; let v := 1 - a1; let va := (1 - a0) * a1
+    let p1 := (1 - a0) * (1 - a1); let r1 := a0 * a1; let t1 := a0 * (1 - a1) + (1 - a0) * a1
+    let vb := a0 * (1 - a1); let p2 := a0 * a1; let r2 := (1 - a0) * (1 - a1)
+    let t2 := a0 * (1 - a1) + (1 - a0) * a1
+    (0 + 0 + 1 = 1) ∧ (a0 + u + 0 = 1) ∧ (a1 + v + 0 = 1) ∧
+    (a0 + p1 + va = 1) ∧ (v + r1 + va = 1) ∧ (p1 + r1 + t1 = 1) ∧
+    (u + p2 + vb = 1) ∧ (a1 + r2 + vb = 1) ∧ (p2 + r2 + t2 = 1) := by
+  rcases (by omega : a0 = 0 ∨ a0 = 1) with rfl | rfl <;>
+    rcases (by omega : a1 = 0 ∨ a1 = 1) with rfl | rfl <;>
+    exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+private theorem ppDefLin2_3_tail_arith (a0 a1 a2 rb : Nat) (h0 : a0 < 2) (h1 : a1 < 2)
+    (h2 : a2 < 2) (_hr : rb < 2) (hm : (a0 + a1 + a2) % 2 = rb) :
+    let va := (1 - a0) * a1; let vb := a0 * (1 - a1)
+    let ns := 1 - (a0 * (1 - a1) + (1 - a0) * a1)
+    (rb = 1 → va + vb + a2 = 1) ∧ (rb ≠ 1 → va + vb + ns = 1 ∧ ns + a2 + 0 = 1) := by
+  rcases (by omega : a0 = 0 ∨ a0 = 1) with rfl | rfl <;>
+    rcases (by omega : a1 = 0 ∨ a1 = 1) with rfl | rfl <;>
+    (dsimp only; refine ⟨fun _ => by omega, fun _ => ⟨by omega, by omega⟩⟩)
+
+private theorem ppDefLin2_3_bwd_arith (a0 a1 a2 : Nat) (h0 : a0 < 2) (h1 : a1 < 2) (h2 : a2 < 2) :
+    ((1 - a0) * (1 - (1 - a1)) + (1 - (1 - a0)) * (1 - a1) + a2 = 1 →
+      (a0 + a1 + a2) % 2 = 1) ∧
+    ((1 - a0) * (1 - (1 - a1)) + (1 - (1 - a0)) * (1 - a1) + (1 - a2) = 1 →
+      (a0 + a1 + a2) % 2 = 0) := by
+  rcases (by omega : a0 = 0 ∨ a0 = 1) with rfl | rfl <;>
+    rcases (by omega : a1 = 0 ∨ a1 = 1) with rfl | rfl <;>
+    exact ⟨fun _ => by omega, fun _ => by omega⟩
 
 private def ppDefLin2_3 (rhs : Fin 2) : PPDef oneInThreeTemplate (linRel 2 3 rhs) :=
   let vX0 : Fin (3 + 13) := ⟨0, by decide⟩
@@ -351,9 +338,9 @@ private def ppDefLin2_3 (rhs : Fin 2) : PPDef oneInThreeTemplate (linRel 2 3 rhs
       let x' : Fin 3 → Fin 2 := x
       dsimp only [linRel, finSumNat]
       have hsum3 : ((List.finRange 3).map fun t : Fin 3 => (x' t).val).sum =
-          (x' ⟨0, by decide⟩).val + (x' ⟨1, by decide⟩).val + (x' ⟨2, by decide⟩).val := by
+          (x' 0).val + (x' 1).val + (x' 2).val := by
         rw [List.finRange_succ, List.finRange_succ, List.finRange_succ, List.finRange_zero]
-        simp [Nat.add_assoc]
+        simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero, Nat.add_assoc]; rfl
       change decide (((List.finRange 3).map fun t : Fin 3 => (x' t).val).sum % 2 = rhs.val) = true ↔
         ∃ y : Fin 13 → Fin 2, ({ constraints := cs } : CSPInstance oneInThreeTemplate (3 + 13)).eval
           (finAppend x' y) = true
@@ -361,9 +348,7 @@ private def ppDefLin2_3 (rhs : Fin 2) : PPDef oneInThreeTemplate (linRel 2 3 rhs
       constructor
       · intro hholds
         have hmod := of_decide_eq_true hholds
-        let a0 := (x' 0).val
-        let a1 := (x' 1).val
-        let a2 := (x' 2).val
+        let a0 := (x' 0).val; let a1 := (x' 1).val; let a2 := (x' 2).val
         let yFn : Fin 13 → Fin 2 := fun i =>
           match i.val with
           | 0 => ⟨1 - a0, by have := (x' 0).isLt; omega⟩
@@ -375,123 +360,99 @@ private def ppDefLin2_3 (rhs : Fin 2) : PPDef oneInThreeTemplate (linRel 2 3 rhs
           | 5 => ⟨(1 - a0) * (1 - a1),
               (nat_bool01_prod_lt2 (1 - a0) (1 - a1) (by have := (x' 0).isLt; omega)
                 (by have := (x' 1).isLt; omega)).1⟩
-          | 6 => ⟨a0 * a1,
-              (nat_bool01_prod_lt2 a0 a1 (x' 0).isLt (x' 1).isLt).1⟩
+          | 6 => ⟨a0 * a1, (nat_bool01_prod_lt2 a0 a1 (x' 0).isLt (x' 1).isLt).1⟩
           | 7 => ⟨a0 * (1 - a1) + (1 - a0) * a1,
               (nat_bool01_prod_lt2 a0 a1 (x' 0).isLt (x' 1).isLt).2⟩
           | 8 => ⟨a0 * (1 - a1),
-              (nat_bool01_prod_lt2 a0 (1 - a1) (x' 0).isLt
-                (by have := (x' 1).isLt; omega)).1⟩
-          | 9 => ⟨a0 * a1,
-              (nat_bool01_prod_lt2 a0 a1 (x' 0).isLt (x' 1).isLt).1⟩
+              (nat_bool01_prod_lt2 a0 (1 - a1) (x' 0).isLt (by have := (x' 1).isLt; omega)).1⟩
+          | 9 => ⟨a0 * a1, (nat_bool01_prod_lt2 a0 a1 (x' 0).isLt (x' 1).isLt).1⟩
           | 10 => ⟨(1 - a0) * (1 - a1),
               (nat_bool01_prod_lt2 (1 - a0) (1 - a1) (by have := (x' 0).isLt; omega)
                 (by have := (x' 1).isLt; omega)).1⟩
           | 11 => ⟨a0 * (1 - a1) + (1 - a0) * a1,
               (nat_bool01_prod_lt2 a0 a1 (x' 0).isLt (x' 1).isLt).2⟩
           | _ => ⟨1 - (a0 * (1 - a1) + (1 - a0) * a1), by
-              have := (nat_bool01_prod_lt2 a0 a1 (x' 0).isLt (x' 1).isLt).2
-              omega⟩
+              have := (nat_bool01_prod_lt2 a0 a1 (x' 0).isLt (x' 1).isLt).2; omega⟩
         refine ⟨yFn, (CSPInstance.eval_eq_true_iff _ _).mpr fun con hcon => ?_⟩
-        have h_all_cases : ∀ (b0 b1 b2 rb : Fin 2),
-            (b0.val + b1.val + b2.val) % 2 = rb.val →
-            (x' 0 = b0 → x' 1 = b1 → x' 2 = b2 → rhs = rb →
-              con.satisfiedBy (finAppend x' yFn) = true) := fun b0 b1 b2 rb hm hb0 hb1 hb2 hrb => by
-          rcases (by omega : b0.val = 0 ∨ b0.val = 1) with h0 | h0 <;>
-            rcases (by omega : b1.val = 0 ∨ b1.val = 1) with h1 | h1 <;>
-            rcases (by omega : b2.val = 0 ∨ b2.val = 1) with h2 | h2 <;>
-            rcases (by omega : rb.val = 0 ∨ rb.val = 1) with hr | hr
-          all_goals
-            first
-            | (exfalso; omega)
-            | (have hx0 : (x' 0).val = b0.val := by rw [hb0]
-               have hx1 : (x' 1).val = b1.val := by rw [hb1]
-               have hx2 : (x' 2).val = b2.val := by rw [hb2]
-               have hrv : rhs.val = rb.val := by rw [hrb]
-               have hx0' : (x' ⟨0, by decide⟩).val = b0.val := by simpa using hx0
-               have hx1' : (x' ⟨1, by decide⟩).val = b1.val := by simpa using hx1
-               have hx2' : (x' ⟨2, by decide⟩).val = b2.val := by simpa using hx2
-               dsimp only [cs, base] at hcon
-               split_ifs at hcon with hcond
-               · first
-                 | (exfalso; omega)
-                 | (simp only [List.mem_append, List.mem_cons, List.mem_singleton,
-                      List.mem_nil_iff, or_false] at hcon
-                    rcases hcon with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | rfl
-                    all_goals
-                      rw [oneInThreeCon_satisfiedBy]
-                      dsimp only [finAppend, yFn, a0, a1, vX0, vX1, vX2, vU, vV, vZ, vO, vA,
-                        vP1, vR1, vT1, vB, vP2, vR2, vT2, vNs, fin2Zero, fin2One]
-                      simp [hx0, hx1, hx2, hx0', hx1', hx2', h0, h1, h2, fin2Zero, fin2One])
-               · first
-                 | (exfalso; omega)
-                 | (simp only [List.mem_append, List.mem_cons, List.mem_singleton,
-                      List.mem_nil_iff, or_false] at hcon
-                    rcases hcon with (rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl) | (rfl | rfl)
-                    all_goals
-                      rw [oneInThreeCon_satisfiedBy]
-                      dsimp only [finAppend, yFn, a0, a1, vX0, vX1, vX2, vU, vV, vZ, vO, vA,
-                        vP1, vR1, vT1, vB, vP2, vR2, vT2, vNs, fin2Zero, fin2One]
-                      simp [hx0, hx1, hx2, hx0', hx1', hx2', h0, h1, h2, fin2Zero, fin2One]))
-        exact h_all_cases (x' 0) (x' 1) (x' 2) rhs hmod rfl rfl rfl rfl
+        have hf := ppDefLin2_3_fwd_arith a0 a1 (x' 0).isLt (x' 1).isLt
+        have ht := ppDefLin2_3_tail_arith a0 a1 a2 rhs.val (x' 0).isLt (x' 1).isLt (x' 2).isLt rhs.isLt hmod
+        have hbase_sat : con ∈ base → con.satisfiedBy (finAppend x' yFn) = true := fun hcb => by
+          simp only [base, List.mem_cons, List.mem_nil_iff, or_false] at hcb
+          rcases hcb with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+            rw [oneInThreeCon_satisfiedBy]
+          · exact hf.1
+          · exact hf.2.1
+          · exact hf.2.2.1
+          · exact hf.2.2.2.1
+          · exact hf.2.2.2.2.1
+          · exact hf.2.2.2.2.2.1
+          · exact hf.2.2.2.2.2.2.1
+          · exact hf.2.2.2.2.2.2.2.1
+          · exact hf.2.2.2.2.2.2.2.2
+        dsimp only [cs] at hcon
+        split_ifs at hcon with hr1
+        · rcases List.mem_append.mp hcon with hcb | hct
+          · exact hbase_sat hcb
+          · obtain rfl := List.mem_singleton.mp hct; rw [oneInThreeCon_satisfiedBy]; exact ht.1 hr1
+        · rcases List.mem_append.mp hcon with hcb | hct
+          · exact hbase_sat hcb
+          · rcases List.mem_cons.mp hct with rfl | hct
+            · rw [oneInThreeCon_satisfiedBy]; exact (ht.2 hr1).1
+            · obtain rfl := List.mem_singleton.mp hct; rw [oneInThreeCon_satisfiedBy]; exact (ht.2 hr1).2
       · rintro ⟨y, hev⟩
         have hall := (CSPInstance.eval_eq_true_iff _ _).mp hev
         have hmem_base : ∀ c ∈ base, c ∈ cs := fun c hc => by
           dsimp only [cs]; split_ifs <;> exact List.mem_append_left _ hc
         have hc0 := (oneInThreeCon_satisfiedBy vZ vZ vO (finAppend x' y)).mp
-          (hall _ (hmem_base _ (by simp [base])))
+          (hall _ (hmem_base _ List.mem_cons_self))
         obtain ⟨hz, _⟩ := fin2_add_add_eq_one_const hc0 rfl
         have hc1 := (oneInThreeCon_satisfiedBy vX0 vU vZ (finAppend x' y)).mp
-          (hall _ (hmem_base _ (by simp [base])))
+          (hall _ (hmem_base _ (List.mem_cons_of_mem _ List.mem_cons_self)))
         have hc2 := (oneInThreeCon_satisfiedBy vX1 vV vZ (finAppend x' y)).mp
-          (hall _ (hmem_base _ (by simp [base])))
+          (hall _ (hmem_base _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ List.mem_cons_self))))
         have hu := fin2_xor_neg_aux hz hc1
         have hv := fin2_xor_neg_aux hz hc2
         have hA := fin2_nor_spec
           ((oneInThreeCon_satisfiedBy vX0 vP1 vA (finAppend x' y)).mp
-            (hall _ (hmem_base _ (by simp [base]))))
+            (hall _ (hmem_base _ (by simp only [base, List.mem_cons, true_or, or_true]))))
           ((oneInThreeCon_satisfiedBy vV vR1 vA (finAppend x' y)).mp
-            (hall _ (hmem_base _ (by simp [base]))))
+            (hall _ (hmem_base _ (by simp only [base, List.mem_cons, true_or, or_true]))))
           ((oneInThreeCon_satisfiedBy vP1 vR1 vT1 (finAppend x' y)).mp
-            (hall _ (hmem_base _ (by simp [base]))))
+            (hall _ (hmem_base _ (by simp only [base, List.mem_cons, true_or, or_true]))))
         have hB := fin2_nor_spec
           ((oneInThreeCon_satisfiedBy vU vP2 vB (finAppend x' y)).mp
-            (hall _ (hmem_base _ (by simp [base]))))
+            (hall _ (hmem_base _ (by simp only [base, List.mem_cons, true_or, or_true]))))
           ((oneInThreeCon_satisfiedBy vX1 vR2 vB (finAppend x' y)).mp
-            (hall _ (hmem_base _ (by simp [base]))))
+            (hall _ (hmem_base _ (by simp only [base, List.mem_cons, true_or, or_true]))))
           ((oneInThreeCon_satisfiedBy vP2 vR2 vT2 (finAppend x' y)).mp
-            (hall _ (hmem_base _ (by simp [base]))))
-        have hx0 : finAppend x' y vX0 = x' ⟨0, by decide⟩ := rfl
-        have hx1 : finAppend x' y vX1 = x' ⟨1, by decide⟩ := rfl
-        have hx2 : finAppend x' y vX2 = x' ⟨2, by decide⟩ := rfl
-        rw [hx0] at hu hA; rw [hx1] at hv hB
+            (hall _ (hmem_base _ (by simp only [base, List.mem_cons, true_or, or_true]))))
+        change (finAppend x' y vU).val = 1 - (x' 0).val at hu
+        change (finAppend x' y vV).val = 1 - (x' 1).val at hv
+        change (finAppend x' y vA).val = (1 - (x' 0).val) * (1 - (finAppend x' y vV).val) at hA
+        change (finAppend x' y vB).val = (1 - (finAppend x' y vU).val) * (1 - (x' 1).val) at hB
         rw [hv] at hA; rw [hu] at hB
+        have hbwd := ppDefLin2_3_bwd_arith (x' 0).val (x' 1).val (x' 2).val
+          (x' 0).isLt (x' 1).isLt (x' 2).isLt
         dsimp only [cs] at hall
         split_ifs at hall with hr1
         · have hlast := (oneInThreeCon_satisfiedBy vA vB vX2 (finAppend x' y)).mp
             (hall _ (List.mem_append_right _ List.mem_cons_self))
-          rw [hA, hB, hx2] at hlast
-          have h012 : ∀ a0 a1 a2 : Fin 2,
-              (1 - a0.val) * (1 - (1 - a1.val)) + (1 - (1 - a0.val)) * (1 - a1.val) + a2.val = 1 →
-              (a0.val + a1.val + a2.val) % 2 = 1 := fun a0 a1 a2 h => by
-            fin_cases a0 <;> fin_cases a1 <;> fin_cases a2 <;> simp_all
-          exact decide_eq_true (by rw [h012 _ _ _ hlast, hr1])
+          change (finAppend x' y vA).val + (finAppend x' y vB).val + (x' 2).val = 1 at hlast
+          rw [hA, hB] at hlast
+          exact decide_eq_true (by rw [hbwd.1 hlast, hr1])
         · have hr0 : rhs.val = 0 := by have := rhs.isLt; omega
           have hl1 := (oneInThreeCon_satisfiedBy vA vB vNs (finAppend x' y)).mp
             (hall _ (List.mem_append_right _ List.mem_cons_self))
           have hl2 := (oneInThreeCon_satisfiedBy vNs vX2 vZ (finAppend x' y)).mp
             (hall _ (List.mem_append_right _ (List.mem_cons_of_mem _ List.mem_cons_self)))
-          rw [hA, hB] at hl1; rw [hx2, hz] at hl2
-          have hns : (finAppend x' y vNs).val = 1 - (x' ⟨2, by decide⟩).val := by
-            have := fin2_xor_neg_aux (x := x' ⟨2, by decide⟩) (nx := finAppend x' y vNs) rfl
+          change (finAppend x' y vNs).val + (x' 2).val + (finAppend x' y vZ).val = 1 at hl2
+          rw [hz] at hl2
+          have hns : (finAppend x' y vNs).val = 1 - (x' 2).val :=
+            fin2_xor_neg_aux (x := x' 2) (nx := finAppend x' y vNs) rfl
               (by simpa [fin2Zero, Nat.add_comm] using hl2)
-            exact this
-          rw [hns] at hl1
-          have h012 : ∀ a0 a1 a2 : Fin 2,
-              (1 - a0.val) * (1 - (1 - a1.val)) + (1 - (1 - a0.val)) * (1 - a1.val) + (1 - a2.val) = 1 →
-              (a0.val + a1.val + a2.val) % 2 = 0 := fun a0 a1 a2 h => by
-            fin_cases a0 <;> fin_cases a1 <;> fin_cases a2 <;> simp_all
-          exact decide_eq_true (by rw [h012 _ _ _ hl1, hr0]) }
+          change (finAppend x' y vA).val + (finAppend x' y vB).val + (finAppend x' y vNs).val = 1 at hl1
+          rw [hA, hB, hns] at hl1
+          exact decide_eq_true (by rw [hbwd.2 hl1, hr0]) }
 
 private theorem linTemplate23_mem_cases {R : RelSymbol 2} (hR : R ∈ (linTemplate 2 3).rels) :
     (∃ rhs : Fin 2, R = linRel 2 0 rhs) ∨ (∃ rhs : Fin 2, R = linRel 2 1 rhs) ∨
@@ -547,15 +508,18 @@ private theorem ppDefLin2_0_bodyLen (rhs : Fin 2) :
 
 private theorem ppDefLin2_1_bodyLen (rhs : Fin 2) :
     (ppDefLin2_1 rhs).body.constraints.length ≤ 2 := by
-  fin_cases rhs <;> decide
+  dsimp only [ppDefLin2_1, linRel]; split_ifs <;>
+    (simp only [List.length_cons, List.length_nil]; decide)
 
 private theorem ppDefLin2_2_bodyLen (rhs : Fin 2) :
     (ppDefLin2_2 rhs).body.constraints.length ≤ 3 := by
-  fin_cases rhs <;> decide
+  dsimp only [ppDefLin2_2, linRel]; split_ifs <;>
+    (simp only [List.length_cons, List.length_nil]; decide)
 
 private theorem ppDefLin2_3_bodyLen (rhs : Fin 2) :
     (ppDefLin2_3 rhs).body.constraints.length ≤ 11 := by
-  fin_cases rhs <;> decide
+  dsimp only [ppDefLin2_3, linRel]; split_ifs <;>
+    (simp only [List.length_append, List.length_cons, List.length_nil]; decide)
 
 /-- **Primitive-Positive Definition of `CSP(LIN_2)` (`arity ≤ 3`) in `1-in-3 SAT`
 (`oneInThree_ppDefines_lin2`):** `oneInThreeTemplate` `pp`-defines every relation of
@@ -737,11 +701,11 @@ theorem cnfToOneInThreeCSP_constraints_length_le {M : Nat} (F : CNF M) :
     have hc_le : F[ci.val].length ≤ max 2 (cnfMaxLen F) :=
       le_trans (cnfMaxLen_clause_le F (List.getElem_mem ci.isLt)) (le_max_right _ _)
     rcases heq : F[ci.val] with _ | ⟨l0, tail⟩
-    · simp [heq]; have : 2 ≤ max 2 (cnfMaxLen F) := le_max_left _ _; omega
+    · simp; have : 2 ≤ max 2 (cnfMaxLen F) := le_max_left _ _; omega
     · rcases tail with _ | ⟨l1, rest⟩
-      · simp [heq]; have : 2 ≤ max 2 (cnfMaxLen F) := le_max_left _ _; omega
+      · simp; have : 2 ≤ max 2 (cnfMaxLen F) := le_max_left _ _; omega
       · have hbd := clauseOneInThreeConstraints_bd F ci heq
-        simp only [heq, hbd, ↓reduceDIte, List.length_append, List.length_cons, List.length_nil]
+        simp only [hbd, ↓reduceDIte, List.length_append, List.length_cons, List.length_nil]
         have h1 := hchain_len ci (oLitVar F l0) 0 rest hbd
         have hlen : rest.length + 2 ≤ max 2 (cnfMaxLen F) := by
           have := hc_le
@@ -952,7 +916,7 @@ private theorem oneInThreeBoolWitness_oZero {M : Nat} (F : CNF M) (a : Assignmen
   dsimp only [oneInThreeBoolWitness, oZeroVar]
   have h1 : ¬ (2 * M < M) := by omega
   have h2 : ¬ (2 * M < 2 * M) := by omega
-  simp [h1, h2]
+  simp [h1]
 
 private theorem oneInThreeBoolWitness_oOne {M : Nat} (F : CNF M) (a : Assignment M) :
     oneInThreeBoolWitness F a (oOneVar F) = fin2One := by
@@ -960,7 +924,7 @@ private theorem oneInThreeBoolWitness_oOne {M : Nat} (F : CNF M) (a : Assignment
   have h1 : ¬ (2 * M + 1 < M) := by omega
   have h2 : ¬ (2 * M + 1 < 2 * M) := by omega
   have h3 : ¬ (2 * M + 1 = 2 * M) := by omega
-  simp [h1, h2, h3]
+  simp [h1, h2]
 
 private theorem oneInThreeBoolWitness_oPos {M : Nat} (F : CNF M) (a : Assignment M) (i : Fin M) :
     (oneInThreeBoolWitness F a (oPosVar i)).val = if a i then 1 else 0 := by
@@ -1044,6 +1008,22 @@ private theorem clauseAuxValAt_nat_bool01 {M : Nat} (a : Assignment M) (c : Clau
               rcases (k - 5 * rest.length) with _ | _ | _ | m
             all_goals simp [hc1, hl1_eq]
 
+private theorem nat_cast_orChain_step (R : Type) [CommRing R] (a b : Nat)
+    (ha : a = 0 ∨ a = 1) (hb : b = 0 ∨ b = 1) :
+    (((1 - a) * (1 - b) : Nat) : R) = (1 - (a : R)) * (1 - (b : R)) ∧
+    (((1 - a) * b : Nat) : R) = (1 - (a : R)) * (b : R) ∧
+    ((a * (1 - b) : Nat) : R) = (a : R) * (1 - (b : R)) ∧
+    ((a * b + (1 - a) * (1 - b) : Nat) : R) = (a : R) * (b : R) + (1 - (a : R)) * (1 - (b : R)) ∧
+    ((1 - (1 - a) * (1 - b) : Nat) : R) = 1 - (1 - (a : R)) * (1 - (b : R)) := by
+  rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> simp
+
+private theorem nat_cast_clauseAux_tail (R : Type) [CommRing R] (a b : Nat)
+    (ha : a = 0 ∨ a = 1) (hb : b = 0 ∨ b = 1) :
+    ((1 - a : Nat) : R) = 1 - (a : R) ∧
+    ((1 - b : Nat) : R) = 1 - (b : R) ∧
+    ((a * b : Nat) : R) = (a : R) * (b : R) := by
+  rcases ha with rfl | rfl <;> rcases hb with rfl | rfl <;> simp
+
 private theorem clauseAuxValAt_nat_cast (R : Type) [CommRing R] {M : Nat}
     (a : Assignment M) (c : Clause M) (off : Nat) :
     ((clauseAuxValAt (0 : Nat) 1 (· + ·) (· * ·) (· - ·)
@@ -1061,50 +1041,65 @@ private theorem clauseAuxValAt_nat_cast (R : Type) [CommRing R] {M : Nat}
           (fun l => if l.eval a then (1 : R) else 0) (acc : R) ls k := by
     intro acc ls
     induction ls generalizing acc with
-    | nil => intro k _; exact ⟨rfl, by simp [orChainValAt]⟩
+    | nil => intro k _; exact ⟨rfl, Nat.cast_zero⟩
     | cons l rest ih =>
         intro k ha
         have hl : (if l.eval a then 1 else 0) = 0 ∨ (if l.eval a then 1 else 0) = 1 := by
           cases l.eval a <;> simp
         have hst := nat_bool_or_eq acc (if l.eval a then 1 else 0) ha hl
+        have hc := nat_cast_orChain_step R acc (if l.eval a then 1 else 0) ha hl
         have hrec := ih _ (k - 5) hst.1
-        have hw_r : (((1 - (1 - acc) * (1 - if l.eval a then 1 else 0) : Nat) : R)) =
-            1 - (1 - (acc : R)) * (1 - if l.eval a then (1 : R) else 0) := by
-          rcases ha with rfl | rfl <;> cases l.eval a <;> simp
         dsimp only [orChainOut, orChainValAt] at hrec ⊢
-        rw [hw_r] at hrec
-        refine ⟨hrec.1, ?_⟩
+        rw [hc.2.2.2.2] at hrec
+        have hcast_lit : ((if l.eval a then (1 : Nat) else 0 : Nat) : R) =
+            if l.eval a then (1 : R) else 0 := by cases l.eval a <;> simp
+        refine ⟨by simpa only [hcast_lit] using hrec.1, ?_⟩
         by_cases hlt : k < 5
         · simp only [hlt, ↓reduceIte]
-          rcases ha with rfl | rfl <;> cases l.eval a <;>
-            (rcases k with _ | _ | _ | _ | k <;> simp)
+          rcases k with _ | _ | _ | _ | k
+          · simpa only [hcast_lit] using hc.1
+          · simpa only [hcast_lit] using hc.2.1
+          · simpa only [hcast_lit] using hc.2.2.1
+          · simpa only [hcast_lit] using hc.2.2.2.1
+          · simpa only [hcast_lit] using hc.2.2.2.2
         · simp only [hlt, ↓reduceIte]
-          exact hrec.2
+          simpa only [hcast_lit] using hrec.2
   cases c with
-  | nil => simp [clauseAuxValAt]
+  | nil => exact Nat.cast_zero
   | cons l0 tail =>
       cases tail with
-      | nil => simp [clauseAuxValAt]
+      | nil => exact Nat.cast_zero
       | cons l1 rest =>
           dsimp only [clauseAuxValAt]
           have hl0 : (if l0.eval a then 1 else 0) = 0 ∨ (if l0.eval a then 1 else 0) = 1 := by
             cases l0.eval a <;> simp
+          have hl1 : (if l1.eval a then 1 else 0) = 0 ∨ (if l1.eval a then 1 else 0) = 1 := by
+            cases l1.eval a <;> simp
           have hc := hchain (if l0.eval a then 1 else 0) rest off hl0
           simp only [Nat.cast_ite, Nat.cast_one, Nat.cast_zero] at hc
           by_cases hoff : off < 5 * rest.length
           · simp only [hoff, ↓reduceIte]; exact hc.2
           · simp only [hoff, ↓reduceIte]
             have hacc01 := (orChain_nat_bool01 a (if l0.eval a then 1 else 0) rest off hl0).1
+            have htl := nat_cast_clauseAux_tail R
+              (orChainOut (0 : Nat) 1 (· + ·) (· * ·) (· - ·)
+                (fun l => if l.eval a then 1 else 0) (if l0.eval a then 1 else 0) rest)
+              (if l1.eval a then 1 else 0) hacc01 hl1
             rw [← hc.1]
-            rcases hacc01 with h0 | h1 <;> cases hl1 : l1.eval a <;>
-              (rcases (off - 5 * rest.length) with _ | _ | _ | m <;> simp [*, hl1])
+            have hcast1 : ((if l1.eval a then (1 : Nat) else 0 : Nat) : R) =
+                if l1.eval a then (1 : R) else 0 := by cases l1.eval a <;> simp
+            rcases (off - 5 * rest.length) with _ | _ | _ | m
+            · exact htl.1
+            · simpa only [hcast1] using htl.2.1
+            · simpa only [hcast1] using htl.2.2
+            · exact Nat.cast_zero
 
 private theorem oneInThreeBoolWitness_oAux {M : Nat} (F : CNF M) (a : Assignment M)
     (ci : Fin F.length) (off : Nat) (hoff : off < cnfOneInThreeSlot F) :
     let v := clauseAuxValAt (0 : Nat) 1 (· + ·) (· * ·) (· - ·)
-      (fun l => if l.eval a then 1 else 0) F[ci.val] off
+      (fun l => if l.eval a then 1 else 0) (F[ci.val]'ci.isLt) off
     v ≤ 1 ∧ (oneInThreeBoolWitness F a (oAuxVar ci off hoff)).val = v := by
-  have hv01 := clauseAuxValAt_nat_bool01 a F[ci.val] off
+  have hv01 := clauseAuxValAt_nat_bool01 a (F[ci.val]'ci.isLt) off
   refine ⟨by rcases hv01 with h0 | h1 <;> omega, ?_⟩
   dsimp only [oneInThreeBoolWitness, oAuxVar]
   have h1 : ¬ (2 * M + 2 + ci.val * cnfOneInThreeSlot F + off < M) := by omega
@@ -1122,7 +1117,7 @@ private theorem oneInThreeBoolWitness_oAux {M : Nat} (F : CNF M) (a : Assignment
   rcases hv01 with h0 | h1 <;> simp [*, fin2Zero, fin2One]
 
 private theorem clauseOneInThreeConstraints_sat {M : Nat} (F : CNF M) (ci : Fin F.length)
-    (a : Assignment M) (hsat : F[ci.val].eval a = true) :
+    (a : Assignment M) (hsat : (F[ci.val]'ci.isLt).eval a = true) :
     ∀ con ∈ clauseOneInThreeConstraints F ci,
       con.satisfiedBy (oneInThreeBoolWitness F a) = true := by
   let litN := fun l : Lit M => if l.eval a then (1 : Nat) else 0
@@ -1132,7 +1127,7 @@ private theorem clauseOneInThreeConstraints_sat {M : Nat} (F : CNF M) (ci : Fin 
       (oneInThreeBoolWitness F a acc).val = acc0 →
       (∀ (off : Nat) (hoff : off < cnfOneInThreeSlot F),
         5 * idx ≤ off → off < 5 * (idx + ls.length) →
-        clauseAuxValAt (0 : Nat) 1 (· + ·) (· * ·) (· - ·) litN F[ci.val] off =
+        clauseAuxValAt (0 : Nat) 1 (· + ·) (· * ·) (· - ·) litN (F[ci.val]'ci.isLt) off =
           orChainValAt (0 : Nat) 1 (· + ·) (· * ·) (· - ·) litN acc0 ls (off - 5 * idx)) →
       (∀ con ∈ (orChainConstraints F ci acc idx ls hbd).1,
         con.satisfiedBy (oneInThreeBoolWitness F a) = true) ∧
@@ -1153,36 +1148,25 @@ private theorem clauseOneInThreeConstraints_sat {M : Nat} (F : CNF M) (ci : Fin 
         have hst := nat_bool_or_eq acc0 (litN l) h01 hl01
         have hlt : ∀ k < 5, 5 * idx + k < cnfOneInThreeSlot F := fun k hk => by
           rw [List.length_cons] at hbd; omega
-        have h0_lt := hlt 0 (by decide)
-        have h1_lt := hlt 1 (by decide)
-        have h2_lt := hlt 2 (by decide)
-        have h3_lt := hlt 3 (by decide)
+        have h0_lt := hlt 0 (by decide); have h1_lt := hlt 1 (by decide)
+        have h2_lt := hlt 2 (by decide); have h3_lt := hlt 3 (by decide)
         have h4_lt := hlt 4 (by decide)
+        have hval_k : ∀ k (hk : k < 5),
+            (oneInThreeBoolWitness F a (oAuxVar ci (5 * idx + k) (hlt k hk))).val =
+              orChainValAt (0 : Nat) 1 (· + ·) (· * ·) (· - ·) litN acc0 (l :: rest) k := fun k hk => by
+          rw [(oneInThreeBoolWitness_oAux F a ci (5 * idx + k) (hlt k hk)).2,
+            hmatch (5 * idx + k) (hlt k hk) (by omega) (by rw [List.length_cons]; omega)]
+          simp only [Nat.add_sub_cancel_left]
         have hnw_v : (oneInThreeBoolWitness F a (oAuxVar ci (5 * idx) h0_lt)).val =
-            (1 - acc0) * (1 - litN l) := by
-          rw [(oneInThreeBoolWitness_oAux F a ci (5 * idx) h0_lt).2,
-            hmatch (5 * idx) h0_lt (le_refl _) (by rw [List.length_cons]; omega)]
-          simp [orChainValAt]
+            (1 - acc0) * (1 - litN l) := hval_k 0 (by decide)
         have hp_v : (oneInThreeBoolWitness F a (oAuxVar ci (5 * idx + 1) h1_lt)).val =
-            (1 - acc0) * litN l := by
-          rw [(oneInThreeBoolWitness_oAux F a ci (5 * idx + 1) h1_lt).2,
-            hmatch (5 * idx + 1) h1_lt (by omega) (by rw [List.length_cons]; omega)]
-          simp [orChainValAt]
+            (1 - acc0) * litN l := hval_k 1 (by decide)
         have hr_v : (oneInThreeBoolWitness F a (oAuxVar ci (5 * idx + 2) h2_lt)).val =
-            acc0 * (1 - litN l) := by
-          rw [(oneInThreeBoolWitness_oAux F a ci (5 * idx + 2) h2_lt).2,
-            hmatch (5 * idx + 2) h2_lt (by omega) (by rw [List.length_cons]; omega)]
-          simp [orChainValAt]
+            acc0 * (1 - litN l) := hval_k 2 (by decide)
         have ht_v : (oneInThreeBoolWitness F a (oAuxVar ci (5 * idx + 3) h3_lt)).val =
-            acc0 * litN l + (1 - acc0) * (1 - litN l) := by
-          rw [(oneInThreeBoolWitness_oAux F a ci (5 * idx + 3) h3_lt).2,
-            hmatch (5 * idx + 3) h3_lt (by omega) (by rw [List.length_cons]; omega)]
-          simp [orChainValAt]
+            acc0 * litN l + (1 - acc0) * (1 - litN l) := hval_k 3 (by decide)
         have hw_v : (oneInThreeBoolWitness F a (oAuxVar ci (5 * idx + 4) h4_lt)).val =
-            1 - (1 - acc0) * (1 - litN l) := by
-          rw [(oneInThreeBoolWitness_oAux F a ci (5 * idx + 4) h4_lt).2,
-            hmatch (5 * idx + 4) h4_lt (by omega) (by rw [List.length_cons]; omega)]
-          simp [orChainValAt]
+            1 - (1 - acc0) * (1 - litN l) := hval_k 4 (by decide)
         have hrec := ih (oAuxVar ci (5 * idx + 4) h4_lt) (idx + 1)
           (by rw [List.length_cons] at hbd; omega)
           (1 - (1 - acc0) * (1 - litN l)) hst.1 hw_v fun off hoff hlo hhi => by
@@ -1193,7 +1177,7 @@ private theorem clauseOneInThreeConstraints_sat {M : Nat} (F : CNF M) (ci : Fin 
             dsimp only [orChainValAt]
             simp only [hge5, ↓reduceIte, hsub5]
         refine ⟨fun con hcon => ?_, hrec.2.1, ?_⟩
-        · simp only [List.mem_append, List.mem_cons, List.mem_singleton, List.mem_nil_iff,
+        · simp only [List.mem_append, List.mem_cons, List.mem_nil_iff,
             or_false] at hcon
           rcases hcon with (rfl | rfl | rfl | rfl) | hmem_rec
           · rw [oneInThreeCon_satisfiedBy, hacc, hp_v, hnw_v]; exact hst.2.2.2.2.2.1
@@ -1207,10 +1191,10 @@ private theorem clauseOneInThreeConstraints_sat {M : Nat} (F : CNF M) (ci : Fin 
             cases hr_ev : rest.any (fun x => x.eval a) <;>
             simp [litN, hl_ev, hr_ev, List.any_cons]
   dsimp only [clauseOneInThreeConstraints]
-  rcases heq : F[ci.val] with _ | ⟨l, tail⟩
+  rcases heq : F[ci.val]'ci.isLt with _ | ⟨l, tail⟩
   · rw [heq] at hsat; simp [Clause.eval] at hsat
   · rcases tail with _ | ⟨l1, rest⟩
-    · simp only [heq]
+    · simp only
       intro con hcon
       obtain rfl := List.mem_singleton.mp hcon
       rw [oneInThreeCon_satisfiedBy, oneInThreeBoolWitness_oLit, oneInThreeBoolWitness_oZero]
@@ -1218,7 +1202,7 @@ private theorem clauseOneInThreeConstraints_sat {M : Nat} (F : CNF M) (ci : Fin 
       have hl : l.eval a = true := by simpa [Clause.eval] using hsat
       simp [hl, fin2Zero]
     · have hbd := clauseOneInThreeConstraints_bd F ci heq
-      simp only [heq, hbd, ↓reduceDIte]
+      simp only [hbd, ↓reduceDIte]
       have h01 : litN l = 0 ∨ litN l = 1 := by dsimp only [litN]; cases l.eval a <;> simp
       have hl0 : (oneInThreeBoolWitness F a (oLitVar F l)).val = litN l :=
         oneInThreeBoolWitness_oLit F a l
@@ -1317,8 +1301,8 @@ theorem cnfToOneInThreeCSP_sat_iff {M : Nat} (F : CNF M) :
           oneInThreeBoolWitness_oZero]
         cases a i <;> decide
       · obtain ⟨ci, _, hci⟩ := List.mem_flatMap.mp hcl
-        have hsat_ci : F[ci.val].eval a = true :=
-          List.all_eq_true.mp ha F[ci.val] (List.getElem_mem ci.isLt)
+        have hsat_ci : (F[ci.val]'ci.isLt).eval a = true :=
+          List.all_eq_true.mp ha (F[ci.val]'ci.isLt) (List.getElem_mem ci.isLt)
         exact clauseOneInThreeConstraints_sat F ci a hsat_ci con hci
   · rintro ⟨φ, hφ⟩
     have hall := (CSPInstance.eval_eq_true_iff _ _).mp hφ
@@ -1389,7 +1373,7 @@ theorem cnfToOneInThreeCSP_sat_iff {M : Nat} (F : CNF M) :
       hall con (List.mem_cons_of_mem _ (List.mem_append_right _
         (List.mem_flatMap.mpr ⟨idx, List.mem_finRange idx, hcon⟩)))
     dsimp only [clauseOneInThreeConstraints] at hcl_sat
-    rcases heq : F[idx.val] with _ | ⟨l, tail⟩
+    rcases heq : F[idx.val]'idx.isLt with _ | ⟨l, tail⟩
     · simp only [heq] at hcl_sat
       have hbot := (oneInThreeCon_satisfiedBy _ _ _ φ).mp (hcl_sat _ List.mem_cons_self)
       rw [hz] at hbot; simp [fin2Zero] at hbot
@@ -1546,42 +1530,52 @@ private theorem clauseAuxValAt_maxDeg_le {M : Nat} (c : Clause M) (off : Nat) :
             · simp only [hoff, ↓reduceIte]; omega
             · simp only [hoff, ↓reduceIte]
               rcases hdiff : off - 5 * rest.length with _ | _ | _ | m
-              · simp only [hdiff]
+              · simp only
                 have := maxDeg_qmlSub_le (QMLPoly.one M)
                   (orChainOut (QMLPoly.zero M) (QMLPoly.one M) QMLPoly.add QMLPoly.mul qmlSub
                     QMLPoly.ofLit (QMLPoly.ofLit l0) rest)
                 have hone : (QMLPoly.one M).maxDeg = 0 := rfl
                 rw [hone] at this
                 omega
-              · simp only [hdiff]
+              · simp only
                 have := maxDeg_qmlSub_le (QMLPoly.one M) (QMLPoly.ofLit l1)
                 have hone : (QMLPoly.one M).maxDeg = 0 := rfl
                 rw [hone] at this
                 omega
-              · simp only [hdiff]
+              · simp only
                 have := QMLPoly.maxDeg_mul_le
                   (orChainOut (QMLPoly.zero M) (QMLPoly.one M) QMLPoly.add QMLPoly.mul qmlSub
                     QMLPoly.ofLit (QMLPoly.ofLit l0) rest) (QMLPoly.ofLit l1)
                 omega
-              · simp only [hdiff, hzm]; omega
+              · simp only [hzm]; omega
+
+private theorem polyDeg_sub_le {R : Type} [CommRing R] {M : Nat}
+    (p q : MvPolynomial (Fin M) R) : polyDeg (p - q) ≤ max (polyDeg p) (polyDeg q) := by
+  have h : (-q).totalDegree = q.totalDegree := polyDeg_neg q
+  dsimp only [polyDeg]; rw [sub_eq_add_neg, ← h]
+  exact MvPolynomial.totalDegree_add p (-q)
+
+private theorem polyDeg_one_sub_le {R : Type} [CommRing R] {M : Nat}
+    (p : MvPolynomial (Fin M) R) : polyDeg (1 - p) ≤ polyDeg p := by
+  have h1 : polyDeg (1 : MvPolynomial (Fin M) R) = 0 := by dsimp only [polyDeg]; simp
+  simpa only [h1, Nat.zero_max] using polyDeg_sub_le (1 : MvPolynomial (Fin M) R) p
+
+private theorem polyDeg_sq_sub_le {R : Type} [CommRing R] {M : Nat}
+    (p : MvPolynomial (Fin M) R) : polyDeg (p ^ 2 - p) ≤ 2 * polyDeg p := by
+  have h2 : polyDeg (p ^ 2) ≤ 2 * polyDeg p := by
+    dsimp only [polyDeg]; exact le_trans (MvPolynomial.totalDegree_pow p 2) (by omega)
+  exact le_trans (polyDeg_sub_le (p ^ 2) p) (max_le h2 (by omega))
 
 private theorem clauseAuxValAt_polyDeg_le (F_field : Type) [CommRing F_field] {M : Nat}
     (c : Clause M) (off : Nat) :
     polyDeg (clauseAuxValAt (0 : MvPolynomial (Fin M) F_field) 1 (· + ·) (· * ·) (· - ·)
       (fun l => 1 - litPoly F_field l) c off) ≤ c.length := by
-  have h1m : ∀ l : Lit M, polyDeg (1 - litPoly F_field l) ≤ 1 := fun l => by
-    have hl := polyDeg_litPoly_le F_field l
-    dsimp only [polyDeg] at hl ⊢; rw [sub_eq_add_neg]
-    exact le_trans (MvPolynomial.totalDegree_add _ _) (max_le (by simp)
-      (by have := polyDeg_neg (litPoly F_field l); dsimp only [polyDeg] at this; omega))
-  have hsub_d : ∀ p q : MvPolynomial (Fin M) F_field, polyDeg (p - q) ≤ max (polyDeg p) (polyDeg q) := fun p q => by
-    dsimp only [polyDeg]; rw [sub_eq_add_neg]
-    exact le_trans (MvPolynomial.totalDegree_add _ _) (max_le (le_max_left _ _)
-      (by have := polyDeg_neg q; dsimp only [polyDeg] at this; omega))
-  have hmul_d : ∀ p q : MvPolynomial (Fin M) F_field, polyDeg (p * q) ≤ polyDeg p + polyDeg q := fun p q =>
-    MvPolynomial.totalDegree_mul p q
-  have hadd_d : ∀ p q : MvPolynomial (Fin M) F_field, polyDeg (p + q) ≤ max (polyDeg p) (polyDeg q) := fun p q =>
-    MvPolynomial.totalDegree_add p q
+  have h1m : ∀ l : Lit M, polyDeg (1 - litPoly F_field l) ≤ 1 := fun l =>
+    le_trans (polyDeg_one_sub_le _) (polyDeg_litPoly_le F_field l)
+  have hmul_d : ∀ p q : MvPolynomial (Fin M) F_field, polyDeg (p * q) ≤ polyDeg p + polyDeg q :=
+    MvPolynomial.totalDegree_mul
+  have hadd_d : ∀ p q : MvPolynomial (Fin M) F_field, polyDeg (p + q) ≤ max (polyDeg p) (polyDeg q) :=
+    MvPolynomial.totalDegree_add
   have hchain : ∀ (acc : MvPolynomial (Fin M) F_field) (ls : List (Lit M)) (k : Nat),
       polyDeg (orChainOut (0 : MvPolynomial (Fin M) F_field) 1 (· + ·) (· * ·) (· - ·)
         (fun l => 1 - litPoly F_field l) acc ls) ≤ polyDeg acc + ls.length ∧
@@ -1592,17 +1586,14 @@ private theorem clauseAuxValAt_polyDeg_le (F_field : Type) [CommRing F_field] {M
     | nil => intro k; simp [orChainOut, orChainValAt, polyDeg]
     | cons l rest ih =>
         intro k
-        have hpoly1 : polyDeg (1 : MvPolynomial (Fin M) F_field) = 0 := by dsimp only [polyDeg]; simp
         have hpl : polyDeg (1 - litPoly F_field l) ≤ 1 := h1m l
-        have h1a : polyDeg (1 - acc) ≤ polyDeg acc := by
-          have := hsub_d 1 acc; rw [hpoly1, Nat.zero_max] at this; exact this
-        have h1b : polyDeg (1 - (1 - litPoly F_field l)) ≤ 1 := by
-          have := hsub_d 1 (1 - litPoly F_field l); rw [hpoly1, Nat.zero_max] at this; omega
+        have h1a : polyDeg (1 - acc) ≤ polyDeg acc := polyDeg_one_sub_le acc
+        have h1b : polyDeg (1 - (1 - litPoly F_field l)) ≤ 1 :=
+          le_trans (polyDeg_one_sub_le _) hpl
         have hnw : polyDeg ((1 - acc) * (1 - (1 - litPoly F_field l))) ≤ polyDeg acc + 1 :=
           le_trans (hmul_d _ _) (by omega)
-        have hw : polyDeg (1 - (1 - acc) * (1 - (1 - litPoly F_field l))) ≤ polyDeg acc + 1 := by
-          have := hsub_d 1 ((1 - acc) * (1 - (1 - litPoly F_field l)))
-          rw [hpoly1, Nat.zero_max] at this; omega
+        have hw : polyDeg (1 - (1 - acc) * (1 - (1 - litPoly F_field l))) ≤ polyDeg acc + 1 :=
+          le_trans (polyDeg_one_sub_le _) hnw
         have hrec := ih (1 - (1 - acc) * (1 - (1 - litPoly F_field l))) (k - 5)
         refine ⟨by rw [List.length_cons]; dsimp only [orChainOut]; omega, ?_⟩
         dsimp only [orChainValAt]
@@ -1632,20 +1623,18 @@ private theorem clauseAuxValAt_polyDeg_le (F_field : Type) [CommRing F_field] {M
           · simp only [hoff, ↓reduceIte]; omega
           · simp only [hoff, ↓reduceIte]
             rcases hdiff : off - 5 * rest.length with _ | _ | _ | m
-            · simp only [hdiff]
-              have hpoly1 : polyDeg (1 : MvPolynomial (Fin M) F_field) = 0 := by dsimp only [polyDeg]; simp
-              have := hsub_d 1 (orChainOut 0 1 (· + ·) (· * ·) (· - ·) (fun l => 1 - litPoly F_field l)
-                (1 - litPoly F_field l0) rest)
-              rw [hpoly1, Nat.zero_max] at this; omega
-            · simp only [hdiff]
-              have hpoly1 : polyDeg (1 : MvPolynomial (Fin M) F_field) = 0 := by dsimp only [polyDeg]; simp
-              have := hsub_d 1 (1 - litPoly F_field l1)
-              rw [hpoly1, Nat.zero_max] at this; omega
-            · simp only [hdiff]
+            · simp only
+              have := polyDeg_one_sub_le (orChainOut (0 : MvPolynomial (Fin M) F_field) 1 (· + ·) (· * ·) (· - ·)
+                (fun l => 1 - litPoly F_field l) (1 - litPoly F_field l0) rest)
+              omega
+            · simp only
+              have := polyDeg_one_sub_le (1 - litPoly F_field l1)
+              omega
+            · simp only
               have := hmul_d (orChainOut 0 1 (· + ·) (· * ·) (· - ·) (fun l => 1 - litPoly F_field l)
                 (1 - litPoly F_field l0) rest) (1 - litPoly F_field l1)
               omega
-            · simp only [hdiff, polyDeg, MvPolynomial.totalDegree_zero]; omega
+            · simp only [polyDeg, MvPolynomial.totalDegree_zero]; omega
 
 private theorem evalQ_oneInThreeQMLVal {M : Nat} (F : CNF M) (w : Fin (cnfOneInThreeVarCount F))
     (a : Assignment M) :
@@ -1755,18 +1744,8 @@ private theorem oneInThreeMVVal_deg (F_field : Type) [CommRing F_field] {M : Nat
     polyDeg (oneInThreeMVVal F_field F w) ≤ max 1 (cnfMaxLen F) := by
   dsimp only [oneInThreeMVVal]
   split_ifs with hw0 hw1 hwz hwo hci
-  · have h1 := polyDeg_litPoly_le F_field (⟨⟨w.val, hw0⟩, true⟩ : Lit M)
-    dsimp only [polyDeg] at h1 ⊢; rw [sub_eq_add_neg]
-    exact le_trans (MvPolynomial.totalDegree_add _ _)
-      (max_le (by simp) (by
-        have := polyDeg_neg (litPoly F_field (⟨⟨w.val, hw0⟩, true⟩ : Lit M))
-        dsimp only [polyDeg] at this; omega))
-  · have h1 := polyDeg_litPoly_le F_field (⟨⟨w.val - M, by omega⟩, false⟩ : Lit M)
-    dsimp only [polyDeg] at h1 ⊢; rw [sub_eq_add_neg]
-    exact le_trans (MvPolynomial.totalDegree_add _ _)
-      (max_le (by simp) (by
-        have := polyDeg_neg (litPoly F_field (⟨⟨w.val - M, by omega⟩, false⟩ : Lit M))
-        dsimp only [polyDeg] at this; omega))
+  · exact le_trans (polyDeg_one_sub_le _) (le_trans (polyDeg_litPoly_le F_field _) (le_max_left _ _))
+  · exact le_trans (polyDeg_one_sub_le _) (le_trans (polyDeg_litPoly_le F_field _) (le_max_left _ _))
   · simp [polyDeg]
   · simp [polyDeg]
   · exact le_trans (clauseAuxValAt_polyDeg_le F_field _ _)
@@ -1877,38 +1856,48 @@ private theorem clauseOneInThreeConstraints_scope_mem {M : Nat} (F : CNF M) (ci 
     ∀ con ∈ clauseOneInThreeConstraints F ci, ∀ t : Fin con.rel.arity,
       con.scope t = oZeroVar F ∨
       con.scope t = oOneVar F ∨
-      (∃ l ∈ F[ci.val], con.scope t = oLitVar F l) ∨
+      (∃ l ∈ F[ci.val]'ci.isLt, con.scope t = oLitVar F l) ∨
       (∃ off hoff, con.scope t = oAuxVar ci off hoff) := by
   intro con hcon t
+  have hAux : ∀ off hoff, oAuxVar ci off hoff = oZeroVar F ∨ oAuxVar ci off hoff = oOneVar F ∨
+      (∃ l ∈ F[ci.val]'ci.isLt, oAuxVar ci off hoff = oLitVar F l) ∨
+      (∃ off' hoff', oAuxVar ci off hoff = oAuxVar ci off' hoff') :=
+    fun off hoff => Or.inr (Or.inr (Or.inr ⟨off, hoff, rfl⟩))
+  have hLit : ∀ l ∈ F[ci.val]'ci.isLt, oLitVar F l = oZeroVar F ∨ oLitVar F l = oOneVar F ∨
+      (∃ l' ∈ F[ci.val]'ci.isLt, oLitVar F l = oLitVar F l') ∨
+      (∃ off hoff, oLitVar F l = oAuxVar ci off hoff) :=
+    fun l hl => Or.inr (Or.inr (Or.inl ⟨l, hl, rfl⟩))
   have hcon_sub : ∀ (a b c : Fin (cnfOneInThreeVarCount F)),
-      (a = oZeroVar F ∨ a = oOneVar F ∨ (∃ l ∈ F[ci.val], a = oLitVar F l) ∨
+      (a = oZeroVar F ∨ a = oOneVar F ∨ (∃ l ∈ F[ci.val]'ci.isLt, a = oLitVar F l) ∨
         (∃ off hoff, a = oAuxVar ci off hoff)) →
-      (b = oZeroVar F ∨ b = oOneVar F ∨ (∃ l ∈ F[ci.val], b = oLitVar F l) ∨
+      (b = oZeroVar F ∨ b = oOneVar F ∨ (∃ l ∈ F[ci.val]'ci.isLt, b = oLitVar F l) ∨
         (∃ off hoff, b = oAuxVar ci off hoff)) →
-      (c = oZeroVar F ∨ c = oOneVar F ∨ (∃ l ∈ F[ci.val], c = oLitVar F l) ∨
+      (c = oZeroVar F ∨ c = oOneVar F ∨ (∃ l ∈ F[ci.val]'ci.isLt, c = oLitVar F l) ∨
         (∃ off hoff, c = oAuxVar ci off hoff)) →
       ∀ s : Fin (oneInThreeCon a b c).rel.arity,
         (oneInThreeCon a b c).scope s = oZeroVar F ∨
         (oneInThreeCon a b c).scope s = oOneVar F ∨
-        (∃ l ∈ F[ci.val], (oneInThreeCon a b c).scope s = oLitVar F l) ∨
+        (∃ l ∈ F[ci.val]'ci.isLt, (oneInThreeCon a b c).scope s = oLitVar F l) ∨
         (∃ off hoff, (oneInThreeCon a b c).scope s = oAuxVar ci off hoff) := by
     intro a b c ha hb hc s
-    fin_cases s <;> simp [oneInThreeCon]
+    have hs3 : s.val = 0 ∨ s.val = 1 ∨ s.val = 2 := by
+      have hlt : s.val < 3 := s.isLt; omega
+    rcases hs3 with hs | hs | hs <;> dsimp only [oneInThreeCon] <;> simp only [hs]
     · exact ha
     · exact hb
     · exact hc
   have hchain : ∀ (acc : Fin (cnfOneInThreeVarCount F)) (idx : Nat) (ls : List (Lit M))
       (hbd : 5 * (idx + ls.length) + 3 ≤ cnfOneInThreeSlot F),
-      (∀ l ∈ ls, l ∈ F[ci.val]) →
-      (acc = oZeroVar F ∨ acc = oOneVar F ∨ (∃ l ∈ F[ci.val], acc = oLitVar F l) ∨
+      (∀ l ∈ ls, l ∈ F[ci.val]'ci.isLt) →
+      (acc = oZeroVar F ∨ acc = oOneVar F ∨ (∃ l ∈ F[ci.val]'ci.isLt, acc = oLitVar F l) ∨
         (∃ off hoff, acc = oAuxVar ci off hoff)) →
       (∀ con' ∈ (orChainConstraints F ci acc idx ls hbd).1, ∀ s,
         con'.scope s = oZeroVar F ∨ con'.scope s = oOneVar F ∨
-        (∃ l ∈ F[ci.val], con'.scope s = oLitVar F l) ∨
+        (∃ l ∈ F[ci.val]'ci.isLt, con'.scope s = oLitVar F l) ∨
         (∃ off hoff, con'.scope s = oAuxVar ci off hoff)) ∧
       ((orChainConstraints F ci acc idx ls hbd).2 = oZeroVar F ∨
        (orChainConstraints F ci acc idx ls hbd).2 = oOneVar F ∨
-       (∃ l ∈ F[ci.val], (orChainConstraints F ci acc idx ls hbd).2 = oLitVar F l) ∨
+       (∃ l ∈ F[ci.val]'ci.isLt, (orChainConstraints F ci acc idx ls hbd).2 = oLitVar F l) ∨
        (∃ off hoff, (orChainConstraints F ci acc idx ls hbd).2 = oAuxVar ci off hoff)) := by
     intro acc idx ls
     induction ls generalizing acc idx with
@@ -1916,32 +1905,26 @@ private theorem clauseOneInThreeConstraints_scope_mem {M : Nat} (F : CNF M) (ci 
     | cons l rest ih =>
         intro hbd hmem hacc
         dsimp only [orChainConstraints]
-        have hl_mem : l ∈ F[ci.val] := hmem l List.mem_cons_self
+        have hl_mem : l ∈ F[ci.val]'ci.isLt := hmem l List.mem_cons_self
         have hlt : ∀ k < 5, 5 * idx + k < cnfOneInThreeSlot F := fun k hk => by
           rw [List.length_cons] at hbd; omega
         have hrec := ih (oAuxVar ci (5 * idx + 4) (hlt 4 (by decide))) (idx + 1)
           (by rw [List.length_cons] at hbd; omega)
           (fun l' hl' => hmem l' (List.mem_cons_of_mem l hl'))
-          (Or.inr (Or.inr (Or.inr ⟨5 * idx + 4, hlt 4 (by decide), rfl⟩)))
+          (hAux _ _)
         refine ⟨fun con' hcon' s => ?_, hrec.2⟩
         rcases List.mem_append.mp hcon' with hhead | htail
         · rcases List.mem_cons.mp hhead with rfl | hhead
-          · exact hcon_sub _ _ _ hacc (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩)))
-              (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩))) s
+          · exact hcon_sub _ _ _ hacc (hAux _ _) (hAux _ _) s
           · rcases List.mem_cons.mp hhead with rfl | hhead
-            · exact hcon_sub _ _ _ (Or.inr (Or.inr (Or.inl ⟨l, hl_mem, rfl⟩)))
-                (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩)))
-                (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩))) s
+            · exact hcon_sub _ _ _ (hLit l hl_mem) (hAux _ _) (hAux _ _) s
             · rcases List.mem_cons.mp hhead with rfl | hhead
-              · exact hcon_sub _ _ _ (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩)))
-                  (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩)))
-                  (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩))) s
+              · exact hcon_sub _ _ _ (hAux _ _) (hAux _ _) (hAux _ _) s
               · rcases List.mem_singleton.mp hhead with rfl
-                exact hcon_sub _ _ _ (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩)))
-                  (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩))) (Or.inl rfl) s
+                exact hcon_sub _ _ _ (hAux _ _) (hAux _ _) (Or.inl rfl) s
         · exact hrec.1 con' htail s
   dsimp only [clauseOneInThreeConstraints] at hcon
-  rcases heq : F[ci.val] with _ | ⟨l, tail⟩
+  rcases heq : F[ci.val]'ci.isLt with _ | ⟨l, tail⟩
   · simp only [heq] at hcon
     rcases List.mem_singleton.mp hcon with rfl
     rw [← heq]
@@ -1950,34 +1933,33 @@ private theorem clauseOneInThreeConstraints_scope_mem {M : Nat} (F : CNF M) (ci 
     · simp only [heq] at hcon
       rcases List.mem_singleton.mp hcon with rfl
       rw [← heq]
-      exact hcon_sub _ _ _ (Or.inr (Or.inr (Or.inl ⟨l, by rw [heq]; exact List.mem_cons_self, rfl⟩)))
+      exact hcon_sub _ _ _ (hLit l (by rw [heq]; exact List.mem_cons_self))
         (Or.inl rfl) (Or.inl rfl) t
     · have hbd := clauseOneInThreeConstraints_bd F ci heq
       simp only [heq, hbd, ↓reduceDIte] at hcon
-      have hl0 : l ∈ F[ci.val] := by rw [heq]; exact List.mem_cons_self
-      have hl1 : l1 ∈ F[ci.val] := by rw [heq]; exact List.mem_cons_of_mem _ List.mem_cons_self
-      have hrest : ∀ l' ∈ rest, l' ∈ F[ci.val] := fun l' hl' => by
+      have hl0 : l ∈ F[ci.val]'ci.isLt := by rw [heq]; exact List.mem_cons_self
+      have hl1 : l1 ∈ F[ci.val]'ci.isLt := by rw [heq]; exact List.mem_cons_of_mem _ List.mem_cons_self
+      have hrest : ∀ l' ∈ rest, l' ∈ F[ci.val]'ci.isLt := fun l' hl' => by
         rw [heq]; exact List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hl')
-      have hc := hchain (oLitVar F l) 0 rest hbd hrest (Or.inr (Or.inr (Or.inl ⟨l, hl0, rfl⟩)))
+      have hc := hchain (oLitVar F l) 0 rest hbd hrest (hLit l hl0)
       rw [← heq]
       rcases List.mem_append.mp hcon with hch | hfin
       · exact hc.1 con hch t
       · rcases List.mem_cons.mp hfin with rfl | hfin
-        · exact hcon_sub _ _ _ hc.2 (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩))) (Or.inl rfl) t
+        · exact hcon_sub _ _ _ hc.2 (hAux _ _) (Or.inl rfl) t
         · rcases List.mem_cons.mp hfin with rfl | hfin
-          · exact hcon_sub _ _ _ (Or.inr (Or.inr (Or.inl ⟨l1, hl1, rfl⟩)))
-              (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩))) (Or.inl rfl) t
+          · exact hcon_sub _ _ _ (hLit l1 hl1) (hAux _ _) (Or.inl rfl) t
           · rcases List.mem_singleton.mp hfin with rfl
-            exact hcon_sub _ _ _ (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩)))
-              (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩))) (Or.inr (Or.inr (Or.inr ⟨_, _, rfl⟩))) t
+            exact hcon_sub _ _ _ (hAux _ _) (hAux _ _) (hAux _ _) t
 
 private theorem clauseOneInThreeConstraints_witness_const_on_false {M : Nat} (F : CNF M)
     (ci : Fin F.length) (con : CSPConstraint oneInThreeTemplate (cnfOneInThreeVarCount F))
     (hcon : con ∈ clauseOneInThreeConstraints F ci) (t : Fin con.rel.arity)
-    (a₁ a₂ : Assignment M) (ha₁ : F[ci.val].eval a₁ = false) (ha₂ : F[ci.val].eval a₂ = false) :
+    (a₁ a₂ : Assignment M) (ha₁ : (F[ci.val]'ci.isLt).eval a₁ = false)
+    (ha₂ : (F[ci.val]'ci.isLt).eval a₂ = false) :
     oneInThreeBoolWitness F a₁ (con.scope t) = oneInThreeBoolWitness F a₂ (con.scope t) := by
-  have lit_false : ∀ (a : Assignment M) (ha : F[ci.val].eval a = false) (l : Lit M),
-      l ∈ F[ci.val] → l.eval a = false := fun a ha l hl => by
+  have lit_false : ∀ (a : Assignment M) (ha : (F[ci.val]'ci.isLt).eval a = false) (l : Lit M),
+      l ∈ F[ci.val]'ci.isLt → l.eval a = false := fun a ha l hl => by
     dsimp only [Clause.eval] at ha
     rw [List.any_eq_false] at ha
     exact Bool.eq_false_iff.mpr (ha l hl)
@@ -1993,7 +1975,7 @@ private theorem clauseOneInThreeConstraints_witness_const_on_false {M : Nat} (F 
     apply Fin.ext
     rw [(oneInThreeBoolWitness_oAux F a₁ ci off hoff).2,
       (oneInThreeBoolWitness_oAux F a₂ ci off hoff).2]
-    exact clauseAuxValAt_congr (0 : Nat) 1 (· + ·) (· * ·) (· - ·) _ _ F[ci.val] off fun l hl => by
+    exact clauseAuxValAt_congr (0 : Nat) 1 (· + ·) (· * ·) (· - ·) _ _ (F[ci.val]'ci.isLt) off fun l hl => by
       rw [lit_false a₁ ha₁ l hl, lit_false a₂ ha₂ l hl]
 
 /-- **Unsatisfiability of `oneInThreeExpanderCSP n` (`oneInThreeExpanderCSP_unsat`).** -/
@@ -2068,6 +2050,19 @@ private theorem clausePoly_evalQ_falsified {M : Nat} (c : Clause M) (a : Assignm
         simp
   rw [hsum]; simp
 
+private theorem q_sub3_bool_eq (p0 p1 p2 : Prop) [Decidable p0] [Decidable p1] [Decidable p2] :
+    ((((if (decide p0 == false) = true then (1 : ℤ) else 0) +
+        ((if (decide p1 == false) = true then 1 else 0) +
+         if (decide p2 == false) = true then 1 else 0) - 1 : ℤ) : ℚ)) =
+      2 - (if p0 then 1 else 0) - (if p1 then 1 else 0) - (if p2 then 1 else 0) := by
+  by_cases h0 : p0 <;> by_cases h1 : p1 <;> by_cases h2 : p2 <;> simp [h0, h1, h2] <;> norm_num
+
+private theorem q_prod3_eq_one_of_bool01_ne_zero {x y z : ℚ}
+    (hx : x = 0 ∨ x = 1) (hy : y = 0 ∨ y = 1) (hz : z = 0 ∨ z = 1)
+    (hne : x * y * z ≠ 0) : x * y * z = 1 := by
+  rcases hx with rfl | rfl <;> rcases hy with rfl | rfl <;> rcases hz with rfl | rfl <;>
+    simp_all
+
 /-- **SoS Pullback Pseudo-Expectation (`oneInThreeExpanderCSP_sos_pseudoExpectation`):**
 for `12080 ≤ n`, pulling back `universalExpander_sos_pseudoExpectation n hn` along the
 degree-`≤ 17` polynomial witness `oneInThreeQMLVal` yields a valid `SoSPseudoExpectation` on
@@ -2113,17 +2108,17 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
       have hw0 : (oneInThreeBoolWitness F a w).val = 0 ∨ (oneInThreeBoolWitness F a w).val = 1 := by omega
       rcases hw0 with h0 | h1
       · have heq : oneInThreeBoolWitness F a w = b := Fin.ext (by omega)
-        simp only [heq, hb, ↓reduceIte, show (0 : Nat) = 1 ↔ False by decide, sub_zero]
+        simp only [heq, hb, ↓reduceIte, Nat.zero_ne_one, sub_zero]
       · have hne : oneInThreeBoolWitness F a w ≠ b := fun h => by
           have := congrArg Fin.val h; omega
         simp only [hne, h1, ↓reduceIte, sub_self]
-    · simp only [hb, show (1 : Nat) = 0 ↔ False by decide, ↓reduceIte]
+    · simp only [hb, Nat.one_ne_zero, ↓reduceIte]
       rw [evalQ_oneInThreeQMLVal]
       have hw0 : (oneInThreeBoolWitness F a w).val = 0 ∨ (oneInThreeBoolWitness F a w).val = 1 := by omega
       rcases hw0 with h0 | h1
       · have hne : oneInThreeBoolWitness F a w ≠ b := fun h => by
           have := congrArg Fin.val h; omega
-        simp only [hne, h0, ↓reduceIte, show (0 : Nat) = 1 ↔ False by decide]
+        simp only [hne, h0, ↓reduceIte, Nat.zero_ne_one]
       · have heq : oneInThreeBoolWitness F a w = b := Fin.ext (by omega)
         simp only [heq, hb, ↓reduceIte]
   have hφ_enc : ∀ a : Assignment M,
@@ -2138,8 +2133,8 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
     rw [hev]
     dsimp only [encodeCSPAssign]
     simp only [show 0 < 2 by decide, ↓reduceDIte]
-    cases h : decide (oneInThreeBoolWitness F a (decodeHomVar (by decide : 0 < 2) u).1 =
-        (decodeHomVar (by decide : 0 < 2) u).2) <;> simp_all
+    by_cases h : oneInThreeBoolWitness F a (decodeHomVar (by decide : 0 < 2) u).1 =
+        (decodeHomVar (by decide : 0 < 2) u).2 <;> simp [h]
   have hP102 : ∀ u, (P u).maxDeg ≤ 102 := fun u => le_trans (hP17 u) (by decide)
   refine pullbackSoSPseudoExpectation E P hP102 hPbool ?_
   intro c hc r hr
@@ -2193,7 +2188,7 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
       rw [QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq]
       simp only [List.map_cons, List.map_nil, PNP.ThresholdAndNaturalProofsFrontier.intSum_cons,
         PNP.ThresholdAndNaturalProofsFrontier.intSum_nil, add_zero, encodeCSPAssign_cspVar,
-        Lit.eval, Bool.bne_true, Bool.not_not]
+        Lit.eval]
       have hlt := (oneInThreeBoolWitness F a w).isLt
       have h01 : (oneInThreeBoolWitness F a w).val = 0 ∨ (oneInThreeBoolWitness F a w).val = 1 := by omega
       rcases h01 with h0 | h1
@@ -2207,12 +2202,12 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
       rw [evalQ_substQML P hPbool, hφ_enc]
       dsimp only [QMLPoly.ofClause]
       rw [QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq]
-      simp only [List.map_cons, List.map_nil, PNP.ThresholdAndNaturalProofsFrontier.intSum_cons,
+      simp only [PNP.ThresholdAndNaturalProofsFrontier.intSum_cons,
         PNP.ThresholdAndNaturalProofsFrontier.intSum_nil, add_zero, encodeCSPAssign_cspVar,
-        Lit.eval, Bool.false_eq_true, ↓reduceIte, Bool.bne_false]
+        Lit.eval]
       by_cases h1 : oneInThreeBoolWitness F a w = a₁
       · have h2 : oneInThreeBoolWitness F a w ≠ a₂ := h1 ▸ hne
-        simp [h1, h2, hne]
+        simp [h1, hne]
       · have hlt := (oneInThreeBoolWitness F a w).isLt
         have ha1_lt := a₁.isLt; have ha2_lt := a₂.isLt
         rcases (by omega : a₁.val = 0 ∨ a₁.val = 1) with ha1 | ha1 <;>
@@ -2224,13 +2219,13 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
           rcases h01 with h0 | h0'
           · exfalso; exact h1 (Fin.ext (by omega))
           · have h2 : oneInThreeBoolWitness F a w = a₂ := Fin.ext (by omega)
-            simp [h1, h2, h21]
+            simp [h2, h21]
         · have h01 : (oneInThreeBoolWitness F a w).val = 0 ∨
               (oneInThreeBoolWitness F a w).val = 1 := by omega
           have h21 : a₂ ≠ a₁ := hne.symm
           rcases h01 with h0 | h0'
           · have h2 : oneInThreeBoolWitness F a w = a₂ := Fin.ext (by omega)
-            simp [h1, h2, h21]
+            simp [h2, h21]
           · exfalso; exact h1 (Fin.ext (by omega))
         · exfalso; exact hne (Fin.ext (by omega))
   · obtain ⟨t, ht_in, rfl⟩ := List.mem_map.mp hforb
@@ -2256,6 +2251,8 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
         simp [har] at hk1
         apply Fin.ext
         rcases (show k = 0 ∨ k = 1 ∨ k = 2 by omega) with rfl | rfl | rfl <;> simp [i0, i1, i2]
+    let cl_forb := ((List.finRange con.rel.arity).map
+      fun i => (con.scope i, τ i)).map fun p => (⟨homVar p.1 p.2, false⟩ : Lit (cnfOneInThreeVarCount F * 2))
     let d0 := P (homVar (con.scope i0) (τ i0))
     let d1 := P (homVar (con.scope i1) (τ i1))
     let d2 := P (homVar (con.scope i2) (τ i2))
@@ -2266,24 +2263,22 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
         (∀ a, d2.evalQ a = 0 ∨ d2.evalQ a = 1) :=
       ⟨hPbool _, hPbool _, hPbool _⟩
     have hsub_eval : ∀ a : Assignment M,
-        (substQML P (QMLPoly.ofClause (((List.finRange con.rel.arity).map
-          fun i => (con.scope i, τ i)).map fun p => ⟨homVar p.1 p.2, false⟩))).evalQ a =
+        (substQML P (QMLPoly.ofClause cl_forb)).evalQ a =
           2 - d0.evalQ a - d1.evalQ a - d2.evalQ a := fun a => by
-      rw [evalQ_substQML P hPbool, hφ_enc, hfr]
+      rw [evalQ_substQML P hPbool, hφ_enc]
+      dsimp only [cl_forb]; rw [hfr]
       dsimp only [QMLPoly.ofClause]
       rw [QMLPoly.evalQ_ofMLPoly, SheraliAdamsCore.clausePoly_eval_eq]
       simp only [List.map_cons, List.map_nil, PNP.ThresholdAndNaturalProofsFrontier.intSum_cons,
         PNP.ThresholdAndNaturalProofsFrontier.intSum_nil, add_zero, encodeCSPAssign_cspVar,
-        Lit.eval, Bool.bne_false]
-      have h0e := hP_hom (con.scope i0) (τ i0) a
-      have h1e := hP_hom (con.scope i1) (τ i1) a
-      have h2e := hP_hom (con.scope i2) (τ i2) a
+        Lit.eval]
       dsimp only [d0, d1, d2]
-      rw [h0e, h1e, h2e]
-      cases h0 : decide (oneInThreeBoolWitness F a (con.scope i0) = τ i0) <;>
-      cases h1 : decide (oneInThreeBoolWitness F a (con.scope i1) = τ i1) <;>
-      cases h2 : decide (oneInThreeBoolWitness F a (con.scope i2) = τ i2) <;>
-      simp_all <;> norm_num
+      rw [hP_hom (con.scope i0) (τ i0) a, hP_hom (con.scope i1) (τ i1) a,
+        hP_hom (con.scope i2) (τ i2) a]
+      exact q_sub3_bool_eq
+        (oneInThreeBoolWitness F a (con.scope i0) = τ i0)
+        (oneInThreeBoolWitness F a (con.scope i1) = τ i1)
+        (oneInThreeBoolWitness F a (con.scope i2) = τ i2)
     let q0 := (QMLPoly.one M).add (d0.scale (-1))
     let q1 := (QMLPoly.one M).add (d1.scale (-1))
     let q2 := (QMLPoly.one M).add (d2.scale (-1))
@@ -2348,15 +2343,12 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
       rcases hk012 with rfl | rfl | rfl <;> simp [d0, d1, d2, hval]
     have hprod_zero : (∀ a : Assignment M, d0.evalQ a * d1.evalQ a * d2.evalQ a = 0) →
         0 ≤ evalLinearQ E.mono (((substQML P r).mul (substQML P r)).mul
-          (substQML P (QMLPoly.ofClause (((List.finRange con.rel.arity).map
-            fun i => (con.scope i, τ i)).map fun p => ⟨homVar p.1 p.2, false⟩)))) := fun hdp0 => by
-      have heq : (substQML P (QMLPoly.ofClause (((List.finRange con.rel.arity).map
-          fun i => (con.scope i, τ i)).map fun p => ⟨homVar p.1 p.2, false⟩))).Equiv sqSum := by
+          (substQML P (QMLPoly.ofClause cl_forb))) := fun hdp0 => by
+      have heq : (substQML P (QMLPoly.ofClause cl_forb)).Equiv sqSum := by
         apply qmlPoly_equiv_of_evalQ_eq; intro a
         rw [hsub_eval a, hsqSum_eval a, hdp0 a, add_zero]
       have heq2 : (((substQML P r).mul (substQML P r)).mul
-          (substQML P (QMLPoly.ofClause (((List.finRange con.rel.arity).map
-            fun i => (con.scope i, τ i)).map fun p => ⟨homVar p.1 p.2, false⟩)))).Equiv
+          (substQML P (QMLPoly.ofClause cl_forb))).Equiv
           (((substQML P r).mul (substQML P r)).mul sqSum) :=
         QMLPoly.equiv_mul (QMLPoly.Equiv.refl _) heq
       rw [evalLinearQ_eq_of_equiv _ heq2]
@@ -2365,29 +2357,23 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
     rcases List.mem_cons.mp hcon_in with rfl | hrest
     · refine hprod_zero fun a => hsat_ne a ?_
       rw [oneInThreeCon_satisfiedBy, oneInThreeBoolWitness_oZero, oneInThreeBoolWitness_oOne]
-      decide
+      rfl
     · rcases List.mem_append.mp hrest with hneg | hcl
       · obtain ⟨v, _, rfl⟩ := List.mem_map.mp hneg
         refine hprod_zero fun a => hsat_ne a ?_
         rw [oneInThreeCon_satisfiedBy, oneInThreeBoolWitness_oPos, oneInThreeBoolWitness_oNeg,
           oneInThreeBoolWitness_oZero]
-        cases a v <;> decide
+        cases a v <;> rfl
       · obtain ⟨ci, _, hci⟩ := List.mem_flatMap.mp hcl
-        let cl₀ := F[ci.val]
+        let cl₀ := F[ci.val]'ci.isLt
         by_cases hex_f : ∃ a0 : Assignment M, cl₀.eval a0 = false
         · obtain ⟨a0, ha0⟩ := hex_f
           have hconst_prod : ∀ a : Assignment M, cl₀.eval a = false →
               d0.evalQ a * d1.evalQ a * d2.evalQ a = d0.evalQ a0 * d1.evalQ a0 * d2.evalQ a0 := fun a ha_f => by
-            have heq0 : d0.evalQ a = d0.evalQ a0 := by
-              dsimp only [d0]; rw [hP_hom, hP_hom]
-              rw [clauseOneInThreeConstraints_witness_const_on_false F ci con hci i0 a a0 ha_f ha0]
-            have heq1 : d1.evalQ a = d1.evalQ a0 := by
-              dsimp only [d1]; rw [hP_hom, hP_hom]
-              rw [clauseOneInThreeConstraints_witness_const_on_false F ci con hci i1 a a0 ha_f ha0]
-            have heq2 : d2.evalQ a = d2.evalQ a0 := by
-              dsimp only [d2]; rw [hP_hom, hP_hom]
-              rw [clauseOneInThreeConstraints_witness_const_on_false F ci con hci i2 a a0 ha_f ha0]
-            rw [heq0, heq1, heq2]
+            have hc : ∀ k, (P (homVar (con.scope k) (τ k))).evalQ a =
+                (P (homVar (con.scope k) (τ k))).evalQ a0 := fun k => by
+              rw [hP_hom, hP_hom, clauseOneInThreeConstraints_witness_const_on_false F ci con hci k a a0 ha_f ha0]
+            dsimp only [d0, d1, d2]; rw [hc i0, hc i1, hc i2]
           by_cases hhit : d0.evalQ a0 * d1.evalQ a0 * d2.evalQ a0 = 0
           · refine hprod_zero fun a => ?_
             by_cases ha : cl₀.eval a = true
@@ -2403,17 +2389,13 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
                 rw [hsat_ne a hcs]; simp [ha]
               · have ha_f : cl₀.eval a = false := Bool.eq_false_iff.mpr ha
                 have hcf := clausePoly_evalQ_falsified cl₀ a ha_f
-                have h10 : d0.evalQ a0 * d1.evalQ a0 * d2.evalQ a0 = 1 := by
-                  rcases hd_bool.1 a0 with h0_e | h0_e <;>
-                  rcases hd_bool.2.1 a0 with h1_e | h1_e <;>
-                  rcases hd_bool.2.2 a0 with h2_e | h2_e <;>
-                  simp [h0_e, h1_e, h2_e] at hhit ⊢
+                have h10 : d0.evalQ a0 * d1.evalQ a0 * d2.evalQ a0 = 1 :=
+                  q_prod3_eq_one_of_bool01_ne_zero (hd_bool.1 a0) (hd_bool.2.1 a0) (hd_bool.2.2 a0) hhit
                 rw [hconst_prod a ha_f, h10, ha_f, hcf]
                 simp
             let pr := substQML P r
             let Fp := pr.mul (falsifyClauseQML cl₀)
-            have heq_f : ((pr.mul pr).mul (substQML P (QMLPoly.ofClause (((List.finRange con.rel.arity).map
-                fun i => (con.scope i, τ i)).map fun p => ⟨homVar p.1 p.2, false⟩)))).Equiv
+            have heq_f : ((pr.mul pr).mul (substQML P (QMLPoly.ofClause cl_forb))).Equiv
                 (((pr.mul pr).mul sqSum).add ((Fp.mul Fp).mul (QMLPoly.ofClause cl₀))) := by
               apply qmlPoly_equiv_of_evalQ_eq; intro a
               rw [QMLPoly.evalQ_add, QMLPoly.evalQ_mul, QMLPoly.evalQ_mul,
@@ -2438,12 +2420,10 @@ noncomputable def oneInThreeExpanderCSP_sos_pseudoExpectation (n : Nat) (hn : 12
               le_trans (QMLPoly.maxDeg_mul_le pr (falsifyClauseQML cl₀)) (by omega)
             have hcl_ax : clauseAxDeg cl₀ ≤ 1 := by
               dsimp only [SheraliAdamsCore.clauseAxDeg]; split_ifs <;> omega
-            have hax1 : 1 ≤ clauseAxDeg (((List.finRange con.rel.arity).map
-                fun i => (con.scope i, τ i)).map fun p => ⟨homVar p.1 p.2, false⟩) := by
-              simp [SheraliAdamsCore.clauseAxDeg, hfr]
-            have hmul : 102 * (2 * r.maxDeg + clauseAxDeg (((List.finRange con.rel.arity).map
-                fun i => (con.scope i, τ i)).map fun p => ⟨homVar p.1 p.2, false⟩)) ≤ D := by
-              calc 102 * (2 * r.maxDeg + clauseAxDeg _) ≤ 102 * (D / 102) := Nat.mul_le_mul_left 102 hr
+            have hax1 : 1 ≤ clauseAxDeg cl_forb := by
+              dsimp only [cl_forb]; simp [SheraliAdamsCore.clauseAxDeg, hfr]
+            have hmul : 102 * (2 * r.maxDeg + clauseAxDeg cl_forb) ≤ D := by
+              calc 102 * (2 * r.maxDeg + clauseAxDeg cl_forb) ≤ 102 * (D / 102) := Nat.mul_le_mul_left 102 hr
                 _ ≤ D := Nat.mul_div_le D 102
             omega
         · refine hprod_zero fun a => hsat_ne a ?_
@@ -2619,7 +2599,7 @@ private theorem pcDerives_mul_monomial_1in3 {R : Type} [CommRing R] {n : Nat}
       subst hμ0
       have hm : MvPolynomial.monomial (0 : Fin n →₀ Nat) c * p = c • p := by
         have h0 : MvPolynomial.monomial (0 : Fin n →₀ Nat) c = MvPolynomial.C c := by
-          ext ν; simp [MvPolynomial.coeff_monomial, MvPolynomial.coeff_C, eq_comm]
+          ext ν; simp [MvPolynomial.coeff_C, eq_comm]
         rw [h0, MvPolynomial.C_mul']
       rw [hm]
       exact pcDerives_mono_1in3 hd (pcDerives_smul_1in3 c hp)
@@ -2700,14 +2680,10 @@ private theorem pcrDerives_pcToPcr_clausePoly {R : Type} [CommRing R] {M : Nat}
           · have hmem : twinBoolAx R l.var ∈ pcrAxioms R cnf :=
               List.mem_append_right _ (List.mem_map.mpr ⟨l.var, List.mem_finRange l.var, rfl⟩)
             have hdeg : polyDeg (twinBoolAx R l.var) ≤ 1 := by
-              dsimp only [twinBoolAx, polyDeg]
-              rw [sub_eq_add_neg]
-              refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le
-                (le_trans (MvPolynomial.totalDegree_add _ _) (max_le
-                  (by have := polyDeg_X_le (R := R) (pcrVar l.var true); dsimp only [polyDeg] at this; exact this)
-                  (by have := polyDeg_X_le (R := R) (pcrVar l.var false); dsimp only [polyDeg] at this; exact this)))
-                (by have := polyDeg_neg (1 : MvPolynomial (Fin (2 * M)) R)
-                    dsimp only [polyDeg] at this; rw [this]; simp))
+              dsimp only [twinBoolAx]
+              refine le_trans (polyDeg_sub_le _ _) (max_le ?_ (by simp [polyDeg]))
+              dsimp only [polyDeg]
+              exact le_trans (MvPolynomial.totalDegree_add _ _) (max_le (polyDeg_X_le _) (polyDeg_X_le _))
             have htw := pcDerives_smul_1in3 (-1 : R) (pcDerives_axiom_mem_1in3 hmem hdeg)
             have heq : (-1 : R) • twinBoolAx R l.var =
                 MvPolynomial.rename emb (litPoly R l) - MvPolynomial.X (pcrVar l.var (!l.sign)) := by
@@ -2727,16 +2703,8 @@ private theorem pcrDerives_pcToPcr_clausePoly {R : Type} [CommRing R] {M : Nat}
           cases hs : l.sign <;> dsimp only [litPoly, emb] <;> simp only [hs, Bool.false_eq_true,
             ↓reduceIte, Bool.not_false, Bool.not_true, map_sub, map_one, MvPolynomial.rename_X]
           · simp [polyDeg]
-          · dsimp only [polyDeg]
-            rw [sub_eq_add_neg, sub_eq_add_neg]
-            refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le ?_ ?_)
-            · refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le (by simp) ?_)
-              have hx := polyDeg_X_le (R := R) (pcrVar l.var true)
-              have hn := polyDeg_neg (MvPolynomial.X (pcrVar l.var true) : MvPolynomial (Fin (2 * M)) R)
-              dsimp only [polyDeg] at hx hn; omega
-            · have hx := polyDeg_X_le (R := R) (pcrVar l.var false)
-              have hn := polyDeg_neg (MvPolynomial.X (pcrVar l.var false) : MvPolynomial (Fin (2 * M)) R)
-              dsimp only [polyDeg] at hx hn; omega
+          · exact le_trans (polyDeg_sub_le _ _) (max_le (le_trans (polyDeg_one_sub_le _) (polyDeg_X_le _))
+              (polyDeg_X_le _))
         have hlen_cons : (l :: ls).length = ls.length + 1 := rfl
         have hmax_cons : max (l :: ls).length 1 = ls.length + 1 := by rw [hlen_cons]; omega
         have h1 : PCDerivesAtDeg R (pcrAxioms R cnf) (max (l :: ls).length 1)
@@ -2753,14 +2721,9 @@ private theorem pcrDerives_pcToPcr_clausePoly {R : Type} [CommRing R] {M : Nat}
             hlen (by
               have hle : polyDeg (MvPolynomial.rename emb (clausePoly R ls) - pcrClausePoly R ls) ≤
                   ls.length := by
-                dsimp only [polyDeg] at hdeg_cls ⊢
-                rw [sub_eq_add_neg]
-                refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le hdeg_cls ?_)
-                have hn_cp := polyDeg_neg (pcrClausePoly R ls)
-                dsimp only [polyDeg] at hn_cp
-                rw [hn_cp]
-                dsimp only [pcrClausePoly]
-                clear ih h1 hsub_l hlen hdeg_cls hdeg_xl hdeg_diff hlen_cons hmax_cons hn_cp
+                refine le_trans (polyDeg_sub_le _ _) (max_le hdeg_cls ?_)
+                dsimp only [pcrClausePoly, polyDeg]
+                clear ih h1 hsub_l hlen hdeg_cls hdeg_xl hdeg_diff hlen_cons hmax_cons
                 induction ls with
                 | nil => simp
                 | cons l' ls' ih' =>
@@ -2822,10 +2785,7 @@ theorem oneInThreeExpanderCSP_pc_pcr_deg_lb {F : Type} [Field F] {n : Nat}
     dsimp only [P]
     have hd := oneInThreeMVVal_deg F F_cnf (decodeHomVar (by decide : 0 < 2) u).1
     split_ifs
-    · have hn1 := polyDeg_neg (oneInThreeMVVal F F_cnf (decodeHomVar (by decide : 0 < 2) u).1)
-      dsimp only [polyDeg] at hd hn1 ⊢; rw [sub_eq_add_neg]
-      refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le (by simp) ?_)
-      omega
+    · exact le_trans (polyDeg_one_sub_le _) (by omega)
     · omega
   have hP_eval : ∀ (w : Fin (cnfOneInThreeVarCount F_cnf)) (b : Fin 2) (α : Fin M → Bool),
       MvPolynomial.eval (boolAssign F α) (P (homVar w b)) =
@@ -2834,23 +2794,24 @@ theorem oneInThreeExpanderCSP_pc_pcr_deg_lb {F : Type} [Field F] {n : Nat}
     rw [decodeHomVar_cspVar (by decide : 0 < 2) w b]
     have hev := eval_oneInThreeMVVal F F_cnf w α
     have hlt := (oneInThreeBoolWitness F_cnf α w).isLt
-    fin_cases b
-    · have hw01 : (oneInThreeBoolWitness F_cnf α w).val = 0 ∨
-          (oneInThreeBoolWitness F_cnf α w).val = 1 := by omega
-      rcases hw01 with h0 | h1
-      · have hwe : oneInThreeBoolWitness F_cnf α w = 0 := Fin.ext h0
-        simp [hwe, hev, h0]
-      · have hne : oneInThreeBoolWitness F_cnf α w ≠ 0 := fun h => by
-          have := congrArg Fin.val h; simp at this; omega
-        simp [hne, hev, h1]
-    · have hw01 : (oneInThreeBoolWitness F_cnf α w).val = 0 ∨
-          (oneInThreeBoolWitness F_cnf α w).val = 1 := by omega
-      rcases hw01 with h0 | h1
-      · have hne : oneInThreeBoolWitness F_cnf α w ≠ 1 := fun h => by
-          have := congrArg Fin.val h; simp at this; omega
-        simp [hne, hev, h0]
-      · have hwe : oneInThreeBoolWitness F_cnf α w = 1 := Fin.ext h1
-        simp [hwe, hev, h1]
+    have hblt := b.isLt
+    rcases (by omega : b.val = 0 ∨ b.val = 1) with hb | hb
+    · simp only [hb, ↓reduceIte, map_sub, map_one, hev]
+      rcases (by omega : (oneInThreeBoolWitness F_cnf α w).val = 0 ∨
+          (oneInThreeBoolWitness F_cnf α w).val = 1) with h0 | h1
+      · have hwe : oneInThreeBoolWitness F_cnf α w = b := Fin.ext (by omega)
+        simp [hwe, hb]
+      · have hne : oneInThreeBoolWitness F_cnf α w ≠ b := fun h => by
+          have := congrArg Fin.val h; omega
+        simp [hne, h1]
+    · simp only [hb, Nat.one_ne_zero, ↓reduceIte, hev]
+      rcases (by omega : (oneInThreeBoolWitness F_cnf α w).val = 0 ∨
+          (oneInThreeBoolWitness F_cnf α w).val = 1) with h0 | h1
+      · have hne : oneInThreeBoolWitness F_cnf α w ≠ b := fun h => by
+          have := congrArg Fin.val h; omega
+        simp [hne, h0]
+      · have hwe : oneInThreeBoolWitness F_cnf α w = b := Fin.ext (by omega)
+        simp [hwe, hb]
   have hP_bool_eval : ∀ (u : Fin (cnfOneInThreeVarCount F_cnf * 2)) (α : Fin M → Bool),
       MvPolynomial.eval (boolAssign F α) (P u) = 0 ∨
       MvPolynomial.eval (boolAssign F α) (P u) = 1 := fun u α => by
@@ -2862,13 +2823,7 @@ theorem oneInThreeExpanderCSP_pc_pcr_deg_lb {F : Type} [Field F] {n : Nat}
     rw [hcsp] at hev; rw [hev]; split_ifs <;> simp
   have hbool : ∀ u : Fin (cnfOneInThreeVarCount F_cnf * 2),
       PCDerivesAtDeg F axioms_0 34 (P u ^ 2 - P u) := fun u => by
-    have hdeg : polyDeg (P u ^ 2 - P u) ≤ 34 := by
-      have hp := hP17 u
-      dsimp only [polyDeg] at hp ⊢; rw [sub_eq_add_neg]
-      refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le ?_ ?_)
-      · exact le_trans (MvPolynomial.totalDegree_pow _ 2) (by omega)
-      · have hn1 := polyDeg_neg (P u)
-        dsimp only [polyDeg] at hn1; omega
+    have hdeg : polyDeg (P u ^ 2 - P u) ≤ 34 := le_trans (polyDeg_sq_sub_le _) (by have := hP17 u; omega)
     refine pcDerives_mono_1in3 (max_le hdeg (by decide)) (pcDerives_of_eval_bool_zero axioms_0 _ fun α => ?_)
     rw [map_sub, map_pow]
     rcases hP_bool_eval u α with h0 | h1
@@ -2991,7 +2946,7 @@ theorem oneInThreeExpanderCSP_pc_pcr_deg_lb {F : Type} [Field F] {n : Nat}
             oneInThreeBoolWitness_oZero]
           cases α v <;> try decide
         · obtain ⟨ci, _, hci⟩ := List.mem_flatMap.mp hcl
-          let cl₀ := F_cnf[ci.val]
+          let cl₀ := F_cnf[ci.val]'ci.isLt
           let C := clausePoly F cl₀
           let q := MvPolynomial.bind₁ P (clausePoly F (((List.finRange con.rel.arity).map
             fun i => (con.scope i, τ i)).map fun p => ⟨homVar p.1 p.2, false⟩))
@@ -3007,14 +2962,9 @@ theorem oneInThreeExpanderCSP_pc_pcr_deg_lb {F : Type} [Field F] {n : Nat}
             exact le_trans hbind_deg (by omega)
           have h0_1Cq : PCDerivesAtDeg F axioms_0 68 ((1 - C) * q) := by
             have hd : polyDeg ((1 - C) * q) ≤ 68 := by
-              dsimp only [polyDeg] at hC_deg hq_deg ⊢
-              refine le_trans (MvPolynomial.totalDegree_mul _ _) ?_
-              rw [sub_eq_add_neg]
-              have h1C : (1 + -C).totalDegree ≤ 17 := by
-                refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le (by simp) ?_)
-                have hnC := polyDeg_neg C
-                dsimp only [polyDeg] at hnC; omega
-              omega
+              have h1C : polyDeg (1 - C) ≤ 17 := le_trans (polyDeg_one_sub_le C) hC_deg
+              dsimp only [polyDeg] at h1C hq_deg ⊢
+              exact le_trans (MvPolynomial.totalDegree_mul _ _) (by omega)
             refine pcDerives_mono_1in3 (max_le hd (by decide))
               (pcDerives_of_eval_bool_zero axioms_0 _ fun α => ?_)
             rw [map_mul, map_sub, map_one, eval_clausePoly, hbind_clause]
@@ -3053,14 +3003,7 @@ theorem oneInThreeExpanderCSP_pc_pcr_deg_lb {F : Type} [Field F] {n : Nat}
       exact pcDerives_mono_1in3 (by omega) (pcrDerives_pcToPcr_clausePoly F_cnf hcl)
     have hQbool : ∀ v : Fin M,
         PCDerivesAtDeg F (pcrAxioms F F_cnf) 2 (Q v ^ 2 - Q v) := fun v => by
-      have hdeg2 : polyDeg (Q v ^ 2 - Q v) ≤ 2 := by
-        have hqx : polyDeg (Q v) ≤ 1 := hQ1 v
-        dsimp only [polyDeg] at hqx ⊢
-        rw [sub_eq_add_neg]
-        refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le ?_ ?_)
-        · exact le_trans (MvPolynomial.totalDegree_pow _ 2) (by omega)
-        · have hn1 := polyDeg_neg (Q v)
-          dsimp only [polyDeg] at hn1; omega
+      have hdeg2 : polyDeg (Q v ^ 2 - Q v) ≤ 2 := le_trans (polyDeg_sq_sub_le _) (by have := hQ1 v; omega)
       refine pcDerives_mono_1in3 (max_le hdeg2 (by decide))
         (pcDerives_of_eval_bool_zero (pcrAxioms F F_cnf) _ fun α => ?_)
       rw [map_sub, map_pow]
