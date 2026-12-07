@@ -53,8 +53,6 @@ Assembles the main results of Karp and Wigderson (*Journal of the ACM* 32(4):762
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 2000000
-set_option linter.unusedSectionVars false
 
 namespace PNP.KW85DeterministicMISInNCTheorem
 
@@ -205,13 +203,12 @@ private theorem emitFinMapAux_spec {V m : Nat} {α : Type}
     exact ⟨IsPrefix.refl b₀, by simp [emitFinMapAux], fun i => Fin.elim0 i⟩
   | succ k ih =>
     intro hk
-    have hprev := ih (by omega); dsimp only at hprev
+    have hprev := ih (by omega)
     dsimp only [emitFinMapAux]
-    set b₁ := (emitFinMapAux f k (by omega) b₀).1
-    set arr := (emitFinMapAux f k (by omega) b₀).2
-    have hcur := hf b₁ ⟨k, hk⟩ hprev.1
+    set r₁ := emitFinMapAux f k (by omega) b₀
+    have hcur := hf r₁.1 ⟨k, hk⟩ hprev.1
     refine ⟨hprev.1.trans hcur.1, ?_, fun i => ?_⟩
-    · have h1 := hprev.2.1; have h2 := hcur.2.1; rw [Nat.succ_mul]; omega
+    · have := hprev.2.1; have := hcur.2.1; rw [Nat.succ_mul]; omega
     · by_cases hi : i.val < k
       · simp only [hi, ↓reduceDIte]
         exact hmono hcur.1 (hprev.2.2 ⟨i.val, hi⟩)
@@ -228,8 +225,40 @@ private theorem emitFinMap_spec {V m : Nat} {α : Type}
     (hf : ∀ b' (i : Fin m), IsPrefix b₀ b' →
       IsPrefix b' (f b' i).1 ∧ (f b' i).1.size ≤ b'.size + S ∧ P (f b' i).1 i (f b' i).2) :
     let r := emitFinMap f b₀
-    IsPrefix b₀ r.1 ∧ r.1.size ≤ b₀.size + m * S ∧ ∀ i : Fin m, P r.1 i (r.2 i) := by
-  exact emitFinMapAux_spec f P S hmono b₀ hf m (le_refl m)
+    IsPrefix b₀ r.1 ∧ r.1.size ≤ b₀.size + m * S ∧ ∀ i : Fin m, P r.1 i (r.2 i) :=
+  emitFinMapAux_spec f P S hmono b₀ hf m (le_refl m)
+
+private abbrev WirePred {V : Nat} (b : BoolCircuitBuilder V) (D w : Nat)
+    (f : (Fin V → Bool) → Bool) : Prop :=
+  WireBounded b D w ∧ ∀ x, b.evalWire x w = f x
+
+private abbrev AdjWires (n : Nat) (b : BoolCircuitBuilder (n * n))
+    (adjW : Fin n → Fin n → Nat) : Prop :=
+  ∀ u v, WirePred b 1 (adjW u v) (fun x => decide ((graphOfAdjBits n x).Adj u v))
+
+private theorem wirePred_mono {V D : Nat} {b₁ b₂ : BoolCircuitBuilder V} {w : Nat}
+    {f : (Fin V → Bool) → Bool} (hp : IsPrefix b₁ b₂) (hw : WirePred b₁ D w f) :
+    WirePred b₂ D w f :=
+  ⟨hw.1.mono hp (le_refl _), fun x => by rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩
+
+private theorem wirePred_mono_le {V D D' : Nat} {b₁ b₂ : BoolCircuitBuilder V} {w : Nat}
+    {f : (Fin V → Bool) → Bool} (hp : IsPrefix b₁ b₂) (hD : D ≤ D') (hw : WirePred b₁ D w f) :
+    WirePred b₂ D' w f :=
+  ⟨hw.1.mono hp hD, fun x => by rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩
+
+private theorem bitVecPred_mono {V D k : Nat} {b₁ b₂ : BoolCircuitBuilder V} {vec : Fin k → Nat}
+    {f : (Fin V → Bool) → Nat} (hp : IsPrefix b₁ b₂)
+    (hv : BitVecBounded b₁ D vec ∧ ∀ x, evalBitVecWires b₁ x vec = f x) :
+    BitVecBounded b₂ D vec ∧ ∀ x, evalBitVecWires b₂ x vec = f x :=
+  ⟨hv.1.mono hp (le_refl _), fun x => by rw [evalBitVecWires_of_isPrefix hp x hv.1, hv.2 x]⟩
+
+private theorem log2_two_pow : ∀ k : Nat, Nat.log2 (2 ^ k) = k
+  | 0 => by simp [Nat.log2_def]
+  | k + 1 => by
+    rw [Nat.pow_succ, Nat.log2_def]
+    have hge : 2 ≤ 2 ^ k * 2 := by have := @Nat.one_le_two_pow k; omega
+    simp only [hge, ↓reduceIte]
+    rw [Nat.mul_div_cancel (2 ^ k) (by omega), log2_two_pow k]
 
 /-- Bit-width `Nat.log2 (n * n + 1) + 2` sufficient to hold all vertex degrees and directed-edge
 counts `≤ n * n` without overflow. -/
@@ -262,25 +291,12 @@ theorem kw85BitWidth_le (n : Nat) : kw85BitWidth n ≤ 2 * Nat.log2 n + 4 := by
   unfold kw85BitWidth
   have hlt := lt_two_pow_log2_succ n
   have hsq : n * n + 1 ≤ 2 ^ (2 * Nat.log2 n + 2) := by
-    have hmul : n * n < 2 ^ (Nat.log2 n + 1) * 2 ^ (Nat.log2 n + 1) :=
-      Nat.mul_lt_mul'' hlt hlt
+    have hmul : n * n < 2 ^ (Nat.log2 n + 1) * 2 ^ (Nat.log2 n + 1) := Nat.mul_lt_mul'' hlt hlt
     have hpow : 2 ^ (Nat.log2 n + 1) * 2 ^ (Nat.log2 n + 1) = 2 ^ (2 * Nat.log2 n + 2) := by
       rw [← Nat.pow_add]; congr 1; omega
     omega
-  have hlogPow : ∀ k : Nat, Nat.log2 (2 ^ k) = k := by
-    intro k
-    induction k with
-    | zero => simp [Nat.log2_def]
-    | succ k ih =>
-      rw [Nat.pow_succ, Nat.log2_def]
-      have hge : 2 ≤ 2 ^ k * 2 := by
-        have hp : 1 ≤ 2 ^ k := Nat.one_le_two_pow
-        omega
-      simp only [hge, ↓reduceIte]
-      have hdiv : 2 ^ k * 2 / 2 = 2 ^ k := Nat.mul_div_cancel (2 ^ k) (by omega)
-      rw [hdiv, ih]
   have hle := nat_log2_mono hsq
-  rw [hlogPow] at hle
+  rw [log2_two_pow] at hle
   omega
 
 /-- Single-cell helper for `emitAdjMatrix`. -/
@@ -296,26 +312,23 @@ private theorem emitAdjCell_spec (n : Nat) (u : Fin n) (b'' : BoolCircuitBuilder
     (v : Fin n) :
     let r := emitAdjCell n u b'' v
     IsPrefix b'' r.1 ∧ r.1.size ≤ b''.size + 3 ∧
-      WireBounded r.1 1 r.2 ∧
-      ∀ x, r.1.evalWire x r.2 = decide ((graphOfAdjBits n x).Adj u v) := by
+      WirePred r.1 1 r.2 (fun x => decide ((graphOfAdjBits n x).Adj u v)) := by
   dsimp only [emitAdjCell]
   by_cases huv : u = v
   · simp only [huv, ↓reduceIte]
     have sc := emit_const_spec b'' false 1; dsimp only at sc
-    refine ⟨sc.1, by have h := sc.2.1; omega, sc.2.2.1, fun x => ?_⟩
-    rw [sc.2.2.2 x]
-    simp [graphOfAdjBits]
+    exact ⟨sc.1, by have := sc.2.1; omega, sc.2.2.1, fun x => by
+      rw [sc.2.2.2 x]; simp [graphOfAdjBits]⟩
   · simp only [huv, ↓reduceIte]
     have s1 := emit_input_spec b'' (pairIdx n u v) 0; dsimp only at s1
-    set b₁ := (b''.emit (.input (pairIdx n u v))).1
-    have s2 := emit_input_spec b₁ (pairIdx n v u) 0; dsimp only at s2
-    set b₂ := (b₁.emit (.input (pairIdx n v u))).1
-    have s3 := emit_or_spec b₂ (s1.2.2.1.mono s2.1 (le_refl 0)) s2.2.2.1; dsimp only at s3
-    refine ⟨s1.1.trans (s2.1.trans s3.1),
-      by have h1 := s1.2.1; have h2 := s2.2.1; have h3 := s3.2.1; omega,
-      s3.2.2.1, fun x => ?_⟩
-    rw [s3.2.2.2 x, evalWire_of_isPrefix s2.1 x s1.2.2.1.lt_size, s1.2.2.2 x, s2.2.2.2 x]
-    simp [graphOfAdjBits, huv]
+    set r₁ := b''.emit (.input (pairIdx n u v))
+    have s2 := emit_input_spec r₁.1 (pairIdx n v u) 0; dsimp only at s2
+    set r₂ := r₁.1.emit (.input (pairIdx n v u))
+    have s3 := emit_or_spec r₂.1 (s1.2.2.1.mono s2.1 (le_refl 0)) s2.2.2.1; dsimp only at s3
+    exact ⟨s1.1.trans (s2.1.trans s3.1),
+      by have := s1.2.1; have := s2.2.1; have := s3.2.1; omega, s3.2.2.1, fun x => by
+      rw [s3.2.2.2 x, evalWire_of_isPrefix s2.1 x s1.2.2.1.lt_size, s1.2.2.2 x, s2.2.2.2 x]
+      simp [graphOfAdjBits, huv]⟩
 
 /-- Row helper for `emitAdjMatrix`. -/
 private def emitAdjRow (n : Nat) (b₁ : BoolCircuitBuilder (n * n)) (u : Fin n) :
@@ -330,29 +343,16 @@ private def emitAdjMatrix (n : Nat) (b : BoolCircuitBuilder (n * n)) :
 
 private theorem emitAdjMatrix_spec (n : Nat) (b : BoolCircuitBuilder (n * n)) :
     let r := emitAdjMatrix n b
-    IsPrefix b r.1 ∧ r.1.size ≤ b.size + n * (n * 3) ∧
-      ∀ u v : Fin n,
-        WireBounded r.1 1 (r.2 u v) ∧
-        ∀ x, r.1.evalWire x (r.2 u v) = decide ((graphOfAdjBits n x).Adj u v) := by
+    IsPrefix b r.1 ∧ r.1.size ≤ b.size + n * (n * 3) ∧ AdjWires n r.1 r.2 := by
   dsimp only [emitAdjMatrix]
   refine emitFinMap_spec (f := emitAdjRow n)
-    (P := fun b' u (row : Fin n → Nat) => ∀ v : Fin n,
-      WireBounded b' 1 (row v) ∧
-      ∀ x, b'.evalWire x (row v) = decide ((graphOfAdjBits n x).Adj u v))
-    (S := n * 3) ?_ b ?_
-  · intro b₁ b₂ u row hp hrow v
-    refine ⟨(hrow v).1.mono hp (le_refl 1), fun x => ?_⟩
-    rw [evalWire_of_isPrefix hp x (hrow v).1.lt_size, (hrow v).2 x]
-  · intro b' u _
-    dsimp only [emitAdjRow]
-    refine emitFinMap_spec (f := emitAdjCell n u)
-      (P := fun b'' v w =>
-        WireBounded b'' 1 w ∧
-        ∀ x, b''.evalWire x w = decide ((graphOfAdjBits n x).Adj u v))
-      (S := 3) ?_ b' (fun b'' v _ => emitAdjCell_spec n u b'' v)
-    · intro b₁ b₂ v w hp hw
-      refine ⟨hw.1.mono hp (le_refl 1), fun x => ?_⟩
-      rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]
+    (P := fun b' u (row : Fin n → Nat) =>
+      ∀ v : Fin n, WirePred b' 1 (row v) (fun x => decide ((graphOfAdjBits n x).Adj u v)))
+    (S := n * 3) (fun hp hrow v => wirePred_mono hp (hrow v)) b ?_
+  intro b' u _
+  exact emitFinMap_spec (f := emitAdjCell n u)
+    (P := fun b'' v w => WirePred b'' 1 w (fun x => decide ((graphOfAdjBits n x).Adj u v)))
+    (S := 3) (fun hp hw => wirePred_mono hp hw) b' (fun b'' v _ => emitAdjCell_spec n u b'' v)
 
 /-- Helper connecting `List.countP` over `List.finRange m` to `Finset.card`. -/
 private theorem countP_finRange_eq_card {m : Nat} (p : Fin m → Bool) :
@@ -360,28 +360,23 @@ private theorem countP_finRange_eq_card {m : Nat} (p : Fin m → Bool) :
   rw [List.countP_eq_length_filter]
   have hnd : ((List.finRange m).filter p).Nodup := (List.nodup_finRange m).filter p
   rw [← List.toFinset_card_of_nodup hnd]
-  congr 1
-  ext i
-  simp
+  congr 1; ext i; simp
 
 /-- Helper connecting `List.all` over `List.finRange m` to universal quantification. -/
 private theorem all_finRange_eq_decide {m : Nat} (p : Fin m → Bool) :
     (List.finRange m).all p = decide (∀ i : Fin m, p i = true) := by
-  apply Bool.eq_iff_iff.mpr
-  simp [List.all_eq_true]
+  apply Bool.eq_iff_iff.mpr; simp [List.all_eq_true]
 
 /-- Helper connecting `List.any` over `List.finRange m` to existential quantification. -/
 private theorem any_finRange_eq_decide {m : Nat} (p : Fin m → Bool) :
     (List.finRange m).any p = decide (∃ i : Fin m, p i = true) := by
-  apply Bool.eq_iff_iff.mpr
-  simp [List.any_eq_true]
+  apply Bool.eq_iff_iff.mpr; simp [List.any_eq_true]
 
 /-- Equivalence `Fin (n * n) ≃ Fin n × Fin n` for directed edge counting. -/
 private def finSqEquiv (n : Nat) : Fin (n * n) ≃ Fin n × Fin n where
   toFun e :=
     have hn : 0 < n := Nat.pos_of_ne_zero (fun hz => by subst hz; exact Nat.not_lt_zero _ e.isLt)
-    (⟨e.val / n, Nat.div_lt_of_lt_mul e.isLt⟩,
-     ⟨e.val % n, Nat.mod_lt e.val hn⟩)
+    (⟨e.val / n, Nat.div_lt_of_lt_mul e.isLt⟩, ⟨e.val % n, Nat.mod_lt e.val hn⟩)
   invFun p := pairIdx n p.1 p.2
   left_inv e := by
     have hn : 0 < n := Nat.pos_of_ne_zero (fun hz => by subst hz; exact Nat.not_lt_zero _ e.isLt)
@@ -405,6 +400,50 @@ private def emitActiveDegStep (n : Nat) (adjW : Fin n → Fin n → Nat) (active
   let rNb := emitFinMap (fun b₂ u => b₂.emit (.and (activeW u) (adjW v u))) b₁
   emitPopcount w rNb.1 ((List.finRange n).map rNb.2)
 
+private theorem emitActiveDegStep_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
+    (activeW : Fin n → Nat) (b b' : BoolCircuitBuilder (n * n)) (v : Fin n) {D : Nat}
+    (hD1 : 1 ≤ D) (hp0 : IsPrefix b b') (hadj : AdjWires n b adjW)
+    (hact : ∀ v, WireBounded b D (activeW v)) :
+    let w := kw85BitWidth n
+    let r := emitActiveDegStep n adjW activeW b' v
+    IsPrefix b' r.1 ∧ r.1.size ≤ b'.size + (n + (30 * w + 3) * (n + 1) + 15 * w + 1) ∧
+      BitVecBounded r.1 (D + 1 + 12 * (Nat.log2 n + 1) + 6 * w) r.2 ∧
+      ∀ x, evalBitVecWires r.1 x r.2 =
+        activeDeg (graphOfAdjBits n x)
+          (Finset.univ.filter (fun u => b.evalWire x (activeW u) = true)) v := by
+  dsimp only [emitActiveDegStep]
+  have hwPos : 1 ≤ kw85BitWidth n := by have := kw85BitWidth_ge_two n; omega
+  let fNb : BoolCircuitBuilder (n * n) → Fin n → BoolCircuitBuilder (n * n) × Nat :=
+    fun b₂ u => b₂.emit (.and (activeW u) (adjW v u))
+  have hnb := emitFinMap_spec (f := fNb)
+    (P := fun b₂ u wire => WirePred b₂ (D + 1) wire
+      (fun x => b.evalWire x (activeW u) && decide ((graphOfAdjBits n x).Adj v u)))
+    (S := 1) (fun hp hw => wirePred_mono hp hw) b'
+    (fun b₂ u hp1 => by
+      dsimp only [fNb]
+      have hp := hp0.trans hp1
+      have sa := emit_and_spec b₂ ((hact u).mono hp (le_refl D)) ((hadj v u).1.mono hp hD1)
+      dsimp only at sa
+      exact ⟨sa.1, by have := sa.2.1; omega, sa.2.2.1, fun x => by
+        rw [sa.2.2.2 x, evalWire_of_isPrefix hp x (hact u).lt_size,
+          evalWire_of_isPrefix hp x (hadj v u).1.lt_size, (hadj v u).2 x]⟩)
+  dsimp only at hnb
+  set rNb := emitFinMap fNb b'
+  have hwsLen : ((List.finRange n).map rNb.2).length = n := by simp
+  have hpop := emitPopcount_spec (kw85BitWidth n) hwPos rNb.1 ((List.finRange n).map rNb.2)
+    (D := D + 1)
+    (fun wire hw => by rcases List.mem_map.mp hw with ⟨u, _, rfl⟩; exact (hnb.2.2 u).1)
+    (by rw [hwsLen]; exact n_lt_two_pow_kw85BitWidth n)
+  dsimp only at hpop; rw [hwsLen] at hpop
+  refine ⟨hnb.1.trans hpop.1, by have := hnb.2.1; have := hpop.2.1; omega, hpop.2.2.1, fun x => ?_⟩
+  rw [hpop.2.2.2 x, List.countP_map]
+  have hfn : ((fun wire => rNb.1.evalWire x wire) ∘ rNb.2) =
+      (fun u => b.evalWire x (activeW u) && decide ((graphOfAdjBits n x).Adj v u)) := by
+    funext u; exact (hnb.2.2 u).2 x
+  rw [hfn, countP_finRange_eq_card]
+  unfold activeDeg activeNbhd
+  congr 1; ext u; simp
+
 /-- Stage A: emit active degrees `degW v` (`kw85BitWidth n`-bit vectors) for all `v : Fin n`. -/
 private def emitActiveDegrees (n : Nat) (adjW : Fin n → Fin n → Nat)
     (b : BoolCircuitBuilder (n * n)) (activeW : Fin n → Nat) :
@@ -413,9 +452,7 @@ private def emitActiveDegrees (n : Nat) (adjW : Fin n → Fin n → Nat)
 
 private theorem emitActiveDegrees_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
     (b : BoolCircuitBuilder (n * n)) (activeW : Fin n → Nat) {D : Nat} (hD1 : 1 ≤ D)
-    (hadj : ∀ u v, WireBounded b 1 (adjW u v) ∧
-      ∀ x, b.evalWire x (adjW u v) = decide ((graphOfAdjBits n x).Adj u v))
-    (hact : ∀ v, WireBounded b D (activeW v)) :
+    (hadj : AdjWires n b adjW) (hact : ∀ v, WireBounded b D (activeW v)) :
     let w := kw85BitWidth n
     let r := emitActiveDegrees n adjW b activeW
     IsPrefix b r.1 ∧
@@ -424,63 +461,16 @@ private theorem emitActiveDegrees_spec (n : Nat) (adjW : Fin n → Fin n → Nat
         BitVecBounded r.1 (D + 1 + 12 * (Nat.log2 n + 1) + 6 * w) (r.2 v) ∧
         ∀ x, evalBitVecWires r.1 x (r.2 v) =
           activeDeg (graphOfAdjBits n x)
-            (Finset.univ.filter (fun u => b.evalWire x (activeW u) = true)) v := by
-  dsimp only [emitActiveDegrees]
-  have hwPos : 1 ≤ kw85BitWidth n := by have := kw85BitWidth_ge_two n; omega
-  exact emitFinMap_spec (f := emitActiveDegStep n adjW activeW)
+            (Finset.univ.filter (fun u => b.evalWire x (activeW u) = true)) v :=
+  emitFinMap_spec (f := emitActiveDegStep n adjW activeW)
     (P := fun b' v (vec : Fin (kw85BitWidth n) → Nat) =>
       BitVecBounded b' (D + 1 + 12 * (Nat.log2 n + 1) + 6 * kw85BitWidth n) vec ∧
       ∀ x, evalBitVecWires b' x vec =
         activeDeg (graphOfAdjBits n x)
           (Finset.univ.filter (fun u => b.evalWire x (activeW u) = true)) v)
     (S := n + (30 * kw85BitWidth n + 3) * (n + 1) + 15 * kw85BitWidth n + 1)
-    (fun {b₁ b₂ v vec} hp hvec =>
-      ⟨hvec.1.mono hp (le_refl _), fun x => by
-        rw [evalBitVecWires_of_isPrefix hp x hvec.1, hvec.2 x]⟩)
-    b
-    (fun b' v hp0 => by
-      dsimp only [emitActiveDegStep]
-      have hnb := emitFinMap_spec
-        (f := fun b₂ u => b₂.emit (.and (activeW u) (adjW v u)))
-        (P := fun b₂ u wire =>
-          WireBounded b₂ (D + 1) wire ∧
-          ∀ x, b₂.evalWire x wire =
-            (b.evalWire x (activeW u) && decide ((graphOfAdjBits n x).Adj v u)))
-        (S := 1)
-        (fun {b₁ b₂ u wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-          rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-        b'
-        (fun b₂ u hp1 => by
-          have hp := hp0.trans hp1
-          have sa := emit_and_spec b₂ ((hact u).mono hp (le_refl D))
-            ((hadj v u).1.mono hp hD1)
-          dsimp only at sa
-          refine ⟨sa.1, by have h := sa.2.1; omega, sa.2.2.1, fun x => ?_⟩
-          rw [sa.2.2.2 x, evalWire_of_isPrefix hp x (hact u).lt_size,
-            evalWire_of_isPrefix hp x (hadj v u).1.lt_size, (hadj v u).2 x])
-      dsimp only at hnb
-      set b₁ := (emitFinMap (fun b₂ u => b₂.emit (.and (activeW u) (adjW v u))) b').1
-      set nbW := (emitFinMap (fun b₂ u => b₂.emit (.and (activeW u) (adjW v u))) b').2
-      have hwsLen : ((List.finRange n).map nbW).length = n := by simp
-      have hpop := emitPopcount_spec (kw85BitWidth n) hwPos b₁ ((List.finRange n).map nbW)
-        (D := D + 1)
-        (fun wire hw => by
-          rcases List.mem_map.mp hw with ⟨u, _, rfl⟩
-          exact (hnb.2.2 u).1)
-        (by rw [hwsLen]; exact n_lt_two_pow_kw85BitWidth n)
-      dsimp only at hpop
-      rw [hwsLen] at hpop
-      refine ⟨hnb.1.trans hpop.1, ?_, hpop.2.2.1, fun x => ?_⟩
-      · have h1 := hnb.2.1; have h2 := hpop.2.1; omega
-      · rw [hpop.2.2.2 x, List.countP_map]
-        have hfn : ((fun wire => b₁.evalWire x wire) ∘ nbW) =
-            (fun u => b.evalWire x (activeW u) && decide ((graphOfAdjBits n x).Adj v u)) := by
-          funext u; exact (hnb.2.2 u).2 x
-        rw [hfn, countP_finRange_eq_card]
-        unfold activeDeg activeNbhd
-        congr 1
-        ext u
-        simp)
+    (fun hp hvec => bitVecPred_mono hp hvec) b
+    (fun b' v hp0 => emitActiveDegStep_spec n adjW activeW b b' v hD1 hp0 hadj hact)
 
 /-- Single-cell helper for `emitPriorityMatrix`. -/
 private def emitPrioCell (n : Nat) (degW : Fin n → Fin (kw85BitWidth n) → Nat) (v : Fin n)
@@ -491,6 +481,46 @@ private def emitPrioCell (n : Nat) (degW : Fin n → Fin (kw85BitWidth n) → Na
     rEq.1.emit (.or rLt.2 rEq.2)
   else
     emitBitVecLt b₂ (degW v) (degW w)
+
+private theorem emitPrioCell_spec (n : Nat) (b b'' : BoolCircuitBuilder (n * n))
+    (degW : Fin n → Fin (kw85BitWidth n) → Nat) {D : Nat} (hp : IsPrefix b b'')
+    (hdeg : ∀ v, BitVecBounded b D (degW v))
+    (Ufn : (Fin (n * n) → Bool) → Finset (Fin n))
+    (hdegEval : ∀ x v, evalBitVecWires b x (degW v) = activeDeg (graphOfAdjBits n x) (Ufn x) v)
+    (v u : Fin n) :
+    let r := emitPrioCell n degW v b'' u
+    IsPrefix b'' r.1 ∧ r.1.size ≤ b''.size + (15 * kw85BitWidth n + 3) ∧
+      WirePred r.1 (D + 5 * kw85BitWidth n + 1) r.2
+        (fun x => decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u)) := by
+  dsimp only [emitPrioCell]
+  by_cases hvu : v.val < u.val
+  · simp only [hvu, ↓reduceIte]
+    have sLt := emitBitVecLt_spec b'' (degW v) (degW u)
+      ((hdeg v).mono hp (le_refl D)) ((hdeg u).mono hp (le_refl D))
+    dsimp only at sLt
+    set rLt := emitBitVecLt b'' (degW v) (degW u)
+    have sEq := emitBitVecEq_spec rLt.1 (degW v) (degW u)
+      ((hdeg v).mono (hp.trans sLt.1) (le_refl D)) ((hdeg u).mono (hp.trans sLt.1) (le_refl D))
+    dsimp only at sEq
+    set rEq := emitBitVecEq rLt.1 (degW v) (degW u)
+    have sOr := emit_or_spec rEq.1
+      (sLt.2.2.1.mono sEq.1 (le_refl _)) (sEq.2.2.1.mono (IsPrefix.refl _) (by omega))
+    dsimp only at sOr
+    exact ⟨sLt.1.trans (sEq.1.trans sOr.1),
+      by have := sLt.2.1; have := sEq.2.1; have := sOr.2.1; omega, sOr.2.2.1, fun x => by
+      rw [sOr.2.2.2 x, evalWire_of_isPrefix sEq.1 x sLt.2.2.1.lt_size, sLt.2.2.2 x, sEq.2.2.2 x,
+        evalBitVecWires_of_isPrefix hp x (hdeg v), evalBitVecWires_of_isPrefix hp x (hdeg u),
+        evalBitVecWires_of_isPrefix (hp.trans sLt.1) x (hdeg v),
+        evalBitVecWires_of_isPrefix (hp.trans sLt.1) x (hdeg u), hdegEval x v, hdegEval x u]
+      exact Bool.eq_iff_iff.mpr (by simp [degPriorityLt, hvu])⟩
+  · simp only [hvu, ↓reduceIte]
+    have sLt := emitBitVecLt_spec b'' (degW v) (degW u)
+      ((hdeg v).mono hp (le_refl D)) ((hdeg u).mono hp (le_refl D))
+    dsimp only at sLt
+    exact ⟨sLt.1, by have := sLt.2.1; omega, sLt.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => by
+      rw [sLt.2.2.2 x, evalBitVecWires_of_isPrefix hp x (hdeg v),
+        evalBitVecWires_of_isPrefix hp x (hdeg u), hdegEval x v, hdegEval x u]
+      exact Bool.eq_iff_iff.mpr (by simp [degPriorityLt, hvu])⟩
 
 /-- Row helper for `emitPriorityMatrix`. -/
 private def emitPrioRow (n : Nat) (degW : Fin n → Fin (kw85BitWidth n) → Nat)
@@ -511,94 +541,42 @@ private theorem emitPriorityMatrix_spec (n : Nat) (b : BoolCircuitBuilder (n * n
     let w := kw85BitWidth n
     let r := emitPriorityMatrix n b degW
     IsPrefix b r.1 ∧ r.1.size ≤ b.size + n * (n * (15 * w + 3)) ∧
-      ∀ v u : Fin n,
-        WireBounded r.1 (D + 5 * w + 1) (r.2 v u) ∧
-        ∀ x, r.1.evalWire x (r.2 v u) =
-          decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u) := by
+      ∀ v u : Fin n, WirePred r.1 (D + 5 * w + 1) (r.2 v u)
+        (fun x => decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u)) := by
   dsimp only [emitPriorityMatrix]
-  exact emitFinMap_spec (f := emitPrioRow n degW)
+  refine emitFinMap_spec (f := emitPrioRow n degW)
     (P := fun b' v (row : Fin n → Nat) => ∀ u : Fin n,
-      WireBounded b' (D + 5 * kw85BitWidth n + 1) (row u) ∧
-      ∀ x, b'.evalWire x (row u) =
-        decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u))
-    (S := n * (15 * kw85BitWidth n + 3))
-    (fun {b₁ b₂ v row} hp hrow u =>
-      ⟨(hrow u).1.mono hp (le_refl _), fun x => by
-        rw [evalWire_of_isPrefix hp x (hrow u).1.lt_size, (hrow u).2 x]⟩)
-    b
-    (fun b' v hp0 => by
-      dsimp only [emitPrioRow]
-      exact emitFinMap_spec (f := emitPrioCell n degW v)
-        (P := fun b'' u wire =>
-          WireBounded b'' (D + 5 * kw85BitWidth n + 1) wire ∧
-          ∀ x, b''.evalWire x wire =
-            decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u))
-        (S := 15 * kw85BitWidth n + 3)
-        (fun {b₁ b₂ u wire} hp hw =>
-          ⟨hw.1.mono hp (le_refl _), fun x => by
-            rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-        b'
-        (fun b'' u hp1 => by
-          dsimp only [emitPrioCell]
-          have hp := hp0.trans hp1
-          by_cases hvu : v.val < u.val
-          · simp only [hvu, ↓reduceIte]
-            have sLt := emitBitVecLt_spec b'' (degW v) (degW u)
-              ((hdeg v).mono hp (le_refl D)) ((hdeg u).mono hp (le_refl D))
-            dsimp only at sLt
-            set b₁ := (emitBitVecLt b'' (degW v) (degW u)).1
-            have sEq := emitBitVecEq_spec b₁ (degW v) (degW u)
-              ((hdeg v).mono (hp.trans sLt.1) (le_refl D))
-              ((hdeg u).mono (hp.trans sLt.1) (le_refl D))
-            dsimp only at sEq
-            set b₂ := (emitBitVecEq b₁ (degW v) (degW u)).1
-            have sOr := emit_or_spec b₂ (sLt.2.2.1.mono sEq.1 (le_refl _))
-              (sEq.2.2.1.mono (IsPrefix.refl _) (by omega))
-            dsimp only at sOr
-            refine ⟨sLt.1.trans (sEq.1.trans sOr.1),
-              by have h1 := sLt.2.1; have h2 := sEq.2.1; have h3 := sOr.2.1; omega,
-              sOr.2.2.1, fun x => ?_⟩
-            rw [sOr.2.2.2 x, evalWire_of_isPrefix sEq.1 x sLt.2.2.1.lt_size, sLt.2.2.2 x, sEq.2.2.2 x,
-              evalBitVecWires_of_isPrefix hp x (hdeg v), evalBitVecWires_of_isPrefix hp x (hdeg u),
-              evalBitVecWires_of_isPrefix (hp.trans sLt.1) x (hdeg v),
-              evalBitVecWires_of_isPrefix (hp.trans sLt.1) x (hdeg u),
-              hdegEval x v, hdegEval x u]
-            apply Bool.eq_iff_iff.mpr
-            simp [degPriorityLt, hvu]
-          · simp only [hvu, ↓reduceIte]
-            have sLt := emitBitVecLt_spec b'' (degW v) (degW u)
-              ((hdeg v).mono hp (le_refl D)) ((hdeg u).mono hp (le_refl D))
-            dsimp only at sLt
-            refine ⟨sLt.1, by have h1 := sLt.2.1; omega,
-              sLt.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => ?_⟩
-            rw [sLt.2.2.2 x, evalBitVecWires_of_isPrefix hp x (hdeg v),
-              evalBitVecWires_of_isPrefix hp x (hdeg u), hdegEval x v, hdegEval x u]
-            apply Bool.eq_iff_iff.mpr
-            simp [degPriorityLt, hvu]))
+      WirePred b' (D + 5 * kw85BitWidth n + 1) (row u)
+        (fun x => decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u)))
+    (S := n * (15 * kw85BitWidth n + 3)) (fun hp hrow u => wirePred_mono hp (hrow u)) b ?_
+  intro b' v hp0
+  exact emitFinMap_spec (f := emitPrioCell n degW v)
+    (P := fun b'' u wire => WirePred b'' (D + 5 * kw85BitWidth n + 1) wire
+      (fun x => decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u)))
+    (S := 15 * kw85BitWidth n + 3) (fun hp hw => wirePred_mono hp hw) b'
+    (fun b'' u hp1 => emitPrioCell_spec n b b'' degW (hp0.trans hp1) hdeg Ufn hdegEval v u)
 
 /-- Exact arithmetic characterization of threshold membership `1 ≤ d ∧ h < kw85Threshold q d`
 via compile-time upper bound `cap = min n (q / (2 * (h + 1)) + 1)` when `d < n`. -/
 private theorem threshold_lt_iff_lt_cap {n q d h : Nat} (hdLt : d < n) :
     (1 ≤ d ∧ h < kw85Threshold q d) ↔ 0 < d ∧ d < min n (q / (2 * (h + 1)) + 1) := by
+  have hcomm : (h + 1) * (2 * d) = d * (2 * (h + 1)) := by
+    rw [Nat.mul_comm (h + 1), Nat.mul_comm 2 d, Nat.mul_assoc]
   constructor
   · rintro ⟨hd1, hh⟩
     have hd0 : d ≠ 0 := by omega
     simp only [kw85Threshold, hd0, ↓reduceIte] at hh
-    have hle1 : h + 1 ≤ q / (2 * d) := hh
-    have hmul : (h + 1) * (2 * d) ≤ q := (Nat.le_div_iff_mul_le (by omega)).mp hle1
-    have hmul' : d * (2 * (h + 1)) ≤ q := by linarith
-    have hdLe : d ≤ q / (2 * (h + 1)) := (Nat.le_div_iff_mul_le (by omega)).mpr hmul'
+    have hmul : (h + 1) * (2 * d) ≤ q := (Nat.le_div_iff_mul_le (by omega)).mp hh
+    have hdLe : d ≤ q / (2 * (h + 1)) := (Nat.le_div_iff_mul_le (by omega)).mpr (hcomm ▸ hmul)
     exact ⟨by omega, lt_min hdLt (by omega)⟩
   · rintro ⟨hdPos, hdCap⟩
     have hd0 : d ≠ 0 := by omega
     simp only [kw85Threshold, hd0, ↓reduceIte]
     have hdLe : d ≤ q / (2 * (h + 1)) := by
-      have h1 : d < q / (2 * (h + 1)) + 1 := lt_of_lt_of_le hdCap (min_le_right _ _)
+      have h1 : d < q / (2 * (h + 1)) + 1 := Nat.lt_of_lt_of_le hdCap (min_le_right _ _)
       omega
     have hmul : d * (2 * (h + 1)) ≤ q := (Nat.le_div_iff_mul_le (by omega)).mp hdLe
-    have hmul' : (h + 1) * (2 * d) ≤ q := by linarith
-    have hle : h + 1 ≤ q / (2 * d) := (Nat.le_div_iff_mul_le (by omega)).mpr hmul'
-    exact ⟨by omega, hle⟩
+    exact ⟨by omega, (Nat.le_div_iff_mul_le (by omega)).mpr (hcomm.symm ▸ hmul)⟩
 
 /-- Helper C1a: check `0 < degW v` and `degW v < cap` in two bounded bitvector comparisons. -/
 private def emitDegPosCheck (n : Nat) (degW : Fin n → Fin (kw85BitWidth n) → Nat) (v : Fin n)
@@ -612,16 +590,14 @@ private theorem emitDegPosCheck_spec (n : Nat) (degW : Fin n → Fin (kw85BitWid
     let w := kw85BitWidth n
     let r := emitDegPosCheck n degW v b₁
     IsPrefix b₁ r.1 ∧ r.1.size ≤ b₁.size + (9 * w + 3) ∧
-      WireBounded r.1 (D + 5 * w) r.2 ∧
-      ∀ x, r.1.evalWire x r.2 = decide (0 < evalBitVecWires b₁ x (degW v)) := by
+      WirePred r.1 (D + 5 * w) r.2 (fun x => decide (0 < evalBitVecWires b₁ x (degW v))) := by
   dsimp only [emitDegPosCheck]
   have sZ := emitBitVecConst_spec (kw85BitWidth n) b₁ 0 D (Nat.pow_pos (by omega)); dsimp only at sZ
-  set bZ := (emitBitVecConst (kw85BitWidth n) b₁ 0).1
-  set zV := (emitBitVecConst (kw85BitWidth n) b₁ 0).2
-  have sP := emitBitVecLt_spec bZ zV (degW v) sZ.2.2.1 (hdeg.mono sZ.1 (le_refl D))
+  set rZ := emitBitVecConst (kw85BitWidth n) b₁ 0
+  have sP := emitBitVecLt_spec rZ.1 rZ.2 (degW v) sZ.2.2.1 (hdeg.mono sZ.1 (le_refl D))
   dsimp only at sP
-  refine ⟨sZ.1.trans sP.1, by have h1 := sZ.2.1; have h2 := sP.2.1; omega, sP.2.2.1, fun x => ?_⟩
-  rw [sP.2.2.2 x, sZ.2.2.2 x, evalBitVecWires_of_isPrefix sZ.1 x hdeg]
+  exact ⟨sZ.1.trans sP.1, by have := sZ.2.1; have := sP.2.1; omega, sP.2.2.1, fun x => by
+    rw [sP.2.2.2 x, sZ.2.2.2 x, evalBitVecWires_of_isPrefix sZ.1 x hdeg]⟩
 
 /-- Helper C1b: check `degW v < cap` against compile-time constant `cap < 2 ^ kw85BitWidth n`. -/
 private def emitDegLtCapCheck (n : Nat) (degW : Fin n → Fin (kw85BitWidth n) → Nat) (v : Fin n)
@@ -635,16 +611,14 @@ private theorem emitDegLtCapCheck_spec (n : Nat) (degW : Fin n → Fin (kw85BitW
     let w := kw85BitWidth n
     let r := emitDegLtCapCheck n degW v cap b₁
     IsPrefix b₁ r.1 ∧ r.1.size ≤ b₁.size + (9 * w + 3) ∧
-      WireBounded r.1 (D + 5 * w) r.2 ∧
-      ∀ x, r.1.evalWire x r.2 = decide (evalBitVecWires b₁ x (degW v) < cap) := by
+      WirePred r.1 (D + 5 * w) r.2 (fun x => decide (evalBitVecWires b₁ x (degW v) < cap)) := by
   dsimp only [emitDegLtCapCheck]
   have sC := emitBitVecConst_spec (kw85BitWidth n) b₁ cap D hcapLt; dsimp only at sC
-  set bC := (emitBitVecConst (kw85BitWidth n) b₁ cap).1
-  set cV := (emitBitVecConst (kw85BitWidth n) b₁ cap).2
-  have sL := emitBitVecLt_spec bC (degW v) cV (hdeg.mono sC.1 (le_refl D)) sC.2.2.1
+  set rC := emitBitVecConst (kw85BitWidth n) b₁ cap
+  have sL := emitBitVecLt_spec rC.1 (degW v) rC.2 (hdeg.mono sC.1 (le_refl D)) sC.2.2.1
   dsimp only at sL
-  refine ⟨sC.1.trans sL.1, by have h1 := sC.2.1; have h2 := sL.2.1; omega, sL.2.2.1, fun x => ?_⟩
-  rw [sL.2.2.2 x, sC.2.2.2 x, evalBitVecWires_of_isPrefix sC.1 x hdeg]
+  exact ⟨sC.1.trans sL.1, by have := sC.2.1; have := sL.2.1; omega, sL.2.2.1, fun x => by
+    rw [sL.2.2.2 x, sC.2.2.2 x, evalBitVecWires_of_isPrefix sC.1 x hdeg]⟩
 
 /-- Per-vertex step for `emitSeedMarked`. -/
 private def emitSeedMarkedStep (n : Nat) (activeW : Fin n → Nat)
@@ -658,6 +632,48 @@ private def emitSeedMarkedStep (n : Nat) (activeW : Fin n → Nat)
   let rDegOk := rLt.1.emit (.and rPos.2 rLt.2)
   rDegOk.1.emit (.and (activeW v) rDegOk.2)
 
+private theorem emitSeedMarkedStep_spec (n : Nat) (activeW : Fin n → Nat)
+    (degW : Fin n → Fin (kw85BitWidth n) → Nat) (s : Fin (kw85Prime n * kw85Prime n))
+    (b b₁ : BoolCircuitBuilder (n * n)) (v : Fin n) {D : Nat} (hp0 : IsPrefix b b₁)
+    (Ufn : (Fin (n * n) → Bool) → Finset (Fin n))
+    (hact : ∀ v, WirePred b D (activeW v) (fun x => decide (v ∈ Ufn x)))
+    (hdeg : ∀ v, BitVecBounded b D (degW v))
+    (hdegEval : ∀ x v, evalBitVecWires b x (degW v) = activeDeg (graphOfAdjBits n x) (Ufn x) v) :
+    let r := emitSeedMarkedStep n activeW degW s b₁ v
+    IsPrefix b₁ r.1 ∧ r.1.size ≤ b₁.size + (18 * kw85BitWidth n + 8) ∧
+      WirePred r.1 (D + 5 * kw85BitWidth n + 2) r.2
+        (fun x => decide (v ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)) := by
+  dsimp only [emitSeedMarkedStep]
+  set h := kw85SeedHash (kw85Prime n) s v.val
+  set cap := min n (kw85Prime n / (2 * (h + 1)) + 1)
+  have hcapLt : cap < 2 ^ kw85BitWidth n :=
+    Nat.lt_of_le_of_lt (min_le_left _ _) (n_lt_two_pow_kw85BitWidth n)
+  have sPos := emitDegPosCheck_spec n degW v b₁ ((hdeg v).mono hp0 (le_refl D)); dsimp only at sPos
+  set rPos := emitDegPosCheck n degW v b₁
+  have sLt := emitDegLtCapCheck_spec n degW v cap hcapLt rPos.1
+    ((hdeg v).mono (hp0.trans sPos.1) (le_refl D))
+  dsimp only at sLt
+  set rLt := emitDegLtCapCheck n degW v cap rPos.1
+  have sAnd1 := emit_and_spec rLt.1 (sPos.2.2.1.mono sLt.1 (le_refl _)) sLt.2.2.1
+  dsimp only at sAnd1
+  set rDegOk := rLt.1.emit (.and rPos.2 rLt.2)
+  have p0A1 := hp0.trans (sPos.1.trans (sLt.1.trans sAnd1.1))
+  have sAnd2 := emit_and_spec rDegOk.1 ((hact v).1.mono p0A1 (by omega)) sAnd1.2.2.1
+  dsimp only at sAnd2
+  refine ⟨sPos.1.trans (sLt.1.trans (sAnd1.1.trans sAnd2.1)),
+    by have := sPos.2.1; have := sLt.2.1; have := sAnd1.2.1; have := sAnd2.2.1; omega,
+    sAnd2.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => ?_⟩
+  rw [sAnd2.2.2.2 x, evalWire_of_isPrefix p0A1 x (hact v).1.lt_size, (hact v).2 x,
+    sAnd1.2.2.2 x, evalWire_of_isPrefix sLt.1 x sPos.2.2.1.lt_size, sPos.2.2.2 x, sLt.2.2.2 x]
+  dsimp only
+  rw [evalBitVecWires_of_isPrefix hp0 x (hdeg v),
+    evalBitVecWires_of_isPrefix (hp0.trans sPos.1) x (hdeg v), hdegEval x v]
+  have hdLt := activeDeg_lt_n (graphOfAdjBits n x) (Ufn x) v
+  have hiff := threshold_lt_iff_lt_cap (n := n) (q := kw85Prime n) (h := h) hdLt
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.and_eq_true, decide_eq_true_eq, kw85MarkedSet, Finset.mem_filter]
+  rw [hiff]
+
 /-- Helper C1: emit marked-vertex wires `markedW v` for seed `s`. -/
 private def emitSeedMarked (n : Nat) (activeW : Fin n → Nat)
     (degW : Fin n → Fin (kw85BitWidth n) → Nat)
@@ -669,8 +685,7 @@ private theorem emitSeedMarked_spec (n : Nat) (activeW : Fin n → Nat)
     (degW : Fin n → Fin (kw85BitWidth n) → Nat)
     (b : BoolCircuitBuilder (n * n)) (s : Fin (kw85Prime n * kw85Prime n)) {D : Nat}
     (Ufn : (Fin (n * n) → Bool) → Finset (Fin n))
-    (hact : ∀ v, WireBounded b D (activeW v) ∧
-      ∀ x, b.evalWire x (activeW v) = decide (v ∈ Ufn x))
+    (hact : ∀ v, WirePred b D (activeW v) (fun x => decide (v ∈ Ufn x)))
     (hdeg : ∀ v, BitVecBounded b D (degW v))
     (hdegEval : ∀ x v, evalBitVecWires b x (degW v) =
       activeDeg (graphOfAdjBits n x) (Ufn x) v) :
@@ -678,54 +693,13 @@ private theorem emitSeedMarked_spec (n : Nat) (activeW : Fin n → Nat)
     let w := kw85BitWidth n
     let r := emitSeedMarked n activeW degW b s
     IsPrefix b r.1 ∧ r.1.size ≤ b.size + n * (18 * w + 8) ∧
-      ∀ v : Fin n, WireBounded r.1 (D + 5 * w + 2) (r.2 v) ∧
-        ∀ x, r.1.evalWire x (r.2 v) =
-          decide (v ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) q s) := by
-  dsimp only [emitSeedMarked]
-  exact emitFinMap_spec (f := emitSeedMarkedStep n activeW degW s)
-    (P := fun b' v wire =>
-      WireBounded b' (D + 5 * kw85BitWidth n + 2) wire ∧
-      ∀ x, b'.evalWire x wire =
-        decide (v ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))
-    (S := 18 * kw85BitWidth n + 8)
-    (fun {b₁ b₂ v wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-      rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-    b
-    (fun b₁ v hp0 => by
-      dsimp only [emitSeedMarkedStep]
-      set h := kw85SeedHash (kw85Prime n) s v.val
-      set cap := min n (kw85Prime n / (2 * (h + 1)) + 1)
-      have hcapLt : cap < 2 ^ kw85BitWidth n :=
-        Nat.lt_of_le_of_lt (min_le_left _ _) (n_lt_two_pow_kw85BitWidth n)
-      have sPos := emitDegPosCheck_spec n degW v b₁ ((hdeg v).mono hp0 (le_refl D))
-      dsimp only at sPos
-      set bP := (emitDegPosCheck n degW v b₁).1
-      set wP := (emitDegPosCheck n degW v b₁).2
-      have sLt := emitDegLtCapCheck_spec n degW v cap hcapLt bP
-        ((hdeg v).mono (hp0.trans sPos.1) (le_refl D))
-      dsimp only at sLt
-      set bL := (emitDegLtCapCheck n degW v cap bP).1
-      set wL := (emitDegLtCapCheck n degW v cap bP).2
-      have sAnd1 := emit_and_spec bL (sPos.2.2.1.mono sLt.1 (le_refl _)) sLt.2.2.1
-      dsimp only at sAnd1
-      set bA1 := (bL.emit (.and wP wL)).1
-      have p0A1 : IsPrefix b bA1 := hp0.trans (sPos.1.trans (sLt.1.trans sAnd1.1))
-      have sAnd2 := emit_and_spec bA1 ((hact v).1.mono p0A1 (by omega)) sAnd1.2.2.1
-      dsimp only at sAnd2
-      refine ⟨sPos.1.trans (sLt.1.trans (sAnd1.1.trans sAnd2.1)),
-        ?_, sAnd2.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => ?_⟩
-      · have h1 := sPos.2.1; have h2 := sLt.2.1; have h3 := sAnd1.2.1; have h4 := sAnd2.2.1; omega
-      · rw [sAnd2.2.2.2 x, evalWire_of_isPrefix p0A1 x (hact v).1.lt_size, (hact v).2 x,
-          sAnd1.2.2.2 x, evalWire_of_isPrefix sLt.1 x sPos.2.2.1.lt_size,
-          sPos.2.2.2 x, sLt.2.2.2 x,
-          evalBitVecWires_of_isPrefix hp0 x (hdeg v),
-          evalBitVecWires_of_isPrefix (hp0.trans sPos.1) x (hdeg v), hdegEval x v]
-        have hdLt : activeDeg (graphOfAdjBits n x) (Ufn x) v < n :=
-          activeDeg_lt_n (graphOfAdjBits n x) (Ufn x) v
-        have hiff := threshold_lt_iff_lt_cap (n := n) (q := kw85Prime n) (h := h) hdLt
-        apply Bool.eq_iff_iff.mpr
-        simp only [Bool.and_eq_true, decide_eq_true_eq, kw85MarkedSet, Finset.mem_filter]
-        rw [hiff])
+      ∀ v : Fin n, WirePred r.1 (D + 5 * w + 2) (r.2 v)
+        (fun x => decide (v ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) q s)) :=
+  emitFinMap_spec (f := emitSeedMarkedStep n activeW degW s)
+    (P := fun b' v wire => WirePred b' (D + 5 * kw85BitWidth n + 2) wire
+      (fun x => decide (v ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)))
+    (S := 18 * kw85BitWidth n + 8) (fun hp hw => wirePred_mono hp hw) b
+    (fun b₁ v hp0 => emitSeedMarkedStep_spec n activeW degW s b b₁ v hp0 Ufn hact hdeg hdegEval)
 
 /-- Per-neighbor conflict check helper for `emitSeedIndep`. -/
 private def emitSeedIndepNbr (n : Nat) (adjW prioW : Fin n → Fin n → Nat)
@@ -751,105 +725,81 @@ private def emitSeedIndep (n : Nat) (adjW prioW : Fin n → Fin n → Nat)
 private theorem emitSeedIndep_spec (n : Nat) (adjW prioW : Fin n → Fin n → Nat)
     (markedW : Fin n → Nat) (b : BoolCircuitBuilder (n * n))
     (s : Fin (kw85Prime n * kw85Prime n)) {D : Nat} (hD1 : 1 ≤ D)
-    (Ufn : (Fin (n * n) → Bool) → Finset (Fin n))
-    (hadj : ∀ u v, WireBounded b 1 (adjW u v) ∧
-      ∀ x, b.evalWire x (adjW u v) = decide ((graphOfAdjBits n x).Adj u v))
-    (hprio : ∀ v u, WireBounded b D (prioW v u) ∧
-      ∀ x, b.evalWire x (prioW v u) =
-        decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u))
-    (hmark : ∀ v, WireBounded b D (markedW v) ∧
-      ∀ x, b.evalWire x (markedW v) =
-        decide (v ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)) :
+    (Ufn : (Fin (n * n) → Bool) → Finset (Fin n)) (hadj : AdjWires n b adjW)
+    (hprio : ∀ v u, WirePred b D (prioW v u)
+      (fun x => decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u)))
+    (hmark : ∀ v, WirePred b D (markedW v)
+      (fun x => decide (v ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))) :
     let r := emitSeedIndep n adjW prioW markedW b
     IsPrefix b r.1 ∧ r.1.size ≤ b.size + n * (n * 3 + n + 2) ∧
-      ∀ v : Fin n, WireBounded r.1 (D + 3 + Nat.log2 (n + 1) + 1) (r.2 v) ∧
-        ∀ x, r.1.evalWire x (r.2 v) =
-          decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s) := by
+      ∀ v : Fin n, WirePred r.1 (D + 3 + Nat.log2 (n + 1) + 1) (r.2 v)
+        (fun x => decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)) := by
   dsimp only [emitSeedIndep]
-  exact emitFinMap_spec (f := emitSeedIndepStep n adjW prioW markedW)
-    (P := fun b' v wire =>
-      WireBounded b' (D + 3 + Nat.log2 (n + 1) + 1) wire ∧
-      ∀ x, b'.evalWire x wire =
-        decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))
-    (S := n * 3 + n + 2)
-    (fun {b₁ b₂ v wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-      rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-    b
-    (fun b₁ v hp1 => by
-      dsimp only [emitSeedIndepStep]
-      have sOk := emitFinMap_spec (f := emitSeedIndepNbr n adjW prioW markedW v)
-        (P := fun b₂ u wire =>
-          WireBounded b₂ (D + 3) wire ∧
-          ∀ x, b₂.evalWire x wire =
-            !(decide ((graphOfAdjBits n x).Adj v u) &&
-              decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u) &&
-              decide (u ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)))
-        (S := 3)
-        (fun {b₂ b₃ u wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-          rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-        b₁
-        (fun b₂ u hp2 => by
-          dsimp only [emitSeedIndepNbr]
-          have p02 : IsPrefix b b₂ := hp1.trans hp2
-          have sa1 := emit_and_spec b₂ ((hadj v u).1.mono p02 hD1)
-            ((hprio v u).1.mono p02 (le_refl D)); dsimp only at sa1
-          set ba1 := (b₂.emit (.and (adjW v u) (prioW v u))).1
-          set wa1 := (b₂.emit (.and (adjW v u) (prioW v u))).2
-          have sa2 := emit_and_spec ba1 sa1.2.2.1
-            ((hmark u).1.mono (p02.trans sa1.1) (by omega)); dsimp only at sa2
-          set ba2 := (ba1.emit (.and wa1 (markedW u))).1
-          have sn := emit_not_spec ba2 sa2.2.2.1; dsimp only at sn
-          refine ⟨sa1.1.trans (sa2.1.trans sn.1),
-            by have h1 := sa1.2.1; have h2 := sa2.2.1; have h3 := sn.2.1; omega,
-            sn.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => ?_⟩
-          rw [sn.2.2.2 x, sa2.2.2.2 x, sa1.2.2.2 x,
-            evalWire_of_isPrefix p02 x (hadj v u).1.lt_size, (hadj v u).2 x,
-            evalWire_of_isPrefix p02 x (hprio v u).1.lt_size, (hprio v u).2 x,
-            evalWire_of_isPrefix (p02.trans sa1.1) x (hmark u).1.lt_size, (hmark u).2 x])
-      dsimp only at sOk
-      set bOk := (emitFinMap (emitSeedIndepNbr n adjW prioW markedW v) b₁).1
-      set okW := (emitFinMap (emitSeedIndepNbr n adjW prioW markedW v) b₁).2
-      have hwsLen : (markedW v :: (List.finRange n).map okW).length = n + 1 := by simp
-      have sTree := emitAndTree_log2_spec bOk (markedW v :: (List.finRange n).map okW)
-        (D := D + 3)
-        (fun wire hw => by
-          rcases List.mem_cons.mp hw with rfl | hw'
-          · exact (hmark v).1.mono (hp1.trans sOk.1) (by omega)
-          · rcases List.mem_map.mp hw' with ⟨u, _, rfl⟩
-            exact (sOk.2.2 u).1)
-      dsimp only at sTree
-      rw [hwsLen] at sTree
-      refine ⟨sOk.1.trans sTree.1,
-        by have h1 := sOk.2.1; have h2 := sTree.2.1; omega,
-        sTree.2.2.1, fun x => ?_⟩
-      rw [sTree.2.2.2 x, List.all_cons,
-        evalWire_of_isPrefix (hp1.trans sOk.1) x (hmark v).1.lt_size, (hmark v).2 x, List.all_map]
-      have hfn : ((fun wire => bOk.evalWire x wire) ∘ okW) =
-          (fun u => !(decide ((graphOfAdjBits n x).Adj v u) &&
-            decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u) &&
-            decide (u ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))) := by
-        funext u; exact (sOk.2.2 u).2 x
-      rw [hfn, all_finRange_eq_decide]
-      apply Bool.eq_iff_iff.mpr
-      simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', Bool.and_eq_false_iff,
-        decide_eq_false_iff_not, kw85IndepSet, Finset.mem_filter, mem_activeNbhd]
-      constructor
-      · rintro ⟨hvM, hall⟩
-        refine ⟨hvM, fun u ⟨_, hadj⟩ hprio huM => ?_⟩
-        rcases hall u with (hnotAdj | hnotPrio) | hnotM
-        · exact hnotAdj hadj
-        · exact hnotPrio hprio
-        · exact hnotM huM
-      · rintro ⟨hvM, hall⟩
-        refine ⟨hvM, fun u => ?_⟩
-        by_cases huM : u ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s
-        · by_cases hadj : (graphOfAdjBits n x).Adj v u
-          · by_cases hpr : degPriorityLt (graphOfAdjBits n x) (Ufn x) v u
-            · have huU : u ∈ Ufn x := kw85MarkedSet_subset _ _ _ _ huM
-              exact False.elim (hall u ⟨huU, hadj⟩ hpr huM)
-            · exact Or.inl (Or.inr hpr)
-          · exact Or.inl (Or.inl hadj)
-        · exact Or.inr huM)
+  refine emitFinMap_spec (f := emitSeedIndepStep n adjW prioW markedW)
+    (P := fun b' v wire => WirePred b' (D + 3 + Nat.log2 (n + 1) + 1) wire
+      (fun x => decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)))
+    (S := n * 3 + n + 2) (fun hp hw => wirePred_mono hp hw) b (fun b₁ v hp1 => ?_)
+  dsimp only [emitSeedIndepStep]
+  have sOk := emitFinMap_spec (f := emitSeedIndepNbr n adjW prioW markedW v)
+    (P := fun b₂ u wire => WirePred b₂ (D + 3) wire (fun x =>
+      !(decide ((graphOfAdjBits n x).Adj v u) &&
+        decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u) &&
+        decide (u ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))))
+    (S := 3) (fun hp hw => wirePred_mono hp hw) b₁
+    (fun b₂ u hp2 => by
+      dsimp only [emitSeedIndepNbr]
+      have p02 := hp1.trans hp2
+      have sa1 := emit_and_spec b₂ ((hadj v u).1.mono p02 hD1) ((hprio v u).1.mono p02 (le_refl D))
+      dsimp only at sa1
+      set r1 := b₂.emit (.and (adjW v u) (prioW v u))
+      have sa2 := emit_and_spec r1.1 sa1.2.2.1 ((hmark u).1.mono (p02.trans sa1.1) (by omega))
+      dsimp only at sa2
+      set r2 := r1.1.emit (.and r1.2 (markedW u))
+      have sn := emit_not_spec r2.1 sa2.2.2.1; dsimp only at sn
+      exact ⟨sa1.1.trans (sa2.1.trans sn.1),
+        by have := sa1.2.1; have := sa2.2.1; have := sn.2.1; omega,
+        sn.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => by
+        rw [sn.2.2.2 x, sa2.2.2.2 x, sa1.2.2.2 x,
+          evalWire_of_isPrefix p02 x (hadj v u).1.lt_size, (hadj v u).2 x,
+          evalWire_of_isPrefix p02 x (hprio v u).1.lt_size, (hprio v u).2 x,
+          evalWire_of_isPrefix (p02.trans sa1.1) x (hmark u).1.lt_size, (hmark u).2 x]⟩)
+  dsimp only at sOk
+  set rOk := emitFinMap (emitSeedIndepNbr n adjW prioW markedW v) b₁
+  have hwsLen : (markedW v :: (List.finRange n).map rOk.2).length = n + 1 := by simp
+  have sTree := emitAndTree_log2_spec rOk.1 (markedW v :: (List.finRange n).map rOk.2) (D := D + 3)
+    (fun wire hw => by
+      rcases List.mem_cons.mp hw with rfl | hw'
+      · exact (hmark v).1.mono (hp1.trans sOk.1) (by omega)
+      · rcases List.mem_map.mp hw' with ⟨u, _, rfl⟩; exact (sOk.2.2 u).1)
+  dsimp only at sTree; rw [hwsLen] at sTree
+  refine ⟨sOk.1.trans sTree.1, by have := sOk.2.1; have := sTree.2.1; omega, sTree.2.2.1, fun x => ?_⟩
+  rw [sTree.2.2.2 x, List.all_cons,
+    evalWire_of_isPrefix (hp1.trans sOk.1) x (hmark v).1.lt_size, (hmark v).2 x, List.all_map]
+  have hfn : ((fun wire => rOk.1.evalWire x wire) ∘ rOk.2) =
+      (fun u => !(decide ((graphOfAdjBits n x).Adj v u) &&
+        decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u) &&
+        decide (u ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))) := by
+    funext u; exact (sOk.2.2 u).2 x
+  rw [hfn, all_finRange_eq_decide]
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_eq_true', Bool.and_eq_false_iff,
+    decide_eq_false_iff_not, kw85IndepSet, Finset.mem_filter, mem_activeNbhd]
+  constructor
+  · rintro ⟨hvM, hall⟩
+    refine ⟨hvM, fun u ⟨_, hadj⟩ hprio huM => ?_⟩
+    rcases hall u with (hnotAdj | hnotPrio) | hnotM
+    · exact hnotAdj hadj
+    · exact hnotPrio hprio
+    · exact hnotM huM
+  · rintro ⟨hvM, hall⟩
+    refine ⟨hvM, fun u => ?_⟩
+    by_cases huM : u ∈ kw85MarkedSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s
+    · by_cases hadj : (graphOfAdjBits n x).Adj v u
+      · by_cases hpr : degPriorityLt (graphOfAdjBits n x) (Ufn x) v u
+        · exact False.elim (hall u ⟨kw85MarkedSet_subset _ _ _ _ huM, hadj⟩ hpr huM)
+        · exact Or.inl (Or.inr hpr)
+      · exact Or.inl (Or.inl hadj)
+    · exact Or.inr huM
 
 /-- Per-vertex step for `emitSeedClosed`. -/
 private def emitSeedClosedStep (n : Nat) (adjW : Fin n → Fin n → Nat)
@@ -860,6 +810,57 @@ private def emitSeedClosedStep (n : Nat) (adjW : Fin n → Fin n → Nat)
   let rAct := rAny.1.emit (.and (activeW v) rAny.2)
   rAct.1.emit (.or (indepW v) rAct.2)
 
+private theorem emitSeedClosedStep_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
+    (activeW indepW : Fin n → Nat) (b b₁ : BoolCircuitBuilder (n * n)) (v : Fin n)
+    {D : Nat} (hD1 : 1 ≤ D) (hp1 : IsPrefix b b₁)
+    (Ufn Ifn : (Fin (n * n) → Bool) → Finset (Fin n)) (hadj : AdjWires n b adjW)
+    (hact : ∀ v, WirePred b D (activeW v) (fun x => decide (v ∈ Ufn x)))
+    (hind : ∀ v, WirePred b D (indepW v) (fun x => decide (v ∈ Ifn x))) :
+    let r := emitSeedClosedStep n adjW activeW indepW b₁ v
+    IsPrefix b₁ r.1 ∧ r.1.size ≤ b₁.size + (n + n + 3) ∧
+      WirePred r.1 (D + 1 + Nat.log2 n + 3) r.2
+        (fun x => decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x) (Ifn x))) := by
+  dsimp only [emitSeedClosedStep]
+  let fHit : BoolCircuitBuilder (n * n) → Fin n → BoolCircuitBuilder (n * n) × Nat :=
+    fun b₂ u => b₂.emit (.and (adjW u v) (indepW u))
+  have sHit := emitFinMap_spec (f := fHit)
+    (P := fun b₂ u wire => WirePred b₂ (D + 1) wire
+      (fun x => decide ((graphOfAdjBits n x).Adj u v) && decide (u ∈ Ifn x)))
+    (S := 1) (fun hp hw => wirePred_mono hp hw) b₁
+    (fun b₂ u hp2 => by
+      dsimp only [fHit]
+      have p02 := hp1.trans hp2
+      have sa := emit_and_spec b₂ ((hadj u v).1.mono p02 hD1) ((hind u).1.mono p02 (le_refl D))
+      dsimp only at sa
+      exact ⟨sa.1, by have := sa.2.1; omega, sa.2.2.1, fun x => by
+        rw [sa.2.2.2 x, evalWire_of_isPrefix p02 x (hadj u v).1.lt_size, (hadj u v).2 x,
+          evalWire_of_isPrefix p02 x (hind u).1.lt_size, (hind u).2 x]⟩)
+  dsimp only at sHit
+  set rHit := emitFinMap fHit b₁
+  have hwsLen : ((List.finRange n).map rHit.2).length = n := by simp
+  have sAny := emitOrTree_log2_spec rHit.1 ((List.finRange n).map rHit.2) (D := D + 1)
+    (fun wire hw => by rcases List.mem_map.mp hw with ⟨u, _, rfl⟩; exact (sHit.2.2 u).1)
+  dsimp only at sAny; rw [hwsLen] at sAny
+  set rAny := emitOrTree rHit.1 ((List.finRange n).map rHit.2)
+  have p0A := hp1.trans (sHit.1.trans sAny.1)
+  have sAct := emit_and_spec rAny.1 ((hact v).1.mono p0A (by omega)) sAny.2.2.1; dsimp only at sAct
+  set rAct := rAny.1.emit (.and (activeW v) rAny.2)
+  have sOr := emit_or_spec rAct.1 ((hind v).1.mono (p0A.trans sAct.1) (by omega)) sAct.2.2.1
+  dsimp only at sOr
+  refine ⟨sHit.1.trans (sAny.1.trans (sAct.1.trans sOr.1)),
+    by have := sHit.2.1; have := sAny.2.1; have := sAct.2.1; have := sOr.2.1; omega,
+    sOr.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => ?_⟩
+  rw [sOr.2.2.2 x, evalWire_of_isPrefix (p0A.trans sAct.1) x (hind v).1.lt_size, (hind v).2 x,
+    sAct.2.2.2 x, evalWire_of_isPrefix p0A x (hact v).1.lt_size, (hact v).2 x,
+    sAny.2.2.2 x, List.any_map]
+  have hfn : ((fun wire => rHit.1.evalWire x wire) ∘ rHit.2) =
+      (fun u => decide ((graphOfAdjBits n x).Adj u v) && decide (u ∈ Ifn x)) := by
+    funext u; exact (sHit.2.2 u).2 x
+  rw [hfn, any_finRange_eq_decide]
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, mem_closedNbhdOn]
+  exact or_congr_right (and_congr_right fun _ => exists_congr fun _ => and_comm)
+
 /-- Helper C3: emit closed-neighborhood wires `closedW v` from `indepW`. -/
 private def emitSeedClosed (n : Nat) (adjW : Fin n → Fin n → Nat)
     (activeW indepW : Fin n → Nat) (b : BoolCircuitBuilder (n * n)) :
@@ -868,79 +869,18 @@ private def emitSeedClosed (n : Nat) (adjW : Fin n → Fin n → Nat)
 
 private theorem emitSeedClosed_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
     (activeW indepW : Fin n → Nat) (b : BoolCircuitBuilder (n * n)) {D : Nat} (hD1 : 1 ≤ D)
-    (Ufn Ifn : (Fin (n * n) → Bool) → Finset (Fin n))
-    (hadj : ∀ u v, WireBounded b 1 (adjW u v) ∧
-      ∀ x, b.evalWire x (adjW u v) = decide ((graphOfAdjBits n x).Adj u v))
-    (hact : ∀ v, WireBounded b D (activeW v) ∧
-      ∀ x, b.evalWire x (activeW v) = decide (v ∈ Ufn x))
-    (hind : ∀ v, WireBounded b D (indepW v) ∧
-      ∀ x, b.evalWire x (indepW v) = decide (v ∈ Ifn x)) :
+    (Ufn Ifn : (Fin (n * n) → Bool) → Finset (Fin n)) (hadj : AdjWires n b adjW)
+    (hact : ∀ v, WirePred b D (activeW v) (fun x => decide (v ∈ Ufn x)))
+    (hind : ∀ v, WirePred b D (indepW v) (fun x => decide (v ∈ Ifn x))) :
     let r := emitSeedClosed n adjW activeW indepW b
     IsPrefix b r.1 ∧ r.1.size ≤ b.size + n * (n + n + 3) ∧
-      ∀ v : Fin n, WireBounded r.1 (D + 1 + Nat.log2 n + 3) (r.2 v) ∧
-        ∀ x, r.1.evalWire x (r.2 v) =
-          decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x) (Ifn x)) := by
-  dsimp only [emitSeedClosed]
-  exact emitFinMap_spec (f := emitSeedClosedStep n adjW activeW indepW)
-    (P := fun b' v wire =>
-      WireBounded b' (D + 1 + Nat.log2 n + 3) wire ∧
-      ∀ x, b'.evalWire x wire =
-        decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x) (Ifn x)))
-    (S := n + n + 3)
-    (fun {b₁ b₂ v wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-      rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-    b
-    (fun b₁ v hp1 => by
-      dsimp only [emitSeedClosedStep]
-      let fHit : BoolCircuitBuilder (n * n) → Fin n → BoolCircuitBuilder (n * n) × Nat :=
-        fun b₂ u => b₂.emit (.and (adjW u v) (indepW u))
-      have sHit := emitFinMap_spec (f := fHit)
-        (P := fun b₂ u wire =>
-          WireBounded b₂ (D + 1) wire ∧
-          ∀ x, b₂.evalWire x wire =
-            (decide ((graphOfAdjBits n x).Adj u v) && decide (u ∈ Ifn x)))
-        (S := 1)
-        (fun {b₂ b₃ u wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-          rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-        b₁
-        (fun b₂ u hp2 => by
-          dsimp only [fHit]
-          have p02 : IsPrefix b b₂ := hp1.trans hp2
-          have sa := emit_and_spec b₂ ((hadj u v).1.mono p02 hD1)
-            ((hind u).1.mono p02 (le_refl D)); dsimp only at sa
-          refine ⟨sa.1, by have h := sa.2.1; omega, sa.2.2.1, fun x => ?_⟩
-          rw [sa.2.2.2 x, evalWire_of_isPrefix p02 x (hadj u v).1.lt_size, (hadj u v).2 x,
-            evalWire_of_isPrefix p02 x (hind u).1.lt_size, (hind u).2 x])
-      dsimp only at sHit
-      set bH := (emitFinMap fHit b₁).1
-      set hitW := (emitFinMap fHit b₁).2
-      have hwsLen : ((List.finRange n).map hitW).length = n := by simp
-      have sAny := emitOrTree_log2_spec bH ((List.finRange n).map hitW) (D := D + 1)
-        (fun wire hw => by
-          rcases List.mem_map.mp hw with ⟨u, _, rfl⟩
-          exact (sHit.2.2 u).1)
-      dsimp only at sAny
-      rw [hwsLen] at sAny
-      set bA := (emitOrTree bH ((List.finRange n).map hitW)).1
-      set anyW := (emitOrTree bH ((List.finRange n).map hitW)).2
-      have p0A : IsPrefix b bA := hp1.trans (sHit.1.trans sAny.1)
-      have sAct := emit_and_spec bA ((hact v).1.mono p0A (by omega)) sAny.2.2.1; dsimp only at sAct
-      set bAct := (bA.emit (.and (activeW v) anyW)).1
-      have sOr := emit_or_spec bAct ((hind v).1.mono (p0A.trans sAct.1) (by omega)) sAct.2.2.1
-      dsimp only at sOr
-      refine ⟨sHit.1.trans (sAny.1.trans (sAct.1.trans sOr.1)),
-        by have h1 := sHit.2.1; have h2 := sAny.2.1; have h3 := sAct.2.1; have h4 := sOr.2.1; omega,
-        sOr.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => ?_⟩
-      rw [sOr.2.2.2 x, evalWire_of_isPrefix (p0A.trans sAct.1) x (hind v).1.lt_size, (hind v).2 x,
-        sAct.2.2.2 x, evalWire_of_isPrefix p0A x (hact v).1.lt_size, (hact v).2 x,
-        sAny.2.2.2 x, List.any_map]
-      have hfn : ((fun wire => bH.evalWire x wire) ∘ hitW) =
-          (fun u => decide ((graphOfAdjBits n x).Adj u v) && decide (u ∈ Ifn x)) := by
-        funext u; exact (sHit.2.2 u).2 x
-      rw [hfn, any_finRange_eq_decide]
-      apply Bool.eq_iff_iff.mpr
-      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq, mem_closedNbhdOn]
-      tauto)
+      ∀ v : Fin n, WirePred r.1 (D + 1 + Nat.log2 n + 3) (r.2 v)
+        (fun x => decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x) (Ifn x))) :=
+  emitFinMap_spec (f := emitSeedClosedStep n adjW activeW indepW)
+    (P := fun b' v wire => WirePred b' (D + 1 + Nat.log2 n + 3) wire
+      (fun x => decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x) (Ifn x))))
+    (S := n + n + 3) (fun hp hw => wirePred_mono hp hw) b
+    (fun b₁ v hp1 => emitSeedClosedStep_spec n adjW activeW indepW b b₁ v hD1 hp1 Ufn Ifn hadj hact hind)
 
 /-- Per-edge indicator step for `emitSeedScore`. -/
 private def emitSeedScoreEdge (n : Nat) (adjW : Fin n → Fin n → Nat)
@@ -952,6 +892,45 @@ private def emitSeedScoreEdge (n : Nat) (adjW : Fin n → Fin n → Nat)
   let r3 := r2.1.emit (.or (closedW p.1) (closedW p.2))
   r3.1.emit (.and r2.2 r3.2)
 
+private theorem emitSeedScoreEdge_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
+    (activeW closedW : Fin n → Nat) (b b₁ : BoolCircuitBuilder (n * n)) (e : Fin (n * n))
+    {D : Nat} (hD1 : 1 ≤ D) (hp1 : IsPrefix b b₁)
+    (Ufn Ifn : (Fin (n * n) → Bool) → Finset (Fin n)) (hadj : AdjWires n b adjW)
+    (hact : ∀ v, WirePred b D (activeW v) (fun x => decide (v ∈ Ufn x)))
+    (hclosed : ∀ v, WirePred b D (closedW v)
+      (fun x => decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x) (Ifn x)))) :
+    let r := emitSeedScoreEdge n adjW activeW closedW b₁ e
+    IsPrefix b₁ r.1 ∧ r.1.size ≤ b₁.size + 4 ∧
+      WirePred r.1 (D + 3) r.2
+        (fun x => decide (finSqEquiv n e ∈ removedDirEdges (graphOfAdjBits n x) (Ufn x) (Ifn x))) := by
+  dsimp only [emitSeedScoreEdge]
+  set p := finSqEquiv n e
+  have sa1 := emit_and_spec b₁ ((hact p.1).1.mono hp1 (le_refl D)) ((hact p.2).1.mono hp1 (le_refl D))
+  dsimp only at sa1
+  set r1 := b₁.emit (.and (activeW p.1) (activeW p.2))
+  have sa2 := emit_and_spec r1.1 sa1.2.2.1 ((hadj p.1 p.2).1.mono (hp1.trans sa1.1) (by omega))
+  dsimp only at sa2
+  set r2 := r1.1.emit (.and r1.2 (adjW p.1 p.2))
+  have p02 := hp1.trans (sa1.1.trans sa2.1)
+  have so3 := emit_or_spec r2.1 ((hclosed p.1).1.mono p02 (le_refl D)) ((hclosed p.2).1.mono p02 (le_refl D))
+  dsimp only at so3
+  set r3 := r2.1.emit (.or (closedW p.1) (closedW p.2))
+  have sa4 := emit_and_spec r3.1 (sa2.2.2.1.mono so3.1 (le_refl _)) (so3.2.2.1.mono (IsPrefix.refl _) (by omega))
+  dsimp only at sa4
+  refine ⟨sa1.1.trans (sa2.1.trans (so3.1.trans sa4.1)),
+    by have := sa1.2.1; have := sa2.2.1; have := so3.2.1; have := sa4.2.1; omega,
+    sa4.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => ?_⟩
+  rw [sa4.2.2.2 x, evalWire_of_isPrefix so3.1 x sa2.2.2.1.lt_size, sa2.2.2.2 x, sa1.2.2.2 x,
+    evalWire_of_isPrefix hp1 x (hact p.1).1.lt_size, (hact p.1).2 x,
+    evalWire_of_isPrefix hp1 x (hact p.2).1.lt_size, (hact p.2).2 x,
+    evalWire_of_isPrefix (hp1.trans sa1.1) x (hadj p.1 p.2).1.lt_size, (hadj p.1 p.2).2 x,
+    so3.2.2.2 x, evalWire_of_isPrefix p02 x (hclosed p.1).1.lt_size, (hclosed p.1).2 x,
+    evalWire_of_isPrefix p02 x (hclosed p.2).1.lt_size, (hclosed p.2).2 x]
+  apply Bool.eq_iff_iff.mpr
+  simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, removedDirEdges,
+    Finset.mem_filter, mem_dirEdgeFinset]
+  exact and_congr_left fun _ => and_assoc
+
 /-- Helper C4: emit removed directed-edge count `scoreW` from `closedW`. -/
 private def emitSeedScore (n : Nat) (adjW : Fin n → Fin n → Nat)
     (activeW closedW : Fin n → Nat) (b : BoolCircuitBuilder (n * n)) :
@@ -962,14 +941,10 @@ private def emitSeedScore (n : Nat) (adjW : Fin n → Fin n → Nat)
 
 private theorem emitSeedScore_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
     (activeW closedW : Fin n → Nat) (b : BoolCircuitBuilder (n * n)) {D : Nat} (hD1 : 1 ≤ D)
-    (Ufn Ifn : (Fin (n * n) → Bool) → Finset (Fin n))
-    (hadj : ∀ u v, WireBounded b 1 (adjW u v) ∧
-      ∀ x, b.evalWire x (adjW u v) = decide ((graphOfAdjBits n x).Adj u v))
-    (hact : ∀ v, WireBounded b D (activeW v) ∧
-      ∀ x, b.evalWire x (activeW v) = decide (v ∈ Ufn x))
-    (hclosed : ∀ v, WireBounded b D (closedW v) ∧
-      ∀ x, b.evalWire x (closedW v) =
-        decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x) (Ifn x))) :
+    (Ufn Ifn : (Fin (n * n) → Bool) → Finset (Fin n)) (hadj : AdjWires n b adjW)
+    (hact : ∀ v, WirePred b D (activeW v) (fun x => decide (v ∈ Ufn x)))
+    (hclosed : ∀ v, WirePred b D (closedW v)
+      (fun x => decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x) (Ifn x)))) :
     let w := kw85BitWidth n
     let r := emitSeedScore n adjW activeW closedW b
     IsPrefix b r.1 ∧
@@ -980,67 +955,29 @@ private theorem emitSeedScore_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
   dsimp only [emitSeedScore]
   have hwPos : 1 ≤ kw85BitWidth n := by have := kw85BitWidth_ge_two n; omega
   have sEdges := emitFinMap_spec (f := emitSeedScoreEdge n adjW activeW closedW)
-    (P := fun b' (e : Fin (n * n)) wire =>
-      WireBounded b' (D + 3) wire ∧
-      ∀ x, b'.evalWire x wire =
-        decide (finSqEquiv n e ∈ removedDirEdges (graphOfAdjBits n x) (Ufn x) (Ifn x)))
-    (S := 4)
-    (fun {b₁ b₂ e wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-      rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-    b
-    (fun b₁ e hp1 => by
-      dsimp only [emitSeedScoreEdge]
-      set p := finSqEquiv n e
-      have sa1 := emit_and_spec b₁ ((hact p.1).1.mono hp1 (le_refl D))
-        ((hact p.2).1.mono hp1 (le_refl D)); dsimp only at sa1
-      set b1 := (b₁.emit (.and (activeW p.1) (activeW p.2))).1
-      set w1 := (b₁.emit (.and (activeW p.1) (activeW p.2))).2
-      have sa2 := emit_and_spec b1 sa1.2.2.1 ((hadj p.1 p.2).1.mono (hp1.trans sa1.1) (by omega))
-      dsimp only at sa2
-      set b2 := (b1.emit (.and w1 (adjW p.1 p.2))).1
-      have p02 : IsPrefix b b2 := hp1.trans (sa1.1.trans sa2.1)
-      have so3 := emit_or_spec b2 ((hclosed p.1).1.mono p02 (le_refl D))
-        ((hclosed p.2).1.mono p02 (le_refl D)); dsimp only at so3
-      set b3 := (b2.emit (.or (closedW p.1) (closedW p.2))).1
-      have sa4 := emit_and_spec b3 (sa2.2.2.1.mono so3.1 (le_refl _))
-        (so3.2.2.1.mono (IsPrefix.refl _) (by omega)); dsimp only at sa4
-      refine ⟨sa1.1.trans (sa2.1.trans (so3.1.trans sa4.1)),
-        by have h1 := sa1.2.1; have h2 := sa2.2.1; have h3 := so3.2.1; have h4 := sa4.2.1; omega,
-        sa4.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => ?_⟩
-      rw [sa4.2.2.2 x, evalWire_of_isPrefix so3.1 x sa2.2.2.1.lt_size, sa2.2.2.2 x, sa1.2.2.2 x,
-        evalWire_of_isPrefix hp1 x (hact p.1).1.lt_size, (hact p.1).2 x,
-        evalWire_of_isPrefix hp1 x (hact p.2).1.lt_size, (hact p.2).2 x,
-        evalWire_of_isPrefix (hp1.trans sa1.1) x (hadj p.1 p.2).1.lt_size, (hadj p.1 p.2).2 x,
-        so3.2.2.2 x, evalWire_of_isPrefix p02 x (hclosed p.1).1.lt_size, (hclosed p.1).2 x,
-        evalWire_of_isPrefix p02 x (hclosed p.2).1.lt_size, (hclosed p.2).2 x]
-      apply Bool.eq_iff_iff.mpr
-      simp only [Bool.and_eq_true, Bool.or_eq_true, decide_eq_true_eq, removedDirEdges,
-        Finset.mem_filter, mem_dirEdgeFinset]
-      tauto)
+    (P := fun b' (e : Fin (n * n)) wire => WirePred b' (D + 3) wire
+      (fun x => decide (finSqEquiv n e ∈ removedDirEdges (graphOfAdjBits n x) (Ufn x) (Ifn x))))
+    (S := 4) (fun hp hw => wirePred_mono hp hw) b
+    (fun b₁ e hp1 => emitSeedScoreEdge_spec n adjW activeW closedW b b₁ e hD1 hp1 Ufn Ifn hadj hact hclosed)
   dsimp only at sEdges
-  set bE := (emitFinMap (emitSeedScoreEdge n adjW activeW closedW) b).1
-  set edgeW := (emitFinMap (emitSeedScoreEdge n adjW activeW closedW) b).2
-  have hELen : ((List.finRange (n * n)).map edgeW).length = n * n := by simp
-  have sScore := emitPopcount_spec (kw85BitWidth n) hwPos bE ((List.finRange (n * n)).map edgeW) (D := D + 3)
-    (fun wire hw => by
-      rcases List.mem_map.mp hw with ⟨e, _, rfl⟩
-      exact (sEdges.2.2 e).1)
+  set rEdges := emitFinMap (emitSeedScoreEdge n adjW activeW closedW) b
+  have hELen : ((List.finRange (n * n)).map rEdges.2).length = n * n := by simp
+  have sScore := emitPopcount_spec (kw85BitWidth n) hwPos rEdges.1 ((List.finRange (n * n)).map rEdges.2)
+    (D := D + 3)
+    (fun wire hw => by rcases List.mem_map.mp hw with ⟨e, _, rfl⟩; exact (sEdges.2.2 e).1)
     (by rw [hELen]; exact sq_lt_two_pow_kw85BitWidth n)
-  dsimp only at sScore
-  rw [hELen] at sScore
-  refine ⟨sEdges.1.trans sScore.1, by have h1 := sEdges.2.1; have h2 := sScore.2.1; omega,
+  dsimp only at sScore; rw [hELen] at sScore
+  refine ⟨sEdges.1.trans sScore.1, by have := sEdges.2.1; have := sScore.2.1; omega,
     sScore.2.2.1, fun x => ?_⟩
   rw [sScore.2.2.2 x, List.countP_map]
-  have hfn : ((fun wire => bE.evalWire x wire) ∘ edgeW) =
+  have hfn : ((fun wire => rEdges.1.evalWire x wire) ∘ rEdges.2) =
       (fun e => decide (finSqEquiv n e ∈ removedDirEdges (graphOfAdjBits n x) (Ufn x) (Ifn x))) := by
     funext e; exact (sEdges.2.2 e).2 x
   rw [hfn, countP_finRange_eq_card]
   refine Finset.card_bij (fun e _ => finSqEquiv n e) ?_ ?_ ?_
   · intro e he; exact decide_eq_true_eq.mp (Finset.mem_filter.mp he).2
   · intro e₁ _ e₂ _ hEq; exact (finSqEquiv n).injective hEq
-  · intro p hp
-    refine ⟨(finSqEquiv n).symm p, ?_, (finSqEquiv n).apply_symm_apply p⟩
-    simp [hp]
+  · intro p hp; exact ⟨(finSqEquiv n).symm p, by simp [hp], (finSqEquiv n).apply_symm_apply p⟩
 
 /-- Stage C (per seed `s`): emit `(indepW, closedW, scoreW)` for a fixed seed `s : Fin (q * q)`. -/
 private def emitSeedEval (n : Nat) (adjW prioW : Fin n → Fin n → Nat)
@@ -1068,18 +1005,14 @@ private def seedEvalSizeBound (n : Nat) : Nat :=
 private theorem emitSeedEval_spec (n : Nat) (adjW prioW : Fin n → Fin n → Nat)
     (activeW : Fin n → Nat) (degW : Fin n → Fin (kw85BitWidth n) → Nat)
     (b : BoolCircuitBuilder (n * n)) (s : Fin (kw85Prime n * kw85Prime n))
-    {D : Nat} (hD1 : 1 ≤ D)
-    (hadj : ∀ u v, WireBounded b 1 (adjW u v) ∧
-      ∀ x, b.evalWire x (adjW u v) = decide ((graphOfAdjBits n x).Adj u v))
-    (hact : ∀ v, WireBounded b D (activeW v))
+    {D : Nat} (hD1 : 1 ≤ D) (hadj : AdjWires n b adjW) (hact : ∀ v, WireBounded b D (activeW v))
     (hdeg : ∀ v, BitVecBounded b D (degW v))
     (hdegEval : ∀ x v, evalBitVecWires b x (degW v) =
       activeDeg (graphOfAdjBits n x)
         (Finset.univ.filter (fun u => b.evalWire x (activeW u) = true)) v)
-    (hprio : ∀ v u, WireBounded b D (prioW v u) ∧
-      ∀ x, b.evalWire x (prioW v u) =
-        decide (degPriorityLt (graphOfAdjBits n x)
-          (Finset.univ.filter (fun t => b.evalWire x (activeW t) = true)) v u)) :
+    (hprio : ∀ v u, WirePred b D (prioW v u)
+      (fun x => decide (degPriorityLt (graphOfAdjBits n x)
+        (Finset.univ.filter (fun t => b.evalWire x (activeW t) = true)) v u))) :
     let q := kw85Prime n
     let r := emitSeedEval n adjW prioW activeW degW b s
     let D_out := D + seedEvalDepthDelta n
@@ -1103,56 +1036,41 @@ private theorem emitSeedEval_spec (n : Nat) (adjW prioW : Fin n → Fin n → Na
     fun x => Finset.univ.filter (fun u => b.evalWire x (activeW u) = true)
   let Ifn : (Fin (n * n) → Bool) → Finset (Fin n) :=
     fun x => kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s
-  have hactSpec : ∀ v, WireBounded b D (activeW v) ∧
-      ∀ x, b.evalWire x (activeW v) = decide (v ∈ Ufn x) :=
+  have hactSpec : ∀ v, WirePred b D (activeW v) (fun x => decide (v ∈ Ufn x)) :=
     fun v => ⟨hact v, fun x => by simp [Ufn]⟩
-  have sM := emitSeedMarked_spec n activeW degW b s Ufn hactSpec hdeg hdegEval
-  dsimp only at sM
-  set bM := (emitSeedMarked n activeW degW b s).1
-  set mW := (emitSeedMarked n activeW degW b s).2
-  set D_M := D + 5 * kw85BitWidth n + 2
-  have sI := emitSeedIndep_spec n adjW prioW mW bM s (D := D_M) (by omega) Ufn
-    (fun u v => ⟨(hadj u v).1.mono sM.1 (le_refl 1), fun x => by
-      rw [evalWire_of_isPrefix sM.1 x (hadj u v).1.lt_size, (hadj u v).2 x]⟩)
-    (fun v u => ⟨(hprio v u).1.mono sM.1 (by omega), fun x => by
-      rw [evalWire_of_isPrefix sM.1 x (hprio v u).1.lt_size, (hprio v u).2 x]⟩)
+  have sM := emitSeedMarked_spec n activeW degW b s Ufn hactSpec hdeg hdegEval; dsimp only at sM
+  set rMarked := emitSeedMarked n activeW degW b s
+  have sI := emitSeedIndep_spec n adjW prioW rMarked.2 rMarked.1 s
+    (D := D + 5 * kw85BitWidth n + 2) (by omega) Ufn
+    (fun u v => wirePred_mono sM.1 (hadj u v))
+    (fun v u => wirePred_mono_le sM.1 (by omega) (hprio v u))
     sM.2.2
   dsimp only at sI
-  set bI := (emitSeedIndep n adjW prioW mW bM).1
-  set iW := (emitSeedIndep n adjW prioW mW bM).2
-  set D_I := D_M + 3 + Nat.log2 (n + 1) + 1
-  have p0I : IsPrefix b bI := sM.1.trans sI.1
-  have sC := emitSeedClosed_spec n adjW activeW iW bI (D := D_I) (by omega) Ufn Ifn
-    (fun u v => ⟨(hadj u v).1.mono p0I (le_refl 1), fun x => by
-      rw [evalWire_of_isPrefix p0I x (hadj u v).1.lt_size, (hadj u v).2 x]⟩)
-    (fun v => ⟨(hact v).mono p0I (by omega), fun x => by
-      rw [evalWire_of_isPrefix p0I x (hact v).lt_size, (hactSpec v).2 x]⟩)
+  set rIndep := emitSeedIndep n adjW prioW rMarked.2 rMarked.1
+  have p0I := sM.1.trans sI.1
+  have sC := emitSeedClosed_spec n adjW activeW rIndep.2 rIndep.1
+    (D := D + 5 * kw85BitWidth n + 2 + 3 + Nat.log2 (n + 1) + 1) (by omega) Ufn Ifn
+    (fun u v => wirePred_mono p0I (hadj u v))
+    (fun v => wirePred_mono_le p0I (by omega) (hactSpec v))
     sI.2.2
   dsimp only at sC
-  set bC := (emitSeedClosed n adjW activeW iW bI).1
-  set cW := (emitSeedClosed n adjW activeW iW bI).2
-  set D_C := D_I + 1 + Nat.log2 n + 3
-  have p0C : IsPrefix b bC := p0I.trans sC.1
-  have sS := emitSeedScore_spec n adjW activeW cW bC (D := D_C) (by omega) Ufn Ifn
-    (fun u v => ⟨(hadj u v).1.mono p0C (le_refl 1), fun x => by
-      rw [evalWire_of_isPrefix p0C x (hadj u v).1.lt_size, (hadj u v).2 x]⟩)
-    (fun v => ⟨(hact v).mono p0C (by omega), fun x => by
-      rw [evalWire_of_isPrefix p0C x (hact v).lt_size, (hactSpec v).2 x]⟩)
+  set rClosed := emitSeedClosed n adjW activeW rIndep.2 rIndep.1
+  have p0C := p0I.trans sC.1
+  have sS := emitSeedScore_spec n adjW activeW rClosed.2 rClosed.1
+    (D := D + 5 * kw85BitWidth n + 2 + 3 + Nat.log2 (n + 1) + 1 + 1 + Nat.log2 n + 3) (by omega) Ufn Ifn
+    (fun u v => wirePred_mono p0C (hadj u v))
+    (fun v => wirePred_mono_le p0C (by omega) (hactSpec v))
     sC.2.2
   dsimp only at sS
   have hlogMono : Nat.log2 n ≤ Nat.log2 (n + 1) := nat_log2_mono (by omega)
   refine ⟨p0C.trans sS.1, ?_, ?_, ?_, ?_, ?_, ?_, sS.2.2.2⟩
   · dsimp only [seedEvalSizeBound]
-    have h1 := sM.2.1; have h2 := sI.2.1; have h3 := sC.2.1; have h4 := sS.2.1; omega
-  · intro v
-    exact (sI.2.2 v).1.mono (sC.1.trans sS.1) (by dsimp only [seedEvalDepthDelta, D_I, D_M]; omega)
-  · intro v
-    exact (sC.2.2 v).1.mono sS.1 (by dsimp only [seedEvalDepthDelta, D_C, D_I, D_M]; omega)
-  · exact sS.2.2.1.mono (IsPrefix.refl _) (by dsimp only [seedEvalDepthDelta, D_C, D_I, D_M]; omega)
-  · intro x v
-    rw [evalWire_of_isPrefix (sC.1.trans sS.1) x (sI.2.2 v).1.lt_size, (sI.2.2 v).2 x]
-  · intro x v
-    rw [evalWire_of_isPrefix sS.1 x (sC.2.2 v).1.lt_size, (sC.2.2 v).2 x]
+    have := sM.2.1; have := sI.2.1; have := sC.2.1; have := sS.2.1; omega
+  · intro v; exact (sI.2.2 v).1.mono (sC.1.trans sS.1) (by dsimp only [seedEvalDepthDelta]; omega)
+  · intro v; exact (sC.2.2 v).1.mono sS.1 (by dsimp only [seedEvalDepthDelta]; omega)
+  · exact sS.2.2.1.mono (IsPrefix.refl _) (by dsimp only [seedEvalDepthDelta]; omega)
+  · intro x v; rw [evalWire_of_isPrefix (sC.1.trans sS.1) x (sI.2.2 v).1.lt_size, (sI.2.2 v).2 x]
+  · intro x v; rw [evalWire_of_isPrefix sS.1 x (sC.2.2 v).1.lt_size, (sC.2.2 v).2 x]
 
 /-- Per-pair comparison helper for `emitWinFlags`. -/
 private def emitWinCond (n : Nat)
@@ -1192,105 +1110,130 @@ private theorem emitWinFlags_spec (n : Nat)
     let w := kw85BitWidth n
     let r := emitWinFlags n scoreW b
     IsPrefix b r.1 ∧ r.1.size ≤ b.size + q * q * (q * q * (9 * w + 2) + q * q + 1) ∧
-      ∀ s : Fin (q * q), WireBounded r.1 (D + 5 * w + 1 + Nat.log2 (q * q) + 1) (r.2 s) ∧
-        ∀ x, r.1.evalWire x (r.2 s) =
-          decide (s = kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x)) := by
+      ∀ s : Fin (q * q), WirePred r.1 (D + 5 * w + 1 + Nat.log2 (q * q) + 1) (r.2 s)
+        (fun x => decide (s = kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x))) := by
   dsimp only [emitWinFlags]
   have hq2Pos : 0 < kw85Prime n * kw85Prime n :=
     Nat.mul_pos (kw85Prime_prime n).pos (kw85Prime_prime n).pos
-  exact emitFinMap_spec (f := emitWinFlagStep n scoreW)
+  refine emitFinMap_spec (f := emitWinFlagStep n scoreW)
     (P := fun b' (s : Fin (kw85Prime n * kw85Prime n)) wire =>
-      WireBounded b'
-        (D + 5 * kw85BitWidth n + 1 + Nat.log2 (kw85Prime n * kw85Prime n) + 1) wire ∧
-      ∀ x, b'.evalWire x wire = decide (s = kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x)))
+      WirePred b' (D + 5 * kw85BitWidth n + 1 + Nat.log2 (kw85Prime n * kw85Prime n) + 1) wire
+        (fun x => decide (s = kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x))))
     (S := kw85Prime n * kw85Prime n * (9 * kw85BitWidth n + 2) + kw85Prime n * kw85Prime n + 1)
-    (fun {b₁ b₂ s wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-      rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-    b
-    (fun b₁ s hp1 => by
-      dsimp only [emitWinFlagStep]
-      have sCond := emitFinMap_spec (f := emitWinCond n scoreW s)
-        (P := fun b₂ (t : Fin (kw85Prime n * kw85Prime n)) wire =>
-          WireBounded b₂ (D + 5 * kw85BitWidth n + 1) wire ∧
-          ∀ x, b₂.evalWire x wire =
-            if t.val < s.val then
-              decide (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) t <
-                kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)
-            else
-              decide (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) t ≤
-                kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))
-        (S := 9 * kw85BitWidth n + 2)
-        (fun {b₂ b₃ t wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-          rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-        b₁
-        (fun b₂ t hp2 => by
-          dsimp only [emitWinCond]
-          have p02 : IsPrefix b b₂ := hp1.trans hp2
-          by_cases hts : t.val < s.val
-          · simp only [hts, ↓reduceIte]
-            have sLt := emitBitVecLt_spec b₂ (scoreW t) (scoreW s)
-              ((hscore t).1.mono p02 (le_refl D)) ((hscore s).1.mono p02 (le_refl D))
-            dsimp only at sLt
-            refine ⟨sLt.1, by have h := sLt.2.1; omega,
-              sLt.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => ?_⟩
-            rw [sLt.2.2.2 x, evalBitVecWires_of_isPrefix p02 x (hscore t).1,
-              evalBitVecWires_of_isPrefix p02 x (hscore s).1, (hscore t).2 x, (hscore s).2 x]
-          · simp only [hts, ↓reduceIte]
-            have sLt := emitBitVecLt_spec b₂ (scoreW s) (scoreW t)
-              ((hscore s).1.mono p02 (le_refl D)) ((hscore t).1.mono p02 (le_refl D))
-            dsimp only at sLt
-            set bL := (emitBitVecLt b₂ (scoreW s) (scoreW t)).1
-            have sN := emit_not_spec bL sLt.2.2.1; dsimp only at sN
-            refine ⟨sLt.1.trans sN.1, by have h1 := sLt.2.1; have h2 := sN.2.1; omega,
-              sN.2.2.1, fun x => ?_⟩
-            rw [sN.2.2.2 x, sLt.2.2.2 x, evalBitVecWires_of_isPrefix p02 x (hscore s).1,
-              evalBitVecWires_of_isPrefix p02 x (hscore t).1, (hscore s).2 x, (hscore t).2 x]
-            apply Bool.eq_iff_iff.mpr
-            simp only [Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq, Nat.not_lt])
-      dsimp only at sCond
-      set bCond := (emitFinMap (emitWinCond n scoreW s) b₁).1
-      set condW := (emitFinMap (emitWinCond n scoreW s) b₁).2
-      have hCLen : ((List.finRange (kw85Prime n * kw85Prime n)).map condW).length =
-          kw85Prime n * kw85Prime n := by simp
-      have sTree := emitAndTree_log2_spec bCond
-        ((List.finRange (kw85Prime n * kw85Prime n)).map condW)
-        (D := D + 5 * kw85BitWidth n + 1)
-        (fun wire hw => by
-          rcases List.mem_map.mp hw with ⟨t, _, rfl⟩
-          exact (sCond.2.2 t).1)
-      dsimp only at sTree
-      rw [hCLen] at sTree
-      refine ⟨sCond.1.trans sTree.1, by have h1 := sCond.2.1; have h2 := sTree.2.1; omega,
-        sTree.2.2.1, fun x => ?_⟩
-      rw [sTree.2.2.2 x, List.all_map]
-      have hfn : ((fun wire => bCond.evalWire x wire) ∘ condW) =
-          (fun t => if t.val < s.val then
-            decide (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) t <
-              kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)
-          else
-            decide (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) t ≤
-              kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)) := by
-        funext t; exact (sCond.2.2 t).2 x
-      rw [hfn, all_finRange_eq_decide]
-      apply Bool.eq_iff_iff.mpr
-      simp only [decide_eq_true_eq]
-      constructor
-      · intro hall
-        have hfm : IsFirstMax (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n)) s := by
-          refine ⟨fun t hlt => ?_, fun t => ?_⟩
-          · have ht := hall t; simp only [hlt, ↓reduceIte, decide_eq_true_eq] at ht; exact ht
-          · by_cases hlt : t.val < s.val
-            · have ht := hall t; simp only [hlt, ↓reduceIte, decide_eq_true_eq] at ht
-              exact le_of_lt ht
-            · have ht := hall t; simp only [hlt, ↓reduceIte, decide_eq_true_eq] at ht; exact ht
-        exact eq_firstArgMax_of_isFirstMax hq2Pos _ hfm
-      · intro hEq t
-        subst hEq
-        have hfm := firstArgMax_isFirstMax hq2Pos
-          (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n))
-        split_ifs with hlt
-        · exact decide_eq_true_eq.mpr (hfm.1 t hlt)
-        · exact decide_eq_true_eq.mpr (hfm.2 t))
+    (fun hp hw => wirePred_mono hp hw) b (fun b₁ s hp1 => ?_)
+  dsimp only [emitWinFlagStep]
+  have sCond := emitFinMap_spec (f := emitWinCond n scoreW s)
+    (P := fun b₂ (t : Fin (kw85Prime n * kw85Prime n)) wire =>
+      WirePred b₂ (D + 5 * kw85BitWidth n + 1) wire (fun x =>
+        if t.val < s.val then
+          decide (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) t <
+            kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)
+        else
+          decide (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) t ≤
+            kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)))
+    (S := 9 * kw85BitWidth n + 2) (fun hp hw => wirePred_mono hp hw) b₁
+    (fun b₂ t hp2 => by
+      dsimp only [emitWinCond]
+      have p02 := hp1.trans hp2
+      by_cases hts : t.val < s.val
+      · simp only [hts, ↓reduceIte]
+        have sLt := emitBitVecLt_spec b₂ (scoreW t) (scoreW s)
+          ((hscore t).1.mono p02 (le_refl D)) ((hscore s).1.mono p02 (le_refl D))
+        dsimp only at sLt
+        exact ⟨sLt.1, by have := sLt.2.1; omega, sLt.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => by
+          rw [sLt.2.2.2 x, evalBitVecWires_of_isPrefix p02 x (hscore t).1,
+            evalBitVecWires_of_isPrefix p02 x (hscore s).1, (hscore t).2 x, (hscore s).2 x]⟩
+      · simp only [hts, ↓reduceIte]
+        have sLt := emitBitVecLt_spec b₂ (scoreW s) (scoreW t)
+          ((hscore s).1.mono p02 (le_refl D)) ((hscore t).1.mono p02 (le_refl D))
+        dsimp only at sLt
+        set rLt := emitBitVecLt b₂ (scoreW s) (scoreW t)
+        have sN := emit_not_spec rLt.1 sLt.2.2.1; dsimp only at sN
+        exact ⟨sLt.1.trans sN.1, by have := sLt.2.1; have := sN.2.1; omega, sN.2.2.1, fun x => by
+          rw [sN.2.2.2 x, sLt.2.2.2 x, evalBitVecWires_of_isPrefix p02 x (hscore s).1,
+            evalBitVecWires_of_isPrefix p02 x (hscore t).1, (hscore s).2 x, (hscore t).2 x]
+          exact Bool.eq_iff_iff.mpr (by
+            simp only [Bool.not_eq_true', decide_eq_false_iff_not, decide_eq_true_eq, Nat.not_lt])⟩)
+  dsimp only at sCond
+  set rCond := emitFinMap (emitWinCond n scoreW s) b₁
+  have hCLen : ((List.finRange (kw85Prime n * kw85Prime n)).map rCond.2).length =
+      kw85Prime n * kw85Prime n := by simp
+  have sTree := emitAndTree_log2_spec rCond.1 ((List.finRange (kw85Prime n * kw85Prime n)).map rCond.2)
+    (D := D + 5 * kw85BitWidth n + 1)
+    (fun wire hw => by rcases List.mem_map.mp hw with ⟨t, _, rfl⟩; exact (sCond.2.2 t).1)
+  dsimp only at sTree; rw [hCLen] at sTree
+  refine ⟨sCond.1.trans sTree.1, by have := sCond.2.1; have := sTree.2.1; omega, sTree.2.2.1, fun x => ?_⟩
+  rw [sTree.2.2.2 x, List.all_map]
+  have hfn : ((fun wire => rCond.1.evalWire x wire) ∘ rCond.2) =
+      (fun t => if t.val < s.val then
+        decide (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) t <
+          kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)
+      else
+        decide (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) t ≤
+          kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)) := by
+    funext t; exact (sCond.2.2 t).2 x
+  rw [hfn, all_finRange_eq_decide]
+  apply Bool.eq_iff_iff.mpr
+  simp only [decide_eq_true_eq]
+  constructor
+  · intro hall
+    have hfm : IsFirstMax (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n)) s := by
+      refine ⟨fun t hlt => ?_, fun t => ?_⟩
+      · have ht := hall t; simp only [hlt, ↓reduceIte, decide_eq_true_eq] at ht; exact ht
+      · by_cases hlt : t.val < s.val
+        · have ht := hall t; simp only [hlt, ↓reduceIte, decide_eq_true_eq] at ht; exact le_of_lt ht
+        · have ht := hall t; simp only [hlt, ↓reduceIte, decide_eq_true_eq] at ht; exact ht
+    exact eq_firstArgMax_of_isFirstMax hq2Pos _ hfm
+  · intro hEq t
+    subst hEq
+    have hfm := firstArgMax_isFirstMax hq2Pos (kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n))
+    split_ifs with hlt
+    · exact decide_eq_true_eq.mpr (hfm.1 t hlt)
+    · exact decide_eq_true_eq.mpr (hfm.2 t)
+
+private def emitMuxOr {V m : Nat} (winW valW : Fin m → Nat) (b₁ : BoolCircuitBuilder V) :
+    BoolCircuitBuilder V × Nat :=
+  let rSel := emitFinMap (fun b₂ s => b₂.emit (.and (winW s) (valW s))) b₁
+  emitOrTree rSel.1 ((List.finRange m).map rSel.2)
+
+private theorem emitMuxOr_spec {V m D : Nat} (b b₁ : BoolCircuitBuilder V) (hp : IsPrefix b b₁)
+    (winW valW : Fin m → Nat)
+    (winFn : (Fin V → Bool) → Fin m) (valPred : (Fin V → Bool) → Fin m → Bool)
+    (hwin : ∀ s, WirePred b D (winW s) (fun x => decide (s = winFn x)))
+    (hval : ∀ s, WirePred b D (valW s) (fun x => valPred x s)) :
+    let rOr := emitMuxOr winW valW b₁
+    IsPrefix b₁ rOr.1 ∧ rOr.1.size ≤ b₁.size + (2 * m + 1) ∧
+      WirePred rOr.1 (D + 1 + Nat.log2 m + 1) rOr.2 (fun x => valPred x (winFn x)) := by
+  dsimp only [emitMuxOr]
+  let fSel : BoolCircuitBuilder V → Fin m → BoolCircuitBuilder V × Nat :=
+    fun b₂ s => b₂.emit (.and (winW s) (valW s))
+  have sSel := emitFinMap_spec (f := fSel)
+    (P := fun b₂ s wire => WirePred b₂ (D + 1) wire (fun x => decide (s = winFn x) && valPred x s))
+    (S := 1) (fun hp' hw => wirePred_mono hp' hw) b₁
+    (fun b₂ s hp2 => by
+      dsimp only [fSel]
+      have p02 := hp.trans hp2
+      have sa := emit_and_spec b₂ ((hwin s).1.mono p02 (le_refl D)) ((hval s).1.mono p02 (le_refl D))
+      dsimp only at sa
+      exact ⟨sa.1, by have := sa.2.1; omega, sa.2.2.1, fun x => by
+        rw [sa.2.2.2 x, evalWire_of_isPrefix p02 x (hwin s).1.lt_size, (hwin s).2 x,
+          evalWire_of_isPrefix p02 x (hval s).1.lt_size, (hval s).2 x]⟩)
+  dsimp only at sSel
+  set rSel := emitFinMap fSel b₁
+  have hLen : ((List.finRange m).map rSel.2).length = m := by simp
+  have sOr := emitOrTree_log2_spec rSel.1 ((List.finRange m).map rSel.2) (D := D + 1)
+    (fun wire hw => by rcases List.mem_map.mp hw with ⟨s, _, rfl⟩; exact (sSel.2.2 s).1)
+  dsimp only at sOr; rw [hLen] at sOr
+  refine ⟨sSel.1.trans sOr.1,
+    by have h1 := sSel.2.1; rw [Nat.mul_one] at h1; have h2 := sOr.2.1; omega, sOr.2.2.1, fun x => ?_⟩
+  rw [sOr.2.2.2 x, List.any_map]
+  have hfn : ((fun wire => rSel.1.evalWire x wire) ∘ rSel.2) =
+      (fun s => decide (s = winFn x) && valPred x s) := by
+    funext s; exact (sSel.2.2 s).2 x
+  rw [hfn, any_finRange_eq_decide]
+  apply Bool.eq_iff_iff.mpr
+  simp only [decide_eq_true_eq, Bool.and_eq_true]
+  exact ⟨fun ⟨s, hs, hvs⟩ => hs ▸ hvs, fun hv => ⟨winFn x, rfl, hv⟩⟩
 
 /-- Per-vertex update step for `emitRoundUpdate`. -/
 private def emitRoundUpdateStep (n : Nat)
@@ -1298,11 +1241,8 @@ private def emitRoundUpdateStep (n : Nat)
     (winW : Fin (kw85Prime n * kw85Prime n) → Nat)
     (indepW closedW : Fin (kw85Prime n * kw85Prime n) → Fin n → Nat)
     (b₁ : BoolCircuitBuilder (n * n)) (v : Fin n) : BoolCircuitBuilder (n * n) × (Nat × Nat) :=
-  let q := kw85Prime n
-  let rSelI := emitFinMap (fun b₂ s => b₂.emit (.and (winW s) (indepW s v))) b₁
-  let rI := emitOrTree rSelI.1 ((List.finRange (q * q)).map rSelI.2)
-  let rSelC := emitFinMap (fun b₂ s => b₂.emit (.and (winW s) (closedW s v))) rI.1
-  let rC := emitOrTree rSelC.1 ((List.finRange (q * q)).map rSelC.2)
+  let rI := emitMuxOr winW (fun s => indepW s v) b₁
+  let rC := emitMuxOr winW (fun s => closedW s v) rI.1
   let rNotC := rC.1.emit (.not rC.2)
   let rNewI := rNotC.1.emit (.or (inMISW v) rI.2)
   let rNewA := rNewI.1.emit (.and (activeW v) rNotC.2)
@@ -1324,20 +1264,15 @@ private theorem emitRoundUpdate_spec (n : Nat)
     (indepW closedW : Fin (kw85Prime n * kw85Prime n) → Fin n → Nat)
     (b : BoolCircuitBuilder (n * n)) {D : Nat}
     (Ifn Ufn : (Fin (n * n) → Bool) → Finset (Fin n))
-    (hin : ∀ v, WireBounded b D (inMISW v) ∧
-      ∀ x, b.evalWire x (inMISW v) = decide (v ∈ Ifn x))
-    (hact : ∀ v, WireBounded b D (activeW v) ∧
-      ∀ x, b.evalWire x (activeW v) = decide (v ∈ Ufn x))
-    (hwin : ∀ s, WireBounded b D (winW s) ∧
-      ∀ x, b.evalWire x (winW s) =
-        decide (s = kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x)))
-    (hind : ∀ s v, WireBounded b D (indepW s v) ∧
-      ∀ x, b.evalWire x (indepW s v) =
-        decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))
-    (hclosed : ∀ s v, WireBounded b D (closedW s v) ∧
-      ∀ x, b.evalWire x (closedW s v) =
-        decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x)
-          (kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))) :
+    (hin : ∀ v, WirePred b D (inMISW v) (fun x => decide (v ∈ Ifn x)))
+    (hact : ∀ v, WirePred b D (activeW v) (fun x => decide (v ∈ Ufn x)))
+    (hwin : ∀ s, WirePred b D (winW s)
+      (fun x => decide (s = kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x))))
+    (hind : ∀ s v, WirePred b D (indepW s v)
+      (fun x => decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)))
+    (hclosed : ∀ s v, WirePred b D (closedW s v)
+      (fun x => decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x)
+        (kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)))) :
     let q := kw85Prime n
     let r := emitRoundUpdate n inMISW activeW winW indepW closedW b
     IsPrefix b r.1 ∧ r.1.size ≤ b.size + n * (4 * (q * q) + 5) ∧
@@ -1350,150 +1285,52 @@ private theorem emitRoundUpdate_spec (n : Nat)
   dsimp only [emitRoundUpdate]
   have sUpd := emitFinMap_spec (f := emitRoundUpdateStep n inMISW activeW winW indepW closedW)
     (P := fun b' v (pair : Nat × Nat) =>
-      WireBounded b' (D + 1 + Nat.log2 (kw85Prime n * kw85Prime n) + 3) pair.1 ∧
-      WireBounded b' (D + 1 + Nat.log2 (kw85Prime n * kw85Prime n) + 3) pair.2 ∧
-      (∀ x, b'.evalWire x pair.1 =
-        decide (v ∈ (kw85StepState (graphOfAdjBits n x) (Ifn x, Ufn x)).1)) ∧
-      (∀ x, b'.evalWire x pair.2 =
-        decide (v ∈ (kw85StepState (graphOfAdjBits n x) (Ifn x, Ufn x)).2)))
+      WirePred b' (D + 1 + Nat.log2 (kw85Prime n * kw85Prime n) + 3) pair.1
+        (fun x => decide (v ∈ (kw85StepState (graphOfAdjBits n x) (Ifn x, Ufn x)).1)) ∧
+      WirePred b' (D + 1 + Nat.log2 (kw85Prime n * kw85Prime n) + 3) pair.2
+        (fun x => decide (v ∈ (kw85StepState (graphOfAdjBits n x) (Ifn x, Ufn x)).2)))
     (S := 4 * (kw85Prime n * kw85Prime n) + 5)
-    (fun {b₁ b₂ v pair} hp hpair =>
-      ⟨hpair.1.mono hp (le_refl _), hpair.2.1.mono hp (le_refl _),
-       fun x => by rw [evalWire_of_isPrefix hp x hpair.1.lt_size, hpair.2.2.1 x],
-       fun x => by rw [evalWire_of_isPrefix hp x hpair.2.1.lt_size, hpair.2.2.2 x]⟩)
-    b
-    (fun b₁ v hp1 => by
+    (fun hp hpair => ⟨wirePred_mono hp hpair.1, wirePred_mono hp hpair.2⟩) b (fun b₁ v hp1 => by
       dsimp only [emitRoundUpdateStep]
-      let fSI : BoolCircuitBuilder (n * n) → Fin (kw85Prime n * kw85Prime n) →
-          BoolCircuitBuilder (n * n) × Nat :=
-        fun b₂ s => b₂.emit (.and (winW s) (indepW s v))
-      have sSelI := emitFinMap_spec (f := fSI)
-        (P := fun b₂ s wire =>
-          WireBounded b₂ (D + 1) wire ∧
-          ∀ x, b₂.evalWire x wire =
-            (decide (s = kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x)) &&
-              decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)))
-        (S := 1)
-        (fun {b₂ b₃ s wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-          rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-        b₁
-        (fun b₂ s hp2 => by
-          dsimp only [fSI]
-          have p02 : IsPrefix b b₂ := hp1.trans hp2
-          have sa := emit_and_spec b₂ ((hwin s).1.mono p02 (le_refl D))
-            ((hind s v).1.mono p02 (le_refl D)); dsimp only at sa
-          refine ⟨sa.1, by have h := sa.2.1; omega, sa.2.2.1, fun x => ?_⟩
-          rw [sa.2.2.2 x, evalWire_of_isPrefix p02 x (hwin s).1.lt_size, (hwin s).2 x,
-            evalWire_of_isPrefix p02 x (hind s v).1.lt_size, (hind s v).2 x])
-      dsimp only at sSelI
-      set bSI := (emitFinMap fSI b₁).1
-      set selIW := (emitFinMap fSI b₁).2
-      have hSLen : ((List.finRange (kw85Prime n * kw85Prime n)).map selIW).length =
-          kw85Prime n * kw85Prime n := by simp
-      have sI := emitOrTree_log2_spec bSI ((List.finRange (kw85Prime n * kw85Prime n)).map selIW)
-        (D := D + 1)
-        (fun wire hw => by
-          rcases List.mem_map.mp hw with ⟨s, _, rfl⟩
-          exact (sSelI.2.2 s).1)
+      have sI := emitMuxOr_spec b b₁ hp1 winW (fun s => indepW s v)
+        (fun x => kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x))
+        (fun x s => decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))
+        hwin (fun s => hind s v)
       dsimp only at sI
-      rw [hSLen] at sI
-      set bIOut := (emitOrTree bSI ((List.finRange (kw85Prime n * kw85Prime n)).map selIW)).1
-      set wIOut := (emitOrTree bSI ((List.finRange (kw85Prime n * kw85Prime n)).map selIW)).2
-      have hIOutEval : ∀ x, bIOut.evalWire x wIOut =
-          decide (v ∈ kw85RoundIndepSet (graphOfAdjBits n x) (Ufn x)) := by
-        intro x
-        rw [sI.2.2.2 x, List.any_map]
-        have hfn : ((fun wire => bSI.evalWire x wire) ∘ selIW) =
-            (fun s => decide (s = kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x)) &&
-              decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)) := by
-          funext s; exact (sSelI.2.2 s).2 x
-        rw [hfn, any_finRange_eq_decide]
-        apply Bool.eq_iff_iff.mpr
-        simp only [decide_eq_true_eq, Bool.and_eq_true]
-        unfold kw85RoundIndepSet
-        exact exists_eq_left
-      let fSC : BoolCircuitBuilder (n * n) → Fin (kw85Prime n * kw85Prime n) →
-          BoolCircuitBuilder (n * n) × Nat :=
-        fun b₂ s => b₂.emit (.and (winW s) (closedW s v))
-      have sSelC := emitFinMap_spec (f := fSC)
-        (P := fun b₂ s wire =>
-          WireBounded b₂ (D + 1) wire ∧
-          ∀ x, b₂.evalWire x wire =
-            (decide (s = kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x)) &&
-              decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x)
-                (kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))))
-        (S := 1)
-        (fun {b₂ b₃ s wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-          rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-        bIOut
-        (fun b₂ s hp2 => by
-          dsimp only [fSC]
-          have p02 : IsPrefix b b₂ := hp1.trans (sSelI.1.trans (sI.1.trans hp2))
-          have sa := emit_and_spec b₂ ((hwin s).1.mono p02 (le_refl D))
-            ((hclosed s v).1.mono p02 (le_refl D)); dsimp only at sa
-          refine ⟨sa.1, by have h := sa.2.1; omega, sa.2.2.1, fun x => ?_⟩
-          rw [sa.2.2.2 x, evalWire_of_isPrefix p02 x (hwin s).1.lt_size, (hwin s).2 x,
-            evalWire_of_isPrefix p02 x (hclosed s v).1.lt_size, (hclosed s v).2 x])
-      dsimp only at sSelC
-      set bSC := (emitFinMap fSC bIOut).1
-      set selCW := (emitFinMap fSC bIOut).2
-      have hSCLen : ((List.finRange (kw85Prime n * kw85Prime n)).map selCW).length =
-          kw85Prime n * kw85Prime n := by simp
-      have sC := emitOrTree_log2_spec bSC ((List.finRange (kw85Prime n * kw85Prime n)).map selCW)
-        (D := D + 1)
-        (fun wire hw => by
-          rcases List.mem_map.mp hw with ⟨s, _, rfl⟩
-          exact (sSelC.2.2 s).1)
+      set rI := emitMuxOr winW (fun s => indepW s v) b₁
+      have p0I := hp1.trans sI.1
+      have sC := emitMuxOr_spec b rI.1 p0I winW (fun s => closedW s v)
+        (fun x => kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x))
+        (fun x s => decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x)
+          (kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)))
+        hwin (fun s => hclosed s v)
       dsimp only at sC
-      rw [hSCLen] at sC
-      set bCOut := (emitOrTree bSC ((List.finRange (kw85Prime n * kw85Prime n)).map selCW)).1
-      set wCOut := (emitOrTree bSC ((List.finRange (kw85Prime n * kw85Prime n)).map selCW)).2
-      have hCOutEval : ∀ x, bCOut.evalWire x wCOut =
-          decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x)
-            (kw85RoundIndepSet (graphOfAdjBits n x) (Ufn x))) := by
-        intro x
-        rw [sC.2.2.2 x, List.any_map]
-        have hfn : ((fun wire => bSC.evalWire x wire) ∘ selCW) =
-            (fun s => decide (s = kw85FindGoodSeed (graphOfAdjBits n x) (Ufn x)) &&
-              decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x)
-                (kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))) := by
-          funext s; exact (sSelC.2.2 s).2 x
-        rw [hfn, any_finRange_eq_decide]
-        apply Bool.eq_iff_iff.mpr
-        simp only [decide_eq_true_eq, Bool.and_eq_true]
-        unfold kw85RoundIndepSet
-        exact exists_eq_left
-      have sNotC := emit_not_spec bCOut sC.2.2.1; dsimp only at sNotC
-      set bNC := (bCOut.emit (.not wCOut)).1
-      set wNC := (bCOut.emit (.not wCOut)).2
-      have p0NC : IsPrefix b bNC :=
-        hp1.trans (sSelI.1.trans (sI.1.trans (sSelC.1.trans (sC.1.trans sNotC.1))))
-      have pINC : IsPrefix bIOut bNC := sSelC.1.trans (sC.1.trans sNotC.1)
-      have sNewI := emit_or_spec bNC
-        ((hin v).1.mono p0NC (by omega : D ≤ D + 1 + Nat.log2 (kw85Prime n * kw85Prime n) + 1))
-        (sI.2.2.1.mono pINC (le_refl _)); dsimp only at sNewI
-      set bNI := (bNC.emit (.or (inMISW v) wIOut)).1
-      have sNewA := emit_and_spec bNI ((hact v).1.mono (p0NC.trans sNewI.1) (by omega))
-        (sNotC.2.2.1.mono sNewI.1 (le_refl _)); dsimp only at sNewA
-      refine ⟨sSelI.1.trans (sI.1.trans (sSelC.1.trans (sC.1.trans (sNotC.1.trans
-        (sNewI.1.trans sNewA.1))))), ?_,
-        sNewI.2.2.1.mono sNewA.1 (by omega), sNewA.2.2.1.mono (IsPrefix.refl _) (by omega),
-        fun x => ?_, fun x => ?_⟩
-      · have h1 := sSelI.2.1; have h2 := sI.2.1; have h3 := sSelC.2.1; have h4 := sC.2.1
-        have h5 := sNotC.2.1; have h6 := sNewI.2.1; have h7 := sNewA.2.1; omega
+      set rC := emitMuxOr winW (fun s => closedW s v) rI.1
+      have sNotC := emit_not_spec rC.1 sC.2.2.1; dsimp only at sNotC
+      set rNotC := rC.1.emit (.not rC.2)
+      have p0NC := p0I.trans (sC.1.trans sNotC.1)
+      have pINC := sC.1.trans sNotC.1
+      have sNewI := emit_or_spec rNotC.1 ((hin v).1.mono p0NC (by omega)) (sI.2.2.1.mono pINC (le_refl _))
+      dsimp only at sNewI
+      set rNewI := rNotC.1.emit (.or (inMISW v) rI.2)
+      have sNewA := emit_and_spec rNewI.1 ((hact v).1.mono (p0NC.trans sNewI.1) (by omega))
+        (sNotC.2.2.1.mono sNewI.1 (le_refl _))
+      dsimp only at sNewA
+      refine ⟨sI.1.trans (sC.1.trans (sNotC.1.trans (sNewI.1.trans sNewA.1))),
+        by have := sI.2.1; have := sC.2.1; have := sNotC.2.1; have := sNewI.2.1; have := sNewA.2.1; omega,
+        ⟨sNewI.2.2.1.mono sNewA.1 (by omega), fun x => ?_⟩,
+        ⟨sNewA.2.2.1.mono (IsPrefix.refl _) (by omega), fun x => ?_⟩⟩
       · rw [evalWire_of_isPrefix sNewA.1 x sNewI.2.2.1.lt_size, sNewI.2.2.2 x,
           evalWire_of_isPrefix p0NC x (hin v).1.lt_size, (hin v).2 x,
-          evalWire_of_isPrefix pINC x sI.2.2.1.lt_size, hIOutEval x]
-        apply Bool.eq_iff_iff.mpr
-        simp [kw85StepState]
+          evalWire_of_isPrefix pINC x sI.2.2.1.lt_size, sI.2.2.2 x]
+        apply Bool.eq_iff_iff.mpr; simp [kw85StepState, kw85RoundIndepSet]
       · rw [sNewA.2.2.2 x, evalWire_of_isPrefix (p0NC.trans sNewI.1) x (hact v).1.lt_size,
           (hact v).2 x, evalWire_of_isPrefix sNewI.1 x sNotC.2.2.1.lt_size,
-          sNotC.2.2.2 x, hCOutEval x]
-        apply Bool.eq_iff_iff.mpr
-        simp [kw85StepState, removeClosedNbhd])
+          sNotC.2.2.2 x, sC.2.2.2 x]
+        apply Bool.eq_iff_iff.mpr; simp [kw85StepState, kw85RoundIndepSet, removeClosedNbhd])
   dsimp only at sUpd
-  exact ⟨sUpd.1, sUpd.2.1, fun v => (sUpd.2.2 v).1, fun v => (sUpd.2.2 v).2.1,
-    fun x v => (sUpd.2.2 v).2.2.1 x, fun x v => (sUpd.2.2 v).2.2.2 x⟩
+  exact ⟨sUpd.1, sUpd.2.1, fun v => (sUpd.2.2 v).1.1, fun v => (sUpd.2.2 v).2.1,
+    fun x v => (sUpd.2.2 v).1.2 x, fun x v => (sUpd.2.2 v).2.2 x⟩
 
 /-- Complete single deterministic parallel round circuit `emitKW85Round`: transforms `(inMISW, activeW)`
 into `(inMISW', activeW')` in `O(log n)` depth and `poly(n)` gates. -/
@@ -1525,13 +1362,75 @@ private def kw85RoundSizeBound (n : Nat) : Nat :=
     q * q * (q * q * (9 * w + 2) + q * q + 1) +
     n * (4 * (q * q) + 5)
 
+private theorem emitKW85RoundSeeds_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
+    (b bDeg bPrio : BoolCircuitBuilder (n * n)) (activeW : Fin n → Nat)
+    (degW : Fin n → Fin (kw85BitWidth n) → Nat) (prioW : Fin n → Fin n → Nat)
+    {D D_B : Nat} (hD1 : 1 ≤ D)
+    (hDB : D + 1 + 12 * (Nat.log2 n + 1) + 6 * kw85BitWidth n + 5 * kw85BitWidth n + 1 = D_B)
+    (pDeg : IsPrefix b bDeg) (pPrio : IsPrefix bDeg bPrio)
+    (Ufn : (Fin (n * n) → Bool) → Finset (Fin n))
+    (hU : ∀ x, Ufn x = Finset.univ.filter (fun u => b.evalWire x (activeW u) = true))
+    (hadj : AdjWires n b adjW) (hact : ∀ v, WireBounded b D (activeW v))
+    (hdeg : ∀ v, BitVecBounded bDeg (D + 1 + 12 * (Nat.log2 n + 1) + 6 * kw85BitWidth n) (degW v) ∧
+      ∀ x, evalBitVecWires bDeg x (degW v) = activeDeg (graphOfAdjBits n x) (Ufn x) v)
+    (hprio : ∀ v u, WirePred bPrio
+      (D + 1 + 12 * (Nat.log2 n + 1) + 6 * kw85BitWidth n + 5 * kw85BitWidth n + 1) (prioW v u)
+      (fun x => decide (degPriorityLt (graphOfAdjBits n x) (Ufn x) v u))) :
+    let r := emitFinMap (fun b₁ s => emitSeedEval n adjW prioW activeW degW b₁ s) bPrio
+    IsPrefix bPrio r.1 ∧ r.1.size ≤ bPrio.size + kw85Prime n * kw85Prime n * seedEvalSizeBound n ∧
+      ∀ s : Fin (kw85Prime n * kw85Prime n),
+        (∀ v, WireBounded r.1 (D_B + seedEvalDepthDelta n) ((r.2 s).1 v)) ∧
+        (∀ v, WireBounded r.1 (D_B + seedEvalDepthDelta n) ((r.2 s).2.1 v)) ∧
+        BitVecBounded r.1 (D_B + seedEvalDepthDelta n) (r.2 s).2.2 ∧
+        (∀ x v, r.1.evalWire x ((r.2 s).1 v) =
+          decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)) ∧
+        (∀ x v, r.1.evalWire x ((r.2 s).2.1 v) =
+          decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x)
+            (kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))) ∧
+        (∀ x, evalBitVecWires r.1 x (r.2 s).2.2 =
+          kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s) := by
+  refine emitFinMap_spec (f := fun b₁ s => emitSeedEval n adjW prioW activeW degW b₁ s)
+    (P := fun b' s out =>
+      (∀ v, WireBounded b' (D_B + seedEvalDepthDelta n) (out.1 v)) ∧
+      (∀ v, WireBounded b' (D_B + seedEvalDepthDelta n) (out.2.1 v)) ∧
+      BitVecBounded b' (D_B + seedEvalDepthDelta n) out.2.2 ∧
+      (∀ x v, b'.evalWire x (out.1 v) =
+        decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)) ∧
+      (∀ x v, b'.evalWire x (out.2.1 v) =
+        decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x)
+          (kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))) ∧
+      (∀ x, evalBitVecWires b' x out.2.2 =
+        kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))
+    (S := seedEvalSizeBound n)
+    (fun {b₁ b₂ s out} hp ho =>
+      ⟨fun v => (ho.1 v).mono hp (le_refl _), fun v => (ho.2.1 v).mono hp (le_refl _),
+       ho.2.2.1.mono hp (le_refl _),
+       fun x v => by rw [evalWire_of_isPrefix hp x (ho.1 v).lt_size, ho.2.2.2.1 x v],
+       fun x v => by rw [evalWire_of_isPrefix hp x (ho.2.1 v).lt_size, ho.2.2.2.2.1 x v],
+       fun x => by rw [evalBitVecWires_of_isPrefix hp x ho.2.2.1, ho.2.2.2.2.2 x]⟩)
+    bPrio ?_
+  intro b₁ s hp1
+  have p01 := (pDeg.trans pPrio).trans hp1
+  have pDeg1 := pPrio.trans hp1
+  have hUeq : ∀ x, Finset.univ.filter (fun u => b₁.evalWire x (activeW u) = true) = Ufn x := by
+    intro x; rw [hU x]; ext u; simp [evalWire_of_isPrefix p01 x (hact u).lt_size]
+  have se := emitSeedEval_spec n adjW prioW activeW degW b₁ s (D := D_B) (by omega)
+    (fun u v => wirePred_mono p01 (hadj u v))
+    (fun v => (hact v).mono p01 (by omega))
+    (fun v => (hdeg v).1.mono pDeg1 (by omega))
+    (fun x v => by rw [evalBitVecWires_of_isPrefix pDeg1 x (hdeg v).1, (hdeg v).2 x, hUeq x])
+    (fun v u => ⟨(hprio v u).1.mono hp1 (by omega), fun x => by
+      rw [evalWire_of_isPrefix hp1 x (hprio v u).1.lt_size, (hprio v u).2 x]; dsimp only; rw [hUeq x]⟩)
+  dsimp only at se
+  exact ⟨se.1, se.2.1, se.2.2.1, se.2.2.2.1, se.2.2.2.2.1,
+    fun x v => by rw [se.2.2.2.2.2.1 x v, hUeq x],
+    fun x v => by rw [se.2.2.2.2.2.2.1 x v, hUeq x],
+    fun x => by rw [se.2.2.2.2.2.2.2 x, hUeq x]⟩
+
 private theorem emitKW85Round_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
     (b : BoolCircuitBuilder (n * n)) (inMISW activeW : Fin n → Nat)
-    {D : Nat} (hD1 : 1 ≤ D)
-    (hadj : ∀ u v, WireBounded b 1 (adjW u v) ∧
-      ∀ x, b.evalWire x (adjW u v) = decide ((graphOfAdjBits n x).Adj u v))
-    (hin : ∀ v, WireBounded b D (inMISW v))
-    (hact : ∀ v, WireBounded b D (activeW v)) :
+    {D : Nat} (hD1 : 1 ≤ D) (hadj : AdjWires n b adjW)
+    (hin : ∀ v, WireBounded b D (inMISW v)) (hact : ∀ v, WireBounded b D (activeW v)) :
     let r := emitKW85Round n adjW b inMISW activeW
     IsPrefix b r.1 ∧ r.1.size ≤ b.size + kw85RoundSizeBound n ∧
       (∀ v, WireBounded r.1 (D + kw85RoundDepthDelta n) (r.2.1 v)) ∧
@@ -1550,74 +1449,27 @@ private theorem emitKW85Round_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
   let Ufn : (Fin (n * n) → Bool) → Finset (Fin n) :=
     fun x => Finset.univ.filter (fun u => b.evalWire x (activeW u) = true)
   have sDeg := emitActiveDegrees_spec n adjW b activeW hD1 hadj hact; dsimp only at sDeg
-  set bDeg := (emitActiveDegrees n adjW b activeW).1
-  set degW := (emitActiveDegrees n adjW b activeW).2
-  set D_A := D + 1 + 12 * (Nat.log2 n + 1) + 6 * kw85BitWidth n
-  have sPrio := emitPriorityMatrix_spec n bDeg degW
-    (fun v => (sDeg.2.2 v).1) Ufn (fun x v => (sDeg.2.2 v).2 x)
+  set rDeg := emitActiveDegrees n adjW b activeW
+  have sPrio := emitPriorityMatrix_spec n rDeg.1 rDeg.2 (fun v => (sDeg.2.2 v).1) Ufn
+    (fun x v => (sDeg.2.2 v).2 x)
   dsimp only at sPrio
-  set bPrio := (emitPriorityMatrix n bDeg degW).1
-  set prioW := (emitPriorityMatrix n bDeg degW).2
-  set D_B := D_A + 5 * kw85BitWidth n + 1
-  have p0B : IsPrefix b bPrio := sDeg.1.trans sPrio.1
-  let fSeed : BoolCircuitBuilder (n * n) → Fin (kw85Prime n * kw85Prime n) →
-      BoolCircuitBuilder (n * n) ×
-        (Fin n → Nat) × (Fin n → Nat) × (Fin (kw85BitWidth n) → Nat) :=
-    fun b₁ s => emitSeedEval n adjW prioW activeW degW b₁ s
-  have sSeeds := emitFinMap_spec (f := fSeed)
-    (P := fun b' s out =>
-      (∀ v, WireBounded b' (D_B + seedEvalDepthDelta n) (out.1 v)) ∧
-      (∀ v, WireBounded b' (D_B + seedEvalDepthDelta n) (out.2.1 v)) ∧
-      BitVecBounded b' (D_B + seedEvalDepthDelta n) out.2.2 ∧
-      (∀ x v, b'.evalWire x (out.1 v) =
-        decide (v ∈ kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s)) ∧
-      (∀ x v, b'.evalWire x (out.2.1 v) =
-        decide (v ∈ closedNbhdOn (graphOfAdjBits n x) (Ufn x)
-          (kw85IndepSet (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))) ∧
-      (∀ x, evalBitVecWires b' x out.2.2 =
-        kw85SeedScore (graphOfAdjBits n x) (Ufn x) (kw85Prime n) s))
-    (S := seedEvalSizeBound n)
-    (fun {b₁ b₂ s out} hp ho =>
-      ⟨fun v => (ho.1 v).mono hp (le_refl _),
-       fun v => (ho.2.1 v).mono hp (le_refl _),
-       ho.2.2.1.mono hp (le_refl _),
-       fun x v => by rw [evalWire_of_isPrefix hp x (ho.1 v).lt_size, ho.2.2.2.1 x v],
-       fun x v => by rw [evalWire_of_isPrefix hp x (ho.2.1 v).lt_size, ho.2.2.2.2.1 x v],
-       fun x => by rw [evalBitVecWires_of_isPrefix hp x ho.2.2.1, ho.2.2.2.2.2 x]⟩)
-    bPrio
-    (fun b₁ s hp1 => by
-      dsimp only [fSeed]
-      have p01 : IsPrefix b b₁ := p0B.trans hp1
-      have pDeg1 : IsPrefix bDeg b₁ := sPrio.1.trans hp1
-      have hUeq : ∀ x, Finset.univ.filter (fun u => b₁.evalWire x (activeW u) = true) = Ufn x := by
-        intro x; ext u; simp [Ufn, evalWire_of_isPrefix p01 x (hact u).lt_size]
-      have se := emitSeedEval_spec n adjW prioW activeW degW b₁ s (D := D_B) (by omega)
-        (fun u v => ⟨(hadj u v).1.mono p01 (le_refl 1), fun x => by
-          rw [evalWire_of_isPrefix p01 x (hadj u v).1.lt_size, (hadj u v).2 x]⟩)
-        (fun v => (hact v).mono p01 (by omega))
-        (fun v => (sDeg.2.2 v).1.mono pDeg1 (by omega))
-        (fun x v => by
-          rw [evalBitVecWires_of_isPrefix pDeg1 x (sDeg.2.2 v).1, (sDeg.2.2 v).2 x, hUeq x])
-        (fun v u => ⟨(sPrio.2.2 v u).1.mono hp1 (le_refl _), fun x => by
-          rw [evalWire_of_isPrefix hp1 x (sPrio.2.2 v u).1.lt_size, (sPrio.2.2 v u).2 x, hUeq x]⟩)
-      dsimp only at se
-      refine ⟨se.1, se.2.1, se.2.2.1, se.2.2.2.1, se.2.2.2.2.1,
-        fun x v => by rw [se.2.2.2.2.2.1 x v, hUeq x],
-        fun x v => by rw [se.2.2.2.2.2.2.1 x v, hUeq x],
-        fun x => by rw [se.2.2.2.2.2.2.2 x, hUeq x]⟩)
+  set rPrio := emitPriorityMatrix n rDeg.1 rDeg.2
+  have sSeeds := emitKW85RoundSeeds_spec n adjW b rDeg.1 rPrio.1 activeW rDeg.2 rPrio.2 hD1 rfl
+    sDeg.1 sPrio.1 Ufn (fun _ => rfl) hadj hact sDeg.2.2 sPrio.2.2
   dsimp only at sSeeds
-  set bS := (emitFinMap fSeed bPrio).1
-  set seedOut := (emitFinMap fSeed bPrio).2
-  set D_C := D_B + seedEvalDepthDelta n
-  have sWin := emitWinFlags_spec n (fun s => (seedOut s).2.2) bS (D := D_C) Ufn
+  set rSeeds := emitFinMap (fun b₁ s => emitSeedEval n adjW rPrio.2 activeW rDeg.2 b₁ s) rPrio.1
+  have sWin := emitWinFlags_spec n (fun s => (rSeeds.2 s).2.2) rSeeds.1
+    (D := D + 1 + 12 * (Nat.log2 n + 1) + 6 * kw85BitWidth n + 5 * kw85BitWidth n + 1 +
+      seedEvalDepthDelta n) Ufn
     (fun s => ⟨(sSeeds.2.2 s).2.2.1, (sSeeds.2.2 s).2.2.2.2.2⟩)
   dsimp only at sWin
-  set bW := (emitWinFlags n (fun s => (seedOut s).2.2) bS).1
-  set winW := (emitWinFlags n (fun s => (seedOut s).2.2) bS).2
-  set D_D := D_C + 5 * kw85BitWidth n + 1 + Nat.log2 (kw85Prime n * kw85Prime n) + 1
-  have p0W : IsPrefix b bW := p0B.trans (sSeeds.1.trans sWin.1)
-  have sUpd := emitRoundUpdate_spec n inMISW activeW winW
-    (fun s => (seedOut s).1) (fun s => (seedOut s).2.1) bW (D := D_D) Ifn Ufn
+  set rWin := emitWinFlags n (fun s => (rSeeds.2 s).2.2) rSeeds.1
+  have p0W := sDeg.1.trans (sPrio.1.trans (sSeeds.1.trans sWin.1))
+  have sUpd := emitRoundUpdate_spec n inMISW activeW
+    rWin.2 (fun s => (rSeeds.2 s).1) (fun s => (rSeeds.2 s).2.1) rWin.1
+    (D := D + 1 + 12 * (Nat.log2 n + 1) + 6 * kw85BitWidth n + 5 * kw85BitWidth n + 1 +
+      seedEvalDepthDelta n + 5 * kw85BitWidth n + 1 + Nat.log2 (kw85Prime n * kw85Prime n) + 1)
+    Ifn Ufn
     (fun v => ⟨(hin v).mono p0W (by omega), fun x => by
       rw [evalWire_of_isPrefix p0W x (hin v).lt_size]; simp [Ifn]⟩)
     (fun v => ⟨(hact v).mono p0W (by omega), fun x => by
@@ -1631,13 +1483,10 @@ private theorem emitKW85Round_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
   dsimp only at sUpd
   refine ⟨p0W.trans sUpd.1, ?_, fun v => ?_, fun v => ?_, sUpd.2.2.2.2.1, sUpd.2.2.2.2.2⟩
   · dsimp only [kw85RoundSizeBound]
-    have h1 := sDeg.2.1; have h2 := sPrio.2.1; have h3 := sSeeds.2.1
-    have h4 := sWin.2.1; have h5 := sUpd.2.1
+    have := sDeg.2.1; have := sPrio.2.1; have := sSeeds.2.1; have := sWin.2.1; have := sUpd.2.1
     omega
-  · exact (sUpd.2.2.1 v).mono (IsPrefix.refl _)
-      (by dsimp only [kw85RoundDepthDelta, D_D, D_C, D_B, D_A]; omega)
-  · exact (sUpd.2.2.2.1 v).mono (IsPrefix.refl _)
-      (by dsimp only [kw85RoundDepthDelta, D_D, D_C, D_B, D_A]; omega)
+  · exact (sUpd.2.2.1 v).mono (IsPrefix.refl _) (by dsimp only [kw85RoundDepthDelta]; omega)
+  · exact (sUpd.2.2.2.1 v).mono (IsPrefix.refl _) (by dsimp only [kw85RoundDepthDelta]; omega)
 
 /-- Iterate `emitKW85Round` for `R` rounds starting from `(inMISW, activeW)`. -/
 private def emitKW85Rounds (n : Nat) (adjW : Fin n → Fin n → Nat) :
@@ -1650,11 +1499,8 @@ private def emitKW85Rounds (n : Nat) (adjW : Fin n → Fin n → Nat) :
 
 private theorem emitKW85Rounds_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
     (b₀ : BoolCircuitBuilder (n * n)) (inMISW₀ activeW₀ : Fin n → Nat)
-    {D₀ : Nat} (hD₀ : 1 ≤ D₀)
-    (hadj : ∀ u v, WireBounded b₀ 1 (adjW u v) ∧
-      ∀ x, b₀.evalWire x (adjW u v) = decide ((graphOfAdjBits n x).Adj u v))
-    (hin₀ : ∀ v, WireBounded b₀ D₀ (inMISW₀ v))
-    (hact₀ : ∀ v, WireBounded b₀ D₀ (activeW₀ v)) :
+    {D₀ : Nat} (hD₀ : 1 ≤ D₀) (hadj : AdjWires n b₀ adjW)
+    (hin₀ : ∀ v, WireBounded b₀ D₀ (inMISW₀ v)) (hact₀ : ∀ v, WireBounded b₀ D₀ (activeW₀ v)) :
     ∀ r : Nat,
       let res := emitKW85Rounds n adjW r b₀ inMISW₀ activeW₀
       IsPrefix b₀ res.1 ∧ res.1.size ≤ b₀.size + r * kw85RoundSizeBound n ∧
@@ -1677,25 +1523,22 @@ private theorem emitKW85Rounds_spec (n : Nat) (adjW : Fin n → Fin n → Nat)
   | succ r ih =>
     dsimp only at ih
     dsimp only [emitKW85Rounds]
-    set b₁ := (emitKW85Rounds n adjW r b₀ inMISW₀ activeW₀).1
-    set in₁ := (emitKW85Rounds n adjW r b₀ inMISW₀ activeW₀).2.1
-    set act₁ := (emitKW85Rounds n adjW r b₀ inMISW₀ activeW₀).2.2
-    have hstep := emitKW85Round_spec n adjW b₁ in₁ act₁ (D := D₀ + r * kw85RoundDepthDelta n)
-      (by omega)
-      (fun u v => ⟨(hadj u v).1.mono ih.1 (le_refl 1), fun x => by
-        rw [evalWire_of_isPrefix ih.1 x (hadj u v).1.lt_size, (hadj u v).2 x]⟩)
-      ih.2.2.1 ih.2.2.2.1
+    set r₁ := emitKW85Rounds n adjW r b₀ inMISW₀ activeW₀
+    have hstep := emitKW85Round_spec n adjW r₁.1 r₁.2.1 r₁.2.2
+      (D := D₀ + r * kw85RoundDepthDelta n) (by omega)
+      (fun u v => wirePred_mono ih.1 (hadj u v)) ih.2.2.1 ih.2.2.2.1
     dsimp only at hstep
     have hStEq : ∀ x,
-        (Finset.univ.filter (fun u => b₁.evalWire x (in₁ u) = true),
-         Finset.univ.filter (fun u => b₁.evalWire x (act₁ u) = true)) =
+        (Finset.univ.filter (fun u => r₁.1.evalWire x (r₁.2.1 u) = true),
+         Finset.univ.filter (fun u => r₁.1.evalWire x (r₁.2.2 u) = true)) =
         kw85IterState (graphOfAdjBits n x) r
           (Finset.univ.filter (fun u => b₀.evalWire x (inMISW₀ u) = true),
            Finset.univ.filter (fun u => b₀.evalWire x (activeW₀ u) = true)) := by
-      intro x
-      apply Prod.ext <;> (ext u; simp [ih.2.2.2.2.1 x u, ih.2.2.2.2.2 x u])
+      intro x; apply Prod.ext
+      · ext u; simp [ih.2.2.2.2.1 x u]
+      · ext u; simp [ih.2.2.2.2.2 x u]
     refine ⟨ih.1.trans hstep.1, ?_, fun v => ?_, fun v => ?_, fun x v => ?_, fun x v => ?_⟩
-    · have h1 := ih.2.1; have h2 := hstep.2.1; rw [Nat.succ_mul]; omega
+    · have := ih.2.1; have := hstep.2.1; rw [Nat.succ_mul]; omega
     · exact (hstep.2.2.1 v).mono (IsPrefix.refl _) (by rw [Nat.succ_mul]; omega)
     · exact (hstep.2.2.2.1 v).mono (IsPrefix.refl _) (by rw [Nat.succ_mul]; omega)
     · rw [hstep.2.2.2.2.1 x v, hStEq x]; rfl
@@ -1719,17 +1562,8 @@ private theorem kw85RoundDepthDelta_le (n : Nat) :
   have hw := kw85BitWidth_le n
   have hlog_succ : Nat.log2 (n + 1) ≤ Nat.log2 n + 1 := by
     have hlt := lt_two_pow_log2_succ n
-    have hle : n + 1 ≤ 2 ^ (Nat.log2 n + 1) := by omega
-    have hlogPow : ∀ k : Nat, Nat.log2 (2 ^ k) = k := by
-      intro k; induction k with
-      | zero => simp [Nat.log2_def]
-      | succ k ih =>
-        rw [Nat.pow_succ, Nat.log2_def]
-        have hge : 2 ≤ 2 ^ k * 2 := by have := @Nat.one_le_two_pow k; omega
-        simp only [hge, ↓reduceIte]
-        rw [Nat.mul_div_cancel (2 ^ k) (by omega), ih]
-    have hm := nat_log2_mono hle
-    rwa [hlogPow] at hm
+    have hm := nat_log2_mono (by omega : n + 1 ≤ 2 ^ (Nat.log2 n + 1))
+    rwa [log2_two_pow] at hm
   have hlog_sq : Nat.log2 (n * n) ≤ 2 * Nat.log2 n + 2 := by
     have h1 := nat_log2_mono (by omega : n * n ≤ n * n + 1)
     have h2 : Nat.log2 (n * n + 1) ≤ 2 * Nat.log2 n + 2 := by unfold kw85BitWidth at hw; omega
@@ -1738,32 +1572,15 @@ private theorem kw85RoundDepthDelta_le (n : Nat) :
     have hqLe := kw85Prime_le n
     have hlt := lt_two_pow_log2_succ n
     have hqBound : kw85Prime n ≤ 8 * 2 ^ (Nat.log2 n + 1) := by
-      have hp : 1 ≤ 2 ^ (Nat.log2 n + 1) := Nat.one_le_two_pow
-      omega
-    have hq2Bound : kw85Prime n * kw85Prime n ≤ 2 ^ (2 * Nat.log2 n + 8) := by
-      have hm := Nat.mul_le_mul hqBound hqBound
-      have hpow : 8 * 2 ^ (Nat.log2 n + 1) * (8 * 2 ^ (Nat.log2 n + 1)) =
-          2 ^ (2 * Nat.log2 n + 8) := by
-        have h64 : (8 : Nat) * 8 = 2 ^ 6 := by norm_num
-        calc
-          8 * 2 ^ (Nat.log2 n + 1) * (8 * 2 ^ (Nat.log2 n + 1))
-              = (8 * 8) * (2 ^ (Nat.log2 n + 1) * 2 ^ (Nat.log2 n + 1)) := by ring
-          _ = 2 ^ 6 * 2 ^ ((Nat.log2 n + 1) + (Nat.log2 n + 1)) := by rw [h64, ← Nat.pow_add]
-          _ = 2 ^ (6 + ((Nat.log2 n + 1) + (Nat.log2 n + 1))) := (Nat.pow_add 2 _ _).symm
-          _ = 2 ^ (2 * Nat.log2 n + 8) := by congr 1; omega
-      exact le_trans hm (le_of_eq hpow)
-    have hlogPow : ∀ k : Nat, Nat.log2 (2 ^ k) = k := by
-      intro k; induction k with
-      | zero => simp [Nat.log2_def]
-      | succ k ih =>
-        rw [Nat.pow_succ, Nat.log2_def]
-        have hge : 2 ≤ 2 ^ k * 2 := by have := @Nat.one_le_two_pow k; omega
-        simp only [hge, ↓reduceIte]
-        rw [Nat.mul_div_cancel (2 ^ k) (by omega), ih]
-    have hm := nat_log2_mono hq2Bound
-    rwa [hlogPow] at hm
-  dsimp only
-  omega
+      have hp : 1 ≤ 2 ^ (Nat.log2 n + 1) := Nat.one_le_two_pow; omega
+    have hpow : 8 * 2 ^ (Nat.log2 n + 1) * (8 * 2 ^ (Nat.log2 n + 1)) =
+        2 ^ (2 * Nat.log2 n + 8) := by
+      rw [Nat.mul_assoc, Nat.mul_left_comm (2 ^ (Nat.log2 n + 1)) 8, ← Nat.mul_assoc,
+        show (8 : Nat) * 8 = 2 ^ 6 from rfl, ← Nat.pow_add, ← Nat.pow_add]
+      congr 1; omega
+    have hm := nat_log2_mono ((Nat.mul_le_mul hqBound hqBound).trans (le_of_eq hpow))
+    rwa [log2_two_pow] at hm
+  dsimp only; omega
 
 /-- Elementary polynomial bound `Nat.log2 n ≤ n` for all `n : Nat`. -/
 private theorem nat_log2_le_self (n : Nat) : Nat.log2 n ≤ n := by
@@ -1776,96 +1593,143 @@ private theorem nat_log2_le_self (n : Nat) : Nat.log2 n ≤ n := by
       have hrec := ih (n / 2) (by omega)
       omega
 
+private theorem nat_mul_coeff_pow_le {a b c1 c2 d k l : Nat}
+    (ha : a ≤ c1 * b ^ k) (hd : d ≤ c2 * b ^ l) :
+    a * d ≤ (c1 * c2) * b ^ (k + l) := by
+  have h1 : a * d ≤ (c1 * b ^ k) * (c2 * b ^ l) := Nat.mul_le_mul ha hd
+  have h2 : (c1 * b ^ k) * (c2 * b ^ l) = (c1 * c2) * b ^ (k + l) := by
+    rw [Nat.mul_assoc, Nat.mul_left_comm (b ^ k) c2, ← Nat.mul_assoc, ← Nat.pow_add]
+  exact h1.trans (le_of_eq h2)
+
 /-- Explicit polynomial bound on per-round gate count: `kw85RoundSizeBound n ≤ 500000 * (n + 1) ^ 5`. -/
 private theorem kw85RoundSizeBound_le (n : Nat) :
     kw85RoundSizeBound n ≤ 500000 * (n + 1) ^ 5 := by
   unfold kw85RoundSizeBound seedEvalSizeBound
   set m := n + 1
+  set q := kw85Prime n
+  set w := kw85BitWidth n
   have hm1 : 1 ≤ m := by omega
-  have hnLe : n ≤ m := by omega
-  have hqLe : kw85Prime n ≤ 4 * m := by have := kw85Prime_le n; omega
-  have hwLe : kw85BitWidth n ≤ 4 * m := by
-    have h1 := kw85BitWidth_le n
-    have h2 := nat_log2_le_self n
+  have hm_pow1 : m ^ 1 = m := Nat.pow_one m
+  have hn1 : n ≤ 1 * m ^ 1 := by rw [Nat.one_mul, hm_pow1]; exact Nat.le_succ n
+  have hmPow1 : m ≤ 1 * m ^ 1 := by rw [Nat.one_mul, hm_pow1]
+  have h1m : 1 ≤ m ^ 1 := hm_pow1.symm ▸ hm1
+  have hm2 : m ^ 1 ≤ m ^ 2 := Nat.pow_le_pow_right hm1 (by omega)
+  have hm3 : m ^ 2 ≤ m ^ 3 := Nat.pow_le_pow_right hm1 (by omega)
+  have hm4 : m ^ 3 ≤ m ^ 4 := Nat.pow_le_pow_right hm1 (by omega)
+  have hm5 : m ^ 4 ≤ m ^ 5 := Nat.pow_le_pow_right hm1 (by omega)
+  have hm1_5 : 1 ≤ m ^ 5 := Nat.one_le_pow 5 m hm1
+  have hqLe : q ≤ 4 * m := by have := kw85Prime_le n; omega
+  have hwLe : w ≤ 4 * m := by have := kw85BitWidth_le n; have := nat_log2_le_self n; omega
+  have hq1 : q ≤ 4 * m ^ 1 := hm_pow1.symm ▸ hqLe
+  have hnn : n * n ≤ 1 * m ^ 2 := nat_mul_coeff_pow_le hn1 hn1
+  have hq2 : q * q ≤ 16 * m ^ 2 := nat_mul_coeff_pow_le hq1 hq1
+  have ha : n * (18 * w + 8) ≤ 80 * m ^ 2 :=
+    nat_mul_coeff_pow_le hn1 (hm_pow1.symm ▸ (by omega : 18 * w + 8 ≤ 80 * m))
+  have hb : n * (n * 3 + n + 2) ≤ 6 * m ^ 2 :=
+    nat_mul_coeff_pow_le hn1 (hm_pow1.symm ▸ (by omega : n * 3 + n + 2 ≤ 6 * m))
+  have hc : n * (n + n + 3) ≤ 5 * m ^ 2 :=
+    nat_mul_coeff_pow_le hn1 (hm_pow1.symm ▸ (by omega : n + n + 3 ≤ 5 * m))
+  have hd : n * n * 4 ≤ 4 * m ^ 2 := by
+    have h4 := Nat.mul_le_mul_right 4 hnn
+    rw [Nat.one_mul, Nat.mul_comm (m ^ 2) 4] at h4; exact h4
+  have he : (30 * w + 3) * (n * n + 1) ≤ 246 * m ^ 3 := by
+    have h12 : 1 ≤ m ^ 2 := le_trans h1m hm2
+    have hnn' : n * n ≤ m ^ 2 := by rw [Nat.one_mul] at hnn; exact hnn
+    exact nat_mul_coeff_pow_le (hm_pow1.symm ▸ (by omega : 30 * w + 3 ≤ 123 * m))
+      (by omega : n * n + 1 ≤ 2 * m ^ 2)
+  have hf : 15 * w + 1 ≤ 61 * m := by omega
+  set seed := n * (18 * w + 8) + n * (n * 3 + n + 2) + n * (n + n + 3) +
+    n * n * 4 + (30 * w + 3) * (n * n + 1) + 15 * w + 1
+  have hSeed : seed ≤ 410 * m ^ 3 := by
+    have h61 : 61 * m ≤ 61 * m ^ 3 :=
+      Nat.mul_le_mul_left 61 (le_trans hmPow1 (by rw [Nat.one_mul]; exact le_trans hm2 hm3))
+    have h80 := Nat.mul_le_mul_left 80 hm3
+    have h6 := Nat.mul_le_mul_left 6 hm3
+    have h5 := Nat.mul_le_mul_left 5 hm3
+    have h4 := Nat.mul_le_mul_left 4 hm3
     omega
-  have hm2 : m ≤ m ^ 2 := by nlinarith
-  have hm3 : m ^ 2 ≤ m ^ 3 := by nlinarith
-  have hm4 : m ^ 3 ≤ m ^ 4 := by nlinarith
-  have hm5 : m ^ 4 ≤ m ^ 5 := by nlinarith
-  have h1 : 1 ≤ m ^ 5 := Nat.one_le_pow 5 m hm1
-  have hq2 : kw85Prime n * kw85Prime n ≤ 16 * m ^ 2 := by nlinarith
-  have hq4 : kw85Prime n * kw85Prime n * (kw85Prime n * kw85Prime n) ≤ 256 * m ^ 4 := by
-    nlinarith
-  have hSeed :
-      n * (18 * kw85BitWidth n + 8) + n * (n * 3 + n + 2) + n * (n + n + 3) +
-        n * n * 4 + (30 * kw85BitWidth n + 3) * (n * n + 1) + 15 * kw85BitWidth n + 1 ≤
-      410 * m ^ 3 := by
-    have ha : n * (18 * kw85BitWidth n + 8) ≤ 80 * m ^ 2 := by
-      have h18 : 18 * kw85BitWidth n + 8 ≤ 80 * m := by omega
-      have hmul := Nat.mul_le_mul hnLe h18
-      have heq : m * (80 * m) = 80 * m ^ 2 := by ring
+  have hC : q * q * seed ≤ 6560 * m ^ 5 := nat_mul_coeff_pow_le hq2 hSeed
+  have hinner1 : q * q * (9 * w + 2) ≤ 608 * m ^ 3 :=
+    nat_mul_coeff_pow_le hq2 (hm_pow1.symm ▸ (by omega : 9 * w + 2 ≤ 38 * m))
+  have hD : q * q * (q * q * (9 * w + 2) + q * q + 1) ≤ 15000 * m ^ 5 := by
+    have hinner : q * q * (9 * w + 2) + q * q + 1 ≤ 625 * m ^ 3 := by
+      have h16 := Nat.mul_le_mul_left 16 hm3
+      have h13 : 1 ≤ m ^ 3 := le_trans h1m (le_trans hm2 hm3)
       omega
-    have hb : n * (n * 3 + n + 2) ≤ 6 * m ^ 2 := by nlinarith
-    have hc : n * (n + n + 3) ≤ 5 * m ^ 2 := by nlinarith
-    have hd : n * n * 4 ≤ 4 * m ^ 2 := by nlinarith
-    have he : (30 * kw85BitWidth n + 3) * (n * n + 1) ≤ 246 * m ^ 3 := by
-      have h30 : 30 * kw85BitWidth n + 3 ≤ 123 * m := by omega
-      have hnn : n * n + 1 ≤ 2 * m ^ 2 := by nlinarith
-      have hmul := Nat.mul_le_mul h30 hnn
-      have heq : 123 * m * (2 * m ^ 2) = 246 * m ^ 3 := by ring
-      omega
-    have hf : 15 * kw85BitWidth n + 1 ≤ 61 * m := by omega
+    have h10k := nat_mul_coeff_pow_le hq2 hinner
+    rw [show m ^ (2 + 3) = m ^ 5 from rfl] at h10k
     omega
-  have hC : kw85Prime n * kw85Prime n *
-      (n * (18 * kw85BitWidth n + 8) + n * (n * 3 + n + 2) + n * (n + n + 3) +
-        n * n * 4 + (30 * kw85BitWidth n + 3) * (n * n + 1) + 15 * kw85BitWidth n + 1) ≤
-      6560 * m ^ 5 := by
-    have hmul := Nat.mul_le_mul hq2 hSeed
-    have heq : 16 * m ^ 2 * (410 * m ^ 3) = 6560 * m ^ 5 := by ring
-    omega
-  have hD : kw85Prime n * kw85Prime n *
-      (kw85Prime n * kw85Prime n * (9 * kw85BitWidth n + 2) + kw85Prime n * kw85Prime n + 1) ≤
-      15000 * m ^ 5 := by
-    have h9w : 9 * kw85BitWidth n + 2 ≤ 38 * m := by omega
-    have hinner1 : kw85Prime n * kw85Prime n * (9 * kw85BitWidth n + 2) ≤ 608 * m ^ 3 := by
-      have hmul := Nat.mul_le_mul hq2 h9w
-      have heq : 16 * m ^ 2 * (38 * m) = 608 * m ^ 3 := by ring
-      omega
-    have hinner : kw85Prime n * kw85Prime n * (9 * kw85BitWidth n + 2) +
-        kw85Prime n * kw85Prime n + 1 ≤ 625 * m ^ 3 := by omega
-    have hmul := Nat.mul_le_mul hq2 hinner
-    have heq : 16 * m ^ 2 * (625 * m ^ 3) = 10000 * m ^ 5 := by ring
-    omega
-  have hA : n * (n + (30 * kw85BitWidth n + 3) * m + 15 * kw85BitWidth n + 1) ≤
-      200 * m ^ 3 := by
-    have h30 : 30 * kw85BitWidth n + 3 ≤ 123 * m := by omega
-    have h30m : (30 * kw85BitWidth n + 3) * m ≤ 123 * m ^ 2 := by
-      have hmul := Nat.mul_le_mul h30 (le_refl m)
-      have heq : 123 * m * m = 123 * m ^ 2 := by ring
-      omega
-    have h15 : 15 * kw85BitWidth n + 1 ≤ 61 * m := by omega
-    have hinner : n + (30 * kw85BitWidth n + 3) * m + 15 * kw85BitWidth n + 1 ≤
-        200 * m ^ 2 := by omega
-    have hmul := Nat.mul_le_mul hnLe hinner
-    have heq : m * (200 * m ^ 2) = 200 * m ^ 3 := by ring
-    omega
-  have hB : n * (n * (15 * kw85BitWidth n + 3)) ≤ 63 * m ^ 3 := by
-    have h15 : 15 * kw85BitWidth n + 3 ≤ 63 * m := by omega
-    have hmul1 : n * (15 * kw85BitWidth n + 3) ≤ 63 * m ^ 2 := by
-      have hmul := Nat.mul_le_mul hnLe h15
-      have heq : m * (63 * m) = 63 * m ^ 2 := by ring
-      omega
-    have hmul2 := Nat.mul_le_mul hnLe hmul1
-    have heq : m * (63 * m ^ 2) = 63 * m ^ 3 := by ring
-    omega
-  have hE : n * (4 * (kw85Prime n * kw85Prime n) + 5) ≤ 69 * m ^ 3 := by
-    have hinner : 4 * (kw85Prime n * kw85Prime n) + 5 ≤ 69 * m ^ 2 := by omega
-    have hmul := Nat.mul_le_mul hnLe hinner
-    have heq : m * (69 * m ^ 2) = 69 * m ^ 3 := by ring
-    omega
+  have hA : n * (n + (30 * w + 3) * m + 15 * w + 1) ≤ 200 * m ^ 3 := by
+    have h30m : (30 * w + 3) * m ≤ 123 * m ^ 2 :=
+      nat_mul_coeff_pow_le (hm_pow1.symm ▸ (by omega : 30 * w + 3 ≤ 123 * m)) hmPow1
+    have hm12 : m ≤ m ^ 2 := Nat.le_self_pow (by decide) m
+    exact nat_mul_coeff_pow_le hn1 (by omega : n + (30 * w + 3) * m + 15 * w + 1 ≤ 200 * m ^ 2)
+  have hB : n * (n * (15 * w + 3)) ≤ 63 * m ^ 3 :=
+    nat_mul_coeff_pow_le hn1
+      (nat_mul_coeff_pow_le hn1 (hm_pow1.symm ▸ (by omega : 15 * w + 3 ≤ 63 * m)))
+  have hE : n * (4 * (q * q) + 5) ≤ 69 * m ^ 3 := by
+    have h12 : 1 ≤ m ^ 2 := le_trans h1m hm2
+    exact nat_mul_coeff_pow_le hn1 (by omega : 4 * (q * q) + 5 ≤ 69 * m ^ 2)
+  have h35 : m ^ 3 ≤ m ^ 5 := le_trans hm4 hm5
+  have hA5 := Nat.mul_le_mul_left 200 h35
+  have hB5 := Nat.mul_le_mul_left 63 h35
+  have hE5 := Nat.mul_le_mul_left 69 h35
   dsimp only
   change _ ≤ 500000 * m ^ 5
   omega
+
+private theorem kw85_depth_arith (n : Nat) :
+    1 + kw85RoundBudget n * kw85RoundDepthDelta n + 1 ≤ 70000 * (Nat.log2 n + 1) ^ 2 := by
+  have hR : kw85RoundBudget n ≤ 286 * (Nat.log2 n + 1) := by unfold kw85RoundBudget; omega
+  have hD := kw85RoundDepthDelta_le n
+  have hpow1 : Nat.log2 n + 1 = (Nat.log2 n + 1) ^ 1 := (Nat.pow_one _).symm
+  have hmul : kw85RoundBudget n * kw85RoundDepthDelta n ≤ 62920 * (Nat.log2 n + 1) ^ 2 :=
+    nat_mul_coeff_pow_le (k := 1) (l := 1) (hpow1 ▸ hR) (hpow1 ▸ hD)
+  have hsq : 1 ≤ (Nat.log2 n + 1) ^ 2 := Nat.one_le_pow 2 (Nat.log2 n + 1) (by omega)
+  omega
+
+private theorem kw85_size_arith (n : Nat) :
+    n * (n * 3) + 1 + 1 + kw85RoundBudget n * kw85RoundSizeBound n + n + 1 ≤
+      200000000 * (n + 1) ^ 6 := by
+  have hR : kw85RoundBudget n ≤ 286 * (n + 1) := by
+    unfold kw85RoundBudget; have := nat_log2_le_self n; omega
+  have hS := kw85RoundSizeBound_le n
+  have hp1 : n + 1 = (n + 1) ^ 1 := (Nat.pow_one (n + 1)).symm
+  have hRS : kw85RoundBudget n * kw85RoundSizeBound n ≤ 143000000 * (n + 1) ^ 6 :=
+    nat_mul_coeff_pow_le (k := 1) (l := 5) (hp1 ▸ hR) hS
+  have hm1 : 1 ≤ (n + 1) ^ 6 := Nat.one_le_pow 6 (n + 1) (by omega)
+  have h2 : (n + 1) ^ 2 ≤ (n + 1) ^ 6 := Nat.pow_le_pow_right (by omega) (by decide)
+  have h1 : n + 1 ≤ (n + 1) ^ 6 := Nat.le_self_pow (by decide) (n + 1)
+  have hnn : n * (n * 3) ≤ 3 * (n + 1) ^ 6 := by
+    have hn1 : n ≤ 1 * (n + 1) ^ 1 := by rw [Nat.one_mul, Nat.pow_one]; exact Nat.le_succ n
+    exact (nat_mul_coeff_pow_le (k := 1) (l := 1) hn1
+      (hp1 ▸ (by omega : n * 3 ≤ 3 * (n + 1)))).trans (Nat.mul_le_mul_left 3 h2)
+  omega
+
+private theorem kw85CircuitOut_spec (n : Nat) (bL : BoolCircuitBuilder (n * n))
+    (inL actL : Fin n → Nat) {D_loop : Nat}
+    (hL : ∀ v, WireBounded bL D_loop (inL v))
+    (hA : ∀ v, WireBounded bL D_loop (actL v))
+    (hevalI : ∀ x v, bL.evalWire x (inL v) =
+      decide (v ∈ (kw85IterState (graphOfAdjBits n x) (kw85RoundBudget n) (∅, Finset.univ)).1))
+    (hevalA : ∀ x v, bL.evalWire x (actL v) =
+      decide (v ∈ (kw85IterState (graphOfAdjBits n x) (kw85RoundBudget n) (∅, Finset.univ)).2)) :
+    let fOut : BoolCircuitBuilder (n * n) → Fin n → BoolCircuitBuilder (n * n) × Nat :=
+      fun b₁ v => b₁.emit (.or (inL v) (actL v))
+    let r := emitFinMap fOut bL
+    IsPrefix bL r.1 ∧ r.1.size ≤ bL.size + n * 1 ∧
+      ∀ v : Fin n, WirePred r.1 (D_loop + 1) (r.2 v) (fun x => kw85MISFunc n x v) := by
+  refine emitFinMap_spec
+    (P := fun b' v wire => WirePred b' (D_loop + 1) wire (fun x => kw85MISFunc n x v))
+    (S := 1) (fun hp hw => wirePred_mono hp hw) bL ?_
+  intro b₁ v hp1
+  have so := emit_or_spec b₁ ((hL v).mono hp1 (le_refl _)) ((hA v).mono hp1 (le_refl _))
+  dsimp only at so
+  refine ⟨so.1, by have := so.2.1; omega, so.2.2.1, fun x => ?_⟩
+  rw [so.2.2.2 x, evalWire_of_isPrefix hp1 x (hL v).lt_size,
+    evalWire_of_isPrefix hp1 x (hA v).lt_size, hevalI x v, hevalA x v]
+  dsimp only; unfold kw85MISFunc; rw [kw85DetMIS_eq_iterState]
+  exact Bool.eq_iff_iff.mpr (by simp)
 
 /-- Exact specification of `kw85MISCircuit n`: `O(log² n)` depth, `O((n + 1) ^ 6)` gates, and
 exact functional equivalence with `kw85MISFunc n` on every `n × n` adjacency bit-matrix. -/
@@ -1877,93 +1741,45 @@ theorem kw85MISCircuit_spec (n : Nat) :
   dsimp only [kw85MISCircuit]
   set b₀ := BoolCircuitBuilder.empty (n * n)
   have sAdj := emitAdjMatrix_spec n b₀; dsimp only at sAdj
-  set bAdj := (emitAdjMatrix n b₀).1
-  set adjW := (emitAdjMatrix n b₀).2
-  have sF := emit_const_spec bAdj false 1; dsimp only at sF
-  set bF := (bAdj.emit (.const false)).1
-  set wF := (bAdj.emit (.const false)).2
-  have sT := emit_const_spec bF true 1; dsimp only at sT
-  set bT := (bF.emit (.const true)).1
-  set wT := (bF.emit (.const true)).2
-  have pAdjT : IsPrefix bAdj bT := sF.1.trans sT.1
-  have sLoop := emitKW85Rounds_spec n adjW bT (fun _ => wF) (fun _ => wT) (D₀ := 1) (le_refl 1)
-    (fun u v => ⟨(sAdj.2.2 u v).1.mono pAdjT (le_refl 1), fun x => by
-      rw [evalWire_of_isPrefix pAdjT x (sAdj.2.2 u v).1.lt_size, (sAdj.2.2 u v).2 x]⟩)
+  set rAdj := emitAdjMatrix n b₀
+  have sF := emit_const_spec rAdj.1 false 1; dsimp only at sF
+  set rF := rAdj.1.emit (.const false)
+  have sT := emit_const_spec rF.1 true 1; dsimp only at sT
+  set rT := rF.1.emit (.const true)
+  have pAdjT := sF.1.trans sT.1
+  have sLoop := emitKW85Rounds_spec n rAdj.2 rT.1 (fun _ => rF.2) (fun _ => rT.2)
+    (D₀ := 1) (le_refl 1)
+    (fun u v => wirePred_mono pAdjT (sAdj.2.2 u v))
     (fun _ => sF.2.2.1.mono sT.1 (le_refl 1))
     (fun _ => sT.2.2.1)
     (kw85RoundBudget n)
   dsimp only at sLoop
-  set bL := (emitKW85Rounds n adjW (kw85RoundBudget n) bT (fun _ => wF) (fun _ => wT)).1
-  set inL := (emitKW85Rounds n adjW (kw85RoundBudget n) bT (fun _ => wF) (fun _ => wT)).2.1
-  set actL := (emitKW85Rounds n adjW (kw85RoundBudget n) bT (fun _ => wF) (fun _ => wT)).2.2
+  set rLoop := emitKW85Rounds n rAdj.2 (kw85RoundBudget n) rT.1 (fun _ => rF.2) (fun _ => rT.2)
   have hInitSets : ∀ x,
-      (Finset.univ.filter (fun u : Fin n => bT.evalWire x wF = true),
-       Finset.univ.filter (fun u : Fin n => bT.evalWire x wT = true)) = (∅, Finset.univ) := by
+      (Finset.univ.filter (fun _ : Fin n => rT.1.evalWire x rF.2 = true),
+       Finset.univ.filter (fun _ : Fin n => rT.1.evalWire x rT.2 = true)) = (∅, Finset.univ) := by
     intro x
-    have hf : bT.evalWire x wF = false := by
+    have hf : rT.1.evalWire x rF.2 = false := by
       rw [evalWire_of_isPrefix sT.1 x sF.2.2.1.lt_size, sF.2.2.2 x]
-    have ht : bT.evalWire x wT = true := sT.2.2.2 x
+    have ht : rT.1.evalWire x rT.2 = true := sT.2.2.2 x
     simp [hf, ht]
-  set D_loop := 1 + kw85RoundBudget n * kw85RoundDepthDelta n
-  let fOut : BoolCircuitBuilder (n * n) → Fin n → BoolCircuitBuilder (n * n) × Nat :=
-    fun b₁ v => b₁.emit (.or (inL v) (actL v))
-  have sOut := emitFinMap_spec (f := fOut)
-    (P := fun b' v wire =>
-      WireBounded b' (D_loop + 1) wire ∧
-      ∀ x, b'.evalWire x wire = kw85MISFunc n x v)
-    (S := 1)
-    (fun {b₁ b₂ v wire} hp hw => ⟨hw.1.mono hp (le_refl _), fun x => by
-      rw [evalWire_of_isPrefix hp x hw.1.lt_size, hw.2 x]⟩)
-    bL
-    (fun b₁ v hp1 => by
-      dsimp only [fOut]
-      have so := emit_or_spec b₁ ((sLoop.2.2.1 v).mono hp1 (le_refl _))
-        ((sLoop.2.2.2.1 v).mono hp1 (le_refl _)); dsimp only at so
-      refine ⟨so.1, by have h := so.2.1; omega, so.2.2.1, fun x => ?_⟩
-      rw [so.2.2.2 x, evalWire_of_isPrefix hp1 x (sLoop.2.2.1 v).lt_size,
-        evalWire_of_isPrefix hp1 x (sLoop.2.2.2.1 v).lt_size,
-        sLoop.2.2.2.2.1 x v, sLoop.2.2.2.2.2 x v]
-      have h0 := hInitSets x
-      rw [Prod.mk.injEq] at h0
-      rw [h0.1, h0.2]
-      unfold kw85MISFunc
-      rw [kw85DetMIS_eq_iterState]
-      apply Bool.eq_iff_iff.mpr
-      simp)
+  have hevalI : ∀ x v, rLoop.1.evalWire x (rLoop.2.1 v) =
+      decide (v ∈ (kw85IterState (graphOfAdjBits n x) (kw85RoundBudget n) (∅, Finset.univ)).1) := by
+    intro x v; rw [sLoop.2.2.2.2.1 x v, hInitSets x]
+  have hevalA : ∀ x v, rLoop.1.evalWire x (rLoop.2.2 v) =
+      decide (v ∈ (kw85IterState (graphOfAdjBits n x) (kw85RoundBudget n) (∅, Finset.univ)).2) := by
+    intro x v; rw [sLoop.2.2.2.2.2 x v, hInitSets x]
+  have sOut := kw85CircuitOut_spec n rLoop.1 rLoop.2.1 rLoop.2.2 sLoop.2.2.1 sLoop.2.2.2.1 hevalI hevalA
   dsimp only at sOut
+  set rOut := emitFinMap (fun b₁ v => b₁.emit (.or (rLoop.2.1 v) (rLoop.2.2 v))) rLoop.1
   refine ⟨?_, ?_, fun x v => (sOut.2.2 v).2 x⟩
-  · have hd := toMultiOut_depth_le (emitFinMap fOut bL).1 (emitFinMap fOut bL).2
-      (fun v => (sOut.2.2 v).1)
-    dsimp only [D_loop] at hd
-    have hR : kw85RoundBudget n ≤ 286 * (Nat.log2 n + 1) := by unfold kw85RoundBudget; omega
-    have hD := kw85RoundDepthDelta_le n
-    have hmul := Nat.mul_le_mul hR hD
-    have hsq : 1 ≤ (Nat.log2 n + 1) ^ 2 := by nlinarith
-    have h286 : 286 * (Nat.log2 n + 1) * (220 * (Nat.log2 n + 1)) =
-        62920 * (Nat.log2 n + 1) ^ 2 := by ring
-    change ((emitFinMap fOut bL).1.toMultiOut (emitFinMap fOut bL).2).depth ≤
-      70000 * (Nat.log2 n + 1) ^ 2
-    omega
+  · have hd := toMultiOut_depth_le rOut.1 rOut.2 (fun v => (sOut.2.2 v).1)
+    exact hd.trans (kw85_depth_arith n)
   · unfold MultiOutBoolCircuit.size BoolCircuitBuilder.toMultiOut
     have hsz0 : b₀.size = 0 := rfl
-    have h1 := sAdj.2.1; have h2 := sF.2.1; have h3 := sT.2.1
-    have h4 := sLoop.2.1; have h5 := sOut.2.1
-    have hR : kw85RoundBudget n ≤ 286 * (n + 1) := by
-      unfold kw85RoundBudget; have := nat_log2_le_self n; omega
-    have hS := kw85RoundSizeBound_le n
-    have hRS : kw85RoundBudget n * kw85RoundSizeBound n ≤ 143000000 * (n + 1) ^ 6 := by
-      have hmul := Nat.mul_le_mul hR hS
-      have hpow : 286 * (n + 1) * (500000 * (n + 1) ^ 5) = 143000000 * (n + 1) ^ 6 := by ring
-      omega
-    have hm1 : 1 ≤ (n + 1) ^ 6 := Nat.one_le_pow 6 (n + 1) (by omega)
-    have hnn : n * (n * 3) ≤ 3 * (n + 1) ^ 6 := by
-      have h2 : (n + 1) ^ 2 ≤ (n + 1) ^ 6 := Nat.pow_le_pow_right (by omega) (by omega)
-      nlinarith
-    have hn1 : n * 1 ≤ (n + 1) ^ 6 := by
-      have h1 : (n + 1) ^ 1 ≤ (n + 1) ^ 6 := Nat.pow_le_pow_right (by omega) (by omega)
-      rw [Nat.pow_one] at h1
-      omega
-    change (emitFinMap fOut bL).1.size + 1 ≤ 200000000 * (n + 1) ^ 6
+    have := sAdj.2.1; have := sF.2.1; have := sT.2.1; have := sLoop.2.1; have := sOut.2.1
+    have hbound := kw85_size_arith n
+    change rOut.1.size + 1 ≤ 200000000 * (n + 1) ^ 6
     omega
 
 /-- **Karp–Wigderson (1985) Flagship Theorem (`MIS ∈ Deterministic NC²`):**
@@ -2183,6 +1999,18 @@ private theorem kw85MarkedSet_seed0 {n : Nat} (G : SimpleGraph (Fin n)) [Decidab
   simp only [kw85Threshold, hd0, ↓reduceIte]
   exact Nat.div_pos (by omega) (by omega)
 
+private theorem kw85DetMIS_eq_of_seed0_witness {n : Nat} (G : SimpleGraph (Fin n))
+    [DecidableRel G.Adj]
+    (I₀ : Finset (Fin n))
+    (hI0 : kw85IndepSet G Finset.univ (kw85Prime n)
+      ⟨0, Nat.mul_pos (kw85Prime_prime n).pos (kw85Prime_prime n).pos⟩ = I₀)
+    (hcov : closedNbhdOn G Finset.univ I₀ = Finset.univ) :
+    kw85DetMIS G = I₀ := by
+  have hcov' : closedNbhdOn G Finset.univ (kw85IndepSet G Finset.univ (kw85Prime n)
+      ⟨0, Nat.mul_pos (kw85Prime_prime n).pos (kw85Prime_prime n).pos⟩) = Finset.univ := by
+    rw [hI0]; exact hcov
+  rw [kw85DetMIS_eq_seed0_of_full_cover G hcov', hI0]
+
 /-- Star graph `K_{1, k}` on `k + 1` vertices: leaves `0, ..., k - 1` adjacent exclusively to
 the high-degree center `Fin.last k`. -/
 def starGraph (k : Nat) : SimpleGraph (Fin (k + 1)) where
@@ -2222,11 +2050,8 @@ theorem kw85DetMIS_starGraph (k : Nat) (hk : 2 ≤ k) :
     by_cases hv : v = Fin.last k
     · subst hv; rw [hdegCenter]; omega
     · rw [hdegLeaf v hv]
-  set q := kw85Prime (k + 1)
-  have hq2Pos : 0 < q * q := Nat.mul_pos (kw85Prime_prime (k + 1)).pos (kw85Prime_prime (k + 1)).pos
-  let s0 : Fin (q * q) := ⟨0, hq2Pos⟩
-  have hM : kw85MarkedSet G Finset.univ q s0 = Finset.univ := kw85MarkedSet_seed0 G hminDeg
-  have hI0 : kw85IndepSet G Finset.univ q s0 = {Fin.last k} := by
+  refine kw85DetMIS_eq_of_seed0_witness G {Fin.last k} ?_ ?_
+  · have hM := kw85MarkedSet_seed0 G hminDeg
     ext v
     simp only [kw85IndepSet, Finset.mem_filter, hM, Finset.mem_univ, true_and, Finset.mem_singleton,
       not_true_eq_false, imp_false]
@@ -2244,14 +2069,11 @@ theorem kw85DetMIS_starGraph (k : Nat) (hk : 2 ≤ k) :
       unfold degPriorityLt at hpr
       rw [hdegCenter, hdegLeaf w hne] at hpr
       omega
-  have hcov : closedNbhdOn G Finset.univ (kw85IndepSet G Finset.univ q s0) = Finset.univ := by
-    rw [hI0]
-    ext v
+  · ext v
     simp only [mem_closedNbhdOn, Finset.mem_singleton, Finset.mem_univ, true_and, iff_true]
     by_cases hv : v = Fin.last k
     · exact Or.inl hv
     · exact Or.inr ⟨Fin.last k, rfl, Or.inl ⟨rfl, hv⟩⟩
-  rw [kw85DetMIS_eq_seed0_of_full_cover G hcov, hI0]
 
 /-- On `starGraph k` (`k ≥ 1`), sequential `lfMIS` ALWAYS includes vertex `0` and excludes the
 center `Fin.last k`, returning all `k` leaves. -/
@@ -2319,11 +2141,8 @@ theorem kw85DetMIS_completeGraph (k : Nat) (hk : 1 ≤ k) :
     omega
   have hminDeg : ∀ v : Fin (k + 1), 1 ≤ activeDeg G Finset.univ v :=
     fun v => by rw [hdegAll v]; exact hk
-  set q := kw85Prime (k + 1)
-  have hq2Pos : 0 < q * q := Nat.mul_pos (kw85Prime_prime (k + 1)).pos (kw85Prime_prime (k + 1)).pos
-  let s0 : Fin (q * q) := ⟨0, hq2Pos⟩
-  have hM : kw85MarkedSet G Finset.univ q s0 = Finset.univ := kw85MarkedSet_seed0 G hminDeg
-  have hI0 : kw85IndepSet G Finset.univ q s0 = {Fin.last k} := by
+  refine kw85DetMIS_eq_of_seed0_witness G {Fin.last k} ?_ ?_
+  · have hM := kw85MarkedSet_seed0 G hminDeg
     ext v
     simp only [kw85IndepSet, Finset.mem_filter, hM, Finset.mem_univ, true_and, Finset.mem_singleton,
       not_true_eq_false, imp_false]
@@ -2346,14 +2165,11 @@ theorem kw85DetMIS_completeGraph (k : Nat) (hk : 1 ≤ k) :
       have := w.isLt
       simp only [lt_self_iff_false, true_and, false_or, Fin.val_last] at hpr
       omega
-  have hcov : closedNbhdOn G Finset.univ (kw85IndepSet G Finset.univ q s0) = Finset.univ := by
-    rw [hI0]
-    ext v
+  · ext v
     simp only [mem_closedNbhdOn, Finset.mem_singleton, Finset.mem_univ, true_and, iff_true]
     by_cases hv : v = Fin.last k
     · exact Or.inl hv
     · exact Or.inr ⟨Fin.last k, rfl, Ne.symm hv⟩
-  rw [kw85DetMIS_eq_seed0_of_full_cover G hcov, hI0]
 
 /-- Complete bipartite graph `K_{a, b}` on `Fin (a + b)`: left part `{v | v < a}` joined to right
 part `{v | a ≤ v}`. -/
@@ -2410,11 +2226,8 @@ theorem kw85DetMIS_completeBipartite (a b : Nat) (ha : 1 ≤ a) (hab : a < b) :
     by_cases hv : v.val < a
     · rw [hdegL v hv]; omega
     · rw [hdegR v (by omega)]; exact ha
-  set q := kw85Prime (a + b)
-  have hq2Pos : 0 < q * q := Nat.mul_pos (kw85Prime_prime (a + b)).pos (kw85Prime_prime (a + b)).pos
-  let s0 : Fin (q * q) := ⟨0, hq2Pos⟩
-  have hM : kw85MarkedSet G Finset.univ q s0 = Finset.univ := kw85MarkedSet_seed0 G hminDeg
-  have hI0 : kw85IndepSet G Finset.univ q s0 = L := by
+  refine kw85DetMIS_eq_of_seed0_witness G L ?_ ?_
+  · have hM := kw85MarkedSet_seed0 G hminDeg
     ext v
     simp only [kw85IndepSet, L, Finset.mem_filter, hM, Finset.mem_univ, true_and,
       not_true_eq_false, imp_false]
@@ -2436,16 +2249,13 @@ theorem kw85DetMIS_completeBipartite (a b : Nat) (ha : 1 ≤ a) (hab : a < b) :
       unfold degPriorityLt at hpr
       rw [hdegL v hvL, hdegR w hwR] at hpr
       omega
-  have hcov : closedNbhdOn G Finset.univ (kw85IndepSet G Finset.univ q s0) = Finset.univ := by
-    rw [hI0]
-    ext v
+  · ext v
     simp only [mem_closedNbhdOn, Finset.mem_univ, true_and, iff_true]
     by_cases hv : v.val < a
     · exact Or.inl (Finset.mem_filter.mpr ⟨Finset.mem_univ v, hv⟩)
     · refine Or.inr ⟨⟨0, by omega⟩,
         Finset.mem_filter.mpr ⟨Finset.mem_univ _, by dsimp only; omega⟩, ?_⟩
       exact Or.inl ⟨by dsimp only; omega, by omega⟩
-  rw [kw85DetMIS_eq_seed0_of_full_cover G hcov, hI0]
 
 /-- Path graph `P_n` on `Fin n`: `u` and `v` are adjacent iff `|u - v| = 1`. -/
 def pathGraph (n : Nat) : SimpleGraph (Fin n) where
