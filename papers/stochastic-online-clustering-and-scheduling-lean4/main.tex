@@ -1,0 +1,750 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,backgrounds,fit}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\newcommand{\doi}[1]{doi:\,\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,Set,Finset,Rat,Real,noncomputable},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.65em,
+  belowskip=0.65em
+}
+
+\renewcommand{\UrlFont}{\ttfamily\small}
+\newcommand{\id}[1]{\ifmmode\text{\nolinkurl{#1}}\else{\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-\do\/}
+\makeatother
+\emergencystretch=3em\sloppy
+
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\LP}{\mathrm{LP}}
+\newcommand{\PoI}{\mathrm{PoI}}
+\newcommand{\CRS}{\mathrm{CRS}}
+\newcommand{\CA}{\mathrm{CA}}
+\newcommand{\DMI}{\mathrm{DMI}}
+\newcommand{\VaR}{\mathrm{VaR}}
+\newcommand{\ES}{\mathrm{ES}}
+\newcommand{\SNDP}{\mathrm{SNDP}}
+\newcommand{\MBDST}{\mathrm{MBDST}}
+\newcommand{\ECSS}{\mathrm{ECSS}}
+\newcommand{\LLL}{\mathrm{LLL}}
+\newcommand{\AVR}{\mathrm{AVR}}
+\newcommand{\OA}{\mathrm{OA}}
+\newcommand{\BKP}{\mathrm{BKP}}
+\newcommand{\HDF}{\mathrm{HDF}}
+\newcommand{\SRPT}{\mathrm{SRPT}}
+\newcommand{\FIFO}{\mathrm{FIFO}}
+\newcommand{\LBFS}{\mathrm{LBFS}}
+\newcommand{\MWM}{\mathrm{MWM}}
+\newcommand{\LMP}{\mathrm{LMP}}
+\newcommand{\UFL}{\mathrm{UFL}}
+\newcommand{\HST}{\mathrm{HST}}
+\newcommand{\SSE}{\mathrm{SSE}}
+\newcommand{\SSEH}{\mathsf{SSEH}}
+\newcommand{\MNL}{\mathrm{MNL}}
+\newcommand{\UCB}{\mathrm{UCB}}
+\newcommand{\SLP}{\mathrm{SLP}}
+\newcommand{\LSD}{\mathrm{LSD}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\APX}{\mathsf{APX}}
+\newcommand{\PTAS}{\mathsf{PTAS}}
+\newcommand{\FPTAS}{\mathsf{FPTAS}}
+\newcommand{\PPAD}{\mathsf{PPAD}}
+\newcommand{\PLS}{\mathsf{PLS}}
+\newcommand{\UGC}{\mathsf{UGC}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\Otilde}{\widetilde{O}}
+\newcommand{\Omegatilde}{\widetilde{\Omega}}
+\newcommand{\Thetatilde}{\widetilde{\Theta}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+
+\title{\textbf{Verified Stochastic Search, Network Design, Online Clustering, Dynamic Queueing, and Compressed Indexing in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\thanks{Authored by an AI agent acting on joshlf's behalf.}\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We document a Lean~4.34.0 formalization of sixteen four-module clusters spanning stochastic search, probing, peer elicitation, iterative network design and scheduling, metric and correlation clustering, assortment optimization, sublinear graph estimation, and compressed indexing across $64$ compiled modules ($118{,}710$ physical / POSIX \texttt{wc -l} lines, $99{,}457$ logical lines, $16{,}767$ owned kernel-audited declarations [$= \text{raw}$], $15{,}058$ exported declarations, $7{,}771$ choice-free [$46.35\%$], $2{,}539$ zero-axiom \texttt{\#[]} [$15.14\%$], $16{,}535$ computable [$98.62\%$], $20/64$ zero-Mathlib modules [$31.25\%$], $373.80$~MiB compiled \texttt{.olean} artifacts, $0$ \texttt{sorry}, $0$ custom axioms, $0$ \texttt{native\_decide}, and $0$ \texttt{maxHeartbeats} overrides) in \url{https://github.com/joshlf/pnp}~\cite{liebowfeeser2026pnp} (public mirror commit \texttt{50ba57e5}, with zero source or \texttt{.olean} drift across all $64$ modules). Organized into four tracks---(1) stochastic search and elicitation (\texttt{PandoraBox}, \texttt{PriceOfInfo}, \texttt{StochProbing}, \texttt{PeerElicit}); (2) iterative network design, fair allocation, and scheduling with speed scaling and queueing (\texttt{IterativeRounding}, \texttt{SantaClaus}, \texttt{SpeedScaling}, \texttt{MaxWeightBackpressure}); (3) online and metric clustering (\texttt{OnlineFL}, \texttt{MetricKMedian}, \texttt{HierClustering}, \texttt{UltrametricFit}, \texttt{CorrClust}); and (4) constrained assortment optimization and sublinear or compressed algorithms (\texttt{ConstrainedMNL}, \texttt{SublinearGraph}, \texttt{CompressedIndexing})---every cluster pairs positive algorithms, dual certificates, or information-theoretic bounds with exact rational witnesses and counterexamples, culminating in a zero-direct-Mathlib synthesis atlas. Eight clusters provide formal discharges covering $14$ open \id{WantedExt} specifications ($22$ obligations: $2$ verbatim name-and-type specs across $2$ files, $2$ verbatim-name specs over \id{PNP}-local encodings in $1$ file, plus $18$ structural \id{3-SAT} reduction specs across $11$ files) in \texttt{facebookresearch/atlas-lean}~\cite{meta2026atlas}, while explicitly noting $8$ nearby non-discharged targets (including \id{KFacilityLocationWanted.lean} and \id{TreePartiallyOrderedKnapsackWanted.lean}). We enforce native \id{Lean.collectAxioms} hygiene, catalog all $232$ \texttt{noncomputable} definitions ($227$ exported including $15$ \texttt{L0} compiler recursion helpers plus $5$ private), strictly exclude $4$ flagged terminal capstones referencing unclocked \id{InPoly*} or \id{AlgorithmicLowerBoundHypothesis}, isolate all $16$ Class~B \id{Peano}-referencing atlas capstones ($0$ Class~A, $0$ in core modules), and situate every cluster against $30$ live-verified public Lean~4 repositories ($229/229$ unique HTTP~200 verified files) with zero precedence claims.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Exact optimization indices, iterative LP rounding, convex energy-delay duality, Lyapunov queueing stability, online metric clustering, and compressed cell-probe lower bounds rely on closely aligned proof techniques: fair-cap amortization, laminar uncrossing, Fenchel--Young duality, Foster--Lyapunov drift, local-search charge accounting, and lopsided set-disjointness asymmetric communication. In interactive theorem provers~\cite{moura2021lean}, however, these subfields are commonly mechanized in standalone pieces---single approximation bounds in Isabelle/HOL~\cite{emann2020verified}, max-flow refinement~\cite{lammich2017formalizing}, blossom matching~\cite{abdulaziz2026formal}, Markov-chain or stopping libraries~\cite{deepmind2026formalpapers,tauceti2026repo}, or isolated scheduling and clustering developments~\cite{gbid2026powerdown,meta2026atlas}.
+
+This paper documents a unified Lean~4.34.0 corpus of sixteen four-module clusters ($64$ modules, $118{,}710$ POSIX \texttt{wc -l} physical lines, $99{,}457$ logical lines, $16{,}767$ owned kernel-audited declarations, $373.80$~MiB of compiled \texttt{.olean} binaries) inside \url{https://github.com/joshlf/pnp}~\cite{liebowfeeser2026pnp} (pinned to public mirror commit \texttt{50ba57e5f26d245f143431b9c878fb14ab6d5c0b}, with zero drift across all $64$ modules). Each cluster has three core mathematical modules (defining problem instances, polytopes, potential functions, oracle trees, and kernel-checked \id{decide} witnesses) plus one zero-direct-Mathlib synthesis atlas connecting the cluster to shared repository anchors.
+
+\subsection{Contributions, Zero-Precedence Policy, and Transparency}
+We make \textbf{zero Lean~4 or cross-prover precedence claims} on any overlapping theorem across existing Isabelle/HOL~\cite{emann2020verified,lammich2017formalizing,abdulaziz2026formal,caminati2014set,schaffeler2023formally}, Coq/Rocq~\cite{affeldt2020library}, or Lean~4 repositories~\cite{meta2026atlas,deepmind2026formalpapers,cslibfrontier2026repo,garg2026econcslib,tauceti2026repo,leanprover2026cslib}. Across our frozen module headers, exactly $12/64$ modules ($18.75\%$), including all $4$ modules of \texttt{StochProbing}, carry zero external Lean~4 repository citations in their module docstrings. We audit and disclose every omission transparently in \Cref{sec:related,sec:limitations} and in \texttt{ARTIFACT\_MAP.md} \S7. Subject to those scope disclosures, our work delivers:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Sixteen verified algorithmic and compressed-indexing clusters across four tracks (\Cref{sec:track1,sec:track2,sec:track3,sec:track4}):}
+    \begin{itemize}[leftmargin=1.2em]
+      \item \emph{Track 1 (Stochastic Search, Probing, \& Elicitation, $4$ clusters / $16$ modules):} \texttt{PandoraBox} (Weitzman reservation index optimality and $244$-tree $21/4 > 39/8$ witness~\cite{Weitzman_1979}, Doval two-threshold trichotomy and $811/50 > 16 > 76/5$ reversal~\cite{Doval_2018}, Beyhaghi--Cai two-order $4/5$ vs.\ $1-1/e$ optimality~\cite{Beyhaghi_2019,Beyhaghi_2023}, Fu--Li--Liu $(1-\varepsilon)$ PTAS~\cite{Fu_2023}, Hyafil--Rivest $\NP$-completeness~\cite{Hyafil_1976}, and Chawla et al.\ correlated $(1-\varepsilon)\ln N$ conditional hardness~\cite{Chawla_2020}); \texttt{PriceOfInfo} (Singla frugal $\PoI$ $1$ on matroids vs.\ $23/22$ on $P_4$ $2$-matroid intersection~\cite{Singla_2018}, Kleinberg--Waggoner--Weyl Dutch search~\cite{Kleinberg_2016}, Markovian $\PoI$ and bandit regret~\cite{Gupta_2019,Esfandiari_2019}, and Boodaghians et al.\ out-tree optimality vs.\ $9$-node shared-sink OR-DAG failure and conditional $\APX$-hardness~\cite{Boodaghians_2020,Boodaghians_2023}); \texttt{StochProbing} (Dean--Goemans--Vondr\'ak $\le 4$ knapsack gap with $71/64$ witness~\cite{Dean_2008}, Gupta--Nagarajan $(b, 1-kb/2)$ ordered $\CRS$ and $4(k_{\mathrm{out}}+k_{\mathrm{in}})$ gaps with $7/6$ witness~\cite{Gupta_2013}, Asadpour--Nazerzadeh tight $e/(e-1)$ matroid probing~\cite{Asadpour_2016}, and Brada\v{c}--Singla--\v{Z}u\v{z}i\'c / Gupta--Nagarajan--Singla prefix-closed $2 - 2^{-d}$ vs.\ additive $1$ gap~\cite{Gupta_2015,Gupta_2017,Bradac_2019}); and \texttt{PeerElicit} (multi-task Correlated Agreement and Dasgupta--Ghosh endogenous effort~\cite{Shnayder_2016,Dasgupta_2013}, Fissler--Ziegel joint $(\VaR_\alpha, \ES_\alpha)$ elicitability and Osband refutation~\cite{Fissler_2016}, Lambert--Pennock--Shoham pinwheel~\cite{Lambert_2008}, Frongillo--Kash $\max_i \E[X_i]$ elicitation complexity $d$~\cite{Frongillo_2020}, $U$-calibration~\cite{kleinberg2023ucalibration}, and $f$-MI / $T=2|S|$ $\DMI$ dominant truthfulness~\cite{Kong_2019,Kong_2020,Kong_2024}).
+      \item \emph{Track 2 (Network Design, Scheduling, Speed Scaling, \& Queueing, $4$ clusters / $16$ modules):} \texttt{IterativeRounding} (Jain skew-supermodular laminar uncrossing, $x^*_e \ge 1/2$, pairwise $\SNDP$ $2$-approx~\cite{Jain_2001}, Khuller--Vishkin tree-carving~\cite{Khuller_1994}, $\mathrm{GGTW}$ unweighted $(1+2/k)$ $\ECSS$ vs.\ weighted $5$-$\ECSS$ counterexample~\cite{Gabow_2008}, Singh--Lau $(\OPT_{\LP}, B+1)$ $\MBDST$~\cite{Singh_2015} and $\mathrm{LNSS}$ $(2, 2B+3)$ degree-bounded $\SNDP$~\cite{Lau_2009}); \texttt{SantaClaus} (Bansal--Sviridenko $m$-factor Basic-LP vs.\ Config-LP gap and cluster rounding~\cite{Bansal_2006}, Haeupler--Saha--Srinivasan constructive $\LLL$~\cite{Haeupler_2011}, Asadpour--Feige--Saberi $1/4$ blocking contradiction + tagged estimation certificate~\cite{Asadpour_2012}, Pol\'a\v{c}ek--Svensson~\cite{Pol_ek_2015}, Annamalai et al.~\cite{Annamalai_2017}, Davies et al.~\cite{Davies_2020}, Svensson $33/17$ / Jansen--Rohwedder $11/6$~\cite{Svensson_2012,Jansen_2017}, and Ebenlendr--Kr\v{c}\'al--Sgall Graph Balancing $3/2$ vs.\ constructive $7/4$~\cite{Ebenlendr_2012,Lenstra_1990}); \texttt{SpeedScaling} ($\mathrm{YDS}$ KKT optimality and $\AVR$ $2^{\alpha-1}\alpha^\alpha$~\cite{Yao_1995}, $\mathrm{AMS}$ parallel migratory gap~\cite{Albers_2012}, $\mathrm{BKP}$ $\OA$ tight $\alpha^\alpha$, $\BKP$ competitive ratio, and Duhamel thermal Pareto separation~\cite{Bansal_2007}, and $\mathrm{AF}$/$\mathrm{BPS}$/$\mathrm{BCP}$/$\mathrm{ALW}$ $2$-frac / $(3+\varepsilon)$-int $\HDF$ energy-plus-flow and fairness trilemma~\cite{Albers_2007,Bansal_2009,Andrew_2010,Bansal_2013}); and \texttt{MaxWeightBackpressure} (Birkhoff--von Neumann $\MWM$ Lyapunov stability vs.\ HoL $\FIFO$ $3/4$ and $3\times 3$ maximal-matching starvation~\cite{McKeown_1999,Karol_1987}, Tassiulas--Ephremides backpressure drift~\cite{Tassiulas_1992}, exact Foster recurrence~\cite{Foster_1953}, and Dai fluid stability vs.\ Lu--Kumar and Bramson subcritical instabilities~\cite{Dai_1995,Lu_1991,Bramson_1994}).
+      \item \emph{Track 3 (Online Clustering, Metric Fitting, \& Correlation Clustering, $5$ clusters / $20$ modules):} \texttt{OnlineFL} (Meyerson $O(\log n)$ adversarial and $8$-competitive random-order $\UFL$~\cite{Meyerson_2001}, deterministic $B$-scale hierarchical partition~\cite{Anagnostopoulos_2004} and Fotakis $(4H_n+2)$ primal-dual~\cite{Fotakis_2007_ratio,Fotakis_2007_primal_dual}, $\HST$ $\Omega(\log n / \log\log n)$ Yao lower bound~\cite{Fotakis_2007_ratio}, and $5\cdot\OPT$/$6\cdot\OPT$ incremental clustering~\cite{Fotakis_2006}); \texttt{MetricKMedian} (Kariv--Hakimi exact tree DP~\cite{Kariv_1979} vs.\ greedy unboundedness~\cite{Cornuejols_1977}, $\mathrm{CGTS}$ $20/3$ rounding and star/$1+2/e$ gaps~\cite{Charikar_2002}, $\mathrm{JV}$/$\mathrm{JMS}$ $(1,\alpha)$-$\LMP$ bi-point rounding~\cite{Jain_2002}, Arya $p$-swap $3+2/p$ and Floyd--Warshall bipartite $3\times$ vs.\ $\R^1$ $2\times$ gap~\cite{Arya_2004}, and oracle-parameterized $13/4$, $1+\sqrt{3}+\varepsilon$, $2.675+\varepsilon$~\cite{Charikar_2012,Li_2016,Byrka_2017}); \texttt{HierClustering} (Dasgupta $(n^3-n)/3$ invariance and $\NP$-completeness~\cite{Dasgupta_2016}, Moseley--Wang $1/3$ average linkage and bisecting $2$-means $O(n^{-1/2})$ collapse~\cite{moseley2017approximation,moseley2023approximation}, Chatziafratis--Charikar lossless sparsest-cut reduction and conditional $\SSEH$ barrier~\cite{Charikar_2017}, $\mathrm{CKMM}$ admissible uniqueness and $2/3$ dissimilarity avg-link~\cite{Cohen_addad_2019}, and $\mathrm{CCN}$ $\mathrm{SDP}$ strict improvement~\cite{Charikar_2019}); \texttt{UltrametricFit} ($\mathrm{FKW}$ $\ell_\infty$ half-shift optimality~\cite{Farach_1995}, $\mathrm{KM}$/$\mathrm{WCT}$ $\NP$-completeness~\cite{Krivanek_1986,Wu_1999}, $\mathrm{ABFPT}$ additive $3$-approx clamp and $7/6$ $\APX$-hardness~\cite{Agarwala_1998}, Ailon--Charikar $O((\log n\log\log n)^{1/p})$~\cite{Ailon_2011}, and $\mathrm{CDKPT}$ deterministic $2\times$ laminar $\ell_1$ reduction~\cite{Cohen_Addad_2022,Cohen_Addad_2024}); and \texttt{CorrClust} ($\mathrm{BBC}$ conservation, $21$-vertex pinwheel $\NP$-completeness, and Max-Agree $\PTAS$~\cite{Bansal_2004}, $\mathrm{ACN}$ KwikCluster $3$, LP-pivot $2.5$, and $+$-star $2-2/(n-1)$ vs.\ Cluster-LP exactness~\cite{Ailon_2008}, $\mathrm{CMSY}$ integer-polynomial $<2.06$ and complete $k$-partite $3$-approx~\cite{Chawla_2015}, and $\mathrm{CGW}$ deterministic $4$-approx, $\APX$-hardness, and $\mathrm{DEFI}$ equivalence with Multicut~\cite{Charikar_2005,Demaine_2006}).
+      \item \emph{Track 4 (Assortment Optimization, Sublinear Graph Counting, \& Compressed Indexing, $3$ clusters / $12$ modules):} \texttt{ConstrainedMNL} (Sumida et al.\ Charnes--Cooper $\mathrm{TU}$-$\LP$ $0$-gap~\cite{Sumida_2021}, D\'esir--Goyal--Zhang knapsack $2$-Partition $\NP$-hardness and $5/6$ integrality gap paired with a computable $\FPTAS$~\cite{Desir_2022}, Rusmevichientong--Shen--Shmoys $O(N^2)$ swap trajectory and revenue-ordered failure vs.\ Saur\'e--Zeevi~\cite{Rusmevichientong_2010,Saure_2013}, and $\mathrm{AAGZ}$ $\Otilde(\sqrt{NT})$ vs.\ Chen--Wang $\Omega(\sqrt{NT})$ and $\Omega(\sqrt{NT/K})$ lower bounds~\cite{Agrawal_2019,Chen_2018}); \texttt{SublinearGraph} (Feige degree-only $2+\varepsilon$ vs.\ $2-o(1)$ lower bound~\cite{Feige_2006}, Goldreich--Ron $1+\varepsilon$ and $\Omega(\sqrt{n/\bar{d}})$~\cite{Goldreich_2008}, Gonen--Ron--Shavitt / $\mathrm{ABGPRY}$ exact $s$-star moment-variance inequality~\cite{Gonen_2011,Aliakbarpour_2017}, and $\mathrm{ELRS}$/$\mathrm{ERS}$ oriented $k$-clique bound and $3$-regular $\Omega(m)$ lower bound~\cite{Eden_2017,Eden_2020}); and \texttt{CompressedIndexing} ($\mathrm{BLRSSW}$ $O(\log N)$ heavy-path access~\cite{Bille_2015}, Ganardi, Je\.z, and Lohrey $O(g)$-size/$O(\log N)$-depth balancing~\cite{Ganardi_2021}, $\mathrm{HLR}$/$\mathrm{BHHILR}$ $\mathrm{LZ78}$ $\Theta((n/\log n)^{2/3})$ + unary guard, $\mathrm{BISECTION}$, and $\mathrm{RePair}$ binary lower bounds~\cite{Hucke_2016,Bannai_2021}, Verbin--Yu asymmetric $\LSD$ $\Omega((\log N)/(\log\log N))$ word-$\mathrm{RAM}$ and unconditional $\SLP$ lower bounds with $N \le w$ packing escape~\cite{Verbin_2013}, P\u{a}tra\c{s}cu--Viola non-systematic rank lower bounds vs.\ P\u{a}tra\c{s}cu word-packed upper bounds~\cite{Patrascu_2008,Patrascu_2010}, and Golynski systematic rank lower bounds~\cite{Golynski_2007}).
+    \end{itemize}
+  \item \emph{Native \id{Lean.collectAxioms} audit and hypothesis isolation (\Cref{sec:audit,sec:bridges}):} Native Lean~4.34.0 \id{CoreM} checking over all $16{,}767$ owned declarations confirms $0$ \texttt{sorry}, $0$ custom axioms, $0$ \texttt{native\_decide}, and $0$ \texttt{maxHeartbeats} overrides, catalogs all $232$ \texttt{noncomputable} items ($15$ \texttt{L0} recursion helpers linked to parent definitions), strictly excludes all $4$ flagged wrappers, and isolates all $16$ Class~B \id{Peano} capstones.
+  \item \emph{Fourteen \id{WantedExt} discharges and repository bridges (\Cref{sec:bridges}):} Eight clusters formally discharge $14$ open \id{WantedExt} files ($22$ obligations: $2$ verbatim name-and-type files, $1$ verbatim-name file with \id{PNP}-local encoding, plus $11$ structural \id{PNP}-local \id{3-SAT} reduction files) in \texttt{facebookresearch/atlas-lean@d2418389}, while the sixteen zero-Mathlib synthesis atlases link into repository barriers~\cite{baker1975relativizations,karp1982turing,kannan1982circuit,razborov1997natural,aaronson2009algebrization,feige1998threshold}.
+  \item \emph{Live-verified prior-art audit (\Cref{sec:related,sec:limitations}):} We verify $229/229$ unique external Lean~4 files across $30$ public repositories via \texttt{raw.githubusercontent.com} ($0$ \texttt{sorry} and $0$ custom axioms across all $207$ non-\id{WantedExt} proof files), tabulate every header-citation omission across all $64$ modules, and distinguish false friends transparently.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.99\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!55,rounded corners=2.4pt,fill=#1,align=center,font=\scriptsize,inner sep=2.8pt},
+  track/.style={draw=black!30,dashed,rounded corners=4pt,inner xsep=4.5pt,inner ysep=5.0pt},
+  arr/.style={-{Stealth[length=4.8pt]},thick,draw=black!60}
+]
+% Track 1 (4 boxes)
+\node[box=blue!8,text width=3.80cm,anchor=north] (t1_1) at (0,0) {\textbf{PandoraBox} (\S\ref{sec:pandora})\\Weitzman, Doval, BC '23, CGTTZ};
+\node[box=blue!8,text width=3.80cm,below=2.8mm of t1_1] (t1_2) {\textbf{PriceOfInfo} (\S\ref{sec:poi})\\Singla, KWW, GJSS, BFLL DAG};
+\node[box=blue!8,text width=3.80cm,below=2.8mm of t1_2] (t1_3) {\textbf{StochProbing} (\S\ref{sec:probing})\\DGV $\le 4$, GN, AN $e/(e{-}1)$, BSZ};
+\node[box=blue!8,text width=3.80cm,below=2.8mm of t1_3] (t1_4) {\textbf{PeerElicit} (\S\ref{sec:peer})\\SAFP, FZ16, \mbox{$U$-Cal}, $f$-MI, DMI};
+
+% Track 2 (4 boxes)
+\node[box=teal!8,text width=3.80cm,anchor=north] (t2_1) at (4.50,0) {\textbf{IterativeRounding} (\S\ref{sec:iterround})\\Jain $1/2$, GGTW, SL15, LNSS};
+\node[box=teal!8,text width=3.80cm,below=2.8mm of t2_1] (t2_2) {\textbf{SantaClaus} (\S\ref{sec:santaclaus})\\BS06, AFS12, JR17, EKS $7/4$};
+\node[box=teal!8,text width=3.80cm,below=2.8mm of t2_2] (t2_3) {\textbf{SpeedScaling} (\S\ref{sec:speed})\\YDS95, BKP07 Thermal, BCP13};
+\node[box=teal!8,text width=3.80cm,below=2.8mm of t2_3] (t2_4) {\textbf{MaxWeightBackpressure} (\S\ref{sec:maxweight})\\MWM, TE92, Foster, Dai95, LK91};
+
+% Track 3 (5 boxes)
+\node[box=orange!9,text width=3.80cm,anchor=north] (t3_1) at (9.00,0) {\textbf{OnlineFL} (\S\ref{sec:onlinefl})\\Meyerson $8$, Fotakis $\HST$ \& Incr.};
+\node[box=orange!9,text width=3.80cm,below=1.8mm of t3_1] (t3_2) {\textbf{MetricKMedian} (\S\ref{sec:kmedian})\\KH79, CGTS, JV/JMS, Arya, LS};
+\node[box=orange!9,text width=3.80cm,below=1.8mm of t3_2] (t3_3) {\textbf{HierClustering} (\S\ref{sec:hierclust})\\Dasgupta, MW17, CC17, CKMM};
+\node[box=orange!9,text width=3.80cm,below=1.8mm of t3_3] (t3_4) {\textbf{UltrametricFit} (\S\ref{sec:ultra})\\FKW, KM/WCT, ABFPT, CDKPT};
+\node[box=orange!9,text width=3.80cm,below=1.8mm of t3_4] (t3_5) {\textbf{CorrClust} (\S\ref{sec:corrclust})\\BBC04, ACN08, CMSY, CGW/DEFI};
+
+% Track 4 (3 boxes)
+\node[box=violet!8,text width=3.80cm,anchor=north] (t4_1) at (13.50,0) {\textbf{ConstrainedMNL} (\S\ref{sec:mnl})\\Sumida TU, DGZ, RSS, AAGZ};
+\node[box=violet!8,text width=3.80cm,below=3.8mm of t4_1] (t4_2) {\textbf{SublinearGraph} (\S\ref{sec:subgraph})\\Feige, GR08, ABGPRY, ERS20};
+\node[box=violet!8,text width=3.80cm,below=3.8mm of t4_2] (t4_3) {\textbf{CompressedIndexing} (\S\ref{sec:compidx})\\GJL21, HLR/RePair, VY13, PV10};
+
+\begin{scope}[on background layer]
+  \node[track,fill=blue!2,fit=(t1_1)(t1_4),label={[font=\scriptsize\bfseries,align=center,yshift=2pt]above:Track 1 ($4$c/$16$m)\\Search \& Elicitation}] (tr1) {};
+  \node[track,fill=teal!2,fit=(t2_1)(t2_4),label={[font=\scriptsize\bfseries,align=center,yshift=2pt]above:Track 2 ($4$c/$16$m)\\Network, Sched \& Queue}] (tr2) {};
+  \node[track,fill=orange!2,fit=(t3_1)(t3_5),label={[font=\scriptsize\bfseries,align=center,yshift=2pt]above:Track 3 ($5$c/$20$m)\\Clustering \& Metrics}] (tr3) {};
+  \node[track,fill=violet!2,fit=(t4_1)(t4_3),label={[font=\scriptsize\bfseries,align=center,yshift=2pt]above:Track 4 ($3$c/$12$m)\\MNL, Sublinear \& Index}] (tr4) {};
+\end{scope}
+
+\node[box=gray!10,text width=17.2cm,anchor=north] (bridge) at (6.75,-7.25) {%
+  \textbf{Cross-Module Synthesis, \id{WantedExt} Discharges, \& Hypothesis Isolation Layer (\S\ref{sec:audit}, \S\ref{sec:bridges})}\\[2pt]
+  \texttt{WantedExt}: $14$ files / $22$ specs discharged ($2$ verb., $1$ name/loc., $11$ struct.); $8$ nearby non-discharged noted\\
+  Shared Anchors: Submodular $\CRS$, Murota Fenchel, \id{UnitFlow}, Rothvo\ss{} $\mathrm{EF}$, $\SSEH$/$\UGC$/$\PLS$, Three Complexity Barriers\\
+  Hygiene: $0$ \texttt{sorry}, $0$ custom axioms, $4$ capstones excluded, $16$ Class~B \id{Peano} decls isolated ($12$ optional + $4$ excluded)
+};
+
+\draw[arr] (tr1.south) -- (tr1.south |- bridge.north);
+\draw[arr] (tr2.south) -- (tr2.south |- bridge.north);
+\draw[arr] (tr3.south) -- (tr3.south |- bridge.north);
+\draw[arr] (tr4.south) -- (tr4.south |- bridge.north);
+\end{tikzpicture}
+}
+\caption{Architecture of the $16$-cluster ($64$-module) Lean~4.34.0 development across four thematic tracks feeding into zero-direct-Mathlib synthesis atlases, \id{WantedExt} specification discharges, and cross-domain repository bridges.}
+\label{fig:arch}
+\end{figure}
+
+\section{Architecture, Native \texttt{CoreM} Audit, and Scope Hygiene}
+\label{sec:audit}
+
+\subsection{Four-Module Cluster Architecture}
+Each of the $16$ clusters inside \id{PNP/} consists of three core mathematical modules (problem structures, relaxation polytopes, potential functions, decision trees, or queueing kernels alongside proved bounds and kernel-checked witnesses) and a fourth synthesis atlas module. All $16$ synthesis atlases plus $4$ core modules ($20/64 = 31.25\%$) carry zero direct \id{Mathlib.*} imports. Every technical claim in this paper maps one-to-one to a verified Lean declaration name and exact keyword declaration line (\texttt{sL}) in the companion \texttt{ARTIFACT\_MAP.md}.
+
+\subsection{Native \texttt{Lean.collectAxioms} Audit Methodology}
+All counts in \Cref{tab:cluster_metrics} were collected directly in Lean~4.34.0 \id{CoreM} over the precompiled \texttt{.olean} binaries ($391{,}957{,}232$ bytes / $373.80$~MiB, pinned to \texttt{joshlf/pnp@50ba57e5} with zero source drift across all $64$ files) using native \id{Lean.collectAxioms} and \id{Lean.isNoncomputable}. Deduplicating ownership by \id{env.getModuleIdxFor?} yields $16{,}767$ owned declarations equal to raw \id{moduleData.constNames} ($0$ cross-module duplicates). Across all $64$ files ($118{,}710$ POSIX \texttt{wc -l} physical lines, $99{,}457$ logical lines, every file ending with a newline), the native kernel audit verifies:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Soundness hygiene:} $0$ \id{sorryAx}, $0$ custom axioms (every closure is a subset of \id{propext}, \id{Quot.sound}, and \id{Classical.choice}), $0$ \id{native_decide} calls, and $0$ \id{maxHeartbeats} overrides.
+  \item \textbf{Axiom distribution:} $2{,}539$ owned declarations ($15.14\%$) have empty axiom closure \texttt{\#[]}, $7{,}771$ ($46.35\%$) are choice-free, and $8{,}996$ ($53.65\%$) use \id{Classical.choice}.
+  \item \textbf{Computability:} $16{,}535$ owned declarations ($98.62\%$) are computable under \id{!Lean.isNoncomputable}, and $30/64$ modules ($46.88\%$)---including all $4$ modules in each of \texttt{OnlineFL}, \texttt{HierClustering}, \texttt{SublinearGraph}, and \texttt{CompressedIndexing}---are $100\%$ computable.
+\end{itemize}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\begin{longtable}{@{}lrrrrrrrrrrr@{}}
+\caption{Native Lean~4.34.0 \id{CoreM} metrics across all $16$ clusters ($64$ modules, pinned to \texttt{joshlf/pnp@50ba57e5}, $0$ \texttt{sorry}, $0$ custom axioms, $0$ \texttt{native\_decide}, $0$ \texttt{maxHeartbeats}). Columns: physical/\texttt{wc -l} lines (\texttt{LoC}), logical LoC (\texttt{LLoC}), owned declarations (\texttt{Owned} $= \text{raw}$), exported declarations (\texttt{Exp.}), empty-axiom \texttt{\#[]}, choice-free (\texttt{CF}), uses-choice (\texttt{Ch}), computable (\texttt{Comp.}), \texttt{noncomputable} (\texttt{exp/priv}), zero-Mathlib modules (\texttt{ZM}), and \texttt{.olean} size in MiB.}
+\label{tab:cluster_metrics}\\
+\toprule
+Cluster / Track & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endfirsthead
+\toprule
+Cluster / Track & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endhead
+\midrule
+\multicolumn{12}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{PandoraBox}             &  6,250 &  4,973 & 1,180 & 1,095 & 423 &   682 &   498 & 1,150 & 30 (30/0)  & 2/4  & 14.91 \\
+\texttt{PriceOfInfo}            &  7,186 &  5,966 &   924 &   806 &  28 &   223 &   701 &   885 & 39 (38/1)  & 1/4  & 14.06 \\
+\texttt{StochProbing}           &  7,725 &  6,533 &   941 &   900 & 140 &   287 &   654 &   922 & 19 (19/0)  & 1/4  & 18.10 \\
+\texttt{PeerElicit}             &  3,933 &  3,018 &   451 &   451 &   5 &    85 &   366 &   433 & 18 (18/0)  & 1/4  &  9.52 \\
+\midrule
+\emph{Track 1 ($4$c/$16$m)}     & \emph{25,094} & \emph{20,490} & \emph{3,496} & \emph{3,252} & \emph{596} & \emph{1,277} & \emph{2,219} & \emph{3,390} & \emph{106 (105/1)} & \emph{5/16} & \emph{56.59} \\
+\midrule
+\texttt{IterativeRounding}      & 10,997 &  9,607 & 1,736 & 1,710 & 176 &   641 & 1,095 & 1,733 &  3 (3/0)   & 2/4  & 39.97 \\
+\texttt{SantaClaus}             &  5,413 &  4,185 & 1,044 & 1,029 & 177 &   387 &   657 & 1,043 &  1 (1/0)   & 2/4  & 13.29 \\
+\texttt{SpeedScaling}           &  8,220 &  6,898 &   931 &   810 &  20 &   204 &   727 &   888 & 43 (40/3)  & 1/4  & 19.01 \\
+\texttt{MaxWeightBackpressure}  &  3,285 &  2,448 &   343 &   263 &  25 &   106 &   237 &   332 & 11 (10/1)  & 1/4  &  7.39 \\
+\midrule
+\emph{Track 2 ($4$c/$16$m)}     & \emph{27,915} & \emph{23,138} & \emph{4,054} & \emph{3,812} & \emph{398} & \emph{1,338} & \emph{2,716} & \emph{3,996} & \emph{58 (54/4)} & \emph{6/16} & \emph{79.65} \\
+\midrule
+\texttt{OnlineFL}               &  7,282 &  6,064 &   768 &   711 &  44 &   246 &   522 &   768 &  0 (0/0)   & 1/4  & 15.77 \\
+\texttt{MetricKMedian}          &  7,343 &  6,204 & 1,022 &   874 & 177 &   582 &   440 & 1,020 &  2 (2/0)   & 1/4  & 21.46 \\
+\texttt{HierClustering}         &  8,549 &  7,321 & 1,175 &   846 & 308 &   686 &   489 & 1,175 &  0 (0/0)   & 1/4  & 29.51 \\
+\texttt{UltrametricFit}         &  9,381 &  8,257 & 1,065 &   739 & 131 &   580 &   485 & 1,040 & 25 (25/0)  & 1/4  & 37.82 \\
+\texttt{CorrClust}              & 11,546 & 10,069 & 1,362 & 1,203 & 198 &   446 &   916 & 1,337 & 25 (25/0)  & 1/4  & 71.15 \\
+\midrule
+\emph{Track 3 ($5$c/$20$m)}     & \emph{44,101} & \emph{37,915} & \emph{5,392} & \emph{4,373} & \emph{858} & \emph{2,540} & \emph{2,852} & \emph{5,340} & \emph{52 (52/0)} & \emph{5/20} & \emph{175.72} \\
+\midrule
+\texttt{ConstrainedMNL}         &  4,520 &  3,582 &   344 &   311 &  34 &   152 &   192 &   328 & 16 (16/0)  & 1/4  &  9.94 \\
+\texttt{SublinearGraph}         &  4,989 &  3,919 &   863 &   852 & 138 &   339 &   524 &   863 &  0 (0/0)   & 2/4  & 10.52 \\
+\texttt{CompressedIndexing}     & 12,091 & 10,413 & 2,618 & 2,458 & 515 & 2,125 &   493 & 2,618 &  0 (0/0)   & 1/4  & 41.37 \\
+\midrule
+\emph{Track 4 ($3$c/$12$m)}     & \emph{21,600} & \emph{17,914} & \emph{3,825} & \emph{3,621} & \emph{687} & \emph{2,616} & \emph{1,209} & \emph{3,809} & \emph{16 (16/0)} & \emph{4/12} & \emph{61.84} \\
+\midrule
+\textbf{Total ($16$c/$64$m)}    & \textbf{118,710} & \textbf{99,457} & \textbf{16,767} & \textbf{15,058} & \textbf{2,539} & \textbf{7,771} & \textbf{8,996} & \textbf{16,535} & \textbf{232 (227/5)} & \textbf{20/64} & \textbf{373.80} \\
+\end{longtable}
+\end{center}
+
+\subsection{Inventory of All 232 \texttt{noncomputable} Declarations}
+Across the $34/64$ modules containing any noncomputable definition, exactly $232$ declarations ($227$ exported, $5$ private) trigger \id{Lean.isNoncomputable}, summarized in \Cref{tab:noncomp} and listed line-by-line in \texttt{ARTIFACT\_MAP.md} \S3. Fifteen exported entries occur at compiler line \texttt{L0} as compiler-generated well-founded or structural recursion auxiliaries (\id{._unary} or \id{._unsafe_rec}) tied to noncomputable real-valued Bellman or expectation definitions in \id{DovalNonObligatoryPandoraTwoThresholdCore} (\id{obligOPT}, L513; \id{nonObligOPT}, L659; \id{nonObligOPTUnconstrained}, L816), \id{SinglaPriceOfInformationFrugalCore} (\id{frugalPandoraAux}, L214), \id{KWWCappedSurrogateAndDutchSearchCore} (\id{bellmanVal}, L951; \id{dutchSearchAux}, L1165), \id{MarkovianAndOnlinePandoraPoITheorem} (\id{MarkovArm.armVal}, L127; \id{markovFullRunExpect}, L568; \id{markovFrugalAux}, L909), \id{DeanGoemansVondrakStochasticKnapsackCore} (\id{StochKnapsack.attempted}, L314; \id{StochKnapsack.fitted}, L323; \id{StochKnapsack.reward}, L332), \id{GuptaNagarajanOuterInnerProbingCRSCore} (\id{nonAdapOrderTreeAux}, L480), and \id{AilonCharikar11HierPivotLpUltrametricCore} (\id{hierPivotExpCost}, L413; \id{lpPivotExpCost}, L1671). Discrete combinatorial definitions and \id{decide} witnesses remain $98.62\%$ computable.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.1pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{6.8cm}c>{\raggedright\arraybackslash}p{4.6cm}@{}}
+\caption{Summary of all $232$ \texttt{noncomputable} declarations ($227$ exported incl.\ $15$ \texttt{L0} compiler helpers, $5$ private) across the $34/64$ modules with non-zero counts ($30/64$ modules are $100\%$ computable).}
+\label{tab:noncomp}\\
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations \& Cause \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations \& Cause \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{PandoraBox} & \id{WeitzmanPandoraReservationIndexCore} & 14 (14/0) & \id{ObligatoryTree.claimedVal} (L905), \id{acceptedBox} (L910), \id{expectedUtility} (L930); $\R$ \id{sSup}/indices \\
+\texttt{PandoraBox} & \id{DovalNonObligatoryPandoraTwoThresholdCore} & 7 (7/0) & \id{obligOPT} (L513), \id{nonObligOPT} (L659) + $3$ \texttt{L0} \id{._unary} helpers; $\R$ Bellman DP \\
+\texttt{PandoraBox} & \id{NonObligatoryPandoraPTASAndNPHardnessTheorem} & 9 (9/0) & \id{committingVal} (L506), \id{backupPointwiseBench} (L575), \id{gridRoundDown} (L1246); $\R$ DP/rounding \\
+\texttt{PriceOfInfo} & \id{SinglaPriceOfInformationFrugalCore} & 8 (7/1) & \id{FrugalAlg.run} (L176), \id{mk3WitnessBoxes} (L1116) + \texttt{L0} \id{frugalPandoraAux._unary}; $\R$/choice \\
+\texttt{PriceOfInfo} & \id{KWWCappedSurrogateAndDutchSearchCore} & 10 (10/0) & \id{PandoraBox.aboveCapInd} (L374), \id{bellmanVal} (L951) + $2$ \texttt{L0} helpers; $\R$ Bellman/search \\
+\texttt{PriceOfInfo} & \id{MarkovianAndOnlinePandoraPoITheorem} & 12 (12/0) & \id{MarkovArm.armVal} (L127), \id{markovFrugalAux} (L909) + $3$ \texttt{L0} helpers; $\R$ Markov indices \\
+\texttt{PriceOfInfo} & \id{PrecedencePandoraTreeVsDAGHardnessAtlas} & 9 (9/0) & \id{bfllSiblingBox} (L466), \id{orDagSeqUtility} (L676), \id{bfllRedReward} (L1069); $\R$ utility \\
+\texttt{StochProbing} & \id{DeanGoemansVondrakStochasticKnapsackCore} & 12 (12/0) & \id{StochKnapsack.expectReward} (L499), \id{rawLPBlowupInst} (L730) + $3$ \texttt{L0} helpers; $\R$/choice \\
+\texttt{StochProbing} & \id{GuptaNagarajanOuterInnerProbingCRSCore} & 4 (4/0) & \id{nonAdapOrderTree} (L493), \id{witness76Inst} (L2258) + \texttt{L0} helper; $\R$ expectations \\
+\texttt{StochProbing} & \id{AsadpourNazerzadehSubmodularMatroidGapTheorem} & 2 (2/0) & \id{vondrakMaxCoverInst} (L1249), \id{witness2924Inst} (L2202); $\R$-valued probing instances \\
+\texttt{StochProbing} & \id{PrefixClosedSubmodularProbingAdaptivityAtlas} & 1 (1/0) & \id{witness8315Inst} (L667); $\R$-valued multi-value probing witness \\
+\texttt{PeerElicit} & \id{MultiTaskCorrelatedAgreementCore} & 4 (4/0) & \id{signScoreMatrix} (L268), \id{sym3Law} (L754), \id{rank2Singular3Law} (L888); $\R$ signal laws \\
+\texttt{PeerElicit} & \id{ElicitationComplexityHierarchyCore} & 8 (8/0) & \id{fzScore} (L431), \id{fzScoreHalf} (L436), \id{baryWeight} (L836); $\R$ elicitation scores \\
+\texttt{PeerElicit} & \id{MutualInfoAndDMIPeerPredCore} & 6 (6/0) & \id{sym3Bipartite} (L423), \id{stochChannelK26} (L432), \id{dmi2UniformNoiseMat} (L914); $\R$ kernels \\
+\texttt{IterativeRounding} & \id{JainSkewSupermodularUncrossingCore} & 2 (2/0) & \id{laminarChildren} (L915), \id{jainNodeTokens} (L1194); \id{Classical.choice} \\
+\texttt{IterativeRounding} & \id{SinghLauBoundedDegreeTreeCore} & 1 (1/0) & \id{interCrossCount} (L271); \id{Finset.filter}/\id{Classical.choice} \\
+\texttt{SantaClaus} & \id{GraphBalancingAndSchedulingHardnessAtlas} & 1 (1/0) & \id{eks14Orient} (L434); \id{Classical.dec} edge orientation \\
+\texttt{SpeedScaling} & \id{YDSCriticalIntervalSpeedScalingCore} & 16 (13/3) & \id{avrSchedule} (L1743), \id{rightMaxFn} (L1895), private \id{refineInstance} (L2386); $\R$ powers \\
+\texttt{SpeedScaling} & \id{BKPOptimalAvailableAndThermalDualityCore} & 21 (21/0) & \id{oaStaircaseSpeed} (L949), \id{oaStaircaseRemWork} (L953), \id{oaStaircaseOAEnergy} (L1025); $\R$ \\
+\texttt{SpeedScaling} & \id{EnergyPlusFlowTimeAmortizedCore} & 6 (6/0) & \id{bcpPotential} (L349), \id{srptLargeJobSlowdown} (L1178), \id{fifoLargeJobSlowdown} (L1184); $\R$ \\
+\texttt{MaxWeightBackpressure} & \id{BackpressureMaxWeightLyapunovCore} & 5 (4/1) & \id{bpAlloc} (L309), \id{markovLiftKernel} (L499), \id{stepMean} (L570); \id{MeasureTheory.Kernel} \\
+\texttt{MaxWeightBackpressure} & \id{FluidStabilityAndReentrantInstabilityTheorem} & 6 (6/0) & \id{lkWork1} (L467), \id{lkWork2} (L472), \id{lbfsLyapunov} (L476); $\R$ fluid trajectories \\
+\texttt{MetricKMedian} & \id{JainVazirani01KMedianBiPointCore} & 1 (1/0) & \id{integralToFractionalKMedian} (L266); \id{Classical.choose} assignment \\
+\texttt{MetricKMedian} & \id{Arya04KMedianPSwapLocalityGapCore} & 1 (1/0) & \id{captureMap} (L102); \id{Classical.choose} nearest open center \\
+\texttt{UltrametricFit} & \id{FKW95KM86WCT99LInfVsL1UltrametricCore} & 7 (7/0) & \id{matMax} (L104), \id{slRelax} (L155), \id{fkwOptUltrametric} (L307); $\R$/\id{sSup} min-max paths \\
+\texttt{UltrametricFit} & \id{ABFPT98AdditiveTreeLInf3ApproxAPXCore} & 8 (8/0) & \id{pivotLower} (L162), \id{pivotClamp} (L169), \id{unclampedPivotFit} (L191); $\R$ tree metrics \\
+\texttt{UltrametricFit} & \id{AilonCharikar11HierPivotLpUltrametricCore} & 8 (8/0) & \id{lpErr} (L3310), \id{ac11LogLogFactor} (L3314) + $2$ \texttt{L0} helpers; $\R$ $\ell_p$ costs \\
+\texttt{UltrametricFit} & \id{CDKPT24ConstantFactorL1TreeFitAtlas} & 2 (2/0) & \id{threshDiscrep} (L465), \id{scaleClusterErr} (L607); $\R$ threshold integration \\
+\texttt{CorrClust} & \id{BBC04CorrelationClustNPAndPTASCore} & 7 (7/0) & \id{optDisagree} (L236), \id{truncateSmallClusters} (L2446), \id{crossAgreeCount} (L2816); \id{Fintype} \\
+\texttt{CorrClust} & \id{ACN08KwikClusterAndTriangleLPGapCore} & 6 (6/0) & \id{badTrianglesIn} (L176), \id{lpPivotExp} (L1474), \id{starHalfLP} (L2281); $\R$/\id{Classical.dec} \\
+\texttt{CorrClust} & \id{CMSY15PiecewiseLPRounding206Core} & 8 (8/0) & \id{cmsyC} (L414), \id{cmsyAlpha} (L417), \id{kpLpPivotExp} (L2381); $\R$ rounding curves \\
+\texttt{CorrClust} & \id{CGW05DEFI06GeneralCorrClustMulticutAtlas} & 4 (4/0) & \id{metricBall} (L99), \id{cgwStepCluster} (L241), \id{cgwBallCluster} (L721); $\R$ ball-growing \\
+\texttt{ConstrainedMNL} & \id{MNLHyperplaneSwapAndCardFailureCore} & 10 (10/0) & \id{mnlNoPurchaseProb} (L118), \id{intervalMidpointsGo} (L494), \id{topKPositiveAssortment} (L703); $\R$ \\
+\texttt{ConstrainedMNL} & \id{MNLBanditEpochUCBAndMinimaxLowerCore} & 6 (6/0) & \id{mnlRev} (L223), \id{mnlObsDist} (L684), \id{cwWeights} (L711); $\R$ KL/epoch expectations \\
+\midrule
+\textbf{Total} & \textbf{$34$ modules ($30$ modules $100\%$ computable)} & \textbf{232 (227/5)} & \textbf{$16{,}535 / 16{,}767 = 98.62\%$ of all owned declarations are computable} \\
+\end{longtable}
+\end{center}
+
+\subsection{Strict Exclusion of Four Flagged Wrappers and \texttt{Peano} Isolation}
+\label{sec:hygiene}
+Our \id{CoreM} constant-dependency scan across all $16{,}767$ declarations checked every symbol against unclocked predicates (\id{InPolySigma2}, \id{InPolySigma3}, \id{TimeSpaceDecider}) and \id{AlgorithmicLowerBoundHypothesis}, as well as all references to \id{FFL.FirstOrder.Arithmetic.Peano}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Four strictly excluded terminal wrappers (zero technical claims drawn from them):}
+    (i)~\id{CorrelatedPandoraSetCoverHardnessAtlas.pandora_box_grand_barrier_capstone} (L1614, \id{AlgorithmicLowerBoundHypothesis} + \id{Peano}; replaced by \id{pandora_box_optimal_search_master_atlas} at L1548);
+    (ii)~\id{PrefixClosedSubmodularProbingAdaptivityAtlas.stochastic_probing_grand_barrier_peano_capstone} (L1152, \id{InPolySigma2}, \id{InPolySigma3}, \id{AlgorithmicLowerBoundHypothesis} + \id{Peano}; replaced by \id{stochastic_probing_adaptivity_atlas} at L1128);
+    (iii)~\id{CDKPT24ConstantFactorL1TreeFitAtlas.ultrametric_fit_grand_barrier_peano_capstone} (L1090, \id{InPolySigma2}, \id{InPolySigma3}, \id{AlgorithmicLowerBoundHypothesis} + \id{Peano}; replaced by \id{ultrametric_and_tree_metric_fitting_atlas} at L1044); and
+    (iv)~\id{CGW05DEFI06GeneralCorrClustMulticutAtlas.corr_clust_grand_barrier_capstone} (L2146, \id{AlgorithmicLowerBoundHypothesis} + \id{Peano}; replaced by \id{corr_clust_multicut_atlas} at L2054). Zero declarations reference \id{TimeSpaceDecider}.
+  \item \textbf{Exact \id{Peano} ledger ($16$ Class~B capstones; $0$ Class~A; $0$ in core modules):} Across all $48$ core modules, \id{Peano} never appears, and zero declarations embed hidden Class~A \id{Peano} conjuncts. Inside the $16$ synthesis atlases, \id{Peano} appears strictly in the $16$ terminal Class~B capstones ($4$ strictly excluded above plus $12$ isolated optional capstones enumerated in \texttt{ARTIFACT\_MAP.md} \S5), never required by any algorithmic, polyhedral, or lower-bound result.
+\end{enumerate}
+
+\section{Stochastic Search, Probing, Price of Information, and Elicitation (Track 1)}
+\label{sec:track1}
+
+Track~1 comprises four four-module clusters ($16$ modules, $25{,}094$ physical LoC, $3{,}496$ owned declarations, $56.59$~MiB \texttt{.olean}s) covering optimal Pandora's box search, the Price of Information framework, stochastic probing adaptivity gaps, and peer-prediction / elicitation complexity.
+
+\subsection{Weitzman's Index, Non-Obligatory Inspection, and Correlated Search (\texttt{PandoraBox})}
+\label{sec:pandora}
+
+The \texttt{PandoraBox} cluster ($6{,}250$ LoC, $1{,}180$ owned declarations, $30$ exported \texttt{noncomputable} definitions) spans Weitzman's classical index rule~\cite{Weitzman_1979}, Doval's non-obligatory reversal~\cite{Doval_2018}, two-order optimal structure and $\PTAS$/$\NP$-hardness~\cite{Beyhaghi_2019,Beyhaghi_2023,Fu_2023}, decision-tree $\NP$-completeness~\cite{Hyafil_1976}, and correlated Set-Cover hardness~\cite{Chawla_2020}.
+
+\begin{theorem}[Weitzman Optimality, Doval Trichotomy, Two-Order $\PTAS$, and Decision-Tree/Correlated Barriers]
+\label{thm:pandora}
+Across all four \texttt{PandoraBox} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Weitzman reservation index and exhaustive $244$-tree witness:} On finite-support boxes \id{DiscreteBox} (L85), the unique root $\sigma_i$ of $\E[\max(V_i - \sigma_i, 0)] = c_i$ (\id{weitzman_reservation_price_exists_unique}, L320) amortizes any obligatory tree \id{ObligatoryTree} (L722) to $\E[\max_i \kappa_i]$ with zero exposure loss, proving descending-$\sigma_i$ search globally optimal (\id{weitzman_policy_optimal}, L1450)~\cite{Weitzman_1979}. Exact rational enumeration over all $244$ $3$-box obligatory trees certifies Weitzman $21/4 > 39/8$ (\id{witness_weitzman_244_trees_exact}, L1654).
+  \item \emph{Non-obligatory reversal and fixed-order impossibility:} Formulating lower backup thresholds $\sigma_i^L$ and \id{NonObligatoryTree} (L285), Doval's single-box two-threshold trichotomy (\id{doval_single_box_two_threshold_trichotomy}, L213) underpins a $2$-box rational witness reversing Weitzman order: $811/50 > 16 > 76/5$ (\id{witness_doval_2box_weitzman_reversal}, L996), plus a $3$-box witness showing adaptive optimum $2269/125$ strictly exceeds every fixed order ($2266/125 > 2263/125$, \id{witness_doval_3box_fixed_order_impossibility}, L1309)~\cite{Doval_2018}.
+  \item \emph{Two-order optimality, $4/5$ committing gap, and $\PTAS$/$\NP$-hardness:} Unconstrained non-obligatory search reduces to either obligatory search or a two-order policy with a unique backup box (\id{bc23_two_order_and_unique_backup}, L487)~\cite{Beyhaghi_2023}. Committing policies achieve tight ratio $4/5$ (\id{bc23_committing_four_fifths_bound}, L767) vs.\ $(1 - 1/e)$~\cite{Beyhaghi_2019}; a rounded DP yields a $(1-\varepsilon)$-$\PTAS$ (\id{fll23_ptas_approximation_guarantee}, L1363) paired with an $\NP$-hardness reduction core (\id{fll23_hardness_two_order_certificate_iff}, L1535)~\cite{Fu_2023}.
+  \item \emph{Hyafil--Rivest $\NP$-completeness and correlated hardness:} Unconditional polynomial-size $3\text{-SAT} \le_p \text{DecisionTree}$ (\id{hyafil_rivest76_3sat_to_decision_tree_iff}, L1128) paired with \id{checkHRDecisionTree_eq_true_iff} (L188) discharges \id{DecisionTreeWanted.lean}~\cite{Hyafil_1976}. Assuming $\mathsf{P} \ne \NP$ and \id{DinurSteurerProjGameReduction}, correlated Pandora search rejects $(1-\varepsilon)\ln N$ poly-time approximation (\id{cgttz20_correlated_pandora_ln_n_np_hard}, L1436)~\cite{Chawla_2020}, witnessed by a $6$-scenario marginal failure ($15/2 > 89/12$, L1506) and bundled unconditionally in \id{pandora_box_optimal_search_master_atlas} (L1548).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Price of Information, Dutch Search, Markovian Arms, and Precedence DAGs (\texttt{PriceOfInfo})}
+\label{sec:poi}
+
+The \texttt{PriceOfInfo} cluster ($7{,}186$ LoC, $924$ owned declarations, $39$ \texttt{noncomputable} definitions [$38$ exported, $1$ private]) develops Singla's frugal Price of Information ($\PoI$) reduction~\cite{Singla_2018}, KWW's Bernoulli decomposition~\cite{Kleinberg_2016}, Markovian and online $\PoI$~\cite{Gupta_2019,Esfandiari_2019}, and precedence-constrained Pandora~\cite{Boodaghians_2020,Boodaghians_2023}.
+
+\begin{theorem}[Frugal $\PoI$, Dutch Search, Markovian Bandits, and Out-Tree vs.\ OR-DAG Threshold]
+\label{thm:poi}
+Across all four \texttt{PriceOfInfo} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Singla frugal $\PoI$ and $k$-matroid gap:} Any $\alpha$-approximate frugal marginal-index algorithm lifts to an $\alpha$-approximate non-exposed search policy (\id{singla18_frugal_poi_bound}, L522), giving exact $\PoI = 1$ on matroids (\id{singla18_matroid_poi_eq_one}, L1039) and $\PoI \le k$ on $k$-systems / $k$-matroid intersections (\id{singla18_kmatroid_poi_le_k}, L1085)~\cite{Singla_2018}. On bipartite $P_4$ $2$-matroid intersection, free-info surrogate $23/4$ exceeds optimal search utility $11/2$ ($\PoI = 23/22 > 1$, \id{p4_two_matroid_poi_23_22_witness}, L1542).
+  \item \emph{KWW Bernoulli decomposition and Dutch coordination:} Over \id{SearchPolicy} (L532), descending-price Dutch search is non-exposed and achieves the exact free-information benchmark (\id{kww_dutch_search_exact_optimality}, L1450), contrasted with a $2$-box exposed-loss witness ($4$ vs.\ $3$, \id{kww_two_box_dutch_vs_exposed_witness}, L1511)~\cite{Kleinberg_2016}.
+  \item \emph{Markovian $\PoI$ and online UCB regret:} For terminating multi-stage \id{MarkovArm}s (L109), Gittins-like grades achieve $\PoI = 1$ on matroids (\id{gjss19_markov_matroid_poi_eq_one}, L1485) and $\PoI \le k$ on $k$-systems (\id{gjss19_markov_ksystem_poi_le_k}, L1507)~\cite{Gupta_2019}, while optimistic probe-calibrated UCB attains $\Otilde(\sqrt{nT})$ bandit regret (\id{ehlm19_cumulative_bandit_regret_bound}, L1999)~\cite{Esfandiari_2019}.
+  \item \emph{Out-tree super-node contraction vs.\ OR-DAG $\APX$-hardness:} Under \id{PrecedenceDAG} (L133), monotone out-trees remain optimal (\id{bfll_outtree_monotone_weitzman_optimality}, L267; $\sigma_{01} = 6$ contraction at L504). Shared-sink OR-DAGs fail super-node monotonicity on a $9$-node witness ($333900/3439 > 26100/271$ and $451269/10000 > 4460931/100000$, \id{bfll_shared_sink_dag_supernode_failure}, L723) and satisfy $(3\gamma+1)/4$ $\APX$-hardness assuming $\mathsf{P} \ne \NP$ and \id{BalancedFeigeProjGameReduction} (\id{bfll_or_dag_pandora_apx_np_hard}, L1316)~\cite{Boodaghians_2020,Boodaghians_2023}. (\id{TreePartiallyOrderedKnapsackWanted.lean} is explicitly not discharged.)
+\end{enumerate}
+\end{theorem}
+
+\subsection{Stochastic Probing Adaptivity Gaps (\texttt{StochProbing})}
+\label{sec:probing}
+
+The \texttt{StochProbing} cluster ($7{,}725$ LoC, $941$ owned declarations, $19$ exported \texttt{noncomputable} definitions) formalizes adaptivity gaps for stochastic knapsack~\cite{Dean_2008}, outer/inner matroid probing~\cite{Gupta_2013}, submodular matroid probing~\cite{Asadpour_2016}, and prefix-closed multi-value probing~\cite{Gupta_2015,Gupta_2017,Bradac_2019}.
+
+\begin{theorem}[Adaptivity Gaps: $4$ (Knapsack), $4(k_{\mathrm{out}}+k_{\mathrm{in}})$ ($\CRS$), $e/(e-1)$ (Matroid), and $2$ (Prefix-Closed)]
+\label{thm:probing}
+Across all four \texttt{StochProbing} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Stochastic knapsack $\le 4$ and raw-LP blowup:} Over \id{StochKnapsack} (L104), an effective-value LP guard avoids a $100 \gg 4$ raw-LP blowup (\id{dgv08_raw_lp_blowup_counterexample}, L748) and establishes an unconditional $\le 4$ adaptivity gap (\id{StochKnapsack.dgv08_stochastic_knapsack_adaptivity_gap_le_four}, L1330) alongside a $71/64 > 1$ strict adaptive separation witness (L1640)~\cite{Dean_2008}.
+  \item \emph{Ordered $(b, 1-kb/2)$-$\CRS$ and outer/inner probing:} Over \id{OuterInnerProbingInst} (L110), random permutation mixtures \id{OrderedPermMix} (L1219) induce monotone ordered $k$-matroid $\CRS$ (\id{gn13_ordered_k_matroid_crs_exists}, L1258), giving $2(k_{\mathrm{out}}+k_{\mathrm{in}})$ and $4(k_{\mathrm{out}}+k_{\mathrm{in}})$ adaptivity gaps (\id{gn13_probing_adaptivity_gap_four_k}, L2144) and a $7/6 > 1$ witness (L2529)~\cite{Gupta_2013}.
+  \item \emph{Tight $e/(e-1)$ matroid submodular probing:} Over \id{StochSubmodMatroidInst} (L107), multilinear ODE dominance and matroid pipage rounding achieve $e/(e-1)$ (\id{an16_submodular_matroid_adaptivity_gap}, L1121), proved asymptotically tight (\id{an16_e_div_e_sub_one_tight}, L2011) with $29/24 > 1$ witness (L2333)~\cite{Asadpour_2016}.
+  \item \emph{Prefix-closed multi-value $2 - 2^{-d}$ vs.\ additive $1$:} Over \id{MultiValProbInst} (L116) and \id{MultiValTree} (L122), stem-by-stem tree sampling proves adaptivity gap $\le 2$ (\id{bsz19_gns17_prefix_closed_adaptivity_gap_le_two}, L506) vs.\ exact $1$ for additive objectives (\id{gns16_additive_prefix_closed_gap_one}, L651; $83/15$ witness at L692), matched by the column-coverage DAG family approaching $2$ (\id{bsz19_tight_two_lower_bound}, L943; $9/7$ witness at L795)~\cite{Gupta_2015,Gupta_2017,Bradac_2019} inside the clean atlas \id{stochastic_probing_adaptivity_atlas} (L1128).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Peer Prediction, Elicitation Complexity, and \texorpdfstring{$U$}{U}-Calibration (\texttt{PeerElicit})}
+\label{sec:peer}
+
+The \texttt{PeerElicit} cluster ($3{,}933$ LoC, $451$ owned declarations, $18$ exported \texttt{noncomputable} definitions) mechanizes Correlated Agreement~\cite{Shnayder_2016,Dasgupta_2013}, higher-order elicitability and complexity~\cite{Fissler_2016,Lambert_2008,Frongillo_2020}, $U$-calibration~\cite{kleinberg2023ucalibration}, and information-theoretic peer prediction~\cite{Kong_2019,Kong_2020,Kong_2024}.
+
+\begin{theorem}[Correlated Agreement, Joint $(\VaR_\alpha,\ES_\alpha)$, $U$-Calibration, and $T=2|S|$ $\DMI$]
+\label{thm:peer}
+Across all four \texttt{PeerElicit} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Multi-task Correlated Agreement and endogenous effort:} For general $k$-signal laws \id{JointSignalLaw} (L94), $\CA$ is informed-truthful (\id{safp16_informed_truthfulness}, L351; $729$-pair $3\times 3$ check at L828)~\cite{Shnayder_2016}. Adding endogenous effort makes truthful high effort strictly Bayes--Nash dominant under $c < 2\lambda\Delta_{1,1}$ (\id{dg13_endogenous_effort_strong_truthfulness}, L604)~\cite{Dasgupta_2013}, whereas dropping cross-task penalties collapses truthfulness ($3/5 < 1$ vs.\ $1/5$, \id{c3_fm1_drop_cross_task_collapse_witness}, L926).
+  \item \emph{Fissler--Ziegel joint elicitability and dimension lower bounds:} On \id{FinRealDist} (L116), joint $(\VaR_\alpha, \ES_\alpha)$ is strictly consistent (\id{fisslerZiegel16_joint_strict_consistency}, L482)~\cite{Fissler_2016} while $\ES_\alpha$ alone fails Osband's convex level-set test ($5$ vs.\ $2$ / $6$ vs.\ $27/4$). Four-cell pinwheels fail power diagrams (\id{lps08_pinwheel_not_power_diagram}, L763)~\cite{Lambert_2008}, and $\max_{i \le d} \E[X_i]$ has exact identification complexity $d$ (\id{fk21_maxMean_elic_eq_d}, L1183)~\cite{Frongillo_2020}.
+  \item \emph{$U$-calibration discharge and $\DMI$ dominance:} Theorem \id{swapRegret_bestResponse_le_two_mul_calibrationError} (L1350; tight $4 = 2 \cdot 2$ witness at L1389) directly discharges \id{BestResponseCalibrationWanted.lean}~\cite{kleinberg2023ucalibration}. Using convex $f$-divergences \id{ConvexGenerator} (L92), data processing yields $f$-MI dominant truthfulness (\id{ks19_dominant_truthfulness_fMI}, L370)~\cite{Kong_2019}, and Cauchy--Binet batch determinants yield unbiased $T = 2|S|$ $\DMI$ dominant truthfulness (\id{kong20_dmi_dominant_truthfulness}, L859; $256$-trajectory and $1/4 > 0$ batch-reuse leak at L958, L988)~\cite{Kong_2020,Kong_2024}, synthesized in \id{peer_prediction_elicitation_barrier_atlas} (L296).
+\end{enumerate}
+\end{theorem}
+
+\section{Network Design, Scheduling, Speed Scaling, and Queueing (Track 2)}
+\label{sec:track2}
+
+Track~2 comprises four four-module clusters ($16$ modules, $27{,}915$ physical LoC, $4{,}054$ owned declarations, $79.65$~MiB \texttt{.olean}s) covering iterative LP rounding for network design, Santa Claus / Graph Balancing scheduling, continuous convex speed scaling and thermal duality, and MaxWeight/Backpressure queueing stability.
+
+\subsection{Skew-Supermodular Uncrossing and Degree-Bounded Trees (\texttt{IterativeRounding})}
+\label{sec:iterround}
+
+The \texttt{IterativeRounding} cluster ($10{,}997$ LoC, $1{,}736$ owned declarations, $3$ exported \texttt{noncomputable} definitions, $2/4$ zero-Mathlib modules) mechanizes Jain's iterative rounding~\cite{Jain_2001}, Khuller--Vishkin tree-carving~\cite{Khuller_1994}, $\mathrm{GGTW}$ $k$-$\ECSS$~\cite{Gabow_2008}, Singh--Lau degree-bounded spanning trees~\cite{Singh_2015,Goemans_2006,Furer_1994}, and $\mathrm{LNSS}$ degree-bounded $\SNDP$~\cite{Lau_2009,Lau_2011}.
+
+\begin{theorem}[Laminar Uncrossing, $2$-Approx $\SNDP$, $1+2/k$ $\ECSS$, and $(\OPT_{\LP}, B+1)$ $\MBDST$]
+\label{thm:iterround}
+Across all four \texttt{IterativeRounding} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Jain token counting ($x^*_e \ge 1/2$) and pairwise $\SNDP$:} For undirected graphs \id{UndirEdgeSet} (L96) with \id{IsSkewSupermodular} cuts (L301) and LP points \id{IsCutCoverLPFeasible} (L486), tight-cut uncrossing produces a linearly independent laminar basis of size $\le 2n - 1$ (\id{exists_laminar_tight_basis}, L890). Disjoint token charging proves every nonzero extreme point satisfies $x^*_e \ge 1/2$ for some edge (\id{jain01_fractional_bfs_exists_ge_half}, L1610; tight $C_5$ $8/5$ and $K_5$ $1/3$ witnesses at L1671, L1897), yielding Jain's $2$-approximation for pairwise $\SNDP$ (\id{jain01_sndp_pairwise_two_approx}, L432)~\cite{Jain_2001}.
+  \item \emph{Tree carvings, unweighted $k$-$\ECSS$, and degree-bounded $\MBDST$/$\SNDP$:} \id{TreeCarving} (L449) proves $2(p-1)$ edge lower bounds for $2$-$\ECSS$ (\id{kv94_tree_carving_two_ecss_lower_bound}, L490) and bidirected $2$-approx~\cite{Khuller_1994}; unweighted $k$-$\ECSS$ achieves $(1 + 2/k)$ (\id{ggtw09_unweighted_k_ecss_one_plus_two_div_k}, L757), violated by a weighted $30$-vertex $5$-$\ECSS$ counterexample with $\LP = 5/2$ (\id{weighted_five_ecss_breaks_one_plus_two_div_k}, L1048)~\cite{Gabow_2008}. Singh--Lau's $F$-closed internal-edge uncrossing proves $(\OPT_{\LP}, B+1)$ $\MBDST$ (\id{singhLau15_iterative_relaxation_opt_B_plus_one}, L1134)~\cite{Singh_2015} and $(\OPT_{\LP}, 2B+3)$ $2$-approx degree-bounded $\SNDP$ (\id{lnss09_degree_bounded_sndp_two_twoB_plus_three}, L2314)~\cite{Lau_2009}, paired with the $75$-tree \id{Net+Outer} integrality-gap witness ($\LP = 5, \OPT = 10$, L2850).
+  \item \emph{Four \id{WantedExt} discharges:} Structural $3\text{-SAT} \le_p$ reductions discharge \id{GeneralizedSteinerNetworkWanted.lean} (\id{satisfiable3SAT_iff_gsnFeasible}, L1883), \id{MinimumKEdgeConnectedSubgraphWanted.lean} (\id{satisfiable3SAT_iff_minKEdgeConnFeasible}, L3310), \id{DegreeConstrainedSpanningTreeFixedKWanted.lean} ($K \ge 2$, \id{satisfiable3SAT_iff_dcstFixedKFeasible}, L3243), and \id{DegreeConstrainedSpanningTreeWanted.lean} (\id{satisfiable3SAT_iff_dcstFeasible}, L3493) inside \id{iterative_rounding_and_degree_tree_unconditional_core} (L423).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Santa Claus, Restricted Assignment, and Graph Balancing (\texttt{SantaClaus})}
+\label{sec:santaclaus}
+
+The \texttt{SantaClaus} cluster ($5{,}413$ LoC, $1{,}044$ owned declarations, $1$ exported \texttt{noncomputable} definition, $2/4$ zero-Mathlib modules) treats max-min fair allocation~\cite{Bezakova_2005,Bansal_2006,Haeupler_2011,Asadpour_2012,Pol_ek_2015,Annamalai_2017,Davies_2020}, sub-$2$ restricted assignment~\cite{Lenstra_1990,Svensson_2012,Jansen_2017}, and Graph Balancing~\cite{Ebenlendr_2012,Asahiro_2011}.
+
+\begin{theorem}[Config-LP Gaps, Alternating-Tree Contradictions, Graph Balancing $7/4$, and $3$ Discharges]
+\label{thm:santaclaus}
+Across all four \texttt{SantaClaus} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Basic-LP vs.\ Config-LP $m$-factor separation and constructive $\LLL$:} Formalizing \id{BasicLPSol} (L135) and \id{ConfigLPSol} (L162), Bansal--Sviridenko's instance separates Basic-LP ($m$) from Config-LP and integral optimum ($1$) cleanly (\id{bs06_exact_m_separation}, L599)~\cite{Bansal_2006}. Big/small cluster rounding plus constructive $\LLL$ resampling give constant-factor rounding under bounded dependency degree (\id{hss11_constructive_constant_rounding}, L1038)~\cite{Haeupler_2011}.
+  \item \emph{Blocking contradictions vs.\ explicit non-constructive estimation certificates:} Under hypergraph thin-bundle reductions, any \id{AlternatingTreeState} (L291) admits an augmenting edge at threshold $T/4$ (\id{afs12_augmenting_edge_exists_at_quarter}, L581)~\cite{Asadpour_2012}; Pol\'a\v{c}ek--Svensson exponential depth (L693), Annamalai--Kalaitzis--Svensson lazy layer collapse (\id{aks17_lazy_collapse_steps_bound}, L763)~\cite{Pol_ek_2015,Annamalai_2017}, and matroid max-min embedding (\id{drz20_santa_claus_embeds_in_matroid_maxmin}, L826)~\cite{Davies_2020} refine this ladder. For restricted assignment, \id{restrictedGap_exact_separation} (L510) proves the $2 - 1/m$ Basic-LP gap, while \id{AFS12NonConstructiveGapCert} (L612) and \id{ConfigLPNonConstructiveMakespanCert} (L677) explicitly tag $\mathrm{AFS}$ $1/4$, Svensson $33/17$ (\id{svensson12_configLP_gap_33_17}, L697), and Jansen--Rohwedder $11/6$ (\id{jr17_configLP_gap_11_6}, L711) as \texttt{nonConstructiveConfigLPEstimation} witnesses paired with blocking contradictions~\cite{Svensson_2012,Jansen_2017}.
+  \item \emph{Graph Balancing $7/4$ rounding and $3$ \id{WantedExt} discharges:} \id{GBStarLPSol} (L194) yields exact $3/2$ gap witness (\id{gbSimpleGap4_exact_three_halves}, L292) and constructive $7/4$ forest/free-edge rounding (\id{eks14_starLP_seven_fourths_rounding}, L469)~\cite{Ebenlendr_2012}. Three structural $3\text{-SAT}$ reductions discharge \id{SantaClausWanted.lean} (\id{dfl82_bd05_santa_claus_np_complete_reduction}, L833), \id{UnrelatedMachinesMakespanTwoWanted.lean} (\id{lst90_thm5_unrelated_makespan_two_np_complete_reduction}, L1440), and \id{GraphBalancingMakespanTwoWanted.lean} (\id{eks14_amo11_graph_balancing_makespan_two_np_complete_reduction}, L2597)~\cite{Deuermeyer_1982,Lenstra_1990,Asahiro_2011,Garey_1978} in \id{santaclaus_configlp_and_scheduling_atlas} (L2694).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Dynamic Speed Scaling, Thermal Duality, and Energy-Plus-Flow (\texttt{SpeedScaling})}
+\label{sec:speed}
+
+The \texttt{SpeedScaling} cluster ($8{,}220$ LoC, $931$ owned declarations, $43$ \texttt{noncomputable} definitions [$40$ exported, $3$ private]) formalizes convex $P(s) = s^\alpha$ ($\alpha > 1$) speed scaling~\cite{Yao_1995,Albers_2012}, Newtonian thermal duality~\cite{Bansal_2007}, and amortized energy-plus-flow schedules~\cite{Albers_2007,Bansal_2009,Andrew_2010,Bansal_2013}.
+
+\begin{theorem}[YDS KKT Optimality, BKP Thermal Pareto Separation, and HDF Energy-Plus-Flow]
+\label{thm:speed}
+Across all four \texttt{SpeedScaling} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{YDS contraction and parallel migration:} Over \id{SpeedInstance} (L369), \id{FeasibleSchedule} (L391), and \id{DualCert} (L431), Legendre--Fenchel strong duality certifies unique optimal schedules via critical-interval contraction (\id{yds_exists_optimal_schedule}, L1376), discrete two-sided maximal inequalities prove $\AVR$'s $2^{\alpha-1}\alpha^\alpha$ ratio (\id{avr_competitive_ratio_bound}, L2414)~\cite{Yao_1995}, and migratory vs.\ non-migratory parallel speeds separate at $9/2 < 5$ ($\alpha = 2$, \id{ams14_migratory_vs_nonmigratory_gap}, L2969)~\cite{Albers_2012} alongside an $\alpha = 1/2$ bang-bang counterexample (L3202).
+  \item \emph{OA tight $\alpha^\alpha$, BKP ratio, and thermal separation:} Using \id{OAOnlineTrace} (L840), $\OA$ achieves tight $\alpha^\alpha$ competitive ratio (\id{oa_competitive_ratio_tight_all_alpha}, L1144), while $\BKP$ attains $2(\alpha/(\alpha-1))^\alpha e^\alpha$ (\id{bkp_online_competitive_ratio_bound}, L2313; unscaled $c = 9/10$ miss at L1376). Newtonian cooling Duhamel duality (\id{ThermalDualCert}, L2533) proves Pareto separation between total energy ($49/2 < 25$) and peak temperature ($343/16 > 21$, \id{energy_vs_temperature_pareto_separation}, L2724)~\cite{Bansal_2007}.
+  \item \emph{Energy-plus-flow and fairness trilemma:} Over \id{ConvexPower} (L80) and \id{AmortizedTrajectory} (L815), horizontal layer-cake potentials prove $2$-competitive fractional and $(3+\varepsilon)$-competitive integral $\HDF$ (\id{bcp13_integral_hdf_three_plus_eps}, L1058)~\cite{Bansal_2009,Bansal_2013}, contrasting fixed-speed $\Omega(\sqrt{w})$ blowup ($401/40 > 10$, L1156)~\cite{Albers_2007} and the $\SRPT$/$\FIFO$ optimality--fairness--robustness trilemma (\id{alw10_optimality_fairness_trilemma}, L1437)~\cite{Andrew_2010}, synthesized in \id{dynamic_speed_scaling_and_energy_delay_unconditional_atlas} (L433).
+\end{enumerate}
+\end{theorem}
+
+\subsection{MaxWeight Crossbar, Backpressure, Foster Recurrence, and Reentrant Instability (\texttt{MaxWeightBackpressure})}
+\label{sec:maxweight}
+
+The \texttt{MaxWeightBackpressure} cluster ($3{,}285$ LoC, $343$ owned declarations, $11$ \texttt{noncomputable} definitions [$10$ exported, $1$ private]) covers switch throughput~\cite{McKeown_1999,Karol_1987}, multicommodity Backpressure~\cite{Tassiulas_1992}, Foster recurrence~\cite{Foster_1953}, and reentrant fluid models~\cite{Dai_1995,Lu_1991,Bramson_1994}.
+
+\begin{theorem}[MWM Throughput, Exact Foster Recurrence, and Subcritical FIFO Explosions]
+\label{thm:maxweight}
+Across all four \texttt{MaxWeightBackpressure} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Crossbar MWM vs.\ HoL $\FIFO$ and maximal starvation:} Via Birkhoff--von Neumann decomposition, $\MWM$ stabilizes every strictly admissible crossbar rate matrix (\id{mmaw99_mwm_quadratic_lyapunov_drift}, L302)~\cite{McKeown_1999}, whereas $2\times 2$ HoL $\FIFO$ saturates at $3/4$ (\id{khm87_hol_n2_exact_three_fourths}, L410)~\cite{Karol_1987} and an explicit $3\times 3$ subcritical ($\rho_{\mathrm{port}} \le 4/5$) maximal matching loses $2/15$ drift while $\MWM$ stabilizes it (\id{starve3x3_fluid_drift_two_fifteenths}, L560; L629).
+  \item \emph{Backpressure Lyapunov drift and verbatim \id{FosterRecurrenceWanted} discharge:} For any \id{MulticommodityNetwork} (L90) in the strict interior of $\Lambda$, Backpressure achieves negative quadratic Lyapunov drift (\id{tassiulas_ephremides_92_backpressure_quadratic_drift}, L349; $2$-hop $-5$ vs.\ naive $+3$ at L1571)~\cite{Tassiulas_1992}. Section~3 proves \id{foster_recurrent} (L1150) verbatim matching \id{FosterRecurrenceWanted.lean}~\cite{Foster_1953} and derives recurrence directly from quadratic drift (\id{quadratic_lyapunov_drift_implies_foster_recurrent}, L1437).
+  \item \emph{Dai fluid stability vs.\ Lu--Kumar and Bramson instabilities:} Fluid-limit contraction yields multiplicative Foster drift (\id{dai95_fluid_stability_implies_multiplicative_foster_drift}, L172)~\cite{Dai_1995}, juxtaposed against subcritical Lu--Kumar priority blowup ($\rho_1 = \rho_2 = 7/10$, $(5/4)^k$, L379 vs.\ $\LBFS$ $3/7$ drain at L427)~\cite{Lu_1991} and Bramson $\FIFO$ growth ($\rho = 9/10$, $(21/20)^{17} > 2.292$, \id{bramson94_fifo_17step_explosion}, L557)~\cite{Bramson_1994}, unified in \id{maxweight_backpressure_and_fluid_stability_unconditional_core} (L262).
+\end{enumerate}
+\end{theorem}
+
+\section{Online Clustering, Metric Fitting, and Correlation Clustering (Track 3)}
+\label{sec:track3}
+
+Track~3 comprises five four-module clusters ($20$ modules, $44{,}101$ physical LoC, $5{,}392$ owned declarations, $175.72$~MiB \texttt{.olean}s, $100\%$ computable across \texttt{OnlineFL} and \texttt{HierClustering}) covering online facility location, metric $k$-median, hierarchical clustering, ultrametric/tree fitting, and correlation clustering.
+
+\subsection{Online Facility Location Thresholds (\texttt{OnlineFL})}
+\label{sec:onlinefl}
+
+The \texttt{OnlineFL} cluster ($7{,}282$ LoC, $768$ owned declarations, $100\%$ computable) formalizes randomized and deterministic online facility location~\cite{Meyerson_2001,Anagnostopoulos_2004,Fotakis_2007_ratio,Fotakis_2007_primal_dual}, $\HST$ lower bounds~\cite{Fotakis_2007_ratio}, and incremental clustering~\cite{Fotakis_2006}.
+
+\begin{theorem}[Meyerson $8$-Approx, Deterministic Primal-Dual, $\Omega(\log n/\log\log n)$ LB, Incremental Merging]
+\label{thm:onlinefl}
+Across all four \texttt{OnlineFL} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Meyerson adversarial vs.\ random-order:} Over \id{MetricData} (L117) and \id{OptClustering} (L682), Meyerson achieves $(2\lceil\log_2 n\rceil + 8)$ adversarial competitive ratio (L975) and $8$-approximation under uniform random arrival (\id{meyerson01_random_order_eight_competitive}, L1918), strictly separating randomized $< 5/4$ from deterministic $51/2$ (\id{meyerson01_sub_five_fourths_vs_naive_51_halves}, L2087) and verifying $9/10$ on $T_{3,2}$ (L2257)~\cite{Meyerson_2001}.
+  \item \emph{Deterministic hierarchical and primal-dual online $\UFL$:} Given a \id{HierarchicalPartition} (L111), $\mathrm{ABUVH}$ attains $O(\log n)$ deterministic ratio (L1400)~\cite{Anagnostopoulos_2004}, and \id{Fotakis07Inv} (L1703) generalizes to non-uniform facility costs at $(4H_n + 2)$ (\id{fotakis07_nonuniform_primal_dual_competitive}, L2345)~\cite{Fotakis_2007_primal_dual}.
+  \item \emph{Yao minimax $\HST$ lower bound and incremental merging:} Exact DP over $T_{3,2}$ yields value $27$ (\id{fotakis08_t32_exact_dp_27}, L1214), lifting to $\Omega(\log n/\log\log n)$ randomized competitive lower bounds (\id{fotakis08_omega_log_over_loglog}, L1436)~\cite{Fotakis_2007_ratio}, contrasted with incremental facility merging at $5\cdot\OPT$ (\id{fotakis06_add_merge_five_competitive}, L1709) and $6\cdot\OPT$ monotone coarsening (L1923)~\cite{Fotakis_2006} inside \id{online_facility_location_unconditional_atlas} (L304).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Metric \texorpdfstring{$k$}{k}-Median Polytopes, Local Search, and Bi-Point Rounding (\texttt{MetricKMedian})}
+\label{sec:kmedian}
+
+The \texttt{MetricKMedian} cluster ($7{,}343$ LoC, $1{,}022$ owned declarations, $2$ exported \texttt{noncomputable} definitions) treats exact tree DP~\cite{Kariv_1979}, LP rounding~\cite{Charikar_2002}, bi-point $\LMP$ rounding~\cite{Jain_2002}, $p$-swap local search~\cite{Arya_2004}, and oracle-parameterized pseudo-approximation~\cite{Charikar_2012,Li_2016,Byrka_2017}.
+
+\begin{theorem}[Tree DP, CGTS $20/3$, $1+2/e$ Threshold, $p$-Swap $3+2/p$, and Bi-Point Hierarchy]
+\label{thm:kmedian}
+Across all four \texttt{MetricKMedian} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Tree DP vs.\ greedy unboundedness and standard LP gaps:} Over \id{KMedianInstance} (L113) and \id{FractionalKMedianSolution} (L224), Kariv--Hakimi tree DP is proved exact (\id{kariv_hakimi_79_tree_dp_exact}, L1279)~\cite{Kariv_1979} while greedy fails arbitrarily~\cite{Cornuejols_1977}. Under demand-consolidation and star-rounding witnesses, $\mathrm{CGTS}$ gives $20/3$ LP rounding (\id{cgts02_six_two_thirds_lp_rounding}, L1659), $(k+1)$-star $2k/(k+1) \to 2$ LP gap (L1827)~\cite{Charikar_2002}, and $\{1,3\}$ bipartite convergence to $1 + 2/e \in (1.735758882, 1.735758883)$ (\id{one_plus_two_div_e_enclosure}, L2200).
+  \item \emph{Bi-point $(1,\alpha)$-$\LMP$ rounding and $1+2/e$ Set-Cover threshold:} From \id{BiPointSolution} (L2301), finite averaging yields $6$-approx from $(1,3)$-$\LMP$ (L2741) and $4$-approx from $(1,2)$-$\LMP$ (L2762), paired with the Set-Cover $1+2/e$ reduction (\id{jms02_set_cover_bipartite_kmedian_threshold}, L2985)~\cite{Jain_2002}. (\id{KFacilityLocationWanted.lean} is referenced only as an open external spec and is not discharged.)
+  \item \emph{Local search $3+2/p$ and pseudo-approximation:} Arya et al.'s $p$-swap proof yields $3+2/p$ (\id{arya04_pswap_three_plus_two_div_p}, L291), separating $\R^1$ $\ell_1$ ($2\times$ at $D=2$ vs.\ $-2$ break at $D=3$) from Floyd--Warshall bipartite $3\times$ tightness (\id{arya04_R1_vs_bipartite_graph_separation}, L2978)~\cite{Arya_2004}. Given paired-bundle/star-rounding oracle hypotheses, Module~3 verifies $13/4$ (L298), $1+\sqrt{3}+\varepsilon$ (\id{liSvensson16_one_plus_sqrt3_plus_eps_theorem}, L695), and $2.675+\varepsilon$ (L786)~\cite{Charikar_2012,Li_2016,Byrka_2017} inside \id{metric_kmedian_bipoint_and_swap_unconditional_atlas} (L311).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Dasgupta Objectives, Average Linkage, and \texorpdfstring{$\SSEH$}{SSEH} Barriers (\texttt{HierClustering})}
+\label{sec:hierclust}
+
+The \texttt{HierClustering} cluster ($8{,}549$ LoC, $1{,}175$ owned declarations, $100\%$ computable) mechanizes Dasgupta's objective~\cite{Dasgupta_2016}, Moseley--Wang's dual revenue~\cite{moseley2017approximation,moseley2023approximation}, sparsest-cut and $\SSEH$ hardness~\cite{Charikar_2017}, and admissible dissimilarity/SDP improvements~\cite{Cohen_addad_2019,Charikar_2019}.
+
+\begin{theorem}[Dasgupta $\NP$-Completeness, Moseley--Wang $1/3$, $\mathrm{CKMM}$ $2/3$, and $\mathrm{CCN}$ SDP Improvement]
+\label{thm:hierclust}
+Across all four \texttt{HierClustering} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Dendrogram refinement and Dasgupta $\NP$-completeness:} On binary trees \id{Dendrogram} (L90), binary refinement reduces Dasgupta cost (L448), unit cliques stay invariant at $(n^3-n)/3$ (L998), and computable verification plus $3\text{-SAT} \le_p$ MaxCut reduction (\id{dasgupta16_3sat_np_complete_discharge}, L2496) structurally discharge \id{DasguptaHierarchicalClusteringWanted.lean}~\cite{Dasgupta_2016}.
+  \item \emph{Average linkage $1/3$, $2$-means $O(n^{-1/2})$ collapse, and sparsest cut:} On \id{SimGraph} (L81), uniform random permutations achieve exact $1/3$ expected revenue (L473), every maximal average-linkage tree achieves $1/3$ (\id{mw17_average_linkage_one_third}, L1200; tight $0.3419$ witness at L1271), and bisecting $2$-means collapses at $O(n^{-1/2})$ (L1996)~\cite{moseley2017approximation,moseley2023approximation}. Recursive $\alpha$-sparsest cuts achieve $(27/4)\alpha \le 8\alpha$ (\id{cc17_sparsest_cut_lossless_approx}, L554), while \id{CC17SSEReductionSchema} (L1089) transfers $\SSEH$ to non-$O(1)$ approximability (L1103)~\cite{Charikar_2017}.
+  \item \emph{Admissible uniqueness and $\mathrm{SDP}$ beating $1/3$:} $\mathrm{CKMM}$ characterizes admissible size functions uniquely up to affine scaling (L745) and proves $2/3$ dissimilarity average linkage (L812; $0.6800$ witness at L1866)~\cite{Cohen_addad_2019}, while any $\beta$-$\mathrm{SDP}$ balanced-cut oracle strictly beats $1/3$ similarity and $2/3$ dissimilarity (\id{ccn19_sdp_strictly_beats_one_third_sim}, L2243; L2365)~\cite{Charikar_2019} in \id{hierarchical_clustering_objective_atlas} (L2529).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Ultrametric and Additive Tree-Metric Fitting (\texttt{UltrametricFit})}
+\label{sec:ultra}
+
+The \texttt{UltrametricFit} cluster ($9{,}381$ LoC, $1{,}065$ owned declarations, $25$ exported \texttt{noncomputable} definitions) covers $\ell_\infty$ ultrametric/additive fitting~\cite{Farach_1995,Agarwala_1998}, two $\NP$-completeness discharges~\cite{Krivanek_1986,Wu_1999}, Ailon--Charikar $\ell_p$ bounds~\cite{Ailon_2011}, and constant-factor $\ell_1$ reductions~\cite{Cohen_Addad_2022,Cohen_Addad_2024}.
+
+\begin{theorem}[$\mathrm{FKW}$ Half-Shift, $2$ Discharges, $\mathrm{ABFPT}$ $3$-Approx/$7/6$-$\APX$, and $\mathrm{CDKPT}$ $\ell_1$ Reduction]
+\label{thm:ultra}
+Across all four \texttt{UltrametricFit} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{$\mathrm{FKW}$ $\ell_\infty$ optimality and $\mathrm{KM}$/$\mathrm{WCT}$ $\NP$-completeness:} Subdominant single-linkage half-shift is $\ell_\infty$-optimal (\id{fkw95_halfShift_optimal}, L316)~\cite{Farach_1995}, contrasting with a $4$-point $\ell_1$ vs.\ $\ell_\infty$ separation (L479). Two explicit $3\text{-SAT}$ reductions structurally discharge \id{HierarchicalTreeClusteringWanted.lean} (\id{reduce3SATToHTC_iff}, L2666)~\cite{Krivanek_1986} and \id{MinimumUltrametricTreeWanted.lean} (\id{reduce3SATToMUT_iff}, L3465)~\cite{Wu_1999}.
+  \item \emph{Additive tree $3$-approximation and $7/6 > 9/8$ $\APX$-hardness:} Pivot transformation with bilateral clamping gives an additive tree $\ell_\infty$ $3$-approximation (\id{abfpt98Fit_three_approx}, L305), tight against non-metric unclamped failure (L443) and $7/6 > 9/8$ $\APX$-hardness (\id{abfpt98_apx_hardness_gap}, L1349)~\cite{Agarwala_1998}.
+  \item \emph{Ailon--Charikar $\ell_p$ vs.\ $\mathrm{CDKPT}$ deterministic $2\times$ $\ell_1$ reduction:} \id{HierPivot} ($M+2$, \id{hierPivot_comb_approx_ultrametric}, L933; positive $(M+1)$ variant at \id{hierPivot_positive_M_plus_1_approx}, L949) and LP-guided \id{HierPivot} ($M+3/2$, \id{lpPivot_M_plus_three_halves_approx}, L2059) combine with ball carving to yield $O((\log n \log\log n)^{1/p})$ $\ell_p$ ultrametric fitting (\id{ac11_lp_ultrametric_approx}, L3332)~\cite{Ailon_2011}. Conversely, \id{CDKPT} reduces $\ell_1$ tree fitting to oracle ultrametric fitting (\id{cdkpt24_l1_tree_to_ultrametric_reduction}, L242) with deterministic $2\times$ laminar scale overhead (\id{cdkpt24_deterministic_laminar_2x_overhead}, L637) beating Ailon--Charikar asymptotically (L963)~\cite{Cohen_Addad_2022,Cohen_Addad_2024} in \id{ultrametric_and_tree_metric_fitting_atlas} (L1044).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Correlation Clustering and Multicut Equivalence (\texttt{CorrClust})}
+\label{sec:corrclust}
+
+The \texttt{CorrClust} cluster ($11{,}546$ LoC, $1{,}362$ owned declarations, $25$ exported \texttt{noncomputable} definitions) spans complete-graph $\NP$/$\PTAS$~\cite{Bansal_2004}, $\mathrm{ACN}$ LP-pivot rounding and Cluster-LP~\cite{Ailon_2008}, $< 2.06$ piecewise rounding~\cite{Chawla_2015}, and general-graph ball-growing and Multicut equivalence~\cite{Charikar_2005,Demaine_2006}.
+
+\begin{theorem}[BBC Pinwheel Discharge, ACN $2.5$, CMSY $< 2.06$, and CGW/DEFI Multicut Equivalence]
+\label{thm:corrclust}
+Across all four \texttt{CorrClust} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Verbatim-name \id{CorrelationClusteringWanted} discharge and Max-Agree $\PTAS$:} Proving conservation laws and $K_{2,2}$-free $21$-vertex pinwheel gadget soundness yields computable verifier \id{correlationClustering_mem_NP} (L515) and \id{satDec_polyManyOneRed_correlationClustering} (L2392), matching the theorem names of \id{CorrelationClusteringWanted.lean} over \id{PNP}-local graph and formula encodings, paired with block-sampling Max-Agree $\PTAS$ (L3152) and Min-Disagree non-$\PTAS$ separation (L3398)~\cite{Bansal_2004}.
+  \item \emph{ACN KwikCluster $3$, LP-pivot $2.5$, and $+$-star vs.\ Cluster LP:} Over \id{PairwiseLPFeasible} (L87), KwikCluster attains $3$-approx (\id{acn08_kwikCluster_three_approx}, L856; tight $3 - 6/n$ witness at L1291) and product-measure LP-pivot attains $2.5$ (\id{acn08_lp_pivot_five_halves_approx}, L2120)~\cite{Ailon_2008}, while $+$-star $K_{1,n-1}$ separates pairwise LP ($2 - 2/(n-1)$, L2479) from exact \id{ClusterLPFeasible} (L2493; \id{starGraph_clusterLP_exact}, L2513).
+  \item \emph{$\mathrm{CMSY}$ $< 2.06$ and $\mathrm{CGW}$/$\mathrm{DEFI}$ general-graph Multicut equivalence:} A pure-integer $4$-variable polynomial reflection engine certifies $< 2.06$ LP rounding on complete graphs (\id{cmsy15_lp_pivot_206_approx}, L2234) and $3$-approx on complete $k$-partite graphs (L2962)~\cite{Chawla_2015}. For general graphs, deterministic ball-growing achieves $4$-approx (\id{cgw05_deterministic_ball_four_approx}, L852) paired with $\APX$-hardness (L1361)~\cite{Charikar_2005} and bidirectional approximation-preserving equivalence between \id{WeightedCorrClust} (L1420) and \id{MulticutInst} (L1444; \id{defi06_bidirectional_corrClust_multicut_equivalence}, L2012)~\cite{Demaine_2006} in \id{corr_clust_multicut_atlas} (L2054).
+\end{enumerate}
+\end{theorem}
+
+\section{Assortment, Sublinear Graph Counting, and Compressed Indexing (Track 4)}
+\label{sec:track4}
+
+Track~4 comprises three four-module clusters ($12$ modules, $21{,}600$ physical LoC, $3{,}825$ owned declarations, $61.84$~MiB \texttt{.olean}s, $100\%$ computable across \texttt{SublinearGraph} and \texttt{CompressedIndexing}) covering constrained Multinomial Logit assortment optimization, sublinear graph estimation, and compressed grammar/rank indexing.
+
+\subsection{Totally Unimodular MNL, Knapsack \texorpdfstring{$\FPTAS$}{FPTAS}, and \texorpdfstring{$\MNL$}{MNL}-Bandits (\texttt{ConstrainedMNL})}
+\label{sec:mnl}
+
+The \texttt{ConstrainedMNL} cluster ($4{,}520$ LoC, $344$ owned declarations, $16$ exported \texttt{noncomputable} definitions) formalizes Charnes--Cooper $\mathrm{TU}$-$\LP$ integrality~\cite{Sumida_2021}, knapsack $\NP$-hardness and $\FPTAS$~\cite{Desir_2022}, cardinality hyperplane swaps~\cite{Rusmevichientong_2010,Saure_2013}, and $\MNL$-bandit minimax bounds~\cite{Agrawal_2019,Chen_2018}.
+
+\begin{theorem}[TU-LP Zero Gap, Knapsack $\FPTAS$, $O(N^2)$ Swaps, and $\Thetatilde(\sqrt{NT})$ $\MNL$-Bandit]
+\label{thm:mnl}
+Across all four \texttt{ConstrainedMNL} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Charnes--Cooper $\mathrm{TU}$-$\LP$ vs.\ knapsack $\NP$-hardness and $\FPTAS$:} Under totally unimodular matrices, basic Charnes--Cooper LP solutions invert bijectively to integral assortments (\id{sumida21_cc_basic_solution_is_binary}, L320) with $0$-gap revenue-utility optimality (L548)~\cite{Sumida_2021}. Over \id{KnapsackMNLInstance} (L566), $2$-Partition reduces to single-knapsack $\MNL$ (\id{dgz22_two_partition_to_knapsack_mnl_hardness}, L600), basic LP suffers a $5/6$ gap approaching $1/2$ (L694, L753), and scaled DP yields a computable $\FPTAS$ (\id{dgz22_knapsack_mnl_fptas}, L1241)~\cite{Desir_2022}.
+  \item \emph{Cardinality swaps and dynamic learning separation:} A $3$-item witness proves revenue-ordered assortments fail under cardinality $K = 2$ ($40/7 > 58/11$ by $34/77$, \id{rss10_card_ro_failure_witness}, L271); exact enumeration over $\le N(N+1)/2 + 1$ hyperplane swap intervals optimizes static cardinality $\MNL$ (\id{rss10_static_card_mnl_exact_trajectory}, L871) while dynamic $\mathrm{SZ}$ $O(N\log T)$ improves on $\mathrm{RSS}$ $O(N^2\log^2 T)$ (L1153)~\cite{Rusmevichientong_2010,Saure_2013}.
+  \item \emph{$\MNL$-Bandit $\Otilde(\sqrt{NT})$ vs.\ $\Omega(\sqrt{NT})$ tight minimax frontier:} Geometric-epoch optimistic $\UCB$ achieves $\Otilde(\sqrt{NT})$ regret under epoch-budget hypotheses (\id{aagz19_mnl_bandit_sqrt_NT_upper_bound}, L450)~\cite{Agrawal_2019}, matched unconditionally by Chen--Wang's $K$-independent $\Omega(\sqrt{NT})$ lower bound (\id{chen_wang18_mnl_bandit_k_independent_lb}, L1028) vs.\ $\Omega(\sqrt{NT/K})$ (\id{aagz19_disjoint_block_sqrt_NT_div_K_lb}, L1448; $K=N$ zero-regret guard at L1478)~\cite{Chen_2018} in \id{constrained_mnl_choice_and_bandit_atlas} (L312).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Sublinear Degree, Star Moment, and Clique Estimation (\texttt{SublinearGraph})}
+\label{sec:subgraph}
+
+The \texttt{SublinearGraph} cluster ($4{,}989$ LoC, $863$ owned declarations, $100\%$ computable, $2/4$ zero-Mathlib modules) establishes tight query-model separations across degree estimation~\cite{Feige_2006,Goldreich_2008}, $s$-star counting~\cite{Gonen_2011,Aliakbarpour_2017}, and $k$-clique counting~\cite{Eden_2017,Eden_2020}.
+
+\begin{theorem}[Feige $2$ vs.\ GR $1+\varepsilon$, Star Moment-Variance Inequality, and Clique Pair-Query Bounds]
+\label{thm:subgraph}
+Across all four \texttt{SublinearGraph} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Degree-only $2-o(1)$ barrier vs.\ random-neighbor $1+\varepsilon$ collapse:} On \id{FinGraph} (L86), Feige's truncated mean yields $(2+\varepsilon)$-approx (L761) while Yao minimax between $M_k$ and $K_{1,2k}$ forces $\Omega(n)$ queries below $2$ (\id{feige06_two_minus_o1_degree_only_lower_bound}, L1216)~\cite{Feige_2006}. Neighbor queries recover $(1+\varepsilon)$ in $O(\sqrt{n/\bar{d}})$ vs.\ matching hidden-clique $\Omega(\sqrt{n/\bar{d}})$ lower bound (L1397, L1768)~\cite{Goldreich_2008}.
+  \item \emph{Exact $s$-star moment-variance inequality and edge queries:} Degree-only star estimation requires $\Omega(n)$ queries (L426)~\cite{Gonen_2011}. Random edge sampling yields the exact rational moment-variance bound $(s!)\,(\mathrm{secondMoment})^s \le (2m)^s \nu_s^{2s-1}$ (\id{abgpry18_exact_moment_variance_inequality}, L737; $K_{1,12} \sqcup K_6$ witness at L1237) and matching $\Omega(m/\nu_s^{1/s})$ lower bound (L1009)~\cite{Aliakbarpour_2017}.
+  \item \emph{Oriented $k$-clique sampling and $3$-regular pair-query separation:} Canonical degree-tie orientation proves the arboricity-bounded second-moment inequality (\id{ers20_oriented_estimator_second_moment_bound}, L719), paired with $3$-regular $\Omega(m)$ lower bounds (L1095) and pair-query separation between $K_{3,3} \sqcup K_{3,3}$ and $3K_4$ (L1260)~\cite{Eden_2017,Eden_2020} in \id{sublinear_graph_moment_and_clique_theorem} (L355).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Grammar Balancing, LZ78/RePair Gaps, and Succinct Cell-Probe Rank Bounds (\texttt{CompressedIndexing})}
+\label{sec:compidx}
+
+The \texttt{CompressedIndexing} cluster ($12{,}091$ LoC, $2{,}618$ owned declarations, $100\%$ computable) formalizes heavy-path and balanced straight-line programs~\cite{Bille_2015,Ganardi_2021}, grammar approximation lower bounds~\cite{Hucke_2016,Bannai_2021}, word-$\mathrm{RAM}$ $\SLP$ cell-probe lower bounds~\cite{Verbin_2013}, and succinct rank/select tradeoffs~\cite{Golynski_2007,Patrascu_2008,Patrascu_2010}.
+
+\begin{theorem}[Balanced $\SLP$s, $\mathrm{LZ78}$/$\mathrm{RePair}$ Gaps, $\LSD$ Cell-Probe Bounds, and Succinct Rank Tradeoffs]
+\label{thm:compidx}
+Across all four \texttt{CompressedIndexing} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{$\mathrm{BLRSSW}$ $O(\log N)$ access and $\mathrm{GJL}$ switch-budget / spine balancing:} Over acyclic Chomsky-normal \id{SLP}s (L110), heavy-path lookup accesses arbitrary indices correctly in $\le \log_2 N + 1$ jumps (\id{blrssw15_heavyPathAccess_correct}, L1126; L1181)~\cite{Bille_2015}. Assuming a preferred-path partition (\id{pathLengths.sum} $\le g$) alongside $\le 2\log_2 N$ off-path switches and weighted depth hypotheses, telescoping switch accounting preserves $O(g)$ rules and $O(\log N)$ depth (\id{gjl21_telescoping_dag_balance_theorem}, L2114); \id{balanceHeavySpineSLP_correct} (L2246) compiles a single heavy spine assuming logarithmic off-spine child depth while \id{gjl21_eliminates_rytter03_log_blowup} (L2266) separates linear scaling from Rytter's $\log(N/g)$ blowup~\cite{Ganardi_2021}.
+  \item \emph{$\mathrm{LZ78}$, $\mathrm{BISECTION}$, and $\mathrm{RePair}$ approximation lower bounds:} Disjoint-substring $\SLP$ lower bounds (L2799) establish tight $\mathrm{LZ78}$ $\Theta((n/\log n)^{2/3})$ approximation (\id{hlr16_lz78_two_thirds_upper_bound}, L437; \id{hlr16_lz78_two_thirds_lower_bound}, L1064) guarded by unary $a^n$ $\Theta(\sqrt{n}/\log n)$ (\id{bhhilr21_unary_lz78_sqrt_guard}, L373), binary $\mathrm{BISECTION}$ $\Theta(\sqrt{n/\log n})$ (L1476, L1947), and binary $\mathrm{RePair}$ $\Omega(\log n/\log\log n)$ (\id{bhhilr21_repair_binary_log_over_loglog_lb}, L3305)~\cite{Hucke_2016,Bannai_2021}.
+  \item \emph{Verbin--Yu $\LSD$ lower bound and $w \ge N$ packing dichotomy:} Under \id{WordSizeThetaLogN} (L1624), asymmetric lopsided set-disjointness yields $\Omega((\log N)/(\log\log N))$ randomized cell-probe lower bounds for word-$\mathrm{RAM}$ $\SLP$ random access (\id{vy13_unconditional_slp_succinctDS_lb}, L2497), contrasted explicitly with a $1$-cell, $1$-probe packing construction when $N \le w$ (\id{vy13_word_size_guard_dichotomy}, L2591)~\cite{Verbin_2013}.
+  \item \emph{P\u{a}tra\c{s}cu--Viola non-systematic rank vs.\ P\u{a}tra\c{s}cu/Golynski:} For non-systematic \id{bitRank}, $1$-probe structures require redundancy $n \le 4(w+33)r + w + 32$ (\id{pv10_nonsystematic_bitRank_one_probe_lb}, L1129; $0$-redundancy impossible at L584; multi-probe cut bound at L1016)~\cite{Patrascu_2010}, contrasting constructive word-packed upper bounds (\id{patrascu08_word_packed_rank_ub}, L1402)~\cite{Patrascu_2008} and Golynski's systematic $(mw)\log_2(w/2+1) \le 128wt(r+1)$ lower bound (\id{golynski07_word_packed_systematic_rank_lb}, L1883)~\cite{Golynski_2007} in \id{compressed_indexing_and_succinct_rank_unconditional_atlas} (L2492).
+\end{enumerate}
+\end{theorem}
+
+\section{Cross-Module Bridges, \texttt{WantedExt} Discharges, and Hypothesis Isolation}
+\label{sec:bridges}
+
+\subsection{Fourteen Discharged \texttt{atlas-lean} \texttt{WantedExt} Files (22 Obligations)}
+Eight clusters discharge $14$ open \id{WantedExt} specification files ($22$ \id{theorem_wanted} obligations) in \texttt{facebookresearch/atlas-lean@d2418389}~\cite{meta2026atlas} (\Cref{tab:wanted}). Two files ($2$ obligations) match both theorem name and exact Lean type signature (\id{BestResponseCalibrationWanted.lean} and \id{FosterRecurrenceWanted.lean}); one file ($2$ obligations) matches verbatim theorem names (\id{correlationClustering_mem_NP} and \id{satDec_polyManyOneRed_correlationClustering}) over \id{PNP}-local graph and \id{Formula} encodings of \id{CorrelationClusteringWanted.lean} outside bitstring \id{Cslib.Complexity} types; and $11$ files ($18$ obligations) formalize computable $\NP$ verifiers and polynomial-time $3\text{-SAT}$ reductions using \id{PNP}-local problem encodings and \id{Formula3SAT} definitions without directly importing \texttt{atlas-lean}. By contrast, $8$ nearby \id{WantedExt} files are explicitly \emph{not} discharged: \id{TreePartiallyOrderedKnapsackWanted.lean} (explicitly noted at \id{PrecedencePandoraTreeVsDAGHardnessAtlas} L52), \id{KFacilityLocationWanted.lean} (cited only as an open external spec in \id{JainVazirani01KMedianBiPointCore} L98 and \id{MetricKMedianBiPointAndSwapTheorem} L94), plus \id{KMedianWanted.lean}, \id{MultiCutWanted.lean}, \id{MultiwayCutWanted.lean}, \id{FacilityLocationWanted.lean}, \id{MetricFacilityLocationWanted.lean}, and \id{PartiallyOrderedKnapsackWanted.lean}.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{1.9pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{6.30cm}cc>{\raggedright\arraybackslash}p{4.25cm}@{}}
+\caption{All $14$ \texttt{atlas-lean@d2418389} \id{WantedExt} files ($22$ obligations) discharged across eight clusters ($2$ verbatim name+type, $1$ verbatim name with \id{PNP}-local encoding, $11$ structural \id{PNP}-local \id{3-SAT} reductions).}
+\label{tab:wanted}\\
+\toprule
+Cluster & External \id{WantedExt} File (\texttt{d2418389}) & Specs & Mode & Discharging Declaration(s) (\texttt{sL}) \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & External \id{WantedExt} File (\texttt{d2418389}) & Specs & Mode & Discharging Declaration(s) (\texttt{sL}) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{PandoraBox} & \id{DecisionTreeWanted.lean} [$121$~L] & 2 & Struct. & \id{checkHRDecisionTree_eq_true_iff} (L188), \id{hyafil_rivest76_3sat_to_decision_tree_iff} (L1128) \\
+\texttt{PeerElicit} & \id{BestResponseCalibrationWanted.lean} [$43$~L] & 1 & Verb. & \id{swapRegret_bestResponse_le_two_mul_calibrationError} (L1350) \\
+\texttt{IterativeRounding} & \id{GeneralizedSteinerNetworkWanted.lean} [$90$~L] & 1 & Struct. & \id{reduce3SATToGSN_wellFormed_and_poly} (L1827), \id{satisfiable3SAT_iff_gsnFeasible} (L1883) \\
+\texttt{IterativeRounding} & \id{MinimumKEdgeConnectedSubgraphWanted.lean} [$85$~L] & 2 & Struct. & \id{reduce3SATToMinKEdgeConn_wellFormed_and_poly} (L3200), \id{satisfiable3SAT_iff_minKEdgeConnFeasible} (L3310) \\
+\texttt{IterativeRounding} & \id{DegreeConstrainedSpanningTreeWanted.lean} [$101$~L] & 2 & Struct. & \id{satisfiable3SAT_iff_dcstFeasible} (L3493) \\
+\texttt{IterativeRounding} & \id{DegreeConstrainedSpanningTreeFixedKWanted.lean} [$95$~L] & 2 & Struct. & \id{reduce3SATToDCSTFixedK_wellFormed_and_poly} (L3195), \id{satisfiable3SAT_iff_dcstFixedKFeasible} (L3243) \\
+\texttt{SantaClaus} & \id{SantaClausWanted.lean} [$100$~L] & 1 & Struct. & \id{dfl82_bd05_santa_claus_np_complete_reduction} (L833) \\
+\texttt{SantaClaus} & \id{UnrelatedMachinesMakespanTwoWanted.lean} [$73$~L] & 2 & Struct. & \id{lst90_thm5_unrelated_makespan_two_np_complete_reduction} (L1440) \\
+\texttt{SantaClaus} & \id{GraphBalancingMakespanTwoWanted.lean} [$69$~L] & 1 & Struct. & \id{eks14_amo11_graph_balancing_makespan_two_np_complete_reduction} (L2597) \\
+\texttt{MaxWeightBackpressure} & \id{FosterRecurrenceWanted.lean} [$45$~L] & 1 & Verb. & \id{foster_recurrent} (L1150) \\
+\texttt{HierClustering} & \id{DasguptaHierarchicalClusteringWanted.lean} [$115$~L] & 2 & Struct. & \id{dasgupta_mem_NP_iff} (L282), \id{dasgupta16_3sat_np_complete_discharge} (L2496) \\
+\texttt{UltrametricFit} & \id{HierarchicalTreeClusteringWanted.lean} [$70$~L] & 1 & Struct. & \id{hierarchicalTreeClustering_in_NP} (L1079), \id{reduce3SATToHTC_iff} (L2666) \\
+\texttt{UltrametricFit} & \id{MinimumUltrametricTreeWanted.lean} [$86$~L] & 2 & Struct. & \id{minimumUltrametricTree_in_NP} (L2829), \id{reduce3SATToMUT_iff} (L3465) \\
+\texttt{CorrClust} & \id{CorrelationClusteringWanted.lean} [$109$~L] & 2 & Name/Loc. & \id{correlationClustering_mem_NP} (L515), \id{satDec_polyManyOneRed_correlationClustering} (L2392) \\
+\midrule
+\textbf{Total} & \textbf{$14$ \texttt{WantedExt} files} & \textbf{22} & \textbf{2V/1N/11S} & \textbf{All verified in \id{CoreM} ($0$ \texttt{sorry}, $0$ custom axioms)} \\
+\end{longtable}
+\end{center}
+
+\subsection{Cross-Domain Repository Bridges and Hypothesis Isolation}
+Across the $16$ synthesis atlases, clusters connect directly into shared repository infrastructure in \texttt{joshlf/pnp@50ba57e5}~\cite{liebowfeeser2026pnp}: \texttt{PriceOfInfo} links frugal $\PoI$ into \id{ContentionResolutionSubmodularCore} (\id{poi_vs_submodular_crs_matroid_bridge}, L1456); \texttt{SpeedScaling} bridges continuous Fenchel duality to Murota discrete Fenchel (\id{continuous_vs_murota_discrete_fenchel_bridge}, L200); \texttt{MaxWeightBackpressure} links backpressure routing to \id{UnitFlow} level cuts (L120) and Rothvo\ss{} matching extended-formulation lower bounds (L162); \texttt{HierClustering} connects sparsest-cut trees into \id{KRV09} expander decomposition and $\SSE$ spectral bounds (L2456, L2477); \texttt{ConstrainedMNL} bridges bandits and knapsack Sum-of-Squares ($\mathrm{SoS}$) gaps (L184, L226); and \texttt{CompressedIndexing} bridges $\mathrm{PV10}$ parity vs.\ rank lower bounds (\id{gm07_vs_pv10_nonsystematic_parity_vs_rank_chasm}, L2391), heavy-path vs.\ rake-compress (\id{slp_heavy_path_and_rake_compress_log_depth_bridge}, L2413), and dynamic partial-sum cell-probe bounds (\id{static_compressed_vs_dynamic_partial_sums_cellprobe_bridge}, L2431). Every atlas isolates its unconditional theorems from the $4$ excluded capstones and the $16$ Class~B \id{Peano} syntheses while fencing conditional reductions away from circuit barriers~\cite{baker1975relativizations,karp1982turing,kannan1982circuit,razborov1997natural,aaronson2009algebrization}.
+
+\section{Related Work}
+\label{sec:related}
+
+We audited $30$ public Lean~4 repositories via \texttt{raw.githubusercontent.com} and verified $229/229$ unique external \texttt{.lean} files directly (HTTP~200~OK); all $207$ non-\id{WantedExt} proof files contain $0$ \texttt{sorry} and $0$ custom axioms ($22$ \id{WantedExt} files are open specifications; for \texttt{cslib-frontier}, we audit commit \texttt{4e847cf0}, whereas later HEAD \texttt{e688b504} adds only unrelated cryptography/primality modules). \Cref{tab:related} maps each track onto live-verified Lean~4 and Isabelle/HOL or Coq/Rocq counterparts.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.1pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{8.5cm}>{\raggedright\arraybackslash}p{4.3cm}@{}}
+\caption{Cluster comparison with $30$ live-verified Lean~4 repositories ($229/229$ unique HTTP~200 verified files at pinned commits) and Isabelle/HOL / Coq/Rocq developments. Zero precedence claims are made.}
+\label{tab:related}\\
+\toprule
+Cluster & Live-Verified Lean~4 Prior Art (Pinned Commits) & Isabelle/HOL \& Coq/Rocq \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Live-Verified Lean~4 Prior Art (Pinned Commits) & Isabelle/HOL \& Coq/Rocq \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{PandoraBox} & \texttt{formal-papers@c28811be}~\cite{deepmind2026formalpapers} (\id{ReservationThreshold}, \id{ProphetInequality}, \id{ProphetCascade}, \id{SnellProphet/ExtremalStoppingRules}, \id{ProphetInequalityWald}, \id{SecretaryProblem}); \texttt{atlas-lean@d2418389}~\cite{meta2026atlas} (\id{GittinsIndex}, \id{IidThresholdProphet}, \id{SingleThresholdProphet}, \id{DecisionTreeWanted}); \texttt{TauCeti@f98bd9c3}~\cite{tauceti2026repo} (\id{OptimalStopping/Optimality}, \id{SnellEnvelope}); \texttt{zianyan233}~\cite{zianyan2026pairwiseprophet,zianyan2026conservativeprophet,zianyan2026disappearing,zianyan2026buyback}; \texttt{cslib-frontier@4e847cf0}~\cite{cslibfrontier2026repo} (\id{Prophet}, \id{MultiProphet}, \id{ProphetIID}); false friends: \id{PandoraFormal}~\cite{jiang2026pandoraformal}, \id{pudding}~\cite{pudding2026repo} & Verified stopping and DP patterns~\cite{emann2020verified,schaffeler2023formally} \\
+\texttt{PriceOfInfo} & \texttt{atlas-lean@d2418389} (\id{GittinsIndex}, \id{MatroidSecretary}, \id{SequentialPostedPriceProphet}, \id{SecretaryOptimality}, \id{TreePartiallyOrderedKnapsackWanted}); \texttt{cslib-frontier@4e847cf0} (\id{MatroidProphet}, \id{MatroidSecretary}, \id{ProphetSecretary}, \id{FullInfoSecretary}, \id{TransversalSecretary}); \texttt{formal-papers@c28811be} (\id{ReservationThreshold}, \id{SecretaryProblem}) & Verified greedy matroids~\cite{emann2020verified} \\
+\texttt{StochProbing} & \texttt{formal-papers@c28811be} (\id{MatroidPipageRounding} [$1{,}071$~L], \id{PiecewiseContinuousGreedy}, \id{CorrelationGap/Duality}, \id{AdaptiveSubmodular/Policy}, \id{Truncation}, \id{ReservationThreshold}); \texttt{cslib-frontier@4e847cf0} (\id{ContinuousGreedy}, \id{DoubleGreedy}, \id{PipageRounding}, \id{KnapsackGreedy}, \id{ApproxMatroidGreedy}, \id{Queyranne}, \id{GreedyKnapsack}); \texttt{atlas-lean@d2418389} (\id{CombinatorialAuctionSubmodularity}, \id{SymmetricSubmodular}); \texttt{TauCeti@f98bd9c3} (\id{SubmodularGreedy}, \id{MaxWeightBase}, \id{CutSubmodular}, \id{Knapsack}); \cite{zianyan2026buyback} & Submodular/knapsack approx.~\cite{emann2020verified} \\
+\texttt{PeerElicit} & \texttt{formal-papers@c28811be} (\id{FDivergence/MutualInformation} [$1{,}133$~L], \id{ChainDpiFano}, \id{SavageBregmanBridge}, \id{Bregman/ScoringRule}, \id{Elicitability/*}, \id{BrierScore}, \id{ProperScore/AutoCalibration}, \id{OnlineRegret/SwapRegret}); \texttt{serhatemrecoban/LeanInfoTheory@45100276bd}~\cite{coban2026leaninfotheory} (\id{SemanticBridge/*}); \texttt{cslib-frontier@4e847cf0} (\id{PeerPrediction}, \id{SwapRegret}, \id{SwapRegretDynamics}, \id{MutualInformation*}, \id{Entropy/Submodularity}); \texttt{atlas-lean@d2418389} (\id{CorrelatedAgreement}, \id{BayesianTruthSerum}, \id{PeerPrediction/*}, \id{MutualInformationDPI}, \id{BrierLoss}, \id{ClassificationCalibration}, \id{BestResponseCalibrationWanted}); \texttt{EconCSLib@194edcc9} (\id{PKG25NoFreeLunch/*}); \cite{zianyan2026calibration} & Infotheo divergence/convexity in Coq~\cite{affeldt2020library} \\
+\texttt{IterativeRounding} & \texttt{jtraverso/nash-williams-trees@101e48847a}~\cite{traverso2026nashwilliams} (\id{NashWilliams}, \id{NashWilliamsAux}); \texttt{formal-papers@c28811be} (\id{LaminarRounding}, \id{CutUncrossing}, \id{DirectedSteinerTree}, \id{MetricSteinerTree}, \id{RobustNetworkApprox}); \texttt{TauCeti@f98bd9c3} (\id{Finset/Laminar}, \id{CutSubmodular}); \texttt{atlas-lean@d2418389} (\id{TerminalSteinerMST}, $4$ \id{WantedExt} files); \texttt{cslib-frontier@4e847cf0} (\id{SteinerTree/KMB}, \id{Zelikovsky}) & Flow/graph refinement in Isabelle/HOL~\cite{lammich2017formalizing,emann2020verified} \\
+\texttt{SantaClaus} & \texttt{formal-papers@c28811be} (\id{UnrelatedMachineRounding/Rounding} [$342$~L], \id{MakespanComplexity}, \id{AharoniHaxellMatching}); \texttt{atlas-lean@d2418389} (\id{UnrelatedMachinesRounding} [$188$~L], \id{ListScheduling}, \id{TruthfulScheduling*}, $3$ \id{WantedExt} files); \texttt{cslib-frontier@4e847cf0} (\id{Scheduling/LPT}, \id{IdenticalMachines}, \id{Precedence}); false friend: \id{ainders-l2-makespan-barrier}~\cite{gorting2026ainders}; \cite{zianyan2026onlinesched} & Verified scheduling / allocation~\cite{emann2020verified,caminati2014set} \\
+\texttt{SpeedScaling} & \texttt{TauCeti@f98bd9c3} (\id{KKTMultiplier}); orthogonal false friends: \texttt{gbid/power-down-scheduling@47eaa746}~\cite{gbid2026powerdown} (discrete binary sleep-state \id{PLTR/*}); \texttt{ainders-l2-makespan-barrier@ffcf6a8e}~\cite{gorting2026ainders} ($\ell_2$-norm parallel makespan) & Continuous convex analysis in Coq~\cite{affeldt2020library} \\
+\texttt{MaxWeightBackpressure} & \texttt{formal-papers@c28811be} (\id{ParallelQueue} [$1{,}251$~L], \id{PoissonNetworkFluid}, \id{ParallelLowerBound}, \id{FosterDrift} [$977$~L], \id{StateDependentFoster}, \id{QueueDrift}, \id{HajekDrift}); \texttt{atlas-lean@d2418389} (\id{FosterRecurrence}, \id{FosterRecurrenceWanted}); \texttt{EconCSLib@194edcc9}~\cite{garg2026econcslib} (\id{Queueing/Core}, \id{GPS/Core}, \id{MM1/Stationary}); \texttt{cslib-frontier@4e847cf0} (\id{LyapunovCertificate}); \texttt{TauCeti@f98bd9c3} (\id{MaxWeightBase}) & MDP/Markov drift in Isabelle/HOL~\cite{schaffeler2023formally} \\
+\texttt{OnlineFL} & \texttt{formal-papers@c28811be} (\id{FacilityLocationHardness}, \id{PrimalDualTelescoping}); \texttt{atlas-lean@d2418389} (\id{FacilityLocationLP}, \id{MetricFacilityLocationWanted}); \texttt{cslib-frontier@4e847cf0} (\id{FacilityLocationLowerBound}); \texttt{zianyan233}~\cite{zianyan2026circlefl,zianyan2026euclideanfl} & Verified optimization frameworks~\cite{emann2020verified} \\
+\texttt{MetricKMedian} & \texttt{formal-papers@c28811be} (\id{MetricMedianHardness}, \id{KMedian/Completeness} [$848$~L]); \texttt{atlas-lean@d2418389} (\id{KFacilityLocationWanted}, \id{KMedianWanted}) & Verified metric/location heuristics~\cite{emann2020verified} \\
+\texttt{HierClustering} & \texttt{formal-papers@c28811be} (\id{Hierarchical/Basic}, \id{SingleLinkage} [$1{,}015$~L], \id{CompleteLinkage}, \id{PartitionObjectives}, \id{Clustering/CompetitiveRatio}); \texttt{atlas-lean@d2418389} (\id{UniformSparsestCut}, \id{DasguptaHierarchicalClusteringWanted}) & Classical graph/partition bounds~\cite{emann2020verified} \\
+\texttt{UltrametricFit} & \texttt{formal-papers@c28811be} (\id{SingleLinkage}, \id{TreeMetric/Basic}, \id{Buneman}, \id{SteinerRemoval}, \id{Surgery}); \texttt{atlas-lean@d2418389} (\id{NeighborJoining*}, $2$ \id{WantedExt} files); false friends: \id{ultrametrica}~\cite{othernes2026ultrametrica}, \id{ultrametric-lean}~\cite{qnfo2026ultrametric}, \id{phd-thesis-lean}~\cite{solresol2026phdthesis} & Tree/metric algorithms in Isabelle/HOL~\cite{emann2020verified} \\
+\texttt{CorrClust} & \texttt{formal-papers@c28811be} (\id{CorrelationClustering/Basic}, \id{Preclustering}, \id{Rounding}, \id{Pillars} [$4{,}827$~L, Cluster LP + $2$-approx!], \id{GraphClusteringHardness}, \id{CompetitiveRatio}); \texttt{atlas-lean@d2418389} (\id{CorrelationClusteringWanted}, \id{MultiCutWanted}) & Blossom/cut bounds in Isabelle/HOL~\cite{abdulaziz2026formal,lammich2017formalizing} \\
+\texttt{ConstrainedMNL} & \texttt{formal-papers@c28811be} (\id{MultinomialLogit}, \id{AssortmentOptimization}, \id{NestedAssortmentLP}, \id{DiscreteChoice/Logit}); \texttt{EconCSLib@194edcc9} (\id{LinearProgram}, \id{GameTheory/Choice/Binary}); \texttt{TauCeti@f98bd9c3} (\id{Knapsack}, \id{KKTMultiplier}) & Auction/choice mechanisms~\cite{caminati2014set} \\
+\texttt{SublinearGraph} & \texttt{formal-papers@c28811be} (\id{FeigeSmallDeviation}, \id{SparseTriangleCounting}, \id{SpectralGraph/TriangleCounting}); \texttt{cslib-frontier@4e847cf0} (\id{ExactTriangle/CountPrime}, \id{Splitting}, \id{Witnesses}); \texttt{jtraverso/nash-williams-trees}~\cite{traverso2026nashwilliams}; \texttt{gbid/structured-sampling@7a5cc335}~\cite{gbid2026sampling} & Combinatorial graph bounds~\cite{emann2020verified} \\
+\texttt{CompressedIndexing} & \texttt{cslib-frontier@4e847cf0} (\id{FredmanSaksRandomized} [$2{,}422$~L], \id{CellProbe/InformationTransfer} [$1{,}981$~L], \id{CellProbe/Randomized}, \id{Chronogram}, \id{LempelZiv/*}, \id{Circuit/StraightLine}, \id{SlpCost}, \id{SlpStep}); \texttt{gbid/structured-sampling@7a5cc335}~\cite{gbid2026sampling} (\id{AlignedSampling/*}); \texttt{formal-papers@c28811be} (\id{CellProbe}, \id{StaticCellProbe}, \id{LempelZiv78*}); \texttt{atlas-lean@d2418389} (\id{LZ78*}, \id{RecompressionSoundness}, \id{StraightLine}, \id{CellProbe}); \texttt{verified-pianopir}~\cite{tongji2026pianopir}; \cite{jfri2026wordram,leanprover2026cslib} & Infotheo coding/entropy in Coq~\cite{affeldt2020library} \\
+\end{longtable}
+\end{center}
+
+\paragraph{Key Overlap and Distinction Highlights.}
+\begin{itemize}[leftmargin=1.5em]\raggedright
+  \item \emph{Correlation clustering, pipage rounding, and $f$-MI DPI:} \texttt{google-deepmind/}\linebreak[0]\texttt{formal-papers@c28811be}~\cite{deepmind2026formalpapers} independently mechanizes Cluster-LP rounding and a stronger $2$-approximation for Correlation Clustering across four modules ($4{,}827$~L, $0$ \texttt{sorry}), \id{MatroidPipageRounding.lean} ($1{,}071$~L) alongside \id{PiecewiseContinuousGreedy.lean}, \id{FDivergence/MutualInformation.lean} ($1{,}133$~L, mechanizing \id{fMutualInfo} and $f$-MI DPI), \id{AssortmentOptimization.lean}, \id{NestedAssortmentLP.lean}, and full Lenstra--Shmoys--Tardos $2$-rounding (\id{UnrelatedMachineRounding/Rounding.lean}, matched by \id{atlas-lean}'s \id{UnrelatedMachinesRounding.lean}). Similarly, \texttt{serhatemrecoban/LeanInfoTheory@45100276bd}~\cite{coban2026leaninfotheory} proves KL data-processing and Markov sufficiency, while \texttt{zianyan233} mechanizes disappearing-box policy separations~\cite{zianyan2026disappearing}, buyback prophets~\cite{zianyan2026buyback}, and sequential calibration-truthfulness thresholds~\cite{zianyan2026calibration}.
+  \item \emph{Swap regret, optimal stopping, tree packing, and cell-probe information transfer:} \texttt{cslib-frontier@4e847cf0}~\cite{cslibfrontier2026repo} mechanizes randomized Fredman--Saks cell-probe bounds (\id{FredmanSaksRandomized.lean}, $2{,}422$~L)~\cite{Fredman_1989}, cell-probe information transfer (\id{CellProbe/InformationTransfer.lean}, $1{,}256$~L + $725$~L), \id{SwapRegret.lean}, \id{SwapRegretDynamics.lean}, \id{MutualInformation/DataProcessing.lean}, continuous-greedy/pipage rounding, and Zelikovsky Steiner approximation. \texttt{jtraverso/nash-williams-trees@101e48847a}~\cite{traverso2026nashwilliams} proves Nash--Williams--Tutte tree packing and arboricity, \texttt{gbid/structured-sampling@7a5cc335}~\cite{gbid2026sampling} establishes adaptive prefix-query optimality for grammar-conditioned sampling, \texttt{EconCSLib@194edcc9} verifies partition calibration, \texttt{TauCeti@f98bd9c3} verifies KKT multipliers and submodular cut bases, and \texttt{atlas-lean} independently covers \id{GittinsIndex.lean} ($1{,}950$~L), \id{CorrelatedAgreement.lean}~\cite{Feng_2022}, \id{BayesianTruthSerum.lean}~\cite{Prelec_2004}, \id{FosterRecurrence.lean}, and \id{LZ78*}/\id{RecompressionSoundness}.
+  \item \emph{Terminological false friends:} \texttt{jiangf13/PandoraFormal}~\cite{jiang2026pandoraformal} models group-orbit decomposition; \texttt{pandora-open-core/pudding}~\cite{pudding2026repo} models Langevin Sinkhorn dynamics; \texttt{0thernes/ultrametrica}~\cite{othernes2026ultrametrica} and \texttt{QNFO/ultrametric-lean}~\cite{qnfo2026ultrametric} treat p-adic / BTZ operators; \texttt{gbid/power-down-scheduling}~\cite{gbid2026powerdown} models discrete sleep-state switching, disjoint from continuous convex speed scaling; \texttt{ainders-l2-makespan-barrier}~\cite{gorting2026ainders} models $\ell_2$-norm makespan barriers; and \texttt{solresol/phd-thesis-lean}~\cite{solresol2026phdthesis} models CSP rank propagation and p-adic regression. Additional checked orthogonal repos include \texttt{stegra05/TfnpLean}~\cite{stegra2026tfnplean}, \texttt{chow-robbins-coin-game}~\cite{chowrobbins2026repo}, \texttt{mahdi-jfri/MinCostFlowAlmostLinear}~\cite{jfri2026mincostflow}, \texttt{mahdi-jfri/WordRam}~\cite{jfri2026wordram}, \texttt{leanprover/cslib}~\cite{leanprover2026cslib}, and \texttt{two-processor-session-scheduling}~\cite{burgerge2026session}.
+\end{itemize}
+
+\section{Threats to Validity, Scope Boundaries, and Limitations}
+\label{sec:limitations}
+
+\paragraph{Zero Precedence Claims and Structured-Input Boundaries.}
+Consistent with \Cref{tab:related}, we make \emph{zero} precedence claims on any overlapping theorem across all $30$ live-verified Lean~4 repositories---specifically including $f$-mutual information DPI, swap regret / calibration thresholds, pipage rounding / adaptive submodularity, assortment optimization, Nash--Williams tree packing, and cell-probe information transfer. Readers must also interpret several top-level theorems strictly within their explicit Lean hypotheses:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Non-constructive estimation vs.\ constructive rounding:} In \texttt{SantaClaus}, \id{afs12_integrality_gap_four} (L628), \id{svensson12_configLP_gap_33_17} (L697), and \id{jr17_configLP_gap_11_6} (L711) explicitly tag their certificates with \id{ApproxAlgorithmClass.nonConstructiveConfigLPEstimation} (\id{AFS12NonConstructiveGapCert}, \id{ConfigLPNonConstructiveMakespanCert}), proving blocking contradictions outright (\id{afs12_augmenting_edge_exists_at_quarter}, L581) while leaving polynomial-time rounding open; conversely, \id{eks14_starLP_seven_fourths_rounding}, \id{hss11_constructive_constant_rounding}, and \id{aks17_lazy_collapse_steps_bound} are constructive.
+  \item \emph{Oracle- and predicate-parameterized bounds:} In \texttt{MetricKMedian}, \id{liSvensson16_one_plus_sqrt3_plus_eps_theorem} (L695) and \id{bprst17_two_point_six_seven_five_plus_eps_theorem} (L786) quantify over star-rounding oracle hypotheses (\id{hstarOracle}, \id{hposCorrOracle}) and sparsity witnesses. In \texttt{HierClustering} and \texttt{UltrametricFit}, \id{mw17_average_linkage_one_third} (L1200), \id{ckmm19_min_avgLink_two_thirds_approx} (L812), \id{cc17_sparsest_cut_lossless_approx} (L554), \id{ccn19_sdp_strictly_beats_one_third_sim} (L2243), and \id{cdkpt24_l1_tree_to_ultrametric_reduction} (L242) prove structural guarantees for \id{IsMaxAvgLinkTree}, \id{IsMinAvgLinkTree}, \id{IsRecursiveAlphaSparsestTree}, SDP cut oracles, and ultrametric black-box oracles \id{fitUltra} without proving end-to-end runtime bounds.
+  \item \emph{Hypothesis-, trace-, and regime-parameterized upper bounds:} In \texttt{SpeedScaling}, \id{bkp_online_competitive_ratio_bound} (L2313) assumes pointwise dominance \id{hdom} against two-sided optimal density instead of simulating a stateful online $\BKP$ scheduler, \id{bcp13_amortized_trajectory_competitive} (L854) integrates an assumed \id{AmortizedTrajectory}, \id{bcp13_integral_hdf_three_plus_eps} (L1058) combines assumed \id{hfrac_comp}/\id{hsolo_lb}/\id{hint_excess} inequalities, and \id{oa_online_competitive_upper_bound} (L909) assumes \id{OAOnlineTrace} (L840) alongside concrete staircase lower bounds at \id{oa_competitive_ratio_tight_all_alpha} (L1144). In \texttt{PriceOfInfo}, \id{ehlm19_cumulative_bandit_regret_bound} (L1999) sums assumed per-round UCB bounds \id{hround} into $O(\sqrt{n m_{\max} T})$ without executing an empirical UCB loop. In \texttt{ConstrainedMNL}, \id{saure_zeevi13_dynamic_regret_bound} (L1121) assumes failure probability \id{hpFail} $\le N/T$, \id{saure_zeevi13_dominates_rss10} (L1153) compares $4NL \le N^2 L^2$ algebraically, and \id{aagz19_mnl_bandit_sqrt_NT_upper_bound} (L450) assumes epoch-budget and Bernstein UCB width hypotheses. In \texttt{OnlineFL}, \id{fotakis06_add_merge_five_competitive} (L1709) quantifies over any \id{AddMergeStableClustering} (L1690) while \id{fotakis06_monotone_coarsening_six_opt} (L1923) assumes abstract recurrence bounds (in contrast to concrete \id{fotakis07Run} at L1687). In \texttt{UltrametricFit}, \id{ac11_lp_ultrametric_approx} (L3332) assumes \id{hpow} alongside the concrete \id{gvy_ball_partition_bound} (L3047). In \texttt{CompressedIndexing}, \id{gjl21_telescoping_dag_balance_theorem} (L2114) assumes preferred-path partition and switch-budget hypotheses, while \id{balanceHeavySpineSLP_correct} (L2246) balances a single heavy spine assuming logarithmic off-spine child depth without an end-to-end global \id{SLP} DAG balancer.
+  \item \emph{Conditional hardness and explicit regime guards:} \id{cgttz20_correlated_pandora_ln_n_np_hard}, \id{bfll_or_dag_pandora_apx_np_hard}, and \id{cc17_sseh_implies_no_constant_approx} assume $\mathsf{P} \ne \NP$ / $\SSEH$ paired with explicit projection-game reduction schemas. In \texttt{CompressedIndexing}, Verbin--Yu cell-probe lower bounds require word size $w = \Theta(\log N)$ (\id{WordSizeThetaLogN}), broken cleanly by $1$-probe packing when $N \le w$ (\id{vy13_word_size_guard_dichotomy}); $\mathrm{LZ78}$ $\Theta((n/\log n)^{2/3})$ bounds require bounded-unary witnesses against \id{bhhilr21_unary_lz78_sqrt_guard}; and P\u{a}tra\c{s}cu--Viola lower bounds prove unconditional $t=1$ and bipartite/2-coloring multi-probe cut bounds without an adaptive multi-round publishing recursion for arbitrary $t \ge 2$ without disjoint-probed-set witnesses.
+\end{itemize}
+
+\paragraph{Transparent Accounting of Source-Header Citation Omissions.}
+{\raggedright
+Because all $64$ Lean files are frozen at \texttt{50ba57e5}, we audited their module headers against all $30$ live-verified external Lean~4 repositories (\texttt{ARTIFACT\_MAP.md} \S7): while $52/64$ modules cite external repositories (e.g., \texttt{formal-papers} $40/64$, \texttt{atlas-lean} $32/64$, \texttt{cslib-frontier} $23/64$, \texttt{EconCSLib} $6/64$, \texttt{power-down-scheduling} and \texttt{ainders-l2-makespan-barrier} $4/64$, \texttt{TauCeti} $2/64$), $17/30$ external repositories (including the $6$ newly credited repositories listed above) have $0/64$ header citations and $12/64$ modules ($18.75\%$)---specifically \id{NonObligatoryPandoraPTASAndNPHardnessTheorem}, \id{KWWCappedSurrogateAndDutchSearchCore}, all $4$ modules of \texttt{StochProbing}, \id{SantaClausConfigLPAndBasicGapCore}, \id{Arya04KMedianPSwapLocalityGapCore}, \id{LiSvensson16PseudoApproxKMedianCore}, \id{MoseleyWang17DualRevenueAvgLinkCore}, \id{AilonCharikar11HierPivotLpUltrametricCore}, and \id{GRS11SublinearStarMomentBoundsCore}---contain zero external Lean~4 repository citations in their module headers. All overlapping external work is credited openly here and in \texttt{ARTIFACT\_MAP.md} \S7.\par}
+
+\paragraph{Kernel Audit Scope.}
+All axiom and computability statistics are direct measurements from Lean~4.34.0 \id{CoreM} (\id{Lean.collectAxioms}) over compiled \texttt{.olean} binaries, without a separate external kernel replay (such as \texttt{lean4checker}).
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have documented sixteen uniformly structured Lean~4.34.0 clusters ($64$ modules, $118{,}710$ physical/\texttt{wc -l} lines, $16{,}767$ owned kernel-audited declarations, $0$ \texttt{sorry}, $0$ custom axioms) spanning stochastic search and elicitation, iterative network design, scheduling, speed scaling, queueing stability, online and metric clustering, constrained $\MNL$ assortment optimization, sublinear graph estimation, and compressed indexing. Pairing algorithmic and lower-bound proofs with concrete rational witnesses, $14$ discharged \texttt{atlas-lean} \id{WantedExt} files ($22$ obligations: $2$ verbatim name-and-type, $1$ verbatim name with \id{PNP}-local encoding, plus $11$ structural \id{3-SAT} reductions), native \id{CoreM} hygiene excluding $4$ flagged terminal capstones and isolating $16$ Class~B \id{Peano} capstones, and attribution across $30$ live-verified repositories ($229$ unique files) establishes a transparent formal baseline across all four domains.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
