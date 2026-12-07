@@ -184,32 +184,33 @@ theorem renTargetTy_congr {r₁ r₂ : Nat → Nat} (heq : ∀ i, r₁ i = r₂ 
   induction T generalizing r₁ r₂ with
   | tBVar i => exact congrArg TargetTy.tBVar (heq i)
   | tTVar _ | tInt | tBool | tUnit => rfl
-  | tArr _ _ iha ihb => simp [renTargetTy, iha heq, ihb heq]
-  | tPair _ _ iha ihb => simp [renTargetTy, iha heq, ihb heq]
-  | tList _ iha => simp [renTargetTy, iha heq]
+  | tArr _ _ iha ihb => dsimp only [renTargetTy]; rw [iha heq, ihb heq]
+  | tPair _ _ iha ihb => dsimp only [renTargetTy]; rw [iha heq, ihb heq]
+  | tList _ iha => dsimp only [renTargetTy]; rw [iha heq]
   | tForall _ ih =>
-    simp only [renTargetTy, TargetTy.tForall.injEq]
-    exact ih (fun i => by cases i with | zero => rfl | succ j => simp [upRen, heq j])
+    dsimp only [renTargetTy]
+    exact congrArg TargetTy.tForall
+      (ih (fun i => by cases i with | zero => rfl | succ j => exact congrArg (· + 1) (heq j)))
 
 /-- Identity renaming on `TargetTy`. -/
 theorem renTargetTy_id (T : TargetTy) : renTargetTy id T = T := by
   induction T with
   | tBVar _ | tTVar _ | tInt | tBool | tUnit => rfl
-  | tArr _ _ iha ihb => simp [renTargetTy, iha, ihb]
-  | tPair _ _ iha ihb => simp [renTargetTy, iha, ihb]
-  | tList _ iha => simp [renTargetTy, iha]
-  | tForall _ ih => simp [renTargetTy, upRen_id, ih]
+  | tArr _ _ iha ihb => dsimp only [renTargetTy]; rw [iha, ihb]
+  | tPair _ _ iha ihb => dsimp only [renTargetTy]; rw [iha, ihb]
+  | tList _ iha => dsimp only [renTargetTy]; rw [iha]
+  | tForall _ ih => dsimp only [renTargetTy]; rw [renTargetTy_congr (fun i => congrFun upRen_id i), ih]
 
 /-- Composition of renamings on `TargetTy`. -/
 theorem renTargetTy_comp (r₁ r₂ : Nat → Nat) (T : TargetTy) :
     renTargetTy r₁ (renTargetTy r₂ T) = renTargetTy (fun i => r₁ (r₂ i)) T := by
   induction T generalizing r₁ r₂ with
   | tBVar _ | tTVar _ | tInt | tBool | tUnit => rfl
-  | tArr _ _ iha ihb => simp [renTargetTy, iha, ihb]
-  | tPair _ _ iha ihb => simp [renTargetTy, iha, ihb]
-  | tList _ iha => simp [renTargetTy, iha]
+  | tArr _ _ iha ihb => dsimp only [renTargetTy]; rw [iha, ihb]
+  | tPair _ _ iha ihb => dsimp only [renTargetTy]; rw [iha, ihb]
+  | tList _ iha => dsimp only [renTargetTy]; rw [iha]
   | tForall _ ih =>
-    simp only [renTargetTy, TargetTy.tForall.injEq]
+    dsimp only [renTargetTy]
     rw [ih (upRen r₁) (upRen r₂), ← upRen_comp]
 
 /-- Extensionality for `renTargetTy` on scoped target types. -/
@@ -219,16 +220,15 @@ theorem renTargetTy_congr_scoped {k : Nat} {r₁ r₂ : Nat → Nat} {T : Target
   induction T generalizing k r₁ r₂ with
   | tBVar i => exact congrArg TargetTy.tBVar (heq i hs)
   | tTVar _ | tInt | tBool | tUnit => rfl
-  | tArr _ _ iha ihb => simp [renTargetTy, iha hs.1 heq, ihb hs.2 heq]
-  | tPair _ _ iha ihb => simp [renTargetTy, iha hs.1 heq, ihb hs.2 heq]
-  | tList _ iha => simp [renTargetTy, iha hs heq]
+  | tArr _ _ iha ihb => dsimp only [renTargetTy]; rw [iha hs.1 heq, ihb hs.2 heq]
+  | tPair _ _ iha ihb => dsimp only [renTargetTy]; rw [iha hs.1 heq, ihb hs.2 heq]
+  | tList _ iha => dsimp only [renTargetTy]; rw [iha hs heq]
   | tForall _ ih =>
-    simp only [renTargetTy, TargetTy.tForall.injEq]
-    apply ih hs
-    intro i hi
+    dsimp only [renTargetTy]
+    refine congrArg TargetTy.tForall (ih hs (fun i hi => ?_))
     cases i with
     | zero => rfl
-    | succ j => simp [upRen, heq j (by omega)]
+    | succ j => exact congrArg (· + 1) (heq j (Nat.lt_of_succ_lt_succ hi))
 
 /-- Scoping preservation under `renTargetTy`. -/
 theorem targetTyScoped_ren {k₁ k₂ : Nat} {r : Nat → Nat} {T : TargetTy}
@@ -241,11 +241,10 @@ theorem targetTyScoped_ren {k₁ k₂ : Nat} {r : Nat → Nat} {T : TargetTy}
   | tPair _ _ iha ihb => exact ⟨iha hr hs.1, ihb hr hs.2⟩
   | tList _ iha => exact iha hr hs
   | tForall _ ih =>
-    apply ih _ hs
-    intro i hi
+    refine ih (fun i hi => ?_) hs
     cases i with
-    | zero => simp [upRen]
-    | succ j => simp only [upRen]; have := hr j (by omega); omega
+    | zero => exact Nat.zero_lt_succ _
+    | succ j => exact Nat.succ_lt_succ (hr j (Nat.lt_of_succ_lt_succ hi))
 
 /-- `upTySubst TargetTy.tBVar = TargetTy.tBVar`. -/
 theorem upTySubst_id : upTySubst TargetTy.tBVar = TargetTy.tBVar := by
@@ -258,39 +257,40 @@ theorem substTargetTy_congr {σ₁ σ₂ : Nat → TargetTy} (heq : ∀ i, σ₁
   induction T generalizing σ₁ σ₂ with
   | tBVar i => exact heq i
   | tTVar _ | tInt | tBool | tUnit => rfl
-  | tArr _ _ iha ihb => simp [substTargetTy, iha heq, ihb heq]
-  | tPair _ _ iha ihb => simp [substTargetTy, iha heq, ihb heq]
-  | tList _ iha => simp [substTargetTy, iha heq]
+  | tArr _ _ iha ihb => dsimp only [substTargetTy]; rw [iha heq, ihb heq]
+  | tPair _ _ iha ihb => dsimp only [substTargetTy]; rw [iha heq, ihb heq]
+  | tList _ iha => dsimp only [substTargetTy]; rw [iha heq]
   | tForall _ ih =>
-    simp only [substTargetTy, TargetTy.tForall.injEq]
-    exact ih (fun i => by cases i with | zero => rfl | succ j => simp [upTySubst, heq j])
+    dsimp only [substTargetTy]
+    exact congrArg TargetTy.tForall
+      (ih (fun i => by cases i with | zero => rfl | succ j => exact congrArg (liftTargetTy 1) (heq j)))
 
 /-- Identity substitution on `TargetTy`. -/
 theorem substTargetTy_id (T : TargetTy) : substTargetTy TargetTy.tBVar T = T := by
   induction T with
   | tBVar _ | tTVar _ | tInt | tBool | tUnit => rfl
-  | tArr _ _ iha ihb => simp [substTargetTy, iha, ihb]
-  | tPair _ _ iha ihb => simp [substTargetTy, iha, ihb]
-  | tList _ iha => simp [substTargetTy, iha]
-  | tForall _ ih => simp [substTargetTy, upTySubst_id, ih]
+  | tArr _ _ iha ihb => dsimp only [substTargetTy]; rw [iha, ihb]
+  | tPair _ _ iha ihb => dsimp only [substTargetTy]; rw [iha, ihb]
+  | tList _ iha => dsimp only [substTargetTy]; rw [iha]
+  | tForall _ ih => dsimp only [substTargetTy]; rw [upTySubst_id, ih]
 
 /-- Fusion of renaming after substitution on `TargetTy`. -/
 theorem renTargetTy_substTargetTy (r : Nat → Nat) (σ : Nat → TargetTy) (T : TargetTy) :
     renTargetTy r (substTargetTy σ T) = substTargetTy (fun i => renTargetTy r (σ i)) T := by
   induction T generalizing r σ with
   | tBVar _ | tTVar _ | tInt | tBool | tUnit => rfl
-  | tArr _ _ iha ihb => simp [renTargetTy, substTargetTy, iha, ihb]
-  | tPair _ _ iha ihb => simp [renTargetTy, substTargetTy, iha, ihb]
-  | tList _ iha => simp [renTargetTy, substTargetTy, iha]
+  | tArr _ _ iha ihb => dsimp only [renTargetTy, substTargetTy]; rw [iha, ihb]
+  | tPair _ _ iha ihb => dsimp only [renTargetTy, substTargetTy]; rw [iha, ihb]
+  | tList _ iha => dsimp only [renTargetTy, substTargetTy]; rw [iha]
   | tForall _ ih =>
-    simp only [renTargetTy, substTargetTy, TargetTy.tForall.injEq]
+    dsimp only [renTargetTy, substTargetTy]
+    refine congrArg TargetTy.tForall ?_
     rw [ih (upRen r) (upTySubst σ)]
-    apply substTargetTy_congr
-    intro i
+    refine substTargetTy_congr (fun i => ?_) _
     cases i with
     | zero => rfl
     | succ j =>
-      simp only [upTySubst, liftTargetTy]
+      dsimp only [upTySubst, liftTargetTy]
       rw [renTargetTy_comp, renTargetTy_comp]
       rfl
 
@@ -299,17 +299,14 @@ theorem substTargetTy_renTargetTy (σ : Nat → TargetTy) (r : Nat → Nat) (T :
     substTargetTy σ (renTargetTy r T) = substTargetTy (fun i => σ (r i)) T := by
   induction T generalizing σ r with
   | tBVar _ | tTVar _ | tInt | tBool | tUnit => rfl
-  | tArr _ _ iha ihb => simp [renTargetTy, substTargetTy, iha, ihb]
-  | tPair _ _ iha ihb => simp [renTargetTy, substTargetTy, iha, ihb]
-  | tList _ iha => simp [renTargetTy, substTargetTy, iha]
+  | tArr _ _ iha ihb => dsimp only [renTargetTy, substTargetTy]; rw [iha, ihb]
+  | tPair _ _ iha ihb => dsimp only [renTargetTy, substTargetTy]; rw [iha, ihb]
+  | tList _ iha => dsimp only [renTargetTy, substTargetTy]; rw [iha]
   | tForall _ ih =>
-    simp only [renTargetTy, substTargetTy, TargetTy.tForall.injEq]
+    dsimp only [renTargetTy, substTargetTy]
+    refine congrArg TargetTy.tForall ?_
     rw [ih (upTySubst σ) (upRen r)]
-    apply substTargetTy_congr
-    intro i
-    cases i with
-    | zero => rfl
-    | succ j => rfl
+    exact substTargetTy_congr (fun i => by cases i <;> rfl) _
 
 /-- Composition of substitutions on `TargetTy`. -/
 theorem substTargetTy_comp (σ₁ σ₂ : Nat → TargetTy) (T : TargetTy) :
@@ -317,18 +314,18 @@ theorem substTargetTy_comp (σ₁ σ₂ : Nat → TargetTy) (T : TargetTy) :
       substTargetTy (fun i => substTargetTy σ₁ (σ₂ i)) T := by
   induction T generalizing σ₁ σ₂ with
   | tBVar _ | tTVar _ | tInt | tBool | tUnit => rfl
-  | tArr _ _ iha ihb => simp [substTargetTy, iha, ihb]
-  | tPair _ _ iha ihb => simp [substTargetTy, iha, ihb]
-  | tList _ iha => simp [substTargetTy, iha]
+  | tArr _ _ iha ihb => dsimp only [substTargetTy]; rw [iha, ihb]
+  | tPair _ _ iha ihb => dsimp only [substTargetTy]; rw [iha, ihb]
+  | tList _ iha => dsimp only [substTargetTy]; rw [iha]
   | tForall _ ih =>
-    simp only [substTargetTy, TargetTy.tForall.injEq]
+    dsimp only [substTargetTy]
+    refine congrArg TargetTy.tForall ?_
     rw [ih (upTySubst σ₁) (upTySubst σ₂)]
-    apply substTargetTy_congr
-    intro i
+    refine substTargetTy_congr (fun i => ?_) _
     cases i with
     | zero => rfl
     | succ j =>
-      simp only [upTySubst, liftTargetTy]
+      dsimp only [upTySubst, liftTargetTy]
       rw [substTargetTy_renTargetTy, renTargetTy_substTargetTy]
       rfl
 
@@ -343,13 +340,11 @@ theorem targetTyScoped_subst {k₁ k₂ : Nat} {σ : Nat → TargetTy} {T : Targ
   | tPair _ _ iha ihb => exact ⟨iha hσ hs.1, ihb hσ hs.2⟩
   | tList _ iha => exact iha hσ hs
   | tForall _ ih =>
-    apply ih _ hs
-    intro i hi
+    refine ih (fun i hi => ?_) hs
     cases i with
-    | zero => simp [upTySubst, TargetTyScoped]
+    | zero => exact Nat.zero_lt_succ _
     | succ j =>
-      simp only [upTySubst, liftTargetTy]
-      exact targetTyScoped_ren (fun m hm => by omega) (hσ j (by omega))
+      exact targetTyScoped_ren (fun _ hm => Nat.succ_lt_succ hm) (hσ j (Nat.lt_of_succ_lt_succ hi))
 
 /-- `substTargetTy0 A (liftTargetTy 1 T) = T`. -/
 theorem substTargetTy0_liftTargetTy1 (A T : TargetTy) :
@@ -391,36 +386,35 @@ theorem substTargetTy_wrapArrows (σ : Nat → TargetTy) (as : List TargetTy) (T
     substTargetTy σ (wrapArrows as T) = wrapArrows (as.map (substTargetTy σ)) (substTargetTy σ T) := by
   induction as with
   | nil => rfl
-  | cons a rest ih => simp [wrapArrows, substTargetTy, ih]
+  | cons a rest ih => dsimp only [wrapArrows, List.map, substTargetTy]; rw [ih]
 
 /-- `renTargetTy` distributes over `wrapArrows`. -/
 theorem renTargetTy_wrapArrows (r : Nat → Nat) (as : List TargetTy) (T : TargetTy) :
     renTargetTy r (wrapArrows as T) = wrapArrows (as.map (renTargetTy r)) (renTargetTy r T) := by
   induction as with
   | nil => rfl
-  | cons a rest ih => simp [wrapArrows, renTargetTy, ih]
+  | cons a rest ih => dsimp only [wrapArrows, List.map, renTargetTy]; rw [ih]
 
 /-- `renTargetTy` distributes over `dictTupleTy`. -/
 theorem renTargetTy_dictTupleTy (r : Nat → Nat) (ts : List TargetTy) :
     renTargetTy r (dictTupleTy ts) = dictTupleTy (ts.map (renTargetTy r)) := by
   induction ts with
   | nil => rfl
-  | cons t rest ih => simp [dictTupleTy, renTargetTy, ih]
+  | cons t rest ih => dsimp only [dictTupleTy, List.map, renTargetTy]; rw [ih]
 
 /-- `substTargetTy` distributes over `dictTupleTy`. -/
 theorem substTargetTy_dictTupleTy (σ : Nat → TargetTy) (ts : List TargetTy) :
     substTargetTy σ (dictTupleTy ts) = dictTupleTy (ts.map (substTargetTy σ)) := by
   induction ts with
   | nil => rfl
-  | cons t rest ih => simp [dictTupleTy, substTargetTy, ih]
+  | cons t rest ih => dsimp only [dictTupleTy, List.map, substTargetTy]; rw [ih]
 
 /-- Scoping preservation for `dictTupleTy`. -/
 theorem targetTyScoped_dictTupleTy {k : Nat} {ts : List TargetTy}
     (hts : ∀ t, t ∈ ts → TargetTyScoped k t) : TargetTyScoped k (dictTupleTy ts) := by
   induction ts with
   | nil => trivial
-  | cons t rest ih =>
-    exact ⟨hts t (by simp), ih (fun u hu => hts u (by simp [hu]))⟩
+  | cons t rest ih => exact ⟨hts t (List.Mem.head _), ih (fun u hu => hts u (List.Mem.tail _ hu))⟩
 
 /-- `TargetTyScoped k` for `wrapArrows`. -/
 theorem targetTyScoped_wrapArrows {k : Nat} {as : List TargetTy} {T : TargetTy}
@@ -428,17 +422,16 @@ theorem targetTyScoped_wrapArrows {k : Nat} {as : List TargetTy} {T : TargetTy}
     TargetTyScoped k (wrapArrows as T) := by
   induction as with
   | nil => exact hT
-  | cons a rest ih =>
-    exact ⟨has a (by simp), ih (fun b hb => has b (by simp [hb]))⟩
+  | cons a rest ih => exact ⟨has a (List.Mem.head _), ih (fun b hb => has b (List.Mem.tail _ hb))⟩
 
 /-- `TargetTyScoped k` for `wrapForall n T`. -/
 theorem targetTyScoped_wrapForall {k n : Nat} {T : TargetTy}
     (hT : TargetTyScoped (n + k) T) : TargetTyScoped k (wrapForall n T) := by
   induction n generalizing k with
-  | zero => simpa [wrapForall] using hT
+  | zero => rw [Nat.zero_add] at hT; exact hT
   | succ m ih =>
-    simp only [wrapForall, TargetTyScoped]
-    exact ih (by simpa [Nat.add_assoc, Nat.add_comm 1 k] using hT)
+    dsimp only [wrapForall, TargetTyScoped]
+    exact ih (by rw [← Nat.add_assoc, Nat.add_right_comm m k 1]; exact hT)
 
 /-- Closed target types (`TargetTyScoped 0`) are invariant under every renaming. -/
 theorem renTargetTy_of_closed {T : TargetTy} (hT : TargetTyScoped 0 T) (r : Nat → Nat) :
@@ -453,16 +446,18 @@ theorem substTargetTy_id_scoped {k : Nat} {T : TargetTy} (hs : TargetTyScoped k 
   induction T generalizing k σ with
   | tBVar i => exact hσ i hs
   | tTVar _ | tInt | tBool | tUnit => rfl
-  | tArr _ _ iha ihb => simp [substTargetTy, iha hs.1 hσ, ihb hs.2 hσ]
-  | tPair _ _ iha ihb => simp [substTargetTy, iha hs.1 hσ, ihb hs.2 hσ]
-  | tList _ iha => simp [substTargetTy, iha hs hσ]
+  | tArr _ _ iha ihb => dsimp only [substTargetTy]; rw [iha hs.1 hσ, ihb hs.2 hσ]
+  | tPair _ _ iha ihb => dsimp only [substTargetTy]; rw [iha hs.1 hσ, ihb hs.2 hσ]
+  | tList _ iha => dsimp only [substTargetTy]; rw [iha hs hσ]
   | tForall _ ih =>
-    simp only [substTargetTy, TargetTy.tForall.injEq]
-    apply ih hs
-    intro i hi
+    dsimp only [substTargetTy]
+    refine congrArg TargetTy.tForall (ih hs (fun i hi => ?_))
     cases i with
     | zero => rfl
-    | succ j => simp [upTySubst, liftTargetTy, hσ j (by omega), renTargetTy]
+    | succ j =>
+      dsimp only [upTySubst, liftTargetTy]
+      rw [hσ j (Nat.lt_of_succ_lt_succ hi)]
+      rfl
 
 /-- Closed target types (`TargetTyScoped 0`) are invariant under every substitution. -/
 theorem substTargetTy_of_closed {T : TargetTy} (hT : TargetTyScoped 0 T) (σ : Nat → TargetTy) :
@@ -544,13 +539,25 @@ def isValB : TargetExpr → Bool
 /-- Propositional value predicate `IsVal e`. -/
 abbrev IsVal (e : TargetExpr) : Prop := isValB e = true
 
+private theorem bool_and_mp {a b : Bool} (h : (a && b) = true) : a = true ∧ b = true := by
+  cases a <;> cases b <;> first | exact ⟨rfl, rfl⟩ | cases h
+
+private theorem bool_and_mpr {a b : Bool} (ha : a = true) (hb : b = true) : (a && b) = true := by
+  rw [ha, hb]; rfl
+
+private theorem isVal_pair {a b : TargetExpr} (ha : IsVal a) (hb : IsVal b) : IsVal (.pair a b) :=
+  bool_and_mpr ha hb
+
+private theorem isVal_cons {h t : TargetExpr} (hh : IsVal h) (ht : IsVal t) : IsVal (.cons h t) :=
+  bool_and_mpr hh ht
+
 /-- A right-nested dictionary tuple of values is a value. -/
 theorem isVal_dictTupleExpr {es : List TargetExpr} (h : ∀ e, e ∈ es → IsVal e) :
     IsVal (dictTupleExpr es) := by
   induction es with
   | nil => rfl
   | cons hd tl ih =>
-    simp [dictTupleExpr, IsVal, isValB, h hd (by simp), ih (fun u hu => h u (by simp [hu]))]
+    exact isVal_pair (h hd (List.Mem.head _)) (ih (fun u hu => h u (List.Mem.tail _ hu)))
 
 /-- Rename bound type variables inside type annotations of a target expression. -/
 def renExprTy (r : Nat → Nat) : TargetExpr → TargetExpr
@@ -770,50 +777,57 @@ theorem tstepStar_tApp {f f' : TargetExpr} {ty : TargetTy} (h : TStepStar f f') 
 
 /-- Projecting the `idx`-th element from a value dictionary tuple `dictTupleExpr vs` reduces in
 CBV directly to `vs[idx]`. -/
-theorem tstepStar_dictProj_tuple :
-    ∀ (idx : Nat) {vs : List TargetExpr} {v : TargetExpr},
+theorem tstepStar_dictProj_tuple (idx : Nat) :
+    ∀ {vs : List TargetExpr} {v : TargetExpr},
     (∀ u, u ∈ vs → IsVal u) → vs[idx]? = some v →
-    TStepStar (dictProj idx (dictTupleExpr vs)) v
-  | 0, [], _, _, hget => by simp at hget
-  | 0, u :: rest, v, hvs, hget => by
-    simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
-    subst hget
-    exact tstepStar_single (.fstPair (hvs u (by simp))
-      (isVal_dictTupleExpr (fun w hw => hvs w (by simp [hw]))))
-  | idx + 1, [], _, _, hget => by simp at hget
-  | idx + 1, u :: rest, v, hvs, hget => by
-    simp only [dictProj, dictTupleExpr]
-    have hstep : TStep (.snd (.pair u (dictTupleExpr rest))) (dictTupleExpr rest) :=
-      .sndPair (hvs u (by simp)) (isVal_dictTupleExpr (fun w hw => hvs w (by simp [hw])))
-    exact tstepStar_trans (tstepStar_dictProj idx (tstepStar_single hstep))
-      (tstepStar_dictProj_tuple idx (fun w hw => hvs w (by simp [hw])) (by simpa using hget))
+    TStepStar (dictProj idx (dictTupleExpr vs)) v := by
+  induction idx with
+  | zero =>
+    intro vs v hvs hget
+    cases vs with
+    | nil => cases hget
+    | cons u rest =>
+      cases Option.some.inj hget
+      exact tstepStar_single (.fstPair (hvs v (List.Mem.head _))
+        (isVal_dictTupleExpr (fun w hw => hvs w (List.Mem.tail _ hw))))
+  | succ k ih =>
+    intro vs v hvs hget
+    cases vs with
+    | nil => cases hget
+    | cons u rest =>
+      dsimp only [dictProj, dictTupleExpr]
+      have hstep : TStep (.snd (.pair u (dictTupleExpr rest))) (dictTupleExpr rest) :=
+        .sndPair (hvs u (List.Mem.head _))
+          (isVal_dictTupleExpr (fun w hw => hvs w (List.Mem.tail _ hw)))
+      exact tstepStar_trans (tstepStar_dictProj k (tstepStar_single hstep))
+        (ih (fun w hw => hvs w (List.Mem.tail _ hw)) hget)
 
 /-- Values never take a `TStep`. -/
 theorem tstep_val_not {e e' : TargetExpr} (hv : IsVal e) (hs : TStep e e') : False := by
   induction hs with
-  | pairL _ ih =>
-    simp only [IsVal, isValB, Bool.and_eq_true] at hv
-    exact ih hv.1
-  | pairR _ _ ih =>
-    simp only [IsVal, isValB, Bool.and_eq_true] at hv
-    exact ih hv.2
-  | consL _ ih =>
-    simp only [IsVal, isValB, Bool.and_eq_true] at hv
-    exact ih hv.1
-  | consR _ _ ih =>
-    simp only [IsVal, isValB, Bool.and_eq_true] at hv
-    exact ih hv.2
-  | _ => simp [IsVal, isValB] at hv
+  | pairL _ ih | consL _ ih => exact ih (bool_and_mp hv).1
+  | pairR _ _ ih | consR _ _ ih => exact ih (bool_and_mp hv).2
+  | _ => cases hv
 
 /-- Helper: `evalBinOp` succeeds only on literal values. -/
 theorem evalBinOp_vals {op : BinOp} {a b v : TargetExpr} (h : evalBinOp op a b = some v) :
     IsVal a ∧ IsVal b := by
-  cases op <;> cases a <;> cases b <;> simp [evalBinOp, IsVal, isValB] at h ⊢
+  cases op with
+  | intEq | intLt | intAdd =>
+    cases a with
+    | litInt _ => cases b with | litInt _ => exact ⟨rfl, rfl⟩ | _ => cases h
+    | _ => cases h
+  | boolEq | boolAnd =>
+    cases a with
+    | litBool _ => cases b with | litBool _ => exact ⟨rfl, rfl⟩ | _ => cases h
+    | _ => cases h
 
 /-- Helper: `evalUnOp` succeeds only on a literal value. -/
 theorem evalUnOp_val {op : UnOp} {a v : TargetExpr} (h : evalUnOp op a = some v) :
     IsVal a := by
-  cases op <;> cases a <;> simp [evalUnOp, IsVal, isValB] at h ⊢
+  cases op with
+  | intNeg => cases a with | litInt _ => rfl | _ => cases h
+  | boolNot => cases a with | litBool _ => rfl | _ => cases h
 
 /-- Determinism of call-by-value small-step evaluation (`TStep`). -/
 theorem tstep_det {e e₁ e₂ : TargetExpr} (h₁ : TStep e e₁) (h₂ : TStep e e₂) : e₁ = e₂ := by
@@ -821,118 +835,114 @@ theorem tstep_det {e e₁ e₂ : TargetExpr} (h₁ : TStep e e₁) (h₂ : TStep
   | appL hs ih =>
     cases h₂ with
     | appL hs' => exact congrArg (TargetExpr.app · _) (ih hs')
-    | appR hv _ => exact False.elim (tstep_val_not hv hs)
-    | appBeta _ => exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs)
+    | appR hv _ => exact (tstep_val_not hv hs).elim
+    | appBeta _ => exact (tstep_val_not rfl hs).elim
   | appR hv hs ih =>
     cases h₂ with
-    | appL hs' => exact False.elim (tstep_val_not hv hs')
+    | appL hs' => exact (tstep_val_not hv hs').elim
     | appR _ hs' => exact congrArg (TargetExpr.app _) (ih hs')
-    | appBeta hv' => exact False.elim (tstep_val_not hv' hs)
+    | appBeta hv' => exact (tstep_val_not hv' hs).elim
   | appBeta hv =>
     cases h₂ with
-    | appL hs' => exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs')
-    | appR _ hs' => exact False.elim (tstep_val_not hv hs')
+    | appL hs' => exact (tstep_val_not rfl hs').elim
+    | appR _ hs' => exact (tstep_val_not hv hs').elim
     | appBeta _ => rfl
   | tAppL hs ih =>
     cases h₂ with
     | tAppL hs' => exact congrArg (TargetExpr.tApp · _) (ih hs')
-    | tAppBeta => exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs)
+    | tAppBeta => exact (tstep_val_not rfl hs).elim
   | tAppBeta =>
     cases h₂ with
-    | tAppL hs' => exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs')
+    | tAppL hs' => exact (tstep_val_not rfl hs').elim
     | tAppBeta => rfl
   | letRhs hs ih =>
     cases h₂ with
     | letRhs hs' => exact congrArg (fun r => TargetExpr.letE _ r _) (ih hs')
-    | letVal hv => exact False.elim (tstep_val_not hv hs)
+    | letVal hv => exact (tstep_val_not hv hs).elim
   | letVal hv =>
     cases h₂ with
-    | letRhs hs' => exact False.elim (tstep_val_not hv hs')
+    | letRhs hs' => exact (tstep_val_not hv hs').elim
     | letVal _ => rfl
   | ifCond hs ih =>
     cases h₂ with
     | ifCond hs' => exact congrArg (fun c => TargetExpr.ifE c _ _) (ih hs')
-    | ifTrue => exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs)
-    | ifFalse => exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs)
+    | ifTrue | ifFalse => exact (tstep_val_not rfl hs).elim
   | ifTrue =>
     cases h₂ with
-    | ifCond hs' => exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs')
+    | ifCond hs' => exact (tstep_val_not rfl hs').elim
     | ifTrue => rfl
   | ifFalse =>
     cases h₂ with
-    | ifCond hs' => exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs')
+    | ifCond hs' => exact (tstep_val_not rfl hs').elim
     | ifFalse => rfl
   | pairL hs ih =>
     cases h₂ with
     | pairL hs' => exact congrArg (TargetExpr.pair · _) (ih hs')
-    | pairR hv _ => exact False.elim (tstep_val_not hv hs)
+    | pairR hv _ => exact (tstep_val_not hv hs).elim
   | pairR hv hs ih =>
     cases h₂ with
-    | pairL hs' => exact False.elim (tstep_val_not hv hs')
+    | pairL hs' => exact (tstep_val_not hv hs').elim
     | pairR _ hs' => exact congrArg (TargetExpr.pair _) (ih hs')
   | fstE hs ih =>
     cases h₂ with
     | fstE hs' => exact congrArg TargetExpr.fst (ih hs')
-    | fstPair hva hvb =>
-      exact False.elim (tstep_val_not (by simp [IsVal, isValB, hva, hvb]) hs)
+    | fstPair hva hvb => exact (tstep_val_not (isVal_pair hva hvb) hs).elim
   | fstPair hva hvb =>
     cases h₂ with
-    | fstE hs' => exact False.elim (tstep_val_not (by simp [IsVal, isValB, hva, hvb]) hs')
+    | fstE hs' => exact (tstep_val_not (isVal_pair hva hvb) hs').elim
     | fstPair _ _ => rfl
   | sndE hs ih =>
     cases h₂ with
     | sndE hs' => exact congrArg TargetExpr.snd (ih hs')
-    | sndPair hva hvb =>
-      exact False.elim (tstep_val_not (by simp [IsVal, isValB, hva, hvb]) hs)
+    | sndPair hva hvb => exact (tstep_val_not (isVal_pair hva hvb) hs).elim
   | sndPair hva hvb =>
     cases h₂ with
-    | sndE hs' => exact False.elim (tstep_val_not (by simp [IsVal, isValB, hva, hvb]) hs')
+    | sndE hs' => exact (tstep_val_not (isVal_pair hva hvb) hs').elim
     | sndPair _ _ => rfl
   | consL hs ih =>
     cases h₂ with
     | consL hs' => exact congrArg (TargetExpr.cons · _) (ih hs')
-    | consR hv _ => exact False.elim (tstep_val_not hv hs)
+    | consR hv _ => exact (tstep_val_not hv hs).elim
   | consR hv hs ih =>
     cases h₂ with
-    | consL hs' => exact False.elim (tstep_val_not hv hs')
+    | consL hs' => exact (tstep_val_not hv hs').elim
     | consR _ hs' => exact congrArg (TargetExpr.cons _) (ih hs')
   | listRecS hs ih =>
     cases h₂ with
     | listRecS hs' => exact congrArg (fun s => TargetExpr.listRec _ _ s _ _) (ih hs')
-    | listRecNil => exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs)
-    | listRecCons hvh hvt =>
-      exact False.elim (tstep_val_not (by simp [IsVal, isValB, hvh, hvt]) hs)
+    | listRecNil => exact (tstep_val_not rfl hs).elim
+    | listRecCons hvh hvt => exact (tstep_val_not (isVal_cons hvh hvt) hs).elim
   | listRecNil =>
     cases h₂ with
-    | listRecS hs' => exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs')
+    | listRecS hs' => exact (tstep_val_not rfl hs').elim
     | listRecNil => rfl
   | listRecCons hvh hvt =>
     cases h₂ with
-    | listRecS hs' => exact False.elim (tstep_val_not (by simp [IsVal, isValB, hvh, hvt]) hs')
+    | listRecS hs' => exact (tstep_val_not (isVal_cons hvh hvt) hs').elim
     | listRecCons _ _ => rfl
   | binOpL hs ih =>
     cases h₂ with
     | binOpL hs' => exact congrArg (fun a => TargetExpr.binOp _ a _) (ih hs')
-    | binOpR hv _ => exact False.elim (tstep_val_not hv hs)
-    | binOpVal hev => exact False.elim (tstep_val_not (evalBinOp_vals hev).1 hs)
+    | binOpR hv _ => exact (tstep_val_not hv hs).elim
+    | binOpVal hev => exact (tstep_val_not (evalBinOp_vals hev).1 hs).elim
   | binOpR hv hs ih =>
     cases h₂ with
-    | binOpL hs' => exact False.elim (tstep_val_not hv hs')
+    | binOpL hs' => exact (tstep_val_not hv hs').elim
     | binOpR _ hs' => exact congrArg (TargetExpr.binOp _ _) (ih hs')
-    | binOpVal hev => exact False.elim (tstep_val_not (evalBinOp_vals hev).2 hs)
+    | binOpVal hev => exact (tstep_val_not (evalBinOp_vals hev).2 hs).elim
   | binOpVal hev =>
     cases h₂ with
-    | binOpL hs' => exact False.elim (tstep_val_not (evalBinOp_vals hev).1 hs')
-    | binOpR _ hs' => exact False.elim (tstep_val_not (evalBinOp_vals hev).2 hs')
-    | binOpVal hev' => rw [hev] at hev'; exact Option.some.inj hev'
+    | binOpL hs' => exact (tstep_val_not (evalBinOp_vals hev).1 hs').elim
+    | binOpR _ hs' => exact (tstep_val_not (evalBinOp_vals hev).2 hs').elim
+    | binOpVal hev' => exact Option.some.inj (hev.symm.trans hev')
   | unOpE hs ih =>
     cases h₂ with
     | unOpE hs' => exact congrArg (TargetExpr.unOp _) (ih hs')
-    | unOpVal hev => exact False.elim (tstep_val_not (evalUnOp_val hev) hs)
+    | unOpVal hev => exact (tstep_val_not (evalUnOp_val hev) hs).elim
   | unOpVal hev =>
     cases h₂ with
-    | unOpE hs' => exact False.elim (tstep_val_not (evalUnOp_val hev) hs')
-    | unOpVal hev' => rw [hev] at hev'; exact Option.some.inj hev'
+    | unOpE hs' => exact (tstep_val_not (evalUnOp_val hev) hs').elim
+    | unOpVal hev' => exact Option.some.inj (hev.symm.trans hev')
 
 /-- Uniqueness of evaluated values under `TStepStar`. -/
 theorem tstepStar_val_unique {e v₁ v₂ : TargetExpr}
@@ -1028,166 +1038,106 @@ def evalSteps : Nat → TargetExpr → TargetExpr
     | none => e
     | some e' => evalSteps n e'
 
+private theorem evalStep_false_map {b : Bool} {t oa : Option TargetExpr}
+    {f : TargetExpr → TargetExpr} {e' : TargetExpr}
+    (hb : b = false) (h : (if b = true then t else oa.map f) = some e') :
+    ∃ a', oa = some a' ∧ f a' = e' := by
+  rw [ite_eq_right (Bool.eq_false_iff.mp hb)] at h
+  exact Option.map_eq_some_iff.mp h
+
 /-- Soundness of computable `evalStep` with respect to `TStep`. -/
 theorem evalStep_sound (e e' : TargetExpr) (h : evalStep e = some e') : TStep e e' := by
   induction e generalizing e' with
   | litInt _ | litBool _ | litUnit | var _ | lam _ _ _ | tLam _ | nil _ =>
-    simp [evalStep] at h
+    cases h
   | app f a ihf iha =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases hvf : isValB f with
     | true =>
-      simp only [hvf, ite_true] at h
+      rw [ite_eq_left hvf] at h
       cases hva : isValB a with
       | true =>
-        simp only [hva, ite_true] at h
+        rw [ite_eq_left hva] at h
         cases f with
-        | lam x ty body =>
-          simp only [Option.some.injEq] at h; subst h
-          exact .appBeta hva
-        | _ => simp at h
-      | false =>
-        simp only [hva, Bool.false_eq_true, ite_false] at h
-        rcases Option.map_eq_some_iff.mp h with ⟨a', hs, rfl⟩
-        exact .appR hvf (iha a' hs)
-    | false =>
-      simp only [hvf, Bool.false_eq_true, ite_false] at h
-      rcases Option.map_eq_some_iff.mp h with ⟨f', hs, rfl⟩
-      exact .appL (ihf f' hs)
+        | lam x ty body => cases Option.some.inj h; exact .appBeta hva
+        | _ => cases h
+      | false => rcases evalStep_false_map hva h with ⟨a', hs, rfl⟩; exact .appR hvf (iha a' hs)
+    | false => rcases evalStep_false_map hvf h with ⟨f', hs, rfl⟩; exact .appL (ihf f' hs)
   | tApp f ty ihf =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases f with
-    | tLam body =>
-      simp only [Option.some.injEq] at h; subst h
-      exact .tAppBeta
-    | _ =>
-      rcases Option.map_eq_some_iff.mp h with ⟨f', hs, rfl⟩
-      exact .tAppL (ihf f' hs)
+    | tLam body => cases Option.some.inj h; exact .tAppBeta
+    | _ => rcases Option.map_eq_some_iff.mp h with ⟨f', hs, rfl⟩; exact .tAppL (ihf f' hs)
   | letE x r body ihr _ =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases hvr : isValB r with
-    | true =>
-      simp only [hvr, ite_true, Option.some.injEq] at h; subst h
-      exact .letVal hvr
-    | false =>
-      simp only [hvr, Bool.false_eq_true, ite_false] at h
-      rcases Option.map_eq_some_iff.mp h with ⟨r', hs, rfl⟩
-      exact .letRhs (ihr r' hs)
+    | true => rw [ite_eq_left hvr] at h; cases Option.some.inj h; exact .letVal hvr
+    | false => rcases evalStep_false_map hvr h with ⟨r', hs, rfl⟩; exact .letRhs (ihr r' hs)
   | ifE c t f ihc _ _ =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases c with
-    | litBool b =>
-      cases b <;> (simp only [Option.some.injEq] at h; subst h)
-      · exact .ifFalse
-      · exact .ifTrue
-    | _ =>
-      rcases Option.map_eq_some_iff.mp h with ⟨c', hs, rfl⟩
-      exact .ifCond (ihc c' hs)
+    | litBool b => cases b <;> cases Option.some.inj h <;> first | exact .ifFalse | exact .ifTrue
+    | _ => rcases Option.map_eq_some_iff.mp h with ⟨c', hs, rfl⟩; exact .ifCond (ihc c' hs)
   | pair a b iha ihb =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases hva : isValB a with
     | true =>
-      simp only [hva, ite_true] at h
+      rw [ite_eq_left hva] at h
       cases hvb : isValB b with
-      | true => simp [hvb] at h
-      | false =>
-        simp only [hvb, Bool.false_eq_true, ite_false] at h
-        rcases Option.map_eq_some_iff.mp h with ⟨b', hs, rfl⟩
-        exact .pairR hva (ihb b' hs)
-    | false =>
-      simp only [hva, Bool.false_eq_true, ite_false] at h
-      rcases Option.map_eq_some_iff.mp h with ⟨a', hs, rfl⟩
-      exact .pairL (iha a' hs)
+      | true => rw [ite_eq_left hvb] at h; cases h
+      | false => rcases evalStep_false_map hvb h with ⟨b', hs, rfl⟩; exact .pairR hva (ihb b' hs)
+    | false => rcases evalStep_false_map hva h with ⟨a', hs, rfl⟩; exact .pairL (iha a' hs)
   | fst e ih =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases hve : isValB e with
     | true =>
-      simp only [hve, ite_true] at h
+      rw [ite_eq_left hve] at h
       cases e with
-      | pair a b =>
-        simp only [Option.some.injEq] at h; subst h
-        simp only [isValB, Bool.and_eq_true] at hve
-        exact .fstPair hve.1 hve.2
-      | _ => simp at h
-    | false =>
-      simp only [hve, Bool.false_eq_true, ite_false] at h
-      rcases Option.map_eq_some_iff.mp h with ⟨e1, hs, rfl⟩
-      exact .fstE (ih e1 hs)
+      | pair a b => cases Option.some.inj h; have p := bool_and_mp hve; exact .fstPair p.1 p.2
+      | _ => cases h
+    | false => rcases evalStep_false_map hve h with ⟨e1, hs, rfl⟩; exact .fstE (ih e1 hs)
   | snd e ih =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases hve : isValB e with
     | true =>
-      simp only [hve, ite_true] at h
+      rw [ite_eq_left hve] at h
       cases e with
-      | pair a b =>
-        simp only [Option.some.injEq] at h; subst h
-        simp only [isValB, Bool.and_eq_true] at hve
-        exact .sndPair hve.1 hve.2
-      | _ => simp at h
-    | false =>
-      simp only [hve, Bool.false_eq_true, ite_false] at h
-      rcases Option.map_eq_some_iff.mp h with ⟨e1, hs, rfl⟩
-      exact .sndE (ih e1 hs)
+      | pair a b => cases Option.some.inj h; have p := bool_and_mp hve; exact .sndPair p.1 p.2
+      | _ => cases h
+    | false => rcases evalStep_false_map hve h with ⟨e1, hs, rfl⟩; exact .sndE (ih e1 hs)
   | cons hd tl ihh iht =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases hvh : isValB hd with
     | true =>
-      simp only [hvh, ite_true] at h
+      rw [ite_eq_left hvh] at h
       cases hvt : isValB tl with
-      | true => simp [hvt] at h
-      | false =>
-        simp only [hvt, Bool.false_eq_true, ite_false] at h
-        rcases Option.map_eq_some_iff.mp h with ⟨tl', hs, rfl⟩
-        exact .consR hvh (iht tl' hs)
-    | false =>
-      simp only [hvh, Bool.false_eq_true, ite_false] at h
-      rcases Option.map_eq_some_iff.mp h with ⟨hd', hs, rfl⟩
-      exact .consL (ihh hd' hs)
+      | true => rw [ite_eq_left hvt] at h; cases h
+      | false => rcases evalStep_false_map hvt h with ⟨tl', hs, rfl⟩; exact .consR hvh (iht tl' hs)
+    | false => rcases evalStep_false_map hvh h with ⟨hd', hs, rfl⟩; exact .consL (ihh hd' hs)
   | listRec a r s n c ihs _ _ =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases hvs : isValB s with
     | true =>
-      simp only [hvs, ite_true] at h
+      rw [ite_eq_left hvs] at h
       cases s with
-      | nil _ =>
-        simp only [Option.some.injEq] at h; subst h
-        exact .listRecNil
-      | cons hd tl =>
-        simp only [Option.some.injEq] at h; subst h
-        simp only [isValB, Bool.and_eq_true] at hvs
-        exact .listRecCons hvs.1 hvs.2
-      | _ => simp at h
-    | false =>
-      simp only [hvs, Bool.false_eq_true, ite_false] at h
-      rcases Option.map_eq_some_iff.mp h with ⟨s', hs, rfl⟩
-      exact .listRecS (ihs s' hs)
+      | nil _ => cases Option.some.inj h; exact .listRecNil
+      | cons hd tl => cases Option.some.inj h; have p := bool_and_mp hvs; exact .listRecCons p.1 p.2
+      | _ => cases h
+    | false => rcases evalStep_false_map hvs h with ⟨s', hs, rfl⟩; exact .listRecS (ihs s' hs)
   | binOp op a b iha ihb =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases hva : isValB a with
     | true =>
-      simp only [hva, ite_true] at h
+      rw [ite_eq_left hva] at h
       cases hvb : isValB b with
-      | true =>
-        simp only [hvb, ite_true] at h
-        exact .binOpVal h
-      | false =>
-        simp only [hvb, Bool.false_eq_true, ite_false] at h
-        rcases Option.map_eq_some_iff.mp h with ⟨b', hs, rfl⟩
-        exact .binOpR hva (ihb b' hs)
-    | false =>
-      simp only [hva, Bool.false_eq_true, ite_false] at h
-      rcases Option.map_eq_some_iff.mp h with ⟨a', hs, rfl⟩
-      exact .binOpL (iha a' hs)
+      | true => rw [ite_eq_left hvb] at h; exact .binOpVal h
+      | false => rcases evalStep_false_map hvb h with ⟨b', hs, rfl⟩; exact .binOpR hva (ihb b' hs)
+    | false => rcases evalStep_false_map hva h with ⟨a', hs, rfl⟩; exact .binOpL (iha a' hs)
   | unOp op a iha =>
-    simp only [evalStep] at h
+    dsimp only [evalStep] at h
     cases hva : isValB a with
-    | true =>
-      simp only [hva, ite_true] at h
-      exact .unOpVal h
-    | false =>
-      simp only [hva, Bool.false_eq_true, ite_false] at h
-      rcases Option.map_eq_some_iff.mp h with ⟨a', hs, rfl⟩
-      exact .unOpE (iha a' hs)
+    | true => rw [ite_eq_left hva] at h; exact .unOpVal h
+    | false => rcases evalStep_false_map hva h with ⟨a', hs, rfl⟩; exact .unOpE (iha a' hs)
 
 /-- Soundness of multi-step `evalSteps` with respect to `TStepStar`. -/
 theorem evalSteps_sound (fuel : Nat) (e : TargetExpr) :
@@ -1228,18 +1178,18 @@ theorem transTy_renBVar (r : Nat → Nat) (τ : Ty) :
     transTy (renBVar r τ) = renTargetTy r (transTy τ) := by
   induction τ with
   | bvar _ | tvar _ | tInt | tBool | tUnit => rfl
-  | tArr a b iha ihb => simp [transTy, renBVar, renTargetTy, iha, ihb]
-  | tPair a b iha ihb => simp [transTy, renBVar, renTargetTy, iha, ihb]
-  | tList a iha => simp [transTy, renBVar, renTargetTy, iha]
+  | tArr a b iha ihb => dsimp only [transTy, renBVar, renTargetTy]; rw [iha, ihb]
+  | tPair a b iha ihb => dsimp only [transTy, renBVar, renTargetTy]; rw [iha, ihb]
+  | tList a iha => dsimp only [transTy, renBVar, renTargetTy]; rw [iha]
 
 /-- `transTy` commutes with `substBVar`. -/
 theorem transTy_substBVar (σ : Nat → Ty) (τ : Ty) :
     transTy (substBVar σ τ) = substTargetTy (fun i => transTy (σ i)) (transTy τ) := by
   induction τ with
   | bvar _ | tvar _ | tInt | tBool | tUnit => rfl
-  | tArr a b iha ihb => simp [transTy, substBVar, substTargetTy, iha, ihb]
-  | tPair a b iha ihb => simp [transTy, substBVar, substTargetTy, iha, ihb]
-  | tList a iha => simp [transTy, substBVar, substTargetTy, iha]
+  | tArr a b iha ihb => dsimp only [transTy, substBVar, substTargetTy]; rw [iha, ihb]
+  | tPair a b iha ihb => dsimp only [transTy, substBVar, substTargetTy]; rw [iha, ihb]
+  | tList a iha => dsimp only [transTy, substBVar, substTargetTy]; rw [iha]
 
 /-- `transTy` commutes with `instTy`. -/
 theorem transTy_instTy (args : List Ty) (τ : Ty) :
@@ -1248,10 +1198,13 @@ theorem transTy_instTy (args : List Ty) (τ : Ty) :
   rw [transTy_substBVar]
   apply substTargetTy_congr
   intro i
-  unfold instSubst instTargetSubst
+  dsimp only [instSubst, instTargetSubst]
+  have hlen : (args.map transTy).length = args.length := List.length_map _
   by_cases hi : i < args.length
-  · simp [hi]
-  · simp [hi, transTy]
+  · have hi' : i < (args.map transTy).length := hlen ▸ hi
+    rw [dite_eq_left hi, dite_eq_left hi', List.getElem_map]
+  · have hi' : ¬ i < (args.map transTy).length := hlen ▸ hi
+    rw [dite_eq_right hi, dite_eq_right hi', hlen]; rfl
 
 /-- Target term-variable typing context mapping `TVar` to `TargetTy`. -/
 abbrev TargetCtx : Type := List (TVar × TargetTy)
@@ -1365,28 +1318,49 @@ theorem targetTyping_dictTuple {Δ : TargetCtx} {k : Nat} :
     es.length = ts.length →
     (∀ (i : Nat) (e : TargetExpr) (T : TargetTy),
       es[i]? = some e → ts[i]? = some T → TargetTyping Δ k e T) →
-    TargetTyping Δ k (dictTupleExpr es) (dictTupleTy ts)
-  | [], [], _, _ => .litUnit
-  | e :: es, T :: ts, hlen, helems =>
-    .pair (helems 0 e T (by simp) (by simp))
-      (targetTyping_dictTuple (by simpa using hlen)
-        (fun i e' T' he' hT' => helems (i + 1) e' T' (by simpa using he') (by simpa using hT')))
-  | [], _ :: _, hlen, _ => by simp at hlen
-  | _ :: _, [], hlen, _ => by simp at hlen
+    TargetTyping Δ k (dictTupleExpr es) (dictTupleTy ts) := by
+  intro es
+  induction es with
+  | nil =>
+    intro ts hlen _
+    cases ts with
+    | nil => exact .litUnit
+    | cons _ _ => cases hlen
+  | cons e es ih =>
+    intro ts hlen helems
+    cases ts with
+    | nil => cases hlen
+    | cons T ts =>
+      exact .pair (helems 0 e T rfl rfl)
+        (ih (Nat.succ.inj hlen) (fun i e' T' he' hT' => helems (i + 1) e' T' he' hT'))
 
 /-- Typing derivation for projecting the `idx`-th field out of a `dictTupleTy ts` record. -/
-theorem targetTyping_dictProj {Δ : TargetCtx} {k : Nat} :
-    ∀ (idx : Nat) {e : TargetExpr} {ts : List TargetTy} {T : TargetTy},
+theorem targetTyping_dictProj {Δ : TargetCtx} {k : Nat} (idx : Nat) :
+    ∀ {e : TargetExpr} {ts : List TargetTy} {T : TargetTy},
     TargetTyping Δ k e (dictTupleTy ts) → ts[idx]? = some T →
-    TargetTyping Δ k (dictProj idx e) T
-  | 0, _, [], _, _, hget => by simp at hget
-  | 0, _, T₀ :: _, _, he, hget => by
-    simp only [List.getElem?_cons_zero, Option.some.injEq] at hget
-    subst hget
-    exact .fst he
-  | idx + 1, _, [], _, _, hget => by simp at hget
-  | idx + 1, _, _ :: rest, _, he, hget =>
-    targetTyping_dictProj idx (.snd he) (by simpa using hget)
+    TargetTyping Δ k (dictProj idx e) T := by
+  induction idx with
+  | zero =>
+    intro e ts T he hget
+    cases ts with
+    | nil => cases hget
+    | cons T₀ _ =>
+      cases Option.some.inj hget
+      exact .fst he
+  | succ k' ih =>
+    intro e ts T he hget
+    cases ts with
+    | nil => cases hget
+    | cons _ rest => exact ih (.snd he) hget
+
+private theorem weaken_cons_ctx {Δ₁ Δ₂ : TargetCtx}
+    (hsub : ∀ x A, lookupTargetCtx Δ₁ x = some A → lookupTargetCtx Δ₂ x = some A)
+    (x : TVar) (T : TargetTy) :
+    ∀ y A, lookupTargetCtx ((x, T) :: Δ₁) y = some A → lookupTargetCtx ((x, T) :: Δ₂) y = some A := by
+  intro y A hy; dsimp only [lookupTargetCtx] at hy ⊢
+  by_cases hxy : (x == y) = true
+  · rw [ite_eq_left hxy] at hy ⊢; exact hy
+  · rw [ite_eq_right hxy] at hy ⊢; exact hsub y A hy
 
 /-- Context weakening / lookup-inclusion for `TargetTyping`. -/
 theorem targetTyping_weaken {Δ₁ Δ₂ : TargetCtx} {k : Nat} {e : TargetExpr} {T : TargetTy}
@@ -1398,32 +1372,16 @@ theorem targetTyping_weaken {Δ₁ Δ₂ : TargetCtx} {k : Nat} {e : TargetExpr}
   | litBool b => exact .litBool b
   | litUnit => exact .litUnit
   | var hlook => exact .var (hsub _ _ hlook)
-  | @lam Δ k x argTy resTy body harg _ ih =>
-    refine .lam harg (ih ?_)
-    intro y A hy
-    simp only [lookupTargetCtx] at hy ⊢
-    by_cases hxy : (x == y) = true
-    · simp only [hxy, ite_true] at hy ⊢; exact hy
-    · simp only [hxy, Bool.false_eq_true, ite_false] at hy ⊢; exact hsub y A hy
+  | @lam _ _ x argTy _ _ harg _ ih => exact .lam harg (ih (weaken_cons_ctx hsub x argTy))
   | app _ _ ihf iha => exact .app (ihf hsub) (iha hsub)
   | @tLam Δ k body T _ ih =>
     refine .tLam (ih ?_)
-    intro y A hy
-    rw [lookupTargetCtx_ren] at hy ⊢
+    intro y A hy; rw [lookupTargetCtx_ren] at hy ⊢
     cases hl : lookupTargetCtx Δ y with
-    | none => simp [hl] at hy
-    | some A₀ =>
-      simp only [hl, Option.map_some, Option.some.injEq] at hy
-      rw [hsub y A₀ hl]
-      simp [hy]
+    | none => rw [hl] at hy; cases hy
+    | some A₀ => rw [hl] at hy; cases Option.some.inj hy; rw [hsub y A₀ hl]; rfl
   | tApp _ harg ihf => exact .tApp (ihf hsub) harg
-  | @letE Δ k x rhs body T₁ T₂ _ _ ihr ihb =>
-    refine .letE (ihr hsub) (ihb ?_)
-    intro y A hy
-    simp only [lookupTargetCtx] at hy ⊢
-    by_cases hxy : (x == y) = true
-    · simp only [hxy, ite_true] at hy ⊢; exact hy
-    · simp only [hxy, Bool.false_eq_true, ite_false] at hy ⊢; exact hsub y A hy
+  | @letE _ _ x _ _ T₁ _ _ _ ihr ihb => exact .letE (ihr hsub) (ihb (weaken_cons_ctx hsub x T₁))
   | ifE _ _ _ ihc iht ihf => exact .ifE (ihc hsub) (iht hsub) (ihf hsub)
   | pair _ _ iha ihb => exact .pair (iha hsub) (ihb hsub)
   | fst _ ih => exact .fst (ih hsub)
@@ -1440,26 +1398,26 @@ theorem renTargetTy_binOpTypes (r : Nat → Nat) (op : BinOp) :
     renTargetTy r (transTy (binOpTypes op).1) = transTy (binOpTypes op).1 ∧
     renTargetTy r (transTy (binOpTypes op).2.1) = transTy (binOpTypes op).2.1 ∧
     renTargetTy r (transTy (binOpTypes op).2.2) = transTy (binOpTypes op).2.2 := by
-  cases op <;> simp [binOpTypes, transTy, renTargetTy]
+  cases op <;> exact ⟨rfl, rfl, rfl⟩
 
 /-- Helper: `unOpTypes` translated to `TargetTy` are invariant under `renTargetTy`. -/
 theorem renTargetTy_unOpTypes (r : Nat → Nat) (op : UnOp) :
     renTargetTy r (transTy (unOpTypes op).1) = transTy (unOpTypes op).1 ∧
     renTargetTy r (transTy (unOpTypes op).2) = transTy (unOpTypes op).2 := by
-  cases op <;> simp [unOpTypes, transTy, renTargetTy]
+  cases op <;> exact ⟨rfl, rfl⟩
 
 /-- Helper: `binOpTypes` translated to `TargetTy` are invariant under `substTargetTy`. -/
 theorem substTargetTy_binOpTypes (σ : Nat → TargetTy) (op : BinOp) :
     substTargetTy σ (transTy (binOpTypes op).1) = transTy (binOpTypes op).1 ∧
     substTargetTy σ (transTy (binOpTypes op).2.1) = transTy (binOpTypes op).2.1 ∧
     substTargetTy σ (transTy (binOpTypes op).2.2) = transTy (binOpTypes op).2.2 := by
-  cases op <;> simp [binOpTypes, transTy, substTargetTy]
+  cases op <;> exact ⟨rfl, rfl, rfl⟩
 
 /-- Helper: `unOpTypes` translated to `TargetTy` are invariant under `substTargetTy`. -/
 theorem substTargetTy_unOpTypes (σ : Nat → TargetTy) (op : UnOp) :
     substTargetTy σ (transTy (unOpTypes op).1) = transTy (unOpTypes op).1 ∧
     substTargetTy σ (transTy (unOpTypes op).2) = transTy (unOpTypes op).2 := by
-  cases op <;> simp [unOpTypes, transTy, substTargetTy]
+  cases op <;> exact ⟨rfl, rfl⟩
 
 /-- Bound type-variable renaming preserves `TargetTyping`. -/
 theorem targetTyping_renTy {Δ : TargetCtx} {k₁ k₂ : Nat} {r : Nat → Nat}
@@ -1477,27 +1435,20 @@ theorem targetTyping_renTy {Δ : TargetCtx} {k₁ k₂ : Nat} {r : Nat → Nat}
     refine .tLam ?_
     have h1 := ih (k₂ := k₂ + 1) (r := upRen r) (fun i hi => by
       cases i with
-      | zero => simp [upRen]
-      | succ j => simp only [upRen]; have := hr j (by omega); omega)
+      | zero => exact Nat.zero_lt_succ _
+      | succ j => exact Nat.succ_lt_succ (hr j (Nat.lt_of_succ_lt_succ hi)))
     have hctx : renTargetCtx (upRen r) (liftTargetCtx 1 Δ) =
         liftTargetCtx 1 (renTargetCtx r Δ) := by
-      simp only [renTargetCtx, liftTargetCtx, List.map_map]
-      apply List.map_congr_left
-      intro p _
-      rcases p with ⟨x, A⟩
-      simp only [Function.comp_apply, Prod.mk.injEq, true_and]
-      rw [renTargetTy_comp, renTargetTy_comp]
-      rfl
+      dsimp only [renTargetCtx, liftTargetCtx]; rw [List.map_map, List.map_map]
+      apply List.map_congr_left; intro ⟨x, A⟩ _
+      dsimp only [Function.comp_apply]; rw [renTargetTy_comp, renTargetTy_comp]; rfl
     rwa [hctx] at h1
   | @tApp Δ k f body argTy _ harg ihf =>
     have h1 := TargetTyping.tApp (ihf hr) (targetTyScoped_ren hr harg)
     have heq : substTargetTy0 (renTargetTy r argTy) (renTargetTy (upRen r) body) =
         renTargetTy r (substTargetTy0 argTy body) := by
-      unfold substTargetTy0
-      rw [substTargetTy_renTargetTy, renTargetTy_substTargetTy]
-      apply substTargetTy_congr
-      intro i
-      cases i <;> rfl
+      unfold substTargetTy0; rw [substTargetTy_renTargetTy, renTargetTy_substTargetTy]
+      exact substTargetTy_congr (fun i => by cases i <;> rfl) body
     rwa [heq] at h1
   | letE _ _ ihr ihb => exact .letE (ihr hr) (ihb hr)
   | ifE _ _ _ ihc iht ihf => exact .ifE (ihc hr) (iht hr) (ihf hr)
@@ -1510,13 +1461,17 @@ theorem targetTyping_renTy {Δ : TargetCtx} {k₁ k₂ : Nat} {r : Nat → Nat}
     exact .listRec (targetTyScoped_ren hr ha) (targetTyScoped_ren hr hr')
       (ihs hr) (ihn hr) (ihc hr)
   | @binOp _ _ op _ _ _ _ iha ihb =>
-    rcases renTargetTy_binOpTypes r op with ⟨h1, h2, h3⟩
-    rw [h3]
+    rcases renTargetTy_binOpTypes r op with ⟨h1, h2, h3⟩; rw [h3]
     exact .binOp (h1 ▸ iha hr) (h2 ▸ ihb hr)
   | @unOp _ _ op _ _ iha =>
-    rcases renTargetTy_unOpTypes r op with ⟨h1, h2⟩
-    rw [h2]
-    exact .unOp (h1 ▸ iha hr)
+    rcases renTargetTy_unOpTypes r op with ⟨h1, h2⟩; rw [h2]; exact .unOp (h1 ▸ iha hr)
+
+private theorem upTySubst_scoped {k k' : Nat} {θ : Nat → TargetTy}
+    (hθ : ∀ i, i < k → TargetTyScoped k' (θ i)) :
+    ∀ i, i < k + 1 → TargetTyScoped (k' + 1) (upTySubst θ i)
+  | 0, _ => Nat.zero_lt_succ _
+  | j + 1, hi =>
+    targetTyScoped_ren (fun _ hm => Nat.succ_lt_succ hm) (hθ j (Nat.lt_of_succ_lt_succ hi))
 
 /-- Bound type-variable substitution preserves `TargetTyping`. -/
 theorem targetTyping_substTy {Δ : TargetCtx} {k₁ k₂ : Nat} {σ : Nat → TargetTy}
@@ -1532,36 +1487,24 @@ theorem targetTyping_substTy {Δ : TargetCtx} {k₁ k₂ : Nat} {σ : Nat → Ta
   | app _ _ ihf iha => exact .app (ihf hσ) (iha hσ)
   | @tLam Δ k body T _ ih =>
     refine .tLam ?_
-    have h1 := ih (k₂ := k₂ + 1) (σ := upTySubst σ) (fun i hi => by
-      cases i with
-      | zero => simp [upTySubst, TargetTyScoped]
-      | succ j =>
-        simp only [upTySubst, liftTargetTy]
-        exact targetTyScoped_ren (fun m hm => by omega) (hσ j (by omega)))
+    have h1 := ih (k₂ := k₂ + 1) (σ := upTySubst σ) (upTySubst_scoped hσ)
     have hctx : substTargetCtx (upTySubst σ) (liftTargetCtx 1 Δ) =
         liftTargetCtx 1 (substTargetCtx σ Δ) := by
-      simp only [substTargetCtx, liftTargetCtx, renTargetCtx, List.map_map]
-      apply List.map_congr_left
-      intro p _
-      rcases p with ⟨x, A⟩
-      simp only [Function.comp_apply, Prod.mk.injEq, true_and]
-      rw [substTargetTy_renTargetTy, renTargetTy_substTargetTy]
-      rfl
+      dsimp only [substTargetCtx, liftTargetCtx, renTargetCtx]; rw [List.map_map, List.map_map]
+      apply List.map_congr_left; intro ⟨x, A⟩ _
+      dsimp only [Function.comp_apply]; rw [substTargetTy_renTargetTy, renTargetTy_substTargetTy]; rfl
     rwa [hctx] at h1
   | @tApp Δ k f body argTy _ harg ihf =>
     have h1 := TargetTyping.tApp (ihf hσ) (targetTyScoped_subst hσ harg)
     have heq : substTargetTy0 (substTargetTy σ argTy) (substTargetTy (upTySubst σ) body) =
         substTargetTy σ (substTargetTy0 argTy body) := by
-      unfold substTargetTy0
-      rw [substTargetTy_comp, substTargetTy_comp]
-      apply substTargetTy_congr
-      intro i
+      unfold substTargetTy0; rw [substTargetTy_comp, substTargetTy_comp]
+      apply substTargetTy_congr; intro i
       cases i with
       | zero => rfl
       | succ j =>
-        simp only [upTySubst, substTargetTy]
-        have hlift := substTargetTy0_liftTargetTy1 (substTargetTy σ argTy) (σ j)
-        simpa [substTargetTy0] using hlift
+        dsimp only [upTySubst, substTargetTy]
+        exact substTargetTy0_liftTargetTy1 (substTargetTy σ argTy) (σ j)
     rwa [heq] at h1
   | letE _ _ ihr ihb => exact .letE (ihr hσ) (ihb hσ)
   | ifE _ _ _ ihc iht ihf => exact .ifE (ihc hσ) (iht hσ) (ihf hσ)
@@ -1574,15 +1517,47 @@ theorem targetTyping_substTy {Δ : TargetCtx} {k₁ k₂ : Nat} {σ : Nat → Ta
     exact .listRec (targetTyScoped_subst hσ ha) (targetTyScoped_subst hσ hr')
       (ihs hσ) (ihn hσ) (ihc hσ)
   | @binOp _ _ op _ _ _ _ iha ihb =>
-    rcases substTargetTy_binOpTypes σ op with ⟨h1, h2, h3⟩
-    rw [h3]
+    rcases substTargetTy_binOpTypes σ op with ⟨h1, h2, h3⟩; rw [h3]
     exact .binOp (h1 ▸ iha hσ) (h2 ▸ ihb hσ)
   | @unOp _ _ op _ _ iha =>
-    rcases substTargetTy_unOpTypes σ op with ⟨h1, h2⟩
-    rw [h2]
-    exact .unOp (h1 ▸ iha hσ)
+    rcases substTargetTy_unOpTypes σ op with ⟨h1, h2⟩; rw [h2]; exact .unOp (h1 ▸ iha hσ)
 
 /-- Closed value substitution preserves `TargetTyping`. -/
+private theorem substTerm_shadow_ctx {Δ Δ' : TargetCtx} {x : TVar} {Tₓ : TargetTy}
+    (hctx : ∀ y A, lookupTargetCtx Δ y = some A →
+      (y = x ∧ A = Tₓ) ∨ (y ≠ x ∧ lookupTargetCtx Δ' y = some A))
+    (argTy : TargetTy) :
+    ∀ z A, lookupTargetCtx ((x, argTy) :: Δ) z = some A →
+      lookupTargetCtx ((x, argTy) :: Δ') z = some A := by
+  intro z A hz
+  dsimp only [lookupTargetCtx] at hz ⊢
+  by_cases hzx : (x == z) = true
+  · rw [ite_eq_left hzx] at hz ⊢; exact hz
+  · rw [ite_eq_right hzx] at hz ⊢
+    rcases hctx z A hz with ⟨rfl, _⟩ | ⟨_, hz'⟩
+    · exact absurd (beq_self_eq_true _) hzx
+    · exact hz'
+
+private theorem substTerm_push_ctx {Δ Δ' : TargetCtx} {x y : TVar} {Tₓ : TargetTy}
+    (hyx : ¬ (y == x) = true)
+    (hctx : ∀ z A, lookupTargetCtx Δ z = some A →
+      (z = x ∧ A = Tₓ) ∨ (z ≠ x ∧ lookupTargetCtx Δ' z = some A))
+    (argTy : TargetTy) :
+    ∀ z A, lookupTargetCtx ((y, argTy) :: Δ) z = some A →
+      (z = x ∧ A = Tₓ) ∨ (z ≠ x ∧ lookupTargetCtx ((y, argTy) :: Δ') z = some A) := by
+  intro z A hz
+  dsimp only [lookupTargetCtx] at hz
+  by_cases hyz : (y == z) = true
+  · rw [ite_eq_left hyz] at hz; cases Option.some.inj hz
+    exact Or.inr ⟨fun h => hyx (beq_iff_eq.mpr ((beq_iff_eq.mp hyz).trans h)),
+      by dsimp only [lookupTargetCtx]; rw [ite_eq_left hyz]⟩
+  · rw [ite_eq_right hyz] at hz
+    rcases hctx z A hz with ⟨rfl, rfl⟩ | ⟨hne, hz'⟩
+    · exact Or.inl ⟨rfl, rfl⟩
+    · exact Or.inr ⟨hne, by dsimp only [lookupTargetCtx]; rw [ite_eq_right hyz]; exact hz'⟩
+
+/-- Generalized term substitution lemma for `TargetTyping` supporting open contexts via
+replacement hypothesis `hctx`. -/
 theorem targetTyping_substTerm_gen {Δ Δ' : TargetCtx} {k : Nat} {x : TVar} {Tₓ T : TargetTy}
     {e v : TargetExpr}
     (he : TargetTyping Δ k e T)
@@ -1595,93 +1570,43 @@ theorem targetTyping_substTerm_gen {Δ Δ' : TargetCtx} {k : Nat} {x : TVar} {T�
   | litBool b => exact .litBool b
   | litUnit => exact .litUnit
   | @var Δ k y A hlook =>
-    simp only [substTerm]
+    dsimp only [substTerm]
     rcases hctx y A hlook with ⟨rfl, rfl⟩ | ⟨hne, hlook'⟩
-    · simp only [beq_self_eq_true, ite_true]
-      exact targetTyping_weaken hv (fun _ _ h => by simp [lookupTargetCtx] at h)
-    · have hbeq : (y == x) = false := beq_false_of_ne hne
-      simp only [hbeq, Bool.false_eq_true, ite_false]
+    · rw [ite_eq_left (beq_self_eq_true _)]
+      exact targetTyping_weaken hv (fun _ _ h => by cases h)
+    · rw [ite_eq_right (Bool.eq_false_iff.mp (beq_false_of_ne hne))]
       exact .var hlook'
   | @lam Δ k y argTy resTy body harg hbody ih =>
-    simp only [substTerm]
+    dsimp only [substTerm]
     by_cases hyx : (y == x) = true
-    · simp only [hyx, ite_true]
-      have hy : y = x := beq_iff_eq.mp hyx
-      subst hy
-      refine .lam harg (targetTyping_weaken hbody ?_)
-      intro z A hz
-      simp only [lookupTargetCtx] at hz ⊢
-      by_cases hzy : (y == z) = true
-      · simp only [hzy, ite_true] at hz ⊢; exact hz
-      · simp only [hzy, Bool.false_eq_true, ite_false] at hz ⊢
-        rcases hctx z A hz with ⟨rfl, _⟩ | ⟨_, hz'⟩
-        · simp at hzy
-        · exact hz'
-    · simp only [hyx]
-      refine .lam harg (ih (Δ' := (y, argTy) :: Δ') hv ?_)
-      intro z A hz
-      simp only [lookupTargetCtx] at hz
-      by_cases hyz : (y == z) = true
-      · simp only [hyz, ite_true, Option.some.injEq] at hz
-        have hzy : y = z := beq_iff_eq.mp hyz
-        subst hzy; subst hz
-        right
-        refine ⟨fun h => hyx (beq_iff_eq.mpr h), ?_⟩
-        simp [lookupTargetCtx]
-      · simp only [hyz, Bool.false_eq_true, ite_false] at hz
-        rcases hctx z A hz with ⟨rfl, rfl⟩ | ⟨hne, hz'⟩
-        · left; exact ⟨rfl, rfl⟩
-        · right
-          refine ⟨hne, ?_⟩
-          simp [lookupTargetCtx, hyz, hz']
+    · rw [ite_eq_left hyx]
+      have hy : y = x := beq_iff_eq.mp hyx; subst hy
+      exact .lam harg (targetTyping_weaken hbody (substTerm_shadow_ctx hctx argTy))
+    · rw [ite_eq_right hyx]
+      exact .lam harg (ih (Δ' := (y, argTy) :: Δ') hv (substTerm_push_ctx hyx hctx argTy))
   | app _ _ ihf iha => exact .app (ihf hv hctx) (iha hv hctx)
   | @tLam Δ k body T _ ih =>
     refine .tLam (ih (Δ' := liftTargetCtx 1 Δ')
-      (targetTyping_renTy hv (fun i hi => by omega)) ?_)
+      (targetTyping_renTy hv (fun _ hm => Nat.succ_lt_succ hm)) ?_)
     intro y A hy
     rw [lookupTargetCtx_ren] at hy
     cases hl : lookupTargetCtx Δ y with
-    | none => simp [hl] at hy
+    | none => rw [hl] at hy; cases hy
     | some A₀ =>
-      simp only [hl, Option.map_some, Option.some.injEq] at hy
-      subst hy
+      rw [hl] at hy; cases Option.some.inj hy
       rcases hctx y A₀ hl with ⟨rfl, rfl⟩ | ⟨hne, hl'⟩
-      · left; exact ⟨rfl, rfl⟩
-      · right; exact ⟨hne, by rw [lookupTargetCtx_ren, hl']; rfl⟩
+      · exact Or.inl ⟨rfl, rfl⟩
+      · exact Or.inr ⟨hne, by rw [lookupTargetCtx_ren, hl']; rfl⟩
   | tApp _ harg ihf => exact .tApp (ihf hv hctx) harg
   | @letE Δ k y rhs body T₁ T₂ _ hbody ihr ihb =>
-    simp only [substTerm]
+    dsimp only [substTerm]
     refine .letE (ihr hv hctx) ?_
     by_cases hyx : (y == x) = true
-    · simp only [hyx, ite_true]
-      have hy : y = x := beq_iff_eq.mp hyx
-      subst hy
-      refine targetTyping_weaken hbody ?_
-      intro z A hz
-      simp only [lookupTargetCtx] at hz ⊢
-      by_cases hzy : (y == z) = true
-      · simp only [hzy, ite_true] at hz ⊢; exact hz
-      · simp only [hzy, Bool.false_eq_true, ite_false] at hz ⊢
-        rcases hctx z A hz with ⟨rfl, _⟩ | ⟨_, hz'⟩
-        · simp at hzy
-        · exact hz'
-    · simp only [hyx]
-      refine ihb (Δ' := (y, T₁) :: Δ') hv ?_
-      intro z A hz
-      simp only [lookupTargetCtx] at hz
-      by_cases hyz : (y == z) = true
-      · simp only [hyz, ite_true, Option.some.injEq] at hz
-        have hzy : y = z := beq_iff_eq.mp hyz
-        subst hzy; subst hz
-        right
-        refine ⟨fun h => hyx (beq_iff_eq.mpr h), ?_⟩
-        simp [lookupTargetCtx]
-      · simp only [hyz, Bool.false_eq_true, ite_false] at hz
-        rcases hctx z A hz with ⟨rfl, rfl⟩ | ⟨hne, hz'⟩
-        · left; exact ⟨rfl, rfl⟩
-        · right
-          refine ⟨hne, ?_⟩
-          simp [lookupTargetCtx, hyz, hz']
+    · rw [ite_eq_left hyx]
+      have hy : y = x := beq_iff_eq.mp hyx; subst hy
+      exact targetTyping_weaken hbody (substTerm_shadow_ctx hctx T₁)
+    · rw [ite_eq_right hyx]
+      exact ihb (Δ' := (y, T₁) :: Δ') hv (substTerm_push_ctx hyx hctx T₁)
   | ifE _ _ _ ihc iht ihf => exact .ifE (ihc hv hctx) (iht hv hctx) (ihf hv hctx)
   | pair _ _ iha ihb => exact .pair (iha hv hctx) (ihb hv hctx)
   | fst _ ih => exact .fst (ih hv hctx)
@@ -1710,54 +1635,64 @@ theorem targetTyping_substTerm {Δ : TargetCtx} {k : Nat} {x : TVar} {Tₓ T : T
     right
     exact ⟨fun h => hxy (beq_iff_eq.mpr h.symm), hy⟩
 
+private theorem targetTyping_isVal_head {v : TargetExpr} {T : TargetTy}
+    (ht : TargetTyping [] 0 v T) (hv : IsVal v) :
+    match T with
+    | .tInt => ∃ n, v = .litInt n
+    | .tBool => ∃ b, v = .litBool b
+    | .tUnit => v = .litUnit
+    | .tArr A _ => ∃ x body, v = .lam x A body
+    | .tForall _ => ∃ body, v = .tLam body
+    | .tPair _ _ => ∃ a b, v = .pair a b ∧ IsVal a ∧ IsVal b
+    | .tList A => v = .nil A ∨ ∃ h t, v = .cons h t ∧ IsVal h ∧ IsVal t
+    | _ => True := by
+  cases ht with
+  | litInt n => exact ⟨n, rfl⟩
+  | litBool b => exact ⟨b, rfl⟩
+  | litUnit => rfl
+  | lam _ _ => exact ⟨_, _, rfl⟩
+  | tLam _ => exact ⟨_, rfl⟩
+  | pair _ _ => have hv' := bool_and_mp hv; exact ⟨_, _, rfl, hv'.1, hv'.2⟩
+  | nil _ => exact Or.inl rfl
+  | cons _ _ => have hv' := bool_and_mp hv; exact Or.inr ⟨_, _, rfl, hv'.1, hv'.2⟩
+  | var hlook => cases hlook
+  | _ => cases hv
+
 /-- Canonical-forms lemma for closed target values of function type. -/
 theorem canonical_arr {v : TargetExpr} {A B : TargetTy}
     (ht : TargetTyping [] 0 v (.tArr A B)) (hv : IsVal v) :
-    ∃ x body, v = .lam x A body := by
-  cases v <;> try (simp [IsVal, isValB] at hv)
-  all_goals cases ht
-  exact ⟨_, _, rfl⟩
+    ∃ x body, v = .lam x A body :=
+  targetTyping_isVal_head ht hv
 
 /-- Canonical-forms lemma for closed target values of universal type. -/
 theorem canonical_forall {v : TargetExpr} {B : TargetTy}
     (ht : TargetTyping [] 0 v (.tForall B)) (hv : IsVal v) :
-    ∃ body, v = .tLam body := by
-  cases v <;> try (simp [IsVal, isValB] at hv)
-  all_goals cases ht
-  exact ⟨_, rfl⟩
+    ∃ body, v = .tLam body :=
+  targetTyping_isVal_head ht hv
 
 /-- Canonical-forms lemma for closed target values of integer type. -/
 theorem canonical_int {v : TargetExpr}
     (ht : TargetTyping [] 0 v .tInt) (hv : IsVal v) :
-    ∃ n, v = .litInt n := by
-  cases v <;> try (simp [IsVal, isValB] at hv)
-  all_goals cases ht
-  exact ⟨_, rfl⟩
+    ∃ n, v = .litInt n :=
+  targetTyping_isVal_head ht hv
 
 /-- Canonical-forms lemma for closed target values of boolean type. -/
 theorem canonical_bool {v : TargetExpr}
     (ht : TargetTyping [] 0 v .tBool) (hv : IsVal v) :
-    ∃ b, v = .litBool b := by
-  cases v <;> try (simp [IsVal, isValB] at hv)
-  all_goals cases ht
-  exact ⟨_, rfl⟩
+    ∃ b, v = .litBool b :=
+  targetTyping_isVal_head ht hv
 
 /-- Canonical-forms lemma for closed target values of pair type. -/
 theorem canonical_pair {v : TargetExpr} {A B : TargetTy}
     (ht : TargetTyping [] 0 v (.tPair A B)) (hv : IsVal v) :
-    ∃ a b, v = .pair a b ∧ IsVal a ∧ IsVal b := by
-  cases v <;> try (simp [IsVal, isValB] at hv)
-  all_goals cases ht
-  exact ⟨_, _, rfl, hv.1, hv.2⟩
+    ∃ a b, v = .pair a b ∧ IsVal a ∧ IsVal b :=
+  targetTyping_isVal_head ht hv
 
 /-- Canonical-forms lemma for closed target values of list type. -/
 theorem canonical_list {v : TargetExpr} {A : TargetTy}
     (ht : TargetTyping [] 0 v (.tList A)) (hv : IsVal v) :
-    v = .nil A ∨ ∃ h t, v = .cons h t ∧ IsVal h ∧ IsVal t := by
-  cases v <;> try (simp [IsVal, isValB] at hv)
-  all_goals cases ht
-  · exact Or.inl rfl
-  · exact Or.inr ⟨_, _, rfl, hv.1, hv.2⟩
+    v = .nil A ∨ ∃ h t, v = .cons h t ∧ IsVal h ∧ IsVal t :=
+  targetTyping_isVal_head ht hv
 
 /-- Progress for the explicitly-typed target Core `λ`-calculus:
 every closed well-typed target expression is either a value or takes a CBV step. -/
@@ -1766,13 +1701,8 @@ theorem target_progress {e : TargetExpr} {T : TargetTy}
   generalize hΔ : ([] : TargetCtx) = Δ at h
   generalize hk : (0 : Nat) = k at h
   induction h with
-  | litInt _ => exact Or.inl rfl
-  | litBool _ => exact Or.inl rfl
-  | litUnit => exact Or.inl rfl
+  | litInt _ | litBool _ | litUnit | lam _ _ | tLam _ | nil _ => exact Or.inl rfl
   | var hlook => subst hΔ; simp [lookupTargetCtx] at hlook
-  | lam _ _ => exact Or.inl rfl
-  | tLam _ => exact Or.inl rfl
-  | nil _ => exact Or.inl rfl
   | @app _ _ f a dom cod hf ha ihf iha =>
     subst hΔ; subst hk
     rcases ihf rfl rfl with hvf | ⟨f', hf'⟩
@@ -1804,7 +1734,7 @@ theorem target_progress {e : TargetExpr} {T : TargetTy}
     subst hΔ; subst hk
     rcases iha rfl rfl with hva | ⟨a', ha'⟩
     · rcases ihb rfl rfl with hvb | ⟨b', hb'⟩
-      · exact Or.inl (by simp [IsVal, isValB, hva, hvb])
+      · exact Or.inl (isVal_pair hva hvb)
       · exact Or.inr ⟨_, .pairR hva hb'⟩
     · exact Or.inr ⟨_, .pairL ha'⟩
   | @fst _ _ e _ _ he ih =>
@@ -1823,7 +1753,7 @@ theorem target_progress {e : TargetExpr} {T : TargetTy}
     subst hΔ; subst hk
     rcases ihh rfl rfl with hvh | ⟨h', hh'⟩
     · rcases iht rfl rfl with hvt | ⟨t', ht'⟩
-      · exact Or.inl (by simp [IsVal, isValB, hvh, hvt])
+      · exact Or.inl (isVal_cons hvh hvt)
       · exact Or.inr ⟨_, .consR hvh ht'⟩
     · exact Or.inr ⟨_, .consL hh'⟩
   | @listRec _ _ a r s n c _ _ hs _ _ ihs _ _ =>
@@ -1867,7 +1797,7 @@ theorem target_preservation {e e' : TargetExpr} {T : TargetTy}
   generalize hk : (0 : Nat) = k at ht
   induction ht generalizing e' with
   | litInt _ | litBool _ | litUnit | lam _ _ | tLam _ | nil _ =>
-    exact False.elim (tstep_val_not (by simp [IsVal, isValB]) hs)
+    exact False.elim (tstep_val_not rfl hs)
   | var hlook => subst hΔ; simp [lookupTargetCtx] at hlook
   | @app _ _ f a dom cod hf ha ihf iha =>
     subst hΔ; subst hk
@@ -1889,8 +1819,8 @@ theorem target_preservation {e e' : TargetExpr} {T : TargetTy}
           (fun i hi => by
             cases i with
             | zero => exact harg
-            | succ j => omega)
-        simpa [substTargetCtx, liftTargetCtx, renTargetCtx, substExprTy0, substTargetTy0] using hsub
+            | succ j => exact Nat.lt_of_succ_lt_succ hi)
+        exact hsub
   | @letE _ _ x rhs body T₁ T₂ hrhs hbody ihr _ =>
     subst hΔ; subst hk
     cases hs with
@@ -1937,20 +1867,25 @@ theorem target_preservation {e e' : TargetExpr} {T : TargetTy}
     | binOpL hs' => exact .binOp (iha hs' rfl rfl) hb
     | binOpR _ hs' => exact .binOp ha (ihb hs' rfl rfl)
     | binOpVal hev =>
-      cases op <;> cases a <;> cases b <;> simp [evalBinOp, binOpTypes, transTy] at hev ⊢
-      · subst hev; exact .litBool _
-      · subst hev; exact .litBool _
-      · subst hev; exact .litInt _
-      · subst hev; exact .litBool _
-      · subst hev; exact .litBool _
+      have hvals := evalBinOp_vals hev
+      cases op with
+      | intEq | intLt | intAdd =>
+        rcases canonical_int ha hvals.1 with ⟨na, rfl⟩
+        rcases canonical_int hb hvals.2 with ⟨nb, rfl⟩
+        cases hev; first | exact .litBool _ | exact .litInt _
+      | boolEq | boolAnd =>
+        rcases canonical_bool ha hvals.1 with ⟨ba, rfl⟩
+        rcases canonical_bool hb hvals.2 with ⟨bb, rfl⟩
+        cases hev; exact .litBool _
   | @unOp _ _ op a ha iha =>
     subst hΔ; subst hk
     cases hs with
     | unOpE hs' => exact .unOp (iha hs' rfl rfl)
     | unOpVal hev =>
-      cases op <;> cases a <;> simp [evalUnOp, unOpTypes, transTy] at hev ⊢
-      · subst hev; exact .litInt _
-      · subst hev; exact .litBool _
+      have hva := evalUnOp_val hev
+      cases op with
+      | intNeg => rcases canonical_int ha hva with ⟨na, rfl⟩; cases hev; exact .litInt _
+      | boolNot => rcases canonical_bool ha hva with ⟨ba, rfl⟩; cases hev; exact .litBool _
 
 /-- Multi-step Preservation for the target Core `λ`-calculus. -/
 theorem target_preservation_star {e e' : TargetExpr} {T : TargetTy}
@@ -1999,14 +1934,14 @@ theorem dictTyFuel_stable {E : ClassEnv} {rank : ClassId → Nat}
   | zero =>
     intro c τ cd hfc hle f₁ f₂ hf₁ hf₂
     cases f₁ with
-    | zero => omega
+    | zero => exact absurd hf₁ (Nat.not_lt_zero _)
     | succ k₁ =>
       cases f₂ with
-      | zero => omega
+      | zero => exact absurd hf₂ (Nat.not_lt_zero _)
       | succ k₂ =>
-        simp only [dictTyFuel, hfc]
-        congr 1
-        congr 1
+        dsimp only [dictTyFuel]
+        rw [hfc]; dsimp only
+        congr 2
         apply List.map_congr_left
         intro s hs
         have hcd_mem : cd ∈ E.classes := List.mem_of_find?_eq_some hfc
@@ -2014,18 +1949,18 @@ theorem dictTyFuel_stable {E : ClassEnv} {rank : ClassId → Nat}
           beq_iff_eq.mp (List.find?_some (p := fun d : ClassDecl => d.cls == c) hfc)
         have hsup := hr.2 cd hcd_mem s hs
         rw [hcls] at hsup
-        omega
+        exact absurd (Nat.lt_of_lt_of_le hsup.2 hle) (Nat.not_lt_zero _)
   | succ r' ih =>
     intro c τ cd hfc hle f₁ f₂ hf₁ hf₂
     cases f₁ with
-    | zero => omega
+    | zero => exact absurd hf₁ (Nat.not_lt_zero _)
     | succ k₁ =>
       cases f₂ with
-      | zero => omega
+      | zero => exact absurd hf₂ (Nat.not_lt_zero _)
       | succ k₂ =>
-        simp only [dictTyFuel, hfc]
-        congr 1
-        congr 1
+        dsimp only [dictTyFuel]
+        rw [hfc]; dsimp only
+        congr 2
         apply List.map_congr_left
         intro s hs
         have hcd_mem : cd ∈ E.classes := List.mem_of_find?_eq_some hfc
@@ -2033,7 +1968,9 @@ theorem dictTyFuel_stable {E : ClassEnv} {rank : ClassId → Nat}
           beq_iff_eq.mp (List.find?_some (p := fun d : ClassDecl => d.cls == c) hfc)
         rcases hr.2 cd hcd_mem s hs with ⟨⟨sd, hfs⟩, hlt⟩
         rw [hcls] at hlt
-        exact ih s τ sd hfs (by omega) k₁ k₂ (by omega) (by omega)
+        exact ih s τ sd hfs (Nat.le_of_lt_succ (Nat.lt_of_lt_of_le hlt hle)) k₁ k₂
+          (Nat.lt_of_lt_of_le hlt (Nat.le_of_lt_succ hf₁))
+          (Nat.lt_of_lt_of_le hlt (Nat.le_of_lt_succ hf₂))
 
 /-- Exact unfolding of `dictTy E ⟨c, τ⟩` for any declared class `c` in an acyclic environment:
 its components are the direct superclass `dictTy`s followed by the instantiated method types. -/
@@ -2050,25 +1987,30 @@ theorem dictTy_unfold {E : ClassEnv} (hwf : WellFormedClassEnv E)
   have hrc : rank c < E.classes.length := by
     have := hr.1 cd hcd_mem; rwa [hcls] at this
   cases hlen : E.classes.length with
-  | zero => omega
+  | zero => rw [hlen] at hrc; exact absurd hrc (Nat.not_lt_zero _)
   | succ m =>
     unfold dictTy
-    simp only [hlen, dictTyFuel, hfc]
-    congr 1
-    congr 1
+    rw [hlen]; dsimp only [dictTyFuel]; rw [hfc]; dsimp only
+    congr 2
     apply List.map_congr_left
     intro s hs
     rcases hr.2 cd hcd_mem s hs with ⟨⟨sd, hfs⟩, hlt⟩
     rw [hcls] at hlt
-    exact dictTyFuel_stable hr (rank s) s τ sd hfs (Nat.le_refl _) m (m + 1) (by omega) (by omega)
+    rw [hlen] at hrc
+    have hltm : rank s < m := Nat.lt_of_lt_of_le hlt (Nat.le_of_lt_succ hrc)
+    exact dictTyFuel_stable hr (rank s) s τ sd hfs (Nat.le_refl _) m (m + 1)
+      hltm (Nat.lt_succ_of_lt hltm)
 
 /-- Scoping preservation for `dictTyFuel`. -/
-theorem targetTyScoped_dictTyFuel {E : ClassEnv} (hwf : WellFormedClassEnv E) :
-    ∀ (fuel k : Nat) (c : ClassId) {τ : Ty}, TyBVarScoped k τ →
-    TargetTyScoped k (dictTyFuel fuel E c τ)
-  | 0, _, _, _, _ => trivial
-  | fuel + 1, k, c, τ, hτ => by
-    simp only [dictTyFuel]
+theorem targetTyScoped_dictTyFuel {E : ClassEnv} (hwf : WellFormedClassEnv E)
+    (fuel : Nat) :
+    ∀ (k : Nat) (c : ClassId) {τ : Ty}, TyBVarScoped k τ →
+    TargetTyScoped k (dictTyFuel fuel E c τ) := by
+  induction fuel with
+  | zero => intro _ _ _ _; trivial
+  | succ fuel ih =>
+    intro k c τ hτ
+    dsimp only [dictTyFuel]
     cases hfc : E.findClass c with
     | none => trivial
     | some cd =>
@@ -2076,13 +2018,13 @@ theorem targetTyScoped_dictTyFuel {E : ClassEnv} (hwf : WellFormedClassEnv E) :
       intro t ht
       rcases List.mem_append.mp ht with hsup | hmeth
       · rcases List.mem_map.mp hsup with ⟨s, _, rfl⟩
-        exact targetTyScoped_dictTyFuel hwf fuel k s hτ
+        exact ih k s hτ
       · rcases List.mem_map.mp hmeth with ⟨p, hp, rfl⟩
         have hcd_mem : cd ∈ E.classes := List.mem_of_find?_eq_some hfc
         have hmwf := (hwf.methods_wf cd hcd_mem p hp).1
         apply targetTyScoped_transTy
         apply tyBVarScoped_instTy (fun u hu => by simp at hu; subst hu; exact hτ)
-        exact tyBVarScoped_mono (by simp) hmwf
+        exact tyBVarScoped_mono (Nat.le_add_right 1 k) hmwf
 
 /-- Scoping preservation for `dictTy`. -/
 theorem targetTyScoped_dictTy {E : ClassEnv} (hwf : WellFormedClassEnv E) {k : Nat} {π : Pred}
@@ -2090,26 +2032,29 @@ theorem targetTyScoped_dictTy {E : ClassEnv} (hwf : WellFormedClassEnv E) {k : N
   targetTyScoped_dictTyFuel hwf E.classes.length k π.cls hπ
 
 /-- `dictTyFuel` commutes with bound-variable renaming `renBVar`. -/
-theorem dictTyFuel_ren {E : ClassEnv} (hwf : WellFormedClassEnv E) :
-    ∀ (fuel : Nat) (r : Nat → Nat) (c : ClassId) (τ : Ty),
-    dictTyFuel fuel E c (renBVar r τ) = renTargetTy r (dictTyFuel fuel E c τ)
-  | 0, _, _, _ => rfl
-  | fuel + 1, r, c, τ => by
-    simp only [dictTyFuel]
+theorem dictTyFuel_ren {E : ClassEnv} (hwf : WellFormedClassEnv E)
+    (fuel : Nat) :
+    ∀ (r : Nat → Nat) (c : ClassId) (τ : Ty),
+    dictTyFuel fuel E c (renBVar r τ) = renTargetTy r (dictTyFuel fuel E c τ) := by
+  induction fuel with
+  | zero => intro _ _ _; rfl
+  | succ fuel ih =>
+    intro r c τ
+    dsimp only [dictTyFuel]
     cases hfc : E.findClass c with
     | none => rfl
     | some cd =>
-      simp only [renTargetTy_dictTupleTy, List.map_append, List.map_map]
-      congr 1
-      congr 1
+      dsimp only
+      rw [renTargetTy_dictTupleTy, List.map_append, List.map_map, List.map_map]
+      congr 2
       · apply List.map_congr_left
         intro s _
-        exact dictTyFuel_ren hwf fuel r s τ
+        exact ih r s τ
       · apply List.map_congr_left
         intro p hp
         have hcd_mem : cd ∈ E.classes := List.mem_of_find?_eq_some hfc
         have hmwf := (hwf.methods_wf cd hcd_mem p hp).1
-        simp only [Function.comp_apply]
+        dsimp only [Function.comp_apply]
         rw [← transTy_renBVar]
         congr 1
         unfold instTy
@@ -2117,8 +2062,7 @@ theorem dictTyFuel_ren {E : ClassEnv} (hwf : WellFormedClassEnv E) :
         symm
         apply substBVar_congr_scoped hmwf
         intro i hi
-        have hi0 : i = 0 := by omega
-        subst hi0
+        cases Nat.eq_zero_of_le_zero (Nat.le_of_lt_succ hi)
         rfl
 
 /-- `dictTy` commutes with bound-variable renaming. -/
@@ -2127,27 +2071,30 @@ theorem dictTy_ren {E : ClassEnv} (hwf : WellFormedClassEnv E) (r : Nat → Nat)
   dictTyFuel_ren hwf E.classes.length r π.cls π.ty
 
 /-- `dictTyFuel` commutes with `substBVar`. -/
-theorem dictTyFuel_substBVar {E : ClassEnv} (hwf : WellFormedClassEnv E) :
-    ∀ (fuel : Nat) (σ : Nat → Ty) (c : ClassId) (τ : Ty),
+theorem dictTyFuel_substBVar {E : ClassEnv} (hwf : WellFormedClassEnv E)
+    (fuel : Nat) :
+    ∀ (σ : Nat → Ty) (c : ClassId) (τ : Ty),
     dictTyFuel fuel E c (substBVar σ τ) =
-      substTargetTy (fun i => transTy (σ i)) (dictTyFuel fuel E c τ)
-  | 0, _, _, _ => rfl
-  | fuel + 1, σ, c, τ => by
-    simp only [dictTyFuel]
+      substTargetTy (fun i => transTy (σ i)) (dictTyFuel fuel E c τ) := by
+  induction fuel with
+  | zero => intro _ _ _; rfl
+  | succ fuel ih =>
+    intro σ c τ
+    dsimp only [dictTyFuel]
     cases hfc : E.findClass c with
     | none => rfl
     | some cd =>
-      simp only [substTargetTy_dictTupleTy, List.map_append, List.map_map]
-      congr 1
-      congr 1
+      dsimp only
+      rw [substTargetTy_dictTupleTy, List.map_append, List.map_map, List.map_map]
+      congr 2
       · apply List.map_congr_left
         intro s _
-        exact dictTyFuel_substBVar hwf fuel σ s τ
+        exact ih σ s τ
       · apply List.map_congr_left
         intro p hp
         have hcd_mem : cd ∈ E.classes := List.mem_of_find?_eq_some hfc
         have hmwf := (hwf.methods_wf cd hcd_mem p hp).1
-        simp only [Function.comp_apply]
+        dsimp only [Function.comp_apply]
         rw [← transTy_substBVar, substBVar_instTy_single hmwf]
 
 /-- `dictTy` commutes with `instPred`. -/
@@ -2158,9 +2105,12 @@ theorem dictTy_inst {E : ClassEnv} (hwf : WellFormedClassEnv E) (args : List Ty)
   apply substTargetTy_congr
   intro i
   unfold instSubst instTargetSubst
+  have hlen : (args.map transTy).length = args.length := List.length_map _
   by_cases hi : i < args.length
-  · simp [hi]
-  · simp [hi, transTy]
+  · have hi' : i < (args.map transTy).length := hlen ▸ hi
+    rw [dite_eq_left hi, dite_eq_left hi', List.getElem_map]
+  · have hi' : ¬ i < (args.map transTy).length := hlen ▸ hi
+    rw [dite_eq_right hi, dite_eq_right hi', hlen]; rfl
 
 /-- Translate a source polymorphic qualified `Scheme` into a target `TargetTy`:
 `∀ α₀..α_{arity-1}. dictTy P₀ → ... → dictTy P_{m-1} → transTy τ`. -/
@@ -2176,20 +2126,20 @@ theorem upRen_iter_shift (n d : Nat) :
     Nat.repeat upRen n (· + d) = shiftRen n d := by
   induction n with
   | zero =>
-    funext i; simp [Nat.repeat, shiftRen]
+    funext i; dsimp only [Nat.repeat, shiftRen]
+    rw [ite_eq_right (Nat.not_lt_zero _)]
   | succ k ih =>
     funext i
-    simp only [Nat.repeat, ih]
+    dsimp only [Nat.repeat]
+    rw [ih]
     cases i with
-    | zero => simp [upRen, shiftRen]
+    | zero => dsimp only [upRen, shiftRen]; rw [ite_eq_left (Nat.zero_lt_succ _)]
     | succ j =>
-      simp only [upRen, shiftRen]
+      dsimp only [upRen, shiftRen]
       by_cases h : j < k
-      · have h' : j + 1 < k + 1 := by omega
-        simp [h, h']
-      · have h' : ¬ j + 1 < k + 1 := by omega
-        simp [h, h']
-        omega
+      · rw [ite_eq_left h, ite_eq_left (Nat.succ_lt_succ h)]
+      · rw [ite_eq_right h, ite_eq_right (fun h' => h (Nat.lt_of_succ_lt_succ h'))]
+        exact Nat.add_right_comm j d 1
 
 /-- Helper: `renTargetTy r (wrapForall n T) = wrapForall n (renTargetTy (Nat.repeat upRen n r) T)`. -/
 theorem renTargetTy_wrapForall (n : Nat) (r : Nat → Nat) (T : TargetTy) :
@@ -2197,13 +2147,12 @@ theorem renTargetTy_wrapForall (n : Nat) (r : Nat → Nat) (T : TargetTy) :
   induction n generalizing r with
   | zero => rfl
   | succ k ih =>
-    simp only [wrapForall, renTargetTy, TargetTy.tForall.injEq]
+    dsimp only [wrapForall, renTargetTy]
+    refine congrArg TargetTy.tForall ?_
     rw [ih (upRen r)]
     have hrep : Nat.repeat upRen k (upRen r) = Nat.repeat upRen (k + 1) r := by
       clear ih
-      induction k with
-      | zero => rfl
-      | succ m ihm => simp [Nat.repeat, ihm]
+      induction k with | zero => rfl | succ _ ihm => exact congrArg upRen ihm
     rw [hrep]
 
 /-- `transScheme` commutes with `liftScheme d`. -/
@@ -2266,21 +2215,22 @@ theorem lookupTargetCtx_dictEnv (E : ClassEnv) (offset : Nat) (P : List Pred) (i
     lookupTargetCtx (dictEnv E offset P) (.dict i) =
       if offset ≤ i then (P[i - offset]?).map (dictTy E) else none := by
   induction P generalizing offset with
-  | nil => simp [dictEnv, lookupTargetCtx]
+  | nil => dsimp only [dictEnv, lookupTargetCtx]; split <;> rfl
   | cons π ps ih =>
-    simp only [dictEnv, lookupTargetCtx]
+    dsimp only [dictEnv, lookupTargetCtx]
     by_cases heq : (TVar.dict offset == TVar.dict i) = true
     · have hoi : offset = i := TVar.dict.inj (beq_iff_eq.mp heq)
       subst hoi
-      simp
+      rw [ite_eq_left heq, ite_eq_left (Nat.le_refl _), Nat.sub_self]; rfl
     · have hne : offset ≠ i := fun h => heq (by subst h; exact beq_self_eq_true _)
-      simp only [heq, Bool.false_eq_true, ite_false, ih]
+      rw [ite_eq_right heq, ih (offset + 1)]
       by_cases hle : offset ≤ i
-      · have hlt : offset + 1 ≤ i := by omega
-        have hsub : i - offset = (i - (offset + 1)) + 1 := by omega
-        simp [hle, hlt, hsub]
-      · have hlt : ¬ offset + 1 ≤ i := by omega
-        simp [hle, hlt]
+      · have hlt : offset + 1 ≤ i := Nat.lt_of_le_of_ne hle hne
+        have hsub : i - offset = (i - (offset + 1)) + 1 := by
+          rw [← Nat.sub_sub, Nat.sub_add_cancel (Nat.le_sub_of_add_le' hlt)]
+        rw [ite_eq_left hlt, ite_eq_left hle, hsub]; rfl
+      · have hlt : ¬ offset + 1 ≤ i := fun h => hle (Nat.le_trans (Nat.le_succ _) h)
+        rw [ite_eq_right hlt, ite_eq_right hle]
 
 /-- Lookup of `.src x` skips `dictEnv` completely. -/
 theorem lookupTargetCtx_dictEnv_src (E : ClassEnv) (offset : Nat) (P : List Pred) (x : VarId) :
@@ -2528,9 +2478,8 @@ theorem srcHasType_unique {E : ClassEnv} {P : List Pred} {Γ : SrcCtx} {k : Nat}
     {e : SrcExpr} {τ₁ τ₂ : Ty}
     (h₁ : SrcHasType E P Γ k e τ₁) (h₂ : SrcHasType E P Γ k e τ₂) : τ₁ = τ₂ := by
   induction h₁ generalizing τ₂ with
-  | litInt _ => cases h₂; rfl
-  | litBool _ => cases h₂; rfl
-  | litUnit => cases h₂; rfl
+  | litInt _ | litBool _ | litUnit | nil _
+  | listRec _ _ _ _ _ _ _ _ | binOp _ _ _ _ | unOp _ _ => cases h₂; rfl
   | var hlook _ _ _ =>
     cases h₂ with
     | var hlook' _ _ _ =>
@@ -2568,13 +2517,9 @@ theorem srcHasType_unique {E : ClassEnv} {P : List Pred} {Γ : SrcCtx} {k : Nat}
   | snd _ ih =>
     cases h₂ with
     | snd he => exact (Ty.tPair.inj (ih he)).2
-  | nil _ => cases h₂; rfl
   | cons _ _ ihh _ =>
     cases h₂ with
     | cons hh _ => exact congrArg Ty.tList (ihh hh)
-  | listRec _ _ _ _ _ _ _ _ => cases h₂; rfl
-  | binOp _ _ _ _ => cases h₂; rfl
-  | unOp _ _ => cases h₂; rfl
 
 /-! ### Section 5: Multi-Step Congruences, Target Typing Helpers, & Simultaneous Substitution -/
 
@@ -2648,12 +2593,10 @@ theorem dictEnv_append (E : ClassEnv) (offset : Nat) (P₁ P₂ : List Pred) :
     dictEnv E offset (P₁ ++ P₂) =
       dictEnv E offset P₁ ++ dictEnv E (offset + P₁.length) P₂ := by
   induction P₁ generalizing offset with
-  | nil => simp [dictEnv]
+  | nil => rfl
   | cons p ps ih =>
-    simp only [List.cons_append, dictEnv, List.length_cons]
-    rw [ih (offset + 1)]
-    have hadd : offset + 1 + ps.length = offset + (ps.length + 1) := by omega
-    rw [hadd]
+    dsimp only [List.cons_append, dictEnv, List.length_cons]
+    rw [ih (offset + 1), Nat.add_right_comm offset 1 ps.length, Nat.add_assoc]
 
 /-- Lookup inclusion linking `transEnv E P ((x, σ) :: Γ)` to `(.src x, transScheme E σ) :: transEnv E P Γ`. -/
 theorem lookupTargetCtx_transEnv_cons_src (E : ClassEnv) (P : List Pred) (Γ : SrcCtx)
@@ -2748,22 +2691,24 @@ theorem liftTargetCtx_transEnv {E : ClassEnv} (hwf : WellFormedClassEnv E)
     exact (transScheme_lift hwf d σ).symm
 
 /-- Typing rule for multi-argument type application `applyTArgs` against `wrapForall`. -/
-theorem targetTyping_applyTArgs {Δ : TargetCtx} {k : Nat} :
-    ∀ {args : List TargetTy} {f : TargetExpr} {T : TargetTy},
-    TargetTyping Δ k f (wrapForall args.length T) →
-    (∀ A, A ∈ args → TargetTyScoped k A) →
-    TargetTyping Δ k (applyTArgs f args) (instTargetTy args T)
-  | [], _, T, hf, _ => by
-    simpa [applyTArgs, wrapForall, instTargetTy_nil] using hf
-  | A₀ :: rest, f, T, hf, hargs => by
-    have hf' : TargetTyping Δ k f (wrapForall rest.length (.tForall T)) := by
-      simpa [List.length_cons, wrapForall_succ_right] using hf
-    have hrest := targetTyping_applyTArgs hf' (fun A hA => hargs A (by simp [hA]))
+theorem targetTyping_applyTArgs {Δ : TargetCtx} {k : Nat}
+    {args : List TargetTy} {f : TargetExpr} {T : TargetTy}
+    (hf : TargetTyping Δ k f (wrapForall args.length T))
+    (hargs : ∀ A, A ∈ args → TargetTyScoped k A) :
+    TargetTyping Δ k (applyTArgs f args) (instTargetTy args T) := by
+  induction args generalizing T with
+  | nil =>
+    rw [instTargetTy_nil]
+    exact hf
+  | cons A₀ rest ih =>
+    rw [List.length_cons, wrapForall_succ_right] at hf
+    have hrest := ih hf (fun A hA => hargs A (List.Mem.tail _ hA))
     have hinst : instTargetTy rest (.tForall T) =
         .tForall (substTargetTy (upTySubst (instTargetSubst rest)) T) := rfl
     rw [hinst] at hrest
-    have happ := TargetTyping.tApp hrest (hargs A₀ (by simp))
-    simpa [applyTArgs, substTargetTy0_up_instTarget] using happ
+    have happ := TargetTyping.tApp hrest (hargs A₀ (List.Mem.head _))
+    rw [substTargetTy0_up_instTarget] at happ
+    exact happ
 
 /-- Typing rule for left-associative value application `applyArgs` against `wrapArrows`. -/
 theorem targetTyping_applyArgs {Δ : TargetCtx} {k : Nat} :
@@ -2772,21 +2717,30 @@ theorem targetTyping_applyArgs {Δ : TargetCtx} {k : Nat} :
     es.length = as.length →
     (∀ (i : Nat) (e : TargetExpr) (A : TargetTy),
       es[i]? = some e → as[i]? = some A → TargetTyping Δ k e A) →
-    TargetTyping Δ k (applyArgs f es) T
-  | [], [], _, _, hf, _, _ => hf
-  | A :: restA, e :: restE, f, T, hf, hlen, helems => by
-    have he0 : TargetTyping Δ k e A := helems 0 e A (by simp) (by simp)
-    exact targetTyping_applyArgs (as := restA) (es := restE) (.app hf he0) (by simpa using hlen)
-      (fun i e' A' he' hA' => helems (i + 1) e' A' (by simpa using he') (by simpa using hA'))
-  | [], _ :: _, _, _, _, hlen, _ => by simp at hlen
-  | _ :: _, [], _, _, _, hlen, _ => by simp at hlen
+    TargetTyping Δ k (applyArgs f es) T := by
+  intro as es
+  induction es generalizing as with
+  | nil =>
+    intro f T hf hlen _
+    cases as with
+    | nil => exact hf
+    | cons _ _ => cases hlen
+  | cons e restE ih =>
+    intro f T hf hlen helems
+    cases as with
+    | nil => cases hlen
+    | cons A restA =>
+      exact ih (.app hf (helems 0 e A rfl rfl)) (Nat.succ.inj hlen)
+        (fun i e' A' he' hA' => helems (i + 1) e' A' he' hA')
 
 /-- Typing rule for `wrapTLam n`: introduces `n` universal binders and lifts `Δ` by `n`. -/
-theorem targetTyping_wrapTLam :
-    ∀ (n : Nat) {Δ : TargetCtx} {k : Nat} {body : TargetExpr} {T : TargetTy},
+theorem targetTyping_wrapTLam (n : Nat) :
+    ∀ {Δ : TargetCtx} {k : Nat} {body : TargetExpr} {T : TargetTy},
     TargetTyping (liftTargetCtx n Δ) (n + k) body T →
-    TargetTyping Δ k (wrapTLam n body) (wrapForall n T)
-  | 0, Δ, k, body, T, h => by
+    TargetTyping Δ k (wrapTLam n body) (wrapForall n T) := by
+  induction n with
+  | zero =>
+    intro Δ k body T h
     have hctx : liftTargetCtx 0 Δ = Δ := by
       clear h
       unfold liftTargetCtx renTargetCtx
@@ -2794,62 +2748,75 @@ theorem targetTyping_wrapTLam :
       | nil => rfl
       | cons hd tl ih =>
         rcases hd with ⟨x, A⟩
-        simp only [List.map_cons, List.cons.injEq, Prod.mk.injEq, true_and]
-        exact ⟨by
-          rw [renTargetTy_congr (r₁ := (· + 0)) (r₂ := id) (fun _ => rfl), renTargetTy_id], ih⟩
-    simpa [wrapTLam, wrapForall, hctx] using h
-  | n + 1, Δ, k, body, T, h => by
+        rw [List.map_cons]
+        exact congr (congrArg List.cons (congrArg (x, ·)
+          (by rw [renTargetTy_congr (r₁ := (· + 0)) (r₂ := id) (fun _ => rfl), renTargetTy_id]))) ih
+    rw [hctx, Nat.zero_add] at h
+    exact h
+  | succ n ih =>
+    intro Δ k body T h
     apply TargetTyping.tLam
-    apply targetTyping_wrapTLam n
+    apply ih
     have hctx : liftTargetCtx n (liftTargetCtx 1 Δ) = liftTargetCtx (n + 1) Δ := by
-      simp only [liftTargetCtx, renTargetCtx, List.map_map]
+      dsimp only [liftTargetCtx, renTargetCtx]
+      rw [List.map_map]
       apply List.map_congr_left
       intro p _
       rcases p with ⟨x, A⟩
-      simp only [Function.comp_apply, Prod.mk.injEq, true_and]
+      dsimp only [Function.comp_apply]
       rw [renTargetTy_comp]
-      apply renTargetTy_congr; intro i; omega
-    have hk : n + (k + 1) = n + 1 + k := by omega
-    rw [hctx, hk]
+      exact congrArg (x, ·) (renTargetTy_congr
+        (fun i => (Nat.add_assoc i 1 n).trans (congrArg (i + ·) (Nat.add_comm 1 n))) A)
+    have hk : n + 1 + k = n + (k + 1) :=
+      (Nat.add_assoc n 1 k).trans (congrArg (n + ·) (Nat.add_comm 1 k))
+    rw [hctx, ← hk]
     exact h
 
 /-- Typing rule for wrapping dictionary lambdas `wrapDictLams` around a body typed under
 `dictEnv E offset Q`. -/
-theorem targetTyping_wrapDictLams {E : ClassEnv} (hwf : WellFormedClassEnv E) :
-    ∀ (offset : Nat) (Q : List Pred) {Δ : TargetCtx} {k : Nat} {body : TargetExpr} {T : TargetTy},
+theorem targetTyping_wrapDictLams {E : ClassEnv} (hwf : WellFormedClassEnv E)
+    (offset : Nat) (Q : List Pred) :
+    ∀ {Δ : TargetCtx} {k : Nat} {body : TargetExpr} {T : TargetTy},
     (∀ q, q ∈ Q → PredScoped k q) →
     (∀ j, offset ≤ j → lookupTargetCtx Δ (.dict j) = none) →
     TargetTyping (dictEnv E offset Q ++ Δ) k body T →
     TargetTyping Δ k (wrapDictLams offset (Q.map (dictTy E)) body)
-      (wrapArrows (Q.map (dictTy E)) T)
-  | _, [], _, _, _, _, _, _, hbody => hbody
-  | offset, q :: qs, Δ, k, body, T, hQ, hfresh, hbody => by
-    simp only [List.map_cons, wrapDictLams, wrapArrows]
-    refine .lam (targetTyScoped_dictTy hwf (hQ q (by simp))) ?_
-    apply targetTyping_wrapDictLams hwf (offset + 1) qs
-      (fun p hp => hQ p (by simp [hp]))
+      (wrapArrows (Q.map (dictTy E)) T) := by
+  induction Q generalizing offset with
+  | nil => intro _ _ _ _ _ _ hbody; exact hbody
+  | cons q qs ih =>
+    intro Δ k body T hQ hfresh hbody
+    refine .lam (targetTyScoped_dictTy hwf (hQ q (List.Mem.head _))) ?_
+    apply ih (offset + 1)
+      (fun p hp => hQ p (List.Mem.tail _ hp))
       (fun j hj => by
-        simp only [lookupTargetCtx]
         have hne : (TVar.dict offset == TVar.dict j) = false :=
-          beq_false_of_ne (fun h => by have := TVar.dict.inj h; omega)
-        simp only [hne, Bool.false_eq_true, ite_false]
-        exact hfresh j (by omega))
+          beq_false_of_ne (fun h => Nat.not_lt_of_ge hj (TVar.dict.inj h ▸ Nat.lt_succ_self _))
+        change (if (TVar.dict offset == TVar.dict j) = true then _ else lookupTargetCtx Δ (.dict j)) = none
+        rw [ite_eq_right (Bool.eq_false_iff.mp hne)]
+        exact hfresh j (Nat.le_of_lt hj))
     refine targetTyping_weaken hbody ?_
     intro x A hx
-    simp only [dictEnv, List.cons_append, lookupTargetCtx] at hx
+    change lookupTargetCtx ((TVar.dict offset, dictTy E q) :: (dictEnv E (offset + 1) qs ++ Δ)) x = some A at hx
+    dsimp only [lookupTargetCtx] at hx
     rw [lookupTargetCtx_append]
     by_cases hxo : (TVar.dict offset == x) = true
-    · simp only [hxo, ite_true, Option.some.injEq] at hx
-      subst hx
+    · rw [ite_eq_left hxo] at hx
+      cases Option.some.inj hx
       have hx_eq : x = .dict offset := (beq_iff_eq.mp hxo).symm
       subst hx_eq
-      rw [lookupTargetCtx_dictEnv_lt E (offset + 1) qs offset (by omega)]
-      simp [lookupTargetCtx]
-    · simp only [hxo, Bool.false_eq_true, ite_false] at hx
+      rw [lookupTargetCtx_dictEnv_lt E (offset + 1) qs offset (Nat.lt_succ_self _)]
+      dsimp only [lookupTargetCtx]
+      rw [ite_eq_left (beq_self_eq_true _)]
+    · rw [ite_eq_right hxo] at hx
       rw [lookupTargetCtx_append] at hx
       cases h1 : lookupTargetCtx (dictEnv E (offset + 1) qs) x with
       | some A₁ => rw [h1] at hx; exact hx
-      | none => rw [h1] at hx; simp [lookupTargetCtx, hxo, hx]
+      | none =>
+        rw [h1] at hx
+        dsimp only [lookupTargetCtx]
+        rw [ite_eq_right hxo]
+        exact hx
 
 /-- Closedness of a target expression with respect to both term and type substitutions. -/
 def ExprClosed (v : TargetExpr) : Prop :=
@@ -2898,36 +2865,39 @@ def consTySubst (A : TargetTy) (θ : Nat → TargetTy) : Nat → TargetTy
   | 0 => A
   | i + 1 => θ i
 
+private theorem eraseEnv_congr {γ₁ γ₂ : TVar → Option TargetExpr}
+    (hγ : ∀ x, γ₁ x = γ₂ x) (x : TVar) :
+    ∀ y, (if y == x then none else γ₁ y) = (if y == x then none else γ₂ y) := by
+  intro y; by_cases h : (y == x) = true
+  · rw [ite_eq_left h, ite_eq_left h]
+  · rw [ite_eq_right h, ite_eq_right h, hγ y]
+
 /-- Extensionality for `substAll`. -/
 theorem substAll_congr {θ₁ θ₂ : Nat → TargetTy} {γ₁ γ₂ : TVar → Option TargetExpr}
     (hθ : ∀ i, θ₁ i = θ₂ i) (hγ : ∀ x, γ₁ x = γ₂ x) (e : TargetExpr) :
     substAll θ₁ γ₁ e = substAll θ₂ γ₂ e := by
   induction e generalizing θ₁ θ₂ γ₁ γ₂ with
   | litInt _ | litBool _ | litUnit => rfl
-  | var x => simp [substAll, hγ x]
+  | var x => dsimp only [substAll]; rw [hγ x]
   | lam x ty body ih =>
-    simp only [substAll, TargetExpr.lam.injEq, true_and]
-    exact ⟨substTargetTy_congr hθ ty, ih hθ (fun y => by by_cases h : (y == x) = true <;> simp [h, hγ y])⟩
-  | app _ _ ih1 ih2 => simp [substAll, ih1 hθ hγ, ih2 hθ hγ]
+    dsimp only [substAll]
+    rw [substTargetTy_congr hθ ty, ih hθ (eraseEnv_congr hγ x)]
+  | app _ _ ih1 ih2 | pair _ _ ih1 ih2 | cons _ _ ih1 ih2 | binOp _ _ _ ih1 ih2 =>
+    dsimp only [substAll]; rw [ih1 hθ hγ, ih2 hθ hγ]
   | tLam body ih =>
-    simp only [substAll, TargetExpr.tLam.injEq]
-    exact ih (fun i => by cases i with | zero => rfl | succ j => simp [upTySubst, hθ j])
-      (fun y => by simp [hγ y])
-  | tApp f ty ih => simp [substAll, ih hθ hγ, substTargetTy_congr hθ ty]
+    dsimp only [substAll]
+    exact congrArg TargetExpr.tLam
+      (ih (fun i => by cases i with | zero => rfl | succ j => exact congrArg (liftTargetTy 1) (hθ j))
+        (fun y => congrArg (Option.map (liftExprTy 1)) (hγ y)))
+  | tApp f ty ih => dsimp only [substAll]; rw [ih hθ hγ, substTargetTy_congr hθ ty]
   | letE x r body ihr ihb =>
-    simp only [substAll, TargetExpr.letE.injEq, true_and]
-    exact ⟨ihr hθ hγ, ihb hθ (fun y => by by_cases h : (y == x) = true <;> simp [h, hγ y])⟩
-  | ifE _ _ _ ih1 ih2 ih3 => simp [substAll, ih1 hθ hγ, ih2 hθ hγ, ih3 hθ hγ]
-  | pair _ _ ih1 ih2 => simp [substAll, ih1 hθ hγ, ih2 hθ hγ]
-  | fst _ ih => simp [substAll, ih hθ hγ]
-  | snd _ ih => simp [substAll, ih hθ hγ]
-  | nil ty => simp [substAll, substTargetTy_congr hθ ty]
-  | cons _ _ ih1 ih2 => simp [substAll, ih1 hθ hγ, ih2 hθ hγ]
+    dsimp only [substAll]; rw [ihr hθ hγ, ihb hθ (eraseEnv_congr hγ x)]
+  | ifE _ _ _ ih1 ih2 ih3 => dsimp only [substAll]; rw [ih1 hθ hγ, ih2 hθ hγ, ih3 hθ hγ]
+  | fst _ ih | snd _ ih | unOp _ _ ih => dsimp only [substAll]; rw [ih hθ hγ]
+  | nil ty => dsimp only [substAll]; rw [substTargetTy_congr hθ ty]
   | listRec a r _ _ _ ih1 ih2 ih3 =>
-    simp [substAll, substTargetTy_congr hθ a, substTargetTy_congr hθ r,
-      ih1 hθ hγ, ih2 hθ hγ, ih3 hθ hγ]
-  | binOp _ _ _ ih1 ih2 => simp [substAll, ih1 hθ hγ, ih2 hθ hγ]
-  | unOp _ _ ih => simp [substAll, ih hθ hγ]
+    dsimp only [substAll]
+    rw [substTargetTy_congr hθ a, substTargetTy_congr hθ r, ih1 hθ hγ, ih2 hθ hγ, ih3 hθ hγ]
 
 /-- `substAll TargetTy.tBVar (fun _ => none) e = e`. -/
 theorem substAll_id (e : TargetExpr) :
@@ -2935,29 +2905,24 @@ theorem substAll_id (e : TargetExpr) :
   induction e with
   | litInt _ | litBool _ | litUnit | var _ => rfl
   | lam x ty body ih =>
-    simp only [substAll, substTargetTy_id, TargetExpr.lam.injEq, true_and]
-    rw [substAll_congr (θ₂ := TargetTy.tBVar) (γ₂ := fun _ => none)
+    dsimp only [substAll]
+    rw [substTargetTy_id, substAll_congr (θ₂ := TargetTy.tBVar) (γ₂ := fun _ => none)
       (fun _ => rfl) (fun y => by split <;> rfl), ih]
-  | app _ _ ih1 ih2 => simp [substAll, ih1, ih2]
+  | app _ _ ih1 ih2 | pair _ _ ih1 ih2 | cons _ _ ih1 ih2 | binOp _ _ _ ih1 ih2 =>
+    dsimp only [substAll]; rw [ih1, ih2]
   | tLam body ih =>
-    simp only [substAll, TargetExpr.tLam.injEq]
+    dsimp only [substAll]
     rw [substAll_congr (θ₁ := upTySubst TargetTy.tBVar) (θ₂ := TargetTy.tBVar)
       (γ₁ := fun y => Option.map (liftExprTy 1) none) (γ₂ := fun _ => none)
       (fun i => by cases i <;> rfl) (fun _ => rfl), ih]
-  | tApp _ _ ih => simp [substAll, ih, substTargetTy_id]
+  | tApp _ _ ih | nil _ => dsimp only [substAll]; rw [substTargetTy_id]; try rw [ih]
   | letE x _ _ ih1 ih2 =>
-    simp only [substAll, ih1, TargetExpr.letE.injEq, true_and]
-    rw [substAll_congr (θ₂ := TargetTy.tBVar) (γ₂ := fun _ => none)
+    dsimp only [substAll]
+    rw [ih1, substAll_congr (θ₂ := TargetTy.tBVar) (γ₂ := fun _ => none)
       (fun _ => rfl) (fun y => by split <;> rfl), ih2]
-  | ifE _ _ _ ih1 ih2 ih3 => simp [substAll, ih1, ih2, ih3]
-  | pair _ _ ih1 ih2 => simp [substAll, ih1, ih2]
-  | fst _ ih => simp [substAll, ih]
-  | snd _ ih => simp [substAll, ih]
-  | nil _ => simp [substAll, substTargetTy_id]
-  | cons _ _ ih1 ih2 => simp [substAll, ih1, ih2]
-  | listRec _ _ _ _ _ ih1 ih2 ih3 => simp [substAll, substTargetTy_id, ih1, ih2, ih3]
-  | binOp _ _ _ ih1 ih2 => simp [substAll, ih1, ih2]
-  | unOp _ _ ih => simp [substAll, ih]
+  | ifE _ _ _ ih1 ih2 ih3 => dsimp only [substAll]; rw [ih1, ih2, ih3]
+  | fst _ ih | snd _ ih | unOp _ _ ih => dsimp only [substAll]; rw [ih]
+  | listRec _ _ _ _ _ ih1 ih2 ih3 => dsimp only [substAll]; rw [substTargetTy_id, substTargetTy_id, ih1, ih2, ih3]
 
 /-- `substAll` distributes over `applyTArgs`. -/
 theorem substAll_applyTArgs (θ : Nat → TargetTy) (γ : TVar → Option TargetExpr)
@@ -2968,7 +2933,8 @@ theorem substAll_applyTArgs (θ : Nat → TargetTy) (γ : TVar → Option Target
   | cons a rest ih =>
     change substAll θ γ (.tApp (applyTArgs f rest) a) =
       .tApp (applyTArgs (substAll θ γ f) (rest.map (substTargetTy θ))) (substTargetTy θ a)
-    simp [substAll, ih]
+    dsimp only [substAll]
+    rw [ih]
 
 /-- `substAll` distributes over `applyArgs`. -/
 theorem substAll_applyArgs (θ : Nat → TargetTy) (γ : TVar → Option TargetExpr)
@@ -2987,7 +2953,68 @@ theorem substAll_dictProj (θ : Nat → TargetTy) (γ : TVar → Option TargetEx
     substAll θ γ (dictProj idx e) = dictProj idx (substAll θ γ e) := by
   induction idx generalizing e with
   | zero => rfl
-  | succ k ih => simp [dictProj, ih, substAll]
+  | succ k ih => dsimp only [dictProj, substAll]; exact ih (.snd e)
+
+private theorem eraseEnv_closed {γ : TVar → Option TargetExpr}
+    (hγ : ∀ y w, γ y = some w → ExprClosed w) (x : TVar) :
+    ∀ z w, eraseEnv x γ z = some w → ExprClosed w := by
+  intro z w hz
+  dsimp only [eraseEnv] at hz
+  by_cases hzx : (z == x) = true
+  · rw [ite_eq_left hzx] at hz; cases hz
+  · rw [ite_eq_right hzx] at hz; exact hγ z w hz
+
+private theorem exprClosed_lift1 {w : TargetExpr} (hw : ExprClosed w) : liftExprTy 1 w = w :=
+  hw.2.1 _
+
+private theorem map_liftExprTy_closed {γ : TVar → Option TargetExpr}
+    (hγ : ∀ y w, γ y = some w → ExprClosed w) :
+    ∀ y w, (γ y).map (liftExprTy 1) = some w → ExprClosed w := by
+  intro y w hw
+  cases hgy : γ y with
+  | none => rw [hgy] at hw; cases hw
+  | some w₀ => rw [hgy] at hw; cases Option.some.inj hw; rw [exprClosed_lift1 (hγ y w₀ hgy)]; exact hγ y w₀ hgy
+
+private theorem eraseEnv_comm (x y : TVar) (γ : TVar → Option TargetExpr) :
+    (fun z => if (z == y) = true then none else eraseEnv x γ z) =
+      eraseEnv x (eraseEnv y γ) := by
+  funext z; dsimp only [eraseEnv]
+  by_cases hzy : (z == y) = true <;> by_cases hzx : (z == x) = true <;>
+    simp [hzy, hzx]
+
+private theorem eraseEnv_updateEnv {x y : TVar} (hyx : ¬ (y == x) = true)
+    (u : TargetExpr) (γ : TVar → Option TargetExpr) :
+    (fun z => if (z == y) = true then none else updateEnv x u γ z) =
+      updateEnv x u (eraseEnv y γ) := by
+  funext z; dsimp only [updateEnv, eraseEnv]
+  by_cases hzy : (z == y) = true
+  · rw [ite_eq_left hzy]
+    by_cases hzx : (z == x) = true
+    · exact absurd ((beq_iff_eq.mp hzy).symm ▸ hzx) hyx
+    · rw [ite_eq_right hzx, ite_eq_left hzy]
+  · rw [ite_eq_right hzy]
+    by_cases hzx : (z == x) = true
+    · rw [ite_eq_left hzx, ite_eq_left hzx]
+    · rw [ite_eq_right hzx, ite_eq_right hzx, ite_eq_right hzy]
+
+private theorem upRen_fix {k' : Nat} {r : Nat → Nat} (hr : ∀ i, i < k' → r i = i) :
+    ∀ i, i < k' + 1 → upRen r i = i
+  | 0, _ => rfl
+  | j + 1, hi => congrArg (· + 1) (hr j (Nat.lt_of_succ_lt_succ hi))
+
+private theorem upTySubst_fix {k' : Nat} {σ : Nat → TargetTy}
+    (hσ : ∀ i, i < k' → σ i = .tBVar i) : ∀ i, i < k' + 1 → upTySubst σ i = .tBVar i
+  | 0, _ => rfl
+  | j + 1, hi => by
+    dsimp only [upTySubst, liftTargetTy]
+    rw [hσ j (Nat.lt_of_succ_lt_succ hi)]; rfl
+
+private theorem eraseEnv_update_shadow (x : TVar) (u : TargetExpr) (γ : TVar → Option TargetExpr) :
+    ∀ z, eraseEnv x (eraseEnv x γ) z = eraseEnv x (updateEnv x u γ) z := by
+  intro z; dsimp only [eraseEnv, updateEnv]
+  by_cases hzx : (z == x) = true
+  · rw [ite_eq_left hzx, ite_eq_left hzx]
+  · rw [ite_eq_right hzx, ite_eq_right hzx, ite_eq_right hzx, ite_eq_right hzx]
 
 /-- Single closed-term substitution commutes with `substAll` over closed environments. -/
 theorem substTerm_substAll (x : TVar) {u : TargetExpr} (hu : ExprClosed u)
@@ -2997,112 +3024,52 @@ theorem substTerm_substAll (x : TVar) {u : TargetExpr} (hu : ExprClosed u)
   induction e generalizing θ γ with
   | litInt _ | litBool _ | litUnit => rfl
   | var y =>
-    simp only [substAll, eraseEnv, updateEnv]
+    dsimp only [substAll, eraseEnv, updateEnv]
     by_cases hyx : (y == x) = true
-    · simp [hyx, substTerm]
-    · simp only [hyx, Bool.false_eq_true, ite_false]
+    · rw [ite_eq_left hyx, ite_eq_left hyx]; dsimp only [substTerm]; rw [ite_eq_left hyx]
+    · rw [ite_eq_right hyx, ite_eq_right hyx]
       cases hgy : γ y with
-      | none => simp [substTerm, hyx]
+      | none => dsimp only [substTerm]; rw [ite_eq_right hyx]
       | some w => exact (hγ y w hgy).1 x u
   | lam y ty body ih =>
-    simp only [substAll, substTerm]
+    dsimp only [substAll, substTerm]
     by_cases hyx : (y == x) = true
-    · simp only [hyx, ite_true, TargetExpr.lam.injEq, true_and]
-      have hy : y = x := beq_iff_eq.mp hyx
-      subst hy
-      apply substAll_congr (fun _ => rfl)
-      intro z
-      by_cases hzy : (z == y) = true <;> simp [hzy, eraseEnv, updateEnv]
-    · simp only [hyx, Bool.false_eq_true, ite_false, TargetExpr.lam.injEq, true_and]
-      have h1 : (fun z => if (z == y) = true then none else eraseEnv x γ z) =
-          eraseEnv x (eraseEnv y γ) := by
-        funext z
-        by_cases hzy : (z == y) = true <;> by_cases hzx : (z == x) = true <;>
-          simp [hzy, hzx, eraseEnv]
-      have h2 : (fun z => if (z == y) = true then none else updateEnv x u γ z) =
-          updateEnv x u (eraseEnv y γ) := by
-        funext z
-        by_cases hzy : (z == y) = true
-        · simp only [hzy, ite_true, updateEnv, eraseEnv]
-          by_cases hzx : (z == x) = true
-          · exfalso
-            have h1 := beq_iff_eq.mp hzy
-            have h2 := beq_iff_eq.mp hzx
-            exact hyx (by rw [← h1, h2]; exact beq_self_eq_true _)
-          · simp [hzx]
-        · simp [hzy, updateEnv, eraseEnv]
-      rw [h1, h2]
-      exact ih θ (eraseEnv y γ) (fun z w hz => by
-        unfold eraseEnv at hz; split at hz
-        · simp at hz
-        · exact hγ z w hz)
-  | app _ _ ih1 ih2 => simp [substAll, substTerm, ih1 θ γ hγ, ih2 θ γ hγ]
+    · rw [ite_eq_left hyx]; congr 1
+      have hy : y = x := beq_iff_eq.mp hyx; subst hy
+      exact substAll_congr (fun _ => rfl) (eraseEnv_update_shadow y u γ) body
+    · rw [ite_eq_right hyx]; congr 1
+      rw [eraseEnv_comm, eraseEnv_updateEnv hyx]
+      exact ih θ (eraseEnv y γ) (eraseEnv_closed hγ y)
+  | app _ _ ih1 ih2 | pair _ _ ih1 ih2 | cons _ _ ih1 ih2 | binOp _ _ _ ih1 ih2 =>
+    dsimp only [substAll, substTerm]; rw [ih1 θ γ hγ, ih2 θ γ hγ]
   | tLam body ih =>
-    simp only [substAll, substTerm, TargetExpr.tLam.injEq]
+    dsimp only [substAll, substTerm]
     have hl1 : (fun y => (eraseEnv x γ y).map (liftExprTy 1)) =
         eraseEnv x (fun y => (γ y).map (liftExprTy 1)) := by
       funext y; unfold eraseEnv; split <;> rfl
     have hl2 : (fun y => (updateEnv x u γ y).map (liftExprTy 1)) =
         updateEnv x (liftExprTy 1 u) (fun y => (γ y).map (liftExprTy 1)) := by
       funext y; unfold updateEnv; split <;> rfl
-    rw [hl1, hl2]
-    have hcl : ∀ y w, (γ y).map (liftExprTy 1) = some w → ExprClosed w := by
-      intro y w hw
-      cases hgy : γ y with
-      | none => simp [hgy] at hw
-      | some w₀ =>
-        simp only [hgy, Option.map_some, Option.some.injEq] at hw
-        have hlift : liftExprTy 1 w₀ = w₀ := (hγ y w₀ hgy).2.1 _
-        rw [← hw, hlift]
-        exact hγ y w₀ hgy
-    have hu_lift : liftExprTy 1 u = u := hu.2.1 _
-    rw [hu_lift]
-    have hres := ih (upTySubst θ) (fun y => (γ y).map (liftExprTy 1)) hcl
-    simpa [hu_lift] using hres
-  | tApp _ _ ih => simp [substAll, substTerm, ih θ γ hγ]
+    rw [hl1, hl2, exprClosed_lift1 hu]
+    exact congrArg TargetExpr.tLam (ih (upTySubst θ) (fun y => (γ y).map (liftExprTy 1))
+      (map_liftExprTy_closed hγ))
+  | tApp _ _ ih | fst _ ih | snd _ ih | unOp _ _ ih =>
+    dsimp only [substAll, substTerm]; rw [ih θ γ hγ]
   | letE y r body ihr ihb =>
-    simp only [substAll, substTerm, TargetExpr.letE.injEq, true_and]
-    refine ⟨ihr θ γ hγ, ?_⟩
+    dsimp only [substAll, substTerm]
     by_cases hyx : (y == x) = true
-    · simp only [hyx, ite_true]
-      have hy : y = x := beq_iff_eq.mp hyx
-      subst hy
-      apply substAll_congr (fun _ => rfl)
-      intro z
-      by_cases hzy : (z == y) = true <;> simp [hzy, eraseEnv, updateEnv]
-    · simp only [hyx, Bool.false_eq_true, ite_false]
-      have h1 : (fun z => if (z == y) = true then none else eraseEnv x γ z) =
-          eraseEnv x (eraseEnv y γ) := by
-        funext z
-        by_cases hzy : (z == y) = true <;> by_cases hzx : (z == x) = true <;>
-          simp [hzy, hzx, eraseEnv]
-      have h2 : (fun z => if (z == y) = true then none else updateEnv x u γ z) =
-          updateEnv x u (eraseEnv y γ) := by
-        funext z
-        by_cases hzy : (z == y) = true
-        · simp only [hzy, ite_true, updateEnv, eraseEnv]
-          by_cases hzx : (z == x) = true
-          · exfalso
-            have h1 := beq_iff_eq.mp hzy
-            have h2 := beq_iff_eq.mp hzx
-            exact hyx (by rw [← h1, h2]; exact beq_self_eq_true _)
-          · simp [hzx]
-        · simp [hzy, updateEnv, eraseEnv]
-      rw [h1, h2]
-      exact ihb θ (eraseEnv y γ) (fun z w hz => by
-        unfold eraseEnv at hz; split at hz
-        · simp at hz
-        · exact hγ z w hz)
-  | ifE _ _ _ ih1 ih2 ih3 => simp [substAll, substTerm, ih1 θ γ hγ, ih2 θ γ hγ, ih3 θ γ hγ]
-  | pair _ _ ih1 ih2 => simp [substAll, substTerm, ih1 θ γ hγ, ih2 θ γ hγ]
-  | fst _ ih => simp [substAll, substTerm, ih θ γ hγ]
-  | snd _ ih => simp [substAll, substTerm, ih θ γ hγ]
+    · rw [ite_eq_left hyx]; congr 1
+      · exact ihr θ γ hγ
+      · have hy : y = x := beq_iff_eq.mp hyx; subst hy
+        exact substAll_congr (fun _ => rfl) (eraseEnv_update_shadow y u γ) body
+    · rw [ite_eq_right hyx]; congr 1
+      · exact ihr θ γ hγ
+      · rw [eraseEnv_comm, eraseEnv_updateEnv hyx]
+        exact ihb θ (eraseEnv y γ) (eraseEnv_closed hγ y)
+  | ifE _ _ _ ih1 ih2 ih3 => dsimp only [substAll, substTerm]; rw [ih1 θ γ hγ, ih2 θ γ hγ, ih3 θ γ hγ]
   | nil _ => rfl
-  | cons _ _ ih1 ih2 => simp [substAll, substTerm, ih1 θ γ hγ, ih2 θ γ hγ]
   | listRec _ _ _ _ _ ih1 ih2 ih3 =>
-    simp [substAll, substTerm, ih1 θ γ hγ, ih2 θ γ hγ, ih3 θ γ hγ]
-  | binOp _ _ _ ih1 ih2 => simp [substAll, substTerm, ih1 θ γ hγ, ih2 θ γ hγ]
-  | unOp _ _ ih => simp [substAll, substTerm, ih θ γ hγ]
+    dsimp only [substAll, substTerm]; rw [ih1 θ γ hγ, ih2 θ γ hγ, ih3 θ γ hγ]
 
 /-- Single type substitution `substExprTy0 A` commutes with `substAll` over closed environments. -/
 theorem substExprTy0_substAll (A : TargetTy) (θ : Nat → TargetTy)
@@ -3110,84 +3077,68 @@ theorem substExprTy0_substAll (A : TargetTy) (θ : Nat → TargetTy)
     (hγ : ∀ y w, γ y = some w → ExprClosed w) (e : TargetExpr) :
     substExprTy0 A (substAll (upTySubst θ) (fun y => (γ y).map (liftExprTy 1)) e) =
       substAll (consTySubst A θ) γ e := by
-  have hgen : ∀ (σ : Nat → TargetTy) (θ' : Nat → TargetTy) (γ' : TVar → Option TargetExpr),
+  have hgen : ∀ (σ θ' : Nat → TargetTy) (γ' : TVar → Option TargetExpr),
       (∀ y w, γ' y = some w → ExprClosed w) →
       ∀ e : TargetExpr,
-      substExprTy σ (substAll θ' γ' e) =
-        substAll (fun i => substTargetTy σ (θ' i)) γ' e := by
+      substExprTy σ (substAll θ' γ' e) = substAll (fun i => substTargetTy σ (θ' i)) γ' e := by
     intro σ θ' γ' hγ' e
     induction e generalizing σ θ' γ' with
     | litInt _ | litBool _ | litUnit => rfl
     | var y =>
-      simp only [substAll]
+      dsimp only [substAll]
       cases hgy : γ' y with
       | none => rfl
       | some w => exact (hγ' y w hgy).2.2 σ
     | lam y ty body ih =>
-      simp only [substAll, substExprTy, TargetExpr.lam.injEq, true_and]
-      refine ⟨substTargetTy_comp σ θ' ty, ih σ θ' (eraseEnv y γ') (fun z w hz => by
-        unfold eraseEnv at hz; split at hz
-        · simp at hz
-        · exact hγ' z w hz)⟩
-    | app _ _ ih1 ih2 => simp [substAll, substExprTy, ih1 σ θ' γ' hγ', ih2 σ θ' γ' hγ']
+      dsimp only [substAll, substExprTy]; rw [substTargetTy_comp σ θ' ty]
+      exact congrArg (TargetExpr.lam y _) (ih σ θ' (eraseEnv y γ') (eraseEnv_closed hγ' y))
+    | app _ _ ih1 ih2 | pair _ _ ih1 ih2 | cons _ _ ih1 ih2 | binOp _ _ _ ih1 ih2 =>
+      dsimp only [substAll, substExprTy]; rw [ih1 σ θ' γ' hγ', ih2 σ θ' γ' hγ']
     | tLam body ih =>
-      simp only [substAll, substExprTy, TargetExpr.tLam.injEq]
-      have hγ_lift : ∀ y w, (γ' y).map (liftExprTy 1) = some w → ExprClosed w := by
-        intro y w hw
-        cases hgy : γ' y with
-        | none => simp [hgy] at hw
-        | some w₀ =>
-          simp only [hgy, Option.map_some, Option.some.injEq] at hw
-          have hlift : liftExprTy 1 w₀ = w₀ := (hγ' y w₀ hgy).2.1 _
-          rw [← hw, hlift]; exact hγ' y w₀ hgy
-      rw [ih (upTySubst σ) (upTySubst θ') (fun y => (γ' y).map (liftExprTy 1)) hγ_lift]
-      apply substAll_congr _ (fun _ => rfl)
-      intro i
+      dsimp only [substAll, substExprTy]; refine congrArg TargetExpr.tLam ?_
+      rw [ih (upTySubst σ) (upTySubst θ') (fun y => (γ' y).map (liftExprTy 1))
+        (map_liftExprTy_closed hγ')]
+      apply substAll_congr _ (fun _ => rfl); intro i
       cases i with
       | zero => rfl
       | succ j =>
-        simp only [upTySubst, liftTargetTy]
+        dsimp only [upTySubst, liftTargetTy]
         rw [substTargetTy_renTargetTy, renTargetTy_substTargetTy]; rfl
-    | tApp f ty ih => simp [substAll, substExprTy, ih σ θ' γ' hγ', substTargetTy_comp]
+    | tApp f ty ih => dsimp only [substAll, substExprTy]; rw [ih σ θ' γ' hγ', substTargetTy_comp]
     | letE y r body ihr ihb =>
-      simp only [substAll, substExprTy, TargetExpr.letE.injEq, true_and]
-      refine ⟨ihr σ θ' γ' hγ', ihb σ θ' (eraseEnv y γ') (fun z w hz => by
-        unfold eraseEnv at hz; split at hz
-        · simp at hz
-        · exact hγ' z w hz)⟩
+      dsimp only [substAll, substExprTy]; rw [ihr σ θ' γ' hγ']
+      exact congrArg (TargetExpr.letE y _) (ihb σ θ' (eraseEnv y γ') (eraseEnv_closed hγ' y))
     | ifE _ _ _ ih1 ih2 ih3 =>
-      simp [substAll, substExprTy, ih1 σ θ' γ' hγ', ih2 σ θ' γ' hγ', ih3 σ θ' γ' hγ']
-    | pair _ _ ih1 ih2 => simp [substAll, substExprTy, ih1 σ θ' γ' hγ', ih2 σ θ' γ' hγ']
-    | fst _ ih => simp [substAll, substExprTy, ih σ θ' γ' hγ']
-    | snd _ ih => simp [substAll, substExprTy, ih σ θ' γ' hγ']
-    | nil ty => simp [substAll, substExprTy, substTargetTy_comp]
-    | cons _ _ ih1 ih2 => simp [substAll, substExprTy, ih1 σ θ' γ' hγ', ih2 σ θ' γ' hγ']
+      dsimp only [substAll, substExprTy]; rw [ih1 σ θ' γ' hγ', ih2 σ θ' γ' hγ', ih3 σ θ' γ' hγ']
+    | fst _ ih | snd _ ih | unOp _ _ ih => dsimp only [substAll, substExprTy]; rw [ih σ θ' γ' hγ']
+    | nil ty => dsimp only [substAll, substExprTy]; rw [substTargetTy_comp]
     | listRec _ _ _ _ _ ih1 ih2 ih3 =>
-      simp [substAll, substExprTy, substTargetTy_comp,
-        ih1 σ θ' γ' hγ', ih2 σ θ' γ' hγ', ih3 σ θ' γ' hγ']
-    | binOp _ _ _ ih1 ih2 => simp [substAll, substExprTy, ih1 σ θ' γ' hγ', ih2 σ θ' γ' hγ']
-    | unOp _ _ ih => simp [substAll, substExprTy, ih σ θ' γ' hγ']
-  have hγ_lift : ∀ y w, (γ y).map (liftExprTy 1) = some w → ExprClosed w := by
-    intro y w hw
-    cases hgy : γ y with
-    | none => simp [hgy] at hw
-    | some w₀ =>
-      simp only [hgy, Option.map_some, Option.some.injEq] at hw
-      have hlift : liftExprTy 1 w₀ = w₀ := (hγ y w₀ hgy).2.1 _
-      rw [← hw, hlift]; exact hγ y w₀ hgy
+      dsimp only [substAll, substExprTy]
+      rw [substTargetTy_comp, substTargetTy_comp, ih1 σ θ' γ' hγ', ih2 σ θ' γ' hγ', ih3 σ θ' γ' hγ']
   unfold substExprTy0
-  rw [hgen _ (upTySubst θ) (fun y => (γ y).map (liftExprTy 1)) hγ_lift e]
+  rw [hgen _ (upTySubst θ) (fun y => (γ y).map (liftExprTy 1)) (map_liftExprTy_closed hγ) e]
   apply substAll_congr
-  · intro i
-    cases i with
+  · intro i; cases i with
     | zero => rfl
-    | succ j => simp only [upTySubst, consTySubst]; exact substTargetTy0_liftTargetTy1 A (θ j)
-  · intro y
-    cases hgy : γ y with
+    | succ j => dsimp only [upTySubst, consTySubst]; exact substTargetTy0_liftTargetTy1 A (θ j)
+  · intro y; cases hgy : γ y with
     | none => rfl
-    | some w =>
-      have hlift : liftExprTy 1 w = w := (hγ y w hgy).2.1 _
-      simp [hlift]
+    | some w => dsimp only [Option.map_some]; rw [exprClosed_lift1 (hγ y w hgy)]
+
+private theorem inactive_bind_cov {Δ : TargetCtx} {P : TVar → Prop} {γ : TVar → Option TargetExpr}
+    (hcov : ∀ y A, lookupTargetCtx Δ y = some A → P y ∨ ∃ w, γ y = some w)
+    (x : TVar) (argTy : TargetTy) :
+    ∀ y A, lookupTargetCtx ((x, argTy) :: Δ) y = some A →
+      (y = x ∨ P y) ∨ ∃ w, (if y == x then none else γ y) = some w := by
+  intro y A hy; dsimp only [lookupTargetCtx] at hy
+  by_cases hxy : (x == y) = true
+  · left; left; exact (beq_iff_eq.mp hxy).symm
+  · rw [ite_eq_right hxy] at hy
+    rcases hcov y A hy with hPy | ⟨w, hw⟩
+    · left; right; exact hPy
+    · right
+      have hyx : (y == x) = false := beq_false_of_ne (fun h => hxy (beq_iff_eq.mpr h.symm))
+      exact ⟨w, by rw [ite_eq_right (Bool.eq_false_iff.mp hyx)]; exact hw⟩
 
 /-- Helper: `substTerm z u` is the identity on `substAll θ γ e` whenever every variable in `Δ`
 either lies in an allowed set `P` avoiding `z` or is mapped by `γ`, and every value stored in
@@ -3203,102 +3154,60 @@ theorem substTerm_substAll_inactive {Δ : TargetCtx} {k : Nat} {e : TargetExpr} 
   induction ht with
   | litInt _ | litBool _ | litUnit | nil _ => intros; rfl
   | @var Δ k y A hlook =>
-    intro z u P θ γ hnz hγcl hcov
-    simp only [substAll]
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll]
     cases hgy : γ y with
     | some w => exact (hγcl y w hgy).1 z u
     | none =>
       rcases hcov y A hlook with hPy | ⟨w, hw⟩
       · have hne : y ≠ z := fun h => hnz (h ▸ hPy)
-        simp [substTerm, beq_false_of_ne hne]
-      · simp [hgy] at hw
+        dsimp only [substTerm]; rw [ite_eq_right (Bool.eq_false_iff.mp (beq_false_of_ne hne))]
+      · rw [hgy] at hw; cases hw
   | @lam Δ k x argTy resTy body _ _ ih =>
-    intro z u P θ γ hnz hγcl hcov
-    simp only [substAll, substTerm]
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll, substTerm]
     by_cases hxz : (x == z) = true
-    · simp [hxz]
-    · simp only [hxz, Bool.false_eq_true, ite_false, TargetExpr.lam.injEq, true_and]
+    · rw [ite_eq_left hxz]
+    · rw [ite_eq_right hxz]
       have hnexz : z ≠ x := fun h => hxz (beq_iff_eq.mpr h.symm)
-      refine ih (P := fun y => y = x ∨ P y) (fun h => h.elim hnexz hnz) ?_ ?_
-      · intro y w hw
-        by_cases hyx : (y == x) = true
-        · simp [hyx] at hw
-        · simp only [hyx, Bool.false_eq_true, ite_false] at hw; exact hγcl y w hw
-      · intro y A hy
-        simp only [lookupTargetCtx] at hy
-        by_cases hxy : (x == y) = true
-        · left; left; exact (beq_iff_eq.mp hxy).symm
-        · simp only [hxy, Bool.false_eq_true, ite_false] at hy
-          rcases hcov y A hy with hPy | ⟨w, hw⟩
-          · left; right; exact hPy
-          · right
-            have hyx : (y == x) = false := beq_false_of_ne (fun h => hxy (beq_iff_eq.mpr h.symm))
-            exact ⟨w, by simp [hyx, hw]⟩
+      exact congrArg (TargetExpr.lam x _) (ih (P := fun y => y = x ∨ P y) (fun h => h.elim hnexz hnz)
+        (eraseEnv_closed hγcl x) (inactive_bind_cov hcov x argTy))
   | app _ _ ihf iha =>
-    intro z u P θ γ hnz hγcl hcov
-    simp [substAll, substTerm, ihf hnz hγcl hcov, iha hnz hγcl hcov]
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll, substTerm]
+    rw [ihf hnz hγcl hcov, iha hnz hγcl hcov]
   | @tLam Δ k body T _ ih =>
-    intro z u P θ γ hnz hγcl hcov
-    simp only [substAll, substTerm, TargetExpr.tLam.injEq]
-    refine ih (P := P) hnz ?_ ?_
-    · intro y w hw
-      cases hgy : γ y with
-      | none => simp [hgy] at hw
-      | some w₀ =>
-        simp only [hgy, Option.map_some, Option.some.injEq] at hw
-        have hlift : liftExprTy 1 w₀ = w₀ := (hγcl y w₀ hgy).2.1 _
-        rw [← hw, hlift]; exact hγcl y w₀ hgy
-    · intro y A hy
-      rw [lookupTargetCtx_ren] at hy
-      cases hl : lookupTargetCtx Δ y with
-      | none => simp [hl] at hy
-      | some A₀ =>
-        rcases hcov y A₀ hl with hPy | ⟨w, hw⟩
-        · exact Or.inl hPy
-        · exact Or.inr ⟨liftExprTy 1 w, by simp [hw]⟩
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll, substTerm]
+    refine congrArg TargetExpr.tLam (ih (P := P) hnz (map_liftExprTy_closed hγcl) ?_)
+    intro y A hy; rw [lookupTargetCtx_ren] at hy
+    cases hl : lookupTargetCtx Δ y with
+    | none => rw [hl] at hy; cases hy
+    | some A₀ =>
+      rcases hcov y A₀ hl with hPy | ⟨w, hw⟩
+      · exact Or.inl hPy
+      · exact Or.inr ⟨liftExprTy 1 w, by rw [hw]; rfl⟩
   | tApp _ _ ih =>
-    intro z u P θ γ hnz hγcl hcov; simp [substAll, substTerm, ih hnz hγcl hcov]
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll, substTerm]; rw [ih hnz hγcl hcov]
   | @letE Δ k x rhs body T₁ T₂ _ _ ihr ihb =>
-    intro z u P θ γ hnz hγcl hcov
-    simp only [substAll, substTerm, TargetExpr.letE.injEq, true_and]
-    refine ⟨ihr hnz hγcl hcov, ?_⟩
-    by_cases hxz : (x == z) = true
-    · simp [hxz]
-    · simp only [hxz, Bool.false_eq_true, ite_false]
-      have hnexz : z ≠ x := fun h => hxz (beq_iff_eq.mpr h.symm)
-      refine ihb (P := fun y => y = x ∨ P y) (fun h => h.elim hnexz hnz) ?_ ?_
-      · intro y w hw
-        by_cases hyx : (y == x) = true
-        · simp [hyx] at hw
-        · simp only [hyx, Bool.false_eq_true, ite_false] at hw; exact hγcl y w hw
-      · intro y A hy
-        simp only [lookupTargetCtx] at hy
-        by_cases hxy : (x == y) = true
-        · left; left; exact (beq_iff_eq.mp hxy).symm
-        · simp only [hxy, Bool.false_eq_true, ite_false] at hy
-          rcases hcov y A hy with hPy | ⟨w, hw⟩
-          · left; right; exact hPy
-          · right
-            have hyx : (y == x) = false := beq_false_of_ne (fun h => hxy (beq_iff_eq.mpr h.symm))
-            exact ⟨w, by simp [hyx, hw]⟩
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll, substTerm]; congr 1
+    · exact ihr hnz hγcl hcov
+    · by_cases hxz : (x == z) = true
+      · rw [ite_eq_left hxz]
+      · rw [ite_eq_right hxz]
+        have hnexz : z ≠ x := fun h => hxz (beq_iff_eq.mpr h.symm)
+        exact ihb (P := fun y => y = x ∨ P y) (fun h => h.elim hnexz hnz)
+          (eraseEnv_closed hγcl x) (inactive_bind_cov hcov x T₁)
   | ifE _ _ _ ihc iht ihf =>
-    intro z u P θ γ hnz hγcl hcov
-    simp [substAll, substTerm, ihc hnz hγcl hcov, iht hnz hγcl hcov, ihf hnz hγcl hcov]
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll, substTerm]
+    rw [ihc hnz hγcl hcov, iht hnz hγcl hcov, ihf hnz hγcl hcov]
   | pair _ _ iha ihb =>
-    intro z u P θ γ hnz hγcl hcov
-    simp [substAll, substTerm, iha hnz hγcl hcov, ihb hnz hγcl hcov]
-  | fst _ ih => intro z u P θ γ hnz hγcl hcov; simp [substAll, substTerm, ih hnz hγcl hcov]
-  | snd _ ih => intro z u P θ γ hnz hγcl hcov; simp [substAll, substTerm, ih hnz hγcl hcov]
-  | cons _ _ ihh iht =>
-    intro z u P θ γ hnz hγcl hcov
-    simp [substAll, substTerm, ihh hnz hγcl hcov, iht hnz hγcl hcov]
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll, substTerm]
+    rw [iha hnz hγcl hcov, ihb hnz hγcl hcov]
+  | fst _ ih | snd _ ih | unOp _ ih =>
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll, substTerm]; rw [ih hnz hγcl hcov]
+  | cons _ _ ihh iht | binOp _ _ ihh iht =>
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll, substTerm]
+    rw [ihh hnz hγcl hcov, iht hnz hγcl hcov]
   | listRec _ _ _ _ _ ihs ihn ihc =>
-    intro z u P θ γ hnz hγcl hcov
-    simp [substAll, substTerm, ihs hnz hγcl hcov, ihn hnz hγcl hcov, ihc hnz hγcl hcov]
-  | binOp _ _ iha ihb =>
-    intro z u P θ γ hnz hγcl hcov
-    simp [substAll, substTerm, iha hnz hγcl hcov, ihb hnz hγcl hcov]
-  | unOp _ iha => intro z u P θ γ hnz hγcl hcov; simp [substAll, substTerm, iha hnz hγcl hcov]
+    intro z u P θ γ hnz hγcl hcov; dsimp only [substAll, substTerm]
+    rw [ihs hnz hγcl hcov, ihn hnz hγcl hcov, ihc hnz hγcl hcov]
 
 /-- Helper: `renExprTy r` is the identity on `substAll θ γ e` when `θ` maps `< k` into
 `TargetTyScoped k'`, `r` fixes `< k'`, and every value in `γ` is `ExprClosed`. -/
@@ -3312,73 +3221,41 @@ theorem renExprTy_substAll_closed {Δ : TargetCtx} {k : Nat} {e : TargetExpr} {T
   induction ht with
   | litInt _ | litBool _ | litUnit => intros; rfl
   | var _ =>
-    intro k' r θ γ _ _ hγcl
-    simp only [substAll]
+    intro k' r θ γ _ _ hγcl; dsimp only [substAll]
     cases hgy : γ _ with
     | none => rfl
     | some w => exact (hγcl _ w hgy).2.1 r
   | @lam Δ k x argTy resTy body harg _ ih =>
-    intro k' r θ γ hr hθ hγcl
-    simp only [substAll, renExprTy, TargetExpr.lam.injEq, true_and]
-    refine ⟨?_, ih hr hθ (fun y w hw => by
-      by_cases hyx : (y == x) = true
-      · simp [hyx] at hw
-      · simp only [hyx, Bool.false_eq_true, ite_false] at hw; exact hγcl y w hw)⟩
+    intro k' r θ γ hr hθ hγcl; dsimp only [substAll, renExprTy]
     rw [renTargetTy_congr_scoped (r₂ := id) (targetTyScoped_subst hθ harg) hr, renTargetTy_id]
+    exact congrArg (TargetExpr.lam x _) (ih hr hθ (eraseEnv_closed hγcl x))
   | app _ _ ihf iha =>
-    intro k' r θ γ hr hθ hγcl; simp [substAll, renExprTy, ihf hr hθ hγcl, iha hr hθ hγcl]
+    intro k' r θ γ hr hθ hγcl; dsimp only [substAll, renExprTy]; rw [ihf hr hθ hγcl, iha hr hθ hγcl]
   | @tLam Δ k body T _ ih =>
-    intro k' r θ γ hr hθ hγcl
-    simp only [substAll, renExprTy, TargetExpr.tLam.injEq]
-    refine ih (k' := k' + 1)
-      (fun i hi => by cases i with | zero => rfl | succ j => simp [upRen, hr j (by omega)])
-      (fun i hi => by
-        cases i with
-        | zero => simp [upTySubst, TargetTyScoped]
-        | succ j =>
-          simp only [upTySubst, liftTargetTy]
-          exact targetTyScoped_ren (fun m hm => by omega) (hθ j (by omega)))
-      (fun y w hw => by
-        cases hgy : γ y with
-        | none => simp [hgy] at hw
-        | some w₀ =>
-          simp only [hgy, Option.map_some, Option.some.injEq] at hw
-          have hlift : liftExprTy 1 w₀ = w₀ := (hγcl y w₀ hgy).2.1 _
-          rw [← hw, hlift]; exact hγcl y w₀ hgy)
+    intro k' r θ γ hr hθ hγcl; dsimp only [substAll, renExprTy]
+    exact congrArg TargetExpr.tLam
+      (ih (k' := k' + 1) (upRen_fix hr) (upTySubst_scoped hθ) (map_liftExprTy_closed hγcl))
   | @tApp Δ k f body argTy _ harg ih =>
-    intro k' r θ γ hr hθ hγcl
-    simp only [substAll, renExprTy, TargetExpr.tApp.injEq]
-    refine ⟨ih hr hθ hγcl, ?_⟩
-    rw [renTargetTy_congr_scoped (r₂ := id) (targetTyScoped_subst hθ harg) hr, renTargetTy_id]
+    intro k' r θ γ hr hθ hγcl; dsimp only [substAll, renExprTy]
+    rw [ih hr hθ hγcl, renTargetTy_congr_scoped (r₂ := id) (targetTyScoped_subst hθ harg) hr, renTargetTy_id]
   | @letE Δ k x rhs body T₁ T₂ _ _ ihr ihb =>
-    intro k' r θ γ hr hθ hγcl
-    simp only [substAll, renExprTy, TargetExpr.letE.injEq, true_and]
-    exact ⟨ihr hr hθ hγcl, ihb hr hθ (fun y w hw => by
-      by_cases hyx : (y == x) = true
-      · simp [hyx] at hw
-      · simp only [hyx, Bool.false_eq_true, ite_false] at hw; exact hγcl y w hw)⟩
+    intro k' r θ γ hr hθ hγcl; dsimp only [substAll, renExprTy]
+    rw [ihr hr hθ hγcl]; exact congrArg (TargetExpr.letE x _) (ihb hr hθ (eraseEnv_closed hγcl x))
   | ifE _ _ _ ihc iht ihf =>
-    intro k' r θ γ hr hθ hγcl
-    simp [substAll, renExprTy, ihc hr hθ hγcl, iht hr hθ hγcl, ihf hr hθ hγcl]
-  | pair _ _ iha ihb =>
-    intro k' r θ γ hr hθ hγcl; simp [substAll, renExprTy, iha hr hθ hγcl, ihb hr hθ hγcl]
-  | fst _ ih => intro k' r θ γ hr hθ hγcl; simp [substAll, renExprTy, ih hr hθ hγcl]
-  | snd _ ih => intro k' r θ γ hr hθ hγcl; simp [substAll, renExprTy, ih hr hθ hγcl]
+    intro k' r θ γ hr hθ hγcl; dsimp only [substAll, renExprTy]
+    rw [ihc hr hθ hγcl, iht hr hθ hγcl, ihf hr hθ hγcl]
+  | pair _ _ iha ihb | cons _ _ iha ihb | binOp _ _ iha ihb =>
+    intro k' r θ γ hr hθ hγcl; dsimp only [substAll, renExprTy]; rw [iha hr hθ hγcl, ihb hr hθ hγcl]
+  | fst _ ih | snd _ ih | unOp _ ih =>
+    intro k' r θ γ hr hθ hγcl; dsimp only [substAll, renExprTy]; rw [ih hr hθ hγcl]
   | nil hT =>
-    intro k' r θ γ hr hθ _
-    simp only [substAll, renExprTy, TargetExpr.nil.injEq]
+    intro k' r θ γ hr hθ _; dsimp only [substAll, renExprTy]
     rw [renTargetTy_congr_scoped (r₂ := id) (targetTyScoped_subst hθ hT) hr, renTargetTy_id]
-  | cons _ _ ihh iht =>
-    intro k' r θ γ hr hθ hγcl; simp [substAll, renExprTy, ihh hr hθ hγcl, iht hr hθ hγcl]
   | listRec ha hr' _ _ _ ihs ihn ihc =>
-    intro k' r θ γ hr hθ hγcl
-    simp only [substAll, renExprTy, TargetExpr.listRec.injEq]
-    refine ⟨?_, ?_, ihs hr hθ hγcl, ihn hr hθ hγcl, ihc hr hθ hγcl⟩
-    · rw [renTargetTy_congr_scoped (r₂ := id) (targetTyScoped_subst hθ ha) hr, renTargetTy_id]
-    · rw [renTargetTy_congr_scoped (r₂ := id) (targetTyScoped_subst hθ hr') hr, renTargetTy_id]
-  | binOp _ _ iha ihb =>
-    intro k' r θ γ hr hθ hγcl; simp [substAll, renExprTy, iha hr hθ hγcl, ihb hr hθ hγcl]
-  | unOp _ iha => intro k' r θ γ hr hθ hγcl; simp [substAll, renExprTy, iha hr hθ hγcl]
+    intro k' r θ γ hr hθ hγcl; dsimp only [substAll, renExprTy]
+    rw [renTargetTy_congr_scoped (r₂ := id) (targetTyScoped_subst hθ ha) hr, renTargetTy_id,
+      renTargetTy_congr_scoped (r₂ := id) (targetTyScoped_subst hθ hr') hr, renTargetTy_id,
+      ihs hr hθ hγcl, ihn hr hθ hγcl, ihc hr hθ hγcl]
 
 /-- Helper: `substExprTy σ` is the identity on `substAll θ γ e` when `θ` maps `< k` into
 `TargetTyScoped k'`, `σ` fixes `< k'`, and every value in `γ` is `ExprClosed`. -/
@@ -3392,75 +3269,41 @@ theorem substExprTy_substAll_closed {Δ : TargetCtx} {k : Nat} {e : TargetExpr} 
   induction ht with
   | litInt _ | litBool _ | litUnit => intros; rfl
   | var _ =>
-    intro k' σ θ γ _ _ hγcl
-    simp only [substAll]
+    intro k' σ θ γ _ _ hγcl; dsimp only [substAll]
     cases hgy : γ _ with
     | none => rfl
     | some w => exact (hγcl _ w hgy).2.2 σ
   | @lam Δ k x argTy resTy body harg _ ih =>
-    intro k' σ θ γ hσ hθ hγcl
-    simp only [substAll, substExprTy, TargetExpr.lam.injEq, true_and]
-    exact ⟨substTargetTy_id_scoped (targetTyScoped_subst hθ harg) hσ,
-      ih hσ hθ (fun y w hw => by
-        by_cases hyx : (y == x) = true
-        · simp [hyx] at hw
-        · simp only [hyx, Bool.false_eq_true, ite_false] at hw; exact hγcl y w hw)⟩
+    intro k' σ θ γ hσ hθ hγcl; dsimp only [substAll, substExprTy]
+    rw [substTargetTy_id_scoped (targetTyScoped_subst hθ harg) hσ]
+    exact congrArg (TargetExpr.lam x _) (ih hσ hθ (eraseEnv_closed hγcl x))
   | app _ _ ihf iha =>
-    intro k' σ θ γ hσ hθ hγcl; simp [substAll, substExprTy, ihf hσ hθ hγcl, iha hσ hθ hγcl]
+    intro k' σ θ γ hσ hθ hγcl; dsimp only [substAll, substExprTy]; rw [ihf hσ hθ hγcl, iha hσ hθ hγcl]
   | @tLam Δ k body T _ ih =>
-    intro k' σ θ γ hσ hθ hγcl
-    simp only [substAll, substExprTy, TargetExpr.tLam.injEq]
-    refine ih (k' := k' + 1)
-      (fun i hi => by
-        cases i with
-        | zero => rfl
-        | succ j => simp [upTySubst, liftTargetTy, hσ j (by omega), renTargetTy])
-      (fun i hi => by
-        cases i with
-        | zero => simp [upTySubst, TargetTyScoped]
-        | succ j =>
-          simp only [upTySubst, liftTargetTy]
-          exact targetTyScoped_ren (fun m hm => by omega) (hθ j (by omega)))
-      (fun y w hw => by
-        cases hgy : γ y with
-        | none => simp [hgy] at hw
-        | some w₀ =>
-          simp only [hgy, Option.map_some, Option.some.injEq] at hw
-          have hlift : liftExprTy 1 w₀ = w₀ := (hγcl y w₀ hgy).2.1 _
-          rw [← hw, hlift]; exact hγcl y w₀ hgy)
+    intro k' σ θ γ hσ hθ hγcl; dsimp only [substAll, substExprTy]
+    exact congrArg TargetExpr.tLam
+      (ih (k' := k' + 1) (upTySubst_fix hσ) (upTySubst_scoped hθ) (map_liftExprTy_closed hγcl))
   | @tApp Δ k f body argTy _ harg ih =>
-    intro k' σ θ γ hσ hθ hγcl
-    simp only [substAll, substExprTy, TargetExpr.tApp.injEq]
-    exact ⟨ih hσ hθ hγcl, substTargetTy_id_scoped (targetTyScoped_subst hθ harg) hσ⟩
+    intro k' σ θ γ hσ hθ hγcl; dsimp only [substAll, substExprTy]
+    rw [ih hσ hθ hγcl, substTargetTy_id_scoped (targetTyScoped_subst hθ harg) hσ]
   | @letE Δ k x rhs body T₁ T₂ _ _ ihr ihb =>
-    intro k' σ θ γ hσ hθ hγcl
-    simp only [substAll, substExprTy, TargetExpr.letE.injEq, true_and]
-    exact ⟨ihr hσ hθ hγcl, ihb hσ hθ (fun y w hw => by
-      by_cases hyx : (y == x) = true
-      · simp [hyx] at hw
-      · simp only [hyx, Bool.false_eq_true, ite_false] at hw; exact hγcl y w hw)⟩
+    intro k' σ θ γ hσ hθ hγcl; dsimp only [substAll, substExprTy]
+    rw [ihr hσ hθ hγcl]; exact congrArg (TargetExpr.letE x _) (ihb hσ hθ (eraseEnv_closed hγcl x))
   | ifE _ _ _ ihc iht ihf =>
-    intro k' σ θ γ hσ hθ hγcl
-    simp [substAll, substExprTy, ihc hσ hθ hγcl, iht hσ hθ hγcl, ihf hσ hθ hγcl]
-  | pair _ _ iha ihb =>
-    intro k' σ θ γ hσ hθ hγcl; simp [substAll, substExprTy, iha hσ hθ hγcl, ihb hσ hθ hγcl]
-  | fst _ ih => intro k' σ θ γ hσ hθ hγcl; simp [substAll, substExprTy, ih hσ hθ hγcl]
-  | snd _ ih => intro k' σ θ γ hσ hθ hγcl; simp [substAll, substExprTy, ih hσ hθ hγcl]
+    intro k' σ θ γ hσ hθ hγcl; dsimp only [substAll, substExprTy]
+    rw [ihc hσ hθ hγcl, iht hσ hθ hγcl, ihf hσ hθ hγcl]
+  | pair _ _ iha ihb | cons _ _ iha ihb | binOp _ _ iha ihb =>
+    intro k' σ θ γ hσ hθ hγcl; dsimp only [substAll, substExprTy]; rw [iha hσ hθ hγcl, ihb hσ hθ hγcl]
+  | fst _ ih | snd _ ih | unOp _ ih =>
+    intro k' σ θ γ hσ hθ hγcl; dsimp only [substAll, substExprTy]; rw [ih hσ hθ hγcl]
   | nil hT =>
-    intro k' σ θ γ hσ hθ _
-    simp only [substAll, substExprTy, TargetExpr.nil.injEq]
-    exact substTargetTy_id_scoped (targetTyScoped_subst hθ hT) hσ
-  | cons _ _ ihh iht =>
-    intro k' σ θ γ hσ hθ hγcl; simp [substAll, substExprTy, ihh hσ hθ hγcl, iht hσ hθ hγcl]
+    intro k' σ θ γ hσ hθ _; dsimp only [substAll, substExprTy]
+    rw [substTargetTy_id_scoped (targetTyScoped_subst hθ hT) hσ]
   | listRec ha hr' _ _ _ ihs ihn ihc =>
-    intro k' σ θ γ hσ hθ hγcl
-    simp only [substAll, substExprTy, TargetExpr.listRec.injEq]
-    exact ⟨substTargetTy_id_scoped (targetTyScoped_subst hθ ha) hσ,
+    intro k' σ θ γ hσ hθ hγcl; dsimp only [substAll, substExprTy]
+    rw [substTargetTy_id_scoped (targetTyScoped_subst hθ ha) hσ,
       substTargetTy_id_scoped (targetTyScoped_subst hθ hr') hσ,
-      ihs hσ hθ hγcl, ihn hσ hθ hγcl, ihc hσ hθ hγcl⟩
-  | binOp _ _ iha ihb =>
-    intro k' σ θ γ hσ hθ hγcl; simp [substAll, substExprTy, iha hσ hθ hγcl, ihb hσ hθ hγcl]
-  | unOp _ iha => intro k' σ θ γ hσ hθ hγcl; simp [substAll, substExprTy, iha hσ hθ hγcl]
+      ihs hσ hθ hγcl, ihn hσ hθ hγcl, ihc hσ hθ hγcl]
 
 /-- Closing substitution produces an `ExprClosed` expression whenever `TargetTyping Δ k e T`,
 `θ` maps `< k` into `TargetTyScoped 0`, and `γ` maps every variable in `Δ` to an `ExprClosed`
