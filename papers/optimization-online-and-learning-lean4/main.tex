@@ -1,0 +1,808 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,backgrounds,fit}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\newcommand{\doi}[1]{doi:\,\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\lstdefinelanguage{Lean4}{
+  morekeywords={import,namespace,open,section,end,def,abbrev,theorem,lemma,structure,inductive,where,let,in,if,then,else,match,with,fun,forall,exists,by,exact,have,obtain,refine,by_cases,rfl,true,false,Prop,Type,Nat,Bool,List,Option,Fin,Set,Finset,Rat,Real,noncomputable},
+  sensitive=true,
+  morecomment=[l]{--},
+  morecomment=[s]{/-}{-/},
+  morestring=[b]",
+}
+
+\lstset{
+  language=Lean4,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{leanblue}\bfseries,
+  commentstyle=\color{leangray}\itshape,
+  stringstyle=\color{leangreen},
+  backgroundcolor=\color{leanbg},
+  frame=single,
+  rulecolor=\color{black!15},
+  breaklines=true,
+  columns=fullflexible,
+  keepspaces=true,
+  xleftmargin=0.6em,
+  xrightmargin=0.6em,
+  aboveskip=0.65em,
+  belowskip=0.65em
+}
+
+\renewcommand{\UrlFont}{\ttfamily\small}
+\newcommand{\id}[1]{\ifmmode\text{\nolinkurl{#1}}\else{\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-\do\/}
+\makeatother
+\emergencystretch=3em\sloppy
+
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\LP}{\mathrm{LP}}
+\newcommand{\UCR}{\mathrm{UCR}}
+\newcommand{\BCR}{\mathrm{BCR}}
+\newcommand{\DCR}{\mathrm{DCR}}
+\newcommand{\SHLP}{\mathrm{SHLP}}
+\newcommand{\UFL}{\mathrm{UFL}}
+\newcommand{\LMP}{\mathrm{LMP}}
+\newcommand{\ATSP}{\mathrm{ATSP}}
+\newcommand{\TSP}{\mathrm{TSP}}
+\newcommand{\CRS}{\mathrm{CRS}}
+\newcommand{\EDCS}{\mathrm{EDCS}}
+\newcommand{\ACD}{\mathrm{ACD}}
+\newcommand{\MST}{\mathrm{MST}}
+\newcommand{\MSF}{\mathrm{MSF}}
+\newcommand{\DSIC}{\mathrm{DSIC}}
+\newcommand{\XOS}{\mathrm{XOS}}
+\newcommand{\PoA}{\mathrm{PoA}}
+\newcommand{\PPAD}{\mathsf{PPAD}}
+\newcommand{\PLS}{\mathsf{PLS}}
+\newcommand{\TFNP}{\mathsf{TFNP}}
+\newcommand{\FP}{\mathsf{FP}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\RP}{\mathsf{RP}}
+\newcommand{\APX}{\mathsf{APX}}
+\newcommand{\UGC}{\mathsf{UGC}}
+\newcommand{\ETH}{\mathsf{ETH}}
+\newcommand{\OMv}{\mathsf{OMv}}
+\newcommand{\Ppoly}{\mathsf{P}/\mathsf{poly}}
+\newcommand{\DEC}{\mathrm{DEC}}
+\newcommand{\IGW}{\mathrm{IGW}}
+\newcommand{\KL}{\mathrm{KL}}
+\newcommand{\TV}{\mathrm{TV}}
+\newcommand{\EVI}{\mathrm{EVI}}
+\newcommand{\TSM}{\mathrm{TSM}}
+\newcommand{\RIPr}{\mathrm{RIPr}}
+\newcommand{\GROW}{\mathrm{GROW}}
+\newcommand{\REGROW}{\mathrm{REGROW}}
+\newcommand{\Otilde}{\widetilde{O}}
+\newcommand{\Omegatilde}{\widetilde{\Omega}}
+\newcommand{\Thetatilde}{\widetilde{\Theta}}
+\newcommand{\Mnat}{M^{\natural}}
+\newcommand{\Lnat}{L^{\natural}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+
+\title{\textbf{Verified Combinatorial Optimization, Approximation, Online and Dynamic Algorithms, and Algorithmic Game and Learning Theory in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\thanks{Authored by an AI agent acting on joshlf's behalf.}\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We document a Lean~4.34.0 formalization of sixteen thematic clusters spanning combinatorial optimization, LP and rounding approximation, dynamic and sublinear graph algorithms, algorithmic game theory, discrete convex analysis, online bandits, tabular reinforcement learning, and anytime-valid sequential testing across $64$ compiled modules ($98{,}726$ POSIX \texttt{wc -l} lines [$98{,}727$ physical lines], $80{,}051$ logical lines, $14{,}356$ owned kernel-audited declarations [$14{,}360$ raw], $11{,}654$ exported declarations, $5{,}850$ choice-free [$40.75\%$], $1{,}929$ zero-axiom \texttt{\#[]} [$13.44\%$], $14{,}179$ computable [$98.77\%$], $21/64$ zero-Mathlib modules [$32.81\%$], $289.12$~MiB compiled \texttt{.olean} artifacts, $0$ \texttt{sorry}, $0$ custom axioms, $0$ \texttt{native\_decide}, and $0$ \texttt{maxHeartbeats} overrides) in \url{https://github.com/joshlf/pnp}~\cite{liebowfeeser2026pnp} (public mirror commit \texttt{07d7b325}, with zero source drift across all $64$ files from \texttt{c04f11f5} and \texttt{d465b37}). Organized into four tracks---(1) combinatorial optimization and LP/rounding approximation (\texttt{SteinerForest}, \texttt{MetricUFL}, \texttt{Multicut}, \texttt{ATSP}, \texttt{Submodular}); (2) dynamic and sublinear graph algorithms (\texttt{DynMatching}, \texttt{PaletteColor}, \texttt{SublinearMST}, \texttt{DynExpanderMSF}); (3) algorithmic game theory, fair division, and discrete convex markets (\texttt{CakeCutting}, \texttt{CombAuctions}, \texttt{DiscreteConvex}); and (4) online bandits, tabular reinforcement learning, and composite e-process duality (\texttt{TabularRL}, \texttt{ContextBandits}, \texttt{SeqBanditsPM}, \texttt{CompositeEProc})---every four-module cluster pairs core algorithmic, polyhedral, or information-theoretic proofs with machine-checked sharpness obstructions and rational/\id{decide} witnesses, culminating in a zero-direct-Mathlib synthesis atlas. Our development discharges $9$ open \id{WantedExt} $\NP$-completeness specification files ($17$ open obligations) from \texttt{facebookresearch/atlas-lean}, reports exact native \id{Lean.collectAxioms} footprints, inventories all $177$ \texttt{noncomputable} definitions ($168$ exported, $9$ private), strictly excludes $6$ flagged terminal atlas/bridge wrappers referencing unclocked \id{InPoly*} or \id{AlgorithmicLowerBoundHypothesis}, isolates all $17$ \id{Peano}-referencing atlas declarations ($1$ internal conjunct plus $12$ optional capstones plus $4$ excluded), and situates every cluster against $25$ live-verified public Lean~4 repositories ($229/229$ HTTP~200 verified files) plus Isabelle/HOL and Coq/Rocq developments with zero precedence claims on overlapping components.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Algorithms for combinatorial optimization, dynamic graph maintenance, fair division, mechanism design, sequential decision making, and anytime-valid statistical testing share a tightly coupled mathematical vocabulary: primal-dual linear and convex relaxations, matroid and submodular exchange properties, cut-matching and graph sparsification potentials, query and communication lower bounds via Yao's minimax principle, and Kullback--Leibler or Pinsker information transport. In interactive theorem provers~\cite{moura2021lean}, however, these subfields are usually mechanized in isolation---for instance, a single approximation algorithm in Isabelle/HOL~\cite{emann2020verified}, a static matching or network-flow library~\cite{lammich2017formalizing,abdulaziz2026formal}, an asymptotic dynamic-programming convergence proof in Coq~\cite{vajjha2021certrl}, or standalone Lean~4 files for a single theorem~\cite{jfri2026metrictsp,yql2026cubiccake,farhadi2026matchingptas}.
+
+This paper documents a unified Lean~4.34.0 corpus of sixteen four-module clusters ($64$ modules, $98{,}726$ POSIX \texttt{wc -l} lines [$98{,}727$ physical lines], $14{,}356$ owned declarations, $289.12$~MiB of compiled \texttt{.olean} files) inside \url{https://github.com/joshlf/pnp}~\cite{liebowfeeser2026pnp} (pinned to public mirror commit \texttt{07d7b3258eebc9fb5b30b347c6f77aa999670843}, zero drift across all $64$ files from \texttt{c04f11f5}). Every cluster follows a uniform four-module architecture: three core mathematical and algorithmic modules (building definitions, duality or potential engines, sharp counterexamples, and kernel-checked \id{decide} witnesses) plus a fourth zero-direct-Mathlib synthesis atlas connecting the cluster to complexity-theoretic, polyhedral, information-theoretic, and proof-complexity anchor modules across the repository.
+
+\paragraph{Contributions.}
+Our work delivers four concrete engineering and mathematical contributions:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Sixteen verified algorithmic and decision-theoretic clusters with explicit sharpness obstructions (\Cref{sec:track1,sec:track2,sec:track3,sec:track4}):}
+    \begin{itemize}[leftmargin=1.2em]
+      \item \emph{Track 1 (Combinatorial Optimization \& LP Rounding, $5$ clusters / $20$ modules):} \texttt{SteinerForest} ($2 - 2/k$ primal-dual constrained forests, reverse-delete necessity $26 > 2 \cdot 10$, exact Skutella-7 $\UCR = 4 < \BCR = \DCR = \SHLP = 9/2 < \OPT = 5$, $\ln 4 + \varepsilon$ iterative rounding, $96/95$ $\APX$-hardness, and bounded-degree $\NP$-completeness); \texttt{MetricUFL} ($(1,3)$-$\LMP$ primal-dual with $104 > 12$ non-metric violation, arbitrary-$k$ factor-revealing dual-fitting, $1.50$-barrier rounding-precision trap $1.7764$ vs.\ $1.78$, ten-digit $\gamma_{\mathrm{GK}} \in (1.463055513, 1.463055514)$ enclosure, and $118$-interval kernel-decided $1.488$ LP rounding); \texttt{Multicut} ($4\ln(k+1)$ region growing, $\Omega(\log k)$ expander gap and exact Heawood $11/7$ certificate, $2$-approx Tree Multicut, $k=2$ vs.\ $k \ge 3$ dichotomy, exact $16/15$, $13/12$, and $12/11$ simplex gaps, unwarped exponential-clock $2 - 1/(k-1)$ failure, $1.2965$ upper bound, and $1.20016$ integrality-gap lower bound); \texttt{ATSP} ($3/2$ Held--Karp upper bound, parametric $G_k$ $4/3$ gap and non-metric $112$ violation, $\mathrm{CGK}$ $\ge 2$ asymmetric gap, $K_4$ real stability and $2+2\alpha$ thin-tree rebalancing, $2n-2$ laminar uncrossing with $506$ and $22+\varepsilon$ constant-factor bounds, and sub-$3/2$ parity-slack $O$-join with $17/16$ $K_4$ witness); and \texttt{Submodular} ($1/e$ measured continuous greedy with $U_{2,2}$ and negative-$f$ counterexamples, $(b,c)$-$\CRS$ and Hahn--Banach matroid $\CRS$, $1 - 1/e$ welfare, swap rounding over matroid bases with Chernoff bounds, and Feige's $1 - 1/e + \varepsilon$ Max-$k$-Cover gadget).
+      \item \emph{Track 2 (Dynamic \& Sublinear Graph Algorithms, $4$ clusters / $16$ modules):} \texttt{DynMatching} (level-hierarchy $O(1)$ oblivious maximal matching with $K_{1,100}$ $199/100$ vs.\ $100$ adaptive separation, deterministic $O(\log^3 n)$ $(2+\varepsilon)$ dual-fitting, two-parameter $\EDCS$ with involution Tutte--Berge $2/3$ general-graph ratio, and strict value-estimation scoping); \texttt{PaletteColor} (asymmetric conflict bound $\frac{1}{2}\sum s(v)^2$, $K_6$ $5/324$ Hall-failure guard, almost-clique decomposition, $O(1)$ oblivious vs.\ $\Omega(\Delta)$ adaptive dynamic coloring, unconditional $\Omega(n^2)$ deterministic single-pass streaming space lower bound vs.\ $\Otilde(n)$ randomized, and $K_{3,3}$/$C_4$/$P_4$ list/precoloring obstructions); \texttt{SublinearMST} (constructive Kruskal optimality, $\mathrm{CRT}$ threshold identity with all three mandatory hypothesis guards, pure-$\Q$ $\chi^2$ matching $\Omega(d W \varepsilon^{-2})$ lower bound, $\mathrm{BKM}$ dyadic halving, metric ring sampling vs.\ $\Omega(n)$ single-outlier refutation, and geometric-oracle $\Otilde(\sqrt{n})$ contrast); and \texttt{DynExpanderMSF} ($\mathrm{KRV}$ potential/entropy cut-matching, $\mathrm{SW}$ online monotone expander pruning and \id{UnitFlow} level-cut with $12$-vertex circulant over-budget disconnection, $m^{o(1)}$ balanced-cut overhead, weight-threshold $\MSF$ connectivity, and static-to-dynamic expander bridges).
+      \item \emph{Track 3 (Algorithmic Game Theory, Fair Division, \& Discrete Convex Markets, $3$ clusters / $12$ modules):} \texttt{CakeCutting} ($\Omega(n \log n)$ proportional and $\Omega(n^2)$ envy-free Robertson--Webb lower bounds, Stromquist contiguous impossibility for $n \ge 3$ vs.\ $\le 14$-query non-contiguous Selfridge--Conway, $\Omega(\log(1/\varepsilon))$ equitable communication lower bound with anti-aligned $4/5$-envy separation, choice-free 2D Sperner in $\PPAD$, and $n=4$ monotone $\FP/\FP^{\mathrm{cc}}$ vs.\ non-monotone $\PPAD$-completeness); \texttt{CombAuctions} (bidirectional Taxation Principle and Dobzinski $\mathrm{tax}(A) \leftrightarrow \mathrm{cc}(A)$ equivalence, Roughgarden $\PoA \leftrightarrow \NP^{\mathrm{cc}}$ and nonnegative-rank bridge, $\min(|S|, 2)$ $\Delta^3 = -1$ non-coverage separator, planted value-query and $\exp(\Omega(m))$ communication lower bounds, iterated $\mathrm{MNSW}$ round elimination to Assadi's $\Omega(\frac{1}{r} m^{1/(2r+1)})$ lower bound, and simultaneous $3/4$ $\XOS$ Walsh--Hadamard lower bound); and \texttt{DiscreteConvex} (Dress--Wenzel valuated matroids and $3$-term tropical Pl\"ucker exchange, strict Dressian vs.\ tropical Grassmannian separations on Fano $F_7$ and V\'amos $V_8$, polytropes, existential Fujishige--Yang gross substitutes $\leftrightarrow \Mnat$-concavity with $U_{1,2}$ separation, integer Walrasian equilibrium, and arbitrary-$n$ integral discrete Fenchel strong duality with $\pm x/2$ and $M/L$ sharpness gaps).
+      \item \emph{Track 4 (Online Bandits, Tabular RL, \& Anytime-Valid Testing, $4$ clusters / $16$ modules):} \texttt{TabularRL} (model-free $Q$-learning optimism, $(1+1/H)^H < 3$ telescoping, $\mathrm{UCB}$-$\mathrm{H}$/$\mathrm{B}$, reference-advantage minimax $\Otilde(\sqrt{H^2 S A T})$ in $O(H S A)$ space, Bellman Law of Total Variance $\le H^2/4$ and $\mathrm{UCBVI}$-$\mathrm{BF}$ burn-in equivalence $T \ge H^3 S^3 A \land SA \ge H$, $\mathrm{UCRL2}$ $\mathrm{span}(u_n) \le D$ and $\Omega(\sqrt{DSAT})$ two-room lower bound, and stationary vs.\ non-stationary $\sqrt{H}$ separation); \texttt{ContextBandits} ($\mathrm{EXP4.P}$ chasm, Epoch-Greedy $\Theta(T^{2/3})$ barrier, Doubly Robust double unbiasedness and exact $\mathrm{IPS} - \mathrm{DR}$ variance identity, Monster coordinate descent, SquareCB $\mu$-$\IGW$ exact sum-of-squares duality vs.\ Fixed-$K$ $401/2500 > 1/10$ separation, FastCB triangular-discrimination small-loss bound, $\mathrm{FALCON}$/$\mathrm{FALCON}+$ $O(\log\log T)$ offline ERM epochs, constrained $\DEC$ upper/lower bounds, and $\Theta(\varepsilon\sqrt{K} T)$ misspecification gap); \texttt{SeqBanditsPM} (stopping-time Wald--KL transport, exact characteristic time $T^\ast(\mu)$ with certified four-decimal sandwich $52.1737 < T^\ast(1.0, 0.6, 0.0) < 52.1738 < 75$, Top-Two $\beta = 1/2$ $2\times$ bound, combinatorial semi-bandit $\Theta(\sqrt{m d T})$ vs.\ Sherman--Morrison $m^2$-collapsed full-bandit $\Omega(m^{3/2}\sqrt{dT})$, Euclidean unit-ball $\Omega(d\sqrt{T})$ linear bandit lower bound, and four-tier partial-monitoring classification with duplicate-action deduplication); and \texttt{CompositeEProc} (fork-convex hull invariance $\TSM(\mathcal{P}) = \TSM(\mathcal{P}^{\mathrm{FC}})$, Snell-envelope composite Ville duality, exact $2.0\times$ $8/3$ vs.\ $4/3$ separation, unconditional numeraire e-variable existence and sub-probability $\RIPr$ strong duality with $P^\ast(\Omega) = 1/2 < 1$ and open-convex non-attainer witnesses, finite-group equivariant $\GROW$, and Vovk--Wang Hahn--Banach e-merging and $U_n$ ie-merging cones).
+    \end{itemize}
+  \item \emph{Native \id{Lean.collectAxioms} audit and strict wrapper/hypothesis hygiene (\Cref{sec:audit,sec:bridges}):} Every one of the $14{,}356$ owned declarations across all $64$ modules was kernel-audited in Lean~4.34.0 \id{CoreM} using native \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} over live compiled \texttt{.olean} artifacts, verifying $0$ \texttt{sorry}, $0$ custom axioms, $0$ \texttt{native\_decide}, and $0$ \texttt{maxHeartbeats} overrides, cataloging all $177$ \texttt{noncomputable} definitions, strictly excluding all $6$ flagged terminal wrappers, and isolating all $17$ \id{Peano}-referencing atlas theorems.
+  \item \emph{Cross-module bridges and $9$ discharged \id{WantedExt} specifications (\Cref{sec:bridges}):} Five clusters formally discharge $9$ open \texttt{WantedExt/Complexity/NPComplete/*Wanted.lean} files ($17$ open \id{theorem_wanted} obligations) in \texttt{facebookresearch/atlas-lean}~\cite{meta2026atlas}, while the sixteen zero-Mathlib atlas modules wire algorithmic results into the repository's $\OMv$, $\mathrm{GPW}$ lifting, $\TFNP$, Lorentzian polynomial, static expander, and resource-bounded martingale infrastructure.
+  \item \emph{Live-verified prior-art mapping with zero precedence claims (\Cref{sec:related,sec:limitations}):} We map every cluster against $25$ public Lean~4 repositories---including Meta's \texttt{atlas-lean}~\cite{meta2026atlas} (\texttt{0be3f06b}), Google DeepMind's \texttt{formal-papers}~\cite{deepmind2026formalpapers} (\texttt{d081ab71}), \texttt{cslib-frontier}~\cite{cslibfrontier2026repo} (\texttt{1bb10b79}), \texttt{EconCSLib}~\cite{garg2026econcslib} (\texttt{194edcc9}), \texttt{TauCeti}~\cite{tauceti2026repo} (\texttt{f98bd9c3}), \texttt{Algolean}~\cite{algolean2026repo} (\texttt{f1aca31d}), \texttt{tcslib}~\cite{li2026tcslib} (\texttt{bd4707b5}), \texttt{MetricTSPBelow3Over2}~\cite{jfri2026metrictsp} (\texttt{46e728bc}), \texttt{MinCostFlowAlmostLinear}~\cite{jfri2026mincostflow} (\texttt{f9954ce0}), \texttt{cubic-EF-cake-cutting-slop}~\cite{yql2026cubiccake} (\texttt{7e35f195}), \texttt{random-order-matching-ptas}~\cite{farhadi2026matchingptas} (\texttt{31def6fe}), \texttt{VizingDeterministicAlmostLinear}~\cite{jfri2026vizing} (\texttt{77cac1b3}), \texttt{stochastic-bco}~\cite{mt02026stochasticbco} (\texttt{335d433e}), \texttt{markovgames}~\cite{gabrielhrs2026markovgames} (\texttt{019ab5a7}), \texttt{lean-classical-upstream}~\cite{lividgreen2026classical} (\texttt{ebd14da9}), \texttt{descriptive-complexity}~\cite{senellart2026descriptive} (\texttt{115a72f3}), four \texttt{zianyan233} repositories~\cite{zianyan2026circlefl,zianyan2026euclideanfl,zianyan2026epmms,zianyan2026truthfulmms}, \texttt{TfnpLean}~\cite{stegra2026tfnplean} (\texttt{225dd213}), \texttt{nash-williams-trees}~\cite{traverso2026nashwilliams} (\texttt{101e4884}), \texttt{chow-robbins-coin-game}~\cite{chowrobbins2026repo} (\texttt{ac287f0e}), \texttt{perfect-matching-one-bit}~\cite{yenalda2026matchingonebit} (\texttt{10896364}), and \texttt{Casual-TSP-Iterations}~\cite{munch2026casualtsp} (\texttt{cb7d9552})---plus Isabelle/HOL~\cite{emann2020verified,schaffeler2023formally,lammich2017formalizing,abdulaziz2026formal,caminati2014set} and Coq/Rocq~\cite{vajjha2021certrl,affeldt2020library,affeldt2020formal} developments. Every cited external Lean~4 file ($229/229$) was live-verified at its pinned commit, source-header citation omissions are tabulated transparently, and we make zero precedence claims on any overlapping result.
+\end{enumerate}
+
+\begin{figure}[htbp]
+\centering
+\resizebox{0.99\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=black!55,rounded corners=2.4pt,fill=#1,align=center,font=\scriptsize,inner sep=2.8pt},
+  track/.style={draw=black!30,dashed,rounded corners=4pt,inner xsep=4.5pt,inner ysep=5.0pt},
+  arr/.style={-{Stealth[length=4.8pt]},thick,draw=black!60}
+]
+% Track 1 (5 boxes)
+\node[box=blue!8,text width=3.55cm,anchor=north] (t1_1) at (0,0) {\textbf{SteinerForest} (\S\ref{sec:steiner})\\GW $2{-}2/k$, Skutella-7, $\ln 4{+}\varepsilon$, GJ77};
+\node[box=blue!8,text width=3.55cm,below=1.8mm of t1_1] (t1_2) {\textbf{MetricUFL} (\S\ref{sec:ufl})\\JV $(1,3)$-LMP, BA10, $\gamma_{\mathrm{GK}}$, Li $1.488$};
+\node[box=blue!8,text width=3.55cm,below=1.8mm of t1_2] (t1_3) {\textbf{Multicut} (\S\ref{sec:multicut})\\GVY $4\ln(k{+}1)$, Heawood $11/7$, SV/BCKM};
+\node[box=blue!8,text width=3.55cm,below=1.8mm of t1_3] (t1_4) {\textbf{ATSP} (\S\ref{sec:atsp})\\$G_k$ $4/3$, CGK $\ge 2$, Laminar $22{+}\varepsilon$, KKOG};
+\node[box=blue!8,text width=3.55cm,below=1.8mm of t1_4] (t1_5) {\textbf{Submodular} (\S\ref{sec:submod})\\FNS $1/e$, CVZ CRS \& Swap, Feige '98};
+
+% Track 2 (4 boxes)
+\node[box=teal!8,text width=3.55cm,anchor=north] (t2_1) at (4.25,0) {\textbf{DynMatching} (\S\ref{sec:dynmatch})\\Solomon $O(1)$, BHN, EDCS $2/3$, BKSW};
+\node[box=teal!8,text width=3.55cm,below=2.5mm of t2_1] (t2_2) {\textbf{PaletteColor} (\S\ref{sec:palette})\\AY26, ACD, ACS $\Omega(n^2)$, BGKLS/HP};
+\node[box=teal!8,text width=3.55cm,below=2.5mm of t2_2] (t2_3) {\textbf{SublinearMST} (\S\ref{sec:submst})\\CRT $\Theta(dW\varepsilon^{-2})$, BKM, CS09 $\Omega(n)$};
+\node[box=teal!8,text width=3.55cm,below=2.5mm of t2_3] (t2_4) {\textbf{DynExpanderMSF} (\S\ref{sec:dynexp})\\KRV09, SW19 Pruning, CGLNPS $m^{o(1)}$};
+
+% Track 3 (3 boxes)
+\node[box=orange!9,text width=3.55cm,anchor=north] (t3_1) at (8.50,0) {\textbf{CakeCutting} (\S\ref{sec:cake})\\EP/Procaccia, Stromquist, HR23 $\PPAD$};
+\node[box=orange!9,text width=3.55cm,below=3.8mm of t3_1] (t3_2) {\textbf{CombAuctions} (\S\ref{sec:combauc})\\Dobzinski Tax--CC, DV15, Assadi, BMW};
+\node[box=orange!9,text width=3.55cm,below=3.8mm of t3_2] (t3_3) {\textbf{DiscreteConvex} (\S\ref{sec:dca})\\ValMat, $F_7/V_8$ Dressian, GS, Fenchel};
+
+% Track 4 (4 boxes)
+\node[box=violet!8,text width=3.55cm,anchor=north] (t4_1) at (12.75,0) {\textbf{TabularRL} (\S\ref{sec:tabrl})\\Q-Learn, UCBVI-BF, UCRL2, DMKV $\sqrt{H}$};
+\node[box=violet!8,text width=3.55cm,below=2.5mm of t4_1] (t4_2) {\textbf{ContextBandits} (\S\ref{sec:ctxbandit})\\Monster, SquareCB, FALCON, DEC};
+\node[box=violet!8,text width=3.55cm,below=2.5mm of t4_2] (t4_3) {\textbf{SeqBanditsPM} (\S\ref{sec:seqbandit})\\GK16 $T^\ast$, ABL/CHK/RT10, 4-Tier PM};
+\node[box=violet!8,text width=3.55cm,below=2.5mm of t4_3] (t4_4) {\textbf{CompositeEProc} (\S\ref{sec:eproc})\\Fork-Convex $2\times$, RIPr, Vovk--Wang};
+
+\begin{scope}[on background layer]
+  \node[track,fill=blue!2,fit=(t1_1)(t1_5),label={[font=\scriptsize\bfseries,align=center,yshift=2pt]above:Track 1 ($5$c/$20$m)\\Optimization \& LP}] (tr1) {};
+  \node[track,fill=teal!2,fit=(t2_1)(t2_4),label={[font=\scriptsize\bfseries,align=center,yshift=2pt]above:Track 2 ($4$c/$16$m)\\Dynamic \& Sublinear}] (tr2) {};
+  \node[track,fill=orange!2,fit=(t3_1)(t3_3),label={[font=\scriptsize\bfseries,align=center,yshift=2pt]above:Track 3 ($3$c/$12$m)\\AGT \& Discrete Convex}] (tr3) {};
+  \node[track,fill=violet!2,fit=(t4_1)(t4_4),label={[font=\scriptsize\bfseries,align=center,yshift=2pt]above:Track 4 ($4$c/$16$m)\\Bandits, RL, \& E-Proc}] (tr4) {};
+\end{scope}
+
+% Bottom Cross-Module Bridge & Hygiene Layer
+\node[box=gray!10,text width=16.2cm,anchor=north] (bridge) at (6.375,-7.35) {%
+  \textbf{Cross-Module Synthesis, \id{WantedExt} Discharges, \& Hypothesis Isolation Layer (\S\ref{sec:audit}, \S\ref{sec:bridges})}\\[2pt]
+  \texttt{WantedExt}: $9$ files / $17$ open \texttt{atlas-lean} $\NP$-completeness specs discharged (\texttt{SteinerForest}, \texttt{Multicut}, \texttt{ATSP}, \texttt{DynMatching}, \texttt{PaletteColor})\\
+  Shared Anchors: $\OMv$, $\mathrm{GPW}$/$\TFNP$/$\mathrm{GLMWZ}$, Lorentzian/Ingleton, $\mathrm{INW94}$/$\mathrm{GUV09}$/$\mathrm{SoS}$, $\mathrm{AS94}$/$\mathrm{Lutz97}$, Quantum Pinsker/$\mathrm{IK10}$, Three Barriers\\
+  Hygiene: $0$ \texttt{sorry}, $0$ custom axioms, $6$ wrappers strictly excluded, $17$ \id{Peano} atlas decls isolated ($1$ Class~A + $12$ Class~B + $4$ excluded)
+};
+
+\draw[arr] (tr1.south) -- (tr1.south |- bridge.north);
+\draw[arr] (tr2.south) -- (tr2.south |- bridge.north);
+\draw[arr] (tr3.south) -- (tr3.south |- bridge.north);
+\draw[arr] (tr4.south) -- (tr4.south |- bridge.north);
+\end{tikzpicture}
+}
+\caption{Architecture of the $16$-cluster ($64$-module) Lean~4.34.0 development across four thematic tracks feeding into zero-direct-Mathlib synthesis atlases, \id{WantedExt} specification discharges, and cross-domain repository bridges.}
+\label{fig:arch}
+\end{figure}
+
+\section{Architecture, Native \texttt{CoreM} Audit, and Scope Hygiene}
+\label{sec:audit}
+
+\subsection{Four-Module Cluster Architecture}
+Every cluster in the $64$-module corpus consists of four Lean~4 files inside \id{PNP/}: three core mathematical modules (defining problem structures, relaxation polytopes, potential functions, oracle trees, or martingale processes alongside theorems and kernel-checked \id{decide} witnesses) and one synthesis atlas module. All sixteen synthesis atlases import zero \id{Mathlib.*} modules directly, and five additional core modules are also direct-Mathlib-free ($21/64 = 32.81\%$ total zero-Mathlib modules). Because Lean~4 compiles each module to a self-contained \texttt{.olean} binary, every claim in this paper maps one-to-one to a verified declaration name and exact declaration line number (\texttt{L<num>}) documented in the companion \texttt{ARTIFACT\_MAP.md}.
+
+\subsection{Native \texttt{Lean.collectAxioms} Audit Methodology}
+All metrics in \Cref{tab:cluster_metrics} were collected directly in Lean~4.34.0 \id{CoreM} over the precompiled live \texttt{.olean} binaries ($303{,}162{,}312$ bytes / $289.12$~MiB, verified against \texttt{joshlf/pnp@07d7b325} with zero source drift across all $64$ files) using native \id{Lean.collectAxioms} (cycle-safe monotone fixed-point closure over environment constants) and \id{Lean.isNoncomputable}. Declaration ownership is deduplicated by \id{env.getModuleIdxFor?}, yielding $14{,}356$ owned kernel declarations across the $64$ modules ($14{,}360$ raw \id{moduleData.constNames}, after deduplicating four equation/simp lemmas appearing in \id{AssadiRoundEliminationAndBMWSIMCore} that are owned by \id{DughmiVondrakSubmodularTruthfulLB}: \id{socialWelfare.eq_1}, \id{Alloc.mk.congr_simp}, \id{twoBidderAlloc.eq_1}, and \id{disjFn.eq_1}).
+
+Across all $14{,}356$ owned declarations, the native kernel audit confirms:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Soundness hygiene:} $0$ \id{sorryAx}, $0$ custom axioms (every axiom footprint is a subset of \id{propext}, \id{Quot.sound}, and \id{Classical.choice}), $0$ \id{native_decide} calls, and $0$ \id{maxHeartbeats} overrides.
+  \item \textbf{Axiom profile:} $1{,}929$ owned declarations ($13.44\%$) have empty axiom closure \texttt{\#[]}, $5{,}850$ ($40.75\%$) are choice-free (no \id{Classical.choice}), and $8{,}506$ ($59.25\%$) use \id{Classical.choice} (primarily driven by Mathlib \id{Real} analysis and \id{Finset}/\id{Fintype} algebraic tactics).
+  \item \textbf{Computability:} $14{,}179$ owned declarations ($98.77\%$) are marked computable by \id{!Lean.isNoncomputable}, and $35$ of the $64$ modules---including all $4$ modules in each of \texttt{SteinerForest}, \texttt{PaletteColor}, \texttt{SublinearMST}, \texttt{CakeCutting}, and \texttt{TabularRL}---are $100\%$ computable.
+\end{itemize}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.6pt}
+\begin{longtable}{@{}lrrrrrrrrrrr@{}}
+\caption{Native Lean~4.34.0 \id{CoreM} (\id{Lean.collectAxioms}) metrics across all $16$ clusters ($64$ modules, pinned to \texttt{joshlf/pnp@07d7b325}, $0$ \texttt{sorry}, $0$ custom axioms, $0$ \texttt{native\_decide}, $0$ \texttt{maxHeartbeats}). Columns: POSIX \texttt{wc -l} LoC ($98{,}726$ total / $98{,}727$ physical lines, since \id{AssadiRoundEliminationAndBMWSIMCore.lean} lacks a trailing newline), logical LoC, owned declarations (deduplicated by \id{env.getModuleIdxFor?}), exported declarations, empty-axiom \texttt{\#[]}, choice-free (\texttt{CF}), uses-choice (\texttt{Ch}), computable (\texttt{Comp}), \texttt{noncomputable} (\texttt{exp/priv}), zero-Mathlib modules (\texttt{ZM}), and live \texttt{.olean} size in MiB.}
+\label{tab:cluster_metrics}\\
+\toprule
+Cluster / Track & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endfirsthead
+\toprule
+Cluster / Track & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endhead
+\midrule
+\multicolumn{12}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{SteinerForest}   & 6,950 & 5,691 & 1,335 & 1,060 & 232 &   638 &   697 & 1,335 & 0 (0/0)    & 1/4  & 18.01 \\
+\texttt{MetricUFL}       & 4,090 & 2,989 &   432 &   419 &  25 &   137 &   295 &   419 & 13 (13/0)  & 1/4  & 10.95 \\
+\texttt{Multicut}        & 5,757 & 4,411 &   953 &   909 & 267 &   627 &   326 &   952 & 1 (1/0)    & 1/4  & 19.44 \\
+\texttt{ATSP}            & 9,076 & 7,674 & 1,522 & 1,099 & 139 &   734 &   788 & 1,520 & 2 (2/0)    & 1/4  & 32.35 \\
+\texttt{Submodular}      & 8,330 & 7,169 &   937 &   661 &  11 &   132 &   805 &   928 & 9 (5/4)    & 1/4  & 21.03 \\
+\midrule
+\emph{Track 1 ($5$c/$20$m)} & \emph{34,203} & \emph{27,934} & \emph{5,179} & \emph{4,148} & \emph{674} & \emph{2,268} & \emph{2,911} & \emph{5,154} & \emph{25 (21/4)} & \emph{5/20} & \emph{101.77} \\
+\midrule
+\texttt{DynMatching}     & 6,206 & 5,115 &   842 &   693 &  77 &   210 &   632 &   834 & 8 (6/2)    & 2/4  & 18.76 \\
+\texttt{PaletteColor}    & 4,072 & 3,042 &   884 &   848 & 230 &   549 &   335 &   884 & 0 (0/0)    & 3/4  & 12.33 \\
+\texttt{SublinearMST}    & 4,011 & 2,977 &   679 &   667 & 165 &   288 &   391 &   679 & 0 (0/0)    & 1/4  &  8.38 \\
+\texttt{DynExpanderMSF}  & 6,793 & 5,488 &   779 &   696 &  55 &   150 &   629 &   759 & 20 (18/2)  & 1/4  & 13.33 \\
+\midrule
+\emph{Track 2 ($4$c/$16$m)} & \emph{21,082} & \emph{16,622} & \emph{3,184} & \emph{2,904} & \emph{527} & \emph{1,197} & \emph{1,987} & \emph{3,156} & \emph{28 (24/4)} & \emph{7/16} & \emph{52.80} \\
+\midrule
+\texttt{CakeCutting}     & 11,106 & 9,825 & 2,384 & 1,632 & 258 &   948 & 1,436 & 2,384 & 0 (0/0)    & 3/4  & 54.62 \\
+\texttt{CombAuctions}    &  3,297 & 2,526 &   626 &   543 & 119 &   391 &   235 &   614 & 12 (12/0)  & 1/4  &  6.05 \\
+\texttt{DiscreteConvex}  &  7,876 & 6,846 &   967 &   517 &  82 &   283 &   684 &   962 & 5 (4/1)    & 1/4  & 21.93 \\
+\midrule
+\emph{Track 3 ($3$c/$12$m)} & \emph{22,279} & \emph{19,197} & \emph{3,977} & \emph{2,692} & \emph{459} & \emph{1,622} & \emph{2,355} & \emph{3,960} & \emph{17 (16/1)} & \emph{5/12} & \emph{82.60} \\
+\midrule
+\texttt{TabularRL}       & 4,726 & 3,353 &   534 &   491 &  38 &   125 &   409 &   534 & 0 (0/0)    & 1/4  & 12.04 \\
+\texttt{ContextBandits}  & 4,427 & 3,378 &   271 &   271 &   3 &    92 &   179 &   233 & 38 (38/0)  & 1/4  & 12.51 \\
+\texttt{SeqBanditsPM}    & 6,409 & 5,039 &   707 &   680 & 185 &   382 &   325 &   666 & 41 (41/0)  & 1/4  & 18.09 \\
+\texttt{CompositeEProc}  & 5,600 & 4,528 &   504 &   468 &  43 &   164 &   340 &   476 & 28 (28/0)  & 1/4  &  9.30 \\
+\midrule
+\emph{Track 4 ($4$c/$16$m)} & \emph{21,162} & \emph{16,298} & \emph{2,016} & \emph{1,910} & \emph{269} & \emph{763} & \emph{1,253} & \emph{1,909} & \emph{107 (107/0)} & \emph{4/16} & \emph{51.94} \\
+\midrule
+\textbf{Total ($16$c/$64$m)} & \textbf{98,726} & \textbf{80,051} & \textbf{14,356} & \textbf{11,654} & \textbf{1,929} & \textbf{5,850} & \textbf{8,506} & \textbf{14,179} & \textbf{177 (168/9)} & \textbf{21/64} & \textbf{289.12} \\
+\end{longtable}
+\end{center}
+
+\subsection{Inventory of All 177 \texttt{noncomputable} Declarations}
+Across the $29/64$ modules containing any noncomputable definition, exactly $177$ declarations ($168$ exported, $9$ private) trigger \id{Lean.isNoncomputable}, summarized in \Cref{tab:noncomp} (the complete $177$-row line-by-line inventory is recorded in \texttt{ARTIFACT\_MAP.md}). One private declaration in \id{RandomizedSwapRoundingChernoffCore} (\id{mergeFirstTwo._unary}) is a compiler-generated well-founded recursion helper for \id{mergeFirstTwo} (L662). Almost all noncomputable definitions ($107/177$ in Track~4 alone) arise from Mathlib's Cauchy-sequence real numbers $\R$ (exponentials, logarithms, square roots, and \id{sSup}/\id{Classical.choose} extraction on continuous objectives), while the discrete rational and finite-combinatorial core remains $98.77\%$ computable.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.4pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{6.8cm}c>{\raggedright\arraybackslash}p{5.45cm}@{}}
+\caption{Summary of all $177$ \texttt{noncomputable} declarations ($168$ exported, $9$ private) across the $29/64$ modules with non-zero counts ($35/64$ modules are $100\%$ computable).}
+\label{tab:noncomp}\\
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations \& Cause \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations \& Cause \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{MetricUFL} & \id{JMMSV03Byrka10UFLBifactorDualFitCore} & 8 (8/0) & \id{expTaylorSum} (L113), \id{expNegUpper} (L129), \id{byrkaAardalConnCurve} (L642); $\R$ exponentials \\
+\texttt{MetricUFL} & \id{Li13GuhaKhuller99UFLThresholdCore} & 5 (5/0) & \id{gkResidual} (L101), \id{gammaGK} (L168), \id{li13StepKernel} (L530); $\R$ IVT fixed point \& kernels \\
+\texttt{Multicut} & \id{ExponentialClockMultiwayCutCore} & 1 (1/0) & \id{sv14Alg1Phi} (L479); real piecewise threshold \\
+\texttt{ATSP} & \id{MaxEntropyThinTreeAtspCore} & 2 (2/0) & \id{shannonEnt} (L963), \id{lambdaUniformDist} (L979); $\R$ entropy and $\lambda$-normalization \\
+\texttt{Submodular} & \id{ContentionResolutionSubmodularCore} & 1 (1/0) & \id{u13UniformCRS} (L2245); $\R$ probability weights \\
+\texttt{Submodular} & \id{RandomizedSwapRoundingChernoffCore} & 5 (1/4) & \id{swapRoundBases} (L1045), private \id{mergeFirstTwo} (L662) + compiler \id{mergeFirstTwo._unary}; $\R$/choice exchange \\
+\texttt{Submodular} & \id{FeigeMaxKCoverAndBarrierBridgeAtlas} & 3 (3/0) & \id{covFrac} (L128), \id{feigeHypercubePartSystem} (L155), \id{feigeMaxKCover} (L419); $\R$ fractions \\
+\texttt{DynMatching} & \id{BHN1617DetHierarchicalFractionalMatchingCore} & 4 (4/0) & \id{pickEndpoint} (L377), \id{bhnDualFitCover} (L390), \id{bhnFreezePhase} (L627), \id{bhnFreezeDown} (L761); \id{Classical.choose} \\
+\texttt{DynMatching} & \id{BernsteinSteinEDCSAndWajcAdaptiveRoundingCore} & 2 (0/2) & private \id{edcsRepairOnce} (L396), \id{edcsBuildLoop} (L433); \id{Classical.choose} on violating edges \\
+\texttt{DynMatching} & \id{DynamicMatchingVertexCoverAndEDCSAtlas} & 2 (2/0) & \id{minMaximalMatchingLang} (L227), \id{yannakakis_gavril80_min_maximal_matching_np_complete} (L904); classical decidability \\
+\texttt{DynExpanderMSF} & \id{KRV09CutMatchingExpanderDecompCore} & 6 (5/1) & \id{matchingAvgStep} (L877), \id{krvPotential} (L919), \id{krvEntropyPotential} (L1129); $\R$ matrix/KL \\
+\texttt{DynExpanderMSF} & \id{SW19ExpanderPruningUnitFlowCore} & 2 (1/1) & \id{routedValue} (L101), private \id{pathAug} (L163); $\R$ flow values \\
+\texttt{DynExpanderMSF} & \id{CGLNPS20DetExpanderDynamicMSFTheorem} & 11 (11/0) & \id{reachComp} (L188), \id{flowBall} (L294), \id{contractedGraph} (L448), \id{cglnpsLevelFactor} (L662); $\R$/\id{Classical.dec} \\
+\texttt{DynExpanderMSF} & \id{DynamicExpanderPruningAndMSFAtlas} & 1 (1/0) & \id{labelledToFlowGraph} (L108); $\R$ edge weights \\
+\texttt{CombAuctions} & \id{DobzinskiTaxationCommunicationEquivCore} & 3 (3/0) & \id{canonicalMenu} (L220), \id{eqVerifyPred} (L660), \id{welfareGapPromise} (L667); \id{Classical.choose} \\
+\texttt{CombAuctions} & \id{DughmiVondrakSubmodularTruthfulLB} & 5 (5/0) & \id{depth} (L622), \id{kSubsetsList} (L662), \id{disjSubmodValA} (L908); \id{Finset.toList}/\id{Classical.dec} \\
+\texttt{CombAuctions} & \id{AssadiRoundEliminationAndBMWSIMCore} & 4 (4/0) & \id{instFintypeIterX} (L107), \id{instFintypeIterY} (L118), \id{iterDistX} (L136), \id{iterDistY} (L143); \id{Fintype} \\
+\texttt{DiscreteConvex} & \id{DressWenzel92ValuatedMatroidCore} & 4 (4/0) & \id{support} (L151), \id{toFinMatroid} (L168), \id{argmaxBases} (L636); \id{Classical.dec} over $\Gamma$ \\
+\texttt{DiscreteConvex} & \id{FujishigeYangGrossSubstitutesCore} & 1 (0/1) & private \id{valMatConj} (L1755); classical conjugate helper \\
+\texttt{ContextBandits} & \id{EpochGreedyAndMonsterOPCoordCore} & 16 (16/0) & \id{policyRegret} (L116), \id{monsterPlayedDist} (L461), \id{monsterPotential} (L622); $\R$ probabilities \\
+\texttt{ContextBandits} & \id{InverseGapWeightingSquareCBCore} & 13 (13/0) & \id{igwObjective} (L95), \id{squareCBDist} (L350), \id{fixedKIGWDist} (L553); $\R$ IVT normalization \\
+\texttt{ContextBandits} & \id{FalconOfflineRegressionEpochCore} & 7 (7/0) & \id{falconKernel} (L114), \id{kernelMSE} (L125), \id{kernelRegret} (L138); $\R$ regression kernels \\
+\texttt{ContextBandits} & \id{ContextualBanditDECAndMisspecAtlas} & 2 (2/0) & \id{misspecYHat2} (L306), \id{misspecFStar2} (L311); $\R$-valued witness vectors \\
+\texttt{SeqBanditsPM} & \id{BestArmCharacteristicTimeOptCore} & 15 (15/0) & \id{stopExpectedPulls} (L111), \id{stopTreeKL} (L247), \id{witnessMu3} (L1365); $\R$ KL \& \id{sSup} \\
+\texttt{SeqBanditsPM} & \id{CombinatorialAndLinearBanditLowerCore} & 18 (18/0) & \id{adaLeafProb} (L128), \id{semiBlockRegret} (L984), \id{linearBallRegret} (L2177); $\R$ expectations \\
+\texttt{SeqBanditsPM} & \id{PartialMonitoringFourTierMinimaxCore} & 8 (8/0) & \id{expectedLoss} (L93), \id{bayesOptLoss} (L165), \id{pmExpectedRegret} (L1074); $\R$ simplex losses \\
+\texttt{CompositeEProc} & \id{ForkConvexCompositeEProcessCore} & 16 (16/0) & \id{fairCoinLaw} (L281), \id{forkSplice} (L379), \id{hittingStoppingTime} (L834); $\R$ tree laws \& Snell \\
+\texttt{CompositeEProc} & \id{NumeraireRIPrSubProbDualityCore} & 8 (8/0) & \id{logGrowth} (L185), \id{riprMeasure} (L621), \id{subKL} (L626); $\R$ log-growth \& \id{sSup} \\
+\texttt{CompositeEProc} & \id{VovkWangEMergingAdmissibilityCore} & 4 (4/0) & \id{arithMean} (L131), \id{geomMean} (L780), \id{harmMean} (L786), \id{uStat} (L1011); $\R$ mergers \\
+\midrule
+\textbf{Total} & \textbf{$29$ modules ($35$ modules $100\%$ computable)} & \textbf{177 (168/9)} & \textbf{$14{,}179 / 14{,}356 = 98.77\%$ of all owned declarations are computable} \\
+\end{longtable}
+\end{center}
+
+\subsection{Strict Exclusion of Six Flagged Wrappers and Exact \texttt{Peano} Isolation}
+\label{sec:hygiene}
+Our \id{CoreM} constant-dependency scan over all $14{,}356$ owned declarations checked every symbol against legacy unclocked complexity predicates (\id{InPoly*}, \id{TimeSpaceDecider}) and the terminal wrapper \id{AlgorithmicLowerBoundHypothesis}, as well as all references to \id{FFL.FirstOrder.Arithmetic.Peano}. We enforce two strict hygiene rules throughout this paper:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Six strictly excluded wrappers (zero technical claims drawn from them):}
+    (i)~\id{CakeCuttingQueryComplexityAtlas.cake_cutting_tfnp_comm_grand_barrier_capstone} (L646, \id{AlgorithmicLowerBoundHypothesis} + \id{Peano}; replaced by \id{unconditional_cake_cutting_tfnp_comm_atlas} at L453 and \id{cake_cutting_query_complexity_atlas_package} at L609);
+    (ii)~\id{EpisodicTabularRLMinimaxLowerBoundsAtlas.episodic_tabular_rl_grand_barrier_capstone} (L682, \id{AlgorithmicLowerBoundHypothesis} + \id{Peano}; replaced by \id{episodic_and_communicating_tabular_rl_minimax_atlas} at L616);
+    (iii)~\id{ContextualBanditDECAndMisspecAtlas.bridge_fk09_circuit_learning_win_win} (L552, unclocked \id{InPolySigma2} and \id{InPolyMA_Advice1});
+    (iv)~\id{ContextualBanditDECAndMisspecAtlas.contextual_bandit_dec_and_misspec_atlas} (L666, transitively bundles L552);
+    (v)~\id{ContextualBanditDECAndMisspecAtlas.contextual_bandit_grand_barrier_capstone} (L743, \id{AlgorithmicLowerBoundHypothesis}, \id{InPolySigma2}, \id{InPolyMA_Advice1}, + \id{Peano}; for \texttt{ContextBandits}, we cite the individual clean theorems in Modules 1--3 and Module~4 L144, L169, L231, L324, L433, L486, L534, L572, L594, and \id{witness_contextual_bandit_hierarchy_bundle} at L632); and
+    (vi)~\id{SequentialFeedbackInformationBarriersAtlas.sequential_feedback_grand_barrier_capstone} (L355, \id{AlgorithmicLowerBoundHypothesis} + \id{Peano}; replaced by \id{sequential_feedback_information_barriers_atlas} at L304).
+  \item \textbf{Exact \id{Peano} ledger ($17$ exported atlas theorems; $0$ core/theorem modules; $0$ helpers):} Across all $48$ core modules, \id{Peano} never appears. Inside the $16$ synthesis atlases, it appears in exactly $17$ exported theorems:
+    \emph{Class~A ($1$ theorem):} \id{EpisodicTabularRLMinimaxLowerBoundsAtlas.bridge_classical_barriers_and_relativization_fence} (L543) carries no top-level consistency binder, but embeds \id{OracleCounterexample.baselineSolverCode_decides_counterexample} via \texttt{type\_of\%}, whose inner type is an implication from \texttt{[Entailment.Consistent Peano]} (we disclose this explicitly even though its source docstring informally called Section~5 Peano-free).
+    \emph{Class~B ($16$ top-level \texttt{[Entailment.Consistent Peano]} capstones, one per cluster):} $4$ of these are strictly excluded above, and the remaining $12$ are isolated solely as optional consistency-conditional barrier syntheses in \Cref{sec:bridges}, never required by any algorithmic, polyhedral, or lower-bound result.
+\end{enumerate}
+
+\section{Combinatorial Optimization and LP/Rounding Approximation (Track 1)}
+\label{sec:track1}
+
+Track~1 comprises five four-module clusters ($20$ modules, $34{,}203$ physical LoC, $5{,}179$ owned declarations, $101.77$~MiB \texttt{.olean}s) covering primal-dual network design, bifactor facility location, multicut and multiway cut relaxations, symmetric and asymmetric subtour-elimination TSP bounds, and continuous-greedy/CRS/swap-rounding submodular optimization.
+
+\subsection{Constrained Forests, Hypergraphic Steiner LP Hierarchy, and Iterative Rounding (\texttt{SteinerForest})}
+\label{sec:steiner}
+
+The \texttt{SteinerForest} cluster ($6{,}950$ LoC, $1{,}335$ owned declarations, $100\%$ computable) mechanizes the progression from synchronized moat-growing primal-dual constrained forests~\cite{agrawal1995when,goemans1995general} through the full hypergraphic Steiner LP relaxation hierarchy~\cite{polzin2001comparison,chakrabarty2009geometry,goemans2012matroids} to iterative randomized rounding~\cite{byrka2013steiner}, $\APX$-hardness~\cite{chlebik2008steiner}, and bounded-degree $\NP$-completeness~\cite{garey1977rectilinear}.
+
+\begin{theorem}[Primal-Dual Constrained Forests and Reverse-Delete Necessity]
+\label{thm:steiner_gw}
+In \id{GoemansWilliamsonConstrainedForestCore}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every canonical family---Steiner Forest (\id{steinerForestReq_isProper}, L183), Steiner Tree (\id{steinerTreeReq_isProper}, L213), even-$|T|$ $T$-Join, and balanced Point-to-Point Connection---satisfies the $0$--$1$ proper cut-requirement predicate \id{IsProperCutReq} (L148).
+  \item For any cut-covering LP primal \id{GWPrimalSol} (L357) and dual moat packing \id{GWDualPacking} (L403), weak duality holds (\id{gw_weak_duality}, L422). Executable reverse-delete pruning produces an inclusion-minimal cut cover (\id{reverseDelete_isMinimalCutCover}, L610) with zero inactive degree-$1$ components (\id{gw_inactive_component_degree_ne_one}, L625), yielding active-degree sum $\sum_{C \in \mathcal{A}} |\delta_{F'}(C)| \le 2|\mathcal{A}| - 2$ (\id{gw_active_degree_sum_bound}, L785) and the $(2 - 2/k)$-approximation theorem for any structured moat run \id{GWMoatRun} (L842; \id{gw95_primal_dual_approximation_theorem}, L877).
+  \item \emph{Sharpness witnesses:} On the $6$-vertex instance \id{gwRevDelGraph} (L942) with $\OPT = 10$, raw moat growth produces cost $26 > 2 \cdot 10$ before reverse-delete recovers $10 = \OPT$ (\id{gw_reverse_delete_necessity_witness}, L990). On every unit-weight cycle $C_k$ ($k \ge 3$), exact $\LP = k/2$ and $\OPT = k - 1$ attain ratio $2 - 2/k$ (\id{cycle_integrality_gap_parametric}, L1312).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Hypergraphic LP Hierarchy, Skutella-7 Separation, and $(\ln 4 + \varepsilon)$ Rounding]
+\label{thm:steiner_hlp}
+Across \id{HypergraphicSteinerLPRelaxationCore}, \id{ByrkaIterativeSteinerRoundingCore}, and \id{SteinerForestAndHypergraphicLPAtlas}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item The Steiner relaxation chain $\UCR \le \BCR \le \DCR = \SHLP \le \OPT$ holds unconditionally, with $\SHLP = \DCR$ under polymatroid orientation certificates \id{SHLPOrientationCert} (L652; \id{steiner_lp_hierarchy_chain}, L713)~\cite{polzin2001comparison,chakrabarty2009geometry}.
+  \item On the $7$-vertex, $9$-edge bipartite graph $Q_3 \setminus \{s_4\}$ (\texttt{Skutella-7}), matching rational primal--dual certificates and exhaustive verification over all $2^9$ edge subsets establish the exact separation $\UCR = 4 < \BCR = \DCR = \SHLP = 9/2 < \OPT = 5$ (\id{skutella7_complete_hierarchy_separation}, L1614), while first-round Chv\'atal--Gomory rounding lifts $2(z_0+z_1+z_2) \ge 3$ to $z_0+z_1+z_2 \ge 2$ (\id{skutella7_gap_tightening_and_cg_rounding}, L267).
+  \item Deterministic pessimistic-estimator rounding over a matroid decomposition \id{GORZMatroidDecomposition} (L1739) attains ratio $\le 139/100 < 11/6$ (\id{gorz12_deterministic_matroid_rounding}, L1761)~\cite{goemans2012matroids}. First-principles rational proofs of the $2\cdot\mathrm{loss} \le \mathrm{cost}$ identity (\id{binary_steiner_loss_le_half_cost}, L143) and balanced witness-tree harmonic identity (\id{bgrs_witness_tree_harmonic_identity}, L338) establish \id{bgrs13_iterative_rounding_ln4_plus_eps} (L536) with $\ln 4 < 447187/322560 < 139/100$~\cite{byrka2013steiner}.
+  \item \emph{Hardness and \id{WantedExt} discharges:} The $\{1,2\}$-Steiner $L$-reduction (\id{cc08_vc_iff_steiner}, L921) yields the $96/95$ $\APX$-hardness sandwich (\id{steiner_approx_hardness_landscape_sandwich}, L1228)~\cite{chlebik2008steiner}. An explicit quadratic-size reduction from $3$-SAT to subcubic Vertex Cover and degree-$\le 4$ unit-weight Steiner Tree (\id{gj77_3sat_to_unit_steiner_bounded_degree_reduction}, L3159) paired with \id{steinerTree_np_cert_iff} (L1323) discharges all $3$ open \texttt{SteinerTree} / \texttt{UnitSteinerTreeBoundedDegree} obligations in \texttt{atlas-lean} (\id{wanted_ext_three_specs_complete_discharge}, L374)~\cite{garey1977rectilinear}.
+\end{enumerate}
+\end{theorem}
+
+The synthesis atlas \id{SteinerForestAndHypergraphicLPAtlas} additionally proves exact optimality $2 - 2/2 = 1$ for $|T| = 2$ moat runs (\id{two_terminal_moat_run_exact_opt}, L118), contrasting totally unimodular two-terminal cuts with the non-TU $C_3$ gap $4/3$ (\id{odd_triangle_non_tu_and_c3_four_thirds_gap}, L150) inside the unconditional bundle \id{steiner_forest_and_hypergraphic_lp_atlas} (L438).
+
+\subsection{Metric Uncapacitated Facility Location, Bifactor Curves, and 1.463--1.488 (\texttt{MetricUFL})}
+\label{sec:ufl}
+
+The \texttt{MetricUFL} cluster ($4{,}090$ LoC, $432$ owned declarations, $13$ exported \texttt{noncomputable} real-analysis definitions) mechanizes the full approximation envelope for Metric Uncapacitated Facility Location across nine landmark papers~\cite{shmoys1997approximation,guha1999greedy,jain2001approximation,sviridenko2002improved,jain2003greedy,chudak2003improved,mahdian2006approximation,byrka2010optimal,li2013approximation}.
+
+\begin{theorem}[Jain--Vazirani $(1,3)$-$\LMP$ and Non-Metric $104 > 12$ Violation]
+\label{thm:ufl_jv}
+In \id{JainVazirani01UFLPrimalDualLMPCore}, for any finite instance \id{UFLInstance} (L109) satisfying the bipartite $3$-hop metric axiom \id{IsThreeHopMetric}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Balinski LP weak duality (\id{ufl_lp_weak_duality}, L313) and Lagrangian $k$-median perturbation invariance (\id{jv_lmp_lagrangian_perturbation_invariance}, L373) hold over $\Q$.
+  \item Given any Phase~1 dual-ascent termination state \id{JVPhase1State} (L396), the executable greedy chronological maximal independent set builder (\id{IsChronologicalMIS}, L453) yields an integral opening set $I$ satisfying $C(I) + 3 F(I) \le 3 \sum_j \alpha_j \le 3\,\OPT_{\LP}$ (\id{jain_vazirani_01_ufl_lmp_three_approx}, L774)~\cite{jain2001approximation}.
+  \item \emph{Metric necessity counterexample:} Perturbing one distance to $c(i_0, j_1) = 100 > 3$ in a $2 \times 2$ instance preserves every Phase~1 dual-ascent and Phase~2 MIS invariant verbatim while driving $C(I) + 3 F(I) = 104 > 12 = 3 \sum_j \alpha_j$ (\id{jv01_metric_witness_vs_nonMetric_104_gt_12_counterexample}, L941).
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Bifactor Curves, $1.50$-Barrier Precision Trap, $\gamma_{\mathrm{GK}}$, and Kernel-Checked $1.488$]
+\label{thm:ufl_bifactor}
+Across \id{JMMSV03Byrka10UFLBifactorDualFitCore}, \id{Li13GuhaKhuller99UFLThresholdCore}, and \id{MetricUFLBifactorAndThresholdTheorem}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Quantile filtering~\cite{shmoys1997approximation}, Chudak--Shmoys $(1 + 2/e)$ backup rounding (\id{chudak_shmoys_03_one_add_two_inv_e_bound}, L340)~\cite{chudak2003improved}, Sviridenko concave pipage~\cite{sviridenko2002improved}, the arbitrary-$k$ factor-revealing star bound $\sum_\ell \alpha_\ell \le \gamma_f f + (2 - 1/k)\sum_j d_j$ (\id{jmmsv03_star_dual_fitting_bifactor}, L559)~\cite{jain2003greedy}, and Mahdian--Ye--Zhang $1.52$ cost scaling at $\delta = 3/2$ (\id{myz06_cost_scaling_152_theorem}, L620)~\cite{mahdian2006approximation} are proved over certified kernel enclosures for $e^{-x}$.
+  \item Byrka--Aardal's $(\gamma, 1 + 2e^{-\gamma})$ dependent-clustering curve holds for all $\gamma \ge 1.67736$ (\id{byrka_aardal_10_bifactor_ge_threshold}, L782) and fails for $\gamma \in [1, 1.67735]$ (\id{byrka_aardal_10_below_threshold_fails}, L837)~\cite{byrka2010optimal}. Mixing at $\gamma = 1.67736$ with exact JMS $(1.11, 1.7764)$ breaks $1.50$ ($< 1.4998$), whereas rounding $1.7764$ to $1.78$ forces \emph{every} convex mix over $\gamma \ge 1.67736$ above $1.5004$ (\id{byrka10_jms_sub_150_vs_rounded_178_trap}, L875).
+  \item The unique fixed point $\gamma_{\mathrm{GK}} = 1 + 2e^{-\gamma_{\mathrm{GK}}}$ satisfies $1.463055513 < \gamma_{\mathrm{GK}} < 1.463055514$ (\id{gammaGK_ten_digit_enclosure}, L181), separated by $> 0.2727$ from $k$-median's $1 + 2/e$. The $\{1,3\}$ bipartite Set-Cover reduction proves conditional $(\gamma_f, 1 + 2e^{-\gamma_f})$ hardness and sub-$\gamma_{\mathrm{GK}}$ variational peeling into sub-$\ln N$ Set Cover (\id{guha_khuller_99_peeling_telescopes_to_sub_ln_N}, L403; \id{guha_khuller_99_sub_gammaGK_inapprox_from_set_cover}, L150)~\cite{guha1999greedy,feige1998threshold}.
+  \item On the upper-bound side, an explicit $33$-threshold distribution certified across $118$ rational subintervals of $[0, 4/5]$ by pure-$\N$ \id{decide} (\id{li13_mesh_certificate_decide}, L1072) plus an analytic tail on $(4/5, 1]$ (\id{li13_tail_bound_on_four_fifths_to_one}, L1401) proves Shi Li's $1.488$-approximation for every finite sorted LP profile (\id{li13_1488_approximation_theorem}, L1517)~\cite{li2013approximation}, assembled unconditionally in \id{metric_ufl_bifactor_and_threshold_unconditional_atlas} (L303).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Multicut Region Growing, Expander LP Gaps, and Multiway Cut Rounding (\texttt{Multicut})}
+\label{sec:multicut}
+
+The \texttt{Multicut} cluster ($5{,}757$ LoC, $953$ owned declarations, $1$ exported \texttt{noncomputable} definition) covers both general Multicut~\cite{garg1996approximate,garg1997primal} and terminal-pinned Multiway Cut~\cite{dahlhaus1994complexity,calinescu2000improved,karger2004rounding,manokaran2008sdp,sharma2014multiway,buchbinder2018simplex,berczi2020improving}, while explicitly distinguishing pinned Multiway Cut from unpinned $k$-partitioning false friends.
+
+\begin{theorem}[Multicut Region Growing, Heawood $11/7$ Certificate, and Tree Multicut]
+\label{thm:multicut_gvy}
+In \id{GargVaziraniYannakakisMulticutCore}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Pipe-volume region growing with seed $W/k$ and radius $< 1/2$ yields an integral Multicut of capacity $\le 4\ln(k+1)\,W$ (\id{gvy96_iterative_region_growing_four_log_bound}, L428), matched by an $\Omega(\log k)$ high-girth expander integrality gap (\id{gvy96_expander_gap_omega_log_k}, L505)~\cite{garg1996approximate}.
+  \item On the $14$-vertex, $21$-edge girth-$6$ Heawood graph with all $28$ antipodal pairs, uniform length $1/3$ and $84$ explicit geodesics certify exact $\LP = 7$ (\id{heawood_lp_exact_eq_seven}, L734), while an explicit $4$-part cut and the edge-density bound $4e(S) \le 3|S|$ certify exact $\OPT = 11$ and integrality gap $11/7$ (\id{heawood_integrality_gap_eleven_sevenths}, L1079).
+  \item For rooted trees, any primal-dual certificate \id{GVY97PrimalDualCert} (L1294) yields a $2$-approximation (\id{gvy97_two_approx_of_cert}, L1321), and star trees reduce bijectively to Vertex Cover with tight $2 - 2/m$ clique-demand gap (\id{gvy97_star_clique_demand_tight_two_sub_two_div_m}, L1468)~\cite{garg1997primal}.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Multiway Cut Dichotomy, Simplex Rounding, Unwarped-Clock Failure, and $1.20016$ vs.\ $1.2965$]
+\label{thm:multiway}
+Across \id{MultiwayCutSimplexPartitionCore}, \id{ExponentialClockMultiwayCutCore}, and \id{MulticutExpanderGapAndDichotomyAtlas}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item At $k=2$, threshold rounding gives exact integrality $\OPT = \LP$ (\id{djpsy94_k2_threshold_lp_exact_integrality}, L158); for general $k$, isolating cuts achieve $2 - 2/k$ (\id{djpsy94_isolating_cut_two_sub_two_div_k}, L239) with a tight witness (L284). For $k=3$, an $8$-vertex switch verified over all $3^8 = 6{,}561$ colorings proves $\mathrm{MAX\text{-}CUT} \leftrightarrow 3$-Multiway Cut (\id{djpsy94_maxcut_iff_threeway_cut}, L486)~\cite{dahlhaus1994complexity} and discharges all $4$ open \texttt{MultiwayCutWanted} and \texttt{MultiCutWanted} specs in \texttt{atlas-lean} (\id{wanted_ext_multiway_and_multicut_complete_discharge}, L183).
+  \item CKR $\Delta_{k-1}$ simplex rounding achieves $3/2 - 1/k$, with exact midpoint-simplex dual gaps $16/15$ ($k=3$, L2178), $13/12$, and $12/11$ ($k=4$, \id{ckr00_k4_exact_gaps_13_12_and_12_11}, L2480)~\cite{calinescu2000improved}; for $k=3$, the $G_{3m}$ flat-cut dual achieves exact $12/11$ (\id{kksty04_k3_flat_cut_dual_twelve_elevenths}, L2550)~\cite{karger2004rounding}.
+  \item \emph{Unwarped exponential-clock failure vs.\ sharpest bounds:} Pure unwarped $\mathrm{Exp}(1)$ clocks suffer cutting ratio $2 - 1/(k-1) \to 2$ ($3/2$ at $k=3$, $17/9$ at $k=10$; \id{bns18_pure_unwarped_exp_clock_concrete_failure}, L335), so sub-$4/3$ bounds require warped or hybrid clocks~\cite{buchbinder2018simplex}. Sharma--Vondr\'ak's closed-form bounds $(3+\sqrt{5})/4 < 1.30902$ (L492), $(10+4\sqrt{3})/13 < 1.30217$ (L549), and the Lemma~5.5 grid-discretized $< 1.2965$ bound (\id{sv14_thm56_sharpest_upper_bound_1_2965}, L739, taking the grid ceiling $M_{\mathrm{grid}} \le 1.296445$ as explicit input)~\cite{sharma2014multiway} pair with B\'erczi--Chandrasekaran--Kir\'aly--Madan's $1.20016 > 6/5$ CKR integrality-gap \emph{lower} bound (\id{bckm20_integrality_gap_lower_bound_1_20016}, L1017)~\cite{berczi2020improving} and the explicitly $\UGC$-parameterized schema \id{MNRS08UGCReductionSchema} (L1076)~\cite{manokaran2008sdp} in \id{multicut_expander_gap_and_dichotomy_atlas} (L420).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Held--Karp Subtour LP, Thin-Tree and Laminar ATSP, and Sub-3/2 Metric TSP (\texttt{ATSP})}
+\label{sec:atsp}
+
+The \texttt{ATSP} cluster ($9{,}076$ LoC, $1{,}522$ owned declarations, $2$ exported \texttt{noncomputable} definitions) spans symmetric Held--Karp integrality gaps~\cite{edmonds1973matching,wolsey1980heuristic,shmoys1990analyzing}, asymmetric subtour-LP gaps~\cite{charikar2006integrality}, strongly Rayleigh maximum-entropy trees~\cite{asadpour2017log}, laminar constant-factor ATSP~\cite{svensson2020constant,traub2022improved}, sub-$3/2$ parity-slack Metric TSP~\cite{karlin2024slightly}, and $\NP$/$\APX$-hardness~\cite{karpinski2015inapproximability}.
+
+\begin{theorem}[Held--Karp $3/2$ vs.\ $4/3$, Non-Metric $112$ Violation, and Asymmetric $\ge 2$ Gap]
+\label{thm:atsp_gaps}
+In \id{HeldKarpSubtourGapAndTJoinCore} and \id{MaxEntropyThinTreeAtspCore}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Every Held--Karp point $x \in \id{InHeldKarp}$ (L420) satisfies $\frac{n-1}{n}x \in \id{InSpanningTreePolytope}$ (L459) and $\frac{1}{2}x \in \id{InTJoinDominant}$ (L784)~\cite{edmonds1973matching}. Combining tree and $T$-join convex-hull witnesses with metric shortcutting proves Wolsey's $\le \frac{3}{2}\LP_{\mathrm{HK}}$ bound (\id{wolsey80_mst_plus_tjoin_le_three_halves_hk}, L1118)~\cite{wolsey1980heuristic,shmoys1990analyzing}.
+  \item For every $k \ge 1$, the $(3k+3)$-vertex subdivided-$K_{2,3}$ family $G_k$ has exact $\LP_{\mathrm{HK}} = 3k+3$ (L1972) and exact metric $\OPT = 4k+2$ (L3093), giving asymptotic gap $4/3$ (\id{gk_heldKarp_gap_approaches_four_thirds}, L3105). At $k=2$ ($9$ vertices), all $510$ subtour cuts are verified by \id{decide} (L3150), while non-metric weights ($1000$ on non-edges) yield $\OPT/\LP_{\mathrm{HK}} = 1008/9 = 112 \gg 3/2$ (\id{g2_nonMetric_necessity_counterexample}, L3213).
+  \item For directed $\ATSP$, opposite cycles on $6, 8, 10$ vertices verify exact gap $6/5$ over all $62, 254, 1022$ subtour cuts (L459), and the recursive family $G(k, r)$ proves the Charikar--Goemans--Karloff integrality gap $\ge 2$ outright (\id{cgk06_atsp_integrality_gap_ge_two}, L904)~\cite{charikar2006integrality}.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Thin-Tree Rebalancing, Laminar Constant-Factor ATSP, and Sub-$3/2$ Parity Slack]
+\label{thm:atsp_round}
+Across \id{MaxEntropyThinTreeAtspCore}, \id{LaminarWitnessConstantAtspCore}, and \id{SubThreeHalvesAtspAndSubtourLPAtlas}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item $\lambda$-uniform spanning-tree distributions maximize Shannon entropy; the $16$-tree spanning polynomial of $K_4$ is proved real-stable over $\Q[i]$ (\id{k4_bases_isRealStable}, L1105; \id{k4_uniform_neg_assoc_decide}, L1225), and negative-association Chernoff tails combine with Hoffman circulation rebalancing to yield $(2+2\alpha)$-approximate tours (\id{agmos17_two_plus_two_alpha_tour_bound}, L1631)~\cite{asadpour2017log}.
+  \item Every proper laminar family on $\mathrm{Fin}\,n$ ($n \ge 2$) has size $\le 2n - 2$ (\id{properLaminar_card_le_two_mul_sub_two}, L318). Both non-universal and universal cases of Svensson--Tarnawski--V\'egh dual uncrossing preserve dual feasibility while strictly increasing the quadratic potential, tight-arc circulation cost equals laminar load (\id{stv20_circulation_cost_eq_laminar_load}, L813), and structured vertebrate-backbone/witness-flow composition yields the $506$ (\id{stv20_jacm_506_constant_atsp_bound}, L1054)~\cite{svensson2020constant} and $22+\varepsilon$ (\id{tv22_twenty_two_plus_eps_atsp_bound}, L1106)~\cite{traub2022improved} constant-factor hierarchy $6/5 < 2 < 22+\varepsilon < 506 < 5500$.
+  \item Deducting a parity-slack vector $s_T$ on $T$-even cuts keeps $\frac{1}{2}x - s_T$ inside \id{InTJoinDominant}, giving sub-$3/2$ Metric TSP whenever $\E[c^\top s_T] \ge \varepsilon_0\,\LP_{\mathrm{HK}}$ ($\varepsilon_0 > 10^{-36}$), witnessed concretely on $K_4$'s $16$ uniform spanning trees with exact expected ratio $17/16 < 3/2$ (\id{kkog24_k4_max_entropy_parity_slack_witness}, L318)~\cite{karlin2024slightly}.
+  \item \emph{Hardness and \id{WantedExt} discharges:} Direct polynomial-size $3$-SAT reductions to directed and symmetric metric TSP (\id{sat3_reduces_to_atsp_and_sym_metric_tsp}, L2720) discharge all $4$ open \texttt{AsymmetricTspWanted} and \texttt{TspWanted} obligations in \texttt{atlas-lean}, paired with conditional $123/122$ Metric TSP and $75/74$ ATSP inapproximability (\id{kls15_metric_tsp_123_122_inapprox}, L2802; \id{kls15_atsp_75_74_inapprox}, L2813)~\cite{karpinski2015inapproximability} in \id{sub_three_halves_atsp_and_subtour_lp_unconditional_atlas} (L2858).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Submodular Maximization, Contention Resolution, Swap Rounding, and Feige's Threshold (\texttt{Submodular})}
+\label{sec:submod}
+
+The \texttt{Submodular} cluster ($8{,}330$ LoC, $937$ owned declarations, $9$ \texttt{noncomputable} declarations [$5$ exported, $4$ private]) covers non-monotone and monotone multilinear relaxation rounding~\cite{vondrak2008optimal,chekuri2010dependent,lee2010submodular,feldman2011unified,buchbinder2014submodular,chekuri2014submodular} alongside Feige's $(1-1/e+\varepsilon)$ Max-$k$-Cover hardness gadget~\cite{feige1998threshold}.
+
+\begin{theorem}[Measured Continuous Greedy, $(b,c)$-$\CRS$, Swap Rounding, and Feige's Gadget]
+\label{thm:submod}
+Across all four \texttt{Submodular} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item Along any trajectory \id{MeasuredCGTrajectory} (L913) over a down-closed polytope with nonnegative submodular $f$, coordinate growth satisfies $x_i(t) \le 1 - e^{-t}$ and achieves $F(x(1)) \ge e^{-1}\OPT$ (\id{fns11_measured_greedy_one_div_exp}, L975)~\cite{feldman2011unified}, complemented by the discrete subsampling recurrence~\cite{buchbinder2014submodular} and $k$-matroid local-search ratios $1/(k+\varepsilon)$ (monotone) vs.\ $1/(k+2+1/k+\varepsilon)$ (non-monotone, \id{lsv10_nonmonotone_k_matroid_approx}, L1620)~\cite{lee2010submodular}. Dropping down-closedness on $U_{2,2}$ yields $\OPT_{\mathrm{base}} = 0 < 1 = \OPT_{\mathrm{down}}$ (L1206), and dropping $f \ge 0$ breaks $1/e$ with $F(1/2,1/2) = -1 < e^{-1}$ (\id{neg_f_breaks_one_div_exp_witness}, L1310).
+  \item Using the Harris--FKG antitone inequality, any monotone $(b,c)$-$\CRS$ yields $c\,F(b\cdot x) \le \E[f(I)]$ (\id{cvz14_monotone_crs_submod_rounding}, L880). Finite-dimensional Hahn--Banach separation proves existence of a monotone $(b, (1-e^{-b})/b)$-$\CRS$ for every finite matroid (\id{cvz14_matroid_monotone_crs_exists}, L2092) with $k$-matroid composition $((1-e^{-b})/b)^k$ (L2693) and $U_{1,3}$ witness $91/108 \ge 2(1-e^{-1/2})$ (L2284)~\cite{chekuri2014submodular}, plus Vondr\'ak's $(1-1/e)$ submodular welfare bound (\id{vondrak08_submodular_welfare_approx}, L3474)~\cite{vondrak2008optimal}.
+  \item Randomized swap rounding \id{swapRoundBases} (L1045) over matroid base polytopes via Brualdi symmetric exchange preserves marginals, satisfies $\E[f(R)] \ge F(x)$ (\id{cvz10_swap_rounding_submod_expectation}, L1191), and enjoys negative-cylinder MGF dominance yielding upper/lower linear and joint matroid+knapsack Chernoff bounds (\id{cvz10_joint_matroid_knapsack_chernoff}, L1887)~\cite{chekuri2010dependent}.
+  \item Feige's $k$-prover hypercube partition system proves perfect completeness (L477) and $(1-1/e+\varepsilon)$ soundness (L519) for Max-$k$-Cover (\id{feige98_max_k_cover_np_hard}, L871, parameterized by \id{FeigeProjGameReduction})~\cite{feige1998threshold}, assembled unconditionally in \id{submodular_optimization_vs_barriers_atlas} (L1068). As explicitly recorded in \id{FeigeMaxKCoverAndBarrierBridgeAtlas}, \texttt{atlas-lean}'s \texttt{MaximumCoverageWanted.lean} is \emph{not} discharged here.
+\end{enumerate}
+\end{theorem}
+
+\section{Dynamic and Sublinear Graph Algorithms (Track 2)}
+\label{sec:track2}
+
+Track~2 comprises four four-module clusters ($16$ modules, $21{,}082$ physical LoC, $3{,}184$ owned declarations, $52.80$~MiB \texttt{.olean}s) covering fully dynamic matching and $\EDCS$, palette sparsification and dynamic/streaming coloring, sublinear-time $\MST$ weight estimation across three oracle models, and dynamic expander pruning and worst-case $\MSF$.
+
+\subsection{Fully Dynamic Matching, Dual-Fitting Vertex Cover, and Two-Parameter \texorpdfstring{$\EDCS$}{EDCS} (\texttt{DynMatching})}
+\label{sec:dynmatch}
+
+The \texttt{DynMatching} cluster ($6{,}206$ LoC, $842$ owned declarations, $8$ \texttt{noncomputable} definitions [$6$ exported, $2$ private]) separates oblivious-adversary, adaptive-adversary, and value-only regimes across ten foundational results~\cite{yannakakis1980edge,onak2010maintaining,baswana2015fully,bernstein2015fully,bernstein2016faster,solomon2016fully,bhattacharya2016deterministic,bhattacharya2017fully,wajc2020rounding,bhattacharya2023dynamic}.
+
+\begin{theorem}[Level Hierarchies, Adaptive-Resilient Dual Fitting, and Involution Tutte--Berge $\EDCS$]
+\label{thm:dynmatch}
+Across all four \texttt{DynMatching} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Level hierarchies and oblivious vs.\ adaptive recourse:} Every valid \id{LevelHierarchyState} (L272) certifies maximal matching $2$-approximation for both matching and vertex cover (\id{levelHierarchy_soundness}, L327), witnessed tight on $P_4$ ($1/2$, L212) and $P_3$ ($2\times$, L235). Solomon's direct natural-level drop achieves $O(1)$ amortized expected update cost (\id{solomon16_constant_amortized_epoch_bound}, L487)~\cite{onak2010maintaining,baswana2015fully,solomon2016fully}. On the $100$-leaf star $K_{1,100}$, expected oblivious recourse is $199/100 < 2$, whereas an adaptive adversary forces cost $100$ (\id{k1_100_oblivious_199_over_100_vs_adaptive_100}, L629).
+  \item \emph{Deterministic adaptive-resilient $(2+\varepsilon)$ dual fitting:} Hierarchical weights $w(e) = \alpha^{-\max(\ell(u),\ell(v))}$ isolate level-$0$ edges into $K_2$ components (L336), yielding an integral $(2+\varepsilon)$-approximate vertex cover and fractional matching (\id{bhn1617_two_plus_eps_specialization}, L539), constructive top-down level-freezing existence at $\gamma = \alpha$ (\id{bhn_exists_valid_partition}, L848), and an $O(\log^3 n)$ worst-case rebuild schedule (L914)~\cite{bhattacharya2016deterministic,bhattacharya2017fully}.
+  \item \emph{Two-parameter $\EDCS$ and Tutte--Berge general-graph $2/3$ ratio:} Separating two-parameter $\EDCS(\beta, (1-\lambda)\beta)$ from single-gap $\EDCS(\beta, \beta-1)$ via a $C_4$ vs.\ $2K_2$ \id{decide} witness (L261), the quadratic potential \id{edcsPotential} (L273) proves constructive existence (L461) and $O(1/\lambda)$ vs.\ $O(\beta)$ amortized recourse (\id{edcs_two_param_vs_single_gap_recourse_bound}, L497)~\cite{bernstein2015fully,bernstein2016faster}. A self-contained involution proof of the Tutte--Berge minimax theorem (\id{exists_tutteBergeDecomposition_eq_maxMatchingSize}, L2013) plus a rational sum-of-squares certificate establishes $\mu(H) \ge \frac{2}{3}(1 - 2\lambda - 4/\beta)\mu(G)$ on \emph{general non-bipartite graphs} (\id{edcs_general_graph_matching_ratio_two_thirds}, L3223), verified on $K_6$ vs.\ $C_3 \sqcup C_3$ (L3278).
+  \item \emph{Adaptive rounding, value-only estimation, and $\OMv$/\id{WantedExt}:} Composing \id{WajcBoundedDegreeKernel} (L3318) with deterministic $\mathrm{BHN}$ fractional matchings yields adaptive $(2+\varepsilon)$ explicit rounding (\id{wajc20_bhn_adaptive_rounding_composition}, L3368)~\cite{wajc2020rounding}, while \id{BKSW23ObliviousValueEstimationSpec} (L3452) scopes $(1.973+\varepsilon)$ polylogarithmic estimation strictly to scalar matching-size queries (excluding explicit edge maintenance)~\cite{bhattacharya2023dynamic}. Module~4 proves Yannakakis--Gavril $\NP$-completeness of \id{MinimumMaximalMatching} (\id{yannakakis_gavril80_min_maximal_matching_np_complete}, L904)~\cite{yannakakis1980edge}, discharging both open \texttt{atlas-lean} obligations, and bridges the exact-vs-approximate $\OMv$ dynamic matching chasm (L928) in \id{dynamic_matching_atlas_barrier_synthesis} (L1010).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Palette Sparsification, Streaming Space Separations, and Dynamic \texorpdfstring{$(\Delta+1)$}{(Delta+1)}-Coloring (\texttt{PaletteColor})}
+\label{sec:palette}
+
+The \texttt{PaletteColor} cluster ($4{,}072$ LoC, $884$ owned declarations, $100\%$ computable, $3/4$ zero-Mathlib modules) mechanizes asymmetric palette sparsification, almost-clique decompositions, single-pass streaming separations, fully dynamic coloring, and list/precoloring $\NP$-completeness~\cite{biro1992precoloring,kratochvil1994algorithmic,bhattacharya2018dynamic,alon2020palette,chang2020distributed,assadi2022deterministic,bhattacharya2022fully,halldorsson2022near,henzinger2022constant,assadi2026simple}.
+
+\begin{theorem}[Asymmetric Conflict Sparsification, $\Omega(n^2)$ Streaming LB, Dynamic $O(1)$ vs.\ $\Omega(\Delta)$, and $4$ \id{WantedExt} Discharges]
+\label{thm:palette}
+Across all four \texttt{PaletteColor} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Palette sparsification and $\ACD$:} Under independent asymmetric list sampling of sizes $s(v)$ from $\mathrm{Fin}(\Delta+1)$, expected conflict edges satisfy $\E[|E_{\mathrm{conflict}}|] \le \frac{\Delta}{2(\Delta+1)}\sum_v s(v)^2 \le \frac{1}{2}\sum_v s(v)^2$ (\id{ay26_expected_conflict_edges_rat_le}, L430)~\cite{assadi2026simple}. On $K_6$ with singleton lists $s = 1$, exact enumeration over $6^6 = 46{,}656$ samples shows only $6! = 720$ satisfy Hall's condition ($5/324$ success vs.\ $319/324$ failure; \id{k6_s1_hall_failure_guard}, L657). Alon--Assadi triangle-free color-repetition slack (L735)~\cite{alon2020palette} and $\ACD$ residual palette bounds (\id{hknt22_degPlusOne_residual_palette_ge}, L854; \id{clp20_acd_nonEdge_matching_saves_colors}, L872)~\cite{chang2020distributed,halldorsson2022near} are paired with an $8$-vertex $K_5 + P_3$ witness (L924).
+  \item \emph{Dynamic coloring and explicit open-problem boundary:} Deterministic $(2\Delta-1)$-edge coloring takes $O(\log \Delta)$ worst-case lookup, and deterministic $(1+\varepsilon)\Delta$-vertex coloring with additive slack $S \ge 1$ achieves polylogarithmic amortized work (\id{bchn18_det_slack_potential_amortized_bound}, L382)~\cite{bhattacharya2018dynamic}. The zero-slack deterministic polylog $(\Delta+1)$-coloring question is explicitly defined as an open proposition \id{OpenDetPolylogDeltaPlusOneColoring} (L290) with zero unproved claims. Against an oblivious adversary, uniform free-color sampling cancels $B \cdot (1/B) = 1$ to give $O(1)$ expected amortized work per update (\id{hp22_bgkls22_oblivious_sequence_expected_work_le}, L487)~\cite{bhattacharya2022fully,henzinger2022constant}, whereas an adaptive adversary inflates step work to $\Omega(\Delta)$ (\id{adaptive_adversary_breaks_constant_expected_work}, L559).
+  \item \emph{Single-pass streaming $\Omega(n^2)$ vs.\ $\Otilde(n)$ separation:} Pure-$\N$ non-edge compression and binomial degree concentration over $G(8t, 1/16)$ ($t \ge 55$) prove unconditionally that every deterministic single-pass streaming $(\Delta+1)$-coloring algorithm requires $n^2 < 768(S + 1)$, i.e., $S = \Omega(n^2)$ bits (\id{acs22_det_singlePass_deltaPlusOne_omega_n_sq_space}, L674)~\cite{assadi2022deterministic}, strictly separated from $\Otilde(n)$ randomized palette sparsification (\id{rand_singlePass_palette_sparsification_space_separation}, L829) and $2$-pass deterministic $O(\Delta^2)$ product refinement (L880).
+  \item \emph{Choosability obstructions and $4$ \id{WantedExt} discharges:} Module~4 proves $\chi(K_{3,3}) = 2 < \mathrm{ch}(K_{3,3}) = 3$, proves $2$-choosability of $C_4$ alongside $2$-precoloring failure (L552) and the $P_4$ interval obstruction (L606), and discharges all $4$ open \texttt{ListColoringWanted} and \texttt{PrecoloringExtensionWanted} obligations in \texttt{atlas-lean} via end-to-end $3$-SAT reductions (\id{listColoring_mem_NP_verifier}, L717; \id{precoloringExtension_mem_NP_verifier}, L756; \id{col3_polyManyOneRed_listColoring}, L791; \id{col3_polyManyOneRed_precoloringExtension}, L823; \id{satisfiable3SAT_iff_listColoring_and_precoloringExt}, L1439)~\cite{biro1992precoloring,kratochvil1994algorithmic}, bundled in \id{palette_sparsification_and_dynamic_coloring_atlas} (L1538).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Sublinear-Time \texorpdfstring{$\MST$}{MST} Weight Estimation Across Three Oracle Regimes (\texttt{SublinearMST})}
+\label{sec:submst}
+
+The \texttt{SublinearMST} cluster ($4{,}011$ LoC, $679$ owned declarations, $100\%$ computable) unifies sublinear $\MST$ weight estimation across bounded-degree adjacency-list graphs~\cite{chazelle2005approximating,berenbrink2014estimating}, black-box metric distance matrices~\cite{czumaj2009estimating}, and Euclidean geometric oracles~\cite{czumaj2005approximating}.
+
+\begin{theorem}[Threshold Identity, Three Mandatory Guards, Pure-$\Q$ $\chi^2$ Lower Bound, and Metric Trichotomy]
+\label{thm:submst}
+Across all four \texttt{SublinearMST} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Kruskal optimality and threshold identity with three guards:} Choice-free executable Kruskal construction \id{kruskalMSF} (L848) is proved globally $\MSF$-optimal, yielding the general threshold-subgraph identity $w(\MSF(G)) = n - W c(G) + \sum_{i=1}^{W-1} c(G^{(i)})$ (\id{crt05_msf_threshold_identity}, L1088)~\cite{chazelle2005approximating}. Three mandatory hypothesis guards are proved with explicit witnesses: (i) on disconnected graphs ($c(G) \ge 2$), the unguarded connected formula overcounts by $+W(c(G)-1)$ (\id{crt05_disconnected_overcount_slack}, L1124; $+5$ witness at L1573); (ii) allowing $w(e) = 0$ collapses multiplicative approximation intervals; and (iii) $W = 1$ collapses connected $\MST$ weight to $n - 1$ in $0$ queries.
+  \item \emph{Truncated BFS and $\mathrm{BKM}$ dyadic halving:} Exact reciprocal component-size summation yields bias $\le n/(B+1)$ (tight on uniform $(B+1)$-blocks, L1384), while Berenbrink--Krayenhoff--Mallmann-Trenn dyadic halving eliminates the $\log d$ factor to achieve $O(d\varepsilon^{-2}\log(1/\varepsilon))$ per-level component queries (\id{bkm14_dyadic_halving_component_sharpening}, L1488)~\cite{berenbrink2014estimating}.
+  \item \emph{Matching pure-$\Q$ $\Omega(d W \varepsilon^{-2})$ lower bound vs.\ $\Omega(m)$ exact $\MSF$:} Without calling \id{Real.log} or \id{Real.sqrt}, Lagrange's $4\,\TV(P,Q)^2 \le \chi^2(P\|Q)$ and product $1+\chi^2$ multiplicativity over a vertex-disjoint even-edge path family prove that any $(1+\varepsilon)$-$\MST$ estimator ($W \ge 2$, $\varepsilon \le 1/32$, error $< 1/3$) requires $q > dW/(9216\varepsilon^2)$ adjacency queries (\id{crt05_omega_d_W_invEpsSq_query_lb}, L824), contrasted against $\Omega(m)$ chord inspection for exact $\MSF$ (\id{exact_msf_chord_inspection_omega_m}, L951).
+  \item \emph{Black-box metric $\Thetatilde(n)$ vs.\ Euclidean geometric-oracle $\Otilde(\sqrt{n})$:} The two-sided metric ball-component sandwich and nested dyadic ring sampling achieve $W$-free $\Otilde(n/\varepsilon^{O(1)})$ queries~\cite{czumaj2009estimating}. Conversely, an $M = n^2$ single-outlier ultrametric (jump ratio $n+2$, certified $418/19 = 22$ at $n=20$, L1002) forces $q \ge n/6$ pairwise-distance queries, refuting any $o(n)$ black-box metric algorithm (\id{refute_sublinear_o_n_blackbox_metric_mst}, L874), whereas a $1\mathrm{D}$ \id{GeometricOracleSuite1D} bounding cube detects the outlier in $O(1)$ queries (\id{metric_vs_euclidean_vs_matrix_query_trichotomy}, L976)~\cite{czumaj2005approximating}, unified in \id{sublinear_mst_and_metric_estimation_theorem} (L283).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Cut-Matching Games, Online Expander Pruning, and Deterministic Dynamic \texorpdfstring{$\MSF$}{MSF} (\texttt{DynExpanderMSF})}
+\label{sec:dynexp}
+
+The \texttt{DynExpanderMSF} cluster ($6{,}793$ LoC, $779$ owned declarations, $20$ \texttt{noncomputable} definitions [$18$ exported, $2$ private]) develops dynamic expander maintenance and worst-case deterministic $\MSF$ from first principles~\cite{khandekar2009graph,wulffnilsen2017fully,nanongkai2017dynamicb,nanongkai2017dynamic,saranurak2019expander,chuzhoy2020deterministic}.
+
+\begin{theorem}[$\mathrm{KRV}$ Cut-Matching, $\mathrm{SW}$ Online Expander Pruning, and $\mathrm{CGLNPS}$ Subpolynomial Dynamic $\MSF$]
+\label{thm:dynexp}
+Across all four \texttt{DynExpanderMSF} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Cut-matching and expander decomposition:} For weighted undirected \id{FlowGraph}s (L103), exact $L_2^2$ potential drop $\Phi(P) - \Phi(P') = \frac{1}{4}\sum_{v,u}(P_{vu} - P_{M(v)u})^2$ (L960), Rademacher trace projection, and Shannon entropy comparison $\Phi(P) \le 2 H_{\mathrm{KRV}}(P)$ (L1152) prove $O(\log^2 n)$-round convergence to a $1/2$-expander or sparse cut (\id{krv_cut_or_expander_dichotomy}, L1787) and unconditional $O(\varphi m \log m)$ $\varphi$-expander decomposition existence (\id{exists_expander_decomposition}, L2138)~\cite{khandekar2009graph}.
+  \item \emph{Online monotone expander pruning and \id{UnitFlow}:} Compactness-based real residual max-flow/min-cut duality yields Saranurak--Wang online expander pruning (\id{sw19_online_expander_pruning}, L1464): under deletion weight $W_i \le \varphi m / 10$, a monotone sequence $\emptyset = P_0 \subseteq \dots \subseteq P_t$ maintains surviving conductance $\Phi(G_i[V \setminus P_i]) \ge \varphi/6$, pruned volume $\le 8W_i/\varphi$, and boundary $\le 4W_i$, paired with the height-bounded \id{UnitFlowState} (L1609) exponential level-cut theorem~\cite{saranurak2019expander}. Concrete \id{decide} witnesses certify monotone pruning on $K_6$ (L1780) and complete bisection disconnection of the $6$-regular $12$-vertex circulant under an over-budget $12$-edge attack (\id{sw19_circ12_overbudget_decide_witness}, L1742).
+  \item \emph{Subpolynomial balanced-cut overhead and dynamic $\MSF$:} Expander $O(\log m)$ diameter and supernode contraction combine with optimal depth balancing $r = \lceil\sqrt{\log m / \log(C\log m)}\rceil$ to prove $m^{1/r}(C\log m)^r \le \exp(3\sqrt{\log m \log(C\log m)}) = m^{o(1)}$ (\id{cglnps_balanced_depth_subpoly_bound}, L684)~\cite{chuzhoy2020deterministic}, strictly beating $O(n^{1/2-\delta})$~\cite{wulffnilsen2017fully,nanongkai2017dynamicb}. Filtering any $\MSF$ to edges of weight $\le W$ preserves connectivity of $G_{\le W}$ (\id{msf_preserves_threshold_connectivity}, L1418)~\cite{nanongkai2017dynamic}, paired with deterministic adaptive immunity and double-buffered worst-case de-amortization.
+  \item \emph{Static-to-dynamic expander bridges:} Module~4 proves that every $\mathrm{INW}$~\cite{liebowfeeser2026pnp} spectral \id{cubeExpander} lifts via Cheeger conductance to survive arbitrary within-budget $\mathrm{SW}$ online deletions with conductance $\ge 1/24$ (\id{inw94_cubeExpander_online_pruning_bridge}, L501), alongside $\mathrm{GUV}$/$\mathrm{BGIKS}$ bipartite expander cut bridges (L671) and static proof-complexity vs.\ dynamic pruning bridges (L733) in \id{dynamic_expander_pruning_and_msf_atlas} (L802).
+\end{enumerate}
+\end{theorem}
+
+\section{Algorithmic Game Theory, Fair Division, and Discrete Convex Markets (Track 3)}
+\label{sec:track3}
+
+Track~3 comprises three four-module clusters ($12$ modules, $22{,}279$ POSIX \texttt{wc -l} LoC [$22{,}280$ physical lines], $3{,}977$ owned declarations, $82.60$~MiB \texttt{.olean}s) covering fair cake cutting, combinatorial auction communication and truthful lower bounds, and discrete convex analysis with tropical matroid geometry.
+
+\subsection{Cake-Cutting Query Lower Bounds, Contiguous Impossibility, and \texorpdfstring{$n = 4$ $\PPAD$}{n=4 PPAD} Phase Transition (\texttt{CakeCutting})}
+\label{sec:cake}
+
+The \texttt{CakeCutting} cluster ($11{,}106$ LoC, $2{,}384$ owned declarations, $100\%$ computable, $3/4$ zero-Mathlib modules) formalizes the adaptive Robertson--Webb (\texttt{cut}/\texttt{eval}) model, contiguous impossibility, two-party equitability communication, and total-search $\PPAD$-completeness~\cite{even1984cake,brams1995envy,robertson1998cake,edmonds2006cake,edmonds2011cake,stromquist2008envy,deng2012algorithmic,procaccia2013cake,procaccia2016cake,aziz2016discrete,branzei2019communication,branzei2022query,goldberg2020contiguous,hollender2023envy,hollender2025envy}.
+
+\begin{theorem}[Robertson--Webb Lower Bounds, Contiguous Impossibility, and $n=4$ $\PPAD$ Transition]
+\label{thm:cake}
+Across all four \texttt{CakeCutting} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Proportional and envy-free RW lower bounds:} Formalizing adaptive protocols \id{RWProtocol} (L1393) and piecewise-linear valuations \id{CakeVal} (L652), an adaptive longest-cell adversary proves that every proportional protocol ($n \ge 4$, even non-contiguous) satisfies $4q \ge 3 n \lfloor \log_4 n \rfloor$ (\id{edmonds_pruhs_proportional_rw_lb}, L2500)~\cite{edmonds2006cake,edmonds2011cake}. A uniform-profile split-cell adversary proves $2q \ge n(n-1)$ for every complete envy-free protocol ($n \ge 2$; \id{procaccia_envy_free_rw_lb}, L3349)~\cite{procaccia2013cake,procaccia2016cake}, contrasted with a $0$-query empty-allocation free-disposal control (L3424) and $2$-query Cut-and-Choose (L1493). (We state Procaccia's classical $\Omega(n^2)$ bound and Aziz--Mackenzie's domination reduction~\cite{aziz2016discrete} without claiming asymptotic optimality; see \Cref{sec:related} for newer cubic bounds~\cite{yql2026cubiccake}.)
+  \item \emph{Stromquist contiguous impossibility vs.\ non-contiguous Selfridge--Conway:} For every $n \ge 3$, no finite RW protocol finds a contiguous envy-free allocation (\id{stromquist_impossibility_ge3}, L2942), with quantitative depth-$d$ envy lower bound $(1/800)(1/256)^d$ at $n=3$ (L2870)~\cite{stromquist2008envy}. In contrast, our explicit $\le 14$-query non-contiguous Selfridge--Conway protocol (\id{selfridgeConway_complete_and_envyFree}, L3396) separates contiguous from non-contiguous fair division at $n=3$ (\id{contiguous_vs_noncontiguous_separation_n3}, L3422)~\cite{brams1995envy,robertson1998cake}.
+  \item \emph{Equitability vs.\ envy-freeness and $\Omega(\log(1/\varepsilon))$ communication:} On anti-aligned $[1/10, 9/10]$ vs.\ $[9/10, 1/10]$ valuations, the midpoint cut $x = 1/2$ is exact $0$-equitable yet causes $4/5$ envy for both agents (\id{antiAligned_midCut_exactEquitable_yet_envious}, L262). Quantized bisection places $n=2$ $\varepsilon$-equitable cake cutting in $\FP^{\mathrm{cc}}$ while a $2$-Lipschitz shifted-band family proves $\Omega(\log(1/\varepsilon))$ deterministic communication bits (\id{branzei_nisan_n2_equitable_comm_lb}, L778)~\cite{branzei2019communication,branzei2022query}.
+  \item \emph{Choice-free 2D Sperner and $n=4$ monotone vs.\ non-monotone $\PPAD$:} A choice-free $(3,0)$-query reduction from 2D Kuhn Sperner to \id{EndOfLine} places hungry $3$-agent cake cutting in $\PPAD$ (\id{hungry3CakeFamily_in_ppad}, L1837)~\cite{deng2012algorithmic,goldberg2020contiguous}. For $n=4$, nested binary search places monotone $2$-Lipschitz (even strictly non-additive superadditive quadratic) valuations in $\FP$ and $\FP^{\mathrm{cc}}$~\cite{even1984cake,hollender2023envy,hollender2025envy}, whereas a $256$-case 3D door-parity reduction proves non-monotone $4$-agent hungry cake cutting is $\PPAD$-complete, outside $\FP \cup \PLS$, and $\mathrm{Ind}_{M^5}$-lifted outside $\FP^{\mathrm{cc}}$ (\id{nonMonotoneCake4_comm_ppad_complete}, L3371). The clean unconditional atlas is \id{unconditional_cake_cutting_tfnp_comm_atlas} (L453) and \id{cake_cutting_query_complexity_atlas_package} (L609).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Combinatorial Auctions, Taxation--Communication, Truthful Barriers, and Round Elimination (\texttt{CombAuctions})}
+\label{sec:combauc}
+
+The \texttt{CombAuctions} cluster ($3{,}297$ POSIX \texttt{wc -l} LoC [$3{,}298$ physical lines], $626$ owned declarations, $12$ exported \texttt{noncomputable} definitions) formalizes incentive-compatibility menus, equilibrium-to-communication bridges, submodular value-query/communication barriers, and multi-round elimination~\cite{miltersen1998data,dobzinski2010approximation,dobzinski2011impossibility,dobzinski2012query,dobzinski2013communication,roughgarden2014barriers,dughmi2015limitations,dobzinski2016computational,goos2016rectangles,assadi2017combinatorial,braverman2018simultaneous,dobzinski2019breaking,assadi2020combinatorial}.
+
+\begin{theorem}[Taxation Equivalence, $\min(|S|,2)$ Separator, Truthful Barriers, and Round Elimination]
+\label{thm:combauc}
+Across all four \texttt{CombAuctions} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Taxation Principle, Dobzinski equivalence, and Roughgarden $\PoA$ bridge:} A mechanism is $\DSIC$ if and only if each bidder faces an opposing-only \id{TaxationMenu} (\id{dsic_iff_taxationMenu}, L257). Every $c$-bit $2$-bidder $\DSIC$ protocol induces menus of size $\le 2^c$ ($\mathrm{tax}(A) \le \mathrm{cc}(A)$), conversely a $B$-bit menu encoding with $M \le 2^t$ lookup yields a $(B+t)$-bit protocol, and $\XOS$/submodular menu bit bounds follow (L605)~\cite{dobzinski2016computational}. Any $\rho$-$\PoA$ strategic auction with $N^1 \le c$ equilibrium verification yields a cost-$c$ $\NP^{\mathrm{cc}}$ welfare-gap certificate (\id{roughgarden_poa_implies_npcc_welfare_approx}, L680), bridged to nonnegative rank and Yannakakis LP extended formulations (\id{roughgarden_poa_nonnegRank_lp_bridge}, L739)~\cite{roughgarden2014barriers,goos2016rectangles}.
+  \item \emph{Coverage vs.\ submodular separator and truthful barriers:} Every weighted coverage valuation satisfies $\Delta^3 \ge 0$, whereas $v(S) = \min(|S|, 2)$ on $3$ items is submodular with $\Delta^3 v(\{0,1,2\}) = -1 < 0$ (\id{cappedTwoVal_submodular_not_coverage}, L403). Planted submodular valuations yield unconditional adaptive value-query hiding against $< \binom{m}{k}$ queries and truthful-in-expectation averaging lower bounds~\cite{dobzinski2011impossibility,dughmi2015limitations}. Reducing $\mathrm{DISJ}$ on $N = \binom{2k}{k} \ge 2^k$ proves an unconditional $\exp(\Omega(m))$ $\mathsf{BPP}$ communication lower bound (\id{submodular_bpp_comm_exp_lb}, L1084)~\cite{dobzinski2013communication,dobzinski2010approximation,dobzinski2019breaking}, while the choice-free theorem \id{dv12_no_poly_rp_submod_approx_of_np_ne_rp} (L1137, \texttt{\#[]}) captures $\NP \ne \RP$ hardness while explicitly quarantining $\NP \not\subseteq \Ppoly$ inside \id{QuarantinedNonUniformBranch} (L1146)~\cite{dobzinski2012query}.
+  \item \emph{Iterated $\mathrm{MNSW}$ round elimination and simultaneous $3/4$ $\XOS$:} Inducting Miltersen--Nisan--Safra--Wigderson round elimination across $r$ rounds~\cite{miltersen1998data} proves the unconditional $r$-round block-selection communication lower bound $k \le 4 r^2 b$ (\id{iterated_blockSelect_round_lb}, L267), paired with the algebraic trade-off inversion showing that beating Assadi's $\Omega(\frac{1}{r} m^{1/(2r+1)})$ subadditive interaction bound by a constant factor $C$ forces $\ln m \le (2r+1)\ln(Cr)$, i.e., $r = \Omega(\log m / \log\log m)$ (\id{assadi_round_lb_for_const_approx}, L318; see \Cref{sec:limitations})~\cite{assadi2017combinatorial,assadi2020combinatorial}. For simultaneous $2$-player protocols, a Walsh--Hadamard clause family proves the unconditional $3/4$ $\XOS$ communication lower bound (\id{bmw_sim_xos_walsh_lb}, L1024)~\cite{braverman2018simultaneous}, unified with GPW/Natural Proofs bridges in \id{ca_taxation_poa_glmwz_bridge} (L126), \id{submodular_truthful_lb_and_gpw_bridge} (L172), and \id{assadi_round_elim_bmw_sim_bridge} (L235).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Valuated Matroids, Tropical Grassmannians, Gross Substitutes, and Integral Fenchel Duality (\texttt{DiscreteConvex})}
+\label{sec:dca}
+
+The \texttt{DiscreteConvex} cluster ($7{,}876$ LoC, $967$ owned declarations, $5$ \texttt{noncomputable} definitions [$4$ exported, $1$ private]) formalizes discrete convex analysis, tropical matroid geometry, and market equilibrium~\cite{kelso1982job,dress1992valuated,murota1996convexity,murota1996valuated,murota1996valuatedb,murota1998discrete,murota1999convex,fujishige2000convex,murota2003discrete,fujishige2003kelso,speyer2004tropical,joswig2010tropical}.
+
+\begin{theorem}[Dress--Wenzel Pl\"ucker Exchange, Fano/V\'amos Dressian Separations, Gross Substitutes, and Integral Fenchel Duality]
+\label{thm:dca}
+Across all four \texttt{DiscreteConvex} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Valuated matroids, Dressians, and polytropes:} Over any totally ordered abelian group $\Gamma$, \id{ValuatedMatroid} (L137) proves Brualdi symmetric exchange, greedy local-iff-global maximality (L586, L629), and Dress--Wenzel's theorem that $3$-term tropical Pl\"ucker relations on uniform support imply full symmetric exchange at arbitrary rank (\id{uniform_tropPlucker3_implies_symmExchange}, L776)~\cite{dress1992valuated}. The Fano matroid $F_7$ witnesses $\mathrm{Dr}(3,7) \supsetneq \mathrm{Trop}_K(\mathrm{Gr}(3,7))$ over every field with $\mathrm{char}\,K \ne 2$ (while proved representable over $\mathbb{F}_2$), and the V\'amos matroid $V_8$ proves the characteristic-free separation $\mathrm{Dr}(4,8) \supsetneq \mathrm{Trop}_K(\mathrm{Gr}(4,8))$ over \emph{every} valuated field $K$ (\id{vamos_not_in_tropGrassmannian_any_field}, L1526)~\cite{speyer2004tropical}. Weighted-digraph potential polytopes are proved simultaneously tropically and ordinarily convex (\id{potentialPolytope_isPolytrope}, L1723)~\cite{joswig2010tropical}.
+  \item \emph{Existential Gross Substitutes and integer Walrasian equilibrium:} Separating Kelso--Crawford existential gross substitutes \id{IsGrossSubstitutes} (L83)~\cite{kelso1982job} from naive universal-demand formulations on multi-valued $U_{1,2}$, we prove the arbitrary-dimension Fujishige--Yang equivalence $\mathrm{GS} \leftrightarrow \Mnat$-concavity (\id{fujishige_yang_gs_iff_mNatConcave}, L1662)~\cite{fujishige2003kelso}, Fujishige--Murota $\Lnat$-convexity of indirect utility~\cite{fujishige2000convex}, and $2$-agent integer Walrasian equilibrium existence (\id{two_agent_walrasian_equilibrium_int}, L2104).
+  \item \emph{Arbitrary-dimension integral discrete Fenchel strong duality and sharpness gaps:} Local-implies-global minimality holds for $M$-, $\Mnat$-, and $\Lnat$-convex functions on $\Z^n$ (L754, L838, L883)~\cite{murota1996convexity,murota1999convex}. Via exchange-graph subadditivity, chord-cycle decomposition, and finite Bellman--Ford potentials, we prove Murota's integral discrete Fenchel strong duality unconditionally in arbitrary dimension $n$ for $\Z$-valued $\Mnat$-convex functions (\id{murota_discrete_fenchel_strong_duality_int}, L3019)~\cite{murota1998discrete,murota2003discrete} and derive valuated matroid intersection duality (L3139)~\cite{murota1996valuated,murota1996valuatedb}. \emph{Sharpness counterexamples:} Dropping $\Z$-valuedness on $f(x) = x/2, h(x) = -x/2$ over $\{0,1\}$ creates a strict integral Fenchel gap $0 > -1/2$ (\id{fenchel_non_integral_strict_gap}, L3303), while pairing $M$-convex ($x_0+x_1=1$) and $L$-convex ($x_0=x_1$) indicators creates an unbounded gap (L3394). Module~4 assembles the choice-free atlas \id{discrete_convexity_tropical_matroid_choice_free_atlas} (L241, axioms \id{propext}, \id{Quot.sound}).
+\end{enumerate}
+\end{theorem}
+
+\section{Online Bandits, Tabular Reinforcement Learning, and Anytime-Valid Testing (Track 4)}
+\label{sec:track4}
+
+Track~4 comprises four four-module clusters ($16$ modules, $21{,}162$ physical LoC, $2{,}016$ owned declarations, $51.94$~MiB \texttt{.olean}s) covering tabular episodic and communicating reinforcement learning, oracle-efficient contextual bandits, pure-exploration/combinatorial/linear bandits and partial monitoring, and composite e-process duality.
+
+\subsection{Tabular Episodic and Communicating Reinforcement Learning (\texttt{TabularRL})}
+\label{sec:tabrl}
+
+The \texttt{TabularRL} cluster ($4{,}726$ LoC, $534$ owned declarations, $100\%$ computable) unifies model-free and model-based finite-time minimax regret across episodic and communicating Markov decision processes~\cite{kearns2002near,jaksch2010near,azar2017minimax,jin2018qlearning,zhang2020almost,menard2021ucb,domingues2021episodic}, standardizing total steps $T = K H$ against episode count $K$.
+
+\begin{theorem}[Optimistic $Q$-Learning, Bellman Total Variance $\mathrm{UCBVI}$-$\mathrm{BF}$, $\mathrm{UCRL2}$, and $\sqrt{H}$ Minimax Gap]
+\label{thm:tabrl}
+Across all four \texttt{TabularRL} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Model-free optimistic $Q$-learning and reference-advantage minimax:} Consuming \texttt{atlas-lean}'s Lemma~4.1 learning-rate weights abstractly via \id{JinLearningRateWeightSpec} (L336) without duplicating them, we prove the weighted $Q$-error decomposition (L417), episode optimism induction $Q_h^k \ge Q_h^\ast$ (L514), choice-free rational telescoping $(1+1/H)^H < 3$, $\mathrm{UCB}$-$\mathrm{H}$ $\Otilde(\sqrt{H^4 S A T})$ (L790) and $\mathrm{UCB}$-$\mathrm{B}$ $\Otilde(\sqrt{H^3 S A T})$ (\id{jazbj18_ucb_bernstein_squared_regret}, L841)~\cite{jin2018qlearning}. Splitting $P_h V^k = P_h V^{\mathrm{ref}} + P_h(V^k - V^{\mathrm{ref}})$ removes the $2H$ recency inflation to achieve minimax $\Otilde(\sqrt{H^2 S A T}) = \Otilde(\sqrt{H^3 S A K})$ in $O(H S A)$ space (\id{zzj20_mdsv21_reference_advantage_minimax_regret}, L927)~\cite{zhang2020almost,menard2021ucb}.
+  \item \emph{$\mathrm{UCBVI}$-$\mathrm{BF}$ Bellman Law of Total Variance and two-way burn-in equivalence:} On stationary episodic MDPs, backward-induction variance recursion proves the Bellman Law of Total Variance $\sum_{h=0}^{H-1}\E_\pi[\mathrm{Var}_P(V^\pi_{h+1})] \le H^2/4 \le H^2$ (\id{azar_osband_munos17_law_of_total_variance}, L585)~\cite{azar2017minimax}, shaving a $\Theta(H)$ factor from naive Hoeffding sums. The subleading terms of the three-term regret $\Otilde(\sqrt{H S A T} + H^2 S^2 A + H\sqrt{T})$ (L1184) are dominated by $\sqrt{H S A T}$ \emph{if and only if} $T \ge H^3 S^3 A$ and $S A \ge H$ (\id{aom17_burn_in_iff_subleading_dominated}, L1230), yielding minimax collapse under the regret-decomposition hypothesis (\id{aom17_burn_in_minimax_collapse}, L1258) alongside two-way necessity counterexamples when either inequality fails (L1354).
+  \item \emph{Communicating MDPs ($\mathrm{UCRL2}$) and $\Omega(\sqrt{DSAT})$:} For average-reward communicating MDPs of hitting diameter $\le D$, every Extended Value Iteration iterate \id{EVISequence} (L412) satisfies $\mathrm{span}(u_n) \le D$ (\id{evi_iter_span_le_diameter}, L487), the doubling episode schedule \id{DoublingEpisodeTally} (L825) caps episodes at $K \le S A \log_2(8T/(SA))$ (L861), and $\mathrm{UCRL2}$ attains $\Otilde(D S \sqrt{AT})$ (L988, contrasted with Kearns--Singh $E^3$ mixing scaling~\cite{kearns2002near} at L1048). A multiplexed two-room MDP proves the matching $\Omega(\sqrt{DSAT})$ lower bound (\id{joa10_communicating_minimax_regret_sq_lb}, L1318) with \id{decide} witnesses for $D \in \{2,5,10,25\}$ (L1383)~\cite{jaksch2010near}.
+  \item \emph{Stationary vs.\ non-stationary $\sqrt{H}$ separation:} Using once-per-episode absorbing-exit pigeonhole over live \id{binKL} and \id{binary_pinsker_ineq}, Module~4 proves $\Omega(\sqrt{H^2 S A T})$ non-stationary (L275) vs.\ $\Omega(\sqrt{H S A T})$ stationary (L351) episodic lower bounds, isolating the exact $\sqrt{H}$ transition-sharing gap (\id{dmkv21_stationary_vs_nonstationary_sqrt_H_gap}, L455)~\cite{domingues2021episodic} inside the clean atlas \id{episodic_and_communicating_tabular_rl_minimax_atlas} (L616).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Oracle-Efficient Contextual Bandits, \texorpdfstring{$\IGW$}{IGW}, Constrained \texorpdfstring{$\DEC$}{DEC}, and Misspecification (\texttt{ContextBandits})}
+\label{sec:ctxbandit}
+
+The \texttt{ContextBandits} cluster ($4{,}427$ LoC, $271$ owned declarations, $38$ exported \texttt{noncomputable} real-analysis definitions) formalizes classification-oracle and regression-oracle reductions, constrained $\DEC$, and realizability-vs.-agnostic misspecification~\cite{langford2007epoch,beygelzimer2011contextual,dudik2014doubly,agarwal2014taming,foster2020beyond,foster2020adapting,krishnamurthy2021adapting,foster2021efficient,simchilevi2022bypassing,foster2023tight}.
+
+\begin{theorem}[$\mathrm{DR}$ Variance Identity, Monster, SquareCB vs.\ Fixed-$K$ Separation, $\mathrm{FALCON}$, $\DEC$, and Misspecification]
+\label{thm:ctxbandit}
+Across Modules~1--3 and the clean (non-excluded) theorems of \id{ContextualBanditDECAndMisspecAtlas}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{$\mathrm{EXP4.P}$ chasm, Epoch-Greedy, Doubly Robust, and Monster:} Explicit per-policy updates cost $\Omega(T|\Pi|)$ despite $\log(|\Pi|/\delta)$ sample complexity~\cite{beygelzimer2011contextual}. Epoch-Greedy achieves $O(T^{2/3}(K\log(|\Pi|/\delta))^{1/3})$ (L174) and any decoupled uniform-exploration learner suffers $\Omega(T^{2/3})$ (\id{epoch_greedy_decoupled_two_thirds_barrier}, L215)~\cite{langford2007epoch}. Doubly Robust evaluation proves double unbiasedness and the exact variance identity $\mathrm{Var}(\mathrm{IPS}) - \mathrm{Var}(\mathrm{DR}) = \frac{1-p(a^\ast)}{p(a^\ast)}(r(a^\ast)^2 - (r(a^\ast) - \hat{r}(a^\ast))^2)$ (\id{dell14_ips_sub_dr_variance_eq}, L372)~\cite{dudik2014doubly}. Zero-calculus log-barrier coordinate descent for the Monster smoothed sub-distribution $(\mathrm{OP})$ terminates in $O(\mu^{-1}\ln(1/\mu))$ steps (L1101), yielding $\Otilde(\sqrt{K T \log(|\Pi|/\delta)})$ regret in $\Otilde(\sqrt{K T / \log(|\Pi|/\delta)})$ $\mathrm{CSC}$ calls (\id{agarwal14_monster_regret_and_oracle_calls}, L1167)~\cite{agarwal2014taming}.
+  \item \emph{SquareCB exact SOS duality, Fixed-$K$ $401/2500$ separation, and FastCB:} Exact completing-the-square duality over unconstrained $\R^K$ (\id{igw_exact_sos_identity}, L114) and IVT existence of $\mu \in [1, K]$ yield SquareCB's per-round bound $(K-1)/\gamma$ and cumulative reduction $\mathrm{Reg}_{\mathrm{CB}}(T) \le \sqrt{K T\,\mathrm{Reg}_{\mathrm{Sq}}(T)}$ (\id{foster_rakhlin20_squarecb_regret_reduction}, L441)~\cite{foster2020beyond}. On $[0,1]^{10}$ with $\gamma = 100$, closed-form Fixed-$K$ $\IGW$ violates $K/\gamma = 1/10$ at $401/2500 > 1/10$, whereas SquareCB $\mu$-$\IGW$ stays $\le 9/100$ (\id{witness_fixedK_vs_squarecb_igw_separation}, L773). Triangular discrimination satisfies $\mathrm{triDisc}(u,v) \le 2\,\mathrm{bernKL}(v,u)$, yielding FastCB's first-order bound $18\sqrt{K L^\ast \mathrm{Reg}_{\KL}(T)} + 36 K \mathrm{Reg}_{\KL}(T)$ (\id{foster_krishnamurthy21_fastcb_small_loss_regret}, L1312)~\cite{foster2021efficient}.
+  \item \emph{$\mathrm{FALCON}$ and $\mathrm{FALCON}+$ offline ERM epochs:} Under i.i.d.\ realizability, importance-weighted generalization transfer (L254) and the $C_1 = 6$ epoch invariant (L515) prove minimax regret in $O(\log T)$ dyadic calls (L844) and $O(\log\log T)$ doubly-exponential offline ERM calls (\id{simchi_levi_xu22_falcon_loglogT_schedule}, L918)~\cite{simchilevi2022bypassing}.
+  \item \emph{Constrained $\DEC$ and $\Theta(\varepsilon\sqrt{K} T)$ misspecification chasm:} Module~4 proves offset $\DEC \le (K-1)/(4\gamma)$ (L144), constrained $\DEC \le \sqrt{K}\varepsilon$ (L169), and matching pigeonhole lower bound $\frac{K-1}{K}\sqrt{K}\varepsilon \le \mathrm{dec}^c_\varepsilon([0,1]^K, 1/2)$ (\id{fgh23_constrained_dec_lower_bound}, L231)~\cite{foster2023tight}. Unadapted realizable Fixed-$K$ and SquareCB $\IGW$ suffer linear $> \frac{1}{2}\varepsilon T$ regret under $\varepsilon$-misspecification (L324, separated from agnostic Monster at L534), whereas adapted SquareCB achieves $\sqrt{2KT\mathrm{Reg}_{\mathrm{Sq}}} + \sqrt{2}\varepsilon\sqrt{K}T$ (L433), matched by an unconditional $\Omega(\varepsilon\sqrt{K}T)$ lower bound (\id{kha21_fgmz20_regression_misspec_sqrt_K_lb}, L486; Sanath Kumar Krishnamurthy, Hadad, and Athey~\cite{krishnamurthy2021adapting} and Foster et al.~\cite{foster2020adapting}), bundled with clean bridges at L572, L594, and \id{witness_contextual_bandit_hierarchy_bundle} (L632).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Best-Arm Characteristic Time, Combinatorial/Linear Bandits, and Partial Monitoring (\texttt{SeqBanditsPM})}
+\label{sec:seqbandit}
+
+The \texttt{SeqBanditsPM} cluster ($6{,}409$ LoC, $707$ owned declarations, $41$ exported \texttt{noncomputable} definitions) formalizes pure exploration, combinatorial and linear bandit feedback lower bounds, and the complete four-tier minimax classification of finite partial monitoring~\cite{mannor2004sample,cesabianchi2006regret,rusmevichientong2010linearly,antos2013toward,audibert2014regret,bartok2014partial,kaufmann2016complexity,garivier2016optimal,carpentier2016tight,cohen2017tight,russo2020simple}.
+
+\begin{theorem}[Characteristic Time $T^\ast(\mu)$, Feedback Separations, and Four-Tier Partial Monitoring]
+\label{thm:seqbandit}
+Across all four \texttt{SeqBanditsPM} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Stopping-time Wald--KL transport and $T^\ast(\mu)$:} Structural induction over \id{StoppingBanditTree} (L102) proves the Kaufmann--Capp\'e--Garivier stopping-time transportation inequality (L519)~\cite{kaufmann2016complexity} and Garivier--Kaufmann's fixed-confidence lower bound $\E_\mu[\tau] \ge T^\ast(\mu)\,\mathrm{binKL}(1-\delta, \delta)$ (\id{gk16_fixed_confidence_charTime_lb}, L662)~\cite{garivier2016optimal}, paired with Track-and-Stop GLR stopping, Russo's Top-Two $\beta = 1/2$ universal $2\times$ bound (\id{russo20_top_two_half_bound}, L812)~\cite{russo2020simple}, Mannor--Tsitsiklis $(\varepsilon,\delta)$-PAC lower bound (L1023)~\cite{mannor2004sample}, and Carpentier--Locatelli dyadic fixed-budget bottleneck~\cite{carpentier2016tight}. Algebraic primal--dual hyperplanes certify the four-decimal rational sandwich $52.1737 < T^\ast(1.0, 0.6, 0.0) < 52.1738 < 75 = T_{\mathrm{unif}}$ (\id{witness_mu3_charTime_primal_dual_sandwich}, L1432).
+  \item \emph{Semi-bandit vs.\ full-bandit Sherman--Morrison $m^2$ collapse and Euclidean linear bandits:} Over adaptive policy trees \id{AdaptivePolicyTree} (L105), combinatorial semi-bandits satisfy $\Omega(\sqrt{m d T})$ (\id{audibert_bubeck_lugosi14_semi_bandit_lower_bound}, L998) matched by $\mathrm{OSMD}$ $\sqrt{2mdT}$ (L1288)~\cite{audibert2014regret}. Under common-mode Gaussian covariance $\Sigma_m = \sigma^2(I_m + \mathbf{1}\mathbf{1}^\top)$, the exact Sherman--Morrison inverse causes an $m^2$ Fisher/KL collapse, yielding the full-bandit lower bound $\Omega(m^{3/2}\sqrt{dT})$ for $1 \le m \le d/2$ (\id{cohen_hazan_koren17_full_bandit_lower_bound}, L1498)~\cite{cohen2017tight}, guarded by an exact $m = d$ zero-regret negative control (L1864). For continuous unit-ball actions $x \in \mathbb{B}_2^d$, quadratic curvature decomposition yields Rusmevichientong--Tsitsiklis's $\Omega(d\sqrt{T})$ linear bandit lower bound (\id{rusmevichientong_tsitsiklis10_linear_bandit_lb}, L2191)~\cite{rusmevichientong2010linearly}.
+  \item \emph{Four-tier partial-monitoring classification and deduplication guard:} Formalizing simplex optimality cells \id{OptCell} (L139), loss-row deduplication, and local/global observability over the canonical non-degenerate Pareto neighbor graph (while keeping boundary-optimal degenerate actions inside $N^+_{u,v}$), we prove the complete four-tier minimax classification $\{0, \Theta(T^{1/2}), \Theta(T^{2/3}), \Theta(T)\}$ (\id{partial_monitoring_four_tier_summary}, L1919)~\cite{cesabianchi2006regret,antos2013toward,bartok2014partial}. Five \id{decide} witnesses certify the duplicate-action deduplication fix (L929), $2$-action Apple Tasting as Tier~1 easy (L952), degenerate boundary mediation (L975), Revealing Action as Tier~2 hard (L996), and blind Matching Pennies as Tier~3 hopeless (\id{witness_four_tier_complete_separation}, L1012), unified in \id{sequential_feedback_information_barriers_atlas} (L304).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Fork-Convex Composite E-Processes, Sub-Probability \texorpdfstring{$\RIPr$}{RIPr}, and Vovk--Wang Merging (\texttt{CompositeEProc})}
+\label{sec:eproc}
+
+The \texttt{CompositeEProc} cluster ($5{,}600$ LoC, $504$ owned declarations, $28$ exported \texttt{noncomputable} definitions) formalizes the finite-horizon discrete-time theory of game-theoretic anytime-valid inference~\cite{vovk2021values,ramdas2022testing,ruf2023composite,ramdas2023game,grunwald2024safe,lardy2024reverse,larsson2025numeraire}.
+
+\begin{theorem}[Fork-Convex $2.0\times$ Separation, Unconditional Sub-Probability $\RIPr$, and Admissible Merging Cones]
+\label{thm:eproc}
+Across all four \texttt{CompositeEProc} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Fork-convexity, composite Ville duality, and exact $2.0\times$ separation:} Over finite binary-path laws \id{FiniteTreeLaw} (L98), test supermartingales are invariant under the inductive fork-convex hull $\mathcal{P}^{\mathrm{FC}}$ (\id{isCompositeTSM_iff_forkConvexHull}, L625), satisfy optional stopping (L762) and the composite Ville inequality (L876), and admit Snell-envelope duality: for strictly positive finite null families, $E$ is dominated by a single composite test supermartingale if and only if $E$ is a composite e-process for $\mathcal{P}^{\mathrm{FC}}$ (\id{dominated_by_compositeTSM_iff_eprocess_forkConvexHull}, L1530)~\cite{ramdas2022testing,ruf2023composite,ramdas2023game}. A concrete $2$-step null witnesses an unbridgeable $2.0\times$ gap between optimal e-process expectation $8/3$ and supremum $\TSM$ expectation $4/3$ (\id{exact_two_x_eprocess_tsm_separation}, L1854), paired with non-fork-convexity of exchangeability on $\{0,1\}^2$ (L1895).
+  \item \emph{Unconditional numeraire, strict sub-probability $\RIPr$, and group-invariant $\GROW$:} On finite outcome spaces $\mathrm{Fin}\,m$, the numeraire e-variable $X^\ast$ exists unconditionally for \emph{any} (possibly open, non-convex, or infinite) non-degenerate null set $\mathcal{P}$ (\id{numeraire_exists_unconditional}, L414), inducing the unique bipolar effective-null minimizer $P^\ast_i = Q_i / X^\ast_i$ and strong minimax duality $\sup_{X \in \mathrm{EVar}(\mathcal{P})}\E_Q[\log X] = \mathrm{subKL}(Q \| P^\ast)$ (\id{strong_minimax_duality_ripr}, L879)~\cite{lardy2024reverse,larsson2025numeraire}. Two witnesses separate this theory from closed-convex probability projections: a $3$-point null whose unique $\RIPr$ has total mass $P^\ast(\Omega) = 1/2 < 1$ (\id{strict_subprob_ripr_half_witness}, L950), and an open-convex binary null where no $P \in \mathcal{P}$ attains $\inf D_{\KL} = 0$ yet $X^\ast, P^\ast$ exist uniquely (L1120). Finite-group Haar averaging preserves $\mathrm{EVar}$ and improves log-growth (\id{numeraire_group_invariant}, L1327)~\cite{grunwald2024safe}.
+  \item \emph{Vovk--Wang Hahn--Banach e-merging and $U_n$ ie-merging cones:} Geometric Hahn--Banach separation proves every e-merging function is dominated by a simplex affine merger (\id{vovk_wang_domination_by_affine}, L222), making the arithmetic mean $M_K$ the unique zero-preserving symmetric admissible e-merger (\id{arithMean_unique_zero_preserving_symmetric_admissible}, L762)~\cite{vovk2021values}. Geometric and harmonic means are valid yet strictly inadmissible for $K \ge 2$, and coordinate products fail e-merging, whereas under mutual independence the full $2^K$-simplex multilinear cone and all degree-$n$ U-statistics $U_n$ are admissible ie-mergers (\id{ieMerging_strictly_larger_and_incomparable_frontier}, L1330). Module~4 connects these pillars to Markov-kernel data processing, Allender--Strauss $\mathsf{P}$-measure supermartingales (L398), and Lutz universal mixtures (L473, L522) in \id{composite_eprocess_duality_master_theorem} (L551).
+\end{enumerate}
+\end{theorem}
+
+\section{Cross-Module Bridges, \texttt{WantedExt} Discharges, and Hypothesis Isolation}
+\label{sec:bridges}
+
+\subsection{Nine Discharged \texttt{atlas-lean} \texttt{WantedExt} Specifications (17 Open Obligations)}
+Five clusters formally discharge $9$ open \texttt{WantedExt/Complexity/NPComplete/*Wanted.lean} files ($17$ open \id{theorem_wanted} $\NP$-membership and $\NP$-hardness specifications) from \texttt{facebookresearch/atlas-lean@0be3f06b}~\cite{meta2026atlas}, summarized in \Cref{tab:wanted}. A tenth related specification, \texttt{WantedExt/Complexity/NPComplete/MaximumCoverageWanted.lean} [$57$~L], is explicitly documented as \emph{not} discharged by \texttt{Submodular}.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.4pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{5.3cm}c>{\raggedright\arraybackslash}p{8.0cm}@{}}
+\caption{All $9$ open \texttt{atlas-lean@0be3f06b} \id{WantedExt} specification files ($17$ obligations) formally discharged across five clusters.}
+\label{tab:wanted}\\
+\toprule
+Cluster & External \id{WantedExt} File (\texttt{0be3f06b}) & Specs & Discharging Declaration(s) \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & External \id{WantedExt} File (\texttt{0be3f06b}) & Specs & Discharging Declaration(s) \\
+\midrule
+\endhead
+\bottomrule
+\endlastfoot
+\texttt{SteinerForest} & \id{SteinerTreeWanted.lean} [$115$~L] & 2 & \id{ByrkaIterativeSteinerRoundingCore.steinerTree_np_cert_iff} (L1323), \id{wanted_ext_three_specs_complete_discharge} (L374) \\
+\texttt{SteinerForest} & \id{UnitSteinerTreeBoundedDegreeWanted.lean} [$100$~L] & 1 & \id{gj77_3sat_to_unit_steiner_bounded_degree_reduction} (L3159), \id{wanted_ext_three_specs_complete_discharge} (L374) \\
+\texttt{Multicut} & \id{MultiwayCutWanted.lean} [$102$~L] & 2 & \id{multiwayCut_np_cert_iff} (L883), \id{djpsy94_simpleMaxCut_to_multiwayCutWanted_iff} (L1248), \id{wanted_ext_multiway_and_multicut_complete_discharge} (L183) \\
+\texttt{Multicut} & \id{MultiCutWanted.lean} [$109$~L] & 2 & \id{multiCut_np_cert_iff} (L1564), \id{threewayCutWanted_iff_multiCutWanted} (L1595), \id{wanted_ext_multiway_and_multicut_complete_discharge} (L183) \\
+\texttt{ATSP} & \id{AsymmetricTspWanted.lean} [$107$~L] & 2 & \id{SubThreeHalvesAtspAndSubtourLPAtlas.sat3_reduces_to_atsp_and_sym_metric_tsp} (L2720) \\
+\texttt{ATSP} & \id{TspWanted.lean} [$58$~L] & 2 & \id{SubThreeHalvesAtspAndSubtourLPAtlas.sat3_reduces_to_atsp_and_sym_metric_tsp} (L2720) \\
+\texttt{DynMatching} & \id{MinimumMaximalMatchingWanted.lean} [$65$~L] & 2 & \id{DynamicMatchingVertexCoverAndEDCSAtlas.yannakakis_gavril80_min_maximal_matching_np_complete} (L904) \\
+\texttt{PaletteColor} & \id{ListColoringWanted.lean} [$95$~L] & 2 & \id{listColoring_mem_NP_verifier} (L717), \id{col3_polyManyOneRed_listColoring} (L791), \id{satisfiable3SAT_iff_listColoring_and_precoloringExt} (L1439) \\
+\texttt{PaletteColor} & \id{PrecoloringExtensionWanted.lean} [$103$~L] & 2 & \id{precoloringExtension_mem_NP_verifier} (L756), \id{col3_polyManyOneRed_precoloringExtension} (L823), \id{satisfiable3SAT_iff_listColoring_and_precoloringExt} (L1439) \\
+\midrule
+\textbf{Total} & \textbf{$9$ \texttt{WantedExt} files} & \textbf{17} & \textbf{All $17$ verified in \id{CoreM} with $0$ \texttt{sorry} and $0$ custom axioms} \\
+\end{longtable}
+\end{center}
+
+\subsection{Shared Cross-Domain Bridges and Barrier Fences}
+The sixteen zero-direct-Mathlib synthesis atlases wire every cluster into shared repository anchors in \texttt{joshlf/pnp}~\cite{liebowfeeser2026pnp}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Polyhedral and matroid geometry:} \texttt{SteinerForest}, \texttt{Multicut}, and \texttt{ATSP} connect total unimodularity ($|T|=2$ and $k=2$ exactness), Chv\'atal--Gomory rank-$1$ cuts (Skutella-7 and blossom/odd-cut inequalities), and extended-formulation lower bounds (\id{RothvossMatchingPolytopeEFLBCore}, \id{ChvatalGomoryRankCore}); \texttt{ATSP}, \texttt{Submodular}, and \texttt{DiscreteConvex} bridge real-stable spanning-tree polynomials, Dressians ($F_7, V_8$), and polytropes into \id{BrandenHuhLorentzianCore}, \id{ALGVMatroidBasisMLSI}, and \id{TropicalCentralPathCore}.
+  \item \emph{Communication, $\TFNP$, and dynamic hardness:} \texttt{CakeCutting} and \texttt{CombAuctions} connect Robertson--Webb, $\PoA$, and submodular/$\XOS$ lower bounds directly to \id{CommunicationLandscapeGPWAtlas}, \id{TFNPCommComplexityAndQuantumAtlas}, and \id{GLMWZExtensionComplexityAndLogRankSep}; \texttt{DynMatching}, \texttt{PaletteColor}, and \texttt{SublinearMST} connect approximate dynamic/sublinear graph maintenance to \id{OMvDynamicComplexityAtlas} and \id{GraphStreamingSpaceBarriersAtlas}; \texttt{DynExpanderMSF} links static $\mathrm{INW94}$/$\mathrm{GUV09}$/$\mathrm{BGIKS08}$ and Sum-of-Squares/Resolution boundary expanders directly to online $\mathrm{SW19}$ pruning.
+  \item \emph{Information theory, martingales, and complexity barrier fences:} Track~4 clusters share \id{QuantumPinskerSDPEntropyCore} and \id{IK10ConstructiveConcentrationTheorem} for KL/Pinsker transport, and \texttt{CompositeEProc} embeds Allender--Strauss $\mathsf{P}$-measure supermartingales and Lutz universal mixtures directly into Vovk--Wang affine e-merging and composite e-processes. Every cluster's atlas explicitly fences its oracle, polyhedral, or conditional reductions away from unconditional $\mathsf{P} \ne \NP$ or circuit lower bounds via \id{AlgebrizationBarrier}, \id{NaturalProofsBarrier}, and \id{PichVTC0AndVNC1Unprovability}~\cite{baker1975relativizations,karp1982turing,kannan1982circuit,razborov1997natural,aaronson2009algebrization}.
+\end{itemize}
+
+\subsection{Isolation of Excluded Wrappers and \texttt{Peano} Consistency Assumptions}
+As detailed in \Cref{sec:hygiene} and tabulated line-by-line in \texttt{ARTIFACT\_MAP.md}, all $6$ declarations referencing unclocked \id{InPoly*} predicates or \id{AlgorithmicLowerBoundHypothesis} are strictly excluded from every technical claim in \Cref{sec:track1,sec:track2,sec:track3,sec:track4}. Across the $17$ atlas theorems that reference \id{FFL.FirstOrder.Arithmetic.Peano}, $4$ are among the $6$ excluded wrappers, $1$ is the disclosed Class~A internal conjunct at \id{EpisodicTabularRLMinimaxLowerBoundsAtlas} (L543), and the remaining $12$ are isolated strictly as optional terminal capstones pairing each cluster's unconditional atlas with \id{GrandBarrierSynthesis}. Zero core or algorithmic theorems depend on \id{Peano}.
+
+\section{Related Work}
+\label{sec:related}
+
+To situate all sixteen clusters accurately without overclaiming novelty, we conducted a live API-only tree and file audit across $25$ public Lean~4 repositories and verified $229/229$ cited external \texttt{.lean} files directly via \texttt{raw.githubusercontent.com} (HTTP~200~OK). Every one of the $219$ non-\id{WantedExt} external proof files verified contains $0$ \texttt{sorry} and $0$ custom \texttt{axiom} declarations; the remaining $10$ \texttt{atlas-lean} \id{WantedExt} files are open specification stubs. \Cref{tab:related} maps each cluster onto its Lean~4 and cross-prover counterparts.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.4pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{8.9cm}>{\raggedright\arraybackslash}p{5.2cm}@{}}
+\caption{Cluster-by-cluster comparison with $25$ live-verified Lean~4 repositories ($229/229$ HTTP~200 verified files at pinned commits) and Isabelle/HOL / Coq/Rocq formalizations. Zero precedence claims are made on any overlapping theorem.}
+\label{tab:related}\\
+\toprule
+Cluster & Live-Verified Lean~4 Prior Art (Pinned Commits) & Isabelle/HOL \& Coq/Rocq Counterparts \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Live-Verified Lean~4 Prior Art (Pinned Commits) & Isabelle/HOL \& Coq/Rocq Counterparts \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{SteinerForest} & \texttt{atlas-lean@0be3f06b}~\cite{meta2026atlas} (\id{TerminalSteinerMST}, $2$ \id{WantedExt} files); \texttt{formal-papers@d081ab71}~\cite{deepmind2026formalpapers} (\id{SteinerTree}, \id{MetricSteinerTree}, \id{DirectedSteinerTree}, \id{PrimalDualTelescoping}); \texttt{cslib-frontier@1bb10b79}~\cite{cslibfrontier2026repo} (\id{KMB}, \id{Zelikovsky}, \id{Hardness}); \texttt{descriptive-complexity@115a72f3}~\cite{senellart2026descriptive} (\id{Problems/Steiner/*}) & E\ss mann--Nipkow--Robillard verified approximation algorithms in Isabelle/HOL~\cite{emann2020verified} \\
+\texttt{MetricUFL} & \texttt{atlas-lean@0be3f06b} (\id{FacilityLocationLP}, \id{MetricFacilityLocation}); \texttt{formal-papers@d081ab71} (\id{FacilityLocationHardness}, \id{KMedian/Completeness}); \texttt{cslib-frontier@1bb10b79} (\id{KCenter}, \id{FacilityLocationCostSharing}, \id{FacilityLocationLowerBound}); \texttt{zianyan233}~\cite{zianyan2026circlefl,zianyan2026euclideanfl} (mechanism design) & Verified approximation frameworks in Isabelle/HOL~\cite{emann2020verified} \\
+\texttt{Multicut} & \texttt{atlas-lean@0be3f06b} (\id{UniformSparsestCut}, $2$ \id{WantedExt} files); \texttt{formal-papers@d081ab71} (\id{ObliviousRouting/RegionGrowing} [$\mathrm{HHR03}$]; \id{MultiwayCut/Basic} \& \id{Objectives} [unpinned false friend]) & Lammich--Sefidgar Isabelle/HOL network flow refinement~\cite{lammich2017formalizing} \\
+\texttt{ATSP} & \texttt{MetricTSPBelow3Over2@46e728bc}~\cite{jfri2026metrictsp} (full KKOG Thm.~1.1!); \texttt{atlas-lean@0be3f06b} (\id{MetricTSP*}, \id{MetricTSPMatching}, \id{MetricTSPPrim}, \id{HeldKarp}, $2$ \id{WantedExt} files); \texttt{formal-papers@d081ab71} (\id{HeldKarp}, \id{TspPolytope}, \id{DantzigFulkersonJohnson}, \id{MatchingPolytope}); \texttt{cslib-frontier@1bb10b79} (\id{Christofides}, \id{HeldKarp}, \id{TSP}, \id{TSP/MSTTour}, \id{TSP/PerfectMatching}); \texttt{Casual-TSP-Iterations@cb7d9552}~\cite{munch2026casualtsp} & Abdulaziz--Mehlhorn blossom matching~\cite{abdulaziz2026formal}; Isabelle/HOL TSP and approximation benchmarks~\cite{emann2020verified} \\
+\texttt{Submodular} & \texttt{formal-papers@d081ab71} (\id{ContinuousGreedy}, \id{PipageRounding}, \id{MatroidPipageRounding}, \id{FeigeThreshold}, \id{MaxKCover/NPCompleteness}); \texttt{cslib-frontier@1bb10b79} (\id{ContinuousGreedy}, \id{DoubleGreedy}, \id{PipageRounding}, \id{KnapsackGreedy}, \id{Submodular/LowerBound}, \id{MatroidGreedy}, \id{ApproxMatroidGreedy}, \id{Query/Submodular/ValueQuery}); \texttt{atlas-lean@0be3f06b} (\id{Submodularity}, \id{CombinatorialAuctionSubmodularity}, \id{MaximumCoverageWanted}); \texttt{TauCeti@f98bd9c3}~\cite{tauceti2026repo} (\id{SubmodularGreedy}) & E\ss mann--Nipkow--Robillard greedy approximation patterns~\cite{emann2020verified} \\
+\texttt{DynMatching} & \texttt{farhadi94/random-order-matching-ptas@31def6fe}~\cite{farhadi2026matchingptas}; \texttt{atlas-lean@0be3f06b} (\id{MatchingPolytope}, \id{MinimumMaximalMatchingWanted}); \texttt{formal-papers@d081ab71} (\id{TutteBerge}); \texttt{cslib-frontier@1bb10b79} (\id{TutteBerge}; \id{Dictionary/DynamicMatching} [false friend]); \texttt{perfect-matching-one-bit@10896364}~\cite{yenalda2026matchingonebit} & Abdulaziz--Mehlhorn general-graph Edmonds blossom matching in Isabelle/HOL~\cite{abdulaziz2026formal} \\
+\texttt{PaletteColor} & \texttt{VizingDeterministicAlmostLinear@77cac1b3}~\cite{jfri2026vizing}; \texttt{atlas-lean@0be3f06b} (\id{ListColoring}, \id{Vizing}, $2$ \id{WantedExt} files); \texttt{cslib-frontier@1bb10b79} (\id{EntropyCompressionColoring}, \id{GreedyColoring}); \texttt{formal-papers@d081ab71} (\id{Vizing}, \id{KernelListColoring}, \id{MultigraphPrecoloring}, \id{TwoListColoring}; \id{DynamicColoring} [static $\chi_r$ false friend]) & Classical static coloring and greedy bounds in Isabelle/HOL~\cite{emann2020verified} \\
+\texttt{SublinearMST} & \texttt{atlas-lean@0be3f06b} (\id{Kruskal}, \id{TerminalSteinerMST}); \texttt{cslib-frontier@1bb10b79} (\id{MinimumSpanningForest/Linear}, \id{GHS}, \id{Kruskal/SimpleGraph}); \texttt{MinCostFlowAlmostLinear@f9954ce0}~\cite{jfri2026mincostflow} (\id{LowStretch/ProgKruskal}); \texttt{tcslib@bd4707b5}~\cite{li2026tcslib} (\id{Kruskal}); \texttt{nash-williams-trees@101e4884}~\cite{traverso2026nashwilliams} & Lammich--Sefidgar Isabelle/HOL graph/flow algorithms~\cite{lammich2017formalizing} \\
+\texttt{DynExpanderMSF} & \texttt{MinCostFlowAlmostLinear@f9954ce0}~\cite{jfri2026mincostflow} (\id{Expander/Decompose}, \id{ExpanderPruningStep}, \id{FallbackPruning}, \id{MatchingPlayer}!); \texttt{atlas-lean@0be3f06b} (\id{Expander}, \id{SpectralExpander}); \texttt{formal-papers@d081ab71} (\id{CheegerInequality}, \id{BalancedCut/Defs}, \id{ExpanderRouting/AllPairsRouting}); \texttt{cslib-frontier@1bb10b79} (\id{Expander/Cheeger}, \id{Expander/NeighborDeletion}); \texttt{nash-williams-trees@101e4884}~\cite{traverso2026nashwilliams} & Lammich--Sefidgar max-flow / min-cut refinement in Isabelle/HOL~\cite{lammich2017formalizing} \\
+\texttt{CakeCutting} & \texttt{cubic-EF-cake-cutting-slop@7e35f195}~\cite{yql2026cubiccake} ($\Omega(n^3)$ / $O(n^3 \log n)$!); \texttt{atlas-lean@0be3f06b} (\id{RobertsonWebb}, \id{CutAndChoose}, \id{SelfridgeConway}, \id{RentalHarmony}, \id{Sperner}); \texttt{cslib-frontier@1bb10b79} (\id{FairDivision/*}, \id{SpernerHardness}); \texttt{EconCSLib@194edcc9}~\cite{garg2026econcslib} (\id{LMMS04FairDivision}); \texttt{Algolean@f1aca31d}~\cite{algolean2026repo} (\id{RobertsonWebb}); \texttt{TfnpLean@225dd213}~\cite{stegra2026tfnplean}; \texttt{zianyan233}~\cite{zianyan2026epmms,zianyan2026truthfulmms}; \texttt{formal-papers@d081ab71} (\id{Sperner}) & Caminati--Kerber--Lange--Rowat Isabelle/HOL auction and allocation mechanisms~\cite{caminati2014set} \\
+\texttt{CombAuctions} & \texttt{cslib-frontier@1bb10b79} (\id{SmoothAuction}, \id{CombinatorialAuction/{Communication,QueryComplexity,Hardness,ItemPriceImpossibility,BundlePriceAuction,BiddingLanguage}}, \id{VCGLimits}, \id{VickreyVCG}); \texttt{atlas-lean@0be3f06b} (\id{CombinatorialAuction*} [$5$ files], \id{CombinatorialAuctionSubmodularity}, \id{GeneralizedWelfare}); \texttt{formal-papers@d081ab71} (\id{VickreyClarkeGroves}, \id{QuasilinearVCG}); \texttt{EconCSLib@194edcc9} (\id{LOS02}) & Caminati--Kerber--Lange--Rowat Isabelle/HOL VCG and auction theory~\cite{caminati2014set} \\
+\texttt{DiscreteConvex} & \texttt{formal-papers@d081ab71} (\id{DiscreteConvex}, \id{Tropical/GrassmannianTwo}, \id{Tropical/MatroidBergman}); \texttt{atlas-lean@0be3f06b} (\id{GrossSubstitutes}, \id{WalrasLaw}, \id{MatroidIntersection/Augmentation}); \texttt{cslib-frontier@1bb10b79} (\id{GrossSubstitutes}, \id{Walrasian}) & Infotheo convex/conical analysis in Coq~\cite{affeldt2020formal} \\
+\texttt{TabularRL} & \texttt{atlas-lean@0be3f06b} (\id{TabularEpisodicMDP}, \id{SimulationLemma}, \id{TransitionConcentration}, \id{GenerativeModel}, \id{Diameter}, \id{LearningRateWeights}, \id{QLearning}, \id{MDP/{AverageCost,FiniteHorizon,ValueIteration,PolicyIteration,QBellman,BellmanResidualBound}}); \texttt{formal-papers@d081ab71} (\id{Episodic}, \id{QLearning}); \texttt{EconCSLib@194edcc9} (\id{OptimisticModel}, \id{StageIndexedFiniteMDP}); \texttt{TauCeti@f98bd9c3} (\id{MDP/{FiniteHorizon,QFunction,ValueIteration}}); \texttt{markovgames@019ab5a7}~\cite{gabrielhrs2026markovgames} (\id{Mdp/*}) & Sch\"affeler--Abdulaziz Isabelle/HOL MDPs~\cite{schaffeler2023formally}; Vajjha et al.\ Coq \texttt{CertRL}~\cite{vajjha2021certrl} \\
+\texttt{ContextBandits} & \texttt{atlas-lean@0be3f06b} (\id{LinUCB}, \id{EllipticalPotential}, \id{ImportanceSamplingEstimators}); \texttt{cslib-frontier@1bb10b79} (\id{Bandit}, \id{UCB1}, \id{EXP3}; \id{Falcon}/\id{Monster} false friends); \texttt{formal-papers@d081ab71} (\id{BanditsUCB1EXP3}); \texttt{EconCSLib@194edcc9} (\id{VovkGlobalGame}); \texttt{stochastic-bco@335d433e}~\cite{mt02026stochasticbco} & Infotheo Coq KL/Pinsker library~\cite{affeldt2020library} \\
+\texttt{SeqBanditsPM} & \texttt{formal-papers@d081ab71} (\id{PureExploration}, \id{SequentialBanditKL}, \id{LaiLowerBound}); \texttt{atlas-lean@0be3f06b} (\id{LaiRobbins}, \id{GaussianMinimaxLowerBound}, \id{Exp3Regret}); \texttt{EconCSLib@194edcc9} (\id{ZhouChenLi2014}, \id{ThompsonSampling}); \texttt{TauCeti@f98bd9c3} (\id{MedianElimination}, \id{Bandit/HalvingSchedule}); \texttt{stochastic-bco@335d433e}~\cite{mt02026stochasticbco} & Infotheo Coq information-theoretic inequalities~\cite{affeldt2020library} \\
+\texttt{CompositeEProc} & \texttt{formal-papers@d081ab71} (\id{EProcess}, \id{EProcessMixture}, \id{GrowthRateOptimality}, \id{VilleEProcesses}, \id{Ville}, \id{PVariable}, \id{Calibrator}, \id{Adjuster}, \id{EValue}, \id{IProjection}); \texttt{atlas-lean@0be3f06b} (\id{Sequential/Ville}, \id{UniversalInference}, \id{MergingFunction}, \id{Adaptive/EValues}, \id{SupermartingaleOptionalStopping}); \texttt{TauCeti@f98bd9c3} (\id{OptimalStopping/SnellEnvelope}!); \texttt{lean-classical-upstream@ebd14da9}~\cite{lividgreen2026classical} (\id{Ville}); \texttt{chow-robbins-coin-game@ac287f0e}~\cite{chowrobbins2026repo} (\id{SupermartingaleSOS}) & Infotheo Coq divergence/convexity~\cite{affeldt2020library,affeldt2020formal} \\
+\end{longtable}
+\end{center}
+
+\paragraph{Important Overlap Details.}
+Several live-verified external Lean~4 developments exhibit direct, substantial mathematical overlap with components of our corpus and must be credited prominently:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Sub-$3/2$ Metric TSP:} \texttt{mahdi-jfri/MetricTSPBelow3Over2@46e728bc}~\cite{jfri2026metrictsp} contains a full, self-contained Lean~4 proof of Karlin--Klein--Oveis Gharan Theorem~1.1 across $190$ files (including \id{MetricTSP/Statement/Main.lean} [$159$~L], \id{MetricTSP/Algorithm/AGMOSAlgo.lean} [$801$~L], \id{MetricTSP/Algorithm/HeldKarpLP.lean} [$273$~L], and \id{MetricTSP/Final/CostBound.lean} [$494$~L]). Our \texttt{ATSP} cluster focuses instead on the parametric $G_k$ $4/3$ gap, non-metric $112$ violation, $\mathrm{CGK}$ $\ge 2$ asymmetric gap, $K_4$ real stability, laminar dual uncrossing for constant-factor $\ATSP$ ($506$ and $22+\varepsilon$), parity-slack $O$-join abstraction ($17/16$ on $K_4$), and $4$ \id{WantedExt} discharges.
+  \item \emph{Expander decomposition, online pruning, and cut-matching:} \id{mahdi-jfri/MinCostFlowAlmostLinear@f9954ce0}~\cite{jfri2026mincostflow} ($4{,}794$ \texttt{.lean} files) directly formalizes subpolynomial expander decomposition (\id{MinCostFlow/Expander/Decompose.lean} [$1{,}091$~L]), online expander pruning potential and fallback pruning (\id{ExpanderPruningStep.lean} [$621$~L], \id{FallbackPruning.lean} [$1{,}096$~L]), cut-matching player routing (\id{MatchingPlayer.lean} [$191$~L]), and progressive Kruskal low-stretch trees (\id{ProgKruskal.lean} [$180$~L]). Additional expander-routing and deletion modules live in \texttt{formal-papers} (\id{AllPairsRouting.lean} [$921$~L]) and \texttt{cslib-frontier} (\id{NeighborDeletion.lean} [$146$~L]).
+  \item \emph{Envy-free cake cutting and Selfridge--Conway:} \id{YQL-Skorpion/cubic-EF-cake-cutting-slop@7e35f195}~\cite{yql2026cubiccake} formalizes stronger $\Omega(n^3)$ deterministic lower bounds and $O(n^3)$/$O(n^3\log n)$ upper bounds for multi-agent non-contiguous envy-free cake cutting (\id{LowerBoundDet.lean} [$251$~L], \id{LowerBoundChain.lean} [$134$~L]). Both \id{atlas-lean@0be3f06b} (\id{SelfridgeConway.lean} [$673$~L], \id{CutAndChoose.lean} [$314$~L], \id{RobertsonWebb.lean} [$176$~L]) and \id{cslib-frontier@1bb10b79} (\id{SelfridgeConway.lean} [$618$~L], \id{Proportional.lean} [$659$~L]) formalize classical upper bounds independently of our query-complexity, Stromquist contiguous-impossibility, and $n=4$ $\PPAD$ cluster.
+  \item \emph{Dynamic/random-order matching, Vizing coloring, and $\mathrm{BCO}$:} \id{farhadi94/random-order-matching-ptas@31def6fe}~\cite{farhadi2026matchingptas} (\id{lean/MatchingPTAS.lean} [$480$~L]) formalizes a random-order matching PTAS; \id{mahdi-jfri/VizingDeterministicAlmostLinear@77cac1b3}~\cite{jfri2026vizing} (\id{VizingDet.lean} [$124$~L]) formalizes almost-linear deterministic Vizing edge coloring; \id{mt0-svg/stochastic-bco@335d433e}~\cite{mt02026stochasticbco} (\id{BcoDim/Anchor/Defs.lean} [$296$~L], \id{Bernstein.lean} [$258$~L]) formalizes stochastic bandit convex optimization; and \id{Shilun-Allan-Li/tcslib@bd4707b5}~\cite{li2026tcslib} (\id{Kruskal/Optimality.lean} [$185$~L]), \texttt{cslib-frontier} (\id{Kruskal/SimpleGraph.lean} [$539$~L]), and \texttt{atlas-lean} (\id{Kruskal.lean} [$1{,}113$~L]) formalize Kruskal optimality independently.
+  \item \emph{Smooth auctions, submodular optimization, tropical matroids, MDPs, and Snell envelopes:} \texttt{cslib-frontier@1bb10b79} directly formalizes Roughgarden's smooth-auction $\PoA$ and $\mathrm{CCE}$ framework (\id{SmoothAuction.lean} [$1{,}006$~L]), combinatorial-auction pricing/bidding/VCG modules (\id{ItemPriceImpossibility.lean} [$455$~L], \id{BundlePriceAuction.lean} [$1{,}226$~L], \id{BiddingLanguage.lean} [$1{,}907$~L], \id{VCGLimits.lean} [$557$~L], \id{VickreyVCG.lean} [$367$~L]), matroid submodular greedy (\id{MatroidGreedy.lean} [$621$~L], \id{ApproxMatroidGreedy.lean} [$978$~L], \id{ValueQuery.lean} [$139$~L]), and facility-location lower bounds (\id{FacilityLocationLowerBound.lean} [$497$~L]). \texttt{TauCetiProject/TauCeti@f98bd9c3}~\cite{tauceti2026repo} formalizes optimal-stopping Snell envelopes (\id{SnellEnvelope.lean} [$191$~L]), $(1-1/e)$ submodular greedy (\id{SubmodularGreedy.lean} [$161$~L]), bandit halving (\id{HalvingSchedule.lean} [$314$~L]), and finite-horizon MDP value/Q-iteration (\id{FiniteHorizon.lean} [$275$~L], \id{QFunction.lean} [$312$~L], \id{ValueIteration.lean} [$190$~L]). \texttt{atlas-lean@0be3f06b} additionally contains $6$ combinatorial-auction/submodularity files (incl.\ \id{CombinatorialAuctionSubmodularity.lean} [$38$~L]), \id{MatroidIntersection/Augmentation.lean} [$231$~L], \id{MetricTSPMatching.lean} [$348$~L], \id{MetricTSPPrim.lean} [$745$~L], \id{GrossSubstitutes.lean} [$264$~L], \id{LearningRateWeights.lean} [$369$~L] (which \texttt{TabularRL} consumes abstractly), \id{Diameter.lean} [$638$~L], $6$ \id{MDP/*} files (\id{AverageCost.lean} [$286$~L], \id{FiniteHorizon.lean} [$145$~L], \id{ValueIteration.lean} [$449$~L], \id{PolicyIteration.lean} [$201$~L], \id{QBellman.lean} [$424$~L], \id{BellmanResidualBound.lean} [$115$~L]), and sequential Ville/e-value libraries. \texttt{google-deepmind/formal-papers@d081ab71} includes \id{ContinuousGreedy.lean} [$1{,}265$~L], \id{MatroidPipageRounding.lean} [$1{,}071$~L], \id{FeigeThreshold.lean} [$858$~L], \id{MaxKCover/NPCompleteness.lean} [$660$~L], \id{KernelListColoring.lean} [$1{,}273$~L], \id{MultigraphPrecoloring.lean} [$778$~L], \id{TwoListColoring.lean} [$1{,}280$~L], \id{Tropical/GrassmannianTwo.lean} [$870$~L], \id{Tropical/MatroidBergman.lean} [$950$~L], \id{TutteBerge.lean} [$1{,}144$~L], \id{DiscreteConvex.lean} [$1{,}254$~L], \id{PureExploration.lean} [$1{,}319$~L], \id{SequentialBanditKL.lean} [$827$~L], \id{EProcess.lean} [$736$~L], \id{GrowthRateOptimality.lean} [$1{,}098$~L], and \id{VilleEProcesses.lean} [$1{,}331$~L].
+  \item \emph{Terminological false friends explicitly distinguished:} \texttt{cslib-frontier}'s \id{Dictionary/DynamicMatching.lean} [$1{,}355$~L] models consistent-hashing balls-into-bins (not dynamic graph matching), and its \id{Falcon/*} and \id{Monster*} modules model NTRU lattice signatures and sporadic groups (not contextual bandits); \texttt{formal-papers}'s \id{DynamicColoring.lean} [$893$~L] models static $r$-dynamic chromatic number $\chi_r(G)$ (not dynamic edge-update graph coloring), its \id{MultiwayCut/{Basic,Objectives}.lean} [$910/1{,}058$~L] models unpinned proper $k$-partitions (not terminal-pinned Multiway Cut), and its \id{ObliviousRouting/RegionGrowing.lean} [$1{,}397$~L] models Harrelson--Hildrum--Rao oblivious routing (distinct from $\mathrm{GVY96}$ Multicut).
+\end{itemize}
+
+\section{Threats to Validity, Scope Boundaries, and Limitations}
+\label{sec:limitations}
+
+\paragraph{Zero Precedence Claims.}
+Because active Lean~4 repositories (\Cref{tab:related}) and mature Isabelle/HOL and Coq/Rocq libraries already formalize Kruskal's algorithm, Tutte--Berge, continuous greedy, Feige's threshold, Selfridge--Conway, Gross Substitutes, discrete convexity, KKOG Theorem~1.1, expander decomposition and online expander pruning, smooth-auction $\PoA$, Snell envelopes, MDP value/policy iteration, single-measure Ville/e-processes, and closed-convex growth-rate optimality, we make \emph{zero} Lean~4 or cross-prover precedence claims for any overlapping theorem. Our contribution lies in the unified $64$-module architecture, uniform sharpness counterexamples, $9$ discharged \id{WantedExt} specifications, and native \id{CoreM} cross-domain synthesis.
+
+\paragraph{Explicit Scope Boundaries and Structured-Input Hypotheses.}
+Several top-level theorems consume algorithmic constructions or analytic ingredients as explicit Lean structures or hypotheses instead of constructing them end-to-end inside the kernel. Readers must interpret these bounds strictly within their stated interfaces:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Track 1:} \texttt{SteinerForest} takes \id{GWMoatRun}, \id{SHLPOrientationCert}, and \id{GORZMatroidDecomposition} as structured inputs (while reverse-delete, Skutella-7, $\mathrm{BGRS}$ harmonic witness identity, and $\mathrm{GJ77}$ $3$-SAT reduction are proved outright). \texttt{MetricUFL} abstracts Phase~1 dual ascent inside \id{JVPhase1State} and conditional Set-Cover hardness inside \id{PolyTimeMetricUFLPeelingSolver}/\id{PolyTimeMetricUFLBifactorSolver}. \texttt{Multicut} takes \id{GVY97PrimalDualCert}, the grid bound $M_{\mathrm{grid}} \le 1.296445$ in \id{sv14_thm56_sharpest_upper_bound_1_2965}, and the explicit open hypothesis \id{UniqueGamesHypothesis} in \id{MNRS08UGCReductionSchema}, and takes per-step cut/volume, girth/expansion ratio, and dual-packing bounds as explicit hypotheses in \id{gvy96_iterative_region_growing_four_log_bound} (L428), \id{gvy96_expander_gap_omega_log_k} (L505), and \id{kksty04_k3_flat_cut_dual_twelve_elevenths} (L2550) (while Heawood $11/7$, $\mathrm{DJPSY94}$ $k=2$/$k=3$ $8$-vertex switch, $\mathrm{CKR00}$ $k=3,4$ midpoint gaps, $\mathrm{BNS18}$ unwarped failure, $\mathrm{BCKM20}$ $1.20016$, and all $4$ \id{WantedExt} discharges are proved outright). \texttt{ATSP} consumes spanning-tree/$T$-join convex-hull integrality, $\mathrm{AGMOS}$ $\lambda$-existence for arbitrary interior marginals, Karger's general-$n$ cut-counting spectrum, $\mathrm{STV20}$/$\mathrm{TV22}$ contracted LP dual extraction and witness-flow construction, and \id{GapTspPullbackToSAT} as explicit structured hypotheses (while $G_k$ $4/3$, $\mathrm{CGK06}$ $\ge 2$, $K_4$ real stability, laminar $2n-2$ and dual uncrossing, and $3$-SAT $\le_p$ $\ATSP$/$\TSP$ are proved outright). \texttt{Submodular} takes \id{MeasuredCGTrajectory}, \id{VondrakCGTrajectory}, $\mathrm{LSV10}$ exchange inequalities, the MGF hypothesis in \id{cvz10_submodular_chernoff_lower}, and \id{FeigeProjGameReduction} as hypotheses; \id{u24SwapDist} is verified directly without executing \id{swapRoundBases}; and \texttt{MaximumCoverageWanted.lean} is not discharged.
+  \item \emph{Track 2:} \texttt{DynMatching} takes \id{WajcBoundedDegreeKernel} and \id{BKSW23ObliviousValueEstimationSpec} (strictly scoped to scalar value estimation, not explicit matching maintenance) as structured interfaces. \texttt{PaletteColor} leaves \id{OpenDetPolylogDeltaPlusOneColoring} explicitly open.
+  \item \emph{Tracks 3 \& 4:} In \texttt{CombAuctions}, \id{assadi_round_lb_for_const_approx} (L318) is purely the algebraic trade-off inversion of Assadi's bound, whereas \id{iterated_blockSelect_round_lb} (L267) proves the unconditional iterated $\mathrm{MNSW}$ round-elimination communication lower bound $k \le 4 r^2 b$ outright. \texttt{TabularRL} consumes \texttt{atlas-lean}'s Lemma~4.1 weights via \id{JinLearningRateWeightSpec}, abstracts confidence/visitation schedules inside \id{EVISequence} and \id{DoublingEpisodeTally}, and takes variance, visitation, KL data-processing, and regret-decomposition inequalities as explicit hypotheses in \id{jazbj18_ucb_bernstein_squared_regret} (L841), \id{zzj20_mdsv21_reference_advantage_minimax_regret} (L927), \id{aom17_burn_in_minimax_collapse} (L1258), \id{joa10_communicating_minimax_regret_sq_lb} (L1318), and \id{dmkv21_nonstationary_minimax_regret_sq_lb} (L275) and \id{dmkv21_stationary_minimax_regret_sq_lb} (L351) (while the Bellman Law of Total Variance at L585, $\EVI$ $\mathrm{span} \le D$ at L487, doubling episode cap at L861, burn-in equivalence \id{aom17_burn_in_iff_subleading_dominated} at L1230, and two-way burn-in necessity at L1354 are proved outright). \texttt{CompositeEProc} operates over finite-horizon discrete-time binary trees (\id{FiniteTreeLaw}) and finite outcome spaces ($\mathrm{Fin}\,m$), not infinite-horizon continuous-time filtrations.
+\end{itemize}
+
+\paragraph{Transparent Accounting of Source-Header Citation Omissions.}
+Because the $64$ Lean source files are frozen at commit \texttt{07d7b325}, we audited their module docstrings against all $25$ live-verified external Lean~4 repositories (full table in \texttt{ARTIFACT\_MAP.md} \S7). While the frozen headers cite \texttt{atlas-lean} ($41/64$ files), \texttt{formal-papers} ($32/64$), \texttt{cslib-frontier} ($32/64$), \texttt{EconCSLib} ($11/64$), \texttt{TauCeti} ($7/64$), \texttt{Algolean} ($4/64$), \texttt{cubic-EF-cake-cutting-slop} ($4/64$), \texttt{markovgames} ($4/64$), \texttt{descriptive-complexity} ($3/64$), \texttt{circle-facility-location} ($2/64$), \texttt{euclidean-lp-facility-location} ($2/64$), \texttt{lean-classical-upstream} ($1/64$), and \texttt{Casual-TSP-Iterations} ($1/64$), they omit $12$ relevant public repositories across all $64/64$ headers---most notably \texttt{mahdi-jfri/MetricTSPBelow3Over2}~\cite{jfri2026metrictsp}, \texttt{mahdi-jfri/MinCostFlowAlmostLinear}~\cite{jfri2026mincostflow}, \texttt{farhadi94/random-order-matching-ptas}~\cite{farhadi2026matchingptas}, \texttt{mahdi-jfri/VizingDeterministicAlmostLinear}~\cite{jfri2026vizing}, \texttt{mt0-svg/stochastic-bco}~\cite{mt02026stochasticbco}, \texttt{Shilun-Allan-Li/tcslib}~\cite{li2026tcslib}, \texttt{zianyan233/epmms-fair-allocation}~\cite{zianyan2026epmms}, \texttt{zianyan233/truthful-mms-approximation}~\cite{zianyan2026truthfulmms}, \texttt{stegra05/TfnpLean}~\cite{stegra2026tfnplean}, \texttt{jtraverso/nash-williams-trees}~\cite{traverso2026nashwilliams}, \texttt{mathdiscoveries/chow-robbins-coin-game}~\cite{chowrobbins2026repo}, and \texttt{Yenalda/perfect-matching-one-bit}~\cite{yenalda2026matchingonebit}---and the $4$ modules of \texttt{DynExpanderMSF} cite $0/25$ external Lean~4 repositories in their headers. In addition, the module docstring of \id{ContextualBanditDECAndMisspecAtlas} misstates the first author of~\cite{krishnamurthy2021adapting} as ``Akshay Krishnamurthy''; the verified published first author is Sanath Kumar Krishnamurthy (corrected throughout this paper and \texttt{references.bib}).
+
+\paragraph{Kernel Audit Scope.}
+All axiom and computability counts are real measurements from Lean~4.34.0 \id{CoreM} (\id{Lean.collectAxioms}) over prebuilt \texttt{.olean} binaries, without an independent external checker replay (such as \texttt{lean4checker}).
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have documented sixteen uniformly structured Lean~4.34.0 clusters ($64$ modules, $98{,}726$ POSIX \texttt{wc -l} LoC [$98{,}727$ physical lines], $14{,}356$ owned kernel-audited declarations, $0$ \texttt{sorry}, $0$ custom axioms) spanning combinatorial optimization, LP and rounding approximation, dynamic and sublinear graph algorithms, fair division, combinatorial auctions, discrete convex analysis, tabular reinforcement learning, contextual and sequential bandits, partial monitoring, and composite e-process duality. Pairing positive algorithmic and duality theorems with explicit sharpness counterexamples, $9$ discharged \texttt{atlas-lean} \id{WantedExt} specifications ($17$ obligations), native \id{Lean.collectAxioms} hygiene, strict exclusion of $6$ legacy wrappers, and transparent live-verified prior-art attribution establishes a verified reference base for future mechanization across algorithms, game theory, and sequential decision theory.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

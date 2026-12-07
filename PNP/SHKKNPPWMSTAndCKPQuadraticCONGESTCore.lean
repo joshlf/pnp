@@ -6,8 +6,6 @@ import Mathlib.Data.Finset.Card
 import Mathlib.Data.Fintype.Card
 import Mathlib.Data.Nat.Bitwise
 import Mathlib.Data.Nat.Log
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
 import PNP.CONGESTAliceBobCutSimulationCore
 import PNP.IndependentSetAndVertexCoverCNFCore
 import PNP.GraphKColoringCNFCore
@@ -63,6 +61,29 @@ open PNP.CommunicationComplexityClassesCore (PubRandProtocol countFin HasBPPCost
 open PNP.GPWQueryToCommClassLiftingCore (disjFn intersectFn negFn_disjFn)
 open PNP.RW92DisjointnessToMatchingRedCore (disjFn_eq_true_iff razborov_disj_linear)
 open PNP.CONGESTAliceBobCutSimulationCore
+
+private theorem two_mul_add_ite_div2 (x : Nat) (p : Bool) :
+    (2 * x + (if p then 1 else 0)) / 2 = x := by
+  cases p <;> (simp; try omega)
+
+private theorem two_mul_add_ite_mod2 (x : Nat) (p : Bool) :
+    decide ((2 * x + (if p then 1 else 0)) % 2 = 1) = p := by
+  cases p <;> simp
+
+private theorem two_pow_pred_mul (d : Nat) (hd : 1 ≤ d) : 2 ^ d = 2 * 2 ^ (d - 1) := by
+  have : d = (d - 1) + 1 := by omega
+  conv_lhs => rw [this, Nat.pow_succ, Nat.mul_comm]
+
+private theorem nat_log2_two_mul_add (p : Nat) (hp : 1 ≤ p) (d : Bool) :
+    Nat.log 2 (2 * p + (if d then 1 else 0)) = Nat.log 2 p + 1 := by
+  have hge : 2 ^ Nat.log 2 p ≤ p := Nat.pow_log_le_self 2 (by omega)
+  have hlt : p < 2 ^ (Nat.log 2 p + 1) := Nat.lt_pow_succ_log_self (by decide) p
+  apply le_antisymm
+  · refine Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow ?_ ?_)
+    · cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
+    · rw [Nat.pow_succ]; cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
+  · refine Nat.le_log_of_pow_le (by decide) ?_
+    rw [Nat.pow_succ]; cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
 
 /-! ## Section 1: Graph Distance, Indexing Utilities, & SHKKNPPW `Ω(√n / (B log n))` Gadget -/
 
@@ -167,10 +188,8 @@ def graphOfEquiv {V : Type} {N : Nat} (e : V ≃ Fin N) (adj : V → V → Bool)
 
 /-- Pair-to-linear bijection `(i, j) ↦ i * k + j` on `Fin k × Fin k → Fin (k * k)`. -/
 def pairIdx {k : Nat} (i j : Fin k) : Fin (k * k) :=
-  ⟨i.val * k + j.val, by
-    calc i.val * k + j.val < i.val * k + k := Nat.add_lt_add_left j.isLt _
-      _ = (i.val + 1) * k := by rw [Nat.succ_mul]
-      _ ≤ k * k := Nat.mul_le_mul_right k i.isLt⟩
+  ⟨i.val * k + j.val, Nat.lt_of_lt_of_le (Nat.add_lt_add_left j.isLt _)
+    (by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right k i.isLt)⟩
 
 /-- Row extraction from a linear `Fin (k * k)` index. -/
 def unpairFst {k : Nat} (hk : 0 < k) (idx : Fin (k * k)) : Fin k :=
@@ -228,10 +247,9 @@ abbrev shkVerts (k d : Nat) : Nat := k * 2 ^ d + (2 ^ (d + 1) - 1)
 def shkPathVert (k d : Nat) (i : Fin k) (j : Fin (2 ^ d)) : Fin (shkVerts k d) :=
   ⟨i.val * 2 ^ d + j.val, by
     dsimp only [shkVerts]
-    have h1 : i.val * 2 ^ d + j.val < k * 2 ^ d := by
-      calc i.val * 2 ^ d + j.val < i.val * 2 ^ d + 2 ^ d := Nat.add_lt_add_left j.isLt _
-        _ = (i.val + 1) * 2 ^ d := by rw [Nat.succ_mul]
-        _ ≤ k * 2 ^ d := Nat.mul_le_mul_right _ i.isLt
+    have h1 : i.val * 2 ^ d + j.val < k * 2 ^ d :=
+      Nat.lt_of_lt_of_le (Nat.add_lt_add_left j.isLt _)
+        (by rw [← Nat.succ_mul]; exact Nat.mul_le_mul_right _ i.isLt)
     omega⟩
 
 /-- Vertex index of heap-indexed binary tree node `p` (`1 ≤ p < 2^(d+1)`). -/
@@ -309,30 +327,24 @@ theorem shkGraph_tree_to_root (k d : Nat) :
       · have hq1 : 1 ≤ p / 2 := by omega
         have hqlt : p / 2 < 2 ^ (d + 1) := by omega
         have hqbd : p / 2 < 2 ^ (steps + 1) := by rw [Nat.pow_succ] at hbound; omega
-        have hadj : (shkGraph k d).adj (shkTreeVert k d p hp1 hplt)
-            (shkTreeVert k d (p / 2) hq1 hqlt) = true := by
+        have hadj : (shkGraph k d).adj (shkTreeVert k d p hp1 hplt) (shkTreeVert k d (p / 2) hq1 hqlt) = true := by
           dsimp only [shkGraph, shkAdj, shkTreeVert]
           have hnot : ¬ (k * 2 ^ d + (p - 1) < k * 2 ^ d) := by omega
           have hle1 : k * 2 ^ d ≤ k * 2 ^ d + (p - 1) := by omega
           have hle2 : k * 2 ^ d ≤ k * 2 ^ d + (p / 2 - 1) := by omega
           simp only [hnot, hle1, hle2, decide_false, decide_true, Bool.false_and, Bool.and_self,
             Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff]
-          right
-          have hqL : p / 2 < 2 ^ d := by rw [Nat.pow_succ] at hplt; omega
-          have hdiv : p = 2 * (p / 2) ∨ p = 2 * (p / 2) + 1 := by omega
+          right; have hqL : p / 2 < 2 ^ d := by rw [Nat.pow_succ] at hplt; omega
           omega
-        exact Or.inr ⟨shkTreeVert k d (p / 2) hq1 hqlt, hadj,
-          shkGraph_tree_to_root k d steps (p / 2) hq1 hqlt hqbd⟩
+        exact Or.inr ⟨shkTreeVert k d (p / 2) hq1 hqlt, hadj, shkGraph_tree_to_root k d steps (p / 2) hq1 hqlt hqbd⟩
 
 /-- **SHKKNPPW Low-Diameter Theorem (`shkGraph_diam_le`):**
 `shkGraph k d` has diameter at most `2 * d + 2 = O(log n)` for every `k` and `d`. -/
 theorem shkGraph_diam_le (k d : Nat) : GraphDiamLe (shkGraph k d) (2 * d + 2) := by
-  have hroot_lt : 1 < 2 ^ (d + 1) := by
-    have : 1 ≤ 2 ^ d := Nat.one_le_two_pow; rw [Nat.pow_succ]; omega
+  have hroot_lt : 1 < 2 ^ (d + 1) := by have : 1 ≤ 2 ^ d := Nat.one_le_two_pow; rw [Nat.pow_succ]; omega
   let root := shkTreeVert k d 1 (Nat.le_refl 1) hroot_lt
   have htoRoot : ∀ u : Fin (shkVerts k d), GraphDistLe (shkGraph k d) (d + 1) u root := by
-    intro u
-    by_cases hu : u.val < k * 2 ^ d
+    intro u; by_cases hu : u.val < k * 2 ^ d
     · let j := u.val % 2 ^ d
       have hj : j < 2 ^ d := Nat.mod_lt u.val (Nat.two_pow_pos d)
       have hp1 : 1 ≤ 2 ^ d + j := by have := Nat.one_le_two_pow (n := d); omega
@@ -350,15 +362,12 @@ theorem shkGraph_diam_le (k d : Nat) : GraphDiamLe (shkGraph k d) (2 * d + 2) :=
     · have hu_lt : u.val < k * 2 ^ d + (2 ^ (d + 1) - 1) := u.isLt
       have hp1 : 1 ≤ u.val - k * 2 ^ d + 1 := by omega
       have hplt : u.val - k * 2 ^ d + 1 < 2 ^ (d + 1) := by omega
-      have heq : shkTreeVert k d (u.val - k * 2 ^ d + 1) hp1 hplt = u := by
-        apply Fin.ext; dsimp only [shkTreeVert]; omega
-      rw [← heq]
-      exact graphDistLe_mono _ (Nat.le_succ d)
+      have heq : shkTreeVert k d (u.val - k * 2 ^ d + 1) hp1 hplt = u := Fin.ext (by dsimp only [shkTreeVert]; omega)
+      rw [← heq]; exact graphDistLe_mono _ (Nat.le_succ d)
         (shkGraph_tree_to_root k d d (u.val - k * 2 ^ d + 1) hp1 hplt hplt)
   intro u v
   have hsum := graphDistLe_trans (shkGraph k d) (htoRoot u) (graphDistLe_symm (shkGraph k d) (htoRoot v))
-  have hlen : d + 1 + (d + 1) = 2 * d + 2 := by omega
-  rwa [hlen] at hsum
+  rwa [(by omega : d + 1 + (d + 1) = 2 * d + 2)] at hsum
 
 /-! ### 1.2 SHKKNPPW Shrinking-Cone Simulation & `Ω(√n / (B log n))` Lower Bound -/
 
@@ -387,16 +396,10 @@ theorem shkChild_intervals (d p : Nat) (hp1 : 1 ≤ p) (hplt : p < 2 ^ d) :
     shkRight d (2 * p) < shkRight d p := by
   have hp0 : p ≠ 0 := by omega
   have hge : 2 ^ Nat.log 2 p ≤ p := Nat.pow_log_le_self 2 hp0
-  have hlt_s : p < 2 ^ (Nat.log 2 p + 1) := Nat.lt_pow_succ_log_self (by decide) p
   have hlog_lt : Nat.log 2 p < d := Nat.log_lt_of_lt_pow hp0 hplt
-  have hlog2p : Nat.log 2 (2 * p) = Nat.log 2 p + 1 := by
-    apply le_antisymm
-    · exact Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow (by omega) (by rw [Nat.pow_succ]; omega))
-    · exact Nat.le_log_of_pow_le (by decide) (by rw [Nat.pow_succ]; omega)
-  have hlog2p1 : Nat.log 2 (2 * p + 1) = Nat.log 2 p + 1 := by
-    apply le_antisymm
-    · exact Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow (by omega) (by rw [Nat.pow_succ]; omega))
-    · exact Nat.le_log_of_pow_le (by decide) (by rw [Nat.pow_succ]; omega)
+  have hlog2p := nat_log2_two_mul_add p hp1 false
+  have hlog2p1 := nat_log2_two_mul_add p hp1 true
+  simp only [↓reduceIte, Bool.false_eq_true, Nat.add_zero] at hlog2p hlog2p1
   have hpow_step : 2 ^ (d - Nat.log 2 p) = 2 * 2 ^ (d - (Nat.log 2 p + 1)) := by
     have : d - Nat.log 2 p = (d - (Nat.log 2 p + 1)) + 1 := by omega
     rw [this, Nat.pow_succ, Nat.mul_comm]
@@ -408,7 +411,14 @@ theorem shkChild_intervals (d p : Nat) (hp1 : 1 ≤ p) (hplt : p < 2 ^ d) :
   have hsub2p1 : 2 * p + 1 - 2 ^ (Nat.log 2 p + 1) = 2 * (p - 2 ^ Nat.log 2 p) + 1 := by
     rw [Nat.pow_succ]; omega
   rw [hsub2p, hsub2p1]
-  refine ⟨by ring, by ring, by ring, by nlinarith, by nlinarith⟩
+  set q := p - 2 ^ Nat.log 2 p
+  set s := 2 ^ (d - (Nat.log 2 p + 1))
+  have hm1 : 2 * q * s = q * (2 * s) := by rw [Nat.mul_comm 2 q, Nat.mul_assoc]
+  have hm2 : (2 * q + 1 + 1) * s = (q + 1) * (2 * s) := by
+    rw [show 2 * q + 1 + 1 = (q + 1) * 2 by omega, Nat.mul_assoc]
+  refine ⟨hm1, hm2, rfl, ?_, ?_⟩
+  · rw [← hm1, Nat.add_mul, Nat.one_mul]; exact Nat.lt_add_of_pos_right hpos
+  · rw [← hm2, Nat.add_mul (2 * q + 1) 1 s, Nat.one_mul]; exact Nat.lt_add_of_pos_right hpos
 
 /-- Alice's active-cone predicate at round `t`: path nodes with `j < 2^d - 1 - t` and tree nodes
 whose leaf interval starts strictly before `2^d - 1 - t`. -/
@@ -446,7 +456,7 @@ theorem shkAliceBoundary_unique (d t p : Nat) (hp1 : 1 ≤ p) (hplt : p < 2 ^ d)
   set q := p - 2 ^ h
   have hq1 : q * S ≤ 2 ^ d - 1 - t - 1 := by omega
   have hq2 : 2 ^ d - 1 - t - 1 < (q + 1) * S := by
-    have : (q + 1) * S = q * S + S := by ring
+    have hmul : (q + 1) * S = q * S + S := by rw [Nat.add_mul, Nat.one_mul]
     omega
   have hdiv : (2 ^ d - 1 - t - 1) / S = q :=
     le_antisymm (Nat.lt_succ_iff.mp ((Nat.div_lt_iff_lt_mul hS).mpr hq2))
@@ -619,50 +629,45 @@ theorem shkAlice_neighbor_classified {k d t : Nat} (hd : 2 ≤ d) (ht : t + 1 < 
       Nat.log 2 pv < d ∧
       pv = shkAliceBoundaryParent d t (Nat.log 2 pv) ∧
       pu = 2 * pv + 1 := by
-  have h2d : 2 ^ d = 2 * 2 ^ (d - 1) := by
-    have : d = (d - 1) + 1 := by omega
-    conv_lhs => rw [this, Nat.pow_succ, Nat.mul_comm]
+  have h2d := two_pow_pred_mul d (by omega)
   have hMpos : 1 ≤ 2 ^ d - 1 - t := by omega
   dsimp only [shkGraph, shkAdj] at hadj
-  by_cases hvP : v.val < k * 2 ^ d
-  · dsimp only [shkAliceActive] at hv; simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
-    by_cases huP : u.val < k * 2 ^ d
-    · simp only [huP, hvP, decide_true, Bool.and_self, ↓reduceIte, decide_eq_true_iff] at hadj
-      dsimp only [shkAliceActive] at hu_not; simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
-      omega
-    · have huGe : k * 2 ^ d ≤ u.val := Nat.le_of_not_lt huP
-      have hvNotGe : ¬ k * 2 ^ d ≤ v.val := Nat.not_le_of_lt hvP
-      simp only [huP, hvP, huGe, hvNotGe, decide_false, decide_true, Bool.false_and,
-        Bool.and_false, Bool.and_self, Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
-      dsimp only [shkAliceActive] at hu_not; simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
-      have hj : v.val % 2 ^ d < 2 ^ d := Nat.mod_lt _ (Nat.two_pow_pos d)
-      rw [hadj, (shkLeaf_interval d (v.val % 2 ^ d) hj).1] at hu_not
-      omega
+  by_cases hvP : v.val < k * 2 ^ d <;> by_cases huP : u.val < k * 2 ^ d
+  · dsimp only [shkAliceActive] at hv hu_not
+    simp only [hvP, huP, ↓reduceIte, decide_eq_true_eq, decide_eq_false_iff_not, decide_true, Bool.and_self]
+      at hv hu_not hadj
+    omega
+  · have huGe : k * 2 ^ d ≤ u.val := Nat.le_of_not_lt huP
+    have hvNotGe : ¬ k * 2 ^ d ≤ v.val := Nat.not_le_of_lt hvP
+    dsimp only [shkAliceActive] at hv hu_not
+    simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
+    simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
+    simp only [huP, hvP, huGe, hvNotGe, decide_false, decide_true, Bool.false_and, Bool.and_false,
+      Bool.and_self, Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
+    rw [hadj, (shkLeaf_interval d (v.val % 2 ^ d) (Nat.mod_lt _ (Nat.two_pow_pos d))).1] at hu_not; omega
   · have hvGe : k * 2 ^ d ≤ v.val := Nat.le_of_not_lt hvP
-    dsimp only [shkAliceActive] at hv; simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
-    by_cases huP : u.val < k * 2 ^ d
-    · have huNotGe : ¬ k * 2 ^ d ≤ u.val := Nat.not_le_of_lt huP
-      simp only [huP, hvP, hvGe, huNotGe, decide_true, decide_false, Bool.and_false,
-        Bool.false_and, Bool.and_self, Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
-      dsimp only [shkAliceActive] at hu_not; simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
-      have hj : u.val % 2 ^ d < 2 ^ d := Nat.mod_lt _ (Nat.two_pow_pos d)
-      rw [hadj, (shkLeaf_interval d (u.val % 2 ^ d) hj).1] at hv
-      omega
-    · have huGe : k * 2 ^ d ≤ u.val := Nat.le_of_not_lt huP
-      simp only [huP, hvP, huGe, hvGe, decide_false, decide_true, Bool.and_self,
-        Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
-      dsimp only [shkAliceActive] at hu_not; simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
-      set pu := u.val - k * 2 ^ d + 1
-      set pv := v.val - k * 2 ^ d + 1
-      rcases hadj with ⟨hpu_lt, hpv_eq | hpv_eq⟩ | ⟨hpv_lt, hpu_eq | hpu_eq⟩
-      · have hci := shkChild_intervals d pu (by omega) hpu_lt; rw [hpv_eq, hci.1] at hv; omega
-      · have hci := shkChild_intervals d pu (by omega) hpu_lt
-        rw [hpv_eq] at hv; have := hci.2.2.2.1; omega
-      · have hci := shkChild_intervals d pv (by omega) hpv_lt; rw [hpu_eq, hci.1] at hu_not; omega
-      · have hlog_lt : Nat.log 2 pv < d := Nat.log_lt_of_lt_pow (by omega) hpv_lt
-        exact ⟨hvGe, huGe, hlog_lt,
-          shkAliceBoundary_unique d t pv (by omega) hpv_lt hMpos (by omega) (by rw [← hpu_eq]; omega),
-          hpu_eq⟩
+    have huNotGe : ¬ k * 2 ^ d ≤ u.val := Nat.not_le_of_lt huP
+    dsimp only [shkAliceActive] at hv hu_not
+    simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
+    simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
+    simp only [huP, hvP, hvGe, huNotGe, decide_true, decide_false, Bool.and_false, Bool.false_and,
+      Bool.and_self, Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
+    rw [hadj, (shkLeaf_interval d (u.val % 2 ^ d) (Nat.mod_lt _ (Nat.two_pow_pos d))).1] at hv; omega
+  · have hvGe : k * 2 ^ d ≤ v.val := Nat.le_of_not_lt hvP
+    have huGe : k * 2 ^ d ≤ u.val := Nat.le_of_not_lt huP
+    dsimp only [shkAliceActive] at hv hu_not
+    simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
+    simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
+    simp only [huP, hvP, huGe, hvGe, decide_false, decide_true, Bool.and_self,
+      Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
+    set pu := u.val - k * 2 ^ d + 1; set pv := v.val - k * 2 ^ d + 1
+    rcases hadj with ⟨hpu_lt, hpv_eq | hpv_eq⟩ | ⟨hpv_lt, hpu_eq | hpu_eq⟩
+    · have hci := shkChild_intervals d pu (by omega) hpu_lt; rw [hpv_eq, hci.1] at hv; omega
+    · have hci := shkChild_intervals d pu (by omega) hpu_lt
+      rw [hpv_eq] at hv; have := hci.2.2.2.1; omega
+    · have hci := shkChild_intervals d pv (by omega) hpv_lt; rw [hpu_eq, hci.1] at hu_not; omega
+    · exact ⟨hvGe, huGe, Nat.log_lt_of_lt_pow (by omega) hpv_lt,
+        shkAliceBoundary_unique d t pv (by omega) hpv_lt hMpos (by omega) (by rw [← hpu_eq]; omega), hpu_eq⟩
 
 /-- Symmetric neighbor classification for Bob's active cone `B_{t+1}`. -/
 theorem shkBob_neighbor_classified {k d t : Nat}
@@ -675,45 +680,160 @@ theorem shkBob_neighbor_classified {k d t : Nat}
       pv = shkBobBoundaryParent d t (Nat.log 2 pv) ∧
       pu = 2 * pv := by
   dsimp only [shkGraph, shkAdj] at hadj
-  by_cases hvP : v.val < k * 2 ^ d
-  · dsimp only [shkBobActive] at hv; simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
-    by_cases huP : u.val < k * 2 ^ d
-    · simp only [huP, hvP, decide_true, Bool.and_self, ↓reduceIte, decide_eq_true_iff] at hadj
-      dsimp only [shkBobActive] at hu_not; simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
-      omega
-    · have huGe : k * 2 ^ d ≤ u.val := Nat.le_of_not_lt huP
-      have hvNotGe : ¬ k * 2 ^ d ≤ v.val := Nat.not_le_of_lt hvP
-      simp only [huP, hvP, huGe, hvNotGe, decide_false, decide_true, Bool.false_and,
-        Bool.and_false, Bool.and_self, Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
-      dsimp only [shkBobActive] at hu_not; simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
-      have hj : v.val % 2 ^ d < 2 ^ d := Nat.mod_lt _ (Nat.two_pow_pos d)
-      rw [hadj, (shkLeaf_interval d (v.val % 2 ^ d) hj).2] at hu_not
-      omega
+  by_cases hvP : v.val < k * 2 ^ d <;> by_cases huP : u.val < k * 2 ^ d
+  · dsimp only [shkBobActive] at hv hu_not
+    simp only [hvP, huP, ↓reduceIte, decide_eq_true_eq, decide_eq_false_iff_not, decide_true, Bool.and_self]
+      at hv hu_not hadj
+    omega
+  · have huGe : k * 2 ^ d ≤ u.val := Nat.le_of_not_lt huP
+    have hvNotGe : ¬ k * 2 ^ d ≤ v.val := Nat.not_le_of_lt hvP
+    dsimp only [shkBobActive] at hv hu_not
+    simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
+    simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
+    simp only [huP, hvP, huGe, hvNotGe, decide_false, decide_true, Bool.false_and, Bool.and_false,
+      Bool.and_self, Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
+    rw [hadj, (shkLeaf_interval d (v.val % 2 ^ d) (Nat.mod_lt _ (Nat.two_pow_pos d))).2] at hu_not; omega
   · have hvGe : k * 2 ^ d ≤ v.val := Nat.le_of_not_lt hvP
-    dsimp only [shkBobActive] at hv; simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
-    by_cases huP : u.val < k * 2 ^ d
-    · have huNotGe : ¬ k * 2 ^ d ≤ u.val := Nat.not_le_of_lt huP
-      simp only [huP, hvP, hvGe, huNotGe, decide_true, decide_false, Bool.and_false,
-        Bool.false_and, Bool.and_self, Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
-      dsimp only [shkBobActive] at hu_not; simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
-      have hj : u.val % 2 ^ d < 2 ^ d := Nat.mod_lt _ (Nat.two_pow_pos d)
-      rw [hadj, (shkLeaf_interval d (u.val % 2 ^ d) hj).2] at hv
-      omega
-    · have huGe : k * 2 ^ d ≤ u.val := Nat.le_of_not_lt huP
-      simp only [huP, hvP, huGe, hvGe, decide_false, decide_true, Bool.and_self,
-        Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
-      dsimp only [shkBobActive] at hu_not; simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
-      set pu := u.val - k * 2 ^ d + 1
-      set pv := v.val - k * 2 ^ d + 1
-      rcases hadj with ⟨hpu_lt, hpv_eq | hpv_eq⟩ | ⟨hpv_lt, hpu_eq | hpu_eq⟩
-      · have hci := shkChild_intervals d pu (by omega) hpu_lt
-        rw [hpv_eq] at hv; have := hci.2.2.2.2; omega
-      · have hci := shkChild_intervals d pu (by omega) hpu_lt; rw [hpv_eq, hci.2.1] at hv; omega
-      · have hlog_lt : Nat.log 2 pv < d := Nat.log_lt_of_lt_pow (by omega) hpv_lt
-        exact ⟨hvGe, huGe, hlog_lt,
-          shkBobBoundary_unique d t pv (by omega) hpv_lt (by rw [← hpu_eq]; omega) (by omega),
-          hpu_eq⟩
-      · have hci := shkChild_intervals d pv (by omega) hpv_lt; rw [hpu_eq, hci.2.1] at hu_not; omega
+    have huNotGe : ¬ k * 2 ^ d ≤ u.val := Nat.not_le_of_lt huP
+    dsimp only [shkBobActive] at hv hu_not
+    simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
+    simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
+    simp only [huP, hvP, hvGe, huNotGe, decide_true, decide_false, Bool.and_false, Bool.false_and,
+      Bool.and_self, Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
+    rw [hadj, (shkLeaf_interval d (u.val % 2 ^ d) (Nat.mod_lt _ (Nat.two_pow_pos d))).2] at hv; omega
+  · have hvGe : k * 2 ^ d ≤ v.val := Nat.le_of_not_lt hvP
+    have huGe : k * 2 ^ d ≤ u.val := Nat.le_of_not_lt huP
+    dsimp only [shkBobActive] at hv hu_not
+    simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
+    simp only [huP, ↓reduceIte, decide_eq_false_iff_not] at hu_not
+    simp only [huP, hvP, huGe, hvGe, decide_false, decide_true, Bool.and_self,
+      Bool.false_eq_true, ↓reduceIte, decide_eq_true_iff] at hadj
+    set pu := u.val - k * 2 ^ d + 1; set pv := v.val - k * 2 ^ d + 1
+    rcases hadj with ⟨hpu_lt, hpv_eq | hpv_eq⟩ | ⟨hpv_lt, hpu_eq | hpu_eq⟩
+    · have hci := shkChild_intervals d pu (by omega) hpu_lt
+      rw [hpv_eq] at hv; have := hci.2.2.2.2; omega
+    · have hci := shkChild_intervals d pu (by omega) hpu_lt; rw [hpv_eq, hci.2.1] at hv; omega
+    · exact ⟨hvGe, huGe, Nat.log_lt_of_lt_pow (by omega) hpv_lt,
+        shkBobBoundary_unique d t pv (by omega) hpv_lt (by rw [← hpu_eq]; omega) (by omega), hpu_eq⟩
+    · have hci := shkChild_intervals d pv (by omega) hpv_lt; rw [hpu_eq, hci.2.1] at hu_not; omega
+
+private theorem shkConeStates_zero {k d B : Nat} {State : Fin (shkVerts k d) → Type}
+    (hd : 2 ≤ d) (P : CONGESTProtocol (shkVerts k d) B State (fun _ => Bool) (fun _ => Bool))
+    (x y : Fin k → Bool) :
+    (∀ v, shkAliceActive k d 0 v = true →
+      shkSimA P x 0 (shkTrueConeHist P x y 0) v = P.runState (shkGraph k d) (shkInp k d x y) 0 v) ∧
+    (∀ v, shkBobActive k d 0 v = true →
+      shkSimB P y 0 (shkTrueConeHist P x y 0) v = P.runState (shkGraph k d) (shkInp k d x y) 0 v) := by
+  have h2d : 4 ≤ 2 ^ d := by
+    have : 2 ^ 2 ≤ 2 ^ d := Nat.pow_le_pow_right (by decide) hd; simpa using this
+  constructor
+  · intro v hv
+    dsimp only [shkSimA, CONGESTProtocol.runState, shkInpA, shkInp, shkAliceActive] at hv ⊢
+    by_cases hvP : v.val < k * 2 ^ d
+    · simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
+      simp only [hvP, ↓reduceDIte]
+      by_cases h0 : v.val % 2 ^ d = 0
+      · simp [h0]
+      · have hne : v.val % 2 ^ d ≠ 2 ^ d - 1 := by omega
+        simp [h0, hne]
+    · simp [hvP]
+  · intro v hv
+    dsimp only [shkSimB, CONGESTProtocol.runState, shkInpB, shkInp, shkBobActive] at hv ⊢
+    by_cases hvP : v.val < k * 2 ^ d
+    · simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
+      simp only [hvP, ↓reduceDIte]
+      have hne0 : v.val % 2 ^ d ≠ 0 := by omega
+      simp [hne0]
+    · simp [hvP]
+
+private theorem shkTreeVert_eq_of_val {k d p : Nat} (hp1 : 1 ≤ p) (hplt : p < 2 ^ (d + 1))
+    (u : Fin (shkVerts k d)) (h : k * 2 ^ d + (p - 1) = u.val) :
+    shkTreeVert k d p hp1 hplt = u :=
+  Fin.ext h
+
+private theorem shkConeStates_stepA {k d B : Nat} {State : Fin (shkVerts k d) → Type}
+    (hd : 2 ≤ d) (P : CONGESTProtocol (shkVerts k d) B State (fun _ => Bool) (fun _ => Bool))
+    (x y : Fin k → Bool) (t : Nat) (ht : t + 1 < 2 ^ (d - 1))
+    (ihA : ∀ v, shkAliceActive k d t v = true →
+      shkSimA P x t (shkTrueConeHist P x y t) v = P.runState (shkGraph k d) (shkInp k d x y) t v) :
+    ∀ v, shkAliceActive k d (t + 1) v = true →
+      shkSimA P x (t + 1) (shkTrueConeHist P x y (t + 1)) v =
+        P.runState (shkGraph k d) (shkInp k d x y) (t + 1) v := by
+  have hA_prev := shkSimA_append P x t (shkTrueConeHist P x y t) [shkTrueConeRound P x y t]
+    (by rw [shkTrueConeHist_length])
+  have hget : GetElem?.getElem? (shkTrueConeHist P x y (t + 1)) t =
+      some (shkTrueConeRound P x y t) := shkTrueConeHist_getElem? P x y (Nat.lt_succ_self t)
+  intro v hv
+  have hv_prev : shkAliceActive k d t v = true := by
+    dsimp only [shkAliceActive] at hv ⊢
+    by_cases h : v.val < k * 2 ^ d <;> simp only [h, ↓reduceIte, decide_eq_true_eq] at hv ⊢ <;> omega
+  dsimp only [shkSimA, CONGESTProtocol.runState]
+  have hhist : shkTrueConeHist P x y (t + 1) = shkTrueConeHist P x y t ++ [shkTrueConeRound P x y t] := rfl
+  rw [hget, hhist, hA_prev, ihA v hv_prev]
+  congr 1; funext u
+  by_cases hadj : (shkGraph k d).adj u v = true
+  · simp only [hadj, ↓reduceIte]
+    cases hu : shkAliceActive k d t u with
+    | true => simp only [↓reduceIte]; rw [ihA u hu]
+    | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        obtain ⟨hvGe, huGe, hlog_lt, hpv_eq, hpu_eq⟩ := shkAlice_neighbor_classified hd ht hv hadj hu
+        simp only [hlog_lt, ↓reduceDIte]; dsimp only [shkTrueConeRound, shkTreeVertOpt]
+        have hv_lt : v.val < k * 2 ^ d + (2 ^ (d + 1) - 1) := v.isLt
+        have hu_lt : u.val < k * 2 ^ d + (2 ^ (d + 1) - 1) := u.isLt
+        dsimp only [shkVerts] at hv_lt hu_lt
+        have hp1 : 1 ≤ shkAliceBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) := by rw [← hpv_eq]; omega
+        have hplt : shkAliceBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) < 2 ^ (d + 1) := by
+          rw [← hpv_eq]; omega
+        have hu1 : 1 ≤ 2 * shkAliceBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) + 1 := by omega
+        have hult : 2 * shkAliceBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) + 1 < 2 ^ (d + 1) := by
+          rw [← hpv_eq, ← hpu_eq]; omega
+        simp only [hp1, hplt, hu1, hult, and_self, ↓reduceDIte]
+        rw [shkTreeVert_eq_of_val hu1 hult u (by rw [← hpv_eq, ← hpu_eq]; omega),
+            shkTreeVert_eq_of_val hp1 hplt v (by rw [← hpv_eq]; omega)]
+  · simp [hadj]
+
+private theorem shkConeStates_stepB {k d B : Nat} {State : Fin (shkVerts k d) → Type}
+    (P : CONGESTProtocol (shkVerts k d) B State (fun _ => Bool) (fun _ => Bool))
+    (x y : Fin k → Bool) (t : Nat)
+    (ihB : ∀ v, shkBobActive k d t v = true →
+      shkSimB P y t (shkTrueConeHist P x y t) v = P.runState (shkGraph k d) (shkInp k d x y) t v) :
+    ∀ v, shkBobActive k d (t + 1) v = true →
+      shkSimB P y (t + 1) (shkTrueConeHist P x y (t + 1)) v =
+        P.runState (shkGraph k d) (shkInp k d x y) (t + 1) v := by
+  have hB_prev := shkSimB_append P y t (shkTrueConeHist P x y t) [shkTrueConeRound P x y t]
+    (by rw [shkTrueConeHist_length])
+  have hget : GetElem?.getElem? (shkTrueConeHist P x y (t + 1)) t =
+      some (shkTrueConeRound P x y t) := shkTrueConeHist_getElem? P x y (Nat.lt_succ_self t)
+  intro v hv
+  have hv_prev : shkBobActive k d t v = true := by
+    dsimp only [shkBobActive] at hv ⊢
+    by_cases h : v.val < k * 2 ^ d <;> simp only [h, ↓reduceIte, decide_eq_true_eq] at hv ⊢ <;> omega
+  dsimp only [shkSimB, CONGESTProtocol.runState]
+  have hhist : shkTrueConeHist P x y (t + 1) = shkTrueConeHist P x y t ++ [shkTrueConeRound P x y t] := rfl
+  rw [hget, hhist, hB_prev, ihB v hv_prev]
+  congr 1; funext u
+  by_cases hadj : (shkGraph k d).adj u v = true
+  · simp only [hadj, ↓reduceIte]
+    cases hu : shkBobActive k d t u with
+    | true => simp only [↓reduceIte]; rw [ihB u hu]
+    | false =>
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        obtain ⟨hvGe, huGe, hlog_lt, hpv_eq, hpu_eq⟩ := shkBob_neighbor_classified hv hadj hu
+        simp only [hlog_lt, ↓reduceDIte]; dsimp only [shkTrueConeRound, shkTreeVertOpt]
+        have hv_lt : v.val < k * 2 ^ d + (2 ^ (d + 1) - 1) := v.isLt
+        have hu_lt : u.val < k * 2 ^ d + (2 ^ (d + 1) - 1) := u.isLt
+        dsimp only [shkVerts] at hv_lt hu_lt
+        have hp1 : 1 ≤ shkBobBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) := by rw [← hpv_eq]; omega
+        have hplt : shkBobBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) < 2 ^ (d + 1) := by
+          rw [← hpv_eq]; omega
+        have hu1 : 1 ≤ 2 * shkBobBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) := by omega
+        have hult : 2 * shkBobBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) < 2 ^ (d + 1) := by
+          rw [← hpv_eq, ← hpu_eq]; omega
+        simp only [hp1, hplt, hu1, hult, and_self, ↓reduceDIte]
+        rw [shkTreeVert_eq_of_val hu1 hult u (by rw [← hpv_eq, ← hpu_eq]; omega),
+            shkTreeVert_eq_of_val hp1 hplt v (by rw [← hpv_eq]; omega)]
+  · simp [hadj]
 
 /-- **SHKKNPPW Shrinking-Cone State Invariant:** For every `t < 2^(d-1)`, `shkSimA` matches
 `P.runState` on `A_t`, and `shkSimB` matches `P.runState` on `B_t`. -/
@@ -726,97 +846,10 @@ theorem shkConeStates_eq {k d B : Nat} {State : Fin (shkVerts k d) → Type}
         shkSimA P x t (shkTrueConeHist P x y t) v = P.runState (shkGraph k d) (shkInp k d x y) t v) ∧
       (∀ v, shkBobActive k d t v = true →
         shkSimB P y t (shkTrueConeHist P x y t) v = P.runState (shkGraph k d) (shkInp k d x y) t v)
-  | 0, _ => by
-      have h2d : 4 ≤ 2 ^ d := by
-        have : 2 ^ 2 ≤ 2 ^ d := Nat.pow_le_pow_right (by decide) hd; simpa using this
-      constructor
-      · intro v hv
-        dsimp only [shkSimA, CONGESTProtocol.runState, shkInpA, shkInp, shkAliceActive] at hv ⊢
-        by_cases hvP : v.val < k * 2 ^ d
-        · simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
-          simp only [hvP, ↓reduceDIte]
-          by_cases h0 : v.val % 2 ^ d = 0
-          · simp [h0]
-          · have hne : v.val % 2 ^ d ≠ 2 ^ d - 1 := by omega
-            simp [h0, hne]
-        · simp [hvP]
-      · intro v hv
-        dsimp only [shkSimB, CONGESTProtocol.runState, shkInpB, shkInp, shkBobActive] at hv ⊢
-        by_cases hvP : v.val < k * 2 ^ d
-        · simp only [hvP, ↓reduceIte, decide_eq_true_eq] at hv
-          simp only [hvP, ↓reduceDIte]
-          have hne0 : v.val % 2 ^ d ≠ 0 := by omega
-          simp [hne0]
-        · simp [hvP]
-  | t + 1, ht => by
-      obtain ⟨ihA, ihB⟩ := shkConeStates_eq hd P x y t (by omega)
-      have hlen : t ≤ (shkTrueConeHist P x y t).length := by rw [shkTrueConeHist_length]
-      have hA_prev := shkSimA_append P x t (shkTrueConeHist P x y t) [shkTrueConeRound P x y t] hlen
-      have hB_prev := shkSimB_append P y t (shkTrueConeHist P x y t) [shkTrueConeRound P x y t] hlen
-      have hget : GetElem?.getElem? (shkTrueConeHist P x y (t + 1)) t =
-          some (shkTrueConeRound P x y t) := shkTrueConeHist_getElem? P x y (Nat.lt_succ_self t)
-      have hA_mono : ∀ v, shkAliceActive k d (t + 1) v = true → shkAliceActive k d t v = true := by
-        intro v hv; dsimp only [shkAliceActive] at hv ⊢
-        by_cases h : v.val < k * 2 ^ d <;> simp only [h, ↓reduceIte, decide_eq_true_eq] at hv ⊢ <;> omega
-      have hB_mono : ∀ v, shkBobActive k d (t + 1) v = true → shkBobActive k d t v = true := by
-        intro v hv; dsimp only [shkBobActive] at hv ⊢
-        by_cases h : v.val < k * 2 ^ d <;> simp only [h, ↓reduceIte, decide_eq_true_eq] at hv ⊢ <;> omega
-      constructor
-      · intro v hv
-        dsimp only [shkSimA, CONGESTProtocol.runState]
-        have hhist : shkTrueConeHist P x y (t + 1) =
-            shkTrueConeHist P x y t ++ [shkTrueConeRound P x y t] := rfl
-        rw [hget, hhist, hA_prev, ihA v (hA_mono v hv)]
-        congr 1; funext u
-        by_cases hadj : (shkGraph k d).adj u v = true
-        · simp only [hadj, ↓reduceIte]
-          cases hu : shkAliceActive k d t u with
-          | true => simp only [↓reduceIte]; rw [ihA u hu]
-          | false =>
-              simp only [Bool.false_eq_true, ↓reduceIte]
-              obtain ⟨hvGe, huGe, hlog_lt, hpv_eq, hpu_eq⟩ := shkAlice_neighbor_classified hd ht hv hadj hu
-              simp only [hlog_lt, ↓reduceDIte]; dsimp only [shkTrueConeRound, shkTreeVertOpt]
-              have hv_lt : v.val < k * 2 ^ d + (2 ^ (d + 1) - 1) := v.isLt
-              have hu_lt : u.val < k * 2 ^ d + (2 ^ (d + 1) - 1) := u.isLt
-              have hp1 : 1 ≤ shkAliceBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) := by rw [← hpv_eq]; omega
-              have hplt : shkAliceBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) < 2 ^ (d + 1) := by
-                rw [← hpv_eq]; omega
-              have hu1 : 1 ≤ 2 * shkAliceBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) + 1 := by omega
-              have hult : 2 * shkAliceBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) + 1 < 2 ^ (d + 1) := by
-                rw [← hpv_eq, ← hpu_eq]; omega
-              simp only [hp1, hplt, hu1, hult, and_self, ↓reduceDIte]
-              rw [show shkTreeVert k d _ hu1 hult = u from
-                    Fin.ext (by dsimp only [shkTreeVert]; rw [← hpv_eq, ← hpu_eq]; omega),
-                show shkTreeVert k d _ hp1 hplt = v from
-                    Fin.ext (by dsimp only [shkTreeVert]; rw [← hpv_eq]; omega)]
-        · simp [hadj]
-      · intro v hv
-        dsimp only [shkSimB, CONGESTProtocol.runState]
-        have hhist : shkTrueConeHist P x y (t + 1) = shkTrueConeHist P x y t ++ [shkTrueConeRound P x y t] := rfl
-        rw [hget, hhist, hB_prev, ihB v (hB_mono v hv)]
-        congr 1; funext u
-        by_cases hadj : (shkGraph k d).adj u v = true
-        · simp only [hadj, ↓reduceIte]
-          cases hu : shkBobActive k d t u with
-          | true => simp only [↓reduceIte]; rw [ihB u hu]
-          | false =>
-              simp only [Bool.false_eq_true, ↓reduceIte]
-              obtain ⟨hvGe, huGe, hlog_lt, hpv_eq, hpu_eq⟩ := shkBob_neighbor_classified hv hadj hu
-              simp only [hlog_lt, ↓reduceDIte]; dsimp only [shkTrueConeRound, shkTreeVertOpt]
-              have hv_lt : v.val < k * 2 ^ d + (2 ^ (d + 1) - 1) := v.isLt
-              have hu_lt : u.val < k * 2 ^ d + (2 ^ (d + 1) - 1) := u.isLt
-              have hp1 : 1 ≤ shkBobBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) := by rw [← hpv_eq]; omega
-              have hplt : shkBobBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) < 2 ^ (d + 1) := by
-                rw [← hpv_eq]; omega
-              have hu1 : 1 ≤ 2 * shkBobBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) := by omega
-              have hult : 2 * shkBobBoundaryParent d t (Nat.log 2 (v.val - k * 2 ^ d + 1)) < 2 ^ (d + 1) := by
-                rw [← hpv_eq, ← hpu_eq]; omega
-              simp only [hp1, hplt, hu1, hult, and_self, ↓reduceDIte]
-              rw [show shkTreeVert k d _ hu1 hult = u from
-                    Fin.ext (by dsimp only [shkTreeVert]; rw [← hpv_eq, ← hpu_eq]; omega),
-                show shkTreeVert k d _ hp1 hplt = v from
-                    Fin.ext (by dsimp only [shkTreeVert]; rw [← hpv_eq]; omega)]
-        · simp [hadj]
+  | 0, _ => shkConeStates_zero hd P x y
+  | t + 1, ht =>
+      let ih := shkConeStates_eq hd P x y t (by omega)
+      ⟨shkConeStates_stepA hd P x y t ht ih.1, shkConeStates_stepB P x y t ih.2⟩
 
 /-- Alice's cone boundary child `2 * shkBobBoundaryParent d t h` is active in `A_t`. -/
 theorem shkBobBoundary_leftChild_in_A {k d t : Nat} (hd : 2 ≤ d) (ht : t + 1 < 2 ^ (d - 1))
@@ -825,37 +858,29 @@ theorem shkBobBoundary_leftChild_in_A {k d t : Nat} (hd : 2 ≤ d) (ht : t + 1 <
     shkAliceActive k d t u = true := by
   dsimp only [shkTreeVertOpt] at hu
   split at hu
-  · rename_i hok
-    injection hu with hu_eq; subst hu_eq
+  · injection hu with hu_eq; subst hu_eq
     dsimp only [shkAliceActive, shkTreeVert]
     have hnot : ¬ (k * 2 ^ d + (2 * shkBobBoundaryParent d t h.val - 1) < k * 2 ^ d) := by omega
     simp only [hnot, ↓reduceIte, decide_eq_true_eq]
     have heq : k * 2 ^ d + (2 * shkBobBoundaryParent d t h.val - 1) - k * 2 ^ d + 1 =
         2 * shkBobBoundaryParent d t h.val := by omega
-    rw [heq]
-    set p := shkBobBoundaryParent d t h.val
-    have h2d : 2 ^ d = 2 * 2 ^ (d - 1) := by
-      have : d = (d - 1) + 1 := by omega
-      conv_lhs => rw [this, Nat.pow_succ, Nat.mul_comm]
+    rw [heq]; set p := shkBobBoundaryParent d t h.val
+    have h2d := two_pow_pred_mul d (by omega)
     have hS : 0 < 2 ^ (d - h.val) := Nat.two_pow_pos _
     have hq_lt : (t + 1) / 2 ^ (d - h.val) < 2 ^ h.val := by
       rw [Nat.div_lt_iff_lt_mul hS, ← Nat.pow_add, Nat.add_sub_of_le (Nat.le_of_lt h.isLt)]; omega
     have h2h : 1 ≤ 2 ^ h.val := Nat.one_le_two_pow
     have hp_def : p = 2 ^ h.val + (t + 1) / 2 ^ (d - h.val) := rfl
-    have hq_nn : 0 ≤ (t + 1) / 2 ^ (d - h.val) := Nat.zero_le _
     have hp1 : 1 ≤ p := by omega
     have hp_lt_2h1 : p < 2 ^ (h.val + 1) := by rw [Nat.pow_succ]; omega
     have hplt : p < 2 ^ d := Nat.lt_of_lt_of_le hp_lt_2h1 (Nat.pow_le_pow_right (by decide) h.isLt)
     have hlogp : Nat.log 2 p = h.val :=
       le_antisymm (Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow (by omega) hp_lt_2h1))
         (Nat.le_log_of_pow_le (by decide) (by rw [hp_def]; exact Nat.le_add_right _ _))
-    rw [(shkChild_intervals d p hp1 hplt).1]
-    dsimp only [shkLeft]; rw [hlogp]
-    have hsub : p - 2 ^ h.val = (t + 1) / 2 ^ (d - h.val) := by
-      rw [hp_def]; exact Nat.add_sub_cancel_left _ _
-    rw [hsub]
+    rw [(shkChild_intervals d p hp1 hplt).1]; dsimp only [shkLeft]; rw [hlogp]
+    have hsub : p - 2 ^ h.val = (t + 1) / 2 ^ (d - h.val) := by rw [hp_def]; exact Nat.add_sub_cancel_left _ _
     have hmul : (t + 1) / 2 ^ (d - h.val) * 2 ^ (d - h.val) ≤ t + 1 := Nat.div_mul_le_self _ _
-    omega
+    rw [hsub]; omega
   · simp at hu
 
 /-- Bob's cone boundary child `2 * shkAliceBoundaryParent d t h + 1` is active in `B_t`. -/
@@ -865,41 +890,33 @@ theorem shkAliceBoundary_rightChild_in_B {k d t : Nat} (hd : 2 ≤ d) (ht : t + 
     shkBobActive k d t u = true := by
   dsimp only [shkTreeVertOpt] at hu
   split at hu
-  · rename_i hok
-    injection hu with hu_eq; subst hu_eq
+  · injection hu with hu_eq; subst hu_eq
     dsimp only [shkBobActive, shkTreeVert]
     have hnot : ¬ (k * 2 ^ d + (2 * shkAliceBoundaryParent d t h.val + 1 - 1) < k * 2 ^ d) := by omega
     simp only [hnot, ↓reduceIte, decide_eq_true_eq]
     have heq : k * 2 ^ d + (2 * shkAliceBoundaryParent d t h.val + 1 - 1) - k * 2 ^ d + 1 =
         2 * shkAliceBoundaryParent d t h.val + 1 := by omega
-    rw [heq]
-    set p := shkAliceBoundaryParent d t h.val
-    have h2d : 2 ^ d = 2 * 2 ^ (d - 1) := by
-      have : d = (d - 1) + 1 := by omega
-      conv_lhs => rw [this, Nat.pow_succ, Nat.mul_comm]
+    rw [heq]; set p := shkAliceBoundaryParent d t h.val
+    have h2d := two_pow_pred_mul d (by omega)
     have hS : 0 < 2 ^ (d - h.val) := Nat.two_pow_pos _
     have hq_lt : (2 ^ d - 1 - t - 1) / 2 ^ (d - h.val) < 2 ^ h.val := by
       rw [Nat.div_lt_iff_lt_mul hS, ← Nat.pow_add, Nat.add_sub_of_le (Nat.le_of_lt h.isLt)]; omega
     have h2h : 1 ≤ 2 ^ h.val := Nat.one_le_two_pow
     have hp_def : p = 2 ^ h.val + (2 ^ d - 1 - t - 1) / 2 ^ (d - h.val) := rfl
-    have hq_nn : 0 ≤ (2 ^ d - 1 - t - 1) / 2 ^ (d - h.val) := Nat.zero_le _
-    have hp1 : 1 ≤ p := by omega
+    have hp1 : 1 ≤ p := by rw [hp_def]; exact Nat.le_trans h2h (Nat.le_add_right _ _)
     have hp_lt_2h1 : p < 2 ^ (h.val + 1) := by rw [Nat.pow_succ]; omega
     have hplt : p < 2 ^ d := Nat.lt_of_lt_of_le hp_lt_2h1 (Nat.pow_le_pow_right (by decide) h.isLt)
     have hlogp : Nat.log 2 p = h.val :=
       le_antisymm (Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow (by omega) hp_lt_2h1))
         (Nat.le_log_of_pow_le (by decide) (by rw [hp_def]; exact Nat.le_add_right _ _))
-    rw [(shkChild_intervals d p hp1 hplt).2.1]
-    dsimp only [shkRight]; rw [hlogp]
+    rw [(shkChild_intervals d p hp1 hplt).2.1]; dsimp only [shkRight]; rw [hlogp]
     have hsub : p - 2 ^ h.val = (2 ^ d - 1 - t - 1) / 2 ^ (d - h.val) := by
       rw [hp_def]; exact Nat.add_sub_cancel_left _ _
-    rw [hsub]
     have hlt_mul : 2 ^ d - 1 - t - 1 < ((2 ^ d - 1 - t - 1) / 2 ^ (d - h.val) + 1) * 2 ^ (d - h.val) := by
       have hdiv := Nat.div_add_mod (2 ^ d - 1 - t - 1) (2 ^ (d - h.val))
       have hmod := Nat.mod_lt (2 ^ d - 1 - t - 1) hS
-      rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm (2 ^ (d - h.val))] at *
-      omega
-    omega
+      rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm (2 ^ (d - h.val))] at *; omega
+    rw [hsub]; omega
   · simp at hu
 
 /-- Two-party `DetCommProtocol` simulating `rem` rounds of `P` on `shkGraph k d` via the
@@ -941,38 +958,25 @@ theorem shkConeSimLoop_eval {k d B : Nat} {State : Fin (shkVerts k d) → Type} 
       rw [aliceSendMsgVec_eval, bobSendMsgVec_eval]
       obtain ⟨hA, hB⟩ := shkConeStates_eq hd P x y t (by omega)
       have hpair :
-          ((fun h : Fin d =>
-              let p := shkBobBoundaryParent d t h.val
+          ((fun h : Fin d => let p := shkBobBoundaryParent d t h.val
               match shkTreeVertOpt k d (2 * p), shkTreeVertOpt k d p with
               | some u, some v => P.msg t u v (shkSimA P x t (shkTrueConeHist P x y t) u)
               | _, _ => fun _ => false),
-           (fun h : Fin d =>
-              let p := shkAliceBoundaryParent d t h.val
+           (fun h : Fin d => let p := shkAliceBoundaryParent d t h.val
               match shkTreeVertOpt k d (2 * p + 1), shkTreeVertOpt k d p with
               | some u, some v => P.msg t u v (shkSimB P y t (shkTrueConeHist P x y t) u)
-              | _, _ => fun _ => false)) =
-          shkTrueConeRound P x y t := by
-        dsimp only [shkTrueConeRound]
-        congr 1
-        · funext h
-          cases hu : shkTreeVertOpt k d (2 * shkBobBoundaryParent d t h.val) with
+              | _, _ => fun _ => false)) = shkTrueConeRound P x y t := by
+        dsimp only [shkTrueConeRound]; congr 1
+        · funext h; cases hu : shkTreeVertOpt k d (2 * shkBobBoundaryParent d t h.val) with
           | none => rfl
-          | some u =>
-              cases shkTreeVertOpt k d (shkBobBoundaryParent d t h.val) with
-              | none => rfl
-              | some v => dsimp only; rw [hA u (shkBobBoundary_leftChild_in_A hd (by omega) h hu)]
-        · funext h
-          cases hu : shkTreeVertOpt k d (2 * shkAliceBoundaryParent d t h.val + 1) with
+          | some u => cases shkTreeVertOpt k d (shkBobBoundaryParent d t h.val) with
+            | none => rfl | some v => dsimp only; rw [hA u (shkBobBoundary_leftChild_in_A hd (by omega) h hu)]
+        · funext h; cases hu : shkTreeVertOpt k d (2 * shkAliceBoundaryParent d t h.val + 1) with
           | none => rfl
-          | some u =>
-              cases shkTreeVertOpt k d (shkAliceBoundaryParent d t h.val) with
-              | none => rfl
-              | some v => dsimp only; rw [hB u (shkAliceBoundary_rightChild_in_B hd (by omega) h hu)]
-      rw [hpair]
-      have hhist : shkTrueConeHist P x y t ++ [shkTrueConeRound P x y t] =
-          shkTrueConeHist P x y (t + 1) := rfl
-      rw [hhist, shkConeSimLoop_eval hd P rem (t + 1) (by omega) cont x y,
-        Nat.add_right_comm, Nat.add_assoc]
+          | some u => cases shkTreeVertOpt k d (shkAliceBoundaryParent d t h.val) with
+            | none => rfl | some v => dsimp only; rw [hB u (shkAliceBoundary_rightChild_in_B hd (by omega) h hu)]
+      have hhist : shkTrueConeHist P x y t ++ [shkTrueConeRound P x y t] = shkTrueConeHist P x y (t + 1) := rfl
+      rw [hpair, hhist, shkConeSimLoop_eval hd P rem (t + 1) (by omega) cont x y, Nat.add_right_comm, Nat.add_assoc]
 
 /-- Communication cost bound for `shkConeSimLoop`: at most `2 * rem * d * B + m` bits. -/
 theorem shkConeSimLoop_ccCost_le {k d B : Nat} {State : Fin (shkVerts k d) → Type} {α : Type}
@@ -988,7 +992,10 @@ theorem shkConeSimLoop_ccCost_le {k d B : Nat} {State : Fin (shkVerts k d) → T
         (m := d * B + (2 * rem * d * B + m))
         (fun aVec => bobSendMsgVec_ccCost_le d B _ _
           (fun bVec => shkConeSimLoop_ccCost_le P rem (t + 1) (hist ++ [(aVec, bVec)]) cont hm))) ?_
-      have hring : d * B + (d * B + (2 * rem * d * B + m)) = 2 * (rem + 1) * d * B + m := by ring
+      have hring : d * B + (d * B + (2 * rem * d * B + m)) = 2 * (rem + 1) * d * B + m := by
+        rw [Nat.mul_add 2 rem 1, Nat.mul_one, Nat.add_mul (2 * rem) 2 d,
+            Nat.add_mul (2 * rem * d) (2 * d) B, show 2 * d * B = d * B + d * B by rw [Nat.two_mul, Nat.add_mul]]
+        omega
       omega
 
 /-- Complete `DetCommProtocol` simulating `P` on `shkGraph k d` at `P(0, 0)` in `≤ 2 * r * d * B + 1` bits. -/
@@ -1052,11 +1059,8 @@ theorem shkknppw_congest_sqrt_lb {k d B r : Nat} {State : Fin (shkVerts k d) →
     have hbpp_neg : HasBPPCost (negFn (disjFn k)) (2 * r * d * B + 1) := by
       rw [negFn_disjFn]
       refine ⟨{
-        R := P.R, hR := P.hR
-        prot := fun ω => shkConeSim hk (P.prot ω) r
-        cost := 2 * r * d * B + 1
-        cost_le := fun ω => shkConeSim_ccCost_le hk (P.prot ω) r
-      }, Nat.le_refl _, fun x y => ?_⟩
+          R := P.R, hR := P.hR, prot := fun ω => shkConeSim hk (P.prot ω) r, cost := 2 * r * d * B + 1,
+          cost_le := fun ω => shkConeSim_ccCost_le hk (P.prot ω) r }, Nat.le_refl _, fun x y => ?_⟩
       dsimp only
       have heq : (fun ω => (shkConeSim hk (P.prot ω) r).eval x y != intersectFn k x y) =
           (fun ω => (P.prot ω).runOut (shkGraph k d) (shkInp k d x y) r
@@ -1064,7 +1068,10 @@ theorem shkknppw_congest_sqrt_lb {k d B r : Nat} {State : Fin (shkVerts k d) →
         funext ω; rw [shkConeSim_eval hk hd (P.prot ω) hrlt x y]
       rw [heq]; exact hsol x y
     have hlin := razborov_disj_linear (hasBPPCost_neg hbpp_neg)
-    have hring : 23040 * (2 * r * d * B + 1) + 1342 = 46080 * r * d * B + 24382 := by ring
+    have h23 : 23040 * 2 = 46080 := by decide
+    have hring : 23040 * (2 * r * d * B + 1) + 1342 = 46080 * r * d * B + 24382 := by
+      rw [Nat.mul_add, Nat.mul_one, ← Nat.mul_assoc 23040 (2 * r * d) B,
+          ← Nat.mul_assoc 23040 (2 * r) d, ← Nat.mul_assoc 23040 2 r, h23]
     omega
 
 /-- Square-root specialization at `k = 2^d` (`n = 4^d + 2^(d+1) - 1`, `diam ≤ 2 * d + 2`):
@@ -1080,11 +1087,8 @@ theorem shkknppw_balanced_sqrt_lb {d B r : Nat} {State : Fin (shkVerts (2 ^ d) d
     GraphDiamLe (shkGraph (2 ^ d) d) (2 * d + 2) ∧
       2 ^ d ≤ max (2 * r) (46080 * r * d * B + 24382) := by
   refine ⟨shkGraph_diam_le (2 ^ d) d, ?_⟩
-  have h := shkknppw_congest_sqrt_lb (Nat.two_pow_pos d) hd P hsol
-  have h2d : 2 ^ d = 2 * 2 ^ (d - 1) := by
-    have : d = (d - 1) + 1 := by omega
-    conv_lhs => rw [this, Nat.pow_succ, Nat.mul_comm]
-  rcases h with hr | hk
+  have h2d := two_pow_pred_mul d (by omega)
+  rcases shkknppw_congest_sqrt_lb (Nat.two_pow_pos d) hd P hsol with hr | hk
   · exact Nat.le_trans (by omega : 2 ^ d ≤ 2 * r) (Nat.le_max_left _ _)
   · exact Nat.le_trans hk (Nat.le_max_right _ _)
 
@@ -1140,70 +1144,74 @@ def achkHalfEquiv (b : Nat) : ACHKHalf b ≃ Fin (achkHalf b) where
   toFun := achkHalfToFin
   invFun := achkHalfOfFin
   left_inv a := by
-    have hinj : Function.Injective (achkHalfToFin (b := b)) := by
-      intro x y h; have hv := congrArg Fin.val h
-      cases x <;> cases y <;> dsimp only [achkHalfToFin] at hv <;>
-        first
-        | rfl
-        | exact congrArg _ (Fin.ext (by omega))
-        | omega
-        | (split_ifs at hv <;> first | omega | exact congrArg₂ _ (Fin.ext (by omega)) (by simp_all))
-    exact hinj (achkHalf_right_inv b (achkHalfToFin a))
+    cases a with
+    | node i => simp only [achkHalfToFin, achkHalfOfFin, i.isLt, ↓reduceDIte, Fin.eta]
+    | bit j p =>
+        have hj := j.isLt; have hp : (if p then 1 else 0) < 2 := by cases p <;> decide
+        dsimp only [achkHalfToFin, achkHalfOfFin]; rw [dite_eq_right (by omega), dite_eq_left (by omega)]
+        have hsub : 2 ^ b + 2 * j.val + (if p then 1 else 0) - 2 ^ b = 2 * j.val + (if p then 1 else 0) := by omega
+        simp only [hsub, two_mul_add_ite_div2, two_mul_add_ite_mod2, Fin.eta]
+    | gate => dsimp only [achkHalfToFin, achkHalfOfFin]
+              simp only [show ¬ 2 ^ b + 2 * b < 2 ^ b by omega,
+                show ¬ 2 ^ b + 2 * b < 2 ^ b + 2 * b by omega, ↓reduceDIte, ↓reduceIte]
+    | center => dsimp only [achkHalfToFin, achkHalfOfFin]
+                simp only [show ¬ 2 ^ b + 2 * b + 1 < 2 ^ b by omega,
+                  show ¬ 2 ^ b + 2 * b + 1 < 2 ^ b + 2 * b by omega,
+                  show 2 ^ b + 2 * b + 1 ≠ 2 ^ b + 2 * b by omega, ↓reduceDIte, ↓reduceIte]
   right_inv := achkHalf_right_inv b
 
 /-- Explicit bijection `ACHKVert b ≃ Fin (achkVerts b)` (`false` = first half, `true` = second). -/
 def achkEquiv (b : Nat) : ACHKVert b ≃ Fin (achkVerts b) where
-  toFun p :=
-    let k := (achkHalfEquiv b p.2).val
+  toFun p := let k := (achkHalfEquiv b p.2).val
     if p.1 = false then ⟨k, by dsimp only [achkVerts]; have := (achkHalfEquiv b p.2).isLt; omega⟩
     else ⟨achkHalf b + k, by dsimp only [achkVerts]; have := (achkHalfEquiv b p.2).isLt; omega⟩
-  invFun v :=
-    if h : v.val < achkHalf b then (false, (achkHalfEquiv b).symm ⟨v.val, h⟩)
-    else (true, (achkHalfEquiv b).symm ⟨v.val - achkHalf b, by
-      have hv : v.val < 2 * achkHalf b := v.isLt; omega⟩)
+  invFun v := if h : v.val < achkHalf b then (false, (achkHalfEquiv b).symm ⟨v.val, h⟩)
+    else (true, (achkHalfEquiv b).symm ⟨v.val - achkHalf b, by have := v.isLt; dsimp only [achkVerts] at *; omega⟩)
   left_inv p := by
-    rcases p with ⟨s, a⟩
-    cases s
+    rcases p with ⟨s, a⟩; cases s
     · simp only [↓reduceIte, (achkHalfEquiv b a).isLt, ↓reduceDIte, Fin.eta, Equiv.symm_apply_apply]
     · have hnot : ¬ (achkHalf b + (achkHalfEquiv b a).val < achkHalf b) := by omega
       simp only [Bool.true_eq_false, ↓reduceIte, hnot, ↓reduceDIte]
-      congr 1
-      have hsub : (⟨achkHalf b + (achkHalfEquiv b a).val - achkHalf b,
-          by have := (achkHalfEquiv b a).isLt; omega⟩ : Fin (achkHalf b)) = achkHalfEquiv b a :=
-        Fin.ext (by dsimp only; omega)
+      congr 1; have hsub : (⟨achkHalf b + (achkHalfEquiv b a).val - achkHalf b,
+        by have := (achkHalfEquiv b a).isLt; omega⟩ : Fin (achkHalf b)) = achkHalfEquiv b a := Fin.ext (by dsimp; omega)
       rw [hsub, (achkHalfEquiv b).symm_apply_apply]
   right_inv v := by
-    apply Fin.ext
-    by_cases h : v.val < achkHalf b
+    apply Fin.ext; by_cases h : v.val < achkHalf b
     · simp only [h, ↓reduceDIte, ↓reduceIte, Equiv.apply_symm_apply]
     · simp only [h, ↓reduceDIte, Bool.true_eq_false, ↓reduceIte, Equiv.apply_symm_apply]; omega
 
+private def achkAdjDirHalf {b : Nat} (z : Fin (2 ^ b) → Bool) (neg : Bool) :
+    ACHKHalf b → ACHKHalf b → Bool
+  | .node i, v => match v with
+    | .bit j pol => decide ((i.val.testBit j.val ^^ neg) = pol)
+    | .gate => !z i
+    | .center => true
+    | .node _ => false
+  | .bit _ _, v => match v with | .center => true | _ => false
+  | .gate, v => match v with | .center => true | _ => false
+  | .center, _ => false
+
+private def achkAdjDir {b : Nat} (x y : Fin (2 ^ b) → Bool) (u v : ACHKVert b) : Bool :=
+  match u.1 with
+  | false => match v.1 with
+    | false => achkAdjDirHalf x false u.2 v.2
+    | true => match u.2 with
+      | .bit j₁ p₁ => match v.2 with | .bit j₂ p₂ => decide (j₁ = j₂ ∧ p₁ = p₂) | _ => false
+      | .gate => match v.2 with | .center => true | _ => false
+      | .center => match v.2 with | .gate => true | _ => false
+      | .node _ => false
+  | true => match v.1 with
+    | false => false
+    | true => achkAdjDirHalf y true u.2 v.2
+
 /-- Adjacency predicate of the `ACHK '16` sparse bit-gadget diameter graph `achkDiamGraph b x y`. -/
-def achkAdj {b : Nat} (x y : Fin (2 ^ b) → Bool) : ACHKVert b → ACHKVert b → Bool
-  | (false, .node i), (false, .bit j pol) | (false, .bit j pol), (false, .node i) =>
-      decide (i.val.testBit j.val = pol)
-  | (false, .node i), (false, .gate) | (false, .gate), (false, .node i) => !x i
-  | (false, .node _), (false, .center) | (false, .center), (false, .node _) => true
-  | (false, .bit _ _), (false, .center) | (false, .center), (false, .bit _ _) => true
-  | (false, .gate), (false, .center) | (false, .center), (false, .gate) => true
-  | (true, .node i), (true, .bit j pol) | (true, .bit j pol), (true, .node i) =>
-      decide (!(i.val.testBit j.val) = pol)
-  | (true, .node i), (true, .gate) | (true, .gate), (true, .node i) => !y i
-  | (true, .node _), (true, .center) | (true, .center), (true, .node _) => true
-  | (true, .bit _ _), (true, .center) | (true, .center), (true, .bit _ _) => true
-  | (true, .gate), (true, .center) | (true, .center), (true, .gate) => true
-  | (false, .bit j₁ p₁), (true, .bit j₂ p₂) | (true, .bit j₂ p₂), (false, .bit j₁ p₁) =>
-      decide (j₁ = j₂ ∧ p₁ = p₂)
-  | (false, .gate), (true, .center) | (true, .center), (false, .gate) => true
-  | (false, .center), (true, .gate) | (true, .gate), (false, .center) => true
-  | _, _ => false
+def achkAdj {b : Nat} (x y : Fin (2 ^ b) → Bool) (u v : ACHKVert b) : Bool :=
+  achkAdjDir x y u v || achkAdjDir x y v u
 
 /-- The `ACHK '16` sparse bit-gadget diameter graph as a `SimpleGraphSpec (achkVerts b)`. -/
 def achkDiamGraph (b : Nat) (x y : Fin (2 ^ b) → Bool) : SimpleGraphSpec (achkVerts b) :=
   graphOfEquiv (achkEquiv b) (achkAdj x y)
-    (fun u v => by
-      rcases u with ⟨s1, a1⟩; rcases v with ⟨s2, a2⟩
-      cases s1 <;> cases s2 <;> cases a1 <;> cases a2 <;> rfl)
+    (fun u v => Bool.or_comm _ _)
     (fun u => by rcases u with ⟨s, a⟩; cases s <;> cases a <;> rfl)
 
 /-- Explicit `(2 * b + 2)`-edge cut list of `achkDiamGraph b`. -/
@@ -1247,17 +1255,12 @@ theorem mem_achkCutEdges_iff {b : Nat} (u v : Fin (achkVerts b)) :
 
 /-- `achkCutEdges b` has no duplicate edges. -/
 theorem nodup_achkCutEdges (b : Nat) : (achkCutEdges b).Nodup := by
-  dsimp only [achkCutEdges]
-  rw [List.nodup_append]
-  refine ⟨?_, ?_, ?_⟩
-  · rw [List.nodup_flatMap]
-    refine ⟨fun j _ => ?_, ?_⟩
+  dsimp only [achkCutEdges]; rw [List.nodup_append]; refine ⟨?_, ?_, ?_⟩
+  · rw [List.nodup_flatMap]; refine ⟨fun j _ => ?_, (List.nodup_finRange b).imp fun {j₁ j₂} hne e he1 he2 => ?_⟩
     · simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, List.nodup_nil,
         and_true, Prod.mk.injEq, not_false_eq_true]
       rintro ⟨h, _⟩; cases (achkEquiv b).injective h
-    · refine (List.nodup_finRange b).imp fun {j₁ j₂} hne => ?_
-      intro e he1 he2
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at he1 he2
+    · simp only [List.mem_cons, List.not_mem_nil, or_false] at he1 he2
       rcases he1 with rfl | rfl <;> rcases he2 with h | h <;>
         · have h1 := (achkEquiv b).injective (Prod.mk.inj h).1
           injection h1 with _ h2; injection h2 with hj; exact hne hj
@@ -1265,10 +1268,9 @@ theorem nodup_achkCutEdges (b : Nat) : (achkCutEdges b).Nodup := by
       and_true, Prod.mk.injEq, not_false_eq_true]
     rintro ⟨h, _⟩; cases (achkEquiv b).injective h
   · intro a he1 b' he2 hab; subst hab
-    simp only [List.mem_flatMap, List.mem_finRange, true_and, List.mem_cons, List.not_mem_nil,
-      or_false] at he1 he2
+    simp only [List.mem_flatMap, List.mem_finRange, true_and, List.mem_cons, List.not_mem_nil, or_false] at he1 he2
     rcases he1 with ⟨j, rfl | rfl⟩ <;> rcases he2 with h | h <;>
-      · have h1 := (achkEquiv b).injective (Prod.mk.inj h).1; cases h1
+      · cases (achkEquiv b).injective (Prod.mk.inj h).1
 
 /-- `ACHK '16` sparse diameter `CutSplitInstance` with cut capacity `2 * b + 2`. -/
 def achkCutInstance (b : Nat) :
@@ -1285,32 +1287,23 @@ def achkCutInstance (b : Nat) :
   adjB y u v := (achkDiamGraph b (fun _ => false) y).adj u v
   adj_A_eq x y u v hu hv := by
     dsimp only [achkDiamGraph, graphOfEquiv]
-    rcases hu' : (achkEquiv b).symm u with ⟨su, au⟩
-    rcases hv' : (achkEquiv b).symm v with ⟨sv, av⟩
-    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv
-    cases au <;> cases av <;> rfl
+    rcases hu' : (achkEquiv b).symm u with ⟨su, au⟩; rcases hv' : (achkEquiv b).symm v with ⟨sv, av⟩
+    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv; rfl
   adj_B_eq x y u v hu hv := by
     dsimp only [achkDiamGraph, graphOfEquiv]
-    rcases hu' : (achkEquiv b).symm u with ⟨su, au⟩
-    rcases hv' : (achkEquiv b).symm v with ⟨sv, av⟩
-    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv
-    cases au <;> cases av <;> rfl
+    rcases hu' : (achkEquiv b).symm u with ⟨su, au⟩; rcases hv' : (achkEquiv b).symm v with ⟨sv, av⟩
+    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv; rfl
   adj_cut_iff x y u v hu hv := by
     rw [mem_achkCutEdges_iff]
     dsimp only [achkDiamGraph, graphOfEquiv]
     have hru : u = achkEquiv b ((achkEquiv b).symm u) := ((achkEquiv b).apply_symm_apply u).symm
     have hrv : v = achkEquiv b ((achkEquiv b).symm v) := ((achkEquiv b).apply_symm_apply v).symm
-    rcases hu' : (achkEquiv b).symm u with ⟨su, au⟩
-    rcases hv' : (achkEquiv b).symm v with ⟨sv, av⟩
+    rcases hu' : (achkEquiv b).symm u with ⟨su, au⟩; rcases hv' : (achkEquiv b).symm v with ⟨sv, av⟩
     rw [hu'] at hu hru; rw [hv'] at hv hrv; subst hu; subst hv
     conv_rhs => rw [hru, hrv]
     simp only [Equiv.apply_eq_iff_eq, Prod.mk.injEq, true_and]
-    cases au <;> cases av <;> simp [achkAdj]
-  inp _ _ _ := ()
-  inpA _ _ := ()
-  inpB _ _ := ()
-  inp_A_eq _ _ _ _ := rfl
-  inp_B_eq _ _ _ _ := rfl
+    cases au <;> cases av <;> simp [achkAdj, achkAdjDir]
+  inp _ _ _ := (); inpA _ _ := (); inpB _ _ := (); inp_A_eq _ _ _ _ := rfl; inp_B_eq _ _ _ _ := rfl
 
 /-- Helper: step-1/2/3 reachability via `ACHKVert` constructors. -/
 private theorem achkDist3_step1 {b : Nat} {x y : Fin (2 ^ b) → Bool} (u v : ACHKVert b)
@@ -1343,137 +1336,151 @@ private theorem achkDist3_step3 {b : Nat} {x y : Fin (2 ^ b) → Bool} (u w₁ w
       dsimp only [achkDiamGraph, graphOfEquiv]
       rw [(achkEquiv b).symm_apply_apply, (achkEquiv b).symm_apply_apply]; exact h3, rfl⟩⟩⟩
 
+private theorem achkDiam_forward {b : Nat} (x y : Fin (2 ^ b) → Bool)
+    (hdiam : GraphDiamLe (achkDiamGraph b x y) 3) :
+    ∀ i : Fin (2 ^ b), ¬ (x i = true ∧ y i = true) := by
+  intro i ⟨hx, hy⟩
+  have hdist := hdiam (achkEquiv b (false, .node i)) (achkEquiv b (true, .node i))
+  have hne : achkEquiv b (false, .node i) ≠ achkEquiv b (true, .node i) := by
+    intro h; cases (achkEquiv b).injective h
+  have hno1 : ∀ w, (achkDiamGraph b x y).adj (achkEquiv b (false, .node i)) w = true →
+      w ≠ achkEquiv b (true, .node i) := by
+    intro w hw heq; subst heq
+    dsimp only [achkDiamGraph, graphOfEquiv] at hw
+    rw [(achkEquiv b).symm_apply_apply, (achkEquiv b).symm_apply_apply] at hw; cases hw
+  have hno2 : ∀ w, (achkDiamGraph b x y).adj (achkEquiv b (false, .node i)) w = true →
+      (achkDiamGraph b x y).adj w (achkEquiv b (true, .node i)) = false := by
+    intro w hw; dsimp only [achkDiamGraph, graphOfEquiv] at hw ⊢
+    rw [(achkEquiv b).symm_apply_apply] at hw ⊢
+    rcases hw' : (achkEquiv b).symm w with ⟨sw, aw⟩; rw [hw'] at hw
+    cases sw <;> cases aw <;> first | rfl | cases hw
+  rcases hdist with ((h0 | ⟨w, hw, h0⟩) | ⟨w₁, hw1, h0 | ⟨w₂, hw2, h0⟩⟩) |
+      ⟨w₁, hw1, ((h0 | ⟨w₂, hw2, h0⟩) | ⟨w₂, hw2, h0 | ⟨w₃, hw3, h0⟩⟩)⟩
+  · exact hne h0
+  · exact hno1 w hw h0
+  · exact hno1 w₁ hw1 h0
+  · subst h0; have := hno2 w₁ hw1; rw [hw2] at this; cases this
+  · exact hno1 w₁ hw1 h0
+  · subst h0; have := hno2 w₁ hw1; rw [hw2] at this; cases this
+  · subst h0; have := hno2 w₁ hw1; rw [hw2] at this; cases this
+  · subst h0; dsimp only [achkDiamGraph, graphOfEquiv] at hw1 hw2 hw3
+    rw [(achkEquiv b).symm_apply_apply] at hw1 hw3
+    rcases hc1 : (achkEquiv b).symm w₁ with ⟨s1, a1⟩
+    rcases hc2 : (achkEquiv b).symm w₂ with ⟨s2, a2⟩
+    rw [hc1] at hw1 hw2; rw [hc2] at hw2 hw3
+    cases s1 <;> cases a1 <;> simp [achkAdj, achkAdjDir, achkAdjDirHalf] at hw1
+    · cases s2 <;> cases a2 <;> simp [achkAdj, achkAdjDir, achkAdjDirHalf] at hw2 <;>
+        simp [achkAdj, achkAdjDir] at hw3
+      rcases hw2 with ⟨rfl, rfl⟩; simp [achkAdjDirHalf, hw1] at hw3
+    · rw [hx] at hw1; cases hw1
+    · cases s2 <;> cases a2 <;> simp [achkAdj, achkAdjDir, achkAdjDirHalf] at hw2 <;>
+        simp [achkAdj, achkAdjDir] at hw3
+      simp [achkAdjDirHalf, hy] at hw3
+
+private theorem achkAdj_center_right {b : Nat} (x y : Fin (2 ^ b) → Bool)
+    (s : Bool) (a : ACHKHalf b) (ha : a ≠ .center) :
+    achkAdj x y (s, a) (s, .center) = true := by
+  cases s <;> cases a <;> first | exact absurd rfl ha | rfl
+
+private theorem achkAdj_center_left {b : Nat} (x y : Fin (2 ^ b) → Bool)
+    (s : Bool) (a : ACHKHalf b) (ha : a ≠ .center) :
+    achkAdj x y (s, .center) (s, a) = true := by
+  rw [achkAdj, Bool.or_comm]; exact achkAdj_center_right x y s a ha
+
+private theorem achkAdj_bit_cross {b : Nat} (x y : Fin (2 ^ b) → Bool)
+    (j : Fin b) (pol : Bool) :
+    achkAdj x y (false, .bit j pol) (true, .bit j pol) = true := by
+  simp [achkAdj, achkAdjDir]
+
+private theorem achkAdj_node_bit_false {b : Nat} (x y : Fin (2 ^ b) → Bool)
+    (i : Fin (2 ^ b)) (j : Fin b) :
+    achkAdj x y (false, .node i) (false, .bit j (i.val.testBit j.val)) = true := by
+  simp [achkAdj, achkAdjDir, achkAdjDirHalf]
+
+private theorem achkAdj_node_bit_true {b : Nat} (x y : Fin (2 ^ b) → Bool)
+    (i : Fin (2 ^ b)) (j : Fin b) (pol : Bool) (hp : (!(i.val.testBit j.val)) = pol) :
+    achkAdj x y (true, .bit j pol) (true, .node i) = true := by
+  simp [achkAdj, achkAdjDir, achkAdjDirHalf, hp]
+
+private theorem achkDiam_backward {b : Nat} (hb : 1 ≤ b) (x y : Fin (2 ^ b) → Bool)
+    (hdisj : ∀ i : Fin (2 ^ b), ¬ (x i = true ∧ y i = true)) :
+    GraphDiamLe (achkDiamGraph b x y) 3 := by
+  let j0 : Fin b := ⟨0, hb⟩
+  have hsame : ∀ (s : Bool) (a₁ a₂ : ACHKHalf b),
+      GraphDistLe (achkDiamGraph b x y) 3 (achkEquiv b (s, a₁)) (achkEquiv b (s, a₂)) := by
+    intro s a₁ a₂
+    by_cases h1 : a₁ = .center
+    · subst h1; by_cases h2 : a₂ = .center
+      · subst h2; exact graphDistLe_refl _ _ 3
+      · exact achkDist3_step1 _ _ (achkAdj_center_left x y s a₂ h2)
+    · by_cases h2 : a₂ = .center
+      · subst h2; exact achkDist3_step1 _ _ (achkAdj_center_right x y s a₁ h1)
+      · exact achkDist3_step2 _ (s, .center) _ (achkAdj_center_right x y s a₁ h1) (achkAdj_center_left x y s a₂ h2)
+  have hcross : ∀ (a₁ a₂ : ACHKHalf b),
+      GraphDistLe (achkDiamGraph b x y) 3 (achkEquiv b (false, a₁)) (achkEquiv b (true, a₂)) := by
+    intro a₁ a₂
+    cases a₁ with
+    | node i₁ =>
+        cases a₂ with
+        | node i₂ =>
+            by_cases heq : i₁ = i₂
+            · subst heq; by_cases hx : x i₁ = true
+              · have hyf : y i₁ = false := by cases h : y i₁ <;> first | rfl | exact absurd ⟨hx, h⟩ (hdisj i₁)
+                exact achkDist3_step3 (false, .node i₁) (false, .center) (true, .gate) (true, .node i₁)
+                  rfl rfl (by simp [achkAdj, achkAdjDir, achkAdjDirHalf, hyf])
+              · have hxf : x i₁ = false := by cases h : x i₁ <;> first | rfl | exact absurd h hx
+                exact achkDist3_step3 (false, .node i₁) (false, .gate) (true, .center) (true, .node i₁)
+                  (by simp [achkAdj, achkAdjDir, achkAdjDirHalf, hxf]) rfl rfl
+            · obtain ⟨r, hr⟩ := exists_testBit_ne heq
+              have hcomp : (!(i₂.val.testBit r.val)) = i₁.val.testBit r.val := by
+                cases h1 : i₁.val.testBit r.val <;> cases h2 : i₂.val.testBit r.val <;>
+                  first | rfl | exact absurd (h1.trans h2.symm) hr
+              exact achkDist3_step3 (false, .node i₁) (false, .bit r (i₁.val.testBit r.val))
+                (true, .bit r (i₁.val.testBit r.val)) (true, .node i₂) (achkAdj_node_bit_false x y i₁ r)
+                (achkAdj_bit_cross x y r _) (achkAdj_node_bit_true x y i₂ r _ hcomp)
+        | bit j pol =>
+            exact achkDist3_step3 (false, .node i₁) (false, .center) (false, .bit j pol)
+              (true, .bit j pol) rfl rfl (achkAdj_bit_cross x y j pol)
+        | gate => exact achkDist3_step2 _ (false, .center) (true, .gate) rfl rfl
+        | center =>
+            exact achkDist3_step3 (false, .node i₁) (false, .bit j0 (i₁.val.testBit j0.val))
+              (true, .bit j0 (i₁.val.testBit j0.val)) (true, .center)
+              (achkAdj_node_bit_false x y i₁ j0) (achkAdj_bit_cross x y j0 _) rfl
+    | bit j pol =>
+        by_cases h2 : a₂ = .center
+        · subst h2; exact achkDist3_step2 _ (true, .bit j pol) (true, .center) (achkAdj_bit_cross x y j pol) rfl
+        · exact achkDist3_step3 _ (true, .bit j pol) (true, .center) (true, a₂)
+            (achkAdj_bit_cross x y j pol) rfl (achkAdj_center_left x y true a₂ h2)
+    | gate =>
+        by_cases h2 : a₂ = .center
+        · subst h2; exact achkDist3_step1 (false, .gate) (true, .center) rfl
+        · exact achkDist3_step2 (false, .gate) (true, .center) (true, a₂) rfl (achkAdj_center_left x y true a₂ h2)
+    | center =>
+        cases a₂ with
+        | node i =>
+            exact achkDist3_step3 (false, .center) (false, .bit j0 (!(i.val.testBit j0.val)))
+              (true, .bit j0 (!(i.val.testBit j0.val))) (true, .node i)
+              rfl (achkAdj_bit_cross x y j0 _) (achkAdj_node_bit_true x y i j0 _ rfl)
+        | bit j pol =>
+            exact achkDist3_step2 (false, .center) (false, .bit j pol) (true, .bit j pol)
+              rfl (achkAdj_bit_cross x y j pol)
+        | gate => exact achkDist3_step1 (false, .center) (true, .gate) rfl
+        | center => exact achkDist3_step2 (false, .center) (true, .gate) (true, .center) rfl rfl
+  intro u v
+  rw [← (achkEquiv b).apply_symm_apply u, ← (achkEquiv b).apply_symm_apply v]
+  rcases (achkEquiv b).symm u with ⟨su, au⟩; rcases (achkEquiv b).symm v with ⟨sv, av⟩
+  cases su <;> cases sv
+  · exact hsame false au av
+  · exact hcross au av
+  · exact graphDistLe_symm _ (hcross av au)
+  · exact hsame true au av
+
 /-- **Exact `ACHK '16` Diameter Characterization (`achkDiamGraph_diamLe3_iff`):**
 For every `b ≥ 1`, `achkDiamGraph b x y` has diameter `≤ 3` if and only if `disjFn (2^b) x y = true`. -/
 theorem achkDiamGraph_diamLe3_iff {b : Nat} (hb : 1 ≤ b) (x y : Fin (2 ^ b) → Bool) :
     GraphDiamLe (achkDiamGraph b x y) 3 ↔ disjFn (2 ^ b) x y = true := by
   rw [disjFn_eq_true_iff]
-  let j0 : Fin b := ⟨0, hb⟩
-  constructor
-  · intro hdiam i ⟨hx, hy⟩
-    have hdist := hdiam (achkEquiv b (false, .node i)) (achkEquiv b (true, .node i))
-    have hne : achkEquiv b (false, .node i) ≠ achkEquiv b (true, .node i) := by
-      intro h; cases (achkEquiv b).injective h
-    have hno1 : ∀ w, (achkDiamGraph b x y).adj (achkEquiv b (false, .node i)) w = true →
-        w ≠ achkEquiv b (true, .node i) := by
-      intro w hw heq; subst heq
-      dsimp only [achkDiamGraph, graphOfEquiv] at hw
-      rw [(achkEquiv b).symm_apply_apply, (achkEquiv b).symm_apply_apply] at hw; cases hw
-    have hno2 : ∀ w, (achkDiamGraph b x y).adj (achkEquiv b (false, .node i)) w = true →
-        (achkDiamGraph b x y).adj w (achkEquiv b (true, .node i)) = false := by
-      intro w hw
-      dsimp only [achkDiamGraph, graphOfEquiv] at hw ⊢
-      rw [(achkEquiv b).symm_apply_apply] at hw ⊢
-      rcases hw' : (achkEquiv b).symm w with ⟨sw, aw⟩
-      rw [hw'] at hw
-      cases sw
-      · cases aw <;> rfl
-      · cases aw <;> cases hw
-    rcases hdist with ((h0 | ⟨w, hw, h0⟩) | ⟨w₁, hw1, h0 | ⟨w₂, hw2, h0⟩⟩) |
-        ⟨w₁, hw1, ((h0 | ⟨w₂, hw2, h0⟩) | ⟨w₂, hw2, h0 | ⟨w₃, hw3, h0⟩⟩)⟩
-    · exact hne h0
-    · exact hno1 w hw h0
-    · exact hno1 w₁ hw1 h0
-    · subst h0; have := hno2 w₁ hw1; rw [hw2] at this; cases this
-    · exact hno1 w₁ hw1 h0
-    · subst h0; have := hno2 w₁ hw1; rw [hw2] at this; cases this
-    · subst h0; have := hno2 w₁ hw1; rw [hw2] at this; cases this
-    · subst h0
-      dsimp only [achkDiamGraph, graphOfEquiv] at hw1 hw2 hw3
-      rw [(achkEquiv b).symm_apply_apply] at hw1 hw3
-      rcases hc1 : (achkEquiv b).symm w₁ with ⟨s1, a1⟩
-      rcases hc2 : (achkEquiv b).symm w₂ with ⟨s2, a2⟩
-      rw [hc1] at hw1 hw2; rw [hc2] at hw2 hw3
-      cases s1 <;> cases a1 <;> simp [achkAdj] at hw1
-      · rename_i j pol
-        cases s2 <;> cases a2 <;> simp [achkAdj] at hw2
-        · simp [achkAdj] at hw3
-        · simp [achkAdj] at hw3
-        · rcases hw2 with ⟨rfl, rfl⟩
-          simp [achkAdj, hw1] at hw3
-      · rw [hx] at hw1; cases hw1
-      · cases s2 <;> cases a2 <;> simp [achkAdj] at hw2
-        · simp [achkAdj] at hw3
-        · simp [achkAdj] at hw3
-        · simp [achkAdj] at hw3
-        · simp [achkAdj, hy] at hw3
-  · intro hdisj u v
-    -- Helper: same-side distance is `≤ 2` via `.center`; cross-side distance `false → true` is `≤ 3`.
-    have hsame : ∀ (s : Bool) (a₁ a₂ : ACHKHalf b),
-        GraphDistLe (achkDiamGraph b x y) 3 (achkEquiv b (s, a₁)) (achkEquiv b (s, a₂)) := by
-      intro s a₁ a₂
-      cases s <;> cases a₁ <;> cases a₂ <;>
-        first
-        | exact graphDistLe_refl _ _ 3
-        | exact achkDist3_step1 _ _ rfl
-        | exact achkDist3_step2 _ (false, .center) _ rfl rfl
-        | exact achkDist3_step2 _ (true, .center) _ rfl rfl
-    have hcross : ∀ (a₁ a₂ : ACHKHalf b),
-        GraphDistLe (achkDiamGraph b x y) 3 (achkEquiv b (false, a₁)) (achkEquiv b (true, a₂)) := by
-      intro a₁ a₂
-      cases a₁ <;> cases a₂
-      · rename_i i₁ i₂
-        by_cases heq : i₁ = i₂
-        · subst heq
-          by_cases hx : x i₁ = true
-          · have hyf : y i₁ = false := by
-              cases h : y i₁ with
-              | false => rfl
-              | true => exact absurd ⟨hx, h⟩ (hdisj i₁)
-            exact achkDist3_step3 (false, .node i₁) (false, .center) (true, .gate) (true, .node i₁)
-              rfl rfl (by simp [achkAdj, hyf])
-          · have hxf : x i₁ = false := by cases h : x i₁ <;> simp_all
-            exact achkDist3_step3 (false, .node i₁) (false, .gate) (true, .center) (true, .node i₁)
-              (by simp [achkAdj, hxf]) rfl rfl
-        · obtain ⟨r, hr⟩ := exists_testBit_ne heq
-          have hcomp : (!(i₂.val.testBit r.val)) = i₁.val.testBit r.val := by
-            cases h1 : i₁.val.testBit r.val <;> cases h2 : i₂.val.testBit r.val <;> simp_all
-          exact achkDist3_step3 (false, .node i₁) (false, .bit r (i₁.val.testBit r.val))
-            (true, .bit r (i₁.val.testBit r.val)) (true, .node i₂)
-            (by simp [achkAdj]) (by simp [achkAdj])
-            (by dsimp only [achkAdj]; cases h1 : i₁.val.testBit r.val <;>
-                cases h2 : i₂.val.testBit r.val <;> simp_all)
-      · rename_i i j pol
-        exact achkDist3_step3 (false, .node i) (false, .center) (false, .bit j pol) (true, .bit j pol)
-          rfl rfl (by simp [achkAdj])
-      · exact achkDist3_step2 _ (false, .center) (true, .gate) rfl rfl
-      · rename_i i
-        exact achkDist3_step3 (false, .node i) (false, .bit j0 (i.val.testBit j0.val))
-          (true, .bit j0 (i.val.testBit j0.val)) (true, .center)
-          (by simp [achkAdj]) (by simp [achkAdj]) rfl
-      · rename_i j pol i
-        exact achkDist3_step3 (false, .bit j pol) (true, .bit j pol) (true, .center) (true, .node i)
-          (by simp [achkAdj]) rfl rfl
-      · rename_i j₁ p₁ j₂ p₂
-        exact achkDist3_step3 (false, .bit j₁ p₁) (true, .bit j₁ p₁) (true, .center) (true, .bit j₂ p₂)
-          (by simp [achkAdj]) rfl rfl
-      · rename_i j pol
-        exact achkDist3_step3 (false, .bit j pol) (true, .bit j pol) (true, .center) (true, .gate)
-          (by simp [achkAdj]) rfl rfl
-      · rename_i j pol
-        exact achkDist3_step2 (false, .bit j pol) (true, .bit j pol) (true, .center)
-          (by simp [achkAdj]) rfl
-      · exact achkDist3_step2 (false, .gate) (true, .center) _ rfl rfl
-      · exact achkDist3_step2 (false, .gate) (true, .center) _ rfl rfl
-      · exact achkDist3_step2 (false, .gate) (true, .center) (true, .gate) rfl rfl
-      · exact achkDist3_step1 (false, .gate) (true, .center) rfl
-      · rename_i i
-        exact achkDist3_step3 (false, .center) (false, .bit j0 (!(i.val.testBit j0.val)))
-          (true, .bit j0 (!(i.val.testBit j0.val))) (true, .node i)
-          rfl (by simp [achkAdj]) (by simp [achkAdj])
-      · rename_i j pol
-        exact achkDist3_step2 (false, .center) (false, .bit j pol) (true, .bit j pol)
-          rfl (by simp [achkAdj])
-      · exact achkDist3_step1 (false, .center) (true, .gate) rfl
-      · exact achkDist3_step2 (false, .center) (true, .gate) (true, .center) rfl rfl
-    rw [← (achkEquiv b).apply_symm_apply u, ← (achkEquiv b).apply_symm_apply v]
-    rcases (achkEquiv b).symm u with ⟨su, au⟩
-    rcases (achkEquiv b).symm v with ⟨sv, av⟩
-    cases su <;> cases sv
-    · exact hsame false au av
-    · exact hcross au av
-    · exact graphDistLe_symm _ (hcross av au)
-    · exact hsame true au av
+  exact ⟨achkDiam_forward x y, achkDiam_backward hb x y⟩
 
 /-- **FHW '12 / ACHK '16 Unconditional Sparse Diameter `Ω(n / (B log n))` Lower Bound:**
 Any `r`-round `B`-bit public-coin `CONGEST` protocol deciding `diam ≤ 3` vs `≥ 4` on
@@ -1556,73 +1563,87 @@ def ckpSplitHalfEquiv (b : Nat) : CKPSplitHalf b ≃ Fin (ckpSplitHalf b) where
   toFun := ckpSplitHalfToFin
   invFun := ckpSplitHalfOfFin
   left_inv a := by
-    have hinj : Function.Injective (ckpSplitHalfToFin (b := b)) := by
-      intro x y h; have hv := congrArg Fin.val h
-      cases x <;> cases y <;> dsimp only [ckpSplitHalfToFin] at hv <;>
-        first
-        | exact congrArg _ (Fin.ext (by omega))
-        | omega
-        | (split_ifs at hv <;> first | omega | exact congrArg₂ _ (Fin.ext (by omega)) (by simp_all))
-    exact hinj (ckpSplitHalf_right_inv b (ckpSplitHalfToFin a))
+    cases a with
+    | c1 i => simp only [ckpSplitHalfToFin, ckpSplitHalfOfFin, i.isLt, ↓reduceDIte, Fin.eta]
+    | c2 j => have hj := j.isLt; dsimp only [ckpSplitHalfToFin, ckpSplitHalfOfFin]
+              rw [dite_eq_right (by omega), dite_eq_left (by omega)]
+              exact congrArg CKPSplitHalf.c2 (Fin.ext (by dsimp only; omega))
+    | f1 r p => have hr := r.isLt; have hp : (if p then 1 else 0) < 2 := by cases p <;> decide
+                dsimp only [ckpSplitHalfToFin, ckpSplitHalfOfFin]
+                rw [dite_eq_right (by omega), dite_eq_right (by omega), dite_eq_left (by omega)]
+                have hsub : 2 * 2 ^ b + 2 * r.val + (if p then 1 else 0) - 2 * 2 ^ b =
+                    2 * r.val + (if p then 1 else 0) := by omega
+                simp only [hsub, two_mul_add_ite_div2, two_mul_add_ite_mod2, Fin.eta]
+    | f2 r p => have hr := r.isLt; have hp : (if p then 1 else 0) < 2 := by cases p <;> decide
+                dsimp only [ckpSplitHalfToFin, ckpSplitHalfOfFin]
+                rw [dite_eq_right (by omega), dite_eq_right (by omega), dite_eq_right (by omega)]
+                have hsub : 2 * 2 ^ b + 2 * b + 2 * r.val + (if p then 1 else 0) - (2 * 2 ^ b + 2 * b) =
+                    2 * r.val + (if p then 1 else 0) := by omega
+                simp only [hsub, two_mul_add_ite_div2, two_mul_add_ite_mod2, Fin.eta]
   right_inv := ckpSplitHalf_right_inv b
 
 /-- Explicit bijection `CKPSplitVert b ≃ Fin (ckpSplitVerts b)`. -/
 def ckpSplitEquiv (b : Nat) : CKPSplitVert b ≃ Fin (ckpSplitVerts b) where
-  toFun p :=
-    let k := (ckpSplitHalfEquiv b p.2).val
+  toFun p := let k := (ckpSplitHalfEquiv b p.2).val
     if p.1 = false then ⟨k, by dsimp only [ckpSplitVerts]; have := (ckpSplitHalfEquiv b p.2).isLt; omega⟩
     else ⟨ckpSplitHalf b + k, by dsimp only [ckpSplitVerts]; have := (ckpSplitHalfEquiv b p.2).isLt; omega⟩
-  invFun v :=
-    if h : v.val < ckpSplitHalf b then (false, (ckpSplitHalfEquiv b).symm ⟨v.val, h⟩)
-    else (true, (ckpSplitHalfEquiv b).symm ⟨v.val - ckpSplitHalf b, by
-      have hv : v.val < 2 * ckpSplitHalf b := v.isLt; omega⟩)
+  invFun v := if h : v.val < ckpSplitHalf b then (false, (ckpSplitHalfEquiv b).symm ⟨v.val, h⟩)
+    else (true, (ckpSplitHalfEquiv b).symm
+      ⟨v.val - ckpSplitHalf b, by have := v.isLt; dsimp only [ckpSplitVerts] at *; omega⟩)
   left_inv p := by
-    rcases p with ⟨s, a⟩
-    cases s
+    rcases p with ⟨s, a⟩; cases s
     · simp only [↓reduceIte, (ckpSplitHalfEquiv b a).isLt, ↓reduceDIte, Fin.eta, Equiv.symm_apply_apply]
     · have hnot : ¬ (ckpSplitHalf b + (ckpSplitHalfEquiv b a).val < ckpSplitHalf b) := by omega
       simp only [Bool.true_eq_false, ↓reduceIte, hnot, ↓reduceDIte]
-      congr 1
-      have hsub : (⟨ckpSplitHalf b + (ckpSplitHalfEquiv b a).val - ckpSplitHalf b,
-          by have := (ckpSplitHalfEquiv b a).isLt; omega⟩ : Fin (ckpSplitHalf b)) =
-          ckpSplitHalfEquiv b a := Fin.ext (by dsimp only; omega)
+      congr 1; have hsub : (⟨ckpSplitHalf b + (ckpSplitHalfEquiv b a).val - ckpSplitHalf b,
+        by have := (ckpSplitHalfEquiv b a).isLt; omega⟩ : Fin (ckpSplitHalf b)) =
+        ckpSplitHalfEquiv b a := Fin.ext (by dsimp; omega)
       rw [hsub, (ckpSplitHalfEquiv b).symm_apply_apply]
   right_inv v := by
-    apply Fin.ext
-    by_cases h : v.val < ckpSplitHalf b
+    apply Fin.ext; by_cases h : v.val < ckpSplitHalf b
     · simp only [h, ↓reduceDIte, ↓reduceIte, Equiv.apply_symm_apply]
     · simp only [h, ↓reduceDIte, Bool.true_eq_false, ↓reduceIte, Equiv.apply_symm_apply]; omega
 
+private def ckpSplitAdjDirHalf {b : Nat} (z : Fin (2 ^ b * 2 ^ b) → Bool) (neg : Bool) :
+    CKPSplitHalf b → CKPSplitHalf b → Bool
+  | .c1 i, v => match v with
+    | .c1 i' => decide (i ≠ i')
+    | .c2 j => !z (pairIdx i j)
+    | .f1 r p => decide ((i.val.testBit r.val ^^ neg) = p)
+    | .f2 _ _ => false
+  | .c2 j, v => match v with
+    | .c2 j' => decide (j ≠ j')
+    | .f2 r p => decide ((j.val.testBit r.val ^^ neg) = p)
+    | _ => false
+  | .f1 _ _, _ => false
+  | .f2 _ _, _ => false
+
+private def ckpSplitAdjDir {b : Nat} (x y : Fin (2 ^ b * 2 ^ b) → Bool)
+    (u v : CKPSplitVert b) : Bool :=
+  match u.1 with
+  | false => match v.1 with
+    | false => ckpSplitAdjDirHalf x false u.2 v.2
+    | true => match u.2 with
+      | .f1 r₁ p₁ => match v.2 with | .f1 r₂ p₂ => decide (r₁ = r₂ ∧ p₁ = p₂) | _ => false
+      | .f2 r₁ p₁ => match v.2 with | .f2 r₂ p₂ => decide (r₁ = r₂ ∧ p₁ = p₂) | _ => false
+      | _ => false
+  | true => match v.1 with
+    | false => false
+    | true => ckpSplitAdjDirHalf y true u.2 v.2
+
 /-- Adjacency of `ckpSplitGraph b x y` (`4 * b` matching cut edges between `FA` and `FB`). -/
-def ckpSplitAdj {b : Nat} (x y : Fin (2 ^ b * 2 ^ b) → Bool) :
-    CKPSplitVert b → CKPSplitVert b → Bool
-  | (s₁, .c1 i), (s₂, .c1 i') => decide (s₁ = s₂ ∧ i ≠ i')
-  | (s₁, .c2 j), (s₂, .c2 j') => decide (s₁ = s₂ ∧ j ≠ j')
-  | (false, .c1 i), (false, .c2 j) | (false, .c2 j), (false, .c1 i) => !x (pairIdx i j)
-  | (true, .c1 i), (true, .c2 j) | (true, .c2 j), (true, .c1 i) => !y (pairIdx i j)
-  | (false, .c1 i), (false, .f1 r p) | (false, .f1 r p), (false, .c1 i) =>
-      decide (i.val.testBit r.val = p)
-  | (false, .c2 j), (false, .f2 r p) | (false, .f2 r p), (false, .c2 j) =>
-      decide (j.val.testBit r.val = p)
-  | (true, .c1 i), (true, .f1 r p) | (true, .f1 r p), (true, .c1 i) =>
-      decide (!(i.val.testBit r.val) = p)
-  | (true, .c2 j), (true, .f2 r p) | (true, .f2 r p), (true, .c2 j) =>
-      decide (!(j.val.testBit r.val) = p)
-  | (false, .f1 r₁ p₁), (true, .f1 r₂ p₂) | (true, .f1 r₂ p₂), (false, .f1 r₁ p₁) =>
-      decide (r₁ = r₂ ∧ p₁ = p₂)
-  | (false, .f2 r₁ p₁), (true, .f2 r₂ p₂) | (true, .f2 r₂ p₂), (false, .f2 r₁ p₁) =>
-      decide (r₁ = r₂ ∧ p₁ = p₂)
-  | _, _ => false
+def ckpSplitAdj {b : Nat} (x y : Fin (2 ^ b * 2 ^ b) → Bool)
+    (u v : CKPSplitVert b) : Bool :=
+  ckpSplitAdjDir x y u v || ckpSplitAdjDir x y v u
 
 /-- The `CKP '17` / `ACHKP '21` `4 log₂ k`-cut split-`C_4` graph as a `SimpleGraphSpec`. -/
 def ckpSplitGraph (b : Nat) (x y : Fin (2 ^ b * 2 ^ b) → Bool) :
     SimpleGraphSpec (ckpSplitVerts b) :=
   graphOfEquiv (ckpSplitEquiv b) (ckpSplitAdj x y)
-    (fun u v => by
-      rcases u with ⟨s₁, a₁⟩; rcases v with ⟨s₂, a₂⟩
-      cases s₁ <;> cases s₂ <;> cases a₁ <;> cases a₂ <;>
-        simp [ckpSplitAdj, ne_comm])
-    (fun u => by rcases u with ⟨s, a⟩; cases s <;> cases a <;> simp [ckpSplitAdj])
+    (fun u v => Bool.or_comm _ _)
+    (fun u => by
+      rcases u with ⟨s, a⟩
+      cases s <;> cases a <;> simp [ckpSplitAdj, ckpSplitAdjDir, ckpSplitAdjDirHalf])
 
 /-- Explicit `4 * b`-edge cut list of `ckpSplitGraph b`. -/
 def ckpSplitCutEdges (b : Nat) : List (Fin (ckpSplitVerts b) × Fin (ckpSplitVerts b)) :=
@@ -1665,11 +1686,8 @@ theorem mem_ckpSplitCutEdges_iff {b : Nat} (u v : Fin (ckpSplitVerts b)) :
 
 /-- `ckpSplitCutEdges b` has no duplicate edges. -/
 theorem nodup_ckpSplitCutEdges (b : Nat) : (ckpSplitCutEdges b).Nodup := by
-  dsimp only [ckpSplitCutEdges]
-  rw [List.nodup_append]
-  refine ⟨?_, ?_, ?_⟩
-  · rw [List.nodup_flatMap]
-    refine ⟨fun r _ => ?_, (List.nodup_finRange b).imp fun {r₁ r₂} hne e h1 h2 => ?_⟩
+  dsimp only [ckpSplitCutEdges]; rw [List.nodup_append]; refine ⟨?_, ?_, ?_⟩
+  · rw [List.nodup_flatMap]; refine ⟨fun r _ => ?_, (List.nodup_finRange b).imp fun {r₁ r₂} hne e h1 h2 => ?_⟩
     · simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, List.nodup_nil,
         and_true, Prod.mk.injEq, not_false_eq_true]
       rintro ⟨h, _⟩; cases (ckpSplitEquiv b).injective h
@@ -1677,8 +1695,7 @@ theorem nodup_ckpSplitCutEdges (b : Nat) : (ckpSplitCutEdges b).Nodup := by
       rcases h1 with rfl | rfl <;> rcases h2 with h | h <;>
         · have hi := (ckpSplitEquiv b).injective (Prod.mk.inj h).1
           injection hi with _ h2'; injection h2' with hr; exact hne hr
-  · rw [List.nodup_flatMap]
-    refine ⟨fun r _ => ?_, (List.nodup_finRange b).imp fun {r₁ r₂} hne e h1 h2 => ?_⟩
+  · rw [List.nodup_flatMap]; refine ⟨fun r _ => ?_, (List.nodup_finRange b).imp fun {r₁ r₂} hne e h1 h2 => ?_⟩
     · simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, List.nodup_nil,
         and_true, Prod.mk.injEq, not_false_eq_true]
       rintro ⟨h, _⟩; cases (ckpSplitEquiv b).injective h
@@ -1687,10 +1704,9 @@ theorem nodup_ckpSplitCutEdges (b : Nat) : (ckpSplitCutEdges b).Nodup := by
         · have hi := (ckpSplitEquiv b).injective (Prod.mk.inj h).1
           injection hi with _ h2'; injection h2' with hr; exact hne hr
   · intro a h1 b' h2 hab; subst hab
-    simp only [List.mem_flatMap, List.mem_finRange, true_and, List.mem_cons, List.not_mem_nil,
-      or_false] at h1 h2
+    simp only [List.mem_flatMap, List.mem_finRange, true_and, List.mem_cons, List.not_mem_nil, or_false] at h1 h2
     rcases h1 with ⟨r₁, rfl | rfl⟩ <;> rcases h2 with ⟨r₂, h | h⟩ <;>
-      · have hi := (ckpSplitEquiv b).injective (Prod.mk.inj h).1; cases hi
+      · cases (ckpSplitEquiv b).injective (Prod.mk.inj h).1
 
 /-- `CKP '17` / `ACHKP '21` `CutSplitInstance` with cut capacity `4 * b`. -/
 def ckpSplitCutInstance (b : Nat) :
@@ -1707,32 +1723,23 @@ def ckpSplitCutInstance (b : Nat) :
   adjB y u v := (ckpSplitGraph b (fun _ => false) y).adj u v
   adj_A_eq x y u v hu hv := by
     dsimp only [ckpSplitGraph, graphOfEquiv]
-    rcases hu' : (ckpSplitEquiv b).symm u with ⟨su, au⟩
-    rcases hv' : (ckpSplitEquiv b).symm v with ⟨sv, av⟩
-    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv
-    cases au <;> cases av <;> rfl
+    rcases hu' : (ckpSplitEquiv b).symm u with ⟨su, au⟩; rcases hv' : (ckpSplitEquiv b).symm v with ⟨sv, av⟩
+    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv; rfl
   adj_B_eq x y u v hu hv := by
     dsimp only [ckpSplitGraph, graphOfEquiv]
-    rcases hu' : (ckpSplitEquiv b).symm u with ⟨su, au⟩
-    rcases hv' : (ckpSplitEquiv b).symm v with ⟨sv, av⟩
-    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv
-    cases au <;> cases av <;> rfl
+    rcases hu' : (ckpSplitEquiv b).symm u with ⟨su, au⟩; rcases hv' : (ckpSplitEquiv b).symm v with ⟨sv, av⟩
+    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv; rfl
   adj_cut_iff x y u v hu hv := by
     rw [mem_ckpSplitCutEdges_iff]
     dsimp only [ckpSplitGraph, graphOfEquiv]
     have hru : u = ckpSplitEquiv b ((ckpSplitEquiv b).symm u) := ((ckpSplitEquiv b).apply_symm_apply u).symm
     have hrv : v = ckpSplitEquiv b ((ckpSplitEquiv b).symm v) := ((ckpSplitEquiv b).apply_symm_apply v).symm
-    rcases hu' : (ckpSplitEquiv b).symm u with ⟨su, au⟩
-    rcases hv' : (ckpSplitEquiv b).symm v with ⟨sv, av⟩
+    rcases hu' : (ckpSplitEquiv b).symm u with ⟨su, au⟩; rcases hv' : (ckpSplitEquiv b).symm v with ⟨sv, av⟩
     rw [hu'] at hu hru; rw [hv'] at hv hrv; subst hu; subst hv
     conv_rhs => rw [hru, hrv]
     simp only [Equiv.apply_eq_iff_eq, Prod.mk.injEq, true_and]
-    cases au <;> cases av <;> simp [ckpSplitAdj]
-  inp _ _ _ := ()
-  inpA _ _ := ()
-  inpB _ _ := ()
-  inp_A_eq _ _ _ _ := rfl
-  inp_B_eq _ _ _ _ := rfl
+    cases au <;> cases av <;> simp [ckpSplitAdj, ckpSplitAdjDir]
+  inp _ _ _ := (); inpA _ _ := (); inpB _ _ := (); inp_A_eq _ _ _ _ := rfl; inp_B_eq _ _ _ _ := rfl
 
 /-- Helper assigning each `CKPSplitVert b` its clique index in `Fin (4 + 4 * b)`. -/
 def ckpSplitCliqueIdAux {b : Nat} : CKPSplitVert b → Fin (4 + 4 * b)
@@ -1753,12 +1760,52 @@ def ckpSplitCliqueIdAux {b : Nat} : CKPSplitVert b → Fin (4 + 4 * b)
 def ckpSplitCliqueId {b : Nat} (v : Fin (ckpSplitVerts b)) : Fin (4 + 4 * b) :=
   ckpSplitCliqueIdAux ((ckpSplitEquiv b).symm v)
 
-/-- Helper recovering `(r₁ = r₂ ∧ p₁ = p₂)` from equality of `2 * r + (if p then 1 else 0)`. -/
 private theorem bitSlot_inj {b : Nat} {r₁ r₂ : Fin b} {p₁ p₂ : Bool}
     (h : 2 * r₁.val + (if p₁ then 1 else 0) = 2 * r₂.val + (if p₂ then 1 else 0)) :
     r₁ = r₂ ∧ p₁ = p₂ :=
   ⟨Fin.ext (by cases p₁ <;> cases p₂ <;> simp only [↓reduceIte, Bool.false_eq_true] at h <;> omega),
    by cases p₁ <;> cases p₂ <;> simp only [↓reduceIte, Bool.false_eq_true] at h <;> first | rfl | omega⟩
+
+private theorem ckpSplit_bitSlot_lt {b : Nat} (r : Fin b) (p : Bool) :
+    2 * r.val + (if p then 1 else 0) < 2 * b := by
+  have := r.isLt; cases p <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
+
+private theorem ckpSplit_cid_lt4 {b : Nat} (v : CKPSplitVert b) {n : Nat}
+    (h : (ckpSplitCliqueIdAux v).val = n) :
+    (n = 0 → ∃ i, v = (false, .c1 i)) ∧ (n = 1 → ∃ j, v = (false, .c2 j)) ∧
+    (n = 2 → ∃ i, v = (true, .c1 i)) ∧ (n = 3 → ∃ j, v = (true, .c2 j)) := by
+  rcases v with ⟨s, a⟩; cases s <;> cases a <;> dsimp only [ckpSplitCliqueIdAux] at h <;>
+    refine ⟨?_, ?_, ?_, ?_⟩ <;> intro heq <;> first | omega | exact ⟨_, rfl⟩
+
+private theorem ckpSplit_cid_f1 {b : Nat} (v : CKPSplitVert b) (r : Fin b) (p : Bool)
+    (h : (ckpSplitCliqueIdAux v).val = 4 + 2 * r.val + (if p then 1 else 0)) :
+    v = (false, .f1 r p) ∨ v = (true, .f1 r p) := by
+  have hr := ckpSplit_bitSlot_lt r p
+  rcases v with ⟨s, a⟩; cases s <;> cases a <;> dsimp only [ckpSplitCliqueIdAux] at h
+  case false.f1 r' q =>
+    obtain ⟨rfl, rfl⟩ := bitSlot_inj (r₁ := r') (r₂ := r) (p₁ := q) (p₂ := p) (by omega)
+    exact Or.inl rfl
+  case true.f1 r' q =>
+    obtain ⟨rfl, rfl⟩ := bitSlot_inj (r₁ := r') (r₂ := r) (p₁ := q) (p₂ := p) (by omega)
+    exact Or.inr rfl
+  case false.f2 r' q | true.f2 r' q =>
+    have := ckpSplit_bitSlot_lt r' q; omega
+  all_goals omega
+
+private theorem ckpSplit_cid_f2 {b : Nat} (v : CKPSplitVert b) (r : Fin b) (p : Bool)
+    (h : (ckpSplitCliqueIdAux v).val = 4 + 2 * b + 2 * r.val + (if p then 1 else 0)) :
+    v = (false, .f2 r p) ∨ v = (true, .f2 r p) := by
+  have hr := ckpSplit_bitSlot_lt r p
+  rcases v with ⟨s, a⟩; cases s <;> cases a <;> dsimp only [ckpSplitCliqueIdAux] at h
+  case false.f2 r' q =>
+    obtain ⟨rfl, rfl⟩ := bitSlot_inj (r₁ := r') (r₂ := r) (p₁ := q) (p₂ := p) (by omega)
+    exact Or.inl rfl
+  case true.f2 r' q =>
+    obtain ⟨rfl, rfl⟩ := bitSlot_inj (r₁ := r') (r₂ := r) (p₁ := q) (p₂ := p) (by omega)
+    exact Or.inr rfl
+  case false.f1 r' q | true.f1 r' q =>
+    have := ckpSplit_bitSlot_lt r' q; omega
+  all_goals omega
 
 /-- Distinct vertices in the same `ckpSplitCliqueId` clique are adjacent in `ckpSplitGraph b x y`. -/
 theorem ckpSplitCliqueId_adj {b : Nat} (x y : Fin (2 ^ b * 2 ^ b) → Bool)
@@ -1772,195 +1819,149 @@ theorem ckpSplitCliqueId_adj {b : Nat} (x y : Fin (2 ^ b * 2 ^ b) → Bool)
   rcases cv : (ckpSplitEquiv b).symm v with ⟨sv, av⟩
   rw [cu, cv] at hcid hne'
   have hv := congrArg Fin.val hcid
-  have hbit : ∀ {r : Fin b} {p : Bool}, 2 * r.val + (if p then 1 else 0) < 2 * b := fun {r p} => by
-    have := r.isLt; cases p <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
-  cases su <;> cases sv <;> cases au <;> cases av <;> simp only [ckpSplitCliqueIdAux] at hv
-  all_goals
-    first
-    | omega
-    | (rename_i r p; have := @hbit r p; omega)
-    | (rename_i _ r p; have := @hbit r p; omega)
-    | (rename_i r₁ p₁ r₂ p₂; have := @hbit r₁ p₁; have := @hbit r₂ p₂; omega)
-    | (simp [ckpSplitAdj]; intro h; subst h; exact hne' rfl)
-    | (rename_i r₁ p₁ r₂ p₂; obtain ⟨rfl, rfl⟩ := bitSlot_inj (r₁ := r₁) (r₂ := r₂) (p₁ := p₁) (p₂ := p₂) (by omega);
-       first | exact absurd rfl hne' | simp [ckpSplitAdj])
+  cases su <;> cases au <;> dsimp only [ckpSplitCliqueIdAux] at hv
+  · obtain ⟨i', hi'⟩ := (ckpSplit_cid_lt4 (sv, av) hv.symm).1 rfl; rw [hi'] at hne' ⊢
+    rw [ckpSplitAdj, Bool.or_eq_true]; left; exact decide_eq_true_iff.mpr fun h => hne' (h ▸ rfl)
+  · obtain ⟨j', hj'⟩ := (ckpSplit_cid_lt4 (sv, av) hv.symm).2.1 rfl; rw [hj'] at hne' ⊢
+    rw [ckpSplitAdj, Bool.or_eq_true]; left; exact decide_eq_true_iff.mpr fun h => hne' (h ▸ rfl)
+  · rename_i r p; rcases ckpSplit_cid_f1 (sv, av) r p hv.symm with hf | hf <;> rw [hf] at hne' ⊢ <;>
+      first | exact absurd rfl hne' | simp [ckpSplitAdj, ckpSplitAdjDir]
+  · rename_i r p; rcases ckpSplit_cid_f2 (sv, av) r p hv.symm with hf | hf <;> rw [hf] at hne' ⊢ <;>
+      first | exact absurd rfl hne' | simp [ckpSplitAdj, ckpSplitAdjDir]
+  · obtain ⟨i', hi'⟩ := (ckpSplit_cid_lt4 (sv, av) hv.symm).2.2.1 rfl; rw [hi'] at hne' ⊢
+    rw [ckpSplitAdj, Bool.or_eq_true]; left; exact decide_eq_true_iff.mpr fun h => hne' (h ▸ rfl)
+  · obtain ⟨j', hj'⟩ := (ckpSplit_cid_lt4 (sv, av) hv.symm).2.2.2 rfl; rw [hj'] at hne' ⊢
+    rw [ckpSplitAdj, Bool.or_eq_true]; left; exact decide_eq_true_iff.mpr fun h => hne' (h ▸ rfl)
+  · rename_i r p; rcases ckpSplit_cid_f1 (sv, av) r p hv.symm with hf | hf <;> rw [hf] at hne' ⊢ <;>
+      first | exact absurd rfl hne' | simp [ckpSplitAdj, ckpSplitAdjDir]
+  · rename_i r p; rcases ckpSplit_cid_f2 (sv, av) r p hv.symm with hf | hf <;> rw [hf] at hne' ⊢ <;>
+      first | exact absurd rfl hne' | simp [ckpSplitAdj, ckpSplitAdjDir]
+
+private theorem ckpSplit_forward (b : Nat) (x y : Fin (2 ^ b * 2 ^ b) → Bool)
+    (h : HasIndSet (ckpSplitGraph b x y) (4 + 4 * b)) :
+    ∃ i j : Fin (2 ^ b), x (pairIdx i j) = true ∧ y (pairIdx i j) = true := by
+  obtain ⟨S, hcard, hind⟩ := h
+  have hinj : Set.InjOn ckpSplitCliqueId (S : Set (Fin (ckpSplitVerts b))) := by
+    intro u hu v hv hcid; by_contra hne
+    have := ckpSplitCliqueId_adj x y hne hcid; have hno := hind u hu v hv; rw [this] at hno; cases hno
+  have himg : S.image ckpSplitCliqueId = Finset.univ :=
+    Finset.eq_univ_of_card _ (by rw [Finset.card_image_of_injOn hinj, hcard, Fintype.card_fin])
+  have hhit : ∀ c : Fin (4 + 4 * b), ∃ v ∈ S, ckpSplitCliqueId v = c := fun c =>
+    Finset.mem_image.mp (himg ▸ Finset.mem_univ c)
+  obtain ⟨va1, hva1, hca1⟩ := hhit ⟨0, by omega⟩; obtain ⟨va2, hva2, hca2⟩ := hhit ⟨1, by omega⟩
+  obtain ⟨vb1, hvb1, hcb1⟩ := hhit ⟨2, by omega⟩; obtain ⟨vb2, hvb2, hcb2⟩ := hhit ⟨3, by omega⟩
+  obtain ⟨i, hi⟩ := (ckpSplit_cid_lt4 _ (congrArg Fin.val hca1)).1 rfl
+  obtain ⟨j, hj⟩ := (ckpSplit_cid_lt4 _ (congrArg Fin.val hca2)).2.1 rfl
+  obtain ⟨i', hi'⟩ := (ckpSplit_cid_lt4 _ (congrArg Fin.val hcb1)).2.2.1 rfl
+  obtain ⟨j', hj'⟩ := (ckpSplit_cid_lt4 _ (congrArg Fin.val hcb2)).2.2.2 rfl
+  have hii' : i = i' := by
+    by_contra hne; obtain ⟨r, hr⟩ := exists_testBit_ne hne
+    let p := i.val.testBit r.val
+    obtain ⟨vf, hvf, hcf⟩ := hhit ⟨4 + 2 * r.val + (if p then 1 else 0), by have := ckpSplit_bitSlot_lt r p; omega⟩
+    rcases ckpSplit_cid_f1 _ r p (congrArg Fin.val hcf) with hf | hf
+    · have hno := hind va1 hva1 vf hvf; dsimp only [ckpSplitGraph, graphOfEquiv] at hno
+      rw [hi, hf] at hno; simp [ckpSplitAdj, ckpSplitAdjDir, ckpSplitAdjDirHalf, p] at hno
+    · have hno := hind vb1 hvb1 vf hvf; dsimp only [ckpSplitGraph, graphOfEquiv] at hno
+      have hne' : i'.val.testBit r.val ≠ p := Ne.symm hr
+      rw [hi', hf] at hno; simp [ckpSplitAdj, ckpSplitAdjDir, ckpSplitAdjDirHalf, hne'] at hno
+  have hjj' : j = j' := by
+    by_contra hne; obtain ⟨r, hr⟩ := exists_testBit_ne hne
+    let p := j.val.testBit r.val
+    obtain ⟨vf, hvf, hcf⟩ :=
+      hhit ⟨4 + 2 * b + 2 * r.val + (if p then 1 else 0), by have := ckpSplit_bitSlot_lt r p; omega⟩
+    rcases ckpSplit_cid_f2 _ r p (congrArg Fin.val hcf) with hf | hf
+    · have hno := hind va2 hva2 vf hvf; dsimp only [ckpSplitGraph, graphOfEquiv] at hno
+      rw [hj, hf] at hno; simp [ckpSplitAdj, ckpSplitAdjDir, ckpSplitAdjDirHalf, p] at hno
+    · have hno := hind vb2 hvb2 vf hvf; dsimp only [ckpSplitGraph, graphOfEquiv] at hno
+      have hne' : j'.val.testBit r.val ≠ p := Ne.symm hr
+      rw [hj', hf] at hno; simp [ckpSplitAdj, ckpSplitAdjDir, ckpSplitAdjDirHalf, hne'] at hno
+  subst hii'; subst hjj'
+  refine ⟨i, j, ?_, ?_⟩
+  · have hno := hind va1 hva1 va2 hva2; dsimp only [ckpSplitGraph, graphOfEquiv] at hno
+    rw [hi, hj] at hno; simp [ckpSplitAdj, ckpSplitAdjDir, ckpSplitAdjDirHalf] at hno; exact hno
+  · have hno := hind vb1 hvb1 vb2 hvb2; dsimp only [ckpSplitGraph, graphOfEquiv] at hno
+    rw [hi', hj'] at hno; simp [ckpSplitAdj, ckpSplitAdjDir, ckpSplitAdjDirHalf] at hno; exact hno
+
+private theorem ckpSplit_backward (b : Nat) (x y : Fin (2 ^ b * 2 ^ b) → Bool)
+    (h : ∃ i j : Fin (2 ^ b), x (pairIdx i j) = true ∧ y (pairIdx i j) = true) :
+    HasIndSet (ckpSplitGraph b x y) (4 + 4 * b) := by
+  obtain ⟨i, j, hx, hy⟩ := h
+  let pick : Fin (4 + 4 * b) → Fin (ckpSplitVerts b) := fun c =>
+    if _ : c.val = 0 then ckpSplitEquiv b (false, .c1 i)
+    else if _ : c.val = 1 then ckpSplitEquiv b (false, .c2 j)
+    else if _ : c.val = 2 then ckpSplitEquiv b (true, .c1 i)
+    else if _ : c.val = 3 then ckpSplitEquiv b (true, .c2 j)
+    else if _ : c.val < 4 + 2 * b then
+      let r : Fin b := ⟨(c.val - 4) / 2, by omega⟩; let p : Bool := decide ((c.val - 4) % 2 = 1)
+      if i.val.testBit r.val = p then ckpSplitEquiv b (true, .f1 r p) else ckpSplitEquiv b (false, .f1 r p)
+    else
+      let r : Fin b := ⟨(c.val - (4 + 2 * b)) / 2, by have := c.isLt; omega⟩
+      let p : Bool := decide ((c.val - (4 + 2 * b)) % 2 = 1)
+      if j.val.testBit r.val = p then ckpSplitEquiv b (true, .f2 r p) else ckpSplitEquiv b (false, .f2 r p)
+  have hcid_pick : ∀ c : Fin (4 + 4 * b), ckpSplitCliqueId (pick c) = c := by
+    intro c; apply Fin.ext; dsimp only [pick, ckpSplitCliqueId]
+    split_ifs <;> rw [(ckpSplitEquiv b).symm_apply_apply] <;> dsimp only [ckpSplitCliqueIdAux]
+    all_goals (first
+      | omega
+      | (by_cases hm : (c.val - 4) % 2 = 1 <;>
+          simp only [hm, decide_true, decide_false, ↓reduceIte, Bool.false_eq_true] <;> omega)
+      | (by_cases hm : (c.val - (4 + 2 * b)) % 2 = 1 <;>
+          simp only [hm, decide_true, decide_false, ↓reduceIte, Bool.false_eq_true] <;> omega))
+  have hpinj : Function.Injective pick := fun c₁ c₂ h => by
+    have := congrArg ckpSplitCliqueId h; rwa [hcid_pick c₁, hcid_pick c₂] at this
+  let inPick : CKPSplitVert b → Prop
+    | (false, .c1 i') => i' = i | (false, .c2 j') => j' = j
+    | (true, .c1 i') => i' = i | (true, .c2 j') => j' = j
+    | (true, .f1 r p) => i.val.testBit r.val = p | (false, .f1 r p) => i.val.testBit r.val ≠ p
+    | (true, .f2 r p) => j.val.testBit r.val = p | (false, .f2 r p) => j.val.testBit r.val ≠ p
+  have hpick_in : ∀ c : Fin (4 + 4 * b), inPick ((ckpSplitEquiv b).symm (pick c)) := by
+    intro c; dsimp only [pick]
+    split_ifs with h0 h1 h2 h3 h4 ht1 ht2 <;>
+      (rw [(ckpSplitEquiv b).symm_apply_apply]; try (dsimp only [inPick]; first | exact ht1 | exact ht2))
+  have hdir_ind : ∀ u v : CKPSplitVert b, inPick u → inPick v → ckpSplitAdjDir x y u v = false := by
+    rintro ⟨s₁, a₁⟩ ⟨s₂, a₂⟩ h1 h2
+    dsimp only [inPick] at h1 h2
+    cases s₁ <;> cases a₁ <;> cases s₂ <;> dsimp only [ckpSplitAdjDir, ckpSplitAdjDirHalf] <;>
+      try exact rfl
+    · cases a₂ with
+      | c1 _ => subst h1; subst h2; simp
+      | c2 _ => subst h1; subst h2; simp [hx]
+      | f1 _ _ => subst h1; exact decide_eq_false (by simpa using h2)
+      | f2 _ _ => rfl
+    · cases a₂ with
+      | c2 _ => subst h1; subst h2; simp
+      | f2 _ _ => subst h1; exact decide_eq_false (by simpa using h2)
+      | _ => rfl
+    · cases a₂ with
+      | f1 _ _ => exact decide_eq_false fun ⟨hr, hp⟩ => by subst hr; subst hp; exact h1 h2
+      | _ => rfl
+    · cases a₂ with
+      | f2 _ _ => exact decide_eq_false fun ⟨hr, hp⟩ => by subst hr; subst hp; exact h1 h2
+      | _ => rfl
+    · cases a₂ with
+      | c1 _ => subst h1; subst h2; simp
+      | c2 _ => subst h1; subst h2; simp [hy]
+      | f1 _ p => subst h1; dsimp only [ckpSplitAdjDirHalf]; rw [h2]; cases p <;> rfl
+      | f2 _ _ => rfl
+    · cases a₂ with
+      | c2 _ => subst h1; subst h2; simp
+      | f2 _ p => subst h1; dsimp only [ckpSplitAdjDirHalf]; rw [h2]; cases p <;> rfl
+      | _ => rfl
+  refine ⟨Finset.univ.image pick,
+    by rw [Finset.card_image_of_injective _ hpinj, Finset.card_univ, Fintype.card_fin], ?_⟩
+  intro u hu v hv
+  obtain ⟨c₁, -, rfl⟩ := Finset.mem_image.mp hu
+  obtain ⟨c₂, -, rfl⟩ := Finset.mem_image.mp hv
+  dsimp only [ckpSplitGraph, graphOfEquiv, ckpSplitAdj]
+  rw [Bool.or_eq_false_iff]
+  exact ⟨hdir_ind _ _ (hpick_in c₁) (hpick_in c₂), hdir_ind _ _ (hpick_in c₂) (hpick_in c₁)⟩
 
 /-- **Exact `CKP '17` / `ACHKP '21` `MaxIS` Equivalence (`ckpSplitGraph_hasIndSet_iff`):**
 `ckpSplitGraph b x y` has an independent set of size `4 + 4 * b` iff `intersectFn (2^b * 2^b) x y = true`. -/
 theorem ckpSplitGraph_hasIndSet_iff (b : Nat) (x y : Fin (2 ^ b * 2 ^ b) → Bool) :
     HasIndSet (ckpSplitGraph b x y) (4 + 4 * b) ↔ intersectFn (2 ^ b * 2 ^ b) x y = true := by
   rw [intersectFn_pair_eq_true_iff (Nat.two_pow_pos b)]
-  constructor
-  · rintro ⟨S, hcard, hind⟩
-    have hinj : Set.InjOn ckpSplitCliqueId (S : Set (Fin (ckpSplitVerts b))) := by
-      intro u hu v hv hcid; by_contra hne
-      have := ckpSplitCliqueId_adj x y hne hcid; have hno := hind u hu v hv; rw [this] at hno; cases hno
-    have himg : S.image ckpSplitCliqueId = Finset.univ :=
-      Finset.eq_univ_of_card _ (by rw [Finset.card_image_of_injOn hinj, hcard, Fintype.card_fin])
-    have hhit : ∀ c : Fin (4 + 4 * b), ∃ v ∈ S, ckpSplitCliqueId v = c := fun c =>
-      Finset.mem_image.mp (himg ▸ Finset.mem_univ c)
-    obtain ⟨va1, hva1, hca1⟩ := hhit ⟨0, by omega⟩
-    obtain ⟨va2, hva2, hca2⟩ := hhit ⟨1, by omega⟩
-    obtain ⟨vb1, hvb1, hcb1⟩ := hhit ⟨2, by omega⟩
-    obtain ⟨vb2, hvb2, hcb2⟩ := hhit ⟨3, by omega⟩
-    have ex_c : ∀ (v : Fin (ckpSplitVerts b)) (idx : Nat) (hidx : idx < 4 + 4 * b),
-        ckpSplitCliqueId v = ⟨idx, hidx⟩ →
-        (idx = 0 → ∃ i, (ckpSplitEquiv b).symm v = (false, .c1 i)) ∧
-        (idx = 1 → ∃ j, (ckpSplitEquiv b).symm v = (false, .c2 j)) ∧
-        (idx = 2 → ∃ i, (ckpSplitEquiv b).symm v = (true, .c1 i)) ∧
-        (idx = 3 → ∃ j, (ckpSplitEquiv b).symm v = (true, .c2 j)) := by
-      intro v idx _ hc
-      dsimp only [ckpSplitCliqueId] at hc
-      have hv := congrArg Fin.val hc
-      rcases h : (ckpSplitEquiv b).symm v with ⟨s, a⟩
-      rw [h] at hv
-      cases s <;> cases a <;> dsimp only [ckpSplitCliqueIdAux] at hv <;> refine ⟨?_, ?_, ?_, ?_⟩ <;>
-        intro heq <;> first | omega | exact ⟨_, rfl⟩
-    obtain ⟨i, hi⟩ := (ex_c va1 0 _ hca1).1 rfl
-    obtain ⟨j, hj⟩ := (ex_c va2 1 _ hca2).2.1 rfl
-    obtain ⟨i', hi'⟩ := (ex_c vb1 2 _ hcb1).2.2.1 rfl
-    obtain ⟨j', hj'⟩ := (ex_c vb2 3 _ hcb2).2.2.2 rfl
-    have hbit : ∀ {r' : Fin b} {q : Bool}, 2 * r'.val + (if q then 1 else 0) < 2 * b := fun {r' q} => by
-      have := r'.isLt; cases q <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
-    have hii' : i = i' := by
-      by_contra hne
-      obtain ⟨r, hr⟩ := exists_testBit_ne hne
-      let p := i.val.testBit r.val
-      obtain ⟨vf, hvf, hcf⟩ := hhit ⟨4 + 2 * r.val + (if p then 1 else 0), by have := @hbit r p; omega⟩
-      dsimp only [ckpSplitCliqueId] at hcf; have hfv := congrArg Fin.val hcf
-      rcases h : (ckpSplitEquiv b).symm vf with ⟨sf, af⟩; rw [h] at hfv
-      cases sf <;> cases af <;> simp only [ckpSplitCliqueIdAux] at hfv
-      all_goals
-        first
-        | (have := @hbit r p; omega)
-        | (rename_i r' q
-           obtain ⟨hr_eq, hp_eq⟩ := bitSlot_inj (r₁ := r') (r₂ := r) (p₁ := q) (p₂ := p) (by omega)
-           subst hr_eq
-           first
-           | (have hno := hind va1 hva1 vf hvf; dsimp only [ckpSplitGraph, graphOfEquiv] at hno
-              rw [hi, h] at hno; simp only [ckpSplitAdj, hp_eq, p, decide_true] at hno
-              exact Bool.noConfusion hno)
-           | (have hno := hind vb1 hvb1 vf hvf; dsimp only [ckpSplitGraph, graphOfEquiv] at hno
-              rw [hi', h] at hno
-              have hne' : i'.val.testBit r'.val ≠ p := Ne.symm hr
-              simp [ckpSplitAdj, hp_eq, hne'] at hno))
-    have hjj' : j = j' := by
-      by_contra hne
-      obtain ⟨r, hr⟩ := exists_testBit_ne hne
-      let p := j.val.testBit r.val
-      obtain ⟨vf, hvf, hcf⟩ := hhit ⟨4 + 2 * b + 2 * r.val + (if p then 1 else 0), by have := @hbit r p; omega⟩
-      dsimp only [ckpSplitCliqueId] at hcf; have hfv := congrArg Fin.val hcf
-      rcases h : (ckpSplitEquiv b).symm vf with ⟨sf, af⟩; rw [h] at hfv
-      cases sf <;> cases af <;> simp only [ckpSplitCliqueIdAux] at hfv
-      all_goals
-        first
-        | (have := @hbit r p; omega)
-        | (rename_i r' q; have := @hbit r' q; omega)
-        | (rename_i r' q
-           obtain ⟨hr_eq, hp_eq⟩ := bitSlot_inj (r₁ := r') (r₂ := r) (p₁ := q) (p₂ := p) (by omega)
-           subst hr_eq
-           first
-           | (have hno := hind va2 hva2 vf hvf; dsimp only [ckpSplitGraph, graphOfEquiv] at hno
-              rw [hj, h] at hno; simp only [ckpSplitAdj, hp_eq, p, decide_true] at hno
-              exact Bool.noConfusion hno)
-           | (have hno := hind vb2 hvb2 vf hvf; dsimp only [ckpSplitGraph, graphOfEquiv] at hno
-              rw [hj', h] at hno
-              have hne' : j'.val.testBit r'.val ≠ p := Ne.symm hr
-              simp [ckpSplitAdj, hp_eq, hne'] at hno))
-    subst hii'; subst hjj'
-    refine ⟨i, j, ?_, ?_⟩
-    · have hno := hind va1 hva1 va2 hva2
-      dsimp only [ckpSplitGraph, graphOfEquiv] at hno
-      rw [hi, hj] at hno; simp [ckpSplitAdj] at hno; exact hno
-    · have hno := hind vb1 hvb1 vb2 hvb2
-      dsimp only [ckpSplitGraph, graphOfEquiv] at hno
-      rw [hi', hj'] at hno; simp [ckpSplitAdj] at hno; exact hno
-  · rintro ⟨i, j, hx, hy⟩
-    let pick : Fin (4 + 4 * b) → Fin (ckpSplitVerts b) := fun c =>
-      if h0 : c.val = 0 then ckpSplitEquiv b (false, .c1 i)
-      else if h1 : c.val = 1 then ckpSplitEquiv b (false, .c2 j)
-      else if h2 : c.val = 2 then ckpSplitEquiv b (true, .c1 i)
-      else if h3 : c.val = 3 then ckpSplitEquiv b (true, .c2 j)
-      else if h4 : c.val < 4 + 2 * b then
-        let r : Fin b := ⟨(c.val - 4) / 2, by omega⟩
-        let p : Bool := decide ((c.val - 4) % 2 = 1)
-        if i.val.testBit r.val = p then ckpSplitEquiv b (true, .f1 r p)
-        else ckpSplitEquiv b (false, .f1 r p)
-      else
-        let r : Fin b := ⟨(c.val - (4 + 2 * b)) / 2, by have := c.isLt; omega⟩
-        let p : Bool := decide ((c.val - (4 + 2 * b)) % 2 = 1)
-        if j.val.testBit r.val = p then ckpSplitEquiv b (true, .f2 r p)
-        else ckpSplitEquiv b (false, .f2 r p)
-    have hcid_pick : ∀ c : Fin (4 + 4 * b), ckpSplitCliqueId (pick c) = c := by
-      intro c; apply Fin.ext; dsimp only [pick, ckpSplitCliqueId]
-      split_ifs <;> rw [(ckpSplitEquiv b).symm_apply_apply] <;> dsimp only [ckpSplitCliqueIdAux]
-      all_goals
-        first
-        | omega
-        | (by_cases hm : (c.val - 4) % 2 = 1 <;>
-             simp only [hm, decide_true, decide_false, ↓reduceIte, Bool.false_eq_true] <;> omega)
-        | (by_cases hm : (c.val - (4 + 2 * b)) % 2 = 1 <;>
-             simp only [hm, decide_true, decide_false, ↓reduceIte, Bool.false_eq_true] <;> omega)
-    have hpinj : Function.Injective pick := fun c₁ c₂ h => by
-      have := congrArg ckpSplitCliqueId h; rwa [hcid_pick c₁, hcid_pick c₂] at this
-    -- Membership predicate for the `4 + 4 * b` chosen vertices in `CKPSplitVert b`.
-    let inPick : CKPSplitVert b → Prop
-      | (false, .c1 i') => i' = i
-      | (false, .c2 j') => j' = j
-      | (true, .c1 i') => i' = i
-      | (true, .c2 j') => j' = j
-      | (true, .f1 r p) => i.val.testBit r.val = p
-      | (false, .f1 r p) => i.val.testBit r.val ≠ p
-      | (true, .f2 r p) => j.val.testBit r.val = p
-      | (false, .f2 r p) => j.val.testBit r.val ≠ p
-    have hpick_in : ∀ c : Fin (4 + 4 * b), inPick ((ckpSplitEquiv b).symm (pick c)) := by
-      intro c; dsimp only [pick]
-      split_ifs with h0 h1 h2 h3 h4 ht1 ht2 <;>
-        (rw [(ckpSplitEquiv b).symm_apply_apply]; try (dsimp only [inPick]; first | exact ht1 | exact ht2))
-    have hshape_ind : ∀ u v : CKPSplitVert b, inPick u → inPick v → ckpSplitAdj x y u v = false := by
-      rintro ⟨s₁, a₁⟩ ⟨s₂, a₂⟩ h1 h2
-      dsimp only [inPick] at h1 h2
-      match s₁, a₁, s₂, a₂ with
-      | false, .c1 _, false, .c1 _ | true, .c1 _, true, .c1 _
-      | false, .c2 _, false, .c2 _ | true, .c2 _, true, .c2 _ =>
-          subst h1; subst h2; simp [ckpSplitAdj]
-      | false, .c1 _, false, .c2 _ | false, .c2 _, false, .c1 _ =>
-          subst h1; subst h2; simp [ckpSplitAdj, hx]
-      | true, .c1 _, true, .c2 _ | true, .c2 _, true, .c1 _ =>
-          subst h1; subst h2; simp [ckpSplitAdj, hy]
-      | false, .c1 _, false, .f1 _ _ | false, .c2 _, false, .f2 _ _ =>
-          subst h1; exact decide_eq_false h2
-      | false, .f1 _ _, false, .c1 _ | false, .f2 _ _, false, .c2 _ =>
-          subst h2; exact decide_eq_false h1
-      | true, .c1 _, true, .f1 _ p | true, .c2 _, true, .f2 _ p =>
-          subst h1; dsimp only [ckpSplitAdj]; rw [h2]; cases p <;> rfl
-      | true, .f1 _ p, true, .c1 _ | true, .f2 _ p, true, .c2 _ =>
-          subst h2; dsimp only [ckpSplitAdj]; rw [h1]; cases p <;> rfl
-      | false, .f1 _ _, true, .f1 _ _ | false, .f2 _ _, true, .f2 _ _ =>
-          exact decide_eq_false fun ⟨hr, hp⟩ => by subst hr; subst hp; exact h1 h2
-      | true, .f1 _ _, false, .f1 _ _ | true, .f2 _ _, false, .f2 _ _ =>
-          exact decide_eq_false fun ⟨hr, hp⟩ => by subst hr; subst hp; exact h2 h1
-      | false, .c1 _, true, a | true, .c1 _, false, a | false, .c2 _, true, a | true, .c2 _, false, a =>
-          cases a <;> rfl
-      | false, .c1 _, false, .f2 _ _ | false, .f2 _ _, false, .c1 _
-      | false, .c2 _, false, .f1 _ _ | false, .f1 _ _, false, .c2 _
-      | true, .c1 _, true, .f2 _ _ | true, .f2 _ _, true, .c1 _
-      | true, .c2 _, true, .f1 _ _ | true, .f1 _ _, true, .c2 _
-      | false, .f1 _ _, false, .f1 _ _ | false, .f1 _ _, false, .f2 _ _
-      | false, .f2 _ _, false, .f1 _ _ | false, .f2 _ _, false, .f2 _ _
-      | true, .f1 _ _, true, .f1 _ _ | true, .f1 _ _, true, .f2 _ _
-      | true, .f2 _ _, true, .f1 _ _ | true, .f2 _ _, true, .f2 _ _
-      | false, .f1 _ _, true, .c1 _ | false, .f1 _ _, true, .c2 _ | false, .f1 _ _, true, .f2 _ _
-      | false, .f2 _ _, true, .c1 _ | false, .f2 _ _, true, .c2 _ | false, .f2 _ _, true, .f1 _ _
-      | true, .f1 _ _, false, .c1 _ | true, .f1 _ _, false, .c2 _ | true, .f1 _ _, false, .f2 _ _
-      | true, .f2 _ _, false, .c1 _ | true, .f2 _ _, false, .c2 _ | true, .f2 _ _, false, .f1 _ _ =>
-          rfl
-    refine ⟨Finset.univ.image pick,
-      by rw [Finset.card_image_of_injective _ hpinj, Finset.card_univ, Fintype.card_fin], ?_⟩
-    intro u hu v hv
-    obtain ⟨c₁, -, rfl⟩ := Finset.mem_image.mp hu
-    obtain ⟨c₂, -, rfl⟩ := Finset.mem_image.mp hv
-    exact hshape_ind _ _ (hpick_in c₁) (hpick_in c₂)
+  exact ⟨ckpSplit_forward b x y, ckpSplit_backward b x y⟩
 
 /-- **Exact `CKP '17` / `ACHKP '21` `MVC` Equivalence (`ckpSplitGraph_hasVertexCover_iff`):**
 By live Gallai complement duality (`hasVertexCover_iff_hasIndSet_sub`), `ckpSplitGraph b x y` has a
@@ -2065,29 +2066,22 @@ theorem pathHeap_leafToBits (b : Nat) (i : Fin (2 ^ b)) :
   | h + 1, hh => by
       have ih := pathHeap_leafToBits b i h (Nat.le_of_succ_le hh)
       dsimp only [pathHeap, leafToBits]; rw [ih]
-      have hpow : 2 ^ (b - h) = 2 * 2 ^ (b - (h + 1)) := by
-        have : b - h = (b - (h + 1)) + 1 := by omega
-        rw [this, Nat.pow_succ, Nat.mul_comm]
+      have hpow := two_pow_pred_mul (b - h) (by omega)
       have hsub : b - 1 - h = b - (h + 1) := by omega
       have htb : i.val.testBit (b - 1 - h) = decide ((i.val / 2 ^ (b - (h + 1))) % 2 = 1) := by
-        rw [hsub]
-        unfold Nat.testBit
-        rw [Nat.shiftRight_eq_div_pow, Nat.one_and_eq_mod_two]
+        rw [hsub]; unfold Nat.testBit; rw [Nat.shiftRight_eq_div_pow, Nat.one_and_eq_mod_two]
         have hlt2 : (i.val / 2 ^ (b - (h + 1))) % 2 < 2 := Nat.mod_lt _ (by decide)
         by_cases h1 : (i.val / 2 ^ (b - (h + 1))) % 2 = 1
         · simp [h1]
         · have h0 : (i.val / 2 ^ (b - (h + 1))) % 2 = 0 := by omega
           simp [h0]
-      change 2 * (2 ^ h + i.val / 2 ^ (b - h)) +
-          (if i.val.testBit (b - 1 - h) = true then 1 else 0) = _
+      change 2 * (2 ^ h + i.val / 2 ^ (b - h)) + (if i.val.testBit (b - 1 - h) = true then 1 else 0) = _
       rw [htb]
-      have hdiv2 : i.val / 2 ^ (b - (h + 1)) =
-          2 * (i.val / 2 ^ (b - h)) + (i.val / 2 ^ (b - (h + 1))) % 2 := by
-        rw [hpow, Nat.mul_comm 2 (2 ^ (b - (h + 1))), ← Nat.div_div_eq_div_mul]
-        exact (Nat.div_add_mod _ 2).symm
+      have hdiv2 : i.val / 2 ^ (b - (h + 1)) = 2 * (i.val / 2 ^ (b - h)) + (i.val / 2 ^ (b - (h + 1))) % 2 := by
+        rw [show b - h - 1 = b - (h + 1) by omega] at hpow
+        rw [hpow, Nat.mul_comm 2 (2 ^ (b - (h + 1))), ← Nat.div_div_eq_div_mul]; exact (Nat.div_add_mod _ 2).symm
       have hmod2 : (i.val / 2 ^ (b - (h + 1))) % 2 < 2 := Nat.mod_lt _ (by decide)
-      rw [Nat.pow_succ]
-      by_cases hm : (i.val / 2 ^ (b - (h + 1))) % 2 = 1
+      rw [Nat.pow_succ]; by_cases hm : (i.val / 2 ^ (b - (h + 1))) % 2 = 1
       · simp only [hm, decide_true, ↓reduceIte]; omega
       · simp only [hm, decide_false, Bool.false_eq_true, ↓reduceIte]; omega
 
@@ -2185,87 +2179,117 @@ private theorem ckpColorHalf_right_inv (b : Nat) (v : Fin (ckpColorHalfCard b)) 
     by_cases hm : (v.val - (3 + 4 * b + 2 * (2 ^ (b + 1) - 1) + 2 * (2 ^ b - 1))) % 2 = 1 <;>
       simp only [hm, decide_true, decide_false, ↓reduceIte, Bool.false_eq_true] <;> omega
 
-private theorem ckpColorHalfToFin_inj {b : Nat} : Function.Injective (ckpColorHalfToFin (b := b)) := by
-  intro a₁ a₂ h; have hv := congrArg Fin.val h
-  cases a₁ <;> cases a₂ <;> dsimp only [ckpColorHalfToFin] at hv <;>
-    first
-    | rfl
-    | exact congrArg _ (Fin.ext (by omega))
-    | omega
-    | (split_ifs at hv <;> first | omega | exact congrArg₂ _ (Fin.ext (by omega)) (by simp_all))
-
 /-- Explicit bijection `CKPColorHalf b ≃ Fin (ckpColorHalfCard b)`. -/
 def ckpColorHalfEquiv (b : Nat) : CKPColorHalf b ≃ Fin (ckpColorHalfCard b) where
   toFun := ckpColorHalfToFin
   invFun := ckpColorHalfOfFin
-  left_inv a := ckpColorHalfToFin_inj (ckpColorHalf_right_inv b (ckpColorHalfToFin a))
+  left_inv a := by
+    cases a with
+    | cF | cT | cB => rfl
+    | idx1 r | idx1Bar r | idx2 r | idx2Bar r | t1 r | t2 r =>
+        have hr := r.isLt; dsimp only [ckpColorHalfToFin, ckpColorHalfOfFin]
+        repeat (first | rw [dite_eq_left (by omega)] | rw [dite_eq_right (by omega)])
+        first
+        | exact congrArg CKPColorHalf.idx1 (Fin.ext (by dsimp only; omega))
+        | exact congrArg CKPColorHalf.idx1Bar (Fin.ext (by dsimp only; omega))
+        | exact congrArg CKPColorHalf.idx2 (Fin.ext (by dsimp only; omega))
+        | exact congrArg CKPColorHalf.idx2Bar (Fin.ext (by dsimp only; omega))
+        | exact congrArg CKPColorHalf.t1 (Fin.ext (by dsimp only; omega))
+        | exact congrArg CKPColorHalf.t2 (Fin.ext (by dsimp only; omega))
+    | g1 q d =>
+        have hq := q.isLt; have hd : (if d then 1 else 0) < 2 := by cases d <;> decide
+        dsimp only [ckpColorHalfToFin, ckpColorHalfOfFin]
+        repeat (first | rw [dite_eq_left (by omega)] | rw [dite_eq_right (by omega)])
+        have hsub : 3 + 4 * b + 2 * (2 ^ (b + 1) - 1) + 2 * q.val + (if d then 1 else 0) -
+            (3 + 4 * b + 2 * (2 ^ (b + 1) - 1)) = 2 * q.val + (if d then 1 else 0) := by omega
+        simp only [hsub, two_mul_add_ite_div2, two_mul_add_ite_mod2, Fin.eta]
+    | g2 q d =>
+        have hq := q.isLt; have hd : (if d then 1 else 0) < 2 := by cases d <;> decide
+        dsimp only [ckpColorHalfToFin, ckpColorHalfOfFin]
+        repeat rw [dite_eq_right (by omega)]
+        have hsub : 3 + 4 * b + 2 * (2 ^ (b + 1) - 1) + 2 * (2 ^ b - 1) + 2 * q.val +
+            (if d then 1 else 0) - (3 + 4 * b + 2 * (2 ^ (b + 1) - 1) + 2 * (2 ^ b - 1)) =
+            2 * q.val + (if d then 1 else 0) := by omega
+        simp only [hsub, two_mul_add_ite_div2, two_mul_add_ite_mod2, Fin.eta]
   right_inv := ckpColorHalf_right_inv b
 
 /-- Explicit bijection `CKPColorVert b ≃ Fin (ckpColorVerts b)`. -/
 def ckpColorEquiv (b : Nat) : CKPColorVert b ≃ Fin (ckpColorVerts b) where
-  toFun p :=
-    let k := (ckpColorHalfEquiv b p.2).val
+  toFun p := let k := (ckpColorHalfEquiv b p.2).val
     if p.1 = false then ⟨k, by dsimp only [ckpColorVerts]; have := (ckpColorHalfEquiv b p.2).isLt; omega⟩
     else ⟨ckpColorHalfCard b + k, by dsimp only [ckpColorVerts]; have := (ckpColorHalfEquiv b p.2).isLt; omega⟩
-  invFun v :=
-    if h : v.val < ckpColorHalfCard b then (false, (ckpColorHalfEquiv b).symm ⟨v.val, h⟩)
-    else (true, (ckpColorHalfEquiv b).symm ⟨v.val - ckpColorHalfCard b, by
-      have hv : v.val < 2 * ckpColorHalfCard b := v.isLt; omega⟩)
+  invFun v := if h : v.val < ckpColorHalfCard b then (false, (ckpColorHalfEquiv b).symm ⟨v.val, h⟩)
+    else (true, (ckpColorHalfEquiv b).symm
+      ⟨v.val - ckpColorHalfCard b, by have := v.isLt; dsimp only [ckpColorVerts] at *; omega⟩)
   left_inv p := by
-    rcases p with ⟨s, a⟩
-    cases s
+    rcases p with ⟨s, a⟩; cases s
     · simp only [↓reduceIte, (ckpColorHalfEquiv b a).isLt, ↓reduceDIte, Fin.eta, Equiv.symm_apply_apply]
     · have hnot : ¬ (ckpColorHalfCard b + (ckpColorHalfEquiv b a).val < ckpColorHalfCard b) := by omega
       simp only [Bool.true_eq_false, ↓reduceIte, hnot, ↓reduceDIte]
-      congr 1
-      have hsub : (⟨ckpColorHalfCard b + (ckpColorHalfEquiv b a).val - ckpColorHalfCard b,
-          by have := (ckpColorHalfEquiv b a).isLt; omega⟩ : Fin (ckpColorHalfCard b)) =
-          ckpColorHalfEquiv b a := Fin.ext (by dsimp only; omega)
+      congr 1; have hsub : (⟨ckpColorHalfCard b + (ckpColorHalfEquiv b a).val - ckpColorHalfCard b,
+        by have := (ckpColorHalfEquiv b a).isLt; omega⟩ : Fin (ckpColorHalfCard b)) =
+        ckpColorHalfEquiv b a := Fin.ext (by dsimp; omega)
       rw [hsub, (ckpColorHalfEquiv b).symm_apply_apply]
   right_inv v := by
-    apply Fin.ext
-    by_cases h : v.val < ckpColorHalfCard b
+    apply Fin.ext; by_cases h : v.val < ckpColorHalfCard b
     · simp only [h, ↓reduceDIte, ↓reduceIte, Equiv.apply_symm_apply]
     · simp only [h, ↓reduceDIte, Bool.true_eq_false, ↓reduceIte, Equiv.apply_symm_apply]; omega
 
-/-- Internal half-side adjacency of `ckp3ColorGraph` given `z : Fin (2^b * 2^b) → Bool`. -/
-def ckpColorHalfAdj {b : Nat} (z : Fin (2 ^ b * 2 ^ b) → Bool) :
-    CKPColorHalf b → CKPColorHalf b → Bool
-  | .cF, .cT | .cT, .cF | .cF, .cB | .cB, .cF | .cT, .cB | .cB, .cT => true
-  | .cB, .idx1 _ | .idx1 _, .cB | .cB, .idx1Bar _ | .idx1Bar _, .cB => true
-  | .idx1 r₁, .idx1Bar r₂ | .idx1Bar r₂, .idx1 r₁ => decide (r₁ = r₂)
-  | .cF, .idx2 _ | .idx2 _, .cF | .cF, .idx2Bar _ | .idx2Bar _, .cF => true
-  | .idx2 r₁, .idx2Bar r₂ | .idx2Bar r₂, .idx2 r₁ => decide (r₁ = r₂)
-  | .cF, .t1 _ | .t1 _, .cF => true
-  | .cB, .t1 t | .t1 t, .cB => decide (t.val = 0)
-  | .cB, .t2 _ | .t2 _, .cB => true
-  | .cF, .t2 t | .t2 t, .cF => decide (t.val = 0)
-  | .g1 q d, .t1 t | .t1 t, .g1 q d =>
-      decide (t.val + 1 = q.val + 1 ∨ t.val + 1 = 2 * (q.val + 1) + (if d then 1 else 0))
-  | .g1 q false, .idx1 r | .idx1 r, .g1 q false => decide (Nat.log 2 (q.val + 1) = r.val)
-  | .g1 q true, .idx1Bar r | .idx1Bar r, .g1 q true => decide (Nat.log 2 (q.val + 1) = r.val)
-  | .g2 q d, .t2 t | .t2 t, .g2 q d =>
-      decide (t.val + 1 = q.val + 1 ∨ t.val + 1 = 2 * (q.val + 1) + (if d then 1 else 0))
-  | .g2 q false, .idx2 r | .idx2 r, .g2 q false => decide (Nat.log 2 (q.val + 1) = r.val)
-  | .g2 q true, .idx2Bar r | .idx2Bar r, .g2 q true => decide (Nat.log 2 (q.val + 1) = r.val)
-  | .t1 t₁, .t2 t₂ | .t2 t₂, .t1 t₁ =>
+private def ckpColorHalfAdjDir {b : Nat} (z : Fin (2 ^ b * 2 ^ b) → Bool)
+    (u v : CKPColorHalf b) : Bool :=
+  match u with
+  | .cF => match v with
+    | .cT | .cB | .idx2 _ | .idx2Bar _ | .t1 _ => true
+    | .t2 t => decide (t.val = 0)
+    | _ => false
+  | .cT => match v with
+    | .cB => true
+    | _ => false
+  | .cB => match v with
+    | .idx1 _ | .idx1Bar _ | .t2 _ => true
+    | .t1 t => decide (t.val = 0)
+    | _ => false
+  | .idx1 r₁ => match v with
+    | .idx1Bar r₂ => decide (r₁ = r₂)
+    | _ => false
+  | .idx2 r₁ => match v with
+    | .idx2Bar r₂ => decide (r₁ = r₂)
+    | _ => false
+  | .g1 q d => match v with
+    | .t1 t => decide (t.val + 1 = q.val + 1 ∨ t.val + 1 = 2 * (q.val + 1) + (if d then 1 else 0))
+    | .idx1 r => !d && decide (Nat.log 2 (q.val + 1) = r.val)
+    | .idx1Bar r => d && decide (Nat.log 2 (q.val + 1) = r.val)
+    | _ => false
+  | .g2 q d => match v with
+    | .t2 t => decide (t.val + 1 = q.val + 1 ∨ t.val + 1 = 2 * (q.val + 1) + (if d then 1 else 0))
+    | .idx2 r => !d && decide (Nat.log 2 (q.val + 1) = r.val)
+    | .idx2Bar r => d && decide (Nat.log 2 (q.val + 1) = r.val)
+    | _ => false
+  | .t1 t₁ => match v with
+    | .t2 t₂ =>
       if h1 : 2 ^ b ≤ t₁.val + 1 ∧ 2 ^ b ≤ t₂.val + 1 then
         let i : Fin (2 ^ b) := ⟨t₁.val + 1 - 2 ^ b, by
-          have ht1 := t₁.isLt; have h2 : 2 ^ (b + 1) = 2 * 2 ^ b := by rw [Nat.pow_succ, Nat.mul_comm]
-          omega⟩
+          have ht1 := t₁.isLt; have h2 := two_pow_pred_mul (b + 1) (by omega); omega⟩
         let j : Fin (2 ^ b) := ⟨t₂.val + 1 - 2 ^ b, by
-          have ht2 := t₂.isLt; have h2 : 2 ^ (b + 1) = 2 * 2 ^ b := by rw [Nat.pow_succ, Nat.mul_comm]
-          omega⟩
+          have ht2 := t₂.isLt; have h2 := two_pow_pred_mul (b + 1) (by omega); omega⟩
         !z (pairIdx i j)
       else false
-  | _, _ => false
+    | _ => false
+  | .idx1Bar _ | .idx2Bar _ | .t2 _ => false
+
+/-- Internal half-side adjacency of `ckp3ColorGraph` given `z : Fin (2^b * 2^b) → Bool`. -/
+def ckpColorHalfAdj {b : Nat} (z : Fin (2 ^ b * 2 ^ b) → Bool) (u v : CKPColorHalf b) : Bool :=
+  ckpColorHalfAdjDir z u v || ckpColorHalfAdjDir z v u
 
 /-- Fixed `(2 * b + 4)`-edge crossing adjacency between Alice and Bob in `ckp3ColorGraph`. -/
-def ckpColorCutAdj {b : Nat} : CKPColorHalf b → CKPColorHalf b → Bool
-  | .cT, .cF | .cB, .cF | .cF, .cT | .cB, .cT => true
-  | .idx1Bar r₁, .idx1 r₂ => decide (r₁ = r₂)
-  | .idx2Bar r₁, .idx2 r₂ => decide (r₁ = r₂)
-  | _, _ => false
+def ckpColorCutAdj {b : Nat} (u v : CKPColorHalf b) : Bool :=
+  match u with
+  | .cF => match v with | .cT => true | _ => false
+  | .cT => match v with | .cF => true | _ => false
+  | .cB => match v with | .cF | .cT => true | _ => false
+  | .idx1Bar r₁ => match v with | .idx1 r₂ => decide (r₁ = r₂) | _ => false
+  | .idx2Bar r₁ => match v with | .idx2 r₂ => decide (r₁ = r₂) | _ => false
+  | _ => false
 
 /-- Full adjacency of `ckp3ColorGraph b x y`. -/
 def ckpColorAdj {b : Nat} (x y : Fin (2 ^ b * 2 ^ b) → Bool) :
@@ -2277,11 +2301,8 @@ def ckpColorAdj {b : Nat} (x y : Fin (2 ^ b * 2 ^ b) → Bool) :
 
 /-- Symmetry of `ckpColorHalfAdj`. -/
 theorem ckpColorHalfAdj_symm {b : Nat} (z : Fin (2 ^ b * 2 ^ b) → Bool) (u v : CKPColorHalf b) :
-    ckpColorHalfAdj z u v = ckpColorHalfAdj z v u := by
-  cases u <;> cases v <;> try rfl
-  all_goals
-    try (rename_i d; cases d <;> rfl)
-    try (rename_i _ d _; cases d <;> rfl)
+    ckpColorHalfAdj z u v = ckpColorHalfAdj z v u :=
+  Bool.or_comm _ _
 
 /-- The `CKP '17` `(2 log₂ k + 4)`-cut `3`-colorability graph as a `SimpleGraphSpec`. -/
 def ckp3ColorGraph (b : Nat) (x y : Fin (2 ^ b * 2 ^ b) → Bool) :
@@ -2340,13 +2361,10 @@ theorem mem_ckp3ColorCutEdges_iff {b : Nat} (u v : Fin (ckpColorVerts b)) :
 
 /-- `ckp3ColorCutEdges b` has no duplicate edges. -/
 theorem nodup_ckp3ColorCutEdges (b : Nat) : (ckp3ColorCutEdges b).Nodup := by
-  dsimp only [ckp3ColorCutEdges]; rw [List.nodup_append]
-  refine ⟨?_, ?_, ?_⟩
+  dsimp only [ckp3ColorCutEdges]; rw [List.nodup_append]; refine ⟨?_, ?_, ?_⟩
   · simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, List.nodup_nil,
-      Prod.mk.injEq, Equiv.apply_eq_iff_eq, not_or, not_false_eq_true, and_true]
-    simp
-  · rw [List.nodup_flatMap]
-    refine ⟨fun r _ => ?_, (List.nodup_finRange b).imp fun {r₁ r₂} hne e h1 h2 => ?_⟩
+      Prod.mk.injEq, Equiv.apply_eq_iff_eq, not_or, not_false_eq_true, and_true]; simp
+  · rw [List.nodup_flatMap]; refine ⟨fun r _ => ?_, (List.nodup_finRange b).imp fun {r₁ r₂} hne e h1 h2 => ?_⟩
     · simp only [List.nodup_cons, List.mem_cons, List.not_mem_nil, or_false, List.nodup_nil,
         Prod.mk.injEq, not_false_eq_true, and_true]
       rintro ⟨h, _⟩; cases (ckpColorEquiv b).injective h
@@ -2355,10 +2373,9 @@ theorem nodup_ckp3ColorCutEdges (b : Nat) : (ckp3ColorCutEdges b).Nodup := by
         · have hi := (ckpColorEquiv b).injective (Prod.mk.inj h).1
           injection hi with _ h2'; cases h2'; try exact hne rfl
   · intro a h1 b' h2 hab; subst hab
-    simp only [List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap, List.mem_finRange,
-      true_and] at h1 h2
+    simp only [List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap, List.mem_finRange, true_and] at h1 h2
     rcases h1 with rfl | rfl | rfl | rfl <;> rcases h2 with ⟨r, h | h⟩ <;>
-      · have hi := (ckpColorEquiv b).injective (Prod.mk.inj h).1; cases hi
+      · cases (ckpColorEquiv b).injective (Prod.mk.inj h).1
 
 /-- `CKP '17` `3`-coloring `CutSplitInstance` with cut capacity `2 * b + 4`. -/
 def ckp3ColorCutInstance (b : Nat) :
@@ -2373,30 +2390,25 @@ def ckp3ColorCutInstance (b : Nat) :
   adjB y u v := (ckp3ColorGraph b (fun _ => false) y).adj u v
   adj_A_eq x y u v hu hv := by
     dsimp only [ckp3ColorGraph, graphOfEquiv]
-    rcases hu' : (ckpColorEquiv b).symm u with ⟨su, au⟩
-    rcases hv' : (ckpColorEquiv b).symm v with ⟨sv, av⟩
-    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv
-    cases au <;> cases av <;> rfl
+    rcases hu' : (ckpColorEquiv b).symm u with ⟨su, au⟩; rcases hv' : (ckpColorEquiv b).symm v with ⟨sv, av⟩
+    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv; rfl
   adj_B_eq x y u v hu hv := by
     dsimp only [ckp3ColorGraph, graphOfEquiv]
-    rcases hu' : (ckpColorEquiv b).symm u with ⟨su, au⟩
-    rcases hv' : (ckpColorEquiv b).symm v with ⟨sv, av⟩
-    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv
-    cases au <;> cases av <;> rfl
+    rcases hu' : (ckpColorEquiv b).symm u with ⟨su, au⟩; rcases hv' : (ckpColorEquiv b).symm v with ⟨sv, av⟩
+    rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv; rfl
   adj_cut_iff x y u v hu hv := by
     rw [mem_ckp3ColorCutEdges_iff]; dsimp only [ckp3ColorGraph, graphOfEquiv]
-    rcases hu' : (ckpColorEquiv b).symm u with ⟨su, au⟩
-    rcases hv' : (ckpColorEquiv b).symm v with ⟨sv, av⟩
+    rcases hu' : (ckpColorEquiv b).symm u with ⟨su, au⟩; rcases hv' : (ckpColorEquiv b).symm v with ⟨sv, av⟩
     rw [hu'] at hu; rw [hv'] at hv; subst hu; subst hv; simp [ckpColorAdj]
-  inp _ _ _ := ()
-  inpA _ _ := ()
-  inpB _ _ := ()
-  inp_A_eq _ _ _ _ := rfl
-  inp_B_eq _ _ _ _ := rfl
+  inp _ _ _ := (); inpA _ _ := (); inpB _ _ := (); inp_A_eq _ _ _ _ := rfl; inp_B_eq _ _ _ _ := rfl
 
 private theorem fin3_exhaustive {a b d c : Fin 3} (hab : a ≠ b) (had : a ≠ d) (hbd : b ≠ d) :
     c = a ∨ c = b ∨ c = d := by
-  fin_cases a <;> fin_cases b <;> fin_cases d <;> fin_cases c <;> simp_all
+  have ha := a.isLt; have hb := b.isLt; have hd := d.isLt; have hc := c.isLt
+  have h1 : a.val ≠ b.val := fun h => hab (Fin.ext h)
+  have h2 : a.val ≠ d.val := fun h => had (Fin.ext h)
+  have h3 : b.val ≠ d.val := fun h => hbd (Fin.ext h)
+  simp only [Fin.ext_iff]; omega
 
 /-- Abstract tree-propagation soundness lemma shared by Tree 1 and Tree 2 of `ckp3ColorGraph`. -/
 private theorem ckp3Color_tree_prop {b : Nat} (c0 c1 c2 : Fin 3)
@@ -2421,8 +2433,7 @@ private theorem ckp3Color_tree_prop {b : Nat} (c0 c1 c2 : Fin 3)
         have hpow : 2 ^ (h + 1) ≤ 2 ^ (b + 1) := Nat.pow_le_pow_right (by decide) (by omega)
         have : 1 ≤ 2 ^ h := Nat.one_le_two_pow; omega
       node ⟨p - 1, hp⟩ = c1 := by
-  intro h
-  induction h with
+  intro h; induction h with
   | zero => intro _; exact hroot
   | succ h ih =>
       intro hh
@@ -2431,17 +2442,14 @@ private theorem ckp3Color_tree_prop {b : Nat} (c0 c1 c2 : Fin 3)
       have hpb := pathHeap_bounds b bits h (Nat.le_of_succ_le hh)
       have hp1 : 1 ≤ p := Nat.le_trans Nat.one_le_two_pow hpb.1
       have hplt : p < 2 ^ b := Nat.lt_of_lt_of_le hpb.2 (Nat.pow_le_pow_right (by decide) hh)
-      let q : Fin (2 ^ b - 1) := ⟨p - 1, by omega⟩
-      let d : Bool := bits ⟨h, hh⟩
+      let q : Fin (2 ^ b - 1) := ⟨p - 1, by omega⟩; let d : Bool := bits ⟨h, hh⟩
       have hq_log : Nat.log 2 (q.val + 1) = h := by
         dsimp only [q]; rw [Nat.sub_add_cancel hp1]; exact pathHeap_log b bits h _
       have hg0 : gate q d ≠ c0 := hgb q h hh hq_log
       have hg1 : gate q d ≠ c1 := by rw [← hpar]; exact hgp q d
       have hg2 : gate q d = c2 := by
-        rcases fin3_exhaustive h01 h02 h12 (c := gate q d) with h0 | h0 | h0
-        · exact absurd h0 hg0
-        · exact absurd h0 hg1
-        · exact h0
+        rcases fin3_exhaustive h01 h02 h12 (c := gate q d) with h0 | h0 | h0 <;>
+          first | exact h0 | exact absurd h0 hg0 | exact absurd h0 hg1
       have hch_ne := hgc q d
       have hch_eq : 2 * (q.val + 1) + (if d then 1 else 0) = pathHeap b bits (h + 1) hh := by
         dsimp only [q, d, pathHeap]; rw [Nat.sub_add_cancel hp1]
@@ -2450,398 +2458,356 @@ private theorem ckp3Color_tree_prop {b : Nat} (c0 c1 c2 : Fin 3)
       · exact h0
       · exfalso; apply hch_ne; rw [hg2]; convert h0.symm using 2; apply Fin.ext; dsimp only; omega
 
+private theorem ckp3Color_idx_sync {cA cB cC f0 fBar0 f1 : Fin 3}
+    (hAB : cA ≠ cB) (hAC : cA ≠ cC) (hBC : cB ≠ cC)
+    (h1 : f0 ≠ cC) (h2 : fBar0 ≠ cC) (h3 : f1 ≠ cC) (h4 : f0 ≠ fBar0) (h5 : fBar0 ≠ f1) : f1 = f0 := by
+  rcases fin3_exhaustive hAB hAC hBC (c := f0) with ha | ha | ha <;>
+    rcases fin3_exhaustive hAB hAC hBC (c := fBar0) with hab | hab | hab <;>
+    rcases fin3_exhaustive hAB hAC hBC (c := f1) with hb | hb | hb <;>
+    first
+    | exact hb.trans ha.symm | exact absurd ha h1 | exact absurd hab h2 | exact absurd hb h3
+    | exact absurd (ha.trans hab.symm) h4 | exact absurd (hab.trans hb.symm) h5
+
+private theorem ckp3Color_tree_val {b : Nat} (c0 c1 c2 : Fin 3)
+    (h01 : c0 ≠ c1) (h02 : c0 ≠ c2) (h12 : c1 ≠ c2)
+    (tNode : Fin (2 ^ (b + 1) - 1) → Fin 3) (gGate : Fin (2 ^ b - 1) → Bool → Fin 3)
+    (idxNode idxBarNode : Fin b → Fin 3) (h0_lt : 0 < 2 ^ (b + 1) - 1)
+    (hroot0 : tNode ⟨0, h0_lt⟩ ≠ c0) (hroot2 : tNode ⟨0, h0_lt⟩ ≠ c2) (ht_not0 : ∀ t, tNode t ≠ c0)
+    (hg_par : ∀ (q : Fin (2 ^ b - 1)) d, gGate q d ≠ tNode ⟨q.val, by have := q.isLt; rw [Nat.pow_succ]; omega⟩)
+    (hg_ch : ∀ (q : Fin (2 ^ b - 1)) d, gGate q d ≠ tNode ⟨2 * (q.val + 1) + (if d then 1 else 0) - 1, by
+        have := q.isLt; rw [Nat.pow_succ]; cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega⟩)
+    (hi_not2 : ∀ r, idxNode r ≠ c2) (hib_not2 : ∀ r, idxBarNode r ≠ c2) (hi_bar : ∀ r, idxNode r ≠ idxBarNode r)
+    (hg_idx : ∀ (q : Fin (2 ^ b - 1)) r, Nat.log 2 (q.val + 1) = r.val → gGate q false ≠ idxNode r)
+    (hg_bar : ∀ (q : Fin (2 ^ b - 1)) r, Nat.log 2 (q.val + 1) = r.val → gGate q true ≠ idxBarNode r)
+    (bits : Fin b → Bool) (hbits : ∀ r, bits r = decide (idxNode r = c1))
+    (ht_lt : pathHeap b bits b (Nat.le_refl b) - 1 < 2 ^ (b + 1) - 1) :
+    tNode ⟨pathHeap b bits b (Nat.le_refl b) - 1, ht_lt⟩ = c1 := by
+  refine ckp3Color_tree_prop c0 c1 c2 h01 h02 h12 bits tNode gGate ?_ ht_not0 hg_par hg_ch ?_ b (Nat.le_refl b)
+  · rcases fin3_exhaustive h01 h02 h12 (c := tNode ⟨0, h0_lt⟩) with h | h | h <;>
+      first | exact h | exact absurd h hroot0 | exact absurd h hroot2
+  · intro q h hh hlog; cases hd : bits ⟨h, hh⟩ with
+    | false =>
+        have hnot1 : idxNode ⟨h, hh⟩ ≠ c1 := of_decide_eq_false (hbits ⟨h, hh⟩ ▸ hd)
+        have h0 : idxNode ⟨h, hh⟩ = c0 := by
+          rcases fin3_exhaustive h01 h02 h12 (c := idxNode ⟨h, hh⟩) with h' | h' | h' <;>
+            first | exact h' | exact absurd h' hnot1 | exact absurd h' (hi_not2 _)
+        rw [← h0]; exact hg_idx q ⟨h, hh⟩ hlog
+    | true =>
+        have h1 : idxNode ⟨h, hh⟩ = c1 := of_decide_eq_true (hbits ⟨h, hh⟩ ▸ hd)
+        have h0 : idxBarNode ⟨h, hh⟩ = c0 := by
+          rcases fin3_exhaustive h01 h02 h12 (c := idxBarNode ⟨h, hh⟩) with h' | h' | h' <;>
+            first | exact h' | exact absurd (h1.trans h'.symm) (hi_bar _) | exact absurd h' (hib_not2 _)
+        rw [← h0]; exact hg_bar q ⟨h, hh⟩ hlog
+
+private theorem ckp3Color_forward {b : Nat} (x y : Fin (2 ^ b * 2 ^ b) → Bool)
+    (hcol : IsKColorable (ckp3ColorGraph b x y) 3) :
+    ∃ i j : Fin (2 ^ b), x (pairIdx i j) = true ∧ y (pairIdx i j) = true := by
+  obtain ⟨col, hprop⟩ := hcol
+  let c : Bool → CKPColorHalf b → Fin 3 := fun s a => col (ckpColorEquiv b (s, a))
+  have hne : ∀ s a₁ a₂, ckpColorHalfAdj (if s then y else x) a₁ a₂ = true → c s a₁ ≠ c s a₂ := by
+    intro s a₁ a₂ hadj; apply hprop; dsimp only [ckp3ColorGraph, graphOfEquiv]
+    rw [(ckpColorEquiv b).symm_apply_apply, (ckpColorEquiv b).symm_apply_apply]
+    cases s <;> simpa [ckpColorAdj] using hadj
+  have hcut : ∀ a₁ a₂, ckpColorCutAdj a₁ a₂ = true → c false a₁ ≠ c true a₂ := by
+    intro a₁ a₂ hadj; apply hprop; dsimp only [ckp3ColorGraph, graphOfEquiv]
+    rw [(ckpColorEquiv b).symm_apply_apply, (ckpColorEquiv b).symm_apply_apply]
+    simpa [ckpColorAdj] using hadj
+  have hFT := hne false .cF .cT rfl; have hFB := hne false .cF .cB rfl; have hTB := hne false .cT .cB rfl
+  have hsyncF : c true .cF = c false .cF := by
+    rcases fin3_exhaustive hFT hFB hTB (c := c true .cF) with h | h | h <;>
+      first | exact h | exact absurd h.symm (hcut .cT .cF rfl) | exact absurd h.symm (hcut .cB .cF rfl)
+  have hsyncT : c true .cT = c false .cT := by
+    rcases fin3_exhaustive hFT hFB hTB (c := c true .cT) with h | h | h <;>
+      first | exact h | exact absurd h.symm (hcut .cF .cT rfl) | exact absurd h.symm (hcut .cB .cT rfl)
+  have hsyncB : c true .cB = c false .cB := by
+    rcases fin3_exhaustive hFT hFB hTB (c := c true .cB) with h | h | h
+    · exact absurd (h.trans hsyncF.symm) (hne true .cB .cF rfl)
+    · exact absurd (h.trans hsyncT.symm) (hne true .cB .cT rfl)
+    · exact h
+  let bits1 : Fin b → Bool := fun r => decide (c false (.idx1 r) = c false .cT)
+  let bits2 : Fin b → Bool := fun r => decide (c false (.idx2 r) = c false .cT)
+  have hidx1_eq : ∀ r, c true (.idx1 r) = c false (.idx1 r) := fun r =>
+    ckp3Color_idx_sync hFT hFB hTB (hne false (.idx1 r) .cB rfl) (hne false (.idx1Bar r) .cB rfl)
+      (by rw [← hsyncB]; exact hne true (.idx1 r) .cB rfl)
+      (hne false (.idx1 r) (.idx1Bar r) (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir]))
+      (hcut (.idx1Bar r) (.idx1 r) (by simp [ckpColorCutAdj]))
+  have hidx2_eq : ∀ r, c true (.idx2 r) = c false (.idx2 r) := fun r =>
+    ckp3Color_idx_sync hTB hFT.symm hFB.symm (hne false (.idx2 r) .cF rfl) (hne false (.idx2Bar r) .cF rfl)
+      (by rw [← hsyncF]; exact hne true (.idx2 r) .cF rfl)
+      (hne false (.idx2 r) (.idx2Bar r) (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir]))
+      (hcut (.idx2Bar r) (.idx2 r) (by simp [ckpColorCutAdj]))
+  have h0_lt : 0 < 2 ^ (b + 1) - 1 := by have := Nat.one_le_two_pow (n := b); rw [Nat.pow_succ]; omega
+  have ht1_lt : pathHeap b bits1 b (Nat.le_refl b) - 1 < 2 ^ (b + 1) - 1 := by
+    have := (pathHeap_bounds b bits1 b (Nat.le_refl b)).2; omega
+  have ht2_lt : pathHeap b bits2 b (Nat.le_refl b) - 1 < 2 ^ (b + 1) - 1 := by
+    have := (pathHeap_bounds b bits2 b (Nat.le_refl b)).2; omega
+  have hTree1 : ∀ s, c s (.t1 ⟨pathHeap b bits1 b (Nat.le_refl b) - 1, ht1_lt⟩) = c false .cT := fun s =>
+    ckp3Color_tree_val (c false .cF) (c false .cT) (c false .cB) hFT hFB hTB
+      (fun t => c s (.t1 t)) (fun q d => c s (.g1 q d)) (fun r => c s (.idx1 r)) (fun r => c s (.idx1Bar r))
+      h0_lt (by have := hne s (.t1 ⟨0, h0_lt⟩) .cF rfl; cases s; exact this; rwa [hsyncF] at this)
+      (by have := hne s (.t1 ⟨0, h0_lt⟩) .cB (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir])
+          cases s; exact this; rwa [hsyncB] at this)
+      (fun t => by have := hne s (.t1 t) .cF rfl; cases s; exact this; rwa [hsyncF] at this)
+      (fun q d => hne s (.g1 q d) (.t1 _) (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir]))
+      (fun q d => hne s (.g1 q d) (.t1 _) (by
+        dsimp only [ckpColorHalfAdj, ckpColorHalfAdjDir]
+        have hpos : 1 ≤ 2 * (q.val + 1) + (if d then 1 else 0) := by
+          cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
+        rw [Nat.sub_add_cancel hpos]; simp))
+      (fun r => by have := hne s (.idx1 r) .cB rfl; cases s; exact this; rwa [hsyncB] at this)
+      (fun r => by have := hne s (.idx1Bar r) .cB rfl; cases s; exact this; rwa [hsyncB] at this)
+      (fun r => hne s (.idx1 r) (.idx1Bar r) (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir]))
+      (fun q r hl => hne s (.g1 q false) (.idx1 r) (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir, hl]))
+      (fun q r hl => hne s (.g1 q true) (.idx1Bar r) (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir, hl]))
+      bits1 (fun r => by cases s; rfl; simp [bits1, hidx1_eq]) ht1_lt
+  have hTree2 : ∀ s, c s (.t2 ⟨pathHeap b bits2 b (Nat.le_refl b) - 1, ht2_lt⟩) = c false .cT := fun s =>
+    ckp3Color_tree_val (c false .cB) (c false .cT) (c false .cF) hTB.symm hFB.symm hFT.symm
+      (fun t => c s (.t2 t)) (fun q d => c s (.g2 q d)) (fun r => c s (.idx2 r)) (fun r => c s (.idx2Bar r))
+      h0_lt (by have := hne s (.t2 ⟨0, h0_lt⟩) .cB rfl; cases s; exact this; rwa [hsyncB] at this)
+      (by have := hne s (.t2 ⟨0, h0_lt⟩) .cF (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir])
+          cases s; exact this; rwa [hsyncF] at this)
+      (fun t => by have := hne s (.t2 t) .cB rfl; cases s; exact this; rwa [hsyncB] at this)
+      (fun q d => hne s (.g2 q d) (.t2 _) (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir]))
+      (fun q d => hne s (.g2 q d) (.t2 _) (by
+        dsimp only [ckpColorHalfAdj, ckpColorHalfAdjDir]
+        have hpos : 1 ≤ 2 * (q.val + 1) + (if d then 1 else 0) := by
+          cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
+        rw [Nat.sub_add_cancel hpos]; simp))
+      (fun r => by have := hne s (.idx2 r) .cF rfl; cases s; exact this; rwa [hsyncF] at this)
+      (fun r => by have := hne s (.idx2Bar r) .cF rfl; cases s; exact this; rwa [hsyncF] at this)
+      (fun r => hne s (.idx2 r) (.idx2Bar r) (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir]))
+      (fun q r hl => hne s (.g2 q false) (.idx2 r) (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir, hl]))
+      (fun q r hl => hne s (.g2 q true) (.idx2Bar r) (by simp [ckpColorHalfAdj, ckpColorHalfAdjDir, hl]))
+      bits2 (fun r => by cases s; rfl; simp [bits2, hidx2_eq]) ht2_lt
+  let i := bitsToLeaf b bits1; let j := bitsToLeaf b bits2
+  have hside_ok : ∀ s : Bool, (if s = true then y else x) (pairIdx i j) = true := by
+    intro s; by_contra hzf
+    have hz0 : (if s = true then y else x) (pairIdx i j) = false := by
+      cases h : (if s = true then y else x) (pairIdx i j) <;> first | rfl | exact absurd h hzf
+    have hcon := hne s (.t1 ⟨pathHeap b bits1 b (Nat.le_refl b) - 1, ht1_lt⟩)
+      (.t2 ⟨pathHeap b bits2 b (Nat.le_refl b) - 1, ht2_lt⟩) (by
+        dsimp only [ckpColorHalfAdj, ckpColorHalfAdjDir]
+        have hb1 := pathHeap_bounds b bits1 b (Nat.le_refl b); have hb2 := pathHeap_bounds b bits2 b (Nat.le_refl b)
+        have hcond : 2 ^ b ≤ pathHeap b bits1 b (Nat.le_refl b) - 1 + 1 ∧
+            2 ^ b ≤ pathHeap b bits2 b (Nat.le_refl b) - 1 + 1 := by omega
+        have hi_eq : (⟨pathHeap b bits1 b (Nat.le_refl b) - 1 + 1 - 2 ^ b, by
+            have := two_pow_pred_mul (b + 1) (by omega); omega⟩ : Fin (2 ^ b)) = i :=
+          Fin.ext (by dsimp only [i, bitsToLeaf]; omega)
+        have hj_eq : (⟨pathHeap b bits2 b (Nat.le_refl b) - 1 + 1 - 2 ^ b, by
+            have := two_pow_pred_mul (b + 1) (by omega); omega⟩ : Fin (2 ^ b)) = j :=
+          Fin.ext (by dsimp only [j, bitsToLeaf]; omega)
+        rw [Bool.or_eq_true]; left; rw [dite_eq_left hcond, hi_eq, hj_eq, hz0]; rfl)
+    exact hcon ((hTree1 s).trans (hTree2 s).symm)
+  exact ⟨i, j, hside_ok false, hside_ok true⟩
+
+private def ckp3ColorHalfCol {b : Nat} (bits1 bits2 : Fin b → Bool) : CKPColorHalf b → Fin 3
+  | .cF => 0 | .cT => 1 | .cB => 2
+  | .idx1 r => if bits1 r then 1 else 0
+  | .idx1Bar r => if bits1 r then 0 else 1
+  | .idx2 r => if bits2 r then 1 else 2
+  | .idx2Bar r => if bits2 r then 2 else 1
+  | .t1 t => if isOnBitsPath b bits1 (t.val + 1) then 1 else 2
+  | .g1 q d =>
+      if hh : Nat.log 2 (q.val + 1) < b then
+        let mb := bits1 ⟨Nat.log 2 (q.val + 1), hh⟩ == d
+        if isOnBitsPath b bits1 (q.val + 1) then (if mb then 2 else 0) else (if mb then 1 else 0)
+      else 0
+  | .t2 t => if isOnBitsPath b bits2 (t.val + 1) then 1 else 0
+  | .g2 q d =>
+      if hh : Nat.log 2 (q.val + 1) < b then
+        let mb := bits2 ⟨Nat.log 2 (q.val + 1), hh⟩ == d
+        if isOnBitsPath b bits2 (q.val + 1) then (if mb then 0 else 2) else (if mb then 1 else 2)
+      else 0
+
+private theorem ckp3Color_on_child {b : Nat} (bits : Fin b → Bool) (q : Fin (2 ^ b - 1)) (d : Bool) :
+    have hlt : Nat.log 2 (q.val + 1) < b := Nat.log_lt_of_lt_pow (by omega) (by have := q.isLt; omega)
+    isOnBitsPath b bits (2 * (q.val + 1) + (if d then 1 else 0)) =
+      (isOnBitsPath b bits (q.val + 1) && (bits ⟨Nat.log 2 (q.val + 1), hlt⟩ == d)) := by
+  set p := q.val + 1
+  have hplt : p < 2 ^ b := by have := q.isLt; omega
+  have hlt : Nat.log 2 p < b := Nat.log_lt_of_lt_pow (by omega) hplt
+  have hlog_ch := nat_log2_two_mul_add p (by omega) d
+  have hle1 : Nat.log 2 (2 * p + (if d then 1 else 0)) ≤ b := by omega
+  have hle2 : Nat.log 2 p ≤ b := Nat.le_of_lt hlt
+  dsimp only [isOnBitsPath]
+  change (if hp : Nat.log 2 (2 * p + (if d then 1 else 0)) ≤ b then
+      decide (2 * p + (if d then 1 else 0) = pathHeap b bits _ hp) else false) =
+    ((if hp : Nat.log 2 p ≤ b then decide (p = pathHeap b bits _ hp) else false) &&
+      (bits ⟨Nat.log 2 p, hlt⟩ == d))
+  rw [dite_eq_left hle1, dite_eq_left hle2]
+  have heq_path : pathHeap b bits (Nat.log 2 (2 * p + (if d then 1 else 0))) hle1 =
+      2 * pathHeap b bits (Nat.log 2 p) hle2 + (if bits ⟨Nat.log 2 p, hlt⟩ then 1 else 0) := by
+    have : ∀ (m : Nat) (hm : m ≤ b), m = Nat.log 2 p + 1 →
+        pathHeap b bits m hm =
+          2 * pathHeap b bits (Nat.log 2 p) hle2 + (if bits ⟨Nat.log 2 p, hlt⟩ then 1 else 0) := by
+      intro m hm hm'; subst hm'; rfl
+    exact this _ hle1 hlog_ch
+  rw [heq_path]; apply Bool.eq_iff_iff.mpr
+  simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
+  cases bits ⟨Nat.log 2 p, hlt⟩ <;> cases d <;> simp <;> omega
+
+private theorem ckp3Color_leaf_conflict {b : Nat} (i j : Fin (2 ^ b))
+    (z : Fin (2 ^ b * 2 ^ b) → Bool) (hz : z (pairIdx i j) = true)
+    (t₁ t₂ : Fin (2 ^ (b + 1) - 1))
+    (hadj : ckpColorHalfAdjDir z (.t1 t₁) (.t2 t₂) = true) :
+    ckp3ColorHalfCol (leafToBits b i) (leafToBits b j) (.t1 t₁) ≠
+      ckp3ColorHalfCol (leafToBits b i) (leafToBits b j) (.t2 t₂) := by
+  let bits1 := leafToBits b i; let bits2 := leafToBits b j
+  dsimp only [ckpColorHalfAdjDir] at hadj
+  split at hadj
+  · rename_i hge; dsimp only [ckp3ColorHalfCol]; intro hcol
+    have h12 : isOnBitsPath b bits1 (t₁.val + 1) = true ∧ isOnBitsPath b bits2 (t₂.val + 1) = true := by
+      cases h1 : isOnBitsPath b bits1 (t₁.val + 1) <;> cases h2 : isOnBitsPath b bits2 (t₂.val + 1)
+      · rw [h1, h2] at hcol; simp at hcol
+      · rw [h1, h2] at hcol; simp at hcol
+      · rw [h1, h2] at hcol; simp at hcol
+      · exact ⟨rfl, rfl⟩
+    have hlog1 : Nat.log 2 (t₁.val + 1) = b := le_antisymm
+      (Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow (by omega) (by have := t₁.isLt; omega)))
+      (Nat.le_log_of_pow_le (by decide) hge.1)
+    have hlog2 : Nat.log 2 (t₂.val + 1) = b := le_antisymm
+      (Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow (by omega) (by have := t₂.isLt; omega)))
+      (Nat.le_log_of_pow_le (by decide) hge.2)
+    have h1 := h12.1; have h2 := h12.2
+    dsimp only [isOnBitsPath] at h1 h2
+    simp only [hlog1, hlog2, Nat.le_refl, ↓reduceDIte, decide_eq_true_eq] at h1 h2
+    have h2p := two_pow_pred_mul (b + 1) (by omega)
+    have hi_eq : (⟨t₁.val + 1 - 2 ^ b, by have := t₁.isLt; omega⟩ : Fin (2 ^ b)) = i :=
+      Fin.ext (by dsimp only; rw [h1, pathHeap_leafToBits b i b (Nat.le_refl b)]; simp)
+    have hj_eq : (⟨t₂.val + 1 - 2 ^ b, by have := t₂.isLt; omega⟩ : Fin (2 ^ b)) = j :=
+      Fin.ext (by dsimp only; rw [h2, pathHeap_leafToBits b j b (Nat.le_refl b)]; simp)
+    rw [hi_eq, hj_eq, hz] at hadj; cases hadj
+  · cases hadj
+
+private theorem ckp3Color_halfDir_ok {b : Nat} (bits1 bits2 : Fin b → Bool)
+    (z : Fin (2 ^ b * 2 ^ b) → Bool)
+    (hleaf : ∀ t₁ t₂, ckpColorHalfAdjDir z (.t1 t₁) (.t2 t₂) = true →
+      ckp3ColorHalfCol bits1 bits2 (.t1 t₁) ≠ ckp3ColorHalfCol bits1 bits2 (.t2 t₂)) :
+    ∀ a₁ a₂ : CKPColorHalf b, ckpColorHalfAdjDir z a₁ a₂ = true →
+      ckp3ColorHalfCol bits1 bits2 a₁ ≠ ckp3ColorHalfCol bits1 bits2 a₂ := by
+  intro a₁ a₂ hadj; cases a₁ with
+  | cF => cases a₂ with
+    | cT | cB => dsimp only [ckp3ColorHalfCol]; decide
+    | idx2 r | idx2Bar r => dsimp only [ckp3ColorHalfCol]; cases bits2 r <;> decide
+    | t1 t => dsimp only [ckp3ColorHalfCol]; cases isOnBitsPath b bits1 (t.val + 1) <;> decide
+    | t2 t => dsimp only [ckp3ColorHalfCol, isOnBitsPath]
+              simp [decide_eq_true_eq.mp hadj, pathHeap]
+    | _ => cases hadj
+  | cT => cases a₂ with | cB => dsimp only [ckp3ColorHalfCol]; decide | _ => cases hadj
+  | cB => cases a₂ with
+    | idx1 r | idx1Bar r => dsimp only [ckp3ColorHalfCol]; cases bits1 r <;> decide
+    | t2 t => dsimp only [ckp3ColorHalfCol]; cases isOnBitsPath b bits2 (t.val + 1) <;> decide
+    | t1 t => dsimp only [ckp3ColorHalfCol, isOnBitsPath]
+              simp [decide_eq_true_eq.mp hadj, pathHeap]
+    | _ => cases hadj
+  | idx1 r₁ => cases a₂ with
+    | idx1Bar r₂ => have hr := decide_eq_true_eq.mp hadj; subst hr
+                    dsimp only [ckp3ColorHalfCol]; cases bits1 r₁ <;> decide
+    | _ => cases hadj
+  | idx2 r₁ => cases a₂ with
+    | idx2Bar r₂ => have hr := decide_eq_true_eq.mp hadj; subst hr
+                    dsimp only [ckp3ColorHalfCol]; cases bits2 r₁ <;> decide
+    | _ => cases hadj
+  | g1 q d =>
+      have hlt : Nat.log 2 (q.val + 1) < b := Nat.log_lt_of_lt_pow (by omega) (by have := q.isLt; omega)
+      cases a₂ with
+      | t1 t => dsimp only [ckp3ColorHalfCol]; rw [dite_eq_left hlt]
+                rcases decide_eq_true_eq.mp hadj with hp | hch
+                · rw [hp]; cases isOnBitsPath b bits1 (q.val + 1) <;>
+                    cases (bits1 ⟨Nat.log 2 (q.val + 1), hlt⟩ == d) <;> decide
+                · rw [hch, ckp3Color_on_child bits1 q d]; cases isOnBitsPath b bits1 (q.val + 1) <;>
+                    cases (bits1 ⟨Nat.log 2 (q.val + 1), hlt⟩ == d) <;> decide
+      | idx1 r =>
+          cases d
+          · have hreq : (⟨Nat.log 2 (q.val + 1), hlt⟩ : Fin b) = r := Fin.ext (decide_eq_true_eq.mp hadj)
+            dsimp only [ckp3ColorHalfCol]; rw [dite_eq_left hlt, hreq]
+            cases bits1 r <;> cases isOnBitsPath b bits1 (q.val + 1) <;> decide
+          · cases hadj
+      | idx1Bar r =>
+          cases d
+          · cases hadj
+          · have hreq : (⟨Nat.log 2 (q.val + 1), hlt⟩ : Fin b) = r := Fin.ext (decide_eq_true_eq.mp hadj)
+            dsimp only [ckp3ColorHalfCol]; rw [dite_eq_left hlt, hreq]
+            cases bits1 r <;> cases isOnBitsPath b bits1 (q.val + 1) <;> decide
+      | _ => cases hadj
+  | g2 q d =>
+      have hlt : Nat.log 2 (q.val + 1) < b := Nat.log_lt_of_lt_pow (by omega) (by have := q.isLt; omega)
+      cases a₂ with
+      | t2 t => dsimp only [ckp3ColorHalfCol]; rw [dite_eq_left hlt]
+                rcases decide_eq_true_eq.mp hadj with hp | hch
+                · rw [hp]; cases isOnBitsPath b bits2 (q.val + 1) <;>
+                    cases (bits2 ⟨Nat.log 2 (q.val + 1), hlt⟩ == d) <;> decide
+                · rw [hch, ckp3Color_on_child bits2 q d]; cases isOnBitsPath b bits2 (q.val + 1) <;>
+                    cases (bits2 ⟨Nat.log 2 (q.val + 1), hlt⟩ == d) <;> decide
+      | idx2 r =>
+          cases d
+          · have hreq : (⟨Nat.log 2 (q.val + 1), hlt⟩ : Fin b) = r := Fin.ext (decide_eq_true_eq.mp hadj)
+            dsimp only [ckp3ColorHalfCol]; rw [dite_eq_left hlt, hreq]
+            cases bits2 r <;> cases isOnBitsPath b bits2 (q.val + 1) <;> decide
+          · cases hadj
+      | idx2Bar r =>
+          cases d
+          · cases hadj
+          · have hreq : (⟨Nat.log 2 (q.val + 1), hlt⟩ : Fin b) = r := Fin.ext (decide_eq_true_eq.mp hadj)
+            dsimp only [ckp3ColorHalfCol]; rw [dite_eq_left hlt, hreq]
+            cases bits2 r <;> cases isOnBitsPath b bits2 (q.val + 1) <;> decide
+      | _ => cases hadj
+  | t1 t₁ => cases a₂ with | t2 t₂ => exact hleaf t₁ t₂ hadj | _ => cases hadj
+  | idx1Bar _ | idx2Bar _ | t2 _ => cases hadj
+
+private theorem ckp3Color_cut_ok {b : Nat} (bits1 bits2 : Fin b → Bool) :
+    ∀ a₁ a₂ : CKPColorHalf b, ckpColorCutAdj a₁ a₂ = true →
+      ckp3ColorHalfCol bits1 bits2 a₁ ≠ ckp3ColorHalfCol bits1 bits2 a₂ := by
+  intro a₁ a₂ hadj
+  cases a₁ with
+  | cF => cases a₂ with | cT => dsimp only [ckp3ColorHalfCol]; decide | _ => cases hadj
+  | cT => cases a₂ with | cF => dsimp only [ckp3ColorHalfCol]; decide | _ => cases hadj
+  | cB => cases a₂ with
+    | cF | cT => dsimp only [ckp3ColorHalfCol]; decide
+    | _ => cases hadj
+  | idx1Bar r₁ => cases a₂ with
+    | idx1 r₂ =>
+        have hr : r₁ = r₂ := decide_eq_true_eq.mp hadj; subst hr
+        dsimp only [ckp3ColorHalfCol]; cases bits1 r₁ <;> decide
+    | _ => cases hadj
+  | idx2Bar r₁ => cases a₂ with
+    | idx2 r₂ =>
+        have hr : r₁ = r₂ := decide_eq_true_eq.mp hadj; subst hr
+        dsimp only [ckp3ColorHalfCol]; cases bits2 r₁ <;> decide
+    | _ => cases hadj
+  | _ => cases hadj
+
+private theorem ckp3Color_backward {b : Nat} (x y : Fin (2 ^ b * 2 ^ b) → Bool)
+    (h : ∃ i j : Fin (2 ^ b), x (pairIdx i j) = true ∧ y (pairIdx i j) = true) :
+    IsKColorable (ckp3ColorGraph b x y) 3 := by
+  obtain ⟨i, j, hx, hy⟩ := h
+  let bits1 := leafToBits b i
+  let bits2 := leafToBits b j
+  let halfCol := ckp3ColorHalfCol bits1 bits2
+  have hhalf_ok : ∀ (z : Fin (2 ^ b * 2 ^ b) → Bool), z (pairIdx i j) = true →
+      ∀ a₁ a₂ : CKPColorHalf b, ckpColorHalfAdj z a₁ a₂ = true → halfCol a₁ ≠ halfCol a₂ := by
+    intro z hz a₁ a₂ hadj
+    rcases Bool.or_eq_true _ _ |>.mp hadj with h1 | h2
+    · exact ckp3Color_halfDir_ok bits1 bits2 z (ckp3Color_leaf_conflict i j z hz) a₁ a₂ h1
+    · exact (ckp3Color_halfDir_ok bits1 bits2 z (ckp3Color_leaf_conflict i j z hz) a₂ a₁ h2).symm
+  refine ⟨fun v => halfCol ((ckpColorEquiv b).symm v).2, fun u v hadj => ?_⟩
+  dsimp only [ckp3ColorGraph, graphOfEquiv] at hadj
+  rcases hu : (ckpColorEquiv b).symm u with ⟨su, au⟩
+  rcases hv : (ckpColorEquiv b).symm v with ⟨sv, av⟩
+  rw [hu, hv] at hadj
+  dsimp only; rw [hu, hv]; dsimp only
+  cases su <;> cases sv <;> dsimp only [ckpColorAdj] at hadj
+  · exact hhalf_ok x hx au av hadj
+  · exact ckp3Color_cut_ok bits1 bits2 au av hadj
+  · exact (ckp3Color_cut_ok bits1 bits2 av au hadj).symm
+  · exact hhalf_ok y hy au av hadj
+
 /-- **Exact `CKP '17` `3`-Colorability Equivalence (`ckp3ColorGraph_is3Colorable_iff`):**
 For every `b ≥ 1`, `ckp3ColorGraph b x y` is `3`-colorable iff `intersectFn (2^b * 2^b) x y = true`. -/
 theorem ckp3ColorGraph_is3Colorable_iff {b : Nat} (_hb : 1 ≤ b) (x y : Fin (2 ^ b * 2 ^ b) → Bool) :
     IsKColorable (ckp3ColorGraph b x y) 3 ↔ intersectFn (2 ^ b * 2 ^ b) x y = true := by
   rw [intersectFn_pair_eq_true_iff (Nat.two_pow_pos b)]
-  have h2b1 : 1 ≤ 2 ^ b := Nat.one_le_two_pow
-  constructor
-  · rintro ⟨col, hprop⟩
-    let c : Bool → CKPColorHalf b → Fin 3 := fun s a => col (ckpColorEquiv b (s, a))
-    have hne : ∀ s a₁ a₂, ckpColorHalfAdj (if s then y else x) a₁ a₂ = true → c s a₁ ≠ c s a₂ := by
-      intro s a₁ a₂ hadj; apply hprop
-      dsimp only [ckp3ColorGraph, graphOfEquiv]
-      rw [(ckpColorEquiv b).symm_apply_apply, (ckpColorEquiv b).symm_apply_apply]
-      cases s <;> simpa [ckpColorAdj] using hadj
-    have hcut : ∀ a₁ a₂, ckpColorCutAdj a₁ a₂ = true → c false a₁ ≠ c true a₂ := by
-      intro a₁ a₂ hadj; apply hprop
-      dsimp only [ckp3ColorGraph, graphOfEquiv]
-      rw [(ckpColorEquiv b).symm_apply_apply, (ckpColorEquiv b).symm_apply_apply]
-      simpa [ckpColorAdj] using hadj
-    have hFT := hne false .cF .cT rfl
-    have hFB := hne false .cF .cB rfl
-    have hTB := hne false .cT .cB rfl
-    have hsyncF : c true .cF = c false .cF := by
-      rcases fin3_exhaustive hFT hFB hTB (c := c true .cF) with h | h | h
-      · exact h
-      · exact absurd h.symm (hcut .cT .cF rfl)
-      · exact absurd h.symm (hcut .cB .cF rfl)
-    have hsyncT : c true .cT = c false .cT := by
-      rcases fin3_exhaustive hFT hFB hTB (c := c true .cT) with h | h | h
-      · exact absurd h.symm (hcut .cF .cT rfl)
-      · exact h
-      · exact absurd h.symm (hcut .cB .cT rfl)
-    have hsyncB : c true .cB = c false .cB := by
-      rcases fin3_exhaustive hFT hFB hTB (c := c true .cB) with h | h | h
-      · exact absurd (h.trans hsyncF.symm) (hne true .cB .cF rfl)
-      · exact absurd (h.trans hsyncT.symm) (hne true .cB .cT rfl)
-      · exact h
-    let bits1 : Fin b → Bool := fun r => decide (c false (.idx1 r) = c false .cT)
-    let bits2 : Fin b → Bool := fun r => decide (c false (.idx2 r) = c false .cT)
-    have hidx1_eq : ∀ r, c true (.idx1 r) = c false (.idx1 r) := by
-      intro r
-      have hA := fin3_exhaustive hFT hFB hTB (c := c false (.idx1 r))
-      have hAb := fin3_exhaustive hFT hFB hTB (c := c false (.idx1Bar r))
-      have hB := fin3_exhaustive hFT hFB hTB (c := c true (.idx1 r))
-      have h1 := hne false (.idx1 r) .cB rfl; have h2 := hne false (.idx1Bar r) .cB rfl
-      have h3 : c true (.idx1 r) ≠ c false .cB := by rw [← hsyncB]; exact hne true (.idx1 r) .cB rfl
-      have h4 := hne false (.idx1 r) (.idx1Bar r) (by simp [ckpColorHalfAdj])
-      have h5 := hcut (.idx1Bar r) (.idx1 r) (by simp [ckpColorCutAdj])
-      rcases hA with ha | ha | ha
-      · rcases hAb with hab | hab | hab
-        · exact absurd (ha.trans hab.symm) h4
-        · rcases hB with hb' | hb' | hb'
-          · exact hb'.trans ha.symm
-          · exact absurd (hab.trans hb'.symm) h5
-          · exact absurd hb' h3
-        · exact absurd hab h2
-      · rcases hAb with hab | hab | hab
-        · rcases hB with hb' | hb' | hb'
-          · exact absurd (hab.trans hb'.symm) h5
-          · exact hb'.trans ha.symm
-          · exact absurd hb' h3
-        · exact absurd (ha.trans hab.symm) h4
-        · exact absurd hab h2
-      · exact absurd ha h1
-    have hidx2_eq : ∀ r, c true (.idx2 r) = c false (.idx2 r) := by
-      intro r
-      have hA := fin3_exhaustive hFT hFB hTB (c := c false (.idx2 r))
-      have hAb := fin3_exhaustive hFT hFB hTB (c := c false (.idx2Bar r))
-      have hB := fin3_exhaustive hFT hFB hTB (c := c true (.idx2 r))
-      have h1 := hne false (.idx2 r) .cF rfl; have h2 := hne false (.idx2Bar r) .cF rfl
-      have h3 : c true (.idx2 r) ≠ c false .cF := by rw [← hsyncF]; exact hne true (.idx2 r) .cF rfl
-      have h4 := hne false (.idx2 r) (.idx2Bar r) (by simp [ckpColorHalfAdj])
-      have h5 := hcut (.idx2Bar r) (.idx2 r) (by simp [ckpColorCutAdj])
-      rcases hA with ha | ha | ha
-      · exact absurd ha h1
-      · rcases hAb with hab | hab | hab
-        · exact absurd hab h2
-        · exact absurd (ha.trans hab.symm) h4
-        · rcases hB with hb' | hb' | hb'
-          · exact absurd hb' h3
-          · exact hb'.trans ha.symm
-          · exact absurd (hab.trans hb'.symm) h5
-      · rcases hAb with hab | hab | hab
-        · exact absurd hab h2
-        · rcases hB with hb' | hb' | hb'
-          · exact absurd hb' h3
-          · exact absurd (hab.trans hb'.symm) h5
-          · exact hb'.trans ha.symm
-        · exact absurd (ha.trans hab.symm) h4
-    have h0_lt : 0 < 2 ^ (b + 1) - 1 := by
-      have := Nat.one_le_two_pow (n := b); rw [Nat.pow_succ]; omega
-    have ht1_lt : pathHeap b bits1 b (Nat.le_refl b) - 1 < 2 ^ (b + 1) - 1 := by
-      have := (pathHeap_bounds b bits1 b (Nat.le_refl b)).2; omega
-    have ht2_lt : pathHeap b bits2 b (Nat.le_refl b) - 1 < 2 ^ (b + 1) - 1 := by
-      have := (pathHeap_bounds b bits2 b (Nat.le_refl b)).2; omega
-    have hTree1 : ∀ s, c s (.t1 ⟨pathHeap b bits1 b (Nat.le_refl b) - 1, ht1_lt⟩) = c false .cT := fun s =>
-      ckp3Color_tree_prop (c false .cF) (c false .cT) (c false .cB) hFT hFB hTB bits1
-        (fun t => c s (.t1 t)) (fun q d => c s (.g1 q d))
-        (by
-          have h1 : c s (.t1 ⟨0, h0_lt⟩) ≠ c false .cF := by
-            have := hne s (.t1 ⟨0, h0_lt⟩) .cF rfl; cases s; exact this; rwa [hsyncF] at this
-          have h2 : c s (.t1 ⟨0, h0_lt⟩) ≠ c false .cB := by
-            have := hne s (.t1 ⟨0, h0_lt⟩) .cB (by simp [ckpColorHalfAdj])
-            cases s; exact this; rwa [hsyncB] at this
-          rcases fin3_exhaustive hFT hFB hTB (c := c s (.t1 ⟨0, h0_lt⟩)) with h0 | h0 | h0 <;> simp_all)
-        (fun t => by have := hne s (.t1 t) .cF rfl; cases s; exact this; rwa [hsyncF] at this)
-        (fun q d => hne s (.g1 q d) (.t1 ⟨q.val, by have := q.isLt; rw [Nat.pow_succ]; omega⟩)
-          (by simp [ckpColorHalfAdj]))
-        (fun q d => hne s (.g1 q d) (.t1 ⟨2 * (q.val + 1) + (if d then 1 else 0) - 1, by
-            have := q.isLt; rw [Nat.pow_succ]; cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega⟩)
-          (by
-            dsimp only [ckpColorHalfAdj]
-            have hpos : 1 ≤ 2 * (q.val + 1) + (if d then 1 else 0) := by
-              cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
-            rw [Nat.sub_add_cancel hpos]; simp))
-        (fun q h hh hlog => by
-          cases hd : bits1 ⟨h, hh⟩ with
-          | false =>
-              have hnotT : c false (.idx1 ⟨h, hh⟩) ≠ c false .cT := of_decide_eq_false hd
-              have hF : c s (.idx1 ⟨h, hh⟩) = c false .cF := by
-                have hA := fin3_exhaustive hFT hFB hTB (c := c false (.idx1 ⟨h, hh⟩))
-                have hnb := hne false (.idx1 ⟨h, hh⟩) .cB rfl
-                have hAF : c false (.idx1 ⟨h, hh⟩) = c false .cF := by rcases hA with h0 | h0 | h0 <;> simp_all
-                cases s; exact hAF; rw [hidx1_eq, hAF]
-              rw [← hF]; exact hne s (.g1 q false) (.idx1 ⟨h, hh⟩) (by simp [ckpColorHalfAdj, hlog])
-          | true =>
-              have hT : c s (.idx1 ⟨h, hh⟩) = c false .cT := by
-                have hAT : c false (.idx1 ⟨h, hh⟩) = c false .cT := of_decide_eq_true hd
-                cases s; exact hAT; rw [hidx1_eq, hAT]
-              have hF : c s (.idx1Bar ⟨h, hh⟩) = c false .cF := by
-                have h1 := hne s (.idx1 ⟨h, hh⟩) (.idx1Bar ⟨h, hh⟩) (by simp [ckpColorHalfAdj])
-                have h2 := hne s (.idx1Bar ⟨h, hh⟩) .cB rfl
-                rcases fin3_exhaustive hFT hFB hTB (c := c s (.idx1Bar ⟨h, hh⟩)) with h0 | h0 | h0
-                · exact h0
-                · exact absurd (hT.trans h0.symm) h1
-                · cases s; exact absurd h0 h2; exact absurd (h0.trans hsyncB.symm) h2
-              rw [← hF]; exact hne s (.g1 q true) (.idx1Bar ⟨h, hh⟩) (by simp [ckpColorHalfAdj, hlog]))
-        b (Nat.le_refl b)
-    have hTree2 : ∀ s, c s (.t2 ⟨pathHeap b bits2 b (Nat.le_refl b) - 1, ht2_lt⟩) = c false .cT := fun s =>
-      ckp3Color_tree_prop (c false .cB) (c false .cT) (c false .cF) hTB.symm hFB.symm hFT.symm bits2
-        (fun t => c s (.t2 t)) (fun q d => c s (.g2 q d))
-        (by
-          have h1 : c s (.t2 ⟨0, h0_lt⟩) ≠ c false .cF := by
-            have := hne s (.t2 ⟨0, h0_lt⟩) .cF (by simp [ckpColorHalfAdj])
-            cases s; exact this; rwa [hsyncF] at this
-          have h2 : c s (.t2 ⟨0, h0_lt⟩) ≠ c false .cB := by
-            have := hne s (.t2 ⟨0, h0_lt⟩) .cB rfl; cases s; exact this; rwa [hsyncB] at this
-          rcases fin3_exhaustive hFT hFB hTB (c := c s (.t2 ⟨0, h0_lt⟩)) with h0 | h0 | h0 <;> simp_all)
-        (fun t => by have := hne s (.t2 t) .cB rfl; cases s; exact this; rwa [hsyncB] at this)
-        (fun q d => hne s (.g2 q d) (.t2 ⟨q.val, by have := q.isLt; rw [Nat.pow_succ]; omega⟩)
-          (by simp [ckpColorHalfAdj]))
-        (fun q d => hne s (.g2 q d) (.t2 ⟨2 * (q.val + 1) + (if d then 1 else 0) - 1, by
-            have := q.isLt; rw [Nat.pow_succ]; cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega⟩)
-          (by
-            dsimp only [ckpColorHalfAdj]
-            have hpos : 1 ≤ 2 * (q.val + 1) + (if d then 1 else 0) := by
-              cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega
-            rw [Nat.sub_add_cancel hpos]; simp))
-        (fun q h hh hlog => by
-          cases hd : bits2 ⟨h, hh⟩ with
-          | false =>
-              have hnotT : c false (.idx2 ⟨h, hh⟩) ≠ c false .cT := of_decide_eq_false hd
-              have hB : c s (.idx2 ⟨h, hh⟩) = c false .cB := by
-                have hA := fin3_exhaustive hFT hFB hTB (c := c false (.idx2 ⟨h, hh⟩))
-                have hnf := hne false (.idx2 ⟨h, hh⟩) .cF rfl
-                have hAB : c false (.idx2 ⟨h, hh⟩) = c false .cB := by rcases hA with h0 | h0 | h0 <;> simp_all
-                cases s; exact hAB; rw [hidx2_eq, hAB]
-              rw [← hB]; exact hne s (.g2 q false) (.idx2 ⟨h, hh⟩) (by simp [ckpColorHalfAdj, hlog])
-          | true =>
-              have hT : c s (.idx2 ⟨h, hh⟩) = c false .cT := by
-                have hAT : c false (.idx2 ⟨h, hh⟩) = c false .cT := of_decide_eq_true hd
-                cases s; exact hAT; rw [hidx2_eq, hAT]
-              have hB : c s (.idx2Bar ⟨h, hh⟩) = c false .cB := by
-                have h1 := hne s (.idx2 ⟨h, hh⟩) (.idx2Bar ⟨h, hh⟩) (by simp [ckpColorHalfAdj])
-                have h2 := hne s (.idx2Bar ⟨h, hh⟩) .cF rfl
-                rcases fin3_exhaustive hFT hFB hTB (c := c s (.idx2Bar ⟨h, hh⟩)) with h0 | h0 | h0
-                · cases s; exact absurd h0 h2; exact absurd (h0.trans hsyncF.symm) h2
-                · exact absurd (hT.trans h0.symm) h1
-                · exact h0
-              rw [← hB]; exact hne s (.g2 q true) (.idx2Bar ⟨h, hh⟩) (by simp [ckpColorHalfAdj, hlog]))
-        b (Nat.le_refl b)
-    let i := bitsToLeaf b bits1
-    let j := bitsToLeaf b bits2
-    have hside_ok : ∀ s : Bool, (if s = true then y else x) (pairIdx i j) = true := by
-      intro s; by_contra hzf
-      have hz0 : (if s = true then y else x) (pairIdx i j) = false := by
-        cases h : (if s = true then y else x) (pairIdx i j) <;> simp_all
-      have hcon := hne s (.t1 ⟨pathHeap b bits1 b (Nat.le_refl b) - 1, ht1_lt⟩)
-        (.t2 ⟨pathHeap b bits2 b (Nat.le_refl b) - 1, ht2_lt⟩) (by
-          dsimp only [ckpColorHalfAdj]
-          have hb1 := pathHeap_bounds b bits1 b (Nat.le_refl b)
-          have hb2 := pathHeap_bounds b bits2 b (Nat.le_refl b)
-          have hcond : 2 ^ b ≤ pathHeap b bits1 b (Nat.le_refl b) - 1 + 1 ∧
-              2 ^ b ≤ pathHeap b bits2 b (Nat.le_refl b) - 1 + 1 := by omega
-          change (if h1 : 2 ^ b ≤ pathHeap b bits1 b (Nat.le_refl b) - 1 + 1 ∧
-                2 ^ b ≤ pathHeap b bits2 b (Nat.le_refl b) - 1 + 1 then _ else false) = true
-          simp only [hcond.1, hcond.2, and_self, ↓reduceDIte]
-          have hi_eq : (⟨pathHeap b bits1 b (Nat.le_refl b) - 1 + 1 - 2 ^ b, by
-              have h2p : 2 ^ (b + 1) = 2 * 2 ^ b := by rw [Nat.pow_succ, Nat.mul_comm]
-              omega⟩ : Fin (2 ^ b)) = i :=
-            Fin.ext (by dsimp only [i, bitsToLeaf]; omega)
-          have hj_eq : (⟨pathHeap b bits2 b (Nat.le_refl b) - 1 + 1 - 2 ^ b, by
-              have h2p : 2 ^ (b + 1) = 2 * 2 ^ b := by rw [Nat.pow_succ, Nat.mul_comm]
-              omega⟩ : Fin (2 ^ b)) = j :=
-            Fin.ext (by dsimp only [j, bitsToLeaf]; omega)
-          rw [hi_eq, hj_eq, hz0]; rfl)
-      exact hcon ((hTree1 s).trans (hTree2 s).symm)
-    exact ⟨i, j, hside_ok false, hside_ok true⟩
-  · rintro ⟨i, j, hx, hy⟩
-    let bits1 := leafToBits b i
-    let bits2 := leafToBits b j
-    let halfCol : CKPColorHalf b → Fin 3
-      | .cF => 0 | .cT => 1 | .cB => 2
-      | .idx1 r => if bits1 r then 1 else 0
-      | .idx1Bar r => if bits1 r then 0 else 1
-      | .idx2 r => if bits2 r then 1 else 2
-      | .idx2Bar r => if bits2 r then 2 else 1
-      | .t1 t => if isOnBitsPath b bits1 (t.val + 1) then 1 else 2
-      | .g1 q d =>
-          if hh : Nat.log 2 (q.val + 1) < b then
-            let mb := bits1 ⟨Nat.log 2 (q.val + 1), hh⟩ == d
-            if isOnBitsPath b bits1 (q.val + 1) then (if mb then 2 else 0) else (if mb then 1 else 0)
-          else 0
-      | .t2 t => if isOnBitsPath b bits2 (t.val + 1) then 1 else 0
-      | .g2 q d =>
-          if hh : Nat.log 2 (q.val + 1) < b then
-            let mb := bits2 ⟨Nat.log 2 (q.val + 1), hh⟩ == d
-            if isOnBitsPath b bits2 (q.val + 1) then (if mb then 0 else 2) else (if mb then 1 else 2)
-          else 0
-    have hon_child : ∀ (bits : Fin b → Bool) (q : Fin (2 ^ b - 1)) (d : Bool),
-        have hlt : Nat.log 2 (q.val + 1) < b := Nat.log_lt_of_lt_pow (by omega) (by have := q.isLt; omega)
-        isOnBitsPath b bits (2 * (q.val + 1) + (if d then 1 else 0)) =
-          (isOnBitsPath b bits (q.val + 1) && (bits ⟨Nat.log 2 (q.val + 1), hlt⟩ == d)) := by
-      intro bits q d
-      set p := q.val + 1
-      have hplt : p < 2 ^ b := by have := q.isLt; omega
-      have hlt : Nat.log 2 p < b := Nat.log_lt_of_lt_pow (by omega) hplt
-      have hge := Nat.pow_log_le_self 2 (by omega : p ≠ 0)
-      have hlt_s := Nat.lt_pow_succ_log_self (by decide : 1 < 2) p
-      have hlog_ch : Nat.log 2 (2 * p + (if d then 1 else 0)) = Nat.log 2 p + 1 := by
-        apply le_antisymm
-        · exact Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow
-            (by cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega)
-            (by rw [Nat.pow_succ]; cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega))
-        · exact Nat.le_log_of_pow_le (by decide)
-            (by rw [Nat.pow_succ]; cases d <;> simp only [↓reduceIte, Bool.false_eq_true] <;> omega)
-      have hle1 : Nat.log 2 (2 * p + (if d then 1 else 0)) ≤ b := by omega
-      have hle2 : Nat.log 2 p ≤ b := Nat.le_of_lt hlt
-      change isOnBitsPath b bits (2 * p + (if d then 1 else 0)) =
-          (isOnBitsPath b bits p && (bits ⟨Nat.log 2 p, hlt⟩ == d))
-      dsimp only [isOnBitsPath]
-      simp only [hle1, hle2, ↓reduceDIte]
-      have heq_path : pathHeap b bits (Nat.log 2 (2 * p + (if d then 1 else 0))) hle1 =
-          2 * pathHeap b bits (Nat.log 2 p) hle2 + (if bits ⟨Nat.log 2 p, hlt⟩ then 1 else 0) := by
-        have : ∀ (m : Nat) (hm : m ≤ b), m = Nat.log 2 p + 1 →
-            pathHeap b bits m hm =
-              2 * pathHeap b bits (Nat.log 2 p) hle2 + (if bits ⟨Nat.log 2 p, hlt⟩ then 1 else 0) := by
-          intro m hm hm'; subst hm'; rfl
-        exact this _ hle1 hlog_ch
-      rw [heq_path]; apply Bool.eq_iff_iff.mpr
-      simp only [Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq]
-      cases bits ⟨Nat.log 2 p, hlt⟩ <;> cases d <;> simp <;> omega
-    have hleaf_conflict : ∀ (z : Fin (2 ^ b * 2 ^ b) → Bool), z (pairIdx i j) = true →
-        ∀ (t₁ t₂ : Fin (2 ^ (b + 1) - 1)), ckpColorHalfAdj z (.t1 t₁) (.t2 t₂) = true →
-          halfCol (.t1 t₁) ≠ halfCol (.t2 t₂) := by
-      intro z hz t₁ t₂ hadj
-      dsimp only [ckpColorHalfAdj] at hadj; split at hadj
-      · rename_i hge; dsimp only [halfCol]; intro hcol
-        have h1 : isOnBitsPath b bits1 (t₁.val + 1) = true := by
-          cases h : isOnBitsPath b bits1 (t₁.val + 1) <;> cases h' : isOnBitsPath b bits2 (t₂.val + 1) <;> simp_all
-        have h2 : isOnBitsPath b bits2 (t₂.val + 1) = true := by
-          cases h : isOnBitsPath b bits1 (t₁.val + 1) <;> cases h' : isOnBitsPath b bits2 (t₂.val + 1) <;> simp_all
-        have hlog1 : Nat.log 2 (t₁.val + 1) = b := le_antisymm
-          (Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow (by omega) (by have := t₁.isLt; omega)))
-          (Nat.le_log_of_pow_le (by decide) hge.1)
-        have hlog2 : Nat.log 2 (t₂.val + 1) = b := le_antisymm
-          (Nat.lt_succ_iff.mp (Nat.log_lt_of_lt_pow (by omega) (by have := t₂.isLt; omega)))
-          (Nat.le_log_of_pow_le (by decide) hge.2)
-        dsimp only [isOnBitsPath] at h1 h2
-        simp only [hlog1, hlog2, Nat.le_refl, ↓reduceDIte, decide_eq_true_eq] at h1 h2
-        have h2p : 2 ^ (b + 1) = 2 * 2 ^ b := by rw [Nat.pow_succ, Nat.mul_comm]
-        have hi_eq : (⟨t₁.val + 1 - 2 ^ b, by have := t₁.isLt; omega⟩ : Fin (2 ^ b)) = i :=
-          Fin.ext (by dsimp only; rw [h1, pathHeap_leafToBits b i b (Nat.le_refl b)]; simp)
-        have hj_eq : (⟨t₂.val + 1 - 2 ^ b, by have := t₂.isLt; omega⟩ : Fin (2 ^ b)) = j :=
-          Fin.ext (by dsimp only; rw [h2, pathHeap_leafToBits b j b (Nat.le_refl b)]; simp)
-        rw [hi_eq, hj_eq, hz] at hadj; cases hadj
-      · cases hadj
-    -- Prove `halfCol a₁ ≠ halfCol a₂` by symmetric reduction to the 10 active edge types.
-    have hgate_idx1 : ∀ (q : Fin (2 ^ b - 1)) (r : Fin b), Nat.log 2 (q.val + 1) = r.val →
-        halfCol (.g1 q false) ≠ halfCol (.idx1 r) ∧ halfCol (.g1 q true) ≠ halfCol (.idx1Bar r) := by
-      intro q r hlog
-      have hlt : Nat.log 2 (q.val + 1) < b := Nat.log_lt_of_lt_pow (by omega) (by have := q.isLt; omega)
-      have hreq : (⟨Nat.log 2 (q.val + 1), hlt⟩ : Fin b) = r := Fin.ext hlog
-      constructor <;>
-        · dsimp only [halfCol]; simp only [hlt, ↓reduceDIte, hreq]
-          cases bits1 r <;> cases isOnBitsPath b bits1 (q.val + 1) <;> decide
-    have hgate_idx2 : ∀ (q : Fin (2 ^ b - 1)) (r : Fin b), Nat.log 2 (q.val + 1) = r.val →
-        halfCol (.g2 q false) ≠ halfCol (.idx2 r) ∧ halfCol (.g2 q true) ≠ halfCol (.idx2Bar r) := by
-      intro q r hlog
-      have hlt : Nat.log 2 (q.val + 1) < b := Nat.log_lt_of_lt_pow (by omega) (by have := q.isLt; omega)
-      have hreq : (⟨Nat.log 2 (q.val + 1), hlt⟩ : Fin b) = r := Fin.ext hlog
-      constructor <;>
-        · dsimp only [halfCol]; simp only [hlt, ↓reduceDIte, hreq]
-          cases bits2 r <;> cases isOnBitsPath b bits2 (q.val + 1) <;> decide
-    have hgate_t1 : ∀ (q : Fin (2 ^ b - 1)) (d : Bool) (t : Fin (2 ^ (b + 1) - 1)),
-        (t.val + 1 = q.val + 1 ∨ t.val + 1 = 2 * (q.val + 1) + (if d then 1 else 0)) →
-          halfCol (.g1 q d) ≠ halfCol (.t1 t) := by
-      intro q d t h
-      have hlt : Nat.log 2 (q.val + 1) < b := Nat.log_lt_of_lt_pow (by omega) (by have := q.isLt; omega)
-      dsimp only [halfCol]; simp only [hlt, ↓reduceDIte]
-      rcases h with hp | hch <;> (first | rw [hp] | rw [hch, hon_child bits1 q d]) <;>
-        cases isOnBitsPath b bits1 (q.val + 1) <;> cases (bits1 ⟨Nat.log 2 (q.val + 1), hlt⟩ == d) <;> decide
-    have hgate_t2 : ∀ (q : Fin (2 ^ b - 1)) (d : Bool) (t : Fin (2 ^ (b + 1) - 1)),
-        (t.val + 1 = q.val + 1 ∨ t.val + 1 = 2 * (q.val + 1) + (if d then 1 else 0)) →
-          halfCol (.g2 q d) ≠ halfCol (.t2 t) := by
-      intro q d t h
-      have hlt : Nat.log 2 (q.val + 1) < b := Nat.log_lt_of_lt_pow (by omega) (by have := q.isLt; omega)
-      dsimp only [halfCol]; simp only [hlt, ↓reduceDIte]
-      rcases h with hp | hch <;> (first | rw [hp] | rw [hch, hon_child bits2 q d]) <;>
-        cases isOnBitsPath b bits2 (q.val + 1) <;> cases (bits2 ⟨Nat.log 2 (q.val + 1), hlt⟩ == d) <;> decide
-    have hhalf_ok : ∀ (z : Fin (2 ^ b * 2 ^ b) → Bool), z (pairIdx i j) = true →
-        ∀ a₁ a₂ : CKPColorHalf b, ckpColorHalfAdj z a₁ a₂ = true → halfCol a₁ ≠ halfCol a₂ := by
-      intro z hz a₁ a₂ hadj
-      match a₁, a₂ with
-      | .cF, .cT | .cT, .cF | .cF, .cB | .cB, .cF | .cT, .cB | .cB, .cT => dsimp only [halfCol]; decide
-      | .cB, .idx1 r | .idx1 r, .cB | .cB, .idx1Bar r | .idx1Bar r, .cB =>
-          dsimp only [halfCol]; cases bits1 r <;> decide
-      | .idx1 r₁, .idx1Bar r₂ | .idx1Bar r₂, .idx1 r₁ =>
-          have hr : r₁ = r₂ := decide_eq_true_eq.mp hadj; subst hr; dsimp only [halfCol]; cases bits1 r₁ <;> decide
-      | .cF, .idx2 r | .idx2 r, .cF | .cF, .idx2Bar r | .idx2Bar r, .cF =>
-          dsimp only [halfCol]; cases bits2 r <;> decide
-      | .idx2 r₁, .idx2Bar r₂ | .idx2Bar r₂, .idx2 r₁ =>
-          have hr : r₁ = r₂ := decide_eq_true_eq.mp hadj; subst hr; dsimp only [halfCol]; cases bits2 r₁ <;> decide
-      | .cF, .t1 t | .t1 t, .cF => dsimp only [halfCol]; cases isOnBitsPath b bits1 (t.val + 1) <;> decide
-      | .cB, .t1 t | .t1 t, .cB =>
-          have ht : t.val = 0 := decide_eq_true_eq.mp hadj; dsimp only [halfCol, isOnBitsPath]; simp [ht, pathHeap]
-      | .cB, .t2 t | .t2 t, .cB => dsimp only [halfCol]; cases isOnBitsPath b bits2 (t.val + 1) <;> decide
-      | .cF, .t2 t | .t2 t, .cF =>
-          have ht : t.val = 0 := decide_eq_true_eq.mp hadj; dsimp only [halfCol, isOnBitsPath]; simp [ht, pathHeap]
-      | .g1 q d, .t1 t => exact hgate_t1 q d t (decide_eq_true_eq.mp hadj)
-      | .t1 t, .g1 q d => exact (hgate_t1 q d t (decide_eq_true_eq.mp hadj)).symm
-      | .g1 q false, .idx1 r => exact (hgate_idx1 q r (decide_eq_true_eq.mp hadj)).1
-      | .idx1 r, .g1 q false => exact (hgate_idx1 q r (decide_eq_true_eq.mp hadj)).1.symm
-      | .g1 q true, .idx1Bar r => exact (hgate_idx1 q r (decide_eq_true_eq.mp hadj)).2
-      | .idx1Bar r, .g1 q true => exact (hgate_idx1 q r (decide_eq_true_eq.mp hadj)).2.symm
-      | .g2 q d, .t2 t => exact hgate_t2 q d t (decide_eq_true_eq.mp hadj)
-      | .t2 t, .g2 q d => exact (hgate_t2 q d t (decide_eq_true_eq.mp hadj)).symm
-      | .g2 q false, .idx2 r => exact (hgate_idx2 q r (decide_eq_true_eq.mp hadj)).1
-      | .idx2 r, .g2 q false => exact (hgate_idx2 q r (decide_eq_true_eq.mp hadj)).1.symm
-      | .g2 q true, .idx2Bar r => exact (hgate_idx2 q r (decide_eq_true_eq.mp hadj)).2
-      | .idx2Bar r, .g2 q true => exact (hgate_idx2 q r (decide_eq_true_eq.mp hadj)).2.symm
-      | .t1 t₁, .t2 t₂ => exact hleaf_conflict z hz t₁ t₂ hadj
-      | .t2 t₂, .t1 t₁ => exact (hleaf_conflict z hz t₁ t₂ (by rw [ckpColorHalfAdj_symm]; exact hadj)).symm
-      | .cF, .cF | .cT, .cT | .cB, .cB | .cF, .idx1 _ | .idx1 _, .cF | .cF, .idx1Bar _
-      | .idx1Bar _, .cF | .cT, .idx1 _ | .idx1 _, .cT | .cT, .idx1Bar _ | .idx1Bar _, .cT
-      | .cT, .idx2 _ | .idx2 _, .cT | .cT, .idx2Bar _ | .idx2Bar _, .cT | .cB, .idx2 _
-      | .idx2 _, .cB | .cB, .idx2Bar _ | .idx2Bar _, .cB | .cT, .t1 _ | .t1 _, .cT
-      | .cT, .t2 _ | .t2 _, .cT | .cF, .g1 _ _ | .g1 _ _, .cF | .cT, .g1 _ _ | .g1 _ _, .cT
-      | .cB, .g1 _ _ | .g1 _ _, .cB | .cF, .g2 _ _ | .g2 _ _, .cF | .cT, .g2 _ _ | .g2 _ _, .cT
-      | .cB, .g2 _ _ | .g2 _ _, .cB | .idx1 _, .idx1 _ | .idx1Bar _, .idx1Bar _
-      | .idx2 _, .idx2 _ | .idx2Bar _, .idx2Bar _ | .idx1 _, .idx2 _ | .idx2 _, .idx1 _
-      | .idx1 _, .idx2Bar _ | .idx2Bar _, .idx1 _ | .idx1Bar _, .idx2 _ | .idx2 _, .idx1Bar _
-      | .idx1Bar _, .idx2Bar _ | .idx2Bar _, .idx1Bar _ | .idx1 _, .t1 _ | .t1 _, .idx1 _
-      | .idx1Bar _, .t1 _ | .t1 _, .idx1Bar _ | .idx2 _, .t1 _ | .t1 _, .idx2 _
-      | .idx2Bar _, .t1 _ | .t1 _, .idx2Bar _ | .idx1 _, .t2 _ | .t2 _, .idx1 _
-      | .idx1Bar _, .t2 _ | .t2 _, .idx1Bar _ | .idx2 _, .t2 _ | .t2 _, .idx2 _
-      | .idx2Bar _, .t2 _ | .t2 _, .idx2Bar _ | .t1 _, .t1 _ | .t2 _, .t2 _
-      | .g1 _ true, .idx1 _ | .idx1 _, .g1 _ true | .g1 _ false, .idx1Bar _ | .idx1Bar _, .g1 _ false
-      | .g1 _ _, .idx2 _ | .idx2 _, .g1 _ _ | .g1 _ _, .idx2Bar _ | .idx2Bar _, .g1 _ _
-      | .g1 _ _, .t2 _ | .t2 _, .g1 _ _ | .g1 _ _, .g1 _ _ | .g1 _ _, .g2 _ _ | .g2 _ _, .g1 _ _
-      | .g2 _ _, .idx1 _ | .idx1 _, .g2 _ _ | .g2 _ _, .idx1Bar _ | .idx1Bar _, .g2 _ _
-      | .g2 _ true, .idx2 _ | .idx2 _, .g2 _ true | .g2 _ false, .idx2Bar _ | .idx2Bar _, .g2 _ false
-      | .g2 _ _, .t1 _ | .t1 _, .g2 _ _ | .g2 _ _, .g2 _ _ => cases hadj
-    have hcut_ok : ∀ a₁ a₂ : CKPColorHalf b, ckpColorCutAdj a₁ a₂ = true → halfCol a₁ ≠ halfCol a₂ := by
-      intro a₁ a₂ hadj
-      cases a₁ <;> cases a₂ <;> simp only [ckpColorCutAdj] at hadj <;> try cases hadj
-      all_goals
-        first
-        | (dsimp only [halfCol]; decide)
-        | { rename_i r₁ r₂; have hr := decide_eq_true_eq.mp hadj; subst hr
-            dsimp only [halfCol]; first | (cases bits1 r₁ <;> decide) | (cases bits2 r₁ <;> decide) }
-    refine ⟨fun v => halfCol ((ckpColorEquiv b).symm v).2, fun u v hadj => ?_⟩
-    dsimp only [ckp3ColorGraph, graphOfEquiv] at hadj
-    rcases hu : (ckpColorEquiv b).symm u with ⟨su, au⟩
-    rcases hv : (ckpColorEquiv b).symm v with ⟨sv, av⟩
-    rw [hu, hv] at hadj
-    dsimp only; rw [hu, hv]; dsimp only
-    cases su <;> cases sv <;> dsimp only [ckpColorAdj] at hadj
-    · exact hhalf_ok x hx au av hadj
-    · exact hcut_ok au av hadj
-    · exact (hcut_ok av au hadj).symm
-    · exact hhalf_ok y hy au av hadj
+  exact ⟨ckp3Color_forward x y, ckp3Color_backward x y⟩
 
 /-- Decidable `Bool` indicator for `IsKColorable G k`. -/
 def isKColorableBool {n : Nat} (G : SimpleGraphSpec n) (k : Nat) : Bool :=
@@ -2924,37 +2890,54 @@ def ckpW8Equiv (k : Nat) : CKPW8Vert k ≃ Fin (ckpW8Verts k) where
   toFun := ckpW8ToFin
   invFun := ckpW8OfFin
   left_inv a := by
-    have hinj : Function.Injective (ckpW8ToFin (k := k)) := by
-      intro x y h; have hv := congrArg Fin.val h
-      cases x <;> cases y <;> dsimp only [ckpW8ToFin] at hv <;>
-        first | rfl | exact congrArg _ (Fin.ext (by omega)) | omega
-    exact hinj (ckpW8_right_inv k (ckpW8ToFin a))
+    cases a with
+    | u1 => rfl
+    | u2 | v1 | v2 =>
+        dsimp only [ckpW8ToFin, ckpW8OfFin]
+        repeat (first | rw [dite_eq_left rfl] | rw [dite_eq_right (by omega)])
+    | a1 i | a2 i | b1 i | b2 i =>
+        have hi := i.isLt; dsimp only [ckpW8ToFin, ckpW8OfFin]
+        repeat (first | rw [dite_eq_left (by omega)] | rw [dite_eq_right (by omega)])
+        first
+        | exact congrArg CKPW8Vert.a1 (Fin.ext (by dsimp only; omega))
+        | exact congrArg CKPW8Vert.a2 (Fin.ext (by dsimp only; omega))
+        | exact congrArg CKPW8Vert.b1 (Fin.ext (by dsimp only; omega))
+        | exact congrArg CKPW8Vert.b2 (Fin.ext (by dsimp only; omega))
   right_inv := ckpW8_right_inv k
 
+private def ckpW8AdjDir {k : Nat} (x y : Fin (k * k) → Bool) (u v : CKPW8Vert k) : Bool :=
+  match u with
+  | .u1 => match v with | .a1 _ | .v1 => true | _ => false
+  | .v1 => match v with | .b1 _ => true | _ => false
+  | .u2 => match v with | .v2 => true | _ => false
+  | .a1 i => match v with | .a2 j => x (pairIdx i j) | _ => false
+  | .a2 _ => match v with | .u2 => true | _ => false
+  | .b1 i => match v with | .b2 j => y (pairIdx i j) | _ => false
+  | .b2 _ => match v with | .v2 => true | _ => false
+  | .v2 => false
+
 /-- Adjacency of `ckpWeighted8CycleGraph k x y` (`u1 — A1 — A2 — u2 — v2 — B2 — B1 — v1 — u1`). -/
-def ckpW8Adj {k : Nat} (x y : Fin (k * k) → Bool) : CKPW8Vert k → CKPW8Vert k → Bool
-  | .u1, .a1 _ | .a1 _, .u1 | .a2 _, .u2 | .u2, .a2 _ => true
-  | .v1, .b1 _ | .b1 _, .v1 | .b2 _, .v2 | .v2, .b2 _ => true
-  | .a1 i, .a2 j | .a2 j, .a1 i => x (pairIdx i j)
-  | .b1 i, .b2 j | .b2 j, .b1 i => y (pairIdx i j)
-  | .u1, .v1 | .v1, .u1 | .u2, .v2 | .v2, .u2 => true
-  | _, _ => false
+def ckpW8Adj {k : Nat} (x y : Fin (k * k) → Bool) (u v : CKPW8Vert k) : Bool :=
+  ckpW8AdjDir x y u v || ckpW8AdjDir x y v u
 
 /-- The `CKP '17` `in-P` weighted 8-cycle graph as a `SimpleGraphSpec (ckpW8Verts k)`. -/
 def ckpWeighted8CycleGraph (k : Nat) (x y : Fin (k * k) → Bool) :
     SimpleGraphSpec (ckpW8Verts k) :=
   graphOfEquiv (ckpW8Equiv k) (ckpW8Adj x y)
-    (fun u v => by cases u <;> cases v <;> rfl)
+    (fun u v => Bool.or_comm _ _)
     (fun u => by cases u <;> rfl)
 
+private def ckpW8WeightVertDir (k : Nat) (u v : CKPW8Vert k) : Nat :=
+  match u with
+  | .u1 => match v with | .a1 i => i.val | .v1 => 6 * (2 * k + 1) * k | _ => 0
+  | .v1 => match v with | .b1 i => k - i.val | _ => 0
+  | .u2 => match v with | .a2 j => (2 * k + 1) * j.val | .v2 => 6 * (2 * k + 1) * k | _ => 0
+  | .v2 => match v with | .b2 j => (2 * k + 1) * (k - j.val) | _ => 0
+  | .a1 _ | .a2 _ | .b1 _ | .b2 _ => 0
+
 /-- Polynomial-sized (`O(k²)`) symmetric edge-weight function on `CKPW8Vert k`. -/
-def ckpW8WeightVert (k : Nat) : CKPW8Vert k → CKPW8Vert k → Nat
-  | .u1, .a1 i | .a1 i, .u1 => i.val
-  | .v1, .b1 i | .b1 i, .v1 => k - i.val
-  | .u2, .a2 j | .a2 j, .u2 => (2 * k + 1) * j.val
-  | .v2, .b2 j | .b2 j, .v2 => (2 * k + 1) * (k - j.val)
-  | .u1, .v1 | .v1, .u1 | .u2, .v2 | .v2, .u2 => 6 * (2 * k + 1) * k
-  | _, _ => 0
+def ckpW8WeightVert (k : Nat) (u v : CKPW8Vert k) : Nat :=
+  ckpW8WeightVertDir k u v + ckpW8WeightVertDir k v u
 
 /-- Edge-weight function transferred to `Fin (ckpW8Verts k)`. -/
 def ckpW8Weight (k : Nat) (u v : Fin (ckpW8Verts k)) : Nat :=
@@ -3034,12 +3017,8 @@ def ckpW8CutInstance (k : Nat) :
     conv_rhs => rw [hru, hrv]
     simp only [Equiv.apply_eq_iff_eq]
     cases cu : (ckpW8Equiv k).symm u <;> cases cv : (ckpW8Equiv k).symm v <;>
-      simp only [cu, cv] at hA hB <;> first | contradiction | simp [ckpW8Adj]
-  inp _ _ _ := ()
-  inpA _ _ := ()
-  inpB _ _ := ()
-  inp_A_eq _ _ _ _ := rfl
-  inp_B_eq _ _ _ _ := rfl
+      simp only [cu, cv] at hA hB <;> first | contradiction | simp [ckpW8Adj, ckpW8AdjDir]
+  inp _ _ _ := (); inpA _ _ := (); inpB _ _ := (); inp_A_eq _ _ _ _ := rfl; inp_B_eq _ _ _ _ := rfl
 
 /-- Expands `cycle8Weight w c` as the explicit sum of its 8 edge weights. -/
 theorem cycle8Weight_eq {n : Nat} (w : Fin n → Fin n → Nat) (c : Fin 8 → Fin n) :
@@ -3096,6 +3075,52 @@ private theorem fin8_edge_card_le_one {α : Type} [DecidableEq α] {f : Fin 8 �
     dsimp only at hA hB; have := t₁.isLt; have := t₂.isLt; omega
   · exact hinj (h1a.trans h2a.symm)
 
+private theorem ckpW8WeightVertDir_le (k : Nat) (which : Bool) (a b : CKPW8Vert k)
+    (hmiss : (if which then decide ((a = .u2 ∧ b = .v2) ∨ (a = .v2 ∧ b = .u2))
+              else decide ((a = .u1 ∧ b = .v1) ∨ (a = .v1 ∧ b = .u1))) = false) :
+    ckpW8WeightVertDir k a b ≤
+      (if (if !which then decide ((a = .u2 ∧ b = .v2) ∨ (a = .v2 ∧ b = .u2))
+           else decide ((a = .u1 ∧ b = .v1) ∨ (a = .v1 ∧ b = .u1))) then 6 * (2 * k + 1) * k else 0) +
+      (if a = .u2 ∨ b = .u2 then (2 * k + 1) * k else 0) +
+      (if a = .v2 ∨ b = .v2 then (2 * k + 1) * k else 0) + k := by
+  cases a with
+  | u1 =>
+      cases b with
+      | a1 i => dsimp only [ckpW8WeightVertDir]; have := i.isLt; omega
+      | v1 => cases which with
+        | false => simp at hmiss
+        | true => dsimp only [ckpW8WeightVertDir]
+                  simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, true_and, true_or, decide_true]
+                  omega
+      | _ => exact Nat.zero_le _
+  | v1 => cases b with | b1 _ => dsimp only [ckpW8WeightVertDir]; omega | _ => exact Nat.zero_le _
+  | u2 =>
+      cases b with
+      | a2 j => dsimp only [ckpW8WeightVertDir]
+                have h1 : (2 * k + 1) * j.val ≤ (2 * k + 1) * k := Nat.mul_le_mul_left _ (Nat.le_of_lt j.isLt)
+                simp only [true_or, ↓reduceIte]; omega
+      | v2 => cases which with
+        | false => dsimp only [ckpW8WeightVertDir]
+                   simp only [Bool.not_false, ↓reduceIte, true_and, true_or, decide_true]; omega
+        | true => simp at hmiss
+      | _ => exact Nat.zero_le _
+  | v2 =>
+      cases b with
+      | b2 j => dsimp only [ckpW8WeightVertDir]
+                have h1 : (2 * k + 1) * (k - j.val) ≤ (2 * k + 1) * k := Nat.mul_le_mul_left _ (by omega)
+                simp only [true_or, ↓reduceIte]; omega
+      | _ => exact Nat.zero_le _
+  | a1 _ | a2 _ | b1 _ | b2 _ => exact Nat.zero_le _
+
+private theorem ckpW8WeightVertDir_disj (k : Nat) (a b : CKPW8Vert k) :
+    ckpW8WeightVertDir k a b = 0 ∨ ckpW8WeightVertDir k b a = 0 := by
+  cases a with
+  | a1 _ | a2 _ | b1 _ | b2 _ => exact Or.inl rfl
+  | u1 => cases b with | a1 _ | v1 => exact Or.inr rfl | _ => exact Or.inl rfl
+  | v1 => cases b with | b1 _ => exact Or.inr rfl | _ => exact Or.inl rfl
+  | u2 => cases b with | a2 _ | v2 => exact Or.inr rfl | _ => exact Or.inl rfl
+  | v2 => cases b with | b2 _ => exact Or.inr rfl | _ => exact Or.inl rfl
+
 /-- Pointwise edge-weight upper bound used when one cut edge is absent from an `8`-cycle. -/
 private theorem ckpW8WeightVert_bound (k : Nat) (which : Bool) (a b : CKPW8Vert k)
     (hmiss : (if which then decide ((a = .u2 ∧ b = .v2) ∨ (a = .v2 ∧ b = .u2))
@@ -3105,37 +3130,244 @@ private theorem ckpW8WeightVert_bound (k : Nat) (which : Bool) (a b : CKPW8Vert 
            else decide ((a = .u1 ∧ b = .v1) ∨ (a = .v1 ∧ b = .u1))) then 6 * (2 * k + 1) * k else 0) +
       (if a = .u2 ∨ b = .u2 then (2 * k + 1) * k else 0) +
       (if a = .v2 ∨ b = .v2 then (2 * k + 1) * k else 0) + k := by
-  match a, b with
-  | .u1, .a1 i | .a1 i, .u1 => dsimp only [ckpW8WeightVert]; have := i.isLt; omega
-  | .v1, .b1 i | .b1 i, .v1 => dsimp only [ckpW8WeightVert]; omega
-  | .u2, .a2 j | .a2 j, .u2 =>
-      dsimp only [ckpW8WeightVert]
-      have h1 : (2 * k + 1) * j.val ≤ (2 * k + 1) * k := Nat.mul_le_mul_left _ (Nat.le_of_lt j.isLt)
-      simp only [true_or, or_true, ↓reduceIte]; omega
-  | .v2, .b2 j | .b2 j, .v2 =>
-      dsimp only [ckpW8WeightVert]
-      have h1 : (2 * k + 1) * (k - j.val) ≤ (2 * k + 1) * k := Nat.mul_le_mul_left _ (by omega)
-      simp only [true_or, or_true, ↓reduceIte]; omega
-  | .u1, .v1 | .v1, .u1 =>
-      cases which
-      · simp at hmiss
-      · dsimp only [ckpW8WeightVert]
-        simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, true_and, or_true, true_or, decide_true]
-        omega
-  | .u2, .v2 | .v2, .u2 =>
-      cases which
-      · dsimp only [ckpW8WeightVert]
-        simp only [Bool.not_false, ↓reduceIte, true_and, or_true, true_or, decide_true]; omega
-      · simp at hmiss
-  | .u1, .u1 | .u1, .u2 | .u1, .a2 _ | .u1, .v2 | .u1, .b1 _ | .u1, .b2 _
-  | .u2, .u1 | .u2, .u2 | .u2, .a1 _ | .u2, .v1 | .u2, .b1 _ | .u2, .b2 _
-  | .a1 _, .u2 | .a1 _, .a1 _ | .a1 _, .a2 _ | .a1 _, .v1 | .a1 _, .v2 | .a1 _, .b1 _ | .a1 _, .b2 _
-  | .a2 _, .u1 | .a2 _, .a1 _ | .a2 _, .a2 _ | .a2 _, .v1 | .a2 _, .v2 | .a2 _, .b1 _ | .a2 _, .b2 _
-  | .v1, .u2 | .v1, .a1 _ | .v1, .a2 _ | .v1, .v1 | .v1, .v2 | .v1, .b2 _
-  | .v2, .u1 | .v2, .a1 _ | .v2, .a2 _ | .v2, .v1 | .v2, .v2 | .v2, .b1 _
-  | .b1 _, .u1 | .b1 _, .u2 | .b1 _, .a1 _ | .b1 _, .a2 _ | .b1 _, .v2 | .b1 _, .b1 _ | .b1 _, .b2 _
-  | .b2 _, .u1 | .b2 _, .u2 | .b2 _, .a1 _ | .b2 _, .a2 _ | .b2 _, .v1 | .b2 _, .b1 _ | .b2 _, .b2 _ =>
-      dsimp only [ckpW8WeightVert]; omega
+  have hmiss' : (if which then decide ((b = .u2 ∧ a = .v2) ∨ (b = .v2 ∧ a = .u2))
+      else decide ((b = .u1 ∧ a = .v1) ∨ (b = .v1 ∧ a = .u1))) = false := by
+    rw [← hmiss]; cases which <;> simp [and_comm, or_comm]
+  have hb1 := ckpW8WeightVertDir_le k which a b hmiss
+  have hb2 := ckpW8WeightVertDir_le k which b a hmiss'
+  have hrhs :
+      (if (if !which then decide ((b = .u2 ∧ a = .v2) ∨ (b = .v2 ∧ a = .u2))
+           else decide ((b = .u1 ∧ a = .v1) ∨ (b = .v1 ∧ a = .u1))) then 6 * (2 * k + 1) * k else 0) +
+      (if b = .u2 ∨ a = .u2 then (2 * k + 1) * k else 0) +
+      (if b = .v2 ∨ a = .v2 then (2 * k + 1) * k else 0) + k =
+      (if (if !which then decide ((a = .u2 ∧ b = .v2) ∨ (a = .v2 ∧ b = .u2))
+           else decide ((a = .u1 ∧ b = .v1) ∨ (a = .v1 ∧ b = .u1))) then 6 * (2 * k + 1) * k else 0) +
+      (if a = .u2 ∨ b = .u2 then (2 * k + 1) * k else 0) +
+      (if a = .v2 ∨ b = .v2 then (2 * k + 1) * k else 0) + k := by
+    cases which <;> simp [and_comm, or_comm]
+  dsimp only [ckpW8WeightVert]
+  rcases ckpW8WeightVertDir_disj k a b with h0 | h0
+  · rw [h0, Nat.zero_add]; rw [hrhs] at hb2; exact hb2
+  · rw [h0, Nat.add_zero]; exact hb1
+
+private def w8CycleVert {k : Nat} (i j : Fin k) (t : Fin 8) : CKPW8Vert k :=
+  if t.val = 0 then .u1 else if t.val = 1 then .a1 i else if t.val = 2 then .a2 j
+  else if t.val = 3 then .u2 else if t.val = 4 then .v2 else if t.val = 5 then .b2 j
+  else if t.val = 6 then .b1 i else .v1
+
+private def w8VertTag {k : Nat} : CKPW8Vert k → Fin 8
+  | .u1 => 0 | .a1 _ => 1 | .a2 _ => 2 | .u2 => 3
+  | .v2 => 4 | .b2 _ => 5 | .b1 _ => 6 | .v1 => 7
+
+private theorem w8VertTag_w8CycleVert {k : Nat} (i j : Fin k) (t : Fin 8) :
+    w8VertTag (w8CycleVert i j t) = t := by
+  rcases t with ⟨t, ht⟩
+  match t, ht with
+  | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ => rfl
+
+private theorem w8CycleVert_inj {k : Nat} (i j : Fin k) :
+    Function.Injective (w8CycleVert i j) := fun a b h => by
+  have := congrArg w8VertTag h
+  rwa [w8VertTag_w8CycleVert, w8VertTag_w8CycleVert] at this
+
+private theorem ckpW8_extract_chain {k : Nat} (x y : Fin (k * k) → Bool)
+    (d : Fin 8 → CKPW8Vert k) (hdinj : Function.Injective d)
+    (hd0 : d 0 = .u1) (hd7 : d 7 = .v1)
+    (hdadj : ∀ r : Fin 8, ckpW8Adj x y (d r) (d ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩) = true)
+    (hdu2 : ∃ r, d r = .u2)
+    (hdwt : ∑ r : Fin 8, ckpW8WeightVert k (d r) (d ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩) = ckpW8Target k) :
+    ∃ (i j i' j' : Fin k), x (pairIdx i j) = true ∧ y (pairIdx i' j') = true ∧
+      2 * (6 * (2 * k + 1) * k) + (i.val + (k - i'.val)) + (2 * k + 1) * (j.val + (k - j'.val)) =
+        ckpW8Target k := by
+  have h01 : ckpW8Adj x y (d 0) (d 1) = true := hdadj 0; have h12 : ckpW8Adj x y (d 1) (d 2) = true := hdadj 1
+  have h23 : ckpW8Adj x y (d 2) (d 3) = true := hdadj 2; have h34 : ckpW8Adj x y (d 3) (d 4) = true := hdadj 3
+  have h45 : ckpW8Adj x y (d 4) (d 5) = true := hdadj 4; have h56 : ckpW8Adj x y (d 5) (d 6) = true := hdadj 5
+  have h67 : ckpW8Adj x y (d 6) (d 7) = true := hdadj 6
+  rw [hd0] at h01; rw [hd7] at h67
+  have hd1 : ∃ i, d 1 = .a1 i := by
+    cases h : d 1 <;> rw [h] at h01 <;> simp [ckpW8Adj, ckpW8AdjDir] at h01
+    · exact ⟨_, rfl⟩
+    · exact absurd (hdinj (h.trans hd7.symm)) (by decide)
+  have hd6 : ∃ i', d 6 = .b1 i' := by
+    cases h : d 6 <;> rw [h] at h67 <;> simp [ckpW8Adj, ckpW8AdjDir] at h67
+    · exact absurd (hdinj (h.trans hd0.symm)) (by decide)
+    · exact ⟨_, rfl⟩
+  obtain ⟨i, hdi⟩ := hd1; obtain ⟨i', hdi'⟩ := hd6; rw [hdi] at h12; rw [hdi'] at h56
+  have hd2 : ∃ j, d 2 = .a2 j ∧ x (pairIdx i j) = true := by
+    cases h : d 2 <;> rw [h] at h12 <;> simp [ckpW8Adj, ckpW8AdjDir] at h12
+    · exact absurd (hdinj (h.trans hd0.symm)) (by decide)
+    · exact ⟨_, rfl, h12⟩
+  have hd5 : ∃ j', d 5 = .b2 j' ∧ y (pairIdx i' j') = true := by
+    cases h : d 5 <;> rw [h] at h56 <;> simp [ckpW8Adj, ckpW8AdjDir] at h56
+    · exact absurd (hdinj (h.trans hd7.symm)) (by decide)
+    · exact ⟨_, rfl, h56⟩
+  obtain ⟨j, hdj, hxij⟩ := hd2; obtain ⟨j', hdj', hyij'⟩ := hd5; obtain ⟨ru, hru⟩ := hdu2
+  have hru3 : ru = 3 := by
+    rw [hdj] at h23; rw [hdj'] at h45; rcases ru with ⟨rval, hrlt⟩
+    match rval, hrlt with
+    | 0, _ => exact absurd (hru.symm.trans hd0) (fun h => by cases h)
+    | 1, _ => exact absurd (hru.symm.trans hdi) (fun h => by cases h)
+    | 2, _ => exact absurd (hru.symm.trans hdj) (fun h => by cases h)
+    | 3, _ => rfl
+    | 4, _ => have h4 : d 4 = .u2 := hru; rw [h4] at h45; simp [ckpW8Adj, ckpW8AdjDir] at h45
+    | 5, _ => exact absurd (hru.symm.trans hdj') (fun h => by cases h)
+    | 6, _ => exact absurd (hru.symm.trans hdi') (fun h => by cases h)
+    | 7, _ => exact absurd (hru.symm.trans hd7) (fun h => by cases h)
+  subst hru3; rw [hru] at h34; rw [hdj'] at h45
+  have hd4 : d 4 = .v2 := by
+    cases h : d 4 <;> rw [h] at h34 h45 <;> simp [ckpW8Adj, ckpW8AdjDir] at h34 h45
+  refine ⟨i, j, i', j', hxij, hyij', ?_⟩
+  rw [← hdwt, Fin.sum_univ_eight]
+  change _ = ckpW8WeightVert k (d 0) (d 1) + ckpW8WeightVert k (d 1) (d 2) +
+    ckpW8WeightVert k (d 2) (d 3) + ckpW8WeightVert k (d 3) (d 4) + ckpW8WeightVert k (d 4) (d 5) +
+    ckpW8WeightVert k (d 5) (d 6) + ckpW8WeightVert k (d 6) (d 7) + ckpW8WeightVert k (d 7) (d 0)
+  rw [hd0, hdi, hdj, hru, hd4, hdj', hdi', hd7]; dsimp only [ckpW8WeightVert, ckpW8WeightVertDir]
+  have hmul : (2 * k + 1) * j.val + (2 * k + 1) * (k - j'.val) =
+      (2 * k + 1) * (j.val + (k - j'.val)) := (Nat.mul_add (2 * k + 1) j.val (k - j'.val)).symm
+  omega
+
+private theorem ckpW8_forward {k : Nat} (hk : 1 ≤ k) (x y : Fin (k * k) → Bool)
+    (h : HasWeighted8Cycle (ckpWeighted8CycleGraph k x y) (ckpW8Weight k) (ckpW8Target k)) :
+    ∃ i j : Fin k, x (pairIdx i j) = true ∧ y (pairIdx i j) = true := by
+  obtain ⟨c, ⟨hinj, hadj⟩, hwt⟩ := h
+  let cv : Fin 8 → CKPW8Vert k := fun t => (ckpW8Equiv k).symm (c t)
+  have hcv_inj : Function.Injective cv := fun _ _ h => hinj ((ckpW8Equiv k).symm.injective h)
+  have hcv_adj : ∀ t : Fin 8, ckpW8Adj x y (cv t) (cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩) = true := hadj
+  let next8 : Fin 8 → Fin 8 := fun t => ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩
+  let isCut : Bool → Fin 8 → Bool := fun which t =>
+    let a := cv t; let b := cv (next8 t)
+    if which then decide ((a = .u2 ∧ b = .v2) ∨ (a = .v2 ∧ b = .u2))
+    else decide ((a = .u1 ∧ b = .v1) ∨ (a = .v1 ∧ b = .u1))
+  have hhasCut : ∀ which : Bool, ∃ t : Fin 8, isCut which t = true := by
+    intro which; by_contra hnone; push Not at hnone
+    have hmiss : ∀ t : Fin 8, isCut which t = false := fun t => by
+      cases h : isCut which t <;> first | rfl | exact absurd h (hnone t)
+    have hterm : ∀ t : Fin 8, ckpW8Weight k (c t) (c (next8 t)) ≤
+        (if isCut (!which) t then 6 * (2 * k + 1) * k else 0) +
+        (if cv t = .u2 ∨ cv (next8 t) = .u2 then (2 * k + 1) * k else 0) +
+        (if cv t = .v2 ∨ cv (next8 t) = .v2 then (2 * k + 1) * k else 0) + k :=
+      fun t => ckpW8WeightVert_bound k which (cv t) (cv (next8 t)) (hmiss t)
+    have hcut_le1 : (Finset.univ.filter (fun t : Fin 8 => isCut (!which) t = true)).card ≤ 1 := by
+      cases which <;> [exact fin8_edge_card_le_one hcv_inj .u2 .v2; exact fin8_edge_card_le_one hcv_inj .u1 .v1]
+    have hsum_fin : ∑ t : Fin 8, ckpW8Weight k (c t) (c (next8 t)) ≤
+        (Finset.univ.filter (fun t : Fin 8 => isCut (!which) t = true)).card * (6 * (2 * k + 1) * k) +
+        (Finset.univ.filter (fun t : Fin 8 => decide (cv t = .u2 ∨ cv (next8 t) = .u2) = true)).card *
+          ((2 * k + 1) * k) +
+        (Finset.univ.filter (fun t : Fin 8 => decide (cv t = .v2 ∨ cv (next8 t) = .v2) = true)).card *
+          ((2 * k + 1) * k) + 8 * k := by
+      refine Nat.le_trans (Finset.sum_le_sum fun t _ => hterm t) ?_
+      simp only [Finset.sum_add_distrib, Finset.sum_ite, Finset.sum_const_zero, add_zero,
+        Finset.sum_const, smul_eq_mul, Finset.card_univ, Fintype.card_fin, decide_eq_true_eq, le_refl]
+    have hfin8_eq : ∑ t : Fin 8, ckpW8Weight k (c t) (c (next8 t)) = cycle8Weight (ckpW8Weight k) c := by
+      rw [cycle8Weight_eq]; simp [Fin.sum_univ_eight, next8]
+    rw [hfin8_eq, hwt] at hsum_fin; dsimp only [ckpW8Target, next8] at hsum_fin
+    have h1 := Nat.mul_le_mul_right (6 * (2 * k + 1) * k) hcut_le1
+    have h2 := Nat.mul_le_mul_right ((2 * k + 1) * k) (fin8_touch_card_le_two hcv_inj .u2)
+    have h3 := Nat.mul_le_mul_right ((2 * k + 1) * k) (fin8_touch_card_le_two hcv_inj .v2)
+    have hk2 : k ≤ k * k := Nat.le_mul_of_pos_left k hk
+    have hM : (2 * k + 1) * k = 2 * (k * k) + k := by rw [Nat.add_mul, Nat.one_mul, Nat.mul_assoc]
+    have h6M : 6 * (2 * k + 1) * k = 6 * ((2 * k + 1) * k) := Nat.mul_assoc 6 (2 * k + 1) k
+    omega
+  obtain ⟨t₁, ht1⟩ := hhasCut false; obtain ⟨t₂, ht2⟩ := hhasCut true
+  have hrot : ∃ (i j i' j' : Fin k), x (pairIdx i j) = true ∧ y (pairIdx i' j') = true ∧
+      2 * (6 * (2 * k + 1) * k) + (i.val + (k - i'.val)) + (2 * k + 1) * (j.val + (k - j'.val)) =
+        ckpW8Target k := by
+    have hu1_pos : ∃ s : Fin 8, cv s = .u1 := by
+      simp only [isCut, Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at ht1
+      rcases ht1 with ⟨h, _⟩ | ⟨_, h⟩ <;> [exact ⟨t₁, h⟩; exact ⟨next8 t₁, h⟩]
+    obtain ⟨s, hs⟩ := hu1_pos
+    let rotF : Fin 8 → Fin 8 := fun r => ⟨(s.val + r.val) % 8, Nat.mod_lt _ (by decide)⟩
+    let rotB : Fin 8 → Fin 8 := fun r => ⟨(s.val + 8 - r.val) % 8, Nat.mod_lt _ (by decide)⟩
+    have hadj_f : ∀ r : Fin 8, ckpW8Adj x y (cv (rotF r)) (cv (rotF (next8 r))) = true := fun r => by
+      have hmod : ((s.val + r.val) % 8 + 1) % 8 = (s.val + (r.val + 1) % 8) % 8 := by
+        have := s.isLt; have := r.isLt; omega
+      dsimp only [next8]; simpa [rotF, hmod] using hcv_adj (rotF r)
+    have hadj_b : ∀ r : Fin 8, ckpW8Adj x y (cv (rotB r)) (cv (rotB (next8 r))) = true := fun r => by
+      have hstep := hcv_adj (rotB (next8 r))
+      have hmod : (((s.val + 8 - (r.val + 1) % 8) % 8) + 1) % 8 = (s.val + 8 - r.val) % 8 := by
+        have := s.isLt; have := r.isLt; omega
+      dsimp only [ckpW8Adj] at hstep; dsimp only [rotB, next8] at hstep; dsimp only [ckpW8Adj, rotB, next8]
+      rw [Bool.or_comm]; simpa [hmod] using hstep
+    let stepW : Fin 8 → Nat := fun r => ckpW8WeightVert k (cv r) (cv (next8 r))
+    have hsum_cv : ∑ r : Fin 8, stepW r = ckpW8Target k := by
+      rw [← hwt, cycle8Weight_eq]; dsimp only [ckpW8Weight, cv, stepW]; simp [Fin.sum_univ_eight, next8]
+    have hwt_f : ∑ r : Fin 8, ckpW8WeightVert k (cv (rotF r)) (cv (rotF (next8 r))) = ckpW8Target k := by
+      have hbi : Function.Bijective rotF :=
+        ⟨fun a b h => Fin.ext (by
+          have := congrArg Fin.val h; dsimp only [rotF] at this; have := s.isLt; have := a.isLt; have := b.isLt; omega),
+         fun b => ⟨⟨(b.val + 8 - s.val) % 8, Nat.mod_lt _ (by decide)⟩,
+           Fin.ext (by dsimp only [rotF]; have := s.isLt; have := b.isLt; omega)⟩⟩
+      rw [Fintype.sum_bijective rotF hbi _ stepW (fun r => by
+        have hmod : ((s.val + r.val) % 8 + 1) % 8 = (s.val + (r.val + 1) % 8) % 8 := by
+          have := s.isLt; have := r.isLt; omega
+        dsimp only [stepW, rotF, next8]; congr 1; exact congrArg cv (Fin.ext hmod.symm)), hsum_cv]
+    have hwt_b : ∑ r : Fin 8, ckpW8WeightVert k (cv (rotB r)) (cv (rotB (next8 r))) = ckpW8Target k := by
+      let rotB1 : Fin 8 → Fin 8 := fun r => rotB (next8 r)
+      have hbi : Function.Bijective rotB1 :=
+        ⟨fun a b h => Fin.ext (by
+           have := congrArg Fin.val h; dsimp only [rotB1, rotB, next8] at this
+           have := s.isLt; have := a.isLt; have := b.isLt; omega),
+         fun b => ⟨⟨(s.val + 7 - b.val) % 8, Nat.mod_lt _ (by decide)⟩,
+           Fin.ext (by dsimp only [rotB1, rotB, next8]; have := s.isLt; have := b.isLt; omega)⟩⟩
+      rw [Fintype.sum_bijective rotB1 hbi _ stepW (fun r => by
+        have heq : next8 (rotB1 r) = rotB r := Fin.ext (by
+          dsimp only [rotB1, rotB, next8]; have := s.isLt; have := r.isLt; omega)
+        dsimp only [stepW, ckpW8WeightVert]; rw [heq, Nat.add_comm]), hsum_cv]
+    have hu2_in : ∃ r : Fin 8, cv r = .u2 := by
+      simp only [isCut, ↓reduceIte, decide_eq_true_eq] at ht2
+      rcases ht2 with ⟨h, _⟩ | ⟨_, h⟩ <;> [exact ⟨t₂, h⟩; exact ⟨next8 t₂, h⟩]
+    obtain ⟨r2, hr2⟩ := hu2_in
+    have hv1_adj : cv (rotF 1) = .v1 ∨ cv (rotF 7) = .v1 := by
+      simp only [isCut, Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at ht1
+      rcases ht1 with ⟨h1, h2⟩ | ⟨h1, h2⟩
+      · have ht1_eq := hcv_inj (h1.trans hs.symm); subst ht1_eq; exact Or.inl h2
+      · have ht1_eq := hcv_inj (h2.trans hs.symm); right
+        have h7 : rotF 7 = t₁ := Fin.ext (by
+          have := congrArg Fin.val ht1_eq; dsimp only [rotF, next8] at this ⊢
+          have := s.isLt; have := t₁.isLt; omega)
+        rw [h7]; exact h1
+    rcases hv1_adj with hf1 | hf7
+    · refine ckpW8_extract_chain x y (fun r => cv (rotB r)) (fun a b h => Fin.ext (by
+          have := congrArg Fin.val (hcv_inj h); dsimp only [rotB] at this
+          have := s.isLt; have := a.isLt; have := b.isLt; omega))
+        (by rw [show rotB 0 = s from Fin.ext (by dsimp only [rotB]; have := s.isLt; omega), hs])
+        (by rw [show rotB 7 = rotF 1 from Fin.ext (by dsimp only [rotB, rotF]; have := s.isLt; omega), hf1]) hadj_b
+        ⟨⟨(s.val + 8 - r2.val) % 8, Nat.mod_lt _ (by decide)⟩, by
+          rw [show rotB ⟨(s.val + 8 - r2.val) % 8, Nat.mod_lt _ (by decide)⟩ = r2 from
+            Fin.ext (by dsimp only [rotB]; have := s.isLt; have := r2.isLt; omega), hr2]⟩ hwt_b
+    · refine ckpW8_extract_chain x y (fun r => cv (rotF r)) (fun a b h => Fin.ext (by
+          have := congrArg Fin.val (hcv_inj h); dsimp only [rotF] at this
+          have := s.isLt; have := a.isLt; have := b.isLt; omega))
+        (by rw [show rotF 0 = s from Fin.ext (by dsimp only [rotF]; have := s.isLt; omega), hs]) hf7 hadj_f
+        ⟨⟨(r2.val + 8 - s.val) % 8, Nat.mod_lt _ (by decide)⟩, by
+          rw [show rotF ⟨(r2.val + 8 - s.val) % 8, Nat.mod_lt _ (by decide)⟩ = r2 from
+            Fin.ext (by dsimp only [rotF]; have := s.isLt; have := r2.isLt; omega), hr2]⟩ hwt_f
+  obtain ⟨i, j, i', j', hxij, hyij', hsum⟩ := hrot; dsimp only [ckpW8Target] at hsum
+  have hlow1 : i.val + (k - i'.val) < 2 * k + 1 := by have := i.isLt; have := i'.isLt; omega
+  have hrem : i.val + (k - i'.val) = k := by
+    have hmod := congrArg (fun z => z % (2 * k + 1))
+      (show (i.val + (k - i'.val)) + (2 * k + 1) * (j.val + (k - j'.val)) = k + (2 * k + 1) * k by omega)
+    rwa [Nat.add_mul_mod_self_left, Nat.add_mul_mod_self_left,
+      Nat.mod_eq_of_lt hlow1, Nat.mod_eq_of_lt (by omega : k < 2 * k + 1)] at hmod
+  have hii' : i = i' := Fin.ext (by have := i.isLt; have := i'.isLt; omega)
+  have hjj' : j = j' := Fin.ext (by
+    have hjeq := Nat.eq_of_mul_eq_mul_left (by omega : 0 < 2 * k + 1)
+      (show (2 * k + 1) * (j.val + (k - j'.val)) = (2 * k + 1) * k by omega)
+    have := j.isLt; have := j'.isLt; omega)
+  subst hii'; subst hjj'; exact ⟨i, j, hxij, hyij'⟩
+
+private theorem ckpW8_cycle_adj {k : Nat} (x y : Fin (k * k) → Bool) (i j : Fin k)
+    (hx : x (pairIdx i j) = true) (hy : y (pairIdx i j) = true) :
+    ∀ t : Fin 8, (ckpWeighted8CycleGraph k x y).adj (ckpW8Equiv k (w8CycleVert i j t))
+      (ckpW8Equiv k (w8CycleVert i j ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩)) = true := by
+  intro t
+  dsimp only [ckpWeighted8CycleGraph, graphOfEquiv]
+  rw [(ckpW8Equiv k).symm_apply_apply, (ckpW8Equiv k).symm_apply_apply]
+  rcases t with ⟨t, ht⟩
+  match t, ht with
+  | 0, _ | 2, _ | 3, _ | 4, _ | 6, _ | 7, _ => simp [w8CycleVert, ckpW8Adj, ckpW8AdjDir]
+  | 1, _ => simp [w8CycleVert, ckpW8Adj, ckpW8AdjDir, hx]
+  | 5, _ => simp [w8CycleVert, ckpW8Adj, ckpW8AdjDir, hy]
 
 /-- **Exact `CKP '17` `in-P` Weighted `8`-Cycle Equivalence (`ckpWeighted8Cycle_iff`):**
 For every `k ≥ 1`, `ckpWeighted8CycleGraph k x y` has a simple `8`-cycle of weight `ckpW8Target k`
@@ -3145,242 +3377,18 @@ theorem ckpWeighted8Cycle_iff {k : Nat} (hk : 1 ≤ k) (x y : Fin (k * k) → Bo
       intersectFn (k * k) x y = true := by
   rw [intersectFn_pair_eq_true_iff hk]
   constructor
-  · rintro ⟨c, ⟨hinj, hadj⟩, hwt⟩
-    let cv : Fin 8 → CKPW8Vert k := fun t => (ckpW8Equiv k).symm (c t)
-    have hcv_inj : Function.Injective cv := fun t₁ t₂ h => hinj ((ckpW8Equiv k).symm.injective h)
-    have hcv_adj : ∀ t : Fin 8,
-        ckpW8Adj x y (cv t) (cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩) = true := hadj
-    let isCut : Bool → Fin 8 → Bool := fun which t =>
-      let a := cv t; let b := cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩
-      if which then decide ((a = .u2 ∧ b = .v2) ∨ (a = .v2 ∧ b = .u2))
-      else decide ((a = .u1 ∧ b = .v1) ∨ (a = .v1 ∧ b = .u1))
-    -- Unified proof: if either cut edge is absent from the 8-cycle, total weight `< ckpW8Target k`!
-    have hhasCut : ∀ which : Bool, ∃ t : Fin 8, isCut which t = true := by
-      intro which; by_contra hnone; push Not at hnone
-      have hmiss : ∀ t : Fin 8, isCut which t = false := fun t => by
-        cases h : isCut which t <;> simp_all
-      have hterm : ∀ t : Fin 8,
-          ckpW8Weight k (c t) (c ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩) ≤
-            (if isCut (!which) t then 6 * (2 * k + 1) * k else 0) +
-            (if cv t = .u2 ∨ cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩ = .u2 then (2 * k + 1) * k else 0) +
-            (if cv t = .v2 ∨ cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩ = .v2 then (2 * k + 1) * k else 0) + k :=
-        fun t => ckpW8WeightVert_bound k which (cv t) (cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩) (hmiss t)
-      have hcut_le1 : (Finset.univ.filter (fun t : Fin 8 => isCut (!which) t = true)).card ≤ 1 := by
-        cases which
-        · exact fin8_edge_card_le_one hcv_inj .u2 .v2
-        · exact fin8_edge_card_le_one hcv_inj .u1 .v1
-      have hu2_le2 := fin8_touch_card_le_two hcv_inj .u2
-      have hv2_le2 := fin8_touch_card_le_two hcv_inj .v2
-      have hsum_fin : ∑ t : Fin 8, ckpW8Weight k (c t) (c ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩) ≤
-          (Finset.univ.filter (fun t : Fin 8 => isCut (!which) t = true)).card * (6 * (2 * k + 1) * k) +
-          (Finset.univ.filter (fun t : Fin 8 =>
-            decide (cv t = .u2 ∨ cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩ = .u2) = true)).card *
-              ((2 * k + 1) * k) +
-          (Finset.univ.filter (fun t : Fin 8 =>
-            decide (cv t = .v2 ∨ cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩ = .v2) = true)).card *
-              ((2 * k + 1) * k) + 8 * k := by
-        calc ∑ t : Fin 8, ckpW8Weight k (c t) (c ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩)
-            ≤ ∑ t : Fin 8, ((if isCut (!which) t then 6 * (2 * k + 1) * k else 0) +
-                (if cv t = .u2 ∨ cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩ = .u2 then
-                  (2 * k + 1) * k else 0) +
-                (if cv t = .v2 ∨ cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩ = .v2 then
-                  (2 * k + 1) * k else 0) + k) :=
-              Finset.sum_le_sum fun t _ => hterm t
-          _ = _ := by
-              simp only [Finset.sum_add_distrib, Finset.sum_ite, Finset.sum_const_zero, add_zero,
-                Finset.sum_const, smul_eq_mul, Finset.card_univ, Fintype.card_fin, decide_eq_true_eq]
-      have hfin8_eq : ∑ t : Fin 8, ckpW8Weight k (c t) (c ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩) =
-          cycle8Weight (ckpW8Weight k) c := by rw [cycle8Weight_eq]; simp [Fin.sum_univ_eight]
-      rw [hfin8_eq, hwt] at hsum_fin; dsimp only [ckpW8Target] at hsum_fin
-      have h1 : (Finset.univ.filter (fun t : Fin 8 => isCut (!which) t = true)).card *
-          (6 * (2 * k + 1) * k) ≤ 1 * (6 * (2 * k + 1) * k) := Nat.mul_le_mul_right _ hcut_le1
-      have h2 : (Finset.univ.filter (fun t : Fin 8 =>
-          decide (cv t = .u2 ∨ cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩ = .u2) = true)).card *
-          ((2 * k + 1) * k) ≤ 2 * ((2 * k + 1) * k) := Nat.mul_le_mul_right _ hu2_le2
-      have h3 : (Finset.univ.filter (fun t : Fin 8 =>
-          decide (cv t = .v2 ∨ cv ⟨(t.val + 1) % 8, Nat.mod_lt _ (by decide)⟩ = .v2) = true)).card *
-          ((2 * k + 1) * k) ≤ 2 * ((2 * k + 1) * k) := Nat.mul_le_mul_right _ hv2_le2
-      nlinarith
-    obtain ⟨t₁, ht1⟩ := hhasCut false
-    obtain ⟨t₂, ht2⟩ := hhasCut true
-    have hrot : ∃ (i j i' j' : Fin k),
-        x (pairIdx i j) = true ∧ y (pairIdx i' j') = true ∧
-        2 * (6 * (2 * k + 1) * k) + (i.val + (k - i'.val)) + (2 * k + 1) * (j.val + (k - j'.val)) =
-          ckpW8Target k := by
-      have hu1_pos : ∃ s : Fin 8, cv s = .u1 := by
-        simp only [isCut, Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at ht1
-        rcases ht1 with ⟨h, _⟩ | ⟨_, h⟩
-        · exact ⟨t₁, h⟩
-        · exact ⟨⟨(t₁.val + 1) % 8, Nat.mod_lt _ (by decide)⟩, h⟩
-      obtain ⟨s, hs⟩ := hu1_pos
-      let rotF : Fin 8 → Fin 8 := fun r => ⟨(s.val + r.val) % 8, Nat.mod_lt _ (by decide)⟩
-      let rotB : Fin 8 → Fin 8 := fun r => ⟨(s.val + 8 - r.val) % 8, Nat.mod_lt _ (by decide)⟩
-      have hadj_f : ∀ r : Fin 8, ckpW8Adj x y (cv (rotF r))
-          (cv (rotF ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩)) = true := fun r => by
-        have hmod : ((s.val + r.val) % 8 + 1) % 8 = (s.val + (r.val + 1) % 8) % 8 := by
-          have := s.isLt; have := r.isLt; omega
-        simpa [rotF, hmod] using hcv_adj (rotF r)
-      have hadj_b : ∀ r : Fin 8, ckpW8Adj x y (cv (rotB r))
-          (cv (rotB ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩)) = true := fun r => by
-        have hstep := hcv_adj (rotB ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩)
-        have hmod : (((s.val + 8 - (r.val + 1) % 8) % 8) + 1) % 8 = (s.val + 8 - r.val) % 8 := by
-          have := s.isLt; have := r.isLt; omega
-        have hsymm : ∀ a b, ckpW8Adj x y a b = ckpW8Adj x y b a := fun a b => by cases a <;> cases b <;> rfl
-        rw [hsymm]; simpa [rotB, hmod] using hstep
-      let stepW : Fin 8 → Nat := fun r =>
-        ckpW8WeightVert k (cv r) (cv ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩)
-      have hsum_cv : ∑ r : Fin 8, stepW r = ckpW8Target k := by
-        rw [← hwt, cycle8Weight_eq]; dsimp only [ckpW8Weight, cv, stepW]; simp [Fin.sum_univ_eight]
-      have hwt_f : ∑ r : Fin 8, ckpW8WeightVert k (cv (rotF r))
-          (cv (rotF ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩)) = ckpW8Target k := by
-        have hbi : Function.Bijective rotF :=
-          ⟨fun a b h => Fin.ext (by
-             have := congrArg Fin.val h; dsimp only [rotF] at this
-             have := s.isLt; have := a.isLt; have := b.isLt; omega),
-           fun b => ⟨⟨(b.val + 8 - s.val) % 8, Nat.mod_lt _ (by decide)⟩,
-             Fin.ext (by dsimp only [rotF]; have := s.isLt; have := b.isLt; omega)⟩⟩
-        rw [Fintype.sum_bijective rotF hbi _ stepW (fun r => by
-          have hmod : ((s.val + r.val) % 8 + 1) % 8 = (s.val + (r.val + 1) % 8) % 8 := by
-            have := s.isLt; have := r.isLt; omega
-          dsimp only [stepW]; congr 1; exact congrArg cv (Fin.ext hmod.symm)), hsum_cv]
-      have hwt_b : ∑ r : Fin 8, ckpW8WeightVert k (cv (rotB r))
-          (cv (rotB ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩)) = ckpW8Target k := by
-        let rotB1 : Fin 8 → Fin 8 := fun r => rotB ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩
-        have hbi : Function.Bijective rotB1 :=
-          ⟨fun a b h => Fin.ext (by
-             have := congrArg Fin.val h; dsimp only [rotB1, rotB] at this
-             have := s.isLt; have := a.isLt; have := b.isLt; omega),
-           fun b => ⟨⟨(s.val + 7 - b.val) % 8, Nat.mod_lt _ (by decide)⟩,
-             Fin.ext (by dsimp only [rotB1, rotB]; have := s.isLt; have := b.isLt; omega)⟩⟩
-        have hwsymm : ∀ a b, ckpW8WeightVert k a b = ckpW8WeightVert k b a := fun a b => by
-          cases a <;> cases b <;> rfl
-        rw [Fintype.sum_bijective rotB1 hbi _ stepW (fun r => by
-          rw [hwsymm]
-          have hmod : (((s.val + 8 - (r.val + 1) % 8) % 8) + 1) % 8 = (s.val + 8 - r.val) % 8 := by
-            have := s.isLt; have := r.isLt; omega
-          dsimp only [stepW, rotB1]; congr 1; exact congrArg cv (Fin.ext hmod.symm)), hsum_cv]
-      have extract_chain : ∀ (d : Fin 8 → CKPW8Vert k), Function.Injective d →
-          d 0 = .u1 → d 7 = .v1 →
-          (∀ r : Fin 8, ckpW8Adj x y (d r) (d ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩) = true) →
-          (∃ r, d r = .u2) →
-          (∑ r : Fin 8, ckpW8WeightVert k (d r) (d ⟨(r.val + 1) % 8, Nat.mod_lt _ (by decide)⟩) = ckpW8Target k) →
-          ∃ (i j i' j' : Fin k), x (pairIdx i j) = true ∧ y (pairIdx i' j') = true ∧
-            2 * (6 * (2 * k + 1) * k) + (i.val + (k - i'.val)) + (2 * k + 1) * (j.val + (k - j'.val)) =
-              ckpW8Target k := by
-        intro d hdinj hd0 hd7 hdadj hdu2 hdwt
-        have h01 : ckpW8Adj x y (d 0) (d 1) = true := hdadj 0
-        have h12 : ckpW8Adj x y (d 1) (d 2) = true := hdadj 1
-        have h23 : ckpW8Adj x y (d 2) (d 3) = true := hdadj 2
-        have h34 : ckpW8Adj x y (d 3) (d 4) = true := hdadj 3
-        have h45 : ckpW8Adj x y (d 4) (d 5) = true := hdadj 4
-        have h56 : ckpW8Adj x y (d 5) (d 6) = true := hdadj 5
-        have h67 : ckpW8Adj x y (d 6) (d 7) = true := hdadj 6
-        rw [hd0] at h01; rw [hd7] at h67
-        have hd1 : ∃ i, d 1 = .a1 i := by
-          cases h : d 1 <;> rw [h] at h01 <;> simp [ckpW8Adj] at h01
-          · exact ⟨_, rfl⟩
-          · exact absurd (hdinj (h.trans hd7.symm)) (by decide)
-        have hd6 : ∃ i', d 6 = .b1 i' := by
-          cases h : d 6 <;> rw [h] at h67 <;> simp [ckpW8Adj] at h67
-          · exact absurd (hdinj (h.trans hd0.symm)) (by decide)
-          · exact ⟨_, rfl⟩
-        obtain ⟨i, hdi⟩ := hd1; obtain ⟨i', hdi'⟩ := hd6
-        rw [hdi] at h12
-        have hd2 : ∃ j, d 2 = .a2 j ∧ x (pairIdx i j) = true := by
-          cases h : d 2 <;> rw [h] at h12 <;> simp [ckpW8Adj] at h12
-          · exact absurd (hdinj (h.trans hd0.symm)) (by decide)
-          · exact ⟨_, rfl, h12⟩
-        rw [hdi'] at h56
-        have hd5 : ∃ j', d 5 = .b2 j' ∧ y (pairIdx i' j') = true := by
-          cases h : d 5 <;> rw [h] at h56 <;> simp [ckpW8Adj] at h56
-          · exact absurd (hdinj (h.trans hd7.symm)) (by decide)
-          · exact ⟨_, rfl, h56⟩
-        obtain ⟨j, hdj, hxij⟩ := hd2; obtain ⟨j', hdj', hyij'⟩ := hd5
-        obtain ⟨ru, hru⟩ := hdu2
-        have hru3 : ru = 3 := by
-          rw [hdj] at h23; rw [hdj'] at h45
-          fin_cases ru <;> simp_all [ckpW8Adj]
-        subst hru3
-        rw [hru] at h34; rw [hdj'] at h45
-        have hd4 : d 4 = .v2 := by
-          cases h : d 4 <;> rw [h] at h34 h45 <;> simp [ckpW8Adj] at h34 h45
-        refine ⟨i, j, i', j', hxij, hyij', ?_⟩
-        rw [← hdwt, Fin.sum_univ_eight]
-        change _ = ckpW8WeightVert k (d 0) (d 1) + ckpW8WeightVert k (d 1) (d 2) +
-          ckpW8WeightVert k (d 2) (d 3) + ckpW8WeightVert k (d 3) (d 4) +
-          ckpW8WeightVert k (d 4) (d 5) + ckpW8WeightVert k (d 5) (d 6) +
-          ckpW8WeightVert k (d 6) (d 7) + ckpW8WeightVert k (d 7) (d 0)
-        rw [hd0, hdi, hdj, hru, hd4, hdj', hdi', hd7]
-        dsimp only [ckpW8WeightVert]
-        ring
-      have hu2_in : ∃ r : Fin 8, cv r = .u2 := by
-        simp only [isCut, ↓reduceIte, decide_eq_true_eq] at ht2
-        rcases ht2 with ⟨h, _⟩ | ⟨_, h⟩
-        · exact ⟨t₂, h⟩
-        · exact ⟨⟨(t₂.val + 1) % 8, Nat.mod_lt _ (by decide)⟩, h⟩
-      obtain ⟨r2, hr2⟩ := hu2_in
-      have hv1_adj : cv (rotF 1) = .v1 ∨ cv (rotF 7) = .v1 := by
-        simp only [isCut, Bool.false_eq_true, ↓reduceIte, decide_eq_true_eq] at ht1
-        rcases ht1 with ⟨h1, h2⟩ | ⟨h1, h2⟩
-        · have ht1_eq := hcv_inj (h1.trans hs.symm); subst ht1_eq; exact Or.inl h2
-        · have ht1_eq := hcv_inj (h2.trans hs.symm)
-          right
-          have h7 : rotF 7 = t₁ := Fin.ext (by
-            have := congrArg Fin.val ht1_eq; dsimp only [rotF] at this ⊢
-            have := s.isLt; have := t₁.isLt; omega)
-          rw [h7]; exact h1
-      rcases hv1_adj with hf1 | hf7
-      · refine extract_chain (fun r => cv (rotB r)) (fun a b h => Fin.ext (by
-            have := congrArg Fin.val (hcv_inj h); dsimp only [rotB] at this
-            have := s.isLt; have := a.isLt; have := b.isLt; omega))
-          (by rw [show rotB 0 = s from Fin.ext (by dsimp only [rotB]; have := s.isLt; omega), hs])
-          (by rw [show rotB 7 = rotF 1 from Fin.ext (by dsimp only [rotB, rotF]; have := s.isLt; omega), hf1])
-          hadj_b
-          ⟨⟨(s.val + 8 - r2.val) % 8, Nat.mod_lt _ (by decide)⟩, by
-            rw [show rotB ⟨(s.val + 8 - r2.val) % 8, Nat.mod_lt _ (by decide)⟩ = r2 from
-              Fin.ext (by dsimp only [rotB]; have := s.isLt; have := r2.isLt; omega), hr2]⟩
-          hwt_b
-      · refine extract_chain (fun r => cv (rotF r)) (fun a b h => Fin.ext (by
-            have := congrArg Fin.val (hcv_inj h); dsimp only [rotF] at this
-            have := s.isLt; have := a.isLt; have := b.isLt; omega))
-          (by rw [show rotF 0 = s from Fin.ext (by dsimp only [rotF]; have := s.isLt; omega), hs])
-          hf7 hadj_f
-          ⟨⟨(r2.val + 8 - s.val) % 8, Nat.mod_lt _ (by decide)⟩, by
-            rw [show rotF ⟨(r2.val + 8 - s.val) % 8, Nat.mod_lt _ (by decide)⟩ = r2 from
-              Fin.ext (by dsimp only [rotF]; have := s.isLt; have := r2.isLt; omega), hr2]⟩
-          hwt_f
-    obtain ⟨i, j, i', j', hxij, hyij', hsum⟩ := hrot
-    dsimp only [ckpW8Target] at hsum
-    have hlow1 : i.val + (k - i'.val) < 2 * k + 1 := by have := i.isLt; have := i'.isLt; omega
-    have hrem : i.val + (k - i'.val) = k := by
-      have hmod := congrArg (fun z => z % (2 * k + 1))
-        (show (i.val + (k - i'.val)) + (2 * k + 1) * (j.val + (k - j'.val)) = k + (2 * k + 1) * k by omega)
-      rw [Nat.add_mul_mod_self_left, Nat.add_mul_mod_self_left,
-        Nat.mod_eq_of_lt hlow1, Nat.mod_eq_of_lt (by omega : k < 2 * k + 1)] at hmod
-      exact hmod
-    have hii' : i = i' := Fin.ext (by have := i.isLt; have := i'.isLt; omega)
-    have hjj' : j = j' := Fin.ext (by
-      have hjeq := Nat.eq_of_mul_eq_mul_left (by omega : 0 < 2 * k + 1)
-        (show (2 * k + 1) * (j.val + (k - j'.val)) = (2 * k + 1) * k by omega)
-      have := j.isLt; have := j'.isLt; omega)
-    subst hii'; subst hjj'; exact ⟨i, j, hxij, hyij'⟩
+  · exact ckpW8_forward hk x y
   · rintro ⟨i, j, hx, hy⟩
-    let c : Fin 8 → Fin (ckpW8Verts k) := fun t =>
-      ckpW8Equiv k (match t.val with
-        | 0 => .u1 | 1 => .a1 i | 2 => .a2 j | 3 => .u2
-        | 4 => .v2 | 5 => .b2 j | 6 => .b1 i | _ => .v1)
-    refine ⟨c, ⟨fun a b h => by have := (ckpW8Equiv k).injective h; fin_cases a <;> fin_cases b <;> simp_all,
-      fun t => by
-        dsimp only [ckpWeighted8CycleGraph, graphOfEquiv, c]
-        rw [(ckpW8Equiv k).symm_apply_apply, (ckpW8Equiv k).symm_apply_apply]
-        fin_cases t <;> simp [ckpW8Adj, hx, hy]⟩, ?_⟩
-    rw [cycle8Weight_eq]; dsimp only [ckpW8Weight, c, ckpW8Target]
+    let c : Fin 8 → Fin (ckpW8Verts k) := fun t => ckpW8Equiv k (w8CycleVert i j t)
+    refine ⟨c, ⟨fun a b h => w8CycleVert_inj i j ((ckpW8Equiv k).injective h),
+      ckpW8_cycle_adj x y i j hx hy⟩, ?_⟩
+    rw [cycle8Weight_eq]; dsimp only [ckpW8Weight, c, w8CycleVert, ckpW8Target]
     simp only [Equiv.symm_apply_apply]
     change ckpW8WeightVert k .u1 (.a1 i) + ckpW8WeightVert k (.a1 i) (.a2 j) +
       ckpW8WeightVert k (.a2 j) .u2 + ckpW8WeightVert k .u2 .v2 +
       ckpW8WeightVert k .v2 (.b2 j) + ckpW8WeightVert k (.b2 j) (.b1 i) +
       ckpW8WeightVert k (.b1 i) .v1 + ckpW8WeightVert k .v1 .u1 = _
-    dsimp only [ckpW8WeightVert]
+    dsimp only [ckpW8WeightVert, ckpW8WeightVertDir]
     have hi : i.val ≤ k := Nat.le_of_lt i.isLt
     have hj : j.val ≤ k := Nat.le_of_lt j.isLt
     have h2 : (2 * k + 1) * j.val + (2 * k + 1) * (k - j.val) = (2 * k + 1) * k := by
@@ -3438,23 +3446,27 @@ theorem ckpWeighted8Cycle_has_unweighted_C8_even_when_disjoint {k : Nat} (hk : 2
   intro e0 e1 x y
   have hne : e0 ≠ e1 := fun h => by have hv := congrArg Fin.val h; dsimp only [e0, e1, pairIdx] at hv; omega
   have hdisj : disjFn (k * k) x y = true := by
-    rw [disjFn_eq_true_iff]; intro idx ⟨hx, hy⟩
-    dsimp only [x, y] at hx hy
-    have hidx := decide_eq_true_eq.mp hx; subst hidx
-    exact hne (decide_eq_true_eq.mp hy)
+    rw [disjFn_eq_true_iff]; intro idx ⟨hx, hy⟩; dsimp only [x, y] at hx hy
+    have hidx := decide_eq_true_eq.mp hx; subst hidx; exact hne (decide_eq_true_eq.mp hy)
   refine ⟨hdisj, ?_, ?_⟩
-  · let c : Fin 8 → Fin (ckpW8Verts k) := fun t =>
-      ckpW8Equiv k (match t.val with
-        | 0 => .u1 | 1 => .a1 ⟨0, by omega⟩ | 2 => .a2 ⟨0, by omega⟩ | 3 => .u2
-        | 4 => .v2 | 5 => .b2 ⟨1, by omega⟩ | 6 => .b1 ⟨1, by omega⟩ | _ => .v1)
-    refine ⟨c, fun a b h => by have := (ckpW8Equiv k).injective h; fin_cases a <;> fin_cases b <;> simp_all,
+  · let c : Fin 8 → Fin (ckpW8Verts k) := fun t => ckpW8Equiv k (
+      if t.val = 0 then .u1 else if t.val = 1 then .a1 ⟨0, by omega⟩ else if t.val = 2 then .a2 ⟨0, by omega⟩
+      else if t.val = 3 then .u2 else if t.val = 4 then .v2 else if t.val = 5 then .b2 ⟨1, by omega⟩
+      else if t.val = 6 then .b1 ⟨1, by omega⟩ else .v1)
+    have htag : ∀ t : Fin 8, w8VertTag ((ckpW8Equiv k).symm (c t)) = t := fun t => by
+      dsimp only [c]; rw [(ckpW8Equiv k).symm_apply_apply]; rcases t with ⟨t, ht⟩
+      match t, ht with | 0, _ | 1, _ | 2, _ | 3, _ | 4, _ | 5, _ | 6, _ | 7, _ => rfl
+    refine ⟨c, fun a b h => by
+        have h' := congrArg (fun v => w8VertTag ((ckpW8Equiv k).symm v)) h; rwa [htag, htag] at h',
       fun t => by
         dsimp only [ckpWeighted8CycleGraph, graphOfEquiv, c]
-        rw [(ckpW8Equiv k).symm_apply_apply, (ckpW8Equiv k).symm_apply_apply]
-        fin_cases t <;> simp [ckpW8Adj, x, y, e0, e1]⟩
-  · rw [ckpWeighted8Cycle_iff (by omega : 1 ≤ k) x y]
-    have hneg : intersectFn (k * k) x y = !disjFn (k * k) x y := by rw [← negFn_disjFn]; rfl
-    rw [hneg, hdisj]; decide
+        rw [(ckpW8Equiv k).symm_apply_apply, (ckpW8Equiv k).symm_apply_apply]; rcases t with ⟨t, ht⟩
+        match t, ht with
+        | 0, _ | 2, _ | 3, _ | 4, _ | 6, _ | 7, _ => simp [ckpW8Adj, ckpW8AdjDir]
+        | 1, _ => simp [ckpW8Adj, ckpW8AdjDir, x, e0]
+        | 5, _ => simp [ckpW8Adj, ckpW8AdjDir, y, e1]⟩
+  · have hneg : intersectFn (k * k) x y = !disjFn (k * k) x y := by rw [← negFn_disjFn]; rfl
+    rw [ckpWeighted8Cycle_iff (by omega : 1 ≤ k) x y, hneg, hdisj]; decide
 
 /-! ## Section 4: Choice-Free Concrete `decide` Witnesses -/
 

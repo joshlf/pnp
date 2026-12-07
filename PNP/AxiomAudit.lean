@@ -11,6 +11,7 @@ import PNP.AB03SmallFieldCRTPITCore
 import PNP.ABERes2BottleneckCore
 import PNP.ABERes2RandomAndExpanderLB
 import PNP.ABERes2WeakPHPLowerBound
+import PNP.ABFPT98AdditiveTreeLInf3ApproxAPXCore
 import PNP.ABGJLogBarrierAndAGVLowerBoundCore
 import PNP.ABKMRGeneratorDistinguisherFromRK
 import PNP.ABKMRPSPACEAndNEXPInRK
@@ -61,6 +62,7 @@ import PNP.ACCL91BetaSimulationAndSharpnessTheorem
 import PNP.ACCL91LambdaSigmaSyntaxCore
 import PNP.ACCL91SigmaConfluenceSNCore
 import PNP.ACCSymPlusBeigelTarui94Atlas
+import PNP.ACN08KwikClusterAndTriangleLPGapCore
 import PNP.AD94ClockRegionEquivalenceCore
 import PNP.AD94RegionEmptinessAndComplementTheorem
 import PNP.AD94TimedAutomataClockCore
@@ -182,6 +184,7 @@ import PNP.Ag05DivisionFreeHenselAndAlgNWCore
 import PNP.Ag05HardnessPITEquivalenceAndSharpnessTheorem
 import PNP.AgrawalVinayTavenasDepth4Chasm
 import PNP.AhlswedeKhachatrian97CompleteIntersect
+import PNP.AilonCharikar11HierPivotLpUltrametricCore
 import PNP.Ajtai05BooleanBPCore
 import PNP.Ajtai05NonlinearBPLowerBoundTheorem
 import PNP.Ajtai05RamseyRectangleCore
@@ -295,6 +298,7 @@ import PNP.Arora98ShiftedQuadtreeAndPatchingCore
 import PNP.Arora98StructureAndPTASTheorem
 import PNP.ArthurMerlinHierarchyBabaiMoran88Atlas
 import PNP.Arya04KMedianPSwapLocalityGapCore
+import PNP.AsadpourNazerzadehSubmodularMatroidGapTheorem
 import PNP.AssadiRoundEliminationAndBMWSIMCore
 import PNP.AsymmetricCommDataStructuresMNSW98Atlas
 import PNP.AsymmetricProverDelayerCore
@@ -322,6 +326,7 @@ import PNP.AxiomaticComplexityBlum67Atlas
 import PNP.BB92ChemicalSolutionCore
 import PNP.BB92HeatingCoolingReactionCore
 import PNP.BB92ProcessCalculusEquivTheorem
+import PNP.BBC04CorrelationClustNPAndPTASCore
 import PNP.BBCMWBlockSensitivityDegreeCore
 import PNP.BBCMWQuantumQueryPolyCore
 import PNP.BBCMWQuantumVsDetQueryTheorem
@@ -498,6 +503,7 @@ import PNP.BK95InteractiveCheckAndGraphIsoCore
 import PNP.BK95ProgramCheckerCore
 import PNP.BK95ProgramCheckingTheorem
 import PNP.BKLS16CatalyticNondetAndHierarchyCore
+import PNP.BKPOptimalAvailableAndThermalDualityCore
 import PNP.BKPSDPLLOrderedAverageCase
 import PNP.BKPSDenseRandomKCNFExpansionCore
 import PNP.BKPSSuperlinearResolutionLB
@@ -929,6 +935,7 @@ import PNP.CDCLClauseLearning1UIPCore
 import PNP.CDCLRestartsEquivDAGRes
 import PNP.CDCLWidthAndRestartsAtlas
 import PNP.CDD09DeterministicL2InstanceGapCore
+import PNP.CDKPT24ConstantFactorL1TreeFitAtlas
 import PNP.CEGARModelCheckCGJLV00Atlas
 import PNP.CEIDegreeBoundedGroebnerAlg
 import PNP.CEIResWidthToPCDegreeAndAutom
@@ -949,6 +956,7 @@ import PNP.CGJLV00CEGARTerminationSoundnessTheorem
 import PNP.CGJLV00SpuriousTraceAndSplitCore
 import PNP.CGLNPS20DetExpanderDynamicMSFTheorem
 import PNP.CGRSSMatchingSunflowerMonotoneLB
+import PNP.CGW05DEFI06GeneralCorrClustMulticutAtlas
 import PNP.CGW89BoxNormConstructiveMachine
 import PNP.CGW89BoxNormLargenessCore
 import PNP.CGW89FourCycleQuasirandomCore
@@ -983,6 +991,7 @@ import PNP.CM81MachineAndRedModelCore
 import PNP.CM81SharpnessAndWitnessTheorem
 import PNP.CM81SubrecursiveLatticeAndPairsCore
 import PNP.CMSApproximateRankUpperBound
+import PNP.CMSY15PiecewiseLPRounding206Core
 import PNP.CONGESTAliceBobCutSimulationCore
 import PNP.CP22QLDADecidabilityAndWitnessCore
 import PNP.CPS06StampVarietiesAndWreathCore
@@ -1257,6 +1266,7 @@ import PNP.DataflowAnalysisKildall73Atlas
 import PNP.Datta18DynFOReachabilityRankCore
 import PNP.DawarPagoSeppeltSymVPCore
 import PNP.DawarPagoSeppeltSymVPOrbitCore
+import PNP.DeanGoemansVondrakStochasticKnapsackCore
 import PNP.DecisionVsSearchBellareGoldwasser94Atlas
 import PNP.DecoderResources
 import PNP.DeepInferenceCalculusOfStructuresCore
@@ -1356,6 +1366,7 @@ import PNP.DynamicExpanderPruningAndMSFAtlas
 import PNP.DynamicLogicFischerLadner79Atlas
 import PNP.DynamicMatchingVertexCoverAndEDCSAtlas
 import PNP.DynamicMatrixInverseAndDETCore
+import PNP.DynamicSpeedScalingAndEnergyDelayAtlas
 import PNP.DynamicalSatisfiabilityResKSpace
 import PNP.ECPPGoldwasserKilianDownrunCore
 import PNP.EFAutomatabilityBarrier
@@ -1391,9 +1402,11 @@ import PNP.ElementaryLinearLogicNorm
 import PNP.ElementaryLinearLogicRoundStep
 import PNP.ElementaryLinearLogicSoundness
 import PNP.ElementaryLinearLogicSoundnessCore
+import PNP.ElicitationComplexityHierarchyCore
 import PNP.EllipticPointCountAndPrimalityAtlas
 import PNP.ElusiveFunctionsArithmeticAtlas
 import PNP.ElusivePolynomialMapsCore
+import PNP.EnergyPlusFlowTimeAmortizedCore
 import PNP.EnumerationReliabilityValiant79Atlas
 import PNP.EnumerativeCountingCH89Atlas
 import PNP.EpisodicTabularRLMinimaxLowerBoundsAtlas
@@ -1460,6 +1473,7 @@ import PNP.FK09PACLearningAndNaturalProofsCore
 import PNP.FK96ExpHardnessAndPigeonholeICCore
 import PNP.FK96InstanceAndKolmogorovModelCore
 import PNP.FK96TallyUndecidableAndSharpnessTheorem
+import PNP.FKW95KM86WCT99LInfVsL1UltrametricCore
 import PNP.FL05ResourceDimensionAndCompEquivCore
 import PNP.FL05SGaleAndLogLossPredictorCore
 import PNP.FL05SharpnessAndWitnessTheorem
@@ -1569,6 +1583,7 @@ import PNP.Fortnow87PZKSimulatorCore
 import PNP.Fortune79CoSparseImpliesPEqNPTheorem
 import PNP.Fortune79SparseCoNPGraphCore
 import PNP.Fortune79TreePruningCollapseCore
+import PNP.FotakisOnlineFacilityPrimalDualCore
 import PNP.FourierGrowthPRGAtlas
 import PNP.FractionalCoversKKNAtlas
 import PNP.FractionalRectangleCoverCore
@@ -1775,6 +1790,7 @@ import PNP.GromovTopologicalOverlapTheorem
 import PNP.GroupEntropyAndSubspaceRankHierarchyCore
 import PNP.GroupEntropySubspaceCore
 import PNP.GuardedCommandsDijkstra75Atlas
+import PNP.GuptaNagarajanOuterInnerProbingCRSCore
 import PNP.HAClassicalEmbedding
 import PNP.HANegativeTranslation
 import PNP.HDT01LevelDoublingConnectivityCore
@@ -2520,6 +2536,7 @@ import PNP.MetastabilityCapacityAndLocalMCMCAtlas
 import PNP.MethodOfApproximationsBarrierAtlas
 import PNP.MetricKMedianBiPointAndSwapTheorem
 import PNP.MetricUFLBifactorAndThresholdTheorem
+import PNP.MeyersonOnlineFacilityLocationCore
 import PNP.Miller91DecidableMGUAndSharpnessTheorem
 import PNP.Miller91PatternSyntaxCore
 import PNP.Miller91PruningRaisingMGUCore
@@ -2605,6 +2622,7 @@ import PNP.Mulmuley87ArbitraryFieldRankNC2Core
 import PNP.MultDisjointCircuitEquivCore
 import PNP.MultiQueryAndRelaxedLDCLBCore
 import PNP.MultiSourceExtractorBIW06Atlas
+import PNP.MultiTaskCorrelatedAgreementCore
 import PNP.MulticutExpanderGapAndDichotomyAtlas
 import PNP.MultigradedSyzygyAndSignedBarcodeCore
 import PNP.MultilinearAlgFregeSimulation
@@ -2623,6 +2641,7 @@ import PNP.MultivariateHenselFactorLifting
 import PNP.MultivariateMultiplicityCodeCore
 import PNP.MultiwayCutSimplexPartitionCore
 import PNP.Murota98DiscreteConvexFenchelCore
+import PNP.MutualInfoAndDMIPeerPredCore
 import PNP.Myhill55CreativeCompletenessTheorem
 import PNP.Myhill55IsomorphismTheoremCore
 import PNP.Myhill55ReducibilityAndIsoCore
@@ -2772,6 +2791,8 @@ import PNP.OneTTHardHomerKurtzRoyer93Atlas
 import PNP.OneTTSparseWatanabe92Atlas
 import PNP.OneVsTwoSidedErrorBF99Atlas
 import PNP.OneWayCryptoGrollmannSelman88Atlas
+import PNP.OnlineFacilityHSTLowerBoundAndIncrementalTheorem
+import PNP.OnlineFacilityLocationTightThresholdAtlas
 import PNP.OntoAndBijectivePHPCore
 import PNP.OpenInduction
 import PNP.OptPComplexityKrentel88Atlas
@@ -2933,6 +2954,7 @@ import PNP.Paul77StorageAccessAndGateElimCore
 import PNP.PebblingDAGAndBWCore
 import PNP.PebblingSubstitutionTimeSpace
 import PNP.PebblingTradeoffsLengauerTarjan82Atlas
+import PNP.PeerPredictionElicitationBarrierAtlas
 import PNP.Peikert09ClassicalGapSVPToLWECore
 import PNP.Peled93AmpleSetConditionsCore
 import PNP.Peled93ConcurrentActionIndepCore
@@ -3037,6 +3059,7 @@ import PNP.Pratt75SuccinctPrimeTreeCore
 import PNP.PrecedencePandoraTreeVsDAGHardnessAtlas
 import PNP.PredictabilityAndDeficiencyCore
 import PNP.PredictionAndDimensionFortnowLutz05Atlas
+import PNP.PrefixClosedSubmodularProbingAdaptivityAtlas
 import PNP.PresburgerComplexityFischerRabin74Atlas
 import PNP.PresburgerUpperBoundBerman80Atlas
 import PNP.PrimeDecompositionKrohnRhodes65Atlas
@@ -4104,6 +4127,7 @@ import PNP.WronskianRealTauNewtonPolygonVPAtlas
 import PNP.WuMihajlinSofronovaTopANDCore
 import PNP.XORCommFourierSparsityCore
 import PNP.XORProtocolsHHLAtlas
+import PNP.YDSCriticalIntervalSpeedScalingCore
 import PNP.YaoXORAndImpagliazzoHardcore
 import PNP.YapThirdLevelCollapseCore
 import PNP.Z2TopologicalSignRankCore

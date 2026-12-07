@@ -48,10 +48,6 @@ pp. 121–131, 2017, `ECCC TR17-042`, Sections 3.3 and 6.3).
   Springer, 2012.
 -/
 
-set_option maxHeartbeats 2400000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
-
 namespace PNP.BitPigeonholeCPLowerBound
 
 open PNP.FiniteSearch
@@ -67,16 +63,20 @@ open PNP.MonotoneUnsatCertificateCore
 def bitEncode (w : Nat) (a : Fin (2 ^ w)) (k : Fin w) : Bool :=
   Nat.testBit a.val k.val
 
+private theorem bitDecode_lt (b : Bool) {r m : Nat} (hr : r < m) :
+    (if b then 1 else 0) + 2 * r < 2 * m := by
+  cases b
+  · change 0 + 2 * r < 2 * m; omega
+  · change 1 + 2 * r < 2 * m; omega
+
 /-- Decode a Boolean vector `Fin w → Bool` into `Fin (2 ^ w)` by summing `2 ^ k` over `true` bits. -/
 def bitDecode (w : Nat) (f : Fin w → Bool) : Fin (2 ^ w) :=
   match w with
-  | 0 => ⟨0, by decide⟩
+  | 0 => ⟨0, Nat.one_pos⟩
   | w' + 1 =>
-      let rest := bitDecode w' (fun k => f ⟨k.val + 1, by omega⟩)
-      ⟨(if f ⟨0, Nat.zero_lt_succ _⟩ then 1 else 0) + 2 * rest.val, by
-        have hlt := rest.isLt
-        rw [Nat.pow_succ']
-        split_ifs <;> omega⟩
+      let rest := bitDecode w' (fun k => f ⟨k.val + 1, Nat.add_lt_add_right k.isLt 1⟩)
+      ⟨(if f ⟨0, Nat.zero_lt_succ w'⟩ then 1 else 0) + 2 * rest.val, by
+        rw [Nat.pow_succ']; exact bitDecode_lt _ rest.isLt⟩
 
 /-- Bit `k` of `(bitDecode w f).val` equals `f k`. -/
 theorem bitDecode_testBit (w : Nat) (f : Fin w → Bool) (k : Fin w) :
@@ -85,28 +85,27 @@ theorem bitDecode_testBit (w : Nat) (f : Fin w → Bool) (k : Fin w) :
   | zero => exact Fin.elim0 k
   | succ w' ih =>
       dsimp only [bitDecode]
-      have hdiv : ∀ (b : Bool) (r : Nat),
-          ((if b then 1 else 0) + 2 * r) / 2 = r := by
-        intro b r
-        cases b
-        · simp
-        · simp; omega
-      have hmod : ∀ (b : Bool) (r : Nat),
-          ((if b then 1 else 0) + 2 * r) % 2 = (if b then 1 else 0) := by
-        intro b r
-        cases b
-        · simp
-        · simp
       cases hk : k.val with
       | zero =>
           have hk0 : k = ⟨0, Nat.zero_lt_succ _⟩ := Fin.ext hk
           subst hk0
           rw [Nat.testBit_zero]
+          have hmod : ∀ (b : Bool) (r : Nat),
+              ((if b then 1 else 0) + 2 * r) % 2 = (if b then 1 else 0) := by
+            intro b r
+            cases b
+            · change (0 + 2 * r) % 2 = 0; omega
+            · change (1 + 2 * r) % 2 = 1; omega
           rw [hmod]
           cases f ⟨0, Nat.zero_lt_succ _⟩ <;> rfl
       | succ k' =>
+          have hdiv : ∀ (b : Bool) (r : Nat), ((if b then 1 else 0) + 2 * r) / 2 = r := by
+            intro b r
+            cases b
+            · change (0 + 2 * r) / 2 = r; omega
+            · change (1 + 2 * r) / 2 = r; omega
           rw [Nat.testBit_succ, hdiv]
-          have ih' := ih (fun j => f ⟨j.val + 1, by omega⟩) ⟨k', by omega⟩
+          have ih' := ih (fun j => f ⟨j.val + 1, Nat.add_lt_add_right j.isLt 1⟩) ⟨k', by omega⟩
           have hk_eq : (⟨k' + 1, by omega⟩ : Fin (w' + 1)) = k := Fin.ext hk.symm
           rw [hk_eq] at ih'
           exact ih'
@@ -134,25 +133,17 @@ theorem bitDecode_eq_iff (w : Nat) (f : Fin w → Bool) (a : Fin (2 ^ w)) :
         lt_of_lt_of_le h2 (Nat.pow_le_pow_right (by omega) (Nat.le_of_not_lt hi))
       rw [Nat.testBit_lt_two_pow hn1, Nat.testBit_lt_two_pow hn2]
 
+private theorem fin_mul_add_lt {a b M N : Nat} (ha : a < M) (hb : b < N) :
+    a * N + b < M * N :=
+  Nat.lt_of_lt_of_le (Nat.succ_mul a N ▸ Nat.add_lt_add_left hb _) (Nat.mul_le_mul_right N ha)
+
 /-- Map a pigeon index `p : Fin M` and left-half bit index `k : Fin n₀` into `Fin (M * n₀)`. -/
 def pigeonVar0 (n₀ M : Nat) (p : Fin M) (k : Fin n₀) : Fin (M * n₀) :=
-  ⟨p.val * n₀ + k.val, by
-    have hp := p.isLt
-    have hk := k.isLt
-    calc
-      p.val * n₀ + k.val < p.val * n₀ + n₀ := Nat.add_lt_add_left hk _
-      _ = (p.val + 1) * n₀ := by ring
-      _ ≤ M * n₀ := Nat.mul_le_mul_right n₀ hp⟩
+  ⟨p.val * n₀ + k.val, fin_mul_add_lt p.isLt k.isLt⟩
 
 /-- Map a pigeon index `p : Fin M` and right-half bit index `k : Fin n₁` into `Fin (M * n₁)`. -/
 def pigeonVar1 (n₁ M : Nat) (p : Fin M) (k : Fin n₁) : Fin (M * n₁) :=
-  ⟨p.val * n₁ + k.val, by
-    have hp := p.isLt
-    have hk := k.isLt
-    calc
-      p.val * n₁ + k.val < p.val * n₁ + n₁ := Nat.add_lt_add_left hk _
-      _ = (p.val + 1) * n₁ := by ring
-      _ ≤ M * n₁ := Nat.mul_le_mul_right n₁ hp⟩
+  ⟨p.val * n₁ + k.val, fin_mul_add_lt p.isLt k.isLt⟩
 
 /-- Clause `[x_i ≠ x_j]` ruled out at bit pair `(a₀, a₁) : Fin (2 ^ n₀) × Fin (2 ^ n₁)` on
 variables partitioned as `X₀` (`M * n₀`) followed by `X₁` (`M * n₁`). -/
@@ -288,21 +279,21 @@ private theorem clause_eval_map_eq_true_iff {α : Type*} {m : Nat} (xs : List α
 
 private theorem bphp_lit0_eval (n₀ n₁ M : Nat) (p : Fin M) (a₀ : Fin (2 ^ n₀))
     (k : Fin n₀) (α₀ : Assignment (M * n₀)) (α₁ : Assignment (M * n₁)) :
-    (⟨leftVar (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀ k)⟩ :
-      Lit (M * n₀ + M * n₁)).eval (joinAssign α₀ α₁) = true ↔
+    Lit.eval ⟨leftVar (n₁ := M * n₁) (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀ k)⟩
+      (joinAssign α₀ α₁) = true ↔
       α₀ (pigeonVar0 n₀ M p k) ≠ bitEncode n₀ a₀ k := by
   dsimp only [Lit.eval]
   rw [joinAssign_left]
-  cases α₀ (pigeonVar0 n₀ M p k) <;> cases bitEncode n₀ a₀ k <;> decide
+  cases α₀ (pigeonVar0 n₀ M p k) <;> cases bitEncode n₀ a₀ k <;> simp
 
 private theorem bphp_lit1_eval (n₀ n₁ M : Nat) (p : Fin M) (a₁ : Fin (2 ^ n₁))
     (k : Fin n₁) (α₀ : Assignment (M * n₀)) (α₁ : Assignment (M * n₁)) :
-    (⟨rightVar (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁ k)⟩ :
-      Lit (M * n₀ + M * n₁)).eval (joinAssign α₀ α₁) = true ↔
+    Lit.eval ⟨rightVar (n₀ := M * n₀) (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁ k)⟩
+      (joinAssign α₀ α₁) = true ↔
       α₁ (pigeonVar1 n₁ M p k) ≠ bitEncode n₁ a₁ k := by
   dsimp only [Lit.eval]
   rw [joinAssign_right]
-  cases α₁ (pigeonVar1 n₁ M p k) <;> cases bitEncode n₁ a₁ k <;> decide
+  cases α₁ (pigeonVar1 n₁ M p k) <;> cases bitEncode n₁ a₁ k <;> simp
 
 /-- Left-half code extracted for pigeon `p : Fin M` from `α₀ : Assignment (M * n₀)`. -/
 def decodePigeon0 (n₀ M : Nat) (α₀ : Assignment (M * n₀)) (p : Fin M) : Fin (2 ^ n₀) :=
@@ -312,133 +303,106 @@ def decodePigeon0 (n₀ M : Nat) (α₀ : Assignment (M * n₀)) (p : Fin M) : F
 def decodePigeon1 (n₁ M : Nat) (α₁ : Assignment (M * n₁)) (p : Fin M) : Fin (2 ^ n₁) :=
   bitDecode n₁ (fun k => α₁ (pigeonVar1 n₁ M p k))
 
+private theorem bool_eq_decide_of_iff {b : Bool} {P : Prop} [Decidable P] (h : b = true ↔ P) :
+    b = decide P := by
+  cases b
+  · exact (decide_eq_false (fun hp => Bool.false_ne_true (h.mpr hp))).symm
+  · exact (decide_eq_true (h.mp rfl)).symm
+
 private theorem eval_lit_map_leftVar {n₀ n₁ M : Nat} (p : Fin M) (a₀ : Fin (2 ^ n₀))
     (α₀ : Assignment (M * n₀)) (α₁ : Assignment (M * n₁)) :
     Clause.eval ((List.finRange n₀).map fun k =>
-        (⟨leftVar (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀ k)⟩ :
-          Lit (M * n₀ + M * n₁))) (joinAssign α₀ α₁) =
-      decide (decodePigeon0 n₀ M α₀ p ≠ a₀) := by
-  have hiff : Clause.eval ((List.finRange n₀).map fun k =>
-      (⟨leftVar (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀ k)⟩ :
-        Lit (M * n₀ + M * n₁))) (joinAssign α₀ α₁) = true ↔
-      decodePigeon0 n₀ M α₀ p ≠ a₀ := by
-    rw [clause_eval_map_eq_true_iff]
-    constructor
-    · rintro ⟨k, _, hk⟩ heq
-      exact (bphp_lit0_eval n₀ n₁ M p a₀ k α₀ α₁).mp hk
-        ((bitDecode_eq_iff n₀ _ a₀).mp heq k)
-    · intro hne
-      by_contra hno
-      apply hne
-      rw [decodePigeon0, bitDecode_eq_iff]
-      intro k
-      by_contra hkn
-      exact hno ⟨k, List.mem_finRange k, (bphp_lit0_eval n₀ n₁ M p a₀ k α₀ α₁).mpr hkn⟩
-  cases hev : Clause.eval ((List.finRange n₀).map fun k =>
-      (⟨leftVar (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀ k)⟩ :
-        Lit (M * n₀ + M * n₁))) (joinAssign α₀ α₁) with
-  | true => simp [hiff.mp hev]
-  | false =>
-      have hn : ¬ (decodePigeon0 n₀ M α₀ p ≠ a₀) := fun h => by
-        have ht := hiff.mpr h
-        rw [ht] at hev; cases hev
-      simp [hn]
+        ⟨leftVar (n₁ := M * n₁) (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀ k)⟩)
+      (joinAssign α₀ α₁) = decide (decodePigeon0 n₀ M α₀ p ≠ a₀) := by
+  refine bool_eq_decide_of_iff ?_
+  rw [clause_eval_map_eq_true_iff]
+  constructor
+  · rintro ⟨k, _, hk⟩ heq
+    exact (bphp_lit0_eval n₀ n₁ M p a₀ k α₀ α₁).mp hk ((bitDecode_eq_iff n₀ _ a₀).mp heq k)
+  · intro hne
+    by_contra hno
+    apply hne
+    rw [decodePigeon0, bitDecode_eq_iff]
+    intro k
+    by_contra hkn
+    exact hno ⟨k, List.mem_finRange k, (bphp_lit0_eval n₀ n₁ M p a₀ k α₀ α₁).mpr hkn⟩
 
 private theorem eval_lit_map_rightVar {n₀ n₁ M : Nat} (p : Fin M) (a₁ : Fin (2 ^ n₁))
     (α₀ : Assignment (M * n₀)) (α₁ : Assignment (M * n₁)) :
     Clause.eval ((List.finRange n₁).map fun k =>
-        (⟨rightVar (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁ k)⟩ :
-          Lit (M * n₀ + M * n₁))) (joinAssign α₀ α₁) =
-      decide (decodePigeon1 n₁ M α₁ p ≠ a₁) := by
-  have hiff : Clause.eval ((List.finRange n₁).map fun k =>
-      (⟨rightVar (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁ k)⟩ :
-        Lit (M * n₀ + M * n₁))) (joinAssign α₀ α₁) = true ↔
-      decodePigeon1 n₁ M α₁ p ≠ a₁ := by
-    rw [clause_eval_map_eq_true_iff]
-    constructor
-    · rintro ⟨k, _, hk⟩ heq
-      exact (bphp_lit1_eval n₀ n₁ M p a₁ k α₀ α₁).mp hk
-        ((bitDecode_eq_iff n₁ _ a₁).mp heq k)
-    · intro hne
-      by_contra hno
-      apply hne
-      rw [decodePigeon1, bitDecode_eq_iff]
-      intro k
-      by_contra hkn
-      exact hno ⟨k, List.mem_finRange k, (bphp_lit1_eval n₀ n₁ M p a₁ k α₀ α₁).mpr hkn⟩
-  cases hev : Clause.eval ((List.finRange n₁).map fun k =>
-      (⟨rightVar (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁ k)⟩ :
-        Lit (M * n₀ + M * n₁))) (joinAssign α₀ α₁) with
-  | true => simp [hiff.mp hev]
-  | false =>
-      have hn : ¬ (decodePigeon1 n₁ M α₁ p ≠ a₁) := fun h => by
-        have ht := hiff.mpr h
-        rw [ht] at hev; cases hev
-      simp [hn]
+        ⟨rightVar (n₀ := M * n₀) (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁ k)⟩)
+      (joinAssign α₀ α₁) = decide (decodePigeon1 n₁ M α₁ p ≠ a₁) := by
+  refine bool_eq_decide_of_iff ?_
+  rw [clause_eval_map_eq_true_iff]
+  constructor
+  · rintro ⟨k, _, hk⟩ heq
+    exact (bphp_lit1_eval n₀ n₁ M p a₁ k α₀ α₁).mp hk ((bitDecode_eq_iff n₁ _ a₁).mp heq k)
+  · intro hne
+    by_contra hno
+    apply hne
+    rw [decodePigeon1, bitDecode_eq_iff]
+    intro k
+    by_contra hkn
+    exact hno ⟨k, List.mem_finRange k, (bphp_lit1_eval n₀ n₁ M p a₁ k α₀ α₁).mpr hkn⟩
+
+private theorem clausePart0_append {n₀ n₁ : Nat} (c₁ c₂ : Clause (n₀ + n₁)) :
+    clausePart0 (n₀ := n₀) (n₁ := n₁) (c₁ ++ c₂) =
+      clausePart0 (n₀ := n₀) (n₁ := n₁) c₁ ++ clausePart0 (n₀ := n₀) (n₁ := n₁) c₂ := by
+  induction c₁ with
+  | nil => rfl
+  | cons l ls ih => dsimp only [List.cons_append, clausePart0]; split_ifs <;> simp [ih]
+
+private theorem clausePart1_append {n₀ n₁ : Nat} (c₁ c₂ : Clause (n₀ + n₁)) :
+    clausePart1 (n₀ := n₀) (n₁ := n₁) (c₁ ++ c₂) =
+      clausePart1 (n₀ := n₀) (n₁ := n₁) c₁ ++ clausePart1 (n₀ := n₀) (n₁ := n₁) c₂ := by
+  induction c₁ with
+  | nil => rfl
+  | cons l ls ih => dsimp only [List.cons_append, clausePart1]; split_ifs <;> simp [ih]
 
 private theorem clausePart0_bphpClause_eval (n₀ n₁ M : Nat) (i j : Fin M)
     (a₀ : Fin (2 ^ n₀)) (a₁ : Fin (2 ^ n₁)) (α₀ : Assignment (M * n₀)) :
     (clausePart0 (n₀ := M * n₀) (n₁ := M * n₁)
         (bphpClause n₀ n₁ M i j a₀ a₁)).eval α₀ =
       decide (decodePigeon0 n₀ M α₀ i ≠ a₀ ∨ decodePigeon0 n₀ M α₀ j ≠ a₀) := by
-  have hjoin : (clausePart0 (n₀ := M * n₀) (n₁ := M * n₁)
-      (bphpClause n₀ n₁ M i j a₀ a₁)).eval α₀ =
-      (Clause.eval ((List.finRange n₀).map fun k =>
-          (⟨leftVar (pigeonVar0 n₀ M i k), !(bitEncode n₀ a₀ k)⟩ :
-            Lit (M * n₀ + M * n₁))) (joinAssign α₀ (fun _ => false)) ||
-        Clause.eval ((List.finRange n₀).map fun k =>
-          (⟨leftVar (pigeonVar0 n₀ M j k), !(bitEncode n₀ a₀ k)⟩ :
-            Lit (M * n₀ + M * n₁))) (joinAssign α₀ (fun _ => false))) := by
-    have h1f : ∀ (p : Fin M) (a₁' : Fin (2 ^ n₁)),
-        clausePart0 (n₀ := M * n₀) (n₁ := M * n₁)
-          ((List.finRange n₁).map fun k =>
-            (⟨rightVar (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁' k)⟩ :
-              Lit (M * n₀ + M * n₁))) = [] := by
-      intro p a₁'
-      induction (List.finRange n₁) with
-      | nil => rfl
-      | cons k ks ih =>
-          simp only [List.map_cons, clausePart0, rightVar]
-          have hnot : ¬ (M * n₀ + (pigeonVar1 n₁ M p k).val < M * n₀) := by omega
-          simp only [hnot, ↓reduceDIte]
-          exact ih
-    have h0id : ∀ (p : Fin M) (a₀' : Fin (2 ^ n₀)),
-        ((clausePart0 (n₀ := M * n₀) (n₁ := M * n₁)
-          ((List.finRange n₀).map fun k =>
-            (⟨leftVar (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀' k)⟩ :
-              Lit (M * n₀ + M * n₁)))).eval α₀) =
-        Clause.eval ((List.finRange n₀).map fun k =>
-          (⟨leftVar (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀' k)⟩ :
-            Lit (M * n₀ + M * n₁))) (joinAssign α₀ (fun _ => false)) := by
-      intro p a₀'
-      induction (List.finRange n₀) with
-      | nil => simp [clausePart0, Clause.eval_nil]
-      | cons k ks ih =>
-          simp only [List.map_cons, clausePart0, leftVar]
-          have hlt : (pigeonVar0 n₀ M p k).val < M * n₀ := (pigeonVar0 n₀ M p k).isLt
-          simp only [hlt, ↓reduceDIte, Clause.eval_cons, ih]
-          congr 1
-          dsimp only [Lit.eval, joinAssign]
-          simp only [hlt, ↓reduceDIte]
-    have hcp_app : ∀ c₁ c₂ : Clause (M * n₀ + M * n₁),
-        clausePart0 (n₀ := M * n₀) (n₁ := M * n₁) (c₁ ++ c₂) =
-        clausePart0 (n₀ := M * n₀) (n₁ := M * n₁) c₁ ++
-        clausePart0 (n₀ := M * n₀) (n₁ := M * n₁) c₂ := by
-      intro c₁ c₂
-      induction c₁ with
-      | nil => rfl
-      | cons l ls ih =>
-          dsimp only [List.cons_append, clausePart0]
-          split_ifs <;> simp [ih]
-    have hcp_eq : clausePart0 (n₀ := M * n₀) (n₁ := M * n₁) (bphpClause n₀ n₁ M i j a₀ a₁) =
-        clausePart0 (n₀ := M * n₀) (n₁ := M * n₁) ((List.finRange n₀).map fun k =>
-          (⟨leftVar (pigeonVar0 n₀ M i k), !(bitEncode n₀ a₀ k)⟩ : Lit (M * n₀ + M * n₁))) ++
-        clausePart0 (n₀ := M * n₀) (n₁ := M * n₁) ((List.finRange n₀).map fun k =>
-          (⟨leftVar (pigeonVar0 n₀ M j k), !(bitEncode n₀ a₀ k)⟩ : Lit (M * n₀ + M * n₁))) := by
-      dsimp only [bphpClause]
-      rw [hcp_app, hcp_app, hcp_app, h1f, h1f, List.append_nil, List.append_nil]
-    rw [hcp_eq, clause_eval_append_local, h0id, h0id]
-  rw [hjoin, eval_lit_map_leftVar, eval_lit_map_leftVar]
+  have h1f : ∀ (p : Fin M) (a₁' : Fin (2 ^ n₁)),
+      clausePart0 (n₀ := M * n₀) (n₁ := M * n₁)
+        ((List.finRange n₁).map fun k => ⟨rightVar (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁' k)⟩) = [] := by
+    intro p a₁'
+    induction (List.finRange n₁) with
+    | nil => rfl
+    | cons k ks ih =>
+        simp only [List.map_cons, clausePart0]
+        have hnot : ¬ ((rightVar (n₀ := M * n₀) (pigeonVar1 n₁ M p k)).val < M * n₀) := by
+          dsimp only [rightVar]; omega
+        simp only [hnot, ↓reduceDIte]
+        exact ih
+  have h0id : ∀ (p : Fin M) (a₀' : Fin (2 ^ n₀)),
+      ((clausePart0 (n₀ := M * n₀) (n₁ := M * n₁)
+        ((List.finRange n₀).map fun k =>
+          ⟨leftVar (n₁ := M * n₁) (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀' k)⟩)).eval α₀) =
+      Clause.eval ((List.finRange n₀).map fun k =>
+        ⟨leftVar (n₁ := M * n₁) (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀' k)⟩)
+        (joinAssign α₀ (fun _ => false)) := by
+    intro p a₀'
+    induction (List.finRange n₀) with
+    | nil => simp [clausePart0, Clause.eval_nil]
+    | cons k ks ih =>
+        simp only [List.map_cons, clausePart0]
+        have hlt : (leftVar (n₁ := M * n₁) (pigeonVar0 n₀ M p k)).val < M * n₀ :=
+          (pigeonVar0 n₀ M p k).isLt
+        simp only [hlt, ↓reduceDIte, Clause.eval_cons, ih]
+        congr 1
+        dsimp only [Lit.eval, joinAssign]
+        simp only [hlt, ↓reduceDIte]
+  have hcp_eq : clausePart0 (n₀ := M * n₀) (n₁ := M * n₁) (bphpClause n₀ n₁ M i j a₀ a₁) =
+      clausePart0 (n₀ := M * n₀) (n₁ := M * n₁)
+        ((List.finRange n₀).map fun k => ⟨leftVar (pigeonVar0 n₀ M i k), !(bitEncode n₀ a₀ k)⟩) ++
+      clausePart0 (n₀ := M * n₀) (n₁ := M * n₁)
+        ((List.finRange n₀).map fun k => ⟨leftVar (pigeonVar0 n₀ M j k), !(bitEncode n₀ a₀ k)⟩) := by
+    dsimp only [bphpClause]
+    rw [clausePart0_append, clausePart0_append, clausePart0_append, h1f, h1f,
+      List.append_nil, List.append_nil]
+  rw [hcp_eq, clause_eval_append_local, h0id, h0id, eval_lit_map_leftVar, eval_lit_map_leftVar]
   by_cases h1 : decodePigeon0 n₀ M α₀ i ≠ a₀ <;>
     by_cases h2 : decodePigeon0 n₀ M α₀ j ≠ a₀ <;> simp [h1, h2]
 
@@ -447,72 +411,46 @@ private theorem clausePart1_bphpClause_eval (n₀ n₁ M : Nat) (i j : Fin M)
     (clausePart1 (n₀ := M * n₀) (n₁ := M * n₁)
         (bphpClause n₀ n₁ M i j a₀ a₁)).eval α₁ =
       decide (decodePigeon1 n₁ M α₁ i ≠ a₁ ∨ decodePigeon1 n₁ M α₁ j ≠ a₁) := by
-  have hjoin : (clausePart1 (n₀ := M * n₀) (n₁ := M * n₁)
-      (bphpClause n₀ n₁ M i j a₀ a₁)).eval α₁ =
-      (Clause.eval ((List.finRange n₁).map fun k =>
-          (⟨rightVar (pigeonVar1 n₁ M i k), !(bitEncode n₁ a₁ k)⟩ :
-            Lit (M * n₀ + M * n₁))) (joinAssign (fun _ => false) α₁) ||
-        Clause.eval ((List.finRange n₁).map fun k =>
-          (⟨rightVar (pigeonVar1 n₁ M j k), !(bitEncode n₁ a₁ k)⟩ :
-            Lit (M * n₀ + M * n₁))) (joinAssign (fun _ => false) α₁)) := by
-    have h0f : ∀ (p : Fin M) (a₀' : Fin (2 ^ n₀)),
-        clausePart1 (n₀ := M * n₀) (n₁ := M * n₁)
-          ((List.finRange n₀).map fun k =>
-            (⟨leftVar (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀' k)⟩ :
-              Lit (M * n₀ + M * n₁))) = [] := by
-      intro p a₀'
-      induction (List.finRange n₀) with
-      | nil => rfl
-      | cons k ks ih =>
-          simp only [List.map_cons, clausePart1, leftVar]
-          have hlt : (pigeonVar0 n₀ M p k).val < M * n₀ := (pigeonVar0 n₀ M p k).isLt
-          simp only [hlt, ↓reduceDIte]
-          exact ih
-    have h1id : ∀ (p : Fin M) (a₁' : Fin (2 ^ n₁)),
-        ((clausePart1 (n₀ := M * n₀) (n₁ := M * n₁)
-          ((List.finRange n₁).map fun k =>
-            (⟨rightVar (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁' k)⟩ :
-              Lit (M * n₀ + M * n₁)))).eval α₁) =
-        Clause.eval ((List.finRange n₁).map fun k =>
-          (⟨rightVar (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁' k)⟩ :
-            Lit (M * n₀ + M * n₁))) (joinAssign (fun _ => false) α₁) := by
-      intro p a₁'
-      induction (List.finRange n₁) with
-      | nil => simp [clausePart1, Clause.eval_nil]
-      | cons k ks ih =>
-          simp only [List.map_cons, clausePart1]
-          have hnot : ¬ ((rightVar (n₀ := M * n₀) (pigeonVar1 n₁ M p k)).val < M * n₀) := by
-            dsimp only [rightVar]; omega
-          simp only [hnot, ↓reduceDIte, Clause.eval_cons, ih]
-          have hle : (⟨rightVar (n₀ := M * n₀) (pigeonVar1 n₁ M p k),
-              !(bitEncode n₁ a₁' k)⟩ : Lit (M * n₀ + M * n₁)).eval
-              (joinAssign (fun _ => false) α₁) =
-              (⟨⟨(rightVar (n₀ := M * n₀) (pigeonVar1 n₁ M p k)).val - M * n₀, by
-                have := (pigeonVar1 n₁ M p k).isLt; dsimp only [rightVar]; omega⟩,
-                !(bitEncode n₁ a₁' k)⟩ : Lit (M * n₁)).eval α₁ := by
-            dsimp only [Lit.eval]
-            rw [joinAssign_right]
-            congr 1; congr 1; ext; dsimp only [rightVar]; omega
-          rw [hle]
-    have hcp_app : ∀ c₁ c₂ : Clause (M * n₀ + M * n₁),
-        clausePart1 (n₀ := M * n₀) (n₁ := M * n₁) (c₁ ++ c₂) =
-        clausePart1 (n₀ := M * n₀) (n₁ := M * n₁) c₁ ++
-        clausePart1 (n₀ := M * n₀) (n₁ := M * n₁) c₂ := by
-      intro c₁ c₂
-      induction c₁ with
-      | nil => rfl
-      | cons l ls ih =>
-          dsimp only [List.cons_append, clausePart1]
-          split_ifs <;> simp [ih]
-    have hcp_eq : clausePart1 (n₀ := M * n₀) (n₁ := M * n₁) (bphpClause n₀ n₁ M i j a₀ a₁) =
-        clausePart1 (n₀ := M * n₀) (n₁ := M * n₁) ((List.finRange n₁).map fun k =>
-          (⟨rightVar (pigeonVar1 n₁ M i k), !(bitEncode n₁ a₁ k)⟩ : Lit (M * n₀ + M * n₁))) ++
-        clausePart1 (n₀ := M * n₀) (n₁ := M * n₁) ((List.finRange n₁).map fun k =>
-          (⟨rightVar (pigeonVar1 n₁ M j k), !(bitEncode n₁ a₁ k)⟩ : Lit (M * n₀ + M * n₁))) := by
-      dsimp only [bphpClause]
-      rw [hcp_app, hcp_app, hcp_app, h0f, h0f, List.nil_append, List.nil_append]
-    rw [hcp_eq, clause_eval_append_local, h1id, h1id]
-  rw [hjoin, eval_lit_map_rightVar, eval_lit_map_rightVar]
+  have h0f : ∀ (p : Fin M) (a₀' : Fin (2 ^ n₀)),
+      clausePart1 (n₀ := M * n₀) (n₁ := M * n₁)
+        ((List.finRange n₀).map fun k => ⟨leftVar (pigeonVar0 n₀ M p k), !(bitEncode n₀ a₀' k)⟩) = [] := by
+    intro p a₀'
+    induction (List.finRange n₀) with
+    | nil => rfl
+    | cons k ks ih =>
+        simp only [List.map_cons, clausePart1]
+        have hlt : (leftVar (n₁ := M * n₁) (pigeonVar0 n₀ M p k)).val < M * n₀ :=
+          (pigeonVar0 n₀ M p k).isLt
+        simp only [hlt, ↓reduceDIte]
+        exact ih
+  have h1id : ∀ (p : Fin M) (a₁' : Fin (2 ^ n₁)),
+      ((clausePart1 (n₀ := M * n₀) (n₁ := M * n₁)
+        ((List.finRange n₁).map fun k =>
+          ⟨rightVar (n₀ := M * n₀) (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁' k)⟩)).eval α₁) =
+      Clause.eval ((List.finRange n₁).map fun k =>
+        ⟨rightVar (n₀ := M * n₀) (pigeonVar1 n₁ M p k), !(bitEncode n₁ a₁' k)⟩)
+        (joinAssign (fun _ => false) α₁) := by
+    intro p a₁'
+    induction (List.finRange n₁) with
+    | nil => simp [clausePart1, Clause.eval_nil]
+    | cons k ks ih =>
+        simp only [List.map_cons, clausePart1]
+        have hnot : ¬ ((rightVar (n₀ := M * n₀) (pigeonVar1 n₁ M p k)).val < M * n₀) := by
+          dsimp only [rightVar]; omega
+        simp only [hnot, ↓reduceDIte, Clause.eval_cons, ih]
+        congr 1
+        dsimp only [Lit.eval]
+        rw [joinAssign_right]
+        congr 2; ext; dsimp only [rightVar]; omega
+  have hcp_eq : clausePart1 (n₀ := M * n₀) (n₁ := M * n₁) (bphpClause n₀ n₁ M i j a₀ a₁) =
+      clausePart1 (n₀ := M * n₀) (n₁ := M * n₁)
+        ((List.finRange n₁).map fun k => ⟨rightVar (pigeonVar1 n₁ M i k), !(bitEncode n₁ a₁ k)⟩) ++
+      clausePart1 (n₀ := M * n₀) (n₁ := M * n₁)
+        ((List.finRange n₁).map fun k => ⟨rightVar (pigeonVar1 n₁ M j k), !(bitEncode n₁ a₁ k)⟩) := by
+    dsimp only [bphpClause]
+    rw [clausePart1_append, clausePart1_append, clausePart1_append, h0f, h0f,
+      List.nil_append, List.nil_append]
+  rw [hcp_eq, clause_eval_append_local, h1id, h1id, eval_lit_map_rightVar, eval_lit_map_rightVar]
   by_cases h1 : decodePigeon1 n₁ M α₁ i ≠ a₁ <;>
     by_cases h2 : decodePigeon1 n₁ M α₁ j ≠ a₁ <;> simp [h1, h2]
 
@@ -584,13 +522,7 @@ def compGraph {M : Nat} (G : EdgeGraph M) : EdgeGraph M :=
 
 /-- Flatten `EdgeIdx M` into `Fin (M * M)` via `i * M + j`. -/
 def edgeToFin {M : Nat} (e : EdgeIdx M) : Fin (M * M) :=
-  ⟨e.1.1.val * M + e.1.2.val, by
-    have h1 := e.1.1.isLt
-    have h2 := e.1.2.isLt
-    calc
-      e.1.1.val * M + e.1.2.val < e.1.1.val * M + M := Nat.add_lt_add_left h2 _
-      _ = (e.1.1.val + 1) * M := by ring
-      _ ≤ M * M := Nat.mul_le_mul_right M h1⟩
+  ⟨e.1.1.val * M + e.1.2.val, fin_mul_add_lt e.1.1.isLt e.1.2.isLt⟩
 
 /-- Lift an `EdgeGraph M` to `Assignment (M * M)` via `edgeToFin`. -/
 def graphToAssign {M : Nat} (G : EdgeGraph M) : Assignment (M * M) :=
@@ -684,32 +616,27 @@ theorem bphp_unsatCertificate_to_graph_chromatic {n₀ n₁ M : Nat}
   dsimp only [IsRealUnsatCertificate] at hcert
   rw [isRealGammaCertificate_iff_vecs] at hcert
   obtain ⟨hwf, h1, h0⟩ := hcert
+  let specAt : Fin (bphpCNF n₀ n₁ M).length → EdgeIdx M × Fin (2 ^ n₀) × Fin (2 ^ n₁) :=
+    fun idx =>
+      let specs := bphpClauseSpecs n₀ n₁ M
+      specs[idx.val]'(by
+        have hlen : (bphpCNF n₀ n₁ M).length = specs.length := List.length_map _
+        exact hlen ▸ idx.isLt)
+  let ext (G : EdgeGraph M) : Assignment (bphpCNF n₀ n₁ M).length := fun idx => G (specAt idx).1
+  have hassign : ∀ G idx,
+      (bphpToGraphWireMap n₀ n₁ M idx).eval (graphToAssign G) [] = boolToRat (ext G idx) := by
+    intro G idx
+    dsimp only [bphpToGraphWireMap, MRCWire.eval, ext, specAt]
+    rw [graphToAssign_edgeToFin]
   refine ⟨Nat.le_of_eq (restrictMRC_size _ _), restrictMRC_wellFormed _ hf hwf, ?_, ?_⟩
   · rintro G ⟨c, hc⟩
     let α₀ := encodeColoring0 n₀ M c
-    let ext0 : Assignment (bphpCNF n₀ n₁ M).length := fun idx =>
-      let specs := bphpClauseSpecs n₀ n₁ M
-      let spec := specs[idx.val]'(by
-        have hlen : (bphpCNF n₀ n₁ M).length = (bphpClauseSpecs n₀ n₁ M).length :=
-          List.length_map _
-        exact hlen ▸ idx.isLt)
-      G spec.1
-    have hassign : ∀ idx, (bphpToGraphWireMap n₀ n₁ M idx).eval (graphToAssign G) [] =
-        boolToRat (ext0 idx) := by
-      intro idx
-      dsimp only [bphpToGraphWireMap, MRCWire.eval, ext0]
-      rw [graphToAssign_edgeToFin]
-    rw [restrictMRC_eval _ hf C _ ext0 hassign]
-    have hle : ∀ idx, ext0 idx = true → certVec0 (bphpCNF n₀ n₁ M) α₀ idx = true := by
+    rw [restrictMRC_eval _ hf C _ (ext G) (hassign G)]
+    have hle : ∀ idx, ext G idx = true → certVec0 (bphpCNF n₀ n₁ M) α₀ idx = true := by
       intro idx hG
       dsimp only [certVec0, bphpCNF]
       rw [List.getElem_map]
-      dsimp only [ext0] at hG
-      let specs := bphpClauseSpecs n₀ n₁ M
-      let spec := specs[idx.val]'(by
-        have hlen : (bphpCNF n₀ n₁ M).length = (bphpClauseSpecs n₀ n₁ M).length :=
-          List.length_map _
-        exact hlen ▸ idx.isLt)
+      let spec := specAt idx
       change (clausePart0 (bphpClause n₀ n₁ M spec.1.1.1 spec.1.1.2 spec.2.1 spec.2.2)).eval α₀ = true
       rw [clausePart0_bphpClause_eval, decide_eq_true_eq]
       simp only [α₀, decodePigeon0_encodeColoring0]
@@ -720,43 +647,25 @@ theorem bphp_unsatCertificate_to_graph_chromatic {n₀ n₁ M : Nat}
     exact le_trans (C.eval_monotone hle) (h0 α₀ trivial)
   · rintro G ⟨d, hd⟩
     let α₁ := encodeColoring1 n₁ M d
-    let ext1 : Assignment (bphpCNF n₀ n₁ M).length := fun idx =>
-      let specs := bphpClauseSpecs n₀ n₁ M
-      let spec := specs[idx.val]'(by
-        have hlen : (bphpCNF n₀ n₁ M).length = (bphpClauseSpecs n₀ n₁ M).length :=
-          List.length_map _
-        exact hlen ▸ idx.isLt)
-      G spec.1
-    have hassign : ∀ idx, (bphpToGraphWireMap n₀ n₁ M idx).eval (graphToAssign G) [] =
-        boolToRat (ext1 idx) := by
-      intro idx
-      dsimp only [bphpToGraphWireMap, MRCWire.eval, ext1]
-      rw [graphToAssign_edgeToFin]
-    rw [restrictMRC_eval _ hf C _ ext1 hassign]
-    have hle : ∀ idx, certVec1 (bphpCNF n₀ n₁ M) α₁ idx = true → ext1 idx = true := by
+    rw [restrictMRC_eval _ hf C _ (ext G) (hassign G)]
+    have hle : ∀ idx, certVec1 (bphpCNF n₀ n₁ M) α₁ idx = true → ext G idx = true := by
       intro idx hcv
       dsimp only [certVec1, bphpCNF] at hcv
       rw [List.getElem_map] at hcv
-      let specs := bphpClauseSpecs n₀ n₁ M
-      let spec := specs[idx.val]'(by
-        have hlen : (bphpCNF n₀ n₁ M).length = (bphpClauseSpecs n₀ n₁ M).length :=
-          List.length_map _
-        exact hlen ▸ idx.isLt)
+      let spec := specAt idx
       rw [clausePart1_bphpClause_eval] at hcv
-      dsimp only [ext1]
+      dsimp only [ext]
       cases hGe : G spec.1 with
       | true => rfl
       | false =>
           exfalso
-          have hcGe : compGraph G spec.1 = true := by simp [compGraph, hGe]
-          have hne := hd spec.1 hcGe
-          have hfalse : decide (decodePigeon1 n₁ M α₁ spec.1.1.1 ≠ spec.2.2 ∨
-              decodePigeon1 n₁ M α₁ spec.1.1.2 ≠ spec.2.2) = false := by
-            cases hdec : decide (decodePigeon1 n₁ M α₁ spec.1.1.1 ≠ spec.2.2 ∨
-                decodePigeon1 n₁ M α₁ spec.1.1.2 ≠ spec.2.2) with
-            | false => rfl
-            | true => rw [hdec] at hcv; cases hcv
-          rw [decide_eq_false_iff_not] at hfalse
+          have hne := hd spec.1 (by simp [compGraph, hGe])
+          have hfalse : ¬ (decodePigeon1 n₁ M α₁ spec.1.1.1 ≠ spec.2.2 ∨
+              decodePigeon1 n₁ M α₁ spec.1.1.2 ≠ spec.2.2) := by
+            intro hor
+            have ht : decide (decodePigeon1 n₁ M α₁ spec.1.1.1 ≠ spec.2.2 ∨
+                decodePigeon1 n₁ M α₁ spec.1.1.2 ≠ spec.2.2) = true := decide_eq_true hor
+            rw [ht] at hcv; cases hcv
           push Not at hfalse
           simp only [α₁, decodePigeon1_encodeColoring1] at hfalse
           exact hne (hfalse.1.trans hfalse.2.symm)
@@ -910,6 +819,19 @@ theorem graphRank_mono {M : Nat} {S₁ S₂ : Finset (EdgeIdx M)} (hsub : S₁ �
     le_trans (Finset.card_le_card himg) Finset.card_image_le
   omega
 
+private theorem edgeReach_insert_of_not_mem {M : Nat} (e : EdgeIdx M) (S : Finset (EdgeIdx M))
+    {a b : Fin M} (hr : edgeReach (insert e S) a b)
+    (ha1 : ¬ edgeReach S a e.1.1) (ha2 : ¬ edgeReach S a e.1.2) : edgeReach S a b := by
+  induction hr with
+  | refl => exact edgeReach_refl S a
+  | @tail b c _ h_bc ih =>
+      obtain ⟨e', he', hor⟩ := h_bc
+      rcases Finset.mem_insert.mp he' with rfl | heS
+      · rcases hor with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · exact False.elim (ha1 ih)
+        · exact False.elim (ha2 ih)
+      · exact edgeReach_trans S ih (Relation.ReflTransGen.single ⟨e', heS, hor⟩)
+
 /-- Adding a single edge `e` increases `graphRank` by at most `1`. -/
 theorem graphRank_insert_le {M : Nat} (e : EdgeIdx M) (S : Finset (EdgeIdx M)) :
     graphRank (insert e S) ≤ graphRank S + 1 := by
@@ -927,55 +849,33 @@ theorem graphRank_insert_le {M : Nat} (e : EdgeIdx M) (S : Finset (EdgeIdx M)) :
       intro C₁ hC₁
       obtain ⟨C₀, hC₀, rfl⟩ := Finset.mem_image.mp hC₁
       obtain ⟨w, _, rfl⟩ := Finset.mem_image.mp hC₀
-      by_cases hw : graphComp S w = graphComp S e.1.2
-      · dsimp only [g]; simp only [hw, ↓reduceIte]
+      by_cases hw : graphComp S w = graphComp S e.1.2 ∨ graphComp S w = graphComp S e.1.1
+      · have hg_eq : g (graphComp S w) = graphComp S e.1.1 := by
+          dsimp only [g]
+          rcases hw with h2 | h1
+          · simp only [h2, ↓reduceIte]
+          · split_ifs <;> simp_all
+        rw [hg_eq]
         refine Finset.mem_image.mpr
           ⟨graphComp (insert e S) e.1.1, Finset.mem_image_of_mem _ (Finset.mem_univ e.1.1), ?_⟩
-        have hex : ∃ u : Fin M, graphComp (insert e S) u = graphComp (insert e S) e.1.1 :=
-          ⟨e.1.1, rfl⟩
-        dsimp only [hmap]
-        simp only [hex, ↓reduceDIte, ↓reduceIte]
-      · dsimp only [g]; simp only [hw, ↓reduceIte]
-        by_cases hw1 : graphComp S w = graphComp S e.1.1
-        · rw [hw1]
-          refine Finset.mem_image.mpr
-            ⟨graphComp (insert e S) e.1.1, Finset.mem_image_of_mem _ (Finset.mem_univ e.1.1), ?_⟩
-          have hex : ∃ u : Fin M, graphComp (insert e S) u = graphComp (insert e S) e.1.1 :=
-            ⟨e.1.1, rfl⟩
-          dsimp only [hmap]
-          simp only [hex, ↓reduceDIte, ↓reduceIte]
-        · refine Finset.mem_image.mpr
-            ⟨graphComp (insert e S) w, Finset.mem_image_of_mem _ (Finset.mem_univ w), ?_⟩
-          have hex : ∃ u : Fin M, graphComp (insert e S) u = graphComp (insert e S) w := ⟨w, rfl⟩
-          dsimp only [hmap]
-          simp only [hex, ↓reduceDIte]
-          have hreach : edgeReach (insert e S) hex.choose w :=
-            (graphComp_eq_iff (insert e S) _ _).mp hex.choose_spec
-          have hno_step : ∀ {a b : Fin M}, edgeReach (insert e S) a b →
-              ¬ edgeReach S a e.1.1 → ¬ edgeReach S a e.1.2 → edgeReach S a b := by
-            intro a b hr ha1 ha2
-            induction hr with
-            | refl => exact edgeReach_refl S a
-            | @tail b c h_ab h_bc ih =>
-                have ih' := ih
-                obtain ⟨e', he', hor⟩ := h_bc
-                rcases Finset.mem_insert.mp he' with rfl | heS
-                · rcases hor with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-                  · exact False.elim (ha1 ih')
-                  · exact False.elim (ha2 ih')
-                · exact edgeReach_trans S ih' (Relation.ReflTransGen.single ⟨e', heS, hor⟩)
-          have hnw1 : ¬ edgeReach S w e.1.1 :=
-            fun h => hw1 ((graphComp_eq_iff S w e.1.1).mpr h)
-          have hnw2 : ¬ edgeReach S w e.1.2 :=
-            fun h => hw ((graphComp_eq_iff S w e.1.2).mpr h)
-          have hS_hw : edgeReach S w hex.choose :=
-            hno_step (edgeReach_symm _ hreach) hnw1 hnw2
-          have hne_comp : graphComp (insert e S) w ≠ graphComp (insert e S) e.1.1 := by
-            intro heq
-            have hrw1 : edgeReach (insert e S) w e.1.1 := (graphComp_eq_iff _ _ _).mp heq
-            exact hnw1 (hno_step hrw1 hnw1 hnw2)
-          simp only [hne_comp, ↓reduceIte]
-          exact (graphComp_eq_iff S _ _).mpr (edgeReach_symm S hS_hw)
+        have hex : ∃ u : Fin M, graphComp (insert e S) u = graphComp (insert e S) e.1.1 := ⟨e.1.1, rfl⟩
+        dsimp only [hmap]; simp only [hex, ↓reduceDIte, ↓reduceIte]
+      · push Not at hw
+        dsimp only [g]; simp only [hw.1, ↓reduceIte]
+        refine Finset.mem_image.mpr
+          ⟨graphComp (insert e S) w, Finset.mem_image_of_mem _ (Finset.mem_univ w), ?_⟩
+        have hex : ∃ u : Fin M, graphComp (insert e S) u = graphComp (insert e S) w := ⟨w, rfl⟩
+        dsimp only [hmap]; simp only [hex, ↓reduceDIte]
+        have hreach : edgeReach (insert e S) hex.choose w :=
+          (graphComp_eq_iff (insert e S) _ _).mp hex.choose_spec
+        have hnw1 : ¬ edgeReach S w e.1.1 := fun h => hw.2 ((graphComp_eq_iff S w e.1.1).mpr h)
+        have hnw2 : ¬ edgeReach S w e.1.2 := fun h => hw.1 ((graphComp_eq_iff S w e.1.2).mpr h)
+        have hS_hw : edgeReach S w hex.choose :=
+          edgeReach_insert_of_not_mem e S (edgeReach_symm _ hreach) hnw1 hnw2
+        have hne_comp : graphComp (insert e S) w ≠ graphComp (insert e S) e.1.1 := fun heq =>
+          hnw1 (edgeReach_insert_of_not_mem e S ((graphComp_eq_iff _ _ _).mp heq) hnw1 hnw2)
+        simp only [hne_comp, ↓reduceIte]
+        exact (graphComp_eq_iff S _ _).mpr (edgeReach_symm S hS_hw)
     have hmem2 : graphComp S e.1.2 ∈ graphComps S :=
       Finset.mem_image_of_mem _ (Finset.mem_univ e.1.2)
     have hsub_erase : (graphComps S).erase (graphComp S e.1.2) ⊆ (graphComps S).image g := by
@@ -999,9 +899,7 @@ theorem graphRank_insert_of_not_mem_closure {M : Nat} {e : EdgeIdx M} {S : Finse
     (hne : e ∉ graphClosure S) :
     graphRank (insert e S) = graphRank S + 1 := by
   classical
-  have hnot_reach : ¬ edgeReach S e.1.1 e.1.2 := by
-    intro hr
-    exact hne (by simp [graphClosure, hr])
+  have hnot_reach : ¬ edgeReach S e.1.1 e.1.2 := fun hr => hne (by simp [graphClosure, hr])
   have hne_comp : graphComp S e.1.1 ≠ graphComp S e.1.2 :=
     fun heq => hnot_reach ((graphComp_eq_iff S _ _).mp heq)
   dsimp only [graphRank]
@@ -1021,33 +919,18 @@ theorem graphRank_insert_of_not_mem_closure {M : Nat} {e : EdgeIdx M} {S : Finse
       · simp only [hw, ↓reduceIte]
         exact Finset.mem_erase.mpr ⟨hne_comp, Finset.mem_image_of_mem _ (Finset.mem_univ e.1.1)⟩
       · simp only [hw, ↓reduceIte]
-        have hno_step : ∀ {a b : Fin M}, edgeReach (insert e S) a b →
-            ¬ edgeReach S a e.1.1 → ¬ edgeReach S a e.1.2 → edgeReach S a b := by
-          intro a b hr ha1 ha2
-          induction hr with
-          | refl => exact edgeReach_refl S a
-          | @tail b c h_ab h_bc ih =>
-              obtain ⟨e', he', hor⟩ := h_bc
-              rcases Finset.mem_insert.mp he' with rfl | heS
-              · rcases hor with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-                · exact False.elim (ha1 ih)
-                · exact False.elim (ha2 ih)
-              · exact edgeReach_trans S ih (Relation.ReflTransGen.single ⟨e', heS, hor⟩)
         have hnw1 : ¬ edgeReach S w e.1.1 :=
           fun h => hw ((graphComp_eq_iff _ _ _).mpr (edgeReach_mono (Finset.subset_insert _ _) h))
         have hnw2 : ¬ edgeReach S w e.1.2 := by
-          intro h
-          apply hw
-          rw [graphComp_eq_iff]
+          intro h; apply hw; rw [graphComp_eq_iff]
           exact edgeReach_trans _ (edgeReach_mono (Finset.subset_insert _ _) h)
             (Relation.ReflTransGen.single ⟨e, Finset.mem_insert_self _ _, Or.inr ⟨rfl, rfl⟩⟩)
         have hreach : edgeReach (insert e S) hex.choose w :=
           (graphComp_eq_iff (insert e S) _ _).mp hex.choose_spec
-        have hS_hw : edgeReach S w hex.choose := hno_step (edgeReach_symm _ hreach) hnw1 hnw2
-        have hne2 : graphComp S hex.choose ≠ graphComp S e.1.2 := by
-          intro heq
-          have hr2 := (graphComp_eq_iff S _ _).mp heq
-          exact hnw2 (edgeReach_trans S hS_hw hr2)
+        have hS_hw : edgeReach S w hex.choose :=
+          edgeReach_insert_of_not_mem e S (edgeReach_symm _ hreach) hnw1 hnw2
+        have hne2 : graphComp S hex.choose ≠ graphComp S e.1.2 := fun heq =>
+          hnw2 (edgeReach_trans S hS_hw ((graphComp_eq_iff S _ _).mp heq))
         exact Finset.mem_erase.mpr ⟨hne2, Finset.mem_image_of_mem _ (Finset.mem_univ _)⟩
     have hinj : Set.InjOn g (graphComps (insert e S)) := by
       intro C₁ h1 C₂ h2 heq
@@ -1057,30 +940,26 @@ theorem graphRank_insert_of_not_mem_closure {M : Nat} {e : EdgeIdx M} {S : Finse
       have hx2 : ∃ u : Fin M, graphComp (insert e S) u = graphComp (insert e S) w₂ := ⟨w₂, rfl⟩
       dsimp only [g] at heq
       simp only [hx1, hx2, ↓reduceDIte] at heq
+      have hne_of_eq : ∀ w u : Fin M, graphComp (insert e S) u = graphComp (insert e S) w →
+          graphComp (insert e S) w ≠ graphComp (insert e S) e.1.1 →
+          graphComp S e.1.1 ≠ graphComp S u := by
+        intro w u hu hne hSu
+        have hS12 : edgeReach S e.1.1 u := (graphComp_eq_iff S _ _).mp hSu
+        have h12 : edgeReach (insert e S) e.1.1 w :=
+          edgeReach_trans _ (edgeReach_mono (Finset.subset_insert _ _) hS12)
+            ((graphComp_eq_iff (insert e S) _ _).mp hu)
+        exact hne ((graphComp_eq_iff (insert e S) _ _).mpr (edgeReach_symm _ h12))
       by_cases hw1 : graphComp (insert e S) w₁ = graphComp (insert e S) e.1.1 <;>
         by_cases hw2 : graphComp (insert e S) w₂ = graphComp (insert e S) e.1.1
       · exact hw1.trans hw2.symm
       · simp only [hw1, hw2, ↓reduceIte] at heq
-        exfalso
-        have hS12 : edgeReach S e.1.1 hx2.choose := (graphComp_eq_iff S _ _).mp heq
-        have h12 : edgeReach (insert e S) e.1.1 w₂ :=
-          edgeReach_trans _ (edgeReach_mono (Finset.subset_insert _ _) hS12)
-            ((graphComp_eq_iff (insert e S) _ _).mp hx2.choose_spec)
-        exact hw2 ((graphComp_eq_iff (insert e S) _ _).mpr (edgeReach_symm _ h12))
+        exact absurd heq (hne_of_eq w₂ hx2.choose hx2.choose_spec hw2)
       · simp only [hw1, hw2, ↓reduceIte] at heq
-        exfalso
-        have hS12 : edgeReach S hx1.choose e.1.1 := (graphComp_eq_iff S _ _).mp heq
-        have h12 : edgeReach (insert e S) w₁ e.1.1 :=
-          edgeReach_trans _
-            (edgeReach_symm _ ((graphComp_eq_iff (insert e S) _ _).mp hx1.choose_spec))
-            (edgeReach_mono (Finset.subset_insert _ _) hS12)
-        exact hw1 ((graphComp_eq_iff (insert e S) _ _).mpr h12)
+        exact absurd heq.symm (hne_of_eq w₁ hx1.choose hx1.choose_spec hw1)
       · simp only [hw1, hw2, ↓reduceIte] at heq
         have hS : edgeReach S hx1.choose hx2.choose := (graphComp_eq_iff S _ _).mp heq
-        have hr1 : edgeReach (insert e S) w₁ hx1.choose :=
-          edgeReach_symm _ ((graphComp_eq_iff (insert e S) _ _).mp hx1.choose_spec)
-        have hr2 : edgeReach (insert e S) hx2.choose w₂ :=
-          (graphComp_eq_iff (insert e S) _ _).mp hx2.choose_spec
+        have hr1 := edgeReach_symm _ ((graphComp_eq_iff (insert e S) _ _).mp hx1.choose_spec)
+        have hr2 := (graphComp_eq_iff (insert e S) _ _).mp hx2.choose_spec
         exact (graphComp_eq_iff (insert e S) _ _).mpr
           (edgeReach_trans _ hr1 (edgeReach_trans _ (edgeReach_mono (Finset.subset_insert _ _) hS) hr2))
     have hmem2 : graphComp S e.1.2 ∈ graphComps S :=
@@ -1092,7 +971,6 @@ theorem graphRank_insert_of_not_mem_closure {M : Nat} {e : EdgeIdx M} {S : Finse
         _ ≤ ((graphComps S).erase (graphComp S e.1.2)).card := Finset.card_le_card himg
         _ = (graphComps S).card - 1 := Finset.card_erase_of_mem hmem2
     have hpos : 0 < (graphComps S).card := Finset.card_pos.mpr ⟨_, hmem2⟩
-    have := hcard_le_sub
     omega
   have hle_ins := graphRank_insert_le e S
   dsimp only [graphRank] at hle_ins
@@ -1162,8 +1040,7 @@ private theorem sum_sq_le_sq_sum {α : Type*} (s : Finset α) (f : α → Nat) :
   | empty => simp
   | insert a s ha ih =>
       rw [Finset.sum_insert ha, Finset.sum_insert ha]
-      have hsq : (f a + ∑ x ∈ s, f x) ^ 2 =
-          (f a) ^ 2 + 2 * f a * (∑ x ∈ s, f x) + (∑ x ∈ s, f x) ^ 2 := by ring
+      have hsq := add_sq (f a) (∑ x ∈ s, f x)
       omega
 
 /-- Every edge set `S` has closure size bounded by `(graphRank S) ^ 2`:
@@ -1183,30 +1060,22 @@ theorem card_graphClosure_le_sq {M : Nat} (S : Finset (EdgeIdx M)) :
     obtain ⟨u, _, rfl⟩ := Finset.mem_image.mp hC
     let fwd : EdgeIdx M → Fin M × Fin M := fun e => (e.1.1, e.1.2)
     let rev : EdgeIdx M → Fin M × Fin M := fun e => (e.1.2, e.1.1)
-    have hfwd_mem : ∀ e ∈ compEdges (graphComp S u), fwd e ∈ (graphComp S u).offDiag := by
+    have hmem_comp : ∀ e ∈ compEdges (graphComp S u),
+        e.1.1 ∈ graphComp S u ∧ e.1.2 ∈ graphComp S u ∧ e.1.1 ≠ e.1.2 := by
       intro e he
       obtain ⟨hecl, he1⟩ := Finset.mem_filter.mp he
       simp only [graphClosure, Finset.mem_filter, Finset.mem_univ, true_and] at hecl
       rw [mem_graphComp_iff] at he1
-      have he2 : e.1.2 ∈ graphComp S u := (mem_graphComp_iff S u _).mpr (edgeReach_trans S he1 hecl)
-      have he1' : e.1.1 ∈ graphComp S u := (mem_graphComp_iff S u _).mpr he1
-      exact Finset.mem_offDiag.mpr ⟨he1', he2, ne_of_lt e.2⟩
-    have hrev_mem : ∀ e ∈ compEdges (graphComp S u), rev e ∈ (graphComp S u).offDiag := by
-      intro e he
-      obtain ⟨hecl, he1⟩ := Finset.mem_filter.mp he
-      simp only [graphClosure, Finset.mem_filter, Finset.mem_univ, true_and] at hecl
-      rw [mem_graphComp_iff] at he1
-      have he2 : e.1.2 ∈ graphComp S u := (mem_graphComp_iff S u _).mpr (edgeReach_trans S he1 hecl)
-      have he1' : e.1.1 ∈ graphComp S u := (mem_graphComp_iff S u _).mpr he1
-      exact Finset.mem_offDiag.mpr ⟨he2, he1', (ne_of_lt e.2).symm⟩
+      exact ⟨(mem_graphComp_iff S u _).mpr he1,
+        (mem_graphComp_iff S u _).mpr (edgeReach_trans S he1 hecl), ne_of_lt e.2⟩
     have hdisj : Disjoint ((compEdges (graphComp S u)).image fwd)
         ((compEdges (graphComp S u)).image rev) := by
       rw [Finset.disjoint_left]
       intro p hp1 hp2
       obtain ⟨e₁, _, rfl⟩ := Finset.mem_image.mp hp1
       obtain ⟨e₂, _, heq⟩ := Finset.mem_image.mp hp2
-      have h1 : e₁.1.1 < e₁.1.2 := e₁.2
-      have h2 : e₂.1.1 < e₂.1.2 := e₂.2
+      have h1 := e₁.2
+      have h2 := e₂.2
       have ha : e₁.1.1 = e₂.1.2 := congrArg Prod.fst heq.symm
       have hb : e₁.1.2 = e₂.1.1 := congrArg Prod.snd heq.symm
       omega
@@ -1216,10 +1085,15 @@ theorem card_graphClosure_le_sq {M : Nat} (S : Finset (EdgeIdx M)) :
       Subtype.ext (Prod.ext (congrArg Prod.snd h) (congrArg Prod.fst h))
     have hunion_sub : (compEdges (graphComp S u)).image fwd ∪
         (compEdges (graphComp S u)).image rev ⊆ (graphComp S u).offDiag :=
-      Finset.union_subset (fun p hp => by
-        obtain ⟨e, he, rfl⟩ := Finset.mem_image.mp hp; exact hfwd_mem e he)
+      Finset.union_subset
         (fun p hp => by
-        obtain ⟨e, he, rfl⟩ := Finset.mem_image.mp hp; exact hrev_mem e he)
+          obtain ⟨e, he, rfl⟩ := Finset.mem_image.mp hp
+          have hm := hmem_comp e he
+          exact Finset.mem_offDiag.mpr ⟨hm.1, hm.2.1, hm.2.2⟩)
+        (fun p hp => by
+          obtain ⟨e, he, rfl⟩ := Finset.mem_image.mp hp
+          have hm := hmem_comp e he
+          exact Finset.mem_offDiag.mpr ⟨hm.2.1, hm.1, hm.2.2.symm⟩)
     have h2card : 2 * (compEdges (graphComp S u)).card ≤ (graphComp S u).offDiag.card := by
       have hcard_union := Finset.card_union_of_disjoint hdisj
       rw [Finset.card_image_of_injOn hfwd_inj, Finset.card_image_of_injOn hrev_inj] at hcard_union
@@ -1228,22 +1102,15 @@ theorem card_graphClosure_le_sq {M : Nat} (S : Finset (EdgeIdx M)) :
     rw [Finset.offDiag_card] at h2card
     set k := (graphComp S u).card
     have hsq_le : k * k - k ≤ 2 * (k - 1) ^ 2 := by
-      rcases k with _ | k'
+      rcases k with _ | _ | k''
       · simp
-      · rcases k' with _ | k''
-        · simp
-        · have h1 : k'' + 2 ≤ 2 * (k'' + 1) := by omega
-          have hpos : (k'' + 1) * (k'' + 2) ≤ 2 * (k'' + 1) * (k'' + 1) := by
-            calc
-              (k'' + 1) * (k'' + 2) ≤ (k'' + 1) * (2 * (k'' + 1)) := Nat.mul_le_mul_left _ h1
-              _ = 2 * (k'' + 1) * (k'' + 1) := by ring
-          have hkk : (k'' + 2) * (k'' + 2) - (k'' + 2) = (k'' + 1) * (k'' + 2) := by
-            have heq : (k'' + 2) * (k'' + 2) = (k'' + 1) * (k'' + 2) + (k'' + 2) := by ring
-            omega
-          rw [hkk, Nat.add_sub_cancel]
-          calc
-            (k'' + 1) * (k'' + 2) ≤ 2 * (k'' + 1) * (k'' + 1) := hpos
-            _ = 2 * (k'' + 1) ^ 2 := by ring
+      · simp
+      · have hkk : (k'' + 2) * (k'' + 2) - (k'' + 2) = (k'' + 1) * (k'' + 2) := by
+          rw [Nat.succ_mul, Nat.add_sub_cancel]
+        rw [hkk, Nat.add_sub_cancel, sq]
+        calc
+          (k'' + 1) * (k'' + 2) ≤ (k'' + 1) * (2 * (k'' + 1)) := Nat.mul_le_mul_left _ (by omega)
+          _ = 2 * ((k'' + 1) * (k'' + 1)) := Nat.mul_left_comm _ _ _
     omega
   have hsum_minus : (∑ C ∈ graphComps S, (C.card - 1)) = graphRank S := by
     have hpos : ∀ C ∈ graphComps S, 1 ≤ C.card := fun C hC =>
@@ -1318,9 +1185,8 @@ theorem card_colorings_containing_le {M q : Nat} (S : Finset (EdgeIdx M)) :
     have hcard0 : (F.filter (fun f => S ⊆ colorMonoEdges f)).card ≤ 1 := by
       calc
         (F.filter (fun f => S ⊆ colorMonoEdges f)).card ≤ F.card := Finset.card_filter_le _ _
-        _ = 1 := by simp [F, Finset.card_univ, Fintype.card_fun]
-    have hpow : q ^ (0 - graphRank S) = 1 := by simp
-    rw [hpow]
+        _ = 1 := by simp [F]
+    rw [Nat.zero_sub, pow_zero]
     exact hcard0
   have hMpos : 0 < M := Nat.pos_of_ne_zero hM0
   have hdiff : M - graphRank S = (graphComps S).card := by
@@ -1356,7 +1222,7 @@ theorem card_colorings_containing_le {M q : Nat} (S : Finset (EdgeIdx M)) :
         ≤ (Finset.univ : Finset (↥(graphComps S) → Fin q)).card :=
           Finset.card_le_card_of_injOn mapFn (fun _ _ => Finset.mem_univ _) hinj
     _ = q ^ (graphComps S).card := by
-        simp [Finset.card_univ, Fintype.card_fun, Fintype.card_coe]
+        rw [Finset.card_univ, Fintype.card_fun, Fintype.card_coe, Fintype.card_fin]
 
 /-! ## Section 4: Jukna–Hrubeš–Pudlák Monotone Real Circuit Lower Bound (`2 ^ Ω(q ^ (1/7))`) -/
 
@@ -1431,24 +1297,19 @@ theorem treeSize_le_pred {r d : Nat} (hr : 2 ≤ r) : treeSize r d ≤ 2 * r ^ (
   | succ d ih =>
       dsimp only [treeSize]
       have hpow_ge : 1 ≤ r ^ (2 * d) := Nat.one_le_pow _ _ (by omega)
-      have hsq_ge : 4 ≤ r ^ 2 := by
-        calc
-          4 = 2 * 2 := by decide
-          _ ≤ r * r := Nat.mul_le_mul hr hr
-          _ = r ^ 2 := by ring
+      have hsq_ge : 4 ≤ r ^ 2 := by rw [sq]; exact Nat.mul_le_mul hr hr
       have hexp : r ^ (2 * (d + 1)) = r ^ 2 * r ^ (2 * d) := by
         rw [Nat.mul_add, Nat.mul_one, Nat.pow_add, Nat.mul_comm (r ^ (2 * d))]
       rw [hexp]
       have h1 : 1 + r ^ 2 * treeSize r d ≤ 1 + r ^ 2 * (2 * r ^ (2 * d) - 1) :=
         Nat.add_le_add_left (Nat.mul_le_mul_left _ ih) 1
       have h2 : r ^ 2 * (2 * r ^ (2 * d) - 1) = 2 * (r ^ 2 * r ^ (2 * d)) - r ^ 2 := by
-        rw [Nat.mul_sub_left_distrib, Nat.mul_one]
-        ring_nf
+        rw [Nat.mul_sub_left_distrib, Nat.mul_one, Nat.mul_left_comm]
       have h3 : r ^ 2 ≤ 2 * (r ^ 2 * r ^ (2 * d)) := by
         calc
-          r ^ 2 = 1 * r ^ 2 := by ring
-          _ ≤ (2 * r ^ (2 * d)) * r ^ 2 := Nat.mul_le_mul_right _ (by omega)
-          _ = 2 * (r ^ 2 * r ^ (2 * d)) := by ring
+          r ^ 2 = r ^ 2 * 1 := (Nat.mul_one _).symm
+          _ ≤ r ^ 2 * (2 * r ^ (2 * d)) := Nat.mul_le_mul_left _ (by omega)
+          _ = 2 * (r ^ 2 * r ^ (2 * d)) := Nat.mul_left_comm _ _ _
       rw [h2] at h1
       omega
 
@@ -1735,8 +1596,8 @@ private theorem tree_bound_of_all_hit {r M : Nat}
           _ ≤ 1 + r ^ 2 * treeSize r d := by
               by_cases hr0 : r = 0
               · cases d <;> simp [hr0, treeSize]
-              have h1 : 1 ≤ r ^ 2 := Nat.one_le_pow 2 r (Nat.pos_of_ne_zero hr0)
-              nlinarith
+              have h1 := Nat.le_mul_of_pos_left (treeSize r d) (Nat.one_le_pow 2 r (Nat.pos_of_ne_zero hr0))
+              omega
       have hK_lt : graphRank K < r := by omega
       let ℱK := ℱ.filter (fun S => K ⊂ S)
       have hsplit : ℱ.filter (fun S => K ⊆ S) ⊆ insert K ℱK := by
@@ -1842,25 +1703,21 @@ private theorem card_hitting_colorings_aux {M q₀ r : Nat}
         ∀ S ∈ ℱK, ∃ e ∈ colorMonoEdges f, e ∈ S ∧ e ∉ K)).card
         ≤ (r ^ 2) ^ k * q₀ ^ (M - r) := by
   classical
+  let hit (T' : Finset (EdgeIdx M)) : Finset (Fin M → Fin q₀) :=
+    Finset.univ.filter (fun f => T' ⊆ colorMonoEdges f ∧
+      ∀ S ∈ ℱK, ∃ e ∈ colorMonoEdges f, e ∈ S ∧ e ∉ K)
   intro k
   induction k with
   | zero =>
       intro T _ hsum
       have hTr : graphRank T = r := by omega
-      have hsub :
-          (Finset.univ : Finset (Fin M → Fin q₀)).filter (fun f =>
-            T ⊆ colorMonoEdges f ∧
-            ∀ S ∈ ℱK, ∃ e ∈ colorMonoEdges f, e ∈ S ∧ e ∉ K)
-          ⊆ Finset.univ.filter (fun f => T ⊆ colorMonoEdges f) := by
+      have hsub : hit T ⊆ Finset.univ.filter (fun f : Fin M → Fin q₀ => T ⊆ colorMonoEdges f) := by
         intro f hf
         rw [Finset.mem_filter] at hf ⊢
         exact ⟨hf.1, hf.2.1⟩
       calc
-        ((Finset.univ : Finset (Fin M → Fin q₀)).filter (fun f =>
-          T ⊆ colorMonoEdges f ∧
-          ∀ S ∈ ℱK, ∃ e ∈ colorMonoEdges f, e ∈ S ∧ e ∉ K)).card
-            ≤ (Finset.univ.filter (fun f : Fin M → Fin q₀ => T ⊆ colorMonoEdges f)).card :=
-              Finset.card_le_card hsub
+        (hit T).card ≤ (Finset.univ.filter (fun f : Fin M → Fin q₀ => T ⊆ colorMonoEdges f)).card :=
+            Finset.card_le_card hsub
         _ ≤ q₀ ^ (M - graphRank T) := card_colorings_containing_le T
         _ = (r ^ 2) ^ 0 * q₀ ^ (M - r) := by rw [hTr, pow_zero, one_mul]
   | succ k ih =>
@@ -1873,13 +1730,7 @@ private theorem card_hitting_colorings_aux {M q₀ r : Nat}
           _ ≤ (graphClosure S).card := Finset.card_le_card (subset_graphClosure S)
           _ ≤ (graphRank S) ^ 2 := card_graphClosure_le_sq S
           _ ≤ r ^ 2 := Nat.pow_le_pow_left (Nat.le_of_lt (hS_rank S hSF)) 2
-      let lhs := (Finset.univ : Finset (Fin M → Fin q₀)).filter (fun f =>
-        T ⊆ colorMonoEdges f ∧
-        ∀ S' ∈ ℱK, ∃ e ∈ colorMonoEdges f, e ∈ S' ∧ e ∉ K)
-      have hsub : lhs ⊆ (S \ K).biUnion (fun e =>
-          Finset.univ.filter (fun f : Fin M → Fin q₀ =>
-            graphClosure (insert e T) ⊆ colorMonoEdges f ∧
-            ∀ S' ∈ ℱK, ∃ e' ∈ colorMonoEdges f, e' ∈ S' ∧ e' ∉ K)) := by
+      have hsub : hit T ⊆ (S \ K).biUnion (fun e => hit (graphClosure (insert e T))) := by
         intro f hf
         rw [Finset.mem_filter] at hf
         obtain ⟨e, he_mono, heS, heK⟩ := hf.2.2 S hSF
@@ -1887,28 +1738,18 @@ private theorem card_hitting_colorings_aux {M q₀ r : Nat}
           graphClosure_subset_colorMonoEdges f (Finset.insert_subset_iff.mpr ⟨he_mono, hf.2.1⟩)
         exact Finset.mem_biUnion.mpr ⟨e, Finset.mem_sdiff.mpr ⟨heS, heK⟩,
           Finset.mem_filter.mpr ⟨Finset.mem_univ _, hcl_sub, hf.2.2⟩⟩
-      have heach : ∀ e ∈ S \ K,
-          ((Finset.univ : Finset (Fin M → Fin q₀)).filter (fun f =>
-            graphClosure (insert e T) ⊆ colorMonoEdges f ∧
-            ∀ S' ∈ ℱK, ∃ e' ∈ colorMonoEdges f, e' ∈ S' ∧ e' ∉ K)).card
-            ≤ (r ^ 2) ^ k * q₀ ^ (M - r) := by
+      have heach : ∀ e ∈ S \ K, (hit (graphClosure (insert e T))).card ≤ (r ^ 2) ^ k * q₀ ^ (M - r) := by
         intro e he
-        rw [Finset.mem_sdiff] at he
-        have heT : e ∉ T := fun h => hS_disj e h ⟨he.1, he.2⟩
-        have hnot : e ∉ graphClosure T := by rw [hTc]; exact heT
+        have heK := (Finset.mem_sdiff.mp he).2
+        have hnot : e ∉ graphClosure T := fun h =>
+          hS_disj e (hTc ▸ h) ⟨(Finset.mem_sdiff.mp he).1, heK⟩
         have hrank_inc : graphRank (graphClosure (insert e T)) = graphRank T + 1 := by
           rw [graphRank_closure, graphRank_insert_of_not_mem_closure hnot]
         exact ih (graphClosure (insert e T)) (graphClosure_idem _) (by omega)
       calc
-        lhs.card ≤ ((S \ K).biUnion (fun e =>
-            Finset.univ.filter (fun f : Fin M → Fin q₀ =>
-              graphClosure (insert e T) ⊆ colorMonoEdges f ∧
-              ∀ S' ∈ ℱK, ∃ e' ∈ colorMonoEdges f, e' ∈ S' ∧ e' ∉ K))).card :=
+        (hit T).card ≤ ((S \ K).biUnion (fun e => hit (graphClosure (insert e T)))).card :=
             Finset.card_le_card hsub
-        _ ≤ ∑ e ∈ S \ K, ((Finset.univ : Finset (Fin M → Fin q₀)).filter (fun f =>
-              graphClosure (insert e T) ⊆ colorMonoEdges f ∧
-              ∀ S' ∈ ℱK, ∃ e' ∈ colorMonoEdges f, e' ∈ S' ∧ e' ∉ K)).card :=
-            Finset.card_biUnion_le
+        _ ≤ ∑ e ∈ S \ K, (hit (graphClosure (insert e T))).card := Finset.card_biUnion_le
         _ ≤ ∑ _e ∈ S \ K, (r ^ 2) ^ k * q₀ ^ (M - r) := Finset.sum_le_sum heach
         _ = (S \ K).card * ((r ^ 2) ^ k * q₀ ^ (M - r)) := by simp [Finset.sum_const]
         _ ≤ r ^ 2 * ((r ^ 2) ^ k * q₀ ^ (M - r)) := Nat.mul_le_mul_right _ hS_card
@@ -2011,42 +1852,34 @@ private theorem pluckOneStep_evalComp_bad_card {M q₀ r : Nat}
         exact absurd hge (not_le_of_gt hlt)
       · rw [Finset.mem_filter] at hTf
         dsimp only [pluckOneStep] at hTf hTeq
+        have hlt_max : K ⊆ compColorEdges f →
+            Φ.evalComp f < max (val1 Φ K) (Φ.weight Smin) →
+            K ⊆ compColorEdges f ∧ Φ.evalComp f < Φ.weight Smin := by
+          intro hKsub hlt'
+          rcases lt_max_iff.mp hlt' with hval | hwS
+          · exact absurd (val1_le_evalComp Φ f hKsub) (not_le_of_gt hval)
+          · exact ⟨hKsub, hwS⟩
         rcases Finset.mem_insert.mp hTf.1 with rfl | hT_erase
         · simp only [↓reduceIte] at hTeq
-          have hlt' : evalMax Φ.base Φ.weight (Φ.supp.filter (fun S => S ⊆ compColorEdges f)) <
-              max (val1 Φ T) (Φ.weight Smin) := hTeq ▸ hlt
-          rcases lt_max_iff.mp hlt' with hval | hwS
-          · exact absurd (val1_le_evalComp Φ f hTf.2) (not_le_of_gt hval)
-          · exact ⟨hTf.2, hwS⟩
+          dsimp only [pluckOneStep] at hlt
+          rw [hTeq] at hlt
+          exact hlt_max hTf.2 hlt
         · have hTsupp : T ∈ Φ.supp := (Finset.mem_erase.mp hT_erase).2
           have hTle := le_evalMax_of_mem Φ.base Φ.weight
             (F := Φ.supp.filter (fun S => S ⊆ compColorEdges f))
             (Finset.mem_filter.mpr ⟨hTsupp, hTf.2⟩)
           split_ifs at hTeq with heqK
           · subst heqK
-            have hlt' : evalMax Φ.base Φ.weight (Φ.supp.filter (fun S => S ⊆ compColorEdges f)) <
-                max (val1 Φ T) (Φ.weight Smin) := hTeq ▸ hlt
-            rcases lt_max_iff.mp hlt' with hval | hwS
-            · exact absurd (val1_le_evalComp Φ f hTf.2) (not_le_of_gt hval)
-            · exact ⟨hTf.2, hwS⟩
-          · have hlt' : evalMax Φ.base Φ.weight (Φ.supp.filter (fun S => S ⊆ compColorEdges f)) <
-                Φ.weight T := hTeq ▸ hlt
-            exact absurd hTle (not_le_of_gt hlt')
+            dsimp only [pluckOneStep] at hlt
+            rw [hTeq] at hlt
+            exact hlt_max hTf.2 hlt
+          · exact absurd hTle (not_le_of_gt (hTeq ▸ hlt))
     intro S hSF
-    have hnot_sub : ¬ (S ⊆ compColorEdges f) := by
-      intro hSsub
-      have hSmem : S ∈ Φ.supp := (Finset.mem_filter.mp hSF).1
-      have hle1 := hSmin_min S hSF
-      have hle2 : Φ.weight S ≤ Φ.evalComp f :=
-        le_evalMax_of_mem Φ.base Φ.weight (Finset.mem_filter.mpr ⟨hSmem, hSsub⟩)
-      exact absurd (le_trans hle1 hle2) (not_le_of_gt hK_active.2)
-    have hex : ∃ e ∈ S, e ∉ compColorEdges f := by
-      by_contra hall
-      apply hnot_sub
-      intro e heS
-      by_contra henc
-      exact hall ⟨e, heS, henc⟩
-    obtain ⟨e, heS, henc⟩ := hex
+    have hnot_sub : ¬ (S ⊆ compColorEdges f) := fun hSsub =>
+      absurd (le_trans (hSmin_min S hSF)
+        (le_evalMax_of_mem Φ.base Φ.weight (Finset.mem_filter.mpr ⟨(Finset.mem_filter.mp hSF).1, hSsub⟩)))
+        (not_le_of_gt hK_active.2)
+    obtain ⟨e, heS, henc⟩ := Finset.not_subset.mp hnot_sub
     have heK : e ∉ K := fun h => henc (hK_active.1 h)
     have heMono : e ∈ colorMonoEdges f := by
       simp only [compColorEdges, Finset.mem_filter, Finset.mem_univ, true_and] at henc
@@ -2126,9 +1959,10 @@ private theorem pluck_reduce_exists {M q₀ q₁ r : Nat}
               _ ≤ r ^ (2 * r) * q₀ ^ (M - r) +
                     approxPotential Φ1 * (r ^ (2 * r) * q₀ ^ (M - r)) :=
                   Nat.add_le_add hbad_step hcard_rest
-              _ = (approxPotential Φ1 + 1) * (r ^ (2 * r) * q₀ ^ (M - r)) := by ring
+              _ = (1 + approxPotential Φ1) * (r ^ (2 * r) * q₀ ^ (M - r)) := by
+                  rw [Nat.add_mul, Nat.one_mul]
               _ ≤ approxPotential Φ * (r ^ (2 * r) * q₀ ^ (M - r)) :=
-                  Nat.mul_le_mul_right _ hpot_ge
+                  Nat.mul_le_mul_right _ (by omega)
           · intro f
             exact le_trans (pluckOneStep_evalMono Φ K Smin hKS f) (hmono_rest f)
           · intro f hf
@@ -2140,22 +1974,35 @@ private theorem pluck_reduce_exists {M q₀ q₁ r : Nat}
             exact le_trans (hcomp_rest f h2) hle1
   exact hstrong (approxPotential Φ) Φ rfl hclosed hrank
 
+private def decodeEdge? (M : Nat) (x : Fin (M * M)) : Option (EdgeIdx M) :=
+  let i := x.val / M
+  let j := x.val % M
+  if hij : i < j then
+    if hi : i < M then
+      if hj : j < M then some ⟨(⟨i, hi⟩, ⟨j, hj⟩), hij⟩ else none
+    else none
+  else none
+
+private def singletonApprox {M : Nat} (e : EdgeIdx M) : GraphApprox M :=
+  { base := 0, supp := {({e} : Finset (EdgeIdx M))}, weight := fun _ => 1 }
+
+private def zeroApprox {M : Nat} : GraphApprox M :=
+  { base := 0, supp := ∅, weight := fun _ => 0 }
+
 private def wireApprox {M : Nat} (Φs : List (GraphApprox M))
     (w : MRCWire (M * M)) : GraphApprox M :=
   match w with
   | .const c => { base := c, supp := ∅, weight := fun _ => c }
   | .var x =>
-      let i := x.val / M
-      let j := x.val % M
-      if hij : i < j then
-        if hi : i < M then
-          if hj : j < M then
-            let e : EdgeIdx M := ⟨(⟨i, hi⟩, ⟨j, hj⟩), hij⟩
-            { base := 0, supp := {({e} : Finset (EdgeIdx M))}, weight := fun _ => 1 }
-          else { base := 0, supp := ∅, weight := fun _ => 0 }
-        else { base := 0, supp := ∅, weight := fun _ => 0 }
-      else { base := 0, supp := ∅, weight := fun _ => 0 }
-  | .gate idx => Φs.getD idx { base := 0, supp := ∅, weight := fun _ => 0 }
+      match decodeEdge? M x with
+      | some e => singletonApprox e
+      | none => zeroApprox
+  | .gate idx => Φs.getD idx zeroApprox
+
+private theorem graphToAssign_eq_decodeEdge? {M : Nat} (G : EdgeGraph M) (x : Fin (M * M)) :
+    graphToAssign G x = match decodeEdge? M x with | some e => G e | none => false := by
+  dsimp only [graphToAssign, decodeEdge?]
+  split_ifs <;> rfl
 
 private theorem edgeReach_singleton_cases {M : Nat} (e0 : EdgeIdx M) (u v : Fin M)
     (h : edgeReach ({e0} : Finset (EdgeIdx M)) u v) :
@@ -2176,50 +2023,90 @@ private theorem edgeReach_singleton_cases {M : Nat} (e0 : EdgeIdx M) (u v : Fin 
         · left; rfl
         · exact absurd h2.symm (Fin.ne_of_lt e0.2)
 
+private theorem zeroApprox_valid {r M : Nat} : ValidGraphApprox r M (zeroApprox (M := M)) :=
+  ⟨by simp [zeroApprox], fun _ h => absurd h (Finset.notMem_empty _),
+    fun _ h => absurd h (Finset.notMem_empty _)⟩
+
+private theorem singletonApprox_valid {r M : Nat} (hr : 2 ≤ r) (e0 : EdgeIdx M) :
+    ValidGraphApprox r M (singletonApprox e0) := by
+  refine ⟨by simp [singletonApprox, one_le_treeSize], ?_, ?_⟩
+  · intro S hS
+    rw [show S = ({e0} : Finset (EdgeIdx M)) from Finset.mem_singleton.mp hS]
+    ext e'
+    simp only [graphClosure, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+    constructor
+    · intro hreach
+      rcases edgeReach_singleton_cases e0 e'.1.1 e'.1.2 hreach with heq | ⟨h1, h2⟩ | ⟨h1, h2⟩
+      · exact absurd heq (Fin.ne_of_lt e'.2)
+      · exact Subtype.ext (Prod.ext h1 h2)
+      · exact absurd (h1 ▸ h2 ▸ e'.2) (not_lt_of_gt e0.2)
+    · rintro rfl
+      exact Relation.ReflTransGen.single ⟨_, Finset.mem_singleton_self _, Or.inl ⟨rfl, rfl⟩⟩
+  · intro S hS
+    rw [show S = ({e0} : Finset (EdgeIdx M)) from Finset.mem_singleton.mp hS, graphRank_singleton]
+    omega
+
 private theorem wireApprox_valid {r M : Nat} (hr : 2 ≤ r)
     (Φs : List (GraphApprox M)) (hΦs : ∀ Φ ∈ Φs, ValidGraphApprox r M Φ)
     (w : MRCWire (M * M)) : ValidGraphApprox r M (wireApprox Φs w) := by
   cases w with
   | const c =>
-      exact ⟨by simp [wireApprox, one_le_treeSize], fun S hS => by simp [wireApprox] at hS,
-        fun S hS => by simp [wireApprox] at hS⟩
+      exact ⟨by simp [wireApprox],
+        fun _ h => absurd h (Finset.notMem_empty _),
+        fun _ h => absurd h (Finset.notMem_empty _)⟩
   | var x =>
       dsimp only [wireApprox]
-      split_ifs with hij hi hj
-      · refine ⟨?_, ?_, ?_⟩
-        · simpa using one_le_treeSize r r
-        · intro S hS
-          rw [Finset.mem_singleton] at hS
-          subst hS
-          ext e'
-          simp only [graphClosure, Finset.mem_filter, Finset.mem_univ, true_and,
-            Finset.mem_singleton]
-          constructor
-          · intro hreach
-            let e0 : EdgeIdx M := ⟨(⟨x.val / M, hi⟩, ⟨x.val % M, hj⟩), hij⟩
-            rcases edgeReach_singleton_cases e0 e'.1.1 e'.1.2 hreach with heq | ⟨h1, h2⟩ | ⟨h1, h2⟩
-            · exact absurd heq (Fin.ne_of_lt e'.2)
-            · exact Subtype.ext (Prod.ext (by simp [h1, e0]) (by simp [h2, e0]))
-            · have : e'.1.1 < e'.1.2 := e'.2
-              rw [h1, h2] at this
-              exact absurd this (not_lt_of_gt e0.2)
-          · rintro rfl
-            exact Relation.ReflTransGen.single ⟨_, Finset.mem_singleton_self _, Or.inl ⟨rfl, rfl⟩⟩
-        · intro S hS
-          rw [Finset.mem_singleton] at hS
-          subst hS
-          rw [graphRank_singleton]
-          omega
-      · exact ⟨by simp [one_le_treeSize], by simp, by simp⟩
-      · exact ⟨by simp [one_le_treeSize], by simp, by simp⟩
-      · exact ⟨by simp [one_le_treeSize], by simp, by simp⟩
+      cases decodeEdge? M x with
+      | some e => exact singletonApprox_valid hr e
+      | none => exact zeroApprox_valid
   | gate idx =>
       dsimp only [wireApprox, List.getD]
       cases hget : Φs[idx]? with
-      | none => exact ⟨by simp [one_le_treeSize], by simp, by simp⟩
+      | none => exact zeroApprox_valid
       | some Φ =>
           simp only [Option.getD_some]
           exact hΦs Φ (List.mem_of_getElem? hget)
+
+private theorem singletonApprox_evalMono {M q : Nat} (e : EdgeIdx M) (f : Fin M → Fin q) :
+    boolToRat (colorMonoGraph f e) ≤ (singletonApprox e).evalMono f := by
+  classical
+  dsimp only [GraphApprox.evalMono, singletonApprox]
+  by_cases he : e ∈ colorMonoEdges f
+  · have hfilt : ({({e} : Finset (EdgeIdx M))} : Finset (Finset (EdgeIdx M))).filter
+        (fun S => S ⊆ colorMonoEdges f) = insert ({e} : Finset (EdgeIdx M)) ∅ := by
+      ext S
+      simp only [Finset.mem_filter, Finset.mem_singleton, Finset.mem_insert,
+        Finset.notMem_empty, or_false]
+      exact ⟨fun h => h.1, fun h => ⟨h, h ▸ Finset.singleton_subset_iff.mpr he⟩⟩
+    have hG : colorMonoGraph f e = true := by simpa [colorMonoGraph, colorMonoEdges] using he
+    rw [hG, hfilt, evalMax_insert _ _ (Finset.notMem_empty _), evalMax_empty]
+    simp [boolToRat]
+  · have hG : colorMonoGraph f e = false := by
+      simp only [colorMonoEdges, Finset.mem_filter, Finset.mem_univ, true_and] at he
+      simp [colorMonoGraph, he]
+    rw [hG]
+    exact le_evalMax_base _ _ _
+
+private theorem singletonApprox_evalComp {M q : Nat} (e : EdgeIdx M) (f : Fin M → Fin q) :
+    (singletonApprox e).evalComp f ≤ boolToRat (compGraph (colorMonoGraph f) e) := by
+  classical
+  dsimp only [GraphApprox.evalComp, singletonApprox]
+  by_cases he : e ∈ compColorEdges f
+  · have hG : compGraph (colorMonoGraph f) e = true := by
+      simpa [compGraph, colorMonoGraph, compColorEdges] using he
+    rw [hG, evalMax_le_iff]
+    exact ⟨by simp [boolToRat], fun _ _ => by simp [boolToRat]⟩
+  · have hG : compGraph (colorMonoGraph f) e = false := by
+      simp only [compColorEdges, Finset.mem_filter, Finset.mem_univ, true_and, not_not] at he
+      simp [compGraph, colorMonoGraph, he]
+    have hfilt : ({({e} : Finset (EdgeIdx M))} : Finset (Finset (EdgeIdx M))).filter
+        (fun S => S ⊆ compColorEdges f) = ∅ := by
+      ext S
+      simp only [Finset.mem_filter, Finset.mem_singleton, Finset.notMem_empty, iff_false, not_and]
+      rintro rfl hsub
+      exact he (Finset.singleton_subset_iff.mp hsub)
+    rw [hG, hfilt, evalMax_empty]
+    rfl
 
 private theorem wireApprox_evalMono {M q : Nat} (Φs : List (GraphApprox M))
     (valsMono : List ℚ) (fM : Fin M → Fin q)
@@ -2227,56 +2114,23 @@ private theorem wireApprox_evalMono {M q : Nat} (Φs : List (GraphApprox M))
     (hlenM : valsMono.length = Φs.length)
     (w : MRCWire (M * M)) :
     MRCWire.eval (graphToAssign (colorMonoGraph fM)) valsMono w ≤ (wireApprox Φs w).evalMono fM := by
-  classical
   cases w with
-  | const c =>
-      simp [MRCWire.eval, wireApprox, GraphApprox.evalMono, evalMax_empty]
+  | const c => simp [MRCWire.eval, wireApprox, GraphApprox.evalMono, evalMax_empty]
   | gate idx =>
       dsimp only [MRCWire.eval, wireApprox, List.getD]
       by_cases hlt : idx < Φs.length
-      · have h1 := hMono idx hlt
-        simp only [List.getElem?_eq_getElem hlt, Option.getD_some]
-        exact h1
+      · simp only [List.getElem?_eq_getElem hlt, Option.getD_some]
+        exact hMono idx hlt
       · have hnot : Φs[idx]? = none := List.getElem?_eq_none (Nat.le_of_not_lt hlt)
         have hnotM : valsMono[idx]? = none := List.getElem?_eq_none (hlenM ▸ Nat.le_of_not_lt hlt)
-        simp only [hnot, hnotM, Option.getD_none, GraphApprox.evalMono,
+        simp only [hnot, hnotM, Option.getD_none, zeroApprox, GraphApprox.evalMono,
           Finset.filter_empty, evalMax_empty, le_refl]
   | var x =>
-      dsimp only [MRCWire.eval, wireApprox, graphToAssign]
-      split_ifs with hij hi hj
-      · let e : EdgeIdx M := ⟨(⟨x.val / M, hi⟩, ⟨x.val % M, hj⟩), hij⟩
-        have hM_iff : colorMonoGraph fM e = true ↔ e ∈ colorMonoEdges fM := by
-          simp [colorMonoGraph, colorMonoEdges]
-        by_cases heM : colorMonoGraph fM e = true
-        · have heM' : e ∈ colorMonoEdges fM := hM_iff.mp heM
-          have hfilt : ({({e} : Finset (EdgeIdx M))} : Finset (Finset (EdgeIdx M))).filter
-              (fun S => S ⊆ colorMonoEdges fM) = insert ({e} : Finset (EdgeIdx M)) ∅ := by
-            ext S
-            simp only [Finset.mem_filter, Finset.mem_singleton, Finset.mem_insert,
-              Finset.notMem_empty, or_false]
-            constructor
-            · exact fun h => h.1
-            · rintro rfl; exact ⟨rfl, Finset.singleton_subset_iff.mpr heM'⟩
-          simp only [heM, boolToRat, GraphApprox.evalMono, wireApprox, hij, hi, hj, ↓reduceDIte]
-          rw [hfilt, evalMax_insert _ _ (Finset.notMem_empty _), evalMax_empty]
-          split_ifs <;> norm_num
-        · have hfalse : colorMonoGraph fM e = false := Bool.eq_false_iff.mpr heM
-          have hnotM' : ¬ (e ∈ colorMonoEdges fM) := fun h => heM (hM_iff.mpr h)
-          have hfilt : ({({e} : Finset (EdgeIdx M))} : Finset (Finset (EdgeIdx M))).filter
-              (fun S => S ⊆ colorMonoEdges fM) = ∅ := by
-            ext S
-            simp only [Finset.mem_filter, Finset.mem_singleton, Finset.notMem_empty, iff_false,
-              not_and]
-            rintro rfl hsub
-            exact hnotM' (Finset.singleton_subset_iff.mp hsub)
-          simp only [hfalse, boolToRat, GraphApprox.evalMono, wireApprox, hij, hi, hj, ↓reduceDIte]
-          rw [hfilt, evalMax_empty]
-          have hfalse' : colorMonoGraph fM ⟨(⟨x.val / M, hi⟩, ⟨x.val % M, hj⟩), hij⟩ = false := hfalse
-          rw [hfalse']
-          norm_num
-      · simp [boolToRat, GraphApprox.evalMono, evalMax_empty]
-      · simp [boolToRat, GraphApprox.evalMono, evalMax_empty]
-      · simp [boolToRat, GraphApprox.evalMono, evalMax_empty]
+      dsimp only [MRCWire.eval, wireApprox]
+      rw [graphToAssign_eq_decodeEdge?]
+      cases decodeEdge? M x with
+      | some e => exact singletonApprox_evalMono e fM
+      | none => simp [boolToRat, zeroApprox, GraphApprox.evalMono, evalMax_empty]
 
 private theorem wireApprox_evalComp {M q : Nat} (Φs : List (GraphApprox M))
     (valsComp : List ℚ) (fC : Fin M → Fin q)
@@ -2285,56 +2139,23 @@ private theorem wireApprox_evalComp {M q : Nat} (Φs : List (GraphApprox M))
     (w : MRCWire (M * M)) :
     (wireApprox Φs w).evalComp fC ≤
       MRCWire.eval (graphToAssign (compGraph (colorMonoGraph fC))) valsComp w := by
-  classical
   cases w with
-  | const c =>
-      simp [MRCWire.eval, wireApprox, GraphApprox.evalComp, evalMax_empty]
+  | const c => simp [MRCWire.eval, wireApprox, GraphApprox.evalComp, evalMax_empty]
   | gate idx =>
       dsimp only [MRCWire.eval, wireApprox, List.getD]
       by_cases hlt : idx < Φs.length
-      · have h2 := hComp idx hlt
-        simp only [List.getElem?_eq_getElem hlt, Option.getD_some]
-        exact h2
+      · simp only [List.getElem?_eq_getElem hlt, Option.getD_some]
+        exact hComp idx hlt
       · have hnot : Φs[idx]? = none := List.getElem?_eq_none (Nat.le_of_not_lt hlt)
         have hnotC : valsComp[idx]? = none := List.getElem?_eq_none (hlenC ▸ Nat.le_of_not_lt hlt)
-        simp only [hnot, hnotC, Option.getD_none, GraphApprox.evalComp,
+        simp only [hnot, hnotC, Option.getD_none, zeroApprox, GraphApprox.evalComp,
           Finset.filter_empty, evalMax_empty, le_refl]
   | var x =>
-      dsimp only [MRCWire.eval, wireApprox, graphToAssign]
-      split_ifs with hij hi hj
-      · let e : EdgeIdx M := ⟨(⟨x.val / M, hi⟩, ⟨x.val % M, hj⟩), hij⟩
-        have hC_iff : compGraph (colorMonoGraph fC) e = true ↔ e ∈ compColorEdges fC := by
-          simp [compGraph, colorMonoGraph, compColorEdges]
-        by_cases heC : compGraph (colorMonoGraph fC) e = true
-        · have heC' : e ∈ compColorEdges fC := hC_iff.mp heC
-          have hfilt : ({({e} : Finset (EdgeIdx M))} : Finset (Finset (EdgeIdx M))).filter
-              (fun S => S ⊆ compColorEdges fC) = insert ({e} : Finset (EdgeIdx M)) ∅ := by
-            ext S
-            simp only [Finset.mem_filter, Finset.mem_singleton, Finset.mem_insert,
-              Finset.notMem_empty, or_false]
-            constructor
-            · exact fun h => h.1
-            · rintro rfl; exact ⟨rfl, Finset.singleton_subset_iff.mpr heC'⟩
-          simp only [heC, boolToRat, GraphApprox.evalComp, wireApprox, hij, hi, hj, ↓reduceDIte]
-          rw [hfilt, evalMax_insert _ _ (Finset.notMem_empty _), evalMax_empty]
-          have heC'' : compGraph (colorMonoGraph fC) ⟨(⟨x.val / M, hi⟩, ⟨x.val % M, hj⟩), hij⟩ = true := heC
-          rw [heC'']
-          norm_num
-        · have hfalse : compGraph (colorMonoGraph fC) e = false := Bool.eq_false_iff.mpr heC
-          have hnotC' : ¬ (e ∈ compColorEdges fC) := fun h => heC (hC_iff.mpr h)
-          have hfilt : ({({e} : Finset (EdgeIdx M))} : Finset (Finset (EdgeIdx M))).filter
-              (fun S => S ⊆ compColorEdges fC) = ∅ := by
-            ext S
-            simp only [Finset.mem_filter, Finset.mem_singleton, Finset.notMem_empty, iff_false,
-              not_and]
-            rintro rfl hsub
-            exact hnotC' (Finset.singleton_subset_iff.mp hsub)
-          simp only [hfalse, boolToRat, GraphApprox.evalComp, wireApprox, hij, hi, hj, ↓reduceDIte]
-          rw [hfilt, evalMax_empty]
-          split_ifs <;> norm_num
-      · simp [boolToRat, GraphApprox.evalComp, evalMax_empty]
-      · simp [boolToRat, GraphApprox.evalComp, evalMax_empty]
-      · simp [boolToRat, GraphApprox.evalComp, evalMax_empty]
+      dsimp only [MRCWire.eval, wireApprox]
+      rw [graphToAssign_eq_decodeEdge?]
+      cases decodeEdge? M x with
+      | some e => exact singletonApprox_evalComp e fC
+      | none => simp [boolToRat, zeroApprox, GraphApprox.evalComp, evalMax_empty]
 
 private theorem evalMRCGates_append_single {n : Nat} (x : Assignment n)
     (g : MRCGate n) (gs : List (MRCGate n)) (acc : List ℚ) :
@@ -2349,6 +2170,36 @@ private theorem evalMRCGates_prefix_getD {n : Nat} (x : Assignment n)
       rw [evalMRCGates_append_single, ih (acc ++ [g.eval x acc]) (by simp; omega)]
       simp only [List.getD]
       rw [List.getElem?_append_left hi]
+
+private theorem evalMRCGates_comb_bounds {M r : Nat} (hr : 2 ≤ r) (fn : ℚ → ℚ → ℚ)
+    {ΦL ΦR : GraphApprox M} (hvalL : ValidGraphApprox r M ΦL) (hvalR : ValidGraphApprox r M ΦR) :
+    (combineGraphApprox fn ΦL ΦR).supp.card ≤ 16 * r ^ (4 * r) ∧
+      approxPotential (truncateRank r (combineGraphApprox fn ΦL ΦR)) ≤ 16 * r * r ^ (4 * r) := by
+  let Φcomb := combineGraphApprox fn ΦL ΦR
+  let Φtr := truncateRank r Φcomb
+  have htrB : ∀ {Φ : GraphApprox M}, ValidGraphApprox r M Φ → 1 + Φ.supp.card ≤ 4 * r ^ (2 * r) := by
+    intro Φ hΦ
+    have := hΦ.card_le
+    have h1 := one_le_treeSize r r
+    have h2 := treeSize_le (d := r) hr
+    omega
+  have h4r : r ^ (4 * r) = r ^ (2 * r) * r ^ (2 * r) := by rw [← Nat.pow_add]; congr 1; omega
+  have hcomb_card : Φcomb.supp.card ≤ 16 * r ^ (4 * r) := by
+    calc
+      Φcomb.supp.card ≤ (1 + ΦL.supp.card) * (1 + ΦR.supp.card) := combine_supp_card_le fn ΦL ΦR
+      _ ≤ (4 * r ^ (2 * r)) * (4 * r ^ (2 * r)) := Nat.mul_le_mul (htrB hvalL) (htrB hvalR)
+      _ = 16 * r ^ (4 * r) := by
+          rw [h4r, Nat.mul_assoc, Nat.mul_left_comm (r ^ (2 * r)) 4, ← Nat.mul_assoc 4 4]
+  have htr_card : Φtr.supp.card ≤ 16 * r ^ (4 * r) :=
+    Nat.le_trans (Finset.card_filter_le _ _) hcomb_card
+  have hpot : approxPotential Φtr ≤ 16 * r * r ^ (4 * r) := by
+    calc
+      approxPotential Φtr = ∑ S ∈ Φtr.supp, (graphRank S + 1) := rfl
+      _ ≤ ∑ _S ∈ Φtr.supp, r := Finset.sum_le_sum fun S hS => (Finset.mem_filter.mp hS).2
+      _ = Φtr.supp.card * r := by simp [Finset.sum_const]
+      _ ≤ (16 * r ^ (4 * r)) * r := Nat.mul_le_mul_right _ htr_card
+      _ = 16 * r * r ^ (4 * r) := by rw [Nat.mul_assoc, Nat.mul_comm (r ^ (4 * r)) r, ← Nat.mul_assoc]
+  exact ⟨hcomb_card, hpot⟩
 
 private theorem evalMRCGates_build_approx {M q₀ q₁ r : Nat}
     (hr : 2 ≤ r) (_hq₀ : 0 < q₀) (hq₁ : 0 < q₁)
@@ -2389,44 +2240,14 @@ private theorem evalMRCGates_build_approx {M q₀ q₁ r : Nat}
       obtain ⟨fn, hmono, wL, wR, rfl⟩ := hbin g List.mem_cons_self
       let ΦL := wireApprox accApprox wL
       let ΦR := wireApprox accApprox wR
-      have hvalL : ValidGraphApprox r M ΦL := wireApprox_valid hr accApprox hval wL
-      have hvalR : ValidGraphApprox r M ΦR := wireApprox_valid hr accApprox hval wR
+      have hvalL := wireApprox_valid hr accApprox hval wL
+      have hvalR := wireApprox_valid hr accApprox hval wR
       let Φcomb := combineGraphApprox fn ΦL ΦR
       let Φtr := truncateRank r Φcomb
-      have hcomb_card : Φcomb.supp.card ≤ 16 * r ^ (4 * r) := by
-        have htrL : 1 + ΦL.supp.card ≤ 4 * r ^ (2 * r) := by
-          have := hvalL.card_le
-          have h1 := one_le_treeSize r r
-          have h2 := treeSize_le (d := r) hr
-          omega
-        have htrR : 1 + ΦR.supp.card ≤ 4 * r ^ (2 * r) := by
-          have := hvalR.card_le
-          have h1 := one_le_treeSize r r
-          have h2 := treeSize_le (d := r) hr
-          omega
-        calc
-          Φcomb.supp.card ≤ (1 + ΦL.supp.card) * (1 + ΦR.supp.card) :=
-              combine_supp_card_le fn ΦL ΦR
-          _ ≤ (4 * r ^ (2 * r)) * (4 * r ^ (2 * r)) := Nat.mul_le_mul htrL htrR
-          _ = 16 * r ^ (4 * r) := by
-              have h4r : r ^ (4 * r) = r ^ (2 * r) * r ^ (2 * r) := by
-                rw [← Nat.pow_add]; congr 1; omega
-              rw [h4r]; ring
-      have htr_card : Φtr.supp.card ≤ 16 * r ^ (4 * r) :=
-        Nat.le_trans (Finset.card_filter_le _ _) hcomb_card
-      have htr_closed : ∀ S ∈ Φtr.supp, graphClosure S = S := by
-        intro S hS
-        exact combine_closed fn ΦL ΦR S (Finset.mem_filter.mp hS).1
-      have htr_rank : ∀ S ∈ Φtr.supp, graphRank S < r := by
-        intro S hS
-        exact (Finset.mem_filter.mp hS).2
-      have hpot_bound : approxPotential Φtr ≤ 16 * r * r ^ (4 * r) := by
-        calc
-          approxPotential Φtr = ∑ S ∈ Φtr.supp, (graphRank S + 1) := rfl
-          _ ≤ ∑ _S ∈ Φtr.supp, r := Finset.sum_le_sum fun S hS => htr_rank S hS
-          _ = Φtr.supp.card * r := by simp [Finset.sum_const]
-          _ ≤ (16 * r ^ (4 * r)) * r := Nat.mul_le_mul_right _ htr_card
-          _ = 16 * r * r ^ (4 * r) := by ring
+      obtain ⟨hcomb_card, hpot_bound⟩ := evalMRCGates_comb_bounds hr fn hvalL hvalR
+      have htr_closed : ∀ S ∈ Φtr.supp, graphClosure S = S := fun S hS =>
+        combine_closed fn ΦL ΦR S (Finset.mem_filter.mp hS).1
+      have htr_rank : ∀ S ∈ Φtr.supp, graphRank S < r := fun S hS => (Finset.mem_filter.mp hS).2
       obtain ⟨Φnew, bad_pluck, hval_new, hpluck_card, hpluck_mono, hpluck_comp⟩ :=
         pluck_reduce_exists (q₀ := q₀) (q₁ := q₁) Φtr htr_closed htr_rank
       let bad_trunc : Finset (Fin M → Fin q₁) :=
@@ -2434,33 +2255,27 @@ private theorem evalMRCGates_build_approx {M q₀ q₁ r : Nat}
       have htrunc_card : bad_trunc.card ≤ 16 * r ^ (4 * r) * q₁ ^ (M - r) :=
         Nat.le_trans (truncate_evalMono_bad_card hq₁ Φcomb) (Nat.mul_le_mul_right _ hcomb_card)
       have hpluck_card' : bad_pluck.card ≤ 16 * r * r ^ (6 * r) * q₀ ^ (M - r) := by
+        have h6r : r ^ (6 * r) = r ^ (4 * r) * r ^ (2 * r) := by rw [← Nat.pow_add]; congr 1; omega
         calc
           bad_pluck.card ≤ approxPotential Φtr * (r ^ (2 * r) * q₀ ^ (M - r)) := hpluck_card
-          _ ≤ (16 * r * r ^ (4 * r)) * (r ^ (2 * r) * q₀ ^ (M - r)) :=
-              Nat.mul_le_mul_right _ hpot_bound
-          _ = 16 * r * (r ^ (4 * r) * r ^ (2 * r)) * q₀ ^ (M - r) := by ring
+          _ ≤ (16 * r * r ^ (4 * r)) * (r ^ (2 * r) * q₀ ^ (M - r)) := Nat.mul_le_mul_right _ hpot_bound
           _ = 16 * r * r ^ (6 * r) * q₀ ^ (M - r) := by
-              have h6r : r ^ (6 * r) = r ^ (4 * r) * r ^ (2 * r) := by
-                rw [← Nat.pow_add]; congr 1; omega
-              rw [h6r]
+              rw [Nat.mul_assoc (16 * r), ← Nat.mul_assoc (r ^ (4 * r)), ← h6r, ← Nat.mul_assoc]
       let accApprox' := accApprox ++ [Φnew]
-      let accMono' : (Fin M → Fin q₁) → List ℚ :=
-        fun f => accMono f ++ [(MRCGate.binary fn hmono wL wR).eval (graphToAssign (colorMonoGraph f)) (accMono f)]
-      let accComp' : (Fin M → Fin q₀) → List ℚ :=
-        fun f => accComp f ++
-          [(MRCGate.binary fn hmono wL wR).eval (graphToAssign (compGraph (colorMonoGraph f))) (accComp f)]
+      let accMono' : (Fin M → Fin q₁) → List ℚ := fun f =>
+        accMono f ++ [(MRCGate.binary fn hmono wL wR).eval (graphToAssign (colorMonoGraph f)) (accMono f)]
+      let accComp' : (Fin M → Fin q₀) → List ℚ := fun f =>
+        accComp f ++ [(MRCGate.binary fn hmono wL wR).eval
+          (graphToAssign (compGraph (colorMonoGraph f))) (accComp f)]
       let accBadMono' := accBadMono ∪ bad_trunc
       let accBadComp' := accBadComp ∪ bad_pluck
-      have hlenM' : ∀ f, (accMono' f).length = accApprox'.length := by
-        intro f; simp [accMono', accApprox', hlenM f]
-      have hlenC' : ∀ f, (accComp' f).length = accApprox'.length := by
-        intro f; simp [accComp', accApprox', hlenC f]
-      have hval' : ∀ Φ ∈ accApprox', ValidGraphApprox r M Φ := by
-        intro Φ hΦ
+      have hlenM' : ∀ f, (accMono' f).length = accApprox'.length := fun f => by
+        simp [accMono', accApprox', hlenM f]
+      have hlenC' : ∀ f, (accComp' f).length = accApprox'.length := fun f => by
+        simp [accComp', accApprox', hlenC f]
+      have hval' : ∀ Φ ∈ accApprox', ValidGraphApprox r M Φ := fun Φ hΦ => by
         rw [List.mem_append, List.mem_singleton] at hΦ
-        rcases hΦ with h | rfl
-        · exact hval Φ h
-        · exact hval_new
+        rcases hΦ with h | rfl <;> [exact hval Φ h; exact hval_new]
       have hM' : ∀ f ∉ accBadMono', ∀ i (hi : i < accApprox'.length),
           (accMono' f).getD i 0 ≤ (accApprox'[i]).evalMono f := by
         intro f hf i hi
@@ -2468,32 +2283,21 @@ private theorem evalMRCGates_build_approx {M q₀ q₁ r : Nat}
         have hft : f ∉ bad_trunc := fun h => hf (Finset.mem_union_right _ h)
         rw [List.length_append, List.length_singleton] at hi
         by_cases hlt : i < accApprox.length
-        · have hiM : i < (accMono f).length := (hlenM f) ▸ hlt
-          dsimp only [accMono', List.getD]
-          rw [List.getElem?_append_left hiM]
-          have hget : accApprox'[i] = accApprox[i] := List.getElem_append_left hlt
-          rw [hget]
+        · dsimp only [accMono', List.getD]
+          rw [List.getElem?_append_left ((hlenM f) ▸ hlt), List.getElem_append_left hlt]
           exact hM f hf0 i hlt
         · have heq : i = accApprox.length := by omega
           subst heq
-          have hgetA : accApprox'[accApprox.length] = Φnew := by
-            dsimp only [accApprox']
-            rw [List.getElem_append_right (Nat.le_refl _)]
-            simp
+          have hgetA : accApprox'[accApprox.length] = Φnew := by simp [accApprox']
           have hgetM : (accMono' f).getD accApprox.length 0 =
               (MRCGate.binary fn hmono wL wR).eval (graphToAssign (colorMonoGraph f)) (accMono f) := by
-            dsimp only [accMono', List.getD]
-            rw [List.getElem?_append_right ((hlenM f).symm ▸ Nat.le_refl _), hlenM f, Nat.sub_self]
-            simp
+            simp [accMono', List.getD, hlenM f]
           rw [hgetA, hgetM]
           dsimp only [MRCGate.eval]
           have hL := wireApprox_evalMono accApprox (accMono f) f (hM f hf0) (hlenM f) wL
           have hR := wireApprox_evalMono accApprox (accMono f) f (hM f hf0) (hlenM f) wR
-          have h1 : fn (MRCWire.eval (graphToAssign (colorMonoGraph f)) (accMono f) wL)
-              (MRCWire.eval (graphToAssign (colorMonoGraph f)) (accMono f) wR) ≤
-              fn (ΦL.evalMono f) (ΦR.evalMono f) := hmono _ _ _ _ hL hR
-          have h2 : fn (ΦL.evalMono f) (ΦR.evalMono f) ≤ Φcomb.evalMono f :=
-            combine_evalMono fn (fun a₁ a₂ b₁ b₂ h1' h2' => hmono a₁ b₁ a₂ b₂ h1' h2') ΦL ΦR f
+          have h1 := hmono _ _ _ _ hL hR
+          have h2 := combine_evalMono fn (fun a₁ a₂ b₁ b₂ h1' h2' => hmono a₁ b₁ a₂ b₂ h1' h2') ΦL ΦR f
           have h3 : Φcomb.evalMono f ≤ Φtr.evalMono f := by
             by_contra hlt3
             exact hft (Finset.mem_filter.mpr ⟨Finset.mem_univ _, lt_of_not_ge hlt3⟩)
@@ -2505,36 +2309,24 @@ private theorem evalMRCGates_build_approx {M q₀ q₁ r : Nat}
         have hfp : f ∉ bad_pluck := fun h => hf (Finset.mem_union_right _ h)
         rw [List.length_append, List.length_singleton] at hi
         by_cases hlt : i < accApprox.length
-        · have hiC : i < (accComp f).length := (hlenC f) ▸ hlt
-          dsimp only [accComp', List.getD]
-          rw [List.getElem?_append_left hiC]
-          have hget : accApprox'[i] = accApprox[i] := List.getElem_append_left hlt
-          rw [hget]
+        · dsimp only [accComp', List.getD]
+          rw [List.getElem?_append_left ((hlenC f) ▸ hlt), List.getElem_append_left hlt]
           exact hC f hf0 i hlt
         · have heq : i = accApprox.length := by omega
           subst heq
-          have hgetA : accApprox'[accApprox.length] = Φnew := by
-            dsimp only [accApprox']
-            rw [List.getElem_append_right (Nat.le_refl _)]
-            simp
+          have hgetA : accApprox'[accApprox.length] = Φnew := by simp [accApprox']
           have hgetC : (accComp' f).getD accApprox.length 0 =
               (MRCGate.binary fn hmono wL wR).eval
                 (graphToAssign (compGraph (colorMonoGraph f))) (accComp f) := by
-            dsimp only [accComp', List.getD]
-            rw [List.getElem?_append_right ((hlenC f).symm ▸ Nat.le_refl _), hlenC f, Nat.sub_self]
-            simp
+            simp [accComp', List.getD, hlenC f]
           rw [hgetA, hgetC]
           dsimp only [MRCGate.eval]
           have hL := wireApprox_evalComp accApprox (accComp f) f (hC f hf0) (hlenC f) wL
           have hR := wireApprox_evalComp accApprox (accComp f) f (hC f hf0) (hlenC f) wR
-          have h1 : Φnew.evalComp f ≤ Φtr.evalComp f := hpluck_comp f hfp
-          have h2 : Φtr.evalComp f ≤ Φcomb.evalComp f := truncate_evalComp r Φcomb f
-          have h3 : Φcomb.evalComp f ≤ fn (ΦL.evalComp f) (ΦR.evalComp f) :=
-            combine_evalComp fn (fun a₁ a₂ b₁ b₂ h1' h2' => hmono a₁ b₁ a₂ b₂ h1' h2') ΦL ΦR f
-          have h4 : fn (ΦL.evalComp f) (ΦR.evalComp f) ≤
-              fn (MRCWire.eval (graphToAssign (compGraph (colorMonoGraph f))) (accComp f) wL)
-                (MRCWire.eval (graphToAssign (compGraph (colorMonoGraph f))) (accComp f) wR) :=
-            hmono _ _ _ _ hL hR
+          have h1 := hpluck_comp f hfp
+          have h2 := truncate_evalComp r Φcomb f
+          have h3 := combine_evalComp fn (fun a₁ a₂ b₁ b₂ h1' h2' => hmono a₁ b₁ a₂ b₂ h1' h2') ΦL ΦR f
+          have h4 := hmono _ _ _ _ hL hR
           exact le_trans h1 (le_trans h2 (le_trans h3 h4))
       have hbin_rest : ∀ g' ∈ rest, ∃ fn' hmono' wL' wR',
           g' = MRCGate.binary fn' hmono' wL' wR' :=
@@ -2542,30 +2334,32 @@ private theorem evalMRCGates_build_approx {M q₀ q₁ r : Nat}
       obtain ⟨outApprox, badMono, badComp, hout_len, hout_val, hbm_card, hbc_card, hm_out, hc_out⟩ :=
         ih hbin_rest accApprox' accMono' accComp' accBadMono' accBadComp'
           hlenM' hlenC' hval' hM' hC'
-      refine ⟨outApprox, badMono, badComp, ?_, hout_val, ?_, ?_, ?_, ?_⟩
+      refine ⟨outApprox, badMono, badComp, ?_, hout_val, ?_, ?_, hm_out, hc_out⟩
       · simp only [accApprox', List.length_append, List.length_singleton] at hout_len
         simp only [List.length_cons]
         omega
       · calc
-          badMono.card ≤ accBadMono'.card + rest.length * (16 * r ^ (4 * r) * q₁ ^ (M - r)) := hbm_card
+          badMono.card ≤ accBadMono'.card + rest.length * (16 * r ^ (4 * r) * q₁ ^ (M - r)) :=
+              hbm_card
           _ ≤ (accBadMono.card + bad_trunc.card) +
                 rest.length * (16 * r ^ (4 * r) * q₁ ^ (M - r)) :=
               Nat.add_le_add_right (Finset.card_union_le _ _) _
           _ ≤ accBadMono.card + 16 * r ^ (4 * r) * q₁ ^ (M - r) +
                 rest.length * (16 * r ^ (4 * r) * q₁ ^ (M - r)) := by
               have := htrunc_card; omega
-          _ = accBadMono.card + (rest.length + 1) * (16 * r ^ (4 * r) * q₁ ^ (M - r)) := by ring
+          _ = accBadMono.card + (rest.length + 1) * (16 * r ^ (4 * r) * q₁ ^ (M - r)) := by
+              rw [Nat.add_assoc]; congr 1; rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
       · calc
-          badComp.card ≤ accBadComp'.card + rest.length * (16 * r * r ^ (6 * r) * q₀ ^ (M - r)) := hbc_card
+          badComp.card ≤ accBadComp'.card + rest.length * (16 * r * r ^ (6 * r) * q₀ ^ (M - r)) :=
+              hbc_card
           _ ≤ (accBadComp.card + bad_pluck.card) +
                 rest.length * (16 * r * r ^ (6 * r) * q₀ ^ (M - r)) :=
               Nat.add_le_add_right (Finset.card_union_le _ _) _
           _ ≤ accBadComp.card + 16 * r * r ^ (6 * r) * q₀ ^ (M - r) +
                 rest.length * (16 * r * r ^ (6 * r) * q₀ ^ (M - r)) := by
               have := hpluck_card'; omega
-          _ = accBadComp.card + (rest.length + 1) * (16 * r * r ^ (6 * r) * q₀ ^ (M - r)) := by ring
-      · exact fun f hf i hi => hm_out f hf i hi
-      · exact fun f hf i hi => hc_out f hf i hi
+          _ = accBadComp.card + (rest.length + 1) * (16 * r * r ^ (6 * r) * q₀ ^ (M - r)) := by
+              rw [Nat.add_assoc]; congr 1; rw [Nat.add_mul, Nat.one_mul, Nat.add_comm]
 
 private theorem final_approx_contradiction {M q₀ q₁ r : Nat}
     (Φ : GraphApprox M) (hval : ValidGraphApprox r M Φ)
@@ -2588,8 +2382,7 @@ private theorem final_approx_contradiction {M q₀ q₁ r : Nat}
   have hcomp_bad_of_one : ∀ f₀ : Fin M → Fin q₀, (1 : ℚ) ≤ Φ.evalComp f₀ → f₀ ∈ badComp := by
     intro f₀ hf₀
     by_contra hnf
-    have hle := hsepComp f₀ hnf
-    linarith
+    exact absurd (le_trans hf₀ (hsepComp f₀ hnf)) (by norm_num)
   dsimp only [GraphApprox.evalMono] at h1
   rcases evalMax_eq_base_or_mem Φ.base Φ.weight
       (Φ.supp.filter (fun S => S ⊆ colorMonoEdges f₁)) with hbase | ⟨S, hSf, _, hSeq⟩
@@ -2600,7 +2393,7 @@ private theorem final_approx_contradiction {M q₀ q₁ r : Nat}
         (le_evalMax_base Φ.base Φ.weight (Φ.supp.filter (fun S => S ⊆ compColorEdges f₀))))
     calc
       q₀ ^ M = (Finset.univ : Finset (Fin M → Fin q₀)).card := by
-          simp [Finset.card_univ, Fintype.card_fun]
+          simp [Finset.card_univ]
       _ = badComp.card := by rw [huniv]
       _ ≤ badComp.card + r ^ 2 * q₀ ^ (M - 1) := Nat.le_add_right _ _
   · rw [Finset.mem_filter] at hSf
@@ -2616,17 +2409,10 @@ private theorem final_approx_contradiction {M q₀ q₁ r : Nat}
       intro f₀ _
       by_cases hsub : S ⊆ compColorEdges f₀
       · refine Finset.mem_union_left _ (hcomp_bad_of_one f₀ ?_)
-        have hle := le_evalMax_of_mem Φ.base Φ.weight
+        exact le_trans hSw1 (le_evalMax_of_mem Φ.base Φ.weight
           (F := Φ.supp.filter (fun S => S ⊆ compColorEdges f₀))
-          (Finset.mem_filter.mpr ⟨hSf.1, hsub⟩)
-        exact le_trans hSw1 hle
-      · have hex : ∃ e ∈ S, e ∉ compColorEdges f₀ := by
-          by_contra hall
-          apply hsub
-          intro e heS
-          by_contra henc
-          exact hall ⟨e, heS, henc⟩
-        obtain ⟨e, heS, henc⟩ := hex
+          (Finset.mem_filter.mpr ⟨hSf.1, hsub⟩))
+      · obtain ⟨e, heS, henc⟩ := Finset.not_subset.mp hsub
         have heMono : e ∈ colorMonoEdges f₀ := by
           simp only [compColorEdges, Finset.mem_filter, Finset.mem_univ, true_and] at henc
           simp only [colorMonoEdges, Finset.mem_filter, Finset.mem_univ, true_and]
@@ -2647,7 +2433,7 @@ private theorem final_approx_contradiction {M q₀ q₁ r : Nat}
         _ ≤ r ^ 2 * q₀ ^ (M - 1) := Nat.mul_le_mul_right _ hS_card
     calc
       q₀ ^ M = (Finset.univ : Finset (Fin M → Fin q₀)).card := by
-          simp [Finset.card_univ, Fintype.card_fun]
+          simp [Finset.card_univ]
       _ ≤ (badComp ∪ cover).card := Finset.card_le_card hcov_sub
       _ ≤ badComp.card + cover.card := Finset.card_union_le _ _
       _ ≤ badComp.card + r ^ 2 * q₀ ^ (M - 1) := Nat.add_le_add_left hcov_card _
@@ -2657,15 +2443,32 @@ private theorem thirty_two_mul_le_pow64 (r : Nat) (hr : 1 ≤ r) : 32 * r ≤ 64
   | zero => omega
   | succ r ih =>
       rcases Nat.eq_zero_or_pos r with rfl | hrpos
-      · decide
+      · omega
       · have ih' := ih hrpos
-        calc
-          32 * (r + 1) ≤ 32 * r + 32 := by ring_nf; rfl
-          _ ≤ 64 ^ r + 32 := Nat.add_le_add_right ih' 32
-          _ ≤ 64 * 64 ^ r := by
-              have h1 : 1 ≤ 64 ^ r := Nat.one_le_pow _ _ (by omega)
-              omega
-          _ = 64 ^ (r + 1) := by rw [pow_succ']
+        have h1 : 1 ≤ 64 ^ r := Nat.one_le_pow _ _ (by omega)
+        rw [pow_succ']
+        omega
+
+private theorem bad_count_lt_pow_M {M q r bad len coeff : Nat}
+    (hr : 2 ≤ r) (hrM : r ≤ M) (hq : 0 < q) (hq_bd : 128 * r ^ 6 ≤ q)
+    (hlen : len < 2 ^ r) (hcoeff : coeff ≤ 32 * r * r ^ (6 * r))
+    (hbad : bad ≤ len * (coeff * q ^ (M - r))) :
+    bad < q ^ M := by
+  have hmul : len * coeff < q ^ r := by
+    have h32r : 32 * r ≤ 64 ^ r := thirty_two_mul_le_pow64 r (by omega)
+    calc
+      len * coeff ≤ len * (32 * r * r ^ (6 * r)) := Nat.mul_le_mul_left _ hcoeff
+      _ ≤ len * (64 ^ r * r ^ (6 * r)) := Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ h32r)
+      _ < 2 ^ r * (64 ^ r * r ^ (6 * r)) :=
+          Nat.mul_lt_mul_of_pos_right hlen (Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.pow_pos (by omega)))
+      _ = (128 * r ^ 6) ^ r := by rw [← mul_assoc, ← Nat.mul_pow, pow_mul, ← Nat.mul_pow]
+      _ ≤ q ^ r := Nat.pow_le_pow_left hq_bd r
+  have hsplit : q ^ M = q ^ r * q ^ (M - r) := by rw [← Nat.pow_add, Nat.add_sub_cancel' hrM]
+  calc
+    bad ≤ len * (coeff * q ^ (M - r)) := hbad
+    _ = (len * coeff) * q ^ (M - r) := (Nat.mul_assoc _ _ _).symm
+    _ < q ^ r * q ^ (M - r) := Nat.mul_lt_mul_of_pos_right hmul (Nat.pow_pos hq)
+    _ = q ^ M := hsplit.symm
 
 /-- **Jukna–Hrubeš–Pudlák Graph Chromatic Monotone Real Circuit Lower Bound**
 (`propext`, `Quot.sound`, `Classical.choice`): any monotone real circuit `C` separating
@@ -2677,18 +2480,14 @@ theorem graph_chromatic_mrc_lower_bound {M q₀ q₁ r : Nat}
     (hsep : SeparatesGraphChromatic M q₀ q₁ C) :
     2 ^ r ≤ C.size := by
   classical
-  have hq₀ : 0 < q₀ := by
-    have := Nat.le_trans hq (min_le_left q₀ q₁)
-    have hpow : 1 ≤ r ^ 6 := Nat.one_le_pow 6 r (by omega)
-    omega
-  have hq₁ : 0 < q₁ := by
-    have := Nat.le_trans hq (min_le_right q₀ q₁)
-    have hpow : 1 ≤ r ^ 6 := Nat.one_le_pow 6 r (by omega)
-    omega
+  have hbase_le_q : 128 * r ^ 6 ≤ q₀ ∧ 128 * r ^ 6 ≤ q₁ :=
+    ⟨Nat.le_trans hq (min_le_left _ _), Nat.le_trans hq (min_le_right _ _)⟩
+  have hpow6 : 1 ≤ r ^ 6 := Nat.one_le_pow 6 r (by omega)
+  have hq₀ : 0 < q₀ := by omega
+  have hq₁ : 0 < q₁ := by omega
   obtain ⟨hwf, hsep0, hsep1⟩ := hsep
   let Cb := normalizeToBinaryMRC C
   obtain ⟨hcb_size, hcb_bin, hcb_wf, hcb_eval⟩ := normalizeToBinaryMRC_spec C
-  have hwf_b : Cb.WellFormed := hcb_wf hwf
   have hbin_gates : ∀ g ∈ Cb.gates, ∃ fn hmono wL wR, g = MRCGate.binary fn hmono wL wR :=
     fun g hg => hcb_bin g hg
   obtain ⟨outApprox, badMono, badComp, hout_len, hout_val, hbm_card, hbc_card, hm_out, hc_out⟩ :=
@@ -2706,92 +2505,45 @@ theorem graph_chromatic_mrc_lower_bound {M q₀ q₁ r : Nat}
       hsep1 (colorMonoGraph f) ⟨f, isProperColoring_comp_colorMonoGraph f⟩
     rw [← hcb_eval] at h1
     dsimp only [MonotoneRealCircuit.eval] at h1
-    have hw := wireApprox_evalMono outApprox
+    exact le_trans h1 (wireApprox_evalMono outApprox
       (evalMRCGates (graphToAssign (colorMonoGraph f)) Cb.gates []) f
       (hm_out f hf)
-      (by rw [evalMRCGates_length, List.length_nil, Nat.zero_add, hout_len]) Cb.output
-    exact le_trans h1 hw
+      (by rw [evalMRCGates_length, List.length_nil, Nat.zero_add, hout_len]) Cb.output)
   have hc_exact : ∀ f ∉ badComp, Φout.evalComp f ≤ 0 := by
     intro f hf
     have h0 : C.eval (graphToAssign (compGraph (colorMonoGraph f))) ≤ 0 :=
       hsep0 (compGraph (colorMonoGraph f)) ⟨f, isProperColoring_comp_colorMonoGraph f⟩
     rw [← hcb_eval] at h0
     dsimp only [MonotoneRealCircuit.eval] at h0
-    have hw := wireApprox_evalComp outApprox
+    exact le_trans (wireApprox_evalComp outApprox
       (evalMRCGates (graphToAssign (compGraph (colorMonoGraph f))) Cb.gates []) f
       (hc_out f hf)
-      (by rw [evalMRCGates_length, List.length_nil, Nat.zero_add, hout_len]) Cb.output
-    exact le_trans hw h0
+      (by rw [evalMRCGates_length, List.length_nil, Nat.zero_add, hout_len]) Cb.output) h0
   by_contra hlt
-  have hcb_len : Cb.gates.length = C.size := by
-    change Cb.size = C.size
-    exact hcb_size
+  have hcb_len : Cb.gates.length = C.size := hcb_size
   have hlt_b : Cb.gates.length < 2 ^ r := by omega
-  have h32r : 32 * r ≤ 64 ^ r := thirty_two_mul_le_pow64 r (by omega)
-  have hbase_le_q : 128 * r ^ 6 ≤ q₀ ∧ 128 * r ^ 6 ≤ q₁ :=
-    ⟨Nat.le_trans hq (min_le_left _ _), Nat.le_trans hq (min_le_right _ _)⟩
   have hbm_lt_M : badMono.card < q₁ ^ M := by
-    have hq1_r : (128 * r ^ 6) ^ r ≤ q₁ ^ r := Nat.pow_le_pow_left hbase_le_q.2 r
-    have hmul : Cb.gates.length * (16 * r ^ (4 * r)) < q₁ ^ r := by
-      have h46 : r ^ (4 * r) ≤ r ^ (6 * r) :=
-        Nat.pow_le_pow_right (by omega) (by omega)
-      have h16 : 16 * r ^ (4 * r) ≤ 64 ^ r * r ^ (6 * r) := by
-        calc
-          16 * r ^ (4 * r) ≤ (32 * r) * r ^ (6 * r) := by
-              apply Nat.mul_le_mul _ h46; omega
-          _ ≤ 64 ^ r * r ^ (6 * r) := Nat.mul_le_mul_right _ h32r
-      calc
-        Cb.gates.length * (16 * r ^ (4 * r))
-            ≤ Cb.gates.length * (64 ^ r * r ^ (6 * r)) := Nat.mul_le_mul_left _ h16
-        _ < 2 ^ r * (64 ^ r * r ^ (6 * r)) := by
-            apply Nat.mul_lt_mul_of_pos_right hlt_b
-            have h64 : 0 < 64 ^ r := Nat.pow_pos (by omega)
-            have hr6 : 0 < r ^ (6 * r) := Nat.pow_pos (by omega)
-            exact Nat.mul_pos h64 hr6
-        _ = (128 * r ^ 6) ^ r := by
-            rw [← mul_assoc, ← Nat.mul_pow, pow_mul, ← Nat.mul_pow]
-        _ ≤ q₁ ^ r := hq1_r
-    have hsplit1 : q₁ ^ M = q₁ ^ r * q₁ ^ (M - r) := by
-      rw [← Nat.pow_add, Nat.add_sub_cancel' hrM]
-    calc
-      badMono.card ≤ Cb.gates.length * (16 * r ^ (4 * r) * q₁ ^ (M - r)) := hbm_card
-      _ = (Cb.gates.length * (16 * r ^ (4 * r))) * q₁ ^ (M - r) := by ring
-      _ < q₁ ^ r * q₁ ^ (M - r) := Nat.mul_lt_mul_of_pos_right hmul (Nat.pow_pos hq₁)
-      _ = q₁ ^ M := hsplit1.symm
+    have h46 : r ^ (4 * r) ≤ r ^ (6 * r) := Nat.pow_le_pow_right (by omega) (by omega)
+    have h16 : 16 * r ^ (4 * r) ≤ 32 * r * r ^ (6 * r) :=
+      Nat.mul_le_mul (by omega) h46
+    exact bad_count_lt_pow_M hr hrM hq₁ hbase_le_q.2 hlt_b h16 hbm_card
   have hcontr := final_approx_contradiction Φout hval_out badMono badComp hm_exact hc_exact hbm_lt_M
   have hbc_lt_half : 2 * badComp.card < q₀ ^ M := by
-    have hq0_r : (128 * r ^ 6) ^ r ≤ q₀ ^ r := Nat.pow_le_pow_left hbase_le_q.1 r
-    have hmul : 2 * (Cb.gates.length * (16 * r * r ^ (6 * r))) < q₀ ^ r := by
+    have h2 : 2 * badComp.card ≤ Cb.gates.length * (32 * r * r ^ (6 * r) * q₀ ^ (M - r)) := by
       calc
-        2 * (Cb.gates.length * (16 * r * r ^ (6 * r)))
-            = Cb.gates.length * ((32 * r) * r ^ (6 * r)) := by ring
-        _ ≤ Cb.gates.length * (64 ^ r * r ^ (6 * r)) :=
-            Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ h32r)
-        _ < 2 ^ r * (64 ^ r * r ^ (6 * r)) := by
-            apply Nat.mul_lt_mul_of_pos_right hlt_b
-            exact Nat.mul_pos (Nat.pow_pos (by omega)) (Nat.pow_pos (by omega))
-        _ = (128 * r ^ 6) ^ r := by
-            rw [← mul_assoc, ← Nat.mul_pow, pow_mul, ← Nat.mul_pow]
-        _ ≤ q₀ ^ r := hq0_r
-    have hsplit0 : q₀ ^ M = q₀ ^ r * q₀ ^ (M - r) := by
-      rw [← Nat.pow_add, Nat.add_sub_cancel' hrM]
-    calc
-      2 * badComp.card ≤ 2 * (Cb.gates.length * (16 * r * r ^ (6 * r) * q₀ ^ (M - r))) :=
-          Nat.mul_le_mul_left 2 hbc_card
-      _ = (2 * (Cb.gates.length * (16 * r * r ^ (6 * r)))) * q₀ ^ (M - r) := by ring
-      _ < q₀ ^ r * q₀ ^ (M - r) := Nat.mul_lt_mul_of_pos_right hmul (Nat.pow_pos hq₀)
-      _ = q₀ ^ M := hsplit0.symm
+        2 * badComp.card ≤ 2 * (Cb.gates.length * (16 * r * r ^ (6 * r) * q₀ ^ (M - r))) :=
+            Nat.mul_le_mul_left 2 hbc_card
+        _ = Cb.gates.length * (32 * r * r ^ (6 * r) * q₀ ^ (M - r)) := by
+            rw [Nat.mul_left_comm 2 Cb.gates.length]
+            congr 1; simp only [← Nat.mul_assoc]
+    exact bad_count_lt_pow_M hr hrM hq₀ hbase_le_q.1 hlt_b le_rfl h2
   have hr2_le_half : 2 * (r ^ 2 * q₀ ^ (M - 1)) ≤ q₀ ^ M := by
     have hr6_ge : r ^ 2 ≤ r ^ 6 := Nat.pow_le_pow_right (by omega) (by omega)
-    have h2r2 : 2 * r ^ 2 ≤ q₀ := by
-      calc
-        2 * r ^ 2 ≤ 128 * r ^ 6 := by nlinarith
-        _ ≤ q₀ := hbase_le_q.1
+    have h2r2 : 2 * r ^ 2 ≤ q₀ := by have := hbase_le_q.1; omega
     have hM1 : 1 ≤ M := le_trans (by omega) hrM
-    have hsplitM : q₀ ^ M = q₀ * q₀ ^ (M - 1) := by
-      rw [← pow_succ', Nat.sub_add_cancel hM1]
+    have hsplitM : q₀ ^ M = q₀ * q₀ ^ (M - 1) := by rw [← pow_succ', Nat.sub_add_cancel hM1]
     calc
-      2 * (r ^ 2 * q₀ ^ (M - 1)) = (2 * r ^ 2) * q₀ ^ (M - 1) := by ring
+      2 * (r ^ 2 * q₀ ^ (M - 1)) = (2 * r ^ 2) * q₀ ^ (M - 1) := (Nat.mul_assoc _ _ _).symm
       _ ≤ q₀ * q₀ ^ (M - 1) := Nat.mul_le_mul_right _ h2r2
       _ = q₀ ^ M := hsplitM.symm
   omega
@@ -2844,6 +2596,19 @@ theorem bphp_monotone_real_certificate_exp_lb {n₀ n₁ M : Nat}
     omega
   exact le_trans (graph_chromatic_mrc_lower_bound hr2 hrM hrq hsep) hsize_eq
 
+private theorem bphp_cnf_len_pow_le (n : Nat) :
+    (bphpCNF n n (2 ^ (2 * n) + 1)).length ≤ 2 ^ (6 * n + 2) := by
+  let M := 2 ^ (2 * n) + 1
+  have hM2 : M ≤ 2 ^ (2 * n + 1) := by
+    have : 1 ≤ 2 ^ (2 * n) := Nat.one_le_pow _ _ (by omega)
+    rw [pow_succ']; omega
+  calc
+    (bphpCNF n n M).length ≤ M * M * 2 ^ (n + n) := bphpCNF_length_le n n M
+    _ = M ^ 2 * 2 ^ (n + n) := by rw [sq]
+    _ ≤ (2 ^ (2 * n + 1)) ^ 2 * 2 ^ (2 * n) :=
+        Nat.mul_le_mul (Nat.pow_le_pow_left hM2 2) (by rw [← two_mul])
+    _ = 2 ^ (6 * n + 2) := by rw [← pow_mul, ← pow_add]; congr 1; omega
+
 /-- **Doubly-Exponential Cutting Planes Lower Bound for Weak `BPHP_n^M` (`[propext, Quot.sound, Classical.choice]`):**
 For `70 ≤ n` and `M = 2 ^ (2 * n) + 1`, every Cutting Planes refutation `π` of `bphpCNF n n M`
 (a CNF with `4 * n = O(log N)` clause width and `≤ (2^(2n) + 1)^2 * 2^(2n)` clauses)
@@ -2856,52 +2621,29 @@ theorem bphp_cp_exponential_lower_bound {n : Nat} (hn : 70 ≤ n)
   obtain ⟨C, hCsize, hcert⟩ := cp_extracts_monotone_real_unsat_certificate (bphpCNF n n M) π
   have hlb : 2 ^ (2 ^ (n / 7)) ≤ C.size := by
     have hm : 49 ≤ min n n := by simp; omega
-    have h := bphp_monotone_real_certificate_exp_lb hm hM hcert
-    simpa only [min_self] using h
-  have hlen_le := bphpCNF_length_le n n M
+    simpa only [min_self] using bphp_monotone_real_certificate_exp_lb hm hM hcert
   have hcnf_small : 3 * (bphpCNF n n M).length + 2 ≤ 2 ^ (2 ^ (n / 7) - 1) := by
     have hexp_ge : 6 * n + 10 ≤ 2 ^ (n / 7) := by
       have hm7 : 10 ≤ n / 7 := by omega
-      have h1024 : 2 ^ 10 ≤ 2 ^ (n / 7) := Nat.pow_le_pow_right (by omega) hm7
       -- Note: for n ≥ 70, `2^(n/7)` dominates `6*n + 10`: check induction for `k = n / 7 ≥ 10`.
       have hind : ∀ k : Nat, 10 ≤ k → 6 * (7 * k + 6) + 10 ≤ 2 ^ k := by
         intro k hk
         induction k, hk using Nat.le_induction with
-        | base => decide
+        | base => omega
         | succ k hk' ih =>
             have h1 : 6 * (7 * (k + 1) + 6) + 10 = (6 * (7 * k + 6) + 10) + 42 := by omega
-            have h42 : 42 ≤ 2 ^ k := by
-              have : 2 ^ 10 ≤ 2 ^ k := Nat.pow_le_pow_right (by omega) hk'
-              omega
+            have : 2 ^ 10 ≤ 2 ^ k := Nat.pow_le_pow_right (by omega) hk'
             rw [h1, pow_succ']
             omega
-      have hsub : n ≤ 7 * (n / 7) + 6 := by omega
       exact le_trans (by omega) (hind (n / 7) hm7)
-    have hM2 : M ≤ 2 ^ (2 * n + 1) := by
-      dsimp only [M]
-      have : 1 ≤ 2 ^ (2 * n) := Nat.one_le_pow _ _ (by omega)
-      rw [pow_succ']
-      omega
     have hlen_pow : 3 * (bphpCNF n n M).length + 2 ≤ 2 ^ (6 * n + 9) := by
-      have h1 : M ^ 2 ≤ 2 ^ (4 * n + 2) := by
-        calc
-          M ^ 2 ≤ (2 ^ (2 * n + 1)) ^ 2 := Nat.pow_le_pow_left hM2 2
-          _ = 2 ^ (4 * n + 2) := by rw [← pow_mul]; congr 1; omega
-      have h2 : M * M * 2 ^ (n + n) ≤ 2 ^ (6 * n + 2) := by
-        calc
-          M * M * 2 ^ (n + n) = M ^ 2 * 2 ^ (n + n) := by rw [sq]
-          _ ≤ 2 ^ (4 * n + 2) * 2 ^ (2 * n) := by
-              apply Nat.mul_le_mul h1; rw [← two_mul]
-          _ = 2 ^ (6 * n + 2) := by rw [← pow_add]; congr 1; omega
-      have h3 : 3 * (bphpCNF n n M).length + 2 ≤ 4 * 2 ^ (6 * n + 2) := by
-        have hlen3 : 3 * (bphpCNF n n M).length ≤ 3 * 2 ^ (6 * n + 2) :=
-          Nat.mul_le_mul_left 3 (le_trans hlen_le h2)
-        have hp : 4 ≤ 2 ^ (6 * n + 2) :=
-          Nat.le_trans (by decide) (Nat.pow_le_pow_right (by omega) (by omega : 2 ≤ 6 * n + 2))
-        omega
+      have hlen3 : 3 * (bphpCNF n n M).length ≤ 3 * 2 ^ (6 * n + 2) :=
+        Nat.mul_le_mul_left 3 (bphp_cnf_len_pow_le n)
+      have hp : 4 ≤ 2 ^ (6 * n + 2) :=
+        Nat.le_trans (by omega) (Nat.pow_le_pow_right (by omega) (by omega : 2 ≤ 6 * n + 2))
       calc
-        3 * (bphpCNF n n M).length + 2 ≤ 4 * 2 ^ (6 * n + 2) := h3
-        _ = 2 ^ 2 * 2 ^ (6 * n + 2) := by ring
+        3 * (bphpCNF n n M).length + 2 ≤ 4 * 2 ^ (6 * n + 2) := by omega
+        _ = 2 ^ 2 * 2 ^ (6 * n + 2) := rfl
         _ = 2 ^ (6 * n + 4) := by rw [← pow_add]; congr 1; omega
         _ ≤ 2 ^ (6 * n + 9) := Nat.pow_le_pow_right (by omega) (by omega)
     exact le_trans hlen_pow (Nat.pow_le_pow_right (by omega) (by omega))
@@ -2919,24 +2661,9 @@ theorem bphp_cp_exponential_lower_bound_with_cnf_upper {n : Nat} (hn : 70 ≤ n)
     2 ^ (2 ^ (n / 7) - 1) ≤ π.size ∧
       (bphpCNF n n (2 ^ (2 * n) + 1)).length ≤ 2 ^ (6 * n + 2) ∧
       ∀ c ∈ bphpCNF n n (2 ^ (2 * n) + 1), c.length ≤ 4 * n := by
-  let M := 2 ^ (2 * n) + 1
-  refine ⟨bphp_cp_exponential_lower_bound hn π, ?_, ?_⟩
-  · have hM2 : M ≤ 2 ^ (2 * n + 1) := by
-      dsimp only [M]
-      have : 1 ≤ 2 ^ (2 * n) := Nat.one_le_pow _ _ (by omega)
-      rw [pow_succ']; omega
-    calc
-      (bphpCNF n n M).length ≤ M * M * 2 ^ (n + n) := bphpCNF_length_le n n M
-      _ = M ^ 2 * 2 ^ (n + n) := by rw [sq]
-      _ ≤ (2 ^ (2 * n + 1)) ^ 2 * 2 ^ (2 * n) := by
-          apply Nat.mul_le_mul (Nat.pow_le_pow_left hM2 2)
-          rw [← two_mul]
-      _ = 2 ^ (6 * n + 2) := by
-          rw [← pow_mul, ← pow_add]
-          congr 1; omega
-  · intro c hc
-    have hw := bphpCNF_width_le n n M c hc
-    omega
+  refine ⟨bphp_cp_exponential_lower_bound hn π, bphp_cnf_len_pow_le n, fun c hc => ?_⟩
+  have hw := bphpCNF_width_le n n (2 ^ (2 * n) + 1) c hc
+  omega
 
 end PNP.BitPigeonholeCPLowerBound
 
