@@ -26,9 +26,7 @@ Logic* 20(1), 2019) classification, building on `PNP.MaltsevLinearCSPLowerBounds
   `PNP.AlekhnovichRazborovExpanderPC`, and `PNP.AC02FregeWRPBarrierCore`.
 -/
 
-set_option maxHeartbeats 2400000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
+
 
 namespace PNP.MaltsevLinearCSPSeparations
 
@@ -164,6 +162,17 @@ abbrev lin2_lin3_exp_dagRes_sa_sos_pc_lb :=
 
 /-! ## Section 3: Polynomial-Size `PC_{𝔽_p}` & `Res(⊕)` Refutations + Characteristic Incomparability -/
 
+private theorem field_pivot_combo {F : Type} [Field F] {m : Nat}
+    (u' a0 col : Fin m → F) (a0p : F) (p : Fin m) :
+    ∑ i : Fin m, (u' i - if i = p then (∑ r : Fin m, u' r * a0 r) / a0p else 0) * col i =
+      ∑ i : Fin m, u' i * (col i - (a0 i / a0p) * col p) := by
+  simp only [sub_mul, ite_mul, zero_mul, Finset.sum_sub_distrib, Finset.sum_ite_eq',
+    Finset.mem_univ, ↓reduceIte, mul_sub]
+  congr 1
+  have hdiv : ∀ i : Fin m, u' i * ((a0 i / a0p) * col p) = (u' i * a0 i) * (col p / a0p) :=
+    fun i => by rw [← mul_assoc, mul_div_assoc', mul_div_assoc', div_mul_eq_mul_div]
+  simp_rw [hdiv, ← Finset.sum_mul, div_mul_eq_mul_div, mul_div_assoc']
+
 /-- **Gaussian-Elimination Farkas Dual Over Any Field (`field_inconsistent_has_dual`):**
 If an `m × n` linear system `A x = b` over a field `F` has no solution `x : Fin n → F`, then
 there exists `u : Fin m → F` such that `uᵀ A = 0` and `uᵀ b = 1`. -/
@@ -193,12 +202,11 @@ theorem field_inconsistent_has_dual {F : Type} [Field F] [DecidableEq F] :
           have hlin : (∑ j : Fin n, A i j.succ * x' j) =
               (∑ j : Fin n, A' i j * x' j) + (A i 0 / A p 0) * ∑ j : Fin n, A p j.succ * x' j := by
             dsimp only [A']
-            simp_rw [sub_mul, Finset.sum_sub_distrib, mul_assoc, ← Finset.mul_sum]
-            ring
+            simp_rw [sub_mul, Finset.sum_sub_distrib, mul_assoc, ← Finset.mul_sum, sub_add_cancel]
           rw [hlin, heq]
           dsimp only [x0, b']
-          field_simp [hp0]
-          ring
+          rw [mul_div_assoc', ← div_mul_eq_mul_div, mul_sub]
+          abel
         obtain ⟨u', hu'A, hu'b⟩ := field_inconsistent_has_dual m n A' b' hinc'
         let c0 : F := (∑ r : Fin m, u' r * A r 0) / A p 0
         let u : Fin m → F := fun i => u' i - (if i = p then c0 else 0)
@@ -212,24 +220,10 @@ theorem field_inconsistent_has_dual {F : Type} [Field F] [DecidableEq F] :
               dsimp only [c0]
               rw [div_mul_cancel₀ _ hp0, sub_self]
           | succ j' =>
-              have hcol : ∑ i : Fin m, u i * A i j'.succ = ∑ i : Fin m, u' i * A' i j' := by
-                dsimp only [u, A', c0]
-                simp only [sub_mul, ite_mul, zero_mul, Finset.sum_sub_distrib, Finset.sum_ite_eq',
-                  Finset.mem_univ, ↓reduceIte, mul_sub]
-                have hdiv : ∀ i : Fin m, u' i * ((A i 0 / A p 0) * A p j'.succ) =
-                    (u' i * A i 0) * (A p j'.succ / A p 0) := fun i => by ring
-                simp_rw [hdiv, ← Finset.sum_mul]
-                ring
-              rw [hcol, hu'A j']
-        · have hrhs : ∑ i : Fin m, u i * b i = ∑ i : Fin m, u' i * b' i := by
-            dsimp only [u, b', c0]
-            simp only [sub_mul, ite_mul, zero_mul, Finset.sum_sub_distrib, Finset.sum_ite_eq',
-              Finset.mem_univ, ↓reduceIte, mul_sub]
-            have hdiv : ∀ i : Fin m, u' i * ((A i 0 / A p 0) * b p) =
-                (u' i * A i 0) * (b p / A p 0) := fun i => by ring
-            simp_rw [hdiv, ← Finset.sum_mul]
-            ring
-          rw [hrhs, hu'b]
+              have hcol := field_pivot_combo u' (fun i => A i 0) (fun i => A i j'.succ) (A p 0) p
+              exact hcol.trans (hu'A j')
+        · have hrhs := field_pivot_combo u' (fun i => A i 0) b (A p 0) p
+          exact hrhs.trans hu'b
       · push Not at hex
         let A' : Fin m → Fin n → F := fun i j => A i j.succ
         have hinc' : ∀ x' : Fin n → F, ∃ i : Fin m, (∑ j : Fin n, A' i j * x' j) ≠ b i := by
@@ -572,7 +566,8 @@ private theorem pcDeriv_mul_monomial {R : Type} [CommRing R] {n : Nat}
         have hd2 : dXp.totalSize = dp.totalSize + polySize p := rfl
         have h1 : (k + 1) * (polySize (MvPolynomial.X v * p) + 1) ≤ (k + 1) * (polySize p + 1) :=
           Nat.mul_le_mul_left _ (Nat.succ_le_succ hXsz)
-        nlinarith
+        rw [Nat.succ_mul (k + 1)]
+        omega
 
 private theorem pcDeriv_mul_poly {R : Type} [CommRing R] {n : Nat}
     {axioms : List (MvPolynomial (Fin n) R)}
@@ -633,7 +628,30 @@ private theorem pcDeriv_mul_poly {R : Type} [CommRing R] {n : Nat}
                 polySize (∑ x ∈ t, MvPolynomial.monomial x (r.coeff x) * p)) := rfl
           have h2 : dμ.totalSize ≤ dp.totalSize + (polyDeg r + 1) * (polySize p + 1) :=
             le_trans hμ_sz (Nat.add_le_add_left (Nat.mul_le_mul_right _ (Nat.succ_le_succ hdeg_μ)) _)
-          nlinarith
+          have hts : t.card * polySize p ≤ t.card * (polySize p + 1) :=
+            Nat.mul_le_mul_left _ (Nat.le_succ _)
+          have hpd : (polyDeg r + 2) * (polySize p + 1) =
+              (polyDeg r + 1) * (polySize p + 1) + (polySize p + 1) := Nat.succ_mul _ _
+          have htc1 : (t.card + 1 + 1) * (dp.totalSize + (polyDeg r + 2) * (polySize p + 1)) =
+              (t.card + 1) * (dp.totalSize + (polyDeg r + 2) * (polySize p + 1)) +
+              (dp.totalSize + (polyDeg r + 2) * (polySize p + 1)) := Nat.succ_mul _ _
+          have htc2 : (t.card + 1) * (t.card + 1) = t.card * t.card + 2 * t.card + 1 := by
+            rw [Nat.succ_mul, Nat.mul_succ]; omega
+          have hstep1 : dμ.totalSize + polySize (MvPolynomial.monomial μ (r.coeff μ) * p) ≤
+              dp.totalSize + (polyDeg r + 2) * (polySize p + 1) := by
+            rw [hpd]; omega
+          have hstep2 : dt.totalSize + polySize (∑ x ∈ t, MvPolynomial.monomial x (r.coeff x) * p) ≤
+              (t.card + 1) * (dp.totalSize + (polyDeg r + 2) * (polySize p + 1)) +
+              (t.card * t.card * (polySize p + 1) + t.card * (polySize p + 1)) := by
+            omega
+          have hstep3 : ((t.card + 1) * (dp.totalSize + (polyDeg r + 2) * (polySize p + 1)) +
+              (t.card * t.card * (polySize p + 1) + t.card * (polySize p + 1))) +
+              (dp.totalSize + (polyDeg r + 2) * (polySize p + 1)) ≤
+              (t.card + 1 + 1) * (dp.totalSize + (polyDeg r + 2) * (polySize p + 1)) +
+              (t.card + 1) * (t.card + 1) * (polySize p + 1) := by
+            simp only [htc2, Nat.add_mul, Nat.one_mul, Nat.two_mul t.card]
+            omega
+          omega
   obtain ⟨d', hd_deg, hd_sz⟩ := hfin r.support fun μ hμ =>
     Finset.le_sup (f := fun ν : Fin n →₀ Nat => ν.sum fun _ e => e) hμ
   have heq_r : (∑ μ ∈ r.support, MvPolynomial.monomial μ (r.coeff μ) * p) = r * p := by
@@ -908,7 +926,7 @@ private theorem pcDeriv_linDomSum {p k n : Nat} (hp : Nat.Prime p)
                 have hm := polySize_mul_le Xa (MvPolynomial.X (cspVar v b))
                 have hXa := polySize_X_le (R := ZMod p) (cspVar v a)
                 have hXb := polySize_X_le (R := ZMod p) (cspVar v b)
-                nlinarith
+                exact le_trans hm (by simpa using Nat.mul_le_mul hXa hXb)
               have hsz2 : polySize (Xa * linDomSumPrefix v bs) ≤ bs.length :=
                 polySize_X_mul_linDomSumPrefix_le v a bs
               let d_res : PCDeriv axioms (Xa * linDomSumPrefix v (b :: bs)) :=
@@ -923,8 +941,10 @@ private theorem pcDeriv_linDomSum {p k n : Nat} (hp : Nat.Prime p)
               · have h1 : d_res.totalSize = d_ab.totalSize + d_bs.totalSize +
                     (polySize (Xa * MvPolynomial.X (cspVar v b)) + polySize (Xa * linDomSumPrefix v bs)) := rfl
                 have h2 : d_ab.totalSize = polySize (Xa * MvPolynomial.X (cspVar v b)) := rfl
-                rw [List.length_cons]
-                nlinarith
+                have hsq : (bs.length + 1) * (bs.length + 1) = bs.length * bs.length + 2 * bs.length + 1 := by
+                  rw [Nat.succ_mul, Nat.mul_succ]; omega
+                rw [List.length_cons, Nat.mul_succ 2, hsq]
+                omega
         obtain ⟨d_tail, hdeg_tail, hsz_tail⟩ := hprod_sum rest fun b hb h => ha_nin (h ▸ hb)
         let Erest := linDomProdPrefix v rest - (1 - linDomSumPrefix v rest)
         have hEdeg : polyDeg Erest ≤ max rest.length 1 := by
@@ -966,8 +986,9 @@ private theorem pcDeriv_linDomSum {p k n : Nat} (hp : Nat.Prime p)
         have hId : linDomProdPrefix v (a :: rest) - (1 - linDomSumPrefix v (a :: rest)) =
             (1 - Xa) * Erest + Xa * linDomSumPrefix v rest := by
           dsimp only [linDomProdPrefix, linDomSumPrefix, Erest, Xa]
-          rw [List.map_cons, List.prod_cons, List.map_cons, List.sum_cons]
-          ring
+          simp only [List.map_cons, List.prod_cons, List.map_cons, List.sum_cons,
+            sub_mul, mul_sub, one_mul, mul_one]
+          abel
         let d_step : PCDeriv axioms (linDomProdPrefix v (a :: rest) - (1 - linDomSumPrefix v (a :: rest))) :=
           { steps := dcomb.steps,
             last_eq := by rw [hId]; exact dcomb.last_eq,
@@ -985,18 +1006,20 @@ private theorem pcDeriv_linDomSum {p k n : Nat} (hp : Nat.Prime p)
             le_trans (polySize_mul_le _ _) (Nat.mul_le_mul h1mXa_sz hEsz)
           have h3 : polySize (Xa * linDomSumPrefix v rest) ≤ rest.length :=
             polySize_X_mul_linDomSumPrefix_le v a rest
-          have h2p : 2 ^ rest.length ≤ 8 ^ (rest.length + 1) := by
-            have h := Nat.pow_le_pow_left (by decide : 2 ≤ 8) rest.length
-            exact le_trans h (Nat.pow_le_pow_right (by decide : 1 ≤ 8) (Nat.le_succ _))
+          have h2p : 2 ^ rest.length ≤ 8 ^ (rest.length + 1) :=
+            le_trans (Nat.pow_le_pow_left (by omega : 2 ≤ 8) rest.length)
+              (Nat.pow_le_pow_right (by omega : 1 ≤ 8) (Nat.le_succ _))
           have hr_pow : rest.length * rest.length + rest.length + 1 ≤ 8 ^ (rest.length + 1) := by
             suffices hgen : ∀ m : Nat, m * m + m + 1 ≤ 8 ^ (m + 1) from hgen rest.length
             intro m; induction m with
-            | zero => decide
+            | zero => omega
             | succ m ihm =>
-                rw [Nat.pow_succ']
-                nlinarith
-          have hpow1 : 8 ^ (rest.length + 1 + 1) = 8 * 8 ^ (rest.length + 1) := by
-            rw [Nat.pow_succ']
+                have h8 : 1 ≤ 8 ^ (m + 1) := Nat.one_le_pow _ _ (by omega)
+                have hsq : (m + 1) * (m + 1) = m * m + 2 * m + 1 := by
+                  rw [Nat.succ_mul, Nat.mul_succ]; omega
+                rw [Nat.pow_succ', hsq]
+                omega
+          have hpow1 : 8 ^ (rest.length + 1 + 1) = 8 * 8 ^ (rest.length + 1) := by rw [Nat.pow_succ']
           have hds : d_mul.totalSize ≤ 3 * (d_rest.totalSize + 3 * (polySize Erest + 1)) +
               9 * (polySize Erest + 1) := by
             have hsz_1m : polySize (1 - Xa) + 1 ≤ 3 := by omega
@@ -1008,8 +1031,13 @@ private theorem pcDeriv_linDomSum {p k n : Nat} (hp : Nat.Prime p)
                 9 * (polySize Erest + 1) :=
               Nat.mul_le_mul_right _ (Nat.mul_le_mul hsz_1m hsz_1m)
             exact le_trans hs_mul (Nat.add_le_add hterm1 hterm2)
+          have h3_rest : 3 * d_rest.totalSize ≤ 3 * (rest.length + 16) * 8 ^ (rest.length + 1) := by
+            rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 3 hsz_rest
+          have h_comb : 3 * (rest.length + 16) * 8 ^ (rest.length + 1) + 48 * 8 ^ (rest.length + 1) ≤
+              (rest.length + 1 + 16) * (8 * 8 ^ (rest.length + 1)) := by
+            rw [← Nat.add_mul, ← Nat.mul_assoc]; exact Nat.mul_le_mul_right _ (by omega)
           rw [List.length_cons, hpow1]
-          nlinarith
+          omega
   obtain ⟨dE, hdE_deg, hdE_sz⟩ := hrec (List.finRange p) (List.nodup_finRange p)
   have hd_dom : polyDeg (linDomProdPrefix v (List.finRange p)) ≤ p := by
     simpa [List.length_finRange] using polyDeg_linDomProdPrefix_le ‹_› v (List.finRange p)
@@ -1017,7 +1045,7 @@ private theorem pcDeriv_linDomSum {p k n : Nat} (hp : Nat.Prime p)
   let d_sub := pcDeriv_sub dE d_ax
   have hId_fin : (linDomProdPrefix v (List.finRange p) - (1 - linDomSumPrefix v (List.finRange p))) -
       linDomProdPrefix v (List.finRange p) = linDomSum v := by
-    dsimp only [linDomSum]; ring
+    dsimp only [linDomSum]; abel
   have hsz_dom : polySize (linDomProdPrefix v (List.finRange p)) ≤ 2 ^ p := by
     simpa [List.length_finRange] using polySize_linDomProdPrefix_le (p := p) v (List.finRange p)
   have hsz_E : polySize (linDomProdPrefix v (List.finRange p) - (1 - linDomSumPrefix v (List.finRange p))) ≤
@@ -1050,15 +1078,15 @@ private theorem pcDeriv_linDomSum {p k n : Nat} (hp : Nat.Prime p)
     have h2 : d_ax.totalSize = polySize (linDomProdPrefix v (List.finRange p)) := rfl
     rw [List.length_finRange] at hdE_sz
     have h2p_8 : 2 * 2 ^ p ≤ 8 ^ (p + 1) := by
-      calc 2 * 2 ^ p ≤ 8 * 2 ^ p := by omega
-        _ ≤ 8 * 8 ^ p := Nat.mul_le_mul_left 8 (Nat.pow_le_pow_left (by decide : 2 ≤ 8) p)
-        _ = 8 ^ (p + 1) := by rw [Nat.pow_succ']
+      rw [Nat.pow_succ']
+      exact Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left (by omega : 2 ≤ 8) p)
     have hp1_8 : p + 1 ≤ 8 ^ (p + 1) := by
       suffices hgen : ∀ m : Nat, m + 1 ≤ 8 ^ (m + 1) from hgen p
       intro m; induction m with
-      | zero => decide
+      | zero => omega
       | succ m ihm => rw [Nat.pow_succ']; omega
-    have hexp : (p + 20) * 8 ^ (p + 1) = (p + 16) * 8 ^ (p + 1) + 4 * 8 ^ (p + 1) := by ring
+    have hexp : (p + 20) * 8 ^ (p + 1) = (p + 16) * 8 ^ (p + 1) + 4 * 8 ^ (p + 1) := by
+      rw [← Nat.add_mul]
     omega
 
 
@@ -1175,7 +1203,7 @@ private theorem polySize_linTupleProd_le {p n : Nat} :
         (linTupleProd vs as)
       have hx := polySize_X_le (R := ZMod p) (cspVar v a)
       have ih := polySize_linTupleProd_le vs as
-      nlinarith
+      exact le_trans hm (by simpa using Nat.mul_le_mul hx ih)
 
 private theorem polyDeg_linSProd_le {p n : Nat} (hp : NeZero p) :
     ∀ vs : List (Fin n),
@@ -1218,6 +1246,26 @@ private theorem list_sum_split_at {α R : Type} [DecidableEq α] [AddCommMonoid 
         simp only [hax, ↓reduceIte]
         abel
 
+private theorem polySize_finP_sum_le {p n : Nat} (v : Fin n) (a : Fin p) :
+    ∀ ys : List (Fin p),
+      polySize ((ys.map fun b => if b = a then 0 else
+        (b.val : ZMod p) • (MvPolynomial.X (cspVar v b) *
+          (MvPolynomial.X (cspVar v a) : MvPolynomial (Fin (n * p)) (ZMod p)))).sum) ≤ ys.length
+  | [] => by simp [polySize]
+  | z :: zs => by
+      rw [List.map_cons, List.sum_cons, List.length_cons]
+      refine le_trans (polySize_add_le _ _)
+        (le_trans (Nat.add_le_add ?_ (polySize_finP_sum_le v a zs)) (by rw [Nat.add_comm]))
+      by_cases hz : z = a
+      · simp [hz, polySize]
+      · simp only [hz, ↓reduceIte]
+        refine le_trans (polySize_smul_le _ _) ?_
+        have hm := polySize_mul_le (MvPolynomial.X (cspVar v z) : MvPolynomial (Fin (n * p)) (ZMod p))
+          (MvPolynomial.X (cspVar v a))
+        have hXz := polySize_X_le (R := ZMod p) (cspVar v z)
+        have hXa := polySize_X_le (R := ZMod p) (cspVar v a)
+        exact le_trans hm (by simpa using Nat.mul_le_mul hXz hXa)
+
 private theorem pcDeriv_linVal_sub_mul_X {p k n : Nat} (hp : Nat.Prime p)
     (I : CSPInstance (linTemplate p k) n) (v : Fin n) (a : Fin p) :
     ∃ d : PCDeriv ((cspToCNF I).map (clausePoly (ZMod p)))
@@ -1244,6 +1292,8 @@ private theorem pcDeriv_linVal_sub_mul_X {p k n : Nat} (hp : Nat.Prime p)
         exact ⟨dz, Nat.zero_le _, Nat.zero_le _⟩
     | cons b bs ih =>
         obtain ⟨dbs, hd_bs, hs_bs⟩ := ih
+        have hsq : (bs.length + 1) * (bs.length + 1) = bs.length * bs.length + 2 * bs.length + 1 := by
+          rw [Nat.succ_mul, Nat.mul_succ]; omega
         by_cases hba : b = a
         · let dkeep : PCDeriv axioms (((b :: bs).map fun x =>
               if x = a then 0 else (x.val : ZMod p) • (MvPolynomial.X (cspVar v x) * Xa)).sum) :=
@@ -1256,7 +1306,8 @@ private theorem pcDeriv_linVal_sub_mul_X {p k n : Nat} (hp : Nat.Prime p)
           have hdkeep_d : dkeep.maxDeg = dbs.maxDeg := rfl
           have hdkeep_s : dkeep.totalSize = dbs.totalSize := rfl
           refine ⟨dkeep, hdkeep_d ▸ hd_bs, ?_⟩
-          rw [List.length_cons, hdkeep_s]; nlinarith
+          rw [List.length_cons, Nat.mul_succ 3, hsq, hdkeep_s]
+          omega
         · have hd_ba : polyDeg (MvPolynomial.X (cspVar v b) * Xa :
               MvPolynomial (Fin (n * p)) (ZMod p)) ≤ 2 := by
             have hm := MvPolynomial.totalDegree_mul
@@ -1275,22 +1326,8 @@ private theorem pcDeriv_linVal_sub_mul_X {p k n : Nat} (hp : Nat.Prime p)
             exact le_trans hm (by have := Nat.mul_le_mul hXb hXa; omega)
           have hsz_sc : polySize ((b.val : ZMod p) • (MvPolynomial.X (cspVar v b) * Xa)) ≤ 1 :=
             le_trans (polySize_smul_le _ _) hsz_ba
-          have hsz_rest : polySize ((bs.map fun b' => if b' = a then 0 else
-              (b'.val : ZMod p) • (MvPolynomial.X (cspVar v b') * Xa)).sum) ≤ bs.length := by
-            clear d_add d_sc d_ba hd_bs hs_bs dbs hba hd_ba hsz_ba hsz_sc
-            induction bs with
-            | nil => simp [polySize]
-            | cons z zs ihz =>
-                rw [List.map_cons, List.sum_cons, List.length_cons]
-                refine le_trans (polySize_add_le _ _) (le_trans (Nat.add_le_add ?_ ihz) (by rw [Nat.add_comm]))
-                by_cases hz : z = a
-                · simp [hz, polySize]
-                · simp only [hz, ↓reduceIte]
-                  refine le_trans (polySize_smul_le _ _) ?_
-                  have hm := polySize_mul_le (MvPolynomial.X (cspVar v z) : MvPolynomial (Fin (n * p)) (ZMod p)) Xa
-                  have hXz := polySize_X_le (R := ZMod p) (cspVar v z)
-                  have hXa := polySize_X_le (R := ZMod p) (cspVar v a)
-                  exact le_trans hm (by have := Nat.mul_le_mul hXz hXa; omega)
+          dsimp only [Xa] at hsz_sc hsz_ba
+          have hsz_rest := polySize_finP_sum_le v a bs
           let d_res : PCDeriv axioms (((b :: bs).map fun x =>
               if x = a then 0 else (x.val : ZMod p) • (MvPolynomial.X (cspVar v x) * Xa)).sum) :=
             { steps := d_add.steps,
@@ -1312,8 +1349,9 @@ private theorem pcDeriv_linVal_sub_mul_X {p k n : Nat} (hp : Nat.Prime p)
                     (b'.val : ZMod p) • (MvPolynomial.X (cspVar v b') * Xa)).sum)) := rfl
             have h2 : d_sc.totalSize = d_ba.totalSize + polySize (MvPolynomial.X (cspVar v b) * Xa) := rfl
             have h3 : d_ba.totalSize = polySize (MvPolynomial.X (cspVar v b) * Xa) := rfl
-            rw [List.length_cons]
-            nlinarith
+            dsimp only [Xa] at h1 h2 h3
+            rw [h0, h1, h2, h3, List.length_cons, Nat.mul_succ 3, hsq]
+            omega
   obtain ⟨d_tail, hd_tail, hs_tail⟩ := hsum (List.finRange p)
   let d_b := pcDeriv_smul (a.val : ZMod p) (pcDeriv_bool axioms (cspVar v a))
   let d_tot := pcDeriv_add d_tail d_b
@@ -1337,34 +1375,11 @@ private theorem pcDeriv_linVal_sub_mul_X {p k n : Nat} (hp : Nat.Prime p)
       exact hgen (List.finRange p)
     have hc_eq : MvPolynomial.C (a.val : ZMod p) * Xa = (a.val : ZMod p) • Xa := by
       rw [Algebra.smul_def]; rfl
-    rw [sub_mul, hmul, hsp, hc_eq]
-    have hring : ((a.val : ZMod p) • (Xa * Xa) + ((List.finRange p).map fun b =>
-          if b = a then 0 else (b.val : ZMod p) • (MvPolynomial.X (cspVar v b) * Xa)).sum) -
-          (a.val : ZMod p) • Xa =
-        ((List.finRange p).map fun b => if b = a then 0 else
-          (b.val : ZMod p) • (MvPolynomial.X (cspVar v b) * Xa)).sum +
-          (a.val : ZMod p) • (Xa ^ 2 - Xa) := by
-      rw [sq, smul_sub]; abel
-    exact hring
+    rw [sub_mul, hmul, hsp, hc_eq, sq, smul_sub]
+    abel
   have hsz_tail_poly : polySize (((List.finRange p).map fun b => if b = a then 0 else
       (b.val : ZMod p) • (MvPolynomial.X (cspVar v b) * Xa)).sum) ≤ p := by
-    have hgen : ∀ xs : List (Fin p), polySize ((xs.map fun b => if b = a then 0 else
-        (b.val : ZMod p) • (MvPolynomial.X (cspVar v b) * Xa)).sum) ≤ xs.length := by
-      intro xs; induction xs with
-      | nil => simp [polySize]
-      | cons z zs ihz =>
-          rw [List.map_cons, List.sum_cons, List.length_cons]
-          refine le_trans (polySize_add_le _ _) (le_trans (Nat.add_le_add ?_ ihz) (by rw [Nat.add_comm]))
-          by_cases hz : z = a
-          · simp [hz, polySize]
-          · simp only [hz, ↓reduceIte]
-            refine le_trans (polySize_smul_le _ _) ?_
-            have hm := polySize_mul_le (MvPolynomial.X (cspVar v z) : MvPolynomial (Fin (n * p)) (ZMod p)) Xa
-            have hXz := polySize_X_le (R := ZMod p) (cspVar v z)
-            have hXa := polySize_X_le (R := ZMod p) (cspVar v a)
-            exact le_trans hm (by have := Nat.mul_le_mul hXz hXa; omega)
-    have h1 := hgen (List.finRange p)
-    rw [List.length_finRange] at h1; exact h1
+    simpa [List.length_finRange] using polySize_finP_sum_le v a (List.finRange p)
   have hsz_b : polySize (Xa ^ 2 - Xa) ≤ 2 := by
     rw [sub_eq_add_neg]
     have hneg : polySize (-Xa : MvPolynomial (Fin (n * p)) (ZMod p)) ≤ 1 := by
@@ -1392,7 +1407,7 @@ private theorem pcDeriv_linVal_sub_mul_X {p k n : Nat} (hp : Nat.Prime p)
     have h2 : d_b.totalSize = 2 + polySize (Xa ^ 2 - Xa) := rfl
     have h3 := polySize_smul_le (a.val : ZMod p) (Xa ^ 2 - Xa)
     rw [List.length_finRange] at hs_tail
-    nlinarith
+    omega
 
 private theorem linTupleProd_split_at {p n : Nat} :
     ∀ (vs : List (Fin n)) (as : List (Fin p)) (idx : Nat) (hidx : idx < vs.length)
@@ -1419,8 +1434,719 @@ private theorem linTupleProd_split_at {p n : Nat} :
       · have hm := polySize_mul_le
           (MvPolynomial.X (cspVar v a) : MvPolynomial (Fin (n * p)) (ZMod p)) rem
         have hx := polySize_X_le (R := ZMod p) (cspVar v a)
-        nlinarith
-      · dsimp only [linTupleProd]; rw [hprod]; simp only [List.getElem_cons_succ]; ring
+        exact le_trans hm (by simpa using Nat.mul_le_mul hx hs_rem)
+      · dsimp only [linTupleProd]; rw [hprod]; simp only [List.getElem_cons_succ]; rw [mul_left_comm]
+
+private noncomputable def linPerStep (p r : Nat) : Nat :=
+  2 * p * p + 20 * p + 3 * r * p + 5 * r + 35
+
+private noncomputable def linTupleBound (p r : Nat) : Nat :=
+  r * linPerStep p r + (r * p + 2) * (2 * r * p + 12)
+
+private theorem pcDeriv_linRowPoly_tuple {p k n : Nat} (hp : Nat.Prime p)
+    (I : CSPInstance (linTemplate p k) n)
+    (con : CSPConstraint (linTemplate p k) n) (hcon : con ∈ I.constraints)
+    (r : Nat) (hr : r ≤ k) (rhs : Fin p) (hrel : con.rel = linRel p r rhs)
+    (hrow_deg : polyDeg (linRowPoly con rhs) ≤ 1)
+    (hrow_sz : polySize (linRowPoly con rhs) ≤ r * p + 1)
+    (L : List (Fin p)) (hL : L.length = r) :
+    ∃ d : PCDeriv ((cspToCNF I).map (clausePoly (ZMod p)))
+        (linRowPoly con rhs * linTupleProd ((List.finRange con.rel.arity).map con.scope) L),
+      d.maxDeg ≤ k + 2 ∧ d.totalSize ≤ linTupleBound p r := by
+  have : Fact p.Prime := ⟨hp⟩
+  have : NeZero p := ⟨hp.ne_zero⟩
+  let axioms := (cspToCNF I).map (clausePoly (ZMod p))
+  have har : con.rel.arity = r := by rw [hrel]; rfl
+  let vs : List (Fin n) := (List.finRange con.rel.arity).map con.scope
+  have hvs_len : vs.length = r := by simp [vs, har]
+  let τ : Fin con.rel.arity → Fin p := fun t => L[t.val]'(by omega)
+  let τ0 : Fin r → Fin p := fun t => L[t.val]'(by omega)
+  have hholds_eq : con.rel.holds τ = (linRel p r rhs).holds τ0 := by
+    rcases con with ⟨rel, rel_mem, scope⟩
+    dsimp only at hrel ⊢; subst hrel; rfl
+  by_cases hsat : con.rel.holds τ = true
+  · have htau_sum : ((List.finRange con.rel.arity).map fun t => ((τ t).val : ZMod p)).sum =
+        (rhs.val : ZMod p) := by
+      have hsat0 : (linRel p r rhs).holds τ0 = true := hholds_eq ▸ hsat
+      have hmod : finSumNat τ0 % p = rhs.val := by
+        dsimp only [linRel] at hsat0; exact of_decide_eq_true hsat0
+      have hnat : (finSumNat τ0 : ZMod p) = (rhs.val : ZMod p) := by
+        rw [← hmod, ZMod.natCast_mod]
+      have hfin : ((List.finRange con.rel.arity).map fun t => ((τ t).val : ZMod p)).sum =
+          (finSumNat τ0 : ZMod p) := by
+        rcases con with ⟨rel, rel_mem, scope⟩
+        dsimp only at hrel τ0 τ ⊢; subst hrel
+        dsimp only [finSumNat]
+        have hgen : ∀ ts : List (Fin r),
+            (ts.map fun t => ((L[t.val]'(by omega) : Fin p).val : ZMod p)).sum =
+            ((ts.map fun t => (L[t.val]'(by omega) : Fin p).val).sum : ZMod p) := by
+          intro ts; induction ts with
+          | nil => simp
+          | cons x xs ihx => simp [ihx]
+        exact hgen (List.finRange r)
+      rw [hfin, hnat]
+    have hrow_eq : linRowPoly con rhs = ((List.finRange con.rel.arity).map fun t =>
+        linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)).sum := by
+      dsimp only [linRowPoly]
+      have hsub : ∀ ts : List (Fin con.rel.arity),
+          (ts.map fun t => linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)).sum =
+          (ts.map fun t => linValPoly (con.scope t)).sum -
+            MvPolynomial.C ((ts.map fun t => ((τ t).val : ZMod p)).sum) := by
+        intro ts; induction ts with
+        | nil => simp
+        | cons x xs ihx =>
+            rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons,
+              List.map_cons, List.sum_cons, map_add, ihx, sub_add_sub_comm]
+      rw [hsub, htau_sum]
+    have hterm : ∀ ts : List (Fin con.rel.arity), ts.length ≤ r →
+        ∃ d : PCDeriv axioms (((ts.map fun t =>
+            linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)).sum) *
+            linTupleProd vs L),
+          d.maxDeg ≤ r + 2 ∧ d.totalSize ≤ ts.length * linPerStep p r := by
+      intro ts hts; induction ts with
+      | nil =>
+          let dz : PCDeriv axioms (((([] : List (Fin con.rel.arity)).map fun t =>
+              linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)).sum) *
+              linTupleProd vs L) :=
+            { steps := (pcDeriv_zero axioms).steps,
+              last_eq := by simp only [List.map_nil, List.sum_nil, zero_mul]; exact (pcDeriv_zero axioms).last_eq,
+              maxDeg := 0, deg_le := (pcDeriv_zero axioms).deg_le,
+              totalSize := 0, size_le := (pcDeriv_zero axioms).size_le }
+          exact ⟨dz, Nat.zero_le _, Nat.zero_le _⟩
+      | cons t rest ih =>
+          obtain ⟨d_rest, hd_rest, hs_rest⟩ := ih (by rw [List.length_cons] at hts; omega)
+          have ht_lt : t.val < vs.length := by rw [hvs_len, ← har]; exact t.isLt
+          obtain ⟨rem, hd_rem, hs_rem, hsplit⟩ :=
+            linTupleProd_split_at vs L t.val ht_lt (by omega)
+          have hv_eq : vs[t.val]'ht_lt = con.scope t := by dsimp only [vs]; simp
+          have ha_eq : L[t.val]'(by omega) = τ t := rfl
+          rw [hv_eq, ha_eq] at hsplit
+          obtain ⟨d_base, hd_base, hs_base⟩ := pcDeriv_linVal_sub_mul_X hp I (con.scope t) (τ t)
+          obtain ⟨d_mul, hd_mul, hs_mul⟩ := pcDeriv_mul_poly rem d_base
+          have hbase_deg : polyDeg ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
+              MvPolynomial.X (cspVar (con.scope t) (τ t))) ≤ 2 :=
+            le_trans (d_base.deg_le _ (List.mem_of_getLast? d_base.last_eq)) hd_base
+          have hbase_sz : polySize ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
+              MvPolynomial.X (cspVar (con.scope t) (τ t))) ≤ p + 1 := by
+            have hval_sz : polySize (linValPoly (con.scope t)) ≤ p := polySize_linValPoly_le _
+            have h1 := polySize_add_le (linValPoly (con.scope t)) (-MvPolynomial.C ((τ t).val : ZMod p))
+            rw [← sub_eq_add_neg] at h1
+            have h2 : polySize (-MvPolynomial.C ((τ t).val : ZMod p) :
+                MvPolynomial (Fin (n * p)) (ZMod p)) ≤ 1 := by
+              rw [polySize_neg]; exact polySize_C_le _
+            have hm := polySize_mul_le
+              (linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p))
+              (MvPolynomial.X (cspVar (con.scope t) (τ t)))
+            have hx := polySize_X_le (R := ZMod p) (cspVar (con.scope t) (τ t))
+            exact le_trans hm (by simpa using Nat.mul_le_mul (le_trans h1 (Nat.add_le_add hval_sz h2)) hx)
+          have hmul_assoc : rem * ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
+                MvPolynomial.X (cspVar (con.scope t) (τ t))) =
+              (linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) * linTupleProd vs L := by
+            rw [hsplit, mul_left_comm, mul_comm rem]
+          let d_add := pcDeriv_add d_mul d_rest
+          have hadd_eq : ((t :: rest).map fun t' =>
+                linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
+                linTupleProd vs L =
+              rem * ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
+                MvPolynomial.X (cspVar (con.scope t) (τ t))) +
+              ((rest.map fun t' =>
+                linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
+                linTupleProd vs L) := by
+            rw [List.map_cons, List.sum_cons, add_mul, hmul_assoc]
+          have hsz_t1 : polySize (rem * ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
+              MvPolynomial.X (cspVar (con.scope t) (τ t)))) ≤ p + 1 :=
+            le_trans (polySize_mul_le _ _) (by simpa using Nat.mul_le_mul hs_rem hbase_sz)
+          have hsz_t2 : polySize ((rest.map fun t' =>
+                linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
+                linTupleProd vs L) ≤ rest.length * (p + 1) := by
+            have hs1 : polySize (rest.map fun t' =>
+                linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum ≤
+                rest.length * (p + 1) := by
+              have hgen_r : ∀ (rs : List (Fin con.rel.arity)),
+                  polySize (rs.map fun t' =>
+                    linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum ≤
+                  rs.length * (p + 1) := by
+                intro rs; induction rs with
+                | nil => simp [polySize]
+                | cons x xs ihx =>
+                    rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
+                    refine le_trans (polySize_add_le _ _)
+                      (le_trans (Nat.add_le_add ?_ ihx) (by rw [Nat.add_comm]))
+                    rw [sub_eq_add_neg]
+                    refine le_trans (polySize_add_le _ _) (Nat.add_le_add (polySize_linValPoly_le (p := p) _) ?_)
+                    rw [polySize_neg]; exact polySize_C_le _
+              exact hgen_r rest
+            exact le_trans (polySize_mul_le _ _) (by simpa using Nat.mul_le_mul hs1 (polySize_linTupleProd_le vs L))
+          have hrest_le : rest.length ≤ r := by rw [List.length_cons] at hts; omega
+          let d_step : PCDeriv axioms (((t :: rest).map fun t' =>
+              linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
+              linTupleProd vs L) :=
+            { steps := d_add.steps,
+              last_eq := by rw [hadd_eq]; exact d_add.last_eq,
+              maxDeg := d_add.maxDeg, deg_le := d_add.deg_le,
+              totalSize := d_add.totalSize, size_le := d_add.size_le }
+          refine ⟨d_step, ?_, ?_⟩
+          · have h0 : d_step.maxDeg = d_add.maxDeg := rfl
+            have h1 : d_add.maxDeg = max d_mul.maxDeg d_rest.maxDeg := rfl
+            rw [hvs_len] at hd_rem
+            omega
+          · have h0 : d_step.totalSize = d_add.totalSize := rfl
+            have h1 : d_add.totalSize = d_mul.totalSize + d_rest.totalSize +
+                  (polySize (rem * ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
+                    MvPolynomial.X (cspVar (con.scope t) (τ t)))) +
+                    polySize ((rest.map fun t' =>
+                      linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
+                      linTupleProd vs L)) := rfl
+            rw [hvs_len] at hd_rem
+            have hdm : d_mul.totalSize ≤ 2 * (p * p + 4 * p + 6 + (r + 2) * (p + 2)) + 4 * (p + 2) := by
+              have hm1 : polySize rem + 1 ≤ 2 := by omega
+              have hd1 : polyDeg rem + 2 ≤ r + 2 := by omega
+              have hs1 : polySize ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
+                  MvPolynomial.X (cspVar (con.scope t) (τ t))) + 1 ≤ p + 2 := by omega
+              have ht1 := Nat.mul_le_mul hm1 (Nat.add_le_add hs_base (Nat.mul_le_mul hd1 hs1))
+              have ht2 := Nat.mul_le_mul (Nat.mul_le_mul hm1 hm1) hs1
+              exact le_trans hs_mul (Nat.add_le_add ht1 ht2)
+            have hinner : 2 * (p * p + 4 * p + 6 + (r + 2) * (p + 2)) + 4 * (p + 2) =
+                2 * p * p + 16 * p + 2 * r * p + 4 * r + 28 := by
+              have hr2 : (r + 2) * (p + 2) = r * p + 2 * r + 2 * p + 4 := by
+                rw [Nat.add_mul, Nat.mul_add, Nat.mul_add]; omega
+              rw [hr2, Nat.mul_add 2, Nat.mul_add 2, Nat.mul_add 2, Nat.mul_add 2,
+                Nat.mul_assoc 2 p p, Nat.mul_assoc 2 r p]
+              omega
+            have hmul_sum : rest.length * (p + 1) ≤ r * p + r := by
+              have hrp := Nat.mul_le_mul_right (p + 1) hrest_le
+              rw [Nat.mul_add r p 1, Nat.mul_one] at hrp
+              exact hrp
+            have h3rp : 3 * r * p = 2 * r * p + r * p := by
+              rw [show 3 * r = 2 * r + r from by omega, Nat.add_mul]
+            rw [hinner] at hdm
+            rw [h0, h1, List.length_cons, Nat.succ_mul rest.length]
+            dsimp only [linPerStep] at hs_rest ⊢
+            rw [h3rp] at hs_rest ⊢
+            omega
+    obtain ⟨d_rowL, hd_rowL, hs_rowL⟩ := hterm (List.finRange con.rel.arity) (by simp [har])
+    let d_full : PCDeriv axioms (linRowPoly con rhs * linTupleProd vs L) :=
+      { steps := d_rowL.steps,
+        last_eq := by rw [hrow_eq]; exact d_rowL.last_eq,
+        maxDeg := d_rowL.maxDeg, deg_le := d_rowL.deg_le,
+        totalSize := d_rowL.totalSize, size_le := d_rowL.size_le }
+    have hfd : d_full.maxDeg = d_rowL.maxDeg := rfl
+    have hfs : d_full.totalSize = d_rowL.totalSize := rfl
+    have hlen_fr : (List.finRange con.rel.arity).length = r := by rw [List.length_finRange, har]
+    rw [hlen_fr] at hs_rowL
+    exact ⟨d_full, by omega, le_trans (hfs ▸ hs_rowL) (Nat.le_add_right _ _)⟩
+  · have hforb_mem : linTupleProd vs L ∈ axioms := by
+      have hcl : ((List.finRange con.rel.arity).map fun t =>
+          (⟨homVar (con.scope t) (τ t), false⟩ : Lit (n * p))) ∈ cspToCNF I := by
+        dsimp only [cspToCNF, homCNF, cspToRelHom]
+        refine List.mem_append_right _ (List.mem_map.mpr
+          ⟨(List.finRange con.rel.arity).map fun t => (con.scope t, τ t), ?_,
+            by simp only [List.map_map]; rfl⟩)
+        refine List.mem_flatMap.mpr ⟨con, hcon, ?_⟩
+        refine List.mem_map.mpr ⟨τ, List.mem_filter.mpr ⟨mem_allFinTuples τ, ?_⟩, rfl⟩
+        simp [hsat]
+      have hcp : clausePoly (ZMod p) ((List.finRange con.rel.arity).map fun t =>
+          (⟨homVar (con.scope t) (τ t), false⟩ : Lit (n * p))) = linTupleProd vs L := by
+        have hgen : ∀ (xs : List (Fin con.rel.arity)) (ws : List (Fin n)) (as : List (Fin p)),
+            ws = xs.map con.scope → as = xs.map τ →
+            clausePoly (ZMod p) (xs.map fun t =>
+              (⟨homVar (con.scope t) (τ t), false⟩ : Lit (n * p))) = linTupleProd ws as := by
+          intro xs; induction xs with
+          | nil => intro ws as hw ha; subst hw; subst ha; simp [clausePoly, linTupleProd]
+          | cons x xs' ihx =>
+              intro ws as hw ha; subst hw; subst ha
+              simp only [List.map_cons, clausePoly, List.prod_cons, litPoly, Bool.false_eq_true,
+                ↓reduceIte, linTupleProd, cspVar]
+              congr 1
+              exact ihx _ _ rfl rfl
+        exact hgen (List.finRange con.rel.arity) vs L rfl
+          (List.ext_getElem (by simp [har, hL]) fun i hi1 hi2 => by simp [τ])
+      rw [← hcp]
+      exact List.mem_map.mpr ⟨_, hcl, rfl⟩
+    have hd_tp : polyDeg (linTupleProd vs L) ≤ r := by
+      simpa [hvs_len] using polyDeg_linTupleProd_le (p := p) vs L
+    let d_tp := pcDeriv_axiom_mem hforb_mem
+    obtain ⟨d_mul, hd_mul, hs_mul⟩ := pcDeriv_mul_poly (linRowPoly con rhs) d_tp
+    refine ⟨d_mul, ?_, ?_⟩
+    · have h1 : d_tp.maxDeg = polyDeg (linTupleProd vs L) := rfl
+      omega
+    · have h1 : d_tp.totalSize = polySize (linTupleProd vs L) := rfl
+      have h2 := polySize_linTupleProd_le vs L
+      have hm1 : polySize (linRowPoly con rhs) + 1 ≤ r * p + 2 := by omega
+      have hd1 : polyDeg (linRowPoly con rhs) + 2 ≤ 3 := by omega
+      have hs1 : polySize (linTupleProd vs L) + 1 ≤ 2 := by omega
+      have ht1 := Nat.mul_le_mul hm1 (Nat.add_le_add (by omega : d_tp.totalSize ≤ 1) (Nat.mul_le_mul hd1 hs1))
+      have ht2 := Nat.mul_le_mul (Nat.mul_le_mul hm1 hm1) hs1
+      have hsum : (r * p + 2) * (1 + 3 * 2) + (r * p + 2) * (r * p + 2) * 2 ≤
+          (r * p + 2) * (2 * r * p + 12) := by
+        rw [Nat.mul_assoc _ _ 2, ← Nat.mul_add]
+        refine Nat.mul_le_mul_left _ ?_
+        rw [Nat.add_mul, Nat.mul_assoc 2 r p]
+        omega
+      have hdm : d_mul.totalSize ≤ (r * p + 2) * (2 * r * p + 12) :=
+        le_trans hs_mul (le_trans (Nat.add_le_add ht1 ht2) hsum)
+      dsimp only [linTupleBound]
+      omega
+
+private theorem pcDeriv_linRowPoly_sum_tuples {p k n : Nat} (hp : Nat.Prime p)
+    (I : CSPInstance (linTemplate p k) n)
+    (con : CSPConstraint (linTemplate p k) n) (hcon : con ∈ I.constraints)
+    (r : Nat) (hr : r ≤ k) (rhs : Fin p) (hrel : con.rel = linRel p r rhs)
+    (hrow_deg : polyDeg (linRowPoly con rhs) ≤ 1)
+    (hrow_sz : polySize (linRowPoly con rhs) ≤ r * p + 1) :
+    ∀ ls : List (List (Fin p)), (∀ L ∈ ls, L.length = r) →
+      ∃ d : PCDeriv ((cspToCNF I).map (clausePoly (ZMod p)))
+          (linRowPoly con rhs * (ls.map (linTupleProd ((List.finRange con.rel.arity).map con.scope))).sum),
+        d.maxDeg ≤ k + 2 ∧ d.totalSize ≤ ls.length * (linTupleBound p r + (ls.length + 1) * (r * p + 1)) := by
+  let axioms := (cspToCNF I).map (clausePoly (ZMod p))
+  let vs := (List.finRange con.rel.arity).map con.scope
+  intro ls hls
+  induction ls with
+  | nil =>
+      let dz : PCDeriv axioms (linRowPoly con rhs * (([] : List (List (Fin p))).map (linTupleProd vs)).sum) :=
+        { steps := (pcDeriv_zero axioms).steps,
+          last_eq := by simp only [List.map_nil, List.sum_nil, mul_zero]; exact (pcDeriv_zero axioms).last_eq,
+          maxDeg := 0, deg_le := (pcDeriv_zero axioms).deg_le,
+          totalSize := 0, size_le := (pcDeriv_zero axioms).size_le }
+      exact ⟨dz, Nat.zero_le _, Nat.zero_le _⟩
+  | cons L rest ih =>
+      obtain ⟨d_hd, hd_hd, hs_hd⟩ :=
+        pcDeriv_linRowPoly_tuple hp I con hcon r hr rhs hrel hrow_deg hrow_sz L (hls L List.mem_cons_self)
+      obtain ⟨d_tl, hd_tl, hs_tl⟩ := ih (fun L' hL' => hls L' (List.mem_cons_of_mem L hL'))
+      let d_add := pcDeriv_add d_hd d_tl
+      have hEq : linRowPoly con rhs * ((L :: rest).map (linTupleProd vs)).sum =
+          linRowPoly con rhs * linTupleProd vs L +
+          linRowPoly con rhs * (rest.map (linTupleProd vs)).sum := by
+        rw [List.map_cons, List.sum_cons, mul_add]
+      have hsz1 : polySize (linRowPoly con rhs * linTupleProd vs L) ≤ r * p + 1 :=
+        le_trans (polySize_mul_le _ _) (by simpa using Nat.mul_le_mul hrow_sz (polySize_linTupleProd_le vs L))
+      have hsz2 : polySize (linRowPoly con rhs * (rest.map (linTupleProd vs)).sum) ≤
+          rest.length * (r * p + 1) := by
+        have hs_rest_poly : polySize (rest.map (linTupleProd vs)).sum ≤ rest.length := by
+          have hgen_r : ∀ rs : List (List (Fin p)),
+              polySize (rs.map (linTupleProd vs)).sum ≤ rs.length := by
+            intro rs; induction rs with
+            | nil => simp [polySize]
+            | cons X Xs ihX =>
+                rw [List.map_cons, List.sum_cons, List.length_cons]
+                exact le_trans (polySize_add_le _ _)
+                  (le_trans (Nat.add_le_add (polySize_linTupleProd_le vs X) ihX) (by rw [Nat.add_comm]))
+          exact hgen_r rest
+        exact le_trans (polySize_mul_le _ _) (by rw [Nat.mul_comm]; exact Nat.mul_le_mul hs_rest_poly hrow_sz)
+      let d_res : PCDeriv axioms (linRowPoly con rhs * ((L :: rest).map (linTupleProd vs)).sum) :=
+        { steps := d_add.steps,
+          last_eq := by rw [hEq]; exact d_add.last_eq,
+          maxDeg := d_add.maxDeg, deg_le := d_add.deg_le,
+          totalSize := d_add.totalSize, size_le := d_add.size_le }
+      refine ⟨d_res, ?_, ?_⟩
+      · have h0 : d_res.maxDeg = d_add.maxDeg := rfl
+        have h1 : d_add.maxDeg = max d_hd.maxDeg d_tl.maxDeg := rfl
+        omega
+      · have h0 : d_res.totalSize = d_add.totalSize := rfl
+        have h1 : d_add.totalSize = d_hd.totalSize + d_tl.totalSize +
+            (polySize (linRowPoly con rhs * linTupleProd vs L) +
+              polySize (linRowPoly con rhs * (rest.map (linTupleProd vs)).sum)) := rfl
+        have hm1 : (rest.length + 1) * (linTupleBound p r + (rest.length + 1 + 1) * (r * p + 1)) =
+            linTupleBound p r + (rest.length + 1 + 1) * (r * p + 1) +
+            rest.length * (linTupleBound p r + (rest.length + 1 + 1) * (r * p + 1)) := by
+          rw [Nat.succ_mul, Nat.add_comm]
+        have hm2 : rest.length * (linTupleBound p r + (rest.length + 1) * (r * p + 1)) +
+            rest.length * (r * p + 1) =
+            rest.length * (linTupleBound p r + (rest.length + 1 + 1) * (r * p + 1)) := by
+          rw [← Nat.mul_add, Nat.add_assoc, ← Nat.succ_mul (rest.length + 1)]
+        have hm3 : (rest.length + 1 + 1) * (r * p + 1) = (rest.length + 1) * (r * p + 1) + (r * p + 1) :=
+          Nat.succ_mul _ _
+        rw [List.length_cons, hm1, ← hm2, hm3]
+        omega
+
+private theorem linSProd_step_arith (p r pr : Nat) (hp : 1 ≤ p) (hpr1 : 1 ≤ pr) :
+    (pr + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2)) +
+      (pr * (p + 1) + (pr + 1)) +
+      (pr + 1) * (pr + 1) * (p + 2) ≤
+      2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((pr + 2) * (pr + 2)) := by
+  have hpow28 : 2 ^ p ≤ 8 ^ (p + 2) :=
+    le_trans (Nat.pow_le_pow_left (by omega : 2 ≤ 8) p)
+      (Nat.pow_le_pow_right (by omega : 1 ≤ 8) (by omega))
+  have h8p : 8 ^ (p + 1) ≤ 8 ^ (p + 2) := Nat.pow_le_pow_right (by omega : 1 ≤ 8) (by omega)
+  have hp2_8 : p + 2 ≤ 8 ^ (p + 2) := by
+    suffices h : ∀ m : Nat, m + 2 ≤ 8 ^ (m + 2) from h p
+    intro m; induction m with
+    | zero => omega
+    | succ m ihm => rw [Nat.pow_succ']; omega
+  have hsum : (p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2) ≤
+      (p + 20 + 1 + (r + 2)) * 8 ^ (p + 2) := by
+    have ha := Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left (p + 20) h8p) hpow28)
+      (Nat.mul_le_mul_left (r + 2) hp2_8)
+    conv_rhs => rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
+    exact ha
+  have hA : (pr + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2)) ≤
+      (pr + 2) * ((p + 20 + 1 + (r + 2)) * 8 ^ (p + 2)) :=
+    Nat.mul_le_mul (by omega) hsum
+  have hpr_bd : pr * (p + 1) + (pr + 1) ≤ (pr + 2) * (p + 2) := by
+    rw [Nat.mul_add pr p 1, Nat.mul_one, Nat.add_mul, Nat.mul_add pr p 2]
+    omega
+  have h23 : p + 20 + 1 + (r + 2) + 1 ≤ 2 * (p + 20) * (r + 2) := by
+    have h1 : (p + 20) * 2 ≤ (p + 20) * (r + 2) := Nat.mul_le_mul_left _ (by omega)
+    have h2 : 21 * (r + 2) ≤ (p + 20) * (r + 2) := Nat.mul_le_mul_right _ (by omega)
+    have h3 : p + 20 + 1 + (r + 2) + 1 ≤ (p + 20) * 2 + 21 * (r + 2) := by omega
+    rw [Nat.mul_assoc 2, Nat.two_mul]
+    exact le_trans h3 (Nat.add_le_add h1 h2)
+  have hlin : (p + 20 + 1 + (r + 2)) * 8 ^ (p + 2) + (p + 2) ≤
+      2 * (p + 20) * (r + 2) * 8 ^ (p + 2) := by
+    have h1 := Nat.add_le_add (le_refl ((p + 20 + 1 + (r + 2)) * 8 ^ (p + 2))) hp2_8
+    have h2 : (p + 20 + 1 + (r + 2)) * 8 ^ (p + 2) + 8 ^ (p + 2) =
+        (p + 20 + 1 + (r + 2) + 1) * 8 ^ (p + 2) := (Nat.succ_mul _ _).symm
+    exact le_trans h1 (h2 ▸ Nat.mul_le_mul_right _ h23)
+  have hB : (pr + 2) * ((p + 20 + 1 + (r + 2)) * 8 ^ (p + 2)) + (pr * (p + 1) + (pr + 1)) ≤
+      (pr + 2) * (2 * (p + 20) * (r + 2) * 8 ^ (p + 2)) := by
+    have h1 := Nat.add_le_add (le_refl ((pr + 2) * ((p + 20 + 1 + (r + 2)) * 8 ^ (p + 2)))) hpr_bd
+    rw [← Nat.mul_add] at h1
+    exact le_trans h1 (Nat.mul_le_mul_left _ hlin)
+  have hC : 2 * (p + 20) * (r + 2) ≤ (p + 20) * (r + 2) * (pr + 2) := by
+    rw [Nat.mul_assoc 2, Nat.mul_comm 2]
+    exact Nat.mul_le_mul_left _ (by omega)
+  have h_part1 : (pr + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2)) +
+      (pr * (p + 1) + (pr + 1)) ≤
+      (p + 20) * (r + 2) * 8 ^ (p + 2) * ((pr + 2) * (pr + 2)) := by
+    have h1 := le_trans (Nat.add_le_add_right hA _) hB
+    have h2 : (pr + 2) * (2 * (p + 20) * (r + 2) * 8 ^ (p + 2)) ≤
+        (pr + 2) * ((p + 20) * (r + 2) * (pr + 2) * 8 ^ (p + 2)) :=
+      Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ hC)
+    have h3 : (pr + 2) * ((p + 20) * (r + 2) * (pr + 2) * 8 ^ (p + 2)) =
+        (p + 20) * (r + 2) * 8 ^ (p + 2) * ((pr + 2) * (pr + 2)) := by ac_rfl
+    exact le_trans h1 (h3 ▸ h2)
+  have h_part2 : (pr + 1) * (pr + 1) * (p + 2) ≤
+      (p + 20) * (r + 2) * 8 ^ (p + 2) * ((pr + 2) * (pr + 2)) := by
+    have h1 : (pr + 1) * (pr + 1) * (p + 2) ≤ (pr + 2) * (pr + 2) * 8 ^ (p + 2) :=
+      Nat.mul_le_mul (Nat.mul_le_mul (by omega) (by omega)) hp2_8
+    have h2 : (pr + 2) * (pr + 2) * 8 ^ (p + 2) ≤
+        ((p + 20) * (r + 2)) * ((pr + 2) * (pr + 2) * 8 ^ (p + 2)) :=
+      Nat.le_mul_of_pos_left _ (Nat.mul_pos (by omega) (by omega))
+    have h3 : ((p + 20) * (r + 2)) * ((pr + 2) * (pr + 2) * 8 ^ (p + 2)) =
+        (p + 20) * (r + 2) * 8 ^ (p + 2) * ((pr + 2) * (pr + 2)) := by ac_rfl
+    exact le_trans h1 (h3 ▸ h2)
+  have h_dbl := Nat.add_le_add h_part1 h_part2
+  rw [← Nat.two_mul] at h_dbl
+  have h3 : 2 * ((p + 20) * (r + 2) * 8 ^ (p + 2) * ((pr + 2) * (pr + 2))) =
+      2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((pr + 2) * (pr + 2)) := by ac_rfl
+  exact h3 ▸ h_dbl
+
+private theorem pcDeriv_linSProd_sub_one {p k n : Nat} (hp : Nat.Prime p)
+    (I : CSPInstance (linTemplate p k) n) (r : Nat) :
+    ∀ ws : List (Fin n), ws.length ≤ r →
+      ∃ d : PCDeriv ((cspToCNF I).map (clausePoly (ZMod p))) (linSProd ws - 1),
+        d.maxDeg ≤ max p (r + 1) ∧
+        d.totalSize ≤ ws.length * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)))
+  | [], _ => by
+      let axioms := (cspToCNF I).map (clausePoly (ZMod p))
+      have h0 : linSProd (p := p) ([] : List (Fin n)) - 1 = 0 := by simp [linSProd]
+      let dz : PCDeriv axioms (linSProd (p := p) ([] : List (Fin n)) - 1) :=
+        { steps := (pcDeriv_zero axioms).steps,
+          last_eq := by rw [h0]; exact (pcDeriv_zero axioms).last_eq,
+          maxDeg := 0, deg_le := (pcDeriv_zero axioms).deg_le,
+          totalSize := 0, size_le := (pcDeriv_zero axioms).size_le }
+      exact ⟨dz, Nat.zero_le _, Nat.zero_le _⟩
+  | v :: ws', hws => by
+      have : Fact p.Prime := ⟨hp⟩
+      have : NeZero p := ⟨hp.ne_zero⟩
+      let axioms := (cspToCNF I).map (clausePoly (ZMod p))
+      obtain ⟨d_tl, hd_tl, hs_tl⟩ :=
+        pcDeriv_linSProd_sub_one hp I r ws' (by rw [List.length_cons] at hws; omega)
+      obtain ⟨d_dom, hd_dom, hs_dom⟩ := pcDeriv_linDomSum hp I v
+      obtain ⟨d_mul, hd_mul, hs_mul⟩ := pcDeriv_mul_poly (linSProd ws') d_dom
+      let d_add := pcDeriv_add d_mul d_tl
+      have hEq : linSProd (p := p) (v :: ws') - 1 =
+          linSProd (p := p) ws' * linDomSum (p := p) v + (linSProd (p := p) ws' - 1) := by
+        dsimp only [linSProd, linDomSum]
+        rw [mul_sub, mul_one, mul_comm (linSProd ws')]
+        abel
+      have hd_dom_p : polyDeg (linDomSum (p := p) v) ≤ 1 := by
+        dsimp only [linDomSum, polyDeg]; rw [sub_eq_add_neg]
+        refine le_trans (MvPolynomial.totalDegree_add _ _)
+          (max_le (polyDeg_linDomSumPrefix_le ‹_› v _) ?_)
+        rw [show -(1 : MvPolynomial (Fin (n * p)) (ZMod p)) = MvPolynomial.C (-1) from by
+            rw [map_neg, map_one], MvPolynomial.totalDegree_C]
+        exact Nat.zero_le 1
+      have hsz_dom_p : polySize (linDomSum (p := p) v) ≤ p + 1 := by
+        dsimp only [linDomSum]; rw [sub_eq_add_neg]
+        refine le_trans (polySize_add_le _ _) (Nat.add_le_add ?_ ?_)
+        · simpa [List.length_finRange] using polySize_linDomSumPrefix_le (p := p) v (List.finRange p)
+        · rw [polySize_neg]; exact polySize_C_le _
+      have hws_lt : ws'.length ≤ r := by rw [List.length_cons] at hws; omega
+      have hdeg_S : polyDeg (linSProd ws' : MvPolynomial (Fin (n * p)) (ZMod p)) ≤ r :=
+        le_trans (polyDeg_linSProd_le ‹_› ws') hws_lt
+      have hsz_S : polySize (linSProd ws' : MvPolynomial (Fin (n * p)) (ZMod p)) ≤ p ^ r :=
+        le_trans (polySize_linSProd_le ws') (Nat.pow_le_pow_right hp.pos hws_lt)
+      have hsz_t1 : polySize (linSProd ws' * linDomSum v) ≤ p ^ r * (p + 1) :=
+        le_trans (polySize_mul_le _ _) (Nat.mul_le_mul hsz_S hsz_dom_p)
+      have hsz_t2 : polySize (linSProd ws' - 1 : MvPolynomial (Fin (n * p)) (ZMod p)) ≤ p ^ r + 1 := by
+        rw [sub_eq_add_neg]
+        exact le_trans (polySize_add_le _ _) (Nat.add_le_add hsz_S (by rw [polySize_neg]; exact polySize_C_le _))
+      let d_res : PCDeriv axioms (linSProd (v :: ws') - 1) :=
+        { steps := d_add.steps,
+          last_eq := by rw [hEq]; exact d_add.last_eq,
+          maxDeg := d_add.maxDeg, deg_le := d_add.deg_le,
+          totalSize := d_add.totalSize, size_le := d_add.size_le }
+      refine ⟨d_res, ?_, ?_⟩
+      · have hp2 : 2 ≤ p := hp.two_le
+        have h0 : d_res.maxDeg = d_add.maxDeg := rfl
+        have h1 : d_add.maxDeg = max d_mul.maxDeg d_tl.maxDeg := rfl
+        omega
+      · have h0 : d_res.totalSize = d_add.totalSize := rfl
+        have h1 : d_add.totalSize = d_mul.totalSize + d_tl.totalSize +
+            (polySize (linSProd ws' * linDomSum v) + polySize (linSProd ws' - 1)) := rfl
+        have hdm : d_mul.totalSize ≤ (p ^ r + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p +
+            (r + 2) * (p + 2)) + (p ^ r + 1) * (p ^ r + 1) * (p + 2) := by
+          have hm1 : polySize (linSProd (p := p) ws' : MvPolynomial (Fin (n * p)) (ZMod p)) + 1 ≤
+              p ^ r + 1 := by omega
+          have hd1 : polyDeg (linSProd (p := p) ws' : MvPolynomial (Fin (n * p)) (ZMod p)) + 2 ≤
+              r + 2 := by omega
+          have hs1 : polySize (linDomSum (p := p) v) + 1 ≤ p + 2 := by omega
+          have ht1 := Nat.mul_le_mul hm1 (Nat.add_le_add hs_dom (Nat.mul_le_mul hd1 hs1))
+          have ht2 := Nat.mul_le_mul (Nat.mul_le_mul hm1 hm1) hs1
+          exact le_trans hs_mul (Nat.add_le_add ht1 ht2)
+        have hstep := linSProd_step_arith p r (p ^ r) hp.pos (Nat.one_le_pow r p hp.pos)
+        have hsum_s := Nat.add_le_add (Nat.add_le_add hdm (Nat.add_le_add hsz_t1 hsz_t2)) (le_refl d_tl.totalSize)
+        have hcomb : d_res.totalSize ≤
+            2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)) + d_tl.totalSize := by
+          have ha : d_res.totalSize ≤
+              ((p ^ r + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2)) +
+                (p ^ r * (p + 1) + (p ^ r + 1)) +
+                (p ^ r + 1) * (p ^ r + 1) * (p + 2)) + d_tl.totalSize := by omega
+          exact le_trans ha (Nat.add_le_add_right hstep d_tl.totalSize)
+        rw [List.length_cons, Nat.succ_mul, Nat.add_comm (ws'.length * _)]
+        exact le_trans hcomb (Nat.add_le_add_left hs_tl _)
+
+private theorem linRowPoly_totalSize_arith {p k r dS dNegS prodSz : Nat}
+    (hp2 : 2 ≤ p) (hr : r ≤ k)
+    (hs_S : dS ≤ p ^ r * (linTupleBound p r + (p ^ r + 1) * (r * p + 1)))
+    (hs_Ssub : dNegS ≤ (r * p + 2) * (r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) *
+      ((p ^ r + 2) * (p ^ r + 2))) + 3 * (p ^ r + 2)) + (r * p + 2) * (r * p + 2) * (p ^ r + 2))
+    (hprod : prodSz ≤ (r * p + 1) * p ^ r + (r * p + 1) * (p ^ r + 1)) :
+    dS + dNegS + prodSz ≤ (4 * p + 8) ^ (2 * k + 8) * 8 ^ (p + 2) := by
+  let M := 4 * p + 8
+  let E := 8 ^ (p + 2)
+  have h16M : 16 ≤ M := by omega
+  have hM1 : 1 ≤ M := by omega
+  have hbase : 16 ^ 6 ≤ M ^ 6 := Nat.pow_le_pow_left h16M 6
+  have hpow_1 : 1 ≤ M ^ k := Nat.one_le_pow _ _ hM1
+  have h8_pos : 1 ≤ E := Nat.one_le_pow _ _ (by omega)
+  have hr_2k : r ≤ 2 ^ k := le_trans hr Nat.lt_two_pow_self.le
+  have hpr_pk : p ^ r ≤ p ^ k := Nat.pow_le_pow_right (by omega : 0 < p) hr
+  have h1_2k : 1 ≤ 2 ^ k := Nat.one_le_pow _ _ (by omega)
+  have hpk1 : 1 ≤ p ^ k := Nat.one_le_pow _ _ (by omega)
+  have h2k_2 : 2 ^ (2 * k) = 2 ^ k * 2 ^ k := by rw [Nat.two_mul, Nat.pow_add]
+  have hk_pow : 2 ^ k * p ^ k ≤ M ^ k := by
+    simpa [Nat.mul_pow] using Nat.pow_le_pow_left (by omega : 2 * p ≤ M) k
+  have h23k_p : 2 ^ (2 * k) * p ^ k ≤ M ^ k * M ^ k := by
+    have h1 : 2 ^ (2 * k) ≤ 4 ^ k := by
+      rw [Nat.pow_mul, show 2 ^ 2 = 4 from rfl]
+    have h4 : 4 ^ k * p ^ k ≤ M ^ k := by
+      simpa [Nat.mul_pow] using Nat.pow_le_pow_left (by omega : 4 * p ≤ M) k
+    exact le_trans (Nat.mul_le_mul_right _ h1) (le_trans h4 (Nat.le_mul_of_pos_right _ hpow_1))
+  have hsq_p : 2 ^ (2 * k) * (p ^ k * p ^ k) ≤ M ^ k * M ^ k := by
+    have h1 : 2 ^ (2 * k) * (p ^ k * p ^ k) = (2 ^ k * p ^ k) * (2 ^ k * p ^ k) := by
+      rw [h2k_2]; ac_rfl
+    exact h1 ▸ Nat.mul_le_mul hk_pow hk_pow
+  have hMsq : M ^ 2 = 16 * (p * p) + 64 * p + 64 := by
+    dsimp only [M]
+    rw [Nat.pow_two, Nat.add_mul, Nat.mul_add, Nat.mul_add,
+      show 4 * p * (4 * p) = 16 * (p * p) from by rw [show (16 : Nat) = 4 * 4 from rfl]; ac_rfl,
+      show 4 * p * 8 = 32 * p from by rw [show (32 : Nat) = 4 * 8 from rfl]; ac_rfl,
+      show 8 * (4 * p) = 32 * p from by rw [show (32 : Nat) = 8 * 4 from rfl]; ac_rfl]
+    omega
+  have hper_le : linPerStep p r ≤ 2 * 2 ^ k * M ^ 2 := by
+    have ha : 2 * p * p + 20 * p + 35 ≤ M ^ 2 := by
+      have : 2 * p * p ≤ 16 * (p * p) := by
+        rw [Nat.mul_assoc 2]; exact Nat.mul_le_mul_right _ (by omega)
+      omega
+    have hb : 3 * p + 5 ≤ M ^ 2 := by omega
+    have hca : 2 * p * p + 20 * p + 35 ≤ 2 ^ k * M ^ 2 :=
+      le_trans ha (Nat.le_mul_of_pos_left _ h1_2k)
+    have hcb : (3 * p + 5) * r ≤ 2 ^ k * M ^ 2 := by
+      rw [Nat.mul_comm (2 ^ k)]; exact Nat.mul_le_mul hb hr_2k
+    have hlin : linPerStep p r = (2 * p * p + 20 * p + 35) + (3 * p + 5) * r := by
+      dsimp only [linPerStep]; rw [Nat.add_mul, Nat.mul_assoc 3 r p, Nat.mul_comm r p, ← Nat.mul_assoc 3]; omega
+    rw [hlin, Nat.two_mul (2 ^ k), Nat.add_mul (2 ^ k) (2 ^ k) (M ^ 2)]
+    exact Nat.add_le_add hca hcb
+  have htup_le : linTupleBound p r ≤ 3 * 2 ^ (2 * k) * M ^ 2 := by
+    have ha : r * linPerStep p r ≤ 2 * 2 ^ (2 * k) * M ^ 2 := by
+      have h1 := Nat.mul_le_mul hr_2k hper_le
+      have h2 : 2 ^ k * (2 * 2 ^ k * M ^ 2) = 2 * 2 ^ (2 * k) * M ^ 2 := by
+        rw [h2k_2]; ac_rfl
+      exact h2 ▸ h1
+    have hb1 : r * p + 2 ≤ 2 ^ k * M := by
+      have h1 : r * p + 2 ≤ 2 ^ k * p + 2 ^ k * 2 :=
+        Nat.add_le_add (Nat.mul_le_mul_right p hr_2k) (by omega)
+      rw [← Nat.mul_add] at h1
+      exact le_trans h1 (Nat.mul_le_mul_left _ (by dsimp only [M]; omega))
+    have hb2 : 2 * r * p + 12 ≤ 2 ^ k * M := by
+      have h1 : 2 * r * p + 12 ≤ 2 ^ k * (2 * p) + 2 ^ k * 12 := by
+        rw [Nat.mul_comm 2 r, Nat.mul_assoc r 2 p]
+        exact Nat.add_le_add (Nat.mul_le_mul_right _ hr_2k) (by omega)
+      rw [← Nat.mul_add] at h1
+      exact le_trans h1 (Nat.mul_le_mul_left _ (by dsimp only [M]; omega))
+    have hb : (r * p + 2) * (2 * r * p + 12) ≤ 2 ^ (2 * k) * M ^ 2 := by
+      have h1 := Nat.mul_le_mul hb1 hb2
+      have h2 : 2 ^ k * M * (2 ^ k * M) = 2 ^ (2 * k) * M ^ 2 := by
+        rw [h2k_2, Nat.pow_two]; ac_rfl
+      exact h2 ▸ h1
+    dsimp only [linTupleBound]
+    have h3 : 2 * 2 ^ (2 * k) * M ^ 2 + 2 ^ (2 * k) * M ^ 2 = 3 * 2 ^ (2 * k) * M ^ 2 := by
+      rw [← Nat.add_mul]; exact congrArg (· * M ^ 2) (by omega)
+    exact le_trans (Nat.add_le_add ha hb) h3.le
+  have hds_le : dS ≤ 5 * (M ^ 2 * (M ^ k * M ^ k)) := by
+    have hA : p ^ r * linTupleBound p r ≤ 3 * (M ^ 2 * (M ^ k * M ^ k)) := by
+      have h1 := Nat.mul_le_mul hpr_pk htup_le
+      have h2 : p ^ k * (3 * 2 ^ (2 * k) * M ^ 2) = 3 * (M ^ 2 * (2 ^ (2 * k) * p ^ k)) := by ac_rfl
+      exact le_trans h1 (h2 ▸ Nat.mul_le_mul_left 3 (Nat.mul_le_mul_left _ h23k_p))
+    have hrp1 : r * p + 1 ≤ 2 ^ k * M ^ 2 := by
+      have h0 : r * p + 1 ≤ 2 ^ k * M := by
+        have h1 := Nat.add_le_add (Nat.mul_le_mul_right p hr_2k) (by omega : 1 ≤ 2 ^ k * 8)
+        rw [← Nat.mul_add] at h1
+        exact le_trans h1 (Nat.mul_le_mul_left _ (by dsimp only [M]; omega))
+      have h1 := Nat.le_mul_of_pos_right (2 ^ k * M) hM1
+      rw [Nat.mul_assoc, ← Nat.pow_two] at h1
+      exact le_trans h0 h1
+    have hB : p ^ r * ((p ^ r + 1) * (r * p + 1)) ≤ 2 * (M ^ 2 * (M ^ k * M ^ k)) := by
+      have h1 := Nat.mul_le_mul hpr_pk (Nat.mul_le_mul (by omega : p ^ r + 1 ≤ 2 * p ^ k) hrp1)
+      have h2 : p ^ k * (2 * p ^ k * (2 ^ k * M ^ 2)) = 2 * (M ^ 2 * (2 ^ k * (p ^ k * p ^ k))) := by ac_rfl
+      have h1k : 2 ^ k ≤ 2 ^ (2 * k) := Nat.pow_le_pow_right (by omega : 1 ≤ 2) (by omega)
+      have h3 : 2 * (M ^ 2 * (2 ^ k * (p ^ k * p ^ k))) ≤ 2 * (M ^ 2 * (M ^ k * M ^ k)) :=
+        Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _
+          (le_trans (Nat.mul_le_mul_right _ h1k) hsq_p))
+      exact le_trans h1 (h2 ▸ h3)
+    rw [Nat.mul_add] at hs_S
+    exact le_trans hs_S (by omega)
+  have hdneg_le : dNegS ≤ 1200 * (M ^ 2 * (M ^ k * M ^ k) * E) := by
+    have hpb : p + 20 ≤ 10 * M := by dsimp only [M]; omega
+    have hrp_sz : r * p + 2 ≤ 2 * 2 ^ k * M := by
+      have h1 := Nat.add_le_add (Nat.mul_le_mul_right p hr_2k) (by omega : 2 ≤ 2 ^ k * 2)
+      rw [← Nat.mul_add] at h1
+      have h2 := le_trans h1 (Nat.mul_le_mul_left _ (by dsimp only [M]; omega : p + 2 ≤ 2 * M))
+      have h3 : 2 ^ k * (2 * M) = 2 * 2 ^ k * M := by ac_rfl
+      exact h3 ▸ h2
+    have hpr2 : p ^ r + 2 ≤ 3 * p ^ k := by omega
+    have h_sub2 : r * (2 * (r + 2) * (p + 20) * E * ((p ^ r + 2) * (p ^ r + 2))) ≤
+        540 * 2 ^ (2 * k) * M * (p ^ k * p ^ k) * E := by
+      have h_sub1 : 2 * (r + 2) * (p + 20) ≤ 60 * 2 ^ k * M := by
+        have h1 := Nat.mul_le_mul (by omega : r + 2 ≤ 3 * 2 ^ k) hpb
+        have h2 := Nat.mul_le_mul_left 2 h1
+        have h3 : 2 * (3 * 2 ^ k * (10 * M)) = 60 * 2 ^ k * M := by
+          rw [show (60 : Nat) = 2 * 3 * 10 from rfl]; ac_rfl
+        rw [Nat.mul_assoc 2]
+        exact h3 ▸ h2
+      have hpr2_sq : (p ^ r + 2) * (p ^ r + 2) ≤ 9 * (p ^ k * p ^ k) := by
+        have h1 := Nat.mul_le_mul hpr2 hpr2
+        have h2 : 3 * p ^ k * (3 * p ^ k) = 9 * (p ^ k * p ^ k) := by
+          rw [show (9 : Nat) = 3 * 3 from rfl]; ac_rfl
+        exact h2 ▸ h1
+      have h1 := Nat.mul_le_mul hr_2k (Nat.mul_le_mul (Nat.mul_le_mul_right E h_sub1) hpr2_sq)
+      have h2 : 2 ^ k * (60 * 2 ^ k * M * E * (9 * (p ^ k * p ^ k))) =
+          540 * 2 ^ (2 * k) * M * (p ^ k * p ^ k) * E := by
+        rw [h2k_2, show (540 : Nat) = 60 * 9 from rfl]; ac_rfl
+      exact h2 ▸ h1
+    have hterm1 : (r * p + 2) * (r * (2 * (r + 2) * (p + 20) * E * ((p ^ r + 2) * (p ^ r + 2)))) ≤
+        1100 * (M ^ 2 * (M ^ k * M ^ k) * E) := by
+      have h1 := Nat.mul_le_mul hrp_sz h_sub2
+      have h2 : 2 * 2 ^ k * M * (540 * 2 ^ (2 * k) * M * (p ^ k * p ^ k) * E) =
+          1080 * (M ^ 2 * (2 ^ (3 * k) * (p ^ k * p ^ k)) * E) := by
+        have hkk : 2 ^ k * 2 ^ (2 * k) = 2 ^ (3 * k) := by
+          rw [← Nat.pow_add, show k + 2 * k = 3 * k by omega]
+        rw [← hkk, Nat.pow_two, show (1080 : Nat) = 2 * 540 from rfl]; ac_rfl
+      have h3k2p : 2 ^ (3 * k) * (p ^ k * p ^ k) ≤ M ^ k * M ^ k := by
+        have h4 : 4 ^ k * p ^ k ≤ M ^ k := by
+          simpa [Nat.mul_pow] using Nat.pow_le_pow_left (by omega : 4 * p ≤ M) k
+        have h34 : 2 ^ (3 * k) ≤ 4 ^ k * 4 ^ k := by
+          have ha : 2 ^ (3 * k) ≤ 2 ^ (4 * k) := Nat.pow_le_pow_right (by omega : 1 ≤ 2) (by omega)
+          have hb : 2 ^ (4 * k) = 4 ^ k * 4 ^ k := by
+            rw [show 4 * k = 2 * (k + k) by omega, Nat.pow_mul, show 2 ^ 2 = 4 from rfl, Nat.pow_add]
+          exact hb ▸ ha
+        have hc := Nat.mul_le_mul_right (p ^ k * p ^ k) h34
+        have hd : 4 ^ k * 4 ^ k * (p ^ k * p ^ k) = (4 ^ k * p ^ k) * (4 ^ k * p ^ k) := by ac_rfl
+        exact le_trans hc (hd ▸ Nat.mul_le_mul h4 h4)
+      have h3 := Nat.mul_le_mul_left 1080 (Nat.mul_le_mul_right E (Nat.mul_le_mul_left (M ^ 2) h3k2p))
+      have h4 := le_trans h1 (h2 ▸ h3)
+      omega
+    have hterm2 : (r * p + 2) * (3 * (p ^ r + 2)) ≤ 10 * (M ^ 2 * (M ^ k * M ^ k) * E) := by
+      have h1 := Nat.mul_le_mul hrp_sz (by omega : 3 * (p ^ r + 2) ≤ 9 * p ^ k)
+      have h2k_pk : 2 ^ k * p ^ k ≤ M ^ k * M ^ k :=
+        le_trans (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by omega : 1 ≤ 2) (by omega : k ≤ 2 * k))) h23k_p
+      have h2 : 2 * 2 ^ k * M * (9 * p ^ k) ≤ 10 * M * M * (2 ^ k * p ^ k) := by
+        have ha : 18 * (M * (2 ^ k * p ^ k)) ≤ 20 * (M * (2 ^ k * p ^ k)) :=
+          Nat.mul_le_mul_right _ (by omega)
+        have hb : 20 * (M * (2 ^ k * p ^ k)) ≤ 10 * M * M * (2 ^ k * p ^ k) := by
+          have hc : 10 * 2 ≤ 10 * M := Nat.mul_le_mul_left 10 (by dsimp only [M]; omega)
+          have hd := Nat.mul_le_mul_right (M * (2 ^ k * p ^ k)) hc
+          have he : 10 * 2 * (M * (2 ^ k * p ^ k)) = 20 * (M * (2 ^ k * p ^ k)) := rfl
+          have hf : 10 * M * (M * (2 ^ k * p ^ k)) = 10 * M * M * (2 ^ k * p ^ k) := by ac_rfl
+          exact hf ▸ he ▸ hd
+        have he : 2 * 2 ^ k * M * (9 * p ^ k) = 18 * (M * (2 ^ k * p ^ k)) := by
+          rw [show (18 : Nat) = 2 * 9 from rfl]; ac_rfl
+        exact he ▸ le_trans ha hb
+      have h3 : 10 * M * M * (2 ^ k * p ^ k) ≤ 10 * (M ^ 2 * (M ^ k * M ^ k) * E) := by
+        have ha : 10 * M * M * (2 ^ k * p ^ k) ≤ 10 * (M ^ 2 * (M ^ k * M ^ k)) := by
+          have hb : 10 * M * M * (2 ^ k * p ^ k) = 10 * (M * M * (2 ^ k * p ^ k)) := by ac_rfl
+          rw [Nat.pow_two, hb]
+          exact Nat.mul_le_mul_left 10 (Nat.mul_le_mul_left (M * M) h2k_pk)
+        exact le_trans ha (Nat.mul_le_mul_left 10 (Nat.le_mul_of_pos_right _ h8_pos))
+      exact le_trans h1 (le_trans h2 h3)
+    have hterm3 : (r * p + 2) * (r * p + 2) * (p ^ r + 2) ≤ 10 * (M ^ 2 * (M ^ k * M ^ k) * E) := by
+      have h1 := Nat.mul_le_mul (Nat.mul_le_mul hrp_sz hrp_sz) hpr2
+      have h2 : 2 * 2 ^ k * M * (2 * 2 ^ k * M) * (3 * p ^ k) =
+          12 * (M ^ 2 * (2 ^ (2 * k) * p ^ k)) := by
+        rw [h2k_2, Nat.pow_two, show (12 : Nat) = 2 * 2 * 3 from rfl]; ac_rfl
+      have h12 : 12 ≤ 10 * E := by
+        have : 8 ^ 2 ≤ E := Nat.pow_le_pow_right (by omega : 1 ≤ 8) (by omega)
+        omega
+      have h3 := Nat.mul_le_mul h12 (Nat.mul_le_mul_left (M ^ 2) h23k_p)
+      have h4 : 10 * E * (M ^ 2 * (M ^ k * M ^ k)) = 10 * (M ^ 2 * (M ^ k * M ^ k) * E) := by ac_rfl
+      exact le_trans (h2 ▸ h1) (h4 ▸ h3)
+    have hSsub_le : (r * p + 2) * (r * (2 * (r + 2) * (p + 20) * E * ((p ^ r + 2) * (p ^ r + 2))) +
+        3 * (p ^ r + 2)) + (r * p + 2) * (r * p + 2) * (p ^ r + 2) ≤
+        1200 * (M ^ 2 * (M ^ k * M ^ k) * E) := by
+      rw [Nat.mul_add]
+      omega
+    exact le_trans hs_Ssub hSsub_le
+  have hprod_le : prodSz ≤ 4 * (M ^ 2 * (M ^ k * M ^ k)) := by
+    have hrp1 : r * p + 1 ≤ 2 ^ k * M ^ 2 := by
+      have h0 : r * p + 1 ≤ 2 ^ k * M := by
+        have h1 := Nat.add_le_add (Nat.mul_le_mul_right p hr_2k) (by omega : 1 ≤ 2 ^ k * 8)
+        rw [← Nat.mul_add] at h1
+        exact le_trans h1 (Nat.mul_le_mul_left _ (by dsimp only [M]; omega))
+      have h1 := Nat.le_mul_of_pos_right (2 ^ k * M) hM1
+      rw [Nat.mul_assoc, ← Nat.pow_two] at h1
+      exact le_trans h0 h1
+    have h1 := Nat.mul_le_mul hrp1 hpr_pk
+    have h2 := Nat.mul_le_mul hrp1 (by omega : p ^ r + 1 ≤ 2 * p ^ k)
+    have h2k_pk : 2 ^ k * p ^ k ≤ M ^ k * M ^ k :=
+      le_trans (Nat.mul_le_mul_right _ (Nat.pow_le_pow_right (by omega : 1 ≤ 2) (by omega : k ≤ 2 * k))) h23k_p
+    have h3 : (r * p + 1) * p ^ r + (r * p + 1) * (p ^ r + 1) ≤ 3 * (M ^ 2 * (2 ^ k * p ^ k)) := by
+      have hb : 2 ^ k * M ^ 2 * p ^ k = M ^ 2 * (2 ^ k * p ^ k) := by ac_rfl
+      have hc : 2 ^ k * M ^ 2 * (2 * p ^ k) = 2 * (M ^ 2 * (2 ^ k * p ^ k)) := by ac_rfl
+      have ha := Nat.add_le_add h1 h2
+      rw [hb, hc] at ha
+      omega
+    have h4 := Nat.mul_le_mul_left 3 (Nat.mul_le_mul_left (M ^ 2) h2k_pk)
+    omega
+  have hds_w : dS ≤ 5 * (M ^ 2 * (M ^ k * M ^ k) * E) :=
+    le_trans hds_le (Nat.mul_le_mul_left 5 (Nat.le_mul_of_pos_right _ h8_pos))
+  have hprod_w : prodSz ≤ 4 * (M ^ 2 * (M ^ k * M ^ k) * E) :=
+    le_trans hprod_le (Nat.mul_le_mul_left 4 (Nat.le_mul_of_pos_right _ h8_pos))
+  have h16_6 : 16 * 16 * 16 ≤ 16 ^ 6 := by
+    rw [show (6 : Nat) = 3 + 3 from rfl, Nat.pow_add, show 16 ^ 3 = 16 * 16 * 16 from rfl]
+    exact Nat.le_mul_of_pos_right _ (by omega)
+  have h209_le : 1209 ≤ M ^ 6 := le_trans (by omega : 1209 ≤ 16 * 16 * 16) (le_trans h16_6 hbase)
+  have h4p8 : M ^ (2 * k + 8) = M ^ 6 * M ^ 2 * (M ^ k * M ^ k) := by
+    rw [Nat.add_comm (2 * k) 8, Nat.pow_add, Nat.two_mul, Nat.pow_add,
+      show (8 : Nat) = 6 + 2 from rfl, Nat.pow_add]
+  have hfin : 1209 * (M ^ 2 * (M ^ k * M ^ k) * E) ≤ M ^ (2 * k + 8) * E := by
+    rw [h4p8]
+    have h1 := Nat.mul_le_mul_right (M ^ 2 * (M ^ k * M ^ k) * E) h209_le
+    have h2 : M ^ 6 * (M ^ 2 * (M ^ k * M ^ k) * E) = M ^ 6 * M ^ 2 * (M ^ k * M ^ k) * E := by ac_rfl
+    exact h2 ▸ h1
+  have htot : dS + dNegS + prodSz ≤ 1209 * (M ^ 2 * (M ^ k * M ^ k) * E) := by omega
+  exact le_trans htot hfin
 
 private theorem pcDeriv_linRowPoly {p k n : Nat} (hp : Nat.Prime p)
     (I : CSPInstance (linTemplate p k) n)
@@ -1431,7 +2157,6 @@ private theorem pcDeriv_linRowPoly {p k n : Nat} (hp : Nat.Prime p)
       d.totalSize ≤ (4 * p + 8) ^ (2 * k + 8) * 8 ^ (p + 2) := by
   have : Fact p.Prime := ⟨hp⟩
   have : NeZero p := ⟨hp.ne_zero⟩
-  have hp2 : 2 ≤ p := hp.two_le
   let axioms := (cspToCNF I).map (clausePoly (ZMod p))
   have har : con.rel.arity = r := by rw [hrel]; rfl
   let vs : List (Fin n) := (List.finRange con.rel.arity).map con.scope
@@ -1464,309 +2189,10 @@ private theorem pcDeriv_linRowPoly {p k n : Nat} (hp : Nat.Prime p)
     refine le_trans (polySize_add_le _ _) (Nat.add_le_add ?_ ?_)
     · simpa [har] using hsum_sz (List.finRange con.rel.arity)
     · rw [polySize_neg]; exact polySize_C_le _
-  -- For every tuple `L` of length `r`, derive `linRowPoly con rhs * linTupleProd vs L`.
-  let perStep := 2 * p * p + 20 * p + 3 * r * p + 5 * r + 35
-  let tupleBound := r * perStep + (r * p + 2) * (2 * r * p + 12)
-  have htuple : ∀ L : List (Fin p), L.length = r →
-      ∃ d : PCDeriv axioms (linRowPoly con rhs * linTupleProd vs L),
-        d.maxDeg ≤ k + 2 ∧ d.totalSize ≤ tupleBound := by
-    intro L hL
-    let τ : Fin con.rel.arity → Fin p := fun t => L[t.val]'(by omega)
-    let τ0 : Fin r → Fin p := fun t => L[t.val]'(by omega)
-    have hholds_eq : con.rel.holds τ = (linRel p r rhs).holds τ0 := by
-      rcases con with ⟨rel, rel_mem, scope⟩
-      dsimp only at hrel ⊢; subst hrel; rfl
-    by_cases hsat : con.rel.holds τ = true
-    · -- Satisfying tuple: `linRowPoly con rhs = ∑ t, (linValPoly (con.scope t) - C (τ t).val)`!
-      have htau_sum : ((List.finRange con.rel.arity).map fun t => ((τ t).val : ZMod p)).sum =
-          (rhs.val : ZMod p) := by
-        have hsat0 : (linRel p r rhs).holds τ0 = true := hholds_eq ▸ hsat
-        have hmod : finSumNat τ0 % p = rhs.val := by
-          dsimp only [linRel] at hsat0; exact of_decide_eq_true hsat0
-        have hnat : (finSumNat τ0 : ZMod p) = (rhs.val : ZMod p) := by
-          rw [← hmod, ZMod.natCast_mod]
-        have hfin : ((List.finRange con.rel.arity).map fun t => ((τ t).val : ZMod p)).sum =
-            (finSumNat τ0 : ZMod p) := by
-          rcases con with ⟨rel, rel_mem, scope⟩
-          dsimp only at hrel τ0 τ ⊢; subst hrel
-          dsimp only [finSumNat]
-          have hgen : ∀ ts : List (Fin r),
-              (ts.map fun t => ((L[t.val]'(by omega) : Fin p).val : ZMod p)).sum =
-              ((ts.map fun t => (L[t.val]'(by omega) : Fin p).val).sum : ZMod p) := by
-            intro ts; induction ts with
-            | nil => simp
-            | cons x xs ihx => simp [ihx]
-          exact hgen (List.finRange r)
-        rw [hfin, hnat]
-      have hrow_eq : linRowPoly con rhs = ((List.finRange con.rel.arity).map fun t =>
-          linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)).sum := by
-        dsimp only [linRowPoly]
-        have hsub : ∀ ts : List (Fin con.rel.arity),
-            (ts.map fun t => linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)).sum =
-            (ts.map fun t => linValPoly (con.scope t)).sum -
-              MvPolynomial.C ((ts.map fun t => ((τ t).val : ZMod p)).sum) := by
-          intro ts; induction ts with
-          | nil => simp
-          | cons x xs ihx =>
-              rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons,
-                List.map_cons, List.sum_cons, map_add, ihx]; ring
-        rw [hsub, htau_sum]
-      have hterm : ∀ ts : List (Fin con.rel.arity), ts.length ≤ r →
-          ∃ d : PCDeriv axioms (((ts.map fun t =>
-              linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)).sum) *
-              linTupleProd vs L),
-            d.maxDeg ≤ r + 2 ∧ d.totalSize ≤ ts.length * perStep := by
-        intro ts hts; induction ts with
-        | nil =>
-            let dz : PCDeriv axioms (((([] : List (Fin con.rel.arity)).map fun t =>
-                linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)).sum) *
-                linTupleProd vs L) :=
-              { steps := (pcDeriv_zero axioms).steps,
-                last_eq := by simp only [List.map_nil, List.sum_nil, zero_mul]; exact (pcDeriv_zero axioms).last_eq,
-                maxDeg := 0, deg_le := (pcDeriv_zero axioms).deg_le,
-                totalSize := 0, size_le := (pcDeriv_zero axioms).size_le }
-            exact ⟨dz, Nat.zero_le _, Nat.zero_le _⟩
-        | cons t rest ih =>
-            obtain ⟨d_rest, hd_rest, hs_rest⟩ := ih (by rw [List.length_cons] at hts; omega)
-            have ht_lt : t.val < vs.length := by rw [hvs_len, ← har]; exact t.isLt
-            obtain ⟨rem, hd_rem, hs_rem, hsplit⟩ :=
-              linTupleProd_split_at vs L t.val ht_lt (by omega)
-            have hv_eq : vs[t.val]'ht_lt = con.scope t := by
-              dsimp only [vs]; simp
-            have ha_eq : L[t.val]'(by omega) = τ t := rfl
-            rw [hv_eq, ha_eq] at hsplit
-            obtain ⟨d_base, hd_base, hs_base⟩ := pcDeriv_linVal_sub_mul_X hp I (con.scope t) (τ t)
-            obtain ⟨d_mul, hd_mul, hs_mul⟩ := pcDeriv_mul_poly rem d_base
-            have hbase_deg : polyDeg ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
-                MvPolynomial.X (cspVar (con.scope t) (τ t))) ≤ 2 := by
-              have h1 := d_base.deg_le _ (List.mem_of_getLast? d_base.last_eq)
-              omega
-            have hbase_sz : polySize ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
-                MvPolynomial.X (cspVar (con.scope t) (τ t))) ≤ p + 1 := by
-              have hval_sz : polySize (linValPoly (con.scope t)) ≤ p := polySize_linValPoly_le _
-              have h1 := polySize_add_le (linValPoly (con.scope t)) (-MvPolynomial.C ((τ t).val : ZMod p))
-              rw [← sub_eq_add_neg] at h1
-              have h2 : polySize (-MvPolynomial.C ((τ t).val : ZMod p) :
-                  MvPolynomial (Fin (n * p)) (ZMod p)) ≤ 1 := by
-                rw [polySize_neg]; exact polySize_C_le _
-              have hm := polySize_mul_le
-                (linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p))
-                (MvPolynomial.X (cspVar (con.scope t) (τ t)))
-              have hx := polySize_X_le (R := ZMod p) (cspVar (con.scope t) (τ t))
-              nlinarith
-            have hmul_assoc : rem * ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
-                  MvPolynomial.X (cspVar (con.scope t) (τ t))) =
-                (linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) * linTupleProd vs L := by
-              rw [hsplit]; ring
-            let d_add := pcDeriv_add d_mul d_rest
-            have hadd_eq : ((t :: rest).map fun t' =>
-                  linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
-                  linTupleProd vs L =
-                rem * ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
-                  MvPolynomial.X (cspVar (con.scope t) (τ t))) +
-                ((rest.map fun t' =>
-                  linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
-                  linTupleProd vs L) := by
-              rw [List.map_cons, List.sum_cons, add_mul, hmul_assoc]
-            have hsz_t1 : polySize (rem * ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
-                MvPolynomial.X (cspVar (con.scope t) (τ t)))) ≤ p + 1 :=
-              le_trans (polySize_mul_le _ _) (by nlinarith)
-            have hsz_t2 : polySize ((rest.map fun t' =>
-                  linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
-                  linTupleProd vs L) ≤ rest.length * (p + 1) := by
-              have hs1 : polySize (rest.map fun t' =>
-                  linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum ≤
-                  rest.length * (p + 1) := by
-                have hgen_r : ∀ (rs : List (Fin con.rel.arity)),
-                    polySize (rs.map fun t' =>
-                      linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum ≤
-                    rs.length * (p + 1) := by
-                  intro rs; induction rs with
-                  | nil => simp [polySize]
-                  | cons x xs ihx =>
-                      rw [List.map_cons, List.sum_cons, List.length_cons, Nat.succ_mul]
-                      refine le_trans (polySize_add_le _ _)
-                        (le_trans (Nat.add_le_add ?_ ihx) (by rw [Nat.add_comm]))
-                      rw [sub_eq_add_neg]
-                      refine le_trans (polySize_add_le _ _) (Nat.add_le_add (polySize_linValPoly_le (p := p) _) ?_)
-                      rw [polySize_neg]; exact polySize_C_le _
-                exact hgen_r rest
-              exact le_trans (polySize_mul_le _ _) (by nlinarith [polySize_linTupleProd_le vs L])
-            have hrest_le : rest.length ≤ r := by rw [List.length_cons] at hts; omega
-            let d_step : PCDeriv axioms (((t :: rest).map fun t' =>
-                linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
-                linTupleProd vs L) :=
-              { steps := d_add.steps,
-                last_eq := by rw [hadd_eq]; exact d_add.last_eq,
-                maxDeg := d_add.maxDeg, deg_le := d_add.deg_le,
-                totalSize := d_add.totalSize, size_le := d_add.size_le }
-            refine ⟨d_step, ?_, ?_⟩
-            · have h0 : d_step.maxDeg = d_add.maxDeg := rfl
-              have h1 : d_add.maxDeg = max d_mul.maxDeg d_rest.maxDeg := rfl
-              rw [hvs_len] at hd_rem
-              omega
-            · have h0 : d_step.totalSize = d_add.totalSize := rfl
-              have h1 : d_add.totalSize = d_mul.totalSize + d_rest.totalSize +
-                    (polySize (rem * ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
-                      MvPolynomial.X (cspVar (con.scope t) (τ t)))) +
-                      polySize ((rest.map fun t' =>
-                        linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
-                        linTupleProd vs L)) := rfl
-              rw [hvs_len] at hd_rem
-              have hdm : d_mul.totalSize ≤ 2 * (p * p + 4 * p + 6 + (r + 2) * (p + 2)) + 4 * (p + 2) := by
-                have hm1 : polySize rem + 1 ≤ 2 := by omega
-                have hd1 : polyDeg rem + 2 ≤ r + 2 := by omega
-                have hs1 : polySize ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
-                    MvPolynomial.X (cspVar (con.scope t) (τ t))) + 1 ≤ p + 2 := by omega
-                have ht1 : (polySize rem + 1) * (d_base.totalSize + (polyDeg rem + 2) *
-                    (polySize ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
-                      MvPolynomial.X (cspVar (con.scope t) (τ t))) + 1)) ≤
-                    2 * (p * p + 4 * p + 6 + (r + 2) * (p + 2)) :=
-                  Nat.mul_le_mul hm1 (Nat.add_le_add hs_base (Nat.mul_le_mul hd1 hs1))
-                have ht2 : (polySize rem + 1) * (polySize rem + 1) *
-                    (polySize ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
-                      MvPolynomial.X (cspVar (con.scope t) (τ t))) + 1) ≤
-                    4 * (p + 2) :=
-                  Nat.mul_le_mul (Nat.mul_le_mul hm1 hm1) hs1
-                exact le_trans hs_mul (Nat.add_le_add ht1 ht2)
-              have hrp : rest.length * (p + 1) ≤ r * (p + 1) := Nat.mul_le_mul_right _ hrest_le
-              have hinner : 2 * (p * p + 4 * p + 6 + (r + 2) * (p + 2)) + 4 * (p + 2) =
-                  2 * p * p + 16 * p + 2 * r * p + 4 * r + 28 := by ring
-              have hmul_sum : rest.length * (p + 1) ≤ r * p + r := by
-                have : r * (p + 1) = r * p + r := by ring
-                omega
-              rw [List.length_cons, Nat.succ_mul]
-              calc d_step.totalSize
-                  = d_mul.totalSize + d_rest.totalSize +
-                      (polySize (rem * ((linValPoly (con.scope t) - MvPolynomial.C ((τ t).val : ZMod p)) *
-                        MvPolynomial.X (cspVar (con.scope t) (τ t)))) +
-                        polySize ((rest.map fun t' =>
-                          linValPoly (con.scope t') - MvPolynomial.C ((τ t').val : ZMod p)).sum *
-                          linTupleProd vs L)) := by rw [h0, h1]
-                _ ≤ (2 * p * p + 16 * p + 2 * r * p + 4 * r + 28) + rest.length * perStep +
-                      ((p + 1) + (r * p + r)) :=
-                    Nat.add_le_add (Nat.add_le_add (by omega) hs_rest) (Nat.add_le_add hsz_t1 (by omega))
-                _ = rest.length * perStep + (2 * p * p + 17 * p + 3 * r * p + 5 * r + 29) := by ring
-                _ ≤ rest.length * perStep + perStep :=
-                    Nat.add_le_add_left (by dsimp only [perStep]; omega) _
-      obtain ⟨d_rowL, hd_rowL, hs_rowL⟩ := hterm (List.finRange con.rel.arity) (by simp [har])
-      let d_full : PCDeriv axioms (linRowPoly con rhs * linTupleProd vs L) :=
-        { steps := d_rowL.steps,
-          last_eq := by rw [hrow_eq]; exact d_rowL.last_eq,
-          maxDeg := d_rowL.maxDeg, deg_le := d_rowL.deg_le,
-          totalSize := d_rowL.totalSize, size_le := d_rowL.size_le }
-      have hfd : d_full.maxDeg = d_rowL.maxDeg := rfl
-      have hfs : d_full.totalSize = d_rowL.totalSize := rfl
-      have hlen_fr : (List.finRange con.rel.arity).length = r := by rw [List.length_finRange, har]
-      rw [hlen_fr] at hs_rowL
-      exact ⟨d_full, by omega, le_trans (hfs ▸ hs_rowL) (Nat.le_add_right _ _)⟩
-    · -- Forbidden tuple: `linTupleProd vs L ∈ axioms` directly!
-      have hforb_mem : linTupleProd vs L ∈ axioms := by
-        have hcl : ((List.finRange con.rel.arity).map fun t =>
-            (⟨homVar (con.scope t) (τ t), false⟩ : Lit (n * p))) ∈ cspToCNF I := by
-          dsimp only [cspToCNF, homCNF, cspToRelHom]
-          refine List.mem_append_right _ (List.mem_map.mpr
-            ⟨(List.finRange con.rel.arity).map fun t => (con.scope t, τ t), ?_,
-              by simp only [List.map_map]; rfl⟩)
-          refine List.mem_flatMap.mpr ⟨con, hcon, ?_⟩
-          refine List.mem_map.mpr ⟨τ, List.mem_filter.mpr ⟨mem_allFinTuples τ, ?_⟩, rfl⟩
-          simp [hsat]
-        have hcp : clausePoly (ZMod p) ((List.finRange con.rel.arity).map fun t =>
-            (⟨homVar (con.scope t) (τ t), false⟩ : Lit (n * p))) = linTupleProd vs L := by
-          have hgen : ∀ (xs : List (Fin con.rel.arity)) (ws : List (Fin n)) (as : List (Fin p)),
-              ws = xs.map con.scope → as = xs.map τ →
-              clausePoly (ZMod p) (xs.map fun t =>
-                (⟨homVar (con.scope t) (τ t), false⟩ : Lit (n * p))) = linTupleProd ws as := by
-            intro xs; induction xs with
-            | nil => intro ws as hw ha; subst hw; subst ha; simp [clausePoly, linTupleProd]
-            | cons x xs' ihx =>
-                intro ws as hw ha; subst hw; subst ha
-                simp only [List.map_cons, clausePoly, List.prod_cons, litPoly, Bool.false_eq_true,
-                  ↓reduceIte, linTupleProd, cspVar]
-                congr 1
-                exact ihx _ _ rfl rfl
-          exact hgen (List.finRange con.rel.arity) vs L rfl
-            (List.ext_getElem (by simp [har, hL]) fun i hi1 hi2 => by simp [τ])
-        rw [← hcp]
-        exact List.mem_map.mpr ⟨_, hcl, rfl⟩
-      have hd_tp : polyDeg (linTupleProd vs L) ≤ r := by
-        simpa [hvs_len] using polyDeg_linTupleProd_le (p := p) vs L
-      let d_tp := pcDeriv_axiom_mem hforb_mem
-      obtain ⟨d_mul, hd_mul, hs_mul⟩ := pcDeriv_mul_poly (linRowPoly con rhs) d_tp
-      refine ⟨d_mul, ?_, ?_⟩
-      · have h1 : d_tp.maxDeg = polyDeg (linTupleProd vs L) := rfl
-        omega
-      · have h1 : d_tp.totalSize = polySize (linTupleProd vs L) := rfl
-        have h2 := polySize_linTupleProd_le vs L
-        have hm1 : polySize (linRowPoly con rhs) + 1 ≤ r * p + 2 := by omega
-        have hd1 : polyDeg (linRowPoly con rhs) + 2 ≤ 3 := by omega
-        have hs1 : polySize (linTupleProd vs L) + 1 ≤ 2 := by omega
-        have ht1 : (polySize (linRowPoly con rhs) + 1) * (d_tp.totalSize +
-            (polyDeg (linRowPoly con rhs) + 2) * (polySize (linTupleProd vs L) + 1)) ≤
-            (r * p + 2) * (1 + 3 * 2) :=
-          Nat.mul_le_mul hm1 (Nat.add_le_add (by omega) (Nat.mul_le_mul hd1 hs1))
-        have ht2 : (polySize (linRowPoly con rhs) + 1) * (polySize (linRowPoly con rhs) + 1) *
-            (polySize (linTupleProd vs L) + 1) ≤ (r * p + 2) * (r * p + 2) * 2 :=
-          Nat.mul_le_mul (Nat.mul_le_mul hm1 hm1) hs1
-        have hsum : (r * p + 2) * (1 + 3 * 2) + (r * p + 2) * (r * p + 2) * 2 ≤
-            (r * p + 2) * (2 * r * p + 12) := by nlinarith
-        have hdm : d_mul.totalSize ≤ (r * p + 2) * (2 * r * p + 12) :=
-          le_trans hs_mul (le_trans (Nat.add_le_add ht1 ht2) hsum)
-        dsimp only [tupleBound]
-        omega
-  -- Sum `linRowPoly con rhs * linTupleProd vs L` over `L ∈ allListFinTuples p r` to get `linRowPoly * linSProd vs`.
-  have hsum_tuples : ∀ ls : List (List (Fin p)), (∀ L ∈ ls, L.length = r) →
-      ∃ d : PCDeriv axioms (linRowPoly con rhs * (ls.map (linTupleProd vs)).sum),
-        d.maxDeg ≤ k + 2 ∧ d.totalSize ≤ ls.length * (tupleBound + (ls.length + 1) * (r * p + 1)) := by
-    intro ls hls
-    induction ls with
-    | nil =>
-        let dz : PCDeriv axioms (linRowPoly con rhs * (([] : List (List (Fin p))).map (linTupleProd vs)).sum) :=
-          { steps := (pcDeriv_zero axioms).steps,
-            last_eq := by simp only [List.map_nil, List.sum_nil, mul_zero]; exact (pcDeriv_zero axioms).last_eq,
-            maxDeg := 0, deg_le := (pcDeriv_zero axioms).deg_le,
-            totalSize := 0, size_le := (pcDeriv_zero axioms).size_le }
-        exact ⟨dz, Nat.zero_le _, Nat.zero_le _⟩
-    | cons L rest ih =>
-        obtain ⟨d_hd, hd_hd, hs_hd⟩ := htuple L (hls L List.mem_cons_self)
-        obtain ⟨d_tl, hd_tl, hs_tl⟩ := ih (fun L' hL' => hls L' (List.mem_cons_of_mem L hL'))
-        let d_add := pcDeriv_add d_hd d_tl
-        have hEq : linRowPoly con rhs * ((L :: rest).map (linTupleProd vs)).sum =
-            linRowPoly con rhs * linTupleProd vs L +
-            linRowPoly con rhs * (rest.map (linTupleProd vs)).sum := by
-          rw [List.map_cons, List.sum_cons, mul_add]
-        have hsz1 : polySize (linRowPoly con rhs * linTupleProd vs L) ≤ r * p + 1 :=
-          le_trans (polySize_mul_le _ _) (by nlinarith [polySize_linTupleProd_le vs L])
-        have hsz2 : polySize (linRowPoly con rhs * (rest.map (linTupleProd vs)).sum) ≤
-            rest.length * (r * p + 1) := by
-          have hs_rest_poly : polySize (rest.map (linTupleProd vs)).sum ≤ rest.length := by
-            have hgen_r : ∀ rs : List (List (Fin p)),
-                polySize (rs.map (linTupleProd vs)).sum ≤ rs.length := by
-              intro rs; induction rs with
-              | nil => simp [polySize]
-              | cons X Xs ihX =>
-                  rw [List.map_cons, List.sum_cons, List.length_cons]
-                  exact le_trans (polySize_add_le _ _)
-                    (le_trans (Nat.add_le_add (polySize_linTupleProd_le vs X) ihX) (by rw [Nat.add_comm]))
-            exact hgen_r rest
-          exact le_trans (polySize_mul_le _ _) (by nlinarith)
-        let d_res : PCDeriv axioms (linRowPoly con rhs * ((L :: rest).map (linTupleProd vs)).sum) :=
-          { steps := d_add.steps,
-            last_eq := by rw [hEq]; exact d_add.last_eq,
-            maxDeg := d_add.maxDeg, deg_le := d_add.deg_le,
-            totalSize := d_add.totalSize, size_le := d_add.size_le }
-        refine ⟨d_res, ?_, ?_⟩
-        · have h0 : d_res.maxDeg = d_add.maxDeg := rfl
-          have h1 : d_add.maxDeg = max d_hd.maxDeg d_tl.maxDeg := rfl
-          omega
-        · have h0 : d_res.totalSize = d_add.totalSize := rfl
-          have h1 : d_add.totalSize = d_hd.totalSize + d_tl.totalSize +
-              (polySize (linRowPoly con rhs * linTupleProd vs L) +
-                polySize (linRowPoly con rhs * (rest.map (linTupleProd vs)).sum)) := rfl
-          rw [List.length_cons]
-          nlinarith
-  obtain ⟨d_S0, hd_S0, hs_S0⟩ := hsum_tuples (allListFinTuples p vs.length)
-    (fun L hL => by rw [← hvs_len]; exact allListFinTuples_len vs.length L hL)
+  obtain ⟨d_S0, hd_S0, hs_S0⟩ :=
+    pcDeriv_linRowPoly_sum_tuples hp I con hcon r hr rhs hrel hrow_deg hrow_sz
+      (allListFinTuples p vs.length)
+      (fun L hL => by rw [← hvs_len]; exact allListFinTuples_len vs.length L hL)
   have hlen_tu : (allListFinTuples p vs.length).length = p ^ r := by
     rw [allListFinTuples_length, hvs_len]
   rw [hlen_tu] at hs_S0
@@ -1775,182 +2201,14 @@ private theorem pcDeriv_linRowPoly {p k n : Nat} (hp : Nat.Prime p)
       last_eq := by rw [← allListFinTuples_sum_eq vs]; exact d_S0.last_eq,
       maxDeg := d_S0.maxDeg, deg_le := d_S0.deg_le,
       totalSize := d_S0.totalSize, size_le := d_S0.size_le }
-  have hd_S : d_S.maxDeg ≤ k + 2 := hd_S0
-  have hs_S : d_S.totalSize ≤ p ^ r * (tupleBound + (p ^ r + 1) * (r * p + 1)) := hs_S0
-  -- Derive `linSProd ws - 1` by induction on `ws`:
-  -- `linSProd (v :: ws) - 1 = linDomSum v * linSProd ws + (linSProd ws - 1)`.
-  have hS_sub : ∀ ws : List (Fin n), ws.length ≤ r →
-      ∃ d : PCDeriv axioms (linSProd ws - 1),
-        d.maxDeg ≤ max p (r + 1) ∧
-        d.totalSize ≤ ws.length * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2))) := by
-    intro ws hws
-    induction ws with
-    | nil =>
-        have h0 : linSProd (p := p) ([] : List (Fin n)) - 1 = 0 := by simp [linSProd]
-        let dz : PCDeriv axioms (linSProd (p := p) ([] : List (Fin n)) - 1) :=
-          { steps := (pcDeriv_zero axioms).steps,
-            last_eq := by rw [h0]; exact (pcDeriv_zero axioms).last_eq,
-            maxDeg := 0, deg_le := (pcDeriv_zero axioms).deg_le,
-            totalSize := 0, size_le := (pcDeriv_zero axioms).size_le }
-        exact ⟨dz, Nat.zero_le _, Nat.zero_le _⟩
-    | cons v ws' ih =>
-        obtain ⟨d_tl, hd_tl, hs_tl⟩ := ih (by rw [List.length_cons] at hws; omega)
-        obtain ⟨d_dom, hd_dom, hs_dom⟩ := pcDeriv_linDomSum hp I v
-        obtain ⟨d_mul, hd_mul, hs_mul⟩ := pcDeriv_mul_poly (linSProd ws') d_dom
-        let d_add := pcDeriv_add d_mul d_tl
-        have hEq : linSProd (p := p) (v :: ws') - 1 =
-            linSProd (p := p) ws' * linDomSum (p := p) v + (linSProd (p := p) ws' - 1) := by
-          dsimp only [linSProd, linDomSum]; ring
-        have hd_dom_p : polyDeg (linDomSum (p := p) v) ≤ 1 := by
-          dsimp only [linDomSum, polyDeg]; rw [sub_eq_add_neg]
-          refine le_trans (MvPolynomial.totalDegree_add _ _)
-            (max_le (polyDeg_linDomSumPrefix_le ‹_› v _) ?_)
-          rw [show -(1 : MvPolynomial (Fin (n * p)) (ZMod p)) = MvPolynomial.C (-1) from by
-              rw [map_neg, map_one], MvPolynomial.totalDegree_C]
-          exact Nat.zero_le 1
-        have hsz_dom_p : polySize (linDomSum (p := p) v) ≤ p + 1 := by
-          dsimp only [linDomSum]; rw [sub_eq_add_neg]
-          refine le_trans (polySize_add_le _ _) (Nat.add_le_add ?_ ?_)
-          · simpa [List.length_finRange] using polySize_linDomSumPrefix_le (p := p) v (List.finRange p)
-          · rw [polySize_neg]; exact polySize_C_le _
-        have hws_lt : ws'.length ≤ r := by rw [List.length_cons] at hws; omega
-        have hdeg_S : polyDeg (linSProd ws' : MvPolynomial (Fin (n * p)) (ZMod p)) ≤ r :=
-          le_trans (polyDeg_linSProd_le ‹_› ws') hws_lt
-        have hsz_S : polySize (linSProd ws' : MvPolynomial (Fin (n * p)) (ZMod p)) ≤ p ^ r :=
-          le_trans (polySize_linSProd_le ws') (Nat.pow_le_pow_right hp.pos hws_lt)
-        have hsz_t1 : polySize (linSProd ws' * linDomSum v) ≤ p ^ r * (p + 1) :=
-          le_trans (polySize_mul_le _ _) (Nat.mul_le_mul hsz_S hsz_dom_p)
-        have hsz_t2 : polySize (linSProd ws' - 1 : MvPolynomial (Fin (n * p)) (ZMod p)) ≤ p ^ r + 1 := by
-          rw [sub_eq_add_neg]
-          exact le_trans (polySize_add_le _ _) (Nat.add_le_add hsz_S (by rw [polySize_neg]; exact polySize_C_le _))
-        let d_res : PCDeriv axioms (linSProd (v :: ws') - 1) :=
-          { steps := d_add.steps,
-            last_eq := by rw [hEq]; exact d_add.last_eq,
-            maxDeg := d_add.maxDeg, deg_le := d_add.deg_le,
-            totalSize := d_add.totalSize, size_le := d_add.size_le }
-        refine ⟨d_res, ?_, ?_⟩
-        · have h0 : d_res.maxDeg = d_add.maxDeg := rfl
-          have h1 : d_add.maxDeg = max d_mul.maxDeg d_tl.maxDeg := rfl
-          omega
-        · have h0 : d_res.totalSize = d_add.totalSize := rfl
-          have h1 : d_add.totalSize = d_mul.totalSize + d_tl.totalSize +
-              (polySize (linSProd ws' * linDomSum v) + polySize (linSProd ws' - 1)) := rfl
-          have hdm : d_mul.totalSize ≤ (p ^ r + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p +
-              (r + 2) * (p + 2)) + (p ^ r + 1) * (p ^ r + 1) * (p + 2) := by
-            have hm1 : polySize (linSProd (p := p) ws' : MvPolynomial (Fin (n * p)) (ZMod p)) + 1 ≤
-                p ^ r + 1 := by omega
-            have hd1 : polyDeg (linSProd (p := p) ws' : MvPolynomial (Fin (n * p)) (ZMod p)) + 2 ≤
-                r + 2 := by omega
-            have hs1 : polySize (linDomSum (p := p) v) + 1 ≤ p + 2 := by omega
-            have ht1 : (polySize (linSProd (p := p) ws' : MvPolynomial (Fin (n * p)) (ZMod p)) + 1) *
-                  (d_dom.totalSize + (polyDeg (linSProd (p := p) ws' : MvPolynomial (Fin (n * p)) (ZMod p)) + 2) *
-                    (polySize (linDomSum (p := p) v) + 1)) ≤
-                (p ^ r + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2)) :=
-              Nat.mul_le_mul hm1 (Nat.add_le_add hs_dom (Nat.mul_le_mul hd1 hs1))
-            have ht2 : (polySize (linSProd (p := p) ws' : MvPolynomial (Fin (n * p)) (ZMod p)) + 1) *
-                  (polySize (linSProd (p := p) ws' : MvPolynomial (Fin (n * p)) (ZMod p)) + 1) *
-                  (polySize (linDomSum (p := p) v) + 1) ≤
-                (p ^ r + 1) * (p ^ r + 1) * (p + 2) :=
-              Nat.mul_le_mul (Nat.mul_le_mul hm1 hm1) hs1
-            exact le_trans hs_mul (Nat.add_le_add ht1 ht2)
-          have hpow28 : 2 ^ p ≤ 8 ^ (p + 2) := by
-            have h := Nat.pow_le_pow_left (by decide : 2 ≤ 8) p
-            exact le_trans h (Nat.pow_le_pow_right (by decide : 1 ≤ 8) (by omega))
-          have h8p : 8 ^ (p + 1) ≤ 8 ^ (p + 2) := Nat.pow_le_pow_right (by decide : 1 ≤ 8) (by omega)
-          have h8_pos : 1 ≤ 8 ^ (p + 2) := Nat.one_le_pow _ _ (by decide)
-          have hpr1 : p ^ r + 1 ≤ p ^ r + 2 := by omega
-          have h_8sq : 8 ^ 2 ≤ 8 ^ (p + 2) := Nat.pow_le_pow_right (by decide) (by omega)
-          have hp2_8 : p + 2 ≤ 8 ^ (p + 2) := by
-            suffices h : ∀ m : Nat, m + 2 ≤ 8 ^ (m + 2) from h p
-            intro m; induction m with
-            | zero => decide
-            | succ m ihm => rw [Nat.pow_succ']; omega
-          have h_part1 : (p ^ r + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2)) +
-              (p ^ r * (p + 1) + (p ^ r + 1)) ≤
-              (p + 20) * (r + 2) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)) := by
-            have ha : (p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2) ≤
-                (p + 20) * 8 ^ (p + 2) + 8 ^ (p + 2) + (r + 2) * 8 ^ (p + 2) :=
-              Nat.add_le_add (Nat.add_le_add (Nat.mul_le_mul_left _ h8p) hpow28)
-                (Nat.mul_le_mul_left _ hp2_8)
-            have h1_pr2 : 1 ≤ p ^ r + 2 := by omega
-            have hA : (p ^ r + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2)) ≤
-                (p ^ r + 2) * ((p + 20 + 1 + (r + 2)) * 8 ^ (p + 2)) := by
-              calc (p ^ r + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2))
-                  ≤ (p ^ r + 2) * ((p + 20) * 8 ^ (p + 2) + 8 ^ (p + 2) + (r + 2) * 8 ^ (p + 2)) :=
-                    Nat.mul_le_mul hpr1 ha
-                _ = (p ^ r + 2) * ((p + 20 + 1 + (r + 2)) * 8 ^ (p + 2)) := by ring
-            have hB : (p ^ r + 2) * ((p + 20 + 1 + (r + 2)) * 8 ^ (p + 2)) +
-                (p ^ r * (p + 1) + (p ^ r + 1)) ≤
-                (p ^ r + 2) * (2 * (p + 20) * (r + 2) * 8 ^ (p + 2)) := by
-              have hpr_bd : p ^ r * (p + 1) + (p ^ r + 1) ≤ (p ^ r + 2) * (p + 2) := by nlinarith
-              have hlin : (p + 20 + 1 + (r + 2)) * 8 ^ (p + 2) + (p + 2) ≤
-                  2 * (p + 20) * (r + 2) * 8 ^ (p + 2) := by
-                have h23 : p + 20 + 1 + (r + 2) + 1 ≤ 2 * (p + 20) * (r + 2) := by nlinarith
-                calc (p + 20 + 1 + (r + 2)) * 8 ^ (p + 2) + (p + 2)
-                    ≤ (p + 20 + 1 + (r + 2)) * 8 ^ (p + 2) + 8 ^ (p + 2) := Nat.add_le_add_left hp2_8 _
-                  _ = (p + 20 + 1 + (r + 2) + 1) * 8 ^ (p + 2) := by ring
-                  _ ≤ (2 * (p + 20) * (r + 2)) * 8 ^ (p + 2) := Nat.mul_le_mul_right _ h23
-              calc (p ^ r + 2) * ((p + 20 + 1 + (r + 2)) * 8 ^ (p + 2)) +
-                    (p ^ r * (p + 1) + (p ^ r + 1))
-                  ≤ (p ^ r + 2) * ((p + 20 + 1 + (r + 2)) * 8 ^ (p + 2)) + (p ^ r + 2) * (p + 2) :=
-                    Nat.add_le_add_left hpr_bd _
-                _ = (p ^ r + 2) * ((p + 20 + 1 + (r + 2)) * 8 ^ (p + 2) + (p + 2)) := by ring
-                _ ≤ (p ^ r + 2) * (2 * (p + 20) * (r + 2) * 8 ^ (p + 2)) :=
-                    Nat.mul_le_mul_left _ hlin
-            have hC : 2 * (p + 20) * (r + 2) ≤ (p + 20) * (r + 2) * (p ^ r + 2) := by
-              calc 2 * (p + 20) * (r + 2) = (p + 20) * (r + 2) * 2 := by ring
-                _ ≤ (p + 20) * (r + 2) * (p ^ r + 2) := by
-                    exact Nat.mul_le_mul_left _ (by have := Nat.one_le_pow r p hp.pos; omega)
-            calc (p ^ r + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2)) +
-                  (p ^ r * (p + 1) + (p ^ r + 1))
-                ≤ (p ^ r + 2) * (2 * (p + 20) * (r + 2) * 8 ^ (p + 2)) := le_trans (Nat.add_le_add_right hA _) hB
-              _ ≤ (p ^ r + 2) * ((p + 20) * (r + 2) * (p ^ r + 2) * 8 ^ (p + 2)) :=
-                  Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ hC)
-              _ = (p + 20) * (r + 2) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)) := by ring
-          have h_part2 : (p ^ r + 1) * (p ^ r + 1) * (p + 2) ≤
-              (p + 20) * (r + 2) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)) := by
-            have h1_pr : 1 ≤ (p + 20) * (r + 2) := by nlinarith
-            calc (p ^ r + 1) * (p ^ r + 1) * (p + 2)
-                ≤ (p ^ r + 2) * (p ^ r + 2) * 8 ^ (p + 2) :=
-                  Nat.mul_le_mul (Nat.mul_le_mul hpr1 hpr1) hp2_8
-              _ = 1 * (8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2))) := by ring
-              _ ≤ ((p + 20) * (r + 2)) * (8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2))) :=
-                  Nat.mul_le_mul_right _ h1_pr
-              _ = (p + 20) * (r + 2) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)) := by ring
-          have h_step_le : d_mul.totalSize +
-                (polySize (linSProd (p := p) ws' * linDomSum (p := p) v) +
-                  polySize (linSProd (p := p) ws' - 1)) ≤
-              2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)) := by
-            calc d_mul.totalSize +
-                  (polySize (linSProd (p := p) ws' * linDomSum (p := p) v) +
-                    polySize (linSProd (p := p) ws' - 1))
-                ≤ ((p ^ r + 1) * ((p + 20) * 8 ^ (p + 1) + 2 ^ p + (r + 2) * (p + 2)) +
-                      (p ^ r * (p + 1) + (p ^ r + 1))) +
-                    (p ^ r + 1) * (p ^ r + 1) * (p + 2) := by omega
-              _ ≤ (p + 20) * (r + 2) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)) +
-                    (p + 20) * (r + 2) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)) :=
-                  Nat.add_le_add h_part1 h_part2
-              _ = 2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)) := by ring
-          rw [List.length_cons, Nat.succ_mul]
-          calc d_res.totalSize
-              = d_mul.totalSize + d_tl.totalSize +
-                  (polySize (linSProd (p := p) ws' * linDomSum (p := p) v) +
-                    polySize (linSProd (p := p) ws' - 1)) := by rw [h0, h1]
-            _ = d_tl.totalSize + (d_mul.totalSize +
-                  (polySize (linSProd (p := p) ws' * linDomSum (p := p) v) +
-                    polySize (linSProd (p := p) ws' - 1))) := by ring
-            _ ≤ ws'.length * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2))) +
-                  2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)) :=
-                Nat.add_le_add hs_tl h_step_le
-  obtain ⟨d_Ssub, hd_Ssub, hs_Ssub⟩ := hS_sub vs (by omega)
+  obtain ⟨d_Ssub, hd_Ssub, hs_Ssub⟩ := pcDeriv_linSProd_sub_one hp I r vs (by omega)
   obtain ⟨d_negS, hd_negS, hs_negS⟩ := pcDeriv_mul_poly (-linRowPoly con rhs) d_Ssub
   let d_fin := pcDeriv_add d_S d_negS
   have hId_fin : linRowPoly con rhs * linSProd vs + (-linRowPoly con rhs) * (linSProd vs - 1) =
-      linRowPoly con rhs := by ring
-  have hdeg_negR : polyDeg (-linRowPoly con rhs) ≤ 1 := by
-    rw [polyDeg_neg]; exact hrow_deg
-  have hsz_negR : polySize (-linRowPoly con rhs) ≤ r * p + 1 := by
-    rw [polySize_neg]; exact hrow_sz
+      linRowPoly con rhs := by
+    rw [neg_mul, mul_sub, mul_one, ← sub_eq_add_neg, sub_sub_cancel]
+  have hdeg_negR : polyDeg (-linRowPoly con rhs) ≤ 1 := by rw [polyDeg_neg]; exact hrow_deg
+  have hsz_negR : polySize (-linRowPoly con rhs) ≤ r * p + 1 := by rw [polySize_neg]; exact hrow_sz
   have hdeg_Ssub : polyDeg (linSProd (p := p) vs - 1) ≤ r := by
     have hs := polyDeg_linSProd_le ‹_› vs
     rw [hvs_len] at hs
@@ -1974,317 +2232,25 @@ private theorem pcDeriv_linRowPoly {p k n : Nat} (hp : Nat.Prime p)
       maxDeg := d_fin.maxDeg, deg_le := d_fin.deg_le,
       totalSize := d_fin.totalSize, size_le := d_fin.size_le }
   refine ⟨d_res, ?_, ?_⟩
-  · have h0 : d_res.maxDeg = d_fin.maxDeg := rfl
-    have h1 : d_fin.maxDeg = max d_S.maxDeg d_negS.maxDeg := rfl
-    omega
-  · have h0 : d_res.totalSize = d_fin.totalSize := rfl
-    have h1 : d_fin.totalSize = d_S.totalSize + d_negS.totalSize +
+  · have h0 : d_res.maxDeg = max d_S0.maxDeg d_negS.maxDeg := rfl
+    rw [h0]
+    exact max_le (le_trans hd_S0 (le_max_right _ _)) (by omega)
+  · have h0 : d_res.totalSize = d_S0.totalSize + d_negS.totalSize +
         (polySize (linRowPoly con rhs * linSProd vs) +
           polySize ((-linRowPoly con rhs) * (linSProd vs - 1))) := rfl
-    have hr_2k : r ≤ 2 ^ k := le_trans hr Nat.lt_two_pow_self.le
-    have hpr_pk : p ^ r ≤ p ^ k := Nat.pow_le_pow_right hp.pos hr
-    have hk_pow : (2 ^ k) * (p ^ k) ≤ (4 * p + 8) ^ k := by
-      have hle : 2 * p ≤ 4 * p + 8 := by omega
-      simpa [Nat.mul_pow] using Nat.pow_le_pow_left hle k
-    have h4p8 : (4 * p + 8) ^ (2 * k + 8) =
-        (4 * p + 8) ^ 6 * (4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) := by
-      rw [Nat.add_comm (2 * k) 8, Nat.pow_add, Nat.two_mul, Nat.pow_add,
-        show (8 : Nat) = 6 + 2 from rfl, Nat.pow_add]
-    have hbase : 16 ^ 6 ≤ (4 * p + 8) ^ 6 := Nat.pow_le_pow_left (by omega) 6
-    have hpow_1 : 1 ≤ (4 * p + 8) ^ k := Nat.one_le_pow _ _ (by omega)
-    have h8_pos : 1 ≤ 8 ^ (p + 2) := Nat.one_le_pow _ _ (by decide)
-    have h2k_2 : 2 ^ (2 * k) = 2 ^ k * 2 ^ k := by rw [Nat.two_mul, Nat.pow_add]
-    have h1_2k : 1 ≤ 2 ^ k := Nat.one_le_pow _ _ (by decide)
-    have hper_le : perStep ≤ 2 * 2 ^ k * (4 * p + 8) ^ 2 := by
-      have hsq : (4 * p + 8) ^ 2 = 16 * (p * p) + 64 * p + 64 := by ring
-      have ha_sub : 2 * (p * p) ≤ 16 * (p * p) := Nat.mul_le_mul_right _ (by decide)
-      have ha : 2 * p * p + 20 * p + 35 ≤ (4 * p + 8) ^ 2 := by
-        rw [hsq, show 2 * p * p + 20 * p + 35 = 2 * (p * p) + 20 * p + 35 by ring]
-        omega
-      have hb : 3 * p + 5 ≤ (4 * p + 8) ^ 2 := by rw [hsq]; omega
-      have hca : 2 * p * p + 20 * p + 35 ≤ 2 ^ k * (4 * p + 8) ^ 2 := by
-        calc 2 * p * p + 20 * p + 35 ≤ (4 * p + 8) ^ 2 := ha
-          _ = 1 * (4 * p + 8) ^ 2 := (one_mul _).symm
-          _ ≤ 2 ^ k * (4 * p + 8) ^ 2 := Nat.mul_le_mul_right _ h1_2k
-      have hcb : (3 * p + 5) * r ≤ 2 ^ k * (4 * p + 8) ^ 2 := by
-        calc (3 * p + 5) * r ≤ (4 * p + 8) ^ 2 * 2 ^ k := Nat.mul_le_mul hb hr_2k
-          _ = 2 ^ k * (4 * p + 8) ^ 2 := mul_comm _ _
-      dsimp only [perStep]
-      calc 2 * p * p + 20 * p + 3 * r * p + 5 * r + 35
-          = (2 * p * p + 20 * p + 35) + (3 * p + 5) * r := by ring
-        _ ≤ 2 ^ k * (4 * p + 8) ^ 2 + 2 ^ k * (4 * p + 8) ^ 2 := Nat.add_le_add hca hcb
-        _ = 2 * 2 ^ k * (4 * p + 8) ^ 2 := by ring
-    have htup_le : tupleBound ≤ 3 * 2 ^ (2 * k) * (4 * p + 8) ^ 2 := by
-      have ha : r * perStep ≤ 2 * 2 ^ (2 * k) * (4 * p + 8) ^ 2 := by
-        calc r * perStep ≤ 2 ^ k * (2 * 2 ^ k * (4 * p + 8) ^ 2) := Nat.mul_le_mul hr_2k hper_le
-          _ = 2 * (2 ^ k * 2 ^ k) * (4 * p + 8) ^ 2 := by ring
-          _ = 2 * 2 ^ (2 * k) * (4 * p + 8) ^ 2 := by rw [← h2k_2]
-      have hb1 : r * p + 2 ≤ 2 ^ k * (4 * p + 8) := by
-        calc r * p + 2 ≤ 2 ^ k * p + 2 ^ k * 2 := Nat.add_le_add (Nat.mul_le_mul_right p hr_2k) (by omega)
-          _ = 2 ^ k * (p + 2) := by ring
-          _ ≤ 2 ^ k * (4 * p + 8) := Nat.mul_le_mul_left _ (by omega)
-      have hb2 : 2 * r * p + 12 ≤ 2 ^ k * (4 * p + 8) := by
-        calc 2 * r * p + 12 ≤ 2 ^ k * (2 * p) + 2 ^ k * 12 := by
-              have h2r : 2 * r * p = r * (2 * p) := by ring
-              rw [h2r]; exact Nat.add_le_add (Nat.mul_le_mul_right _ hr_2k) (by omega)
-          _ = 2 ^ k * (2 * p + 12) := by ring
-          _ ≤ 2 ^ k * (4 * p + 8) := Nat.mul_le_mul_left _ (by omega)
-      have hb : (r * p + 2) * (2 * r * p + 12) ≤ 2 ^ (2 * k) * (4 * p + 8) ^ 2 := by
-        calc (r * p + 2) * (2 * r * p + 12)
-            ≤ (2 ^ k * (4 * p + 8)) * (2 ^ k * (4 * p + 8)) := Nat.mul_le_mul hb1 hb2
-          _ = 2 ^ (2 * k) * (4 * p + 8) ^ 2 := by rw [h2k_2]; ring
-      dsimp only [tupleBound]
-      calc r * perStep + (r * p + 2) * (2 * r * p + 12)
-          ≤ 2 * 2 ^ (2 * k) * (4 * p + 8) ^ 2 + 2 ^ (2 * k) * (4 * p + 8) ^ 2 :=
-            Nat.add_le_add ha hb
-        _ = 3 * 2 ^ (2 * k) * (4 * p + 8) ^ 2 := by ring
-    have h23k_p : 2 ^ (2 * k) * p ^ k ≤ (4 * p + 8) ^ k * (4 * p + 8) ^ k := by
-      have h1 : 2 ^ (2 * k) ≤ 4 ^ k := by
-        rw [Nat.pow_mul 2 2 k]
-      have h4 : 4 ^ k * p ^ k ≤ (4 * p + 8) ^ k := by
-        simpa [Nat.mul_pow] using Nat.pow_le_pow_left (by omega : 4 * p ≤ 4 * p + 8) k
-      calc 2 ^ (2 * k) * p ^ k ≤ 4 ^ k * p ^ k := Nat.mul_le_mul_right _ h1
-        _ ≤ (4 * p + 8) ^ k := h4
-        _ = 1 * (4 * p + 8) ^ k := (one_mul _).symm
-        _ ≤ (4 * p + 8) ^ k * (4 * p + 8) ^ k := Nat.mul_le_mul_right _ hpow_1
-    have hsq_p : 2 ^ (2 * k) * (p ^ k * p ^ k) ≤ (4 * p + 8) ^ k * (4 * p + 8) ^ k := by
-      have h1 : 2 ^ (2 * k) * (p ^ k * p ^ k) = (2 ^ k * p ^ k) * (2 ^ k * p ^ k) := by
-        rw [h2k_2]; ring
-      rw [h1]
-      exact Nat.mul_le_mul hk_pow hk_pow
-    have hpb : p + 20 ≤ 10 * (4 * p + 8) := by omega
-    have hds_le : d_S.totalSize ≤ 5 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) := by
-      have hA : p ^ r * tupleBound ≤ 3 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) := by
-        calc p ^ r * tupleBound ≤ p ^ k * (3 * 2 ^ (2 * k) * (4 * p + 8) ^ 2) := Nat.mul_le_mul hpr_pk htup_le
-          _ = 3 * ((4 * p + 8) ^ 2 * (2 ^ (2 * k) * p ^ k)) := by ring
-          _ ≤ 3 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) :=
-              Nat.mul_le_mul_left 3 (Nat.mul_le_mul_left _ h23k_p)
-      have hB : p ^ r * ((p ^ r + 1) * (r * p + 1)) ≤
-          2 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) := by
-        have h48_ge1 : 1 ≤ 4 * p + 8 := by omega
-        have hrp : r * p + 1 ≤ 2 ^ k * (4 * p + 8) ^ 2 := by
-          have hrp0 : r * p + 1 ≤ 2 ^ k * (4 * p + 8) := by
-            calc r * p + 1 ≤ 2 ^ k * p + 2 ^ k * 8 := Nat.add_le_add (Nat.mul_le_mul_right p hr_2k) (by omega)
-              _ ≤ 2 ^ k * (4 * p + 8) := by rw [← Nat.mul_add]; exact Nat.mul_le_mul_left _ (by omega)
-          calc r * p + 1 ≤ 2 ^ k * (4 * p + 8) := hrp0
-            _ ≤ 2 ^ k * (4 * p + 8) * (4 * p + 8) := Nat.le_mul_of_pos_right _ h48_ge1
-            _ = 2 ^ k * (4 * p + 8) ^ 2 := by ring
-        have hpk2 : 1 ≤ p ^ k := Nat.one_le_pow _ _ hp.pos
-        have hpr2 : p ^ r + 1 ≤ 2 * p ^ k := by omega
-        calc p ^ r * ((p ^ r + 1) * (r * p + 1))
-            ≤ p ^ k * ((2 * p ^ k) * (2 ^ k * (4 * p + 8) ^ 2)) :=
-              Nat.mul_le_mul hpr_pk (Nat.mul_le_mul hpr2 hrp)
-          _ = 2 * ((4 * p + 8) ^ 2 * (2 ^ k * (p ^ k * p ^ k))) := by ring
-          _ ≤ 2 * ((4 * p + 8) ^ 2 * (2 ^ (2 * k) * (p ^ k * p ^ k))) := by
-              have h1k : 2 ^ k ≤ 2 ^ (2 * k) := Nat.pow_le_pow_right (by decide) (by omega)
-              exact Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _ (Nat.mul_le_mul_right _ h1k))
-          _ ≤ 2 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) :=
-              Nat.mul_le_mul_left 2 (Nat.mul_le_mul_left _ hsq_p)
-      calc d_S.totalSize ≤ p ^ r * (tupleBound + (p ^ r + 1) * (r * p + 1)) := hs_S
-        _ = p ^ r * tupleBound + p ^ r * ((p ^ r + 1) * (r * p + 1)) := by ring
-        _ ≤ _ := by omega
-    have hdneg_le : d_negS.totalSize ≤
-        1200 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-      have h_sub1 : (r + 2) * (p + 20) ≤ 3 * 10 * 2 ^ k * (4 * p + 8) := by
-        have hr2 : r + 2 ≤ 3 * 2 ^ k := by omega
-        calc (r + 2) * (p + 20) ≤ (3 * 2 ^ k) * (10 * (4 * p + 8)) := Nat.mul_le_mul hr2 hpb
-          _ = 3 * 10 * 2 ^ k * (4 * p + 8) := by ring
-      have h_sub2 : r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2))) ≤
-          540 * 2 ^ (2 * k) * (4 * p + 8) * (p ^ k * p ^ k) * 8 ^ (p + 2) := by
-        have hpr2 : p ^ r + 2 ≤ 3 * p ^ k := by have := Nat.one_le_pow r p hp.pos; omega
-        have hpr2_sq : (p ^ r + 2) * (p ^ r + 2) ≤ 9 * (p ^ k * p ^ k) := by
-          calc (p ^ r + 2) * (p ^ r + 2) ≤ (3 * p ^ k) * (3 * p ^ k) := Nat.mul_le_mul hpr2 hpr2
-            _ = 9 * (p ^ k * p ^ k) := by ring
-        calc r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)))
-            ≤ 2 ^ k * (2 * (3 * 10 * 2 ^ k * (4 * p + 8)) * 8 ^ (p + 2) * (9 * (p ^ k * p ^ k))) := by
-              have h_sub1' : 2 * (r + 2) * (p + 20) ≤ 2 * (3 * 10 * 2 ^ k * (4 * p + 8)) := by
-                rw [mul_assoc]; exact Nat.mul_le_mul_left 2 h_sub1
-              exact Nat.mul_le_mul hr_2k (Nat.mul_le_mul
-                (Nat.mul_le_mul_right _ h_sub1') hpr2_sq)
-          _ = 540 * (2 ^ k * 2 ^ k) * (4 * p + 8) * (p ^ k * p ^ k) * 8 ^ (p + 2) := by ring
-          _ = 540 * 2 ^ (2 * k) * (4 * p + 8) * (p ^ k * p ^ k) * 8 ^ (p + 2) := by rw [← h2k_2]
-      have hrp_sz : r * p + 1 + 1 ≤ 2 * 2 ^ k * (4 * p + 8) := by
-        calc r * p + 1 + 1 = r * p + 2 := by ring
-          _ ≤ 2 ^ k * p + 2 ^ k * 2 :=
-            Nat.add_le_add (Nat.mul_le_mul_right p hr_2k) (by have := h1_2k; omega)
-          _ = 2 ^ k * (p + 2) := by ring
-          _ ≤ 2 ^ k * (2 * (4 * p + 8)) := Nat.mul_le_mul_left _ (by omega)
-          _ = 2 * 2 ^ k * (4 * p + 8) := by ring
-      have h_sub3 : (r * p + 1 + 1) * (r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2))) +
-            (1 + 2) * (p ^ r + 2)) +
-          (r * p + 1 + 1) * (r * p + 1 + 1) * (p ^ r + 2) ≤
-          1200 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-        have hpr2 : p ^ r + 2 ≤ 3 * p ^ k := by have := Nat.one_le_pow r p hp.pos; omega
-        have h48_ge : 16 ≤ 4 * p + 8 := by omega
-        have hterm1 : (r * p + 1 + 1) * (r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2)))) ≤
-            1100 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-          calc (r * p + 1 + 1) * (r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2))))
-              ≤ (2 * 2 ^ k * (4 * p + 8)) * (540 * 2 ^ (2 * k) * (4 * p + 8) * (p ^ k * p ^ k) * 8 ^ (p + 2)) :=
-                Nat.mul_le_mul hrp_sz h_sub2
-            _ = 1080 * ((4 * p + 8) ^ 2 * (2 ^ (3 * k) * (p ^ k * p ^ k)) * 8 ^ (p + 2)) := by
-                rw [show 2 * 2 ^ k * (4 * p + 8) * (540 * 2 ^ (2 * k) * (4 * p + 8) * (p ^ k * p ^ k) * 8 ^ (p + 2)) =
-                  1080 * ((4 * p + 8) ^ 2 * (2 ^ k * 2 ^ (2 * k) * (p ^ k * p ^ k)) * 8 ^ (p + 2)) by ring,
-                  ← Nat.pow_add, show k + 2 * k = 3 * k by omega]
-            _ ≤ 1080 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-                have h3k2p : 2 ^ (3 * k) * (p ^ k * p ^ k) ≤ (4 * p + 8) ^ k * (4 * p + 8) ^ k := by
-                  have h4 : 4 ^ k * p ^ k ≤ (4 * p + 8) ^ k := by
-                    simpa [Nat.mul_pow] using Nat.pow_le_pow_left (by omega : 4 * p ≤ 4 * p + 8) k
-                  have h34 : 2 ^ (3 * k) ≤ 4 ^ k * 4 ^ k := by
-                    calc 2 ^ (3 * k) ≤ 2 ^ (4 * k) := Nat.pow_le_pow_right (by decide) (by omega)
-                      _ = 4 ^ k * 4 ^ k := by
-                        rw [show 4 * k = 2 * (k + k) by omega, Nat.pow_mul]; norm_num; exact Nat.pow_add 4 k k
-                  calc 2 ^ (3 * k) * (p ^ k * p ^ k) ≤ (4 ^ k * 4 ^ k) * (p ^ k * p ^ k) :=
-                        Nat.mul_le_mul_right _ h34
-                    _ = (4 ^ k * p ^ k) * (4 ^ k * p ^ k) := by ring
-                    _ ≤ (4 * p + 8) ^ k * (4 * p + 8) ^ k := Nat.mul_le_mul h4 h4
-                exact Nat.mul_le_mul_left 1080
-                  (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ h3k2p))
-            _ ≤ 1100 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by omega
-        have hterm2 : (r * p + 1 + 1) * ((1 + 2) * (p ^ r + 2)) ≤
-            10 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-          have h1 : (r * p + 1 + 1) * ((1 + 2) * (p ^ r + 2)) ≤
-              (2 * 2 ^ k * (4 * p + 8)) * (9 * p ^ k) := Nat.mul_le_mul hrp_sz (by omega)
-          have h3 : 2 ^ k * p ^ k ≤ (4 * p + 8) ^ k * (4 * p + 8) ^ k := by
-            have h1_4k : 2 ^ k ≤ 2 ^ (2 * k) := Nat.pow_le_pow_right (by decide) (by omega)
-            exact le_trans (Nat.mul_le_mul_right _ h1_4k) h23k_p
-          have h4 : 18 * ((4 * p + 8) * (2 ^ k * p ^ k)) ≤
-              10 * (4 * p + 8) * (4 * p + 8) * (2 ^ k * p ^ k) := by
-            have h48_ge2 : 2 ≤ 4 * p + 8 := by omega
-            calc 18 * ((4 * p + 8) * (2 ^ k * p ^ k))
-                ≤ 20 * ((4 * p + 8) * (2 ^ k * p ^ k)) := Nat.mul_le_mul_right _ (by decide)
-              _ = 10 * 2 * (4 * p + 8) * (2 ^ k * p ^ k) := by ring
-              _ ≤ 10 * (4 * p + 8) * (4 * p + 8) * (2 ^ k * p ^ k) :=
-                  Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 10 h48_ge2))
-          calc (r * p + 1 + 1) * ((1 + 2) * (p ^ r + 2))
-              ≤ 18 * ((4 * p + 8) * (2 ^ k * p ^ k)) := by
-                calc _ ≤ (2 * 2 ^ k * (4 * p + 8)) * (9 * p ^ k) := h1
-                  _ = _ := by ring
-            _ ≤ 10 * (4 * p + 8) * (4 * p + 8) * (2 ^ k * p ^ k) := h4
-            _ = 10 * ((4 * p + 8) ^ 2 * (2 ^ k * p ^ k)) := by ring
-            _ ≤ 10 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 1) := by
-                rw [mul_one]; exact Nat.mul_le_mul_left 10 (Nat.mul_le_mul_left _ h3)
-            _ ≤ 10 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) :=
-                Nat.mul_le_mul_left 10 (Nat.mul_le_mul_left _ h8_pos)
-        have hterm3 : (r * p + 1 + 1) * (r * p + 1 + 1) * (p ^ r + 2) ≤
-            10 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-          have h1 : (r * p + 1 + 1) * (r * p + 1 + 1) * (p ^ r + 2) ≤
-              (2 * 2 ^ k * (4 * p + 8)) * (2 * 2 ^ k * (4 * p + 8)) * (3 * p ^ k) :=
-            Nat.mul_le_mul (Nat.mul_le_mul hrp_sz hrp_sz) hpr2
-          have h2 : (2 * 2 ^ k * (4 * p + 8)) * (2 * 2 ^ k * (4 * p + 8)) * (3 * p ^ k) =
-              12 * ((4 * p + 8) ^ 2 * (2 ^ (2 * k) * p ^ k)) := by rw [h2k_2]; ring
-          have h3 : 12 * ((4 * p + 8) ^ 2 * (2 ^ (2 * k) * p ^ k)) ≤
-              10 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-            have h12 : 12 ≤ 10 * 8 ^ (p + 2) := by
-              have : 8 ^ (p + 2) ≥ 8 ^ 2 := Nat.pow_le_pow_right (by decide) (by omega)
-              omega
-            calc 12 * ((4 * p + 8) ^ 2 * (2 ^ (2 * k) * p ^ k))
-                ≤ (10 * 8 ^ (p + 2)) * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) :=
-                  Nat.mul_le_mul h12 (Nat.mul_le_mul_left _ h23k_p)
-              _ = 10 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by ring
-          exact le_trans (h2 ▸ h1) h3
-        have h_sum123 : (r * p + 1 + 1) * (r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) *
-              ((p ^ r + 2) * (p ^ r + 2))) + (1 + 2) * (p ^ r + 2)) +
-            (r * p + 1 + 1) * (r * p + 1 + 1) * (p ^ r + 2) ≤
-            1200 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-          rw [mul_add]; omega
-        exact h_sum123
-      have hds_neg_s : d_negS.totalSize ≤
-          (r * p + 1 + 1) * (d_Ssub.totalSize + (1 + 2) * (p ^ r + 2)) +
-          (r * p + 1 + 1) * (r * p + 1 + 1) * (p ^ r + 2) := by
-        have hm1 : polySize (-linRowPoly con rhs) + 1 ≤ r * p + 1 + 1 := by omega
-        have hd1 : polyDeg (-linRowPoly con rhs) + 2 ≤ 1 + 2 := by omega
-        have hs1 : polySize (linSProd vs - 1 : MvPolynomial (Fin (n * p)) (ZMod p)) + 1 ≤ p ^ r + 2 := by omega
-        calc d_negS.totalSize
-            ≤ (polySize (-linRowPoly con rhs) + 1) * (d_Ssub.totalSize +
-                (polyDeg (-linRowPoly con rhs) + 2) * (polySize (linSProd vs - 1) + 1)) +
-              (polySize (-linRowPoly con rhs) + 1) * (polySize (-linRowPoly con rhs) + 1) *
-                (polySize (linSProd vs - 1) + 1) := hs_negS
-          _ ≤ (r * p + 1 + 1) * (d_Ssub.totalSize + (1 + 2) * (p ^ r + 2)) +
-              (r * p + 1 + 1) * (r * p + 1 + 1) * (p ^ r + 2) :=
-            Nat.add_le_add
-              (Nat.mul_le_mul hm1 (Nat.add_le_add_left (Nat.mul_le_mul hd1 hs1) _))
-              (Nat.mul_le_mul (Nat.mul_le_mul hm1 hm1) hs1)
-      have hds_neg_sub : (r * p + 1 + 1) * (d_Ssub.totalSize + (1 + 2) * (p ^ r + 2)) +
-          (r * p + 1 + 1) * (r * p + 1 + 1) * (p ^ r + 2) ≤
-          (r * p + 1 + 1) * (r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2))) +
-            (1 + 2) * (p ^ r + 2)) +
-          (r * p + 1 + 1) * (r * p + 1 + 1) * (p ^ r + 2) := by
-        have hSsub' : d_Ssub.totalSize ≤
-            r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2))) := by
-          rw [hvs_len] at hs_Ssub
-          simpa [Nat.mul_assoc] using hs_Ssub
-        exact Nat.add_le_add_right (Nat.mul_le_mul_left _ (Nat.add_le_add_right hSsub' _)) _
-      exact le_trans hds_neg_s (le_trans hds_neg_sub h_sub3)
-    have hprod_le : polySize (linRowPoly con rhs * linSProd vs) +
-        polySize (-linRowPoly con rhs * (linSProd vs - 1)) ≤
-        4 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) := by
-      have hpr1 : p ^ r + 1 ≤ 2 * p ^ k := by have := Nat.one_le_pow r p hp.pos; omega
-      have h1 : r * p + 1 ≤ 2 ^ k * (4 * p + 8) ^ 2 := by
-        have hrp1 : r * p + 1 ≤ 2 ^ k * (4 * p + 8) := by
-          have : 1 ≤ 2 ^ k * 8 := by omega
-          calc r * p + 1 ≤ 2 ^ k * p + 2 ^ k * 8 := by
-                exact Nat.add_le_add (Nat.mul_le_mul_right p hr_2k) this
-            _ ≤ 2 ^ k * (4 * p + 8) := by rw [← Nat.mul_add]; exact Nat.mul_le_mul_left _ (by omega)
-        have h48 : 1 ≤ 4 * p + 8 := by omega
-        calc r * p + 1 ≤ 2 ^ k * (4 * p + 8) := hrp1
-          _ ≤ 2 ^ k * (4 * p + 8) * (4 * p + 8) := Nat.le_mul_of_pos_right _ h48
-          _ = 2 ^ k * (4 * p + 8) ^ 2 := by ring
-      have h2 : (r * p + 1) * p ^ r ≤ 2 ^ k * p ^ k * (4 * p + 8) ^ 2 := by
-        calc (r * p + 1) * p ^ r ≤ (2 ^ k * (4 * p + 8) ^ 2) * p ^ k := Nat.mul_le_mul h1 hpr_pk
-          _ = 2 ^ k * p ^ k * (4 * p + 8) ^ 2 := by ring
-      have h3 : (r * p + 1) * (p ^ r + 1) ≤ 2 * (2 ^ k * p ^ k) * (4 * p + 8) ^ 2 := by
-        calc (r * p + 1) * (p ^ r + 1) ≤ (2 ^ k * (4 * p + 8) ^ 2) * (2 * p ^ k) :=
-              Nat.mul_le_mul h1 hpr1
-          _ = 2 * (2 ^ k * p ^ k) * (4 * p + 8) ^ 2 := by ring
-      have h2k_pk : 2 ^ k * p ^ k ≤ (4 * p + 8) ^ k * (4 * p + 8) ^ k := by
-        have h4 : 2 ^ k ≤ 2 ^ (2 * k) := Nat.pow_le_pow_right (by decide) (by omega)
-        exact le_trans (Nat.mul_le_mul_right _ h4) h23k_p
-      have hsum_p : polySize (linRowPoly con rhs * linSProd vs) +
-          polySize (-linRowPoly con rhs * (linSProd vs - 1)) ≤
-          3 * ((4 * p + 8) ^ 2 * (2 ^ k * p ^ k)) := by
-        calc polySize (linRowPoly con rhs * linSProd vs) +
-              polySize (-linRowPoly con rhs * (linSProd vs - 1))
-            ≤ (r * p + 1) * p ^ r + (r * p + 1) * (p ^ r + 1) :=
-              Nat.add_le_add hsz_prod1 hsz_prod2
-          _ ≤ 2 ^ k * p ^ k * (4 * p + 8) ^ 2 + 2 * (2 ^ k * p ^ k) * (4 * p + 8) ^ 2 :=
-              Nat.add_le_add h2 h3
-          _ = 3 * ((4 * p + 8) ^ 2 * (2 ^ k * p ^ k)) := by ring
-      calc polySize (linRowPoly con rhs * linSProd vs) +
-            polySize (-linRowPoly con rhs * (linSProd vs - 1))
-          ≤ 3 * ((4 * p + 8) ^ 2 * (2 ^ k * p ^ k)) := hsum_p
-        _ ≤ 4 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) := by
-            calc 3 * ((4 * p + 8) ^ 2 * (2 ^ k * p ^ k))
-                ≤ 3 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) :=
-                  Nat.mul_le_mul_left 3 (Nat.mul_le_mul_left _ h2k_pk)
-              _ ≤ 4 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) := by omega
-    have hds_w : d_S.totalSize ≤
-        5 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-      calc d_S.totalSize ≤ 5 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) := hds_le
-        _ = 5 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 1) := by ring
-        _ ≤ 5 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) :=
-            Nat.mul_le_mul_left 5 (Nat.mul_le_mul_left _ h8_pos)
-    have hprod_w : polySize (linRowPoly con rhs * linSProd vs) +
-        polySize (-linRowPoly con rhs * (linSProd vs - 1)) ≤
-        4 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-      calc polySize (linRowPoly con rhs * linSProd vs) +
-            polySize (-linRowPoly con rhs * (linSProd vs - 1))
-          ≤ 4 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k)) := hprod_le
-        _ = 4 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 1) := by ring
-        _ ≤ 4 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) :=
-            Nat.mul_le_mul_left 4 (Nat.mul_le_mul_left _ h8_pos)
-    have htot_209 : d_res.totalSize ≤
-        1209 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := by
-      omega
-    have h209_le : 1209 ≤ (4 * p + 8) ^ 6 := by
-      have : 1209 ≤ 16 ^ 6 := by decide
-      exact le_trans this hbase
-    calc d_res.totalSize
-        ≤ 1209 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) := htot_209
-      _ ≤ (4 * p + 8) ^ 6 * ((4 * p + 8) ^ 2 * ((4 * p + 8) ^ k * (4 * p + 8) ^ k) * 8 ^ (p + 2)) :=
-          Nat.mul_le_mul_right _ h209_le
-      _ = (4 * p + 8) ^ (2 * k + 8) * 8 ^ (p + 2) := by rw [h4p8]; ring
-
-
+    have hds_neg_sub : d_negS.totalSize ≤ (r * p + 2) * (r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) *
+        ((p ^ r + 2) * (p ^ r + 2))) + 3 * (p ^ r + 2)) + (r * p + 2) * (r * p + 2) * (p ^ r + 2) := by
+      have hm1 : polySize (-linRowPoly con rhs) + 1 ≤ r * p + 2 := by omega
+      have hd1 : polyDeg (-linRowPoly con rhs) + 2 ≤ 3 := by omega
+      have hs1 : polySize (linSProd vs - 1 : MvPolynomial (Fin (n * p)) (ZMod p)) + 1 ≤ p ^ r + 2 := by omega
+      have hSsub' : d_Ssub.totalSize ≤ r * (2 * (r + 2) * (p + 20) * 8 ^ (p + 2) * ((p ^ r + 2) * (p ^ r + 2))) := by
+        rw [hvs_len] at hs_Ssub; simpa [Nat.mul_assoc] using hs_Ssub
+      have ht1 := Nat.mul_le_mul hm1 (Nat.add_le_add hSsub' (Nat.mul_le_mul hd1 hs1))
+      have ht2 := Nat.mul_le_mul (Nat.mul_le_mul hm1 hm1) hs1
+      exact le_trans hs_negS (Nat.add_le_add ht1 ht2)
+    rw [h0]
+    exact linRowPoly_totalSize_arith hp.two_le hr hs_S0 hds_neg_sub
+      (Nat.add_le_add hsz_prod1 hsz_prod2)
 
 private theorem linConstraint_exists_rel {p k n : Nat} {con : CSPConstraint (linTemplate p k) n} :
     ∃ r : Nat, r ≤ k ∧ ∃ rhs : Fin p, con.rel = linRel p r rhs := by
@@ -2293,6 +2259,85 @@ private theorem linConstraint_exists_rel {p k n : Nat} {con : CSPConstraint (lin
   obtain ⟨r, hr_mem, hrest⟩ := List.mem_flatMap.mp hr
   obtain ⟨rhs, _, heq⟩ := List.mem_map.mp hrest
   exact ⟨r, Nat.lt_succ_iff.mp (List.mem_range.mp hr_mem), rhs, heq.symm⟩
+
+private theorem lin_p_sum_one {p k n : Nat} [Fact p.Prime] [NeZero p]
+    (I : CSPInstance (linTemplate p k) n) (rhsOf : Fin I.constraints.length → Fin p)
+    (u : Fin I.constraints.length → ZMod p)
+    (huA : ∀ v : Fin n, ∑ i : Fin I.constraints.length, u i *
+      ((List.finRange I.constraints[i].rel.arity).map fun t =>
+        if I.constraints[i].scope t = v then (1 : ZMod p) else 0).sum = 0)
+    (hub : ∑ i : Fin I.constraints.length, u i * ((rhsOf i).val : ZMod p) = 1) :
+    ((List.finRange I.constraints.length).map fun i =>
+      (-u i) • linRowPoly I.constraints[i] (rhsOf i)).sum = 1 := by
+  let m := I.constraints.length
+  let A : Fin m → Fin n → ZMod p := fun i v =>
+    ((List.finRange I.constraints[i].rel.arity).map fun t =>
+      if I.constraints[i].scope t = v then (1 : ZMod p) else 0).sum
+  let b : Fin m → ZMod p := fun i => ((rhsOf i).val : ZMod p)
+  have hsplit : ((List.finRange m).map fun i =>
+      (-u i) • linRowPoly I.constraints[i] (rhsOf i)).sum =
+      ∑ i : Fin m, (-u i) • ((List.finRange I.constraints[i].rel.arity).map fun t =>
+        linValPoly (I.constraints[i].scope t)).sum +
+      MvPolynomial.C (∑ i : Fin m, u i * b i) := by
+    have hgen : ∀ is : List (Fin m),
+        (is.map fun i => (-u i) • linRowPoly I.constraints[i] (rhsOf i)).sum =
+        (is.map fun i => (-u i) • ((List.finRange I.constraints[i].rel.arity).map fun t =>
+          linValPoly (I.constraints[i].scope t)).sum).sum +
+        MvPolynomial.C (is.map fun i => u i * b i).sum := by
+      intro is; induction is with
+      | nil => simp
+      | cons i rest ih =>
+          rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons,
+            List.map_cons, List.sum_cons, map_add, ih]
+          dsimp only [linRowPoly, b]
+          rw [smul_sub, Algebra.smul_def (R := ZMod p) (-u i)
+              (MvPolynomial.C ((rhsOf i).val : ZMod p)),
+            show algebraMap (ZMod p) (MvPolynomial (Fin (n * p)) (ZMod p)) (-u i) =
+              MvPolynomial.C (-u i) from rfl,
+            ← map_mul, neg_mul, map_neg, sub_neg_eq_add]
+          abel
+    have hsum_f : ∀ g : Fin m → MvPolynomial (Fin (n * p)) (ZMod p),
+        ((List.finRange m).map g).sum = ∑ i : Fin m, g i := fun g => (Fin.sum_univ_def g).symm
+    have hsum_z : ∀ g : Fin m → ZMod p,
+        ((List.finRange m).map g).sum = ∑ i : Fin m, g i := fun g => (Fin.sum_univ_def g).symm
+    have hgen' := hgen (List.finRange m)
+    rw [hsum_f, hsum_z] at hgen'
+    exact hgen'
+  rw [hsplit, hub, map_one]
+  have hzero_lin : ∑ i : Fin m, (-u i) • ((List.finRange I.constraints[i].rel.arity).map fun t =>
+      linValPoly (p := p) (I.constraints[i].scope t)).sum = 0 := by
+    have hre : ∀ i : Fin m,
+        (-u i) • ((List.finRange I.constraints[i].rel.arity).map fun t =>
+          linValPoly (p := p) (I.constraints[i].scope t)).sum =
+        ∑ v : Fin n, (-u i * A i v) • linValPoly (p := p) v := fun i => by
+      have hgen : ∀ ts : List (Fin I.constraints[i].rel.arity),
+          (-u i) • (ts.map fun t => linValPoly (p := p) (I.constraints[i].scope t)).sum =
+          ∑ v : Fin n, ((-u i) * (ts.map fun t =>
+            if I.constraints[i].scope t = v then (1 : ZMod p) else 0).sum) • linValPoly (p := p) v := by
+        intro ts; induction ts with
+        | nil => simp
+        | cons t rest ih =>
+            rw [List.map_cons, List.sum_cons, smul_add, ih]
+            have h1 : (-u i) • linValPoly (p := p) (I.constraints[i].scope t) =
+                ∑ v : Fin n, ((-u i) * (if I.constraints[i].scope t = v then 1 else 0)) •
+                  linValPoly (p := p) v := by
+              rw [Finset.sum_eq_single (I.constraints[i].scope t)]
+              · simp
+              · intro v _ hv
+                rw [ite_eq_right_iff.mpr (fun h => absurd h.symm hv), mul_zero, zero_smul]
+              · intro hm; exact absurd (Finset.mem_univ _) hm
+            rw [h1, ← Finset.sum_add_distrib]
+            refine Finset.sum_congr rfl fun v _ => ?_
+            rw [List.map_cons, List.sum_cons, mul_add, add_smul]
+      exact hgen (List.finRange I.constraints[i].rel.arity)
+    simp_rw [hre]
+    rw [Finset.sum_comm]
+    refine Finset.sum_eq_zero fun v _ => ?_
+    have hpull : (∑ i : Fin m, (-u i * A i v) • linValPoly (p := p) v) =
+        (∑ i : Fin m, -(u i * A i v)) • linValPoly (p := p) v := by
+      rw [← Finset.sum_smul]; congr 1; refine Finset.sum_congr rfl fun i _ => neg_mul _ _
+    rw [hpull, Finset.sum_neg_distrib, huA v, neg_zero, zero_smul]
+  rw [hzero_lin, zero_add]
 
 /-- **Polynomial-Size, Constant-Degree `PC_{𝔽_p}` Refutations of Unsatisfiable `CSP(LIN_p)`
 (`lin_p_poly_pc_over_fp`):**
@@ -2456,72 +2501,7 @@ theorem lin_p_poly_pc_over_fp {p k n : Nat} (hp : Nat.Prime p)
           rw [List.length_cons, Nat.succ_mul]
           omega
   obtain ⟨d_all, hd_all, hs_all⟩ := hcomb (List.finRange m)
-  have hsum_one : ((List.finRange m).map fun i =>
-      (-u i) • linRowPoly I.constraints[i] (rhsOf i)).sum = 1 := by
-    have hsplit : ((List.finRange m).map fun i =>
-        (-u i) • linRowPoly I.constraints[i] (rhsOf i)).sum =
-        ∑ i : Fin m, (-u i) • ((List.finRange I.constraints[i].rel.arity).map fun t =>
-          linValPoly (I.constraints[i].scope t)).sum +
-        MvPolynomial.C (∑ i : Fin m, u i * b i) := by
-      have hgen : ∀ is : List (Fin m),
-          (is.map fun i => (-u i) • linRowPoly I.constraints[i] (rhsOf i)).sum =
-          (is.map fun i => (-u i) • ((List.finRange I.constraints[i].rel.arity).map fun t =>
-            linValPoly (I.constraints[i].scope t)).sum).sum +
-          MvPolynomial.C (is.map fun i => u i * b i).sum := by
-        intro is; induction is with
-        | nil => simp
-        | cons i rest ih =>
-            rw [List.map_cons, List.sum_cons, List.map_cons, List.sum_cons,
-              List.map_cons, List.sum_cons, map_add, ih]
-            dsimp only [linRowPoly, b]
-            rw [smul_sub, Algebra.smul_def (R := ZMod p) (-u i)
-                (MvPolynomial.C ((rhsOf i).val : ZMod p)),
-              show algebraMap (ZMod p) (MvPolynomial (Fin (n * p)) (ZMod p)) (-u i) =
-                MvPolynomial.C (-u i) from rfl,
-              ← map_mul, neg_mul, map_neg]
-            ring
-      have hsum_f : ∀ g : Fin m → MvPolynomial (Fin (n * p)) (ZMod p),
-          ((List.finRange m).map g).sum = ∑ i : Fin m, g i := fun g => (Fin.sum_univ_def g).symm
-      have hsum_z : ∀ g : Fin m → ZMod p,
-          ((List.finRange m).map g).sum = ∑ i : Fin m, g i := fun g => (Fin.sum_univ_def g).symm
-      have hgen' := hgen (List.finRange m)
-      rw [hsum_f, hsum_z] at hgen'
-      exact hgen'
-    rw [hsplit, hub, map_one]
-    have hzero_lin : ∑ i : Fin m, (-u i) • ((List.finRange I.constraints[i].rel.arity).map fun t =>
-        linValPoly (p := p) (I.constraints[i].scope t)).sum = 0 := by
-      have hre : ∀ i : Fin m,
-          (-u i) • ((List.finRange I.constraints[i].rel.arity).map fun t =>
-            linValPoly (p := p) (I.constraints[i].scope t)).sum =
-          ∑ v : Fin n, (-u i * A i v) • linValPoly (p := p) v := fun i => by
-        have hgen : ∀ ts : List (Fin I.constraints[i].rel.arity),
-            (-u i) • (ts.map fun t => linValPoly (p := p) (I.constraints[i].scope t)).sum =
-            ∑ v : Fin n, ((-u i) * (ts.map fun t =>
-              if I.constraints[i].scope t = v then (1 : ZMod p) else 0).sum) • linValPoly (p := p) v := by
-          intro ts; induction ts with
-          | nil => simp
-          | cons t rest ih =>
-              rw [List.map_cons, List.sum_cons, smul_add, ih]
-              have h1 : (-u i) • linValPoly (p := p) (I.constraints[i].scope t) =
-                  ∑ v : Fin n, ((-u i) * (if I.constraints[i].scope t = v then 1 else 0)) •
-                    linValPoly (p := p) v := by
-                rw [Finset.sum_eq_single (I.constraints[i].scope t)]
-                · simp
-                · intro v _ hv
-                  rw [ite_eq_right_iff.mpr (fun h => absurd h.symm hv), mul_zero, zero_smul]
-                · intro hm; exact absurd (Finset.mem_univ _) hm
-              rw [h1, ← Finset.sum_add_distrib]
-              refine Finset.sum_congr rfl fun v _ => ?_
-              rw [List.map_cons, List.sum_cons, mul_add, add_smul]
-        exact hgen (List.finRange I.constraints[i].rel.arity)
-      simp_rw [hre]
-      rw [Finset.sum_comm]
-      refine Finset.sum_eq_zero fun v _ => ?_
-      have hpull : (∑ i : Fin m, (-u i * A i v) • linValPoly (p := p) v) =
-          (∑ i : Fin m, -(u i * A i v)) • linValPoly (p := p) v := by
-        rw [← Finset.sum_smul]; congr 1; refine Finset.sum_congr rfl fun i _ => by ring
-      rw [hpull, Finset.sum_neg_distrib, huA v, neg_zero, zero_smul]
-    rw [hzero_lin, zero_add]
+  have hsum_one := lin_p_sum_one I rhsOf u huA hub
   have hd_one : (pcLines axioms d_all.steps).getLast? = some 1 := by
     rw [← hsum_one]; exact d_all.last_eq
   let π : PCProof (ZMod p) axioms := ⟨d_all.steps, hd_one⟩
@@ -2545,13 +2525,25 @@ theorem lin_p_poly_pc_over_fp {p k n : Nat} (hp : Nat.Prime p)
     omega
   exact ⟨π, hdeg_le, hsz_le⟩
 
+private theorem zmod2_eq_zero_or_one (z : ZMod 2) : z = 0 ∨ z = 1 := by
+  rcases z with ⟨_ | _ | k, hk⟩
+  · exact Or.inl rfl
+  · exact Or.inr rfl
+  · exact absurd hk (Nat.not_lt_of_ge (Nat.le_add_left 2 k))
+
+private theorem zmod2_xor_step (init a b : Bool) :
+    (if init then (1 : ZMod 2) else 0) +
+      (if a then (1 : ZMod 2) else 0) * (if b then (1 : ZMod 2) else 0) =
+    if xor init (a && b) then 1 else 0 := by
+  cases init <;> cases a <;> cases b <;> rfl
+
 /-- **Linear-Size `Res(⊕)` Refutations of `expanderMod2CNF n` (`expanderMod2CNF_resXor_linear`):**
 For every `1 ≤ n`, `expanderMod2CNF n` admits a `ParityExtendedResProof` (`Res(⊕)`) of linear size
 `≤ 4 * n + 1`, giving an exponential separation against `DAGRes`, `SA`, `SoS`, and `PC_{𝔽_q}`
 (`q ≠ 2`) on the exact same `CSP(LIN_2)` expander formula. -/
 theorem expanderMod2CNF_resXor_linear (n : Nat) (hn : 1 ≤ n) :
     ∃ π : ParityExtendedResProof (expanderMod2CNF n), π.size ≤ 4 * n + 1 := by
-  have : Fact (Nat.Prime 2) := ⟨by decide⟩
+  have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
   have hn0 : n ≠ 0 := by omega
   let A : Fin (2 * n) → Fin n → ZMod 2 := fun i v => if explicitExpanderMat n i v then 1 else 0
   let b : Fin (2 * n) → ZMod 2 := fun i => if expanderMod2RHS n i then 1 else 0
@@ -2568,11 +2560,9 @@ theorem expanderMod2CNF_resXor_linear (n : Nat) (hn : 1 ≤ n) :
     obtain ⟨i, hi⟩ := hex
     refine ⟨i, fun heq => hi ?_⟩
     have hsum_eq : (∑ v : Fin n, A i v * x v) = if f2MatVec (explicitExpanderMat n) φ i then 1 else 0 := by
-      have hz2 : ∀ z : ZMod 2, z = 0 ∨ z = 1 := fun z => by
-        fin_cases z
-        · exact Or.inl rfl
-        · exact Or.inr rfl
-      have h2_zero : (1 : ZMod 2) + 1 = 0 := rfl
+      have hx_bool : ∀ v, x v = if φ v then 1 else 0 := fun v => by
+        dsimp only [φ]
+        rcases zmod2_eq_zero_or_one (x v) with hv | hv <;> simp [hv]
       have hgen : ∀ l : List (Fin n),
           (l.map fun v => A i v * x v).sum =
             if l.foldl (fun acc v => xor acc (explicitExpanderMat n i v && φ v)) false then 1 else 0 := by
@@ -2587,9 +2577,9 @@ theorem expanderMod2CNF_resXor_linear (n : Nat) (hn : 1 ≤ n) :
             intro init
             rw [List.map_cons, List.sum_cons, List.foldl_cons, ← ih, ← add_assoc]
             congr 1
-            dsimp only [A, φ]
-            rcases hz2 (x v) with hv | hv <;> cases explicitExpanderMat n i v <;>
-              cases init <;> simp [hv, h2_zero]
+            dsimp only [A]
+            rw [hx_bool v]
+            exact zmod2_xor_step init (explicitExpanderMat n i v) (φ v)
       have hf : f2MatVec (explicitExpanderMat n) φ i =
           (List.finRange n).foldl (fun acc v => xor acc (explicitExpanderMat n i v && φ v)) false := rfl
       rw [hf, ← hgen (List.finRange n)]
@@ -2601,13 +2591,7 @@ theorem expanderMod2CNF_resXor_linear (n : Nat) (hn : 1 ≤ n) :
   let uB : Fin (2 * n) → Bool := fun i => decide (u i = 1)
   have hz2_u : ∀ i, u i = if uB i then 1 else 0 := fun i => by
     dsimp only [uB]
-    have h01 : u i = 0 ∨ u i = 1 := by
-      generalize hz : u i = z
-      fin_cases z
-      · exact Or.inl rfl
-      · exact Or.inr rfl
-    rcases h01 with h | h <;> simp [h]
-  have h2_zero' : (1 : ZMod 2) + 1 = 0 := rfl
+    rcases zmod2_eq_zero_or_one (u i) with h | h <;> simp [h]
   have hdot : ∀ c : Fin (2 * n) → Bool,
       (∑ i : Fin (2 * n), u i * (if c i then (1 : ZMod 2) else 0)) =
         if f2Dot uB c then 1 else 0 := fun c => by
@@ -2622,7 +2606,7 @@ theorem expanderMod2CNF_resXor_linear (n : Nat) (hn : 1 ≤ n) :
           rw [List.map_cons, List.sum_cons, List.foldl_cons, ← ih, ← add_assoc]
           congr 1
           rw [hz2_u i]
-          cases uB i <;> cases c i <;> cases init <;> simp [h2_zero']
+          exact zmod2_xor_step init (uB i) (c i)
     have hf : f2Dot uB c =
         (List.finRange (2 * n)).foldl (fun acc i => xor acc (uB i && c i)) false := rfl
     rw [hf, ← hgen (List.finRange (2 * n)) false]

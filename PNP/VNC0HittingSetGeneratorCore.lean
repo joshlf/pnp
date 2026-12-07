@@ -12,9 +12,6 @@ import Mathlib.Algebra.Polynomial.Derivative
 import Mathlib.Algebra.Polynomial.Roots
 import Mathlib.Algebra.MvPolynomial.Equiv
 import Mathlib.Data.ZMod.Basic
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.Ring
 
 /-!
 # `VNC⁰`-Computable Hitting-Set Generators & Constant-Depth Root Extraction (`Andrews '25`)
@@ -178,7 +175,7 @@ def ArithFormula.evalPoint {R : Type} [CommRing R] {s : Nat} (a : Fin s → R) :
 @[simp] theorem ArithFormula.eval_sub {R : Type} [CommRing R] {s : Nat}
     (a b : ArithFormula R s) :
     (ArithFormula.sub a b).eval = a.eval - b.eval := by
-  simp [ArithFormula.sub, ArithFormula.eval]; ring
+  simp [ArithFormula.sub, ArithFormula.eval, sub_eq_add_neg]
 
 /-- Formal syntactic degree bound on `φ.eval`: `φ.eval.totalDegree ≤ 2 ^ φ.formulaDepth`. -/
 theorem ArithFormula.totalDegree_le_two_pow_depth {R : Type} [CommRing R] {s : Nat}
@@ -190,16 +187,16 @@ theorem ArithFormula.totalDegree_le_two_pow_depth {R : Type} [CommRing R] {s : N
   | add l r ihl ihr =>
       simp only [ArithFormula.eval, ArithFormula.formulaDepth]
       exact (MvPolynomial.totalDegree_add l.eval r.eval).trans (max_le
-        (ihl.trans (Nat.pow_le_pow_right (by norm_num) (by omega)))
-        (ihr.trans (Nat.pow_le_pow_right (by norm_num) (by omega))))
+        (ihl.trans (Nat.pow_le_pow_right (by omega) (by omega)))
+        (ihr.trans (Nat.pow_le_pow_right (by omega) (by omega))))
   | mul l r ihl ihr =>
       simp only [ArithFormula.eval, ArithFormula.formulaDepth]
       have h1 := MvPolynomial.totalDegree_mul l.eval r.eval
-      have hl := ihl.trans (Nat.pow_le_pow_right (by norm_num) (le_max_left l.formulaDepth r.formulaDepth))
-      have hr := ihr.trans (Nat.pow_le_pow_right (by norm_num) (le_max_right l.formulaDepth r.formulaDepth))
+      have hl := ihl.trans (Nat.pow_le_pow_right (by omega) (le_max_left l.formulaDepth r.formulaDepth))
+      have hr := ihr.trans (Nat.pow_le_pow_right (by omega) (le_max_right l.formulaDepth r.formulaDepth))
       have hpow : 2 ^ (1 + max l.formulaDepth r.formulaDepth) =
           2 ^ max l.formulaDepth r.formulaDepth + 2 ^ max l.formulaDepth r.formulaDepth := by
-        rw [add_comm, pow_succ]; ring
+        rw [add_comm, pow_succ, mul_two]
       omega
 
 /-- **`VNC⁰`-Computable Algebraic Map (`VNC0Map R s n c`):**
@@ -241,7 +238,7 @@ theorem VNC0Map.compose_totalDegree_le {R : Type} [CommRing R] {s n c : Nat}
     (MvPolynomial.totalDegree_pow _ _).trans <| by
       calc μ i * (G.coords i).eval.totalDegree
           ≤ μ i * 2 ^ c := Nat.mul_le_mul_left _ ((G.coords i).totalDegree_le_two_pow_depth.trans
-            (Nat.pow_le_pow_right (by norm_num) (G.depth_le i)))
+            (Nat.pow_le_pow_right (by omega) (G.depth_le i)))
         _ = 2 ^ c * μ i := mul_comm _ _
   calc (∑ i : Fin n, ((G.coords i).eval ^ μ i).totalDegree)
       ≤ ∑ i : Fin n, 2 ^ c * μ i := Finset.sum_le_sum fun i _ => hterm i
@@ -496,22 +493,50 @@ noncomputable def gateDefectInvList {R : Type} [CommRing R] {k m : Nat} :
 /-- Length of `gateDefectInvList` equals `vals.length + gs.length`. -/
 theorem gateDefectInvList_length {R : Type} [CommRing R] {k m : Nat} :
     ∀ (j : Nat) (vals : List (MvPolynomial (Fin (k + m)) R)) (gs : List (AlgGate R k)),
-      (gateDefectInvList (R := R) (k := k) (m := m) j vals gs).length = vals.length + gs.length
-  | _, vals, [] => by simp [gateDefectInvList]
-  | j, vals, g :: gs => by
+      (gateDefectInvList (R := R) (k := k) (m := m) j vals gs).length = vals.length + gs.length := by
+  intro j vals gs
+  induction gs generalizing j vals with
+  | nil => simp [gateDefectInvList]
+  | cons g gs ih =>
       simp only [gateDefectInvList]
-      rw [gateDefectInvList_length, List.length_append, List.length_singleton, List.length_cons]; omega
+      rw [ih, List.length_append, List.length_singleton, List.length_cons]; omega
 
 /-- Prefix invariance of `gateDefectInvList`: existing entries in `vals` are never modified. -/
 theorem gateDefectInvList_prefix {R : Type} [CommRing R] {k m : Nat} :
     ∀ (j : Nat) (vals : List (MvPolynomial (Fin (k + m)) R)) (gs : List (AlgGate R k))
       (i : Nat), i < vals.length →
-      (gateDefectInvList (R := R) (k := k) (m := m) j vals gs).getD i 0 = vals.getD i 0
-  | _, vals, [], _, _ => rfl
-  | j, vals, g :: gs, i, hi => by
+      (gateDefectInvList (R := R) (k := k) (m := m) j vals gs).getD i 0 = vals.getD i 0 := by
+  intro j vals gs
+  induction gs generalizing j vals with
+  | nil => intros; rfl
+  | cons g gs ih =>
+      intro i hi
       simp only [gateDefectInvList]
-      rw [gateDefectInvList_prefix (j + 1) _ gs i (by simp; omega), List.getD_eq_getElem?_getD,
+      rw [ih (j + 1) _ i (by simp; omega), List.getD_eq_getElem?_getD,
         List.getD_eq_getElem?_getD, List.getElem?_append_left hi]
+
+private theorem gateDefectInvList_take {R : Type} [CommRing R] {k m : Nat}
+    (j : Nat) (vals : List (MvPolynomial (Fin (k + m)) R)) (gs : List (AlgGate R k)) :
+    (gateDefectInvList (R := R) (k := k) (m := m) j vals gs).take vals.length = vals := by
+  refine List.ext_getElem ?_ fun i h1 h2 => ?_
+  · rw [List.length_take, gateDefectInvList_length]; exact Nat.min_eq_left (Nat.le_add_right _ _)
+  · rw [List.getElem_take]
+    have hlt_r : i < (gateDefectInvList (R := R) (k := k) (m := m) j vals gs).length := by
+      rw [gateDefectInvList_length]; exact Nat.lt_of_lt_of_le h2 (Nat.le_add_right _ _)
+    have hget := gateDefectInvList_prefix (R := R) (k := k) (m := m) j vals gs i h2
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt_r, List.getElem?_eq_getElem h2,
+      Option.getD_some] at hget
+    exact hget
+
+private theorem gateDefectInvList_take_add {R : Type} [CommRing R] {k m : Nat}
+    (j : Nat) (vals : List (MvPolynomial (Fin (k + m)) R)) (x : MvPolynomial (Fin (k + m)) R)
+    (gs : List (AlgGate R k)) :
+    (gateDefectInvList (R := R) (k := k) (m := m) (j + 1) (vals ++ [x]) gs).take vals.length = vals := by
+  have h := congrArg (List.take vals.length)
+    (gateDefectInvList_take (R := R) (k := k) (m := m) (j + 1) (vals ++ [x]) gs)
+  rw [List.take_take, List.length_append, List.length_singleton, Nat.min_eq_left (Nat.le_succ _),
+    List.take_append_of_le_length le_rfl, List.take_of_length_le le_rfl] at h
+  exact h
 
 /-- Step characterization of `gateDefectInvList` at index `t`. -/
 theorem gateDefectInvList_getD {R : Type} [CommRing R] {k m : Nat} :
@@ -522,51 +547,29 @@ theorem gateDefectInvList_getD {R : Type} [CommRing R] {k m : Nat} :
       res.getD (j + t) 0 =
         evalAlgGate MvPolynomial.C (fun v : Fin k => MvPolynomial.X ⟨v.val, by omega⟩)
           (res.take (j + t)) (gs[t]'ht) +
-        (if h : j + t < m then MvPolynomial.X ⟨k + (j + t), by omega⟩ else 0)
-  | _, _, [], _, ht, _ => by simp at ht
-  | j, vals, g :: gs, 0, _, hlen => by
-      simp only [Nat.add_zero, List.getElem_cons_zero, gateDefectInvList]
-      let vals1 := vals ++ [evalAlgGate MvPolynomial.C (fun v : Fin k => MvPolynomial.X ⟨v.val, by omega⟩) vals g +
-        if h : j < m then MvPolynomial.X ⟨k + j, by omega⟩ else 0]
-      let res1 := gateDefectInvList (R := R) (k := k) (m := m) (j + 1) vals1 gs
-      have htake : res1.take j = vals := by
-        refine List.ext_getElem ?_ fun i h1 h2 => ?_
-        · rw [List.length_take]
-          have : res1.length = vals1.length + gs.length := gateDefectInvList_length _ _ _
-          have : vals1.length = vals.length + 1 := by simp [vals1]
-          omega
-        · rw [List.getElem_take]
-          have hget := gateDefectInvList_prefix (R := R) (k := k) (m := m) (j + 1) vals1 gs i (by simp [vals1]; omega)
-          have hlt_r : i < res1.length := by
-            have : res1.length = vals1.length + gs.length := gateDefectInvList_length _ _ _
-            have : vals1.length = vals.length + 1 := by simp [vals1]
-            omega
-          have h1' : res1.getD i 0 = res1[i]'hlt_r := by
-            simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hlt_r]
-          rw [← h1', hget]; simp [vals1, List.getD_eq_getElem?_getD, List.getElem?_append_left h2,
-            List.getElem?_eq_getElem h2]
-      change res1.getD j 0 = evalAlgGate MvPolynomial.C (fun v : Fin k => MvPolynomial.X ⟨v.val, by omega⟩)
-        (res1.take j) g + (if h : j < m then MvPolynomial.X ⟨k + j, by omega⟩ else 0)
-      rw [htake, gateDefectInvList_prefix (j + 1) vals1 gs j (by simp [vals1, hlen])]
-      simp [vals1, List.getD_eq_getElem?_getD, hlen]
-  | j, vals, g :: gs, t + 1, ht, hlen => by
-      simp only [gateDefectInvList, List.getElem_cons_succ]
-      let vals1 : List (MvPolynomial (Fin (k + m)) R) :=
-        vals ++ [evalAlgGate MvPolynomial.C (fun v : Fin k => MvPolynomial.X ⟨v.val, by omega⟩) vals g +
-          if h : j < m then MvPolynomial.X ⟨k + j, by omega⟩ else 0]
-      have ih := gateDefectInvList_getD (j + 1) vals1 gs t (Nat.lt_of_succ_lt_succ ht) (by simp [vals1, hlen])
-      have hadd : j + (t + 1) = j + 1 + t := by omega
-      have hcond : (if h : j + (t + 1) < m then
-            (MvPolynomial.X ⟨k + (j + (t + 1)), by omega⟩ : MvPolynomial (Fin (k + m)) R) else 0) =
-          (if h : j + 1 + t < m then
-            (MvPolynomial.X ⟨k + (j + 1 + t), by omega⟩ : MvPolynomial (Fin (k + m)) R) else 0) := by
-        split_ifs <;> first | (congr 1; apply Fin.ext; dsimp only; omega) | omega | rfl
-      change (gateDefectInvList (j + 1) vals1 gs).getD (j + (t + 1)) 0 = _
-      rw [show (gateDefectInvList (j + 1) vals1 gs).getD (j + (t + 1)) 0 =
-            (gateDefectInvList (j + 1) vals1 gs).getD (j + 1 + t) 0 by rw [hadd],
-          show (gateDefectInvList (j + 1) vals1 gs).take (j + (t + 1)) =
-            (gateDefectInvList (j + 1) vals1 gs).take (j + 1 + t) by rw [hadd], hcond]
-      exact ih
+        (if h : j + t < m then MvPolynomial.X ⟨k + (j + t), by omega⟩ else 0) := by
+  intro j vals gs
+  induction gs generalizing j vals with
+  | nil => intro t ht; simp at ht
+  | cons g gs ih =>
+      intro t ht hlen
+      cases t with
+      | zero =>
+          dsimp only
+          simp only [Nat.add_zero, List.getElem_cons_zero, gateDefectInvList]
+          rw [gateDefectInvList_prefix (j + 1) _ gs j (by simp [hlen]), ← hlen, gateDefectInvList_take_add]
+          simp [List.getD_eq_getElem?_getD, hlen]
+      | succ t =>
+          dsimp only
+          simp only [gateDefectInvList, List.getElem_cons_succ]
+          set vals1 : List (MvPolynomial (Fin (k + m)) R) :=
+            vals ++ [evalAlgGate MvPolynomial.C (fun v : Fin k => MvPolynomial.X ⟨v.val, by omega⟩) vals g +
+              if hj : j < m then MvPolynomial.X ⟨k + j, by omega⟩ else 0]
+          have hstep := ih (j + 1) vals1 t (Nat.lt_of_succ_lt_succ ht) (by simp [vals1, hlen])
+          dsimp only at hstep
+          have hadd : j + (t + 1) = j + 1 + t := by omega
+          simp only [hadd]
+          exact hstep
 
 /-- Triangular inverse wire polynomial `gateDefectInvWire H j` for `j < H.gates.length`. -/
 noncomputable def gateDefectInvWire {R : Type} [CommRing R] {k : Nat} (H : AlgCircuit R k) (j : Nat) :
@@ -578,36 +581,48 @@ noncomputable def gateDefectOutPoly {R : Type} [CommRing R] {k : Nat} (H : AlgCi
     MvPolynomial (Fin (k + H.gates.length)) R :=
   if H.out < H.gates.length then gateDefectInvWire H H.out else 0
 
+private theorem list_getD_map_zero {α β : Type} (f : α → β) (l : List α) (a₀ : α) (b₀ : β)
+    (hf0 : f a₀ = b₀) (i : Nat) : (l.map f).getD i b₀ = f (l.getD i a₀) := by
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_map]
+  cases l[i]? <;> simp [hf0]
+
+private theorem evalAlgGate_aeval_zeroδ {R : Type} [CommRing R] {k m : Nat}
+    (zeroδ : Fin (k + m) → MvPolynomial (Fin k) R)
+    (hzeroδ : ∀ idx : Fin (k + m),
+      zeroδ idx = if h : idx.val < k then MvPolynomial.X ⟨idx.val, h⟩ else 0)
+    (vals : List (MvPolynomial (Fin (k + m)) R)) (g : AlgGate R k) :
+    MvPolynomial.aeval zeroδ
+      (evalAlgGate MvPolynomial.C (fun v : Fin k => MvPolynomial.X ⟨v.val, by omega⟩) vals g) =
+    evalAlgGate (MvPolynomial.C (R := R)) MvPolynomial.X (vals.map (MvPolynomial.aeval zeroδ)) g := by
+  cases g with
+  | const c => simp [evalAlgGate]
+  | var v => simp [evalAlgGate, hzeroδ, v.isLt]
+  | add u₁ u₂ =>
+      simp only [evalAlgGate, map_add]
+      rw [list_getD_map_zero _ _ 0 0 (map_zero _), list_getD_map_zero _ _ 0 0 (map_zero _)]
+  | mul u₁ u₂ =>
+      simp only [evalAlgGate, map_mul]
+      rw [list_getD_map_zero _ _ 0 0 (map_zero _), list_getD_map_zero _ _ 0 0 (map_zero _)]
+
 /-- Evaluating `gateDefectInvList` at `δ = 0` recovers `evalAlgGates` identically! -/
 theorem gateDefectInvList_at_delta_zero {R : Type} [CommRing R] {k m : Nat} :
     ∀ (j : Nat) (vals : List (MvPolynomial (Fin (k + m)) R)) (gs : List (AlgGate R k)),
       let zeroδ : Fin (k + m) → MvPolynomial (Fin k) R :=
         fun idx => if h : idx.val < k then MvPolynomial.X ⟨idx.val, h⟩ else 0
       (gateDefectInvList (R := R) (k := k) (m := m) j vals gs).map (MvPolynomial.aeval zeroδ) =
-        evalAlgGates (MvPolynomial.C (R := R)) MvPolynomial.X (vals.map (MvPolynomial.aeval zeroδ)) gs
-  | _, vals, [] => by simp [gateDefectInvList, evalAlgGates]
-  | j, vals, g :: gs => by
+        evalAlgGates (MvPolynomial.C (R := R)) MvPolynomial.X (vals.map (MvPolynomial.aeval zeroδ)) gs := by
+  intro j vals gs zeroδ
+  induction gs generalizing j vals with
+  | nil => simp [gateDefectInvList, evalAlgGates]
+  | cons g gs ih =>
       simp only [gateDefectInvList, evalAlgGates]
-      rw [gateDefectInvList_at_delta_zero (j + 1) _ gs, List.map_append, List.map_singleton]
-      congr 2
-      have hδ0 : MvPolynomial.aeval (fun idx : Fin (k + m) =>
-          if h : idx.val < k then (MvPolynomial.X ⟨idx.val, h⟩ : MvPolynomial (Fin k) R) else 0)
+      rw [ih (j + 1) _, List.map_append, List.map_singleton]
+      have hδ0 : MvPolynomial.aeval zeroδ
           (if hj : j < m then (MvPolynomial.X ⟨k + j, by omega⟩ : MvPolynomial (Fin (k + m)) R) else 0) = 0 := by
         split_ifs with hj
-        · simp only [MvPolynomial.aeval_X]
-          have hnot : ¬ (k + j < k) := by omega
-          simp only [hnot, ↓reduceDIte]
+        · simp [zeroδ]
         · simp
-      rw [map_add, hδ0, add_zero]
-      cases g with
-      | const c => simp [evalAlgGate]
-      | var v => simp [evalAlgGate, v.isLt]
-      | add u₁ u₂ =>
-          simp only [evalAlgGate, map_add, List.getD_eq_getElem?_getD, List.getElem?_map]
-          cases vals[u₁]? <;> cases vals[u₂]? <;> simp
-      | mul u₁ u₂ =>
-          simp only [evalAlgGate, map_mul, List.getD_eq_getElem?_getD, List.getElem?_map]
-          cases vals[u₁]? <;> cases vals[u₂]? <;> simp
+      rw [map_add, hδ0, add_zero, evalAlgGate_aeval_zeroδ zeroδ (fun _ => rfl) vals g]
 
 /-- **At `δ = 0`, `gateDefectOutPoly H` equals `H.toMvPoly` identically!** -/
 theorem gateDefectOutPoly_at_delta_zero {R : Type} [CommRing R] {k : Nat} (H : AlgCircuit R k) :
@@ -712,8 +727,7 @@ theorem circuitToVNC0Map_section {R : Type} [CommRing R] {k : Nat} (H : AlgCircu
       unfold gateDefectInvWire
       rw [hstep]
       have hfin : (⟨k + j, by omega⟩ : Fin (k + H.gates.length)) = ⟨i.val, h2⟩ := Fin.ext hkj_eq
-      rw [hfin]
-      ring
+      rw [hfin, add_sub_cancel_left]
     · simp only [h2, ↓reduceDIte]
       unfold gateDefectOutPoly
       by_cases hout : H.out < H.gates.length
@@ -787,13 +801,15 @@ theorem hasLBWeight_mul {k : Nat} {F : Type} [CommSemiring F]
 /-- `HasLBWeight` under powers: `HasLBWeight p w → HasLBWeight (p ^ n) (n * w)`. -/
 theorem hasLBWeight_pow {k : Nat} {F : Type} [CommSemiring F]
     {p : Polynomial (MvPolynomial (Fin k) F)} {w : Nat}
-    (hp : HasLBWeight p w) : ∀ n : Nat, HasLBWeight (p ^ n) (n * w)
-  | 0 => by
+    (hp : HasLBWeight p w) : ∀ n : Nat, HasLBWeight (p ^ n) (n * w) := by
+  intro n
+  induction n with
+  | zero =>
       intro j μ hμ
       simp only [zero_mul, Nat.zero_le]
-  | n + 1 => by
+  | succ n ih =>
       rw [pow_succ, Nat.succ_mul]
-      exact hasLBWeight_mul (hasLBWeight_pow hp n) hp
+      exact hasLBWeight_mul ih hp
 
 /-- Helper: any nonzero exponent `μ : Fin k →₀ Nat` has `1 ≤ μ.degree`. -/
 theorem one_le_degree_of_ne_zero {k : Nat} {μ : Fin k →₀ Nat} (hμ : μ ≠ 0) : 1 ≤ μ.degree := by
@@ -848,7 +864,7 @@ theorem poly_iterate_derivative_coeff {k : Nat} {F : Type} [Field F] :
           p.coeff ((i + 1) + t) * ((i : MvPolynomial (Fin k) F) + 1) =
           (MvPolynomial.C ((Nat.descFactorial ((i + 1) + t) t : Nat) : F) *
             MvPolynomial.C (((i + 1 : Nat) : F))) * p.coeff ((i + 1) + t) := by
-        simp only [Nat.cast_add, Nat.cast_one, map_add, map_natCast, map_one]; ring
+        simp only [Nat.cast_add, Nat.cast_one, map_add, map_natCast, map_one, mul_right_comm]
       rw [hcast_eq, ← map_mul]
       congr 2
       have hdf : Nat.descFactorial ((i + 1) + t) (t + 1) =
@@ -941,9 +957,12 @@ theorem poly_mul_unit_truncEq_zero {k : Nat} {F : Type} [Field F] {d N : Nat}
 /-- Helper: `h^r` has all nonzero monomials of degree `≥ r` whenever `h.coeff 0 = 0`. -/
 theorem coeff_pow_eq_zero_of_degree_lt {k : Nat} {R : Type} [CommSemiring R]
     {h : MvPolynomial (Fin k) R} (h0 : h.coeff 0 = 0) :
-    ∀ r : Nat, ∀ μ : Fin k →₀ Nat, μ.degree < r → (h ^ r).coeff μ = 0
-  | 0, _, hlt => by omega
-  | r + 1, μ, hlt => by
+    ∀ r : Nat, ∀ μ : Fin k →₀ Nat, μ.degree < r → (h ^ r).coeff μ = 0 := by
+  intro r
+  induction r with
+  | zero => intro _ hlt; omega
+  | succ r ih =>
+      intro μ hlt
       rw [pow_succ, MvPolynomial.coeff_mul]
       refine Finset.sum_eq_zero fun ⟨μ₁, μ₂⟩ hμ12 => ?_
       have hdeg : μ₁.degree + μ₂.degree = μ.degree := by
@@ -951,7 +970,7 @@ theorem coeff_pow_eq_zero_of_degree_lt {k : Nat} {R : Type} [CommSemiring R]
       by_cases hμ2 : μ₂ = 0
       · subst hμ2; rw [h0, mul_zero]
       · have hpos : 1 ≤ μ₂.degree := one_le_degree_of_ne_zero hμ2
-        rw [coeff_pow_eq_zero_of_degree_lt h0 r μ₁ (by omega), zero_mul]
+        rw [ih μ₁ (by omega), zero_mul]
 
 /-- **Pure-Polynomial Lagrange–Bürmann Inversion Theorem (`lagrange_burmann_poly_root`):**
 Over any field `F` with `HasInvertibleUpTo F (2 * d)` (`d ≥ 1`), let `h : MvPolynomial (Fin k) F`
@@ -1016,11 +1035,8 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
     have hderiv_pow : Polynomial.derivative (Φ ^ j) =
         Polynomial.C (MvPolynomial.C (j : F)) * (Φ ^ (j - 1) * Φ') := by
       rw [Polynomial.derivative_pow]
-      have hcast : (j : Polynomial (MvPolynomial (Fin k) F)) = Polynomial.C (MvPolynomial.C (j : F)) := by
-        simp
-      rw [← mul_assoc]
-      change (Polynomial.C (MvPolynomial.C (j : F)) * Φ ^ (j - 1)) * Φ' = _
-      ring
+      have hcast : (j : MvPolynomial (Fin k) F) = MvPolynomial.C (j : F) := by simp
+      rw [hcast, mul_assoc]
     have hcoeff_deriv : (Polynomial.X * Polynomial.derivative (Φ ^ j)).coeff (j - 1) =
         ((j - 1 : Nat) : F) • (Φ ^ j).coeff (j - 1) := by
       cases j with
@@ -1030,11 +1046,9 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
           cases j' with
           | zero => simp
           | succ j'' =>
-              rw [Polynomial.coeff_X_mul, Polynomial.coeff_derivative]
-              simp only [Nat.cast_add, Nat.cast_one]
-              rw [Algebra.smul_def, MvPolynomial.algebraMap_eq]
-              simp only [map_add, map_natCast, map_one]
-              ring
+              rw [Polynomial.coeff_X_mul, Polynomial.coeff_derivative, Algebra.smul_def,
+                MvPolynomial.algebraMap_eq, mul_comm]
+              simp only [Nat.cast_add, Nat.cast_one, map_add, map_natCast, map_one]
     have hsub_id : Φ ^ j - Polynomial.C (MvPolynomial.C (j : F)⁻¹) * (Polynomial.X * Polynomial.derivative (Φ ^ j)) =
         Φ ^ (j - 1) * (Φ - Polynomial.X * Φ') := by
       rw [hderiv_pow]
@@ -1043,29 +1057,18 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
       have hcan : Polynomial.C (MvPolynomial.C (j : F)⁻¹) * Polynomial.C (MvPolynomial.C (j : F)) =
           (1 : Polynomial (MvPolynomial (Fin k) F)) := by
         rw [← map_mul, ← map_mul, inv_mul_cancel₀ hj_ne, map_one, map_one]
-      calc Φ ^ j - Polynomial.C (MvPolynomial.C (j : F)⁻¹) *
-            (Polynomial.X * (Polynomial.C (MvPolynomial.C (j : F)) * (Φ ^ (j - 1) * Φ')))
-          = Φ ^ (j - 1) * Φ -
-            (Polynomial.C (MvPolynomial.C (j : F)⁻¹) * Polynomial.C (MvPolynomial.C (j : F))) *
-              (Φ ^ (j - 1) * (Polynomial.X * Φ')) := by rw [hpow_split]; ring
-        _ = Φ ^ (j - 1) * Φ - 1 * (Φ ^ (j - 1) * (Polynomial.X * Φ')) := by rw [hcan]
-        _ = Φ ^ (j - 1) * (Φ - Polynomial.X * Φ') := by ring
+      rw [hpow_split, mul_left_comm Polynomial.X (Polynomial.C (MvPolynomial.C (j : F))),
+        ← mul_assoc (Polynomial.C (MvPolynomial.C (j : F)⁻¹)), hcan, one_mul,
+        mul_left_comm Polynomial.X, ← mul_sub]
     rw [← hsub_id, Polynomial.coeff_sub, Polynomial.coeff_C_mul, hcoeff_deriv]
     rw [Algebra.smul_def, MvPolynomial.algebraMap_eq, Algebra.smul_def, MvPolynomial.algebraMap_eq]
     have hcoeff_comb : (1 : MvPolynomial (Fin k) F) - MvPolynomial.C (j : F)⁻¹ * MvPolynomial.C ((j - 1 : Nat) : F) =
         MvPolynomial.C (j : F)⁻¹ := by
       rw [← map_mul, ← map_one MvPolynomial.C, ← map_sub]
       congr 1
-      have hcast_sub : ((j - 1 : Nat) : F) = (j : F) - 1 := by
-        rw [Nat.cast_sub hj1, Nat.cast_one]
-      rw [hcast_sub]
-      field_simp [hj_ne]; ring
-    calc MvPolynomial.C (j : F)⁻¹ * (Φ ^ j).coeff (j - 1)
-        = (1 - MvPolynomial.C (j : F)⁻¹ * MvPolynomial.C ((j - 1 : Nat) : F)) * (Φ ^ j).coeff (j - 1) := by
-          rw [hcoeff_comb]
-      _ = (Φ ^ j).coeff (j - 1) -
-            MvPolynomial.C (j : F)⁻¹ * (MvPolynomial.C ((j - 1 : Nat) : F) * (Φ ^ j).coeff (j - 1)) := by
-          ring
+      rw [Nat.cast_sub hj1, Nat.cast_one, mul_sub, mul_one, inv_mul_cancel₀ hj_ne, sub_sub_cancel]
+    conv_lhs => rw [← hcoeff_comb]
+    rw [sub_mul, one_mul, mul_assoc]
   -- Step 3: Collapse the sum into `[z^{N-1}] ((Φ - X * Φ') * S)` where `S = ∑_{m=0}^{N-1} X^{N-1-m} * Φ^m`!
   let S : Polynomial (MvPolynomial (Fin k) F) :=
     ∑ m ∈ Finset.range N, Polynomial.X ^ (N - 1 - m) * Φ ^ m
@@ -1088,7 +1091,8 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
     refine Finset.sum_congr rfl fun m hm => ?_
     have hmN : m < N := Finset.mem_range.mp hm
     have hmul : (Φ - Polynomial.X * Φ') * (Polynomial.X ^ (N - 1 - m) * Φ ^ m) =
-        Polynomial.X ^ (N - 1 - m) * (Φ ^ m * (Φ - Polynomial.X * Φ')) := by ring
+        Polynomial.X ^ (N - 1 - m) * (Φ ^ m * (Φ - Polynomial.X * Φ')) := by
+      rw [mul_left_comm, mul_comm (Φ - Polynomial.X * Φ')]
     rw [hmul, Polynomial.coeff_X_pow_mul']
     have hge : N - 1 - m ≤ N - 1 := by omega
     simp only [hge, ↓reduceIte]
@@ -1099,7 +1103,7 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
   rw [hsum_eq]
   -- Step 4: Telescoping geometric sum `g * S = X ^ N - Φ ^ N`!
   have hgeom : g * S = Polynomial.X ^ N - Φ ^ N := by
-    have hg_eq : g = Polynomial.X - Φ := by dsimp only [Φ]; ring
+    have hg_eq : g = Polynomial.X - Φ := by dsimp only [Φ]; rw [sub_sub_cancel]
     rw [hg_eq]
     have h1 := geom_sum₂_mul Polynomial.X Φ N
     -- `geom_sum₂_mul` gives `(∑ m ∈ range N, X^m * Φ^(N-1-m)) * (X - Φ) = X^N - Φ^N`
@@ -1128,7 +1132,8 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
         one_mul]
     rw [hΦ'_eq]
     dsimp only [Φ, g]
-    ring
+    rw [sub_mul, mul_sub, mul_one, mul_add, ← mul_assoc Polynomial.X]
+    abel
   rw [hfactor, add_mul, Polynomial.coeff_add]
   -- Step 5a: Show `((X * (X - C h) * u') * S).coeff (N - 1) ≡ 0 (mod x^{d+1})`!
   let Q : Polynomial (MvPolynomial (Fin k) F) := (Polynomial.X - Polynomial.C h) * S
@@ -1136,8 +1141,7 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
     apply poly_mul_unit_truncEq_zero hu0
     intro j hj μ hμ
     have huQ : u * Q = Polynomial.X ^ N - Φ ^ N := by
-      calc u * Q = g * S := by dsimp only [Q, g]; ring
-        _ = Polynomial.X ^ N - Φ ^ N := hgeom
+      dsimp only [Q, g]; rw [mul_left_comm, ← mul_assoc]; exact hgeom
     have hneN : j ≠ N := by omega
     rw [huQ, Polynomial.coeff_sub, Polynomial.coeff_X_pow, ite_eq_right_iff.mpr (fun h => absurd h hneN),
       zero_sub, mv_coeff_neg, mv_coeff_zero, neg_eq_zero]
@@ -1146,7 +1150,10 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
     omega
   have hpart2 : TruncEq d ((Polynomial.X * (Polynomial.X - Polynomial.C h) * u' * S).coeff (N - 1)) 0 := by
     have hrearr : Polynomial.X * (Polynomial.X - Polynomial.C h) * u' * S =
-        Polynomial.X * (u' * Q) := by dsimp only [Q]; ring
+        Polynomial.X * (u' * Q) := by
+      dsimp only [Q]
+      rw [mul_assoc Polynomial.X, mul_assoc Polynomial.X,
+        mul_assoc (Polynomial.X - Polynomial.C h), mul_left_comm (Polynomial.X - Polynomial.C h) u' S]
     rw [hrearr]
     have hN1 : N - 1 = (N - 2) + 1 := by omega
     rw [hN1, Polynomial.coeff_X_mul, Polynomial.coeff_mul]
@@ -1168,8 +1175,9 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
       (u * S).coeff m = h * (u * S).coeff (m + 1) + (Polynomial.X ^ N - Φ ^ N).coeff (m + 1) := by
     intro m
     have hrel : Polynomial.X * (u * S) - Polynomial.C h * (u * S) = Polynomial.X ^ N - Φ ^ N := by
-      calc Polynomial.X * (u * S) - Polynomial.C h * (u * S) = g * S := by dsimp only [g]; ring
-        _ = Polynomial.X ^ N - Φ ^ N := hgeom
+      dsimp only [g] at hgeom
+      rw [← sub_mul, ← mul_assoc]
+      exact hgeom
     have hc := congrArg (fun p => p.coeff (m + 1)) hrel
     rw [Polynomial.coeff_sub, Polynomial.coeff_X_mul, Polynomial.coeff_C_mul] at hc
     exact eq_add_of_sub_eq' (by simpa [add_comm] using hc)
@@ -1185,7 +1193,7 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
         rw [ih m, huS_recur (m + r), Finset.sum_range_succ, mul_add]
         have h1 : m + (r + 1) = m + r + 1 := by omega
         have h2 : m + 1 + r = m + r + 1 := by omega
-        rw [h1, h2, pow_succ]; ring
+        rw [h1, h2, pow_succ', mul_assoc, mul_left_comm (h ^ r) h, add_assoc (h * _), add_comm (h ^ r * _)]
   have huS_one : TruncEq (d - 1) ((u * S).coeff (N - 1)) 1 := by
     have hEq := huS_iter d (N - 1)
     rw [hEq]
@@ -1226,8 +1234,7 @@ theorem lagrange_burmann_poly_root {k : Nat} {F : Type} [Field F] {d : Nat} (hd 
     have h0d : (0 : Nat) ∈ Finset.range d := Finset.mem_range.mpr hd
     simp only [h0d, ↓reduceIte]
   have hpart1 : TruncEq d ((Polynomial.C h * u * S).coeff (N - 1)) h := by
-    have hrearr : Polynomial.C h * u * S = Polynomial.C h * (u * S) := by ring
-    rw [hrearr, Polynomial.coeff_C_mul]
+    rw [mul_assoc (Polynomial.C h), Polynomial.coeff_C_mul]
     intro μ hμ
     have hdiff : (h * ((u * S).coeff (N - 1) - 1)).coeff μ = 0 := by
       rw [MvPolynomial.coeff_mul]
@@ -1273,6 +1280,42 @@ private theorem affineSubstBlock_length {R : Type} [CommRing R] {m n : Nat}
   | var v => cases hφ : φ v <;> simp [affineSubstBlock, hφ]
   | sum _ => rfl
   | prod _ => rfl
+
+private theorem affineSubstBlock_wf {R : Type} [CommRing R] {m n : Nat}
+    (α : Fin m → R) (φ : Fin m → Option (Fin n)) (β : Fin m → R)
+    {g : ConstDepthGate R m} {j off : Nat} (hgw : g.WellFormed j) (hoff : off < 5) :
+    let bl := affineSubstBlock α φ β g (5 * j)
+    (bl[off]'(by rw [affineSubstBlock_length]; exact hoff)).WellFormed (5 * j + off) := by
+  intro bl
+  cases g with
+  | const c =>
+      match off with
+      | 0 | 1 | 2 | 3 | 4 => simp [bl, affineSubstBlock, ConstDepthGate.WellFormed]
+      | _ + 5 => omega
+  | var v =>
+      cases hφ : φ v with
+      | none =>
+          match off with
+          | 0 | 1 | 2 | 3 | 4 => simp [bl, affineSubstBlock, hφ, ConstDepthGate.WellFormed]
+          | _ + 5 => omega
+      | some w =>
+          match off with
+          | 0 | 1 | 3 => simp [bl, affineSubstBlock, hφ, ConstDepthGate.WellFormed]
+          | 2 | 4 =>
+              simp only [bl, affineSubstBlock, hφ, List.getElem_cons_succ, List.getElem_cons_zero,
+                ConstDepthGate.WellFormed]
+              intro u hu; simp only [List.mem_cons, List.not_mem_nil, or_false] at hu
+              rcases hu with rfl | rfl <;> omega
+          | _ + 5 => omega
+  | sum ins | prod ins =>
+      match off with
+      | 0 | 1 | 2 | 3 => simp [bl, affineSubstBlock, ConstDepthGate.WellFormed]
+      | 4 =>
+          simp only [bl, affineSubstBlock, List.getElem_cons_succ, List.getElem_cons_zero,
+            ConstDepthGate.WellFormed]
+          intro u hu; rcases List.mem_map.mp hu with ⟨u', hu', rfl⟩
+          have := hgw u' hu'; omega
+      | _ + 5 => omega
 
 /-- Helper: affine substitution into a `ConstDepthAlgCircuit R n`:
 replaces each variable `v : Fin n` by `α v * X (φ v) + β v` (or constant `β v` if `φ v = none`)
@@ -1360,35 +1403,8 @@ theorem affineSubstConstDepthCircuit {R : Type} [CommRing R] {m n : Nat}
       have hEq : gs'[i]'hi = bl[off]'hbl_lt := by
         have h1 : gs'[i]'hi = gs'[5 * j + off]'(by rw [← hi_eq]; exact hi) := by congr 1
         exact h1.trans hget
-      rw [hEq]
-      have hoff_cases : off = 0 ∨ off = 1 ∨ off = 2 ∨ off = 3 ∨ off = 4 := by omega
-      cases hg : C.gates[j]'hj with
-      | const c =>
-          rcases hoff_cases with h | h | h | h | h <;>
-            simp [h, bl, hg, affineSubstBlock, ConstDepthGate.WellFormed]
-      | var v =>
-          cases hφv : φ v with
-          | none =>
-              rcases hoff_cases with h | h | h | h | h <;>
-                simp [h, bl, hg, affineSubstBlock, hφv, ConstDepthGate.WellFormed]
-          | some w =>
-              rcases hoff_cases with h | h | h | h | h <;>
-                simp only [h, bl, hg, affineSubstBlock, hφv, List.getElem_cons_zero,
-                  List.getElem_cons_succ, ConstDepthGate.WellFormed]
-              · intro u hu; simp at hu; rcases hu with rfl | rfl <;> omega
-              · intro u hu; simp at hu; rcases hu with rfl | rfl <;> omega
-      | sum ins =>
-          rw [hg] at hgw
-          rcases hoff_cases with h | h | h | h | h <;>
-            simp only [h, bl, hg, affineSubstBlock, List.getElem_cons_zero,
-              List.getElem_cons_succ, ConstDepthGate.WellFormed]
-          intro u hu; simp at hu; rcases hu with ⟨u', hu', rfl⟩; have := hgw u' hu'; omega
-      | prod ins =>
-          rw [hg] at hgw
-          rcases hoff_cases with h | h | h | h | h <;>
-            simp only [h, bl, hg, affineSubstBlock, List.getElem_cons_zero,
-              List.getElem_cons_succ, ConstDepthGate.WellFormed]
-          intro u hu; simp at hu; rcases hu with ⟨u', hu', rfl⟩; have := hgw u' hu'; omega
+      rw [hEq, hi_eq]
+      exact affineSubstBlock_wf α φ β hgw hoff
     · rcases hWF.2 with h0 | hlt
       · exact Or.inl (by simp [C', gs', hbuild_len, h0])
       · exact Or.inr (by simp [C', gs', hbuild_len]; omega)
@@ -1462,7 +1478,7 @@ theorem affineSubstConstDepthCircuit {R : Type} [CommRing R] {m n : Nat}
                 · simp only [bl4, hg, affineSubstBlock, hφv, List.getElem_cons_succ,
                     List.getElem_cons_zero, gateProdDepth, List.map_cons, List.map_nil]
                   change listMax [C'.wireProdDepth (5 * j + 2), C'.wireProdDepth (5 * j + 3)] ≤ 0 + 1
-                  rw [hp2, hp3]; decide
+                  rw [hp2, hp3]; simp [listMax]
         | sum ins =>
             rw [hg] at hgw
             simp only [bl4, hg, affineSubstBlock, List.getElem_cons_succ, List.getElem_cons_zero,
@@ -1529,6 +1545,32 @@ theorem affineSubstConstDepthCircuit {R : Type} [CommRing R] {m n : Nat}
   · have h := hind C.out hlt
     exact ⟨C', hWF', h.2, h.1, hwire⟩
 
+private theorem append_constDepth_pref {R : Type} [CommRing R] {n : Nat}
+    (C C' : ConstDepthAlgCircuit R n) (hWF : C.WellFormed) (hWF' : C'.WellFormed)
+    (hlen : C.gates.length ≤ C'.gates.length)
+    (hget : ∀ j (hj : j < C.gates.length), C'.gates[j]'(Nat.lt_of_lt_of_le hj hlen) = C.gates[j]'hj) :
+    ∀ j < C.gates.length, C'.evalWire j = C.evalWire j ∧ C'.wireProdDepth j = C.wireProdDepth j := by
+  intro j
+  induction j using Nat.strong_induction_on with
+  | h j ih =>
+      intro hj
+      have hj' : j < C'.gates.length := Nat.lt_of_lt_of_le hj hlen
+      rw [C'.evalWire_eq_gate hWF' hj', C.evalWire_eq_gate hWF hj,
+        C'.wireProdDepth_eq_gate hWF' hj', C.wireProdDepth_eq_gate hWF hj, hget j hj]
+      have hgw := hWF.1 j hj
+      cases hg : C.gates[j]'hj with
+      | const _ => exact ⟨rfl, rfl⟩
+      | var _ => exact ⟨rfl, rfl⟩
+      | sum ins =>
+          rw [hg] at hgw; dsimp only [evalConstDepthGate, gateProdDepth]
+          exact ⟨congrArg _ (List.map_congr_left fun u hu => (ih u (hgw u hu) ((hgw u hu).trans hj)).1),
+            congrArg _ (List.map_congr_left fun u hu => (ih u (hgw u hu) ((hgw u hu).trans hj)).2)⟩
+      | prod ins =>
+          rw [hg] at hgw; dsimp only [evalConstDepthGate, gateProdDepth]
+          exact ⟨congrArg _ (List.map_congr_left fun u hu => (ih u (hgw u hu) ((hgw u hu).trans hj)).1),
+            congrArg (· + 1) (congrArg _ (List.map_congr_left fun u hu =>
+              (ih u (hgw u hu) ((hgw u hu).trans hj)).2))⟩
+
 /-- Helper: raise a `ConstDepthAlgCircuit R n` to the `p`-th power (`p ≥ 1`) via a single fan-in-`p`
 product gate, increasing product depth by at most `+1` and wire size by `p + 1`. -/
 theorem powConstDepthCircuit {R : Type} [CommRing R] {n : Nat}
@@ -1569,29 +1611,8 @@ theorem powConstDepthCircuit {R : Type} [CommRing R] {n : Nat}
         intro w hw
         rw [List.mem_replicate] at hw
         rw [hw.2]; exact hlt
-    have hpref : ∀ j < C.gates.length, C'.evalWire j = C.evalWire j ∧
-        C'.wireProdDepth j = C.wireProdDepth j := by
-      intro j
-      induction j using Nat.strong_induction_on with
-      | h j ih =>
-          intro hj
-          rw [C'.evalWire_eq_gate hWF' (by simp [C']; omega), C.evalWire_eq_gate hWF hj,
-            C'.wireProdDepth_eq_gate hWF' (by simp [C']; omega), C.wireProdDepth_eq_gate hWF hj]
-          simp only [C', List.getElem_append_left hj]
-          have hgw := hWF.1 j hj
-          cases hg : C.gates[j]'hj with
-          | const _ => exact ⟨rfl, rfl⟩
-          | var _ => exact ⟨rfl, rfl⟩
-          | sum ins =>
-              rw [hg] at hgw; dsimp only [evalConstDepthGate, gateProdDepth]
-              constructor
-              · congr 1; refine List.map_congr_left fun u hu => (ih u (hgw u hu) ((hgw u hu).trans hj)).1
-              · congr 1; refine List.map_congr_left fun u hu => (ih u (hgw u hu) ((hgw u hu).trans hj)).2
-          | prod ins =>
-              rw [hg] at hgw; dsimp only [evalConstDepthGate, gateProdDepth]
-              constructor
-              · congr 1; refine List.map_congr_left fun u hu => (ih u (hgw u hu) ((hgw u hu).trans hj)).1
-              · congr 2; refine List.map_congr_left fun u hu => (ih u (hgw u hu) ((hgw u hu).trans hj)).2
+    have hpref := append_constDepth_pref C C' hWF hWF' (by simp [C'])
+      (fun j hj => by simp only [C']; exact List.getElem_append_left hj)
     have hev : C'.eval = C.eval ^ p := by
       change C'.evalWire C.gates.length = C.eval ^ p
       rw [C'.evalWire_eq_gate hWF' (by simp [C'])]
@@ -1699,6 +1720,35 @@ private theorem finsupp_snoc_degree {k : Nat} (μ : Fin k →₀ Nat) (j : Nat) 
       simp [(finLastToZero k).symm.injective.eq_iff, hne]
   rw [h1, Fin.sum_univ_succ]; simp [Finsupp.cons_zero, Finsupp.cons_succ, add_comm]
 
+private theorem mvLastVarEquiv_natDegree_le {R : Type} [CommSemiring R] {k D : Nat}
+    {p : MvPolynomial (Fin (k + 1)) R} (hdeg : p.totalDegree ≤ D) :
+    (mvLastVarEquiv R k p).natDegree ≤ D := by
+  rw [Polynomial.natDegree_le_iff_coeff_eq_zero]
+  intro j hj; ext μ
+  rw [mvLastVarEquiv_coeff_coeff]
+  simp only [AddMonoidAlgebra.coeff_zero, Finsupp.coe_zero, Pi.zero_apply]
+  by_contra hne
+  have htd : (finsuppSnoc μ j).degree ≤ p.totalDegree :=
+    MvPolynomial.le_totalDegree (MvPolynomial.mem_support_iff.mpr hne)
+  have hsnoc := finsupp_snoc_degree μ j
+  omega
+
+private theorem mvLastVarEquiv_symm_aeval {R : Type} [CommSemiring R] {k : Nat}
+    {A : Type*} [CommSemiring A] [Algebra R A]
+    (f : Fin (k + 1) → A) (p : Polynomial (MvPolynomial (Fin k) R)) :
+    MvPolynomial.aeval f ((mvLastVarEquiv R k).symm p) =
+      (p.map (MvPolynomial.aeval (f ∘ Fin.castSucc)).toRingHom).eval (f (Fin.last k)) := by
+  induction p using Polynomial.induction_on' with
+  | add p₁ p₂ ih1 ih2 => simp [map_add, Polynomial.eval_add, ih1, ih2]
+  | monomial j c =>
+      have hmono : (mvLastVarEquiv R k).symm (Polynomial.monomial j c) =
+          MvPolynomial.rename Fin.castSucc c * MvPolynomial.X (Fin.last k) ^ j := by
+        apply (mvLastVarEquiv R k).injective
+        simp [mvLastVarEquiv_rename_castSucc, mvLastVarEquiv_X_last, Polynomial.C_mul_X_pow_eq_monomial]
+      rw [hmono, map_mul, map_pow, MvPolynomial.aeval_X, MvPolynomial.aeval_rename,
+        Polynomial.map_monomial, Polynomial.eval_monomial]
+      rfl
+
 private theorem mv_totalDegree_aeval_le_of_deg_le_one {R : Type} [CommRing R] {m n : Nat}
     (f : Fin m → MvPolynomial (Fin n) R) (hf : ∀ i, (f i).totalDegree ≤ 1)
     (P : MvPolynomial (Fin m) R) :
@@ -1711,7 +1761,7 @@ private theorem mv_totalDegree_aeval_le_of_deg_le_one {R : Type} [CommRing R] {m
   refine (MvPolynomial.totalDegree_finsetProd _ _).trans ?_
   calc (∑ i : Fin m, (f i ^ μ i).totalDegree)
       ≤ ∑ i : Fin m, μ i := Finset.sum_le_sum fun i _ =>
-        (MvPolynomial.totalDegree_pow _ _).trans (by have := hf i; nlinarith)
+        (MvPolynomial.totalDegree_pow _ _).trans ((Nat.mul_le_mul_left _ (hf i)).trans (Nat.mul_one _).le)
     _ = μ.degree := (Finsupp.sum_fintype μ (fun _ e => e) (fun _ => rfl)).symm
     _ ≤ P.totalDegree := MvPolynomial.le_totalDegree hμ
 
@@ -1759,47 +1809,21 @@ theorem extractLastVarCoeffCircuit {F : Type} [Field F] {k D : Nat}
     (fun p hp => by rcases List.mem_map.mp hp with ⟨a, _, rfl⟩; exact ⟨(hCa a).1, (hCa a).2.1⟩)
   refine ⟨C', hWF', hPD', ?_, ?_⟩
   · let Q := mvLastVarEquiv F k C.eval
-    have hQ_deg : Q.natDegree ≤ D := by
-      rw [Polynomial.natDegree_le_iff_coeff_eq_zero]
-      intro j hj
-      ext μ
-      rw [mvLastVarEquiv_coeff_coeff]
-      simp only [AddMonoidAlgebra.coeff_zero, Finsupp.coe_zero, Pi.zero_apply]
-      by_contra hne
-      have htd : (finsuppSnoc μ j).degree ≤ C.eval.totalDegree :=
-        MvPolynomial.le_totalDegree (MvPolynomial.mem_support_iff.mpr hne)
-      have hsnoc := finsupp_snoc_degree μ j
-      omega
+    have hQ_deg : Q.natDegree ≤ D := mvLastVarEquiv_natDegree_le hdeg
     have hCa_eq : ∀ a : Fin (D + 1),
         (Ca a).eval = ∑ j ∈ Finset.range (D + 1), ((t a) ^ j) • Q.coeff j := by
       intro a
       rw [(hCa a).2.2.1]
-      have hQ_eq : C.eval = (mvLastVarEquiv F k).symm Q := by
-        simp [Q]
-      have hsub_eval : ∀ p : Polynomial (MvPolynomial (Fin k) F),
-          MvPolynomial.aeval (fun v : Fin (k + 1) =>
-            if h : v.val < k then MvPolynomial.X ⟨v.val, h⟩ else MvPolynomial.C (t a))
-            ((mvLastVarEquiv F k).symm p) =
-          p.eval (MvPolynomial.C (t a)) := by
-        intro p
-        induction p using Polynomial.induction_on' with
-        | add p₁ p₂ ih1 ih2 => simp [map_add, ih1, ih2]
-        | monomial j c =>
-            rw [Polynomial.eval_monomial]
-            have hmono : (mvLastVarEquiv F k).symm (Polynomial.monomial j c) =
-                MvPolynomial.rename Fin.castSucc c * MvPolynomial.X (Fin.last k) ^ j := by
-              apply (mvLastVarEquiv F k).injective
-              simp [mvLastVarEquiv_rename_castSucc, mvLastVarEquiv_X_last,
-                Polynomial.C_mul_X_pow_eq_monomial]
-            rw [hmono, map_mul, map_pow, MvPolynomial.aeval_X]
-            simp only [Fin.val_last, lt_self_iff_false, ↓reduceDIte]
-            congr 1
-            rw [MvPolynomial.aeval_rename]
-            have : ((fun v : Fin (k + 1) => if h : v.val < k then
-                (MvPolynomial.X ⟨v.val, h⟩ : MvPolynomial (Fin k) F) else MvPolynomial.C (t a)) ∘ Fin.castSucc) =
-                MvPolynomial.X := by
-              funext i; simp [i.isLt]
-            rw [this, MvPolynomial.aeval_X_left_apply]
+      have hQ_eq : C.eval = (mvLastVarEquiv F k).symm Q := by simp [Q]
+      have hsub_eval : MvPolynomial.aeval (fun v : Fin (k + 1) =>
+          if h : v.val < k then MvPolynomial.X ⟨v.val, h⟩ else MvPolynomial.C (t a))
+          ((mvLastVarEquiv F k).symm Q) = Q.eval (MvPolynomial.C (t a)) := by
+        rw [mvLastVarEquiv_symm_aeval]
+        have hid : (fun v : Fin (k + 1) => if h : v.val < k then (MvPolynomial.X ⟨v.val, h⟩ : MvPolynomial (Fin k) F)
+            else MvPolynomial.C (t a)) ∘ Fin.castSucc = MvPolynomial.X := by funext i; simp [i.isLt]
+        rw [hid, show (MvPolynomial.aeval MvPolynomial.X).toRingHom = RingHom.id _ from by
+          ext p <;> simp, Polynomial.map_id]
+        simp
       rw [hQ_eq, hsub_eval, Polynomial.eval_eq_sum_range' (Nat.lt_succ_of_le hQ_deg)]
       refine Finset.sum_congr rfl fun j _ => ?_
       rw [Algebra.smul_def, MvPolynomial.algebraMap_eq, map_pow, mul_comm]
@@ -1836,7 +1860,10 @@ theorem extractLastVarCoeffCircuit {F : Type} [Field F] {k D : Nat}
         _ = (D + 1) * (10 * C.wireSize + 5) := by simp
     have hlen : terms.length = D + 1 := by simp [terms]
     rw [hlen] at hws'
-    nlinarith
+    rw [mul_assoc 12 (D + 1) C.wireSize]
+    have hmul : (D + 1) * (10 * C.wireSize + 5) = 10 * ((D + 1) * C.wireSize) + 5 * (D + 1) := by
+      rw [mul_add, mul_left_comm, mul_comm (D + 1) 5]
+    omega
 
 /-- Helper: extract the `e`-th homogeneous component with respect to a subset of variables (scaling
 the `δ` variables `k ≤ idx < k + m` by `t`, keeping `x` and `z` fixed) in a `ConstDepthAlgCircuit`,
@@ -1861,7 +1888,7 @@ theorem extractMiddleHomogCircuit {F : Type} [Field F] {k m D : Nat}
       (scaleδ s P).coeff μ = s ^ (∑ j : Fin m, μ ⟨k + j.val, by omega⟩) * P.coeff μ := by
     intro s P μ
     induction P using MvPolynomial.induction_on' with
-    | add p₁ p₂ ih1 ih2 => simp only [scaleδ, map_add, mv_coeff_add, ih1, ih2]; ring
+    | add p₁ p₂ ih1 ih2 => simp only [scaleδ, map_add, mv_coeff_add, ih1, ih2, mul_add]
     | monomial ν c =>
         dsimp only [scaleδ]
         rw [MvPolynomial.aeval_monomial]
@@ -1952,7 +1979,10 @@ theorem extractMiddleHomogCircuit {F : Type} [Field F] {k m D : Nat}
         _ = (D + 1) * (10 * C.wireSize + 5) := by simp
     have hlen : terms.length = D + 1 := by simp [terms]
     rw [hlen] at hws'
-    nlinarith
+    rw [mul_assoc 12 (D + 1) C.wireSize]
+    have hmul : (D + 1) * (10 * C.wireSize + 5) = 10 * ((D + 1) * C.wireSize) + 5 * (D + 1) := by
+      rw [mul_add, mul_left_comm, mul_comm (D + 1) 5]
+    omega
 
 /-- Helper: univariate polynomial division by `(X - C h)^m` over an integral domain — exact
 multiplicity extraction for any nonzero `P : Polynomial A` vanishing at `h`. -/
@@ -1973,7 +2003,7 @@ theorem poly_exists_exact_root_mult {A : Type*} [CommRing A] [IsDomain A]
       by_cases hQr : Q.eval h = 0
       · obtain ⟨m, R, hm1, hmle, hQR, hRne⟩ := ih Q.natDegree (by omega) rfl hQ_ne hQr
         refine ⟨m + 1, R, by omega, by omega, ?_, hRne⟩
-        rw [hQ, hQR, pow_succ']; ring
+        rw [hQ, hQR, pow_succ', mul_assoc]
       · exact ⟨1, Q, le_rfl, by omega, by simpa using hQ, hQr⟩
 
 /-- Helper: lowest `δ`-homogeneous component of a product `(X - C W_out)^m * R` where `W_out(x, 0) = h(x)`
@@ -2048,117 +2078,60 @@ theorem lowest_delta_homog_divisible_by_z_sub_h {F : Type} [Field F] {k m : Nat}
       Finsupp.mapDomain_of_notMem_range _ _ (by rintro ⟨u, hu⟩; exact hnot_img u hu)
     rw [h0] at hval
     exact absurd hval.symm hne_j
-  -- Write `gateDefectOutPoly H = hEmb + R_pos` where every monomial of `R_pos` has `δdeg' ≥ 1`!
   have hW_split : ∀ ν : Fin (k + H.gates.length) →₀ Nat, δdeg' ν = 0 →
       (gateDefectOutPoly H).coeff ν = hEmb.coeff ν := by
-    intro ν hν0
     let zeroδ : Fin (k + H.gates.length) → MvPolynomial (Fin k) F :=
       fun idx => if h : idx.val < k then MvPolynomial.X ⟨idx.val, h⟩ else 0
-    have hz := gateDefectOutPoly_at_delta_zero H
-    let νk : Fin k →₀ Nat := Finsupp.equivFunOnFinite.symm (fun u => ν ⟨u.val, by omega⟩)
-    have hcoeff_z : ∀ Q : MvPolynomial (Fin (k + H.gates.length)) F,
-        (MvPolynomial.aeval zeroδ Q).coeff νk = Q.coeff ν := by
-      intro Q
+    let zeroEndo : MvPolynomial (Fin (k + H.gates.length)) F →ₐ[F] MvPolynomial (Fin (k + H.gates.length)) F :=
+      MvPolynomial.aeval fun i => if i.val < k then MvPolynomial.X i else 0
+    have hzeroEndo_coeff : ∀ Q : MvPolynomial (Fin (k + H.gates.length)) F,
+        ∀ ν, δdeg' ν = 0 → (zeroEndo Q).coeff ν = Q.coeff ν := by
+      intro Q ν hν0
       induction Q using MvPolynomial.induction_on' with
       | add q₁ q₂ ih1 ih2 => simp only [map_add, mv_coeff_add, ih1, ih2]
       | monomial α c =>
+          dsimp only [zeroEndo]
           rw [MvPolynomial.aeval_monomial, MvPolynomial.algebraMap_eq]
           by_cases hα0 : δdeg' α = 0
-          · have hα_zero_tail : ∀ j : Fin H.gates.length, α ⟨k + j.val, by omega⟩ = 0 := by
-              intro j
-              have hle : α ⟨k + j.val, by omega⟩ ≤ δdeg' α :=
-                Finset.single_le_sum (f := fun j : Fin H.gates.length => α ⟨k + j.val, by omega⟩)
-                  (fun _ _ => Nat.zero_le _) (Finset.mem_univ j)
-              omega
-            have hprod : (α.prod fun v n => zeroδ v ^ n) =
-                MvPolynomial.monomial (Finsupp.equivFunOnFinite.symm (fun u : Fin k => α ⟨u.val, by omega⟩)) 1 := by
+          · have hprod : (α.prod fun v n =>
+                (if v.val < k then (MvPolynomial.X v : MvPolynomial (Fin (k + H.gates.length)) F) else 0) ^ n) =
+                MvPolynomial.monomial α 1 := by
               rw [MvPolynomial.monomial_eq, map_one, one_mul]
-              change (∏ v ∈ α.support, zeroδ v ^ α v) = ∏ u ∈ _, MvPolynomial.X u ^ _
-              have h1 : (∏ v ∈ α.support, zeroδ v ^ α v) =
-                  ∏ u : Fin k, (MvPolynomial.X u : MvPolynomial (Fin k) F) ^ α ⟨u.val, by omega⟩ := by
-                rw [Finset.prod_subset (Finset.subset_univ α.support)
-                  (fun v _ hv => by rw [Finsupp.notMem_support_iff.mp hv, pow_zero])]
-                have hsplit_fin : (Finset.univ : Finset (Fin (k + H.gates.length))) =
-                    Finset.univ.image (fun u : Fin k => (⟨u.val, by omega⟩ : Fin (k + H.gates.length))) ∪
-                    Finset.univ.image (fun j : Fin H.gates.length =>
-                      (⟨k + j.val, by omega⟩ : Fin (k + H.gates.length))) := by
-                  ext v
-                  simp only [Finset.mem_univ, Finset.mem_union, Finset.mem_image, true_and, true_iff]
-                  by_cases hv : v.val < k
-                  · exact Or.inl ⟨⟨v.val, hv⟩, Fin.ext rfl⟩
-                  · exact Or.inr ⟨⟨v.val - k, by omega⟩, Fin.ext (by dsimp only; omega)⟩
-                have hdisj_fin : Disjoint
-                    (Finset.univ.image (fun u : Fin k => (⟨u.val, by omega⟩ : Fin (k + H.gates.length))))
-                    (Finset.univ.image (fun j : Fin H.gates.length =>
-                      (⟨k + j.val, by omega⟩ : Fin (k + H.gates.length)))) := by
-                  rw [Finset.disjoint_left]
-                  rintro _ h1 h2
-                  rcases Finset.mem_image.mp h1 with ⟨u, _, rfl⟩
-                  rcases Finset.mem_image.mp h2 with ⟨j, _, heq⟩
-                  have := congrArg Fin.val heq; dsimp only at this; omega
-                rw [hsplit_fin, Finset.prod_union hdisj_fin]
-                have htail1 : (∏ v ∈ Finset.univ.image (fun j : Fin H.gates.length =>
-                    (⟨k + j.val, by omega⟩ : Fin (k + H.gates.length))), zeroδ v ^ α v) = 1 :=
-                  Finset.prod_eq_one fun v hv => by
-                    rcases Finset.mem_image.mp hv with ⟨j, _, rfl⟩
-                    rw [hα_zero_tail j, pow_zero]
-                rw [htail1, mul_one, Finset.prod_image (fun u₁ _ u₂ _ h =>
-                  Fin.ext (by have := congrArg Fin.val h; simpa using this))]
-                refine Finset.prod_congr rfl fun u _ => by simp [zeroδ, u.isLt]
-              rw [h1]; symm
-              rw [Finset.prod_subset (Finset.subset_univ _)
-                (fun u _ hu => by rw [Finsupp.notMem_support_iff.mp hu, pow_zero])]
-              rfl
-            rw [hprod, MvPolynomial.C_mul_monomial, mul_one, MvPolynomial.coeff_monomial,
-              MvPolynomial.coeff_monomial]
-            have hiff : Finsupp.equivFunOnFinite.symm (fun u : Fin k => α ⟨u.val, by omega⟩) = νk ↔ α = ν := by
-              constructor
-              · intro heq
-                ext v
-                by_cases hv : v.val < k
-                · have h := congrArg (fun f : Fin k →₀ Nat => f ⟨v.val, hv⟩) heq
-                  simpa [νk] using h
-                · have hν_zero : ν v = 0 := by
-                    have hle : ν ⟨k + (v.val - k), by omega⟩ ≤ δdeg' ν :=
-                      Finset.single_le_sum (f := fun j : Fin H.gates.length => ν ⟨k + j.val, by omega⟩)
-                        (fun _ _ => Nat.zero_le _) (Finset.mem_univ ⟨v.val - k, by omega⟩)
-                    have hv_eq : (⟨k + (v.val - k), by omega⟩ : Fin (k + H.gates.length)) = v :=
-                      Fin.ext (by dsimp only; omega)
-                    rw [hv_eq] at hle; omega
-                  have hα_zero : α v = 0 := by
-                    have hv_eq : (⟨k + (v.val - k), by omega⟩ : Fin (k + H.gates.length)) = v :=
-                      Fin.ext (by dsimp only; omega)
-                    rw [← hv_eq]; exact hα_zero_tail ⟨v.val - k, by omega⟩
-                  rw [hα_zero, hν_zero]
-              · rintro rfl; rfl
-            by_cases h : α = ν
-            · have h' := hiff.mpr h
-              rw [ite_eq_left_iff.mpr (fun hn => absurd h' hn), ite_eq_left_iff.mpr (fun hn => absurd h hn)]
-            · have h' : Finsupp.equivFunOnFinite.symm (fun u : Fin k => α ⟨u.val, by omega⟩) ≠ νk :=
-                fun heq => h (hiff.mp heq)
-              simp only [h', h, ↓reduceIte]
-          · -- `δdeg' α > 0`, so `α ≠ ν` and `aeval zeroδ` kills `monomial α c`!
-            have hα_ne : α ≠ ν := fun h => hα0 (h ▸ hν0)
-            simp only [MvPolynomial.coeff_monomial, hα_ne, ↓reduceIte]
-            have hex : ∃ j : Fin H.gates.length, α ⟨k + j.val, by omega⟩ ≠ 0 := by
-              by_contra hall; push Not at hall
-              exact hα0 (Finset.sum_eq_zero fun j _ => hall j)
+              refine Finset.prod_congr rfl fun v hv => ?_
+              by_cases hvk : v.val < k
+              · simp [hvk]
+              · exfalso
+                have hle : α ⟨k + (v.val - k), by omega⟩ ≤ δdeg' α :=
+                  Finset.single_le_sum (f := fun j : Fin H.gates.length => α ⟨k + j.val, by omega⟩)
+                    (fun _ _ => Nat.zero_le _) (Finset.mem_univ ⟨v.val - k, by omega⟩)
+                have hveq : (⟨k + (v.val - k), by omega⟩ : Fin (k + H.gates.length)) = v :=
+                  Fin.ext (by dsimp only; omega)
+                rw [hveq] at hle
+                exact Finsupp.mem_support_iff.mp hv (by omega)
+            rw [hprod, MvPolynomial.C_mul_monomial, mul_one]
+          · have hex : ∃ j : Fin H.gates.length, α ⟨k + j.val, by omega⟩ ≠ 0 := by
+              by_contra hall; push Not at hall; exact hα0 (Finset.sum_eq_zero fun j _ => hall j)
             rcases hex with ⟨j, hj_ne⟩
-            have hprod0 : (α.prod fun v n => zeroδ v ^ n) = 0 := by
-              change (∏ v ∈ α.support, zeroδ v ^ α v) = 0
+            have hprod0 : (α.prod fun v n =>
+                (if v.val < k then (MvPolynomial.X v : MvPolynomial (Fin (k + H.gates.length)) F) else 0) ^ n) = 0 := by
+              change (∏ v ∈ α.support, _) = 0
               refine Finset.prod_eq_zero (Finsupp.mem_support_iff.mpr hj_ne) ?_
-              have hnot_kj : ¬ (k + j.val < k) := by omega
-              simp only [zeroδ, hnot_kj, ↓reduceDIte]
-              exact zero_pow hj_ne
-            rw [hprod0, mul_zero]
-            simp only [AddMonoidAlgebra.coeff_zero, Finsupp.coe_zero, Pi.zero_apply]
-    rw [← hcoeff_z (gateDefectOutPoly H), ← hcoeff_z hEmb, hz]
-    congr 1
-    dsimp only [hEmb]
-    rw [MvPolynomial.aeval_rename]
-    have : (zeroδ ∘ fun u : Fin k => (⟨u.val, by omega⟩ : Fin (k + H.gates.length))) = MvPolynomial.X := by
-      funext u; simp [zeroδ, u.isLt]
-    rw [this, MvPolynomial.aeval_X_left_apply]
+              have hnot : ¬ (k + j.val < k) := by omega
+              simp [hnot, zero_pow hj_ne]
+            have hne : α ≠ ν := fun heq => hα0 (heq ▸ hν0)
+            rw [hprod0, mul_zero, mv_coeff_zero, MvPolynomial.coeff_monomial]
+            exact (ite_eq_right_iff.mpr (fun heq => absurd heq hne)).symm
+    have hW_zero : zeroEndo (gateDefectOutPoly H) = hEmb := by
+      have hcomp : zeroEndo =
+          (MvPolynomial.rename (fun u : Fin k => (⟨u.val, by omega⟩ : Fin (k + H.gates.length)))).comp
+            (MvPolynomial.aeval zeroδ) := by
+        apply MvPolynomial.algHom_ext; intro i
+        by_cases hik : i.val < k
+        · simp [zeroEndo, zeroδ, hik]
+        · simp [zeroEndo, zeroδ, hik]
+      rw [AlgHom.ext_iff.mp hcomp (gateDefectOutPoly H), AlgHom.comp_apply, gateDefectOutPoly_at_delta_zero H]
+    intro ν hν0
+    rw [← hzeroEndo_coeff (gateDefectOutPoly H) ν hν0, hW_zero]
   refine ⟨e, he_le_deg, hPe_ne, ?_⟩
   let φ_W : Fin (k + H.gates.length + 1) → MvPolynomial (Fin (k + H.gates.length)) F :=
     fun i => if h : i.val < k + H.gates.length then MvPolynomial.X ⟨i.val, h⟩ else gateDefectOutPoly H
@@ -2392,6 +2365,46 @@ private theorem homogComp_shift_sub_const {F : Type} [Field F] {k d : Nat}
         (hmono d ν hνd).2 μ (le_of_eq hμd.symm)]; simp [hne]
   · symm; by_contra hne; exact hμd ((weight_one_eq_degree μ).symm.trans (hhom hne))
 
+private theorem constDepth_lb_wireSize_bound (d D S CΦ CLB Ch : Nat)
+    (hCΦ : CΦ ≤ 275 * (D + 2) * ((D + 2) * (S + 1)) + (D + 2) + 2)
+    (hCLB : CLB ≤ 2 * d * (12 * ((2 * d + 1) * (D + 2)) * (CΦ + 2 * d + 2) +
+      10 * ((2 * d + 1) * (D + 2)) + 9) + 2 * d + 2)
+    (hCh : Ch ≤ ((2 * d + 1) * (D + 2)) * (4 * CLB + 5) + (2 * d + 1) * (D + 2) + 2) :
+    Ch ≤ 15000 * (2 * d + 1) ^ 4 * (D + 2) ^ 4 * (S + 1) := by
+  let S2 := S + 1; let B := D + 2; let A := 2 * d + 1
+  let P1 := B * S2; let P2 := B * P1; let P3 := A * P2
+  let P4 := (A * B) * P3; let P5 := A * P4; let P6 := (A * B) * P5
+  have h1_P1 : 1 ≤ P1 := Nat.mul_pos (Nat.succ_pos _) (Nat.succ_pos _)
+  have h1_P2 : 1 ≤ P2 := Nat.mul_pos (Nat.succ_pos _) h1_P1
+  have h1_P3 : 1 ≤ P3 := Nat.mul_pos (Nat.succ_pos _) h1_P2
+  have h1_P4 : 1 ≤ P4 := Nat.mul_pos (Nat.mul_pos (Nat.succ_pos _) (Nat.succ_pos _)) h1_P3
+  have h1_P5 : 1 ≤ P5 := Nat.mul_pos (Nat.succ_pos _) h1_P4
+  have hB_P2 : B ≤ P2 := Nat.le_mul_of_pos_right B h1_P1
+  have hA_P3 : A ≤ P3 := Nat.le_mul_of_pos_right A h1_P2
+  have hAB_P4 : A * B ≤ P4 := Nat.le_mul_of_pos_right (A * B) h1_P3
+  have hA_P5 : A ≤ P5 := Nat.le_mul_of_pos_right A h1_P4
+  have hAB_P6 : A * B ≤ P6 := Nat.le_mul_of_pos_right (A * B) h1_P5
+  have h1_P6 : 1 ≤ P6 := Nat.le_trans (Nat.mul_pos (Nat.succ_pos _) (Nat.succ_pos _)) hAB_P6
+  have hCΦ' : CΦ ≤ 280 * P2 := by change CΦ ≤ 275 * B * P1 + B + 2 at hCΦ; rw [mul_assoc 275 B P1] at hCΦ; omega
+  have h2 : CΦ + 2 * d + 2 ≤ 282 * P3 := by
+    have := Nat.mul_le_mul_left 280 (Nat.le_mul_of_pos_left P2 (by omega : 0 < A))
+    change CΦ + 2 * d + 2 ≤ 282 * P3; have hA : 2 * d + 2 = A + 1 := rfl; omega
+  have hprod : 12 * (A * B) * (CΦ + 2 * d + 2) ≤ 3384 * P4 := by
+    rw [mul_assoc 12]
+    have h1 := (Nat.mul_le_mul_left (A * B) h2).trans_eq (mul_left_comm (A * B) 282 P3)
+    exact (Nat.mul_le_mul_left 12 h1).trans_eq (by rw [← mul_assoc 12 282]; rfl)
+  have hBj : 12 * (A * B) * (CΦ + 2 * d + 2) + 10 * (A * B) + 9 ≤ 3410 * P4 := by omega
+  have hCLB1 : 2 * d * (12 * (A * B) * (CΦ + 2 * d + 2) + 10 * (A * B) + 9) ≤ 3410 * P5 :=
+    (Nat.mul_le_mul (by omega : 2 * d ≤ A) hBj).trans_eq (mul_left_comm A 3410 P4)
+  have hCLB' : CLB ≤ 3415 * P5 := by
+    change CLB ≤ 2 * d * (12 * (A * B) * (CΦ + 2 * d + 2) + 10 * (A * B) + 9) + 2 * d + 2 at hCLB; omega
+  have hCh1 : (A * B) * (4 * CLB + 5) ≤ 13665 * P6 :=
+    (Nat.mul_le_mul_left (A * B) (by omega : 4 * CLB + 5 ≤ 13665 * P5)).trans_eq (mul_left_comm (A * B) 13665 P5)
+  have hCh' : Ch ≤ 15000 * P6 := by change Ch ≤ (A * B) * (4 * CLB + 5) + A * B + 2 at hCh; omega
+  have hP6_eq : P6 = A ^ 4 * B ^ 4 * S2 := by
+    dsimp only [P6, P5, P4, P3, P2, P1]; simp only [pow_succ, pow_zero, one_mul, mul_assoc, mul_left_comm]
+  rw [hP6_eq, ← mul_assoc, ← mul_assoc] at hCh'; exact hCh'
+
 /-- Steps 8–10 of constant-depth Lagrange–Bürmann root extraction: given a shifted circuit `C2s`
 whose `(r - 1)`-th `z`-derivative factors as `(z - hShift) * UShift` with `UShift(0, 0) = c₀ ≠ 0`,
 compiles `homogComp d hShift = hTarget` in additive product depth `≤ 11` and wire size
@@ -2424,7 +2437,7 @@ private theorem constDepth_lb_compile_from_shift {F : Type} [Field F] {k d D r :
   let Φ : Polynomial (MvPolynomial (Fin k) F) :=
     Polynomial.X - (Polynomial.X - Polynomial.C hShift) * u_norm
   have hΦ_eq : Φ = Polynomial.X - Polynomial.C (MvPolynomial.C c₀⁻¹) * FShift := by
-    dsimp only [Φ, u_norm, FShift, QShift]; rw [hFShift_eq]; ring
+    dsimp only [Φ, u_norm, FShift, QShift]; rw [hFShift_eq, mul_left_comm]
   have hLB := lagrange_burmann_poly_root hd hinv_2d hhShift0 hu_norm0
   have hQShift_coeffs : ∀ j : Fin (D + 1),
       ∃ Cj : ConstDepthAlgCircuit F k,
@@ -2437,12 +2450,10 @@ private theorem constDepth_lb_compile_from_shift {F : Type} [Field F] {k d D r :
   have hzero_wf : zeroCirc.WellFormed := ⟨fun i hi => by
     have : i = 0 := by simp [zeroCirc] at hi; omega
     subst this; trivial, Or.inr (by simp [zeroCirc])⟩
-  have hzero_pd : zeroCirc.prodDepth = 0 := by
-    simp [zeroCirc, ConstDepthAlgCircuit.prodDepth, ConstDepthAlgCircuit.wireProdDepth,
-      ConstDepthAlgCircuit.wireProdDepths, prodDepthPrefix, gateProdDepth, natAt]
-  have hzero_ev : zeroCirc.eval = 0 := by
-    simp [zeroCirc, ConstDepthAlgCircuit.eval, ConstDepthAlgCircuit.evalWire,
-      ConstDepthAlgCircuit.wireVals, evalConstDepthPrefix, evalConstDepthGate, polyAt]
+  have hzero_pd : zeroCirc.prodDepth = 0 := by simp [zeroCirc, ConstDepthAlgCircuit.prodDepth,
+    ConstDepthAlgCircuit.wireProdDepth, ConstDepthAlgCircuit.wireProdDepths, prodDepthPrefix, gateProdDepth, natAt]
+  have hzero_ev : zeroCirc.eval = 0 := by simp [zeroCirc, ConstDepthAlgCircuit.eval,
+    ConstDepthAlgCircuit.evalWire, ConstDepthAlgCircuit.wireVals, evalConstDepthPrefix, evalConstDepthGate, polyAt]
   have hzero_ws : zeroCirc.wireSize = 2 := by
     unfold ConstDepthAlgCircuit.wireSize; simp [zeroCirc, ConstDepthGate.fanIn]
   have hFShift_terms : ∀ j : Fin (D + 1),
@@ -2490,27 +2501,8 @@ private theorem constDepth_lb_compile_from_shift {F : Type} [Field F] {k d D r :
                   List.getElem_cons_succ, List.getElem_cons_zero]
                 intro w hw; simp only [List.mem_cons, List.mem_replicate] at hw
                 rcases hw with rfl | ⟨_, rfl⟩ <;> omega
-          have hpref_ev : ∀ i < Cl.gates.length, Tj.evalWire i = Cl.evalWire i ∧
-              Tj.wireProdDepth i = Cl.wireProdDepth i := by
-            intro i; induction i using Nat.strong_induction_on with
-            | h i ih =>
-                intro hi
-                rw [Tj.evalWire_eq_gate hTj_wf (by simp [Tj]; omega), Cl.evalWire_eq_gate hCl_wf hi,
-                  Tj.wireProdDepth_eq_gate hTj_wf (by simp [Tj]; omega), Cl.wireProdDepth_eq_gate hCl_wf hi]
-                simp only [Tj, List.getElem_append_left hi]
-                have hgw := hCl_wf.1 i hi
-                cases hg : Cl.gates[i]'hi with
-                | const _ => exact ⟨rfl, rfl⟩
-                | var _ => exact ⟨rfl, rfl⟩
-                | sum ins =>
-                    rw [hg] at hgw; dsimp only [evalConstDepthGate, gateProdDepth]
-                    exact ⟨congrArg _ (List.map_congr_left fun u hu => (ih u (hgw u hu) ((hgw u hu).trans hi)).1),
-                      congrArg _ (List.map_congr_left fun u hu => (ih u (hgw u hu) ((hgw u hu).trans hi)).2)⟩
-                | prod ins =>
-                    rw [hg] at hgw; dsimp only [evalConstDepthGate, gateProdDepth]
-                    exact ⟨congrArg _ (List.map_congr_left fun u hu => (ih u (hgw u hu) ((hgw u hu).trans hi)).1),
-                      congrArg (· + 1) (congrArg _ (List.map_congr_left fun u hu =>
-                        (ih u (hgw u hu) ((hgw u hu).trans hi)).2))⟩
+          have hpref_ev := append_constDepth_pref Cl Tj hCl_wf hTj_wf (by simp [Tj])
+            (fun i hi => by simp only [Tj]; exact List.getElem_append_left hi)
           have hz_ev : Tj.evalWire zWire = MvPolynomial.X (Fin.last k) := by
             rw [Tj.evalWire_eq_gate hTj_wf (by simp [Tj, zWire])]; simp [Tj, zWire, evalConstDepthGate]
           have hz_pd : Tj.wireProdDepth zWire = 0 := by
@@ -2555,12 +2547,10 @@ private theorem constDepth_lb_compile_from_shift {F : Type} [Field F] {k d D r :
   have hzCirc_wf : zCirc.WellFormed := ⟨fun i hi => by
     have : i = 0 := by simp [zCirc] at hi; omega
     subst this; trivial, Or.inr (by simp [zCirc])⟩
-  have hzCirc_pd : zCirc.prodDepth = 0 := by
-    simp [zCirc, ConstDepthAlgCircuit.prodDepth, ConstDepthAlgCircuit.wireProdDepth,
-      ConstDepthAlgCircuit.wireProdDepths, prodDepthPrefix, gateProdDepth, natAt]
-  have hzCirc_ev : zCirc.eval = MvPolynomial.X (Fin.last k) := by
-    simp [zCirc, ConstDepthAlgCircuit.eval, ConstDepthAlgCircuit.evalWire, ConstDepthAlgCircuit.wireVals,
-      evalConstDepthPrefix, evalConstDepthGate, polyAt]
+  have hzCirc_pd : zCirc.prodDepth = 0 := by simp [zCirc, ConstDepthAlgCircuit.prodDepth,
+    ConstDepthAlgCircuit.wireProdDepth, ConstDepthAlgCircuit.wireProdDepths, prodDepthPrefix, gateProdDepth, natAt]
+  have hzCirc_ev : zCirc.eval = MvPolynomial.X (Fin.last k) := by simp [zCirc, ConstDepthAlgCircuit.eval,
+    ConstDepthAlgCircuit.evalWire, ConstDepthAlgCircuit.wireVals, evalConstDepthPrefix, evalConstDepthGate, polyAt]
   let phiTerms : List (F × ConstDepthAlgCircuit F (k + 1)) :=
     (1, zCirc) :: (List.finRange (D + 1)).map fun j =>
       (-(c₀⁻¹ * ((Nat.descFactorial j.val (r - 1) : Nat) : F)), Tj j)
@@ -2611,14 +2601,9 @@ private theorem constDepth_lb_compile_from_shift {F : Type} [Field F] {k d D r :
         · simp
         · intro j _ hne; simp [show j.val ≠ s + (r - 1) from fun heq => hne (Fin.ext heq)]
         · intro hnot; exact absurd (Finset.mem_univ _) hnot
-      · have hQShift0 : QShift.coeff (s + (r - 1)) = 0 := by
-          have hQShift_natDeg : QShift.natDegree ≤ D := by
-            rw [Polynomial.natDegree_le_iff_coeff_eq_zero]; intro j hj; ext μ
-            rw [mv_coeff_zero, mvLastVarEquiv_coeff_coeff]; by_contra hne
-            have htd : (finsuppSnoc μ j).degree ≤ C2s.eval.totalDegree :=
-              MvPolynomial.le_totalDegree (MvPolynomial.mem_support_iff.mpr hne)
-            have hsn := finsupp_snoc_degree μ j; have := hC2s_deg; omega
-          exact Polynomial.coeff_eq_zero_of_natDegree_lt (by omega)
+      · have hQnat : QShift.natDegree ≤ D := mvLastVarEquiv_natDegree_le hC2s_deg
+        have hQShift0 : QShift.coeff (s + (r - 1)) = 0 :=
+          Polynomial.coeff_eq_zero_of_natDegree_lt (by omega)
         rw [hQShift0, smul_zero, mul_zero]; symm
         refine Finset.sum_eq_zero fun j _ => ?_
         have hjne : j.val ≠ s + (r - 1) := by have := j.isLt; omega
@@ -2659,7 +2644,7 @@ private theorem constDepth_lb_compile_from_shift {F : Type} [Field F] {k d D r :
         omega
       have hz_td : (MvPolynomial.X (Fin.last k) ^ (j.val - (r - 1)) : MvPolynomial (Fin (k + 1)) F).totalDegree ≤
           j.val - (r - 1) :=
-        (MvPolynomial.totalDegree_pow _ _).trans (by rw [MvPolynomial.totalDegree_X]; nlinarith)
+        (MvPolynomial.totalDegree_pow _ _).trans (by rw [MvPolynomial.totalDegree_X, mul_one])
       have hj_le : j.val ≤ D := Nat.lt_succ_iff.mp j.isLt; omega
     · rw [MvPolynomial.totalDegree_zero]; omega
   have hLB_terms : ∀ j : Fin (2 * d),
@@ -2740,79 +2725,77 @@ private theorem constDepth_lb_compile_from_shift {F : Type} [Field F] {k d D r :
       ext μ; rw [coeff_homogComp, coeff_homogComp]; split_ifs with hμd
       · exact hCLB_trunc μ (le_of_eq hμd)
       · rfl, hhomog]
-  · set S2 := C2s.wireSize + 1; set B := D + 2; set A := 2 * d + 1
-    set P1 := B * S2; set P2 := B * P1; set P3 := A * P2
-    set P4 := (A * B) * P3; set P5 := A * P4; set P6 := (A * B) * P5
-    have hS2 : 1 ≤ S2 := by omega
-    have hB : 2 ≤ B := by omega
-    have hA : 3 ≤ A := by omega
-    have hB_P1 : B ≤ P1 := Nat.le_mul_of_pos_right B hS2
-    have h1_P1 : 1 ≤ P1 := le_trans (by omega) hB_P1
-    have hP1_P2 : P1 ≤ P2 := Nat.le_mul_of_pos_left P1 (by omega)
-    have hP2_P3 : P2 ≤ P3 := Nat.le_mul_of_pos_left P2 (by omega)
-    have hA_P3 : A ≤ P3 := Nat.le_mul_of_pos_right A (le_trans h1_P1 hP1_P2)
-    have hAB_P4 : A * B ≤ P4 := Nat.le_mul_of_pos_right (A * B) (le_trans (le_trans h1_P1 hP1_P2) hP2_P3)
-    have hA_P5 : A ≤ P5 := le_trans (Nat.le_mul_of_pos_right A (by omega : 0 < B))
-      (le_trans hAB_P4 (Nat.le_mul_of_pos_left P4 (by omega)))
-    have hAB_P6 : A * B ≤ P6 := Nat.le_mul_of_pos_right (A * B)
-      (le_trans (by omega : 1 ≤ A) hA_P5)
-    have hws_Tj : ∀ j : Fin (D + 1), (Tj j).wireSize + 5 ≤ 275 * P1 := fun j => by
+  · have hP1 : 1 ≤ (D + 2) * (C2s.wireSize + 1) := Nat.mul_pos (Nat.succ_pos _) (Nat.succ_pos _)
+    have hD2 : D + 2 ≤ (D + 2) * (C2s.wireSize + 1) := Nat.le_mul_of_pos_right _ (Nat.succ_pos _)
+    have hws_Tj : ∀ j : Fin (D + 1), (Tj j).wireSize + 5 ≤ 275 * ((D + 2) * (C2s.wireSize + 1)) := fun j => by
       have h1 := (hTj j).2.2.2
       rw [mul_assoc 12 (D + 1) C2s.wireSize] at h1
-      have hprod : (D + 1) * C2s.wireSize ≤ P1 := Nat.mul_le_mul (by omega) (by omega)
+      have hprod : (D + 1) * C2s.wireSize ≤ (D + 2) * (C2s.wireSize + 1) :=
+        Nat.mul_le_mul (Nat.le_succ _) (Nat.le_succ _)
       omega
-    have hws_CΦ : C_Φ.wireSize ≤ 280 * P2 := by
-      have hz : zCirc.wireSize + 5 ≤ 275 * P1 := by
+    have hws_CΦ : C_Φ.wireSize ≤ 275 * (D + 2) * ((D + 2) * (C2s.wireSize + 1)) + (D + 2) + 2 := by
+      have hz : zCirc.wireSize + 5 ≤ 275 * ((D + 2) * (C2s.wireSize + 1)) := by
         have : zCirc.wireSize = 2 := by unfold ConstDepthAlgCircuit.wireSize; simp [zCirc, ConstDepthGate.fanIn]
         omega
-      have hsum_le : (phiTerms.map fun p => p.2.wireSize + 5).sum ≤ 275 * P2 := by
+      have hsum_le : (phiTerms.map fun p => p.2.wireSize + 5).sum ≤
+          275 * (D + 2) * ((D + 2) * (C2s.wireSize + 1)) := by
         dsimp only [phiTerms]
         rw [List.map_cons, List.sum_cons, List.map_map, ← List.ofFn_eq_map, List.sum_ofFn]
-        have hrest : (∑ j : Fin (D + 1), ((Tj j).wireSize + 5)) ≤ (D + 1) * (275 * P1) :=
+        have hrest : (∑ j : Fin (D + 1), ((Tj j).wireSize + 5)) ≤
+            (D + 1) * (275 * ((D + 2) * (C2s.wireSize + 1))) :=
           (Finset.sum_le_sum fun j _ => hws_Tj j).trans (by simp)
-        calc zCirc.wireSize + 5 + ∑ j : Fin (D + 1), ((Tj j).wireSize + 5)
-            ≤ 1 * (275 * P1) + (D + 1) * (275 * P1) := by omega
-          _ = B * (275 * P1) := by rw [← add_mul]; congr 1; omega
-          _ = 275 * P2 := by dsimp only [P2]; clear * -; ring
-      have hlen : phiTerms.length = B := by simp [phiTerms, B]
-      omega
-    have hMdeg_le : Mdeg + 1 ≤ A * B := by
-      calc Mdeg + 1 = 2 * d * (D + 1) + 1 := rfl
-        _ ≤ 2 * d * B + B := Nat.add_le_add (Nat.mul_le_mul_left _ (by omega)) (by omega)
-        _ = A * B := by dsimp only [A]; clear * -; ring
-    have hws_Bj : ∀ j : Fin (2 * d), (Bj j).wireSize + 5 ≤ 3410 * P4 := fun j => by
+        have hsum1 : zCirc.wireSize + 5 + ∑ j : Fin (D + 1), ((Tj j).wireSize + 5) ≤
+            1 * (275 * ((D + 2) * (C2s.wireSize + 1))) + (D + 1) * (275 * ((D + 2) * (C2s.wireSize + 1))) := by
+          omega
+        exact hsum1.trans_eq (by rw [← add_mul, add_comm 1 (D + 1), mul_left_comm, mul_assoc])
+      have hlen : phiTerms.length = D + 2 := by simp [phiTerms]
+      have := hCΦ_ws; omega
+    have hMdeg_le : 2 * d * (D + 1) + 1 ≤ (2 * d + 1) * (D + 2) := by
+      calc 2 * d * (D + 1) + 1 ≤ 2 * d * (D + 2) + (D + 2) :=
+            Nat.add_le_add (Nat.mul_le_mul_left _ (by omega)) (by omega)
+        _ = (2 * d + 1) * (D + 2) := by rw [add_mul, one_mul]
+    have hws_Bj : ∀ j : Fin (2 * d), (Bj j).wireSize + 5 ≤
+        12 * ((2 * d + 1) * (D + 2)) * (C_Φ.wireSize + 2 * d + 2) + 10 * ((2 * d + 1) * (D + 2)) + 9 := fun j => by
       have h1 := (hBj j).2.2.2
-      rw [mul_assoc 12 (2 * d * (D + 1) + 1) (C_Φ.wireSize + 2 * d + 2)] at h1
-      have h2 : C_Φ.wireSize + 2 * d + 2 ≤ 282 * P3 := by omega
-      have hprod : (2 * d * (D + 1) + 1) * (C_Φ.wireSize + 2 * d + 2) ≤ 282 * P4 := by
-        calc (2 * d * (D + 1) + 1) * (C_Φ.wireSize + 2 * d + 2)
-            ≤ (A * B) * (282 * P3) := Nat.mul_le_mul hMdeg_le h2
-          _ = 282 * P4 := by dsimp only [P4]; clear * -; ring
-      omega
-    have hws_CLB : C_LB.wireSize ≤ 3415 * P5 := by
-      have hsum_le : (lbTerms.map fun p => p.2.wireSize + 5).sum ≤ 3410 * P5 := by
+      rw [mul_assoc 12 (2 * d * (D + 1) + 1)] at h1
+      have hmul1 := Nat.mul_le_mul_left 12 (Nat.mul_le_mul_right (C_Φ.wireSize + 2 * d + 2) hMdeg_le)
+      have hmul2 := Nat.mul_le_mul_left 10 hMdeg_le
+      rw [mul_assoc 12 ((2 * d + 1) * (D + 2))]; omega
+    have hws_CLB : C_LB.wireSize ≤ 2 * d * (12 * ((2 * d + 1) * (D + 2)) * (C_Φ.wireSize + 2 * d + 2) +
+        10 * ((2 * d + 1) * (D + 2)) + 9) + 2 * d + 2 := by
+      have hsum_le : (lbTerms.map fun p => p.2.wireSize + 5).sum ≤
+          2 * d * (12 * ((2 * d + 1) * (D + 2)) * (C_Φ.wireSize + 2 * d + 2) +
+            10 * ((2 * d + 1) * (D + 2)) + 9) := by
         dsimp only [lbTerms]; rw [List.map_map, ← List.ofFn_eq_map, List.sum_ofFn]
-        calc (∑ j : Fin (2 * d), ((Bj j).wireSize + 5))
-            ≤ (2 * d) * (3410 * P4) := (Finset.sum_le_sum fun j _ => hws_Bj j).trans (by simp)
-          _ ≤ A * (3410 * P4) := Nat.mul_le_mul_right _ (by omega)
-          _ = 3410 * P5 := by dsimp only [P5]; clear * -; ring
-      have hlen : lbTerms.length ≤ A := by simp [lbTerms, A]
-      omega
-    have hsum_hom : (homTerms.map fun p => p.2.wireSize + 5).sum ≤ 13665 * P6 := by
-      dsimp only [homTerms]; rw [List.map_map, ← List.ofFn_eq_map, List.sum_ofFn]; simp only [Function.comp_def]
-      have hterm : 4 * C_LB.wireSize + 5 ≤ 13665 * P5 := by
-        have h1_P5 : 1 ≤ P5 := le_trans (by omega : 1 ≤ A) hA_P5; omega
-      calc (∑ s : Fin (Mdeg + 1), ((Cs s).wireSize + 5))
-          ≤ ∑ _s : Fin (Mdeg + 1), (4 * C_LB.wireSize + 5) :=
-            Finset.sum_le_sum fun s _ => by have := (hCs s).2.2.2; omega
-        _ = (Mdeg + 1) * (4 * C_LB.wireSize + 5) := by simp
-        _ ≤ (A * B) * (13665 * P5) := Nat.mul_le_mul hMdeg_le hterm
-        _ = 13665 * P6 := by dsimp only [P6]; clear * -; ring
-    have hlen_hom : homTerms.length ≤ A * B := by simp [homTerms]; exact hMdeg_le
-    have hP6_eq : P6 = A ^ 4 * B ^ 4 * S2 := by dsimp only [P6, P5, P4, P3, P2, P1]; clear * -; ring
-    have h1_P6 : 1 ≤ P6 := le_trans (by omega : 1 ≤ A * B) hAB_P6
-    calc C_h.wireSize ≤ 15000 * P6 := by omega
-      _ = 15000 * A ^ 4 * B ^ 4 * S2 := by rw [hP6_eq]; clear * -; ring
+        exact (Finset.sum_le_sum fun j _ => hws_Bj j).trans (by simp)
+      have hlen : lbTerms.length = 2 * d := by simp [lbTerms]
+      have := hCLB_ws; omega
+    have hws_Ch : C_h.wireSize ≤ ((2 * d + 1) * (D + 2)) * (4 * C_LB.wireSize + 5) +
+        (2 * d + 1) * (D + 2) + 2 := by
+      have hsum_hom : (homTerms.map fun p => p.2.wireSize + 5).sum ≤
+          ((2 * d + 1) * (D + 2)) * (4 * C_LB.wireSize + 5) := by
+        dsimp only [homTerms]; rw [List.map_map, ← List.ofFn_eq_map, List.sum_ofFn]; simp only [Function.comp_def]
+        calc (∑ s : Fin (Mdeg + 1), ((Cs s).wireSize + 5))
+            ≤ ∑ _s : Fin (Mdeg + 1), (4 * C_LB.wireSize + 5) :=
+              Finset.sum_le_sum fun s _ => Nat.add_le_add_right (hCs s).2.2.2 5
+          _ = (Mdeg + 1) * (4 * C_LB.wireSize + 5) := by simp
+          _ ≤ ((2 * d + 1) * (D + 2)) * (4 * C_LB.wireSize + 5) := Nat.mul_le_mul_right _ hMdeg_le
+      have hlen_hom : homTerms.length ≤ (2 * d + 1) * (D + 2) := by simp [homTerms]; exact hMdeg_le
+      have := hCh_ws; omega
+    exact constDepth_lb_wireSize_bound d D C2s.wireSize C_Φ.wireSize C_LB.wireSize C_h.wireSize hws_CΦ hws_CLB hws_Ch
+
+private theorem mvLastVarEquiv_eval_rename {R : Type} [CommSemiring R] {k : Nat}
+    (q : Polynomial (MvPolynomial (Fin k) R)) (c : R) :
+    mvLastVarEquiv R k ((q.map (MvPolynomial.rename Fin.castSucc).toRingHom).eval
+      (MvPolynomial.X (Fin.last k) + MvPolynomial.C c)) =
+      q.comp (Polynomial.X + Polynomial.C (MvPolynomial.C c)) := by
+  induction q using Polynomial.induction_on' with
+  | add p₁ p₂ ih1 ih2 => rw [Polynomial.map_add, Polynomial.eval_add, map_add, Polynomial.add_comp, ih1, ih2]
+  | monomial j m =>
+      have hren : mvLastVarEquiv R k ((MvPolynomial.rename Fin.castSucc).toRingHom m) = Polynomial.C m :=
+        mvLastVarEquiv_rename_castSucc k m
+      rw [Polynomial.map_monomial, Polynomial.eval_monomial, map_mul, map_pow, map_add,
+        hren, mvLastVarEquiv_X_last, mvLastVarEquiv_C, Polynomial.monomial_comp]
 
 /-- **Constant-Depth Lagrange–Bürmann Root-Extraction Theorem
 (`constDepth_root_extraction_of_vanishing_on_vnc0Map`):**
@@ -2840,7 +2823,7 @@ theorem constDepth_root_extraction_of_vanishing_on_vnc0Map {F : Type} [Field F] 
   let m := H.gates.length
   have hinv_D : HasInvertibleUpTo F D := fun j h1 hj => hinv j h1 (by omega)
   have hinv_2d : HasInvertibleUpTo F (2 * d) := fun j h1 hj => hinv j h1 (by
-    have : 2 * d ≤ 2 * d * (D + 1) + 2 := by nlinarith
+    have : 2 * d ≤ 2 * d * (D + 1) + 2 := Nat.le_add_right_of_le (Nat.le_mul_of_pos_right _ (Nat.succ_pos D))
     exact hj.trans (this.trans (le_max_left _ _)))
   have hinv_2dD : HasInvertibleUpTo F (2 * d * (D + 1)) := fun j h1 hj => hinv j h1 (by omega)
   -- Step 1: Extract lowest nonzero `δ`-homogeneous component `P_e` (depth `≤ Δ + 2`).
@@ -2936,26 +2919,13 @@ theorem constDepth_root_extraction_of_vanishing_on_vnc0Map {F : Type} [Field F] 
     rw [map_zero, ← hC1_eq_Pe, mv_aeval_aeval] at h0
     have hQ_eval : Q.eval H.toMvPoly = MvPolynomial.aeval (fun i : Fin (k + 1) =>
         if h : i.val < k then MvPolynomial.X ⟨i.val, h⟩ else H.toMvPoly) C2.eval := by
-      have hsub : ∀ p : Polynomial (MvPolynomial (Fin k) F),
-          MvPolynomial.aeval (fun i : Fin (k + 1) =>
-            if h : i.val < k then MvPolynomial.X ⟨i.val, h⟩ else H.toMvPoly)
-            ((mvLastVarEquiv F k).symm p) = p.eval H.toMvPoly := fun p => by
-        induction p using Polynomial.induction_on' with
-        | add _ _ ih1 ih2 => simp [map_add, ih1, ih2]
-        | monomial j c =>
-            rw [Polynomial.eval_monomial]
-            have hmono : (mvLastVarEquiv F k).symm (Polynomial.monomial j c) =
-                MvPolynomial.rename Fin.castSucc c * MvPolynomial.X (Fin.last k) ^ j := by
-              apply (mvLastVarEquiv F k).injective
-              simp [mvLastVarEquiv_rename_castSucc, mvLastVarEquiv_X_last, Polynomial.C_mul_X_pow_eq_monomial]
-            rw [hmono, map_mul, map_pow, MvPolynomial.aeval_X]
-            simp only [Fin.val_last, lt_self_iff_false, ↓reduceDIte]; congr 1
-            rw [MvPolynomial.aeval_rename]
-            have : ((fun i : Fin (k + 1) => if h : i.val < k then
-                (MvPolynomial.X ⟨i.val, h⟩ : MvPolynomial (Fin k) F) else H.toMvPoly) ∘ Fin.castSucc) =
-                MvPolynomial.X := by funext i; simp [i.isLt]
-            rw [this, MvPolynomial.aeval_X_left_apply]
-      simpa [Q] using (hsub Q).symm
+      have hQ_eq : C2.eval = (mvLastVarEquiv F k).symm Q := by simp [Q]
+      rw [hQ_eq, mvLastVarEquiv_symm_aeval]
+      have hid : (fun i : Fin (k + 1) => if h : i.val < k then (MvPolynomial.X ⟨i.val, h⟩ : MvPolynomial (Fin k) F)
+          else H.toMvPoly) ∘ Fin.castSucc = MvPolynomial.X := by funext i; simp [i.isLt]
+      rw [hid, show (MvPolynomial.aeval MvPolynomial.X).toRingHom = RingHom.id _ from by ext p <;> simp,
+        Polynomial.map_id]
+      simp
     rw [hQ_eval, hC2_aeval, mv_aeval_aeval, ← h0]
     congr 2; funext v
     by_cases h1 : v.val < k
@@ -2971,15 +2941,7 @@ theorem constDepth_root_extraction_of_vanishing_on_vnc0Map {F : Type} [Field F] 
         rw [this, MvPolynomial.aeval_X_left_apply]
   -- Extract exact multiplicity `r ≥ 1` of `(z - h)` in `Q`: `Q = (z - h)^r * R` with `R(x, h(x)) ≠ 0`!
   obtain ⟨r, R, hr1, hr_deg, hQR, hRh_ne⟩ := poly_exists_exact_root_mult H.toMvPoly hQ_ne hQ_root
-  have hQ_natDeg : Q.natDegree ≤ D := by
-    rw [Polynomial.natDegree_le_iff_coeff_eq_zero]
-    intro j hj; ext μ
-    rw [mv_coeff_zero, mvLastVarEquiv_coeff_coeff]
-    by_contra hne
-    have htd : (finsuppSnoc μ j).degree ≤ C2.eval.totalDegree :=
-      MvPolynomial.le_totalDegree (MvPolynomial.mem_support_iff.mpr hne)
-    have hsn := finsupp_snoc_degree μ j
-    omega
+  have hQ_natDeg : Q.natDegree ≤ D := mvLastVarEquiv_natDegree_le hC2_deg
   have hrD : r ≤ D := hr_deg.trans hQ_natDeg
   let Fpoly : Polynomial (MvPolynomial (Fin k) F) := Polynomial.derivative^[r - 1] Q
   have hderiv_mul_pow : ∀ (t : Nat) (p : Polynomial (MvPolynomial (Fin k) F)),
@@ -3004,7 +2966,20 @@ theorem constDepth_root_extraction_of_vanishing_on_vnc0Map {F : Type} [Field F] 
           have hsub1 : t + 2 - 1 = t + 1 := Nat.add_sub_cancel (t + 1) 1
           have hcast : ((t + 2 : Nat) : MvPolynomial (Fin k) F) = MvPolynomial.C ((t + 2 : Nat) : F) :=
             (map_natCast MvPolynomial.C (t + 2)).symm
-          rw [hpow, hsub1, hcast]; ring
+          rw [hpow, hsub1, hcast]
+          calc Polynomial.C (MvPolynomial.C ((t + 2 : Nat) : F)) *
+                (Polynomial.X - Polynomial.C H.toMvPoly) ^ (t + 1) * p +
+                (Polynomial.X - Polynomial.C H.toMvPoly) ^ (t + 1) *
+                  (Polynomial.X - Polynomial.C H.toMvPoly) * Polynomial.derivative p
+              = (Polynomial.X - Polynomial.C H.toMvPoly) ^ (t + 1) *
+                  (Polynomial.C (MvPolynomial.C ((t + 2 : Nat) : F)) * p) +
+                (Polynomial.X - Polynomial.C H.toMvPoly) ^ (t + 1) *
+                  ((Polynomial.X - Polynomial.C H.toMvPoly) * Polynomial.derivative p) := by
+                  rw [mul_assoc (Polynomial.C (MvPolynomial.C ((t + 2 : Nat) : F))),
+                    mul_left_comm (Polynomial.C (MvPolynomial.C ((t + 2 : Nat) : F)))
+                      ((Polynomial.X - Polynomial.C H.toMvPoly) ^ (t + 1)) p,
+                    mul_assoc ((Polynomial.X - Polynomial.C H.toMvPoly) ^ (t + 1))]
+            _ = _ := (mul_add _ _ _).symm
         rw [Function.iterate_succ_apply, hstep]
         obtain ⟨U, hUeq, hUev⟩ := iht (Polynomial.C (MvPolynomial.C ((t + 2 : Nat) : F)) * p +
           (Polynomial.X - Polynomial.C H.toMvPoly) * Polynomial.derivative p)
@@ -3013,7 +2988,7 @@ theorem constDepth_root_extraction_of_vanishing_on_vnc0Map {F : Type} [Field F] 
         simp only [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_sub, Polynomial.eval_X,
           Polynomial.eval_C, sub_self, zero_mul, add_zero]
         simp only [Nat.factorial_succ, Nat.cast_mul, Algebra.smul_def, MvPolynomial.algebraMap_eq,
-          map_mul, map_natCast]; ring
+          map_mul, map_natCast, mul_assoc, mul_left_comm]
   have hr_split : r - 1 + 1 = r := by omega
   obtain ⟨U, hFU, hUh_ev⟩ := hderiv_mul_pow (r - 1) R
   rw [hr_split, ← hQR] at hFU
@@ -3072,10 +3047,16 @@ theorem constDepth_root_extraction_of_vanishing_on_vnc0Map {F : Type} [Field F] 
       have hfj := hF_deg (j + 1) hfj0
       have hmul_le : (Fpoly.coeff (j + 1)).totalDegree + j * d ≤ d * D := by
         have h1 : (Fpoly.coeff (j + 1)).totalDegree + j ≤ D := by omega
-        nlinarith
+        calc (Fpoly.coeff (j + 1)).totalDegree + j * d
+            ≤ (Fpoly.coeff (j + 1)).totalDegree * d + j * d :=
+              Nat.add_le_add_right (Nat.le_mul_of_pos_right _ hd) _
+          _ = ((Fpoly.coeff (j + 1)).totalDegree + j) * d := (Nat.add_mul _ _ _).symm
+          _ ≤ D * d := Nat.mul_le_mul_right d h1
+          _ = d * D := Nat.mul_comm D d
       omega
   have hinv_dD : HasInvertibleUpTo F (d * D) := fun j h1 hj => hinv j h1 (by
-    have : d * D ≤ 2 * d * (D + 1) + 2 := by nlinarith
+    have : d * D ≤ 2 * d * (D + 1) + 2 := Nat.le_add_right_of_le
+      (Nat.mul_le_mul (Nat.le_mul_of_pos_left d (by omega)) (Nat.le_succ D))
     exact hj.trans (this.trans (le_max_left _ _)))
   obtain ⟨a, ha_ne⟩ := exists_eval_ne_zero_of_hasInvertibleUpTo hinv_dD (U.eval H.toMvPoly) hUh_ne hUh_deg
   -- Step 6: Build the shifted constant-depth circuit for `FShift(x, z) := Fpoly(x + a, z + h(a))`
@@ -3109,45 +3090,17 @@ theorem constDepth_root_extraction_of_vanishing_on_vnc0Map {F : Type} [Field F] 
   -- Relate `C2s.eval` to `QShift(z) := (Q.map shiftX).comp (X + C ha_val)`!
   let QShift : Polynomial (MvPolynomial (Fin k) F) := mvLastVarEquiv F k C2s.eval
   have hQShift_eq : QShift = (Q.map shiftX).comp (Polynomial.X + Polynomial.C (MvPolynomial.C ha_val)) := by
-    have hcomp_eval : ∀ p : Polynomial (MvPolynomial (Fin k) F),
-        mvLastVarEquiv F k
-          (MvPolynomial.aeval (fun v : Fin (k + 1) =>
-            MvPolynomial.C (α_sh v) * MvPolynomial.X v + MvPolynomial.C (β_sh v))
-            ((mvLastVarEquiv F k).symm p)) =
-        (p.map shiftX).comp (Polynomial.X + Polynomial.C (MvPolynomial.C ha_val)) := by
-      intro p
-      induction p using Polynomial.induction_on' with
-      | add p₁ p₂ ih1 ih2 => simp [map_add, Polynomial.add_comp, ih1, ih2]
-      | monomial j c =>
-          have hmono : (mvLastVarEquiv F k).symm (Polynomial.monomial j c) =
-              MvPolynomial.rename Fin.castSucc c * MvPolynomial.X (Fin.last k) ^ j := by
-            apply (mvLastVarEquiv F k).injective
-            simp [mvLastVarEquiv_rename_castSucc, mvLastVarEquiv_X_last,
-              Polynomial.C_mul_X_pow_eq_monomial]
-          rw [hmono, map_mul, map_pow, MvPolynomial.aeval_X, MvPolynomial.aeval_rename]
-          simp only [α_sh, β_sh, map_one, one_mul, Fin.val_last, lt_self_iff_false, ↓reduceDIte]
-          rw [map_mul, map_pow, map_add, mvLastVarEquiv_X_last,
-            mvLastVarEquiv_C, Polynomial.map_monomial, Polynomial.monomial_comp]
-          have hren : mvLastVarEquiv F k
-              (MvPolynomial.aeval (fun i : Fin k => MvPolynomial.X (Fin.castSucc i) + MvPolynomial.C (a i)) c) =
-              Polynomial.C (shiftX c) := by
-            have h1 : MvPolynomial.aeval (fun i : Fin k =>
-                MvPolynomial.X (Fin.castSucc i) + MvPolynomial.C (a i)) c =
-                MvPolynomial.rename Fin.castSucc (shiftX c) := by
-              dsimp only [shiftX]
-              rw [AlgHom.toRingHom_eq_coe, RingHom.coe_coe, MvPolynomial.rename_eq_aeval, mv_aeval_aeval]
-              congr 2; funext i; simp
-            rw [h1, mvLastVarEquiv_rename_castSucc]
-          have hsub : ((fun v : Fin (k + 1) =>
-              MvPolynomial.X v +
-                MvPolynomial.C (if h : v.val < k then a ⟨v.val, h⟩ else ha_val)) ∘ Fin.castSucc) =
-              (fun i : Fin k => MvPolynomial.X (Fin.castSucc i) + MvPolynomial.C (a i)) := by
-            funext i; simp [i.isLt]
-          rw [hsub, hren]
     dsimp only [QShift]
-    rw [hC2s_ev]
-    have := hcomp_eval Q
-    simpa [Q] using this
+    rw [hC2s_ev, show C2.eval = (mvLastVarEquiv F k).symm Q by simp [Q], mvLastVarEquiv_symm_aeval]
+    have hcomp_f : (MvPolynomial.aeval ((fun v : Fin (k + 1) =>
+        MvPolynomial.C (α_sh v) * MvPolynomial.X v + MvPolynomial.C (β_sh v)) ∘ Fin.castSucc)).toRingHom =
+        (MvPolynomial.rename Fin.castSucc).toRingHom.comp shiftX := by
+      apply MvPolynomial.ringHom_ext
+      · intro r; simp [shiftX]
+      · intro i; simp [α_sh, β_sh, shiftX, MvPolynomial.rename_eq_aeval]
+    rw [hcomp_f, ← Polynomial.map_map]
+    simp only [α_sh, β_sh, map_one, one_mul, Fin.val_last, lt_self_iff_false, ↓reduceDIte]
+    exact mvLastVarEquiv_eval_rename (Q.map shiftX) ha_val
   -- Derivative commutes with `z ↦ z + const` and `map shiftX`!
   let FShift : Polynomial (MvPolynomial (Fin k) F) := Polynomial.derivative^[r - 1] QShift
   let UShift : Polynomial (MvPolynomial (Fin k) F) :=
@@ -3176,7 +3129,8 @@ theorem constDepth_root_extraction_of_vanishing_on_vnc0Map {F : Type} [Field F] 
     rw [hQShift_eq, hderiv_comp, hderiv_map, hFU, Polynomial.map_mul, Polynomial.mul_comp,
       Polynomial.map_sub, Polynomial.map_X, Polynomial.map_C, Polynomial.sub_comp,
       Polynomial.X_comp, Polynomial.C_comp]
-    dsimp only [hShift]; rw [map_sub]; ring
+    dsimp only [hShift]; rw [map_sub]
+    congr 1; abel
   -- Check `(UShift.coeff 0).coeff 0 = c₀ ≠ 0`!
   have hUShift0 : (UShift.coeff 0).coeff 0 = c₀ := by
     have hUShift_eval0 : UShift.coeff 0 = (U.map shiftX).eval (MvPolynomial.C ha_val) := by
@@ -3205,23 +3159,23 @@ theorem constDepth_root_extraction_of_vanishing_on_vnc0Map {F : Type} [Field F] 
     constDepth_lb_compile_from_shift hd hinv_D hinv_2d hinv_2dD C2s hC2s_wf hC2s_deg
       hShift H.toMvPoly hhShift0 hhomog_hShift c₀ ha_ne UShift hFShift_eq hUShift0
   refine ⟨C_h, hCh_wf, by omega, hCh_eval, ?_⟩
-  set S0 := C.wireSize + 1; set B := D + 2; set A := 2 * d + 1
+  let S0 := C.wireSize + 1; let B := D + 2; let A := 2 * d + 1
   have hws_C2s : C2s.wireSize + 1 ≤ 2601 * (B * S0) := by
-    have hS0 : 1 ≤ S0 := by omega
-    have hprod : (D + 1) * C.wireSize ≤ B * S0 := Nat.mul_le_mul (by omega) (by omega)
-    have hBS : B ≤ B * S0 := Nat.le_mul_of_pos_right B hS0
-    have h1BS : 1 ≤ B * S0 := le_trans (by omega) hBS
+    have hBS : B ≤ B * S0 := Nat.le_mul_of_pos_right B (Nat.succ_pos _)
+    have hprod : (D + 1) * C.wireSize ≤ B * S0 := Nat.mul_le_mul (Nat.le_succ _) (Nat.le_succ _)
     have h1 : C1.wireSize ≤ 26 * (B * S0) := by
-      rw [mul_assoc 12 (D + 1) C.wireSize] at hC1_ws
-      omega
+      rw [mul_assoc 12 (D + 1) C.wireSize] at hC1_ws; omega
     have h2 : C2.wireSize ≤ 260 * (B * S0) := by omega
     have h3 : C2s.wireSize ≤ 2600 * (B * S0) := by omega
     omega
   calc C_h.wireSize ≤ 15000 * A ^ 4 * B ^ 4 * (C2s.wireSize + 1) := hCh_ws
     _ ≤ 15000 * A ^ 4 * B ^ 4 * (2601 * (B * S0)) := Nat.mul_le_mul_left _ hws_C2s
-    _ = 39015000 * A ^ 4 * B ^ 5 * S0 := by clear * -; ring
+    _ = 39015000 * A ^ 4 * B ^ 5 * S0 := by
+        rw [pow_succ B 4]
+        simp only [mul_assoc, mul_left_comm]
+        rw [← mul_assoc 2601 15000 S0, show 2601 * 15000 = 39015000 from rfl]
     _ ≤ 10 ^ 8 * A ^ 4 * B ^ 5 * S0 := Nat.mul_le_mul_right _
-        (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by norm_num)))
+        (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by decide)))
 
 /-! ## Section 4: Unconditional `VNC⁰` HSG for `AC⁰_F` (`Andrews '25`) & Conditional Transfer -/
 
@@ -3280,7 +3234,8 @@ theorem circuitToVNC0Map_compose_totalDegree_le {R : Type} [CommRing R] {k : Nat
   refine (MvPolynomial.totalDegree_finsetProd _ _).trans ?_
   calc (∑ i, (((circuitToVNC0Map H).coords i).eval ^ μ i).totalDegree)
       ≤ ∑ i, 2 * μ i := Finset.sum_le_sum fun i _ =>
-        (MvPolynomial.totalDegree_pow _ _).trans (by have := (circuitToVNC0Map_isVNC0 H).2 i; nlinarith)
+        (MvPolynomial.totalDegree_pow _ _).trans
+          ((Nat.mul_le_mul_left _ ((circuitToVNC0Map_isVNC0 H).2 i)).trans_eq (Nat.mul_comm _ _))
     _ = 2 * ∑ i, μ i := (Finset.mul_sum _ _ _).symm
     _ = 2 * μ.degree := by congr 1; exact (Finsupp.sum_fintype μ (fun _ e => e) (fun _ => rfl)).symm
     _ ≤ 2 * P.totalDegree := Nat.mul_le_mul_left 2 (MvPolynomial.le_totalDegree hμ)
@@ -3337,7 +3292,8 @@ theorem andrews25_unconditional_vnc0_hsg_hits_constDepth {F : Type} [Field F] {r
     obtain ⟨C_h, hCh_wf, hCh_pd, hCh_ev, hCh_ws⟩ :=
       constDepth_root_extraction_of_vanishing_on_vnc0Map hd hinv H hhom C hWF hpd hne hdeg hvan
     have hinv_d : HasInvertibleUpTo F d := fun j h1 hj => hinv j h1 (by
-      have : d ≤ 2 * d * (D + 1) + 2 := by nlinarith
+      have : d ≤ 2 * d * (D + 1) + 2 := Nat.le_add_right_of_le
+        (Nat.le_mul_of_pos_right _ (Nat.succ_pos D) |>.trans' (Nat.le_mul_of_pos_left d (by omega)))
       exact hj.trans (this.trans (le_max_left _ _)))
     have hlb := ((lst_constant_depth_imm_superpoly_lb hinv_d hr hd (by omega : 1 ≤ Δ + 15) hΛ
       hK hd_ge C_h hCh_wf hCh_pd (hCh_ev.trans hH)).2 hov).1
@@ -3348,6 +3304,70 @@ theorem andrews25_unconditional_vnc0_hsg_hits_constDepth {F : Type} [Field F] {r
   obtain ⟨a, ha_ne⟩ := exists_eval_ne_zero_of_hasInvertibleUpTo hinv2D _ hcomp_ne hdeg_comp
   refine ⟨a, ?_⟩
   rwa [← VNC0Map.eval_compose]
+
+private theorem andrews25_poly_arith_bound (c k d Λ r Bpoly ws Hlen deg : Nat)
+    (hΛ : 108 * k + 1 ≤ Λ - 4)
+    (hBpoly : 10 ^ 8 * (2 * d + 1) ^ 4 * ((c + 1) * (20 * d + 10) ^ k + 3) ^ 6 ≤ Bpoly)
+    (hBr : Bpoly ≤ r - 5) (hfib_r : r - 5 ≤ Nat.fib r)
+    (hHlen : Hlen ≤ 8 * d * ((4 ^ Nat.fib (r + 2)) ^ 3 + (4 ^ Nat.fib (r + 2)) ^ 2) + 2)
+    (hws : ws ≤ c * (d * (4 ^ Nat.fib (r + 2) * 4 ^ Nat.fib (r + 2)) + Hlen + 3) ^ k)
+    (hdeg : deg ≤ c * (d * (4 ^ Nat.fib (r + 2) * 4 ^ Nat.fib (r + 2)) + Hlen + 3) ^ k) :
+    10 ^ 8 * (2 * d + 1) ^ 4 * (deg + 2) ^ 5 * (ws + 1) < 2 ^ (Nat.fib r * (Λ - 4)) := by
+  let n := 4 ^ Nat.fib (r + 2); let fr := Nat.fib r
+  let M := (c + 1) * (20 * d + 10) ^ k + 3
+  have hB_pos : 1 ≤ Bpoly := le_trans (by omega) (le_trans (Nat.mul_pos (Nat.mul_pos (by omega)
+    (Nat.pow_pos (by omega))) (Nat.pow_pos (by omega))) hBpoly)
+  have hn1 : 1 ≤ n := Nat.one_le_pow _ 4 (by omega)
+  have hn2' : n ^ 2 ≤ n ^ 3 := by rw [pow_succ]; exact Nat.le_mul_of_pos_right _ hn1
+  have hNout_le : d * (n * n) + Hlen + 3 ≤ (20 * d + 10) * n ^ 3 := by
+    have hN_le : d * (n * n) ≤ d * n ^ 3 := Nat.mul_le_mul_left d (by rw [← sq]; exact hn2')
+    have hH_le : Hlen ≤ 16 * d * n ^ 3 + 2 := by
+      have h1 : 8 * d * (n ^ 3 + n ^ 2) + 2 ≤ 8 * d * (n ^ 3 + n ^ 3) + 2 :=
+        Nat.add_le_add_right (Nat.mul_le_mul_left _ (Nat.add_le_add_left hn2' _)) 2
+      have h2 : 8 * d * (n ^ 3 + n ^ 3) + 2 = 16 * d * n ^ 3 + 2 := by
+        rw [← two_mul, ← mul_assoc, mul_right_comm 8 d 2]; rfl
+      exact (hHlen.trans h1).trans_eq h2
+    have h17 : d * n ^ 3 + 16 * d * n ^ 3 ≤ 20 * d * n ^ 3 := by
+      rw [← one_mul (d * n ^ 3), mul_assoc 16 d, ← add_mul, mul_assoc 20 d]
+      exact Nat.mul_le_mul_right _ (by omega)
+    have h5 : 5 ≤ 10 * n ^ 3 := Nat.le_trans (by omega) (Nat.mul_le_mul_left 10 (Nat.one_le_pow 3 n hn1))
+    calc d * (n * n) + Hlen + 3 ≤ (d * n ^ 3 + 16 * d * n ^ 3) + 5 := by omega
+      _ ≤ 20 * d * n ^ 3 + 10 * n ^ 3 := Nat.add_le_add h17 h5
+      _ = (20 * d + 10) * n ^ 3 := (add_mul (20 * d) 10 _).symm
+  have hD_le : c * (d * (n * n) + Hlen + 3) ^ k + 2 ≤ M * n ^ (3 * k) := by
+    have hpow : (d * (n * n) + Hlen + 3) ^ k ≤ (20 * d + 10) ^ k * n ^ (3 * k) :=
+      (Nat.pow_le_pow_left hNout_le k).trans_eq (by rw [mul_pow, ← pow_mul])
+    have hc1 : c * ((20 * d + 10) ^ k * n ^ (3 * k)) ≤ (c + 1) * (20 * d + 10) ^ k * n ^ (3 * k) := by
+      rw [← mul_assoc c]; exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.le_succ c))
+    have h2 : 2 ≤ 3 * n ^ (3 * k) := Nat.le_trans (by omega) (Nat.mul_le_mul_left 3 (Nat.one_le_pow _ n hn1))
+    exact (Nat.add_le_add ((Nat.mul_le_mul_left c hpow).trans hc1) h2).trans_eq (add_mul _ 3 _).symm
+  have hfib_le : Nat.fib (r + 2) ≤ 3 * fr := by
+    have hfib2 : Nat.fib (r + 2) = fr + Nat.fib (r + 1) := Nat.fib_add_two (n := r)
+    have hsub : r = (r - 1) + 1 := (Nat.sub_add_cancel (by omega : 1 ≤ r)).symm
+    have hfib1 : Nat.fib (r + 1) = Nat.fib (r - 1) + fr := by
+      conv_lhs => rw [hsub, Nat.fib_add_two (n := r - 1), ← hsub]
+    have hmono : Nat.fib (r - 1) ≤ fr := Nat.fib_mono (Nat.sub_le r 1)
+    omega
+  have hn_le_2 : n ≤ 2 ^ (6 * fr) := by
+    dsimp only [n]; rw [show (4 : Nat) = 2 ^ 2 from rfl, ← pow_mul]
+    exact Nat.pow_le_pow_right (by omega) (by omega)
+  have hpow_prod : (deg + 2) ^ 5 * (ws + 1) ≤ M ^ 6 * n ^ (18 * k) := by
+    have h1 := Nat.mul_le_mul (Nat.pow_le_pow_left ((Nat.add_le_add_right hdeg 2).trans hD_le) 5)
+      ((Nat.add_le_add_right hws 1).trans ((Nat.le_succ _).trans hD_le))
+    refine h1.trans_eq ?_
+    rw [mul_pow, mul_mul_mul_comm, ← pow_succ, ← pow_mul, ← pow_add, show 3 * k * 5 + 3 * k = 18 * k by omega]
+  have hbound1 : 10 ^ 8 * (2 * d + 1) ^ 4 * (deg + 2) ^ 5 * (ws + 1) ≤ Bpoly * n ^ (18 * k) := by
+    rw [mul_assoc (10 ^ 8 * (2 * d + 1) ^ 4)]
+    exact (Nat.mul_le_mul_left _ hpow_prod).trans (by
+      rw [← mul_assoc (10 ^ 8 * (2 * d + 1) ^ 4) (M ^ 6)]; exact Nat.mul_le_mul_right _ hBpoly)
+  have hn18 : n ^ (18 * k) ≤ 2 ^ (fr * (108 * k)) := (Nat.pow_le_pow_left hn_le_2 _).trans_eq (by
+    rw [← pow_mul]; exact congrArg (2 ^ ·) (by rw [mul_comm 6 fr, mul_assoc, show 6 * (18 * k) = 108 * k by omega]))
+  have hBpoly_lt : Bpoly < 2 ^ fr := lt_of_le_of_lt (hBr.trans hfib_r) Nat.lt_two_pow_self
+  calc 10 ^ 8 * (2 * d + 1) ^ 4 * (deg + 2) ^ 5 * (ws + 1)
+      ≤ Bpoly * 2 ^ (fr * (108 * k)) := hbound1.trans (Nat.mul_le_mul_left _ hn18)
+    _ < 2 ^ fr * 2 ^ (fr * (108 * k)) := Nat.mul_lt_mul_of_pos_right hBpoly_lt (Nat.pow_pos (by omega))
+    _ = 2 ^ (fr * (108 * k + 1)) := by rw [← pow_add]; exact congrArg (2 ^ ·) (by rw [mul_add, mul_one, add_comm])
+    _ ≤ 2 ^ (fr * (Λ - 4)) := Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_left _ hΛ)
 
 /-- **Super-Polynomial `VNC⁰` Hitting-Set Generator Over `ℚ` (`andrews25_vnc0_hsg_hits_any_poly_constDepth`):**
 For every fixed product depth `Δ` and every fixed polynomial size/degree bound `c * (N_out + 2) ^ k`,
@@ -3374,7 +3394,7 @@ theorem andrews25_vnc0_hsg_hits_any_poly_constDepth (Δ c k : Nat) :
   let Δ' : Nat := Δ + 15; let Λ : Nat := 120 * k + 20
   have hΛ : 4 ≤ Λ := by dsimp only [Λ]; omega
   let β := lstBeta Λ (2 * Δ'); have hβ_pos : 1 ≤ β := lstBeta_pos (by omega) (2 * Δ')
-  let d : Nat := Λ * β; have hd : 1 ≤ d := by dsimp only [d]; nlinarith
+  let d : Nat := Λ * β; have hd : 1 ≤ d := Nat.mul_pos (by omega) hβ_pos
   let ov := lstConvOverhead d
   let Bpoly : Nat := 10 ^ 8 * (2 * d + 1) ^ 4 * ((c + 1) * (20 * d + 10) ^ k + 3) ^ 6 + 10
   let r : Nat := max (4 * Λ * β + ov + Bpoly + 10) 10
@@ -3386,96 +3406,16 @@ theorem andrews25_vnc0_hsg_hits_any_poly_constDepth (Δ c k : Nat) :
   have hov : lstConvOverhead d ≤ 2 ^ Nat.fib r :=
     ((show ov ≤ r - 5 by dsimp only [r]; omega).trans hfib_r).trans (Nat.le_of_lt Nat.lt_two_pow_self)
   let n : Nat := 4 ^ Nat.fib (r + 2)
-  let _ : NeZero n := ⟨Nat.ne_of_gt (Nat.pow_pos (by norm_num : 0 < 4))⟩
+  let _ : NeZero n := ⟨Nat.ne_of_gt (Nat.pow_pos (by omega : 0 < 4))⟩
   obtain ⟨H, hHev, hHlen⟩ := immAlgCircuit_exists ℚ (n := n) (d := d) hd
   refine ⟨r, d, hr2, hd, H, hHev, hHlen, circuitToVNC0Map_isVNC0 H, fun C hWF hpd hne hws hdeg => ?_⟩
-  let N := d * (n * n); let D := c * (N + H.gates.length + 3) ^ k
-  have hn1 : 1 ≤ n := Nat.one_le_pow _ 4 (by norm_num)
-  have hNout_le : N + H.gates.length + 3 ≤ (20 * d + 10) * n ^ 3 := by
-    have hn2' : n ^ 2 ≤ n ^ 3 := by
-      calc n ^ 2 = n ^ 2 * 1 := (mul_one _).symm
-        _ ≤ n ^ 2 * n := Nat.mul_le_mul_left _ hn1
-        _ = n ^ 3 := by ring
-    have hN_le : N ≤ d * n ^ 3 := Nat.mul_le_mul_left d (by rw [show n * n = n ^ 2 by ring]; exact hn2')
-    have hH_le : H.gates.length ≤ 16 * d * n ^ 3 + 2 :=
-      hHlen.trans (by
-        calc 8 * d * (n ^ 3 + n ^ 2) + 2 ≤ 8 * d * (n ^ 3 + n ^ 3) + 2 :=
-              Nat.add_le_add_right (Nat.mul_le_mul_left _ (Nat.add_le_add_left hn2' _)) 2
-          _ = 16 * d * n ^ 3 + 2 := by ring)
-    have h5 : 5 ≤ 10 * n ^ 3 := Nat.le_trans (by norm_num) (Nat.mul_le_mul_left 10 (Nat.one_le_pow 3 n hn1))
-    calc N + H.gates.length + 3 ≤ d * n ^ 3 + (16 * d * n ^ 3 + 2) + 3 := by omega
-      _ = 17 * d * n ^ 3 + 5 := by ring
-      _ ≤ 20 * d * n ^ 3 + 10 * n ^ 3 :=
-          Nat.add_le_add (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (by omega))) h5
-      _ = (20 * d + 10) * n ^ 3 := by ring
-  have hD_le : D + 2 ≤ ((c + 1) * (20 * d + 10) ^ k + 3) * n ^ (3 * k) := by
-    have hpow : (N + H.gates.length + 3) ^ k ≤ (20 * d + 10) ^ k * n ^ (3 * k) := by
-      calc (N + H.gates.length + 3) ^ k ≤ ((20 * d + 10) * n ^ 3) ^ k := Nat.pow_le_pow_left hNout_le k
-        _ = (20 * d + 10) ^ k * n ^ (3 * k) := by rw [mul_pow, ← pow_mul]
-    have h2 : 2 ≤ 3 * n ^ (3 * k) := Nat.le_trans (by norm_num) (Nat.mul_le_mul_left 3 (Nat.one_le_pow _ n hn1))
-    calc D + 2 ≤ c * ((20 * d + 10) ^ k * n ^ (3 * k)) + 2 :=
-          Nat.add_le_add_right (Nat.mul_le_mul_left c hpow) 2
-      _ = c * (20 * d + 10) ^ k * n ^ (3 * k) + 2 := by ring
-      _ ≤ (c + 1) * (20 * d + 10) ^ k * n ^ (3 * k) + 3 * n ^ (3 * k) :=
-          Nat.add_le_add (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ (Nat.le_succ c))) h2
-      _ = ((c + 1) * (20 * d + 10) ^ k + 3) * n ^ (3 * k) := by ring
-  have hC_le : C.wireSize + 1 ≤ ((c + 1) * (20 * d + 10) ^ k + 3) * n ^ (3 * k) := by
-    have h1 : C.wireSize ≤ D := hws
-    exact (Nat.add_le_add_right h1 1).trans ((Nat.le_succ (D + 1)).trans hD_le)
-  have hLHS : 10 ^ 8 * (2 * d + 1) ^ 4 * (D + 2) ^ 5 * (C.wireSize + 1) <
-      2 ^ (Nat.fib r * (Λ - 4)) := by
-    set fr := Nat.fib r
-    have hfib_le : Nat.fib (r + 2) ≤ 3 * fr := by
-      have hfib2 : Nat.fib (r + 2) = Nat.fib (r + 1) + fr := by rw [Nat.fib_add_two]; ring
-      have hsub : r = (r - 1) + 1 := by omega
-      have hfib1 : Nat.fib (r + 1) = fr + Nat.fib (r - 1) := by
-        conv_lhs => rw [hsub]; rw [Nat.fib_add_two]
-        rw [← hsub]; ring
-      have hmono : Nat.fib (r - 1) ≤ fr := Nat.fib_mono (by omega)
-      omega
-    have hn_le_2 : n ≤ 2 ^ (6 * fr) := by
-      dsimp only [n]
-      have h4eq : (4 : Nat) = 2 ^ 2 := by norm_num
-      rw [h4eq, ← pow_mul]
-      exact Nat.pow_le_pow_right (by norm_num) (by omega)
-    have hBpoly_lt : Bpoly < 2 ^ fr := by
-      have h1 : Bpoly ≤ fr := by
-        have : Bpoly ≤ r - 5 := by dsimp only [r]; omega
-        omega
-      exact lt_of_le_of_lt h1 Nat.lt_two_pow_self
-    have hpow_prod : (D + 2) ^ 5 * (C.wireSize + 1) ≤
-        ((c + 1) * (20 * d + 10) ^ k + 3) ^ 6 * n ^ (18 * k) := by
-      have h5 : (D + 2) ^ 5 ≤ (((c + 1) * (20 * d + 10) ^ k + 3) * n ^ (3 * k)) ^ 5 :=
-        Nat.pow_le_pow_left hD_le 5
-      calc (D + 2) ^ 5 * (C.wireSize + 1)
-          ≤ (((c + 1) * (20 * d + 10) ^ k + 3) * n ^ (3 * k)) ^ 5 *
-            (((c + 1) * (20 * d + 10) ^ k + 3) * n ^ (3 * k)) := Nat.mul_le_mul h5 hC_le
-        _ = ((c + 1) * (20 * d + 10) ^ k + 3) ^ 6 * ((n ^ (3 * k)) ^ 5 * n ^ (3 * k)) := by ring
-        _ = ((c + 1) * (20 * d + 10) ^ k + 3) ^ 6 * n ^ (18 * k) := by
-            rw [← pow_mul, ← pow_add]; congr 2; ring
-    have hbound1 : 10 ^ 8 * (2 * d + 1) ^ 4 * (D + 2) ^ 5 * (C.wireSize + 1) ≤
-        Bpoly * n ^ (18 * k) := by
-      have h1 : 10 ^ 8 * (2 * d + 1) ^ 4 * (D + 2) ^ 5 * (C.wireSize + 1) =
-          10 ^ 8 * (2 * d + 1) ^ 4 * ((D + 2) ^ 5 * (C.wireSize + 1)) := by ring
-      rw [h1]
-      calc 10 ^ 8 * (2 * d + 1) ^ 4 * ((D + 2) ^ 5 * (C.wireSize + 1))
-          ≤ 10 ^ 8 * (2 * d + 1) ^ 4 * (((c + 1) * (20 * d + 10) ^ k + 3) ^ 6 * n ^ (18 * k)) :=
-            Nat.mul_le_mul_left _ hpow_prod
-        _ = (10 ^ 8 * (2 * d + 1) ^ 4 * ((c + 1) * (20 * d + 10) ^ k + 3) ^ 6) * n ^ (18 * k) := by ring
-        _ ≤ Bpoly * n ^ (18 * k) := Nat.mul_le_mul_right _ (by dsimp only [Bpoly]; omega)
-    have hn18 : n ^ (18 * k) ≤ 2 ^ (fr * (108 * k)) := by
-      calc n ^ (18 * k) ≤ (2 ^ (6 * fr)) ^ (18 * k) := Nat.pow_le_pow_left hn_le_2 _
-        _ = 2 ^ (fr * (108 * k)) := by rw [← pow_mul]; exact congrArg (2 ^ ·) (by clear * -; ring)
-    have hpos : 0 < 2 ^ (fr * (108 * k)) := Nat.pow_pos (by norm_num)
-    calc 10 ^ 8 * (2 * d + 1) ^ 4 * (D + 2) ^ 5 * (C.wireSize + 1)
-        ≤ Bpoly * n ^ (18 * k) := hbound1
-      _ ≤ Bpoly * 2 ^ (fr * (108 * k)) := Nat.mul_le_mul_left _ hn18
-      _ < 2 ^ fr * 2 ^ (fr * (108 * k)) := Nat.mul_lt_mul_of_pos_right hBpoly_lt hpos
-      _ = 2 ^ (fr * (108 * k + 1)) := by rw [← pow_add]; exact congrArg (2 ^ ·) (by clear * -; ring)
-      _ ≤ 2 ^ (fr * (Λ - 4)) := Nat.pow_le_pow_right (by norm_num)
-          (Nat.mul_le_mul_left _ (by dsimp only [Λ]; omega))
+  have hLHS : 10 ^ 8 * (2 * d + 1) ^ 4 * (C.eval.totalDegree + 2) ^ 5 * (C.wireSize + 1) <
+      2 ^ (Nat.fib r * (Λ - 4)) :=
+    andrews25_poly_arith_bound c k d Λ r Bpoly C.wireSize H.gates.length C.eval.totalDegree
+      (by dsimp only [Λ]; omega) (by dsimp only [Bpoly]; exact Nat.le_add_right _ 10)
+      (by dsimp only [r]; omega) hfib_r hHlen hws hdeg
   have hmain := (andrews25_unconditional_vnc0_hsg_hits_constDepth
-    (hasInvertibleUpTo_rat _) hr2 hd hΛ hK le_rfl hov H hHev).2 C hWF hpd hne hdeg hLHS
+    (hasInvertibleUpTo_rat _) hr2 hd hΛ hK le_rfl hov H hHev).2 C hWF hpd hne le_rfl hLHS
   exact ⟨hmain.1, hmain.2 (hasInvertibleUpTo_rat _)⟩
 
 /-- **Conditional `VNC⁰` HSG Transfer for General Classes (`andrews25_conditional_vnc0_hsg_of_root_closure`):**
