@@ -57,9 +57,6 @@ Albert Atserias and Joanna Ochremiak (*ACM Trans. Comput. Logic* **20**(1), Arti
 -/
 
 set_option autoImplicit false
-set_option maxHeartbeats 2400000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
 
 namespace PNP.AtseriasOchremiakCSPReductionCore
 
@@ -216,16 +213,20 @@ def addConstants {σ : RelSig} (B : RelStruct σ) : RelStruct (addConstantsSig �
       decide (t (Fin.cast (by simp [addConstantsSig, h]) ⟨0, Nat.zero_lt_one⟩) =
         ⟨r.val - σ.numRel, by have hr := r.isLt; dsimp only [addConstantsSig] at hr; omega⟩)
 
+private theorem bool_not_eq_true {b : Bool} (h : (!b) = true) : b = false := by
+  cases b <;> simp_all
+
+private theorem mul_add_lt_mul {a b c d : Nat} (ha : a < c) (hb : b < d) : a * d + b < c * d := by
+  have h1 : (a + 1) * d ≤ c * d := Nat.mul_le_mul_right d ha
+  have h2 : a * d + b < (a + 1) * d := by rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left hb _
+  exact Nat.lt_of_lt_of_le h2 h1
+
 /-! ## Section 2: Canonical Propositional (`cspCNF`) & Algebraic (`cspPolySys`) CSP Encodings -/
 
 /-- Indicator variable index `x_{v, a}` in `Fin (A.dom * B.dom)` representing `h(v) = a`. -/
 def cspVar {σ : RelSig} (A B : RelStruct σ) (v : Fin A.dom) (a : Fin B.dom) :
     Fin (A.dom * B.dom) :=
-  ⟨v.val * B.dom + a.val, by
-    have h1 : (v.val + 1) * B.dom ≤ A.dom * B.dom := Nat.mul_le_mul_right B.dom v.isLt
-    have h2 : v.val * B.dom + a.val < (v.val + 1) * B.dom := by
-      rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left a.isLt _
-    exact Nat.lt_of_lt_of_le h2 h1⟩
+  ⟨v.val * B.dom + a.val, mul_add_lt_mul v.isLt a.isLt⟩
 
 /-- Recover the source vertex `v : Fin A.dom` from an indicator variable `u : Fin (A.dom * B.dom)`. -/
 def cspVarVert {σ : RelSig} (A B : RelStruct σ) (u : Fin (A.dom * B.dom)) : Fin A.dom :=
@@ -410,9 +411,7 @@ theorem cspCNF_eval_iff_hom {σ : RelSig} (A B : RelStruct σ) (α : Assignment 
       obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hr
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hbt
       have hAt : A.rel r t = true := (List.mem_filter.mp ht).2
-      have hBb : B.rel r b = false := by
-        have h1 := (List.mem_filter.mp hb).2
-        cases h2 : B.rel r b <;> simp [h2] at h1 ⊢
+      have hBb : B.rel r b = false := bool_not_eq_true (List.mem_filter.mp hb).2
       have hBt : B.rel r (fun i => h.toFun (t i)) = true := h.map_rel r t hAt
       have hne_fun : (fun i => h.toFun (t i)) ≠ b := fun heq => by rw [heq, hBb] at hBt; cases hBt
       have hex : ∃ i : Fin (σ.arity r), h.toFun (t i) ≠ b i := by
@@ -659,9 +658,7 @@ theorem cspPolySys_bool_zero_iff_hom (R : Type) [CommRing R] [Nontrivial R] {σ 
       obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hr
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hbt
       have hAt : A.rel r t = true := (List.mem_filter.mp ht).2
-      have hBb : B.rel r b = false := by
-        have h1 := (List.mem_filter.mp hb).2
-        cases h2 : B.rel r b <;> simp [h2] at h1 ⊢
+      have hBb : B.rel r b = false := bool_not_eq_true (List.mem_filter.mp hb).2
       have hfp := hzero _ (relForbidPoly_mem_cspPolySys R A B r t b hAt hBb)
       dsimp only [relForbidPoly] at hfp
       rw [map_prod] at hfp
@@ -707,9 +704,7 @@ theorem cspPolySys_bool_zero_iff_hom (R : Type) [CommRing R] [Nontrivial R] {σ 
       obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hr
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hbt
       have hAt : A.rel r t = true := (List.mem_filter.mp ht).2
-      have hBb : B.rel r b = false := by
-        have h1 := (List.mem_filter.mp hb).2
-        cases h2 : B.rel r b <;> simp [h2] at h1 ⊢
+      have hBb : B.rel r b = false := bool_not_eq_true (List.mem_filter.mp hb).2
       have hBt : B.rel r (fun i => h.toFun (t i)) = true := h.map_rel r t hAt
       have hex : ∃ i : Fin (σ.arity r), h.toFun (t i) ≠ b i := by
         by_contra hall; push Not at hall
@@ -818,12 +813,7 @@ def encodeTuple {d : Nat} (hd : 0 < d) : {m : Nat} → (Fin m → Fin d) → Fin
   | m + 1, t =>
       let head := t ⟨0, Nat.zero_lt_succ m⟩
       let tail := encodeTuple hd (fun j : Fin m => t ⟨j.val + 1, Nat.succ_lt_succ j.isLt⟩)
-      ⟨head.val * d ^ m + tail.val, by
-        rw [Nat.pow_succ']
-        have h1 : (head.val + 1) * d ^ m ≤ d * d ^ m := Nat.mul_le_mul_right _ head.isLt
-        have h2 : head.val * d ^ m + tail.val < (head.val + 1) * d ^ m := by
-          rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left tail.isLt _
-        exact Nat.lt_of_lt_of_le h2 h1⟩
+      ⟨head.val * d ^ m + tail.val, Nat.pow_succ' ▸ mul_add_lt_mul head.isLt tail.isLt⟩
 
 /-- Decode an index `u : Fin (d ^ m)` back into its base-`d` tuple `Fin m → Fin d`. -/
 def decodeTuple {d : Nat} (hd : 0 < d) : {m : Nat} → Fin (d ^ m) → (Fin m → Fin d)
@@ -837,10 +827,12 @@ def decodeTuple {d : Nat} (hd : 0 < d) : {m : Nat} → Fin (d ^ m) → (Fin m �
 
 /-- Left inverse `decodeTuple (encodeTuple t) = t`. -/
 theorem decodeTuple_encodeTuple {d : Nat} (hd : 0 < d) :
-    ∀ {m : Nat} (t : Fin m → Fin d), decodeTuple hd (encodeTuple hd t) = t
-  | 0, t => funext fun i => Fin.elim0 i
-  | m + 1, t => by
-      funext i
+    ∀ {m : Nat} (t : Fin m → Fin d), decodeTuple hd (encodeTuple hd t) = t := by
+  intro m
+  induction m with
+  | zero => intro t; exact funext fun i => Fin.elim0 i
+  | succ m ih =>
+      intro t; funext i
       dsimp only [decodeTuple, encodeTuple, finTupleCons]
       have hpow : 0 < d ^ m := Nat.pow_pos hd
       split_ifs with hi
@@ -854,23 +846,24 @@ theorem decodeTuple_encodeTuple {d : Nat} (hd : 0 < d) :
                 (encodeTuple hd fun j : Fin m => t ⟨j.val + 1, Nat.succ_lt_succ j.isLt⟩).val) %
               d ^ m, Nat.mod_lt _ hpow⟩ : Fin (d ^ m)) =
             encodeTuple hd (fun j : Fin m => t ⟨j.val + 1, Nat.succ_lt_succ j.isLt⟩) := by
-          apply Fin.ext
-          dsimp only
+          apply Fin.ext; dsimp only
           rw [Nat.mul_add_mod_self_right, Nat.mod_eq_of_lt (encodeTuple hd _).isLt]
-        rw [hmod, decodeTuple_encodeTuple hd]
+        rw [hmod, ih]
         congr 1; apply Fin.ext; dsimp only; omega
 
 /-- Right inverse `encodeTuple (decodeTuple u) = u`. -/
 theorem encodeTuple_decodeTuple {d : Nat} (hd : 0 < d) :
-    ∀ {m : Nat} (u : Fin (d ^ m)), encodeTuple hd (decodeTuple hd u) = u
-  | 0, u => by
-      apply Fin.ext; dsimp only [encodeTuple]
+    ∀ {m : Nat} (u : Fin (d ^ m)), encodeTuple hd (decodeTuple hd u) = u := by
+  intro m
+  induction m with
+  | zero =>
+      intro u; apply Fin.ext; dsimp only [encodeTuple]
       have hu := u.isLt; simp only [Nat.pow_zero] at hu; omega
-  | m + 1, u => by
-      apply Fin.ext
+  | succ m ih =>
+      intro u; apply Fin.ext
       dsimp only [encodeTuple, decodeTuple, finTupleCons]
       simp only [↓reduceDIte, Nat.succ_ne_zero, Nat.add_sub_cancel]
-      rw [encodeTuple_decodeTuple hd]
+      rw [ih]
       dsimp only
       rw [Nat.mul_comm]
       exact Nat.div_add_mod u.val (d ^ m)
@@ -898,11 +891,7 @@ def flattenBlock {k m : Nat} {α : Type} (t : Fin k → Fin m → α) : Fin (k *
 /-- Evaluation of `flattenBlock` at block index `i` and coordinate `j`. -/
 theorem flattenBlock_at {k m : Nat} {α : Type} (hm : 0 < m)
     (t : Fin k → Fin m → α) (i : Fin k) (j : Fin m) :
-    flattenBlock t ⟨i.val * m + j.val, by
-      have h1 : (i.val + 1) * m ≤ k * m := Nat.mul_le_mul_right m i.isLt
-      have h2 : i.val * m + j.val < (i.val + 1) * m := by
-        rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-      exact Nat.lt_of_lt_of_le h2 h1⟩ = t i j := by
+    flattenBlock t ⟨i.val * m + j.val, mul_add_lt_mul i.isLt j.isLt⟩ = t i j := by
   dsimp only [flattenBlock]
   simp only [hm, ↓reduceDIte]
   congr 1
@@ -1135,19 +1124,21 @@ def PPFormula.conjList {σ : RelSig} {k : Nat} : List (PPFormula σ k) → PPFor
 /-- Semantic evaluation of `PPFormula.conjList`. -/
 theorem PPFormula.eval_conjList {σ : RelSig} {k : Nat} (B : RelStruct σ) :
     ∀ (φs : List (PPFormula σ k)) (x : Fin k → Fin B.dom),
-      (PPFormula.conjList φs).eval B x ↔ ∀ φ ∈ φs, φ.eval B x
-  | [], x => by
+      (PPFormula.conjList φs).eval B x ↔ ∀ φ ∈ φs, φ.eval B x := by
+  intro φs x
+  induction φs with
+  | nil =>
       constructor
       · intro _ _ h; exact nomatch h
       · intro _; exact ⟨Fin.elim0, fun _ h => nomatch h⟩
-  | φ :: rest, x => by
+  | cons φ rest ih =>
       dsimp only [PPFormula.conjList]
-      rw [PPFormula.eval_conj, PPFormula.eval_conjList]
+      rw [PPFormula.eval_conj, ih]
       constructor
-      · rintro ⟨h1, h2⟩ ψ hψ
+      · intro h ψ hψ
         rcases List.mem_cons.mp hψ with rfl | hmem
-        · exact h1
-        · exact h2 ψ hmem
+        · exact h.1
+        · exact h.2 ψ hmem
       · intro hall
         exact ⟨hall φ List.mem_cons_self, fun ψ hψ => hall ψ (List.mem_cons_of_mem _ hψ)⟩
 
@@ -1191,11 +1182,11 @@ def ppDef_to_ppInterp {σ σ' : RelSig} {B : RelStruct σ} {B' : RelStruct σ'}
         decide_eq_true_eq]
       rw [hf0, hf1, heq]
   relFormula := fun r' =>
-    (D.defs r').reindex (fun i => ⟨i.val, by simp [Nat.mul_one]⟩)
+    (D.defs r').reindex (fun i => ⟨i.val, by simp⟩)
   rel_spec := fun r' t => by
     rw [PPFormula.eval_reindex]
     have hflat : (fun i : Fin (σ'.arity r') =>
-        flattenBlock t ⟨i.val, by simp [Nat.mul_one]⟩) =
+        flattenBlock t ⟨i.val, by simp⟩) =
         fun i => Fin.cast D.domEq (Fin.cast D.domEq.symm (t i ⟨0, Nat.zero_lt_one⟩)) := by
       funext i
       have h1 := flattenBlock_at (Nat.zero_lt_one) t i ⟨0, Nat.zero_lt_one⟩
@@ -1270,11 +1261,7 @@ def finitePower_ppInterp {σ : RelSig} (B : RelStruct σ) (m : Nat) (hm : 0 < m)
       rw [ha0, ha1, heq]
   relFormula := fun r =>
     ⟨0, (List.finRange m).map fun j =>
-      .rel r (fun i => ⟨i.val * m + j.val, by
-        have h1 : (i.val + 1) * m ≤ σ.arity r * m := Nat.mul_le_mul_right m i.isLt
-        have h2 : i.val * m + j.val < (i.val + 1) * m := by
-          rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-        omega⟩)⟩
+      .rel r (fun i => ⟨i.val * m + j.val, mul_add_lt_mul i.isLt j.isLt⟩)⟩
   rel_spec := fun r t => by
     constructor
     · rintro ⟨y, hy⟩
@@ -1286,19 +1273,11 @@ def finitePower_ppInterp {σ : RelSig} (B : RelStruct σ) (m : Nat) (hm : 0 < m)
       dsimp only [PPAtom.eval] at hj
       have harg : (fun i : Fin (σ.arity r) =>
           decodeTuple B.dom_pos (encodeTuple B.dom_pos (t i)) j) =
-          (fun i => ppJoin (flattenBlock t) y ⟨i.val * m + j.val, by
-            have h1 : (i.val + 1) * m ≤ σ.arity r * m := Nat.mul_le_mul_right m i.isLt
-            have h2 : i.val * m + j.val < (i.val + 1) * m := by
-              rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-            omega⟩) := by
+          (fun i => ppJoin (flattenBlock t) y
+            ⟨i.val * m + j.val, mul_add_lt_mul i.isLt j.isLt⟩) := by
         funext i
         rw [decodeTuple_encodeTuple]
-        have hlt : i.val * m + j.val < σ.arity r * m := by
-          have h1 : (i.val + 1) * m ≤ σ.arity r * m := Nat.mul_le_mul_right m i.isLt
-          have h2 : i.val * m + j.val < (i.val + 1) * m := by
-            rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-          exact Nat.lt_of_lt_of_le h2 h1
-        have hjp := ppJoin_left (flattenBlock t) y ⟨i.val * m + j.val, hlt⟩
+        have hjp := ppJoin_left (flattenBlock t) y ⟨i.val * m + j.val, mul_add_lt_mul i.isLt j.isLt⟩
         rw [flattenBlock_at hm t i j] at hjp
         exact hjp.symm
       rw [harg]; exact hj
@@ -1312,20 +1291,12 @@ def finitePower_ppInterp {σ : RelSig} (B : RelStruct σ) (m : Nat) (hm : 0 < m)
       dsimp only [PPAtom.eval]
       have hj := hrel j (List.mem_finRange j)
       have harg : (fun i : Fin (σ.arity r) =>
-          ppJoin (flattenBlock t) (Fin.elim0 : Fin 0 → Fin B.dom) ⟨i.val * m + j.val, by
-            have h1 : (i.val + 1) * m ≤ σ.arity r * m := Nat.mul_le_mul_right m i.isLt
-            have h2 : i.val * m + j.val < (i.val + 1) * m := by
-              rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-            omega⟩) =
+          ppJoin (flattenBlock t) (Fin.elim0 : Fin 0 → Fin B.dom)
+            ⟨i.val * m + j.val, mul_add_lt_mul i.isLt j.isLt⟩) =
           fun i => decodeTuple B.dom_pos (b' i) j := by
         funext i
-        have hlt : i.val * m + j.val < σ.arity r * m := by
-          have h1 : (i.val + 1) * m ≤ σ.arity r * m := Nat.mul_le_mul_right m i.isLt
-          have h2 : i.val * m + j.val < (i.val + 1) * m := by
-            rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-          exact Nat.lt_of_lt_of_le h2 h1
         have hjp := ppJoin_left (flattenBlock t) (Fin.elim0 : Fin 0 → Fin B.dom)
-          ⟨i.val * m + j.val, hlt⟩
+          ⟨i.val * m + j.val, mul_add_lt_mul i.isLt j.isLt⟩
         rw [flattenBlock_at hm t i j] at hjp
         rw [hjp, hbeq i, decodeTuple_encodeTuple]
       rw [harg]; exact hj
@@ -1390,13 +1361,7 @@ theorem pullBackPPFormula_eval {σ₁ σ₂ : RelSig} {B₁ : RelStruct σ₁} {
     rw [PPFormula.eval_reindex, PPFormula.eval_conjList] at hz
     let blockAll : Fin (k + φ.numExist) → Fin I₁.dim → Fin B₁.dom :=
       fun u j => ppJoin (flattenBlock t) z
-        ⟨u.val * I₁.dim + j.val, by
-          have h1 : (u.val + 1) * I₁.dim ≤ (k + φ.numExist) * I₁.dim :=
-            Nat.mul_le_mul_right _ u.isLt
-          have h2 : u.val * I₁.dim + j.val < (u.val + 1) * I₁.dim := by
-            rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-          have h3 := Nat.lt_of_lt_of_le h2 h1
-          rw [Nat.add_mul] at h3; exact h3⟩
+        ⟨u.val * I₁.dim + j.val, Nat.add_mul k φ.numExist I₁.dim ▸ mul_add_lt_mul u.isLt j.isLt⟩
     have hdom_all : ∀ u : Fin (k + φ.numExist), (I₁.proj (blockAll u)).isSome = true := by
       intro u
       have hu := hz _ (List.mem_append_left _ (List.mem_map.mpr ⟨u, List.mem_finRange u, rfl⟩))
@@ -1409,14 +1374,8 @@ theorem pullBackPPFormula_eval {σ₁ σ₂ : RelSig} {B₁ : RelStruct σ₁} {
       | some val => exact ⟨val, rfl⟩
     choose val hval using hproj_ex
     have hleft : ∀ (i : Fin k), blockAll ⟨i.val, by omega⟩ = t i := by
-      intro i; funext j
-      dsimp only [blockAll]
-      have hlt : i.val * I₁.dim + j.val < k * I₁.dim := by
-        have h1 : (i.val + 1) * I₁.dim ≤ k * I₁.dim := Nat.mul_le_mul_right _ i.isLt
-        have h2 : i.val * I₁.dim + j.val < (i.val + 1) * I₁.dim := by
-          rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-        exact Nat.lt_of_lt_of_le h2 h1
-      have hjoin := ppJoin_left (flattenBlock t) z ⟨i.val * I₁.dim + j.val, hlt⟩
+      intro i; funext j; dsimp only [blockAll]
+      have hjoin := ppJoin_left (flattenBlock t) z ⟨i.val * I₁.dim + j.val, mul_add_lt_mul i.isLt j.isLt⟩
       simpa [flattenBlock_at I₁.dim_pos t i j] using hjoin
     refine ⟨fun i => val ⟨i.val, by omega⟩, fun i => by rw [← hleft i]; exact hval _,
       ⟨fun j => val ⟨k + j.val, by omega⟩, fun a ha => ?_⟩⟩
@@ -1475,36 +1434,19 @@ theorem pullBackPPFormula_eval {σ₁ σ₂ : RelSig} {B₁ : RelStruct σ₁} {
       ppJoin t zBlk
     have hjoin_eq : ∀ (u : Fin (k + φ.numExist)) (j : Fin I₁.dim),
         ppJoin (flattenBlock t) (flattenBlock zBlk)
-          ⟨u.val * I₁.dim + j.val, by
-            have h1 : (u.val + 1) * I₁.dim ≤ (k + φ.numExist) * I₁.dim :=
-              Nat.mul_le_mul_right _ u.isLt
-            have h2 : u.val * I₁.dim + j.val < (u.val + 1) * I₁.dim := by
-              rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-            have h3 := Nat.lt_of_lt_of_le h2 h1
-            rw [Nat.add_mul] at h3; exact h3⟩ = blockAll u j := by
-      intro u j
-      dsimp only [blockAll, ppJoin]
-      by_cases h1 : u.val * I₁.dim + j.val < k * I₁.dim
-      · by_cases h2 : u.val < k
-        · simp only [h1, h2, ↓reduceDIte]
-          have hfl := flattenBlock_at I₁.dim_pos t ⟨u.val, h2⟩ j
-          simpa using hfl
-        · exfalso
-          have hge : k * I₁.dim ≤ u.val * I₁.dim := Nat.mul_le_mul_right _ (Nat.le_of_not_lt h2)
-          omega
-      · by_cases h2 : u.val < k
-        · exfalso
-          have h1' : (u.val + 1) * I₁.dim ≤ k * I₁.dim := Nat.mul_le_mul_right _ h2
-          have h2' : u.val * I₁.dim + j.val < (u.val + 1) * I₁.dim := by
-            rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-          omega
-        · simp only [h1, h2, ↓reduceDIte]
-          have hsub : u.val * I₁.dim + j.val - k * I₁.dim = (u.val - k) * I₁.dim + j.val := by
-            rw [Nat.sub_mul]
-            have hge : k * I₁.dim ≤ u.val * I₁.dim := Nat.mul_le_mul_right _ (Nat.le_of_not_lt h2)
-            omega
-          have hfl := flattenBlock_at I₁.dim_pos zBlk ⟨u.val - k, by omega⟩ j
-          simpa [hsub] using hfl
+          ⟨u.val * I₁.dim + j.val, Nat.add_mul k φ.numExist I₁.dim ▸ mul_add_lt_mul u.isLt j.isLt⟩ =
+          blockAll u j := by
+      intro u j; dsimp only [blockAll, ppJoin]
+      by_cases h2 : u.val < k
+      · have h1 : u.val * I₁.dim + j.val < k * I₁.dim := mul_add_lt_mul h2 j.isLt
+        simp only [h1, h2, ↓reduceDIte]
+        exact flattenBlock_at I₁.dim_pos t ⟨u.val, h2⟩ j
+      · have hge : k * I₁.dim ≤ u.val * I₁.dim := Nat.mul_le_mul_right _ (Nat.le_of_not_lt h2)
+        have h1 : ¬ (u.val * I₁.dim + j.val < k * I₁.dim) := by omega
+        simp only [h1, h2, ↓reduceDIte]
+        have hsub : u.val * I₁.dim + j.val - k * I₁.dim = (u.val - k) * I₁.dim + j.val := by
+          rw [Nat.sub_mul]; omega
+        simpa [hsub] using flattenBlock_at I₁.dim_pos zBlk ⟨u.val - k, by omega⟩ j
     have hproj_all : ∀ u : Fin (k + φ.numExist),
         I₁.proj (blockAll u) = some (ppJoin b₂ y₂ u) := by
       intro u; dsimp only [blockAll, ppJoin]
@@ -1518,12 +1460,7 @@ theorem pullBackPPFormula_eval {σ₁ σ₂ : RelSig} {B₁ : RelStruct σ₁} {
       have harg : (fun j : Fin I₁.dim =>
           ppJoin (flattenBlock t) (flattenBlock zBlk)
             (Fin.cast (Nat.add_mul k φ.numExist I₁.dim)
-              ⟨u.val * I₁.dim + j.val, by
-                have h1 : (u.val + 1) * I₁.dim ≤ (k + φ.numExist) * I₁.dim :=
-                  Nat.mul_le_mul_right _ u.isLt
-                have h2 : u.val * I₁.dim + j.val < (u.val + 1) * I₁.dim := by
-                  rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-                exact Nat.lt_of_lt_of_le h2 h1⟩)) =
+              ⟨u.val * I₁.dim + j.val, mul_add_lt_mul u.isLt j.isLt⟩)) =
           blockAll u := funext fun j => hjoin_eq u j
       rw [harg, I₁.dom_spec, hproj_all u]; rfl
     · obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hatom
@@ -1566,11 +1503,7 @@ theorem pullBackPPFormula_eval {σ₁ σ₂ : RelSig} {B₁ : RelStruct σ₁} {
 /-- Unflatten a tuple `Fin (k * m) → α` back into a matrix `Fin k → Fin m → α`. -/
 def unflattenBlock {k m : Nat} {α : Type} (_hm : 0 < m) (u : Fin (k * m) → α) :
     Fin k → Fin m → α :=
-  fun i j => u ⟨i.val * m + j.val, by
-    have h1 : (i.val + 1) * m ≤ k * m := Nat.mul_le_mul_right m i.isLt
-    have h2 : i.val * m + j.val < (i.val + 1) * m := by
-      rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left j.isLt _
-    exact Nat.lt_of_lt_of_le h2 h1⟩
+  fun i j => u ⟨i.val * m + j.val, mul_add_lt_mul i.isLt j.isLt⟩
 
 /-- `flattenBlock (unflattenBlock hm u) = u`. -/
 theorem flattenBlock_unflattenBlock {k m : Nat} {α : Type} (hm : 0 < m)
@@ -1586,6 +1519,40 @@ theorem unflattenBlock_flattenBlock {k m : Nat} {α : Type} (hm : 0 < m)
     (t : Fin k → Fin m → α) : unflattenBlock hm (flattenBlock t) = t := by
   funext i j
   exact flattenBlock_at hm t i j
+
+private theorem flattenBlock_reassoc {a m₂ m₁ : Nat} {α : Type} (hm₂ : 0 < m₂) (hm₁ : 0 < m₁)
+    (t : Fin a → Fin (m₂ * m₁) → α) :
+    (fun idx : Fin (a * m₂ * m₁) =>
+      flattenBlock t (Fin.cast (Nat.mul_assoc a m₂ m₁) idx)) =
+    flattenBlock (fun ij : Fin (a * m₂) => unflattenBlock hm₁
+      (t ⟨ij.val / m₂, Nat.div_lt_of_lt_mul (Nat.mul_comm a m₂ ▸ ij.isLt)⟩)
+      ⟨ij.val % m₂, Nat.mod_lt ij.val hm₂⟩) := by
+  funext idx
+  dsimp only [flattenBlock, unflattenBlock]
+  simp only [Nat.mul_pos hm₂ hm₁, hm₁, ↓reduceDIte]
+  congr 1
+  · apply Fin.ext; dsimp only
+    rw [Nat.div_div_eq_div_mul, Nat.mul_comm m₁ m₂]; simp only [Fin.val_cast]
+  · apply Fin.ext; dsimp only
+    have h3 : ∀ x : Nat, x = (m₂ * m₁) * ((x / m₁) / m₂) + ((x / m₁) % m₂ * m₁ + x % m₁) := fun x => by
+      have h1 := Nat.div_add_mod x m₁
+      have h2 := Nat.div_add_mod (x / m₁) m₂
+      calc x = m₁ * (x / m₁) + x % m₁ := h1.symm
+        _ = (x / m₁) * m₁ + x % m₁ := by rw [Nat.mul_comm]
+        _ = (m₂ * ((x / m₁) / m₂) + (x / m₁) % m₂) * m₁ + x % m₁ := by rw [h2]
+        _ = (m₂ * m₁) * ((x / m₁) / m₂) + ((x / m₁) % m₂ * m₁ + x % m₁) := by
+          rw [Nat.add_mul, Nat.mul_right_comm m₂ _ m₁, Nat.add_assoc]
+    have hlt := mul_add_lt_mul (Nat.mod_lt (idx.val / m₁) hm₂) (Nat.mod_lt idx.val hm₁)
+    simp only [Fin.val_cast]
+    conv_lhs => rw [h3 idx.val]
+    rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hlt]
+
+private theorem mul_add_div_fst {k i m : Nat} (hm : 0 < m) (hi : i < m) :
+    (k * m + i) / m = k := by
+  rw [Nat.mul_comm, Nat.mul_add_div hm, Nat.div_eq_of_lt hi, Nat.add_zero]
+
+private theorem mul_add_mod_fst {k i m : Nat} (hi : i < m) : (k * m + i) % m = i := by
+  rw [Nat.mul_add_mod_self_right, Nat.mod_eq_of_lt hi]
 
 /-- **Transitivity of `PPInterpWitness` (`ppInterp_trans`):** composing `I₁ : PPInterpWitness B₁ B₂`
 (dimension `m₁`) and `I₂ : PPInterpWitness B₂ B₃` (dimension `m₂`) yields a
@@ -1648,102 +1615,49 @@ def ppInterp_trans {σ₁ σ₂ σ₃ : RelSig}
       fun ij => unflattenBlock I₁.dim_pos (t ⟨ij.val / I₂.dim,
         Nat.div_lt_of_lt_mul (Nat.mul_comm 2 I₂.dim ▸ ij.isLt)⟩)
         ⟨ij.val % I₂.dim, Nat.mod_lt ij.val I₂.dim_pos⟩
-    have hfl : (fun idx : Fin (2 * I₂.dim * I₁.dim) =>
-        flattenBlock t (Fin.cast (Nat.mul_assoc 2 I₂.dim I₁.dim) idx)) = flattenBlock t' := by
-      funext idx
-      dsimp only [flattenBlock, t', unflattenBlock]
-      simp only [Nat.mul_pos I₂.dim_pos I₁.dim_pos, I₁.dim_pos, ↓reduceDIte]
-      congr 1
-      · apply Fin.ext; dsimp only
-        rw [Nat.div_div_eq_div_mul, Nat.mul_comm I₁.dim I₂.dim]; simp only [Fin.val_cast]
-      · apply Fin.ext; dsimp only
-        have hmod : idx.val % (I₂.dim * I₁.dim) =
-            (idx.val / I₁.dim % I₂.dim) * I₁.dim + idx.val % I₁.dim := by
-          have h1 := Nat.div_add_mod idx.val I₁.dim
-          have h2 := Nat.div_add_mod (idx.val / I₁.dim) I₂.dim
-          have h3 : idx.val = (I₂.dim * I₁.dim) * ((idx.val / I₁.dim) / I₂.dim) +
-              ((idx.val / I₁.dim) % I₂.dim * I₁.dim + idx.val % I₁.dim) := by
-            calc idx.val = I₁.dim * (idx.val / I₁.dim) + idx.val % I₁.dim := h1.symm
-              _ = (idx.val / I₁.dim) * I₁.dim + idx.val % I₁.dim := by rw [Nat.mul_comm]
-              _ = (I₂.dim * ((idx.val / I₁.dim) / I₂.dim) + (idx.val / I₁.dim) % I₂.dim) * I₁.dim +
-                  idx.val % I₁.dim := by rw [h2]
-              _ = (I₂.dim * I₁.dim) * ((idx.val / I₁.dim) / I₂.dim) +
-                  ((idx.val / I₁.dim) % I₂.dim * I₁.dim + idx.val % I₁.dim) := by ring
-          have hlt : (idx.val / I₁.dim) % I₂.dim * I₁.dim + idx.val % I₁.dim < I₂.dim * I₁.dim := by
-            have ha := Nat.mod_lt (idx.val / I₁.dim) I₂.dim_pos
-            have hb := Nat.mod_lt idx.val I₁.dim_pos
-            have h1' : ((idx.val / I₁.dim) % I₂.dim + 1) * I₁.dim ≤ I₂.dim * I₁.dim :=
-              Nat.mul_le_mul_right _ ha
-            rw [Nat.add_mul, Nat.one_mul] at h1'; omega
-          conv_lhs => rw [h3]
-          rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hlt]
-        exact hmod
-    rw [hfl, pullBackPPFormula_eval]
+    have ht_row : ∀ (k : Fin 2) (i : Fin I₂.dim),
+        t' ⟨k.val * I₂.dim + i.val, mul_add_lt_mul k.isLt i.isLt⟩ =
+          unflattenBlock I₁.dim_pos (t k) i := fun k i => by
+      dsimp only [t']
+      simp only [mul_add_div_fst I₂.dim_pos i.isLt, mul_add_mod_fst i.isLt]
+    rw [flattenBlock_reassoc I₂.dim_pos I₁.dim_pos t, pullBackPPFormula_eval]
     constructor
     · rintro ⟨b₂, hb₂, heq2⟩
       have hb2_fl : b₂ = flattenBlock (unflattenBlock I₂.dim_pos b₂) :=
         (flattenBlock_unflattenBlock I₂.dim_pos b₂).symm
       rw [hb2_fl, I₂.eq_spec] at heq2
       obtain ⟨b₃, hb₃0, hb₃1⟩ := heq2
+      have hrow : ∀ k : Fin 2,
+          I₂.proj (fun i : Fin I₂.dim => (I₁.proj (unflattenBlock I₁.dim_pos (t k) i)).get
+            (by
+              have h : I₁.proj (t' ⟨k.val * I₂.dim + i.val, mul_add_lt_mul k.isLt i.isLt⟩) =
+                  some (b₂ _) := hb₂ _
+              rw [ht_row] at h; rw [h]; rfl)) =
+            I₂.proj (unflattenBlock I₂.dim_pos b₂ k) := by
+        intro k; congr 1; funext i
+        have h : I₁.proj (t' ⟨k.val * I₂.dim + i.val, mul_add_lt_mul k.isLt i.isLt⟩) =
+            some (b₂ _) := hb₂ _
+        rw [ht_row] at h
+        have hget := Option.some_get (by rw [h]; rfl :
+          (I₁.proj (unflattenBlock I₁.dim_pos (t k) i)).isSome = true)
+        injection hget.trans h
       refine ⟨b₃, ?_, ?_⟩
-      · have hall0 : ∀ i : Fin I₂.dim,
-            (I₁.proj (unflattenBlock I₁.dim_pos (t ⟨0, by decide⟩) i)).isSome = true := by
-          intro i
-          have h := hb₂ ⟨0 * I₂.dim + i.val, by omega⟩
-          have ht0 : t' ⟨0 * I₂.dim + i.val, by omega⟩ =
-              unflattenBlock I₁.dim_pos (t ⟨0, by decide⟩) i := by
-            dsimp only [t']
-            simp only [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt i.isLt,
-              Nat.mod_eq_of_lt i.isLt]
-          rw [ht0] at h; rw [h]; rfl
-        dsimp only
+      · dsimp only
+        have hall0 : ∀ i : Fin I₂.dim,
+            (I₁.proj (unflattenBlock I₁.dim_pos (t ⟨0, by decide⟩) i)).isSome = true := fun i => by
+          have h : I₁.proj (t' ⟨0 * I₂.dim + i.val, mul_add_lt_mul Nat.zero_lt_two i.isLt⟩) =
+              some (b₂ _) := hb₂ _
+          rw [ht_row ⟨0, Nat.zero_lt_two⟩] at h; rw [h]; rfl
         simp only [hall0, implies_true, ↓reduceDIte]
-        have hget0 : (fun i : Fin I₂.dim =>
-            (I₁.proj (unflattenBlock I₁.dim_pos (t ⟨0, by decide⟩) i)).get (hall0 i)) =
-            unflattenBlock I₂.dim_pos b₂ ⟨0, by decide⟩ := by
-          funext i
-          have h := hb₂ ⟨0 * I₂.dim + i.val, by omega⟩
-          have ht0 : t' ⟨0 * I₂.dim + i.val, by omega⟩ =
-              unflattenBlock I₁.dim_pos (t ⟨0, by decide⟩) i := by
-            dsimp only [t']
-            simp only [Nat.zero_mul, Nat.zero_add, Nat.div_eq_of_lt i.isLt,
-              Nat.mod_eq_of_lt i.isLt]
-          rw [ht0] at h
-          have hget := Option.some_get (hall0 i)
-          have hinj := hget.trans h; injection hinj
-        rw [hget0]; exact hb₃0
-      · have hall1 : ∀ i : Fin I₂.dim,
-            (I₁.proj (unflattenBlock I₁.dim_pos (t ⟨1, by decide⟩) i)).isSome = true := by
-          intro i
-          have h := hb₂ ⟨1 * I₂.dim + i.val, by omega⟩
-          have ht1 : t' ⟨1 * I₂.dim + i.val, by omega⟩ =
-              unflattenBlock I₁.dim_pos (t ⟨1, by decide⟩) i := by
-            dsimp only [t']
-            have hd : (1 * I₂.dim + i.val) / I₂.dim = 1 := by
-              rw [Nat.one_mul, Nat.add_div_left _ I₂.dim_pos, Nat.div_eq_of_lt i.isLt]
-            have hm : (1 * I₂.dim + i.val) % I₂.dim = i.val := by
-              rw [Nat.one_mul, Nat.add_mod_left, Nat.mod_eq_of_lt i.isLt]
-            simp only [hd, hm]
-          rw [ht1] at h; rw [h]; rfl
-        dsimp only
+        rw [hrow ⟨0, Nat.zero_lt_two⟩]; exact hb₃0
+      · dsimp only
+        have hall1 : ∀ i : Fin I₂.dim,
+            (I₁.proj (unflattenBlock I₁.dim_pos (t ⟨1, by decide⟩) i)).isSome = true := fun i => by
+          have h : I₁.proj (t' ⟨1 * I₂.dim + i.val, mul_add_lt_mul Nat.one_lt_two i.isLt⟩) =
+              some (b₂ _) := hb₂ _
+          rw [ht_row ⟨1, Nat.one_lt_two⟩] at h; rw [h]; rfl
         simp only [hall1, implies_true, ↓reduceDIte]
-        have hget1 : (fun i : Fin I₂.dim =>
-            (I₁.proj (unflattenBlock I₁.dim_pos (t ⟨1, by decide⟩) i)).get (hall1 i)) =
-            unflattenBlock I₂.dim_pos b₂ ⟨1, by decide⟩ := by
-          funext i
-          have h := hb₂ ⟨1 * I₂.dim + i.val, by omega⟩
-          have ht1 : t' ⟨1 * I₂.dim + i.val, by omega⟩ =
-              unflattenBlock I₁.dim_pos (t ⟨1, by decide⟩) i := by
-            dsimp only [t']
-            have hd : (1 * I₂.dim + i.val) / I₂.dim = 1 := by
-              rw [Nat.one_mul, Nat.add_div_left _ I₂.dim_pos, Nat.div_eq_of_lt i.isLt]
-            have hm : (1 * I₂.dim + i.val) % I₂.dim = i.val := by
-              rw [Nat.one_mul, Nat.add_mod_left, Nat.mod_eq_of_lt i.isLt]
-            simp only [hd, hm]
-          rw [ht1] at h
-          have hget := Option.some_get (hall1 i)
-          have hinj := hget.trans h; injection hinj
-        rw [hget1]; exact hb₃1
+        rw [hrow ⟨1, Nat.one_lt_two⟩]; exact hb₃1
     · rintro ⟨b₃, hb₃0, hb₃1⟩
       dsimp only at hb₃0 hb₃1
       split_ifs at hb₃0 with hall0
@@ -1765,8 +1679,8 @@ def ppInterp_trans {σ₁ σ₂ σ₃ : RelSig}
             Nat.eq_of_le_of_lt_succ (Nat.pos_of_ne_zero h0) hq
           simp only [h1, Nat.one_ne_zero, ↓reduceIte]
           exact (Option.some_get (hall1 _)).symm
-      · simpa [mat2] using hb₃0
-      · simpa [mat2] using hb₃1
+      · simpa only [mat2, ↓reduceIte] using hb₃0
+      · simpa only [mat2, Nat.one_ne_zero, ↓reduceIte] using hb₃1
   relFormula := fun r' =>
     (pullBackPPFormula I₁ (I₂.relFormula r')).reindex
       (fun idx => Fin.cast (Nat.mul_assoc (σ₃.arity r') I₂.dim I₁.dim) idx)
@@ -1776,38 +1690,12 @@ def ppInterp_trans {σ₁ σ₂ σ₃ : RelSig}
       fun ij => unflattenBlock I₁.dim_pos (t ⟨ij.val / I₂.dim,
         Nat.div_lt_of_lt_mul (Nat.mul_comm (σ₃.arity r') I₂.dim ▸ ij.isLt)⟩)
         ⟨ij.val % I₂.dim, Nat.mod_lt ij.val I₂.dim_pos⟩
-    have hfl : (fun idx : Fin (σ₃.arity r' * I₂.dim * I₁.dim) =>
-        flattenBlock t (Fin.cast (Nat.mul_assoc (σ₃.arity r') I₂.dim I₁.dim) idx)) =
-        flattenBlock t' := by
-      funext idx
-      dsimp only [flattenBlock, t', unflattenBlock]
-      simp only [Nat.mul_pos I₂.dim_pos I₁.dim_pos, I₁.dim_pos, ↓reduceDIte]
-      congr 1
-      · apply Fin.ext; dsimp only
-        rw [Nat.div_div_eq_div_mul, Nat.mul_comm I₁.dim I₂.dim]; simp only [Fin.val_cast]
-      · apply Fin.ext; dsimp only
-        have hmod : idx.val % (I₂.dim * I₁.dim) =
-            (idx.val / I₁.dim % I₂.dim) * I₁.dim + idx.val % I₁.dim := by
-          have h1 := Nat.div_add_mod idx.val I₁.dim
-          have h2 := Nat.div_add_mod (idx.val / I₁.dim) I₂.dim
-          have h3 : idx.val = (I₂.dim * I₁.dim) * ((idx.val / I₁.dim) / I₂.dim) +
-              ((idx.val / I₁.dim) % I₂.dim * I₁.dim + idx.val % I₁.dim) := by
-            calc idx.val = I₁.dim * (idx.val / I₁.dim) + idx.val % I₁.dim := h1.symm
-              _ = (idx.val / I₁.dim) * I₁.dim + idx.val % I₁.dim := by rw [Nat.mul_comm]
-              _ = (I₂.dim * ((idx.val / I₁.dim) / I₂.dim) + (idx.val / I₁.dim) % I₂.dim) * I₁.dim +
-                  idx.val % I₁.dim := by rw [h2]
-              _ = (I₂.dim * I₁.dim) * ((idx.val / I₁.dim) / I₂.dim) +
-                  ((idx.val / I₁.dim) % I₂.dim * I₁.dim + idx.val % I₁.dim) := by ring
-          have hlt : (idx.val / I₁.dim) % I₂.dim * I₁.dim + idx.val % I₁.dim < I₂.dim * I₁.dim := by
-            have ha := Nat.mod_lt (idx.val / I₁.dim) I₂.dim_pos
-            have hb := Nat.mod_lt idx.val I₁.dim_pos
-            have h1' : ((idx.val / I₁.dim) % I₂.dim + 1) * I₁.dim ≤ I₂.dim * I₁.dim :=
-              Nat.mul_le_mul_right _ ha
-            rw [Nat.add_mul, Nat.one_mul] at h1'; omega
-          conv_lhs => rw [h3]
-          rw [Nat.mul_add_mod, Nat.mod_eq_of_lt hlt]
-        exact hmod
-    rw [hfl, pullBackPPFormula_eval]
+    have htk : ∀ (k : Fin (σ₃.arity r')) (i : Fin I₂.dim),
+        t' ⟨k.val * I₂.dim + i.val, mul_add_lt_mul k.isLt i.isLt⟩ =
+          unflattenBlock I₁.dim_pos (t k) i := fun k i => by
+      dsimp only [t']
+      simp only [mul_add_div_fst I₂.dim_pos i.isLt, mul_add_mod_fst i.isLt]
+    rw [flattenBlock_reassoc I₂.dim_pos I₁.dim_pos t, pullBackPPFormula_eval]
     constructor
     · rintro ⟨b₂, hb₂, hrel2⟩
       have hb2_fl : b₂ = flattenBlock (unflattenBlock I₂.dim_pos b₂) :=
@@ -1816,23 +1704,9 @@ def ppInterp_trans {σ₁ σ₂ σ₃ : RelSig}
       obtain ⟨b₃, hb₃, hrel3⟩ := hrel2
       refine ⟨b₃, fun k => ?_, hrel3⟩
       have hallk : ∀ i : Fin I₂.dim,
-          (I₁.proj (unflattenBlock I₁.dim_pos (t k) i)).isSome = true := by
-        intro i
-        have hlt : k.val * I₂.dim + i.val < σ₃.arity r' * I₂.dim := by
-          have h1 : (k.val + 1) * I₂.dim ≤ σ₃.arity r' * I₂.dim := Nat.mul_le_mul_right _ k.isLt
-          have h2 : k.val * I₂.dim + i.val < (k.val + 1) * I₂.dim := by
-            rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left i.isLt _
-          exact Nat.lt_of_lt_of_le h2 h1
-        have h := hb₂ ⟨k.val * I₂.dim + i.val, hlt⟩
-        have htk : t' ⟨k.val * I₂.dim + i.val, hlt⟩ = unflattenBlock I₁.dim_pos (t k) i := by
-          dsimp only [t']
-          have hd : (k.val * I₂.dim + i.val) / I₂.dim = k.val := by
-            rw [Nat.mul_comm, Nat.mul_add_div I₂.dim_pos, Nat.div_eq_of_lt i.isLt, Nat.add_zero]
-          have hm : (k.val * I₂.dim + i.val) % I₂.dim = i.val := by
-            rw [Nat.mul_add_mod_self_right, Nat.mod_eq_of_lt i.isLt]
-          congr 1
-          · congr 1; exact Fin.ext hd
-          · exact Fin.ext hm
+          (I₁.proj (unflattenBlock I₁.dim_pos (t k) i)).isSome = true := fun i => by
+        have h : I₁.proj (t' ⟨k.val * I₂.dim + i.val, mul_add_lt_mul k.isLt i.isLt⟩) =
+            some (b₂ _) := hb₂ _
         rw [htk] at h; rw [h]; rfl
       dsimp only
       simp only [hallk, implies_true, ↓reduceDIte]
@@ -1840,24 +1714,11 @@ def ppInterp_trans {σ₁ σ₂ σ₃ : RelSig}
           (I₁.proj (unflattenBlock I₁.dim_pos (t k) i)).get (hallk i)) =
           unflattenBlock I₂.dim_pos b₂ k := by
         funext i
-        have hlt : k.val * I₂.dim + i.val < σ₃.arity r' * I₂.dim := by
-          have h1 : (k.val + 1) * I₂.dim ≤ σ₃.arity r' * I₂.dim := Nat.mul_le_mul_right _ k.isLt
-          have h2 : k.val * I₂.dim + i.val < (k.val + 1) * I₂.dim := by
-            rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_lt_add_left i.isLt _
-          exact Nat.lt_of_lt_of_le h2 h1
-        have h := hb₂ ⟨k.val * I₂.dim + i.val, hlt⟩
-        have htk : t' ⟨k.val * I₂.dim + i.val, hlt⟩ = unflattenBlock I₁.dim_pos (t k) i := by
-          dsimp only [t']
-          have hd : (k.val * I₂.dim + i.val) / I₂.dim = k.val := by
-            rw [Nat.mul_comm, Nat.mul_add_div I₂.dim_pos, Nat.div_eq_of_lt i.isLt, Nat.add_zero]
-          have hm : (k.val * I₂.dim + i.val) % I₂.dim = i.val := by
-            rw [Nat.mul_add_mod_self_right, Nat.mod_eq_of_lt i.isLt]
-          congr 1
-          · congr 1; exact Fin.ext hd
-          · exact Fin.ext hm
+        have h : I₁.proj (t' ⟨k.val * I₂.dim + i.val, mul_add_lt_mul k.isLt i.isLt⟩) =
+            some (b₂ _) := hb₂ _
         rw [htk] at h
         have hget := Option.some_get (hallk i)
-        have hinj := hget.trans h; injection hinj
+        injection hget.trans h
       rw [hgetk]; exact hb₃ k
     · rintro ⟨b₃, hb₃, hrel3⟩
       have hallk : ∀ k : Fin (σ₃.arity r'), ∀ i : Fin I₂.dim,
@@ -1972,6 +1833,26 @@ def NSDerivesAtDeg (R : Type) [CommRing R] {n : Nat}
       p = 0 ∨ axioms[j.val] = 0 ∨ polyDeg p + polyDeg axioms[j.val] ≤ d) ∧
     (∀ i : Fin n, boolPolys i = 0 ∨ polyDeg (boolPolys i) + 2 ≤ d)
 
+private theorem algNSRefutation_ax_deg_le {R : Type} [CommRing R] {n : Nat}
+    {axioms : List (MvPolynomial (Fin n) R)} (π : AlgNSRefutation R axioms)
+    (j : Fin axioms.length)
+    (hz : ¬ ((π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) = 0 ∨ axioms[j.val] = 0)) :
+    polyDeg (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) + polyDeg axioms[j.val] ≤ π.deg := by
+  have hle : _ ≤ π.deg := Nat.le_trans (Finset.le_sup (f := fun j' : Fin axioms.length =>
+    let p := π.axPolys[j'.val]'(by rw [π.axLen]; exact j'.isLt)
+    if p = 0 ∨ axioms[j'.val] = 0 then 0 else polyDeg p + polyDeg axioms[j'.val])
+    (Finset.mem_univ j)) (Nat.le_max_left _ _)
+  simp only [hz, ↓reduceIte] at hle; exact hle
+
+private theorem algNSRefutation_bool_deg_le {R : Type} [CommRing R] {n : Nat}
+    {axioms : List (MvPolynomial (Fin n) R)} (π : AlgNSRefutation R axioms)
+    (i : Fin n) (hz : π.boolPolys i ≠ 0) :
+    polyDeg (π.boolPolys i) + 2 ≤ π.deg := by
+  have hle : _ ≤ π.deg := Nat.le_trans (Finset.le_sup (f := fun i' : Fin n =>
+    if π.boolPolys i' = 0 then 0 else polyDeg (π.boolPolys i') + 2)
+    (Finset.mem_univ i)) (Nat.le_max_right _ _)
+  simp only [hz, ↓reduceIte] at hle; exact hle
+
 /-- An `AlgNSRefutation` of degree `≤ d` is equivalent to `NSDerivesAtDeg R axioms d 1`. -/
 theorem algNSRefutation_iff_nsDerives_one {R : Type} [CommRing R] {n : Nat}
     {axioms : List (MvPolynomial (Fin n) R)} {d : Nat} :
@@ -1980,22 +1861,11 @@ theorem algNSRefutation_iff_nsDerives_one {R : Type} [CommRing R] {n : Nat}
   · rintro ⟨π, hdeg⟩
     refine ⟨π.axPolys, π.axLen, π.boolPolys, π.sum_eq_one, fun j => ?_, fun i => ?_⟩
     · by_cases hz : (π.axPolys[j.val]'(by rw [π.axLen]; exact j.isLt)) = 0 ∨ axioms[j.val] = 0
-      · rcases hz with h1 | h2
-        · exact Or.inl h1
-        · exact Or.inr (Or.inl h2)
-      · right; right
-        have hle := le_trans (Finset.le_sup (f := fun j' : Fin axioms.length =>
-          let p := π.axPolys[j'.val]'(by rw [π.axLen]; exact j'.isLt)
-          if p = 0 ∨ axioms[j'.val] = 0 then 0 else polyDeg p + polyDeg axioms[j'.val])
-          (Finset.mem_univ j)) (le_trans (le_max_left _ _) hdeg)
-        simpa [hz] using hle
+      · exact hz.elim Or.inl (fun h2 => Or.inr (Or.inl h2))
+      · exact Or.inr (Or.inr (le_trans (algNSRefutation_ax_deg_le π j hz) hdeg))
     · by_cases hz : π.boolPolys i = 0
       · exact Or.inl hz
-      · right
-        have hle := le_trans (Finset.le_sup (f := fun i' : Fin n =>
-          if π.boolPolys i' = 0 then 0 else polyDeg (π.boolPolys i') + 2)
-          (Finset.mem_univ i)) (le_trans (le_max_right _ _) hdeg)
-        simpa [hz] using hle
+      · exact Or.inr (le_trans (algNSRefutation_bool_deg_le π i hz) hdeg)
   · rintro ⟨axPolys, hlen, boolPolys, hsum, haxd, hboold⟩
     refine ⟨⟨axPolys, hlen, boolPolys, hsum⟩, ?_⟩
     dsimp only [AlgNSRefutation.deg]
@@ -2116,6 +1986,11 @@ theorem nsDerives_add {R : Type} [CommRing R] {n : Nat}
         have hadd := MvPolynomial.totalDegree_add (b1 i) (b2 i)
         dsimp only [polyDeg] at hd1 hd2 ⊢; omega
 
+private theorem mul_sum_mul_assoc {R ι : Type} [CommRing R] {n : Nat}
+    (s : Finset ι) (r : MvPolynomial (Fin n) R) (f g : ι → MvPolynomial (Fin n) R) :
+    r * ∑ i ∈ s, f i * g i = ∑ i ∈ s, (r * f i) * g i := by
+  rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun i _ => (mul_assoc r (f i) (g i)).symm
+
 /-- `NSDerivesAtDeg` is closed under multiplication by any polynomial `r`, adding `polyDeg r` to
 the degree budget. -/
 theorem nsDerives_mul_poly {R : Type} [CommRing R] {n : Nat}
@@ -2124,12 +1999,8 @@ theorem nsDerives_mul_poly {R : Type} [CommRing R] {n : Nat}
     NSDerivesAtDeg R axioms (polyDeg r + d) (r * q) := by
   obtain ⟨axP, hl, bP, hsum, hax, hb⟩ := hq
   refine ⟨axP.map (r * ·), by simp [hl], fun i => r * bP i, ?_, fun j => ?_, fun i => ?_⟩
-  · rw [← hsum, mul_add, Finset.mul_sum, Finset.mul_sum]
-    congr 1
-    · refine Finset.sum_congr rfl fun j _ => ?_
-      simp [mul_assoc]
-    · refine Finset.sum_congr rfl fun i _ => ?_
-      ring
+  · simp only [List.getElem_map]
+    rw [← hsum, mul_add, mul_sum_mul_assoc, mul_sum_mul_assoc]
   · simp only [List.getElem_map]
     rcases hax j with hp0 | hf0 | hd
     · left; rw [hp0, mul_zero]
@@ -2172,6 +2043,151 @@ theorem nsDerives_sum {R ι : Type} [CommRing R] {n : Nat}
       exact nsDerives_add (hf a (Finset.mem_insert_self a t))
         (ih fun i hi => hf i (Finset.mem_insert_of_mem hi))
 
+private theorem finsupp_eq_add_tsub_single {n : Nat} (μ : Fin n →₀ Nat) (v : Fin n) (k : Nat)
+    (hk : k ≤ μ v) : μ = (μ - Finsupp.single v k) + Finsupp.single v k := by
+  ext u; simp only [Finsupp.add_apply, Finsupp.tsub_apply, Finsupp.single_apply]
+  by_cases huv : v = u
+  · subst huv; simp; omega
+  · simp [huv]
+
+private theorem nsDerives_clamp_mono {R : Type} [CommRing R] {n : Nat}
+    (axioms : List (MvPolynomial (Fin n) R)) (μ : Fin n →₀ Nat) (c : R) :
+    ∃ μ_ml : Fin n →₀ Nat,
+      (∀ v, μ_ml v ≤ 1) ∧
+      (∀ α : Fin n → Bool, MvPolynomial.eval (boolAssign R α) (MvPolynomial.monomial μ c) =
+        MvPolynomial.eval (boolAssign R α) (MvPolynomial.monomial μ_ml c)) ∧
+      NSDerivesAtDeg R axioms (max (μ.sum fun _ e => e) 2)
+        (MvPolynomial.monomial μ c - MvPolynomial.monomial μ_ml c) := by
+  let excess (ν : Fin n →₀ Nat) : Nat := ν.sum fun _ e => e - 1
+  induction he : excess μ generalizing μ with
+  | zero =>
+      refine ⟨μ, fun v => ?_, fun _ => rfl, by rw [sub_self]; exact nsDerives_zero axioms _⟩
+      by_contra hgt
+      have hmem : v ∈ μ.support := Finsupp.mem_support_iff.mpr (by omega)
+      have hle := Finset.single_le_sum (f := fun u => μ u - 1) (fun _ _ => Nat.zero_le _) hmem
+      change μ v - 1 ≤ excess μ at hle; omega
+  | succ k ih =>
+      have hex : ∃ v : Fin n, 2 ≤ μ v := by
+        by_contra hall; push Not at hall
+        have h0 : excess μ = 0 := by
+          dsimp only [excess]; rw [Finsupp.sum]
+          exact Finset.sum_eq_zero fun v _ => by have := hall v; omega
+        omega
+      obtain ⟨v, hv⟩ := hex
+      let μ' : Fin n →₀ Nat := μ - Finsupp.single v 1
+      let μ₂ : Fin n →₀ Nat := μ - Finsupp.single v 2
+      have hsub : μ'.support = μ.support := by
+        ext u; simp only [Finsupp.mem_support_iff, μ', Finsupp.tsub_apply, Finsupp.single_apply]
+        by_cases huv : v = u
+        · subst huv; simp; omega
+        · simp [huv]
+      have he' : excess μ' = k := by
+        dsimp only [excess] at he ⊢
+        change (∑ u ∈ μ.support, (μ u - 1)) = k + 1 at he
+        change (∑ u ∈ μ'.support, (μ' u - 1)) = k
+        rw [hsub]
+        have hv_mem : v ∈ μ.support := Finsupp.mem_support_iff.mpr (by omega)
+        have h1 := Finset.add_sum_erase μ.support (fun u => μ u - 1) hv_mem
+        have h2 := Finset.add_sum_erase μ.support (fun u => μ' u - 1) hv_mem
+        have hrest : (∑ u ∈ μ.support.erase v, (μ' u - 1)) =
+            ∑ u ∈ μ.support.erase v, (μ u - 1) :=
+          Finset.sum_congr rfl fun u hu => by
+            have hne : v ≠ u := (Finset.mem_erase.mp hu).1.symm
+            simp [μ', Finsupp.tsub_apply, hne]
+        have hv_eq : μ' v = μ v - 1 := by simp [μ']
+        omega
+      have hsum_le : μ'.sum (fun _ e => e) ≤ μ.sum (fun _ e => e) := by
+        rw [Finsupp.sum, Finsupp.sum, hsub]
+        exact Finset.sum_le_sum fun u _ => by
+          dsimp only [μ']; simp only [Finsupp.tsub_apply]; omega
+      obtain ⟨μ_ml, hml, hev_ml, hder_ml⟩ := ih μ' he'
+      have hstep_eq : MvPolynomial.monomial μ c - MvPolynomial.monomial μ' c =
+          MvPolynomial.monomial μ₂ c * (MvPolynomial.X v ^ 2 - MvPolynomial.X v) := by
+        have hm2 := finsupp_eq_add_tsub_single μ v 2 hv
+        have hm1 : μ' = μ₂ + Finsupp.single v 1 := by
+          ext u; dsimp only [μ', μ₂]; simp only [Finsupp.add_apply, Finsupp.tsub_apply,
+            Finsupp.single_apply]
+          by_cases huv : v = u
+          · subst huv; simp; omega
+          · simp [huv]
+        have hsmul : (2 : Nat) • Finsupp.single v 1 = Finsupp.single v 2 := by
+          ext u; simp [Finsupp.single_apply]
+        rw [mul_sub, MvPolynomial.X, MvPolynomial.monomial_pow, one_pow, hsmul,
+          MvPolynomial.monomial_mul_monomial, mul_one, MvPolynomial.monomial_mul_monomial,
+          mul_one, ← hm2, ← hm1]
+      have hdeg2 : polyDeg (MvPolynomial.monomial μ₂ c) + 2 ≤ max (μ.sum fun _ e => e) 2 := by
+        have hd : polyDeg (MvPolynomial.monomial μ₂ c) ≤ μ₂.sum (fun _ e => e) := by
+          dsimp only [polyDeg, MvPolynomial.totalDegree]
+          refine Finset.sup_le fun ν hν => ?_
+          have heq := Finset.mem_singleton.mp (MvPolynomial.support_monomial_subset hν)
+          subst heq; exact le_rfl
+        have hm2_sum : μ₂.sum (fun _ e => e) + 2 = μ.sum (fun _ e => e) := by
+          have hadd := Finsupp.sum_add_index' (f := μ₂) (g := Finsupp.single v 2)
+            (h := fun (_ : Fin n) (e : Nat) => e) (fun _ => rfl) (fun _ _ _ => rfl)
+          rw [← finsupp_eq_add_tsub_single μ v 2 hv, Finsupp.sum_single_index rfl] at hadd
+          exact hadd.symm
+        omega
+      have hstep_der := nsDerives_mono hdeg2
+        (nsDerives_mul_poly (MvPolynomial.monomial μ₂ c) (nsDerives_bool axioms v (le_refl 2)))
+      rw [← hstep_eq] at hstep_der
+      refine ⟨μ_ml, hml, fun α => ?_, ?_⟩
+      · rw [← hev_ml α]
+        have hsub0 := congrArg (MvPolynomial.eval (boolAssign R α)) hstep_eq
+        rw [map_sub, map_mul, eval_boolAxiom α v, mul_zero] at hsub0
+        exact sub_eq_zero.mp hsub0
+      · rw [← sub_add_sub_cancel (MvPolynomial.monomial μ c)
+          (MvPolynomial.monomial μ' c) (MvPolynomial.monomial μ_ml c)]
+        exact nsDerives_add hstep_der (nsDerives_mono (max_le_max_right 2 hsum_le) hder_ml)
+
+private theorem eval_bool_zero_ml_eq_zero {R : Type} [CommRing R] {n : Nat}
+    (r : MvPolynomial (Fin n) R) (hml : ∀ μ ∈ r.support, ∀ v, μ v ≤ 1)
+    (hzero : ∀ α : Fin n → Bool, MvPolynomial.eval (boolAssign R α) r = 0) : r = 0 := by
+  by_contra hne
+  have hne_supp : r.support.Nonempty := MvPolynomial.support_nonempty.mpr hne
+  obtain ⟨μ₀, hμ₀_in, hμ₀_min⟩ :=
+    Finset.exists_min_image r.support (fun μ => μ.support.card) hne_supp
+  let α : Fin n → Bool := fun v => decide (μ₀ v = 1)
+  have hev0 := hzero α
+  have hcoeff_eq : MvPolynomial.eval (boolAssign R α) r = r.coeff μ₀ := by
+    rw [MvPolynomial.eval_eq', Finset.sum_eq_single μ₀]
+    · have hprod1 : (∏ v : Fin n, boolAssign R α v ^ μ₀ v) = 1 :=
+        Finset.prod_eq_one fun v _ => by
+          by_cases hv : v ∈ μ₀.support
+          · have hv1 : μ₀ v = 1 := by
+              have hle := hml μ₀ hμ₀_in v
+              have hpos := Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp hv)
+              omega
+            simp [boolAssign, α, hv1]
+          · simp [Finsupp.notMem_support_iff.mp hv]
+      rw [hprod1, mul_one]
+    · intro ν hν hne_ν
+      have hnot_sub : ¬ (ν.support ⊆ μ₀.support) := by
+        intro hsub
+        have hmin := hμ₀_min ν hν
+        have hsupp_eq : ν.support = μ₀.support :=
+          Finset.eq_of_subset_of_card_le hsub (by omega)
+        apply hne_ν; ext v
+        by_cases hv : v ∈ μ₀.support
+        · have hv_ν : v ∈ ν.support := hsupp_eq ▸ hv
+          have h1 := hml μ₀ hμ₀_in v; have h2 := hml ν hν v
+          have hp1 := Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp hv)
+          have hp2 := Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp hv_ν)
+          omega
+        · have hv_ν : v ∉ ν.support := hsupp_eq ▸ hv
+          rw [Finsupp.notMem_support_iff.mp hv, Finsupp.notMem_support_iff.mp hv_ν]
+      obtain ⟨v, hv_ν, hv_nμ⟩ := Finset.not_subset.mp hnot_sub
+      have hv0 : μ₀ v = 0 := Finsupp.notMem_support_iff.mp hv_nμ
+      have hv1 : ν v = 1 := by
+        have hle := hml ν hν v
+        have hpos := Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp hv_ν)
+        omega
+      have hprod0 : (∏ u : Fin n, boolAssign R α u ^ ν u) = 0 :=
+        Finset.prod_eq_zero (Finset.mem_univ v) (by simp [boolAssign, α, hv0, hv1])
+      rw [hprod0, mul_zero]
+    · intro h; exact absurd hμ₀_in h
+  rw [hcoeff_eq] at hev0
+  exact MvPolynomial.mem_support_iff.mp hμ₀_in hev0
+
 /-- **Boolean Vanishing Ideal Lemma for `NS` (`nsDerives_of_eval_bool_zero`):**
 any polynomial `q` vanishing on all `{0, 1}^n` points lies in the degree-`≤ max (polyDeg q) 2`
 Nullstellensatz ideal of `{X_i² - X_i}` alone. -/
@@ -2179,109 +2195,6 @@ theorem nsDerives_of_eval_bool_zero {R : Type} [CommRing R] {n : Nat}
     (axioms : List (MvPolynomial (Fin n) R)) (q : MvPolynomial (Fin n) R)
     (hzero : ∀ α : Fin n → Bool, MvPolynomial.eval (boolAssign R α) q = 0) :
     NSDerivesAtDeg R axioms (max (polyDeg q) 2) q := by
-  let excess (μ : Fin n →₀ Nat) : Nat := μ.sum fun _ e => e - 1
-  have hclamp_mono : ∀ (μ : Fin n →₀ Nat) (c : R),
-      ∃ μ_ml : Fin n →₀ Nat,
-        (∀ v, μ_ml v ≤ 1) ∧
-        (∀ α : Fin n → Bool, MvPolynomial.eval (boolAssign R α) (MvPolynomial.monomial μ c) =
-          MvPolynomial.eval (boolAssign R α) (MvPolynomial.monomial μ_ml c)) ∧
-        NSDerivesAtDeg R axioms (max (μ.sum fun _ e => e) 2)
-          (MvPolynomial.monomial μ c - MvPolynomial.monomial μ_ml c) := by
-    intro μ c
-    induction he : excess μ generalizing μ with
-    | zero =>
-        refine ⟨μ, fun v => ?_, fun _ => rfl, by rw [sub_self]; exact nsDerives_zero axioms _⟩
-        by_contra hgt
-        have hmem : v ∈ μ.support := Finsupp.mem_support_iff.mpr (by omega)
-        have hle := Finset.single_le_sum (f := fun u => μ u - 1) (fun _ _ => Nat.zero_le _) hmem
-        change μ v - 1 ≤ excess μ at hle; omega
-    | succ k ih =>
-        have hex : ∃ v : Fin n, 2 ≤ μ v := by
-          by_contra hall; push Not at hall
-          have h0 : excess μ = 0 := by
-            dsimp only [excess]; rw [Finsupp.sum]
-            exact Finset.sum_eq_zero fun v _ => by have := hall v; omega
-          omega
-        obtain ⟨v, hv⟩ := hex
-        let μ' : Fin n →₀ Nat := μ - Finsupp.single v 1
-        let μ₂ : Fin n →₀ Nat := μ - Finsupp.single v 2
-        have hsub : μ'.support = μ.support := by
-          ext u; simp only [Finsupp.mem_support_iff, μ', Finsupp.tsub_apply, Finsupp.single_apply]
-          by_cases huv : v = u
-          · subst huv; simp; omega
-          · simp [huv]
-        have he' : excess μ' = k := by
-          dsimp only [excess] at he ⊢
-          change (∑ u ∈ μ.support, (μ u - 1)) = k + 1 at he
-          change (∑ u ∈ μ'.support, (μ' u - 1)) = k
-          rw [hsub]
-          have hv_mem : v ∈ μ.support := Finsupp.mem_support_iff.mpr (by omega)
-          have h1 := Finset.add_sum_erase μ.support (fun u => μ u - 1) hv_mem
-          have h2 := Finset.add_sum_erase μ.support (fun u => μ' u - 1) hv_mem
-          have hrest : (∑ u ∈ μ.support.erase v, (μ' u - 1)) =
-              ∑ u ∈ μ.support.erase v, (μ u - 1) :=
-            Finset.sum_congr rfl fun u hu => by
-              have hne : v ≠ u := (Finset.mem_erase.mp hu).1.symm
-              simp [μ', Finsupp.tsub_apply, Finsupp.single_apply, hne]
-          have hv_eq : μ' v = μ v - 1 := by simp [μ']
-          omega
-        have hsum_le : μ'.sum (fun _ e => e) ≤ μ.sum (fun _ e => e) := by
-          rw [Finsupp.sum, Finsupp.sum, hsub]
-          exact Finset.sum_le_sum fun u _ => by
-            dsimp only [μ']; simp only [Finsupp.tsub_apply]; omega
-        obtain ⟨μ_ml, hml, hev_ml, hder_ml⟩ := ih μ' he'
-        have hstep_eq : MvPolynomial.monomial μ c - MvPolynomial.monomial μ' c =
-            MvPolynomial.monomial μ₂ c * (MvPolynomial.X v ^ 2 - MvPolynomial.X v) := by
-          have hm2 : μ = μ₂ + Finsupp.single v 2 := by
-            ext u; dsimp only [μ₂]; simp only [Finsupp.add_apply, Finsupp.tsub_apply,
-              Finsupp.single_apply]
-            by_cases huv : v = u
-            · subst huv; simp; omega
-            · simp [huv]
-          have hm1 : μ' = μ₂ + Finsupp.single v 1 := by
-            ext u; dsimp only [μ', μ₂]; simp only [Finsupp.add_apply, Finsupp.tsub_apply,
-              Finsupp.single_apply]
-            by_cases huv : v = u
-            · subst huv; simp; omega
-            · simp [huv]
-          have hsmul : (2 : Nat) • Finsupp.single v 1 = Finsupp.single v 2 := by
-            ext u; simp [Finsupp.single_apply]
-          rw [mul_sub, MvPolynomial.X, MvPolynomial.monomial_pow, one_pow, hsmul,
-            MvPolynomial.monomial_mul_monomial, mul_one, MvPolynomial.monomial_mul_monomial,
-            mul_one, ← hm2, ← hm1]
-        have hdeg2 : polyDeg (MvPolynomial.monomial μ₂ c) + 2 ≤ max (μ.sum fun _ e => e) 2 := by
-          have hd : polyDeg (MvPolynomial.monomial μ₂ c) ≤ μ₂.sum (fun _ e => e) := by
-            dsimp only [polyDeg, MvPolynomial.totalDegree]
-            refine Finset.sup_le fun ν hν => ?_
-            have heq := Finset.mem_singleton.mp (MvPolynomial.support_monomial_subset hν)
-            subst heq; exact le_rfl
-          have hm2_sum : μ₂.sum (fun _ e => e) + 2 = μ.sum (fun _ e => e) := by
-            have hm2 : μ = μ₂ + Finsupp.single v 2 := by
-              ext u; dsimp only [μ₂]; simp only [Finsupp.add_apply, Finsupp.tsub_apply,
-                Finsupp.single_apply]
-              by_cases huv : v = u
-              · subst huv; simp; omega
-              · simp [huv]
-            have hadd := Finsupp.sum_add_index' (f := μ₂) (g := Finsupp.single v 2)
-              (h := fun (_ : Fin n) (e : Nat) => e) (fun _ => rfl) (fun _ _ _ => rfl)
-            rw [← hm2, Finsupp.sum_single_index rfl] at hadd; exact hadd.symm
-          omega
-        have hstep_der : NSDerivesAtDeg R axioms (max (μ.sum fun _ e => e) 2)
-            (MvPolynomial.monomial μ c - MvPolynomial.monomial μ' c) := by
-          rw [hstep_eq]
-          exact nsDerives_mono hdeg2
-            (nsDerives_mul_poly (MvPolynomial.monomial μ₂ c) (nsDerives_bool axioms v (le_refl 2)))
-        refine ⟨μ_ml, hml, fun α => ?_, ?_⟩
-        · rw [← hev_ml α]
-          have hsub0 := congrArg (MvPolynomial.eval (boolAssign R α)) hstep_eq
-          rw [map_sub, map_mul, eval_boolAxiom α v, mul_zero] at hsub0
-          exact sub_eq_zero.mp hsub0
-        · have htel : MvPolynomial.monomial μ c - MvPolynomial.monomial μ_ml c =
-              (MvPolynomial.monomial μ c - MvPolynomial.monomial μ' c) +
-              (MvPolynomial.monomial μ' c - MvPolynomial.monomial μ_ml c) := by ring
-          rw [htel]
-          exact nsDerives_add hstep_der
-            (nsDerives_mono (max_le_max_right 2 hsum_le) hder_ml)
   have hsum_ml : ∀ s : Finset (Fin n →₀ Nat),
       (∀ μ ∈ s, (μ.sum fun _ e => e) ≤ polyDeg q) →
       ∃ r : MvPolynomial (Fin n) R,
@@ -2296,7 +2209,7 @@ theorem nsDerives_of_eval_bool_zero {R : Type} [CommRing R] {n : Nat}
         exact ⟨0, fun _ h => by simp at h, fun _ => by simp, by simpa using nsDerives_zero axioms _⟩
     | @insert μ t hμ ih =>
         obtain ⟨r_t, hml_t, hev_t, hder_t⟩ := ih fun ν hν => hs ν (Finset.mem_insert_of_mem hν)
-        obtain ⟨μ_ml, hml_μ, hev_μ, hder_μ⟩ := hclamp_mono μ (q.coeff μ)
+        obtain ⟨μ_ml, hml_μ, hev_μ, hder_μ⟩ := nsDerives_clamp_mono axioms μ (q.coeff μ)
         refine ⟨MvPolynomial.monomial μ_ml (q.coeff μ) + r_t, ?_, ?_, ?_⟩
         · intro ν hν v
           rcases Finset.mem_union.mp (MvPolynomial.support_add hν) with h1 | h2
@@ -2304,64 +2217,13 @@ theorem nsDerives_of_eval_bool_zero {R : Type} [CommRing R] {n : Nat}
             subst heq; exact hml_μ v
           · exact hml_t ν h2 v
         · intro α; rw [Finset.sum_insert hμ, map_add, map_add, hev_μ α, hev_t α]
-        · rw [Finset.sum_insert hμ]
-          have htel : MvPolynomial.monomial μ (q.coeff μ) +
-              (∑ x ∈ t, MvPolynomial.monomial x (q.coeff x)) -
-              (MvPolynomial.monomial μ_ml (q.coeff μ) + r_t) =
-              (MvPolynomial.monomial μ (q.coeff μ) - MvPolynomial.monomial μ_ml (q.coeff μ)) +
-              ((∑ x ∈ t, MvPolynomial.monomial x (q.coeff x)) - r_t) := by ring
-          rw [htel]
+        · rw [Finset.sum_insert hμ, add_sub_add_comm]
           exact nsDerives_add
             (nsDerives_mono (max_le_max_right 2 (hs μ (Finset.mem_insert_self μ t))) hder_μ) hder_t
   obtain ⟨r, hml, hev_r, hder_r⟩ := hsum_ml q.support fun μ hμ =>
     Finset.le_sup (f := fun ν : Fin n →₀ Nat => ν.sum fun _ e => e) hμ
   rw [← MvPolynomial.as_sum q] at hev_r hder_r
-  have hr0 : r = 0 := by
-    by_contra hne
-    have hne_supp : r.support.Nonempty := MvPolynomial.support_nonempty.mpr hne
-    obtain ⟨μ₀, hμ₀_in, hμ₀_min⟩ :=
-      Finset.exists_min_image r.support (fun μ => μ.support.card) hne_supp
-    let α : Fin n → Bool := fun v => decide (μ₀ v = 1)
-    have hev0 : MvPolynomial.eval (boolAssign R α) r = 0 := by rw [hev_r α, hzero α]
-    have hcoeff_eq : MvPolynomial.eval (boolAssign R α) r = r.coeff μ₀ := by
-      rw [MvPolynomial.eval_eq', Finset.sum_eq_single μ₀]
-      · have hprod1 : (∏ v : Fin n, boolAssign R α v ^ μ₀ v) = 1 :=
-          Finset.prod_eq_one fun v _ => by
-            by_cases hv : v ∈ μ₀.support
-            · have hv1 : μ₀ v = 1 := by
-                have hle := hml μ₀ hμ₀_in v
-                have hpos := Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp hv)
-                omega
-              simp [boolAssign, α, hv1]
-            · simp [Finsupp.notMem_support_iff.mp hv]
-        rw [hprod1, mul_one]
-      · intro ν hν hne_ν
-        have hnot_sub : ¬ (ν.support ⊆ μ₀.support) := by
-          intro hsub
-          have hmin := hμ₀_min ν hν
-          have hsupp_eq : ν.support = μ₀.support :=
-            Finset.eq_of_subset_of_card_le hsub (by omega)
-          apply hne_ν; ext v
-          by_cases hv : v ∈ μ₀.support
-          · have hv_ν : v ∈ ν.support := hsupp_eq ▸ hv
-            have h1 := hml μ₀ hμ₀_in v; have h2 := hml ν hν v
-            have hp1 := Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp hv)
-            have hp2 := Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp hv_ν)
-            omega
-          · have hv_ν : v ∉ ν.support := hsupp_eq ▸ hv
-            rw [Finsupp.notMem_support_iff.mp hv, Finsupp.notMem_support_iff.mp hv_ν]
-        obtain ⟨v, hv_ν, hv_nμ⟩ := Finset.not_subset.mp hnot_sub
-        have hv0 : μ₀ v = 0 := Finsupp.notMem_support_iff.mp hv_nμ
-        have hv1 : ν v = 1 := by
-          have hle := hml ν hν v
-          have hpos := Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp hv_ν)
-          omega
-        have hprod0 : (∏ u : Fin n, boolAssign R α u ^ ν u) = 0 :=
-          Finset.prod_eq_zero (Finset.mem_univ v) (by simp [boolAssign, α, hv0, hv1])
-        rw [hprod0, mul_zero]
-      · intro h; exact absurd hμ₀_in h
-    rw [hcoeff_eq] at hev0
-    exact MvPolynomial.mem_support_iff.mp hμ₀_in hev0
+  have hr0 := eval_bool_zero_ml_eq_zero r hml fun α => by rw [hev_r α, hzero α]
   rw [hr0, sub_zero] at hder_r
   exact hder_r
 
@@ -2396,13 +2258,8 @@ theorem ns_subst_deg_le {R : Type} [CommRing R] {N_big N_0 B D_ax D_bool : Nat}
       · change NSDerivesAtDeg R axioms_0 _ (MvPolynomial.bind₁ P p * _)
         rw [hp0, map_zero, zero_mul]; exact nsDerives_zero axioms_0 _
       · rw [hf0, map_zero, mul_zero]; exact nsDerives_zero axioms_0 _
-    · have hle_pi : polyDeg p + polyDeg axioms_big[j.val] ≤ π.deg := by
-        let g : Fin axioms_big.length → Nat := fun j' =>
-          let q := π.axPolys[j'.val]'(by rw [π.axLen]; exact j'.isLt)
-          if q = 0 ∨ axioms_big[j'.val] = 0 then 0 else polyDeg q + polyDeg axioms_big[j'.val]
-        have h1 : g j ≤ Finset.univ.sup g := Finset.le_sup (f := g) (Finset.mem_univ j)
-        have h2 : g j ≤ π.deg := Nat.le_trans h1 (Nat.le_max_left _ _)
-        simpa [g, p, hz] using h2
+    · have hle_pi : polyDeg p + polyDeg axioms_big[j.val] ≤ π.deg :=
+        algNSRefutation_ax_deg_le π j hz
       have hbp : polyDeg (MvPolynomial.bind₁ P p) ≤ B * π.deg := by
         have hbind := polyDeg_bind₁_le P p
         calc polyDeg (MvPolynomial.bind₁ P p)
@@ -2414,12 +2271,7 @@ theorem ns_subst_deg_le {R : Type} [CommRing R] {N_big N_0 B D_ax D_bool : Nat}
   · rw [map_mul, map_sub, map_pow, MvPolynomial.bind₁_X_right]
     by_cases hz : π.boolPolys i = 0
     · rw [hz, map_zero, zero_mul]; exact nsDerives_zero axioms_0 _
-    · have hle_pi : polyDeg (π.boolPolys i) + 2 ≤ π.deg := by
-        let g : Fin N_big → Nat := fun i' =>
-          if π.boolPolys i' = 0 then 0 else polyDeg (π.boolPolys i') + 2
-        have h1 : g i ≤ Finset.univ.sup g := Finset.le_sup (f := g) (Finset.mem_univ i)
-        have h2 : g i ≤ π.deg := Nat.le_trans h1 (Nat.le_max_right _ _)
-        simpa [g, hz] using h2
+    · have hle_pi := algNSRefutation_bool_deg_le π i hz
       have hbp : polyDeg (MvPolynomial.bind₁ P (π.boolPolys i)) ≤ B * π.deg := by
         have hbind := polyDeg_bind₁_le P (π.boolPolys i)
         calc polyDeg (MvPolynomial.bind₁ P (π.boolPolys i))
@@ -2429,254 +2281,228 @@ theorem ns_subst_deg_le {R : Type} [CommRing R] {N_big N_0 B D_ax D_bool : Nat}
       exact nsDerives_mono (by omega)
         (nsDerives_mul_poly (MvPolynomial.bind₁ P (π.boolPolys i)) (hbool i))
 
+private def pcShiftStep {R : Type} {n : Nat} (off : Nat) : PCStep R n → PCStep R n
+  | .axiomStep j => .axiomStep j
+  | .boolStep i => .boolStep i
+  | .lincomb a i₁ b i₂ => .lincomb a (i₁ + off) b (i₂ + off)
+  | .mulVar i v => .mulVar (i + off) v
+
+private theorem pcLinesAux_append {R : Type} [CommRing R] {n : Nat}
+    (axioms : List (MvPolynomial (Fin n) R)) (acc : List (MvPolynomial (Fin n) R))
+    (a b : List (PCStep R n)) :
+    pcLinesAux axioms acc (a ++ b) = pcLinesAux axioms (pcLinesAux axioms acc a) b := by
+  induction a generalizing acc with
+  | nil => rfl
+  | cons _ _ ih => exact ih _
+
+private theorem pcLinesAux_shift {R : Type} [CommRing R] {n : Nat}
+    (axioms : List (MvPolynomial (Fin n) R)) (pref : List (MvPolynomial (Fin n) R))
+    (ss : List (PCStep R n)) (acc : List (MvPolynomial (Fin n) R)) :
+    pcLinesAux axioms (pref ++ acc) (ss.map (pcShiftStep pref.length)) =
+      pref ++ pcLinesAux axioms acc ss := by
+  induction ss generalizing acc with
+  | nil => rfl
+  | cons s rest ih =>
+      rw [List.map_cons, pcLinesAux, pcLinesAux]
+      have hst : pcEvalStep axioms (pref ++ acc) (pcShiftStep pref.length s) =
+          pcEvalStep axioms acc s := by
+        have hg : ∀ k : Nat, (pref ++ acc).getD (k + pref.length) 0 = acc.getD k 0 := fun k => by
+          rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
+            List.getElem?_append_right (Nat.le_add_left _ _), Nat.add_sub_cancel]
+        cases s with
+        | axiomStep _ => rfl
+        | boolStep _ => rfl
+        | lincomb a i₁ b i₂ =>
+            dsimp only [pcShiftStep, pcEvalStep]; simp only [hg]
+        | mulVar i v =>
+            dsimp only [pcShiftStep, pcEvalStep]; simp only [hg]
+      rw [hst, List.append_assoc]; exact ih _
+
+private theorem list_getLast?_props {α : Type} [Inhabited α] {l : List α} {x : α}
+    (hgl : l.getLast? = some x) : 0 < l.length ∧ l.getD (l.length - 1) default = x := by
+  cases l with
+  | nil => simp at hgl
+  | cons a rest =>
+      refine ⟨Nat.succ_pos _, ?_⟩
+      have hne : a :: rest ≠ [] := List.cons_ne_nil _ _
+      rw [List.getLast?_eq_some_getLast hne] at hgl
+      injection hgl with hlast
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp), Option.getD_some,
+        ← List.getLast_eq_getElem hne]
+      exact hlast
+
+private theorem pcDerives_zero {R : Type} [CommRing R] {n : Nat}
+    (axioms : List (MvPolynomial (Fin n) R)) (d : Nat) : PCDerivesAtDeg R axioms d 0 := by
+  refine ⟨[.lincomb 0 0 0 0], by simp [pcLines, pcLinesAux, pcEvalStep], fun p hp => ?_⟩
+  simp only [pcLines, pcLinesAux, pcEvalStep, zero_smul, add_zero, List.nil_append,
+    List.mem_singleton] at hp
+  subst hp; simp [polyDeg]
+
+private theorem pcDerives_add {R : Type} [CommRing R] {n : Nat}
+    {axioms : List (MvPolynomial (Fin n) R)} {d : Nat} {p₁ p₂ : MvPolynomial (Fin n) R}
+    (h₁ : PCDerivesAtDeg R axioms d p₁) (h₂ : PCDerivesAtDeg R axioms d p₂) :
+    PCDerivesAtDeg R axioms d (p₁ + p₂) := by
+  obtain ⟨s₁, hl₁, hd₁⟩ := h₁
+  obtain ⟨s₂, hl₂, hd₂⟩ := h₂
+  let L₁ := pcLines axioms s₁
+  let L₂ := pcLines axioms s₂
+  obtain ⟨hL1_pos, hL1_last⟩ := list_getLast?_props hl₁
+  obtain ⟨_, hL2_last⟩ := list_getLast?_props hl₂
+  let comb := s₁ ++ s₂.map (pcShiftStep L₁.length) ++
+    [.lincomb 1 (L₁.length - 1) 1 (L₁.length + (L₂.length - 1))]
+  have hpre : pcLines axioms (s₁ ++ s₂.map (pcShiftStep L₁.length)) = L₁ ++ L₂ := by
+    dsimp only [pcLines, L₁, L₂]
+    rw [pcLinesAux_append]
+    simpa using pcLinesAux_shift axioms (pcLinesAux axioms [] s₁) s₂ []
+  have hg1 : (L₁ ++ L₂).getD (L₁.length - 1) 0 = p₁ := by
+    rw [List.getD_eq_getElem?_getD,
+      List.getElem?_append_left (Nat.sub_lt hL1_pos Nat.zero_lt_one),
+      ← List.getD_eq_getElem?_getD]; exact hL1_last
+  have hg2 : (L₁ ++ L₂).getD (L₁.length + (L₂.length - 1)) 0 = p₂ := by
+    rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_add_right _ _),
+      Nat.add_sub_cancel_left, ← List.getD_eq_getElem?_getD]; exact hL2_last
+  have hlines : pcLines axioms comb = (L₁ ++ L₂) ++ [p₁ + p₂] := by
+    dsimp only [pcLines, comb]; rw [pcLinesAux_append]
+    change pcLinesAux axioms (pcLines axioms (s₁ ++ s₂.map (pcShiftStep L₁.length))) _ = _
+    rw [hpre]; simp only [pcLinesAux, pcEvalStep, hg1, hg2, one_smul]
+  refine ⟨comb, by rw [hlines, List.getLast?_concat], fun r hr => ?_⟩
+  rw [hlines] at hr
+  rcases List.mem_append.mp hr with h12 | hlast
+  · exact (List.mem_append.mp h12).elim (hd₁ r) (hd₂ r)
+  · obtain rfl := List.mem_singleton.mp hlast
+    have hd1 := hd₁ p₁ (List.mem_of_getLast? hl₁)
+    have hd2 := hd₂ p₂ (List.mem_of_getLast? hl₂)
+    have ha := MvPolynomial.totalDegree_add p₁ p₂
+    dsimp only [polyDeg] at hd1 hd2 ⊢; omega
+
+private theorem pcDerives_smul {R : Type} [CommRing R] {n : Nat}
+    {axioms : List (MvPolynomial (Fin n) R)} {d : Nat} (c : R) {p : MvPolynomial (Fin n) R}
+    (hp : PCDerivesAtDeg R axioms d p) : PCDerivesAtDeg R axioms d (c • p) := by
+  obtain ⟨s, hl, hd⟩ := hp
+  let L := pcLines axioms s
+  have hL_last : L.getD (L.length - 1) 0 = p := (list_getLast?_props hl).2
+  let steps := s ++ [.lincomb c (L.length - 1) 0 0]
+  have hlines : pcLines axioms steps = L ++ [c • p] := by
+    dsimp only [pcLines, steps]; rw [pcLinesAux_append]
+    change pcLinesAux axioms L _ = _
+    simp only [pcLinesAux, pcEvalStep, hL_last, zero_smul, add_zero]
+  refine ⟨steps, by rw [hlines, List.getLast?_concat], fun r hr => ?_⟩
+  rw [hlines] at hr
+  rcases List.mem_append.mp hr with hL' | hlast
+  · exact hd r hL'
+  · obtain rfl := List.mem_singleton.mp hlast
+    have hdp := hd p (List.mem_of_getLast? hl)
+    have hs := MvPolynomial.totalDegree_smul_le c p
+    dsimp only [polyDeg] at hdp ⊢; omega
+
+private theorem pcDerives_mulVar {R : Type} [CommRing R] {n : Nat}
+    {axioms : List (MvPolynomial (Fin n) R)} {d : Nat} (v : Fin n) {p : MvPolynomial (Fin n) R}
+    (hdeg : polyDeg (MvPolynomial.X v * p) ≤ d)
+    (hp : PCDerivesAtDeg R axioms d p) : PCDerivesAtDeg R axioms d (MvPolynomial.X v * p) := by
+  obtain ⟨s, hl, hd⟩ := hp
+  let L := pcLines axioms s
+  have hL_last : L.getD (L.length - 1) 0 = p := (list_getLast?_props hl).2
+  let steps := s ++ [.mulVar (L.length - 1) v]
+  have hlines : pcLines axioms steps = L ++ [MvPolynomial.X v * p] := by
+    dsimp only [pcLines, steps]; rw [pcLinesAux_append]
+    change pcLinesAux axioms L _ = _
+    simp only [pcLinesAux, pcEvalStep, hL_last]
+  refine ⟨steps, by rw [hlines, List.getLast?_concat], fun r hr => ?_⟩
+  rw [hlines] at hr
+  rcases List.mem_append.mp hr with hL' | hlast
+  · exact hd r hL'
+  · obtain rfl := List.mem_singleton.mp hlast; exact hdeg
+
+private theorem pcDerives_mul_mono {R : Type} [CommRing R] {n : Nat}
+    {axioms : List (MvPolynomial (Fin n) R)} {d : Nat} (μ : Fin n →₀ Nat) (c : R)
+    {p : MvPolynomial (Fin n) R} (hdeg : (μ.sum fun _ e => e) + polyDeg p ≤ d)
+    (hp : PCDerivesAtDeg R axioms d p) :
+    PCDerivesAtDeg R axioms d (MvPolynomial.monomial μ c * p) := by
+  induction hk : μ.sum (fun _ e => e) generalizing μ p with
+  | zero =>
+      have hμ0 : μ = 0 := by
+        ext v; by_contra hne
+        simp only [Finsupp.coe_zero, Pi.zero_apply] at hne
+        have hmem : v ∈ μ.support := Finsupp.mem_support_iff.mpr hne
+        have hle := Finset.single_le_sum (f := fun u => μ u) (fun _ _ => Nat.zero_le _) hmem
+        change μ v ≤ μ.sum (fun _ e => e) at hle; omega
+      subst hμ0
+      have hm : MvPolynomial.monomial (0 : Fin n →₀ Nat) c * p = c • p := by
+        have h0 : MvPolynomial.monomial (0 : Fin n →₀ Nat) c = MvPolynomial.C c := by
+          ext ν; simp [MvPolynomial.coeff_C, eq_comm]
+        rw [h0, MvPolynomial.C_mul']
+      rw [hm]; exact pcDerives_smul c hp
+  | succ k ih =>
+      have hex : ∃ v : Fin n, 0 < μ v := by
+        by_contra hall; push Not at hall
+        have hμ0 : μ = 0 := by ext v; exact Nat.eq_zero_of_le_zero (hall v)
+        rw [hμ0] at hk; simp at hk
+      obtain ⟨v, hv⟩ := hex
+      let μ' : Fin n →₀ Nat := μ - Finsupp.single v 1
+      have hμ_eq : μ = μ' + Finsupp.single v 1 := finsupp_eq_add_tsub_single μ v 1 hv
+      have hsum' : μ'.sum (fun _ e => e) = k := by
+        have hadd := Finsupp.sum_add_index' (f := μ') (g := Finsupp.single v 1)
+          (h := fun (_ : Fin n) (e : Nat) => e) (fun _ => rfl) (fun _ _ _ => rfl)
+        rw [← hμ_eq, hk, Finsupp.sum_single_index rfl] at hadd; omega
+      have hXdeg : polyDeg (MvPolynomial.X v * p) ≤ polyDeg p + 1 := by
+        have h1 := MvPolynomial.totalDegree_mul (MvPolynomial.X v : MvPolynomial (Fin n) R) p
+        have h2 := polyDeg_X_le (R := R) v; dsimp only [polyDeg] at h2 ⊢; omega
+      have hXp := pcDerives_mulVar v (by omega) hp
+      have hrec := ih μ' (by omega) hXp hsum'
+      have hm1 : MvPolynomial.monomial μ c = MvPolynomial.monomial μ' c * MvPolynomial.X v := by
+        rw [hμ_eq, MvPolynomial.X, MvPolynomial.monomial_mul_monomial, mul_one]
+      rw [hm1, mul_assoc]; exact hrec
+
+private theorem pcDerives_mul_poly {R : Type} [CommRing R] {n : Nat}
+    {axioms : List (MvPolynomial (Fin n) R)} {d : Nat} (r : MvPolynomial (Fin n) R)
+    {p : MvPolynomial (Fin n) R} (hdeg : polyDeg r + polyDeg p ≤ d)
+    (hp : PCDerivesAtDeg R axioms d p) : PCDerivesAtDeg R axioms d (r * p) := by
+  rw [MvPolynomial.as_sum r, Finset.sum_mul]
+  suffices hfin : ∀ s : Finset (Fin n →₀ Nat),
+      (∀ μ ∈ s, (μ.sum fun _ e => e) ≤ polyDeg r) →
+      PCDerivesAtDeg R axioms d (∑ μ ∈ s, MvPolynomial.monomial μ (r.coeff μ) * p) from
+    hfin r.support fun μ hμ =>
+      Finset.le_sup (f := fun ν : Fin n →₀ Nat => ν.sum fun _ e => e) hμ
+  intro s hs
+  induction s using Finset.induction with
+  | empty => simpa using pcDerives_zero axioms d
+  | @insert μ t hμ ih =>
+      rw [Finset.sum_insert hμ]
+      exact pcDerives_add
+        (pcDerives_mul_mono μ (r.coeff μ) (by have := hs μ (Finset.mem_insert_self _ _); omega) hp)
+        (ih fun ν hν => hs ν (Finset.mem_insert_of_mem hν))
+
+private theorem pcDerives_sum {R ι : Type} [CommRing R] {n : Nat}
+    {axioms : List (MvPolynomial (Fin n) R)} {d : Nat}
+    (s : Finset ι) (f : ι → MvPolynomial (Fin n) R)
+    (hf : ∀ i ∈ s, PCDerivesAtDeg R axioms d (f i)) :
+    PCDerivesAtDeg R axioms d (∑ i ∈ s, f i) := by
+  induction s using Finset.induction with
+  | empty => simpa using pcDerives_zero axioms d
+  | @insert a t ha ih =>
+      rw [Finset.sum_insert ha]
+      exact pcDerives_add (hf a (Finset.mem_insert_self _ _))
+        (ih fun i hi => hf i (Finset.mem_insert_of_mem hi))
+
 /-- Every `NSDerivesAtDeg R axioms d q` automatically yields `PCDerivesAtDeg R axioms d q`. -/
 theorem pcDerives_of_nsDerives {R : Type} [CommRing R] {n : Nat}
     {axioms : List (MvPolynomial (Fin n) R)} {d : Nat} {q : MvPolynomial (Fin n) R}
     (h : NSDerivesAtDeg R axioms d q) : PCDerivesAtDeg R axioms d q := by
   obtain ⟨axP, hl, bP, hsum, hax, hb⟩ := h
-  have hpc_zero : PCDerivesAtDeg R axioms d 0 := by
-    refine ⟨[.lincomb 0 0 0 0], by simp [pcLines, pcLinesAux, pcEvalStep], fun p hp => ?_⟩
-    simp only [pcLines, pcLinesAux, pcEvalStep, zero_smul, add_zero, List.nil_append,
-      List.mem_singleton] at hp
-    subst hp; simp [polyDeg]
-  have hpc_add : ∀ {p₁ p₂ : MvPolynomial (Fin n) R},
-      PCDerivesAtDeg R axioms d p₁ → PCDerivesAtDeg R axioms d p₂ →
-      PCDerivesAtDeg R axioms d (p₁ + p₂) := by
-    intro p₁ p₂ ⟨s₁, hl₁, hd₁⟩ ⟨s₂, hl₂, hd₂⟩
-    let shift : Nat → PCStep R n → PCStep R n := fun off s =>
-      match s with
-      | .axiomStep j => .axiomStep j
-      | .boolStep i => .boolStep i
-      | .lincomb a i₁ b i₂ => .lincomb a (i₁ + off) b (i₂ + off)
-      | .mulVar i v => .mulVar (i + off) v
-    have hpc_app : ∀ acc (a b : List (PCStep R n)),
-        pcLinesAux axioms acc (a ++ b) = pcLinesAux axioms (pcLinesAux axioms acc a) b := by
-      intro acc a b; induction a generalizing acc with
-      | nil => rfl
-      | cons s ss ih => exact ih _
-    have hpc_shift : ∀ pref (ss : List (PCStep R n)) acc,
-        pcLinesAux axioms (pref ++ acc) (ss.map (shift pref.length)) =
-          pref ++ pcLinesAux axioms acc ss := by
-      intro pref ss; induction ss with
-      | nil => intro acc; rfl
-      | cons s rest ih =>
-          intro acc
-          rw [List.map_cons, pcLinesAux, pcLinesAux]
-          have hst : pcEvalStep axioms (pref ++ acc) (shift pref.length s) =
-              pcEvalStep axioms acc s := by
-            cases s with
-            | axiomStep _ => rfl
-            | boolStep _ => rfl
-            | lincomb a i₁ b i₂ =>
-                dsimp only [shift, pcEvalStep]
-                have hg : ∀ k, (pref ++ acc).getD (k + pref.length) 0 = acc.getD k 0 := fun k => by
-                  rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-                    List.getElem?_append_right (Nat.le_add_left _ _), Nat.add_sub_cancel]
-                rw [hg i₁, hg i₂]
-            | mulVar i v =>
-                dsimp only [shift, pcEvalStep]
-                rw [List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD,
-                  List.getElem?_append_right (Nat.le_add_left _ _), Nat.add_sub_cancel]
-          rw [hst, List.append_assoc]; exact ih _
-    let L₁ := pcLines axioms s₁
-    let L₂ := pcLines axioms s₂
-    have hget : ∀ {l : List (MvPolynomial (Fin n) R)} {x : MvPolynomial (Fin n) R},
-        l.getLast? = some x → 0 < l.length ∧ l.getD (l.length - 1) 0 = x := by
-      intro l x hgl
-      cases l with
-      | nil => simp at hgl
-      | cons a rest =>
-          refine ⟨Nat.succ_pos _, ?_⟩
-          have hne : a :: rest ≠ [] := List.cons_ne_nil _ _
-          rw [List.getLast?_eq_some_getLast hne] at hgl
-          injection hgl with hlast
-          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp), Option.getD_some,
-            ← List.getLast_eq_getElem hne]
-          exact hlast
-    obtain ⟨hL1_pos, hL1_last⟩ := hget hl₁
-    obtain ⟨_, hL2_last⟩ := hget hl₂
-    let comb := s₁ ++ s₂.map (shift L₁.length) ++
-      [.lincomb 1 (L₁.length - 1) 1 (L₁.length + (L₂.length - 1))]
-    have hpre : pcLines axioms (s₁ ++ s₂.map (shift L₁.length)) = L₁ ++ L₂ := by
-      dsimp only [pcLines, L₁, L₂]
-      rw [hpc_app]
-      have h := hpc_shift (pcLinesAux axioms [] s₁) s₂ []
-      rw [List.append_nil] at h; exact h
-    have hg1 : (L₁ ++ L₂).getD (L₁.length - 1) 0 = p₁ := by
-      rw [List.getD_eq_getElem?_getD,
-        List.getElem?_append_left (Nat.sub_lt hL1_pos Nat.zero_lt_one),
-        ← List.getD_eq_getElem?_getD]; exact hL1_last
-    have hg2 : (L₁ ++ L₂).getD (L₁.length + (L₂.length - 1)) 0 = p₂ := by
-      rw [List.getD_eq_getElem?_getD, List.getElem?_append_right (Nat.le_add_right _ _),
-        Nat.add_sub_cancel_left, ← List.getD_eq_getElem?_getD]; exact hL2_last
-    have hlines : pcLines axioms comb = (L₁ ++ L₂) ++ [p₁ + p₂] := by
-      dsimp only [pcLines, comb]
-      rw [hpc_app]
-      change pcLinesAux axioms (pcLines axioms (s₁ ++ s₂.map (shift L₁.length))) _ = _
-      rw [hpre]; simp only [pcLinesAux, pcEvalStep, hg1, hg2, one_smul]
-    refine ⟨comb, by rw [hlines, List.getLast?_concat], fun r hr => ?_⟩
-    rw [hlines] at hr
-    rcases List.mem_append.mp hr with h12 | hlast
-    · rcases List.mem_append.mp h12 with hL1 | hL2
-      · exact hd₁ r hL1
-      · exact hd₂ r hL2
-    · obtain rfl := List.mem_singleton.mp hlast
-      have hd1 := hd₁ p₁ (List.mem_of_getLast? hl₁)
-      have hd2 := hd₂ p₂ (List.mem_of_getLast? hl₂)
-      have ha := MvPolynomial.totalDegree_add p₁ p₂
-      dsimp only [polyDeg] at hd1 hd2 ⊢; omega
-  have hpc_smul : ∀ (c : R) {p : MvPolynomial (Fin n) R},
-      PCDerivesAtDeg R axioms d p → PCDerivesAtDeg R axioms d (c • p) := by
-    intro c p ⟨s, hl, hd⟩
-    have hpc_app : ∀ acc (a b : List (PCStep R n)),
-        pcLinesAux axioms acc (a ++ b) = pcLinesAux axioms (pcLinesAux axioms acc a) b := by
-      intro acc a b; induction a generalizing acc with
-      | nil => rfl
-      | cons st ss ih => exact ih _
-    let L := pcLines axioms s
-    have hL_last : L.getD (L.length - 1) 0 = p := by
-      have hl' : L.getLast? = some p := hl
-      cases hL : L with
-      | nil => rw [hL] at hl'; simp at hl'
-      | cons a rest =>
-          have hne : a :: rest ≠ [] := List.cons_ne_nil _ _
-          rw [hL, List.getLast?_eq_some_getLast hne] at hl'
-          injection hl' with hlast
-          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp), Option.getD_some,
-            ← List.getLast_eq_getElem hne]
-          exact hlast
-    let steps := s ++ [.lincomb c (L.length - 1) 0 0]
-    have hlines : pcLines axioms steps = L ++ [c • p] := by
-      dsimp only [pcLines, steps]; rw [hpc_app]
-      change pcLinesAux axioms L _ = _
-      simp only [pcLinesAux, pcEvalStep, hL_last, zero_smul, add_zero]
-    refine ⟨steps, by rw [hlines, List.getLast?_concat], fun r hr => ?_⟩
-    rw [hlines] at hr
-    rcases List.mem_append.mp hr with hL' | hlast
-    · exact hd r hL'
-    · obtain rfl := List.mem_singleton.mp hlast
-      have hdp := hd p (List.mem_of_getLast? hl)
-      have hs := MvPolynomial.totalDegree_smul_le c p
-      dsimp only [polyDeg] at hdp ⊢; omega
-  have hpc_mulX : ∀ (v : Fin n) {p : MvPolynomial (Fin n) R},
-      polyDeg (MvPolynomial.X v * p) ≤ d →
-      PCDerivesAtDeg R axioms d p → PCDerivesAtDeg R axioms d (MvPolynomial.X v * p) := by
-    intro v p hdeg ⟨s, hl, hd⟩
-    have hpc_app : ∀ acc (a b : List (PCStep R n)),
-        pcLinesAux axioms acc (a ++ b) = pcLinesAux axioms (pcLinesAux axioms acc a) b := by
-      intro acc a b; induction a generalizing acc with
-      | nil => rfl
-      | cons st ss ih => exact ih _
-    let L := pcLines axioms s
-    have hL_last : L.getD (L.length - 1) 0 = p := by
-      have hl' : L.getLast? = some p := hl
-      cases hL : L with
-      | nil => rw [hL] at hl'; simp at hl'
-      | cons a rest =>
-          have hne : a :: rest ≠ [] := List.cons_ne_nil _ _
-          rw [hL, List.getLast?_eq_some_getLast hne] at hl'
-          injection hl' with hlast
-          rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp), Option.getD_some,
-            ← List.getLast_eq_getElem hne]
-          exact hlast
-    let steps := s ++ [.mulVar (L.length - 1) v]
-    have hlines : pcLines axioms steps = L ++ [MvPolynomial.X v * p] := by
-      dsimp only [pcLines, steps]; rw [hpc_app]
-      change pcLinesAux axioms L _ = _
-      simp only [pcLinesAux, pcEvalStep, hL_last]
-    refine ⟨steps, by rw [hlines, List.getLast?_concat], fun r hr => ?_⟩
-    rw [hlines] at hr
-    rcases List.mem_append.mp hr with hL' | hlast
-    · exact hd r hL'
-    · obtain rfl := List.mem_singleton.mp hlast; exact hdeg
-  have hpc_mul_mono : ∀ (μ : Fin n →₀ Nat) (c : R) {p : MvPolynomial (Fin n) R},
-      (μ.sum fun _ e => e) + polyDeg p ≤ d →
-      PCDerivesAtDeg R axioms d p →
-      PCDerivesAtDeg R axioms d (MvPolynomial.monomial μ c * p) := by
-    intro μ c p hdeg hp
-    induction hk : μ.sum (fun _ e => e) generalizing μ p with
-    | zero =>
-        have hμ0 : μ = 0 := by
-          ext v; by_contra hne
-          simp only [Finsupp.coe_zero, Pi.zero_apply] at hne
-          have hmem : v ∈ μ.support := Finsupp.mem_support_iff.mpr hne
-          have hle := Finset.single_le_sum (f := fun u => μ u) (fun _ _ => Nat.zero_le _) hmem
-          change μ v ≤ μ.sum (fun _ e => e) at hle; omega
-        subst hμ0
-        have hm : MvPolynomial.monomial (0 : Fin n →₀ Nat) c * p = c • p := by
-          have h0 : MvPolynomial.monomial (0 : Fin n →₀ Nat) c = MvPolynomial.C c := by
-            ext ν; simp [MvPolynomial.coeff_monomial, MvPolynomial.coeff_C, eq_comm]
-          rw [h0, MvPolynomial.C_mul']
-        rw [hm]; exact hpc_smul c hp
-    | succ k ih =>
-        have hex : ∃ v : Fin n, 0 < μ v := by
-          by_contra hall; push Not at hall
-          have hμ0 : μ = 0 := by ext v; exact Nat.eq_zero_of_le_zero (hall v)
-          rw [hμ0] at hk; simp at hk
-        obtain ⟨v, hv⟩ := hex
-        let μ' : Fin n →₀ Nat := μ - Finsupp.single v 1
-        have hμ_eq : μ = Finsupp.single v 1 + μ' := by
-          ext u; dsimp only [μ']; simp only [Finsupp.add_apply, Finsupp.tsub_apply,
-            Finsupp.single_apply]
-          by_cases huv : v = u
-          · subst huv; simp; omega
-          · simp [huv]
-        have hsum' : μ'.sum (fun _ e => e) = k := by
-          have hadd := Finsupp.sum_add_index' (f := Finsupp.single v 1) (g := μ')
-            (h := fun (_ : Fin n) (e : Nat) => e) (fun _ => rfl) (fun _ _ _ => rfl)
-          rw [← hμ_eq, hk, Finsupp.sum_single_index rfl] at hadd; omega
-        have hXdeg : polyDeg (MvPolynomial.X v * p) ≤ polyDeg p + 1 := by
-          have h1 := MvPolynomial.totalDegree_mul (MvPolynomial.X v : MvPolynomial (Fin n) R) p
-          have h2 := polyDeg_X_le (R := R) v; dsimp only [polyDeg] at h2 ⊢; omega
-        have hXp := hpc_mulX v (by omega) hp
-        have hrec := ih μ' (by omega) hXp hsum'
-        have hmeq : MvPolynomial.monomial μ c * p =
-            MvPolynomial.monomial μ' c * (MvPolynomial.X v * p) := by
-          have hm1 : MvPolynomial.monomial μ c = MvPolynomial.monomial μ' c * MvPolynomial.X v := by
-            rw [hμ_eq, add_comm, MvPolynomial.X, MvPolynomial.monomial_mul_monomial, mul_one]
-          rw [hm1, mul_assoc]
-        rw [hmeq]; exact hrec
-  have hpc_mul_poly : ∀ (r : MvPolynomial (Fin n) R) {p : MvPolynomial (Fin n) R},
-      polyDeg r + polyDeg p ≤ d → PCDerivesAtDeg R axioms d p →
-      PCDerivesAtDeg R axioms d (r * p) := by
-    intro r p hdeg hp
-    rw [MvPolynomial.as_sum r, Finset.sum_mul]
-    suffices hfin : ∀ s : Finset (Fin n →₀ Nat),
-        (∀ μ ∈ s, (μ.sum fun _ e => e) ≤ polyDeg r) →
-        PCDerivesAtDeg R axioms d (∑ μ ∈ s, MvPolynomial.monomial μ (r.coeff μ) * p) from
-      hfin r.support fun μ hμ =>
-        Finset.le_sup (f := fun ν : Fin n →₀ Nat => ν.sum fun _ e => e) hμ
-    intro s hs
-    induction s using Finset.induction with
-    | empty => simpa using hpc_zero
-    | @insert μ t hμ ih =>
-        rw [Finset.sum_insert hμ]
-        exact hpc_add (hpc_mul_mono μ (r.coeff μ) (by have := hs μ (Finset.mem_insert_self _ _); omega) hp)
-          (ih fun ν hν => hs ν (Finset.mem_insert_of_mem hν))
-  have hpc_sum : ∀ {ι : Type} (s : Finset ι) (f : ι → MvPolynomial (Fin n) R),
-      (∀ i ∈ s, PCDerivesAtDeg R axioms d (f i)) →
-      PCDerivesAtDeg R axioms d (∑ i ∈ s, f i) := by
-    intro ι s f hf
-    induction s using Finset.induction with
-    | empty => simpa using hpc_zero
-    | @insert a t ha ih =>
-        rw [Finset.sum_insert ha]
-        exact hpc_add (hf a (Finset.mem_insert_self _ _))
-          (ih fun i hi => hf i (Finset.mem_insert_of_mem hi))
   rw [← hsum]
-  refine hpc_add (hpc_sum Finset.univ _ fun j _ => ?_) (hpc_sum Finset.univ _ fun i _ => ?_)
+  refine pcDerives_add (pcDerives_sum Finset.univ _ fun j _ => ?_)
+    (pcDerives_sum Finset.univ _ fun i _ => ?_)
   · rcases hax j with hp0 | hf0 | hdeg
-    · rw [hp0, zero_mul]; exact hpc_zero
-    · rw [hf0, mul_zero]; exact hpc_zero
-    · refine hpc_mul_poly _ hdeg ⟨[.axiomStep j.val], ?_, fun p hp => ?_⟩
-      · simp [pcLines, pcLinesAux, pcEvalStep, List.getD_eq_getElem?_getD,
-          List.getElem?_eq_getElem j.isLt]
+    · rw [hp0, zero_mul]; exact pcDerives_zero axioms d
+    · rw [hf0, mul_zero]; exact pcDerives_zero axioms d
+    · refine pcDerives_mul_poly _ hdeg ⟨[.axiomStep j.val], ?_, fun p hp => ?_⟩
+      · simp [pcLines, pcLinesAux, pcEvalStep, List.getD_eq_getElem?_getD]
       · simp only [pcLines, pcLinesAux, pcEvalStep, List.getD_eq_getElem?_getD,
           List.getElem?_eq_getElem j.isLt, Option.getD_some, List.nil_append,
           List.mem_singleton] at hp
         subst hp; omega
   · rcases hb i with hb0 | hdeg
-    · rw [hb0, zero_mul]; exact hpc_zero
+    · rw [hb0, zero_mul]; exact pcDerives_zero axioms d
     · have hbd : polyDeg (MvPolynomial.X i ^ 2 - MvPolynomial.X i : MvPolynomial (Fin n) R) ≤ 2 := by
         dsimp only [polyDeg]; rw [sub_eq_add_neg]
         refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le ?_ ?_)
@@ -2684,7 +2510,7 @@ theorem pcDerives_of_nsDerives {R : Type} [CommRing R] {n : Nat}
           have h2 := polyDeg_X_le (R := R) i; dsimp only [polyDeg] at h2; omega
         · have h2 := polyDeg_X_le (R := R) i
           rw [← polyDeg_neg] at h2; dsimp only [polyDeg] at h2; omega
-      refine hpc_mul_poly _ (by omega) ⟨[.boolStep i], by simp [pcLines, pcLinesAux, pcEvalStep],
+      refine pcDerives_mul_poly _ (by omega) ⟨[.boolStep i], by simp [pcLines, pcLinesAux, pcEvalStep],
         fun p hp => ?_⟩
       simp only [pcLines, pcLinesAux, pcEvalStep, List.nil_append, List.mem_singleton] at hp
       subst hp; omega
@@ -2694,64 +2520,81 @@ pairwise products `X_{f a} * X_{f b}` in Nullstellensatz degree `≤ max 2 as.le
 private theorem prod_one_sub_add_sum_sub_one_ns {R α : Type} [CommRing R] {n : Nat}
     (axioms : List (MvPolynomial (Fin n) R)) (f : α → Fin n)
     (hexcl : ∀ i j, i ≠ j →
-      NSDerivesAtDeg R axioms 2 (MvPolynomial.X (f i) * MvPolynomial.X (f j))) :
-    ∀ (as : List α), as.Nodup →
-      NSDerivesAtDeg R axioms (max 2 as.length)
-        ((as.map fun a => (1 : MvPolynomial (Fin n) R) - MvPolynomial.X (f a)).prod -
-          (1 - (as.map fun a => (MvPolynomial.X (f a) : MvPolynomial (Fin n) R)).sum))
-  | [], _ => by
+      NSDerivesAtDeg R axioms 2 (MvPolynomial.X (f i) * MvPolynomial.X (f j)))
+    (as : List α) (hnd : as.Nodup) :
+    NSDerivesAtDeg R axioms (max 2 as.length)
+      ((as.map fun a => (1 : MvPolynomial (Fin n) R) - MvPolynomial.X (f a)).prod -
+        (1 - (as.map fun a => (MvPolynomial.X (f a) : MvPolynomial (Fin n) R)).sum)) := by
+  induction as with
+  | nil =>
       simp only [List.map_nil, List.prod_nil, List.sum_nil, sub_zero, sub_self]
       exact nsDerives_zero _ _
-  | [a], _ => by
-      simp only [List.map_cons, List.map_nil, List.prod_cons, List.prod_nil,
-        List.sum_cons, List.sum_nil, mul_one, add_zero, sub_self]
-      exact nsDerives_zero _ _
-  | [a, b], hnd => by
-      have hab : a ≠ b := by
-        obtain ⟨ha_nin, _⟩ := List.nodup_cons.mp hnd
-        intro heq; subst heq; exact ha_nin List.mem_cons_self
-      simp only [List.map_cons, List.map_nil, List.prod_cons, List.prod_nil,
-        List.sum_cons, List.sum_nil, mul_one, add_zero]
-      have hid : ((1 : MvPolynomial (Fin n) R) - MvPolynomial.X (f a)) *
-          (1 - MvPolynomial.X (f b)) - (1 - (MvPolynomial.X (f a) + MvPolynomial.X (f b))) =
-          MvPolynomial.X (f a) * MvPolynomial.X (f b) := by ring
-      rw [hid]; exact hexcl a b hab
-  | a :: b :: c :: rest, hnd => by
+  | cons a rest ih =>
       obtain ⟨ha_nin, hrest_nd⟩ := List.nodup_cons.mp hnd
-      have ih := prod_one_sub_add_sum_sub_one_ns (R := R) axioms f hexcl (b :: c :: rest) hrest_nd
-      simp only [List.map_cons, List.prod_cons, List.sum_cons]
-      let P := ((b :: c :: rest).map fun u =>
-        (1 : MvPolynomial (Fin n) R) - MvPolynomial.X (f u)).prod
-      let S := ((b :: c :: rest).map fun u => (MvPolynomial.X (f u) : MvPolynomial (Fin n) R)).sum
-      let Xa : MvPolynomial (Fin n) R := MvPolynomial.X (f a)
-      have hid : (1 - Xa) * P - (1 - (Xa + S)) = (1 - Xa) * (P - (1 - S)) + Xa * S := by ring
-      change NSDerivesAtDeg R axioms _ ((1 - Xa) * P - (1 - (Xa + S)))
-      rw [hid]
-      have hdeg1 : polyDeg (1 - Xa) ≤ 1 := by
-        dsimp only [polyDeg, Xa]; rw [sub_eq_add_neg]
-        refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le (by simp) ?_)
-        have h := polyDeg_X_le (R := R) (f a)
-        rw [← polyDeg_neg] at h; exact h
-      have hlen : polyDeg (1 - Xa) + max 2 (b :: c :: rest).length ≤
-          max 2 (a :: b :: c :: rest).length := by
-        simp only [List.length_cons]; omega
-      have hterm1 : NSDerivesAtDeg R axioms (max 2 (a :: b :: c :: rest).length)
-          ((1 - Xa) * (P - (1 - S))) :=
-        nsDerives_mono hlen (nsDerives_mul_poly (1 - Xa) ih)
-      have hterm2 : NSDerivesAtDeg R axioms (max 2 (a :: b :: c :: rest).length) (Xa * S) := by
-        have hgo : ∀ (bs : List α), (∀ u ∈ bs, a ≠ u) →
-            NSDerivesAtDeg R axioms 2
-              (Xa * (bs.map fun u => (MvPolynomial.X (f u) : MvPolynomial (Fin n) R)).sum) := by
-          intro bs hbs
-          induction bs with
-          | nil => simp only [List.map_nil, List.sum_nil, mul_zero]; exact nsDerives_zero _ _
-          | cons u bs' ihb =>
-              simp only [List.map_cons, List.sum_cons, mul_add]
-              exact nsDerives_add (hexcl a u (hbs u List.mem_cons_self))
-                (ihb fun w hw => hbs w (List.mem_cons_of_mem _ hw))
-        exact nsDerives_mono (le_max_left _ _)
-          (hgo (b :: c :: rest) fun u hu heq => ha_nin (heq ▸ hu))
-      exact nsDerives_add hterm1 hterm2
+      cases rest with
+      | nil =>
+          simp only [List.map_cons, List.map_nil, List.prod_cons, List.prod_nil,
+            List.sum_cons, List.sum_nil, mul_one, add_zero, sub_self]
+          exact nsDerives_zero _ _
+      | cons b rest2 =>
+          cases rest2 with
+          | nil =>
+              have hab : a ≠ b := fun heq => ha_nin (heq ▸ List.mem_cons_self)
+              simp only [List.map_cons, List.map_nil, List.prod_cons, List.prod_nil,
+                List.sum_cons, List.sum_nil, mul_one, add_zero]
+              have hid : ((1 : MvPolynomial (Fin n) R) - MvPolynomial.X (f a)) *
+                  (1 - MvPolynomial.X (f b)) -
+                  (1 - (MvPolynomial.X (f a) + MvPolynomial.X (f b))) =
+                  MvPolynomial.X (f a) * MvPolynomial.X (f b) := by ring
+              rw [hid]; exact hexcl a b hab
+          | cons c rest3 =>
+              have ih_bc := ih hrest_nd
+              simp only [List.map_cons, List.prod_cons, List.sum_cons]
+              let P := ((b :: c :: rest3).map fun u =>
+                (1 : MvPolynomial (Fin n) R) - MvPolynomial.X (f u)).prod
+              let S := ((b :: c :: rest3).map fun u =>
+                (MvPolynomial.X (f u) : MvPolynomial (Fin n) R)).sum
+              let Xa : MvPolynomial (Fin n) R := MvPolynomial.X (f a)
+              have hid : (1 - Xa) * P - (1 - (Xa + S)) =
+                  (1 - Xa) * (P - (1 - S)) + Xa * S := by ring
+              change NSDerivesAtDeg R axioms _ ((1 - Xa) * P - (1 - (Xa + S)))
+              rw [hid]
+              have hdeg1 : polyDeg (1 - Xa) ≤ 1 := by
+                dsimp only [polyDeg, Xa]; rw [sub_eq_add_neg]
+                refine le_trans (MvPolynomial.totalDegree_add _ _) (max_le (by simp) ?_)
+                have h := polyDeg_X_le (R := R) (f a); rwa [← polyDeg_neg] at h
+              have hlen : polyDeg (1 - Xa) + max 2 (b :: c :: rest3).length ≤
+                  max 2 (a :: b :: c :: rest3).length := by
+                simp only [List.length_cons]; omega
+              have hterm1 := nsDerives_mono hlen (nsDerives_mul_poly (1 - Xa) ih_bc)
+              have hgo : ∀ (bs : List α), (∀ u ∈ bs, a ≠ u) →
+                  NSDerivesAtDeg R axioms 2
+                    (Xa * (bs.map fun u => (MvPolynomial.X (f u) : MvPolynomial (Fin n) R)).sum) := by
+                intro bs hbs
+                induction bs with
+                | nil => simp only [List.map_nil, List.sum_nil, mul_zero]; exact nsDerives_zero _ _
+                | cons u bs' ihb =>
+                    simp only [List.map_cons, List.sum_cons, mul_add]
+                    exact nsDerives_add (hexcl a u (hbs u List.mem_cons_self))
+                      (ihb fun w hw => hbs w (List.mem_cons_of_mem _ hw))
+              exact nsDerives_add hterm1
+                (nsDerives_mono (le_max_left _ _)
+                  (hgo (b :: c :: rest3) fun u hu heq => ha_nin (heq ▸ hu)))
+
+private theorem clausePoly_domainClause (R : Type) [CommRing R] {σ : RelSig}
+    (A B : RelStruct σ) (v : Fin A.dom) :
+    clausePoly R (domainClause A B v) =
+      ((List.finRange B.dom).map fun a =>
+        (1 : MvPolynomial (Fin (A.dom * B.dom)) R) - MvPolynomial.X (cspVar A B v a)).prod := by
+  dsimp only [clausePoly, domainClause]
+  rw [List.map_map]; exact congrArg List.prod (List.map_congr_left fun _ _ => rfl)
+
+private theorem clausePoly_relForbidClause (R : Type) [CommRing R] {σ : RelSig}
+    (A B : RelStruct σ) (r : Fin σ.numRel)
+    (t : Fin (σ.arity r) → Fin A.dom) (b : Fin (σ.arity r) → Fin B.dom) :
+    clausePoly R (relForbidClause A B r t b) = relForbidPoly R A B r t b := by
+  dsimp only [clausePoly, relForbidClause, relForbidPoly]
+  rw [List.map_map]; exact (Fin.prod_univ_def _).symm
 
 /-- **Constant-Degree `NS`/`PC` Equivalence between `cspPolySys R A B` and `cspCNF A B`
 (`cspPolySys_iff_cspCNF_ns_pc`):**
@@ -2775,33 +2618,21 @@ theorem cspPolySys_iff_cspCNF_ns_pc (R : Type) [CommRing R] {σ : RelSig}
     rcases List.mem_append.mp hc with h12 | hrel
     · rcases List.mem_append.mp h12 with hdom | huniq
       · obtain ⟨v, _, rfl⟩ := List.mem_map.mp hdom
-        have hcp : clausePoly R (domainClause A B v) =
-            ((List.finRange B.dom).map fun a =>
-              (1 : MvPolynomial (Fin (A.dom * B.dom)) R) - MvPolynomial.X (cspVar A B v a)).prod := by
-          dsimp only [clausePoly, domainClause]
-          rw [List.map_map]; congr 1
-        rw [hcp]
+        rw [clausePoly_domainClause]
         have hstep := prod_one_sub_add_sum_sub_one_ns (R := R) (cspPolySys R A B)
           (cspVar A B v)
           (fun a₁ a₂ hne => nsDerives_axiom_mem (exclPoly_mem_cspPolySys R A B v hne)
             (polyDeg_exclPoly_le R A B v a₁ a₂))
           (List.finRange B.dom) (List.nodup_finRange B.dom)
         rw [List.length_finRange] at hstep
-        have hsum_eq : ((List.finRange B.dom).map fun a =>
-            (MvPolynomial.X (cspVar A B v a) : MvPolynomial _ R)).sum =
-            ∑ a : Fin B.dom, MvPolynomial.X (cspVar A B v a) :=
-          (Fin.sum_univ_def _).symm
         have hdom_neg : NSDerivesAtDeg R (cspPolySys R A B) D
             (1 - ((List.finRange B.dom).map fun a =>
               (MvPolynomial.X (cspVar A B v a) : MvPolynomial _ R)).sum) := by
-          rw [hsum_eq]
-          have heq : (1 : MvPolynomial _ R) - ∑ a : Fin B.dom, MvPolynomial.X (cspVar A B v a) =
-              -(domainPoly R A B v) := by dsimp only [domainPoly]; ring
-          rw [heq]
+          rw [(Fin.sum_univ_def _).symm, ← neg_sub (∑ a : Fin B.dom, MvPolynomial.X (cspVar A B v a)) 1]
           exact nsDerives_neg (nsDerives_axiom_mem (domainPoly_mem_cspPolySys R A B v)
             (le_trans (polyDeg_domainPoly_le R A B v) (by omega)))
         have hadd := nsDerives_add (nsDerives_mono (by omega) hstep) hdom_neg
-        simpa using hadd
+        rwa [sub_add_cancel] at hadd
       · obtain ⟨v, _, hv⟩ := List.mem_flatMap.mp huniq
         obtain ⟨a₁, _, ha₁⟩ := List.mem_flatMap.mp hv
         obtain ⟨a₂, _, ha₂⟩ := List.mem_filterMap.mp ha₁
@@ -2817,13 +2648,8 @@ theorem cspPolySys_iff_cspCNF_ns_pc (R : Type) [CommRing R] {σ : RelSig}
       obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hr
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hbt
       have hAt : A.rel r t = true := (List.mem_filter.mp ht).2
-      have hBb : B.rel r b = false := by
-        have h0 := (List.mem_filter.mp hb).2
-        cases h2 : B.rel r b <;> simp [h2] at h0 ⊢
-      have hcp : clausePoly R (relForbidClause A B r t b) = relForbidPoly R A B r t b := by
-        dsimp only [clausePoly, relForbidClause, relForbidPoly]
-        rw [List.map_map]; exact (Fin.prod_univ_def _).symm
-      rw [hcp]
+      have hBb : B.rel r b = false := bool_not_eq_true (List.mem_filter.mp hb).2
+      rw [clausePoly_relForbidClause]
       exact nsDerives_axiom_mem (relForbidPoly_mem_cspPolySys R A B r t b hAt hBb)
         (le_trans (polyDeg_relForbidPoly_le R A B r t b)
           (le_trans (σ.arity_le_maxArity r) (le_max_right _ _)))
@@ -2858,24 +2684,9 @@ theorem cspPolySys_iff_cspCNF_ns_pc (R : Type) [CommRing R] {σ : RelSig}
           nsDerives_axiom_mem (List.mem_map.mpr ⟨_, domainClause_mem_cspCNF A B v, rfl⟩)
             (le_trans (polyDeg_clausePoly_le R _) (by
               dsimp only [domainClause]; rw [List.length_map, List.length_finRange]; omega))
-        have hcp : clausePoly R (domainClause A B v) =
-            ((List.finRange B.dom).map fun a =>
-              (1 : MvPolynomial (Fin (A.dom * B.dom)) R) - MvPolynomial.X (cspVar A B v a)).prod := by
-          dsimp only [clausePoly, domainClause]; rw [List.map_map]; congr 1
-        have hsum_eq : ((List.finRange B.dom).map fun a =>
-            (MvPolynomial.X (cspVar A B v a) : MvPolynomial _ R)).sum =
-            ∑ a : Fin B.dom, MvPolynomial.X (cspVar A B v a) :=
-          (Fin.sum_univ_def _).symm
-        have hsub := nsDerives_sub (nsDerives_mono (by omega) hstep) (hcp ▸ hdom_ax)
-        have heq : ((List.finRange B.dom).map fun a =>
-              (1 : MvPolynomial (Fin (A.dom * B.dom)) R) - MvPolynomial.X (cspVar A B v a)).prod -
-            (1 - ((List.finRange B.dom).map fun a =>
-              (MvPolynomial.X (cspVar A B v a) : MvPolynomial _ R)).sum) -
-            ((List.finRange B.dom).map fun a =>
-              (1 : MvPolynomial (Fin (A.dom * B.dom)) R) - MvPolynomial.X (cspVar A B v a)).prod =
-            domainPoly R A B v := by
-          rw [hsum_eq]; dsimp only [domainPoly]; ring
-        rwa [heq] at hsub
+        have hsub := nsDerives_sub (nsDerives_mono (by omega) hstep)
+          (clausePoly_domainClause R A B v ▸ hdom_ax)
+        rwa [sub_sub_cancel_left, neg_sub, (Fin.sum_univ_def _).symm] at hsub
       · obtain ⟨v, _, hv⟩ := List.mem_flatMap.mp hexcl
         obtain ⟨a₁, _, ha₁⟩ := List.mem_flatMap.mp hv
         obtain ⟨a₂, _, ha₂⟩ := List.mem_filterMap.mp ha₁
@@ -2886,17 +2697,12 @@ theorem cspPolySys_iff_cspCNF_ns_pc (R : Type) [CommRing R] {σ : RelSig}
       obtain ⟨t, ht, hbt⟩ := List.mem_flatMap.mp hr
       obtain ⟨b, hb, rfl⟩ := List.mem_map.mp hbt
       have hAt : A.rel r t = true := (List.mem_filter.mp ht).2
-      have hBb : B.rel r b = false := by
-        have h0 := (List.mem_filter.mp hb).2
-        cases h2 : B.rel r b <;> simp [h2] at h0 ⊢
-      have hcp : clausePoly R (relForbidClause A B r t b) = relForbidPoly R A B r t b := by
-        dsimp only [clausePoly, relForbidClause, relForbidPoly]
-        rw [List.map_map]; exact (Fin.prod_univ_def _).symm
-      rw [← hcp]
+      have hBb : B.rel r b = false := bool_not_eq_true (List.mem_filter.mp hb).2
+      rw [← clausePoly_relForbidClause]
       exact nsDerives_axiom_mem
         (List.mem_map.mpr ⟨_, relForbidClause_mem_cspCNF A B r t b hAt hBb, rfl⟩)
         (by
-          rw [hcp]
+          rw [clausePoly_relForbidClause]
           exact le_trans (polyDeg_relForbidPoly_le R A B r t b)
             (le_trans (σ.arity_le_maxArity r) (le_max_right _ _)))
   exact ⟨fun c hc => ⟨h1 c hc, pcDerives_of_nsDerives (h1 c hc)⟩,
@@ -3023,12 +2829,12 @@ abbrev saClausePoly {n : Nat} (c : Clause n) : MLPoly n := PNP.SheraliAdamsCore.
 /-- Evaluation of `MLPoly.neg`. -/
 theorem mlPoly_eval_neg {n : Nat} (p : MLPoly n) (a : Assignment n) :
     p.neg.eval a = -(p.eval a) := by
-  dsimp only [MLPoly.neg]; rw [MLPoly.eval_scale]; ring
+  dsimp only [MLPoly.neg]; rw [MLPoly.eval_scale, Int.neg_one_mul]
 
 /-- Evaluation of `MLPoly.sub`. -/
 theorem mlPoly_eval_sub {n : Nat} (p q : MLPoly n) (a : Assignment n) :
     (p.sub q).eval a = p.eval a - q.eval a := by
-  dsimp only [MLPoly.sub]; rw [MLPoly.eval_add, mlPoly_eval_neg]; ring
+  dsimp only [MLPoly.sub]; rw [MLPoly.eval_add, mlPoly_eval_neg, Int.sub_eq_add_neg]
 
 /-- Evaluation of `MLPoly.var`. -/
 theorem mlPoly_eval_var {n : Nat} (v : Fin n) (a : Assignment n) :
@@ -3057,26 +2863,28 @@ theorem junta_evalBool_eq_true_iff {n : Nat} (J : JuntaTerm n) (a : Assignment n
 
 private theorem intSum_eq_single_of_nodup {α : Type} {x : α} {f : α → Int} :
     ∀ {ls : List α}, ls.Nodup → x ∈ ls → (∀ y ∈ ls, y ≠ x → f y = 0) →
-      intSum ls f = f x
-  | [], _, h, _ => nomatch h
-  | y :: ys, hnd, hmem, hall => by
+      intSum ls f = f x := by
+  intro ls
+  induction ls with
+  | nil => intro _ h _; exact nomatch h
+  | cons y ys ih =>
+      intro hnd hmem hall
       obtain ⟨hy_nin, hys_nd⟩ := List.nodup_cons.mp hnd
       rw [intSum_cons]
       rcases List.mem_cons.mp hmem with rfl | hrest
       · have h0 : intSum ys f = 0 := by
           have hall_ys : ∀ z ∈ ys, f z = 0 := fun z hz =>
             hall z (List.mem_cons_of_mem _ hz) (fun h => hy_nin (h ▸ hz))
-          clear hnd hys_nd hmem hall hy_nin
+          clear hnd hys_nd hmem hall hy_nin ih
           induction ys with
           | nil => exact intSum_nil f
-          | cons z zs ih =>
+          | cons z zs ih2 =>
               rw [intSum_cons, hall_ys z List.mem_cons_self,
-                ih (fun w hw => hall_ys w (List.mem_cons_of_mem _ hw))]
+                ih2 (fun w hw => hall_ys w (List.mem_cons_of_mem _ hw))]
               rfl
         omega
       · have hy0 := hall y List.mem_cons_self (fun heq => hy_nin (heq ▸ hrest))
-        have hih := intSum_eq_single_of_nodup hys_nd hrest
-          (fun w hw => hall w (List.mem_cons_of_mem _ hw))
+        have hih := ih hys_nd hrest (fun w hw => hall w (List.mem_cons_of_mem _ hw))
         omega
 
 private theorem mlPoly_eval_eq_intSum_support {n : Nat} (r : MLPoly n) (a : Assignment n) :
@@ -3294,37 +3102,37 @@ theorem saDerives_mul_junta {n d : Nat} {cnf : CNF n} (J : JuntaTerm n) {p : MLP
       have := JuntaTerm.deg_mul_le J t₀.junta; have := hd.1 t₀ ht₀; dsimp only; omega
     · intro h hm; obtain ⟨h₀, hh₀, rfl⟩ := List.mem_map.mp hm
       have := JuntaTerm.deg_mul_le J h₀.junta; have := hd.2 h₀ hh₀; dsimp only; omega
-  · apply mlPoly_equiv_of_eval_eq; intro a
+  · have hfold_mul : ∀ {α : Type} (c : α → Int) (j : α → JuntaTerm n) (g : α → MLPoly n)
+        (ls : List α) (a : Assignment n),
+        (ls.foldr (fun x acc => (MLPoly.scale (c x) ((J.mul (j x)).toMLPoly.mul (g x))).add acc)
+          (MLPoly.zero n)).eval a =
+        J.toMLPoly.eval a *
+        (ls.foldr (fun x acc => (MLPoly.scale (c x) ((j x).toMLPoly.mul (g x))).add acc)
+          (MLPoly.zero n)).eval a := by
+      intro α c j g ls a; induction ls with
+      | nil => simp [MLPoly.eval_zero]
+      | cons x xs ih =>
+          simp only [List.foldr_cons, MLPoly.eval_add, MLPoly.eval_scale, MLPoly.eval_mul, ih]
+          rw [MLPoly.eval_eq_of_equiv (JuntaTerm.toMLPoly_mul_equiv J (j x)) a, MLPoly.eval_mul]
+          ring
+    apply mlPoly_equiv_of_eval_eq; intro a
     rw [MLPoly.eval_mul, ← MLPoly.eval_eq_of_equiv heq a]
     dsimp only [saCombPoly, axT', juT']
     rw [MLPoly.eval_add, MLPoly.eval_add, List.foldr_map, List.foldr_map]
-    have hfold_ax : ∀ (ls : List (SAAxiomTerm n)),
-        (ls.foldr (fun t acc =>
-            (MLPoly.scale (t.coeff : Int) ((J.mul t.junta).toMLPoly.mul (saClausePoly t.clause))).add acc)
-          (MLPoly.zero n)).eval a =
-        J.toMLPoly.eval a *
-        (ls.foldr (fun t acc =>
-            (MLPoly.scale (t.coeff : Int) (t.junta.toMLPoly.mul (saClausePoly t.clause))).add acc)
-          (MLPoly.zero n)).eval a := by
-      intro ls; induction ls with
-      | nil => simp [MLPoly.eval_zero]
-      | cons t ts ih =>
-          simp only [List.foldr_cons, MLPoly.eval_add, MLPoly.eval_scale, MLPoly.eval_mul, ih]
-          rw [MLPoly.eval_eq_of_equiv (JuntaTerm.toMLPoly_mul_equiv J t.junta) a, MLPoly.eval_mul]
-          ring
+    have hfold_ax := hfold_mul (fun t : SAAxiomTerm n => (t.coeff : Int)) (fun t => t.junta)
+      (fun t => saClausePoly t.clause) axT a
     have hfold_ju : ∀ (ls : List (SAJuntaTerm n)),
         (ls.foldr (fun h acc => (MLPoly.scale (h.coeff : Int) (J.mul h.junta).toMLPoly).add acc)
           (MLPoly.zero n)).eval a =
-        J.toMLPoly.eval a *
-        (ls.foldr (fun h acc => (MLPoly.scale (h.coeff : Int) h.junta.toMLPoly).add acc)
-          (MLPoly.zero n)).eval a := by
+        J.toMLPoly.eval a * (ls.foldr (fun h acc =>
+          (MLPoly.scale (h.coeff : Int) h.junta.toMLPoly).add acc) (MLPoly.zero n)).eval a := by
       intro ls; induction ls with
       | nil => simp [MLPoly.eval_zero]
       | cons h hs ih =>
           simp only [List.foldr_cons, MLPoly.eval_add, MLPoly.eval_scale, ih]
           rw [MLPoly.eval_eq_of_equiv (JuntaTerm.toMLPoly_mul_equiv J h.junta) a, MLPoly.eval_mul]
           ring
-    dsimp only at hfold_ax hfold_ju ⊢; rw [hfold_ax, hfold_ju]; ring
+    dsimp only at hfold_ax ⊢; rw [hfold_ax, hfold_ju juT, ← mul_add]
 
 /-- Convert a `Monomial n` into a positive `JuntaTerm n` of degree `≤ m.vars.length`. -/
 def monomialToJunta {n : Nat} (m : Monomial n) : JuntaTerm n :=
@@ -3370,7 +3178,7 @@ theorem saZero_zero {n : Nat} (cnf : CNF n) (d : Nat) : SAZeroDerives cnf d (MLP
 theorem saZero_neg {n d : Nat} {cnf : CNF n} {p : MLPoly n}
     (hp : SAZeroDerives cnf d p) : SAZeroDerives cnf d p.neg :=
   ⟨hp.2, saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
-    rw [mlPoly_eval_neg, mlPoly_eval_neg]; ring) hp.1⟩
+    rw [mlPoly_eval_neg, mlPoly_eval_neg, Int.neg_neg]) hp.1⟩
 
 /-- `SAZeroDerives` is closed under addition. -/
 theorem saZero_add {n d : Nat} {cnf : CNF n} {p q : MLPoly n}
@@ -3378,8 +3186,8 @@ theorem saZero_add {n d : Nat} {cnf : CNF n} {p q : MLPoly n}
     SAZeroDerives cnf d (p.add q) :=
   ⟨saDerives_add hp.1 hq.1,
    saDerives_of_equiv (mlPoly_equiv_of_eval_eq fun a => by
-     rw [MLPoly.eval_add, mlPoly_eval_neg, mlPoly_eval_neg, mlPoly_eval_neg, MLPoly.eval_add]
-     ring) (saDerives_add hp.2 hq.2)⟩
+     rw [MLPoly.eval_add, mlPoly_eval_neg, mlPoly_eval_neg, mlPoly_eval_neg, MLPoly.eval_add,
+       Int.neg_add]) (saDerives_add hp.2 hq.2)⟩
 
 /-- `SAZeroDerives` is closed under subtraction. -/
 theorem saZero_sub {n d : Nat} {cnf : CNF n} {p q : MLPoly n}
