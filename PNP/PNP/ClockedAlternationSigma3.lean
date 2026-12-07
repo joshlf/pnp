@@ -1,0 +1,3394 @@
+import PNP.ClockedAlternationSelfReduce
+
+/-!
+# Clocked Word-Level SAT Self-Reduction, Packet Certification, and `Σ₃^p` Kannan Lower Bound
+
+This module builds on `PNP.ClockedAlternationSelfReduce` to establish three foundational uniform
+clocked `BinaryMachine` results powering `PNP.ClockedAlternationKannan`:
+
+1. **Word-Level Downward SAT Self-Reduction (`bmSelfReduceEval`, `bmSelfReduceEval_sound_raw`,
+   `bmSelfReduceEval_complete`, `bmSelfReduceEval_inBM_P`):** Executes circuit-guided downward
+   self-reduction directly on encoded formulas using `sbWordRestrictBody`, `sbRawPacketLookup`,
+   `sbCleanSim` on `evalPure_inBM_P`, and `sbEvalFormula0`.
+2. **Pairwise Circuit-Packet Certification (`bmCheckPacketPair`, `bmCheckPacketCertifiedBool`,
+   `bmCheckPacketPair_inBM_P`):** Verifies raw circuit packets against `(f_raw, z_wit)` witnesses
+   in `InBM_P`, avoiding any need for a syntactic `decodeFormula` machine.
+3. **Unconditional Choice-Free Clocked `Σ₃^p` Kannan Lower Bound (`sbTakePrefix`,
+   `kannanHardLang_inBM_Sigma3`, `inBM_sigma3_circuit_lower_bound`):** Proves unconditionally over
+   `[propext, Quot.sound]` that `KannanTheorem.kannanHardLang c k ∈ InBM_Sigma3` and fails
+   `SIZE(c * (n + 1) ^ k)` for all `n ≥ 2 ^ (c + k + 5)`.
+-/
+
+namespace PNP.ClockedAlternationSigma3
+
+open PNP.BinaryMachine (Program)
+open PNP.OptimalProofSystems (pairProof unpackPairProof)
+open PNP.ClockedAlternationCore
+open PNP.ClockedAlternationHierarchy
+open PNP.ClockedAlternationEvaluators
+open PNP.ClockedAlternationPureTables
+open PNP.ClockedAlternationCookLevin
+open PNP.ClockedAlternationCookLevinCompiler
+open PNP.ClockedAlternationSelfReduce
+
+export PNP.ClockedAlternationCore (
+  Word bmEvaluate bmEvaluate_eq_evaluate bmTuple2 bmTuple3 bmTuple4
+  InBM_P InBM_NP InBM_NP_Advice1 InBM_Sigma2 InBM_Pi2
+  InBM_S2P InBM_S2P_Advice1 InBM_O2P InBM_O2P_Advice1 InBM_Sigma3 InBM_MA_Advice1
+)
+
+export PNP.ClockedAlternationHierarchy (
+  inP_iff_inBM_P inBM_P_implies_inBM_NP inBM_NP_implies_inBM_Sigma2
+  inBM_P_implies_inBM_O2P
+  inBM_O2P_implies_inBM_S2P inBM_S2P_implies_inBM_Sigma2 inBM_S2P_implies_inBM_Pi2
+  inBM_Sigma2_implies_inBM_Sigma3 inBM_O2P_implies_inPPoly
+  inBM_O2P_Advice1_implies_inPPoly
+  inBM_NP_Advice1_implies_inBM_S2P_Advice1 inBM_NP_Advice1_implies_inBM_MA_Advice1
+)
+
+export PNP.ClockedAlternationEvaluators (
+  satWord_inBM_NP satWord_inBM_S2P satWord_inBM_Sigma2 evalTablePacket evalTable_inBM_P
+)
+
+export PNP.ClockedAlternationPureTables (
+  evalPurePacket evalPure_inBM_P computesTableBoolPacket computesTableBool_inBM_P
+)
+
+export PNP.ClockedAlternationCookLevin (
+  bmTableauFormula bmTableauWord satisfiable_bmTableauFormula_iff bmTableauWord_eq
+  bmTableauWord_length_le
+)
+
+export PNP.ClockedAlternationSelfReduce (
+  sbCompileTableau sb_compileTableau bmTableauCompileBound_poly
+  bmRawPacketLookup bmRawPacketEval bmEvalRawFormula bmEvalRawFormulaPacket
+  bmEvalRawFormula_encodeFormula bmEvalRawFormula_eq_true_imp_exists bmEvalRawFormula_inBM_P
+)
+
+/-! ## Section 1: Clocked Word-Level Downward SAT Self-Reduction and Packet Certification -/
+
+/-- Iterative downward self-reduction loop guided by raw circuit packet `pkt`: at step `n + 1`,
+queries `bmRawPacketEval pkt` on the `false`-restricted subformula `unary n ++ b0`, branching to
+`b0` if accepted and otherwise restricting by `true`. -/
+def bmSelfReduceLoop (pkt : Word) : Nat → Word → Bool
+  | 0, cur => evalFormula0Body cur
+  | n + 1, cur =>
+      match wordRestrictBody false cur with
+      | none => false
+      | some b0 =>
+          if bmRawPacketEval pkt (SATCertificate.unary n ++ b0) then
+            bmSelfReduceLoop pkt n b0
+          else
+            match wordRestrictBody true cur with
+            | none => false
+            | some b1 => bmSelfReduceLoop pkt n b1
+
+/-- Raw-word downward self-reduction verifier guided by raw circuit packet `pkt`. -/
+def bmSelfReduceEval (pkt f_raw : Word) : Bool :=
+  match SATCertificate.parseUnary f_raw with
+  | none => false
+  | some (n, body) => bmSelfReduceLoop pkt n body
+
+/-- Single-word packet encoding `(cPkt, f_raw)` for `bmSelfReduceEval`. -/
+def bmSelfReduceEvalPacket (pkt : Word) : Bool :=
+  match unpackPairProof pkt with
+  | none => false
+  | some (cPkt, f_raw) => bmSelfReduceEval cPkt f_raw
+
+private def bmSelfReduceWitness (pkt : Word) : Nat → Word → Word
+  | 0, _ => []
+  | n + 1, cur =>
+      match wordRestrictBody false cur with
+      | none => []
+      | some b0 =>
+          if bmRawPacketEval pkt (SATCertificate.unary n ++ b0) then
+            false :: bmSelfReduceWitness pkt n b0
+          else
+            match wordRestrictBody true cur with
+            | none => []
+            | some b1 => true :: bmSelfReduceWitness pkt n b1
+
+private theorem bmSelfReduceLoop_eq_evalRaw (pkt : Word) :
+    ∀ (n : Nat) (cur : Word),
+      bmSelfReduceLoop pkt n cur = true →
+        bmEvalRawLoop n (bmSelfReduceWitness pkt n cur) cur = true := by
+  intro n; induction n with
+  | zero => intro cur h; exact h
+  | succ n ih =>
+      intro cur h
+      simp only [bmSelfReduceLoop] at h
+      cases h0 : wordRestrictBody false cur with
+      | none => simp [h0] at h
+      | some b0 =>
+          simp only [h0] at h
+          cases hq : bmRawPacketEval pkt (SATCertificate.unary n ++ b0) with
+          | true =>
+              simp only [hq, ↓reduceIte] at h
+              simp only [bmSelfReduceWitness, h0, hq, ↓reduceIte, bmEvalRawLoop]
+              exact ih b0 h
+          | false =>
+              simp only [hq, Bool.false_eq_true, ↓reduceIte] at h
+              cases h1 : wordRestrictBody true cur with
+              | none => simp [h1] at h
+              | some b1 =>
+                  simp only [h1] at h
+                  simp only [bmSelfReduceWitness, h0, hq, Bool.false_eq_true, ↓reduceIte,
+                    h1, bmEvalRawLoop]
+                  exact ih b1 h
+
+/-- **Unconditional Raw Soundness of `bmSelfReduceEval`:** For *any* raw packet `pkt` and *any*
+raw bitstring `f_raw`, if `bmSelfReduceEval pkt f_raw = true`, then `f_raw` is the canonical
+encoding of a satisfiable formula `ψ` (so `SATCertificate.satWord f_raw = true`). -/
+theorem bmSelfReduceEval_sound_raw (pkt f_raw : Word) (h : bmSelfReduceEval pkt f_raw = true) :
+    ∃ (n : Nat) (ψ : FiniteSearch.Formula n),
+      f_raw = SATCertificate.encodeFormula ψ ∧ FiniteSearch.Satisfiable ψ := by
+  unfold bmSelfReduceEval at h
+  cases hp : SATCertificate.parseUnary f_raw with
+  | none => simp [hp] at h
+  | some nb =>
+      rcases nb with ⟨n, body⟩
+      simp only [hp] at h
+      have hraw : bmEvalRawFormula f_raw (bmSelfReduceWitness pkt n body) = true := by
+        simp only [bmEvalRawFormula, hp]
+        exact bmSelfReduceLoop_eq_evalRaw pkt n body h
+      obtain ⟨m, ψ, hf, hev⟩ := bmEvalRawFormula_eq_true_imp_exists hraw
+      exact ⟨m, ψ, hf, _, hev⟩
+
+/-- **Unconditional Soundness of `bmSelfReduceEval` on Encoded Formulas:** For *any* raw circuit
+packet `pkt` and any formula `f`, `bmSelfReduceEval pkt (encodeFormula f) = true` implies
+`FiniteSearch.Satisfiable f`. -/
+theorem bmSelfReduceEval_sound (pkt : Word) {n : Nat} (f : FiniteSearch.Formula n)
+    (h : bmSelfReduceEval pkt (SATCertificate.encodeFormula f) = true) :
+    FiniteSearch.Satisfiable f := by
+  unfold bmSelfReduceEval SATCertificate.encodeFormula at h
+  rw [SATCertificate.parseUnary_append] at h
+  have hraw : bmEvalRawFormula (SATCertificate.encodeFormula f)
+      (bmSelfReduceWitness pkt n (SATCertificate.encodeBody f)) = true := by
+    simp only [bmEvalRawFormula, SATCertificate.encodeFormula, SATCertificate.parseUnary_append]
+    exact bmSelfReduceLoop_eq_evalRaw pkt n (SATCertificate.encodeBody f) h
+  rw [bmEvalRawFormula_encodeFormula] at hraw
+  exact ⟨_, hraw⟩
+
+/-- **Completeness of `bmSelfReduceEval`:** If `Cs` solves `SATCertificate.satWord` at every
+slice `l < |encodeFormula f|` and `f` is satisfiable, then `bmSelfReduceEval` guided by
+`encodeCircuitPacket Cs` accepts `encodeFormula f`. -/
+theorem bmSelfReduceEval_complete (Cs : List OracleCircuit.Circuit) {n : Nat}
+    (f : FiniteSearch.Formula n)
+    (hCs : ∀ l : Nat, l < (SATCertificate.encodeFormula f).length →
+      ∃ C, Cs[l]? = some C ∧ ConstructiveKarpLipton.ComputesSlice C SATCertificate.satWord l)
+    (hf : FiniteSearch.Satisfiable f) :
+    bmSelfReduceEval (ConstructiveKarpLipton.encodeCircuitPacket Cs)
+      (SATCertificate.encodeFormula f) = true := by
+  have hloop : ∀ (m : Nat) (g : FiniteSearch.Formula m),
+      (∀ l : Nat, l < (SATCertificate.encodeFormula g).length →
+        ∃ C, Cs[l]? = some C ∧ ConstructiveKarpLipton.ComputesSlice C SATCertificate.satWord l) →
+      FiniteSearch.sat g = true →
+      bmSelfReduceLoop (ConstructiveKarpLipton.encodeCircuitPacket Cs) m
+        (SATCertificate.encodeBody g) = true := by
+    intro m; induction m with
+    | zero =>
+        intro g _ hsat
+        simp only [bmSelfReduceLoop, evalFormula0Body_encodeBody]
+        exact hsat
+    | succ m ih =>
+        intro g hC hsat
+        have hwr0 : wordRestrictBody false (SATCertificate.encodeBody g) =
+            some (SATCertificate.encodeBody (g.restrict false)) := by
+          simpa [wordRestrictBody] using wordRestrictBody_encodeBody g false []
+        have hwr1 : wordRestrictBody true (SATCertificate.encodeBody g) =
+            some (SATCertificate.encodeBody (g.restrict true)) := by
+          simpa [wordRestrictBody] using wordRestrictBody_encodeBody g true []
+        have hlt0 := SATCertificate.encodeFormula_restrict_length_lt g false
+        have hlt1 := SATCertificate.encodeFormula_restrict_length_lt g true
+        let w0 := SATCertificate.encodeFormula (g.restrict false)
+        obtain ⟨C0, hget0, hwf0, _, hev0⟩ := hC w0.length hlt0
+        have hw0_lt : w0.length < Cs.length := by
+          by_cases h : w0.length < Cs.length
+          · exact h
+          · simp [List.getElem?_eq_none (Nat.le_of_not_lt h)] at hget0
+        have hCs0 : Cs[w0.length] = C0 := by
+          rw [List.getElem?_eq_getElem hw0_lt] at hget0; exact Option.some.inj hget0
+        have hq : bmRawPacketEval (ConstructiveKarpLipton.encodeCircuitPacket Cs) w0 =
+            FiniteSearch.sat (g.restrict false) := by
+          rw [bmRawPacketEval_encodeCircuitPacket Cs w0 hw0_lt (hCs0 ▸ hwf0), hCs0,
+            hev0 w0 rfl, SATCertificate.satWord_encodeFormula]
+        simp only [bmSelfReduceLoop, hwr0]
+        change (if bmRawPacketEval (ConstructiveKarpLipton.encodeCircuitPacket Cs) w0 = true then
+          bmSelfReduceLoop (ConstructiveKarpLipton.encodeCircuitPacket Cs) m
+            (SATCertificate.encodeBody (g.restrict false))
+          else match wordRestrictBody true (SATCertificate.encodeBody g) with
+            | none => false
+            | some b1 => bmSelfReduceLoop (ConstructiveKarpLipton.encodeCircuitPacket Cs) m b1) = true
+        rw [hq]
+        cases hs0 : FiniteSearch.sat (g.restrict false) with
+        | true =>
+            simp only [↓reduceIte]
+            exact ih (g.restrict false) (fun l hl => hC l (Nat.lt_trans hl hlt0)) hs0
+        | false =>
+            have hs1 : FiniteSearch.sat (g.restrict true) = true := by
+              simpa only [FiniteSearch.sat, hs0, Bool.false_or] using hsat
+            simp only [Bool.false_eq_true, ↓reduceIte, hwr1]
+            exact ih (g.restrict true) (fun l hl => hC l (Nat.lt_trans hl hlt1)) hs1
+  unfold bmSelfReduceEval SATCertificate.encodeFormula
+  rw [SATCertificate.parseUnary_append]
+  exact hloop n f hCs ((FiniteSearch.sat_iff_satisfiable f).mpr hf)
+
+private def bmSelfReduceStep (pkt : Word) : Nat → Word → Option Word
+  | 0, cur => some cur
+  | n + 1, cur =>
+      match wordRestrictBody false cur with
+      | none => none
+      | some b0 =>
+          if bmRawPacketEval pkt (SATCertificate.unary n ++ b0) then
+            bmSelfReduceStep pkt n b0
+          else
+            match wordRestrictBody true cur with
+            | none => none
+            | some b1 => bmSelfReduceStep pkt n b1
+
+private theorem bmSelfReduceLoop_eq_step (pkt : Word) (n : Nat) (cur : Word) :
+    bmSelfReduceLoop pkt n cur =
+      match bmSelfReduceStep pkt n cur with
+      | none => false
+      | some curEnd => evalFormula0Body curEnd := by
+  induction n generalizing cur with
+  | zero => rfl
+  | succ n ih =>
+      simp only [bmSelfReduceLoop, bmSelfReduceStep]
+      cases wordRestrictBody false cur with
+      | none => rfl
+      | some b0 =>
+          by_cases hq : bmRawPacketEval pkt (SATCertificate.unary n ++ b0) = true
+          · simp only [hq, ↓reduceIte]; exact ih b0
+          · simp only [hq]
+            cases wordRestrictBody true cur with
+            | none => rfl
+            | some b1 => exact ih b1
+
+private theorem bmSelfReduceStep_length_le (pkt : Word) (n : Nat) (cur curEnd : Word)
+    (h : bmSelfReduceStep pkt n cur = some curEnd) : curEnd.length ≤ cur.length := by
+  induction n generalizing cur with
+  | zero => cases h; exact le_rfl
+  | succ n ih =>
+      simp only [bmSelfReduceStep] at h
+      cases h0 : wordRestrictBody false cur with
+      | none => simp [h0] at h
+      | some b0 =>
+          simp only [h0] at h
+          by_cases hq : bmRawPacketEval pkt (SATCertificate.unary n ++ b0) = true
+          · simp only [hq, ↓reduceIte] at h
+            exact le_trans (ih b0 h) (wordRestrictBody_length_le false cur b0 h0)
+          · simp only [hq] at h
+            cases h1 : wordRestrictBody true cur with
+            | none => simp [h1] at h
+            | some b1 =>
+                simp only [h1] at h
+                exact le_trans (ih b1 h) (wordRestrictBody_length_le true cur b1 h1)
+
+/-- Writing to a register above `10` preserves emptiness of registers `0..10`. -/
+private theorem sbUpd_gt10 {k : Nat} {s : SBState k} {r : Fin k} {v : Word}
+    (hr : 10 < r.val) (hlo : ∀ i : Fin k, i.val ≤ 10 → s i = []) :
+    ∀ i : Fin k, i.val ≤ 10 → sbUpd s r v i = [] := fun i hi => by
+  rw [sbUpd_ne _ (fun h => by subst h; omega)]; exact hlo i hi
+
+/-- Writing to register `0` or above `10` preserves emptiness of registers `1..10`. -/
+private theorem sbUpd_lo1 {k : Nat} {s : SBState k} {r : Fin k} {v : Word}
+    (hr : r.val = 0 ∨ 10 < r.val) (hlo : ∀ i : Fin k, 1 ≤ i.val → i.val ≤ 10 → s i = []) :
+    ∀ i : Fin k, 1 ≤ i.val → i.val ≤ 10 → sbUpd s r v i = [] := fun i h1 h10 => by
+  rw [sbUpd_ne _ (fun h => by subst h; rcases hr with h0 | hgt <;> omega)]; exact hlo i h1 h10
+
+/-- Clearing register `0` of `(fun j => if j.val = 0 then x else [])` makes `0..10` empty. -/
+private theorem sbInit0_lo {k : Nat} (hk : 0 < k) (x : Word) :
+    ∀ i : Fin k, i.val ≤ 10 →
+      sbUpd (fun j : Fin k => if j.val = 0 then x else []) ⟨0, hk⟩ [] i = [] := by
+  intro i _; dsimp only [sbUpd]
+  by_cases h0 : i = ⟨0, hk⟩
+  · simp [h0]
+  · have hv : i.val ≠ 0 := fun h => h0 (Fin.ext h)
+    simp [h0, hv]
+
+/-- Writing two registers above `10` preserves emptiness of registers `0..10`. -/
+private theorem sbUpd2_gt10 {k : Nat} {s : SBState k} {a b : Fin k} {va vb : Word}
+    (hlo : ∀ i : Fin k, i.val ≤ 10 → s i = [])
+    (ha : 10 < a.val := by decide) (hb : 10 < b.val := by decide) :
+    ∀ i : Fin k, i.val ≤ 10 → sbUpd (sbUpd s a va) b vb i = [] :=
+  sbUpd_gt10 hb (sbUpd_gt10 ha hlo)
+
+/-- Writing three registers above `10` preserves emptiness of registers `0..10`. -/
+private theorem sbUpd3_gt10 {k : Nat} {s : SBState k} {a b c : Fin k} {va vb vc : Word}
+    (hlo : ∀ i : Fin k, i.val ≤ 10 → s i = [])
+    (ha : 10 < a.val := by decide) (hb : 10 < b.val := by decide)
+    (hc : 10 < c.val := by decide) :
+    ∀ i : Fin k, i.val ≤ 10 → sbUpd (sbUpd (sbUpd s a va) b vb) c vc i = [] :=
+  sbUpd_gt10 hc (sbUpd2_gt10 hlo ha hb)
+
+/-- Writing register `0` preserves emptiness of registers `1..10`. -/
+private theorem sbUpd0_lo1 {k : Nat} (hk : 0 < k) {s : SBState k} (v : Word)
+    (hlo : ∀ i : Fin k, i.val ≤ 10 → s i = []) :
+    ∀ i : Fin k, 1 ≤ i.val → i.val ≤ 10 → sbUpd s ⟨0, hk⟩ v i = [] :=
+  sbUpd_lo1 (Or.inl rfl) (fun i _ h10 => hlo i h10)
+
+/-- Simplifies the XOR output convention of `sb_cleanSim` with `target = false` on `some b`. -/
+private theorem sim_xor_false (b : Bool) : ((some b == some true) ^^ false) = b := by
+  cases b <;> rfl
+
+/-- Simplifies the XOR output convention of `sb_cleanSim` with `target = false` on any `Option Bool`. -/
+private theorem opt_xor_false (o : Option Bool) :
+    ((o == some true) ^^ false) = (o == some true) := by
+  cases o <;> simp
+
+/-- Monotonicity helper for `cleanSimConst * U ^ (k0 + 1) ≤ cleanSimConst * A ^ K * P ^ K`. -/
+private theorem cleanSim_pow_le {c0 k0 K A P U : Nat} (hk : k0 + 1 ≤ K) (hU : 1 ≤ U)
+    (hu : U ≤ A * P) : c0 * U ^ (k0 + 1) ≤ c0 * A ^ K * P ^ K := by
+  have h1 := le_trans (Nat.pow_le_pow_right hU hk) (Nat.pow_le_pow_left hu K)
+  rw [Nat.mul_pow] at h1
+  have h2 := Nat.mul_le_mul_left c0 h1
+  rwa [← Nat.mul_assoc] at h2
+
+/-- Shorthand for `@sb_unpackPair_none` immediately followed by `sbRet 0` on the none branch. -/
+private theorem sb_unpN0 {k : Nat} (rIn rA rB rS : Fin k) (w : Word) (st : SBState k)
+    (b0 : StackBlock k 2) {B : Nat} (hIn : st rIn = w) (hA : st rA = []) (hB : st rB = [])
+    (hS : st rS = []) (hnone : unpackPairProof w = none) (hB_ge : 6 * w.length + 10 + 1 ≤ B)
+    (h1 : rIn ≠ rA := by decide) (h2 : rIn ≠ rB := by decide) (h3 : rIn ≠ rS := by decide)
+    (h4 : rA ≠ rB := by decide) (h5 : rA ≠ rS := by decide) (h6 : rB ≠ rS := by decide) :
+    ∃ sEnd, SB (sbSeq2 (sbUnpackPair k rIn rA rB rS) b0 (sbRet 0)) st 0 sEnd B :=
+  let ⟨s', e, _⟩ := @sb_unpackPair_none k rIn rA rB rS h1 h2 h3 h4 h5 h6 w st hIn hA hB hS hnone
+  ⟨s', sb_weaken (sb_seq2_1 e (sb_ret (0 : Fin 2) s')) hB_ge⟩
+
+/-- Shorthand for `@sb_unpackPair_some` with concrete register disequalities discharged by `decide`. -/
+private theorem sb_unpS {k : Nat} (rIn rA rB rS : Fin k) (a b : Word) (st : SBState k)
+    (hIn : st rIn = pairProof a b) (hA : st rA = []) (hB : st rB = []) (hS : st rS = [])
+    (h1 : rIn ≠ rA := by decide) (h2 : rIn ≠ rB := by decide) (h3 : rIn ≠ rS := by decide)
+    (h4 : rA ≠ rB := by decide) (h5 : rA ≠ rS := by decide) (h6 : rB ≠ rS := by decide) :
+    SB (sbUnpackPair k rIn rA rB rS) st 0 (sbUpd (sbUpd (sbUpd st rIn []) rA a) rB b)
+      (6 * (pairProof a b).length + 10) :=
+  @sb_unpackPair_some k rIn rA rB rS h1 h2 h3 h4 h5 h6 a b st hIn hA hB hS
+
+/-- Shorthand for `@sb_packPair` with concrete register disequalities discharged by `decide`. -/
+private theorem sb_pk {k : Nat} (rA rB rOut rScr : Fin k) (st : SBState k) (hScr : st rScr = [])
+    (h1 : rA ≠ rOut := by decide) (h2 : rA ≠ rScr := by decide) (h3 : rB ≠ rOut := by decide)
+    (h4 : rB ≠ rScr := by decide) (h5 : rOut ≠ rScr := by decide) :
+    SB (sbPackPair k rA rB rOut rScr) st 0
+      (sbUpd st rOut (pairProof (st rA) (st rB) ++ st rOut))
+      (14 * (st rA).length + 7 * (st rB).length + 20) :=
+  @sb_packPair k rA rB rOut rScr h1 h2 h3 h4 h5 st hScr
+
+/-- Shorthand for `@sb_copyWord` with concrete register disequalities discharged by `decide`. -/
+private theorem sb_cp {k : Nat} (rSrc rDst rScr : Fin k) (st : SBState k) (hScr : st rScr = [])
+    (h1 : rSrc ≠ rDst := by decide) (h2 : rSrc ≠ rScr := by decide)
+    (h3 : rDst ≠ rScr := by decide) :
+    SB (sbCopyWord k rSrc rDst rScr) st 0 (sbUpd st rDst (st rSrc ++ st rDst))
+      (7 * (st rSrc).length + 5) :=
+  @sb_copyWord k rSrc rDst rScr h1 h2 h3 st hScr
+
+private def sbSRTakeTrue : StackBlock 20 2 :=
+  sbSeq2 (sbWordRestrictBody 20 true 12 14 16 17)
+    (sbSeq1 (.push 15 true) (sbRet 0))
+    (sbSeq1 (sbRevInto 20 14 16) (sbSeq1 (sbRevInto 20 16 12) (sbRet 1)))
+
+private def sbSRTakeFalse : StackBlock 20 2 :=
+  sbSeq1 (sbClear 20 12)
+    (sbSeq1 (sbRevInto 20 14 16) (sbSeq1 (sbRevInto 20 16 12) (sbRet 1)))
+
+private def sbSRBuildQuery : StackBlock 20 1 :=
+  sbSeq1 (sbCopyWord 20 14 16 17)
+    (sbSeq1 (.push 16 false)
+      (sbSeq1 (sbCopyWord 20 13 17 18) (sbRevInto 20 17 16)))
+
+private def sbSRRunQuery (p_ep : Program) (c_ep k_ep : Nat) : StackBlock 20 2 :=
+  sbSeq1 sbSRBuildQuery
+    (sbSeq1 (sbCopyWord 20 11 17 18)
+      (sbSeq1 (sbCopyWord 20 16 18 19)
+        (sbSeq2 (sbRawPacketLookup 20 17 18 19 1 2)
+          (sbSeq1 (sbClear 20 16) (sbSeq1 (sbClear 20 14) sbSRTakeTrue))
+          (sbSeq1 (sbPackPair 20 19 16 0 1)
+            (sbSeq1 (sbClear 20 19)
+              (sbSeq1 (sbClear 20 16)
+                (sbSeq2 (sbCleanSim p_ep c_ep k_ep 9 false)
+                  (sbSeq1 (sbClear 20 14) sbSRTakeTrue)
+                  sbSRTakeFalse)))))))
+
+private def sbSROneIter (p_ep : Program) (c_ep k_ep : Nat) : StackBlock 20 2 :=
+  sbSeq1 (sbCopyWord 20 12 16 17)
+    (sbSeq2 (sbWordRestrictBody 20 false 16 14 17 18)
+      (sbSeq1 (.push 15 true) (sbRet 0))
+      (sbSRRunQuery p_ep c_ep k_ep))
+
+private def sbSelfReduceEval (p_ep : Program) (c_ep k_ep : Nat) : StackBlock 20 2 :=
+  sbSeq2 (sbUnpackPair 20 0 11 12 16)
+    (sbSeq2 (sbParseUnary 20 12 13 16)
+      (sbSeq1 (.loop (sbIfPop 13 (sbRet 0) (sbSROneIter p_ep c_ep k_ep) (sbSROneIter p_ep c_ep k_ep)))
+        (sbIfPop 15 (sbEvalFormula0 20 12 16 17 18) (sbRet 0) (sbRet 0)))
+      (sbRet 0))
+    (sbRet 0)
+
+private theorem sb_srTakeTrue (s : SBState 20)
+    (h14 : s 14 = []) (h15 : s 15 = []) (h16 : s 16 = []) (h17 : s 17 = []) :
+    match wordRestrictBody true (s 12) with
+    | none => ∃ s', SB sbSRTakeTrue s 0 s' (14 * (s 12).length + 25) ∧ s' 15 = [true]
+    | some b1 => SB sbSRTakeTrue s 1 (sbUpd s 12 b1) (24 * (s 12).length + 35) ∧
+        b1.length ≤ (s 12).length := by
+  have eWr := @sb_wordRestrictBody 20 true 12 14 16 17
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s h14 h16 h17
+  cases hwr : wordRestrictBody true (s 12) with
+  | none =>
+      simp only [hwr] at eWr
+      let sU := sbUpd (sbUpd (sbUpd (sbUpd s 12 []) 14 []) 16 []) 17 []
+      have eP := sb_push (k := 20) 15 true sU
+      rw [show sU 15 = [] by simp [sU, sbUpd, h15]] at eP
+      exact ⟨sbUpd sU 15 [true],
+        sb_weaken (sb_seq2_0 eWr (sb_seq1 eP (sb_ret (0 : Fin 2) _))) (by omega),
+        sbUpd_self _ _ _⟩
+  | some b1 =>
+      simp only [hwr] at eWr
+      have hb1 := wordRestrictBody_length_le true (s 12) b1 hwr
+      let sU := sbUpd (sbUpd (sbUpd (sbUpd s 12 []) 14 b1) 16 []) 17 []
+      have eR1 := sb_revInto (by decide : (14 : Fin 20) ≠ 16) sU
+      rw [show sU 14 = b1 by simp [sU, sbUpd],
+        show sU 16 = [] by simp [sU, sbUpd], List.append_nil] at eR1
+      let sV := sbUpd (sbUpd sU 14 []) 16 b1.reverse
+      have eR2 := sb_revInto (by decide : (16 : Fin 20) ≠ 12) sV
+      rw [show sV 16 = b1.reverse from sbUpd_self _ _ _,
+        show sV 12 = [] by simp [sV, sU, sbUpd],
+        List.reverse_reverse, List.length_reverse, List.append_nil] at eR2
+      have hfin : sbUpd (sbUpd sV 16 []) 12 b1 = sbUpd s 12 b1 := by
+        funext r; dsimp only [sV, sU, sbUpd]
+        by_cases h12 : r = 12; · subst h12; simp
+        by_cases h16' : r = 16; · subst h16'; simp [h12, h16]
+        by_cases h14' : r = 14; · subst h14'; simp [h12, h16', h14]
+        by_cases h17' : r = 17; · subst h17'; simp [h12, h16', h14', h17]
+        simp [h12, h16', h14', h17']
+      rw [hfin] at eR2
+      exact ⟨sb_weaken (sb_seq2_1 eWr (sb_seq1 eR1 (sb_seq1 eR2 (sb_ret (1 : Fin 2) _)))) (by omega), hb1⟩
+
+private theorem sb_srTakeFalse (s : SBState 20) (b0 : Word)
+    (h14 : s 14 = b0) (h16 : s 16 = []) :
+    SB sbSRTakeFalse s 1 (sbUpd (sbUpd s 14 []) 12 b0) (2 * (s 12).length + 6 * b0.length + 12) := by
+  have eCl := sb_clear (k := 20) 12 s
+  let s1 := sbUpd s 12 []
+  have eR1 := sb_revInto (by decide : (14 : Fin 20) ≠ 16) s1
+  rw [show s1 14 = b0 by simp [s1, h14],
+    show s1 16 = [] by simp [s1, h16], List.append_nil] at eR1
+  let s2 := sbUpd (sbUpd s1 14 []) 16 b0.reverse
+  have eR2 := sb_revInto (by decide : (16 : Fin 20) ≠ 12) s2
+  rw [show s2 16 = b0.reverse from sbUpd_self _ _ _,
+    show s2 12 = [] by simp [s2, s1, sbUpd],
+    List.reverse_reverse, List.length_reverse, List.append_nil] at eR2
+  have hfin : sbUpd (sbUpd s2 16 []) 12 b0 = sbUpd (sbUpd s 14 []) 12 b0 := by
+    funext r; dsimp only [s2, s1, sbUpd]
+    by_cases h12 : r = 12; · subst h12; simp
+    by_cases h16' : r = 16; · subst h16'; simp [h12, h16]
+    by_cases h14' : r = 14; · subst h14'; simp [h12, h16']
+    simp [h12, h16', h14']
+  rw [hfin] at eR2
+  exact sb_weaken (sb_seq1 eCl (sb_seq1 eR1 (sb_seq1 eR2 (sb_ret (1 : Fin 2) _)))) (by omega)
+
+private theorem sb_srBuildQuery (s : SBState 20) (m : Nat) (b0 : Word)
+    (h13 : s 13 = List.replicate m true) (h14 : s 14 = b0)
+    (h16 : s 16 = []) (h17 : s 17 = []) (h18 : s 18 = []) :
+    SB sbSRBuildQuery s 0 (sbUpd s 16 (SATCertificate.unary m ++ b0))
+      (7 * b0.length + 10 * m + 16) := by
+  have e1 := sb_cp 14 16 17 s h17
+  rw [h14, h16, List.append_nil] at e1
+  let s1 := sbUpd s 16 b0
+  have e2 := sb_push (k := 20) 16 false s1
+  rw [show s1 16 = b0 from sbUpd_self _ _ _] at e2
+  let s2 := sbUpd s1 16 (false :: b0)
+  have e3 := sb_cp 13 17 18 s2 (by simp [s2, s1, sbUpd, h18])
+  rw [show s2 13 = List.replicate m true by simp [s2, s1, sbUpd, h13],
+    show s2 17 = [] by simp [s2, s1, sbUpd, h17],
+    List.length_replicate, List.append_nil] at e3
+  let s3 := sbUpd s2 17 (List.replicate m true)
+  have e4 := sb_revInto (by decide : (17 : Fin 20) ≠ 16) s3
+  rw [show s3 17 = List.replicate m true from sbUpd_self _ _ _,
+    show s3 16 = false :: b0 by simp [s3, s2, sbUpd],
+    List.reverse_replicate, List.length_replicate,
+    show List.replicate m true ++ false :: b0 = SATCertificate.unary m ++ b0 by
+      simp [SATCertificate.unary, List.append_assoc]] at e4
+  have hfin : sbUpd (sbUpd s3 17 []) 16 (SATCertificate.unary m ++ b0) =
+      sbUpd s 16 (SATCertificate.unary m ++ b0) := by
+    funext r; dsimp only [s3, s2, s1, sbUpd]
+    by_cases h16' : r = 16; · subst h16'; simp
+    by_cases h17' : r = 17; · subst h17'; simp [h16', h17]
+    simp [h16', h17']
+  rw [hfin] at e4
+  exact sb_weaken (sb_seq1 e1 (sb_seq1 e2 (sb_seq1 e3 e4))) (by omega)
+
+private theorem sb_srRunQuery {p_ep : Program} {c_ep k_ep : Nat}
+    (hp_ep : ∀ w : Word, bmEvaluate p_ep w (c_ep * (w.length + 2) ^ k_ep) = some (evalPurePacket w))
+    (cPkt cur b0 : Word) (m pktLen : Nat) (s : SBState 20)
+    (hcur : cur.length ≤ pktLen) (hb0 : b0.length ≤ cur.length)
+    (hbd : 2 * cPkt.length + m + 1 + b0.length ≤ pktLen)
+    (hlo : ∀ i : Fin 20, i.val ≤ 10 → s i = [])
+    (h11 : s 11 = cPkt) (h12 : s 12 = cur) (h13 : s 13 = List.replicate m true) (h14 : s 14 = b0)
+    (h15 : s 15 = []) (h16 : s 16 = []) (h17 : s 17 = []) (h18 : s 18 = []) (h19 : s 19 = []) :
+    let Bq := cleanSimConst p_ep c_ep k_ep * 3 ^ (k_ep + 1) * (pktLen + 2) ^ (k_ep + 1) +
+      850 * (pktLen + 2)
+    match (if bmRawPacketEval cPkt (SATCertificate.unary m ++ b0) = true then some b0
+           else wordRestrictBody true cur) with
+    | none => ∃ sEnd, SB (sbSRRunQuery p_ep c_ep k_ep) s 0 sEnd Bq ∧ sEnd 15 = [true]
+    | some nxt =>
+        SB (sbSRRunQuery p_ep c_ep k_ep) s 1 (sbUpd (sbUpd s 14 []) 12 nxt) Bq ∧
+          nxt.length ≤ cur.length := by
+  intro Bq
+  let w0 := SATCertificate.unary m ++ b0
+  have hw0_len : w0.length = m + 1 + b0.length := by simp [w0, SATCertificate.unary_length]
+  have eBQ := sb_srBuildQuery s m b0 h13 h14 h16 h17 h18
+  let sQ := sbUpd s 16 w0
+  have eCpP := sb_cp 11 17 18 sQ (by simp [sQ, h18])
+  rw [show sQ 11 = cPkt by simp [sQ, h11],
+    show sQ 17 = [] by simp [sQ, h17], List.append_nil] at eCpP
+  let sL1 := sbUpd sQ 17 cPkt
+  have eCpW := sb_cp 16 18 19 sL1 (by simp [sL1, sQ, sbUpd, h19])
+  rw [show sL1 16 = w0 by simp [sL1, sQ, sbUpd],
+    show sL1 18 = [] by simp [sL1, sQ, sbUpd, h18], List.append_nil] at eCpW
+  let sL2 := sbUpd sL1 18 w0
+  have hsL2_lo : ∀ i : Fin 20, i.val ≤ 10 → sL2 i = [] :=
+    sbUpd_gt10 (by decide) (sbUpd_gt10 (by decide) (sbUpd_gt10 (by decide) hlo))
+  have eLk := @sb_rawPacketLookup 20 17 18 19 1 2
+    (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide) (by decide) sL2
+    (by simp [sL2, sL1, sQ, sbUpd, h19]) (hsL2_lo 1 (by decide)) (hsL2_lo 2 (by decide))
+  rw [show sL2 17 = cPkt by simp [sL2, sL1, sbUpd],
+    show sL2 18 = w0 from sbUpd_self _ _ _] at eLk
+  have hsLk0_eq : sbUpd (sbUpd (sbUpd (sbUpd (sbUpd sL2 17 []) 18 []) 19 []) 1 []) 2 [] = sQ := by
+    funext r; dsimp only [sL2, sL1, sQ, sbUpd]
+    by_cases h2 : r = 2; · subst h2; simp [hlo 2 (by decide)]
+    by_cases h1 : r = 1; · subst h1; simp [h2, hlo 1 (by decide)]
+    by_cases h19' : r = 19; · subst h19'; simp [h2, h1, h19]
+    by_cases h18' : r = 18; · subst h18'; simp [h2, h1, h19', h18]
+    by_cases h17' : r = 17; · subst h17'; simp [h2, h1, h19', h18', h17]
+    simp [h2, h1, h19', h18', h17']
+  dsimp only at eLk; rw [hsLk0_eq] at eLk
+  have hpow1 : pktLen + 2 ≤ (pktLen + 2) ^ (k_ep + 1) := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ pktLen + 2) (by omega : 1 ≤ k_ep + 1)
+    rwa [Nat.pow_one] at this
+  have hTT : ∀ st0 : SBState 20, st0 12 = cur → st0 14 = b0 → st0 15 = [] → st0 16 = [] →
+      st0 17 = [] →
+      match wordRestrictBody true cur with
+      | none => ∃ sEnd, SB (sbSeq1 (sbClear 20 14) sbSRTakeTrue) st0 0 sEnd (500 * (pktLen + 2)) ∧
+          sEnd 15 = [true]
+      | some b1 => SB (sbSeq1 (sbClear 20 14) sbSRTakeTrue) st0 1
+          (sbUpd (sbUpd st0 14 []) 12 b1) (500 * (pktLen + 2)) ∧ b1.length ≤ cur.length := by
+    intro st0 h12t h14t h15t h16t h17t
+    have eCl14 := sb_clear (k := 20) 14 st0
+    rw [h14t] at eCl14
+    have hTT0 := sb_srTakeTrue (sbUpd st0 14 []) rfl (by simp [sbUpd, h15t])
+      (by simp [sbUpd, h16t]) (by simp [sbUpd, h17t])
+    rw [show (sbUpd st0 14 []) 12 = cur by simp [sbUpd, h12t]] at hTT0
+    cases hwr : wordRestrictBody true cur with
+    | none =>
+        simp only [hwr] at hTT0
+        obtain ⟨sEnd, eTT, h15E⟩ := hTT0
+        exact ⟨sEnd, sb_weaken (sb_seq1 eCl14 eTT) (by omega), h15E⟩
+    | some b1 =>
+        simp only [hwr] at hTT0
+        obtain ⟨eTT, hb1⟩ := hTT0
+        exact ⟨sb_weaken (sb_seq1 eCl14 eTT) (by omega), hb1⟩
+  cases hlk : bmRawPacketLookup cPkt w0.length with
+  | none =>
+      simp only [hlk] at eLk
+      have hrawF : bmRawPacketEval cPkt w0 = false := by simp [bmRawPacketEval, hlk]
+      simp only [show bmRawPacketEval cPkt (SATCertificate.unary m ++ b0) = false from hrawF,
+        Bool.false_eq_true, ↓reduceIte]
+      have eCl16 := sb_clear (k := 20) 16 sQ
+      rw [show sQ 16 = w0 from sbUpd_self _ _ _] at eCl16
+      have hfin : sbUpd (sbUpd sQ 16 []) 14 [] = sbUpd s 14 [] := by
+        funext r; dsimp only [sQ, sbUpd]
+        by_cases h14' : r = 14; · subst h14'; simp
+        by_cases h16' : r = 16; · subst h16'; simp [h14', h16]
+        simp [h14', h16']
+      have hTT0 := hTT (sbUpd sQ 16 []) (by simp [sQ, sbUpd, h12]) (by simp [sQ, sbUpd, h14])
+        (by simp [sQ, sbUpd, h15]) (sbUpd_self _ _ _) (by simp [sQ, sbUpd, h17])
+      have h0le : 0 ≤ cleanSimConst p_ep c_ep k_ep * 3 ^ (k_ep + 1) * (pktLen + 2) ^ (k_ep + 1) :=
+        Nat.zero_le _
+      cases hwr : wordRestrictBody true cur with
+      | none =>
+          simp only [hwr] at hTT0
+          obtain ⟨sEnd, eTT, h15E⟩ := hTT0
+          exact ⟨sEnd, sb_weaken (sb_seq1 eBQ (sb_seq1 eCpP (sb_seq1 eCpW
+            (sb_seq2_0 eLk (sb_seq1 eCl16 eTT))))) (by dsimp only [Bq]; omega), h15E⟩
+      | some b1 =>
+          simp only [hwr] at hTT0
+          obtain ⟨eTT, hb1⟩ := hTT0
+          rw [hfin] at eTT
+          exact ⟨sb_weaken (sb_seq1 eBQ (sb_seq1 eCpP (sb_seq1 eCpW
+            (sb_seq2_0 eLk (sb_seq1 eCl16 eTT))))) (by dsimp only [Bq]; omega), hb1⟩
+  | some cWord =>
+      simp only [hlk] at eLk
+      have hcW_le := bmRawPacketLookup_length_le hlk
+      let sLk1 := sbUpd sQ 19 cWord
+      have ePk := sb_pk 19 16 0 1 sLk1 (by simp [sLk1, sQ, sbUpd, hlo 1 (by decide)])
+      rw [show sLk1 19 = cWord from sbUpd_self _ _ _,
+        show sLk1 16 = w0 by simp [sLk1, sQ, sbUpd],
+        show sLk1 0 = [] by simp [sLk1, sQ, sbUpd, hlo 0 (by decide)], List.append_nil] at ePk
+      let pktEP := pairProof cWord w0
+      let sP1 := sbUpd sLk1 0 pktEP
+      have eCl19 := sb_clear (k := 20) 19 sP1
+      rw [show sP1 19 = cWord by simp [sP1, sLk1, sbUpd]] at eCl19
+      let sP2 := sbUpd sP1 19 []
+      have eCl16 := sb_clear (k := 20) 16 sP2
+      rw [show sP2 16 = w0 by simp [sP2, sP1, sLk1, sQ, sbUpd]] at eCl16
+      let sP3 := sbUpd sP2 16 []
+      have hsP3_lo1 : ∀ i : Fin 20, 1 ≤ i.val → i.val ≤ 10 → sP3 i = [] :=
+        sbUpd_lo1 (Or.inr (by decide)) (sbUpd_lo1 (Or.inr (by decide))
+          (sbUpd_lo1 (Or.inl rfl) (sbUpd_lo1 (Or.inr (by decide))
+            (sbUpd_lo1 (Or.inr (by decide)) (fun i _ => hlo i)))))
+      have eSim := @sb_cleanSim p_ep c_ep k_ep 9 false pktEP sP3
+        (by simp [sP3, sP2, sP1, sbUpd]) hsP3_lo1
+      dsimp only at eSim
+      rw [hp_ep pktEP, sim_xor_false] at eSim
+      have hsSim_eq : (fun i : Fin 20 => if i.val ≤ 10 then [] else sP3 i) = s := by
+        funext r; by_cases hr : r.val ≤ 10
+        · simp [hr, hlo r hr]
+        · simp only [hr, ↓reduceIte]; dsimp only [sP3, sP2, sP1, sLk1, sQ, sbUpd]
+          by_cases h16' : r = 16; · subst h16'; simp [h16]
+          by_cases h19' : r = 19; · subst h19'; simp [h16', h19]
+          have h0' : r ≠ 0 := fun h => hr (by subst h; decide)
+          simp [h16', h19', h0']
+      rw [hsSim_eq] at eSim
+      have hpktEP_le : pktEP.length + 2 ≤ 3 * (pktLen + 2) := by
+        have : pktEP.length = 2 * cWord.length + w0.length + 1 := by
+          simp [pktEP, pairProof, SATCertificate.unary_length]; omega
+        omega
+      have hsim_bd := cleanSim_pow_le (c0 := cleanSimConst p_ep c_ep k_ep)
+        (le_refl (k_ep + 1)) (by omega) hpktEP_le
+      have eSim' := sb_weaken eSim hsim_bd
+      have hrawEq : bmRawPacketEval cPkt (SATCertificate.unary m ++ b0) = evalPurePacket pktEP := by
+        dsimp only [bmRawPacketEval]
+        rw [show (SATCertificate.unary m ++ b0).length = w0.length from rfl, hlk]; rfl
+      rw [hrawEq]
+      cases hevB : evalPurePacket pktEP with
+      | false =>
+          simp only [hevB, Bool.false_eq_true, ↓reduceIte] at eSim' ⊢
+          have hTT0 := hTT s h12 h14 h15 h16 h17
+          cases hwr : wordRestrictBody true cur with
+          | none =>
+              simp only [hwr] at hTT0
+              obtain ⟨sEnd, eTT, h15E⟩ := hTT0
+              exact ⟨sEnd, sb_weaken (sb_seq1 eBQ (sb_seq1 eCpP (sb_seq1 eCpW (sb_seq2_1 eLk
+                (sb_seq1 ePk (sb_seq1 eCl19 (sb_seq1 eCl16 (sb_seq2_0 eSim' eTT))))))))
+                (by dsimp only [Bq]; omega), h15E⟩
+          | some b1 =>
+              simp only [hwr] at hTT0
+              obtain ⟨eTT, hb1⟩ := hTT0
+              exact ⟨sb_weaken (sb_seq1 eBQ (sb_seq1 eCpP (sb_seq1 eCpW (sb_seq2_1 eLk
+                (sb_seq1 ePk (sb_seq1 eCl19 (sb_seq1 eCl16 (sb_seq2_0 eSim' eTT))))))))
+                (by dsimp only [Bq]; omega), hb1⟩
+      | true =>
+          simp only [hevB, ↓reduceIte] at eSim' ⊢
+          have eTF := sb_srTakeFalse s b0 h14 h16
+          rw [h12] at eTF
+          exact ⟨sb_weaken (sb_seq1 eBQ (sb_seq1 eCpP (sb_seq1 eCpW (sb_seq2_1 eLk
+            (sb_seq1 ePk (sb_seq1 eCl19 (sb_seq1 eCl16 (sb_seq2_1 eSim' eTF))))))))
+            (by dsimp only [Bq]; omega), hb0⟩
+
+private theorem sb_srOneIter {p_ep : Program} {c_ep k_ep : Nat}
+    (hp_ep : ∀ w : Word, bmEvaluate p_ep w (c_ep * (w.length + 2) ^ k_ep) = some (evalPurePacket w))
+    (cPkt cur : Word) (m pktLen : Nat) (s : SBState 20)
+    (hcur : cur.length ≤ pktLen) (hbd : 2 * cPkt.length + m + 1 + cur.length ≤ pktLen)
+    (hlo : ∀ i : Fin 20, i.val ≤ 10 → s i = [])
+    (h11 : s 11 = cPkt) (h12 : s 12 = cur) (h13 : s 13 = List.replicate m true)
+    (h14 : s 14 = []) (h15 : s 15 = []) (h16 : s 16 = [])
+    (h17 : s 17 = []) (h18 : s 18 = []) (h19 : s 19 = []) :
+    let Bstep := (cleanSimConst p_ep c_ep k_ep * 3 ^ (k_ep + 1) + 900) * (pktLen + 2) ^ (k_ep + 1)
+    match (match wordRestrictBody false cur with
+           | none => none
+           | some b0 =>
+               if bmRawPacketEval cPkt (SATCertificate.unary m ++ b0) = true then some b0
+               else wordRestrictBody true cur) with
+    | none => ∃ sEnd, SB (sbSROneIter p_ep c_ep k_ep) s 0 sEnd (Bstep - 1) ∧ sEnd 15 = [true]
+    | some nxt => SB (sbSROneIter p_ep c_ep k_ep) s 1 (sbUpd s 12 nxt) (Bstep - 1) ∧
+        nxt.length ≤ cur.length := by
+  intro Bstep
+  have hpow1 : pktLen + 2 ≤ (pktLen + 2) ^ (k_ep + 1) := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ pktLen + 2) (by omega : 1 ≤ k_ep + 1)
+    rwa [Nat.pow_one] at this
+  have hBstep_eq : Bstep =
+      cleanSimConst p_ep c_ep k_ep * 3 ^ (k_ep + 1) * (pktLen + 2) ^ (k_ep + 1) +
+        900 * (pktLen + 2) ^ (k_ep + 1) := by
+    dsimp only [Bstep]; rw [Nat.add_mul]
+  have eCp := sb_cp 12 16 17 s h17
+  rw [h12, h16, List.append_nil] at eCp
+  let sB := sbUpd s 16 cur
+  have eWr0 := @sb_wordRestrictBody 20 false 16 14 17 18
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) sB
+    (by simp [sB, h14]) (by simp [sB, h17]) (by simp [sB, h18])
+  rw [show sB 16 = cur from sbUpd_self _ _ _] at eWr0
+  cases hwr0 : wordRestrictBody false cur with
+  | none =>
+      simp only [hwr0] at eWr0
+      let sC := sbUpd (sbUpd (sbUpd (sbUpd sB 16 []) 14 []) 17 []) 18 []
+      have eP := sb_push (k := 20) 15 true sC
+      rw [show sC 15 = [] by simp [sC, sB, sbUpd, h15]] at eP
+      have h0le : 0 ≤ cleanSimConst p_ep c_ep k_ep * 3 ^ (k_ep + 1) * (pktLen + 2) ^ (k_ep + 1) :=
+        Nat.zero_le _
+      exact ⟨sbUpd sC 15 [true],
+        sb_weaken (sb_seq1 eCp (sb_seq2_0 eWr0 (sb_seq1 eP (sb_ret (0 : Fin 2) _)))) (by omega),
+        sbUpd_self _ _ _⟩
+  | some b0 =>
+      simp only [hwr0] at eWr0
+      have hb0 := wordRestrictBody_length_le false cur b0 hwr0
+      have hsC_eq : sbUpd (sbUpd (sbUpd (sbUpd sB 16 []) 14 b0) 17 []) 18 [] = sbUpd s 14 b0 := by
+        funext r; dsimp only [sB, sbUpd]
+        by_cases h18' : r = 18; · subst h18'; simp [h18]
+        by_cases h17' : r = 17; · subst h17'; simp [h18', h17]
+        by_cases h14' : r = 14; · subst h14'; simp [h18', h17']
+        by_cases h16' : r = 16; · subst h16'; simp [h18', h17', h14', h16]
+        simp [h18', h17', h14', h16']
+      rw [hsC_eq] at eWr0
+      have hRQ := sb_srRunQuery hp_ep cPkt cur b0 m pktLen (sbUpd s 14 b0) hcur hb0 (by omega)
+        (sbUpd_gt10 (by decide) hlo) (by simp [sbUpd, h11]) (by simp [sbUpd, h12])
+        (by simp [sbUpd, h13]) (sbUpd_self _ _ _) (by simp [sbUpd, h15]) (by simp [sbUpd, h16])
+        (by simp [sbUpd, h17]) (by simp [sbUpd, h18]) (by simp [sbUpd, h19])
+      dsimp only
+      cases hres : (if bmRawPacketEval cPkt (SATCertificate.unary m ++ b0) = true then some b0
+          else wordRestrictBody true cur) with
+      | none =>
+          simp only [hres] at hRQ
+          obtain ⟨sEnd, eRQ, h15E⟩ := hRQ
+          exact ⟨sEnd, sb_weaken (sb_seq1 eCp (sb_seq2_1 eWr0 eRQ)) (by omega), h15E⟩
+      | some nxt =>
+          simp only [hres] at hRQ
+          obtain ⟨eRQ, hnxt⟩ := hRQ
+          rw [show sbUpd (sbUpd (sbUpd s 14 b0) 14 []) 12 nxt = sbUpd s 12 nxt by
+            funext r; dsimp only [sbUpd]; split_ifs with h12' h14' <;> simp_all] at eRQ
+          exact ⟨sb_weaken (sb_seq1 eCp (sb_seq2_1 eWr0 eRQ)) (by omega), hnxt⟩
+
+/-- Clocked uniform decidability of `bmSelfReduceEvalPacket` in `InBM_P` (`[propext, Quot.sound]`). -/
+theorem bmSelfReduceEval_inBM_P : InBM_P bmSelfReduceEvalPacket := by
+  obtain ⟨p_ep, c_ep, k_ep, hp_ep⟩ := evalPure_inBM_P
+  let Csim := cleanSimConst p_ep c_ep k_ep
+  let Citer := Csim * 3 ^ (k_ep + 1) + 900
+  let Ctot := Citer + 200
+  have hp : ∃ (p : Program) (ct kt : Nat),
+      ∀ pkt : Word,
+        bmEvaluate p pkt (ct * (pkt.length + 2) ^ kt) = some (bmSelfReduceEvalPacket pkt) := by
+    refine sb_poly (by omega : 0 < 20) (sbSelfReduceEval p_ep c_ep k_ep)
+      bmSelfReduceEvalPacket Ctot (k_ep + 2) fun pkt => ?_
+    let st0 : SBState 20 := fun i => if i.val = 0 then pkt else []
+    have hst0 : ∀ i : Fin 20, i.val ≠ 0 → st0 i = [] := fun i hi => by
+      dsimp only [st0]; exact ite_eq_right_iff.mpr fun h => absurd h hi
+    have hpow_ge : pkt.length + 2 ≤ (pkt.length + 2) ^ (k_ep + 1) := by
+      have := Nat.pow_le_pow_right (by omega : 1 ≤ pkt.length + 2) (by omega : 1 ≤ k_ep + 1)
+      rwa [Nat.pow_one] at this
+    have hpow_ge2 : pkt.length + 2 ≤ (pkt.length + 2) ^ (k_ep + 2) :=
+      le_trans hpow_ge (Nat.pow_le_pow_right (by omega) (by omega))
+    have hpow_step : (pkt.length + 2) * (pkt.length + 2) ^ (k_ep + 1) =
+        (pkt.length + 2) ^ (k_ep + 2) := by rw [Nat.mul_comm, ← Nat.pow_succ]
+    cases hunp : unpackPairProof pkt with
+    | none =>
+        simp only [bmSelfReduceEvalPacket, hunp, Bool.false_eq_true, ↓reduceIte]
+        have h1 : 6 * pkt.length + 20 ≤ 200 * (pkt.length + 2) ^ (k_ep + 2) :=
+          le_trans (by omega) (Nat.mul_le_mul_left 200 hpow_ge2)
+        have h2 : 200 * (pkt.length + 2) ^ (k_ep + 2) ≤ Ctot * (pkt.length + 2) ^ (k_ep + 2) :=
+          Nat.mul_le_mul_right _ (by dsimp only [Ctot]; omega)
+        exact sb_unpN0 0 11 12 16 pkt st0 _ rfl (hst0 11 (by decide))
+          (hst0 12 (by decide)) (hst0 16 (by decide)) hunp (by omega)
+    | some pf =>
+        rcases pf with ⟨cPkt, f_raw⟩
+        have hpkt_eq : pkt = pairProof cPkt f_raw := unpackPairProof_sound hunp
+        have hlen_pkt : pkt.length = 2 * cPkt.length + f_raw.length + 1 := by
+          rw [hpkt_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+        simp only [bmSelfReduceEvalPacket, hunp, bmSelfReduceEval]
+        have eUnp := sb_unpS 0 11 12 16 cPkt f_raw st0 hpkt_eq
+          (hst0 11 (by decide)) (hst0 12 (by decide)) (hst0 16 (by decide))
+        rw [← hpkt_eq] at eUnp
+        let s1 := sbUpd (sbUpd (sbUpd st0 0 []) 11 cPkt) 12 f_raw
+        cases hpu : SATCertificate.parseUnary f_raw with
+        | none =>
+            simp only [Bool.false_eq_true, ↓reduceIte]
+            obtain ⟨s2, ep, _⟩ := @sb_parseUnary_none 20 12 13 16 (by decide) (by decide) (by decide)
+              s1 (by simp only [s1, sbUpd_self]; exact hpu) (by simp [s1, hst0 16 (by decide)])
+            rw [show s1 12 = f_raw by simp [s1]] at ep
+            refine ⟨s2, sb_weaken (sb_seq2_0 eUnp (sb_seq2_1 ep (sb_ret (0 : Fin 2) s2))) ?_⟩
+            have h1 : 6 * pkt.length + 10 + (4 * f_raw.length + 5 + 1) ≤
+                200 * (pkt.length + 2) ^ (k_ep + 2) :=
+              le_trans (by omega) (Nat.mul_le_mul_left 200 hpow_ge2)
+            have h2 : 200 * (pkt.length + 2) ^ (k_ep + 2) ≤ Ctot * (pkt.length + 2) ^ (k_ep + 2) :=
+              Nat.mul_le_mul_right _ (by dsimp only [Ctot]; omega)
+            omega
+        | some nb =>
+            rcases nb with ⟨n, body⟩
+            have hfraw := SATCertificate.parseUnary_sound hpu
+            have hlen_f : f_raw.length = n + 1 + body.length := by
+              have := congrArg List.length hfraw; simp [SATCertificate.unary] at this; omega
+            have ep := @sb_parseUnary_some 20 12 13 16 (by decide) (by decide) (by decide) n body s1
+              (by simp [s1, hfraw]) (by simp [s1, hst0 16 (by decide)])
+            rw [show s1 13 = [] by simp [s1, hst0 13 (by decide)], List.append_nil] at ep
+            let s2 := sbUpd (sbUpd s1 12 body) 13 (List.replicate n true)
+            let Bstep : Nat := Citer * (pkt.length + 2) ^ (k_ep + 1)
+            have h1_Bstep : 1 ≤ Bstep := by
+              have h900 : 900 ≤ Citer := by dsimp only [Citer]; omega
+              exact le_trans (by omega)
+                (Nat.mul_le_mul h900 (Nat.one_le_pow (k_ep + 1) _ (by omega)))
+            have hB_eq : (cleanSimConst p_ep c_ep k_ep * 3 ^ (k_ep + 1) + 900) *
+                (pkt.length + 2) ^ (k_ep + 1) = Bstep := rfl
+            let loopBody : StackBlock 20 2 :=
+              sbIfPop 13 (sbRet 0) (sbSROneIter p_ep c_ep k_ep) (sbSROneIter p_ep c_ep k_ep)
+            have hLoop : ∀ (m : Nat) (cur : Word) (s : SBState 20),
+                m ≤ n → cur.length ≤ body.length →
+                (∀ i : Fin 20, i.val ≤ 10 → s i = []) →
+                s 11 = cPkt → s 12 = cur → s 13 = List.replicate m true →
+                s 14 = [] → s 15 = [] → s 16 = [] → s 17 = [] → s 18 = [] → s 19 = [] →
+                match bmSelfReduceStep cPkt m cur with
+                | none => ∃ sEnd, SB (.loop loopBody) s 0 sEnd (m * Bstep + Bstep) ∧ sEnd 15 = [true]
+                | some curEnd =>
+                    ∃ sEnd, SB (.loop loopBody) s 0 sEnd (m * Bstep + 3) ∧
+                      sEnd 12 = curEnd ∧ curEnd.length ≤ cur.length ∧
+                      sEnd 15 = [] ∧ sEnd 16 = [] ∧ sEnd 17 = [] ∧ sEnd 18 = [] := by
+              intro m; induction m with
+              | zero =>
+                  intro cur s _ _ _ _ h12 h13 _ h15 h16 h17 h18 _
+                  exact ⟨s, sb_weaken (sb_loop_exit (sb_ifPop_empty h13 (sb_ret (0 : Fin 2) s)))
+                    (by omega), h12, le_rfl, h15, h16, h17, h18⟩
+              | succ m ih =>
+                  intro cur s hm hcur hlo h11 h12 h13 h14 h15 h16 h17 h18 h19
+                  have h13' : s 13 = true :: List.replicate m true := by
+                    simpa [List.replicate_succ] using h13
+                  let sA := sbUpd s 13 (List.replicate m true)
+                  have hsA_lo : ∀ i : Fin 20, i.val ≤ 10 → sA i = [] := sbUpd_gt10 (by decide) hlo
+                  have hIter := sb_srOneIter hp_ep cPkt cur m pkt.length sA (by omega) (by omega)
+                    hsA_lo (by simp [sA, h11]) (by simp [sA, h12]) (sbUpd_self _ _ _)
+                    (by simp [sA, h14]) (by simp [sA, h15]) (by simp [sA, h16])
+                    (by simp [sA, h17]) (by simp [sA, h18]) (by simp [sA, h19])
+                  dsimp only at hIter; rw [hB_eq] at hIter
+                  simp only [bmSelfReduceStep]
+                  cases hwr0 : wordRestrictBody false cur with
+                  | none =>
+                      simp only [hwr0] at hIter ⊢
+                      obtain ⟨sEnd, eIt, h15E⟩ := hIter
+                      exact ⟨sEnd, sb_weaken (sb_loop_exit (sb_ifPop_true h13' eIt))
+                        (by rw [Nat.succ_mul]; omega), h15E⟩
+                  | some b0 =>
+                      simp only [hwr0] at hIter ⊢
+                      have hb0 := wordRestrictBody_length_le false cur b0 hwr0
+                      have hStep : ∀ (nxt : Word), nxt.length ≤ cur.length →
+                          SB (sbSROneIter p_ep c_ep k_ep) sA 1 (sbUpd sA 12 nxt) (Bstep - 1) →
+                          match bmSelfReduceStep cPkt m nxt with
+                          | none => ∃ sEnd, SB (.loop loopBody) s 0 sEnd (Nat.succ m * Bstep + Bstep) ∧
+                              sEnd 15 = [true]
+                          | some curEnd => ∃ sEnd, SB (.loop loopBody) s 0 sEnd (Nat.succ m * Bstep + 3) ∧
+                              sEnd 12 = curEnd ∧ curEnd.length ≤ cur.length ∧
+                              sEnd 15 = [] ∧ sEnd 16 = [] ∧ sEnd 17 = [] ∧ sEnd 18 = [] := by
+                        intro nxt hnxt eIt
+                        have hrec := ih nxt (sbUpd sA 12 nxt) (by omega) (le_trans hnxt hcur)
+                          (sbUpd_gt10 (by decide) hsA_lo) (by simp [sA, h11]) (sbUpd_self _ _ _)
+                          (by simp [sA]) (by simp [sA, h14]) (by simp [sA, h15])
+                          (by simp [sA, h16]) (by simp [sA, h17]) (by simp [sA, h18]) (by simp [sA, h19])
+                        cases hst : bmSelfReduceStep cPkt m nxt with
+                        | none =>
+                            simp only [hst] at hrec ⊢
+                            obtain ⟨sEnd, eRec, h15E⟩ := hrec
+                            refine ⟨sEnd, sb_weaken (sb_loop_step (sb_ifPop_true h13' eIt) eRec) ?_, h15E⟩
+                            rw [Nat.succ_mul]; omega
+                        | some curEnd =>
+                            simp only [hst] at hrec ⊢
+                            obtain ⟨sEnd, eRec, h12E, hlE, h15E, h16E, h17E, h18E⟩ := hrec
+                            refine ⟨sEnd, sb_weaken (sb_loop_step (sb_ifPop_true h13' eIt) eRec) ?_,
+                              h12E, le_trans hlE hnxt, h15E, h16E, h17E, h18E⟩
+                            rw [Nat.succ_mul]; omega
+                      by_cases hq : bmRawPacketEval cPkt (SATCertificate.unary m ++ b0) = true
+                      · simp only [hq, ↓reduceIte] at hIter ⊢
+                        exact hStep b0 hb0 hIter.1
+                      · simp only [hq, Bool.false_eq_true, ↓reduceIte] at hIter ⊢
+                        cases hwr1 : wordRestrictBody true cur with
+                        | none =>
+                            simp only [hwr1] at hIter ⊢
+                            obtain ⟨sEnd, eIt, h15E⟩ := hIter
+                            exact ⟨sEnd, sb_weaken (sb_loop_exit (sb_ifPop_true h13' eIt))
+                              (by rw [Nat.succ_mul]; omega), h15E⟩
+                        | some b1 =>
+                            simp only [hwr1] at hIter ⊢
+                            exact hStep b1 hIter.2 hIter.1
+            dsimp only
+            simp only [bmSelfReduceLoop_eq_step]
+            have hs2_lo : ∀ i : Fin 20, i.val ≤ 10 → s2 i = [] :=
+              sbUpd2_gt10 (sbUpd2_gt10 (sbInit0_lo (by omega) pkt))
+            have hL := hLoop n body s2 le_rfl le_rfl
+              hs2_lo
+              (by simp [s2, s1, sbUpd]) (by simp [s2, sbUpd]) (sbUpd_self _ _ _)
+              (by simp [s2, s1, sbUpd, hst0 14 (by decide)])
+              (by simp [s2, s1, sbUpd, hst0 15 (by decide)])
+              (by simp [s2, s1, sbUpd, hst0 16 (by decide)])
+              (by simp [s2, s1, sbUpd, hst0 17 (by decide)])
+              (by simp [s2, s1, sbUpd, hst0 18 (by decide)])
+              (by simp [s2, s1, sbUpd, hst0 19 (by decide)])
+            have hnB : (n + 1) * Bstep ≤ Citer * (pkt.length + 2) ^ (k_ep + 2) := by
+              calc (n + 1) * Bstep ≤ (pkt.length + 2) * Bstep := Nat.mul_le_mul_right _ (by omega)
+                _ = Citer * ((pkt.length + 2) * (pkt.length + 2) ^ (k_ep + 1)) := by
+                    dsimp only [Bstep]; rw [Nat.mul_left_comm]
+                _ = Citer * (pkt.length + 2) ^ (k_ep + 2) := by rw [hpow_step]
+            have h200 : 200 * (pkt.length + 2) ≤ 200 * (pkt.length + 2) ^ (k_ep + 2) :=
+              Nat.mul_le_mul_left 200 hpow_ge2
+            have hCtot_eq : Ctot * (pkt.length + 2) ^ (k_ep + 2) =
+                Citer * (pkt.length + 2) ^ (k_ep + 2) + 200 * (pkt.length + 2) ^ (k_ep + 2) := by
+              dsimp only [Ctot]; rw [Nat.add_mul]
+            cases hst : bmSelfReduceStep cPkt n body with
+            | none =>
+                simp only [hst, Bool.false_eq_true, ↓reduceIte] at hL ⊢
+                obtain ⟨sEnd, eL, h15E⟩ := hL
+                refine ⟨_, sb_weaken (sb_seq2_0 eUnp (sb_seq2_0 ep
+                  (sb_seq1 eL (sb_ifPop_true h15E (sb_ret (0 : Fin 2) _))))) ?_⟩
+                rw [Nat.add_mul, Nat.one_mul] at hnB; omega
+            | some curEnd =>
+                simp only [hst] at hL ⊢
+                obtain ⟨sEnd, eL, h12E, hlE, h15E, h16E, h17E, h18E⟩ := hL
+                have eEv := @sb_evalFormula0 20 12 16 17 18
+                  (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+                  sEnd h16E h17E h18E
+                rw [h12E] at eEv
+                refine ⟨_, sb_weaken (sb_seq2_0 eUnp (sb_seq2_0 ep
+                  (sb_seq1 eL (sb_ifPop_empty h15E eEv)))) ?_⟩
+                have : n * Bstep ≤ Citer * (pkt.length + 2) ^ (k_ep + 2) := by
+                  rw [Nat.add_mul, Nat.one_mul] at hnB; omega
+                omega
+  rcases hp with ⟨p, ct, kt, hp⟩
+  exact ⟨p, ct, kt, hp⟩
+
+/-! ### Pairwise Packet Certification (`bmCheckPacketPair`, `bmCheckPacketPair_inBM_P`) -/
+
+/-- Pointwise clocked self-reduction soundness check on `(pkt, f_raw, z_wit)`: whenever
+`bmEvalRawFormula f_raw z_wit = true`, the circuit packet `pkt` must satisfy
+`bmSelfReduceEval pkt f_raw = true`. -/
+def bmCheckPacketPair (pkt f_raw z_wit : Word) : Bool :=
+  !bmEvalRawFormula f_raw z_wit || bmSelfReduceEval pkt f_raw
+
+/-- Executable `Π₁` certification of raw circuit packet `pkt` across all words of length `≤ M`. -/
+def bmCheckPacketCertifiedBool (M : Nat) (pkt : Word) : Bool :=
+  (ConstructiveKarpLipton.wordsUpTo M).all fun f_raw =>
+    (ConstructiveKarpLipton.wordsUpTo M).all fun z_wit =>
+      bmCheckPacketPair pkt f_raw z_wit
+
+/-- Exact universal characterization of `bmCheckPacketCertifiedBool M pkt = true`. -/
+theorem bmCheckPacketCertifiedBool_eq_true_iff (M : Nat) (pkt : Word) :
+    bmCheckPacketCertifiedBool M pkt = true ↔
+      ∀ (f_raw z_wit : Word), f_raw.length ≤ M → z_wit.length ≤ M →
+        bmCheckPacketPair pkt f_raw z_wit = true := by
+  simp only [bmCheckPacketCertifiedBool, List.all_eq_true, ConstructiveKarpLipton.mem_wordsUpTo_iff]
+  exact ⟨fun h a b ha hb => h a ha b hb, fun h a ha b hb => h a b ha hb⟩
+
+/-- **Certified Packet Soundness & Completeness:** Any raw packet `pkt` certified up to `M`
+decides exact satisfiability of every formula `ψ` with `|encodeFormula ψ| ≤ M` via
+`bmSelfReduceEval pkt`. -/
+theorem bmCheckPacketCertified_satisfiable_iff {M : Nat} {pkt : Word}
+    (hcert : ∀ (f_raw z_wit : Word), f_raw.length ≤ M → z_wit.length ≤ M →
+      bmCheckPacketPair pkt f_raw z_wit = true)
+    {v : Nat} (ψ : FiniteSearch.Formula v)
+    (hlen : (SATCertificate.encodeFormula ψ).length ≤ M) :
+    bmSelfReduceEval pkt (SATCertificate.encodeFormula ψ) = true ↔
+      FiniteSearch.Satisfiable ψ := by
+  constructor
+  · exact bmSelfReduceEval_sound pkt ψ
+  · rintro ⟨σ, hσ⟩
+    have hv_le : v ≤ M := by
+      simp only [SATCertificate.encodeFormula, List.length_append, SATCertificate.unary_length] at hlen
+      omega
+    let z_wit : Word := (List.range v).map fun i => if h : i < v then σ ⟨i, h⟩ else false
+    have hz_len : z_wit.length ≤ M := by simp only [z_wit, List.length_map, List.length_range]; exact hv_le
+    have hz_eq : ConstructiveKarpLipton.wordAssignment z_wit = σ := by
+      funext ⟨i, hi⟩
+      have hi_z : i < z_wit.length := by simp only [z_wit, List.length_map, List.length_range]; exact hi
+      simp only [ConstructiveKarpLipton.wordAssignment, OracleCircuit.lookup,
+        List.getElem?_eq_getElem hi_z, Option.getD_some, z_wit, List.getElem_map,
+        List.getElem_range, hi, ↓reduceDIte]
+    have hchk := hcert (SATCertificate.encodeFormula ψ) z_wit hlen hz_len
+    simp only [bmCheckPacketPair, bmEvalRawFormula_encodeFormula, hz_eq, hσ,
+      Bool.not_true, Bool.false_or] at hchk
+    exact hchk
+
+/-- **Completeness of Honest Circuit Packets:** Any `encodeCircuitPacket Cs` solving `satWord`
+on all slices `0 .. M` passes `bmCheckPacketPair` on every `(f_raw, z_wit)` of length `≤ M`. -/
+theorem encodeCircuitPacket_bmCertified {M : Nat} {Cs : List OracleCircuit.Circuit}
+    (hlen : Cs.length = M + 1)
+    (hCs : ∀ (r : Nat) (hr : r < Cs.length),
+      ConstructiveKarpLipton.ComputesSlice Cs[r] SATCertificate.satWord r) :
+    ∀ (f_raw z_wit : Word), f_raw.length ≤ M → z_wit.length ≤ M →
+      bmCheckPacketPair (ConstructiveKarpLipton.encodeCircuitPacket Cs) f_raw z_wit = true := by
+  intro f_raw z_wit hf_le _
+  dsimp only [bmCheckPacketPair]
+  cases hev : bmEvalRawFormula f_raw z_wit with
+  | false => rfl
+  | true =>
+      simp only [Bool.not_true, Bool.false_or]
+      obtain ⟨n, ψ, rfl, hsat⟩ := bmEvalRawFormula_eq_true_imp_exists hev
+      refine bmSelfReduceEval_complete Cs ψ (fun l hl => ?_) ⟨_, hsat⟩
+      have hl_lt : l < Cs.length := by omega
+      exact ⟨Cs[l], List.getElem?_eq_getElem hl_lt, hCs l hl_lt⟩
+
+/-- Single-word packet encoding `bmTuple3 pkt f_raw z_wit` for `bmCheckPacketPair`. -/
+def bmCheckPacketPairPacket (w : Word) : Bool :=
+  match unpackPairProof w with
+  | none => false
+  | some (pkt, fz) =>
+      match unpackPairProof fz with
+      | none => false
+      | some (f_raw, z_wit) => bmCheckPacketPair pkt f_raw z_wit
+
+private def sbCheckPacketPair (p1 : Program) (c1 k1 : Nat) (p2 : Program) (c2 k2 : Nat) :
+    StackBlock 16 2 :=
+  sbSeq2 (sbUnpackPair 16 0 11 12 15)
+    (sbSeq2 (sbUnpackPair 16 12 13 14 15)
+      (sbSeq1 (sbPackPair 16 13 14 0 15)
+        (sbSeq2 (sbCleanSim p1 c1 k1 5 false)
+          (sbRet 1)
+          (sbSeq1 (sbPackPair 16 11 13 0 15)
+            (sbCleanSim p2 c2 k2 5 false))))
+      (sbRet 0))
+    (sbRet 0)
+
+/-- Clocked uniform decidability of `bmCheckPacketPairPacket` in `InBM_P` (`[propext, Quot.sound]`). -/
+theorem bmCheckPacketPair_inBM_P : InBM_P bmCheckPacketPairPacket := by
+  obtain ⟨p1, c1, k1, hp1⟩ := bmEvalRawFormula_inBM_P
+  obtain ⟨p2, c2, k2, hp2⟩ := bmSelfReduceEval_inBM_P
+  let K := max k1 k2 + 1
+  let C := cleanSimConst p1 c1 k1 * 2 ^ K + cleanSimConst p2 c2 k2 * 2 ^ K + 100
+  have hp : ∃ (p : Program) (ct kt : Nat),
+      ∀ w : Word, bmEvaluate p w (ct * (w.length + 2) ^ kt) = some (bmCheckPacketPairPacket w) := by
+    refine sb_poly (by omega : 0 < 16) (sbCheckPacketPair p1 c1 k1 p2 c2 k2)
+      bmCheckPacketPairPacket C K fun w => ?_
+    let st0 : SBState 16 := fun i => if i.val = 0 then w else []
+    have hst0 : ∀ i : Fin 16, i.val ≠ 0 → st0 i = [] := fun i hi => by
+      dsimp only [st0]; exact ite_eq_right_iff.mpr fun h => absurd h hi
+    have hK_ge1 : 1 ≤ K := by dsimp only [K]; omega
+    have hpow1 : w.length + 2 ≤ (w.length + 2) ^ K := by
+      have := Nat.pow_le_pow_right (by omega : 1 ≤ w.length + 2) hK_ge1
+      rwa [Nat.pow_one] at this
+    cases hu1 : unpackPairProof w with
+    | none =>
+        simp only [bmCheckPacketPairPacket, hu1, Bool.false_eq_true, ↓reduceIte]
+        have : 100 * (w.length + 2) ^ K ≤ C * (w.length + 2) ^ K :=
+          Nat.mul_le_mul_right _ (by dsimp only [C]; omega)
+        exact sb_unpN0 0 11 12 15 w st0 _ rfl (hst0 11 (by decide))
+          (hst0 12 (by decide)) (hst0 15 (by decide)) hu1 (by omega)
+    | some pfz =>
+        rcases pfz with ⟨pkt, fz⟩
+        have hw_eq : w = pairProof pkt fz := unpackPairProof_sound hu1
+        have hw_len : w.length = 2 * pkt.length + fz.length + 1 := by
+          rw [hw_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+        have e1 := sb_unpS 0 11 12 15 pkt fz st0 hw_eq (hst0 11 (by decide))
+          (hst0 12 (by decide)) (hst0 15 (by decide))
+        rw [← hw_eq] at e1
+        let s1 := sbUpd (sbUpd (sbUpd st0 0 []) 11 pkt) 12 fz
+        cases hu2 : unpackPairProof fz with
+        | none =>
+            simp only [bmCheckPacketPairPacket, hu1, hu2, Bool.false_eq_true, ↓reduceIte]
+            obtain ⟨s2, e2⟩ := sb_unpN0 12 13 14 15 fz s1 _ (by simp [s1])
+              (by simp [s1, sbUpd, hst0 13 (by decide)]) (by simp [s1, sbUpd, hst0 14 (by decide)])
+              (by simp [s1, sbUpd, hst0 15 (by decide)]) hu2 (le_refl _)
+            have : 100 * (w.length + 2) ^ K ≤ C * (w.length + 2) ^ K :=
+              Nat.mul_le_mul_right _ (by dsimp only [C]; omega)
+            exact ⟨s2, sb_weaken (sb_seq2_0 e1 e2) (by omega)⟩
+        | some fw =>
+            rcases fw with ⟨f_raw, z_wit⟩
+            have hfz_eq : fz = pairProof f_raw z_wit := unpackPairProof_sound hu2
+            have hfz_len : fz.length = 2 * f_raw.length + z_wit.length + 1 := by
+              rw [hfz_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+            simp only [bmCheckPacketPairPacket, hu1, hu2, bmCheckPacketPair]
+            have e2 := sb_unpS 12 13 14 15 f_raw z_wit s1 (by simp [s1, hfz_eq])
+              (by simp [s1, sbUpd, hst0 13 (by decide)]) (by simp [s1, sbUpd, hst0 14 (by decide)])
+              (by simp [s1, sbUpd, hst0 15 (by decide)])
+            rw [← hfz_eq] at e2
+            let s2 := sbUpd (sbUpd (sbUpd s1 12 []) 13 f_raw) 14 z_wit
+            have ePk1 := sb_pk 13 14 0 15 s2 (by simp [s2, s1, sbUpd, hst0 15 (by decide)])
+            rw [show s2 13 = f_raw by simp [s2, sbUpd], show s2 14 = z_wit from sbUpd_self _ _ _,
+              show s2 0 = [] by simp [s2, s1, sbUpd], List.append_nil] at ePk1
+            let s3 := sbUpd s2 0 (pairProof f_raw z_wit)
+            have eSim1 := @sb_cleanSim p1 c1 k1 5 false (pairProof f_raw z_wit) s3
+              (sbUpd_self _ _ _) (sbUpd0_lo1 (by omega) _ (sbUpd3_gt10 (sbUpd2_gt10 (sbInit0_lo (by omega) w))))
+            dsimp only at eSim1
+            rw [hp1 (pairProof f_raw z_wit)] at eSim1
+            have hb1 : bmEvalRawFormulaPacket (pairProof f_raw z_wit) = bmEvalRawFormula f_raw z_wit := by
+              simp [bmEvalRawFormulaPacket, OptimalProofSystems.unpackPairProof_pairProof]
+            rw [hb1, sim_xor_false] at eSim1
+            have hlen1 : (pairProof f_raw z_wit).length + 2 ≤ 2 * (w.length + 2) := by
+              rw [← hfz_eq]; omega
+            have hbd1 := cleanSim_pow_le (c0 := cleanSimConst p1 c1 k1) (show k1 + 1 ≤ K by dsimp only [K]; omega)
+              (by omega) hlen1
+            have hCeq : C * (w.length + 2) ^ K =
+                cleanSimConst p1 c1 k1 * 2 ^ K * (w.length + 2) ^ K +
+                cleanSimConst p2 c2 k2 * 2 ^ K * (w.length + 2) ^ K +
+                100 * (w.length + 2) ^ K := by dsimp only [C]; simp only [Nat.add_mul]
+            cases hev1 : bmEvalRawFormula f_raw z_wit with
+            | false =>
+                simp only [hev1, Bool.false_eq_true, Bool.not_false, Bool.true_or, ↓reduceIte] at eSim1 ⊢
+                exact ⟨_, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq1 ePk1
+                  (sb_seq2_0 eSim1 (sb_ret (1 : Fin 2) _))))) (by omega)⟩
+            | true =>
+                simp only [hev1, Bool.not_true, Bool.false_or, ↓reduceIte] at eSim1 ⊢
+                let s4 := fun i : Fin 16 => if i.val ≤ 10 then [] else s3 i
+                have ePk2 := sb_pk 11 13 0 15 s4 (by dsimp only [s4]; simp [s3, s2, s1, sbUpd, hst0 15 (by decide)])
+                rw [show s4 11 = pkt by dsimp only [s4]; simp [s3, s2, s1, sbUpd],
+                  show s4 13 = f_raw by dsimp only [s4]; simp [s3, s2, sbUpd],
+                  show s4 0 = [] by dsimp only [s4]; simp, List.append_nil] at ePk2
+                let s5 := sbUpd s4 0 (pairProof pkt f_raw)
+                have eSim2 := @sb_cleanSim p2 c2 k2 5 false (pairProof pkt f_raw) s5
+                  (sbUpd_self _ _ _) (sbUpd_lo1 (Or.inl rfl) fun i _ hi => by simp [s4, hi])
+                dsimp only at eSim2
+                rw [hp2 (pairProof pkt f_raw)] at eSim2
+                have hb2 : bmSelfReduceEvalPacket (pairProof pkt f_raw) = bmSelfReduceEval pkt f_raw := by
+                  simp [bmSelfReduceEvalPacket, OptimalProofSystems.unpackPairProof_pairProof]
+                rw [hb2, sim_xor_false] at eSim2
+                have hlen2 : (pairProof pkt f_raw).length + 2 ≤ 2 * (w.length + 2) := by
+                  have : (pairProof pkt f_raw).length = 2 * pkt.length + f_raw.length + 1 := by
+                    simp [pairProof, SATCertificate.unary_length]; omega
+                  omega
+                have hbd2 := cleanSim_pow_le (c0 := cleanSimConst p2 c2 k2)
+                  (show k2 + 1 ≤ K by dsimp only [K]; omega) (by omega) hlen2
+                exact ⟨_, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq1 ePk1
+                  (sb_seq2_1 eSim1 (sb_seq1 ePk2 eSim2))))) (by omega)⟩
+  rcases hp with ⟨p, ct, kt, hp⟩
+  exact ⟨p, ct, kt, hp⟩
+
+/-! ## Section 2: Unconditional Choice-Free Clocked `Σ₃^p` Kannan Lower Bound -/
+
+/-- Non-destructive prefix extractor `StackBlock`: given `st rSrc = x`, `st rN = u` (length `m`),
+`st rDst = []`, and `st rScr = []`, writes `x.take m` into `rDst`, preserves `rSrc = x`,
+and clears `rN` and `rScr` to `[]` in linear steps. -/
+def sbTakePrefix (k : Nat) (rSrc rN rDst rScr : Fin k) : StackBlock k 1 :=
+  let popPhase : StackBlock k 1 :=
+    .loop (sbIfPop rN (sbRet 0)
+      (sbIfPop rSrc (sbRet 0) (sbSeq1 (.push rScr false) (sbRet 1)) (sbSeq1 (.push rScr true) (sbRet 1)))
+      (sbIfPop rSrc (sbRet 0) (sbSeq1 (.push rScr false) (sbRet 1)) (sbSeq1 (.push rScr true) (sbRet 1))))
+  let restorePhase : StackBlock k 1 :=
+    .loop (sbIfPop rScr (sbRet 0)
+      (sbSeq1 (.push rSrc false) (sbSeq1 (.push rDst false) (sbRet 1)))
+      (sbSeq1 (.push rSrc true) (sbSeq1 (.push rDst true) (sbRet 1))))
+  sbSeq1 popPhase (sbSeq1 restorePhase (sbClear k rN))
+
+/-- Linear-time specification for `sbTakePrefix`. -/
+theorem sb_takePrefix {k : Nat} {rSrc rN rDst rScr : Fin k}
+    (h12 : rSrc ≠ rN) (h13 : rSrc ≠ rDst) (h14 : rSrc ≠ rScr)
+    (h23 : rN ≠ rDst) (h24 : rN ≠ rScr) (h34 : rDst ≠ rScr)
+    (st : SBState k) (hdst : st rDst = []) (hscr : st rScr = []) :
+    SB (sbTakePrefix k rSrc rN rDst rScr) st 0
+      (sbUpd (sbUpd (sbUpd st rN []) rDst ((st rSrc).take (st rN).length)) rScr [])
+      (8 * (st rSrc).length + 6 * (st rN).length + 12) := by
+  let popPhase : StackBlock k 1 :=
+    .loop (sbIfPop rN (sbRet 0)
+      (sbIfPop rSrc (sbRet 0) (sbSeq1 (.push rScr false) (sbRet 1)) (sbSeq1 (.push rScr true) (sbRet 1)))
+      (sbIfPop rSrc (sbRet 0) (sbSeq1 (.push rScr false) (sbRet 1)) (sbSeq1 (.push rScr true) (sbRet 1))))
+  let restorePhase : StackBlock k 1 :=
+    .loop (sbIfPop rScr (sbRet 0)
+      (sbSeq1 (.push rSrc false) (sbSeq1 (.push rDst false) (sbRet 1)))
+      (sbSeq1 (.push rSrc true) (sbSeq1 (.push rDst true) (sbRet 1))))
+  have hPop : ∀ (u x acc : Word) (s : SBState k),
+      s rN = u → s rSrc = x → s rScr = acc →
+      ∃ u', u'.length ≤ u.length ∧
+        SB popPhase s 0 (sbUpd (sbUpd (sbUpd s rN u') rSrc (x.drop u.length)) rScr
+          ((x.take u.length).reverse ++ acc)) (4 * u.length + 3) := by
+    intro u; induction u with
+    | nil =>
+        intro x acc s hu hx ha
+        refine ⟨[], le_rfl, ?_⟩
+        have heq : sbUpd (sbUpd (sbUpd s rN []) rSrc x) rScr acc = s := by
+          funext r; dsimp only [sbUpd]
+          by_cases h1 : r = rScr; · subst h1; simp [ha]
+          by_cases h2 : r = rSrc; · subst h2; simp [h1, hx]
+          by_cases h3 : r = rN; · subst h3; simp [h1, h2, hu]
+          simp [h1, h2, h3]
+        simp only [List.length_nil, List.drop_zero, List.take_zero, List.reverse_nil, List.nil_append, heq]
+        exact sb_weaken (sb_loop_exit (sb_ifPop_empty hu (sb_ret (0 : Fin 2) s))) (by omega)
+    | cons bit utl ih =>
+        intro x acc s hu hx ha
+        let s1 := sbUpd s rN utl
+        have hs1x : s1 rSrc = x := by dsimp only [s1]; rw [sbUpd_ne _ h12, hx]
+        have hs1a : s1 rScr = acc := by dsimp only [s1]; rw [sbUpd_ne _ h24.symm, ha]
+        cases x with
+        | nil =>
+            refine ⟨utl, by simp, ?_⟩
+            have heq : sbUpd (sbUpd (sbUpd s rN utl) rSrc []) rScr acc = s1 := by
+              funext r; dsimp only [s1, sbUpd]
+              by_cases h1 : r = rScr; · subst h1; simp [h24.symm, ha]
+              by_cases h2 : r = rSrc; · subst h2; simp [h1, h12, hx]
+              by_cases h3 : r = rN; · subst h3; simp [h1, h2]
+              simp [h1, h2, h3]
+            simp only [List.drop_nil, List.take_nil, List.reverse_nil, List.nil_append, heq]
+            cases bit
+            · exact sb_weaken (sb_loop_exit (sb_ifPop_false hu (sb_ifPop_empty hs1x (sb_ret (0 : Fin 2) s1))))
+                (by simp)
+            · exact sb_weaken (sb_loop_exit (sb_ifPop_true hu (sb_ifPop_empty hs1x (sb_ret (0 : Fin 2) s1))))
+                (by simp)
+        | cons bx xtl =>
+            let s2 := sbUpd s1 rSrc xtl
+            let s3 := sbUpd s2 rScr (bx :: acc)
+            have hstep : SB (sbIfPop rN (sbRet (0 : Fin 2))
+                (sbIfPop rSrc (sbRet 0) (sbSeq1 (.push rScr false) (sbRet 1))
+                  (sbSeq1 (.push rScr true) (sbRet 1)))
+                (sbIfPop rSrc (sbRet 0) (sbSeq1 (.push rScr false) (sbRet 1))
+                  (sbSeq1 (.push rScr true) (sbRet 1)))) s 1 s3 4 := by
+              have ep := sb_push rScr bx s2
+              rw [show s2 rScr = acc by dsimp only [s2]; rw [sbUpd_ne _ h14.symm, hs1a]] at ep
+              have hS : SB (sbIfPop rSrc (sbRet (0 : Fin 2)) (sbSeq1 (.push rScr false) (sbRet 1))
+                  (sbSeq1 (.push rScr true) (sbRet 1))) s1 1 s3 3 := by
+                cases bx <;> [exact sb_ifPop_false hs1x (sb_seq1 ep (sb_ret (1 : Fin 2) s3));
+                  exact sb_ifPop_true hs1x (sb_seq1 ep (sb_ret (1 : Fin 2) s3))]
+              cases bit <;> [exact sb_ifPop_false hu hS; exact sb_ifPop_true hu hS]
+            obtain ⟨u', hu', hrec⟩ := ih xtl (bx :: acc) s3
+              (by dsimp only [s3, s2, s1]; rw [sbUpd_ne _ h24, sbUpd_ne _ h12.symm, sbUpd_self])
+              (by dsimp only [s3, s2]; rw [sbUpd_ne _ h14, sbUpd_self])
+              (sbUpd_self _ _ _)
+            refine ⟨u', by simp; omega, ?_⟩
+            have heq : sbUpd (sbUpd (sbUpd s3 rN u') rSrc (xtl.drop utl.length)) rScr
+                  ((xtl.take utl.length).reverse ++ (bx :: acc)) =
+                sbUpd (sbUpd (sbUpd s rN u') rSrc ((bx :: xtl).drop (bit :: utl).length)) rScr
+                  (((bx :: xtl).take (bit :: utl).length).reverse ++ acc) := by
+              funext r; dsimp only [s3, s2, s1, sbUpd]
+              by_cases h1 : r = rScr; · subst h1; simp [List.reverse_cons, List.append_assoc]
+              by_cases h2 : r = rSrc; · subst h2; simp [h1]
+              by_cases h3 : r = rN; · subst h3; simp [h1, h2]
+              simp [h1, h2, h3]
+            rw [heq] at hrec
+            exact sb_weaken (sb_loop_step hstep hrec) (by simp; omega)
+  have hRes : ∀ (w rx rd : Word) (s : SBState k),
+      s rScr = w → s rSrc = rx → s rDst = rd →
+      SB restorePhase s 0
+        (sbUpd (sbUpd (sbUpd s rScr []) rSrc (w.reverse ++ rx)) rDst (w.reverse ++ rd))
+        (4 * w.length + 2) := by
+    intro w; induction w with
+    | nil =>
+        intro rx rd s hw hx hd
+        have heq : sbUpd (sbUpd (sbUpd s rScr []) rSrc rx) rDst rd = s := by
+          funext r; dsimp only [sbUpd]
+          by_cases h1 : r = rDst; · subst h1; simp [hd]
+          by_cases h2 : r = rSrc; · subst h2; simp [h1, hx]
+          by_cases h3 : r = rScr; · subst h3; simp [h1, h2, hw]
+          simp [h1, h2, h3]
+        simp only [List.reverse_nil, List.nil_append, heq]
+        exact sb_weaken (sb_loop_exit (sb_ifPop_empty hw (sb_ret (0 : Fin 2) s))) (by omega)
+    | cons b tl ih =>
+        intro rx rd s hw hx hd
+        let s1 := sbUpd s rScr tl
+        let s2 := sbUpd s1 rSrc (b :: rx)
+        let s3 := sbUpd s2 rDst (b :: rd)
+        have hstep : SB (sbIfPop rScr (sbRet (0 : Fin 2))
+            (sbSeq1 (.push rSrc false) (sbSeq1 (.push rDst false) (sbRet 1)))
+            (sbSeq1 (.push rSrc true) (sbSeq1 (.push rDst true) (sbRet 1)))) s 1 s3 4 := by
+          have ep1 := sb_push rSrc b s1
+          rw [show s1 rSrc = rx by dsimp only [s1]; rw [sbUpd_ne _ h14, hx]] at ep1
+          have ep2 := sb_push rDst b s2
+          rw [show s2 rDst = rd by dsimp only [s2, s1]; rw [sbUpd_ne _ h13.symm, sbUpd_ne _ h34, hd]] at ep2
+          cases b
+          · exact sb_ifPop_false hw (sb_seq1 ep1 (sb_seq1 ep2 (sb_ret (1 : Fin 2) s3)))
+          · exact sb_ifPop_true hw (sb_seq1 ep1 (sb_seq1 ep2 (sb_ret (1 : Fin 2) s3)))
+        have hrec := ih (b :: rx) (b :: rd) s3
+          (by dsimp only [s3, s2, s1]; rw [sbUpd_ne _ h34.symm, sbUpd_ne _ h14.symm, sbUpd_self])
+          (by dsimp only [s3, s2]; rw [sbUpd_ne _ h13, sbUpd_self])
+          (sbUpd_self _ _ _)
+        have heq : sbUpd (sbUpd (sbUpd s3 rScr []) rSrc (tl.reverse ++ (b :: rx))) rDst
+              (tl.reverse ++ (b :: rd)) =
+            sbUpd (sbUpd (sbUpd s rScr []) rSrc ((b :: tl).reverse ++ rx)) rDst
+              ((b :: tl).reverse ++ rd) := by
+          funext r; dsimp only [s3, s2, s1, sbUpd]
+          by_cases h1 : r = rDst; · subst h1; simp [List.reverse_cons, List.append_assoc]
+          by_cases h2 : r = rSrc; · subst h2; simp [h1, List.reverse_cons, List.append_assoc]
+          by_cases h3 : r = rScr; · subst h3; simp [h1, h2]
+          simp [h1, h2, h3]
+        rw [heq] at hrec
+        exact sb_weaken (sb_loop_step hstep hrec) (by simp; omega)
+  obtain ⟨u', hu', e1⟩ := hPop (st rN) (st rSrc) [] st rfl rfl hscr
+  rw [List.append_nil] at e1
+  let s1 := sbUpd (sbUpd (sbUpd st rN u') rSrc ((st rSrc).drop (st rN).length)) rScr
+    ((st rSrc).take (st rN).length).reverse
+  have e2 := hRes ((st rSrc).take (st rN).length).reverse ((st rSrc).drop (st rN).length) [] s1
+    (sbUpd_self _ _ _) (by dsimp only [s1]; rw [sbUpd_ne _ h14, sbUpd_self])
+    (by dsimp only [s1]; rw [sbUpd_ne _ h34, sbUpd_ne _ h13.symm, sbUpd_ne _ h23.symm, hdst])
+  rw [List.reverse_reverse, List.take_append_drop, List.append_nil, List.length_reverse] at e2
+  let s2 := sbUpd (sbUpd (sbUpd s1 rScr []) rSrc (st rSrc)) rDst ((st rSrc).take (st rN).length)
+  have e3 := sb_clear rN s2
+  rw [show s2 rN = u' by
+    dsimp only [s2, s1]
+    rw [sbUpd_ne _ h23, sbUpd_ne _ h12.symm, sbUpd_ne _ h24, sbUpd_ne _ h24, sbUpd_ne _ h12.symm,
+      sbUpd_self]] at e3
+  have hfin : sbUpd s2 rN [] =
+      sbUpd (sbUpd (sbUpd st rN []) rDst ((st rSrc).take (st rN).length)) rScr [] := by
+    funext r; dsimp only [s2, s1, sbUpd]
+    by_cases h1 : r = rScr; · subst h1; simp [h34.symm, h14.symm, h24.symm]
+    by_cases h2 : r = rDst; · subst h2; simp [h1, h23.symm]
+    by_cases h3 : r = rN; · subst h3; simp [h1, h2]
+    by_cases h4 : r = rSrc; · subst h4; simp [h1, h2, h3]
+    simp [h1, h2, h3, h4]
+  rw [hfin] at e3
+  have htk_le : ((st rSrc).take (st rN).length).length ≤ (st rSrc).length := by simp
+  exact sb_weaken (sb_seq1 e1 (sb_seq1 e2 e3)) (by omega)
+
+/-- Canonical `bmTuple4 x T v w` packet predicate for `KannanTheorem.kannanHardLang c k` in `Σ₃^p`. -/
+def kannanSigma3Packet (c k : Nat) (pkt : Word) : Bool :=
+  match unpackPairProof pkt with
+  | none => false
+  | some (x, tvw) =>
+      match unpackPairProof tvw with
+      | none => false
+      | some (T, vw) =>
+          match unpackPairProof vw with
+          | none => false
+          | some (v, w) =>
+              let S := c * (x.length + 1) ^ k
+              let m := KannanTheorem.prefixVarCount S
+              decide (m ≤ x.length) && decide (T.length = 2 ^ m) &&
+                ConstructiveKarpLipton.evalTable m T (x.take m) &&
+                match v with
+                | [] => true
+                | false :: xs => !decide (xs.length ≤ S) || !KannanTheorem.computesTableBool m xs T
+                | true :: T' =>
+                    !(decide (T'.length = 2 ^ m) && KannanTheorem.wordLexLt T' T) ||
+                      (decide (w.length ≤ S) && KannanTheorem.computesTableBool m w T')
+
+/-- Reusable 24-register `StackBlock` computing unary `(S, m, 2^m)` in registers `(15, 16, 17)`
+from `x` in register `11`, where `S = c * (|x| + 1)^k` and `m = prefixVarCount S`
+(preserving `11..14` and `0..10`, clearing scratch `18..21`). -/
+def sbKannanParams (c k : Nat) : StackBlock 24 1 :=
+  sbSeq1 (sbPushLenOnes 24 11 18 19)
+    (sbSeq1 (.push 18 true)
+      (sbSeq1 (sbUnaryPowConst 24 k 18 19 20 21)
+        (sbSeq1 (sbUnaryScaleConst 24 c 19 15 20)
+          (sbSeq1 (sbClear 24 18)
+            (sbSeq1 (sbClear 24 19)
+              (sbPrefixVarCount 24 15 16 17 18 19 20 21))))))
+
+/-- Exact specification for `sbKannanParams`: populates registers `15 := unary(S)`,
+`16 := unary(m)`, `17 := unary(2^m)` while preserving all other registers. -/
+theorem sb_kannanParams (c k : Nat) (st : SBState 24)
+    (h15 : st 15 = []) (h16 : st 16 = []) (h17 : st 17 = [])
+    (h18 : st 18 = []) (h19 : st 19 = []) (h20 : st 20 = []) (h21 : st 21 = []) :
+    let N := (st 11).length + 1
+    let S := c * N ^ k
+    let m := KannanTheorem.prefixVarCount S
+    SB (sbKannanParams c k) st 0
+      (sbUpd (sbUpd (sbUpd st 15 (List.replicate S true)) 16 (List.replicate m true))
+        17 (List.replicate (2 ^ m) true))
+      ((7 * (st 11).length + 7) + 1 + ((k + 1) * (N ^ k * (7 * N + 14) + 5)) +
+        (c * (7 * N ^ k + 7) + 1) + (2 * N + 2) + (2 * N ^ k + 2) +
+        ((S + 2) * (60 * S + 80) + 10)) := by
+  intro N S m
+  have ePL := @sb_pushLenOnes 24 11 18 19 (by decide) (by decide) (by decide) st h19
+  rw [h18, List.append_nil] at ePL
+  let s1 := sbUpd st 18 (List.replicate (st 11).length true)
+  have ePush := sb_push 18 true s1
+  rw [show s1 18 = List.replicate (st 11).length true from sbUpd_self _ _ _,
+    ← List.replicate_succ] at ePush
+  let s2 := sbUpd s1 18 (List.replicate N true)
+  have ePow := @sb_unaryPowConst 24 k 18 19 20 21
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s2
+    (by simp [s2, s1, h19]) (by simp [s2, s1, h20]) (by simp [s2, s1, h21])
+    (by simp [s2, N])
+  rw [show s2 18 = List.replicate N true from sbUpd_self _ _ _, List.length_replicate] at ePow
+  let s3 := sbUpd s2 19 (List.replicate (N ^ k) true)
+  have eSc := @sb_unaryScaleConst 24 c 19 15 20 (by decide) (by decide) (by decide) s3
+    (by simp [s3, s2, s1, h20])
+  rw [show s3 19 = List.replicate (N ^ k) true from sbUpd_self _ _ _,
+    show s3 15 = [] by simp [s3, s2, s1, h15], List.length_replicate, List.append_nil] at eSc
+  let s4 := sbUpd s3 15 (List.replicate S true)
+  have eC18 := sb_clear 18 s4
+  rw [show s4 18 = List.replicate N true by simp [s4, s3, s2], List.length_replicate] at eC18
+  let s5 := sbUpd s4 18 []
+  have eC19 := sb_clear 19 s5
+  rw [show s5 19 = List.replicate (N ^ k) true by simp [s5, s4, s3], List.length_replicate] at eC19
+  let s6 := sbUpd s5 19 []
+  have ePVC := @sb_prefixVarCount 24 15 16 17 18 19 20 21
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) S s6
+    (by simp [s6, s5, s4]) (by simp [s6, s5, s4, s3, s2, s1, h16])
+    (by simp [s6, s5, s4, s3, s2, s1, h17]) (by simp [s6, s5]) (sbUpd_self _ _ _)
+    (by simp [s6, s5, s4, s3, s2, s1, h20]) (by simp [s6, s5, s4, s3, s2, s1, h21])
+  dsimp only at ePVC
+  have hfin : sbUpd (sbUpd s6 16 (List.replicate m true)) 17 (List.replicate (2 ^ m) true) =
+      sbUpd (sbUpd (sbUpd st 15 (List.replicate S true)) 16 (List.replicate m true))
+        17 (List.replicate (2 ^ m) true) := by
+    funext r; dsimp only [s6, s5, s4, s3, s2, s1, sbUpd]
+    by_cases h17r : r = 17; · subst h17r; simp
+    by_cases h16r : r = 16; · subst h16r; simp [h17r]
+    by_cases h15r : r = 15; · subst h15r; simp [h17r, h16r]
+    by_cases h19r : r = 19; · subst h19r; simp [h17r, h16r, h15r, h19]
+    by_cases h18r : r = 18; · subst h18r; simp [h17r, h16r, h15r, h19r, h18]
+    simp [h17r, h16r, h15r, h19r, h18r]
+  rw [hfin] at ePVC
+  exact sb_weaken (sb_seq1 ePL (sb_seq1 ePush (sb_seq1 ePow (sb_seq1 eSc
+    (sb_seq1 eC18 (sb_seq1 eC19 ePVC)))))) (by omega)
+
+/-- Reusable 24-register `StackBlock` invoking a clocked `computesTableBoolPacket` program `p_ct`
+on `(m, st rC, st rTab)` (with `16 = replicate m true`, `11 ≤ rC, rTab ≤ 14`, `0..10 = 18..21 = []`),
+exiting `1` iff `xor (computesTableBool m (st rC) (st rTab)) flip` and preserving all registers. -/
+def sbKannanComputesTable (p_ct : Program) (c_ct k_ct : Nat) (rC rTab : Fin 24) (flip : Bool) :
+    StackBlock 24 2 :=
+  sbSeq1 (sbPackPair 24 rC rTab 20 21)
+    (sbSeq1 (sbCopyWord 24 16 18 19)
+      (sbSeq1 (sbPushBottom 24 18 19 false)
+        (sbSeq1 (sbPackPair 24 18 20 0 21)
+          (sbSeq1 (sbClear 24 18)
+            (sbSeq1 (sbClear 24 20) (sbCleanSim p_ct c_ct k_ct 13 flip))))))
+
+/-- Shared suffix proof for `sb_kannanComputesTable` and `sb_kannanEvalTable`. -/
+private theorem sb_kannanRun20 {p : Program} {c k : Nat} {pktPred : Word → Bool}
+    (hp : ∀ w : Word, bmEvaluate p w (c * (w.length + 2) ^ k) = some (pktPred w))
+    (flip : Bool) (m : Nat) (st : SBState 24)
+    (hlo : ∀ i : Fin 24, i.val ≤ 10 → st i = []) (h16 : st 16 = List.replicate m true)
+    (h18 : st 18 = []) (h19 : st 19 = []) (h21 : st 21 = []) :
+    let tup := pairProof (SATCertificate.unary m) (st 20)
+    SB (sbSeq1 (sbCopyWord 24 16 18 19) (sbSeq1 (sbPushBottom 24 18 19 false)
+      (sbSeq1 (sbPackPair 24 18 20 0 21) (sbSeq1 (sbClear 24 18)
+        (sbSeq1 (sbClear 24 20) (sbCleanSim p c k 13 flip))))))
+      st (if xor (pktPred tup) flip then 1 else 0) (sbUpd st 20 [])
+      (cleanSimConst p c k * (tup.length + 2) ^ (k + 1) + 29 * m + 18 * (st 20).length + 57) := by
+  intro tup
+  have eCpM := sb_cp 16 18 19 st h19
+  rw [h16, h18, List.length_replicate, List.append_nil] at eCpM
+  let s1 := sbUpd st 18 (List.replicate m true)
+  have ePB := @sb_pushBottom 24 18 19 (by decide) false s1 (by simp [s1, h19])
+  rw [show s1 18 = List.replicate m true from sbUpd_self _ _ _, List.length_replicate] at ePB
+  let s2 := sbUpd s1 18 (SATCertificate.unary m)
+  have ePk := sb_pk 18 20 0 21 s2 (by simp [s2, s1, h21])
+  have hs2_0 : s2 0 = [] := by
+    dsimp only [s2, s1]; repeat rw [sbUpd_ne _ (by decide)]
+    exact hlo 0 (by decide)
+  rw [show s2 18 = SATCertificate.unary m from sbUpd_self _ _ _,
+    show s2 20 = st 20 by simp [s2, s1], hs2_0, List.append_nil] at ePk
+  let s3 := sbUpd s2 0 tup
+  have eCl18 := sb_clear 18 s3
+  rw [show s3 18 = SATCertificate.unary m by simp [s3, s2]] at eCl18
+  let s4 := sbUpd s3 18 []
+  have eCl20 := sb_clear 20 s4
+  rw [show s4 20 = st 20 by simp [s4, s3, s2, s1]] at eCl20
+  let s5 := sbUpd s4 20 []
+  have eSim := @sb_cleanSim p c k 13 flip tup s5 (by simp [s5, s4, s3])
+    (fun i _ h10 => by
+      dsimp only [s5, s4, s3, s2, s1]
+      repeat rw [sbUpd_ne _ (by intro h; have := congrArg Fin.val h; dsimp at this; omega)]
+      exact hlo i h10)
+  dsimp only at eSim; rw [hp tup] at eSim
+  have hxor : ((some (pktPred tup) == some true) ^^ flip) = xor (pktPred tup) flip := by
+    cases pktPred tup <;> cases flip <;> rfl
+  have hfin : (fun i : Fin 24 => if i.val ≤ 10 then [] else s5 i) = sbUpd st 20 [] := by
+    funext i; by_cases hi : i.val ≤ 10
+    · simp only [hi, ↓reduceIte, sbUpd, hlo i hi]
+      split_ifs with h
+      · subst h; exact absurd hi (by decide)
+      · rfl
+    · simp only [hi, ↓reduceIte]; dsimp only [s5, s4, s3, s2, s1, sbUpd]
+      by_cases h20i : i = 20; · subst h20i; simp
+      by_cases h18i : i = 18; · subst h18i; simp [h20i, h18]
+      have h0i : i ≠ 0 := by intro h; have := congrArg Fin.val h; dsimp at this; omega
+      simp [h20i, h18i, h0i]
+  rw [hxor, hfin] at eSim
+  have hul : (SATCertificate.unary m).length = m + 1 := SATCertificate.unary_length m
+  exact sb_weaken (sb_seq1 eCpM (sb_seq1 ePB (sb_seq1 ePk (sb_seq1 eCl18 (sb_seq1 eCl20 eSim)))))
+    (by omega)
+
+/-- Exact deterministic specification for `sbKannanComputesTable`, preserving `st` identically. -/
+theorem sb_kannanComputesTable {p_ct : Program} {c_ct k_ct : Nat}
+    (hp_ct : ∀ w : Word, bmEvaluate p_ct w (c_ct * (w.length + 2) ^ k_ct) =
+      some (computesTableBoolPacket w))
+    {rC rTab : Fin 24} (hC1 : 11 ≤ rC.val) (hC2 : rC.val ≤ 14)
+    (hT1 : 11 ≤ rTab.val) (hT2 : rTab.val ≤ 14) (flip : Bool)
+    (m : Nat) (st : SBState 24)
+    (hlo : ∀ i : Fin 24, i.val ≤ 10 → st i = [])
+    (h16 : st 16 = List.replicate m true)
+    (h18 : st 18 = []) (h19 : st 19 = []) (h20 : st 20 = []) (h21 : st 21 = []) :
+    let tup := bmTuple3 (SATCertificate.unary m) (st rC) (st rTab)
+    SB (sbKannanComputesTable p_ct c_ct k_ct rC rTab flip) st
+      (if xor (KannanTheorem.computesTableBool m (st rC) (st rTab)) flip then 1 else 0) st
+      (cleanSimConst p_ct c_ct k_ct * (tup.length + 2) ^ (k_ct + 1) +
+        60 * (m + (st rC).length + (st rTab).length + 2)) := by
+  have hneC : ∀ q : Fin 24, q.val ≤ 10 ∨ 15 ≤ q.val → rC ≠ q := fun q hq h => by subst h; omega
+  have hneT : ∀ q : Fin 24, q.val ≤ 10 ∨ 15 ≤ q.val → rTab ≠ q := fun q hq h => by subst h; omega
+  have ePk1 := @sb_packPair 24 rC rTab 20 21 (hneC 20 (by omega)) (hneC 21 (by omega))
+    (hneT 20 (by omega)) (hneT 21 (by omega)) (by decide) st h21
+  rw [h20, List.append_nil] at ePk1
+  let s1 := sbUpd st 20 (pairProof (st rC) (st rTab))
+  have eRun := sb_kannanRun20 hp_ct flip m s1 (sbUpd_gt10 (by decide) hlo)
+    (by simp [s1, h16]) (by simp [s1, h18]) (by simp [s1, h19]) (by simp [s1, h21])
+  dsimp only at eRun
+  rw [show s1 20 = pairProof (st rC) (st rTab) from sbUpd_self _ _ _,
+    ← show bmTuple3 (SATCertificate.unary m) (st rC) (st rTab) =
+      pairProof (SATCertificate.unary m) (pairProof (st rC) (st rTab)) from rfl,
+    computesTableBoolPacket_bmTuple3] at eRun
+  have hst : sbUpd s1 20 [] = st := by
+    funext i; dsimp only [s1, sbUpd]
+    split_ifs with h
+    · subst h; exact h20.symm
+    · rfl
+  rw [hst] at eRun
+  have hplen : (pairProof (st rC) (st rTab)).length = 2 * (st rC).length + (st rTab).length + 1 := by
+    simp [pairProof, SATCertificate.unary_length]; omega
+  exact sb_weaken (sb_seq1 ePk1 eRun) (by omega)
+
+/-- Reusable 24-register `StackBlock` invoking a clocked `evalTablePacket` program `p_et` on
+`(m, st 12, (st 11).take m)` (with `16 = replicate m true`, `0..10 = 18..21 = []`), exiting `1`
+iff `evalTable m (st 12) ((st 11).take m) = true` and preserving all registers identically. -/
+def sbKannanEvalTable (p_et : Program) (c_et k_et : Nat) : StackBlock 24 2 :=
+  sbSeq1 (sbCopyWord 24 16 18 19)
+    (sbSeq1 (sbTakePrefix 24 11 18 19 20)
+      (sbSeq1 (sbPackPair 24 12 19 20 21)
+        (sbSeq1 (sbClear 24 19)
+          (sbSeq1 (sbCopyWord 24 16 18 19)
+            (sbSeq1 (sbPushBottom 24 18 19 false)
+              (sbSeq1 (sbPackPair 24 18 20 0 21)
+                (sbSeq1 (sbClear 24 18)
+                  (sbSeq1 (sbClear 24 20) (sbCleanSim p_et c_et k_et 13 false)))))))))
+
+/-- Exact deterministic specification for `sbKannanEvalTable`, preserving `st` identically. -/
+theorem sb_kannanEvalTable {p_et : Program} {c_et k_et : Nat}
+    (hp_et : ∀ w : Word, bmEvaluate p_et w (c_et * (w.length + 2) ^ k_et) =
+      some (evalTablePacket w))
+    (m : Nat) (st : SBState 24)
+    (hlo : ∀ i : Fin 24, i.val ≤ 10 → st i = [])
+    (h16 : st 16 = List.replicate m true)
+    (h18 : st 18 = []) (h19 : st 19 = []) (h20 : st 20 = []) (h21 : st 21 = []) :
+    let tup := bmTuple3 (SATCertificate.unary m) (st 12) ((st 11).take m)
+    SB (sbKannanEvalTable p_et c_et k_et) st
+      (if ConstructiveKarpLipton.evalTable m (st 12) ((st 11).take m) then 1 else 0) st
+      (cleanSimConst p_et c_et k_et * (tup.length + 2) ^ (k_et + 1) +
+        80 * (m + (st 11).length + (st 12).length + 2)) := by
+  have eCpM1 := sb_cp 16 18 19 st h19
+  rw [h16, h18, List.length_replicate, List.append_nil] at eCpM1
+  let s1 := sbUpd st 18 (List.replicate m true)
+  have eTk := @sb_takePrefix 24 11 18 19 20
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s1
+    (by simp [s1, h19]) (by simp [s1, h20])
+  rw [show s1 11 = st 11 by simp [s1], show s1 18 = List.replicate m true from sbUpd_self _ _ _,
+    List.length_replicate] at eTk
+  let s2 := sbUpd (sbUpd (sbUpd s1 18 []) 19 ((st 11).take m)) 20 []
+  have ePk1 := sb_pk 12 19 20 21 s2 (by simp [s2, s1, h21])
+  rw [show s2 12 = st 12 by simp [s2, s1], show s2 19 = (st 11).take m by simp [s2],
+    show s2 20 = [] from sbUpd_self _ _ _, List.append_nil] at ePk1
+  let s3 := sbUpd s2 20 (pairProof (st 12) ((st 11).take m))
+  have eCl19 := sb_clear 19 s3
+  rw [show s3 19 = (st 11).take m by simp [s3, s2]] at eCl19
+  let s4 := sbUpd s3 19 []
+  have eRun := sb_kannanRun20 hp_et false m s4 (sbUpd3_gt10 (sbUpd2_gt10 (sbUpd_gt10 (by decide) hlo)))
+    (by simp [s4, s3, s2, s1, h16]) (by simp [s4, s3, s2]) (sbUpd_self _ _ _)
+    (by simp [s4, s3, s2, s1, h21])
+  dsimp only at eRun
+  rw [show s4 20 = pairProof (st 12) ((st 11).take m) by simp [s4, s3],
+    ← show bmTuple3 (SATCertificate.unary m) (st 12) ((st 11).take m) =
+      pairProof (SATCertificate.unary m) (pairProof (st 12) ((st 11).take m)) from rfl,
+    evalTablePacket_bmTuple3, Bool.xor_false] at eRun
+  have hst : sbUpd s4 20 [] = st := by
+    funext i; dsimp only [s4, s3, s2, s1, sbUpd]
+    by_cases h20i : i = 20; · subst h20i; simp [h20]
+    by_cases h19i : i = 19; · subst h19i; simp [h20i, h19]
+    by_cases h18i : i = 18; · subst h18i; simp [h20i, h19i, h18]
+    simp [h20i, h19i, h18i]
+  rw [hst] at eRun
+  have htk_le : ((st 11).take m).length ≤ (st 11).length := by simp
+  have hplen : (pairProof (st 12) ((st 11).take m)).length =
+      2 * (st 12).length + ((st 11).take m).length + 1 := by
+    simp [pairProof, SATCertificate.unary_length]; omega
+  exact sb_weaken (sb_seq1 eCpM1 (sb_seq1 eTk (sb_seq1 ePk1 (sb_seq1 eCl19 eRun)))) (by omega)
+
+private def sbKS3CheckV (p_ct : Program) (c_ct k_ct : Nat) : StackBlock 24 2 :=
+  sbIfPop 13 (sbRet 1)
+    (sbSeq1 (sbCopyWord 24 15 18 19)
+      (sbSeq1 (sbCopyWord 24 13 19 20)
+        (sbSeq2 (sbLtLen 24 18 19 20) (sbRet 1)
+          (sbKannanComputesTable p_ct c_ct k_ct 13 12 true))))
+    (sbSeq1 (sbCopyWord 24 13 18 19)
+      (sbSeq1 (sbCopyWord 24 17 19 20)
+        (sbSeq2 (sbEqLen 24 18 19 20)
+          (sbSeq1 (sbCopyWord 24 13 18 19)
+            (sbSeq1 (sbCopyWord 24 12 19 20)
+              (sbSeq2 (sbWordLexLt 24 18 19 20) (sbRet 1)
+                (sbSeq1 (sbCopyWord 24 15 18 19)
+                  (sbSeq1 (sbCopyWord 24 14 19 20)
+                    (sbSeq2 (sbLtLen 24 18 19 20) (sbRet 0)
+                      (sbKannanComputesTable p_ct c_ct k_ct 14 13 false)))))))
+          (sbRet 1))))
+
+/-- Helper running `sbCopyWord rA 18 19`, `sbCopyWord rB 19 20`, and `sbSeq2 op k0 k1` restoring `18..20`. -/
+private theorem sb_cmp24_core (rA rB : Fin 24) (st : SBState 24) (hA : rA.val < 18) (hB : rB.val < 18)
+    (h18 : st 18 = []) (h19 : st 19 = []) (h20 : st 20 = [])
+    (op : StackBlock 24 2) (b : Bool) (bd : Nat)
+    (hop : SB op (sbUpd (sbUpd st 18 (st rA)) 19 (st rB)) (if b then 0 else 1)
+      (sbUpd (sbUpd (sbUpd (sbUpd (sbUpd st 18 (st rA)) 19 (st rB)) 18 []) 19 []) 20 []) bd)
+    (k0 k1 : StackBlock 24 2) {qOut : Fin 2} {sOut : SBState 24} {bdK : Nat}
+    (hk : SB (if b then k0 else k1) st qOut sOut bdK) :
+    SB (sbSeq1 (sbCopyWord 24 rA 18 19) (sbSeq1 (sbCopyWord 24 rB 19 20) (sbSeq2 op k0 k1)))
+      st qOut sOut (7 * (st rA).length + 5 + (7 * (st rB).length + 5 + (bd + bdK))) := by
+  have hA18 : rA ≠ 18 := fun h => by subst h; omega
+  have hA19 : rA ≠ 19 := fun h => by subst h; omega
+  have hB18 : rB ≠ 18 := fun h => by subst h; omega
+  have hB19 : rB ≠ 19 := fun h => by subst h; omega
+  have hB20 : rB ≠ 20 := fun h => by subst h; omega
+  have e1 := @sb_copyWord 24 rA 18 19 hA18 hA19 (by decide) st h19
+  rw [h18, List.append_nil] at e1
+  let s1 := sbUpd st 18 (st rA)
+  have e2 := @sb_copyWord 24 rB 19 20 hB19 hB20 (by decide) s1 (by simp [s1, h20])
+  rw [show s1 rB = st rB by simp [s1, hB18.symm], show s1 19 = [] by simp [s1, h19],
+    List.append_nil] at e2
+  have hRestore : sbUpd (sbUpd (sbUpd (sbUpd s1 19 (st rB)) 18 []) 19 []) 20 [] = st := by
+    funext r; dsimp only [s1, sbUpd]
+    by_cases h20r : r = 20; · subst h20r; simp [h20]
+    by_cases h19r : r = 19; · subst h19r; simp [h20r, h19]
+    by_cases h18r : r = 18; · subst h18r; simp [h20r, h19r, h18]
+    simp [h20r, h19r, h18r]
+  rw [hRestore] at hop
+  cases b <;> [exact sb_seq1 e1 (sb_seq1 e2 (sb_seq2_1 hop hk));
+    exact sb_seq1 e1 (sb_seq1 e2 (sb_seq2_0 hop hk))]
+
+private theorem sb_lt24 (rA rB : Fin 24) (st : SBState 24)
+    (h18 : st 18 = []) (h19 : st 19 = []) (h20 : st 20 = [])
+    (k0 k1 : StackBlock 24 2) {qOut : Fin 2} {sOut : SBState 24} {bdK : Nat}
+    (hk : SB (if (st rA).length < (st rB).length then k0 else k1) st qOut sOut bdK)
+    (hA : rA.val < 18 := by decide) (hB : rB.val < 18 := by decide) :
+    SB (sbSeq1 (sbCopyWord 24 rA 18 19) (sbSeq1 (sbCopyWord 24 rB 19 20)
+      (sbSeq2 (sbLtLen 24 18 19 20) k0 k1))) st qOut sOut
+      (9 * (st rA).length + 9 * (st rB).length + 18 + bdK) := by
+  have hop := @sb_ltLen 24 18 19 20 (by decide) (by decide) (by decide)
+    (sbUpd (sbUpd st 18 (st rA)) 19 (st rB)) (by simp [sbUpd, h20])
+  rw [show (sbUpd (sbUpd st 18 (st rA)) 19 (st rB)) 18 = st rA by simp [sbUpd], sbUpd_self] at hop
+  refine sb_weaken (sb_cmp24_core rA rB st hA hB h18 h19 h20 _ (decide ((st rA).length < (st rB).length)) _
+    (by simpa [decide_eq_true_eq] using hop) k0 k1 (by simpa [decide_eq_true_eq] using hk)) (by omega)
+
+private theorem sb_eq24 (rA rB : Fin 24) (st : SBState 24)
+    (h18 : st 18 = []) (h19 : st 19 = []) (h20 : st 20 = [])
+    (k0 k1 : StackBlock 24 2) {qOut : Fin 2} {sOut : SBState 24} {bdK : Nat}
+    (hk : SB (if (st rA).length = (st rB).length then k0 else k1) st qOut sOut bdK)
+    (hA : rA.val < 18 := by decide) (hB : rB.val < 18 := by decide) :
+    SB (sbSeq1 (sbCopyWord 24 rA 18 19) (sbSeq1 (sbCopyWord 24 rB 19 20)
+      (sbSeq2 (sbEqLen 24 18 19 20) k0 k1))) st qOut sOut
+      (9 * (st rA).length + 9 * (st rB).length + 18 + bdK) := by
+  have hop := @sb_eqLen 24 18 19 20 (by decide) (by decide) (by decide)
+    (sbUpd (sbUpd st 18 (st rA)) 19 (st rB)) (by simp [sbUpd, h20])
+  rw [show (sbUpd (sbUpd st 18 (st rA)) 19 (st rB)) 18 = st rA by simp [sbUpd], sbUpd_self] at hop
+  refine sb_weaken (sb_cmp24_core rA rB st hA hB h18 h19 h20 _ (decide ((st rA).length = (st rB).length)) _
+    (by simpa [decide_eq_true_eq] using hop) k0 k1 (by simpa [decide_eq_true_eq] using hk)) (by omega)
+
+private theorem sb_lex24 (rA rB : Fin 24) (st : SBState 24)
+    (h18 : st 18 = []) (h19 : st 19 = []) (h20 : st 20 = [])
+    (k0 k1 : StackBlock 24 2) {qOut : Fin 2} {sOut : SBState 24} {bdK : Nat}
+    (hk : SB (if KannanTheorem.wordLexLt (st rA) (st rB) then k1 else k0) st qOut sOut bdK)
+    (hA : rA.val < 18 := by decide) (hB : rB.val < 18 := by decide) :
+    SB (sbSeq1 (sbCopyWord 24 rA 18 19) (sbSeq1 (sbCopyWord 24 rB 19 20)
+      (sbSeq2 (sbWordLexLt 24 18 19 20) k0 k1))) st qOut sOut
+      (13 * (st rA).length + 13 * (st rB).length + 22 + bdK) := by
+  have hop := @sb_wordLexLt 24 18 19 20 (by decide) (by decide) (by decide)
+    (sbUpd (sbUpd st 18 (st rA)) 19 (st rB)) (by simp [sbUpd, h20])
+  rw [show (sbUpd (sbUpd st 18 (st rA)) 19 (st rB)) 18 = st rA by simp [sbUpd], sbUpd_self] at hop
+  refine sb_weaken (sb_cmp24_core rA rB st hA hB h18 h19 h20 _ (!KannanTheorem.wordLexLt (st rA) (st rB)) _
+    (by cases h : KannanTheorem.wordLexLt (st rA) (st rB) <;> simp [h] at hop ⊢ <;> exact hop)
+    k0 k1 (by cases h : KannanTheorem.wordLexLt (st rA) (st rB) <;> simp [h] at hk ⊢ <;> exact hk))
+    (by omega)
+
+private theorem sb_ks3CheckV {p_ct : Program} {c_ct k_ct : Nat}
+    (hp_ct : ∀ w : Word, bmEvaluate p_ct w (c_ct * (w.length + 2) ^ k_ct) =
+      some (computesTableBoolPacket w))
+    (S m : Nat) (st : SBState 24) (Bsim : Nat)
+    (hBsim : ∀ a b : Word, a.length ≤ (st 13).length + (st 14).length →
+      b.length ≤ (st 12).length + (st 13).length →
+      cleanSimConst p_ct c_ct k_ct * ((bmTuple3 (SATCertificate.unary m) a b).length + 2) ^ (k_ct + 1) ≤ Bsim)
+    (hlo : ∀ i : Fin 24, i.val ≤ 10 → st i = [])
+    (h15 : st 15 = List.replicate S true) (h16 : st 16 = List.replicate m true)
+    (h17 : st 17 = List.replicate (2 ^ m) true)
+    (h18 : st 18 = []) (h19 : st 19 = []) (h20 : st 20 = []) (h21 : st 21 = []) :
+    let res : Bool :=
+      match st 13 with
+      | [] => true
+      | false :: xs => !decide (xs.length ≤ S) || !KannanTheorem.computesTableBool m xs (st 12)
+      | true :: T' =>
+          !(decide (T'.length = 2 ^ m) && KannanTheorem.wordLexLt T' (st 12)) ||
+            (decide ((st 14).length ≤ S) && KannanTheorem.computesTableBool m (st 14) T')
+    ∃ sEnd, SB (sbKS3CheckV p_ct c_ct k_ct) st (if res then 1 else 0) sEnd
+      (Bsim + 40 * S + 120 * 2 ^ m + 80 * m +
+        160 * ((st 12).length + (st 13).length + (st 14).length + 2)) := by
+  intro res
+  cases hv : st 13 with
+  | nil =>
+      simp only [res, hv, ↓reduceIte]
+      exact ⟨st, sb_weaken (sb_ifPop_empty hv (sb_ret (1 : Fin 2) st)) (by omega)⟩
+  | cons tag payload =>
+      let sQ := sbUpd st 13 payload
+      have hsQ_lo : ∀ i : Fin 24, i.val ≤ 10 → sQ i = [] := sbUpd_gt10 (by decide) hlo
+      have hsQ13 : sQ 13 = payload := sbUpd_self _ _ _
+      have hsQ15 : (sQ 15).length = S := by simp [sQ, h15]
+      have hsQ18 : sQ 18 = [] := by simp [sQ, h18]
+      have hsQ19 : sQ 19 = [] := by simp [sQ, h19]
+      have hsQ20 : sQ 20 = [] := by simp [sQ, h20]
+      have hpl_le : payload.length ≤ (st 13).length := by rw [hv]; simp
+      cases tag with
+      | false =>
+          by_cases hSlt : S < payload.length
+          · have hnot : ¬(payload.length ≤ S) := by omega
+            simp only [res, hv, List.length_cons, hnot, decide_false, Bool.not_false, Bool.true_or,
+              ↓reduceIte]
+            have eC := sb_lt24 15 13 sQ hsQ18 hsQ19 hsQ20 (sbRet 1)
+              (sbKannanComputesTable p_ct c_ct k_ct 13 12 true)
+              (by simp [hsQ15, hsQ13, hSlt]; exact sb_ret (1 : Fin 2) sQ)
+            rw [hsQ15, hsQ13] at eC
+            exact ⟨sQ, sb_weaken (sb_ifPop_false hv eC) (by omega)⟩
+          · have hle : payload.length ≤ S := by omega
+            simp only [res, hv, List.length_cons, hle, decide_true, Bool.not_true, Bool.false_or]
+            have eCT := sb_kannanComputesTable hp_ct (rC := 13) (rTab := 12)
+              (by decide) (by decide) (by decide) (by decide) true m sQ hsQ_lo
+              (by simp [sQ, h16]) hsQ18 hsQ19 hsQ20 (by simp [sQ, h21])
+            dsimp only at eCT
+            rw [hsQ13, show sQ 12 = st 12 by simp [sQ]] at eCT
+            have hxorT : ∀ b : Bool, xor b true = !b := fun b => by cases b <;> rfl
+            rw [hxorT] at eCT
+            have hB := hBsim payload (st 12) (by omega) (by omega)
+            have eC := sb_lt24 15 13 sQ hsQ18 hsQ19 hsQ20 (sbRet 1)
+              (sbKannanComputesTable p_ct c_ct k_ct 13 12 true)
+              (by simp [hsQ15, hsQ13, show ¬(S < payload.length) by omega]; exact eCT)
+            rw [hsQ15, hsQ13] at eC
+            exact ⟨sQ, sb_weaken (sb_ifPop_false hv eC) (by omega)⟩
+      | true =>
+          have hsQ17 : (sQ 17).length = 2 ^ m := by simp [sQ, h17]
+          have hsQ12 : sQ 12 = st 12 := by simp [sQ]
+          have hsQ14 : sQ 14 = st 14 := by simp [sQ]
+          let blkLex : StackBlock 24 2 :=
+            sbSeq1 (sbCopyWord 24 13 18 19) (sbSeq1 (sbCopyWord 24 12 19 20)
+              (sbSeq2 (sbWordLexLt 24 18 19 20) (sbRet 1)
+                (sbSeq1 (sbCopyWord 24 15 18 19) (sbSeq1 (sbCopyWord 24 14 19 20)
+                  (sbSeq2 (sbLtLen 24 18 19 20) (sbRet 0)
+                    (sbKannanComputesTable p_ct c_ct k_ct 14 13 false))))))
+          let blkLtW : StackBlock 24 2 :=
+            sbSeq1 (sbCopyWord 24 15 18 19) (sbSeq1 (sbCopyWord 24 14 19 20)
+              (sbSeq2 (sbLtLen 24 18 19 20) (sbRet 0)
+                (sbKannanComputesTable p_ct c_ct k_ct 14 13 false)))
+          by_cases hplen : payload.length = 2 ^ m
+          · simp only [res, hv, List.length_cons, hplen, decide_true, Bool.true_and]
+            cases hlex : KannanTheorem.wordLexLt payload (st 12) with
+            | false =>
+                simp only [Bool.not_false, Bool.true_or, ↓reduceIte]
+                have eL := sb_lex24 13 12 sQ hsQ18 hsQ19 hsQ20 (sbRet 1) blkLtW
+                  (by simp [hsQ13, hsQ12, hlex]; exact sb_ret (1 : Fin 2) sQ)
+                have eE := sb_eq24 13 17 sQ hsQ18 hsQ19 hsQ20 blkLex (sbRet 1)
+                  (by simp [hsQ13, hsQ17, hplen]; exact eL)
+                rw [hsQ13, hsQ17, hsQ12] at eE
+                exact ⟨sQ, sb_weaken (sb_ifPop_true hv eE) (by omega)⟩
+            | true =>
+                simp only [Bool.not_true, Bool.false_or]
+                by_cases hSw : S < (st 14).length
+                · have hnot : ¬((st 14).length ≤ S) := by omega
+                  simp only [hnot, decide_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+                  have eW := sb_lt24 15 14 sQ hsQ18 hsQ19 hsQ20 (sbRet 0)
+                    (sbKannanComputesTable p_ct c_ct k_ct 14 13 false)
+                    (by simp [hsQ15, hsQ14, hSw]; exact sb_ret (0 : Fin 2) sQ)
+                  have eL := sb_lex24 13 12 sQ hsQ18 hsQ19 hsQ20 (sbRet 1) blkLtW
+                    (by simp [hsQ13, hsQ12, hlex]; exact eW)
+                  have eE := sb_eq24 13 17 sQ hsQ18 hsQ19 hsQ20 blkLex (sbRet 1)
+                    (by simp [hsQ13, hsQ17, hplen]; exact eL)
+                  rw [hsQ13, hsQ15, hsQ17, hsQ12, hsQ14] at eE
+                  exact ⟨sQ, sb_weaken (sb_ifPop_true hv eE) (by omega)⟩
+                · have hwle : (st 14).length ≤ S := by omega
+                  simp only [hwle, decide_true, Bool.true_and]
+                  have eCT := sb_kannanComputesTable hp_ct (rC := 14) (rTab := 13)
+                    (by decide) (by decide) (by decide) (by decide) false m sQ hsQ_lo
+                    (by simp [sQ, h16]) hsQ18 hsQ19 hsQ20 (by simp [sQ, h21])
+                  dsimp only at eCT
+                  rw [hsQ14, hsQ13] at eCT
+                  have hxorF : ∀ b : Bool, xor b false = b := fun b => by cases b <;> rfl
+                  rw [hxorF] at eCT
+                  have hB := hBsim (st 14) payload (by omega) (by omega)
+                  have eW := sb_lt24 15 14 sQ hsQ18 hsQ19 hsQ20 (sbRet 0)
+                    (sbKannanComputesTable p_ct c_ct k_ct 14 13 false)
+                    (by simp [hsQ15, hsQ14, show ¬(S < (st 14).length) by omega]; exact eCT)
+                  have eL := sb_lex24 13 12 sQ hsQ18 hsQ19 hsQ20 (sbRet 1) blkLtW
+                    (by simp [hsQ13, hsQ12, hlex]; exact eW)
+                  have eE := sb_eq24 13 17 sQ hsQ18 hsQ19 hsQ20 blkLex (sbRet 1)
+                    (by simp [hsQ13, hsQ17, hplen]; exact eL)
+                  rw [hsQ13, hsQ15, hsQ17, hsQ12, hsQ14] at eE
+                  exact ⟨sQ, sb_weaken (sb_ifPop_true hv eE) (by omega)⟩
+          · simp only [res, hv, List.length_cons, hplen, decide_false, Bool.false_and, Bool.not_false,
+              Bool.true_or, ↓reduceIte]
+            have eE := sb_eq24 13 17 sQ hsQ18 hsQ19 hsQ20 blkLex (sbRet 1)
+              (by simp [hsQ13, hsQ17, hplen]; exact sb_ret (1 : Fin 2) sQ)
+            rw [hsQ13, hsQ17] at eE
+            exact ⟨sQ, sb_weaken (sb_ifPop_true hv eE) (by omega)⟩
+
+private def sbKannanSigma3 (c k : Nat) (p_et : Program) (c_et k_et : Nat)
+    (p_ct : Program) (c_ct k_ct : Nat) : StackBlock 24 2 :=
+  sbSeq2 (sbUnpackPair 24 0 11 18 23)
+    (sbSeq2 (sbUnpackPair 24 18 12 19 23)
+      (sbSeq2 (sbUnpackPair 24 19 13 14 23)
+        (sbSeq1 (sbKannanParams c k)
+          (sbSeq1 (sbCopyWord 24 11 18 19)
+            (sbSeq1 (sbCopyWord 24 16 19 20)
+              (sbSeq2 (sbLtLen 24 18 19 20) (sbRet 0)
+                (sbSeq1 (sbCopyWord 24 12 18 19)
+                  (sbSeq1 (sbCopyWord 24 17 19 20)
+                    (sbSeq2 (sbEqLen 24 18 19 20)
+                      (sbSeq2 (sbKannanEvalTable p_et c_et k_et) (sbRet 0)
+                        (sbKS3CheckV p_ct c_ct k_ct))
+                      (sbRet 0))))))))
+        (sbRet 0))
+      (sbRet 0))
+    (sbRet 0)
+
+private theorem ks3_arith_bounds (c k xLen pktLen : Nat) (hx : xLen ≤ pktLen)
+    (Km D : Nat) (hD1 : 2 * k + 2 ≤ D) (hD2 : k * Km + 1 ≤ D) (hD3 : Km + 1 ≤ D) :
+    let N := xLen + 1
+    let S := c * N ^ k
+    let m := KannanTheorem.prefixVarCount S
+    let C_S := c + 1
+    let A_S := 8 * C_S + 20
+    let P := (pktLen + 2) ^ D
+    ((7 * xLen + 7) + 1 + ((k + 1) * (N ^ k * (7 * N + 14) + 5)) +
+      (c * (7 * N ^ k + 7) + 1) + (2 * N + 2) + (2 * N ^ k + 2) +
+      ((S + 2) * (60 * S + 80) + 10) ≤
+      (200 * (C_S + 2) ^ 2 + 100 * k + 500) * P) ∧
+    (200 * S + 500 * (2 ^ m) + 300 * m ≤ 600 * (C_S + 2) ^ 2 * P + 1000 * P) ∧
+    (∀ aLen bLen : Nat, aLen ≤ pktLen → bLen ≤ pktLen →
+      (2 * (m + 1) + (2 * aLen + bLen + 1) + 1 + 2) ^ Km ≤ A_S ^ Km * P) := by
+  intro N S m C_S A_S P
+  have h2m_le : 2 ^ m ≤ 2 * S + 1 := (KannanTheorem.prefixVarCount_spec S).2.1
+  have hm_le_2m : m ≤ 2 ^ m := Nat.le_of_lt Nat.lt_two_pow_self
+  have h1D : 1 ≤ P := Nat.one_le_pow D _ (by omega)
+  have hNk_le : N ^ k ≤ (pktLen + 2) ^ k := Nat.pow_le_pow_left (by omega) k
+  have hS_le : S ≤ C_S * (pktLen + 2) ^ k :=
+    Nat.mul_le_mul (by dsimp only [C_S]; omega) hNk_le
+  have hS_leD : S ≤ C_S * P :=
+    le_trans hS_le (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (by omega)))
+  have hpowD1 : pktLen + 2 ≤ P := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ pktLen + 2) (show 1 ≤ D by omega)
+    rwa [Nat.pow_one] at this
+  have hS_sq : (S + 2) ^ 2 ≤ (C_S + 2) ^ 2 * P := by
+    have h1p : 1 ≤ (pktLen + 2) ^ k := Nat.one_le_pow k _ (by omega)
+    have h1 : S + 2 ≤ (C_S + 2) * (pktLen + 2) ^ k := by rw [Nat.add_mul]; omega
+    have h2 := Nat.pow_le_pow_left h1 2
+    rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm k 2] at h2
+    exact le_trans h2 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (by omega)))
+  have hCS_sq : (C_S + 2) ^ 2 = C_S * C_S + 4 * C_S + 4 := by
+    simp only [Nat.pow_two, Nat.add_mul, Nat.mul_add]; omega
+  refine ⟨?_, ?_, ?_⟩
+  · have hNkD : N ^ k * N ≤ P := by
+      calc N ^ k * N ≤ (pktLen + 2) ^ k * (pktLen + 2) := Nat.mul_le_mul hNk_le (by omega)
+        _ = (pktLen + 2) ^ (k + 1) := (Nat.pow_succ _ _).symm
+        _ ≤ P := Nat.pow_le_pow_right (by omega) (by omega)
+    have hNk_leD : N ^ k ≤ P := le_trans (Nat.le_mul_of_pos_right _ (by omega)) hNkD
+    have hPowStep : (k + 1) * (N ^ k * (7 * N + 14) + 5) ≤ (30 * k + 30) * P := by
+      have hinner : N ^ k * (7 * N + 14) + 5 ≤ 30 * P := by
+        have : N ^ k * (7 * N + 14) = 7 * (N ^ k * N) + 14 * N ^ k := by
+          rw [Nat.mul_add, ← Nat.mul_assoc, Nat.mul_comm (N ^ k) 7, Nat.mul_assoc 7,
+            Nat.mul_comm (N ^ k) 14]
+        omega
+      calc (k + 1) * (N ^ k * (7 * N + 14) + 5) ≤ (k + 1) * (30 * P) :=
+            Nat.mul_le_mul_left _ hinner
+        _ = (30 * k + 30) * P := by
+            rw [← Nat.mul_assoc, Nat.add_mul, Nat.one_mul, Nat.mul_comm k 30]
+    have hScStep : c * (7 * N ^ k + 7) ≤ 14 * C_S * P := by
+      have h1 : 7 * N ^ k + 7 ≤ 14 * P := by omega
+      calc c * (7 * N ^ k + 7) ≤ C_S * (14 * P) := Nat.mul_le_mul (by dsimp only [C_S]; omega) h1
+        _ = 14 * C_S * P := by rw [← Nat.mul_assoc, Nat.mul_comm C_S 14]
+    have hPVC_le : (S + 2) * (60 * S + 80) ≤ 80 * (S + 2) ^ 2 := by
+      calc (S + 2) * (60 * S + 80) ≤ (S + 2) * (80 * (S + 2)) :=
+            Nat.mul_le_mul_left _ (by omega)
+        _ = 80 * (S + 2) ^ 2 := by rw [Nat.mul_left_comm, Nat.pow_two]
+    have hPVC_D : 80 * (S + 2) ^ 2 ≤ 80 * (C_S + 2) ^ 2 * P := by
+      have := Nat.mul_le_mul_left 80 hS_sq; rwa [← Nat.mul_assoc] at this
+    have hCS_D : 14 * C_S * P ≤ 20 * (C_S + 2) ^ 2 * P := Nat.mul_le_mul_right _ (by omega)
+    have h200_le : 80 * (C_S + 2) ^ 2 * P + 20 * (C_S + 2) ^ 2 * P ≤ 200 * (C_S + 2) ^ 2 * P := by
+      rw [← Nat.add_mul]; exact Nat.mul_le_mul_right _ (by omega)
+    have hExp : (200 * (C_S + 2) ^ 2 + 100 * k + 500) * P =
+        200 * (C_S + 2) ^ 2 * P + 100 * k * P + 500 * P := by
+      rw [Nat.add_mul, Nat.add_mul]
+    have hKstep : (30 * k + 30) * P ≤ 100 * k * P + 30 * P := by
+      have := Nat.mul_le_mul_right P (show 30 * k ≤ 100 * k by omega)
+      rw [Nat.add_mul]; omega
+    omega
+  · have h1 : 200 * S + 500 * (2 ^ m) + 300 * m ≤ 1800 * S + 800 := by omega
+    have h2 : 1800 * S ≤ 1800 * C_S * P := by
+      have := Nat.mul_le_mul_left 1800 hS_leD; rwa [← Nat.mul_assoc 1800 C_S] at this
+    have h3 : 1800 * C_S ≤ 600 * (C_S + 2) ^ 2 := by omega
+    have h4 : 1800 * C_S * P ≤ 600 * (C_S + 2) ^ 2 * P := Nat.mul_le_mul_right P h3
+    omega
+  · intro aLen bLen ha hb
+    have h1p : 1 ≤ (pktLen + 2) ^ max k 1 := Nat.one_le_pow _ _ (by omega)
+    have hpk : (pktLen + 2) ^ k ≤ (pktLen + 2) ^ max k 1 :=
+      Nat.pow_le_pow_right (by omega) (le_max_left _ _)
+    have hp1 : pktLen + 2 ≤ (pktLen + 2) ^ max k 1 := by
+      have := Nat.pow_le_pow_right (by omega : 1 ≤ pktLen + 2) (le_max_right k 1)
+      rwa [Nat.pow_one] at this
+    have hS_m : S ≤ C_S * (pktLen + 2) ^ max k 1 := le_trans hS_le (Nat.mul_le_mul_left _ hpk)
+    have htlen : 2 * (m + 1) + (2 * aLen + bLen + 1) + 1 + 2 ≤ A_S * (pktLen + 2) ^ max k 1 := by
+      have hAS_eq : A_S * (pktLen + 2) ^ max k 1 =
+          8 * (C_S * (pktLen + 2) ^ max k 1) + 20 * (pktLen + 2) ^ max k 1 := by
+        dsimp only [A_S]; rw [Nat.add_mul, Nat.mul_assoc 8]
+      omega
+    have h1 := Nat.pow_le_pow_left htlen Km
+    rw [Nat.mul_pow, ← Nat.pow_mul] at h1
+    have hExp : max k 1 * Km ≤ D := by
+      by_cases hk0 : k = 0
+      · subst hk0; simp; omega
+      · rw [max_eq_left (by omega)]; omega
+    exact le_trans h1 (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) hExp))
+
+/-- Combines `kannanSigma3Packet_inBM_P` linear and slack bounds into `C_tot * P`. -/
+private theorem ks3_sum_le {l1 l2 l3 l4 a b d s1 s2 s3 c2 Q P : Nat}
+    (h1 : s1 + s2 + s3 ≤ c2 + 1000 * P) (h2 : l1 + l2 + l3 + l4 ≤ 2000 * Q) (hp : Q ≤ P) :
+    l1 + (l2 + (l3 + (d + (a + b + s1 + s2 + s3 + l4)))) ≤ a + b + d + c2 + 3000 * P := by
+  have : 2000 * Q ≤ 2000 * P := Nat.mul_le_mul_left 2000 hp
+  omega
+
+/-- Pure decision predicate computed by `sbKannanSigma3` after parsing `pkt`. -/
+private def ks3Res (S m : Nat) (x T v w : Word) : Bool :=
+  decide (m ≤ x.length) && decide (T.length = 2 ^ m) &&
+    ConstructiveKarpLipton.evalTable m T (x.take m) &&
+    match v with
+    | [] => true
+    | false :: xs => !decide (xs.length ≤ S) || !KannanTheorem.computesTableBool m xs T
+    | true :: T' =>
+        !(decide (T'.length = 2 ^ m) && KannanTheorem.wordLexLt T' T) ||
+          (decide (w.length ≤ S) && KannanTheorem.computesTableBool m w T')
+
+private theorem sb_ks3Body {p_et p_ct : Program} {c_et k_et c_ct k_ct : Nat}
+    (hp_et : ∀ w : Word, bmEvaluate p_et w (c_et * (w.length + 2) ^ k_et) = some (evalTablePacket w))
+    (hp_ct : ∀ w : Word, bmEvaluate p_ct w (c_ct * (w.length + 2) ^ k_ct) =
+      some (computesTableBoolPacket w))
+    (S m pktLen B_et B_ct : Nat) (x T v w : Word) (sP : SBState 24)
+    (hx : x.length ≤ pktLen) (hTvw : T.length + v.length + w.length ≤ pktLen)
+    (hSimET : ∀ a b : Word, a.length ≤ pktLen → b.length ≤ pktLen →
+      cleanSimConst p_et c_et k_et * ((bmTuple3 (SATCertificate.unary m) a b).length + 2) ^ (k_et + 1) ≤
+        B_et)
+    (hSimCT : ∀ a b : Word, a.length ≤ pktLen → b.length ≤ pktLen →
+      cleanSimConst p_ct c_ct k_ct * ((bmTuple3 (SATCertificate.unary m) a b).length + 2) ^ (k_ct + 1) ≤
+        B_ct)
+    (hsP_lo : ∀ i : Fin 24, i.val ≤ 10 → sP i = [])
+    (hs11 : sP 11 = x) (hs12 : sP 12 = T) (hs13 : sP 13 = v) (hs14 : sP 14 = w)
+    (hs15 : sP 15 = List.replicate S true) (hs16 : sP 16 = List.replicate m true)
+    (hs17 : sP 17 = List.replicate (2 ^ m) true)
+    (hs18 : sP 18 = []) (hs19 : sP 19 = []) (hs20 : sP 20 = []) (hs21 : sP 21 = []) :
+    ∃ sEnd, SB (sbSeq1 (sbCopyWord 24 11 18 19) (sbSeq1 (sbCopyWord 24 16 19 20)
+      (sbSeq2 (sbLtLen 24 18 19 20) (sbRet 0)
+        (sbSeq1 (sbCopyWord 24 12 18 19) (sbSeq1 (sbCopyWord 24 17 19 20)
+          (sbSeq2 (sbEqLen 24 18 19 20)
+            (sbSeq2 (sbKannanEvalTable p_et c_et k_et) (sbRet 0) (sbKS3CheckV p_ct c_ct k_ct))
+            (sbRet 0))))))) sP (if ks3Res S m x T v w then 1 else 0) sEnd
+      (B_et + B_ct + 200 * S + 500 * 2 ^ m + 300 * m + 1000 * (pktLen + 2)) := by
+  let blkEq : StackBlock 24 2 :=
+    sbSeq1 (sbCopyWord 24 12 18 19) (sbSeq1 (sbCopyWord 24 17 19 20)
+      (sbSeq2 (sbEqLen 24 18 19 20)
+        (sbSeq2 (sbKannanEvalTable p_et c_et k_et) (sbRet 0) (sbKS3CheckV p_ct c_ct k_ct)) (sbRet 0)))
+  let blkEval : StackBlock 24 2 :=
+    sbSeq2 (sbKannanEvalTable p_et c_et k_et) (sbRet 0) (sbKS3CheckV p_ct c_ct k_ct)
+  by_cases hmx : x.length < m
+  · have hnot : ¬(m ≤ x.length) := by omega
+    simp only [ks3Res, hnot, decide_false, Bool.false_and, Bool.false_eq_true, ↓reduceIte]
+    have eL := sb_lt24 11 16 sP hs18 hs19 hs20 (sbRet 0) blkEq
+      (by simp [hs11, hs16, hmx]; exact sb_ret (0 : Fin 2) sP)
+    rw [hs11, hs16, List.length_replicate] at eL
+    exact ⟨sP, sb_weaken eL (by omega)⟩
+  · have hm_le : m ≤ x.length := by omega
+    simp only [ks3Res, hm_le, decide_true, Bool.true_and]
+    by_cases hTlen : T.length = 2 ^ m
+    · simp only [hTlen, decide_true, Bool.true_and]
+      have eET := sb_kannanEvalTable hp_et m sP hsP_lo hs16 hs18 hs19 hs20 hs21
+      dsimp only at eET; rw [hs11, hs12] at eET
+      have htk_le : (x.take m).length ≤ pktLen := by simp; omega
+      have eET' := sb_weaken eET (Nat.add_le_add_right (hSimET T (x.take m) (by omega) htk_le) _)
+      cases hev : ConstructiveKarpLipton.evalTable m T (x.take m) with
+      | false =>
+          simp only [hev, Bool.false_eq_true, Bool.false_and, ↓reduceIte] at eET' ⊢
+          have eE := sb_eq24 12 17 sP hs18 hs19 hs20 blkEval (sbRet 0)
+            (by simp [hs12, hs17, hTlen]; exact sb_seq2_0 eET' (sb_ret (0 : Fin 2) sP))
+          have eL := sb_lt24 11 16 sP hs18 hs19 hs20 (sbRet 0) blkEq
+            (by simp [hs11, hs16, hmx]; exact eE)
+          rw [hs11, hs12, hs16, hs17, List.length_replicate, List.length_replicate] at eL
+          exact ⟨sP, sb_weaken eL (by omega)⟩
+      | true =>
+          simp only [hev, Bool.true_and, ↓reduceIte] at eET' ⊢
+          obtain ⟨sEnd, eV⟩ := sb_ks3CheckV hp_ct S m sP B_ct
+            (fun a b ha hb => by
+              rw [hs13, hs14] at ha; rw [hs12, hs13] at hb
+              exact hSimCT a b (by omega) (by omega))
+            hsP_lo hs15 hs16 hs17 hs18 hs19 hs20 hs21
+          rw [hs12, hs13, hs14] at eV
+          have eE := sb_eq24 12 17 sP hs18 hs19 hs20 blkEval (sbRet 0)
+            (by simp [hs12, hs17, hTlen]; exact sb_seq2_1 eET' eV)
+          have eL := sb_lt24 11 16 sP hs18 hs19 hs20 (sbRet 0) blkEq
+            (by simp [hs11, hs16, hmx]; exact eE)
+          rw [hs11, hs12, hs16, hs17, List.length_replicate, List.length_replicate] at eL
+          exact ⟨sEnd, sb_weaken eL (by omega)⟩
+    · simp only [hTlen, decide_false, Bool.false_and, Bool.false_eq_true]
+      have eE := sb_eq24 12 17 sP hs18 hs19 hs20 blkEval (sbRet 0)
+        (by simp [hs12, hs17, hTlen]; exact sb_ret (0 : Fin 2) sP)
+      have eL := sb_lt24 11 16 sP hs18 hs19 hs20 (sbRet 0) blkEq
+        (by simp [hs11, hs16, hmx]; exact eE)
+      rw [hs11, hs12, hs16, hs17, List.length_replicate, List.length_replicate] at eL
+      exact ⟨sP, sb_weaken eL (by omega)⟩
+
+/-- Clocked uniform decidability of `kannanSigma3Packet c k` in `InBM_P` (`[propext, Quot.sound]`). -/
+theorem kannanSigma3Packet_inBM_P (c k : Nat) : InBM_P (kannanSigma3Packet c k) := by
+  obtain ⟨p_et, c_et, k_et, hp_et⟩ := evalTable_inBM_P
+  obtain ⟨p_ct, c_ct, k_ct, hp_ct⟩ := computesTableBool_inBM_P
+  let Km := max k_et k_ct + 1
+  let D := max (2 * k + 2) (max (k * Km + 1) (Km + 1))
+  let C_S := c + 1
+  let A_S := 8 * C_S + 20
+  let C_sim := cleanSimConst p_et c_et k_et * A_S ^ Km + cleanSimConst p_ct c_ct k_ct * A_S ^ Km
+  let C_tot := C_sim + 800 * (C_S + 2) ^ 2 + 100 * k + 3500
+  have hp : ∃ (p : Program) (ct kt : Nat),
+      ∀ pkt : Word,
+        bmEvaluate p pkt (ct * (pkt.length + 2) ^ kt) = some (kannanSigma3Packet c k pkt) := by
+    refine sb_poly (by omega : 0 < 24) (sbKannanSigma3 c k p_et c_et k_et p_ct c_ct k_ct)
+      (kannanSigma3Packet c k) C_tot D fun pkt => ?_
+    let st0 : SBState 24 := fun i => if i.val = 0 then pkt else []
+    have hst0 : ∀ i : Fin 24, i.val ≠ 0 → st0 i = [] := fun i hi => by
+      dsimp only [st0]; exact ite_eq_right_iff.mpr fun h => absurd h hi
+    have hpowD1 : pkt.length + 2 ≤ (pkt.length + 2) ^ D := by
+      have := Nat.pow_le_pow_right (by omega : 1 ≤ pkt.length + 2) (show 1 ≤ D by dsimp only [D]; omega)
+      rwa [Nat.pow_one] at this
+    have hCtot_ge : 2500 * (pkt.length + 2) ^ D ≤ C_tot * (pkt.length + 2) ^ D :=
+      Nat.mul_le_mul_right _ (by dsimp only [C_tot]; omega)
+    cases hu1 : unpackPairProof pkt with
+    | none =>
+        simp only [kannanSigma3Packet, hu1, Bool.false_eq_true, ↓reduceIte]
+        exact sb_unpN0 0 11 18 23 pkt st0 _ rfl
+          (hst0 11 (by decide)) (hst0 18 (by decide)) (hst0 23 (by decide)) hu1 (by omega)
+    | some p1 =>
+        rcases p1 with ⟨x, tvw⟩
+        have hp1_eq : pkt = pairProof x tvw := unpackPairProof_sound hu1
+        have hp1_len : pkt.length = 2 * x.length + tvw.length + 1 := by
+          rw [hp1_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+        have e1 := sb_unpS 0 11 18 23 x tvw st0 hp1_eq
+          (hst0 11 (by decide)) (hst0 18 (by decide)) (hst0 23 (by decide))
+        rw [← hp1_eq] at e1
+        let s1 := sbUpd (sbUpd (sbUpd st0 0 []) 11 x) 18 tvw
+        cases hu2 : unpackPairProof tvw with
+        | none =>
+            simp only [kannanSigma3Packet, hu1, hu2, Bool.false_eq_true, ↓reduceIte]
+            obtain ⟨s2, e2⟩ := sb_unpN0 18 12 19 23 tvw s1 _ (sbUpd_self _ _ _)
+              (by simp [s1, hst0 12 (by decide)]) (by simp [s1, hst0 19 (by decide)])
+              (by simp [s1, hst0 23 (by decide)]) hu2 (le_refl _)
+            exact ⟨s2, sb_weaken (sb_seq2_0 e1 e2) (by omega)⟩
+        | some p2 =>
+            rcases p2 with ⟨T, vw⟩
+            have hp2_eq : tvw = pairProof T vw := unpackPairProof_sound hu2
+            have hp2_len : tvw.length = 2 * T.length + vw.length + 1 := by
+              rw [hp2_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+            have e2 := sb_unpS 18 12 19 23 T vw s1 (by simp [s1, hp2_eq])
+              (by simp [s1, hst0 12 (by decide)]) (by simp [s1, hst0 19 (by decide)])
+              (by simp [s1, hst0 23 (by decide)])
+            rw [← hp2_eq] at e2
+            let s2 := sbUpd (sbUpd (sbUpd s1 18 []) 12 T) 19 vw
+            cases hu3 : unpackPairProof vw with
+            | none =>
+                simp only [kannanSigma3Packet, hu1, hu2, hu3, Bool.false_eq_true, ↓reduceIte]
+                obtain ⟨s3, e3⟩ := sb_unpN0 19 13 14 23 vw s2 _ (sbUpd_self _ _ _)
+                  (by simp [s2, s1, hst0 13 (by decide)]) (by simp [s2, s1, hst0 14 (by decide)])
+                  (by simp [s2, s1, hst0 23 (by decide)]) hu3 (le_refl _)
+                exact ⟨s3, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 e3)) (by omega)⟩
+            | some p3 =>
+                rcases p3 with ⟨v, w⟩
+                have hp3_eq : vw = pairProof v w := unpackPairProof_sound hu3
+                have hp3_len : vw.length = 2 * v.length + w.length + 1 := by
+                  rw [hp3_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+                simp only [kannanSigma3Packet, hu1, hu2, hu3]
+                have e3 := sb_unpS 19 13 14 23 v w s2 (by simp [s2, hp3_eq])
+                  (by simp [s2, s1, hst0 13 (by decide)]) (by simp [s2, s1, hst0 14 (by decide)])
+                  (by simp [s2, s1, hst0 23 (by decide)])
+                rw [← hp3_eq] at e3
+                let s3 := sbUpd (sbUpd (sbUpd s2 19 []) 13 v) 14 w
+                set N := x.length + 1
+                set S := c * N ^ k
+                set m := KannanTheorem.prefixVarCount S
+                obtain ⟨hParamBd, h2m_slack, hSimPow⟩ := ks3_arith_bounds c k x.length pkt.length
+                  (by omega) Km D (by dsimp only [D]; omega) (by dsimp only [D]; omega)
+                  (by dsimp only [D]; omega)
+                change _ ≤ (200 * (C_S + 2) ^ 2 + 100 * k + 500) * (pkt.length + 2) ^ D at hParamBd
+                change 200 * S + 500 * (2 ^ m) + 300 * m ≤
+                    600 * (C_S + 2) ^ 2 * (pkt.length + 2) ^ D + 1000 * (pkt.length + 2) ^ D at h2m_slack
+                have eParam := sb_kannanParams c k s3
+                  (by simp [s3, s2, s1, hst0 15 (by decide)])
+                  (by simp [s3, s2, s1, hst0 16 (by decide)])
+                  (by simp [s3, s2, s1, hst0 17 (by decide)])
+                  (by simp [s3, s2]) (by simp [s3])
+                  (by simp [s3, s2, s1, hst0 20 (by decide)])
+                  (by simp [s3, s2, s1, hst0 21 (by decide)])
+                dsimp only at eParam
+                rw [show s3 11 = x by simp [s3, s2, s1]] at eParam
+                let sP := sbUpd (sbUpd (sbUpd s3 15 (List.replicate S true))
+                  16 (List.replicate m true)) 17 (List.replicate (2 ^ m) true)
+                have hsP_lo : ∀ i : Fin 24, i.val ≤ 10 → sP i = [] :=
+                  sbUpd3_gt10 (sbUpd3_gt10 (sbUpd3_gt10 (sbUpd2_gt10 (sbInit0_lo (by omega) pkt))))
+                have eParam' := sb_weaken eParam hParamBd
+                change SB (sbKannanParams c k) s3 0 sP
+                  ((200 * (C_S + 2) ^ 2 + 100 * k + 500) * (pkt.length + 2) ^ D) at eParam'
+                have hCtot_split : C_tot * (pkt.length + 2) ^ D =
+                    cleanSimConst p_et c_et k_et * A_S ^ Km * (pkt.length + 2) ^ D +
+                    cleanSimConst p_ct c_ct k_ct * A_S ^ Km * (pkt.length + 2) ^ D +
+                    (200 * (C_S + 2) ^ 2 + 100 * k + 500) * (pkt.length + 2) ^ D +
+                    600 * (C_S + 2) ^ 2 * (pkt.length + 2) ^ D +
+                    3000 * (pkt.length + 2) ^ D := by
+                  have h800 : 800 * ((C_S + 2) ^ 2 * (pkt.length + 2) ^ D) =
+                      200 * ((C_S + 2) ^ 2 * (pkt.length + 2) ^ D) +
+                      600 * ((C_S + 2) ^ 2 * (pkt.length + 2) ^ D) := by rw [← Nat.add_mul]
+                  dsimp only [C_tot, C_sim]
+                  simp only [Nat.add_mul, Nat.mul_assoc]
+                  omega
+                have hSimBound : ∀ (a b : Word), a.length ≤ pkt.length → b.length ≤ pkt.length →
+                    let tup := bmTuple3 (SATCertificate.unary m) a b
+                    (tup.length + 2) ^ (k_et + 1) ≤ A_S ^ Km * (pkt.length + 2) ^ D ∧
+                    (tup.length + 2) ^ (k_ct + 1) ≤ A_S ^ Km * (pkt.length + 2) ^ D := by
+                  intro a b ha hb tup
+                  have hlen : tup.length + 2 = 2 * (m + 1) + (2 * a.length + b.length + 1) + 1 + 2 := by
+                    simp [tup, bmTuple3, pairProof, SATCertificate.unary_length]; omega
+                  have hK : (tup.length + 2) ^ Km ≤ A_S ^ Km * (pkt.length + 2) ^ D := by
+                    rw [hlen]; exact hSimPow a.length b.length ha hb
+                  exact ⟨le_trans (Nat.pow_le_pow_right (by omega) (by dsimp only [Km]; omega)) hK,
+                    le_trans (Nat.pow_le_pow_right (by omega) (by dsimp only [Km]; omega)) hK⟩
+                obtain ⟨sEnd, eBody⟩ := sb_ks3Body hp_et hp_ct S m pkt.length
+                  (cleanSimConst p_et c_et k_et * A_S ^ Km * (pkt.length + 2) ^ D)
+                  (cleanSimConst p_ct c_ct k_ct * A_S ^ Km * (pkt.length + 2) ^ D)
+                  x T v w sP (by omega) (by omega)
+                  (fun a b ha hb => by
+                    have h := Nat.mul_le_mul_left (cleanSimConst p_et c_et k_et) (hSimBound a b ha hb).1
+                    rwa [← Nat.mul_assoc] at h)
+                  (fun a b ha hb => by
+                    have h := Nat.mul_le_mul_left (cleanSimConst p_ct c_ct k_ct) (hSimBound a b ha hb).2
+                    rwa [← Nat.mul_assoc] at h)
+                  hsP_lo (by simp [sP, s3, s2, s1]) (by simp [sP, s3, s2]) (by simp [sP, s3])
+                  (by simp [sP, s3]) (by simp [sP]) (by simp [sP]) (sbUpd_self _ _ _)
+                  (by simp [sP, s3, s2]) (by simp [sP, s3])
+                  (by simp [sP, s3, s2, s1, hst0 20 (by decide)])
+                  (by simp [sP, s3, s2, s1, hst0 21 (by decide)])
+                change SB _ sP (if decide (m ≤ x.length) && decide (T.length = 2 ^ m) &&
+                    ConstructiveKarpLipton.evalTable m T (x.take m) && _ then 1 else 0)
+                  sEnd _ at eBody
+                have hFinal : 6 * pkt.length + 10 + (6 * tvw.length + 10 + (6 * vw.length + 10 +
+                    ((200 * (C_S + 2) ^ 2 + 100 * k + 500) * (pkt.length + 2) ^ D +
+                      (cleanSimConst p_et c_et k_et * A_S ^ Km * (pkt.length + 2) ^ D +
+                        cleanSimConst p_ct c_ct k_ct * A_S ^ Km * (pkt.length + 2) ^ D +
+                        200 * S + 500 * 2 ^ m + 300 * m + 1000 * (pkt.length + 2))))) ≤
+                    C_tot * (pkt.length + 2) ^ D := by
+                  rw [hCtot_split]
+                  exact ks3_sum_le h2m_slack (by omega) hpowD1
+                exact ⟨sEnd, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_0 e3
+                  (sb_seq1 eParam' eBody)))) hFinal⟩
+  rcases hp with ⟨p, ct, kt, hp⟩
+  exact ⟨p, ct, kt, hp⟩
+
+/-- **Genuine Clocked `Σ₃^p` Membership (`[propext, Quot.sound]`):**
+For every `(c, k : Nat)`, `KannanTheorem.kannanHardLang c k` belongs to `InBM_Sigma3`. -/
+theorem kannanHardLang_inBM_Sigma3 (c k : Nat) :
+    InBM_Sigma3 (KannanTheorem.kannanHardLang c k) := by
+  obtain ⟨p, ct, kt, hp⟩ := kannanSigma3Packet_inBM_P c k
+  refine ⟨p, 2 * c + 1, k, 2 * c + 2, k, c, k, ct, kt, fun x => ?_⟩
+  rw [KannanTheorem.kannanHardLang_sigma3_iff c k x]
+  dsimp only
+  set N := x.length + 1 with hN_def
+  set S := c * N ^ k with hS_def
+  set m := KannanTheorem.prefixVarCount S with hm_def
+  have h1_Nk : 1 ≤ N ^ k := Nat.one_le_pow k N (by omega)
+  have h2m_le : 2 ^ m ≤ 2 * S + 1 := (KannanTheorem.prefixVarCount_spec S).2.1
+  have hT_bound : 2 ^ m ≤ (2 * c + 1) * N ^ k := by
+    have : (2 * c + 1) * N ^ k = 2 * S + N ^ k := by
+      rw [hS_def]; simp only [Nat.add_mul, Nat.mul_assoc, Nat.one_mul]
+    omega
+  have hv1_bound : S + 1 ≤ (2 * c + 2) * N ^ k := by
+    have : (2 * c + 2) * N ^ k = 2 * S + 2 * N ^ k := by
+      rw [hS_def]; simp only [Nat.add_mul, Nat.mul_assoc]
+    omega
+  have hv2_bound : 2 ^ m + 1 ≤ (2 * c + 2) * N ^ k := by
+    have : (2 * c + 2) * N ^ k = (2 * c + 1) * N ^ k + N ^ k := by
+      rw [show 2 * c + 2 = (2 * c + 1) + 1 by omega, Nat.add_mul, Nat.one_mul]
+    omega
+  have hEvalEq : ∀ T v w : Word,
+      let pkt := bmTuple4 x T v w
+      bmEvaluate p pkt (ct * (pkt.length + 2) ^ kt) = some (kannanSigma3Packet c k pkt) :=
+    fun T v w => hp (bmTuple4 x T v w)
+  have hPktSimp : ∀ T v w : Word,
+      kannanSigma3Packet c k (bmTuple4 x T v w) =
+        (decide (m ≤ x.length) && decide (T.length = 2 ^ m) &&
+          ConstructiveKarpLipton.evalTable m T (x.take m) &&
+          match v with
+          | [] => true
+          | false :: xs => !decide (xs.length ≤ S) || !KannanTheorem.computesTableBool m xs T
+          | true :: T' =>
+              !(decide (T'.length = 2 ^ m) && KannanTheorem.wordLexLt T' T) ||
+                (decide (w.length ≤ S) && KannanTheorem.computesTableBool m w T')) := fun T v w => by
+    dsimp only [kannanSigma3Packet, bmTuple4]
+    simp only [OptimalProofSystems.unpackPairProof_pairProof, hN_def, hS_def, hm_def]
+    rfl
+  constructor
+  · rintro ⟨hm_le, T, hT_len, hev, huncov, hmin⟩
+    refine ⟨T, hT_len ▸ hT_bound, fun v _ => ?_⟩
+    cases v with
+    | nil =>
+        refine ⟨[], Nat.zero_le _, ?_⟩
+        rw [hEvalEq, hPktSimp]
+        simp [hm_le, hT_len, hev]
+    | cons b payload =>
+        cases b with
+        | false =>
+            refine ⟨[], Nat.zero_le _, ?_⟩
+            rw [hEvalEq, hPktSimp]
+            by_cases hxs : payload.length ≤ S
+            · simp [hm_le, hT_len, hev, hxs, huncov payload hxs]
+            · simp [hm_le, hT_len, hev, hxs]
+        | true =>
+            by_cases hlt : payload.length = 2 ^ m ∧ KannanTheorem.wordLexLt payload T = true
+            · obtain ⟨xs', hxs'_len, hxs'_ok⟩ := hmin payload hlt.1 hlt.2
+              refine ⟨xs', hxs'_len, ?_⟩
+              rw [hEvalEq, hPktSimp]
+              simp [hm_le, hT_len, hev, hxs'_len, hxs'_ok]
+            · refine ⟨[], Nat.zero_le _, ?_⟩
+              rw [hEvalEq, hPktSimp]
+              have hcond : (decide (payload.length = 2 ^ m) &&
+                  KannanTheorem.wordLexLt payload T) = false :=
+                Bool.eq_false_iff.mpr fun ht => by
+                  simp only [Bool.and_eq_true, decide_eq_true_eq] at ht; exact hlt ht
+              simp [hm_le, hT_len, hev, hcond]
+  · rintro ⟨T, _, hall⟩
+    obtain ⟨_, _, hnil⟩ := hall [] (Nat.zero_le _)
+    rw [hEvalEq, hPktSimp, Option.some.injEq] at hnil
+    simp only [Bool.and_eq_true, decide_eq_true_eq] at hnil
+    obtain ⟨⟨⟨hm_le, hT_len⟩, hev⟩, _⟩ := hnil
+    refine ⟨hm_le, T, hT_len, hev, fun xs hxs => ?_, fun T' hT' hlex => ?_⟩
+    · obtain ⟨_, _, hfx⟩ := hall (false :: xs) (by simp; omega)
+      rw [hEvalEq, hPktSimp, Option.some.injEq] at hfx
+      simpa [hm_le, hT_len, hev, hxs] using hfx
+    · obtain ⟨w, _, htx⟩ := hall (true :: T') (by simp [hT']; omega)
+      rw [hEvalEq, hPktSimp, Option.some.injEq] at htx
+      simp only [hm_le, hT_len, hev, hT', hlex, decide_true, Bool.and_self,
+        Bool.not_true, Bool.false_or, Bool.true_and, Bool.and_eq_true, decide_eq_true_eq] at htx
+      exact ⟨w, htx.1, htx.2⟩
+
+/-- **Unconditional Choice-Free Clocked `Σ₃^p` Circuit Lower Bound (`[propext, Quot.sound]`):**
+For every `(c, k : Nat)`, `KannanTheorem.kannanHardLang c k` is genuinely decided by a clocked
+polynomial-time `BinaryMachine` `Σ₃^p` verifier (`InBM_Sigma3`) and has no circuit of encoded
+bit-length `≤ c * (n + 1) ^ k` for all `n ≥ 2 ^ (c + k + 5)`. -/
+theorem inBM_sigma3_circuit_lower_bound (c k : Nat) :
+    InBM_Sigma3 (KannanTheorem.kannanHardLang c k) ∧
+      ∀ n ≥ 2 ^ (c + k + 5),
+        ¬ConstructiveKarpLipton.HasCircuitOfBitSize
+          (KannanTheorem.kannanHardLang c k) n (c * (n + 1) ^ k) :=
+  ⟨kannanHardLang_inBM_Sigma3 c k, fun _ hn => KannanTheorem.kannanHardLang_not_size_ae c k hn⟩
+
+
+/-! ## Section 3: Clocked Cook–Levin Table-Coverage Reduction (`bmCovFormula`, `bmCovSelfReducePacket`) -/
+
+/-- Padded circuit-table coverage packet: unpacks `(A, w)` where `A = pairProof (unary m) T'` and
+`w = pairProof xs pad` (ignoring `pad`), and invokes `computesTableBoolPacket (bmTuple3 (unary m) xs T')`.
+Fixed-length witness padding `|w| = 2 * S + 2` enforces `|xs| ≤ S` automatically. -/
+def bmCovPadPacket (pkt : Word) : Bool :=
+  match unpackPairProof pkt with
+  | none => false
+  | some (a, w) =>
+      match unpackPairProof a with
+      | none => false
+      | some (uM, T') =>
+          match unpackPairProof w with
+          | none => false
+          | some (xs, _) =>
+              computesTableBoolPacket (bmTuple3 uM xs T')
+
+private def sbCovPad (p_ct : Program) (c_ct k_ct : Nat) : StackBlock 18 2 :=
+  sbSeq2 (sbUnpackPair 18 0 11 12 17)
+    (sbSeq2 (sbUnpackPair 18 11 13 14 17)
+      (sbSeq2 (sbUnpackPair 18 12 15 16 17)
+        (sbSeq1 (sbPackPair 18 15 14 11 17)
+          (sbSeq1 (sbPackPair 18 13 11 0 17)
+            (sbCleanSim p_ct c_ct k_ct 7 false)))
+        (sbRet 0))
+      (sbRet 0))
+    (sbRet 0)
+
+/-- Clocked uniform decidability of `bmCovPadPacket` in `InBM_P` (`[propext, Quot.sound]`). -/
+theorem bmCovPad_inBM_P : InBM_P bmCovPadPacket := by
+  obtain ⟨p_ct, c_ct, k_ct, hp_ct⟩ := computesTableBool_inBM_P
+  let K := k_ct + 1
+  let C := cleanSimConst p_ct c_ct k_ct * 4 ^ K + 200
+  refine sb_poly (by omega : 0 < 18) (sbCovPad p_ct c_ct k_ct) bmCovPadPacket C K fun pkt => ?_
+  let st0 : SBState 18 := fun i => if i.val = 0 then pkt else []
+  have hst0 : ∀ i : Fin 18, i.val ≠ 0 → st0 i = [] := fun i hi => by
+    dsimp only [st0]; exact ite_eq_right_iff.mpr fun h => absurd h hi
+  have hpow1 : pkt.length + 2 ≤ (pkt.length + 2) ^ K := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ pkt.length + 2) (show 1 ≤ K by dsimp only [K]; omega)
+    rwa [Nat.pow_one] at this
+  have hC200 : 200 * (pkt.length + 2) ^ K ≤ C * (pkt.length + 2) ^ K :=
+    Nat.mul_le_mul_right _ (by dsimp only [C]; omega)
+  cases hu1 : unpackPairProof pkt with
+  | none =>
+      simp only [bmCovPadPacket, hu1, Bool.false_eq_true, ↓reduceIte]
+      exact sb_unpN0 0 11 12 17 pkt st0 _ rfl
+        (hst0 11 (by decide)) (hst0 12 (by decide)) (hst0 17 (by decide)) hu1 (by omega)
+  | some p1 =>
+      rcases p1 with ⟨a, w⟩
+      have hp1_eq : pkt = pairProof a w := unpackPairProof_sound hu1
+      have hp1_len : pkt.length = 2 * a.length + w.length + 1 := by
+        rw [hp1_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+      have e1 := sb_unpS 0 11 12 17 a w st0 hp1_eq
+        (hst0 11 (by decide)) (hst0 12 (by decide)) (hst0 17 (by decide))
+      rw [← hp1_eq] at e1
+      let s1 := sbUpd (sbUpd (sbUpd st0 0 []) 11 a) 12 w
+      cases hu2 : unpackPairProof a with
+      | none =>
+          simp only [bmCovPadPacket, hu1, hu2, Bool.false_eq_true, ↓reduceIte]
+          obtain ⟨s2, e2⟩ := sb_unpN0 11 13 14 17 a s1 _ (by simp [s1])
+            (by simp [s1, hst0 13 (by decide)]) (by simp [s1, hst0 14 (by decide)])
+            (by simp [s1, hst0 17 (by decide)]) hu2 (le_refl _)
+          exact ⟨s2, sb_weaken (sb_seq2_0 e1 e2) (by omega)⟩
+      | some p2 =>
+          rcases p2 with ⟨uM, T'⟩
+          have hp2_eq : a = pairProof uM T' := unpackPairProof_sound hu2
+          have hp2_len : a.length = 2 * uM.length + T'.length + 1 := by
+            rw [hp2_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+          have e2 := sb_unpS 11 13 14 17 uM T' s1 (by simp [s1, hp2_eq])
+            (by simp [s1, hst0 13 (by decide)]) (by simp [s1, hst0 14 (by decide)])
+            (by simp [s1, hst0 17 (by decide)])
+          rw [← hp2_eq] at e2
+          let s2 := sbUpd (sbUpd (sbUpd s1 11 []) 13 uM) 14 T'
+          cases hu3 : unpackPairProof w with
+          | none =>
+              simp only [bmCovPadPacket, hu1, hu2, hu3, Bool.false_eq_true, ↓reduceIte]
+              obtain ⟨s3, e3⟩ := sb_unpN0 12 15 16 17 w s2 _ (by simp [s2, s1])
+                (by simp [s2, s1, hst0 15 (by decide)]) (by simp [s2, s1, hst0 16 (by decide)])
+                (by simp [s2, s1, hst0 17 (by decide)]) hu3 (le_refl _)
+              exact ⟨s3, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 e3)) (by omega)⟩
+          | some p3 =>
+              rcases p3 with ⟨xs, pad⟩
+              have hp3_eq : w = pairProof xs pad := unpackPairProof_sound hu3
+              have hp3_len : w.length = 2 * xs.length + pad.length + 1 := by
+                rw [hp3_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+              simp only [bmCovPadPacket, hu1, hu2, hu3]
+              have e3 := sb_unpS 12 15 16 17 xs pad s2 (by simp [s2, s1, hp3_eq])
+                (by simp [s2, s1, hst0 15 (by decide)]) (by simp [s2, s1, hst0 16 (by decide)])
+                (by simp [s2, s1, hst0 17 (by decide)])
+              rw [← hp3_eq] at e3
+              let s3 := sbUpd (sbUpd (sbUpd s2 12 []) 15 xs) 16 pad
+              have ePk1 := sb_pk 15 14 11 17 s3 (by simp [s3, s2, s1, hst0 17 (by decide)])
+              rw [show s3 15 = xs by simp [s3], show s3 14 = T' by simp [s3, s2],
+                show s3 11 = [] by simp [s3, s2], List.append_nil] at ePk1
+              let s4 := sbUpd s3 11 (pairProof xs T')
+              have ePk2 := sb_pk 13 11 0 17 s4 (by simp [s4, s3, s2, s1, hst0 17 (by decide)])
+              rw [show s4 13 = uM by simp [s4, s3, s2],
+                show s4 11 = pairProof xs T' from sbUpd_self _ _ _,
+                show s4 0 = [] by simp [s4, s3, s2, s1], List.append_nil] at ePk2
+              let tup := bmTuple3 uM xs T'
+              let s5 := sbUpd s4 0 tup
+              have eSim := @sb_cleanSim p_ct c_ct k_ct 7 false tup s5 (sbUpd_self _ _ _)
+                (sbUpd0_lo1 (by omega) _ (sbUpd_gt10 (by decide) (sbUpd3_gt10 (sbUpd3_gt10 (sbUpd2_gt10
+                  (sbInit0_lo (k := 18) (by omega) pkt))))))
+              dsimp only at eSim
+              rw [hp_ct tup, sim_xor_false] at eSim
+              have htup_len : tup.length + 2 ≤ 4 * (pkt.length + 2) := by
+                have : tup.length = 2 * uM.length + (2 * xs.length + T'.length + 1) + 1 := by
+                  simp [tup, bmTuple3, pairProof, SATCertificate.unary_length]; omega
+                omega
+              have hSimBd := cleanSim_pow_le (c0 := cleanSimConst p_ct c_ct k_ct) (le_refl K)
+                (by omega) htup_len
+              have hCsplit : C * (pkt.length + 2) ^ K =
+                  cleanSimConst p_ct c_ct k_ct * 4 ^ K * (pkt.length + 2) ^ K +
+                  200 * (pkt.length + 2) ^ K := by dsimp only [C]; rw [Nat.add_mul]
+              have hplen : (pairProof xs T').length = 2 * xs.length + T'.length + 1 := by
+                simp [pairProof, SATCertificate.unary_length]; omega
+              exact ⟨_, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_0 e3
+                (sb_seq1 ePk1 (sb_seq1 ePk2 eSim))))) (by omega)⟩
+
+/-- Fixed input prefix `unary |A| ++ A` where `A = pairProof (unary m) T'`, so appending any
+witness `w` produces `pairProof A w` directly. -/
+def bmCovInputWord (m : Nat) (T' : Word) : Word :=
+  pairProof (pairProof (SATCertificate.unary m) T') []
+
+/-- Exact `pairProof` identity when appending a witness `w` to `bmCovInputWord m T'`. -/
+theorem bmCovInputWord_append (m : Nat) (T' w : Word) :
+    bmCovInputWord m T' ++ w = pairProof (pairProof (SATCertificate.unary m) T') w := by
+  simp [bmCovInputWord, pairProof, List.append_assoc]
+
+/-- Exact bit length of `bmCovInputWord m T'`. -/
+theorem bmCovInputWord_length (m : Nat) (T' : Word) :
+    (bmCovInputWord m T').length = 4 * m + 2 * T'.length + 7 := by
+  simp [bmCovInputWord, pairProof, SATCertificate.unary_length]; omega
+
+/-- Polynomial clock bound `c_cov * (|bmCovInputWord m T'| + (2 * S + 2) + 2) ^ k_cov` for the
+Cook–Levin table-coverage tableau. -/
+def bmCovClock (c_cov k_cov m S : Nat) (T' : Word) : Nat :=
+  c_cov * ((bmCovInputWord m T').length + (2 * S + 2) + 2) ^ k_cov
+
+/-- Exact Cook–Levin propositional formula checking whether truth table `T'` is computed by some
+circuit of bit-length `≤ S` on `m` inputs. -/
+def bmCovFormula (p_cov : Program) (c_cov k_cov m S : Nat) (T' : Word) :=
+  bmTableauFormula p_cov (bmCovInputWord m T') (2 * S + 2) (bmCovClock c_cov k_cov m S T')
+
+/-- Encoded word `bmTableauWord` corresponding bit-for-bit to `bmCovFormula`. -/
+def bmCovFormulaWord (p_cov : Program) (c_cov k_cov m S : Nat) (T' : Word) : Word :=
+  bmTableauWord p_cov (bmCovInputWord m T') (2 * S + 2) (bmCovClock c_cov k_cov m S T')
+
+/-- Bit-for-bit equality `bmCovFormulaWord = SATCertificate.encodeFormula bmCovFormula`. -/
+theorem bmCovFormulaWord_eq (p_cov : Program) (c_cov k_cov m S : Nat) (T' : Word) :
+    bmCovFormulaWord p_cov c_cov k_cov m S T' =
+      SATCertificate.encodeFormula (bmCovFormula p_cov c_cov k_cov m S T') :=
+  bmTableauWord_eq p_cov (bmCovInputWord m T') (2 * S + 2) (bmCovClock c_cov k_cov m S T')
+
+/-- **Exact Soundness and Completeness of `bmCovFormula` (`[propext, Quot.sound]`):**
+Whenever `p_cov` decides `bmCovPadPacket` in clock `c_cov * (|w| + 2) ^ k_cov`,
+`bmCovFormula p_cov c_cov k_cov m S T'` is satisfiable iff `T' ∈ KannanTheorem.coveredTables m S`. -/
+theorem bmCovFormula_satisfiable_iff {p_cov : Program} {c_cov k_cov : Nat}
+    (hp_cov : ∀ w : Word, bmEvaluate p_cov w (c_cov * (w.length + 2) ^ k_cov) =
+      some (bmCovPadPacket w))
+    (m S : Nat) (T' : Word) :
+    FiniteSearch.Satisfiable (bmCovFormula p_cov c_cov k_cov m S T') ↔
+      T' ∈ ConstructiveKarpLipton.coveredTables m S := by
+  rw [bmCovFormula, satisfiable_bmTableauFormula_iff,
+    KannanTheorem.mem_coveredTables_iff_computesTableBool]
+  constructor
+  · rintro ⟨w, hw_len, hev⟩
+    rw [← bmEvaluate_eq_evaluate] at hev
+    have hclk : bmCovClock c_cov k_cov m S T' =
+        c_cov * ((bmCovInputWord m T' ++ w).length + 2) ^ k_cov := by
+      simp [bmCovClock, List.length_append, hw_len]
+    rw [hclk, hp_cov] at hev
+    have hpad : bmCovPadPacket (bmCovInputWord m T' ++ w) = true := Option.some.inj hev
+    rw [bmCovInputWord_append] at hpad
+    simp only [bmCovPadPacket, OptimalProofSystems.unpackPairProof_pairProof] at hpad
+    cases huw : unpackPairProof w with
+    | none => simp [huw] at hpad
+    | some p =>
+        rcases p with ⟨xs, pad⟩
+        simp only [huw, computesTableBoolPacket_bmTuple3] at hpad
+        have hw_eq : w = pairProof xs pad := unpackPairProof_sound huw
+        have hxs_le : xs.length ≤ S := by
+          have : w.length = 2 * xs.length + pad.length + 1 := by
+            rw [hw_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+          omega
+        exact ⟨xs, hxs_le, hpad⟩
+  · rintro ⟨xs, hxs_le, hct⟩
+    let pad := List.replicate (2 * S + 1 - 2 * xs.length) false
+    let w := pairProof xs pad
+    have hw_len : w.length = 2 * S + 2 := by
+      simp [w, pad, pairProof, SATCertificate.unary_length]; omega
+    refine ⟨w, hw_len, ?_⟩
+    rw [← bmEvaluate_eq_evaluate]
+    have hclk : bmCovClock c_cov k_cov m S T' =
+        c_cov * ((bmCovInputWord m T' ++ w).length + 2) ^ k_cov := by
+      simp [bmCovClock, List.length_append, hw_len]
+    rw [hclk, hp_cov, bmCovInputWord_append]
+    simp [bmCovPadPacket, w, OptimalProofSystems.unpackPairProof_pairProof,
+      computesTableBoolPacket_bmTuple3, hct]
+
+/-- Uniform polynomial constant bounding `|(bmCovFormulaWord p_cov c_cov k_cov m S T')|` as a
+function of `(S + 2) ^ (bmCovMaxExp k_cov)` whenever `m ≤ 2 * S + 1` and `|T'| ≤ 2 * S + 1`. -/
+def bmCovMaxConst (p_cov : Program) (c_cov k_cov : Nat) : Nat :=
+  15000 * (bmTabQ p_cov + 4) ^ 2 * ((c_cov + 1) * 16 ^ k_cov + 16) ^ 4
+
+/-- Uniform polynomial exponent `4 * max k_cov 1` for `bmCovFormulaWord_length_le`. -/
+def bmCovMaxExp (k_cov : Nat) : Nat :=
+  4 * max k_cov 1
+
+/-- Explicit polynomial length bound on `bmCovFormulaWord` whenever `m ≤ 2 * S + 1` and
+`|T'| ≤ 2 * S + 1`. -/
+theorem bmCovFormulaWord_length_le (p_cov : Program) (c_cov k_cov m S : Nat) (T' : Word)
+    (hm : m ≤ 2 * S + 1) (hT : T'.length ≤ 2 * S + 1) :
+    (bmCovFormulaWord p_cov c_cov k_cov m S T').length ≤
+      bmCovMaxConst p_cov c_cov k_cov * (S + 2) ^ bmCovMaxExp k_cov := by
+  have hin : (bmCovInputWord m T').length + (2 * S + 2) + 2 ≤ 16 * (S + 2) := by
+    rw [bmCovInputWord_length]; omega
+  have h1p : 1 ≤ (S + 2) ^ max k_cov 1 := Nat.one_le_pow _ _ (by omega)
+  have hpk : (S + 2) ^ k_cov ≤ (S + 2) ^ max k_cov 1 :=
+    Nat.pow_le_pow_right (by omega) (le_max_left _ _)
+  have hp1 : S + 2 ≤ (S + 2) ^ max k_cov 1 := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ S + 2) (le_max_right k_cov 1)
+    rwa [Nat.pow_one] at this
+  have hclk : bmCovClock c_cov k_cov m S T' ≤
+      (c_cov + 1) * 16 ^ k_cov * (S + 2) ^ max k_cov 1 := by
+    dsimp only [bmCovClock]
+    calc c_cov * ((bmCovInputWord m T').length + (2 * S + 2) + 2) ^ k_cov
+        ≤ (c_cov + 1) * (16 * (S + 2)) ^ k_cov :=
+          Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left hin k_cov)
+      _ = (c_cov + 1) * (16 ^ k_cov * (S + 2) ^ k_cov) := by rw [Nat.mul_pow]
+      _ = (c_cov + 1) * 16 ^ k_cov * (S + 2) ^ k_cov := by rw [← Nat.mul_assoc]
+      _ ≤ (c_cov + 1) * 16 ^ k_cov * (S + 2) ^ max k_cov 1 := Nat.mul_le_mul_left _ hpk
+  have hsum : bmCovClock c_cov k_cov m S T' + (bmCovInputWord m T').length + (2 * S + 2) + 2 ≤
+      ((c_cov + 1) * 16 ^ k_cov + 16) * (S + 2) ^ max k_cov 1 := by
+    have h16 : 16 * (S + 2) ≤ 16 * (S + 2) ^ max k_cov 1 := Nat.mul_le_mul_left 16 hp1
+    rw [Nat.add_mul]; omega
+  have hpow4 : (bmCovClock c_cov k_cov m S T' + (bmCovInputWord m T').length + (2 * S + 2) + 2) ^ 4 ≤
+      ((c_cov + 1) * 16 ^ k_cov + 16) ^ 4 * (S + 2) ^ bmCovMaxExp k_cov := by
+    calc _ ≤ (((c_cov + 1) * 16 ^ k_cov + 16) * (S + 2) ^ max k_cov 1) ^ 4 :=
+          Nat.pow_le_pow_left hsum 4
+      _ = ((c_cov + 1) * 16 ^ k_cov + 16) ^ 4 * ((S + 2) ^ max k_cov 1) ^ 4 := by rw [Nat.mul_pow]
+      _ = ((c_cov + 1) * 16 ^ k_cov + 16) ^ 4 * (S + 2) ^ bmCovMaxExp k_cov := by
+          rw [← Nat.pow_mul, bmCovMaxExp, Nat.mul_comm (max k_cov 1) 4]
+  calc (bmCovFormulaWord p_cov c_cov k_cov m S T').length
+      ≤ 15000 * (bmTabQ p_cov + 4) ^ 2 *
+          (bmCovClock c_cov k_cov m S T' + (bmCovInputWord m T').length + (2 * S + 2) + 2) ^ 4 :=
+        bmTableauWord_length_le p_cov _ _ _
+    _ ≤ 15000 * (bmTabQ p_cov + 4) ^ 2 *
+          (((c_cov + 1) * 16 ^ k_cov + 16) ^ 4 * (S + 2) ^ bmCovMaxExp k_cov) :=
+        Nat.mul_le_mul_left _ hpow4
+    _ = bmCovMaxConst p_cov c_cov k_cov * (S + 2) ^ bmCovMaxExp k_cov := by
+        dsimp only [bmCovMaxConst]; rw [← Nat.mul_assoc]
+
+/-- Packet verifier for Cook–Levin table-coverage self-reduction: unpacks `bmTuple4 wM wS T' cPkt`
+and evaluates `bmSelfReduceEval cPkt (bmCovFormulaWord p_cov c_cov k_cov wM.length wS.length T')`. -/
+def bmCovSelfReducePacket (p_cov : Program) (c_cov k_cov : Nat) (pkt : Word) : Bool :=
+  match unpackPairProof pkt with
+  | none => false
+  | some (wM, r1) =>
+      match unpackPairProof r1 with
+      | none => false
+      | some (wS, r2) =>
+          match unpackPairProof r2 with
+          | none => false
+          | some (T', cPkt) =>
+              bmSelfReduceEval cPkt (bmCovFormulaWord p_cov c_cov k_cov wM.length wS.length T')
+
+/-- Simplification lemma for `bmCovSelfReducePacket` on a well-formed 4-tuple. -/
+@[simp] theorem bmCovSelfReducePacket_bmTuple4 (p_cov : Program) (c_cov k_cov : Nat)
+    (wM wS T' cPkt : Word) :
+    bmCovSelfReducePacket p_cov c_cov k_cov (bmTuple4 wM wS T' cPkt) =
+      bmSelfReduceEval cPkt (bmCovFormulaWord p_cov c_cov k_cov wM.length wS.length T') := by
+  simp [bmCovSelfReducePacket, bmTuple4, OptimalProofSystems.unpackPairProof_pairProof]
+
+private def sbCovBuildInputs (c_cov k_cov : Nat) : StackBlock 32 1 :=
+  -- Pre: r12 = wM, r13 = wS, r14 = T', r15..r23 = [].
+  -- Post: r12..r15 = [], r16 = bmCovInputWord |wM| T', r17 = 1^(2*|wS|+2), r18 = 1^T_clock, r19..r23 = [].
+  sbSeq1 (sbPushLenOnes 32 12 19 20)
+    (sbSeq1 (sbClear 32 12)
+      (sbSeq1 (sbPushBottom 32 19 20 false)
+        (sbSeq1 (sbPackPair 32 19 14 21 20)
+          (sbSeq1 (sbClear 32 19)
+            (sbSeq1 (sbClear 32 14)
+              (sbSeq1 (sbPackPair 32 21 15 16 20)
+                (sbSeq1 (sbClear 32 21)
+                  (sbSeq1 (sbPushLenOnes 32 13 17 20)
+                    (sbSeq1 (sbPushLenOnes 32 13 17 20)
+                      (sbSeq1 (sbClear 32 13)
+                        (sbSeq1 (.push 17 true)
+                          (sbSeq1 (.push 17 true)
+                            (sbSeq1 (sbPushLenOnes 32 16 19 20)
+                              (sbSeq1 (sbPushLenOnes 32 17 19 20)
+                                (sbSeq1 (.push 19 true)
+                                  (sbSeq1 (.push 19 true)
+                                    (sbSeq1 (sbUnaryPowConst 32 k_cov 19 21 20 22)
+                                      (sbSeq1 (sbUnaryScaleConst 32 c_cov 21 18 20)
+                                        (sbSeq1 (sbClear 32 19)
+                                          (sbClear 32 21))))))))))))))))))))
+
+private theorem sb_covBuildInputs (c_cov k_cov : Nat) (st : SBState 32)
+    (h15 : st 15 = []) (h16 : st 16 = []) (h17 : st 17 = []) (h18 : st 18 = [])
+    (h19 : st 19 = []) (h20 : st 20 = []) (h21 : st 21 = []) (h22 : st 22 = []) :
+    let m := (st 12).length
+    let S := (st 13).length
+    let T' := st 14
+    let xIn := bmCovInputWord m T'
+    let L := xIn.length + (2 * S + 2) + 2
+    let Tclk := bmCovClock c_cov k_cov m S T'
+    SB (sbCovBuildInputs c_cov k_cov) st 0
+      (sbUpd (sbUpd (sbUpd (sbUpd (sbUpd (sbUpd st 12 []) 13 []) 14 [])
+        16 xIn) 17 (List.replicate (2 * S + 2) true)) 18 (List.replicate Tclk true))
+      ((k_cov + 1) * (L ^ k_cov * (7 * L + 14) + 5) + c_cov * (7 * L ^ k_cov + 7) +
+        2 * L ^ k_cov + 200 * (m + S + T'.length + 2)) := by
+  intro m S T' xIn L Tclk
+  have e1 := @sb_pushLenOnes 32 12 19 20 (by decide) (by decide) (by decide) st h20
+  rw [h19, List.append_nil] at e1
+  let s1 := sbUpd st 19 (List.replicate m true)
+  have e2 := sb_clear 12 s1
+  rw [show s1 12 = st 12 by simp [s1]] at e2
+  let s2 := sbUpd s1 12 []
+  have e3 := @sb_pushBottom 32 19 20 (by decide) false s2 (by simp [s2, s1, h20])
+  rw [show s2 19 = List.replicate m true by simp [s2, s1], List.length_replicate] at e3
+  let s3 := sbUpd s2 19 (SATCertificate.unary m)
+  have e4 := @sb_packPair 32 19 14 21 20
+    (by decide) (by decide) (by decide) (by decide) (by decide) s3 (by simp [s3, s2, s1, h20])
+  rw [show s3 19 = SATCertificate.unary m from sbUpd_self _ _ _,
+    show s3 14 = T' by simp [s3, s2, s1, T'], show s3 21 = [] by simp [s3, s2, s1, h21],
+    List.append_nil] at e4
+  let A := pairProof (SATCertificate.unary m) T'
+  let s4 := sbUpd s3 21 A
+  have e5 := sb_clear 19 s4
+  rw [show s4 19 = SATCertificate.unary m by simp [s4, s3]] at e5
+  let s5 := sbUpd s4 19 []
+  have e6 := sb_clear 14 s5
+  rw [show s5 14 = T' by simp [s5, s4, s3, s2, s1, T']] at e6
+  let s6 := sbUpd s5 14 []
+  have e7 := sb_pk 21 15 16 20 s6 (by simp [s6, s5, s4, s3, s2, s1, h20])
+  rw [show s6 21 = A by simp [s6, s5, s4], show s6 15 = [] by simp [s6, s5, s4, s3, s2, s1, h15],
+    show s6 16 = [] by simp [s6, s5, s4, s3, s2, s1, h16], List.length_nil, List.append_nil] at e7
+  let s7 := sbUpd s6 16 xIn
+  have e8 := sb_clear 21 s7
+  rw [show s7 21 = A by simp [s7, s6, s5, s4]] at e8
+  let s8 := sbUpd s7 21 []
+  let sA := sbUpd (sbUpd (sbUpd st 12 []) 14 []) 16 xIn
+  have hs8 : s8 = sA := by
+    funext r; dsimp only [s8, s7, s6, s5, s4, s3, s2, s1, sA, sbUpd]
+    by_cases h16r : r = 16; · subst h16r; simp
+    by_cases h21r : r = 21; · subst h21r; simp [h16r, h21]
+    by_cases h14r : r = 14; · subst h14r; simp [h16r, h21r]
+    by_cases h19r : r = 19; · subst h19r; simp [h16r, h21r, h14r, h19]
+    by_cases h12r : r = 12; · subst h12r; simp [h16r, h21r, h14r, h19r]
+    simp [h16r, h21r, h14r, h19r, h12r]
+  rw [show sbUpd s7 21 [] = sA from hs8] at e8
+  have e9 := @sb_pushLenOnes 32 13 17 20 (by decide) (by decide) (by decide) sA (by simp [sA, h20])
+  rw [show sA 13 = st 13 by simp [sA], show sA 17 = [] by simp [sA, h17], List.append_nil] at e9
+  let s9 := sbUpd sA 17 (List.replicate S true)
+  have e10 := @sb_pushLenOnes 32 13 17 20 (by decide) (by decide) (by decide) s9 (by simp [s9, sA, h20])
+  rw [show s9 13 = st 13 by simp [s9, sA],
+    show s9 17 = List.replicate S true from sbUpd_self _ _ _, ← List.replicate_add] at e10
+  let s10 := sbUpd s9 17 (List.replicate (S + S) true)
+  have e11 := sb_clear 13 s10
+  rw [show s10 13 = st 13 by simp [s10, s9, sA]] at e11
+  let s11 := sbUpd s10 13 []
+  have e12 := sb_push (k := 32) 17 true s11
+  rw [show s11 17 = List.replicate (S + S) true by simp [s11, s10]] at e12
+  let s12 := sbUpd s11 17 (true :: List.replicate (S + S) true)
+  have e13 := sb_push (k := 32) 17 true s12
+  rw [show s12 17 = true :: List.replicate (S + S) true from sbUpd_self _ _ _,
+    show true :: true :: List.replicate (S + S) true = List.replicate (2 * S + 2) true by
+      rw [show 2 * S + 2 = (S + S) + 1 + 1 by omega, List.replicate_succ, List.replicate_succ]] at e13
+  let s13 := sbUpd s12 17 (List.replicate (2 * S + 2) true)
+  let sB := sbUpd (sbUpd sA 13 []) 17 (List.replicate (2 * S + 2) true)
+  have hs13 : s13 = sB := by
+    funext r; dsimp only [s13, s12, s11, s10, s9, sB, sbUpd]
+    by_cases h17r : r = 17; · subst h17r; simp
+    by_cases h13r : r = 13; · subst h13r; simp [h17r]
+    simp [h17r, h13r]
+  rw [show sbUpd s12 17 (List.replicate (2 * S + 2) true) = sB from hs13] at e13
+  have e14 := @sb_pushLenOnes 32 16 19 20 (by decide) (by decide) (by decide) sB (by simp [sB, sA, h20])
+  rw [show sB 16 = xIn by simp [sB, sA],
+    show sB 19 = [] by simp [sB, sA, h19], List.append_nil] at e14
+  let s14 := sbUpd sB 19 (List.replicate xIn.length true)
+  have e15 := @sb_pushLenOnes 32 17 19 20 (by decide) (by decide) (by decide) s14
+    (by simp [s14, sB, sA, h20])
+  rw [show s14 17 = List.replicate (2 * S + 2) true by simp [s14, sB],
+    show s14 19 = List.replicate xIn.length true from sbUpd_self _ _ _,
+    List.length_replicate, ← List.replicate_add] at e15
+  let s15 := sbUpd s14 19 (List.replicate ((2 * S + 2) + xIn.length) true)
+  have e16 := sb_push (k := 32) 19 true s15
+  rw [show s15 19 = List.replicate ((2 * S + 2) + xIn.length) true from sbUpd_self _ _ _] at e16
+  let s16 := sbUpd s15 19 (true :: List.replicate ((2 * S + 2) + xIn.length) true)
+  have e17 := sb_push (k := 32) 19 true s16
+  rw [show s16 19 = true :: List.replicate ((2 * S + 2) + xIn.length) true from sbUpd_self _ _ _,
+    show true :: true :: List.replicate ((2 * S + 2) + xIn.length) true = List.replicate L true by
+      rw [show L = ((2 * S + 2) + xIn.length) + 1 + 1 by dsimp only [L]; omega,
+        List.replicate_succ, List.replicate_succ]] at e17
+  let s17 := sbUpd s16 19 (List.replicate L true)
+  have e18 := @sb_unaryPowConst 32 k_cov 19 21 20 22
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) s17
+    (by simp [s17, s16, s15, s14, sB, sA, h21])
+    (by simp [s17, s16, s15, s14, sB, sA, h20])
+    (by simp [s17, s16, s15, s14, sB, sA, h22]) (by simp [s17, L])
+  rw [show s17 19 = List.replicate L true from sbUpd_self _ _ _, List.length_replicate] at e18
+  let s18 := sbUpd s17 21 (List.replicate (L ^ k_cov) true)
+  have e19 := @sb_unaryScaleConst 32 c_cov 21 18 20
+    (by decide) (by decide) (by decide) s18 (by simp [s18, s17, s16, s15, s14, sB, sA, h20])
+  rw [show s18 21 = List.replicate (L ^ k_cov) true from sbUpd_self _ _ _, List.length_replicate,
+    show s18 18 = [] by simp [s18, s17, s16, s15, s14, sB, sA, h18], List.append_nil] at e19
+  let s19 := sbUpd s18 18 (List.replicate Tclk true)
+  have e20 := sb_clear 19 s19
+  rw [show s19 19 = List.replicate L true by simp [s19, s18, s17], List.length_replicate] at e20
+  let s20 := sbUpd s19 19 []
+  have e21 := sb_clear 21 s20
+  rw [show s20 21 = List.replicate (L ^ k_cov) true by simp [s20, s19, s18],
+    List.length_replicate] at e21
+  have hfin : sbUpd s20 21 [] =
+      sbUpd (sbUpd (sbUpd (sbUpd (sbUpd (sbUpd st 12 []) 13 []) 14 [])
+        16 xIn) 17 (List.replicate (2 * S + 2) true)) 18 (List.replicate Tclk true) := by
+    funext r; dsimp only [s20, s19, s18, s17, s16, s15, s14, sB, sA, sbUpd]
+    by_cases h21r : r = 21; · subst h21r; simp [h21]
+    by_cases h19r : r = 19; · subst h19r; simp [h21r, h19]
+    by_cases h18r : r = 18; · subst h18r; simp [h21r, h19r]
+    by_cases h17r : r = 17; · subst h17r; simp [h21r, h19r, h18r]
+    by_cases h13r : r = 13; · subst h13r; simp [h21r, h19r, h18r, h17r]
+    by_cases h16r : r = 16; · subst h16r; simp [h21r, h19r, h18r, h17r, h13r]
+    by_cases h14r : r = 14; · subst h14r; simp [h21r, h19r, h18r, h17r, h13r, h16r]
+    by_cases h12r : r = 12; · subst h12r; simp [h21r, h19r, h18r, h17r, h13r, h16r, h14r]
+    simp [h21r, h19r, h18r, h17r, h13r, h16r, h14r, h12r]
+  rw [hfin] at e21
+  have hAlen : A.length = 2 * (m + 1) + T'.length + 1 := by
+    simp [A, pairProof, SATCertificate.unary_length]; omega
+  have hxIn_len : xIn.length = 4 * m + 2 * T'.length + 7 := bmCovInputWord_length m T'
+  have hul : (SATCertificate.unary m).length = m + 1 := SATCertificate.unary_length m
+  exact sb_weaken (sb_seq1 e1 (sb_seq1 e2 (sb_seq1 e3 (sb_seq1 e4 (sb_seq1 e5 (sb_seq1 e6
+    (sb_seq1 e7 (sb_seq1 e8 (sb_seq1 e9 (sb_seq1 e10 (sb_seq1 e11 (sb_seq1 e12 (sb_seq1 e13
+      (sb_seq1 e14 (sb_seq1 e15 (sb_seq1 e16 (sb_seq1 e17 (sb_seq1 e18 (sb_seq1 e19
+        (sb_seq1 e20 e21)))))))))))))))))))) (by omega)
+
+private def sbCovSelfReduce (p_cov : Program) (c_cov k_cov : Nat)
+    (p_sr : Program) (c_sr k_sr : Nat) : StackBlock 32 2 :=
+  sbSeq2 (sbUnpackPair 32 0 12 18 23)
+    (sbSeq2 (sbUnpackPair 32 18 13 19 23)
+      (sbSeq2 (sbUnpackPair 32 19 14 11 23)
+        (sbSeq1 (sbCovBuildInputs c_cov k_cov)
+          (sbSeq1 (sbShiftBlock 16 (by decide : 16 + 16 ≤ 32) (sbCompileTableau p_cov))
+            (sbSeq1 (sbPackPair 32 11 16 0 17)
+              (sbSeq1 (sbClear 32 11)
+                (sbSeq1 (sbClear 32 16)
+                  (sbCleanSim p_sr c_sr k_sr 21 false))))))
+        (sbRet 0))
+      (sbRet 0))
+    (sbRet 0)
+
+private theorem covSR_arith (p_cov : Program) (c_cov k_cov c_tab : Nat)
+    (p_sr : Program) (c_sr k_sr : Nat) (pktLen m S Tlen cLen : Nat)
+    (hsum : m + S + Tlen + cLen ≤ pktLen) :
+    let xInLen := 4 * m + 2 * Tlen + 7
+    let L := xInLen + (2 * S + 2) + 2
+    let Tclk := c_cov * L ^ k_cov
+    let A := 10 * (c_cov + 1) * 10 ^ k_cov + 40
+    let Q := bmTabQ p_cov
+    let B_w := 15000 * (Q + 4) ^ 2 * A ^ 4 + 10
+    let Km := max (5 * max k_cov 1) (4 * max k_cov 1 * (k_sr + 1)) + 1
+    let C_tot := cleanSimConst p_sr c_sr k_sr * B_w ^ (k_sr + 1) +
+      c_tab * A ^ 5 + 100 * B_w + (k_cov + 1) * 30 * 10 ^ (k_cov + 1) +
+      14 * c_cov * 10 ^ k_cov + 1000
+    (k_cov + 1) * (L ^ k_cov * (7 * L + 14) + 5) + c_cov * (7 * L ^ k_cov + 7) +
+      2 * L ^ k_cov + 200 * (m + S + Tlen + 2) +
+      c_tab * (xInLen + (2 * S + 2) + Tclk + 2) ^ 5 +
+      16 * cLen + 10 * (15000 * (Q + 4) ^ 2 * (Tclk + xInLen + (2 * S + 2) + 2) ^ 4) +
+      cleanSimConst p_sr c_sr k_sr *
+        (2 * cLen + 15000 * (Q + 4) ^ 2 * (Tclk + xInLen + (2 * S + 2) + 2) ^ 4 + 3) ^ (k_sr + 1) +
+      50 * (pktLen + 2) ≤
+      C_tot * (pktLen + 2) ^ Km := by
+  intro xInLen L Tclk A Q B_w Km C_tot
+  set P := pktLen + 2
+  set K1 := max k_cov 1
+  set M := xInLen + (2 * S + 2) + Tclk + 2
+  set W := 15000 * (Q + 4) ^ 2 * (Tclk + xInLen + (2 * S + 2) + 2) ^ 4
+  have hL_le : L ≤ 10 * P := by dsimp only [L, xInLen, P]; omega
+  have h1P : 1 ≤ P ^ K1 := Nat.one_le_pow _ _ (by omega)
+  have h1Km : 1 ≤ P ^ Km := Nat.one_le_pow _ _ (by omega)
+  have hP_K1 : P ≤ P ^ K1 := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ P) (le_max_right k_cov 1); rwa [Nat.pow_one] at this
+  have hP_Km : P ≤ P ^ Km := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ P) (show 1 ≤ Km by dsimp only [Km]; omega)
+    rwa [Nat.pow_one] at this
+  have hLk_le : L ^ k_cov ≤ 10 ^ k_cov * P ^ K1 := by
+    have h := Nat.pow_le_pow_left hL_le k_cov; rw [Nat.mul_pow] at h
+    exact le_trans h (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (le_max_left _ _)))
+  have hLk_Km : L ^ k_cov ≤ 10 ^ k_cov * P ^ Km :=
+    le_trans hLk_le (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (by dsimp only [Km, K1]; omega)))
+  have hLk1_le : L ^ k_cov * L ≤ 10 ^ (k_cov + 1) * P ^ Km := by
+    have h := Nat.mul_le_mul hLk_le hL_le
+    rw [Nat.mul_mul_mul_comm, ← Nat.pow_succ 10, ← Nat.pow_succ P] at h
+    exact le_trans h (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (by dsimp only [Km, K1]; omega)))
+  have h10k : 10 ^ k_cov ≤ 10 ^ (k_cov + 1) := Nat.pow_le_pow_right (by decide) (by omega)
+  have h10k_pos : 1 ≤ 10 ^ (k_cov + 1) := Nat.one_le_pow _ _ (by decide)
+  have hPowStep : (k_cov + 1) * (L ^ k_cov * (7 * L + 14) + 5) ≤
+      (k_cov + 1) * 30 * 10 ^ (k_cov + 1) * P ^ Km := by
+    have hinner : L ^ k_cov * (7 * L + 14) + 5 ≤ 30 * 10 ^ (k_cov + 1) * P ^ Km := by
+      have hmul : L ^ k_cov * (7 * L + 14) = 7 * (L ^ k_cov * L) + 14 * L ^ k_cov := by
+        rw [Nat.mul_add, ← Nat.mul_assoc, Nat.mul_comm (L ^ k_cov) 7, Nat.mul_assoc 7, Nat.mul_comm (L ^ k_cov) 14]
+      have h14' := Nat.mul_le_mul_left 14 hLk_Km; rw [← Nat.mul_assoc] at h14'
+      have h14 := le_trans h14' (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 14 h10k))
+      have h10P : 1 ≤ 10 ^ (k_cov + 1) * P ^ Km := Nat.mul_le_mul h10k_pos h1Km
+      have h30 : 30 * 10 ^ (k_cov + 1) * P ^ Km =
+          7 * (10 ^ (k_cov + 1) * P ^ Km) + 14 * 10 ^ (k_cov + 1) * P ^ Km + 9 * (10 ^ (k_cov + 1) * P ^ Km) := by
+        rw [show (30 : Nat) = 7 + 14 + 9 from rfl]; simp only [Nat.add_mul, Nat.mul_assoc]
+      omega
+    have := Nat.mul_le_mul_left (k_cov + 1) hinner; rwa [← Nat.mul_assoc, ← Nat.mul_assoc] at this
+  have hScStep : c_cov * (7 * L ^ k_cov + 7) ≤ 14 * c_cov * 10 ^ k_cov * P ^ Km := by
+    have h1 : 7 * L ^ k_cov + 7 ≤ 14 * (10 ^ k_cov * P ^ Km) := by
+      have : 1 ≤ 10 ^ k_cov * P ^ Km := Nat.mul_le_mul (Nat.one_le_pow _ _ (by decide)) h1Km
+      omega
+    have := Nat.mul_le_mul_left c_cov h1; rwa [← Nat.mul_assoc, ← Nat.mul_assoc, Nat.mul_comm c_cov 14] at this
+  have hTclk_le : Tclk ≤ (c_cov + 1) * 10 ^ k_cov * P ^ K1 := by
+    have := Nat.mul_le_mul (show c_cov ≤ c_cov + 1 by omega) hLk_le; rwa [← Nat.mul_assoc] at this
+  have hSbase : M ≤ A * P ^ K1 := by
+    have hA_eq : A * P ^ K1 = 10 * ((c_cov + 1) * 10 ^ k_cov * P ^ K1) + 40 * P ^ K1 := by
+      dsimp only [A]; rw [Nat.add_mul]; simp only [Nat.mul_assoc]
+    have h10P : 10 * P ≤ 40 * P ^ K1 := by omega
+    dsimp only [L, M] at hL_le ⊢; omega
+  have hTab5 : c_tab * M ^ 5 ≤ c_tab * A ^ 5 * P ^ Km := by
+    have h5 := Nat.pow_le_pow_left hSbase 5
+    rw [Nat.mul_pow, ← Nat.pow_mul] at h5
+    have h5' : M ^ 5 ≤ A ^ 5 * P ^ Km := le_trans h5 (Nat.mul_le_mul_left _
+      (Nat.pow_le_pow_right (by omega) (by dsimp only [Km, K1]; omega)))
+    have := Nat.mul_le_mul_left c_tab h5'; rwa [← Nat.mul_assoc] at this
+  have hW4 : W ≤ 15000 * (Q + 4) ^ 2 * A ^ 4 * P ^ (4 * K1) := by
+    have hcomm : Tclk + xInLen + (2 * S + 2) + 2 = M := by dsimp only [M]; omega
+    have h4 := Nat.pow_le_pow_left hSbase 4
+    rw [Nat.mul_pow, ← Nat.pow_mul, Nat.mul_comm K1 4] at h4
+    dsimp only [W]; rw [hcomm]
+    have := Nat.mul_le_mul_left (15000 * (Q + 4) ^ 2) h4; rwa [← Nat.mul_assoc] at this
+  have hP_4K1 : P ≤ P ^ (4 * K1) := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ P) (show 1 ≤ 4 * K1 by dsimp only [K1]; omega)
+    rwa [Nat.pow_one] at this
+  have hArg : 2 * cLen + W + 3 ≤ B_w * P ^ (4 * K1) := by
+    have hBw : B_w * P ^ (4 * K1) = 15000 * (Q + 4) ^ 2 * A ^ 4 * P ^ (4 * K1) + 10 * P ^ (4 * K1) := by
+      dsimp only [B_w]; rw [Nat.add_mul]
+    omega
+  have hSim : cleanSimConst p_sr c_sr k_sr * (2 * cLen + W + 3) ^ (k_sr + 1) ≤
+      cleanSimConst p_sr c_sr k_sr * B_w ^ (k_sr + 1) * P ^ Km := by
+    have hp := Nat.pow_le_pow_left hArg (k_sr + 1)
+    rw [Nat.mul_pow, ← Nat.pow_mul] at hp
+    have hp' : (2 * cLen + W + 3) ^ (k_sr + 1) ≤ B_w ^ (k_sr + 1) * P ^ Km :=
+      le_trans hp (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (by dsimp only [Km, K1]; omega)))
+    have := Nat.mul_le_mul_left (cleanSimConst p_sr c_sr k_sr) hp'; rwa [← Nat.mul_assoc] at this
+  have hW_Km : W ≤ B_w * P ^ Km :=
+    le_trans hW4 (le_trans (Nat.mul_le_mul_right _ (by dsimp only [B_w]; omega))
+      (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (by dsimp only [Km, K1]; omega))))
+  have hLk2 : 2 * L ^ k_cov ≤ 2 * 10 ^ (k_cov + 1) * P ^ Km := by
+    have h := Nat.mul_le_mul_left 2 hLk_Km; rw [← Nat.mul_assoc] at h
+    exact le_trans h (Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 2 h10k))
+  have h10B : 2 * 10 ^ (k_cov + 1) * P ^ Km ≤ 10 * B_w * P ^ Km := by
+    have h1 : 2 * 10 ^ (k_cov + 1) ≤ 10 * A := by
+      have h10e : 2 * 10 ^ (k_cov + 1) = 20 * 10 ^ k_cov := by rw [Nat.pow_succ, Nat.mul_comm _ 10, ← Nat.mul_assoc]
+      have hAe : 10 * A = 100 * ((c_cov + 1) * 10 ^ k_cov) + 400 := by
+        dsimp only [A]; rw [Nat.mul_add, Nat.mul_assoc 10 10, Nat.mul_assoc 10]
+      have hle : 10 ^ k_cov ≤ (c_cov + 1) * 10 ^ k_cov := Nat.le_mul_of_pos_left _ (by omega)
+      omega
+    have hA_le_A4 : A ≤ A ^ 4 := by
+      have := Nat.pow_le_pow_right (show 1 ≤ A by dsimp only [A]; omega) (by decide : 1 ≤ 4); rwa [Nat.pow_one] at this
+    have h2 : 10 * A ≤ 10 * B_w := by
+      have hQ1 : 1 ≤ (Q + 4) ^ 2 := Nat.one_le_pow 2 _ (by omega)
+      have := Nat.mul_le_mul_right (A ^ 4) (show 1 ≤ 15000 * (Q + 4) ^ 2 by omega)
+      dsimp only [B_w]; omega
+    exact Nat.mul_le_mul_right _ (le_trans h1 h2)
+  have h100B : 100 * B_w * P ^ Km = 10 * (B_w * P ^ Km) + 10 * B_w * P ^ Km + 80 * B_w * P ^ Km := by
+    rw [← Nat.mul_assoc 10 B_w (P ^ Km), ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul, ← Nat.add_mul]
+  have hCsplit : C_tot * P ^ Km =
+      cleanSimConst p_sr c_sr k_sr * B_w ^ (k_sr + 1) * P ^ Km +
+      c_tab * A ^ 5 * P ^ Km + 100 * B_w * P ^ Km +
+      (k_cov + 1) * 30 * 10 ^ (k_cov + 1) * P ^ Km +
+      14 * c_cov * 10 ^ k_cov * P ^ Km + 1000 * P ^ Km := by dsimp only [C_tot]; simp only [Nat.add_mul]
+  dsimp only [M, W] at hTab5 hSim hW_Km ⊢
+  clear h1P h1Km hP_K1 hLk_le hLk_Km hLk1_le h10k h10k_pos hTclk_le hSbase hW4 hP_4K1 hArg
+  omega
+
+/-- **Clocked Uniform Table-Coverage Self-Reduction (`[propext, Quot.sound]`):**
+For any program `p_cov` and clock parameters `(c_cov, k_cov)`, `bmCovSelfReducePacket p_cov c_cov k_cov`
+belongs to `InBM_P`. -/
+theorem bmCovSelfReducePacket_inBM_P (p_cov : Program) (c_cov k_cov : Nat) :
+    InBM_P (bmCovSelfReducePacket p_cov c_cov k_cov) := by
+  obtain ⟨p_sr, c_sr, k_sr, hp_sr⟩ := bmSelfReduceEval_inBM_P
+  obtain ⟨c_tab, hc_tab⟩ := bmTableauCompileBound_poly p_cov
+  let A := 10 * (c_cov + 1) * 10 ^ k_cov + 40
+  let Q := bmTabQ p_cov
+  let B_w := 15000 * (Q + 4) ^ 2 * A ^ 4 + 10
+  let Km := max (5 * max k_cov 1) (4 * max k_cov 1 * (k_sr + 1)) + 1
+  let C_tot := cleanSimConst p_sr c_sr k_sr * B_w ^ (k_sr + 1) +
+    c_tab * A ^ 5 + 100 * B_w + (k_cov + 1) * 30 * 10 ^ (k_cov + 1) +
+    14 * c_cov * 10 ^ k_cov + 1000
+  refine sb_poly (by omega : 0 < 32) (sbCovSelfReduce p_cov c_cov k_cov p_sr c_sr k_sr)
+    (bmCovSelfReducePacket p_cov c_cov k_cov) C_tot Km fun pkt => ?_
+  let st0 : SBState 32 := fun i => if i.val = 0 then pkt else []
+  have hst0 : ∀ i : Fin 32, i.val ≠ 0 → st0 i = [] := fun i hi => by
+    dsimp only [st0]; exact ite_eq_right_iff.mpr fun h => absurd h hi
+  have hpow1 : pkt.length + 2 ≤ (pkt.length + 2) ^ Km := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ pkt.length + 2) (show 1 ≤ Km by dsimp only [Km]; omega)
+    rwa [Nat.pow_one] at this
+  have hC1000 : 1000 * (pkt.length + 2) ^ Km ≤ C_tot * (pkt.length + 2) ^ Km :=
+    Nat.mul_le_mul_right _ (by dsimp only [C_tot]; omega)
+  cases hu1 : unpackPairProof pkt with
+  | none =>
+      simp only [bmCovSelfReducePacket, hu1, Bool.false_eq_true, ↓reduceIte]
+      exact sb_unpN0 0 12 18 23 pkt st0 _ rfl
+        (hst0 12 (by decide)) (hst0 18 (by decide)) (hst0 23 (by decide)) hu1 (by omega)
+  | some p1 =>
+      rcases p1 with ⟨wM, r1⟩
+      have hp1_eq : pkt = pairProof wM r1 := unpackPairProof_sound hu1
+      have hp1_len : pkt.length = 2 * wM.length + r1.length + 1 := by
+        rw [hp1_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+      have e1 := sb_unpS 0 12 18 23 wM r1 st0 hp1_eq
+        (hst0 12 (by decide)) (hst0 18 (by decide)) (hst0 23 (by decide))
+      rw [← hp1_eq] at e1
+      let s1 := sbUpd (sbUpd (sbUpd st0 0 []) 12 wM) 18 r1
+      cases hu2 : unpackPairProof r1 with
+      | none =>
+          simp only [bmCovSelfReducePacket, hu1, hu2, Bool.false_eq_true, ↓reduceIte]
+          obtain ⟨s2, e2⟩ := sb_unpN0 18 13 19 23 r1 s1 _ (sbUpd_self _ _ _)
+            (by simp [s1, hst0 13 (by decide)]) (by simp [s1, hst0 19 (by decide)])
+            (by simp [s1, hst0 23 (by decide)]) hu2 (le_refl _)
+          exact ⟨s2, sb_weaken (sb_seq2_0 e1 e2) (by omega)⟩
+      | some p2 =>
+          rcases p2 with ⟨wS, r2⟩
+          have hp2_eq : r1 = pairProof wS r2 := unpackPairProof_sound hu2
+          have hp2_len : r1.length = 2 * wS.length + r2.length + 1 := by
+            rw [hp2_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+          have e2 := sb_unpS 18 13 19 23 wS r2 s1 (by simp [s1, hp2_eq])
+            (by simp [s1, hst0 13 (by decide)]) (by simp [s1, hst0 19 (by decide)])
+            (by simp [s1, hst0 23 (by decide)])
+          rw [← hp2_eq] at e2
+          let s2 := sbUpd (sbUpd (sbUpd s1 18 []) 13 wS) 19 r2
+          cases hu3 : unpackPairProof r2 with
+          | none =>
+              simp only [bmCovSelfReducePacket, hu1, hu2, hu3, Bool.false_eq_true, ↓reduceIte]
+              obtain ⟨s3, e3⟩ := sb_unpN0 19 14 11 23 r2 s2 _ (sbUpd_self _ _ _)
+                (by simp [s2, s1, hst0 14 (by decide)]) (by simp [s2, s1, hst0 11 (by decide)])
+                (by simp [s2, s1, hst0 23 (by decide)]) hu3 (le_refl _)
+              exact ⟨s3, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 e3)) (by omega)⟩
+          | some p3 =>
+              rcases p3 with ⟨T', cPkt⟩
+              have hp3_eq : r2 = pairProof T' cPkt := unpackPairProof_sound hu3
+              have hp3_len : r2.length = 2 * T'.length + cPkt.length + 1 := by
+                rw [hp3_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+              simp only [bmCovSelfReducePacket, hu1, hu2, hu3]
+              have e3 := sb_unpS 19 14 11 23 T' cPkt s2 (by simp [s2, hp3_eq])
+                (by simp [s2, s1, hst0 14 (by decide)]) (by simp [s2, s1, hst0 11 (by decide)])
+                (by simp [s2, s1, hst0 23 (by decide)])
+              rw [← hp3_eq] at e3
+              let s3 := sbUpd (sbUpd (sbUpd s2 19 []) 14 T') 11 cPkt
+              have eBuild := sb_covBuildInputs c_cov k_cov s3
+                (by simp [s3, s2, s1, hst0 15 (by decide)])
+                (by simp [s3, s2, s1, hst0 16 (by decide)])
+                (by simp [s3, s2, s1, hst0 17 (by decide)])
+                (by simp [s3, s2]) (by simp [s3])
+                (by simp [s3, s2, s1, hst0 20 (by decide)])
+                (by simp [s3, s2, s1, hst0 21 (by decide)])
+                (by simp [s3, s2, s1, hst0 22 (by decide)])
+              dsimp only at eBuild
+              rw [show s3 12 = wM by simp [s3, s2, s1], show s3 13 = wS by simp [s3, s2],
+                show s3 14 = T' by simp [s3]] at eBuild
+              set m := wM.length
+              set S := wS.length
+              set xIn := bmCovInputWord m T'
+              set Tclk := bmCovClock c_cov k_cov m S T'
+              set s4 := sbUpd (sbUpd (sbUpd (sbUpd (sbUpd (sbUpd s3 12 []) 13 []) 14 [])
+                16 xIn) 17 (List.replicate (2 * S + 2) true)) 18 (List.replicate Tclk true)
+              -- Run shifted `sbCompileTableau p_cov` on registers `16..31`.
+              have eTab0 := sb_compileTableau p_cov xIn (2 * S + 2) Tclk
+                (sbWindowState 16 (by decide : 16 + 16 ≤ 32) s4)
+                (by simp [sbWindowState, s4])
+                (by simp [sbWindowState, s4])
+                (by simp [sbWindowState, s4])
+                (fun r hr0 hr1 hr2 => by
+                  dsimp only [sbWindowState, s4, s3, s2, s1]
+                  have hr3 : 3 ≤ r.val := by
+                    have h0 : r.val ≠ 0 := fun h => hr0 (Fin.ext h)
+                    have h1 : r.val ≠ 1 := fun h => hr1 (Fin.ext h)
+                    have h2 : r.val ≠ 2 := fun h => hr2 (Fin.ext h)
+                    omega
+                  by_cases h19 : (⟨16 + r.val, by omega⟩ : Fin 32) = 19
+                  · rw [h19]; simp [sbUpd]
+                  · have hne19 : 16 + r.val ≠ 19 := fun h => h19 (Fin.ext h)
+                    repeat rw [sbUpd_ne _ (by intro h; have := congrArg Fin.val h; dsimp at this; omega)]
+                    exact hst0 _ (by dsimp; omega))
+              have eTab := sb_shift 16 (by decide : 16 + 16 ≤ 32) eTab0
+              let fWord := bmCovFormulaWord p_cov c_cov k_cov m S T'
+              let s5 := sbPatchState 16 (by decide : 16 + 16 ≤ 32) s4
+                (sbUpd (fun _ => []) ⟨0, by decide⟩ fWord)
+              have hs5_11 : s5 11 = cPkt := by
+                dsimp only [s5, sbPatchState]; simp [s4, s3]
+              have hs5_16 : s5 16 = fWord := by
+                dsimp only [s5, sbPatchState]; simp [sbUpd]
+              have hs5_17 : s5 17 = [] := by
+                dsimp only [s5, sbPatchState]; simp [sbUpd]
+              have hs4_lo : ∀ i : Fin 32, i.val ≤ 10 → s4 i = [] :=
+                sbUpd3_gt10 (sbUpd3_gt10 (sbUpd3_gt10 (sbUpd3_gt10 (sbUpd2_gt10
+                  (sbInit0_lo (k := 32) (by omega) pkt)))))
+              have hs5_lo : ∀ i : Fin 32, i.val ≤ 10 → s5 i = [] := fun i hi => by
+                dsimp only [s5, sbPatchState]
+                have hlt : ¬(16 ≤ i.val) := by omega
+                simp only [hlt, false_and]
+                exact hs4_lo i hi
+              have ePk := sb_pk 11 16 0 17 s5 hs5_17
+              rw [hs5_11, hs5_16, hs5_lo 0 (by decide), List.append_nil] at ePk
+              let s6 := sbUpd s5 0 (pairProof cPkt fWord)
+              have eCl11 := sb_clear 11 s6
+              rw [show s6 11 = cPkt by simp [s6, hs5_11]] at eCl11
+              let s7 := sbUpd s6 11 []
+              have eCl16 := sb_clear 16 s7
+              rw [show s7 16 = fWord by simp [s7, s6, hs5_16]] at eCl16
+              let s8 := sbUpd s7 16 []
+              have eSim := @sb_cleanSim p_sr c_sr k_sr 21 false (pairProof cPkt fWord) s8
+                (by simp [s8, s7, s6])
+                (sbUpd_lo1 (Or.inr (by decide)) (sbUpd_lo1 (Or.inr (by decide))
+                  (sbUpd_lo1 (Or.inl rfl) fun i _ => hs5_lo i)))
+              dsimp only at eSim
+              rw [hp_sr (pairProof cPkt fWord)] at eSim
+              have hsrEq : ((some (bmSelfReduceEvalPacket (pairProof cPkt fWord)) == some true) ^^
+                  false) = bmSelfReduceEval cPkt fWord := by
+                simp only [bmSelfReduceEvalPacket, OptimalProofSystems.unpackPairProof_pairProof]
+                exact sim_xor_false _
+              rw [hsrEq] at eSim
+              let W := 15000 * (Q + 4) ^ 2 * (Tclk + xIn.length + (2 * S + 2) + 2) ^ 4
+              have hfLen : fWord.length ≤ W := bmTableauWord_length_le p_cov xIn (2 * S + 2) Tclk
+              have hTabBd := hc_tab xIn.length (2 * S + 2) Tclk
+              have hPkLen : (pairProof cPkt fWord).length + 2 ≤ 2 * cPkt.length + W + 3 := by
+                have : (pairProof cPkt fWord).length = 2 * cPkt.length + fWord.length + 1 := by
+                  simp [pairProof, SATCertificate.unary_length]; omega
+                omega
+              have hSimLe : cleanSimConst p_sr c_sr k_sr * ((pairProof cPkt fWord).length + 2) ^ (k_sr + 1) ≤
+                  cleanSimConst p_sr c_sr k_sr * (2 * cPkt.length + W + 3) ^ (k_sr + 1) :=
+                Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hPkLen _)
+              dsimp only [W] at hSimLe
+              have hArith := covSR_arith p_cov c_cov k_cov c_tab p_sr c_sr k_sr
+                pkt.length m S T'.length cPkt.length (by omega)
+              dsimp only at hArith
+              have hxLenEq : xIn.length = 4 * m + 2 * T'.length + 7 := bmCovInputWord_length m T'
+              rw [← hxLenEq] at hArith
+              change (k_cov + 1) * ((xIn.length + (2 * S + 2) + 2) ^ k_cov *
+                  (7 * (xIn.length + (2 * S + 2) + 2) + 14) + 5) +
+                c_cov * (7 * (xIn.length + (2 * S + 2) + 2) ^ k_cov + 7) +
+                2 * (xIn.length + (2 * S + 2) + 2) ^ k_cov + 200 * (m + S + T'.length + 2) +
+                c_tab * (xIn.length + (2 * S + 2) + Tclk + 2) ^ 5 +
+                16 * cPkt.length + 10 * (15000 * (Q + 4) ^ 2 * (Tclk + xIn.length + (2 * S + 2) + 2) ^ 4) +
+                cleanSimConst p_sr c_sr k_sr *
+                  (2 * cPkt.length + 15000 * (Q + 4) ^ 2 * (Tclk + xIn.length + (2 * S + 2) + 2) ^ 4 + 3) ^
+                    (k_sr + 1) +
+                50 * (pkt.length + 2) ≤ C_tot * (pkt.length + 2) ^ Km at hArith
+              exact ⟨_, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq2_0 e3
+                (sb_seq1 eBuild (sb_seq1 eTab (sb_seq1 ePk (sb_seq1 eCl11 (sb_seq1 eCl16 eSim))))))))
+                (by omega)⟩
+
+/-! ## Section 4: Tag-Dispatch Combinator and Clocked `O₂^p` Membership of `SAT` under `P/poly` -/
+
+/-- Tag-dispatch verifier packet combining a `false`-branch clocked program `pF` on `(y, u)`
+with a `true`-branch clocked program `pT` on `(y, (u, v))`, optionally gated by a leading
+1-bit advice flag when `needAdv = true`. -/
+def bmTagDispatchPred (pF pT : Program) (cF kF cT kT : Nat) (needAdv : Bool) (pkt : Word) : Bool :=
+  match unpackPairProof pkt with
+  | none => false
+  | some (ax, uv) =>
+      let (adv, x) := if needAdv then (match ax with | [] => (false, []) | b :: r => (b, r)) else (true, ax)
+      match x with
+      | [] => false
+      | false :: y =>
+          match unpackPairProof uv with
+          | none => false
+          | some (u, _) =>
+              let sp := bmTuple2 y u
+              bmEvaluate pF sp (cF * (sp.length + 2) ^ kF) == some true
+      | true :: y =>
+          if adv then
+            let tp := bmTuple2 y uv
+            bmEvaluate pT tp (cT * (tp.length + 2) ^ kT) == some true
+          else false
+
+/-- 18-register `StackBlock` implementing `bmTagDispatchPred`. -/
+def sbTagDispatch (pF pT : Program) (cF kF cT kT : Nat) (needAdv : Bool) : StackBlock 18 2 :=
+  let onTrue : StackBlock 18 2 :=
+    sbSeq1 (sbPackPair 18 11 12 0 15) (sbCleanSim pT cT kT 7 false)
+  let body : StackBlock 18 2 :=
+    sbIfPop 11 (sbRet 0)
+      (sbSeq2 (sbUnpackPair 18 12 13 14 15)
+        (sbSeq1 (sbPackPair 18 11 13 0 15) (sbCleanSim pF cF kF 7 false))
+        (sbRet 0))
+      (if needAdv then sbIfPop 16 (sbRet 0) (sbRet 0) onTrue else onTrue)
+  sbSeq2 (sbUnpackPair 18 0 11 12 15)
+    (if needAdv then
+      sbIfPop 11 (sbRet 0) (sbSeq1 (.push 16 false) body) (sbSeq1 (.push 16 true) body)
+    else body)
+    (sbRet 0)
+
+/-- Clocked polynomial-time decidability of `bmTagDispatchPred` (`[propext, Quot.sound]`). -/
+theorem bmTagDispatch_inBM_P (pF pT : Program) (cF kF cT kT : Nat) (needAdv : Bool) :
+    InBM_P (bmTagDispatchPred pF pT cF kF cT kT needAdv) := by
+  let K := max kF kT + 1
+  let C := (cleanSimConst pF cF kF + cleanSimConst pT cT kT) * 2 ^ K + 100
+  refine sb_poly (by omega : 0 < 18) (sbTagDispatch pF pT cF kF cT kT needAdv)
+    (bmTagDispatchPred pF pT cF kF cT kT needAdv) C K fun pkt => ?_
+  let st0 : SBState 18 := fun i => if i.val = 0 then pkt else []
+  have hst0 : ∀ i : Fin 18, i.val ≠ 0 → st0 i = [] := fun i hi => by
+    dsimp only [st0]; exact ite_eq_right_iff.mpr fun h => absurd h hi
+  have hpow1 : pkt.length + 2 ≤ (pkt.length + 2) ^ K := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ pkt.length + 2) (show 1 ≤ K by dsimp only [K]; omega)
+    rwa [Nat.pow_one] at this
+  have hC100 : 100 * (pkt.length + 2) ^ K ≤ C * (pkt.length + 2) ^ K :=
+    Nat.mul_le_mul_right _ (by dsimp only [C]; omega)
+  have hCsplit : C * (pkt.length + 2) ^ K =
+      (cleanSimConst pF cF kF + cleanSimConst pT cT kT) * 2 ^ K * (pkt.length + 2) ^ K +
+      100 * (pkt.length + 2) ^ K := by dsimp only [C]; rw [Nat.add_mul]
+  cases hu1 : unpackPairProof pkt with
+  | none =>
+      simp only [bmTagDispatchPred, hu1, Bool.false_eq_true, ↓reduceIte]
+      exact sb_unpN0 0 11 12 15 pkt st0 _ rfl
+        (hst0 11 (by decide)) (hst0 12 (by decide)) (hst0 15 (by decide)) hu1 (by omega)
+  | some p1 =>
+      rcases p1 with ⟨ax, uv⟩
+      have hp1_eq : pkt = pairProof ax uv := unpackPairProof_sound hu1
+      have hp1_len : pkt.length = 2 * ax.length + uv.length + 1 := by
+        rw [hp1_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+      have e1 := sb_unpS 0 11 12 15 ax uv st0 hp1_eq
+        (hst0 11 (by decide)) (hst0 12 (by decide)) (hst0 15 (by decide))
+      rw [← hp1_eq] at e1
+      let s1 := sbUpd (sbUpd (sbUpd st0 0 []) 11 ax) 12 uv
+      have hBody : ∀ (adv : Bool) (x : Word) (sB : SBState 18),
+          x.length ≤ ax.length → sB 11 = x → sB 12 = uv →
+          (needAdv = false → adv = true) →
+          (needAdv = true → sB 16 = [adv]) →
+          (∀ i : Fin 18, i.val ≤ 10 → sB i = []) →
+          sB 13 = [] → sB 14 = [] → sB 15 = [] →
+          let res : Bool :=
+            match x with
+            | [] => false
+            | false :: y =>
+                match unpackPairProof uv with
+                | none => false
+                | some (u, _) =>
+                    bmEvaluate pF (bmTuple2 y u) (cF * ((bmTuple2 y u).length + 2) ^ kF) == some true
+            | true :: y =>
+                if adv then
+                  bmEvaluate pT (bmTuple2 y uv) (cT * ((bmTuple2 y uv).length + 2) ^ kT) == some true
+                else false
+          ∃ sEnd, SB (sbIfPop 11 (sbRet 0)
+              (sbSeq2 (sbUnpackPair 18 12 13 14 15)
+                (sbSeq1 (sbPackPair 18 11 13 0 15) (sbCleanSim pF cF kF 7 false)) (sbRet 0))
+              (if needAdv then sbIfPop 16 (sbRet 0) (sbRet 0)
+                (sbSeq1 (sbPackPair 18 11 12 0 15) (sbCleanSim pT cT kT 7 false))
+               else sbSeq1 (sbPackPair 18 11 12 0 15) (sbCleanSim pT cT kT 7 false)))
+            sB (if res then 1 else 0) sEnd
+            ((cleanSimConst pF cF kF + cleanSimConst pT cT kT) * 2 ^ K * (pkt.length + 2) ^ K +
+              50 * (pkt.length + 2)) := by
+        intro adv x sB hxlen h11 h12 hAdv h16 hlo h13 h14 h15 res
+        cases x with
+        | nil =>
+            simp only [res, Bool.false_eq_true, ↓reduceIte]
+            exact ⟨sB, sb_weaken (sb_ifPop_empty h11 (sb_ret (0 : Fin 2) sB)) (by omega)⟩
+        | cons tag y =>
+            let sY := sbUpd sB 11 y
+            have hsY_lo : ∀ i : Fin 18, i.val ≤ 10 → sY i = [] := sbUpd_gt10 (by decide) hlo
+            have hylen : y.length ≤ ax.length := by simp at hxlen; omega
+            have hSimBd : ∀ (pX : Program) (cX kX : Nat), kX + 1 ≤ K →
+                cleanSimConst pX cX kX ≤ cleanSimConst pF cF kF + cleanSimConst pT cT kT →
+                ∀ w2 : Word, w2.length ≤ uv.length →
+                cleanSimConst pX cX kX * ((bmTuple2 y w2).length + 2) ^ (kX + 1) ≤
+                  (cleanSimConst pF cF kF + cleanSimConst pT cT kT) * 2 ^ K * (pkt.length + 2) ^ K := by
+              intro pX cX kX hkX hcX w2 hw2
+              have hlen_le : (bmTuple2 y w2).length + 2 ≤ 2 * (pkt.length + 2) := by
+                have : (bmTuple2 y w2).length = 2 * y.length + w2.length + 1 := by
+                  simp [bmTuple2, pairProof, SATCertificate.unary_length]; omega
+                omega
+              exact le_trans (cleanSim_pow_le hkX (by omega) hlen_le)
+                (Nat.mul_le_mul_right _ (Nat.mul_le_mul_right _ hcX))
+            cases tag with
+            | false =>
+                cases huv : unpackPairProof uv with
+                | none =>
+                    simp only [res, huv, Bool.false_eq_true, ↓reduceIte]
+                    obtain ⟨sU, eU⟩ := sb_unpN0 12 13 14 15 uv sY _
+                      (by simp [sY, h12]) (by simp [sY, h13]) (by simp [sY, h14]) (by simp [sY, h15]) huv
+                      (le_refl _)
+                    exact ⟨sU, sb_weaken (sb_ifPop_false h11 eU) (by omega)⟩
+                | some puv =>
+                    rcases puv with ⟨u, v⟩
+                    have huv_eq : uv = pairProof u v := unpackPairProof_sound huv
+                    have huv_len : uv.length = 2 * u.length + v.length + 1 := by
+                      rw [huv_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+                    simp only [res, huv]
+                    have eU := sb_unpS 12 13 14 15 u v sY
+                      (by simp [sY, h12, huv_eq]) (by simp [sY, h13]) (by simp [sY, h14]) (by simp [sY, h15])
+                    rw [← huv_eq] at eU
+                    let sU := sbUpd (sbUpd (sbUpd sY 12 []) 13 u) 14 v
+                    have ePk := sb_pk 11 13 0 15 sU (by simp [sU, sY, h15])
+                    have hsU_0 : sU 0 = [] := by
+                      dsimp only [sU]; repeat rw [sbUpd_ne _ (by decide)]
+                      exact hsY_lo 0 (by decide)
+                    rw [show sU 11 = y by simp [sU, sY], show sU 13 = u by simp [sU],
+                      hsU_0, List.append_nil] at ePk
+                    let sP := sbUpd sU 0 (bmTuple2 y u)
+                    have eSim := @sb_cleanSim pF cF kF 7 false (bmTuple2 y u) sP (sbUpd_self _ _ _)
+                      (sbUpd0_lo1 (by omega) _ (sbUpd3_gt10 hsY_lo))
+                    dsimp only at eSim
+                    rw [opt_xor_false] at eSim
+                    have hBd := hSimBd pF cF kF (by dsimp only [K]; omega) (by omega) u (by omega)
+                    exact ⟨_, sb_weaken (sb_ifPop_false h11 (sb_seq2_0 eU (sb_seq1 ePk eSim))) (by omega)⟩
+            | true =>
+                have hOnT : ∀ sT : SBState 18, sT 11 = y → sT 12 = uv → sT 15 = [] →
+                    (∀ i : Fin 18, i.val ≤ 10 → sT i = []) →
+                    ∃ sEnd, SB (sbSeq1 (sbPackPair 18 11 12 0 15) (sbCleanSim pT cT kT 7 false)) sT
+                      (if (bmEvaluate pT (bmTuple2 y uv) (cT * ((bmTuple2 y uv).length + 2) ^ kT) ==
+                          some true) then 1 else 0) sEnd
+                      ((cleanSimConst pF cF kF + cleanSimConst pT cT kT) * 2 ^ K * (pkt.length + 2) ^ K +
+                        40 * (pkt.length + 2)) := by
+                  intro sT hT11 hT12 hT15 hTlo
+                  have ePk := sb_pk 11 12 0 15 sT hT15
+                  rw [hT11, hT12, hTlo 0 (by decide), List.append_nil] at ePk
+                  let sP := sbUpd sT 0 (bmTuple2 y uv)
+                  have eSim := @sb_cleanSim pT cT kT 7 false (bmTuple2 y uv) sP (sbUpd_self _ _ _)
+                    (sbUpd0_lo1 (by omega) _ hTlo)
+                  dsimp only at eSim
+                  rw [opt_xor_false] at eSim
+                  have hBd := hSimBd pT cT kT (by dsimp only [K]; omega) (by omega) uv le_rfl
+                  exact ⟨_, sb_weaken (sb_seq1 ePk eSim) (by omega)⟩
+                cases needAdv with
+                | false =>
+                    cases adv with
+                    | false => exact False.elim (Bool.noConfusion (hAdv rfl))
+                    | true =>
+                        simp only [res, Bool.false_eq_true, ↓reduceIte]
+                        obtain ⟨sEnd, eT⟩ := hOnT sY (sbUpd_self _ _ _) (by simp [sY, h12])
+                          (by simp [sY, h15]) hsY_lo
+                        exact ⟨sEnd, sb_weaken (sb_ifPop_true h11 eT) (by omega)⟩
+                | true =>
+                    simp only [↓reduceIte]
+                    have h16Y : sY 16 = [adv] := by simp [sY, h16 rfl]
+                    cases adv with
+                    | false =>
+                        simp only [res, Bool.false_eq_true, ↓reduceIte]
+                        exact ⟨sbUpd sY 16 [], sb_weaken (sb_ifPop_true h11
+                          (sb_ifPop_false h16Y (sb_ret (0 : Fin 2) _))) (by omega)⟩
+                    | true =>
+                        simp only [res, ↓reduceIte]
+                        let sT := sbUpd sY 16 []
+                        obtain ⟨sEnd, eT⟩ := hOnT sT (by simp [sT, sY]) (by simp [sT, sY, h12])
+                          (by simp [sT, sY, h15]) (sbUpd_gt10 (by decide) hsY_lo)
+                        exact ⟨sEnd, sb_weaken (sb_ifPop_true h11 (sb_ifPop_true h16Y eT)) (by omega)⟩
+      cases needAdv with
+      | false =>
+          simp only [bmTagDispatchPred, hu1, Bool.false_eq_true, ↓reduceIte]
+          obtain ⟨sEnd, eB⟩ := hBody true ax s1 (le_refl _) (by simp [s1]) (sbUpd_self _ _ _)
+            (fun _ => rfl) (fun h => by cases h) (sbUpd2_gt10 (sbInit0_lo (by omega) pkt))
+            (by simp [s1, hst0 13 (by decide)]) (by simp [s1, hst0 14 (by decide)])
+            (by simp [s1, hst0 15 (by decide)])
+          exact ⟨sEnd, sb_weaken (sb_seq2_0 e1 eB) (by omega)⟩
+      | true =>
+          simp only [bmTagDispatchPred, hu1, ↓reduceIte]
+          cases ax with
+          | nil =>
+              simp only [Bool.false_eq_true, ↓reduceIte]
+              exact ⟨s1, sb_weaken (sb_seq2_0 e1 (sb_ifPop_empty (by simp) (sb_ret (0 : Fin 2) s1)))
+                (by omega)⟩
+          | cons b x =>
+              let sPop := sbUpd s1 11 x
+              have hs1_11 : s1 11 = b :: x := by simp [s1]
+              have hsPop_16 : sPop 16 = [] := by simp [sPop, s1, hst0 16 (by decide)]
+              have ePush := sb_push (k := 18) 16 b sPop
+              rw [hsPop_16] at ePush
+              let sB := sbUpd sPop 16 [b]
+              obtain ⟨sEnd, eB⟩ := hBody b x sB (by simp) (by simp [sB, sPop])
+                (by simp [sB, sPop, s1]) (fun h => by cases h) (fun _ => sbUpd_self _ _ _)
+                (sbUpd2_gt10 (sbUpd2_gt10 (sbInit0_lo (by omega) pkt)))
+                (by simp [sB, sPop, s1, hst0 13 (by decide)])
+                (by simp [sB, sPop, s1, hst0 14 (by decide)])
+                (by simp [sB, sPop, s1, hst0 15 (by decide)])
+              cases b with
+              | false =>
+                  exact ⟨sEnd, sb_weaken (sb_seq2_0 e1 (sb_ifPop_false hs1_11 (sb_seq1 ePush eB)))
+                    (by omega)⟩
+              | true =>
+                  exact ⟨sEnd, sb_weaken (sb_seq2_0 e1 (sb_ifPop_true hs1_11 (sb_seq1 ePush eB)))
+                    (by omega)⟩
+
+private def satO2PPacket (pkt : Word) : Bool :=
+  match unpackPairProof pkt with
+  | none => false
+  | some (x, uv) =>
+      match unpackPairProof uv with
+      | none => false
+      | some (u, _) => bmSelfReduceEval u x
+
+private def sbSatO2P (p_sr : Program) (c_sr k_sr : Nat) : StackBlock 16 2 :=
+  sbSeq2 (sbUnpackPair 16 0 11 12 15)
+    (sbSeq2 (sbUnpackPair 16 12 13 14 15)
+      (sbSeq1 (sbPackPair 16 13 11 0 15)
+        (sbCleanSim p_sr c_sr k_sr 5 false))
+      (sbRet 0))
+    (sbRet 0)
+
+private theorem satO2PPacket_inBM_P : InBM_P satO2PPacket := by
+  obtain ⟨p_sr, c_sr, k_sr, hp_sr⟩ := bmSelfReduceEval_inBM_P
+  let K := k_sr + 1
+  let C := cleanSimConst p_sr c_sr k_sr * 2 ^ K + 100
+  refine sb_poly (by omega : 0 < 16) (sbSatO2P p_sr c_sr k_sr) satO2PPacket C K fun pkt => ?_
+  let st0 : SBState 16 := fun i => if i.val = 0 then pkt else []
+  have hst0 : ∀ i : Fin 16, i.val ≠ 0 → st0 i = [] := fun i hi => by
+    dsimp only [st0]; exact ite_eq_right_iff.mpr fun h => absurd h hi
+  have hpow1 : pkt.length + 2 ≤ (pkt.length + 2) ^ K := by
+    have := Nat.pow_le_pow_right (by omega : 1 ≤ pkt.length + 2) (show 1 ≤ K by dsimp only [K]; omega)
+    rwa [Nat.pow_one] at this
+  have hC100 : 100 * (pkt.length + 2) ^ K ≤ C * (pkt.length + 2) ^ K :=
+    Nat.mul_le_mul_right _ (by dsimp only [C]; omega)
+  cases hu1 : unpackPairProof pkt with
+  | none =>
+      simp only [satO2PPacket, hu1, Bool.false_eq_true, ↓reduceIte]
+      exact sb_unpN0 0 11 12 15 pkt st0 _ rfl
+        (hst0 11 (by decide)) (hst0 12 (by decide)) (hst0 15 (by decide)) hu1 (by omega)
+  | some p1 =>
+      rcases p1 with ⟨x, uv⟩
+      have hp1_eq : pkt = pairProof x uv := unpackPairProof_sound hu1
+      have hp1_len : pkt.length = 2 * x.length + uv.length + 1 := by
+        rw [hp1_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+      have e1 := sb_unpS 0 11 12 15 x uv st0 hp1_eq
+        (hst0 11 (by decide)) (hst0 12 (by decide)) (hst0 15 (by decide))
+      rw [← hp1_eq] at e1
+      let s1 := sbUpd (sbUpd (sbUpd st0 0 []) 11 x) 12 uv
+      cases hu2 : unpackPairProof uv with
+      | none =>
+          simp only [satO2PPacket, hu1, hu2, Bool.false_eq_true, ↓reduceIte]
+          obtain ⟨s2, e2⟩ := sb_unpN0 12 13 14 15 uv s1 _ (sbUpd_self _ _ _)
+            (by simp [s1, hst0 13 (by decide)]) (by simp [s1, hst0 14 (by decide)])
+            (by simp [s1, hst0 15 (by decide)]) hu2 (le_refl _)
+          exact ⟨s2, sb_weaken (sb_seq2_0 e1 e2) (by omega)⟩
+      | some p2 =>
+          rcases p2 with ⟨u, v⟩
+          have hp2_eq : uv = pairProof u v := unpackPairProof_sound hu2
+          have hp2_len : uv.length = 2 * u.length + v.length + 1 := by
+            rw [hp2_eq]; simp [pairProof, SATCertificate.unary_length]; omega
+          simp only [satO2PPacket, hu1, hu2]
+          have e2 := sb_unpS 12 13 14 15 u v s1 (by simp [s1, hp2_eq])
+            (by simp [s1, hst0 13 (by decide)]) (by simp [s1, hst0 14 (by decide)])
+            (by simp [s1, hst0 15 (by decide)])
+          rw [← hp2_eq] at e2
+          let s2 := sbUpd (sbUpd (sbUpd s1 12 []) 13 u) 14 v
+          have ePk := sb_pk 13 11 0 15 s2 (by simp [s2, s1, hst0 15 (by decide)])
+          rw [show s2 13 = u by simp [s2], show s2 11 = x by simp [s2, s1],
+            show s2 0 = [] by simp [s2, s1], List.append_nil] at ePk
+          let s3 := sbUpd s2 0 (pairProof u x)
+          have eSim := @sb_cleanSim p_sr c_sr k_sr 5 false (pairProof u x) s3 (sbUpd_self _ _ _)
+            (sbUpd0_lo1 (by omega) _ (sbUpd3_gt10 (sbUpd2_gt10 (sbInit0_lo (by omega) pkt))))
+          dsimp only at eSim
+          rw [hp_sr (pairProof u x)] at eSim
+          have hsr : ((some (bmSelfReduceEvalPacket (pairProof u x)) == some true) ^^ false) =
+              bmSelfReduceEval u x := by
+            simp only [bmSelfReduceEvalPacket, OptimalProofSystems.unpackPairProof_pairProof]
+            exact sim_xor_false _
+          rw [hsr] at eSim
+          have hux_le : (pairProof u x).length + 2 ≤ 2 * (pkt.length + 2) := by
+            have : (pairProof u x).length = 2 * u.length + x.length + 1 := by
+              simp [pairProof, SATCertificate.unary_length]; omega
+            omega
+          have hSimBd := cleanSim_pow_le (c0 := cleanSimConst p_sr c_sr k_sr) (le_refl K)
+            (by omega) hux_le
+          have hCsplit : C * (pkt.length + 2) ^ K =
+              cleanSimConst p_sr c_sr k_sr * 2 ^ K * (pkt.length + 2) ^ K +
+              100 * (pkt.length + 2) ^ K := by dsimp only [C]; rw [Nat.add_mul]
+          exact ⟨_, sb_weaken (sb_seq2_0 e1 (sb_seq2_0 e2 (sb_seq1 ePk eSim))) (by omega)⟩
+
+/-- **Clocked `O₂^p` Membership of `SAT` under `P/poly` (`[propext, Quot.sound]`):**
+If `SATCertificate.satWord ∈ InPPoly`, then `SATCertificate.satWord ∈ InBM_O2P` via downward
+self-reduction guided by the oblivious circuit packet `encodeCircuitPacket Cs`. -/
+theorem satWord_inBM_O2P_of_inPPoly (h_sat : ConstructiveKarpLipton.InPPoly SATCertificate.satWord) :
+    InBM_O2P SATCertificate.satWord := by
+  obtain ⟨c_s, k_s, hC⟩ := h_sat
+  obtain ⟨p, ct, kt, hp⟩ := satO2PPacket_inBM_P
+  let C_u := 2 * c_s + 3
+  refine ⟨p, C_u, k_s + 1, C_u, k_s + 1, ct, kt, fun n => ?_⟩
+  obtain ⟨Cs, hCs_len, hCs⟩ := ConstructiveKarpLipton.finite_choice_list (n + 1) fun r _ => hC r
+  let pkt₀ := ConstructiveKarpLipton.encodeCircuitPacket Cs
+  have hpkt_len : pkt₀.length ≤ C_u * (n + 1) ^ (k_s + 1) :=
+    ConstructiveKarpLipton.encodeCircuitPacket_length_le hCs_len (fun r hr => (hCs r hr).1)
+  refine ⟨pkt₀, pkt₀, hpkt_len, hpkt_len, fun x hx => ⟨?_, ?_⟩⟩
+  · intro hsat v' _
+    dsimp only
+    rw [hp (bmTuple3 x pkt₀ v')]
+    simp only [satO2PPacket, bmTuple3, OptimalProofSystems.unpackPairProof_pairProof]
+    cases hdec : SATCertificate.decodeFormula x with
+    | none => rw [SATCertificate.satWord_malformed hdec] at hsat; cases hsat
+    | some nf =>
+        rcases nf with ⟨m, f⟩
+        have hx_eq : x = SATCertificate.encodeFormula f := SATCertificate.decodeFormula_sound hdec
+        have hsat_f : FiniteSearch.Satisfiable f := by
+          rw [hx_eq, SATCertificate.satWord_encodeFormula_iff] at hsat
+          exact hsat
+        have hsr : bmSelfReduceEval pkt₀ x = true := by
+          rw [hx_eq]
+          refine bmSelfReduceEval_complete Cs f (fun l hl => ?_) hsat_f
+          have hl_lt : l < Cs.length := by rw [← hx_eq, hx] at hl; omega
+          exact ⟨Cs[l], List.getElem?_eq_getElem hl_lt, (hCs l hl_lt).2⟩
+        rw [hsr]
+  · intro hunsat u' _
+    dsimp only
+    rw [hp (bmTuple3 x u' pkt₀)]
+    simp only [satO2PPacket, bmTuple3, OptimalProofSystems.unpackPairProof_pairProof]
+    cases hsr : bmSelfReduceEval u' x with
+    | false => rfl
+    | true =>
+        obtain ⟨m, f, hx_eq, hsat_f⟩ := bmSelfReduceEval_sound_raw u' x hsr
+        have hst : SATCertificate.satWord x = true := by
+          rw [hx_eq, SATCertificate.satWord_encodeFormula_iff]; exact hsat_f
+        rw [hst] at hunsat; cases hunsat
+
+/-- Equal-length lexicographic trichotomy for `KannanTheorem.wordLexLt`. -/
+theorem wordLexLt_trichotomy :
+    ∀ {u v : Word}, u.length = v.length →
+      u = v ∨ KannanTheorem.wordLexLt u v = true ∨ KannanTheorem.wordLexLt v u = true
+  | [], [], _ => Or.inl rfl
+  | a :: u, b :: v, h => by
+      have htl : u.length = v.length := by simpa using h
+      cases a <;> cases b
+      · rcases wordLexLt_trichotomy htl with rfl | h1 | h2
+        · exact Or.inl rfl
+        · exact Or.inr (Or.inl h1)
+        · exact Or.inr (Or.inr h2)
+      · exact Or.inr (Or.inl rfl)
+      · exact Or.inr (Or.inr rfl)
+      · rcases wordLexLt_trichotomy htl with rfl | h1 | h2
+        · exact Or.inl rfl
+        · exact Or.inr (Or.inl h1)
+        · exact Or.inr (Or.inr h2)
+
+end PNP.ClockedAlternationSigma3
