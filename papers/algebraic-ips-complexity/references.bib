@@ -289,7 +289,8 @@
   number  = {10},
   pages   = {1--88},
   year    = {2021},
-  doi     = {10.4086/toc.2021.v017a010}
+  doi     = {10.4086/toc.2021.v017a010},
+  note    = {Preliminary version in \emph{CCC 2016}, LIPIcs Vol.\ 50, pp.\ 32:1--32:17, DOI \nolinkurl{10.4230/LIPIcs.CCC.2016.32}}
 }
 
 @article{raz2009lower,
@@ -1720,7 +1721,7 @@
   title        = {{ATLAS}: Large-Scale Formalized Mathematics},
   howpublished = {GitHub repository, \url{https://github.com/facebookresearch/atlas-lean}},
   year         = {2026},
-  note         = {Lean~4 formalizations (verified through commit \texttt{1a80b821}, zero \texttt{sorry}) including Warshall $O(n^3)$ Boolean transitive closure (\texttt{CSLibExt/\allowbreak{}Algorithms/\allowbreak{}Lean/\allowbreak{}Graph/\allowbreak{}TransitiveClosure.lean}, 599 lines with \texttt{TimeM}), \texttt{FloydWarshall/*}, Strassen matrix multiplication (\texttt{Matrix/\allowbreak{}Strassen/\allowbreak{}\{Basic,\allowbreak{}Correctness,\allowbreak{}Costs\}.lean}), monotone circuit lower bounds (\texttt{RazborovMonotoneClique.lean}), Kadison--Singer and real-stable polynomial interlacing (\texttt{Analysis/\allowbreak{}CStarAlgebra/\allowbreak{}KadisonSinger.lean}, \texttt{KadisonSinger/\allowbreak{}\{RealStable,\allowbreak{}MixedCharPoly,\allowbreak{}Barrier,\allowbreak{}MSS,\allowbreak{}Paving\}.lean}, \texttt{Algebra/\allowbreak{}Polynomial/\allowbreak{}Interlacing.lean}), the Mulmuley--Vazirani--Vazirani isolation lemma (\texttt{Combinatorics/\allowbreak{}IsolationLemma.lean}), Lasserre gaps and graph treewidth (\texttt{CSLibExt/\allowbreak{}Logics/\allowbreak{}LasserreGaps.lean}, \texttt{Graph/\allowbreak{}TreewidthMinor.lean}, \texttt{SimpleGraph/\allowbreak{}TreewidthDuality.lean}, \texttt{TheoryOfComputation/\allowbreak{}BalancedSeparatorTreewidth.lean}), Lorentzian/M-convex/strong-Mason/Chow-ring/van-der-Waerden/Sinkhorn/MLSI (\texttt{LorentzianPolynomials.lean}, \texttt{Matroid/\allowbreak{}\{BasisLorentzian,\allowbreak{}IndependenceLorentzian,\allowbreak{}MConvex,\allowbreak{}StrongMason,\allowbreak{}ChowRing\}.lean}, \texttt{Matrix/\allowbreak{}\{VanDerWaerden,\allowbreak{}Sinkhorn\}.lean}, \texttt{LogSobolevGap.lean}), Wronskian real-critical points and half-space/dual VC dimension (\texttt{Wronskian/\allowbreak{}RealCriticalPoints.lean}, \texttt{Polynomial/\allowbreak{}Wronskian.lean}, \texttt{HalfspaceVCDim.lean}, \texttt{DualVCDimension.lean}), the Jacobian criterion (\texttt{AlgebraicIndependent/\allowbreak{}Jacobian.lean}), $C$-finite/$P$-recursive sequences (\texttt{CFiniteSequence.lean}, \texttt{PolynomiallyRecursiveMCFinite.lean}), Tutte matrices and Edmonds matroid intersection (\texttt{TutteMatrix.lean}, \texttt{MatroidIntersection.lean}), Pauli expansions and nonlocality (\texttt{Quantum/\allowbreak{}PauliExpansion.lean}, \texttt{QuantumInformation/\allowbreak{}Nonlocality/*}), and quiver GIT (\texttt{AlgebraicGeometry/\allowbreak{}QuiverGIT.lean})}
+  note         = {Lean~4 formalizations (verified through commit \texttt{fa4d5f05}, zero \texttt{sorry}) including Warshall $O(n^3)$ Boolean transitive closure (\nolinkurl{CSLibExt/Algorithms/Lean/Graph/TransitiveClosure.lean}, 599 lines with \nolinkurl{TimeM}), \nolinkurl{FloydWarshall/*}, Strassen and matrix-multiplication bounds (\nolinkurl{Matrix/Strassen/Basic.lean}, \nolinkurl{DualMatrixMultiplicationBounds.lean}, \nolinkurl{SquareMatrixMultiplicationBounds.lean}, \nolinkurl{MatrixMultiplicationExponent.lean}), monotone circuit lower bounds (\nolinkurl{RazborovMonotoneClique.lean}), Kadison--Singer and real-stable polynomial interlacing (\nolinkurl{Analysis/CStarAlgebra/KadisonSinger.lean}, \nolinkurl{KadisonSinger/RealStable.lean}, \nolinkurl{Algebra/Polynomial/Interlacing.lean}), the Mulmuley--Vazirani--Vazirani isolation lemma (\nolinkurl{Combinatorics/IsolationLemma.lean}), Lasserre gaps and graph treewidth (\nolinkurl{CSLibExt/Logics/LasserreGaps.lean}, \nolinkurl{TreewidthMinor.lean}, \nolinkurl{TreewidthDuality.lean}, \nolinkurl{BalancedSeparatorTreewidth.lean}), Lorentzian/M-convex/strong-Mason/Chow-ring/van-der-Waerden/Sinkhorn/MLSI (\nolinkurl{LorentzianPolynomials.lean}, \nolinkurl{Matroid/StrongMason.lean}, \nolinkurl{Matrix/VanDerWaerden.lean}, \nolinkurl{LogSobolevGap.lean}), Wronskian real-critical points and half-space/dual VC dimension (\nolinkurl{Wronskian/RealCriticalPoints.lean}, \nolinkurl{HalfspaceVCDim.lean}), the Jacobian criterion (\nolinkurl{AlgebraicIndependent/Jacobian.lean}), $C$-finite/$P$-recursive sequences (\nolinkurl{CFiniteSequence.lean}, \nolinkurl{PolynomiallyRecursiveMCFinite.lean}), Tutte/Edmonds matrices, Wong sequences, discrete H\"older--Brascamp--Lieb, and matroid intersection (\nolinkurl{TutteMatrix.lean}, \nolinkurl{CSLibExt/Algorithms/Lean/Matrix/EdmondsMatrix.lean}, \nolinkurl{MathlibExt/LinearAlgebra/MatrixSpace/Wong.lean}, \nolinkurl{MathlibExt/Combinatorics/DiscreteHolderBrascampLieb.lean}, \nolinkurl{MatroidIntersection.lean}), shifted partial derivatives (\nolinkurl{CSLibExt/Complexity/Algebraic/ShiftedPartialDerivatives.lean}), coding/MDS foundations (\nolinkurl{CSLibExt/Coding/GMMDSZeroPatterns.lean}, \nolinkurl{FoldedReedSolomon.lean}, \nolinkurl{GuruswamiSudan.lean}, \nolinkurl{MathlibExt/Combinatorics/Coding/ListDecodingCapacity.lean}, \nolinkurl{SingletonBound.lean}), Pauli expansions and nonlocality (\nolinkurl{Quantum/PauliExpansion.lean}, \nolinkurl{QuantumInformation/Nonlocality/*}), and quiver GIT (\nolinkurl{AlgebraicGeometry/QuiverGIT.lean})}
 }
 
 @misc{xliu2022lps1988,
@@ -1736,7 +1737,7 @@
   title        = {Formal Papers and {PaperLib}},
   howpublished = {GitHub repository},
   year         = {2026},
-  note         = {Published Dec.\ 5, 2026 (commit \texttt{91adefe6}), including zero-\texttt{sorry}, zero-\texttt{@[\allowbreak{}megatheorem]} \texttt{PaperLib/\allowbreak{}Combinatorics/\allowbreak{}SpectralGraph/\allowbreak{}\{InterlacingSigning,\allowbreak{}GodsilGutman\}.lean}, \texttt{Combinatorics/\allowbreak{}MatchingEnumeration/\allowbreak{}RootBound.lean}, \texttt{Analysis/\allowbreak{}Complex/\allowbreak{}HalfPlaneStability/\allowbreak{}\{Preservers,\allowbreak{}MixedCharpoly,\allowbreak{}InterlacingFamily\}.lean}, \texttt{Algebra/\allowbreak{}Polynomial/\allowbreak{}InterlacingFamilies/*}, \texttt{Analysis/\allowbreak{}Matrix/\allowbreak{}KadisonSingerPartition.lean}, and \texttt{SpectralPartition/\allowbreak{}\{Basic,\allowbreak{}IsotropicPartition,\allowbreak{}KadisonSinger,\allowbreak{}MultiwayPartition\}.lean}, \url{https://github.com/google-deepmind/formal-papers}}
+  note         = {Published Dec.\ 5, 2026 (commit \texttt{91adefe6}), zero-\texttt{sorry}, zero-\texttt{megatheorem} modules including \nolinkurl{PaperLib/Combinatorics/SpectralGraph/InterlacingSigning.lean}, \nolinkurl{GodsilGutman.lean}, \nolinkurl{Analysis/Complex/HalfPlaneStability/Preservers.lean}, \nolinkurl{KadisonSingerPartition.lean}, \nolinkurl{Algebra/Order/StrassenDuality.lean}, \nolinkurl{Positivstellensatz.lean}, \nolinkurl{RealNullstellensatz.lean}, \nolinkurl{Algebra/Star/HermitianSquares.lean}, \nolinkurl{Analysis/OperatorSystem/FreeDuality.lean}, \nolinkurl{Algebra/PolynomialIdentity/AmitsurLevitzki.lean}, \nolinkurl{Computability/Circuit/ShiftedPartial/KayalLowerBound.lean}, \nolinkurl{DepthFourBound.lean}, \nolinkurl{LinearAlgebra/GeneralLinearGroup/DieudonneDeterminant.lean}, \nolinkurl{NoncommMatrix/DivisionRingRank.lean}, \nolinkurl{OperatorScaling/NoncommRank.lean}, \nolinkurl{MeasureTheory/Integral/BrascampLieb.lean}, and \nolinkurl{InformationTheory/Coding/ListDecodingCapacity.lean}, \nolinkurl{FoldedReedSolomon.lean}, \nolinkurl{GuruswamiSudan.lean}, \nolinkurl{SingletonBound.lean}, \nolinkurl{AlmostMDS.lean}, \url{https://github.com/google-deepmind/formal-papers}}
 }
 
 % --- Non-commutative IPS & nonlocal games (#723) ---
@@ -2752,4 +2753,430 @@
   pages   = {112--137},
   year    = {2013},
   doi     = {10.1137/120867834}
+}
+
+% --- Additional Lean 4 Prior Art (v29) ---
+@misc{ahle2026matmul,
+  author       = {Thomas Dybdahl Ahle},
+  title        = {matrix-multiplication: Formalized Matrix Multiplication and Tensor Border Rank in {Lean~4}},
+  howpublished = {GitHub repository, \url{https://github.com/thomasahle/matrix-multiplication}},
+  year         = {2026},
+  note         = {Verified at commit \texttt{d3fece88} (zero \texttt{sorry}, zero custom axioms), including \nolinkurl{AlgebraicComplexity/Tensor/KoszulFlattening.lean} (537 lines) and \nolinkurl{AlgebraicComplexity/MatrixMultiplication/KoszulBorderRank.lean} (334 lines)}
+}
+
+@misc{slot2026optimal,
+  author       = {Lucas Slot},
+  title        = {{OptimalConvergenceRates}: Formalized {Putinar} and {Schm\"udgen} Convergence Rates in {Lean~4}},
+  howpublished = {GitHub repository, \url{https://github.com/Lucas-Slot/OptimalConvergenceRates}},
+  year         = {2026},
+  note         = {Verified at commit \texttt{f1bdf246} (zero \texttt{sorry}, zero custom axioms), including \nolinkurl{OptimalConvergenceRates/BaldiSlot2024/MainResults.lean}}
+}
+
+% --- Koszul Flattening & Matrix-Multiplication Border Rank (Sec 60) ---
+@article{landsberg2013equations,
+  author  = {Joseph M. Landsberg and Giorgio Ottaviani},
+  title   = {Equations for Secant Varieties of {Veronese} and Other Varieties},
+  journal = {Annali di Matematica Pura ed Applicata},
+  volume  = {192},
+  number  = {4},
+  pages   = {569--606},
+  year    = {2013},
+  doi     = {10.1007/s10231-011-0238-6}
+}
+
+@article{landsberg2015new,
+  author  = {Joseph M. Landsberg and Giorgio Ottaviani},
+  title   = {New Lower Bounds for the Border Rank of Matrix Multiplication},
+  journal = {Theory of Computing},
+  volume  = {11},
+  number  = {11},
+  pages   = {285--298},
+  year    = {2015},
+  doi     = {10.4086/toc.2015.v011a011}
+}
+
+@article{landsberg2017geometry,
+  author  = {Joseph M. Landsberg and Mateusz Micha{\l}ek},
+  title   = {On the Geometry of Border Rank Decompositions for Matrix Multiplication and Other Tensors with Symmetry},
+  journal = {SIAM Journal on Applied Algebra and Geometry},
+  volume  = {1},
+  number  = {1},
+  pages   = {2--19},
+  year    = {2017},
+  doi     = {10.1137/16m1067457}
+}
+
+@article{landsberg2018lower,
+  author  = {Joseph M. Landsberg and Mateusz Micha{\l}ek},
+  title   = {A $2n^2 - \log_2(n) - 1$ Lower Bound for the Border Rank of Matrix Multiplication},
+  journal = {International Mathematics Research Notices},
+  volume  = {2018},
+  number  = {15},
+  pages   = {4722--4733},
+  year    = {2018},
+  doi     = {10.1093/imrn/rnx025}
+}
+
+% --- Non-Commutative SoS Lower Bounds & Regular NC-PIT (Sec 61) ---
+@inproceedings{hrubes2010relationless,
+  author    = {Pavel Hrube\v{s} and Avi Wigderson and Amir Yehudayoff},
+  title     = {Relationless Completeness and Separations},
+  booktitle = {2010 IEEE 25th Annual Conference on Computational Complexity (CCC 2010)},
+  pages     = {280--290},
+  year      = {2010},
+  publisher = {IEEE},
+  doi       = {10.1109/CCC.2010.34}
+}
+
+@article{hrubes2011noncommutative,
+  author  = {Pavel Hrube\v{s} and Avi Wigderson and Amir Yehudayoff},
+  title   = {Non-Commutative Circuits and the Sum-of-Squares Problem},
+  journal = {Journal of the American Mathematical Society},
+  volume  = {24},
+  number  = {3},
+  pages   = {871--898},
+  year    = {2011},
+  doi     = {10.1090/S0894-0347-2011-00694-2},
+  note    = {Preliminary version in \emph{STOC 2010}, pp.\ 667--676, DOI \nolinkurl{10.1145/1806689.1806781}}
+}
+
+@article{arvind2019randomized,
+  author  = {Vikraman Arvind and Pushkar S. Joglekar and Partha Mukhopadhyay and S. Raja},
+  title   = {Randomized Polynomial-Time Identity Testing for Noncommutative Circuits},
+  journal = {Theory of Computing},
+  volume  = {15},
+  number  = {7},
+  pages   = {1--36},
+  year    = {2019},
+  doi     = {10.4086/toc.2019.v015a007},
+  note    = {Preliminary version in \emph{STOC 2017}, pp.\ 831--841, DOI \nolinkurl{10.1145/3055399.3055442}}
+}
+
+% --- Low-Depth 4-Tensor Subset-Sum IPS, VNC^0 HSG, & Geometric IPS (Sec 62) ---
+@inproceedings{govindasamy2022simple,
+  author    = {Nashlen Govindasamy and Tuomas Hakoniemi and Iddo Tzameret},
+  title     = {Simple Hard Instances for Low-Depth Algebraic Proofs},
+  booktitle = {2022 IEEE 63rd Annual Symposium on Foundations of Computer Science (FOCS 2022)},
+  pages     = {188--199},
+  year      = {2022},
+  publisher = {IEEE},
+  doi       = {10.1109/FOCS54457.2022.00025}
+}
+
+@inproceedings{andrews2025algebraic,
+  author    = {Robert Andrews},
+  title     = {Algebraic Pseudorandomness in {$\mathsf{VNC}^0$}},
+  booktitle = {40th Computational Complexity Conference (CCC 2025)},
+  series    = {LIPIcs},
+  volume    = {339},
+  pages     = {15:1--15:15},
+  publisher = {Schloss Dagstuhl -- Leibniz-Zentrum f\"ur Informatik},
+  year      = {2025},
+  doi       = {10.4230/LIPIcs.CCC.2025.15}
+}
+
+% --- Unrestricted Homogeneous Depth-4 & Multi-r-ic IMM (Sec 63) ---
+@article{kayal2017exponential,
+  author  = {Neeraj Kayal and Nutan Limaye and Chandan Saha and Srikanth Srinivasan},
+  title   = {An Exponential Lower Bound for Homogeneous Depth Four Arithmetic Formulas},
+  journal = {SIAM Journal on Computing},
+  volume  = {46},
+  number  = {1},
+  pages   = {307--335},
+  year    = {2017},
+  doi     = {10.1137/151002423},
+  note    = {Preliminary versions in \emph{FOCS 2014}, pp.\ 61--70, DOI \nolinkurl{10.1109/FOCS.2014.15}, and \emph{STOC 2014}, pp.\ 119--127, DOI \nolinkurl{10.1145/2591796.2591823}}
+}
+
+@article{kumar2017power,
+  author  = {Mrinal Kumar and Shubhangi Saraf},
+  title   = {On the Power of Homogeneous Depth 4 Arithmetic Circuits},
+  journal = {SIAM Journal on Computing},
+  volume  = {46},
+  number  = {1},
+  pages   = {336--387},
+  year    = {2017},
+  doi     = {10.1137/140999335}
+}
+
+@article{kayal2018size,
+  author  = {Neeraj Kayal and Chandan Saha and S\'ebastien Tavenas},
+  title   = {On the Size of Homogeneous and of Depth-Four Formulas with Low Individual Degree},
+  journal = {Theory of Computing},
+  volume  = {14},
+  number  = {16},
+  pages   = {1--46},
+  year    = {2018},
+  doi     = {10.4086/toc.2018.v014a016}
+}
+
+% --- Free Real Positivstellensatz, LMI Representability, & Left-Ideal Nullstellensatz (Sec 64) ---
+@article{helton2002positive,
+  author  = {J. William Helton},
+  title   = {{``Positive''} Noncommutative Polynomials Are Sums of Squares},
+  journal = {Annals of Mathematics},
+  volume  = {156},
+  number  = {2},
+  pages   = {675--694},
+  year    = {2002},
+  doi     = {10.2307/3597203}
+}
+
+@article{helton2004positivstellensatz,
+  author  = {J. William Helton and Scott McCullough},
+  title   = {A {Positivstellensatz} for Non-Commutative Polynomials},
+  journal = {Transactions of the American Mathematical Society},
+  volume  = {356},
+  number  = {9},
+  pages   = {3721--3737},
+  year    = {2004},
+  doi     = {10.1090/S0002-9947-04-03433-6}
+}
+
+@article{helton2012every,
+  author  = {J. William Helton and Scott McCullough},
+  title   = {Every Convex Free Basic Semi-Algebraic Set Has an {LMI} Representation},
+  journal = {Annals of Mathematics},
+  volume  = {176},
+  number  = {2},
+  pages   = {979--1013},
+  year    = {2012},
+  doi     = {10.4007/annals.2012.176.2.6}
+}
+
+@article{helton2012convex,
+  author  = {J. William Helton and Igor Klep and Scott McCullough},
+  title   = {The Convex {Positivstellensatz} in a Free Algebra},
+  journal = {Advances in Mathematics},
+  volume  = {231},
+  number  = {1},
+  pages   = {516--534},
+  year    = {2012},
+  doi     = {10.1016/j.aim.2012.04.028}
+}
+
+@article{cimpric2013noncommutative,
+  author  = {Jakob Cimpri\v{c} and J. William Helton and Scott McCullough and Christopher Nelson},
+  title   = {A Noncommutative Real {Nullstellensatz} Corresponds to a Noncommutative Real Ideal: Algorithms},
+  journal = {Proceedings of the London Mathematical Society},
+  volume  = {106},
+  number  = {5},
+  pages   = {1060--1086},
+  year    = {2013},
+  doi     = {10.1112/plms/pds060}
+}
+
+% --- Symbolic Matrix Rank, Brascamp-Lieb Scaling, & Dieudonne degDet (Sec 65) ---
+@article{ivanyos2015generalized,
+  author  = {G\'abor Ivanyos and Marek Karpinski and Youming Qiao and Miklos Santha},
+  title   = {Generalized {Wong} Sequences and Their Applications to {Edmonds}' Problems},
+  journal = {Journal of Computer and System Sciences},
+  volume  = {81},
+  number  = {7},
+  pages   = {1373--1386},
+  year    = {2015},
+  doi     = {10.1016/j.jcss.2015.04.006},
+  note    = {Preliminary version in \emph{STACS 2014}, LIPIcs Vol.\ 25, pp.\ 397--408, DOI \nolinkurl{10.4230/LIPIcs.STACS.2014.397}}
+}
+
+@inproceedings{garg2019more,
+  author    = {Ankit Garg and Visu Makam and Rafael Oliveira and Avi Wigderson},
+  title     = {More Barriers for Rank Methods, via a ``Numeric to Symbolic'' Transfer},
+  booktitle = {2019 IEEE 60th Annual Symposium on Foundations of Computer Science (FOCS 2019)},
+  pages     = {824--844},
+  year      = {2019},
+  publisher = {IEEE},
+  doi       = {10.1109/FOCS.2019.00054}
+}
+
+@article{garg2018algorithmic,
+  author  = {Ankit Garg and Leonid Gurvits and Rafael Oliveira and Avi Wigderson},
+  title   = {Algorithmic and Optimization Aspects of {Brascamp--Lieb} Inequalities, via Operator Scaling},
+  journal = {Geometric and Functional Analysis},
+  volume  = {28},
+  number  = {1},
+  pages   = {100--145},
+  year    = {2018},
+  doi     = {10.1007/s00039-018-0434-2},
+  note    = {Preliminary version in \emph{STOC 2017}, pp.\ 397--409, DOI \nolinkurl{10.1145/3055399.3055458}}
+}
+
+@article{hirai2019computing,
+  author  = {Hiroshi Hirai},
+  title   = {Computing the Degree of Determinants via Discrete Convex Optimization on {Euclidean} Buildings},
+  journal = {SIAM Journal on Applied Algebra and Geometry},
+  volume  = {3},
+  number  = {3},
+  pages   = {523--557},
+  year    = {2019},
+  doi     = {10.1137/18M1190823}
+}
+
+@article{hamada2021computing,
+  author  = {Masaki Hamada and Hiroshi Hirai},
+  title   = {Computing the nc-Rank via Discrete Convex Optimization on {CAT(0)} Space},
+  journal = {SIAM Journal on Applied Algebra and Geometry},
+  volume  = {5},
+  number  = {3},
+  pages   = {455--478},
+  year    = {2021},
+  doi     = {10.1137/20M138836X}
+}
+
+@inproceedings{oki2020solving,
+  author    = {Taihei Oki},
+  title     = {On Solving (Non)commutative Weighted {Edmonds}' Problem},
+  booktitle = {47th International Colloquium on Automata, Languages, and Programming (ICALP 2020)},
+  series    = {LIPIcs},
+  volume    = {168},
+  pages     = {89:1--89:14},
+  publisher = {Schloss Dagstuhl -- Leibniz-Zentrum f\"ur Informatik},
+  year      = {2020},
+  doi       = {10.4230/LIPIcs.ICALP.2020.89}
+}
+
+@article{oki2023computing,
+  author  = {Taihei Oki},
+  title   = {Computing Valuations of the {Dieudonn\'e} Determinants},
+  journal = {Journal of Symbolic Computation},
+  volume  = {116},
+  pages   = {284--323},
+  year    = {2023},
+  doi     = {10.1016/j.jsc.2022.10.010}
+}
+
+@article{hirai2025algebraic,
+  author  = {Hiroshi Hirai and Yuni Iwamasa and Taihei Oki and Tasuku Soma},
+  title   = {Algebraic Combinatorial Optimization on the Degree of Determinants of Noncommutative Symbolic Matrices},
+  journal = {Mathematical Programming},
+  volume  = {213},
+  number  = {1--2},
+  pages   = {941--984},
+  year    = {2025},
+  doi     = {10.1007/s10107-024-02158-0}
+}
+
+@article{oki2025algebraic,
+  author  = {Taihei Oki and Tasuku Soma},
+  title   = {Algebraic Algorithms for Fractional Linear Matroid Parity via Noncommutative Rank},
+  journal = {SIAM Journal on Computing},
+  volume  = {54},
+  number  = {1},
+  pages   = {134--162},
+  year    = {2025},
+  doi     = {10.1137/22M1537096}
+}
+
+% --- Higher-Order MDS(L), GM-MDS, & Linear-Field Reed-Solomon Capacity (Sec 66) ---
+@article{lovett2021sparse,
+  author  = {Shachar Lovett},
+  title   = {Sparse {MDS} Matrices over Small Fields: A Proof of the {GM-MDS} Conjecture},
+  journal = {SIAM Journal on Computing},
+  volume  = {50},
+  number  = {4},
+  pages   = {1248--1262},
+  year    = {2021},
+  doi     = {10.1137/20m1323345},
+  note    = {Preliminary version in \emph{FOCS 2018}, pp.\ 194--199, DOI \nolinkurl{10.1109/focs.2018.00027}}
+}
+
+@inproceedings{yildiz2018optimum,
+  author    = {Hikmet Yildiz and Babak Hassibi},
+  title     = {Optimum Linear Codes with Support Constraints over Small Fields},
+  booktitle = {2018 IEEE Information Theory Workshop (ITW 2018)},
+  pages     = {1--5},
+  year      = {2018},
+  publisher = {IEEE},
+  doi       = {10.1109/itw.2018.8613535}
+}
+
+@inproceedings{shangguan2020combinatorial,
+  author    = {Chong Shangguan and Itzhak Tamo},
+  title     = {Combinatorial List-Decoding of {Reed--Solomon} Codes Beyond the {Johnson} Radius},
+  booktitle = {Proceedings of the 52nd Annual ACM SIGACT Symposium on Theory of Computing (STOC 2020)},
+  pages     = {538--551},
+  year      = {2020},
+  publisher = {ACM},
+  doi       = {10.1145/3357713.3384295}
+}
+
+@article{roth2022higher,
+  author  = {Ron M. Roth},
+  title   = {Higher-Order {MDS} Codes},
+  journal = {IEEE Transactions on Information Theory},
+  volume  = {68},
+  number  = {12},
+  pages   = {7798--7816},
+  year    = {2022},
+  doi     = {10.1109/tit.2022.3194521}
+}
+
+@article{goldberg2023list,
+  author  = {Eitan Goldberg and Chong Shangguan and Itzhak Tamo},
+  title   = {List-Decoding and List-Recovery of {Reed--Solomon} Codes Beyond the {Johnson} Radius for Every Rate},
+  journal = {IEEE Transactions on Information Theory},
+  volume  = {69},
+  number  = {4},
+  pages   = {2261--2268},
+  year    = {2023},
+  doi     = {10.1109/tit.2022.3222877}
+}
+
+@article{brakensiek2024generic,
+  author  = {Joshua Brakensiek and Sivakanth Gopi and Visu Makam},
+  title   = {Generic {Reed--Solomon} Codes Achieve List-Decoding Capacity},
+  journal = {SIAM Journal on Computing},
+  pages   = {STOC23-118--STOC23-154},
+  year    = {2024},
+  doi     = {10.1137/23m1598064},
+  note    = {Preliminary version in \emph{STOC 2023}, pp.\ 1488--1501, DOI \nolinkurl{10.1145/3564246.3585128}}
+}
+
+@inproceedings{guo2023randomly,
+  author    = {Zeyu Guo and Zihan Zhang},
+  title     = {Randomly Punctured {Reed--Solomon} Codes Achieve the List Decoding Capacity over Polynomial-Size Alphabets},
+  booktitle = {2023 IEEE 64th Annual Symposium on Foundations of Computer Science (FOCS 2023)},
+  pages     = {164--176},
+  year      = {2023},
+  publisher = {IEEE},
+  doi       = {10.1109/focs57990.2023.00019}
+}
+
+@article{brakensiek2024improved,
+  author  = {Joshua Brakensiek and Manik Dhar and Sivakanth Gopi},
+  title   = {Improved Field Size Bounds for Higher Order {MDS} Codes},
+  journal = {IEEE Transactions on Information Theory},
+  volume  = {70},
+  number  = {10},
+  pages   = {6950--6960},
+  year    = {2024},
+  doi     = {10.1109/tit.2024.3449030}
+}
+
+@inproceedings{alrabiah2024randomly,
+  author    = {Omar Alrabiah and Venkatesan Guruswami and Ray Li},
+  title     = {Randomly Punctured {Reed--Solomon} Codes Achieve List-Decoding Capacity over Linear-Sized Fields},
+  booktitle = {Proceedings of the 56th Annual ACM Symposium on Theory of Computing (STOC 2024)},
+  pages     = {1458--1469},
+  year      = {2024},
+  publisher = {ACM},
+  doi       = {10.1145/3618260.3649634}
+}
+
+@inproceedings{chen2025explicit,
+  author    = {Yeyuan Chen and Zihan Zhang},
+  title     = {Explicit Folded {Reed--Solomon} and Multiplicity Codes Achieve Relaxed Generalized {Singleton} Bounds},
+  booktitle = {Proceedings of the 57th Annual ACM Symposium on Theory of Computing (STOC 2025)},
+  pages     = {1--12},
+  year      = {2025},
+  publisher = {ACM},
+  doi       = {10.1145/3717823.3718114}
+}
+
+@misc{buhai2026sos,
+  author       = {Rares Buhai},
+  title        = {\texttt{sos-lean}: A {Lean~4} Library for the Sum-of-Squares Method},
+  year         = {2026},
+  howpublished = {\url{https://github.com/raresbuhai/sos-lean}},
+  note         = {Commit \texttt{55c6ed75} (Dec.\ 2026), zero \texttt{sorry}, zero custom axioms; includes \texttt{SumOfSquares/LogConcave/BrascampLieb.lean} (732~L), \texttt{SumOfSquares/Toolkit/Nonnegativity/Putinar.lean} (65~L), and \texttt{Schmudgen.lean} (86~L)}
 }

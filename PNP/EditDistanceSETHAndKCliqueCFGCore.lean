@@ -2,18 +2,6 @@
 Copyright (c) 2026 Josh Liebow-Feeser.
 Licensed under either of Apache License, Version 2.0 or MIT license at your option.
 -/
-import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-import Mathlib.Analysis.SpecialFunctions.Pow.Real
-import Mathlib.Data.Finset.Basic
-import Mathlib.Data.Finset.Card
-import Mathlib.Data.Fintype.Basic
-import Mathlib.Data.Fintype.BigOperators
-import Mathlib.Data.Nat.Log
-import Mathlib.Tactic.FinCases
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Ring
 import PNP.IPZSparsificationCore
 import PNP.IPZSERFReductionsAndETHSETH
 import PNP.Val75CNFNonAssocClosureCore
@@ -100,26 +88,30 @@ private theorem stitchAssign_split {n n₁ : ℕ} (hn₁ : n₁ ≤ n) (τ : Fin
 def encodeAssign : ∀ {m : ℕ}, (Fin m → Bool) → ℕ
   | 0, _ => 0
   | m + 1, σ => encodeAssign (fun i : Fin m => σ ⟨i.val, by omega⟩) + if σ ⟨m, Nat.lt_succ_self m⟩ then 2 ^ m else 0
-private theorem encodeAssign_lt_pow : ∀ {m : ℕ} (σ : Fin m → Bool), encodeAssign σ < 2 ^ m
-  | 0, _ => by simp [encodeAssign]
-  | m + 1, σ => by
-      have ih := encodeAssign_lt_pow (fun i : Fin m => σ ⟨i.val, by omega⟩)
+private theorem encodeAssign_lt_pow : ∀ {m : ℕ} (σ : Fin m → Bool), encodeAssign σ < 2 ^ m := by
+  intro m; induction m with
+  | zero => intro _; simp [encodeAssign]
+  | succ m ih =>
+      intro σ; have h := ih (fun i : Fin m => σ ⟨i.val, Nat.lt_succ_of_lt i.isLt⟩)
       dsimp only [encodeAssign]; rw [pow_succ']; split_ifs <;> omega
 private theorem partialAssign_encodeAssign :
-    ∀ {m : ℕ} (σ : Fin m → Bool) (i : Fin m), partialAssign m (encodeAssign σ) i = σ i
-  | 0, _, i => Fin.elim0 i
-  | m + 1, σ, i => by
-      dsimp only [partialAssign, encodeAssign]; set lo := encodeAssign (fun j : Fin m => σ ⟨j.val, by omega⟩)
+    ∀ {m : ℕ} (σ : Fin m → Bool) (i : Fin m), partialAssign m (encodeAssign σ) i = σ i := by
+  intro m; induction m with
+  | zero => intro _ i; exact Fin.elim0 i
+  | succ m ih =>
+      intro σ i; dsimp only [partialAssign, encodeAssign]
+      set lo := encodeAssign (fun j : Fin m => σ ⟨j.val, by omega⟩)
       have hlo : lo < 2 ^ m := encodeAssign_lt_pow _
       by_cases hi : i.val < m
-      · have ih := partialAssign_encodeAssign (fun j : Fin m => σ ⟨j.val, by omega⟩) ⟨i.val, hi⟩
-        dsimp only [partialAssign] at ih; split_ifs with hmsb
+      · have ih' := ih (fun j : Fin m => σ ⟨j.val, by omega⟩) ⟨i.val, hi⟩; dsimp only [partialAssign] at ih'
+        split_ifs with hmsb
         · obtain ⟨r, _⟩ := Nat.exists_eq_add_of_le (Nat.succ_le_of_lt hi)
           have hdiv : (2 ^ m) / 2 ^ i.val % 2 = 0 := by
             rw [congrArg (2 ^ ·) (by omega : m = i.val + 1 + r), pow_add, pow_add, Nat.mul_assoc,
               Nat.mul_div_cancel_left _ (pow_pos (by omega) _), pow_succ', Nat.mul_assoc, Nat.mul_mod_right]
-          rw [Nat.add_div_of_dvd_left (Nat.pow_dvd_pow 2 hi.le), Nat.add_mod, hdiv, Nat.add_zero, Nat.mod_mod]; exact ih
-        · rw [Nat.add_zero]; exact ih
+          rw [Nat.add_div_of_dvd_left (Nat.pow_dvd_pow 2 hi.le), Nat.add_mod, hdiv, Nat.add_zero, Nat.mod_mod]
+          exact ih'
+        · rw [Nat.add_zero]; exact ih'
       · have hieqFin : i = ⟨m, Nat.lt_succ_self m⟩ := Fin.ext (show i.val = m by have := i.isLt; omega)
         subst hieqFin; dsimp only [Fin.val_mk]; split_ifs with hmsb
         · rw [Nat.add_div_of_dvd_left (dvd_refl _), Nat.div_eq_of_lt hlo, Nat.zero_add,
@@ -201,24 +193,22 @@ theorem hasSubquadraticTime_pullback {M : TimeModel} {P Q : ParamProblem}
   refine ⟨b, 2 ^ b * (Ku ^ b + K * Kp ^ (2 * b - 1) * Ks ^ c),
     max (cu * b) ((2 * b - 1) * cp + c * cs), hb2, fun x => U x + T (f x), fun x => ?_, hDec⟩
   set N := P.param x + 1; set S := P.size x + 1; set Cexp := max (cu * b) ((2 * b - 1) * cp + c * cs)
-  have hU_pow : U x ^ b ≤ Ku ^ b * N ^ (2 * b - 1) * S ^ Cexp := calc
-    U x ^ b ≤ (Ku * N * S ^ cu) ^ b := Nat.pow_le_pow_left (hU x) b
-    _ = Ku ^ b * N ^ b * S ^ (cu * b) := by rw [mul_pow, mul_pow, ← pow_mul]
-    _ ≤ Ku ^ b * N ^ (2 * b - 1) * S ^ Cexp := Nat.mul_le_mul
-        (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (by omega)))
-        (Nat.pow_le_pow_right (by omega) (le_max_left _ _))
-  have hT_pow : T (f x) ^ b ≤ K * Kp ^ (2 * b - 1) * Ks ^ c * N ^ (2 * b - 1) * S ^ Cexp := calc
-    T (f x) ^ b ≤ K * (Q.param (f x) + 1) ^ (2 * b - 1) * (Q.size (f x) + 1) ^ c := hT_bd (f x)
-    _ ≤ K * (Kp * N * S ^ cp) ^ (2 * b - 1) * (Ks * S ^ cs) ^ c :=
-        Nat.mul_le_mul (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left (hparam x) _)) (Nat.pow_le_pow_left (hsize x) _)
-    _ = K * Kp ^ (2 * b - 1) * Ks ^ c * N ^ (2 * b - 1) * S ^ ((2 * b - 1) * cp + c * cs) := by
-        rw [mul_pow, mul_pow, mul_pow, ← pow_mul, ← pow_mul, pow_add]; ring
-    _ ≤ K * Kp ^ (2 * b - 1) * Ks ^ c * N ^ (2 * b - 1) * S ^ Cexp :=
-        Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (le_max_right _ _))
-  calc (U x + T (f x)) ^ b ≤ 2 ^ b * (U x ^ b + T (f x) ^ b) := add_pow_le_two_pow _ _ _
-    _ ≤ 2 ^ b * (Ku ^ b * N ^ (2 * b - 1) * S ^ Cexp + K * Kp ^ (2 * b - 1) * Ks ^ c * N ^ (2 * b - 1) * S ^ Cexp) :=
-        Nat.mul_le_mul_left _ (Nat.add_le_add hU_pow hT_pow)
-    _ = 2 ^ b * (Ku ^ b + K * Kp ^ (2 * b - 1) * Ks ^ c) * N ^ (2 * b - 1) * S ^ Cexp := by ring
+  have hU_pow : U x ^ b ≤ Ku ^ b * N ^ (2 * b - 1) * S ^ Cexp := by
+    have h1 := (Nat.pow_le_pow_left (hU x) b).trans_eq (by rw [mul_pow, mul_pow, ← pow_mul] : (Ku * N * S ^ cu) ^ b = _)
+    exact h1.trans (Nat.mul_le_mul (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (by omega)))
+      (Nat.pow_le_pow_right (by omega) (le_max_left _ _)))
+  have hT_pow : T (f x) ^ b ≤ K * Kp ^ (2 * b - 1) * Ks ^ c * N ^ (2 * b - 1) * S ^ Cexp := by
+    have h1 : (K * (Kp * N * S ^ cp) ^ (2 * b - 1) * (Ks * S ^ cs) ^ c) =
+        K * Kp ^ (2 * b - 1) * Ks ^ c * N ^ (2 * b - 1) * S ^ ((2 * b - 1) * cp + c * cs) := by
+      rw [mul_pow, mul_pow, mul_pow, ← pow_mul, ← pow_mul, pow_add,
+        Nat.mul_comm (2 * b - 1) cp, Nat.mul_comm c cs, Nat.mul_comm 2 b]
+      simp only [Nat.mul_assoc]
+      rw [Nat.mul_left_comm (S ^ (cp * (b * 2 - 1))) (Ks ^ c), Nat.mul_left_comm (N ^ _) (Ks ^ c)]
+    have h2 := (hT_bd (f x)).trans (Nat.mul_le_mul (Nat.mul_le_mul_left _
+      (Nat.pow_le_pow_left (hparam x) _)) (Nat.pow_le_pow_left (hsize x) _)) |>.trans_eq h1
+    exact h2.trans (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (le_max_right _ _)))
+  have hfin := (add_pow_le_two_pow _ _ _).trans (Nat.mul_le_mul_left _ (Nat.add_le_add hU_pow hT_pow))
+  simpa only [Nat.mul_add, Nat.add_mul, Nat.mul_assoc] using hfin
 /-- **`SETH` Implies `OV` Has No Strongly Subquadratic Algorithm (`ov_not_subquadratic_of_seth`):**
 Given `SETH M` and `O(2^{⌈n/2⌉} · poly(m, n))` compilers for `ksatToOV`, `ovProblem` admits NO
 algorithm in time `O(N^{2 - 1/b} · poly(d))` for any `b ≥ 2`. -/
@@ -235,56 +225,59 @@ theorem ov_not_subquadratic_of_seth (M : TimeModel) (hSETH : SETH M)
     ⟨2 ^ (2 * b) * (Ku ^ (2 * b) * 2 ^ b + K ^ 2 * 2 ^ (3 * (2 * b - 1) + 2 * c)), max (2 * b * cu) (2 * c),
      fun x => ?_⟩, hDec⟩
   set n := x.1; set n₂ := n - n / 2; set S := (kSAT k).size x + 1; set Cexp := max (2 * b * cu) (2 * c)
-  have hU_pow : U x ^ (2 * b) ≤ Ku ^ (2 * b) * 2 ^ b * 2 ^ ((2 * b - 1) * n) * S ^ Cexp := calc
-    U x ^ (2 * b) ≤ (Ku * 2 ^ n₂ * S ^ cu) ^ (2 * b) := Nat.pow_le_pow_left (hU_bd x) (2 * b)
-    _ = Ku ^ (2 * b) * 2 ^ (2 * n₂ * b) * S ^ (2 * b * cu) := by
-        rw [mul_pow, mul_pow, ← pow_mul, ← pow_mul, mul_comm cu (2 * b), show n₂ * (2 * b) = 2 * n₂ * b by ring]
-    _ ≤ Ku ^ (2 * b) * 2 ^ ((n + 1) * b) * S ^ Cexp := Nat.mul_le_mul (Nat.mul_le_mul_left _
-        (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_right b (by omega : 2 * n₂ ≤ n + 1))))
-        (Nat.pow_le_pow_right (by omega) (le_max_left _ _))
-    _ = Ku ^ (2 * b) * (2 ^ b * 2 ^ (n * b)) * S ^ Cexp := by rw [add_mul, one_mul, pow_add]; ring
-    _ ≤ Ku ^ (2 * b) * (2 ^ b * 2 ^ ((2 * b - 1) * n)) * S ^ Cexp :=
-        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _
-          (by rw [mul_comm n b]; exact Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_right n (by omega)))))
-    _ = Ku ^ (2 * b) * 2 ^ b * 2 ^ ((2 * b - 1) * n) * S ^ Cexp := by ring
+  have h2n : 2 * n₂ ≤ n + 1 := by omega
+  have hu1 : (Ku * 2 ^ n₂ * S ^ cu) ^ (2 * b) = Ku ^ (2 * b) * 2 ^ (2 * n₂ * b) * S ^ (2 * b * cu) := by
+    rw [mul_pow, mul_pow, ← pow_mul, ← pow_mul, mul_comm cu (2 * b), show n₂ * (2 * b) = 2 * n₂ * b by ac_rfl]
+  have hu2 : Ku ^ (2 * b) * 2 ^ (2 * n₂ * b) * S ^ (2 * b * cu) ≤ Ku ^ (2 * b) * 2 ^ ((n + 1) * b) * S ^ Cexp :=
+    Nat.mul_le_mul (Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_right b h2n)))
+      (Nat.pow_le_pow_right (by omega) (le_max_left _ _))
+  have hu3 : Ku ^ (2 * b) * 2 ^ ((n + 1) * b) * S ^ Cexp = Ku ^ (2 * b) * (2 ^ b * 2 ^ (n * b)) * S ^ Cexp := by
+    rw [add_mul, one_mul, pow_add]; ac_rfl
+  have hu4 : Ku ^ (2 * b) * (2 ^ b * 2 ^ (n * b)) * S ^ Cexp ≤
+      Ku ^ (2 * b) * (2 ^ b * 2 ^ ((2 * b - 1) * n)) * S ^ Cexp :=
+    Nat.mul_le_mul_right _ (Nat.mul_le_mul_left _ (Nat.mul_le_mul_left _
+      (by rw [mul_comm n b]; exact Nat.pow_le_pow_right (by omega) (Nat.mul_le_mul_right n (by omega)))))
+  have hU_pow : U x ^ (2 * b) ≤ Ku ^ (2 * b) * 2 ^ b * 2 ^ ((2 * b - 1) * n) * S ^ Cexp := by
+    have h0 := (Nat.pow_le_pow_left (hU_bd x) (2 * b)).trans_eq hu1 |>.trans hu2 |>.trans_eq hu3 |>.trans hu4
+    rwa [show Ku ^ (2 * b) * (2 ^ b * 2 ^ ((2 * b - 1) * n)) * S ^ Cexp =
+      Ku ^ (2 * b) * 2 ^ b * 2 ^ ((2 * b - 1) * n) * S ^ Cexp by ac_rfl] at h0
+  have h2 : ovProblem.param (ksatToOV x) + 1 ≤ 2 ^ (n₂ + 1) := by
+    show 2 ^ n₂ + 1 ≤ 2 ^ (n₂ + 1); have hpos : 1 ≤ 2 ^ n₂ := Nat.one_le_two_pow; rw [pow_succ']; omega
+  have h3 : ovProblem.size (ksatToOV x) + 1 ≤ 2 * S := by
+    show (clauseList x.2.1).length + 1 + 1 ≤ 2 * (x.2.1.card + x.1 + 1); rw [length_clauseList]; omega
+  have hpow2 : (2 ^ (n₂ + 1)) ^ (2 * (2 * b - 1)) ≤ 2 ^ (2 * (2 * b - 1)) * 2 ^ ((2 * b - 1) * (n + 1)) := by
+    rw [← pow_mul]
+    have hn2 : (n₂ + 1) * (2 * (2 * b - 1)) ≤ 2 * (2 * b - 1) + (2 * b - 1) * (n + 1) := by
+      have h1 : (n₂ + 1) * (2 * (2 * b - 1)) = (2 * n₂ + 2) * (2 * b - 1) := by
+        rw [← Nat.mul_assoc (n₂ + 1), Nat.add_mul, Nat.one_mul, Nat.mul_comm n₂ 2]
+      have h2' : (2 * n₂ + 2) * (2 * b - 1) ≤ (n + 3) * (2 * b - 1) := Nat.mul_le_mul_right _ (by omega)
+      have h3' : (n + 3) * (2 * b - 1) = 2 * (2 * b - 1) + (2 * b - 1) * (n + 1) := by
+        rw [Nat.mul_comm (2 * b - 1), ← Nat.add_mul]; congr 1; omega
+      omega
+    exact (Nat.pow_le_pow_right (by omega) hn2).trans_eq (pow_add _ _ _)
   have hT_pow : T (ksatToOV x) ^ (2 * b) ≤
       K ^ 2 * 2 ^ (3 * (2 * b - 1) + 2 * c) * 2 ^ ((2 * b - 1) * n) * S ^ Cexp := by
-    have h2 : ovProblem.param (ksatToOV x) + 1 ≤ 2 ^ (n₂ + 1) := by
-      show 2 ^ n₂ + 1 ≤ 2 ^ (n₂ + 1); have hpos : 1 ≤ 2 ^ n₂ := Nat.one_le_two_pow; rw [pow_succ']; omega
-    have h3 : ovProblem.size (ksatToOV x) + 1 ≤ 2 * S := by
-      show (clauseList x.2.1).length + 1 + 1 ≤ 2 * (x.2.1.card + x.1 + 1); rw [length_clauseList]; omega
-    have hpow2 : (2 ^ (n₂ + 1)) ^ (2 * (2 * b - 1)) ≤ 2 ^ (2 * (2 * b - 1)) * 2 ^ ((2 * b - 1) * (n + 1)) := by
-      rw [← pow_mul]
-      have hn2 : (n₂ + 1) * (2 * (2 * b - 1)) ≤ 2 * (2 * b - 1) + (2 * b - 1) * (n + 1) := by
-        have : 2 * n₂ ≤ n + 1 := by omega
-        calc (n₂ + 1) * (2 * (2 * b - 1)) = (2 * n₂ + 2) * (2 * b - 1) := by ring
-          _ ≤ (n + 3) * (2 * b - 1) := Nat.mul_le_mul_right _ (by omega)
-          _ = 2 * (2 * b - 1) + (2 * b - 1) * (n + 1) := by ring
-      exact (Nat.pow_le_pow_right (by omega) hn2).trans_eq (pow_add _ _ _)
-    calc T (ksatToOV x) ^ (2 * b) = (T (ksatToOV x) ^ b) ^ 2 := by rw [← pow_mul, mul_comm b 2]
-      _ ≤ (K * (ovProblem.param (ksatToOV x) + 1) ^ (2 * b - 1) * (ovProblem.size (ksatToOV x) + 1) ^ c) ^ 2 :=
-          Nat.pow_le_pow_left (hT_bd (ksatToOV x)) 2
-      _ = K ^ 2 * (ovProblem.param (ksatToOV x) + 1) ^ (2 * (2 * b - 1)) *
-            (ovProblem.size (ksatToOV x) + 1) ^ (2 * c) := by
-          rw [mul_pow, mul_pow, ← pow_mul, ← pow_mul, mul_comm (2 * b - 1) 2, mul_comm c 2]
-      _ ≤ K ^ 2 * (2 ^ (n₂ + 1)) ^ (2 * (2 * b - 1)) * (2 * S) ^ (2 * c) :=
-          Nat.mul_le_mul (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left h2 _)) (Nat.pow_le_pow_left h3 _)
-      _ ≤ K ^ 2 * (2 ^ (2 * (2 * b - 1)) * 2 ^ ((2 * b - 1) * (n + 1))) * (2 ^ (2 * c) * S ^ Cexp) :=
-          Nat.mul_le_mul (Nat.mul_le_mul_left _ hpow2)
-            (by rw [mul_pow]; exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_right (by omega) (le_max_right _ _)))
-      _ = K ^ 2 * 2 ^ (3 * (2 * b - 1) + 2 * c) * 2 ^ ((2 * b - 1) * n) * S ^ Cexp := by
-          rw [mul_add, mul_one, pow_add, show 2 ^ (2 * (2 * b - 1)) * (2 ^ ((2 * b - 1) * n) * 2 ^ (2 * b - 1)) =
-              2 ^ (3 * (2 * b - 1)) * 2 ^ ((2 * b - 1) * n) from by
-            rw [show 3 * (2 * b - 1) = 2 * (2 * b - 1) + (2 * b - 1) by omega, pow_add]; ring, pow_add]; ring
-  calc (U x + T (ksatToOV x)) ^ (2 * b) ≤ 2 ^ (2 * b) * (U x ^ (2 * b) + T (ksatToOV x) ^ (2 * b)) :=
-        add_pow_le_two_pow _ _ _
-    _ ≤ 2 ^ (2 * b) * (Ku ^ (2 * b) * 2 ^ b * 2 ^ ((2 * b - 1) * n) * S ^ Cexp +
-          K ^ 2 * 2 ^ (3 * (2 * b - 1) + 2 * c) * 2 ^ ((2 * b - 1) * n) * S ^ Cexp) :=
-        Nat.mul_le_mul_left _ (Nat.add_le_add hU_pow hT_pow)
-    _ = 2 ^ (2 * b) * (Ku ^ (2 * b) * 2 ^ b + K ^ 2 * 2 ^ (3 * (2 * b - 1) + 2 * c)) *
-          2 ^ ((2 * b - 1) * (kSAT k).param x) * ((kSAT k).size x + 1) ^ Cexp := by
-        show _ = 2 ^ (2 * b) * (Ku ^ (2 * b) * 2 ^ b + K ^ 2 * 2 ^ (3 * (2 * b - 1) + 2 * c)) *
-          2 ^ ((2 * b - 1) * n) * S ^ Cexp; ring
+    have ht1 : T (ksatToOV x) ^ (2 * b) = (T (ksatToOV x) ^ b) ^ 2 := by rw [← pow_mul, mul_comm b 2]
+    have ht2 := Nat.pow_le_pow_left (hT_bd (ksatToOV x)) 2
+    have ht3 : (K * (ovProblem.param (ksatToOV x) + 1) ^ (2 * b - 1) *
+        (ovProblem.size (ksatToOV x) + 1) ^ c) ^ 2 =
+        K ^ 2 * (ovProblem.param (ksatToOV x) + 1) ^ (2 * (2 * b - 1)) *
+        (ovProblem.size (ksatToOV x) + 1) ^ (2 * c) := by
+      rw [mul_pow, mul_pow, ← pow_mul, ← pow_mul, mul_comm (2 * b - 1) 2, mul_comm c 2]
+    have ht4 := Nat.mul_le_mul (Nat.mul_le_mul_left (K ^ 2) (Nat.pow_le_pow_left h2 (2 * (2 * b - 1))))
+      (Nat.pow_le_pow_left h3 (2 * c))
+    have ht5 : K ^ 2 * (2 ^ (n₂ + 1)) ^ (2 * (2 * b - 1)) * (2 * S) ^ (2 * c) ≤
+        K ^ 2 * (2 ^ (2 * (2 * b - 1)) * 2 ^ ((2 * b - 1) * (n + 1))) * (2 ^ (2 * c) * S ^ Cexp) :=
+      Nat.mul_le_mul (Nat.mul_le_mul_left (K ^ 2) hpow2)
+        ((mul_pow 2 S (2 * c)).trans_le (Nat.mul_le_mul_left (2 ^ (2 * c))
+          (Nat.pow_le_pow_right (show 0 < S by omega) (le_max_right _ _))))
+    have h0 := ht2.trans_eq ht3 |>.trans ht4 |>.trans ht5
+    rw [← ht1, mul_add, mul_one, pow_add, show 2 ^ (2 * (2 * b - 1)) * (2 ^ ((2 * b - 1) * n) * 2 ^ (2 * b - 1)) =
+        2 ^ (3 * (2 * b - 1)) * 2 ^ ((2 * b - 1) * n) from by
+      rw [show 3 * (2 * b - 1) = 2 * (2 * b - 1) + (2 * b - 1) by omega, pow_add]; ac_rfl] at h0
+    exact h0.trans_eq (by rw [pow_add]; ac_rfl)
+  have hfin := (add_pow_le_two_pow _ _ _).trans (Nat.mul_le_mul_left _ (Nat.add_le_add hU_pow hT_pow))
+  simpa only [Nat.mul_add, Nat.add_mul, Nat.mul_assoc] using hfin
 
 /-! ## Section 2: Backurs–Indyk `OV → EditDistance` (`BI '15`) & `ED = 4 + 2·⟨u,v⟩` Witness -/
 /-- Relational characterization of a unit-cost edit-distance alignment of cost `k`. -/
@@ -316,25 +309,24 @@ private theorem editAligned_append_left {α : Type} {xs ys : List α} {k : ℕ} 
     ∀ x1 x2 : List α, xs = x1 ++ x2 →
       ∃ y1 y2 : List α, ∃ k1 k2 : ℕ, ys = y1 ++ y2 ∧ k = k1 + k2 ∧ EditAligned x1 y1 k1 ∧ EditAligned x2 y2 k2 := by
   induction h with
-  | nil =>
-      intro _ _ hxs; obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hxs.symm
-      exact ⟨[], [], 0, 0, rfl, rfl, .nil, .nil⟩
+  | nil => intro _ _ hxs
+           obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hxs.symm; exact ⟨[], [], 0, 0, rfl, rfl, .nil, .nil⟩
   | @eqMatch a _ ys' _ h' ih => intro x1 x2 hxs; cases x1 with
       | nil => subst hxs; exact ⟨[], a :: ys', 0, _, rfl, (Nat.zero_add _).symm, .nil, .eqMatch a h'⟩
       | cons _ x1' =>
-          simp only [List.cons_append, List.cons.injEq] at hxs; rcases hxs with ⟨rfl, hr⟩
+          obtain ⟨rfl, hr⟩ := List.cons.inj (by simpa only [List.cons_append] using hxs)
           obtain ⟨y1, y2, k1, k2, hy, hk, ha1, ha2⟩ := ih x1' x2 hr
           exact ⟨a :: y1, y2, k1, k2, by simp [hy], hk, .eqMatch a ha1, ha2⟩
   | @sub a b _ ys' k' hne h' ih => intro x1 x2 hxs; cases x1 with
       | nil => subst hxs; exact ⟨[], b :: ys', 0, k' + 1, rfl, by omega, .nil, .sub a b hne h'⟩
       | cons _ x1' =>
-          simp only [List.cons_append, List.cons.injEq] at hxs; rcases hxs with ⟨rfl, hr⟩
+          obtain ⟨rfl, hr⟩ := List.cons.inj (by simpa only [List.cons_append] using hxs)
           obtain ⟨y1, y2, k1, k2, hy, hk, ha1, ha2⟩ := ih x1' x2 hr
           exact ⟨b :: y1, y2, k1 + 1, k2, by simp [hy], by omega, .sub a b hne ha1, ha2⟩
   | @del a _ ys' k' h' ih => intro x1 x2 hxs; cases x1 with
       | nil => subst hxs; exact ⟨[], ys', 0, k' + 1, rfl, by omega, .nil, .del a h'⟩
       | cons _ x1' =>
-          simp only [List.cons_append, List.cons.injEq] at hxs; rcases hxs with ⟨rfl, hr⟩
+          obtain ⟨rfl, hr⟩ := List.cons.inj (by simpa only [List.cons_append] using hxs)
           obtain ⟨y1, y2, k1, k2, hy, hk, ha1, ha2⟩ := ih x1' x2 hr
           exact ⟨y1, y2, k1 + 1, k2, hy, by omega, .del a ha1, ha2⟩
   | @ins b _ _ _ _ ih =>
@@ -377,40 +369,40 @@ private theorem editAligned_count_diff {α : Type} [DecidableEq α] (c : α) {xs
   | nil => simp
   | eqMatch _ _ ih | sub _ _ _ _ ih | del _ _ ih | ins _ _ ih => simp only [List.count_cons]; split_ifs <;> omega
 private theorem editAligned_drop_disjoint_cons_left {α : Type} (c : α) :
-    ∀ {xs ys : List α} {k : ℕ}, (∀ y ∈ ys, y ≠ c) → EditAligned (c :: xs) ys k → ∃ k' ≤ k, EditAligned xs ys k'
-  | _, [], _, _, h => by cases h with | del _ h' => exact ⟨_, Nat.le_succ _, h'⟩
-  | _, b :: _, _, hnot, h => by
-      cases h with
+    ∀ {xs ys : List α} {k : ℕ}, (∀ y ∈ ys, y ≠ c) → EditAligned (c :: xs) ys k → ∃ k' ≤ k, EditAligned xs ys k' := by
+  intro xs ys; induction ys with
+  | nil => intro k _ h; cases h with | del _ h' => exact ⟨_, Nat.le_succ _, h'⟩
+  | cons b ys ih =>
+      intro k hnot h; cases h with
       | eqMatch _ _ => exact absurd rfl (hnot c List.mem_cons_self)
-      | sub _ _ _ h' => exact ⟨_, le_refl _, .ins b h'⟩ | del _ h' => exact ⟨_, Nat.le_succ _, h'⟩
+      | sub _ _ _ h' => exact ⟨_, le_refl _, .ins b h'⟩
+      | del _ h' => exact ⟨_, Nat.le_succ _, h'⟩
       | ins _ h' =>
-          obtain ⟨k', hk', ha'⟩ :=
-            editAligned_drop_disjoint_cons_left c (fun y hy => hnot y (List.mem_cons_of_mem _ hy)) h'
+          obtain ⟨k', hk', ha'⟩ := ih (fun y hy => hnot y (List.mem_cons_of_mem _ hy)) h'
           exact ⟨k' + 1, Nat.succ_le_succ hk', .ins b ha'⟩
 private theorem editAligned_drop_disjoint_prefix {α : Type} :
     ∀ (p xs ys : List α) {k : ℕ}, (∀ a ∈ p, ∀ y ∈ ys, y ≠ a) →
-      EditAligned (p ++ xs) ys k → ∃ k' ≤ k, EditAligned xs ys k'
-  | [], _, _, _, _, h => ⟨_, le_rfl, h⟩
-  | a :: p, xs, ys, _, hnot, h => by
-      simp only [List.cons_append] at h
+      EditAligned (p ++ xs) ys k → ∃ k' ≤ k, EditAligned xs ys k' := by
+  intro p; induction p with
+  | nil => intro _ _ _ _ h; exact ⟨_, le_rfl, h⟩
+  | cons a p ih =>
+      intro xs ys k hnot h; simp only [List.cons_append] at h
       obtain ⟨k₁, hk₁, h₁⟩ := editAligned_drop_disjoint_cons_left a (fun y hy => hnot a List.mem_cons_self y hy) h
-      obtain ⟨k₂, hk₂, h₂⟩ :=
-        editAligned_drop_disjoint_prefix p xs ys (fun x hx y hy => hnot x (List.mem_cons_of_mem _ hx) y hy) h₁
+      obtain ⟨k₂, hk₂, h₂⟩ := ih xs ys (fun x hx y hy => hnot x (List.mem_cons_of_mem _ hx) y hy) h₁
       exact ⟨k₂, hk₂.trans hk₁, h₂⟩
 private theorem editAligned_reverse {α : Type} {xs ys : List α} {k : ℕ} (h : EditAligned xs ys k) :
     EditAligned xs.reverse ys.reverse k := by
   induction h with
-  | nil => simp; exact .nil
+  | nil => exact List.reverse_nil ▸ .nil
   | eqMatch a _ ih => simpa using editAligned_append ih (EditAligned.eqMatch a .nil)
   | sub a b hne _ ih => simpa using editAligned_append ih (EditAligned.sub a b hne .nil)
   | del a _ ih => simpa using editAligned_append ih (EditAligned.del a .nil)
   | ins b _ ih => simpa using editAligned_append ih (EditAligned.ins b .nil)
 private theorem editAligned_drop_disjoint_suffix {α : Type} (xs s ys : List α) {k : ℕ}
     (hnot : ∀ a ∈ s, ∀ y ∈ ys, y ≠ a) (h : EditAligned (xs ++ s) ys k) : ∃ k' ≤ k, EditAligned xs ys k' := by
-  have hr : EditAligned (s.reverse ++ xs.reverse) ys.reverse k := by
-    simpa [List.reverse_append] using editAligned_reverse h
   obtain ⟨k', hk', h'⟩ := editAligned_drop_disjoint_prefix s.reverse xs.reverse ys.reverse
-    (fun a ha y hy => hnot a (List.mem_reverse.mp ha) y (List.mem_reverse.mp hy)) hr
+    (fun a ha y hy => hnot a (List.mem_reverse.mp ha) y (List.mem_reverse.mp hy))
+    (by simpa [List.reverse_append] using editAligned_reverse h)
   exact ⟨k', hk', by simpa using editAligned_reverse h'⟩
 private theorem list_drop_take_mid_eq {α : Type} (F mid F' x1 x2 x3 : List α)
     (hall : F ++ mid ++ F' = x1 ++ x2 ++ x3) :
@@ -424,8 +416,7 @@ private theorem list_drop_take_mid_eq {α : Type} (F mid F' x1 x2 x3 : List α)
     have h1 := congrArg (List.drop x1.length) hall
     rw [List.append_assoc x1 x2 x3, List.drop_left] at h1; rw [h1, List.take_left]
   have h1 : (F ++ mid ++ F').drop x1.length = F.drop x1.length ++ (mid.drop dL ++ F') := by
-    rw [List.append_assoc F mid F', List.drop_append, List.drop_append]
-    simp [dL, show dL - mid.length = 0 by omega]
+    rw [List.append_assoc F mid F', List.drop_append, List.drop_append]; simp [dL, show dL - mid.length = 0 by omega]
   rw [hx2_eq, h1]
   have hx2l : x2.length = (F.drop x1.length).length + (mid.length - dL - dR + suffLen) := by
     simp [List.length_drop]; dsimp [dL, dR, suffLen] at *; omega
@@ -434,15 +425,15 @@ private theorem list_drop_take_mid_eq {α : Type} (F mid F' x1 x2 x3 : List α)
   rw [show (mid.length - dL - dR + suffLen) - (mid.drop dL).length = suffLen by
     rw [hm_len]; dsimp [dR, suffLen] at *; omega]
   by_cases hdr : dR = 0
-  · rw [hdr, Nat.sub_zero,
-      List.take_of_length_le (show (mid.drop dL).length ≤ mid.length - dL + suffLen by rw [hm_len]; omega)]
-    conv_rhs => rw [List.take_of_length_le (show (mid.drop dL).length ≤ mid.length - dL by rw [hm_len])]
+  · rw [hdr, Nat.sub_zero, List.take_of_length_le (by rw [hm_len]; omega)]
+    conv_rhs => rw [List.take_of_length_le (by rw [hm_len])]
     rw [List.append_assoc]
   · simp [show suffLen = 0 by dsimp [dR, suffLen] at *; omega]
 private def editDistRec {α : Type} [DecidableEq α] : List α → List α → ℕ
   | [], ys => ys.length | xs, [] => xs.length
   | a :: xs, b :: ys => min (editDistRec xs (b :: ys) + 1)
       (min (editDistRec (a :: xs) ys + 1) (editDistRec xs ys + if a = b then 0 else 1))
+termination_by xs ys => xs.length + ys.length
 private def editRowInit {α : Type} : List α → List ℕ | [] => [0] | _ :: ys => (ys.length + 1) :: editRowInit ys
 private def editRowStep {α : Type} [DecidableEq α] (a : α) : List α → List ℕ → List ℕ
   | [], prev => [prev.headD 0 + 1]
@@ -468,10 +459,14 @@ private theorem editTargetRow_nil {α : Type} [DecidableEq α] (ys : List α) : 
 private theorem editRowStep_target {α : Type} [DecidableEq α] (a : α) (xs ys : List α) :
     editRowStep a ys (editTargetRow xs ys) = editTargetRow (a :: xs) ys := by
   induction ys with
-  | nil => simp only [editRowStep, editTargetRow, List.headD_cons, editDistRec_nil_right]; cases xs <;> simp
+  | nil =>
+      simp only [editRowStep, editTargetRow, List.headD_cons, editDistRec_nil_right]
+      cases xs <;> simp only [List.length_nil, List.length_cons]
   | cons b ys ih =>
       simp only [editRowStep, editTargetRow, List.tail_cons, List.headD_cons, ih]
-      cases ys <;> simp [editTargetRow, editDistRec_nil_right, editDistRec_cons_cons]
+      cases ys with
+      | nil => simp only [editTargetRow, List.headD_cons, editDistRec_nil_right, editDistRec_cons_cons]
+      | cons _ _ => simp only [editTargetRow, List.headD_cons, editDistRec_cons_cons]
 private theorem editDistDP_eq_rec {α : Type} [DecidableEq α] (xs ys : List α) :
     editDistDP xs ys = editDistRec xs ys := by
   dsimp only [editDistDP]
@@ -512,8 +507,7 @@ private theorem editDist_le_of_aligned {α : Type} [DecidableEq α] {xs ys : Lis
   | @del _ _ ys' _ _ ih => cases ys' with
       | nil => simpa using Nat.succ_le_succ ih
       | cons _ _ => rw [editDistRec_cons_cons]; exact (min_le_left _ _).trans (Nat.succ_le_succ ih)
-  | @ins _ xs' _ _ _ ih =>
-      cases xs' with
+  | @ins _ xs' _ _ _ ih => cases xs' with
       | nil => simpa using Nat.succ_le_succ ih
       | cons _ _ =>
           rw [editDistRec_cons_cons]; exact (min_le_right _ _).trans ((min_le_left _ _).trans (Nat.succ_le_succ ih))
@@ -540,10 +534,7 @@ theorem ed_coord_gadget_d2_witness : (∀ a b : Bool, editDist (biCoordU a) (biC
         editDist (biCoordU a) (biCoordV b) + p.val) ∧
     (∀ a b : Bool, ∀ q : Fin 4, editDist (biCoordV b) (List.replicate q.val 4 ++ biCoordU a) =
         editDist (biCoordU a) (biCoordV b) + q.val) :=
-  ⟨fun a b => by cases a <;> cases b <;> decide,
-   fun a b p q r s => by fin_cases p <;> fin_cases q <;> fin_cases r <;> fin_cases s <;> cases a <;> cases b <;> decide,
-   fun a b p => by fin_cases p <;> cases a <;> cases b <;> decide,
-   fun a b q => by fin_cases q <;> cases a <;> cases b <;> decide⟩
+  ⟨by decide, by decide, by decide, by decide⟩
 /-- **Concrete `ED = 4 + 2 · ⟨u, v⟩` `decide` Witness (`ed_vector_gadget_d2_witness`):** -/
 theorem ed_vector_gadget_d2_witness :
     (∀ u v : Bool × Bool, editDist (biVecU u) (biVecV v) = 4 + 2 * innerProdPair u v) ∧
@@ -562,26 +553,26 @@ private theorem filter_length_eq_zero {α : Type} (p : α → Bool) :
     ∀ l : List α, (∀ x ∈ l, p x = false) → (l.filter p).length = 0
   | [], _ => rfl
   | a :: l, h => by simp [h a List.mem_cons_self, filter_length_eq_zero p l fun x hx => h x (List.mem_cons_of_mem _ hx)]
+private theorem list_take_drop_add_le {α : Type} (f : List α → ℕ)
+    (hadd : ∀ a b : List α, f (a ++ b) = f a + f b) (l : List α) (n : ℕ) : f (l.take n) ≤ f l ∧ f (l.drop n) ≤ f l := by
+  have h := congrArg f (List.take_append_drop n l); rw [hadd] at h; omega
 private theorem filter_length_take_le {α : Type} (p : α → Bool) (l : List α) (n : ℕ) :
-    ((l.take n).filter p).length ≤ (l.filter p).length := by
-  have h := congrArg (fun s => (s.filter p).length) (List.take_append_drop n l)
-  rw [List.filter_append, List.length_append] at h; omega
+    ((l.take n).filter p).length ≤ (l.filter p).length :=
+  (list_take_drop_add_le (fun s => (s.filter p).length) (fun a b => by simp [List.filter_append]) l n).1
 private theorem filter_length_drop_le {α : Type} (p : α → Bool) (l : List α) (n : ℕ) :
-    ((l.drop n).filter p).length ≤ (l.filter p).length := by
-  have h := congrArg (fun s => (s.filter p).length) (List.take_append_drop n l)
-  rw [List.filter_append, List.length_append] at h; omega
+    ((l.drop n).filter p).length ≤ (l.filter p).length :=
+  (list_take_drop_add_le (fun s => (s.filter p).length) (fun a b => by simp [List.filter_append]) l n).2
 private theorem count_take_le {α : Type} [DecidableEq α] (c : α) (l : List α) (n : ℕ) :
-    (l.take n).count c ≤ l.count c := by
-  have h := congrArg (fun s => s.count c) (List.take_append_drop n l); rw [List.count_append] at h; omega
+    (l.take n).count c ≤ l.count c :=
+  (list_take_drop_add_le (List.count c) (fun _ _ => List.count_append) l n).1
 private theorem count_drop_le {α : Type} [DecidableEq α] (c : α) (l : List α) (n : ℕ) :
-    (l.drop n).count c ≤ l.count c := by
-  have h := congrArg (fun s => s.count c) (List.take_append_drop n l); rw [List.count_append] at h; omega
+    (l.drop n).count c ≤ l.count c :=
+  (list_take_drop_add_le (List.count c) (fun _ _ => List.count_append) l n).2
 private theorem filter_or_disjoint_length {α : Type} (p q : α → Bool) (hpq : ∀ x, !(p x && q x) = true) :
-    ∀ l : List α, (l.filter fun x => p x || q x).length = (l.filter p).length + (l.filter q).length
-  | [] => rfl
-  | a :: l => by
-      have ih := filter_or_disjoint_length p q hpq l; have hdisj := hpq a
-      by_cases hp : p a = true <;> by_cases hq : q a = true <;> simp_all <;> omega
+    ∀ l : List α, (l.filter fun x => p x || q x).length = (l.filter p).length + (l.filter q).length := by
+  intro l; induction l with
+  | nil => rfl
+  | cons a l ih => have hdisj := hpq a; by_cases hp : p a = true <;> by_cases hq : q a = true <;> simp_all <;> omega
 private theorem filter_append_false {α : Type} (p : α → Bool) (A B : List α) (hA : ∀ x ∈ A, p x = false) :
     (A ++ B).filter p = B.filter p := by
   rw [List.filter_append, List.length_eq_zero_iff.mp (filter_length_eq_zero p A hA), List.nil_append]
@@ -589,7 +580,8 @@ private theorem filter_append_false_r {α : Type} (p : α → Bool) (A B : List 
     (A ++ B).filter p = A.filter p := by
   rw [List.filter_append, List.length_eq_zero_iff.mp (filter_length_eq_zero p B hB), List.append_nil]
 private theorem list_sum_map_const_nat {α : Type} (l : List α) (c : ℕ) : (l.map fun _ => c).sum = l.length * c := by
-  induction l with | nil => simp | cons _ l ih => rw [List.map_cons, List.sum_cons, ih, List.length_cons]; ring
+  induction l with | nil => simp | cons _ l ih =>
+    rw [List.map_cons, List.sum_cons, ih, List.length_cons, Nat.succ_mul]; omega
 private theorem list_sum_map_const_fn {α : Type} (l : List α) (g : α → ℕ) (c : ℕ) (hc : ∀ x ∈ l, g x = c) :
     (l.map g).sum = l.length * c := by rw [List.map_congr_left hc, list_sum_map_const_nat]
 private theorem scores_sum_one_special {N : ℕ} (j₀ : Fin N) (e0 e1 : ℕ) :
@@ -602,7 +594,7 @@ private theorem scores_sum_one_special {N : ℕ} (j₀ : Fin N) (e0 e1 : ℕ) :
         simp only [List.nodup_cons, List.map_cons, List.sum_cons, List.length_cons] at hnd ⊢
         by_cases ha : a = j₀
         · rw [list_sum_map_const_fn l _ e1 (fun j hj => by simp [show j ≠ j₀ from fun h => hnd.1 (ha ▸ h ▸ hj)])]
-          simp only [ha, ↓reduceIte]; ring
+          simp only [ha, ↓reduceIte, Nat.succ_mul]; omega
         · have ih' := ih hnd.2 (by rcases List.mem_cons.mp hmem with rfl | h'; exact absurd rfl ha; exact h')
           simp only [ha, ↓reduceIte]; rw [Nat.succ_mul]; omega
   simpa using hs (List.finRange N) (List.nodup_finRange N) (List.mem_finRange j₀)
@@ -617,27 +609,26 @@ private theorem finRange_split_at {d : ℕ} (c₀ : Fin d) :
       c₀ :: ((List.finRange (d - 1 - c₀.val)).map fun j => ⟨c₀.val + 1 + j.val, by omega⟩) := by
   apply List.ext_getElem?; intro i; have hc := c₀.isLt
   by_cases hid : i < d
-  · rcases Nat.lt_trichotomy i c₀.val with hlt | heq | hgt
+  · rcases Nat.lt_trichotomy i c₀.val with hlt | rfl | hgt
     · rw [List.getElem?_eq_getElem (by simp; exact hid), List.getElem?_append_left (by simp; exact hlt),
         List.getElem?_map, List.getElem?_eq_getElem (by simp; exact hlt)]
       simp only [Option.map_some, List.getElem_finRange]; rfl
-    · subst heq; rw [List.getElem?_eq_getElem (by simp), List.getElem?_append_right (by simp),
+    · rw [List.getElem?_eq_getElem (by simp), List.getElem?_append_right (by simp),
         show c₀.val - ((List.finRange c₀.val).map fun j : Fin c₀.val => (⟨j.val, by omega⟩ : Fin d)).length = 0
           by simp, List.getElem?_cons_zero]; simp
     · rw [List.getElem?_eq_getElem (by simp; exact hid), List.getElem?_append_right (by simp; omega),
         show i - ((List.finRange c₀.val).map fun j : Fin c₀.val => (⟨j.val, by omega⟩ : Fin d)).length =
           (i - c₀.val - 1) + 1 by simp; omega,
         List.getElem?_cons_succ, List.getElem?_map, List.getElem?_eq_getElem (by simp; omega)]
-      simp only [Option.map_some, List.getElem_finRange, Option.some.injEq]; apply Fin.ext; dsimp; omega
+      simp only [Option.map_some, List.getElem_finRange, Option.some.injEq]; exact Fin.ext (by dsimp; omega)
   · rw [List.getElem?_eq_none (by simp; omega), List.getElem?_eq_none (by simp; omega)]
 private theorem list_shift_sep_eq {α : Type} (sep : List α) : ∀ (m : ℕ) (g : Fin m → List α),
       sep ++ ((List.finRange m).map fun i => g i ++ sep).flatten =
-        ((List.finRange m).map fun i => sep ++ g i).flatten ++ sep
-  | 0, _ => by simp
-  | m + 1, g => by
-      simp only [List.finRange_succ, List.map_cons, List.flatten_cons]
-      have ih := list_shift_sep_eq sep m (fun i => g i.succ); simp only [List.map_map, Function.comp_def] at ih ⊢
-      rw [List.append_assoc (g 0), ih]; simp [List.append_assoc]
+        ((List.finRange m).map fun i => sep ++ g i).flatten ++ sep := by
+  intro m; induction m with | zero => intro _; simp | succ m ih =>
+    intro g; simp only [List.finRange_succ, List.map_cons, List.flatten_cons]
+    have ih' := ih (fun i => g i.succ); simp only [List.map_map, Function.comp_def] at ih' ⊢
+    rw [List.append_assoc (g 0), ih']; simp [List.append_assoc]
 private def sepVecBody {α : Type} (sep : α) (M d : ℕ) (f : Fin d → List α) : List α :=
   List.replicate M sep ++ ((List.finRange d).map fun i => f i ++ List.replicate M sep).flatten
 private theorem sepVecBody_len {α : Type} (sep : α) (M d L : ℕ) (f : Fin d → List α)
@@ -650,13 +641,12 @@ private theorem sepVecBody_mem_iff {α : Type} (sep : α) {M d : ℕ} (hM : 1 �
     x ∈ sepVecBody sep M d f ↔ x = sep ∨ ∃ i : Fin d, x ∈ f i := by
   simp only [sepVecBody, List.mem_append, List.mem_replicate, List.mem_flatten, List.mem_map,
     List.mem_finRange, true_and]
-  constructor
-  · rintro (⟨_, rfl⟩ | ⟨_, ⟨i, rfl⟩, hxi⟩)
-    · exact Or.inl rfl
-    · rcases List.mem_append.mp hxi with h | h; exact Or.inr ⟨i, h⟩; exact Or.inl (List.mem_replicate.mp h).2
-  · rintro (rfl | ⟨i, hxi⟩)
-    · exact Or.inl ⟨by omega, rfl⟩
-    · exact Or.inr ⟨_, ⟨i, rfl⟩, List.mem_append.mpr (Or.inl hxi)⟩
+  exact ⟨by rintro (⟨_, rfl⟩ | ⟨_, ⟨i, rfl⟩, hxi⟩)
+            · exact Or.inl rfl
+            · rcases List.mem_append.mp hxi with h | h; exact Or.inr ⟨i, h⟩; exact Or.inl (List.mem_replicate.mp h).2,
+         by rintro (rfl | ⟨i, hxi⟩)
+            · exact Or.inl ⟨by omega, rfl⟩
+            · exact Or.inr ⟨_, ⟨i, rfl⟩, List.mem_append.mpr (Or.inl hxi)⟩⟩
 private theorem sepVecBody_split_coord {α : Type} (sep : α) (M : ℕ) {d : ℕ} (f : Fin d → List α) (c₀ : Fin d) :
     sepVecBody sep M d f = (List.replicate M sep ++
         ((List.finRange c₀.val).map fun j => f ⟨j.val, by omega⟩ ++ List.replicate M sep).flatten) ++ f c₀ ++
@@ -683,12 +673,10 @@ private theorem sepMap_filter_eq {α : Type} (sep : α) (M k : ℕ) (f : Fin k �
   rw [List.filter_append, List.length_append, hM0, Nat.zero_add]
   have gen : ∀ l : List (Fin k),
       ((l.map fun i => f i ++ List.replicate M sep).flatten.filter Bad).length = l.length * c := fun l => by
-    induction l with
-    | nil => simp
-    | cons i l ih =>
-        simp only [List.map_cons, List.flatten_cons, List.filter_append, List.length_append, List.length_cons,
-          Nat.succ_mul]
-        rw [hc i, hM0, ih, Nat.add_zero, Nat.add_comm]
+    induction l with | nil => simp | cons i l ih =>
+      simp only [List.map_cons, List.flatten_cons, List.filter_append, List.length_append, List.length_cons,
+        Nat.succ_mul]
+      rw [hc i, hM0, ih, Nat.add_zero, Nat.add_comm]
   simpa using gen (List.finRange k)
 private theorem sepMap_count_sep {α : Type} [DecidableEq α] (sep : α) (M k : ℕ) (f : Fin k → List α)
     (hf : ∀ j, (f j).count sep = 0) :
@@ -697,12 +685,10 @@ private theorem sepMap_count_sep {α : Type} [DecidableEq α] (sep : α) (M k : 
   simp only [List.count_append, List.count_replicate, beq_self_eq_true, ↓reduceIte]
   have gen : ∀ l : List (Fin k), (l.map fun j => f j ++ List.replicate M sep).flatten.count sep = l.length * M :=
     fun l => by
-      induction l with
-      | nil => simp
-      | cons j l ih =>
-          simp only [List.map_cons, List.flatten_cons, List.count_append, List.count_replicate,
-            beq_self_eq_true, ↓reduceIte, hf j, ih, List.length_cons]; ring
-  rw [gen, List.length_finRange]; ring
+      induction l with | nil => simp | cons j l ih =>
+        simp only [List.map_cons, List.flatten_cons, List.count_append, List.count_replicate,
+          beq_self_eq_true, ↓reduceIte, hf j, ih, List.length_cons, Nat.succ_mul]; omega
+  rw [gen, List.length_finRange, Nat.add_mul, Nat.one_mul, Nat.add_comm]
 private def paddedBlocks {α : Type} (N : ℕ) (gD : List α) (gA : Fin N → List α) : List (List α) :=
   List.replicate (N - 1) gD ++ (List.finRange N).map gA ++ List.replicate (N - 1) gD
 private theorem paddedBlocks_len {α : Type} (N : ℕ) (gD : List α) (gA : Fin N → List α) :
@@ -728,25 +714,51 @@ private theorem paddedBlocks_getElem {α : Type} {N : ℕ} (gD : List α) (gA : 
     · simp only [h2, ↓reduceDIte]; rw [List.getElem?_append_right (by simp; omega),
         List.getElem?_eq_getElem (by simp; omega), List.getElem_replicate]
 private theorem interleaveF2_eq {α : Type} (F2 : List α) :
-    ∀ bs : List (List α), F2 ++ (bs.map fun b => b ++ F2).flatten = bs.foldr (fun b rest => F2 ++ b ++ rest) F2
-  | [] => by simp
-  | b :: bs => by
+    ∀ bs : List (List α), F2 ++ (bs.map fun b => b ++ F2).flatten = bs.foldr (fun b rest => F2 ++ b ++ rest) F2 := by
+  intro bs; induction bs with
+  | nil => simp
+  | cons b bs ih =>
       simp only [List.map_cons, List.flatten_cons, List.foldr_cons]
-      rw [← interleaveF2_eq F2 bs, List.append_assoc, List.append_assoc]
+      rw [← ih, List.append_assoc, List.append_assoc]
 private theorem foldr_blocks_append {α : Type} (F2 : List α) :
     ∀ (bs1 bs2 : List (List α)), (bs1 ++ bs2).foldr (fun b rest => F2 ++ b ++ rest) F2 =
-      (bs1.map fun b => F2 ++ b).flatten ++ bs2.foldr (fun b rest => F2 ++ b ++ rest) F2
-  | [], _ => by simp
-  | b :: bs1, bs2 => by
-      simp only [List.cons_append, List.foldr_cons, List.map_cons, List.flatten_cons]
-      rw [foldr_blocks_append F2 bs1 bs2, List.append_assoc, List.append_assoc, List.append_assoc]
+      (bs1.map fun b => F2 ++ b).flatten ++ bs2.foldr (fun b rest => F2 ++ b ++ rest) F2 := by
+  intro bs1; induction bs1 with
+  | nil => intro _; simp
+  | cons b bs1 ih =>
+      intro bs2; simp only [List.cons_append, List.foldr_cons, List.map_cons, List.flatten_cons]
+      rw [ih bs2, List.append_assoc, List.append_assoc, List.append_assoc]
 private theorem foldr_blocks_append_right {α : Type} (F2 : List α) :
     ∀ (bs2 bs3 : List (List α)), (bs2 ++ bs3).foldr (fun b rest => F2 ++ b ++ rest) F2 =
-      bs2.foldr (fun b rest => F2 ++ b ++ rest) F2 ++ (bs3.map fun b => b ++ F2).flatten
-  | [], bs3 => by simp only [List.nil_append, List.foldr_nil]; exact (interleaveF2_eq F2 bs3).symm
-  | b :: bs2, bs3 => by
-      simp only [List.cons_append, List.foldr_cons]; rw [foldr_blocks_append_right F2 bs2 bs3]
-      simp only [List.append_assoc]
+      bs2.foldr (fun b rest => F2 ++ b ++ rest) F2 ++ (bs3.map fun b => b ++ F2).flatten := by
+  intro bs2; induction bs2 with
+  | nil => intro bs3; simp only [List.nil_append, List.foldr_nil]; exact (interleaveF2_eq F2 bs3).symm
+  | cons b bs2 ih =>
+      intro bs3; simp only [List.cons_append, List.foldr_cons]; rw [ih bs3]; simp only [List.append_assoc]
+private theorem foldr_blocks_ind {α : Type} (R : List α → List α → ℕ → Prop) (F2 : List α) (base : ℕ)
+    (hF2 : R F2 F2 base)
+    (hstep : ∀ {a1 a2 b1 b2 c1 c2}, R a1 a2 c1 → R b1 b2 c2 → R (F2 ++ a1 ++ b1) (F2 ++ a2 ++ b2) (base + c1 + c2)) :
+    ∀ (bs1 bs2 : List (List α)) (cs : List ℕ), bs1.length = bs2.length → cs.length = bs1.length →
+      (∀ i (hi1 : i < bs1.length) (hi2 : i < bs2.length) (hic : i < cs.length),
+        R (bs1[i]'hi1) (bs2[i]'hi2) (cs[i]'hic)) →
+      R (bs1.foldr (fun b rest => F2 ++ b ++ rest) F2) (bs2.foldr (fun b rest => F2 ++ b ++ rest) F2)
+        (cs.sum + (bs1.length + 1) * base) := by
+  intro bs1; induction bs1 with
+  | nil => intro bs2 cs h1 h2 _; cases bs2 with
+      | nil => cases cs with | nil => simpa using hF2 | cons _ _ => simp at h2
+      | cons _ _ => simp at h1
+  | cons b1 bs1 ih =>
+      intro bs2 cs h1 h2 hall
+      rcases bs2 with _ | ⟨b2, bs2⟩; · simp at h1
+      rcases cs with _ | ⟨c0, cs⟩; · simp at h2
+      simp only [List.foldr_cons, List.sum_cons, List.length_cons]
+      have hc0 := hall 0 (by simp) (by simp) (by simp); simp only [List.getElem_cons_zero] at hc0
+      have hrest := ih bs2 cs (by simpa using h1) (by simpa using h2) fun i hi1 hi2 hic => by
+        simpa only [List.getElem_cons_succ] using
+          hall (i + 1) (Nat.succ_lt_succ hi1) (Nat.succ_lt_succ hi2) (Nat.succ_lt_succ hic)
+      have htot := hstep hc0 hrest
+      rwa [show base + c0 + (cs.sum + (bs1.length + 1) * base) = c0 + cs.sum + (bs1.length + 1 + 1) * base by
+        rw [Nat.add_mul (bs1.length + 1), Nat.one_mul]; omega] at htot
 private theorem foldr_blocks_split_mid {α : Type} (F2 : List α) (bs1 bs2 bs3 : List (List α)) :
     (bs1 ++ bs2 ++ bs3).foldr (fun b rest => F2 ++ b ++ rest) F2 =
       (bs1.map fun b => F2 ++ b).flatten ++ bs2.foldr (fun b rest => F2 ++ b ++ rest) F2 ++
@@ -759,7 +771,7 @@ private theorem foldr_blocks_count {α : Type} [DecidableEq α] (c : α) (F2 : L
   | nil => simp [hF2]
   | cons b bs ih =>
       simp only [List.foldr_cons, List.count_append, hF2, hbs b List.mem_cons_self,
-        ih (fun b' hb' => hbs b' (List.mem_cons_of_mem _ hb')), List.length_cons]; ring
+        ih (fun b' hb' => hbs b' (List.mem_cons_of_mem _ hb')), List.length_cons, Nat.succ_mul]; omega
 private theorem blocks_interleave_len_le {α : Type} (bs : List (List α)) (F : List α) (W : ℕ)
     (hbs : ∀ b ∈ bs, b.length ≤ W) : ((bs.map fun b => b ++ F).flatten).length ≤ bs.length * (W + F.length) := by
   rw [List.length_flatten, List.map_map]; induction bs with
@@ -776,8 +788,8 @@ private theorem interleave_count_zero {α : Type} [DecidableEq α] (c : α) (F2 
   | nil => simp
   | cons b l ih =>
       have ⟨h1, h2⟩ := ih fun b' hb' => hl b' (List.mem_cons_of_mem _ hb'); have hb := hl b List.mem_cons_self
-      simp only [List.map_cons, List.flatten_cons, List.count_append, hb, hF2, h1, h2, List.length_cons]
-      constructor <;> ring
+      simp only [List.map_cons, List.flatten_cons, List.count_append, hb, hF2, h1, h2, List.length_cons, Nat.succ_mul]
+      exact ⟨by omega, by omega⟩
 private theorem paddedBlocks_mid_split {α : Type} {N : ℕ} (gD : List α) (gA : Fin N → List α) (s : ℕ) :
     let B := paddedBlocks N gD gA; B = B.take s ++ ((B.drop s).take N) ++ B.drop (s + N) := by
   intro B; conv_lhs => rw [← List.take_append_drop (s + N) B]
@@ -811,11 +823,11 @@ private def biGB {d : ℕ} (v : Fin d → Bool) : List (Fin 12) :=
 private def biGD (d : ℕ) : List (Fin 12) :=
   List.replicate (biK d) 9 ++ biZUp d ++ biZUp d ++ List.replicate (biK d) 9
 private theorem biGA_length {d : ℕ} (u : Fin d → Bool) : (biGA u).length = 2 * biK d + 2 * biL d := by
-  simp only [biGA, List.length_append, List.length_replicate, biVgUp_length, biZUp_length]; ring
+  simp only [biGA, List.length_append, List.length_replicate, biVgUp_length, biZUp_length]; omega
 private theorem biGB_length {d : ℕ} (v : Fin d → Bool) : (biGB v).length = 2 * biK d + biL d := by
-  simp only [biGB, List.length_append, List.length_replicate, biVgVp_length]; ring
+  simp only [biGB, List.length_append, List.length_replicate, biVgVp_length]; omega
 private theorem biGD_length (d : ℕ) : (biGD d).length = 2 * biK d + 2 * biL d := by
-  simp only [biGD, List.length_append, List.length_replicate, biZUp_length]; ring
+  simp only [biGD, List.length_append, List.length_replicate, biZUp_length]; omega
 private def ovToEdK2 (_N d : ℕ) : ℕ := 4 * biE1 d + 4 * (2 * biK d + 2 * biL d) + 20
 private def ovToEdText {N d : ℕ} (U : Fin N → Fin d → Bool) : List (Fin 12) :=
   let F2 := List.replicate (ovToEdK2 N d) 10
@@ -894,18 +906,12 @@ private theorem editAligned_foldr_blocks {α : Type} (F2 : List α) :
       (∀ i (hi1 : i < bs1.length) (hi2 : i < bs2.length) (hic : i < cs.length),
         EditAligned (bs1[i]'hi1) (bs2[i]'hi2) (cs[i]'hic)) →
       EditAligned (bs1.foldr (fun b rest => F2 ++ b ++ rest) F2)
-        (bs2.foldr (fun b rest => F2 ++ b ++ rest) F2) cs.sum
-  | [], [], [], _, _, _ => by simpa using editAligned_refl F2
-  | b1 :: bs1, b2 :: bs2, c0 :: cs, hlen, hclen, hall => by
-      simp only [List.foldr_cons, List.sum_cons]
-      have hc0 := hall 0 (by simp) (by simp) (by simp); simp only [List.getElem_cons_zero] at hc0
-      have hrest := editAligned_foldr_blocks F2 bs1 bs2 cs (by simpa using hlen) (by simpa using hclen)
-        fun i hi1 hi2 hic => by
-          simpa only [List.getElem_cons_succ] using
-            hall (i + 1) (Nat.succ_lt_succ hi1) (Nat.succ_lt_succ hi2) (Nat.succ_lt_succ hic)
-      have hpre := editAligned_append (editAligned_refl F2) hc0; rw [Nat.zero_add] at hpre
-      simpa [List.append_assoc] using editAligned_append hpre hrest
-  | [], _ :: _, _, h, _, _ | _ :: _, [], _, h, _, _ | _ :: _, _ :: _, [], _, h, _ => by simp at h
+        (bs2.foldr (fun b rest => F2 ++ b ++ rest) F2) cs.sum :=
+  fun bs1 bs2 cs h1 h2 hall => by
+    simpa only [Nat.mul_zero, Nat.add_zero] using
+      foldr_blocks_ind EditAligned F2 0 (editAligned_refl F2) (fun ha hb => by
+          simpa only [Nat.zero_add] using editAligned_append (editAligned_append (editAligned_refl F2) ha) hb)
+        bs1 bs2 cs h1 h2 hall
 private theorem bi6CoordU_no_ge4 (b : Bool) : ∀ x ∈ bi6CoordU b, x.val ≤ 3 := by cases b <;> decide
 private theorem bi6CoordV_no_gt4 (b : Bool) : ∀ x ∈ bi6CoordV b, x.val ≤ 4 := by cases b <;> decide
 private theorem biSepM_pos (d : ℕ) : 1 ≤ biSepM d := by dsimp [biSepM]; omega
@@ -966,16 +972,17 @@ private theorem between_tens_in_foldr {α : Type} [DecidableEq α] (ten : α) (F
     ∀ (bs : List (List α)), (∀ b ∈ bs, ∀ x ∈ b, x ≠ ten) → ∀ (pref mid suf : List α),
       pref ++ (ten :: mid) ++ (ten :: suf) = bs.foldr (fun b rest => F2 ++ b ++ rest) F2 →
       (∀ x ∈ mid, x = ten) ∨ (∃ m1 m2 : List α, mid = m1 ++ F2 ++ m2) ∨
-        (∃ b ∈ bs, ∃ mL mR : List α, (∀ x ∈ mL, x = ten) ∧ (∀ x ∈ mR, x = ten) ∧ mid = mL ++ b ++ mR)
-  | [], _, pref, mid, suf, heq => by
-      left; intro x hx; have hm : x ∈ pref ++ (ten :: mid) ++ (ten :: suf) := by simp [hx]
-      rw [heq] at hm; exact hF2 x hm
-  | b :: bs, hbs, pref, mid, suf, heq => by
-      simp only [List.foldr_cons] at heq
+        (∃ b ∈ bs, ∃ mL mR : List α, (∀ x ∈ mL, x = ten) ∧ (∀ x ∈ mR, x = ten) ∧ mid = mL ++ b ++ mR) := by
+  intro bs; induction bs with
+  | nil => intro _ pref mid suf heq; exact Or.inl fun x hx => hF2 x (by
+      have hm : x ∈ pref ++ ten :: mid ++ ten :: suf := by simp [hx]
+      rw [heq, List.foldr_nil] at hm; exact hm)
+  | cons b bs ih =>
+      intro hbs pref mid suf heq; simp only [List.foldr_cons] at heq
       have hlen : pref.length + 1 + mid.length + 1 + suf.length =
           F2.length + b.length + (bs.foldr (fun b rest => F2 ++ b ++ rest) F2).length := by
         have := congrArg List.length heq; simp only [List.length_append, List.length_cons] at this; omega
-      have hb_no : ∀ x ∈ b, x ≠ ten := hbs b List.mem_cons_self
+      have hb_no := hbs b List.mem_cons_self
       let LHS := pref ++ (ten :: mid) ++ (ten :: suf)
       let RHS := F2 ++ b ++ bs.foldr (fun b rest => F2 ++ b ++ rest) F2
       have get_ne_ten : ∀ idx, F2.length ≤ idx → idx < F2.length + b.length → LHS[idx]? ≠ some ten :=
@@ -984,20 +991,16 @@ private theorem between_tens_in_foldr {α : Type} [DecidableEq α] (ten : α) (F
           rw [hget, List.append_assoc, List.getElem?_append_right h1, List.getElem?_append_left (by omega),
             List.getElem?_eq_getElem (by omega), Option.some.injEq] at heq'
           exact hb_no b[idx - F2.length] (List.getElem_mem (by omega)) heq'
-      have hp1 : pref.length < F2.length ∨ F2.length + b.length ≤ pref.length := by
-        by_contra; apply get_ne_ten pref.length (by omega) (by omega)
-        dsimp only [LHS]; rw [List.append_assoc, List.getElem?_append_right (le_refl _), Nat.sub_self]; rfl
-      rcases hp1 with hp1_lt | hp1_ge
-      · have hp2 : pref.length + 1 + mid.length < F2.length ∨ F2.length + b.length ≤ pref.length + 1 + mid.length := by
-          by_contra; apply get_ne_ten (pref.length + 1 + mid.length) (by omega) (by omega)
-          dsimp only [LHS]; rw [List.getElem?_append_right (by simp; omega),
-            show pref.length + 1 + mid.length - (pref ++ ten :: mid).length = 0 by simp; omega]; rfl
-        rcases hp2 with hp2_lt | hp2_ge
+      by_cases hp1 : pref.length < F2.length
+      · by_cases hp2 : pref.length + 1 + mid.length < F2.length
         · left; intro x hx; have htk := congrArg (List.take (pref.length + 1 + mid.length)) heq
           rw [List.take_left' (by simp; omega), List.append_assoc, List.take_append_of_le_length (by omega)] at htk
-          have hx' : x ∈ pref ++ ten :: mid := by simp [hx]
-          rw [htk] at hx'; exact hF2 x (List.mem_of_mem_take hx')
-        · right; let k := F2.length - (pref.length + 1); have hk_le : k + b.length ≤ mid.length := by dsimp [k]; omega
+          exact hF2 x (List.mem_of_mem_take (by rw [← htk]; simp [hx]))
+        · have hp2_ge : F2.length + b.length ≤ pref.length + 1 + mid.length := by
+            by_contra; apply get_ne_ten (pref.length + 1 + mid.length) (by omega) (by omega)
+            dsimp only [LHS]; rw [List.getElem?_append_right (by simp; omega),
+              show pref.length + 1 + mid.length - (pref ++ ten :: mid).length = 0 by simp; omega]; rfl
+          right; let k := F2.length - (pref.length + 1); have hk_le : k + b.length ≤ mid.length := by dsimp [k]; omega
           let R := bs.foldr (fun b rest => F2 ++ b ++ rest) F2
           let mL := mid.take k; let L2 := (mid.drop k).take b.length; let mR := mid.drop (k + b.length)
           have hm_len : mL.length = k := List.length_take_of_le (by omega)
@@ -1021,26 +1024,27 @@ private theorem between_tens_in_foldr {α : Type} [DecidableEq α] (ten : α) (F
             have hdr := congrArg (List.drop b.length) hrest1; rwa [List.drop_left' hL2_len, List.drop_left] at hdr
           have hmL_ten : ∀ x ∈ mL, x = ten :=
             fun x hx => hF2 x (hL1_eq ▸ List.mem_append.mpr (Or.inr (List.mem_cons_of_mem _ hx)))
-          cases bs with
-          | nil =>
-              right; refine ⟨b, List.mem_cons_self, mL, mR, hmL_ten,
-                (fun x hx => hF2 x (by dsimp [R] at hmR_eq; rw [← hmR_eq]; simp [hx])), by simpa [hL2_eq] using hmid_eq⟩
-          | cons b' bs' =>
-              dsimp only [R, List.foldr_cons] at hmR_eq; by_cases hmR_sm : mR.length ≤ F2.length
-              · right; refine ⟨b, List.mem_cons_self, mL, mR, hmL_ten, (fun x hx => by
-                  have htk := congrArg (List.take mR.length) hmR_eq
-                  rw [List.take_left, List.append_assoc F2 b', List.take_append_of_le_length hmR_sm] at htk
-                  exact hF2 x (List.mem_of_mem_take (htk ▸ hx))), by simpa [hL2_eq] using hmid_eq⟩
-              · left; have htk := congrArg (List.take F2.length) hmR_eq
-                rw [List.take_append_of_le_length (by omega), List.append_assoc F2 b', List.take_left] at htk
-                refine ⟨mL ++ b, mR.drop F2.length, ?_⟩
-                rw [hmid_eq, hL2_eq]; conv_lhs => rw [← List.take_append_drop F2.length mR, htk]
-                simp [List.append_assoc]
-      · have hdr := congrArg (List.drop (F2.length + b.length)) heq
+          rcases bs with _ | ⟨b', bs'⟩
+          · right; refine ⟨b, List.mem_cons_self, mL, mR, hmL_ten,
+              (fun x hx => hF2 x (by dsimp [R] at hmR_eq; rw [← hmR_eq]; simp [hx])), by simpa [hL2_eq] using hmid_eq⟩
+          · dsimp only [R, List.foldr_cons] at hmR_eq; by_cases hmR_sm : mR.length ≤ F2.length
+            · right; refine ⟨b, List.mem_cons_self, mL, mR, hmL_ten, (fun x hx => by
+                have htk := congrArg (List.take mR.length) hmR_eq
+                rw [List.take_left, List.append_assoc F2 b', List.take_append_of_le_length hmR_sm] at htk
+                exact hF2 x (List.mem_of_mem_take (htk ▸ hx))), by simpa [hL2_eq] using hmid_eq⟩
+            · left; have htk := congrArg (List.take F2.length) hmR_eq
+              rw [List.take_append_of_le_length (by omega), List.append_assoc F2 b', List.take_left] at htk
+              refine ⟨mL ++ b, mR.drop F2.length, ?_⟩
+              rw [hmid_eq, hL2_eq]; conv_lhs => rw [← List.take_append_drop F2.length mR, htk]
+              simp [List.append_assoc]
+      · have hp1_ge : F2.length + b.length ≤ pref.length := by
+          by_contra; apply get_ne_ten pref.length (by omega) (by omega)
+          dsimp only [LHS]; rw [List.append_assoc, List.getElem?_append_right (le_refl _), Nat.sub_self]; rfl
+        have hdr := congrArg (List.drop (F2.length + b.length)) heq
         rw [List.append_assoc, List.drop_append_of_le_length hp1_ge, List.append_assoc, ← List.append_assoc F2 b,
           List.drop_left' (by simp),
           ← List.append_assoc (pref.drop (F2.length + b.length)) (ten :: mid) (ten :: suf)] at hdr
-        exact between_tens_in_foldr ten F2 hF2 bs (fun b' hb' => hbs b' (List.mem_cons_of_mem _ hb'))
+        exact ih (fun b' hb' => hbs b' (List.mem_cons_of_mem _ hb'))
           (pref.drop (F2.length + b.length)) mid suf hdr |> Or.imp id (Or.imp id fun ⟨b', hb', d⟩ =>
             ⟨b', List.mem_cons_of_mem _ hb', d⟩)
 private theorem ovToEditDist_completeness {N d : ℕ} (hN : 1 ≤ N) (U V : Fin N → Fin d → Bool)
@@ -1088,25 +1092,25 @@ private theorem ovToEditDist_completeness {N d : ℕ} (hN : 1 ≤ N) (U V : Fin 
     dsimp only [blocksT]; rw [paddedBlocks_getElem]
     by_cases hj_eq : (⟨j, hjN⟩ : Fin N) = j₀
     · have hsj : s + j = (N - 1) + i₀.val := by have := congrArg Fin.val hj_eq; dsimp [s] at *; omega
-      have h1 : ¬ (s + j < N - 1) := by omega
       have h2 : s + j < (N - 1) + N := by have := i₀.isLt; omega
-      simp only [hj_eq, ↓reduceIte, h1, h2, ↓reduceDIte]
-      rw [show (⟨s + j - (N - 1), by omega⟩ : Fin N) = i₀ from Fin.ext (by dsimp; omega)]
+      simp only [hj_eq, ↓reduceIte, show ¬ s + j < N - 1 by omega, h2, ↓reduceDIte,
+        show (⟨s + j - (N - 1), by omega⟩ : Fin N) = i₀ from Fin.ext (by dsimp; omega)]
       exact biGA_aligned_orth hij
-    · simp only [hj_eq, ↓reduceIte]; split_ifs <;> first
-        | exact biBlock_aligned_any (biZUp d) (biZUp_length d) _
-        | exact biBlock_aligned_any (biVgUp _) (biVgUp_length _) _
+    · by_cases h1 : s + j < N - 1
+      · simp only [hj_eq, ↓reduceIte, h1]; exact biBlock_aligned_any (biZUp d) (biZUp_length d) _
+      · by_cases h2 : s + j < N - 1 + N
+        · simp only [hj_eq, ↓reduceIte, h1, h2, ↓reduceDIte]; exact biBlock_aligned_any (biVgUp _) (biVgUp_length _) _
+        · simp only [hj_eq, ↓reduceIte, h1, h2, ↓reduceDIte]; exact biBlock_aligned_any (biZUp d) (biZUp_length d) _
   have hall := editAligned_append (editAligned_append hpre_pad hmid_al) hsuf_pad; rw [hcosts_sum, ← hT_eq] at hall
   rwa [show T.length + (N * biE1 d - 2) + T.length = 2 * T.length + N * biE1 d - 2 by omega] at hall
 private theorem prefix_ne_ten_append {α : Type} (ten : α) {u mL rest : List α}
     (hu : ∀ x ∈ u, x ≠ ten) (hmL : ∀ x ∈ mL, x = ten) (h : ∃ s, u ++ s = mL ++ rest) : u = [] ∨ mL = [] := by
-  by_contra hboth; rcases h with ⟨s, hs⟩; cases u with
-  | nil => exact hboth (Or.inl rfl)
-  | cons a _ => cases mL with
-      | nil => exact hboth (Or.inr rfl)
-      | cons b _ =>
-          simp only [List.cons_append, List.cons.injEq] at hs
-          exact hu a List.mem_cons_self (hs.1 ▸ hmL b List.mem_cons_self)
+  by_contra hboth; rcases h with ⟨s, hs⟩
+  cases u with | nil => exact hboth (Or.inl rfl) | cons a _ => cases mL with
+    | nil => exact hboth (Or.inr rfl)
+    | cons b _ =>
+        simp only [List.cons_append, List.cons.injEq] at hs
+        exact hu a List.mem_cons_self (hs.1 ▸ hmL b List.mem_cons_self)
 private theorem strip_prefix_ten {α : Type} (ten : α) {u y v mL b mR : List α}
     (hmL : ∀ x ∈ mL, x = ten) (hmR : ∀ x ∈ mR, x = ten) (hu : ∀ x ∈ u, x ≠ ten) (hv : ∀ x ∈ v, x ≠ ten)
     (h : u ++ y ++ v = mL ++ b ++ mR) :
@@ -1125,8 +1129,8 @@ private theorem strip_prefix_ten {α : Type} (ten : α) {u y v mL b mR : List α
       rwa [List.take_append_of_le_length hmL_le, List.append_assoc, List.take_left] at htk
     have hrest := congrArg (List.drop mL.length) h
     rw [List.drop_append_of_le_length hmL_le, List.append_assoc, List.drop_left] at hrest
-    exact ⟨mL, y.drop mL.length, 0, by conv_lhs => rw [← List.take_append_drop mL.length y, hy_eq],
-      hmL, by simpa using hrest⟩
+    exact ⟨mL, y.drop mL.length, 0,
+      by conv_lhs => rw [← List.take_append_drop mL.length y, hy_eq], hmL, by simpa using hrest⟩
   · simp only [List.nil_append] at h
     have hul : u.length ≤ b.length := by
       by_contra hgt; have hlen_mR : 0 < mR.length := by have := congrArg List.length h; simp at this; omega
@@ -1204,7 +1208,7 @@ private theorem bi_strip_F_sub (d : ℕ) (mid_T vgVp : List (Fin 12))
   have hF_c9 : F.count 9 = biK d := by simp [F]
   have hP_c9 : (F ++ vgVp ++ F).count 9 = 2 * biK d := by
     simp only [List.count_append, hF_c9, List.count_eq_zero.mpr (fun hm => hvg 9 hm rfl)]; omega
-  have hm_c9 : mid_T.count 9 = 0 := List.count_eq_zero.mpr (fun hm => hmid 9 hm rfl)
+  have hm_c9 : mid_T.count 9 = 0 := List.count_eq_zero.mpr fun hm => hmid 9 hm rfl
   have hi_lt : i < F.length := by
     by_contra hi_ge
     have hs_eq : s = ((mid_T ++ F).drop (i - F.length)).take len := by
@@ -1228,8 +1232,8 @@ private theorem bi_strip_F_sub (d : ℕ) (mid_T vgVp : List (Fin 12))
       List.take_of_length_le (by simp [List.length_append, List.length_drop]; omega),
       List.length_append, List.length_drop]; congr 1; congr 1; omega
   rw [hs_eq] at h
-  obtain ⟨z1, r, q1, qr, hz1, hq1, haz1, har⟩ := editAligned_append_right (by simpa [List.append_assoc] using h)
-  obtain ⟨z2, z3, q2, q3, hz2, hq2, haz2, haz3⟩ := editAligned_append_right har
+  obtain ⟨z1, r, q1, _, hz1, _, haz1, har⟩ := editAligned_append_right (by simpa [List.append_assoc] using h)
+  obtain ⟨z2, z3, q2, q3, hz2, _, haz2, haz3⟩ := editAligned_append_right har
   have hall : FL ++ mid_T ++ FR = z1 ++ z2 ++ z3 := by simpa [List.append_assoc, hz2] using hz1
   have hrev : FR.reverse ++ mid_T.reverse ++ FL.reverse = z3.reverse ++ (z2.reverse ++ z1.reverse) := by
     simpa [List.reverse_append, List.append_assoc] using congrArg List.reverse hall
@@ -1240,34 +1244,32 @@ private theorem bi_strip_F_sub (d : ℕ) (mid_T vgVp : List (Fin 12))
     (by have := editAligned_all_const_unused_left 9 hF_9 haz3; rwa [List.filter_reverse, List.length_reverse]) hrev
   set dL := z1.length - FL.length; set dR := z3.length - FR.length
   by_cases hdL : mid_T.length ≤ dL; · have := hsideL.1 hdL; exact Or.inl (by omega)
-  · by_cases hdR : mid_T.length ≤ dR
-    · have := hsideR.1 (by simpa [dR] using hdR); rw [List.length_reverse] at this; exact Or.inl (by omega)
-    · have hz1_dL : dL ≤ q1 := by by_cases hle : FL.length ≤ z1.length; exact hsideL.2 (by omega) hle; simp [dL]; omega
-      have hz3_dR : dR ≤ q3 := by
-        by_cases hle : FR.length ≤ z3.length
-        · simpa [dR] using hsideR.2 (by simp [dR] at hdR ⊢; omega) (by simpa using hle)
-        · simp [dR]; omega
-      have hsplit := list_drop_take_mid_eq FL mid_T FR z1 z2 z3 hall
-      by_cases hcov : mid_T.length ≤ dL + dR; · exact Or.inl (by omega)
-      · right; set mid' := (mid_T.drop dL).take (mid_T.length - dL - dR)
-        rw [hsplit (Nat.not_le.mp hcov), List.append_assoc] at haz2
-        obtain ⟨_, _, ha2'⟩ := editAligned_drop_disjoint_prefix (FL.drop z1.length) _ vgVp
-          (fun a ha y hy heq => hvg y hy (heq.trans (hF_9 a (List.mem_of_mem_drop (List.mem_of_mem_drop ha))))) haz2
-        obtain ⟨q2'', _, ha2''⟩ := editAligned_drop_disjoint_suffix mid' (FR.take (FR.length - z3.length)) vgVp
-          (fun a ha y hy heq => hvg y hy (heq.trans (hF_9 a (List.mem_of_mem_take (List.mem_of_mem_take ha))))) ha2'
-        have hmid_eq : mid_T = mid_T.take dL ++ mid' ++ mid_T.drop (mid_T.length - dR) := by
-          have hlt : dL + dR < mid_T.length := Nat.not_le.mp hcov
-          conv_lhs => rw [← List.take_append_drop (mid_T.length - dR) mid_T]
-          congr 1; conv_lhs => rw [← List.take_append_drop dL (mid_T.take (mid_T.length - dR))]
-          rw [List.take_take, List.drop_take, min_eq_left (by omega : dL ≤ mid_T.length - dR)]
-          simp [mid', show mid_T.length - dR - dL = mid_T.length - dL - dR by omega]
-        have hleft_del : EditAligned (mid_T.take dL) [] dL := by
-          simpa [List.length_take_of_le (by omega : dL ≤ mid_T.length)] using editAligned_del_all (mid_T.take dL)
-        have hright_del : EditAligned (mid_T.drop (mid_T.length - dR)) [] dR := by
-          simpa [show (mid_T.drop (mid_T.length - dR)).length = dR by simp; omega] using
-            editAligned_del_all (mid_T.drop (mid_T.length - dR))
-        have hfinal := editAligned_append (editAligned_append hleft_del ha2'') hright_del
-        rw [List.nil_append, List.append_nil, ← hmid_eq] at hfinal; exact ⟨dL + q2'' + dR, by omega, hfinal⟩
+  by_cases hdR : mid_T.length ≤ dR
+  · have := hsideR.1 (by simpa [dR] using hdR); rw [List.length_reverse] at this; exact Or.inl (by omega)
+  have hz1_dL : dL ≤ q1 := by by_cases hle : FL.length ≤ z1.length; exact hsideL.2 (by omega) hle; simp [dL]; omega
+  have hz3_dR : dR ≤ q3 := by
+    by_cases hle : FR.length ≤ z3.length
+    · simpa [dR] using hsideR.2 (by simp [dR] at hdR ⊢; omega) (by simpa using hle)
+    · simp [dR]; omega
+  by_cases hcov : mid_T.length ≤ dL + dR; · exact Or.inl (by omega)
+  right; set mid' := (mid_T.drop dL).take (mid_T.length - dL - dR)
+  rw [list_drop_take_mid_eq FL mid_T FR z1 z2 z3 hall (Nat.not_le.mp hcov), List.append_assoc] at haz2
+  obtain ⟨_, _, ha2'⟩ := editAligned_drop_disjoint_prefix (FL.drop z1.length) _ vgVp
+    (fun a ha y hy heq => hvg y hy (heq.trans (hF_9 a (List.mem_of_mem_drop (List.mem_of_mem_drop ha))))) haz2
+  obtain ⟨q2'', _, ha2''⟩ := editAligned_drop_disjoint_suffix mid' (FR.take (FR.length - z3.length)) vgVp
+    (fun a ha y hy heq => hvg y hy (heq.trans (hF_9 a (List.mem_of_mem_take (List.mem_of_mem_take ha))))) ha2'
+  have hmid_eq : mid_T = mid_T.take dL ++ mid' ++ mid_T.drop (mid_T.length - dR) := by
+    conv_lhs => rw [← List.take_append_drop (mid_T.length - dR) mid_T]
+    congr 1; conv_lhs => rw [← List.take_append_drop dL (mid_T.take (mid_T.length - dR))]
+    rw [List.take_take, List.drop_take, min_eq_left (by omega : dL ≤ mid_T.length - dR)]
+    simp [mid', show mid_T.length - dR - dL = mid_T.length - dL - dR by omega]
+  have hleft_del : EditAligned (mid_T.take dL) [] dL := by
+    simpa [List.length_take_of_le (by omega : dL ≤ mid_T.length)] using editAligned_del_all (mid_T.take dL)
+  have hright_del : EditAligned (mid_T.drop (mid_T.length - dR)) [] dR := by
+    simpa [show (mid_T.drop (mid_T.length - dR)).length = dR by simp; omega] using
+      editAligned_del_all (mid_T.drop (mid_T.length - dR))
+  have hfinal := editAligned_append (editAligned_append hleft_del ha2'') hright_del
+  rw [List.nil_append, List.append_nil, ← hmid_eq] at hfinal; exact ⟨dL + q2'' + dR, by omega, hfinal⟩
 private theorem bi6CoordV_filter4 (b : Bool) :
     ((bi6CoordV b).filter (fun z => decide (z = (4 : Fin 12)))).length = 4 := by
   cases b <;> decide
@@ -1282,22 +1284,20 @@ private theorem biVgVp_filter47 {d : ℕ} (v : Fin d → Bool) :
   dsimp only [biVgVp, biVecBody, sepVecBody]
   rw [List.filter_append, List.length_append, sepMap_filter_eq 6 (biSepM d) d (fun i => bi6CoordV (v i))
     (fun z => decide (z = (4 : Fin 12)) || decide (z = (7 : Fin 12))) (by decide) 4 (fun i => by cases v i <;> decide)]
-  have h7 : (([7, 7] : List (Fin 12)).filter
-      (fun z => decide (z = (4 : Fin 12)) || decide (z = (7 : Fin 12)))).length = 2 := by decide
-  rw [h7, Nat.mul_comm]
+  rw [show (([7, 7] : List (Fin 12)).filter
+    (fun z => decide (z = (4 : Fin 12)) || decide (z = (7 : Fin 12)))).length = 2 from by decide, Nat.mul_comm]
 private theorem biZUp_no47 (d : ℕ) : ∀ z ∈ biZUp d, z ≠ 4 ∧ z ≠ 7 := fun z hz => by
   rcases List.mem_append.mp hz with hz | hz
   · rcases (sepVecBody_mem_iff 6 (biSepM_pos d) _ z).mp hz with rfl | ⟨_, hi⟩
     · exact ⟨by decide, by decide⟩
-    · revert hi; fin_cases z <;> decide
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hz
-    rcases hz with rfl | rfl <;> exact ⟨by decide, by decide⟩
+    · exact (by decide : ∀ z ∈ bi6CoordZ, z ≠ 4 ∧ z ≠ 7) z hi
+  · rcases List.mem_cons.mp hz with rfl | h'; exact ⟨by decide, by decide⟩
+    rw [List.mem_singleton.mp h']; exact ⟨by decide, by decide⟩
 private theorem biVgUp_no4 {d : ℕ} (u : Fin d → Bool) : ∀ z ∈ biVgUp u, z ≠ 4 := fun z hz => by
   rcases List.mem_append.mp hz with hz | hz
-  · rcases (sepVecBody_mem_iff 6 (biSepM_pos d) _ z).mp hz with rfl | ⟨i, hi⟩
-    · decide
-    · exact fun heq => by subst heq; exact absurd (bi6CoordU_no_ge4 (u i) 4 hi) (by decide)
-  · simp only [List.mem_cons, List.not_mem_nil, or_false] at hz; rcases hz with rfl | rfl <;> decide
+  · rcases (sepVecBody_mem_iff 6 (biSepM_pos d) _ z).mp hz with rfl | ⟨i, hi⟩; decide
+    exact fun heq => absurd (heq ▸ bi6CoordU_no_ge4 (u i) z hi) (by decide)
+  · rcases List.mem_cons.mp hz with rfl | h'; decide; rw [List.mem_singleton.mp h']; decide
 private theorem bi_dummy_lower (d : ℕ) (v : Fin d → Bool) (q : ℕ) (h : EditAligned (biZUp d ++ biZUp d) (biVgVp v) q) :
     biE1 d ≤ q := by
   have hnone : ∀ z ∈ biZUp d ++ biZUp d,
@@ -1342,10 +1342,14 @@ private theorem bi_nonorth_lower {d : ℕ} (hd : 1 ≤ d) (u v : Fin d → Bool)
       have h1 := congrArg (List.drop yL.length) hyLR; rw [List.drop_left] at h1
       conv_lhs => rw [← h1]; dsimp [biVgVp]
       rw [List.drop_append, List.drop_eq_nil_of_le (by omega), List.nil_append]; congr 1; omega
-    have hyR_f4 : (yR.filter p4).length = 0 := by rw [hyR_suf]; interval_cases yR.length <;> simp [p4]
+    have h7f : ∀ k : Fin 3, (([7, 7] : List (Fin 12)).drop k.val).filter (fun z => decide (z = 4)) = [] ∧
+        (([7, 7] : List (Fin 12)).drop k.val).filter (fun z => decide (z = 7)) =
+          ([7, 7] : List (Fin 12)).drop k.val := by decide
+    have hyR_f4 : (yR.filter p4).length = 0 := by
+      rw [hyR_suf]; exact congrArg List.length (h7f ⟨2 - yR.length, by omega⟩).1
     have hkB_ge : biL d ≤ kB := by
       have : (yR.filter (fun z => decide (z = (7 : Fin 12)))).length = yR.length := by
-        rw [hyR_suf]; interval_cases yR.length <;> simp
+        conv_lhs => rw [hyR_suf, (h7f ⟨2 - yR.length, by omega⟩).2, ← hyR_suf]
       omega
     by_contra hlt; have hkA_le : kA ≤ 4 * d + 1 := by dsimp [biE1, biE0] at hlt; omega
     let segL_full := List.replicate (biSepM d) (6 : Fin 12) ++
@@ -1366,26 +1370,31 @@ private theorem bi_nonorth_lower {d : ℕ} (hd : 1 ≤ d) (u v : Fin d → Bool)
       simpa [biVgVp_length, List.length_append, Nat.add_assoc, show (bi6CoordV true).length = 6 from rfl] using
         congrArg List.length hvgV_split
     let segR := segR_full.take (segR_full.length - yR.length)
+    have hyL_len : yL.length = segL_full.length + 6 + (segR_full.length - yR.length) := by omega
+    have h6v : (bi6CoordV true).length = 6 := rfl
     have hyL_eq : yL = segL_full ++ bi6CoordV true ++ segR := by
       have htk := congrArg (List.take yL.length) hyLR; rw [List.take_left] at htk; conv_lhs => rw [← htk, hvgV_split]
-      rw [List.take_append, List.take_of_length_le (by
-        rw [List.length_append, show (bi6CoordV true).length = 6 from rfl]; dsimp [biSepM] at hsegR_len; omega)]
-      simp only [List.length_append, show (bi6CoordV true).length = 6 from rfl]; congr 1; dsimp [segR]; congr 1; omega
+      rw [List.take_append, List.take_of_length_le (by rw [List.length_append, h6v]; omega),
+        List.length_append, h6v]
+      congr 1; dsimp [segR]; congr 1; omega
     rw [hyL_eq, List.append_assoc] at hA
     obtain ⟨qL, qr, kL, kr, hqLr, hqkL, hqL, hqr⟩ := editAligned_append_right hA
     obtain ⟨qMid, qR, kMid', kR, hqMR, hqkMR, hqMid, hqR⟩ := editAligned_append_right hqr
-    have hq_all : biVgUp u = qL ++ qMid ++ qR := by simpa [List.append_assoc, hqMR] using hqLr
+    have hq_all : biVgUp u = qL ++ qMid ++ qR := by simpa only [List.append_assoc, hqMR] using hqLr
     have hq_len : qL.length + qMid.length + qR.length = biL d := by
-      simpa [biVgUp_length, List.length_append, Nat.add_assoc] using (congrArg List.length hq_all).symm
+      simpa only [biVgUp_length, List.length_append, Nat.add_assoc] using (congrArg List.length hq_all).symm
     have hsegL_f4 : (segL_full.filter p4).length = 4 * c₀.val := by
       dsimp only [segL_full]; rw [sepMap_filter_eq 6 (biSepM d) c₀.val _ p4 (by decide) 4
         (fun j => bi6CoordV_filter4 _), Nat.mul_comm]
     have hsegR_f4 : (segR.filter p4).length = 4 * (d - 1 - c₀.val) := by
+      have hsb_len : segR_body.length = segR_full.length - 2 := by
+        simp only [segR_full, List.length_append, List.length_cons, List.length_nil]; omega
+      have hsub1 : segR_body.length ≤ segR_full.length - yR.length := by omega
+      have hsub2 : segR_full.length - yR.length - segR_body.length = 2 - yR.length := by omega
       have h2 : segR_full.drop (segR_full.length - yR.length) = ([7, 7] : List (Fin 12)).drop (2 - yR.length) := by
-        dsimp only [segR_full]; rw [List.drop_append, List.drop_eq_nil_of_le (by simp; omega), List.nil_append]
-        congr 1; simp; omega
+        dsimp only [segR_full]; rw [List.drop_append, List.drop_eq_nil_of_le hsub1, List.nil_append, hsub2]
       have hyR_no4 : ((segR_full.drop (segR_full.length - yR.length)).filter p4).length = 0 := by
-        rw [h2]; interval_cases yR.length <;> simp [p4]
+        rw [h2]; exact congrArg List.length (h7f ⟨2 - yR.length, by omega⟩).1
       have hs := congrArg (fun l : List (Fin 12) => (l.filter p4).length)
         (List.take_append_drop (segR_full.length - yR.length) segR_full)
       rw [List.filter_append, List.length_append, hyR_no4, Nat.add_zero] at hs
@@ -1401,7 +1410,8 @@ private theorem bi_nonorth_lower {d : ℕ} (hd : 1 ≤ d) (u v : Fin d → Bool)
     let uPre := ((List.finRange c₀.val).map fun j => List.replicate M 6 ++ bi6CoordU (u ⟨j.val, by omega⟩)).flatten
     let uSuf := ((List.finRange (d - 1 - c₀.val)).map fun j =>
       bi6CoordU (u ⟨c₀.val + 1 + j.val, by omega⟩) ++ List.replicate M 6).flatten
-    let midW := List.replicate M (6 : Fin 12) ++ bi6CoordU true ++ List.replicate M 6; let sufU := uSuf ++ [7, 7]
+    let midW := List.replicate M (6 : Fin 12) ++ bi6CoordU true ++ List.replicate M 6
+    let sufU := uSuf ++ [7, 7]
     have hmid_window : biVgUp u = uPre ++ (midW ++ sufU) := by
       dsimp only [biVgUp, biVecBody, uPre, uSuf, M, midW, sufU]
       rw [sepVecBody_split_coord 6 (biSepM d) (fun i => bi6CoordU (u i)) c₀, hu0, ← List.append_assoc,
@@ -1410,18 +1420,18 @@ private theorem bi_nonorth_lower {d : ℕ} (hd : 1 ≤ d) (u v : Fin d → Bool)
       dsimp [uPre, M]; rw [sepMap_len_sum_pre 6 (biSepM d) c₀.val 6 _ (fun j => by cases u _ <;> rfl), hsegL_len]; omega
     have huSuf_len : sufU.length = segR_full.length - M := by
       dsimp [sufU, uSuf, M]; rw [List.length_append, sepMap_len_sum 6 (biSepM d) (d - 1 - c₀.val) 6 _
-        (fun j => by cases u _ <;> rfl), hsegR_len]; simp; omega
+        (fun j => by cases u _ <;> rfl), hsegR_len]; simp [List.length_cons]; omega
     have hM_ge : 4 * d + 2 ≤ M := by dsimp [M, biSepM]; omega
+    have hwin_len : midW.length = M + 6 + M := by
+      simp [midW, show (bi6CoordU true).length = 6 from rfl]; omega
+    have hq_sub1 : uPre.length ≤ qL.length := by rw [huPre_len]; omega
+    have hq_sub2 : qL.length - uPre.length + qMid.length ≤ midW.length := by rw [huPre_len, hwin_len]; omega
     have hqMid_mem : ∀ z ∈ qMid, z ∈ midW := fun z hz => by
       have hqMid_slice : qMid = ((biVgUp u).drop qL.length).take qMid.length := by
         have h1 := congrArg (fun l => (l.drop qL.length).take qMid.length) hq_all
         rw [List.append_assoc qL qMid qR, List.drop_left, List.take_left] at h1; exact h1.symm
-      have hwin_len : midW.length = M + 6 + M := by
-        simp [midW, show (bi6CoordU true).length = 6 from rfl, Nat.add_assoc]
-      rw [hqMid_slice, hmid_window, List.drop_append,
-        List.drop_eq_nil_of_le (by dsimp [M, biSepM] at hsegL_len ⊢; omega),
-        List.nil_append, List.drop_append, List.take_append_of_le_length
-          (by rw [List.length_drop]; dsimp [M, biSepM] at hsegL_len hsegR_len ⊢; omega)] at hz
+      rw [hqMid_slice, hmid_window, List.drop_append, List.drop_eq_nil_of_le hq_sub1, List.nil_append,
+        List.drop_append, List.take_append_of_le_length (by rw [List.length_drop]; omega)] at hz
       exact List.mem_of_mem_drop (List.mem_of_mem_take hz)
     have hqMid_disj : ∀ z ∈ qMid, ∀ w ∈ bi6CoordV true, z ≠ w := fun z hz w hw heq => by
       subst heq; have hzm := hqMid_mem z hz; simp only [midW, List.mem_append, List.mem_replicate] at hzm
@@ -1429,22 +1439,26 @@ private theorem bi_nonorth_lower {d : ℕ} (hd : 1 ≤ d) (u v : Fin d → Bool)
         [exact absurd hw (by decide); exact absurd hw ((by decide : ∀ a ∈ bi6CoordU true, a ∉ bi6CoordV true) z hzu);
          exact absurd hw (by decide)]
     have hqMid_le : qMid.length ≤ kMid' := (le_max_left _ _).trans (editAligned_disjoint_le hqMid_disj hqMid)
-    have := c₀.isLt; dsimp [M, biSepM] at hsegL_len hsegR_len; omega
+    have hc0lt := c₀.isLt
+    clear hmid_window huPre_len huSuf_len hwin_len hq_sub1 hq_sub2 hqMid_mem uPre uSuf midW sufU
+    dsimp [M, biSepM] at hsegL_len hsegR_len; omega
 private theorem list_split_last_elem {α : Type} [DecidableEq α] (c : α) :
-    ∀ l : List α, l.count c ≠ 0 → ∃ pre suf : List α, l = pre ++ c :: suf ∧ ∀ z ∈ suf, z ≠ c
-  | [], h => by simp at h
-  | a :: l, h => by
-      by_cases hc : l.count c = 0
+    ∀ l : List α, l.count c ≠ 0 → ∃ pre suf : List α, l = pre ++ c :: suf ∧ ∀ z ∈ suf, z ≠ c := by
+  intro l; induction l with
+  | nil => intro h; simp at h
+  | cons a l ih =>
+      intro h; by_cases hc : l.count c = 0
       · have hac : a = c := by by_contra hne; simp [hne, hc] at h
         subst hac; exact ⟨[], l, rfl, fun z hz heq => by subst heq; exact absurd (List.count_pos_iff.mpr hz) (by omega)⟩
-      · obtain ⟨pre, suf, hpre, hsuf⟩ := list_split_last_elem c l hc; exact ⟨a :: pre, suf, by simp [hpre], hsuf⟩
+      · obtain ⟨pre, suf, hpre, hsuf⟩ := ih hc; exact ⟨a :: pre, suf, by simp [hpre], hsuf⟩
 private theorem list_split_first_elem {α : Type} [DecidableEq α] (c : α) :
-    ∀ l : List α, l.count c ≠ 0 → ∃ pre suf : List α, l = pre ++ c :: suf ∧ ∀ z ∈ pre, z ≠ c
-  | [], h => by simp at h
-  | a :: l, h => by
-      by_cases hac : a = c
+    ∀ l : List α, l.count c ≠ 0 → ∃ pre suf : List α, l = pre ++ c :: suf ∧ ∀ z ∈ pre, z ≠ c := by
+  intro l; induction l with
+  | nil => intro h; simp at h
+  | cons a l ih =>
+      intro h; by_cases hac : a = c
       · subst hac; exact ⟨[], l, rfl, fun _ hz => by simp at hz⟩
-      · obtain ⟨pre, suf, hpre, hsuf⟩ := list_split_first_elem c l (by simp [hac] at h; exact h)
+      · obtain ⟨pre, suf, hpre, hsuf⟩ := ih (by simp [hac] at h; exact h)
         exact ⟨a :: pre, suf, by simp [hpre],
           fun z hz => by rcases List.mem_cons.mp hz with rfl | hz'; exact hac; exact hsuf z hz'⟩
 private theorem foldr_blocks_amortized_lb {α : Type} [DecidableEq α] (ten : α) (F2 : List α) (hF2 : ∀ z ∈ F2, z = ten)
@@ -1455,50 +1469,49 @@ private theorem foldr_blocks_amortized_lb {α : Type} [DecidableEq α] (ten : α
       (∀ b ∈ bs, ∀ bT ∈ Tblocks, ∀ i len q : ℕ, EditAligned ((bT.drop i).take len) b q → E ≤ q) →
       ∀ (u0 : List α) (p0 : ℕ) (pre x suf : List α) (k : ℕ), T = pre ++ u0 ++ x ++ suf →
         EditAligned u0 F2 p0 → EditAligned x ((bs.map fun b => b ++ F2).flatten) k →
-        2 * bs.length * E ≤ p0 + 2 * k
-  | [], _, _, _, _, _, _, _, _, _, _, _, _ => by simp
-  | b :: bs, hbs, hGood, hSlice, u0, p0, pre, x, suf, k, hTsplit, hu0, hx => by
+        2 * bs.length * E ≤ p0 + 2 * k := by
+  have hF2_c : F2.count ten = F2.length :=
+    List.count_eq_length.mpr fun z hz => (hF2 z hz).symm
+  intro bs; induction bs with
+  | nil => intro _ _ _ _ _ _ _ _ _ _ _ _; simp
+  | cons b bs ih =>
+      intro hbs hGood hSlice u0 p0 pre x suf k hTsplit hu0 hx
       simp only [List.map_cons, List.flatten_cons, List.append_assoc] at hx
-      obtain ⟨y0, x1, q0, k1, hyx, _, hy0, hx1⟩ := editAligned_append_right hx
+      obtain ⟨y0, x1, q0, _, hyx, _, hy0, hx1⟩ := editAligned_append_right hx
       obtain ⟨u1, xrest, p1, krest, hu1x, _, hu1, hrest⟩ := editAligned_append_right hx1
-      have hih := foldr_blocks_amortized_lb ten F2 hF2 Tblocks hTb T hT E hE_F2 bs
-        (fun b' hb' => hbs b' (List.mem_cons_of_mem _ hb'))
+      have hih := ih (fun b' hb' => hbs b' (List.mem_cons_of_mem _ hb'))
         (fun b' hb' => hGood b' (List.mem_cons_of_mem _ hb'))
         (fun b' hb' => hSlice b' (List.mem_cons_of_mem _ hb')) u1 p1 (pre ++ u0 ++ y0) xrest suf krest
         (by rw [hTsplit, hyx, hu1x]; simp [List.append_assoc]) hu1 hrest
-      have hF2_c : F2.count ten = F2.length := by
-        clear * - hF2; induction F2 with
-        | nil => simp
-        | cons a l ihf => simp [hF2 a List.mem_cons_self, ihf fun z hz => hF2 z (List.mem_cons_of_mem _ hz)]
-      have hb_no : ∀ z ∈ b, z ≠ ten := hbs b List.mem_cons_self
+      have hb_no := hbs b List.mem_cons_self
       have hstep : 2 * E ≤ p0 + 2 * q0 + p1 := by
         by_cases hu0_10 : u0.count ten = 0; · have := (editAligned_count_diff ten hu0).2; omega
-        · by_cases hu1_10 : u1.count ten = 0; · have := (editAligned_count_diff ten hu1).2; omega
-          · by_cases hy0_big : F2.length ≤ y0.count ten
-            · have := (editAligned_count_diff ten hy0).1
-              have hb_c0 : b.count ten = 0 := List.count_eq_zero.mpr (fun hm => hb_no ten hm rfl); omega
-            · obtain ⟨u0L, u0R, hu0_eq, hu0R_no⟩ := list_split_last_elem ten u0 hu0_10
-              obtain ⟨u1L, u1R, hu1_eq, hu1L_no⟩ := list_split_first_elem ten u1 hu1_10
-              have heq_T : (pre ++ u0L) ++ (ten :: (u0R ++ y0 ++ u1L)) ++ (ten :: (u1R ++ xrest ++ suf)) =
-                  Tblocks.foldr (fun b rest => F2 ++ b ++ rest) F2 := by
-                rw [← hT, hTsplit, hyx, hu1x, hu0_eq, hu1_eq]; simp only [List.append_assoc, List.cons_append]
-              rcases between_tens_in_foldr ten F2 hF2 Tblocks hTb (pre ++ u0L) (u0R ++ y0 ++ u1L)
-                  (u1R ++ xrest ++ suf) heq_T with
-                hall10 | ⟨m1, m2, hF2_mid⟩ | ⟨bT, hbT, mL, mR, hmL, hmR, hmid_eq⟩
-              · have := hGood b List.mem_cons_self y0 q0 (fun z hz => hall10 z (by simp [hz])) hy0; omega
-              · have hc_mid : (u0R ++ y0 ++ u1L).count ten = y0.count ten := by
-                  simp only [List.count_append, List.count_eq_zero.mpr (fun hm => hu0R_no ten hm rfl),
-                    List.count_eq_zero.mpr (fun hm => hu1L_no ten hm rfl)]; omega
-                have hm_ge : F2.length ≤ (m1 ++ F2 ++ m2).count ten := by simp only [List.count_append, hF2_c]; omega
-                rw [← hF2_mid, hc_mid] at hm_ge; omega
-              · obtain ⟨yL, yMid, yR, hy0_eq, hyL, hyR, i, len, hyMid_eq⟩ :=
-                  eq_append_of_no_ten ten hmL hmR hu0R_no hu1L_no (hTb bT hbT) hmid_eq
-                rw [hy0_eq, List.append_assoc] at hy0
-                obtain ⟨_, _, hy0'⟩ := editAligned_drop_disjoint_prefix yL (yMid ++ yR) b
-                  (fun a ha w hw heq => hb_no w hw (heq.trans (hyL a ha))) hy0
-                obtain ⟨q0'', _, hy0''⟩ := editAligned_drop_disjoint_suffix yMid yR b
-                  (fun a ha w hw heq => hb_no w hw (heq.trans (hyR a ha))) hy0'
-                rw [hyMid_eq] at hy0''; have := hSlice b List.mem_cons_self bT hbT i len q0'' hy0''; omega
+        by_cases hu1_10 : u1.count ten = 0; · have := (editAligned_count_diff ten hu1).2; omega
+        by_cases hy0_big : F2.length ≤ y0.count ten
+        · have := (editAligned_count_diff ten hy0).1
+          have hb_c0 : b.count ten = 0 := List.count_eq_zero.mpr fun hm => hb_no ten hm rfl; omega
+        obtain ⟨u0L, u0R, hu0_eq, hu0R_no⟩ := list_split_last_elem ten u0 hu0_10
+        obtain ⟨u1L, u1R, hu1_eq, hu1L_no⟩ := list_split_first_elem ten u1 hu1_10
+        have heq_T : (pre ++ u0L) ++ (ten :: (u0R ++ y0 ++ u1L)) ++ (ten :: (u1R ++ xrest ++ suf)) =
+            Tblocks.foldr (fun b rest => F2 ++ b ++ rest) F2 := by
+          rw [← hT, hTsplit, hyx, hu1x, hu0_eq, hu1_eq]; simp only [List.append_assoc, List.cons_append]
+        rcases between_tens_in_foldr ten F2 hF2 Tblocks hTb (pre ++ u0L) (u0R ++ y0 ++ u1L)
+            (u1R ++ xrest ++ suf) heq_T with
+          hall10 | ⟨m1, m2, hF2_mid⟩ | ⟨bT, hbT, mL, mR, hmL, hmR, hmid_eq⟩
+        · have := hGood b List.mem_cons_self y0 q0 (fun z hz => hall10 z (by simp [hz])) hy0; omega
+        · have hc_mid : (u0R ++ y0 ++ u1L).count ten = y0.count ten := by
+            simp only [List.count_append, List.count_eq_zero.mpr (fun hm => hu0R_no ten hm rfl),
+              List.count_eq_zero.mpr (fun hm => hu1L_no ten hm rfl)]; omega
+          have hm_ge : F2.length ≤ (m1 ++ F2 ++ m2).count ten := by simp only [List.count_append, hF2_c]; omega
+          rw [← hF2_mid, hc_mid] at hm_ge; omega
+        · obtain ⟨yL, yMid, yR, hy0_eq, hyL, hyR, i, len, hyMid_eq⟩ :=
+            eq_append_of_no_ten ten hmL hmR hu0R_no hu1L_no (hTb bT hbT) hmid_eq
+          rw [hy0_eq, List.append_assoc] at hy0
+          obtain ⟨_, _, hy0'⟩ := editAligned_drop_disjoint_prefix yL (yMid ++ yR) b
+            (fun a ha w hw heq => hb_no w hw (heq.trans (hyL a ha))) hy0
+          obtain ⟨q0'', _, hy0''⟩ := editAligned_drop_disjoint_suffix yMid yR b
+            (fun a ha w hw heq => hb_no w hw (heq.trans (hyR a ha))) hy0'
+          rw [hyMid_eq] at hy0''; have := hSlice b List.mem_cons_self bT hbT i len q0'' hy0''; omega
       simp only [List.length_cons, Nat.mul_add, Nat.add_mul, Nat.mul_one]; omega
 private theorem ovToEditDist_soundness {N d : ℕ} (hN : 1 ≤ N) (U V : Fin N → Fin d → Bool)
     (hle : editDist (ovToEdStrings ⟨N, d, U, V⟩).1 (ovToEdStrings ⟨N, d, U, V⟩).2 ≤ ovToEdThresh ⟨N, d, U, V⟩) :
@@ -1519,13 +1532,9 @@ private theorem ovToEditDist_soundness {N d : ℕ} (hN : 1 ≤ N) (U V : Fin N �
   have hZ_pad_lb : ∀ {w : List (Fin 12)} {q : ℕ}, (∀ a ∈ w, a ∈ T) → EditAligned w Zpad q → T.length ≤ q :=
     fun hw h => by
       simpa [Zpad] using (le_max_right _ _).trans (editAligned_disjoint_le
-        (fun a ha b hb => by rw [(List.mem_replicate.mp hb).2]; exact ovToEdText_no11 U a (hw a ha)) h)
+        (fun a ha b hb => (List.mem_replicate.mp hb).2 ▸ ovToEdText_no11 U a (hw a ha)) h)
   have hkL_ge := hZ_pad_lb (fun a ha => by rw [hT_split]; simp [ha]) hxL
   have hkR_ge := hZ_pad_lb (fun a ha => by rw [hT_split]; simp [ha]) hxR
-  have hTb_no10 : ∀ b ∈ blocksT, ∀ z ∈ b, z ≠ (10 : Fin 12) := fun b hb => by
-    rcases mem_paddedBlocks hb with rfl | ⟨i, rfl⟩; exact biGD_no10 d; exact biGA_no10 (U i)
-  have hPb_no10 : ∀ b ∈ blocksP, ∀ z ∈ b, z ≠ (10 : Fin 12) := fun b hb => by
-    simp only [blocksP, List.mem_map, List.mem_finRange, true_and] at hb; rcases hb with ⟨j, rfl⟩; exact biGB_no10 (V j)
   have hL_ge : 2 * biE1 d ≤ F2.length := by dsimp [F2, ovToEdK2]; rw [List.length_replicate]; omega
   have hGood : ∀ b ∈ blocksP, ∀ y : List (Fin 12), ∀ q : ℕ,
       (∀ z ∈ y, z = (10 : Fin 12)) → EditAligned y b q → biE1 d ≤ q := fun b hb y q hy10 hyb => by
@@ -1547,8 +1556,9 @@ private theorem ovToEditDist_soundness {N d : ℕ} (hN : 1 ≤ N) (U V : Fin N �
           · rw [List.length_append, biZUp_length] at hlen; dsimp [biE1, biE0, biL, biSepM] at hlen ⊢; omega
           · exact (bi_dummy_lower d (V j) q' ha').trans hq'
         · rcases bi_strip_F_sub d (biVgUp (U i0) ++ biZUp d) (biVgVp (V j)) (fun z hz => by
-              rcases List.mem_append.mp hz with hz | hz; exact fun heq => absurd (heq ▸ biVgUp_bound (U i0) z hz)
-                (by decide); exact hzU9 z hz)
+              rcases List.mem_append.mp hz with hz | hz
+              · exact fun heq => absurd (heq ▸ biVgUp_bound (U i0) z hz) (by decide)
+              · exact hzU9 z hz)
               hvgV9 i len q (by omega) (by simpa [biGA, biGB, List.append_assoc] using hs) with hlen | ⟨q', hq', ha'⟩
           · rw [List.length_append, biVgUp_length, biZUp_length] at hlen
             dsimp [biE1, biE0, biL, biSepM] at hlen ⊢; omega
@@ -1557,8 +1567,12 @@ private theorem ovToEditDist_soundness {N d : ℕ} (hN : 1 ≤ N) (U V : Fin N �
   dsimp only [P, ovToEdPat] at hxMid
   obtain ⟨u0, xrest, p0, krest, hxu0, hkMid_eq, hu0, hxrest⟩ := editAligned_append_right hxMid
   have hlb := foldr_blocks_amortized_lb (10 : Fin 12) F2 (fun z hz => (List.mem_replicate.mp hz).2)
-    blocksT hTb_no10 T (interleaveF2_eq F2 blocksT) (biE1 d) hL_ge blocksP hPb_no10 hGood hSlice u0 p0 xL xrest xR krest
-    (by rw [hT_split, hxu0]; simp only [List.append_assoc]) hu0 hxrest
+    blocksT (fun b hb => by rcases mem_paddedBlocks hb with rfl | ⟨i, rfl⟩; exact biGD_no10 d; exact biGA_no10 (U i))
+    T (interleaveF2_eq F2 blocksT) (biE1 d) hL_ge blocksP
+    (fun b hb => by
+      simp only [blocksP, List.mem_map, List.mem_finRange, true_and] at hb
+      rcases hb with ⟨j, rfl⟩; exact biGB_no10 (V j))
+    hGood hSlice u0 p0 xL xrest xR krest (by rw [hT_split, hxu0]; simp only [List.append_assoc]) hu0 hxrest
   rw [show blocksP.length = N by simp [blocksP], Nat.mul_assoc] at hlb
   have h2E1 : 2 ≤ N * biE1 d :=
     (show 2 ≤ biE1 d by dsimp [biE1, biE0, biL, biSepM]; omega).trans (Nat.le_mul_of_pos_left _ hN)
@@ -1572,47 +1586,56 @@ private theorem ovToEditDist_param_le (x : ovProblem.Inst) :
     editDistProblem.param (ovToEditDist x) + 1 ≤ 8800 * (ovProblem.param x + 1) * (ovProblem.size x + 1) ^ 2 := by
   rcases x with ⟨N, d, U, V⟩; dsimp only [editDistProblem, ovToEditDist, ovProblem]
   by_cases hN : 1 ≤ N
-  · simp only [hN, ↓reduceIte, ovToEdStrings]
+  · simp only [hN, ↓reduceIte, ovToEdStrings, List.length_append, List.length_replicate]
     set T := ovToEdText U; set P := ovToEdPat V; set F2 := List.replicate (ovToEdK2 N d) (10 : Fin 12)
     have hd1 : 1 ≤ (d + 1) ^ 2 := Nat.one_le_pow 2 (d + 1) (by omega)
-    have hL : biL d ≤ 20 * (d + 1) ^ 2 := by dsimp [biL, biSepM]; nlinarith
-    have hK : biK d ≤ 65 * (d + 1) ^ 2 := by dsimp [biK]; nlinarith
-    have hE1 : biE1 d ≤ 26 * (d + 1) ^ 2 := by dsimp [biE1, biE0]; nlinarith
-    have hK2 : ovToEdK2 N d ≤ 804 * (d + 1) ^ 2 := by dsimp [ovToEdK2]; nlinarith
+    have hdp1 : d + 1 ≤ (d + 1) ^ 2 := Nat.le_self_pow (by omega) _
+    have hLd_mul : d * (6 + biSepM d) ≤ 8 * (d + 1) ^ 2 :=
+      (Nat.mul_le_mul (by omega : d ≤ d + 1) (by dsimp [biSepM]; omega : 6 + biSepM d ≤ 8 * (d + 1))).trans_eq
+        (by rw [Nat.pow_two]; ac_rfl)
+    have hL : biL d ≤ 20 * (d + 1) ^ 2 := by dsimp [biL, biSepM] at *; omega
+    have hK : biK d ≤ 65 * (d + 1) ^ 2 := by dsimp [biK]; omega
+    have hE1 : biE1 d ≤ 26 * (d + 1) ^ 2 := by dsimp [biE1, biE0]; omega
+    have hK2 : ovToEdK2 N d ≤ 804 * (d + 1) ^ 2 := by dsimp [ovToEdK2]; omega
     let blocksT := paddedBlocks N (biGD d) (fun i => biGA (U i))
-    have hbT_bd := blocks_interleave_len_le blocksT F2 (2 * biK d + 2 * biL d) fun b hb => by
+    have hblock_bd : ∀ b ∈ blocksT, b.length ≤ 2 * biK d + 2 * biL d := fun b hb => by
       rcases mem_paddedBlocks hb with rfl | ⟨i, rfl⟩; rw [biGD_length]; rw [biGA_length]
+    have hbT_bd := blocks_interleave_len_le blocksT F2 (2 * biK d + 2 * biL d) hblock_bd
     have hbP_bd := blocks_interleave_len_le ((List.finRange N).map fun j => biGB (V j)) F2 (2 * biK d + 2 * biL d)
       fun b hb => by
         simp only [List.mem_map, List.mem_finRange, true_and] at hb; rcases hb with ⟨j, rfl⟩; rw [biGB_length]; omega
     have hbT_len : blocksT.length ≤ 3 * N := by rw [paddedBlocks_len]; omega
+    have hF2l : F2.length = ovToEdK2 N d := List.length_replicate
     have hT_len : T.length ≤ 2922 * (N + 1) * (d + 1) ^ 2 := by
       dsimp only [T, ovToEdText]; rw [List.length_append, List.length_replicate]
-      calc ovToEdK2 N d + (blocksT.map fun b => b ++ F2).flatten.length
-          ≤ ovToEdK2 N d + blocksT.length * (2 * biK d + 2 * biL d + F2.length) := Nat.add_le_add_left hbT_bd _
-        _ ≤ (1 + 3 * N) * (2 * biK d + 2 * biL d + ovToEdK2 N d) := by
-            rw [show F2.length = ovToEdK2 N d by simp [F2]]; nlinarith
-        _ ≤ (3 * (N + 1)) * (974 * (d + 1) ^ 2) := Nat.mul_le_mul (by omega) (by nlinarith)
-        _ = 2922 * (N + 1) * (d + 1) ^ 2 := by ring
+      have h1 : ovToEdK2 N d + blocksT.length * (2 * biK d + 2 * biL d + F2.length) ≤
+          (1 + 3 * N) * (2 * biK d + 2 * biL d + ovToEdK2 N d) := by
+        rw [hF2l, Nat.add_mul, Nat.one_mul]; exact Nat.add_le_add (by omega) (Nat.mul_le_mul_right _ hbT_len)
+      have h2 := Nat.mul_le_mul (by omega : 1 + 3 * N ≤ 3 * (N + 1))
+        (by omega : 2 * biK d + 2 * biL d + ovToEdK2 N d ≤ 974 * (d + 1) ^ 2)
+      have h2' := h1.trans h2
+      rw [← Nat.mul_assoc, show 3 * (N + 1) * 974 = 2922 * (N + 1) by omega] at h2'
+      exact (Nat.add_le_add_left hbT_bd _).trans h2'
     have hP_len : P.length ≤ T.length := by
-      dsimp only [P, ovToEdPat, T, ovToEdText]
-      have h2 := Nat.mul_le_mul (show ((List.finRange N).map fun j => biGB (V j)).length ≤ blocksT.length by
-        simp [blocksT, paddedBlocks_len]; omega) (le_refl (2 * biK d + 2 * biL d + F2.length))
+      dsimp only [P, ovToEdPat, T, ovToEdText]; rw [List.length_append, List.length_append, List.length_replicate]
+      have h2 : ((List.finRange N).map fun j => biGB (V j)).length * (2 * biK d + 2 * biL d + F2.length) ≤
+          blocksT.length * (2 * biK d + 2 * biL d + F2.length) :=
+        Nat.mul_le_mul_right _ (by simp [blocksT, paddedBlocks_len]; omega)
       have hbT_eq : (blocksT.map fun b => b ++ F2).flatten.length =
           blocksT.length * (2 * biK d + 2 * biL d + F2.length) := by
         rw [List.length_flatten, List.map_map]; exact list_sum_map_const_fn _ _ _ fun b hb => by
-          dsimp [Function.comp_def]; rw [List.length_append]
-          rcases mem_paddedBlocks hb with rfl | ⟨i, rfl⟩; rw [biGD_length]; rw [biGA_length]
-      rw [List.length_append, List.length_append, List.length_replicate]
+          dsimp [Function.comp_def]; rw [List.length_append]; rcases mem_paddedBlocks hb with rfl | ⟨i, rfl⟩
+          · rw [biGD_length]
+          · rw [biGA_length]
       exact Nat.add_le_add_left (hbP_bd.trans (h2.trans_eq hbT_eq.symm)) _
-    have hmax : max T.length (List.replicate T.length (11 : Fin 12) ++ P ++
-        List.replicate T.length (11 : Fin 12)).length ≤ 3 * T.length := by
-      simp only [List.length_append, List.length_replicate]; exact max_le (by omega) (by omega)
+    have hmax : max T.length (T.length + P.length + T.length) ≤ 3 * T.length := max_le (by omega) (by omega)
     have hnd1 : 1 ≤ (N + 1) * (d + 1) ^ 2 := Nat.mul_pos (Nat.succ_pos _) hd1
-    nlinarith [hmax, hT_len, hnd1]
+    have h3T : 3 * T.length + 1 ≤ 8800 * ((N + 1) * (d + 1) ^ 2) := by
+      have h := Nat.mul_le_mul_left 3 (hT_len.trans_eq (Nat.mul_assoc 2922 _ _)); omega
+    rw [Nat.mul_assoc 8800]; omega
   · simp only [hN, ↓reduceIte]
-    have h1 : 1 ≤ (N + 1) * (d + 1) ^ 2 := Nat.mul_pos (Nat.succ_pos _) (Nat.pow_pos (Nat.succ_pos _))
-    change max ([] : List (Fin 12)).length [0].length + 1 ≤ _; simp; nlinarith
+    have h1 : 1 ≤ (N + 1) * (d + 1) ^ 2 := Nat.mul_pos (Nat.succ_pos N) (Nat.one_le_pow 2 (d + 1) (Nat.succ_pos d))
+    change max ([] : List (Fin 12)).length [0].length + 1 ≤ _; simp; rw [Nat.mul_assoc]; omega
 /-- **`SETH` Implies Edit Distance Has No Strongly Subquadratic Algorithm
 (`editDistance_not_subquadratic_of_seth`, `BI '15`):** -/
 theorem editDistance_not_subquadratic_of_seth (M : TimeModel) (hSETH : SETH M)
@@ -1682,12 +1705,19 @@ private def lcsRec {α : Type} [DecidableEq α] : List α → List α → ℕ
   | [], _ | _, [] => 0
   | a :: xs, b :: ys =>
       max (lcsRec xs (b :: ys)) (max (lcsRec (a :: xs) ys) (if a = b then lcsRec xs ys + 1 else 0))
+termination_by xs ys => xs.length + ys.length
 private def noSubRec {α : Type} [DecidableEq α] : List α → List α → ℕ
   | [], ys => ys.length
   | xs, [] => xs.length
   | a :: xs, b :: ys =>
       if a = b then min (noSubRec xs (b :: ys) + 1) (min (noSubRec (a :: xs) ys + 1) (noSubRec xs ys))
       else min (noSubRec xs (b :: ys) + 1) (noSubRec (a :: xs) ys + 1)
+termination_by xs ys => xs.length + ys.length
+private theorem min_add_two_max_of_eq {x y a b n : ℕ} (hx : x + 2 * a = n) (hy : y + 2 * b = n) :
+    min x y + 2 * max a b = n := by
+  rcases le_total x y with h | h
+  · rw [min_eq_left h, max_eq_left (by omega)]; exact hx
+  · rw [min_eq_right h, max_eq_right (by omega)]; exact hy
 private theorem noSubRec_add_two_lcsRec {α : Type} [DecidableEq α] (xs ys : List α) :
     noSubRec xs ys + 2 * lcsRec xs ys = xs.length + ys.length := by
   induction xs generalizing ys with
@@ -1698,8 +1728,10 @@ private theorem noSubRec_add_two_lcsRec {α : Type} [DecidableEq α] (xs ys : Li
           have ih1 := ihx (b :: ys); have ih2 := ihy; have ih3 := ihx ys
           rw [noSubRec.eq_3, lcsRec.eq_3]; simp only [List.length_cons] at ih1 ih2 ih3 ⊢
           by_cases hab : a = b
-          · subst hab; simp only [↓reduceIte, Nat.min_def, Nat.max_def] at *; split_ifs <;> omega
-          · simp only [hab, ↓reduceIte, Nat.min_def, Nat.max_def] at *; split_ifs <;> omega
+          · subst hab; simp only [↓reduceIte]
+            exact min_add_two_max_of_eq (by omega) (min_add_two_max_of_eq (by omega) (by omega))
+          · simp only [hab, ↓reduceIte, Nat.max_zero]
+            exact min_add_two_max_of_eq (by omega) (by omega)
 private def lcsRowStep {α : Type} [DecidableEq α] (a : α) : List α → List ℕ → List ℕ
   | [], _ => [0]
   | b :: ys, prev =>
@@ -1792,19 +1824,18 @@ private theorem lcsAligned_append_left {α : Type} {xs ys : List α} {m : ℕ} (
     ∀ x1 x2 : List α, xs = x1 ++ x2 →
       ∃ y1 y2 : List α, ∃ m1 m2 : ℕ, ys = y1 ++ y2 ∧ m = m1 + m2 ∧ LcsAligned x1 y1 m1 ∧ LcsAligned x2 y2 m2 := by
   induction h with
-  | nil =>
-      intro _ _ hxs; obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hxs.symm
-      exact ⟨[], [], 0, 0, rfl, rfl, .nil, .nil⟩
+  | nil => intro _ _ hxs
+           obtain ⟨rfl, rfl⟩ := List.append_eq_nil_iff.mp hxs.symm; exact ⟨[], [], 0, 0, rfl, rfl, .nil, .nil⟩
   | @eqMatch a _ ys' m' h' ih => intro x1 x2 hxs; cases x1 with
       | nil => subst hxs; exact ⟨[], a :: ys', 0, m' + 1, rfl, by omega, .nil, .eqMatch a h'⟩
       | cons _ x1' =>
-          simp only [List.cons_append, List.cons.injEq] at hxs; rcases hxs with ⟨rfl, hr⟩
+          obtain ⟨rfl, hr⟩ := List.cons.inj (by simpa only [List.cons_append] using hxs)
           obtain ⟨y1, y2, m1, m2, hy, hm, h1, h2⟩ := ih x1' x2 hr
           exact ⟨a :: y1, y2, m1 + 1, m2, by simp [hy], by omega, .eqMatch a h1, h2⟩
   | @skipL a _ ys' m' h' ih => intro x1 x2 hxs; cases x1 with
       | nil => subst hxs; exact ⟨[], ys', 0, m', rfl, by omega, .nil, .skipL a h'⟩
       | cons _ x1' =>
-          simp only [List.cons_append, List.cons.injEq] at hxs; rcases hxs with ⟨rfl, hr⟩
+          obtain ⟨rfl, hr⟩ := List.cons.inj (by simpa only [List.cons_append] using hxs)
           obtain ⟨y1, y2, m1, m2, hy, hm, h1, h2⟩ := ih x1' x2 hr; exact ⟨y1, y2, m1, m2, hy, hm, .skipL a h1, h2⟩
   | @skipR b _ _ _ _ ih =>
       intro x1 x2 hxs; obtain ⟨y1, y2, m1, m2, hy, hm, h1, h2⟩ := ih x1 x2 hxs
@@ -1817,16 +1848,23 @@ private theorem lcsAligned_count_upper {α : Type} [DecidableEq α] (c : α) {xs
     (h : LcsAligned xs ys m) :
     m ≤ min (xs.count c) (ys.count c) + (ys.filter fun z => decide (z ≠ c)).length := by
   induction h with
-  | nil => simp
+  | nil => simp only [List.count_nil, List.filter_nil, List.length_nil, min_self, Nat.zero_add, Nat.le_refl]
   | @eqMatch a _ _ _ _ ih =>
       by_cases ha : a = c
-      · subst ha; simp at ih ⊢; omega
-      · simp [ha] at ih ⊢; omega
-  | @skipL a _ _ _ _ ih => by_cases ha : a = c <;> simp [ha] at ih ⊢ <;> omega
+      · subst ha; simp only [List.count_cons_self, List.filter_cons, ne_eq, not_true_eq_false, decide_false,
+          Bool.false_eq_true, ↓reduceIte] at ih ⊢; omega
+      · simp only [List.count_cons_of_ne ha, List.filter_cons, ne_eq, ha, not_false_eq_true, decide_true,
+          ↓reduceIte, List.length_cons] at ih ⊢; omega
+  | @skipL a _ _ _ _ ih =>
+      by_cases ha : a = c
+      · subst ha; simp only [List.count_cons_self] at ih ⊢; omega
+      · simp only [List.count_cons_of_ne ha] at ih ⊢; omega
   | @skipR b _ _ _ _ ih =>
       by_cases hb : b = c
-      · subst hb; simp at ih ⊢; omega
-      · simp [hb] at ih ⊢; omega
+      · subst hb; simp only [List.count_cons_self, List.filter_cons, ne_eq, not_true_eq_false, decide_false,
+          Bool.false_eq_true, ↓reduceIte] at ih ⊢; omega
+      · simp only [List.count_cons_of_ne hb, List.filter_cons, ne_eq, hb, not_false_eq_true, decide_true,
+          ↓reduceIte, List.length_cons] at ih ⊢; omega
 private theorem lcsAligned_drop_filter_left {α : Type} [DecidableEq α] (c : α) {xs ys : List α} {m : ℕ}
     (hy : ∀ z ∈ ys, z ≠ c) (h : LcsAligned xs ys m) : LcsAligned (xs.filter fun z => decide (z ≠ c)) ys m := by
   induction h with
@@ -1922,19 +1960,9 @@ private theorem lcsAligned_foldr_blocks {α : Type} (F2 : List α) :
       (∀ i (hi1 : i < bs1.length) (hi2 : i < bs2.length) (hic : i < cs.length),
         LcsAligned (bs1[i]'hi1) (bs2[i]'hi2) (cs[i]'hic)) →
       LcsAligned (bs1.foldr (fun b rest => F2 ++ b ++ rest) F2)
-        (bs2.foldr (fun b rest => F2 ++ b ++ rest) F2) (cs.sum + (bs1.length + 1) * F2.length)
-  | [], [], [], _, _, _ => by simpa using lcsAligned_refl F2
-  | b1 :: bs1, b2 :: bs2, c0 :: cs, hlen, hclen, hall => by
-      simp only [List.foldr_cons, List.sum_cons, List.length_cons]
-      have hc0 := hall 0 (by simp) (by simp) (by simp); simp only [List.getElem_cons_zero] at hc0
-      have hrest := lcsAligned_foldr_blocks F2 bs1 bs2 cs (by simpa using hlen) (by simpa using hclen)
-        fun i hi1 hi2 hic => by
-          simpa only [List.getElem_cons_succ] using
-            hall (i + 1) (Nat.succ_lt_succ hi1) (Nat.succ_lt_succ hi2) (Nat.succ_lt_succ hic)
-      have htot := lcsAligned_append (lcsAligned_append (lcsAligned_refl F2) hc0) hrest
-      rwa [show F2.length + c0 + (cs.sum + (bs1.length + 1) * F2.length) =
-        c0 + cs.sum + (bs1.length + 1 + 1) * F2.length by ring] at htot
-  | [], _ :: _, _, h, _, _ | _ :: _, [], _, h, _, _ | _ :: _, _ :: _, [], _, h, _ => by simp at h
+        (bs2.foldr (fun b rest => F2 ++ b ++ rest) F2) (cs.sum + (bs1.length + 1) * F2.length) :=
+  foldr_blocks_ind LcsAligned F2 F2.length (lcsAligned_refl F2)
+    fun ha hb => lcsAligned_append (lcsAligned_append (lcsAligned_refl F2) ha) hb
 private theorem lcs_vecBody_aligned {d : ℕ} (f g : Fin d → List (Fin 7)) {c : Fin d → ℕ}
     (h : ∀ i : Fin d, LcsAligned (f i) (g i) (c i)) :
     LcsAligned (lcsVecBody d f) (lcsVecBody d g) ((d + 1) * lcsSepM d + ((List.finRange d).map c).sum) := by
@@ -1950,11 +1978,13 @@ private theorem lcs_vecBody_aligned {d : ℕ} (f g : Fin d → List (Fin 7)) {c 
           (lcsAligned_append (h i) (lcsAligned_refl (List.replicate (lcsSepM d) 4))) ih
         rw [List.length_replicate] at hs
         rwa [show c i + lcsSepM d + (l.length * lcsSepM d + (l.map c).sum) =
-          (l.length + 1) * lcsSepM d + (c i + (l.map c).sum) by ring] at hs
+          (l.length + 1) * lcsSepM d + (c i + (l.map c).sum) by
+            rw [Nat.add_mul, Nat.one_mul]; omega] at hs
   have hg := lcsAligned_append (lcsAligned_refl (List.replicate (lcsSepM d) 4)) (gen (List.finRange d))
   rw [List.length_replicate, List.length_finRange] at hg
   rwa [show lcsSepM d + (d * lcsSepM d + ((List.finRange d).map c).sum) =
-    (d + 1) * lcsSepM d + ((List.finRange d).map c).sum by ring] at hg
+    (d + 1) * lcsSepM d + ((List.finRange d).map c).sum by
+      rw [Nat.add_mul, Nat.one_mul]; omega] at hg
 private theorem lcs_ulCoord_vlCoord (a b : Bool) :
     LcsAligned (lcsUlCoord a) (lcsVlCoord b) (if a && b then 1 else 2) := by
   cases a <;> cases b <;> dsimp [lcsUlCoord, lcsVlCoord]
@@ -1995,9 +2025,9 @@ private theorem ovToLCS_completeness {N d : ℕ} (hN : 1 ≤ N) (U V : Fin N →
   have hblocksT_len : blocksT.length = (N - 1) + N + (N - 1) := paddedBlocks_len N _ _
   let bPre := blocksT.take s; let bMid := (blocksT.drop s).take N; let bSuf := blocksT.drop (s + N)
   have hblocks_split : blocksT = bPre ++ bMid ++ bSuf := paddedBlocks_mid_split _ _ s
-  have hbPre_len : bPre.length = s := by simp [bPre, List.length_take, hblocksT_len]; omega
-  have hbMid_len : bMid.length = N := by simp [bMid, List.length_take, List.length_drop, hblocksT_len]; omega
-  have hbSuf_len : bSuf.length = (2 * N - 2) - s := by simp [bSuf, List.length_drop, hblocksT_len]; omega
+  have hbPre_len : bPre.length = s := by dsimp only [bPre]; rw [List.length_take, hblocksT_len]; omega
+  have hbMid_len : bMid.length = N := by dsimp only [bMid]; rw [List.length_take, List.length_drop, hblocksT_len]; omega
+  have hbSuf_len : bSuf.length = (2 * N - 2) - s := by dsimp only [bSuf]; rw [List.length_drop, hblocksT_len]; omega
   have hT_eq : T = (bPre.map fun b => F2 ++ b).flatten ++ bMid.foldr (fun b rest => F2 ++ b ++ rest) F2 ++
       (bSuf.map fun b => b ++ F2).flatten := by
     dsimp only [T, ovToLCSText]; change F2 ++ (blocksT.map fun b => b ++ F2).flatten = _
@@ -2028,19 +2058,20 @@ private theorem ovToLCS_completeness {N d : ℕ} (hN : 1 ≤ N) (U V : Fin N →
       dsimp only [blocksT]; rw [paddedBlocks_getElem]
       by_cases hj_eq : (⟨j, hjN⟩ : Fin N) = j₀
       · have hsj : s + j = (N - 1) + i₀.val := by have := congrArg Fin.val hj_eq; dsimp [s] at *; omega
-        have h1 : ¬ (s + j < N - 1) := by omega
         have h2 : s + j < (N - 1) + N := by have := i₀.isLt; omega
-        simp only [hj_eq, ↓reduceIte, h1, h2, ↓reduceDIte]
+        simp only [hj_eq, ↓reduceIte, show ¬ s + j < N - 1 by omega, h2, ↓reduceDIte]
         rw [show (⟨s + j - (N - 1), by omega⟩ : Fin N) = i₀ from Fin.ext (by dsimp; omega)]
         exact lcsGA_aligned_orth hij
-      · simp only [hj_eq, ↓reduceIte]; split_ifs <;>
-          first | exact lcsBlock_aligned_any (lcsZU d) _ | exact lcsBlock_aligned_any (lcsVgU _) _
+      · by_cases h1 : s + j < N - 1
+        · simp only [hj_eq, ↓reduceIte, h1]; exact lcsBlock_aligned_any (lcsZU d) _
+        · by_cases h2 : s + j < N - 1 + N
+          · simp only [hj_eq, ↓reduceIte, h1, h2, ↓reduceDIte]; exact lcsBlock_aligned_any (lcsVgU _) _
+          · simp only [hj_eq, ↓reduceIte, h1, h2, ↓reduceDIte]; exact lcsBlock_aligned_any (lcsZU d) _
   rw [hscores_sum, hbMid_len] at hmid_al
   have hall := lcsAligned_append (lcsAligned_append hpre_al hmid_al) hsuf_al
   rw [← hT_eq, ← hP_eq] at hall; refine ⟨_, ?_, hall⟩; dsimp only [F2]; rw [List.length_replicate]
-  rw [show s * lcsK2 N d + (N * lcsE1 d + 1 + (N + 1) * lcsK2 N d) + (2 * N - 2 - s) * lcsK2 N d =
-    (3 * N - 1) * lcsK2 N d + N * lcsE1 d + 1 from by
-      rw [show (3 * N - 1) * lcsK2 N d = (s + (N + 1) + (2 * N - 2 - s)) * lcsK2 N d by congr 1; omega]; ring]
+  rw [show (3 * N - 1) * lcsK2 N d = s * lcsK2 N d + (N + 1) * lcsK2 N d + (2 * N - 2 - s) * lcsK2 N d by
+    rw [← Nat.add_mul, ← Nat.add_mul]; congr 1; omega]; omega
 private theorem filter_take_drop_no_c {α : Type} (p : α → Bool) (F1 b F2 : List α) (a len : ℕ)
     (hF1 : ∀ x ∈ F1, p x = false) (hF2 : ∀ x ∈ F2, p x = false) (hb : ∀ x ∈ b, p x = true) :
     ∃ i k : ℕ, (((F1 ++ b ++ F2).drop a).take len).filter p = (b.drop i).take k := by
@@ -2077,26 +2108,26 @@ private theorem lcsSlice_cases {α : Type} [DecidableEq α] (c : α) (F2 : List 
       let y := ((bs.foldr (fun b rest => F2 ++ b ++ rest) F2).drop a).take len
       F2.length ≤ y.count c ∨
         (∃ b ∈ bs, ∃ i k : ℕ, y.filter (fun z => decide (z ≠ c)) = (b.drop i).take k) ∨
-        y.filter (fun z => decide (z ≠ c)) = []
-  | [], _, a, len => by
-      right; right; dsimp only [List.foldr_nil]
+        y.filter (fun z => decide (z ≠ c)) = [] := by
+  have hF2_c : F2.count c = F2.length := List.count_eq_length.mpr fun z hz => (hF2 z hz).symm
+  intro bs; induction bs with
+  | nil =>
+      intro _ _ _; right; right; dsimp only [List.foldr_nil]
       exact List.length_eq_zero_iff.mp (filter_length_eq_zero _ _ fun z hz => by
         simp only [decide_eq_false_iff_not, not_not]; exact hF2 z (List.mem_of_mem_drop (List.mem_of_mem_take hz)))
-  | b :: bs, hbs, a, len => by
-      intro y; have hb_no : ∀ z ∈ b, z ≠ c := hbs b List.mem_cons_self
+  | cons b bs ih =>
+      intro hbs a len y; have hb_no := hbs b List.mem_cons_self
       let rest := bs.foldr (fun b' r => F2 ++ b' ++ r) F2
       have hT : (b :: bs).foldr (fun b' r => F2 ++ b' ++ r) F2 = F2 ++ b ++ rest := rfl
-      have hrest_pre : ∃ rtail, rest = F2 ++ rtail := by
+      obtain ⟨rtail, hrt⟩ : ∃ rtail, rest = F2 ++ rtail := by
         cases bs with
         | nil => exact ⟨[], by simp [rest]⟩
-        | cons b' bs' =>
-            exact ⟨b' ++ bs'.foldr (fun b'' r => F2 ++ b'' ++ r) F2, by simp [rest, List.append_assoc]⟩
-      obtain ⟨rtail, hrt⟩ := hrest_pre
+        | cons b' bs' => exact ⟨b' ++ bs'.foldr (fun b'' r => F2 ++ b'' ++ r) F2, by simp [rest, List.append_assoc]⟩
       by_cases ha_r : F2.length + b.length ≤ a
       · have hy_eq : y = (rest.drop (a - (F2.length + b.length))).take len := by
           dsimp only [y]; rw [hT, List.drop_append,
             List.drop_eq_nil_of_le (by simpa [List.length_append] using ha_r), List.nil_append, List.length_append]
-        rcases lcsSlice_cases c F2 hF2 bs (fun b' hb' => hbs b' (List.mem_cons_of_mem _ hb'))
+        rcases ih (fun b' hb' => hbs b' (List.mem_cons_of_mem _ hb'))
             (a - (F2.length + b.length)) len with hbig | ⟨b', hb', i, k, hsub⟩ | hempty
         · exact Or.inl (hy_eq ▸ hbig)
         · exact Or.inr (Or.inl ⟨b', List.mem_cons_of_mem _ hb', i, k, hy_eq ▸ hsub⟩)
@@ -2109,12 +2140,7 @@ private theorem lcsSlice_cases {α : Type} [DecidableEq α] (c : α) (F2 : List 
           obtain ⟨i, k, hk⟩ := filter_take_drop_no_c (fun z => decide (z ≠ c)) F2 b F2 a len
             (fun z hz => by simp [hF2 z hz]) (fun z hz => by simp [hF2 z hz]) (fun z hz => by simp [hb_no z hz])
           exact Or.inr (Or.inl ⟨b, List.mem_cons_self, i, k, hy_eq ▸ hk⟩)
-        · left
-          have hF2_c : F2.count c = F2.length := by
-            clear * - hF2; induction F2 with
-            | nil => simp
-            | cons x l ih => simp [hF2 x List.mem_cons_self, ih fun z hz => hF2 z (List.mem_cons_of_mem _ hz)]
-          set A := (F2 ++ b).drop a
+        · left; set A := (F2 ++ b).drop a
           have hA_len : A.length = F2.length + b.length - a := by simp [A, List.length_drop, List.length_append]
           have hy_eq : y = A ++ F2 ++ rtail.take (len - A.length - F2.length) := by
             dsimp only [y]; rw [hT, hrt, List.drop_append_of_le_length (by simp [List.length_append]; omega),
@@ -2149,14 +2175,15 @@ private theorem lcsAligned_split_4_non4 {xs ys : List (Fin 7)} {m : ℕ}
       have ha2 : a ≠ 2 := hy2 a List.mem_cons_self; have ha356 := hx356 a List.mem_cons_self
       by_cases ha4 : a = 4
       · subst ha4; simp; omega
-      · have h01 : (decide (a = 0) || decide (a = 1)) = true := by revert ha2 ha356 ha4; fin_cases a <;> decide
+      · have h01 : (decide (a = 0) || decide (a = 1)) = true :=
+          (by decide : ∀ z : Fin 7, z ≠ 2 → (z ≠ 3 ∧ z ≠ 5 ∧ z ≠ 6) → z ≠ 4 →
+            (decide (z = 0) || decide (z = 1)) = true) a ha2 ha356 ha4
         simp [ha4, h01]; omega
   | @skipL a _ _ _ _ ih =>
       have := ih hy2 fun x hx => hx356 x (List.mem_cons_of_mem _ hx); by_cases ha4 : a = 4 <;> simp [ha4] <;> omega
   | @skipR b _ _ _ _ ih =>
       have := ih (fun y hy => hy2 y (List.mem_cons_of_mem _ hy)) hx356
-      by_cases hb4 : b = 4
-      · subst hb4; simp; omega
+      by_cases hb4 : b = 4; · subst hb4; simp; omega
       · simp only [List.count_cons_of_ne hb4, List.filter_cons]; split_ifs <;> simp <;> omega
 private theorem lcs_nonorth_body_upper {d : ℕ} (u v : Fin d → Bool) (c₀ : Fin d) (hu0 : u c₀ = true)
     (hv0 : v c₀ = true) (m : ℕ)
@@ -2236,8 +2263,8 @@ private theorem lcs_nonorth_body_upper {d : ℕ} (u v : Fin d → Bool) (c₀ : 
     rw [← h1, List.count_append] at hc; omega
   have huR_len : uSuf.length ≤ uR.length := by
     by_contra hlt'
-    obtain ⟨s, hs⟩ : ∃ s, uSuf = 4 :: s := ⟨_, by
-      dsimp only [uSuf]; rw [show M = (M - 1) + 1 by omega, List.replicate_succ]; rfl⟩
+    obtain ⟨s, hs⟩ : ∃ s, uSuf = 4 :: s :=
+      ⟨_, by dsimp only [uSuf]; rw [show M = (M - 1) + 1 by omega, List.replicate_succ]; rfl⟩
     have hsplit_R : uSuf = uSuf.take (uSuf.length - uR.length) ++ uR := by
       have h1 := congrArg (List.drop (uL.length + uMid.length)) (hu_all.symm.trans hu_split)
       rw [List.drop_left' (by simp), List.drop_append, List.drop_eq_nil_of_le (by simp; omega), List.nil_append,
@@ -2266,56 +2293,52 @@ private theorem lcs_block_upper {N d : ℕ} (U V : Fin N → Fin d → Bool) (hn
     rcases List.mem_append.mp hz with h' | h'; exact hvgBody_no2 z h'; rw [List.mem_singleton.mp h']; decide
   have hvgBody_count : ((lcsVecBody d fun c => lcsVlCoord (V j c)).filter p014).length = lcsE1 d := by
     have h4f : ∀ l : List (Fin 7), (l.filter fun z => decide (z = (4 : Fin 7))).length = l.count 4 := fun l => by
-      induction l with
-      | nil => simp
-      | cons _ _ ih => simp only [List.filter_cons, List.count_cons]; split_ifs <;> simp_all
+      induction l with | nil => rfl | cons a _ ih => by_cases ha : a = 4 <;> simp [ha, ih]
     dsimp only [lcsVecBody, sepVecBody, lcsE1]
     rw [List.filter_congr (fun z _ =>
-        show p014 z = (p01 z || decide (z = (4 : Fin 7))) by dsimp [p014, p01]; fin_cases z <;> decide),
-      filter_or_disjoint_length p01 (fun z => decide (z = (4 : Fin 7))) (fun z => by fin_cases z <;> decide),
+        (by decide : ∀ w : Fin 7, decide (w = 0 || w = 1 || w = 4) =
+          (decide (w = 0) || decide (w = 1) || decide (w = 4))) z),
+      filter_or_disjoint_length p01 _
+        (by decide : ∀ z : Fin 7, !((decide (z = 0) || decide (z = 1)) && decide (z = 4)) = true),
       h4f, sepMap_count_sep 4 (lcsSepM d) d _ (fun c => by cases V j c <;> decide),
       sepMap_filter_eq 4 (lcsSepM d) d _ p01 (by decide) 2 (fun c => by cases V j c <;> decide)]; omega
   have hvgV_count : ((lcsVgV (V j)).filter p014).length = lcsE1 d := by
-    simpa [lcsVgV, List.filter_append, p014,
-      show (([5] : List (Fin 7)).filter fun z => decide (z = 0 || z = 1 || z = 4)).length = 0 from by decide]
+    simpa [lcsVgV, List.filter_append, p014, show (([5] : List (Fin 7)).filter p014).length = 0 from by decide]
       using hvgBody_count
   have hZ36 : ∀ z ∈ lcsZU d, z ≠ 3 ∧ z ≠ (6 : Fin 7) :=
     lcsVecBody_mem_imp _ ⟨by decide, by decide⟩ fun _ z hc => ⟨(lcsZlCoord_bound z hc).1, (lcsZlCoord_bound z hc).2.2⟩
   have hb_no36 : ∀ z ∈ bT, z ≠ 3 ∧ z ≠ (6 : Fin 7) := fun z hz => by
     rcases mem_paddedBlocks hbT with rfl | ⟨i0, rfl⟩
     · rcases List.mem_append.mp hz with h | h <;> exact hZ36 z h
-    · have hU36 : ∀ w ∈ lcsVgU (U i0), w ≠ 3 ∧ w ≠ (6 : Fin 7) := fun w hw => by
-        rcases List.mem_append.mp hw with h | h
-        · exact (lcsVecBody_mem_imp _ ⟨by decide, by decide⟩
-            (fun _ q hc => ⟨(lcsUlCoord_bound _ q hc).1, (lcsUlCoord_bound _ q hc).2.2⟩) :
-            ∀ q ∈ lcsVecBody d fun c => lcsUlCoord (U i0 c), q ≠ 3 ∧ q ≠ 6) w h
-        · rw [List.mem_singleton.mp h]; exact ⟨by decide, by decide⟩
-      rcases List.mem_append.mp hz with h | h; exact hU36 z h; exact hZ36 z h
+    · rcases List.mem_append.mp hz with h | h; swap; exact hZ36 z h
+      rcases List.mem_append.mp h with h1 | h2
+      · exact lcsVecBody_mem_imp _ (P := fun q => q ≠ 3 ∧ q ≠ 6) ⟨by decide, by decide⟩
+          (fun _ q hc => ⟨(lcsUlCoord_bound _ q hc).1, (lcsUlCoord_bound _ q hc).2.2⟩) z h1
+      · rw [List.mem_singleton.mp h2]; exact ⟨by decide, by decide⟩
   have hno5_bd : ∀ {w ys : List (Fin 7)} {m' : ℕ}, (∀ z ∈ w, z ∈ bT ∧ z ≠ 5) → (∀ z ∈ ys, z ≠ 2) →
       (ys.filter p014).length = lcsE1 d → LcsAligned w ys m' → m' ≤ lcsE1 d := fun {w} {ys} {_} hw hy2 hyf hal => by
-    have h2 := lcsAligned_drop_filter_left 2 hy2 hal
-    have h014 : ∀ z ∈ w.filter fun z => decide (z ≠ 2), p014 z = true := fun z hz => by
+    refine (lcsAligned_filter_le p014 (fun z hz => by
       simp only [List.mem_filter, decide_eq_true_eq] at hz
-      have ⟨_, _⟩ := hb_no36 z (hw z hz.1).1; have _ := (hw z hz.1).2; fin_cases z <;> simp_all [p014]
-    exact (lcsAligned_filter_le p014 h014 h2).trans_eq hyf
+      exact (by decide : ∀ z : Fin 7, z ≠ 2 → z ≠ 3 ∧ z ≠ 6 → z ≠ 5 →
+        decide (z = 0 || z = 1 || z = 4) = true) z hz.2 (hb_no36 z (hw z hz.1).1) (hw z hz.1).2)
+      (lcsAligned_drop_filter_left 2 hy2 hal)).trans_eq hyf
   by_cases h5 : 5 ∈ (bT.drop i).take k
   · rcases mem_paddedBlocks hbT with rfl | ⟨i0, rfl⟩
     · exact absurd ((lcsGD_no56 d 5 (List.mem_of_mem_drop (List.mem_of_mem_take h5))).1 rfl) (by decide)
     · dsimp only [lcsGBv, lcsVgV] at h; obtain ⟨xsL, xsR, mL, mR, hxs_eq, hm_eq, hL, hR⟩ := lcsAligned_append_right h
       by_cases hmR0 : mR = 0
-      · have hmL_no5 := lcsAligned_drop_filter_left 5
-          (lcsVecBody_mem_imp _ (by decide) fun _ z hc => (lcsVlCoord_bound _ z hc).2.1) hL
-        have hmL_bd := hno5_bd (fun z hz => by
+      · have hmL_bd := hno5_bd (fun z hz => by
           simp only [List.mem_filter, decide_eq_true_eq] at hz
           exact ⟨List.mem_of_mem_drop (List.mem_of_mem_take (hxs_eq ▸ List.mem_append.mpr (Or.inl hz.1))), hz.2⟩)
-          hvgBody_no2 hvgBody_count hmL_no5
+          hvgBody_no2 hvgBody_count (lcsAligned_drop_filter_left 5
+            (lcsVecBody_mem_imp _ (by decide) fun _ z hc => (lcsVlCoord_bound _ z hc).2.1) hL)
         omega
       · have hmR_le := (lcsAligned_le_length hR).2; have hmR1 : mR = 1 := by simp at hmR_le; omega
         have h5_R : (5 : Fin 7) ∈ xsR := by
           by_contra hno5; have hbad := lcsAligned_filter_le (fun z => decide (z ≠ (5 : Fin 7)))
             (fun z hz => by simp only [decide_eq_true_eq]; exact fun heq => hno5 (heq ▸ hz)) (hmR1 ▸ hR)
           simp at hbad
-        let uBody := lcsVecBody d fun c => lcsUlCoord (U i0 c)
+        set uBody := lcsVecBody d fun c => lcsUlCoord (U i0 c)
         obtain ⟨c0, hu0, hv0⟩ := exists_true_pair_of_not_orth hno i0 j
         have hGA_eq : lcsGA (U i0) = uBody ++ ([5] ++ lcsZU d) := by simp [lcsGA, lcsVgU, uBody, List.append_assoc]
         have hixs_le : i + xsL.length ≤ uBody.length := by
@@ -2328,12 +2351,10 @@ private theorem lcs_block_upper {N d : ℕ} (U V : Fin N → Fin d → Bool) (hn
             List.drop_eq_nil_of_le (by simp [List.length_append]; omega), List.nil_append] at hm
           exact (lcsGD_no56 d 5 (by simp [lcsGD, List.mem_of_mem_drop hm])).1 rfl
         have hxsL_sub : xsL = (uBody.drop i).take xsL.length := by
-          have hlen_k : xsL.length ≤ k := by
-            have := congrArg List.length hxs_eq; rw [List.length_append, List.length_take] at this; omega
+          have hlen_k : xsL.length ≤ k := by have := congrArg List.length hxs_eq; simp at this; omega
           have h1 := congrArg (List.take xsL.length) hxs_eq
-          rw [List.take_left, List.take_take, Nat.min_eq_left hlen_k, hGA_eq,
-            List.drop_append_of_le_length (by omega), List.take_append_of_le_length (by rw [List.length_drop]; omega)]
-            at h1; exact h1.symm
+          rw [List.take_left, List.take_take, Nat.min_eq_left hlen_k, hGA_eq, List.drop_append_of_le_length (by omega),
+            List.take_append_of_le_length (by rw [List.length_drop]; omega)] at h1; exact h1.symm
         have hmL_bd := lcs_nonorth_body_upper (U i0) (V j) c0 hu0 hv0 mL (lcsAligned_skipL_slice (hxsL_sub ▸ hL))
         omega
   · exact hno5_bd (fun z hz => ⟨List.mem_of_mem_drop (List.mem_of_mem_take hz), fun heq => h5 (heq ▸ hz)⟩)
@@ -2344,35 +2365,35 @@ private theorem lcsAligned_foldr_upper {N d : ℕ} (U V : Fin N → Fin d → Bo
       (paddedBlocks N (lcsGD d) (fun i => lcsGA (U i))).foldr (fun b rest => F2 ++ b ++ rest) F2) :
     ∀ bs : List (List (Fin 7)), (∀ b ∈ bs, ∃ j : Fin N, b = lcsGBv (V j)) →
       ∀ (a m : ℕ) (x : List (Fin 7)), x = ((ovToLCSText U).drop a).take x.length →
-        LcsAligned x (bs.foldr (fun b rest => F2 ++ b ++ rest) F2) m → m ≤ x.count 6 + bs.length * lcsE1 d
-  | [], _, _, m, x, _, h => by
-      have hno_non6 : (F2.filter fun z => decide (z ≠ (6 : Fin 7))).length = 0 :=
-        filter_length_eq_zero _ _ fun z hz => by rw [hF2_eq] at hz; simp [(List.mem_replicate.mp hz).2]
-      have hle := lcsAligned_count_upper (6 : Fin 7) (by simpa only [List.foldr_nil] using h)
+        LcsAligned x (bs.foldr (fun b rest => F2 ++ b ++ rest) F2) m → m ≤ x.count 6 + bs.length * lcsE1 d := by
+  have hT_no6 : ∀ b' ∈ paddedBlocks N (lcsGD d) (fun i => lcsGA (U i)), ∀ z ∈ b', z ≠ (6 : Fin 7) :=
+    fun b' hb' z hz => by
+      rcases mem_paddedBlocks hb' with rfl | ⟨i, rfl⟩; exact (lcsGD_no56 d z hz).2; exact lcsGA_no6 (U i) z hz
+  have hF2_6 : ∀ z ∈ F2, z = (6 : Fin 7) := fun z hz => by rw [hF2_eq] at hz; exact (List.mem_replicate.mp hz).2
+  have hno_non6 : (F2.filter fun z => decide (z ≠ (6 : Fin 7))).length = 0 :=
+    filter_length_eq_zero _ _ fun z hz => by simp [hF2_6 z hz]
+  intro bs; induction bs with
+  | nil =>
+      intro _ _ m x _ h; have hle := lcsAligned_count_upper (6 : Fin 7) (by simpa only [List.foldr_nil] using h)
       rw [hno_non6, Nat.add_zero] at hle; exact hle.trans (by simp)
-  | b :: bs, hbs, a, m, x, hx_slice, h => by
-      rw [List.foldr_cons, List.append_assoc] at h
+  | cons b bs ih =>
+      intro hbs a m x hx_slice h; rw [List.foldr_cons, List.append_assoc] at h
       obtain ⟨u0, x1, m0, m1, hux, hm_eq, hu0, hx1⟩ := lcsAligned_append_right h
       obtain ⟨y0, xrest, my, mr, hyxr, hm1_eq, hy0, hrest⟩ := lcsAligned_append_right hx1
-      have hT_no6 : ∀ b' ∈ paddedBlocks N (lcsGD d) (fun i => lcsGA (U i)), ∀ z ∈ b', z ≠ (6 : Fin 7) :=
-        fun b' hb' z hz => by
-          rcases mem_paddedBlocks hb' with rfl | ⟨i, rfl⟩; exact (lcsGD_no56 d z hz).2; exact lcsGA_no6 (U i) z hz
-      have hF2_6 : ∀ z ∈ F2, z = (6 : Fin 7) := fun z hz => by rw [hF2_eq] at hz; exact (List.mem_replicate.mp hz).2
       have hlen_sum : u0.length + y0.length + xrest.length = x.length := by
         rw [hux, hyxr, List.length_append, List.length_append]; omega
       have hxrest_slice : xrest = ((ovToLCSText U).drop (a + u0.length + y0.length)).take xrest.length := by
         have h1 := congrArg (fun l => (l.drop (u0.length + y0.length)).take xrest.length) hx_slice
-        rw [hux, hyxr, ← List.append_assoc, List.drop_left' (by simp [List.length_append]), List.take_length,
-          List.drop_take, List.take_take, List.drop_drop,
+        rw [hux, hyxr, ← List.append_assoc, List.drop_left' (by simp), List.take_length, List.drop_take,
+          List.take_take, List.drop_drop,
           show min xrest.length ((u0 ++ y0 ++ xrest).length - (u0.length + y0.length)) = xrest.length by
             simp [List.length_append]; omega,
           show a + (u0.length + y0.length) = a + u0.length + y0.length by omega] at h1
         exact h1
-      have hih := lcsAligned_foldr_upper U V hno F2 hF2_eq hT_eq bs (fun b' hb' => hbs b' (List.mem_cons_of_mem _ hb'))
+      have hih := ih (fun b' hb' => hbs b' (List.mem_cons_of_mem _ hb'))
         (a + u0.length + y0.length) mr xrest hxrest_slice hrest
       have hm0_le : m0 ≤ u0.count 6 := by
-        have h0 := lcsAligned_count_upper (6 : Fin 7) hu0
-        rw [filter_length_eq_zero _ _ (fun z hz => by simp [hF2_6 z hz]), Nat.add_zero] at h0
+        have h0 := lcsAligned_count_upper (6 : Fin 7) hu0; rw [hno_non6, Nat.add_zero] at h0
         exact h0.trans (min_le_left _ _)
       have hy0_slice : y0 = ((ovToLCSText U).drop (a + u0.length)).take y0.length := by
         have h1 := congrArg (fun l => (l.drop u0.length).take y0.length) hx_slice
@@ -2391,10 +2412,10 @@ private theorem lcsAligned_foldr_upper {N d : ℕ} (U V : Fin N → Fin d → Bo
               List.length_replicate, lcsVecBody_len d (fun c => lcsVlCoord (V j c)) fun c => by cases V j c <;> rfl]
             dsimp [lcsK2]; omega
           have := (lcsAligned_le_length hy0).2; omega
-        · rw [← hy0_slice] at hsub; have hf := lcsAligned_drop_filter_left (6 : Fin 7) (lcsGBv_no6 (V j)) hy0
-          rw [hsub] at hf; exact (lcs_block_upper U V hno hbT j i k my hf).trans (Nat.le_add_left _ _)
-        · rw [← hy0_slice] at hempty; have hf := lcsAligned_drop_filter_left (6 : Fin 7) (lcsGBv_no6 (V j)) hy0
-          rw [hempty] at hf; have := (lcsAligned_le_length hf).1; simp at this; omega
+        · have hf := lcsAligned_drop_filter_left (6 : Fin 7) (lcsGBv_no6 (V j)) hy0
+          rw [hy0_slice, hsub] at hf; exact (lcs_block_upper U V hno hbT j i k my hf).trans (Nat.le_add_left _ _)
+        · have hf := lcsAligned_drop_filter_left (6 : Fin 7) (lcsGBv_no6 (V j)) hy0
+          rw [hy0_slice, hempty] at hf; have := (lcsAligned_le_length hf).1; simp at this; omega
       have hc6 : x.count 6 = u0.count 6 + y0.count 6 + xrest.count 6 := by
         rw [hux, hyxr, List.count_append, List.count_append, Nat.add_assoc]
       simp only [List.length_cons, Nat.succ_mul]; omega
@@ -2442,38 +2463,54 @@ private theorem ovToLCS_param_le (x : ovProblem.Inst) :
   by_cases hN : 1 ≤ N
   · simp only [hN, ↓reduceIte]; set F2 := List.replicate (lcsK2 N d) (6 : Fin 7)
     have hd1 : 1 ≤ (d + 1) ^ 2 := Nat.one_le_pow 2 (d + 1) (by omega)
-    have hBL : lcsBodyLen d ≤ 8 * (d + 1) ^ 2 := by dsimp [lcsBodyLen, lcsSepM]; nlinarith
-    have hK2 : lcsK2 N d ≤ 68 * (d + 1) ^ 2 := by dsimp [lcsK2]; nlinarith
+    have hdp1 : d + 1 ≤ (d + 1) ^ 2 := Nat.le_self_pow (by omega) _
+    have hBL_mul : d * (4 + lcsSepM d) ≤ 6 * (d + 1) ^ 2 :=
+      (Nat.mul_le_mul (by omega : d ≤ d + 1) (by dsimp [lcsSepM]; omega : 4 + lcsSepM d ≤ 6 * (d + 1))).trans_eq
+        (by rw [Nat.pow_two]; ac_rfl)
+    have hBL : lcsBodyLen d ≤ 8 * (d + 1) ^ 2 := by dsimp [lcsBodyLen, lcsSepM] at *; omega
+    have hK2 : lcsK2 N d ≤ 68 * (d + 1) ^ 2 := by dsimp [lcsK2]; omega
     have hZ_len : (lcsZU d).length = lcsBodyLen d := lcsVecBody_len _ _ fun _ => rfl
     have hGA_len : ∀ i, (lcsGA (U i)).length = 2 * lcsBodyLen d + 1 := fun i => by
       simp only [lcsGA, lcsVgU, List.length_append, List.length_cons, List.length_nil]
       rw [lcsVecBody_len _ _ (fun c => by cases U i c <;> rfl), hZ_len]; omega
     let blocksT := paddedBlocks N (lcsGD d) (fun i => lcsGA (U i))
-    have hbT : (blocksT.map fun b => b ++ F2).flatten.length ≤ (3 * N) * (17 * (d + 1) ^ 2 + 68 * (d + 1) ^ 2) := by
+    have hF2l : F2.length = lcsK2 N d := List.length_replicate
+    have hnd : 1 ≤ (N + 1) * (d + 1) ^ 2 := Nat.mul_pos (Nat.succ_pos _) hd1
+    have hbT : (blocksT.map fun b => b ++ F2).flatten.length ≤ 255 * ((N + 1) * (d + 1) ^ 2) := by
       have hl : blocksT.length ≤ 3 * N := by rw [paddedBlocks_len]; omega
       have h1 := blocks_interleave_len_le blocksT F2 (17 * (d + 1) ^ 2) fun b hb => by
-        rcases mem_paddedBlocks hb with rfl | ⟨i, rfl⟩; simp only [lcsGD, List.length_append, hZ_len]; omega
-        rw [hGA_len i]; omega
-      rw [show F2.length = lcsK2 N d by simp [F2]] at h1; exact h1.trans (Nat.mul_le_mul hl (Nat.add_le_add_left hK2 _))
-    have hT_le : (ovToLCSText U).length ≤ 500 * (N + 1) * (d + 1) ^ 2 := by
-      dsimp only [ovToLCSText]; rw [List.length_append, List.length_replicate]; nlinarith [hK2, hbT, hd1]
+        rcases mem_paddedBlocks hb with rfl | ⟨i, rfl⟩
+        · simp only [lcsGD, List.length_append, hZ_len]; omega
+        · rw [hGA_len i]; omega
+      rw [hF2l] at h1
+      have h2 := h1.trans (Nat.mul_le_mul (by omega : blocksT.length ≤ 3 * (N + 1))
+        (by omega : 17 * (d + 1) ^ 2 + lcsK2 N d ≤ 85 * (d + 1) ^ 2))
+      rwa [Nat.mul_assoc 3, Nat.mul_left_comm (N + 1) 85, ← Nat.mul_assoc 3 85] at h2
+    have hK2' : lcsK2 N d ≤ 68 * ((N + 1) * (d + 1) ^ 2) :=
+      hK2.trans (Nat.mul_le_mul_left 68 (Nat.le_mul_of_pos_left _ (Nat.succ_pos N)))
+    have hT_le : (ovToLCSText U).length ≤ 500 * ((N + 1) * (d + 1) ^ 2) := by
+      dsimp only [ovToLCSText]; rw [List.length_append, List.length_replicate]; dsimp only [blocksT, F2] at hbT; omega
     have hbP : (((List.finRange N).map fun j => lcsGBv (V j)).map fun b => b ++ F2).flatten.length ≤
-        N * (9 * (d + 1) ^ 2 + 68 * (d + 1) ^ 2) := by
+        77 * ((N + 1) * (d + 1) ^ 2) := by
       have h1 := blocks_interleave_len_le ((List.finRange N).map fun j => lcsGBv (V j)) F2 (9 * (d + 1) ^ 2)
         fun b hb => by
           rcases (by simpa [List.mem_map] using hb : ∃ j, lcsGBv (V j) = b) with ⟨j, rfl⟩
           simp only [lcsGBv, lcsVgV, List.length_append, List.length_cons, List.length_nil]
           rw [lcsVecBody_len _ _ fun c => by cases V j c <;> rfl]; omega
-      rw [show ((List.finRange N).map fun j => lcsGBv (V j)).length = N by simp,
-        show F2.length = lcsK2 N d by simp [F2]] at h1
-      exact h1.trans (Nat.mul_le_mul_left N (Nat.add_le_add_left hK2 _))
-    have hP_le : (ovToLCSPat V).length ≤ 500 * (N + 1) * (d + 1) ^ 2 := by
+      rw [List.length_map, List.length_finRange, hF2l] at h1
+      have h2 := h1.trans (Nat.mul_le_mul (by omega : N ≤ N + 1)
+        (by omega : 9 * (d + 1) ^ 2 + lcsK2 N d ≤ 77 * (d + 1) ^ 2))
+      rwa [Nat.mul_left_comm (N + 1) 77] at h2
+    have hP_le : (ovToLCSPat V).length ≤ 500 * ((N + 1) * (d + 1) ^ 2) := by
       dsimp only [ovToLCSPat]; simp only [List.length_append, List.length_replicate]
-      have hup : (2 * N - 2) * lcsK2 N d ≤ 2 * N * (68 * (d + 1) ^ 2) := Nat.mul_le_mul (by omega) hK2
-      nlinarith [hbP, hK2, hup, hd1]
-    have hnd : 1 ≤ (N + 1) * (d + 1) ^ 2 := Nat.mul_pos (Nat.succ_pos _) hd1; have hmx := max_le hT_le hP_le; nlinarith
+      have hup : (2 * N - 2) * lcsK2 N d ≤ 136 * ((N + 1) * (d + 1) ^ 2) := by
+        have h1 := Nat.mul_le_mul (by omega : 2 * N - 2 ≤ 2 * (N + 1)) hK2
+        rwa [Nat.mul_assoc 2, Nat.mul_left_comm (N + 1) 68, ← Nat.mul_assoc 2 68] at h1
+      dsimp only [F2] at hbP; omega
+    have hmx := max_le hT_le hP_le; rw [Nat.mul_assoc 1000]; omega
   · simp only [hN, ↓reduceIte, List.length_nil, max_self]
-    have hnd : 1 ≤ (N + 1) * (d + 1) ^ 2 := Nat.mul_pos (Nat.succ_pos _) (Nat.pow_pos (Nat.succ_pos _)); nlinarith
+    have hnd : 1 ≤ (N + 1) * (d + 1) ^ 2 := Nat.mul_pos (Nat.succ_pos _) (Nat.pow_pos (Nat.succ_pos _))
+    rw [Nat.mul_assoc 1000]; omega
 /-- **`SETH` Implies `LCS` Has No Strongly Subquadratic Algorithm (`lcs_not_subquadratic_of_seth`, `ABW '15`):** -/
 theorem lcs_not_subquadratic_of_seth (M : TimeModel) (hSETH : SETH M)
     (hKsatOV : ∀ k : ℕ, ∃ (U : (kSAT k).Inst → ℕ) (Ku cu : ℕ),
@@ -2540,12 +2577,11 @@ theorem abwGrammar_ruleCount : abwGrammar.ruleCount = 147 := by
     simp only [CNFGrammar.terminalRules, abwGrammar, Finset.mem_filter, Finset.mem_univ, true_and, decide_eq_true_eq,
       Finset.mem_biUnion, Finset.mem_image, List.mem_toFinset]
     exact ⟨fun h => ⟨A, t, h, rfl⟩, by rintro ⟨_, _, h, he⟩; cases he; exact h⟩
-  have hcard_pair : ∀ {α β : Type} [DecidableEq α] [DecidableEq β] (A : α) (s : Finset β),
+  have hcard : ∀ {α β : Type} [DecidableEq α] [DecidableEq β] (A : α) (s : Finset β),
       (s.image fun x => (A, x)).card = s.card :=
     fun A s => Finset.card_image_of_injective s fun _ _ h => (Prod.mk.inj h).2
   rw [CNFGrammar.ruleCount, hbin, hterm, Finset.card_biUnion, Finset.card_biUnion]
-  · simp only [hcard_pair]
-    rw [show (∑ A : Fin 69, (abwBinTargets A).toFinset.card) = 95 by decide,
+  · simp only [hcard]; rw [show (∑ A : Fin 69, (abwBinTargets A).toFinset.card) = 95 by decide,
       show (∑ A : Fin 69, (abwTermTargets A).toFinset.card) = 52 by decide]
   all_goals
     intro A _ B _ hne; refine Finset.disjoint_left.mpr fun r hA hB => ?_; simp only [Finset.mem_image] at hA hB
@@ -2583,7 +2619,11 @@ instance (n r : ℕ) (G : Fin n → Fin n → Bool) (A B C : List (Fin r → Fin
   inferInstanceAs (Decidable (∃ a ∈ A, ∃ b ∈ B, ∃ c ∈ C,
     ∀ i j k : Fin r, G (a i) (b j) = true ∧ G (b j) (c k) = true ∧ G (c k) (a i) = true))
 private theorem abwT_term_eq (t s : Fin 16) : abwGrammar.terminal (fin69 (t.val + 1)) s = decide (s = t) := by
-  fin_cases t <;> fin_cases s <;> decide
+  have hlt : t.val + 1 < 69 := by omega
+  have hm : (fin69 (t.val + 1)).val = t.val + 1 := Nat.mod_eq_of_lt hlt
+  simp only [abwGrammar, abwTermTargets, show 1 ≤ (fin69 (t.val + 1)).val by omega,
+    show (fin69 (t.val + 1)).val ≤ 16 by omega, and_self, ↓reduceDIte, List.mem_singleton]
+  exact congrArg (fun x => decide (s = x)) (Fin.ext (by dsimp only; rw [Nat.mod_eq_of_lt hlt]; omega))
 private theorem abwT_term (t : Fin 16) : Derives abwGrammar (fin69 (t.val + 1)) [t] :=
   .term (by rw [abwT_term_eq, decide_eq_true_eq])
 private theorem abwT_eq_singleton {A : Fin 69} {w : List (Fin 16)} (h1 : 1 ≤ A.val) (h2 : A.val ≤ 16)
@@ -2600,7 +2640,7 @@ private theorem abwT_val_eq {t : Fin 16} {A : Fin 69} (hA : A = fin69 (t.val + 1
   subst hA; have ht := t.isLt; have hlt : t.val + 1 < 69 := by omega
   rw [abwT_eq_singleton (by dsimp [fin69]; rw [Nat.mod_eq_of_lt hlt]; omega)
     (by dsimp [fin69]; rw [Nat.mod_eq_of_lt hlt]; omega) h]
-  congr 1; apply Fin.ext; simp [Nat.mod_eq_of_lt hlt]
+  congr 1; exact Fin.ext (by simp [Nat.mod_eq_of_lt hlt])
 private theorem abw_bin1 {A B C : Fin 69} (hT : abwTermTargets A = []) (hB : abwBinTargets A = [(B, C)])
     {w : List (Fin 16)} (hD : Derives abwGrammar A w) :
     ∃ u v, Derives abwGrammar B u ∧ Derives abwGrammar C v ∧ w = u ++ v := by
@@ -2608,100 +2648,90 @@ private theorem abw_bin1 {A B C : Fin 69} (hT : abwTermTargets A = []) (hB : abw
   | term ht => simp [abwGrammar, hT] at ht
   | @bin _ B' C' u v hb hu hv =>
       have hm : (B', C') ∈ [(B, C)] := by simpa [abwGrammar, hB] using hb
-      simp only [List.mem_singleton, Prod.mk.injEq] at hm; rcases hm with ⟨rfl, rfl⟩; exact ⟨u, v, hu, hv, rfl⟩
+      rcases List.mem_singleton.mp hm with h; obtain ⟨rfl, rfl⟩ := Prod.mk.inj h; exact ⟨u, v, hu, hv, rfl⟩
 private theorem abw_delimL {A R : Fin 69} {d : Fin 16} (hT : abwTermTargets A = [d])
     (hB : abwBinTargets A = [(fin69 (d.val + 1), R)]) {u : List (Fin 16)} (hu : Derives abwGrammar A u) :
     ∃ p, u = [d] ++ p := by
   cases hu with
-  | term ht =>
-      simp only [abwGrammar, hT, List.mem_singleton, decide_eq_true_eq] at ht; exact ⟨[], by simp [ht]⟩
+  | term ht => simp only [abwGrammar, hT, List.mem_singleton, decide_eq_true_eq] at ht; exact ⟨[], by simp [ht]⟩
   | @bin _ B C _ _ hb hu' _ =>
       have hm : (B, C) ∈ [(fin69 (d.val + 1), R)] := by simpa [abwGrammar, hB] using hb
-      simp only [List.mem_singleton, Prod.mk.injEq] at hm; rcases hm with ⟨rfl, rfl⟩
-      obtain rfl := abwT_val_eq rfl hu'; exact ⟨_, rfl⟩
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (List.mem_singleton.mp hm); obtain rfl := abwT_val_eq rfl hu'; exact ⟨_, rfl⟩
 private theorem abw_delimR {A L : Fin 69} {d : Fin 16} (hT : abwTermTargets A = [d])
     (hB : abwBinTargets A = [(L, fin69 (d.val + 1))]) {v : List (Fin 16)} (hv : Derives abwGrammar A v) :
     ∃ q, v = q ++ [d] := by
   cases hv with
-  | term ht =>
-      simp only [abwGrammar, hT, List.mem_singleton, decide_eq_true_eq] at ht; exact ⟨[], by simp [ht]⟩
+  | term ht => simp only [abwGrammar, hT, List.mem_singleton, decide_eq_true_eq] at ht; exact ⟨[], by simp [ht]⟩
   | @bin _ B C _ _ hb _ hv' =>
       have hm : (B, C) ∈ [(L, fin69 (d.val + 1))] := by simpa [abwGrammar, hB] using hb
-      simp only [List.mem_singleton, Prod.mk.injEq] at hm; rcases hm with ⟨rfl, rfl⟩
-      obtain rfl := abwT_val_eq rfl hv'; exact ⟨_, rfl⟩
-private theorem abw_derives_skip (S : Fin 69) (w : List (Fin 16)) (hne : w ≠ [])
-    (hterm : ∀ t ∈ w, abwGrammar.terminal S t = true)
-    (hbin : ∀ t ∈ w, ∃ A', abwGrammar.terminal A' t = true ∧ abwGrammar.binary S A' S = true) :
-    Derives abwGrammar S w := by
-  induction w with
-  | nil => exact absurd rfl hne
-  | cons a w ih => cases w with
-      | nil => exact .term (hterm a List.mem_cons_self)
-      | cons _ _ =>
-          obtain ⟨A', hA', hB⟩ := hbin a List.mem_cons_self
-          exact .bin hB (.term hA') (ih (List.cons_ne_nil _ _)
-            (fun t ht => hterm t (List.mem_cons_of_mem _ ht)) (fun t ht => hbin t (List.mem_cons_of_mem _ ht)))
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (List.mem_singleton.mp hm); obtain rfl := abwT_val_eq rfl hv'; exact ⟨_, rfl⟩
 private theorem abw_skip_complete (S : Fin 69) (P : Fin 16 → Bool)
     (hT : ∀ t : Fin 16, P t = true → abwGrammar.terminal S t = true)
     (hB : ∀ t : Fin 16, P t = true → abwGrammar.binary S (fin69 (t.val + 1)) S = true)
-    {w : List (Fin 16)} (hne : w ≠ []) (hw : ∀ t ∈ w, P t = true) : Derives abwGrammar S w :=
-  abw_derives_skip S w hne (fun t ht => hT t (hw t ht))
-    (fun t ht => ⟨fin69 (t.val + 1), by rw [abwT_term_eq, decide_eq_true_eq], hB t (hw t ht)⟩)
+    {w : List (Fin 16)} (hne : w ≠ []) (hw : ∀ t ∈ w, P t = true) : Derives abwGrammar S w := by
+  induction w with
+  | nil => exact absurd rfl hne
+  | cons a w ih => cases w with
+      | nil => exact .term (hT a (hw a List.mem_cons_self))
+      | cons b _ =>
+          exact .bin (hB a (hw a List.mem_cons_self)) (abwT_term a)
+            (ih (List.cons_ne_nil b _) fun t ht => hw t (List.mem_cons_of_mem _ ht))
 private theorem abw_skip_toks (S : Fin 69) (P : Fin 16 → Bool) (hT : (abwTermTargets S).all P = true)
     (hB : (abwBinTargets S).all (fun p =>
       if h : 1 ≤ p.1.val ∧ p.1.val ≤ 16 then P ⟨p.1.val - 1, by omega⟩ && decide (p.2 = S) else false) = true) :
     ∀ {w : List (Fin 16)}, Derives abwGrammar S w → ∀ t ∈ w, P t = true := by
   intro w h; induction h with
   | term ht =>
-      intro x hx; rw [List.mem_singleton.mp hx]
-      exact List.all_eq_true.mp hT _ (by simpa [abwGrammar] using ht)
+      intro x hx; rw [List.mem_singleton.mp hx]; exact List.all_eq_true.mp hT _ (by simpa [abwGrammar] using ht)
   | @bin A' B C u v hb hu hv ihu ihv =>
       have hall := List.all_eq_true.mp hB (B, C) (by simpa [abwGrammar] using hb)
-      split_ifs at hall with h16
-      simp only [Bool.and_eq_true, decide_eq_true_eq] at hall
+      split_ifs at hall with h16; simp only [Bool.and_eq_true, decide_eq_true_eq] at hall
       obtain ⟨hPB, rfl⟩ := hall; obtain rfl := abwT_eq_singleton h16.1 h16.2 hu
       intro x hx; rcases List.mem_append.mp hx with hx1 | hx2
       · rw [List.mem_singleton.mp hx1]; exact hPB
       · exact ihv hT hB x hx2
-private theorem abw_skipAL_toks {w : List (Fin 16)} (h : Derives abwGrammar 17 w) : ∀ t ∈ w, t.val ≤ 6 :=
-  fun t ht => by simpa using abw_skip_toks 17 (fun s => decide (s.val ≤ 6)) rfl rfl h t ht
-private theorem abw_skipAR_toks {w : List (Fin 16)} (h : Derives abwGrammar 20 w) :
-    ∀ t ∈ w, t.val ≤ 3 ∨ 13 ≤ t.val := fun t ht => by
-  simpa using abw_skip_toks 20 (fun s => decide (s.val ≤ 3 ∨ 13 ≤ s.val)) rfl rfl h t ht
 private theorem abw_outerL_inv {w : List (Fin 16)} (h : Derives abwGrammar 66 w) :
     ∃ p, w = p ++ [4] ∧ ∀ t ∈ p, t.val ≤ 6 := by
   cases h with
   | term ht => exact ⟨[], by simp [(by decide : ∀ t, abwGrammar.terminal 66 t = true → t = 4) _ ht], by simp⟩
   | @bin _ B C _ _ hb hu hv =>
       have hm : (B, C) ∈ [(17, 5)] := by simpa [abwGrammar, show abwBinTargets 66 = [(17, 5)] from rfl] using hb
-      simp only [List.mem_singleton, Prod.mk.injEq] at hm; rcases hm with ⟨rfl, rfl⟩
-      obtain rfl := abwT_val_eq (t := 4) rfl hv; exact ⟨_, rfl, abw_skipAL_toks hu⟩
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (List.mem_singleton.mp hm); obtain rfl := abwT_val_eq (t := 4) rfl hv
+      exact ⟨_, rfl, fun t ht => by simpa using abw_skip_toks 17 (fun s => decide (s.val ≤ 6)) rfl rfl hu t ht⟩
 private theorem abw_outerRC_inv {w : List (Fin 16)} (h : Derives abwGrammar 67 w) :
     ∃ s, w = [15] ++ s ∧ ∀ t ∈ s, t.val ≤ 3 ∨ 13 ≤ t.val := by
   cases h with
   | term ht => exact ⟨[], by simp [(by decide : ∀ t, abwGrammar.terminal 67 t = true → t = 15) _ ht], by simp⟩
   | @bin _ B C _ _ hb hu hv =>
       have hm : (B, C) ∈ [(16, 20)] := by simpa [abwGrammar, show abwBinTargets 67 = [(16, 20)] from rfl] using hb
-      simp only [List.mem_singleton, Prod.mk.injEq] at hm; rcases hm with ⟨rfl, rfl⟩
-      obtain rfl := abwT_val_eq (t := 15) rfl hu; exact ⟨_, rfl, abw_skipAR_toks hv⟩
+      obtain ⟨rfl, rfl⟩ := Prod.mk.inj (List.mem_singleton.mp hm); obtain rfl := abwT_val_eq (t := 15) rfl hu
+      exact ⟨_, rfl, fun t ht => by
+        simpa using abw_skip_toks 20 (fun s => decide (s.val ≤ 3 ∨ 13 ≤ s.val)) rfl rfl hv t ht⟩
 private abbrev epBase (k : Fin 3) : Fin 69 := fin69 (30 + 9 * k.val)
 private abbrev epCtr (k : Fin 3) : Fin 69 := fin69 (27 + k.val)
 private def midD0 (k : Fin 3) : Fin 16 := ⟨6 + 3 * k.val, by omega⟩
 private def midD1 (k : Fin 3) : Fin 16 := ⟨7 + 3 * k.val, by omega⟩
 private theorem abw_midCenter_inv (k : Fin 3) {w : List (Fin 16)} (h : Derives abwGrammar (epCtr k) w) :
     ∃ g, w = midD0 k :: g ++ [midD1 k] := by
-  fin_cases k <;> (
-    obtain ⟨_, _, hu, hv, rfl⟩ := abw_bin1 rfl rfl h; obtain ⟨p, rfl⟩ := abw_delimL rfl rfl hu
-    obtain ⟨q, rfl⟩ := abw_delimR rfl rfl hv; exact ⟨p ++ q, by simp [midD0, midD1]⟩)
+  have hspec : ∀ k : Fin 3, abwTermTargets (epCtr k) = [] ∧
+      abwBinTargets (epCtr k) = [(fin69 (21 + 2 * k.val), fin69 (22 + 2 * k.val))] ∧
+      abwTermTargets (fin69 (21 + 2 * k.val)) = [midD0 k] ∧
+      abwBinTargets (fin69 (21 + 2 * k.val)) = [(fin69 ((midD0 k).val + 1), fin69 (17 + k.val))] ∧
+      abwTermTargets (fin69 (22 + 2 * k.val)) = [midD1 k] ∧
+      abwBinTargets (fin69 (22 + 2 * k.val)) = [(fin69 (18 + k.val), fin69 ((midD1 k).val + 1))] := by decide
+  rcases hspec k with ⟨hT, hB, hTL, hBL, hTR, hBR⟩
+  obtain ⟨_, _, hu, hv, rfl⟩ := abw_bin1 hT hB h; obtain ⟨p, rfl⟩ := abw_delimL hTL hBL hu
+  obtain ⟨q, rfl⟩ := abw_delimR hTR hBR hv; exact ⟨p ++ q, by simp⟩
 private theorem abw_matchA_body_inv : ∀ (N : ℕ) (w : List (Fin 16)), w.length ≤ N → Derives abwGrammar 63 w →
-      ∃ L mid, w = L ++ mid ++ L.reverse ∧ L ≠ [] ∧ (∀ t ∈ L, t = 0 ∨ t = 1) ∧ Derives abwGrammar 62 mid
-  | 0, _, hw, h => absurd h.length_pos (by omega)
-  | N + 1, _, hw, h => by
-      cases h with
+      ∃ L mid, w = L ++ mid ++ L.reverse ∧ L ≠ [] ∧ (∀ t ∈ L, t = 0 ∨ t = 1) ∧ Derives abwGrammar 62 mid := by
+  intro N; induction N with
+  | zero => intro _ hw h; exact absurd h.length_pos (by omega)
+  | succ N ih =>
+      intro w hw h; cases h with
       | term ht => simp [abwGrammar, abwTermTargets] at ht
       | @bin _ B C u v hb hu hv =>
-          have hm : (B, C) ∈ abwBinTargets 63 := by simpa [abwGrammar] using hb
-          rw [show abwBinTargets 63 = [(1, 64), (2, 65)] from rfl] at hm
+          have hm : (B, C) ∈ [(1, 64), (2, 65)] := by
+            simpa [abwGrammar, show abwBinTargets 63 = [(1, 64), (2, 65)] from rfl] using hb
           simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm
           have hstep : ∀ (N' : Fin 69) (c : Fin 16) (_ : c = 0 ∨ c = 1) (v' : List (Fin 16)),
               abwTermTargets N' = [] → abwBinTargets N' = [(63, fin69 (c.val + 1)), (62, fin69 (c.val + 1))] →
@@ -2715,7 +2745,7 @@ private theorem abw_matchA_body_inv : ∀ (N : ℕ) (w : List (Fin 16)), w.lengt
                 simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hm'
                 obtain rfl := abwT_val_eq (t := c) (by rcases hm' with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> rfl) hv''
                 rcases hm' with ⟨rfl, _⟩ | ⟨rfl, _⟩
-                · obtain ⟨L, mid, hweq, _, hL01, hmid⟩ := abw_matchA_body_inv N _ (by simp at hvlen; omega) hu'
+                · obtain ⟨L, mid, hweq, _, hL01, hmid⟩ := ih _ (by simp at hvlen; omega) hu'
                   exact ⟨c :: L, mid, by rw [hweq]; simp [List.append_assoc], List.cons_ne_nil _ _,
                     (fun t ht => by rcases List.mem_cons.mp ht with rfl | h'; exact hc; exact hL01 t h'), hmid⟩
                 · exact ⟨[c], _, by simp, List.cons_ne_nil _ _, fun t ht => (List.mem_singleton.mp ht) ▸ hc, hu'⟩
@@ -2727,44 +2757,49 @@ private theorem abw_ep_term (k : Fin 3) (off : ℕ) (h : off < 9) :
   (by decide : ∀ k : Fin 3, ∀ o : Fin 9, abwTermTargets (fin69 (30 + 9 * k.val + o.val)) = []) k ⟨off, h⟩
 private theorem abw_ep_bin (k : Fin 3) (off : ℕ) (h : off < 9) :
     abwBinTargets (fin69 (30 + 9 * k.val + off)) = abwEPBin (30 + 9 * k.val) (27 + k.val) off :=
-  (by intro k o; fin_cases k <;> fin_cases o <;> rfl :
-    ∀ k : Fin 3, ∀ o : Fin 9,
-      abwBinTargets (fin69 (30 + 9 * k.val + o.val)) = abwEPBin (30 + 9 * k.val) (27 + k.val) o.val) k ⟨off, h⟩
+  (by decide : ∀ k : Fin 3, ∀ o : Fin 9,
+    abwBinTargets (fin69 (30 + 9 * k.val + o.val)) = abwEPBin (30 + 9 * k.val) (27 + k.val) o.val) k ⟨off, h⟩
+private theorem abw_ep_bin_mem (k : Fin 3) (off : ℕ) (ho : off < 9) (B C : Fin 69)
+    (h : (B, C) ∈ abwEPBin (30 + 9 * k.val) (27 + k.val) off) :
+    abwGrammar.binary (fin69 (30 + 9 * k.val + off)) B C = true := by
+  simp only [abwGrammar, abw_ep_bin k off ho, decide_eq_true_eq]; exact h
+private theorem abw_ep_step_inv (k : Fin 3) (off : ℕ) (h36 : off = 3 ∨ off = 6) {v : List (Fin 16)}
+    (hv : Derives abwGrammar (fin69 (30 + 9 * k.val + off)) v) :
+    ∃ (c : Fin 16) (u' : List (Fin 16)), (c = 0 ∨ c = 2) ∧ v = u' ++ [c] ∧
+      Derives abwGrammar (fin69 (30 + 9 * k.val + (off - 1))) u' := by
+  have ho : off < 9 := by omega
+  cases hv with
+  | term ht => simp [abwGrammar, abw_ep_term k off ho] at ht
+  | @bin _ B' C' _ _ hb' hu' hv' =>
+      have hbm' : (B', C') ∈ abwEPBin (30 + 9 * k.val) (27 + k.val) off := by
+        simpa [abwGrammar, abw_ep_bin k off ho] using hb'
+      rcases h36 with rfl | rfl <;>
+        simp only [abwEPBin, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hbm' <;>
+        rcases hbm' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+        [exact ⟨2, _, Or.inr rfl, congrArg (_ ++ ·) (abwT_val_eq (t := 2) rfl hv'), hu'⟩;
+         exact ⟨0, _, Or.inl rfl, congrArg (_ ++ ·) (abwT_val_eq (t := 0) rfl hv'), hu'⟩;
+         exact ⟨2, _, Or.inr rfl, congrArg (_ ++ ·) (abwT_val_eq (t := 2) rfl hv'), hu'⟩;
+         exact ⟨0, _, Or.inl rfl, congrArg (_ ++ ·) (abwT_val_eq (t := 0) rfl hv'), hu'⟩]
 private theorem abw_epPostO_inv (k : Fin 3) :
     ∀ (N : ℕ) (w : List (Fin 16)), w.length ≤ N → Derives abwGrammar (fin69 (30 + 9 * k.val + 5)) w →
       ∃ (m : ℕ) (R mid : List (Fin 16)),
         w = List.replicate (m + 1) 0 ++ mid ++ [3] ++ R ∧ R.length = m ∧ (∀ x ∈ R, x = 0 ∨ x = 2) ∧
-          (Derives abwGrammar (epCtr k) mid ∨ Derives abwGrammar (epBase k) mid)
-  | 0, _, _, h => absurd h.length_pos (by omega)
-  | N + 1, _, hw, h => by
-      cases h with
+          (Derives abwGrammar (epCtr k) mid ∨ Derives abwGrammar (epBase k) mid) := by
+  intro N; induction N with
+  | zero => intro _ _ h; exact absurd h.length_pos (by omega)
+  | succ N ih =>
+      intro w hw h; cases h with
       | term ht => simp [abwGrammar, abw_ep_term k 5 (by decide)] at ht
       | @bin _ B C _ _ hb hu hv =>
           have hbm : (B, C) ∈ abwEPBin (30 + 9 * k.val) (27 + k.val) 5 := by
             simpa [abwGrammar, abw_ep_bin k 5 (by decide)] using hb
           simp only [abwEPBin, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hbm
-          have hadd : ∀ (c : Fin 16) (_ : c = 0 ∨ c = 2) (u' : List (Fin 16)),
-              Derives abwGrammar (fin69 (30 + 9 * k.val + 5)) u' → u'.length ≤ N →
-              ∃ (m : ℕ) (R mid : List (Fin 16)),
-                [0] ++ (u' ++ [c]) = List.replicate (m + 1) 0 ++ mid ++ [3] ++ R ∧ R.length = m ∧
-                  (∀ x ∈ R, x = 0 ∨ x = 2) ∧
-                  (Derives abwGrammar (epCtr k) mid ∨ Derives abwGrammar (epBase k) mid) := fun c hc u' hu' hulen => by
-            obtain ⟨m, R, mid, heq, hRl, hR02, hmid⟩ := abw_epPostO_inv k N u' hulen hu'
-            refine ⟨m + 1, R ++ [c], mid, by rw [heq]; simp [List.replicate_succ, List.append_assoc], by simp [hRl],
-              (fun x hx => by
-                rcases List.mem_append.mp hx with h1 | h2; exact hR02 x h1; rw [List.mem_singleton.mp h2]; exact hc),
-              hmid⟩
           obtain rfl := abwT_val_eq (t := 0) (by rcases hbm with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> rfl) hu
           rcases hbm with ⟨_, rfl⟩ | ⟨_, rfl⟩ | ⟨_, rfl⟩
-          · cases hv with
-            | term ht => simp [abwGrammar, abw_ep_term k 6 (by decide)] at ht
-            | @bin _ B' C' _ _ hb' hu' hv' =>
-                have hbm' : (B', C') ∈ abwEPBin (30 + 9 * k.val) (27 + k.val) 6 := by
-                  simpa [abwGrammar, abw_ep_bin k 6 (by decide)] using hb'
-                simp only [abwEPBin, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hbm'
-                rcases hbm' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-                · obtain rfl := abwT_val_eq (t := 2) rfl hv'; exact hadd 2 (Or.inr rfl) _ hu' (by simp at hw; omega)
-                · obtain rfl := abwT_val_eq (t := 0) rfl hv'; exact hadd 0 (Or.inl rfl) _ hu' (by simp at hw; omega)
+          · obtain ⟨c, u', hc, rfl, hu'⟩ := abw_ep_step_inv k 6 (Or.inr rfl) hv
+            obtain ⟨m, R, mid, heq, hRl, hR02, hmid⟩ := ih u' (by simp at hw; omega) hu'
+            exact ⟨m + 1, R ++ [c], mid, by rw [heq]; simp [List.replicate_succ, List.append_assoc], by simp [hRl],
+              fun x hx => (List.mem_append.mp hx).elim (hR02 x) (fun h2 => (List.mem_singleton.mp h2) ▸ hc), hmid⟩
           · obtain ⟨_, _, hu', hv', rfl⟩ := abw_bin1 (B := epCtr k) (C := 4)
               (abw_ep_term k 7 (by decide)) (by rw [abw_ep_bin k 7 (by decide)]; rfl) hv
             obtain rfl := abwT_val_eq (t := 3) rfl hv'
@@ -2778,38 +2813,23 @@ private theorem abw_epPreO_inv (k : Fin 3) :
       ∃ (u m : ℕ) (R2 R1 mid : List (Fin 16)),
         w = (List.replicate u 0 ++ [1] ++ List.replicate (m + 1) 0) ++ mid ++ ([3] ++ R2 ++ [2] ++ R1) ∧
           R1.length = u ∧ R2.length = m ∧ (∀ x ∈ R1, x = 0 ∨ x = 2) ∧ (∀ x ∈ R2, x = 0 ∨ x = 2) ∧
-          (Derives abwGrammar (epCtr k) mid ∨ Derives abwGrammar (epBase k) mid)
-  | 0, _, _, h => absurd h.length_pos (by omega)
-  | N + 1, _, hw, h => by
-      cases h with
+          (Derives abwGrammar (epCtr k) mid ∨ Derives abwGrammar (epBase k) mid) := by
+  intro N; induction N with
+  | zero => intro _ _ h; exact absurd h.length_pos (by omega)
+  | succ N ih =>
+      intro w hw h; cases h with
       | term ht => simp [abwGrammar, abw_ep_term k 2 (by decide)] at ht
       | @bin _ B C _ _ hb hu hv =>
           have hbm : (B, C) ∈ abwEPBin (30 + 9 * k.val) (27 + k.val) 2 := by
             simpa [abwGrammar, abw_ep_bin k 2 (by decide)] using hb
           simp only [abwEPBin, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hbm
-          have hadd : ∀ (c : Fin 16) (_ : c = 0 ∨ c = 2) (u' : List (Fin 16)),
-              Derives abwGrammar (fin69 (30 + 9 * k.val + 2)) u' → u'.length ≤ N →
-              ∃ (u m : ℕ) (R2 R1 mid : List (Fin 16)),
-                [0] ++ (u' ++ [c]) =
-                    (List.replicate u 0 ++ [1] ++ List.replicate (m + 1) 0) ++ mid ++ ([3] ++ R2 ++ [2] ++ R1) ∧
-                  R1.length = u ∧ R2.length = m ∧ (∀ x ∈ R1, x = 0 ∨ x = 2) ∧
-                  (∀ x ∈ R2, x = 0 ∨ x = 2) ∧
-                  (Derives abwGrammar (epCtr k) mid ∨ Derives abwGrammar (epBase k) mid) := fun c hc u' hu' hulen => by
-            obtain ⟨u, m, R2, R1, mid, heq, hR1l, hR2l, hR1, hR2, hmid⟩ := abw_epPreO_inv k N u' hulen hu'
-            refine ⟨u + 1, m, R2, R1 ++ [c], mid, by rw [heq]; simp [List.replicate_succ, List.append_assoc],
-              by simp [hR1l], hR2l,
-              (fun x hx => by rcases List.mem_append.mp hx with h1 | h2; exact hR1 x h1; simp_all),
-              hR2, hmid⟩
           rcases hbm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-          · obtain rfl := abwT_val_eq (t := 0) rfl hu; cases hv with
-            | term ht => simp [abwGrammar, abw_ep_term k 3 (by decide)] at ht
-            | @bin _ B' C' _ _ hb' hu' hv' =>
-                have hbm' : (B', C') ∈ abwEPBin (30 + 9 * k.val) (27 + k.val) 3 := by
-                  simpa [abwGrammar, abw_ep_bin k 3 (by decide)] using hb'
-                simp only [abwEPBin, List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at hbm'
-                rcases hbm' with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-                · obtain rfl := abwT_val_eq (t := 2) rfl hv'; exact hadd 2 (Or.inr rfl) _ hu' (by simp at hw; omega)
-                · obtain rfl := abwT_val_eq (t := 0) rfl hv'; exact hadd 0 (Or.inl rfl) _ hu' (by simp at hw; omega)
+          · obtain rfl := abwT_val_eq (t := 0) rfl hu
+            obtain ⟨c, u', hc, rfl, hu'⟩ := abw_ep_step_inv k 3 (Or.inl rfl) hv
+            obtain ⟨u, m, R2, R1, mid, heq, hR1l, hR2l, hR1, hR2, hmid⟩ := ih u' (by simp at hw; omega) hu'
+            exact ⟨u + 1, m, R2, R1 ++ [c], mid, by rw [heq]; simp [List.replicate_succ, List.append_assoc],
+              by simp [hR1l], hR2l,
+              fun x hx => (List.mem_append.mp hx).elim (hR1 x) (fun h2 => (List.mem_singleton.mp h2) ▸ hc), hR2, hmid⟩
           · obtain rfl := abwT_val_eq (t := 1) rfl hu
             obtain ⟨_, _, hu', hv', rfl⟩ := abw_bin1 (B := fin69 (30 + 9 * k.val + 5)) (C := 3)
               (abw_ep_term k 4 (by decide)) (by rw [abw_ep_bin k 4 (by decide)]; rfl) hv
@@ -2832,83 +2852,81 @@ private theorem abw_ep_inv (k : Fin 3) {w : List (Fin 16)} (h : Derives abwGramm
   obtain ⟨u, m, R2, R1, mid, heq, hR1l, hR2l, hR1, hR2, hmid⟩ := abw_epPreO_inv k _ _ le_rfl h3
   exact ⟨u, m, R2, R1, mid, by rw [heq]; simp [List.replicate_succ, List.append_assoc], hR1l, hR2l, hR1, hR2, hmid⟩
 private theorem abw_list_split_delim {α : Type} (d : α) :
-    ∀ {l1 l2 r1 r2 : List α}, d ∉ l1 → d ∉ l2 → l1 ++ d :: r1 = l2 ++ d :: r2 → l1 = l2 ∧ r1 = r2
-  | [], [], _, _, _, _, heq => by simp_all
-  | [], _ :: _, _, _, _, hl2, heq => by
-      simp only [List.nil_append, List.cons_append, List.cons.injEq] at heq
-      exact absurd heq.1.symm (fun h => hl2 (h ▸ List.mem_cons_self))
-  | _ :: _, [], _, _, hl1, _, heq => by
-      simp only [List.nil_append, List.cons_append, List.cons.injEq] at heq
-      exact absurd heq.1 (fun h => hl1 (h ▸ List.mem_cons_self))
-  | _ :: _, _ :: _, _, _, hl1, hl2, heq => by
-      simp only [List.cons_append, List.cons.injEq] at heq
-      have ⟨h1, h2⟩ := abw_list_split_delim d (fun hm => hl1 (List.mem_cons_of_mem _ hm))
-        (fun hm => hl2 (List.mem_cons_of_mem _ hm)) heq.2
-      exact ⟨by rw [heq.1, h1], h2⟩
+    ∀ {l1 l2 r1 r2 : List α}, d ∉ l1 → d ∉ l2 → l1 ++ d :: r1 = l2 ++ d :: r2 → l1 = l2 ∧ r1 = r2 := by
+  intro l1; induction l1 with
+  | nil => intro l2 _ _ hl1 hl2 heq; cases l2 with
+      | nil => simp_all
+      | cons _ _ => exact absurd (List.cons.inj heq).1.symm (fun h => hl2 (h ▸ List.mem_cons_self))
+  | cons a l1 ih => intro l2 r1 r2 hl1 hl2 heq; cases l2 with
+      | nil => exact absurd (List.cons.inj heq).1 (fun h => hl1 (h ▸ List.mem_cons_self))
+      | cons _ l2 =>
+          have h := List.cons.inj heq
+          have ⟨h1, h2⟩ := ih (fun hm => hl1 (List.mem_cons_of_mem _ hm))
+            (fun hm => hl2 (List.mem_cons_of_mem _ hm)) h.2
+          exact ⟨by rw [h.1, h1], h2⟩
 private theorem abw_drop_not_mem {α : Type} (d : α) :
     ∀ {body tail pre post : List α}, d ∉ body → body ++ tail = pre ++ d :: post →
-      ∃ pre', pre = body ++ pre' ∧ tail = pre' ++ d :: post
-  | [], _, pre, _, _, heq => ⟨pre, rfl, by simpa using heq⟩
-  | _ :: _, _, [], _, hd, heq => by
-      simp only [List.cons_append, List.nil_append, List.cons.injEq] at heq
-      exact absurd heq.1 (fun h => hd (h ▸ List.mem_cons_self))
-  | _ :: _, _, _ :: _, _, hd, heq => by
-      simp only [List.cons_append, List.cons.injEq] at heq
-      obtain ⟨pre', hp, ht⟩ := abw_drop_not_mem d (fun hm => hd (List.mem_cons_of_mem _ hm)) heq.2
-      exact ⟨pre', by simp [heq.1, hp], ht⟩
+      ∃ pre', pre = body ++ pre' ∧ tail = pre' ++ d :: post := by
+  intro body; induction body with
+  | nil => intro _ pre _ _ heq; exact ⟨pre, rfl, by simpa using heq⟩
+  | cons _ _ ih => intro _ pre _ hd heq; cases pre with
+      | nil => exact absurd (List.cons.inj heq).1 (fun h => hd (h ▸ List.mem_cons_self))
+      | cons _ _ =>
+          have h := List.cons.inj heq
+          obtain ⟨pre', hp, ht⟩ := ih (fun hm => hd (List.mem_cons_of_mem _ hm)) h.2
+          exact ⟨pre', by simp [h.1, hp], ht⟩
 private theorem abw_find_block_at_O {α β : Type} (dO dM dC : α) (f1 f2 : β → List α)
     (hf1 : ∀ b, dO ∉ f1 b) (hf2 : ∀ b, dO ∉ f2 b) (hOM : dO ≠ dM) (hOC : dO ≠ dC) :
     ∀ (M : List β) (tail pre post : List α), dO ∉ tail →
       (M.map fun b => abwBlk dO dM dC (f1 b) (f2 b)).flatten ++ tail = pre ++ dO :: post →
       ∃ M1 b M2, M = M1 ++ b :: M2 ∧
-        post = f1 b ++ [dM] ++ f2 b ++ [dC] ++ (M2.map fun x => abwBlk dO dM dC (f1 x) (f2 x)).flatten ++ tail
-  | [], tail, _, _, htail, heq => by simp at heq; exact absurd (heq ▸ by simp : dO ∈ tail) htail
-  | b :: Ms, tail, [], post, _, heq => by
+        post = f1 b ++ [dM] ++ f2 b ++ [dC] ++ (M2.map fun x => abwBlk dO dM dC (f1 x) (f2 x)).flatten ++ tail := by
+  intro M; induction M with
+  | nil => intro tail _ _ htail heq; simp at heq; exact absurd (heq ▸ by simp : dO ∈ tail) htail
+  | cons b Ms ih =>
+      intro tail pre post htail heq
       rw [List.map_cons, List.flatten_cons, show abwBlk dO dM dC (f1 b) (f2 b) = dO :: (f1 b ++ [dM] ++ f2 b ++ [dC])
         by simp [abwBlk, List.append_assoc]] at heq
-      simp only [List.cons_append, List.nil_append, List.cons.injEq] at heq
-      exact ⟨[], b, Ms, rfl, by simpa only [List.append_assoc] using heq.2.symm⟩
-  | b :: Ms, tail, x :: pre', post, htail, heq => by
-      rw [List.map_cons, List.flatten_cons, show abwBlk dO dM dC (f1 b) (f2 b) = dO :: (f1 b ++ [dM] ++ f2 b ++ [dC])
-        by simp [abwBlk, List.append_assoc], List.append_assoc (dO :: (f1 b ++ [dM] ++ f2 b ++ [dC])),
-        List.cons_append, List.cons_append] at heq
-      have hnb : dO ∉ f1 b ++ [dM] ++ f2 b ++ [dC] := fun hm => by
-        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
-        rcases hm with ((h | rfl) | h) | rfl <;> [exact hf1 b h; exact hOM rfl; exact hf2 b h; exact hOC rfl]
-      obtain ⟨pre'', _, htail_eq⟩ := abw_drop_not_mem dO hnb (List.cons.inj heq).2
-      obtain ⟨M1, b', M2, hM, hr⟩ :=
-        abw_find_block_at_O dO dM dC f1 f2 hf1 hf2 hOM hOC Ms tail pre'' post htail htail_eq
-      exact ⟨b :: M1, b', M2, by simp [hM], hr⟩
+      cases pre with
+      | nil =>
+          simp only [List.cons_append, List.nil_append, List.cons.injEq] at heq
+          exact ⟨[], b, Ms, rfl, by simpa only [List.append_assoc] using heq.2.symm⟩
+      | cons _ _ =>
+          have hnb : dO ∉ f1 b ++ [dM] ++ f2 b ++ [dC] := fun hm => by
+            simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
+            rcases hm with ((h | rfl) | h) | rfl <;> [exact hf1 b h; exact hOM rfl; exact hf2 b h; exact hOC rfl]
+          rw [List.append_assoc (dO :: _), List.cons_append, List.cons_append] at heq
+          obtain ⟨pre'', _, htail_eq⟩ := abw_drop_not_mem dO hnb (List.cons.inj heq).2
+          obtain ⟨M1, b', M2, hM, hr⟩ := ih tail pre'' post htail htail_eq; exact ⟨b :: M1, b', M2, by simp [hM], hr⟩
 private theorem abw_find_block_at_M {α β : Type} (dO dM dC : α) (f1 f2 : β → List α)
     (hf1 : ∀ b, dM ∉ f1 b) (hf2 : ∀ b, dM ∉ f2 b) (hMO : dM ≠ dO) (hMC : dM ≠ dC) :
     ∀ (M : List β) (tail pre post : List α), dM ∉ tail →
       (M.map fun b => abwBlk dO dM dC (f1 b) (f2 b)).flatten ++ tail = pre ++ dM :: post →
       ∃ M1 b M2, M = M1 ++ b :: M2 ∧
         pre = (M1.map fun x => abwBlk dO dM dC (f1 x) (f2 x)).flatten ++ [dO] ++ f1 b ∧
-        post = f2 b ++ [dC] ++ (M2.map fun x => abwBlk dO dM dC (f1 x) (f2 x)).flatten ++ tail
-  | [], tail, _, _, htail, heq => by simp at heq; exact absurd (heq ▸ by simp : dM ∈ tail) htail
-  | b :: Ms, tail, pre, post, htail, heq => by
+        post = f2 b ++ [dC] ++ (M2.map fun x => abwBlk dO dM dC (f1 x) (f2 x)).flatten ++ tail := by
+  intro M; induction M with
+  | nil => intro tail _ _ htail heq; simp at heq; exact absurd (heq ▸ by simp : dM ∈ tail) htail
+  | cons b Ms ih =>
+      intro tail pre post htail heq
       rw [List.map_cons, List.flatten_cons, show abwBlk dO dM dC (f1 b) (f2 b) = ([dO] ++ f1 b) ++ dM :: (f2 b ++ [dC])
         by simp [abwBlk, List.append_assoc]] at heq
       have hnb1 : dM ∉ [dO] ++ f1 b := fun hm => by
-        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
-        rcases hm with rfl | h1; exact hMO rfl; exact hf1 b h1
-      let rest := (Ms.map fun x => abwBlk dO dM dC (f1 x) (f2 x)).flatten ++ tail
-      have heq' : ([dO] ++ f1 b) ++ (dM :: (f2 b ++ [dC] ++ rest)) = pre ++ dM :: post := by
-        simpa only [rest, List.append_assoc, List.cons_append] using heq
-      obtain ⟨pre', hpre, htail1⟩ := abw_drop_not_mem dM hnb1 heq'
+        rcases List.mem_append.mp hm with h0 | h1; exact hMO (List.mem_singleton.mp h0); exact hf1 b h1
+      obtain ⟨pre', hpre, htail1⟩ :=
+        abw_drop_not_mem dM hnb1 (by simpa only [List.append_assoc, List.cons_append] using heq)
       cases pre' with
       | nil =>
           simp only [List.nil_append, List.cons.injEq] at htail1
-          exact ⟨[], b, Ms, rfl, by simp [hpre], by simpa only [List.append_assoc] using htail1.2.symm⟩
-      | cons _ pre'' =>
+          exact ⟨[], b, Ms, rfl, by simp [hpre],
+            by simpa only [List.nil_append, List.append_assoc, List.cons_append] using htail1.2.symm⟩
+      | cons _ _ =>
           simp only [List.cons_append, List.cons.injEq] at htail1
           have hnb2 : dM ∉ f2 b ++ [dC] := fun hm => by
-            simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
-            rcases hm with h2 | rfl; exact hf2 b h2; exact hMC rfl
-          obtain ⟨pre''', hpre'', htail2⟩ := abw_drop_not_mem dM hnb2 (by simpa only [List.append_assoc] using htail1.2)
-          obtain ⟨M1, b', M2, hM, hp1, hp2⟩ :=
-            abw_find_block_at_M dO dM dC f1 f2 hf1 hf2 hMO hMC Ms tail pre''' post htail htail2
+            rcases List.mem_append.mp hm with h2 | hc; exact hf2 b h2; exact hMC (List.mem_singleton.mp hc)
+          obtain ⟨pre''', hpre'', htail2⟩ :=
+            abw_drop_not_mem dM hnb2 (by simpa only [List.append_assoc, List.cons_append] using htail1.2)
+          obtain ⟨M1, b', M2, hM, hp1, hp2⟩ := ih tail pre''' post htail htail2
           refine ⟨b :: M1, b', M2, by simp [hM], ?_, hp2⟩
           rw [hpre, hpre'', hp1]; simp [abwBlk, htail1.1, List.append_assoc]
 private theorem abw_isolate_block_M {n r : ℕ} (dO dM dC : Fin 16)
@@ -3017,26 +3035,26 @@ private theorem abwPair_props {n : ℕ} (r : ℕ) (a b : Fin r → Fin n) :
     induction L with
     | nil => refine ⟨by simp, by simp, fun p hp1 _ _ _ => by simp at hp1⟩
     | cons x L ih =>
+        refine ⟨by simp only [List.map_cons, List.flatten_cons, List.length_append, List.length_map,
+            List.length_finRange, ih.1, List.length_cons, Nat.succ_mul]; omega,
+          by simp only [List.map_cons, List.flatten_cons, List.length_append, List.length_map,
+            List.length_finRange, ih.2.1, List.length_cons, Nat.succ_mul]; omega,
+          fun p hp1 hp2 hpr hmr => ?_⟩
         have hA : ((List.finRange r).map a).length = r := by simp
         have hB : ((List.finRange r).map fun _ => b x).length = r := by simp
-        refine ⟨by simp only [List.map_cons, List.flatten_cons, List.length_append, hA, ih.1,
-            List.length_cons, Nat.succ_mul]; omega,
-          by simp only [List.map_cons, List.flatten_cons, List.length_append, hB, ih.2.1,
-            List.length_cons, Nat.succ_mul]; omega,
-          fun p hp1 hp2 hpr hmr => ?_⟩
         by_cases hlt : p < r
         · simp only [List.map_cons, List.flatten_cons,
             List.getElem_append_left (by omega : p < ((List.finRange r).map a).length),
             List.getElem_append_left (by omega : p < ((List.finRange r).map fun _ => b x).length),
             List.getElem_map, List.getElem_finRange]
           exact ⟨congrArg a (Fin.ext (by simp [Nat.mod_eq_of_lt hlt])), congrArg b (by simp [Nat.div_eq_of_lt hlt])⟩
-        · have hrp : r ≤ p := Nat.le_of_not_lt hlt; have hr0 : 0 < r := by omega
-          have hdiv : p / r = (p - r) / r + 1 := by rw [Nat.div_eq_sub_div hr0]; simp [hrp]
-          have hmod : p % r = (p - r) % r := Nat.mod_eq_sub_mod hrp
+        · have hr0 : 0 < r := by omega
+          have hdiv : p / r = (p - r) / r + 1 := by rw [Nat.div_eq_sub_div hr0]; simp [Nat.le_of_not_lt hlt]
+          have hmod : p % r = (p - r) % r := Nat.mod_eq_sub_mod (Nat.le_of_not_lt hlt)
           have ih' := ih.2.2 (p - r)
             (by simp only [List.map_cons, List.flatten_cons, List.length_append, hA] at hp1; omega)
             (by simp only [List.map_cons, List.flatten_cons, List.length_append, hB] at hp2; omega)
-            (by simp only [List.length_cons, hdiv] at hpr; omega) (by rw [← hmod]; exact hmr)
+            (by simp only [List.length_cons, hdiv] at hpr; omega) (hmod ▸ hmr)
           simp only [List.map_cons, List.flatten_cons,
             List.getElem_append_right (by omega : ((List.finRange r).map a).length ≤ p),
             List.getElem_append_right (by omega : ((List.finRange r).map fun _ => b x).length ≤ p), hA, hB]
@@ -3054,20 +3072,19 @@ private theorem abw_epPostO_complete (k : Fin 3) (mid : List (Fin 16))
       rw [show List.replicate (([] : List (Fin 16)).length + 1) 0 ++ mid ++ [3] ++ [] = [0] ++ (mid ++ [3]) by
         simp [List.replicate_one]]
       rcases hmid with hc | hb
-      · exact .bin (C := fin69 (30 + 9 * k.val + 7)) (by fin_cases k <;> decide) h0
-          (.bin (by fin_cases k <;> decide) hc h3)
-      · exact .bin (C := fin69 (30 + 9 * k.val + 8)) (by fin_cases k <;> decide) h0
-          (.bin (by fin_cases k <;> decide) hb h3)
+      · exact .bin (C := fin69 (30 + 9 * k.val + 7)) (abw_ep_bin_mem k 5 (by decide) _ _ (by simp [abwEPBin])) h0
+          (.bin (abw_ep_bin_mem k 7 (by decide) _ _ (by simp [abwEPBin, epCtr]; decide)) hc h3)
+      · exact .bin (C := fin69 (30 + 9 * k.val + 8)) (abw_ep_bin_mem k 5 (by decide) _ _ (by simp [abwEPBin])) h0
+          (.bin (abw_ep_bin_mem k 8 (by decide) _ _ (by simp [abwEPBin, epBase]; decide)) hb h3)
   | append_singleton R x ih =>
       have ih' := ih fun z hz => hR z (List.mem_append.mpr (Or.inl hz))
       rw [show List.replicate ((R ++ [x]).length + 1) 0 ++ mid ++ [3] ++ (R ++ [x]) =
-          [0] ++ ((List.replicate (R.length + 1) 0 ++ mid ++ [3] ++ R) ++ [x]) by
-        simp [List.replicate_succ, List.append_assoc]]
+          [0] ++ ((List.replicate (R.length + 1) 0 ++ mid ++ [3] ++ R) ++ [x])
+        by simp [List.replicate_succ, List.append_assoc]]
+      refine .bin (C := fin69 (30 + 9 * k.val + 6)) (abw_ep_bin_mem k 5 (by decide) _ _ (by simp [abwEPBin])) h0 ?_
       rcases hR x (by simp) with rfl | rfl
-      · exact .bin (C := fin69 (30 + 9 * k.val + 6)) (by fin_cases k <;> decide) h0
-          (.bin (by fin_cases k <;> decide) ih' h0)
-      · exact .bin (C := fin69 (30 + 9 * k.val + 6)) (by fin_cases k <;> decide) h0
-          (.bin (by fin_cases k <;> decide) ih' h2)
+      · exact .bin (abw_ep_bin_mem k 6 (by decide) _ _ (by simp [abwEPBin])) ih' h0
+      · exact .bin (abw_ep_bin_mem k 6 (by decide) _ _ (by simp [abwEPBin]; decide)) ih' h2
 private theorem abw_epPreO_complete (k : Fin 3) (wpost : List (Fin 16))
     (hw : Derives abwGrammar (fin69 (30 + 9 * k.val + 5)) wpost) :
     ∀ R : List (Fin 16), (∀ x ∈ R, x = 0 ∨ x = 2) →
@@ -3075,20 +3092,18 @@ private theorem abw_epPreO_complete (k : Fin 3) (wpost : List (Fin 16))
   intro R hR; have h0 := abwT_term 0; have h1 := abwT_term 1; have h2 := abwT_term 2
   induction R using List.reverseRecOn with
   | nil =>
-      rw [show List.replicate ([] : List (Fin 16)).length 0 ++ [1] ++ wpost ++ [2] ++ [] = [1] ++ (wpost ++ [2])
-        by simp]
-      exact .bin (C := fin69 (30 + 9 * k.val + 4)) (by fin_cases k <;> decide) h1
-        (.bin (by fin_cases k <;> decide) hw h2)
+      simp only [List.length_nil, List.replicate_zero, List.nil_append, List.append_nil, List.append_assoc]
+      exact .bin (C := fin69 (30 + 9 * k.val + 4)) (abw_ep_bin_mem k 2 (by decide) _ _ (by simp [abwEPBin]; decide)) h1
+        (.bin (abw_ep_bin_mem k 4 (by decide) _ _ (by simp [abwEPBin]; decide)) hw h2)
   | append_singleton R x ih =>
       have ih' := ih fun z hz => hR z (List.mem_append.mpr (Or.inl hz))
       rw [show List.replicate (R ++ [x]).length 0 ++ [1] ++ wpost ++ [2] ++ (R ++ [x]) =
-          [0] ++ ((List.replicate R.length 0 ++ [1] ++ wpost ++ [2] ++ R) ++ [x]) by
-        simp [List.replicate_succ, List.append_assoc]]
+          [0] ++ ((List.replicate R.length 0 ++ [1] ++ wpost ++ [2] ++ R) ++ [x])
+        by simp [List.replicate_succ, List.append_assoc]]
+      refine .bin (C := fin69 (30 + 9 * k.val + 3)) (abw_ep_bin_mem k 2 (by decide) _ _ (by simp [abwEPBin])) h0 ?_
       rcases hR x (by simp) with rfl | rfl
-      · exact .bin (C := fin69 (30 + 9 * k.val + 3)) (by fin_cases k <;> decide) h0
-          (.bin (by fin_cases k <;> decide) ih' h0)
-      · exact .bin (C := fin69 (30 + 9 * k.val + 3)) (by fin_cases k <;> decide) h0
-          (.bin (by fin_cases k <;> decide) ih' h2)
+      · exact .bin (abw_ep_bin_mem k 3 (by decide) _ _ (by simp [abwEPBin])) ih' h0
+      · exact .bin (abw_ep_bin_mem k 3 (by decide) _ _ (by simp [abwEPBin]; decide)) ih' h2
 private theorem abw_ep_complete (k : Fin 3) {n : ℕ} (G : Fin n → Fin n → Bool) (u v : Fin n)
     (hG : G v u = true) (mid : List (Fin 16))
     (hmid : Derives abwGrammar (epCtr k) mid ∨ Derives abwGrammar (epBase k) mid) :
@@ -3108,59 +3123,56 @@ private theorem abw_ep_complete (k : Fin 3) {n : ℕ} (G : Fin n → Fin n → B
     fun x hx => abwEncCNRow_toks G v x (List.mem_of_mem_take (List.mem_reverse.mp hx))
   change Derives abwGrammar (fin69 (30 + 9 * k.val + 0)) _
   have htot := Derives.bin (A := fin69 (30 + 9 * k.val + 0)) (B := 1) (C := fin69 (30 + 9 * k.val + 1))
-    (by fin_cases k <;> decide) (abwT_term 0)
-    (.bin (B := fin69 (30 + 9 * k.val + 2)) (C := 4) (by fin_cases k <;> decide) hpre (abwT_term 3))
-  have hl_eq : [0] ++ ((List.replicate pre.reverse.length 0 ++ [1] ++ (List.replicate (suf.reverse.length + 1) 0 ++
+    (abw_ep_bin_mem k 0 (by decide) _ _ (by simp [abwEPBin])) (abwT_term 0)
+    (.bin (B := fin69 (30 + 9 * k.val + 2)) (C := 4)
+      (abw_ep_bin_mem k 1 (by decide) _ _ (by simp [abwEPBin])) hpre (abwT_term 3))
+  rw [show [0] ++ ((List.replicate pre.reverse.length 0 ++ [1] ++ (List.replicate (suf.reverse.length + 1) 0 ++
       mid ++ [3] ++ suf.reverse) ++ [2] ++ pre.reverse) ++ [3]) =
-      abwEncVert n u ++ mid ++ (abwEncCNOne n G v).reverse := by
+      abwEncVert n u ++ mid ++ (abwEncCNOne n G v).reverse by
     rw [abwEncVert, abwEncCNOne, show abwEncCNRow n G v = row from rfl, hrow_split, List.length_reverse,
       List.length_reverse, hpre_len, hsuf_len, List.replicate_succ]
     simp only [List.cons_append, List.nil_append, List.reverse_append, List.reverse_cons, List.reverse_nil,
-      List.append_assoc]
-  rwa [hl_eq] at htot
+      List.append_assoc]] at htot; exact htot
 private theorem abw_ep_list_complete (k : Fin 3) {n : ℕ} (G : Fin n → Fin n → Bool)
     (mid : List (Fin 16)) (hmid : Derives abwGrammar (epCtr k) mid) :
     ∀ (vs ws : List (Fin n)), vs ≠ [] → vs.length = ws.length →
       (∀ p (hp1 : p < vs.length) (hp2 : p < ws.length), G (ws[p]'hp2) (vs[p]'hp1) = true) →
       Derives abwGrammar (epBase k)
-        ((vs.map (abwEncVert n)).flatten ++ mid ++ ((ws.map (abwEncCNOne n G)).flatten).reverse)
-  | [], _, hne, _, _ => absurd rfl hne
-  | v :: vs', ws, _, hlen, hG => by cases ws with
-      | nil => simp at hlen
-      | cons w ws' => cases vs' with
-          | nil =>
-              have hws0 : ws' = [] := by simpa using hlen
-              subst hws0; simpa using abw_ep_complete k G v w (hG 0 (by simp) (by simp)) mid (Or.inl hmid)
-          | cons v' vs'' =>
-              have hih := abw_ep_list_complete k G mid hmid (v' :: vs'') ws' (List.cons_ne_nil _ _)
-                (by simp at hlen ⊢; exact hlen)
-                fun p hp1 hp2 => hG (p + 1) (Nat.succ_lt_succ hp1) (Nat.succ_lt_succ hp2)
-              simpa [List.map_cons, List.flatten_cons, List.reverse_append, List.append_assoc] using
-                abw_ep_complete k G v w (hG 0 (by simp) (by simp)) _ (Or.inr hih)
+        ((vs.map (abwEncVert n)).flatten ++ mid ++ ((ws.map (abwEncCNOne n G)).flatten).reverse) := by
+  intro vs; induction vs with
+  | nil => intro _ hne _ _; exact absurd rfl hne
+  | cons v vs' ih =>
+      intro ws _ hlen hG; rcases ws with _ | ⟨w, ws'⟩; · simp at hlen
+      cases vs' with
+      | nil =>
+          obtain rfl : ws' = [] := by simpa using hlen
+          simpa using abw_ep_complete k G v w (hG 0 (by simp) (by simp)) mid (Or.inl hmid)
+      | cons _ _ =>
+          have hih := ih ws' (List.cons_ne_nil _ _) (by simpa using hlen)
+            fun p hp1 hp2 => hG (p + 1) (Nat.succ_lt_succ hp1) (Nat.succ_lt_succ hp2)
+          simpa [List.map_cons, List.flatten_cons, List.reverse_append, List.append_assoc] using
+            abw_ep_complete k G v w (hG 0 (by simp) (by simp)) _ (Or.inr hih)
 private theorem abw_matchA_body_complete :
     ∀ (L mid : List (Fin 16)), L ≠ [] → (∀ t ∈ L, t = 0 ∨ t = 1) → Derives abwGrammar 62 mid →
-      Derives abwGrammar 63 (L ++ mid ++ L.reverse)
-  | [], _, hne, _, _ => absurd rfl hne
-  | a :: xs, mid, _, h01, hmid => by
-      have ha : a = 0 ∨ a = 1 := h01 a List.mem_cons_self
-      have h0 := abwT_term 0; have h1 := abwT_term 1
+      Derives abwGrammar 63 (L ++ mid ++ L.reverse) := by
+  have h0 := abwT_term 0; have h1 := abwT_term 1
+  intro L; induction L with
+  | nil => intro _ hne _ _; exact absurd rfl hne
+  | cons a xs ih =>
+      intro mid _ h01 hmid
+      have step : ∀ {R m}, Derives abwGrammar R m → (R = 62 ∨ R = 63) →
+          Derives abwGrammar 63 ([a] ++ m ++ [a]) := fun {R m} hm hR => by
+        rw [show [a] ++ m ++ [a] = [a] ++ (m ++ [a]) by simp]
+        rcases h01 a List.mem_cons_self with rfl | rfl <;> rcases hR with rfl | rfl
+        · exact .bin (B := 1) (C := 64) (by decide) h0 (.bin (B := 62) (C := 1) (by decide) hm h0)
+        · exact .bin (B := 1) (C := 64) (by decide) h0 (.bin (B := 63) (C := 1) (by decide) hm h0)
+        · exact .bin (B := 2) (C := 65) (by decide) h1 (.bin (B := 62) (C := 2) (by decide) hm h1)
+        · exact .bin (B := 2) (C := 65) (by decide) h1 (.bin (B := 63) (C := 2) (by decide) hm h1)
       cases xs with
-      | nil =>
-          rcases ha with rfl | rfl
-          · rw [show [0] ++ mid ++ ([0] : List (Fin 16)).reverse = [0] ++ (mid ++ [0]) by simp]
-            exact .bin (B := 1) (C := 64) (by decide) h0 (.bin (B := 62) (C := 1) (by decide) hmid h0)
-          · rw [show [1] ++ mid ++ ([1] : List (Fin 16)).reverse = [1] ++ (mid ++ [1]) by simp]
-            exact .bin (B := 2) (C := 65) (by decide) h1 (.bin (B := 62) (C := 2) (by decide) hmid h1)
+      | nil => simpa using step hmid (Or.inl rfl)
       | cons y ys =>
-          have hih := abw_matchA_body_complete (y :: ys) mid (List.cons_ne_nil _ _)
-            (fun t ht => h01 t (List.mem_cons_of_mem _ ht)) hmid
-          rcases ha with rfl | rfl
-          · rw [show (0 :: y :: ys) ++ mid ++ (0 :: y :: ys).reverse =
-                [0] ++ (((y :: ys) ++ mid ++ (y :: ys).reverse) ++ [0]) by simp [List.append_assoc]]
-            exact .bin (B := 1) (C := 64) (by decide) h0 (.bin (B := 63) (C := 1) (by decide) hih h0)
-          · rw [show (1 :: y :: ys) ++ mid ++ (1 :: y :: ys).reverse =
-                [1] ++ (((y :: ys) ++ mid ++ (y :: ys).reverse) ++ [1]) by simp [List.append_assoc]]
-            exact .bin (B := 2) (C := 65) (by decide) h1 (.bin (B := 63) (C := 2) (by decide) hih h1)
+          have hih := ih mid (List.cons_ne_nil _ _) (fun t ht => h01 t (List.mem_cons_of_mem _ ht)) hmid
+          simpa [List.append_assoc] using step hih (Or.inr rfl)
 private theorem abw_word_complete {n r : ℕ} (_hn : 1 ≤ n) (hr : 1 ≤ r) (G : Fin n → Fin n → Bool)
     (hG : ∀ u v : Fin n, G u v = G v u) (A B C : List (Fin r → Fin n))
     (hClq : HasTripartiteRClique n r G A B C) : Accepts abwGrammar (abwWord n r G A B C) := by
@@ -3168,46 +3180,35 @@ private theorem abw_word_complete {n r : ℕ} (_hn : 1 ≤ n) (hr : 1 ≤ r) (G 
   obtain ⟨A1, A2, hA⟩ := List.append_of_mem ha; obtain ⟨B1, B2, hB⟩ := List.append_of_mem hb
   obtain ⟨C1, C2, hC⟩ := List.append_of_mem hc
   have hAr : A.reverse = A2.reverse ++ a :: A1.reverse := by rw [hA]; simp [List.reverse_append]
-  let leftD (S R : Fin 69) (d : Fin 16) (hT : abwGrammar.terminal S d = true)
-      (hB : abwGrammar.binary S (fin69 (d.val + 1)) R = true) (w : List (Fin 16))
-      (hw : w ≠ [] → Derives abwGrammar R w) : Derives abwGrammar S ([d] ++ w) := by
+  let leftD (S R : Fin 69) (d : Fin 16) (w : List (Fin 16)) (hw : w ≠ [] → Derives abwGrammar R w)
+      (hT : abwGrammar.terminal S d = true := by decide)
+      (hB : abwGrammar.binary S (fin69 (d.val + 1)) R = true := by decide) : Derives abwGrammar S ([d] ++ w) := by
     cases w with | nil => exact .term hT | cons x xs => exact .bin hB (abwT_term d) (hw (List.cons_ne_nil x xs))
-  let rightD (S L : Fin 69) (d : Fin 16) (hT : abwGrammar.terminal S d = true)
-      (hB : abwGrammar.binary S L (fin69 (d.val + 1)) = true) (w : List (Fin 16))
-      (hw : w ≠ [] → Derives abwGrammar L w) : Derives abwGrammar S (w ++ [d]) := by
+  let rightD (S L : Fin 69) (d : Fin 16) (w : List (Fin 16)) (hw : w ≠ [] → Derives abwGrammar L w)
+      (hT : abwGrammar.terminal S d = true := by decide)
+      (hB : abwGrammar.binary S L (fin69 (d.val + 1)) = true := by decide) : Derives abwGrammar S (w ++ [d]) := by
     cases w with | nil => exact .term hT | cons x xs => exact .bin hB (hw (List.cons_ne_nil x xs)) (abwT_term d)
-  let sk17 : ∀ {w : List (Fin 16)}, (∀ t ∈ w, t.val ≤ 6) → w ≠ [] → Derives abwGrammar 17 w := fun ht h =>
-    abw_skip_complete 17 (fun s => decide (s.val ≤ 6)) (by decide) (by decide) h fun t m => decide_eq_true (ht t m)
-  let sk18 : ∀ {w : List (Fin 16)}, (∀ t ∈ w, t.val ≤ 3 ∨ (7 ≤ t.val ∧ t.val ≤ 9)) →
-      w ≠ [] → Derives abwGrammar 18 w := fun ht h =>
-    abw_skip_complete 18 (fun s => decide (s.val ≤ 3 ∨ (7 ≤ s.val ∧ s.val ≤ 9))) (by decide) (by decide) h
-      fun t m => decide_eq_true (ht t m)
-  let sk19 : ∀ {w : List (Fin 16)}, (∀ t ∈ w, t.val ≤ 3 ∨ (10 ≤ t.val ∧ t.val ≤ 12)) →
-      w ≠ [] → Derives abwGrammar 19 w := fun ht h =>
-    abw_skip_complete 19 (fun s => decide (s.val ≤ 3 ∨ (10 ≤ s.val ∧ s.val ≤ 12))) (by decide) (by decide) h
-      fun t m => decide_eq_true (ht t m)
-  let sk20 : ∀ {w : List (Fin 16)}, (∀ t ∈ w, t.val ≤ 3 ∨ 13 ≤ t.val) →
-      w ≠ [] → Derives abwGrammar 20 w := fun ht h =>
-    abw_skip_complete 20 (fun s => decide (s.val ≤ 3 ∨ 13 ≤ s.val)) (by decide) (by decide) h
-      fun t m => decide_eq_true (ht t m)
-  have d21 := leftD 21 17 6 (by decide) (by decide) _ (sk17 (abwSegAL_toks A2))
-  have d22 := rightD 22 18 7 (by decide) (by decide) _ (sk18 (abwSegB_toks G B1))
-  have d23 := leftD 23 18 9 (by decide) (by decide) _ (sk18 (abwSegB_toks G B2))
-  have d24 := rightD 24 19 10 (by decide) (by decide) _ (sk19 (abwSegC_toks G C1))
-  have d25 := leftD 25 19 12 (by decide) (by decide) _ (sk19 (abwSegC_toks G C2))
-  have d26 := rightD 26 20 13 (by decide) (by decide) _ (sk20 (abwSegAR_toks G A2.reverse))
-  have d66 := rightD 66 17 4 (by decide) (by decide) _ (sk17 (abwSegAL_toks A1))
-  have d67 := leftD 67 20 15 (by decide) (by decide) _ (sk20 (abwSegAR_toks G A1.reverse))
-  have mkEP : ∀ (k : Fin 3) (mid : List (Fin 16)), Derives abwGrammar (epCtr k) mid →
-      ∀ (x y : Fin r → Fin n), (∀ i j : Fin r, G (x i) (y j) = true) →
-      Derives abwGrammar (epBase k) (abwTupleVertRep n r x ++ mid ++ abwTupleCN n r G y) :=
-    fun k mid hmid x y hxy => by
-      have hl := abwPair_props r x y; dsimp only [abwTupleVertRep, abwTupleCN]
-      refine abw_ep_list_complete k G mid hmid (abwPairVertList r x) (abwPairCNList r y)
-        (fun he => by have := congrArg List.length he; rw [hl.1] at this; simp at this; omega)
-        (by rw [hl.1, hl.2.1]) fun p hp1 hp2 => by
-          have ⟨h1, h2⟩ := hl.2.2 p hp1 hp2 (Nat.div_lt_of_lt_mul (by rw [← hl.1]; exact hp1)) (Nat.mod_lt _ hr)
-          rw [h1, h2, hG]; exact hxy _ _
+  let sk (S : Fin 69) (p : Fin 16 → Bool) {w : List (Fin 16)} (ht : ∀ t ∈ w, p t = true) (h : w ≠ [])
+      (hT : ∀ t, p t = true → abwGrammar.terminal S t = true := by decide)
+      (hB : ∀ t, p t = true → abwGrammar.binary S (fin69 (t.val + 1)) S = true := by decide) :=
+    abw_skip_complete S p hT hB h ht
+  have d21 := leftD 21 17 6 _ (sk 17 _ fun t m => decide_eq_true (abwSegAL_toks A2 t m))
+  have d22 := rightD 22 18 7 _ (sk 18 _ fun t m => decide_eq_true (abwSegB_toks G B1 t m))
+  have d23 := leftD 23 18 9 _ (sk 18 _ fun t m => decide_eq_true (abwSegB_toks G B2 t m))
+  have d24 := rightD 24 19 10 _ (sk 19 _ fun t m => decide_eq_true (abwSegC_toks G C1 t m))
+  have d25 := leftD 25 19 12 _ (sk 19 _ fun t m => decide_eq_true (abwSegC_toks G C2 t m))
+  have d26 := rightD 26 20 13 _ (sk 20 _ fun t m => decide_eq_true (abwSegAR_toks G A2.reverse t m))
+  have d66 := rightD 66 17 4 _ (sk 17 _ fun t m => decide_eq_true (abwSegAL_toks A1 t m))
+  have d67 := leftD 67 20 15 _ (sk 20 _ fun t m => decide_eq_true (abwSegAR_toks G A1.reverse t m))
+  have mkEP (k : Fin 3) (mid : List (Fin 16)) (hmid : Derives abwGrammar (epCtr k) mid) (x y : Fin r → Fin n)
+      (hxy : ∀ i j : Fin r, G (x i) (y j) = true) :
+      Derives abwGrammar (epBase k) (abwTupleVertRep n r x ++ mid ++ abwTupleCN n r G y) := by
+    have hl := abwPair_props r x y; dsimp only [abwTupleVertRep, abwTupleCN]
+    refine abw_ep_list_complete k G mid hmid _ _
+      (fun he => by have := congrArg List.length he; rw [hl.1] at this; simp at this; omega)
+      (hl.1.trans hl.2.1.symm) fun p hp1 hp2 => by
+        have ⟨h1, h2⟩ := hl.2.2 p hp1 hp2 (Nat.div_lt_of_lt_mul (hl.1 ▸ hp1)) (Nat.mod_lt _ hr)
+        rw [h1, h2, hG]; exact hxy _ _
   have ep0 := mkEP 0 _ (.bin (by decide) d21 d22) a b (fun i j => (hed i j ⟨0, hr⟩).1)
   have ep1 := mkEP 1 _ (.bin (by decide) d23 d24) b c (fun j k => (hed ⟨0, hr⟩ j k).2.1)
   have ep2 := mkEP 2 _ (.bin (by decide) d25 d26) c a (fun k i => (hed i ⟨0, hr⟩ k).2.2)
@@ -3219,7 +3220,7 @@ private theorem abw_word_complete {n r : ℕ} (_hn : 1 ≤ n) (hr : 1 ≤ r) (G 
     have hl : (abwTupleVert n r a).length = r * (n + 2) := by
       simp only [abwTupleVert, List.length_flatten, List.map_map, Function.comp_def]
       rw [list_sum_map_const_fn _ _ (n + 2) (fun i _ => abwEncVert_length _), List.length_finRange]
-    have : 0 < r * (n + 2) := Nat.mul_pos hr (by omega); rw [he, List.length_nil] at hl; omega
+    have : 0 < r * (n + 2) := Nat.mul_pos hr (by omega); rw [he] at hl; simp at hl; omega
   have d0 : Derives abwGrammar 0 _ := .bin (B := 66) (C := 68) (by decide) d66
     (.bin (B := 63) (C := 67) (by decide) (abw_matchA_body_complete _ _ ha_ne (abwTupleVert_toks a) d62) d67)
   dsimp only [Accepts]; rw [show abwGrammar.start = 0 from rfl]; dsimp only [abwWord]; rw [hAr, hA, hB, hC]
@@ -3229,66 +3230,62 @@ private theorem abw_ep_list_sound {n : ℕ} (G : Fin n → Fin n → Bool) (k : 
     ∀ (vs ws : List (Fin n)) (mid : List (Fin 16)), vs.length = ws.length →
       Derives abwGrammar (epBase k)
         ((vs.map (abwEncVert n)).flatten ++ mid ++ ((ws.map (abwEncCNOne n G)).flatten).reverse) →
-      ∀ p (hp1 : p < vs.length) (hp2 : p < ws.length), G (ws[p]'hp2) (vs[p]'hp1) = true
-  | [], _, _, _, _, _, hp1, _ => by simp at hp1
-  | v :: vs', ws, mid, hlen, h, p, hp1, hp2 => by
-      cases ws with
-      | nil => simp at hlen
-      | cons w ws' =>
-          obtain ⟨u, m, R2, R1, mid', heq, hR1l, hR2l, hR1, hR2, hmid'⟩ := abw_ep_inv k h
-          set midAll := (vs'.map (abwEncVert n)).flatten ++ mid ++ ((ws'.map (abwEncCNOne n G)).flatten).reverse
-          have hw_eq : ((v :: vs').map (abwEncVert n)).flatten ++ mid ++
-              (((w :: ws').map (abwEncCNOne n G)).flatten).reverse =
-              abwEncVert n v ++ midAll ++ (abwEncCNOne n G w).reverse := by
-            simp [midAll, List.map_cons, List.flatten_cons, List.reverse_append, List.append_assoc]
-          rw [hw_eq] at heq
-          have hsp1 := abw_list_split_delim (1 : Fin 16)
-            (l1 := List.replicate (u + 1) 0) (l2 := List.replicate (v.val + 1) 0)
-            (fun hm => by simp only [List.mem_replicate] at hm; exact absurd hm.2 (by decide))
-            (fun hm => by simp only [List.mem_replicate] at hm; exact absurd hm.2 (by decide)) (by
-            simpa only [abwEncVert, abwEncCNOne, List.reverse_append, List.reverse_cons, List.reverse_nil,
-              List.nil_append, List.append_assoc, List.cons_append] using heq.symm)
-          have hu_eq : u = v.val := by have := congrArg List.length hsp1.1; simp at this; omega
-          have hrev := congrArg List.reverse hsp1.2
-          simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
-            List.cons_append, List.reverse_reverse, List.append_assoc] at hrev
-          have hR12_no3 : (3 : Fin 16) ∉ R1.reverse ++ [2] ++ R2.reverse := fun hm => by
-            simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_reverse] at hm
-            rcases hm with (h1 | h2) | h3
-            · rcases hR1 _ h1 with h | h <;> exact absurd h (by decide)
-            · exact absurd h2 (by decide)
-            · rcases hR2 _ h3 with h | h <;> exact absurd h (by decide)
-          have hrow_no3 : (3 : Fin 16) ∉ abwEncCNRow n G w := fun hm => by
-            rcases abwEncCNRow_toks G w 3 hm with h | h <;> exact absurd h (by decide)
-          have hsp3 := abw_list_split_delim (3 : Fin 16) hR12_no3 hrow_no3
-            (by simpa [List.append_assoc] using (List.cons.inj hrev).2)
-          have hm_eq : m + 1 = n - v.val := by
-            have hl := congrArg List.length hsp3.1
-            simp only [List.length_append, List.length_reverse, List.length_cons, List.length_nil,
-              abwEncCNRow_length, hR1l, hR2l, hu_eq] at hl; have := v.isLt; omega
-          have hGwv : G w v = true := by
-            let lhsL := R1.reverse ++ [2] ++ R2.reverse; let rhsR := abwEncCNRow n G w
-            have hg := congrArg (fun l : List (Fin 16) => l[v.val]?) hsp3.1
-            have hL : lhsL[v.val]? = some 2 := by
-              dsimp [lhsL]
-              rw [List.append_assoc, List.getElem?_append_right (by simp [hR1l, hu_eq])]; simp [hR1l, hu_eq]
-            have hR : rhsR[v.val]? = some (if G w v then 2 else 0) := by simp [rhsR, abwEncCNRow, v.isLt]
-            change lhsL[v.val]? = rhsR[v.val]? at hg; rw [hL, hR] at hg; cases hgf : G w v <;> simp_all
-          cases p with
-          | zero => exact hGwv
-          | succ p' =>
-              have hmid_eq : mid' = midAll := List.reverse_inj.mp (List.append_cancel_right (hm_eq ▸ hsp3.2))
-              rcases hmid' with hc | hb
-              · exfalso; obtain ⟨g, hg⟩ := abw_midCenter_inv k hc; cases hvs : vs' with
-                | nil => rw [hvs] at hp1; simp at hp1
-                | cons v' vs'' =>
-                    have h0 : midAll.head? = some 0 := by
-                      dsimp only [midAll]; rw [hvs, List.map_cons, List.flatten_cons, abwEncVert]
-                      simp [List.replicate_succ]
-                    rw [← hmid_eq, hg] at h0; simp only [List.cons_append, List.head?_cons, Option.some.injEq] at h0
-                    fin_cases k <;> simp [midD0] at h0
-              · exact abw_ep_list_sound G k vs' ws' mid (by simp at hlen; omega)
-                  (by rw [hmid_eq] at hb; exact hb) p' (Nat.lt_of_succ_lt_succ hp1) (Nat.lt_of_succ_lt_succ hp2)
+      ∀ p (hp1 : p < vs.length) (hp2 : p < ws.length), G (ws[p]'hp2) (vs[p]'hp1) = true := by
+  intro vs; induction vs with
+  | nil => intro _ _ _ _ _ hp1 _; simp at hp1
+  | cons v vs' ih =>
+      intro ws mid hlen h p hp1 hp2; rcases ws with _ | ⟨w, ws'⟩; · simp at hlen
+      obtain ⟨u, m, R2, R1, mid', heq, hR1l, hR2l, hR1, hR2, hmid'⟩ := abw_ep_inv k h
+      set midAll := (vs'.map (abwEncVert n)).flatten ++ mid ++ ((ws'.map (abwEncCNOne n G)).flatten).reverse
+      rw [show ((v :: vs').map (abwEncVert n)).flatten ++ mid ++
+          (((w :: ws').map (abwEncCNOne n G)).flatten).reverse =
+          abwEncVert n v ++ midAll ++ (abwEncCNOne n G w).reverse by
+        simp [midAll, List.map_cons, List.flatten_cons, List.reverse_append, List.append_assoc]] at heq
+      have hsp1 := abw_list_split_delim (1 : Fin 16)
+        (l1 := List.replicate (u + 1) 0) (l2 := List.replicate (v.val + 1) 0)
+        (fun hm => by simp only [List.mem_replicate] at hm; exact absurd hm.2 (by decide))
+        (fun hm => by simp only [List.mem_replicate] at hm; exact absurd hm.2 (by decide)) (by
+        simpa only [abwEncVert, abwEncCNOne, List.reverse_append, List.reverse_cons, List.reverse_nil,
+          List.nil_append, List.append_assoc, List.cons_append] using heq.symm)
+      have hu_eq : u = v.val := by have := congrArg List.length hsp1.1; simp at this; omega
+      have hrev := congrArg List.reverse hsp1.2
+      simp only [List.reverse_append, List.reverse_cons, List.reverse_nil, List.nil_append,
+        List.cons_append, List.reverse_reverse, List.append_assoc] at hrev
+      have hR12_no3 : (3 : Fin 16) ∉ R1.reverse ++ [2] ++ R2.reverse := fun hm => by
+        simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false, List.mem_reverse] at hm
+        rcases hm with (h1 | h2) | h3
+        · rcases hR1 _ h1 with h | h <;> exact absurd h (by decide)
+        · exact absurd h2 (by decide)
+        · rcases hR2 _ h3 with h | h <;> exact absurd h (by decide)
+      have hsp3 := abw_list_split_delim (3 : Fin 16) hR12_no3
+        (fun hm => by rcases abwEncCNRow_toks G w 3 hm with h | h <;> exact absurd h (by decide))
+        (by simpa [List.append_assoc] using (List.cons.inj hrev).2)
+      have hm_eq : m + 1 = n - v.val := by
+        have hl := congrArg List.length hsp3.1
+        simp only [List.length_append, List.length_reverse, List.length_cons, List.length_nil,
+          abwEncCNRow_length, hR1l, hR2l, hu_eq] at hl; have := v.isLt; omega
+      have hGwv : G w v = true := by
+        let lhsL := R1.reverse ++ [2] ++ R2.reverse; let rhsR := abwEncCNRow n G w
+        have hg := congrArg (fun l : List (Fin 16) => l[v.val]?) hsp3.1
+        have hL : lhsL[v.val]? = some 2 := by
+          dsimp [lhsL]; rw [List.append_assoc, List.getElem?_append_right (by simp [hR1l, hu_eq])]; simp [hR1l, hu_eq]
+        have hR : rhsR[v.val]? = some (if G w v then 2 else 0) := by simp [rhsR, abwEncCNRow, v.isLt]
+        change lhsL[v.val]? = rhsR[v.val]? at hg; rw [hL, hR] at hg
+        cases hgf : G w v <;> simp_all [Bool.false_eq_true]
+      cases p with
+      | zero => exact hGwv
+      | succ p' =>
+          have hmid_eq : mid' = midAll := List.reverse_inj.mp (List.append_cancel_right (hm_eq ▸ hsp3.2))
+          rcases hmid' with hc | hb
+          · exfalso; obtain ⟨g, hg⟩ := abw_midCenter_inv k hc
+            rcases hvs : vs' with _ | ⟨v', vs''⟩; · rw [hvs] at hp1; simp at hp1
+            have h0 : midAll.head? = some 0 := by
+              dsimp only [midAll]; rw [hvs, List.map_cons, List.flatten_cons, abwEncVert]; simp [List.replicate_succ]
+            rw [← hmid_eq, hg] at h0; simp only [List.cons_append, List.head?_cons, Option.some.injEq] at h0
+            have hne0 : (midD0 k).val ≠ 0 := by dsimp [midD0]; omega
+            exact hne0 (congrArg Fin.val h0)
+          · exact ih ws' mid (by simp at hlen; omega) (by rw [hmid_eq] at hb; exact hb)
+              p' (Nat.lt_of_succ_lt_succ hp1) (Nat.lt_of_succ_lt_succ hp2)
 private theorem abw_word_sound {n r : ℕ} (hr : 1 ≤ r) (G : Fin n → Fin n → Bool)
     (hG : ∀ u v : Fin n, G u v = G v u) (A B C : List (Fin r → Fin n))
     (hAcc : Accepts abwGrammar (abwWord n r G A B C)) : HasTripartiteRClique n r G A B C := by
@@ -3318,42 +3315,38 @@ private theorem abw_word_sound {n r : ℕ} (hr : 1 ≤ r) (G : Fin n → Fin n �
   obtain ⟨_, a, A2, hAs, hrA⟩ := abw_find_block_at_O 4 5 6 (abwTupleVert n r) (abwTupleVertRep n r)
     (fun x hm => by have := abwTupleVert_toks3 x 4 hm; omega)
     (fun x hm => by have := abwTupleVertRep_toks3 x 4 hm; omega) (by decide) (by decide) A _ pAL _ hno4_tail hA_find
-  have ha : a ∈ A := by rw [hAs]; simp
+  have ha : a ∈ A := hAs ▸ by simp
   have hsp5 := abw_list_split_delim (5 : Fin 16) (fun hm => by have := abwTupleVert_toks3 a 5 hm; omega)
     (fun hm => by rcases hL01 5 hm with h | h <;> exact absurd h (by decide))
     (by simpa [List.append_assoc, List.cons_append] using hrA.symm)
   obtain rfl := hsp5.1.symm
   set rA := (A2.map fun x => abwBlk 4 5 6 (abwTupleVert n r x) (abwTupleVertRep n r x)).flatten
   have hno14_pre : (14 : Fin 16) ∉ abwTupleVertRep n r a ++ [6] ++ rA ++ segB ++ segC := fun hm => by
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm
-    rcases hm with (((h | h) | h) | h) | h
+    simp only [List.mem_append, List.mem_singleton] at hm; rcases hm with (((h | h) | h) | h) | h
     · exact absurd (abwTupleVertRep_toks3 a 14 h) (by decide)
     · exact absurd h (by decide)
     · exact absurd (abwSegAL_toks A2 14 h) (by decide)
     · rcases abwSegB_toks G B 14 h with h' | ⟨_, h'⟩ <;> omega
     · rcases abwSegC_toks G C 14 h with h' | ⟨_, h'⟩ <;> omega
-  have h14_eq : (abwTupleVertRep n r a ++ [6] ++ rA ++ segB ++ segC) ++ segAR ++ [] =
-      (w30 ++ [8] ++ w39 ++ [11] ++ w48) ++ 14 :: ((abwTupleVert n r a).reverse ++ [15] ++ sAR) := by
-    simpa only [List.append_assoc, List.cons_append, List.nil_append, List.append_nil] using hsp5.2
   obtain ⟨M1, a', _, _, hpreAR, hpostAR⟩ := abw_isolate_block_M 13 14 15 (by decide) (by decide)
     (abwTupleCN n r G) (fun x => (abwTupleVert n r x).reverse)
     (fun x hm => by have := abwTupleCN_toks3 G x 14 hm; omega)
     (fun x hm => by have := abwTupleVert_toks3 x 14 (List.mem_reverse.mp hm); omega)
     _ [] (w30 ++ [8] ++ w39 ++ [11] ++ w48) ((abwTupleVert n r a).reverse ++ [15] ++ sAR) A.reverse
-    hno14_pre (by simp) (by simpa only [segAR, List.append_assoc, List.cons_append] using h14_eq)
+    hno14_pre (by simp) (by
+      simpa only [segAR, List.append_assoc, List.cons_append, List.nil_append, List.append_nil] using hsp5.2)
   have hsp15 := abw_list_split_delim (15 : Fin 16)
     (fun hm => by have := abwTupleVert_toks3 a' 15 (List.mem_reverse.mp hm); omega)
     (fun hm => by have := abwTupleVert_toks3 a 15 (List.mem_reverse.mp hm); omega)
     (by simpa [List.append_assoc, List.cons_append] using hpostAR.symm)
-  have ha'_eq : a' = a := abwTupleVert_inj (List.reverse_inj.mp hsp15.1); rw [ha'_eq] at hpreAR hpostAR
+  rw [abwTupleVert_inj (List.reverse_inj.mp hsp15.1)] at hpreAR hpostAR
   set segM1 := (M1.map fun x => abwBlk 13 14 15 (abwTupleCN n r G x) (abwTupleVert n r x).reverse).flatten
   have hno8_pre : (8 : Fin 16) ∉ abwTupleVertRep n r a ++ [6] ++ rA := fun hm => by
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm; rcases hm with (h | h) | h
-    · exact absurd (abwTupleVertRep_toks3 a 8 h) (by decide)
-    · exact absurd h (by decide)
-    · exact absurd (abwSegAL_toks A2 8 h) (by decide)
+    simp only [List.mem_append, List.mem_singleton] at hm
+    rcases hm with (h | h) | h; exact absurd (abwTupleVertRep_toks3 a 8 h) (by decide)
+    exact absurd h (by decide); exact absurd (abwSegAL_toks A2 8 h) (by decide)
   have hno8_tail : (8 : Fin 16) ∉ segC ++ segM1 ++ [13] ++ abwTupleCN n r G a := fun hm => by
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm; rcases hm with ((h | h) | h) | h
+    simp only [List.mem_append, List.mem_singleton] at hm; rcases hm with ((h | h) | h) | h
     · rcases abwSegC_toks G C 8 h with h' | ⟨h', _⟩ <;> omega
     · rcases abwSegAR_toks G M1 8 h with h' | h' <;> omega
     · exact absurd h (by decide)
@@ -3362,15 +3355,15 @@ private theorem abw_word_sound {n r : ℕ} (hr : 1 ≤ r) (G : Fin n → Fin n �
     (abwTupleCN n r G) (abwTupleVertRep n r) (fun x hm => by have := abwTupleCN_toks3 G x 8 hm; omega)
     (fun x hm => by have := abwTupleVertRep_toks3 x 8 hm; omega)
     _ _ w30 (w39 ++ [11] ++ w48) B hno8_pre hno8_tail (by simpa [segB, segM1, List.append_assoc] using hpreAR.symm)
-  have hb : b ∈ B := by rw [hBs]; simp
+  have hb : b ∈ B := hBs ▸ by simp
   set segB2 := (B2.map fun x => abwBlk 7 8 9 (abwTupleCN n r G x) (abwTupleVertRep n r x)).flatten
   have hno11_pre : (11 : Fin 16) ∉ abwTupleVertRep n r b ++ [9] ++ segB2 := fun hm => by
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm; rcases hm with (h | h) | h
+    simp only [List.mem_append, List.mem_singleton] at hm; rcases hm with (h | h) | h
     · exact absurd (abwTupleVertRep_toks3 b 11 h) (by decide)
     · exact absurd h (by decide)
     · rcases abwSegB_toks G B2 11 h with h' | ⟨_, h'⟩ <;> omega
   have hno11_tail : (11 : Fin 16) ∉ segM1 ++ [13] ++ abwTupleCN n r G a := fun hm => by
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hm; rcases hm with (h | h) | h
+    simp only [List.mem_append, List.mem_singleton] at hm; rcases hm with (h | h) | h
     · rcases abwSegAR_toks G M1 11 h with h' | h' <;> omega
     · exact absurd h (by decide)
     · exact absurd (abwTupleCN_toks3 G a 11 h) (by decide)
@@ -3378,7 +3371,7 @@ private theorem abw_word_sound {n r : ℕ} (hr : 1 ≤ r) (G : Fin n → Fin n �
     (abwTupleCN n r G) (abwTupleVertRep n r) (fun x hm => by have := abwTupleCN_toks3 G x 11 hm; omega)
     (fun x hm => by have := abwTupleVertRep_toks3 x 11 hm; omega)
     _ _ w39 w48 C hno11_pre hno11_tail (by simpa [segC, segB2, List.append_assoc] using hpostB.symm)
-  have hc : c ∈ C := by rw [hCs]; simp
+  have hc : c ∈ C := hCs ▸ by simp
   have mkEdge : ∀ (k : Fin 3) (x y : Fin r → Fin n) (m : List (Fin 16)),
       Derives abwGrammar (epBase k) (abwTupleVertRep n r x ++ m ++ abwTupleCN n r G y) →
       ∀ i j : Fin r, G (x i) (y j) = true := fun k x y m hD i j => by
@@ -3391,19 +3384,18 @@ private theorem abw_word_sound {n r : ℕ} (hr : 1 ≤ r) (G : Fin n → Fin n �
       rw [Nat.add_comm (j.val * r), Nat.add_mul_div_right _ _ hr, Nat.div_eq_of_lt i.isLt]; omega
     have hm : (j.val * r + i.val) % r = i.val := by
       rw [Nat.add_comm (j.val * r), Nat.add_mul_mod_self_right, Nat.mod_eq_of_lt i.isLt]
-    have hpr := hl.2.2 (j.val * r + i.val) (by rw [hl.1]; exact hlt) (by rw [hl.2.1]; exact hlt)
-      (by rw [hd]; exact j.isLt) (by rw [hm]; exact i.isLt)
-    have hg := he (j.val * r + i.val) (by rw [hl.1]; exact hlt) (by rw [hl.2.1]; exact hlt)
+    have hpr := hl.2.2 (j.val * r + i.val) (hl.1 ▸ hlt) (hl.2.1 ▸ hlt) (hd.symm ▸ j.isLt) (hm.symm ▸ i.isLt)
+    have hg := he (j.val * r + i.val) (hl.1 ▸ hlt) (hl.2.1 ▸ hlt)
     rw [hpr.1, hpr.2, show (⟨(j.val * r + i.val) % r, by omega⟩ : Fin r) = i from Fin.ext hm,
       show (⟨(j.val * r + i.val) / r, by omega⟩ : Fin r) = j from Fin.ext hd, hG] at hg; exact hg
   have hAB := mkEdge 0 a b ([6] ++ rA ++
-    (B1.map fun x => abwBlk 7 8 9 (abwTupleCN n r G x) (abwTupleVertRep n r x)).flatten ++ [7])
+      (B1.map fun x => abwBlk 7 8 9 (abwTupleCN n r G x) (abwTupleVertRep n r x)).flatten ++ [7])
     (by rw [hw30] at h30; change Derives abwGrammar (epBase 0) _ at h30; simpa only [List.append_assoc] using h30)
   have hBC := mkEdge 1 b c ([9] ++ segB2 ++
-    (C1.map fun x => abwBlk 10 11 12 (abwTupleCN n r G x) (abwTupleVertRep n r x)).flatten ++ [10])
+      (C1.map fun x => abwBlk 10 11 12 (abwTupleCN n r G x) (abwTupleVertRep n r x)).flatten ++ [10])
     (by rw [hw39] at h39; change Derives abwGrammar (epBase 1) _ at h39; simpa only [List.append_assoc] using h39)
   have hCA := mkEdge 2 c a ([12] ++
-    (C2.map fun x => abwBlk 10 11 12 (abwTupleCN n r G x) (abwTupleVertRep n r x)).flatten ++ segM1 ++ [13])
+      (C2.map fun x => abwBlk 10 11 12 (abwTupleCN n r G x) (abwTupleVertRep n r x)).flatten ++ segM1 ++ [13])
     (by rw [hw48] at h48; change Derives abwGrammar (epBase 2) _ at h48; simpa only [List.append_assoc] using h48)
   exact ⟨a, ha, b, hb, c, hc, fun i j k => ⟨hAB i j, hBC j k, hCA k i⟩⟩
 /-- **Exact `ABW '15` Equivalence (`accepts_abwGrammar_iff_hasTripartiteRClique`):**
@@ -3434,15 +3426,18 @@ theorem abwWord_length_le {n r : ℕ} (G : Fin n → Fin n → Bool) (A B C : Li
       induction L with
       | nil => simp
       | cons x L ih =>
-          have := hf1 x; have := hf2 x
+          have hfx := hf1 x; have hfy := hf2 x
           simp only [List.map_cons, List.flatten_cons, List.length_append, List.length_cons,
-            List.length_nil, abwBlk, Nat.succ_mul] at ih ⊢; nlinarith
+            List.length_nil, abwBlk] at ih ⊢
+          rw [Nat.add_mul L.length 1, Nat.one_mul]
+          rw [show 2 * r * r * (n + 2) = 2 * (r * r * (n + 2)) by rw [Nat.mul_assoc 2, Nat.mul_assoc 2]] at ih ⊢; omega
   have h1 := hseg A 4 5 6 _ _ (fun t => (hTV t).symm ▸ Nat.mul_le_mul_right _ hrr) fun t => (hTVR t).le
   have h2 := hseg B 7 8 9 _ _ (fun t => (hCN t).le) fun t => (hTVR t).le
   have h3 := hseg C 10 11 12 _ _ (fun t => (hCN t).le) fun t => (hTVR t).le
   have h4 := hseg A.reverse 13 14 15 _ _ (fun t => (hCN t).le)
-    fun t => by rw [List.length_reverse, hTV t]; exact Nat.mul_le_mul_right _ hrr
-  dsimp only [abwWord]; simp only [List.length_append, List.length_reverse] at h4 ⊢; nlinarith
+    fun t => (List.length_reverse.trans (hTV t)).symm ▸ Nat.mul_le_mul_right _ hrr
+  dsimp only [abwWord]; simp only [List.length_append, List.length_reverse] at h4 ⊢
+  rw [Nat.add_mul, Nat.add_mul, Nat.two_mul A.length, Nat.add_mul]; omega
 /-- Concrete `3`-vertex complete graph `K₃` and path graph `P₃` over `Fin 3`, with tuple list `abwTriplesA3`. -/
 def abwK3 : Fin 3 → Fin 3 → Bool := fun u v => decide (u ≠ v)
 /-- Concrete `3`-vertex path graph `P₃` for the `ABW '15` negative witness. -/
@@ -3465,11 +3460,12 @@ theorem abw15_concrete_k3_vs_p3_witness : let wK := abwWord 3 1 abwK3 abwTriples
   intro wK wP; have hk : HasTripartiteRClique 3 1 abwK3 abwTriplesA3 abwTriplesA3 abwTriplesA3 := by decide
   have hp : ¬ HasTripartiteRClique 3 1 abwP3 abwTriplesA3 abwTriplesA3 abwTriplesA3 := by decide
   have hK_acc : Accepts abwGrammar wK := (accepts_abwGrammar_iff_hasTripartiteRClique (by decide) (by decide)
-    abwK3 (fun u v => by fin_cases u <;> fin_cases v <;> decide) abwTriplesA3 abwTriplesA3 abwTriplesA3).mpr hk
+    abwK3 (by decide) abwTriplesA3 abwTriplesA3 abwTriplesA3).mpr hk
   have hP_rej : ¬ Accepts abwGrammar wP := fun hacc =>
-    hp ((accepts_abwGrammar_iff_hasTripartiteRClique (by decide) (by decide) abwP3
-      (fun u v => by fin_cases u <;> fin_cases v <;> decide) abwTriplesA3 abwTriplesA3 abwTriplesA3).mp hacc)
-  have hwP_pos : 0 < wP.length := by dsimp only [wP, abwWord, abwTriplesA3, abwBlk]; simp
+    hp ((accepts_abwGrammar_iff_hasTripartiteRClique (by decide) (by decide) abwP3 (by decide) _ _ _).mp hacc)
+  have hwP_pos : 0 < wP.length := by
+    dsimp only [wP, abwWord, abwTriplesA3, abwBlk]
+    simp only [List.length_append, List.length_flatten, List.map_cons, List.sum_cons, List.length_cons]; omega
   exact ⟨hk, hK_acc, hp, hP_rej, ((accepts_iff_fastValiantComplete abwGrammar wK).mp hK_acc).2,
     Bool.eq_false_iff.mpr fun h => hP_rej ((accepts_iff_fastValiantComplete abwGrammar wP).mpr ⟨hwP_pos, h⟩)⟩
 /-- **`ABW '15` Constant-Size-Grammar `k`-Clique Contrast vs. Lee (`2002`) Quadratic Grammar
