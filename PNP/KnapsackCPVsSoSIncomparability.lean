@@ -73,9 +73,6 @@ External Lean 4 prior art in related algebraic proof complexity includes
   in Proc. 58th IEEE FOCS, pp. 121–131, 2017.
 -/
 
-set_option maxHeartbeats 2400000
-set_option linter.unusedSimpArgs false
-set_option linter.unusedSectionVars false
 
 namespace PNP.KnapsackCPVsSoSIncomparability
 
@@ -151,7 +148,7 @@ def knapsackCPProof (n k : Nat) : SyntacticCPLineqProof (knapsackPolySystem n k)
     , .div 2 2
     , .add 1 3 ]
   valid := by
-    simp only [cpLineqStepsValid, cpLineqRun, CPLineqStep.isValid, CPLineqStep.ineq]
+    simp only [cpLineqStepsValid, CPLineqStep.isValid, CPLineqStep.ineq]
     have hlow : knapsackLowerIneq n k ∈ knapsackPolySystem n k := by
       simp [knapsackPolySystem]
     have hupp : knapsackUpperIneq n k ∈ knapsackPolySystem n k := by
@@ -212,10 +209,8 @@ private theorem polySoSCombPoly_append_equiv {n : Nat}
     induction xs with
     | nil => simp
     | cons t rest ih =>
-        simp only [List.cons_append, List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale,
-          QMLPoly.evalQ_mul] at ih ⊢
-        rw [ih]
-        ring
+        simp only [List.cons_append, List.foldr_cons, QMLPoly.evalQ_add] at ih ⊢
+        rw [ih, add_assoc]
   have hax : ∀ (xs ys : List (PolySoSAxiomTerm n)),
       ((xs ++ ys).foldr
         (fun t acc => (((t.mult.mul t.mult).mul (cpLineqToQMLPoly t.ineq)).scale t.coeff).add acc)
@@ -230,12 +225,9 @@ private theorem polySoSCombPoly_append_equiv {n : Nat}
     induction xs with
     | nil => simp
     | cons t rest ih =>
-        simp only [List.cons_append, List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale,
-          QMLPoly.evalQ_mul, ih]
-        ring
+        simp only [List.cons_append, List.foldr_cons, QMLPoly.evalQ_add, ih, add_assoc]
   simp only [polySoSCombPoly, QMLPoly.evalQ_add]
-  rw [hsq s₁ s₂, hax a₁ a₂]
-  ring
+  rw [hsq s₁ s₂, hax a₁ a₂, add_add_add_comm]
 
 private theorem polySoSCombPoly_scale_equiv {n : Nat} (c : ℚ) (hc : 0 ≤ c)
     (s : List (SoSSquareTerm n)) (a : List (PolySoSAxiomTerm n)) :
@@ -255,8 +247,8 @@ private theorem polySoSCombPoly_scale_equiv {n : Nat} (c : ℚ) (hc : 0 ≤ c)
     | nil => simp
     | cons t rest ih =>
         simp only [List.map_cons, List.foldr_cons, QMLPoly.evalQ_add,
-          QMLPoly.evalQ_scale, QMLPoly.evalQ_mul] at ih ⊢
-        rw [ih]; ring
+          QMLPoly.evalQ_scale] at ih ⊢
+        rw [ih, mul_add, mul_assoc]
   have hax : ∀ ts : List (PolySoSAxiomTerm n),
       ((ts.map (fun t : PolySoSAxiomTerm n =>
         (⟨c * t.coeff, mul_nonneg hc t.coeff_nonneg, t.mult, t.ineq⟩ : PolySoSAxiomTerm n))).foldr
@@ -269,12 +261,10 @@ private theorem polySoSCombPoly_scale_equiv {n : Nat} (c : ℚ) (hc : 0 ≤ c)
     induction ts with
     | nil => simp
     | cons t rest ih =>
-        simp only [List.map_cons, List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale,
-          QMLPoly.evalQ_mul, ih]
-        ring
+        simp only [List.map_cons, List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale, ih,
+          mul_add, mul_assoc]
   simp only [polySoSCombPoly, QMLPoly.evalQ_add, QMLPoly.evalQ_scale]
-  rw [hsq s, hax a]
-  ring
+  rw [hsq s, hax a, mul_add]
 
 private theorem polySoSCombPoly_liftLit_equiv {n : Nat} (l : Lit n)
     (s : List (SoSSquareTerm n)) (a : List (PolySoSAxiomTerm n)) :
@@ -298,18 +288,18 @@ private theorem polySoSCombPoly_liftLit_equiv {n : Nat} (l : Lit n)
     | cons t rest ih =>
         simp only [List.map_cons, List.foldr_cons, QMLPoly.evalQ_add,
           QMLPoly.evalQ_scale, QMLPoly.evalQ_mul] at ih ⊢
-        rw [ih]
-        calc
-          t.coeff * ((QMLPoly.ofLit l).evalQ x * t.poly.evalQ x *
-              ((QMLPoly.ofLit l).evalQ x * t.poly.evalQ x)) +
-            (QMLPoly.ofLit l).evalQ x * (List.foldr _ (QMLPoly.zero n) rest).evalQ x
+        rw [ih, mul_add]
+        have hm : t.coeff * ((QMLPoly.ofLit l).evalQ x * t.poly.evalQ x *
+            ((QMLPoly.ofLit l).evalQ x * t.poly.evalQ x)) =
+            (QMLPoly.ofLit l).evalQ x * (t.coeff * (t.poly.evalQ x * t.poly.evalQ x)) := by
+          calc t.coeff * ((QMLPoly.ofLit l).evalQ x * t.poly.evalQ x *
+                ((QMLPoly.ofLit l).evalQ x * t.poly.evalQ x))
               = t.coeff * (((QMLPoly.ofLit l).evalQ x * (QMLPoly.ofLit l).evalQ x) *
-                  (t.poly.evalQ x * t.poly.evalQ x)) +
-                (QMLPoly.ofLit l).evalQ x * (List.foldr _ (QMLPoly.zero n) rest).evalQ x := by ring
-          _ = t.coeff * ((QMLPoly.ofLit l).evalQ x * (t.poly.evalQ x * t.poly.evalQ x)) +
-                (QMLPoly.ofLit l).evalQ x * (List.foldr _ (QMLPoly.zero n) rest).evalQ x := by rw [hl2]
-          _ = (QMLPoly.ofLit l).evalQ x * (t.coeff * (t.poly.evalQ x * t.poly.evalQ x) +
-                (List.foldr _ (QMLPoly.zero n) rest).evalQ x) := by ring
+                  (t.poly.evalQ x * t.poly.evalQ x)) := by
+                simp only [mul_assoc, mul_left_comm]
+            _ = (QMLPoly.ofLit l).evalQ x * (t.coeff * (t.poly.evalQ x * t.poly.evalQ x)) := by
+                rw [hl2]; simp only [mul_left_comm]
+        rw [hm]
   have hax : ∀ ts : List (PolySoSAxiomTerm n),
       ((ts.map (fun t : PolySoSAxiomTerm n =>
         (⟨t.coeff, t.coeff_nonneg, (QMLPoly.ofLit l).mul t.mult, t.ineq⟩ : PolySoSAxiomTerm n))).foldr
@@ -323,33 +313,24 @@ private theorem polySoSCombPoly_liftLit_equiv {n : Nat} (l : Lit n)
     | nil => simp
     | cons t rest ih =>
         simp only [List.map_cons, List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale,
-          QMLPoly.evalQ_mul, ih]
-        let tailAx := (rest.foldr
-          (fun t acc => (((t.mult.mul t.mult).mul (cpLineqToQMLPoly t.ineq)).scale t.coeff).add acc)
-          (QMLPoly.zero n)).evalQ x
-        change t.coeff * ((QMLPoly.ofLit l).evalQ x * t.mult.evalQ x *
-              ((QMLPoly.ofLit l).evalQ x * t.mult.evalQ x) *
-              (cpLineqToQMLPoly t.ineq).evalQ x) +
-            (QMLPoly.ofLit l).evalQ x * tailAx =
-          (QMLPoly.ofLit l).evalQ x * (t.coeff *
-              (t.mult.evalQ x * t.mult.evalQ x * (cpLineqToQMLPoly t.ineq).evalQ x) + tailAx)
-        calc
-          t.coeff * ((QMLPoly.ofLit l).evalQ x * t.mult.evalQ x *
-              ((QMLPoly.ofLit l).evalQ x * t.mult.evalQ x) *
-              (cpLineqToQMLPoly t.ineq).evalQ x) +
-            (QMLPoly.ofLit l).evalQ x * tailAx
+          QMLPoly.evalQ_mul, ih, mul_add]
+        have hm : t.coeff * ((QMLPoly.ofLit l).evalQ x * t.mult.evalQ x *
+            ((QMLPoly.ofLit l).evalQ x * t.mult.evalQ x) *
+            (cpLineqToQMLPoly t.ineq).evalQ x) =
+            (QMLPoly.ofLit l).evalQ x * (t.coeff *
+              (t.mult.evalQ x * t.mult.evalQ x * (cpLineqToQMLPoly t.ineq).evalQ x)) := by
+          calc t.coeff * ((QMLPoly.ofLit l).evalQ x * t.mult.evalQ x *
+                ((QMLPoly.ofLit l).evalQ x * t.mult.evalQ x) *
+                (cpLineqToQMLPoly t.ineq).evalQ x)
               = t.coeff * (((QMLPoly.ofLit l).evalQ x * (QMLPoly.ofLit l).evalQ x) *
-                  (t.mult.evalQ x * t.mult.evalQ x * (cpLineqToQMLPoly t.ineq).evalQ x)) +
-                (QMLPoly.ofLit l).evalQ x * tailAx := by ring
-          _ = t.coeff * ((QMLPoly.ofLit l).evalQ x *
-                  (t.mult.evalQ x * t.mult.evalQ x * (cpLineqToQMLPoly t.ineq).evalQ x)) +
-                (QMLPoly.ofLit l).evalQ x * tailAx := by rw [hl2]
-          _ = (QMLPoly.ofLit l).evalQ x * (t.coeff *
-                  (t.mult.evalQ x * t.mult.evalQ x * (cpLineqToQMLPoly t.ineq).evalQ x) +
-                tailAx) := by ring
+                  (t.mult.evalQ x * t.mult.evalQ x * (cpLineqToQMLPoly t.ineq).evalQ x)) := by
+                simp only [mul_assoc, mul_left_comm]
+            _ = (QMLPoly.ofLit l).evalQ x * (t.coeff *
+                  (t.mult.evalQ x * t.mult.evalQ x * (cpLineqToQMLPoly t.ineq).evalQ x)) := by
+                rw [hl2]; simp only [mul_assoc, mul_left_comm]
+        rw [hm]
   simp only [polySoSCombPoly, QMLPoly.evalQ_mul, QMLPoly.evalQ_add]
-  rw [hsq s, hax a]
-  ring
+  rw [hsq s, hax a, mul_add]
 
 private theorem lsPlusSteps_to_polySoS_inv {n : Nat} (P : PolySystem n)
     (steps : List (LSPlusStep n)) :
@@ -501,8 +482,7 @@ noncomputable def lsPlusPolyToSoS {n : Nat} {P : PolySystem n}
       simp only [QMLPoly.coeff_scale, QMLPoly.coeff_const]
       by_cases hm : m = Monomial.one n
       · subst hm; simp [cInv, hden_ne]
-      · have hm' : Monomial.one n ≠ m := fun e => hm e.symm
-        simp [hm, hm'] }
+      · simp [hm] }
 
 /-- Degree of `lsPlusPolyToSoS π` is at most `2 * π.rounds + 2`. -/
 theorem lsPlusPolyToSoS_degree_le {n : Nat} {P : PolySystem n}
@@ -578,8 +558,8 @@ private theorem qmlPoly_cons_equiv {n : Nat} (mc : Monomial n × ℚ)
   unfold QMLPoly.coeff
   rw [PNP.SheraliAdamsCore.ratSum_cons]
   by_cases hm : mc.1 = m'
-  · subst hm; simp [QMLPoly.coeff]
-  · simp [QMLPoly.coeff, hm, Ne.symm hm]
+  · subst hm; simp
+  · simp [hm, Ne.symm hm]
 
 private theorem knapsackPseudo_zero_idem_annihilates {n D : Nat} {b : ℚ}
     (E : KnapsackSoSPseudoExp n D b) (y : QMLPoly n) (hy_deg : y.maxDeg ≤ 1)
@@ -700,7 +680,8 @@ private theorem knapsackPseudo_zero_idem_annihilates {n D : Nat} {b : ℚ}
               (y.evalQ a * (QMLPoly.ofMono m₁ 1).evalQ a) *
                   (y.evalQ a * (QMLPoly.ofMono m₁ 1).evalQ a)
                   = (y.evalQ a * y.evalQ a) *
-                      ((QMLPoly.ofMono m₁ 1).evalQ a * (QMLPoly.ofMono m₁ 1).evalQ a) := by ring
+                      ((QMLPoly.ofMono m₁ 1).evalQ a * (QMLPoly.ofMono m₁ 1).evalQ a) := by
+                    simp only [mul_assoc, mul_left_comm]
               _ = y.evalQ a * (QMLPoly.ofMono m₁ 1).evalQ a := by rw [hya, hm1a]
           rw [E.eval_eq_of_equiv hidem1]
           exact ih m₁.deg hm1_lt m₁ rfl hm1_bound
@@ -710,7 +691,7 @@ private theorem knapsackPseudo_zero_idem_annihilates {n D : Nat} {b : ℚ}
           refine (QMLPoly.equiv_mul (QMLPoly.Equiv.refl y) hm_split).trans ?_
           exact (QMLPoly.mul_assoc_equiv y (QMLPoly.ofMono m₁ 1) (QMLPoly.ofMono m₂ 1)).symm
         rw [E.eval_eq_of_equiv heq_target]
-        nlinarith
+        exact mul_self_eq_zero.mp (le_antisymm hcs (mul_self_nonneg _))
   intro p hp
   have hp_terms : ∀ ts : List (Monomial n × ℚ),
       (∀ mc ∈ ts, mc.2 ≠ 0 → mc.1.deg + 1 ≤ 2 * (D / 2)) →
@@ -775,8 +756,7 @@ private theorem knapsackPseudo_eval_mul_terms {n D : Nat} {b : ℚ}
             rw [PNP.SheraliAdamsCore.ratSum_cons]
           rw [hlin, ih, E.eval_eq_of_equiv h1]
           dsimp only [KnapsackSoSPseudoExp.eval]
-          rw [evalLinearQ_add, evalLinearQ_scale]
-          ring
+          rw [evalLinearQ_add, evalLinearQ_scale, mul_div_assoc', add_div]
 
 private def knapsackPseudoCondition {n D : Nat} {b : ℚ}
     (E : KnapsackSoSPseudoExp n D b) (hD : 2 ≤ D)
@@ -800,7 +780,8 @@ private def knapsackPseudoCondition {n D : Nat} {b : ℚ}
       simp only [QMLPoly.evalQ_mul] at hya ⊢
       calc y.evalQ a * (q.evalQ a * q.evalQ a)
           = (y.evalQ a * y.evalQ a) * (q.evalQ a * q.evalQ a) := by rw [hya]
-        _ = (y.evalQ a * q.evalQ a) * (y.evalQ a * q.evalQ a) := by ring
+        _ = (y.evalQ a * q.evalQ a) * (y.evalQ a * q.evalQ a) := by
+          simp only [mul_assoc, mul_left_comm]
     rw [E.eval_eq_of_equiv hyq_eq]
     have hdeg : 2 * (y.mul q).maxDeg ≤ D := by
       have hm := QMLPoly.maxDeg_mul_le y q
@@ -1057,26 +1038,9 @@ private theorem restricted_polySoS_knapsack_blocked {n k D t : Nat}
     have h1 := hsq_nn π.sqTerms hsq
     have h2 := hax_0 π.axTerms π.ineqs_valid hax
     dsimp only [KnapsackSoSPseudoExp.eval] at h1 h2
-    linarith
-  linarith
-
-private theorem kn_nodup_length_le_of_subset {α : Type} (xs ys : List α) (hnd : xs.Nodup)
-    (hsub : ∀ x ∈ xs, x ∈ ys) : xs.length ≤ ys.length := by
-  classical
-  induction xs generalizing ys with
-  | nil => simp
-  | cons a rest ih =>
-      obtain ⟨ha, hrest⟩ := List.nodup_cons.mp hnd
-      have hay : a ∈ ys := hsub a List.mem_cons_self
-      have her : (ys.erase a).length + 1 = ys.length := by
-        have := List.length_erase_of_mem hay
-        have hp := List.length_pos_of_mem hay
-        omega
-      have hsub' : ∀ x ∈ rest, x ∈ ys.erase a := fun x hx =>
-        (List.mem_erase_of_ne (fun (h : x = a) => ha (h ▸ hx))).mpr (hsub x (List.mem_cons_of_mem _ hx))
-      have hle := ih (ys.erase a) hrest hsub'
-      have hlen : (a :: rest).length = rest.length + 1 := rfl
-      omega
+    rw [h2, add_zero]
+    exact h1
+  exact lt_irrefl (0 : ℚ) (lt_of_le_of_lt (hval ▸ hcomb) (neg_lt_zero.mpr zero_lt_one))
 
 private theorem kn_nodup_length_le_of_injOn {α β : Type} (xs : List α) (ys : List β) (f : α → β)
     (hnd : xs.Nodup) (hsub : ∀ x ∈ xs, f x ∈ ys)
@@ -1100,13 +1064,17 @@ private theorem kn_nodup_length_le_of_injOn {α β : Type} (xs : List α) (ys : 
       have hlen_a : (a :: rest).length = rest.length + 1 := rfl
       omega
 
+private theorem kn_nodup_length_le_of_subset {α : Type} (xs ys : List α) (hnd : xs.Nodup)
+    (hsub : ∀ x ∈ xs, x ∈ ys) : xs.length ≤ ys.length :=
+  kn_nodup_length_le_of_injOn xs ys id hnd hsub (fun _ _ _ _ h => h)
+
 private theorem kn_exists_mem_le_length_mul {α : Type} (xs : List α) (f : α → Nat) (B : Nat)
     (hne : xs ≠ []) (hB : B ≤ (xs.map f).sum) : ∃ x ∈ xs, B ≤ xs.length * f x := by
   induction xs generalizing B with
   | nil => exact absurd rfl hne
   | cons a rest ih =>
       cases rest with
-      | nil => simp_all
+      | nil => exact ⟨a, List.mem_cons_self, by simpa using hB⟩
       | cons b rest' =>
           by_cases ha : B ≤ (a :: b :: rest').length * f a
           · exact ⟨a, List.mem_cons_self, ha⟩
@@ -1136,7 +1104,7 @@ private theorem kn_mem_erase_iff_of_nodup {α : Type} [DecidableEq α] {xs : Lis
       dsimp only [List.erase]
       by_cases hya : y = a
       · subst hya
-        simp only [beq_self_eq_true, ↓reduceIte, List.mem_cons]
+        simp only [beq_self_eq_true, List.mem_cons]
         exact ⟨fun hx => ⟨Or.inr hx, fun hxy => hy (hxy ▸ hx)⟩,
           fun ⟨hor, hne⟩ => hor.elim (fun h => absurd h hne) id⟩
       · have hbeq : (y == a) = false := beq_eq_false_iff_ne.mpr hya
@@ -1190,7 +1158,7 @@ private theorem kn_countMem_finRange_sum {n : Nat} (rem : List (List (Fin n)))
       simp only [List.map_nil, List.sum_nil]
       have hz : ∀ xs : List (Fin n), (xs.map (fun _ => 0)).sum = 0 := by
         intro xs; induction xs <;> simp [*]
-      simp [List.filter_nil, hz]
+      simp [List.filter_nil]
   | cons vs rest ih =>
       simp only [List.map_cons, List.sum_cons]
       have hsplit :
@@ -1358,7 +1326,9 @@ private theorem kn_coeff_restrictVar_true {n : Nat} (v : Fin n) (p : QMLPoly n) 
             ⟨fun e => kn_monomial_eq_mul_var_of_eraseVar hvmc hvm e,
              fun e => by rw [e]; exact kn_monomial_mul_var_eraseVar hvm⟩
           simp only [hvm, ↓reduceIte, hne2, hiff]
-          split <;> ring
+          split
+          · simp only [zero_add, add_left_comm]
+          · simp
       · have hrm : restrictMonoVar v true mc.1 = some mc.1 := by simp [restrictMonoVar, hvmc]
         rw [hrm, ratSum_cons, ih]
         by_cases hvm : v ∈ m.vars
@@ -1367,7 +1337,9 @@ private theorem kn_coeff_restrictVar_true {n : Nat} (v : Fin n) (p : QMLPoly n) 
         · have hne3 : mc.1 ≠ m.mul (Monomial.var v) := fun e =>
             hvmc (e ▸ kn_monomial_mul_var_mem v m)
           simp only [hvm, ↓reduceIte, hne3]
-          split <;> ring
+          split
+          · simp only [zero_add, add_assoc]
+          · simp
 
 private theorem kn_heavyMonos_restrictVar_false_le {n : Nat} (t : Nat) (v : Fin n) (p : QMLPoly n) :
     (heavyMonos t (qmlRestrictVar v false p)).length +
@@ -1537,6 +1509,47 @@ private theorem kn_heavyCount_pos_of_blocked {n k D t : Nat}
     (fun s hs => hall s.poly (List.mem_append_left _ (List.mem_map_of_mem hs)))
     (fun s hs => hall s.mult (List.mem_append_right _ (List.mem_map_of_mem hs)))
 
+private theorem kn_heavy_var_step {n k D t : Nat} (hn : 0 < n)
+    (E : KnapsackSoSPseudoExp n D (knapsackHalfInt k)) (hD : 2 * t + 2 ≤ D)
+    (π : PolySoSRefutation (knapsackPolySystem n k))
+    (ρ : List (Fin n × Bool)) (hρ : KnapsackRespectsPartial E ρ) :
+    let polys := π.sqTerms.map (·.poly) ++ π.axTerms.map (·.mult)
+    ∃ v : Fin n,
+      (t + 1) * knHeavyCount t polys ρ ≤
+        n * ((knHeavyVarLists t polys ρ).filter (fun vs => decide (v ∈ vs))).length ∧
+      v ∉ ρ.map Prod.fst := by
+  intro polys
+  have hS := kn_heavyCount_pos_of_blocked E hD π ρ hρ
+  change 1 ≤ knHeavyCount t polys ρ at hS
+  have hne : knHeavyVarLists t polys ρ ≠ [] := by
+    intro hemp; have h0 := knHeavyVarLists_length t polys ρ
+    rw [hemp, List.length_nil] at h0; omega
+  have hnd : ∀ vs ∈ knHeavyVarLists t polys ρ, vs.Nodup := by
+    intro vs hvs
+    rcases List.mem_flatMap.mp hvs with ⟨p, _, hmvs⟩
+    rcases List.mem_map.mp hmvs with ⟨m, _, rfl⟩
+    exact nodup_of_isMonoSorted m.sorted
+  have hlen : ∀ vs ∈ knHeavyVarLists t polys ρ, t < vs.length := by
+    intro vs hvs
+    rcases List.mem_flatMap.mp hvs with ⟨p, _, hmvs⟩
+    rcases List.mem_map.mp hmvs with ⟨m, hm, rfl⟩
+    exact (kn_mem_heavyMonos_iff.mp hm).2
+  obtain ⟨v, hv_ratio, hcnt_pos⟩ :=
+    kn_heavy_var_exists hn (knHeavyVarLists t polys ρ) hne hnd hlen
+  have hnin : ∀ b, (v, b) ∉ ρ := fun b hmem => by
+    have hne_f : (knHeavyVarLists t polys ρ).filter (fun vs => decide (v ∈ vs)) ≠ [] := by
+      intro he; rw [he, List.length_nil] at hcnt_pos; omega
+    obtain ⟨vs, hvs⟩ := List.exists_mem_of_ne_nil _ hne_f
+    rw [List.mem_filter, decide_eq_true_eq] at hvs
+    rcases List.mem_flatMap.mp hvs.1 with ⟨p, _, hmvs⟩
+    rcases List.mem_map.mp hmvs with ⟨m, hm, rfl⟩
+    exact kn_not_mem_restrictQMLPoly ρ p hmem
+      ((QMLPoly.mem_distinctMonos_iff _ _).mpr (kn_mem_heavyMonos_iff.mp hm).1) hvs.2
+  have hnin_fst : v ∉ ρ.map Prod.fst := by
+    intro hm; rcases List.mem_map.mp hm with ⟨⟨w, b⟩, hmem, rfl⟩; exact hnin b hmem
+  rw [knHeavyVarLists_length] at hv_ratio
+  exact ⟨v, hv_ratio, hnin_fst⟩
+
 private theorem kn_ratio_induction {n k t : Nat} (hn : 0 < n)
     (π : PolySoSRefutation (knapsackPolySystem n k)) :
     ∀ (D remSlots : Nat) (E : KnapsackSoSPseudoExp n D (knapsackHalfInt k))
@@ -1586,33 +1599,7 @@ private theorem kn_ratio_induction {n k t : Nat} (hn : 0 < n)
             rw [hz, Nat.pow_zero]
             exact Nat.one_le_pow _ _ (kn_heavyCount_pos_of_blocked E hD π ρ hρ)
           · exfalso
-            have hS := kn_heavyCount_pos_of_blocked E hD π ρ hρ
-            change 1 ≤ knHeavyCount t polys ρ at hS
-            have hne : knHeavyVarLists t polys ρ ≠ [] := by
-              intro hemp; have h0 := knHeavyVarLists_length t polys ρ
-              rw [hemp, List.length_nil] at h0; omega
-            have hnd : ∀ vs ∈ knHeavyVarLists t polys ρ, vs.Nodup := by
-              intro vs hvs
-              rcases List.mem_flatMap.mp hvs with ⟨p, _, hmvs⟩
-              rcases List.mem_map.mp hmvs with ⟨m, _, rfl⟩
-              exact nodup_of_isMonoSorted m.sorted
-            have hlen : ∀ vs ∈ knHeavyVarLists t polys ρ, t < vs.length := by
-              intro vs hvs
-              rcases List.mem_flatMap.mp hvs with ⟨p, _, hmvs⟩
-              rcases List.mem_map.mp hmvs with ⟨m, hm, rfl⟩
-              exact (kn_mem_heavyMonos_iff.mp hm).2
-            obtain ⟨v, _, hcnt_pos⟩ := kn_heavy_var_exists hn (knHeavyVarLists t polys ρ) hne hnd hlen
-            have hnin : ∀ b, (v, b) ∉ ρ := fun b hmem => by
-              have hne_f : (knHeavyVarLists t polys ρ).filter (fun vs => decide (v ∈ vs)) ≠ [] := by
-                intro he; rw [he, List.length_nil] at hcnt_pos; omega
-              obtain ⟨vs, hvs⟩ := List.exists_mem_of_ne_nil _ hne_f
-              rw [List.mem_filter, decide_eq_true_eq] at hvs
-              rcases List.mem_flatMap.mp hvs.1 with ⟨p, _, hmvs⟩
-              rcases List.mem_map.mp hmvs with ⟨m, hm, rfl⟩
-              exact kn_not_mem_restrictQMLPoly ρ p hmem
-                ((QMLPoly.mem_distinctMonos_iff _ _).mpr (kn_mem_heavyMonos_iff.mp hm).1) hvs.2
-            have hnin_fst : v ∉ ρ.map Prod.fst := by
-              intro hm; rcases List.mem_map.mp hm with ⟨⟨w, b⟩, hmem, rfl⟩; exact hnin b hmem
+            obtain ⟨v, _, hnin_fst⟩ := kn_heavy_var_step hn E hD π ρ hρ
             have hlen_gt := hdedup_cons v (ρ.map Prod.fst) hnin_fst
             have hle_n := hdedup_le (v :: ρ.map Prod.fst)
             omega
@@ -1623,34 +1610,7 @@ private theorem kn_ratio_induction {n k t : Nat} (hn : 0 < n)
             rw [hz, Nat.pow_zero]
             exact Nat.one_le_pow _ _ (kn_heavyCount_pos_of_blocked E hD π ρ hρ)
           · have hD24 : 2 * t + 4 ≤ D := Nat.le_of_not_lt hbase
-            have hS := kn_heavyCount_pos_of_blocked E hD π ρ hρ
-            change 1 ≤ knHeavyCount t polys ρ at hS
-            have hne : knHeavyVarLists t polys ρ ≠ [] := by
-              intro hemp; have h0 := knHeavyVarLists_length t polys ρ
-              rw [hemp, List.length_nil] at h0; omega
-            have hnd : ∀ vs ∈ knHeavyVarLists t polys ρ, vs.Nodup := by
-              intro vs hvs
-              rcases List.mem_flatMap.mp hvs with ⟨p, _, hmvs⟩
-              rcases List.mem_map.mp hmvs with ⟨m, _, rfl⟩
-              exact nodup_of_isMonoSorted m.sorted
-            have hlen : ∀ vs ∈ knHeavyVarLists t polys ρ, t < vs.length := by
-              intro vs hvs
-              rcases List.mem_flatMap.mp hvs with ⟨p, _, hmvs⟩
-              rcases List.mem_map.mp hmvs with ⟨m, hm, rfl⟩
-              exact (kn_mem_heavyMonos_iff.mp hm).2
-            obtain ⟨v, hv_ratio, hcnt_pos⟩ :=
-              kn_heavy_var_exists hn (knHeavyVarLists t polys ρ) hne hnd hlen
-            have hnin : ∀ b, (v, b) ∉ ρ := fun b hmem => by
-              have hne_f : (knHeavyVarLists t polys ρ).filter (fun vs => decide (v ∈ vs)) ≠ [] := by
-                intro he; rw [he, List.length_nil] at hcnt_pos; omega
-              obtain ⟨vs, hvs⟩ := List.exists_mem_of_ne_nil _ hne_f
-              rw [List.mem_filter, decide_eq_true_eq] at hvs
-              rcases List.mem_flatMap.mp hvs.1 with ⟨p, _, hmvs⟩
-              rcases List.mem_map.mp hmvs with ⟨m, hm, rfl⟩
-              exact kn_not_mem_restrictQMLPoly ρ p hmem
-                ((QMLPoly.mem_distinctMonos_iff _ _).mpr (kn_mem_heavyMonos_iff.mp hm).1) hvs.2
-            have hnin_fst : v ∉ ρ.map Prod.fst := by
-              intro hm; rcases List.mem_map.mp hm with ⟨⟨w, b⟩, hmem, rfl⟩; exact hnin b hmem
+            obtain ⟨v, hv_ratio, hnin_fst⟩ := kn_heavy_var_step hn E hD π ρ hρ
             have hslots' : n - (dedupLits (((v, true) :: ρ).map Prod.fst)).length ≤ remSlots' := by
               simp only [List.map_cons]
               rw [hdedup_cons v (ρ.map Prod.fst) hnin_fst]
@@ -1672,7 +1632,7 @@ private theorem kn_ratio_induction {n k t : Nat} (hn : 0 < n)
                 dsimp only [S', c, S]
                 rw [knHeavyVarLists_filter_length]
                 dsimp only [knHeavyCount]
-                clear hih hρ' hnonneg_v hslots' hnin_fst hnin hv_ratio hcnt_pos
+                clear hih hρ' hnonneg_v hslots' hnin_fst hv_ratio
                 induction polys with
                 | nil => simp
                 | cons p ps ihp =>
@@ -1683,15 +1643,11 @@ private theorem kn_ratio_induction {n k t : Nat} (hn : 0 < n)
                     have h1 := kn_heavyMonos_restrictVar_false_le t v (restrictQMLPoly ρ p)
                     omega
               have hS_rc : S ≤ r * c := by
-                have h1 : (t + 1) * S ≤ n * c := by
-                  have hlen_eq := knHeavyVarLists_length t polys ρ
-                  change (t + 1) * (knHeavyVarLists t polys ρ).length ≤ n * c at hv_ratio
-                  simpa [hlen_eq] using hv_ratio
                 have h2 : n * c ≤ r * (t + 1) * c := Nat.mul_le_mul_right c hceil
                 have h3 : (t + 1) * S ≤ (t + 1) * (r * c) := by
-                  calc (t + 1) * S ≤ n * c := h1
+                  calc (t + 1) * S ≤ n * c := hv_ratio
                     _ ≤ r * (t + 1) * c := h2
-                    _ = (t + 1) * (r * c) := by ring
+                    _ = (t + 1) * (r * c) := by rw [Nat.mul_comm r (t + 1), Nat.mul_assoc]
                 exact Nat.le_of_mul_le_mul_left h3 (Nat.succ_pos t)
               have hS'_rc : S' ≤ r * c := Nat.le_trans (by omega) hS_rc
               have hdb := nat_binomial_doubling (Nat.div_pos (by omega) (Nat.succ_pos t)) hS'_rc
@@ -1703,7 +1659,7 @@ private theorem kn_ratio_induction {n k t : Nat} (hn : 0 < n)
               have hih := ihRem E ((v, true) :: ρ) hslots' hρ' hD
               have hle : knHeavyCount t polys ((v, true) :: ρ) ≤ knHeavyCount t polys ρ := by
                 dsimp only [knHeavyCount]
-                clear hih hρ' hz hnonneg_v hslots' hnin_fst hnin hv_ratio hcnt_pos
+                clear hih hρ' hz hnonneg_v hslots' hnin_fst hv_ratio
                 induction polys with
                 | nil => simp
                 | cons p ps ihp =>
@@ -1819,7 +1775,7 @@ theorem grigoriev_knapsack_sos_exp_size_lb {n : Nat} (hn : 256 ≤ n)
     have hb : 25 * (n / 256) ≤ n / 6 := by omega
     have hmul : (n / 256) * (4 * n) ≤ (n / 6) * (n / 6) := by
       calc (n / 256) * (4 * n) ≤ (n / 256) * (25 * (n / 6)) := Nat.mul_le_mul_left _ ha
-        _ = (25 * (n / 256)) * (n / 6) := by ring
+        _ = (25 * (n / 256)) * (n / 6) := by rw [Nat.mul_left_comm, Nat.mul_assoc]
         _ ≤ (n / 6) * (n / 6) := Nat.mul_le_mul_right _ hb
     exact (Nat.le_div_iff_mul_le (by omega)).mpr hmul
   have hmono : 2 ^ (n / 256) ≤ π.monomialSize :=
@@ -1862,8 +1818,8 @@ private theorem qmlPoly_mul_terms_length_le {V : Nat} (p q : QMLPoly V) :
     induction xs with
     | nil => simp
     | cons x rest ih =>
-        simp only [List.flatMap_cons, List.length_append, List.length_map, ih, List.length_cons]
-        ring
+        simp only [List.flatMap_cons, List.length_append, List.length_map, ih, List.length_cons,
+          Nat.add_mul, Nat.one_mul, Nat.add_comm]
   exact le_of_eq (hgen p.terms q.terms)
 
 /-- `litProdPoly ls` contains at most `2 ^ ls.length` syntactic terms. -/
@@ -1996,8 +1952,7 @@ theorem allHoles_spec (n : Nat) :
       | nil => simp
       | cons x rest ih =>
           simp only [List.flatMap_cons, List.length_append, List.length_map, List.length_finRange,
-            ih, List.length_cons]
-          ring
+            ih, List.length_cons, Nat.add_mul, Nat.one_mul, Nat.add_comm]
     rw [hflat, List.length_finRange, ← Nat.pow_add, ← two_mul]
   · dsimp only [allHoles]
     have hnd : ∀ xs : List (Fin (2 ^ n)), xs.Nodup →
@@ -2048,7 +2003,7 @@ private theorem bphpHoleSum_terms_length_le (n M : Nat) (a₀ a₁ : Fin (2 ^ n)
                 (rest.foldr (fun i acc => (bphpIndPoly n M i a₀ a₁).add acc)
                   (QMLPoly.zero (M * n + M * n))).terms.length := List.length_append
           _ ≤ 2 ^ (2 * n) + rest.length * 2 ^ (2 * n) := Nat.add_le_add hind ih
-          _ = (rest.length + 1) * 2 ^ (2 * n) := by ring
+          _ = (rest.length + 1) * 2 ^ (2 * n) := by rw [Nat.add_comm, Nat.add_mul, Nat.one_mul]
   simpa [List.length_finRange] using hgen (List.finRange M)
 
 private theorem kn_bphp_lit0_eval (n₀ n₁ M : Nat) (p : Fin M) (a₀ : Fin (2 ^ n₀))
@@ -2077,442 +2032,451 @@ private theorem ite_neg_val {c : Prop} [Decidable c] {α : Type} (x y : α) (h :
     (if c then x else y) = y := by
   split_ifs; rfl
 
+private theorem ratSum_const_one {α : Type} (xs : List α) :
+    ratSum xs (fun _ => (1 : ℚ)) = (xs.length : ℚ) := by
+  induction xs with
+  | nil => simp [ratSum]
+  | cons x rest ih => simp [ratSum_cons, ih, add_comm]
+
+private theorem ratSum_add_fn {α : Type} (xs : List α) (f g : α → ℚ) :
+    ratSum xs f + ratSum xs g = ratSum xs (fun x => f x + g x) := by
+  induction xs with
+  | nil => simp [ratSum]
+  | cons x rest ih => simp only [ratSum_cons, ← ih, add_add_add_comm]
+
+private theorem ratSum_sub_fn {α : Type} (xs : List α) (f g : α → ℚ) :
+    ratSum xs (fun x => f x - g x) = ratSum xs f - ratSum xs g := by
+  induction xs with
+  | nil => simp [ratSum]
+  | cons x rest ih =>
+      rw [ratSum_cons, ratSum_cons, ratSum_cons, ih]
+      abel
+
+private theorem allEdgesList_nodup (M : Nat) : (allEdgesList M).Nodup := by
+  dsimp only [allEdgesList]
+  have hgen : ∀ xs : List (Fin M), xs.Nodup →
+      (xs.flatMap fun i => (List.finRange M).filterMap fun j =>
+        if h : i < j then some (⟨(i, j), h⟩ : EdgeIdx M) else none).Nodup := by
+    intro xs hxs
+    induction xs with
+    | nil => simp
+    | cons x rest ih =>
+        obtain ⟨hx, hrest⟩ := List.nodup_cons.mp hxs
+        simp only [List.flatMap_cons, List.nodup_append]
+        refine ⟨?_, ih hrest, ?_⟩
+        · have hfm : ∀ ys : List (Fin M), ys.Nodup →
+              (ys.filterMap fun j =>
+                if h : x < j then some (⟨(x, j), h⟩ : EdgeIdx M) else none).Nodup := by
+            intro ys hys
+            induction ys with
+            | nil => simp
+            | cons y ys ihy =>
+                obtain ⟨hy, hys'⟩ := List.nodup_cons.mp hys
+                rw [List.filterMap_cons]
+                by_cases hlt : x < y
+                · simp only [hlt, ↓reduceDIte, List.nodup_cons]
+                  refine ⟨fun hm => ?_, ihy hys'⟩
+                  rw [List.mem_filterMap] at hm
+                  obtain ⟨z, hz, hz_eq⟩ := hm
+                  by_cases hxz : x < z
+                  · simp only [hxz, ↓reduceDIte, Option.some.injEq] at hz_eq
+                    have hzy : z = y := congrArg (fun e : EdgeIdx M => e.1.2) hz_eq
+                    subst hzy; exact hy hz
+                  · simp [hxz] at hz_eq
+                · simp only [hlt, ↓reduceDIte]; exact ihy hys'
+          exact hfm (List.finRange M) (List.nodup_finRange _)
+        · intro e he1 e₂ he2 heeq
+          rw [List.mem_filterMap] at he1
+          obtain ⟨j, _, hj⟩ := he1
+          by_cases hxj : x < j
+          · simp only [hxj, ↓reduceDIte, Option.some.injEq] at hj
+            rw [List.mem_flatMap] at he2
+            obtain ⟨i, hi, hi2⟩ := he2
+            rw [List.mem_filterMap] at hi2
+            obtain ⟨j', _, hj'⟩ := hi2
+            by_cases hij : i < j'
+            · simp only [hij, ↓reduceDIte, Option.some.injEq] at hj'
+              have hix : i = x := by
+                have he_eq : (⟨(x, j), hxj⟩ : EdgeIdx M) = ⟨(i, j'), hij⟩ :=
+                  (hj.trans heeq).trans hj'.symm
+                exact (congrArg (fun z : EdgeIdx M => z.1.1) he_eq).symm
+              subst hix; exact hx hi
+            · simp [hij] at hj'
+          · simp [hxj] at hj
+  exact hgen (List.finRange M) (List.nodup_finRange _)
+
+private theorem two_mul_choose_two_rat (c : Nat) :
+    (2 : ℚ) * ((c * (c - 1) / 2 : Nat) : ℚ) = (c : ℚ) * ((c : ℚ) - 1) := by
+  cases c with
+  | zero => simp
+  | succ c' =>
+      have h2d : 2 * ((c' + 1) * c' / 2) = (c' + 1) * c' := by
+        obtain ⟨q, hq⟩ := Nat.even_mul_pred_self (c' + 1)
+        change (c' + 1) * c' = q + q at hq
+        rw [hq, ← Nat.two_mul, Nat.mul_div_cancel_left _ (by omega)]
+      have hq : ((2 * ((c' + 1) * c' / 2) : Nat) : ℚ) = (((c' + 1) * c' : Nat) : ℚ) := by
+        rw [h2d]
+      change (2 : ℚ) * (((c' + 1) * c' / 2 : Nat) : ℚ) = ((c' + 1 : Nat) : ℚ) * (((c' + 1 : Nat) : ℚ) - 1)
+      push_cast at hq ⊢
+      rw [hq, add_sub_cancel_right]
+
+private def bphpSqTerms (n : Nat) : List (SoSSquareTerm ((2 ^ (2 * n) + 1) * n + (2 ^ (2 * n) + 1) * n)) :=
+  let M := 2 ^ (2 * n) + 1
+  let V := M * n + M * n
+  (allHoles n).map fun a => ⟨1, zero_le_one, (QMLPoly.one V).sub (bphpHoleSum n M a.1 a.2)⟩
+
+private def bphpAxTerms (n : Nat) : List (SoSAxiomTerm ((2 ^ (2 * n) + 1) * n + (2 ^ (2 * n) + 1) * n)) :=
+  let M := 2 ^ (2 * n) + 1
+  (allEdgesList M).flatMap fun e =>
+    (allHoles n).map fun a =>
+      ⟨2, zero_le_two,
+       (bphpIndPoly n M e.1.1 a.1 a.2).mul (bphpIndPoly n M e.1.2 a.1 a.2),
+       bphpClause n n M e.1.1 e.1.2 a.1 a.2⟩
+
+private theorem bphpSoSProof_clauses_valid (n : Nat) :
+    (bphpAxTerms n).all (fun t => decide (t.clause ∈ bphpCNF n n (2 ^ (2 * n) + 1))) = true := by
+  rw [List.all_eq_true]
+  intro t ht
+  rw [decide_eq_true_eq]
+  dsimp only [bphpAxTerms] at ht
+  rcases List.mem_flatMap.mp ht with ⟨e, _, hta⟩
+  rcases List.mem_map.mp hta with ⟨a, _, rfl⟩
+  dsimp only [bphpCNF, bphpClauseSpecs]
+  refine List.mem_map.mpr ⟨(e, a.1, a.2), ?_, rfl⟩
+  rw [List.mem_flatMap]
+  exact ⟨e, mem_allEdgesList e, List.mem_flatMap.mpr
+    ⟨a.1, List.mem_finRange a.1, List.mem_map.mpr ⟨a.2, List.mem_finRange a.2, rfl⟩⟩⟩
+
+private theorem bphpSoSProof_ind_val (n : Nat) (α : Assignment ((2 ^ (2 * n) + 1) * n + (2 ^ (2 * n) + 1) * n))
+    (i : Fin (2 ^ (2 * n) + 1)) (a : Fin (2 ^ n) × Fin (2 ^ n)) :
+    (bphpIndPoly n (2 ^ (2 * n) + 1) i a.1 a.2).evalQ α =
+      if a = (decodePigeon0 n (2 ^ (2 * n) + 1) (joinAssignLeft α) i,
+              decodePigeon1 n (2 ^ (2 * n) + 1) (joinAssignRight α) i) then 1 else 0 := by
+  let M := 2 ^ (2 * n) + 1
+  let α₀ := joinAssignLeft α
+  let α₁ := joinAssignRight α
+  have hα_eq : α = joinAssign α₀ α₁ := (joinAssign_split α).symm
+  have hev : (bphpIndPoly n M i a.1 a.2).evalQ α =
+      (bphpIndPoly n M i a.1 a.2).evalQ (joinAssign α₀ α₁) := by rw [← hα_eq]
+  rw [hev, bphpIndPoly_evalQ_iff]
+  by_cases ha : a = (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i)
+  · have h1 : decodePigeon0 n M α₀ i = a.1 ∧ decodePigeon1 n M α₁ i = a.2 := by
+      rw [ha]; exact ⟨rfl, rfl⟩
+    rw [ite_pos_val _ _ h1, ite_pos_val _ _ ha]
+  · have h1 : ¬ (decodePigeon0 n M α₀ i = a.1 ∧ decodePigeon1 n M α₁ i = a.2) := by
+      rintro ⟨h0, h1⟩; exact ha (Prod.ext h0.symm h1.symm)
+    rw [ite_neg_val _ _ h1, ite_neg_val _ _ ha]
+
+private theorem bphpSoSProof_holeSum_val (n : Nat)
+    (α : Assignment ((2 ^ (2 * n) + 1) * n + (2 ^ (2 * n) + 1) * n))
+    (a : Fin (2 ^ n) × Fin (2 ^ n)) :
+    (bphpHoleSum n (2 ^ (2 * n) + 1) a.1 a.2).evalQ α =
+      (((List.finRange (2 ^ (2 * n) + 1)).filter (fun i =>
+        decide ((decodePigeon0 n (2 ^ (2 * n) + 1) (joinAssignLeft α) i,
+                 decodePigeon1 n (2 ^ (2 * n) + 1) (joinAssignRight α) i) = a))).length : ℚ) := by
+  let M := 2 ^ (2 * n) + 1
+  dsimp only [bphpHoleSum]
+  have hfold : ∀ xs : List (Fin M),
+      (xs.foldr (fun i acc => (bphpIndPoly n M i a.1 a.2).add acc)
+        (QMLPoly.zero (M * n + M * n))).evalQ α =
+      ((xs.filter (fun i =>
+        decide ((decodePigeon0 n M (joinAssignLeft α) i,
+                 decodePigeon1 n M (joinAssignRight α) i) = a))).length : ℚ) := by
+    intro xs
+    induction xs with
+    | nil => simp [QMLPoly.evalQ, QMLPoly.zero]
+    | cons i rest ih =>
+        simp only [List.foldr_cons, QMLPoly.evalQ_add, ih, List.filter_cons]
+        rw [bphpSoSProof_ind_val n α i a]
+        by_cases he : (decodePigeon0 n M (joinAssignLeft α) i,
+            decodePigeon1 n M (joinAssignRight α) i) = a
+        · have hdec : decide ((decodePigeon0 n M (joinAssignLeft α) i,
+              decodePigeon1 n M (joinAssignRight α) i) = a) = true := decide_eq_true he
+          rw [ite_pos_val _ _ he.symm, ite_pos_val _ _ hdec, List.length_cons]
+          push_cast; rw [add_comm]
+        · have hdec : ¬ (decide ((decodePigeon0 n M (joinAssignLeft α) i,
+              decodePigeon1 n M (joinAssignRight α) i) = a) = true) := by
+            rw [decide_eq_true_eq]; exact he
+          rw [ite_neg_val _ _ (fun h => he h.symm), ite_neg_val _ _ hdec, zero_add]
+  exact hfold (List.finRange M)
+
+private theorem bphpSoSProof_clause_eval (n : Nat)
+    (α : Assignment ((2 ^ (2 * n) + 1) * n + (2 ^ (2 * n) + 1) * n))
+    (e : EdgeIdx (2 ^ (2 * n) + 1)) (a : Fin (2 ^ n) × Fin (2 ^ n)) :
+    let M := 2 ^ (2 * n) + 1
+    2 * (((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
+        (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α) *
+        ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
+        (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α) *
+        (QMLPoly.ofClause (bphpClause n n M e.1.1 e.1.2 a.1 a.2)).evalQ α) =
+    -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
+        (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α) := by
+  intro M
+  let α₀ := joinAssignLeft α
+  let α₁ := joinAssignRight α
+  have hα_eq : α = joinAssign α₀ α₁ := (joinAssign_split α).symm
+  rw [bphpSoSProof_ind_val n α e.1.1 a, bphpSoSProof_ind_val n α e.1.2 a]
+  by_cases h1 : a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1)
+  · by_cases h2 : a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2)
+    · have hceval : (bphpClause n n M e.1.1 e.1.2 a.1 a.2).eval α = false := by
+        rw [hα_eq]
+        cases hce : (bphpClause n n M e.1.1 e.1.2 a.1 a.2).eval (joinAssign α₀ α₁) with
+        | false => rfl
+        | true =>
+            exfalso
+            obtain ⟨l, hl, hlt⟩ := (Clause.eval_eq_true_iff _ _).mp hce
+            have h1_0 : decodePigeon0 n M α₀ e.1.1 = a.1 := (congrArg Prod.fst h1).symm
+            have h1_1 : decodePigeon1 n M α₁ e.1.1 = a.2 := (congrArg Prod.snd h1).symm
+            have h2_0 : decodePigeon0 n M α₀ e.1.2 = a.1 := (congrArg Prod.fst h2).symm
+            have h2_1 : decodePigeon1 n M α₁ e.1.2 = a.2 := (congrArg Prod.snd h2).symm
+            dsimp only [bphpClause] at hl
+            rcases List.mem_append.mp hl with h123 | h4
+            · rcases List.mem_append.mp h123 with h12 | h3
+              · rcases List.mem_append.mp h12 with hl1 | hl2
+                · obtain ⟨k, _, rfl⟩ := List.mem_map.mp hl1
+                  exact (kn_bphp_lit0_eval n n M e.1.1 a.1 k α₀ α₁).mp hlt
+                    ((bitDecode_eq_iff n _ a.1).mp h1_0 k)
+                · obtain ⟨k, _, rfl⟩ := List.mem_map.mp hl2
+                  exact (kn_bphp_lit0_eval n n M e.1.2 a.1 k α₀ α₁).mp hlt
+                    ((bitDecode_eq_iff n _ a.1).mp h2_0 k)
+              · obtain ⟨k, _, rfl⟩ := List.mem_map.mp h3
+                exact (kn_bphp_lit1_eval n n M e.1.1 a.2 k α₀ α₁).mp hlt
+                  ((bitDecode_eq_iff n _ a.2).mp h1_1 k)
+            · obtain ⟨k, _, rfl⟩ := List.mem_map.mp h4
+              exact (kn_bphp_lit1_eval n n M e.1.2 a.2 k α₀ α₁).mp hlt
+                ((bitDecode_eq_iff n _ a.2).mp h2_1 k)
+      have hof : (QMLPoly.ofClause (bphpClause n n M e.1.1 e.1.2 a.1 a.2)).evalQ α = -1 := by
+        rw [QMLPoly.ofClause, QMLPoly.evalQ_ofMLPoly, clausePoly_eval_eq]
+        have hall_f : ∀ l ∈ bphpClause n n M e.1.1 e.1.2 a.1 a.2, l.eval α = false := by
+          intro l hl
+          cases hle : l.eval α with
+          | false => rfl
+          | true =>
+              have := (Clause.eval_eq_true_iff _ α).mpr ⟨l, hl, hle⟩
+              rw [hceval] at this; cases this
+        clear hceval h1 h2
+        have hz_list : ∀ xs : List (Lit (M * n + M * n)), (∀ l ∈ xs, l.eval α = false) →
+            intSum xs (fun l => if l.eval α then 1 else 0) = 0 := by
+          intro xs hxs
+          induction xs with
+          | nil => rfl
+          | cons l rest ihr =>
+              rw [intSum_cons, hxs l List.mem_cons_self]
+              simp [ihr (fun y hy => hxs y (List.mem_cons_of_mem _ hy))]
+        rw [hz_list _ hall_f]
+        simp
+      rw [ite_pos_val _ _ h1, ite_pos_val _ _ h2, hof]
+      simp only [mul_one, mul_neg]
+    · rw [ite_pos_val _ _ h1, ite_neg_val _ _ h2]
+      simp only [mul_zero, zero_mul]
+  · rw [ite_neg_val _ _ h1]
+    simp only [zero_mul, mul_zero]
+
+private theorem bphpSoSProof_pair_sum (n : Nat)
+    (α : Assignment ((2 ^ (2 * n) + 1) * n + (2 ^ (2 * n) + 1) * n))
+    (a : Fin (2 ^ n) × Fin (2 ^ n)) :
+    let M := 2 ^ (2 * n) + 1
+    let k : ℚ := (bphpHoleSum n M a.1 a.2).evalQ α
+    ratSum (allEdgesList M) (fun e =>
+      -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
+        (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α)) = -(k * k - k) := by
+  intro M
+  let α₀ := joinAssignLeft α
+  let α₁ := joinAssignRight α
+  let c := ((List.finRange M).filter (fun i =>
+    decide ((decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) = a))).length
+  have hS : (bphpHoleSum n M a.1 a.2).evalQ α = (c : ℚ) := bphpSoSProof_holeSum_val n α a
+  let F_hits : Finset (Fin M) :=
+    Finset.univ.filter (fun i => (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) = a)
+  have hc_eq : c = F_hits.card := by
+    dsimp only [c, F_hits]
+    rw [← List.toFinset_card_of_nodup ((List.nodup_finRange M).filter _)]
+    congr 1; ext i
+    simp
+  let goodEdge : EdgeIdx M → Bool := fun e =>
+    decide (a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1) ∧
+      a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2))
+  have hsum_filt : ratSum (allEdgesList M) (fun e =>
+      -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
+        (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α)) =
+      (-2 : ℚ) * (((allEdgesList M).filter goodEdge).length : ℚ) := by
+    clear hc_eq
+    induction (allEdgesList M) with
+    | nil => simp [ratSum]
+    | cons e rest ih =>
+        rw [ratSum_cons, List.filter_cons, ih,
+          bphpSoSProof_ind_val n α e.1.1 a, bphpSoSProof_ind_val n α e.1.2 a]
+        dsimp only [goodEdge]
+        by_cases h1 : a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1)
+        · by_cases h2 : a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2)
+          · have hg : decide (a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1) ∧
+                a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2)) = true :=
+              decide_eq_true ⟨h1, h2⟩
+            rw [ite_pos_val _ _ h1, ite_pos_val _ _ h2, ite_pos_val _ _ hg, List.length_cons]
+            push_cast; rw [mul_one, mul_one, mul_add, mul_one, add_comm]
+          · have hg : ¬ (decide (a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1) ∧
+                a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2)) = true) :=
+              fun h => h2 (of_decide_eq_true h).2
+            rw [ite_pos_val _ _ h1, ite_neg_val _ _ h2, ite_neg_val _ _ hg]
+            simp only [mul_zero, zero_add]
+        · have hg : ¬ (decide (a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1) ∧
+              a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2)) = true) :=
+            fun h => h1 (of_decide_eq_true h).1
+          rw [ite_neg_val _ _ h1, ite_neg_val _ _ hg]
+          simp only [zero_mul, mul_zero, zero_add]
+  have hcard_pairs : ((allEdgesList M).filter goodEdge).length = (F_hits.card).choose 2 := by
+    rw [← List.toFinset_card_of_nodup ((allEdgesList_nodup M).filter _), ← Finset.card_powersetCard 2 F_hits]
+    refine Finset.card_bij (fun e _ => ({e.1.1, e.1.2} : Finset (Fin M))) ?_ ?_ ?_
+    · intro e he
+      simp only [List.mem_toFinset, List.mem_filter, decide_eq_true_eq, goodEdge] at he
+      rw [Finset.mem_powersetCard]
+      refine ⟨?_, Finset.card_pair (Fin.ne_of_lt e.2)⟩
+      intro x hx
+      rcases Finset.mem_insert.mp hx with rfl | hx2
+      · simp [F_hits, he.2.1.symm]
+      · rw [Finset.mem_singleton.mp hx2]; simp [F_hits, he.2.2.symm]
+    · intro e₁ _ e₂ _ heq
+      have hlt1 : e₁.1.1 < e₁.1.2 := e₁.2
+      have hlt2 : e₂.1.1 < e₂.1.2 := e₂.2
+      have hm11 : e₁.1.1 ∈ ({e₂.1.1, e₂.1.2} : Finset (Fin M)) := by rw [← heq]; simp
+      have hm12 : e₁.1.2 ∈ ({e₂.1.1, e₂.1.2} : Finset (Fin M)) := by rw [← heq]; simp
+      have hm21 : e₂.1.1 ∈ ({e₁.1.1, e₁.1.2} : Finset (Fin M)) := by rw [heq]; simp
+      simp only [Finset.mem_insert, Finset.mem_singleton] at hm11 hm12 hm21
+      rcases hm11 with h11 | h12
+      · rcases hm12 with h21 | h22
+        · exfalso; exact ne_of_lt hlt1 (h11.trans h21.symm)
+        · exact Subtype.ext (Prod.ext h11 h22)
+      · rcases hm21 with h21 | h22
+        · exfalso; exact ne_of_lt hlt2 (h21.trans h12)
+        · exfalso
+          have hlt' : e₁.1.2 < e₁.1.1 := by rw [← h22, h12]; exact hlt2
+          exact lt_asymm hlt1 hlt'
+    · intro S hS
+      rw [Finset.mem_powersetCard] at hS
+      obtain ⟨x, y, hxy, rfl⟩ := Finset.card_eq_two.mp hS.2
+      have hx_mem : x ∈ F_hits := hS.1 (Finset.mem_insert_self x {y})
+      have hy_mem : y ∈ F_hits := hS.1 (Finset.mem_insert_of_mem (Finset.mem_singleton_self y))
+      simp only [F_hits, Finset.mem_filter, Finset.mem_univ, true_and] at hx_mem hy_mem
+      rcases lt_or_gt_of_ne hxy with hlt | hlt
+      · refine ⟨⟨(x, y), hlt⟩, ?_, rfl⟩
+        simp [List.mem_toFinset, mem_allEdgesList, goodEdge, hx_mem, hy_mem]
+      · refine ⟨⟨(y, x), hlt⟩, ?_, Finset.pair_comm y x⟩
+        simp [List.mem_toFinset, mem_allEdgesList, goodEdge, hx_mem, hy_mem]
+  rw [hsum_filt, hcard_pairs, ← hc_eq, Nat.choose_two_right]
+  rw [show (-2 : ℚ) * ((c * (c - 1) / 2 : Nat) : ℚ) = -((2 : ℚ) * ((c * (c - 1) / 2 : Nat) : ℚ)) from
+    neg_mul 2 _]
+  rw [two_mul_choose_two_rat, hS, mul_sub_one]
+
+private theorem bphpSoSProof_refutes (n : Nat) :
+    (sosCombPoly (bphpSqTerms n) (bphpAxTerms n)).Equiv
+      (QMLPoly.const ((2 ^ (2 * n) + 1) * n + (2 ^ (2 * n) + 1) * n) (-1)) := by
+  let M := 2 ^ (2 * n) + 1
+  let V := M * n + M * n
+  refine qmlPoly_equiv_of_evalQ_eq fun α => ?_
+  let α₀ := joinAssignLeft α
+  let α₁ := joinAssignRight α
+  have hsq_eval : ((bphpSqTerms n).foldr
+      (fun t acc => ((t.poly.mul t.poly).scale t.coeff).add acc) (QMLPoly.zero V)).evalQ α =
+      ratSum (allHoles n) (fun a =>
+        (1 - (bphpHoleSum n M a.1 a.2).evalQ α) * (1 - (bphpHoleSum n M a.1 a.2).evalQ α)) := by
+    dsimp only [bphpSqTerms, V, M]
+    induction (allHoles n) with
+    | nil => simp [ratSum]
+    | cons a rest ih =>
+        simp only [List.map_cons, List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale,
+          QMLPoly.evalQ_mul, qmlPoly_evalQ_sub, QMLPoly.evalQ_one,
+          ratSum_cons, ih, one_mul]
+  have hax_eval : ((bphpAxTerms n).foldr
+      (fun t acc => (((t.mult.mul t.mult).mul (QMLPoly.ofClause t.clause)).scale t.coeff).add acc)
+      (QMLPoly.zero V)).evalQ α =
+      ratSum (allHoles n) (fun a =>
+        ratSum (allEdgesList M) (fun e =>
+          -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
+            (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α))) := by
+    dsimp only [bphpAxTerms]
+    have hflat : ∀ es : List (EdgeIdx M),
+        ((es.flatMap fun e => (allHoles n).map fun a =>
+          (⟨2, zero_le_two, (bphpIndPoly n M e.1.1 a.1 a.2).mul (bphpIndPoly n M e.1.2 a.1 a.2),
+            bphpClause n n M e.1.1 e.1.2 a.1 a.2⟩ : SoSAxiomTerm V)).foldr
+          (fun t acc => (((t.mult.mul t.mult).mul (QMLPoly.ofClause t.clause)).scale t.coeff).add acc)
+          (QMLPoly.zero V)).evalQ α =
+        ratSum es (fun e => ratSum (allHoles n) (fun a =>
+          -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
+            (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α))) := by
+      intro es
+      induction es with
+      | nil => simp [ratSum]
+      | cons e rest ih =>
+          have hfoldr_app : ∀ (xs ys : List (SoSAxiomTerm V)),
+              ((xs ++ ys).foldr
+                (fun t acc => (((t.mult.mul t.mult).mul (QMLPoly.ofClause t.clause)).scale t.coeff).add acc)
+                (QMLPoly.zero V)).evalQ α =
+              (xs.foldr
+                (fun t acc => (((t.mult.mul t.mult).mul (QMLPoly.ofClause t.clause)).scale t.coeff).add acc)
+                (QMLPoly.zero V)).evalQ α +
+              (ys.foldr
+                (fun t acc => (((t.mult.mul t.mult).mul (QMLPoly.ofClause t.clause)).scale t.coeff).add acc)
+                (QMLPoly.zero V)).evalQ α := by
+            intro xs ys
+            induction xs with
+            | nil => simp
+            | cons t ts iht =>
+                simp only [List.cons_append, List.foldr_cons, QMLPoly.evalQ_add, iht, add_assoc]
+          rw [List.flatMap_cons, hfoldr_app, ih, ratSum_cons]
+          congr 1
+          induction (allHoles n) with
+          | nil => simp [ratSum]
+          | cons a as iha =>
+              simp only [List.map_cons, List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale,
+                QMLPoly.evalQ_mul, ratSum_cons, iha]
+              congr 1
+              exact bphpSoSProof_clause_eval n α e a
+    rw [hflat (allEdgesList M), ratSum_comm]
+  have htot :
+      (sosCombPoly (bphpSqTerms n) (bphpAxTerms n)).evalQ α =
+        ratSum (allHoles n) (fun a => 1 - (bphpHoleSum n M a.1 a.2).evalQ α) := by
+    dsimp only [sosCombPoly]
+    rw [QMLPoly.evalQ_add, hsq_eval, hax_eval, ratSum_add_fn]
+    refine ratSum_congr fun a _ => ?_
+    rw [bphpSoSProof_pair_sum n α a]
+    let s := (bphpHoleSum n M a.1 a.2).evalQ α
+    change (1 - s) * (1 - s) + -(s * s - s) = 1 - s
+    rw [sub_mul, one_mul, mul_sub, mul_one, neg_sub]
+    abel
+  rw [htot, QMLPoly.evalQ_const, ratSum_sub_fn, ratSum_const_one, (allHoles_spec n).1]
+  have hsum_holes_eq_M :
+      ratSum (allHoles n) (fun a => (bphpHoleSum n M a.1 a.2).evalQ α) = (M : ℚ) := by
+    have hsimp : ratSum (allHoles n) (fun a => (bphpHoleSum n M a.1 a.2).evalQ α) =
+        ratSum (allHoles n) (fun a =>
+          ratSum (List.finRange M) (fun i => (bphpIndPoly n M i a.1 a.2).evalQ α)) := by
+      refine ratSum_congr fun a _ => ?_
+      dsimp only [bphpHoleSum]
+      induction (List.finRange M) with
+      | nil => simp [ratSum]
+      | cons i rest ih => simp [List.foldr_cons, QMLPoly.evalQ_add, ratSum_cons, ih]
+    rw [hsimp, ratSum_comm]
+    have hpi : ∀ i ∈ List.finRange M,
+        ratSum (allHoles n) (fun a => (bphpIndPoly n M i a.1 a.2).evalQ α) = 1 := by
+      intro i _
+      let tgt := (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i)
+      have hsingle := ratSum_single_nodup (allHoles_spec n).2.1 ((allHoles_spec n).2.2 tgt)
+        (f := fun a => (bphpIndPoly n M i a.1 a.2).evalQ α)
+        (fun a _ hne => by rw [bphpSoSProof_ind_val]; exact ite_neg_val _ _ hne)
+      rw [hsingle, bphpSoSProof_ind_val]
+      exact ite_pos_val _ _ rfl
+    rw [ratSum_congr hpi, ratSum_const_one, List.length_finRange]
+  rw [hsum_holes_eq_M]
+  dsimp only [M]
+  push_cast
+  rw [sub_add_eq_sub_sub, sub_self, zero_sub]
+
 /-- Explicit polynomial-size `SoSProof` of `bphpCNF n n (2 ^ (2 * n) + 1)` using `2n`-bit
 hole indicators and the identity `(1 - S_a)^2 - (S_a^2 - S_a) = 1 - S_a`. -/
 def bphpSoSProof (n : Nat) : SoSProof (bphpCNF n n (2 ^ (2 * n) + 1)) :=
-  let M := 2 ^ (2 * n) + 1
-  let V := M * n + M * n
-  let sqTerms : List (SoSSquareTerm V) :=
-    (allHoles n).map fun a =>
-      ⟨1, zero_le_one, (QMLPoly.one V).sub (bphpHoleSum n M a.1 a.2)⟩
-  let axTerms : List (SoSAxiomTerm V) :=
-    (allEdgesList M).flatMap fun e =>
-      (allHoles n).map fun a =>
-        ⟨2, zero_le_two,
-         (bphpIndPoly n M e.1.1 a.1 a.2).mul (bphpIndPoly n M e.1.2 a.1 a.2),
-         bphpClause n n M e.1.1 e.1.2 a.1 a.2⟩
-  { sqTerms := sqTerms
-    axTerms := axTerms
-    clauses_valid := by
-      rw [List.all_eq_true]
-      intro t ht
-      rw [decide_eq_true_eq]
-      dsimp only [axTerms] at ht
-      rcases List.mem_flatMap.mp ht with ⟨e, he, hta⟩
-      rcases List.mem_map.mp hta with ⟨a, _, rfl⟩
-      dsimp only [bphpCNF, bphpClauseSpecs]
-      refine List.mem_map.mpr ⟨(e, a.1, a.2), ?_, rfl⟩
-      rw [List.mem_flatMap]
-      refine ⟨e, mem_allEdgesList e, List.mem_flatMap.mpr
-        ⟨a.1, List.mem_finRange a.1, List.mem_map.mpr ⟨a.2, List.mem_finRange a.2, rfl⟩⟩⟩
-    refutes := by
-      rw [QMLPoly.equivBool_eq_true_iff]
-      refine qmlPoly_equiv_of_evalQ_eq fun α => ?_
-      let α₀ := joinAssignLeft α
-      let α₁ := joinAssignRight α
-      have hα_eq : α = joinAssign α₀ α₁ := (joinAssign_split α).symm
-      have hind_val : ∀ (i : Fin M) (a : Fin (2 ^ n) × Fin (2 ^ n)),
-          (bphpIndPoly n M i a.1 a.2).evalQ α =
-            if a = (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) then 1 else 0 := by
-        intro i a
-        rw [hα_eq, bphpIndPoly_evalQ_iff]
-        by_cases ha : a = (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i)
-        · have h1 : decodePigeon0 n M α₀ i = a.1 ∧ decodePigeon1 n M α₁ i = a.2 := by
-            rw [ha]; exact ⟨rfl, rfl⟩
-          rw [ite_pos_val _ _ h1, ite_pos_val _ _ ha]
-        · have h1 : ¬ (decodePigeon0 n M α₀ i = a.1 ∧ decodePigeon1 n M α₁ i = a.2) := by
-            rintro ⟨h0, h1⟩; exact ha (Prod.ext h0.symm h1.symm)
-          rw [ite_neg_val _ _ h1, ite_neg_val _ _ ha]
-      have hS_val : ∀ (a : Fin (2 ^ n) × Fin (2 ^ n)),
-          (bphpHoleSum n M a.1 a.2).evalQ α =
-            (((List.finRange M).filter (fun i =>
-              decide ((decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) = a))).length : ℚ) := by
-        intro a
-        dsimp only [bphpHoleSum]
-        have hfold : ∀ xs : List (Fin M),
-            (xs.foldr (fun i acc => (bphpIndPoly n M i a.1 a.2).add acc)
-              (QMLPoly.zero V)).evalQ α =
-            ((xs.filter (fun i =>
-              decide ((decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) = a))).length : ℚ) := by
-          intro xs
-          induction xs with
-          | nil =>
-              simp [QMLPoly.evalQ, QMLPoly.zero, PNP.SheraliAdamsCore.ratSum]
-          | cons i rest ih =>
-              simp only [List.foldr_cons, QMLPoly.evalQ_add, ih, hind_val, List.filter_cons]
-              by_cases he : (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) = a
-              · have ha : a = (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) := he.symm
-                have hdec : decide ((decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) = a) = true :=
-                  decide_eq_true he
-                rw [ite_pos_val _ _ ha, ite_pos_val _ _ hdec, List.length_cons]
-                push_cast; ring
-              · have ha : a ≠ (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) := fun h => he h.symm
-                have hdec : ¬ (decide ((decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) = a) = true) :=
-                  fun h => he (of_decide_eq_true h)
-                rw [ite_neg_val _ _ ha, ite_neg_val _ _ hdec, zero_add]
-        exact hfold (List.finRange M)
-      have hsq_eval : (sqTerms.foldr
-          (fun t acc => ((t.poly.mul t.poly).scale t.coeff).add acc) (QMLPoly.zero V)).evalQ α =
-          ratSum (allHoles n) (fun a =>
-            (1 - (bphpHoleSum n M a.1 a.2).evalQ α) * (1 - (bphpHoleSum n M a.1 a.2).evalQ α)) := by
-        dsimp only [sqTerms]
-        induction (allHoles n) with
-        | nil => simp [PNP.SheraliAdamsCore.ratSum]
-        | cons a rest ih =>
-            simp only [List.map_cons, List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale,
-              QMLPoly.evalQ_mul, qmlPoly_evalQ_sub, QMLPoly.evalQ_one,
-              PNP.SheraliAdamsCore.ratSum_cons, ih]
-            ring
-      have hclause_eval : ∀ (e : EdgeIdx M) (a : Fin (2 ^ n) × Fin (2 ^ n)),
-          2 * (((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
-              (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α) *
-              ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
-              (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α) *
-              (QMLPoly.ofClause (bphpClause n n M e.1.1 e.1.2 a.1 a.2)).evalQ α) =
-          -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
-              (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α) := by
-        intro e a
-        rw [hind_val e.1.1 a, hind_val e.1.2 a]
-        by_cases h1 : a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1)
-        · by_cases h2 : a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2)
-          · have hceval : (bphpClause n n M e.1.1 e.1.2 a.1 a.2).eval α = false := by
-              rw [hα_eq]
-              cases hce : (bphpClause n n M e.1.1 e.1.2 a.1 a.2).eval (joinAssign α₀ α₁) with
-              | false => rfl
-              | true =>
-                  exfalso
-                  obtain ⟨l, hl, hlt⟩ := (Clause.eval_eq_true_iff _ _).mp hce
-                  have h1_0 : decodePigeon0 n M α₀ e.1.1 = a.1 := (congrArg Prod.fst h1).symm
-                  have h1_1 : decodePigeon1 n M α₁ e.1.1 = a.2 := (congrArg Prod.snd h1).symm
-                  have h2_0 : decodePigeon0 n M α₀ e.1.2 = a.1 := (congrArg Prod.fst h2).symm
-                  have h2_1 : decodePigeon1 n M α₁ e.1.2 = a.2 := (congrArg Prod.snd h2).symm
-                  dsimp only [bphpClause] at hl
-                  rcases List.mem_append.mp hl with h123 | h4
-                  · rcases List.mem_append.mp h123 with h12 | h3
-                    · rcases List.mem_append.mp h12 with hl1 | hl2
-                      · obtain ⟨k, _, rfl⟩ := List.mem_map.mp hl1
-                        have hne := (kn_bphp_lit0_eval n n M e.1.1 a.1 k α₀ α₁).mp hlt
-                        exact hne ((bitDecode_eq_iff n _ a.1).mp h1_0 k)
-                      · obtain ⟨k, _, rfl⟩ := List.mem_map.mp hl2
-                        have hne := (kn_bphp_lit0_eval n n M e.1.2 a.1 k α₀ α₁).mp hlt
-                        exact hne ((bitDecode_eq_iff n _ a.1).mp h2_0 k)
-                    · obtain ⟨k, _, rfl⟩ := List.mem_map.mp h3
-                      have hne := (kn_bphp_lit1_eval n n M e.1.1 a.2 k α₀ α₁).mp hlt
-                      exact hne ((bitDecode_eq_iff n _ a.2).mp h1_1 k)
-                  · obtain ⟨k, _, rfl⟩ := List.mem_map.mp h4
-                    have hne := (kn_bphp_lit1_eval n n M e.1.2 a.2 k α₀ α₁).mp hlt
-                    exact hne ((bitDecode_eq_iff n _ a.2).mp h2_1 k)
-            have hof : (QMLPoly.ofClause (bphpClause n n M e.1.1 e.1.2 a.1 a.2)).evalQ α = -1 := by
-              rw [QMLPoly.ofClause, QMLPoly.evalQ_ofMLPoly, clausePoly_eval_eq]
-              have hz : intSum (bphpClause n n M e.1.1 e.1.2 a.1 a.2)
-                  (fun l => if l.eval α then 1 else 0) = 0 := by
-                have hall_f : ∀ l ∈ bphpClause n n M e.1.1 e.1.2 a.1 a.2, l.eval α = false := by
-                  intro l hl
-                  cases hle : l.eval α with
-                  | false => rfl
-                  | true =>
-                      have := (Clause.eval_eq_true_iff _ α).mpr ⟨l, hl, hle⟩
-                      rw [hceval] at this; cases this
-                clear hceval h1 h2
-                have hz_list : ∀ xs : List (Lit V), (∀ l ∈ xs, l.eval α = false) →
-                    intSum xs (fun l => if l.eval α then 1 else 0) = 0 := by
-                  intro xs hxs
-                  induction xs with
-                  | nil => rfl
-                  | cons l rest ihr =>
-                      rw [intSum_cons, hxs l List.mem_cons_self]
-                      simp [ihr (fun y hy => hxs y (List.mem_cons_of_mem _ hy))]
-                exact hz_list _ hall_f
-              rw [hz]; norm_num
-            rw [ite_pos_val _ _ h1, ite_pos_val _ _ h2, hof]; ring
-          · rw [ite_pos_val _ _ h1, ite_neg_val _ _ h2]; ring
-        · rw [ite_neg_val _ _ h1]; ring
-      have hax_eval : (axTerms.foldr
-          (fun t acc => (((t.mult.mul t.mult).mul (QMLPoly.ofClause t.clause)).scale t.coeff).add acc)
-          (QMLPoly.zero V)).evalQ α =
-          ratSum (allHoles n) (fun a =>
-            ratSum (allEdgesList M) (fun e =>
-              -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
-                (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α))) := by
-        dsimp only [axTerms]
-        have hflat : ∀ es : List (EdgeIdx M),
-            ((es.flatMap fun e => (allHoles n).map fun a =>
-              (⟨2, zero_le_two, (bphpIndPoly n M e.1.1 a.1 a.2).mul (bphpIndPoly n M e.1.2 a.1 a.2),
-                bphpClause n n M e.1.1 e.1.2 a.1 a.2⟩ : SoSAxiomTerm V)).foldr
-              (fun t acc => (((t.mult.mul t.mult).mul (QMLPoly.ofClause t.clause)).scale t.coeff).add acc)
-              (QMLPoly.zero V)).evalQ α =
-            ratSum es (fun e => ratSum (allHoles n) (fun a =>
-              -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
-                (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α))) := by
-          intro es
-          induction es with
-          | nil => simp [ratSum]
-          | cons e rest ih =>
-              have hfoldr_app : ∀ (xs ys : List (SoSAxiomTerm V)),
-                  ((xs ++ ys).foldr
-                    (fun t acc => (((t.mult.mul t.mult).mul (QMLPoly.ofClause t.clause)).scale t.coeff).add acc)
-                    (QMLPoly.zero V)).evalQ α =
-                  (xs.foldr
-                    (fun t acc => (((t.mult.mul t.mult).mul (QMLPoly.ofClause t.clause)).scale t.coeff).add acc)
-                    (QMLPoly.zero V)).evalQ α +
-                  (ys.foldr
-                    (fun t acc => (((t.mult.mul t.mult).mul (QMLPoly.ofClause t.clause)).scale t.coeff).add acc)
-                    (QMLPoly.zero V)).evalQ α := by
-                intro xs ys
-                induction xs with
-                | nil => simp
-                | cons t ts iht =>
-                    simp only [List.cons_append, List.foldr_cons, QMLPoly.evalQ_add,
-                      QMLPoly.evalQ_scale, QMLPoly.evalQ_mul, iht]; ring
-              rw [List.flatMap_cons, hfoldr_app, ih, ratSum_cons]
-              congr 1
-              induction (allHoles n) with
-              | nil => simp [ratSum]
-              | cons a as iha =>
-                  simp only [List.map_cons, List.foldr_cons, QMLPoly.evalQ_add, QMLPoly.evalQ_scale,
-                    QMLPoly.evalQ_mul, ratSum_cons, iha]
-                  congr 1
-                  exact hclause_eval e a
-        rw [hflat (allEdgesList M), ratSum_comm]
-      have hpair_sum : ∀ (a : Fin (2 ^ n) × Fin (2 ^ n)),
-          let k : ℚ := (bphpHoleSum n M a.1 a.2).evalQ α
-          ratSum (allEdgesList M) (fun e =>
-            -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
-              (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α)) = -(k * k - k) := by
-        intro a
-        let p : Fin M → Prop := fun i => (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) = a
-        let c := ((List.finRange M).filter (fun i =>
-          decide ((decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) = a))).length
-        have hS : (bphpHoleSum n M a.1 a.2).evalQ α = (c : ℚ) := hS_val a
-        have he_count :
-            ratSum (allEdgesList M) (fun e =>
-              -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
-                (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α)) =
-            -((2 : ℚ) * ((c * (c - 1) / 2 : Nat) : ℚ)) := by
-          have hnd_e : (allEdgesList M).Nodup := by
-            dsimp only [allEdgesList]
-            have hgen : ∀ xs : List (Fin M), xs.Nodup →
-                (xs.flatMap fun i => (List.finRange M).filterMap fun j =>
-                  if h : i < j then some (⟨(i, j), h⟩ : EdgeIdx M) else none).Nodup := by
-              intro xs hxs
-              induction xs with
-              | nil => simp
-              | cons x rest ih =>
-                  obtain ⟨hx, hrest⟩ := List.nodup_cons.mp hxs
-                  simp only [List.flatMap_cons, List.nodup_append]
-                  refine ⟨?_, ih hrest, ?_⟩
-                  · have hfm : ∀ ys : List (Fin M), ys.Nodup →
-                        (ys.filterMap fun j =>
-                          if h : x < j then some (⟨(x, j), h⟩ : EdgeIdx M) else none).Nodup := by
-                      intro ys hys
-                      induction ys with
-                      | nil => simp
-                      | cons y ys ihy =>
-                          obtain ⟨hy, hys'⟩ := List.nodup_cons.mp hys
-                          rw [List.filterMap_cons]
-                          by_cases hlt : x < y
-                          · simp only [hlt, ↓reduceDIte, List.nodup_cons]
-                            refine ⟨fun hm => ?_, ihy hys'⟩
-                            rw [List.mem_filterMap] at hm
-                            obtain ⟨z, hz, hz_eq⟩ := hm
-                            by_cases hxz : x < z
-                            · simp only [hxz, ↓reduceDIte, Option.some.injEq] at hz_eq
-                              have hzy : z = y := Subtype.ext_iff.mp hz_eq |> congrArg Prod.snd
-                              subst hzy; exact hy hz
-                            · simp [hxz] at hz_eq
-                          · simp only [hlt, ↓reduceDIte]; exact ihy hys'
-                    exact hfm (List.finRange M) (List.nodup_finRange _)
-                  · intro e he1 e₂ he2 heeq
-                    rw [List.mem_filterMap] at he1
-                    obtain ⟨j, _, hj⟩ := he1
-                    by_cases hxj : x < j
-                    · simp only [hxj, ↓reduceDIte, Option.some.injEq] at hj
-                      rw [List.mem_flatMap] at he2
-                      obtain ⟨i, hi, hi2⟩ := he2
-                      rw [List.mem_filterMap] at hi2
-                      obtain ⟨j', _, hj'⟩ := hi2
-                      by_cases hij : i < j'
-                      · simp only [hij, ↓reduceDIte, Option.some.injEq] at hj'
-                        have hix : i = x := by
-                          have he_eq : (⟨(x, j), hxj⟩ : EdgeIdx M) = ⟨(i, j'), hij⟩ :=
-                            (hj.trans heeq).trans hj'.symm
-                          exact (congrArg (fun z : EdgeIdx M => z.1.1) he_eq).symm
-                        subst hix; exact hx hi
-                      · simp [hij] at hj'
-                    · simp [hxj] at hj
-            exact hgen (List.finRange M) (List.nodup_finRange _)
-          let F_hits : Finset (Fin M) :=
-            Finset.univ.filter (fun i => (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i) = a)
-          have hc_eq : c = F_hits.card := by
-            dsimp only [c, F_hits]
-            rw [← List.toFinset_card_of_nodup ((List.nodup_finRange M).filter _)]
-            congr 1; ext i
-            simp [List.mem_filter, List.mem_finRange]
-          let goodEdge : EdgeIdx M → Bool := fun e =>
-            decide (a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1) ∧
-              a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2))
-          have hsum_filt : ratSum (allEdgesList M) (fun e =>
-              -2 * ((bphpIndPoly n M e.1.1 a.1 a.2).evalQ α *
-                (bphpIndPoly n M e.1.2 a.1 a.2).evalQ α)) =
-              (-2 : ℚ) * (((allEdgesList M).filter goodEdge).length : ℚ) := by
-            clear hnd_e hc_eq
-            induction (allEdgesList M) with
-            | nil => simp [ratSum]
-            | cons e rest ih =>
-                rw [ratSum_cons, List.filter_cons, ih, hind_val e.1.1 a, hind_val e.1.2 a]
-                dsimp only [goodEdge]
-                by_cases h1 : a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1)
-                · by_cases h2 : a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2)
-                  · have hg : decide (a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1) ∧
-                        a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2)) = true :=
-                      decide_eq_true ⟨h1, h2⟩
-                    rw [ite_pos_val _ _ h1, ite_pos_val _ _ h2, ite_pos_val _ _ hg, List.length_cons]
-                    push_cast; ring
-                  · have hg : ¬ (decide (a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1) ∧
-                        a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2)) = true) :=
-                      fun h => h2 (of_decide_eq_true h).2
-                    rw [ite_pos_val _ _ h1, ite_neg_val _ _ h2, ite_neg_val _ _ hg]; ring
-                · have hg : ¬ (decide (a = (decodePigeon0 n M α₀ e.1.1, decodePigeon1 n M α₁ e.1.1) ∧
-                      a = (decodePigeon0 n M α₀ e.1.2, decodePigeon1 n M α₁ e.1.2)) = true) :=
-                    fun h => h1 (of_decide_eq_true h).1
-                  rw [ite_neg_val _ _ h1, ite_neg_val _ _ hg]; ring
-          rw [hsum_filt]
-          have hcard_pairs : ((allEdgesList M).filter goodEdge).length = (F_hits.card).choose 2 := by
-            rw [← List.toFinset_card_of_nodup (hnd_e.filter _), ← Finset.card_powersetCard 2 F_hits]
-            refine Finset.card_bij (fun e _ => ({e.1.1, e.1.2} : Finset (Fin M))) ?_ ?_ ?_
-            · intro e he
-              simp only [List.mem_toFinset, List.mem_filter, decide_eq_true_eq, goodEdge] at he
-              rw [Finset.mem_powersetCard]
-              have hne : e.1.1 ≠ e.1.2 := Fin.ne_of_lt e.2
-              refine ⟨?_, Finset.card_pair hne⟩
-              intro x hx
-              rcases Finset.mem_insert.mp hx with rfl | hx2
-              · simp [F_hits, he.2.1.symm]
-              · rw [Finset.mem_singleton.mp hx2]; simp [F_hits, he.2.2.symm]
-            · intro e₁ he₁ e₂ he₂ heq
-              have hlt1 : e₁.1.1 < e₁.1.2 := e₁.2
-              have hlt2 : e₂.1.1 < e₂.1.2 := e₂.2
-              have hm11 : e₁.1.1 ∈ ({e₂.1.1, e₂.1.2} : Finset (Fin M)) := by
-                rw [← heq]; simp
-              have hm12 : e₁.1.2 ∈ ({e₂.1.1, e₂.1.2} : Finset (Fin M)) := by
-                rw [← heq]; simp
-              have hm21 : e₂.1.1 ∈ ({e₁.1.1, e₁.1.2} : Finset (Fin M)) := by
-                rw [heq]; simp
-              simp only [Finset.mem_insert, Finset.mem_singleton] at hm11 hm12 hm21
-              rcases hm11 with h11 | h12
-              · rcases hm12 with h21 | h22
-                · exfalso; exact ne_of_lt hlt1 (h11.trans h21.symm)
-                · exact Subtype.ext (Prod.ext h11 h22)
-              · rcases hm21 with h21 | h22
-                · exfalso; exact ne_of_lt hlt2 (h21.trans h12)
-                · exfalso
-                  have hlt' : e₁.1.2 < e₁.1.1 := by rw [← h22, h12]; exact hlt2
-                  exact lt_asymm hlt1 hlt'
-            · intro S hS
-              rw [Finset.mem_powersetCard] at hS
-              obtain ⟨x, y, hxy, rfl⟩ := Finset.card_eq_two.mp hS.2
-              have hx_mem : x ∈ F_hits := hS.1 (Finset.mem_insert_self x {y})
-              have hy_mem : y ∈ F_hits := hS.1 (Finset.mem_insert_of_mem (Finset.mem_singleton_self y))
-              simp only [F_hits, Finset.mem_filter, Finset.mem_univ, true_and] at hx_mem hy_mem
-              rcases lt_or_gt_of_ne hxy with hlt | hlt
-              · refine ⟨⟨(x, y), hlt⟩, ?_, rfl⟩
-                simp [List.mem_toFinset, List.mem_filter, mem_allEdgesList, goodEdge,
-                  hx_mem, hy_mem]
-              · refine ⟨⟨(y, x), hlt⟩, ?_, Finset.pair_comm y x⟩
-                simp [List.mem_toFinset, List.mem_filter, mem_allEdgesList, goodEdge,
-                  hx_mem, hy_mem]
-          rw [hcard_pairs, ← hc_eq, Nat.choose_two_right]
-          ring
-        rw [he_count, hS]
-        have hcast_eq : (2 : ℚ) * ((c * (c - 1) / 2 : Nat) : ℚ) = (c : ℚ) * ((c : ℚ) - 1) := by
-          cases c with
-          | zero => simp
-          | succ c' =>
-              have h2d' : 2 * ((c' + 1) * c' / 2) = (c' + 1) * c' := by
-                have heven : Even ((c' + 1) * c') := Nat.even_mul_pred_self (c' + 1)
-                obtain ⟨q, hq⟩ := heven
-                have : (c' + 1) * c' / 2 = q := by omega
-                omega
-              have hcc : c' + 1 - 1 = c' := rfl
-              rw [hcc]
-              have hq : ((2 * ((c' + 1) * c' / 2) : Nat) : ℚ) = (((c' + 1) * c' : Nat) : ℚ) := by
-                rw [h2d']
-              push_cast at hq ⊢
-              rw [hq]
-              ring
-        rw [hcast_eq]
-        ring
-      have htot :
-          (sosCombPoly sqTerms axTerms).evalQ α =
-            ratSum (allHoles n) (fun a => 1 - (bphpHoleSum n M a.1 a.2).evalQ α) := by
-        dsimp only [sosCombPoly]
-        rw [QMLPoly.evalQ_add, hsq_eval, hax_eval]
-        clear hsq_eval hax_eval hclause_eval
-        have hsum_add : ∀ (xs : List (Fin (2 ^ n) × Fin (2 ^ n)))
-            (f g : Fin (2 ^ n) × Fin (2 ^ n) → ℚ),
-            ratSum xs f + ratSum xs g = ratSum xs (fun x => f x + g x) := by
-          intro xs f g
-          induction xs with
-          | nil => simp [ratSum]
-          | cons x rest ih => simp only [ratSum_cons, ← ih]; ring
-        rw [hsum_add]
-        refine ratSum_congr fun a _ => ?_
-        rw [hpair_sum a]
-        ring
-      rw [htot, QMLPoly.evalQ_const]
-      have hsub_split :
-          ratSum (allHoles n) (fun a => 1 - (bphpHoleSum n M a.1 a.2).evalQ α) =
-            ratSum (allHoles n) (fun _ => (1 : ℚ)) -
-              ratSum (allHoles n) (fun a => (bphpHoleSum n M a.1 a.2).evalQ α) := by
-        induction (allHoles n) with
-        | nil => simp [ratSum]
-        | cons a rest ih => simp only [ratSum_cons, ih]; ring
-      rw [hsub_split]
-      have hholes_one : ratSum (allHoles n) (fun _ => (1 : ℚ)) = (2 ^ (2 * n) : ℚ) := by
-        have hlen := (allHoles_spec n).1
-        have hconst : ∀ xs : List (Fin (2 ^ n) × Fin (2 ^ n)),
-            ratSum xs (fun _ => (1 : ℚ)) = (xs.length : ℚ) := by
-          intro xs; induction xs with
-          | nil => simp [ratSum]
-          | cons x rest ih => simp [ratSum_cons, ih]; ring
-        rw [hconst, hlen]
-        push_cast; rfl
-      have hsum_holes_eq_M :
-          ratSum (allHoles n) (fun a => (bphpHoleSum n M a.1 a.2).evalQ α) = (M : ℚ) := by
-        have hsimp : ratSum (allHoles n) (fun a => (bphpHoleSum n M a.1 a.2).evalQ α) =
-            ratSum (allHoles n) (fun a =>
-              ratSum (List.finRange M) (fun i => (bphpIndPoly n M i a.1 a.2).evalQ α)) := by
-          refine ratSum_congr fun a _ => ?_
-          dsimp only [bphpHoleSum]
-          induction (List.finRange M) with
-          | nil => simp [ratSum]
-          | cons i rest ih => simp [List.foldr_cons, QMLPoly.evalQ_add, ratSum_cons, ih]
-        rw [hsimp, ratSum_comm]
-        have hpi : ∀ i ∈ List.finRange M,
-            ratSum (allHoles n) (fun a => (bphpIndPoly n M i a.1 a.2).evalQ α) = 1 := by
-          intro i _
-          let tgt := (decodePigeon0 n M α₀ i, decodePigeon1 n M α₁ i)
-          have hmem_tgt : tgt ∈ allHoles n := (allHoles_spec n).2.2 tgt
-          have hnd_h : (allHoles n).Nodup := (allHoles_spec n).2.1
-          have hsingle := ratSum_single_nodup hnd_h hmem_tgt
-            (f := fun a => (bphpIndPoly n M i a.1 a.2).evalQ α)
-            (fun a _ hne => by rw [hind_val]; exact ite_neg_val _ _ hne)
-          rw [hsingle, hind_val]
-          exact ite_pos_val _ _ rfl
-        have hconst1 : ratSum (List.finRange M)
-            (fun i => ratSum (allHoles n) (fun a => (bphpIndPoly n M i a.1 a.2).evalQ α)) =
-            ratSum (List.finRange M) (fun _ => (1 : ℚ)) :=
-          ratSum_congr hpi
-        rw [hconst1]
-        have hlenM : ∀ xs : List (Fin M), ratSum xs (fun _ => (1 : ℚ)) = (xs.length : ℚ) := by
-          intro xs; induction xs with
-          | nil => simp [ratSum]
-          | cons x rest ih => simp [ratSum_cons, ih]; ring
-        rw [hlenM, List.length_finRange]
-      rw [hholes_one, hsum_holes_eq_M]
-      dsimp only [M]
-      push_cast
-      ring }
+  { sqTerms := bphpSqTerms n
+    axTerms := bphpAxTerms n
+    clauses_valid := bphpSoSProof_clauses_valid n
+    refutes := (QMLPoly.equivBool_eq_true_iff _ _).mpr (bphpSoSProof_refutes n) }
 
 private theorem foldl_const_add_le {α : Type} (xs : List α) (f : α → Nat) (B : Nat)
     (hf : ∀ x ∈ xs, f x ≤ B) : xs.foldl (fun s x => s + f x) 0 ≤ xs.length * B := by
@@ -2540,16 +2504,16 @@ theorem bphp_sos_poly_refutation (n : Nat) (hn : 1 ≤ n) :
   let π := bphpSoSProof n
   have hH_pos : 1 ≤ H := Nat.one_le_pow _ _ (by omega)
   have hM_le : M ≤ 2 * H := by dsimp only [M]; omega
-  have hM2_le : M * M ≤ 4 * H * H := by
+  have hM2_le : M * M ≤ 4 * (H * H) := by
     calc M * M ≤ (2 * H) * (2 * H) := Nat.mul_le_mul hM_le hM_le
-      _ = 4 * H * H := by ring
+      _ = 4 * (H * H) := by rw [Nat.mul_assoc, Nat.mul_left_comm H 2 H, ← Nat.mul_assoc]
   have hholes_len : (allHoles n).length = H := (allHoles_spec n).1
   have hedges_len : (allEdgesList M).length ≤ M * M := allEdgesList_length_le M
   have hsq_len : π.sqTerms.length = H := by
-    dsimp only [π, bphpSoSProof]
+    dsimp only [π, bphpSoSProof, bphpSqTerms]
     rw [List.length_map, hholes_len]
   have hax_len : π.axTerms.length ≤ M * M * H := by
-    dsimp only [π, bphpSoSProof]
+    dsimp only [π, bphpSoSProof, bphpAxTerms]
     have hflat : ∀ es : List (EdgeIdx M),
         (es.flatMap fun e => (allHoles n).map fun a =>
           (⟨2, zero_le_two, (bphpIndPoly n M e.1.1 a.1 a.2).mul (bphpIndPoly n M e.1.2 a.1 a.2),
@@ -2560,19 +2524,18 @@ theorem bphp_sos_poly_refutation (n : Nat) (hn : 1 ≤ n) :
       | nil => simp
       | cons e rest ih =>
           simp only [List.flatMap_cons, List.length_append, List.length_map, hholes_len, ih,
-            List.length_cons]
-          ring
+            List.length_cons, Nat.add_mul, Nat.one_mul, Nat.add_comm]
     rw [hflat]
     exact Nat.mul_le_mul_right H hedges_len
   have hsq_terms : π.sqTerms.foldl (fun s t => s + t.poly.terms.length) 0 ≤ H * (1 + M * H) := by
     refine le_trans (foldl_const_add_le π.sqTerms (fun t => t.poly.terms.length) (1 + M * H) ?_) ?_
     · intro t ht
-      dsimp only [π, bphpSoSProof] at ht
+      dsimp only [π, bphpSoSProof, bphpSqTerms] at ht
       obtain ⟨a, _, rfl⟩ := List.mem_map.mp ht
       have h1 : (bphpHoleSum n M a.1 a.2).terms.length ≤ M * H := bphpHoleSum_terms_length_le n M a.1 a.2
       change ((QMLPoly.one (M * n + M * n)).sub (bphpHoleSum n M a.1 a.2)).terms.length ≤ 1 + M * H
       dsimp only [QMLPoly.sub, QMLPoly.neg, QMLPoly.add, QMLPoly.scale, QMLPoly.one]
-      have hneg1 : (-1 : ℚ) ≠ 0 := by norm_num
+      have hneg1 : (-1 : ℚ) ≠ 0 := neg_ne_zero.mpr one_ne_zero
       rw [ite_neg_val _ _ hneg1]
       simp only [List.length_append, List.length_map, List.length_cons, List.length_nil]
       omega
@@ -2582,7 +2545,7 @@ theorem bphp_sos_poly_refutation (n : Nat) (hn : 1 ≤ n) :
     have hb := foldl_const_add_le π.axTerms (fun t => t.mult.terms.length) (H * H) ?_
     · exact le_trans hb (Nat.mul_le_mul_right _ hax_len)
     · intro t ht
-      dsimp only [π, bphpSoSProof] at ht
+      dsimp only [π, bphpSoSProof, bphpAxTerms] at ht
       rcases List.mem_flatMap.mp ht with ⟨e, _, hta⟩
       rcases List.mem_map.mp hta with ⟨a, _, rfl⟩
       have hi1 : (bphpIndPoly n M e.1.1 a.1 a.2).terms.length ≤ H := by
@@ -2599,7 +2562,7 @@ theorem bphp_sos_poly_refutation (n : Nat) (hn : 1 ≤ n) :
     have hb := foldl_const_add_le π.axTerms (fun t => t.clause.length) (4 * n) ?_
     · exact le_trans hb (Nat.mul_le_mul_right _ hax_len)
     · intro t ht
-      dsimp only [π, bphpSoSProof] at ht
+      dsimp only [π, bphpSoSProof, bphpAxTerms] at ht
       rcases List.mem_flatMap.mp ht with ⟨e, _, hta⟩
       rcases List.mem_map.mp hta with ⟨a, _, rfl⟩
       dsimp only
@@ -2620,29 +2583,35 @@ theorem bphp_sos_poly_refutation (n : Nat) (hn : 1 ≤ n) :
   have hsz_poly : π.size ≤ 8 * H ^ 5 := by
     dsimp only [SoSProof.size, SoSProof.termCount]
     have h1 : M * M * H ≤ 4 * H ^ 3 := by
-      calc M * M * H ≤ (4 * H * H) * H := Nat.mul_le_mul_right H hM2_le
-        _ = 4 * H ^ 3 := by ring
+      calc M * M * H ≤ 4 * (H * H) * H := Nat.mul_le_mul_right H hM2_le
+        _ = 4 * H ^ 3 := by rw [Nat.mul_assoc, ← Nat.pow_two, ← Nat.pow_succ]
     have h2 : H * (1 + M * H) ≤ 3 * H ^ 3 := by
-      have : 1 + M * H ≤ 1 + (2 * H) * H := by
-        have := Nat.mul_le_mul_right H hM_le; omega
       have hH_ge1 : 1 ≤ H * H := Nat.mul_pos hH_pos hH_pos
-      nlinarith
+      have hMH : M * H ≤ 2 * (H * H) := by
+        rw [← Nat.mul_assoc]; exact Nat.mul_le_mul_right H hM_le
+      have h1p : 1 + M * H ≤ 3 * (H * H) := by omega
+      calc H * (1 + M * H) ≤ H * (3 * (H * H)) := Nat.mul_le_mul_left H h1p
+        _ = 3 * H ^ 3 := by rw [Nat.mul_left_comm, ← Nat.pow_two, ← Nat.pow_succ']
     have h3 : (M * M * H) * (H * H) ≤ 4 * H ^ 5 := by
-      calc (M * M * H) * (H * H) ≤ (4 * H ^ 3) * (H * H) := Nat.mul_le_mul_right _ h1
-        _ = 4 * H ^ 5 := by ring
+      calc (M * M * H) * (H * H) ≤ (4 * H ^ 3) * (H ^ 2) := by
+            rw [Nat.pow_two]; exact Nat.mul_le_mul_right _ h1
+        _ = 4 * H ^ 5 := by rw [Nat.mul_assoc, ← Nat.pow_add]
     have h4 : (M * M * H) * (4 * n) ≤ 8 * H ^ 4 := by
       calc (M * M * H) * (4 * n) ≤ (4 * H ^ 3) * (2 * H) := Nat.mul_le_mul h1 hn_le_H
-        _ = 8 * H ^ 4 := by ring
+        _ = 8 * H ^ 4 := by
+          rw [Nat.mul_assoc 4 (H ^ 3), Nat.mul_left_comm (H ^ 3) 2 H, ← Nat.mul_assoc 4 2,
+            ← Nat.pow_succ]
     have h4_le_2H5 : 8 * H ^ 4 ≤ 2 * H ^ 5 := by
       calc 8 * H ^ 4 ≤ (2 * H) * H ^ 4 := Nat.mul_le_mul_right _ (by omega)
-        _ = 2 * H ^ 5 := by ring
-    have hH_le_H5 : H ≤ H ^ 5 := by nlinarith [Nat.one_le_pow 4 H hH_pos]
+        _ = 2 * H ^ 5 := by rw [Nat.mul_assoc, ← Nat.pow_succ']
+    have hH_le_H5 : H ≤ H ^ 5 := by
+      calc H = H * 1 := (Nat.mul_one H).symm
+        _ ≤ H * H ^ 4 := Nat.mul_le_mul_left H (Nat.one_le_pow 4 H hH_pos)
+        _ = H ^ 5 := (Nat.pow_succ' ..).symm
     have hH3_le_H5 : 7 * H ^ 3 ≤ H ^ 5 := by
-      have h7 : 7 ≤ 16 := by decide
-      have h16 : 16 * H ^ 3 ≤ H * (H * H ^ 3) := by nlinarith
-      calc 7 * H ^ 3 ≤ 16 * H ^ 3 := Nat.mul_le_mul_right _ h7
-        _ ≤ H * (H * H ^ 3) := h16
-        _ = H ^ 5 := by ring
+      have h16 : 16 ≤ H * H := Nat.mul_le_mul hH_ge4 hH_ge4
+      calc 7 * H ^ 3 ≤ (H * H) * H ^ 3 := Nat.mul_le_mul_right _ (by omega)
+        _ = H ^ 5 := by rw [← Nat.pow_two, ← Nat.pow_add]
     omega
   have h8_le : 8 ≤ 2 ^ (3 * n) :=
     le_trans (by decide : 8 ≤ 2 ^ 3) (Nat.pow_le_pow_right (by decide) (by omega))
@@ -2797,26 +2766,68 @@ theorem sosProofToPolySoS_size_le {n : Nat} {cnf : CNF n} (π : SoSProof cnf) :
 
 /-! ## Section 4: Unconditional `CP ⋈_p SoS` Mutual Incomparability & `CP / CG ⋈ LS₊` -/
 
+private theorem sq_le_two_pow {s : Nat} (hs : 4 ≤ s) : s * s ≤ 2 ^ s := by
+  induction s, hs using Nat.le_induction with
+  | base => decide
+  | succ s h4 ih =>
+      rw [Nat.pow_succ']
+      have h2s : 2 * s + 1 ≤ s * s := by
+        calc 2 * s + 1 ≤ 3 * s := by omega
+          _ ≤ s * s := Nat.mul_le_mul_right s (by omega)
+      have hsq : (s + 1) * (s + 1) = s * s + (2 * s + 1) := by
+        rw [Nat.add_mul, Nat.mul_add, Nat.mul_one, Nat.one_mul]; omega
+      rw [hsq]
+      exact le_trans (Nat.add_le_add ih (le_trans h2s ih)) (le_of_eq (Nat.two_mul _).symm)
+
+private theorem bphp_M_le (n : Nat) : 2 ^ (2 * n) + 1 ≤ 2 ^ (2 * n + 1) := by
+  have : 1 ≤ 2 ^ (2 * n) := Nat.one_le_pow _ _ (by omega)
+  rw [pow_succ']; omega
+
+private theorem bphp_vars_ub (n M : Nat) (hn : 1 ≤ n) (hM2 : M ≤ 2 ^ (2 * n + 1)) :
+    M * n + M * n ≤ 2 ^ (4 * n + 1) := by
+  have hn_pow : 2 * n ≤ 2 ^ (2 * n) := by
+    calc 2 * n ≤ 2 * 2 ^ n := Nat.mul_le_mul_left 2 Nat.lt_two_pow_self.le
+      _ ≤ 2 ^ n * 2 ^ n := Nat.mul_le_mul_right _ (by
+          have : 2 ^ 1 ≤ 2 ^ n := Nat.pow_le_pow_right (by omega) (by omega); omega)
+      _ = 2 ^ (2 * n) := by rw [← Nat.pow_add, ← two_mul]
+  calc M * n + M * n = M * (2 * n) := by rw [← Nat.mul_add, ← two_mul]
+    _ ≤ 2 ^ (2 * n + 1) * 2 ^ (2 * n) := Nat.mul_le_mul hM2 hn_pow
+    _ = 2 ^ (4 * n + 1) := by rw [← Nat.pow_add]; congr 1; omega
+
+private theorem bphp_cnf_len_ub (n M : Nat) (hM2 : M ≤ 2 ^ (2 * n + 1)) :
+    (bphpCNF n n M).length ≤ 2 ^ (6 * n + 2) := by
+  calc (bphpCNF n n M).length ≤ M * M * 2 ^ (n + n) := bphpCNF_length_le n n M
+    _ = M ^ 2 * 2 ^ (2 * n) := by rw [sq, ← two_mul]
+    _ ≤ (2 ^ (2 * n + 1)) ^ 2 * 2 ^ (2 * n) :=
+        Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hM2 2)
+    _ = 2 ^ (6 * n + 2) := by rw [← pow_mul, ← pow_add]; congr 1; omega
+
+private theorem four_n_add_two_le_pow {n : Nat} (hn : 4 ≤ n) : 4 * n + 2 ≤ 2 ^ (4 * n) := by
+  have h1 : 4 * n + 2 ≤ 8 * n := by omega
+  have h2 : 8 * n ≤ 8 * 2 ^ n := Nat.mul_le_mul_left 8 Nat.lt_two_pow_self.le
+  have h3 : 8 ≤ 2 ^ (3 * n) :=
+    le_trans (by decide : 8 ≤ 2 ^ 3) (Nat.pow_le_pow_right (by decide) (by omega))
+  calc 4 * n + 2 ≤ 8 * 2 ^ n := le_trans h1 h2
+    _ ≤ 2 ^ (3 * n) * 2 ^ n := Nat.mul_le_mul_right _ h3
+    _ = 2 ^ (4 * n) := by rw [← Nat.pow_add]; congr 1; omega
+
 private theorem exists_n_poly_lt_bphp_cp (A K : Nat) :
     ∃ m : Nat, 10 ≤ m ∧ A * (2 ^ (13 * (7 * m))) ^ K < 2 ^ (2 ^ m - 1) := by
   let B := 91 * K + 1
   have hlog : ∃ t : Nat, ∀ s : Nat, t ≤ s → (A + 1) * 2 ^ (B * s) < 2 ^ (2 ^ s - 1) := by
-    have hsq_all : ∀ s : Nat, 4 ≤ s → s * s ≤ 2 ^ s := by
-      intro s hs
-      induction s, hs using Nat.le_induction with
-      | base => decide
-      | succ s h4 ih =>
-          rw [Nat.pow_succ']
-          have : 2 * s + 1 ≤ s * s := by nlinarith
-          nlinarith
     have hlin : ∃ m₀ : Nat, ∀ s : Nat, m₀ ≤ s → B * s + (Nat.log 2 (A + 1) + 2) < 2 ^ s := by
       have hrec : ∀ k : Nat, ∀ c : Nat, ∃ m₀ : Nat, ∀ s : Nat, m₀ ≤ s → c * s + k < 2 ^ s := by
         intro k c
         refine ⟨max (2 * (c + k) + 10) 10, fun s hs => ?_⟩
         have hs10 : 10 ≤ s := le_trans (le_max_right _ _) hs
         have hsck : 2 * (c + k) + 10 ≤ s := le_trans (le_max_left _ _) hs
-        have hsq : s * s ≤ 2 ^ s := hsq_all s (by omega)
-        have h1 : c * s + k < s * s := by nlinarith
+        have hsq : s * s ≤ 2 ^ s := sq_le_two_pow (by omega)
+        have h1 : c * s + k < s * s := by
+          have hk_lt : k < s := by omega
+          have hcs : c * s + s ≤ s * s := by
+            calc c * s + s = (c + 1) * s := (Nat.succ_mul c s).symm
+              _ ≤ s * s := Nat.mul_le_mul_right s (by omega)
+          omega
         exact lt_of_lt_of_le h1 hsq
       exact hrec (Nat.log 2 (A + 1) + 2) B
     obtain ⟨m₀, hm₀⟩ := hlin
@@ -2835,7 +2846,9 @@ private theorem exists_n_poly_lt_bphp_cp (A K : Nat) :
   let m := max m₀ 10
   have h1 : A ≤ A + 1 := Nat.le_succ A
   have h2 : (2 ^ (13 * (7 * m))) ^ K = 2 ^ (91 * K * m) := by
-    rw [← Nat.pow_mul]; congr 1; ring
+    rw [← Nat.pow_mul]; congr 1
+    show 13 * (7 * m) * K = 91 * K * m
+    rw [← Nat.mul_assoc 13 7 m, Nat.mul_right_comm (13 * 7) m K]
   have h3 : 91 * K * m ≤ B * m := by
     dsimp only [B]; exact Nat.mul_le_mul_right m (Nat.le_succ _)
   calc A * (2 ^ (13 * (7 * m))) ^ K
@@ -2861,48 +2874,24 @@ theorem cp_cannot_p_simulate_sos : ¬ PSimulates cuttingPlanesSystem sosSystem :
     simpa [hdiv, F, M] using bphp_cp_exponential_lower_bound hn70 π_cp
   have hsos_ub : π_sos.size ≤ 2 ^ (13 * n) := bphp_sos_poly_refutation n (by omega)
   have hcnf_ub : cnfSize F ≤ 2 ^ (13 * n) := by
-    have hlen := bphpCNF_length_le n n M
     have hw := bphpCNF_width_le n n M
     have hc_le : ∀ cl ∈ F, cl.length + 1 ≤ 4 * n + 1 := fun cl hcl => by
       have := hw cl hcl; omega
     have hcs := cnfSize_le (4 * n + 1) F hc_le
-    have hM2 : M ≤ 2 ^ (2 * n + 1) := by
-      dsimp only [M]; have : 1 ≤ 2 ^ (2 * n) := Nat.one_le_pow _ _ (by omega); rw [pow_succ']; omega
-    have hFl : F.length ≤ 2 ^ (6 * n + 2) := by
-      calc F.length ≤ M * M * 2 ^ (n + n) := hlen
-        _ = M ^ 2 * 2 ^ (2 * n) := by rw [sq, ← two_mul]
-        _ ≤ (2 ^ (2 * n + 1)) ^ 2 * 2 ^ (2 * n) :=
-            Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hM2 2)
-        _ = 2 ^ (6 * n + 2) := by rw [← pow_mul, ← pow_add]; congr 1; omega
-    have h4n : 4 * n + 1 ≤ 2 ^ (4 * n) := by
-      have : n ≤ 2 ^ n := Nat.lt_two_pow_self.le
-      have : 2 ^ 3 ≤ 2 ^ (3 * n) := Nat.pow_le_pow_right (by omega) (by omega)
-      have : 4 * n + 1 ≤ 4 * 2 ^ n + 1 := by omega
-      have hpow : 2 ^ (4 * n) = 2 ^ n * 2 ^ (3 * n) := by rw [← Nat.pow_add]; congr 1; omega
-      nlinarith
+    have hFl : F.length ≤ 2 ^ (6 * n + 2) := bphp_cnf_len_ub n M (bphp_M_le n)
+    have h4n : 4 * n + 1 ≤ 2 ^ (4 * n) := le_trans (Nat.le_succ _) (four_n_add_two_le_pow (by omega))
     calc cnfSize F ≤ F.length * (4 * n + 1) := hcs
       _ ≤ 2 ^ (6 * n + 2) * 2 ^ (4 * n) := Nat.mul_le_mul hFl h4n
       _ = 2 ^ (10 * n + 2) := by rw [← Nat.pow_add]; congr 1; omega
       _ ≤ 2 ^ (13 * n) := Nat.pow_le_pow_right (by omega) (by omega)
-  have hvars_ub : M * n + M * n ≤ 2 ^ (13 * n) := by
-    have hM2 : M ≤ 2 ^ (2 * n + 1) := by
-      dsimp only [M]; have : 1 ≤ 2 ^ (2 * n) := Nat.one_le_pow _ _ (by omega); rw [pow_succ']; omega
-    have hn_pow : 2 * n ≤ 2 ^ (2 * n) := by
-      calc 2 * n ≤ 2 * 2 ^ n := Nat.mul_le_mul_left 2 Nat.lt_two_pow_self.le
-        _ ≤ 2 ^ n * 2 ^ n := Nat.mul_le_mul_right _ (by
-            have : 2 ^ 1 ≤ 2 ^ n := Nat.pow_le_pow_right (by omega) (by omega); omega)
-        _ = 2 ^ (2 * n) := by rw [← Nat.pow_add, ← two_mul]
-    calc M * n + M * n = M * (2 * n) := by ring
-      _ ≤ 2 ^ (2 * n + 1) * 2 ^ (2 * n) := Nat.mul_le_mul hM2 hn_pow
-      _ = 2 ^ (4 * n + 1) := by rw [← Nat.pow_add]; congr 1; omega
-      _ ≤ 2 ^ (13 * n) := Nat.pow_le_pow_right (by omega) (by omega)
+  have hvars_ub : M * n + M * n ≤ 2 ^ (13 * n) :=
+    le_trans (bphp_vars_ub n M (by omega) (bphp_M_le n))
+      (Nat.pow_le_pow_right (by omega) (by omega))
   have hsum_ub : π_sos.size + cnfSize F + (M * n + M * n) + 2 ≤ 4 * 2 ^ (13 * n) := by
     have h2 : 2 ≤ 2 ^ (13 * n) :=
       le_trans (by decide : 2 ≤ 2 ^ 1) (Nat.pow_le_pow_right (by decide) (by dsimp only [n]; omega))
-    calc π_sos.size + cnfSize F + (M * n + M * n) + 2
-        ≤ 2 ^ (13 * n) + 2 ^ (13 * n) + 2 ^ (13 * n) + 2 ^ (13 * n) :=
-            Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hsos_ub hcnf_ub) hvars_ub) h2
-      _ = 4 * 2 ^ (13 * n) := by ring
+    have hadd := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hsos_ub hcnf_ub) hvars_ub) h2
+    omega
   have hcp_ub : π_cp.size ≤ A * (2 ^ (13 * n)) ^ k := by
     have h1 : cuttingPlanesSystem.size π_cp ≤
         c * (sosSystem.size π_sos + cnfSize F + (M * n + M * n) + 2) ^ k := hcp_le
@@ -2968,16 +2957,8 @@ private theorem exists_n_poly_lt_knapsack_sos (A K : Nat) :
   have hem : e < m := Nat.lt_two_pow_self
   have hBm : B ≤ m := le_of_lt (lt_of_le_of_lt heB hem)
   have hm4 : 4 ≤ m := le_of_lt (lt_of_le_of_lt he4 hem)
-  have hsq : ∀ {s : Nat}, 4 ≤ s → s * s ≤ 2 ^ s := by
-    intro s hs
-    induction s, hs using Nat.le_induction with
-    | base => decide
-    | succ s h4 ih =>
-        rw [Nat.pow_succ']
-        have : 2 * s + 1 ≤ s * s := by nlinarith
-        nlinarith
   have heE_lt : e * E < 2 ^ e :=
-    lt_of_lt_of_le (Nat.mul_lt_mul_of_pos_left (by omega) (by omega)) (hsq he4)
+    lt_of_lt_of_le (Nat.mul_lt_mul_of_pos_left (by omega) (by omega)) (sq_le_two_pow he4)
   have hmE_lt : m ^ E < 2 ^ m := by
     dsimp only [m]
     rw [← Nat.pow_mul]
@@ -3000,7 +2981,7 @@ private theorem polySystemSize_knapsack (n k : Nat) (hk : k ≤ n) :
   have hlog : Nat.log2 ((2 * (k : Int) + 1).natAbs + 1) ≤ n + 2 := by
     have hpow : (2 * (k : Int) + 1).natAbs + 1 < 2 ^ (n + 2) := by
       have hn2 : n + 1 ≤ 2 ^ n := Nat.lt_two_pow_self
-      have hmul : 2 ^ (n + 2) = 4 * 2 ^ n := by rw [Nat.pow_add]; ring
+      have hmul : 2 ^ (n + 2) = 4 * 2 ^ n := by rw [Nat.pow_add, Nat.mul_comm]
       omega
     by_cases hz : Nat.log2 ((2 * (k : Int) + 1).natAbs + 1) = 0
     · omega
@@ -3063,18 +3044,9 @@ theorem polyCP_cannot_p_simulate_polySoS : ¬ PolyPSimulates polyCPSystem polySo
     simpa [hdiv, F, M] using bphp_cp_exponential_lower_bound hn70 π_cp
   have hsos_ub : π_sos.size ≤ 2 ^ (13 * n) :=
     le_trans (sosProofToPolySoS_size_le (bphpSoSProof n)) (bphp_sos_poly_refutation n (by omega))
-  have hvars_ub : M * n + M * n ≤ 2 ^ (13 * n) := by
-    have hM2 : M ≤ 2 ^ (2 * n + 1) := by
-      dsimp only [M]; have : 1 ≤ 2 ^ (2 * n) := Nat.one_le_pow _ _ (by omega); rw [pow_succ']; omega
-    have hn_pow : 2 * n ≤ 2 ^ (2 * n) := by
-      calc 2 * n ≤ 2 * 2 ^ n := Nat.mul_le_mul_left 2 Nat.lt_two_pow_self.le
-        _ ≤ 2 ^ n * 2 ^ n := Nat.mul_le_mul_right _ (by
-            have : 2 ^ 1 ≤ 2 ^ n := Nat.pow_le_pow_right (by omega) (by omega); omega)
-        _ = 2 ^ (2 * n) := by rw [← Nat.pow_add, ← two_mul]
-    calc M * n + M * n = M * (2 * n) := by ring
-      _ ≤ 2 ^ (2 * n + 1) * 2 ^ (2 * n) := Nat.mul_le_mul hM2 hn_pow
-      _ = 2 ^ (4 * n + 1) := by rw [← Nat.pow_add]; congr 1; omega
-      _ ≤ 2 ^ (13 * n) := Nat.pow_le_pow_right (by omega) (by omega)
+  have hvars_ub : M * n + M * n ≤ 2 ^ (13 * n) :=
+    le_trans (bphp_vars_ub n M (by omega) (bphp_M_le n))
+      (Nat.pow_le_pow_right (by omega) (by omega))
   have hP_ub : polySystemSize P ≤ 2 ^ (13 * n) := by
     dsimp only [polySystemSize, P, cnfToPolySystem]
     rw [List.length_map]
@@ -3114,39 +3086,17 @@ theorem polyCP_cannot_p_simulate_polySoS : ¬ PolyPSimulates polyCPSystem polySo
         funext s cl; omega
       rw [hfeq]
       exact hsub
-    have hM2 : M ≤ 2 ^ (2 * n + 1) := by
-      dsimp only [M]; have : 1 ≤ 2 ^ (2 * n) := Nat.one_le_pow _ _ (by omega); rw [pow_succ']; omega
-    have hFl : F.length ≤ 2 ^ (6 * n + 2) := by
-      calc F.length ≤ M * M * 2 ^ (n + n) := bphpCNF_length_le n n M
-        _ = M ^ 2 * 2 ^ (2 * n) := by rw [sq, ← two_mul]
-        _ ≤ (2 ^ (2 * n + 1)) ^ 2 * 2 ^ (2 * n) :=
-            Nat.mul_le_mul_right _ (Nat.pow_le_pow_left hM2 2)
-        _ = 2 ^ (6 * n + 2) := by rw [← pow_mul, ← pow_add]; congr 1; omega
+    have hFl : F.length ≤ 2 ^ (6 * n + 2) := bphp_cnf_len_ub n M (bphp_M_le n)
     have hinner : M * n + M * n + (4 * n + 2) ≤ 2 ^ (5 * n) := by
-      have h4n : 4 * n + 2 ≤ 2 ^ (4 * n) := by
-        have : n ≤ 2 ^ n := Nat.lt_two_pow_self.le
-        have : 2 ^ 3 ≤ 2 ^ (3 * n) := Nat.pow_le_pow_right (by omega) (by omega)
-        have hpow : 2 ^ (4 * n) = 2 ^ n * 2 ^ (3 * n) := by rw [← Nat.pow_add]; congr 1; omega
-        nlinarith
-      have h1 : M * n + M * n ≤ 2 ^ (4 * n + 1) := by
-        have hn_pow : 2 * n ≤ 2 ^ (2 * n) := by
-          calc 2 * n ≤ 2 * 2 ^ n := Nat.mul_le_mul_left 2 Nat.lt_two_pow_self.le
-            _ ≤ 2 ^ n * 2 ^ n := Nat.mul_le_mul_right _ (by
-                have : 2 ^ 1 ≤ 2 ^ n := Nat.pow_le_pow_right (by omega) (by omega); omega)
-            _ = 2 ^ (2 * n) := by rw [← Nat.pow_add, ← two_mul]
-        calc M * n + M * n = M * (2 * n) := by ring
-          _ ≤ 2 ^ (2 * n + 1) * 2 ^ (2 * n) := Nat.mul_le_mul hM2 hn_pow
-          _ = 2 ^ (4 * n + 1) := by rw [← Nat.pow_add]; congr 1; omega
+      have h4n : 4 * n + 2 ≤ 2 ^ (4 * n) := four_n_add_two_le_pow (by omega)
+      have h1 : M * n + M * n ≤ 2 ^ (4 * n + 1) := bphp_vars_ub n M (by omega) (bphp_M_le n)
       have h5 : 2 ^ (4 * n + 1) + 2 ^ (4 * n) ≤ 2 ^ (5 * n) := by
         have h1' : 2 ^ (4 * n + 1) ≤ 2 ^ (4 * n + 2) := Nat.pow_le_pow_right (by omega) (by omega)
         have h2' : 2 ^ (4 * n) ≤ 2 ^ (4 * n + 2) := Nat.pow_le_pow_right (by omega) (by omega)
         have h3' : 2 ^ (4 * n + 2) + 2 ^ (4 * n + 2) = 2 ^ (4 * n + 3) := by
-          rw [Nat.pow_succ']; ring
+          rw [← Nat.two_mul, ← Nat.pow_succ']
         have h4' : 2 ^ (4 * n + 3) ≤ 2 ^ (5 * n) := Nat.pow_le_pow_right (by omega) (by omega)
-        calc 2 ^ (4 * n + 1) + 2 ^ (4 * n)
-            ≤ 2 ^ (4 * n + 2) + 2 ^ (4 * n + 2) := Nat.add_le_add h1' h2'
-          _ = 2 ^ (4 * n + 3) := h3'
-          _ ≤ 2 ^ (5 * n) := h4'
+        omega
       omega
     calc F.length + (F.map clauseToCPLineq).foldl _ 0
         ≤ F.length + F.length * (M * n + M * n + (4 * n + 2)) :=
@@ -3160,15 +3110,13 @@ theorem polyCP_cannot_p_simulate_polySoS : ¬ PolyPSimulates polyCPSystem polySo
             Nat.pow_le_pow_right (by omega) (by omega)
           calc 2 ^ (6 * n + 2) + 2 ^ (6 * n + 2) * 2 ^ (5 * n)
               ≤ 2 ^ (11 * n + 2) + 2 ^ (11 * n + 2) := by rw [hprod]; exact Nat.add_le_add hle1 le_rfl
-            _ = 2 ^ (11 * n + 3) := by rw [Nat.pow_succ']; ring
+            _ = 2 ^ (11 * n + 3) := by rw [← Nat.two_mul, ← Nat.pow_succ']
       _ ≤ 2 ^ (13 * n) := Nat.pow_le_pow_right (by omega) (by omega)
   have hsum_ub : π_sos.size + polySystemSize P + (M * n + M * n) + 2 ≤ 4 * 2 ^ (13 * n) := by
     have h2 : 2 ≤ 2 ^ (13 * n) :=
       le_trans (by decide : 2 ≤ 2 ^ 1) (Nat.pow_le_pow_right (by decide) (by dsimp only [n]; omega))
-    calc π_sos.size + polySystemSize P + (M * n + M * n) + 2
-        ≤ 2 ^ (13 * n) + 2 ^ (13 * n) + 2 ^ (13 * n) + 2 ^ (13 * n) := by
-            exact Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hsos_ub hP_ub) hvars_ub) h2
-      _ = 4 * 2 ^ (13 * n) := by ring
+    have hadd := Nat.add_le_add (Nat.add_le_add (Nat.add_le_add hsos_ub hP_ub) hvars_ub) h2
+    omega
   have hcp_ub : π_cp_lineq.size ≤ A * (2 ^ (13 * n)) ^ K := by
     have h1 : polyCPSystem.size π_cp_lineq ≤
         c * (polySoSSystem.size π_sos + polySystemSize P + (M * n + M * n) + 2) ^ K := hcp_le
