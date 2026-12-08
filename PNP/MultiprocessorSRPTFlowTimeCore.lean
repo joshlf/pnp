@@ -9,7 +9,6 @@ import Mathlib.Algebra.Order.Ring.Rat
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Data.Finset.Max
 import Mathlib.Data.Finset.Sort
-import Mathlib.Tactic.FieldSimp
 
 /-!
 # Multiprocessor `SRPT` Flow Time, Non-Migratory Dispatch, & Preemptive/Parallel `NP`-Completeness
@@ -40,23 +39,53 @@ import Mathlib.Tactic.FieldSimp
 -/
 
 namespace PNP.MultiprocessorSRPTFlowTimeCore
-open Finset (mem_filter mem_Ico mem_range mem_univ mem_singleton mem_insert mem_union mem_biUnion
-  mem_inter mem_sdiff mem_union_left mem_union_right disjoint_left disjoint_filter_filter
-  disjoint_singleton disjoint_singleton_left disjoint_singleton_right disjoint_sdiff_inter
-  sdiff_union_inter sum_congr sum_le_sum sum_le_sum_of_subset sum_add_distrib mul_sum sum_union
-  sum_comm sum_filter sum_range_succ sum_range_add sum_boole sum_const sum_insert sum_ite_mem
-  sum_biUnion card_le_card card_eq_sum_ones card_pos card_union_of_disjoint card_biUnion
-  card_biUnion_le card_insert_of_notMem card_pair card_singleton card_range card_empty
-  card_eq_zero card_union_le card_le_two card_sdiff_add_card_inter card_filter
-  card_image_of_injective filter_union filter_singleton filter_empty add_sum_erase le_sup
-  sup_le sup_singleton not_nonempty_iff_eq_empty eq_empty_iff_forall_notMem
-  sdiff_eq_empty_iff_subset eq_of_subset_of_card_le Ico range univ)
+open Finset (mem_filter mem_Ico mem_range mem_univ mem_singleton mem_insert mem_union mem_biUnion mem_inter mem_sdiff
+  mem_union_left mem_union_right disjoint_left disjoint_filter_filter disjoint_singleton disjoint_singleton_left
+  disjoint_singleton_right disjoint_sdiff_inter sdiff_union_inter sum_congr sum_le_sum sum_le_sum_of_subset
+  sum_add_distrib mul_sum sum_union sum_comm sum_filter sum_range_succ sum_range_add sum_boole sum_const sum_insert
+  sum_ite_mem sum_biUnion card_le_card card_eq_sum_ones card_pos card_union_of_disjoint card_biUnion card_biUnion_le
+  card_insert_of_notMem card_pair card_singleton card_range card_empty card_eq_zero card_union_le card_le_two
+  card_sdiff_add_card_inter card_filter card_image_of_injective filter_union filter_singleton filter_empty add_sum_erase
+  le_sup sup_le sup_singleton not_nonempty_iff_eq_empty eq_empty_iff_forall_notMem sdiff_eq_empty_iff_subset
+  eq_of_subset_of_card_le Ico range univ)
 
 open PNP.GJ78StrongNP
 open scoped BigOperators
+private theorem pow2_pos (n : ℕ) : 0 < 2 ^ n := Nat.pow_pos (by decide)
+private theorem pow3_pos (n : ℕ) : 0 < 3 ^ n := Nat.pow_pos (by decide)
+private theorem pow2_le {a b : ℕ} (h : a ≤ b) : 2 ^ a ≤ 2 ^ b := Nat.pow_le_pow_right (by decide) h
+private theorem pow3_le {a b : ℕ} (h : a ≤ b) : 3 ^ a ≤ 3 ^ b := Nat.pow_le_pow_right (by decide) h
+private theorem pow3_succ_mul (n : ℕ) : 3 ^ (n + 1) = 3 * 3 ^ n := by rw [pow_succ, Nat.mul_comm]
+private theorem pow2_succ_mul (n : ℕ) : 2 ^ (n + 1) = 2 * 2 ^ n := by rw [pow_succ, Nat.mul_comm]
+private theorem rat_two_pow_pos (n : ℕ) : (0 : ℚ) < (2 : ℚ) ^ n := pow_pos (by decide) n
+private theorem rat_two_pow_ne (n : ℕ) : (2 : ℚ) ^ n ≠ 0 := ne_of_gt (rat_two_pow_pos n)
+private theorem sum_card_eq_sum_filter {α β : Type*} [DecidableEq β]
+    (S : Finset α) (U : Finset β) (f : α → Finset β) (hsub : ∀ a ∈ S, f a ⊆ U) :
+    ∑ a ∈ S, (f a).card = ∑ b ∈ U, (S.filter (fun a => b ∈ f a)).card := by
+  have h1 : ∑ a ∈ S, (f a).card = ∑ a ∈ S, ∑ b ∈ U, if b ∈ f a then 1 else 0 :=
+    sum_congr rfl fun a ha => by rw [card_eq_sum_ones, sum_ite_mem, Finset.inter_eq_right.mpr (hsub a ha)]
+  rw [h1, sum_comm]; exact sum_congr rfl fun b _ => by rw [card_eq_sum_ones, sum_filter]
+private theorem Ico_filter_lt_card (a b t : ℕ) :
+    ((Ico a b).filter (· < t)).card = if t ≤ a then 0 else min t b - a := by
+  rw [show (Ico a b).filter (· < t) = Ico a (min t b) by
+    ext x; simp only [mem_filter, mem_Ico]; exact ⟨fun ⟨h1, h2⟩ => ⟨h1.1, lt_min h2 h1.2⟩,
+      fun h => ⟨⟨h.1, (lt_min_iff.mp h.2).2⟩, (lt_min_iff.mp h.2).1⟩⟩, Nat.card_Ico]
+  split_ifs with h <;> [exact Nat.sub_eq_zero_of_le (le_trans (min_le_left t b) h); rfl]
+private theorem Ico_filter_lt_card_sub (a b t : ℕ) :
+    ((Ico a b).filter (· < t)).card = if t ≤ a then 0 else min (t - a) (b - a) := by
+  rw [Ico_filter_lt_card]; split_ifs with h <;>
+    [rfl; (rcases le_total t b with htb | htb <;> simp only [min_eq_left, min_eq_right, htb, Nat.sub_le_sub_right _ a])]
+private theorem ico_win_zero {a w t : ℕ} (h : t ≤ a) :
+    (if t ≤ a then 0 else min (t - a) w) = 0 := by simp only [h, ↓reduceIte]
+private theorem ico_win_full {a w t : ℕ} (h : a + w ≤ t) :
+    (if t ≤ a then 0 else min (t - a) w) = w := by
+  by_cases hta : t ≤ a <;>
+    [(simp only [hta, ↓reduceIte]; omega); simp only [hta, ↓reduceIte, min_eq_right (by omega : w ≤ t - a)]]
+private theorem ico_win_mid {a w t : ℕ} (h1 : a < t) (h2 : t - a ≤ w) :
+    (if t ≤ a then 0 else min (t - a) w) = t - a := by
+  simp only [Nat.not_le_of_lt h1, ↓reduceIte, min_eq_left h2]
 
 /-! ## Section 1: Discrete-Time Preemptive Multiprocessor Model & `m = 1` `SRPT` Contrast -/
-
 /-- A discrete-time scheduling job with integer release time `release` and processing time `proc`. -/
 structure FlowJob where
   -- Release time `r_j ∈ ℕ`.
@@ -67,7 +96,6 @@ structure FlowJob where
 /-- A discrete-time preemptive multiprocessor schedule `S : ℕ → Finset (Fin n)`:
 `S t` is the set of jobs executing during unit time slot `[t, t + 1)`. -/
 abbrev PMSched (n : ℕ) := ℕ → Finset (Fin n)
-
 /-- Validity of a preemptive `m`-machine schedule `S` over horizon `H`:
 at most `m` jobs run per slot, no job runs before release, no job runs at or after `H`,
 and every job `j` receives exactly `(jobs j).proc` unit slots of service. -/
@@ -80,7 +108,6 @@ structure ValidPMSched {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob) (S : PMSch
   horizon : ∀ t, H ≤ t → S t = ∅
   -- Every job `j` executes in exactly `(jobs j).proc` slots before `H`.
   complete : ∀ j, ((range H).filter (fun t => j ∈ S t)).card = (jobs j).proc
-
 /-- A non-migratory `m`-machine schedule: each job `j` is permanently assigned to machine
 `assign j : Fin m`, and at most one job assigned to each machine executes in any slot `t`. -/
 structure NonMigratoryPMSched {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob)
@@ -93,7 +120,6 @@ structure NonMigratoryPMSched {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob)
   horizon : ∀ t, H ≤ t → S t = ∅
   -- Every job `j` executes in exactly `(jobs j).proc` slots before `H`.
   complete : ∀ j, ((range H).filter (fun t => j ∈ S t)).card = (jobs j).proc
-
 /-- Every non-migratory schedule is in particular a valid preemptive `m`-machine schedule. -/
 theorem NonMigratoryPMSched.toValid {n m : ℕ} {jobs : Fin n → FlowJob}
     {assign : Fin n → Fin m} {S : PMSched n} {H : ℕ}
@@ -102,13 +128,9 @@ theorem NonMigratoryPMSched.toValid {n m : ℕ} {jobs : Fin n → FlowJob}
     have hpart : (S t).card = ∑ i : Fin m, ((S t).filter (fun j => assign j = i)).card := by
       simpa using (Finset.card_eq_sum_card_fiberwise (f := assign) (s := S t) (t := (univ : Finset (Fin m)))
         (fun _ _ => mem_univ _))
-    rw [hpart]
-    calc ∑ i : Fin m, ((S t).filter (fun j => assign j = i)).card
-        ≤ ∑ _i : Fin m, 1 := sum_le_sum fun i _ => h.machine_cap t i
-      _ = m := by simp
-  released := h.released
-  horizon := h.horizon
-  complete := h.complete
+    rw [hpart]; exact le_trans (sum_le_sum fun i _ => h.machine_cap t i)
+      (by simp only [sum_const, Finset.card_fin, smul_eq_mul, mul_one, le_refl])
+  released := h.released; horizon := h.horizon; complete := h.complete
 /-- Cumulative processing received by job `j` strictly before time `t` under schedule `S`. -/
 def workDone {n : ℕ} (S : PMSched n) (j : Fin n) (t : ℕ) : ℕ := ((range t).filter (fun u => j ∈ S u)).card
 /-- Remaining processing time of job `j` at time `t` under schedule `S`. -/
@@ -124,51 +146,42 @@ def flowTime {n : ℕ} (jobs : Fin n → FlowJob) (S : PMSched n) (H : ℕ) (j :
   completionTime S H j - (jobs j).release
 /-- Total flow time `∑_j (C_j - r_j)` of schedule `S` within horizon `H`. -/
 def totalFlowTime {n : ℕ} (jobs : Fin n → FlowJob) (S : PMSched n) (H : ℕ) : ℕ := ∑ j : Fin n, flowTime jobs S H j
-
 /-- Step update of `workDone` from `t` to `t + 1`. -/
 theorem workDone_succ {n : ℕ} (S : PMSched n) (j : Fin n) (t : ℕ) :
     workDone S j (t + 1) = workDone S j t + if j ∈ S t then 1 else 0 := by
   unfold workDone; rw [Finset.range_add_one, Finset.filter_insert]; split_ifs with h
   · rw [card_insert_of_notMem]; simp
   · rfl
-
 /-- `workDone` is monotonically non-decreasing in time. -/
 theorem workDone_mono {n : ℕ} (S : PMSched n) (j : Fin n) {t₁ t₂ : ℕ} (h : t₁ ≤ t₂) :
     workDone S j t₁ ≤ workDone S j t₂ := card_le_card (Finset.filter_subset_filter _ (Finset.range_mono h))
-
 /-- `workDone` is zero before a job's release time under any valid schedule. -/
 theorem workDone_eq_zero_of_le_release {n m : ℕ} {jobs : Fin n → FlowJob} {S : PMSched n} {H : ℕ}
     (hv : ValidPMSched m jobs S H) (j : Fin n) {t : ℕ} (ht : t ≤ (jobs j).release) : workDone S j t = 0 := by
   unfold workDone; rw [card_eq_zero, Finset.filter_eq_empty_iff]; intro u hu hj
   have hru := hv.released u j hj; rw [mem_range] at hu; omega
-
 /-- For any valid schedule, `workDone S j t ≤ (jobs j).proc` for every time `t`. -/
 theorem workDone_le_proc {n m : ℕ} {jobs : Fin n → FlowJob} {S : PMSched n} {H : ℕ}
     (hv : ValidPMSched m jobs S H) (j : Fin n) (t : ℕ) : workDone S j t ≤ (jobs j).proc := by
   rw [← hv.complete j]; unfold workDone; refine card_le_card fun u hu => ?_
   simp only [mem_filter, mem_range] at hu ⊢; refine ⟨?_, hu.2⟩; by_contra hge
   have hempty := hv.horizon u (Nat.le_of_not_lt hge); rw [hempty] at hu; exact Finset.notMem_empty j hu.2
-
 /-- Step update of `remTime` from `t` to `t + 1`. -/
 theorem remTime_succ {n : ℕ} (jobs : Fin n → FlowJob) (S : PMSched n) (j : Fin n) (t : ℕ) :
     remTime jobs S j (t + 1) = remTime jobs S j t - if j ∈ S t then 1 else 0 := by
   unfold remTime; rw [workDone_succ]; omega
-
 /-- Membership characterization for `unfinishedAt`. -/
 theorem mem_unfinishedAt_iff {n : ℕ} (jobs : Fin n → FlowJob) (S : PMSched n) (t : ℕ) (j : Fin n) :
     j ∈ unfinishedAt jobs S t ↔ (jobs j).release ≤ t ∧ 0 < remTime jobs S j t := by simp [unfinishedAt]
-
 /-- `remTime` is monotonically non-increasing in time. -/
 theorem remTime_antitone {n : ℕ} (jobs : Fin n → FlowJob) (S : PMSched n) (j : Fin n) {t₁ t₂ : ℕ} (h : t₁ ≤ t₂) :
     remTime jobs S j t₂ ≤ remTime jobs S j t₁ := Nat.sub_le_sub_left (workDone_mono S j h) _
-
 /-- If a job executes at slot `t`, then it is unfinished at time `t` (`remTime > 0`). -/
 theorem mem_unfinishedAt_of_mem_sched {n m : ℕ} {jobs : Fin n → FlowJob} {S : PMSched n} {H : ℕ}
     (hv : ValidPMSched m jobs S H) {t : ℕ} {j : Fin n} (hj : j ∈ S t) : j ∈ unfinishedAt jobs S t := by
   rw [mem_unfinishedAt_iff]; refine ⟨hv.released t j hj, ?_⟩
   have hle := workDone_le_proc hv j (t + 1); rw [workDone_succ] at hle; simp only [hj, ↓reduceIte] at hle
   unfold remTime; omega
-
 /-- Characterization of when a job `j` with `0 < (jobs j).proc` is unfinished at time `t`:
 precisely when `(jobs j).release ≤ t ∧ t < completionTime S H j`. -/
 theorem mem_unfinishedAt_iff_release_le_lt_completion {n m : ℕ} {jobs : Fin n → FlowJob}
@@ -193,7 +206,6 @@ theorem mem_unfinishedAt_iff_release_le_lt_completion {n m : ℕ} {jobs : Fin n 
       · have hmem : T.sup id ∈ (range t).filter (fun u => j ∈ S u) := by rw [heq]; exact hsup_mem
         have hlt_sup := mem_range.mp (mem_filter.mp hmem).1; omega
     have hlt_card : workDone S j t < (jobs j).proc := (by rw [← hTcard]; exact Finset.card_lt_card hssub); omega
-
 /-- Under a valid schedule with positive processing times, `completionTime S H j ≤ H` and
 `(jobs j).release + (jobs j).proc ≤ completionTime S H j`. -/
 theorem completionTime_bounds {n m : ℕ} {jobs : Fin n → FlowJob} {S : PMSched n} {H : ℕ}
@@ -209,42 +221,26 @@ theorem completionTime_bounds {n m : ℕ} {jobs : Fin n → FlowJob} {S : PMSche
     rw [← hTcard]; exact card_le_card fun u hu => mem_Ico.mpr
       ⟨hv.released u j (mem_filter.mp hu).2, Nat.lt_succ_of_le (le_sup (f := id) hu)⟩
   rw [Nat.card_Ico] at hcard_le; have hcomp_eq : completionTime S H j = T.sup id + 1 := rfl; rw [hcomp_eq]; omega
-
 /-- **Fundamental Flow-Time Identity (`totalFlowTime_eq_sum_unfinished`):** For any valid schedule `S` with positive
 processing times, total flow time equals `∑ t ∈ range H, |unfinishedAt jobs S t|`. -/
 theorem totalFlowTime_eq_sum_unfinished {n m : ℕ} {jobs : Fin n → FlowJob} {S : PMSched n} {H : ℕ}
     (hv : ValidPMSched m jobs S H) (hpos : ∀ j, 0 < (jobs j).proc) :
     totalFlowTime jobs S H = ∑ t ∈ range H, (unfinishedAt jobs S t).card := by
-  unfold totalFlowTime; have hswap : ∑ t ∈ range H, (unfinishedAt jobs S t).card =
-      ∑ j : Fin n, ((range H).filter (fun t => j ∈ unfinishedAt jobs S t)).card := by
-    simp only [card_eq_sum_ones]
-    calc ∑ t ∈ range H, ∑ _j ∈ unfinishedAt jobs S t, 1
-        = ∑ t ∈ range H, ∑ j : Fin n, if j ∈ unfinishedAt jobs S t then 1 else 0 :=
-          sum_congr rfl fun t _ => by rw [sum_ite_mem, Finset.univ_inter]
-      _ = ∑ j : Fin n, ∑ t ∈ range H, if j ∈ unfinishedAt jobs S t then 1 else 0 := sum_comm
-      _ = _ := sum_congr rfl fun j _ => by rw [sum_filter]
-  rw [hswap]; refine sum_congr rfl fun j _ => ?_; have hcb := completionTime_bounds hv j (hpos j)
+  unfold totalFlowTime; rw [sum_card_eq_sum_filter (range H) univ (unfinishedAt jobs S) (fun _ _ _ _ => mem_univ _)]
+  refine sum_congr rfl fun j _ => ?_; have hcb := completionTime_bounds hv j (hpos j)
   rw [show (range H).filter (fun t => j ∈ unfinishedAt jobs S t) = Ico (jobs j).release (completionTime S H j) by
     ext t; simp only [mem_filter, mem_range, mem_Ico, mem_unfinishedAt_iff_release_le_lt_completion hv j (hpos j) t]
     omega, Nat.card_Ico]; rfl
-
 /-- Every valid schedule incurs total flow time at least the sum of all job processing times. -/
 theorem sum_proc_le_totalFlowTime {n m : ℕ} {jobs : Fin n → FlowJob} {S : PMSched n} {H : ℕ}
     (hv : ValidPMSched m jobs S H) (hpos : ∀ j, 0 < (jobs j).proc) :
     ∑ j : Fin n, (jobs j).proc ≤ totalFlowTime jobs S H :=
   sum_le_sum fun j _ => by have := completionTime_bounds hv j (hpos j); unfold flowTime; omega
-
 /-- Total processing work performed across all slots `t < H` equals `∑ j, (jobs j).proc`. -/
 theorem sum_sched_card_eq_sum_proc {n m : ℕ} {jobs : Fin n → FlowJob} {S : PMSched n} {H : ℕ}
-    (hv : ValidPMSched m jobs S H) : ∑ t ∈ range H, (S t).card = ∑ j : Fin n, (jobs j).proc :=
-  calc ∑ t ∈ range H, (S t).card
-      = ∑ t ∈ range H, ∑ j : Fin n, if j ∈ S t then 1 else 0 :=
-        sum_congr rfl fun t _ => by rw [card_eq_sum_ones, sum_ite_mem, Finset.univ_inter]
-    _ = ∑ j : Fin n, ∑ t ∈ range H, if j ∈ S t then 1 else 0 := sum_comm
-    _ = ∑ j : Fin n, ((range H).filter (fun t => j ∈ S t)).card :=
-        sum_congr rfl fun j _ => by rw [card_eq_sum_ones, sum_filter]
-    _ = ∑ j : Fin n, (jobs j).proc := sum_congr rfl fun j _ => hv.complete j
-
+    (hv : ValidPMSched m jobs S H) : ∑ t ∈ range H, (S t).card = ∑ j : Fin n, (jobs j).proc := by
+  rw [sum_card_eq_sum_filter (range H) univ S (fun _ _ _ _ => mem_univ _)]
+  exact sum_congr rfl fun j _ => hv.complete j
 /-- Specification of an `m`-machine Shortest Remaining Processing Time (`SRPT`) schedule:
 valid, work-conserving (`|S t| = min m |unfinishedAt t|`), and strictly preferring jobs with
 smaller remaining processing time at every slot `t < H`. -/
@@ -259,29 +255,20 @@ abbrev IsSRPTSched.toValid {n m : ℕ} {jobs : Fin n → FlowJob} {S : PMSched n
     (h : IsSRPTSched m jobs S H) : ValidPMSched m jobs S H := h.toValidPMSched
 /-- Lexicographic order `(rem a, a.1) ≤ (rem b, b.1)` used for deterministic `SRPT` sorting. -/
 def srptRel {n : ℕ} (rem : Fin n → ℕ) (a b : Fin n) : Prop := rem a < rem b ∨ (rem a = rem b ∧ a.1 ≤ b.1)
-
 /-- Decidability of `srptRel`. -/
 instance srptRel_decidable {n : ℕ} (rem : Fin n → ℕ) : DecidableRel (srptRel rem) :=
   fun _ _ => inferInstanceAs (Decidable (_ ∨ (_ ∧ _)))
-
 /-- Transitivity of `srptRel`. -/
 instance srptRel_trans {n : ℕ} (rem : Fin n → ℕ) : IsTrans (Fin n) (srptRel rem) where
   trans _ _ _ h1 h2 := by
-    rcases h1 with h1 | ⟨e1, l1⟩ <;> rcases h2 with h2 | ⟨e2, l2⟩
-    · exact Or.inl (lt_trans h1 h2)
-    · exact Or.inl (e2 ▸ h1)
-    · exact Or.inl (e1.symm ▸ h2)
-    · exact Or.inr ⟨e1.trans e2, le_trans l1 l2⟩
-
+    rcases h1 with h1 | ⟨e1, l1⟩ <;> rcases h2 with h2 | ⟨e2, l2⟩ <;>
+      first | exact Or.inl (lt_trans h1 h2) | exact Or.inl (e2 ▸ h1) | exact Or.inl (e1.symm ▸ h2) |
+        exact Or.inr ⟨e1.trans e2, le_trans l1 l2⟩
 /-- Antisymmetry of `srptRel`. -/
 instance srptRel_antisymm {n : ℕ} (rem : Fin n → ℕ) : Std.Antisymm (srptRel rem) where
   antisymm a b h1 h2 := by
-    rcases h1 with h1 | ⟨e1, l1⟩ <;> rcases h2 with h2 | ⟨e2, l2⟩
-    · omega
-    · omega
-    · omega
-    · exact Fin.ext (le_antisymm l1 l2)
-
+    rcases h1 with h1 | ⟨e1, l1⟩ <;> rcases h2 with h2 | ⟨e2, l2⟩ <;>
+      [omega; omega; omega; exact Fin.ext (le_antisymm l1 l2)]
 /-- Totality of `srptRel`. -/
 instance srptRel_total {n : ℕ} (rem : Fin n → ℕ) : Std.Total (srptRel rem) where
   total a b := by
@@ -289,15 +276,13 @@ instance srptRel_total {n : ℕ} (rem : Fin n → ℕ) : Std.Total (srptRel rem)
     · exact Or.inl (Or.inl h1)
     · by_cases h2 : rem b < rem a
       · exact Or.inr (Or.inl h2)
-      · have heq : rem a = rem b := by omega
-        by_cases h3 : a.1 ≤ b.1
-        · exact Or.inl (Or.inr ⟨heq, h3⟩)
-        · exact Or.inr (Or.inr ⟨heq.symm, by omega⟩)
+      · by_cases h3 : a.1 ≤ b.1
+        · exact Or.inl (Or.inr ⟨by omega, h3⟩)
+        · exact Or.inr (Or.inr ⟨by omega, by omega⟩)
 /-- Choose up to `m` active jobs with smallest `(rem j, j.1)` lexicographically. -/
 def srptPick {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob) (rem : Fin n → ℕ) (t : ℕ) : Finset (Fin n) :=
   let active : Finset (Fin n) := univ.filter (fun j => (jobs j).release ≤ t ∧ 0 < rem j)
   ((active.sort (srptRel rem)).take m).toFinset
-
 /-- Constructive executable `SRPT` state transition returning `(remaining times, running set)`
 at each time step `t`. -/
 def srptExec {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob) : ℕ → (Fin n → ℕ) × Finset (Fin n)
@@ -308,7 +293,6 @@ def srptExec {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob) : ℕ → (Fin n →
 /-- Canonical executable `SRPT` schedule `srptRun m jobs H t`. -/
 def srptRun {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob) (H : ℕ) : PMSched n :=
   fun t => if t < H then (srptExec m jobs t).2 else ∅
-
 /-- Key properties of `srptPick`: subset of active jobs, exact cardinality `min m |active|`,
 and strict remaining-time priority over all unpicked active jobs. -/
 theorem srptPick_spec {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob) (rem : Fin n → ℕ) (t : ℕ) :
@@ -334,7 +318,6 @@ theorem srptPick_spec {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob) (rem : Fin 
     rw [List.getElem_take, hkeq] at *; rcases hrel with hlt_r | ⟨heq_r, _⟩
     · exact le_of_lt hlt_r
     · exact le_of_eq heq_r
-
 /-- State invariant: for `t ≤ H`, `(srptExec m jobs t).1 j` equals `remTime jobs (srptRun m jobs H) j t`. -/
 theorem srptExec_fst_eq_remTime {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob) (H : ℕ) :
     ∀ t ≤ H, ∀ j : Fin n, (srptExec m jobs t).1 j = remTime jobs (srptRun m jobs H) j t := by
@@ -348,10 +331,7 @@ theorem srptExec_fst_eq_remTime {n : ℕ} (m : ℕ) (jobs : Fin n → FlowJob) (
       intro hj; have hj' : j ∈ srptPick m jobs (srptExec m jobs t).1 t := by cases t <;> exact hj
       exact (mem_filter.mp (hpick_sub hj')).2.2
     simp only [srptExec, remTime, workDone_succ, hrun_t]; rw [hprev] at hrem_pos ⊢; unfold remTime at hrem_pos ⊢
-    split_ifs with hj
-    · have := hrem_pos hj; omega
-    · simp
-
+    split_ifs with hj <;> [ (have := hrem_pos hj; omega); simp ]
 /-- Existence of a valid `IsSRPTSched` schedule (`srptRun`) whenever `m ≥ 1` and horizon `H` is
 at least `max_j r_j + ∑_j p_j`. -/
 theorem srptRun_isSRPTSched {n : ℕ} (m : ℕ) (hm : 1 ≤ m) (jobs : Fin n → FlowJob) (H : ℕ)
@@ -365,22 +345,18 @@ theorem srptRun_isSRPTSched {n : ℕ} (m : ℕ) (hm : 1 ≤ m) (jobs : Fin n →
     have hrun : srptRun m jobs H t = srptPick m jobs (srptExec m jobs t).1 t := by
       simp only [srptRun, ht, ↓reduceIte]; cases t <;> rfl
     have hsp := srptPick_spec m jobs (srptExec m jobs t).1 t; rw [← hrun, hrem_eq] at hsp; exact hsp
-  have hcard : ∀ t, (srptRun m jobs H t).card ≤ m := by
-    intro t; by_cases ht : t < H
-    · rw [(hspec t ht).2.1]; exact min_le_left _ _
-    · simp [srptRun, ht]
-  have hrel : ∀ t, ∀ j ∈ srptRun m jobs H t, (jobs j).release ≤ t := by
-    intro t j hj; by_cases ht : t < H
-    · exact ((mem_unfinishedAt_iff _ _ _ _).mp ((hspec t ht).1 hj)).1
-    · simp [srptRun, ht] at hj
-  have hhor : ∀ t, H ≤ t → srptRun m jobs H t = ∅ := by intro t ht; simp [srptRun, show ¬ t < H by omega]
+  have hcard : ∀ t, (srptRun m jobs H t).card ≤ m := fun t => by
+    by_cases ht : t < H <;> [ (rw [(hspec t ht).2.1]; exact min_le_left _ _); simp [srptRun, ht] ]
+  have hrel : ∀ t, ∀ j ∈ srptRun m jobs H t, (jobs j).release ≤ t := fun t j hj => by
+    by_cases ht : t < H <;> [exact ((mem_unfinishedAt_iff _ _ _ _).mp ((hspec t ht).1 hj)).1; simp [srptRun, ht] at hj]
+  have hhor : ∀ t, H ≤ t → srptRun m jobs H t = ∅ := fun t ht => by simp [srptRun, show ¬ t < H by omega]
   have hwd_le : ∀ t ≤ H, ∀ j, workDone (srptRun m jobs H) j t ≤ (jobs j).proc := by
     intro t ht; induction t with
     | zero => intro j; simp [workDone]
     | succ t ih =>
-      intro j; have hprev := ih (by omega) j; rw [workDone_succ]; split_ifs with hj
-      · have hpos := ((mem_unfinishedAt_iff _ _ _ _).mp ((hspec t (by omega)).1 hj)).2; unfold remTime at hpos; omega
-      · omega
+      intro j; have hprev := ih (by omega) j; rw [workDone_succ]; split_ifs with hj <;>
+        [ (have hp := ((mem_unfinishedAt_iff _ _ _ _).mp ((hspec t (by omega)).1 hj)).2
+           unfold remTime at hp; omega); omega ]
   have hcomp : ∀ j, ((range H).filter (fun t => j ∈ srptRun m jobs H t)).card = (jobs j).proc := by
     intro j; change workDone (srptRun m jobs H) j H = (jobs j).proc; have hle := hwd_le H le_rfl j; by_contra hne
     have hlt : workDone (srptRun m jobs H) j H < (jobs j).proc := by omega
@@ -392,20 +368,10 @@ theorem srptRun_isSRPTSched {n : ℕ} (m : ℕ) (hm : 1 ≤ m) (jobs : Fin n →
       rw [(hspec t ht).2.1]; omega
     have hsum_busy : H - (jobs j).release ≤ ∑ t ∈ range H, (srptRun m jobs H t).card := by
       have hsub : Ico (jobs j).release H ⊆ range H := fun t ht => mem_range.mpr (mem_Ico.mp ht).2
-      calc H - (jobs j).release
-          = ∑ _t ∈ Ico (jobs j).release H, 1 := by simp
-        _ ≤ ∑ t ∈ Ico (jobs j).release H, (srptRun m jobs H t).card :=
-            sum_le_sum fun t ht => hbusy t (mem_Ico.mp ht).1 (mem_Ico.mp ht).2
-        _ ≤ ∑ t ∈ range H, (srptRun m jobs H t).card := sum_le_sum_of_subset hsub
+      rw [← Nat.card_Ico (jobs j).release H, card_eq_sum_ones]
+      exact le_trans (sum_le_sum fun t ht => hbusy t (mem_Ico.mp ht).1 (mem_Ico.mp ht).2) (sum_le_sum_of_subset hsub)
     have hsum_wd : ∑ t ∈ range H, (srptRun m jobs H t).card = ∑ k : Fin n, workDone (srptRun m jobs H) k H := by
-      calc ∑ t ∈ range H, (srptRun m jobs H t).card
-          = ∑ t ∈ range H, ∑ k : Fin n, if k ∈ srptRun m jobs H t then 1 else 0 := by
-            refine sum_congr rfl fun t _ => ?_
-            rw [card_eq_sum_ones, sum_ite_mem, Finset.univ_inter]
-        _ = ∑ k : Fin n, ∑ t ∈ range H, if k ∈ srptRun m jobs H t then 1 else 0 := sum_comm
-        _ = ∑ k : Fin n, workDone (srptRun m jobs H) k H := by
-            refine sum_congr rfl fun k _ => ?_
-            unfold workDone; rw [card_eq_sum_ones, sum_filter]
+      rw [sum_card_eq_sum_filter (range H) univ (srptRun m jobs H) (fun _ _ _ _ => mem_univ _)]; rfl
     have hsum_lt : ∑ k : Fin n, workDone (srptRun m jobs H) k H < ∑ k : Fin n, (jobs k).proc :=
       Finset.sum_lt_sum (fun k _ => hwd_le H le_rfl k) ⟨j, mem_univ j, hlt⟩
     have hHj := hH j; omega
@@ -415,7 +381,6 @@ theorem srptRun_isSRPTSched {n : ℕ} (m : ℕ) (hm : 1 ≤ m) (jobs : Fin n →
 /-- Effective remaining-time vector of released jobs at time `t` (unreleased jobs masked to `0`). -/
 def releasedRem {n : ℕ} (jobs : Fin n → FlowJob) (S : PMSched n) (t : ℕ) (j : Fin n) : ℕ :=
   if (jobs j).release ≤ t then remTime jobs S j t else 0
-
 /-- Single-machine `SRPT` subset-sum majorization invariant: at every time `t ≤ H` and every
 subset `A ⊆ Fin n`, there exists `W ⊆ Fin n` with `W.card = A.card` and
 `∑ j ∈ W, releasedRem jobs S_srpt t j ≤ ∑ j ∈ A, releasedRem jobs S t j`. -/
@@ -488,15 +453,16 @@ theorem single_machine_srpt_subset_majorization {n : ℕ} (jobs : Fin n → Flow
               · exact remTime_antitone jobs S_srpt j (Nat.le_succ t)
               · exact le_rfl
           omega
-        have hO_drop : ∑ j ∈ A_old, releasedRem jobs S t j ≤ (∑ j ∈ A_old, vO j) + 1 :=
-          calc ∑ j ∈ A_old, releasedRem jobs S t j
-              ≤ ∑ j ∈ A_old, (vO j + if j ∈ S t then 1 else 0) := sum_le_sum fun j _ => by
-                simp only [vO, releasedRem]; split_ifs with h1 h2 h2 <;> try exact Nat.zero_le _
-                all_goals (rw [remTime_succ]; simp only [h2, ↓reduceIte]; omega)
-            _ = (∑ j ∈ A_old, vO j) + (A_old.filter (fun j => j ∈ S t)).card := by
-                rw [sum_add_distrib, sum_boole, Nat.cast_id]
-            _ ≤ (∑ j ∈ A_old, vO j) + 1 := Nat.add_le_add_left
-                (le_trans (card_le_card fun j hj => (mem_filter.mp hj).2) (hv.card_le t)) _
+        have hO_drop : ∑ j ∈ A_old, releasedRem jobs S t j ≤ (∑ j ∈ A_old, vO j) + 1 := by
+          have hs1 : ∑ j ∈ A_old, releasedRem jobs S t j ≤
+              ∑ j ∈ A_old, (vO j + if j ∈ S t then 1 else 0) := sum_le_sum fun j _ => by
+            simp only [vO, releasedRem]; split_ifs with h1 h2
+            · rw [remTime_succ]; simp only [h2, ↓reduceIte]; exact Nat.le_add_of_sub_le le_rfl
+            · rw [remTime_succ]; simp only [h2, ↓reduceIte, Nat.sub_zero, Nat.add_zero, le_refl]
+            · exact Nat.zero_le _
+            · exact Nat.zero_le _
+          rw [sum_add_distrib, sum_boole, Nat.cast_id] at hs1; exact le_trans hs1 (Nat.add_le_add_left
+            (le_trans (card_le_card fun j hj => (mem_filter.mp hj).2) (hv.card_le t)) _)
         exact ⟨Q', hQ'card, by omega⟩
     rcases hQ'_ex with ⟨Q', hQ'card, hQ'v⟩; have hQ'diff : A_old.card ≤ (Q' \ N).card := by
       have := card_sdiff_add_card_inter Q' N
@@ -524,7 +490,6 @@ theorem single_machine_srpt_subset_majorization {n : ℕ} (jobs : Fin n → Flow
             workDone_eq_zero_of_le_release hv j (le_of_eq hrj.symm)]
       have h4 : ∑ j ∈ W₀, vR j ≤ ∑ j ∈ Q', vR j := sum_le_sum_of_subset (Finset.Subset.trans hW₀sub Finset.sdiff_subset)
       omega
-
 /-- **Single-Machine `SRPT` Optimality Contrast (`single_machine_srpt_optimal_contrast`):** On `m = 1` machine,
 every `SRPT` schedule `S_srpt` simultaneously minimizes the number of unfinished jobs at every time `t` and
 therefore minimizes total flow time over all valid preemptive single-machine schedules (`Schrage '68`, strictly
@@ -544,9 +509,7 @@ theorem single_machine_srpt_optimal_contrast {n : ℕ} (jobs : Fin n → FlowJob
         (univ.filter (fun j : Fin n => releasedRem jobs T t j = 0)).card = n := fun T => by
       have hEq : unfinishedAt jobs T t = univ.filter (fun j : Fin n => ¬ releasedRem jobs T t j = 0) := by
         ext j; rw [mem_unfinishedAt_iff, mem_filter]; simp only [mem_univ, true_and, releasedRem]
-        by_cases hr : (jobs j).release ≤ t
-        · simp only [hr, ↓reduceIte, true_and]; omega
-        · simp [hr]
+        by_cases hr : (jobs j).release ≤ t <;> [ (simp only [hr, ↓reduceIte, true_and]; omega); simp [hr] ]
       rw [hEq, add_comm]; simpa using Finset.card_filter_add_card_filter_not
         (s := (univ : Finset (Fin n))) (p := fun j => releasedRem jobs T t j = 0)
     have := hcomp S_srpt; have := hcomp S; dsimp only [Z_S] at hZ_le; omega
@@ -554,29 +517,24 @@ theorem single_machine_srpt_optimal_contrast {n : ℕ} (jobs : Fin n → FlowJob
   rw [totalFlowTime_eq_sum_unfinished hsrpt.toValid hpos, totalFlowTime_eq_sum_unfinished hv hpos]
   exact sum_le_sum fun t ht => hpoint t (le_of_lt (mem_range.mp ht))
 
-
 /-! ## Section 2: Leonardi–Raz '07 (`doi:10.1016/j.jcss.2006.10.018`) — `m = 2` Break, Tight Cascade,
     and Matching `O(log(min(n/m, P)))` Upper Bound -/
 /-- Construct a discrete-time schedule from an explicit per-job slot assignment `slots : Fin n → Finset ℕ`. -/
 def schedOfSlots {n : ℕ} (slots : Fin n → Finset ℕ) : PMSched n := fun t => univ.filter (fun j => t ∈ slots j)
-
 /-- Membership characterization for `schedOfSlots`. -/
 theorem mem_schedOfSlots {n : ℕ} (slots : Fin n → Finset ℕ) (t : ℕ) (j : Fin n) :
     j ∈ schedOfSlots slots t ↔ t ∈ slots j := by
   simp [schedOfSlots]
-
 /-- Under `schedOfSlots slots`, the set of slots before `H` where job `j` runs equals `slots j`
 whenever `slots j ⊆ Finset.range H`. -/
 theorem schedOfSlots_filter_range {n : ℕ} (slots : Fin n → Finset ℕ) (H : ℕ) (j : Fin n)
     (hsub : slots j ⊆ range H) : (range H).filter (fun t => j ∈ schedOfSlots slots t) = slots j := by
   ext t; simp only [mem_filter, mem_range, mem_schedOfSlots]
   exact ⟨fun h => h.2, fun ht => ⟨mem_range.mp (hsub ht), ht⟩⟩
-
 /-- Under `schedOfSlots slots`, `workDone` equals the count of slots strictly before `t`. -/
 theorem workDone_schedOfSlots {n : ℕ} (slots : Fin n → Finset ℕ) (j : Fin n) (t : ℕ) :
     workDone (schedOfSlots slots) j t = ((slots j).filter (· < t)).card := by
   unfold workDone; congr 1; ext u; simp [mem_schedOfSlots, and_comm]
-
 /-- Under `schedOfSlots slots`, if `slots j ⊆ Finset.range H`, every slot in `slots j` is `< c`,
 and `c - 1 ∈ slots j` (with `0 < c`), then `completionTime (schedOfSlots slots) H j = c`. -/
 theorem completionTime_schedOfSlots_eq {n : ℕ} (slots : Fin n → Finset ℕ) (H : ℕ) (j : Fin n)
@@ -590,13 +548,10 @@ theorem completionTime_schedOfSlots_eq {n : ℕ} (slots : Fin n → Finset ℕ) 
 /-! ### Section 2A: `m = 2` `SRPT` Break Witness (`16 + 3k > 16 + 2k`) -/
 /-- Leonardi–Raz '07 `m = 2` break instance (`3 + 2k` jobs): jobs `0, 1, 2` have `(r = 0, p = 4)`, and for each `u <
 k`, jobs `3 + 2u` and `3 + 2u + 1` have `(r = 6 + u, p = 1)`. -/
-def lr07BreakJobs (k : ℕ) (j : Fin (3 + 2 * k)) : FlowJob :=
-  if j.1 < 3 then ⟨0, 4⟩ else ⟨6 + (j.1 - 3) / 2, 1⟩
-
+def lr07BreakJobs (k : ℕ) (j : Fin (3 + 2 * k)) : FlowJob := if j.1 < 3 then ⟨0, 4⟩ else ⟨6 + (j.1 - 3) / 2, 1⟩
 /-- Every job in `lr07BreakJobs k` has strictly positive processing time. -/
 theorem lr07BreakJobs_pos (k : ℕ) (j : Fin (3 + 2 * k)) : 0 < (lr07BreakJobs k j).proc := by
   unfold lr07BreakJobs; split_ifs <;> dsimp only <;> omega
-
 /-- Per-job slot assignment for the optimal `m = 2` schedule on `lr07BreakJobs k`. -/
 def lr07BreakOptSlots (k : ℕ) (j : Fin (3 + 2 * k)) : Finset ℕ :=
   if j.1 = 0 then {0, 1, 2, 3}
@@ -612,75 +567,64 @@ def lr07BreakSrptSlots (k : ℕ) (j : Fin (3 + 2 * k)) : Finset ℕ :=
   else {6 + (j.1 - 3) / 2}
 /-- Canonical `SRPT` schedule on `lr07BreakJobs k` incurring exact total flow time `16 + 3k`. -/
 abbrev lr07BreakSrpt (k : ℕ) : PMSched (3 + 2 * k) := schedOfSlots (lr07BreakSrptSlots k)
-
+private theorem lr07BreakOptSlots_mem {k : ℕ} {j : Fin (3 + 2 * k)} {u : ℕ} (hu : u ∈ lr07BreakOptSlots k j) :
+    (j.1 = 0 ∧ (u = 0 ∨ u = 1 ∨ u = 2 ∨ u = 3)) ∨ (j.1 = 1 ∧ (u = 0 ∨ u = 1 ∨ u = 4 ∨ u = 5)) ∨
+    (j.1 = 2 ∧ (u = 2 ∨ u = 3 ∨ u = 4 ∨ u = 5)) ∨ (3 ≤ j.1 ∧ u = 6 + (j.1 - 3) / 2) := by
+  unfold lr07BreakOptSlots at hu; split_ifs at hu with h0 h1 h2 <;> simp only [mem_insert, mem_singleton] at hu <;>
+    [exact Or.inl ⟨h0, hu⟩; exact Or.inr (Or.inl ⟨h1, hu⟩);
+      exact Or.inr (Or.inr (Or.inl ⟨h2, hu⟩)); exact Or.inr (Or.inr (Or.inr ⟨by omega, hu⟩))]
 /-- Exact validity and total flow time `16 + 2k` of `lr07BreakOpt k`. -/
 theorem lr07BreakOpt_valid_and_flow (k : ℕ) : ValidPMSched 2 (lr07BreakJobs k) (lr07BreakOpt k) (8 + k) ∧
     totalFlowTime (lr07BreakJobs k) (lr07BreakOpt k) (8 + k) = 16 + 2 * k := by
   have hsubH : ∀ j : Fin (3 + 2 * k), lr07BreakOptSlots k j ⊆ range (8 + k) := fun j u hu => by
-    rw [mem_range]; unfold lr07BreakOptSlots at hu
-    split_ifs at hu <;> simp only [mem_insert, mem_singleton] at hu <;> omega
+    rw [mem_range]; rcases lr07BreakOptSlots_mem hu with h | h | h | h <;> omega
   have hv : ValidPMSched 2 (lr07BreakJobs k) (lr07BreakOpt k) (8 + k) := by
     refine ⟨fun t => ?_, fun t j hj => ?_, fun t ht => eq_empty_iff_forall_notMem.mpr fun j hj => by
       have := mem_range.mp (hsubH j ((mem_schedOfSlots _ _ _).mp hj)); omega, fun j => ?_⟩
-    · have hle2 : ∀ a b : Fin (3 + 2 * k), (∀ j ∈ lr07BreakOpt k t, j = a ∨ j = b) →
-          (lr07BreakOpt k t).card ≤ 2 := fun a b h =>
-        le_trans (card_le_card (t := {a, b}) fun j hj => by rcases h j hj with rfl | rfl <;> simp) card_le_two
-      have hpair : ∀ a b : Fin (3 + 2 * k), (∀ j : Fin (3 + 2 * k), t ∈ lr07BreakOptSlots k j → j.1 = a.1 ∨ j.1 = b.1) →
-          (lr07BreakOpt k t).card ≤ 2 := fun a b h => hle2 a b fun j hj => by
-        rcases h j ((mem_schedOfSlots _ _ _).mp hj) with h1 | h2
-        · exact Or.inl (Fin.ext h1)
-        · exact Or.inr (Fin.ext h2)
+    · have hpair : ∀ a b : Fin (3 + 2 * k), (∀ j : Fin (3 + 2 * k), t ∈ lr07BreakOptSlots k j → j.1 = a.1 ∨ j.1 = b.1) →
+          (lr07BreakOpt k t).card ≤ 2 := fun a b h => le_trans (card_le_card (t := {a, b}) fun j hj => by
+        rcases h j ((mem_schedOfSlots _ _ _).mp hj) with h1 | h2 <;>
+          [exact mem_insert.mpr (Or.inl (Fin.ext h1)); exact mem_insert.mpr (Or.inr (mem_singleton.mpr (Fin.ext h2)))])
+        card_le_two
       by_cases ht2 : t < 2
       · exact hpair ⟨0, by omega⟩ ⟨1, by omega⟩ fun j hm => by
-          unfold lr07BreakOptSlots at hm; dsimp only
-          split_ifs at hm <;> simp only [mem_insert, mem_singleton] at hm <;> omega
+          dsimp only; rcases lr07BreakOptSlots_mem hm with h | h | h | h <;> omega
       · by_cases ht4 : t < 4
         · exact hpair ⟨0, by omega⟩ ⟨2, by omega⟩ fun j hm => by
-            unfold lr07BreakOptSlots at hm; dsimp only
-            split_ifs at hm <;> simp only [mem_insert, mem_singleton] at hm <;> omega
+            dsimp only; rcases lr07BreakOptSlots_mem hm with h | h | h | h <;> omega
         · by_cases ht6 : t < 6
           · exact hpair ⟨1, by omega⟩ ⟨2, by omega⟩ fun j hm => by
-              unfold lr07BreakOptSlots at hm; dsimp only
-              split_ifs at hm <;> simp only [mem_insert, mem_singleton] at hm <;> omega
+              dsimp only; rcases lr07BreakOptSlots_mem hm with h | h | h | h <;> omega
           · by_cases htk : t - 6 < k
             · exact hpair ⟨3 + 2 * (t - 6), by omega⟩ ⟨3 + 2 * (t - 6) + 1, by omega⟩ fun j hm => by
-                unfold lr07BreakOptSlots at hm; dsimp only
-                split_ifs at hm <;> simp only [mem_insert, mem_singleton] at hm <;> omega
+                dsimp only; rcases lr07BreakOptSlots_mem hm with h | h | h | h <;> omega
             · have hemp : lr07BreakOpt k t = ∅ := eq_empty_iff_forall_notMem.mpr fun j hj => by
-                have hm := (mem_schedOfSlots _ _ _).mp hj; unfold lr07BreakOptSlots at hm
-                split_ifs at hm <;> simp only [mem_insert, mem_singleton] at hm <;> omega
+                rcases lr07BreakOptSlots_mem ((mem_schedOfSlots _ _ _).mp hj) with h | h | h | h <;> omega
               simp [hemp]
-    · have hm := (mem_schedOfSlots _ _ _).mp hj; unfold lr07BreakOptSlots at hm; unfold lr07BreakJobs
-      split_ifs at hm ⊢ <;> simp only [mem_insert, mem_singleton] at hm <;> dsimp only <;> omega
+    · rcases lr07BreakOptSlots_mem ((mem_schedOfSlots _ _ _).mp hj) with h | h | h | h <;>
+        (unfold lr07BreakJobs; split_ifs <;> dsimp only <;> omega)
     · rw [schedOfSlots_filter_range _ _ _ (hsubH j)]; unfold lr07BreakOptSlots lr07BreakJobs
-      by_cases h0 : j.1 = 0
-      · simp [h0]
-      · by_cases h1 : j.1 = 1
-        · simp [h1]
-        · by_cases h2 : j.1 = 2
-          · simp [h2]
-          · simp [h0, h1, h2, show ¬ j.1 < 3 by omega]
+      by_cases h0 : j.1 = 0 <;> [simp [h0]; by_cases h1 : j.1 = 1 <;> [simp [h1];
+        by_cases h2 : j.1 = 2 <;> [simp [h2]; simp [h0, h1, h2, show ¬ j.1 < 3 by omega]]]]
   refine ⟨hv, ?_⟩; unfold totalFlowTime flowTime; have hflow_j : ∀ j : Fin (3 + 2 * k),
       completionTime (lr07BreakOpt k) (8 + k) j - (lr07BreakJobs k j).release =
       if j.1 = 0 then 4 else if j.1 < 3 then 6 else 1 := fun j => by
     unfold completionTime; rw [schedOfSlots_filter_range _ _ _ (hsubH j)]; unfold lr07BreakOptSlots lr07BreakJobs
-    by_cases h0 : j.1 = 0
-    · simp [h0]
-    · by_cases h1 : j.1 = 1
-      · simp [h1]
-      · by_cases h2 : j.1 = 2
-        · simp [h2]
-        · simp [h0, h1, h2, show ¬ j.1 < 3 by omega]
-  calc ∑ j : Fin (3 + 2 * k), (completionTime (lr07BreakOpt k) (8 + k) j - (lr07BreakJobs k j).release)
-      = ∑ i ∈ range (3 + 2 * k), (if i = 0 then 4 else if i < 3 then 6 else 1) := by
-        rw [← Fin.sum_univ_eq_sum_range _ (3 + 2 * k)]; exact sum_congr rfl fun j _ => hflow_j j
-    _ = 16 + 2 * k := by
-        rw [sum_range_add]; have h1 : ∑ i ∈ range 3, (if i = 0 then 4 else if i < 3 then 6 else 1) = 16 := by decide
-        have h2 : ∑ i ∈ range (2 * k), (if 3 + i = 0 then 4 else if 3 + i < 3 then 6 else 1) = 2 * k :=
-          calc _ = ∑ _i ∈ range (2 * k), 1 := sum_congr rfl fun _ _ => by split_ifs <;> omega
-            _ = 2 * k := by simp
-        omega
-
+    by_cases h0 : j.1 = 0 <;> [simp [h0]; by_cases h1 : j.1 = 1 <;> [simp [h1];
+      by_cases h2 : j.1 = 2 <;> [simp [h2]; simp [h0, h1, h2, show ¬ j.1 < 3 by omega]]]]
+  rw [sum_congr rfl fun j _ => hflow_j j,
+    Fin.sum_univ_eq_sum_range (fun i => if i = 0 then 4 else if i < 3 then 6 else 1) (3 + 2 * k), sum_range_add]
+  have h1 : ∑ i ∈ range 3, (if i = 0 then 4 else if i < 3 then 6 else 1) = 16 := by decide
+  have h2 : ∑ i ∈ range (2 * k), (if 3 + i = 0 then 4 else if 3 + i < 3 then 6 else 1) = 2 * k := by rw [sum_congr
+    rfl fun i _ => show (if 3 + i = 0 then 4 else if 3 + i < 3 then 6 else 1) = 1 by split_ifs <;> omega,
+    sum_const, card_range, smul_eq_mul, mul_one]
+  omega
+private theorem lr07BreakSrptSlots_mem {k : ℕ} {j : Fin (3 + 2 * k)} {u : ℕ} (hu : u ∈ lr07BreakSrptSlots k j) :
+    (j.1 < 2 ∧ (u = 0 ∨ u = 1 ∨ u = 2 ∨ u = 3)) ∨
+    (j.1 = 2 ∧ (u = 4 ∨ u = 5 ∨ u = 6 + k ∨ u = 7 + k)) ∨
+    (3 ≤ j.1 ∧ u = 6 + (j.1 - 3) / 2) := by
+  unfold lr07BreakSrptSlots at hu; split_ifs at hu with h01 h2 <;> simp only [mem_insert, mem_singleton] at hu <;>
+    [exact Or.inl ⟨h01, hu⟩; exact Or.inr (Or.inl ⟨h2, hu⟩); exact Or.inr (Or.inr ⟨by omega, hu⟩)]
 /-- **Leonardi–Raz '07 `m = 2` `SRPT` Break Theorem (`lr07_m2_srpt_break`):**
 On `lr07BreakJobs k` (`3 + 2k` jobs, `m = 2` machines):
 1. `lr07BreakSrpt k` is a valid `IsSRPTSched 2` schedule with exact total flow time `16 + 3k`;
@@ -691,24 +635,23 @@ theorem lr07_m2_srpt_break (k : ℕ) : IsSRPTSched 2 (lr07BreakJobs k) (lr07Brea
     ValidPMSched 2 (lr07BreakJobs k) (lr07BreakOpt k) (8 + k) ∧
     totalFlowTime (lr07BreakJobs k) (lr07BreakOpt k) (8 + k) = 16 + 2 * k := by
   have hsubH : ∀ j : Fin (3 + 2 * k), lr07BreakSrptSlots k j ⊆ range (8 + k) := fun j u hu => by
-    rw [mem_range]; unfold lr07BreakSrptSlots at hu
-    split_ifs at hu <;> simp only [mem_insert, mem_singleton] at hu <;> omega
+    rw [mem_range]; rcases lr07BreakSrptSlots_mem hu with h | h | h <;> omega
   have hrun_eq : ∀ t < 8 + k, lr07BreakSrpt k t = if t < 4 then {⟨0, by omega⟩, ⟨1, by omega⟩}
         else if t < 6 then {⟨2, by omega⟩}
         else if _ : t - 6 < k then {⟨3 + 2 * (t - 6), by omega⟩, ⟨3 + 2 * (t - 6) + 1, by omega⟩}
         else {⟨2, by omega⟩} := fun t ht => by
-    ext j; rw [mem_schedOfSlots]; unfold lr07BreakSrptSlots
-    split_ifs <;> simp only [mem_insert, mem_singleton, Fin.ext_iff] <;> omega
+    ext j; rw [mem_schedOfSlots]; constructor
+    · intro hm; rcases lr07BreakSrptSlots_mem hm with h | h | h <;>
+        (split_ifs <;> simp only [mem_insert, mem_singleton, Fin.ext_iff] <;> omega)
+    · intro hm; unfold lr07BreakSrptSlots; split_ifs at hm ⊢ <;>
+        (simp only [mem_insert, mem_singleton, Fin.ext_iff] at hm; simp only [mem_insert, mem_singleton]; omega)
   have hvalid : ValidPMSched 2 (lr07BreakJobs k) (lr07BreakSrpt k) (8 + k) := by
     refine ⟨fun t => ?_, fun t j hj => ?_, fun t ht => eq_empty_iff_forall_notMem.mpr fun j hj => by
       have := mem_range.mp (hsubH j ((mem_schedOfSlots _ _ _).mp hj)); omega, fun j => ?_⟩
-    · by_cases ht : t < 8 + k
-      · rw [hrun_eq t ht]; split_ifs <;> simp
-      · have hemp : lr07BreakSrpt k t = ∅ := eq_empty_iff_forall_notMem.mpr fun j hj => by
-          have := mem_range.mp (hsubH j ((mem_schedOfSlots _ _ _).mp hj)); omega
-        simp [hemp]
-    · have hm := (mem_schedOfSlots _ _ _).mp hj; unfold lr07BreakSrptSlots at hm; unfold lr07BreakJobs
-      split_ifs at hm ⊢ <;> simp only [mem_insert, mem_singleton] at hm <;> dsimp only <;> omega
+    · by_cases ht : t < 8 + k <;> [ (rw [hrun_eq t ht]; split_ifs <;> simp);
+        simp [eq_empty_iff_forall_notMem.mpr fun j hj => ht (mem_range.mp (hsubH j ((mem_schedOfSlots _ _ _).mp hj)))]]
+    · rcases lr07BreakSrptSlots_mem ((mem_schedOfSlots _ _ _).mp hj) with h | h | h <;>
+        (unfold lr07BreakJobs; split_ifs <;> dsimp only <;> omega)
     · rw [schedOfSlots_filter_range _ _ _ (hsubH j)]; unfold lr07BreakSrptSlots lr07BreakJobs; by_cases h01 : j.1 < 2
       · simp [h01, show j.1 < 3 by omega]
       · by_cases h2 : j.1 = 2
@@ -719,17 +662,14 @@ theorem lr07_m2_srpt_break (k : ℕ) : IsSRPTSched 2 (lr07BreakJobs k) (lr07Brea
       else if j.1 = 2 then if t ≤ 4 then 0 else if t ≤ 6 then t - 4 else if t ≤ 6 + k then 2 else min (t - (4 + k)) 4
       else if 6 + (j.1 - 3) / 2 < t then 1 else 0 := fun j t => by
     rw [workDone_schedOfSlots]; unfold lr07BreakSrptSlots; by_cases h01 : j.1 < 2
-    · simp only [h01, ↓reduceIte]; rw [show ({0, 1, 2, 3} : Finset ℕ).filter (· < t) = range (min t 4) by
-        ext x; simp only [mem_filter, mem_insert, mem_singleton, mem_range]; omega, card_range]
+    · simp only [h01, ↓reduceIte]; rw [show ({0, 1, 2, 3} : Finset ℕ) = Ico 0 4 by decide,
+        Ico_filter_lt_card_sub]; split_ifs <;> omega
     · by_cases h2 : j.1 = 2
       · simp only [h2, show ¬ (2 < 2) by decide, ↓reduceIte]
-        have hico : ∀ a b, ((Ico a b).filter (· < t)).card = min t b - a := fun a b => by
-          rw [show (Ico a b).filter (· < t) = Ico a (min t b) by
-            ext x; simp only [mem_filter, mem_Ico]; omega, Nat.card_Ico]
         rw [show ({4, 5, 6 + k, 7 + k} : Finset ℕ) = Ico 4 6 ∪ Ico (6 + k) (8 + k) by
           ext x; simp only [mem_insert, mem_singleton, mem_union, mem_Ico]; omega, filter_union,
           card_union_of_disjoint (disjoint_filter_filter (disjoint_left.mpr fun x h1 h2 => by
-            rw [mem_Ico] at h1 h2; omega)), hico 4 6, hico (6 + k) (8 + k)]; split_ifs <;> omega
+            rw [mem_Ico] at h1 h2; omega)), Ico_filter_lt_card, Ico_filter_lt_card]; split_ifs <;> omega
       · simp only [h01, h2, ↓reduceIte, filter_singleton]; split_ifs <;> simp
   have hu_only2 : ∀ t, ((4 ≤ t ∧ t < 6) ∨ (6 + k ≤ t ∧ t < 8 + k)) →
       unfinishedAt (lr07BreakJobs k) (lr07BreakSrpt k) t = {⟨2, by omega⟩} := fun t ht => by
@@ -762,8 +702,7 @@ theorem lr07_m2_srpt_break (k : ℕ) : IsSRPTSched 2 (lr07BreakJobs k) (lr07Brea
         by_cases hl2 : l.1 < 2
         · omega
         · by_cases hl2e : l.1 = 2
-          · simp only [hl2e, show ¬ (2 < 2) by decide, show 2 < 3 by decide, ↓reduceIte] at hl_rem ⊢
-            split_ifs <;> omega
+          · simp only [hl2e, show ¬(2 < 2) by decide, show 2 < 3 by decide, ↓reduceIte] at hl_rem ⊢; split_ifs <;> omega
           · simp only [show ¬ l.1 < 3 by omega, ↓reduceIte] at hl_rel; omega
       · by_cases ht6 : t < 6
         · have hl2 : l = ⟨2, by omega⟩ := mem_singleton.mp (hu_only2 t (Or.inl ⟨by omega, ht6⟩) ▸ hl)
@@ -792,17 +731,14 @@ theorem lr07_m2_srpt_break (k : ℕ) : IsSRPTSched 2 (lr07BreakJobs k) (lr07Brea
             (by omega) (hsubH j)
             (fun u hu => by simp only [lr07BreakSrptSlots, h01, h2, ↓reduceIte, mem_singleton] at hu; omega)
             (by simp [lr07BreakSrptSlots, h01, h2])]; simp [lr07BreakJobs, h01, h2, show ¬ j.1 < 3 by omega]
-    calc ∑ j : Fin (3 + 2 * k), (completionTime (lr07BreakSrpt k) (8 + k) j - (lr07BreakJobs k j).release)
-        = ∑ i ∈ range (3 + 2 * k), (if i < 2 then 4 else if i = 2 then 8 + k else 1) := by
-          rw [← Fin.sum_univ_eq_sum_range _ (3 + 2 * k)]; exact sum_congr rfl fun j _ => hflow_j j
-      _ = 16 + 3 * k := by
-          rw [sum_range_add]
-          have h1 : ∑ i ∈ range 3, (if i < 2 then 4 else if i = 2 then 8 + k else 1) = 16 + k := by
-            simp [sum_range_succ]; omega
-          have h2 : ∑ i ∈ range (2 * k), (if 3 + i < 2 then 4 else if 3 + i = 2 then 8 + k else 1) = 2 * k :=
-            calc _ = ∑ _i ∈ range (2 * k), 1 := sum_congr rfl fun _ _ => by split_ifs <;> omega
-              _ = 2 * k := by simp
-          omega
+    rw [sum_congr rfl fun j _ => hflow_j j,
+      Fin.sum_univ_eq_sum_range (fun i => if i < 2 then 4 else if i = 2 then 8 + k else 1) (3 + 2 * k), sum_range_add]
+    have h1 : ∑ i ∈ range 3, (if i < 2 then 4 else if i = 2 then 8 + k else 1) = 16 + k := by
+      simp [sum_range_succ]; omega
+    have h2 : ∑ i ∈ range (2 * k), (if 3 + i < 2 then 4 else if 3 + i = 2 then 8 + k else 1) = 2 * k := by
+      rw [sum_congr rfl fun i _ => show (if 3 + i < 2 then 4 else if 3 + i = 2 then 8 + k else 1) = 1 by
+        split_ifs <;> omega, sum_const, card_range, smul_eq_mul, mul_one]
+    omega
   exact ⟨hsrpt, hflow_srpt, (lr07BreakOpt_valid_and_flow k).1, (lr07BreakOpt_valid_and_flow k).2⟩
 
 /-! ### Section 2B: Leonardi–Raz '07 Tight `Θ(log(min(n/m, P)))` Cascade (`1.559 → 1.821 → 2.075 → >7/2`) -/
@@ -821,7 +757,6 @@ def lr07DrainEnd : ℕ → ℕ
   | r + 2 => lr07DrainEnd r + lr07DrainStep (r + 2)
 /-- Exact post-tail start offset of the `r`-th leftover job during the drain phase. -/
 def lr07DrainStart (r : ℕ) : ℕ := if r < 2 then 0 else lr07DrainEnd (r - 2)
-
 /-- Simultaneous monotonicity and `SRPT` non-preemption invariant of `lr07DrainEnd`. -/
 theorem lr07DrainEnd_inv (r : ℕ) :
     lr07DrainEnd r < lr07DrainEnd (r + 1) ∧
@@ -832,36 +767,31 @@ theorem lr07DrainEnd_inv (r : ℕ) :
     have hstep : lr07DrainEnd (r + 2) = lr07DrainEnd r + lr07DrainStep (r + 2) := rfl
     have hpow : lr07DrainStep (r + 2) < lr07DrainStep (r + 3) := by
       unfold lr07DrainStep; simp only [show r + 2 ≠ 0 by omega, show r + 3 ≠ 0 by omega, ↓reduceIte]
-      have hpos : 0 < 3 ^ (r + 1) := by positivity
-      have hmul : 3 ^ (r + 2) = 3 * 3 ^ (r + 1) := by rw [pow_succ, mul_comm]
+      have hpos : 0 < 3 ^ (r + 1) := pow3_pos (r + 1)
+      have hmul : 3 ^ (r + 2) = 3 * 3 ^ (r + 1) := pow3_succ_mul (r + 1)
       rw [show r + 2 - 1 = r + 1 by omega, show r + 3 - 1 = r + 2 by omega, hmul]; omega
     change lr07DrainEnd (r + 1) < lr07DrainEnd (r + 2) ∧
       lr07DrainEnd (r + 2) - lr07DrainEnd (r + 1) < lr07DrainStep (r + 3)
     omega
-
 /-- `lr07DrainEnd` is strictly increasing. -/
 theorem lr07DrainEnd_strictMono : StrictMono lr07DrainEnd := strictMono_nat_of_lt_succ fun r => (lr07DrainEnd_inv r).1
-
 /-- Relation between `lr07DrainStart`, `lr07DrainStep`, and `lr07DrainEnd`. -/
 theorem lr07DrainStart_add_step (r : ℕ) : lr07DrainStart r + lr07DrainStep r = lr07DrainEnd r := by
   match r with
   | 0 => rfl
   | 1 => rfl
   | r + 2 => simp [lr07DrainStart, lr07DrainEnd]
-
 /-- Stage start recurrence: `lr07StageStart k (i + 1) = lr07StageStart k i + 6 * 3^(k - 1 - i)`. -/
 theorem lr07StageStart_succ {k i : ℕ} (hi : i < k) :
     lr07StageStart k (i + 1) = lr07StageStart k i + 6 * 3 ^ (k - 1 - i) := by
   unfold lr07StageStart; have hpow : 3 ^ (k - i) = 3 * 3 ^ (k - 1 - i) := by
-    rw [show k - i = (k - 1 - i) + 1 by omega, pow_succ, mul_comm]
-  have hle1 : 3 ^ (k - i) ≤ 3 ^ k := Nat.pow_le_pow_right (by decide) (by omega)
-  have hle2 : 3 ^ (k - 1 - i) ≤ 3 ^ k := Nat.pow_le_pow_right (by decide) (by omega)
+    rw [show k - i = (k - 1 - i) + 1 by omega, pow3_succ_mul]
+  have hle1 : 3 ^ (k - i) ≤ 3 ^ k := pow3_le (by omega); have hle2 : 3 ^ (k - 1 - i) ≤ 3 ^ k := pow3_le (by omega)
   rw [show k - (i + 1) = k - 1 - i by omega]; omega
-
 /-- Monotonicity of `lr07StageStart k` in stage index `i ≤ k`. -/
 theorem lr07StageStart_mono (k : ℕ) {i₁ i₂ : ℕ} (h12 : i₁ ≤ i₂) (h2k : i₂ ≤ k) :
     lr07StageStart k i₁ ≤ lr07StageStart k i₂ := by
-  unfold lr07StageStart; have hle : 3 ^ (k - i₂) ≤ 3 ^ (k - i₁) := Nat.pow_le_pow_right (by decide) (by omega); omega
+  unfold lr07StageStart; have hle : 3 ^ (k - i₂) ≤ 3 ^ (k - i₁) := pow3_le (by omega); omega
 /-- Uniqueness of the stage interval `[t_a, t_{a + 1})` containing a tick `t`. -/
 private theorem lr07_stage_eq_of_mem {k a b t : ℕ} (ha : a < k) (hb : b < k)
     (ha1 : lr07StageStart k a ≤ t) (ha2 : t < lr07StageStart k (a + 1))
@@ -869,7 +799,6 @@ private theorem lr07_stage_eq_of_mem {k a b t : ℕ} (ha : a < k) (hb : b < k)
   by_contra hne; rcases lt_or_gt_of_ne hne with h1 | h2
   · have := lr07StageStart_mono k (show a + 1 ≤ b by omega) (by omega); omega
   · have := lr07StageStart_mono k (show b + 1 ≤ a by omega) (by omega); omega
-
 /-- Exact stage localization: every slot `u < lr07StageStart k k` lies in `[t_i, t_{i + 1})` for
 a unique `i < k`. -/
 theorem exists_unique_lr07_stage {k u : ℕ} (hu : u < lr07StageStart k k) :
@@ -888,13 +817,11 @@ def lr07CascadeHorizon (k : ℕ) : ℕ := lr07StageStart k k + lr07TailLen k + i
 def lr07CascadeJobs (k : ℕ) (j : Fin (lr07CascadeNumJobs k)) : FlowJob :=
   if j.1 < 3 * k then ⟨lr07StageStart k (j.1 / 3), lr07StageSize k (j.1 / 3)⟩
   else ⟨lr07StageStart k k + (j.1 - 3 * k) / 2, 1⟩
-
 /-- Every job in `lr07CascadeJobs k` has strictly positive processing time. -/
 theorem lr07CascadeJobs_pos (k : ℕ) (j : Fin (lr07CascadeNumJobs k)) : 0 < (lr07CascadeJobs k j).proc := by
   unfold lr07CascadeJobs lr07StageSize; by_cases hj : j.1 < 3 * k
-  · simp only [hj, ↓reduceIte]; have : 0 < 3 ^ (k - 1 - j.1 / 3) := (by positivity); omega
-  · simp only [hj, ↓reduceIte]; decide
-
+  · simp only [hj, ↓reduceIte]; exact Nat.mul_pos (by decide) (pow3_pos _)
+  · simp only [hj, ↓reduceIte]; exact Nat.zero_lt_one
 /-- Per-job slot assignment for the optimal `m = 2` schedule on `lr07CascadeJobs k`. -/
 def lr07CascadeOptSlots (k : ℕ) (j : Fin (lr07CascadeNumJobs k)) : Finset ℕ :=
   if j.1 < 3 * k then
@@ -904,7 +831,6 @@ def lr07CascadeOptSlots (k : ℕ) (j : Fin (lr07CascadeNumJobs k)) : Finset ℕ 
   else {lr07StageStart k k + (j.1 - 3 * k) / 2}
 /-- Optimal `m = 2` schedule on `lr07CascadeJobs k`. -/
 abbrev lr07CascadeOpt (k : ℕ) : PMSched (lr07CascadeNumJobs k) := schedOfSlots (lr07CascadeOptSlots k)
-
 /-- Per-job slot assignment for the `SRPT` schedule on `lr07CascadeJobs k`. -/
 def lr07CascadeSrptSlots (k : ℕ) (j : Fin (lr07CascadeNumJobs k)) : Finset ℕ :=
   if j.1 < 3 * k then
@@ -920,7 +846,6 @@ abbrev lr07CascadeSrpt (k : ℕ) : PMSched (lr07CascadeNumJobs k) := schedOfSlot
 /-- Exact closed-form total flow time of `lr07CascadeSrpt k`. -/
 def lr07CascadeSrptFlow (k : ℕ) : ℕ := 4 * (3 ^ k - 1) + 8 * 3 ^ k +
   ∑ j ∈ range k, (lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - j) - lr07StageStart k j)
-
 /-- Geometric sum helper: `∑ i ∈ range k, 2 * 3^(k - 1 - i) = 3^k - 1`. -/
 theorem sum_two_mul_three_pow_rev (k : ℕ) : ∑ i ∈ range k, 2 * 3 ^ (k - 1 - i) = 3 ^ k - 1 := by
   induction k with
@@ -928,8 +853,8 @@ theorem sum_two_mul_three_pow_rev (k : ℕ) : ∑ i ∈ range k, 2 * 3 ^ (k - 1 
   | succ k ih =>
     rw [sum_range_succ]; have hshift : ∑ i ∈ range k, 2 * 3 ^ (k + 1 - 1 - i) =
         3 * ∑ i ∈ range k, 2 * 3 ^ (k - 1 - i) := by
-      rw [mul_sum]; refine sum_congr rfl fun i hi => ?_
-      have hilt := mem_range.mp hi; rw [show k + 1 - 1 - i = (k - 1 - i) + 1 by omega, pow_succ]; ring
+      rw [mul_sum]; refine sum_congr rfl fun i hi => ?_; have hilt := mem_range.mp hi
+      rw [show k + 1 - 1 - i = (k - 1 - i) + 1 by omega, pow3_succ_mul, Nat.mul_left_comm]
     rw [hshift, ih, show k + 1 - 1 - k = 0 by omega, pow_zero, pow_succ]
     have h1 : 1 ≤ 3 ^ k := Nat.one_le_pow k 3 (by decide); omega
 /-- Grouping helper for 3-job-per-stage sums over `range (3 * m)`. -/
@@ -938,25 +863,27 @@ private theorem sum_range_three_mul (f : ℕ → ℕ) (m : ℕ) :
   induction m with
   | zero => simp
   | succ m ihm =>
-    rw [show 3 * (m + 1) = 3 * m + 3 by ring, sum_range_succ, sum_range_succ, sum_range_succ, ihm, sum_range_succ]
-    ring
-
+    rw [show 3 * (m + 1) = 3 * m + 3 by rw [Nat.mul_add, Nat.mul_one],
+      sum_range_succ, sum_range_succ, sum_range_succ, ihm, sum_range_succ]
+    simp only [Nat.add_assoc]
+private theorem lr07CascadeOptSlots_stage {k : ℕ} {j : Fin (lr07CascadeNumJobs k)} {u : ℕ}
+    (hj : j.1 < 3 * k) (hu : u ∈ lr07CascadeOptSlots k j) :
+    lr07StageStart k (j.1 / 3) ≤ u ∧ u < lr07StageStart k (j.1 / 3 + 1) := by
+  unfold lr07CascadeOptSlots at hu; simp only [hj, ↓reduceIte] at hu
+  have := lr07StageStart_succ (show j.1 / 3 < k by omega); split_ifs at hu
+  · rw [mem_Ico] at hu; omega
+  · rcases mem_union.mp hu with h1 | h2 <;> (rw [mem_Ico] at *; omega)
+  · rw [mem_Ico] at hu; omega
 /-- Exact validity and total flow time `16 * 3^k - 8` of `lr07CascadeOpt k` for all `k ≥ 1`. -/
 theorem lr07CascadeOpt_valid_and_flow {k : ℕ} (hk : 1 ≤ k) :
     ValidPMSched 2 (lr07CascadeJobs k) (lr07CascadeOpt k) (lr07CascadeHorizon k) ∧
     totalFlowTime (lr07CascadeJobs k) (lr07CascadeOpt k) (lr07CascadeHorizon k) = 16 * 3 ^ k - 8 := by
   have _ := hk
-  have hopt_slot : ∀ (j : Fin (lr07CascadeNumJobs k)) (u : ℕ), j.1 < 3 * k → u ∈ lr07CascadeOptSlots k j →
-      lr07StageStart k (j.1 / 3) ≤ u ∧ u < lr07StageStart k (j.1 / 3 + 1) := fun j u hj hu => by
-    unfold lr07CascadeOptSlots at hu; simp only [hj, ↓reduceIte] at hu
-    have := lr07StageStart_succ (show j.1 / 3 < k by omega); split_ifs at hu
-    · rw [mem_Ico] at hu; omega
-    · rcases mem_union.mp hu with h1 | h2 <;> (rw [mem_Ico] at *; omega)
-    · rw [mem_Ico] at hu; omega
   have hsubH : ∀ j : Fin (lr07CascadeNumJobs k), lr07CascadeOptSlots k j ⊆ range (lr07CascadeHorizon k) :=
     fun j u hu => by
       rw [mem_range]; unfold lr07CascadeHorizon; by_cases hj : j.1 < 3 * k
-      · have := hopt_slot j u hj hu; have := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl; omega
+      · have := lr07CascadeOptSlots_stage hj hu
+        have := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl; omega
       · unfold lr07CascadeOptSlots at hu; simp only [hj, ↓reduceIte, mem_singleton] at hu
         have hjlt := j.2; unfold lr07CascadeNumJobs at hjlt; omega
   have hv : ValidPMSched 2 (lr07CascadeJobs k) (lr07CascadeOpt k) (lr07CascadeHorizon k) := by
@@ -969,49 +896,46 @@ theorem lr07CascadeOpt_valid_and_flow {k : ℕ} (hk : 1 ≤ k) :
       · obtain ⟨i, hi, hge, hlt⟩ := exists_unique_lr07_stage ht1
         have hmem_stage : ∀ j ∈ lr07CascadeOpt k t, j.1 < 3 * k ∧ j.1 / 3 = i := fun j hj => by
           have hm := (mem_schedOfSlots _ _ _).mp hj; by_cases hj3 : j.1 < 3 * k
-          · have hb := hopt_slot j t hj3 hm; exact ⟨hj3, lr07_stage_eq_of_mem (by omega) hi hb.1 hb.2 hge hlt⟩
+          · have hb := lr07CascadeOptSlots_stage hj3 hm
+            exact ⟨hj3, lr07_stage_eq_of_mem (by omega) hi hb.1 hb.2 hge hlt⟩
           · unfold lr07CascadeOptSlots at hm; simp only [hj3, ↓reduceIte, mem_singleton] at hm; omega
+        have hslot : ∀ {a b : Fin (lr07CascadeNumJobs k)},
+            (∀ j : Fin (lr07CascadeNumJobs k), j.1 < 3 * k → j.1 / 3 = i →
+              t ∈ lr07CascadeOptSlots k j → j.1 = a.1 ∨ j.1 = b.1) →
+            (lr07CascadeOpt k t).card ≤ 2 := fun {a b} hp => hle2 a b fun j hj => by
+          obtain ⟨hj3, heqi⟩ := hmem_stage j hj
+          rcases hp j hj3 heqi ((mem_schedOfSlots _ _ _).mp hj) with h | h <;> simp [Fin.ext_iff, h]
         by_cases h1 : t < lr07StageStart k i + 2 * 3 ^ (k - 1 - i)
-        · exact hle2 ⟨3 * i, by unfold lr07CascadeNumJobs; omega⟩
-            ⟨3 * i + 1, by unfold lr07CascadeNumJobs; omega⟩ fun j hj => by
-            obtain ⟨hj3, heqi⟩ := hmem_stage j hj; have hm := (mem_schedOfSlots _ _ _).mp hj
-            unfold lr07CascadeOptSlots at hm; simp only [hj3, ↓reduceIte, heqi] at hm
-            simp only [Fin.ext_iff]; split_ifs at hm
-            · omega
-            · omega
-            · rw [mem_Ico] at hm; omega
+        · exact hslot (a := ⟨3 * i, by unfold lr07CascadeNumJobs; omega⟩)
+            (b := ⟨3 * i + 1, by unfold lr07CascadeNumJobs; omega⟩) fun j hj3 heqi hm => by
+            dsimp only; unfold lr07CascadeOptSlots at hm; simp only [hj3, ↓reduceIte, heqi] at hm
+            split_ifs at hm <;> [omega; omega; (rw [mem_Ico] at hm; omega)]
         · by_cases h2 : t < lr07StageStart k i + 4 * 3 ^ (k - 1 - i)
-          · exact hle2 ⟨3 * i, by unfold lr07CascadeNumJobs; omega⟩
-              ⟨3 * i + 2, by unfold lr07CascadeNumJobs; omega⟩ fun j hj => by
-              obtain ⟨hj3, heqi⟩ := hmem_stage j hj; have hm := (mem_schedOfSlots _ _ _).mp hj
-              unfold lr07CascadeOptSlots at hm; simp only [hj3, ↓reduceIte, heqi] at hm
-              simp only [Fin.ext_iff]; split_ifs at hm
-              · omega
-              · rcases mem_union.mp hm with ha | hb <;> (rw [mem_Ico] at *; omega)
-              · omega
-          · exact hle2 ⟨3 * i + 1, by unfold lr07CascadeNumJobs; omega⟩
-              ⟨3 * i + 2, by unfold lr07CascadeNumJobs; omega⟩ fun j hj => by
-              obtain ⟨hj3, heqi⟩ := hmem_stage j hj; have hm := (mem_schedOfSlots _ _ _).mp hj
-              unfold lr07CascadeOptSlots at hm; simp only [hj3, ↓reduceIte, heqi] at hm
-              simp only [Fin.ext_iff]; split_ifs at hm
-              · rw [mem_Ico] at hm; omega
-              · omega
-              · omega
+          · exact hslot (a := ⟨3 * i, by unfold lr07CascadeNumJobs; omega⟩)
+              (b := ⟨3 * i + 2, by unfold lr07CascadeNumJobs; omega⟩) fun j hj3 heqi hm => by
+              dsimp only; unfold lr07CascadeOptSlots at hm; simp only [hj3, ↓reduceIte, heqi] at hm
+              split_ifs at hm <;> [omega; (rcases mem_union.mp hm with ha | hb <;> (rw [mem_Ico] at *; omega)); omega]
+          · exact hslot (a := ⟨3 * i + 1, by unfold lr07CascadeNumJobs; omega⟩)
+              (b := ⟨3 * i + 2, by unfold lr07CascadeNumJobs; omega⟩) fun j hj3 heqi hm => by
+              dsimp only; unfold lr07CascadeOptSlots at hm; simp only [hj3, ↓reduceIte, heqi] at hm
+              split_ifs at hm <;> [(rw [mem_Ico] at hm; omega); omega; omega]
       · by_cases ht2 : t < lr07StageStart k k + lr07TailLen k
         · let u := t - lr07StageStart k k; exact hle2 ⟨3 * k + 2 * u, by unfold lr07CascadeNumJobs; omega⟩
             ⟨3 * k + 2 * u + 1, by unfold lr07CascadeNumJobs; omega⟩ fun j hj => by
             have hm := (mem_schedOfSlots _ _ _).mp hj; by_cases hj3 : j.1 < 3 * k
-            · have := hopt_slot j t hj3 hm; have := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl; omega
+            · have := lr07CascadeOptSlots_stage hj3 hm
+              have := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl; omega
             · unfold lr07CascadeOptSlots at hm; simp only [hj3, ↓reduceIte, mem_singleton] at hm
               simp only [Fin.ext_iff, u]; omega
         · have hemp : lr07CascadeOpt k t = ∅ := eq_empty_iff_forall_notMem.mpr fun j hj => by
             have hm := (mem_schedOfSlots _ _ _).mp hj; by_cases hj3 : j.1 < 3 * k
-            · have := hopt_slot j t hj3 hm; have := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl; omega
+            · have := lr07CascadeOptSlots_stage hj3 hm
+              have := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl; omega
             · unfold lr07CascadeOptSlots at hm; simp only [hj3, ↓reduceIte, mem_singleton] at hm
               have hjlt := j.2; unfold lr07CascadeNumJobs at hjlt; omega
           simp [hemp]
     · intro t j hj; have hm := (mem_schedOfSlots _ _ _).mp hj; unfold lr07CascadeJobs; by_cases hj3 : j.1 < 3 * k
-      · simp only [hj3, ↓reduceIte]; exact (hopt_slot j t hj3 hm).1
+      · simp only [hj3, ↓reduceIte]; exact (lr07CascadeOptSlots_stage hj3 hm).1
       · unfold lr07CascadeOptSlots at hm; simp only [hj3, ↓reduceIte, mem_singleton] at hm ⊢; omega
     · rw [schedOfSlots_filter_range _ _ _ (hsubH j)]; unfold lr07CascadeOptSlots lr07CascadeJobs lr07StageSize
       by_cases hj3 : j.1 < 3 * k
@@ -1026,7 +950,7 @@ theorem lr07CascadeOpt_valid_and_flow {k : ℕ} (hk : 1 ≤ k) :
       if j.1 < 3 * k then if j.1 % 3 = 0 then 4 * 3 ^ (k - 1 - j.1 / 3) else 6 * 3 ^ (k - 1 - j.1 / 3)
       else 1 := fun j => by
     by_cases hj3 : j.1 < 3 * k
-    · simp only [hj3, ↓reduceIte]; have hpow : 0 < 3 ^ (k - 1 - j.1 / 3) := (by positivity)
+    · simp only [hj3, ↓reduceIte]; have hpow : 0 < 3 ^ (k - 1 - j.1 / 3) := pow3_pos _
       by_cases hm0 : j.1 % 3 = 0
       · simp only [hm0, ↓reduceIte]
         rw [completionTime_schedOfSlots_eq (lr07CascadeOptSlots k) (lr07CascadeHorizon k) j
@@ -1047,27 +971,30 @@ theorem lr07CascadeOpt_valid_and_flow {k : ℕ} (hk : 1 ≤ k) :
         (lr07StageStart k k + (j.1 - 3 * k) / 2 + 1) (by omega) (hsubH j)
         (fun u hu => by simp only [lr07CascadeOptSlots, hj3, ↓reduceIte, mem_singleton] at hu; omega)
         (by simp [lr07CascadeOptSlots, hj3])]; simp [lr07CascadeJobs, hj3]
-  calc ∑ j : Fin (lr07CascadeNumJobs k),
-        (completionTime (lr07CascadeOpt k) (lr07CascadeHorizon k) j - (lr07CascadeJobs k j).release)
-      = ∑ x ∈ range (3 * k + 2 * lr07TailLen k), (if x < 3 * k then
-            if x % 3 = 0 then 4 * 3 ^ (k - 1 - x / 3) else 6 * 3 ^ (k - 1 - x / 3) else 1) := by
-        change ∑ j : Fin (3 * k + 2 * lr07TailLen k), _ = _
-        rw [← Fin.sum_univ_eq_sum_range _ (3 * k + 2 * lr07TailLen k)]; exact sum_congr rfl fun j _ => hflow_j j
-    _ = (∑ x ∈ range (3 * k), (if x % 3 = 0 then 4 * 3 ^ (k - 1 - x / 3) else 6 * 3 ^ (k - 1 - x / 3))) +
-        2 * lr07TailLen k := by
-        rw [sum_range_add]; congr 1
-        · exact sum_congr rfl fun x hx => by simp [mem_range.mp hx]
-        · calc _ = ∑ _x ∈ range (2 * lr07TailLen k), 1 := sum_congr rfl fun _ _ => by split_ifs <;> omega
-            _ = 2 * lr07TailLen k := by simp
-    _ = (∑ i ∈ range k, 8 * (2 * 3 ^ (k - 1 - i))) + 2 * lr07TailLen k := by
-        congr 1; rw [sum_range_three_mul]; exact sum_congr rfl fun i _ => by
-          have h0 : (3 * i) % 3 = 0 ∧ (3 * i) / 3 = i := ⟨by omega, by omega⟩
-          have h1 : (3 * i + 1) % 3 ≠ 0 ∧ (3 * i + 1) / 3 = i := ⟨by omega, by omega⟩
-          have h2 : (3 * i + 2) % 3 ≠ 0 ∧ (3 * i + 2) / 3 = i := ⟨by omega, by omega⟩
-          simp only [h0.1, h0.2, h1.1, h1.2, h2.1, h2.2, ↓reduceIte]; ring
-    _ = 16 * 3 ^ k - 8 := by
-        rw [← mul_sum, sum_two_mul_three_pow_rev k]; unfold lr07TailLen
-        have h1 : 1 ≤ 3 ^ k := Nat.one_le_pow k 3 (by decide); omega
+  rw [sum_congr rfl fun j _ => hflow_j j]
+  change ∑ j : Fin (3 * k + 2 * lr07TailLen k), _ = _
+  rw [Fin.sum_univ_eq_sum_range (fun x => if x < 3 * k then
+    if x % 3 = 0 then 4 * 3 ^ (k - 1 - x / 3) else 6 * 3 ^ (k - 1 - x / 3) else 1) (3 * k + 2 * lr07TailLen k),
+    sum_range_add]
+  have htail : ∑ x ∈ range (2 * lr07TailLen k),
+      (if 3 * k + x < 3 * k then if (3 * k + x) % 3 = 0 then 4 * 3 ^ (k - 1 - (3 * k + x) / 3)
+        else 6 * 3 ^ (k - 1 - (3 * k + x) / 3) else 1) = 2 * lr07TailLen k := by
+    rw [sum_congr rfl fun x _ => show (if 3 * k + x < 3 * k then if (3 * k + x) % 3 = 0 then
+        4 * 3 ^ (k - 1 - (3 * k + x) / 3) else 6 * 3 ^ (k - 1 - (3 * k + x) / 3) else 1) = 1 by
+      split_ifs <;> omega, sum_const, card_range, smul_eq_mul, mul_one]
+  have hmain : ∑ x ∈ range (3 * k), (if x < 3 * k then if x % 3 = 0 then 4 * 3 ^ (k - 1 - x / 3)
+      else 6 * 3 ^ (k - 1 - x / 3) else 1) = 8 * (2 * ∑ i ∈ range k, 3 ^ (k - 1 - i)) := by
+    rw [sum_congr rfl fun x hx => show (if x < 3 * k then if x % 3 = 0 then 4 * 3 ^ (k - 1 - x / 3)
+        else 6 * 3 ^ (k - 1 - x / 3) else 1) =
+        if x % 3 = 0 then 4 * 3 ^ (k - 1 - x / 3) else 6 * 3 ^ (k - 1 - x / 3) by simp [mem_range.mp hx],
+      sum_range_three_mul, mul_sum, mul_sum]
+    exact sum_congr rfl fun i _ => by
+      have h0 : (3 * i) % 3 = 0 ∧ (3 * i) / 3 = i := ⟨by omega, by omega⟩
+      have h1 : (3 * i + 1) % 3 ≠ 0 ∧ (3 * i + 1) / 3 = i := ⟨by omega, by omega⟩
+      have h2 : (3 * i + 2) % 3 ≠ 0 ∧ (3 * i + 2) / 3 = i := ⟨by omega, by omega⟩
+      simp only [h0.1, h0.2, h1.1, h1.2, h2.1, h2.2, ↓reduceIte]; omega
+  rw [htail, hmain, mul_sum, sum_two_mul_three_pow_rev k]; unfold lr07TailLen
+  have h1 : 1 ≤ 3 ^ k := Nat.one_le_pow k 3 (by decide); omega
 /-- Exact characterization of the running job set `lr07CascadeSrpt k t` in each of the three
 phases (stages, tail, and alternating drain). -/
 private theorem lr07CascadeSrpt_phase_spec {k : ℕ} (hk : 1 ≤ k) :
@@ -1129,8 +1056,7 @@ private theorem lr07CascadeSrpt_phase_spec {k : ℕ} (hk : 1 ≤ k) :
           simp only [show 3 * (i - 1) + 2 < 3 * k by omega, show ¬ (3 * (i - 1) + 2) % 3 < 2 by omega,
             ↓reduceIte, show (3 * (i - 1) + 2) / 3 = i - 1 by omega, show i - 1 + 1 < k by omega,
             show i - 1 + 2 = i + 1 by omega]
-          rw [show i - 1 + 1 = i by omega]
-          exact mem_union_left _ (mem_union_right _ (mem_Ico.mpr ⟨by omega, hlt⟩))
+          rw [show i - 1 + 1 = i by omega]; exact mem_union_left _ (mem_union_right _ (mem_Ico.mpr ⟨by omega, hlt⟩))
   · intro t hge hlt; ext j; rw [mem_schedOfSlots]; unfold lr07CascadeSrptSlots
     simp only [mem_insert, mem_singleton, Fin.ext_iff]; by_cases hj3 : j.1 < 3 * k
     · simp only [hj3, ↓reduceIte]; have hnext' := lr07StageStart_succ (show j.1 / 3 < k by omega)
@@ -1149,14 +1075,11 @@ private theorem lr07CascadeSrpt_phase_spec {k : ℕ} (hk : 1 ≤ k) :
       have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl; split_ifs with hm2 hi1
       · rw [mem_Ico]; unfold lr07StageSize; omega
       · have hle_k2 := lr07StageStart_mono k (show j.1 / 3 + 2 ≤ k by omega) le_rfl
-        simp only [mem_union, mem_Ico]; refine ⟨?_, fun ⟨_, _, h1, h2⟩ => Or.inr ⟨h1, h2⟩⟩; rintro ((h1 | h2) | h3)
-        · omega
-        · omega
-        · exact ⟨trivial, by omega, h3.1, h3.2⟩
+        simp only [mem_union, mem_Ico]; refine ⟨?_, fun ⟨_, _, h1, h2⟩ => Or.inr ⟨h1, h2⟩⟩
+        rintro ((h1 | h2) | h3) <;> [omega; omega; exact ⟨trivial, by omega, h3.1, h3.2⟩]
       · have hr0 : k - 1 - j.1 / 3 = 0 := (by omega); rw [hr0]; simp only [mem_union, mem_Ico]
-        refine ⟨?_, fun ⟨_, _, h1, h2⟩ => Or.inr ⟨h1, h2⟩⟩; rintro (h1 | h2)
-        · omega
-        · exact ⟨trivial, by omega, h2.1, h2.2⟩
+        refine ⟨?_, fun ⟨_, _, h1, h2⟩ => Or.inr ⟨h1, h2⟩⟩; rintro (h1 | h2) <;>
+          [omega; exact ⟨trivial, by omega, h2.1, h2.2⟩]
     · simp only [hj3, ↓reduceIte, mem_singleton, false_and, iff_false]
       have hjlt := j.2; unfold lr07CascadeNumJobs at hjlt; omega
 /-- Closed-form stage-job work done under `lr07CascadeSrpt k` at time `t`. -/
@@ -1181,387 +1104,436 @@ private abbrev lr07SrptRemStage (k i s t : ℕ) : ℕ :=
     if t ≤ lr07StageStart k s + lr07StageSize k s then 2 * 3 ^ (k - s)
     else 2 * 3 ^ (k - s) - (t - (lr07StageStart k s + lr07StageSize k s))
   else 4 * 3 ^ (k - 2 - i)
-/-- Helper bundle for `lr07CascadeSrpt`: slot-horizon containment, stage work done, remaining time
-for leftover jobs, drain unfinishedness, and `ValidPMSched 2` validity. -/
-private theorem lr07CascadeSrpt_valid_and_aux {k : ℕ} (hk : 1 ≤ k) :
-    (∀ j : Fin (lr07CascadeNumJobs k), lr07CascadeSrptSlots k j ⊆ range (lr07CascadeHorizon k)) ∧
-    (∀ (j : Fin (lr07CascadeNumJobs k)) (t : ℕ), j.1 < 3 * k →
-      workDone (lr07CascadeSrpt k) j t = lr07SrptWork k j.1 t) ∧
-    (∀ (j : Fin (lr07CascadeNumJobs k)) (t : ℕ), j.1 < 3 * k → j.1 % 3 = 2 →
-      let i := j.1 / 3; let base := lr07StageStart k k + lr07TailLen k; let r := k - 1 - i
-      (∀ s < k, lr07StageStart k s ≤ t → t < lr07StageStart k (s + 1) → i ≤ s →
-        remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t = lr07SrptRemStage k i s t) ∧
-      (base ≤ t → remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t =
-        if t ≤ base + lr07DrainStart r then lr07DrainStep r else base + lr07DrainEnd r - t)) ∧
-    (∀ t, lr07StageStart k k + lr07TailLen k ≤ t → ∀ j, 0 < remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t →
-      j.1 < 3 * k ∧ j.1 % 3 = 2 ∧ t < lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - j.1 / 3)) ∧
+private theorem lr07DrainStep_pos (r : ℕ) : 0 < lr07DrainStep r := by
+  unfold lr07DrainStep; split_ifs <;> [exact Nat.zero_lt_succ 1; exact Nat.mul_pos (by decide) (pow3_pos _)]
+private theorem lr07StageSize_pos (k i : ℕ) : 0 < lr07StageSize k i := Nat.mul_pos (by decide) (pow3_pos _)
+private theorem lr07CascadeSrptSlots_sub {k : ℕ} (hk : 1 ≤ k) (j : Fin (lr07CascadeNumJobs k)) :
+    lr07CascadeSrptSlots k j ⊆ range (lr07CascadeHorizon k) := fun u hu => by
+  have hk0 : k ≠ 0 := by omega
+  rw [mem_range]; unfold lr07CascadeSrptSlots at hu; unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]
+  by_cases hj3 : j.1 < 3 * k
+  · simp only [hj3, ↓reduceIte] at hu; have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
+    have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl
+    have hdle := lr07DrainEnd_strictMono.monotone (show k - 1 - j.1 / 3 ≤ k - 1 by omega)
+    have hd0le := lr07DrainEnd_strictMono.monotone (Nat.zero_le (k - 1)); split_ifs at hu with hm2 hi1
+    · rw [mem_Ico] at hu; unfold lr07StageSize at hu; omega
+    · have hle_k2 := lr07StageStart_mono k (show j.1 / 3 + 2 ≤ k by omega) le_rfl
+      rcases mem_union.mp hu with h12 | h3
+      · rcases mem_union.mp h12 with h1 | h2 <;> (rw [mem_Ico] at *; omega)
+      · rw [mem_Ico] at h3; omega
+    · rcases mem_union.mp hu with h1 | h2 <;> (rw [mem_Ico] at *; omega)
+  · simp only [hj3, ↓reduceIte, mem_singleton] at hu; have hjlt := j.2; unfold lr07CascadeNumJobs at hjlt; omega
+private theorem lr07CascadeSrpt_workDone_stage {k : ℕ} (_hk : 1 ≤ k) (j : Fin (lr07CascadeNumJobs k)) (t : ℕ)
+    (hj3 : j.1 < 3 * k) : workDone (lr07CascadeSrpt k) j t = lr07SrptWork k j.1 t := by
+  dsimp only [lr07SrptWork]; rw [workDone_schedOfSlots]
+  have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
+  unfold lr07CascadeSrptSlots; simp only [hj3, ↓reduceIte]; by_cases hm2 : j.1 % 3 < 2
+  · simp only [hm2, ↓reduceIte]; rw [Ico_filter_lt_card_sub, Nat.add_sub_cancel_left]
+  · simp only [hm2, ↓reduceIte]; by_cases hi1 : j.1 / 3 + 1 < k
+    · simp only [hi1, ↓reduceIte]
+      have hnext2 : lr07StageStart k (j.1 / 3 + 2) =
+          lr07StageStart k (j.1 / 3 + 1) + 6 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := lr07StageStart_succ hi1
+      have hle_k := lr07StageStart_mono k (show j.1 / 3 + 2 ≤ k by omega) le_rfl
+      have hd := lr07DrainStart_add_step (k - 1 - j.1 / 3)
+      rw [filter_union, card_union_of_disjoint (disjoint_filter_filter (disjoint_left.mpr fun x hx1 hx2 => by
+        rw [mem_Ico] at hx2; rcases mem_union.mp hx1 with h1 | h2 <;> (rw [mem_Ico] at *; omega))),
+        filter_union, card_union_of_disjoint (disjoint_filter_filter (disjoint_left.mpr fun x hx1 hx2 => by
+          rw [mem_Ico] at hx1 hx2; unfold lr07StageSize at *; omega)),
+        Ico_filter_lt_card_sub, Ico_filter_lt_card_sub, Ico_filter_lt_card_sub,
+        show lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - j.1 / 3) -
+          (lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - j.1 / 3)) =
+          lr07DrainStep (k - 1 - j.1 / 3) by omega]
+    · simp only [hi1, ↓reduceIte]; have hkeq : j.1 / 3 + 1 = k := by omega
+      have hnextk : lr07StageStart k k = lr07StageStart k (j.1 / 3) + 6 * 3 ^ (k - 1 - j.1 / 3) := by
+        rw [← congrArg (lr07StageStart k) hkeq]; exact hnext
+      rw [filter_union, card_union_of_disjoint (disjoint_filter_filter (disjoint_left.mpr fun x hx1 hx2 => by
+        rw [mem_Ico] at hx1 hx2; omega)), Ico_filter_lt_card_sub, Ico_filter_lt_card_sub,
+        show lr07StageStart k k + lr07TailLen k + lr07DrainEnd 0 -
+          (lr07StageStart k k + lr07TailLen k + lr07DrainStart 0) = lr07DrainStep 0 by
+          simp [lr07DrainStart, lr07DrainEnd, lr07DrainStep]]
+private theorem lr07CascadeSrpt_remTime_stage {k : ℕ} (hk : 1 ≤ k) (j : Fin (lr07CascadeNumJobs k)) (t : ℕ)
+    (hj3 : j.1 < 3 * k) (hjm2 : j.1 % 3 = 2) (s : ℕ) (hs : s < k)
+    (hge : lr07StageStart k s ≤ t) (hlt : t < lr07StageStart k (s + 1)) (his : j.1 / 3 ≤ s) :
+    remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t = lr07SrptRemStage k (j.1 / 3) s t := by
+  dsimp only [lr07SrptRemStage]; have hi : j.1 / 3 < k := by omega
+  have hnext := lr07StageStart_succ hi; have hm2f : ¬ j.1 % 3 < 2 := by omega
+  unfold remTime; rw [lr07CascadeSrpt_workDone_stage hk j t hj3]
+  simp only [lr07CascadeJobs, lr07SrptWork, hj3, hm2f, ↓reduceIte]
+  by_cases his_eq : j.1 / 3 = s
+  · simp only [his_eq, ↓reduceIte]; have hle_k := lr07StageStart_mono k (show s + 1 ≤ k by omega) le_rfl
+    have hnx_s := lr07StageStart_succ hs; unfold lr07StageSize at *
+    by_cases hs1 : s + 1 < k
+    · simp only [hs1, ↓reduceIte]
+      rw [ico_win_zero (a := lr07StageStart k (s + 1) + 4 * 3 ^ (k - 1 - (s + 1))) (by omega),
+        ico_win_zero (a := lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - s)) (by omega)]
+      by_cases ht_mid : t ≤ lr07StageStart k s + 4 * 3 ^ (k - 1 - s)
+      · simp only [ht_mid, ↓reduceIte, Nat.add_zero, Nat.sub_zero]
+      · simp only [ht_mid, ↓reduceIte]; rw [min_eq_left (by rw [hnx_s]; omega)]; omega
+    · simp only [hs1, ↓reduceIte]; have hkeq : s + 1 = k := by omega
+      have hnextk : lr07StageStart k k = lr07StageStart k s + 6 * 3 ^ (k - 1 - s) := hkeq ▸ hnx_s
+      rw [ico_win_zero (a := lr07StageStart k k + lr07TailLen k + lr07DrainStart 0) (by omega)]
+      by_cases ht_mid : t ≤ lr07StageStart k s + 4 * 3 ^ (k - 1 - s)
+      · simp only [ht_mid, ↓reduceIte, Nat.add_zero, Nat.sub_zero]
+      · simp only [ht_mid, ↓reduceIte]; rw [min_eq_left (by rw [hnextk]; omega)]; omega
+  · simp only [his_eq, ↓reduceIte]; have hi1 : j.1 / 3 + 1 < k := by omega
+    have hnx2 : lr07StageStart k (j.1 / 3 + 2) =
+        lr07StageStart k (j.1 / 3 + 1) + 6 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := lr07StageStart_succ hi1
+    have hleb : t ≤ lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - j.1 / 3) := by
+      have := lr07StageStart_mono k (show s + 1 ≤ k by omega) le_rfl; omega
+    simp only [hi1, ↓reduceIte]
+    rw [ico_win_zero (a := lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - j.1 / 3)) hleb]
+    have hpow_i : 3 ^ (k - 1 - j.1 / 3) = 3 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := by
+      rw [show k - 1 - j.1 / 3 = (k - 1 - (j.1 / 3 + 1)) + 1 by omega, pow3_succ_mul]
+    by_cases his1 : j.1 / 3 + 1 = s
+    · simp only [his1, ↓reduceIte]; subst his1; unfold lr07StageSize at *
+      have hlt' : t < lr07StageStart k (j.1 / 3 + 2) := hlt
+      have hpow_eq : 3 ^ (k - (j.1 / 3 + 1)) = 3 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := by
+        rw [show k - (j.1 / 3 + 1) = (k - 1 - (j.1 / 3 + 1)) + 1 by omega, pow3_succ_mul]
+      rw [ico_win_full (by omega)]
+      by_cases ht_mid : t ≤ lr07StageStart k (j.1 / 3 + 1) + 4 * 3 ^ (k - 1 - (j.1 / 3 + 1))
+      · simp only [ht_mid, ↓reduceIte]; rw [hpow_i] at hnext ⊢; rw [hpow_eq]; omega
+      · simp only [ht_mid, ↓reduceIte]; rw [min_eq_left (by rw [hnx2]; omega)]
+        rw [hpow_i] at hnext ⊢; rw [hpow_eq]; omega
+    · simp only [his1, ↓reduceIte]; have hge2 := lr07StageStart_mono k (show j.1 / 3 + 2 ≤ s by omega) (by omega)
+      unfold lr07StageSize at *
+      rw [ico_win_full (by omega), ico_win_full (by omega)]
+      have hpow2 : 3 ^ (k - 1 - (j.1 / 3 + 1)) = 3 ^ (k - 2 - j.1 / 3) := by congr 1; omega
+      rw [hpow2] at hpow_i hnx2 ⊢; rw [hpow_i] at hnext ⊢; omega
+private theorem lr07CascadeSrpt_remTime_drain {k : ℕ} (hk : 1 ≤ k) (j : Fin (lr07CascadeNumJobs k)) (t : ℕ)
+    (hj3 : j.1 < 3 * k) (hjm2 : j.1 % 3 = 2) (hge : lr07StageStart k k + lr07TailLen k ≤ t) :
+    remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t =
+      if t ≤ lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - j.1 / 3)
+      then lr07DrainStep (k - 1 - j.1 / 3)
+      else lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - j.1 / 3) - t := by
+  have hi : j.1 / 3 < k := by omega
+  have hnext := lr07StageStart_succ hi; have hm2f : ¬ j.1 % 3 < 2 := by omega
+  have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl
+  unfold remTime; rw [lr07CascadeSrpt_workDone_stage hk j t hj3]
+  simp only [lr07CascadeJobs, lr07SrptWork, hj3, hm2f, ↓reduceIte]
+  by_cases hi1 : j.1 / 3 + 1 < k
+  · simp only [hi1, ↓reduceIte]
+    have hnx2 : lr07StageStart k (j.1 / 3 + 2) =
+        lr07StageStart k (j.1 / 3 + 1) + 6 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := lr07StageStart_succ hi1
+    have hle_k2 := lr07StageStart_mono k (show j.1 / 3 + 2 ≤ k by omega) le_rfl
+    have hdstep := lr07DrainStart_add_step (k - 1 - j.1 / 3)
+    have hpow1 : 3 ^ (k - 1 - j.1 / 3) = 3 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := by
+      rw [show k - 1 - j.1 / 3 = (k - 1 - (j.1 / 3 + 1)) + 1 by omega, pow3_succ_mul]
+    have hds_eq : lr07DrainStep (k - 1 - j.1 / 3) = 4 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := by
+      unfold lr07DrainStep; simp only [show k - 1 - j.1 / 3 ≠ 0 by omega, ↓reduceIte]
+      rw [show k - 1 - j.1 / 3 - 1 = k - 1 - (j.1 / 3 + 1) by omega]
+    unfold lr07StageSize at *
+    have hfa : lr07StageStart k (j.1 / 3) + 4 * 3 ^ (k - 1 - j.1 / 3) +
+        (lr07StageStart k (j.1 / 3 + 1) - (lr07StageStart k (j.1 / 3) + 4 * 3 ^ (k - 1 - j.1 / 3))) ≤ t := by
+      omega
+    have hfb : lr07StageStart k (j.1 / 3 + 1) + 4 * 3 ^ (k - 1 - (j.1 / 3 + 1)) +
+        (lr07StageStart k (j.1 / 3 + 2) - (lr07StageStart k (j.1 / 3 + 1) + 4 * 3 ^ (k - 1 - (j.1 / 3 + 1)))) ≤ t := by
+      omega
+    rw [ico_win_full hfa, ico_win_full hfb]; have hsum_pre : 4 * 3 ^ (k - 1 - j.1 / 3) -
+        ((lr07StageStart k (j.1 / 3 + 1) - (lr07StageStart k (j.1 / 3) + 4 * 3 ^ (k - 1 - j.1 / 3))) +
+          (lr07StageStart k (j.1 / 3 + 2) -
+            (lr07StageStart k (j.1 / 3 + 1) + 4 * 3 ^ (k - 1 - (j.1 / 3 + 1))))) =
+        lr07DrainStep (k - 1 - j.1 / 3) := by omega
+    rw [← Nat.sub_sub, hsum_pre]
+    by_cases hle : t ≤ lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - j.1 / 3)
+    · simp only [hle, ↓reduceIte, Nat.sub_zero]
+    · simp only [hle, ↓reduceIte]; omega
+  · simp only [hi1, ↓reduceIte]; have hr0 : k - 1 - j.1 / 3 = 0 := by omega
+    have hpow0 : 3 ^ (k - 1 - j.1 / 3) = 1 := hr0 ▸ pow_zero 3; have hkeq : j.1 / 3 + 1 = k := by omega
+    have hnextk : lr07StageStart k k = lr07StageStart k (j.1 / 3) + 6 := by
+      rw [← congrArg (lr07StageStart k) hkeq, hnext, hpow0]
+    unfold lr07StageSize at *; rw [hr0, pow_zero]
+    rw [ico_win_full (by omega)]; have hds0 : lr07DrainStep 0 = 2 := rfl; have hde0 : lr07DrainEnd 0 = 2 := rfl
+    have hst0 : lr07DrainStart 0 = 0 := rfl
+    have hpre0 : 4 * 1 - (lr07StageStart k k - (lr07StageStart k (j.1 / 3) + 4 * 1)) = 2 := by omega
+    rw [← Nat.sub_sub, hpre0]; simp only [hds0, hde0, hst0]
+    by_cases hle : t ≤ lr07StageStart k k + lr07TailLen k + 0
+    · simp only [hle, ↓reduceIte, Nat.sub_zero]
+    · simp only [hle, ↓reduceIte]; omega
+private theorem lr07CascadeSrpt_drain_unf {k : ℕ} (hk : 1 ≤ k) (t : ℕ)
+    (hge : lr07StageStart k k + lr07TailLen k ≤ t) (j : Fin (lr07CascadeNumJobs k))
+    (hrem : 0 < remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t) :
+    j.1 < 3 * k ∧ j.1 % 3 = 2 ∧
+    t < lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - j.1 / 3) := by
+  have hj3 : j.1 < 3 * k := by
+    by_contra hlt3; unfold remTime at hrem; rw [workDone_schedOfSlots] at hrem
+    simp only [lr07CascadeSrptSlots, hlt3, ↓reduceIte, lr07CascadeJobs] at hrem
+    have hjlt := j.2; unfold lr07CascadeNumJobs at hjlt
+    have hlt_t : lr07StageStart k k + (j.1 - 3 * k) / 2 < t := by omega
+    simp only [filter_singleton, hlt_t, ↓reduceIte, card_singleton] at hrem; omega
+  have hm2 : j.1 % 3 = 2 := by
+    by_contra hne; have hlt2 : j.1 % 3 < 2 := by omega
+    unfold remTime at hrem; rw [lr07CascadeSrpt_workDone_stage hk j t hj3] at hrem
+    have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
+    have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl
+    simp only [lr07CascadeJobs, lr07SrptWork, hj3, hlt2, ↓reduceIte] at hrem; unfold lr07StageSize at hrem
+    rw [ico_win_full (by omega)] at hrem; omega
+  refine ⟨hj3, hm2, ?_⟩
+  rw [lr07CascadeSrpt_remTime_drain hk j t hj3 hm2 hge] at hrem
+  have hstep := lr07DrainStart_add_step (k - 1 - j.1 / 3); have hsp := lr07DrainStep_pos (k - 1 - j.1 / 3)
+  split_ifs at hrem <;> omega
+private theorem lr07CascadeSrpt_valid {k : ℕ} (hk : 1 ≤ k) :
     ValidPMSched 2 (lr07CascadeJobs k) (lr07CascadeSrpt k) (lr07CascadeHorizon k) := by
   have hk0 : k ≠ 0 := by omega
   obtain ⟨hph1, hph2, hph3⟩ := lr07CascadeSrpt_phase_spec hk
-  have hsubH : ∀ j : Fin (lr07CascadeNumJobs k), lr07CascadeSrptSlots k j ⊆ range (lr07CascadeHorizon k) :=
-    fun j u hu => by
-      rw [mem_range]; unfold lr07CascadeSrptSlots at hu; unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]
-      by_cases hj3 : j.1 < 3 * k
-      · simp only [hj3, ↓reduceIte] at hu; have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
-        have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl
-        have hdle := lr07DrainEnd_strictMono.monotone (show k - 1 - j.1 / 3 ≤ k - 1 by omega)
-        have hd0le := lr07DrainEnd_strictMono.monotone (Nat.zero_le (k - 1)); split_ifs at hu with hm2 hi1
-        · rw [mem_Ico] at hu; unfold lr07StageSize at hu; omega
-        · have hle_k2 := lr07StageStart_mono k (show j.1 / 3 + 2 ≤ k by omega) le_rfl
-          rcases mem_union.mp hu with h12 | h3
-          · rcases mem_union.mp h12 with h1 | h2 <;> (rw [mem_Ico] at *; omega)
-          · rw [mem_Ico] at h3; omega
-        · rcases mem_union.mp hu with h1 | h2 <;> (rw [mem_Ico] at *; omega)
-      · simp only [hj3, ↓reduceIte, mem_singleton] at hu; have hjlt := j.2; unfold lr07CascadeNumJobs at hjlt; omega
-  have hIco_flt : ∀ (a b t : ℕ), a ≤ b →
-      ((Ico a b).filter (· < t)).card = if t ≤ a then 0 else min (t - a) (b - a) := fun a b t _ => by
-    rw [show (Ico a b).filter (· < t) = Ico a (min t b) by ext x; simp only [mem_filter, mem_Ico]; omega, Nat.card_Ico]
-    split_ifs <;> omega
-  have hwd_stage : ∀ (j : Fin (lr07CascadeNumJobs k)) (t : ℕ), j.1 < 3 * k →
-      workDone (lr07CascadeSrpt k) j t = lr07SrptWork k j.1 t := by
-    intro j t hj3; dsimp only [lr07SrptWork]; rw [workDone_schedOfSlots]
-    have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
-    unfold lr07CascadeSrptSlots; simp only [hj3, ↓reduceIte]; by_cases hm2 : j.1 % 3 < 2
-    · simp only [hm2, ↓reduceIte]; rw [hIco_flt _ _ _ (by omega)]; simp only [Nat.add_sub_cancel_left]
-    · simp only [hm2, ↓reduceIte]; by_cases hi1 : j.1 / 3 + 1 < k
-      · simp only [hi1, ↓reduceIte]; have hnext2 : lr07StageStart k (j.1 / 3 + 2) =
-            lr07StageStart k (j.1 / 3 + 1) + 6 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := lr07StageStart_succ hi1
-        have hle_k := lr07StageStart_mono k (show j.1 / 3 + 2 ≤ k by omega) le_rfl
-        have hd := lr07DrainStart_add_step (k - 1 - j.1 / 3)
-        rw [filter_union, card_union_of_disjoint (disjoint_filter_filter (disjoint_left.mpr fun x hx1 hx2 => by
-          rw [mem_Ico] at hx2; rcases mem_union.mp hx1 with h1 | h2 <;> (rw [mem_Ico] at *; omega))),
-          filter_union, card_union_of_disjoint (disjoint_filter_filter (disjoint_left.mpr fun x hx1 hx2 => by
-            rw [mem_Ico] at hx1 hx2; unfold lr07StageSize at *; omega)),
-          hIco_flt _ _ _ (by unfold lr07StageSize; omega), hIco_flt _ _ _ (by unfold lr07StageSize; omega),
-          hIco_flt _ _ _ (by omega), show lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - j.1 / 3) -
-            (lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - j.1 / 3)) =
-            lr07DrainStep (k - 1 - j.1 / 3) by omega]
-      · simp only [hi1, ↓reduceIte]; have hkeq : j.1 / 3 + 1 = k := (by omega)
-        have hnextk : lr07StageStart k k = lr07StageStart k (j.1 / 3) + 6 * 3 ^ (k - 1 - j.1 / 3) := by
-          rw [← congrArg (lr07StageStart k) hkeq]; exact hnext
-        rw [filter_union, card_union_of_disjoint (disjoint_filter_filter (disjoint_left.mpr fun x hx1 hx2 => by
-          rw [mem_Ico] at hx1 hx2; omega)), hIco_flt _ _ _ (by unfold lr07StageSize; omega),
-          hIco_flt _ _ _ (by simp [lr07DrainStart, lr07DrainEnd]),
-          show lr07StageStart k k + lr07TailLen k + lr07DrainEnd 0 -
-            (lr07StageStart k k + lr07TailLen k + lr07DrainStart 0) = lr07DrainStep 0 by
-            simp [lr07DrainStart, lr07DrainEnd, lr07DrainStep]]
-  have hrem_left : ∀ (j : Fin (lr07CascadeNumJobs k)) (t : ℕ), j.1 < 3 * k → j.1 % 3 = 2 →
-      let i := j.1 / 3; let base := lr07StageStart k k + lr07TailLen k; let r := k - 1 - i
-      (∀ s < k, lr07StageStart k s ≤ t → t < lr07StageStart k (s + 1) → i ≤ s →
-        remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t = lr07SrptRemStage k i s t) ∧
-      (base ≤ t → remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t =
-        if t ≤ base + lr07DrainStart r then lr07DrainStep r else base + lr07DrainEnd r - t) := by
-    intro j t hj3 hjm2; dsimp only [lr07SrptRemStage]; have hi : j.1 / 3 < k := by omega
-    have hnext := lr07StageStart_succ hi; have hm2f : ¬ j.1 % 3 < 2 := (by omega); constructor
-    · intro s hs hge hlt his
-      unfold remTime; rw [hwd_stage j t hj3]; simp only [lr07CascadeJobs, lr07SrptWork, hj3, hm2f, ↓reduceIte]
-      by_cases his_eq : j.1 / 3 = s
-      · simp only [his_eq, ↓reduceIte]; have hle_k := lr07StageStart_mono k (show s + 1 ≤ k by omega) le_rfl
-        by_cases hs1 : s + 1 < k
-        · simp only [hs1, ↓reduceIte]; have hle2 : t ≤ lr07StageStart k (s + 1) + lr07StageSize k (s + 1) := by omega
-          have hleb : t ≤ lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - s) := by omega
-          have hnx := lr07StageStart_succ hs
-          simp only [hle2, hleb, ↓reduceIte]; split_ifs <;> (unfold lr07StageSize at *; omega)
-        · simp only [hs1, ↓reduceIte]; have hkeq : s + 1 = k := (by omega)
-          have hleb : t ≤ lr07StageStart k k + lr07TailLen k + lr07DrainStart 0 := by omega
-          have hnextk : lr07StageStart k k = lr07StageStart k s + 6 * 3 ^ (k - 1 - s) := by
-            rw [← congrArg (lr07StageStart k) hkeq]; exact lr07StageStart_succ hs
-          simp only [hleb, ↓reduceIte]; split_ifs <;> (unfold lr07StageSize at *; omega)
-      · simp only [his_eq, ↓reduceIte]; have hi1 : j.1 / 3 + 1 < k := (by omega)
-        have hnx2 : lr07StageStart k (j.1 / 3 + 2) =
-            lr07StageStart k (j.1 / 3 + 1) + 6 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := lr07StageStart_succ hi1
-        have hleb : t ≤ lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - j.1 / 3) := by
-          have := lr07StageStart_mono k (show s + 1 ≤ k by omega) le_rfl; omega
-        simp only [hi1, hleb, ↓reduceIte]; by_cases his1 : j.1 / 3 + 1 = s
-        · simp only [his1, ↓reduceIte]; have hpow : 3 ^ (k - 1 - j.1 / 3) = 3 ^ (k - s) := by congr 1; omega
-          have hnx1 : lr07StageStart k s = lr07StageStart k (j.1 / 3) + 6 * 3 ^ (k - 1 - j.1 / 3) := by
-            rw [← his1]; exact hnext
-          have hnx2' : lr07StageStart k (j.1 / 3 + 2) = lr07StageStart k s + 6 * 3 ^ (k - 1 - s) := by
-            simpa [his1] using hnx2
-          have hnx_s := lr07StageStart_succ hs; unfold lr07StageSize at *; split_ifs <;> omega
-        · simp only [his1, ↓reduceIte]; have hge2 := lr07StageStart_mono k (show j.1 / 3 + 2 ≤ s by omega) (by omega)
-          have hpow1 : 3 ^ (k - 1 - j.1 / 3) = 3 * 3 ^ (k - 2 - j.1 / 3) := by
-            rw [show k - 1 - j.1 / 3 = (k - 2 - j.1 / 3) + 1 by omega, pow_succ, mul_comm]
-          have hpow2 : 3 ^ (k - 1 - (j.1 / 3 + 1)) = 3 ^ (k - 2 - j.1 / 3) := by congr 1; omega
-          unfold lr07StageSize at *; split_ifs <;> omega
-    · intro hge; unfold remTime; rw [hwd_stage j t hj3]
-      have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl
-      simp only [lr07CascadeJobs, lr07SrptWork, hj3, hm2f, ↓reduceIte]; by_cases hi1 : j.1 / 3 + 1 < k
-      · simp only [hi1, ↓reduceIte]; have hnx2 : lr07StageStart k (j.1 / 3 + 2) =
-            lr07StageStart k (j.1 / 3 + 1) + 6 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := lr07StageStart_succ hi1
-        have hle_k2 := lr07StageStart_mono k (show j.1 / 3 + 2 ≤ k by omega) le_rfl
-        have hdstep := lr07DrainStart_add_step (k - 1 - j.1 / 3)
-        have hpow1 : 3 ^ (k - 1 - j.1 / 3) = 3 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := by
-          rw [show k - 1 - j.1 / 3 = (k - 1 - (j.1 / 3 + 1)) + 1 by omega, pow_succ, mul_comm]
-        have hds_eq : lr07DrainStep (k - 1 - j.1 / 3) = 4 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := by
-          unfold lr07DrainStep; simp only [show k - 1 - j.1 / 3 ≠ 0 by omega, ↓reduceIte]
-          rw [show k - 1 - j.1 / 3 - 1 = k - 1 - (j.1 / 3 + 1) by omega]
-        unfold lr07StageSize at *; split_ifs <;> omega
-      · simp only [hi1, ↓reduceIte]; have hr0 : k - 1 - j.1 / 3 = 0 := (by omega)
-        have hpow0 : 3 ^ (k - 1 - j.1 / 3) = 1 := (by rw [hr0, pow_zero]); have hkeq : j.1 / 3 + 1 = k := (by omega)
-        have hnextk : lr07StageStart k k = lr07StageStart k (j.1 / 3) + 6 := by
-          rw [← congrArg (lr07StageStart k) hkeq, hnext, hpow0]
-        have hds0 : lr07DrainStep 0 = 2 := rfl; have hde0 : lr07DrainEnd 0 = 2 := rfl
-        have hst0 : lr07DrainStart 0 = 0 := rfl; rw [hr0]; unfold lr07StageSize at *; split_ifs <;> omega
-  have hdrain_unf : ∀ t, lr07StageStart k k + lr07TailLen k ≤ t → ∀ j,
-      0 < remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t →
-      j.1 < 3 * k ∧ j.1 % 3 = 2 ∧
-      t < lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - j.1 / 3) := by
-    intro t hge j hrem; have hj3 : j.1 < 3 * k := by
-      by_contra hlt3; unfold remTime at hrem; rw [workDone_schedOfSlots] at hrem
-      simp only [lr07CascadeSrptSlots, hlt3, ↓reduceIte, lr07CascadeJobs] at hrem
-      have hjlt := j.2; unfold lr07CascadeNumJobs at hjlt
-      have hlt_t : lr07StageStart k k + (j.1 - 3 * k) / 2 < t := by omega
-      simp only [filter_singleton, hlt_t, ↓reduceIte, card_singleton] at hrem; omega
-    have hm2 : j.1 % 3 = 2 := by
-      by_contra hne; have hlt2 : j.1 % 3 < 2 := (by omega); unfold remTime at hrem; rw [hwd_stage j t hj3] at hrem
-      have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
-      have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl
-      simp only [lr07CascadeJobs, lr07SrptWork, hj3, hlt2, ↓reduceIte] at hrem
-      unfold lr07StageSize at hrem; split_ifs at hrem <;> omega
-    refine ⟨hj3, hm2, ?_⟩
-    rw [(hrem_left j t hj3 hm2).2 hge] at hrem; have hstep := lr07DrainStart_add_step (k - 1 - j.1 / 3)
-    have hsp : 0 < lr07DrainStep (k - 1 - j.1 / 3) := by
-      unfold lr07DrainStep; split_ifs
-      · decide
-      · have : 0 < 3 ^ (k - 1 - j.1 / 3 - 1) := (by positivity); omega
-    split_ifs at hrem <;> omega
-  have hvalid : ValidPMSched 2 (lr07CascadeJobs k) (lr07CascadeSrpt k) (lr07CascadeHorizon k) := by
-    refine ⟨?_, ?_, fun t ht => eq_empty_iff_forall_notMem.mpr fun j hj => by
-      have := mem_range.mp (hsubH j ((mem_schedOfSlots _ _ _).mp hj)); omega, fun j => ?_⟩
-    · intro t; by_cases ht1 : t < lr07StageStart k k
-      · obtain ⟨i, hi, hge, hlt⟩ := exists_unique_lr07_stage ht1; rw [hph1 i hi t hge hlt]; split_ifs
-        · exact card_le_two
-        · simp
-        · exact card_le_two
-      · by_cases ht2 : t < lr07StageStart k k + lr07TailLen k
-        · rw [hph2 t (by omega) ht2]; exact card_le_two
-        · have hinj : Set.InjOn (fun j : Fin (lr07CascadeNumJobs k) =>
-              (⟨(k - 1 - j.1 / 3) % 2, Nat.mod_lt _ (by decide)⟩ : Fin 2))
-              (lr07CascadeSrpt k t : Set (Fin (lr07CascadeNumJobs k))) := fun j₁ hj₁ j₂ hj₂ heq => by
-            have h1 := (hph3 t (by omega) j₁).mp hj₁; have h2 := (hph3 t (by omega) j₂).mp hj₂
-            have hpar : (k - 1 - j₁.1 / 3) % 2 = (k - 1 - j₂.1 / 3) % 2 := congrArg Fin.val heq
-            have hreq : k - 1 - j₁.1 / 3 = k - 1 - j₂.1 / 3 := by
-              by_contra hne; rcases lt_or_gt_of_ne hne with ha | hb
-              · have hde : lr07DrainEnd (k - 1 - j₁.1 / 3) ≤ lr07DrainStart (k - 1 - j₂.1 / 3) := by
-                  unfold lr07DrainStart; simp only [show ¬ k - 1 - j₂.1 / 3 < 2 by omega, ↓reduceIte]
-                  exact lr07DrainEnd_strictMono.monotone (by omega)
-                omega
-              · have hde : lr07DrainEnd (k - 1 - j₂.1 / 3) ≤ lr07DrainStart (k - 1 - j₁.1 / 3) := by
-                  unfold lr07DrainStart; simp only [show ¬ k - 1 - j₁.1 / 3 < 2 by omega, ↓reduceIte]
-                  exact lr07DrainEnd_strictMono.monotone (by omega)
-                omega
-            ext; omega
-          calc (lr07CascadeSrpt k t).card
-              = ((lr07CascadeSrpt k t).image _).card := (Finset.card_image_of_injOn hinj).symm
-            _ ≤ (univ : Finset (Fin 2)).card := Finset.card_le_univ _
-            _ = 2 := by simp
-    · intro t j hj; have hm := (mem_schedOfSlots _ _ _).mp hj
-      unfold lr07CascadeSrptSlots at hm; unfold lr07CascadeJobs; by_cases hj3 : j.1 < 3 * k
-      · simp only [hj3, ↓reduceIte] at hm ⊢; have hle_k := lr07StageStart_mono k (show j.1 / 3 ≤ k by omega) le_rfl
-        split_ifs at hm with hm2 hi1
-        · rw [mem_Ico] at hm; omega
-        · have hle1 := lr07StageStart_mono k (show j.1 / 3 ≤ j.1 / 3 + 1 by omega) (by omega)
-          rcases mem_union.mp hm with h12 | h3
-          · rcases mem_union.mp h12 with h1 | h2 <;> (rw [mem_Ico] at *; omega)
-          · rw [mem_Ico] at h3; omega
-        · rcases mem_union.mp hm with h1 | h2 <;> (rw [mem_Ico] at *; omega)
-      · simp only [hj3, ↓reduceIte, mem_singleton] at hm ⊢; omega
-    · rw [schedOfSlots_filter_range _ _ _ (hsubH j)]; by_cases hj3 : j.1 < 3 * k
-      · have hEq_wd : (lr07CascadeSrptSlots k j).card = workDone (lr07CascadeSrpt k) j (lr07CascadeHorizon k) := by
-          rw [workDone_schedOfSlots]; congr 1; ext x; simp only [mem_filter]
-          exact ⟨fun hx => ⟨hx, mem_range.mp (hsubH j hx)⟩, fun h => h.1⟩
-        rw [hEq_wd, hwd_stage j (lr07CascadeHorizon k) hj3]; by_cases hm2 : j.1 % 3 < 2
-        · have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
-          have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl
-          unfold lr07CascadeJobs lr07CascadeHorizon lr07SrptWork; simp only [hj3, hm2, hk0, ↓reduceIte]
-          unfold lr07StageSize; split_ifs <;> omega
-        · have hge : lr07StageStart k k + lr07TailLen k ≤ lr07CascadeHorizon k := by
-            unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]; omega
-          have hrl := (hrem_left j (lr07CascadeHorizon k) hj3 (by omega)).2 hge
-          have hdle := lr07DrainEnd_strictMono.monotone (show k - 1 - j.1 / 3 ≤ k - 1 by omega)
-          have hstep := lr07DrainStart_add_step (k - 1 - j.1 / 3)
-          have hrem0 : remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j (lr07CascadeHorizon k) = 0 := by
-            rw [hrl]; unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]; split_ifs
-            · have : 0 < lr07DrainStep (k - 1 - j.1 / 3) := by
-                unfold lr07DrainStep; split_ifs
-                · decide
-                · have : 0 < 3 ^ (k - 1 - j.1 / 3 - 1) := (by positivity); omega
+  have hsubH := lr07CascadeSrptSlots_sub hk
+  refine ⟨?_, ?_, fun t ht => eq_empty_iff_forall_notMem.mpr fun j hj => by
+    have := mem_range.mp (hsubH j ((mem_schedOfSlots _ _ _).mp hj)); omega, fun j => ?_⟩
+  · intro t; by_cases ht1 : t < lr07StageStart k k
+    · obtain ⟨i, hi, hge, hlt⟩ := exists_unique_lr07_stage ht1; rw [hph1 i hi t hge hlt]
+      split_ifs <;> [exact card_le_two; simp; exact card_le_two]
+    · by_cases ht2 : t < lr07StageStart k k + lr07TailLen k
+      · rw [hph2 t (by omega) ht2]; exact card_le_two
+      · have hinj : Set.InjOn (fun j : Fin (lr07CascadeNumJobs k) =>
+            (⟨(k - 1 - j.1 / 3) % 2, Nat.mod_lt _ (by decide)⟩ : Fin 2))
+            (lr07CascadeSrpt k t : Set (Fin (lr07CascadeNumJobs k))) := fun j₁ hj₁ j₂ hj₂ heq => by
+          have h1 := (hph3 t (by omega) j₁).mp hj₁; have h2 := (hph3 t (by omega) j₂).mp hj₂
+          have hpar : (k - 1 - j₁.1 / 3) % 2 = (k - 1 - j₂.1 / 3) % 2 := congrArg Fin.val heq
+          have hreq : k - 1 - j₁.1 / 3 = k - 1 - j₂.1 / 3 := by
+            by_contra hne; rcases lt_or_gt_of_ne hne with ha | hb
+            · have hde : lr07DrainEnd (k - 1 - j₁.1 / 3) ≤ lr07DrainStart (k - 1 - j₂.1 / 3) := by
+                unfold lr07DrainStart; simp only [show ¬ k - 1 - j₂.1 / 3 < 2 by omega, ↓reduceIte]
+                exact lr07DrainEnd_strictMono.monotone (by omega)
               omega
-            · omega
-          have hle_proc : workDone (lr07CascadeSrpt k) j (lr07CascadeHorizon k) ≤ (lr07CascadeJobs k j).proc := by
-            rw [hwd_stage j (lr07CascadeHorizon k) hj3]; unfold lr07CascadeJobs lr07SrptWork
-            simp only [hj3, hm2, ↓reduceIte]; by_cases hi1 : j.1 / 3 + 1 < k
-            · simp only [hi1, ↓reduceIte]; have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
-              have hnx2 : lr07StageStart k (j.1 / 3 + 2) =
-                  lr07StageStart k (j.1 / 3 + 1) + 6 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := lr07StageStart_succ hi1
-              have hpow1 : 3 ^ (k - 1 - j.1 / 3) = 3 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := by
-                rw [show k - 1 - j.1 / 3 = (k - 1 - (j.1 / 3 + 1)) + 1 by omega, pow_succ, mul_comm]
-              have hds_eq : lr07DrainStep (k - 1 - j.1 / 3) = 4 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := by
-                unfold lr07DrainStep; simp only [show k - 1 - j.1 / 3 ≠ 0 by omega, ↓reduceIte]
-                rw [show k - 1 - j.1 / 3 - 1 = k - 1 - (j.1 / 3 + 1) by omega]
-              unfold lr07StageSize at *; split_ifs <;> omega
-            · simp only [hi1, ↓reduceIte]; have hkeq : j.1 / 3 + 1 = k := (by omega)
-              have hpow0 : 3 ^ (k - 1 - j.1 / 3) = 1 := by rw [show k - 1 - j.1 / 3 = 0 by omega, pow_zero]
-              have hnextk : lr07StageStart k k = lr07StageStart k (j.1 / 3) + 6 := by
-                rw [← congrArg (lr07StageStart k) hkeq, lr07StageStart_succ (show j.1 / 3 < k by omega), hpow0]
-              have hds0 : lr07DrainStep 0 = 2 := rfl; unfold lr07StageSize at *; split_ifs <;> omega
-          unfold remTime at hrem0; rw [← hwd_stage j (lr07CascadeHorizon k) hj3]; omega
-      · simp [lr07CascadeSrptSlots, lr07CascadeJobs, hj3]
-  exact ⟨hsubH, hwd_stage, hrem_left, hdrain_unf, hvalid⟩
-
+            · have hde : lr07DrainEnd (k - 1 - j₂.1 / 3) ≤ lr07DrainStart (k - 1 - j₁.1 / 3) := by
+                unfold lr07DrainStart; simp only [show ¬ k - 1 - j₁.1 / 3 < 2 by omega, ↓reduceIte]
+                exact lr07DrainEnd_strictMono.monotone (by omega)
+              omega
+          ext; omega
+        rw [← Finset.card_image_of_injOn hinj]; exact le_trans (Finset.card_le_univ _) (by simp)
+  · intro t j hj; have hm := (mem_schedOfSlots _ _ _).mp hj
+    unfold lr07CascadeSrptSlots at hm; unfold lr07CascadeJobs; by_cases hj3 : j.1 < 3 * k
+    · simp only [hj3, ↓reduceIte] at hm ⊢; have hle_k := lr07StageStart_mono k (show j.1 / 3 ≤ k by omega) le_rfl
+      split_ifs at hm with hm2 hi1
+      · rw [mem_Ico] at hm; omega
+      · have hle1 := lr07StageStart_mono k (show j.1 / 3 ≤ j.1 / 3 + 1 by omega) (by omega)
+        rcases mem_union.mp hm with h12 | h3
+        · rcases mem_union.mp h12 with h1 | h2 <;> (rw [mem_Ico] at *; omega)
+        · rw [mem_Ico] at h3; omega
+      · rcases mem_union.mp hm with h1 | h2 <;> (rw [mem_Ico] at *; omega)
+    · simp only [hj3, ↓reduceIte, mem_singleton] at hm ⊢; omega
+  · rw [schedOfSlots_filter_range _ _ _ (hsubH j)]; by_cases hj3 : j.1 < 3 * k
+    · have hEq_wd : (lr07CascadeSrptSlots k j).card = workDone (lr07CascadeSrpt k) j (lr07CascadeHorizon k) := by
+        rw [workDone_schedOfSlots]; congr 1; ext x; simp only [mem_filter]
+        exact ⟨fun hx => ⟨hx, mem_range.mp (hsubH j hx)⟩, fun h => h.1⟩
+      rw [hEq_wd]; by_cases hm2 : j.1 % 3 < 2
+      · rw [lr07CascadeSrpt_workDone_stage hk j _ hj3]
+        have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
+        have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl
+        unfold lr07CascadeJobs lr07CascadeHorizon lr07SrptWork; simp only [hj3, hm2, hk0, ↓reduceIte]
+        unfold lr07StageSize; rw [ico_win_full (by omega)]
+      · have hge : lr07StageStart k k + lr07TailLen k ≤ lr07CascadeHorizon k := by
+          unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]; omega
+        have hrl := lr07CascadeSrpt_remTime_drain hk j (lr07CascadeHorizon k) hj3 (by omega) hge
+        have hdle := lr07DrainEnd_strictMono.monotone (show k - 1 - j.1 / 3 ≤ k - 1 by omega)
+        have hrem0 : remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j (lr07CascadeHorizon k) = 0 := by
+          rw [hrl]; unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]
+          have hnot_le : ¬ lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1) ≤
+              lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - j.1 / 3) := by
+            have := lr07DrainStart_add_step (k - 1 - j.1 / 3); have := lr07DrainStep_pos (k - 1 - j.1 / 3); omega
+          simp only [hnot_le, ↓reduceIte]; omega
+        have hle_proc : workDone (lr07CascadeSrpt k) j (lr07CascadeHorizon k) ≤ (lr07CascadeJobs k j).proc := by
+          rw [lr07CascadeSrpt_workDone_stage hk j _ hj3]; unfold lr07CascadeJobs lr07SrptWork
+          simp only [hj3, hm2, ↓reduceIte]; have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
+          have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl
+          by_cases hi1 : j.1 / 3 + 1 < k
+          · simp only [hi1, ↓reduceIte]
+            have hnx2 : lr07StageStart k (j.1 / 3 + 2) =
+                lr07StageStart k (j.1 / 3 + 1) + 6 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := lr07StageStart_succ hi1
+            have hle_k2 := lr07StageStart_mono k (show j.1 / 3 + 2 ≤ k by omega) le_rfl
+            have hpow1 : 3 ^ (k - 1 - j.1 / 3) = 3 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := by
+              rw [show k - 1 - j.1 / 3 = (k - 1 - (j.1 / 3 + 1)) + 1 by omega, pow3_succ_mul]
+            have hds_eq : lr07DrainStep (k - 1 - j.1 / 3) = 4 * 3 ^ (k - 1 - (j.1 / 3 + 1)) := by
+              unfold lr07DrainStep; simp only [show k - 1 - j.1 / 3 ≠ 0 by omega, ↓reduceIte]
+              rw [show k - 1 - j.1 / 3 - 1 = k - 1 - (j.1 / 3 + 1) by omega]
+            unfold lr07StageSize at *; have hdstep := lr07DrainStart_add_step (k - 1 - j.1 / 3)
+            have hfa : lr07StageStart k (j.1 / 3) + 4 * 3 ^ (k - 1 - j.1 / 3) +
+                (lr07StageStart k (j.1 / 3 + 1) - (lr07StageStart k (j.1 / 3) + 4 * 3 ^ (k - 1 - j.1 / 3))) ≤
+                lr07CascadeHorizon k := by unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]; omega
+            have hfb : lr07StageStart k (j.1 / 3 + 1) + 4 * 3 ^ (k - 1 - (j.1 / 3 + 1)) +
+                (lr07StageStart k (j.1 / 3 + 2) - (lr07StageStart k (j.1 / 3 + 1) +
+                  4 * 3 ^ (k - 1 - (j.1 / 3 + 1)))) ≤ lr07CascadeHorizon k := by
+              unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]; omega
+            have hfc : lr07StageStart k k + lr07TailLen k + lr07DrainStart (k - 1 - j.1 / 3) +
+                lr07DrainStep (k - 1 - j.1 / 3) ≤ lr07CascadeHorizon k := by
+              unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]; omega
+            rw [ico_win_full hfa, ico_win_full hfb, ico_win_full hfc]; omega
+          · simp only [hi1, ↓reduceIte]; have hr0 : k - 1 - j.1 / 3 = 0 := by omega
+            have hpow0 : 3 ^ (k - 1 - j.1 / 3) = 1 := by rw [hr0, pow_zero]
+            have hkeq : j.1 / 3 + 1 = k := by omega
+            have hnextk : lr07StageStart k k = lr07StageStart k (j.1 / 3) + 6 := by
+              rw [← congrArg (lr07StageStart k) hkeq, hnext, hpow0, Nat.mul_one]
+            unfold lr07StageSize at *
+            have hfa : lr07StageStart k (j.1 / 3) + 4 * 3 ^ (k - 1 - j.1 / 3) +
+                (lr07StageStart k k - (lr07StageStart k (j.1 / 3) + 4 * 3 ^ (k - 1 - j.1 / 3))) ≤
+                lr07CascadeHorizon k := by unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]; omega
+            have hfc : lr07StageStart k k + lr07TailLen k + lr07DrainStart 0 + lr07DrainStep 0 ≤
+                lr07CascadeHorizon k := by
+              rw [hr0] at hdle; unfold lr07CascadeHorizon; simp only [hk0, ↓reduceIte]
+              have hds0 : lr07DrainStep 0 = 2 := rfl; have hde0 : lr07DrainEnd 0 = 2 := rfl
+              have hst0 : lr07DrainStart 0 = 0 := rfl; omega
+            rw [ico_win_full hfa, ico_win_full hfc, hpow0]; have hds0 : lr07DrainStep 0 = 2 := rfl; omega
+        unfold remTime at hrem0; omega
+    · simp [lr07CascadeSrptSlots, lr07CascadeJobs, hj3]
+private theorem lr07CascadeSrpt_wc {k : ℕ} (hk : 1 ≤ k) (t : ℕ) (_ht : t < lr07CascadeHorizon k) :
+    (lr07CascadeSrpt k t).card = min 2 (unfinishedAt (lr07CascadeJobs k) (lr07CascadeSrpt k) t).card := by
+  obtain ⟨hph1, hph2, hph3⟩ := lr07CascadeSrpt_phase_spec hk
+  have hvalid := lr07CascadeSrpt_valid hk
+  have hsub_u : lr07CascadeSrpt k t ⊆ unfinishedAt (lr07CascadeJobs k) (lr07CascadeSrpt k) t :=
+    fun j hj => mem_unfinishedAt_of_mem_sched hvalid hj
+  have hcard_le_u := card_le_card hsub_u; have hcard_le_2 := hvalid.card_le t
+  by_cases hfull : (lr07CascadeSrpt k t).card = 2
+  · omega
+  · suffices heq : unfinishedAt (lr07CascadeJobs k) (lr07CascadeSrpt k) t ⊆ lr07CascadeSrpt k t by
+      have := eq_of_subset_of_card_le hsub_u (card_le_card heq); rw [← this]; omega
+    intro j hj; obtain ⟨hrel, hrem⟩ := (mem_unfinishedAt_iff _ _ _ _).mp hj; by_contra hnot
+    by_cases ht1 : t < lr07StageStart k k
+    · obtain ⟨i, hi, hge, hlt⟩ := exists_unique_lr07_stage ht1; rw [hph1 i hi t hge hlt] at hfull hnot
+      split_ifs at hfull hnot with h1 hi0
+      · rw [card_pair (by simp [Fin.ext_iff])] at hfull; exact hfull rfl
+      · subst hi0; rw [zero_add] at hlt; by_cases hj3 : j.1 < 3 * k
+        · have hdiv0 : j.1 / 3 = 0 := by
+            by_contra hne; have := lr07StageStart_mono k (show 1 ≤ j.1 / 3 by omega) (by omega)
+            simp only [lr07CascadeJobs, hj3, ↓reduceIte] at hrel; omega
+          by_cases hm2 : j.1 % 3 < 2
+          · unfold remTime at hrem; rw [lr07CascadeSrpt_workDone_stage hk j t hj3] at hrem
+            simp only [lr07CascadeJobs, lr07SrptWork, hj3, hm2, hdiv0, ↓reduceIte] at hrem
+            rw [ico_win_full (by omega)] at hrem; omega
+          · exact hnot (by simp only [mem_singleton, Fin.ext_iff]; omega)
+        · simp only [lr07CascadeJobs, hj3, ↓reduceIte] at hrel; omega
+      · rw [card_pair (by simp [Fin.ext_iff]; omega)] at hfull; exact hfull rfl
+    · by_cases ht2 : t < lr07StageStart k k + lr07TailLen k
+      · rw [hph2 t (by omega) ht2, card_pair (by simp [Fin.ext_iff])] at hfull; exact hfull rfl
+      · let base := lr07StageStart k k + lr07TailLen k
+        obtain ⟨hj3, hm2, hδ_lt_r⟩ := lr07CascadeSrpt_drain_unf hk t (by omega) j hrem
+        let r := k - 1 - j.1 / 3
+        have hδ_lt_start : t < base + lr07DrainStart r := by
+          by_contra hge
+          exact hnot ((hph3 t (by omega) j).mpr ⟨hj3, hm2, by dsimp only [base, r] at hge ⊢; omega, hδ_lt_r⟩)
+        have hr_ge2 : 2 ≤ r := by
+          by_contra hlt2; have : lr07DrainStart r = 0 := by unfold lr07DrainStart; simp [show r < 2 by omega]
+          omega
+        have hex_par : ∀ b : ℕ, b < 2 →
+            ∃ s < r, s % 2 = b ∧ base + lr07DrainStart s ≤ t ∧ t < base + lr07DrainEnd s := fun b hb => by
+          have hex_s : ∃ s, s < r ∧ s % 2 = b ∧ t < base + lr07DrainEnd s := by
+            have hst : lr07DrainStart r = lr07DrainEnd (r - 2) := by
+              unfold lr07DrainStart; simp [show ¬ r < 2 by omega]
+            rw [hst] at hδ_lt_start; by_cases hpar : (r - 2) % 2 = b
+            · exact ⟨r - 2, by omega, hpar, hδ_lt_start⟩
+            · have := lr07DrainEnd_strictMono (show r - 2 < r - 1 by omega); exact ⟨r - 1, by omega, by omega, by omega⟩
+          let s := Nat.find hex_s; have hs := Nat.find_spec hex_s; refine ⟨s, hs.1, hs.2.1, ?_, hs.2.2⟩
+          unfold lr07DrainStart; split_ifs with hs2
+          · omega
+          · by_contra hlt_prev; exact Nat.find_min hex_s (show s - 2 < s by omega) ⟨by omega, by omega, by omega⟩
+        obtain ⟨s0, hs0r, hs0p, hs0ge, hs0lt⟩ := hex_par 0 (by decide)
+        obtain ⟨s1, hs1r, hs1p, hs1ge, hs1lt⟩ := hex_par 1 (by decide)
+        have hmem_s : ∀ s, s < r → base + lr07DrainStart s ≤ t → t < base + lr07DrainEnd s →
+            (⟨3 * (k - 1 - s) + 2, by unfold lr07CascadeNumJobs; omega⟩ : Fin _) ∈
+            lr07CascadeSrpt k t := fun s hsr hsg hsl => by
+          have hd : (3 * (k - 1 - s) + 2) / 3 = k - 1 - s := by omega
+          exact (hph3 t (by omega) _).mpr ⟨by dsimp only; omega, by dsimp only; omega,
+            by simpa [hd, show k - 1 - (k - 1 - s) = s by omega] using hsg,
+            by simpa [hd, show k - 1 - (k - 1 - s) = s by omega] using hsl⟩
+        have hpair : ({⟨3 * (k - 1 - s0) + 2, by unfold lr07CascadeNumJobs; omega⟩,
+            ⟨3 * (k - 1 - s1) + 2, by unfold lr07CascadeNumJobs; omega⟩} : Finset _) ⊆ lr07CascadeSrpt k t :=
+          fun x hx => by rcases mem_insert.mp hx with rfl | h'
+                         · exact hmem_s s0 hs0r hs0ge hs0lt
+                         · rw [mem_singleton.mp h']; exact hmem_s s1 hs1r hs1ge hs1lt
+        have hc := card_le_card hpair; rw [card_pair (by simp [Fin.ext_iff]; omega)] at hc; omega
+private theorem lr07CascadeSrpt_prio {k : ℕ} (hk : 1 ≤ k) (t : ℕ) (_ht : t < lr07CascadeHorizon k)
+    (j : Fin (lr07CascadeNumJobs k)) (hj : j ∈ lr07CascadeSrpt k t)
+    (l : Fin (lr07CascadeNumJobs k)) (hl : l ∈ unfinishedAt (lr07CascadeJobs k) (lr07CascadeSrpt k) t)
+    (hlnot : l ∉ lr07CascadeSrpt k t) :
+    remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t ≤ remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) l t := by
+  obtain ⟨hph1, hph2, hph3⟩ := lr07CascadeSrpt_phase_spec hk
+  obtain ⟨hl_rel, hl_rem⟩ := (mem_unfinishedAt_iff _ _ _ _).mp hl
+  by_cases ht1 : t < lr07StageStart k k
+  · obtain ⟨i, hi, hge, hlt⟩ := exists_unique_lr07_stage ht1; rw [hph1 i hi t hge hlt] at hj hlnot
+    have hl3 : l.1 < 3 * k := by by_contra hge3; simp only [lr07CascadeJobs, hge3, ↓reduceIte] at hl_rel; omega
+    have hl_le_i : l.1 / 3 ≤ i := by
+      by_contra hgt; have := lr07StageStart_mono k (show i + 1 ≤ l.1 / 3 by omega) (by omega)
+      simp only [lr07CascadeJobs, hl3, ↓reduceIte] at hl_rel; omega
+    have hlm2 : l.1 % 3 = 2 := by
+      by_contra hne; have hlt2 : l.1 % 3 < 2 := by omega
+      unfold remTime at hl_rem; rw [lr07CascadeSrpt_workDone_stage hk l t hl3] at hl_rem
+      simp only [lr07CascadeJobs, lr07SrptWork, hl3, hlt2, ↓reduceIte] at hl_rem; by_cases hli : l.1 / 3 = i
+      · rw [hli] at hl_rem
+        have hlt_p : t < lr07StageStart k i + lr07StageSize k i := by split_ifs at hl_rem <;> omega
+        simp only [hlt_p, ↓reduceIte, mem_insert, mem_singleton, Fin.ext_iff] at hlnot; omega
+      · have hle_i := lr07StageStart_mono k (show l.1 / 3 + 1 ≤ i by omega) (by omega)
+        have hnl := lr07StageStart_succ (show l.1 / 3 < k by omega)
+        unfold lr07StageSize at hl_rem; rw [ico_win_full (by omega)] at hl_rem; omega
+    rw [lr07CascadeSrpt_remTime_stage hk l t hl3 hlm2 i hi hge hlt hl_le_i]
+    by_cases h1 : t < lr07StageStart k i + lr07StageSize k i
+    · simp only [h1, ↓reduceIte, mem_insert, mem_singleton, Fin.ext_iff] at hj
+      have hrem_j_le : remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t ≤ lr07StageSize k i := by
+        unfold remTime lr07CascadeJobs
+        simp only [show j.1 < 3 * k by omega, show j.1 / 3 = i by omega, ↓reduceIte]; omega
+      have hpow1 : i ≥ 1 → lr07StageSize k i ≤ 2 * 3 ^ (k - i) := fun hi1 => by
+        unfold lr07StageSize; rw [show k - i = (k - 1 - i) + 1 by omega, pow3_succ_mul]; omega
+      have hpowg : l.1 / 3 + 1 < i → lr07StageSize k i ≤ 4 * 3 ^ (k - 2 - l.1 / 3) := fun _ => by
+        unfold lr07StageSize; exact Nat.mul_le_mul_left 4 (pow3_le (by omega))
+      by_cases hli : l.1 / 3 = i
+      · simp only [lr07SrptRemStage, hli, ↓reduceIte, le_of_lt h1]; omega
+      · by_cases hli1 : l.1 / 3 + 1 = i
+        · simp only [lr07SrptRemStage, hli, hli1, ↓reduceIte, le_of_lt h1]; have := hpow1 (by omega); omega
+        · simp only [lr07SrptRemStage, hli, hli1, ↓reduceIte]; have := hpowg (by omega); omega
+    · simp only [h1, ↓reduceIte] at hj hlnot; have hl_old : l.1 / 3 + 1 < i := by
+        split_ifs at hlnot with hi0
+        · simp only [mem_singleton, Fin.ext_iff] at hlnot; omega
+        · simp only [mem_insert, mem_singleton, Fin.ext_iff] at hlnot; omega
+      simp only [lr07SrptRemStage, show l.1 / 3 ≠ i by omega, show l.1 / 3 + 1 ≠ i by omega, ↓reduceIte]
+      have hjm : j.1 < 3 * k ∧ j.1 % 3 = 2 ∧ (j.1 / 3 = i ∨ j.1 / 3 + 1 = i) := by
+        split_ifs at hj with hi0
+        · simp only [mem_singleton, Fin.ext_iff] at hj; omega
+        · simp only [mem_insert, mem_singleton, Fin.ext_iff] at hj; omega
+      rw [lr07CascadeSrpt_remTime_stage hk j t hjm.1 hjm.2.1 i hi hge hlt (by omega)]
+      have hpow_cmp : 2 * 3 ^ (k - i) ≤ 4 * 3 ^ (k - 2 - l.1 / 3) := by
+        have := pow3_le (show k - i ≤ k - 2 - l.1 / 3 by omega); omega
+      have hpow_cmp2 : lr07StageSize k i ≤ 4 * 3 ^ (k - 2 - l.1 / 3) := by
+        unfold lr07StageSize; exact Nat.mul_le_mul_left 4 (pow3_le (by omega))
+      rcases hjm.2.2 with hji | hji1
+      · simp only [lr07SrptRemStage, hji, ↓reduceIte]; split_ifs <;> omega
+      · simp only [lr07SrptRemStage, show j.1 / 3 ≠ i by omega, hji1, ↓reduceIte]; split_ifs <;> omega
+  · by_cases ht2 : t < lr07StageStart k k + lr07TailLen k
+    · rw [hph2 t (by omega) ht2] at hj; have hj_unit : (lr07CascadeJobs k j).proc = 1 := by
+        simp only [mem_insert, mem_singleton, Fin.ext_iff] at hj
+        simp [lr07CascadeJobs, show ¬ j.1 < 3 * k by omega]
+      unfold remTime at hl_rem ⊢; omega
+    · let base := lr07StageStart k k + lr07TailLen k; have hj_info := (hph3 t (by omega) j).mp hj
+      obtain ⟨hl3, hlm2, hl_lt_end⟩ := lr07CascadeSrpt_drain_unf hk t (by omega) l hl_rem
+      rw [lr07CascadeSrpt_remTime_drain hk j t hj_info.1 hj_info.2.1 (by omega),
+        lr07CascadeSrpt_remTime_drain hk l t hl3 hlm2 (by omega)]
+      let rj := k - 1 - j.1 / 3; let rl := k - 1 - l.1 / 3; have hl_lt_start : t < base + lr07DrainStart rl := by
+        by_contra hge
+        exact hlnot ((hph3 t (by omega) l).mpr ⟨hl3, hlm2, by dsimp only [base, rl] at hge ⊢; omega, hl_lt_end⟩)
+      have hrl_ge2 : 2 ≤ rl := by
+        by_contra hlt2; have : lr07DrainStart rl = 0 := by unfold lr07DrainStart; simp [show rl < 2 by omega]
+        omega
+      have hrj_lt_rl : rj < rl := by
+        by_contra hge; have hle_s : lr07DrainStart rl ≤ lr07DrainStart rj := by
+          unfold lr07DrainStart; simp only [show ¬ rl < 2 by omega, show ¬ rj < 2 by omega, ↓reduceIte]
+          exact lr07DrainEnd_strictMono.monotone (by omega)
+        have hgej : base + lr07DrainStart rj ≤ t := hj_info.2.2.1; omega
+      have hrem_j_le : (if t ≤ base + lr07DrainStart rj then lr07DrainStep rj
+          else base + lr07DrainEnd rj - t) ≤ lr07DrainStep rj := by
+        have := lr07DrainStart_add_step rj; split_ifs <;> omega
+      have hstep_mono : lr07DrainStep rj ≤ lr07DrainStep rl := by
+        unfold lr07DrainStep; by_cases hrj0 : rj = 0
+        · simp only [hrj0, show rl ≠ 0 by omega, ↓reduceIte]
+          have : 1 ≤ 3 ^ (rl - 1) := Nat.one_le_pow _ 3 (by decide); omega
+        · simp only [hrj0, show rl ≠ 0 by omega, ↓reduceIte]
+          exact Nat.mul_le_mul_left 4 (pow3_le (by omega))
+      have htle_rl : t ≤ base + lr07DrainStart rl := le_of_lt hl_lt_start
+      change (if t ≤ base + lr07DrainStart rj then lr07DrainStep rj else base + lr07DrainEnd rj - t) ≤
+        (if t ≤ base + lr07DrainStart rl then lr07DrainStep rl else base + lr07DrainEnd rl - t)
+      simp only [htle_rl, ↓reduceIte]; exact le_trans hrem_j_le hstep_mono
 /-- Exact `SRPT` validity and closed-form total flow time `lr07CascadeSrptFlow k` for all `k ≥ 1`. -/
 theorem lr07CascadeSrpt_isSRPT_and_flow {k : ℕ} (hk : 1 ≤ k) :
     IsSRPTSched 2 (lr07CascadeJobs k) (lr07CascadeSrpt k) (lr07CascadeHorizon k) ∧
     totalFlowTime (lr07CascadeJobs k) (lr07CascadeSrpt k) (lr07CascadeHorizon k) = lr07CascadeSrptFlow k := by
-  have hk0 : k ≠ 0 := (by omega); obtain ⟨hph1, hph2, hph3⟩ := lr07CascadeSrpt_phase_spec hk
-  obtain ⟨hsubH, hwd_stage, hrem_left, hdrain_unf, hvalid⟩ := lr07CascadeSrpt_valid_and_aux hk
-  have hsrpt : IsSRPTSched 2 (lr07CascadeJobs k) (lr07CascadeSrpt k) (lr07CascadeHorizon k) := by
-    refine ⟨hvalid, ?_, ?_⟩
-    · intro t ht; have hsub_u : lr07CascadeSrpt k t ⊆ unfinishedAt (lr07CascadeJobs k) (lr07CascadeSrpt k) t :=
-        fun j hj => mem_unfinishedAt_of_mem_sched hvalid hj
-      have hcard_le_u := card_le_card hsub_u; have hcard_le_2 := hvalid.card_le t
-      by_cases hfull : (lr07CascadeSrpt k t).card = 2
-      · omega
-      · suffices heq : unfinishedAt (lr07CascadeJobs k) (lr07CascadeSrpt k) t ⊆ lr07CascadeSrpt k t by
-          have := eq_of_subset_of_card_le hsub_u (card_le_card heq); rw [← this]; omega
-        intro j hj; obtain ⟨hrel, hrem⟩ := (mem_unfinishedAt_iff _ _ _ _).mp hj; by_contra hnot
-        by_cases ht1 : t < lr07StageStart k k
-        · obtain ⟨i, hi, hge, hlt⟩ := exists_unique_lr07_stage ht1; rw [hph1 i hi t hge hlt] at hfull hnot
-          split_ifs at hfull hnot with h1 hi0
-          · rw [card_pair (by simp [Fin.ext_iff])] at hfull; exact hfull rfl
-          · subst hi0; rw [zero_add] at hlt; by_cases hj3 : j.1 < 3 * k
-            · have hdiv0 : j.1 / 3 = 0 := by
-                by_contra hne; have := lr07StageStart_mono k (show 1 ≤ j.1 / 3 by omega) (by omega)
-                simp only [lr07CascadeJobs, hj3, ↓reduceIte] at hrel; omega
-              by_cases hm2 : j.1 % 3 < 2
-              · unfold remTime at hrem; rw [hwd_stage j t hj3] at hrem
-                simp only [lr07CascadeJobs, lr07SrptWork, hj3, hm2, hdiv0, ↓reduceIte] at hrem
-                split_ifs at hrem <;> omega
-              · exact hnot (by simp only [mem_singleton, Fin.ext_iff]; omega)
-            · simp only [lr07CascadeJobs, hj3, ↓reduceIte] at hrel; omega
-          · rw [card_pair (by simp [Fin.ext_iff]; omega)] at hfull; exact hfull rfl
-        · by_cases ht2 : t < lr07StageStart k k + lr07TailLen k
-          · rw [hph2 t (by omega) ht2, card_pair (by simp [Fin.ext_iff])] at hfull; exact hfull rfl
-          · let base := lr07StageStart k k + lr07TailLen k
-            obtain ⟨hj3, hm2, hδ_lt_r⟩ := hdrain_unf t (by omega) j hrem; let r := k - 1 - j.1 / 3
-            have hδ_lt_start : t < base + lr07DrainStart r := by
-              by_contra hge
-              exact hnot ((hph3 t (by omega) j).mpr ⟨hj3, hm2, by dsimp only [base, r] at hge ⊢; omega, hδ_lt_r⟩)
-            have hr_ge2 : 2 ≤ r := by
-              by_contra hlt2
-              have : lr07DrainStart r = 0 := (by unfold lr07DrainStart; simp [show r < 2 by omega]); omega
-            have hex_par : ∀ b : ℕ, b < 2 →
-                ∃ s < r, s % 2 = b ∧ base + lr07DrainStart s ≤ t ∧ t < base + lr07DrainEnd s := fun b hb => by
-              have hex_s : ∃ s, s < r ∧ s % 2 = b ∧ t < base + lr07DrainEnd s := by
-                have hst : lr07DrainStart r = lr07DrainEnd (r - 2) := by
-                  unfold lr07DrainStart; simp [show ¬ r < 2 by omega]
-                rw [hst] at hδ_lt_start; by_cases hpar : (r - 2) % 2 = b
-                · exact ⟨r - 2, by omega, hpar, hδ_lt_start⟩
-                · have := lr07DrainEnd_strictMono (show r - 2 < r - 1 by omega)
-                  exact ⟨r - 1, by omega, by omega, by omega⟩
-              let s := Nat.find hex_s; have hs := Nat.find_spec hex_s; refine ⟨s, hs.1, hs.2.1, ?_, hs.2.2⟩
-              unfold lr07DrainStart; split_ifs with hs2
-              · omega
-              · by_contra hlt_prev; exact Nat.find_min hex_s (show s - 2 < s by omega) ⟨by omega, by omega, by omega⟩
-            obtain ⟨s0, hs0r, hs0p, hs0ge, hs0lt⟩ := hex_par 0 (by decide)
-            obtain ⟨s1, hs1r, hs1p, hs1ge, hs1lt⟩ := hex_par 1 (by decide)
-            have hmem_s : ∀ s, s < r → base + lr07DrainStart s ≤ t → t < base + lr07DrainEnd s →
-                (⟨3 * (k - 1 - s) + 2, by unfold lr07CascadeNumJobs; omega⟩ : Fin _) ∈
-                lr07CascadeSrpt k t := fun s hsr hsg hsl => (hph3 t (by omega) _).mpr
-              ⟨by dsimp only; omega, by dsimp only; omega,
-               by simpa [show (3 * (k - 1 - s) + 2) / 3 = k - 1 - s by omega,
-                 show k - 1 - (k - 1 - s) = s by omega] using hsg,
-               by simpa [show (3 * (k - 1 - s) + 2) / 3 = k - 1 - s by omega,
-                 show k - 1 - (k - 1 - s) = s by omega] using hsl⟩
-            have hpair : ({⟨3 * (k - 1 - s0) + 2, by unfold lr07CascadeNumJobs; omega⟩,
-                ⟨3 * (k - 1 - s1) + 2, by unfold lr07CascadeNumJobs; omega⟩} : Finset _) ⊆ lr07CascadeSrpt k t :=
-              fun x hx => by
-                rcases mem_insert.mp hx with rfl | h'
-                · exact hmem_s s0 hs0r hs0ge hs0lt
-                · rw [mem_singleton.mp h']; exact hmem_s s1 hs1r hs1ge hs1lt
-            have hc := card_le_card hpair; rw [card_pair (by simp [Fin.ext_iff]; omega)] at hc; omega
-    · intro t ht j hj l hl hlnot; obtain ⟨hl_rel, hl_rem⟩ := (mem_unfinishedAt_iff _ _ _ _).mp hl
-      by_cases ht1 : t < lr07StageStart k k
-      · obtain ⟨i, hi, hge, hlt⟩ := exists_unique_lr07_stage ht1; rw [hph1 i hi t hge hlt] at hj hlnot
-        have hl3 : l.1 < 3 * k := by by_contra hge3; simp only [lr07CascadeJobs, hge3, ↓reduceIte] at hl_rel; omega
-        have hl_le_i : l.1 / 3 ≤ i := by
-          by_contra hgt; have := lr07StageStart_mono k (show i + 1 ≤ l.1 / 3 by omega) (by omega)
-          simp only [lr07CascadeJobs, hl3, ↓reduceIte] at hl_rel; omega
-        have hlm2 : l.1 % 3 = 2 := by
-          by_contra hne; have hlt2 : l.1 % 3 < 2 := (by omega)
-          unfold remTime at hl_rem; rw [hwd_stage l t hl3] at hl_rem
-          simp only [lr07CascadeJobs, lr07SrptWork, hl3, hlt2, ↓reduceIte] at hl_rem; by_cases hli : l.1 / 3 = i
-          · rw [hli] at hl_rem
-            have hlt_p : t < lr07StageStart k i + lr07StageSize k i := by split_ifs at hl_rem <;> omega
-            simp only [hlt_p, ↓reduceIte, mem_insert, mem_singleton, Fin.ext_iff] at hlnot; omega
-          · have hle_i := lr07StageStart_mono k (show l.1 / 3 + 1 ≤ i by omega) (by omega)
-            have hnl := lr07StageStart_succ (show l.1 / 3 < k by omega)
-            unfold lr07StageSize at hl_rem; split_ifs at hl_rem <;> omega
-        rw [(hrem_left l t hl3 hlm2).1 i hi hge hlt hl_le_i]; by_cases h1 : t < lr07StageStart k i + lr07StageSize k i
-        · simp only [h1, ↓reduceIte, mem_insert, mem_singleton, Fin.ext_iff] at hj
-          have hrem_j_le : remTime (lr07CascadeJobs k) (lr07CascadeSrpt k) j t ≤ lr07StageSize k i := by
-            unfold remTime lr07CascadeJobs
-            simp only [show j.1 < 3 * k by omega, show j.1 / 3 = i by omega, ↓reduceIte]; omega
-          have hpow1 : i ≥ 1 → lr07StageSize k i ≤ 2 * 3 ^ (k - i) := fun hi1 => by
-            unfold lr07StageSize; rw [show k - i = (k - 1 - i) + 1 by omega, pow_succ, mul_comm]; omega
-          have hpowg : l.1 / 3 + 1 < i → lr07StageSize k i ≤ 4 * 3 ^ (k - 2 - l.1 / 3) := fun _ => by
-            unfold lr07StageSize; exact Nat.mul_le_mul_left 4 (Nat.pow_le_pow_right (by decide) (by omega))
-          by_cases hli : l.1 / 3 = i
-          · simp only [lr07SrptRemStage, hli, ↓reduceIte, le_of_lt h1]; omega
-          · by_cases hli1 : l.1 / 3 + 1 = i
-            · simp only [lr07SrptRemStage, hli, hli1, ↓reduceIte, le_of_lt h1]; have := hpow1 (by omega); omega
-            · simp only [lr07SrptRemStage, hli, hli1, ↓reduceIte]; have := hpowg (by omega); omega
-        · simp only [h1, ↓reduceIte] at hj hlnot; have hl_old : l.1 / 3 + 1 < i := by
-            split_ifs at hlnot with hi0
-            · simp only [mem_singleton, Fin.ext_iff] at hlnot; omega
-            · simp only [mem_insert, mem_singleton, Fin.ext_iff] at hlnot; omega
-          simp only [lr07SrptRemStage, show l.1 / 3 ≠ i by omega, show l.1 / 3 + 1 ≠ i by omega, ↓reduceIte]
-          have hjm : j.1 < 3 * k ∧ j.1 % 3 = 2 ∧ (j.1 / 3 = i ∨ j.1 / 3 + 1 = i) := by
-            split_ifs at hj with hi0
-            · simp only [mem_singleton, Fin.ext_iff] at hj; omega
-            · simp only [mem_insert, mem_singleton, Fin.ext_iff] at hj; omega
-          rw [(hrem_left j t hjm.1 hjm.2.1).1 i hi hge hlt (by omega)]
-          have hpow_cmp : 2 * 3 ^ (k - i) ≤ 4 * 3 ^ (k - 2 - l.1 / 3) := by
-            have := Nat.pow_le_pow_right (show 1 ≤ 3 by decide) (show k - i ≤ k - 2 - l.1 / 3 by omega); omega
-          have hpow_cmp2 : lr07StageSize k i ≤ 4 * 3 ^ (k - 2 - l.1 / 3) := by
-            unfold lr07StageSize; exact Nat.mul_le_mul_left 4 (Nat.pow_le_pow_right (by decide) (by omega))
-          rcases hjm.2.2 with hji | hji1
-          · simp only [lr07SrptRemStage, hji, ↓reduceIte]; split_ifs <;> omega
-          · simp only [lr07SrptRemStage, show j.1 / 3 ≠ i by omega, hji1, ↓reduceIte]; split_ifs <;> omega
-      · by_cases ht2 : t < lr07StageStart k k + lr07TailLen k
-        · rw [hph2 t (by omega) ht2] at hj; have hj_unit : (lr07CascadeJobs k j).proc = 1 := by
-            simp only [mem_insert, mem_singleton, Fin.ext_iff] at hj
-            simp [lr07CascadeJobs, show ¬ j.1 < 3 * k by omega]
-          unfold remTime at hl_rem ⊢; omega
-        · let base := lr07StageStart k k + lr07TailLen k; have hj_info := (hph3 t (by omega) j).mp hj
-          obtain ⟨hl3, hlm2, hl_lt_end⟩ := hdrain_unf t (by omega) l hl_rem
-          rw [(hrem_left j t hj_info.1 hj_info.2.1).2 (by omega), (hrem_left l t hl3 hlm2).2 (by omega)]
-          let rj := k - 1 - j.1 / 3; let rl := k - 1 - l.1 / 3; have hl_lt_start : t < base + lr07DrainStart rl := by
-            by_contra hge
-            exact hlnot ((hph3 t (by omega) l).mpr ⟨hl3, hlm2, by dsimp only [base, rl] at hge ⊢; omega, hl_lt_end⟩)
-          have hrl_ge2 : 2 ≤ rl := by
-            by_contra hlt2
-            have : lr07DrainStart rl = 0 := (by unfold lr07DrainStart; simp [show rl < 2 by omega]); omega
-          have hrj_lt_rl : rj < rl := by
-            by_contra hge; have hle_s : lr07DrainStart rl ≤ lr07DrainStart rj := by
-              unfold lr07DrainStart; simp only [show ¬ rl < 2 by omega, show ¬ rj < 2 by omega, ↓reduceIte]
-              exact lr07DrainEnd_strictMono.monotone (by omega)
-            have hgej : base + lr07DrainStart rj ≤ t := hj_info.2.2.1; omega
-          have hrem_j_le : (if t ≤ base + lr07DrainStart rj then lr07DrainStep rj
-              else base + lr07DrainEnd rj - t) ≤ lr07DrainStep rj := by
-            have := lr07DrainStart_add_step rj; split_ifs <;> omega
-          have hstep_mono : lr07DrainStep rj ≤ lr07DrainStep rl := by
-            unfold lr07DrainStep; by_cases hrj0 : rj = 0
-            · simp only [hrj0, show rl ≠ 0 by omega, ↓reduceIte]
-              have : 1 ≤ 3 ^ (rl - 1) := Nat.one_le_pow _ 3 (by decide); omega
-            · simp only [hrj0, show rl ≠ 0 by omega, ↓reduceIte]
-              exact Nat.mul_le_mul_left 4 (Nat.pow_le_pow_right (by decide) (by omega))
-          have htle_rl : t ≤ base + lr07DrainStart rl := le_of_lt hl_lt_start
-          change (if t ≤ base + lr07DrainStart rj then lr07DrainStep rj else base + lr07DrainEnd rj - t) ≤
-            (if t ≤ base + lr07DrainStart rl then lr07DrainStep rl else base + lr07DrainEnd rl - t)
-          simp only [htle_rl, ↓reduceIte]; exact le_trans hrem_j_le hstep_mono
-  refine ⟨hsrpt, ?_⟩; unfold totalFlowTime flowTime; have hflow_j : ∀ j : Fin (lr07CascadeNumJobs k),
+  have hsubH := lr07CascadeSrptSlots_sub hk
+  refine ⟨⟨lr07CascadeSrpt_valid hk, lr07CascadeSrpt_wc hk, lr07CascadeSrpt_prio hk⟩, ?_⟩
+  unfold totalFlowTime flowTime; have hflow_j : ∀ j : Fin (lr07CascadeNumJobs k),
       completionTime (lr07CascadeSrpt k) (lr07CascadeHorizon k) j - (lr07CascadeJobs k j).release =
       if j.1 < 3 * k then if j.1 % 3 < 2 then lr07StageSize k (j.1 / 3)
         else lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - j.1 / 3) - lr07StageStart k (j.1 / 3)
@@ -1569,17 +1541,13 @@ theorem lr07CascadeSrpt_isSRPT_and_flow {k : ℕ} (hk : 1 ≤ k) :
     by_cases hj3 : j.1 < 3 * k
     · simp only [hj3, ↓reduceIte]; have hnext := lr07StageStart_succ (show j.1 / 3 < k by omega)
       have hle_k := lr07StageStart_mono k (show j.1 / 3 + 1 ≤ k by omega) le_rfl; by_cases hm2 : j.1 % 3 < 2
-      · simp only [hm2, ↓reduceIte]; have hp_pos : 0 < lr07StageSize k (j.1 / 3) := by
-          unfold lr07StageSize; have : 0 < 3 ^ (k - 1 - j.1 / 3) := (by positivity); omega
+      · simp only [hm2, ↓reduceIte]; have hp_pos := lr07StageSize_pos k (j.1 / 3)
         rw [completionTime_schedOfSlots_eq (lr07CascadeSrptSlots k) (lr07CascadeHorizon k) j
           (lr07StageStart k (j.1 / 3) + lr07StageSize k (j.1 / 3)) (by omega) (hsubH j)
           (fun u hu => by simp only [lr07CascadeSrptSlots, hj3, hm2, ↓reduceIte, mem_Ico] at hu; omega)
           (by simp only [lr07CascadeSrptSlots, hj3, hm2, ↓reduceIte, mem_Ico]; omega)]; simp [lr07CascadeJobs, hj3]
       · simp only [hm2, ↓reduceIte]; let base := lr07StageStart k k + lr07TailLen k; let r := k - 1 - j.1 / 3
-        have hdstep := lr07DrainStart_add_step r; have hstep_pos : 0 < lr07DrainStep r := by
-          unfold lr07DrainStep; split_ifs
-          · decide
-          · have : 0 < 3 ^ (r - 1) := (by positivity); omega
+        have hdstep := lr07DrainStart_add_step r; have hstep_pos := lr07DrainStep_pos r
         rw [completionTime_schedOfSlots_eq (lr07CascadeSrptSlots k) (lr07CascadeHorizon k) j
           (base + lr07DrainEnd r) (by omega) (hsubH j) (fun u hu => by
             simp only [lr07CascadeSrptSlots, hj3, hm2, ↓reduceIte] at hu; split_ifs at hu with hi1
@@ -1587,49 +1555,49 @@ theorem lr07CascadeSrpt_isSRPT_and_flow {k : ℕ} (hk : 1 ≤ k) :
               rcases mem_union.mp hu with h12 | h3
               · rcases mem_union.mp h12 with h1 | h2 <;> (rw [mem_Ico] at *; omega)
               · rw [mem_Ico] at h3; dsimp only [base, r]; omega
-            · have hr0 : r = 0 := (by omega)
+            · have hr0 : r = 0 := by omega
               rw [hr0]; rcases mem_union.mp hu with h1 | h2 <;> (rw [mem_Ico] at *; omega))
           (by simp only [lr07CascadeSrptSlots, hj3, hm2, ↓reduceIte]; split_ifs with hi1
               · exact mem_union_right _ (mem_Ico.mpr
                   ⟨by dsimp only [base, r] at *; omega, by dsimp only [base, r] at *; omega⟩)
-              · have hr0 : r = 0 := (by omega); rw [hr0] at hdstep hstep_pos ⊢; exact mem_union_right _ (mem_Ico.mpr
+              · have hr0 : r = 0 := by omega
+                rw [hr0] at hdstep hstep_pos ⊢; exact mem_union_right _ (mem_Ico.mpr
                   ⟨by dsimp only [base, r] at *; omega, by dsimp only [base, r] at *; omega⟩))]
         simp [lr07CascadeJobs, hj3, base, r]
     · simp only [hj3, ↓reduceIte]; rw [completionTime_schedOfSlots_eq (lr07CascadeSrptSlots k) (lr07CascadeHorizon k) j
         (lr07StageStart k k + (j.1 - 3 * k) / 2 + 1) (by omega) (hsubH j)
         (fun u hu => by simp only [lr07CascadeSrptSlots, hj3, ↓reduceIte, mem_singleton] at hu; omega)
         (by simp [lr07CascadeSrptSlots, hj3])]; simp [lr07CascadeJobs, hj3]
-  calc ∑ j : Fin (lr07CascadeNumJobs k),
-        (completionTime (lr07CascadeSrpt k) (lr07CascadeHorizon k) j - (lr07CascadeJobs k j).release)
-      = ∑ x ∈ range (3 * k + 2 * lr07TailLen k), (if x < 3 * k then if x % 3 < 2 then lr07StageSize k (x / 3)
-            else lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - x / 3) - lr07StageStart k (x / 3)
-           else 1) := by
-        change ∑ j : Fin (3 * k + 2 * lr07TailLen k), _ = _
-        rw [← Fin.sum_univ_eq_sum_range _ (3 * k + 2 * lr07TailLen k)]; exact sum_congr rfl fun j _ => hflow_j j
-    _ = (∑ x ∈ range (3 * k), (if x % 3 < 2 then lr07StageSize k (x / 3)
-           else lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - x / 3) -
-             lr07StageStart k (x / 3))) + 2 * lr07TailLen k := by
-        rw [sum_range_add]; congr 1
-        · exact sum_congr rfl fun x hx => by simp [mem_range.mp hx]
-        · calc _ = ∑ _x ∈ range (2 * lr07TailLen k), 1 := sum_congr rfl fun _ _ => by split_ifs <;> omega
-            _ = 2 * lr07TailLen k := by simp
-    _ = lr07CascadeSrptFlow k := by
-        rw [sum_range_three_mul]
-        have hstep : ∑ i ∈ range k, ((if (3 * i) % 3 < 2 then lr07StageSize k (3 * i / 3) else
-              lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - 3 * i / 3) - lr07StageStart k (3 * i / 3)) +
-            (if (3 * i + 1) % 3 < 2 then lr07StageSize k ((3 * i + 1) / 3) else lr07StageStart k k + lr07TailLen k +
-              lr07DrainEnd (k - 1 - (3 * i + 1) / 3) - lr07StageStart k ((3 * i + 1) / 3)) +
-            (if (3 * i + 2) % 3 < 2 then lr07StageSize k ((3 * i + 2) / 3) else lr07StageStart k k + lr07TailLen k +
-              lr07DrainEnd (k - 1 - (3 * i + 2) / 3) - lr07StageStart k ((3 * i + 2) / 3))) =
-            ∑ i ∈ range k, (4 * (2 * 3 ^ (k - 1 - i)) + (lr07StageStart k k + lr07TailLen k +
-              lr07DrainEnd (k - 1 - i) - lr07StageStart k i)) := sum_congr rfl fun i _ => by
-          have h0 : (3 * i) % 3 < 2 ∧ (3 * i) / 3 = i := ⟨by omega, by omega⟩
-          have h1 : (3 * i + 1) % 3 < 2 ∧ (3 * i + 1) / 3 = i := ⟨by omega, by omega⟩
-          have h2 : ¬ (3 * i + 2) % 3 < 2 ∧ (3 * i + 2) / 3 = i := ⟨by omega, by omega⟩
-          simp only [h0.1, h0.2, h1.1, h1.2, h2.1, h2.2, ↓reduceIte, lr07StageSize]; ring
-        rw [hstep, sum_add_distrib, ← mul_sum, sum_two_mul_three_pow_rev k]
-        unfold lr07CascadeSrptFlow lr07TailLen; ring
-
+  rw [sum_congr rfl fun j _ => hflow_j j,
+    Fin.sum_univ_eq_sum_range (fun x => if x < 3 * k then if x % 3 < 2 then lr07StageSize k (x / 3)
+      else lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - x / 3) - lr07StageStart k (x / 3)
+      else 1) (lr07CascadeNumJobs k)]
+  unfold lr07CascadeNumJobs; rw [sum_range_add]
+  have hL : ∑ x ∈ range (3 * k), (if x < 3 * k then if x % 3 < 2 then lr07StageSize k (x / 3)
+      else lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - x / 3) - lr07StageStart k (x / 3) else 1) =
+      ∑ x ∈ range (3 * k), (if x % 3 < 2 then lr07StageSize k (x / 3)
+      else lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - x / 3) - lr07StageStart k (x / 3)) :=
+    sum_congr rfl fun x hx => ite_eq_left_iff.mpr fun h => absurd (mem_range.mp hx) h
+  have hR : ∑ x ∈ range (2 * lr07TailLen k), (if 3 * k + x < 3 * k then if (3 * k + x) % 3 < 2 then
+      lr07StageSize k ((3 * k + x) / 3) else lr07StageStart k k + lr07TailLen k +
+      lr07DrainEnd (k - 1 - (3 * k + x) / 3) - lr07StageStart k ((3 * k + x) / 3) else 1) =
+      2 * lr07TailLen k := by
+    rw [sum_congr rfl fun x _ => ite_eq_right_iff.mpr fun h => by omega]
+    simp only [sum_const, card_range, smul_eq_mul, mul_one]
+  rw [hL, hR, sum_range_three_mul]
+  have hstep : ∑ i ∈ range k, ((if (3 * i) % 3 < 2 then lr07StageSize k (3 * i / 3) else
+        lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - 3 * i / 3) - lr07StageStart k (3 * i / 3)) +
+      (if (3 * i + 1) % 3 < 2 then lr07StageSize k ((3 * i + 1) / 3) else lr07StageStart k k + lr07TailLen k +
+        lr07DrainEnd (k - 1 - (3 * i + 1) / 3) - lr07StageStart k ((3 * i + 1) / 3)) +
+      (if (3 * i + 2) % 3 < 2 then lr07StageSize k ((3 * i + 2) / 3) else lr07StageStart k k + lr07TailLen k +
+        lr07DrainEnd (k - 1 - (3 * i + 2) / 3) - lr07StageStart k ((3 * i + 2) / 3))) =
+      ∑ i ∈ range k, (4 * (2 * 3 ^ (k - 1 - i)) + (lr07StageStart k k + lr07TailLen k +
+        lr07DrainEnd (k - 1 - i) - lr07StageStart k i)) := sum_congr rfl fun i _ => by
+    have h0 : (3 * i) % 3 < 2 ∧ (3 * i) / 3 = i := ⟨by omega, by omega⟩
+    have h1 : (3 * i + 1) % 3 < 2 ∧ (3 * i + 1) / 3 = i := ⟨by omega, by omega⟩
+    have h2 : ¬ (3 * i + 2) % 3 < 2 ∧ (3 * i + 2) / 3 = i := ⟨by omega, by omega⟩
+    simp only [h0.1, h0.2, h1.1, h1.2, h2.1, h2.2, ↓reduceIte, lr07StageSize]; omega
+  rw [hstep, sum_add_distrib, ← mul_sum, sum_two_mul_three_pow_rev k]; unfold lr07CascadeSrptFlow lr07TailLen; omega
 /-- **Leonardi–Raz '07 Exact Cascade Checkpoints (`lr07_cascade_exact_checkpoints`):** Exact rational `SRPT / OPT`
 progression on `m = 2` machines: `53/34 ≈ 1.559` (`k = 2`), `193/106 ≈ 1.821` (`k = 3`), `334/161 ≈ 2.075` (`k =
 4`), and `845129/236194 ≈ 3.578 > 7/2` (`k = 10`). -/
@@ -1654,11 +1622,22 @@ theorem lr07_cascade_exact_checkpoints :
   have h4o := (lr07CascadeOpt_valid_and_flow (k := 4) (by decide)).2
   have h10s := (lr07CascadeSrpt_isSRPT_and_flow (k := 10) (by decide)).2
   have h10o := (lr07CascadeOpt_valid_and_flow (k := 10) (by decide)).2
-  exact ⟨⟨h2s.trans (by decide), by omega, by norm_num, by norm_num, by norm_num⟩,
-    ⟨h3s.trans (by decide), by omega, by norm_num, by norm_num, by norm_num⟩,
-    ⟨h4s.trans (by decide), by omega, by norm_num, by norm_num, by norm_num⟩,
-    ⟨h10s.trans (by decide), by omega, by norm_num, by norm_num⟩⟩
-
+  have qeq : ∀ a b c d : ℕ, 0 < b → 0 < d → a * d = c * b → (a : ℚ) / b = c / d := fun a b c d hb hd h =>
+    (div_eq_div_iff (Nat.cast_ne_zero.mpr (Nat.ne_zero_of_lt hb))
+      (Nat.cast_ne_zero.mpr (Nat.ne_zero_of_lt hd))).mpr (by exact_mod_cast h)
+  have qlt : ∀ a b c d : ℕ, 0 < b → 0 < d → a * d < c * b → (a : ℚ) / b < c / d := fun a b c d hb hd h =>
+    (div_lt_div_iff₀ (Nat.cast_pos.mpr hb) (Nat.cast_pos.mpr hd)).mpr (by exact_mod_cast h)
+  exact ⟨⟨h2s.trans (by decide), by omega, qeq 212 136 53 34 (by decide) (by decide) (by decide),
+      qlt 1558 1000 53 34 (by decide) (by decide) (by decide),
+      qlt 53 34 1559 1000 (by decide) (by decide) (by decide)⟩,
+    ⟨h3s.trans (by decide), by omega, qeq 772 424 193 106 (by decide) (by decide) (by decide),
+      qlt 1820 1000 193 106 (by decide) (by decide) (by decide),
+      qlt 193 106 1821 1000 (by decide) (by decide) (by decide)⟩,
+    ⟨h4s.trans (by decide), by omega, qeq 2672 1288 334 161 (by decide) (by decide) (by decide),
+      qlt 2074 1000 334 161 (by decide) (by decide) (by decide),
+      qlt 334 161 2075 1000 (by decide) (by decide) (by decide)⟩,
+    ⟨h10s.trans (by decide), by omega, qeq 3380516 944776 845129 236194 (by decide) (by decide) (by decide),
+      qlt 7 2 845129 236194 (by decide) (by decide) (by decide)⟩⟩
 /-- **Leonardi–Raz '07 General `Ω(log(min(n/m, P)))` Lower Bound (`lr07_cascade_general_lower_bound`):**
 For every `k ≥ 1`, `P = 4 · 3^(k - 1) ≤ n / 2` (`k ≤ Nat.log 2 P`), `F_OPT = 16 · 3^k - 8`, and
 `F_SRPT ≥ (4k + 16) · 3^k - 8`, yielding `(k + 4) * F_OPT ≤ 4 * F_SRPT`. -/
@@ -1671,16 +1650,17 @@ theorem lr07_cascade_general_lower_bound {k : ℕ} (hk : 1 ≤ k) :
     4 * totalFlowTime (lr07CascadeJobs k) (lr07CascadeSrpt k) (lr07CascadeHorizon k) := by
   intro P; have hs := (lr07CascadeSrpt_isSRPT_and_flow hk).2; have ho := (lr07CascadeOpt_valid_and_flow hk).2
   have h1 : 1 ≤ 3 ^ k := Nat.one_le_pow k 3 (by decide); have h3k : 3 ^ k = 3 * 3 ^ (k - 1) := by
-    conv_lhs => rw [show k = (k - 1) + 1 by omega, pow_succ, mul_comm]
+    conv_lhs => rw [show k = (k - 1) + 1 by omega, pow3_succ_mul]
   have hP_le : ∀ j, (lr07CascadeJobs k j).proc ≤ P := fun j => by
-    unfold lr07CascadeJobs lr07StageSize; split_ifs
-    · dsimp only [P]; exact Nat.mul_le_mul_left 4 (Nat.pow_le_pow_right (by decide) (by omega))
-    · dsimp only [P]; have : 1 ≤ 3 ^ (k - 1) := Nat.one_le_pow _ 3 (by decide); omega
+    unfold lr07CascadeJobs lr07StageSize; split_ifs <;> dsimp only [P]
+    · exact Nat.mul_le_mul_left 4 (pow3_le (by omega))
+    · have : 1 ≤ 3 ^ (k - 1) := Nat.one_le_pow _ 3 (by decide); omega
   have hP_n2 : P ≤ lr07CascadeNumJobs k / 2 := by unfold lr07CascadeNumJobs lr07TailLen P; omega
   have hk_log : k ≤ Nat.log 2 P := by
-    rw [Nat.le_log_iff_pow_le (by decide) (by dsimp only [P]; positivity)]
+    rw [Nat.le_log_iff_pow_le (by decide) (by
+      dsimp only [P]; exact Nat.ne_of_gt (Nat.mul_pos (by decide : 0 < 4) (pow3_pos (k - 1))))]
     have h23 : 2 ^ (k - 1) ≤ 3 ^ (k - 1) := Nat.pow_le_pow_left (by decide) (k - 1)
-    have h2k : 2 ^ k = 2 * 2 ^ (k - 1) := by conv_lhs => rw [show k = (k - 1) + 1 by omega, pow_succ, mul_comm]
+    have h2k : 2 ^ k = 2 * 2 ^ (k - 1) := by conv_lhs => rw [show k = (k - 1) + 1 by omega, pow2_succ_mul]
     dsimp only [P]; omega
   have hlb : (4 * k + 16) * 3 ^ k - 8 ≤ lr07CascadeSrptFlow k := by
     unfold lr07CascadeSrptFlow; have hsum_ge : k * lr07TailLen k + 4 * 3 ^ k - 4 ≤ ∑ j ∈ range k,
@@ -1688,13 +1668,11 @@ theorem lr07_cascade_general_lower_bound {k : ℕ} (hk : 1 ≤ k) :
       have hterm : ∀ j ∈ range k, lr07TailLen k + 3 * (3 ^ (k - j) - 1) + lr07DrainStep (k - 1 - j) ≤
           lr07StageStart k k + lr07TailLen k + lr07DrainEnd (k - 1 - j) - lr07StageStart k j := by
         intro j hj; have hjk := mem_range.mp hj; have hstep := lr07DrainStart_add_step (k - 1 - j)
-        unfold lr07StageStart; rw [Nat.sub_self, pow_zero]
-        have hle1 : 3 ^ (k - j) ≤ 3 ^ k := Nat.pow_le_pow_right (by decide) (by omega)
+        unfold lr07StageStart; rw [Nat.sub_self, pow_zero]; have hle1 : 3 ^ (k - j) ≤ 3 ^ k := pow3_le (by omega)
         have hge1 : 1 ≤ 3 ^ (k - j) := Nat.one_le_pow _ 3 (by decide); omega
       have hsum1 := sum_le_sum hterm; have hsplit : ∑ j ∈ range k,
-          (lr07TailLen k + 3 * (3 ^ (k - j) - 1) + lr07DrainStep (k - 1 - j)) =
-          k * lr07TailLen k + (∑ j ∈ range k, 3 * (3 ^ (k - j) - 1)) +
-          (∑ j ∈ range k, lr07DrainStep (k - 1 - j)) := by
+          (lr07TailLen k + 3 * (3 ^ (k - j) - 1) + lr07DrainStep (k - 1 - j)) = k * lr07TailLen k +
+          (∑ j ∈ range k, 3 * (3 ^ (k - j) - 1)) + (∑ j ∈ range k, lr07DrainStep (k - 1 - j)) := by
         rw [sum_add_distrib, sum_add_distrib, sum_const, card_range, smul_eq_mul]
       have hsum_mid : 2 * ∑ j ∈ range k, 3 * (3 ^ (k - j) - 1) = 9 * (3 ^ k - 1) - 6 * k := by
         have heq : ∑ j ∈ range k, (3 * (3 ^ (k - j) - 1) + 3) = 3 * ∑ j ∈ range k, 3 ^ (k - j) := by
@@ -1703,31 +1681,37 @@ theorem lr07_cascade_general_lower_bound {k : ℕ} (hk : 1 ≤ k) :
         rw [sum_add_distrib, sum_const, card_range, smul_eq_mul] at heq
         have h2s : 2 * ∑ j ∈ range k, 3 ^ (k - j) = 3 * (3 ^ k - 1) := by
           rw [← sum_two_mul_three_pow_rev k, mul_sum, mul_sum]; refine sum_congr rfl fun j hj => ?_
-          have hjk := mem_range.mp hj; rw [show k - j = (k - 1 - j) + 1 by omega, pow_succ]; ring
+          have hjk := mem_range.mp hj; rw [show k - j = (k - 1 - j) + 1 by omega, pow3_succ_mul, Nat.mul_left_comm]
         omega
       have hsum_drain : ∑ j ∈ range k, lr07DrainStep (k - 1 - j) = 2 * 3 ^ (k - 1) := by
         have hsplit_k : ∑ j ∈ range k, lr07DrainStep (k - 1 - j) = (∑ j ∈ range (k - 1), lr07DrainStep (k - 1 - j)) +
-            lr07DrainStep (k - 1 - (k - 1)) := by
-          have hr : range k = insert (k - 1) (range (k - 1)) := by ext x; simp only [mem_range, mem_insert]; omega
-          rw [hr, sum_insert (by simp), add_comm]
+            lr07DrainStep (k - 1 - (k - 1)) := by rw [show range k = insert (k - 1) (range (k - 1)) by
+            ext x; simp only [mem_range, mem_insert]; omega, sum_insert (by simp), add_comm]
         have hlast : lr07DrainStep (k - 1 - (k - 1)) = 2 := by simp [lr07DrainStep]
         have hprev : ∑ j ∈ range (k - 1), lr07DrainStep (k - 1 - j) = 2 * (3 ^ (k - 1) - 1) := by
           rw [← sum_two_mul_three_pow_rev (k - 1), mul_sum]; refine sum_congr rfl fun j hj => ?_
           have hlt := mem_range.mp hj; unfold lr07DrainStep
-          simp only [show k - 1 - j ≠ 0 by omega, ↓reduceIte, show k - 1 - j - 1 = k - 1 - 1 - j by omega]; ring
+          simp only [show k - 1 - j ≠ 0 by omega, ↓reduceIte, show k - 1 - j - 1 = k - 1 - 1 - j by omega,
+            ← Nat.mul_assoc]
         have h1' : 1 ≤ 3 ^ (k - 1) := Nat.one_le_pow _ 3 (by decide); rw [hsplit_k, hlast, hprev]; omega
       have hle_k3 : ∀ m : ℕ, 1 ≤ m → 6 * m + 1 ≤ 7 * 3 ^ (m - 1) := fun m => by
-        induction m with
-        | zero => omega
-        | succ m ihm =>
-          intro _; by_cases hm : m = 0
-          · subst hm; decide
-          · have hprev := ihm (by omega); rw [show m + 1 - 1 = (m - 1) + 1 by omega, pow_succ]; omega
+        induction m with | zero => omega | succ m ihm =>
+          intro _; by_cases hm : m = 0 <;> [ (subst hm; decide);
+            (have hprev := ihm (by omega); rw [show m + 1 - 1 = (m - 1) + 1 by omega, pow_succ]; omega) ]
       have hk7 := hle_k3 k hk; omega
-    have hmul_eq : (4 * k + 16) * 3 ^ k = k * lr07TailLen k + 16 * 3 ^ k := (by unfold lr07TailLen; ring); omega
-  refine ⟨hP_le, hP_n2, hk_log, hs ▸ hlb, ho, ?_⟩; rw [hs, ho]; have h16 : 8 ≤ 16 * 3 ^ k := by omega
-  have h4k : 8 ≤ (4 * k + 16) * 3 ^ k := by nlinarith
-  have hstep : (k + 4) * (16 * 3 ^ k - 8) ≤ 4 * ((4 * k + 16) * 3 ^ k - 8) := by zify [h16, h4k]; nlinarith
+    have hmul_eq : (4 * k + 16) * 3 ^ k = k * lr07TailLen k + 16 * 3 ^ k := by
+      unfold lr07TailLen; rw [Nat.add_mul, Nat.mul_assoc, Nat.mul_left_comm 4 k (3 ^ k)]
+    omega
+  refine ⟨hP_le, hP_n2, hk_log, hs ▸ hlb, ho, ?_⟩; rw [hs, ho]
+  have hstep : (k + 4) * (16 * 3 ^ k - 8) ≤ 4 * ((4 * k + 16) * 3 ^ k - 8) := by
+    have hmul_id : (k + 4) * (16 * 3 ^ k) = 4 * ((4 * k + 16) * 3 ^ k) := by
+      have h16 : (k + 4) * 16 = 4 * (4 * k + 16) := by omega
+      rw [← Nat.mul_assoc, h16, Nat.mul_assoc]
+    have h8_le1 : (k + 4) * 8 ≤ (k + 4) * (16 * 3 ^ k) := Nat.mul_le_mul_left (k + 4) (by omega)
+    have h8_le2 : 4 * 8 ≤ 4 * ((4 * k + 16) * 3 ^ k) :=
+      Nat.mul_le_mul_left 4 (by have : 16 * 3 ^ k ≤ (4 * k + 16) * 3 ^ k := Nat.mul_le_mul_right _ (by omega); omega)
+    have h32 : 4 * 8 ≤ (k + 4) * 8 := Nat.mul_le_mul_right 8 (by omega)
+    rw [Nat.mul_sub_left_distrib, Nat.mul_sub_left_distrib, hmul_id]; omega
   exact le_trans hstep (Nat.mul_le_mul_left 4 hlb)
 
 /-! ### Section 2C: Leonardi–Raz '07 Volume Lemma & General `O(log(min(n/m, P)))` Upper Bound -/
@@ -1761,11 +1745,12 @@ private theorem srpt_smallVol_step {n m : ℕ} (jobs : Fin n → FlowJob) {S : P
         have hre : remTime jobs S j (u + 1) = (jobs j).proc := by
           unfold remTime; rw [workDone_eq_zero_of_le_release hsrpt.toValid j (le_of_eq heq.symm), Nat.sub_zero]
         exact mem_union_right _ (mem_filter.mpr ⟨mem_univ j, heq, hre ▸ h.2.2⟩)
-    calc _ ≤ ∑ j ∈ B ∪ N, remTime jobs S j (u + 1) := sum_le_sum_of_subset hsub
-      _ = (∑ j ∈ B, remTime jobs S j (u + 1)) + ∑ j ∈ N, (jobs j).proc := by
-          rw [sum_union hdisj]; congr 1; exact sum_congr rfl fun j hj => by
-            have heq := (mem_filter.mp hj).2.1; unfold remTime
-            rw [workDone_eq_zero_of_le_release hsrpt.toValid j (le_of_eq heq.symm), Nat.sub_zero]
+    have h2 : ∑ j ∈ B ∪ N, remTime jobs S j (u + 1) =
+        (∑ j ∈ B, remTime jobs S j (u + 1)) + ∑ j ∈ N, (jobs j).proc := by
+      rw [sum_union hdisj]; congr 1; exact sum_congr rfl fun j hj => by
+        have heq := (mem_filter.mp hj).2.1; unfold remTime
+        rw [workDone_eq_zero_of_le_release hsrpt.toValid j (le_of_eq heq.symm), Nat.sub_zero]
+    exact h2 ▸ sum_le_sum_of_subset hsub
   by_cases hcross : (B \ A).Nonempty
   · left; rcases hcross with ⟨j₀, hj₀⟩
     have hj₀B := (mem_sdiff.mp hj₀).1; have hj₀notA := (mem_sdiff.mp hj₀).2; have hj₀i := (mem_filter.mp hj₀B).2
@@ -1780,19 +1765,16 @@ private theorem srpt_smallVol_step {n m : ℕ} (jobs : Fin n → FlowJob) {S : P
       have hr : remTime jobs S j (u + 1) = remTime jobs S j u := by rw [remTime_succ]; simp [hnot]
       have hpr := hsrpt.priority u hu j₀ hj₀_run j ((mem_unfinishedAt_iff jobs S u j).mpr ⟨hji.1, hr ▸ hji.2.1⟩) hnot
       omega
-    have hBle : ∑ j ∈ B, remTime jobs S j (u + 1) ≤ m * x :=
-      calc _ ≤ ∑ _j ∈ B, x := sum_le_sum fun j hj => (mem_filter.mp hj).2.2.2
-        _ ≤ m * x := by
-            simp only [sum_const, smul_eq_mul]
-            exact Nat.mul_le_mul_right x (le_trans (card_le_card hB_sub) (hsrpt.card_le u))
+    have hBle : ∑ j ∈ B, remTime jobs S j (u + 1) ≤ m * x := le_trans
+      (sum_le_sum fun j hj => (mem_filter.mp hj).2.2.2) (by
+        simp only [sum_const, smul_eq_mul]
+        exact Nat.mul_le_mul_right x (le_trans (card_le_card hB_sub) (hsrpt.card_le u)))
     omega
   · have hBA : B ⊆ A := fun j hj => by by_contra hnot; exact hcross ⟨j, mem_sdiff.mpr ⟨hj, hnot⟩⟩
     by_cases hAm : A.card < m
-    · left; have hBle : ∑ j ∈ B, remTime jobs S j (u + 1) ≤ m * x :=
-        calc _ ≤ ∑ _j ∈ B, x := sum_le_sum fun j hj => (mem_filter.mp hj).2.2.2
-          _ ≤ m * x := by
-              simp only [sum_const, smul_eq_mul]
-              exact Nat.mul_le_mul_right x (le_trans (card_le_card hBA) (le_of_lt hAm))
+    · left; have hBle : ∑ j ∈ B, remTime jobs S j (u + 1) ≤ m * x := le_trans
+        (sum_le_sum fun j hj => (mem_filter.mp hj).2.2.2) (by
+          simp only [sum_const, smul_eq_mul]; exact Nat.mul_le_mul_right x (le_trans (card_le_card hBA) (le_of_lt hAm)))
       omega
     · right; have hAu : A ⊆ unfinishedAt jobs S u := fun j hj =>
         (mem_unfinishedAt_iff _ _ _ _).mpr ⟨(mem_filter.mp hj).2.1, (mem_filter.mp hj).2.2.1⟩
@@ -1812,7 +1794,6 @@ private theorem srpt_smallVol_step {n m : ℕ} (jobs : Fin n → FlowJob) {S : P
       rw [sum_add_distrib, sum_boole, Nat.cast_id] at h2; have hflt : A.filter (fun j => j ∈ S u) = S u := by
         ext j; simp only [mem_filter]; exact ⟨fun h => h.2, fun h => ⟨hSA h, h⟩⟩
       rw [hflt, hSc] at h2; change srptSmallVol jobs S x (u + 1) + m ≤ (∑ j ∈ A, remTime jobs S j u) + _; omega
-
 /-- **Leonardi–Raz '07 Volume Lemma (`srpt_volume_le_opt_add_mx`):** For ANY `m`-machine `SRPT` schedule `S_srpt`
 and ANY valid `m`-machine schedule `S_opt`, at every threshold `x` and every time `t ≤ H`, `srptSmallVol jobs S_srpt
 x t ≤ optSmallOrigVol jobs S_opt x t + m * x`. -/
@@ -1861,7 +1842,6 @@ def srptClass {n : ℕ} (jobs : Fin n → FlowJob) (S : PMSched n) (ℓ t : ℕ)
 /-- Geometric original-size class `k` (`2^k ≤ p_j < 2^(k + 1)`) of unfinished jobs in `S`. -/
 def optOrigClass {n : ℕ} (jobs : Fin n → FlowJob) (S : PMSched n) (k t : ℕ) : Finset (Fin n) :=
   (unfinishedAt jobs S t).filter (fun j => 2 ^ k ≤ (jobs j).proc ∧ (jobs j).proc < 2 ^ (k + 1))
-
 /-- Finite geometric decay sum over `ℚ`: `∑ ℓ ∈ I.filter (k ≤ ·), 2^(k + 1) / 2^ℓ ≤ 4`. -/
 theorem sum_geom_two_le_four (I : Finset ℕ) (k : ℕ) :
     ∑ ℓ ∈ I.filter (fun ℓ => k ≤ ℓ), ((2 : ℚ) ^ (k + 1) / (2 : ℚ) ^ ℓ) ≤ 4 := by
@@ -1871,22 +1851,30 @@ theorem sum_geom_two_le_four (I : Finset ℕ) (k : ℕ) :
       Finset.mem_Icc.mpr ⟨(mem_filter.mp hℓ).2, Finset.le_max' _ ℓ hℓ⟩
     have hle1 : ∑ ℓ ∈ I.filter (fun ℓ => k ≤ ℓ), ((2 : ℚ) ^ (k + 1) / (2 : ℚ) ^ ℓ) ≤
         ∑ ℓ ∈ Finset.Icc k M, ((2 : ℚ) ^ (k + 1) / (2 : ℚ) ^ ℓ) :=
-      Finset.sum_le_sum_of_subset_of_nonneg hsub fun _ _ _ => by positivity
-    have hMk : k ≤ M := (mem_filter.mp (Finset.max'_mem _ hne)).2; have hclosed : ∀ d : ℕ,
-        ∑ ℓ ∈ Finset.Icc k (k + d), ((2 : ℚ) ^ (k + 1) / (2 : ℚ) ^ ℓ) = 4 - 2 / (2 : ℚ) ^ d := by
+      Finset.sum_le_sum_of_subset_of_nonneg hsub fun ℓ _ _ =>
+        div_nonneg (le_of_lt (rat_two_pow_pos _)) (le_of_lt (rat_two_pow_pos ℓ))
+    have hMk : k ≤ M := (mem_filter.mp (Finset.max'_mem _ hne)).2
+    have hhalf : ∀ d : ℕ, (2 : ℚ) / (2 : ℚ) ^ (d + 1) = 1 / (2 : ℚ) ^ d := fun d => by
+      have h : (2 * 1 : ℚ) / (2 * (2 : ℚ) ^ d) = 1 / (2 : ℚ) ^ d := mul_div_mul_left 1 _ (by decide)
+      rw [pow_succ, mul_comm ((2 : ℚ) ^ d) 2]; rwa [mul_one] at h
+    have hclosed : ∀ d : ℕ, ∑ ℓ ∈ Finset.Icc k (k + d), ((2 : ℚ) ^ (k + 1) / (2 : ℚ) ^ ℓ) = 4 - 2 / (2 : ℚ) ^ d := by
       intro d; induction d with
       | zero =>
         simp only [add_zero, Finset.Icc_self, Finset.sum_singleton, pow_zero, div_one]
-        have hpos : (2 : ℚ) ^ k ≠ 0 := (by positivity); rw [pow_succ]; field_simp; ring
+        rw [pow_succ, mul_div_cancel_left₀ _ (rat_two_pow_ne k)]
+        exact eq_sub_of_add_eq (by exact_mod_cast (by decide : 2 + 2 = 4))
       | succ d ih =>
         have hstep : Finset.Icc k (k + (d + 1)) = insert (k + (d + 1)) (Finset.Icc k (k + d)) := by
           ext x; simp only [Finset.mem_Icc, mem_insert]; omega
-        rw [hstep, sum_insert (by simp), ih]; have hpos1 : (2 : ℚ) ^ k ≠ 0 := by positivity
-        have hpos2 : (2 : ℚ) ^ d ≠ 0 := (by positivity); rw [pow_add, pow_succ, pow_succ]; field_simp; ring
+        rw [hstep, sum_insert (by simp), ih, hhalf d]
+        have hterm : (2 : ℚ) ^ (k + 1) / (2 : ℚ) ^ (k + (d + 1)) = 1 / (2 : ℚ) ^ d := by
+          rw [pow_add (2 : ℚ) k 1, pow_add (2 : ℚ) k (d + 1), pow_one,
+            mul_div_mul_left _ _ (rat_two_pow_ne k), hhalf d]
+        have h2d : (2 : ℚ) / (2 : ℚ) ^ d = 1 / (2 : ℚ) ^ d + 1 / (2 : ℚ) ^ d := by rw [← add_div, one_add_one_eq_two]
+        rw [hterm, h2d, sub_add_eq_sub_sub, add_comm (1 / (2 : ℚ) ^ d), sub_add_cancel]
     rw [show M = k + (M - k) by omega, hclosed (M - k)] at hle1
-    have hnonneg : (0 : ℚ) ≤ 2 / (2 : ℚ) ^ (M - k) := (by positivity); linarith
-  · rw [not_nonempty_iff_eq_empty] at hne; rw [hne, Finset.sum_empty]; norm_num
-
+    exact le_trans hle1 (sub_le_self 4 (div_nonneg (by decide) (le_of_lt (rat_two_pow_pos _))))
+  · rw [not_nonempty_iff_eq_empty] at hne; rw [hne, Finset.sum_empty]; exact by decide
 /-- **Scaled Class-Sum Aggregation Lemma (`class_sum_le_of_scaled_volume`):** Reusable across both `LR '07` (`s = 1,
 c = m, F = univ`) and `AALR '02` (`s = m, c = 5`, per-machine subset `F_i`): any scaled volume invariant implies `s
 * ∑ ℓ ∈ I, |srptClass ℓ t ∩ F| ≤ 4 * |unfinishedAt S_opt t| + 2 * s * c * |I|`. -/
@@ -1922,10 +1910,9 @@ theorem class_sum_le_of_scaled_volume {n : ℕ} (jobs : Fin n → FlowJob) (hpos
             have b1 := (mem_filter.mp h1).2; have b2 := (mem_filter.mp h2).2; rcases lt_or_gt_of_ne hne with _ | _
             · have : 2 ^ (k₁ + 1) ≤ 2 ^ k₂ := Nat.pow_le_pow_right (by decide) (by omega); omega
             · have : 2 ^ (k₂ + 1) ≤ 2 ^ k₁ := Nat.pow_le_pow_right (by decide) (by omega); omega)
-      _ ≤ ∑ k ∈ range (ℓ + 1), (optOrigClass jobs S_opt k t).card * 2 ^ (k + 1) := sum_le_sum fun k _ =>
-          calc _ ≤ ∑ _j ∈ optOrigClass jobs S_opt k t, 2 ^ (k + 1) :=
-                sum_le_sum fun j hj => by have := (mem_filter.mp hj).2.2; unfold remTime; omega
-            _ = (optOrigClass jobs S_opt k t).card * 2 ^ (k + 1) := by simp
+      _ ≤ ∑ k ∈ range (ℓ + 1), (optOrigClass jobs S_opt k t).card * 2 ^ (k + 1) := sum_le_sum fun k _ => by
+          simpa using sum_le_sum (f := fun j => remTime jobs S_opt j t) (g := fun _ => 2 ^ (k + 1))
+            (s := optOrigClass jobs S_opt k t) fun j hj => by have := (mem_filter.mp hj).2.2; unfold remTime; omega
   suffices hq : ((s * ∑ ℓ ∈ I, (srptClass jobs S_alg ℓ t ∩ F).card : ℕ) : ℚ) ≤
       ((4 * (unfinishedAt jobs S_opt t).card + 2 * s * c * I.card : ℕ) : ℚ) by exact_mod_cast hq
   let M : ℕ := I.sup id + 1
@@ -1936,28 +1923,28 @@ theorem class_sum_le_of_scaled_volume {n : ℕ} (jobs : Fin n → FlowJob) (hpos
     have hq_raw : ((s : ℚ) * ((srptClass jobs S_alg ℓ t ∩ F).card : ℚ)) * (2 : ℚ) ^ ℓ ≤
         (∑ k ∈ range (ℓ + 1), ((optOrigClass jobs S_opt k t).card : ℚ) * (2 : ℚ) ^ (k + 1)) +
         (s : ℚ) * (c : ℚ) * (2 : ℚ) ^ (ℓ + 1) := by
-      have : ((s * ((srptClass jobs S_alg ℓ t ∩ F).card * 2 ^ ℓ) : ℕ) : ℚ) ≤
+      have hcast : ((s * ((srptClass jobs S_alg ℓ t ∩ F).card * 2 ^ ℓ) : ℕ) : ℚ) ≤
           ((∑ k ∈ range (ℓ + 1), (optOrigClass jobs S_opt k t).card * 2 ^ (k + 1) +
             s * c * 2 ^ (ℓ + 1) : ℕ) : ℚ) := by exact_mod_cast hnat
-      push_cast at this; linarith
-    have h2pos : (0 : ℚ) < (2 : ℚ) ^ ℓ := by positivity
-    have hdiv := (le_div_iff₀ h2pos).mpr hq_raw
+      push_cast at hcast; rwa [mul_assoc (s : ℚ)]
+    have h2pos : (0 : ℚ) < (2 : ℚ) ^ ℓ := rat_two_pow_pos ℓ; have hdiv := (le_div_iff₀ h2pos).mpr hq_raw
     have hrange_eq : (∑ k ∈ range (ℓ + 1), ((optOrigClass jobs S_opt k t).card : ℚ) * (2 : ℚ) ^ (k + 1)) /
         (2 : ℚ) ^ ℓ = ∑ k ∈ range M, if k ≤ ℓ then ((optOrigClass jobs S_opt k t).card : ℚ) *
           ((2 : ℚ) ^ (k + 1) / (2 : ℚ) ^ ℓ) else 0 := by
       rw [div_eq_mul_inv, Finset.sum_mul]; symm; rw [← sum_filter]
       have hℓM : ℓ + 1 ≤ M := Nat.succ_le_succ (le_sup (f := id) hℓ)
       rw [show (range M).filter (fun k => k ≤ ℓ) = range (ℓ + 1) by ext k; simp only [mem_filter, mem_range]; omega]
-      exact sum_congr rfl fun _ _ => by ring
+      exact sum_congr rfl fun _ _ => by simp only [div_eq_mul_inv, mul_assoc]
     have h2c : (s : ℚ) * (c : ℚ) * (2 : ℚ) ^ (ℓ + 1) / (2 : ℚ) ^ ℓ = 2 * (s : ℚ) * (c : ℚ) := by
-      have hne : (2 : ℚ) ^ ℓ ≠ 0 := ne_of_gt h2pos; rw [pow_succ]; field_simp
+      rw [pow_succ, mul_comm ((2 : ℚ) ^ ℓ) 2, ← mul_assoc ((s : ℚ) * (c : ℚ)),
+        mul_div_cancel_right₀ _ (rat_two_pow_ne ℓ), mul_comm ((s : ℚ) * (c : ℚ)) 2, ← mul_assoc]
     rwa [add_div, hrange_eq, h2c] at hdiv
   have hsum_opt_le : ∑ k ∈ range M, (optOrigClass jobs S_opt k t).card ≤ (unfinishedAt jobs S_opt t).card := by
     have hdisj : Set.PairwiseDisjoint (↑(range M) : Set ℕ) (fun k => optOrigClass jobs S_opt k t) := by
       intro k₁ _ k₂ _ hne; simp only [Function.onFun]; rw [disjoint_left]; intro j h1 h2
       have b1 := (mem_filter.mp h1).2; have b2 := (mem_filter.mp h2).2; rcases lt_or_gt_of_ne hne with ha | hb
-      · have : 2 ^ (k₁ + 1) ≤ 2 ^ k₂ := Nat.pow_le_pow_right (by decide) (by omega); omega
-      · have : 2 ^ (k₂ + 1) ≤ 2 ^ k₁ := Nat.pow_le_pow_right (by decide) (by omega); omega
+      · have : 2 ^ (k₁ + 1) ≤ 2 ^ k₂ := pow2_le (by omega); omega
+      · have : 2 ^ (k₂ + 1) ≤ 2 ^ k₁ := pow2_le (by omega); omega
     rw [← card_biUnion hdisj]; exact card_le_card fun j hj => by
       rcases mem_biUnion.mp hj with ⟨k, _, hjk⟩; exact (mem_filter.mp hjk).1
   have hsum_opt_q : ∑ k ∈ range M, ((optOrigClass jobs S_opt k t).card : ℚ) ≤
@@ -1965,19 +1952,19 @@ theorem class_sum_le_of_scaled_volume {n : ℕ} (jobs : Fin n → FlowJob) (hpos
   push_cast
   calc (s : ℚ) * ∑ ℓ ∈ I, ((srptClass jobs S_alg ℓ t ∩ F).card : ℚ)
       = ∑ ℓ ∈ I, (s : ℚ) * ((srptClass jobs S_alg ℓ t ∩ F).card : ℚ) := mul_sum _ _ _
-    _ ≤ ∑ ℓ ∈ I, ((∑ k ∈ range M,
-            if k ≤ ℓ then ((optOrigClass jobs S_opt k t).card : ℚ) * ((2 : ℚ) ^ (k + 1) / (2 : ℚ) ^ ℓ)
-            else 0) + 2 * (s : ℚ) * (c : ℚ)) := sum_le_sum hterm_q
+    _ ≤ ∑ ℓ ∈ I, ((∑ k ∈ range M, if k ≤ ℓ then
+            ((optOrigClass jobs S_opt k t).card : ℚ) * ((2 : ℚ) ^ (k + 1) / (2 : ℚ) ^ ℓ) else 0) +
+          2 * (s : ℚ) * (c : ℚ)) := sum_le_sum hterm_q
     _ = (∑ k ∈ range M, ((optOrigClass jobs S_opt k t).card : ℚ) *
           ∑ ℓ ∈ I.filter (fun ℓ => k ≤ ℓ), ((2 : ℚ) ^ (k + 1) / (2 : ℚ) ^ ℓ)) +
           2 * (s : ℚ) * (c : ℚ) * (I.card : ℚ) := by
         rw [sum_add_distrib, sum_const, nsmul_eq_mul, sum_comm]; congr 1
-        · refine sum_congr rfl fun k _ => by rw [mul_sum, sum_filter]
-        · ring
-    _ ≤ (∑ k ∈ range M, ((optOrigClass jobs S_opt k t).card : ℚ) * 4) + 2 * (s : ℚ) * (c : ℚ) * (I.card : ℚ) := by
-        gcongr with k _; exact sum_geom_two_le_four I k
+        · exact sum_congr rfl fun k _ => by rw [mul_sum, sum_filter]
+        · exact mul_comm _ _
+    _ ≤ (∑ k ∈ range M, ((optOrigClass jobs S_opt k t).card : ℚ) * 4) +
+          2 * (s : ℚ) * (c : ℚ) * (I.card : ℚ) := by gcongr with k _; exact sum_geom_two_le_four I k
     _ ≤ 4 * ((unfinishedAt jobs S_opt t).card : ℚ) + 2 * (s : ℚ) * (c : ℚ) * (I.card : ℚ) := by
-        rw [← Finset.sum_mul]; linarith
+        rw [← Finset.sum_mul, mul_comm _ (4 : ℚ)]; gcongr
 /-- Shared light/heavy tick decomposition and per-class scaled-volume bridge for `IsSRPTSched`. -/
 private theorem srpt_light_heavy_and_class_vol {n m : ℕ} (jobs : Fin n → FlowJob) {S_srpt S_opt : PMSched n} {H : ℕ}
     (hsrpt : IsSRPTSched m jobs S_srpt H) (hv : ValidPMSched m jobs S_opt H) :
@@ -1998,27 +1985,24 @@ private theorem srpt_light_heavy_and_class_vol {n m : ℕ} (jobs : Fin n → Flo
     have hdisj : Disjoint T_light T_heavy := disjoint_left.mpr fun t h1 h2 => by
       have := (mem_filter.mp h1).2; have := (mem_filter.mp h2).2; omega
     rw [← sum_union hdisj, hunion]
-  · rw [← sum_sched_card_eq_sum_proc hsrpt.toValid]
-    calc _ = ∑ t ∈ T_light, (S_srpt t).card := sum_congr rfl fun t ht => by
-            have h := mem_filter.mp ht; rw [hsrpt.work_conserving t (mem_range.mp h.1), min_eq_right (le_of_lt h.2)]
-      _ ≤ _ := sum_le_sum_of_subset (Finset.filter_subset _ _)
-  · rw [← sum_sched_card_eq_sum_proc hsrpt.toValid]
-    calc m * T_heavy.card = ∑ _t ∈ T_heavy, m := by simp [mul_comm]
-      _ = ∑ t ∈ T_heavy, (S_srpt t).card := sum_congr rfl fun t ht => by
-            have h := mem_filter.mp ht; rw [hsrpt.work_conserving t (mem_range.mp h.1), min_eq_left h.2]
-      _ ≤ _ := sum_le_sum_of_subset (Finset.filter_subset _ _)
+  · have heq : ∑ t ∈ T_light, (unfinishedAt jobs S_srpt t).card = ∑ t ∈ T_light, (S_srpt t).card :=
+      sum_congr rfl fun t ht => by
+        have h := mem_filter.mp ht; rw [hsrpt.work_conserving t (mem_range.mp h.1), min_eq_right (le_of_lt h.2)]
+    rw [← sum_sched_card_eq_sum_proc hsrpt.toValid, heq]; exact sum_le_sum_of_subset (Finset.filter_subset _ _)
+  · have heq : m * T_heavy.card = ∑ t ∈ T_heavy, (S_srpt t).card := by
+      rw [Nat.mul_comm, ← smul_eq_mul, ← sum_const]; exact sum_congr rfl fun t ht => by
+        have h := mem_filter.mp ht; rw [hsrpt.work_conserving t (mem_range.mp h.1), min_eq_left h.2]
+    rw [← sum_sched_card_eq_sum_proc hsrpt.toValid, heq]; exact sum_le_sum_of_subset (Finset.filter_subset _ _)
   · intro t ht ℓ; simp only [one_mul, Finset.inter_univ]
     have h1 : (srptClass jobs S_srpt ℓ t).card * 2 ^ ℓ ≤ srptSmallVol jobs S_srpt (2 ^ (ℓ + 1) - 1) t := by
       have hsub : srptClass jobs S_srpt ℓ t ⊆ univ.filter (fun j => (jobs j).release ≤ t ∧
           0 < remTime jobs S_srpt j t ∧ remTime jobs S_srpt j t ≤ 2 ^ (ℓ + 1) - 1) := fun j hj => by
         have hf := mem_filter.mp hj; have hu := (mem_unfinishedAt_iff _ _ _ _).mp hf.1
         exact mem_filter.mpr ⟨mem_univ j, hu.1, hu.2, by omega⟩
-      calc _ = ∑ _j ∈ srptClass jobs S_srpt ℓ t, 2 ^ ℓ := by simp
-        _ ≤ ∑ j ∈ srptClass jobs S_srpt ℓ t, remTime jobs S_srpt j t := sum_le_sum fun j hj => (mem_filter.mp hj).2.1
-        _ ≤ _ := sum_le_sum_of_subset hsub
+      rw [← smul_eq_mul, ← sum_const (2 ^ ℓ)]
+      exact le_trans (sum_le_sum fun j hj => (mem_filter.mp hj).2.1) (sum_le_sum_of_subset hsub)
     have h2 := srpt_volume_le_opt_add_mx jobs hsrpt hv (2 ^ (ℓ + 1) - 1) t ht
     have h3 : m * (2 ^ (ℓ + 1) - 1) ≤ m * 2 ^ (ℓ + 1) := Nat.mul_le_mul_left m (Nat.sub_le _ _); omega
-
 /-- **Leonardi–Raz '07 `O(log P)` Upper Bound (`lr07_srpt_logP_upper`):**
 If every job has `0 < p_j ≤ P`, then every `m`-machine `SRPT` schedule satisfies
 `totalFlowTime jobs S_srpt H ≤ (2 * Nat.log 2 P + 7) * totalFlowTime jobs S_opt H`. -/
@@ -2044,24 +2028,24 @@ theorem lr07_srpt_logP_upper {n m P : ℕ} (jobs : Fin n → FlowJob)
     exact ⟨Nat.log 2 (remTime jobs S_srpt j t), Nat.lt_succ_of_le (Nat.log_mono_right hrem_le),
       hj, Nat.pow_log_le_self 2 (by omega), Nat.lt_pow_succ_log_self (b := 2) (by decide) _⟩
   have hheavy_sum : ∑ t ∈ T_heavy, (unfinishedAt jobs S_srpt t).card ≤
-      4 * (∑ t ∈ range H, (unfinishedAt jobs S_opt t).card) +
-      2 * (L + 1) * (m * T_heavy.card) := by
-    calc ∑ t ∈ T_heavy, (unfinishedAt jobs S_srpt t).card
-        = ∑ t ∈ T_heavy, ∑ ℓ ∈ I, (srptClass jobs S_srpt ℓ t ∩ univ).card :=
-          sum_congr rfl fun t ht => hcover t (mem_range.mp (mem_filter.mp ht).1)
-      _ ≤ ∑ t ∈ T_heavy, (4 * (unfinishedAt jobs S_opt t).card + 2 * m * I.card) := sum_le_sum fun t ht => by
-            simpa only [one_mul, mul_one] using class_sum_le_of_scaled_volume jobs hpos S_srpt S_opt
-              univ 1 m t (hvol_cls t (le_of_lt (mem_range.mp (mem_filter.mp ht).1))) I
-      _ = 4 * (∑ t ∈ T_heavy, (unfinishedAt jobs S_opt t).card) + 2 * (L + 1) * (m * T_heavy.card) := by
-          rw [sum_add_distrib, ← mul_sum, sum_const, smul_eq_mul, show I.card = L + 1 from card_range (L + 1)]; ring
-      _ ≤ _ := by gcongr; exact Finset.filter_subset _ _
+      4 * (∑ t ∈ range H, (unfinishedAt jobs S_opt t).card) + 2 * (L + 1) * (m * T_heavy.card) := by
+    have hcov_sum : ∑ t ∈ T_heavy, (unfinishedAt jobs S_srpt t).card =
+        ∑ t ∈ T_heavy, ∑ ℓ ∈ I, (srptClass jobs S_srpt ℓ t ∩ univ).card :=
+      sum_congr rfl fun t ht => hcover t (mem_range.mp (mem_filter.mp ht).1)
+    have h1 := sum_le_sum fun t (ht : t ∈ T_heavy) => by
+      simpa only [one_mul, mul_one] using class_sum_le_of_scaled_volume jobs hpos S_srpt S_opt
+        univ 1 m t (hvol_cls t (le_of_lt (mem_range.mp (mem_filter.mp ht).1))) I
+    rw [← hcov_sum, sum_add_distrib, ← mul_sum, sum_const, smul_eq_mul, card_range (L + 1),
+      Nat.mul_comm T_heavy.card (2 * m * (L + 1)), Nat.mul_assoc 2 m (L + 1),
+      Nat.mul_comm m (L + 1), ← Nat.mul_assoc 2 (L + 1) m, Nat.mul_assoc] at h1
+    exact le_trans h1 (by gcongr; exact Finset.filter_subset _ _)
   rw [totalFlowTime_eq_sum_unfinished hsrpt.toValid hpos, totalFlowTime_eq_sum_unfinished hv hpos, hsplit]
   have hproc_le := sum_proc_le_totalFlowTime hv hpos; rw [totalFlowTime_eq_sum_unfinished hv hpos] at hproc_le
-  have h1 : 2 * (L + 1) * (m * T_heavy.card) ≤ 2 * (L + 1) * ∑ t ∈ range H, (unfinishedAt jobs S_opt t).card :=
-    Nat.mul_le_mul_left _ (le_trans hheavy_ticks hproc_le)
-  have h2 : ∑ t ∈ T_light, (unfinishedAt jobs S_srpt t).card ≤
-      ∑ t ∈ range H, (unfinishedAt jobs S_opt t).card := le_trans hlight_sum hproc_le
-  dsimp only [L, T_light, T_heavy] at h1 h2 hheavy_sum hsplit; nlinarith
+  have h1 := Nat.mul_le_mul_left (2 * (L + 1)) (le_trans hheavy_ticks hproc_le)
+  have h2 := le_trans hlight_sum hproc_le
+  have htot := Nat.add_le_add h2 (le_trans hheavy_sum (Nat.add_le_add_left h1 _)); dsimp only [L] at htot ⊢
+  have hcoeff : 1 + (4 + 2 * (Nat.log 2 P + 1)) = 2 * Nat.log 2 P + 7 := by omega
+  rw [← hcoeff, Nat.add_mul, Nat.add_mul, Nat.one_mul]; omega
 /-- Per-job far-tail charging bound shared by `LR '07` (`O(log(n/m))`) and `AALR '02` (`O(log n)`):
 if a job `j` has `2^(log_2(max_{x ∈ runJ t} rem(x, t)) + K) ≤ p_j` at every tick `t ∈ Sj ⊆ range H`
 while `|runJ t| = m_run` and `n ≤ m_run * 2^(K - 1)`, then `Sj.card ≤ (jobs j).proc`. -/
@@ -2072,13 +2056,9 @@ private theorem srpt_far_job_ticks_le {n : ℕ} (jobs : Fin n → FlowJob) {S : 
     (hrun_sub : ∀ t ∈ Sj, runJ t ⊆ S t) (hrun_card : ∀ t ∈ Sj, (runJ t).card = m_run)
     (hgap : ∀ t ∈ Sj, 2 ^ (Nat.log 2 ((runJ t).sup (fun x => remTime jobs S x t)) + K) ≤ (jobs j).proc) :
     Sj.card ≤ (jobs j).proc := by
-  have hleft : m_run * Sj.card = ∑ k : Fin n, (Sj.filter (fun t => k ∈ runJ t)).card :=
-    calc m_run * Sj.card = ∑ t ∈ Sj, (runJ t).card := by
-          rw [← sum_congr rfl fun t ht => (hrun_card t ht).symm]; simp [mul_comm]
-      _ = ∑ t ∈ Sj, ∑ k : Fin n, if k ∈ runJ t then 1 else 0 :=
-          sum_congr rfl fun t _ => by rw [card_eq_sum_ones, sum_ite_mem, Finset.univ_inter]
-      _ = ∑ k : Fin n, (Sj.filter (fun t => k ∈ runJ t)).card := by
-          rw [sum_comm]; exact sum_congr rfl fun k _ => by rw [card_eq_sum_ones, ← sum_filter]
+  have hleft : m_run * Sj.card = ∑ k : Fin n, (Sj.filter (fun t => k ∈ runJ t)).card := by
+    rw [← sum_card_eq_sum_filter Sj univ runJ (fun _ _ _ _ => mem_univ _),
+      sum_congr rfl fun t ht => hrun_card t ht, sum_const, smul_eq_mul, Nat.mul_comm]
   have hper_k : ∀ k : Fin n, 2 ^ (K - 1) * (Sj.filter (fun t => k ∈ runJ t)).card ≤ (jobs j).proc := fun k => by
     let Tk := Sj.filter (fun t => k ∈ runJ t); by_cases hne : Tk.Nonempty
     · let t0 := Tk.min' hne; have ht0 := Finset.min'_mem Tk hne
@@ -2102,13 +2082,10 @@ private theorem srpt_far_job_ticks_le {n : ℕ} (jobs : Fin n → FlowJob) {S : 
             Nat.mul_le_mul_left _ (le_trans hTk_le (le_of_lt hrm_lt))
         _ ≤ (jobs j).proc := hpow ▸ hgap t0 ht0_Sj
     · rw [not_nonempty_iff_eq_empty] at hne; change 2 ^ (K - 1) * Tk.card ≤ _; simp [hne]
-  have hmul : (m_run * 2 ^ (K - 1)) * Sj.card ≤ n * (jobs j).proc :=
-    calc (m_run * 2 ^ (K - 1)) * Sj.card = ∑ k : Fin n, 2 ^ (K - 1) * (Sj.filter (fun t => k ∈ runJ t)).card := by
-          rw [show (m_run * 2 ^ (K - 1)) * Sj.card = 2 ^ (K - 1) * (m_run * Sj.card) by ring, hleft, mul_sum]
-      _ ≤ ∑ _k : Fin n, (jobs j).proc := sum_le_sum fun k _ => hper_k k
-      _ = n * (jobs j).proc := by simp
-  have hD_pos : 0 < m_run * 2 ^ (K - 1) := (by positivity); nlinarith
-
+  have hmul : (m_run * 2 ^ (K - 1)) * Sj.card ≤ n * (jobs j).proc := by
+    rw [Nat.mul_comm m_run, Nat.mul_assoc, hleft, mul_sum]
+    exact le_trans (sum_le_sum fun k _ => hper_k k) (by simp)
+  exact Nat.le_of_mul_le_mul_left (le_trans hmul (Nat.mul_le_mul_right _ hD)) (Nat.mul_pos hm (pow2_pos _))
 /-- **Leonardi–Raz '07 `O(log(n/m))` Upper Bound (`lr07_srpt_log_n_div_m_upper`):**
 For any `m ≥ 1`, every `m`-machine `SRPT` schedule satisfies
 `totalFlowTime jobs S_srpt H ≤ (2 * Nat.log 2 (n / m + 1) + 11) * totalFlowTime jobs S_opt H`. -/
@@ -2117,11 +2094,11 @@ theorem lr07_srpt_log_n_div_m_upper {n m : ℕ} (hm : 1 ≤ m) (jobs : Fin n →
     (hsrpt : IsSRPTSched m jobs S_srpt H) (hv : ValidPMSched m jobs S_opt H) :
     totalFlowTime jobs S_srpt H ≤ (2 * Nat.log 2 (n / m + 1) + 11) * totalFlowTime jobs S_opt H := by
   let K := Nat.log 2 (n / m + 1) + 2; have hD : n ≤ m * 2 ^ (K - 1) := by
-    have hlt : n / m + 1 < 2 ^ (Nat.log 2 (n / m + 1) + 1) := by
-      simpa only [Nat.succ_eq_add_one] using Nat.lt_pow_succ_log_self (b := 2) (by decide) (n / m + 1)
-    rw [show K - 1 = Nat.log 2 (n / m + 1) + 1 by omega]
-    have hmul := Nat.mul_le_mul_left m (le_of_lt hlt)
-    have hdiv := Nat.div_add_mod n m; have hmod := Nat.mod_lt n (show 0 < m by omega); nlinarith
+    have hle : n / m + 1 ≤ 2 ^ (Nat.log 2 (n / m + 1) + 1) :=
+      le_of_lt (Nat.lt_pow_succ_log_self (b := 2) (by decide) (n / m + 1))
+    rw [show K - 1 = Nat.log 2 (n / m + 1) + 1 by omega]; have hmul := Nat.mul_le_mul_left m hle
+    have hdiv := Nat.div_add_mod n m; have hmod := Nat.mod_lt n (show 0 < m by omega)
+    rw [Nat.mul_add, Nat.mul_one] at hmul; omega
   let T_light := (range H).filter (fun t => (unfinishedAt jobs S_srpt t).card < m)
   let T_heavy := (range H).filter (fun t => m ≤ (unfinishedAt jobs S_srpt t).card)
   obtain ⟨hsplit, hlight_sum, hheavy_ticks, hvol_cls⟩ := srpt_light_heavy_and_class_vol jobs hsrpt hv
@@ -2129,13 +2106,8 @@ theorem lr07_srpt_log_n_div_m_upper {n m : ℕ} (hm : 1 ≤ m) (jobs : Fin n →
   let ℓ0 : ℕ → ℕ := fun t => Nat.log 2 (rm t); let piece3 : ℕ → Finset (Fin n) := fun t =>
     (unfinishedAt jobs S_srpt t).filter (fun j => 2 ^ (ℓ0 t + K) ≤ remTime jobs S_srpt j t)
   have hpiece3_sum : ∑ t ∈ T_heavy, (piece3 t).card ≤ ∑ j : Fin n, (jobs j).proc := by
-    have hswap : ∑ t ∈ T_heavy, (piece3 t).card = ∑ j : Fin n, (T_heavy.filter (fun t => j ∈ piece3 t)).card := by
-      simp only [card_eq_sum_ones, sum_filter]
-      calc ∑ t ∈ T_heavy, ∑ _j ∈ piece3 t, 1
-          = ∑ t ∈ T_heavy, ∑ j : Fin n, if j ∈ piece3 t then 1 else 0 :=
-            sum_congr rfl fun t _ => by rw [sum_ite_mem, Finset.univ_inter]
-        _ = _ := sum_comm
-    rw [hswap]; exact sum_le_sum fun j _ =>
+    rw [sum_card_eq_sum_filter T_heavy univ piece3 (fun _ _ _ _ => mem_univ _)]
+    exact sum_le_sum fun j _ =>
       srpt_far_job_ticks_le jobs hsrpt.complete hD hm (by omega) j _
         (fun t ht => (mem_filter.mp (mem_filter.mp ht).1).1) (fun t => S_srpt t) (fun _ _ => Finset.Subset.refl _)
         (fun t ht => by
@@ -2174,12 +2146,10 @@ theorem lr07_srpt_log_n_div_m_upper {n m : ℕ} (hm : 1 ≤ m) (jobs : Fin n →
       exact le_trans (card_le_card hp1_sub) (hsrpt.card_le t)
     have hp2_le : p2.card ≤ 4 * (unfinishedAt jobs S_opt t).card + 2 * m * K := by
       have hcls := class_sum_le_of_scaled_volume jobs hpos S_srpt S_opt univ 1 m t (hvol_cls t (le_of_lt htH)) I_t
-      simp only [one_mul, mul_one, show I_t.card = K by simp [I_t]] at hcls
-      exact le_trans card_biUnion_le hcls
-    calc (unfinishedAt jobs S_srpt t).card ≤ (p1 ∪ p2 ∪ piece3 t).card := card_le_card hsub_all
-      _ ≤ (p1 ∪ p2).card + (piece3 t).card := card_union_le _ _
-      _ ≤ p1.card + p2.card + (piece3 t).card := by have := card_union_le p1 p2; omega
-      _ ≤ _ := by omega
+      simp only [one_mul, mul_one, show I_t.card = K by simp [I_t]] at hcls; exact le_trans card_biUnion_le hcls
+    have hcu := le_trans (card_le_card hsub_all)
+      (le_trans (card_union_le _ _) (Nat.add_le_add_right (card_union_le _ _) _))
+    omega
   have hheavy_sum : ∑ t ∈ T_heavy, (unfinishedAt jobs S_srpt t).card ≤ (2 * K + 1) * (m * T_heavy.card) +
       4 * (∑ t ∈ range H, (unfinishedAt jobs S_opt t).card) +
       ∑ t ∈ T_heavy, (piece3 t).card := by
@@ -2188,7 +2158,12 @@ theorem lr07_srpt_log_n_div_m_upper {n m : ℕ} (hm : 1 ≤ m) (jobs : Fin n →
           sum_le_sum hheavy_per_tick
       _ = (2 * K + 1) * (m * T_heavy.card) + 4 * (∑ t ∈ T_heavy, (unfinishedAt jobs S_opt t).card) +
           ∑ t ∈ T_heavy, (piece3 t).card := by
-          simp only [sum_add_distrib, sum_const, smul_eq_mul, ← mul_sum]; ring
+          simp only [sum_add_distrib, sum_const, smul_eq_mul, ← mul_sum]
+          have hmk : T_heavy.card * m + T_heavy.card * (2 * m * K) = (2 * K + 1) * (m * T_heavy.card) := by
+            rw [Nat.mul_comm T_heavy.card m, Nat.mul_comm T_heavy.card (2 * m * K),
+              Nat.mul_assoc 2 m K, Nat.mul_comm m K, ← Nat.mul_assoc 2 K m,
+              Nat.mul_assoc (2 * K) m T_heavy.card, Nat.add_mul, Nat.one_mul, Nat.add_comm]
+          rw [Nat.add_comm (4 * _) (T_heavy.card * (2 * m * K)), ← Nat.add_assoc (T_heavy.card * m), hmk]
       _ ≤ _ := by gcongr; exact Finset.filter_subset _ _
   rw [totalFlowTime_eq_sum_unfinished hsrpt.toValid hpos, totalFlowTime_eq_sum_unfinished hv hpos, hsplit]
   have hproc_le := sum_proc_le_totalFlowTime hv hpos; rw [totalFlowTime_eq_sum_unfinished hv hpos] at hproc_le
@@ -2196,8 +2171,10 @@ theorem lr07_srpt_log_n_div_m_upper {n m : ℕ} (hm : 1 ≤ m) (jobs : Fin n →
       (2 * K + 1) * ∑ t ∈ range H, (unfinishedAt jobs S_opt t).card :=
     Nat.mul_le_mul_left _ (le_trans hheavy_ticks hproc_le)
   have h1 := le_trans hlight_sum hproc_le; have h3 := le_trans hpiece3_sum hproc_le
-  dsimp only [K, T_light, T_heavy] at hmul_heavy hheavy_sum h1 h3 hsplit; nlinarith
-
+  have htot := Nat.add_le_add h1 (le_trans hheavy_sum (Nat.add_le_add_right (Nat.add_le_add_right hmul_heavy _) _))
+  have htot' := le_trans htot (Nat.add_le_add_left (Nat.add_le_add_left h3 _) _); dsimp only [K] at htot' ⊢
+  have hcoeff : 1 + ((2 * (Nat.log 2 (n / m + 1) + 2) + 1) + 4 + 1) = 2 * Nat.log 2 (n / m + 1) + 11 := by omega
+  rw [← hcoeff, Nat.add_mul, Nat.add_mul, Nat.add_mul, Nat.add_mul, Nat.one_mul] at *; omega
 /-- **Leonardi–Raz '07 Unified `O(log(min(n/m, P)))` Upper Bound (`lr07_srpt_log_min_upper`):**
 Every `m`-machine `SRPT` schedule (`m ≥ 1`) achieves total flow time within factor
 `2 * min (Nat.log 2 (n / m + 1)) (Nat.log 2 P) + 11` of ANY valid `m`-machine schedule. -/
@@ -2215,28 +2192,21 @@ theorem lr07_srpt_log_min_upper {n m P : ℕ} (hm : 1 ≤ m) (jobs : Fin n → F
 /-- Release-time linear order on `Fin n` breaking ties by job index. -/
 def relRel {n : ℕ} (jobs : Fin n → FlowJob) (a b : Fin n) : Prop :=
   (jobs a).release < (jobs b).release ∨ ((jobs a).release = (jobs b).release ∧ a.1 ≤ b.1)
-
 instance {n : ℕ} (jobs : Fin n → FlowJob) : DecidableRel (relRel jobs) := fun a b => by unfold relRel; infer_instance
-
 instance {n : ℕ} (jobs : Fin n → FlowJob) : IsTrans (Fin n) (relRel jobs) where
   trans _ _ _ h1 h2 := by rcases h1 with h1 | ⟨e1, l1⟩ <;> rcases h2 with h2 | ⟨e2, l2⟩ <;>
     first | exact Or.inl (by omega) | exact Or.inr ⟨by omega, by omega⟩
-
 instance {n : ℕ} (jobs : Fin n → FlowJob) : Std.Antisymm (relRel jobs) where
   antisymm _ _ h1 h2 := by rcases h1 with h1 | ⟨e1, l1⟩ <;> rcases h2 with h2 | ⟨e2, l2⟩ <;> omega
-
 instance {n : ℕ} (jobs : Fin n → FlowJob) : Std.Total (relRel jobs) where
   total a b := by
     rcases lt_trichotomy (jobs a).release (jobs b).release with h | h | h
     · exact Or.inl (Or.inl h)
-    · rcases le_total a.1 b.1 with hab | hba
-      · exact Or.inl (Or.inr ⟨h, hab⟩)
-      · exact Or.inr (Or.inr ⟨h.symm, hba⟩)
+    · rcases le_total a.1 b.1 with hab | hba <;> [exact Or.inl (Or.inr ⟨h, hab⟩); exact Or.inr (Or.inr ⟨h.symm, hba⟩)]
     · exact Or.inr (Or.inl h)
 /-- Select a machine in `Fin m` (`m ≥ 1`) minimizing `load : Fin m → ℕ`. -/
 def argminLoad (m : ℕ) (hm : 1 ≤ m) (load : Fin m → ℕ) : Fin m :=
   (List.finRange m).foldl (fun best i => if load i < load best then i else best) ⟨0, by omega⟩
-
 /-- `argminLoad` attains the minimum load over all machines in `Fin m`. -/
 theorem argminLoad_le (m : ℕ) (hm : 1 ≤ m) (load : Fin m → ℕ) (i : Fin m) :
     load (argminLoad m hm load) ≤ load i := by
@@ -2308,11 +2278,7 @@ private theorem aalr02_prefix_inv {n m : ℕ} (hm : 1 ≤ m) (jobs : Fin n → F
       have hmin := argminLoad_le m hm (fun q => (aalr02RunPrefix hm jobs as).2 q (Nat.log 2 (jobs a).proc)) i₂
       have hp_lt : (jobs a).proc < 2 ^ (Nat.log 2 (jobs a).proc + 1) := by
         simpa only [Nat.succ_eq_add_one] using Nat.lt_pow_succ_log_self (b := 2) (by decide) (jobs a).proc
-      have h12 := hih ℓ i₁ i₂; split_ifs with c1 c2
-      · omega
-      · rcases c1 with ⟨rfl, rfl⟩; omega
-      · omega
-      · omega
+      have h12 := hih ℓ i₁ i₂; split_ifs with c1 c2 <;> [omega; (rcases c1 with ⟨rfl, rfl⟩; omega); omega; omega]
   · clear h3; induction L using List.reverseRecOn with
     | nil => intro i ℓ; simp only [aalr02RunPrefix, List.foldl_nil, List.toFinset_nil]; rfl
     | append_singleton as a ih =>
@@ -2341,11 +2307,11 @@ private theorem aalr02_prefix_inv {n m : ℕ} (hm : 1 ≤ m) (jobs : Fin n → F
         exact ⟨fun ⟨h1, h2⟩ => ⟨h1.symm, h2.symm⟩, fun ⟨h1, h2⟩ => ⟨h1.symm, h2.symm⟩⟩
       by_cases hpa : p_new a
       · have hc := hcond.mp hpa; simp only [hpa, ↓reduceIte, sum_insert (fun h => haF (mem_filter.mp h).1), hflt_eq]
-        rw [← hih i ℓ]; unfold aalr02Step; simp only [hc.1, hc.2, and_self, ↓reduceIte]; ring
+        rw [← hih i ℓ]; unfold aalr02Step; simp only [hc.1, hc.2, and_self, ↓reduceIte]
+        dsimp only [st]; rw [Nat.add_comm]
       · have hnc : ¬ (i = argminLoad m hm (fun q => st.2 q (Nat.log 2 (jobs a).proc)) ∧
             ℓ = Nat.log 2 (jobs a).proc) := fun h => hpa (hcond.mpr h)
         simp only [hpa, ↓reduceIte, hflt_eq]; unfold aalr02Step; simp only [hnc, ↓reduceIte]; exact hih i ℓ
-
 /-- **AALR '02 Prefix & Interval Work-Balance Lemma (`aalr02_work_balance`):**
 For every `i : Fin m`, threshold `x = 2^(k + 1) - 1`, and times `t₁ ≤ t₂`:
 1. `m * arrivedLe assign jobs i x t₂ ≤ totArrivedLe jobs x t₂ + 2 * m * 2^(k + 1)`, and
@@ -2417,38 +2383,36 @@ theorem aalr02_work_balance {n m : ℕ} (hm : 1 ≤ m) (jobs : Fin n → FlowJob
       clear hsplit hndL hsp hsum hagree hL_eq harr_eq L R; induction k with
       | zero => decide
       | succ k' ih => rw [sum_range_succ, pow_succ]; omega
-    calc ∑ ℓ ∈ range (k + 1), (aalr02RunPrefix hm jobs L).2 i₁ ℓ
-        ≤ ∑ ℓ ∈ range (k + 1), ((aalr02RunPrefix hm jobs L).2 i₂ ℓ + 2 ^ (ℓ + 1)) := sum_le_sum fun ℓ _ => hsp ℓ i₁ i₂
-      _ = (∑ ℓ ∈ range (k + 1), (aalr02RunPrefix hm jobs L).2 i₂ ℓ) +
-          ∑ ℓ ∈ range (k + 1), 2 ^ (ℓ + 1) := sum_add_distrib
-      _ ≤ _ := Nat.add_le_add_left hgeom _
+    exact le_trans (sum_le_sum fun ℓ _ => hsp ℓ i₁ i₂)
+      (by rw [sum_add_distrib]; exact Nat.add_le_add_left hgeom _)
   have hsum_all : ∀ t, ∑ q : Fin m, arrivedLe (aalr02Assign hm jobs) jobs q x t = totArrivedLe jobs x t := by
     intro t; unfold arrivedLe totArrivedLe
     have h := Finset.sum_fiberwise_of_maps_to (s := univ.filter (fun j : Fin n =>
         (jobs j).release ≤ t ∧ (jobs j).proc ≤ x)) (t := (univ : Finset (Fin m)))
       (g := aalr02Assign hm jobs) (fun _ _ => mem_univ _) (fun j => (jobs j).proc)
-    rw [← h]; refine sum_congr rfl fun q _ => ?_; congr 1; ext j; simp only [mem_filter, mem_univ, true_and]; tauto
+    rw [← h]; refine sum_congr rfl fun q _ => ?_; congr 1; ext j
+    simp only [mem_filter, mem_univ, true_and, and_assoc]
+    refine ⟨fun ⟨h1, h2, h3⟩ => ⟨h2, h3, h1⟩, fun ⟨h1, h2, h3⟩ => ⟨h3, h1, h2⟩⟩
   have hhi : m * arrivedLe (aalr02Assign hm jobs) jobs i x t₂ ≤ totArrivedLe jobs x t₂ + 2 * m * 2 ^ (k + 1) := by
-    calc m * arrivedLe (aalr02Assign hm jobs) jobs i x t₂
-        = ∑ _q : Fin m, arrivedLe (aalr02Assign hm jobs) jobs i x t₂ := by simp
-      _ ≤ ∑ q : Fin m, (arrivedLe (aalr02Assign hm jobs) jobs q x t₂ + 2 * 2 ^ (k + 1)) :=
-          sum_le_sum fun q _ => hspread t₂ i q
-      _ = (∑ q : Fin m, arrivedLe (aalr02Assign hm jobs) jobs q x t₂) + m * (2 * 2 ^ (k + 1)) := by
-          rw [sum_add_distrib]; simp
-      _ = totArrivedLe jobs x t₂ + 2 * m * 2 ^ (k + 1) := by rw [hsum_all t₂]; ring
+    have h1 := le_trans (by simp : m * arrivedLe (aalr02Assign hm jobs) jobs i x t₂ ≤
+        ∑ _q : Fin m, arrivedLe (aalr02Assign hm jobs) jobs i x t₂)
+      (sum_le_sum fun q _ => hspread t₂ i q)
+    rw [sum_add_distrib, hsum_all t₂, sum_const, Finset.card_fin, smul_eq_mul,
+      Nat.mul_left_comm m 2, ← Nat.mul_assoc 2 m] at h1; exact h1
   have hlo : totArrivedLe jobs x t₁ ≤ m * arrivedLe (aalr02Assign hm jobs) jobs i x t₁ + 2 * m * 2 ^ (k + 1) := by
-    calc totArrivedLe jobs x t₁ = ∑ q : Fin m, arrivedLe (aalr02Assign hm jobs) jobs q x t₁ := (hsum_all t₁).symm
-      _ ≤ ∑ _q : Fin m, (arrivedLe (aalr02Assign hm jobs) jobs i x t₁ + 2 * 2 ^ (k + 1)) :=
-          sum_le_sum fun q _ => hspread t₁ q i
-      _ = m * arrivedLe (aalr02Assign hm jobs) jobs i x t₁ + 2 * m * 2 ^ (k + 1) := by
-          simp only [sum_const, Finset.card_fin, smul_eq_mul]; ring
+    have h1 := le_trans (le_of_eq (hsum_all t₁).symm) (sum_le_sum fun q _ => hspread t₁ q i)
+    simp only [sum_const, Finset.card_fin, smul_eq_mul] at h1
+    rw [Nat.mul_add, Nat.mul_left_comm m 2, ← Nat.mul_assoc 2 m] at h1; exact h1
   have hmono_i : arrivedLe (aalr02Assign hm jobs) jobs i x t₁ ≤ arrivedLe (aalr02Assign hm jobs) jobs i x t₂ :=
     sum_le_sum_of_subset fun j hj => by
       have hf := (mem_filter.mp hj).2; exact mem_filter.mpr ⟨mem_univ j, hf.1, by omega, hf.2.2⟩
   have hmono_tot : totArrivedLe jobs x t₁ ≤ totArrivedLe jobs x t₂ := sum_le_sum_of_subset fun j hj => by
       have hf := (mem_filter.mp hj).2; exact mem_filter.mpr ⟨mem_univ j, by omega, hf.2⟩
-  refine ⟨hhi, ?_⟩; zify [hmono_i, hmono_tot] at hhi hlo ⊢; nlinarith
-
+  refine ⟨hhi, ?_⟩
+  rw [Nat.mul_sub_left_distrib]; have hma := Nat.mul_le_mul_left m hmono_i
+  have h4 : 4 * m * 2 ^ (k + 1) = 2 * m * 2 ^ (k + 1) + 2 * m * 2 ^ (k + 1) := by
+    rw [show (4 : ℕ) = 2 + 2 by decide, Nat.add_mul, Nat.add_mul]
+  omega
 /-- **AALR '02 Non-Migratory Validity & Local-`SRPT` Properties (`aalr02Sched_spec`):**
 For any horizon `H` exceeding every release time plus total processing work, `aalr02Sched` is
 a valid `NonMigratoryPMSched` whose restriction to each machine `i` satisfies single-machine `SRPT`. -/
@@ -2491,10 +2455,140 @@ theorem aalr02Sched_spec {n m : ℕ} (hm : 1 ≤ m) (jobs : Fin n → FlowJob)
        ext j; simp only [hmem_S, Finset.notMem_empty, iff_false]; rw [(hloc_srpt (assign j)).horizon t ht]; simp,
      fun j => by
        have hc := (hloc_srpt (assign j)).complete j; simp only [aalr02LocalJobs, ↓reduceIte] at hc
-       convert hc using 2; ext t; simp only [mem_filter, hmem_S]⟩
+       rw [← hc]; congr 2; ext t; simp only [hmem_S]⟩
   refine ⟨hnm, hflt, hloc_srpt, fun j t => ?_⟩; unfold remTime workDone; simp only [aalr02LocalJobs, ↓reduceIte]
-  congr 2; ext u; simp only [mem_filter, hmem_S]
-
+  congr 2; ext u; simp only [hmem_S]
+/-- **Awerbuch–Azar–Leonardi–Regev '02 Non-Migratory `O(log(min(n, P)))` Theorem
+(`aalr02_non_migratory_log_min_upper`):** For every `m ≥ 1`, positive-size instance with `p_j ≤ P`, and valid
+`m`-machine schedule `S_opt` over horizon `H` (with `r_j + ∑ p_k ≤ H`), the non-migratory immediate-dispatch
+schedule `aalr02Sched hm jobs H` satisfies `NonMigratoryPMSched` (zero migration) and `totalFlowTime jobs
+(aalr02Sched hm jobs H) H ≤ (12 * min (Nat.log 2 (n + 1)) (Nat.log 2 P) + 30) * totalFlowTime jobs S_opt H`. -/
+private theorem aalr02_opt_arr {n m : ℕ} (jobs : Fin n → FlowJob) {S_opt : PMSched n} {H : ℕ}
+    (hv : ValidPMSched m jobs S_opt H) (x t₀ t : ℕ) (ht₀ : t₀ ≤ t) :
+    totArrivedLe jobs x t ≤ optSmallOrigVol jobs S_opt x t + m * t ∧
+    (totArrivedLe jobs x t - totArrivedLe jobs x t₀) ≤ optSmallOrigVol jobs S_opt x t + m * (t - t₀) := by
+  let O_all := univ.filter (fun j : Fin n => (jobs j).release ≤ t ∧ (jobs j).proc ≤ x)
+  let O_new := univ.filter (fun j : Fin n => t₀ < (jobs j).release ∧ (jobs j).release ≤ t ∧ (jobs j).proc ≤ x)
+  have hproc_split : ∀ (A : Finset (Fin n)) (a : ℕ), A ⊆ O_all → (∀ j ∈ A, a ≤ (jobs j).release) →
+      ∑ j ∈ A, (jobs j).proc ≤ optSmallOrigVol jobs S_opt x t + m * (t - a) := fun A a hsub ha => by
+    have hwd : ∑ j ∈ A, workDone S_opt j t ≤ m * (t - a) :=
+      calc ∑ j ∈ A, workDone S_opt j t
+          ≤ ∑ j ∈ A, ((Ico a t).filter (fun u => j ∈ S_opt u)).card :=
+            sum_le_sum fun j hj => card_le_card fun u hu => by
+              have hf := mem_filter.mp hu; have := hv.released u j hf.2; have := ha j hj
+              exact mem_filter.mpr ⟨mem_Ico.mpr ⟨by omega, mem_range.mp hf.1⟩, hf.2⟩
+        _ = ∑ u ∈ Ico a t, (A.filter (fun j => j ∈ S_opt u)).card := by
+            simp only [card_eq_sum_ones, sum_filter]; exact sum_comm
+        _ ≤ ∑ _u ∈ Ico a t, m := sum_le_sum fun u _ =>
+            le_trans (card_le_card fun j hj => (mem_filter.mp hj).2) (hv.card_le u)
+        _ = m * (t - a) := by simp [Nat.card_Ico, mul_comm]
+    have hle1 : ∑ j ∈ A, (jobs j).proc ≤ (∑ j ∈ A, remTime jobs S_opt j t) + ∑ j ∈ A, workDone S_opt j t := by
+      rw [← sum_add_distrib]; exact sum_le_sum fun j _ => by unfold remTime; omega
+    exact le_trans hle1 (Nat.add_le_add (sum_le_sum_of_subset hsub) hwd)
+  refine ⟨by unfold totArrivedLe; simpa using hproc_split O_all 0 (Finset.Subset.refl _) (fun _ _ => Nat.zero_le _), ?_⟩
+  have hdisj : Disjoint (univ.filter (fun j : Fin n => (jobs j).release ≤ t₀ ∧ (jobs j).proc ≤ x)) O_new :=
+    disjoint_left.mpr fun j h1 h2 => by have := (mem_filter.mp h1).2.1; have := (mem_filter.mp h2).2.1; omega
+  have hunion : O_all = univ.filter (fun j : Fin n => (jobs j).release ≤ t₀ ∧ (jobs j).proc ≤ x) ∪ O_new := by
+    ext j; simp only [O_all, O_new, mem_filter, mem_univ, true_and, mem_union]; omega
+  have hdiff : totArrivedLe jobs x t - totArrivedLe jobs x t₀ = ∑ j ∈ O_new, (jobs j).proc := by
+    unfold totArrivedLe; change (∑ j ∈ O_all, (jobs j).proc) - _ = _; rw [hunion, sum_union hdisj]; omega
+  rw [hdiff]; exact hproc_split O_new t₀ (fun j hj => by
+    have hf := (mem_filter.mp hj).2; exact mem_filter.mpr ⟨mem_univ j, hf.2.1, hf.2.2⟩)
+    (fun j hj => le_of_lt (mem_filter.mp hj).2.1)
+private theorem aalr02_vol_mach {n m : ℕ} (hm : 1 ≤ m) (jobs : Fin n → FlowJob)
+    (hpos : ∀ j, 0 < (jobs j).proc) {S_opt : PMSched n} {H : ℕ} (hv : ValidPMSched m jobs S_opt H)
+    (hloc_srpt : ∀ i : Fin m, IsSRPTSched 1 (aalr02LocalJobs (aalr02Assign hm jobs) jobs i)
+      (srptRun 1 (aalr02LocalJobs (aalr02Assign hm jobs) jobs i) H) H)
+    (hrem_loc : ∀ j t, remTime jobs (aalr02Sched hm jobs H) j t =
+      remTime (aalr02LocalJobs (aalr02Assign hm jobs) jobs (aalr02Assign hm jobs j))
+        (srptRun 1 (aalr02LocalJobs (aalr02Assign hm jobs) jobs (aalr02Assign hm jobs j)) H) j t)
+    (i : Fin m) (t : ℕ) (htH : t ≤ H) (ℓ : ℕ) :
+    m * ((srptClass jobs (aalr02Sched hm jobs H) ℓ t ∩
+      univ.filter (fun j => aalr02Assign hm jobs j = i)).card * 2 ^ ℓ) ≤
+    optSmallOrigVol jobs S_opt (2 ^ (ℓ + 1) - 1) t + m * 6 * 2 ^ (ℓ + 1) := by
+  let assign := aalr02Assign hm jobs; let S := aalr02Sched hm jobs H
+  let F : Fin m → Finset (Fin n) := fun q => univ.filter (fun j => assign j = q)
+  let x := 2 ^ (ℓ + 1) - 1; let Ji := aalr02LocalJobs assign jobs i; let Si := srptRun 1 Ji H
+  let Vi : ℕ → ℕ := fun u => srptSmallVol Ji Si x u
+  have hrem_i : ∀ j u, assign j = i → remTime Ji Si j u = remTime jobs S j u := fun j u hji => by
+    dsimp only [Ji, Si, assign, S] at hji ⊢; rw [hrem_loc j u, hji]
+  have hrem_ne : ∀ j u, assign j ≠ i → remTime Ji Si j u = 0 := fun j u hne => by
+    unfold remTime; simp [Ji, aalr02LocalJobs, hne]
+  have hcls_le_Vi : (srptClass jobs S ℓ t ∩ F i).card * 2 ^ ℓ ≤ Vi t := by
+    rw [← smul_eq_mul, ← sum_const (2 ^ ℓ)]
+    exact le_trans (sum_le_sum fun j hj => by
+      rw [hrem_i j t (mem_filter.mp (mem_inter.mp hj).2).2]; exact (mem_filter.mp (mem_inter.mp hj).1).2.1)
+      (sum_le_sum_of_subset fun j hj => by
+        have hji : assign j = i := (mem_filter.mp (mem_inter.mp hj).2).2
+        have h1 := mem_filter.mp (mem_inter.mp hj).1; have hu := (mem_unfinishedAt_iff _ _ _ _).mp h1.1
+        have hr := hrem_i j t hji; dsimp only [Ji] at hr
+        simp only [mem_filter, mem_univ, true_and, Ji, aalr02LocalJobs, hji, ↓reduceIte]
+        exact ⟨hu.1, hr ▸ hu.2, by have := h1.2.2; dsimp only [x]; omega⟩)
+  have hVi_step : ∀ u < H, (Vi (u + 1) ≤ x + (arrivedLe assign jobs i x (u + 1) - arrivedLe assign jobs i x u)) ∨
+      (Vi (u + 1) + 1 ≤ Vi u + (arrivedLe assign jobs i x (u + 1) - arrivedLe assign jobs i x u)) := fun u huH => by
+    have hst := srpt_smallVol_step Ji (hloc_srpt i) x u huH; simp only [one_mul] at hst
+    have hNarr : ∑ j ∈ univ.filter (fun j : Fin n => (Ji j).release = u + 1 ∧ (Ji j).proc ≤ x), (Ji j).proc =
+        arrivedLe assign jobs i x (u + 1) - arrivedLe assign jobs i x u := by
+      let N := (F i).filter (fun j => (jobs j).release = u + 1 ∧ (jobs j).proc ≤ x)
+      have h1 : ∑ j ∈ univ.filter (fun j : Fin n => (Ji j).release = u + 1 ∧ (Ji j).proc ≤ x), (Ji j).proc =
+          ∑ j ∈ N, (jobs j).proc := by
+        rw [← Finset.sum_filter_ne_zero (s := univ.filter _), ← Finset.sum_filter_ne_zero (s := N)]
+        refine sum_congr ?_ fun j hj => by
+          have hji : assign j = i := (mem_filter.mp (mem_filter.mp (mem_filter.mp hj).1).1).2
+          simp [Ji, aalr02LocalJobs, hji]
+        ext j; simp only [mem_filter, mem_univ, true_and, N, F, Ji, aalr02LocalJobs]
+        by_cases hji : assign j = i <;> simp [hji]
+      have hdisj : Disjoint (univ.filter (fun j => assign j = i ∧ (jobs j).release ≤ u ∧ (jobs j).proc ≤ x)) N :=
+        disjoint_left.mpr fun j h1 h2 => by have := (mem_filter.mp h1).2.2.1; have := (mem_filter.mp h2).2.1; omega
+      have hunion : univ.filter (fun j => assign j = i ∧ (jobs j).release ≤ u + 1 ∧ (jobs j).proc ≤ x) =
+          univ.filter (fun j => assign j = i ∧ (jobs j).release ≤ u ∧ (jobs j).proc ≤ x) ∪ N := by
+        ext j; simp only [mem_filter, mem_univ, true_and, mem_union, N, F]; omega
+      rw [h1]; unfold arrivedLe; rw [hunion, sum_union hdisj]; omega
+    rw [hNarr] at hst; exact hst
+  have hmono_arr : ∀ a b, a ≤ b → arrivedLe assign jobs i x a ≤ arrivedLe assign jobs i x b := fun a b hab =>
+    sum_le_sum_of_subset fun j hj => by
+      have hf := (mem_filter.mp hj).2; exact mem_filter.mpr ⟨mem_univ j, hf.1, by omega, hf.2.2⟩
+  have hVi_tail : ∀ u ≤ H, (Vi u + u ≤ arrivedLe assign jobs i x u) ∨
+      (∃ t₀ < u, Vi u + (u - (t₀ + 1)) ≤ x + (arrivedLe assign jobs i x u - arrivedLe assign jobs i x t₀)) := by
+    intro u huH; induction u with
+    | zero =>
+      left; simp only [add_zero]
+      have hji0 : ∀ j, 0 < remTime Ji Si j 0 → assign j = i := fun j hp => by
+        by_contra hne; rw [hrem_ne j 0 hne] at hp; omega
+      calc Vi 0 = ∑ j ∈ univ.filter (fun j : Fin n => (Ji j).release ≤ 0 ∧ 0 < remTime Ji Si j 0 ∧
+            remTime Ji Si j 0 ≤ x), (jobs j).proc := sum_congr rfl fun j hj => by
+            simp [remTime, workDone, Ji, aalr02LocalJobs, hji0 j (mem_filter.mp hj).2.2.1]
+        _ ≤ arrivedLe assign jobs i x 0 := sum_le_sum_of_subset fun j hj => by
+            have hf := (mem_filter.mp hj).2; have hji := hji0 j hf.2.1
+            simp only [remTime, workDone, Finset.range_zero, filter_empty, card_empty, Nat.sub_zero,
+              Ji, aalr02LocalJobs, hji, ↓reduceIte] at hf; exact mem_filter.mpr ⟨mem_univ j, hji, hf.1, hf.2.2⟩
+    | succ u ih =>
+      have hmono_u := hmono_arr u (u + 1) (Nat.le_succ u); rcases hVi_step u (by omega) with hreset | hdec
+      · exact Or.inr ⟨u, Nat.lt_succ_self u, by omega⟩
+      · rcases ih (by omega) with hL | ⟨t₀, ht₀u, hR⟩
+        · exact Or.inl (by omega)
+        · exact Or.inr ⟨t₀, by omega, by have := hmono_arr t₀ u (by omega); omega⟩
+  have hpow_ge1 : 1 ≤ 2 ^ (ℓ + 1) := Nat.one_le_pow _ 2 (by decide)
+  have hmx : m * x ≤ m * 2 ^ (ℓ + 1) := Nat.mul_le_mul_left m (Nat.sub_le _ _)
+  have hm1 : m ≤ m * 2 ^ (ℓ + 1) := Nat.le_mul_of_pos_right m (by omega)
+  have hc := Nat.mul_le_mul_left m hcls_le_Vi; rcases hVi_tail t htH with hL | ⟨t₀, ht₀t, hR⟩
+  · have hbal := (aalr02_work_balance hm jobs hpos i ℓ 0 t (Nat.zero_le t)).1
+    have hopt := (aalr02_opt_arr jobs hv x 0 t (Nat.zero_le t)).1
+    have hsub_mul : m * Vi t + m * t ≤ m * arrivedLe assign jobs i x t := by
+      rw [← Nat.mul_add]; exact Nat.mul_le_mul_left m hL
+    have h26 : 2 * m * 2 ^ (ℓ + 1) ≤ m * 6 * 2 ^ (ℓ + 1) := by
+      rw [Nat.mul_comm 2 m]; exact Nat.mul_le_mul_right _ (Nat.mul_le_mul_left m (by decide))
+    dsimp only [assign, S, F, x] at hopt hsub_mul hbal hmx hc ⊢; omega
+  · have hbal := (aalr02_work_balance hm jobs hpos i ℓ t₀ t (le_of_lt ht₀t)).2
+    have hopt := (aalr02_opt_arr jobs hv x t₀ t (le_of_lt ht₀t)).2; have hsub_mul : m * Vi t + m * (t - (t₀ + 1)) ≤
+        m * x + m * (arrivedLe assign jobs i x t - arrivedLe assign jobs i x t₀) := by
+      rw [← Nat.mul_add, ← Nat.mul_add]; exact Nat.mul_le_mul_left m hR
+    have hdt : m * (t - t₀) = m * (t - (t₀ + 1)) + m := by
+      rw [show t - t₀ = (t - (t₀ + 1)) + 1 by omega, mul_add, mul_one]
+    have h6m : m * 6 * 2 ^ (ℓ + 1) = m * 2 ^ (ℓ + 1) + 4 * m * 2 ^ (ℓ + 1) + m * 2 ^ (ℓ + 1) := by
+      rw [Nat.mul_comm m 6, show (6 : ℕ) = 1 + 4 + 1 by decide,
+        Nat.add_mul, Nat.add_mul, Nat.one_mul, Nat.add_mul, Nat.add_mul, Nat.one_mul]
+    dsimp only [assign, S, F, x] at hopt hsub_mul hbal hmx hc ⊢; omega
 /-- **Awerbuch–Azar–Leonardi–Regev '02 Non-Migratory `O(log(min(n, P)))` Theorem
 (`aalr02_non_migratory_log_min_upper`):** For every `m ≥ 1`, positive-size instance with `p_j ≤ P`, and valid
 `m`-machine schedule `S_opt` over horizon `H` (with `r_j + ∑ p_k ≤ H`), the non-migratory immediate-dispatch
@@ -2514,117 +2608,7 @@ theorem aalr02_non_migratory_log_min_upper {n m P : ℕ} (hm : 1 ≤ m) (jobs : 
       j ∈ unfinishedAt (aalr02LocalJobs assign jobs i) (srptRun 1 (aalr02LocalJobs assign jobs i) H) t :=
     fun i t j hji hr hp => by
       rw [mem_unfinishedAt_iff, ← hji, ← hrem_loc j t]; simpa [aalr02LocalJobs, hji] using ⟨hr, hp⟩
-  have hopt_arr : ∀ (x t₀ t : ℕ), t₀ ≤ t → totArrivedLe jobs x t ≤ optSmallOrigVol jobs S_opt x t + m * t ∧
-      (totArrivedLe jobs x t - totArrivedLe jobs x t₀) ≤ optSmallOrigVol jobs S_opt x t + m * (t - t₀) := by
-    intro x t₀ t ht₀; let O_all := univ.filter (fun j : Fin n => (jobs j).release ≤ t ∧ (jobs j).proc ≤ x)
-    let O_new := univ.filter (fun j : Fin n => t₀ < (jobs j).release ∧ (jobs j).release ≤ t ∧ (jobs j).proc ≤ x)
-    have hproc_split : ∀ (A : Finset (Fin n)) (a : ℕ), A ⊆ O_all → (∀ j ∈ A, a ≤ (jobs j).release) →
-        ∑ j ∈ A, (jobs j).proc ≤ optSmallOrigVol jobs S_opt x t + m * (t - a) := fun A a hsub ha => by
-      have hwd : ∑ j ∈ A, workDone S_opt j t ≤ m * (t - a) :=
-        calc ∑ j ∈ A, workDone S_opt j t
-            ≤ ∑ j ∈ A, ((Ico a t).filter (fun u => j ∈ S_opt u)).card :=
-              sum_le_sum fun j hj => card_le_card fun u hu => by
-                have hf := mem_filter.mp hu; have := hv.released u j hf.2; have := ha j hj
-                exact mem_filter.mpr ⟨mem_Ico.mpr ⟨by omega, mem_range.mp hf.1⟩, hf.2⟩
-          _ = ∑ u ∈ Ico a t, (A.filter (fun j => j ∈ S_opt u)).card := by
-              simp only [card_eq_sum_ones, sum_filter]; exact sum_comm
-          _ ≤ ∑ _u ∈ Ico a t, m := sum_le_sum fun u _ =>
-              le_trans (card_le_card fun j hj => (mem_filter.mp hj).2) (hv.card_le u)
-          _ = m * (t - a) := by simp [Nat.card_Ico, mul_comm]
-      calc ∑ j ∈ A, (jobs j).proc
-          ≤ (∑ j ∈ A, remTime jobs S_opt j t) + ∑ j ∈ A, workDone S_opt j t := by
-            rw [← sum_add_distrib]; exact sum_le_sum fun j _ => by unfold remTime; omega
-        _ ≤ optSmallOrigVol jobs S_opt x t + m * (t - a) := Nat.add_le_add (sum_le_sum_of_subset hsub) hwd
-    refine ⟨by unfold totArrivedLe
-               simpa using hproc_split O_all 0 (Finset.Subset.refl _) (fun _ _ => Nat.zero_le _), ?_⟩
-    have hdisj : Disjoint (univ.filter (fun j : Fin n => (jobs j).release ≤ t₀ ∧ (jobs j).proc ≤ x)) O_new :=
-      disjoint_left.mpr fun j h1 h2 => by have := (mem_filter.mp h1).2.1; have := (mem_filter.mp h2).2.1; omega
-    have hunion : O_all = univ.filter (fun j : Fin n => (jobs j).release ≤ t₀ ∧ (jobs j).proc ≤ x) ∪ O_new := by
-      ext j; simp only [O_all, O_new, mem_filter, mem_univ, true_and, mem_union]; omega
-    have hdiff : totArrivedLe jobs x t - totArrivedLe jobs x t₀ = ∑ j ∈ O_new, (jobs j).proc := by
-      unfold totArrivedLe; change (∑ j ∈ O_all, (jobs j).proc) - _ = _; rw [hunion, sum_union hdisj]; omega
-    rw [hdiff]; exact hproc_split O_new t₀ (fun j hj => by
-      have hf := (mem_filter.mp hj).2; exact mem_filter.mpr ⟨mem_univ j, hf.2.1, hf.2.2⟩)
-      (fun j hj => le_of_lt (mem_filter.mp hj).2.1)
-  have hvol_mach : ∀ (i : Fin m) (t : ℕ), t ≤ H → ∀ ℓ : ℕ, m * ((srptClass jobs S ℓ t ∩ F i).card * 2 ^ ℓ) ≤
-        optSmallOrigVol jobs S_opt (2 ^ (ℓ + 1) - 1) t + m * 6 * 2 ^ (ℓ + 1) := by
-    intro i t htH ℓ; let x := 2 ^ (ℓ + 1) - 1; let Ji := aalr02LocalJobs assign jobs i; let Si := srptRun 1 Ji H
-    let Vi : ℕ → ℕ := fun u => srptSmallVol Ji Si x u
-    have hrem_i : ∀ j u, assign j = i → remTime Ji Si j u = remTime jobs S j u := fun j u hji => by
-      dsimp only [Ji, Si, assign, S] at hji ⊢; rw [hrem_loc j u, hji]
-    have hrem_ne : ∀ j u, assign j ≠ i → remTime Ji Si j u = 0 := fun j u hne => by
-      unfold remTime; simp [Ji, aalr02LocalJobs, hne]
-    have hcls_le_Vi : (srptClass jobs S ℓ t ∩ F i).card * 2 ^ ℓ ≤ Vi t :=
-      calc _ = ∑ _j ∈ srptClass jobs S ℓ t ∩ F i, 2 ^ ℓ := by simp
-        _ ≤ ∑ j ∈ srptClass jobs S ℓ t ∩ F i, remTime Ji Si j t := sum_le_sum fun j hj => by
-            rw [hrem_i j t (mem_filter.mp (mem_inter.mp hj).2).2]; exact (mem_filter.mp (mem_inter.mp hj).1).2.1
-        _ ≤ Vi t := sum_le_sum_of_subset fun j hj => by
-            have hji : assign j = i := (mem_filter.mp (mem_inter.mp hj).2).2
-            have h1 := mem_filter.mp (mem_inter.mp hj).1; have hu := (mem_unfinishedAt_iff _ _ _ _).mp h1.1
-            have hr := hrem_i j t hji; dsimp only [Ji] at hr
-            simp only [mem_filter, mem_univ, true_and, Ji, aalr02LocalJobs, hji, ↓reduceIte]
-            exact ⟨hu.1, hr ▸ hu.2, by dsimp only [x]; omega⟩
-    have hVi_step : ∀ u < H, (Vi (u + 1) ≤ x + (arrivedLe assign jobs i x (u + 1) - arrivedLe assign jobs i x u)) ∨
-        (Vi (u + 1) + 1 ≤ Vi u + (arrivedLe assign jobs i x (u + 1) - arrivedLe assign jobs i x u)) := fun u huH => by
-      have hst := srpt_smallVol_step Ji (hloc_srpt i) x u huH; simp only [one_mul] at hst
-      have hNarr : ∑ j ∈ univ.filter (fun j : Fin n => (Ji j).release = u + 1 ∧ (Ji j).proc ≤ x), (Ji j).proc =
-          arrivedLe assign jobs i x (u + 1) - arrivedLe assign jobs i x u := by
-        let N := (F i).filter (fun j => (jobs j).release = u + 1 ∧ (jobs j).proc ≤ x)
-        have h1 : ∑ j ∈ univ.filter (fun j : Fin n => (Ji j).release = u + 1 ∧ (Ji j).proc ≤ x), (Ji j).proc =
-            ∑ j ∈ N, (jobs j).proc := by
-          rw [← Finset.sum_filter_ne_zero (s := univ.filter _), ← Finset.sum_filter_ne_zero (s := N)]
-          refine sum_congr ?_ fun j hj => by
-            have hji : assign j = i := (mem_filter.mp (mem_filter.mp (mem_filter.mp hj).1).1).2
-            simp [Ji, aalr02LocalJobs, hji]
-          ext j; simp only [mem_filter, mem_univ, true_and, N, F, Ji, aalr02LocalJobs]
-          by_cases hji : assign j = i <;> simp [hji]
-        have hdisj : Disjoint (univ.filter (fun j => assign j = i ∧ (jobs j).release ≤ u ∧ (jobs j).proc ≤ x)) N :=
-          disjoint_left.mpr fun j h1 h2 => by have := (mem_filter.mp h1).2.2.1; have := (mem_filter.mp h2).2.1; omega
-        have hunion : univ.filter (fun j => assign j = i ∧ (jobs j).release ≤ u + 1 ∧ (jobs j).proc ≤ x) =
-            univ.filter (fun j => assign j = i ∧ (jobs j).release ≤ u ∧ (jobs j).proc ≤ x) ∪ N := by
-          ext j; simp only [mem_filter, mem_univ, true_and, mem_union, N, F]; omega
-        rw [h1]; unfold arrivedLe; rw [hunion, sum_union hdisj]; omega
-      rw [hNarr] at hst; exact hst
-    have hmono_arr : ∀ a b, a ≤ b → arrivedLe assign jobs i x a ≤ arrivedLe assign jobs i x b := fun a b hab =>
-      sum_le_sum_of_subset fun j hj => by
-        have hf := (mem_filter.mp hj).2; exact mem_filter.mpr ⟨mem_univ j, hf.1, by omega, hf.2.2⟩
-    have hVi_tail : ∀ u ≤ H, (Vi u + u ≤ arrivedLe assign jobs i x u) ∨
-        (∃ t₀ < u, Vi u + (u - (t₀ + 1)) ≤ x + (arrivedLe assign jobs i x u - arrivedLe assign jobs i x t₀)) := by
-      intro u huH; induction u with
-      | zero =>
-        left; simp only [add_zero]
-        have hji0 : ∀ j, 0 < remTime Ji Si j 0 → assign j = i := fun j hp => by
-          by_contra hne; rw [hrem_ne j 0 hne] at hp; omega
-        calc Vi 0 = ∑ j ∈ univ.filter (fun j : Fin n => (Ji j).release ≤ 0 ∧ 0 < remTime Ji Si j 0 ∧
-              remTime Ji Si j 0 ≤ x), (jobs j).proc := sum_congr rfl fun j hj => by
-              simp [remTime, workDone, Ji, aalr02LocalJobs, hji0 j (mem_filter.mp hj).2.2.1]
-          _ ≤ arrivedLe assign jobs i x 0 := sum_le_sum_of_subset fun j hj => by
-              have hf := (mem_filter.mp hj).2; have hji := hji0 j hf.2.1
-              simp only [remTime, workDone, Finset.range_zero, filter_empty, card_empty, Nat.sub_zero,
-                Ji, aalr02LocalJobs, hji, ↓reduceIte] at hf; exact mem_filter.mpr ⟨mem_univ j, hji, hf.1, hf.2.2⟩
-      | succ u ih =>
-        have hmono_u := hmono_arr u (u + 1) (Nat.le_succ u); rcases hVi_step u (by omega) with hreset | hdec
-        · exact Or.inr ⟨u, Nat.lt_succ_self u, by omega⟩
-        · rcases ih (by omega) with hL | ⟨t₀, ht₀u, hR⟩
-          · exact Or.inl (by omega)
-          · exact Or.inr ⟨t₀, by omega, by have := hmono_arr t₀ u (by omega); omega⟩
-    have hpow_ge1 : 1 ≤ 2 ^ (ℓ + 1) := Nat.one_le_pow _ 2 (by decide)
-    have hmx : m * x ≤ m * 2 ^ (ℓ + 1) := Nat.mul_le_mul_left m (Nat.sub_le _ _)
-    have hm1 : m ≤ m * 2 ^ (ℓ + 1) := Nat.le_mul_of_pos_right m (by omega)
-    have hc := Nat.mul_le_mul_left m hcls_le_Vi; rcases hVi_tail t htH with hL | ⟨t₀, ht₀t, hR⟩
-    · have hbal := (aalr02_work_balance hm jobs hpos i ℓ 0 t (Nat.zero_le t)).1
-      have hopt := (hopt_arr x 0 t (Nat.zero_le t)).1
-      have hsub_mul : m * Vi t + m * t ≤ m * arrivedLe assign jobs i x t := by
-        rw [← Nat.mul_add]; exact Nat.mul_le_mul_left m hL
-      dsimp only [x] at hopt hsub_mul hbal hmx ⊢; nlinarith
-    · have hbal := (aalr02_work_balance hm jobs hpos i ℓ t₀ t (le_of_lt ht₀t)).2
-      have hopt := (hopt_arr x t₀ t (le_of_lt ht₀t)).2
-      have hsub_mul : m * Vi t + m * (t - (t₀ + 1)) ≤
-          m * x + m * (arrivedLe assign jobs i x t - arrivedLe assign jobs i x t₀) := by
-        rw [← Nat.mul_add, ← Nat.mul_add]; exact Nat.mul_le_mul_left m hR
-      have hdt : m * (t - t₀) = m * (t - (t₀ + 1)) + m := by
-        rw [show t - t₀ = (t - (t₀ + 1)) + 1 by omega, mul_add, mul_one]
-      dsimp only [x] at hopt hsub_mul hbal hmx ⊢; nlinarith
+  have hvol_mach := aalr02_vol_mach hm jobs hpos hv hloc_srpt hrem_loc
   have hproc_le := sum_proc_le_totalFlowTime hv hpos; rw [totalFlowTime_eq_sum_unfinished hv hpos] at hproc_le
   have hS_sum : ∑ t ∈ range H, (S t).card = ∑ j : Fin n, (jobs j).proc := sum_sched_card_eq_sum_proc hnm.toValid
   have hU_part : ∀ t, (unfinishedAt jobs S t).card = ∑ i : Fin m, (unfinishedAt jobs S t ∩ F i).card := fun t => by
@@ -2648,7 +2632,8 @@ theorem aalr02_non_migratory_log_min_upper {n m P : ℕ} (hm : 1 ≤ m) (jobs : 
       _ ≤ ∑ i : Fin m, (4 * (unfinishedAt jobs S_opt t).card +
             c * m * ((S t).filter (fun j => assign j = i)).card + m * g i t) := sum_le_sum fun i _ => hmach i
       _ = m * (4 * (unfinishedAt jobs S_opt t).card + c * (S t).card + ∑ i : Fin m, g i t) := by
-          simp only [sum_add_distrib, sum_const, Finset.card_fin, smul_eq_mul, ← mul_sum, ← hS_part t]; ring
+          simp only [sum_add_distrib, sum_const, Finset.card_fin, smul_eq_mul, ← mul_sum, ← hS_part t]
+          rw [Nat.mul_add, Nat.mul_add, ← Nat.mul_assoc m c, Nat.mul_comm m c]
   have hbound_P : totalFlowTime jobs S H ≤ (12 * Nat.log 2 P + 16) * totalFlowTime jobs S_opt H := by
     let L := Nat.log 2 P; let I := range (L + 1); have htick : ∀ t < H, (unfinishedAt jobs S t).card ≤
         4 * (unfinishedAt jobs S_opt t).card + 12 * (L + 1) * (S t).card := fun t htH => by
@@ -2663,7 +2648,10 @@ theorem aalr02_non_migratory_log_min_upper {n m P : ℕ} (hm : 1 ≤ m) (jobs : 
                 mem_inter.mpr ⟨mem_filter.mpr ⟨hju, Nat.pow_log_le_self 2 (by omega),
                   Nat.lt_pow_succ_log_self (b := 2) (by decide) _⟩, (mem_inter.mp hj).2⟩⟩) card_biUnion_le
           have hcls := class_sum_le_of_scaled_volume jobs hpos S S_opt (F i) m 6 t (hvol_mach i t (le_of_lt htH)) I
-          rw [card_range] at hcls; rw [hb, mul_one]; have := Nat.mul_le_mul_left m hcov; nlinarith
+          rw [card_range] at hcls; rw [hb, mul_one]; have hm_cov := Nat.mul_le_mul_left m hcov
+          rw [Nat.mul_assoc 2 m 6, Nat.mul_comm m 6, ← Nat.mul_assoc 2 6 m, Nat.mul_assoc (2 * 6) m (L + 1),
+            Nat.mul_comm m (L + 1), ← Nat.mul_assoc 12 (L + 1) m] at hcls
+          omega
         · rw [not_nonempty_iff_eq_empty] at hne; rw [hne]; simp
     rw [totalFlowTime_eq_sum_unfinished hnm.toValid hpos, totalFlowTime_eq_sum_unfinished hv hpos]
     calc ∑ t ∈ range H, (unfinishedAt jobs S t).card
@@ -2672,7 +2660,9 @@ theorem aalr02_non_migratory_log_min_upper {n m P : ℕ} (hm : 1 ≤ m) (jobs : 
       _ = 4 * (∑ t ∈ range H, (unfinishedAt jobs S_opt t).card) + 12 * (L + 1) * (∑ t ∈ range H, (S t).card) := by
           rw [sum_add_distrib, ← mul_sum, ← mul_sum]
       _ ≤ (12 * L + 16) * ∑ t ∈ range H, (unfinishedAt jobs S_opt t).card := by
-          rw [hS_sum]; have := Nat.mul_le_mul_left (12 * (L + 1)) hproc_le; nlinarith
+          rw [hS_sum]; have := Nat.mul_le_mul_left (12 * (L + 1)) hproc_le
+          have h12 : 4 + 12 * (L + 1) = 12 * L + 16 := by omega
+          rw [← h12, Nat.add_mul]; omega
   have hbound_n : totalFlowTime jobs S H ≤ (12 * Nat.log 2 (n + 1) + 30) * totalFlowTime jobs S_opt H := by
     let K := Nat.log 2 (n + 1) + 2; have hD : n ≤ 2 ^ (K - 1) := by
       have hlt : n + 1 < 2 ^ (Nat.log 2 (n + 1) + 1) := by
@@ -2720,8 +2710,8 @@ theorem aalr02_non_migratory_log_min_upper {n m P : ℕ} (hm : 1 ≤ m) (jobs : 
                     Nat.lt_pow_succ_log_self (b := 2) (by decide) _⟩, (mem_inter.mp hj).2⟩⟩))
           have hp1_le : p1.card ≤ 1 := le_trans (card_le_card (t := (S t).filter (fun j => assign j = i)) fun j hj => by
               by_contra hnot; obtain ⟨j_max, hj_max⟩ := Finset.card_eq_one.mp hb
-              have hjm_mem : j_max ∈ (S t).filter (fun x => assign x = i) := (by rw [hj_max]; simp)
-              have hrm_eq : rm i t = remTime jobs S j_max t := (by simp [rm, hj_max])
+              have hjm_mem : j_max ∈ (S t).filter (fun x => assign x = i) := by rw [hj_max]; simp
+              have hrm_eq : rm i t = remTime jobs S j_max t := by simp [rm, hj_max]
               have hrm_pos : 0 < rm i t := hrm_eq ▸ ((mem_unfinishedAt_iff _ _ _ _).mp
                 (mem_unfinishedAt_of_mem_sched hnm.toValid (mem_filter.mp hjm_mem).1)).2
               have hpow_le : 2 ^ (ℓ0 i t) ≤ rm i t := Nat.pow_log_le_self 2 (by omega)
@@ -2736,11 +2726,17 @@ theorem aalr02_non_migratory_log_min_upper {n m P : ℕ} (hm : 1 ≤ m) (jobs : 
           have hp2_le : m * p2.card ≤ 4 * (unfinishedAt jobs S_opt t).card + 12 * m * K := by
             have hcls := class_sum_le_of_scaled_volume jobs hpos S S_opt (F i) m 6 t (hvol_mach i t (le_of_lt htH)) I_t
             simp only [show I_t.card = K by simp [I_t]] at hcls
-            have := Nat.mul_le_mul_left m (card_biUnion_le (s := I_t) (t := fun ℓ => srptClass jobs S ℓ t ∩ F i))
-            nlinarith
+            have hm_p2 : m * p2.card ≤ m * ∑ ℓ ∈ I_t, (srptClass jobs S ℓ t ∩ F i).card :=
+              Nat.mul_le_mul_left m (card_biUnion_le (s := I_t) (t := fun ℓ => srptClass jobs S ℓ t ∩ F i))
+            have h12 : 2 * m * 6 * K = 12 * m * K := by rw [Nat.mul_assoc 2 m 6, Nat.mul_comm m 6, ← Nat.mul_assoc]
+            omega
           have hcard_u : (unfinishedAt jobs S t ∩ F i).card ≤ p1.card + p2.card + (p3 i t).card :=
             le_trans (card_le_card hsub) (le_trans (card_union_le _ _) (Nat.add_le_add_right (card_union_le _ _) _))
-          have := Nat.mul_le_mul_left m hcard_u; rw [hb, mul_one]; nlinarith
+          have hm_u := Nat.mul_le_mul_left m hcard_u; rw [hb, mul_one]; rw [Nat.mul_add, Nat.mul_add] at hm_u
+          have hm1' : m * p1.card ≤ m := by simpa only [mul_one] using Nat.mul_le_mul_left m hp1_le
+          rw [Nat.add_mul (12 * K) 1 m, Nat.one_mul,
+            Nat.mul_assoc 12 K m, Nat.mul_comm K m, ← Nat.mul_assoc 12 m K]
+          omega
         · rw [not_nonempty_iff_eq_empty] at hne; rw [hne]; simp
     rw [totalFlowTime_eq_sum_unfinished hnm.toValid hpos, totalFlowTime_eq_sum_unfinished hv hpos]
     calc ∑ t ∈ range H, (unfinishedAt jobs S t).card
@@ -2749,8 +2745,16 @@ theorem aalr02_non_migratory_log_min_upper {n m P : ℕ} (hm : 1 ≤ m) (jobs : 
       _ = 4 * (∑ t ∈ range H, (unfinishedAt jobs S_opt t).card) + (12 * K + 1) * (∑ t ∈ range H, (S t).card) +
           ∑ t ∈ range H, ∑ i : Fin m, (p3 i t).card := by simp only [sum_add_distrib, ← mul_sum]
       _ ≤ (12 * Nat.log 2 (n + 1) + 30) * ∑ t ∈ range H, (unfinishedAt jobs S_opt t).card := by
-          rw [hS_sum]; have h1 := Nat.mul_le_mul_left (12 * K + 1) hproc_le; have h2 := le_trans hp3_sum hproc_le
-          have hK : 12 * K + 1 = 12 * Nat.log 2 (n + 1) + 25 := (by omega); rw [hK] at h1 ⊢; nlinarith
+          have h1 : (12 * K + 1) * ∑ t ∈ range H, (S t).card ≤
+              (12 * Nat.log 2 (n + 1) + 25) * ∑ t ∈ range H, (unfinishedAt jobs S_opt t).card := by
+            rw [hS_sum, show 12 * K + 1 = 12 * Nat.log 2 (n + 1) + 25 by omega]; exact Nat.mul_le_mul_left _ hproc_le
+          have h2 := le_trans hp3_sum hproc_le
+          have hrhs : (4 + (12 * Nat.log 2 (n + 1) + 25) + 1) * ∑ t ∈ range H, (unfinishedAt jobs S_opt t).card =
+              4 * ∑ t ∈ range H, (unfinishedAt jobs S_opt t).card +
+              (12 * Nat.log 2 (n + 1) + 25) * ∑ t ∈ range H, (unfinishedAt jobs S_opt t).card +
+              ∑ t ∈ range H, (unfinishedAt jobs S_opt t).card := by
+            rw [Nat.add_mul, Nat.add_mul, Nat.one_mul]
+          rw [show 12 * Nat.log 2 (n + 1) + 30 = 4 + (12 * Nat.log 2 (n + 1) + 25) + 1 by omega, hrhs]; omega
   by_cases hle : Nat.log 2 (n + 1) ≤ Nat.log 2 P
   · rw [min_eq_left hle]; exact hbound_n
   · rw [min_eq_right (le_of_not_ge hle)]; exact le_trans hbound_P (Nat.mul_le_mul_right _ (by omega))
@@ -2777,18 +2781,16 @@ private theorem threePart_wf_and_pack (inst : ThreePartInst) (hwf : ThreePartWel
   refine ⟨ha_pos, hB_pos, hsum_a, fun f hf => ⟨fun j => ?_, fun j₁ j₂ hfe hlt => ?_⟩⟩
   · have hsub : insert j (univ.filter (fun k : Fin (3 * inst.m) => f k = f j ∧ k.1 < j.1)) ⊆
         univ.filter (fun k : Fin (3 * inst.m) => f k = f j) := fun k hk => by
-      rcases mem_insert.mp hk with rfl | hk'
-      · exact mem_filter.mpr ⟨mem_univ _, rfl⟩
-      · exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hk').2.1⟩
+      rcases mem_insert.mp hk with rfl | hk' <;>
+        [exact mem_filter.mpr ⟨mem_univ _, rfl⟩; exact mem_filter.mpr ⟨mem_univ _, (mem_filter.mp hk').2.1⟩]
     have hle := sum_le_sum_of_subset (f := tpWeight inst) hsub
     rw [sum_insert (by simp), hf (f j)] at hle; dsimp only [tpOff]; omega
   · have hsub : insert j₁ (univ.filter (fun k : Fin (3 * inst.m) => f k = f j₁ ∧ k.1 < j₁.1)) ⊆
         univ.filter (fun k : Fin (3 * inst.m) => f k = f j₂ ∧ k.1 < j₂.1) := fun k hk => by
-      rcases mem_insert.mp hk with rfl | hk'
-      · exact mem_filter.mpr ⟨mem_univ _, hfe, hlt⟩
-      · have hk2 := (mem_filter.mp hk').2; exact mem_filter.mpr ⟨mem_univ _, hk2.1.trans hfe, by omega⟩
-    have hle := sum_le_sum_of_subset (f := tpWeight inst) hsub
-    rw [sum_insert (by simp)] at hle; dsimp only [tpOff]; omega
+      rcases mem_insert.mp hk with rfl | hk' <;> [exact mem_filter.mpr ⟨mem_univ _, hfe, hlt⟩;
+        (have hk2 := (mem_filter.mp hk').2; exact mem_filter.mpr ⟨mem_univ _, hk2.1.trans hfe, by omega⟩)]
+    have hle := sum_le_sum_of_subset (f := tpWeight inst) hsub; rw [sum_insert (by simp)] at hle
+    dsimp only [tpOff]; omega
 
 /-! ### Section 4A: `1 | r_j, pmtn | ∑ w_j C_j` (`PreemptiveWeightedCompletionTimeWithReleaseTimesWanted`) -/
 /-- Preemptive single-processor schedule matching `atlas-lean`'s
@@ -2798,7 +2800,6 @@ def IsPreemptiveOneProcessorSchedule {n : ℕ} (l : Fin n → ℕ) (S : Fin n �
   (∀ t, (S t).card = l t) ∧ Pairwise fun t t' => Disjoint (S t) (S t')
 /-- Completion time `(S t).sup id + 1` of task `t` under preemptive slot schedule `S`. -/
 def pwcrCompletionTime {n : ℕ} (S : Fin n → Finset ℕ) (t : Fin n) : ℕ := (S t).sup id + 1
-
 /-- Instance of `PreemptiveWeightedCompletionTimeWithReleaseTimes` (`1 | r_j, pmtn | ∑ w_j C_j`). -/
 structure PWCRInst where
   -- Number of tasks.
@@ -2820,7 +2821,6 @@ def PWCRFeasible (I : PWCRInst) : Prop := ∃ S : Fin I.n → Finset ℕ, IsPree
 def checkPWCRSchedule (I : PWCRInst) (S : Fin I.n → Finset ℕ) : Bool :=
   decide ((∀ j, (S j).card = I.len j) ∧ (∀ j j', j ≠ j' → Disjoint (S j) (S j')) ∧
     (∀ j, ∀ u ∈ S j, I.rel j ≤ u) ∧ ∑ j, I.weight j * pwcrCompletionTime S j ≤ I.bound)
-
 /-- `PWCRFeasible` is verified by the decidable checker `checkPWCRSchedule` (`mem_NP`). -/
 theorem pwcr_mem_NP_verifier (I : PWCRInst) : PWCRFeasible I ↔ ∃ S, checkPWCRSchedule I S = true := by
   simp only [PWCRFeasible, IsPreemptiveOneProcessorSchedule, Pairwise, checkPWCRSchedule,
@@ -2833,9 +2833,13 @@ private theorem two_mul_sum_Ico_add (a C : ℕ) (h : a ≤ C) :
   | succ a ih =>
     have hins : Ico (C - (a + 1)) C = insert (C - (a + 1)) (Ico (C - a) C) := by
       ext x; simp only [mem_Ico, mem_insert]; omega
-    have hnot : C - (a + 1) ∉ Ico (C - a) C := by simp only [mem_Ico]; omega
-    rw [hins, sum_insert hnot]; have hih := ih (by omega); zify [h, show a ≤ C by omega] at hih ⊢; nlinarith
-
+    rw [hins, sum_insert (by simp only [mem_Ico]; omega)]; have hih := ih (by omega)
+    have h1 : (a + 1) * (a + 1 + 1) = a * (a + 1) + 2 * (a + 1) := by
+      rw [Nat.mul_add, Nat.add_mul, Nat.one_mul, Nat.mul_one]; omega
+    have h2 : 2 * (a + 1) * C = 2 * a * C + 2 * C := by rw [Nat.mul_add 2 a 1, Nat.mul_one, Nat.add_mul]
+    have h3 : 2 * (C - (a + 1)) + 2 * (a + 1) = 2 * C := by
+      rw [← Nat.mul_add, show C - (a + 1) + (a + 1) = C by omega]
+    rw [Nat.mul_add, h1, h2]; omega
 /-- **Preemptive Equal-Density Lower Bound (`preemptive_unit_density_lb`):** For any nonempty slot set `A` of
 cardinality `a` and completion `C = A.sup id + 1`, `2 * ∑ u ∈ A, u + a * (a + 1) + 2 * (A \ Ico (C - a) C).card ≤ 2
 * a * C`, with equality iff `A` is the contiguous interval `Ico (C - a) C`. -/
@@ -2850,30 +2854,32 @@ theorem preemptive_unit_density_lb (A : Finset ℕ) (_hne : A.Nonempty) : let a 
     have h1 := card_sdiff_add_card_inter A I; have h2 := card_sdiff_add_card_inter I A
     rw [Finset.inter_comm] at h2; omega
   have hA_lo : (∑ u ∈ A \ I, u) + (A \ I).card ≤ (A \ I).card * (C - a) := by
-    calc (∑ u ∈ A \ I, u) + (A \ I).card = ∑ u ∈ A \ I, (u + 1) := by rw [sum_add_distrib]; simp
-      _ ≤ ∑ _u ∈ A \ I, (C - a) := sum_le_sum fun u hu => by
-          have h1 := mem_range.mp (hsubR (mem_sdiff.mp hu).1)
-          have h2 := (mem_sdiff.mp hu).2; simp only [I, mem_Ico] at h2; omega
-      _ = (A \ I).card * (C - a) := by simp
+    have h1 : (∑ u ∈ A \ I, u) + (A \ I).card = ∑ u ∈ A \ I, (u + 1) := by
+      rw [sum_add_distrib, sum_const, smul_eq_mul, mul_one]
+    rw [h1, ← smul_eq_mul, ← sum_const (C - a)]; exact sum_le_sum fun u hu => by
+      have := mem_range.mp (hsubR (mem_sdiff.mp hu).1); have := (mem_sdiff.mp hu).2; simp only [I, mem_Ico] at *; omega
   have hI_hi : (I \ A).card * (C - a) ≤ ∑ v ∈ I \ A, v := by
-    calc (I \ A).card * (C - a) = ∑ _v ∈ I \ A, (C - a) := by simp
-      _ ≤ ∑ v ∈ I \ A, v := sum_le_sum fun v hv => (mem_Ico.mp (mem_sdiff.mp hv).1).1
+    rw [← smul_eq_mul, ← sum_const (C - a)]; exact sum_le_sum fun v hv => (mem_Ico.mp (mem_sdiff.mp hv).1).1
   have hspA : ∑ u ∈ A, u = (∑ u ∈ A \ I, u) + ∑ u ∈ A ∩ I, u := by
     rw [← sum_union (disjoint_sdiff_inter A I), sdiff_union_inter]
   have hspI : ∑ v ∈ I, v = (∑ v ∈ I \ A, v) + ∑ v ∈ I ∩ A, v := by
     rw [← sum_union (disjoint_sdiff_inter I A), sdiff_union_inter]
   have hsumI := two_mul_sum_Ico_add a C haC; rw [Finset.inter_comm I A] at hspI
-  have hmain : 2 * (∑ u ∈ A, u) + a * (a + 1) + 2 * (A \ I).card ≤ 2 * a * C := by
-    rw [hdiff_card] at hA_lo ⊢; linarith
-  refine ⟨hmain, fun heq => ?_⟩
-  have h0 : (A \ I).card = 0 := by linarith
-  exact eq_of_subset_of_card_le (sdiff_eq_empty_iff_subset.mp (card_eq_zero.mp h0)) (by rw [hIcard])
+  have hgap : (∑ u ∈ A \ I, u) + (I \ A).card ≤ ∑ v ∈ I \ A, v := by
+    rw [← hdiff_card]; exact le_trans hA_lo (by rw [hdiff_card]; exact hI_hi)
+  dsimp only [I] at hspA hspI hgap hdiff_card ⊢; have hmain :
+      2 * (∑ u ∈ A, u) + a * (a + 1) + 2 * (A \ Ico (C - a) C).card ≤ 2 * a * C := by omega
+  refine ⟨hmain, fun heq => eq_of_subset_of_card_le (sdiff_eq_empty_iff_subset.mp
+    (card_eq_zero.mp (by omega : (A \ Ico (C - a) C).card = 0))) (by rw [hIcard])⟩
 /-- Barrier slot `1 + b * (B + 1) + B` after window `b` in the `LLLRK '84` reduction. -/
 def lllrkBar (B b : ℕ) : ℕ := 1 + b * (B + 1) + B
 /-- Open window `b` of length `B` strictly preceding barrier `lllrkBar B b`. -/
 def lllrkWindow (B b : ℕ) : Finset ℕ := Ico (1 + b * (B + 1)) (1 + b * (B + 1) + B)
 /-- Union of the `m` open windows `lllrkWindow B b` for `b < m`. -/
 def lllrkWindows (m B : ℕ) : Finset ℕ := (range m).biUnion (lllrkWindow B)
+/-- Helper: distinct windows `b₁ ≠ b₂` are disjoint (`1 + b₁*(B+1) + B < 1 + b₂*(B+1)` when `b₁ < b₂`). -/
+private theorem lllrk_win_sep {B b₁ b₂ : ℕ} (h : b₁ < b₂) : 1 + b₁ * (B + 1) + B < 1 + b₂ * (B + 1) := by
+  have hmul := Nat.mul_le_mul_right (B + 1) (show b₁ + 1 ≤ b₂ by omega); rw [Nat.succ_mul] at hmul; omega
 /-- Exact cardinality and minimum-slot-sum property of `lllrkWindows m B` among all barrier-free
 subsets of `[1, ∞)` of cardinality `m * B`. -/
 private theorem lllrkWindows_spec (m B : ℕ) : (lllrkWindows m B).card = m * B ∧
@@ -2881,65 +2887,63 @@ private theorem lllrkWindows_spec (m B : ℕ) : (lllrkWindows m B).card = m * B 
     (∑ u ∈ lllrkWindows m B, u) + (U \ lllrkWindows m B).card ≤ ∑ u ∈ U, u) := by
   have hdisj : Set.PairwiseDisjoint (↑(range m) : Set ℕ) (lllrkWindow B) := fun a _ b _ hne => by
     simp only [Function.onFun, lllrkWindow]; rw [disjoint_left]; intro x hx1 hx2
-    rw [mem_Ico] at hx1 hx2; rcases lt_or_gt_of_ne hne with h | h <;> nlinarith
+    rw [mem_Ico] at hx1 hx2; rcases lt_or_gt_of_ne hne with h | h <;>
+      · have := lllrk_win_sep (B := B) h; omega
   have hcard : (lllrkWindows m B).card = m * B := by unfold lllrkWindows; rw [card_biUnion hdisj]; simp [lllrkWindow]
   refine ⟨hcard, fun U hUcard hge1 hnoBar => ?_⟩
   let U0 := lllrkWindows m B; let T := 1 + m * (B + 1); have hdc : (U \ U0).card = (U0 \ U).card := by
     have h1 := card_sdiff_add_card_inter U U0; have h2 := card_sdiff_add_card_inter U0 U
     have hU0c : U0.card = m * B := hcard; rw [Finset.inter_comm] at h2; omega
   have hU0_lo : (∑ u ∈ U0 \ U, u) + (U0 \ U).card ≤ (U0 \ U).card * T := by
-    calc (∑ u ∈ U0 \ U, u) + (U0 \ U).card = ∑ u ∈ U0 \ U, (u + 1) := by rw [sum_add_distrib]; simp
-      _ ≤ ∑ _u ∈ U0 \ U, T := sum_le_sum fun u hu => by
-          rcases mem_biUnion.mp (mem_sdiff.mp hu).1 with ⟨b, hb, hbu⟩
-          rw [mem_range] at hb; rw [lllrkWindow, mem_Ico] at hbu; have hbm : b + 1 ≤ m := by omega
-          dsimp only [T]; nlinarith
-      _ = (U0 \ U).card * T := by simp
+    have h1 : (∑ u ∈ U0 \ U, u) + (U0 \ U).card = ∑ u ∈ U0 \ U, (u + 1) := by
+      rw [sum_add_distrib, sum_const, smul_eq_mul, mul_one]
+    rw [h1, ← smul_eq_mul, ← sum_const T]; exact sum_le_sum fun u hu => by
+      rcases mem_biUnion.mp (mem_sdiff.mp hu).1 with ⟨b, hb, hbu⟩
+      rw [mem_range] at hb; rw [lllrkWindow, mem_Ico] at hbu
+      have hmul := Nat.mul_le_mul_right (B + 1) (show b + 1 ≤ m by omega)
+      rw [Nat.add_mul, Nat.one_mul] at hmul; dsimp only [T]; omega
   have hU_hi : (U \ U0).card * T ≤ ∑ v ∈ U \ U0, v := by
-    calc (U \ U0).card * T = ∑ _v ∈ U \ U0, T := by simp
-      _ ≤ ∑ v ∈ U \ U0, v := sum_le_sum fun v hv => by
-          by_contra hlt; have hvU := (mem_sdiff.mp hv).1; have hv1 := hge1 v hvU
-          let b := (v - 1) / (B + 1); let r := (v - 1) % (B + 1); have hdiv : b * (B + 1) + r + 1 = v := by
-            have := Nat.div_add_mod (v - 1) (B + 1); dsimp only [b, r]; rw [mul_comm]; omega
-          have hr_lt : r < B + 1 := Nat.mod_lt _ (Nat.succ_pos B)
-          have hb_lt : b < m := (by by_contra hge; dsimp only [T] at hlt; nlinarith); by_cases hrB : r = B
-          · exact hnoBar b hb_lt (by rw [show lllrkBar B b = v by unfold lllrkBar; omega]; exact hvU)
-          · exact (mem_sdiff.mp hv).2 (mem_biUnion.mpr ⟨b, mem_range.mpr hb_lt, mem_Ico.mpr ⟨by omega, by omega⟩⟩)
+    rw [← smul_eq_mul, ← sum_const T]
+    exact sum_le_sum fun v hv => by
+      by_contra hlt; have hvU := (mem_sdiff.mp hv).1; have hv1 := hge1 v hvU
+      let b := (v - 1) / (B + 1); let r := (v - 1) % (B + 1)
+      have hdiv : b * (B + 1) + r + 1 = v := by
+        have := Nat.div_add_mod (v - 1) (B + 1); dsimp only [b, r]; rw [mul_comm]; omega
+      have hr_lt : r < B + 1 := Nat.mod_lt _ (Nat.succ_pos B)
+      have hb_lt : b < m := by
+        by_contra hge; dsimp only [T] at hlt; have := Nat.mul_le_mul_right (B + 1) (Nat.le_of_not_lt hge); omega
+      by_cases hrB : r = B
+      · exact hnoBar b hb_lt (by rw [show lllrkBar B b = v by unfold lllrkBar; omega]; exact hvU)
+      · exact (mem_sdiff.mp hv).2 (mem_biUnion.mpr ⟨b, mem_range.mpr hb_lt, mem_Ico.mpr ⟨by omega, by omega⟩⟩)
   have hsp1 : ∑ u ∈ U0, u = (∑ u ∈ U0 \ U, u) + ∑ u ∈ U0 ∩ U, u := by
     rw [← sum_union (disjoint_sdiff_inter U0 U), sdiff_union_inter]
   have hsp2 : ∑ v ∈ U, v = (∑ v ∈ U \ U0, v) + ∑ v ∈ U ∩ U0, v := by
     rw [← sum_union (disjoint_sdiff_inter U U0), sdiff_union_inter]
-  rw [Finset.inter_comm U U0] at hsp2; rw [← hdc] at hU0_lo; linarith
+  rw [Finset.inter_comm U U0] at hsp2; rw [← hdc] at hU0_lo; have hgap := le_trans hU0_lo hU_hi
+  dsimp only [U0] at hsp1 hsp2 hgap ⊢; omega
 /-- Helper: `2 ∣ a * (a + 1)` for every `a : ℕ`. -/
 private theorem even_mul_succ (a : ℕ) : 2 ∣ a * (a + 1) := by
   rcases Nat.even_or_odd a with ⟨k, rfl⟩ | ⟨k, rfl⟩
-  · exact ⟨k * (k + k + 1), by ring⟩
-  · exact ⟨(2 * k + 1) * (k + 1), by ring⟩
-
+  · exact ⟨k * (k + k + 1), by rw [← two_mul k, Nat.mul_assoc]⟩
+  · exact ⟨(2 * k + 1) * (k + 1), by rw [show 2 * k + 1 + 1 = 2 * (k + 1) by omega, Nat.mul_left_comm]⟩
 /-- Constructive polynomial-value reduction from `3-PARTITION` to `PWCRInst`
 (`1 | r_j, pmtn | ∑ w_j C_j`, `LLLRK '84` Section 4). -/
 def reduce3PartToPWCR (inst : ThreePartInst) : PWCRInst :=
-  if inst.m = 0 then ⟨1, fun _ => 1, fun _ => 1, fun _ => 1, 2⟩
-  else
+  if inst.m = 0 then ⟨1, fun _ => 1, fun _ => 1, fun _ => 1, 2⟩ else
     let m := inst.m; let B := inst.B; let a : Fin (3 * m) → ℕ := fun j => inst.weights[j.1]'(inst.hlen.symm ▸ j.2)
     let K_part := (∑ u ∈ lllrkWindows m B, u) + (∑ j : Fin (3 * m), a j * (a j + 1)) / 2; let W := K_part + 1
-    let K_bar := ∑ b : Fin m, W * (lllrkBar B b.1 + 1); ⟨3 * m + m,
-      fun j => if h : j.1 < 3 * m then a ⟨j.1, h⟩ else 1,
+    ⟨3 * m + m, fun j => if h : j.1 < 3 * m then a ⟨j.1, h⟩ else 1,
       fun j => if h : j.1 < 3 * m then a ⟨j.1, h⟩ else W,
-      fun j => if j.1 < 3 * m then 1 else lllrkBar B (j.1 - 3 * m),
-      K_bar + K_part⟩
+      fun j => if j.1 < 3 * m then 1 else lllrkBar B (j.1 - 3 * m), (∑ b : Fin m, W * (lllrkBar B b.1 + 1)) + K_part⟩
 /-- Helper: partition-job target contribution `K_part` in `reduce3PartToPWCR`. -/
 private abbrev pwcrKPart (inst : ThreePartInst) : ℕ :=
   (∑ u ∈ lllrkWindows inst.m inst.B, u) + (∑ j : Fin (3 * inst.m), tpWeight inst j * (tpWeight inst j + 1)) / 2
 /-- `2 * pwcrKPart inst = 2 * ∑ u ∈ lllrkWindows m B, u + ∑ a_j (a_j + 1)`. -/
-private theorem two_mul_pwcrKPart (inst : ThreePartInst) :
-    2 * pwcrKPart inst = 2 * (∑ u ∈ lllrkWindows inst.m inst.B, u) +
-      ∑ j : Fin (3 * inst.m), tpWeight inst j * (tpWeight inst j + 1) := by
+private theorem two_mul_pwcrKPart (inst : ThreePartInst) : 2 * pwcrKPart inst =
+    2 * (∑ u ∈ lllrkWindows inst.m inst.B, u) + ∑ j : Fin (3 * inst.m), tpWeight inst j * (tpWeight inst j + 1) := by
   have heven : 2 ∣ ∑ j : Fin (3 * inst.m), tpWeight inst j * (tpWeight inst j + 1) :=
     Finset.dvd_sum fun j _ => even_mul_succ (tpWeight inst j)
   dsimp only [pwcrKPart]; have := Nat.mul_div_cancel' heven; omega
-/-- Helper: distinct windows `b₁ ≠ b₂` are disjoint (`1 + b₁*(B+1) + B < 1 + b₂*(B+1)` when `b₁ < b₂`). -/
-private theorem lllrk_win_sep {B b₁ b₂ : ℕ} (h : b₁ < b₂) : 1 + b₁ * (B + 1) + B < 1 + b₂ * (B + 1) := by
-  have hmul := Nat.mul_le_mul_right (B + 1) (show b₁ + 1 ≤ b₂ by omega); rw [Nat.succ_mul] at hmul; omega
 /-- Forward direction (`ThreePartYes → PWCRFeasible`) for `reduce3PartToPWCR` (`m ≠ 0`). -/
 private theorem lllrk84_3part_to_pwcr_mp (inst : ThreePartInst) (hwf : ThreePartWellFormed inst)
     (hm : inst.m ≠ 0) (hyes : ThreePartYes inst) : PWCRFeasible (reduce3PartToPWCR inst) := by
@@ -2988,7 +2992,8 @@ private theorem lllrk84_3part_to_pwcr_mp (inst : ThreePartInst) (hwf : ThreePart
     · exact disjoint_singleton_right.mpr (hnb ⟨j₁.1, h1⟩ (j₂.1 - 3 * inst.m))
     · exact disjoint_singleton_left.mpr (hnb ⟨j₂.1, h2⟩ (j₁.1 - 3 * inst.m))
     · rw [disjoint_singleton]; unfold lllrkBar; intro h
-      have : j₁.1 - 3 * inst.m = j₂.1 - 3 * inst.m := (by nlinarith); exact hne (Fin.ext (by omega))
+      have hmul : (j₁.1 - 3 * inst.m) * (inst.B + 1) = (j₂.1 - 3 * inst.m) * (inst.B + 1) := by omega
+      exact hne (Fin.ext (by have := Nat.eq_of_mul_eq_mul_right (Nat.succ_pos inst.B) hmul; omega))
   · dsimp only [S, I] at hu ⊢; by_cases h : j.1 < 3 * inst.m <;> simp only [h, ↓reduceDIte, ↓reduceIte] at hu ⊢
     · rw [mem_Ico] at hu; dsimp only [st] at hu; omega
     · rw [mem_singleton] at hu; omega
@@ -3008,7 +3013,7 @@ private theorem lllrk84_3part_to_pwcr_mp (inst : ThreePartInst) (hwf : ThreePart
           simp only [pwcrCompletionTime, S, Fin.val_castAdd, j.2, ↓reduceDIte, hsup]; omega
         simp only [I, Fin.val_castAdd, j.2, ↓reduceDIte, hC]
         have h2 := two_mul_sum_Ico_add (tpWeight inst j) (st j + tpWeight inst j) (Nat.le_add_left _ _)
-        rw [Nat.add_sub_cancel] at h2; nlinarith
+        rw [Nat.add_sub_cancel] at h2; rw [← Nat.mul_assoc, ← h2]
       rw [mul_sum, sum_congr rfl (fun j _ => hterm j), sum_add_distrib, ← mul_sum,
         ← sum_biUnion (fun i _ j _ hne => hdisj_p i j hne), hU_eq, h2K]
     rw [hbar_eq]; change _ ≤ K_bar + K_part; omega
@@ -3052,8 +3057,9 @@ private theorem lllrk84_3part_to_pwcr_mpr (inst : ThreePartInst) (hwf : ThreePar
           exact Nat.mul_le_mul_left W (hbar_ge q)
         have hb_term : W * (lllrkBar inst.B b.1 + 1) + W ≤
             I.weight (Fin.natAdd (3 * inst.m) b) * pwcrCompletionTime S (Fin.natAdd (3 * inst.m) b) := by
-          simp only [I, Fin.val_natAdd, show ¬ (3 * inst.m + b.1 < 3 * inst.m) by omega, ↓reduceDIte]; nlinarith
-        dsimp only [K_bar]; linarith
+          simp only [I, Fin.val_natAdd, show ¬ (3 * inst.m + b.1 < 3 * inst.m) by omega, ↓reduceDIte]
+          rw [← Nat.mul_succ]; exact Nat.mul_le_mul_left W hgt
+        dsimp only [K_bar]; omega
       dsimp only [I, W] at hcost hsum_bar; omega
   have hbar_sum : K_bar ≤ ∑ b : Fin inst.m, I.weight (Fin.natAdd (3 * inst.m) b) *
       pwcrCompletionTime S (Fin.natAdd (3 * inst.m) b) := sum_le_sum fun b _ => by
@@ -3087,12 +3093,13 @@ private theorem lllrk84_3part_to_pwcr_mpr (inst : ThreePartInst) (hwf : ThreePar
       2 * (tpWeight inst j * pwcrCompletionTime S (Fin.castAdd inst.m j)) by
       simpa [pwcrCompletionTime, Sp, mul_assoc] using h
   simp only [sum_add_distrib, ← mul_sum] at hsum_lb; rw [← sum_biUnion hSp_disj] at hsum_lb
-  dsimp only [K_part] at hpart_le
-  have hU_diff0 : (U \ lllrkWindows inst.m inst.B).card = 0 := Nat.eq_zero_of_le_zero <| by
-    change 2 * (∑ u ∈ U, u) + _ + _ ≤ _ at hsum_lb; have h0 : 0 ≤ ∑ i : Fin (3 * inst.m), (Sp i \ Ico
-        (pwcrCompletionTime S (Fin.castAdd inst.m i) - tpWeight inst i)
-        (pwcrCompletionTime S (Fin.castAdd inst.m i))).card := Nat.zero_le _
-    linarith only [hU_lb, hpart_le, h2K, hsum_lb, h0]
+  dsimp only [K_part] at hpart_le; have htight : 2 * (U \ lllrkWindows inst.m inst.B).card +
+      2 * (∑ i : Fin (3 * inst.m), (Sp i \ Ico (pwcrCompletionTime S (Fin.castAdd inst.m i) - tpWeight inst i)
+        (pwcrCompletionTime S (Fin.castAdd inst.m i))).card) = 0 := by
+    have h1 := Nat.mul_le_mul_left 2 hpart_le; have h2 := Nat.mul_le_mul_left 2 hU_lb; rw [Nat.mul_add] at h2
+    change 2 * (∑ u ∈ U, u) + (∑ j : Fin (3 * inst.m), tpWeight inst j * (tpWeight inst j + 1)) + 2 * _ ≤ _ at hsum_lb
+    omega
+  have hU_diff0 : (U \ lllrkWindows inst.m inst.B).card = 0 := by omega
   have hU_eq : U = lllrkWindows inst.m inst.B := eq_of_subset_of_card_le
     (sdiff_eq_empty_iff_subset.mp (card_eq_zero.mp hU_diff0))
     (by rw [(lllrkWindows_spec inst.m inst.B).1, hU_card])
@@ -3102,10 +3109,7 @@ private theorem lllrk84_3part_to_pwcr_mpr (inst : ThreePartInst) (hwf : ThreePar
   have hSp_Ico : ∀ j : Fin (3 * inst.m), Sp j = Ico (pwcrCompletionTime S (Fin.castAdd inst.m j) - tpWeight inst j)
       (pwcrCompletionTime S (Fin.castAdd inst.m j)) := fun j => by
     have hzero : ∑ k : Fin (3 * inst.m), (Sp k \ Ico (pwcrCompletionTime S (Fin.castAdd inst.m k) - tpWeight inst k)
-        (pwcrCompletionTime S (Fin.castAdd inst.m k))).card = 0 := Nat.eq_zero_of_le_zero <| by
-      change 2 * (∑ u ∈ U, u) + _ + _ ≤ _ at hsum_lb
-      have h0 : 0 ≤ (U \ lllrkWindows inst.m inst.B).card := Nat.zero_le _
-      linarith only [hU_lb, hpart_le, h2K, hsum_lb, h0]
+        (pwcrCompletionTime S (Fin.castAdd inst.m k))).card = 0 := by omega
     have hsub := sdiff_eq_empty_iff_subset.mp (card_eq_zero.mp ((Finset.sum_eq_zero_iff.mp hzero) j (mem_univ j)))
     have haC := haC_all j; exact eq_of_subset_of_card_le hsub (by simp only [Nat.card_Ico, hSp_card j]; omega)
   have hbin_ex : ∀ j : Fin (3 * inst.m), ∃ b : Fin inst.m, Sp j ⊆ lllrkWindow inst.B b.1 := fun j => by
@@ -3116,14 +3120,15 @@ private theorem lllrk84_3part_to_pwcr_mpr (inst : ThreePartInst) (hwf : ThreePar
     rw [mem_range] at hb; refine ⟨⟨b, hb⟩, fun u hu => ?_⟩
     rw [hSp_Ico j, mem_Ico] at hu; change C - tpWeight inst j ≤ u ∧ u < C at hu
     unfold lllrkWindow at hbw ⊢; rw [mem_Ico] at hbw ⊢; dsimp only
-    change 1 + b * (inst.B + 1) ≤ C - 1 ∧ C - 1 < 1 + b * (inst.B + 1) + inst.B at hbw
-    refine ⟨?_, by omega⟩
+    change 1 + b * (inst.B + 1) ≤ C - 1 ∧ C - 1 < 1 + b * (inst.B + 1) + inst.B at hbw; refine ⟨?_, by omega⟩
     by_contra hlt; have hu1 := hU_ge1 u (mem_biUnion.mpr ⟨j, mem_univ j, by rw [hSp_Ico j, mem_Ico]; exact hu⟩)
     have hb1 : 1 ≤ b := by
       by_contra hb0; have hb0' : b = 0 := (by omega); subst hb0'; simp only [zero_mul, add_zero] at hlt; omega
     have hbar_eq : lllrkBar inst.B (b - 1) = b * (inst.B + 1) := by
-      calc lllrkBar inst.B (b - 1) = ((b - 1) + 1) * (inst.B + 1) := by unfold lllrkBar; ring
-        _ = b * (inst.B + 1) := by rw [Nat.sub_add_cancel hb1]
+      unfold lllrkBar
+      have h' : b * (inst.B + 1) = (b - 1) * (inst.B + 1) + (inst.B + 1) := by
+        rw [← Nat.succ_mul (b - 1), show (b - 1).succ = b by omega]
+      omega
     exact hU_noBar (b - 1) (by omega) (mem_biUnion.mpr ⟨j, mem_univ j,
       by rw [hSp_Ico j, mem_Ico, hbar_eq]; change C - tpWeight inst j ≤ _ ∧ _ < C; omega⟩)
   choose f hf_sub using hbin_ex; refine ⟨f, fun b => ?_⟩
@@ -3139,7 +3144,6 @@ private theorem lllrk84_3part_to_pwcr_mpr (inst : ThreePartInst) (hwf : ThreePar
   have hcard_b := congrArg Finset.card hbi_eq
   rw [card_biUnion (fun i _ j _ hne => hSp_disj (mem_univ i) (mem_univ j) hne)] at hcard_b
   simpa [lllrkWindow, hSp_card] using hcard_b
-
 /-- **LLLRK '84 Exact `3-PARTITION → 1 | r_j, pmtn | ∑ w_j C_j` Equivalence (`lllrk84_3part_to_pwcr_iff`):**
 For every well-formed `3-PARTITION` instance `inst`, `reduce3PartToPWCR inst` is well-formed and
 `ThreePartYes inst ↔ PWCRFeasible (reduce3PartToPWCR inst)`. -/
@@ -3166,7 +3170,6 @@ theorem lllrk84_3part_to_pwcr_iff (inst : ThreePartInst) (hwf : ThreePartWellFor
     · dsimp only; split_ifs with h
       · exact ⟨ha_pos ⟨j.1, h⟩, ha_pos ⟨j.1, h⟩, Nat.zero_lt_one⟩
       · exact ⟨Nat.zero_lt_one, Nat.succ_pos _, by unfold lllrkBar; omega⟩
-
 /-- **LLLRK '84 Strong `NP`-Completeness for `1 | r_j, pmtn | ∑ w_j C_j`
 (`lllrk84_3sat_to_pwcr_strong_np_complete`):**
 Discharges `facebookresearch/atlas-lean` `PreemptiveWeightedCompletionTimeWithReleaseTimesWanted.lean`
@@ -3180,7 +3183,6 @@ theorem lllrk84_3sat_to_pwcr_strong_np_complete (φ : Formula3SAT) :
   unfold reduce3PartToPWCR; split_ifs <;> dsimp only <;> omega
 
 /-! ### Section 4B: `P | r_j | ∑ (C_j - r_j)` (`ParallelProcessorTotalFlowTimeWanted`) -/
-
 /-- Instance of `ParallelProcessorTotalFlowTime` (`P | r_j | ∑ (C_j - r_j)`). -/
 structure PPTFInst where
   -- Number of tasks.
@@ -3205,11 +3207,9 @@ def PPTFFeasible (I : PPTFInst) : Prop :=
 def checkPPTFSchedule (I : PPTFInst) (σ : Fin I.n → ℕ) (p : Fin I.n → Fin I.m) : Bool :=
   decide ((∀ j, I.rel j ≤ σ j) ∧ (∀ j₁ j₂, p j₁ = p j₂ → j₁ ≠ j₂ → σ j₁ + I.len j₁ ≤ σ j₂ ∨ σ j₂ + I.len j₂ ≤ σ j₁) ∧
     ∑ j, (σ j + I.len j - I.rel j) ≤ I.bound)
-
 /-- `PPTFFeasible` is verified by the decidable checker `checkPPTFSchedule` (`mem_NP`). -/
 theorem pptf_mem_NP_verifier (I : PPTFInst) : PPTFFeasible I ↔ ∃ σ p, checkPPTFSchedule I σ p = true := by
   simp only [PPTFFeasible, IsPPTFSchedule, checkPPTFSchedule, decide_eq_true_eq, and_assoc]
-
 /-- Constructive polynomial-value reduction from `3-PARTITION` to `PPTFInst` (`P | r_j | ∑ (C_j - r_j)`): `3m`
 partition jobs at `r = 1` followed by `M = 3mB + 1` waves of `m` unit jobs starting at `t = 1 + B`. -/
 def reduce3PartToPPTF (inst : ThreePartInst) : PPTFInst :=
@@ -3251,16 +3251,177 @@ private theorem lllrk84_3part_to_pptf_mp (inst : ThreePartInst) (hwf : ThreePart
   · rw [Fin.sum_univ_add]
     have h1 : ∑ j : Fin (3 * inst.m), (σ (Fin.castAdd (inst.m * M) j) + I.len (Fin.castAdd (inst.m * M) j) -
         I.rel (Fin.castAdd (inst.m * M) j)) ≤ 3 * inst.m * inst.B :=
-      calc _ ≤ ∑ _j : Fin (3 * inst.m), inst.B := sum_le_sum fun j _ => by
-            simp only [σ, I, Fin.val_castAdd, j.2, ↓reduceDIte, ↓reduceIte, Fin.eta]; have := hst_end j; omega
-        _ = 3 * inst.m * inst.B := by simp
+      le_trans (sum_le_sum fun j _ => by
+        simp only [σ, I, Fin.val_castAdd, j.2, ↓reduceDIte, ↓reduceIte, Fin.eta]; have := hst_end j; omega)
+        (le_of_eq (by simp : (∑ _j : Fin (3 * inst.m), inst.B) = 3 * inst.m * inst.B))
     have h2 : ∑ j : Fin (inst.m * M), (σ (Fin.natAdd (3 * inst.m) j) + I.len (Fin.natAdd (3 * inst.m) j) -
-        I.rel (Fin.natAdd (3 * inst.m) j)) = inst.m * M :=
-      calc _ = ∑ _j : Fin (inst.m * M), 1 := sum_congr rfl fun j _ => by
-            simp only [σ, I, Fin.val_natAdd, show ¬ (3 * inst.m + j.1 < 3 * inst.m) by omega, ↓reduceDIte, ↓reduceIte]
-            omega
-        _ = inst.m * M := by simp
+        I.rel (Fin.natAdd (3 * inst.m) j)) = inst.m * M := by
+      rw [sum_congr rfl fun j _ => show σ (Fin.natAdd (3 * inst.m) j) + I.len (Fin.natAdd (3 * inst.m) j) -
+          I.rel (Fin.natAdd (3 * inst.m) j) = 1 by
+        simp only [σ, I, Fin.val_natAdd, show ¬ (3 * inst.m + j.1 < 3 * inst.m) by omega, ↓reduceDIte, ↓reduceIte]
+        omega]
+      simp
     change _ ≤ inst.m * M + 3 * inst.m * inst.B; omega
+private theorem lllrk84_pptf_all_le_B (inst : ThreePartInst) (hm : inst.m ≠ 0) (hB_pos : 0 < inst.B)
+    (ha_pos : ∀ j, 0 < tpWeight inst j) (hsum_a : ∑ j, tpWeight inst j = inst.m * inst.B)
+    (σ : Fin (3 * inst.m + inst.m * (3 * inst.m * inst.B + 1)) → ℕ)
+    (p : Fin (3 * inst.m + inst.m * (3 * inst.m * inst.B + 1)) → Fin inst.m)
+    (hrel : ∀ j, (if j.1 < 3 * inst.m then 1 else 1 + inst.B + (j.1 - 3 * inst.m) / inst.m) ≤ σ j)
+    (hnoov : ∀ j₁ j₂, p j₁ = p j₂ → j₁ ≠ j₂ →
+      σ j₁ + (if h : j₁.1 < 3 * inst.m then tpWeight inst ⟨j₁.1, h⟩ else 1) ≤ σ j₂ ∨
+      σ j₂ + (if h : j₂.1 < 3 * inst.m then tpWeight inst ⟨j₂.1, h⟩ else 1) ≤ σ j₁)
+    (hcost : ∑ j, (σ j + (if h : j.1 < 3 * inst.m then tpWeight inst ⟨j.1, h⟩ else 1) -
+      if j.1 < 3 * inst.m then 1 else 1 + inst.B + (j.1 - 3 * inst.m) / inst.m) ≤
+      inst.m * (3 * inst.m * inst.B + 1) + 3 * inst.m * inst.B) :
+    ∀ j : Fin (3 * inst.m),
+      σ (Fin.castAdd (inst.m * (3 * inst.m * inst.B + 1)) j) + tpWeight inst j ≤ 1 + inst.B := by
+  let M := 3 * inst.m * inst.B + 1
+  let len : Fin (3 * inst.m + inst.m * M) → ℕ := fun j => if h : j.1 < 3 * inst.m then tpWeight inst ⟨j.1, h⟩ else 1
+  let rel : Fin (3 * inst.m + inst.m * M) → ℕ :=
+    fun j => if j.1 < 3 * inst.m then 1 else 1 + inst.B + (j.1 - 3 * inst.m) / inst.m
+  let H := (univ.sup fun j : Fin (3 * inst.m + inst.m * M) => σ j + len j) + 1 + inst.B + M
+  have hH_ge : ∀ j, σ j + len j ≤ H := fun j => le_trans (le_sup (f := fun j => σ j + len j) (mem_univ j))
+    (le_trans (Nat.le_add_right _ _) (le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)))
+  let act : ℕ → Finset (Fin (3 * inst.m + inst.m * M)) := fun t => univ.filter fun j => rel j ≤ t ∧ t < σ j + len j
+  let run : ℕ → Finset (Fin (3 * inst.m + inst.m * M)) := fun t => univ.filter fun j => σ j ≤ t ∧ t < σ j + len j
+  have hrun_le_m : ∀ t, (run t).card ≤ inst.m := fun t => by
+    simpa using Finset.card_le_card_of_injOn p (fun _ _ => mem_univ _) fun j₁ h1 j₂ h2 hpeq => by
+      by_contra hne; have hf1 := (mem_filter.mp h1).2; have hf2 := (mem_filter.mp h2).2
+      dsimp only [len] at hf1 hf2; rcases hnoov j₁ j₂ hpeq hne with h | h <;> omega
+  have hflow_eq : ∑ j, (σ j + len j - rel j) = ∑ t ∈ range H, (act t).card := by
+    have h1 : ∑ j : Fin (3 * inst.m + inst.m * M), (σ j + len j - rel j) =
+        ∑ j : Fin (3 * inst.m + inst.m * M), ∑ t ∈ range H, if j ∈ act t then 1 else 0 :=
+      sum_congr rfl fun j _ => by
+        rw [← Nat.card_Ico (rel j) (σ j + len j),
+          show Ico (rel j) (σ j + len j) = (range H).filter (fun t => j ∈ act t) by
+            ext t; simp only [mem_filter, mem_range, act, mem_univ, true_and, mem_Ico]; have := hH_ge j; omega,
+          sum_boole, Nat.cast_id]
+    rw [h1, sum_comm]; exact sum_congr rfl fun t _ => by rw [sum_boole, Nat.cast_id, Finset.filter_univ_mem]
+  by_contra hnot; rw [not_forall] at hnot; rcases hnot with ⟨j₀, hj₀⟩
+  have hrun_before : ∑ t ∈ range (1 + inst.B), (run t).card + 1 ≤ inst.m * inst.B := by
+    have hpart_only : ∀ t < 1 + inst.B, ∀ j ∈ run t, j.1 < 3 * inst.m := fun t ht j hj => by
+      by_contra hge; have h1 := (mem_filter.mp hj).2.1; have h2 := hrel j
+      simp only [hge, ↓reduceIte] at h2; have := Nat.zero_le ((j.1 - 3 * inst.m) / inst.m); omega
+    have hswap : ∑ t ∈ range (1 + inst.B), (run t).card =
+        ∑ j : Fin (3 * inst.m), ((range (1 + inst.B)).filter (fun t => Fin.castAdd (inst.m * M) j ∈ run t)).card := by
+      have h1 : ∑ t ∈ range (1 + inst.B), (run t).card =
+          ∑ t ∈ range (1 + inst.B), ∑ j : Fin (3 * inst.m),
+            if Fin.castAdd (inst.m * M) j ∈ run t then 1 else 0 :=
+        sum_congr rfl fun t ht => by
+          rw [sum_boole, Nat.cast_id]
+          exact Finset.card_bij (fun j hj => ⟨j.1, hpart_only t (mem_range.mp ht) j hj⟩)
+            (fun j hj => mem_filter.mpr ⟨mem_univ _, by simpa using hj⟩)
+            (fun _ _ _ _ h => Fin.ext (by simpa using congrArg Fin.val h))
+            (fun j hj => ⟨Fin.castAdd (inst.m * M) j, (mem_filter.mp hj).2, by simp⟩)
+      rw [h1, sum_comm]; exact sum_congr rfl fun j _ => by rw [sum_boole, Nat.cast_id]
+    rw [hswap]; have hle_j : ∀ j : Fin (3 * inst.m), ((range (1 + inst.B)).filter
+        (fun t => Fin.castAdd (inst.m * M) j ∈ run t)).card ≤ tpWeight inst j := fun j => by
+      simpa [Nat.card_Ico] using card_le_card (t := Ico (σ (Fin.castAdd (inst.m * M) j))
+        (σ (Fin.castAdd (inst.m * M) j) + tpWeight inst j)) fun t ht => by
+        have hf := (mem_filter.mp (mem_filter.mp ht).2).2
+        simp only [len, Fin.val_castAdd, j.2, ↓reduceDIte] at hf; exact mem_Ico.mpr hf
+    have hlt_j0 : ((range (1 + inst.B)).filter
+        (fun t => Fin.castAdd (inst.m * M) j₀ ∈ run t)).card + 1 ≤ tpWeight inst j₀ := by
+      let s0 := σ (Fin.castAdd (inst.m * M) j₀); let tl := s0 + tpWeight inst j₀ - 1; have hp0 := ha_pos j₀
+      have hle := card_le_card
+        (s := insert tl ((range (1 + inst.B)).filter (fun t => Fin.castAdd (inst.m * M) j₀ ∈ run t)))
+        (t := Ico s0 (s0 + tpWeight inst j₀)) fun t ht => by
+        rcases mem_insert.mp ht with rfl | ht'
+        · exact mem_Ico.mpr ⟨by omega, by omega⟩
+        · have hf := (mem_filter.mp (mem_filter.mp ht').2).2
+          simp only [len, Fin.val_castAdd, j₀.2, ↓reduceDIte] at hf; exact mem_Ico.mpr hf
+      rw [card_insert_of_notMem (by simp only [mem_filter, mem_range]; dsimp only [s0, tl, M] at *; omega),
+        Nat.card_Ico, Nat.add_sub_cancel_left] at hle; exact hle
+    have h1 := add_sum_erase univ (fun j : Fin (3 * inst.m) =>
+      ((range (1 + inst.B)).filter (fun t => Fin.castAdd (inst.m * M) j ∈ run t)).card) (mem_univ j₀)
+    have h2 := add_sum_erase univ (tpWeight inst) (mem_univ j₀)
+    have hrest := sum_le_sum fun j (_ : j ∈ univ.erase j₀) => hle_j j; omega
+  have hact_ge : ∀ u < M, inst.m + 1 ≤ (act (1 + inst.B + u)).card := fun u hu => by
+    let T := 1 + inst.B + u; have hdone_T : ∑ t ∈ range T, (run t).card + 1 ≤ inst.m * inst.B + inst.m * u := by
+      rw [show range T = range (1 + inst.B) ∪ Ico (1 + inst.B) T by
+        ext x; simp only [mem_range, mem_union, mem_Ico]; dsimp only [T]; omega,
+        sum_union (disjoint_left.mpr fun x h1 h2 => by rw [mem_range] at h1; rw [mem_Ico] at h2; omega)]
+      have h2 : ∑ t ∈ Ico (1 + inst.B) T, (run t).card ≤ inst.m * u := by
+        simpa [T, Nat.mul_comm] using sum_le_sum fun t (_ : t ∈ Ico (1 + inst.B) T) => hrun_le_m t
+      omega
+    let WaveT := univ.filter fun j : Fin (3 * inst.m + inst.m * M) => 3 * inst.m ≤ j.1 ∧ (j.1 - 3 * inst.m) / inst.m = u
+    have hWave_sub : WaveT ⊆ act T := fun j hj => by
+      have hf := (mem_filter.mp hj).2; have h1 : rel j ≤ σ j := hrel j
+      have hrj : rel j = T := by simp only [rel, show ¬ j.1 < 3 * inst.m by omega, ↓reduceIte, hf.2, T]
+      have hlj : len j = 1 := by simp only [len, show ¬ j.1 < 3 * inst.m by omega, ↓reduceDIte]
+      exact mem_filter.mpr ⟨mem_univ j, by omega, by omega⟩
+    have hWave_card : WaveT.card = inst.m := by
+      have hbd : ∀ q : Fin inst.m, 3 * inst.m + u * inst.m + q.1 < 3 * inst.m + inst.m * M := fun q => by
+        have : (u + 1) * inst.m ≤ M * inst.m := Nat.mul_le_mul_right inst.m hu
+        rw [Nat.add_mul, Nat.one_mul, Nat.mul_comm M inst.m] at this; omega
+      have heq : WaveT = (univ : Finset (Fin inst.m)).image (fun q => ⟨3 * inst.m + u * inst.m + q.1, hbd q⟩) := by
+        ext j; simp only [WaveT, mem_filter, mem_univ, true_and, Finset.mem_image]; constructor
+        · intro ⟨hge, hdiv⟩; refine ⟨⟨(j.1 - 3 * inst.m) % inst.m, Nat.mod_lt _ (by omega)⟩, Fin.ext ?_⟩
+          have hd := Nat.div_add_mod (j.1 - 3 * inst.m) inst.m; rw [hdiv, mul_comm] at hd; dsimp only; omega
+        · rintro ⟨q, rfl⟩; refine ⟨by dsimp only; omega, ?_⟩
+          rw [show 3 * inst.m + u * inst.m + q.1 - 3 * inst.m = q.1 + inst.m * u by
+            rw [add_assoc, Nat.add_sub_cancel_left, Nat.mul_comm u inst.m, add_comm],
+            Nat.add_mul_div_left _ _ (by omega), Nat.div_eq_of_lt q.2, zero_add]
+      rw [heq, card_image_of_injective _ (fun _ _ h => Fin.ext (by have := congrArg Fin.val h; dsimp at this; omega))]
+      simp
+    have hex_extra : ∃ j ∈ act T, j ∉ WaveT := by
+      by_contra hall; rw [not_exists] at hall; simp only [not_and, not_not] at hall
+      let Prev := univ.filter (fun j : Fin (3 * inst.m + inst.m * M) => j.1 < 3 * inst.m + inst.m * u)
+      have hprev_done : ∀ j ∈ Prev, ((range T).filter (fun t => j ∈ run t)).card = len j := fun j hj => by
+        have hjlt := (mem_filter.mp hj).2; have hrel_lt : rel j < T := by
+          simp only [rel, T]; split_ifs with h
+          · omega
+          · have : (j.1 - 3 * inst.m) / inst.m < u := Nat.div_lt_of_lt_mul (by omega); omega
+        have hnotW : j ∉ WaveT := fun hW => by
+          have hf := (mem_filter.mp hW).2; have := Nat.div_add_mod (j.1 - 3 * inst.m) inst.m; rw [hf.2] at this; omega
+        have hleT : σ j + len j ≤ T := by
+          by_contra hgt; exact hnotW (hall j (mem_filter.mpr ⟨mem_univ j, by omega, by omega⟩))
+        rw [show (range T).filter (fun t => j ∈ run t) = Ico (σ j) (σ j + len j) by
+          ext t; simp only [mem_filter, mem_range, run, mem_univ, true_and, mem_Ico]; omega,
+          Nat.card_Ico, Nat.add_sub_cancel_left]
+      have hprev_sum : ∑ j ∈ Prev, len j = inst.m * inst.B + inst.m * u := by
+        rw [show Prev = univ.filter (fun j : Fin (3 * inst.m + inst.m * M) => j.1 < 3 * inst.m) ∪ univ.filter
+            (fun j : Fin (3 * inst.m + inst.m * M) => 3 * inst.m ≤ j.1 ∧ j.1 < 3 * inst.m + inst.m * u) by
+            ext j; simp only [Prev, mem_filter, mem_univ, true_and, mem_union]; omega, sum_union (disjoint_left.mpr
+            fun j h1 h2 => by have := (mem_filter.mp h1).2; have := (mem_filter.mp h2).2.1; omega)]
+        have hs1 : ∑ j ∈ univ.filter (fun j : Fin (3 * inst.m + inst.m * M) => j.1 < 3 * inst.m), len j =
+            inst.m * inst.B := by
+          rw [← hsum_a]; symm; exact Finset.sum_bij (fun j _ => Fin.castAdd (inst.m * M) j)
+            (fun j _ => mem_filter.mpr ⟨mem_univ _, j.2⟩) (fun _ _ _ _ h => Fin.ext (by simpa using congrArg Fin.val h))
+            (fun j hj => ⟨⟨j.1, (mem_filter.mp hj).2⟩, mem_univ _, rfl⟩) (fun j _ => by dsimp only [len]; simp [j.2])
+        have hs2 : ∑ j ∈ univ.filter (fun j : Fin (3 * inst.m + inst.m * M) =>
+              3 * inst.m ≤ j.1 ∧ j.1 < 3 * inst.m + inst.m * u), len j = inst.m * u := by
+          rw [sum_congr rfl (fun j hj => show len j = 1 by
+            simp only [len, show ¬ j.1 < 3 * inst.m by have := (mem_filter.mp hj).2.1; omega, ↓reduceDIte]),
+            sum_const, smul_eq_mul, mul_one]
+          have hbd2 : ∀ k : Fin (inst.m * u), 3 * inst.m + k.1 < 3 * inst.m + inst.m * M := fun k => by
+            have : inst.m * u ≤ inst.m * M := Nat.mul_le_mul_left inst.m (le_of_lt hu); omega
+          rw [show univ.filter (fun j : Fin (3 * inst.m + inst.m * M) => 3 * inst.m ≤ j.1 ∧
+              j.1 < 3 * inst.m + inst.m * u) = (univ : Finset (Fin (inst.m * u))).image
+              (fun k => ⟨3 * inst.m + k.1, hbd2 k⟩) by
+            ext j; simp only [mem_filter, mem_univ, true_and, Finset.mem_image]; constructor
+            · intro ⟨h1, h2⟩; exact ⟨⟨j.1 - 3 * inst.m, by omega⟩, Fin.ext (by dsimp; omega)⟩
+            · rintro ⟨k, rfl⟩; dsimp only; omega,
+            card_image_of_injective _ (fun _ _ h => Fin.ext (by have := congrArg Fin.val h; dsimp at this; omega))]
+          simp
+        rw [hs1, hs2]
+      have hdone_ge : inst.m * inst.B + inst.m * u ≤ ∑ t ∈ range T, (run t).card := by
+        have h1 : ∑ j ∈ Prev, len j = ∑ t ∈ range T, ∑ j ∈ Prev, if j ∈ run t then 1 else 0 := by
+          rw [← sum_comm]; exact sum_congr rfl fun j hj => by rw [sum_boole, Nat.cast_id]; exact (hprev_done j hj).symm
+        have h2 : ∑ t ∈ range T, ∑ j ∈ Prev, (if j ∈ run t then 1 else 0) ≤ ∑ t ∈ range T, (run t).card :=
+          sum_le_sum fun t _ => by rw [sum_boole, Nat.cast_id]; exact card_le_card fun j hj => (mem_filter.mp hj).2
+        omega
+      omega
+    rcases hex_extra with ⟨js, hjs_act, hjs_nW⟩; have hle := card_le_card (Finset.insert_subset hjs_act hWave_sub)
+    rw [card_insert_of_notMem hjs_nW, hWave_card] at hle; exact hle
+  have hcost_ge : M * (inst.m + 1) ≤ ∑ t ∈ range H, (act t).card := le_trans
+    (by simp : M * (inst.m + 1) ≤ ∑ _t ∈ Ico (1 + inst.B) (1 + inst.B + M), (inst.m + 1))
+    (le_trans (sum_le_sum fun t ht => by
+      rw [mem_Ico] at ht; have hsub : 1 + inst.B + (t - (1 + inst.B)) = t := by omega
+      simpa [hsub] using hact_ge (t - (1 + inst.B)) (by omega))
+      (sum_le_sum_of_subset fun t ht => by rw [mem_Ico] at ht; rw [mem_range]; omega))
+  dsimp only [len, rel, M] at hcost hflow_eq hcost_ge
+  rw [Nat.mul_add, Nat.mul_one, Nat.mul_comm (3 * inst.m * inst.B + 1) inst.m] at hcost_ge; omega
 /-- Backward direction (`PPTFFeasible → ThreePartYes`) for `reduce3PartToPPTF` (`m ≠ 0`). -/
 private theorem lllrk84_3part_to_pptf_mpr (inst : ThreePartInst) (hwf : ThreePartWellFormed inst)
     (hm : inst.m ≠ 0) (hfeas : PPTFFeasible (reduce3PartToPPTF inst)) : ThreePartYes inst := by
@@ -3271,155 +3432,7 @@ private theorem lllrk84_3part_to_pptf_mpr (inst : ThreePartInst) (hwf : ThreePar
     fun j => if j.1 < 3 * inst.m then 1 else 1 + inst.B + (j.1 - 3 * inst.m) / inst.m,
     inst.m * M + 3 * inst.m * inst.B⟩
   change PPTFFeasible I at hfeas; rcases hfeas with ⟨σ, p, ⟨hrel, hnoov⟩, hcost⟩
-  let H := (univ.sup (fun j : Fin (3 * inst.m + inst.m * M) => σ j + I.len j)) + 1 + inst.B + M
-  have hH_ge : ∀ j : Fin (3 * inst.m + inst.m * M), σ j + I.len j ≤ H := fun j =>
-    le_trans (le_sup (f := fun j => σ j + I.len j) (mem_univ j))
-      (le_trans (Nat.le_add_right _ _) (le_trans (Nat.le_add_right _ _) (Nat.le_add_right _ _)))
-  let act : ℕ → Finset (Fin (3 * inst.m + inst.m * M)) :=
-    fun t => univ.filter (fun j => I.rel j ≤ t ∧ t < σ j + I.len j)
-  let run : ℕ → Finset (Fin (3 * inst.m + inst.m * M)) :=
-    fun t => univ.filter (fun j => σ j ≤ t ∧ t < σ j + I.len j)
-  have hrun_le_m : ∀ t, (run t).card ≤ inst.m := fun t => by
-    simpa using Finset.card_le_card_of_injOn p (fun _ _ => mem_univ _) fun j₁ h1 j₂ h2 hpeq => by
-      by_contra hne; have hf1 := (mem_filter.mp h1).2; have hf2 := (mem_filter.mp h2).2
-      rcases hnoov j₁ j₂ hpeq hne with h | h <;> omega
-  have hflow_eq : ∑ j : Fin (3 * inst.m + inst.m * M), (σ j + I.len j - I.rel j) = ∑ t ∈ range H, (act t).card :=
-    calc _ = ∑ j : Fin (3 * inst.m + inst.m * M), ∑ t ∈ range H, if j ∈ act t then 1 else 0 :=
-          sum_congr rfl fun j _ => by
-            rw [sum_boole, Nat.cast_id, show (range H).filter (fun t => j ∈ act t) = Ico (I.rel j) (σ j + I.len j) by
-              ext t; simp only [mem_filter, mem_range, act, mem_univ, true_and, mem_Ico]; have := hH_ge j; omega,
-              Nat.card_Ico]
-      _ = ∑ t ∈ range H, (act t).card := by
-          rw [sum_comm]; exact sum_congr rfl fun t _ => by rw [sum_boole, Nat.cast_id, Finset.filter_univ_mem]
-  have hall_le_B : ∀ j : Fin (3 * inst.m), σ (Fin.castAdd (inst.m * M) j) + tpWeight inst j ≤ 1 + inst.B := by
-    by_contra hnot; push Not at hnot; rcases hnot with ⟨j₀, hj₀⟩
-    have hrun_before : ∑ t ∈ range (1 + inst.B), (run t).card + 1 ≤ inst.m * inst.B := by
-      have hpart_only : ∀ t < 1 + inst.B, ∀ j ∈ run t, j.1 < 3 * inst.m := fun t ht j hj => by
-        by_contra hge; have h1 := (mem_filter.mp hj).2.1; have h2 := hrel j
-        simp only [I, hge, ↓reduceIte] at h2; have := Nat.zero_le ((j.1 - 3 * inst.m) / inst.m); omega
-      have hswap : ∑ t ∈ range (1 + inst.B), (run t).card =
-          ∑ j : Fin (3 * inst.m), ((range (1 + inst.B)).filter (fun t => Fin.castAdd (inst.m * M) j ∈ run t)).card :=
-        calc _ = ∑ t ∈ range (1 + inst.B), ∑ j : Fin (3 * inst.m),
-                if Fin.castAdd (inst.m * M) j ∈ run t then 1 else 0 := sum_congr rfl fun t ht => by
-              rw [sum_boole, Nat.cast_id]
-              exact Finset.card_bij (fun j hj => ⟨j.1, hpart_only t (mem_range.mp ht) j hj⟩)
-                (fun j hj => mem_filter.mpr ⟨mem_univ _, by simpa using hj⟩)
-                (fun _ _ _ _ h => Fin.ext (by simpa using congrArg Fin.val h))
-                (fun j hj => ⟨Fin.castAdd (inst.m * M) j, (mem_filter.mp hj).2, by simp⟩)
-          _ = _ := by rw [sum_comm]; exact sum_congr rfl fun j _ => by rw [sum_boole, Nat.cast_id]
-      rw [hswap]; have hle_j : ∀ j : Fin (3 * inst.m), ((range (1 + inst.B)).filter
-          (fun t => Fin.castAdd (inst.m * M) j ∈ run t)).card ≤ tpWeight inst j := fun j => by
-        simpa [Nat.card_Ico] using card_le_card (t := Ico (σ (Fin.castAdd (inst.m * M) j))
-          (σ (Fin.castAdd (inst.m * M) j) + tpWeight inst j)) fun t ht => by
-          have hf := (mem_filter.mp (mem_filter.mp ht).2).2
-          simp only [I, Fin.val_castAdd, j.2, ↓reduceDIte] at hf; exact mem_Ico.mpr hf
-      have hlt_j0 : ((range (1 + inst.B)).filter
-          (fun t => Fin.castAdd (inst.m * M) j₀ ∈ run t)).card + 1 ≤ tpWeight inst j₀ := by
-        let s0 := σ (Fin.castAdd (inst.m * M) j₀); let tl := s0 + tpWeight inst j₀ - 1; have hp0 := ha_pos j₀
-        have hle := card_le_card
-          (s := insert tl ((range (1 + inst.B)).filter (fun t => Fin.castAdd (inst.m * M) j₀ ∈ run t)))
-          (t := Ico s0 (s0 + tpWeight inst j₀)) fun t ht => by
-          rcases mem_insert.mp ht with rfl | ht'
-          · exact mem_Ico.mpr ⟨by omega, by omega⟩
-          · have hf := (mem_filter.mp (mem_filter.mp ht').2).2
-            simp only [I, Fin.val_castAdd, j₀.2, ↓reduceDIte] at hf; exact mem_Ico.mpr hf
-        rw [card_insert_of_notMem (by simp only [mem_filter, mem_range]; omega), Nat.card_Ico,
-          Nat.add_sub_cancel_left] at hle; exact hle
-      have h1 := add_sum_erase univ
-        (fun j : Fin (3 * inst.m) => ((range (1 + inst.B)).filter (fun t => Fin.castAdd (inst.m * M) j ∈ run t)).card)
-        (mem_univ j₀)
-      have h2 := add_sum_erase univ (tpWeight inst) (mem_univ j₀)
-      have hrest := sum_le_sum fun j (_ : j ∈ univ.erase j₀) => hle_j j; omega
-    have hact_ge : ∀ u < M, inst.m + 1 ≤ (act (1 + inst.B + u)).card := fun u hu => by
-      let T := 1 + inst.B + u; have hdone_T : ∑ t ∈ range T, (run t).card + 1 ≤ inst.m * inst.B + inst.m * u := by
-        rw [show range T = range (1 + inst.B) ∪ Ico (1 + inst.B) T by
-          ext x; simp only [mem_range, mem_union, mem_Ico]; dsimp only [T]; omega,
-          sum_union (disjoint_left.mpr fun x h1 h2 => by rw [mem_range] at h1; rw [mem_Ico] at h2; omega)]
-        have h2 : ∑ t ∈ Ico (1 + inst.B) T, (run t).card ≤ inst.m * u :=
-          calc _ ≤ ∑ _t ∈ Ico (1 + inst.B) T, inst.m := sum_le_sum fun t _ => hrun_le_m t
-            _ = inst.m * u := by simp [T, mul_comm]
-        omega
-      let WaveT := univ.filter (fun j : Fin (3 * inst.m + inst.m * M) =>
-        3 * inst.m ≤ j.1 ∧ (j.1 - 3 * inst.m) / inst.m = u)
-      have hWave_sub : WaveT ⊆ act T := fun j hj => by
-        have hf := (mem_filter.mp hj).2; have := hrel j
-        have hrj : I.rel j = T := by simp only [I, show ¬ j.1 < 3 * inst.m by omega, ↓reduceIte, hf.2, T]
-        have hlj : I.len j = 1 := by simp only [I, show ¬ j.1 < 3 * inst.m by omega, ↓reduceDIte]
-        exact mem_filter.mpr ⟨mem_univ j, by omega, by omega⟩
-      have hWave_card : WaveT.card = inst.m := by
-        have hbd : ∀ q : Fin inst.m, 3 * inst.m + u * inst.m + q.1 < 3 * inst.m + inst.m * M := fun q => by
-          have : (u + 1) * inst.m ≤ M * inst.m := Nat.mul_le_mul_right inst.m hu; nlinarith [q.2]
-        have heq : WaveT = (univ : Finset (Fin inst.m)).image (fun q => ⟨3 * inst.m + u * inst.m + q.1, hbd q⟩) := by
-          ext j; simp only [WaveT, mem_filter, mem_univ, true_and, Finset.mem_image]; constructor
-          · intro ⟨hge, hdiv⟩; refine ⟨⟨(j.1 - 3 * inst.m) % inst.m, Nat.mod_lt _ (by omega)⟩, Fin.ext ?_⟩
-            have hd := Nat.div_add_mod (j.1 - 3 * inst.m) inst.m; rw [hdiv, mul_comm] at hd; dsimp only; omega
-          · rintro ⟨q, rfl⟩; refine ⟨by dsimp only; omega, ?_⟩
-            rw [show 3 * inst.m + u * inst.m + q.1 - 3 * inst.m = q.1 + inst.m * u by
-              rw [add_assoc, Nat.add_sub_cancel_left]; ring,
-              Nat.add_mul_div_left _ _ (by omega), Nat.div_eq_of_lt q.2, zero_add]
-        rw [heq, card_image_of_injective _ (fun _ _ h => Fin.ext (by have := congrArg Fin.val h; dsimp at this; omega))]
-        simp
-      have hex_extra : ∃ j ∈ act T, j ∉ WaveT := by
-        by_contra hall; push Not at hall
-        let Prev := univ.filter (fun j : Fin (3 * inst.m + inst.m * M) => j.1 < 3 * inst.m + inst.m * u)
-        have hprev_done : ∀ j ∈ Prev, ((range T).filter (fun t => j ∈ run t)).card = I.len j := fun j hj => by
-          have hjlt := (mem_filter.mp hj).2; have hrel_lt : I.rel j < T := by
-            simp only [I, T]; split_ifs with h
-            · omega
-            · have : (j.1 - 3 * inst.m) / inst.m < u := Nat.div_lt_of_lt_mul (by omega); omega
-          have hnotW : j ∉ WaveT := fun hW => by
-            have hf := (mem_filter.mp hW).2; have := Nat.div_add_mod (j.1 - 3 * inst.m) inst.m; rw [hf.2] at this; omega
-          have hleT : σ j + I.len j ≤ T := by
-            by_contra hgt; exact hnotW (hall j (mem_filter.mpr ⟨mem_univ j, by omega, by omega⟩))
-          rw [show (range T).filter (fun t => j ∈ run t) = Ico (σ j) (σ j + I.len j) by
-            ext t; simp only [mem_filter, mem_range, run, mem_univ, true_and, mem_Ico]; omega,
-            Nat.card_Ico, Nat.add_sub_cancel_left]
-        have hprev_sum : ∑ j ∈ Prev, I.len j = inst.m * inst.B + inst.m * u := by
-          rw [show Prev = univ.filter (fun j : Fin (3 * inst.m + inst.m * M) => j.1 < 3 * inst.m) ∪
-              univ.filter (fun j : Fin (3 * inst.m + inst.m * M) => 3 * inst.m ≤ j.1 ∧ j.1 < 3 * inst.m + inst.m * u)
-              by ext j; simp only [Prev, mem_filter, mem_univ, true_and, mem_union]; omega,
-            sum_union (disjoint_left.mpr fun j h1 h2 => by
-              have := (mem_filter.mp h1).2; have := (mem_filter.mp h2).2.1; omega)]
-          have hs1 : ∑ j ∈ univ.filter (fun j : Fin (3 * inst.m + inst.m * M) => j.1 < 3 * inst.m),
-              I.len j = inst.m * inst.B := by
-            rw [← hsum_a]; symm; exact Finset.sum_bij (fun j _ => Fin.castAdd (inst.m * M) j)
-              (fun j _ => mem_filter.mpr ⟨mem_univ _, j.2⟩)
-              (fun _ _ _ _ h => Fin.ext (by simpa using congrArg Fin.val h))
-              (fun j hj => ⟨⟨j.1, (mem_filter.mp hj).2⟩, mem_univ _, rfl⟩) (fun j _ => by dsimp only [I]; simp [j.2])
-          have hs2 : ∑ j ∈ univ.filter (fun j : Fin (3 * inst.m + inst.m * M) =>
-                3 * inst.m ≤ j.1 ∧ j.1 < 3 * inst.m + inst.m * u), I.len j = inst.m * u := by
-            rw [sum_congr rfl (fun j hj => show I.len j = 1 by
-              simp only [I, show ¬ j.1 < 3 * inst.m by have := (mem_filter.mp hj).2.1; omega, ↓reduceDIte]),
-              sum_const, smul_eq_mul, mul_one]
-            have hbd2 : ∀ k : Fin (inst.m * u), 3 * inst.m + k.1 < 3 * inst.m + inst.m * M := fun k => by
-              have : inst.m * u ≤ inst.m * M := Nat.mul_le_mul_left inst.m (le_of_lt hu); omega
-            rw [show univ.filter (fun j : Fin (3 * inst.m + inst.m * M) =>
-                3 * inst.m ≤ j.1 ∧ j.1 < 3 * inst.m + inst.m * u) =
-                (univ : Finset (Fin (inst.m * u))).image (fun k => ⟨3 * inst.m + k.1, hbd2 k⟩) by
-              ext j; simp only [mem_filter, mem_univ, true_and, Finset.mem_image]; constructor
-              · intro ⟨h1, h2⟩; exact ⟨⟨j.1 - 3 * inst.m, by omega⟩, Fin.ext (by dsimp; omega)⟩
-              · rintro ⟨k, rfl⟩; dsimp only; omega,
-              card_image_of_injective _ (fun _ _ h => Fin.ext (by have := congrArg Fin.val h; dsimp at this; omega))]
-            simp
-          rw [hs1, hs2]
-        have hdone_ge : inst.m * inst.B + inst.m * u ≤ ∑ t ∈ range T, (run t).card :=
-          calc _ = ∑ j ∈ Prev, ((range T).filter (fun t => j ∈ run t)).card := by
-                rw [← hprev_sum]; exact sum_congr rfl fun j hj => (hprev_done j hj).symm
-            _ = ∑ t ∈ range T, ∑ j ∈ Prev, if j ∈ run t then 1 else 0 := by
-                rw [← sum_comm]; exact sum_congr rfl fun j _ => by rw [sum_boole, Nat.cast_id]
-            _ ≤ ∑ t ∈ range T, (run t).card := sum_le_sum fun t _ => by
-                rw [sum_boole, Nat.cast_id]; exact card_le_card fun j hj => (mem_filter.mp hj).2
-        omega
-      rcases hex_extra with ⟨js, hjs_act, hjs_nW⟩; have hle := card_le_card (Finset.insert_subset hjs_act hWave_sub)
-      rw [card_insert_of_notMem hjs_nW, hWave_card] at hle; exact hle
-    have hcost_ge : M * (inst.m + 1) ≤ ∑ j : Fin (3 * inst.m + inst.m * M), (σ j + I.len j - I.rel j) := by
-      rw [hflow_eq]
-      calc M * (inst.m + 1) = ∑ _t ∈ Ico (1 + inst.B) (1 + inst.B + M), (inst.m + 1) := by simp
-        _ ≤ ∑ t ∈ Ico (1 + inst.B) (1 + inst.B + M), (act t).card := sum_le_sum fun t ht => by
-            rw [mem_Ico] at ht
-            simpa [show 1 + inst.B + (t - (1 + inst.B)) = t by omega] using hact_ge (t - (1 + inst.B)) (by omega)
-        _ ≤ ∑ t ∈ range H, (act t).card := sum_le_sum_of_subset fun t ht => by rw [mem_Ico] at ht; rw [mem_range]; omega
-    dsimp only [I, M] at hcost hcost_ge; nlinarith
+  have hall_le_B := lllrk84_pptf_all_le_B inst hm hB_pos ha_pos hsum_a σ p hrel hnoov hcost
   let f : Fin (3 * inst.m) → Fin inst.m := fun j => p (Fin.castAdd (inst.m * M) j); have hbin_le : ∀ b : Fin inst.m,
       ∑ j ∈ univ.filter (fun j : Fin (3 * inst.m) => f j = b), tpWeight inst j ≤ inst.B := fun b => by
     let Ib := fun j : Fin (3 * inst.m) =>
@@ -3436,20 +3449,19 @@ private theorem lllrk84_3part_to_pptf_mpr (inst : ThreePartInst) (hwf : ThreePar
       (t := Ico 1 (1 + inst.B)) fun x hx => by
       rcases mem_biUnion.mp hx with ⟨j, _, hjx⟩; rw [mem_Ico] at hjx ⊢
       have hr1 := hrel (Fin.castAdd (inst.m * M) j); simp only [I, Fin.val_castAdd, j.2, ↓reduceIte] at hr1
-      have he := hall_le_B j; omega
+      have he := hall_le_B j; dsimp only [M] at hr1 hjx ⊢; omega
     rw [card_biUnion hdj] at hle; simpa [Ib, Nat.card_Ico] using hle
   refine ⟨f, fun b => ?_⟩
   have htot : ∑ q : Fin inst.m, ∑ j ∈ univ.filter (fun j : Fin (3 * inst.m) => f j = q), tpWeight inst j =
       inst.m * inst.B := hsum_a ▸ Finset.sum_fiberwise_of_maps_to (fun _ _ => mem_univ _) (tpWeight inst)
   have h1 := add_sum_erase univ
     (fun q : Fin inst.m => ∑ j ∈ univ.filter (fun j : Fin (3 * inst.m) => f j = q), tpWeight inst j) (mem_univ b)
-  have hrest : ∑ q ∈ univ.erase b,
-      ∑ j ∈ univ.filter (fun j : Fin (3 * inst.m) => f j = q), tpWeight inst j ≤ (inst.m - 1) * inst.B :=
-    le_trans (sum_le_sum fun q _ => hbin_le q) (by simp)
-  have hle := hbin_le b; have hmul : (inst.m - 1) * inst.B + inst.B = inst.m * inst.B := by
-    have : (inst.m - 1) + 1 = inst.m := (by omega); nlinarith
+  have hrest : ∑ q ∈ univ.erase b, ∑ j ∈ univ.filter (fun j : Fin (3 * inst.m) => f j = q), tpWeight inst j ≤
+      (inst.m - 1) * inst.B := le_trans (sum_le_sum fun q _ => hbin_le q) (by simp)
+  have hle := hbin_le b
+  have hmul : (inst.m - 1) * inst.B + inst.B = inst.m * inst.B := by
+    rw [← Nat.succ_mul, show (inst.m - 1).succ = inst.m by omega]
   dsimp only [tpWeight] at h1 hle htot hrest ⊢; omega
-
 /-- **LLLRK '84 Exact `3-PARTITION → P | r_j | ∑ (C_j - r_j)` Equivalence (`lllrk84_3part_to_pptf_iff`):**
 For every well-formed `3-PARTITION` instance `inst`, `reduce3PartToPPTF inst` is well-formed and
 `ThreePartYes inst ↔ PPTFFeasible (reduce3PartToPPTF inst)`. -/
@@ -3465,11 +3477,10 @@ theorem lllrk84_3part_to_pptf_iff (inst : ThreePartInst) (hwf : ThreePartWellFor
   · refine ⟨?_, lllrk84_3part_to_pptf_mp inst hwf hm, lllrk84_3part_to_pptf_mpr inst hwf hm⟩
     simp only [reduce3PartToPPTF, hm, ↓reduceIte]; obtain ⟨ha_pos, hB_pos, _, _⟩ := threePart_wf_and_pack inst hwf hm
     have hm1 : 0 < inst.m := Nat.pos_of_ne_zero hm
-    refine ⟨hm1, by dsimp only; exact Nat.pos_of_ne_zero (by positivity), fun j => ?_⟩
+    refine ⟨hm1, by dsimp only; exact Nat.add_pos_left (Nat.mul_pos hm1 (Nat.succ_pos _)) _, fun j => ?_⟩
     dsimp only; split_ifs with h
     · exact ⟨ha_pos ⟨j.1, h⟩, Nat.zero_lt_one⟩
     · exact ⟨Nat.zero_lt_one, by have := Nat.zero_le ((j.1 - 3 * inst.m) / inst.m); omega⟩
-
 /-- **LLLRK '84 Strong `NP`-Completeness for `P | r_j | ∑ (C_j - r_j)`
 (`lllrk84_3sat_to_pptf_strong_np_complete`):**
 Discharges `facebookresearch/atlas-lean` `ParallelProcessorTotalFlowTimeWanted.lean` with exact
