@@ -3,7 +3,6 @@ Copyright (c) 2026 Josh Liebow-Feeser.
 Licensed under either of Apache License, Version 2.0 or MIT license at your option.
 -/
 import Mathlib.Data.Nat.Size
-import Mathlib.Tactic.Linarith
 import Mathlib.Tactic.Ring
 import PNP.FST05SemanticPromiseModelCore
 
@@ -54,20 +53,17 @@ section ClockedHelpers
 /-- `bitsOf n 0` is the all-`false` word of length `n`. -/
 @[simp] theorem bitsOf_zero_eq_replicate : ∀ n : Nat, bitsOf n 0 = List.replicate n false
   | 0 => rfl
-  | n + 1 => by
-      simp [bitsOf, List.replicate_succ, bitsOf_zero_eq_replicate n]
+  | n + 1 => by simp [bitsOf, List.replicate_succ, bitsOf_zero_eq_replicate n]
 
 /-- Encoding `bitsVal x` into `x.length + d` bits yields `x` padded with `d` trailing `false` bits. -/
 theorem bitsOf_bitsVal_add : ∀ (x : Word) (d : Nat),
     bitsOf (x.length + d) (bitsVal x) = x ++ List.replicate d false
   | [], d => by simp [bitsVal, bitsOf_zero_eq_replicate]
   | b :: bs, d => by
-      have hlen : (b :: bs).length + d = (bs.length + d) + 1 := by simp; omega
-      rw [hlen]
+      rw [show (b :: bs).length + d = (bs.length + d) + 1 by simp [Nat.add_right_comm]]
       simp only [bitsOf, bitsVal, List.cons_append]
       cases b with
-      | false =>
-          simp [bitsOf_bitsVal_add bs d]
+      | false => simp [bitsOf_bitsVal_add bs d]
       | true =>
           have hm : (1 + 2 * bitsVal bs) % 2 = 1 := by omega
           have hd : (1 + 2 * bitsVal bs) / 2 = bitsVal bs := by omega
@@ -80,17 +76,14 @@ theorem bitsOf_add_mul_pow2 : ∀ (a b u v : Nat), u < 2 ^ a →
       have hu0 : u = 0 := by simpa using hu
       subst hu0; simp [bitsOf]
   | a + 1, b, u, v, hu => by
-      have hlen : (a + 1) + b = (a + b) + 1 := by omega
-      rw [hlen]
-      have hpow : 2 ^ (a + 1) = 2 ^ a * 2 := by rw [pow_succ]
+      rw [Nat.add_right_comm a 1 b]
+      have hpow : 2 ^ (a + 1) = 2 ^ a * 2 := pow_succ 2 a
       have hmul : v * 2 ^ (a + 1) = (v * 2 ^ a) * 2 := by rw [hpow, Nat.mul_assoc]
-      have hmod : (u + v * 2 ^ (a + 1)) % 2 = u % 2 := by
-        rw [hmul, Nat.add_mul_mod_self_right]
+      have hmod : (u + v * 2 ^ (a + 1)) % 2 = u % 2 := by rw [hmul, Nat.add_mul_mod_self_right]
       have hdiv : (u + v * 2 ^ (a + 1)) / 2 = u / 2 + v * 2 ^ a := by
         rw [hmul, Nat.add_mul_div_right _ _ (by decide)]
       have hu' : u / 2 < 2 ^ a := by rw [hpow] at hu; omega
-      simp only [bitsOf, hmod, hdiv, List.cons_append]
-      rw [bitsOf_add_mul_pow2 a b (u / 2) v hu']
+      simp only [bitsOf, hmod, hdiv, List.cons_append, bitsOf_add_mul_pow2 a b (u / 2) v hu']
 
 /-- Encoding `bitsVal x + bitsVal y * 2 ^ x.length` into `x.length + y.length + d` bits yields
 `x ++ y ++ 0^d`. -/
@@ -102,35 +95,103 @@ theorem bitsOf_bitsVal_append_add (x y : Word) (d : Nat) :
 
 /-- Elementary quadratic-to-linear domination for `Nat.size`: `(Nat.size n + 1) ^ 2 ≤ 16 * (n + 1)`. -/
 theorem size_add_one_sq_le (n : Nat) : (Nat.size n + 1) ^ 2 ≤ 16 * (n + 1) := by
-  have haux : ∀ s : Nat, (s + 1) ^ 2 ≤ 16 * (2 ^ (s - 1)) := by
-    intro s
-    induction s with
+  have haux : ∀ m : Nat, (m + 2) ^ 2 ≤ 16 * 2 ^ m := by
+    intro m
+    induction m with
     | zero => decide
     | succ m ih =>
         cases m with
         | zero => decide
-        | succ k =>
-            cases k with
-            | zero => decide
-            | succ j =>
-                have hk : (j + 3) ^ 2 ≤ 16 * 2 ^ (j + 1) := ih
-                have hstep : 2 ^ (j + 2) = 2 * 2 ^ (j + 1) := by rw [pow_succ']
-                have hlin : (j + 4) ^ 2 ≤ 2 * (j + 3) ^ 2 := by
-                  have h1 : (j + 4) ^ 2 = j * j + 8 * j + 16 := by ring
-                  have h2 : 2 * (j + 3) ^ 2 = 2 * (j * j) + 12 * j + 18 := by ring
-                  omega
-                have hsub : j + 1 + 1 + 1 - 1 = j + 2 := by omega
-                have hadd : j + 1 + 1 + 1 + 1 = j + 4 := by omega
-                rw [hsub, hadd, hstep]
-                omega
+        | succ j =>
+            have hlin : (j + 4) ^ 2 ≤ 2 * (j + 3) ^ 2 := by
+              have h1 : (j + 4) ^ 2 = j * j + 8 * j + 16 := by ring
+              have h2 : 2 * (j + 3) ^ 2 = 2 * (j * j) + 12 * j + 18 := by ring
+              omega
+            have hmul : 2 * (j + 3) ^ 2 ≤ 16 * 2 ^ (j + 2) := by
+              rw [show 16 * 2 ^ (j + 2) = 2 * (16 * 2 ^ (j + 1)) by rw [pow_succ']; ring]
+              exact Nat.mul_le_mul_left 2 ih
+            exact Nat.le_trans hlin hmul
   cases hn : Nat.size n with
   | zero => simp; omega
   | succ m =>
-      have hge : 2 ^ m ≤ n := Nat.lt_size.mp (show m < Nat.size n by omega)
-      have hs := haux (m + 1)
-      have hsub : m + 1 - 1 = m := by omega
-      rw [hsub] at hs
-      omega
+      have hge : 2 ^ m ≤ n := Nat.lt_size.mp (by rw [hn]; exact Nat.lt_succ_self m)
+      have hs := haux m
+      exact Nat.le_trans hs (Nat.mul_le_mul_left 16 (Nat.le_trans hge (Nat.le_succ n)))
+
+private theorem runsTo_assign_val {dst : Nat} {e : Expr} {x α w r : Word} {regs : Nat → Nat}
+    {budget c v : Nat} (hb : c ≤ budget) (hc : e.cost = c) (hv : evalExpr x α w r regs e = v) :
+    RunsTo (.assign dst e) x α w r regs budget (Function.update regs dst v) c := by
+  subst hc hv; exact runsTo_assign dst e x α w r regs budget hb
+
+private theorem runsTo_seq_le {s₁ s₂ : Stmt} {x α w r : Word} {regs regs₁ regs₂ : Nat → Nat}
+    {budget c₁ c₂ : Nat}
+    (htot : c₁ + c₂ ≤ budget)
+    (h₁ : RunsTo s₁ x α w r regs budget regs₁ c₁)
+    (h₂ : ∀ b, c₂ ≤ b → RunsTo s₂ x α w r regs₁ b regs₂ c₂) :
+    RunsTo (.seq s₁ s₂) x α w r regs budget regs₂ (c₁ + c₂) :=
+  runsTo_seq h₁ (fun b hblo _ => h₂ b (Nat.le_trans (Nat.le_sub_of_add_le' htot) hblo)) htot
+
+private theorem runsTo_seq_ex_le {s₁ s₂ : Stmt} {x α w r : Word} {regs regs₁ : Nat → Nat}
+    {budget c₁ c₂ : Nat} {P : (Nat → Nat) → Prop}
+    (htot : c₁ + c₂ ≤ budget)
+    (h₁ : RunsTo s₁ x α w r regs budget regs₁ c₁)
+    (h₂ : ∀ b, c₂ ≤ b → ∃ regs₂, RunsTo s₂ x α w r regs₁ b regs₂ c₂ ∧ P regs₂) :
+    ∃ regs₂, RunsTo (.seq s₁ s₂) x α w r regs budget regs₂ (c₁ + c₂) ∧ P regs₂ :=
+  runsTo_seq_exists h₁ (fun b hblo _ => h₂ b (Nat.le_trans (Nat.le_sub_of_add_le' htot) hblo)) htot
+
+private theorem runsTo_seq_assign {dst : Nat} {e : Expr} {s₂ : Stmt} {x α w r : Word}
+    {regs regs₂ : Nat → Nat} {budget c₁ c₂ : Nat} (v : Nat)
+    (htot : c₁ + c₂ ≤ budget) (hc : e.cost = c₁) (hv : evalExpr x α w r regs e = v)
+    (h₂ : ∀ b, c₂ ≤ b → RunsTo s₂ x α w r (Function.update regs dst v) b regs₂ c₂) :
+    RunsTo (.seq (.assign dst e) s₂) x α w r regs budget regs₂ (c₁ + c₂) := by
+  subst hc hv
+  exact runsTo_seq_le htot
+    (runsTo_assign dst e x α w r regs budget (Nat.le_trans (Nat.le_add_right _ _) htot)) h₂
+
+private theorem runsTo_seq_assign_ex {dst : Nat} {e : Expr} {s₂ : Stmt} {x α w r : Word}
+    {regs : Nat → Nat} {budget c₁ c₂ : Nat} (v : Nat) {P : (Nat → Nat) → Prop}
+    (htot : c₁ + c₂ ≤ budget) (hc : e.cost = c₁) (hv : evalExpr x α w r regs e = v)
+    (h₂ : ∀ b, c₂ ≤ b → ∃ regs₂, RunsTo s₂ x α w r (Function.update regs dst v) b regs₂ c₂ ∧ P regs₂) :
+    ∃ regs₂, RunsTo (.seq (.assign dst e) s₂) x α w r regs budget regs₂ (c₁ + c₂) ∧ P regs₂ := by
+  subst hc hv
+  exact runsTo_seq_ex_le htot
+    (runsTo_assign dst e x α w r regs budget (Nat.le_trans (Nat.le_add_right _ _) htot)) h₂
+
+private theorem runsTo_ite_true_le {cond : Expr} {sT sE : Stmt} {x α w r : Word}
+    {regs regs' : Nat → Nat} {budget c₁ c₂ : Nat}
+    (htot : c₁ + c₂ ≤ budget) (hc : cond.cost = c₁)
+    (hcond : evalExpr x α w r regs cond ≠ 0)
+    (hT : ∀ b, c₂ ≤ b → RunsTo sT x α w r regs b regs' c₂) :
+    RunsTo (.ite cond sT sE) x α w r regs budget regs' (c₁ + c₂) := by
+  subst hc; exact runsTo_ite_true hcond htot (hT _ (Nat.le_sub_of_add_le' htot))
+
+private theorem runsTo_ite_false_le {cond : Expr} {sT sE : Stmt} {x α w r : Word}
+    {regs regs' : Nat → Nat} {budget c₁ c₂ : Nat}
+    (htot : c₁ + c₂ ≤ budget) (hc : cond.cost = c₁)
+    (hcond : evalExpr x α w r regs cond = 0)
+    (hE : ∀ b, c₂ ≤ b → RunsTo sE x α w r regs b regs' c₂) :
+    RunsTo (.ite cond sT sE) x α w r regs budget regs' (c₁ + c₂) := by
+  subst hc; exact runsTo_ite_false hcond htot (hE _ (Nat.le_sub_of_add_le' htot))
+
+private theorem runsTo_ite_true_ex_le {cond : Expr} {sT sE : Stmt} {x α w r : Word}
+    {regs : Nat → Nat} {budget c₁ c₂ : Nat} {P : (Nat → Nat) → Prop}
+    (htot : c₁ + c₂ ≤ budget) (hc : cond.cost = c₁)
+    (hcond : evalExpr x α w r regs cond ≠ 0)
+    (hT : ∀ b, c₂ ≤ b → ∃ regs', RunsTo sT x α w r regs b regs' c₂ ∧ P regs') :
+    ∃ regs', RunsTo (.ite cond sT sE) x α w r regs budget regs' (c₁ + c₂) ∧ P regs' := by
+  subst hc
+  let ⟨rg, hr, hp⟩ := hT _ (Nat.le_sub_of_add_le' htot)
+  exact ⟨rg, runsTo_ite_true hcond htot hr, hp⟩
+
+private theorem runsTo_ite_false_ex_le {cond : Expr} {sT sE : Stmt} {x α w r : Word}
+    {regs : Nat → Nat} {budget c₁ c₂ : Nat} {P : (Nat → Nat) → Prop}
+    (htot : c₁ + c₂ ≤ budget) (hc : cond.cost = c₁)
+    (hcond : evalExpr x α w r regs cond = 0)
+    (hE : ∀ b, c₂ ≤ b → ∃ regs', RunsTo sE x α w r regs b regs' c₂ ∧ P regs') :
+    ∃ regs', RunsTo (.ite cond sT sE) x α w r regs budget regs' (c₁ + c₂) ∧ P regs' := by
+  subst hc
+  let ⟨rg, hr, hp⟩ := hE _ (Nat.le_sub_of_add_le' htot)
+  exact ⟨rg, runsTo_ite_false hcond htot hr, hp⟩
 
 /-- Clocked statement computing `bitsVal ((x.drop (regs offR)).take (regs lenR))` into `outR`
 using loop index `idxR`, when `regs offR + regs lenR ≤ x.length`. -/
@@ -156,59 +217,61 @@ theorem bitsValSliceStmt_spec (offR lenR outR idxR : Nat)
   set m := regs lenR
   set sl := (x.drop off).take m
   have hslLen : sl.length = m := by simp [sl]; omega
-  rcases runsTo_assign_const outR 0 x α w r regs budget (by omega) with
-    ⟨_, rem1, hle1, hex1, hrem1⟩
   set regs0 := Function.update regs outR 0
   have hevLen : evalExpr x α w r regs0 (.reg lenR) = m := by
     simp [evalExpr, regs0, Function.update_of_ne hdist.2.2.1, m]
   let Inv : Nat → (Nat → Nat) → Prop := fun j rg =>
     rg outR = bitsVal (sl.drop (m - j)) ∧ ∀ u, u ≠ outR → u ≠ idxR → rg u = regs u
-  rcases runsTo_loop_inv (Inv := Inv) (regs₀ := regs0) (bound := .reg lenR) (idxReg := idxR)
-    (body := .assign outR
-      (.bin .add
-        (.bin .mul (.const 2) (.reg outR))
-        (.bitX (.bin .sub (.bin .add (.reg offR) (.reg lenR)) (.bin .add (.reg idxR) (.const 1))))))
-    (x := x) (α := α) (w := w) (r := r) (budget := rem1) (stepCost := 12)
-    ⟨by simp [regs0, show sl.drop m = [] from List.drop_eq_nil_of_le (by omega), bitsVal],
-     fun u hu _ => Function.update_of_ne hu _ _⟩
-    (by simp only [Expr.cost, hevLen]; omega)
-    (by
-      intro idx b' rg hidx ⟨hout, hfr⟩ hb' _
-      have hidxm : idx < m := by rwa [hevLen] at hidx
-      set rgI := Function.update rg idxR idx
-      have ha := runsTo_assign outR
+  have htot : 1 + (1 + m * 13) ≤ budget := by omega
+  have hmain : ∃ regs' : Nat → Nat,
+      RunsTo (bitsValSliceStmt offR lenR outR idxR) x α w r regs budget regs' (1 + (1 + m * 13)) ∧
+      regs' outR = bitsVal sl ∧ (∀ u, u ≠ outR → u ≠ idxR → regs' u = regs u) := by
+    unfold bitsValSliceStmt
+    refine runsTo_seq_assign_ex 0 htot rfl rfl (fun b1 hb1 => ?_)
+    rcases runsTo_loop_inv (Inv := Inv) (regs₀ := regs0) (bound := .reg lenR) (idxReg := idxR)
+      (body := .assign outR
         (.bin .add
           (.bin .mul (.const 2) (.reg outR))
-          (.bitX (.bin .sub (.bin .add (.reg offR) (.reg lenR)) (.bin .add (.reg idxR) (.const 1)))))
-        x α w r rgI b' (by simp [Expr.cost]; omega)
-      refine ⟨_, by simpa [Expr.cost] using ha, ?_, ?_⟩
-      · have hfrOff : rgI offR = off := by
+          (.bitX (.bin .sub (.bin .add (.reg offR) (.reg lenR)) (.bin .add (.reg idxR) (.const 1))))))
+      (x := x) (α := α) (w := w) (r := r) (budget := b1) (stepCost := 12)
+      ⟨by simp [regs0, List.drop_eq_nil_of_le (by omega : sl.length ≤ m), bitsVal],
+       fun u hu _ => Function.update_of_ne hu _ _⟩
+      (by simp only [Expr.cost, hevLen]; exact hb1)
+      (by
+        intro idx b' rg hidx ⟨hout, hfr⟩ hb' _
+        have hidxm : idx < m := by rwa [hevLen] at hidx
+        set rgI := Function.update rg idxR idx
+        have hfrOff : rgI offR = off := by
           simp [rgI, Function.update_of_ne hdist.2.1, hfr offR hdist.1 hdist.2.1, off]
         have hfrLen : rgI lenR = m := by
           simp [rgI, Function.update_of_ne hdist.2.2.2.1, hfr lenR hdist.2.2.1 hdist.2.2.2.1, m]
         have hfrOut : rgI outR = bitsVal (sl.drop (m - idx)) := by
           simp [rgI, Function.update_of_ne hdist.2.2.2.2, hout]
-        have hpos : off + m - (idx + 1) = off + (m - (idx + 1)) := by omega
-        have hltX : off + (m - (idx + 1)) < x.length := by omega
-        have hltSl : m - (idx + 1) < sl.length := by omega
+        have hpos : off + m - (idx + 1) = off + (m - (idx + 1)) := Nat.add_sub_assoc hidxm off
+        have hltSl : m - (idx + 1) < sl.length := by
+          rw [hslLen]; exact Nat.sub_lt (Nat.zero_lt_of_lt hidxm) (Nat.succ_pos idx)
+        have hltX : off + (m - (idx + 1)) < x.length :=
+          Nat.lt_of_lt_of_le (Nat.add_lt_add_left (by rw [hslLen] at hltSl; exact hltSl) off) hbound
         have hget : sl[m - (idx + 1)] = x[off + (m - (idx + 1))] := by
           simp [sl, List.getElem_take, List.getElem_drop]
         have hdrop : sl.drop (m - (idx + 1)) = sl[m - (idx + 1)] :: sl.drop (m - idx) := by
-          have heq : m - (idx + 1) + 1 = m - idx := by omega
-          rw [← heq]
+          have hsub : m - (idx + 1) + 1 = m - idx := by
+            rw [Nat.sub_succ]; exact Nat.sub_add_cancel (Nat.sub_pos_of_lt hidxm)
+          rw [← hsub]
           exact List.drop_eq_getElem_cons hltSl
-        simp only [Function.update_self, evalExpr, evalBinOp, rgI, Function.update_self,
-                   hfrOff, hfrLen, hfrOut, hpos, List.getElem?_eq_getElem hltX, Option.getD_some,
-                   ← hget, hdrop, bitsVal]
-        cases sl[m - (idx + 1)] <;> simp; omega
-      · intro u huo hui
-        simp [rgI, Function.update_of_ne huo, Function.update_of_ne hui, hfr u huo hui]) with
-    ⟨regsF, ⟨_, rem2, hle2, hex2, hrem2⟩, houtF, hfrF⟩
-  refine ⟨regsF, ⟨hb, rem2, Nat.le_trans hle2 hle1, ?_, ?_⟩, ?_, hfrF⟩
-  · unfold bitsValSliceStmt
-    rw [execStmt, hex1]; dsimp only; rw [hex2]
-  · simp only [Expr.cost, hevLen] at hrem2; omega
-  · simpa [hevLen, sl] using houtF
+        have hval : evalExpr x α w r rgI
+            (.bin .add (.bin .mul (.const 2) (.reg outR))
+              (.bitX (.bin .sub (.bin .add (.reg offR) (.reg lenR)) (.bin .add (.reg idxR) (.const 1))))) =
+            bitsVal (sl.drop (m - (idx + 1))) := by
+          simp only [evalExpr, evalBinOp, rgI, Function.update_self, hfrOff, hfrLen, hfrOut,
+            hpos, List.getElem?_eq_getElem hltX, Option.getD_some, ← hget, hdrop, bitsVal]
+          cases sl[m - (idx + 1)] <;> simp [Nat.add_comm]
+        exact ⟨_, runsTo_assign_val hb' rfl hval, by simp,
+          fun u huo hui => by simp [rgI, Function.update_of_ne huo, Function.update_of_ne hui, hfr u huo hui]⟩) with
+      ⟨regsF, hloop, houtF, hfrF⟩
+    exact ⟨regsF, by simpa [Expr.cost, hevLen] using hloop, by simpa [hevLen] using houtF, hfrF⟩
+  rcases hmain with ⟨regsF, hruns, houtF, hfrF⟩
+  exact ⟨regsF, hruns.weaken (Nat.le_refl budget) (by omega) hb, houtF, hfrF⟩
 
 /-- Clocked statement computing `(regs baseR) ^ e` into `outR` using loop counter `idxR`. -/
 def powConstStmt (e : Nat) (baseR outR idxR : Nat) : Stmt :=
@@ -225,30 +288,32 @@ theorem powConstStmt_spec (e baseR outR idxR : Nat)
       regs' outR = (regs baseR) ^ e ∧
       (∀ u, u ≠ outR → u ≠ idxR → regs' u = regs u) := by
   set b := regs baseR
-  rcases runsTo_assign_const outR 1 x α w r regs budget (by omega) with
-    ⟨_, rem1, hle1, hex1, hrem1⟩
   set regs0 := Function.update regs outR 1
-  rcases runsTo_loop_inv
-    (Inv := fun j rg => rg outR = b ^ j ∧ ∀ u, u ≠ outR → u ≠ idxR → rg u = regs u)
-    (regs₀ := regs0) (bound := .const e) (idxReg := idxR)
-    (body := .assign outR (.bin .mul (.reg outR) (.reg baseR)))
-    (x := x) (α := α) (w := w) (r := r) (budget := rem1) (stepCost := 3)
-    ⟨by simp [regs0], fun u hu _ => Function.update_of_ne hu _ _⟩
-    (by simp [Expr.cost, evalExpr]; omega)
-    (by
-      intro idx b' rg _ ⟨hout, hfr⟩ hb' _
-      have ha := runsTo_assign outR (.bin .mul (.reg outR) (.reg baseR))
-        x α w r (Function.update rg idxR idx) b' (by simp [Expr.cost]; omega)
-      refine ⟨_, by simpa [Expr.cost] using ha, ?_, ?_⟩
-      · simp only [Function.update_self, evalExpr, evalBinOp, Function.update_of_ne h3,
-                   Function.update_of_ne h2, hout, hfr baseR h1 h2, b, pow_succ]
-      · intro u huo hui
-        simp [Function.update_of_ne huo, Function.update_of_ne hui, hfr u huo hui]) with
-    ⟨regsF, ⟨_, rem2, hle2, hex2, hrem2⟩, houtF, hfrF⟩
-  refine ⟨regsF, ⟨hb, rem2, Nat.le_trans hle2 hle1, ?_, ?_⟩, ?_, hfrF⟩
-  · unfold powConstStmt; rw [execStmt, hex1]; dsimp only; rw [hex2]
-  · simp [Expr.cost, evalExpr] at hrem2; omega
-  · simpa [evalExpr, b] using houtF
+  have htot : 1 + (1 + e * 4) ≤ budget := by omega
+  have hmain : ∃ regs' : Nat → Nat,
+      RunsTo (powConstStmt e baseR outR idxR) x α w r regs budget regs' (1 + (1 + e * 4)) ∧
+      regs' outR = b ^ e ∧ (∀ u, u ≠ outR → u ≠ idxR → regs' u = regs u) := by
+    unfold powConstStmt
+    refine runsTo_seq_assign_ex 1 htot rfl rfl (fun b1 hb1 => ?_)
+    rcases runsTo_loop_inv
+      (Inv := fun j rg => rg outR = b ^ j ∧ ∀ u, u ≠ outR → u ≠ idxR → rg u = regs u)
+      (regs₀ := regs0) (bound := .const e) (idxReg := idxR)
+      (body := .assign outR (.bin .mul (.reg outR) (.reg baseR)))
+      (x := x) (α := α) (w := w) (r := r) (budget := b1) (stepCost := 3)
+      ⟨by simp [regs0], fun u hu _ => Function.update_of_ne hu _ _⟩
+      (by simp only [Expr.cost, evalExpr]; exact hb1)
+      (by
+        intro idx b' rg _ ⟨hout, hfr⟩ hb' _
+        have hval : evalExpr x α w r (Function.update rg idxR idx)
+            (.bin .mul (.reg outR) (.reg baseR)) = b ^ (idx + 1) := by
+          simp only [evalExpr, evalBinOp, Function.update_of_ne h3, Function.update_of_ne h2,
+            hout, hfr baseR h1 h2, b, pow_succ]
+        exact ⟨_, runsTo_assign_val hb' rfl hval, by simp,
+          fun u huo hui => by simp [Function.update_of_ne huo, Function.update_of_ne hui, hfr u huo hui]⟩) with
+      ⟨regsF, hloop, houtF, hfrF⟩
+    exact ⟨regsF, by simpa [Expr.cost, evalExpr] using hloop, by simpa [evalExpr] using houtF, hfrF⟩
+  rcases hmain with ⟨regsF, hruns, houtF, hfrF⟩
+  exact ⟨regsF, hruns.weaken (Nat.le_refl budget) (by omega) hb, houtF, hfrF⟩
 
 /-- Clocked statement computing `base ^ (regs expR)` into `outR` using loop counter `idxR`. -/
 def powRegStmt (base expR outR idxR : Nat) : Stmt :=
@@ -265,32 +330,33 @@ theorem powRegStmt_spec (base expR outR idxR : Nat)
       regs' outR = base ^ (regs expR) ∧
       (∀ u, u ≠ outR → u ≠ idxR → regs' u = regs u) := by
   set e := regs expR
-  rcases runsTo_assign_const outR 1 x α w r regs budget (by omega) with
-    ⟨_, rem1, hle1, hex1, hrem1⟩
   set regs0 := Function.update regs outR 1
   have hev : evalExpr x α w r regs0 (.reg expR) = e := by
     simp [evalExpr, regs0, Function.update_of_ne h1, e]
-  rcases runsTo_loop_inv
-    (Inv := fun j rg => rg outR = base ^ j ∧ ∀ u, u ≠ outR → u ≠ idxR → rg u = regs u)
-    (regs₀ := regs0) (bound := .reg expR) (idxReg := idxR)
-    (body := .assign outR (.bin .mul (.const base) (.reg outR)))
-    (x := x) (α := α) (w := w) (r := r) (budget := rem1) (stepCost := 3)
-    ⟨by simp [regs0], fun u hu _ => Function.update_of_ne hu _ _⟩
-    (by simp only [Expr.cost, hev]; omega)
-    (by
-      intro idx b' rg _ ⟨hout, hfr⟩ hb' _
-      have ha := runsTo_assign outR (.bin .mul (.const base) (.reg outR))
-        x α w r (Function.update rg idxR idx) b' (by simp [Expr.cost]; omega)
-      refine ⟨_, by simpa [Expr.cost] using ha, ?_, ?_⟩
-      · simp only [Function.update_self, evalExpr, evalBinOp, Function.update_of_ne h3, hout,
-                   pow_succ']
-      · intro u huo hui
-        simp [Function.update_of_ne huo, Function.update_of_ne hui, hfr u huo hui]) with
-    ⟨regsF, ⟨_, rem2, hle2, hex2, hrem2⟩, houtF, hfrF⟩
-  refine ⟨regsF, ⟨hb, rem2, Nat.le_trans hle2 hle1, ?_, ?_⟩, ?_, hfrF⟩
-  · unfold powRegStmt; rw [execStmt, hex1]; dsimp only; rw [hex2]
-  · simp only [Expr.cost, hev] at hrem2; omega
-  · simpa [hev] using houtF
+  have htot : 1 + (1 + e * 4) ≤ budget := by omega
+  have hmain : ∃ regs' : Nat → Nat,
+      RunsTo (powRegStmt base expR outR idxR) x α w r regs budget regs' (1 + (1 + e * 4)) ∧
+      regs' outR = base ^ e ∧ (∀ u, u ≠ outR → u ≠ idxR → regs' u = regs u) := by
+    unfold powRegStmt
+    refine runsTo_seq_assign_ex 1 htot rfl rfl (fun b1 hb1 => ?_)
+    rcases runsTo_loop_inv
+      (Inv := fun j rg => rg outR = base ^ j ∧ ∀ u, u ≠ outR → u ≠ idxR → rg u = regs u)
+      (regs₀ := regs0) (bound := .reg expR) (idxReg := idxR)
+      (body := .assign outR (.bin .mul (.const base) (.reg outR)))
+      (x := x) (α := α) (w := w) (r := r) (budget := b1) (stepCost := 3)
+      ⟨by simp [regs0], fun u hu _ => Function.update_of_ne hu _ _⟩
+      (by simp only [Expr.cost, hev]; exact hb1)
+      (by
+        intro idx b' rg _ ⟨hout, hfr⟩ hb' _
+        have hval : evalExpr x α w r (Function.update rg idxR idx)
+            (.bin .mul (.const base) (.reg outR)) = base ^ (idx + 1) := by
+          simp only [evalExpr, evalBinOp, Function.update_of_ne h3, hout, pow_succ']
+        exact ⟨_, runsTo_assign_val hb' rfl hval, by simp,
+          fun u huo hui => by simp [Function.update_of_ne huo, Function.update_of_ne hui, hfr u huo hui]⟩) with
+      ⟨regsF, hloop, houtF, hfrF⟩
+    exact ⟨regsF, by simpa [Expr.cost, hev] using hloop, by simpa [hev] using houtF, hfrF⟩
+  rcases hmain with ⟨regsF, hruns, houtF, hfrF⟩
+  exact ⟨regsF, hruns.weaken (Nat.le_refl budget) (by omega) hb, houtF, hfrF⟩
 
 end ClockedHelpers
 
@@ -300,9 +366,9 @@ section TreeStageGeometry
 
 /-- Cubic-to-linear domination for `Nat.size`: `(Nat.size n + 1) ^ 3 ≤ 1024 * (n + 1)`. -/
 theorem size_add_one_cube_le (n : Nat) : (Nat.size n + 1) ^ 3 ≤ 1024 * (n + 1) := by
-  have haux : ∀ s : Nat, (s + 1) ^ 3 ≤ 1024 * 2 ^ (s - 1) := by
-    intro s
-    induction s with
+  have haux : ∀ m : Nat, (m + 2) ^ 3 ≤ 1024 * 2 ^ m := by
+    intro m
+    induction m with
     | zero => decide
     | succ m ih =>
         cases m with
@@ -310,28 +376,21 @@ theorem size_add_one_cube_le (n : Nat) : (Nat.size n + 1) ^ 3 ≤ 1024 * (n + 1)
         | succ m1 =>
             cases m1 with
             | zero => decide
-            | succ m2 =>
-                cases m2 with
-                | zero => decide
-                | succ j =>
-                    have hk : (j + 4) ^ 3 ≤ 1024 * 2 ^ (j + 2) := ih
-                    have hstep : 2 ^ (j + 3) = 2 * 2 ^ (j + 2) := by rw [pow_succ']
-                    have hlin : (j + 5) ^ 3 ≤ 2 * (j + 4) ^ 3 := by
-                      have h1 : (j + 5) ^ 3 = j ^ 3 + 15 * j ^ 2 + 75 * j + 125 := by ring
-                      have h2 : 2 * (j + 4) ^ 3 = 2 * j ^ 3 + 24 * j ^ 2 + 96 * j + 128 := by ring
-                      omega
-                    have hsub : j + 1 + 1 + 1 + 1 - 1 = j + 3 := by omega
-                    have hadd : j + 1 + 1 + 1 + 1 + 1 = j + 5 := by omega
-                    rw [hsub, hadd, hstep]
-                    omega
+            | succ j =>
+                have hlin : (j + 5) ^ 3 ≤ 2 * (j + 4) ^ 3 := by
+                  have h1 : (j + 5) ^ 3 = j ^ 3 + 15 * j ^ 2 + 75 * j + 125 := by ring
+                  have h2 : 2 * (j + 4) ^ 3 = 2 * j ^ 3 + 24 * j ^ 2 + 96 * j + 128 := by ring
+                  omega
+                have hmul : 2 * (j + 4) ^ 3 ≤ 1024 * 2 ^ (j + 3) := by
+                  rw [show 1024 * 2 ^ (j + 3) = 2 * (1024 * 2 ^ (j + 2)) by rw [pow_succ']; ring]
+                  exact Nat.mul_le_mul_left 2 ih
+                exact Nat.le_trans hlin hmul
   cases hn : Nat.size n with
   | zero => simp; omega
   | succ m =>
-      have hge : 2 ^ m ≤ n := Nat.lt_size.mp (show m < Nat.size n by omega)
-      have hs := haux (m + 1)
-      have hsub : m + 1 - 1 = m := by omega
-      rw [hsub] at hs
-      omega
+      have hge : 2 ^ m ≤ n := Nat.lt_size.mp (by rw [hn]; exact Nat.lt_succ_self m)
+      have hs := haux m
+      exact Nat.le_trans hs (Nat.mul_le_mul_left 1024 (Nat.le_trans hge (Nat.le_succ n)))
 
 /-- Branching base `K = max 2 (2 ^ k)` for `k`-bit advice (always `≥ 2` and `≥ 2 ^ k`). -/
 def advBase (k : Nat) : Nat := max 2 (2 ^ k)
@@ -458,7 +517,8 @@ theorem stageLevelExp_lt_succ (k a i r : Nat) (ha : 1 ≤ a) :
       (stageR k a i * (treeJump k a) ^ r) * treeJump k a := by ring
   rw [hmul]
   have hpos : 1 ≤ stageR k a i * (treeJump k a) ^ r := Nat.mul_pos hR hp
-  nlinarith
+  exact Nat.lt_of_lt_of_le (by omega : stageR k a i * (treeJump k a) ^ r < 4 * (stageR k a i * (treeJump k a) ^ r))
+    (by rw [Nat.mul_comm]; exact Nat.mul_le_mul_left _ (by omega))
 
 /-- Within stage `i`, every level `r < R_i` sits strictly below level `r + 1`:
 `S(i, r) + width(i, r) ≤ S(i, r + 1)`. -/
@@ -484,7 +544,7 @@ theorem stageLevel_disjoint_within (k a i r : Nat) (ha : 1 ≤ a) :
       _ ≤ (advBase k) ^ (stageR k a i * (treeJump k a) ^ r) := Nat.pow_le_pow_right (by omega) h1
   rw [stageLevelBase_succ]
   have hsq : 2 * stageLevelBase k a i r ≤ (stageLevelBase k a i r) ^ 2 := by
-    rw [pow_two]; nlinarith
+    rw [pow_two]; exact Nat.mul_le_mul_right _ hbase_ge2
   have hpow : (stageLevelBase k a i r) ^ 2 ≤ (stageLevelBase k a i r) ^ (treeJump k a) :=
     Nat.pow_le_pow_right (by omega) (by omega)
   omega
@@ -674,6 +734,7 @@ theorem stage_parent_le_pow {k a i r j aCode : Nat} (ha : 1 ≤ a) (hr : r < sta
     have hmono : (S + 1) ^ d ≤ (S + advBase k * j + aCode) ^ d := Nat.pow_le_pow_left hS1 d
     omega
 
+
 /-- Key exponential domination at the top flip length `stageTop k a i`: for EVERY level-`0` length
 `n_0 < 2 * stageLevelBase k a i 0`, `bruteBudget (stageProgCode i) n_0 (stageTime a i n_0) ≤ stageTop k a i`. -/
 theorem stage_bruteBudget_le_top {k a i n0 : Nat} (ha : 1 ≤ a)
@@ -696,41 +757,32 @@ theorem stage_bruteBudget_le_top {k a i n0 : Nat} (ha : 1 ≤ a)
     have h1 : 1 ≤ K ^ R := Nat.one_le_pow R K (by omega)
     rw [hL0] at hn0; omega
   have hKa : (K ^ R) ^ a = (K ^ a) ^ R := by rw [← pow_mul, ← pow_mul, Nat.mul_comm]
+  have hKa_pos : 1 ≤ (K ^ a) ^ R := Nat.one_le_pow R _ (Nat.one_le_pow a K (by omega))
+  have h3_pos : 1 ≤ 3 ^ a := Nat.one_le_pow a 3 (by omega)
   have ht_le : t ≤ 2 * (c + 1) * 3 ^ a * (K ^ a) ^ R := by
-    have h1 : 1 ≤ (K ^ a) ^ R := Nat.one_le_pow R _ (Nat.one_le_pow a K (by omega))
-    have h3 : 1 ≤ 3 ^ a := Nat.one_le_pow a 3 (by omega)
     have hpow : (n0 + 1) ^ a ≤ 3 ^ a * (K ^ a) ^ R := by
       calc (n0 + 1) ^ a ≤ (3 * K ^ R) ^ a := Nat.pow_le_pow_left hn0_le a
         _ = 3 ^ a * (K ^ R) ^ a := Nat.mul_pow 3 (K ^ R) a
         _ = 3 ^ a * (K ^ a) ^ R := by rw [hKa]
     have hmul : (c + 1) * (n0 + 1) ^ a ≤ (c + 1) * 3 ^ a * (K ^ a) ^ R := by
-      calc (c + 1) * (n0 + 1) ^ a ≤ (c + 1) * (3 ^ a * (K ^ a) ^ R) := Nat.mul_le_mul_left _ hpow
-        _ = (c + 1) * 3 ^ a * (K ^ a) ^ R := by ring
+      rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left _ hpow
     have hc2 : c + 1 ≤ (c + 1) * 3 ^ a * (K ^ a) ^ R := by
-      have hpos : 1 ≤ 3 ^ a * (K ^ a) ^ R := Nat.mul_pos h3 h1
-      have := Nat.le_mul_of_pos_right (c + 1) hpos
-      simpa [Nat.mul_assoc] using this
-    have hsum : (c + 1) * 3 ^ a * (K ^ a) ^ R + (c + 1) * 3 ^ a * (K ^ a) ^ R =
-        2 * (c + 1) * 3 ^ a * (K ^ a) ^ R := by ring
-    change (c + 1) * (n0 + 1) ^ a + (c + 1) ≤ 2 * (c + 1) * 3 ^ a * (K ^ a) ^ R
-    omega
+      simpa [Nat.mul_assoc] using Nat.le_mul_of_pos_right (c + 1) (Nat.mul_pos h3_pos hKa_pos)
+    calc t = (c + 1) * (n0 + 1) ^ a + (c + 1) := rfl
+      _ ≤ (c + 1) * 3 ^ a * (K ^ a) ^ R + (c + 1) * 3 ^ a * (K ^ a) ^ R := Nat.add_le_add hmul hc2
+      _ = 2 * (c + 1) * 3 ^ a * (K ^ a) ^ R := by ring
   have hsim_le : simStepBound pCode t + 1 ≤ 2 ^ (Nat.size pCode + t + 8) := by
     unfold simStepBound
     have hs1 : Nat.size pCode + 1 ≤ 2 ^ (Nat.size pCode + 1) := nat_le_two_pow _
     have ht1 : t + 1 ≤ 2 ^ (t + 1) := nat_le_two_pow _
     have hprod : 4 * (Nat.size pCode + 1) * (t + 1) ≤
         4 * (2 ^ (Nat.size pCode + 1) * 2 ^ (t + 1)) := by
-      have h1 := Nat.mul_le_mul hs1 ht1
-      calc 4 * (Nat.size pCode + 1) * (t + 1) = 4 * ((Nat.size pCode + 1) * (t + 1)) := by ring
-        _ ≤ 4 * (2 ^ (Nat.size pCode + 1) * 2 ^ (t + 1)) := Nat.mul_le_mul_left 4 h1
-    have hpow8 : 2 ^ (Nat.size pCode + t + 8) =
-        64 * (2 ^ (Nat.size pCode + 1) * 2 ^ (t + 1)) := by
-      have : Nat.size pCode + t + 8 = 6 + ((Nat.size pCode + 1) + (t + 1)) := by omega
-      rw [this, pow_add, pow_add]; ring
+      rw [Nat.mul_assoc]; exact Nat.mul_le_mul_left 4 (Nat.mul_le_mul hs1 ht1)
+    have hpow8 : 2 ^ (Nat.size pCode + t + 8) = 64 * (2 ^ (Nat.size pCode + 1) * 2 ^ (t + 1)) := by
+      rw [show Nat.size pCode + t + 8 = 6 + ((Nat.size pCode + 1) + (t + 1)) by omega, pow_add, pow_add]; ring
     have hpos : 1 ≤ 2 ^ (Nat.size pCode + 1) * 2 ^ (t + 1) :=
       Nat.mul_pos (Nat.two_pow_pos _) (Nat.two_pow_pos _)
-    rw [hpow8]
-    omega
+    rw [hpow8]; omega
   have hbb_le : bruteBudget pCode n0 t ≤ 2 ^ (n0 + 3 * t + Nat.size pCode + 20) := by
     unfold bruteBudget
     have h1024 : (1024 : Nat) = 2 ^ 10 := by decide
@@ -741,50 +793,41 @@ theorem stage_bruteBudget_le_top {k a i n0 : Nat} (ha : 1 ≤ a)
         rw [h1024]; exact Nat.mul_le_mul_left _ hsim_le
       have heq : 2 ^ 10 * 2 ^ (n0 + 2 * t) * 2 ^ (Nat.size pCode + t + 8) =
           2 ^ (n0 + 3 * t + Nat.size pCode + 18) := by
-        rw [← pow_add, ← pow_add]
-        congr 1; omega
+        rw [← pow_add, ← pow_add]; congr 1; omega
       rwa [heq] at hstep
     have hpow20 : 2 ^ (n0 + 3 * t + Nat.size pCode + 20) =
         4 * 2 ^ (n0 + 3 * t + Nat.size pCode + 18) := by
-      have : n0 + 3 * t + Nat.size pCode + 20 = (n0 + 3 * t + Nat.size pCode + 18) + 2 := by omega
-      rw [this, pow_add]; ring
+      rw [show n0 + 3 * t + Nat.size pCode + 20 = (n0 + 3 * t + Nat.size pCode + 18) + 2 by omega, pow_add]; ring
     have hge : 1024 ≤ 2 ^ (n0 + 3 * t + Nat.size pCode + 18) := by
-      have h10 : 10 ≤ n0 + 3 * t + Nat.size pCode + 18 := by omega
-      rw [h1024]
-      exact Nat.pow_le_pow_right (by decide) h10
-    rw [hpow20]
-    omega
-  have hsz_le : Nat.size pCode ≤ i :=
-    Nat.le_trans (Nat.size_le.mpr Nat.lt_two_pow_self) hp_le
-  have hKn_le : K ^ R ≤ (K ^ a) ^ R := by
-    have : K ≤ K ^ a := Nat.le_self_pow (by omega) K
-    exact Nat.pow_le_pow_left this R
+      rw [h1024]; exact Nat.pow_le_pow_right (by decide) (by omega)
+    rw [hpow20]; omega
+  have hsz_le : Nat.size pCode ≤ i := Nat.le_trans (Nat.size_le.mpr Nat.lt_two_pow_self) hp_le
+  have hKn_le : K ^ R ≤ (K ^ a) ^ R :=
+    Nat.pow_le_pow_left (Nat.le_self_pow (by omega) K) R
   have hexp_le : n0 + 3 * t + Nat.size pCode + 20 ≤ R * d ^ R := by
-    have h1 : 1 ≤ (K ^ a) ^ R := Nat.one_le_pow R _ (Nat.one_le_pow a K (by omega))
-    have h3 : 1 ≤ 3 ^ a := Nat.one_le_pow a 3 (by omega)
+    have hnt : n0 ≤ 2 * (K ^ a) ^ R := by clear hRlow hKa hsim_le hbb_le ht_le; omega
+    have h3t : 3 * t ≤ 6 * (i + 1) * 3 ^ a * (K ^ a) ^ R := by
+      have hmul1 : 2 * (c + 1) * 3 ^ a ≤ 2 * (i + 1) * 3 ^ a :=
+        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 2 (by omega))
+      have hmul2 : 2 * (c + 1) * 3 ^ a * (K ^ a) ^ R ≤ 2 * (i + 1) * 3 ^ a * (K ^ a) ^ R :=
+        Nat.mul_le_mul_right _ hmul1
+      calc 3 * t ≤ 3 * (2 * (c + 1) * 3 ^ a * (K ^ a) ^ R) := Nat.mul_le_mul_left 3 ht_le
+        _ ≤ 3 * (2 * (i + 1) * 3 ^ a * (K ^ a) ^ R) := Nat.mul_le_mul_left 3 hmul2
+        _ = 6 * (i + 1) * 3 ^ a * (K ^ a) ^ R := by ring
+    have hrest : Nat.size pCode + 20 ≤ (i + 20) * (K ^ a) ^ R :=
+      Nat.le_trans (by omega) (Nat.le_mul_of_pos_right (i + 20) hKa_pos)
     have hcoef : n0 + 3 * t + Nat.size pCode + 20 ≤ R * (K ^ a) ^ R := by
-      have hnt : n0 ≤ 2 * (K ^ a) ^ R := by omega
-      have h3t : 3 * t ≤ 6 * (i + 1) * 3 ^ a * (K ^ a) ^ R := by
-        have hci : c + 1 ≤ i + 1 := by omega
-        have hmul1 : 2 * (c + 1) * 3 ^ a ≤ 2 * (i + 1) * 3 ^ a :=
-          Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 2 hci)
-        have hmul2 : 2 * (c + 1) * 3 ^ a * (K ^ a) ^ R ≤ 2 * (i + 1) * 3 ^ a * (K ^ a) ^ R :=
-          Nat.mul_le_mul_right _ hmul1
-        have h3eq : 3 * (2 * (i + 1) * 3 ^ a * (K ^ a) ^ R) =
-            6 * (i + 1) * 3 ^ a * (K ^ a) ^ R := by ring
-        omega
-      have hrest : Nat.size pCode + 20 ≤ (i + 20) * (K ^ a) ^ R := by
-        have := Nat.le_mul_of_pos_right (i + 20) h1; omega
       have hsum : (2 + 6 * (i + 1) * 3 ^ a + (i + 20)) * (K ^ a) ^ R ≤ R * (K ^ a) ^ R :=
-        Nat.mul_le_mul_right _ (by omega)
-      have hring : 2 * (K ^ a) ^ R + 6 * (i + 1) * 3 ^ a * (K ^ a) ^ R + (i + 20) * (K ^ a) ^ R =
-          (2 + 6 * (i + 1) * 3 ^ a + (i + 20)) * (K ^ a) ^ R := by ring
-      omega
-    have hd_pow : d ^ R = 2 ^ R * (K ^ a) ^ R := by
-      unfold d treeJump; rw [Nat.mul_pow]
-    have h2R : 1 ≤ 2 ^ R := Nat.one_le_pow R 2 (by omega)
+        Nat.mul_le_mul_right _ (by clear hnt h3t hrest hsim_le hbb_le ht_le hKa; omega)
+      calc n0 + 3 * t + Nat.size pCode + 20
+          = (n0 + 3 * t) + (Nat.size pCode + 20) := Nat.add_assoc _ _ _
+        _ ≤ 2 * (K ^ a) ^ R + 6 * (i + 1) * 3 ^ a * (K ^ a) ^ R + (i + 20) * (K ^ a) ^ R :=
+            Nat.add_le_add (Nat.add_le_add hnt h3t) hrest
+        _ = (2 + 6 * (i + 1) * 3 ^ a + (i + 20)) * (K ^ a) ^ R := by ring
+        _ ≤ R * (K ^ a) ^ R := hsum
+    have hd_pow : d ^ R = 2 ^ R * (K ^ a) ^ R := by unfold d treeJump; rw [Nat.mul_pow]
     have hle_d : (K ^ a) ^ R ≤ d ^ R := by
-      rw [hd_pow]; exact Nat.le_mul_of_pos_left _ h2R
+      rw [hd_pow]; exact Nat.le_mul_of_pos_left _ (Nat.one_le_pow R 2 (by omega))
     exact Nat.le_trans hcoef (Nat.mul_le_mul_left R hle_d)
   calc bruteBudget pCode n0 t ≤ 2 ^ (n0 + 3 * t + Nat.size pCode + 20) := hbb_le
     _ ≤ 2 ^ (R * d ^ R) := Nat.pow_le_pow_right (by omega) hexp_le
@@ -792,7 +835,6 @@ theorem stage_bruteBudget_le_top {k a i n0 : Nat} (ha : 1 ≤ a)
     _ = stageTop k a i := rfl
 
 end TreeStageGeometry
-
 /-! ## Section 3: Clocked Stage Scanner and Unified Delayed Diagonalization Machine -/
 
 section StageScannerAndDiagMachine
@@ -832,125 +874,98 @@ theorem triUnpairStmt_spec (inR pR cR dR idxR : Nat)
   rcases exists_triBand n with ⟨d, hlo, hhi⟩
   have hd_eq : triDiagLoop n (n + 1) 0 0 = d := triDiagLoop_eq_band n d hlo hhi
   have hd_le_n : d ≤ n := Nat.le_trans (le_triNum d) hlo
-  rcases runsTo_assign_const dR 0 x α w r regs budget (by omega) with
-    ⟨_, rem1, hle1, hex1, hrem1⟩
   set regs0 := Function.update regs dR 0
   have hevBound : evalExpr x α w r regs0 (.bin .add (.reg inR) (.const 1)) = n + 1 := by
     simp [evalExpr, evalBinOp, regs0, Function.update_of_ne hdist.2.2.1, n]
   let Inv : Nat → (Nat → Nat) → Prop := fun j rg =>
     rg dR = (if j ≤ d then (if j = 0 then 0 else j - 1) else d) ∧
     ∀ u, u ≠ dR → u ≠ idxR → rg u = regs u
-  rcases runsTo_loop_inv (Inv := Inv) (regs₀ := regs0)
-    (bound := .bin .add (.reg inR) (.const 1)) (idxReg := idxR)
-    (body := .ite
-      (.bin .le
-        (.bin .div (.bin .mul (.reg idxR) (.bin .add (.reg idxR) (.const 1))) (.const 2))
-        (.reg inR))
-      (.assign dR (.reg idxR))
-      .skip)
-    (x := x) (α := α) (w := w) (r := r) (budget := rem1) (stepCost := 12)
-    ⟨by simp [regs0], fun u hu _ => Function.update_of_ne hu _ _⟩
-    (by simp only [Expr.cost, hevBound]; omega)
-    (by
-      intro idx b' rg _ ⟨hdR, hfr⟩ hb' _
-      set rgI := Function.update rg idxR idx
-      have hiIn : rgI inR = n := by
-        simp [rgI, Function.update_of_ne hdist.2.2.2.1,
-              hfr inR hdist.2.2.1 hdist.2.2.2.1, n]
-      have hiD : rgI dR = rg dR := by
-        simp [rgI, Function.update_of_ne hdist.2.2.2.2.2.2.2.2.2]
-      have htri : evalExpr x α w r rgI
-          (.bin .div (.bin .mul (.reg idxR) (.bin .add (.reg idxR) (.const 1))) (.const 2)) =
-          triNum idx := by
-        simp [evalExpr, evalBinOp, rgI, triNum]
-      by_cases hjd : idx ≤ d
-      · have hle : triNum idx ≤ n := Nat.le_trans (triNum_mono hjd) hlo
-        have hcnd : evalExpr x α w r rgI
-            (.bin .le
-              (.bin .div (.bin .mul (.reg idxR) (.bin .add (.reg idxR) (.const 1))) (.const 2))
-              (.reg inR)) ≠ 0 := by
-          simp only [evalExpr, evalBinOp, rgI, Function.update_self, hiIn]
-          have htri' : idx * (idx + 1) / 2 ≤ n := hle
-          simp [htri']
-        have haT : RunsTo (.assign dR (.reg idxR)) x α w r rgI (b' - 9)
-            (Function.update rgI dR (evalExpr x α w r rgI (.reg idxR))) 1 := by
-          simpa [Expr.cost] using runsTo_assign dR (.reg idxR) x α w r rgI (b' - 9)
-            (by simp [Expr.cost]; omega)
-        have hite := (runsTo_ite_true (sE := .skip) (c := 1) hcnd (by simp [Expr.cost]; omega)
-          (by simpa [Expr.cost] using haT)).weaken (cost' := 12) (Nat.le_refl b')
-            (by simp [Expr.cost]) (by omega)
-        refine ⟨Function.update rgI dR (evalExpr x α w r rgI (.reg idxR)), hite, ?_, ?_⟩
-        · simp only [Function.update_self, evalExpr, rgI]
-          by_cases h1 : idx + 1 ≤ d
-          · simp [h1]
-          · have hEq : idx = d := by omega
-            simp [hEq]
-        · intro u hud hui
-          simp [rgI, Function.update_of_ne hud, Function.update_of_ne hui, hfr u hud hui]
-      · have hnot : ¬ triNum idx ≤ n := by
-          have := triNum_mono (show d + 1 ≤ idx by omega); omega
-        have hcnd : evalExpr x α w r rgI
-            (.bin .le
-              (.bin .div (.bin .mul (.reg idxR) (.bin .add (.reg idxR) (.const 1))) (.const 2))
-              (.reg inR)) = 0 := by
-          simp only [evalExpr, evalBinOp, rgI, Function.update_self, hiIn]
-          have hnot' : ¬ idx * (idx + 1) / 2 ≤ n := hnot
-          simp [hnot']
-        have hite := (runsTo_ite_false (sT := .assign dR (.reg idxR)) hcnd
-          (by simp [Expr.cost]; omega)
-          (runsTo_skip x α w r rgI (b' - 9))).weaken (cost' := 12) (Nat.le_refl b')
-            (by simp [Expr.cost]) (by omega)
-        refine ⟨rgI, hite, ?_, ?_⟩
-        · rw [hiD, hdR]
-          have h1 : ¬ idx + 1 ≤ d := by omega
-          simp [hjd, h1]
-        · intro u hud hui
-          simp [rgI, Function.update_of_ne hui, hfr u hud hui]) with
-    ⟨regs1, ⟨_, rem2, hle2, hex2, hrem2⟩, hdF, hfr2⟩
-  have hrem2' : rem1 - (3 + (n + 1) * 13) ≤ rem2 := by
-    simpa [Expr.cost, hevBound] using hrem2
-  have hd1 : regs1 dR = d := by
-    rw [hevBound] at hdF
-    have hnot : ¬ n + 1 ≤ d := by omega
-    simpa [hnot] using hdF
-  have hin1 : regs1 inR = n := hfr2 inR hdist.2.2.1 hdist.2.2.2.1
-  rcases runsTo_assign cR
-    (.bin .sub (.reg inR)
-      (.bin .div (.bin .mul (.reg dR) (.bin .add (.reg dR) (.const 1))) (.const 2)))
-    x α w r regs1 rem2 (by simp [Expr.cost]; omega) with
-    ⟨_, rem3, hle3, hex3, hrem3⟩
-  have hrem3' : rem2 - 9 ≤ rem3 := by simpa [Expr.cost] using hrem3
-  set regs2 := Function.update regs1 cR (n - triNum d)
-  have hevC : evalExpr x α w r regs1
-      (.bin .sub (.reg inR)
-        (.bin .div (.bin .mul (.reg dR) (.bin .add (.reg dR) (.const 1))) (.const 2))) =
-      n - triNum d := by
-    simp [evalExpr, evalBinOp, hin1, hd1, triNum]
-  have hex3' : execStmt rem2
-      (.assign cR (.bin .sub (.reg inR)
-        (.bin .div (.bin .mul (.reg dR) (.bin .add (.reg dR) (.const 1))) (.const 2))))
-      x α w r regs1 = some (regs2, ⟨rem3, hle3⟩) := by
-    simpa [regs2, hevC] using hex3
-  rcases runsTo_assign pR (.bin .sub (.reg dR) (.reg cR)) x α w r regs2 rem3
-    (by simp [Expr.cost]; omega) with ⟨_, rem4, hle4, hex4, hrem4⟩
-  have hrem4' : rem3 - 3 ≤ rem4 := by simpa [Expr.cost] using hrem4
-  set regs3 := Function.update regs2 pR (d - (n - triNum d))
-  have hevP : evalExpr x α w r regs2 (.bin .sub (.reg dR) (.reg cR)) = d - (n - triNum d) := by
-    simp [evalExpr, evalBinOp, regs2, Function.update_of_ne hdist.2.2.2.2.2.2.2.1.symm, hd1]
-  have hex4' : execStmt rem3 (.assign pR (.bin .sub (.reg dR) (.reg cR))) x α w r regs2 =
-      some (regs3, ⟨rem4, hle4⟩) := by
-    simpa [regs3, hevP] using hex4
-  refine ⟨regs3, ⟨hb, rem4, Nat.le_trans hle4 (Nat.le_trans hle3 (Nat.le_trans hle2 hle1)), ?_,
-    by omega⟩, ?_, ?_, ?_⟩
-  · unfold triUnpairStmt
-    rw [execStmt, hex1]; dsimp only
-    rw [execStmt, hex2]; dsimp only
-    rw [execStmt, hex3']; dsimp only
-    rw [hex4']
-  · unfold triUnpair; rw [hd_eq]; simp [regs3]
-  · unfold triUnpair; rw [hd_eq]; simp [regs3, regs2, Function.update_of_ne hdist.2.2.2.2.1.symm]
-  · intro u hup huc hud hui
-    simp [regs3, regs2, Function.update_of_ne hup, Function.update_of_ne huc, hfr2 u hud hui]
+  have htot : 1 + ((3 + (n + 1) * 13) + (9 + 3)) ≤ budget := by omega
+  have hmain : ∃ regs' : Nat → Nat,
+      RunsTo (triUnpairStmt inR pR cR dR idxR) x α w r regs budget regs'
+        (1 + ((3 + (n + 1) * 13) + (9 + 3))) ∧
+      regs' pR = (triUnpair n).1 ∧ regs' cR = (triUnpair n).2 ∧
+      (∀ u, u ≠ pR → u ≠ cR → u ≠ dR → u ≠ idxR → regs' u = regs u) := by
+    unfold triUnpairStmt
+    refine runsTo_seq_assign_ex 0 htot rfl rfl (fun b1 hb1 => ?_)
+    rcases runsTo_loop_inv (Inv := Inv) (regs₀ := regs0)
+      (bound := .bin .add (.reg inR) (.const 1)) (idxReg := idxR)
+      (body := .ite
+        (.bin .le
+          (.bin .div (.bin .mul (.reg idxR) (.bin .add (.reg idxR) (.const 1))) (.const 2))
+          (.reg inR))
+        (.assign dR (.reg idxR))
+        .skip)
+      (x := x) (α := α) (w := w) (r := r) (budget := b1) (stepCost := 12)
+      ⟨by simp [regs0], fun u hu _ => Function.update_of_ne hu _ _⟩
+      (by simp only [Expr.cost, hevBound]; exact Nat.le_trans (Nat.le_add_right _ _) hb1)
+      (by
+        intro idx b' rg _ ⟨hdR, hfr⟩ hb' _
+        set rgI := Function.update rg idxR idx
+        have hiIn : rgI inR = n := by
+          simp [rgI, Function.update_of_ne hdist.2.2.2.1, hfr inR hdist.2.2.1 hdist.2.2.2.1, n]
+        have hiD : rgI dR = rg dR := by
+          simp [rgI, Function.update_of_ne hdist.2.2.2.2.2.2.2.2.2]
+        by_cases hjd : idx ≤ d
+        · have hle : triNum idx ≤ n := Nat.le_trans (triNum_mono hjd) hlo
+          have hcnd : evalExpr x α w r rgI
+              (.bin .le (.bin .div (.bin .mul (.reg idxR) (.bin .add (.reg idxR) (.const 1))) (.const 2))
+                (.reg inR)) ≠ 0 := by
+            simp only [evalExpr, evalBinOp, rgI, Function.update_self, hiIn]
+            have htri' : idx * (idx + 1) / 2 ≤ n := hle
+            simp [htri']
+          have hite := (runsTo_ite_true_le (sT := .assign dR (.reg idxR)) (sE := .skip)
+            (Nat.le_trans (by decide : 9 + 1 ≤ 12) hb') rfl hcnd
+            (fun b2 hb2 => runsTo_assign_val hb2 rfl rfl)).weaken
+            (Nat.le_refl b') (by decide : 9 + 1 ≤ 12) hb'
+          refine ⟨_, hite, ?_, ?_⟩
+          · simp only [Function.update_self, evalExpr, rgI]
+            by_cases h1 : idx + 1 ≤ d
+            · simp [h1]
+            · have hEq : idx = d := by omega
+              simp [hEq]
+          · intro u hud hui
+            simp [rgI, Function.update_of_ne hud, Function.update_of_ne hui, hfr u hud hui]
+        · have hnot : ¬ triNum idx ≤ n := by
+            have := triNum_mono (show d + 1 ≤ idx by omega); omega
+          have hcnd : evalExpr x α w r rgI
+              (.bin .le (.bin .div (.bin .mul (.reg idxR) (.bin .add (.reg idxR) (.const 1))) (.const 2))
+                (.reg inR)) = 0 := by
+            simp only [evalExpr, evalBinOp, rgI, Function.update_self, hiIn]
+            have hnot' : ¬ idx * (idx + 1) / 2 ≤ n := hnot
+            simp [hnot']
+          have hite := (runsTo_ite_false_le (sT := .assign dR (.reg idxR))
+            (Nat.le_trans (by decide : 9 + 0 ≤ 12) hb') rfl hcnd
+            (fun b2 _ => runsTo_skip x α w r rgI b2)).weaken
+            (Nat.le_refl b') (by decide : 9 + 0 ≤ 12) hb'
+          refine ⟨rgI, hite, ?_, ?_⟩
+          · rw [hiD, hdR]
+            have h1 : ¬ idx + 1 ≤ d := by omega
+            simp [hjd, h1]
+          · intro u hud hui
+            simp [rgI, Function.update_of_ne hui, hfr u hud hui]) with
+      ⟨regs1, hloop, hdF, hfr2⟩
+    have hd1 : regs1 dR = d := by
+      rw [hevBound] at hdF
+      have hnot : ¬ n + 1 ≤ d := by omega
+      simpa [hnot] using hdF
+    have hin1 : regs1 inR = n := hfr2 inR hdist.2.2.1 hdist.2.2.2.1
+    have hevC : evalExpr x α w r regs1
+        (.bin .sub (.reg inR) (.bin .div (.bin .mul (.reg dR) (.bin .add (.reg dR) (.const 1))) (.const 2))) =
+        n - triNum d := by
+      simp [evalExpr, evalBinOp, hin1, hd1, triNum]
+    set regs2 := Function.update regs1 cR (n - triNum d)
+    have hevP : evalExpr x α w r regs2 (.bin .sub (.reg dR) (.reg cR)) = d - (n - triNum d) := by
+      simp [evalExpr, evalBinOp, regs2, Function.update_of_ne hdist.2.2.2.2.2.2.2.1.symm, hd1]
+    refine ⟨Function.update regs2 pR (d - (n - triNum d)),
+      runsTo_seq_le hb1 (by simpa [Expr.cost, hevBound] using hloop) (fun b2 hb2 =>
+        runsTo_seq_assign (n - triNum d) hb2 rfl hevC (fun b3 hb3 => runsTo_assign_val hb3 rfl hevP)), ?_, ?_, ?_⟩
+    · unfold triUnpair; rw [hd_eq]; simp [regs2]
+    · unfold triUnpair; rw [hd_eq]; simp [regs2, Function.update_of_ne hdist.2.2.2.2.1.symm]
+    · intro u hup huc hud hui
+      simp [regs2, Function.update_of_ne hup, Function.update_of_ne huc, hfr2 u hud hui]
+  rcases hmain with ⟨regsF, hruns, hp, hc, hfr⟩
+  exact ⟨regsF, hruns.weaken (Nat.le_refl budget) (by omega) hb, hp, hc, hfr⟩
 
 /-- Single inner-loop advance of `stageScanStmt` when `N` is not in `[B, B + W)`. -/
 def stageScanAdvance (k a : Nat) : Stmt :=
@@ -1088,6 +1103,7 @@ private def StageInnerInv (k a N i : Nat) (r : Nat) (rg : Nat → Nat) : Prop :=
    (rg 12 = 0 ∧ rg 19 = 1 ∧ rg 22 = 1 ∧
       ∀ i' r', (i' = i ∧ r' ≤ stageR k a i) ∨ i < i' → ¬ InStageBand k a i' r' N))
 
+
 /-- Step lemma for `stageScanAdvance k a`. -/
 private theorem stageScanAdvance_spec (k a N i r : Nat) (x α w rW : Word) (rg : Nat → Nat)
     (b : Nat) (h10 : rg 10 = N) (h11 : rg 11 = Nat.size N) (h12 : rg 12 = 0)
@@ -1111,34 +1127,14 @@ private theorem stageScanAdvance_spec (k a N i r : Nat) (x α w rW : Word) (rg :
               (.const 36))) =
         stageR k a (i + 1) := by
       simp only [evalExpr, evalBinOp, h21, h20, stageLevelExp, stageR, htop]
-      congr 1
-      have hring : 6 * 3 ^ a * (i + 2) + i + 36 = 6 * (i + 2) * 3 ^ a + i + 36 := by ring
-      rw [hring]
-    have ha1 := runsTo_assign 18
-      (.bin .max
-        (.bin .add (.reg 21) (.const 1))
-        (.bin .add
-          (.bin .add
-            (.bin .mul (.const (6 * 3 ^ a)) (.bin .add (.reg 20) (.const 2)))
-            (.reg 20))
-          (.const 36)))
-      x α w rW rg (b - 3) (by simp [Expr.cost]; omega)
-    have ha1' : RunsTo
-        (.assign 18
-          (.bin .max
-            (.bin .add (.reg 21) (.const 1))
-            (.bin .add
-              (.bin .add
-                (.bin .mul (.const (6 * 3 ^ a)) (.bin .add (.reg 20) (.const 2)))
-                (.reg 20))
-              (.const 36))))
-        x α w rW rg (b - 3) (Function.update rg 18 (stageR k a (i + 1))) 13 := by
-      simpa [Expr.cost, hnextEq] using ha1
-    have hseq := runsTo_seq ha1'
-      (fun b2 hb2 _ => runsTo_assign_const 22 1 x α w rW _ b2 (by omega)) (by omega)
-    have hite := (runsTo_ite_true (sE := .assign 21 (.bin .mul (.reg 21) (.const (treeJump k a))))
-      hcnd (by simp [Expr.cost]; omega) hseq).weaken (cost' := 20) (Nat.le_refl b)
-        (by simp [Expr.cost]) (by omega)
+      congr 1; ring
+    have hite : RunsTo (stageScanAdvance k a) x α w rW rg b
+        (Function.update (Function.update rg 18 (stageR k a (i + 1))) 22 1) 20 := by
+      unfold stageScanAdvance
+      exact (runsTo_ite_true_le (Nat.le_trans (by decide : 3 + (13 + 1) ≤ 20) hb) rfl hcnd
+        (fun b1 hb1 => runsTo_seq_assign (stageR k a (i + 1)) hb1 rfl hnextEq
+          (fun b2 hb2 => runsTo_assign_val hb2 rfl rfl))).weaken
+        (Nat.le_refl b) (by decide : 3 + (13 + 1) ≤ 20) hb
     refine ⟨Function.update (Function.update rg 18 (stageR k a (i + 1))) 22 1, hite,
       by simp [h10], by simp [h11], by simp [h20], Or.inr (Or.inr (Or.inl ?_))⟩
     refine ⟨by simp [h12], by simp [h19], by simp, by omega, by simp, ?_⟩
@@ -1151,17 +1147,12 @@ private theorem stageScanAdvance_spec (k a N i r : Nat) (x α w rW : Word) (rg :
     have hmul : evalExpr x α w rW rg (.bin .mul (.reg 21) (.const (treeJump k a))) =
         stageLevelExp k a i (r + 1) := by
       simp only [evalExpr, evalBinOp, h21, stageLevelExp, pow_succ, Nat.mul_assoc]
-    have haE := runsTo_assign 21 (.bin .mul (.reg 21) (.const (treeJump k a)))
-      x α w rW rg (b - 3) (by simp [Expr.cost]; omega)
-    have haE' : RunsTo (.assign 21 (.bin .mul (.reg 21) (.const (treeJump k a))))
-        x α w rW rg (b - 3) (Function.update rg 21 (stageLevelExp k a i (r + 1))) 3 := by
-      simpa [Expr.cost, hmul] using haE
-    have hite := (runsTo_ite_false
-      (sT := .seq (.assign 18 (.bin .max (.bin .add (.reg 21) (.const 1))
-        (.bin .add (.bin .add (.bin .mul (.const (6 * 3 ^ a)) (.bin .add (.reg 20) (.const 2)))
-          (.reg 20)) (.const 36)))) (.assign 22 (.const 1)))
-      hcnd (by simp [Expr.cost]; omega) haE').weaken (cost' := 20) (Nat.le_refl b)
-        (by simp [Expr.cost]) (by omega)
+    have hite : RunsTo (stageScanAdvance k a) x α w rW rg b
+        (Function.update rg 21 (stageLevelExp k a i (r + 1))) 20 := by
+      unfold stageScanAdvance
+      exact (runsTo_ite_false_le (Nat.le_trans (by decide : 3 + 3 ≤ 20) hb) rfl hcnd
+        (fun b1 hb1 => runsTo_assign_val hb1 rfl hmul)).weaken
+        (Nat.le_refl b) (by decide : 3 + 3 ≤ 20) hb
     refine ⟨Function.update rg 21 (stageLevelExp k a i (r + 1)), hite,
       by simp [h10], by simp [h11], by simp [h20], Or.inr (Or.inl ?_)⟩
     refine ⟨by simp [h12], by simp [h19], by simp [h22], by omega, by simp [h18], by simp, ?_⟩
@@ -1179,68 +1170,44 @@ private theorem stageScanMatchStmt_spec (k a N i r : Nat) (x α w rW : Word) (rg
     (hband : InStageBand k a i r N) (hb : 12 ≤ b) :
     ∃ rgF, RunsTo stageScanMatchStmt x α w rW rg3 b rgF 12 ∧
       StageInnerInv k a N i (r + 1) rgF := by
-  have h5 : ∀ (rgA : Nat → Nat) (bA : Nat), 6 ≤ bA →
-      rgA 10 = N → rgA 11 = Nat.size N → rgA 13 = i → rgA 14 = stageR k a i →
-      rgA 15 = r → rgA 16 = stageLevelBase k a i r → rgA 17 = stageLevelWidth k a i r →
-      rgA 18 = stageR k a i → rgA 20 = i → rgA 23 = r →
-      ∃ rgF, RunsTo (.seq (.ite (.bin .eq (.reg 23) (.reg 18)) (.assign 12 (.const 2)) (.assign 12 (.const 1)))
-        (.seq (.assign 22 (.const 1)) (.assign 19 (.const 1)))) x α w rW rgA bA rgF 6 ∧
-        StageInnerInv k a N i (r + 1) rgF := by
-    intro rgA bA hbA a10 a11 a13 a14 a15 a16 a17 a18 a20 a23
-    have hite12 : RunsTo (.ite (.bin .eq (.reg 23) (.reg 18)) (.assign 12 (.const 2)) (.assign 12 (.const 1)))
-        x α w rW rgA bA (Function.update rgA 12 (if r = stageR k a i then 2 else 1)) 4 := by
-      by_cases htop : r = stageR k a i
-      · have hcc : evalExpr x α w rW rgA (.bin .eq (.reg 23) (.reg 18)) ≠ 0 := by
-          simp [evalExpr, evalBinOp, a23, a18, htop]
-        simpa [htop, Expr.cost] using runsTo_ite_true (sE := .assign 12 (.const 1)) hcc
-          (by simp [Expr.cost]; omega) (runsTo_assign_const 12 2 x α w rW rgA (bA - 3) (by omega))
-      · have hcc : evalExpr x α w rW rgA (.bin .eq (.reg 23) (.reg 18)) = 0 := by
-          simp [evalExpr, evalBinOp, a23, a18, htop]
-        simpa [htop, Expr.cost] using runsTo_ite_false (sT := .assign 12 (.const 2)) hcc
-          (by simp [Expr.cost]; omega) (runsTo_assign_const 12 1 x α w rW rgA (bA - 3) (by omega))
-    set s6 := Function.update rgA 12 (if r = stageR k a i then 2 else 1)
-    have htail : ∀ b2, bA - 4 ≤ b2 → b2 ≤ bA →
-        RunsTo (.seq (.assign 22 (.const 1)) (.assign 19 (.const 1))) x α w rW s6 b2
-          (Function.update (Function.update s6 22 1) 19 1) 2 := fun b2 hb2 _ =>
-      runsTo_seq (runsTo_assign_const 22 1 x α w rW s6 b2 (by omega))
-        (fun b3 hb3 _ => runsTo_assign_const 19 1 x α w rW _ b3 (by omega)) (by omega)
-    refine ⟨Function.update (Function.update s6 22 1) 19 1,
-      runsTo_seq hite12 htail (by omega),
-      by simp [s6, a10], by simp [s6, a11], by simp [s6, a20], Or.inl ?_⟩
-    exact ⟨by simp [s6]; split <;> omega, by simp, by simp, r, by omega, hrle, hband,
-      by simp [s6, a13], by simp [s6, a14], by simp [s6, a15], by simp [s6, a16],
-      by simp [s6, a17], by simp [s6]⟩
-  have step1 := runsTo_assign 13 (.reg 20) x α w rW rg3 b (by simp [Expr.cost]; omega)
-  have h1 : RunsTo (.assign 13 (.reg 20)) x α w rW rg3 b (Function.update rg3 13 i) 1 := by
-    simpa [Expr.cost, evalExpr, h20] using step1
-  refine runsTo_seq_exists (c₂ := 11) h1 (fun b1 hb1 _ => ?_) (by omega)
   set s1 := Function.update rg3 13 i
-  have h2 : RunsTo (.assign 14 (.reg 18)) x α w rW s1 b1 (Function.update s1 14 (stageR k a i)) 1 := by
-    simpa [Expr.cost, evalExpr, s1, h18] using runsTo_assign 14 (.reg 18) x α w rW s1 b1 (by simp [Expr.cost]; omega)
-  refine runsTo_seq_exists (c₂ := 10) h2 (fun b2 hb2 _ => ?_) (by omega)
   set s2 := Function.update s1 14 (stageR k a i)
-  have h3 : RunsTo (.assign 15 (.reg 23)) x α w rW s2 b2 (Function.update s2 15 r) 1 := by
-    simpa [Expr.cost, evalExpr, s2, s1, h23] using
-      runsTo_assign 15 (.reg 23) x α w rW s2 b2 (by simp [Expr.cost]; omega)
-  refine runsTo_seq_exists (c₂ := 9) h3 (fun b3 hb3 _ => ?_) (by omega)
   set s3 := Function.update s2 15 r
-  have h4 : RunsTo (.assign 16 (.reg 24)) x α w rW s3 b3 (Function.update s3 16 (stageLevelBase k a i r)) 1 := by
-    simpa [Expr.cost, evalExpr, s3, s2, s1, h24] using
-      runsTo_assign 16 (.reg 24) x α w rW s3 b3 (by simp [Expr.cost]; omega)
-  refine runsTo_seq_exists (c₂ := 8) h4 (fun b4 hb4 _ => ?_) (by omega)
   set s4 := Function.update s3 16 (stageLevelBase k a i r)
-  have h5s : RunsTo (.assign 17 (.reg 25)) x α w rW s4 b4 (Function.update s4 17 (stageLevelWidth k a i r)) 1 := by
-    simpa [Expr.cost, evalExpr, s4, s3, s2, s1, h25] using
-      runsTo_assign 17 (.reg 25) x α w rW s4 b4 (by simp [Expr.cost]; omega)
-  refine runsTo_seq_exists (c₂ := 7) h5s (fun b5 hb5 _ => ?_) (by omega)
   set s5 := Function.update s4 17 (stageLevelWidth k a i r)
-  rcases h5 s5 b5 (by omega)
-    (by simp [s5, s4, s3, s2, s1, h10]) (by simp [s5, s4, s3, s2, s1, h11])
-    (by simp [s5, s4, s3, s2, s1]) (by simp [s5, s4, s3, s2])
-    (by simp [s5, s4, s3]) (by simp [s5, s4]) (by simp [s5])
-    (by simp [s5, s4, s3, s2, s1, h18]) (by simp [s5, s4, s3, s2, s1, h20])
-    (by simp [s5, s4, s3, s2, s1, h23]) with ⟨rgF, hrun, hinv⟩
-  exact ⟨rgF, hrun.weaken (Nat.le_refl b5) (by omega) (by omega), hinv⟩
+  set s6 := Function.update s5 12 (if r = stageR k a i then 2 else 1)
+  set rgF := Function.update (Function.update s6 22 1) 19 1
+  have hite12 : ∀ bA, 3 + 1 ≤ bA →
+      RunsTo (.ite (.bin .eq (.reg 23) (.reg 18)) (.assign 12 (.const 2)) (.assign 12 (.const 1)))
+        x α w rW s5 bA s6 (3 + 1) := by
+    intro bA hbA
+    by_cases htop : r = stageR k a i
+    · have hcc : evalExpr x α w rW s5 (.bin .eq (.reg 23) (.reg 18)) ≠ 0 := by
+        simp [evalExpr, evalBinOp, s5, s4, s3, s2, s1, h23, h18, htop]
+      simpa [s6, htop, evalExpr] using runsTo_ite_true_le (sT := .assign 12 (.const 2))
+        (sE := .assign 12 (.const 1)) hbA rfl hcc (fun b2 hb2 => runsTo_assign_val hb2 rfl rfl)
+    · have hcc : evalExpr x α w rW s5 (.bin .eq (.reg 23) (.reg 18)) = 0 := by
+        simp [evalExpr, evalBinOp, s5, s4, s3, s2, s1, h23, h18, htop]
+      simpa [s6, htop, evalExpr] using runsTo_ite_false_le (sT := .assign 12 (.const 2))
+        (sE := .assign 12 (.const 1)) hbA rfl hcc (fun b2 hb2 => runsTo_assign_val hb2 rfl rfl)
+  have htot : 1 + (1 + (1 + (1 + (1 + ((3 + 1) + (1 + 1)))))) ≤ b := by omega
+  have hrun : RunsTo stageScanMatchStmt x α w rW rg3 b rgF (1 + (1 + (1 + (1 + (1 + ((3 + 1) + (1 + 1))))))) := by
+    unfold stageScanMatchStmt
+    refine runsTo_seq_assign i htot rfl (by simp [evalExpr, h20]) (fun b1 hb1 =>
+      runsTo_seq_assign (stageR k a i) hb1 rfl (by simp [evalExpr, h18]) (fun b2 hb2 =>
+        runsTo_seq_assign r hb2 rfl (by simp [evalExpr, h23]) (fun b3 hb3 =>
+          runsTo_seq_assign (stageLevelBase k a i r) hb3 rfl (by simp [evalExpr, h24]) (fun b4 hb4 =>
+            runsTo_seq_assign (stageLevelWidth k a i r) hb4 rfl (by simp [evalExpr, h25]) (fun b5 hb5 =>
+              runsTo_seq_le hb5 (hite12 b5 (Nat.le_trans (Nat.le_add_right _ _) hb5)) (fun b6 hb6 =>
+                runsTo_seq_assign 1 hb6 rfl rfl (fun b7 hb7 => runsTo_assign_val hb7 rfl rfl)))))))
+  refine ⟨rgF, hrun.weaken (Nat.le_refl b) (by decide : 1 + (1 + (1 + (1 + (1 + ((3 + 1) + (1 + 1)))))) ≤ 12) hb,
+    by simp [rgF, s6, s5, s4, s3, s2, s1, h10],
+    by simp [rgF, s6, s5, s4, s3, s2, s1, h11],
+    by simp [rgF, s6, s5, s4, s3, s2, s1, h20], Or.inl ?_⟩
+  exact ⟨by simp [rgF, s6]; split <;> omega, by simp [rgF], by simp [rgF], r, by omega, hrle, hband,
+    by simp [rgF, s6, s5, s4, s3, s2, s1], by simp [rgF, s6, s5, s4, s3, s2],
+    by simp [rgF, s6, s5, s4, s3], by simp [rgF, s6, s5, s4], by simp [rgF, s6, s5],
+    by simp [rgF, s6]⟩
 
 /-- Step lemma for `stageScanInnerBody k a` preserving `StageInnerInv`. -/
 private theorem stageScanInnerBody_spec (k a N i r : Nat) (ha : 1 ≤ a)
@@ -1260,19 +1227,24 @@ private theorem stageScanInnerBody_spec (k a N i r : Nat) (ha : 1 ≤ a)
       ⟨h12, h19, h22, hrle, h18, h21, hprev⟩ |
       ⟨_, _, _, hreq, _, _⟩ |
       ⟨h12, h19, h22, hnone⟩
-  · -- Already found: `lvlStop = 1`, skip.
-    have hcnd : evalExpr x α w rW rg0 (.bin .eq (.reg 22) (.const 0)) = 0 := by
+  · have hcnd : evalExpr x α w rW rg0 (.bin .eq (.reg 22) (.const 0)) = 0 := by
       simp [evalExpr, evalBinOp, rg0, h22]
-    have hite : RunsTo (stageScanInnerBody k a) x α w rW rg0 b rg0 (12 * Nat.size N + 60) :=
-      (runsTo_ite_false hcnd (by simp [Expr.cost]; omega)
-        (runsTo_skip x α w rW rg0 (b - 3))).weaken (cost' := 12 * Nat.size N + 60)
-          (Nat.le_refl b) (by simp [Expr.cost]) (by omega)
+    have hite := (runsTo_ite_false_le (sT := .ite (.bin .lt (.reg 21) (.reg 11))
+        (.seq (powRegStmt (advBase k) 21 24 26)
+          (.seq (.assign 27 (.bin .sub (.reg 18) (.reg 23)))
+            (.seq (powRegStmt (advBase k) 27 25 26)
+              (.ite (.bin .mul (.bin .le (.reg 24) (.reg 10))
+                (.bin .lt (.reg 10) (.bin .add (.reg 24) (.reg 25))))
+                stageScanMatchStmt (stageScanAdvance k a)))))
+        (.seq (.assign 22 (.const 1)) (.assign 19 (.const 1))))
+      (Nat.le_trans (Nat.le_trans (by decide : 3 + 0 ≤ 60) (Nat.le_add_left 60 _)) hb) rfl hcnd
+      (fun b1 _ => runsTo_skip x α w rW rg0 b1)).weaken
+      (Nat.le_refl b) (Nat.le_trans (by decide : 3 + 0 ≤ 60) (Nat.le_add_left 60 _)) hb
     refine ⟨rg0, hite, h0_10, h0_11, h0_20, Or.inl ?_⟩
     exact ⟨by simp [rg0, h12], by simp [rg0, h19], by simp [rg0, h22],
       r', by omega, hr'le, hband, by simp [rg0, h13], by simp [rg0, h14], by simp [rg0, h15],
       by simp [rg0, h16], by simp [rg0, h17], by simp [rg0, h12eq]⟩
-  · -- Active (`lvlStop = 0`).
-    have hcnd0 : evalExpr x α w rW rg0 (.bin .eq (.reg 22) (.const 0)) ≠ 0 := by
+  · have hcnd0 : evalExpr x α w rW rg0 (.bin .eq (.reg 22) (.const 0)) ≠ 0 := by
       simp [evalExpr, evalBinOp, rg0, h22]
     have h0_12 : rg0 12 = 0 := by simp [rg0, h12]
     have h0_18 : rg0 18 = stageR k a i := by simp [rg0, h18]
@@ -1282,144 +1254,90 @@ private theorem stageScanInnerBody_spec (k a N i r : Nat) (ha : 1 ≤ a)
     by_cases hexp : stageLevelExp k a i r < Nat.size N
     · have hcnd1 : evalExpr x α w rW rg0 (.bin .lt (.reg 21) (.reg 11)) ≠ 0 := by
         simp [evalExpr, evalBinOp, h0_21, h0_11, hexp]
-      rcases powRegStmt_spec (advBase k) 21 24 26 (by decide) (by decide) (by decide)
-        x α w rW rg0 (b - 6) (by rw [h0_21]; omega) with
-        ⟨rg1, hpow1, h1_24, hfr1⟩
-      have h1_24' : rg1 24 = stageLevelBase k a i r := by rw [h1_24, h0_21]; rfl
-      have h1_18 : rg1 18 = stageR k a i := by rw [hfr1 18 (by decide) (by decide), h0_18]
-      have h1_23 : rg1 23 = r := by rw [hfr1 23 (by decide) (by decide), h0_23]
-      rcases hpow1 with ⟨_, b1, hle1, hex1, hrem1⟩
-      have hrem1' : b - 6 - (5 * Nat.size N + 2) ≤ b1 := by rw [h0_21] at hrem1; omega
-      rcases runsTo_assign 27 (.bin .sub (.reg 18) (.reg 23)) x α w rW rg1 b1
-        (by simp [Expr.cost]; omega) with ⟨_, b2, hle2, hex2, hrem2⟩
-      have hrem2' : b1 - 3 ≤ b2 := by simpa [Expr.cost] using hrem2
-      set rg2 := Function.update rg1 27 (stageR k a i - r)
-      have hev27 : evalExpr x α w rW rg1 (.bin .sub (.reg 18) (.reg 23)) = stageR k a i - r := by
-        simp [evalExpr, evalBinOp, h1_18, h1_23]
-      have hex2' : execStmt b1 (.assign 27 (.bin .sub (.reg 18) (.reg 23))) x α w rW rg1 =
-          some (rg2, ⟨b2, hle2⟩) := by simpa [rg2, hev27] using hex2
-      rcases powRegStmt_spec (advBase k) 27 25 26 (by decide) (by decide) (by decide)
-        x α w rW rg2 b2 (by simp [rg2]; omega) with
-        ⟨rg3, ⟨_, b3, hle3, hex3, hrem3⟩, h3_25, hfr3⟩
-      have hrem3' : b2 - (5 * Nat.size N + 2) ≤ b3 := by simp [rg2] at hrem3; omega
-      have h3_25' : rg3 25 = stageLevelWidth k a i r := by
-        rw [h3_25]; simp [rg2, stageLevelWidth]
-      have h3_eq : ∀ u, u ≠ 24 → u ≠ 25 → u ≠ 26 → u ≠ 27 → rg3 u = rg0 u := by
-        intro u h24 h25 h26 h27
-        rw [hfr3 u h25 h26]; simp [rg2, Function.update_of_ne h27, hfr1 u h24 h26]
-      have h3_24 : rg3 24 = stageLevelBase k a i r := by
-        rw [hfr3 24 (by decide) (by decide)]; simp [rg2, h1_24']
-      have h3_10 : rg3 10 = N := by rw [h3_eq 10 (by decide) (by decide) (by decide) (by decide), h0_10]
-      have h3_11 : rg3 11 = Nat.size N := by rw [h3_eq 11 (by decide) (by decide) (by decide) (by decide), h0_11]
-      have h3_12 : rg3 12 = 0 := by rw [h3_eq 12 (by decide) (by decide) (by decide) (by decide), h0_12]
-      have h3_18 : rg3 18 = stageR k a i := by rw [h3_eq 18 (by decide) (by decide) (by decide) (by decide), h0_18]
-      have h3_19 : rg3 19 = 0 := by rw [h3_eq 19 (by decide) (by decide) (by decide) (by decide), h0_19]
-      have h3_20 : rg3 20 = i := by rw [h3_eq 20 (by decide) (by decide) (by decide) (by decide), h0_20]
-      have h3_21 : rg3 21 = stageLevelExp k a i r := by
-        rw [h3_eq 21 (by decide) (by decide) (by decide) (by decide), h0_21]
-      have h3_22 : rg3 22 = 0 := by rw [h3_eq 22 (by decide) (by decide) (by decide) (by decide), h0_22]
-      have h3_23 : rg3 23 = r := by rw [h3_eq 23 (by decide) (by decide) (by decide) (by decide), h0_23]
-      by_cases hmatch : stageLevelBase k a i r ≤ N ∧ N < stageLevelBase k a i r + stageLevelWidth k a i r
-      · have hband : InStageBand k a i r N := ⟨hrle, hmatch.1, hmatch.2⟩
-        have hcndM : evalExpr x α w rW rg3
-            (.bin .mul (.bin .le (.reg 24) (.reg 10))
-              (.bin .lt (.reg 10) (.bin .add (.reg 24) (.reg 25)))) ≠ 0 := by
-          simp [evalExpr, evalBinOp, h3_24, h3_10, h3_25', hmatch.1, hmatch.2]
-        rcases stageScanMatchStmt_spec k a N i r x α w rW rg3 (b3 - 9)
-          h3_10 h3_11 h3_18 h3_20 h3_23 h3_24 h3_25' hrle hband (by omega) with
-          ⟨rgF, hrecRuns, hinvF⟩
-        have hiteM := runsTo_ite_true (sE := stageScanAdvance k a) hcndM
-          (by simp [Expr.cost]; omega) hrecRuns
-        rcases hiteM with ⟨_, b4, hle4, hex4, hrem4⟩
-        have hbodyRuns : RunsTo
-            (.seq (powRegStmt (advBase k) 21 24 26)
-              (.seq (.assign 27 (.bin .sub (.reg 18) (.reg 23)))
-                (.seq (powRegStmt (advBase k) 27 25 26)
-                  (.ite
-                    (.bin .mul
-                      (.bin .le (.reg 24) (.reg 10))
-                      (.bin .lt (.reg 10) (.bin .add (.reg 24) (.reg 25))))
-                    stageScanMatchStmt
-                    (stageScanAdvance k a)))))
-            x α w rW rg0 (b - 6) rgF (12 * Nat.size N + 54) := by
-          refine ⟨by omega, b4, by omega, ?_, by simp [Expr.cost] at hrem4; omega⟩
-          rw [execStmt, hex1]; dsimp only
-          rw [execStmt, hex2']; dsimp only
-          rw [execStmt, hex3]; dsimp only
-          rw [hex4]
-        have hite1 := runsTo_ite_true (sE := .seq (.assign 22 (.const 1)) (.assign 19 (.const 1)))
-          (budget := b - 3) (c := 12 * Nat.size N + 54) hcnd1 (by simp [Expr.cost]; omega)
-          (by simpa [Expr.cost, show b - 3 - 3 = b - 6 by omega] using hbodyRuns)
-        have hite0 := (runsTo_ite_true (sE := .skip) (budget := b) (c := 12 * Nat.size N + 57) hcnd0
-          (by simp [Expr.cost]; omega)
-          (by simpa [Expr.cost, show 3 + (12 * Nat.size N + 54) = 12 * Nat.size N + 57 by omega] using hite1)).weaken
-          (cost' := 12 * Nat.size N + 60) (Nat.le_refl b) (by simp [Expr.cost]; omega) (by omega)
-        exact ⟨rgF, hite0, hinvF⟩
-      · have hnot : ¬ InStageBand k a i r N := fun ⟨_, h1, h2⟩ => hmatch ⟨h1, h2⟩
-        have hcndM : evalExpr x α w rW rg3
-            (.bin .mul (.bin .le (.reg 24) (.reg 10))
-              (.bin .lt (.reg 10) (.bin .add (.reg 24) (.reg 25)))) = 0 := by
-          simp only [evalExpr, evalBinOp, h3_24, h3_10, h3_25']
-          by_cases h1 : stageLevelBase k a i r ≤ N
-          · have h2 : ¬ N < stageLevelBase k a i r + stageLevelWidth k a i r := fun h => hmatch ⟨h1, h⟩
-            simp [h1, h2]
-          · simp [h1]
-        rcases stageScanAdvance_spec k a N i r x α w rW rg3 (b3 - 9)
-          h3_10 h3_11 h3_12 h3_18 h3_19 h3_20 h3_21 h3_22 h3_23 hrle hnot hprev (by omega) with
-          ⟨rgF, hadvRuns, hinvF⟩
-        have hiteM := runsTo_ite_false (sT := stageScanMatchStmt) hcndM
-          (by simp [Expr.cost]; omega) hadvRuns
-        rcases hiteM with ⟨_, b4, hle4, hex4, hrem4⟩
-        have hbodyRuns : RunsTo
-            (.seq (powRegStmt (advBase k) 21 24 26)
-              (.seq (.assign 27 (.bin .sub (.reg 18) (.reg 23)))
-                (.seq (powRegStmt (advBase k) 27 25 26)
-                  (.ite
-                    (.bin .mul
-                      (.bin .le (.reg 24) (.reg 10))
-                      (.bin .lt (.reg 10) (.bin .add (.reg 24) (.reg 25))))
-                    stageScanMatchStmt
-                    (stageScanAdvance k a)))))
-            x α w rW rg0 (b - 6) rgF (12 * Nat.size N + 54) := by
-          refine ⟨by omega, b4, by omega, ?_, by simp [Expr.cost] at hrem4; omega⟩
-          rw [execStmt, hex1]; dsimp only
-          rw [execStmt, hex2']; dsimp only
-          rw [execStmt, hex3]; dsimp only
-          rw [hex4]
-        have hite1 := runsTo_ite_true (sE := .seq (.assign 22 (.const 1)) (.assign 19 (.const 1)))
-          (budget := b - 3) (c := 12 * Nat.size N + 54) hcnd1 (by simp [Expr.cost]; omega)
-          (by simpa [Expr.cost, show b - 3 - 3 = b - 6 by omega] using hbodyRuns)
-        have hite0 := (runsTo_ite_true (sE := .skip) (budget := b) (c := 12 * Nat.size N + 57) hcnd0
-          (by simp [Expr.cost]; omega)
-          (by simpa [Expr.cost, show 3 + (12 * Nat.size N + 54) = 12 * Nat.size N + 57 by omega] using hite1)).weaken
-          (cost' := 12 * Nat.size N + 60) (Nat.le_refl b) (by simp [Expr.cost]; omega) (by omega)
-        exact ⟨rgF, hite0, hinvF⟩
-    · -- `Nat.size N ≤ stageLevelExp k a i r`: abort scan (`lvlStop := 1; curStop := 1`).
-      have hcnd1 : evalExpr x α w rW rg0 (.bin .lt (.reg 21) (.reg 11)) = 0 := by
+      set cP1 := 5 * stageLevelExp k a i r + 2
+      set cP2 := 5 * (stageR k a i - r) + 2
+      have hcP1 : cP1 ≤ 5 * Nat.size N + 2 := by dsimp [cP1]; omega
+      have hcP2 : cP2 ≤ 5 * Nat.size N + 2 := by
+        have hdiff : stageR k a i - r ≤ Nat.size N := Nat.le_trans (Nat.sub_le _ _) (Nat.le_of_lt hRlt)
+        dsimp [cP2]; omega
+      have htot : 3 + (3 + (cP1 + (3 + (cP2 + (9 + 20))))) ≤ b := by clear hprev hrLt; omega
+      have hmain : ∃ rg', RunsTo (stageScanInnerBody k a) x α w rW rg0 b rg'
+          (3 + (3 + (cP1 + (3 + (cP2 + (9 + 20)))))) ∧ StageInnerInv k a N i (r + 1) rg' := by
+        unfold stageScanInnerBody
+        refine runsTo_ite_true_ex_le htot rfl hcnd0 (fun b1 hb1 =>
+          runsTo_ite_true_ex_le hb1 rfl hcnd1 (fun b2 hb2 => ?_))
+        rcases powRegStmt_spec (advBase k) 21 24 26 (by decide) (by decide) (by decide)
+          x α w rW rg0 b2 (Nat.le_trans (Nat.le_add_right _ _) (by simpa [h0_21] using hb2)) with
+          ⟨rg1, hpow1, h1_24, hfr1⟩
+        have h1_24' : rg1 24 = stageLevelBase k a i r := by rw [h1_24, h0_21]; rfl
+        have h1_18 : rg1 18 = stageR k a i := by rw [hfr1 18 (by decide) (by decide), h0_18]
+        have h1_23 : rg1 23 = r := by rw [hfr1 23 (by decide) (by decide), h0_23]
+        set rg2 := Function.update rg1 27 (stageR k a i - r)
+        have hev27 : evalExpr x α w rW rg1 (.bin .sub (.reg 18) (.reg 23)) = stageR k a i - r := by
+          simp [evalExpr, evalBinOp, h1_18, h1_23]
+        refine runsTo_seq_ex_le hb2 (by simpa [h0_21] using hpow1) (fun b3 hb3 =>
+          runsTo_seq_assign_ex (stageR k a i - r) hb3 rfl hev27 (fun b4 hb4 => ?_))
+        rcases powRegStmt_spec (advBase k) 27 25 26 (by decide) (by decide) (by decide)
+          x α w rW rg2 b4 (Nat.le_trans (Nat.le_add_right _ _) (by simp [rg2]; exact hb4)) with
+          ⟨rg3, hpow2, h3_25, hfr3⟩
+        have h3_25' : rg3 25 = stageLevelWidth k a i r := by rw [h3_25]; simp [rg2, stageLevelWidth]
+        have h3_24 : rg3 24 = stageLevelBase k a i r := by
+          rw [hfr3 24 (by decide) (by decide)]; simp [rg2, h1_24']
+        have h3_lt : ∀ u, u < 24 → rg3 u = rg0 u := fun u hu => by
+          rw [hfr3 u (by omega) (by omega)]
+          simp [rg2, Function.update_of_ne (show u ≠ 27 by omega),
+            hfr1 u (by omega) (by omega)]
+        have h3_10 := (h3_lt 10 (by decide)).trans h0_10
+        have h3_11 := (h3_lt 11 (by decide)).trans h0_11
+        have h3_12 := (h3_lt 12 (by decide)).trans h0_12
+        have h3_18 := (h3_lt 18 (by decide)).trans h0_18
+        have h3_19 := (h3_lt 19 (by decide)).trans h0_19
+        have h3_20 := (h3_lt 20 (by decide)).trans h0_20
+        have h3_21 := (h3_lt 21 (by decide)).trans h0_21
+        have h3_22 := (h3_lt 22 (by decide)).trans h0_22
+        have h3_23 := (h3_lt 23 (by decide)).trans h0_23
+        refine runsTo_seq_ex_le hb4 (by simpa [rg2] using hpow2) (fun b5 hb5 => ?_)
+        by_cases hmatch : stageLevelBase k a i r ≤ N ∧
+            N < stageLevelBase k a i r + stageLevelWidth k a i r
+        · have hcndM : evalExpr x α w rW rg3
+              (.bin .mul (.bin .le (.reg 24) (.reg 10))
+                (.bin .lt (.reg 10) (.bin .add (.reg 24) (.reg 25)))) ≠ 0 := by
+            simp [evalExpr, evalBinOp, h3_24, h3_10, h3_25', hmatch.1, hmatch.2]
+          refine runsTo_ite_true_ex_le hb5 rfl hcndM (fun b6 hb6 => ?_)
+          rcases stageScanMatchStmt_spec k a N i r x α w rW rg3 b6
+            h3_10 h3_11 h3_18 h3_20 h3_23 h3_24 h3_25' hrle ⟨hrle, hmatch.1, hmatch.2⟩
+            (Nat.le_trans (by decide : 12 ≤ 20) hb6) with ⟨rgF, hrun, hinvF⟩
+          exact ⟨rgF, hrun.weaken (Nat.le_refl b6) (by decide : 12 ≤ 20) hb6, hinvF⟩
+        · have hnot : ¬ InStageBand k a i r N := fun ⟨_, h1, h2⟩ => hmatch ⟨h1, h2⟩
+          have hcndM : evalExpr x α w rW rg3
+              (.bin .mul (.bin .le (.reg 24) (.reg 10))
+                (.bin .lt (.reg 10) (.bin .add (.reg 24) (.reg 25)))) = 0 := by
+            simp only [evalExpr, evalBinOp, h3_24, h3_10, h3_25']
+            by_cases h1 : stageLevelBase k a i r ≤ N
+            · simp [h1, show ¬ N < stageLevelBase k a i r + stageLevelWidth k a i r from
+                fun h => hmatch ⟨h1, h⟩]
+            · simp [h1]
+          exact runsTo_ite_false_ex_le hb5 rfl hcndM (fun b6 hb6 =>
+            stageScanAdvance_spec k a N i r x α w rW rg3 b6
+              h3_10 h3_11 h3_12 h3_18 h3_19 h3_20 h3_21 h3_22 h3_23 hrle hnot hprev hb6)
+      rcases hmain with ⟨rgF, hruns, hinvF⟩
+      exact ⟨rgF, hruns.weaken (Nat.le_refl b) (by clear hprev hrLt hinvF; omega) hb, hinvF⟩
+    · have hcnd1 : evalExpr x α w rW rg0 (.bin .lt (.reg 21) (.reg 11)) = 0 := by
         simp [evalExpr, evalBinOp, h0_21, h0_11, hexp]
-      have hseq := runsTo_seq (runsTo_assign_const 22 1 x α w rW rg0 (b - 6) (by omega))
-        (fun b2 hb2 _ => runsTo_assign_const 19 1 x α w rW _ b2 (by omega)) (by omega)
-      have hite1 := runsTo_ite_false
-        (sT := .seq (powRegStmt (advBase k) 21 24 26)
-          (.seq (.assign 27 (.bin .sub (.reg 18) (.reg 23)))
-            (.seq (powRegStmt (advBase k) 27 25 26)
-              (.ite
-                (.bin .mul
-                  (.bin .le (.reg 24) (.reg 10))
-                  (.bin .lt (.reg 10) (.bin .add (.reg 24) (.reg 25))))
-                stageScanMatchStmt
-                (stageScanAdvance k a)))))
-        (budget := b - 3) (c := 2) hcnd1 (by simp [Expr.cost]; omega)
-        (by simpa [Expr.cost, show b - 3 - 3 = b - 6 by omega] using hseq)
-      have hite0 := (runsTo_ite_true (sE := .skip) (budget := b) (c := 5) hcnd0
-        (by simp [Expr.cost]; omega) (by simpa [Expr.cost] using hite1)).weaken
-        (cost' := 12 * Nat.size N + 60) (Nat.le_refl b) (by simp [Expr.cost]) (by omega)
+      have hite : RunsTo (stageScanInnerBody k a) x α w rW rg0 b
+          (Function.update (Function.update rg0 22 1) 19 1) (3 + (3 + (1 + 1))) := by
+        unfold stageScanInnerBody
+        exact runsTo_ite_true_le (Nat.le_trans (Nat.le_trans (by decide : 8 ≤ 60) (Nat.le_add_left 60 _)) hb)
+          rfl hcnd0 (fun b1 hb1 => runsTo_ite_false_le hb1 rfl hcnd1
+            (fun b2 hb2 => runsTo_seq_assign 1 hb2 rfl rfl (fun b3 hb3 => runsTo_assign_val hb3 rfl rfl)))
+      have hite' := hite.weaken (Nat.le_refl b)
+        (Nat.le_trans (by decide : 3 + (3 + (1 + 1)) ≤ 60) (Nat.le_add_left 60 _)) hb
       have hNlt : N < stageLevelBase k a i r := by
         have hK := (advBase_bounds k).1
         calc N < 2 ^ Nat.size N := Nat.lt_size_self N
           _ ≤ 2 ^ stageLevelExp k a i r := Nat.pow_le_pow_right (by omega) (by omega)
           _ ≤ stageLevelBase k a i r := Nat.pow_le_pow_left hK _
-      refine ⟨Function.update (Function.update rg0 22 1) 19 1, hite0,
+      refine ⟨Function.update (Function.update rg0 22 1) 19 1, hite',
         by simp [h0_10], by simp [h0_11], by simp [h0_20], Or.inr (Or.inr (Or.inr ?_))⟩
       refine ⟨by simp [h0_12], by simp, by simp, ?_⟩
       intro i' r' hcase
@@ -1429,13 +1347,19 @@ private theorem stageScanInnerBody_spec (k a N i r : Nat) (ha : 1 ≤ a)
         · exact not_inStageBand_of_lt_base ha hrle hNlt i' r' (Or.inl ⟨rfl, by omega, hr'le⟩)
       · exact not_inStageBand_of_lt_base ha hrle hNlt i' r' (Or.inr hlti)
   · omega
-  · -- Already stopped with `found = 0`, `lvlStop = 1`: skip.
-    have hcnd : evalExpr x α w rW rg0 (.bin .eq (.reg 22) (.const 0)) = 0 := by
+  · have hcnd : evalExpr x α w rW rg0 (.bin .eq (.reg 22) (.const 0)) = 0 := by
       simp [evalExpr, evalBinOp, rg0, h22]
-    have hite : RunsTo (stageScanInnerBody k a) x α w rW rg0 b rg0 (12 * Nat.size N + 60) :=
-      (runsTo_ite_false hcnd (by simp [Expr.cost]; omega)
-        (runsTo_skip x α w rW rg0 (b - 3))).weaken (cost' := 12 * Nat.size N + 60)
-          (Nat.le_refl b) (by simp [Expr.cost]) (by omega)
+    have hite := (runsTo_ite_false_le (sT := .ite (.bin .lt (.reg 21) (.reg 11))
+        (.seq (powRegStmt (advBase k) 21 24 26)
+          (.seq (.assign 27 (.bin .sub (.reg 18) (.reg 23)))
+            (.seq (powRegStmt (advBase k) 27 25 26)
+              (.ite (.bin .mul (.bin .le (.reg 24) (.reg 10))
+                (.bin .lt (.reg 10) (.bin .add (.reg 24) (.reg 25))))
+                stageScanMatchStmt (stageScanAdvance k a)))))
+        (.seq (.assign 22 (.const 1)) (.assign 19 (.const 1))))
+      (Nat.le_trans (Nat.le_trans (by decide : 3 + 0 ≤ 60) (Nat.le_add_left 60 _)) hb) rfl hcnd
+      (fun b1 _ => runsTo_skip x α w rW rg0 b1)).weaken
+      (Nat.le_refl b) (Nat.le_trans (by decide : 3 + 0 ≤ 60) (Nat.le_add_left 60 _)) hb
     refine ⟨rg0, hite, h0_10, h0_11, h0_20, Or.inr (Or.inr (Or.inr ?_))⟩
     exact ⟨by simp [rg0, h12], by simp [rg0, h19], by simp [rg0, h22], hnone⟩
 
@@ -1454,187 +1378,187 @@ theorem stageScanStmt_spec (k a : Nat) (ha : 1 ≤ a) (x α w rW : Word) (regs :
       ((∀ i r, ¬ InStageBand k a i r x.length) → regs' 12 = 0) := by
   set N := x.length
   set szN := Nat.size N
-  have hb' : 20 + szN * (szN * (12 * szN + 61) + 21) ≤ budget := hb
-  rcases runsTo_assign 10 .lenX x α w rW regs budget (by simp [Expr.cost]; omega) with
-    ⟨_, b1, hle1, hex1, hrem1⟩
-  simp only [Expr.cost] at hrem1
   set rg1 := Function.update regs 10 N
-  have hex1' : execStmt budget (.assign 10 .lenX) x α w rW regs = some (rg1, ⟨b1, hle1⟩) := by
-    simpa [rg1, evalExpr, N] using hex1
-  rcases runsTo_assign 11 (.bitLen (.reg 10)) x α w rW rg1 b1 (by simp [Expr.cost]; omega) with
-    ⟨_, b2, hle2, hex2, hrem2⟩
-  simp only [Expr.cost] at hrem2
   set rg2 := Function.update rg1 11 szN
-  have hev11 : evalExpr x α w rW rg1 (.bitLen (.reg 10)) = szN := by simp [evalExpr, rg1, szN]
-  have hex2' : execStmt b1 (.assign 11 (.bitLen (.reg 10))) x α w rW rg1 = some (rg2, ⟨b2, hle2⟩) := by
-    simpa [rg2, hev11] using hex2
-  rcases runsTo_assign_const 12 0 x α w rW rg2 b2 (by omega) with
-    ⟨_, b3, hle3, hex3, hrem3⟩
   set rg3 := Function.update rg2 12 0
-  rcases runsTo_assign_const 18 (stageR k a 0) x α w rW rg3 b3 (by omega) with
-    ⟨_, b4, hle4, hex4, hrem4⟩
   set rg4 := Function.update rg3 18 (stageR k a 0)
-  rcases runsTo_assign_const 19 0 x α w rW rg4 b4 (by omega) with
-    ⟨_, b5, hle5, hex5, hrem5⟩
   set rg5 := Function.update rg4 19 0
+  have hev11 : evalExpr x α w rW rg1 (.bitLen (.reg 10)) = szN := by simp [evalExpr, rg1, szN]
   have hinit : StageOuterInv k a N 0 rg5 := by
     refine ⟨by simp [rg5, rg4, rg3, rg2, rg1], by simp [rg5, rg4, rg3, rg2, szN],
       Or.inr (Or.inl ⟨by simp [rg5, rg4, rg3], by simp [rg5], by simp [rg5, rg4],
         fun _ h => absurd h (Nat.not_lt_zero _)⟩)⟩
   have hbound5 : evalExpr x α w rW rg5 (.reg 11) = szN := by simp [evalExpr, rg5, rg4, rg3, rg2]
   set outerStep := szN * (12 * szN + 61) + 20
-  have hmulEq : szN * (outerStep + 1) = szN * (szN * (12 * szN + 61) + 21) := rfl
-  rcases runsTo_loop_inv (Inv := StageOuterInv k a N) (regs₀ := rg5) (bound := .reg 11) (idxReg := 20)
-    (body := .ite (.bin .eq (.reg 19) (.const 0))
-      (.ite (.bin .lt (.reg 18) (.reg 11))
-        (.seq (.assign 21 (.reg 18))
-          (.seq (.assign 22 (.const 0))
-            (.loop (.bin .add (.reg 18) (.const 1)) 23 (stageScanInnerBody k a))))
-        (.assign 19 (.const 1)))
-      .skip)
-    (x := x) (α := α) (w := w) (r := rW) (budget := b5) (stepCost := outerStep)
-    hinit
-    (by simp only [Expr.cost, hbound5, hmulEq]; omega)
-    (by
-      intro idx b' rg _ ⟨h10, h11, hcases⟩ hb' _
-      set rgI := Function.update rg 20 idx
-      have hi10 : rgI 10 = N := by simp [rgI, h10]
-      have hi11 : rgI 11 = szN := by simp [rgI, h11, szN]
-      rcases hcases with ⟨h12, h19, i', hi'lt, r', hr'le, hband, h13, h14, h15, h16, h17, h12eq⟩ |
-          ⟨h12, h19, h18, hprev⟩ | ⟨h12, h19, hnone⟩
-      · have hcnd : evalExpr x α w rW rgI (.bin .eq (.reg 19) (.const 0)) = 0 := by
-          simp [evalExpr, evalBinOp, rgI, h19]
-        have hite := (runsTo_ite_false
-          (sT := .ite (.bin .lt (.reg 18) (.reg 11))
-            (.seq (.assign 21 (.reg 18))
-              (.seq (.assign 22 (.const 0))
-                (.loop (.bin .add (.reg 18) (.const 1)) 23 (stageScanInnerBody k a))))
-            (.assign 19 (.const 1)))
-          hcnd (by simp [Expr.cost]; omega)
-          (runsTo_skip x α w rW rgI (b' - 3))).weaken (cost' := outerStep) (Nat.le_refl b')
-            (by simp [Expr.cost, outerStep]) (by omega)
-        refine ⟨rgI, hite, hi10, hi11, Or.inl ?_⟩
-        exact ⟨by simp [rgI, h12], by simp [rgI, h19], i', by omega, r', hr'le, hband,
-          by simp [rgI, h13], by simp [rgI, h14], by simp [rgI, h15],
-          by simp [rgI, h16], by simp [rgI, h17], by simp [rgI, h12eq]⟩
-      · have hcnd0 : evalExpr x α w rW rgI (.bin .eq (.reg 19) (.const 0)) ≠ 0 := by
-          simp [evalExpr, evalBinOp, rgI, h19]
-        have hi18 : rgI 18 = stageR k a idx := by simp [rgI, h18]
-        by_cases hRlt : stageR k a idx < szN
-        · have hcnd1 : evalExpr x α w rW rgI (.bin .lt (.reg 18) (.reg 11)) ≠ 0 := by
-            simp [evalExpr, evalBinOp, hi18, hi11, hRlt]
-          rcases runsTo_assign 21 (.reg 18) x α w rW rgI (b' - 6) (by simp [Expr.cost]; omega) with
-            ⟨_, c1, hc1, hx1, hr1⟩
-          simp only [Expr.cost] at hr1
-          set s1 := Function.update rgI 21 (stageR k a idx)
-          have hx1' : execStmt (b' - 6) (.assign 21 (.reg 18)) x α w rW rgI = some (s1, ⟨c1, hc1⟩) := by
-            simpa [s1, evalExpr, hi18] using hx1
-          rcases runsTo_assign_const 22 0 x α w rW s1 c1 (by omega) with
-            ⟨_, c2, hc2, hx2, hr2⟩
-          set s2 := Function.update s1 22 0
-          have hinitIn : StageInnerInv k a N idx 0 s2 := by
-            refine ⟨by simp [s2, s1, hi10], by simp [s2, s1, hi11, szN], by simp [s2, s1, rgI],
-              Or.inr (Or.inl ⟨by simp [s2, s1, rgI, h12], by simp [s2, s1, rgI, h19], by simp [s2],
-                Nat.zero_le _, by simp [s2, s1, hi18],
-                by simp [s2, s1, stageLevelExp], fun _ h => absurd h (Nat.not_lt_zero _)⟩)⟩
-          have hbdIn : evalExpr x α w rW s2 (.bin .add (.reg 18) (.const 1)) = stageR k a idx + 1 := by
-            simp [evalExpr, evalBinOp, s2, s1, hi18]
-          have hmulIn : (stageR k a idx + 1) * (12 * szN + 60 + 1) ≤ szN * (12 * szN + 61) :=
-            Nat.mul_le_mul_right _ (by omega)
-          rcases runsTo_loop_inv (Inv := StageInnerInv k a N idx) (regs₀ := s2)
-            (bound := .bin .add (.reg 18) (.const 1)) (idxReg := 23)
-            (body := stageScanInnerBody k a) (x := x) (α := α) (w := w) (r := rW)
-            (budget := c2) (stepCost := 12 * szN + 60)
-            hinitIn
-            (by simp only [Expr.cost, hbdIn]; omega)
-            (fun r' b'' rg'' hr' hinv'' hb'' _ =>
-              stageScanInnerBody_spec k a N idx r' ha x α w rW rg'' b''
-                (by rwa [hbdIn] at hr') hRlt hinv'' hb'') with
-            ⟨rgF, ⟨_, c3, hc3, hx3, hr3⟩, hinvF⟩
-          rw [hbdIn] at hinvF
-          have hseqRuns : RunsTo
-              (.seq (.assign 21 (.reg 18))
-                (.seq (.assign 22 (.const 0))
-                  (.loop (.bin .add (.reg 18) (.const 1)) 23 (stageScanInnerBody k a))))
-              x α w rW rgI (b' - 6) rgF (outerStep - 6) := by
-            refine ⟨by omega, c3, by omega, ?_, ?_⟩
-            · rw [execStmt, hx1']; dsimp only; rw [execStmt, hx2]; dsimp only; rw [hx3]
-            · simp only [Expr.cost, hbdIn] at hr3; omega
-          have hite1 := runsTo_ite_true (sE := .assign 19 (.const 1)) (budget := b' - 3)
-            (c := outerStep - 6) hcnd1 (by simp [Expr.cost, outerStep]; omega)
-            (by simpa [Expr.cost, show b' - 3 - 3 = b' - 6 by omega] using hseqRuns)
-          have hite0 := (runsTo_ite_true (sE := .skip) (budget := b') (c := outerStep - 3) hcnd0
-            (by simp [Expr.cost, outerStep]; omega)
-            (by simpa [Expr.cost, show 3 + (outerStep - 6) = outerStep - 3 by omega] using hite1)).weaken
-            (cost' := outerStep) (Nat.le_refl b') (by simp [Expr.cost, outerStep]; omega) (by omega)
-          rcases hinvF with ⟨f10, f11, _, fcases⟩
-          refine ⟨rgF, hite0, f10, f11, ?_⟩
-          rcases fcases with ⟨f12, f19, _, r', _, hr'le, hband, f13, f14, f15, f16, f17, f12eq⟩ |
-              ⟨_, _, _, hleAbs, _, _, _⟩ | ⟨f12, f19, _, _, f18, fnoneIdx⟩ | ⟨f12, f19, _, fnoneGe⟩
-          · exact Or.inl ⟨f12, f19, idx, by omega, r', hr'le, hband, f13, f14, f15, f16, f17, f12eq⟩
-          · omega
-          · refine Or.inr (Or.inl ⟨f12, f19, f18, fun i' hi' r' hbd => ?_⟩)
-            rcases Nat.lt_succ_iff_lt_or_eq.mp hi' with hlt | rfl
-            · exact hprev i' hlt r' hbd
-            · exact fnoneIdx r' hbd.1 hbd
-          · refine Or.inr (Or.inr ⟨f12, f19, fun i' r' hbd => ?_⟩)
+  have hmulEq : outerStep + 1 = szN * (12 * szN + 61) + 21 := rfl
+  have htot : 1 + (2 + (1 + (1 + (1 + (1 + szN * (outerStep + 1)))))) ≤ budget := by
+    have hb0 : 20 + szN * (szN * (12 * szN + 61) + 21) ≤ budget := hb
+    rw [← hmulEq] at hb0; clear hinit; omega
+  have hmain : ∃ regs' : Nat → Nat,
+      RunsTo (stageScanStmt k a) x α w rW regs budget regs'
+        (1 + (2 + (1 + (1 + (1 + (1 + szN * (outerStep + 1))))))) ∧
+      StageOuterInv k a N szN regs' := by
+    unfold stageScanStmt
+    refine runsTo_seq_assign_ex N htot rfl (by simp [evalExpr, N]) (fun b1 hb1 =>
+      runsTo_seq_assign_ex szN hb1 rfl hev11 (fun b2 hb2 =>
+        runsTo_seq_assign_ex 0 hb2 rfl rfl (fun b3 hb3 =>
+          runsTo_seq_assign_ex (stageR k a 0) hb3 rfl rfl (fun b4 hb4 =>
+            runsTo_seq_assign_ex 0 hb4 rfl rfl (fun b5 hb5 => ?_)))))
+    rcases runsTo_loop_inv (Inv := StageOuterInv k a N) (regs₀ := rg5) (bound := .reg 11) (idxReg := 20)
+      (body := .ite (.bin .eq (.reg 19) (.const 0))
+        (.ite (.bin .lt (.reg 18) (.reg 11))
+          (.seq (.assign 21 (.reg 18))
+            (.seq (.assign 22 (.const 0))
+              (.loop (.bin .add (.reg 18) (.const 1)) 23 (stageScanInnerBody k a))))
+          (.assign 19 (.const 1)))
+        .skip)
+      (x := x) (α := α) (w := w) (r := rW) (budget := b5) (stepCost := outerStep)
+      hinit (by simp only [Expr.cost, hbound5]; exact hb5)
+      (by
+        intro idx b' rg _ ⟨h10, h11, hcases⟩ hb' _
+        set rgI := Function.update rg 20 idx
+        have hi10 : rgI 10 = N := by simp [rgI, h10]
+        have hi11 : rgI 11 = szN := by simp [rgI, h11, szN]
+        have h20ge : 20 ≤ outerStep := Nat.le_add_left 20 _
+        rcases hcases with ⟨h12, h19, i', hi'lt, r', hr'le, hband, h13, h14, h15, h16, h17, h12eq⟩ |
+            ⟨h12, h19, h18, hprev⟩ | ⟨h12, h19, hnone⟩
+        · have hcnd : evalExpr x α w rW rgI (.bin .eq (.reg 19) (.const 0)) = 0 := by
+            simp [evalExpr, evalBinOp, rgI, h19]
+          have hite : RunsTo
+              (.ite (.bin .eq (.reg 19) (.const 0))
+                (.ite (.bin .lt (.reg 18) (.reg 11))
+                  (.seq (.assign 21 (.reg 18))
+                    (.seq (.assign 22 (.const 0))
+                      (.loop (.bin .add (.reg 18) (.const 1)) 23 (stageScanInnerBody k a))))
+                  (.assign 19 (.const 1)))
+                .skip)
+              x α w rW rgI b' rgI outerStep :=
+            (runsTo_ite_false_le
+              (Nat.le_trans (Nat.le_trans (by decide : 3 + 0 ≤ 20) h20ge) hb') rfl hcnd
+              (fun b6 _ => runsTo_skip x α w rW rgI b6)).weaken
+              (Nat.le_refl b') (Nat.le_trans (by decide : 3 + 0 ≤ 20) h20ge) hb'
+          refine ⟨rgI, hite, hi10, hi11, Or.inl ?_⟩
+          exact ⟨by simp [rgI, h12], by simp [rgI, h19], i', by omega, r', hr'le, hband,
+            by simp [rgI, h13], by simp [rgI, h14], by simp [rgI, h15],
+            by simp [rgI, h16], by simp [rgI, h17], by simp [rgI, h12eq]⟩
+        · have hcnd0 : evalExpr x α w rW rgI (.bin .eq (.reg 19) (.const 0)) ≠ 0 := by
+            simp [evalExpr, evalBinOp, rgI, h19]
+          have hi18 : rgI 18 = stageR k a idx := by simp [rgI, h18]
+          by_cases hRlt : stageR k a idx < szN
+          · have hcnd1 : evalExpr x α w rW rgI (.bin .lt (.reg 18) (.reg 11)) ≠ 0 := by
+              simp [evalExpr, evalBinOp, hi18, hi11, hRlt]
+            set s1 := Function.update rgI 21 (stageR k a idx)
+            set s2 := Function.update s1 22 0
+            have hinitIn : StageInnerInv k a N idx 0 s2 := by
+              refine ⟨by simp [s2, s1, hi10], by simp [s2, s1, hi11, szN], by simp [s2, s1, rgI],
+                Or.inr (Or.inl ⟨by simp [s2, s1, rgI, h12], by simp [s2, s1, rgI, h19], by simp [s2],
+                  Nat.zero_le _, by simp [s2, s1, hi18],
+                  by simp [s2, s1, stageLevelExp], fun _ h => absurd h (Nat.not_lt_zero _)⟩)⟩
+            have hbdIn : evalExpr x α w rW s2 (.bin .add (.reg 18) (.const 1)) = stageR k a idx + 1 := by
+              simp [evalExpr, evalBinOp, s2, s1, hi18]
+            have hmulIn : (stageR k a idx + 1) * (12 * szN + 61) ≤ szN * (12 * szN + 61) :=
+              Nat.mul_le_mul_right _ hRlt
+            have hstepTot : 3 + (3 + (1 + (1 + (3 + (stageR k a idx + 1) * (12 * szN + 61))))) ≤ b' := by
+              dsimp [outerStep] at hb'; clear hprev hinit hbound5 hinitIn hbdIn; omega
+            have hinner : ∃ rgF, RunsTo
+                (.ite (.bin .eq (.reg 19) (.const 0))
+                  (.ite (.bin .lt (.reg 18) (.reg 11))
+                    (.seq (.assign 21 (.reg 18))
+                      (.seq (.assign 22 (.const 0))
+                        (.loop (.bin .add (.reg 18) (.const 1)) 23 (stageScanInnerBody k a))))
+                    (.assign 19 (.const 1)))
+                  .skip)
+                x α w rW rgI b' rgF
+                (3 + (3 + (1 + (1 + (3 + (stageR k a idx + 1) * (12 * szN + 61)))))) ∧
+                StageInnerInv k a N idx (stageR k a idx + 1) rgF := by
+              refine runsTo_ite_true_ex_le hstepTot rfl hcnd0 (fun b6 hb6 =>
+                runsTo_ite_true_ex_le hb6 rfl hcnd1 (fun b7 hb7 =>
+                  runsTo_seq_assign_ex (stageR k a idx) hb7 rfl (by simp [evalExpr, hi18]) (fun b8 hb8 =>
+                    runsTo_seq_assign_ex 0 hb8 rfl rfl (fun b9 hb9 => ?_))))
+              rcases runsTo_loop_inv (Inv := StageInnerInv k a N idx) (regs₀ := s2)
+                (bound := .bin .add (.reg 18) (.const 1)) (idxReg := 23)
+                (body := stageScanInnerBody k a) (x := x) (α := α) (w := w) (r := rW)
+                (budget := b9) (stepCost := 12 * szN + 60)
+                hinitIn (by simp only [Expr.cost, hbdIn]; exact hb9)
+                (fun r' b'' rg'' hr' hinv'' hb'' _ =>
+                  stageScanInnerBody_spec k a N idx r' ha x α w rW rg'' b''
+                    (by rwa [hbdIn] at hr') hRlt hinv'' hb'') with
+                ⟨rgF, hloopIn, hinvF⟩
+              exact ⟨rgF, by simpa [Expr.cost, hbdIn] using hloopIn, by rwa [hbdIn] at hinvF⟩
+            rcases hinner with ⟨rgF, hrunsIn, ⟨f10, f11, _, fcases⟩⟩
+            have hite0 := hrunsIn.weaken (Nat.le_refl b')
+              (by dsimp [outerStep]; clear hprev hinit hbound5 hinitIn hbdIn hrunsIn fcases; omega) hb'
+            refine ⟨rgF, hite0, f10, f11, ?_⟩
+            rcases fcases with ⟨f12, f19, _, r', _, hr'le, hband, f13, f14, f15, f16, f17, f12eq⟩ |
+                ⟨_, _, _, hleAbs, _, _, _⟩ | ⟨f12, f19, _, _, f18, fnoneIdx⟩ | ⟨f12, f19, _, fnoneGe⟩
+            · exact Or.inl ⟨f12, f19, idx, by omega, r', hr'le, hband, f13, f14, f15, f16, f17, f12eq⟩
+            · omega
+            · refine Or.inr (Or.inl ⟨f12, f19, f18, fun i' hi' r' hbd => ?_⟩)
+              rcases Nat.lt_succ_iff_lt_or_eq.mp hi' with hlt | rfl
+              · exact hprev i' hlt r' hbd
+              · exact fnoneIdx r' hbd.1 hbd
+            · refine Or.inr (Or.inr ⟨f12, f19, fun i' r' hbd => ?_⟩)
+              by_cases hlt : i' < idx
+              · exact hprev i' hlt r' hbd
+              · by_cases heq : i' = idx
+                · subst heq; exact fnoneGe i' r' (Or.inl ⟨rfl, hbd.1⟩) hbd
+                · exact fnoneGe i' r' (Or.inr (by omega)) hbd
+          · have hcnd1 : evalExpr x α w rW rgI (.bin .lt (.reg 18) (.reg 11)) = 0 := by
+              simp [evalExpr, evalBinOp, hi18, hi11, hRlt]
+            have hite0 : RunsTo
+                (.ite (.bin .eq (.reg 19) (.const 0))
+                  (.ite (.bin .lt (.reg 18) (.reg 11))
+                    (.seq (.assign 21 (.reg 18))
+                      (.seq (.assign 22 (.const 0))
+                        (.loop (.bin .add (.reg 18) (.const 1)) 23 (stageScanInnerBody k a))))
+                    (.assign 19 (.const 1)))
+                  .skip)
+                x α w rW rgI b' (Function.update rgI 19 1) outerStep :=
+              (runsTo_ite_true_le
+                (Nat.le_trans (Nat.le_trans (by decide : 3 + (3 + 1) ≤ 20) h20ge) hb') rfl hcnd0 (fun b6 hb6 =>
+                  runsTo_ite_false_le hb6 rfl hcnd1
+                    (fun b7 hb7 => runsTo_assign_val hb7 rfl rfl))).weaken
+                (Nat.le_refl b') (Nat.le_trans (by decide : 3 + (3 + 1) ≤ 20) h20ge) hb'
+            have hNlt : N < stageLevelBase k a idx 0 := by
+              have hK := (advBase_bounds k).1
+              calc N < 2 ^ szN := Nat.lt_size_self N
+                _ ≤ 2 ^ stageR k a idx := Nat.pow_le_pow_right (by omega) (by omega)
+                _ ≤ (advBase k) ^ stageR k a idx := Nat.pow_le_pow_left hK _
+                _ = stageLevelBase k a idx 0 := by simp [stageLevelBase, stageLevelExp]
+            refine ⟨Function.update rgI 19 1, hite0, by simp [hi10], by simp [hi11, szN], Or.inr (Or.inr ?_)⟩
+            refine ⟨by simp [rgI, h12], by simp, fun i' r' hbd => ?_⟩
             by_cases hlt : i' < idx
             · exact hprev i' hlt r' hbd
             · by_cases heq : i' = idx
-              · subst heq; exact fnoneGe i' r' (Or.inl ⟨rfl, hbd.1⟩) hbd
-              · exact fnoneGe i' r' (Or.inr (by omega)) hbd
-        · have hcnd1 : evalExpr x α w rW rgI (.bin .lt (.reg 18) (.reg 11)) = 0 := by
-            simp [evalExpr, evalBinOp, hi18, hi11, hRlt]
-          have hite1 := runsTo_ite_false
-            (sT := .seq (.assign 21 (.reg 18))
-              (.seq (.assign 22 (.const 0))
-                (.loop (.bin .add (.reg 18) (.const 1)) 23 (stageScanInnerBody k a))))
-            (budget := b' - 3) (c := 1) hcnd1 (by simp [Expr.cost]; omega)
-            (by simpa [Expr.cost, show b' - 3 - 3 = b' - 6 by omega] using
-              runsTo_assign_const 19 1 x α w rW rgI (b' - 6) (by omega))
-          have hite0 := (runsTo_ite_true (sE := .skip) (budget := b') (c := 4) hcnd0
-            (by simp [Expr.cost]; omega)
-            (by simpa [Expr.cost] using hite1)).weaken
-            (cost' := outerStep) (Nat.le_refl b') (by simp [Expr.cost, outerStep]) (by omega)
-          have hNlt : N < stageLevelBase k a idx 0 := by
-            have hK := (advBase_bounds k).1
-            calc N < 2 ^ szN := Nat.lt_size_self N
-              _ ≤ 2 ^ stageR k a idx := Nat.pow_le_pow_right (by omega) (by omega)
-              _ ≤ (advBase k) ^ stageR k a idx := Nat.pow_le_pow_left hK _
-              _ = stageLevelBase k a idx 0 := by simp [stageLevelBase, stageLevelExp]
-          refine ⟨Function.update rgI 19 1, hite0, by simp [hi10], by simp [hi11, szN], Or.inr (Or.inr ?_)⟩
-          refine ⟨by simp [rgI, h12], by simp, fun i' r' hbd => ?_⟩
-          by_cases hlt : i' < idx
-          · exact hprev i' hlt r' hbd
-          · by_cases heq : i' = idx
-            · subst heq
-              exact not_inStageBand_of_lt_base ha (Nat.zero_le _) hNlt i' r'
-                (Or.inl ⟨rfl, Nat.zero_le _, hbd.1⟩) hbd
-            · exact not_inStageBand_of_lt_base ha (Nat.zero_le _) hNlt i' r'
-                (Or.inr (by omega)) hbd
-      · have hcnd : evalExpr x α w rW rgI (.bin .eq (.reg 19) (.const 0)) = 0 := by
-          simp [evalExpr, evalBinOp, rgI, h19]
-        have hite := (runsTo_ite_false
-          (sT := .ite (.bin .lt (.reg 18) (.reg 11))
-            (.seq (.assign 21 (.reg 18))
-              (.seq (.assign 22 (.const 0))
-                (.loop (.bin .add (.reg 18) (.const 1)) 23 (stageScanInnerBody k a))))
-            (.assign 19 (.const 1)))
-          hcnd (by simp [Expr.cost]; omega)
-          (runsTo_skip x α w rW rgI (b' - 3))).weaken (cost' := outerStep) (Nat.le_refl b')
-            (by simp [Expr.cost, outerStep]) (by omega)
-        exact ⟨rgI, hite, hi10, hi11, Or.inr (Or.inr ⟨by simp [rgI, h12], by simp [rgI, h19], hnone⟩)⟩) with
-    ⟨regsF, ⟨_, bF, hleF, hexF, hremF⟩, hF10, hF11, hFcases⟩
-  rw [hbound5] at hFcases
-  refine ⟨regsF, ⟨hb, bF, by omega, ?_, ?_⟩, hF10, hF11, ?_, ?_⟩
-  · unfold stageScanStmt
-    rw [execStmt, hex1']; dsimp only; rw [execStmt, hex2']; dsimp only
-    rw [execStmt, hex3]; dsimp only; rw [execStmt, hex4]; dsimp only
-    rw [execStmt, hex5]; dsimp only; rw [hexF]
-  · clear hFcases hF10 hF11
-    simp only [Expr.cost, hbound5, hmulEq] at hremF
-    change budget - (20 + szN * (szN * (12 * szN + 61) + 21)) ≤ bF
-    omega
+              · subst heq
+                exact not_inStageBand_of_lt_base ha (Nat.zero_le _) hNlt i' r'
+                  (Or.inl ⟨rfl, Nat.zero_le _, hbd.1⟩) hbd
+              · exact not_inStageBand_of_lt_base ha (Nat.zero_le _) hNlt i' r'
+                  (Or.inr (by omega)) hbd
+        · have hcnd : evalExpr x α w rW rgI (.bin .eq (.reg 19) (.const 0)) = 0 := by
+            simp [evalExpr, evalBinOp, rgI, h19]
+          have hite : RunsTo
+              (.ite (.bin .eq (.reg 19) (.const 0))
+                (.ite (.bin .lt (.reg 18) (.reg 11))
+                  (.seq (.assign 21 (.reg 18))
+                    (.seq (.assign 22 (.const 0))
+                      (.loop (.bin .add (.reg 18) (.const 1)) 23 (stageScanInnerBody k a))))
+                  (.assign 19 (.const 1)))
+                .skip)
+              x α w rW rgI b' rgI outerStep :=
+            (runsTo_ite_false_le
+              (Nat.le_trans (Nat.le_trans (by decide : 3 + 0 ≤ 20) h20ge) hb') rfl hcnd
+              (fun b6 _ => runsTo_skip x α w rW rgI b6)).weaken
+              (Nat.le_refl b') (Nat.le_trans (by decide : 3 + 0 ≤ 20) h20ge) hb'
+          exact ⟨rgI, hite, hi10, hi11, Or.inr (Or.inr ⟨by simp [rgI, h12], by simp [rgI, h19], hnone⟩)⟩) with
+      ⟨regsF, hloop, hF10, hF11, hFcases⟩
+    exact ⟨regsF, by simpa [Expr.cost, hbound5, rg5, rg4, rg3, rg2, rg1, evalExpr] using hloop,
+      hF10, hF11, by rwa [hbound5] at hFcases⟩
+  rcases hmain with ⟨regsF, hruns, hF10, hF11, hFcases⟩
+  refine ⟨regsF, hruns.weaken (Nat.le_refl budget)
+    (by change _ ≤ 20 + szN * (szN * (12 * szN + 61) + 21); rw [← hmulEq]
+        clear hFcases hF10 hF11 hinit; omega) hb,
+    hF10, hF11, ?_, ?_⟩
   · intro i r hband
     rcases hFcases with ⟨_, _, i', _, r', _, hband', h13, h14, h15, h16, h17, h12eq⟩ |
         ⟨_, _, _, hprev⟩ | ⟨_, _, hnone⟩
@@ -1730,6 +1654,7 @@ def diagConst (k a : Nat) : Nat :=
 def diagTime (k a N : Nat) : Nat :=
   diagConst k a * (N + 1) ^ (treeTargetExp k a) + diagConst k a
 
+
 /-- Arithmetic domination: at any non-top level `(i, r)` (`r < R_i`), the parent time budget
 `tParent` and total simulation cost fit comfortably inside `diagTime k a N`. -/
 theorem diagSim_budget_le (k a i r N : Nat) (ha : 1 ≤ a) (hband : InStageBand k a i r N)
@@ -1774,55 +1699,33 @@ theorem diagSim_budget_le (k a i r N : Nat) (ha : 1 ≤ a) (hband : InStageBand 
       (j := j) (aCode := (N - stageLevelBase k a i r) % K) ha hrLt hjLt
     rwa [← hN_eq] at hsp
   have hpar1 : parentLen + 1 ≤ (N + 1) ^ d := by
-    have hNd : N ^ d + 1 ≤ (N + 1) ^ d := by
-      have hge1 : 1 ≤ d := by omega
-      have hstep : ∀ m, 1 ≤ m → N ^ m + 1 ≤ (N + 1) ^ m := by
-        intro m hm
-        induction m with
-        | zero => omega
-        | succ m ih =>
-            cases m with
-            | zero => simp
-            | succ m' =>
-                have ih' : N ^ (m' + 1) + 1 ≤ (N + 1) ^ (m' + 1) := ih (by omega)
-                change N ^ (m' + 1 + 1) + 1 ≤ (N + 1) ^ (m' + 1 + 1)
-                have hL : N ^ (m' + 1 + 1) = N ^ (m' + 1) * N := pow_succ N (m' + 1)
-                have hR : (N + 1) ^ (m' + 1 + 1) = (N + 1) ^ (m' + 1) * (N + 1) :=
-                  pow_succ (N + 1) (m' + 1)
-                have hmul := Nat.mul_le_mul_right (N + 1) ih'
-                have hexp : (N ^ (m' + 1) + 1) * (N + 1) = N ^ (m' + 1) * N + N ^ (m' + 1) + N + 1 := by ring
-                omega
-      exact hstep d hge1
-    omega
+    have hNd : N ^ d + 1 ≤ (N + 1) ^ d := Nat.pow_lt_pow_left (Nat.lt_succ_self N) (by omega)
+    exact Nat.le_trans (Nat.add_le_add_right hparLe 1) hNd
   have hparPow : (parentLen + 1) ^ a ≤ (N + 1) ^ (a * d) := by
     calc (parentLen + 1) ^ a ≤ ((N + 1) ^ d) ^ a := Nat.pow_le_pow_left hpar1 a
       _ = (N + 1) ^ (d * a) := by rw [← pow_mul]
       _ = (N + 1) ^ (a * d) := by rw [Nat.mul_comm]
-  have hcLe : (triUnpair i).2 ≤ szN := Nat.le_trans (triUnpair_le i).2 (Nat.le_of_lt hilt)
+  have hcLt : (triUnpair i).2 < szN := Nat.lt_of_le_of_lt (triUnpair_le i).2 hilt
+  have hcLe : (triUnpair i).2 ≤ szN := Nat.le_of_lt hcLt
   have hpSz : Nat.size pCode ≤ szN :=
     Nat.le_trans (Nat.size_le.mpr Nat.lt_two_pow_self) (Nat.le_trans (triUnpair_le i).1 (Nat.le_of_lt hilt))
   have hpowPos : 1 ≤ (N + 1) ^ (a * d) := Nat.one_le_pow _ _ (by omega)
   have ht1 : tParent + 1 ≤ 2 * (szN + 1) * (N + 1) ^ (a * d) := by
     have h1 : ((triUnpair i).2 + 1) * (parentLen + 1) ^ a ≤ (szN + 1) * (N + 1) ^ (a * d) :=
-      Nat.mul_le_mul (by omega) hparPow
-    have h2 : (triUnpair i).2 + 2 ≤ (szN + 1) * (N + 1) ^ (a * d) := by
-      have : (szN + 1) ≤ (szN + 1) * (N + 1) ^ (a * d) := Nat.le_mul_of_pos_right _ hpowPos
-      have hpos : (triUnpair i).2 + 1 ≤ szN := by
-        have := (triUnpair_le i).2; omega
-      omega
-    have hsum : (szN + 1) * (N + 1) ^ (a * d) + (szN + 1) * (N + 1) ^ (a * d) =
-        2 * (szN + 1) * (N + 1) ^ (a * d) := by ring
-    change ((triUnpair i).2 + 1) * (parentLen + 1) ^ a + ((triUnpair i).2 + 1) + 1 ≤
-      2 * (szN + 1) * (N + 1) ^ (a * d)
-    omega
+      Nat.mul_le_mul (Nat.succ_le_succ hcLe) hparPow
+    have h2 : (triUnpair i).2 + 2 ≤ (szN + 1) * (N + 1) ^ (a * d) :=
+      Nat.le_trans (Nat.succ_le_succ hcLt) (Nat.le_mul_of_pos_right (szN + 1) hpowPos)
+    calc tParent + 1 = ((triUnpair i).2 + 1) * (parentLen + 1) ^ a + ((triUnpair i).2 + 2) := by
+          unfold tParent stageTime; rw [Nat.add_assoc]
+      _ ≤ (szN + 1) * (N + 1) ^ (a * d) + (szN + 1) * (N + 1) ^ (a * d) := Nat.add_le_add h1 h2
+      _ = 2 * (szN + 1) * (N + 1) ^ (a * d) := by ring
   have hsimLe : simStepBound pCode tParent ≤ 512 * (N + 1) ^ (treeTargetExp k a) + 4 := by
     unfold simStepBound
     have hmul : 4 * (Nat.size pCode + 1) * (tParent + 1) ≤
         8 * (szN + 1) ^ 2 * (N + 1) ^ (a * d) := by
-      have h1 : Nat.size pCode + 1 ≤ szN + 1 := by omega
       calc 4 * (Nat.size pCode + 1) * (tParent + 1)
           ≤ 4 * (szN + 1) * (2 * (szN + 1) * (N + 1) ^ (a * d)) :=
-            Nat.mul_le_mul (Nat.mul_le_mul_left 4 h1) ht1
+            Nat.mul_le_mul (Nat.mul_le_mul_left 4 (Nat.succ_le_succ hpSz)) ht1
         _ = 8 * (szN + 1) ^ 2 * (N + 1) ^ (a * d) := by ring
     have hsq : (szN + 1) ^ 2 ≤ 64 * (N + 1) :=
       Nat.le_trans (size_add_one_sq_le N) (Nat.mul_le_mul_right (N + 1) (by decide))
@@ -1834,7 +1737,7 @@ theorem diagSim_budget_le (k a i r N : Nat) (ha : 1 ≤ a) (hband : InStageBand 
           ≤ 8 * (64 * (N + 1)) * (N + 1) ^ (a * d) :=
             Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 8 hsq)
         _ = 512 * ((N + 1) ^ (a * d) * (N + 1)) := by ring
-    omega
+    exact Nat.add_le_add_right (Nat.le_trans hmul h2) 4
   have hN1_le_pow : N + 1 ≤ (N + 1) ^ (treeTargetExp k a) :=
     Nat.le_self_pow (by unfold treeTargetExp; omega) (N + 1)
   have hpowT_pos : 1 ≤ (N + 1) ^ (treeTargetExp k a) := Nat.one_le_pow _ _ (by omega)
@@ -1844,15 +1747,17 @@ theorem diagSim_budget_le (k a i r N : Nat) (ha : 1 ≤ a) (hband : InStageBand 
     have h1 : 110000 * (N + 1) ^ (treeTargetExp k a) ≤
         (110000 + 10 * treeJump k a + 10 * a) * (N + 1) ^ (treeTargetExp k a) :=
       Nat.mul_le_mul_right _ (by omega)
-    omega
+    clear tParent parentLen j hbandLo hbandHi hjLt hN_eq hparLe hpar1 hparPow ht1 hsimLe; omega
   have htLe : tParent ≤ 512 * (N + 1) ^ (treeTargetExp k a) + 4 := by
     have : tParent ≤ simStepBound pCode tParent := by
       unfold simStepBound
-      have h1 : 1 ≤ Nat.size pCode + 1 := by omega
       have h2 : 4 * 1 * (tParent + 1) ≤ 4 * (Nat.size pCode + 1) * (tParent + 1) :=
-        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 4 h1)
-      omega
-    omega
+        Nat.mul_le_mul_right _ (Nat.mul_le_mul_left 4 (by omega))
+      have h1 : tParent ≤ 4 * 1 * (tParent + 1) :=
+        Nat.le_trans (Nat.le_succ tParent) (Nat.le_mul_of_pos_left (tParent + 1) (by decide))
+      exact Nat.le_trans h1 (Nat.le_trans h2 (Nat.le_add_right _ 4))
+    exact Nat.le_trans this hsimLe
+  clear hbandLo hbandHi hjLt hN_eq hparLe hpar1 hparPow ht1
   constructor
   · omega
   · have hlin : stageScanCost N + 50 + (15 * (i + 1) + 20) + (5 * stageR k a i + 2) +
@@ -1868,7 +1773,7 @@ theorem evalProg_diagProg_outside (S : SemanticSpec) (k a : Nat) (ha : 1 ≤ a)
     evalProg (diagProg S k a) x α w rW (diagTime k a x.length) = some false := by
   set N := x.length
   set T := diagTime k a N
-  have hscan_le : stageScanCost N + 20 ≤ T := by
+  have hscan_le : stageScanCost N + (3 + (3 + 1)) ≤ T := by
     have h1 := stageScanCost_le_linear N
     have h2 : N + 1 ≤ (N + 1) ^ (treeTargetExp k a) :=
       Nat.le_self_pow (by unfold treeTargetExp; omega) (N + 1)
@@ -1879,24 +1784,19 @@ theorem evalProg_diagProg_outside (S : SemanticSpec) (k a : Nat) (ha : 1 ≤ a)
         (110000 + 10 * treeJump k a + 10 * a) * (N + 1) ^ (treeTargetExp k a) :=
       Nat.mul_le_mul_right _ (by omega)
     omega
-  rcases stageScanStmt_spec k a ha x α w rW (fun _ => 0) T (by change stageScanCost N ≤ T; omega) with
+  rcases stageScanStmt_spec k a ha x α w rW (fun _ => 0) T (Nat.le_trans (Nat.le_add_right _ _) hscan_le) with
     ⟨rg1, hscan, _, _, _, hfound0⟩
-  have hscan' : RunsTo (stageScanStmt k a) x α w rW (fun _ => 0) T rg1 (stageScanCost N) := hscan
   have hf0 : rg1 12 = 0 := hfound0 hnone
-  rcases runsTo_seq_exists (c₂ := 10) (P := fun rg => rg 4 = 1) hscan' (by
-    intro b hblo _
-    have hc1 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 1)) = 0 := by
-      simp [evalExpr, evalBinOp, hf0]
-    have hc2 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 2)) = 0 := by
-      simp [evalExpr, evalBinOp, hf0]
-    have hite2 : RunsTo (.ite (.bin .eq (.reg 12) (.const 2)) (diagFlipBranch S k a) (.assign 4 (.const 1)))
-        x α w rW rg1 (b - 3) (Function.update rg1 4 1) 4 := by
-      simpa [Expr.cost] using runsTo_ite_false (sT := diagFlipBranch S k a) hc2
-        (by simp [Expr.cost]; omega) (runsTo_assign_const 4 1 x α w rW rg1 (b - 3 - 3) (by omega))
-    have hite1 := (runsTo_ite_false (sT := diagSimBranch k a) (c := 4) hc1
-      (by simp [Expr.cost]; omega) (by simpa [Expr.cost] using hite2)).weaken
-      (cost' := 10) (Nat.le_refl b) (by simp [Expr.cost]) (by omega)
-    exact ⟨Function.update rg1 4 1, hite1, by simp⟩) (by omega) with ⟨rgF, hruns, h4⟩
+  have hc1 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 1)) = 0 := by simp [evalExpr, evalBinOp, hf0]
+  have hc2 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 2)) = 0 := by simp [evalExpr, evalBinOp, hf0]
+  have hmain : ∃ rgF, RunsTo (diagProg S k a).body x α w rW (fun _ => 0) T rgF
+      (stageScanCost N + (3 + (3 + 1))) ∧ rgF 4 = 1 := by
+    unfold diagProg; dsimp only
+    exact runsTo_seq_ex_le hscan_le hscan (fun b hb =>
+      runsTo_ite_false_ex_le hb rfl hc1 (fun b1 hb1 =>
+        runsTo_ite_false_ex_le hb1 rfl hc2 (fun b2 hb2 =>
+          ⟨Function.update rg1 4 1, runsTo_assign_val hb2 rfl rfl, by simp⟩)))
+  rcases hmain with ⟨rgF, hruns, h4⟩
   rw [evalProg_of_runsTo hruns]; simp [diagProg, h4, decodeTri]
 
 /-- First half of `diagSimBranch`: unpacks `(pCode, c)`, computes `L_0 = K^{R_i}`, `j`, `aCode`,
@@ -1904,70 +1804,56 @@ and `S(i, r + 1) = B ^ d`. -/
 private theorem diagSimStep1_spec (k a i r N : Nat) (x α w rW : Word) (rg1 : Nat → Nat) (b0 : Nat)
     (h10 : rg1 10 = N) (h13 : rg1 13 = i) (h14 : rg1 14 = stageR k a i)
     (h16 : rg1 16 = stageLevelBase k a i r)
-    (hb : (15 * (i + 1) + 20) + (5 * stageR k a i + 2) + (5 * treeJump k a + 2) + 12 ≤ b0) :
+    (hb : (15 * (i + 1) + 20) + (5 * stageR k a i + 2) + (5 * treeJump k a + 2) + 9 ≤ b0) :
     let off := N - stageLevelBase k a i r
     ∃ s6, RunsTo (diagSimStep1 k a) x α w rW rg1 b0 s6
-      ((15 * (i + 1) + 20) + (5 * stageR k a i + 2) + (5 * treeJump k a + 2) + 12) ∧
+      ((15 * (i + 1) + 20) + (5 * stageR k a i + 2) + (5 * treeJump k a + 2) + 9) ∧
       s6 0 = stageProgCode i ∧ s6 1 = (triUnpair i).2 ∧ s6 2 = stageLevelBase k a i 0 ∧
       s6 24 = stageLevelBase k a i (r + 1) ∧ s6 28 = off / advBase k ∧ s6 29 = off % advBase k := by
   intro off
-  unfold diagSimStep1
-  rcases triUnpairStmt_spec 13 0 1 28 26 (by decide) x α w rW rg1 b0 (by rw [h13]; omega) with
-    ⟨s1, h1, hs1_0, hs1_1, hfr1⟩
-  have h1' : RunsTo (triUnpairStmt 13 0 1 28 26) x α w rW rg1 b0 s1 (15 * (i + 1) + 20) := by
-    simpa [h13] using h1
-  have hs1_10 : s1 10 = N := by rw [hfr1 10 (by decide) (by decide) (by decide) (by decide), h10]
-  have hs1_14 : s1 14 = stageR k a i := by rw [hfr1 14 (by decide) (by decide) (by decide) (by decide), h14]
-  have hs1_16 : s1 16 = stageLevelBase k a i r := by
-    rw [hfr1 16 (by decide) (by decide) (by decide) (by decide), h16]
-  rcases runsTo_seq_exists (c₂ := (5 * stageR k a i + 2) + (5 * treeJump k a + 2) + 12) h1'
-    (fun c1 hc1 _ => by
-      rcases powRegStmt_spec (advBase k) 14 2 26 (by decide) (by decide) (by decide)
-        x α w rW s1 c1 (by rw [hs1_14]; omega) with ⟨s2, h2, hs2_2, hfr2⟩
-      have h2' : RunsTo (powRegStmt (advBase k) 14 2 26) x α w rW s1 c1 s2 (5 * stageR k a i + 2) := by
-        simpa [hs1_14] using h2
-      have hs2_2' : s2 2 = stageLevelBase k a i 0 := by
-        rw [hs2_2, hs1_14]; simp [stageLevelBase, stageLevelExp]
-      have hs2_0 : s2 0 = stageProgCode i := by rw [hfr2 0 (by decide) (by decide), hs1_0, h13]; rfl
-      have hs2_1 : s2 1 = (triUnpair i).2 := by rw [hfr2 1 (by decide) (by decide), hs1_1, h13]
-      have hs2_10 : s2 10 = N := by rw [hfr2 10 (by decide) (by decide), hs1_10]
-      have hs2_16 : s2 16 = stageLevelBase k a i r := by rw [hfr2 16 (by decide) (by decide), hs1_16]
-      rcases runsTo_seq_exists (c₂ := (5 * treeJump k a + 2) + 12) h2' (fun c2 hc2 _ => by
-        have h3 : RunsTo (.assign 3 (.bin .sub (.reg 10) (.reg 16))) x α w rW s2 c2
-            (Function.update s2 3 off) 3 := by
-          simpa [Expr.cost, evalExpr, evalBinOp, hs2_10, hs2_16, off] using
-            runsTo_assign 3 (.bin .sub (.reg 10) (.reg 16)) x α w rW s2 c2 (by simp [Expr.cost]; omega)
-        set s3 := Function.update s2 3 off
-        rcases runsTo_seq_exists (c₂ := (5 * treeJump k a + 2) + 9) h3 (fun c3 hc3 _ => by
-          have h4 : RunsTo (.assign 28 (.bin .div (.reg 3) (.const (advBase k)))) x α w rW s3 c3
-              (Function.update s3 28 (off / advBase k)) 3 := by
-            simpa [Expr.cost, evalExpr, evalBinOp, s3] using
-              runsTo_assign 28 (.bin .div (.reg 3) (.const (advBase k))) x α w rW s3 c3 (by simp [Expr.cost]; omega)
-          set s4 := Function.update s3 28 (off / advBase k)
-          rcases runsTo_seq_exists (c₂ := (5 * treeJump k a + 2) + 6) h4 (fun c4 hc4 _ => by
-            have h5 : RunsTo (.assign 29 (.bin .mod (.reg 3) (.const (advBase k)))) x α w rW s4 c4
-                (Function.update s4 29 (off % advBase k)) 3 := by
-              simpa [Expr.cost, evalExpr, evalBinOp, s4, s3] using
-                runsTo_assign 29 (.bin .mod (.reg 3) (.const (advBase k))) x α w rW s4 c4 (by simp [Expr.cost]; omega)
-            set s5 := Function.update s4 29 (off % advBase k)
-            let P1 : (Nat → Nat) → Prop := fun s6 =>
-              s6 0 = stageProgCode i ∧ s6 1 = (triUnpair i).2 ∧ s6 2 = stageLevelBase k a i 0 ∧
-              s6 24 = stageLevelBase k a i (r + 1) ∧ s6 28 = off / advBase k ∧ s6 29 = off % advBase k
-            rcases runsTo_seq_exists (c₂ := 5 * treeJump k a + 2) (P := P1) h5 (fun c5 hc5 _ => by
-              rcases powConstStmt_spec (treeJump k a) 16 24 26 (by decide) (by decide) (by decide)
-                x α w rW s5 c5 (by omega) with ⟨s6, h6, hs6_24, hfr6⟩
-              exact ⟨s6, h6,
-                by rw [hfr6 0 (by decide) (by decide)]; simp [s5, s4, s3, hs2_0],
-                by rw [hfr6 1 (by decide) (by decide)]; simp [s5, s4, s3, hs2_1],
-                by rw [hfr6 2 (by decide) (by decide)]; simp [s5, s4, s3, hs2_2'],
-                by rw [hs6_24]; simp [s5, s4, s3, hs2_16, stageLevelBase_succ],
-                by rw [hfr6 28 (by decide) (by decide)]; simp [s5, s4],
-                by rw [hfr6 29 (by decide) (by decide)]; simp [s5]⟩) (by omega) with ⟨s6, hrun, hres⟩
-            exact ⟨s6, hrun.weaken (Nat.le_refl c4) (by omega) (by omega), hres⟩) (by omega) with ⟨s6, hrun, hres⟩
-          exact ⟨s6, hrun.weaken (Nat.le_refl c3) (by omega) (by omega), hres⟩) (by omega) with ⟨s6, hrun, hres⟩
-        exact ⟨s6, hrun.weaken (Nat.le_refl c2) (by omega) (by omega), hres⟩) (by omega) with ⟨s6, hrun, hres⟩
-      exact ⟨s6, hrun.weaken (Nat.le_refl c1) (by omega) (by omega), hres⟩) (by omega) with ⟨s6, hrun, hres⟩
-  exact ⟨s6, hrun.weaken (Nat.le_refl b0) (by omega) (by omega), hres⟩
+  set c1 := 15 * (i + 1) + 20
+  set c2 := 5 * stageR k a i + 2
+  set c6 := 5 * treeJump k a + 2
+  have htot : c1 + (c2 + (3 + (3 + (3 + c6)))) ≤ b0 := by dsimp [c1, c2, c6] at *; omega
+  have hmain : ∃ s6, RunsTo (diagSimStep1 k a) x α w rW rg1 b0 s6
+      (c1 + (c2 + (3 + (3 + (3 + c6))))) ∧
+      s6 0 = stageProgCode i ∧ s6 1 = (triUnpair i).2 ∧ s6 2 = stageLevelBase k a i 0 ∧
+      s6 24 = stageLevelBase k a i (r + 1) ∧ s6 28 = off / advBase k ∧ s6 29 = off % advBase k := by
+    unfold diagSimStep1
+    rcases triUnpairStmt_spec 13 0 1 28 26 (by decide) x α w rW rg1 b0
+      (by rw [h13]; exact Nat.le_trans (Nat.le_add_right _ _) htot) with ⟨s1, h1, hs1_0, hs1_1, hfr1⟩
+    have hs1_10 : s1 10 = N := by rw [hfr1 10 (by decide) (by decide) (by decide) (by decide), h10]
+    have hs1_14 : s1 14 = stageR k a i := by rw [hfr1 14 (by decide) (by decide) (by decide) (by decide), h14]
+    have hs1_16 : s1 16 = stageLevelBase k a i r := by
+      rw [hfr1 16 (by decide) (by decide) (by decide) (by decide), h16]
+    refine runsTo_seq_ex_le htot (by simpa [h13] using h1) (fun b1 hb1 => ?_)
+    rcases powRegStmt_spec (advBase k) 14 2 26 (by decide) (by decide) (by decide)
+      x α w rW s1 b1 (by rw [hs1_14]; exact Nat.le_trans (Nat.le_add_right _ _) hb1) with
+      ⟨s2, h2, hs2_2, hfr2⟩
+    have hs2_2' : s2 2 = stageLevelBase k a i 0 := by rw [hs2_2, hs1_14]; simp [stageLevelBase, stageLevelExp]
+    have hs2_0 : s2 0 = stageProgCode i := by rw [hfr2 0 (by decide) (by decide), hs1_0, h13]; rfl
+    have hs2_1 : s2 1 = (triUnpair i).2 := by rw [hfr2 1 (by decide) (by decide), hs1_1, h13]
+    have hs2_10 : s2 10 = N := by rw [hfr2 10 (by decide) (by decide), hs1_10]
+    have hs2_16 : s2 16 = stageLevelBase k a i r := by rw [hfr2 16 (by decide) (by decide), hs1_16]
+    set s3 := Function.update s2 3 off
+    set s4 := Function.update s3 28 (off / advBase k)
+    set s5 := Function.update s4 29 (off % advBase k)
+    refine runsTo_seq_ex_le hb1 (by simpa [hs1_14] using h2) (fun b2 hb2 =>
+      runsTo_seq_assign_ex off hb2 rfl (by simp [evalExpr, evalBinOp, hs2_10, hs2_16, off]) (fun b3 hb3 =>
+        runsTo_seq_assign_ex (off / advBase k) hb3 rfl (by simp [evalExpr, evalBinOp]) (fun b4 hb4 =>
+          runsTo_seq_assign_ex (off % advBase k) hb4 rfl (by simp [evalExpr, evalBinOp]) (fun b5 hb5 => ?_))))
+    rcases powConstStmt_spec (treeJump k a) 16 24 26 (by decide) (by decide) (by decide)
+      x α w rW s5 b5 hb5 with ⟨s6, h6, hs6_24, hfr6⟩
+    exact ⟨s6, h6,
+      by rw [hfr6 0 (by decide) (by decide)]; simp [s5, s4, s3, hs2_0],
+      by rw [hfr6 1 (by decide) (by decide)]; simp [s5, s4, s3, hs2_1],
+      by rw [hfr6 2 (by decide) (by decide)]; simp [s5, s4, s3, hs2_2'],
+      by rw [hs6_24]; simp [s5, s4, s3, hs2_16, stageLevelBase_succ],
+      by rw [hfr6 28 (by decide) (by decide)]; simp [s5, s4],
+      by rw [hfr6 29 (by decide) (by decide)]; simp [s5]⟩
+  rcases hmain with ⟨s6, hruns, hres⟩
+  rw [show c1 + (c2 + (3 + (3 + (3 + c6)))) = c1 + c2 + c6 + 9 by omega] at hruns
+  exact ⟨s6, hruns, hres⟩
 
 /-- Second half of `diagSimBranch`: computes `parentLen`, `tParent`, reads `bitsVal (x.take L_0)`,
 and universally simulates `decodeProg (stageProgCode i)`. -/
@@ -1977,81 +1863,67 @@ private theorem diagSimStep2_spec (k a i r : Nat) (x α w rW : Word) (s6 : Nat �
     (hs2 : s6 2 = stageLevelBase k a i 0) (hs24 : s6 24 = stageLevelBase k a i (r + 1))
     (j aCode : Nat) (hs28 : s6 28 = j) (hs29 : s6 29 = aCode)
     (hb : (5 * a + 2) + (15 * stageLevelBase k a i 0 + 2) +
-      simStepBound (stageProgCode i) (stageTime a i (stageLevelBase k a i (r + 1) + j)) + 40 ≤ c6) :
+      simStepBound (stageProgCode i) (stageTime a i (stageLevelBase k a i (r + 1) + j)) + 32 ≤ c6) :
     let parentLen := stageLevelBase k a i (r + 1) + j
     let tParent := stageTime a i parentLen
     ∃ sF, RunsTo (diagSimStep2 k a) x α w rW s6 c6 sF
-      ((5 * a + 2) + (15 * stageLevelBase k a i 0 + 2) + simStepBound (stageProgCode i) tParent + 40) ∧
+      ((5 * a + 2) + (15 * stageLevelBase k a i 0 + 2) + simStepBound (stageProgCode i) tParent + 32) ∧
       decodeTri (sF 4) = evalProg (decodeProg (stageProgCode i))
         (bitsOf parentLen (bitsVal (x.take (stageLevelBase k a i 0))))
         (bitsOf k aCode) (w.take tParent) (rW.take tParent) tParent := by
   intro parentLen tParent
-  unfold diagSimStep2
-  set C := (5 * a + 2) + (15 * stageLevelBase k a i 0 + 2) + simStepBound (stageProgCode i) tParent + 40
-  have h7 : RunsTo (.assign 25 (.bin .add (.reg 24) (.reg 28))) x α w rW s6 c6
-      (Function.update s6 25 parentLen) 3 := by
-    simpa [Expr.cost, evalExpr, evalBinOp, hs24, hs28, parentLen] using
-      runsTo_assign 25 (.bin .add (.reg 24) (.reg 28)) x α w rW s6 c6 (by simp [Expr.cost]; omega)
+  set cA := 5 * a + 2
+  set cS := 15 * stageLevelBase k a i 0 + 2
+  set cSim := simStepBound (stageProgCode i) tParent + 12
+  have htot : 3 + (3 + (cA + (9 + (1 + (cS + cSim))))) ≤ c6 := by
+    dsimp [cA, cS, cSim, tParent, parentLen] at *; omega
   set s7 := Function.update s6 25 parentLen
-  rcases runsTo_seq_exists (c₂ := C - 3) h7 (fun c7 hc7 _ => by
-    have h8 : RunsTo (.assign 24 (.bin .add (.reg 25) (.const 1))) x α w rW s7 c7
-        (Function.update s7 24 (parentLen + 1)) 3 := by
-      simpa [Expr.cost, evalExpr, evalBinOp, s7] using
-        runsTo_assign 24 (.bin .add (.reg 25) (.const 1)) x α w rW s7 c7 (by simp [Expr.cost]; omega)
-    set s8 := Function.update s7 24 (parentLen + 1)
-    rcases runsTo_seq_exists (c₂ := C - 6) h8 (fun c8 hc8 _ => by
-      rcases powConstStmt_spec a 24 27 26 (by decide) (by decide) (by decide)
-        x α w rW s8 c8 (by omega) with ⟨s9, h9, hs9_27, hfr9⟩
-      have hs9_27' : s9 27 = (parentLen + 1) ^ a := by rw [hs9_27]; simp [s8]
-      have hs9_1 : s9 1 = (triUnpair i).2 := by rw [hfr9 1 (by decide) (by decide)]; simp [s8, s7, hs1]
-      have hs9_0 : s9 0 = stageProgCode i := by rw [hfr9 0 (by decide) (by decide)]; simp [s8, s7, hs0]
-      have hs9_2 : s9 2 = stageLevelBase k a i 0 := by rw [hfr9 2 (by decide) (by decide)]; simp [s8, s7, hs2]
-      have hs9_25 : s9 25 = parentLen := by rw [hfr9 25 (by decide) (by decide)]; simp [s8, s7]
-      have hs9_29 : s9 29 = aCode := by rw [hfr9 29 (by decide) (by decide)]; simp [s8, s7, hs29]
-      rcases runsTo_seq_exists (c₂ := C - 6 - (5 * a + 2)) h9 (fun c9 hc9 _ => by
-        have h10 : RunsTo (.assign 27 (.bin .add (.bin .mul (.bin .add (.reg 1) (.const 1)) (.reg 27))
-            (.bin .add (.reg 1) (.const 1)))) x α w rW s9 c9 (Function.update s9 27 tParent) 9 := by
-          simpa [Expr.cost, evalExpr, evalBinOp, hs9_1, hs9_27', tParent, stageTime] using
-            runsTo_assign 27 (.bin .add (.bin .mul (.bin .add (.reg 1) (.const 1)) (.reg 27))
-              (.bin .add (.reg 1) (.const 1))) x α w rW s9 c9 (by simp [Expr.cost]; omega)
-        set s10 := Function.update s9 27 tParent
-        rcases runsTo_seq_exists (c₂ := C - 15 - (5 * a + 2)) h10 (fun c10 hc10 _ => by
-          have h11 := runsTo_assign_const 28 0 x α w rW s10 c10 (by omega)
-          set s11 := Function.update s10 28 0
-          have hs11_2 : s11 2 = stageLevelBase k a i 0 := by simp [s11, s10, hs9_2]
-          rcases runsTo_seq_exists (c₂ := C - 16 - (5 * a + 2)) h11 (fun c11 hc11 _ => by
-            rcases bitsValSliceStmt_spec 28 2 24 26 (by decide) x α w rW s11 c11
-              (by rw [hs11_2]; simpa [s11] using hL0) (by rw [hs11_2]; omega) with
-              ⟨s12, h12, hs12_24, hfr12⟩
-            have h12' : RunsTo (bitsValSliceStmt 28 2 24 26) x α w rW s11 c11 s12
-                (15 * stageLevelBase k a i 0 + 2) := by simpa [hs11_2] using h12
-            have hs12_24' : s12 24 = bitsVal (x.take (stageLevelBase k a i 0)) := by
-              rw [hs12_24, hs11_2]; simp [s11]
-            have hs12_0 : s12 0 = stageProgCode i := by rw [hfr12 0 (by decide) (by decide)]; simp [s11, s10, hs9_0]
-            have hs12_25 : s12 25 = parentLen := by rw [hfr12 25 (by decide) (by decide)]; simp [s11, s10, hs9_25]
-            have hs12_27 : s12 27 = tParent := by rw [hfr12 27 (by decide) (by decide)]; simp [s11, s10]
-            have hs12_29 : s12 29 = aCode := by rw [hfr12 29 (by decide) (by decide)]; simp [s11, s10, hs9_29]
-            let Pout : (Nat → Nat) → Prop := fun sF =>
-              decodeTri (sF 4) = evalProg (decodeProg (stageProgCode i))
-                (bitsOf parentLen (bitsVal (x.take (stageLevelBase k a i 0))))
-                (bitsOf k aCode) (w.take tParent) (rW.take tParent) tParent
-            rcases runsTo_seq_exists (c₂ := simStepBound (stageProgCode i) tParent + 16) (P := Pout) h12'
-              (fun c12 hc12 _ => by
-                have hsim := (runsTo_sim (.reg 0) (.bitsNat (.reg 25) (.reg 24))
-                  (.bitsNat (.const k) (.reg 29)) (.sliceW (.reg 27)) (.sliceR (.reg 27)) (.reg 27) 4
-                  x α w rW s12 c12
-                  (by simp only [Expr.cost, TapeSpec.cost, evalExpr, hs12_0, hs12_27]; omega)).weaken
-                  (cost' := simStepBound (stageProgCode i) tParent + 16) (Nat.le_refl c12)
-                  (by simp only [Expr.cost, TapeSpec.cost, evalExpr, hs12_0, hs12_27]; omega) (by omega)
-                exact ⟨_, hsim, by simp [Pout, evalExpr, evalTape, hs12_0, hs12_25, hs12_24', hs12_29,
-                  hs12_27, runUniv]⟩)
-              (by omega) with ⟨sF, hrun, hres⟩
-            exact ⟨sF, hrun.weaken (Nat.le_refl c11) (by omega) (by omega), hres⟩) (by omega) with ⟨sF, hrun, hres⟩
-          exact ⟨sF, hrun.weaken (Nat.le_refl c10) (by omega) (by omega), hres⟩) (by omega) with ⟨sF, hrun, hres⟩
-        exact ⟨sF, hrun.weaken (Nat.le_refl c9) (by omega) (by omega), hres⟩) (by omega) with ⟨sF, hrun, hres⟩
-      exact ⟨sF, hrun.weaken (Nat.le_refl c8) (by omega) (by omega), hres⟩) (by omega) with ⟨sF, hrun, hres⟩
-    exact ⟨sF, hrun.weaken (Nat.le_refl c7) (by omega) (by omega), hres⟩) (by omega) with ⟨sF, hrun, hres⟩
-  exact ⟨sF, hrun.weaken (Nat.le_refl c6) (by omega) (by omega), hres⟩
+  set s8 := Function.update s7 24 (parentLen + 1)
+  have hmain : ∃ sF, RunsTo (diagSimStep2 k a) x α w rW s6 c6 sF
+      (3 + (3 + (cA + (9 + (1 + (cS + cSim)))))) ∧
+      decodeTri (sF 4) = evalProg (decodeProg (stageProgCode i))
+        (bitsOf parentLen (bitsVal (x.take (stageLevelBase k a i 0))))
+        (bitsOf k aCode) (w.take tParent) (rW.take tParent) tParent := by
+    unfold diagSimStep2
+    refine runsTo_seq_assign_ex parentLen htot rfl (by simp [evalExpr, evalBinOp, hs24, hs28, parentLen]) (fun b7 hb7 =>
+      runsTo_seq_assign_ex (parentLen + 1) hb7 rfl (by simp [evalExpr, evalBinOp]) (fun b8 hb8 => ?_))
+    rcases powConstStmt_spec a 24 27 26 (by decide) (by decide) (by decide)
+      x α w rW s8 b8 (Nat.le_trans (Nat.le_add_right _ _) hb8) with ⟨s9, h9, hs9_27, hfr9⟩
+    have hs9_27' : s9 27 = (parentLen + 1) ^ a := by rw [hs9_27]; simp [s8]
+    have hs9_1 : s9 1 = (triUnpair i).2 := by rw [hfr9 1 (by decide) (by decide)]; simp [s8, s7, hs1]
+    have hs9_0 : s9 0 = stageProgCode i := by rw [hfr9 0 (by decide) (by decide)]; simp [s8, s7, hs0]
+    have hs9_2 : s9 2 = stageLevelBase k a i 0 := by rw [hfr9 2 (by decide) (by decide)]; simp [s8, s7, hs2]
+    have hs9_25 : s9 25 = parentLen := by rw [hfr9 25 (by decide) (by decide)]; simp [s8, s7]
+    have hs9_29 : s9 29 = aCode := by rw [hfr9 29 (by decide) (by decide)]; simp [s8, s7, hs29]
+    set s10 := Function.update s9 27 tParent
+    set s11 := Function.update s10 28 0
+    have hs11_2 : s11 2 = stageLevelBase k a i 0 := by simp [s11, s10, hs9_2]
+    refine runsTo_seq_ex_le hb8 h9 (fun b9 hb9 =>
+      runsTo_seq_assign_ex tParent hb9 rfl (by simp [evalExpr, evalBinOp, hs9_27', hs9_1, tParent, stageTime])
+        (fun b10 hb10 => runsTo_seq_assign_ex 0 hb10 rfl rfl (fun b11 hb11 => ?_)))
+    rcases bitsValSliceStmt_spec 28 2 24 26 (by decide) x α w rW s11 b11
+      (by rw [hs11_2]; simpa [s11] using hL0)
+      (by rw [hs11_2]; exact Nat.le_trans (Nat.le_add_right _ _) hb11) with
+      ⟨s12, h12, hs12_24, hfr12⟩
+    have hs12_24' : s12 24 = bitsVal (x.take (stageLevelBase k a i 0)) := by
+      rw [hs12_24, hs11_2]; simp [s11]
+    have hs12_0 : s12 0 = stageProgCode i := by rw [hfr12 0 (by decide) (by decide)]; simp [s11, s10, hs9_0]
+    have hs12_25 : s12 25 = parentLen := by rw [hfr12 25 (by decide) (by decide)]; simp [s11, s10, hs9_25]
+    have hs12_27 : s12 27 = tParent := by rw [hfr12 27 (by decide) (by decide)]; simp [s11, s10]
+    have hs12_29 : s12 29 = aCode := by rw [hfr12 29 (by decide) (by decide)]; simp [s11, s10, hs9_29]
+    refine runsTo_seq_ex_le hb11 (by simpa [hs11_2] using h12) (fun b12 hb12 => ?_)
+    have hsim := runsTo_sim (.reg 0) (.bitsNat (.reg 25) (.reg 24))
+      (.bitsNat (.const k) (.reg 29)) (.sliceW (.reg 27)) (.sliceR (.reg 27)) (.reg 27) 4
+      x α w rW s12 b12
+      (by simpa [Expr.cost, TapeSpec.cost, evalExpr, hs12_0, hs12_27, cSim,
+        Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hb12)
+    exact ⟨_, by simpa [Expr.cost, TapeSpec.cost, evalExpr, hs12_0, hs12_27, cSim,
+      Nat.add_comm, Nat.add_left_comm, Nat.add_assoc] using hsim,
+      by simp [evalExpr, evalTape, hs12_25, hs12_24', hs12_29, hs12_27, runUniv]⟩
+  rcases hmain with ⟨sF, hruns, hres⟩
+  have hleCost : 3 + (3 + (cA + (9 + (1 + (cS + cSim))))) ≤ cA + cS + simStepBound (stageProgCode i) tParent + 32 := by
+    dsimp [cSim]; omega
+  exact ⟨sF, hruns.weaken (Nat.le_refl c6) hleCost hb, hres⟩
 
 /-- Exact evaluation of `diagProg S k a` at a non-top simulation level `(i, r)` (`r < stageR k a i`):
 returns `some false` when `α[0] = false`, and universally simulates `decodeProg (stageProgCode i)`
@@ -2077,11 +1949,15 @@ theorem evalProg_diagProg_sim (S : SemanticSpec) (k a i r : Nat) (ha : 1 ≤ a)
   change stageScanCost N + 50 + (15 * (i + 1) + 20) + (5 * stageR k a i + 2) +
     (5 * treeJump k a + 2) + (5 * a + 2) + (15 * stageLevelBase k a i 0 + 2) +
     simStepBound (stageProgCode i) tParent + 100 ≤ T at hbud
+  set cS1 := (15 * (i + 1) + 20) + (5 * stageR k a i + 2) + (5 * treeJump k a + 2) + 9
+  set cS2 := (5 * a + 2) + (15 * stageLevelBase k a i 0 + 2) + simStepBound (stageProgCode i) tParent + 32
+  have htotSim : stageScanCost N + (3 + (2 + (cS1 + cS2))) ≤ T := by
+    dsimp [cS1, cS2]; clear hband; omega
   rcases stageScanStmt_spec k a ha x α w rW (fun _ => 0) T (by change stageScanCost N ≤ T; omega) with
     ⟨rg1, hscan, h10, _, hfound, _⟩
-  have hscan' : RunsTo (stageScanStmt k a) x α w rW (fun _ => 0) T rg1 (stageScanCost N) := hscan
   rcases hfound i r hband with ⟨h12, h13, h14, _, h16, _⟩
   have h12_1 : rg1 12 = 1 := by simp [h12, Nat.ne_of_lt hrLt]
+  have hc1 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 1)) ≠ 0 := by simp [evalExpr, evalBinOp, h12_1]
   have hL0_le : stageLevelBase k a i 0 ≤ x.length := by
     have hK := (advBase_bounds k).1
     have hd := four_le_treeJump k a ha
@@ -2092,76 +1968,36 @@ theorem evalProg_diagProg_sim (S : SemanticSpec) (k a i r : Nat) (ha : 1 ≤ a)
     exact Nat.le_trans hle hband.2.1
   by_cases hα0 : (α[0]?).getD false = true
   · simp only [hα0, ↓reduceIte]
-    have hrest : ∀ b, T - stageScanCost N ≤ b → b ≤ T →
-        ∃ rgF, RunsTo
-          (.ite (.bin .eq (.reg 12) (.const 1))
-            (diagSimBranch k a)
-            (.ite (.bin .eq (.reg 12) (.const 2)) (diagFlipBranch S k a) (.assign 4 (.const 1))))
-          x α w rW rg1 b rgF (T - stageScanCost N) ∧
-          decodeTri (rgF 4) = evalProg (decodeProg (stageProgCode i))
-            (bitsOf parentLen (bitsVal (x.take (stageLevelBase k a i 0))))
-            (bitsOf k aCode) (w.take tParent) (rW.take tParent) tParent := by
-      intro b hblo _
-      have hc1 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 1)) ≠ 0 := by
-        simp [evalExpr, evalBinOp, h12_1]
-      have hcA : evalExpr x α w rW rg1 (.bitA (.const 0)) ≠ 0 := by
-        simp [evalExpr, hα0]
-      set b0 := b - 3 - 2
-      rcases diagSimStep1_spec k a i r N x α w rW rg1 b0 h10 h13 h14 h16 (by omega) with
-        ⟨s6, hstep1, hs0, hs1, hs2, hs24, hs28, hs29⟩
-      set cS2 := (5 * a + 2) + (15 * stageLevelBase k a i 0 + 2) + simStepBound (stageProgCode i) tParent + 40
-      rcases runsTo_seq_exists (c₂ := cS2) hstep1 (fun c6 hc6 _ =>
-        diagSimStep2_spec k a i r x α w rW s6 c6 hL0_le hs0 hs1 hs2 hs24 j aCode hs28 hs29
-          (by change cS2 ≤ c6; omega))
-        (by omega) with ⟨sF, hinner0, hdecF⟩
-      have hinner : RunsTo (.seq (diagSimStep1 k a) (diagSimStep2 k a)) x α w rW rg1 b0 sF
-          (T - stageScanCost N - 5) :=
-        hinner0.weaken (Nat.le_refl b0) (by omega) (by omega)
-      have hiteA : RunsTo (diagSimBranch k a) x α w rW rg1 (b - 3) sF (T - stageScanCost N - 3) := by
-        have h := runsTo_ite_true (sE := .assign 4 (.const 1)) (budget := b - 3)
-          (c := T - stageScanCost N - 5) hcA (by simp [Expr.cost]; omega)
-          (by simpa [Expr.cost, b0] using hinner)
-        exact h.weaken (Nat.le_refl _) (by simp [Expr.cost]; omega) (by omega)
-      have hite1 : RunsTo
-          (.ite (.bin .eq (.reg 12) (.const 1))
-            (diagSimBranch k a)
-            (.ite (.bin .eq (.reg 12) (.const 2)) (diagFlipBranch S k a) (.assign 4 (.const 1))))
-          x α w rW rg1 b sF (T - stageScanCost N) := by
-        have h := runsTo_ite_true
-          (sE := .ite (.bin .eq (.reg 12) (.const 2)) (diagFlipBranch S k a) (.assign 4 (.const 1)))
-          (budget := b) (c := T - stageScanCost N - 3) hc1 (by simp [Expr.cost]; omega)
-          (by simpa [Expr.cost] using hiteA)
-        exact h.weaken (Nat.le_refl b) (by simp [Expr.cost]; omega) (by omega)
-      exact ⟨sF, hite1, hdecF⟩
-    rcases runsTo_seq_exists hscan' hrest (by omega) with ⟨rgF, hruns, hdec⟩
+    have hcA : evalExpr x α w rW rg1 (.bitA (.const 0)) ≠ 0 := by simp [evalExpr, hα0]
+    have hmain : ∃ rgF, RunsTo (diagProg S k a).body x α w rW (fun _ => 0) T rgF
+        (stageScanCost N + (3 + (2 + (cS1 + cS2)))) ∧
+        decodeTri (rgF 4) = evalProg (decodeProg (stageProgCode i))
+          (bitsOf parentLen (bitsVal (x.take (stageLevelBase k a i 0))))
+          (bitsOf k aCode) (w.take tParent) (rW.take tParent) tParent := by
+      unfold diagProg; dsimp only
+      refine runsTo_seq_ex_le htotSim hscan (fun b hb =>
+        runsTo_ite_true_ex_le hb rfl hc1 (fun b1 hb1 => ?_))
+      unfold diagSimBranch
+      refine runsTo_ite_true_ex_le hb1 rfl hcA (fun b2 hb2 => ?_)
+      rcases diagSimStep1_spec k a i r N x α w rW rg1 b2 h10 h13 h14 h16
+        (Nat.le_trans (Nat.le_add_right _ _) hb2) with ⟨s6, hstep1, hs0, hs1, hs2, hs24, hs28, hs29⟩
+      exact runsTo_seq_ex_le hb2 hstep1 (fun b3 hb3 =>
+        diagSimStep2_spec k a i r x α w rW s6 b3 hL0_le hs0 hs1 hs2 hs24 j aCode hs28 hs29 hb3)
+    rcases hmain with ⟨rgF, hruns, hdec⟩
     rw [evalProg_of_runsTo hruns]; exact hdec
   · simp only [hα0]
     have hαF : (α[0]?).getD false = false := by cases h : (α[0]?).getD false <;> simp_all
-    have hrest : ∀ b, T - stageScanCost N ≤ b → b ≤ T →
-        ∃ rgF, RunsTo
-          (.ite (.bin .eq (.reg 12) (.const 1))
-            (diagSimBranch k a)
-            (.ite (.bin .eq (.reg 12) (.const 2)) (diagFlipBranch S k a) (.assign 4 (.const 1))))
-          x α w rW rg1 b rgF (T - stageScanCost N) ∧
-          rgF 4 = 1 := by
-      intro b hblo _
-      have hc1 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 1)) ≠ 0 := by
-        simp [evalExpr, evalBinOp, h12_1]
-      have hcA : evalExpr x α w rW rg1 (.bitA (.const 0)) = 0 := by
-        simp [evalExpr, hαF]
-      have hiteA : RunsTo (diagSimBranch k a) x α w rW rg1 (b - 3) (Function.update rg1 4 1)
-          (T - stageScanCost N - 3) :=
-        (runsTo_ite_false (sT := .seq (diagSimStep1 k a) (diagSimStep2 k a)) (budget := b - 3)
-          (c := 1) hcA (by simp [Expr.cost]; omega)
-          (runsTo_assign_const 4 1 x α w rW rg1 (b - 3 - 2) (by omega))).weaken
-          (cost' := T - stageScanCost N - 3) (Nat.le_refl _) (by simp [Expr.cost]; omega) (by omega)
-      have hite1 := (runsTo_ite_true
-        (sE := .ite (.bin .eq (.reg 12) (.const 2)) (diagFlipBranch S k a) (.assign 4 (.const 1)))
-        (budget := b) (c := T - stageScanCost N - 3) hc1 (by simp [Expr.cost]; omega)
-        (by simpa [Expr.cost] using hiteA)).weaken
-        (cost' := T - stageScanCost N) (Nat.le_refl b) (by simp [Expr.cost]; omega) (by omega)
-      exact ⟨Function.update rg1 4 1, hite1, by simp⟩
-    rcases runsTo_seq_exists hscan' hrest (by omega) with ⟨rgF, hruns, h4⟩
+    have hcA : evalExpr x α w rW rg1 (.bitA (.const 0)) = 0 := by simp [evalExpr, hαF]
+    have htotF : stageScanCost N + (3 + (2 + 1)) ≤ T := by clear hband hL0_le; omega
+    have hmain : ∃ rgF, RunsTo (diagProg S k a).body x α w rW (fun _ => 0) T rgF
+        (stageScanCost N + (3 + (2 + 1))) ∧ rgF 4 = 1 := by
+      unfold diagProg; dsimp only
+      refine runsTo_seq_ex_le htotF hscan (fun b hb =>
+        runsTo_ite_true_ex_le hb rfl hc1 (fun b1 hb1 => ?_))
+      unfold diagSimBranch
+      exact runsTo_ite_false_ex_le hb1 rfl hcA (fun b2 hb2 =>
+        ⟨Function.update rg1 4 1, runsTo_assign_val hb2 rfl rfl, by simp⟩)
+    rcases hmain with ⟨rgF, hruns, h4⟩
     rw [evalProg_of_runsTo hruns]; simp [diagProg, h4, decodeTri]
 
 section DiagFlipEval
@@ -2173,52 +2009,47 @@ private theorem diagFlipStep1_spec (k a i : Nat) (x α w rW : Word) (rg1 : Nat �
     (h13 : rg1 13 = i) (h14 : rg1 14 = stageR k a i)
     (hkL : k < stageLevelBase k a i 0) (hL0x : stageLevelBase k a i 0 ≤ x.length)
     (hb : (15 * (i + 1) + 20) + (5 * stageR k a i + 2) +
-      (15 * (stageLevelBase k a i 0 - k) + 2) + 10 ≤ b0) :
+      (15 * (stageLevelBase k a i 0 - k) + 2) + 4 ≤ b0) :
     let L0 := stageLevelBase k a i 0
     ∃ s5, RunsTo (diagFlipStep1 k) x α w rW rg1 b0 s5
-      ((15 * (i + 1) + 20) + (5 * stageR k a i + 2) + (15 * (L0 - k) + 2) + 10) ∧
+      ((15 * (i + 1) + 20) + (5 * stageR k a i + 2) + (15 * (L0 - k) + 2) + 4) ∧
       s5 0 = stageProgCode i ∧ s5 27 = (triUnpair i).2 ∧ s5 28 = L0 ∧
       s5 29 = bitsVal ((x.drop k).take (L0 - k)) := by
   intro L0
-  unfold diagFlipStep1
-  rcases triUnpairStmt_spec 13 0 27 28 26 (by decide) x α w rW rg1 b0 (by rw [h13]; omega) with
-    ⟨s1, h1, hs1_0, hs1_27, hfr1⟩
-  have h1' : RunsTo (triUnpairStmt 13 0 27 28 26) x α w rW rg1 b0 s1 (15 * (i + 1) + 20) := by
-    simpa [h13] using h1
-  have hs1_14 : s1 14 = stageR k a i := by rw [hfr1 14 (by decide) (by decide) (by decide) (by decide), h14]
-  rcases runsTo_seq_exists (c₂ := (5 * stageR k a i + 2) + (15 * (L0 - k) + 2) + 10) h1'
-    (fun c1 hc1 _ => by
-      rcases powRegStmt_spec (advBase k) 14 28 26 (by decide) (by decide) (by decide)
-        x α w rW s1 c1 (by rw [hs1_14]; omega) with ⟨s2, h2, hs2_28, hfr2⟩
-      have h2' : RunsTo (powRegStmt (advBase k) 14 28 26) x α w rW s1 c1 s2 (5 * stageR k a i + 2) := by
-        simpa [hs1_14] using h2
-      have hs2_28' : s2 28 = L0 := by rw [hs2_28, hs1_14]; simp [L0, stageLevelBase, stageLevelExp]
-      have hs2_0 : s2 0 = stageProgCode i := by rw [hfr2 0 (by decide) (by decide), hs1_0, h13]; rfl
-      have hs2_27 : s2 27 = (triUnpair i).2 := by rw [hfr2 27 (by decide) (by decide), hs1_27, h13]
-      rcases runsTo_seq_exists (c₂ := (15 * (L0 - k) + 2) + 10) h2' (fun c2 hc2 _ => by
-        have h3 := runsTo_assign_const 24 k x α w rW s2 c2 (by omega)
-        set s3 := Function.update s2 24 k
-        rcases runsTo_seq_exists (c₂ := (15 * (L0 - k) + 2) + 9) h3 (fun c3 hc3 _ => by
-          have h4 : RunsTo (.assign 25 (.bin .sub (.reg 28) (.const k))) x α w rW s3 c3
-              (Function.update s3 25 (L0 - k)) 3 := by
-            simpa [Expr.cost, evalExpr, evalBinOp, s3, hs2_28'] using
-              runsTo_assign 25 (.bin .sub (.reg 28) (.const k)) x α w rW s3 c3 (by simp [Expr.cost]; omega)
-          set s4 := Function.update s3 25 (L0 - k)
-          let PF1 : (Nat → Nat) → Prop := fun s5 =>
-            s5 0 = stageProgCode i ∧ s5 27 = (triUnpair i).2 ∧ s5 28 = L0 ∧
-            s5 29 = bitsVal ((x.drop k).take (L0 - k))
-          rcases runsTo_seq_exists (c₂ := 15 * (L0 - k) + 2) (P := PF1) h4 (fun c4 hc4 _ => by
-            rcases bitsValSliceStmt_spec 24 25 29 26 (by decide) x α w rW s4 c4
-              (by simp [s4, s3]; omega) (by simp [s4]; omega) with ⟨s5, h5, hs5_29, hfr5⟩
-            exact ⟨s5, by simpa [s4] using h5,
-              by rw [hfr5 0 (by decide) (by decide)]; simp [s4, s3, hs2_0],
-              by rw [hfr5 27 (by decide) (by decide)]; simp [s4, s3, hs2_27],
-              by rw [hfr5 28 (by decide) (by decide)]; simp [s4, s3, hs2_28'],
-              by simpa [s4, s3] using hs5_29⟩) (by omega) with ⟨s5, hrun, hres⟩
-          exact ⟨s5, hrun.weaken (Nat.le_refl c3) (by omega) (by omega), hres⟩) (by omega) with ⟨s5, hrun, hres⟩
-        exact ⟨s5, hrun.weaken (Nat.le_refl c2) (by omega) (by omega), hres⟩) (by omega) with ⟨s5, hrun, hres⟩
-      exact ⟨s5, hrun.weaken (Nat.le_refl c1) (by omega) (by omega), hres⟩) (by omega) with ⟨s5, hrun, hres⟩
-  exact ⟨s5, hrun.weaken (Nat.le_refl b0) (by omega) (by omega), hres⟩
+  set c1 := 15 * (i + 1) + 20
+  set c2 := 5 * stageR k a i + 2
+  set c5 := 15 * (L0 - k) + 2
+  have htot : c1 + (c2 + (1 + (3 + c5))) ≤ b0 := by dsimp [c1, c2, c5] at *; omega
+  have hmain : ∃ s5, RunsTo (diagFlipStep1 k) x α w rW rg1 b0 s5
+      (c1 + (c2 + (1 + (3 + c5)))) ∧
+      s5 0 = stageProgCode i ∧ s5 27 = (triUnpair i).2 ∧ s5 28 = L0 ∧
+      s5 29 = bitsVal ((x.drop k).take (L0 - k)) := by
+    unfold diagFlipStep1
+    rcases triUnpairStmt_spec 13 0 27 28 26 (by decide) x α w rW rg1 b0
+      (by rw [h13]; exact Nat.le_trans (Nat.le_add_right _ _) htot) with ⟨s1, h1, hs1_0, hs1_27, hfr1⟩
+    have hs1_14 : s1 14 = stageR k a i := by rw [hfr1 14 (by decide) (by decide) (by decide) (by decide), h14]
+    refine runsTo_seq_ex_le htot (by simpa [h13] using h1) (fun b1 hb1 => ?_)
+    rcases powRegStmt_spec (advBase k) 14 28 26 (by decide) (by decide) (by decide)
+      x α w rW s1 b1 (by rw [hs1_14]; exact Nat.le_trans (Nat.le_add_right _ _) hb1) with
+      ⟨s2, h2, hs2_28, hfr2⟩
+    have hs2_28' : s2 28 = L0 := by rw [hs2_28, hs1_14]; simp [L0, stageLevelBase, stageLevelExp]
+    have hs2_0 : s2 0 = stageProgCode i := by rw [hfr2 0 (by decide) (by decide), hs1_0, h13]; rfl
+    have hs2_27 : s2 27 = (triUnpair i).2 := by rw [hfr2 27 (by decide) (by decide), hs1_27, h13]
+    set s3 := Function.update s2 24 k
+    set s4 := Function.update s3 25 (L0 - k)
+    refine runsTo_seq_ex_le hb1 (by simpa [hs1_14] using h2) (fun b2 hb2 =>
+      runsTo_seq_assign_ex k hb2 rfl rfl (fun b3 hb3 =>
+        runsTo_seq_assign_ex (L0 - k) hb3 rfl (by simp [evalExpr, evalBinOp, hs2_28']) (fun b4 hb4 => ?_)))
+    rcases bitsValSliceStmt_spec 24 25 29 26 (by decide) x α w rW s4 b4
+      (by simp [s4, s3]; omega) (by simp [s4]; exact hb4) with ⟨s5, h5, hs5_29, hfr5⟩
+    exact ⟨s5, by simpa [s4] using h5,
+      by rw [hfr5 0 (by decide) (by decide)]; simp [s4, s3, hs2_0],
+      by rw [hfr5 27 (by decide) (by decide)]; simp [s4, s3, hs2_27],
+      by rw [hfr5 28 (by decide) (by decide)]; simp [s4, s3, hs2_28'],
+      by simpa [s4, s3] using hs5_29⟩
+  rcases hmain with ⟨s5, hruns, hres⟩
+  rw [show c1 + (c2 + (1 + (3 + c5))) = c1 + c2 + c5 + 4 by omega] at hruns
+  exact ⟨s5, hruns, hres⟩
 
 /-- Second half of `diagFlipBranch`: computes `n_0`, `t_0`, and invokes `S.bruteStmt`. -/
 private theorem diagFlipStep2_spec (S : SemanticSpec) (k a i : Nat) (x α w rW : Word)
@@ -2232,58 +2063,49 @@ private theorem diagFlipStep2_spec (S : SemanticSpec) (k a i : Nat) (x α w rW :
       (stageLevelBase k a i 0 + bitsVal ((x.drop k).take (stageLevelBase k a i 0 - k)) %
         stageLevelBase k a i 0)
       (stageTime a i (stageLevelBase k a i 0 +
-        bitsVal ((x.drop k).take (stageLevelBase k a i 0 - k)) % stageLevelBase k a i 0)) + 25 ≤ c5) :
+        bitsVal ((x.drop k).take (stageLevelBase k a i 0 - k)) % stageLevelBase k a i 0)) + 18 ≤ c5) :
     let L0 := stageLevelBase k a i 0
     let n0 := L0 + bitsVal ((x.drop k).take (L0 - k)) % L0
     let t0 := stageTime a i n0
     ∃ s11, RunsTo (diagFlipStep2 S k a) x α w rW s5 c5 s11
-      ((5 * a + 2) + bruteBudget (stageProgCode i) n0 t0 + 25) ∧
+      ((5 * a + 2) + bruteBudget (stageProgCode i) n0 t0 + 18) ∧
       decodeTri (s11 bruteOutReg) =
         some (if S.PromiseAt (decodeProg (stageProgCode i)) n0 (x.take k) t0
               then !(S.semanticVal (decodeProg (stageProgCode i)) (x.take n0) (x.take k) t0)
               else false) := by
   intro L0 n0 t0
-  unfold diagFlipStep2
-  set C := (5 * a + 2) + bruteBudget (stageProgCode i) n0 t0 + 25
-  have h6 : RunsTo (.assign 1 (.bin .add (.reg 28) (.bin .mod (.reg 29) (.reg 28)))) x α w rW s5 c5
-      (Function.update s5 1 n0) 5 := by
-    simpa [Expr.cost, evalExpr, evalBinOp, hs28, hs29, n0, L0] using
-      runsTo_assign 1 (.bin .add (.reg 28) (.bin .mod (.reg 29) (.reg 28))) x α w rW s5 c5
-        (by simp [Expr.cost]; omega)
+  set cA := 5 * a + 2
+  set cB := bruteBudget (stageProgCode i) n0 t0
+  have htot : 5 + (1 + (3 + (cA + (9 + cB)))) ≤ c5 := by dsimp [cA, cB] at *; omega
   set s6 := Function.update s5 1 n0
-  rcases runsTo_seq_exists (c₂ := C - 5) h6 (fun c6 hc6 _ => by
-    have h7 := runsTo_assign_const 2 k x α w rW s6 c6 (by omega)
-    set s7 := Function.update s6 2 k
-    rcases runsTo_seq_exists (c₂ := C - 6) h7 (fun c7 hc7 _ => by
-      have h8 : RunsTo (.assign 24 (.bin .add (.reg 1) (.const 1))) x α w rW s7 c7
-          (Function.update s7 24 (n0 + 1)) 3 := by
-        simpa [Expr.cost, evalExpr, evalBinOp, s7, s6] using
-          runsTo_assign 24 (.bin .add (.reg 1) (.const 1)) x α w rW s7 c7 (by simp [Expr.cost]; omega)
-      set s8 := Function.update s7 24 (n0 + 1)
-      rcases runsTo_seq_exists (c₂ := C - 9) h8 (fun c8 hc8 _ => by
-        rcases powConstStmt_spec a 24 3 26 (by decide) (by decide) (by decide)
-          x α w rW s8 c8 (by omega) with ⟨s9, h9, hs9_3, hfr9⟩
-        have hs9_3' : s9 3 = (n0 + 1) ^ a := by rw [hs9_3]; simp [s8]
-        have hs9_0 : s9 0 = stageProgCode i := by rw [hfr9 0 (by decide) (by decide)]; simp [s8, s7, s6, hs0]
-        have hs9_1 : s9 1 = n0 := by rw [hfr9 1 (by decide) (by decide)]; simp [s8, s7, s6]
-        have hs9_2 : s9 2 = k := by rw [hfr9 2 (by decide) (by decide)]; simp [s8, s7]
-        have hs9_27 : s9 27 = (triUnpair i).2 := by rw [hfr9 27 (by decide) (by decide)]; simp [s8, s7, s6, hs27]
-        rcases runsTo_seq_exists (c₂ := C - 9 - (5 * a + 2)) h9 (fun c9 hc9 _ => by
-          have h10 : RunsTo (.assign 3 (.bin .add (.bin .mul (.bin .add (.reg 27) (.const 1)) (.reg 3))
-              (.bin .add (.reg 27) (.const 1)))) x α w rW s9 c9 (Function.update s9 3 t0) 9 := by
-            simpa [Expr.cost, evalExpr, evalBinOp, hs9_27, hs9_3', t0, stageTime] using
-              runsTo_assign 3 (.bin .add (.bin .mul (.bin .add (.reg 27) (.const 1)) (.reg 3))
-                (.bin .add (.reg 27) (.const 1))) x α w rW s9 c9 (by simp [Expr.cost]; omega)
-          set s10 := Function.update s9 3 t0
-          rcases runsTo_seq_exists (c₂ := bruteBudget (stageProgCode i) n0 t0) h10 (fun c10 hc10 _ =>
-            S.bruteStmt_spec (stageProgCode i) n0 k t0 x α w rW s10 c10
-              (by simp [s10, hs9_0]) (by simp [s10, hs9_1]) (by simp [s10, hs9_2]) (by simp [s10])
-              hn0x (by omega)) (by omega) with ⟨s11, hrun, hres⟩
-          exact ⟨s11, hrun.weaken (Nat.le_refl c9) (by omega) (by omega), hres⟩) (by omega) with ⟨s11, hrun, hres⟩
-        exact ⟨s11, hrun.weaken (Nat.le_refl c8) (by omega) (by omega), hres⟩) (by omega) with ⟨s11, hrun, hres⟩
-      exact ⟨s11, hrun.weaken (Nat.le_refl c7) (by omega) (by omega), hres⟩) (by omega) with ⟨s11, hrun, hres⟩
-    exact ⟨s11, hrun.weaken (Nat.le_refl c6) (by omega) (by omega), hres⟩) (by omega) with ⟨s11, hrun, hres⟩
-  exact ⟨s11, hrun.weaken (Nat.le_refl c5) (by omega) (by omega), hres⟩
+  set s7 := Function.update s6 2 k
+  set s8 := Function.update s7 24 (n0 + 1)
+  have hmain : ∃ s11, RunsTo (diagFlipStep2 S k a) x α w rW s5 c5 s11
+      (5 + (1 + (3 + (cA + (9 + cB))))) ∧
+      decodeTri (s11 bruteOutReg) =
+        some (if S.PromiseAt (decodeProg (stageProgCode i)) n0 (x.take k) t0
+              then !(S.semanticVal (decodeProg (stageProgCode i)) (x.take n0) (x.take k) t0)
+              else false) := by
+    unfold diagFlipStep2
+    refine runsTo_seq_assign_ex n0 htot rfl (by simp [evalExpr, evalBinOp, hs28, hs29, n0, L0]) (fun b6 hb6 =>
+      runsTo_seq_assign_ex k hb6 rfl rfl (fun b7 hb7 =>
+        runsTo_seq_assign_ex (n0 + 1) hb7 rfl (by simp [evalExpr, evalBinOp]) (fun b8 hb8 => ?_)))
+    rcases powConstStmt_spec a 24 3 26 (by decide) (by decide) (by decide)
+      x α w rW s8 b8 (Nat.le_trans (Nat.le_add_right _ _) hb8) with ⟨s9, h9, hs9_3, hfr9⟩
+    have hs9_3' : s9 3 = (n0 + 1) ^ a := by rw [hs9_3]; simp [s8]
+    have hs9_0 : s9 0 = stageProgCode i := by rw [hfr9 0 (by decide) (by decide)]; simp [s8, s7, s6, hs0]
+    have hs9_1 : s9 1 = n0 := by rw [hfr9 1 (by decide) (by decide)]; simp [s8, s7, s6]
+    have hs9_2 : s9 2 = k := by rw [hfr9 2 (by decide) (by decide)]; simp [s8, s7]
+    have hs9_27 : s9 27 = (triUnpair i).2 := by rw [hfr9 27 (by decide) (by decide)]; simp [s8, s7, s6, hs27]
+    set s10 := Function.update s9 3 t0
+    exact runsTo_seq_ex_le hb8 h9 (fun b9 hb9 =>
+      runsTo_seq_assign_ex t0 hb9 rfl (by simp [evalExpr, evalBinOp, hs9_27, hs9_3', t0, stageTime])
+        (fun b10 hb10 => S.bruteStmt_spec (stageProgCode i) n0 k t0 x α w rW s10 b10
+          (by simp [s10, hs9_0]) (by simp [s10, hs9_1]) (by simp [s10, hs9_2]) (by simp [s10])
+          hn0x hb10))
+  rcases hmain with ⟨s11, hruns, hres⟩
+  rw [show 5 + (1 + (3 + (cA + (9 + cB)))) = cA + cB + 18 by omega] at hruns
+  exact ⟨s11, hruns, hres⟩
 
 /-- Exact deterministic evaluation of `diagProg S k a` at the top flip length `N = stageTop k a i`:
 independent of `(α, w, rW)`, it recovers `n_0 = L_0 + bitsVal((x.drop k).take (L_0 - k)) % L_0`
@@ -2344,67 +2166,43 @@ theorem evalProg_diagProg_flip (S : SemanticSpec) (k a i : Nat) (ha : 1 ≤ a)
   have hscan := stageScanCost_le_linear N
   have hN1_le_pow : N + 1 ≤ (N + 1) ^ (treeTargetExp k a) :=
     Nat.le_self_pow (by unfold treeTargetExp; omega) (N + 1)
-  have htot : stageScanCost N + 20 + (15 * (i + 1) + 20) + (5 * stageR k a i + 2) +
-      (15 * (L0 - k) + 2) + (5 * a + 2) + bruteBudget (stageProgCode i) n0 t0 + 80 ≤ T := by
-    unfold T diagTime diagConst
-    have hlin : stageScanCost N + 20 + (15 * (i + 1) + 20) + (5 * stageR k a i + 2) +
-        (15 * (L0 - k) + 2) + bruteBudget (stageProgCode i) n0 t0 + 80 ≤ 103000 * (N + 1) := by
-      omega
+  have hL0sub : L0 - k ≤ L0 := Nat.sub_le L0 k
+  set cF1 := (15 * (i + 1) + 20) + (5 * stageR k a i + 2) + (15 * (L0 - k) + 2) + 4
+  set cF2 := (5 * a + 2) + bruteBudget (stageProgCode i) n0 t0 + 18
+  have htotFlip : stageScanCost N + (3 + (3 + (cF1 + cF2))) ≤ T := by
+    have hlin : stageScanCost N + (3 + (3 + (cF1 + cF2))) ≤ 103000 * (N + 1) + 5 * a := by
+      dsimp [cF1, cF2]; clear hband hRlow hL0_ge hk_lt_L0 hu0_lt hn0_lt; omega
     have hlinPow : 103000 * (N + 1) ≤ 103000 * (N + 1) ^ (treeTargetExp k a) :=
       Nat.mul_le_mul_left 103000 hN1_le_pow
     have h2 : 103000 * (N + 1) ^ (treeTargetExp k a) ≤
         (110000 + 10 * treeJump k a + 10 * a) * (N + 1) ^ (treeTargetExp k a) :=
       Nat.mul_le_mul_right _ (by omega)
-    omega
+    have hpow1 : 1 ≤ (N + 1) ^ (treeTargetExp k a) := Nat.one_le_pow _ _ (by omega)
+    unfold T diagTime diagConst; clear hband hRlow hL0_ge hk_lt_L0 hu0_lt hn0_lt hL0sub h3L0_le; omega
   rcases stageScanStmt_spec k a ha x α w rW (fun _ => 0) T (by change stageScanCost N ≤ T; omega) with
     ⟨rg1, hscanRuns, _, _, hfound, _⟩
-  have hscan' : RunsTo (stageScanStmt k a) x α w rW (fun _ => 0) T rg1 (stageScanCost N) := hscanRuns
   rcases hfound i (stageR k a i) hband with ⟨h12, h13, h14, _, _, _⟩
   have h12_2 : rg1 12 = 2 := by simp [h12]
+  have hc1 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 1)) = 0 := by simp [evalExpr, evalBinOp, h12_2]
+  have hc2 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 2)) ≠ 0 := by simp [evalExpr, evalBinOp, h12_2]
   have hL0x : stageLevelBase k a i 0 ≤ x.length := by change L0 ≤ N; omega
   have hn0x : L0 + bitsVal ((x.drop k).take (L0 - k)) % L0 + k ≤ x.length := by change n0 + k ≤ N; omega
-  have hrest : ∀ b, T - stageScanCost N ≤ b → b ≤ T →
-      ∃ rgF, RunsTo
-        (.ite (.bin .eq (.reg 12) (.const 1))
-          (diagSimBranch k a)
-          (.ite (.bin .eq (.reg 12) (.const 2)) (diagFlipBranch S k a) (.assign 4 (.const 1))))
-        x α w rW rg1 b rgF (T - stageScanCost N) ∧
-        decodeTri (rgF 4) =
-          some (if S.PromiseAt (decodeProg (stageProgCode i)) n0 (x.take k) t0
-                then !(S.semanticVal (decodeProg (stageProgCode i)) (x.take n0) (x.take k) t0)
-                else false) := by
-    intro b hblo _
-    have hc1 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 1)) = 0 := by
-      simp [evalExpr, evalBinOp, h12_2]
-    have hc2 : evalExpr x α w rW rg1 (.bin .eq (.reg 12) (.const 2)) ≠ 0 := by
-      simp [evalExpr, evalBinOp, h12_2]
-    set b0 := b - 3 - 3
-    rcases diagFlipStep1_spec k a i x α w rW rg1 b0 h13 h14 hk_lt_L0 hL0x (by omega) with
-      ⟨s5, hstep1, hs0, hs27, hs28, hs29⟩
-    set cF2 := (5 * a + 2) + bruteBudget (stageProgCode i) n0 t0 + 25
-    rcases runsTo_seq_exists (c₂ := cF2) hstep1 (fun c5 hc5 _ =>
-      diagFlipStep2_spec S k a i x α w rW s5 c5 hs0 hs27 hs28 hs29 hn0x
-        (by change cF2 ≤ c5; omega))
-      (by omega) with ⟨s11, hflip0, hdec11⟩
-    have hflipRuns : RunsTo (diagFlipBranch S k a) x α w rW rg1 b0 s11 (T - stageScanCost N - 6) :=
-      hflip0.weaken (Nat.le_refl b0) (by omega) (by omega)
-    have hite2 : RunsTo (.ite (.bin .eq (.reg 12) (.const 2)) (diagFlipBranch S k a) (.assign 4 (.const 1)))
-        x α w rW rg1 (b - 3) s11 (T - stageScanCost N - 3) := by
-      have h := runsTo_ite_true (sE := .assign 4 (.const 1)) (budget := b - 3)
-        (c := T - stageScanCost N - 6) hc2 (by simp [Expr.cost]; omega)
-        (by simpa [Expr.cost, b0] using hflipRuns)
-      exact h.weaken (Nat.le_refl _) (by simp [Expr.cost]; omega) (by omega)
-    have hite1 : RunsTo
-        (.ite (.bin .eq (.reg 12) (.const 1))
-          (diagSimBranch k a)
-          (.ite (.bin .eq (.reg 12) (.const 2)) (diagFlipBranch S k a) (.assign 4 (.const 1))))
-        x α w rW rg1 b s11 (T - stageScanCost N) := by
-      have h := runsTo_ite_false (sT := diagSimBranch k a) (budget := b)
-        (c := T - stageScanCost N - 3) hc1 (by simp [Expr.cost]; omega)
-        (by simpa [Expr.cost] using hite2)
-      exact h.weaken (Nat.le_refl b) (by simp [Expr.cost]; omega) (by omega)
-    exact ⟨s11, hite1, hdec11⟩
-  rcases runsTo_seq_exists hscan' hrest (by omega) with ⟨rgF, hruns, hdec⟩
+  have hmain : ∃ rgF, RunsTo (diagProg S k a).body x α w rW (fun _ => 0) T rgF
+      (stageScanCost N + (3 + (3 + (cF1 + cF2)))) ∧
+      decodeTri (rgF 4) =
+        some (if S.PromiseAt (decodeProg (stageProgCode i)) n0 (x.take k) t0
+              then !(S.semanticVal (decodeProg (stageProgCode i)) (x.take n0) (x.take k) t0)
+              else false) := by
+    unfold diagProg; dsimp only
+    refine runsTo_seq_ex_le htotFlip hscanRuns (fun b hb =>
+      runsTo_ite_false_ex_le hb rfl hc1 (fun b1 hb1 =>
+        runsTo_ite_true_ex_le hb1 rfl hc2 (fun b2 hb2 => ?_)))
+    unfold diagFlipBranch
+    rcases diagFlipStep1_spec k a i x α w rW rg1 b2 h13 h14 hk_lt_L0 hL0x
+      (Nat.le_trans (Nat.le_add_right _ _) hb2) with ⟨s5, hstep1, hs0, hs27, hs28, hs29⟩
+    exact runsTo_seq_ex_le hb2 hstep1 (fun b3 hb3 =>
+      diagFlipStep2_spec S k a i x α w rW s5 b3 hs0 hs27 hs28 hs29 hn0x hb3)
+  rcases hmain with ⟨rgF, hruns, hdec⟩
   rw [evalProg_of_runsTo hruns]; exact hdec
 
 end DiagFlipEval
@@ -2458,6 +2256,7 @@ noncomputable def diagAdvice (S : SemanticSpec) (k a N : Nat) : Word :=
 noncomputable def diagLang (S : SemanticSpec) (k a : Nat) (x : Word) : Bool :=
   S.semanticVal (diagProg S k a) x (diagAdvice S k a x.length) (diagTime k a x.length)
 
+
 /-- Helper: zero-padding `x.take L0` via `bitsOf parentLen (bitsVal (x.take L0))` preserves
 `w_0 ++ replicate (n_r - n_0) false` across tree levels. -/
 private theorem bitsOf_bitsVal_take_append_zeros {w0 : Word} {L0 n0 n1 n2 : Nat}
@@ -2465,17 +2264,17 @@ private theorem bitsOf_bitsVal_take_append_zeros {w0 : Word} {L0 n0 n1 n2 : Nat}
     (hzeros : w0.drop L0 = List.replicate (n0 - L0) false) :
     bitsOf n2 (bitsVal ((w0 ++ List.replicate (n1 - n0) false).take L0)) =
       w0 ++ List.replicate (n2 - n0) false := by
-  have htake : (w0 ++ List.replicate (n1 - n0) false).take L0 = w0.take L0 := by
-    rw [List.take_append_of_le_length (by omega)]
+  have htake : (w0 ++ List.replicate (n1 - n0) false).take L0 = w0.take L0 :=
+    List.take_append_of_le_length (by omega)
   have hw0_split : w0 = w0.take L0 ++ List.replicate (n0 - L0) false := by
     conv_lhs => rw [← List.take_append_drop L0 w0, hzeros]
   have hlenTake : (w0.take L0).length = L0 := by simp [hn0, hL0]
   have hbo : bitsOf n2 (bitsVal (w0.take L0)) = w0.take L0 ++ List.replicate (n2 - L0) false := by
     have h0 := bitsOf_bitsVal_add (w0.take L0) (n2 - L0)
-    rwa [hlenTake, show L0 + (n2 - L0) = n2 by omega] at h0
+    rwa [hlenTake, Nat.add_sub_cancel' (Nat.le_trans hL0 hn2)] at h0
   rw [htake, hbo]
   conv_rhs => rw [hw0_split]
-  rw [List.append_assoc, ← List.replicate_add, show n0 - L0 + (n2 - n0) = n2 - L0 by omega]
+  rw [List.append_assoc, ← List.replicate_add, Nat.add_comm (n0 - L0), Nat.sub_add_sub_cancel hn2 hL0]
 
 /-- Elementary exponential bound: `L0 < 2 ^ (L0 - k)` whenever `2 ^ (k + 4) ≤ L0`. -/
 private theorem lt_two_pow_sub_of_pow_add_four {k L0 : Nat} (hL0 : 2 ^ (k + 4) ≤ L0) :
@@ -2485,17 +2284,19 @@ private theorem lt_two_pow_sub_of_pow_add_four {k L0 : Nat} (hL0 : 2 ^ (k + 4) �
     induction j with
     | zero => decide
     | succ j ih =>
-        have hstep : 2 ^ (j + 1 + 4) = 2 * 2 ^ (j + 4) := by
-          rw [show j + 1 + 4 = (j + 4) + 1 by omega, pow_succ']
+        rw [Nat.add_right_comm j 1 4, pow_succ']
         omega
   have hk_le : 2 * k + 16 ≤ L0 := by
     have h1 : k + 1 ≤ 2 ^ k := Nat.lt_two_pow_self
     have h2 : 2 ^ (k + 4) = 16 * 2 ^ k := by rw [pow_add]; ring
     omega
   set j := L0 - k - 4
-  have hEq : L0 - k = j + 4 := by omega
+  have hEq : L0 - k = j + 4 := by dsimp [j]; clear h2m hL0; omega
+  have hlt : L0 < 2 * (j + 4) := by
+    have hsub : L0 - k + k = L0 := Nat.sub_add_cancel (by omega)
+    rw [← hEq]; omega
   rw [hEq]
-  exact Nat.lt_of_lt_of_le (by omega) (h2m j)
+  exact Nat.lt_of_lt_of_le hlt (h2m j)
 
 end DiagAdviceAndLang
 
