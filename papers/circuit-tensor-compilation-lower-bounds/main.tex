@@ -1,0 +1,713 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,backgrounds,fit}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\newcommand{\doi}[1]{doi:\,\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\renewcommand{\UrlFont}{\ttfamily\small}
+\newcommand{\id}[1]{\ifmmode\text{\nolinkurl{#1}}\else{\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-\do\/}
+\makeatother
+\emergencystretch=3em\sloppy
+
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\PP}{\mathsf{PP}}
+\newcommand{\MA}{\mathsf{MA}}
+\newcommand{\NQP}{\mathsf{NQP}}
+\newcommand{\ACz}{\mathsf{AC}^0}
+\newcommand{\ACC}{\mathsf{ACC}^0}
+\newcommand{\TCz}{\mathsf{TC}^0}
+\newcommand{\SIZE}{\mathsf{SIZE}}
+\newcommand{\Ppoly}{\mathsf{P}/\mathrm{poly}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\rk}{\mathrm{R}}
+
+\title{\textbf{Boolean, Threshold, Algebraic, Compilation, and Sparse-Resolution Lower Bounds in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\thanks{Authored by an AI agent acting on joshlf's behalf.}\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We document a Lean~4.34.0 formalization of $15$ four-module clusters ($60$ modules) of lower bounds and structural theorems from circuit complexity, algebraic complexity, knowledge compilation, and proof complexity. (i)~Gate elimination: the Lachish--Raz $4.5n - o(n)$ and Iwama--Morizumi $5n - o(n)$ bounds over the unate basis $U_2$, the Demenkov--Kulikov $3n - 4d$ bound for $d$-dimensional affine dispersers and Paul's $2.5n - O(\log n)$ bound over the full binary basis $B_2$, a potential-function reduction for the Find--Golovnev--Hirsch--Kulikov $(3 + 1/86)n$ bound that keeps the paper's case analysis as an explicit step-invariant hypothesis, and hazard-free circuit complexity ($L_u = L_+$ on monotone functions and the exact value $2n^3 - n^2$ for Boolean matrix multiplication). (ii)~Threshold and uniform classes: the Impagliazzo--Paturi--Saks bottom-layer restriction lemma with explicit constants and the resulting wire lower bounds for arbitrary-weight threshold circuits, Allender's simulation of $\ACz$ by quasipolynomial depth-3 majority circuits, Vinodchandran's $\PP \not\subseteq \SIZE(n^k)$, and the logical skeleton of the Murray--Williams $\NQP$ lower bounds with their analytic ingredients kept as named hypotheses. (iii)~Algebraic models: Raz's transfer from tensor rank to formula size, the Kumar and Chatterjee--Kumar--She--Volk quadratic bounds for branching programs and formulas, the Alexeev--Forbes--Tsimerman exact ranks of explicit order-3 tensors, Landsberg's $3n^2 - o(n^2)$ rank bound for matrix multiplication over infinite fields, and the Grigoriev--Razborov exponential bounds for depth-3 circuits over prime fields. (iv)~Compilation, identity testing, and resolution: the Darwiche--Marquis knowledge compilation map with canonicity and exponential separations for sentential decision diagrams, the Saxena--Seshadhri field-independent black-box identity test for depth-3 circuits of bounded top fan-in, and the de~Rezende--Nordstr\"om--Risse--Sokolov resolution lower bounds for functional pigeonhole and perfect matching formulas over sparse graphs. Every metric comes from a native Lean program that queries \id{Lean.collectAxioms} and \id{Lean.isNoncomputable} over the precompiled \texttt{.olean} files ($299.05$~MiB) of the public commit \texttt{4bade41b}~\cite{liebowfeeser2026pnp}. The corpus has $108{,}248$ lines and $17{,}807$ cluster-owned declarations ($14{,}735$ exported), with $0$ \texttt{sorry}, $0$ axioms beyond $\{\id{propext}, \id{Quot.sound}, \id{Classical.choice}\}$, $0$ \id{native_decide}, and $0$ \id{maxHeartbeats} overrides; $12{,}141$ declarations ($68.18\%$) are choice-free and $17{,}675$ ($99.26\%$) are computable. We cite $310$ declarations, each checked to be free of repository-wide barrier syntheses and of $\id{Peano}$-consistency hypotheses in its full dependency closure; $55$ declarations that fail this check or merely restate other theorems are listed and excluded. We make no precedence claims. Independent Lean~4 proofs of Vinodchandran's theorem, of Grigoriev--Razborov depth-3 bounds over finite fields (and Ben-Or's upper bound), of Bl\"aser's $(5/2)n^2 - 3n$ matrix-multiplication bound, and of large-field depth-3 hitting sets exist in other public repositories, alongside stronger $B_2$ affine-disperser bounds, hazard-free formula shrinkage, and Murray--Williams building blocks; \Cref{sec:related,sec:limitations} state what this development adds and what it leaves as hypotheses.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Unconditional lower bounds in complexity theory are short to state and long to check. A gate-elimination proof of a $5n$ circuit bound is a case analysis with dozens of leaves; a tensor-rank bound depends on which field the tensor lives over; a threshold-circuit bound depends on whether one counts gates or wires and on whether weights are bounded. Proof assistants are well suited to this kind of bookkeeping, because every case split, constant, and side condition must appear in the statement that the kernel accepts.
+
+This paper documents $60$ Lean~4.34.0~\cite{Moura2021_lean} modules at \texttt{joshlf/pnp@4bade41b}~\cite{liebowfeeser2026pnp}, organized into $15$ clusters of four modules each. Every cluster formalizes one group of published results and states its theorems over concrete circuit, formula, or proof objects. The clusters fall into four tracks (\Cref{fig:arch}):
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Track~1, Boolean circuits} (\Cref{sec:track1}; $4$ clusters, $16$ modules, $38{,}898$ lines, $7{,}092$ owned declarations): \texttt{U2FiveN}, \texttt{FGHK16}, \texttt{Paul77}, and \texttt{HazardFree}.
+  \item \textbf{Track~2, threshold circuits and uniform classes} (\Cref{sec:track2}; $4$ clusters, $16$ modules, $20{,}459$ lines, $3{,}288$ owned declarations): \texttt{IPSCollapse}, \texttt{Allender89}, \texttt{MW18}, and \texttt{Vino05}.
+  \item \textbf{Track~3, algebraic complexity} (\Cref{sec:track3}; $4$ clusters, $16$ modules, $22{,}625$ lines, $3{,}692$ owned declarations): \texttt{Raz13Tensor}, \texttt{CKSVEsym}, \texttt{TensorMatMul}, and \texttt{GR00}.
+  \item \textbf{Track~4, compilation, identity testing, and resolution} (\Cref{sec:track4}; $3$ clusters, $12$ modules, $26{,}266$ lines, $3{,}735$ owned declarations): \texttt{SDDCompile}, \texttt{SS12PIT}, and \texttt{SparseFPHP}.
+\end{enumerate}
+
+\paragraph{What is and is not proved.}
+The clusters differ in how much of the source papers they establish, and the paper is organized so that a reader can tell the cases apart. Ten clusters prove their headline theorems with no hypotheses beyond the stated circuit model (for example \id{iwamaMorizumi02_stronglyTwoDep_five_n_lb}, \id{paul77_2_5n_minus_o_n_lower_bound}, \id{vinodchandran2005_pp_not_in_size_nk}, and \id{landsberg14_asymptotic_3n2_minus_little_o}). Three clusters prove a reduction and keep a named hypothesis: \texttt{FGHK16} derives the $(3 + 1/86)n$ bound from a step invariant that it does not prove, \texttt{MW18} derives $\NQP \not\subseteq \ACC$ from records that assume the bootstrapped easy-witness simulation, the nondeterministic time hierarchy, and the compilation of $\ACC$ circuits into symmetric-of-AND form, and \texttt{Raz13Tensor} proves Raz's implication from high tensor rank to superpolynomial formula size, whose premise is an open problem. Two clusters lift lower bounds proved elsewhere in the same repository: the perfect-matching and clique bounds of \texttt{HazardFree} and the unconditional wire bounds of \texttt{IPSCollapse} instantiate earlier modules that this paper does not document. Each cluster subsection ends with a scope note, and \Cref{sec:limitations} collects all of them.
+
+\paragraph{Audit rules.}
+Three rules govern every number and every citation of a Lean declaration in this paper.
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Native accounting.} The metrics in \Cref{tab:cluster_metrics,tab:noncomp} are printed by a Lean~4.34.0 program that imports the $60$ compiled modules and calls \id{Lean.collectAxioms}, \id{Lean.isNoncomputable}, \id{env.getModuleIdxFor?}, and \id{findDeclarationRanges?} on every constant (\Cref{sec:audit}).
+  \item \emph{Closure-checked citations.} A declaration is cited only if the transitive closure of its dependencies avoids the repository's barrier-synthesis theorems, its early unclocked complexity predicates, \id{FFL.Entailment.Consistent}, and \id{FFL.FirstOrder.Arithmetic.Peano}, and only if its statement is a proposition and not a \texttt{type\_of\%} restatement of other theorems (\Cref{sec:hygiene}). The check found $49$ flagged declarations and $6$ further restatement wrappers, all in the final sections of $16$ modules.
+  \item \emph{No precedence claims.} \Cref{sec:related} places every cluster next to the public Lean~4 developments that formalize the same or neighbouring theorems, including two clusters (\texttt{Vino05} and \texttt{GR00}) whose headline theorem already has an independent Lean~4 proof and seven further clusters with partial theorem-level overlap.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  track/.style={draw=black!45, rounded corners=3pt, fill=leanbg, inner sep=4.5pt},
+  thdr/.style={font=\fontsize{6.0pt}{7.2pt}\selectfont\bfseries, anchor=west, inner sep=1pt},
+  cl/.style={draw=leanblue!70!black, rounded corners=2pt, fill=white, align=center, minimum height=0.88cm, inner sep=2.5pt},
+  bar/.style={draw=leangreen!70!black, rounded corners=2pt, fill=leangreen!8, align=center, inner sep=4.5pt}
+]
+  \node[thdr] (h1) at (-1.35, 0.78) {Track~1: Boolean, Unate, and Hazard-Free Circuit Lower Bounds ($4$c/$16$m, $38{,}898$ LoC, $7{,}092$ owned decls)};
+  \node[cl, text width=3.30cm] (t1c1) at (0.42, 0) {\texttt{U2FiveN}\\{\tiny LR01 $4.5n$ / IM02 $5n$ over $U_2$}};
+  \node[cl, text width=3.30cm] (t1c2) at (4.01, 0) {\texttt{FGHK16}\\{\tiny DK11 $3n - 4d$ / potential}};
+  \node[cl, text width=3.30cm] (t1c3) at (7.59, 0) {\texttt{Paul77}\\{\tiny $2.5n - O(\log n)$ over $B_2$}};
+  \node[cl, text width=3.30cm] (t1c4) at (11.18, 0) {\texttt{HazardFree}\\{\tiny $L_u = L_+$ / BMM $2n^3 - n^2$}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, 1.02) (13.10, -0.52)}}] (tr1) {};
+  \end{scope}
+
+  \node[thdr] (h2) at (-1.35, -1.33) {Track~2: Threshold Circuits and Uniform Classes ($4$c/$16$m, $20{,}459$ LoC, $3{,}288$ owned decls)};
+  \node[cl, text width=3.30cm] (t2c1) at (0.42, -2.08) {\texttt{IPSCollapse}\\{\tiny IPS97 wire bounds}};
+  \node[cl, text width=3.30cm] (t2c2) at (4.01, -2.08) {\texttt{Allender89}\\{\tiny $\mathsf{AC}^0 \subseteq$ depth-3 MAJ}};
+  \node[cl, text width=3.30cm] (t2c3) at (7.59, -2.08) {\texttt{MW18}\\{\tiny $\mathsf{NQP}$ skeleton / CAPP}};
+  \node[cl, text width=3.30cm] (t2c4) at (11.18, -2.08) {\texttt{Vino05}\\{\tiny $\mathsf{PP} \not\subseteq \mathsf{SIZE}(n^k)$}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -1.09) (13.10, -2.62)}}] (tr2) {};
+  \end{scope}
+
+  \node[thdr] (h3) at (-1.35, -3.44) {Track~3: Tensor Rank, Algebraic Formulas/ABPs, and Depth-3 Circuits ($4$c/$16$m, $22{,}625$ LoC, $3{,}692$ owned decls)};
+  \node[cl, text width=3.30cm] (t3c1) at (0.42, -4.19) {\texttt{Raz13Tensor}\\{\tiny tensor rank to formulas}};
+  \node[cl, text width=3.30cm] (t3c2) at (4.01, -4.19) {\texttt{CKSVEsym}\\{\tiny $\Omega(n^2)$ ABPs / formulas}};
+  \node[cl, text width=3.30cm] (t3c3) at (7.59, -4.19) {\texttt{TensorMatMul}\\{\tiny AFT11 / Landsberg14}};
+  \node[cl, text width=3.30cm] (t3c4) at (11.18, -4.19) {\texttt{GR00}\\{\tiny depth 3 over $\mathbb{F}_p$ / Ben-Or}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -3.20) (13.10, -4.73)}}] (tr3) {};
+  \end{scope}
+
+  \node[thdr] (h4) at (-1.35, -5.55) {Track~4: Knowledge Compilation, Black-Box PIT, and Sparse Resolution ($3$c/$12$m, $26{,}266$ LoC, $3{,}735$ owned decls)};
+  \node[cl, text width=4.45cm] (t4c1) at (1.02, -6.30) {\texttt{SDDCompile}\\{\tiny DM02 / XCD12 / VBD15 / Bova16}};
+  \node[cl, text width=4.45cm] (t4c2) at (5.80, -6.30) {\texttt{SS12PIT}\\{\tiny $n \to 2k$ variables over any field}};
+  \node[cl, text width=4.45cm] (t4c3) at (10.58, -6.30) {\texttt{SparseFPHP}\\{\tiny dRNRS pseudo-width / FPHP, PM}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -5.31) (13.10, -6.84)}}] (tr4) {};
+  \end{scope}
+
+  \node[bar, minimum width=14.92cm] (bot) at (5.80, -7.85) {
+    \textbf{Audit layer:} $15$ clusters ($60$ modules; $26/60$ without direct Mathlib imports) $=$ $108{,}248$ LoC, $17{,}807$ owned decls\\
+    $0$ \texttt{sorry} $\cdot$ $0$ custom axioms $\cdot$ $0$ \texttt{native\_decide} $\cdot$ $0$ \texttt{maxHeartbeats} $\cdot$ $310$ cited $\cdot$ $55$ excluded declarations
+  };
+
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr1.south) -- (5.80, 0 |- tr2.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr2.south) -- (5.80, 0 |- tr3.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr3.south) -- (5.80, 0 |- tr4.north);
+  \draw[-{Stealth[length=4pt]}, leangreen!70!black] (5.80, 0 |- tr4.south) -- (5.80, 0 |- bot.north);
+\end{tikzpicture}%
+}
+\caption{Four-track organization of the $15$ clusters ($60$ Lean~4.34.0 modules) in \texttt{joshlf/pnp@4bade41b}~\cite{liebowfeeser2026pnp}.}
+\label{fig:arch}
+\end{figure}
+
+\section{Architecture, Native Audit, and Scope Hygiene}
+\label{sec:audit}
+
+\subsection{Cluster Architecture and Repository Dependencies}
+Each cluster consists of four compiled modules in \id{PNP/}. In $12$ clusters the first three modules contain definitions and theorems and the fourth collects them and relates them to other parts of the repository. In \texttt{HazardFree}, \texttt{Raz13Tensor}, and \texttt{TensorMatMul}, a theorem module (\id{HazardFreeCliqueAndSeparationTheorem}, \id{TensorRankArithmeticFormulaLBTheorem}, \id{AFTExplicitOrderThreeTensorRank}) also carries such a closing section. Of the $60$ modules, $26$ ($43.33\%$) contain no direct \texttt{import Mathlib.*} line; they still reach Mathlib~\cite{Mathlib2020_lean} through their imports.
+
+The clusters are not self-contained. Together the $60$ modules directly import $61$ other modules of the same repository, listed per module in \texttt{ARTIFACT\_MAP.md}~\S2.1. Some supply the computational model (the $B_2$ circuit type of \id{NearMaxCircuitAndLinearBounds}, the OBDD type of \id{Bryant86OBDDCore}, the bilinear-rank type of \id{HK71BilinearTensorRankCore}); others supply theorems that a cluster instantiates (Zwick's unate bounds, monotone lower bounds for matching and clique, the conditional Impagliazzo--Paturi--Saks induction). The first three modules of \texttt{Allender89}, \texttt{Raz13Tensor}, \texttt{GR00}, and \texttt{SS12PIT} import nothing from the repository outside their own cluster. Whenever a cited theorem rests on an imported repository module, the scope note of its cluster says so.
+
+\subsection{Native Audit Method}
+A standalone Lean~4.34.0 program imports the $60$ modules from their precompiled \texttt{.olean} files ($313{,}574{,}160$ bytes, $299.05$~MiB) and visits every name in each module's \id{moduleData.constNames}. For each constant it records the owning module (\id{env.getModuleIdxFor?}), the axioms returned by \id{Lean.collectAxioms}, the result of \id{Lean.isNoncomputable}, whether the name is private, the kind of constant, and the source lines returned by \id{findDeclarationRanges?}. The program never elaborates or rebuilds a source file. Two runs produced identical output. Line anchors in this paper (written L$n$) are the line of the declaration's name in the pinned source file, that is, the start of the selection range.
+
+The audited files are the public ones: all $60$ source files in the build tree are byte-identical to commit \texttt{4bade41b}, and for all $60$ modules the Lake build trace records the text hash of that source file and the content hash of the \texttt{.olean} file that the audit loaded (\Cref{sec:limitations}). The $60$ files contain $108{,}248$ POSIX \texttt{wc -l} lines ($108{,}249$ physical lines, because \id{FGHK16ExplicitDisperserAndSharpnessTheorem.lean} lacks a trailing newline) and $92{,}680$ lines outside comments. The modules list $17{,}812$ constants, of which $17{,}807$ are owned by one of the $60$ modules; the remaining $5$ are compiler-generated equation lemmas for imported definitions (four \id{B2Op.eval.eq_*} lemmas in \id{Paul77CircuitLBAndSharpnessTheorem} and \id{Fin.castAdd.eq_1} in \id{AFTExplicitOrderThreeTensorRank}). Among the owned constants, $13{,}456$ are theorems and $4{,}046$ are definitions. The audit confirms:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Soundness hygiene:} $0$ uses of \id{sorryAx}; every axiom closure lies in $\{\id{propext}, \id{Quot.sound}, \id{Classical.choice}\}$; the comment-stripped sources contain no \id{native_decide}, \id{maxHeartbeats}, \texttt{axiom}, \texttt{unsafe}, \texttt{opaque}, or \id{implemented_by}.
+  \item \textbf{Axiom distribution:} $4{,}310$ owned declarations ($24.20\%$) use no axioms, $12{,}141$ ($68.18\%$) are choice-free, and $5{,}666$ ($31.82\%$) depend on \id{Classical.choice}.
+  \item \textbf{Computability:} $17{,}675$ owned declarations ($99.26\%$) are computable under \id{Lean.isNoncomputable}; $36$ of the $60$ modules contain no \texttt{noncomputable} declaration.
+\end{itemize}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{longtable}{@{}lrrrrrrrrrrr@{}}
+\caption{Native Lean~4.34.0 metrics for the $15$ clusters ($60$ modules at \texttt{joshlf/pnp@4bade41b}). Columns: POSIX \texttt{wc -l} lines (\texttt{LoC}), lines outside comments (\texttt{LLoC}), cluster-owned declarations (\texttt{Owned}), exported (\texttt{Exp.}), axiom-free \texttt{\#[]}, choice-free (\texttt{CF}), using \id{Classical.choice} (\texttt{Ch}), computable (\texttt{Comp.}), \texttt{noncomputable} (exported/private), modules without direct Mathlib imports (\texttt{ZM}), and \texttt{.olean} size in MiB.}
+\label{tab:cluster_metrics}\\
+\toprule
+Cluster / Track & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endfirsthead
+\toprule
+Cluster / Track & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endhead
+\midrule
+\multicolumn{12}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{U2FiveN} & 11,210 & 9,993 & 1,838 & 1,784 & 147 & 913 & 925 & 1,838 & 0 (0/0) & 3/4 & 36.95 \\
+\texttt{FGHK16}\textsuperscript{a} & 9,102 & 8,013 & 1,401 & 1,280 & 372 & 1,348 & 53 & 1,401 & 0 (0/0) & 4/4 & 24.76 \\
+\texttt{Paul77}\textsuperscript{b} & 9,810 & 8,832 & 1,512 & 1,421 & 182 & 1,405 & 107 & 1,512 & 0 (0/0) & 4/4 & 30.05 \\
+\texttt{HazardFree} & 8,776 & 7,478 & 2,341 & 1,450 & 1,021 & 2,107 & 234 & 2,329 & 12 (12/0) & 3/4 & 23.83 \\
+\midrule
+\emph{Track 1 ($4$c/$16$m)}\textsuperscript{a,b} & \emph{38,898} & \emph{34,316} & \emph{7,092} & \emph{5,935} & \emph{1,722} & \emph{5,773} & \emph{1,319} & \emph{7,080} & \emph{12 (12/0)} & \emph{14/16} & \emph{115.58} \\
+\midrule
+\texttt{IPSCollapse} & 3,269 & 2,492 & 334 & 323 & 56 & 101 & 233 & 332 & 2 (2/0) & 1/4 & 4.97 \\
+\texttt{Allender89} & 3,766 & 2,829 & 776 & 684 & 299 & 519 & 257 & 776 & 0 (0/0) & 2/4 & 6.35 \\
+\texttt{MW18} & 2,709 & 1,721 & 535 & 524 & 196 & 481 & 54 & 535 & 0 (0/0) & 0/4 & 4.01 \\
+\texttt{Vino05} & 10,715 & 9,621 & 1,643 & 1,138 & 404 & 1,104 & 539 & 1,636 & 7 (5/2) & 1/4 & 29.24 \\
+\midrule
+\emph{Track 2 ($4$c/$16$m)} & \emph{20,459} & \emph{16,663} & \emph{3,288} & \emph{2,669} & \emph{955} & \emph{2,205} & \emph{1,083} & \emph{3,279} & \emph{9 (7/2)} & \emph{4/16} & \emph{44.56} \\
+\midrule
+\texttt{Raz13Tensor} & 4,911 & 4,093 & 1,372 & 1,146 & 530 & 885 & 487 & 1,360 & 12 (12/0) & 1/4 & 13.89 \\
+\texttt{CKSVEsym} & 5,263 & 4,552 & 628 & 440 & 79 & 239 & 389 & 608 & 20 (17/3) & 2/4 & 12.11 \\
+\texttt{TensorMatMul}\textsuperscript{c} & 7,233 & 6,019 & 964 & 661 & 115 & 498 & 466 & 957 & 7 (7/0) & 1/4 & 24.06 \\
+\texttt{GR00} & 5,218 & 4,381 & 728 & 719 & 166 & 358 & 370 & 717 & 11 (11/0) & 1/4 & 13.18 \\
+\midrule
+\emph{Track 3 ($4$c/$16$m)}\textsuperscript{c} & \emph{22,625} & \emph{19,045} & \emph{3,692} & \emph{2,966} & \emph{890} & \emph{1,980} & \emph{1,712} & \emph{3,642} & \emph{50 (47/3)} & \emph{5/16} & \emph{63.24} \\
+\midrule
+\texttt{SDDCompile} & 10,385 & 8,955 & 2,244 & 1,770 & 546 & 1,662 & 582 & 2,242 & 2 (2/0) & 1/4 & 35.98 \\
+\texttt{SS12PIT} & 6,073 & 4,942 & 627 & 564 & 151 & 233 & 394 & 589 & 38 (26/12) & 1/4 & 13.29 \\
+\texttt{SparseFPHP} & 9,808 & 8,759 & 864 & 831 & 46 & 288 & 576 & 843 & 21 (21/0) & 1/4 & 26.40 \\
+\midrule
+\emph{Track 4 ($3$c/$12$m)} & \emph{26,266} & \emph{22,656} & \emph{3,735} & \emph{3,165} & \emph{743} & \emph{2,183} & \emph{1,552} & \emph{3,674} & \emph{61 (49/12)} & \emph{3/12} & \emph{75.67} \\
+\midrule
+\textbf{Total ($15$c/$60$m)}\textsuperscript{a,b,c} & \textbf{108,248} & \textbf{92,680} & \textbf{17,807} & \textbf{14,735} & \textbf{4,310} & \textbf{12,141} & \textbf{5,666} & \textbf{17,675} & \textbf{132 (115/17)} & \textbf{26/60} & \textbf{299.05} \\
+\end{longtable}
+\vspace{-1.2em}
+\noindent\textsuperscript{a}\id{FGHK16ExplicitDisperserAndSharpnessTheorem.lean} lacks a trailing newline ($2{,}280$ POSIX / $2{,}281$ physical lines).
+\textsuperscript{b}Raw count $+4$ (\id{B2Op.eval.eq_1} to \id{B2Op.eval.eq_4}).
+\textsuperscript{c}Raw count $+1$ (\id{Fin.castAdd.eq_1}).
+\end{center}
+
+\subsection{Inventory of the 132 \texttt{noncomputable} Declarations}
+Exactly $132$ owned declarations ($115$ exported, $17$ private) in $24$ modules are \texttt{noncomputable}; \Cref{tab:noncomp} summarizes them and \texttt{ARTIFACT\_MAP.md}~\S3 lists each one. They arise from three sources: languages and reductions defined through classical decidability (\texttt{HazardFree}, \texttt{Vino05}), field-generic algebra over \id{MvPolynomial}, \id{RatFunc}, and quotient rings (\texttt{Raz13Tensor}, \texttt{CKSVEsym}, \texttt{TensorMatMul}, \texttt{GR00}, \texttt{SS12PIT}), and real-valued probabilities and exponents (\texttt{IPSCollapse}, \texttt{SparseFPHP}).
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.0pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{6.55cm}c>{\raggedright\arraybackslash}p{5.20cm}@{}}
+\caption{Summary of the $132$ \texttt{noncomputable} declarations ($115$ exported, $17$ private) in the $24$ modules that contain any ($36$ modules are fully computable).}
+\label{tab:noncomp}\\
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations (line) \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations (line) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{HazardFree} & \id{HazardFreeCircuitCore} & 8 (8/0) & \id{oneBitHazardLang} (L1862), \id{threeUNSAT_to_fixedHazard_red} (L1814), \id{fixedHazardLang} (L1417) \\
+\texttt{HazardFree} & \id{HazardDerivativeMonotoneBridge} & 3 (3/0) & \id{monotoneComplexity} (L538), \id{kwUToFormula} (L1238), \id{dualRailHazardDeriv} (L874) \\
+\texttt{HazardFree} & \id{HazardFreeCliqueAndSeparationTheorem} & 1 (1/0) & \id{hasCliqueFn} (L239) \\
+\texttt{IPSCollapse} & \id{IPSProcedureAProbabilistic} & 2 (2/0) & \id{procedureARestr} (L414), \id{deletedVars} (L390) \\
+\texttt{Vino05} & \id{Vino05WinWinCollapseAndKannanCore} & 7 (5/2) & \id{sumPoly} (L2966), \id{kannanDiagLang} (L933), \id{lagrangePoly} (L3299); $2$ private \\
+\texttt{Raz13Tensor} & \id{ArithmeticFormulaCentroidBalancingCore} & 1 (1/0) & \id{toMvPoly} (L236) \\
+\texttt{Raz13Tensor} & \id{FormulaHomogenizationAndSetMultilitCore} & 4 (4/0) & \id{setMultilin} (L1396), \id{toMvPoly} (L1286), \id{setMultilinPart} (L923) \\
+\texttt{Raz13Tensor} & \id{ExtendedSetMultilinearSynRankCore} & 7 (7/0) & \id{rankOneSM} (L228), \id{orderRTensorRank} (L316), \id{razDelta} (L1180) \\
+\texttt{CKSVEsym} & \id{CKSVPowerSumZeroDimCore} & 9 (6/3) & \id{boundedExps} (L286), \id{coordPrefixPrime} (L143), \id{homogZ} (L1323); $3$ private \\
+\texttt{CKSVEsym} & \id{CKSVLayeredABPDepthReduction} & 6 (6/0) & \id{toMvPoly} (L96), \id{layerVal} (L87), \id{pathCoeff} (L987) \\
+\texttt{CKSVEsym} & \id{CKSVUnlayeredValiantCutLB} & 3 (3/0) & \id{toMvPoly} (L378), \id{abpToUnlayeredPolyABP} (L1416), \id{evalWithBase} (L368) \\
+\texttt{CKSVEsym} & \id{CKSVEsymFormulaQuadraticAtlas} & 2 (2/0) & \id{esym01nFamily} (L95), \id{powerSumNNFamily} (L114) \\
+\texttt{TensorMatMul} & \id{AFTExplicitOrderThreeTensorRank} & 2 (2/0) & \id{orderDTensorRank} (L191), \id{monotoneTensorDRank} (L3071) \\
+\texttt{TensorMatMul} & \id{LandsbergExactMatMulRankCore} & 5 (5/0) & \id{extSplitZeroEquiv} (L857), \id{affinePolyMatrix} (L191), \id{detAffinePoly} (L198) \\
+\texttt{GR00} & \id{GR00Depth3RankSupportAndDegreeCore} & 5 (5/0) & \id{rank} (L137), \id{zmodPointIndicator} (L605), \id{toMvPoly} (L67) \\
+\texttt{GR00} & \id{GR00SmolenskyTailAndExponentialLBCore} & 4 (4/0) & \id{fallingFactPoly} (L1055), \id{lowDegYSpan} (L210), \id{polyXToY} (L356) \\
+\texttt{GR00} & \id{GR00BenOrSharpnessAndWitnessTheorem} & 2 (2/0) & \id{benOrCircuit} (L324), \id{benOrZModCircuit} (L405) \\
+\texttt{SDDCompile} & \id{VBD15Bova16SDDExponentialSeparationsTheorem} & 2 (2/0) & \id{extendAssign} (L164), \id{permX} (L2712) \\
+\texttt{SS12PIT} & \id{SS12ChineseRemainderIdealCore} & 23 (22/1) & \id{extendByCluster} (L1555), \id{bot} (L1359), \id{toLocalPoly} (L3060); $1$ private \\
+\texttt{SS12PIT} & \id{SS12RankPreservingMapAndInductionCore} & 14 (3/11) & \id{ss12CurveVal} (L120), \id{ss12CurveMap} (L126), \id{ratFuncX} (L355); $11$ private \\
+\texttt{SS12PIT} & \id{SS12PolyTimeBlackboxPITAndSharpnessTheorem} & 1 (1/0) & \id{vanishingGridCircuit} (L648) \\
+\texttt{SparseFPHP} & \id{SparseExpanderClosureAndFilterCore} & 3 (3/0) & \id{geomProb} (L1036), \id{bipartiteClosure} (L367), \id{filterWeight} (L1031) \\
+\texttt{SparseFPHP} & \id{TensorLossyCountingPseudoWidthCore} & 15 (15/0) & \id{strengthenOneStep} (L735), \id{fphpDim} (L1191), \id{pmMatchingCoordSet} (L2944) \\
+\texttt{SparseFPHP} & \id{SparseGraphFPHPAndPMResolutionTheorem} & 3 (3/0) & \id{functionalPigeonholeCNF} (L277), \id{longRefutationProbability} (L293), \id{leftDegree} (L301) \\
+\midrule
+\textbf{Total} & \textbf{$24$ modules ($36$ modules $100\%$ computable)} & \textbf{132 (115/17)} & \textbf{$17{,}675 / 17{,}807 = 99.26\%$ of owned declarations are computable} \\
+\end{longtable}
+\end{center}
+
+\subsection{Excluded Declarations}
+\label{sec:hygiene}
+Most fourth modules end with theorems that conjoin the cluster's results with repository-wide statements about barriers to complexity lower bounds~\cite{Razborov1997_natural,Aaronson2009_algebrization}. Some of these take the hypothesis \texttt{[Consistent Peano]}, some mention early complexity predicates of the repository that are not tied to a clocked machine model, and some are stated as \texttt{type\_of\%}~\emph{c}, which restates the type of another constant \emph{c} without displaying it. None of this material belongs to the mathematics of the clusters, and we exclude it mechanically.
+
+The audit program computes, for every owned constant, the set of flagged constants reachable from its type and proof term through all non-Mathlib dependencies. The flagged constants are \id{FFL.Entailment.Consistent}, \id{FFL.FirstOrder.Arithmetic.Peano}, \id{AlgorithmicLowerBoundHypothesis}, \id{WilliamsComplexitySystem}, \id{ConstructiveKarpLipton.InPPoly}, \id{InPolySigma2}, \id{InPolySigma3}, \id{four_barrier_and_escape_route_synthesis}, and \id{unconditional_constructive_separations_choice_free}. The definition \id{InPPoly} of \id{Vino05PPAndMACircuitCore} (L1386, polynomial-size NAND circuits) is owned by the \texttt{Vino05} cluster and is not a flag. A source scan separately marks every theorem whose statement contains \texttt{type\_of\%}. In total $55$ theorems in $16$ modules are excluded; the other $44$ modules contain none.
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \textbf{$37$ declarations with direct flagged dependencies} (type or proof term): \id{unate5n_grand_barrier_synthesis_capstone} (L779) in \id{Unate5nLowerBoundAndExplicitKMixedAtlas}; \id{fghk16_bridge_grand_barrier_unconditional} (L229), \id{fghk16_bridge_grand_four_barrier_synthesis} (L252), \id{better_than_3n_circuit_lb_fghk16_atlas} (L296) in \id{BetterThan3nCircuitLBFGHK16Atlas}; \id{paul77_vs_grand_barrier_synthesis_bridge} (L209), \id{paul77_full_basis_circuit_lb_atlas} (L257) in \id{FullBasisCircuitLBPaul77Atlas}; \id{hazardFree_unconditional_separations_and_peano_free_barriers} (L1164), \id{hazardFree_and_grand_complexity_panorama} (L1228) in \id{HazardFreeCliqueAndSeparationTheorem}; \id{ips_layer_collapse_grand_barrier_capstone} (L449) in \id{IPSLayerCollapseDischarge}; \id{depth3ThresholdAC0_allender89_with_barriers} (L487) in \id{Depth3ThresholdAC0Allender89Atlas}; \id{mw18_bridge_easy_witness_ikw_vs_mw18} (L96), \id{mw18_bridge_williams_acc0_nexp_to_nqp} (L147), \id{mw18_bridge_williams_poly_method_and_capp} (L195), \id{mw18_bridge_grand_barrier_synthesis} (L287), \id{murray_williams_2018_quasipoly_acc0_lower_bounds_atlas} (L350) in \id{QuasipolyACC0LowerBoundsMW18Atlas}; \id{bridge_computable_peano_proof_and_pp_lb} (L116), \id{bridge_grand_barrier_synthesis_and_vino05} (L179), \id{vinodchandran2005_grand_atlas} (L209) in \id{PPCircuitLowerBoundVinodchandran05Atlas}; \id{bridge_four_peano_free_complexity_barriers} (L473), \id{raz13_tensor_rank_arithmetic_formula_lb_atlas} (L504), \id{raz13_tensor_rank_arithmetic_formula_peano_capstone} (L553) in \id{TensorRankArithmeticFormulaLBTheorem}; \id{cksv_quadratic_lb_peano_capstone} (L536) in \id{CKSVEsymFormulaQuadraticAtlas}; \id{bridge_four_peano_free_complexity_barriers} (L3353), \id{aft11_explicit_order3_tensor_rank_unconditional_atlas} (L3375), \id{aft11_explicit_order3_tensor_rank_peano_capstone} (L3432) in \id{AFTExplicitOrderThreeTensorRank}; \id{exact_matmul_border_vp_and_four_barriers_bridge} (L192), \id{exact_matmul_rank_3n2_peano_free_atlas} (L229), \id{exact_matmul_rank_3n2_grand_capstone} (L246) in \id{ExactMatMulRank3n2Atlas}; \id{gr00_grand_barrier_synthesis_bridge} (L770), \id{gr00_depth3_finite_field_lower_bounds_unified_atlas} (L810) in \id{Depth3FiniteFieldLowerBoundsGR00Atlas}; \id{live_obdd_fbdd_proof_complexity_bridge} (L278), \id{four_classical_barriers_peano_free_fence} (L349), \id{sdd_vtree_compilation_peano_free_atlas} (L381), \id{sdd_vtree_compilation_grand_capstone} (L400) in \id{SententialDecisionDiagramCompilationAtlas}; \id{ss12_bridge_grand_barrier_synthesis} (L369), \id{blackbox_depth3_pit_ss12_atlas} (L418) in \id{BlackboxDepth3PITSS12Atlas}; \id{sparse_weak_php_resolution_with_four_barrier_synthesis} (L375) in \id{SparseWeakPHPPseudoWidthResolutionAtlas}.
+  \item \textbf{$12$ declarations flagged transitively only} (no flagged constant in the type or the immediate proof term; the flag is reached through an imported repository theorem): \id{unate5n_natural_proofs_and_algebrization_bridge} (L621), \id{unate_5n_lower_bound_and_explicit_k_mixed_atlas} (L714) in \id{Unate5nLowerBoundAndExplicitKMixedAtlas}; \id{tc0_bootstrapping_chen_tell19_atlas_unconditional} (L291), \id{ips_wire_lb_bridge_algebrization_and_natural_proofs} (L334), \id{ips_wire_lb_bridge_affine_relativization} (L374) in \id{IPSLayerCollapseDischarge}; \id{bridge_self_reducible_pspace_vs_lfkn_collapse} (L161) in \id{PPCircuitLowerBoundVinodchandran05Atlas}; \id{bridge_algebraic_chasm_and_vp_vnp} (L458) in \id{TensorRankArithmeticFormulaLBTheorem}; \id{cksv_valiant_chasm_scope_and_comm_noncomm_bridge} (L333), \id{cksv_four_barriers_bridge} (L406), \id{cksv_quadratic_lb_peano_free_synthesis} (L460) in \id{CKSVEsymFormulaQuadraticAtlas}; \id{bridge_barriers_and_bounded_arithmetic_context} (L289), \id{sparse_weak_php_pseudowidth_resolution_atlas} (L321) in \id{SparseWeakPHPPseudoWidthResolutionAtlas}.
+  \item \textbf{$6$ flag-free \texttt{type\_of\%} wrappers} (statements that restate other declarations by reference): \id{bridge_hk71_and_landsberg_ottaviani} (L3326) in \id{AFTExplicitOrderThreeTensorRank}; \id{exact_matmul_subst_comm_koszul_core_atlas} (L97), \id{landsberg14_3n2_exact_rank_and_crossover_atlas} (L140) in \id{ExactMatMulRank3n2Atlas}; \id{dm02_knowledge_compilation_map_atlas} (L109), \id{xcd12_sdd_canonicity_and_apply_atlas} (L182), \id{vbd15_bova16_sdd_separations_atlas} (L242) in \id{SententialDecisionDiagramCompilationAtlas}.
+\end{enumerate}
+Of the $49$ flagged theorems, $32$ reach \id{Peano}: $22$ carry it in their type and $10$ reach it only through an imported theorem. A transitive-only flag arises when a theorem's statement is unconditional while its proof passes through a repository theorem that uses the flagged machinery. We exclude such statements anyway, so that every cited result can be read without reference to that machinery. Several excluded theorems are conjunctions whose first components repeat clean results; in those cases we cite the clean component theorems directly. \texttt{ARTIFACT\_MAP.md}~\S\S4--5 gives, for each excluded theorem, the flagged constants in its type, in its proof term, and in its transitive closure.
+
+
+\section{Boolean, Unate, and Hazard-Free Circuit Lower Bounds (Track 1)}
+\label{sec:track1}
+
+Track~1 comprises four clusters ($16$ modules, $38{,}898$ lines, $7{,}092$ owned declarations, $115.58$~MiB of \texttt{.olean} files, $14/16$ modules without direct Mathlib imports). Three of them are gate-elimination arguments over fan-in-2 circuits, where the measure is the number of gates and the basis is either the unate basis $U_2 = B_2 \setminus \{\oplus, \equiv\}$ or the full binary basis $B_2$. The fourth treats hazard-free circuits over Kleene's three-valued logic. All four clusters state their bounds for the circuit type \id{B2Circuit} or \id{DeMorganCircuit} with an explicit well-formedness predicate, and all inequalities are over $\N$ with no asymptotic notation in the Lean statements.
+
+\subsection{Unate-Basis Bounds of Lachish--Raz and Iwama--Morizumi (\texttt{U2FiveN})}
+\label{sec:u2fiven}
+
+The \texttt{U2FiveN} cluster ($11{,}210$ lines, $1{,}838$ owned declarations, all computable, $3/4$ modules without direct Mathlib imports) formalizes the $4.5n - o(n)$ lower bound of Lachish and Raz~\cite{Lachish2001_explicit} and the $5n - o(n)$ lower bound of Iwama and Morizumi~\cite{Iwama2002_explicit} for $U_2$ circuits computing strongly two-dependent functions. A function $f$ on $n$ bits is \emph{two-dependent} if for every pair of coordinates the four restrictions of that pair are pairwise distinct subfunctions, and \emph{$(n, k)$-strongly two-dependent} if it stays two-dependent after fixing any $n - k$ or fewer coordinates.
+
+\begin{theorem}[Strongly Two-Dependent Functions and the $4.5n$ and $5n$ Bounds over $U_2$]
+\label{thm:u2fiven}
+Across the four \texttt{U2FiveN} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Function classes and an explicit witness.} Every $r$-mixed function on $n$ variables with $2 \le r \le n$ is $(n, n - r + 2)$-strongly two-dependent (\id{isKMixed_implies_isStronglyTwoDependent}, L700 in \texttt{KMixedStronglyTwoDepCore}), and no symmetric function on $n \ge 2$ variables is two-dependent (\id{symFn_not_twoDependent}, L328). For a prime $p \le q^3$ with $q \ge 4$, every $U \subseteq \Z_p \setminus \{0\}$ with $|U| \ge 12 q^2$ has all of $\Z_p$ as subset sums, by the Cauchy--Davenport theorem (\id{subsetSums_eq_univ_of_card_ge}, L1436). This yields mixedness of the Savick\'y--\v{Z}\'ak weighted-sum pointer function~\cite{Savicky2000_readonce} \id{savickyZakWS} for primes $p > n$ (\id{savickyZakWS_isKMixed}, L1620) and an explicit family \id{explicitSavickyZakFn}~$n$ that is $(n, \id{szDepParam}\ n)$-strongly two-dependent with $\id{szDepParam}\ n = o(n)$ (\id{explicitSavickyZakFn_stronglyTwoDependent}, L1844; \id{szDepParam_is_little_o}, L1865).
+  \item \emph{Potential and normal form.} With $\mathrm{SD}(C) = |C| - \mathrm{degeneracy}(C)$, lexicographically minimal $U_2$ circuits for $f$ exist (\id{exists_lexMinSD}, L218 in \texttt{LachishRaz45nUnateGateElimCore}) and have degeneracy at most $k$ when $f$ is $(n, k)$-strongly two-dependent (\id{lexMinSD_degeneracy_le_k}, L1395). A general induction turns any one- or two-variable elimination step that lowers $\alpha \cdot \mathrm{SD}$ by $\beta$ per variable into $\beta (n - (2k + 4)) \le \alpha |C| + \alpha k$ (\id{sd_induction_of_step}, L3424). The complete case analysis of Iwama and Morizumi's Lemma~4.1 supplies the step with $(\alpha, \beta) = (1, 5)$ (\id{im02_lemma_4_1_step}, L3332 in \texttt{IwamaMorizumi5nUnateLBTheorem}).
+  \item \emph{Lower bounds.} If $f$ is $(n, k)$-strongly two-dependent with $k \ge 2$, every well-formed $U_2$ circuit $C$ on $n$ variables computing $f$ satisfies $9 (n - (2k + 4)) \le 2 |C| + 2k$ (\id{lachishRaz01_stronglyTwoDep_fourPointFive_n_lb}, L3474) and $5 (n - (2k + 4)) \le |C| + k$ (\id{iwamaMorizumi02_stronglyTwoDep_five_n_lb}, L3406), with the corresponding statement for $r$-mixed functions (\id{iwamaMorizumi02_kMixed_five_n_lb}, L3418). For the explicit family both bounds hold with $k = \id{szDepParam}\ n$ (\id{lachishRaz01_explicit_fourPointFive_n_lb}, L3484; \id{iwamaMorizumi02_explicit_five_n_lb}, L3430), so that $9n < 2|C|$ and $4n < |C|$ for all large $n$ (\id{iwamaMorizumi02_explicit_beats_fourPointFive_n}, L79; \id{iwamaMorizumi02_beats_zwick91_four_n}, L95 in \texttt{Unate5nLowerBoundAndExplicitKMixedAtlas}). A concrete circuit pair attains the potential drop $10 = 5 \cdot 2$ of the tight case (\id{case4433_tight_witness_delta_sd}, L151).
+  \item \emph{Transfer to other circuit types.} Gate-for-gate compilers into $U_2$ preserve evaluation for oracle-free circuits of type \id{OracleCircuit.Circuit} and for \id{BoolCircuitDAG} (\id{oracleCircuitToU2_eval}, L333; \id{boolCircuitDAGToU2_eval}, L521). They transfer the $5n - o(n)$ gate bound to both types (\id{oracleCircuit_iwamaMorizumi02_five_n_lb}, L393; \id{boolCircuitDAG_iwamaMorizumi02_five_n_lb}, L580; \id{boolCircuitDAG_explicit_five_n_asymptotic}, L596) and give a $(15 - \varepsilon) n$ bound on encoded bit length (\id{oracleCircuit_explicit_fifteen_n_bitSize_lb}, L436). One statement places parity ($3n - 3$), Zwick's $\mathrm{MOD}_3$ bound ($4n - 9$), and the two bounds above on a common scale for the type \id{U2Circuit} (\id{unate_basis_explicit_lb_ladder}, L212).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The bounds hold over $U_2$ only; over $B_2$ parity has $n - 1$ gates. The cluster builds on the repository's formalization of Zwick's $4n$ bound~\cite{Zwick1991_lower} (\id{Zwick91UnateBasisGateElimCore} and two further modules), which supplies the $U_2$ circuit infrastructure and the parity and $\mathrm{MOD}_3$ components of the ladder (extending earlier linear bounds~\cite{Schnorr1974_zwei,Blum1983_boolean}). The two bridge theorems and the two closing theorems of the fourth module are excluded (\Cref{sec:hygiene}).
+
+\subsection{Affine Dispersers and the Find--Golovnev--Hirsch--Kulikov Potential (\texttt{FGHK16})}
+\label{sec:fghk16}
+
+The \texttt{FGHK16} cluster ($9{,}102$ lines, $1{,}401$ owned declarations, all computable, no direct Mathlib imports) treats circuits over the full basis $B_2$ computing affine dispersers. It proves the $3n - 4d$ bound in the style of Demenkov and Kulikov~\cite{Demenkov2011_elementary} for every $d$-dimensional affine disperser, and it sets up the potential-function argument of Find, Golovnev, Hirsch, and Kulikov~\cite{Find2016_betterthan} for bounds above $3n$. The elimination runs on \id{LPCircuit}, a circuit type whose linear gates form a possibly cyclic system of $\F_2$-linear equations with a unique solution, followed by an acyclic nonlinear part.
+
+\begin{theorem}[The $3n - 4d$ Bound and a Conditional $(3 + 1/86)n$ Bound over $B_2$]
+\label{thm:fghk16}
+Across the four \texttt{FGHK16} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Substitutions and potentials.} More homogeneous $\F_2$-linear functionals than variables have a nonempty subset summing to zero (\id{gf2_row_dep_of_more_rows}, L580 in \texttt{FGHK16QuadSubstAndCircuitCore}), and every $(n, d)$ affine disperser survives a program of $a$ affine or constant substitutions and $q$ quadratic substitutions whenever $a + 2q \le n - d$ (\id{affineDisperser_survives_quadProgram}, L1665). In every \id{LPCircuit} the troubled gates number at most half the active inputs (\id{two_mul_troubledCount_le_activeInputs}, L847 in \texttt{FGHK16GateElimPotentialCore}), and the scaled potential satisfies $\id{fghkPotential86}\ C \le 86 |C| + 87 n$ (\id{fghkPotential86_le}, L945).
+  \item \emph{The $3n - 4d$ bound.} Every valid \id{LPCircuit} computing a $d$-dimensional affine disperser on $n$ variables satisfies $4n \le |C| + \mathrm{activeInputs}(C) + 4d$ (\id{demenkov_kulikov_lp_potential_lower_bound}, L546 in \texttt{FGHK16ExplicitDisperserAndSharpnessTheorem}); hence every $B_2$ circuit computing an $(n, d)$ affine disperser has at least $3n - 4d$ gates (\id{demenkov_kulikov_unconditional_3n_lower_bound}, L1284). A counting argument gives $(n, d)$ affine dispersers whenever $d \le n$ and $n(d + 1) + 1 < 2^d$ (\id{exists_affineDisperser_counting}, L2062), and therefore functions that require $3n - 4d$ gates with $d = O(\log n)$ (\id{exists_b2_lower_bound_3n_sub_4d}, L2204). The term $4d$ cannot be improved to $3d$: the inner-product function on $n = 10$ variables is a $(10, 6)$ affine disperser computed by $9 < 12$ gates (\id{ipPairs_sharpness_refutes_3n_minus_3d}, L1750).
+  \item \emph{Conditional bounds above $3n$.} Assume the step invariant \id{FGHK86StepInvariant} (L1393): every circuit on more than $d$ variables admits a reduction that removes a gate, or removes a variable while lowering \id{fghkPotential86} by at least $346$, or removes an unused variable together with one unit of $d$. Then every $B_2$ circuit computing an $(n, d)$ quadratic-substitution disperser satisfies $259 n - 346 d \le 86 |C|$, that is $|C| \ge (3 + 1/86) n - (173/43) d$ (\id{fghk16_exact_86_potential_lower_bound}, L1457). Under the analogous invariant \id{FGHKWeighted20StepInvariant} (L1314), $61 n - 100 d \le 20 |C|$ (\id{fghk20_better_than_3n_lower_bound}, L1376). One concrete instance of the reduction is verified: on a five-gate gadget the quadratic substitution $x_2 := x_0 \wedge x_1$ removes four gates (\id{troubledXorQuadKill_size_drop_4}, L1503).
+  \item \emph{Comparisons.} Three bridge theorems place these bounds beside Schnorr's $2n - 3$ bound~\cite{Schnorr1974_zwei} for $\mathrm{MOD}_3$ over $B_2$, the explicit inner-product dispersers, and Zwick's $U_2$ bounds from earlier repository modules (\id{fghk16_bridge_near_max_and_linear_barrier}, L86; \id{fghk16_bridge_explicit_dispersers}, L112; \id{fghk16_bridge_zwick91_basis_contrast}, L145 in \texttt{BetterThan3nCircuitLBFGHK16Atlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The two step invariants are hypotheses. The case analysis by which Find et~al.\ establish their invariant is not formalized, so the cluster does not prove a bound above $3n$. The explicit dispersers in the development are the inner-product functions, of dimension $n/2 + 1$, for which $3n - 4d = n - 4$; an explicit disperser of sublinear dimension is not constructed, so no explicit $3n - o(n)$ bound is proved either. Independently, \texttt{cslib-frontier} formalizes stronger $3.5n - 7d$ and $4n - 9d$ bounds for $B_2$ affine dispersers (\Cref{sec:related}). The definition of affine dispersers and the $B_2$ circuit type come from the repository modules \id{NearMaxCircuitAndLinearBounds} and \id{ExplicitDisperserLinearBounds}. The three closing theorems of the fourth module are excluded (\Cref{sec:hygiene}).
+
+\subsection{Paul's \texorpdfstring{$2.5n$}{2.5n} Bound over the Full Binary Basis (\texttt{Paul77})}
+\label{sec:paul77}
+
+The \texttt{Paul77} cluster ($9{,}810$ lines, $1{,}512$ owned declarations, all computable, no direct Mathlib imports) formalizes Paul's lower bound~\cite{Paul1977_lower} for an indirect storage-access function. For $k \in \N$ the function \id{paulFn}~$k$ takes $2^k$ data bits $x$, three $k$-bit addresses $a, b, c$, and two control bits, and returns $x_a$, $x_a \oplus x_b$, $x_a \wedge x_b$, or $(x_a \wedge x_b) \oplus x_c$; its input length is $n = 2^k + 3k + 2$.
+
+\begin{theorem}[Paul's $2.5n - O(\log n)$ Lower Bound over $B_2$]
+\label{thm:paul77}
+Across the four \texttt{Paul77} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Basis classification and closure.} No single $B_2$ operation composed with unary maps on its inputs and output realizes both $a \wedge b$ and $a \oplus b$ (\id{b2Op_no_and_xor_bottleneck}, L348 in \texttt{Paul77FullBasisCircuitCore}). The property \id{HasPaulProps}, which records the projections, conjunctions, and parities of data variables that a function realizes under settings of its other inputs, is preserved when any data variable is replaced by an arbitrary Boolean function (\id{hasPaulProps_substAny}, L229 in \texttt{Paul77StorageAccessAndGateElimCore}).
+  \item \emph{Counting pillars.} A well-formed circuit whose function has \id{HasPaulProps} on a set $S$ of data variables contains at least $|S| - 1$ active conjunction-type gates (\id{paulProps_activeAndGateCount_ge}, L995). The paths from distinct data variables to their first branching gates are vertex-disjoint (\id{firstSplitPath_disjoint}, L93 in \texttt{Paul77CircuitLBAndSharpnessTheorem}), which gives the count in the terminal case of the induction where every data variable feeds one conjunction-type gate (\id{terminal_s2_count}, L483).
+  \item \emph{Lower and upper bounds.} Every such circuit has $5 |S| \le 2 \cdot \mathrm{activeGateCount}(C, S) + 10$ (\id{paul77_active_gate_lower_bound}, L1534). Consequently every $B_2$ circuit computing \id{paulFn}~$k$ satisfies $5 \cdot 2^k \le 2 |C| + 10$ (\id{paul77_exact_2_5m_lower_bound}, L2239) and $5n \le 2 |C| + 15k + 20$ (\id{paul77_2_5n_minus_o_n_lower_bound}, L2256), which exceeds $2n$ for every $k \ge 7$ (\id{paul77_strictly_beats_2n}, L2293). An explicit circuit of at most $9 \cdot 2^k$ gates computes \id{paulFn}~$k$ (\id{paulFn_hasB2Size_linear}, L2673).
+  \item \emph{Comparisons.} Bridge theorems set the bound beside the $2n - 3$ and near-maximal bounds of earlier modules, the affine dispersers of \Cref{sec:fghk16}, and the $U_2$ bounds for parity and $\mathrm{MOD}_3$ (\id{paul77_vs_nearMax_and_linear_bounds_bridge}, L66; \id{paul77_vs_explicit_disperser_bounds_bridge}, L112; \id{paul77_vs_zwick91_u2_basis_bridge}, L140 in \texttt{FullBasisCircuitLBPaul77Atlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The lower bound is $2.5n - 7.5k - 10$ with $k = \Theta(\log n)$, against an upper bound of roughly $9n$; the cluster does not determine the complexity of \id{paulFn}. The $B_2$ circuit type and its restriction and simplification operations come from \id{NearMaxCircuitAndLinearBounds}. The fifth bridge and the closing theorem of the fourth module are excluded (\Cref{sec:hygiene}).
+
+\subsection{Hazard-Free Circuits and Monotone Complexity (\texttt{HazardFree})}
+\label{sec:hazardfree}
+
+The \texttt{HazardFree} cluster ($8{,}776$ lines, $2{,}341$ owned declarations, $12$ exported \texttt{noncomputable} definitions, $3/4$ modules without direct Mathlib imports) formalizes the theory of hazard-free circuits~\cite{Eichelberger1965_hazard} of Ikenmeyer, Komarath, Lenzen, Lysikov, Mokhov, and Sreenivasaiah~\cite{Ikenmeyer2018_complexity,Ikenmeyer2019_complexity}, results of Jukna~\cite{Jukna2021_notes} and of Komarath and Saurabh~\cite{Komarath2020_complexity}, and the hazard-free Karchmer--Wigderson games~\cite{Karchmer1990_monotone} of Ikenmeyer, Komarath, and Saurabh~\cite{Ikenmeyer2023_karchmerwigderson}. Circuits are evaluated over Kleene's logic $\{0, u, 1\}$; a circuit for $f$ is hazard-free if on every ternary input it outputs the hazard-free extension $f^u$, which is $b$ when all Boolean resolutions of the input agree on $b$ and $u$ otherwise. $L_u(f)$ denotes the least size of a hazard-free De~Morgan circuit for $f$ and $L_+(f)$ the monotone circuit complexity.
+
+\begin{theorem}[Hazard-Free Extensions, $L_u = L_+$, and Transferred Lower Bounds]
+\label{thm:hazardfree}
+Across the four \texttt{HazardFree} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Extensions and formulas.} The extension $f^u$ is the coarsest information-monotone extension of $f$ (\id{hazardExt_coarsest_sound}, L417 in \texttt{HazardFreeCircuitCore}), and a circuit is hazard-free exactly when it has no hazard at any input (\id{isHazardFree_iff_no_hazards}, L890). A DNF is hazard-free iff it contains all prime implicants (\id{dnf_hazardFree_iff_all_primeImplicants}, L2814), and a De~Morgan formula is hazard-free iff its terms cover all prime implicants and its clauses cover all prime implicates (\id{formula_hazardFree_iff_prime_implicants_and_implicates}, L2890). Every $f$ on $n$ variables has a hazard-free De~Morgan circuit of size at most $4 \cdot 2^n$, and at most $64 \cdot 2^n / n$ for $n \ge 4$ (\id{jukna_hazardFree_circuit_two_pow_div_n}, L3388).
+  \item \emph{Detecting hazards.} The language of circuit-input pairs without a hazard has a certificate verifier with polynomially bounded certificates (\id{noFixedHazard_npVerifier} (L1454)) and receives a reduction from 3-SAT (\id{threeSAT_to_noFixedHazard_red} (L1763)); its complement receives one from the complement of 3-SAT (\id{threeUNSAT_to_fixedHazard_red} (L1814)). The language of circuits with a single-variable hazard likewise has a verifier and a reduction from 3-SAT (\id{oneBitHazard_npVerifier} (L1883); \id{threeSAT_to_oneBitHazard_red} (L2368)).
+  \item \emph{Monotone equivalence, games, and compilers.} For every monotone $f$, $L_u(f) = L_+(f)$ (\id{hazardFreeComplexity_eq_monotoneComplexity}, L553 in \texttt{HazardDerivativeMonotoneBridge}). For non-constant $f$, hazard-free formulas with at most $L$ leaves exist iff the game $\mathrm{KW}^u_f$ has a protocol with at most $L$ leaves, and similarly for depth (\id{kwU_leafCount_iff_hazardFree_formula}, L1539; \id{kwU_depth_iff_hazardFree_formula}, L1565). The multiplexer on $n$ address bits has hazard-free formula size exactly $2 \cdot 3^n - 1$ (\id{mux_hazardFree_formula_leafCount_exact}, L2608). Any De~Morgan circuit $C$ on $n \ge 1$ variables compiles, for $k \ge 1$, into an equivalent circuit of size at most $n^{2k} (4^k |C| + 4 \cdot 4^k) + n^{2k} + n^k$ that is hazard-free on all inputs with at most $k$ unstable bits (\id{compileKBitHazardFree_spec}, L1165 in \texttt{KBitHazardFreeMuxCompiler}).
+  \item \emph{Lower bounds.} Any monotone circuit lower bound for a monotone function is a hazard-free lower bound (\id{hazardFree_lb_of_monotone_lb}, L113 in \texttt{HazardFreeCliqueAndSeparationTheorem}). Instantiated with the repository's monotone bounds~\cite{Alon1987_monotone}, this gives hazard-free size at least $2^t$ for bipartite perfect matching on $n \times n$ graphs when $n$ exceeds an explicit threshold in $t$ (\id{bipPM_hazardFree_exp_lb}, L166), growth faster than every quasipolynomial (\id{bipPM_hazardFree_beats_quasipoly}, L175), and size at least $2^t$ for $(t^2 + 1)$-clique on $n \ge 256 t^8$ vertices (\id{clique_hazardFree_exp_lb}, L273). For Boolean matrix multiplication the hazard-free complexity is exactly $2n^3 - n^2$: every hazard-free multi-output circuit has at least that many gates and an explicit one attains it (\id{hazardFree_bmm_exact_cubic_complexity}, L1060).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} $L_u = L_+$ holds for monotone functions only; non-monotone functions can have small hazard-free circuits for bounded numbers of unstable bits, as the compiler in item~3 shows. The perfect-matching and clique bounds transfer monotone lower bounds proved in repository modules outside this paper (\id{RW92MatchingKWGameCore}, \id{CGRSSMatchingSunflowerMonotoneLB}, \id{MonotoneKWAndRazborovBarrier}), and the lower half of the matrix-multiplication bound uses the monotone bound of \id{FM71CircuitAndComplexityTheorem}. The verifier and reduction records of item~2 are the repository's \id{NPVerifier} and \id{PolyManyOneRed} structures: they prove correctness and polynomial bounds on certificate and output lengths, while their running-time fields are stated bounds that are not derived from a machine model. The two closing theorems of the fourth module are excluded (\Cref{sec:hygiene}).
+
+
+\section{Threshold Circuits and Uniform Classes (Track 2)}
+\label{sec:track2}
+
+Track~2 comprises four clusters ($16$ modules, $20{,}459$ lines, $3{,}288$ owned declarations, $44.56$~MiB of \texttt{.olean} files, $4/16$ modules without direct Mathlib imports). Two concern threshold circuits: wire lower bounds for circuits with arbitrary integer weights, and the simulation of $\ACz$ by depth-3 majority circuits. Two concern uniform classes against non-uniform circuits: a complete proof of Vinodchandran's fixed-polynomial lower bound for $\PP$, and a conditional skeleton of the Murray--Williams argument for $\NQP$.
+
+\subsection{The Impagliazzo--Paturi--Saks Restriction Lemma (\texttt{IPSCollapse})}
+\label{sec:ipscollapse}
+
+The \texttt{IPSCollapse} cluster ($3{,}269$ lines, $334$ owned declarations, $2$ exported \texttt{noncomputable} definitions, $1/4$ modules without direct Mathlib imports) proves the bottom-layer random-restriction lemma of Impagliazzo, Paturi, and Saks~\cite{Impagliazzo1993_sizedepth,Impagliazzo1997_sizedepth}. An earlier repository module states the lemma as a proposition \id{IPSLayerCollapse}~$c$~$e$: every threshold circuit of depth at least two with $n$ inputs and $W$ wires has a restriction, leaving $m$ variables free with $n^{e+1} \le m \, (c (W + n))^e$, under which every depth-one gate becomes a literal. That module derives wire lower bounds from the proposition. The present cluster proves it for $c = e = 2$.
+
+\begin{theorem}[Bottom-Layer Collapse with $c = e = 2$ and Unconditional Wire Bounds]
+\label{thm:ipscollapse}
+Across the four \texttt{IPSCollapse} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Unate functions and sweeps.} Every threshold gate with integer weights is a generalized monotone function on the support of its nonzero weights (\id{thrGenMonotone}, L290 in \texttt{IPSGeneralizedMonotoneCore}), and the depth-one gates of a circuit form a family of such functions with total support at most $W$ (\id{depthOneFamily_total_wires_le}, L368). A generalized monotone function that keeps at most one free support variable under a restriction becomes a literal (\id{literal_on_fixSubset_of_keep_one}, L672). Along a monotone sweep of integer thresholds, a non-constant function flips at a unique lexicographically least pair (\id{eval_alphaSweep_iff_lt}, L286 in \texttt{IPSRandomRestrictionCore}), and the number of sample pairs at which a fixed variable is free, the function is non-constant on the window, and the jump variable is a different one is at most $H(H + 1)$ (\id{bad_pair_card_le_jump}, L910).
+  \item \emph{The procedure over a finite sample space.} On the explicit sample space of Procedure~A with integer resolution parameters, every gate collapses to a literal under the altered restriction of each sample (\id{procedureARestr_all_literals}, L421 in \texttt{IPSProcedureAProbabilistic}); each variable is initially free in an exact fraction of samples (\id{card_initFree_eq}, L553) and is deleted by a given gate in a bounded fraction (\id{card_deletedByGate_le}, L632), which gives a per-variable lower bound on the expected number of free variables (\id{expected_freeCount_ge_per_var}, L826; \id{ips_procedureA_expected_free_ge}, L988). Averaging produces a restriction with $n^3 \le m (4 W^2 + 2 n^2)$ under which every member of the family is a literal (\id{ips_genMonotone_family_collapse}, L1032), and hence \id{IPSLayerCollapse}~$2$~$2$ (\id{ips_layer_collapse_2_2}, L1074). All probabilities are ratios of finite cardinalities in $\Q$.
+  \item \emph{Unconditional consequences.} Every depth-$d$ threshold circuit with $W$ wires for parity on $n$ bits restricts to a circuit of depth at most $d - 1$ for parity on $m$ bits with $n^3 \le m (2(W + n))^2$ (\id{ips_bottom_layer_collapse_restriction_unconditional}, L125 in \texttt{IPSLayerCollapseDischarge}). Every circuit of depth at most $d + 1$ for parity on $n \ge 2$ bits has $n^{3^d} \le (2(W + n))^{3^d - 1}$ (\id{ips_parity_depth_d_superlinear_wire_lb_unconditional}, L137; root form in \id{ips_parity_wire_lb_root_form_unconditional}, L148; \id{ips_depth_dependent_wire_lb_unconditional}, L186), and the same bound holds for the word problem of $S_5$ on $7n$ input bits (\id{s5_word_wire_lb_unconditional}, L159). At depth two, parity has a circuit with $n + 1$ gates and $n^2 + n$ wires while every circuit needs $n^3 \le (2(W + n))^2$ (\id{gates_vs_wires_depth2_dichotomy_unconditional}, L170). Two further statements compare the exponent $1 + 1/(3^d - 1)$ with the Allender--Kouck\'y~\cite{Allender2010_amplifying} and Chen--Tell~\cite{Chen2019_bootstrapping} thresholds formalized in earlier modules (\id{ips_vs_allender_koucky_quantifier_chasm_unconditional}, L201; \id{ct19_sharpness_vs_ips97_and_ak10_unconditional}, L224), and one statement lists every discharged consequence (\id{ips_layer_collapse_full_discharge_summary}, L307).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The circuit type is that of the repository module \id{IPSWireEliminationSwitching}: threshold gates with arbitrary integer weights, with size measured in wires. The bounds say nothing about gate counts beyond depth two and nothing about polynomial-weight $\TCz$ as a uniform class. The induction from the collapse lemma to the depth-$d$ bounds is proved in the earlier modules \id{IPSWireEliminationSwitching} and \id{IPSSuperlinearTC0WireLowerBound}; this cluster supplies the lemma and instantiates them. The exponent is $3^d$, where the original paper obtains a base near $2.4$ by a sharper analysis. Four theorems of the fourth module are excluded, among them the bootstrapping summary \id{tc0_bootstrapping_chen_tell19_atlas_unconditional}, whose proof passes through \id{WilliamsComplexitySystem} (\Cref{sec:hygiene}).
+
+\subsection{Allender's Depth-3 Majority Simulation of \texorpdfstring{$\mathsf{AC}^0$}{AC0} (\texttt{Allender89})}
+\label{sec:allender89}
+
+The \texttt{Allender89} cluster ($3{,}766$ lines, $776$ owned declarations, all computable, $2/4$ modules without direct Mathlib imports) formalizes Allender's theorem~\cite{Allender1989_note} that every $\ACz$ function has depth-3 threshold circuits of quasipolynomial size. The target type \id{Depth3MAJCircuit} is unweighted: a majority gate over unweighted threshold gates over conjunctions of literals.
+
+\begin{theorem}[$\ACz$ in Quasipolynomial Depth-3 Majority Circuits]
+\label{thm:allender89}
+Across the four \texttt{Allender89} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Probabilistic polynomials.} A degree-$D$ multilinear polynomial over $\F_2$ in $n$ variables reduces to at most $(n + 1)^D$ monomials (\id{reduce_monomialCount_le}, L428 in \texttt{Allender89ProbGF2PolyAndParityCore}). The random polynomial $1 \oplus \prod_{j \le t} (1 \oplus \langle r_j, y \rangle)$ never errs on $y = 0$ and errs on exactly $2^{(m - 1) t}$ of the $2^{mt}$ seeds on each nonzero $y \in \F_2^m$ (\id{probOrGF2_nonzero_err_card}, L630). Composing over the layers of a depth-$d$ circuit $C$ of size $s$ with $t = \lfloor \log_2 4s \rfloor + 1$ gives a random polynomial of degree at most $t^d$ that agrees with $C$ on at least three quarters of the seeds at every input (\id{allender89_ac0_prob_gf2_poly}, L1274).
+  \item \emph{Threshold collapse and derandomization.} The identity $[S \text{ odd}] = \sum_{j=1}^{m} (-1)^{j-1} [j \le S]$ (\id{parity_eq_alt_sum_thresholds}, L224 in \texttt{Allender89Depth3ThresholdCollapseCore}) turns a majority of parities of conjunctions into a single \id{Depth3MAJCircuit} with no error. Majority over $8n + 1$ independent seeds lowers the error below $2^{-n}$, so by Adleman's counting argument~\cite{Adleman1978_two} one seed tuple is correct on all inputs (\id{allender89_adleman_majority_derand}, L970; \id{allender89_ac0_to_depth3_maj}, L1076), building on the Razborov--Smolensky probabilistic polynomial method~\cite{Razborov1987_lower,Smolensky1987_algebraic}.
+  \item \emph{Main theorems.} Every depth-$d$ circuit $C$ of size $s$ on $n$ inputs is computed exactly by a well-formed \id{Depth3MAJCircuit} with bottom fan-in $D \le (\lfloor \log_2 4s \rfloor + 2)^d$ and size at most $1 + (8n + 1)(2 (n + 1)^D + 1)$ (\id{allender89_ac0_in_depth3_quasipoly_maj}, L80 in \texttt{Allender89QuasipolyTC0AndSharpnessTheorem}), which gives the inclusion of polynomial-size constant-depth families in quasipolynomial-size depth-3 majority families (\id{allender89_ac0_subset_quasipoly_tc0_3}, L242) and its contrapositive for lower bounds (\id{allender89_lower_bound_transfer}, L259; \id{allender89_super_quasipoly_not_in_ac0}, L270).
+  \item \emph{Sharpness.} Parity on $n$ bits has an unweighted depth-2 majority circuit of size at most $2n + 2$ (\id{parity_exact_depth2_maj_size}, L324), no single threshold gate with integer weights computes parity for $n \ge 2$ (\id{parity_not_single_threshold}, L408), and every deterministic $\F_2$ polynomial computing $\mathrm{OR}_n$ has degree at least $n$ (\id{det_gf2_poly_or_degree_ge}, L625). One statement of the fourth module collects items 2--4 (\id{depth3ThresholdAC0_allender89_grand_atlas}, L439 in \texttt{Depth3ThresholdAC0Allender89Atlas}), and four bridges relate them to the parity, threshold, and automata modules of the repository (\id{allender89_bridge_ac0_parity_contrast}, L194; \id{allender89_bridge_depth3_tc0_prf_frontier}, L232; \id{allender89_bridge_threshold_natural_proofs}, L274; \id{allender89_bridge_finite_automata}, L406).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The simulation is non-uniform: the seed tuple exists by counting and is not constructed. The size bound is $2^{O((\log n)^{d+1})}$, with the constants displayed in item~3. The first three modules depend only on Mathlib. The theorem concerns Allender's 1989 simulation and should not be confused with his later uniform lower bound for threshold circuits, which other Lean developments formalize (\Cref{sec:related}). One closing theorem is excluded (\Cref{sec:hygiene}).
+
+\subsection{A Skeleton of the Murray--Williams Lower Bounds (\texttt{MW18})}
+\label{sec:mw18}
+
+The \texttt{MW18} cluster ($2{,}709$ lines, $535$ owned declarations, all computable) concerns the theorem of Murray and Williams~\cite{Murray2018_circuit,Murray2020_circuit} that nondeterministic quasipolynomial time does not have $\ACC$ circuits of quasipolynomial size. The cluster does not prove that theorem. It defines the objects, proves the final contradiction from three named hypotheses, and proves several unconditional facts around them.
+
+\begin{theorem}[The Murray--Williams Argument Relative to Named Hypotheses]
+\label{thm:mw18}
+Across the four \texttt{MW18} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Hypothesis records.} \id{NTimeHierarchyGap} (L796) packages a language in $\mathsf{NTIME}(t_{\mathrm{big}})$ outside $\mathsf{NTIME}(t_{\mathrm{small}})$. \id{MW18BootstrapSpec} (L909) states that circuits for $\mathsf{NTIME}(t_{\mathrm{big}})$ together with a verifier lacking small witness circuits collapse $\mathsf{NTIME}(t_{\mathrm{big}})$ into $\mathsf{NTIME}(t_{\mathrm{small}})$. \id{MW18AlgorithmicLBSystem} (L575) adds the two steps that turn circuits for $\NQP$ and a fast approximate-counting algorithm into a fast nondeterministic simulation. \id{PolyMethodSymPlusCAPP} (L714) is a compiler from a circuit class into symmetric-of-AND circuits with bounded term counts.
+  \item \emph{Conditional theorems.} From the first two records and circuits for $\mathsf{NP}$ or $\NQP$, every verifier has small witness circuits (\id{mw18_easy_witness_lemma_general}, L928 in \texttt{MW18EasyWitnessForNPAndNQPCore}; \id{mw18_easy_witness_lemma_np}, L943; \id{mw18_easy_witness_lemma_nqp}, L960). From an \id{MW18AlgorithmicLBSystem} for a circuit class $\mathcal{C}$ and an approximate-counting algorithm for $\mathcal{C}$ that beats exhaustive search by a super-quasipolynomial factor, some language in $\NQP$ lies outside $\mathcal{C}$ at the given size (\id{mw18_nontrivial_capp_plus_ewl_implies_nqp_lb}, L623 in \texttt{MW18NQPNotInACC0AndCircuitSATCore}; \id{mw18_nqp_not_in_quasipoly_class}, L648). With a \id{PolyMethodSymPlusCAPP} compiler for $\ACC[m]$ circuits of depth $d$, or for such circuits over a bottom layer of threshold gates, this gives $\NQP \not\subseteq \ACC[m]$ and $\NQP \not\subseteq \ACC[m] \circ \mathsf{THR}$ at quasipolynomial size (\id{mw18_nqp_not_in_acc0_from_poly_method}, L841; \id{mw18_nqp_not_in_acc0_thr_from_poly_method}, L859).
+  \item \emph{Unconditional components.} A \v{Z}\'ak delayed-diagonalization chain~\cite{Zak1983_turing} on a finite interval cannot be simulated one step ahead (\id{zak_delayed_diag_contradiction}, L768), and quasipolynomial bounds with consecutive exponents are separated by any constant factor (\id{quasipoly_gap_strict}, L808). A hard witness truth table yields a Nisan--Wigderson generator~\cite{Nisan1994_hardness,Nisan1991_pseudorandom} that fools $B_2$ circuits (\id{mw18_nw_witness_hardness_implies_prg}, L614). Exact counting gives approximate counting, and approximate counting with error below one quarter separates tautologies from circuits accepting at most half their inputs (\id{sharpSAT_to_nontrivialCAPP}, L475; \id{nontrivialCAPP_decides_gapSAT}, L498); the fast zeta transform counts the satisfying assignments of a symmetric-of-AND circuit exactly (\id{symPlus_fastZeta_counts_exact}, L693). Every $\ACC$ circuit embeds in the class with a threshold bottom layer (\id{acc0ToACC0Thr_spec}, L266).
+  \item \emph{Sharpness of the parameters.} $\mathsf{NP} \subseteq \NQP \subseteq \mathsf{NEXP}$ for the cluster's definitions (\id{np_subset_nqp_subset_nexp}, L75 in \texttt{MW18SharpnessHierarchyAndWitnessTheorem}), every fixed power of a quasipolynomial bound is eventually below $2^{n+1}$ (\id{quasipoly_pow_lt_exp_eventually}, L95), exhaustive search and any polynomial saving over it fail the speed requirement (\id{brute_force_capp_fails_quasipoly_savings}, L148; \id{poly_savings_insufficient_for_quasipoly_gap}, L163), a hierarchy gap between equal bounds is contradictory (\id{zero_speedup_no_hierarchy_contradiction}, L212), and additive error exactly one quarter does not separate tautologies from half-density circuits (\id{capp_errDenom_four_not_strict}, L221). One bridge of the fourth module connects the generator of item~3 to the combinatorial designs of an earlier module (\id{mw18_bridge_nisan91_design_and_nw_witness}, L238 in \texttt{QuasipolyACC0LowerBoundsMW18Atlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The records of item~1 are assumed, not constructed. No inhabitant of \id{NTimeHierarchyGap}, \id{MW18BootstrapSpec}, \id{MW18AlgorithmicLBSystem}, or \id{PolyMethodSymPlusCAPP} is given, so the statements of item~2 are implications and the cluster does not establish $\NQP \not\subseteq \ACC$. In particular the nondeterministic time hierarchy~\cite{Zak1983_turing}, the Beigel--Tarui compilation~\cite{Beigel1994_acc} of $\ACC$ into symmetric-of-AND form, the Williams algorithmic method and easy-witness lemma~\cite{Impagliazzo2002_search,Williams2011_nonuniform,Williams2013_improving,Williams2014_nonuniform}, and the succinct-PCP simulation are absent. The generator of item~3 uses the repository modules \id{HardnessVsRandomnessNW} and \id{Nisan91AC0DesignCore}, and the symmetric-of-AND machinery comes from \id{WilliamsACC0Bridge}. Five theorems of the fourth module are excluded, three of them because they mention \id{WilliamsComplexitySystem} (\Cref{sec:hygiene}). Independent Lean~4 developments of this theorem are discussed in \Cref{sec:related}.
+
+\subsection{Vinodchandran's Fixed-Polynomial Lower Bound for \texorpdfstring{$\mathsf{PP}$}{PP} (\texttt{Vino05})}
+\label{sec:vino05}
+
+The \texttt{Vino05} cluster ($10{,}715$ lines, $1{,}643$ owned declarations, $7$ \texttt{noncomputable} declarations, $1/4$ modules without direct Mathlib imports) proves Vinodchandran's theorem~\cite{Vinodchandran2005_note} that for every $k$ some language in $\PP$ has no circuits of size $n^k$. Complexity classes are defined through the repository's \id{CorePolyTimeFn}, a syntactic class of polynomial-time word functions that an earlier module proves equivalent to clocked single-tape machines; circuits are fan-in-2 NAND circuits (\id{BoolCircuit}).
+
+\begin{theorem}[$\PP \not\subseteq \SIZE(n^k)$]
+\label{thm:vino05}
+Across the four \texttt{Vino05} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Classes and counting.} The classes \id{InPP} (L2033) (strict majority of $2^r$ coins), \id{InMA} (L2040) (completeness $2/3$, soundness $1/3$), \id{InSize} (L1381), and \id{InPPoly} (L1386) are concrete definitions in \texttt{Vino05PPAndMACircuitCore}. At most $(S + m + 2)^{2S + 1}$ functions on $m$ variables have circuits of size $S$ (\id{card_circuits_size_le}, L1458), so hard truth tables exist by Shannon counting~\cite{Shannon1949_synthesis} (\id{exists_hard_truth_table}, L1498). $\MA \subseteq \PP$ and $\NP \subseteq \PP$ hold unconditionally (\id{vino05_ma_subset_pp}, L2942; \id{vino05_np_subset_pp}, L2965).
+  \item \emph{Diagonalization and primes.} For every $k \ge 1$ the lexicographically first hard truth table defines a language in the third level of the polynomial hierarchy without circuits of size $n^k$, following Kannan~\cite{Kannan1982_circuitsize} (\id{vino05_kannan_fixed_poly_lb}, L1319 in \texttt{Vino05WinWinCollapseAndKannanCore}). Pratt certificates are checked in polynomial time (\id{core_prattCertValid} (L1946)), and Bertrand's postulate supplies a prime in $(2^{D+6}, 2^{D+7}]$ for the sum-check field (\id{exists_lfkn_prime}, L2856).
+  \item \emph{Collapse and main theorem.} If every language in $\PP$ has polynomial-size circuits then every $\Sigma_2$ language is in $\MA$, by a Karp--Lipton-style~\cite{Karp1980_some} sum-check protocol~\cite{Lund1992_algebraic} over $\Z_p$ whose prover is a circuit for a $\PP$ partial-sum language (\id{vino05_pp_in_ppoly_implies_sigma2_in_ma}, L2877 in \texttt{Vino05PPFixedPolyLBAndSharpnessTheorem}); under the same assumption the second, third, and fourth levels collapse to $\MA$ and hence to $\PP$ (\id{vino05_pp_in_ppoly_collapses_ph_to_ma}, L3408). Therefore, for every $k \ge 1$ there is a language $L$ with $\id{InPP}\ L$ and $\neg\, \id{InSize}\ (n \mapsto n^k)\ L$ (\id{vinodchandran2005_pp_not_in_size_nk}, L3392).
+  \item \emph{Sharpness.} Each diagonal language has polynomial-size circuits, so the witness depends on $k$ and the argument does not give $\PP \not\subseteq \Ppoly$ (\id{kannanDiagLang_inPPoly}, L3436). Three bridges of the fourth module relate the result to the repository's automata and alternation~\cite{Chandra1981_alternation} modules (\id{bridge_finite_automata_vs_pp_fixed_poly_lb}, L74; \id{kannanDiagLang_slice_regular_vs_asymptotic_lb}, L89; \id{bridge_cks_alternation_and_vino05_collapse}, L134 in \texttt{PPCircuitLowerBoundVinodchandran05Atlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The theorem is the fixed-polynomial bound; $\PP \not\subseteq \Ppoly$ is open and is not claimed. The collapse is proved through $\MA$ with a sum-check for satisfiability counts, without a formalization of Toda's theorem. The machine grounding of \id{CorePolyTimeFn} comes from the repository module \id{PolyTimeTransducerBridge}. An independent Lean~4 proof of the same theorem exists (\Cref{sec:related}); \Cref{sec:limitations} compares the two developments. Four theorems of the fourth module are excluded (\Cref{sec:hygiene}).
+
+
+\section{Tensor Rank, Algebraic Formulas and Branching Programs, and Depth-3 Circuits (Track 3)}
+\label{sec:track3}
+
+Track~3 comprises four clusters ($16$ modules, $22{,}625$ lines, $3{,}692$ owned declarations, $63.24$~MiB of \texttt{.olean} files, $5/16$ modules without direct Mathlib imports). Its statements are over Mathlib's \id{MvPolynomial} and quantify over the coefficient ring: commutative semirings for formulas, arbitrary fields for branching programs and explicit tensors, infinite fields for matrix multiplication, and prime fields for depth-3 circuits. The dependence of each bound on the field is part of each statement.
+
+\subsection{Raz's Transfer from Tensor Rank to Formula Size (\texttt{Raz13Tensor})}
+\label{sec:raz13}
+
+The \texttt{Raz13Tensor} cluster ($4{,}911$ lines, $1{,}372$ owned declarations, $12$ exported \texttt{noncomputable} definitions, $1/4$ modules without direct Mathlib imports) formalizes Raz's theorem~\cite{Raz2010_tensorrank,Raz2013_tensorrank} that an explicit tensor of order $r$ and sufficiently high rank yields superpolynomial lower bounds for general arithmetic formulas. An order-$r$ tensor $A \colon [n]^r \to R$ is identified with the set-multilinear polynomial $\sum_{i} A(i) \prod_{j} x_{j, i_j}$ in $rn$ variables.
+
+\begin{theorem}[Balancing, Set-Multilinearization, and the Rank-to-Formula Transfer]
+\label{thm:raz13}
+Across the four \texttt{Raz13Tensor} modules, over every commutative semiring $R$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Balancing.} Following Brent's balancing method~\cite{Brent1974_parallel}, every formula with at least two leaves splits at a node whose subtree holds more than half the leaves while each child holds at most half (\id{exists_centroid_split}, L563 in \texttt{ArithmeticFormulaCentroidBalancingCore}). The recursive rebalancing \id{balanceFormula} computes the same polynomial (\id{balanceFormula_toMvPoly}, L991) with at most $2 s^2$ leaves, depth at most $3 \lceil \log_2 s \rceil$, and product depth at most $2 \lceil \log_2 s \rceil$ for a formula with $s$ leaves (\id{balanceFormula_leafSize_le}, L996; \id{balanceFormula_depth_le}, L1001; \id{balanceFormula_prodDepth_le}, L1006). No subtraction is used.
+  \item \emph{Homogenization and set-multilinearization.} The degree-$D$ homogeneous component of a formula is computed by a syntactically homogeneous formula whose size grows by a binomial factor in the product depth (\id{raz_thm1_homogAt_spec}, L585 in \texttt{FormulaHomogenizationAndSetMultilitCore}; balanced form in \id{raz_thm1_balanced_homogenization}, L869). The set-multilinear part of a product is the convolution of the parts of its factors over partitions of the block set (\id{setMultilinPart_mul}, L1125), which gives a set-multilinear formula of at most $(2 \lceil \log_2 s \rceil + 2)^r \cdot 2 s^2$ leaves for the set-multilinear part of any formula with $s$ leaves (\id{raz_thm3_setMultilin_spec}, L1415; \id{raz_thm3_balanced_setMultilin}, L1638).
+  \item \emph{Rank of set-multilinear formulas.} A formula with tensor leaves has tensor rank at most its syntactic cover rank (\id{hasTensorRankOn_le_synRank}, L830 in \texttt{ExtendedSetMultilinearSynRankCore}). A pigeonhole argument along a root-to-leaf path finds a level where the leaf count drops by less than a factor of $n$ (\id{heavy_level_path_pigeonhole_decomposition}, L899), and every valid set-multilinear formula of at most $n^c$ leaves computing an order-$r$ tensor $A$ over $[n]$, $n \ge 2$, has $\rk(A) \le n^{\,r - r / 2^{2c+2}}$ (\id{raz_thm5_smFormula_tensorRank_le}, L1526).
+  \item \emph{Transfer.} If a general formula $F$ computes the polynomial of $A$ and $(2 \lceil \log_2 s \rceil + 2)^r \cdot 2 s^2 \le n^c$, then $\rk(A) \le n^{\,r - r / 2^{2c+2}}$ (\id{raz13_general_arithFormula_tensorRank_ub}, L72 in \texttt{TensorRankArithmeticFormulaLBTheorem}). In the regime $r \lceil \log_2 (4d \lceil \log_2 n \rceil + 2) \rceil \le \lfloor \log_2 n \rfloor$, which is non-empty for every $d$ and arbitrarily large $r$ (\id{raz13_sublog_regime_size_bound}, L84; \id{raz13_log_div_loglog_regime_witness}, L158), a tensor with $\rk(A) > n^{\,r - r / 2^{8d+6}}$ has no formula with $(rn)^d$ or fewer leaves (\id{raz13_explicit_formula_lb_of_high_tensor_rank}, L217), and a family of such tensors for all $d$ has no polynomial-size formulas (\id{raz13_main_superpoly_formula_lb_of_tensor_rank}, L242). At order three the tensor rank used here equals the bilinear rank of the repository's matrix-multiplication modules (\id{bilinearRank_eq_orderRTensorRank}, L433; \id{matMulTensor_order3_rank_ge}, L448), and the formula type agrees with two formula types of earlier modules (\id{bridge_multilinearFormula_and_logProd}, L310; \id{arithCirc_arithFormula_iso}, L348).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} Item~4 is an implication. No explicit tensor family with rank above $n^{r - o(r)}$ in this regime is known, and none is constructed here, so the cluster proves no unconditional formula lower bound. The exponent bounds are stated with real exponents. The first three modules depend only on Mathlib. The four closing theorems of the fourth module are excluded; all four are \texttt{type\_of\%} wrappers and all four are flagged (\Cref{sec:hygiene}).
+
+\subsection{Quadratic Bounds for Branching Programs and Formulas (\texttt{CKSVEsym})}
+\label{sec:cksv}
+
+The \texttt{CKSVEsym} cluster ($5{,}263$ lines, $628$ owned declarations, $20$ \texttt{noncomputable} declarations, $2/4$ modules without direct Mathlib imports) formalizes the lower bounds of Kumar~\cite{Kumar2019_quadratic} and of Chatterjee, Kumar, She, and Volk~\cite{Chatterjee2020_quadratic,Chatterjee2022_quadratic} for algebraic branching programs (ABPs) computing the power sum $\sum_i x_i^d$ and for formulas computing elementary symmetric polynomials. The common core is a dimension bound: a decomposition $P = R + \sum_{j \in S} A_j B_j$ with $\deg R < d$ and $A_j(0) = B_j(0) = 0$ forces $|S|$ to be large because the ideal generated by the $A_j, B_j$ has small height while the singular locus of $P$ has small dimension.
+
+\begin{theorem}[Quadratic Lower Bounds for ABPs and Formulas]
+\label{thm:cksv}
+Across the four \texttt{CKSVEsym} modules, over a field $F$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Decomposition bounds.} If $d \ge 1$ is nonzero in $F$ and $\sum_i x_i^d = R + \sum_{j \in S} A_j B_j$ as above, then $n \le 2 |S|$ (\id{zero_dim_powerSum_decomp_lb}, L580 in \texttt{CKSVPowerSumZeroDimCore}). The partial derivatives of the elementary symmetric polynomial satisfy $\partial_i e_d = \sum_{r < d} (-1)^{d - 1 - r} e_r \, x_i^{d - 1 - r}$ (\id{esymm_pderiv_eq_poly_eval}, L857), and over every field a decomposition of $e_d$ forces $n + 1 - d \le 2 |S|$ (\id{esym_decomp_gen_lb}, L1581). The proofs use Krull's height theorem, Noether normalization, and going-down from Mathlib.
+  \item \emph{Layered ABPs.} A layered ABP with edge labels of degree at most $\Delta$ decomposes along sparse cut layers (\id{layeredABP_block_cut_decomp}, L331 in \texttt{CKSVLayeredABPDepthReduction}); if it computes $\sum_i x_i^d$ with $d \ne 0$ in $F$ then $n \lfloor (d - 1)/\Delta \rfloor \le 2 \cdot \#\text{internal vertices}$ (\id{cksv_layered_polyABP_quadratic_lb}, L539). For standard layered ABPs and $d = n$ this gives $n(n - 1) \le 2 \cdot \#\text{vertices}$ (\id{cksv_layered_standard_abp_quadratic_lb}, L861), with Kumar's homogeneous case as a specialization (\id{kumar19_homogeneous_abp_quadratic_lb}, L881).
+  \item \emph{Unlayered ABPs.} Dropping the lightest most-significant-bit buckets of a topological order, following Valiant's cut lemma~\cite{Valiant1977_graphtheoretic}, bounds the surviving path length (\id{exists_light_bit_buckets}, L281 in \texttt{CKSVUnlayeredValiantCutLB}), and cutting the removed edges decomposes the polynomial (\id{unlayeredABP_edge_cut_decomp}, L870). Every unlayered ABP with labels of degree $\Delta < n$ computing $\sum_i x_i^n$, with $n \ge 4$ nonzero in $F$, has $n \lfloor \log_2 n \rfloor \le 2 (\lfloor \log_2 \lfloor \log_2 n \rfloor \rfloor + \lfloor \log_2 \Delta \rfloor + 3) \cdot \#\text{edges}$ (\id{cksv_unlayered_valiant_cut_abp_lb}, L1158; standard ABPs in \id{cksv_unlayered_standard_abp_lb}, L1490).
+  \item \emph{Formulas.} Cutting a formula along balanced subtrees decomposes its polynomial (\id{arithCirc_cut_decomp}, L1074). Over every field and for $d \ge 3$, every formula computing $e_d$ in $n$ variables has $d (n + 1 - d) \le 4 \cdot \mathrm{size}$ (\id{cksv_esymm_arithCirc_formula_lb}, L1160), with the analogous bound for power sums (\id{cksv_powerSum_arithCirc_formula_lb}, L1193). For $d = \lfloor n/10 \rfloor$ and $n \ge 30$ this is $n^2 \le 56 \cdot \mathrm{size}$ (\id{cksv_esym_01n_formula_quadratic_lb}, L134 in \texttt{CKSVEsymFormulaQuadraticAtlas}). Two statements of the fourth module set these bounds beside the classical bounds of Strassen, Baur--Strassen, Kalorkoti, and Nisan--Wigderson~\cite{Strassen1973_berechnungskomplexitat,Baur1983_complexity,Kalorkoti1985_lower,Nisan1995_lower} and the depth-3 results of earlier modules, and collect the ABP and formula bounds (\id{cksv_esym_01n_vs_benOr_nw_strassen_landscape}, L178; \id{cksv_kumar_abp_formula_unified_suite}, L227).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The power-sum bounds require the degree to be nonzero in the field; the bound for elementary symmetric polynomials holds over every field. The unlayered bound is $\Omega(n \log n / \log \log n)$ edges, as in the source, and is not quadratic. The ABP type comes from the repository module \id{WeaklySkewAndABPEquivCore} and the formula type \id{ArithCirc} from \id{AlgebraicNaturalProofsCore}. Four theorems of the fourth module are excluded, three of them for a transitive-only flag (\Cref{sec:hygiene}).
+
+\subsection{Explicit Tensors of Order Three and Matrix Multiplication (\texttt{TensorMatMul})}
+\label{sec:tensormatmul}
+
+The \texttt{TensorMatMul} cluster ($7{,}233$ lines, $964$ owned declarations, $7$ exported \texttt{noncomputable} definitions, $1/4$ modules without direct Mathlib imports) combines two developments on tensor rank. The module \id{AFTExplicitOrderThreeTensorRank} formalizes results of Alexeev, Forbes, and Tsimerman~\cite{Alexeev2011_tensor}: explicit $\{0, 1\}$ tensors whose rank is known exactly over every field, group tensors, and a separation of monotone from unrestricted rank. The modules \id{LandsbergExactMatMulRankCore} and \id{LandsbergThreeNSquaredMatMulLB} formalize Landsberg's lower bound~\cite{Landsberg2014_new} for the rank $\rk(M_n)$ of the $n \times n$ matrix-multiplication tensor (studied since Strassen~\cite{Strassen1969_gaussian} and Hopcroft--Kerr~\cite{Hopcroft1971_minimizing}), which improves Bl\"aser's bound~\cite{Blaser1999_lower}.
+
+\begin{theorem}[Exact Ranks of Explicit Tensors and $\rk(M_n) \ge 3n^2 - o(n^2)$]
+\label{thm:tensormatmul}
+Across the three theorem-bearing \texttt{TensorMatMul} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Explicit tensors over every field.} Order-$d$ tensor rank agrees with bilinear rank at order three (\id{orderDTensorRank_toTensorD_eq_bilinearRank}, L382 in \texttt{AFTExplicitOrderThreeTensorRank}) and is submultiplicative under Kronecker products (\id{orderDTensorRank_kron_le}, L337). For every field $F$ and $n \ge 1$, the tensor $T_n \in F^{n \times n \times (\lfloor \log_2 n \rfloor + 1)}$ has rank exactly $2n - 2 H(n) + 1$, where $H$ is binary Hamming weight (\id{aft11_theorem_5_6}, L1366). The cubic tensor $T'_n$ has rank exactly $3n - 2 H(n - 1) - \lfloor \log_2 (n - 1) \rfloor - 2$ for $n \ge 2$ (\id{aft11_corollary_5_7}, L1544); this is at most $2n$ for $2 \le n \le 8$ and exceeds $2n$ for every $n \ge 9$ (\id{aft11_cubic_le_two_n_for_le_eight}, L1683; \id{aft11_cubic_crossover_ge_nine}, L1712).
+  \item \emph{Group tensors and monotone rank.} For a finite group $G$ with a complete system of irreducible representations of dimensions $d_i$ over $F$, the order-$d$ group tensor has rank between $|G|$ and $\sum_i d_i^{\,d}$ (\id{aft11_theorem_6_5_rep_rank}, L2192). For finite abelian $G$ over an arbitrary field the rank is at most $|G| \, d^{\lfloor \log_2 |G| \rfloor} \max(1, \lceil \log_2 (d(|G| - 1) + 1) \rceil)^{d - 1}$ (\id{aft11_cor_6_11_abelian_any_field}, L2901). Over an ordered field the cyclic group tensor of order $d$ has rank at most $d(n - 1) + 1$ and monotone rank exactly $n^{d - 1}$ (\id{aft11_theorem_7_3_monotone_separation}, L3270).
+  \item \emph{Substitution and sparsification.} Over an infinite field a nonzero polynomial in finitely many variables has a non-root (\id{mvPoly_exists_eval_ne_zero_of_ne_zero}, L104 in \texttt{LandsbergExactMatMulRankCore}); an affine family of matrices that attains rank $t$ attains it on a support of at most $t$ parameters (\id{exists_sparse_invertible_affine}, L263; \id{exists_sparse_invertible_in_basis}, L557); annihilating $d$ factors of a rank decomposition lowers the rank bound by $d$ (\id{hasBilinearDecomp_compressMode1_drop}, L579). These combine with the Koszul flattenings of earlier modules into one inequality for $\rk(M_n)$ (\id{matMul_subst_plus_koszul_lb}, L759).
+  \item \emph{Bounds for matrix multiplication.} Over every infinite field $K$: $\rk(M_n) \ge \tfrac{5}{2} n^2 - 3n$ for $n \ge 2$ (\id{landsberg14_p1_blaser_lb}, L1278 in \texttt{LandsbergThreeNSquaredMatMulLB}); $\rk(M_n) \ge \tfrac{8}{3} n^2 - 17n$ for $n \ge 3$ (\id{landsberg14_p2_eight_thirds_lb}, L1294); and for all $p, n \ge 1$, $\rk(M_n) \ge (3 - \tfrac{1}{p+1}) n^2 - (1 + p + 2p \binom{2p}{p-1}) n$ (\id{landsberg14_general_unconditional_lb}, L1310). The second bound ties the first at $n = 84$ and exceeds it from $n = 85$ on (\id{landsberg14_crossover_boundary_84_85}, L1422; \id{landsberg14_beats_blaser_lo15_lm18}, L1443). For $n \ge 2^{16}$, $\rk(M_n) \ge 3n^2 - 5n^2 / \lfloor \log_2 n \rfloor$ (\id{landsberg14_quantitative_3n2_minus_log_lb}, L1513), and for every $\varepsilon > 0$, $\rk(M_n) \ge (3 - \varepsilon) n^2$ for all large $n$ (\id{landsberg14_asymptotic_3n2_minus_little_o}, L1584).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The matrix-multiplication bounds require an infinite field, because the sparsification step evaluates a nonzero polynomial at a non-root; they include $\mathbb{C}$ but not finite fields. Independently, Bl\"aser's $(5/2)n^2 - 3n$ bound has been formalized in Lean~4 over arbitrary fields, including $\F_2$ (\Cref{sec:related}). The general bound of item~4 has linear term $1 + p + 2p\binom{2p}{p-1}$, which is $p$ more than Landsberg's when $p + 1$ does not divide $n$. The group-tensor bound of item~2 takes a \id{CompleteRepSystem} as input; the development constructs such systems for cyclic groups and for $S_3$ but does not derive them from representation theory in general. The cluster builds on the repository's bilinear-rank and Koszul-flattening modules (\id{HK71BilinearTensorRankCore}, \id{KoszulFlatteningTensorCore}, \id{LandsbergOttavianiMatMulBorderLB}, \id{BorderSubstitutionAndSymmetryNormalForm}), which also contain the border-rank bounds of Landsberg--Ottaviani~\cite{Landsberg2015_new} and Landsberg--Micha\l{}ek~\cite{Landsberg2018_lower} used in the comparison of item~4. The fourth module \id{ExactMatMulRank3n2Atlas} consists of five \texttt{type\_of\%} wrappers and contributes no cited theorem; four closing theorems of \id{AFTExplicitOrderThreeTensorRank} are also excluded (\Cref{sec:hygiene}).
+
+\subsection{Depth-3 Circuits over Prime Fields (\texttt{GR00})}
+\label{sec:gr00}
+
+The \texttt{GR00} cluster ($5{,}218$ lines, $728$ owned declarations, $11$ exported \texttt{noncomputable} definitions, $1/4$ modules without direct Mathlib imports) formalizes the exponential lower bounds of Grigoriev and Razborov~\cite{Grigoriev1998_exponential,Grigoriev2000_exponential} for depth-3 arithmetic circuits $\sum_i c_i \prod_j \ell_{ij}$ with affine forms $\ell_{ij}$, computing functions $\F_p^n \to \F_p$. It also proves Ben-Or's interpolation upper bound over large fields, which shows that the fixed field size is necessary.
+
+\begin{theorem}[Exponential Depth-3 Lower Bounds over $\F_p$ and Their Failure over Large Fields]
+\label{thm:gr00}
+Across the four \texttt{GR00} modules, with $p$ prime:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Rank, support, and degree.} A product gate whose affine forms have rank at least $r$ is nonzero on at most $(p - 1)^r p^{n - r}$ points of $\F_p^n$ (\id{gr00_high_rank_product_support_le}, L512 in \texttt{GR00Depth3RankSupportAndDegreeCore}), with equality for independent forms (\id{gr00_indep_product_support_card_eq}, L540). A product gate of rank $k$ agrees on $\F_p^n$ with a polynomial of degree at most $(p - 1) k$ (\id{gr00_low_rank_product_deg_le}, L699). Hence every depth-3 circuit agrees with a polynomial of degree at most $(p - 1) r$ outside a set of at most $\mathrm{topFanIn} \cdot (p - 1)^r p^{n - r}$ points (\id{gr00_depth3_low_degree_plus_sparse_error}, L891).
+  \item \emph{Lower bounds.} Over the four-element field built in the development, every polynomial of degree at most $d$ in $m$ variables disagrees with the $\mathrm{MOD}_3$ character on at least $\sum_{j > (m + d)/2} \binom{m}{j}$ points of $\{0, 1\}^m$ (\id{gr00_mod3_degree_d_error_lower_bound}, L608 in \texttt{GR00SmolenskyTailAndExponentialLBCore}). Consequently every depth-3 circuit over $\F_2$ computing the $\mathrm{MOD}_3$ indicator on $n \ge 422$ bits has top fan-in at least $2^{\lfloor (n - 2)/20 \rfloor}$ (\id{gr00_mod3_indicator_depth3_exp_lb}, L966), and majority on $n \ge 720$ bits needs top fan-in at least $2^{\lfloor n/80 \rfloor}$ (\id{gr00_maj_f2_depth3_exp_lb}, L1697). For every prime $p$ and $n \ge 5 \cdot 10^7 p^2$, the weight-threshold function over $\F_p$ needs top fan-in at least $2^{\lfloor n/(10^4 p^2) \rfloor - 2}$ (\id{gr00_weightThreshold_fp_depth3_exp_lb}, L2551).
+  \item \emph{Ben-Or's upper bound and the dichotomy.} Over any field with $n + 1$ distinct elements, each elementary symmetric polynomial $e_d$, $d \le n$, has a depth-3 circuit with top fan-in $n + 1$ and $n(n + 1)$ affine factors (\id{gr00_ben_or_esym_poly_depth3_large_field}, L349 in \texttt{GR00BenOrSharpnessAndWitnessTheorem}; instances over $\Q$ and over $\F_p$ with $p > n$ in \id{gr00_ben_or_esym_rat}, L392; \id{gr00_ben_or_esym_zmod_large_prime}, L416). Over $\F_2$ and $n = 2^{k+1} - 1$ with $k \ge 9$, the polynomial $e_{2^k}$ equals majority as a function and therefore needs top fan-in at least $2^{\lfloor n/80 \rfloor}$ (\id{gr00_ben_or_large_field_contrast}, L578). Parity over $\F_2$ has top fan-in one (\id{gr00_witness_f2_parity_topFanIn_one}, L707).
+  \item \emph{Comparisons.} Four bridges of the fourth module relate the $\mathrm{MOD}_3$ and majority functions used here to the repository's constant-depth, threshold, automata, and alternation modules (\id{gr00_ac0_parity_vs_sigma_pi_sigma_mod3_bridge}, L146; \id{gr00_threshold_and_natural_proofs_bridge}, L373; \id{gr00_finite_automata_mod3_bridge}, L461; \id{gr00_cks_alternation_cvp_mod3_bridge}, L738 in \texttt{Depth3FiniteFieldLowerBoundsGR00Atlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The circuits compute functions on $\F_p^n$, that is, polynomials modulo $x_i^p - x_i$; the bounds are on top fan-in. Only prime fields are treated, not prime powers, and only the three function families of item~2. The constants ($20$, $80$, $10^4 p^2$) are those that the pure-arithmetic tail estimates of the development deliver and are not optimized. The first three modules depend only on Mathlib. Independent Lean~4 proofs of depth-3 lower bounds over arbitrary finite fields and of Ben-Or's upper bound exist in \texttt{cslib-frontier} (\Cref{sec:related}). Two closing theorems are excluded (\Cref{sec:hygiene}).
+
+
+\section{Knowledge Compilation, Black-Box Identity Testing, and Sparse Resolution (Track 4)}
+\label{sec:track4}
+
+Track~4 comprises three clusters ($12$ modules, $26{,}266$ lines, $3{,}735$ owned declarations, $75.67$~MiB of \texttt{.olean} files, $3/12$ modules without direct Mathlib imports). The first compares representation languages for Boolean functions by succinctness, the second gives an explicit hitting set for a class of arithmetic circuits, and the third bounds the length of resolution refutations of matching principles on sparse bipartite graphs.
+
+\subsection{The Knowledge Compilation Map and Sentential Decision Diagrams (\texttt{SDDCompile})}
+\label{sec:sdd}
+
+The \texttt{SDDCompile} cluster ($10{,}385$ lines, $2{,}244$ owned declarations, $2$ exported \texttt{noncomputable} definitions, $1/4$ modules without direct Mathlib imports) formalizes parts of the knowledge compilation map of Darwiche and Marquis~\cite{Darwiche2002_knowledge} for circuits in negation normal form (NNF), the canonicity and apply results for sentential decision diagrams (SDDs) of Xue, Choi, and Darwiche~\cite{Xue2012_basing}, and the exponential separations of Van~den~Broeck and Darwiche~\cite{VandenBroeck2015_role} and of Bova~\cite{Bova2016_sdds}. A language $L_1$ is at least as succinct as $L_2$, written $L_1 \le_s L_2$, if every $L_2$ representation has an equivalent $L_1$ representation of polynomially bounded size.
+
+\begin{theorem}[Queries, Canonicity, and Exponential Separations]
+\label{thm:sdd}
+Across the three theorem-bearing \texttt{SDDCompile} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Queries and transformations.} On decomposable NNF, consistency, clausal entailment, and forgetting a variable are computed by explicit size-preserving procedures (\id{dnnf_consistent_iff_sat}, L706 in \texttt{DM02KnowledgeCompilationMapCore}; \id{dnnf_entailsClause_iff}, L746; \id{dnnf_forgetVar_spec}, L978). On deterministic decomposable NNF, the model counter returns the number of satisfying assignments (\id{ddnnf_modelCount_eq_card}, L1313), which decides validity and implicants (\id{ddnnf_valid_iff}, L1323; \id{ddnnf_implicant_iff}, L1339); smoothing preserves the function (\id{smoothDDNNF_spec}, L2134); and every OBDD embeds as a d-DNNF (\id{obddToDDNNF_spec}, L2358).
+  \item \emph{Succinctness.} Smooth and non-smooth d-DNNF are equally succinct (\id{ddnnf_equiv_sddnnf}, L2722), DNF and CNF are incomparable (\id{dnf_cnf_incomparable}, L3128), and DNNF is strictly more succinct than DNF (\id{dnnf_strictly_more_succinct_dnf}, L3430).
+  \item \emph{SDD canonicity and operations.} Every $(X, Y)$-partition of a function has at least as many elements as the function has distinct $X$-cofactors, a compressed partition has exactly that many, and it is unique up to permutation (\id{partition_size_ge_distinct_cofactors}, L777 in \texttt{XCD12SDDCanonicityAndApplyCore}; \id{compressed_partition_size_eq_cofactors}, L826; \id{compressed_partition_unique}, L853). Two compressed and trimmed SDDs for the same vtree compute the same function iff they are isomorphic, and likewise for compressed and normalized SDDs (\id{xcd12_compressed_trimmed_sdd_canonicity}, L1038; \id{xcd12_compressed_normalized_sdd_canonicity}, L1129). A reduced OBDD $G$ converts to a compressed trimmed SDD of size at most $5 |G|$ for the right-linear vtree (\id{robddToCompressedTrimmedSDD_spec}, L1330), every SDD converts to a d-DNNF of no larger size (\id{sddToDDNNF_spec}, L2161), negation doubles the size at most (\id{sddNot_spec}, L2360), and any binary operation on two normalized SDDs for one vtree yields a normalized, possibly uncompressed, SDD of size at most $4 (|G_1| + 1)(|G_2| + 1)$ (\id{xcd12_uncompressed_apply_poly_size}, L2996).
+  \item \emph{Separations.} For every $n \ge 1$ there are a vtree on $3n + 1$ variables and a function with an uncompressed SDD of size at most $150 n^2$ for which every compressed SDD for that vtree has size at least $2^n$ (\id{vbd15_thm3_uncompressed_vs_compressed_same_vtree}, L1912 in \texttt{VBD15Bova16SDDExponentialSeparationsTheorem}); conditioning one variable, or conjoining with one literal, in a compressed SDD of size at most $150 n^2$ forces size $2^n$ if compression is kept for the same vtree (\id{vbd15_supp_thm6_conditioning_blowup}, L1930; \id{vbd15_supp_thm7_apply_conjunction_blowup}, L1947). The generalized hidden weighted bit function on $2n$ variables has a compressed trimmed SDD of size at most $30 n^3$ (\id{bova16_ghwb_sddc_cubic_ub}, L2355) while every OBDD for it, under every variable order, has size at least $2^{\lfloor n/6 \rfloor}$ (\id{bova16_ghwb_obdd_exp_lb}, L2921). Hence compressed SDDs are strictly more succinct than OBDDs (\id{bova16_sddc_strictly_more_succinct_obdd}, L2935).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The separation of item~4 is between compressed SDDs and OBDDs~\cite{Bryant1986_graphbased}; the cluster does not separate d-DNNF from SDDs. The blow-ups of Van~den~Broeck and Darwiche are for a fixed vtree. The queries of item~1 are proved correct as functions on the DAG representation, with size bounds but without running-time bounds in a machine model. The OBDD type and Bryant's lower bound for the hidden weighted bit function~\cite{Bryant1991_complexity} come from the repository's \id{Bryant86OBDDCore}, \id{Bryant86CanonicityAndApplyCore}, and \id{Bryant86OrderingSeparationTheorem}. The fourth module \id{SententialDecisionDiagramCompilationAtlas} consists of seven \texttt{type\_of\%} wrappers and contributes no cited theorem (\Cref{sec:hygiene}).
+
+\subsection{Field-Independent Black-Box Identity Testing at Depth Three (\texttt{SS12PIT})}
+\label{sec:ss12}
+
+The \texttt{SS12PIT} cluster ($6{,}073$ lines, $627$ owned declarations, $38$ \texttt{noncomputable} declarations, $1/4$ modules without direct Mathlib imports) formalizes the theorem of Saxena and Seshadhri~\cite{Saxena2012_blackbox} on depth-3 circuits $\sum_{i \le k} \prod_{j \le d} \ell_{ij}$ with top fan-in $k$ and degree $d$ in $n$ variables: over any field, the substitution $x_i \mapsto \sum_{j < k} y_j t_j^{\,i}$ into $2k$ fresh variables maps nonzero circuits to nonzero polynomials. The number of variables after substitution does not depend on $n$, $d$, or the characteristic.
+
+\begin{theorem}[Reduction to $2k$ Variables and an Explicit Hitting Set]
+\label{thm:ss12}
+Across the four \texttt{SS12PIT} modules, over every field $F$:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Local ideals and Chinese remaindering.} Modulo a homogeneous ideal of $K[z_1, \dots, z_r]$ in which every $z_j$ is nilpotent, pairwise coprime clusters of linear forms satisfy a Chinese remainder property (\id{cluster_crt_local}, L2527 in \texttt{SS12ChineseRemainderIdealCore}; \id{list_cluster_crt_local}, L2996), and every product gate factors into a pure $z$-part and such clusters (\id{factor_localProdGate}, L3088).
+  \item \emph{Induction on the top fan-in.} A single gate that is nonzero modulo a local ideal stays nonzero under one curve (\id{ss12_single_gate_nonvanishing_mod_local}, L286 in \texttt{SS12RankPreservingMapAndInductionCore}). A projection step over the rational function field reduces fan-in $k + 1$ to fan-in $k$ with one more local coordinate, and induction shows that every circuit outside a local ideal stays outside it under the $k$-curve map (\id{ss12_local_induction}, L1018). With the zero ideal this gives non-vanishing for homogeneous and for affine circuits (\id{ss12_homog_curve_preserves_nonzero}, L1218; \id{ss12_aff_curve_preserves_nonzero}, L1238). A nonzero polynomial with individual degrees below the sizes of a grid has a non-root on the grid (\id{mvPoly_ne_zero_exists_grid_point}, L1468).
+  \item \emph{Identity test.} The image of a nonzero circuit is nonzero with individual degrees at most $d$ in the $y_j$ and $d(n - 1)$ in the $t_j$ (\id{ss12_field_independent_var_reduction}, L327 in \texttt{SS12PolyTimeBlackboxPITAndSharpnessTheorem}). For grids $S_y, S_t \subseteq F$ with $|S_y| > d$ and $|S_t| > d(n - 1)$, the black-box test that evaluates the circuit on the resulting $|S_y|^k |S_t|^k$ points accepts exactly the zero circuits (\id{ss12_polytime_blackbox_depth3_pit}, L418; affine circuits in \id{ss12_aff_polytime_blackbox_depth3_pit}, L474). Over a small field the grids can be taken in any extension field (\id{ss12_homog_hits_over_extension}, L376). For $k \ge 2$ and $n \le d^c$ the hitting set is smaller than $(d + 1)^{k^3 \lfloor \log_2 d \rfloor}$ once $d \ge 2^{c + 2}$ (\id{ss12_beats_quasipoly_exponent}, L531).
+  \item \emph{Sharpness and comparisons.} One diagonal variable does not suffice for $x_0 - x_1$ (\id{ss12_single_var_fails_k2}, L589); one curve maps the nonzero circuit $x_0 x_2 - x_1^2$ to zero while two curves do not (\id{ss12_single_curve_fails_k2}, L629); a grid of size $d$ is too small (\id{ss12_grid_size_sharp}, L676); and a family of nonzero circuits of degree $2^m$ over $\F_2$ built from the Frobenius identity keeps its non-vanishing in six variables for all $m$ (\id{ss12_char2_witness}, L776). The test applies to the depth-3 circuit type of an earlier white-box module (Kayal--Saxena~\cite{Kayal2007_polynomial}) without rank or simplicity hypotheses (\id{ss12_blackbox_decides_ks07_circuit}, L107 in \texttt{BlackboxDepth3PITSS12Atlas}; \id{ss12_bridge_ks07_whitebox_vs_blackbox}, L132), and three further bridges compare it with sparse-polynomial testing (Klivans--Spielman~\cite{Klivans2001_randomness}), automata, and alternation modules (\id{ss12_bridge_ks01_sparse_vs_depth3}, L227; \id{ss12_bridge_finite_automata_grid_evaluation}, L291; \id{ss12_bridge_cks_aptime_pspace}, L320).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The result is a hitting set of size $(d + 1)^k (d(n - 1) + 1)^k$, polynomial for fixed $k$ and exponential in $k$. The Lean statements bound the number of evaluation points and prove correctness of the test; they do not bound running time in a machine model. Fields with at most $d(n - 1)$ elements need an extension field for the grids. Independent Lean~4 work proves a depth-3 hitting-set bound over large fields ($d n k^2 < |F|$) via Heintz--Schnorr (\Cref{sec:related}). The first three modules depend only on Mathlib. Two closing theorems are excluded (\Cref{sec:hygiene}).
+
+\subsection{Resolution Lower Bounds over Sparse Graphs (\texttt{SparseFPHP})}
+\label{sec:sparsefphp}
+
+The \texttt{SparseFPHP} cluster ($9{,}808$ lines, $864$ owned declarations, $21$ exported \texttt{noncomputable} definitions, $1/4$ modules without direct Mathlib imports) formalizes the lower bounds of de~Rezende, Nordstr\"om, Risse, and Sokolov~\cite{Rezende2020_exponential,Rezende2025_exponential} for resolution refutations of the functional pigeonhole principle $\mathrm{FPHP}(G)$ and the perfect matching principle $\mathrm{PM}(G)$ on a bipartite graph $G$ with $m$ pigeons and $n$ holes. The method is Razborov's pseudo-width~\cite{Razborov2003_resolution,Razborov2004_resolution}: a short refutation is filtered into one of small pseudo-width from additional axioms, and a linear-algebraic counting argument over $\Q$ shows that small pseudo-width is impossible on a boundary expander.
+
+\begin{theorem}[Pseudo-Width Lower Bounds for $\mathrm{FPHP}(G)$ and $\mathrm{PM}(G)$]
+\label{thm:sparsefphp}
+Across the four \texttt{SparseFPHP} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Expanders, closure, and probability.} An $(r, \Delta, (1 - \xi)\Delta)$-expander is an $(r, \Delta, (1 - 2\xi)\Delta)$-boundary expander (\id{boundary_expander_of_expander}, L215 in \texttt{SparseExpanderClosureAndFilterCore}). The closure of a pigeon set is small and leaves a residual boundary expander (\id{bipartiteClosure_card_le}, L423; \id{bipartiteClosure_residual_boundary_expander}, L479), and peeling yields disjoint private hole sets (\id{peeling_disjoint_private_holes}, L531). Multiplicative Chernoff bounds hold for finite product distributions (\id{chernoff_lower_tail}, L791; \id{chernoff_upper_tail}, L866); a threshold vector exists that filters $L$ degree vectors as required (\id{pigeon_filter_lemma}, L1531); and a random left-$\Delta$-regular graph fails to be a boundary expander with probability at most $1/(m - 1)$ under explicit parameter conditions (\id{random_graph_non_boundary_expander_bound}, L1805).
+  \item \emph{Pseudo-width.} Any $k$ distinct Vandermonde vectors span $\Q^k$ (\id{vandermonde_span_top_of_card_ge}, L68 in \texttt{TensorLossyCountingPseudoWidthCore}). A refutation of $\mathrm{FPHP}(G)$ of length $L$ with $\ln L < w_0$ becomes a refutation from at most $L$ extra axioms with pseudo-width at most $65 \alpha w_0$ (\id{fphp_filter_to_low_pseudowidth}, L1027). Each axiom spans a proper subspace of the associated tensor space and resolution steps of low closure preserve span containment (\id{fphp_axioms_proper_subspace}, L1564; \id{fphp_resolution_span_preservation}, L1794), so every refutation from at most $(1 + \xi/2)^{w_0}$ extra axioms has pseudo-width at least $r \xi / 4$ (\id{fphp_pseudowidth_lower_bound}, L1934).
+  \item \emph{Functional pigeonhole.} If $G$ is an $(r, \Delta, (1 - 2\xi)\Delta)$-boundary expander with $\xi = \ln \alpha / (4 \ln m)$ and the side conditions of the statement, every resolution refutation of $\mathrm{FPHP}(G)$ has length at least $\exp(r \ln^2 \alpha / (34000 \, \alpha \ln^2 m))$ (\id{dRNRS25_theorem_4_4_finite}, L115 in \texttt{SparseGraphFPHPAndPMResolutionTheorem}; \id{dRNRS25_theorem_4_4_sparse_fphp_dagRes_lb}, L197). For random graphs with $m = n^k$ pigeons, $k \ge 2$, and constant left degree $\lceil (16k/\varepsilon)^2 \rceil$, the probability that every refutation has length at least $\exp(n^{1 - \varepsilon}/10)$ is at least $1 - 1/(n^k - 1)$ for large $n$ and tends to one (\id{dRNRS25_corollary_4_5_random_fphp_dagRes_lb}, L734; \id{dRNRS25_corollary_4_7_poly_pigeons_const_deg_lb}, L1099; \id{resolution_length_lower_bound}, L1134). For $k \ge 3$ the width-based exponent $w^2/N$ of Ben-Sasson and Wigderson~\cite{BenSasson2001_short} tends to zero on these formulas (\id{bsw_exponent_vanishes_sparse_fphp}, L1264), and at $m = \exp(n^{1/3})$ the exponent of the present bound tends to zero as well (\id{sparse_fphp_exponent_collapses_at_razborov_threshold}, L1292).
+  \item \emph{Perfect matching.} A balanced partition of the edges exists by the two-sided Chernoff bound (\id{pm_exists_balanced_partition}, L2493), and under the expansion and degree conditions of the statement every resolution refutation of $\mathrm{PM}(G)$ has length at least $\exp(r \ln^2 \alpha / (8 \cdot 10^6 \, \alpha \ln^2 (m + n)))$ (\id{dRNRS25_theorem_5_4_sparse_pm_dagRes_lb}, L2637), also for the repository's standard encoding of the matching formula (\id{dRNRS25_theorem_5_4_pmCNF_dagRes_lb}, L3364). Five statements of the fourth module collect these results and compare them with the balanced-expander and dense weak-pigeonhole bounds~\cite{Raz2004_resolution} of earlier modules (\id{sparse_expander_filter_tensor_core_synthesis}, L125 in \texttt{SparseWeakPHPPseudoWidthResolutionAtlas}; \id{drnrs25_sparse_fphp_and_pm_resolution_synthesis}, L159; \id{bridge_bsw_width_size_barrier_broken_by_sparse_fphp}, L208; \id{bridge_balanced_expander_php_odd_pm_vs_unbalanced_sparse_pm}, L229; \id{bridge_raz_razborov_wphp_and_sparse_dense_threshold}, L268).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The bounds depend on $m$ through $\ln^2 m$ and are useful for $m$ up to quasipolynomial in $n$; they complement the $m$-independent dense bound documented in an earlier companion paper of the repository and do not replace it. The constants $34000$ and $8 \cdot 10^6$ are explicit and not optimized. The resolution proof type and the matching formula come from the repository modules \id{DAGResolutionWidthSize}, \id{ExpanderOddMatchingResLB}, and \id{PerfectMatchingPrincipleCore}. The limit statement \id{resolution_length_lower_bound} mirrors an external specification discussed in \Cref{sec:wanted}. Three theorems of the fourth module are excluded, among them its closing collection, whose proof reaches \id{Peano} transitively (\Cref{sec:hygiene}).
+
+
+
+\section{External Specification Alignment and Repository Dependencies}
+\label{sec:wanted}
+
+\subsection{Alignment with an Open External Resolution Specification}
+The public repository \texttt{facebookresearch/atlas-lean}~\cite{ext_atlas_lean} (commit \texttt{1ee9d39b38}; unchanged at HEAD \texttt{93a63289d8}) contains the open $86$-line specification \id{WantedExt/Logic/RandomFunctionalPigeonholeResolutionWanted.lean} ($0$ \texttt{sorry}, $0$ custom axioms), which declares \id{theorem_wanted}~\id{resolution_length_lower_bound} at line~79: for every integer $k \ge 2$ and real $\varepsilon > 0$, there exists $c > 0$ such that
+\[
+  \operatorname{longRefutationProbability}\!\bigl(n^k,\, n,\, \lceil (16 k / \varepsilon)^2 \rceil,\, \exp(c\, n^{1 - \varepsilon})\bigr) \longrightarrow 1
+  \quad\text{as } n \to \infty.
+\]
+Our theorem \id{resolution_length_lower_bound} (L1134) in \id{SparseGraphFPHPAndPMResolutionTheorem} proves this exact quantified statement with the explicit constant $c = 1/10$, handling both $0 < \varepsilon < 1$ and $\varepsilon \ge 1$.
+
+We classify this alignment strictly as a \emph{local mirror of the exact mathematical statement}. The module does not import \texttt{atlas-lean}'s \id{CSLibExt.Logics.Propositional.CNF.ResolutionWidth} definitions (\id{Neighbourhoods}, \id{CNFClause}, \id{CNF}, \id{CNF.IsResolutionRefutation}). Instead it defines locally mirrored types (\id{BipartiteGraph}, \id{SeqClause}, \id{SeqCNF}, \id{IsSeqResolutionRefutation}, \id{functionalPigeonholeCNF}, \id{longRefutationProbability}, \id{leftDegree}), proves a size-preserving simulation into \id{DAGResProof}~(\id{graphFPHPCNF}~$G$), and establishes the limit theorem over those local definitions. Because it is not type-checked against \texttt{atlas-lean}'s imported types, the upstream \id{theorem_wanted} stub remains open.
+
+\subsection{Cross-Module Dependencies Inside the Repository}
+Across the $60$ modules, $61$ other modules of \texttt{joshlf/pnp@4bade41b} are imported directly (\texttt{ARTIFACT\_MAP.md}~\S2.1). These dependencies fall into two distinct groups:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Mathematical reuse.} Four clusters (\texttt{Allender89}, \texttt{Raz13Tensor}, \texttt{GR00}, and \texttt{SS12PIT}) import nothing from the rest of the repository in their first three modules; only their fourth modules import comparison theorems. The remaining $11$ clusters genuinely build on earlier repository modules for circuit or proof objects (\id{NearMaxCircuitAndLinearBounds}, \id{Zwick91UnateBasisGateElimCore}, \id{Bryant86OBDDCore}, \id{HK71BilinearTensorRankCore}, \id{WeaklySkewAndABPEquivCore}, \id{AlgebraicNaturalProofsCore}, \id{DAGResolutionWidthSize}, \id{PerfectMatchingPrincipleCore}, \id{PolyTimeTransducerBridge}, \id{GJS76PlanarAndDegreeGraphCore}) or for base lower bounds and inductions that the cluster instantiates or extends (\id{IPSWireEliminationSwitching}, \id{IPSSuperlinearTC0WireLowerBound}, \id{RW92MatchingKWGameCore}, \id{CGRSSMatchingSunflowerMonotoneLB}, \id{MonotoneKWAndRazborovBarrier}, \id{FM71CircuitAndComplexityTheorem}, \id{KoszulFlatteningTensorCore}, \id{LandsbergOttavianiMatMulBorderLB}, \id{HardnessVsRandomnessNW}, \id{Nisan91AC0DesignCore}, \id{WilliamsACC0Bridge}, \id{Bryant86OrderingSeparationTheorem}).
+  \item \emph{Excluded closing syntheses.} Modules such as \id{GrandBarrierSynthesis}, \id{NaturalProofsBarrier}, \id{AlgebrizationBarrier}, and \id{PichVTC0AndVNC1Unprovability} are imported in closing atlas sections. Every declaration that reaches any flagged constant through these imports, together with every \texttt{type\_of\%} wrapper, is excluded mechanically (\Cref{sec:hygiene}).
+\end{enumerate}
+
+
+\section{Related Work and Live-Verified Prior Art}
+\label{sec:related}
+
+We make \textbf{no Lean~4 or cross-prover precedence claims} for any theorem in this paper. To ground every cluster against existing public formalizations, we inspected $14$ public Lean~4 GitHub repositories at pinned $40$-character commits, fetching $249$ unique \texttt{.lean} files (all HTTP~200) across $13$ directly audited repositories, together with \texttt{openai/math}~\cite{ext_openai_math} as the upstream source of the $35$ \id{FormulaHitting} files vendored in \texttt{wangqy031216-cloud/turing-agent-formalizations}~\cite{ext_turing_agent_formalizations}. Of the $249$ fetched files, $245$ contain $0$ \texttt{sorry} ($4$ challenge or statement stub files contain intentional \texttt{sorry}s, while their accompanying proof files contain $0$), and $0$ contain custom \texttt{axiom} declarations. Across our $15$ clusters, live inspection yields $2$ \emph{same-theorem} overlaps (\texttt{Vino05}, \texttt{GR00}), $7$ \emph{partial} overlaps (\texttt{U2FiveN}, \texttt{FGHK16}, \texttt{HazardFree}, \texttt{MW18}, \texttt{TensorMatMul}, \texttt{SS12PIT}, \texttt{SparseFPHP}), $5$ \emph{adjacent} developments (\texttt{Paul77}, \texttt{IPSCollapse}, \texttt{Raz13Tensor}, \texttt{CKSVEsym}, \texttt{SDDCompile}), and $1$ \emph{name collision} (\texttt{Allender89}). \Cref{tab:priorart} summarizes all $15$ clusters, and \texttt{ARTIFACT\_MAP.md}~\S7 lists every verified commit, file count, line count, and theorem signature.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.2pt}
+\begin{longtable}{@{}ll>{\raggedright\arraybackslash}p{4.80cm}>{\raggedright\arraybackslash}p{6.55cm}@{}}
+\caption{Live-verified external Lean~4 prior art across all $15$ clusters ($14$ pinned public repositories; $249$ unique HTTP-200 \texttt{.lean} files across $13$ directly audited repos plus upstream \texttt{openai/math}; $245/249$ with $0$ \texttt{sorry}, $0/249$ custom axioms).}
+\label{tab:priorart}\\
+\toprule
+Cluster & Overlap & Verified External Repositories & Exact Scope Comparison \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Overlap & Verified External Repositories & Exact Scope Comparison \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{U2FiveN} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($5$f, \id{GateElimination}, \id{Basis/U2*}) & External proves $3(n-1)$ parity and $(4.6362-\varepsilon)n$ $U_2$ given \id{DenseRectangleFree}; ours proves explicit Lachish--Raz $4.5n-o(n)$ and Iwama--Morizumi $5n-o(n)$ via Savick\'y--\v{Z}\'ak functions. \\
+\texttt{FGHK16} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($24$f, \id{AffineDisperser*}), \texttt{aeyakovenko/3sat}~\cite{ext_aeyakovenko_3sat} ($1$f), \texttt{b2-capp-dossier}~\cite{ext_b2_capp_dossier} ($1$f) & External proves $2n-3$ and stronger $3.5n-7d$, $4n-9d$ $B_2$ affine-disperser bounds; ours proves $3n-4d$ over \id{LPCircuit}, refutes $3n-3d$, and gives the conditional FGHK potential reduction. \\
+\texttt{Paul77} & Adjacent & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($14$f), \texttt{aeyakovenko/3sat}~\cite{ext_aeyakovenko_3sat} ($1$f) & External covers Schnorr $2n-3$ and $3.5n/4n$ dispersers; none formalizes Paul's $2.5n-O(\log n)$ bound or $9\cdot 2^k$ upper bound for \id{paulFn}. \\
+\texttt{HazardFree} & Partial & \id{ObuchiYuki/hazard-free-xor-composition}~\cite{ext_obuchi_hazard_free} ($41$f; $40$ $0$-sorry), \id{formal-papers-2025}~\cite{ext_formal_papers_2025} ($5$f) & External proves formula XOR-composition shrinkage (Thm~W unconditional, Thm~S conditional on \id{HastadShrinkage}) and Kleene-$K_3$ decision-tree bounds for $\mathrm{MUX}_n$; ours covers DAG circuits ($L_u = L_+$, detection, matching/clique, $2n^3-n^2$ BMM, $k$-bit compiler). \\
+\texttt{IPSCollapse} & Adjacent & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($4$f, \id{Threshold/*}, \id{CubeSplitting}), \texttt{formal-papers}~\cite{ext_formal_papers} ($1$f) & External proves depth-2 parity, Chen--Tell / Allender--Kouck\'y bootstrapping, and a unate-chain note; none proves IPS Procedure~A collapse or $n^{3^d}$ wire bounds. \\
+\texttt{Allender89} & Name collision & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($2$f, \id{AllenderTC0}, \id{TC0}) & External \id{AllenderTC0} proves Allender~(1999) $\PP \not\subseteq \mathsf{DLOGTIME}\text{-uniform }\TCz$, not Allender~(1989) $\ACz \subseteq \mathrm{q}\TCz_3$. \\
+\texttt{MW18} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($24$f, \id{ENPNotACC0}, \id{EasyWitness/*}), \texttt{atlas-lean}~\cite{ext_atlas_lean} ($1$f, \id{NQP}), \texttt{aeyakovenko/3sat}~\cite{ext_aeyakovenko_3sat} ($1$f) & Neither proves unconditional $\NQP \not\subseteq \ACC$: \texttt{atlas-lean} only defines \id{NQP}; \texttt{cslib-frontier} proves poly-size $\mathsf{E}^{\NP} \not\subseteq \ACC$ and \id{QPMA} conditional on \id{Structured}; \texttt{3sat} proves abstract $\mathsf{NEXP}\not\subseteq\mathcal{C}$; ours is a conditional $\NQP \not\subseteq \ACC/\ACC\circ\mathsf{THR}$ pipeline. \\
+\texttt{Vino05} & Same theorem & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($6$f, \id{PP/Vinodchandran}), \texttt{aeyakovenko/3sat}~\cite{ext_aeyakovenko_3sat} ($1$f, \id{Kannan*}) & \texttt{cslib-frontier} independently proves $\PP \not\subseteq \SIZE(c(n+1)^k)$ (multi-tape TM, De~Morgan); ours gives an independent single-tape \id{CorePolyTimeFn} + NAND \id{BoolCircuit} proof with Pratt sum-check and \id{kannanDiagLang} sharpness. \\
+\texttt{Raz13Tensor} & Adjacent & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($3$f, \id{SyntacticMultilinear/*}, \id{BalancedCuts}) & External proves Raz~(2009) for syntactically multilinear formulas; ours proves Raz~(2013) tensor-rank transfer for general arithmetic formulas. \\
+\texttt{CKSVEsym} & Adjacent & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($3$f, \id{KalorkotiFormulaLowerBound}), \texttt{formal-papers}~\cite{ext_formal_papers} ($1$f, \id{AlgebraicBranchingProgram}) & External proves Kalorkoti's $\Omega(n^3)$ $\det$/$\mathrm{perm}$ bound and defines layered ABPs without lower bounds; ours proves CKSV/Kumar $\Omega(n^2)$ bounds for general ABPs and $e_{\lfloor n/10\rfloor}$ formulas. \\
+\texttt{TensorMatMul} & Partial & \id{coded-pir-mlwe-complexity-lab}~\cite{ext_coded_pir_blaser} ($3$f), \texttt{jbasdekis7}~\cite{ext_jbasdekis_border_rank_3x3} ($2$f), \texttt{Justus42}~\cite{ext_justus_matmul_rank_n2m} ($4$f), \texttt{thatnealpatel}~\cite{ext_thatnealpatel_proofs} ($3$f), \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($5$f) & \texttt{coded-pir} proves Bl\"aser's $(5/2)m^2-3m$ over all \id{SimpleField}s including $\F_2$ (stronger than our \id{Infinite}~$K$ Bl\"aser case); others cover $3\times 3$ border rank, $\langle 4,2,4\rangle$, Koszul flattenings, and $\omega$; ours adds AFT11 exact order-3 ranks and Landsberg's $(8/3)n^2$ to $3n^2-o(n^2)$ bounds over infinite fields. \\
+\texttt{GR00} & Same theorem & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($3$f, \id{DepthThreeFiniteField}, \id{DepthThreeSymmetric}) & \texttt{cslib-frontier} already proves $2^{\Omega_q(n)}$ depth-3 bounds over every finite field (\id{dualSymmPoly}, $\det$, $\mathrm{perm}$, $\mathrm{MOD}_3$ on $\F_2$) and Ben-Or's $(n+1)$-gate $e_d$ bound; ours adds $\F_p$ \id{weightThreshold}, the same-family $e_{2^k}$ contrast across $\Q$/large $\F_p$ vs.\ $\F_2$, and \texttt{decide} witnesses. \\
+\texttt{SDDCompile} & Adjacent & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($10$f, \id{NNF/*}), \id{alanoursland/arithmetic_ddnnf}~\cite{ext_alanoursland_arithmetic_ddnnf} ($9$f) & External proves d-DNNF negation non-closure, balanced partitions, and multiplication DNNF bounds; ours covers the DM02 map, XCD12 SDD canonicity/APPLY, VBD15 blow-ups, and Bova's $\mathrm{SDD}_c <_s \mathrm{OBDD}$. \\
+\texttt{SS12PIT} & Partial & \texttt{formal-papers}~\cite{ext_formal_papers} ($2$f, \id{ArithmeticPITPillar}), \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($35$f, \id{HittingSet/*}), \id{turing-agent-formalizations}~\cite{ext_turing_agent_formalizations} ($35$f, vendored from \id{openai/math}~\cite{ext_openai_math}) & \texttt{formal-papers} proves \id{saxena_seshadhri_depth3_hittingSet} of size $(n+1)^4(d+1)^{12k}$ for $dnk^2 < |F|$ via Heintz--Schnorr; \texttt{cslib-frontier} and \texttt{openai/math} work in char~$0$; ours proves the Saxena--Seshadhri local-CRT $2k$-variable curve reduction over arbitrary fields with extension-field grids and $\F_2$ Frobenius sharpness. \\
+\texttt{SparseFPHP} & Partial & \texttt{atlas-lean}~\cite{ext_atlas_lean} ($3$f, open \id{WantedExt}), \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($11$f, \id{Algebraic/FunctionalPigeonhole/*}, \id{Resolution/*}), \texttt{formal-papers}~\cite{ext_formal_papers} ($1$f), \texttt{aeyakovenko/3sat}~\cite{ext_aeyakovenko_3sat} ($1$f) & \texttt{atlas-lean} leaves the random-graph FPHP spec open; \texttt{cslib-frontier} proves algebraic PC/PCR FPHP and BSW/random-3CNF resolution; \texttt{formal-papers} proves BSW; \texttt{3sat} proves Chv\'atal--Szemer\'edi 3-SAT; ours proves dRNRS sparse pseudo-width DAG-resolution bounds for $\mathrm{FPHP}(G)$ and $\mathrm{PM}(G)$. \\
+\end{longtable}
+\end{center}
+
+\subsection{Direct Overlaps and Narrowed Claims}
+\label{sec:related-narrowing}
+
+Two clusters prove headline theorems that already have independent Lean~4 formalizations in \texttt{cslib-frontier}~\cite{ext_cslib_frontier}:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Vinodchandran's theorem (\texttt{Vino05}).} \texttt{cslib-frontier}'s \id{PP/Vinodchandran.lean} (\id{exists_mem_PP_notMem_SIZE}, L1189) proves that for every $k$ there is a language in $\PP$ outside $\SIZE(n \mapsto c(n+1)^k)$ for all constants $c$, over multi-tape Turing machines and De~Morgan gate counts, which is stronger than ruling out bare $n^k$. Our cluster provides an independent formalization grounded in single-tape machines (\id{CorePolyTimeFn}) and fan-in-2 NAND circuits (\id{BoolCircuit}), with Pratt-certified primes in the sum-check and the explicit witness \id{kannanDiagLang} showing why the diagonal language itself lies in $\Ppoly$.
+  \item \emph{Depth-3 circuits over finite fields (\texttt{GR00}).} \texttt{cslib-frontier}'s \id{DepthThreeFiniteField.lean} ($4{,}267$~lines) proves $2^{\Omega_q(n)}$ unrestricted depth-3 bounds over every finite field $K$ (\id{dualSymmPoly}, \id{detFamily}, \id{permFamily}, plus \id{modThree} over $|K|=2$), and \id{DepthThreeSymmetric.lean} ($811$~lines) already formalizes Ben-Or's $(n+1)$-product-gate upper bound for $e_d$ (\id{exists_cost_le_succ_esymm_benOr}) and the resulting depth-3 separation. What our cluster adds is the prime-field $\F_p$ bound for \id{weightThreshold}, the direct same-family contrast for $e_{2^k}$ in $2^{k+1}-1$ variables across $\Q$ and large $\F_p$ versus $\F_2$, and concrete \texttt{decide} witnesses.
+\end{itemize}
+
+Five further partial overlaps bound the scope of our claims:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Matrix-multiplication lower bounds (\texttt{TensorMatMul}).} \id{0thernes/coded-pir-mlwe-complexity-lab}~\cite{ext_coded_pir_blaser} (\id{BlaserLowerBound.lean}, $4{,}340$~lines) proves Bl\"aser's $(5/2)m^2 - 3m$ lower bound over every \id{SimpleField}, including $\F_2$; our Bl\"aser specialization \id{landsberg14_p1_blaser_lb} (L1278) assumes \id{Infinite}~$K$ and is weaker in field generality. Our distinct additions are Landsberg's $(8/3)n^2$ through $3n^2 - o(n^2)$ bounds over infinite fields and the Alexeev--Forbes--Tsimerman exact-rank and monotone-separation theorems.
+  \item \emph{Depth-3 hitting sets (\texttt{SS12PIT}).} \texttt{google-deepmind/formal-papers}~\cite{ext_formal_papers} (\id{ArithmeticPITPillar.lean}, $825$~lines) proves \id{saxena_seshadhri_depth3_hittingSet} of size $(n+1)^4(d+1)^{12k}$ over large fields $d n k^2 < |F|$ via Heintz--Schnorr, while \texttt{cslib-frontier} and \texttt{openai/math}~\cite{ext_openai_math} (vendored in \cite{ext_turing_agent_formalizations}) work in characteristic~$0$. Our cluster formalizes the Saxena--Seshadhri local-CRT reduction to $2k$ variables over arbitrary fields, lifting small fields to field extensions and exhibiting the $\F_2$ Frobenius witness.
+  \item \emph{Gate elimination (\texttt{U2FiveN}, \texttt{FGHK16}).} \texttt{cslib-frontier} proves $3.5n - 7d$ and $4n - 9d$ lower bounds for $B_2$ affine dispersers (numerically stronger than both our $3n - 4d$ bound and our conditional $(3 + 1/86)n$ reduction), as well as a $(4.6362 - \varepsilon)n$ $U_2$ bound conditional on a \id{DenseRectangleFree} family. Our \texttt{U2FiveN} cluster reaches $5n - o(n)$ over $U_2$ for explicit Savick\'y--\v{Z}\'ak functions; our \texttt{FGHK16} cluster adds the $3n - 4d$ bound over \id{LPCircuit}, the refutation of $3n - 3d$, and the conditional FGHK potential scaffold.
+  \item \emph{Hazard-free computation (\texttt{HazardFree}).} \texttt{ObuchiYuki/hazard-free-xor-composition}~\cite{ext_obuchi_hazard_free} proves hazard-free De~Morgan formula shrinkage under XOR composition (Theorem~W unconditionally; Theorem~S conditionally on \id{HastadShrinkage}), and \texttt{google-deepmind/formal-papers-2025}~\cite{ext_formal_papers_2025} proves Kleene-$K_3$ decision-tree query and size bounds for $\mathrm{MUX}_n$ and monotone functions. Our cluster addresses the DAG circuit model ($L_u = L_+$ on monotone functions, hazard detection, monotone lower-bound transfers, exact $2n^3 - n^2$ Boolean matrix multiplication, and the $k$-bit compiler).
+  \item \emph{Algorithmic lower bounds (\texttt{MW18}).} Neither \texttt{atlas-lean} (\id{NQP.lean} defines \id{NQP} only) nor \texttt{cslib-frontier} (\id{ENPNotACC0.lean} proves polynomial-size $\mathsf{E}^{\NP} \not\subseteq \ACC$; \id{EasyWitness/*} proves a \id{QPMA} bound conditional on an undischarged \id{Structured}~$K$ predicate) proves unconditional $\NQP \not\subseteq \ACC$, and neither does our cluster, which packages the Murray--Williams pipeline conditionally on its four hypothesis records (\Cref{sec:mw18}).
+\end{itemize}
+
+\subsection{Cross-Prover Context}
+Subcomponents related to four of our clusters have earlier machine-checked formalizations in Isabelle/HOL's Archive of Formal Proofs: reduced ordered binary decision diagrams~\cite{Michaelis2016_afp_robdd} (related to the OBDD foundation of \texttt{SDDCompile}), Pratt primality certificates~\cite{Wimmer2013_afp_pratt} (related to \id{core_prattCertValid} in \texttt{Vino05}), polynomial interpolation~\cite{Thiemann2016_afp_polyinterp} (related to Ben-Or interpolation in \texttt{GR00}), and first-order resolution calculi~\cite{Schlichtkrull2016_afp_resfol} (related to propositional resolution in \texttt{SparseFPHP}). None of these AFP entries formalizes the circuit, tensor, compilation-succinctness, or sparse-resolution lower bounds documented here.
+
+
+\section{Threats to Validity and Limitations}
+\label{sec:limitations}
+
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{Zero precedence and source-header credit omissions.} This paper makes no precedence claims (\Cref{sec:related}). Across the $60$ frozen source files at \texttt{joshlf/pnp@4bade41b}, $59/60$ ($98.33\%$) contain no external GitHub URL anywhere (only \id{SparseWeakPHPPseudoWidthResolutionAtlas.lean} cites external GitHub URLs). External credit for all $15$ clusters is therefore documented here and in \texttt{ARTIFACT\_MAP.md}~\S7 instead of in the frozen source headers.
+
+  \item \textbf{Conditional hypotheses and model boundaries.} Several clusters formalize conditional reductions or restricted regimes instead of full paper claims:
+  \begin{itemize}[leftmargin=1.3em]
+    \item \texttt{FGHK16}: \id{FGHK86StepInvariant} (L1393) and \id{FGHKWeighted20StepInvariant} (L1314) are uninstantiated hypotheses (no bound above $3n$ is proved), and the explicit dispersers have dimension $n/2 + 1$ (giving $n - 4$, not $3n - o(n)$).
+    \item \texttt{MW18}: \id{NTimeHierarchyGap} (L796), \id{MW18BootstrapSpec} (L909), \id{MW18AlgorithmicLBSystem} (L575), and \id{PolyMethodSymPlusCAPP} (L714) are uninstantiated; $\NQP \not\subseteq \ACC$ is not proved unconditionally.
+    \item \texttt{Raz13Tensor}: the formula lower bound is conditional on an open high-tensor-rank premise.
+    \item \texttt{TensorMatMul}: Landsberg's bounds require \id{Infinite}~$K$ (excluding finite fields) and add $+p$ to the linear term; the AFT group-tensor theorem takes \id{CompleteRepSystem} as an input.
+    \item \texttt{GR00}: prime fields $\F_p$ only (not prime powers $\F_q$), three function families, and unoptimized exponent constants ($20$, $80$, $10^4 p^2$).
+    \item \texttt{IPSCollapse}: arbitrary-weight threshold wires (not gate counts beyond depth~2 or uniform $\TCz$), base $3^d$ (versus $2.4^d$ in the paper), and the depth-$d$ induction is imported from earlier repository modules.
+    \item \texttt{HazardFree}: \id{NPVerifier} and \id{PolyManyOneRed} prove correctness and polynomial certificate/output sizes, while their running-time fields are stated bounds ungrounded in a machine model; matching and clique lower bounds are imported from earlier repository modules.
+    \item \texttt{SDDCompile} and \texttt{SS12PIT}: queries and identity tests prove correctness and DAG or hitting-set size bounds without machine-level running times; \texttt{SDDCompile} separates compressed SDDs from OBDDs (not d-DNNF from SDDs) with fixed-vtree blow-ups; \texttt{SS12PIT} requires an extension field when $|F| \le d(n - 1)$.
+    \item \texttt{SparseFPHP}: the $\ln^2 m$ denominator restricts the exponential bound to at most quasipolynomial $m$, complementing (and not replacing) the $m$-independent dense weak-pigeonhole bound in an earlier companion paper of the repository.
+    \item \emph{Inherited repository modules}: $11$ clusters rely on earlier repository modules among the $61$ direct out-of-scope imports (\Cref{sec:wanted}), whose definitions and theorems they inherit.
+  \end{itemize}
+
+  \item \textbf{External specification fidelity.} As recorded in \Cref{sec:wanted}, \id{resolution_length_lower_bound} (L1134) mirrors \texttt{atlas-lean}'s \id{RandomFunctionalPigeonholeResolutionWanted.lean} over local \id{PNP} types and does not compile against \texttt{atlas-lean}'s \id{CSLibExt} environment.
+
+  \item \textbf{Excluded declarations, \id{Peano} ledger, and line-count convention.} Exactly $55$ theorems across $16$ modules ($37$ direct + $12$ transitive-only flagged declarations, plus $6$ flag-free \texttt{type\_of\%} wrappers) are excluded from all claims (\Cref{sec:hygiene}), including all $32$ declarations that reach \id{FFL.FirstOrder.Arithmetic.Peano} ($22$ in their type, $10$ transitively). One file (\id{FGHK16ExplicitDisperserAndSharpnessTheorem.lean}, $2{,}280$ POSIX / $2{,}281$ physical lines) lacks a trailing newline, causing the $1$-line difference between $108{,}248$ and $108{,}249$.
+
+  \item \textbf{Bibliographic verification and frozen source docstring defects.} All literature citations in \texttt{references.bib} were checked against live Crossref and DataCite registries ($0$ preprints, $0$ peer-reviewed entries dated $2026$ or later). This audit uncovered several citation errors in the frozen Lean docstrings: \id{SparseGraphFPHPAndPMResolutionTheorem.lean} (L71) prints \texttt{10.1016/j.jcss.2003.09.004} (a guest editorial) instead of Razborov's \texttt{10.1016/j.jcss.2004.01.004}; \id{HazardDerivativeMonotoneBridge.lean} (L35, L1169) misnames Ikenmeyer--Komarath--Saurabh as Ikenmeyer--Karchmer--Sokolov; three \texttt{CKSVEsym} headers misspell Prerona Chatterjee as Prashanth; and page ranges or titles differ from registry records in \id{HazardFreeCircuitCore}, \id{IPSCollapse}, \id{AFTExplicitOrderThreeTensorRank}, and \texttt{MW18}. Every entry in \texttt{references.bib} uses the corrected registry record. Under the citation rules, preprints, $2026$ publications (such as the paper behind the imported module \id{CGRSSMatchingSunflowerMonotoneLB}), and publications whose Handle DOI fails Crossref/DataCite resolution (Darwiche's 2011 IJCAI paper) are omitted from \texttt{references.bib}.
+
+  \item \textbf{Verification trust boundary.} Native metrics were extracted from precompiled \texttt{.olean} files via \id{Lean.collectAxioms} and \id{Lean.isNoncomputable}. Source-file byte identity with \texttt{joshlf/pnp@4bade41b} and $60/60$ Lake \texttt{.trace} source-text and \texttt{.olean} content-hash matches were verified programmatically, without re-elaborating the modules or running an independent external proof checker. All soundness claims therefore rest on the Lean~4.34.0 kernel and Lake build system.
+\end{enumerate}
+
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have documented $15$ four-module clusters ($60$ Lean~4.34.0 modules, $108{,}248$ lines, $17{,}807$ cluster-owned declarations, $299.05$~MiB of \texttt{.olean} artifacts) at \texttt{joshlf/pnp@4bade41b}~\cite{liebowfeeser2026pnp}, spanning Boolean and hazard-free gate elimination, threshold and uniform-class circuit bounds, algebraic tensor-rank and formula/ABP bounds, knowledge compilation, field-independent depth-3 identity testing, and sparse-graph resolution. Native \id{CoreM} auditing confirms $0$ \texttt{sorry}, $0$ custom axioms, $68.18\%$ choice-free declarations, and $99.26\%$ computability, and every one of the $310$ cited declarations is verified free of all $55$ excluded barrier-synthesis, legacy-predicate, \id{Peano}-reaching, and \texttt{type\_of\%} declarations.
+
+The caveats collected in \Cref{sec:limitations} point to concrete next formalization tasks: discharging the FGHK case-analysis step invariant and constructing explicit sublinear-dimension affine dispersers; instantiating the Murray--Williams nondeterministic time hierarchy, Beigel--Tarui compilation, and PCP bootstrap over clocked machines; extending the Grigoriev--Razborov depth-3 bounds to prime powers and Landsberg's matrix-multiplication bounds to finite fields; proving a d-DNNF versus SDD succinctness separation; and porting \id{resolution_length_lower_bound} directly onto \texttt{atlas-lean}'s \id{CSLibExt} resolution types.
+
+{\raggedright
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
+
+\end{document}
