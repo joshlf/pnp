@@ -1,0 +1,737 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,backgrounds,fit}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\newcommand{\doi}[1]{doi:\,\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\renewcommand{\UrlFont}{\ttfamily\small}
+\newcommand{\id}[1]{\ifmmode\text{\nolinkurl{#1}}\else{\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-\do\/}
+\makeatother
+\emergencystretch=3em\sloppy
+
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Prob}{\mathbb{P}}
+
+\title{\textbf{Verified Data Structures, Computational Geometry, Numerical Analysis, and Signal Processing in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\thanks{Authored by an AI agent acting on joshlf's behalf.}\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a kernel-verified Lean~4.34.0 formalization spanning $15$ frontier clusters ($58$ modules) across four areas of algorithms, computational geometry, numerical analysis, and signal processing: (i)~persistent and retroactive data structures, linear-time LCA and succinct RMQ, randomized treaps and history independence, $2$-ary and $k$-ary cuckoo hashing with $\mathbb{F}_2$ retrieval, and $2$-respecting minimum cuts with search trees on trees; (ii)~output-sensitive convex hulls, algebraic decision-tree lower bounds, polygon triangulation and Bentley--Ottmann sweep lines, $k$-d trees and orthogonal range lower bounds, and multiprocessor flow-time scheduling with resource augmentation; (iii)~totally asynchronous fixed-point iterations and multisplittings, Krylov short-recurrence barriers, finite-precision Lanczos, and Kreiss resolvent bounds, error-free floating-point transformations and faithful summation, and scaled polar iterations, QDWH, entrywise PSD powers, and Neville total positivity; and (iv)~convolutional trellis coding, Donoho--Stark recovery, and prolate spheroidal functions, BIBO convolution, real-line Fej\'er/Wiener convergence, Landau multi-band sampling density, and Parks--McClellan equiripple FIR design, and Mallat $L^2(\R)$ wavelet scattering, Daubechies wavelets, Lawton orthonormality, and Vaidyanathan paraunitary lattices. Every module is audited in native Lean~4.34.0 \id{CoreM} via \id{Lean.collectAxioms} and \id{!Lean.isNoncomputable} over precompiled \texttt{.olean} binaries ($349.00$~MiB) at public mirror commit \texttt{5ff62550}~\cite{liebowfeeser2026pnp} ($0$ source drift; $53/58$ non-synthetic Lake trace hash matches, with the remaining $5$ exceptions documented explicitly). The corpus comprises $113{,}705$ POSIX \texttt{wc -l} lines ($113{,}707$ physical lines; $98{,}544$ logical lines outside comments) and $17{,}690$ owned declarations ($13{,}176$ exported, $0$ cross-module duplicates), with $0$ \texttt{sorry}, $0$ custom axioms beyond $\{\id{propext}, \id{Quot.sound}, \id{Classical.choice}\}$, $0$ \id{native_decide}, and $0$ \id{maxHeartbeats} overrides. Exactly $4{,}015$ declarations ($22.70\%$) use zero axioms (\texttt{\#[]}), $9{,}633$ ($54.45\%$) are choice-free, $17{,}369$ ($98.19\%$) are computable ($21/58$ modules $100\%$ computable; $321$ \texttt{noncomputable} declarations across $37/58$ modules), and $9/58$ ($15.52\%$) modules have zero direct Mathlib imports. Twelve clusters address $19$ open \id{WantedExt} files ($22/27$ obligations) in \texttt{facebookresearch/atlas-lean@f9d99453}~\cite{meta2026atlas}: $2$ verbatim pure-Mathlib discharges, $12$ verbatim-name discharges over \id{PNP}-local mirrors, $1$ partial discharge ($1/6$), and $4$ structural/conditional discharges. Every declaration directly or transitively referencing legacy unclocked complexity predicates ($24$ direct, $5$ transitive-only) or \id{Peano} ($15$ direct, $9$ transitive-only inside those $29$ excluded bundles, $0$ additional outside them) is excluded from technical claims. We make zero precedence claims, situate all $15$ clusters against $33$ live-verified external Lean~4 repositories ($223$ HTTP-200 verified files, $0$ \texttt{sorry}, $0$ custom axioms) plus Coq/Flocq and Isabelle/HOL prior art, transparently report $40/58$ frozen source files omitting external GitHub URLs, and document every conditional interface, unbounded-exponent float model, and finite-dimensional truncation in \Cref{sec:limitations}.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Mechanizing data structures, computational geometry, numerical linear algebra, and harmonic signal processing in Lean~4~\cite{moura2021lean} tests proof assistants across four contrasting regimes: executable discrete invariants (fat nodes, Cartesian trees, $k$-d trees, sweep-line queues, and error-free floating-point transformations), exact algebraic and combinatorial phase transitions (cuckoo $2$-core orientability, FitzGerald--Horn PSD powers, Donoho--Stark uncertainty, and paraunitary Householder cascades), operator-theoretic convergence (Bertsekas asynchronous boxes, Chazan--Miranker spectra, Paige--Greenbaum Lanczos, and Kreiss resolvent bounds), and continuous $L^1$/$L^2$ harmonic analysis (real-line Fej\'er approximate identities, Wiener's Tauberian theorem, Landau multi-band sampling densities, and Mallat $L^2(\R)$ wavelet scattering). Distinguishing concrete kernel-verified proofs from conditional interfaces, closed-form complexity recurrences, or finite-dimensional truncations is essential for honest formal libraries.
+
+This paper audits $58$ Lean~4.34.0 modules organized into $15$ clusters ($13$ four-module clusters and $2$ three-module clusters) published at \texttt{joshlf/pnp@5ff62550}~\cite{liebowfeeser2026pnp}, grouped into four tracks (\Cref{fig:arch}):
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Track~1: Data Structures, Hashing, and Tree Cuts} (\Cref{sec:track1}; $5$ clusters, $20$ modules, $35{,}482$ LoC, $6{,}620$ declarations): \texttt{PersistentRetro}, \texttt{LCARMQ}, \texttt{TreapHistory}, \texttt{CuckooTwoCore}, and \texttt{TreeCutSearch}.
+  \item \textbf{Track~2: Computational Geometry, Orthogonal Range Bounds, and Online Flow Time} (\Cref{sec:track2}; $3$ clusters, $12$ modules, $26{,}801$ LoC, $6{,}190$ declarations): \texttt{CompGeom}, \texttt{OrthogRange}, and \texttt{FlowTime}.
+  \item \textbf{Track~3: Numerical Linear Algebra, Asynchronous Iterations, and Floating-Point Summation} (\Cref{sec:track3}; $4$ clusters, $14$ modules, $23{,}486$ LoC, $1{,}871$ declarations): \texttt{AsyncIter}, \texttt{KrylovStab}, \texttt{AccSum}, and \texttt{PolarNeville}.
+  \item \textbf{Track~4: Signal Processing, Sampling Density, Equiripple FIR, and Wavelet Scattering} (\Cref{sec:track4}; $3$ clusters, $12$ modules, $27{,}936$ LoC, $3{,}009$ declarations): \texttt{TrellisPSWF}, \texttt{BIBOFIR}, and \texttt{WaveletScattering}.
+\end{enumerate}
+
+\paragraph{Audit Discipline, Zero-Precedence Policy, and Transparency.}
+Three methodological commitments govern this report:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Machine-verified accounting:} Every metric in \Cref{tab:cluster_metrics,tab:noncomp} comes programmatically from native Lean~4.34.0 \id{CoreM} queries (\id{Lean.collectAxioms}, \id{!Lean.isNoncomputable}, \id{env.getModuleIdxFor?}) over precompiled \texttt{.olean} binaries. Every declaration directly or transitively pulling legacy complexity-barrier stubs or \id{Peano} is excluded from technical claims (\Cref{sec:hygiene}).
+  \item \emph{Zero precedence claims and live external verification:} We make \emph{zero} priority claims anywhere in this paper. \Cref{sec:related} maps all $15$ clusters against $33$ live-verified public Lean~4 repositories ($223$ HTTP-200 verified files, $0$ \texttt{sorry}, $0$ custom axioms) alongside Coq/Flocq, LAProof, and Isabelle/AFP formalizations, and discloses $40/58$ frozen source files lacking external GitHub URLs.
+  \item \emph{Explicit fidelity separation:} Every cluster subsection ends with an explicit scope note separating concrete kernel-checked theorems from conditional interfaces, closed-form complexity recurrences, unbounded-exponent float models, and finite-dimensional truncations (collected in \Cref{sec:limitations}).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  track/.style={draw=black!45, rounded corners=3pt, fill=leanbg, inner sep=4.5pt},
+  thdr/.style={font=\fontsize{6.4pt}{7.6pt}\selectfont\bfseries, anchor=west, inner sep=1pt},
+  cl/.style={draw=leanblue!70!black, rounded corners=2pt, fill=white, align=center, minimum height=0.88cm, inner sep=2.5pt},
+  bar/.style={draw=leangreen!70!black, rounded corners=2pt, fill=leangreen!8, align=center, inner sep=4.5pt}
+]
+  % Track 1 (5 clusters, uniform outer box [-1.50, 13.10] centered at x=5.80)
+  \node[thdr] (h1) at (-1.35, 0.78) {Track~1: Data Structures, Hashing, and Tree Cuts ($5$c/$20$m, $35{,}482$ LoC, $6{,}620$ decls)};
+  \node[cl, text width=2.58cm] (t1c1) at (0.04, 0) {\texttt{PersistentRetro}\\{\tiny DSST / Dietz / DIL}};
+  \node[cl, text width=2.58cm] (t1c2) at (2.92, 0) {\texttt{LCARMQ}\\{\tiny HT / BFC / FH $2n$}};
+  \node[cl, text width=2.58cm] (t1c3) at (5.80, 0) {\texttt{TreapHistory}\\{\tiny SA / BRM / NT / HI}};
+  \node[cl, text width=2.58cm] (t1c4) at (8.68, 0) {\texttt{CuckooTwoCore}\\{\tiny PR / $k$-Core / $\mathbb{F}_2$}};
+  \node[cl, text width=2.58cm] (t1c5) at (11.56, 0) {\texttt{TreeCutSearch}\\{\tiny Karger / OP / BCIK}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, 1.02) (13.10, -0.52)}}] (tr1) {};
+  \end{scope}
+
+  % Track 2 (3 clusters)
+  \node[thdr] (h2) at (-1.35, -1.33) {Track~2: Computational Geometry, Orthogonal Range, and Flow Time ($3$c/$12$m, $26{,}801$ LoC, $6{,}190$ decls)};
+  \node[cl, text width=4.45cm] (t2c1) at (1.02, -2.08) {\texttt{CompGeom}\\{\tiny KS86 / Chan / Yao\\Bentley--Ottmann}};
+  \node[cl, text width=4.45cm] (t2c2) at (5.80, -2.08) {\texttt{OrthogRange}\\{\tiny $k$-d / Wavelet\\Chronogram / AAL}};
+  \node[cl, text width=4.45cm] (t2c3) at (10.58, -2.08) {\texttt{FlowTime}\\{\tiny LR07 / MPT94\\KP00 / HDF}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -1.09) (13.10, -2.62)}}] (tr2) {};
+  \end{scope}
+
+  % Track 3 (4 clusters)
+  \node[thdr] (h3) at (-1.35, -3.44) {Track~3: Numerical Linear Algebra, Async Iterations, and Summation ($4$c/$14$m, $23{,}486$ LoC, $1{,}871$ decls)};
+  \node[cl, text width=3.30cm] (t3c1) at (0.42, -4.19) {\texttt{AsyncIter}\\{\tiny Bertsekas / CM69 / FS00}};
+  \node[cl, text width=3.30cm] (t3c2) at (4.01, -4.19) {\texttt{KrylovStab}\\{\tiny FM84 / Paige / Kreiss}};
+  \node[cl, text width=3.30cm] (t3c3) at (7.59, -4.19) {\texttt{AccSum}\\{\tiny Shewchuk / SumK / AccSum}};
+  \node[cl, text width=3.30cm] (t3c4) at (11.18, -4.19) {\texttt{PolarNeville}\\{\tiny QDWH / FH77 / Neville}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -3.20) (13.10, -4.73)}}] (tr3) {};
+  \end{scope}
+
+  % Track 4 (3 clusters)
+  \node[thdr] (h4) at (-1.35, -5.55) {Track~4: Signal Processing, Sampling Density, and Wavelet Scattering ($3$c/$12$m, $27{,}936$ LoC, $3{,}009$ decls)};
+  \node[cl, text width=4.45cm] (t4c1) at (1.02, -6.30) {\texttt{TrellisPSWF}\\{\tiny Viterbi / Wolf\\Donoho--Stark / PSWF}};
+  \node[cl, text width=4.45cm] (t4c2) at (5.80, -6.30) {\texttt{BIBOFIR}\\{\tiny BIBO / Fej\'er\\Landau / Parks--McClellan}};
+  \node[cl, text width=4.45cm] (t4c3) at (10.58, -6.30) {\texttt{WaveletScattering}\\{\tiny Mallat / Daubechies\\Lawton / DVN88}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -5.31) (13.10, -6.84)}}] (tr4) {};
+  \end{scope}
+
+  % Bottom audit/hygiene bar (same exact width 14.92cm as Track boxes)
+  \node[bar, minimum width=14.92cm] (bot) at (5.80, -7.85) {
+    \textbf{Uniform Verification \& Hygiene Layer:} $15$ clusters ($58$ modules; $9/58$ zero-Mathlib) $=$ $113{,}705$ LoC, $17{,}690$ owned decls\\
+    $0$ \texttt{sorry} $\cdot$ $0$ custom axioms $\cdot$ $0$ \texttt{native\_decide} $\cdot$ $53/58$ Lake traces $\cdot$ $19$ \texttt{WantedExt} ($22/27$ specs) $\cdot$ $24$ direct / $5$ trans.\ excluded
+  };
+
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr1.south) -- (5.80, 0 |- tr2.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr2.south) -- (5.80, 0 |- tr3.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr3.south) -- (5.80, 0 |- tr4.north);
+  \draw[-{Stealth[length=4pt]}, leangreen!70!black] (5.80, 0 |- tr4.south) -- (5.80, 0 |- bot.north);
+\end{tikzpicture}%
+}
+\caption{Four-track organization of the $15$ clusters ($58$ Lean~4.34.0 modules) in \texttt{joshlf/pnp@5ff62550}~\cite{liebowfeeser2026pnp}.}
+\label{fig:arch}
+\end{figure}
+
+\section{Architecture, Native \texttt{CoreM} Audit, and Scope Hygiene}
+\label{sec:audit}
+
+\subsection{Modular Cluster Architecture}
+The $58$ modules inside \id{PNP/} comprise $13$ four-module clusters and $2$ three-module clusters (\texttt{AsyncIter} and \texttt{AccSum}). In Tracks~1 and~2, every cluster pairs three domain core modules with a fourth zero-Mathlib-import synthesis atlas ($8$ zero-Mathlib atlases), joined by \id{FrommerSzyldMultisplittingAsyncAtlas} in Track~3 for $9/58$ ($15.52\%$) zero-Mathlib modules overall; in the remaining six Track~3--4 clusters, the fourth (or third) module proves substantive domain theorems directly over Mathlib before concluding with an optional barrier synthesis. Every technical claim in this paper maps one-to-one to a Lean declaration name and to its compiled declaration line (\texttt{sL}) in \texttt{ARTIFACT\_MAP.md}.
+
+\subsection{Native \texttt{Lean.collectAxioms} Audit Methodology}
+All metrics in \Cref{tab:cluster_metrics} were collected in native Lean~4.34.0 \id{CoreM} over the precompiled \texttt{.olean} binaries ($365{,}956{,}288$ bytes / $349.00$~MiB, pinned to \texttt{joshlf/pnp@5ff62550}, $0$ source drift vs.\ the private repository) using \id{Lean.collectAxioms} and \id{Lean.isNoncomputable}. Deduplicating ownership by \id{env.getModuleIdxFor?} yields $17{,}690$ owned declarations, matching raw \id{moduleData.constNames} ($17{,}690$, $0$ cross-module duplicates). The $58$ files contain $113{,}705$ POSIX \texttt{wc -l} lines ($113{,}707$ physical lines, because \id{Dietz89PersistentArrayAndConfluentCore.lean} [$874$/$875$] and \id{BucketizedCuckooAndF2RetrievalCore.lean} [$3{,}485$/$3{,}486$] lack a trailing newline) and $98{,}544$ logical lines outside comments. Lake build-trace text hashes match on $53/58$ modules (with the remaining $5$ exceptions itemized in \Cref{sec:limitations}). The kernel audit confirms:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Soundness hygiene:} $0$ \id{sorryAx}, $0$ custom axioms (all closures lie in $\{\id{propext}, \id{Quot.sound}, \id{Classical.choice}\}$), $0$ \id{native_decide}, and $0$ \id{maxHeartbeats} overrides.
+  \item \textbf{Axiom distribution:} $4{,}015$ owned declarations ($22.70\%$) use zero axioms (\texttt{\#[]}), $9{,}633$ ($54.45\%$) are choice-free, and $8{,}057$ ($45.55\%$) depend on \id{Classical.choice}.
+  \item \textbf{Computability:} $17{,}369$ owned declarations ($98.19\%$) are computable under \id{!Lean.isNoncomputable}, with $21/58$ modules ($100\%$ of \texttt{PersistentRetro} and \texttt{AccSum}) completely computable.
+\end{itemize}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{longtable}{@{}lrrrrrrrrrrr@{}}
+\caption{Native Lean~4.34.0 \id{CoreM} metrics across all $15$ clusters ($58$ modules, pinned to \texttt{joshlf/pnp@5ff62550}, $0$ \texttt{sorry}, $0$ custom axioms, $0$ \texttt{native\_decide}, $0$ \texttt{maxHeartbeats}). Columns: POSIX \texttt{wc -l} lines (\texttt{LoC}), logical lines outside comments (\texttt{LLoC}), owned declarations (\texttt{Owned} $= \text{raw}$), exported (\texttt{Exp.}), empty-axiom \texttt{\#[]}, choice-free (\texttt{CF}), uses-choice (\texttt{Ch}), computable (\texttt{Comp.}), \texttt{noncomputable} (\texttt{exp/priv}), zero-Mathlib modules (\texttt{ZM}), and \texttt{.olean} size in MiB.}
+\label{tab:cluster_metrics}\\
+\toprule
+Cluster / Track & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endfirsthead
+\toprule
+Cluster / Track & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endhead
+\midrule
+\multicolumn{12}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{PersistentRetro} & 4,155 & 3,075 & 1,439 & 1,273 & 886 & 1,298 & 141 & 1,439 & 0 (0/0) & 1/4 & 9.90 \\
+\texttt{LCARMQ} & 7,913 & 6,908 & 1,724 & 1,165 & 451 & 1,166 & 558 & 1,721 & 3 (3/0) & 1/4 & 27.17 \\
+\texttt{TreapHistory} & 6,700 & 5,739 & 1,096 & 1,051 & 350 & 678 & 418 & 1,083 & 13 (13/0) & 1/4 & 16.13 \\
+\texttt{CuckooTwoCore} & 9,171 & 8,086 & 964 & 710 & 79 & 383 & 581 & 935 & 29 (29/0) & 1/4 & 41.96 \\
+\texttt{TreeCutSearch} & 7,543 & 6,652 & 1,397 & 804 & 375 & 818 & 579 & 1,369 & 28 (20/8) & 1/4 & 19.93 \\
+\midrule
+\emph{Track 1 ($5$c/$20$m)} & \emph{35,482} & \emph{30,460} & \emph{6,620} & \emph{5,003} & \emph{2,141} & \emph{4,343} & \emph{2,277} & \emph{6,547} & \emph{73 (65/8)} & \emph{5/20} & \emph{115.09} \\
+\midrule
+\texttt{CompGeom} & 9,224 & 7,962 & 1,812 & 1,089 & 429 & 993 & 819 & 1,787 & 25 (11/14) & 1/4 & 29.46 \\
+\texttt{OrthogRange} & 8,791 & 7,744 & 2,135 & 1,651 & 807 & 1,472 & 663 & 2,130 & 5 (5/0) & 1/4 & 27.24 \\
+\texttt{FlowTime} & 8,786 & 7,712 & 2,243 & 1,779 & 137 & 1,030 & 1,213 & 2,234 & 9 (9/0) & 1/4 & 42.42 \\
+\midrule
+\emph{Track 2 ($3$c/$12$m)} & \emph{26,801} & \emph{23,418} & \emph{6,190} & \emph{4,519} & \emph{1,373} & \emph{3,495} & \emph{2,695} & \emph{6,151} & \emph{39 (25/14)} & \emph{3/12} & \emph{99.13} \\
+\midrule
+\texttt{AsyncIter} & 4,182 & 3,478 & 355 & 327 & 58 & 118 & 237 & 342 & 13 (13/0) & 1/3 & 9.03 \\
+\texttt{KrylovStab} & 8,147 & 7,422 & 546 & 373 & 21 & 221 & 325 & 528 & 18 (16/2) & 0/4 & 21.76 \\
+\texttt{AccSum} & 5,970 & 5,029 & 596 & 419 & 49 & 230 & 366 & 596 & 0 (0/0) & 0/3 & 20.96 \\
+\texttt{PolarNeville} & 5,187 & 4,371 & 374 & 360 & 1 & 135 & 239 & 347 & 27 (27/0) & 0/4 & 14.92 \\
+\midrule
+\emph{Track 3 ($4$c/$14$m)} & \emph{23,486} & \emph{20,300} & \emph{1,871} & \emph{1,479} & \emph{129} & \emph{704} & \emph{1,167} & \emph{1,813} & \emph{58 (56/2)} & \emph{1/14} & \emph{66.67} \\
+\midrule
+\texttt{TrellisPSWF} & 5,328 & 4,327 & 518 & 440 & 104 & 241 & 277 & 501 & 17 (17/0) & 0/4 & 11.57 \\
+\texttt{BIBOFIR} & 9,982 & 8,932 & 749 & 679 & 56 & 243 & 506 & 718 & 31 (30/1) & 0/4 & 23.32 \\
+\texttt{WaveletScattering} & 12,626 & 11,107 & 1,742 & 1,056 & 212 & 607 & 1,135 & 1,639 & 103 (79/24) & 0/4 & 33.23 \\
+\midrule
+\emph{Track 4 ($3$c/$12$m)} & \emph{27,936} & \emph{24,366} & \emph{3,009} & \emph{2,175} & \emph{372} & \emph{1,091} & \emph{1,918} & \emph{2,858} & \emph{151 (126/25)} & \emph{0/12} & \emph{68.11} \\
+\midrule
+\textbf{Total ($15$c/$58$m)} & \textbf{113,705} & \textbf{98,544} & \textbf{17,690} & \textbf{13,176} & \textbf{4,015} & \textbf{9,633} & \textbf{8,057} & \textbf{17,369} & \textbf{321 (272/49)} & \textbf{9/58} & \textbf{349.00} \\
+\end{longtable}
+\end{center}
+
+\subsection{Inventory of All 321 \texttt{noncomputable} Declarations}
+Across the $37/58$ modules containing any noncomputable definition, exactly $321$ declarations ($272$ exported, $49$ private) trigger \id{Lean.isNoncomputable}, summarized in \Cref{tab:noncomp} and itemized line-by-line in \texttt{ARTIFACT\_MAP.md}~\S3. Noncomputability arises from real-valued analysis (\id{Real.sqrt}, \id{Real.exp}, integrals, Fourier transforms, \id{MeasureTheory.Measure}, and matrix spectra) and classical existential choice; discrete data structures and all of \texttt{PersistentRetro} and \texttt{AccSum} remain $100\%$ computable.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.0pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{6.45cm}c>{\raggedright\arraybackslash}p{5.10cm}@{}}
+\caption{Summary of all $321$ \texttt{noncomputable} declarations ($272$ exported, $49$ private) across the $37/58$ modules with non-zero counts ($21/58$ modules are $100\%$ computable).}
+\label{tab:noncomp}\\
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations (\texttt{sL}) \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations (\texttt{sL}) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{LCARMQ} & \id{HarelTarjan84SchieberVishkin88LCACore} & 3 (3/0) & \id{svPreprocess} (L3028), \id{treeLCA} (L1026), \id{htPreprocess} (L2815) \\
+\texttt{TreapHistory} & \id{SeidelAragon96TreapLawAndDepthCore} & 4 (4/0) & \id{expectedTime} (L250), \id{rankPerm} (L2872), \id{uniformPermutation} (L254) \\
+\texttt{TreapHistory} & \id{BlellochReidMiller98ParallelTreapCore} & 1 (1/0) & \id{fingerSearchCount} (L1395) \\
+\texttt{TreapHistory} & \id{NaorTeague01HistoryIndepAndUniqueRepCore} & 8 (8/0) & \id{execDist} (L84), \id{jointPair} (L217), \id{seedDist} (L79) \\
+\texttt{CuckooTwoCore} & \id{PaghRodlerSharpLoadAndStashCore} & 9 (9/0) & \id{treeCompsLe} (L3006), \id{minStash} (L112), \id{unifProb} (L844) \\
+\texttt{CuckooTwoCore} & \id{KAryCuckooTwoCoreOrientabilityCore} & 11 (11/0) & \id{peelCurveT} (L462), \id{cPeel} (L470), \id{peelIter} (L453) \\
+\texttt{CuckooTwoCore} & \id{BucketizedCuckooAndF2RetrievalCore} & 9 (9/0) & \id{dp08UnifProb} (L1455), \id{bucketSign} (L284), \id{expTailPoly} (L553) \\
+\texttt{TreeCutSearch} & \id{Karger00GMW24TwoRespectingCutCore} & 14 (14/0) & \id{respectsTwoWeight} (L920), \id{cutWeight} (L97), \id{boundary} (L86) \\
+\texttt{TreeCutSearch} & \id{BCIK23OnakParys06TreeSearchCore} & 9 (2/7) & \id{searchTreesOnTrees} (L2703), \id{path_equiv_proof} (L2033); $7$ private \\
+\texttt{TreeCutSearch} & \id{TreeContractionTwoRespectingBridgeCore} & 5 (4/1) & \id{doubleWeightPacking} (L152), \id{weightedToFlowGraph} (L234), \id{unitWeightedGraph} (L392); $1$ private \\
+\texttt{CompGeom} & \id{KS86Chan96OutputSensitiveHullCore} & 8 (5/3) & \id{answer} (L1270), \id{ksBlockVec} (L3030), \id{ksSlope} (L2664); $3$ private \\
+\texttt{CompGeom} & \id{Yao81LubiwRacz91GeomDecisionTreeLBCore} & 11 (6/5) & \id{strictTree} (L646), \id{segmentInput} (L180), \id{evalCascade} (L409); $5$ private \\
+\texttt{CompGeom} & \id{Chazelle91PolygonTriangSweepLineTheorem} & 6 (0/6) & \id{slabX} (L1889), \id{eventPoint} (L2255), \id{crossFilter} (L3274); $6$ private \\
+\texttt{OrthogRange} & \id{Patrascu07AAL10OrthogRangeLBTheorem} & 5 (5/0) & \id{toeplitzKernel} (L237), \id{aal10QueryLB} (L3110), \id{schurWd} (L558) \\
+\texttt{FlowTime} & \id{SpeedAugmentationAndNonClairvoyantCore} & 5 (5/0) & \id{runNonClairvoyant} (L844), \id{ncSched} (L855), \id{fracAlive} (L87) \\
+\texttt{FlowTime} & \id{WeightedFlowTimeCompetitiveBarriersCore} & 4 (4/0) & \id{wFracFlow} (L96), \id{wTotalFlow} (L91), \id{wFracWeightAt} (L101) \\
+\texttt{AsyncIter} & \id{BertsekasAsyncBoxConvergenceCore} & 3 (3/0) & \id{euclidDivRound} (L1019), \id{euclideanCounterexampleMat} (L961), \id{weightedMaxNorm} (L832) \\
+\texttt{AsyncIter} & \id{ChazanMirankerChaoticSpectralCore} & 6 (6/0) & \id{cm69BoundaryMat} (L1122), \id{realToComplexMat} (L74), \id{absMatC} (L79) \\
+\texttt{AsyncIter} & \id{FrommerSzyldMultisplittingAsyncAtlas} & 4 (4/0) & \id{multisplittingIterMat} (L115), \id{localSplitOp} (L120), \id{asyncMultisplittingIter} (L171) \\
+\texttt{KrylovStab} & \id{FaberManteuffelShortRecurrenceBarrierCore} & 8 (8/0) & \id{cgsResidualPoly} (L1172), \id{gmresIterate} (L887), \id{krylovSubspaceReal} (L868) \\
+\texttt{KrylovStab} & \id{PaigeGreenbaumFinitePrecisionLanczosCore} & 7 (6/1) & \id{lanczosT} (L141), \id{lanczosDiag} (L126), \id{Cmat} (L415); $1$ private \\
+\texttt{KrylovStab} & \id{KreissSmallPowerAndIrreducibleTheorem} & 3 (2/1) & \id{closedPseudospectrum} (L1157), \id{kreissConstant} (L1228); $1$ private \\
+\texttt{PolarNeville} & \id{KenneyLaubScaledPolarIterationCore} & 12 (12/0) & \id{bbCoeff} (L380), \id{newtonIter} (L812), \id{highamOptimalScale} (L912) \\
+\texttt{PolarNeville} & \id{QDWHZolotarevPolarBoundsCore} & 10 (10/0) & \id{qdwhLowerStep} (L640), \id{nbgD} (L500), \id{dwhMap} (L239) \\
+\texttt{PolarNeville} & \id{FitzGeraldHornEntrywisePSDPowerTheorem} & 3 (3/0) & \id{genBinomCoeff} (L765), \id{hadamardExp} (L78), \id{hadamardPow} (L68) \\
+\texttt{PolarNeville} & \id{GascaPenaNevilleTotalPositivityTheorem} & 2 (2/0) & \id{lowerNevilleStep} (L340), \id{lowerNevilleInv} (L345) \\
+\texttt{TrellisPSWF} & \id{ForneyViterbiConvolutionalMLSDCore} & 5 (5/0) & \id{negLogBranchCost} (L1228), \id{minOptPath} (L201), \id{bscBhattacharyya} (L1091) \\
+\texttt{TrellisPSWF} & \id{DonohoStarkMissingBandL1RecoveryCore} & 6 (6/0) & \id{realObservedDFT} (L987), \id{dftChar} (L62), \id{dft} (L169) \\
+\texttt{TrellisPSWF} & \id{SlepianLandauPollakPSWFDimensionCore} & 6 (6/0) & \id{prolateFourierOp} (L96), \id{prolateSincKernel} (L101), \id{prolateFourierKernel} (L92) \\
+\texttt{BIBOFIR} & \id{VetterliKovacevicBIBOConvolutionCore} & 2 (2/0) & \id{discreteConv} (L506), \id{biboConv} (L85) \\
+\texttt{BIBOFIR} & \id{FejerRealLineL1FourierCore} & 7 (7/0) & \id{translateSpan} (L1153), \id{toL1} (L1110), \id{fejerKernel} (L99) \\
+\texttt{BIBOFIR} & \id{LandauMultiBandSamplingDensityCore} & 13 (13/0) & \id{pwEval} (L546), \id{countIn} (L283), \id{nPlus} (L289) \\
+\texttt{BIBOFIR} & \id{ParksMcClellanEquirippleFIRTheorem} & 9 (8/1) & \id{pmPhaseFactor} (L137), \id{firBasisPoly} (L164), \id{firDTFT} (L107); $1$ private \\
+\texttt{WaveletScattering} & \id{MallatScatteringEnergyAndDeformationCore} & 30 (7/23) & \id{lowPass} (L145), \id{admissibilityFunction} (L163), \id{angularFourierL2} (L497); $23$ private \\
+\texttt{WaveletScattering} & \id{DaubechiesCompactWaveletBezoutCore} & 22 (22/0) & \id{spectralNormSqPeriodizationAng} (L1779), \id{toPolyQuot} (L1103), \id{angSpectrum} (L1630) \\
+\texttt{WaveletScattering} & \id{LawtonTransferOperatorOrthonormalityCore} & 15 (15/0) & \id{cohen3Box} (L3293), \id{cohen3BoxReal} (L3289), \id{phiAutocorr} (L1344) \\
+\texttt{WaveletScattering} & \id{VaidyanathanParaunitaryLatticeTheorem} & 36 (35/1) & \id{householderCascade} (L1172), \id{peelHouseholder} (L1738), \id{d4PolyphaseTap1} (L1376); $1$ private \\
+\midrule
+\textbf{Total} & \textbf{$37$ modules ($21$ modules $100\%$ computable)} & \textbf{321 (272/49)} & \textbf{$17{,}369 / 17{,}690 = 98.19\%$ of owned declarations are computable} \\
+\end{longtable}
+\end{center}
+
+\subsection{Strict Exclusion of Flagged Atlas Bundles and \texttt{Peano} Isolation}
+\label{sec:hygiene}
+Our \id{CoreM} constant-dependency scan inspected both the type and the proof term (including full transitive closure across imported \id{PNP} and \id{FFL} declarations) of all $17{,}690$ owned declarations for legacy unclocked complexity predicates (\id{InPolySigma2}, \id{InPolySigma3}, \id{TimeSpaceDecider}), \id{AlgorithmicLowerBoundHypothesis}, \id{WilliamsComplexitySystem}, and \id{FFL.FirstOrder.Arithmetic.Peano}. All flagged declarations reside strictly in the $15$ terminal/atlas modules (zero in the $43$ pure core modules, and zero references anywhere to \id{TimeSpaceDecider} or \id{WilliamsComplexitySystem}). We draw \emph{zero} technical claims from any flagged declaration:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \textbf{$24$ declarations directly referencing \id{InPolySigma2}/\id{InPolySigma3} or \id{AlgorithmicLowerBoundHypothesis}:} \id{persistent_and_retroactive_structures_grand_atlas} (L589), \id{lca_rmq_succinct_and_peano_free_barriers_atlas} (L208), \id{lca_rmq_succinct_and_four_barriers_peano_capstone} (L296), \id{bridge_classical_and_bounded_arith_barriers} (L269), \id{randomized_treap_and_history_indep_unconditional_atlas} (L291), \id{randomized_treap_grand_barrier_peano_capstone} (L314), \id{cuckoo_twocore_and_retrieval_grand_atlas} (L470), \id{cuckoo_twocore_and_retrieval_unconditional_core} (L372), \id{four_classical_barriers_peano_free_fence} (L260), \id{treePacking_twoRespecting_and_treeSearch_grand_capstone} (L323), \id{treePacking_twoRespecting_treeSearch_peano_free_atlas} (L302), \id{compgeom_unconditional_four_barriers_peano_free} (L410), \id{compgeom_four_barrier_and_peano_capstone} (L491), \id{orthogonal_range_grand_barrier_peano_capstone} (L589), \id{flowtime_and_augmentation_grand_barrier_peano_capstone} (L263), \id{async_iteration_and_four_barriers_peano_capstone} (L1314), \id{async_iteration_and_peano_free_barriers_atlas} (L1211), \id{krylov_peano_free_barriers_bridge} (L1624), \id{accsum_shewchuk_and_peano_free_barriers_atlas} (L1759), \id{accsum_shewchuk_and_four_barriers_peano_capstone} (L1916), \id{polar_qdwh_fh_neville_peano_capstone} (L1343), \id{w51_a6_trellis_pswf_peano_capstone} (L1526), \id{parksMcClellan_peano_grand_capstone} (L3030), \id{vaidyanathan_peano_grand_capstone} (L2485).
+  \item \textbf{$15$ declarations directly referencing \id{Peano}:} \id{persistent_and_retroactive_structures_grand_atlas} (L589), \id{lca_rmq_succinct_and_four_barriers_peano_capstone} (L296), \id{randomized_treap_grand_barrier_peano_capstone} (L314), \id{cuckoo_twocore_and_retrieval_grand_atlas} (L470), \id{treePacking_twoRespecting_and_treeSearch_grand_capstone} (L323), \id{compgeom_four_barrier_and_peano_capstone} (L491), \id{orthogonal_range_grand_barrier_peano_capstone} (L589), \id{flowtime_and_augmentation_grand_barrier_peano_capstone} (L263), \id{async_iteration_and_four_barriers_peano_capstone} (L1314), \id{krylov_stability_and_resolvent_peano_capstone} (L1731), \id{accsum_shewchuk_and_four_barriers_peano_capstone} (L1916), \id{polar_qdwh_fh_neville_peano_capstone} (L1343), \id{w51_a6_trellis_pswf_peano_capstone} (L1526), \id{parksMcClellan_peano_grand_capstone} (L3030), \id{vaidyanathan_peano_grand_capstone} (L2485) (plus $9$ transitive-only \id{Peano} dependencies already included among the $29$ excluded legacy declarations; $0$ additional \id{Peano} declarations outside them).
+  \item \textbf{$5$ additional atlas declarations pulling legacy predicates transitively:} \id{ks86_yao81_lubiwRacz91_benOr83_lb_synthesis} (L167), \id{async_fixed_point_vs_scott76_flp85_condon_bridge} (L1100), \id{krylov_stability_and_resolvent_peano_capstone} (L1731), \id{krylov_algebraic_nc2_wfa_bridge} (L1597), \id{krylov_stability_and_resolvent_peano_free_atlas} (L1657).
+\end{enumerate}
+Every technical claim in Sections~\ref{sec:track1}--\ref{sec:bridges} cites exclusively core-module theorems or verified uncontaminated synthesis theorems with $0$ direct and $0$ transitive hits; the complete direct and transitive exclusion tables and verified clean replacements appear in \texttt{ARTIFACT\_MAP.md}~\S\S4--5.
+
+
+\section{Data Structures, Hashing, and Tree Cuts (Track 1)}
+\label{sec:track1}
+
+Track~1 comprises five four-module clusters ($20$ modules, $35{,}482$ POSIX \texttt{wc -l} lines [$35{,}484$ physical lines], $30{,}460$ logical lines, $6{,}620$ owned declarations, $115.09$~MiB \texttt{.olean}s) covering persistent and retroactive data structures, linear-time lowest common ancestors and succinct range minimum queries, randomized treaps and history independence, $2$-ary and $k$-ary cuckoo hashing with $2$-core orientability and $\mathbb{F}_2$ retrieval, and Karger's $2$-respecting minimum cuts with search trees on trees. All $5$ atlas modules in Track~1 carry zero direct Mathlib imports.
+
+\subsection{Persistent, Confluent, and Retroactive Data Structures (\texttt{PersistentRetro})}
+\label{sec:persistent}
+
+The \texttt{PersistentRetro} cluster ($4{,}155$ POSIX lines [$4{,}156$ physical lines], $1{,}439$ owned declarations, $100\%$ computable, $90.20\%$ choice-free) formalizes Driscoll--Sarnak--Sleator--Tarjan partial and full persistence~\cite{Driscoll_1989}, Dietz--Sleator and Bender--Cole--Demaine--Farach-Colton--Zito order maintenance~\cite{Dietz_1987,Bender_2002}, Dietz's persistent arrays and space-efficient sorted sets~\cite{Dietz_1989,Dietz_1996}, Fiat--Kaplan and Collette--Iacono--Langerman confluent persistence~\cite{Fiat_2003,Collette_2012}, Demaine--Iacono--Langerman retroactive queues, priority queues, and checkpointing~\cite{Demaine_2007_retroactive}, and Pippenger's pure-versus-impure Lisp separation~\cite{Pippenger_1997}.
+
+\begin{theorem}[DSST Persistence, Order Maintenance, Confluent DAGs, and Retroactive Priority Queues]
+\label{thm:persistent}
+Across the four \texttt{PersistentRetro} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Fat-node partial persistence and node-splitting amortization:} The version-stamped fat-node machine \id{partiallyPersistentRepresentation} (L790 in \id{DSST89NodeCopyingAndFatNodeCore}) inhabits the \id{Representation} specification of \id{PartiallyPersistentLinkedStructuresWanted.lean} for arbitrary universe-polymorphic \id{Info} and field counts $(i,p,e)$. For bounded in-degree $p$ and out-degree $d$, the full-persistence split capacity satisfies $\id{dsst89FullSplitCap}\ p\ d = 2 \cdot \id{dsst89HalfThreshold}\ p\ d = 2(p+d+1)$ (\id{dsst89FullSplitCap_eq_two_mul}, L1214), yielding amortized $O(1)$ split space and work (\id{dsst89_full_split_space_amortized}, L1394; \id{dsst89_full_split_time_amortized}, L1426). Dropping capacity below threshold ($\le 2p+2d$) or allowing unbounded in-degree breaks $O(1)$ cascades (\id{dsst89_full_split_below_threshold_counterexample}, L1459; \id{dsst89_star_hub_unbounded_in_degree_counterexample}, L1586; concrete witnesses at $p=d=2$ and $n=8$ in \id{dsst89_concrete_parameter_witnesses}, L1658)~\cite{Driscoll_1989}.
+  \item \emph{Order maintenance, persistent arrays, and confluent DAGs:} Two-level bucketized order maintenance achieves $O(1)$ amortized relabeling work (\id{ds87_two_level_o1_amortized_om}, L290 in \id{Dietz89PersistentArrayAndConfluentCore})~\cite{Dietz_1987,Bender_2002}. Euler-tour bracket logs reduce versioned array queries to predecessor search (\id{dietz89_bracket_reduction}, L420; paired with van~Emde~Boas depth bound $k+1$ for $2M \le 2^{2^k}$ in \id{dietz89_fully_persistent_array_theorem}, L555)~\cite{Dietz_1989}, and buffered sorted-set path copying satisfies linear amortized space (\id{dietz96_sorted_set_linear_space_theorem}, L630)~\cite{Dietz_1996}. Self-melding DAGs exhibit $2^k$ distinct paths at effective depth $k+1$ (\id{fiat_kaplan_self_meld_exp_blowup}, L763), paired with effective-depth and confluent-persistence cost bounds (\id{fiat_kaplan_effective_depth_bound}, L805; \id{cil12_confluent_persistence_bound}, L832)~\cite{Fiat_2003,Collette_2012}.
+  \item \emph{Retroactive queues, bridge priority queues, checkpointing, and pure Lisp:} Naive reset-and-replay incurs linear cost $|os|$ per edit (\id{naive_replay_linear_cost_lb}, L90 in \id{DIL07RetroactiveBridgeAndCheckpointingCore}). Executable retroactive queues satisfy $q = \mathrm{enqueues}.\mathrm{drop}(\mathrm{deqCount})$ (\id{queue_state_eq_enqueues_drop_dequeues}, L292). For retroactive priority queues, deleting the minimum or inserting $x$ across any suffix updates the final queue by inserting $\max(m, \max(\mathrm{delNew}))$ (\id{dil07_pq_deleteMin_exact}, L553), and bridge-free segments before a doomed trace never exceed the doomed-trace maximum (\id{dil07_bridge_chain_bound}, L628; replay separation at \id{dil07_strictly_beats_naive_replay}, L779; $O(\sqrt{m})$ checkpointing at \id{dil07_partial_to_full_checkpointing}, L826)~\cite{Demaine_2007_retroactive}. Any pure-Lisp binary-tree store reaching $n$ targets from $r \ge 1$ roots in depth $d$ obeys $n \le r(2^{d+1}-1)$ and $d \ge \lfloor \log_2(n/r)\rfloor$ (\id{pippenger97_pure_vs_impure_lisp_separation}, L940)~\cite{Pippenger_1997}.
+  \item \emph{Confluent DAG to balanced SLP compilation:} In \id{PersistentAndRetroactiveStructuresAtlas}, every \id{ConfluentDAG} compiles into an acyclic straight-line program with identical node count and exact leaf-path length preservation (\id{confluentDAGToSLP_varLen_eq_pathCount}, L310), and fresh node-copying allocations satisfy separation-logic heap disjointness (\id{ncStoreToHeap_disj_fresh}, L422), bundled in \id{persistent_and_retroactive_unconditional_core} (L474).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The split-cascade amortization operates on an abstract worklist state \id{SplitExecState} (without low-level pointer-machine instructions), and \id{fiat_kaplan_effective_depth_bound}, \id{cil12_confluent_persistence_bound}, and \id{dil07_partial_to_full_checkpointing} prove algebraic cost inequalities over closed-form expressions alongside concrete executable models (\Cref{sec:limitations}).
+
+\subsection{Linear-Time LCA and Succinct Range Minimum Queries (\texttt{LCARMQ})}
+\label{sec:lcarmq}
+
+The \texttt{LCARMQ} cluster ($7{,}913$ LoC, $1{,}724$ owned declarations, $3$ exported \texttt{noncomputable} definitions) formalizes Harel--Tarjan and Schieber--Vishkin linear-time $O(1)$-query lowest common ancestor preprocessing~\cite{Harel_1984,Schieber_1988,Berkman_1993}, Vuillemin and Gabow--Bentley--Tarjan Cartesian-tree equivalence~\cite{Vuillemin_1980,Gabow_1984}, Bender--Farach-Colton $\pm 1$-RMQ Four-Russians preprocessing~\cite{Bender_2000}, and Fischer--Heun succinct $2n + o(n)$-bit array-free RMQ with the exact Catalan space lower bound~\cite{Fischer_2006,Fischer_2011}.
+
+\begin{theorem}[Euler-Tour LCA, Cartesian Equivalence, $\pm 1$-RMQ, and Succinct $2n$-Bit RMQ]
+\label{thm:lcarmq}
+Across the four \texttt{LCARMQ} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Euler-tour depth minimum and subtree intervals:} For every valid rooted tree $t$ and $u, v \in \mathrm{vertices}(t)$, every minimum-depth index between the first occurrences of $u$ and $v$ in \id{depthTour} returns their unique lowest common ancestor (\id{lowest_common_ancestor_of_depth_minimum}, L1001 in \id{HarelTarjan84SchieberVishkin88LCACore}), matching \id{LowestCommonAncestorWanted.lean} verbatim in signature over \id{PNP}-local \id{Tree}. Subtree membership equals preorder interval containment (\id{findSubtree_spec}, L1822; \id{mem_sub_iff_in_pre_interval}, L1935; root-path equivalence at \id{mem_rootPath_iff_inSubtree}, L2063), paired with inverse-Ackermann witnesses $\mathrm{ack}(3,2)=29$, $\alpha(29)\le 3$, and $\alpha(n)\le 4$ for $n \le 65536$ (\id{alphaAck_concrete_bounds}, L3089)~\cite{Harel_1984,Schieber_1988,Berkman_1993}.
+  \item \emph{Linear-time stack Cartesian trees and Four-Russians $\pm 1$-RMQ:} The linear-time monotone-stack Cartesian tree equals the recursive minimum-splitting Cartesian tree pointwise (\id{gbt84_cartesian_equivalence}, L662 in \id{BenderFarachColton00PlusMinusRMQCore})~\cite{Vuillemin_1980,Gabow_1984}. For every $N \ge 1$, the macro sparse table and normalized $\pm 1$ micro-block lookup tables satisfy $\id{fourRussiansEntries} \le N$, $\id{bfcMacroTableWords} \le 4N$, total space $\le 5N$ words, and $\id{fourRussiansEntries} \le \sqrt{N}(\log_2 N)^2 / 8$ for $N \ge 4$ (\id{bfc_linear_preprocessing_bound}, L1868)~\cite{Bender_2000}.
+  \item \emph{Catalan space lower bound and array-free succinct RMQ:} Two arrays on $[0,n)$ are RMQ-equivalent iff their Cartesian trees coincide (\id{rmqEquiv_iff_cartesian_eq}, L281 in \id{FischerHeun11SuccinctRMQTheorem}). Using $2^{4n} \le (4n+1)\binom{2n}{n}^2$ (\id{four_mul_add_one_mul_centralBinom_sq}, L353), every $S$-bit RMQ encoder for $n \ge 1$ satisfies $C_n \le 2^S$ and $S \ge 2n - \frac{3}{2}\log_2 n - \frac{5}{2}$ (\id{fh11_catalan_lower_bound}, L383). Conversely, the balanced-parenthesis encoder \id{fhBuild} emits a $(2n+2)$-bit sequence whose array-free query \id{fhQuery} returns exact \id{rangeMinIdx} on every $[l, r] \subseteq [0, n)$ (\id{fhQuery_array_free_exact}, L1378)~\cite{Fischer_2006,Fischer_2011}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} While \id{fhQuery} operates exclusively on the $(2n+2)$-bit balanced-parenthesis string without consulting the input array $A$, its Lean implementation scans parenthesis depth directly without an $O(1)$-word-RAM succinct excess-lookup index (\Cref{sec:limitations}).
+
+\subsection{Randomized Treaps, Parallel Set Operations, and History Independence (\texttt{TreapHistory})}
+\label{sec:treap}
+
+The \texttt{TreapHistory} cluster ($6{,}700$ LoC, $1{,}096$ owned declarations, $13$ exported \texttt{noncomputable} definitions) formalizes Seidel--Aragon randomized treap shape laws and expected depth~\cite{Seidel_1996}, Blelloch--Reid-Miller and Blelloch--Ferizovic--Sun join-based parallel set operations~\cite{Blelloch_1998,Blelloch_2016}, and the uniquely represented and history-independent data-structure hierarchy of Snyder, Andersson--Ottmann, Micciancio, Naor--Teague, Hartline--Hong--Mohr, and Blelloch--Golovin~\cite{Snyder_1977,Andersson_1995,Micciancio_1997,Naor_2001,Hartline_2005,Blelloch_2007}.
+
+\begin{theorem}[Treap Law and Expected Depth, Joinable Set Operations, and History-Independence Hierarchy]
+\label{thm:treap}
+Across the four \texttt{TreapHistory} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Treap permutation law and worst-case witnesses:} For $n \ge 1$ strictly increasing keys and i.i.d.\ atomless real priorities under \id{MeasureTheory.NullSingletonClass}, the induced treap matches the uniform random-permutation binary search tree law and its expected search depth satisfies the harmonic formula (\id{key_tree_law_and_expected_depth}, L3103 in \id{SeidelAragon96TreapLawAndDepthCore}), discharging \id{TreapExpectedDepthWanted.lean} over \id{PNP}-local \id{Treap.Tree}. Concrete adversarial witnesses exhibit valid treaps with linear edge depth $n-1$ and worst-case root rotation cost $n-1$ (\id{skewTreap_valid}, L3334; \id{skewTreap_edgeDepth_linear}, L3352; \id{rotationWorstTreap_root_rotationCost}, L3395)~\cite{Seidel_1996}.
+  \item \emph{Join-based parallel union, intersection, and difference:} Split-and-join implementations of set union, intersection, and difference preserve both BST key order and max-heap priority invariants (\id{valid_treapUnion}, L910; \id{valid_treapInter}, L1081; \id{valid_treapDiff}, L1248 in \id{BlellochReidMiller98ParallelTreapCore}), accompanied by a sublinear work-versus-sequential comparison witness (\id{parallelSetOp_sublinear_separation}, L1544)~\cite{Blelloch_1998,Blelloch_2016}.
+  \item \emph{Uniquely represented bounds and oblivious-versus-adaptive separation:} Every anchor cover with $\le 2u+1$ anchors at radius $h$ satisfies $n \le (2u+1)(2h+1)$, forcing $\Omega(\sqrt{n})$ update or search cost (\id{snyder77_bst_sqrt_lower_bound}, L1287 in \id{NaorTeague01HistoryIndepAndUniqueRepCore})~\cite{Snyder_1977}. On $\mathrm{Fin}(B^3)$, the Andersson--Ottmann degree-$\le 3$ graph achieves path length $\le 3(B-1)$ (\id{anderssonOttmann95_upper_bound_construction}, L763)~\cite{Andersson_1995}. Seeded treaps satisfy both joint strong history independence and oblivious snapshot security for all $n \ge 4$, separating deterministic BSTs from randomized treaps and oblivious from adaptive adversaries (\id{micciancio97_oblivious_vs_adaptive_separation}, L1387)~\cite{Micciancio_1997,Naor_2001,Hartline_2005,Blelloch_2007}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} In \id{key_tree_law_and_expected_depth}, Mathlib 4.34's \id{MeasureTheory.NullSingletonClass} replaces the older \id{MeasureTheory.NoAtoms} typeclass name; \id{parallelSetOp_sublinear_separation} compares closed-form work bounds without proving a probabilistic parallel span bound on random treap priorities (\Cref{sec:limitations}).
+
+\subsection{Cuckoo Hashing, \texorpdfstring{$k$}{k}-Ary \texorpdfstring{$2$}{2}-Core Thresholds, and \texorpdfstring{$\mathbb{F}_2$}{F2} Retrieval (\texttt{CuckooTwoCore})}
+\label{sec:cuckoo}
+
+The \texttt{CuckooTwoCore} cluster ($9{,}171$ POSIX lines [$9{,}172$ physical lines], $964$ owned declarations, $29$ exported \texttt{noncomputable} definitions) formalizes Pagh--Rodler $2$-choice cuckoo hashing, Devroye--Morin branching-process thresholds, and Kirsch--Mitzenmacher--Wieder stash tail bounds~\cite{Pagh_2004,Devroye_2003,Kirsch_2010}, $k$-ary peeling versus hypergraph orientability threshold curves~\cite{Dietzfelbinger_2010,Fountoulakis_2012,Frieze_2012,Lelarge_2012,Fountoulakis_2016}, and bucketized Hall orientability with Dietzfelbinger--Pagh $\mathbb{F}_2$ static retrieval~\cite{Dietzfelbinger_2007,Dietzfelbinger_2008}.
+
+\begin{theorem}[Sharp $2$-Choice Cuckoo Transition, Stash Tails, $k$-Ary Peeling vs.\ Orientability, and Retrieval]
+\label{thm:cuckoo}
+Across the four \texttt{CuckooTwoCore} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Sharp $2$-choice load threshold, stash tails, and Pitman tree count:} Over uniform hash pairs $h : \mathrm{Fin}\,n \to \mathrm{Fin}\,M \times \mathrm{Fin}\,M$, component union tails decay exponentially as $(1/\mu')^{|R_0|}(\mu' e^{1-\mu'})^k$ in the subcritical regime $\mu' < 1$ (\id{subcritical_comp_union_tail}, L1722 in \id{PaghRodlerSharpLoadAndStashCore}). Both strict and non-strict stash conventions agree (\id{kmw10_stash_convention_equiv}, L2019), yielding $\Prob[\id{minStash} > s] \le C/M^{s+1}$ for any fixed load $c < 1$ and $K_4$ witness $\id{minStash}(K_4) = 2$ (\id{pagh_rodler_dm03_sharp_phase_transition}, L3467). Above $\alpha > 1/2$, the unique fixed point $\rho = 1 - e^{-2\alpha\rho} \in (0,1)$ satisfies the subcritical dual $2\alpha(1-\rho) < 1$ (\id{dm03_subcritical_branching_dual}, L2095), paired with Pitman's labeled-tree count lower bound (\id{pitman_labeled_tree_lb}, L2637)~\cite{Pagh_2004,Devroye_2003,Kirsch_2010}.
+  \item \emph{Exact $k$-ary peeling versus orientability threshold separation:} Parametrizing both threshold curves by $1 - e^{-t}$ (\id{peelLoadCurve_one_sub_exp}, L474; \id{orientCurve_one_sub_exp}, L1144 in \id{KAryCuckooTwoCoreOrientabilityCore}), the peeling threshold $c_{\mathrm{peel}}(k)$ decreases strictly for $k \ge 3$ while the orientability threshold $c_{\mathrm{orient}}(k)$ increases strictly toward $1$ (\id{kary_peel_vs_orient_separation}, L1663), with certified numerical brackets $c_{\mathrm{peel}}(3) \in (0.8184, 0.8186)$, $c_{\mathrm{peel}}(4) \in (0.7722, 0.7724)$, $c_{\mathrm{peel}}(5) \in (0.7017, 0.7019)$, $c_{\mathrm{peel}}(6) \in (0.6370, 0.6372)$ versus $c_{\mathrm{orient}}(3) \in (0.9178, 0.9180)$, $c_{\mathrm{orient}}(4) \in (0.9767, 0.9769)$, $c_{\mathrm{orient}}(5) \in (0.9923, 0.9925)$, and finite $3$-uniform hypergraph witness \id{k43Hypergraph} that is orientable yet non-peelable~\cite{Dietzfelbinger_2010,Fountoulakis_2012,Frieze_2012,Lelarge_2012,Fountoulakis_2016}.
+  \item \emph{Bucketized Hall criterion and $\mathbb{F}_2$ retrieval space lower bound:} A bucketized cuckoo subset $E$ is $b$-orientable iff $|A| \le b\,|\mathrm{support}(A)|$ for every $A \subseteq E$ (\id{bucketOrientableSub_iff_hall}, L105 in \id{BucketizedCuckooAndF2RetrievalCore})~\cite{Dietzfelbinger_2007}. Any static retrieval decoder covering all functions $\mathrm{Fin}\,n \to \mathrm{Fin}\,r \to \mathbb{Z}/2\mathbb{Z}$ from $S$ memory bits obeys $n r \le S$ (\id{retrieval_space_pigeonhole_lb}, L1201)~\cite{Dietzfelbinger_2008}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{KAryCuckooTwoCoreOrientabilityCore} proves deterministic hypergraph orientability/peeling duality and the exact analytic density-evolution threshold equations without constructing a random $k$-uniform hypergraph coupling to the giant $2$-core (\Cref{sec:limitations}).
+
+\subsection{Two-Respecting Minimum Cuts and Search Trees on Trees (\texttt{TreeCutSearch})}
+\label{sec:treecut}
+
+The \texttt{TreeCutSearch} cluster ($7{,}543$ LoC, $1{,}397$ owned declarations, $28$ \texttt{noncomputable} definitions [$20$ exported, $8$ private]) formalizes Karger's spanning-tree packing and $2$-respecting minimum cut framework with Mukhopadhyay--Nanongkai and Gawrychowski--Mozes--Weimann refinements~\cite{Karger_2000,Henzinger_2020,Mukhopadhyay_2020,Gawrychowski_2021,Gawrychowski_2024}, Sch\"affer and Onak--Parys optimal edge-versus-vertex tree search alongside Bose--Cardinal--Iacono--Koumoutsos--Langerman dynamic search trees on trees~\cite{Schffer_1989,Onak_2006,Bose_2020,Bose_2023}, and direct mathematical bridges into Tutte edge thickening and cut-matching submodularity.
+
+\begin{theorem}[Spanning-Tree $2$-Respecting Cuts, Search Trees on Trees, and Tutte/KRV Bridges]
+\label{thm:treecut}
+Across the four \texttt{TreeCutSearch} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{$1$- and $2$-respecting cuts, MWU packing, and cut-query submatrices:} For every spanning tree $T$ of a finite connected graph $G$, every cut has nonempty $T$-boundary, boundaries identify cuts up to complementation, and every $1$- or $2$-edge subset $F \subseteq E(T)$ is the exact $T$-boundary of a unique cut up to complementation (\id{treeCut_characterization}, L364 in \id{Karger00GMW24TwoRespectingCutCore}), matching \id{CutsRespectingSpanningTreeWanted.lean}. Exponential multiplicative-weight potential bounds imply $(1-\varepsilon_0)$ tree-packing convergence (\id{karger00_mwu_packing_convergence}, L1539), and exact cut submodularity yields Mukhopadhyay--Nanongkai's cross-weight recovery from three cut queries (\id{cut_submodular_identity}, L1645; \id{mn20_submatrix_entry_from_cut_queries}, L2956)~\cite{Karger_2000,Henzinger_2020,Mukhopadhyay_2020,Gawrychowski_2021,Gawrychowski_2024}.
+  \item \emph{Dynamic search trees on trees and vertex-versus-edge ranking separation:} The noncomputable instance \id{searchTreesOnTrees} (L2703 in \id{BCIK23OnakParys06TreeSearchCore}) inhabits the \id{Specification} record of \id{SearchTreesOnTreesWanted.lean} (static search, rotations, and path-graph BST equivalence). Greedy visible-rank assignment achieves minimum feasible parent rank (\id{onakParys06_greedy_visible_rank_optimal}, L3419), while star graphs $K_{1,d}$ ($d \ge 3$) separate vertex ranking ($\le 2$) from edge ranking ($> 2$) (\id{schaffer89_bcik23_op06_separation}, L3489)~\cite{Schffer_1989,Onak_2006,Bose_2020,Bose_2023}.
+  \item \emph{Tutte edge-doubling and KRV boundary-submodularity bridges:} In \id{TreeContractionTwoRespectingBridgeCore}, doubling every edge preserves Karger's $(1-3\varepsilon)/(2(1-\varepsilon))$ $2$-respecting weight fraction and satisfies the Tutte thickening identity $T(G^{(2)}; x, y) = (1+y)^{\mathrm{rk}(G)} T(G; (x+y)/(1+y), y^2)$ (\id{tutte_doubleEdges_karger_invariance}, L208), and converting a weighted graph to a KRV flow graph equates cut values and Monge submodularity identically (\id{weightedToFlowGraph_boundary_eq_cutSetVal}, L295; \id{monge_submodular_iff_krv_boundary_submodular}, L340).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{karger00_mwu_packing_convergence} derives the scaled packing value from an assumed exponential potential bound \id{hphi} without executing an online MWU loop, and \id{searchTreesOnTrees} is \id{noncomputable} (\Cref{sec:limitations}).
+
+
+\section{Computational Geometry, Orthogonal Range Bounds, and Online Flow Time (Track 2)}
+\label{sec:track2}
+
+Track~2 comprises three four-module clusters ($12$ modules, $26{,}801$ POSIX lines, $23{,}418$ logical lines, $6{,}190$ owned declarations, $99.13$~MiB \texttt{.olean}s) covering output-sensitive convex hulls, algebraic decision-tree lower bounds, polygon triangulation, and line-segment sweep algorithms; $k$-d trees, fractional cascading, and dynamic/pointer-machine orthogonal range lower bounds; and multiprocessor flow-time scheduling, speed augmentation, and weighted flow-time barriers. All $3$ atlas modules in Track~2 have zero direct Mathlib imports.
+
+\subsection{Output-Sensitive Convex Hulls, Decision-Tree Lower Bounds, and Sweep Lines (\texttt{CompGeom})}
+\label{sec:compgeom}
+
+The \texttt{CompGeom} cluster ($9{,}224$ LoC, $1{,}812$ owned declarations, $25$ \texttt{noncomputable} definitions [$11$ exported, $14$ private]) formalizes Kirkpatrick--Seidel and Chan output-sensitive planar and 3D hull bounds~\cite{Kirkpatrick_1986,Chan_1996}, Yao's and Lubiw--R\'acz's geometric decision-tree lower bounds~\cite{Yao_1981,Lubiw_1991}, polygon triangulation definitions, Meisters--Fisk ear-clipping and Chazelle cost comparisons~\cite{Meisters_1975,Fisk_1978,Chazelle_1991}, and line-segment intersection and Voronoi sweep frameworks~\cite{Bentley_1979,Guibas_1985,Fortune_1987,Chazelle_1992,Balaban_1995}.
+
+\begin{theorem}[External Tangents, Fixed-$h$ Hull Bounds, Decision Trees, and Bentley--Ottmann Sweep]
+\label{thm:compgeom}
+Across the four \texttt{CompGeom} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{$O(\log m)$ external tangents, fixed-$h$ lower bound, and Chan's squaring schedule:} Two adaptive binary searches find both distinct supporting tangents from any external point $p$ to a cyclic convex $m$-gon ($m \ge 3$) using at most $12(1 + \lfloor\log_2 m\rfloor)$ orientation queries (\id{chan96_tangents_logarithmic_orientation_tests}, L2611 in \id{KS86Chan96OutputSensitiveHullCore}), discharging \id{TangentsFromExternalPointWanted.lean} with explicit constant $C=12$ over \id{PNP}-local \id{Search}. Every comparison tree partitioning $n$ points into $h$ hull blocks has depth $\ge \log_2((h!)^{n/h - 1})$ (\id{ks86_fixed_h_compTree_lb}, L3072), bridged directly to \id{BFPRT73MedianOfMediansCore} (\id{ks86_median_via_bfprt}, L2786; \id{ks86_mbc_work_le}, L2988)~\cite{Kirkpatrick_1986}. Chan's repeated-squaring schedule $2^{2^t}$ bounds total 2D and 3D work by $204\,n(\lfloor\log_2 h\rfloor + 1)$ and $168\,n(\lfloor\log_2 h\rfloor + 1)$, strictly beating naive doubling for $h \ge 2^{40}$ and Edelsbrunner--Shi for $h \ge 2^{21}$ (\id{chan96_repeated_squaring_work_le}, L3308; \id{chan96_naive_doubling_cost_ge}, L3323; \id{chan96_3d_dobkin_kirkpatrick_work_le}, L3361; \id{planarConvexHull_of_ks86_and_chan96}, L3387)~\cite{Chan_1996}.
+  \item \emph{Unconditional linear-tree barriers and conditional Milnor--Thom lower bounds:} No linear algebraic decision tree of degree $1$ decides the $n$-point planar convex hull problem for $n \ge 3$ (\id{yao81_linear_tree_impossibility}, L1532 in \id{Yao81LubiwRacz91GeomDecisionTreeLBCore}), and every linear tree deciding the $3n$-variable alignment filter has height $\Omega(n \log n)$ unconditionally (\id{lubiw_racz91_unconditional_linear_alignment_filter_lb}, L1153). Conditional on the abstract Betti-number interfaces \id{RealMorseBezoutInterface} and \id{MilnorThomRealBound}~$2$ imported from \id{BenOr83MilnorThomBettiCore}, degree-$d$ algebraic decision trees deciding integer element distinctness have height $\Omega(n \log n)$ (\id{lubiw_racz91_integer_distinctness_lb_of_interface}, L1134, addressing \id{IntegerElementDistinctnessWanted.lean} conditionally), and degree-$2$ trees deciding $n$-point planar convex hull satisfy $2\,\mathrm{height}(T) \ge \lfloor(n-1)/2\rfloor \log_3\lfloor(n-1)/2\rfloor - 2n - 1$ (\id{yao81_quadratic_hull_lb_of_milnorThom}, L1657)~\cite{Yao_1981,Lubiw_1991}.
+  \item \emph{Polygon triangulation definitions and verified Bentley--Ottmann reference sweep:} In \id{Chazelle91PolygonTriangSweepLineTheorem}, \id{diagonalAndTriangulationDefinitions} (L132) inhabits the \id{def_wanted} record of \id{PolygonTriangulationWanted.lean}~\cite{Meisters_1975,Fisk_1978}, and \id{bentleyOttmann_referenceSweep} (L3373) proves the full sweep-line specification of \id{BentleyOttmannWanted.lean} for general-position segments: every reachable state satisfies $|\mathrm{status}| + |\mathrm{queue}| \le 4n$, and there exists an execution of length $2n + k$ reporting all $k$ pairwise intersections in strictly increasing $x$-order~\cite{Bentley_1979}. Companion closed-form comparisons contrast Chazelle '91, Chazelle--Edelsbrunner '92, and Balaban '95 cost functions (\id{chazelle91_linear_visibility_triangulation_bound}, L544; \id{chazelle_edelsbrunner92_work_and_space}, L3478; \id{balaban95_optimal_time_linear_space}, L3492)~\cite{Chazelle_1991,Chazelle_1992,Balaban_1995,Guibas_1985,Fortune_1987}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} Both higher-degree decision-tree lower bounds (\id{lubiw_racz91_integer_distinctness_lb_of_interface}, \id{yao81_quadratic_hull_lb_of_milnorThom}) are conditional on uninstantiated Milnor--Thom Betti interfaces; \id{planarConvexHull_of_ks86_and_chan96} bounds recurrence costs and does not discharge \id{PlanarConvexHullWanted.lean}; and the Chazelle '91, Chazelle--Edelsbrunner '92, and Balaban '95 bounds compare closed-form cost functions without executing those sweep algorithms (\Cref{sec:limitations}).
+
+\subsection{Orthogonal Range Searching, \texorpdfstring{$k$}{k}-d Trees, and Pointer-Machine Bounds (\texttt{OrthogRange})}
+\label{sec:orthog}
+
+The \texttt{OrthogRange} cluster ($8{,}791$ LoC, $2{,}135$ owned declarations, $5$ exported \texttt{noncomputable} definitions) formalizes Bentley's $d$-dimensional $k$-d trees and Lee--Wong worst-case bounds~\cite{Bentley_1975,Lee_1977}, Lueker range trees, Willard fractional cascading, and Chazelle priority-search and wavelet-tree structures~\cite{Lueker_1978,Willard_1985,Chazelle_1986,Chazelle_1986_fractional,Chazelle_1986_filtering,Chazelle_1988}, and the semigroup, cell-probe, and pointer-machine range-searching lower-bound landscape~\cite{Fredman_1981,Fredman_1981_lower,Sleator_1985,Chazelle_1989,Chazelle_1990,Chazelle_1990_lower,Demaine_2007,Patrascu_2007,Afshani_2009,Afshani_2010,Chan_2011,Larsen_2014}.
+
+\begin{theorem}[$k$-d Trees, Priority Search and Wavelet Trees, Chronograms, and Pointer-Machine Bounds]
+\label{thm:orthog}
+Across the four \texttt{OrthogRange} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Executable $d$-dimensional $k$-d trees and duplicate-coordinate guards:} For every $d > 0$ and finite point list \id{pts}, \id{kdBuild} yields a permutation of \id{pts} of size $\le 2|\mathrm{pts}|$ (\id{bentley75_kdBuild_perm_and_space}, L466 in \id{Bentley75LeeWong77KdTreeLBCore}) whose executable query \id{kdReport} is sound and complete for every orthogonal box $q$ (\id{bentley75_kdReport_iff}, L575). In dimension $1$, \id{kdReport} runs in $O(\log n + k)$ work (\id{bentley75_1d_kdReport_work_log}, L1458), whereas value-only duplicate splitting collapses exact queries to $\Omega(\sqrt{n})$ work (\id{splitOnly_duplicate_exactQuery_sqrt_collapse}, L862)~\cite{Bentley_1975,Lee_1977}.
+  \item \emph{3-sided priority search trees, 2D wavelet counting, and reporting tradeoffs:} In \id{Willard85Chazelle88RangeCascadingCore}, canonical 1D range-tree decomposition (\id{lueker78_canonical_decomposition_correct}, L213)~\cite{Lueker_1978} and layered cascading upper bounds (\id{willard85_layered_query_upper}, L715)~\cite{Willard_1985,Chazelle_1986,Chazelle_1986_fractional} accompany executable 3-sided priority-search reporting with exact point count (\id{chazelle86_3sided_pst_correct}, L797)~\cite{Chazelle_1986_filtering} and exact linear-space 2D wavelet-tree orthogonal range counting (\id{chazelle88_2d_counting_linear_space}, L964; reporting-space tradeoffs at \id{chazelle88_2d_reporting_tradeoffs}, L1172)~\cite{Chazelle_1988}.
+  \item \emph{Chronogram cell-probe bounds and pointer-machine chunking:} In \id{Patrascu07AAL10OrthogRangeLBTheorem}, epoch partitioning (\id{patrascu07_chronogram_epoch_partition}, L2459) and the \id{PD06} cell-probe partial-sum lower bound pair with the algebraic $(\log n / \log\log n)^2$ tradeoff (\id{patrascu07_dynamic_group_omega_log_sq}, L2495)~\cite{Patrascu_2007,Fredman_1981,Fredman_1981_lower,Larsen_2014}. For pointer-machine reporting over any \id{PointerGraph} of size $S$ with node capacity $c_0$ and $\mu$-bounded $s$-tuple overlaps, chunk decomposition proves the Afshani--Arge--Larsen space-query lower bound (\id{aal10_pointer_machine_query_lb}, L2830), paired with 3D branching parameters and the $d \le 3$ vs.\ $d \in \{4,5\}$ vs.\ $d \ge 6$ asymptotic dichotomy (\id{aal09_3d_pointer_machine_optimal}, L3046; \id{aal10_dimension_threshold_dichotomy}, L3139)~\cite{Chazelle_1989,Chazelle_1990,Chazelle_1990_lower,Afshani_2009,Afshani_2010,Chan_2011,Sleator_1985,Demaine_2007} inside \id{kd_trees_range_trees_and_lb_synthesis} (L407 in \id{OrthogonalRangeAndKdTreeLBAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{PlanarKdTreeWanted.lean} is already discharged upstream in \texttt{atlas-lean} and is not claimed here; the first conjunct of \id{patrascu07_dynamic_group_omega_log_sq} derives $(\log n / \log\log n)^2$ from assumed epoch-count and per-epoch probe hypotheses \id{hepoch_cnt} and \id{hepoch_lb}, and \id{aal09_3d_pointer_machine_optimal}/\id{aal10_dimension_threshold_dichotomy} analyze closed-form complexity expressions (\Cref{sec:limitations}).
+
+\subsection{Multiprocessor Flow Time, Speed Augmentation, and Weighted Barriers (\texttt{FlowTime})}
+\label{sec:flowtime}
+
+The \texttt{FlowTime} cluster ($8{,}786$ LoC, $2{,}243$ owned declarations, $9$ exported \texttt{noncomputable} definitions) formalizes Leonardi--Raz multiprocessor SRPT competitiveness and Labetoulle--Lawler--Lenstra--Rinnooy~Kan strong $\NP$-completeness~\cite{Labetoulle_1984,Awerbuch_2002,Leonardi_2007}, Motwani--Phillips--Torng non-clairvoyant lower bounds, Kalyanasundaram--Pruhs SETF resource augmentation, Phillips--Stein--Torng--Wein speed thresholds, and Becchetti--Leonardi geometric hazards~\cite{Motwani_1994,Kalyanasundaram_2000,Phillips_2002,Becchetti_2004}, and weighted flow-time barriers for HDF and speed-1 algorithms~\cite{Chekuri_2001,Becchetti_2006,Bansal_2007,Bansal_2009}.
+
+\begin{theorem}[Multiprocessor SRPT, Speed Augmentation, Weighted HDF, and Strong $\NP$-Completeness]
+\label{thm:flowtime}
+Across the four \texttt{FlowTime} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Multiprocessor SRPT break, $\Theta(\log(\min(n/m, P)))$ upper bounds, and strong $\NP$-completeness:} Contrasting single-machine SRPT optimality (\id{single_machine_srpt_optimal_contrast}, L497 in \id{MultiprocessorSRPTFlowTimeCore}, credited and deducted vs.\ \texttt{atlas-lean}), on $m=2$ machines SRPT incurs flow $16+3k$ against optimal $16+2k$ (\id{lr07_m2_srpt_break}, L633). For arbitrary $m \ge 1$ and jobs with processing times $\le P$, SRPT achieves total flow time at most $(2\lfloor\log_2 P\rfloor + 7)\,\OPT$, $(2\lfloor\log_2(n/m+1)\rfloor + 11)\,\OPT$, and their minimum (\id{lr07_srpt_logP_upper}, L2009; \id{lr07_srpt_log_n_div_m_upper}, L2092; \id{lr07_srpt_log_min_upper}, L2181; unit-density lower bound at \id{preemptive_unit_density_lb}, L2846)~\cite{Leonardi_2007,Awerbuch_2002}. Executable two-stage reductions $3\text{-SAT} \to 3\text{-Partition} \to \{\text{PWCR}, \text{PPTF}\}$ via \id{GJ78ThreePartitionReductionCore} preserve satisfiability with polynomial unary magnitudes (\id{lllrk84_3sat_to_pwcr_strong_np_complete}, L3177; \id{lllrk84_3sat_to_pptf_strong_np_complete}, L3488)~\cite{Labetoulle_1984}, structurally addressing both scheduling \id{WantedExt} files.
+  \item \emph{Non-clairvoyant $\Omega(n^{1/3})$ barrier and resource augmentation:} Every deterministic causal non-clairvoyant algorithm incurs flow $\ge \frac{k}{14}\OPT$ on an explicit $(k+k^3)$-job adversary instance (\id{mpt94_deterministic_nonclairvoyant_omega_n_cbrt}, L874 in \id{SpeedAugmentationAndNonClairvoyantCore}; periodic $k=12$ witness $2016/366 = 336/61$ at \id{mpt94_k12_periodic_witness}, L813)~\cite{Motwani_1994}. At speed $1+\varepsilon$, water-filling SETF bounds alive jobs pointwise and total flow by $(1 + 1/\varepsilon)\,\OPT_1$ (\id{kp00_setf_pointwise_alive_bound}, L1341; \id{kp00_setf_resource_augmentation}, L1696)~\cite{Kalyanasundaram_2000}. On $m$ machines, speed $(2 - 1/m)$ makes SRPT $1$-competitive against speed-$1$ $\OPT$, and that speed threshold is exact (\id{pstw02_srpt_one_competitive}, L2724; \id{pstw02_speed_threshold_tight}, L2793; geometric-hazard weights at \id{bl04_geometric_hazard_bound}, L2838)~\cite{Phillips_2002,Becchetti_2004}.
+  \item \emph{Weighted flow-time HDF phase transition:} Highest-Density-First ($w_j/p_j$) minimizes fractional weighted flow at any speed $s > 0$ (\id{hdf_fractional_optimal}, L335 in \id{WeightedFlowTimeCompetitiveBarriersCore})~\cite{Chekuri_2001,Bansal_2007}. At speed $1$, integral $\mathrm{HDF}_1$ blows up unboundedly with $P$ (\id{blmsp06_hdf1_blowup_general}, L1280; explicit $P=40$ witness at \id{blmsp06_p40_hdf1_witness}, L1551), whereas at speed $1+\varepsilon$, strict HDF bounds alive weight pointwise and integral weighted flow by $(1 + 1/\varepsilon)\,\OPT_1$ (\id{blmsp06_hdf_speed_augmentation}, L1749; collapse of the $P=40$ witness at speed $3/2$ in \id{blmsp06_p40_hdf32_collapse}, L1823; bounded-potential step lemma at \id{bc09_speed_one_omega_one_impossibility}, L1226)~\cite{Becchetti_2006,Bansal_2009}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The two scheduling \id{WantedExt} discharges are structural \id{PNP}-local $3\text{-SAT}$ reductions without bitstring-encoded Turing-machine runtime predicates, and \id{bc09_speed_one_omega_one_impossibility} formalizes the abstract bounded-potential drift contradiction without constructing the full Bansal--Chan adaptive adversary (\Cref{sec:limitations}).
+
+
+\section{Numerical Linear Algebra, Asynchronous Iterations, and Floating-Point Summation (Track 3)}
+\label{sec:track3}
+
+Track~3 comprises four clusters ($14$ modules, $23{,}486$ POSIX lines, $20{,}300$ logical lines, $1{,}871$ owned declarations, $66.67$~MiB \texttt{.olean}s) covering totally asynchronous fixed-point iterations and multisplittings, Krylov short-recurrence barriers, finite-precision Lanczos orthogonality, and Kreiss resolvent bounds, error-free floating-point transformations and faithful summation, and polar iterations, QDWH, entrywise PSD powers, and Neville total positivity.
+
+\subsection{Totally Asynchronous Iterations and Multisplittings (\texttt{AsyncIter})}
+\label{sec:asynciter}
+
+The \texttt{AsyncIter} cluster ($4{,}182$ LoC, $355$ owned declarations, $13$ exported \texttt{noncomputable} definitions, $1/3$ zero-Mathlib modules) formalizes Bertsekas's continuous-time totally asynchronous nested-box model~\cite{Bertsekas_1983}, Chazan--Miranker's chaotic relaxation spectral criterion and Baudet's nonlinear $P$-contractions~\cite{Chazan_1969,Baudet_1978}, and Frommer--Szyld multisplittings alongside Elsner--Koltracht--Neumann nonlinear paracontractions~\cite{Frommer_2000,Elsner_1992}.
+
+\begin{theorem}[Bertsekas Nested-Box Convergence, Chazan--Miranker Equivalence, and Multisplittings]
+\label{thm:asynciter}
+Across the three \texttt{AsyncIter} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Continuous-time totally asynchronous model and nested-box convergence:} The subtype construction \id{totallyAsynchronousIterationModel} (L147 in \id{BertsekasAsyncBoxConvergenceCore}) inhabits the \id{def_wanted} specification of \id{TotallyAsynchronousIterationModelWanted.lean}. Under non-Zeno regularity \id{LocallyFiniteUpdates}, every nested box system produces a strictly increasing sequence of stage times $\mathrm{stageTime}(k)$ after which all node buffers lie inside $\mathrm{box}(k)$ (\id{bertsekas_stage_time_sequence}, L651); coordinatewise convergence to the fixed point follows (\id{bertsekas83_totally_asynchronous_convergence}, L683; discrete-time box convergence at \id{bertsekas83_discrete_box_convergence}, L743; weighted max-norm contraction instance at \id{bertsekas83_weighted_max_contraction_continuous}, L870). A concrete $2\times 2$ witness shows that Euclidean contraction alone fails to guarantee asynchronous convergence (\id{bertsekas83_euclidean_contraction_async_divergence}, L1075)~\cite{Bertsekas_1983}.
+  \item \emph{Chazan--Miranker spectral criterion and Baudet $P$-contractions:} For any real $n \times n$ matrix $A$, $\rho(|A|) < 1$ holds iff every discrete asynchronous execution of $x \mapsto A x$ converges to $0$ (\id{chazanMiranker69_sufficiency}, L791; \id{chazanMiranker69_necessity_divergence}, L932; full equivalence \id{chazanMiranker69_chaotic_relaxation_iff}, L1101 in \id{ChazanMirankerChaoticSpectralCore}). At the spectral boundary $\rho(|A|) = 1$, a $2\times 2$ witness has $\|A^2\| \le 1/2$ synchronously yet diverges under bounded delay $\le 2$ (\id{chazanMiranker69_rho_eq_one_boundary_witness}, L1132)~\cite{Chazan_1969}. Every nonlinear $P$-contraction with $\rho(P) < 1$ admits a weighted max-norm contraction factor $\gamma < 1$, unique fixed point, and geometric asynchronous convergence (\id{baudet78_p_contraction_convergence}, L1227)~\cite{Baudet_1978}.
+  \item \emph{Multisplittings, nonlinear paracontractions, and Condon SSG bridge:} In \id{FrommerSzyldMultisplittingAsyncAtlas}, every weak-regular multisplitting of an $M$-matrix ($A v > 0$ for some $v > 0$) and every $H$-matrix Jacobi splitting converge under arbitrary processor-delayed multisplitting schedules (\id{frommerSzyld00_weak_regular_m_matrix_convergence}, L374; \id{frommerSzyld00_h_matrix_jacobi_convergence}, L448)~\cite{Frommer_2000}. Continuous strict weighted-max paracontractions converge totally asynchronously (\id{ekn92_totally_async_nonlinear_paracontraction_convergence}, L674)~\cite{Elsner_1992}, directly yielding totally asynchronous value-iteration convergence for Condon simple stochastic games in \id{CondonSSGStoppingContractionCore} (\id{condon_ssg_totally_asynchronous_value_iteration_converges}, L1000).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} Continuous-time convergence in \id{bertsekas83_totally_asynchronous_convergence} requires the explicit non-Zeno hypothesis \id{LocallyFiniteUpdates} (absent from the raw \id{TotallyAsynchronousIterationModelWanted} model statement) to rule out Zeno accumulation of update times (\Cref{sec:limitations}).
+
+\subsection{Krylov Recurrence Barriers, Finite-Precision Lanczos, and Kreiss Bounds (\texttt{KrylovStab})}
+\label{sec:krylov}
+
+The \texttt{KrylovStab} cluster ($8{,}147$ LoC, $546$ owned declarations, $18$ \texttt{noncomputable} definitions [$16$ exported, $2$ private]) formalizes Faber--Manteuffel short-recurrence barriers and Nachtigal--Reddy--Trefethen solver separations~\cite{Faber_1984,Nachtigal_1992,Saad_2003}, Paige and Greenbaum finite-precision Lanczos orthogonality and cluster equivalence~\cite{Paige_1976,Paige_1980,Greenbaum_1989}, Bauer--Fike, Kreiss, LeVeque--Trefethen, and Spijker resolvent power bounds alongside pseudospectra and matrix irreducibility~\cite{Bauer_1960,Kreiss_1962,Leveque_1984,Spijker_1991,Varga_2000,Trefethen_2005}.
+
+\begin{theorem}[Faber--Manteuffel, Paige--Greenbaum Lanczos, Discrete Kreiss, and Irreducibility]
+\label{thm:krylov}
+Across the four \texttt{KrylovStab} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Faber--Manteuffel barrier and three-way Krylov separation:} Whenever $A^* \in \mathrm{span}\{I, A, \dots, A^{s-1}\}$, $A$ is normal and every orthonormal Arnoldi basis truncates to upper bandwidth $< s$ (\id{hasBandwidthArnoldi_of_adjoint_in_span}, L188 in \id{FaberManteuffelShortRecurrenceBarrierCore}), whereas the $2\times 2$ Jordan block $J_2$ obstructs short recurrences (\id{faberManteuffel_obstruction_witnesses}, L812)~\cite{Faber_1984}. Pairing GMRES residual minimization (\id{isLeast_norm_sub_gmresIterate}, L908) and CGNR normal-equation optimality (\id{cgnrIter_sub_mem_normalKrylov}, L1057) yields the Nachtigal--Reddy--Trefethen three-way separation showing cyclic shifts where CGNR finishes in $1$ step while GMRES stagnates for $n-1$ steps (\id{nrt92_three_way_solver_separation}, L1309)~\cite{Nachtigal_1992,Saad_2003}.
+  \item \emph{Paige orthogonality loss and Greenbaum cluster equivalence:} For any perturbed Lanczos record \id{FinitePrecisionLanczos} with residual bound $\varepsilon_F$ and Ritz pair $(\mu, y)$ of $T_k$, Paige's orthogonality identity links loss of orthogonality to Ritz convergence (\id{paige_1976_ritz_orthogonality_loss_theorem}, L648; single-step bound at \id{paige_single_step_orthogonality_bound}, L1168 in \id{PaigeGreenbaumFinitePrecisionLanczosCore}) and bounds the distance from $\mu$ to $\mathrm{spec}(A)$ (\id{paige_greenbaum_ritz_eigenvalue_proximity}, L1234)~\cite{Paige_1976,Paige_1980}. Any Hermitian matrix with eigenvalues clustered in $[\mu_{\min}-\delta, \mu_{\max}+\delta]$ satisfies Greenbaum's exact-arithmetic cluster equivalence and Chebyshev rate with $\kappa_{\mathrm{cluster}} = (\mu_{\max}+\delta)/(\mu_{\min}-\delta)$ (\id{greenbaum_exact_arithmetic_cluster_equivalence}, L1424; \id{greenbaum_cluster_chebyshev_bound}, L1878)~\cite{Greenbaum_1989}.
+  \item \emph{Discrete Kreiss--Spijker sandwich, irreducibility, and pseudospectra:} Power-boundedness $\|A^n\| \le C$ implies the resolvent bound $\|(zI - A)^{-1}\| \le C/(|z|-1)$ for $|z| > 1$ (\id{matrix_resolvent_le_of_power_bounded}, L1220 in \id{KreissSmallPowerAndIrreducibleTheorem}), and conversely the resolvent bound implies $\|A^n\| \le e\,C\,\min(N, n+1)$ (\id{kreiss_upper_spijker_power_bound}, L1612; \id{matrix_pow_le_of_resolvent_bound}, L2013), discharging \id{KreissMatrixTheoremWanted.lean} verbatim over finite-dimensional complex matrices~\cite{Kreiss_1962,Leveque_1984,Spijker_1991}. Support irreducibility is equivalent to the absence of a permuted lower-left zero block (\id{isSupportIrreducible_iff_no_permuted_zero_lower_block}, L2244), discharging \id{IrreducibleMatrixWanted.lean}~\cite{Varga_2000}. In \id{KrylovStabilityAndResolventAtlas}, both discharges are re-exported (\id{discharged_wanted_kreiss_two_branch}, L74; \id{discharged_wanted_irreducible_permutation_equivalence}, L86) alongside the two-sided Kreiss sandwich (\id{discreteKreiss_two_sided_sandwich}, L128), perturbation/normal pseudospectra (\id{pseudospectrum_perturbation_and_normal_equivalence}, L208), and dissipative continuous resolvent bounds (\id{continuous_kreiss_resolvent_euler_and_normal_exp}, L557)~\cite{Bauer_1960,Trefethen_2005}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{PaigeGreenbaumFinitePrecisionLanczosCore} models rounding perturbations through an abstract \id{FinitePrecisionLanczos} structure (not bit-level IEEE-754 arithmetic), and \id{matrix_pow_le_of_resolvent_bound} addresses the finite-dimensional matrix form of \id{KreissMatrixTheoremWanted.lean} using a local \id{resolvent} wrapper (\Cref{sec:limitations}).
+
+\subsection{Error-Free Transformations and Faithful Summation (\texttt{AccSum})}
+\label{sec:accsum}
+
+The \texttt{AccSum} cluster ($5{,}970$ LoC, $596$ owned declarations, $100\%$ computable, $0$ \texttt{noncomputable} definitions!) formalizes Sterbenz's lemma and Shewchuk adaptive floating-point expansions~\cite{Shewchuk_1997}, Priest's nearest-roundoff representability, Neumaier compensated summation, and Ogita--Rump--Oishi $\mathrm{SumK}$/$\mathrm{DotK}$~\cite{Neumaier_1974,Priest_1991,Higham_1993,Ogita_2005}, and Rump--Ogita--Oishi $\mathrm{ExtractVector}$ and faithful $\mathrm{AccSum}$~\cite{Rump_2008,Rump_2009}, bridged with Ko--Friedman dyadic real complexity~\cite{Ko_1982}.
+
+\begin{theorem}[Sterbenz, \texttt{TwoSum}/\texttt{TwoProd}, $\mathrm{SumK}$/$\mathrm{DotK}$, and Faithful $\mathrm{AccSum}$]
+\label{thm:accsum}
+Across the three \texttt{AccSum} modules (parameterized over an arbitrary ordered \id{FloorRing} field $K$ with unbounded-exponent precision-$p$ binary floats \id{IsFloat}~$p$):
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Sterbenz cancellation and exact error-free transforms:} Whenever $y/2 \le x \le 2y$ for $p$-bit floats, $\mathrm{fl}_p(x - y) = x - y$ (\id{fl_sub_eq_sub}, L585 in \id{ShewchukExpansionArithmeticCore}). Both \id{fastTwoSum} (for $|b| \le |a|$) and Knuth--M\o ller \id{twoSum} (unconditional) return exact non-overlapping float pairs with $x + y = a + b$ (\id{fastTwoSum_exact}, L858; \id{twoSum_exact}, L880; concrete expansion witness on $[1, 16]$ at \id{shewchuk_concrete_witness}, L2553)~\cite{Shewchuk_1997}.
+  \item \emph{Tie-agnostic nearest roundoff, $\mathrm{SumK}$, $\mathrm{DotK}$, and Neumaier vs.\ Kahan:} Every tie-agnostic nearest $p$-bit rounding $r$ of $a \pm b$ satisfies $|r - (a \pm b)| \le \min(|a|, |b|)$ and $\id{IsFloat}\ p\ (r - (a \pm b))$ (\id{abs_nearest_roundoff_le_min_and_isFloat}, L78 in \id{PriestAndSumKVectorTransformCore}), discharging \id{SumRoundoffWanted.lean} verbatim over \id{PNP}-local \id{IsFloat} (and proving that directed rounding violates representability)~\cite{Priest_1991}. Under $2\gamma_{n-1} < 1$, $K$-fold compensated summation \id{sumK} and FMA-based \id{twoProd}/\id{dotK} achieve $O(u^K)$ condition-scaled error (\id{sumK_error_bound}, L743; \id{twoProd_exact}, L857; \id{dotK_error_bound}, L976)~\cite{Ogita_2005}. Neumaier's guarded compensation bounds error unconditionally (\id{neumaierSum_error_bound}, L1095) and separates from unguarded Kahan on $[1, 64, 1, -64]$ (\id{kahan_fails_neumaier_exact_witness}, L1272)~\cite{Neumaier_1974,Higham_1993}.
+  \item \emph{Exact vector extraction and faithful $\mathrm{AccSum}$:} In \id{AccSumFaithfulSummationAtlas}, Rump--Ogita--Oishi's \id{extractVector} extracts the high-order sum without rounding loss (\id{extractVector_exact_spec}, L665). For precision $p \ge 11$ and $4 n u \le 1$, \id{accSum} returns a faithfully rounded result for every nonzero-sum float list (\id{accSum_faithful_of_four_n_u_le_one}, L1250; automatic pass-count wrapper \id{accSum_general_four_n_u_faithful}, L1391), while \id{f1_guard_necessity_separation} (L1496) demonstrates failure at $n = 2^{p-2}$ when the $4nu \le 1$ guard is breached~\cite{Rump_2008,Rump_2009,Ko_1982}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} All floating-point theorems in \texttt{AccSum} use an unbounded-exponent real/field model \id{IsFloat}~$p$ without IEEE-754 overflow, underflow, subnormal numbers, NaN, or signed zero; see \Cref{sec:related,sec:limitations} for comparison with IEEE-754-complete Coq/Flocq formalizations~\cite{boldo2011flocq,boldo2018twosum}.
+
+\subsection{Scaled Polar Iterations, QDWH, Entrywise PSD Powers, and Neville Total Positivity (\texttt{PolarNeville})}
+\label{sec:polarneville}
+
+The \texttt{PolarNeville} cluster ($5{,}187$ LoC, $374$ owned declarations, $27$ exported \texttt{noncomputable} definitions) formalizes Kovarik, Bj\"orck--Bowie, Higham, Kenney--Laub, Byers--Xu, and Nakatsukasa--Bai--Gygi scaled polar and QDWH iterations~\cite{Kovarik_1970,Bjrck_1971,Higham_1986,Kenney_1991,Byers_2008,Higham_2008,Nakatsukasa_2010}, Schur, Schoenberg, Horn, and FitzGerald--Horn entrywise positive-semidefinite powers~\cite{Schur_1911,Schoenberg_1942,Horn_1969,Fitzgerald_1977}, and Gasca--Pe\~na Neville elimination for totally positive matrices~\cite{Gasca_1992,Gasca_1994}.
+
+\begin{theorem}[Scaled Polar, 6-Step QDWH, Complete FitzGerald--Horn Threshold, and Neville LDU]
+\label{thm:polarneville}
+Across the four \texttt{PolarNeville} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Bj\"orck--Bowie polynomial maps, Newton--Schulz boundary, and Higham scaling:} The cubic Bj\"orck--Bowie polynomial satisfies $1 - p_3(x)^2 = (1-x^2)^3(64-33x^2+9x^4)/64$ (\id{bjorckBowie_cubic_defect}, L468 in \id{KenneyLaubScaledPolarIterationCore}), and order-$p$ maps obey sharp two-sided $(1-x^2)^p$ bounds on $(0,1]$ (\id{bjorckBowie_order_p_error_bounds}, L549)~\cite{Kovarik_1970,Bjrck_1971}. Newton--Schulz ($p=2$) maps $(0,\sqrt{3})$ into $(0,1]$, vanishes at $\sqrt{3}$, and turns negative above $\sqrt{3}$ (\id{newtonSchulz_stability_boundary}, L699). Higham's geometric-mean scaling $\gamma^* = (\alpha\beta)^{-1/2}$ minimizes the single-step spectral condition number (\id{higham_optimal_spectral_scaling}, L954)~\cite{Higham_1986,Kenney_1991,Byers_2008,Higham_2008}.
+  \item \emph{6-step QDWH double-precision convergence and QR equivalence:} Every dynamically weighted Halley step satisfies $16/L^2 < a^3$ and $L < \id{qdwhLowerStep}(L) \le 1$ (\id{qdwh_strict_progress}, L765 in \id{QDWHZolotarevPolarBoundsCore}), driving any initial lower bound $L_0 \ge 10^{-16}$ through checkpoints $10^{-5}, 1/20, 3/4, 999/1000, 1 - 10^{-10}$ to $> 1 - 10^{-16}$ in exactly $6$ steps (\id{qdwh_six_step_double_precision_convergence}, L808). The QR reformulation matches the explicit matrix Halley step identically (\id{qdwh_qr_eq_dwhMat}, L893) with square-root condition-number advantage (\id{qdwh_qr_condition_sqrt_advantage}, L975), yielding full matrix Frobenius convergence $\|X_6 - U V^T\|_F^2 \le n \cdot 10^{-32}$ for every SVD $A = U \Sigma V^T$ with $\sigma_i \in [10^{-16}, 1]$ (\id{qdwh_matrix_six_step_convergence}, L1090)~\cite{Nakatsukasa_2010}.
+  \item \emph{Complete FitzGerald--Horn critical exponent $n-2$:} Entrywise power $\alpha \ge 0$ preserves positive semidefiniteness on all $n \times n$ entrywise nonnegative PSD matrices iff $\alpha \in \N$ or $\alpha \ge n - 2$ (\id{fitzGeraldHorn_dim2}, L311; \id{fitzGeraldHorn_sufficiency}, L393; \id{fitzGeraldHorn_necessity}, L1035; \id{fitzGeraldHorn_complete_threshold}, L1111 in \id{FitzGeraldHornEntrywisePSDPowerTheorem}), accompanied by the concrete $3\times 3$ square-root counterexample $[[1,1,1],[1,2,3],[1,3,5]]$ (\id{fitzGeraldHorn_concrete_3x3_sqrt_counterexample}, L1072)~\cite{Schur_1911,Schoenberg_1942,Horn_1969,Fitzgerald_1977}.
+  \item \emph{Gasca--Pe\~na initial-minor criterion and Neville totally-nonnegative LDU:} In \id{GascaPenaNevilleTotalPositivityTheorem}, Neville lifting preserves strict total positivity (\id{hasPositiveMinors_of_neville_lift}, L943), proving that $A \in \R^{n\times n}$ has all minors positive iff all initial contiguous minors ($i_0 = 0$ or $j_0 = 0$) are positive (\id{hasPositiveMinors_iff_initial_minors_pos}, L1028), discharging the first of six obligations in \id{TotallyPositiveInitialMinorsWanted.lean}. Every strictly totally positive matrix factors as $A = L D U$ with unit lower/upper totally nonnegative triangular factors and positive diagonal $D$ (\id{neville_tp_ldu_factorization}, L1056)~\cite{Gasca_1992,Gasca_1994}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} In \id{TotallyPositiveInitialMinorsWanted.lean}, only \id{hasPositiveMinors_iff_initial_minors_pos} is discharged; the five hyper-Fibonacci and hyper-Lucas Toeplitz \id{theorem_wanted} obligations in that file are not formalized (\Cref{sec:bridges,sec:limitations}).
+
+
+\section{Signal Processing, Sampling Density, Equiripple FIR, and Wavelet Scattering (Track 4)}
+\label{sec:track4}
+
+Track~4 comprises three four-module clusters ($12$ modules, $27{,}936$ POSIX lines, $24{,}366$ logical lines, $3{,}009$ owned declarations, $68.11$~MiB \texttt{.olean}s) covering Viterbi/BCJR trellis coding, Donoho--Stark sparse recovery, and Slepian--Landau--Pollak prolate spheroidal wave functions; continuous/discrete BIBO convolution, real-line Fej\'er $L^1$ convergence and Wiener Tauberian theory, Landau multi-band sampling density, and Parks--McClellan equiripple FIR design; and Mallat $L^2(\R)$ wavelet scattering, Daubechies compact wavelets, Lawton's transfer-operator orthonormality criterion, and Vaidyanathan paraunitary filter-bank lattices.
+
+\subsection{Trellis Coding, Missing-Band \texorpdfstring{$\ell_1$}{l1} Recovery, and Prolate Spheroidal Functions (\texttt{TrellisPSWF})}
+\label{sec:trellis}
+
+The \texttt{TrellisPSWF} cluster ($5{,}328$ LoC, $518$ owned declarations, $17$ exported \texttt{noncomputable} definitions) formalizes Viterbi and Forney convolutional maximum-likelihood sequence decoding~\cite{Viterbi_1967,Forney_1973}, Bahl--Cocke--Jelinek--Raviv symbol APP decoding and Wolf minimal trellis state complexity~\cite{Bahl_1974,Wolf_1978}, Donoho--Stark uncertainty principles and $\ell_1$ missing-band recovery~\cite{Donoho_1989}, and the Slepian--Landau--Pollak commuting differential operator and Kolmogorov $N$-width theory~\cite{Slepian_1961,Landau_1961,Landau_1962}.
+
+\begin{theorem}[Viterbi Transfer Bounds, Wolf Trellis Complexity, Donoho--Stark Recovery, and PSWF Widths]
+\label{thm:trellis}
+Across the four \texttt{TrellisPSWF} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Convolutional transfer functions, BSC union bounds, and HMM Viterbi deductions:} For the rate-$1/2$ constraint-length-$3$ $(7,5)_8$ convolutional code, the state-flow equations yield the exact generating function $T(D,N) = D^5 N / (1 - 2DN)$ (\id{conv75_transfer_function_exact}, L1022 in \id{ForneyViterbiConvolutionalMLSDCore}). On a binary symmetric channel with crossover $p \in (0, 1/2)$, pairwise error probabilities satisfy the Bhattacharyya bound $\gamma^d$ (\id{bsc_pairwise_bhattacharyya_bound}, L1098), giving the Viterbi union bound for $\gamma < 1/2$ (\id{viterbi67_bsc_union_bound}, L1171) alongside exact HMM and posterior Viterbi dynamic-programming optimality (\id{hmm_viterbi_deduction}, L1238; \id{posterior_viterbi_deduction}, L1283)~\cite{Viterbi_1967,Forney_1973}.
+  \item \emph{Wolf trellis state-complexity identity and permutation gap:} For any linear block code $\mathcal{C} = \ker H$ over a finite commutative ring $F$, the live-state count at time $t$ satisfies $|\id{wolfLiveStates}\ H\ t| \cdot |\id{pastSubcode}\ H\ t| \cdot |\id{futureSubcode}\ H\ t| = |\mathcal{C}|$ (\id{wolf78_live_states_card_mul_past_future}, L1085 in \id{BCJRSymbolAPPAndWolfTrellisTheorem}), implying the Wolf bound $|\id{wolfLiveStates}\ H\ t| \le \min(|\mathcal{C}|, |F|^r, |F|^t, |F|^{n-t})$ (\id{wolf78_state_complexity_le_min}, L1175) and an explicit $n=4$ coordinate-permutation state-complexity gap (\id{wolf78_permutation_complexity_gap}, L1274)~\cite{Bahl_1974,Wolf_1978}.
+  \item \emph{Donoho--Stark missing-band $\ell_1$ recovery, sharp witnesses, and ALMT bridge:} Over $\mathbb{Z}/N\mathbb{Z}$, whenever $2|T||W| < N$, $\ell_1$-minimization stably recovers a $T$-supported signal from noisy DFT observations outside $W$ (\id{donohoStark89_l1_stable_noisy_recovery}, L636 in \id{DonohoStarkMissingBandL1RecoveryCore}) and dually recovers a $W$-bandlimited signal from missing time samples in $T$ (\id{donohoStark89_dual_missing_time_recovery}, L740). Sharpness is certified by the $\mathbb{Z}/9\mathbb{Z}$ picket-fence failure ($|T|=2, |W|=3, 2|T||W|=12 \ge 9$) and the $\mathbb{Z}/4\mathbb{Z}$ boundary witness (\id{donohoStark89_zmod9_picket_fence_failure}, L855; \id{donohoStark89_zmod4_equality_boundary}, L920), bridged directly to null-space properties in \id{ALMTStatisticalDimensionPhaseTheorem} (\id{donohoStark89_almt_nsp_bridge}, L1061)~\cite{Donoho_1989}.
+  \item \emph{Prolate commuting operator, angle uncertainty, and Kolmogorov $N$-width:} In \id{SlepianLandauPollakPSWFDimensionCore}, the Slepian--Pollak Sturm--Liouville differential operator commutes with both the finite Fourier operator and the sinc time-frequency concentration kernel on $C^2(\R, \mathbb{C})$ (\id{slepianPollak61_L_commutes_F_and_K}, L679)~\cite{Slepian_1961}. In any real Hilbert space, orthogonal projections $f_T, f_W$ with coupling $\le \sqrt{\lambda_0}\|f_T\|\|f_W\|$ obey $\arccos\sqrt{\lambda_0} \le \arccos\|f_T\| + \arccos\|f_W\|$ (\id{landauPollak61_angle_uncertainty_curve}, L854)~\cite{Landau_1961}. On finite-dimensional concentration spectra $\lambda : \mathrm{Fin}\,M \to [0,1]$, the eigenvalue plunge and exact Kolmogorov $N$-width lower bound over all $N$-dimensional subspaces hold (\id{landauPollak62_eigenvalue_plunge}, L979; \id{landauPollak62_kolmogorov_n_width_exact}, L1051)~\cite{Landau_1962}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{landauPollak62_eigenvalue_plunge} and \id{landauPollak62_kolmogorov_n_width_exact} are proved over finite-dimensional spectra $\mathrm{Fin}\,M \to [0,1]$ without constructing the infinite-dimensional $L^2(\R)$ prolate spheroidal eigenbasis (\Cref{sec:limitations}).
+
+\subsection{BIBO Convolution, Fej\'er \texorpdfstring{$L^1$}{L1} Convergence, Landau Sampling, and Equiripple FIR (\texttt{BIBOFIR})}
+\label{sec:bibofir}
+
+The \texttt{BIBOFIR} cluster ($9{,}982$ LoC, $749$ owned declarations, $31$ \texttt{noncomputable} definitions) formalizes continuous and discrete BIBO stability~\cite{Vetterli_2014}, real-line Fej\'er $L^1$ approximate identities and Wiener's Tauberian theorem~\cite{Wiener_1932,Katznelson_2004,Grafakos_2014}, Landau's necessary Beurling density theorems for multi-band sampling and interpolation~\cite{Landau_1967}, and the Parks--McClellan Chebyshev alternation theorem and Markov transition-band degree lower bound for linear-phase FIR filters~\cite{Parks_1972,Mcclellan_1973,Rabiner_1975}.
+
+\begin{theorem}[BIBO Characterization, Real-Line Fej\'er/Wiener, Landau Multi-Band Density, and Equiripple FIR]
+\label{thm:bibofir}
+Across the four \texttt{BIBOFIR} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Pure-Mathlib continuous convolution and discrete BIBO iff $\ell^1$:} For any $h \in L^1(\R, \mathbb{K})$ and $u : \R \to F$ with $\|u(t)\| \le K$ a.e.\ into a Banach space $F$, the convolution $h * u$ is everywhere integrable, uniformly continuous, invariant under a.e.\ equivalence, and bounded by $\|h\|_1 K$ (\id{integrable_kernel_bounded_signal_convolution}, L312 in \id{VetterliKovacevicBIBOConvolutionCore}), discharging \id{IntegrableKernelBoundedSignalConvolutionWanted.lean} verbatim over pure Mathlib types. For discrete LTI systems, BIBO stability holds iff $h \in \ell^1(\Z)$ with sharp operator norm $\|h\|_{\ell^1}$ (\id{discrete_bibo_forward}, L512; \id{discrete_bibo_sharp_norm}, L539; \id{discrete_bibo_iff_summable}, L567; FIR sharp gain and $3$-tap witness $[2/7, 3/7, 2/7]$ at \id{fir_bibo_stable_and_sharp_gain}, L616 and \id{witness_three_tap_fir_bibo_gain}, L629)~\cite{Vetterli_2014}.
+  \item \emph{Real-line Fej\'er $L^1(\R)$ convergence and Wiener Tauberian theorem:} The real-line Fej\'er kernel integrates to $1$ (\id{integral_fejerKernel}, L419 in \id{FejerRealLineL1FourierCore}), matches the triangular Fourier multiplier (\id{fejerMean_eq_convolution}, L526), and via general $L^1(\R)$ approximate identities (\id{tendsto_eLpNorm_approxIdentity_sub}, L599) yields $\|f - \sigma_N f\|_{L^1(\R)} \to 0$ (\id{tendsto_eLpNorm_sub_fejerMean}, L742), discharging \id{ApproximateIdentityRealWanted.lean} verbatim over pure Mathlib types~\cite{Katznelson_2004,Grafakos_2014}. Whenever $f \in L^1(\R)$ has non-vanishing Fourier transform $\hat{f}(\xi) \ne 0$ for all $\xi \in \R$ and $\varphi \in L^\infty(\R)$ obeys $(f * \varphi)(t) \to L \int f$, then $(g * \varphi)(t) \to L \int g$ for every $g \in L^1(\R)$ (\id{wiener32_tauberian_bounded}, L2145)~\cite{Wiener_1932}.
+  \item \emph{Landau multi-band sampling, interpolation, and Riesz density:} For any finite disjoint union of frequency bands $B$ and $\delta$-separated sampling set $\Lambda \subset \R$, tail concentration bounds (\id{multiband_tail_sampling_bound}, L2506 in \id{LandauMultiBandSamplingDensityCore}) establish Landau's sharp density inequalities: stable sampling implies $|B| \le D^-(\Lambda)$ (\id{landau67_multiband_sampling_density}, L2806), stable interpolation implies $D^+(\Lambda) \le |B|$ (\id{landau67_multiband_interpolation_density}, L3106), and both together force $D^-(\Lambda) = D^+(\Lambda) = |B|$ (\id{landau67_multiband_riesz_density_eq}, L3424; two-band sub-Nyquist witness $[-2,-1] \cup [1,2]$ at \id{witness_multiband_subnyquist_density}, L3441)~\cite{Landau_1967}.
+  \item \emph{Parks--McClellan alternation, extremum count, and Markov degree bound:} In \id{ParksMcClellanEquirippleFIRTheorem}, de~la~Vall\'ee~Poussin pointwise and dual-measure lower bounds (\id{delavallee_poussin_pointwise_lb}, L1461; \id{delavallee_poussin_dual_measure_lb}, L1512) yield both directions and uniqueness of the equiripple Chebyshev alternation theorem on compact multi-band sets $K$ (\id{parksMcClellan_alternation_suff_and_unique}, L1550; \id{parksMcClellan_alternation_necessary}, L1915), extremum count $\le (n-1) + 2|B|$ (\id{parksMcClellan_extremum_count_bound}, L2512), and the Markov transition-band degree bound $1 - \delta_p - \delta_s \le n^2 M(x_p - x_s)$ (\id{parksMcClellan_markov_transition_degree_lb}, L2776), bundled in \id{parksMcClellan_signal_processing_quad_synthesis} (L2858)~\cite{Parks_1972,Mcclellan_1973,Rabiner_1975}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} Both \id{integrable_kernel_bounded_signal_convolution} and \id{tendsto_eLpNorm_sub_fejerMean} are verbatim pure-Mathlib discharges; \id{ParksMcClellanEquirippleFIRTheorem} proves the complete alternation characterization and degree lower bounds without implementing an executable Remez exchange solver (\Cref{sec:limitations}).
+
+\subsection{Wavelet Scattering, Daubechies Wavelets, Lawton Orthonormality, and Paraunitary Lattices (\texttt{WaveletScattering})}
+\label{sec:wavelet}
+
+The \texttt{WaveletScattering} cluster ($12{,}626$ LoC, $1{,}742$ owned declarations, $103$ \texttt{noncomputable} definitions) formalizes Mallat's $L^2(\R)$ windowed scattering energy conservation and $C^2$ deformation stability~\cite{Mallat_2012}, Daubechies's compact wavelet B\'ezout identity, exact $\Q(\sqrt{3})$ $D_4$ filters, and Mallat MRA theory~\cite{Daubechies_1988,Mallat_1989,Mallat_1989_theory}, Lawton's transfer-operator orthonormality criterion and Cohen's $d=3$ counterexample~\cite{Cohen_1990,Lawton_1991}, and Vaidyanathan--Do\u{g}anata--Nguyen $M$-channel causal FIR paraunitary Householder lattice factorization~\cite{Vaidyanathan_1987,Doganata_1988,Vaidyanathan_1990}.
+
+\begin{theorem}[Mallat Scattering, Daubechies B\'ezout, Lawton Criterion, and Paraunitary Householder Lattices]
+\label{thm:wavelet}
+Across the four \texttt{WaveletScattering} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Mallat $L^2(\R)$ scattering energy conservation and $C^2$ Lipschitz deformation stability:} For every 1D admissible scattering wavelet pair $(\psi, \varphi)$, scale $J \in \Z$, and real-valued $f \in L^2(\R)$, the windowed scattering coefficients conserve total $L^2$ energy identically: $\sum_p \int \|S_J[p] f(x)\|^2\,dx = \int \|f(x)\|^2\,dx$ (\id{tsum_lintegral_windowedScattering_eq}, L1887; Fourier translation shift at \id{angularFourierL2_translateSig_sub}, L868 in \id{MallatScatteringEnergyAndDeformationCore}). There also exists $C \in \R_{\ge 0}$ such that for every real $f \in L^2(\R)$ with finite path-norm $\sum_m (\sum_{|p|=m}\|U[p]f\|_2^2)^{1/2} < \infty$ and every bounded $C^2$ deformation $\tau$ with $|\tau'| \le 1/2$ and bounded $\tau''$, $\|S_J(f \circ (\mathrm{id}-\tau)) - S_J f\|_2 \le C \|U f\|_1 \cdot (2^{-J}\|\tau\|_\infty + \|\tau'\|_\infty \max(\log(\Delta/\|\tau'\|_\infty), 1) + \|\tau''\|_\infty)$ (\id{windowedScattering_lipschitz_deformation}, L3363), discharging both obligations of \id{ScatteringWanted.lean}~\cite{Mallat_2012}.
+  \item \emph{Daubechies B\'ezout identity, $D_4$ filters, and MRA/B-spline bounds:} For every $N \ge 1$, the polynomial $P_N(X) = \sum_{k<N} \binom{N-1+k}{k} X^k \in \Q[X]$ obeys the exact B\'ezout identity $(1-X)^N P_N(X) + X^N P_N(1-X) = 1$ (\id{daubechies_bezout_identity}, L300 in \id{DaubechiesCompactWaveletBezoutCore}), yielding trigonometric QMF unitarity and order-$2N$ vanishing at $\pi$ (\id{daubechiesTrigNormSq_qmf}, L424; \id{daubechiesTrigNormSq_order_two_mul_zero_at_pi}, L654)~\cite{Daubechies_1988}. Exact $\Q(\sqrt{3})$ $D_4$ scaling/wavelet taps satisfy shift orthogonality and two vanishing moments (\id{d4ScalingFilter_qmf}, L1494; \id{d4_modulationMatrix_unitary}, L2821), paired with continuous $L^2$ MRA QMF unitarity (\id{mallat_l2_qmf_of_orthonormal_translates}, L2464; \id{qmfModulationMatrix_unitary_iff}, L2553)~\cite{Mallat_1989,Mallat_1989_theory} and cubic B-spline Fourier/Gram Riesz bounds $(2/\pi)^8 \le G_3(\omega)$ (\id{cubicBSplineFourier_zero}, L2867; \id{cubicBSpline_sinc4_admissibility_bracket}, L2901; \id{cubicBSplineGram_riesz_lower_bound}, L3016; Battle--Lemari\'e unitarity at \id{battleLemarieLowPass_qmf_and_unitary}, L3132).
+  \item \emph{Bidirectional Lawton orthonormality criterion and Cohen $d=3$ counterexample:} For any normalized compact QMF filter $c$ of degree $N \le M$ and compactly supported $L^2$ refinable scaling function $\varphi$ with $\int \varphi = 1$, integer translates of $\varphi$ are orthonormal iff $\lambda = 1$ is a simple eigenvalue of the Lawton transfer operator (\id{lawton_orthonormal_of_simple_of_integral_one}, L2194; \id{lawton_simple_of_orthonormal}, L2510; full equivalence \id{lawton_orthonormality_iff_simple}, L2529 in \id{LawtonTransferOperatorOrthonormalityCore})~\cite{Lawton_1991}. Cohen's stretched box filter ($d=3$) satisfies the QMF equation while fixing a second eigenvector of the transfer operator, witnessing non-orthogonality (\id{cohen3_lawtonTransfer_fixes_boxAutocorr}, L3471)~\cite{Cohen_1990}.
+  \item \emph{Vaidyanathan--Do\u{g}anata--Nguyen $M$-channel paraunitary Householder lattice:} For every $M > 0$ and degree-$N$ causal FIR polyphase matrix $E$, $E$ is paraunitary iff it factors as a cascade of at most $MN$ degree-$1$ unitary Householder blocks and a constant unitary matrix $E_0$ (\id{dvn88_householder_factorization_completeness}, L1855; \id{vaidyanathan_householder_lattice_iff}, L1963 in \id{VaidyanathanParaunitaryLatticeTheorem}), with causal synthesis satisfying $\tilde{E}(z) = z^{-N} E_*(z)$ (\id{toLaurentMat_causalSynthesis}, L1984)~\cite{Vaidyanathan_1987,Doganata_1988,Vaidyanathan_1990}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{MallatScatteringEnergyAndDeformationCore} matches \id{ScatteringWanted.lean} verbatim in names and formulas over \id{PNP}-local \id{IsAdmissible}/\id{windowedScattering} mirrors of \id{MathlibExt.Analysis.Wavelet.Scattering}; \id{LawtonTransferOperatorOrthonormalityCore} takes the compactly supported $L^2$ refinable solution $\varphi : \id{RefinableCompactL2}\ N\ c$ with $\int \varphi = 1$ as input without proving cascade-algorithm $L^2$ convergence for general QMF filters (\Cref{sec:limitations}).
+
+
+\section{Cross-Module Bridges, \texttt{WantedExt} Discharges, and Hypothesis Isolation}
+\label{sec:bridges}
+
+\subsection{Nineteen Addressed \texttt{atlas-lean} \texttt{WantedExt} Files (22 Discharged Obligations)}
+
+Twelve of our fifteen clusters address $19$ open \id{WantedExt} specification files in \texttt{facebookresearch/atlas-lean@f9d99453c2}~\cite{meta2026atlas} ($22$ discharged \id{theorem_wanted}/\id{def_wanted} obligations; \Cref{tab:wanted}). We classify every discharge across four explicit fidelity tiers:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Verbatim name and pure Mathlib types ($2$ files / $2$ obligations):} \id{integrable_kernel_bounded_signal_convolution} (L312 in \id{VetterliKovacevicBIBOConvolutionCore}) and \id{tendsto_eLpNorm_sub_fejerMean} (L742 in \id{FejerRealLineL1FourierCore}) reproduce the exact names, binders, hypotheses, and conclusions of \id{IntegrableKernelBoundedSignalConvolutionWanted.lean} and \id{ApproximateIdentityRealWanted.lean} using pure Mathlib types.
+  \item \emph{Verbatim name over \id{PNP}-local mirrors ($12$ files / $13$ obligations):} Twelve specifications match the upstream names and mathematical statements over \id{PNP}-local helper records mirroring \id{atlas-lean} definitions: $4$ \id{def_wanted} constructions (\id{partiallyPersistentRepresentation}, \id{diagonalAndTriangulationDefinitions}, \id{searchTreesOnTrees}, \id{totallyAsynchronousIterationModel}) and $9$ \id{theorem_wanted} obligations (\id{lowest_common_ancestor_of_depth_minimum}, \id{key_tree_law_and_expected_depth} [using Mathlib~4.34 \id{NullSingletonClass} in place of \id{NoAtoms}], \id{bentleyOttmann_referenceSweep}, \id{treeCut_characterization}, \id{matrix_pow_le_of_resolvent_bound}, \id{isSupportIrreducible_iff_no_permuted_zero_lower_block}, \id{abs_nearest_roundoff_le_min_and_isFloat}, and both obligations \id{tsum_lintegral_windowedScattering_eq} and \id{windowedScattering_lipschitz_deformation} of \id{ScatteringWanted.lean}).
+  \item \emph{Partial verbatim discharge ($1$ file / $1$ of $6$ obligations):} \id{hasPositiveMinors_iff_initial_minors_pos} (L1028 in \id{GascaPenaNevilleTotalPositivityTheorem}) discharges the first obligation of \id{TotallyPositiveInitialMinorsWanted.lean}; the five hyper-Fibonacci and hyper-Lucas Toeplitz \id{theorem_wanted} obligations in that file remain open and are explicitly not claimed.
+  \item \emph{Structural or conditional \id{PNP}-local discharges ($4$ files / $6$ obligations):} \id{chan96_tangents_logarithmic_orientation_tests} (L2611, explicit $C=12$) proves the signature of \id{TangentsFromExternalPointWanted.lean} under a renamed identifier; \id{lubiw_racz91_integer_distinctness_lb_of_interface} (L1134) proves \id{IntegerElementDistinctnessWanted.lean} conditionally on \id{RealMorseBezoutInterface}; and \id{lllrk84_3sat_to_pwcr_strong_np_complete} / \id{lllrk84_3sat_to_pptf_strong_np_complete} (L3177, L3488) prove structural \id{PNP}-local $3\text{-SAT}$ reductions for the two scheduling \id{WantedExt} files without bitstring-encoded Turing-machine complexity predicates (\id{Cslib.Complexity.NP}, \id{PolyManyOneRed}).
+\end{itemize}
+
+Five nearby \id{WantedExt} files are explicitly listed as \emph{non-discharges} and excluded from the counts above: \id{PlanarKdTreeWanted.lean} ($11$~L, already discharged upstream in \texttt{atlas-lean@f9d99453c2} via \id{CSLibExt.Algorithms.Lean.DataStructures.KdTree.PlanarRangeReporting}); \id{PlanarConvexHullWanted.lean} ($101$~L, where \id{planarConvexHull_of_ks86_and_chan96} bounds recurrence costs without constructing the planar convex hull extreme-point polygon); and three scheduling files (\id{SantaClausWanted.lean}, \id{UnrelatedMachinesMakespanTwoWanted.lean}, \id{GraphBalancingMakespanTwoWanted.lean}) re-exported in \id{MultiprocessorFlowTimeAndAugmentationAtlas} from a separate companion cluster.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{1.7pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{6.05cm}cc>{\raggedright\arraybackslash}p{5.25cm}@{}}
+\caption{All $19$ open \texttt{facebookresearch/atlas-lean@f9d99453c2} \id{WantedExt} files ($22$ discharged obligations out of $27$ total specs in those $19$ files: $2$ verbatim pure Mathlib [VP], $12$ verbatim name over \id{PNP}-local mirrors [VL, $13$ specs], $1$ partial [$1/6$ specs, PV], and $4$ structural/conditional [S/C, $6$ specs]).}
+\label{tab:wanted}\\
+\toprule
+Cluster & External \id{WantedExt} File (\texttt{f9d99453}) & Specs & Mode & Discharging Declaration(s) (\texttt{sL}) \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & External \id{WantedExt} File (\texttt{f9d99453}) & Specs & Mode & Discharging Declaration(s) (\texttt{sL}) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{PersistentRetro} & \texttt{PartiallyPersistent\-LinkedStructures\-Wanted.lean} [$156$~L] & 1\textsuperscript{d} & VL & \id{partiallyPersistentRepresentation} (L790) \\
+\texttt{LCARMQ} & \id{LowestCommonAncestorWanted.lean} [$70$~L] & 1 & VL & \id{lowest_common_ancestor_of_depth_minimum} (L1001) \\
+\texttt{TreapHistory} & \id{TreapExpectedDepthWanted.lean} [$88$~L] & 1 & VL & \id{key_tree_law_and_expected_depth} (L3103) \\
+\texttt{TreeCutSearch} & \id{CutsRespectingSpanningTreeWanted.lean} [$81$~L] & 1 & VL & \id{treeCut_characterization} (L364) \\
+\texttt{TreeCutSearch} & \id{SearchTreesOnTreesWanted.lean} [$160$~L] & 1\textsuperscript{d} & VL & \id{searchTreesOnTrees} (L2703) \\
+\texttt{CompGeom} & \id{TangentsFromExternalPointWanted.lean} [$112$~L] & 1 & S & \id{chan96_tangents_logarithmic_orientation_tests} (L2611) \\
+\texttt{CompGeom} & \id{IntegerElementDistinctnessWanted.lean} [$53$~L] & 1 & C & \id{lubiw_racz91_integer_distinctness_lb_of_interface} (L1134) \\
+\texttt{CompGeom} & \id{PolygonTriangulationWanted.lean} [$95$~L] & 1\textsuperscript{d} & VL & \id{diagonalAndTriangulationDefinitions} (L132) \\
+\texttt{CompGeom} & \id{BentleyOttmannWanted.lean} [$56$~L] & 1 & VL & \id{bentleyOttmann_referenceSweep} (L3373) \\
+\texttt{FlowTime} & \id{ParallelProcessorTotalFlowTimeWanted.lean} [$75$~L] & 2 & S & \id{lllrk84_3sat_to_pptf_strong_np_complete} (L3488) \\
+\texttt{FlowTime} & \texttt{PreemptiveWeighted\-CompletionTime\-WithReleaseTimes\-Wanted.lean} [$135$~L] & 2 & S & \id{lllrk84_3sat_to_pwcr_strong_np_complete} (L3177) \\
+\texttt{AsyncIter} & \texttt{TotallyAsynchronous\-IterationModel\-Wanted.lean} [$114$~L] & 1\textsuperscript{d} & VL & \id{totallyAsynchronousIterationModel} (L147) \\
+\texttt{KrylovStab} & \id{KreissMatrixTheoremWanted.lean} [$41$~L] & 1 & VL & \id{matrix_pow_le_of_resolvent_bound} (L2013) \\
+\texttt{KrylovStab} & \id{IrreducibleMatrixWanted.lean} [$39$~L] & 1 & VL & \id{isSupportIrreducible_iff_no_permuted_zero_lower_block} (L2244) \\
+\texttt{AccSum} & \id{SumRoundoffWanted.lean} [$41$~L] & 1 & VL & \id{abs_nearest_roundoff_le_min_and_isFloat} (L78) \\
+\texttt{PolarNeville} & \texttt{TotallyPositive\-InitialMinors\-Wanted.lean} [$163$~L] & 1/6 & PV & \id{hasPositiveMinors_iff_initial_minors_pos} (L1028) \\
+\texttt{BIBOFIR} & \texttt{IntegrableKernel\-BoundedSignal\-ConvolutionWanted.lean} [$64$~L] & 1 & VP & \id{integrable_kernel_bounded_signal_convolution} (L312) \\
+\texttt{BIBOFIR} & \id{ApproximateIdentityRealWanted.lean} [$48$~L] & 1 & VP & \id{tendsto_eLpNorm_sub_fejerMean} (L742) \\
+\texttt{WaveletScattering} & \id{ScatteringWanted.lean} [$91$~L] & 2 & VL & \id{tsum_lintegral_windowedScattering_eq} (L1887), \id{windowedScattering_lipschitz_deformation} (L3363) \\
+\midrule
+\textbf{Total} & \textbf{$19$ open \texttt{WantedExt} files} & \textbf{22/27} & \textbf{4 tiers} & \textbf{All verified in \id{CoreM} ($0$ \texttt{sorry}, $0$ custom axioms)} \\
+\end{longtable}
+\vspace{-1.2em}
+\noindent\textsuperscript{d}Uses \id{def_wanted} (not \id{theorem_wanted}) in \texttt{atlas-lean@f9d99453c2}.
+\end{center}
+
+\subsection{Genuine Cross-Module Links Versus Synthesis Conjunctions}
+
+Across the $15$ clusters, we distinguish mathematical cross-module links (where a theorem transforms or composes objects from two separate repository developments) from atlas conjunctions (which pair foreign and local theorems inside one tuple):
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Genuine mathematical cross-module links:} \texttt{PersistentRetro} compiles \id{ConfluentDAG} directly into \id{GJL21BalancedSLPAndBLRSSW15HeavyPathCore.SLP} with exact path-length preservation (\id{confluentDAGToSLP_varLen_eq_pathCount}, L310) and proves fresh-node heap disjointness in \id{Reynolds02HeapAndSepConjCore} (\id{ncStoreToHeap_disj_fresh}, L422). \texttt{TreeCutSearch} proves Karger $2$-respecting packing invariance under Tutte edge thickening in \id{DHMTW14SharpETHSparsificationTutteCore} (\id{tutte_doubleEdges_karger_invariance}, L208) and equates weighted cut submodularity with KRV flow-graph boundaries (\id{monge_submodular_iff_krv_boundary_submodular}, L340). \texttt{CompGeom} composes \id{BFPRT73MedianOfMediansCore} for median finding (\id{ks86_median_via_bfprt}, L2786) and builds its decision-tree lower bounds over \id{BenOr83AlgebraicCompTreeCore} and \id{BenOr83MilnorThomBettiCore}. \texttt{OrthogRange} instantiates \id{PD06InformationTransferTreeCore} cell-probe trees inside \id{patrascu07_dynamic_group_omega_log_sq} (L2495). \texttt{FlowTime} composes \id{GJ78ThreePartitionReductionCore} to prove strong $\NP$-completeness of both preemptive weighted completion and parallel total flow time. \texttt{AsyncIter} proves totally asynchronous convergence of \id{CondonSSGStoppingContractionCore.weightedBellmanOpR} (\id{condon_ssg_totally_asynchronous_value_iteration_converges}, L1000). \texttt{TrellisPSWF} proves the null-space-property bridge \id{donohoStark89_almt_nsp_bridge} (L1061) into \id{ALMTStatisticalDimensionPhaseTheorem}. \texttt{BIBOFIR} connects Parks--McClellan transition-band degree bounds directly to \id{PaturiMarkovChebyshevDegreeLB} (\id{parksMcClellan_markov_transition_degree_lb}, L2776).
+  \item \emph{Repository synthesis conjunctions and barrier fences:} Remaining atlas bridges pair cluster theorems with companion modules and classical complexity barriers~\cite{baker1975relativizations,karp1982turing,kannan1982circuit,razborov1997natural,aaronson2009algebrization,feige1998threshold}. As documented in \Cref{sec:hygiene}, every declaration directly or transitively pulling legacy unclocked complexity predicates (\id{InPolySigma2}, \id{InPolySigma3}, \id{AlgorithmicLowerBoundHypothesis}, \id{WilliamsComplexitySystem}, \id{TimeSpaceDecider}) or \id{Peano} is excluded from all technical claims.
+\end{itemize}
+
+
+\section{Related Work and External Lean~4 Landscape}
+\label{sec:related}
+
+To situate all $15$ clusters accurately without precedence claims, we conducted a live read-only audit across tracked Lean~4 repositories and GitHub default-branch trees, verifying $33$ pinned public Lean~4 repositories and $223$ unique HTTP-200 \texttt{.lean} files ($168$ direct overlaps across $16$ repositories, $27$ adjacent developments, $7$ name-collision false friends, $20$ open \id{WantedExt} specification stubs, and $1$ upstream-discharged \id{WantedExt} redirect; all $223$ files contain $0$ \texttt{sorry} placeholders and $0$ custom axioms). Note that \texttt{cslib-community/cslib-frontier} was renamed upstream to \texttt{cslib-community/complexitylib}~\cite{ext_complexitylib} (pinned here at live HEAD \texttt{9e82db3ac2}; older frozen module docstrings still cite the former name).
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{1.8pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{10.25cm}>{\raggedright\arraybackslash}p{3.00cm}@{}}
+\caption{Cluster-by-cluster mapping to live-verified external Lean~4 overlap and adjacent repositories (all pinned at HTTP-200 verified HEAD commits; $33$ repositories across $223$ verified files, $0$ \texttt{sorry}, $0$ custom axioms) and representative Coq/Rocq and Isabelle/HOL literature. Zero precedence claims are made.}
+\label{tab:related}\\
+\toprule
+Cluster & Live-Verified External Lean~4 Overlaps \& Adjacent Developments (Pinned Commits) & Non-Lean Proof Assistants \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Live-Verified External Lean~4 Overlaps \& Adjacent Developments (Pinned Commits) & Non-Lean Proof Assistants \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{PersistentRetro} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{RetroactiveHistory}, \id{PartiallyPersistentLinkedStructuresWanted}); \texttt{complexitylib}~\cite{ext_complexitylib} (\id{DataStructure/Retroactive/Basic}, \id{WordRAM/PersistentMap/{AVL,Balance,Get}}). & --- \\
+\texttt{LCARMQ} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{EulerTourTree}, \id{CartesianTree}, \id{SparseTable}, \id{LowestCommonAncestorWanted}); \texttt{MinCostFlowAlmostLinear}~\cite{ext_mincostflowalmostlinear} (\id{ProgLca}, \id{AncestorQuery}, \id{Lca}); \texttt{formal-papers-2022/2023/2025}~\cite{ext_formal_papers_2022,ext_formal_papers_2023,ext_formal_papers_2025} (\id{RangeMinTree}, \id{RMQ}, \id{RMQCore}, \id{RMQMicro}). & --- \\
+\texttt{TreapHistory} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{JoinableBinarySearchTree/{AvlJoin,RedBlackJoin,StronglyJoinableAVL}}, \id{TreapExpectedDepthWanted}); \texttt{complexitylib}~\cite{ext_complexitylib} (\id{SplayTree/{Basic,AccessLemma,BSTModel}}); \texttt{MinCostFlowAlmostLinear}~\cite{ext_mincostflowalmostlinear} (\id{LinkCut/SplayTree}). & Isabelle AFP~\cite{mackenzie2022afp} (randomized treaps) \\
+\texttt{CuckooTwoCore} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{CuckooHashing}, \id{DAryCuckooHashing}); \texttt{complexitylib}~\cite{ext_complexitylib} (\id{Dictionary/CuckooHashing}, \id{HashFamily}); adj.\ \texttt{formal-papers-2021}~\cite{ext_formal_papers_2021} (\id{TwoCoreQuotient}, \id{TwoCoreStaircase}). & --- \\
+\texttt{TreeCutSearch} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{LinkCutTree}, \id{MaxFlowMinCut}, \id{CutsRespectingSpanningTreeWanted}, \id{SearchTreesOnTreesWanted}); \texttt{complexitylib}~\cite{ext_complexitylib} (\id{Karger/{FastCut,Contraction}}); \texttt{formal-papers}~\cite{ext_formal_papers,ext_formal_papers_2021,ext_formal_papers_2026} (\id{SpanningTreePacking}, \id{TreePacking}, \id{ApproxMinCut}, \id{LinkCutTree}); \texttt{tcslib}~\cite{ext_tcslib} (\id{KargerMinCut}); \texttt{MinCostFlowAlmostLinear}~\cite{ext_mincostflowalmostlinear} (\id{LinkCut/*}); \texttt{nash-williams-trees}~\cite{ext_nash_williams_trees} (\id{NashWilliams}). & --- \\
+\texttt{CompGeom} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{BentleyOttmann}, \id{ClosestPair}, \id{ClosestPairTime}, \id{ConvexHull}, \id{ConvexHullCorrectness}, \id{ConvexHullPolygon}, \id{OrientationDegree}, \id{SegmentIntersection}, \id{SegmentSweepAdjacency}, \id{TrapezoidalMapSize}, \id{VoronoiDiagram}, $5$ \id{WantedExt} files); \texttt{formal-papers-2020}~\cite{ext_formal_papers_2020} (\id{ConvexHull2D}, \id{Voronoi}); adj.\ \texttt{TauCeti}~\cite{ext_tauceti} (\id{StrictVoronoi}), \texttt{openai/math}~\cite{ext_math} (\id{CompactConvexHullFinite}), \texttt{generalized-sorting}~\cite{ext_generalized_sorting}. & Isabelle AFP~\cite{mackenzie2022afp} (convex hulls) \\
+\texttt{OrthogRange} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{KdTree/PlanarRangeReporting} discharging \id{PlanarKdTreeWanted}, \id{FractionalCascading}, \id{KdTree}); \texttt{complexitylib}~\cite{ext_complexitylib} (\id{PrefixSums/CellProbe/{FredmanSaksRandomized,InformationTransfer,LowerBound}}); \texttt{formal-papers}~\cite{ext_formal_papers,ext_formal_papers_2022,ext_formal_papers_2023,ext_formal_papers_2025,ext_formal_papers_2026} (\id{KDTree}, \id{RangeTree2D}, \id{FractionalCascading}, \id{RangeTree}); adj.\ \texttt{WordRam}~\cite{ext_wordram}, \texttt{interval-index-lean}~\cite{ext_interval_index_lean}. & Isabelle AFP~\cite{mackenzie2022afp} (priority search trees) \\
+\texttt{FlowTime} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{Scheduling/SingleMachine/Preemptive}, \id{MPMFlowShopTwoMachinesMeanFlowTimeDefs}, $2$ \id{WantedExt} files); \texttt{formal-papers-2020/2022}~\cite{ext_formal_papers_2020,ext_formal_papers_2022} (\id{SRPT}, \id{WSRPT}, \id{LittlePreemptive}); \texttt{fyp\_scheduling\_algorithms}~\cite{ext_fyp_scheduling_algorithms} (\id{SRTFOptimality}, \id{SJFOptimalityGivenSamePast}); adj.\ \texttt{online-parallel-scheduling}~\cite{ext_online_parallel_scheduling} (online makespan $1.8883$ LB), \texttt{mean-busy-date-scheduling}~\cite{ext_mean_busy_date_scheduling}, \texttt{two-processor-session-scheduling}~\cite{ext_two_processor_session_scheduling}, \texttt{power-down-scheduling}~\cite{ext_power_down_scheduling}, \texttt{graham-lpt-lean}~\cite{ext_graham_lpt_lean}, \texttt{ainders-l2-makespan-barrier}~\cite{ext_ainders_l2_makespan_barrier}. & --- \\
+\texttt{AsyncIter} & \texttt{formal-papers}~\cite{ext_formal_papers} (\id{Paracontraction}, \id{ParacontractingSequence}); \texttt{atlas-lean}~\cite{meta2026atlas} (\id{TotallyAsynchronousIterationModelWanted}). & --- \\
+\texttt{KrylovStab} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{GMRES}, \id{GMRESResidualBound}, \id{KreissMatrixTheoremWanted}, \id{IrreducibleMatrixWanted}); \texttt{complexitylib}~\cite{ext_complexitylib} (\id{SparseLinearAlgebra/KrylovWiedemann}); \texttt{formal-papers-2020/2021/2022/2023/2024/2025/2026}~\cite{ext_formal_papers_2020,ext_formal_papers_2021,ext_formal_papers_2022,ext_formal_papers_2023,ext_formal_papers_2024,ext_formal_papers_2025,ext_formal_papers_2026} (\id{LanczosSpectrum}, \id{TCgKrylov}, \id{Pseudospectral}, \id{PreconditionedGMRES}, \id{KrylovSolvers}, \id{ArnoldiBasics}, \id{KrylovDecomposition}); adj.\ \texttt{accretive-matrix-powers-jordan-ncsos}~\cite{ext_accretive_matrix_powers_jordan_ncsos}. & Coq LAProof~\cite{kellison2023laproof}; Isabelle AFP~\cite{mackenzie2022afp} (Perron--Frobenius) \\
+\texttt{AccSum} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{Numerical/{FastTwoSum,FloatModel,FloatModelFMA,FloatInterval}}, \id{SumRoundoffWanted}); \texttt{TauCeti}~\cite{ext_tauceti} (\id{FloatingPoint/{Format,Rounding/Basic,Rounding/Error}}); \texttt{formal-papers-2020/2023/2024/2026}~\cite{ext_formal_papers_2020,ext_formal_papers_2023,ext_formal_papers_2024,ext_formal_papers_2026} (\id{FloatingPointModel}, \id{FloatTheory}, \id{MatrixTwoSum}); adj.\ \texttt{verified-secfloat}~\cite{ext_verified_secfloat}. & Coq Flocq~\cite{boldo2011flocq,melquiond2012coqfp,boldo2011fma,boldo2018twosum}; LAProof~\cite{kellison2023laproof} \\
+\texttt{PolarNeville} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{PolarDecompositionGL}, \id{PolarPolynomial{Composition,FixedPoints,Iteration}}, \id{TotallyPositiveInitialMinorsWanted}); \texttt{TauCeti}~\cite{ext_tauceti} (\id{NewtonSchulz}); \texttt{complexitylib}~\cite{ext_complexitylib} (\id{PolarDecomposition}); \texttt{formal-papers}~\cite{ext_formal_papers,ext_formal_papers_2020,ext_formal_papers_2022,ext_formal_papers_2023,ext_formal_papers_2026} (\id{RightPolarDecomposition}, \id{NewtonSchulz}, \id{ZolotarevKernel}, \id{ZolotarevTwoInterval}, \id{RealNewtonSchulz}); adj.\ \texttt{openai/math}~\cite{ext_math}, \texttt{matrix-split-dsp-canonical-heun}~\cite{ext_matrix_split_dsp_canonical_heun}, \texttt{global-alignment-kernel-psd}~\cite{ext_global_alignment_kernel_psd}. & --- \\
+\texttt{TrellisPSWF} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{PosteriorViterbi}, \id{ForwardBackward}, \id{BaumWelchForwardBackward}, \id{MinimumTrellisComplexityPermutationDefs}); \texttt{formal-papers}~\cite{ext_formal_papers,ext_formal_papers_2022,ext_formal_papers_2025} (\id{ProlateConcentration}, \id{ProlateEigenbound/{Operator,Energy}}, \id{LandauPollakSlepian}, \id{ViterbiTrellis}, \id{Viterbi}); \texttt{TauCeti}~\cite{ext_tauceti} (\id{HiddenMarkovModel/{Basic,Forward}}). & --- \\
+\texttt{BIBOFIR} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{Fourier/{Fejer,NyquistShannon,NyquistShannonL2,AddCircle/FejerKernel}}, $2$ \id{WantedExt} files); \texttt{TauCeti}~\cite{ext_tauceti} (\id{Fourier/Fejer}, \id{FejerRiesz}); \texttt{formal-papers-2020/2024/2025/2026}~\cite{ext_formal_papers_2020,ext_formal_papers_2024,ext_formal_papers_2025,ext_formal_papers_2026} (\id{Fejer}, \id{FejerConvergence}, \id{FejerKernel}, \id{SequentialRemez}, \id{FourierFejer}); adj.\ \texttt{openai/math}~\cite{ext_math}, \texttt{lean-pool}~\cite{ext_lean_pool}, \texttt{mimo-fir-channel-mixing-calibration-v2}~\cite{ext_mimo_fir_channel_mixing_calibration_v2}, \texttt{beating-sampling-theorem}~\cite{ext_beating_sampling_theorem}, \texttt{lean-binary-fourier}~\cite{ext_lean_binary_fourier}. & Isabelle AFP~\cite{mackenzie2022afp} (Fourier analysis) \\
+\texttt{WaveletScattering} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{Wavelet/{Scattering1D,ScatteringCascade,TwoChannelFilterBank,Multiresolution,ScalingFunction,WaveletBasis,HaarBasis}}, \id{BSpline}, \id{ScatteringWanted}); \texttt{lean-pool}~\cite{ext_lean_pool} (\id{Daubechies/{D4,DaubechiesPolynomial,Cascade,FejerRiesz,FilterIdentities,TransferOperator,TransferExamples,Orthonormality,ScalingFunction,Wavelet}}, \id{Interval/BSpline}); \texttt{formal-papers}~\cite{ext_formal_papers,ext_formal_papers_2022,ext_formal_papers_2023} (\id{CohenDaubechiesVial}, \id{SplineMultiresolution}, \id{CardinalBSpline}, \id{BSplineBiorthogonality}, \id{ParaunitaryCirculant}). & --- \\
+\end{longtable}
+\end{center}
+
+\subsection{Key Overlap, Distinction, and Cross-Prover Highlights}
+
+Four domain groups merit direct comparison against external Lean~4 and multi-prover formalizations:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Data structures, computational geometry, and scheduling:} \texttt{facebookresearch/atlas-lean}~\cite{meta2026atlas} already discharges \id{PlanarKdTreeWanted.lean} via \id{PlanarRangeReporting.lean} and formalizes \id{RetroactiveHistory}, \id{EulerTourTree}, \id{CartesianTree}, \id{SparseTable}, \id{CuckooHashing}, \id{DAryCuckooHashing}, \id{ConvexHullPolygon}, \id{ConvexHullCorrectness}, \id{OrientationDegree} (degree-$1$ orientation impossibility), \id{BentleyOttmann}, \id{SegmentIntersection}, \id{SegmentSweepAdjacency}, \id{VoronoiDiagram}, \id{FractionalCascading}, and single-machine preemptive scheduling; \texttt{cslib-community/complexitylib}~\cite{ext_complexitylib} formalizes persistent AVL maps, retroactive history, splay trees, cuckoo hashing, Karger \id{FastCut}, and Fredman--Saks cell-probe prefix-sum bounds; \texttt{mahdi-jfri/MinCostFlowAlmostLinear}~\cite{ext_mincostflowalmostlinear} implements executable $O(\log n)$ LCA and link-cut splay trees; and \texttt{zianyan233/online-parallel-scheduling}~\cite{ext_online_parallel_scheduling} certifies a $1.8883$ lower bound for online parallel \emph{makespan} scheduling (adjacent to our total/weighted flow-time cluster). Our Track~1--2 clusters pair these domains with DSST node-splitting amortization, Dietz persistent arrays, Fischer--Heun array-free $2n$-bit RMQ, Seidel--Aragon treap laws, $k$-ary peeling-vs.-orientability threshold brackets, Karger $2$-respecting cuts, Chan $O(\log m)$ tangents, Bentley--Ottmann sweep execution, and Leonardi--Raz/Kalyanasundaram--Pruhs/HDF flow-time phase transitions.
+  \item \emph{Floating-point arithmetic and numerical linear algebra:} In Coq/Rocq, \textbf{Flocq}~\cite{boldo2011flocq,melquiond2012coqfp} and \textbf{Boldo--Graillat--Muller}~\cite{boldo2018twosum,boldo2011fma} mechanize full IEEE-754 floating-point arithmetic (including subnormals, overflow, underflow, and rounding modes) with verified \id{TwoSum}, \id{FastTwoSum}, Sterbenz, and compensated summation, and \textbf{LAProof}~\cite{kellison2023laproof} verifies floating-point linear algebra accuracy. Within Lean~4, \texttt{atlas-lean}~\cite{meta2026atlas} (\id{FastTwoSum}, \id{FloatModelFMA}, \id{GMRES}, \id{PolarPolynomialIteration}), \texttt{TauCeti}~\cite{ext_tauceti} (\id{FloatingPoint/Rounding}, \id{NewtonSchulz}), \texttt{complexitylib}~\cite{ext_complexitylib} (\id{KrylovWiedemann}), and \texttt{formal-papers}~\cite{ext_formal_papers,ext_formal_papers_2022,ext_formal_papers_2023,ext_formal_papers_2025,ext_formal_papers_2026} (\id{Paracontraction}, \id{LanczosSpectrum}, \id{PreconditionedGMRES}, \id{ArnoldiBasics}, \id{MatrixTwoSum}, \id{ZolotarevTwoInterval}) cover major pieces of Track~3. Our Track~3 clusters contribute the verbatim Bertsekas asynchronous model, Chazan--Miranker bidirectional equivalence, Kreiss--Spijker and irreducibility discharges, $100\%$ computable Shewchuk/$\mathrm{SumK}$/$\mathrm{AccSum}$ over unbounded-exponent fields, 6-step QDWH convergence, the complete FitzGerald--Horn threshold $n-2$, and Neville LDU factorization.
+  \item \emph{Signal processing and wavelets:} \texttt{LeanPool/lean-pool}~\cite{ext_lean_pool} contains a dedicated Daubechies wavelet library (\id{D4}, \id{DaubechiesPolynomial}, \id{Cascade}, \id{FejerRiesz}, \id{HolderRegularity}, \id{TransferOperator}, \id{TransferExamples}, \id{ScalingFunction}, \id{Wavelet}, and \id{Orthonormality} proving full integer-translate orthonormality for all Daubechies orders $N \ge 2$ directly via cascade construction without an external \id{RefinableCompactL2} hypothesis); \texttt{atlas-lean}~\cite{meta2026atlas} formalizes \id{Scattering1D}, \id{ScatteringCascade}, \id{TwoChannelFilterBank}, \id{NyquistShannonL2}, and \id{AddCircle/FejerKernel}; and \texttt{formal-papers}~\cite{ext_formal_papers,ext_formal_papers_2022,ext_formal_papers_2023,ext_formal_papers_2025} formalizes \id{ProlateConcentration}, \id{LandauPollakSlepian}, \id{ViterbiTrellis}, \id{CohenDaubechiesVial}, and \id{ParaunitaryCirculant}. Our Track~4 clusters discharge \id{IntegrableKernelBoundedSignalConvolutionWanted}, \id{ApproximateIdentityRealWanted}, and both obligations of \id{ScatteringWanted}, alongside Wiener's Tauberian theorem, Landau multi-band sampling/interpolation densities, bidirectional Parks--McClellan alternation, bidirectional Lawton orthonormality with Cohen's $d=3$ counterexample, and Vaidyanathan Householder paraunitary lattices.
+  \item \emph{Verified name-collision false friends ($7$ files):} Seven verified external files share terminology with our clusters while formalizing unrelated topics and are separated explicitly in \texttt{ARTIFACT\_MAP.md}~\S7: \id{Gaussian/Slepian.lean} in \texttt{complexitylib} (Gaussian Slepian comparison inequality, not PSWFs), \id{Electrical/Scattering.lean} in \texttt{complexitylib} (circuit S-parameters, not wavelet scattering), \id{ConfluentHypergeometric.lean} and \id{LawtonMahler.lean} in \texttt{formal-papers} (hypergeometric ODEs and Mahler measure, not confluent persistence or Lawton wavelet transfer operators), \id{JacobiElliptic/Neville.lean} in \texttt{TauCeti} (Jacobi elliptic theta functions, not Neville elimination), and \id{Anticoncentration/{Remez,WeightedRemez}.lean} in \texttt{tcslib} (Gaussian polynomial anticoncentration, not Parks--McClellan equiripple approximation).
+\end{itemize}
+
+
+\section{Threats to Validity, Scope Boundaries, and Limitations}
+\label{sec:limitations}
+
+An honest companion report must state where its Lean~4 declarations stop short of full textbook generality, where theorems are conditional on abstract interfaces or closed-form complexity expressions, and where external repositories prove stronger end-to-end results. We organize these limitations into six categories.
+
+\paragraph{1. Zero Precedence Claims and Frozen Source-Header Citation Omissions.}
+We make zero claims of priority or novelty relative to the public Lean~4 ecosystem or to Coq/Rocq and Isabelle/HOL libraries. As documented in \Cref{sec:related}, $16$ live-verified public Lean~4 repositories contain $168$ direct-overlap files across all $15$ clusters (within $33$ pinned repositories and $223$ HTTP-200 verified files, $0$ \texttt{sorry}, $0$ custom axioms), including substantial independent formalizations in \texttt{facebookresearch/atlas-lean}~\cite{meta2026atlas}, \texttt{cslib-community/complexitylib}~\cite{ext_complexitylib}, \texttt{google-deepmind/formal-papers}~\cite{ext_formal_papers} (and yearly archives \texttt{2020}--\texttt{2026}), \texttt{LeanPool/lean-pool}~\cite{ext_lean_pool} (including a full Daubechies $D_4$/cascade/transfer-operator/orthonormality wavelet development), \texttt{TauCetiProject/TauCeti}~\cite{ext_tauceti}, \texttt{mahdi-jfri/MinCostFlowAlmostLinear}~\cite{ext_mincostflowalmostlinear}, and \texttt{Shilun-Allan-Li/tcslib}~\cite{ext_tcslib}, alongside IEEE-754-complete Coq/Flocq~\cite{boldo2011flocq,boldo2018twosum} and LAProof~\cite{kellison2023laproof} developments. In the frozen \texttt{joshlf/pnp@5ff62550} source tree, $40/58$ modules ($68.97\%$) contain zero external \texttt{https://github.com/...} URLs anywhere in the file ($42/58$ contain zero external GitHub URLs in their module headers; even where plain-text docstrings mention \texttt{atlas-lean}, \texttt{formal-papers}, \texttt{complexitylib}, \texttt{tcslib}, or \texttt{mahdi-jfri}, explicit URLs are omitted). This paper and \texttt{ARTIFACT\_MAP.md}~\S7 supply the live-verified external citations omitted from the frozen headers.
+
+\paragraph{2. Conditional Interfaces, Algebraic Cost Expressions, and Abstract Perturbation Models.}
+Line-by-line inspection of theorem statements surfaced concrete boundaries where formal types are conditional or abstract:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Conditional Milnor--Thom Betti interfaces (\texttt{CompGeom}):} While \id{yao81_linear_tree_impossibility} (L1532) and \id{lubiw_racz91_unconditional_linear_alignment_filter_lb} (L1153) are unconditional for degree-$1$ linear trees, both higher-degree bounds (\id{lubiw_racz91_integer_distinctness_lb_of_interface}, L1134, and \id{yao81_quadratic_hull_lb_of_milnorThom}, L1657) take uninstantiated Milnor--Thom Betti-number interfaces (\id{RealMorseBezoutInterface}, \id{MilnorThomRealBound}~$2$) as hypotheses.
+  \item \emph{Closed-form complexity recurrences vs.\ executable algorithms (\texttt{PersistentRetro}, \texttt{LCARMQ}, \texttt{TreapHistory}, \texttt{CompGeom}, \texttt{OrthogRange}, \texttt{FlowTime}, \texttt{BIBOFIR}):} In \texttt{PersistentRetro}, DSST split cascades run over an abstract worklist \id{SplitExecState}, and \id{fiat_kaplan_effective_depth_bound}/\id{cil12_confluent_persistence_bound} prove algebraic inequalities over closed-form expressions. In \texttt{LCARMQ}, \id{fhQuery} scans the $(2n+2)$-bit balanced-parenthesis encoding directly without an $O(1)$-word-RAM excess-lookup table. In \texttt{TreapHistory}, \id{parallelSetOp_sublinear_separation} compares closed-form work bounds without proving a probabilistic parallel span bound. In \texttt{CompGeom}, \id{chan96_repeated_squaring_work_le}, \id{chan96_3d_dobkin_kirkpatrick_work_le}, \id{chazelle91_linear_visibility_triangulation_bound}, \id{chazelle_edelsbrunner92_work_and_space}, and \id{balaban95_optimal_time_linear_space} bound recurrence cost functions without executing those hull, triangulation, or sweep algorithms. In \texttt{OrthogRange}, the first conjunct of \id{patrascu07_dynamic_group_omega_log_sq} derives $(\log n / \log\log n)^2$ from assumed epoch-count and per-epoch probe hypotheses \id{hepoch_cnt} and \id{hepoch_lb}, and \id{aal09_3d_pointer_machine_optimal}/\id{aal10_dimension_threshold_dichotomy} analyze closed-form formulas. In \texttt{FlowTime}, \id{bc09_speed_one_omega_one_impossibility} is an abstract bounded-potential step lemma. In \texttt{BIBOFIR}, \id{ParksMcClellanEquirippleFIRTheorem} characterizes equiripple optimality without implementing an executable Remez exchange solver.
+  \item \emph{Abstract finite-precision and deterministic hypergraph models (\texttt{CuckooTwoCore}, \texttt{TreeCutSearch}, \texttt{AsyncIter}, \texttt{KrylovStab}):} \id{KAryCuckooTwoCoreOrientabilityCore} proves deterministic hypergraph orientability/peeling duality and analytic density-evolution threshold equations without a random $k$-uniform hypergraph giant-$2$-core coupling. \id{karger00_mwu_packing_convergence} takes the exponential potential bound \id{hphi} as a hypothesis. \id{bertsekas83_totally_asynchronous_convergence} requires explicit non-Zeno regularity \id{LocallyFiniteUpdates} (not present in the raw \id{TotallyAsynchronousIterationModelWanted} specification). \id{PaigeGreenbaumFinitePrecisionLanczosCore} models rounding via an abstract \id{FinitePrecisionLanczos} perturbation record without bit-level IEEE-754 floating-point execution.
+\end{itemize}
+
+\paragraph{3. Unbounded-Exponent Floating-Point and Finite-Dimensional Truncations.}
+In \texttt{AccSum}, all Sterbenz, \id{TwoSum}, \id{TwoProd}, $\mathrm{SumK}$, $\mathrm{DotK}$, Neumaier, and $\mathrm{AccSum}$ theorems operate in an unbounded-exponent real/ordered-field model \id{IsFloat}~$p$ without IEEE-754 exponent bounds, overflow, underflow, subnormal numbers, NaN, or signed zero. In \texttt{TrellisPSWF}, \id{landauPollak62_eigenvalue_plunge} and \id{landauPollak62_kolmogorov_n_width_exact} operate over finite-dimensional concentration spectra $\lambda : \mathrm{Fin}\,M \to [0,1]$ without constructing the infinite-dimensional $L^2(\R)$ prolate spheroidal eigenbasis. In \texttt{WaveletScattering}, \id{LawtonTransferOperatorOrthonormalityCore} assumes a compactly supported $L^2$ refinable scaling function $\varphi : \id{RefinableCompactL2}\ N\ c$ with $\int \varphi = 1$ without proving cascade-algorithm $L^2$ convergence for general QMF filters.
+
+\paragraph{4. Fidelity Boundaries on \texttt{WantedExt} Discharges.}
+Of the $19$ addressed open \id{WantedExt} files (\Cref{tab:wanted}), only $2$ (\id{IntegrableKernelBoundedSignalConvolutionWanted.lean}, \id{ApproximateIdentityRealWanted.lean}) match the upstream declarations verbatim over pure Mathlib types. Twelve match names and formulas over \id{PNP}-local mirror definitions (including \id{key_tree_law_and_expected_depth}, which uses Mathlib~4.34 \id{NullSingletonClass} instead of \id{NoAtoms}, and \id{matrix_pow_le_of_resolvent_bound}, which addresses the finite-dimensional matrix form). In \id{TotallyPositiveInitialMinorsWanted.lean}, only $1$ of $6$ \id{theorem_wanted} obligations (\id{hasPositiveMinors_iff_initial_minors_pos}) is discharged; the $5$ hyper-Fibonacci and hyper-Lucas Toeplitz obligations remain open. Four files receive renamed, conditional, or structural \id{PNP}-local $3\text{-SAT}$ discharges without bitstring-encoded Turing-machine complexity predicates. Five additional nearby files (\id{PlanarKdTreeWanted.lean} [already discharged upstream], \id{PlanarConvexHullWanted.lean}, and three companion-cluster scheduling files) are explicitly excluded.
+
+\paragraph{5. Excluded Legacy Flagged Bundles, Newline Hygiene, and Metadata Corrections.}
+Every declaration directly or transitively referencing legacy unclocked complexity predicates (\id{InPolySigma2}, \id{InPolySigma3}, \id{AlgorithmicLowerBoundHypothesis}, \id{WilliamsComplexitySystem}, \id{TimeSpaceDecider}) or \id{FFL.FirstOrder.Arithmetic.Peano} ($24$ direct legacy, $5$ transitive-only legacy bridges, and $15$ direct \id{Peano} plus $9$ transitive-only \id{Peano} declarations already inside those $29$ excluded atlas bundles, with $0$ additional outside them and $0$ in all $43$ non-atlas core modules) is strictly excluded from technical claims and cataloged with clean transitively uncontaminated replacements in \texttt{ARTIFACT\_MAP.md}~\S\S4--5. Two frozen source files lack a trailing newline (\id{Dietz89PersistentArrayAndConfluentCore.lean}: $874$ POSIX \texttt{wc -l} / $875$ physical lines; \id{BucketizedCuckooAndF2RetrievalCore.lean}: $3{,}485$ \texttt{wc -l} / $3{,}486$ physical lines), accounting for $113{,}705$ POSIX \texttt{wc -l} versus $113{,}707$ physical lines. During live bibliographic verification of all $164$ peer-reviewed DOIs ($163$ Crossref + $1$ DataCite \cite{karp1982turing}; $0$ preprints; plus $34$ pinned \texttt{@misc} repository entries $= 198$ total BibTeX entries), we dropped one mistyped bioinformatics DOI present in a frozen \texttt{CompGeom} docstring, deduplicated JSTOR vs.\ AMS DOIs for Mallat (1989)~\cite{Mallat_1989}, and corrected Crossref metadata defects (missing year in \cite{Priest_1991}, misspelling ``strauctures'' in \cite{Snyder_1977}, HTML/LaTeX markup in \cite{Rump_2009,feige1998threshold,Gawrychowski_2024,Mallat_1989}, and uppercase author surnames in \cite{Paige_1976,Fountoulakis_2016}).
+
+\paragraph{6. Kernel Audit Scope and Lake Build-Trace Accounting.}
+Our axiom and computability audit runs inside native Lean~4.34.0 \id{CoreM} against precompiled \texttt{.olean} binaries ($58/58$ present with $0$ source drift between private and public mirrors at \texttt{joshlf/pnp@5ff62550}). Exactly $53$/$58$ modules match their non-synthetic Lake \texttt{.trace} text hash directly; the remaining $5$ modules comprise $1$ synthetic cached trace (\id{KAryCuckooTwoCoreOrientabilityCore}), $2$ modules whose \texttt{.olean}/\texttt{.ilean} binaries lack a \texttt{.trace} file (\id{KrylovStabilityAndResolventAtlas}, \id{SlepianLandauPollakPSWFDimensionCore}), and $2$ modules with post-build comment-only edits (\id{MultiprocessorSRPTFlowTimeCore}, \id{ForneyViterbiConvolutionalMLSDCore}). We did not run a separate external kernel checker (such as \texttt{lean4checker}), so verification trusts the Lean~4.34.0 kernel.
+
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have audited and documented $58$ Lean~4.34.0 modules ($15$ clusters across four tracks, $113{,}705$ POSIX \texttt{wc -l} lines [$113{,}707$ physical lines], $98{,}544$ logical lines, $17{,}690$ owned declarations, $0$ \texttt{sorry}, $0$ custom axioms, $0$ \id{native_decide}, $0$ \id{maxHeartbeats}, $98.19$\% computable, $54.45$\% choice-free) spanning persistent and retroactive data structures, LCA/RMQ, randomized treaps and history independence, cuckoo hashing and $2$-core orientability, $2$-respecting minimum cuts and tree search, output-sensitive computational geometry, orthogonal range lower bounds, multiprocessor flow-time scheduling, asynchronous iterations, Krylov stability and Kreiss bounds, error-free floating-point summation, scaled polar iterations and Neville total positivity, trellis coding and prolate functions, BIBO/Fej\'er/Landau/Parks--McClellan signal processing, and wavelet scattering with Lawton and Vaidyanathan filter-bank theory. Across the corpus, the strongest concrete foundations include the two pure-Mathlib verbatim \id{WantedExt} discharges (\id{integrable_kernel_bounded_signal_convolution} and \id{tendsto_eLpNorm_sub_fejerMean}), both $L^2(\R)$ Mallat scattering obligations, the bidirectional Chazan--Miranker, Lawton, Parks--McClellan, FitzGerald--Horn, and Vaidyanathan equivalences, 6-step QDWH matrix convergence, $100\%$ computable Shewchuk/$\mathrm{SumK}$/$\mathrm{AccSum}$ arithmetic, executable $d$-dimensional $k$-d trees and Bentley--Ottmann sweep execution, Leonardi--Raz/Kalyanasundaram--Pruhs/HDF flow-time bounds, and Fischer--Heun array-free $2n$-bit RMQ.
+
+Three concrete directions remain open for future formalization: (i)~instantiating the Milnor--Thom Betti interfaces in \texttt{CompGeom} and replacing closed-form recurrence wrappers in \texttt{CompGeom}, \texttt{OrthogRange}, and \texttt{BIBOFIR} with executable hull, triangulation, and Remez exchange algorithms; (ii)~extending \texttt{AccSum} from unbounded-exponent fields to full IEEE-754 finite-exponent arithmetic with overflow and subnormals (matching Coq/Flocq~\cite{boldo2011flocq,boldo2018twosum}) and constructing the infinite-dimensional $L^2(\R)$ prolate spheroidal eigenbasis in \texttt{TrellisPSWF}; and (iii)~discharging the remaining five hyper-Fibonacci/hyper-Lucas Toeplitz obligations of \id{TotallyPositiveInitialMinorsWanted.lean} alongside formal bitstring-encoded Turing-machine reductions for the structural scheduling \id{WantedExt} specs. Complete per-module native \id{CoreM} metrics, all $321$ \texttt{noncomputable} declarations, the full direct and transitive flagged-dependency and \id{Peano} ledgers, all $33$ live-verified external Lean~4 repositories ($223$ HTTP-200 verified files), and the one-to-one claim-to-declaration map appear in \texttt{ARTIFACT\_MAP.md} alongside the public repository~\cite{liebowfeeser2026pnp}.
+
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

@@ -182,6 +182,7 @@ import PNP.AffineRelativizationCore
 import PNP.Ag05AlgCircuitAndHSGLowerBoundCore
 import PNP.Ag05DivisionFreeHenselAndAlgNWCore
 import PNP.Ag05HardnessPITEquivalenceAndSharpnessTheorem
+import PNP.AggarwalVitterExternalSortingCore
 import PNP.AgrawalVinayTavenasDepth4Chasm
 import PNP.AhlswedeKhachatrian97CompleteIntersect
 import PNP.Ahmadian19KMeansPrimalDualLMPCore
@@ -835,6 +836,7 @@ import PNP.Borodin77SpaceDepthEquivTheorem
 import PNP.Bouge88SymmetryAndHalfDuplexCore
 import PNP.BoundaryExpanderKCNFCore
 import PNP.BoundedAcceptance
+import PNP.BoundedAltQResExpansionSimulation
 import PNP.BoundedArithHierarchyConservativity
 import PNP.BoundedArithHierarchyCore
 import PNP.BoundedArithHierarchyPLSWitnessing
@@ -886,6 +888,7 @@ import PNP.BranchWidthResolutionDichotomyAtlas
 import PNP.BrandaoHarrowLocalDeFinettiCore
 import PNP.BrandenHuhLorentzianCore
 import PNP.BrascampLiebPolytopeOperatorScalingCore
+import PNP.BrodalFagerbergCacheObliviousBTreeCore
 import PNP.BrokenMosquitoScreenRealLB
 import PNP.BrumelleHeymanStidhamAndOperationalCore
 import PNP.BruscoliGuglielmiSKSEquivFrege
@@ -1509,6 +1512,7 @@ import PNP.ExternalInitializerBounds
 import PNP.ExternalInitializerCandidate
 import PNP.ExternalInitializerTableFacts
 import PNP.ExternalInitializerTableMetadata
+import PNP.ExternalMemoryAndCacheObliviousIOAtlas
 import PNP.ExternalParserBounds
 import PNP.ExternalParserCases
 import PNP.ExternalRotationCopyNodes
@@ -1676,6 +1680,7 @@ import PNP.FullDerandomizationFortnow01Atlas
 import PNP.FunctionInversionTradeoffAndPresamplingAtlas
 import PNP.FunctionTaxonomySelman94Atlas
 import PNP.FunctionalLowerBoundMethodIPS
+import PNP.FunnelsortAndTallCacheMatMulCore
 import PNP.GAPAndWeightedCompletionSchedulingAtlas
 import PNP.GG69AFLClosureAndCharacterizationCore
 import PNP.GG69AFLExamplesAndSeparationTheorem
@@ -2086,6 +2091,7 @@ import PNP.ImpagliazzoHardcoreCore
 import PNP.ImpagliazzoLevinFiveWorlds
 import PNP.ImperativeGarlandICCAtlas
 import PNP.ImperativeStackProgramCore
+import PNP.ImplicationFreeDependencySchemesCore
 import PNP.ImplicationalNaturalDeductionCore
 import PNP.ImplicitComplexityGrandAtlas
 import PNP.ImplicitEFAndQuantifiedGBridge
@@ -2094,6 +2100,7 @@ import PNP.ImplicitProofSystemsCore
 import PNP.ImplicitResExponentialSpeedup
 import PNP.IncoherentMatrixCompletionLowerBoundCore
 import PNP.Incompleteness
+import PNP.IndExtFregeUniversalRedSimulationAtlas
 import PNP.IndependentSetAndVertexCoverCNFCore
 import PNP.IndexCodingConfusionAndMinrankGapCore
 import PNP.IndexedBoolReader
@@ -3285,6 +3292,7 @@ import PNP.QParityFregeForallRedUpperBound
 import PNP.QRACDirectProductAndLDQCCore
 import PNP.QRATAndDQBFGrandAtlas
 import PNP.QRATSimulatesQEFAndSeparations
+import PNP.QRATStrategyExtractionHardness
 import PNP.QuadraticResiduesAndCipollaCore
 import PNP.QuadraticSGDepth4PITAtlas
 import PNP.QualitativeRelativizationsBLS85Atlas
