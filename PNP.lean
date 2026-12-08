@@ -276,6 +276,7 @@ import PNP.ArithmeticEvaluator
 import PNP.ArithmeticExecution
 import PNP.ArithmeticFaithfulStability
 import PNP.ArithmeticFiniteCollection
+import PNP.ArithmeticFormulaCentroidBalancingCore
 import PNP.ArithmeticInput
 import PNP.ArithmeticMachine
 import PNP.ArithmeticOracleCore
@@ -1529,6 +1530,7 @@ import PNP.ExtendedPolynomialCalculusEquiv
 import PNP.ExtendedPolynomialCalculusZ3
 import PNP.ExtendedResAndPRCore
 import PNP.ExtendedResEquivEF
+import PNP.ExtendedSetMultilinearSynRankCore
 import PNP.ExternalInitializerBlocks
 import PNP.ExternalInitializerBounds
 import PNP.ExternalInitializerCandidate
@@ -1662,6 +1664,7 @@ import PNP.ForkConvexCompositeEProcessCore
 import PNP.FormalIndependenceHH76Atlas
 import PNP.FormulaCachingAndFBDDCore
 import PNP.FormulaEvalAndNC1Atlas
+import PNP.FormulaHomogenizationAndSetMultilitCore
 import PNP.ForneyViterbiConvolutionalMLSDCore
 import PNP.ForrelationQuantumQueryCore
 import PNP.Fortnow87EntropyCollisionBoundCore
@@ -1991,6 +1994,9 @@ import PNP.HastadGridTseitinLowerBound
 import PNP.HastadGridTseitinSwitchingCore
 import PNP.Hastings09MOECounterexampleTheorem
 import PNP.HaydenWinterRenyiViolationCore
+import PNP.HazardDerivativeMonotoneBridge
+import PNP.HazardFreeCircuitCore
+import PNP.HazardFreeCliqueAndSeparationTheorem
 import PNP.HeavyTrafficStateSpaceCollapseAndQEDAtlas
 import PNP.HedonicCoalitionFormationAtlas
 import PNP.HedonicCoreNPCompleteReductionCore
@@ -2197,6 +2203,7 @@ import PNP.Jones83RelyGuaranteeSemCore
 import PNP.Jones83SoundnessAndLockFreeTheorem
 import PNP.JudgmentalModalPfenningDavies01Atlas
 import PNP.KAryCuckooTwoCoreOrientabilityCore
+import PNP.KBitHazardFreeMuxCompiler
 import PNP.KF82DyadicRealAndPolyFnCore
 import PNP.KF82MaximizationAndIntegrationEquivCore
 import PNP.KF82SharpnessAndWitnessTheorem
@@ -4045,6 +4052,7 @@ import PNP.TemporalActionsLamport94Atlas
 import PNP.TemporalLogicProgramsPnueli77Atlas
 import PNP.TensorCodeRobustTestabilityDELMCore
 import PNP.TensorLossyCountingPseudoWidthCore
+import PNP.TensorRankArithmeticFormulaLBTheorem
 import PNP.TensorSliceAndPartitionRankCore
 import PNP.TermRewritingHuet80Atlas
 import PNP.TermTerminationDershowitz82Atlas
