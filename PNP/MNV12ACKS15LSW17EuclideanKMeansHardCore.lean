@@ -6,10 +6,6 @@ import PNP.Kanungo04KMeansLocalSearchNineGapCore
 import PNP.GJS76ReductionAndBrooksCore
 import Mathlib.Analysis.InnerProductSpace.PiL2
 import Mathlib.Data.Rat.Lemmas
-import Mathlib.Tactic.Ring
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.FieldSimp
 
 /-!
 # Euclidean `k`-Means Hardness Core: `ADHP '09`, `MNV '12` Planar Discharge, & `ACKS '15` / `LSW '17`
@@ -147,11 +143,12 @@ private theorem adhp09Points_edge_coord {n : ℕ} (G : GJSGraph n)
 private theorem adhp09Points_sum_zero {n : ℕ} (G : GJSGraph n)
     (r : Fin ((orderedEdges G).length + 1)) :
     ∑ i : Fin (n + 2 * adhp09AnchorCount n (orderedEdges G).length), adhp09Points G i r = 0 := by
-  let M := adhp09AnchorCount n (orderedEdges G).length; by_cases hr : r.val = 0
-  · have hpt : ∀ i : Fin (n + 2 * M), adhp09Points G i r =
+  let M := adhp09AnchorCount n (orderedEdges G).length; let N := n + 2 * M
+  let pts := adhp09Points G; by_cases hr : r.val = 0
+  · have hpt : ∀ i : Fin N, pts i r =
         (if n ≤ i.val ∧ i.val < n + M then (1 : ℝ) else 0) -
-        (if n + M ≤ i.val ∧ i.val < n + 2 * M then (1 : ℝ) else 0) := fun i => by
-      unfold adhp09Points; simp only [hr, ↓reduceDIte]
+        (if n + M ≤ i.val ∧ i.val < N then (1 : ℝ) else 0) := fun i => by
+      dsimp only [pts]; unfold adhp09Points; simp only [hr, ↓reduceDIte]
       change (if i.val < n then (0 : ℝ) else if i.val < n + M then 1 else -1) = _
       have hi := i.isLt; by_cases h1 : i.val < n
       · simp [h1, show ¬ (n ≤ i.val) by omega, show ¬ (n + M ≤ i.val) by omega]
@@ -159,45 +156,45 @@ private theorem adhp09Points_sum_zero {n : ℕ} (G : GJSGraph n)
         · simp [h1, h2, show n ≤ i.val by omega, show ¬ (n + M ≤ i.val) by omega]
         · simp [h1, h2, show n + M ≤ i.val by omega, hi]
     rw [Finset.sum_congr rfl fun i _ => hpt i, Finset.sum_sub_distrib, ← Finset.sum_filter, ← Finset.sum_filter,
-      Finset.sum_const, Finset.sum_const, fin_card_interval (n + 2 * M) n (n + M) (by omega) (by omega),
-      fin_card_interval (n + 2 * M) (n + M) (n + 2 * M) (by omega) (le_refl _),
-      show n + M - n = M by omega, show n + 2 * M - (n + M) = M by omega]; simp
+      Finset.sum_const, Finset.sum_const, fin_card_interval N n (n + M) (by omega) (by omega),
+      fin_card_interval N (n + M) N (by omega) (le_refl _),
+      show n + M - n = M by omega, show N - (n + M) = M by omega]; simp
   · obtain ⟨_, hpt⟩ := adhp09Points_edge_coord G r hr
     rw [Finset.sum_congr rfl fun i _ => hpt i, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.sum_ite_eq']; simp
 private theorem adhp09Points_sqNorm_sum {n : ℕ} (G : GJSGraph n) :
     ∑ i : Fin (n + 2 * adhp09AnchorCount n (orderedEdges G).length), sqNorm (adhp09Points G i) =
       2 * (adhp09AnchorCount n (orderedEdges G).length : ℝ) +
         2 * ((orderedEdges G).length : ℝ) * (adhp09Scale n : ℝ) ^ 2 := by
-  let es := orderedEdges G; let M := adhp09AnchorCount n es.length; let A : ℝ := (adhp09Scale n : ℝ)
+  let es := orderedEdges G; let M := adhp09AnchorCount n es.length; let N := n + 2 * M
+  let A : ℝ := (adhp09Scale n : ℝ); let pts := adhp09Points G
   unfold sqNorm; rw [Finset.sum_comm]; let r0 : Fin (es.length + 1) := ⟨0, Nat.succ_pos _⟩
   rw [← Finset.add_sum_erase _ _ (Finset.mem_univ r0)]
-  have hr0 : ∑ i : Fin (n + 2 * M), (adhp09Points G i r0) ^ 2 = 2 * (M : ℝ) := by
-    have hpt : ∀ i : Fin (n + 2 * M), (adhp09Points G i r0) ^ 2 =
-        if n ≤ i.val ∧ i.val < n + 2 * M then (1 : ℝ) else 0 := fun i => by
-      unfold adhp09Points; simp only [r0, ↓reduceDIte]
+  have hr0 : ∑ i : Fin N, (pts i r0) ^ 2 = 2 * (M : ℝ) := by
+    have hpt : ∀ i : Fin N, (pts i r0) ^ 2 = if n ≤ i.val ∧ i.val < N then (1 : ℝ) else 0 := fun i => by
+      dsimp only [pts]; unfold adhp09Points; simp only [r0, ↓reduceDIte]
       change (if i.val < n then (0 : ℝ) else if i.val < n + M then 1 else -1) ^ 2 = _
       have hi := i.isLt; by_cases h1 : i.val < n
       · simp [h1, show ¬ (n ≤ i.val) by omega]
       · simp only [h1, show n ≤ i.val by omega, hi, and_self, ↓reduceIte]; split_ifs <;> norm_num
     rw [Finset.sum_congr rfl fun i _ => hpt i, ← Finset.sum_filter, Finset.sum_const,
-      fin_card_interval (n + 2 * M) n (n + 2 * M) (by omega) (le_refl _), nsmul_eq_mul,
-      show n + 2 * M - n = 2 * M by omega]; push_cast; ring
+      fin_card_interval N n N (by omega) (le_refl _), nsmul_eq_mul, show N - n = 2 * M by omega]
+    push_cast; ring
   have hrest : ∀ r ∈ (Finset.univ : Finset (Fin (es.length + 1))).erase r0,
-      ∑ i : Fin (n + 2 * M), (adhp09Points G i r) ^ 2 = 2 * A ^ 2 := fun r hr => by
+      ∑ i : Fin N, (pts i r) ^ 2 = 2 * A ^ 2 := fun r hr => by
     have hr0' : r.val ≠ 0 := fun h => (Finset.mem_erase.mp hr).1 (Fin.ext h)
     obtain ⟨hne, hpt⟩ := adhp09Points_edge_coord G r hr0'; let e := es[r.val - 1]'(by dsimp only [es]; omega)
-    let i1 : Fin (n + 2 * M) := ⟨e.1.val, by omega⟩; let i2 : Fin (n + 2 * M) := ⟨e.2.val, by omega⟩
+    let i1 : Fin N := ⟨e.1.val, by omega⟩; let i2 : Fin N := ⟨e.2.val, by omega⟩
     have hne' : i1 ≠ i2 := hne
-    have hsq : ∀ i : Fin (n + 2 * M),
-        (adhp09Points G i r) ^ 2 = (if i = i1 then A ^ 2 else 0) + (if i = i2 then A ^ 2 else 0) := fun i => by
-      rw [hpt i]; change ((if i = i1 then A else 0) + (if i = i2 then -A else 0)) ^ 2 = _
+    have hsq : ∀ i : Fin N, (pts i r) ^ 2 = (if i = i1 then A ^ 2 else 0) + (if i = i2 then A ^ 2 else 0) := fun i => by
+      dsimp only [pts]; rw [hpt i]; change ((if i = i1 then A else 0) + (if i = i2 then -A else 0)) ^ 2 = _
       by_cases h1 : i = i1
       · subst h1; simp [hne']
-      · by_cases h2 : i = i2 <;> [ (subst h2; simp [Ne.symm hne']) ; simp [h1, h2] ]
+      · by_cases h2 : i = i2 <;> [(subst h2; simp [Ne.symm hne']); simp [h1, h2]]
     rw [Finset.sum_congr rfl fun i _ => hsq i, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.sum_ite_eq']; simp
     ring
-  rw [hr0, Finset.sum_congr rfl hrest, Finset.sum_const, Finset.card_erase_of_mem (Finset.mem_univ _),
-    Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, show es.length + 1 - 1 = es.length by omega]
+  dsimp only [pts, N] at hr0 hrest; rw [hr0, Finset.sum_congr rfl hrest, Finset.sum_const,
+    Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
+    show es.length + 1 - 1 = es.length by omega]
   dsimp only [M, A, es]; ring
 private theorem adhp09Points_subset_sqNorm {n : ℕ} (G : GJSGraph n)
     (S : Finset (Fin (n + 2 * adhp09AnchorCount n (orderedEdges G).length))) :
@@ -222,32 +219,48 @@ private theorem adhp09Points_subset_sqNorm {n : ℕ} (G : GJSGraph n)
       Finset.sum_const, Finset.sum_const, nsmul_eq_mul, nsmul_eq_mul]; dsimp only [a, b]; ring
   have hbij : ∑ r ∈ (Finset.univ : Finset (Fin (es.length + 1))).erase r0, (∑ i ∈ S, adhp09Points G i r) ^ 2 =
       ∑ k : Fin es.length, if f es[k.val].1 != f es[k.val].2 then A ^ 2 else 0 := by
-    refine Finset.sum_bij (fun r hr => ⟨r.val - 1, by
-        have : r.val ≠ 0 := fun h => (Finset.mem_erase.mp hr).1 (Fin.ext h); omega⟩)
+    have hr0 : ∀ {r : Fin (es.length + 1)}, r ∈ (Finset.univ : Finset (Fin (es.length + 1))).erase r0 → r.val ≠ 0 :=
+      fun hr h => (Finset.mem_erase.mp hr).1 (Fin.ext h)
+    refine Finset.sum_bij (fun r hr => ⟨r.val - 1, by have := hr0 hr; omega⟩)
       (fun _ _ => Finset.mem_univ _) (fun r₁ hr₁ r₂ hr₂ heq => Fin.ext (by
-        have : r₁.val ≠ 0 := fun h => (Finset.mem_erase.mp hr₁).1 (Fin.ext h)
-        have : r₂.val ≠ 0 := fun h => (Finset.mem_erase.mp hr₂).1 (Fin.ext h)
-        have := congrArg Fin.val heq; dsimp only at this; omega))
+        have := hr0 hr₁; have := hr0 hr₂; have := congrArg Fin.val heq; dsimp at this; omega))
       (fun k _ => ⟨⟨k.val + 1, by omega⟩, Finset.mem_erase.mpr ⟨fun h => by
-        have := congrArg Fin.val h; dsimp only [r0] at this; omega, Finset.mem_univ _⟩, Fin.ext (by simp)⟩) ?_
-    intro r hr; have hr0 : r.val ≠ 0 := fun h => (Finset.mem_erase.mp hr).1 (Fin.ext h)
-    obtain ⟨_, hpt⟩ := adhp09Points_edge_coord G r hr0
+        have := congrArg Fin.val h; dsimp [r0] at this; omega, Finset.mem_univ _⟩, Fin.ext (by simp)⟩) ?_
+    intro r hr; obtain ⟨_, hpt⟩ := adhp09Points_edge_coord G r (hr0 hr)
     rw [Finset.sum_congr rfl fun i _ => hpt i, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.sum_ite_eq']
-    let e := es[r.val - 1]'(by dsimp only [es]; omega)
-    change ((if (⟨e.1.val, by omega⟩ : Fin (n + 2 * M)) ∈ S then A else 0) +
-        (if (⟨e.2.val, by omega⟩ : Fin (n + 2 * M)) ∈ S then -A else 0)) ^ 2 =
-      if f e.1 != f e.2 then A ^ 2 else 0
-    dsimp only [f]; by_cases hm1 : (⟨e.1.val, by omega⟩ : Fin (n + 2 * M)) ∈ S <;>
-      by_cases hm2 : (⟨e.2.val, by omega⟩ : Fin (n + 2 * M)) ∈ S <;> simp [hm1, hm2]
+    let e := es[r.val - 1]'(by dsimp [es]; have := hr0 hr; omega)
+    let v1 : Fin (n + 2 * M) := ⟨e.1.val, by omega⟩; let v2 : Fin (n + 2 * M) := ⟨e.2.val, by omega⟩
+    change ((if v1 ∈ S then A else 0) + (if v2 ∈ S then -A else 0)) ^ 2 = if f e.1 != f e.2 then A ^ 2 else 0
+    dsimp only [f]; by_cases hm1 : v1 ∈ S <;> by_cases hm2 : v2 ∈ S <;> simp [v1, v2, hm1, hm2]
   rw [h0, hbij, ← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, mul_comm]; congr 2
   exact_mod_cast fin_filter_card_eq_list_filter_length es (fun e => f e.1 != f e.2)
 private theorem adhp09_prod_bounds {s t M n : ℝ} (h1 : M ≤ s) (h2 : s ≤ M + n)
     (h3 : s + t = n + 2 * M) :
     M ^ 2 + M * n ≤ s * t ∧ s * t ≤ M ^ 2 + M * n + n ^ 2 := by
-  have ht : t = n + 2 * M - s := by linarith
-  rw [ht]
-  exact ⟨by nlinarith [mul_nonneg (sub_nonneg.mpr h1) (sub_nonneg.mpr h2)],
-         by nlinarith [sq_nonneg (s - M - n / 2), sq_nonneg n]⟩
+  have ht : t = n + 2 * M - s := eq_sub_of_add_eq' h3
+  have hid : s * (n + 2 * M - s) - (M ^ 2 + M * n) = (s - M) * (M + n - s) := by ring
+  have h0 : 0 ≤ s - M := sub_nonneg.mpr h1
+  have h1' : s - M ≤ n := sub_le_iff_le_add'.mpr h2
+  have h2' : 0 ≤ M + n - s := sub_nonneg.mpr h2
+  have h3' : M + n - s ≤ n := by linarith only [h1]
+  have hlo : 0 ≤ (s - M) * (M + n - s) := mul_nonneg h0 h2'
+  have hhi : (s - M) * (M + n - s) ≤ n ^ 2 := by
+    rw [sq]; exact mul_le_mul h1' h3' h2' (le_trans h0 h1')
+  rw [ht]; exact ⟨by linarith only [hid, hlo], by linarith only [hid, hhi]⟩
+private theorem adhp09_M_bounds {M A m n : ℝ} (hM : M = 8 * A ^ 2 * (m + 1) + 4 * n ^ 2 * (m + 1) + 20)
+    (hm : 0 ≤ m) :
+    20 ≤ M ∧ 4 * n ^ 2 + 20 ≤ M ∧ 8 * A ^ 2 * (m + 1) ≤ M ∧ 8 * A ^ 2 * m + 20 ≤ M ∧ n ≤ M / 4 := by
+  have hm1 : 0 ≤ m + 1 := add_nonneg hm zero_le_one
+  have hA20 := sq_nonneg A; have hn20 := sq_nonneg n
+  have h8A : 0 ≤ 8 * A ^ 2 := mul_nonneg (by norm_num : (0 : ℝ) ≤ 8) hA20
+  have h4n : 0 ≤ 4 * n ^ 2 := mul_nonneg (by norm_num : (0 : ℝ) ≤ 4) hn20
+  have h8Am1 := mul_nonneg h8A hm1; have h4nm1 := mul_nonneg h4n hm1
+  have h4n_le := le_mul_of_one_le_right h4n (by linarith only [hm] : 1 ≤ m + 1)
+  have h4n2 : 4 * n ^ 2 + 20 ≤ M := by linarith only [hM, h4n_le, h8Am1]
+  have hn_le : n ≤ M / 4 := by have := sq_nonneg (2 * n - 1); linarith only [this, h4n2]
+  have h8Am := mul_nonneg h8A hm
+  exact ⟨by linarith only [hM, h8Am1, h4nm1], h4n2, by linarith only [hM, h4nm1],
+    by linarith only [hM, h8A, h4nm1], hn_le⟩
 private theorem adhp09_misalign_contra {M A m n K c u s t : ℝ}
     (_hA : A = 2 * n + 2) (hM : M = 8 * A ^ 2 * (m + 1) + 4 * n ^ 2 * (m + 1) + 20)
     (hn : 0 ≤ n) (hm : 0 ≤ m) (hK : 0 ≤ K) (hc : c ≤ m)
@@ -255,93 +268,79 @@ private theorem adhp09_misalign_contra {M A m n K c u s t : ℝ}
     (hs1 : 1 ≤ s) (ht1 : 1 ≤ t) (hst : s + t = 2 * M + n)
     (hCross : (M ^ 2 + A ^ 2 * K) * (s * t) ≤ (u ^ 2 + A ^ 2 * c) * (M ^ 2 + M * n + n ^ 2)) :
     False := by
-  have hMpos : 20 ≤ M := by
-    have h1 : 0 ≤ A ^ 2 * (m + 1) := by positivity
-    have h2 : 0 ≤ n ^ 2 * (m + 1) := by positivity
-    linarith only [hM, h1, h2]
+  obtain ⟨hMpos, h4n2, _, hAm_le, hMn_le⟩ := adhp09_M_bounds hM hm
+  have hA20 := sq_nonneg A; have hn20 := sq_nonneg n
   have hMgt0 : 0 < M := by linarith only [hMpos]
-  have hst0 : s + t - 2 * M - n = 0 := by linarith only [hst]
+  have hM2pos : 0 < M ^ 2 := sq_pos_of_pos hMgt0
+  have hM20 := le_of_lt hM2pos; have hMn0 := mul_nonneg (le_of_lt hMgt0) hn
+  have hden0 := add_nonneg (add_nonneg hM20 hMn0) hn20
+  have hst' : t = 2 * M + n - s := eq_sub_of_add_eq' hst
   have hst_u : u * (2 * M + n - u) ≤ s * t := by
-    have h1 := mul_nonneg (by linarith only [hsu] : 0 ≤ s - u) (by linarith only [htu] : 0 ≤ t - u)
-    have h2 : s * t - u * (2 * M + n - u) = (s - u) * (t - u) := by linear_combination u * hst0
+    have h1 := mul_nonneg (sub_nonneg.mpr hsu) (sub_nonneg.mpr htu)
+    have h2 : s * t - u * (2 * M + n - u) = (s - u) * (t - u) := by rw [hst']; ring
     linarith only [h1, h2]
   have hst_1 : 2 * M + n - 1 ≤ s * t := by
-    have h1 := mul_nonneg (by linarith only [hs1] : 0 ≤ s - 1) (by linarith only [ht1] : 0 ≤ t - 1)
-    have h2 : s * t - (2 * M + n - 1) = (s - 1) * (t - 1) := by linear_combination hst0
+    have h1 := mul_nonneg (sub_nonneg.mpr hs1) (sub_nonneg.mpr ht1)
+    have h2 : s * t - (2 * M + n - 1) = (s - 1) * (t - 1) := by rw [hst']; ring
     linarith only [h1, h2]
   have hLHS : M ^ 2 * (s * t) ≤ (u ^ 2 + A ^ 2 * m) * (M ^ 2 + M * n + n ^ 2) := by
-    have h1 := mul_le_mul_of_nonneg_right (show M ^ 2 ≤ M ^ 2 + A ^ 2 * K by
-      have : 0 ≤ A ^ 2 * K := by positivity
-      linarith only [this]) (mul_nonneg (by linarith only [hs1]) (by linarith only [ht1]))
-    have h2 := mul_le_mul_of_nonneg_right (show u ^ 2 + A ^ 2 * c ≤ u ^ 2 + A ^ 2 * m by
-      have := mul_le_mul_of_nonneg_left hc (sq_nonneg A); linarith only [this])
-      (show 0 ≤ M ^ 2 + M * n + n ^ 2 by positivity)
+    have h1 := mul_le_mul_of_nonneg_right (le_add_of_nonneg_right (mul_nonneg hA20 hK) : M ^ 2 ≤ M ^ 2 + A ^ 2 * K)
+      (mul_nonneg (le_trans zero_le_one hs1) (le_trans zero_le_one ht1))
+    have h2 := mul_le_mul_of_nonneg_right (add_le_add_left (mul_le_mul_of_nonneg_left hc hA20) (u ^ 2)) hden0
     linarith only [h1, h2, hCross]
-  have h4n2 : 4 * n ^ 2 + 20 ≤ M := by
-    have h1 := mul_le_mul_of_nonneg_left (by linarith only [hm] : (1 : ℝ) ≤ m + 1) (by positivity : 0 ≤ 4 * n ^ 2)
-    have h2 : 0 ≤ 8 * A ^ 2 * (m + 1) := by positivity
-    linarith only [hM, h1, h2]
-  have hMn_le : n ≤ M / 4 := by
-    have h1 : 0 ≤ (2 * n - 1) ^ 2 := sq_nonneg _; linarith only [h1, h4n2]
   have hden : M ^ 2 + M * n + n ^ 2 ≤ 2 * M ^ 2 := by
     have h1 := mul_le_mul_of_nonneg_left hMn_le (le_of_lt hMgt0)
-    have h2 := mul_le_mul hMn_le hMn_le hn (by linarith only [hMpos])
+    have h2 := mul_le_mul hMn_le hMn_le hn (div_nonneg (le_of_lt hMgt0) (by norm_num))
     have hb1 : M * (M / 4) = M ^ 2 / 4 := by ring
     have hb2 : n * n = n ^ 2 := (sq n).symm
     have hb3 : (M / 4) * (M / 4) = M ^ 2 / 16 := by ring
-    have hM20 : 0 ≤ M ^ 2 := sq_nonneg M; linarith only [h1, h2, hb1, hb2, hb3, hM20]
-  have hAm_le : 8 * A ^ 2 * m + 20 ≤ M := by
-    have h1 : 0 ≤ 8 * A ^ 2 := by positivity
-    have h2 : 0 ≤ 4 * n ^ 2 * (m + 1) := by positivity
-    linarith only [hM, h1, h2]
+    linarith only [h1, h2, hb1, hb2, hb3, hM20]
+  have hAm0 := mul_nonneg hA20 hm
   by_cases h0 : u < 1
   · have h1 : u ^ 2 ≤ 1 := by
       have ha := mul_le_mul (le_of_lt h0) (le_of_lt h0) hu0 zero_le_one; rw [← sq] at ha; linarith only [ha]
     have h2 := mul_le_mul (by linarith only [h1] : u ^ 2 + A ^ 2 * m ≤ 1 + A ^ 2 * m) hden
-      (by positivity) (by positivity)
-    have ha := le_trans (mul_le_mul_of_nonneg_left hst_1 (sq_nonneg M)) (le_trans hLHS h2)
+      hden0 (add_nonneg zero_le_one hAm0)
+    have ha := le_trans (mul_le_mul_of_nonneg_left hst_1 hM20) (le_trans hLHS h2)
     have hb : (1 + A ^ 2 * m) * (2 * M ^ 2) = M ^ 2 * (2 * (1 + A ^ 2 * m)) := by ring
-    have h4 := le_of_mul_le_mul_left (show M ^ 2 * (2 * M + n - 1) ≤ M ^ 2 * (2 * (1 + A ^ 2 * m)) by
-      linarith only [ha, hb]) (sq_pos_of_pos hMgt0)
+    have h4 : 2 * M + n - 1 ≤ 2 * (1 + A ^ 2 * m) :=
+      le_of_mul_le_mul_left (by linarith only [ha, hb]) hM2pos
     linarith only [h4, hAm_le, hn, hMpos]
   · push Not at h0; by_cases hus : 2 * u ≤ M
     · have hu2 : u ^ 2 ≤ u * M / 2 := by
-        have ha := mul_le_mul_of_nonneg_left hus hu0
-        have hb : u * (2 * u) = 2 * u ^ 2 := by ring
+        have ha := mul_le_mul_of_nonneg_left hus hu0; have hb : u * (2 * u) = 2 * u ^ 2 := by ring
         linarith only [ha, hb]
-      have hst_u2 :=
-        le_trans (mul_le_mul_of_nonneg_left (by linarith only [hus, hn] : 3 * M / 2 ≤ 2 * M + n - u) hu0) hst_u
-      have ha := mul_le_mul_of_nonneg_left hst_u2 (sq_nonneg M)
+      have ha := mul_le_mul_of_nonneg_left
+        (le_trans (mul_le_mul_of_nonneg_left (by linarith only [hus, hn] : 3 * M / 2 ≤ 2 * M + n - u) hu0) hst_u) hM20
       have hb := mul_le_mul (by linarith only [hu2] : u ^ 2 + A ^ 2 * m ≤ u * M / 2 + A ^ 2 * m) hden
-        (by positivity) (by positivity)
+        hden0 (add_nonneg (div_nonneg (mul_nonneg hu0 (le_of_lt hMgt0)) (by norm_num)) hAm0)
       have hc' : (u * M / 2 + A ^ 2 * m) * (2 * M ^ 2) = M ^ 2 * (2 * (u * M / 2 + A ^ 2 * m)) := by ring
-      have h2 := le_of_mul_le_mul_left (show M ^ 2 * (u * (3 * M / 2)) ≤ M ^ 2 * (2 * (u * M / 2 + A ^ 2 * m)) by
-        linarith only [le_trans ha (le_trans hLHS hb), hc']) (sq_pos_of_pos hMgt0)
+      have h2 : u * (3 * M / 2) ≤ 2 * (u * M / 2 + A ^ 2 * m) :=
+        le_of_mul_le_mul_left (by linarith only [le_trans ha (le_trans hLHS hb), hc']) hM2pos
       have h3 := mul_le_mul_of_nonneg_right h0 (by linarith only [hMpos] : 0 ≤ M / 2)
       linarith only [h2, h3, hAm_le, hMpos]
     · push Not at hus
-      have hMn2 := mul_le_mul_of_nonneg_left (by linarith only [h4n2, sq_nonneg n] : n ^ 2 ≤ M) (le_of_lt hMgt0)
+      have hMn2 := mul_le_mul_of_nonneg_left (by linarith only [h4n2, hn20] : n ^ 2 ≤ M) (le_of_lt hMgt0)
       have hgap : M ^ 2 ≤ M ^ 2 * (2 * M + n - u) - u * (M ^ 2 + M * n + n ^ 2) := by
         have hlin : M ^ 2 * (2 * M + n - u) - u * (M ^ 2 + M * n + n ^ 2) =
             2 * M ^ 3 + M ^ 2 * n - u * (2 * M ^ 2 + M * n + n ^ 2) := by ring
-        have hsub := mul_le_mul_of_nonneg_right huM (by positivity : 0 ≤ 2 * M ^ 2 + M * n + n ^ 2)
+        have hsub := mul_le_mul_of_nonneg_right huM
+          (add_nonneg (add_nonneg (mul_nonneg (by norm_num : (0 : ℝ) ≤ 2) hM20) hMn0) hn20)
         have hM2_le : (M - 1) * (2 * M ^ 2 + M * n + n ^ 2) =
             2 * M ^ 3 + M ^ 2 * n + M * n ^ 2 - 2 * M ^ 2 - M * n - n ^ 2 := by ring
-        have hMn0 : 0 ≤ M * n := by positivity
-        have hn20 : 0 ≤ n ^ 2 := sq_nonneg n; have hMsq : M * M = M ^ 2 := (sq M).symm
+        have hMsq : M * M = M ^ 2 := (sq M).symm
         linarith only [hlin, hsub, hMn0, hn20, hM2_le, hMn2, hMsq]
       have h1 := mul_le_mul_of_nonneg_left hgap hu0
-      have h2 := le_trans (mul_le_mul_of_nonneg_left hst_u (sq_nonneg M)) hLHS
+      have h2 := le_trans (mul_le_mul_of_nonneg_left hst_u hM20) hLHS
       have h3 : u * M ^ 2 ≤ A ^ 2 * m * (M ^ 2 + M * n + n ^ 2) := by
         have hr1 : u * (M ^ 2 * (2 * M + n - u) - u * (M ^ 2 + M * n + n ^ 2)) =
             M ^ 2 * (u * (2 * M + n - u)) - u ^ 2 * (M ^ 2 + M * n + n ^ 2) := by ring
         have hr2 : (u ^ 2 + A ^ 2 * m) * (M ^ 2 + M * n + n ^ 2) =
             u ^ 2 * (M ^ 2 + M * n + n ^ 2) + A ^ 2 * m * (M ^ 2 + M * n + n ^ 2) := by ring
         linarith only [h1, h2, hr1, hr2]
-      have ha := le_trans h3 (mul_le_mul_of_nonneg_left hden (by positivity))
+      have ha := le_trans h3 (mul_le_mul_of_nonneg_left hden hAm0)
       have hb : A ^ 2 * m * (2 * M ^ 2) = (2 * A ^ 2 * m) * M ^ 2 := by ring
-      have h5 := le_of_mul_le_mul_right (show u * M ^ 2 ≤ (2 * A ^ 2 * m) * M ^ 2 by
-        linarith only [ha, hb]) (sq_pos_of_pos hMgt0)
+      have h5 : u ≤ 2 * A ^ 2 * m := le_of_mul_le_mul_right (by linarith only [ha, hb]) hM2pos
       linarith only [h5, hus, hAm_le, hMpos]
 private theorem adhp09_cut_contra {M A m n K c s t : ℝ}
     (hA : A = 2 * n + 2) (hM : M = 8 * A ^ 2 * (m + 1) + 4 * n ^ 2 * (m + 1) + 20)
@@ -349,39 +348,39 @@ private theorem adhp09_cut_contra {M A m n K c s t : ℝ}
     (hs1 : M ≤ s) (hs2 : s ≤ M + n) (hst : s + t = n + 2 * M)
     (hCross : (M ^ 2 + A ^ 2 * K) * (s * t) ≤ (M ^ 2 + A ^ 2 * c) * (M ^ 2 + M * n + n ^ 2)) :
     False := by
-  have hApos : 2 ≤ A := by linarith
-  have hMpos : 20 ≤ M := by
-    have : 0 ≤ A ^ 2 * (m + 1) := by positivity
-    have : 0 ≤ n ^ 2 * (m + 1) := by positivity
-    linarith
-  have hst_lb : M ^ 2 + M * n ≤ s * t := (adhp09_prod_bounds hs1 hs2 hst).1
+  obtain ⟨hMpos, h4n2, h8Am1, _, _⟩ := adhp09_M_bounds hM hm
+  have hA20 := sq_nonneg A; have hn20 := sq_nonneg n
+  have hApos : 2 ≤ A := by linarith only [hA, hn]
+  have hA2_4 : (4 : ℝ) ≤ A ^ 2 := by
+    have h2 : (2 : ℝ) ^ 2 ≤ A ^ 2 := pow_le_pow_left₀ (by norm_num) hApos 2; linarith only [h2]
+  have hMgt0 : 0 < M := by linarith only [hMpos]
   have hLHS : (M ^ 2 + A ^ 2 * K) * (M ^ 2 + M * n) ≤
       (M ^ 2 + A ^ 2 * (K - 1)) * (M ^ 2 + M * n + n ^ 2) := by
-    have h1 := mul_le_mul_of_nonneg_left hst_lb (by positivity : 0 ≤ M ^ 2 + A ^ 2 * K)
-    have h2 := mul_le_mul_of_nonneg_right (show M ^ 2 + A ^ 2 * c ≤ M ^ 2 + A ^ 2 * (K - 1) by
-      nlinarith [sq_nonneg A]) (by positivity : 0 ≤ M ^ 2 + M * n + n ^ 2)
-    linarith
+    have h1 := mul_le_mul_of_nonneg_left (adhp09_prod_bounds hs1 hs2 hst).1
+      (add_nonneg (sq_nonneg M) (mul_nonneg hA20 hK0))
+    have hc' : M ^ 2 + A ^ 2 * c ≤ M ^ 2 + A ^ 2 * (K - 1) := by
+      have ha := mul_le_mul_of_nonneg_left (by linarith only [hcK] : c ≤ K - 1) hA20; linarith only [ha]
+    have h2 := mul_le_mul_of_nonneg_right hc'
+      (add_nonneg (add_nonneg (sq_nonneg M) (mul_nonneg (le_of_lt hMgt0) hn)) hn20)
+    linarith only [h1, h2, hCross]
   have hDiff : (M ^ 2 + A ^ 2 * K) * (M ^ 2 + M * n) -
       (M ^ 2 + A ^ 2 * (K - 1)) * (M ^ 2 + M * n + n ^ 2) =
       (A ^ 2 - n ^ 2) * M ^ 2 + A ^ 2 * M * n - A ^ 2 * (K - 1) * n ^ 2 := by ring
-  have hA2 : (3 / 4 : ℝ) * A ^ 2 ≤ A ^ 2 - n ^ 2 := by nlinarith
+  have hA2 : (3 / 4 : ℝ) * A ^ 2 ≤ A ^ 2 - n ^ 2 := by
+    have h4n : (2 * n) ^ 2 ≤ A ^ 2 := pow_le_pow_left₀ (mul_nonneg (by norm_num) hn) (by linarith only [hA]) 2
+    have hr : (2 * n) ^ 2 = 4 * n ^ 2 := by ring
+    linarith only [h4n, hr]
   have hKbd : 4 * (K - 1) ≤ M := by
-    have h1 : 8 * A ^ 2 * (m + 1) ≤ M := by nlinarith [mul_nonneg (sq_nonneg n) (by linarith : 0 ≤ m + 1)]
-    have h2 : 4 ≤ A ^ 2 := by nlinarith
-    nlinarith
-  have hn2 : n ^ 2 < 3 * M := by
-    have : 4 * n ^ 2 ≤ 4 * n ^ 2 * (m + 1) := by nlinarith [sq_nonneg n]
-    have : 0 ≤ 8 * A ^ 2 * (m + 1) := by positivity
-    linarith
+    have h32 := mul_le_mul_of_nonneg_right (by linarith only [hA2_4] : 32 ≤ 8 * A ^ 2) (add_nonneg hm zero_le_one)
+    linarith only [h8Am1, hKm, hm, h32]
+  have hn2 : n ^ 2 < 3 * M := by linarith only [h4n2, hn20]
   have hP1 : A ^ 2 * (K - 1) * n ^ 2 ≤ A ^ 2 * M * n ^ 2 / 4 := by
-    have := mul_le_mul_of_nonneg_right (by linarith : K - 1 ≤ M / 4) (by positivity : 0 ≤ A ^ 2 * n ^ 2); linarith
+    have := mul_le_mul_of_nonneg_right (by linarith only [hKbd] : K - 1 ≤ M / 4) (mul_nonneg hA20 hn20)
+    linarith only [this]
   have hP2 : A ^ 2 * M * n ^ 2 / 4 < (A ^ 2 - n ^ 2) * M ^ 2 := by
-    have h1 : A ^ 2 * M * n ^ 2 / 4 < A ^ 2 * M * (3 * M) / 4 := by
-      have : 0 < A ^ 2 * M := by positivity
-      nlinarith
-    have h2 := mul_le_mul_of_nonneg_right hA2 (sq_nonneg M); linarith
-  have hMn0 : 0 ≤ A ^ 2 * M * n := by positivity
-  linarith
+    have ha := mul_lt_mul_of_pos_left hn2 (mul_pos (lt_of_lt_of_le (by norm_num) hA2_4) hMgt0)
+    have h2 := mul_le_mul_of_nonneg_right hA2 (sq_nonneg M); linarith only [ha, h2]
+  linarith only [hLHS, hDiff, hP1, hP2, mul_nonneg (mul_nonneg hA20 (le_of_lt hMgt0)) hn]
 
 /-- **Flagship `ADHP '09` `SIMPLE MAX-CUT ≤_p Euclidean 2-Means` Reduction
 (`adhp09_simpleMaxCut_to_euclidean2Means_iff`):**
@@ -395,99 +394,97 @@ theorem adhp09_simpleMaxCut_to_euclidean2Means_iff {n : ℕ} (G : GJSGraph n) (K
   have hM_def : M = 8 * A ^ 2 * (m + 1) + 4 * n ^ 2 * (m + 1) + 20 := rfl; have hA_def : A = 2 * n + 2 := rfl
   have hMr_pos : (0 : ℝ) < (M : ℝ) := Nat.cast_pos.mpr (by omega)
   have hNr_pos : (0 : ℝ) < (N : ℝ) := Nat.cast_pos.mpr (by omega)
-  have hDen_pos : (0 : ℝ) < (M : ℝ) ^ 2 + (M : ℝ) * (n : ℝ) + (n : ℝ) ^ 2 := by positivity
+  have hDen_pos : (0 : ℝ) < (M : ℝ) ^ 2 + (M : ℝ) * (n : ℝ) + (n : ℝ) ^ 2 :=
+    add_pos_of_pos_of_nonneg (add_pos_of_pos_of_nonneg (sq_pos_of_pos hMr_pos)
+      (mul_nonneg (le_of_lt hMr_pos) (Nat.cast_nonneg n))) (sq_nonneg _)
   have hNcast : (N : ℝ) = (n : ℝ) + 2 * (M : ℝ) := by exact_mod_cast rfl
+  let pts := adhp09Points G; let cent := clusterCentroid pts
+  have hIv : ∀ (T : Finset (Fin N)) lo hi, lo ≤ hi → hi ≤ N →
+      (T.filter fun i => lo ≤ i.val ∧ i.val < hi).card ≤ hi - lo := fun T lo hi hlo hhi => by
+    have h := Finset.card_le_card (Finset.filter_subset_filter (fun i : Fin N => lo ≤ i.val ∧ i.val < hi)
+      (Finset.subset_univ T))
+    rwa [fin_card_interval N lo hi hlo hhi] at h
   constructor
   · rintro ⟨f, hf⟩
     let S : Finset (Fin N) := Finset.univ.filter fun i =>
       if hi : i.val < n then f ⟨i.val, hi⟩ = true else i.val < n + M
-    have hS_ne : S.Nonempty := ⟨⟨n, by omega⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, by
-      simp [show n < n + M by omega]⟩⟩
+    have hS_ne : S.Nonempty := ⟨⟨n, by omega⟩, Finset.mem_filter.mpr
+      ⟨Finset.mem_univ _, by simp [show n < n + M by omega]⟩⟩
     have hSc_ne : Sᶜ.Nonempty := ⟨⟨n + M, by omega⟩, Finset.mem_compl.mpr fun hm => by
-      have h := (Finset.mem_filter.mp hm).2; simp only [show ¬ (n + M < n) by omega, ↓reduceDIte] at h; omega⟩
-    refine ⟨clusterCentroid (adhp09Points G) S, clusterCentroid (adhp09Points G) Sᶜ, ?_⟩
-    have hle_p : ∑ i : Fin N, min (sqDist (adhp09Points G i) (clusterCentroid (adhp09Points G) S))
-          (sqDist (adhp09Points G i) (clusterCentroid (adhp09Points G) Sᶜ)) ≤
-        clusterCost (adhp09Points G) S (clusterCentroid (adhp09Points G) S) +
-          clusterCost (adhp09Points G) Sᶜ (clusterCentroid (adhp09Points G) Sᶜ) := by
+      have := (Finset.mem_filter.mp hm).2; simp only [show ¬ (n + M < n) by omega, ↓reduceDIte] at this; omega⟩
+    have hle_min : ∑ i : Fin N, min (sqDist (pts i) (cent S)) (sqDist (pts i) (cent Sᶜ)) ≤
+        clusterCost pts S (cent S) + clusterCost pts Sᶜ (cent Sᶜ) := by
       rw [← Finset.sum_add_sum_compl S]
       exact add_le_add (Finset.sum_le_sum fun _ _ => min_le_left _ _) (Finset.sum_le_sum fun _ _ => min_le_right _ _)
-    refine le_trans hle_p ?_
+    refine ⟨cent S, cent Sᶜ, le_trans hle_min ?_⟩
+    dsimp only [pts, cent]
     rw [two_cluster_zero_sum_cost_eq (adhp09Points G) (adhp09Points_sum_zero G) S hS_ne hSc_ne,
       adhp09Points_sqNorm_sum G, adhp09Points_subset_sqNorm G S]
     have ha_eq : (S.filter fun i => n ≤ i.val ∧ i.val < n + M).card = M := by
-      have heq : (S.filter fun i => n ≤ i.val ∧ i.val < n + M) =
-          Finset.univ.filter (fun i : Fin N => n ≤ i.val ∧ i.val < n + M) := by
+      rw [show (S.filter fun i => n ≤ i.val ∧ i.val < n + M) =
+          Finset.univ.filter (fun i : Fin N => n ≤ i.val ∧ i.val < n + M) from by
         ext i; simp only [S, Finset.mem_filter, Finset.mem_univ, true_and]
-        exact ⟨fun h => h.2, fun h => ⟨by simp [show ¬ (i.val < n) by omega, h.2], h⟩⟩
-      rw [heq, fin_card_interval N n (n + M) (by omega) (by omega)]; omega
-    have hb_eq : (S.filter fun i => n + M ≤ i.val).card = 0 := by
-      rw [Finset.card_eq_zero, Finset.eq_empty_iff_forall_notMem]; intro i hi
-      have h1 := (Finset.mem_filter.mp (Finset.mem_filter.mp hi).1).2; have h2 := (Finset.mem_filter.mp hi).2
-      simp only [show ¬ (i.val < n) by omega, ↓reduceDIte] at h1; omega
-    have hf_eq : (fun v : Fin n => decide ((⟨v.val, by omega⟩ : Fin N) ∈ S)) = f := by
-      funext v; dsimp only [S]; simp only [Finset.mem_filter, Finset.mem_univ, true_and, v.isLt, ↓reduceDIte]
-      cases f v <;> rfl
+        exact ⟨fun h => h.2, fun h => ⟨by simp [show ¬ (i.val < n) by omega, h.2], h⟩⟩,
+        fin_card_interval N n (n + M) (by omega) (by omega)]; omega
+    have hb_eq : (S.filter fun i => n + M ≤ i.val).card = 0 := Finset.card_eq_zero.mpr
+      (Finset.eq_empty_iff_forall_notMem.mpr fun i hi => by
+        have h1 := (Finset.mem_filter.mp (Finset.mem_filter.mp hi).1).2; have h2 := (Finset.mem_filter.mp hi).2
+        simp only [show ¬ (i.val < n) by omega, ↓reduceDIte] at h1; omega)
+    have hf_eq : (fun v : Fin n => decide ((⟨v.val, by omega⟩ : Fin N) ∈ S)) = f := funext fun v => by
+      simp only [S, Finset.mem_filter, Finset.mem_univ, true_and, v.isLt, ↓reduceDIte]; cases f v <;> rfl
     rw [ha_eq, hb_eq, hf_eq]; have hS_lo : M ≤ S.card := ha_eq ▸ Finset.card_le_card (Finset.filter_subset _ S)
     have hS_hi : S.card ≤ n + M := by
-      have hle := Finset.card_le_card (show S ⊆ Finset.univ.filter (fun i : Fin N => 0 ≤ i.val ∧ i.val < n + M) by
-        intro i hi; refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, Nat.zero_le _, ?_⟩
-        have h := (Finset.mem_filter.mp hi).2; by_cases hlt : i.val < n
-        · omega
-        · simp only [hlt, ↓reduceDIte] at h; exact h)
-      rw [fin_card_interval N 0 (n + M) (by omega) (by omega)] at hle; omega
-    have hst_nat : S.card + Sᶜ.card = N := by
-      have h := Finset.card_add_card_compl S; simp only [Fintype.card_fin] at h; exact h
-    have hst_ub : (S.card : ℝ) * (Sᶜ.card : ℝ) ≤ (M : ℝ) ^ 2 + (M : ℝ) * (n : ℝ) + (n : ℝ) ^ 2 :=
-      (adhp09_prod_bounds (by exact_mod_cast hS_lo) (by exact_mod_cast (show S.card ≤ M + n by omega))
-        (by exact_mod_cast hst_nat)).2
-    have hst_pos : (0 : ℝ) < (S.card : ℝ) * (Sᶜ.card : ℝ) :=
-      mul_pos (Nat.cast_pos.mpr (Finset.card_pos.mpr hS_ne)) (Nat.cast_pos.mpr (Finset.card_pos.mpr hSc_ne))
-    have hcut_r : (K : ℝ) ≤ (cutSize G f : ℝ) := by exact_mod_cast hf
+      have h := Finset.card_le_card (show S ⊆ S.filter (fun i => 0 ≤ i.val ∧ i.val < n + M) from fun i hi =>
+        Finset.mem_filter.mpr ⟨hi, Nat.zero_le _, by have := (Finset.mem_filter.mp hi).2; split_ifs at this <;> omega⟩)
+      exact (h.trans (hIv S 0 (n + M) (by omega) (by omega))).trans (by omega)
+    have hst_ub := (adhp09_prod_bounds (s := S.card) (t := Sᶜ.card) (M := M) (n := n)
+      (by exact_mod_cast hS_lo) (by exact_mod_cast (show S.card ≤ M + n by omega))
+      (by exact_mod_cast (by rw [Finset.card_add_card_compl S, Fintype.card_fin] : S.card + Sᶜ.card = N))).2
+    have hst_pos : (0 : ℝ) < (S.card : ℝ) * (Sᶜ.card : ℝ) := mul_pos
+      (Nat.cast_pos.mpr (Finset.card_pos.mpr hS_ne)) (Nat.cast_pos.mpr (Finset.card_pos.mpr hSc_ne))
     have hnum_ge : (M : ℝ) ^ 2 + (A : ℝ) ^ 2 * (K : ℝ) ≤
         ((M : ℝ) - (0 : ℝ)) ^ 2 + (A : ℝ) ^ 2 * (cutSize G f : ℝ) := by
-      rw [sub_zero]; exact add_le_add le_rfl (mul_le_mul_of_nonneg_left hcut_r (sq_nonneg _))
-    have hdiv_ge := div_le_div_of_nonneg_left (le_of_lt hNr_pos) hst_pos hst_ub
-    have hprod_ge := le_trans (mul_le_mul_of_nonneg_right hdiv_ge (by positivity))
+      rw [sub_zero]; exact add_le_add le_rfl (mul_le_mul_of_nonneg_left (by exact_mod_cast hf) (sq_nonneg _))
+    have hprod_ge := le_trans (mul_le_mul_of_nonneg_right (div_le_div_of_nonneg_left (le_of_lt hNr_pos) hst_pos hst_ub)
+      (add_nonneg (sq_nonneg _) (mul_nonneg (sq_nonneg _) (Nat.cast_nonneg K))))
       (mul_le_mul_of_nonneg_left hnum_ge (div_nonneg (le_of_lt hNr_pos) (le_of_lt hst_pos)))
     unfold adhp09Threshold; dsimp only; rw [← hNcast]; simp only [Nat.cast_zero]; exact sub_le_sub_left hprod_ge _
   · rintro ⟨c₀, c₁, hcost⟩
-    let S : Finset (Fin N) := Finset.univ.filter fun i =>
-      sqDist (adhp09Points G i) c₀ ≤ sqDist (adhp09Points G i) c₁
+    let S : Finset (Fin N) := Finset.univ.filter fun i => sqDist (pts i) c₀ ≤ sqDist (pts i) c₁
     have hcent_le : ∀ (T : Finset (Fin N)) (c : Vec (m + 1)),
-        clusterCost (adhp09Points G) T (clusterCentroid (adhp09Points G) T) ≤ clusterCost (adhp09Points G) T c := by
-      intro T c; rcases T.eq_empty_or_nonempty with rfl | hne
-      · simp [clusterCost]
-      · exact centroid_minimizes_clusterCost (adhp09Points G) T hne c
-    have hcost_ge : clusterCost (adhp09Points G) S (clusterCentroid (adhp09Points G) S) +
-        clusterCost (adhp09Points G) Sᶜ (clusterCentroid (adhp09Points G) Sᶜ) ≤ adhp09Threshold G K := by
+        clusterCost pts T (cent T) ≤ clusterCost pts T c :=
+      fun T c => T.eq_empty_or_nonempty.elim (fun h => by subst h; simp [clusterCost])
+        (fun h => centroid_minimizes_clusterCost pts T h c)
+    have hcost_ge : clusterCost pts S (cent S) + clusterCost pts Sᶜ (cent Sᶜ) ≤ adhp09Threshold G K := by
       have h1 := hcent_le S c₀; have h2 := hcent_le Sᶜ c₁
-      have h3 : clusterCost (adhp09Points G) S c₀ + clusterCost (adhp09Points G) Sᶜ c₁ =
-          ∑ i : Fin N, min (sqDist (adhp09Points G i) c₀) (sqDist (adhp09Points G i) c₁) := by
+      have h3 : clusterCost pts S c₀ + clusterCost pts Sᶜ c₁ =
+          ∑ i : Fin N, min (sqDist (pts i) c₀) (sqDist (pts i) c₁) := by
         rw [← Finset.sum_add_sum_compl S]
         refine congrArg₂ (· + ·) (Finset.sum_congr rfl fun i hi => (min_eq_left (Finset.mem_filter.mp hi).2).symm)
           (Finset.sum_congr rfl fun i hi => ?_)
         have hnot := Finset.mem_compl.mp hi; rw [Finset.mem_filter] at hnot; push Not at hnot
         exact (min_eq_right (le_of_lt (hnot (Finset.mem_univ i)))).symm
       linarith
+    let Den : ℝ := (M : ℝ) ^ 2 + (M : ℝ) * (n : ℝ) + (n : ℝ) ^ 2
     have hnot_deg : ∀ T : Finset (Fin N), T = ∅ →
-        clusterCost (adhp09Points G) T (clusterCentroid (adhp09Points G) T) +
-          clusterCost (adhp09Points G) Tᶜ (clusterCentroid (adhp09Points G) Tᶜ) > adhp09Threshold G K := by
+        clusterCost pts T (cent T) + clusterCost pts Tᶜ (cent Tᶜ) > adhp09Threshold G K := by
       intro T hTe
-      have hcent0 : clusterCentroid (adhp09Points G) Finset.univ = fun _ => 0 := by
-        funext r; unfold clusterCentroid; rw [adhp09Points_sum_zero G r, zero_div]
-      have htot : clusterCost (adhp09Points G) Finset.univ (fun _ => 0) = 2 * (M : ℝ) + 2 * (m : ℝ) * (A : ℝ) ^ 2 := by
-        rw [← adhp09Points_sqNorm_sum G]; unfold clusterCost sqDist sqNorm
+      have hcent0 : cent Finset.univ = fun _ => 0 :=
+        funext fun r => by unfold cent clusterCentroid pts; rw [adhp09Points_sum_zero G r, zero_div]
+      have htot : clusterCost pts Finset.univ (fun _ => 0) = 2 * (M : ℝ) + 2 * (m : ℝ) * (A : ℝ) ^ 2 := by
+        dsimp only [pts]; rw [← adhp09Points_sqNorm_sum G]
         exact Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => by ring
       rw [hTe, Finset.compl_empty, hcent0, htot]
-      have h0 : clusterCost (adhp09Points G) ∅ (clusterCentroid (adhp09Points G) ∅) = 0 := by unfold clusterCost; simp
+      have h0 : clusterCost pts ∅ (cent ∅) = 0 := by unfold clusterCost; simp
       unfold adhp09Threshold
-      have hpos : 0 < (((n : ℝ) + 2 * (M : ℝ)) / ((M : ℝ) ^ 2 + (M : ℝ) * (n : ℝ) + (n : ℝ) ^ 2)) *
-          ((M : ℝ) ^ 2 + (A : ℝ) ^ 2 * (K : ℝ)) := by positivity
+      have hpos : 0 < (((n : ℝ) + 2 * (M : ℝ)) / Den) * ((M : ℝ) ^ 2 + (A : ℝ) ^ 2 * (K : ℝ)) :=
+        mul_pos (div_pos (add_pos_of_nonneg_of_pos (Nat.cast_nonneg n) (mul_pos (by norm_num) hMr_pos)) hDen_pos)
+          (add_pos_of_pos_of_nonneg (sq_pos_of_pos hMr_pos) (mul_nonneg (sq_nonneg _) (Nat.cast_nonneg K)))
       linarith
     have hS_ne : S.Nonempty := Finset.nonempty_iff_ne_empty.mpr fun h => by linarith [hnot_deg S h]
     have hSc_ne : Sᶜ.Nonempty := Finset.nonempty_iff_ne_empty.mpr fun h => by
       have hbad := hnot_deg Sᶜ h; rw [compl_compl] at hbad; linarith
+    dsimp only [pts, cent] at hcost_ge
     rw [two_cluster_zero_sum_cost_eq (adhp09Points G) (adhp09Points_sum_zero G) S hS_ne hSc_ne,
       adhp09Points_sqNorm_sum G, adhp09Points_subset_sqNorm G S] at hcost_ge
     set a := (S.filter fun i => n ≤ i.val ∧ i.val < n + M).card; set b := (S.filter fun i => n + M ≤ i.val).card
@@ -496,50 +493,35 @@ theorem adhp09_simpleMaxCut_to_euclidean2Means_iff {n : ℕ} (G : GJSGraph n) (K
     have hst_pos : (0 : ℝ) < (S.card : ℝ) * (Sᶜ.card : ℝ) :=
       mul_pos (Nat.cast_pos.mpr (Finset.card_pos.mpr hS_ne)) (Nat.cast_pos.mpr (Finset.card_pos.mpr hSc_ne))
     have hCross : ((M : ℝ) ^ 2 + (A : ℝ) ^ 2 * (K : ℝ)) * ((S.card : ℝ) * (Sᶜ.card : ℝ)) ≤
-        (((a : ℝ) - (b : ℝ)) ^ 2 + (A : ℝ) ^ 2 * (cutSize G f : ℝ)) *
-          ((M : ℝ) ^ 2 + (M : ℝ) * (n : ℝ) + (n : ℝ) ^ 2) := by
-      have hrat : ((M : ℝ) ^ 2 + (A : ℝ) ^ 2 * (K : ℝ)) / ((M : ℝ) ^ 2 + (M : ℝ) * (n : ℝ) + (n : ℝ) ^ 2) ≤
+        (((a : ℝ) - (b : ℝ)) ^ 2 + (A : ℝ) ^ 2 * (cutSize G f : ℝ)) * Den := by
+      have hrat : ((M : ℝ) ^ 2 + (A : ℝ) ^ 2 * (K : ℝ)) / Den ≤
           (((a : ℝ) - (b : ℝ)) ^ 2 + (A : ℝ) ^ 2 * (cutSize G f : ℝ)) / ((S.card : ℝ) * (Sᶜ.card : ℝ)) := by
-        apply le_of_mul_le_mul_left _ hNr_pos
-        simpa only [mul_div_assoc', div_mul_eq_mul_div] using (show ((N : ℝ) / ((M : ℝ) ^ 2 + (M : ℝ) * (n : ℝ) +
-            (n : ℝ) ^ 2)) * ((M : ℝ) ^ 2 + (A : ℝ) ^ 2 * (K : ℝ)) ≤ ((N : ℝ) / ((S.card : ℝ) * (Sᶜ.card : ℝ))) *
-            (((a : ℝ) - (b : ℝ)) ^ 2 + (A : ℝ) ^ 2 * (cutSize G f : ℝ)) by linarith)
+        refine le_of_mul_le_mul_left ?_ hNr_pos
+        rw [mul_div_assoc', mul_div_assoc', ← div_mul_eq_mul_div, ← div_mul_eq_mul_div]; linarith
       linarith [(div_le_div_iff₀ hDen_pos hst_pos).mp hrat]
-    have ha_le : a ≤ M := by
-      have h := Finset.card_le_card (Finset.filter_subset_filter
-        (fun i : Fin N => n ≤ i.val ∧ i.val < n + M) (Finset.subset_univ S))
-      rw [fin_card_interval N n (n + M) (by omega) (by omega)] at h; omega
+    have ha_le : a ≤ M := (hIv S n (n + M) (by omega) (by omega)).trans (by omega)
     have hb_le : b ≤ M := by
       have h := Finset.card_le_card (show S.filter (fun i => n + M ≤ i.val) ⊆
-          Finset.univ.filter (fun i : Fin N => n + M ≤ i.val ∧ i.val < n + 2 * M) from
-        fun i hi => Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hi).2, i.isLt⟩)
-      rw [fin_card_interval N (n + M) (n + 2 * M) (by omega) (le_refl _)] at h; omega
+          S.filter (fun i => n + M ≤ i.val ∧ i.val < n + 2 * M) from
+        fun i hi => Finset.mem_filter.mpr ⟨(Finset.mem_filter.mp hi).1, (Finset.mem_filter.mp hi).2, i.isLt⟩)
+      exact (h.trans (hIv S (n + M) (n + 2 * M) (by omega) (le_refl _))).trans (by omega)
     have hS_decomp : a + b ≤ S.card ∧ S.card ≤ a + b + n := by
-      let S_v := S.filter fun i => i.val < n; let S_p := S.filter fun i => n ≤ i.val ∧ i.val < n + M
-      let S_m := S.filter fun i => n + M ≤ i.val
+      let S_p := S.filter fun i => n ≤ i.val ∧ i.val < n + M; let S_m := S.filter fun i => n + M ≤ i.val
       have hd1 : Disjoint S_p S_m := Finset.disjoint_left.mpr fun i h1 h2 => by
         have := (Finset.mem_filter.mp h1).2; have := (Finset.mem_filter.mp h2).2; omega
-      have hd2 : Disjoint (S_p ∪ S_m) S_v := Finset.disjoint_left.mpr fun i h1 h2 => by
-        have hv := (Finset.mem_filter.mp h2).2
-        rcases Finset.mem_union.mp h1 with hp | hm <;> [ (have := (Finset.mem_filter.mp hp).2; omega) ;
-          (have := (Finset.mem_filter.mp hm).2; omega) ]
-      have hu : (S_p ∪ S_m) ∪ S_v = S := by
-        ext i; simp only [S_p, S_m, S_v, Finset.mem_union, Finset.mem_filter]
-        refine ⟨by rintro ((h | h) | h) <;> exact h.1, fun hi => ?_⟩
+      have hlo : a + b ≤ S.card := (Finset.card_union_of_disjoint hd1).symm.trans_le
+        (Finset.card_le_card (Finset.union_subset (Finset.filter_subset _ S) (Finset.filter_subset _ S)))
+      let S_v := Finset.univ.filter fun i : Fin N => 0 ≤ i.val ∧ i.val < n
+      have hsub : S ⊆ (S_p ∪ S_m) ∪ S_v := fun i hi => by
         by_cases h1 : i.val < n
-        · exact Or.inr ⟨hi, h1⟩
+        · exact Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨Finset.mem_univ _, Nat.zero_le _, h1⟩)
         · by_cases h2 : i.val < n + M <;>
-          [ exact Or.inl (Or.inl ⟨hi, by omega⟩) ; exact Or.inl (Or.inr ⟨hi, by omega⟩) ]
-      have hc := congrArg Finset.card hu
-      rw [Finset.card_union_of_disjoint hd2, Finset.card_union_of_disjoint hd1] at hc
-      change a + b + S_v.card = S.card at hc
-      have hSv_le : S_v.card ≤ n := by
-        have h := Finset.card_le_card (show S_v ⊆ Finset.univ.filter (fun i : Fin N => 0 ≤ i.val ∧ i.val < n) from
-          fun i hi => Finset.mem_filter.mpr ⟨Finset.mem_univ _, Nat.zero_le _, (Finset.mem_filter.mp hi).2⟩)
-        rw [fin_card_interval N 0 n (by omega) (by omega)] at h; omega
-      omega
-    have hst_nat : S.card + Sᶜ.card = N := by
-      have h := Finset.card_add_card_compl S; simp only [Fintype.card_fin] at h; exact h
+            [exact Finset.mem_union_left _ (Finset.mem_union_left _ (Finset.mem_filter.mpr ⟨hi, by omega⟩));
+             exact Finset.mem_union_left _ (Finset.mem_union_right _ (Finset.mem_filter.mpr ⟨hi, by omega⟩))]
+      have hle := Finset.card_le_card hsub |>.trans (Finset.card_union_le _ _)
+      rw [Finset.card_union_of_disjoint hd1, fin_card_interval N 0 n (by omega) (by omega)] at hle
+      exact ⟨hlo, hle⟩
+    have hst_nat : S.card + Sᶜ.card = N := by simp [Finset.card_add_card_compl S]
     have hcut_r : (cutSize G f : ℝ) ≤ (m : ℝ) := by exact_mod_cast (List.length_filter_le _ _ : cutSize G f ≤ m)
     have hA_r : (A : ℝ) = 2 * (n : ℝ) + 2 := by exact_mod_cast hA_def
     have hM_r : (M : ℝ) = 8 * (A : ℝ) ^ 2 * ((m : ℝ) + 1) + 4 * (n : ℝ) ^ 2 * ((m : ℝ) + 1) + 20 := by
@@ -549,15 +531,13 @@ theorem adhp09_simpleMaxCut_to_euclidean2Means_iff {n : ℕ} (G : GJSGraph n) (K
       by_contra hMis; let u : ℕ := if b ≤ a then a - b else b - a
       have hu_le : u ≤ M - 1 := by dsimp only [u]; split_ifs <;> omega
       have hu_sq : ((a : ℝ) - (b : ℝ)) ^ 2 = (u : ℝ) ^ 2 := by
-        dsimp only [u]; split_ifs with hba
-        · rw [Nat.cast_sub hba]
-        · rw [Nat.cast_sub (by omega : a ≤ b)]; ring
+        dsimp only [u]; split_ifs with hba <;> [rw [Nat.cast_sub hba]; (rw [Nat.cast_sub (by omega : a ≤ b)]; ring)]
       rw [hu_sq] at hCross
       have hu_r : (u : ℝ) ≤ (M : ℝ) - 1 := by
         have h1 : ((u + 1 : ℕ) : ℝ) ≤ (M : ℝ) := Nat.cast_le.mpr (by omega); push_cast at h1; linarith
+      have huS : u ≤ S.card ∧ u ≤ Sᶜ.card := by dsimp [u]; split_ifs <;> omega
       exact adhp09_misalign_contra hA_r hM_r hn_r hm_r (Nat.cast_nonneg K) hcut_r (Nat.cast_nonneg u) hu_r
-        (by exact_mod_cast (show u ≤ S.card by dsimp [u]; split_ifs <;> omega))
-        (by exact_mod_cast (show u ≤ Sᶜ.card by dsimp [u]; split_ifs <;> omega))
+        (by exact_mod_cast huS.1) (by exact_mod_cast huS.2)
         (by exact_mod_cast Finset.card_pos.mpr hS_ne) (by exact_mod_cast Finset.card_pos.mpr hSc_ne)
         (by exact_mod_cast (show S.card + Sᶜ.card = 2 * M + n by omega)) hCross
     refine ⟨f, ?_⟩; by_contra hlt
@@ -599,16 +579,17 @@ theorem adhp09_threeSAT_to_euclidean2Means_iff {n : ℕ} (φ : GJS3SAT n) :
         rw [List.flatMap_cons, List.length_append, hc x List.mem_cons_self,
           ih (fun y hy => hc y (List.mem_cons_of_mem _ hy)), List.length_cons]; ring
     rw [hord_eq]; unfold max2SATCutEdges; rw [List.length_append]
+    let b := max2SATCutBlock ψ
     have h1 : ((List.finRange (n + φ.length + 1)).flatMap (cutBicliqueEdges ψ)).length =
-        (n + φ.length + 1) * (max2SATCutBlock ψ) ^ 2 := by
-      rw [hflat _ _ ((max2SATCutBlock ψ) ^ 2) (fun idx _ => by
+        (n + φ.length + 1) * b ^ 2 := by
+      rw [hflat _ _ (b ^ 2) (fun idx _ => by
         unfold cutBicliqueEdges
-        rw [hflat _ _ (max2SATCutBlock ψ) (fun _ _ => by simp), List.length_finRange]; ring),
+        rw [hflat _ _ b (fun _ _ => by simp [b]), List.length_finRange]; ring),
         List.length_finRange]
     have h2 : ((List.finRange ψ.length).flatMap (cutClauseEdges ψ)).length = 5 * ψ.length := by
       rw [hflat _ _ 5 (fun _ _ => rfl), List.length_finRange]; ring
     have hψ_len : ψ.length = 10 * φ.length := threeSATToMax2SAT_length φ
-    dsimp only [K]; unfold max2SATToCutTarget; rw [h1, h2]; omega
+    dsimp only [K]; unfold max2SATToCutTarget; dsimp only [b] at h1; rw [h1, h2]; omega
   exact (threeSATToMax2SAT_iff φ).trans
     ((max2SATToSimpleMaxCut_iff ψ (7 * φ.length)).trans
       (adhp09_simpleMaxCut_to_euclidean2Means_iff G K hK_le))
@@ -715,18 +696,15 @@ private theorem planar_list_centroid_props (C : List (RatCode × RatCode)) (hC :
       Rat.cast_pow, Rat.cast_pow, Rat.cast_natCast]
     dsimp only [sx, sy]; field_simp [hne]; ring
   · intro c; rw [planar_list_sse_expand C μ, planar_list_sse_expand C c, hμ0, hμ1]
-    have hnn : 0 ≤ (C.length : ℝ) *
-        ((c 0 - sx / (C.length : ℝ)) ^ 2 + (c 1 - sy / (C.length : ℝ)) ^ 2) := by positivity
-    have hdiff :
-        ((((C.map fun p => p.1.val ^ 2 + p.2.val ^ 2).sum : ℚ) : ℝ) -
-          2 * c 0 * sx - 2 * c 1 * sy + (C.length : ℝ) * (c 0 ^ 2 + c 1 ^ 2)) -
-        ((((C.map fun p => p.1.val ^ 2 + p.2.val ^ 2).sum : ℚ) : ℝ) -
-          2 * (sx / (C.length : ℝ)) * sx - 2 * (sy / (C.length : ℝ)) * sy +
-          (C.length : ℝ) * ((sx / (C.length : ℝ)) ^ 2 + (sy / (C.length : ℝ)) ^ 2)) =
-        (C.length : ℝ) *
-          ((c 0 - sx / (C.length : ℝ)) ^ 2 + (c 1 - sy / (C.length : ℝ)) ^ 2) := by
-      field_simp [hne]; ring
-    dsimp only [sx, sy] at hdiff hnn ⊢; linarith
+    let N : ℝ := C.length; let mx := sx / N; let my := sy / N
+    let S2 : ℝ := ((C.map fun p => p.1.val ^ 2 + p.2.val ^ 2).sum : ℚ)
+    have hnn : 0 ≤ N * ((c 0 - mx) ^ 2 + (c 1 - my) ^ 2) :=
+      mul_nonneg (Nat.cast_nonneg _) (add_nonneg (sq_nonneg _) (sq_nonneg _))
+    have hdiff : (S2 - 2 * c 0 * sx - 2 * c 1 * sy + N * (c 0 ^ 2 + c 1 ^ 2)) -
+        (S2 - 2 * mx * sx - 2 * my * sy + N * (mx ^ 2 + my ^ 2)) =
+        N * ((c 0 - mx) ^ 2 + (c 1 - my) ^ 2) := by
+      dsimp only [N, mx, my]; field_simp [hne]; ring
+    dsimp only [N, S2, sx, sy] at hdiff hnn ⊢; linarith
 private theorem list_sum_partition_range {α : Type*} (L : List (α × ℕ)) (f : (α × ℕ) → ℝ) :
     ∀ k : ℕ, (∀ p ∈ L, p.2 < k) →
       ((List.range k).map fun j => ((L.filter fun p => p.2 == j).map f).sum).sum =
@@ -781,33 +759,29 @@ theorem planarKMeans_np_cert_iff (i : PlanarKMeansInstance) :
     unfold checkPlanarKMeansCert; simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq]
     refine ⟨⟨⟨⟨hwf.1, ⟨hwf.2.1, hwf.2.2⟩⟩, List.length_map ..⟩, fun a ha => by
       rcases List.mem_map.mp ha with ⟨p, _, rfl⟩; exact (bestJ p).isLt⟩, ?_⟩
-    have hzip_eq : i.1.zip assign = i.1.map fun p => (p, (bestJ p).val) := by
-      dsimp only [assign]; generalize i.1 = L; induction L with | nil => rfl | cons x xs ih => simp [ih]
-    have hzip_lt : ∀ pa ∈ i.1.zip assign, pa.2 < i.2.1 := fun pa hpa => by
+    let Z := i.1.zip assign
+    have hzip_eq : Z = i.1.map fun p => (p, (bestJ p).val) := by
+      dsimp only [Z, assign]; generalize i.1 = L; induction L with | nil => rfl | cons x xs ih => simp [ih]
+    have hzip_lt : ∀ pa ∈ Z, pa.2 < i.2.1 := fun pa hpa => by
       rw [hzip_eq] at hpa; rcases List.mem_map.mp hpa with ⟨p, _, rfl⟩; exact (bestJ p).isLt
-    have hml : ∀ (L : List ℕ) (f g : ℕ → ℝ), (∀ x ∈ L, f x ≤ g x) → (L.map f).sum ≤ (L.map g).sum := by
-      intro L f g hfg; induction L with
-      | nil => simp
-      | cons x xs ih => exact add_le_add (hfg x List.mem_cons_self) (ih fun y hy => hfg y (List.mem_cons_of_mem _ hy))
+    have hsum_le : ((List.range i.2.1).map fun j => ((planarClusterCostQ i.1 assign j : ℚ) : ℝ)).sum ≤
+        ((List.range i.2.1).map fun j => ((Z.filter fun pa => pa.2 == j).map fun pa =>
+          if h : pa.2 < i.2.1 then dist (planarPoint pa.1) (c ⟨pa.2, h⟩) ^ 2 else 0).sum).sum := by
+      refine List.sum_le_sum fun j hj => ?_
+      have hjlt := List.mem_range.mp hj; rw [planarClusterCostQ_map_eq i.1 assign i.2.1 j hjlt c]
+      unfold planarClusterCostQ; set C := (Z.filter fun pa => pa.2 == j).map Prod.fst
+      by_cases hC0 : C.length = 0
+      · simp [List.eq_nil_of_length_eq_zero hC0]
+      · simp only [hC0, ↓reduceIte]; have hp := planar_list_centroid_props C hC0
+        rw [← hp.1]; exact hp.2 (c ⟨j, hjlt⟩)
+    rw [list_sum_partition_range Z _ i.2.1 hzip_lt] at hsum_le
+    have hzip_sum : (Z.map fun pa =>
+          if h : pa.2 < i.2.1 then dist (planarPoint pa.1) (c ⟨pa.2, h⟩) ^ 2 else 0).sum =
+        (i.1.map fun p => ⨅ l, dist (planarPoint p) (c l) ^ 2).sum := by
+      rw [hzip_eq, List.map_map]; congr 1; refine List.map_congr_left fun p _ => ?_
+      simp only [Function.comp, (bestJ p).isLt, ↓reduceDIte]; exact Classical.choose_spec (hex p)
     have hQ_le : ((((List.range i.2.1).map (planarClusterCostQ i.1 assign)).sum : ℚ) : ℝ) ≤ (i.2.2.val : ℝ) := by
       rw [list_rat_sum_cast, List.map_map]
-      have hsum_le : ((List.range i.2.1).map fun j => ((planarClusterCostQ i.1 assign j : ℚ) : ℝ)).sum ≤
-          ((List.range i.2.1).map fun j => (((i.1.zip assign).filter fun pa => pa.2 == j).map fun pa =>
-            if h : pa.2 < i.2.1 then dist (planarPoint pa.1) (c ⟨pa.2, h⟩) ^ 2 else 0).sum).sum := by
-        refine hml (List.range i.2.1) _ _ fun j hj => ?_
-        have hjlt := List.mem_range.mp hj; rw [planarClusterCostQ_map_eq i.1 assign i.2.1 j hjlt c]
-        unfold planarClusterCostQ; set C := ((i.1.zip assign).filter fun pa => pa.2 == j).map Prod.fst
-        by_cases hC0 : C.length = 0
-        · simp [List.eq_nil_of_length_eq_zero hC0]
-        · simp only [hC0, ↓reduceIte]; have hp := planar_list_centroid_props C hC0
-          rw [← hp.1]; exact hp.2 (c ⟨j, hjlt⟩)
-      rw [list_sum_partition_range (i.1.zip assign) _ i.2.1 hzip_lt] at hsum_le
-      have hzip_sum : ((i.1.zip assign).map fun pa =>
-            if h : pa.2 < i.2.1 then dist (planarPoint pa.1) (c ⟨pa.2, h⟩) ^ 2 else 0).sum =
-          (i.1.map fun p => ⨅ l, dist (planarPoint p) (c l) ^ 2).sum := by
-        rw [hzip_eq, List.map_map]; congr 1; refine List.map_congr_left fun p _ => ?_
-        dsimp only [Function.comp]; simp only [(bestJ p).isLt, ↓reduceDIte, Fin.eta]
-        exact Classical.choose_spec (hex p)
       change ((List.range i.2.1).map fun j => ((planarClusterCostQ i.1 assign j : ℚ) : ℝ)).sum ≤ (i.2.2.val : ℝ)
       linarith
     exact_mod_cast hQ_le
@@ -821,37 +795,34 @@ theorem planarKMeans_np_cert_iff (i : PlanarKMeansInstance) :
       else !₂[(((C.map fun p => p.1.val).sum : ℚ) : ℝ) / (C.length : ℝ),
               (((C.map fun p => p.2.val).sum : ℚ) : ℝ) / (C.length : ℝ)]
     refine ⟨c, ?_⟩
-    have hzip_lt : ∀ pa ∈ i.1.zip assign, pa.2 < i.2.1 := fun pa hpa => hlt_k pa.2 (List.of_mem_zip hpa).2
     have hgo : ∀ (ps : List (RatCode × RatCode)) (as : List ℕ), as.length = ps.length → (∀ a ∈ as, a < i.2.1) →
         (ps.map fun p => ⨅ j, dist (planarPoint p) (c j) ^ 2).sum ≤
         ((ps.zip as).map fun pa => if h : pa.2 < i.2.1 then dist (planarPoint pa.1) (c ⟨pa.2, h⟩) ^ 2 else 0).sum := by
       intro ps; induction ps with
       | nil => intro as hl _; cases as <;> simp at hl ⊢
       | cons p ps ih =>
-        intro as hl ha; cases as with
-        | nil => simp at hl
-        | cons a as =>
-          simp only [List.length_cons, Nat.succ.injEq] at hl; have ha0 := ha a List.mem_cons_self
-          simp only [List.zip_cons_cons, List.map_cons, List.sum_cons, ha0, ↓reduceDIte]
-          exact add_le_add (ciInf_le (Set.finite_range fun j => dist (planarPoint p) (c j) ^ 2).bddBelow ⟨a, ha0⟩)
-            (ih as hl fun b hb => ha b (List.mem_cons_of_mem _ hb))
-    have hinf_le := hgo i.1 assign hlen hlt_k
-    rw [← list_sum_partition_range (i.1.zip assign) _ i.2.1 hzip_lt] at hinf_le
-    have hpart_eq : ((List.range i.2.1).map fun j => (((i.1.zip assign).filter fun pa => pa.2 == j).map fun pa =>
+        intro as hl ha; rcases as with _ | ⟨a, as⟩; · simp at hl
+        simp only [List.length_cons, Nat.succ.injEq] at hl; have ha0 := ha a List.mem_cons_self
+        simp only [List.zip_cons_cons, List.map_cons, List.sum_cons, ha0, ↓reduceDIte]
+        exact add_le_add (ciInf_le (Set.finite_range fun j => dist (planarPoint p) (c j) ^ 2).bddBelow ⟨a, ha0⟩)
+          (ih as hl fun b hb => ha b (List.mem_cons_of_mem _ hb))
+    have hinf_le := hgo i.1 assign hlen hlt_k; let Z := i.1.zip assign
+    rw [← list_sum_partition_range Z _ i.2.1 fun pa hpa => hlt_k pa.2 (List.of_mem_zip hpa).2] at hinf_le
+    have hpart_eq : ((List.range i.2.1).map fun j => ((Z.filter fun pa => pa.2 == j).map fun pa =>
             if h : pa.2 < i.2.1 then dist (planarPoint pa.1) (c ⟨pa.2, h⟩) ^ 2 else 0).sum).sum =
         ((((List.range i.2.1).map (planarClusterCostQ i.1 assign)).sum : ℚ) : ℝ) := by
       rw [list_rat_sum_cast, List.map_map]; congr 1; refine List.map_congr_left fun j hj => ?_
       have hjlt := List.mem_range.mp hj; rw [planarClusterCostQ_map_eq i.1 assign i.2.1 j hjlt c]
       dsimp only [Function.comp]; unfold planarClusterCostQ
-      set C := ((i.1.zip assign).filter fun pa => pa.2 == j).map Prod.fst
+      set C := (Z.filter fun pa => pa.2 == j).map Prod.fst
       by_cases hC0 : C.length = 0
       · simp [List.eq_nil_of_length_eq_zero hC0]
       · simp only [hC0, ↓reduceIte]
         have hc_eq : c ⟨j, hjlt⟩ = !₂[(((C.map fun p => p.1.val).sum : ℚ) : ℝ) / (C.length : ℝ),
             (((C.map fun p => p.2.val).sum : ℚ) : ℝ) / (C.length : ℝ)] := by
-          change (if C.length = 0 then !₂[0, 0] else !₂[(((C.map fun p => p.1.val).sum : ℚ) : ℝ) / (C.length : ℝ),
-            (((C.map fun p => p.2.val).sum : ℚ) : ℝ) / (C.length : ℝ)]) = _
-          simp only [hC0, ↓reduceIte]
+          dsimp only [c]; split_ifs with h0
+          · exact absurd h0 hC0
+          · rfl
         rw [hc_eq]; exact (planar_list_centroid_props C hC0).1
     have hR_real : ((((List.range i.2.1).map (planarClusterCostQ i.1 assign)).sum : ℚ) : ℝ) ≤ (i.2.2.val : ℝ) := by
       exact_mod_cast hle_R
@@ -930,18 +901,19 @@ private theorem even_cycle_matching_parity {k : ℕ} (hk : 3 ≤ k)
     · rw [Nat.mod_eq_of_lt (by omega)] at h; exact Or.inl h.symm
   have hFwd : ∀ m : ℕ, (hm1 : 1 ≤ m) → (hm2 : m + 1 < 2 * k) →
       (partner ⟨m - 1, by omega⟩).val ≠ m → partner ⟨m, by omega⟩ = ⟨m + 1, hm2⟩ := by
-    intro m hm1 hm2 hne
-    rcases hAdj ⟨m, by omega⟩ with hf | hb
-    · rcases hStep _ _ hf with h | ⟨h1, _⟩
-      · exact Fin.ext (by dsimp only at h ⊢; omega)
-      · dsimp only at h1; omega
-    · exfalso
-      have hp : partner ⟨m, by omega⟩ = ⟨m - 1, by omega⟩ := by
-        rcases hStep _ _ hb with h | ⟨_, h2⟩
-        · exact Fin.ext (by dsimp only at h ⊢; omega)
-        · dsimp only at h2; omega
-      have hc := congrArg (fun x => (partner x).val) hp
-      rw [hInv] at hc; exact hne hc.symm
+    intro m hm1 hm2 hne; rcases hAdj ⟨m, by omega⟩ with hf | hb
+    · rcases hStep _ _ hf with h | ⟨h1, _⟩ <;> [exact Fin.ext (by dsimp at h ⊢; omega); (dsimp at h1; omega)]
+    · have hp : partner ⟨m, by omega⟩ = ⟨m - 1, by omega⟩ := by
+        rcases hStep _ _ hb with h | ⟨_, h2⟩ <;> [exact Fin.ext (by dsimp at h ⊢; omega); (dsimp at h2; omega)]
+      have hc := congrArg (fun x => (partner x).val) hp; rw [hInv] at hc; exact absurd hc.symm hne
+  have mkPair (e : Fin (2 * k)) (hp : partner e = ⟨(e.val + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩)
+      (b : Bool) (hb : decide (e.val % 2 = 1) = b) :
+      (∃ e' : Fin (2 * k), decide (e'.val % 2 = 1) = b ∧
+        ({e, partner e} : Finset (Fin (2 * k))) = {e', ⟨(e'.val + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩}) ∧
+      (∃ e' : Fin (2 * k), decide (e'.val % 2 = 1) = b ∧
+        ({partner e, partner (partner e)} : Finset (Fin (2 * k))) =
+          {e', ⟨(e'.val + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩}) :=
+    ⟨⟨e, hb, by rw [hp]⟩, ⟨e, hb, by rw [hInv, hp, Finset.pair_comm]⟩⟩
   rcases hAdj ⟨0, by omega⟩ with h01 | h0last
   · have h01v : (partner ⟨0, by omega⟩).val = 1 := by
       dsimp only at h01; rw [Nat.mod_eq_of_lt (by omega)] at h01; exact h01.symm
@@ -950,68 +922,53 @@ private theorem even_cycle_matching_parity {k : ℕ} (hk : 3 ≤ k)
       | zero => intro _; exact Fin.ext h01v
       | succ t ih =>
         intro ht; have hpinv : partner ⟨2 * t + 1, by omega⟩ = ⟨2 * t, by omega⟩ := by rw [← ih (by omega), hInv]
-        exact hFwd (2 * (t + 1)) (by omega) ht (by
-          have : (⟨2 * (t + 1) - 1, by omega⟩ : Fin (2 * k)) = ⟨2 * t + 1, by omega⟩ := Fin.ext (by dsimp; omega)
-          rw [this, hpinv]; dsimp; omega)
+        exact hFwd (2 * t + 2) (by omega) ht (by
+          rw [show (⟨2 * t + 2 - 1, by omega⟩ : Fin (2 * k)) = ⟨2 * t + 1, by omega⟩ from rfl, hpinv]; dsimp; omega)
     refine ⟨false, fun i => ?_⟩
-    by_cases hm : i.val % 2 = 0
-    · have hp := hEv (i.val / 2) (by omega)
-      rw [show (⟨2 * (i.val / 2), by omega⟩ : Fin (2 * k)) = i from Fin.ext (by dsimp; omega)] at hp
-      have hnx : (⟨2 * (i.val / 2) + 1, by omega⟩ : Fin (2 * k)) =
-          ⟨(i.val + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩ :=
-        Fin.ext (by dsimp; rw [Nat.mod_eq_of_lt (by omega)]; omega)
-      exact ⟨i, by simp [show i.val % 2 ≠ 1 by omega], by rw [hp, hnx]⟩
-    · have hpinv : partner ⟨2 * (i.val / 2) + 1, by omega⟩ = ⟨2 * (i.val / 2), by omega⟩ := by
-        rw [← hEv (i.val / 2) (by omega), hInv]
-      rw [show (⟨2 * (i.val / 2) + 1, by omega⟩ : Fin (2 * k)) = i from Fin.ext (by dsimp; omega)] at hpinv
-      let e : Fin (2 * k) := ⟨2 * (i.val / 2), by omega⟩
-      have hnx : (⟨(e.val + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩ : Fin (2 * k)) = i :=
-        Fin.ext (by dsimp [e]; rw [Nat.mod_eq_of_lt (by omega)]; omega)
-      exact ⟨e, by simp [e], by rw [hpinv, hnx, Finset.pair_comm]⟩
+    have hm := hEv (i.val / 2) (by omega)
+    have hp : partner ⟨2 * (i.val / 2), by omega⟩ =
+        ⟨(2 * (i.val / 2) + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩ :=
+      hm.trans (Fin.ext (by dsimp; rw [Nat.mod_eq_of_lt (by omega)]))
+    have hw := mkPair ⟨2 * (i.val / 2), by omega⟩ hp false (by simp)
+    by_cases hmod : i.val % 2 = 0
+    · simpa [show (⟨2 * (i.val / 2), by omega⟩ : Fin (2 * k)) = i from Fin.ext (by dsimp; omega)] using hw.1
+    · rw [show i = partner ⟨2 * (i.val / 2), by omega⟩ from (hm.trans (Fin.ext (by dsimp; omega))).symm]; exact hw.2
   · have h0eq : partner ⟨0, by omega⟩ = ⟨2 * k - 1, by omega⟩ := Fin.ext (by
-      rcases hStep _ _ h0last with h | ⟨h1, _⟩ <;> [ (dsimp only at h; omega) ; exact h1 ])
+      rcases hStep _ _ h0last with h | ⟨h1, _⟩ <;> [(dsimp at h; omega); exact h1])
     have hOdd : ∀ t : ℕ, (ht : 2 * t + 2 < 2 * k) → partner ⟨2 * t + 1, by omega⟩ = ⟨2 * t + 2, ht⟩ := by
       intro t; induction t with
       | zero => intro ht; exact hFwd 1 (by omega) ht (by rw [h0eq]; dsimp; omega)
       | succ t ih =>
         intro ht; have hpinv : partner ⟨2 * t + 2, by omega⟩ = ⟨2 * t + 1, by omega⟩ := by rw [← ih (by omega), hInv]
-        exact hFwd (2 * (t + 1) + 1) (by omega) ht (by
-          have : (⟨2 * (t + 1) + 1 - 1, by omega⟩ : Fin (2 * k)) = ⟨2 * t + 2, by omega⟩ := Fin.ext (by dsimp; omega)
-          rw [this, hpinv]; dsimp; omega)
+        exact hFwd (2 * t + 3) (by omega) ht (by
+          rw [show (⟨2 * t + 3 - 1, by omega⟩ : Fin (2 * k)) = ⟨2 * t + 2, by omega⟩ from rfl, hpinv]; dsimp; omega)
     refine ⟨true, fun i => ?_⟩
-    by_cases h0 : i.val = 0
-    · let e : Fin (2 * k) := ⟨2 * k - 1, by omega⟩; have hi0 : i = ⟨0, by omega⟩ := Fin.ext h0
-      have hnx : (⟨(e.val + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩ : Fin (2 * k)) = i :=
-        Fin.ext (by dsimp [e]; rw [show 2 * k - 1 + 1 = 2 * k by omega, Nat.mod_self]; omega)
-      exact ⟨e, by simp [e, show (2 * k - 1) % 2 = 1 by omega], by rw [hi0, h0eq, ← hi0, hnx, Finset.pair_comm]⟩
-    · by_cases hlast : i.val = 2 * k - 1
-      · have hpi : partner i = ⟨0, by omega⟩ := by
-          have hi : i = ⟨2 * k - 1, by omega⟩ := Fin.ext hlast; rw [hi, ← h0eq, hInv]
-        have hnx : (⟨(i.val + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩ : Fin (2 * k)) = ⟨0, by omega⟩ :=
-          Fin.ext (by dsimp; rw [show i.val + 1 = 2 * k by omega, Nat.mod_self])
-        exact ⟨i, by simp [show i.val % 2 = 1 by omega], by rw [hpi, hnx]⟩
-      · by_cases hm : i.val % 2 = 1
-        · have hp := hOdd (i.val / 2) (by omega)
-          rw [show (⟨2 * (i.val / 2) + 1, by omega⟩ : Fin (2 * k)) = i from Fin.ext (by dsimp; omega)] at hp
-          have hnx : (⟨2 * (i.val / 2) + 2, by omega⟩ : Fin (2 * k)) =
-              ⟨(i.val + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩ :=
-            Fin.ext (by dsimp; rw [Nat.mod_eq_of_lt (by omega)]; omega)
-          exact ⟨i, by simp [hm], by rw [hp, hnx]⟩
-        · have hpinv : partner ⟨2 * (i.val / 2 - 1) + 2, by omega⟩ = ⟨2 * (i.val / 2 - 1) + 1, by omega⟩ := by
-            rw [← hOdd (i.val / 2 - 1) (by omega), hInv]
-          rw [show (⟨2 * (i.val / 2 - 1) + 2, by omega⟩ : Fin (2 * k)) = i from Fin.ext (by dsimp; omega)] at hpinv
-          let e : Fin (2 * k) := ⟨2 * (i.val / 2 - 1) + 1, by omega⟩
-          have hnx : (⟨(e.val + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩ : Fin (2 * k)) = i :=
-            Fin.ext (by dsimp [e]; rw [Nat.mod_eq_of_lt (by omega)]; omega)
-          exact ⟨e, by simp [e, show (2 * (i.val / 2 - 1) + 1) % 2 = 1 by omega],
-            by rw [hpinv, hnx, Finset.pair_comm]⟩
+    by_cases h0 : i.val = 0 ∨ i.val = 2 * k - 1
+    · have hp0 : partner ⟨2 * k - 1, by omega⟩ = ⟨(2 * k - 1 + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩ :=
+        Fin.ext (by rw [show partner ⟨2 * k - 1, by omega⟩ = ⟨0, by omega⟩ from (by rw [← h0eq, hInv])];
+                     dsimp; rw [show 2 * k - 1 + 1 = 2 * k by omega, Nat.mod_self])
+      have hw := mkPair ⟨2 * k - 1, by omega⟩ hp0 true (by simp [show (2 * k - 1) % 2 = 1 by omega])
+      rcases h0 with h | h
+      · rw [show i = partner ⟨2 * k - 1, by omega⟩ from Fin.ext (by rw [← h0eq, hInv]; exact h)]; exact hw.2
+      · rw [show i = ⟨2 * k - 1, by omega⟩ from Fin.ext h]; exact hw.1
+    · let t := if i.val % 2 = 1 then i.val / 2 else i.val / 2 - 1
+      have ht : 2 * t + 2 < 2 * k := by dsimp [t]; split_ifs <;> omega
+      have hm := hOdd t ht
+      have hp : partner ⟨2 * t + 1, by omega⟩ = ⟨(2 * t + 1 + 1) % (2 * k), Nat.mod_lt _ (by omega)⟩ :=
+        hm.trans (Fin.ext (by dsimp; rw [Nat.mod_eq_of_lt (by omega)]))
+      have hw := mkPair ⟨2 * t + 1, by omega⟩ hp true (by simp)
+      by_cases hmod : i.val % 2 = 1
+      · rw [show i = ⟨2 * t + 1, by omega⟩ from Fin.ext (by dsimp [t]; simp [hmod]; omega)]; exact hw.1
+      · rw [show i = partner ⟨2 * t + 1, by omega⟩ from
+          (hm.trans (Fin.ext (by dsimp [t]; simp [hmod]; omega))).symm]; exact hw.2
 private theorem pair_shift_cauchy_bound (α a₁ a₂ b₁ b₂ : ℝ) (hα : 0 < α) :
     (α / (α + 1)) * ((a₁ - b₁) ^ 2 + (a₂ - b₂) ^ 2) ≤
       α * (a₁ ^ 2 + a₂ ^ 2) + (b₁ ^ 2 + b₂ ^ 2) := by
-  have hden : 0 < α + 1 := by linarith
+  have hden : 0 < α + 1 := add_pos hα zero_lt_one
   have hdiff : (α * (a₁ ^ 2 + a₂ ^ 2) + (b₁ ^ 2 + b₂ ^ 2)) * (α + 1) -
       α * ((a₁ - b₁) ^ 2 + (a₂ - b₂) ^ 2) = (α * a₁ + b₁) ^ 2 + (α * a₂ + b₂) ^ 2 := by ring
-  rw [div_mul_eq_mul_div, div_le_iff₀ hden]; nlinarith [sq_nonneg (α * a₁ + b₁), sq_nonneg (α * a₂ + b₂)]
+  have hsq : 0 ≤ (α * a₁ + b₁) ^ 2 + (α * a₂ + b₂) ^ 2 := add_nonneg (sq_nonneg _) (sq_nonneg _)
+  rw [div_mul_eq_mul_div, div_le_iff₀ hden]; linarith only [hdiff, hsq]
 private theorem planar_mid_dist_le {x1 y1 x2 y2 : ℝ} (h : (x1 - x2) ^ 2 + (y1 - y2) ^ 2 = 4) :
     (x1 - (x1 + x2) / 2) ^ 2 + (y1 - (y1 + y2) / 2) ^ 2 ≤ 1 ∧
     (x2 - (x1 + x2) / 2) ^ 2 + (y2 - (y1 + y2) / 2) ^ 2 ≤ 1 :=
@@ -1041,34 +998,20 @@ private theorem cycleClause_V_card (S : CycleClauseSystem) :
       rw [hs, Fin.sum_univ_succ, List.map_cons, List.sum_cons]
       simp only [Ls', Fin.val_zero, Fin.val_succ, List.getElem_cons_zero, List.getElem_cons_succ, ih]
   rw [hgo S.loops, cycleClause_two_mul_numClusters S]
+private theorem list_sum_flatMap_fin {α : Type*} (xs : List α) (g : α → List ℝ) :
+    (xs.flatMap g).sum = ∑ i : Fin xs.length, (g xs[i.val]).sum := by
+  induction xs with
+  | nil => simp
+  | cons x xs ih =>
+    let xs' := x :: xs
+    have hs : (∑ i : Fin xs'.length, (g xs'[i.val]).sum) = ∑ i : Fin (xs.length + 1), (g xs'[i.val]).sum := rfl
+    rw [List.flatMap_cons, List.sum_append, ih, hs, Fin.sum_univ_succ]; simp [xs']
 private theorem cycleClause_heavy_sum (S : CycleClauseSystem) (f : (RatCode × RatCode) → ℝ) :
     ((S.loops.flatMap fun L => L.pts.flatMap fun p => List.replicate S.mult (intPt p)).map f).sum =
       (S.mult : ℝ) * ∑ v : (Σ ℓ : Fin S.loops.length, Fin S.loops[ℓ.val].pts.length),
         f (intPt S.loops[v.1.val].pts[v.2.val]) := by
-  have hpts : ∀ ps : List (ℤ × ℤ),
-      ((ps.flatMap fun p => List.replicate S.mult (intPt p)).map f).sum =
-        (S.mult : ℝ) * ∑ i : Fin ps.length, f (intPt ps[i.val]) := by
-    intro ps; induction ps with
-    | nil => simp
-    | cons p ps ih =>
-      let ps' := p :: ps
-      have hs : (∑ i : Fin ps'.length, f (intPt ps'[i.val])) =
-          ∑ i : Fin (ps.length + 1), f (intPt ps'[i.val]) := rfl
-      rw [List.flatMap_cons, List.map_append, List.sum_append, List.map_replicate,
-        List.sum_replicate, nsmul_eq_mul, ih, hs, Fin.sum_univ_succ]
-      simp only [ps', Fin.val_zero, Fin.val_succ, List.getElem_cons_zero, List.getElem_cons_succ, mul_add]
-  have hls : ∀ Ls : List GridLoop,
-      ((Ls.flatMap fun L => L.pts.flatMap fun p => List.replicate S.mult (intPt p)).map f).sum =
-        (S.mult : ℝ) * ∑ ℓ : Fin Ls.length, ∑ i : Fin Ls[ℓ.val].pts.length, f (intPt Ls[ℓ.val].pts[i.val]) := by
-    intro Ls; induction Ls with
-    | nil => simp
-    | cons L Ls ih =>
-      let Ls' := L :: Ls
-      have hs : (∑ ℓ : Fin Ls'.length, ∑ i : Fin Ls'[ℓ.val].pts.length, f (intPt Ls'[ℓ.val].pts[i.val])) =
-          ∑ ℓ : Fin (Ls.length + 1), ∑ i : Fin Ls'[ℓ.val].pts.length, f (intPt Ls'[ℓ.val].pts[i.val]) := rfl
-      rw [List.flatMap_cons, List.map_append, List.sum_append, hpts L.pts, ih, hs, Fin.sum_univ_succ]
-      simp only [Ls', Fin.val_zero, Fin.val_succ, List.getElem_cons_zero, List.getElem_cons_succ, mul_add]; rfl
-  rw [hls S.loops, Fintype.sum_sigma]
+  simp only [List.map_flatMap, list_sum_flatMap_fin, List.map_replicate, List.sum_replicate, nsmul_eq_mul,
+    ← Finset.mul_sum, Fintype.sum_sigma]
 private theorem cycleClause_clause_sum (S : CycleClauseSystem) (f : (RatCode × RatCode) → ℝ) :
     ((S.clauses.map intPt).map f).sum = ∑ c : Fin S.clauses.length, f (intPt S.clauses[c.val]) := by
   have hgo : ∀ cs : List (ℤ × ℤ), ((cs.map intPt).map f).sum = ∑ c : Fin cs.length, f (intPt cs[c.val]) := by
@@ -1076,17 +1019,28 @@ private theorem cycleClause_clause_sum (S : CycleClauseSystem) (f : (RatCode × 
     | nil => simp
     | cons q qs ih =>
       let cs' := q :: qs
-      have hs : (∑ c : Fin cs'.length, f (intPt cs'[c.val])) =
-          ∑ c : Fin (qs.length + 1), f (intPt cs'[c.val]) := rfl
-      rw [List.map_cons, List.map_cons, List.sum_cons, ih, hs, Fin.sum_univ_succ]
-      simp only [cs', Fin.val_zero, Fin.val_succ, List.getElem_cons_zero, List.getElem_cons_succ]
+      have hs : (∑ c : Fin cs'.length, f (intPt cs'[c.val])) = ∑ c : Fin (qs.length + 1), f (intPt cs'[c.val]) := rfl
+      rw [List.map_cons, List.map_cons, List.sum_cons, ih, hs, Fin.sum_univ_succ]; simp [cs']
   exact hgo S.clauses
+private theorem gridLoop_edge_sq4 (L : GridLoop) (idx : Fin L.pts.length) :
+    ((L.pts[idx.val].1 : ℝ) - ((L.nextPt idx).1 : ℝ)) ^ 2 +
+      ((L.pts[idx.val].2 : ℝ) - ((L.nextPt idx).2 : ℝ)) ^ 2 = 4 := by
+  have h6 : 6 ≤ L.pts.length := L.len_ge_six; have hilt : idx.val < L.pts.length := idx.isLt
+  have hne : idx ≠ ⟨(idx.val + 1) % L.pts.length, Nat.mod_lt _ (by omega)⟩ := fun h => by
+    have hv := congrArg Fin.val h; dsimp only at hv
+    by_cases hw : idx.val + 1 = L.pts.length
+    · rw [hw, Nat.mod_self] at hv; omega
+    · rw [Nat.mod_eq_of_lt (by omega)] at hv; omega
+  have hadj := L.adj_sqDist idx ⟨(idx.val + 1) % L.pts.length, Nat.mod_lt _ (by omega)⟩
+  simp only [hne, ↓reduceIte, true_or] at hadj
+  unfold sqDistZ at hadj; unfold GridLoop.nextPt; exact_mod_cast hadj
 private theorem cycleClauseSystem_complete (S : CycleClauseSystem) :
     S.IsSat → PlanarKMeansFeasible S.toPlanarKMeans := by
   classical
   let M := S.mult; let N := S.numClusters; let C := S.clauses.length
-  let V := Σ ℓ : Fin S.loops.length, Fin S.loops[ℓ.val].pts.length
-  let posZ (v : V) : ℤ × ℤ := S.loops[v.1.val].pts[v.2.val]
+  let loop (ℓ : Fin S.loops.length) : GridLoop := S.loops[ℓ.val]
+  let V := Σ ℓ : Fin S.loops.length, Fin (loop ℓ).pts.length
+  let posZ (v : V) : ℤ × ℤ := (loop v.1).pts[v.2.val]
   have hR_val : (((S.toPlanarKMeans).2.2.val : ℚ) : ℝ) = 2 * (M : ℝ) * (N : ℝ) + 49 * (C : ℝ) := by
     dsimp only [CycleClauseSystem.toPlanarKMeans]; rw [(intRatCode_val_and_den _).1]; push_cast; ring
   rintro ⟨b, hb⟩
@@ -1097,80 +1051,64 @@ private theorem cycleClauseSystem_complete (S : CycleClauseSystem) :
     edgeMidIdx L ⟨if par then 2 * t.val + 1 else 2 * t.val, by have := L.len_even; split_ifs <;> omega⟩
   let centerList : List (EuclideanSpace ℝ (Fin 2)) :=
     (List.finRange S.loops.length).flatMap fun (ℓ : Fin S.loops.length) =>
-      (List.finRange (S.loops[ℓ.val].pts.length / 2)).map fun t => edgeMid S.loops[ℓ.val] (b ℓ) t
+      (List.finRange ((loop ℓ).pts.length / 2)).map fun t => edgeMid (loop ℓ) (b ℓ) t
   have hclen : centerList.length = N := by
-    have hfm : ∀ {α β : Type} (xs : List α) (g : α → List β),
-        (xs.flatMap g).length = (xs.map fun x => (g x).length).sum := by
-      intro α β xs g; induction xs with
-      | nil => simp
-      | cons x xs ih => rw [List.flatMap_cons, List.length_append, List.map_cons, List.sum_cons, ih]
-    dsimp only [centerList, N]; rw [hfm]; unfold CycleClauseSystem.numClusters; congr 1
-    apply List.ext_getElem <;> simp
+    dsimp only [centerList, N]; rw [List.length_flatMap]; unfold CycleClauseSystem.numClusters; congr 1
+    apply List.ext_getElem <;> simp [loop]
   let centers : Fin N → EuclideanSpace ℝ (Fin 2) := fun j => centerList[j.val]'(by omega)
-  have hMemC : ∀ (ℓ : Fin S.loops.length) (t : Fin (S.loops[ℓ.val].pts.length / 2)),
-      ∃ j : Fin N, centers j = edgeMid S.loops[ℓ.val] (b ℓ) t := fun ℓ t => by
-    have hmem : edgeMid S.loops[ℓ.val] (b ℓ) t ∈ centerList :=
+  have hMemC : ∀ (ℓ : Fin S.loops.length) (t : Fin ((loop ℓ).pts.length / 2)),
+      ∃ j : Fin N, centers j = edgeMid (loop ℓ) (b ℓ) t := fun ℓ t => by
+    have hmem : edgeMid (loop ℓ) (b ℓ) t ∈ centerList :=
       List.mem_flatMap.mpr ⟨ℓ, List.mem_finRange _, List.mem_map.mpr ⟨t, List.mem_finRange _, rfl⟩⟩
     rcases List.mem_iff_getElem.mp hmem with ⟨idx, hidx, heq⟩
     exact ⟨⟨idx, by omega⟩, heq⟩
   refine ⟨centers, ?_⟩; rw [hR_val]; dsimp only [CycleClauseSystem.toPlanarKMeans]
   rw [List.map_append, List.sum_append, cycleClause_heavy_sum S, cycleClause_clause_sum S]
   have hEachH : ∀ v : V, (⨅ j : Fin N, dist (planarPoint (intPt (posZ v))) (centers j) ^ 2) ≤ 1 := by
-    intro ⟨ℓ, i⟩; let L := S.loops[ℓ.val]; have h6 : 6 ≤ L.pts.length := L.len_ge_six
-    have hev : L.pts.length % 2 = 0 := L.len_even; have hilt : i.val < L.pts.length := i.isLt
-    let idx : ℕ := if b ℓ then (if i.val = 0 then L.pts.length - 1 else if i.val % 2 = 1 then i.val else i.val - 1)
+    intro ⟨ℓ, i⟩; let L := loop ℓ; let nL := L.pts.length; have h6 : 6 ≤ nL := L.len_ge_six
+    have hev : nL % 2 = 0 := L.len_even; have hilt : i.val < nL := i.isLt
+    let idx : ℕ := if b ℓ then (if i.val = 0 then nL - 1 else if i.val % 2 = 1 then i.val else i.val - 1)
       else (if i.val % 2 = 0 then i.val else i.val - 1)
-    let t : Fin (L.pts.length / 2) := ⟨idx / 2, by dsimp [idx]; split_ifs <;> omega⟩
+    let t : Fin (nL / 2) := ⟨idx / 2, by dsimp [idx]; split_ifs <;> omega⟩
     obtain ⟨j, hj⟩ := hMemC ℓ t; refine le_trans (ciInf_le (Set.finite_range _).bddBelow j) ?_
     rw [hj, cycleClause_distInt]
-    let idxF : Fin L.pts.length := ⟨idx, by dsimp [idx]; split_ifs <;> omega⟩
+    let idxF : Fin nL := ⟨idx, by dsimp [idx]; split_ifs <;> omega⟩
     have hmid_eq : edgeMid L (b ℓ) t = edgeMidIdx L idxF :=
       congrArg (edgeMidIdx L) (Fin.ext (by dsimp [t, idx, idxF]; cases b ℓ <;> split_ifs <;> omega))
     change ((L.pts[i.val].1 : ℝ) - (edgeMid L (b ℓ) t) 0) ^ 2 +
       ((L.pts[i.val].2 : ℝ) - (edgeMid L (b ℓ) t) 1) ^ 2 ≤ 1
     rw [hmid_eq]; dsimp only [edgeMidIdx]
-    have hne : idxF ≠ ⟨(idxF.val + 1) % L.pts.length, Nat.mod_lt _ (by omega)⟩ := fun h => by
-      have hv := congrArg Fin.val h; dsimp only at hv
-      by_cases hw : idxF.val + 1 = L.pts.length
-      · rw [hw, Nat.mod_self] at hv; omega
-      · rw [Nat.mod_eq_of_lt (by omega)] at hv; omega
-    have hadj := L.adj_sqDist idxF ⟨(idxF.val + 1) % L.pts.length, Nat.mod_lt _ (by omega)⟩
-    simp only [hne, ↓reduceIte, true_or] at hadj
-    have hsq4 : ((L.pts[idxF.val].1 : ℝ) - ((L.nextPt idxF).1 : ℝ)) ^ 2 +
-        ((L.pts[idxF.val].2 : ℝ) - ((L.nextPt idxF).2 : ℝ)) ^ 2 = 4 := by
-      unfold GridLoop.nextPt; unfold sqDistZ at hadj; exact_mod_cast hadj
-    have hcase : i.val = idxF.val ∨ i.val = (idxF.val + 1) % L.pts.length := by
+    have hsq4 := gridLoop_edge_sq4 L idxF
+    have hcase : i.val = idxF.val ∨ i.val = (idxF.val + 1) % nL := by
       dsimp only [idxF, idx]; cases b ℓ
       · by_cases h0 : i.val % 2 = 0
         · left; simp [h0]
-        · right; simp only [Bool.false_eq_true, ↓reduceIte, h0]
-          rw [Nat.sub_add_cancel (by omega), Nat.mod_eq_of_lt hilt]
+        · right; simp [h0, Nat.sub_add_cancel (by omega : 1 ≤ i.val), Nat.mod_eq_of_lt hilt]
       · by_cases h0 : i.val = 0
-        · right; simp [h0, show L.pts.length - 1 + 1 = L.pts.length by omega]
+        · right; simp [h0, show nL - 1 + 1 = nL by omega]
         · by_cases h1 : i.val % 2 = 1
           · left; simp [h0, h1]
-          · right; simp only [↓reduceIte, h0, h1]; rw [Nat.sub_add_cancel (by omega), Nat.mod_eq_of_lt hilt]
+          · right; simp [h0, h1, Nat.sub_add_cancel (by omega : 1 ≤ i.val), Nat.mod_eq_of_lt hilt]
     rcases hcase with h1 | h2
     · simp only [h1]; exact (planar_mid_dist_le hsq4).1
-    · rw [show L.pts[i.val] = L.nextPt idxF by unfold GridLoop.nextPt; simp [h2]]; exact (planar_mid_dist_le hsq4).2
+    · rw [show L.pts[i.val] = L.nextPt idxF by unfold GridLoop.nextPt; simp [h2, nL]]
+      exact (planar_mid_dist_le hsq4).2
   have hEachC : ∀ c : Fin C, (⨅ j : Fin N, dist (planarPoint (intPt S.clauses[c.val])) (centers j) ^ 2) ≤ 49 := by
     intro c; obtain ⟨⟨ℓ, par⟩, hlp_mem, hpar_eq⟩ := hb c; obtain ⟨i, hi_par, hsq4x⟩ := S.clause_hit c (ℓ, par) hlp_mem
-    have hev : S.loops[ℓ.val].pts.length % 2 = 0 := S.loops[ℓ.val].len_even
-    have hilt : i.val < S.loops[ℓ.val].pts.length := i.isLt
-    let t : Fin (S.loops[ℓ.val].pts.length / 2) := ⟨i.val / 2, by omega⟩
+    have hev : (loop ℓ).pts.length % 2 = 0 := (loop ℓ).len_even
+    have hilt : i.val < (loop ℓ).pts.length := i.isLt
+    let t : Fin ((loop ℓ).pts.length / 2) := ⟨i.val / 2, by omega⟩
     obtain ⟨j, hj⟩ := hMemC ℓ t; refine le_trans (ciInf_le (Set.finite_range _).bddBelow j) ?_
     rw [hj, cycleClause_distInt]
     have hfin_eq : (⟨if b ℓ then 2 * t.val + 1 else 2 * t.val, by split_ifs <;> omega⟩ :
-        Fin S.loops[ℓ.val].pts.length) = i := Fin.ext (by
+        Fin (loop ℓ).pts.length) = i := Fin.ext (by
       dsimp only [t]; dsimp only at hpar_eq hi_par; rw [hpar_eq, ← hi_par]
-      by_cases hm : i.val % 2 = 1
-      · simp only [hm, decide_true, ↓reduceIte]; omega
-      · simp only [hm, decide_false, Bool.false_eq_true, ↓reduceIte]; omega)
-    unfold edgeMid
-    rw [congrArg (edgeMidIdx S.loops[ℓ.val]) hfin_eq]
-    have hsq_r : (2 * (S.clauses[c.val].1 : ℝ) - (S.loops[ℓ.val].pts[i.val].1 : ℝ) -
-        ((S.loops[ℓ.val].nextPt i).1 : ℝ)) ^ 2 + (2 * (S.clauses[c.val].2 : ℝ) -
-        (S.loops[ℓ.val].pts[i.val].2 : ℝ) - ((S.loops[ℓ.val].nextPt i).2 : ℝ)) ^ 2 = 196 := by
+      by_cases hm : i.val % 2 = 1 <;>
+        simp only [hm, decide_true, decide_false, Bool.false_eq_true, ↓reduceIte] <;> omega)
+    unfold edgeMid; rw [congrArg (edgeMidIdx (loop ℓ)) hfin_eq]
+    have hsq_r : (2 * (S.clauses[c.val].1 : ℝ) - ((loop ℓ).pts[i.val].1 : ℝ) -
+        (((loop ℓ).nextPt i).1 : ℝ)) ^ 2 + (2 * (S.clauses[c.val].2 : ℝ) -
+        ((loop ℓ).pts[i.val].2 : ℝ) - (((loop ℓ).nextPt i).2 : ℝ)) ^ 2 = 196 := by
       unfold sqDist4x at hsq4x; exact_mod_cast hsq4x
     exact planar_clause_dist_le hsq_r
   have hH : (M : ℝ) * ∑ v : V, (⨅ j : Fin N, dist (planarPoint (intPt (posZ v))) (centers j) ^ 2) ≤
@@ -1204,22 +1142,17 @@ private theorem ccAdj_props (S : CycleClauseSystem) :
     by_cases hw : a.val + 1 = nL
     · rw [hw, Nat.mod_self] at h; omega
     · rw [Nat.mod_eq_of_lt (by omega)] at h; omega
+  let lp (ℓ : Fin S.loops.length) := S.loops[ℓ.val]
   refine ⟨fun ⟨ℓ₁, _⟩ ⟨ℓ₂, _⟩ ⟨hℓ, h⟩ => by dsimp at hℓ h; subst hℓ; exact ⟨rfl, h.symm⟩, ?_, ?_, ?_, ?_⟩
-  · rintro ⟨ℓ, i⟩ ⟨_, h | h⟩ <;> {
-      have h6 := S.loops[ℓ.val].len_ge_six; have := hst h6 i i h; omega }
+  · rintro ⟨ℓ, i⟩ ⟨_, h | h⟩ <;> { have h6 := (lp ℓ).len_ge_six; have := hst h6 i i h; omega }
   · rintro ⟨ℓ₁, i₁⟩ ⟨ℓ₂, i₂⟩ ⟨ℓ₃, i₃⟩ ⟨h12, huv⟩ ⟨h23, hvw⟩ ⟨_, huw⟩
-    dsimp at h12 h23 huv hvw huw; subst h12; subst h23; have h6 := S.loops[ℓ₁.val].len_ge_six
-    have h12' : i₁.val + 1 = i₂.val ∨ i₂.val + 1 = i₁.val ∨ (i₁.val = S.loops[ℓ₁.val].pts.length - 1 ∧ i₂.val = 0) ∨
-        (i₂.val = S.loops[ℓ₁.val].pts.length - 1 ∧ i₁.val = 0) := by
-      rcases huv with h | h <;> [ have := hst h6 i₁ i₂ h ; have := hst h6 i₂ i₁ h ] <;> omega
-    have h23' : i₂.val + 1 = i₃.val ∨ i₃.val + 1 = i₂.val ∨ (i₂.val = S.loops[ℓ₁.val].pts.length - 1 ∧ i₃.val = 0) ∨
-        (i₃.val = S.loops[ℓ₁.val].pts.length - 1 ∧ i₂.val = 0) := by
-      rcases hvw with h | h <;> [ have := hst h6 i₂ i₃ h ; have := hst h6 i₃ i₂ h ] <;> omega
-    have h13' : i₁.val + 1 = i₃.val ∨ i₃.val + 1 = i₁.val ∨ (i₁.val = S.loops[ℓ₁.val].pts.length - 1 ∧ i₃.val = 0) ∨
-        (i₃.val = S.loops[ℓ₁.val].pts.length - 1 ∧ i₁.val = 0) := by
-      rcases huw with h | h <;> [ have := hst h6 i₁ i₃ h ; have := hst h6 i₃ i₁ h ] <;> omega
-    omega
-  · intro ⟨ℓ, i⟩; let nL := S.loops[ℓ.val].pts.length; have h6 : 6 ≤ nL := S.loops[ℓ.val].len_ge_six
+    dsimp at h12 h23 huv hvw huw; subst h12; subst h23; have h6 := (lp ℓ₁).len_ge_six
+    let mL := (lp ℓ₁).pts.length
+    have hed : ∀ a b : Fin mL, (a.val + 1) % mL = b.val ∨ (b.val + 1) % mL = a.val →
+        a.val + 1 = b.val ∨ b.val + 1 = a.val ∨ (a.val = mL - 1 ∧ b.val = 0) ∨ (b.val = mL - 1 ∧ a.val = 0) :=
+      fun a b h => by rcases h with h | h <;> [have := hst h6 a b h; have := hst h6 b a h] <;> omega
+    have h12' := hed i₁ i₂ huv; have h23' := hed i₂ i₃ hvw; have h13' := hed i₁ i₃ huw; omega
+  · intro ⟨ℓ, i⟩; let nL := (lp ℓ).pts.length; have h6 : 6 ≤ nL := (lp ℓ).len_ge_six
     let v1 : ccVert S := ⟨ℓ, ⟨(i.val + 1) % nL, Nat.mod_lt _ (by omega)⟩⟩
     let v2 : ccVert S := ⟨ℓ, ⟨(i.val + nL - 1) % nL, Nat.mod_lt _ (by omega)⟩⟩
     have hsub : (Finset.univ.filter fun v : ccVert S => ccAdj S ⟨ℓ, i⟩ v) ⊆ {v1, v2} := by
@@ -1241,12 +1174,12 @@ private theorem ccAdj_props (S : CycleClauseSystem) :
       unfold sqDist sqDistZ ccPosR; rw [Fin.sum_univ_two]; simp]
     by_cases hℓ : ℓ₁ = ℓ₂
     · subst hℓ; have hi : i₁ ≠ i₂ := fun h => hne (by subst h; rfl)
-      have ha := S.loops[ℓ₁.val].adj_sqDist i₁ i₂; simp only [hi, ↓reduceIte] at ha
-      exact ⟨fun ⟨_, h⟩ => by dsimp at h; simp only [h, ↓reduceIte] at ha; exact_mod_cast ha,
+      have ha := (lp ℓ₁).adj_sqDist i₁ i₂; simp only [hi, ↓reduceIte] at ha
+      exact ⟨fun ⟨_, h⟩ => by dsimp at h; dsimp only [lp] at ha; simp only [h, ↓reduceIte] at ha; exact_mod_cast ha,
         fun hna => by
-          have hn : ¬ ((i₁.val + 1) % S.loops[ℓ₁.val].pts.length = i₂.val ∨
-              (i₂.val + 1) % S.loops[ℓ₁.val].pts.length = i₁.val) := fun h => hna ⟨rfl, h⟩
-          simp only [hn, ↓reduceIte] at ha; exact_mod_cast ha⟩
+          have hn : ¬ ((i₁.val + 1) % (lp ℓ₁).pts.length = i₂.val ∨
+              (i₂.val + 1) % (lp ℓ₁).pts.length = i₁.val) := fun h => hna ⟨rfl, h⟩
+          dsimp only [lp] at ha hn; simp only [hn, ↓reduceIte] at ha; exact_mod_cast ha⟩
     · exact ⟨fun ⟨h, _⟩ => absurd h hℓ,
         fun _ => by exact_mod_cast S.inter_sep ℓ₁ ℓ₂ hℓ _ (List.getElem_mem _) _ (List.getElem_mem _)⟩
 open scoped Classical in
@@ -1256,18 +1189,18 @@ private theorem cc_cost_bounds (S : CycleClauseSystem) :
       (8 * (B.card : ℝ) * ((B.card : ℝ) - 1) -
         4 * (((B ×ˢ B).filter fun p => ccAdj S p.1 p.2).card : ℝ)) / (2 * (B.card : ℝ)) ≤
         finsetCost (ccPosR S) B (finsetCent (ccPosR S) B)) ∧
-    (∀ B : Finset V, ((B ×ˢ B).filter fun p => ccAdj S p.1 p.2).card ≤ 2 * B.card) ∧
-    (∀ B : Finset V, B.card = 3 → ((B ×ˢ B).filter fun p => ccAdj S p.1 p.2).card ≤ 4) ∧
+    (∀ B : Finset V, 3 ≤ B.card →
+      2 * ((B.card : ℝ) - 1) + (4 / 3 : ℝ) ≤ finsetCost (ccPosR S) B (finsetCent (ccPosR S) B)) ∧
     (∀ B : Finset V, (if B.card = 0 then (0 : ℝ) else 2 * ((B.card : ℝ) - 1)) ≤
       finsetCost (ccPosR S) B (finsetCent (ccPosR S) B)) := by
   classical
   obtain ⟨hAdj_symm, hAdj_irrefl, hAdj_triFree, hAdj_deg2, hDistV⟩ := ccAdj_props S; intro V
+  let cost (B : Finset V) := finsetCost (ccPosR S) B (finsetCent (ccPosR S) B)
   have hPairLB : ∀ (B : Finset V), 1 ≤ B.card →
       (8 * (B.card : ℝ) * ((B.card : ℝ) - 1) -
-        4 * (((B ×ˢ B).filter fun p => ccAdj S p.1 p.2).card : ℝ)) / (2 * (B.card : ℝ)) ≤
-        finsetCost (ccPosR S) B (finsetCent (ccPosR S) B) := by
-    intro B hB1; rw [finsetCost_eq_half_pairwise (ccPosR S) B (Finset.card_pos.mp hB1)]
-    refine div_le_div_of_nonneg_right ?_ (by positivity)
+        4 * (((B ×ˢ B).filter fun p => ccAdj S p.1 p.2).card : ℝ)) / (2 * (B.card : ℝ)) ≤ cost B := by
+    intro B hB1; dsimp only [cost]; rw [finsetCost_eq_half_pairwise (ccPosR S) B (Finset.card_pos.mp hB1)]
+    refine div_le_div_of_nonneg_right ?_ (mul_nonneg (by norm_num) (Nat.cast_nonneg _))
     have h1 := Finset.sum_le_sum fun u (_ : u ∈ B) => Finset.sum_le_sum fun v (_ : v ∈ B) =>
       (show (if u = v then (0 : ℝ) else 8) - (if ccAdj S u v then 4 else 0) ≤ sqDist (ccPosR S u) (ccPosR S v) by
         by_cases huv : u = v
@@ -1301,33 +1234,40 @@ private theorem cc_cost_bounds (S : CycleClauseSystem) :
     let D := T.image (fun x => (x, x)); let S6 := (T ×ˢ T) \ D
     have hD_sub : D ⊆ T ×ˢ T := fun p hp => by
       rcases Finset.mem_image.mp hp with ⟨x, hx, rfl⟩; exact Finset.mem_product.mpr ⟨hx, hx⟩
-    have hD3 : D.card = 3 := by rw [Finset.card_image_of_injective _ (fun _ _ h => (Prod.mk.inj h).1), hT3]
-    have hS6_card : S6.card = 6 := by rw [Finset.card_sdiff_of_subset hD_sub, Finset.card_product, hT3, hD3]
-    have hsub : (T ×ˢ T).filter (fun p => ccAdj S p.1 p.2) ⊆ S6 := fun p hp =>
-      Finset.mem_sdiff.mpr ⟨(Finset.mem_filter.mp hp).1, fun hD => by
-        rcases Finset.mem_image.mp hD with ⟨x, _, rfl⟩; exact hAdj_irrefl x (Finset.mem_filter.mp hp).2⟩
-    have hdrop : ∃ a b : V, a ∈ T ∧ b ∈ T ∧ a ≠ b ∧ ¬ ccAdj S a b ∧ ¬ ccAdj S b a := by
+    have hS6 : S6.card = 6 := by
+      rw [Finset.card_sdiff_of_subset hD_sub, Finset.card_product, hT3,
+        Finset.card_image_of_injective _ (fun _ _ h => (Prod.mk.inj h).1), hT3]
+    have hmS6 : ∀ {x y : V}, x ∈ T → y ∈ T → x ≠ y → (x, y) ∈ S6 := fun hx hy hxy =>
+      Finset.mem_sdiff.mpr ⟨Finset.mem_product.mpr ⟨hx, hy⟩, fun h => by
+        rcases Finset.mem_image.mp h with ⟨_, _, hx'⟩; exact hxy ((Prod.mk.inj hx').1.symm.trans (Prod.mk.inj hx').2)⟩
+    have hdrop : ∃ a b : V, a ∈ T ∧ b ∈ T ∧ a ≠ b ∧ ¬ ccAdj S a b := by
       by_cases h1 : ccAdj S u v
       · by_cases h2 : ccAdj S v w
-        · have h3 := hAdj_triFree u v w h1 h2
-          exact ⟨u, w, by simp [T], by simp [T], huw, h3, fun h => h3 (hAdj_symm _ _ h)⟩
-        · exact ⟨v, w, by simp [T], by simp [T], hvw, h2, fun h => h2 (hAdj_symm _ _ h)⟩
-      · exact ⟨u, v, by simp [T], by simp [T], huv, h1, fun h => h1 (hAdj_symm _ _ h)⟩
-    rcases hdrop with ⟨a, b, ha, hb, hab, hnab, hnba⟩
+        · exact ⟨u, w, by simp [T], by simp [T], huw, hAdj_triFree u v w h1 h2⟩
+        · exact ⟨v, w, by simp [T], by simp [T], hvw, h2⟩
+      · exact ⟨u, v, by simp [T], by simp [T], huv, h1⟩
+    rcases hdrop with ⟨a, b, ha, hb, hab, hnab⟩
     have hsub4 : (T ×ˢ T).filter (fun p => ccAdj S p.1 p.2) ⊆ (S6.erase (a, b)).erase (b, a) := fun p hp =>
-      Finset.mem_erase.mpr ⟨fun h => by rw [h] at hp; exact hnba (Finset.mem_filter.mp hp).2,
-        Finset.mem_erase.mpr ⟨fun h => by rw [h] at hp; exact hnab (Finset.mem_filter.mp hp).2, hsub hp⟩⟩
-    have hm1 : (a, b) ∈ S6 := Finset.mem_sdiff.mpr ⟨Finset.mem_product.mpr ⟨ha, hb⟩, fun h => by
-      rcases Finset.mem_image.mp h with ⟨x, _, hx⟩; injection hx with h1 h2; exact hab (h1.symm.trans h2)⟩
-    have hm2 : (b, a) ∈ S6.erase (a, b) := Finset.mem_erase.mpr ⟨fun h => hab (Prod.mk.inj h).1.symm,
-      Finset.mem_sdiff.mpr ⟨Finset.mem_product.mpr ⟨hb, ha⟩, fun h => by
-        rcases Finset.mem_image.mp h with ⟨x, _, hx⟩; injection hx with h1 h2; exact hab (h2.symm.trans h1)⟩⟩
+      Finset.mem_erase.mpr ⟨fun h => by rw [h] at hp; exact hnab (hAdj_symm _ _ (Finset.mem_filter.mp hp).2),
+        Finset.mem_erase.mpr ⟨fun h => by rw [h] at hp; exact hnab (Finset.mem_filter.mp hp).2,
+          Finset.mem_sdiff.mpr ⟨(Finset.mem_filter.mp hp).1, fun hD => by
+            rcases Finset.mem_image.mp hD with ⟨x, _, rfl⟩; exact hAdj_irrefl x (Finset.mem_filter.mp hp).2⟩⟩⟩
     have hle := Finset.card_le_card hsub4
-    rw [Finset.card_erase_of_mem hm2, Finset.card_erase_of_mem hm1, hS6_card] at hle; exact le_trans hle (by omega)
-  have hBaseLB : ∀ B : Finset V, (if B.card = 0 then (0 : ℝ) else 2 * ((B.card : ℝ) - 1)) ≤
-      finsetCost (ccPosR S) B (finsetCent (ccPosR S) B) := by
+    rw [Finset.card_erase_of_mem (Finset.mem_erase.mpr ⟨fun h => hab (Prod.mk.inj h).1.symm, hmS6 hb ha hab.symm⟩),
+      Finset.card_erase_of_mem (hmS6 ha hb hab), hS6] at hle; exact le_trans hle (by omega)
+  have hGe3 : ∀ B : Finset V, 3 ≤ B.card → 2 * ((B.card : ℝ) - 1) + (4 / 3 : ℝ) ≤ cost B := by
+    intro B hge3; have hpb := hPairLB B (by omega)
+    by_cases h3 : B.card = 3
+    · have hE4r : (((B ×ˢ B).filter fun p => ccAdj S p.1 p.2).card : ℝ) ≤ 4 := by exact_mod_cast hEB_tri3 B h3
+      rw [h3] at hpb ⊢; push_cast at hpb ⊢; linarith only [hpb, hE4r]
+    · have hge4 : (4 : ℝ) ≤ (B.card : ℝ) := by exact_mod_cast (show 4 ≤ B.card by omega)
+      have hEr : (((B ×ˢ B).filter fun p => ccAdj S p.1 p.2).card : ℝ) ≤ 2 * (B.card : ℝ) := by
+        exact_mod_cast hEB_deg B
+      have hmul := mul_le_mul_of_nonneg_left hge4 (by linarith only [hge4] : 0 ≤ (B.card : ℝ))
+      exact le_trans ((le_div_iff₀ (by linarith only [hge4])).mpr (by linarith only [hmul, hEr, hge4])) hpb
+  have hBaseLB : ∀ B : Finset V, (if B.card = 0 then (0 : ℝ) else 2 * ((B.card : ℝ) - 1)) ≤ cost B := by
     intro B; by_cases h0 : B.card = 0
-    · simp only [h0, ↓reduceIte]; rw [Finset.card_eq_zero.mp h0]; simp [finsetCost]
+    · simp only [h0, ↓reduceIte]; rw [Finset.card_eq_zero.mp h0]; simp [cost, finsetCost]
     · simp only [h0, ↓reduceIte]; have hpb := hPairLB B (by omega)
       by_cases h1 : B.card = 1
       · rw [h1]; simp; exact Finset.sum_nonneg fun _ _ => sqDist_nonneg _ _
@@ -1343,16 +1283,8 @@ private theorem cc_cost_bounds (S : CycleClauseSystem) :
             exact le_trans (Finset.card_le_card hsub) (le_trans (Finset.card_insert_le _ _) (by simp))
           have hE2r : (((B ×ˢ B).filter fun p => ccAdj S p.1 p.2).card : ℝ) ≤ 2 := by exact_mod_cast hE2
           rw [h2] at hpb ⊢; push_cast at hpb ⊢; linarith only [hpb, hE2r]
-        · by_cases h3 : B.card = 3
-          · have hE4r : (((B ×ˢ B).filter fun p => ccAdj S p.1 p.2).card : ℝ) ≤ 4 := by
-              exact_mod_cast hEB_tri3 B h3
-            rw [h3] at hpb ⊢; push_cast at hpb ⊢; linarith only [hpb, hE4r]
-          · have hge4 : (4 : ℝ) ≤ (B.card : ℝ) := by exact_mod_cast (show 4 ≤ B.card by omega)
-            have hEr : (((B ×ˢ B).filter fun p => ccAdj S p.1 p.2).card : ℝ) ≤ 2 * (B.card : ℝ) := by
-              exact_mod_cast hEB_deg B
-            have hmul := mul_le_mul_of_nonneg_left hge4 (by linarith only [hge4] : 0 ≤ (B.card : ℝ))
-            exact le_trans ((le_div_iff₀ (by linarith only [hge4])).mpr (by linarith only [hmul, hEr, hge4])) hpb
-  exact ⟨hPairLB, hEB_deg, hEB_tri3, hBaseLB⟩
+        · exact hGe3 B (by omega) |>.trans' (by linarith)
+  exact ⟨hPairLB, hGe3, hBaseLB⟩
 open scoped Classical in
 private theorem cc_sound_pairs (S : CycleClauseSystem) (A : Fin S.numClusters → Finset (ccVert S))
     (hV_sum : ∑ j : Fin S.numClusters, (A j).card = 2 * S.numClusters)
@@ -1363,17 +1295,18 @@ private theorem cc_sound_pairs (S : CycleClauseSystem) (A : Fin S.numClusters �
   let M := S.mult; let N := S.numClusters; let C := S.clauses.length
   have hN1 : 1 ≤ N := cycleClause_numClusters_pos S; have hM_def : M = 7 * C ^ 2 + 50 * C + 10 := rfl
   obtain ⟨hAdj_symm, hAdj_irrefl, _, _, _⟩ := ccAdj_props S
-  obtain ⟨hPairLB, hEB_deg, hEB_tri3, hBaseLB⟩ := cc_cost_bounds S
+  obtain ⟨hPairLB, hGe3, hBaseLB⟩ := cc_cost_bounds S
   have hM_big : 49 * (C : ℝ) < (4 / 3 : ℝ) * (M : ℝ) := by
     have hr : (3 * 49 * C : ℝ) < (4 * M : ℝ) := by exact_mod_cast (show 3 * 49 * C < 4 * M by omega)
     linarith only [hr]
   have hA_r : ∑ j : Fin N, ((A j).card : ℝ) = 2 * (N : ℝ) := by simpa using congrArg (Nat.cast (R := ℝ)) hV_sum
   have hM1 : (1 : ℝ) ≤ (M : ℝ) := by exact_mod_cast (by omega : 1 ≤ M)
+  let E := (Finset.univ : Finset (Fin N)).erase
+  let cost (j : Fin N) := finsetCost (ccPosR S) (A j) (finsetCent (ccPosR S) (A j))
   have hNonempty : ∀ j : Fin N, 1 ≤ (A j).card := by
     intro j₀; by_contra h0; have hj0 : (A j₀).card = 0 := by omega
     have hsum := Finset.sum_le_sum fun j (_ : j ∈ Finset.univ) =>
-      (show 2 * ((A j).card : ℝ) - (if j = j₀ then 0 else 2) ≤
-          finsetCost (ccPosR S) (A j) (finsetCent (ccPosR S) (A j)) by
+      (show 2 * ((A j).card : ℝ) - (if j = j₀ then 0 else 2) ≤ cost j by
         have hb := hBaseLB (A j); by_cases hj : j = j₀
         · subst hj; simp only [hj0, ↓reduceIte, Nat.cast_zero, mul_zero, sub_zero] at hb ⊢; exact hb
         · simp only [hj, ↓reduceIte]; by_cases hc0 : (A j).card = 0
@@ -1382,37 +1315,23 @@ private theorem cc_sound_pairs (S : CycleClauseSystem) (A : Fin S.numClusters �
     rw [Finset.sum_sub_distrib, ← Finset.mul_sum, hA_r] at hsum
     have hsub : ∑ j : Fin N, (if j = j₀ then (0 : ℝ) else 2) = 2 * (N : ℝ) - 2 := by
       rw [← Finset.add_sum_erase _ _ (Finset.mem_univ j₀)]; simp only [↓reduceIte, zero_add]
-      have h2c : ∑ j ∈ (Finset.univ : Finset (Fin N)).erase j₀, (if j = j₀ then (0 : ℝ) else 2) =
-          ∑ _j ∈ (Finset.univ : Finset (Fin N)).erase j₀, (2 : ℝ) :=
+      have h2c : ∑ j ∈ E j₀, (if j = j₀ then (0 : ℝ) else 2) = ∑ _j ∈ E j₀, (2 : ℝ) :=
         Finset.sum_congr rfl fun j hj => by simp only [(Finset.mem_erase.mp hj).1, ↓reduceIte]
       rw [h2c, Finset.sum_const, Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ,
         Fintype.card_fin, nsmul_eq_mul, Nat.cast_sub hN1, Nat.cast_one]; ring
-    have hMge : (M : ℝ) * (2 * (N : ℝ) + 2) ≤
-        (M : ℝ) * ∑ j : Fin N, finsetCost (ccPosR S) (A j) (finsetCent (ccPosR S) (A j)) :=
+    have hMge : (M : ℝ) * (2 * (N : ℝ) + 2) ≤ (M : ℝ) * ∑ j : Fin N, cost j :=
       mul_le_mul_of_nonneg_left (by linarith only [hsum, hsub]) (Nat.cast_nonneg (α := ℝ) M)
     linarith only [hHeavyTotal_le, hM_big, hMge, hM1]
   have hLeTwo : ∀ j : Fin N, (A j).card ≤ 2 := by
     intro j₀; by_contra hgt; have hge3 : 3 ≤ (A j₀).card := by omega
-    have hExc : 2 * (((A j₀).card : ℝ) - 1) + (4 / 3 : ℝ) ≤
-        finsetCost (ccPosR S) (A j₀) (finsetCent (ccPosR S) (A j₀)) := by
-      have hpb := hPairLB (A j₀) (by omega); by_cases h3 : (A j₀).card = 3
-      · have hE4r : ((((A j₀) ×ˢ (A j₀)).filter fun p => ccAdj S p.1 p.2).card : ℝ) ≤ 4 := by
-          exact_mod_cast hEB_tri3 (A j₀) h3
-        rw [h3] at hpb ⊢; push_cast at hpb ⊢; linarith only [hpb, hE4r]
-      · have hge4 : (4 : ℝ) ≤ ((A j₀).card : ℝ) := by exact_mod_cast (show 4 ≤ (A j₀).card by omega)
-        have hEr : ((((A j₀) ×ˢ (A j₀)).filter fun p => ccAdj S p.1 p.2).card : ℝ) ≤ 2 * ((A j₀).card : ℝ) := by
-          exact_mod_cast hEB_deg (A j₀)
-        have hmul := mul_le_mul_of_nonneg_left hge4 (by linarith only [hge4] : 0 ≤ ((A j₀).card : ℝ))
-        exact le_trans ((le_div_iff₀ (by linarith only [hge4])).mpr (by linarith only [hmul, hEr, hge4])) hpb
+    have hExc : 2 * (((A j₀).card : ℝ) - 1) + (4 / 3 : ℝ) ≤ cost j₀ := hGe3 (A j₀) hge3
     have hbase : ∑ j : Fin N, 2 * (((A j).card : ℝ) - 1) = 2 * (N : ℝ) := by
       rw [← Finset.mul_sum, Finset.sum_sub_distrib, hA_r, Finset.sum_const, Finset.card_univ,
         Fintype.card_fin, nsmul_eq_mul]; ring
-    have hrest : ∑ j ∈ (Finset.univ : Finset (Fin N)).erase j₀, 2 * (((A j).card : ℝ) - 1) ≤
-        ∑ j ∈ (Finset.univ : Finset (Fin N)).erase j₀, finsetCost (ccPosR S) (A j) (finsetCent (ccPosR S) (A j)) :=
+    have hrest : ∑ j ∈ E j₀, 2 * (((A j).card : ℝ) - 1) ≤ ∑ j ∈ E j₀, cost j :=
       Finset.sum_le_sum fun j _ => by
         have hb := hBaseLB (A j); simp only [Nat.ne_of_gt (hNonempty j), ↓reduceIte] at hb; exact hb
-    have hsum_all : 2 * (N : ℝ) + (4 / 3 : ℝ) ≤
-        ∑ j : Fin N, finsetCost (ccPosR S) (A j) (finsetCent (ccPosR S) (A j)) := by
+    have hsum_all : 2 * (N : ℝ) + (4 / 3 : ℝ) ≤ ∑ j : Fin N, cost j := by
       rw [← Finset.add_sum_erase _ _ (Finset.mem_univ j₀)] at hbase ⊢; linarith only [hbase, hExc, hrest]
     have hm := mul_le_mul_of_nonneg_left hsum_all (Nat.cast_nonneg (α := ℝ) M)
     linarith only [hm, hHeavyTotal_le, hM_big]
@@ -1429,12 +1348,11 @@ private theorem cc_sound_pairs (S : CycleClauseSystem) (A : Fin S.numClusters �
     rcases hm with ⟨rfl | rfl, rfl | rfl⟩ <;> first | exact hAdj_irrefl _ ha | exact hna ha |
       exact hna (hAdj_symm _ _ ha)
   have hpb := hPairLB (A j₀) (by rw [hEqTwo j₀]; omega); rw [hEqTwo j₀, hE0] at hpb; push_cast at hpb
-  have hRest : ∑ j ∈ (Finset.univ : Finset (Fin N)).erase j₀, (2 : ℝ) ≤
-      ∑ j ∈ (Finset.univ : Finset (Fin N)).erase j₀, finsetCost (ccPosR S) (A j) (finsetCent (ccPosR S) (A j)) :=
+  have hRest : ∑ j ∈ E j₀, (2 : ℝ) ≤ ∑ j ∈ E j₀, cost j :=
     Finset.sum_le_sum fun j _ => by have hb := hBaseLB (A j); rw [hEqTwo j] at hb; push_cast at hb; linarith only [hb]
   rw [Finset.sum_const, Finset.card_erase_of_mem (Finset.mem_univ _), Finset.card_univ,
     Fintype.card_fin, nsmul_eq_mul, Nat.cast_sub hN1, Nat.cast_one] at hRest
-  have hTot : 2 * (N : ℝ) + 2 ≤ ∑ j : Fin N, finsetCost (ccPosR S) (A j) (finsetCent (ccPosR S) (A j)) := by
+  have hTot : 2 * (N : ℝ) + 2 ≤ ∑ j : Fin N, cost j := by
     rw [← Finset.add_sum_erase _ _ (Finset.mem_univ j₀)]; linarith only [hpb, hRest]
   have hm := mul_le_mul_of_nonneg_left hTot (Nat.cast_nonneg (α := ℝ) M)
   linarith only [hm, hHeavyTotal_le, hM_big, hM1]
@@ -1449,7 +1367,8 @@ private theorem pair_center_cost_eq {x1 y1 x2 y2 cx cy : ℝ}
 private theorem alpha_frac_le {M q C : ℝ} (hM : 0 < M) (hq : 0 < q) (hqC : q ≤ C) :
     (2 * M) / (2 * M + C) ≤ ((2 * M) / q) / ((2 * M) / q + 1) := by
   have h1 : ((2 * M) / q) / ((2 * M) / q + 1) = (2 * M) / (2 * M + q) := by field_simp [ne_of_gt hq]
-  rw [h1]; exact div_le_div_of_nonneg_left (by positivity) (by positivity) (by linarith only [hqC])
+  have h2M : 0 ≤ 2 * M := mul_nonneg zero_le_two (le_of_lt hM)
+  rw [h1]; exact div_le_div_of_nonneg_left h2M (add_pos (mul_pos two_pos hM) hq) (by linarith only [hqC])
 private theorem alpha_split_eq {M q X : ℝ} (hq : 0 < q) :
     M * (2 * X) = q * (((2 * M) / q) * X) := by
   field_simp [ne_of_gt hq]
@@ -1492,22 +1411,15 @@ private theorem cc_loop_parity (S : CycleClauseSystem) (assignV : ccVert S → F
   have hlen : S.loops[ℓ.val].pts.length = 2 * kL := by have := S.loops[ℓ.val].len_even; omega
   have hk3 : 3 ≤ kL := by have := S.loops[ℓ.val].len_ge_six; omega
   let lift (i : Fin (2 * kL)) : V := ⟨ℓ, ⟨i.val, by have := i.isLt; omega⟩⟩
+  have hℓ1 : ∀ i, (partnerV (lift i)).1 = ℓ := fun i => (hPS (lift i)).2.2.1.symm
   let pL (i : Fin (2 * kL)) : Fin (2 * kL) := ⟨(partnerV (lift i)).2.val, by
-    have hℓ1 : (partnerV (lift i)).1 = ℓ := (hPS (lift i)).2.2.1.symm
-    have hlt : (partnerV (lift i)).2.val < S.loops[ℓ.val].pts.length := by
-      cases hpu : partnerV (lift i) with
-      | mk ℓ' j' =>
-        have hℓ' : ℓ' = ℓ := by rw [hpu] at hℓ1; exact hℓ1
-        subst hℓ'; exact j'.isLt
-    omega⟩
+    cases hpu : partnerV (lift i) with
+    | mk ℓ' j' => have h' := hℓ1 i; rw [hpu] at h'; subst h'; exact hlen ▸ j'.isLt⟩
   have hpL_lift : ∀ i, lift (pL i) = partnerV (lift i) := fun i => by
-    have hℓ1 : (partnerV (lift i)).1 = ℓ := (hPS (lift i)).2.2.1.symm
     cases hpu : partnerV (lift i) with
     | mk ℓ' j' =>
-      have hℓ' : ℓ' = ℓ := by rw [hpu] at hℓ1; exact hℓ1
-      subst hℓ'
-      refine Sigma.ext rfl (heq_of_eq (Fin.ext ?_))
-      dsimp only [lift, pL]; rw [hpu]
+      have h' := hℓ1 i; rw [hpu] at h'; subst h'
+      refine Sigma.ext rfl (heq_of_eq (Fin.ext ?_)); dsimp only [lift, pL]; rw [hpu]
   have hpL_inv : ∀ i, pL (pL i) = i := fun i => Fin.ext (by
     have h := congrArg (fun x : V => x.2.val) (by rw [hpL_lift, hpL_lift, hPInv] : lift (pL (pL i)) = lift i)
     simpa [lift] using h)
@@ -1520,13 +1432,13 @@ private theorem cc_loop_parity (S : CycleClauseSystem) (assignV : ccVert S → F
     have hm : partnerV u ∈ A j := Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hPS u).2.1.trans hja⟩
     dsimp only [A] at hm; rw [hAj, Finset.mem_insert, Finset.mem_singleton] at hm; exact hm.resolve_left (hPS u).1
   cases u with | mk ℓu iu =>
-  dsimp at hu1; rcases hu1 with rfl
-  obtain ⟨e, he_par, he_pair⟩ := hbℓ ⟨iu.val, by have := iu.isLt; omega⟩
+  dsimp at hu1; rcases hu1 with rfl; let iu' : Fin (2 * kL) := ⟨iu.val, by have := iu.isLt; omega⟩
+  obtain ⟨e, he_par, he_pair⟩ := hbℓ iu'
   refine ⟨⟨e.val, by have := e.isLt; omega⟩, he_par, ?_⟩
   have himg := congrArg (Finset.image (fun x : Fin (2 * kL) => ccPosZ S (lift x))) he_pair
   simp only [Finset.image_insert, Finset.image_singleton] at himg
-  have hl1 : lift ⟨iu.val, by have := iu.isLt; omega⟩ = ⟨ℓu, iu⟩ := rfl
-  have hl2 : lift (pL ⟨iu.val, by have := iu.isLt; omega⟩) = v := by rw [hpL_lift, hl1, hp_eq]
+  have hl1 : lift iu' = ⟨ℓu, iu⟩ := rfl
+  have hl2 : lift (pL iu') = v := by rw [hpL_lift, hl1, hp_eq]
   rw [hl1, hl2] at himg; rw [himg]; unfold GridLoop.nextPt ccPosZ lift; simp [hlen]
 
 /-- **Generic `MNV '12` Planar Cycle-Clause Bridge (`cycleClauseSystem_iff_planarKMeans`):**
@@ -1541,13 +1453,12 @@ theorem cycleClauseSystem_iff_planarKMeans (S : CycleClauseSystem) :
   have hM_pos : 0 < M := by omega
   have : Nonempty (Fin N) := ⟨⟨0, by omega⟩⟩
   have hWF : PlanarKMeansWellFormed S.toPlanarKMeans := by
-    refine ⟨fun p hp => ?_, hN1, (intRatCode_val_and_den _).2 ▸ Nat.zero_lt_one⟩
+    have hden1 : ∀ z, 0 < (intRatCode z).2 := fun z => (intRatCode_val_and_den z).2 ▸ Nat.zero_lt_one
+    refine ⟨fun p hp => ?_, hN1, hden1 _⟩
     dsimp only [CycleClauseSystem.toPlanarKMeans] at hp; rcases List.mem_append.mp hp with hH | hC
     · rcases List.mem_flatMap.mp hH with ⟨L, _, hL⟩; rcases List.mem_flatMap.mp hL with ⟨q, _, hq⟩
-      rw [List.eq_of_mem_replicate hq]
-      exact ⟨(intRatCode_val_and_den q.1).2 ▸ Nat.zero_lt_one, (intRatCode_val_and_den q.2).2 ▸ Nat.zero_lt_one⟩
-    · rcases List.mem_map.mp hC with ⟨q, _, rfl⟩
-      exact ⟨(intRatCode_val_and_den q.1).2 ▸ Nat.zero_lt_one, (intRatCode_val_and_den q.2).2 ▸ Nat.zero_lt_one⟩
+      rw [List.eq_of_mem_replicate hq]; exact ⟨hden1 q.1, hden1 q.2⟩
+    · rcases List.mem_map.mp hC with ⟨q, _, rfl⟩; exact ⟨hden1 q.1, hden1 q.2⟩
   refine ⟨hWF, cycleClauseSystem_complete S, ?_⟩
   let V := ccVert S; let posZ := ccPosZ S; let posR := ccPosR S; let isAdj := ccAdj S
   have hV_card : Fintype.card V = 2 * N := cycleClause_V_card S; have hHeavy_sum := cycleClause_heavy_sum S
@@ -1558,10 +1469,9 @@ theorem cycleClauseSystem_iff_planarKMeans (S : CycleClauseSystem) :
   rintro ⟨(centers : Fin N → EuclideanSpace ℝ (Fin 2)), hcost⟩
   rw [hR_val] at hcost; dsimp only [CycleClauseSystem.toPlanarKMeans] at hcost
   rw [List.map_append, List.sum_append, hHeavy_sum, hClause_sum] at hcost
-  have hexMin : ∀ q : ℤ × ℤ, ∃ j : Fin N, dist (planarPoint (intPt q)) (centers j) ^ 2 =
-      ⨅ l : Fin N, dist (planarPoint (intPt q)) (centers l) ^ 2 := fun q => by
-    obtain ⟨j, _, hj⟩ := Finset.exists_min_image Finset.univ
-      (fun l : Fin N => dist (planarPoint (intPt q)) (centers l) ^ 2) ⟨⟨0, by omega⟩, Finset.mem_univ _⟩
+  let dPt (q : ℤ × ℤ) (l : Fin N) : ℝ := dist (planarPoint (intPt q)) (centers l) ^ 2
+  have hexMin : ∀ q : ℤ × ℤ, ∃ j : Fin N, dPt q j = ⨅ l : Fin N, dPt q l := fun q => by
+    obtain ⟨j, _, hj⟩ := Finset.exists_min_image Finset.univ (dPt q) ⟨⟨0, by omega⟩, Finset.mem_univ _⟩
     exact ⟨j, le_antisymm (le_ciInf fun l => hj l (Finset.mem_univ l)) (ciInf_le (Set.finite_range _).bddBelow j)⟩
   let assignV (v : V) : Fin N := Classical.choose (hexMin (posZ v))
   let assignC (c : Fin C) : Fin N := Classical.choose (hexMin S.clauses[c.val])
@@ -1570,35 +1480,33 @@ theorem cycleClauseSystem_iff_planarKMeans (S : CycleClauseSystem) :
   have hV_sum : ∑ j : Fin N, (A j).card = 2 * N := by
     simpa [A, hV_card] using Finset.sum_card_fiberwise_eq_card_filter
       (s := (Finset.univ : Finset V)) (t := (Finset.univ : Finset (Fin N))) (g := assignV)
-  have hHeavy_part : ∑ v : V, (⨅ l : Fin N, dist (planarPoint (intPt (posZ v))) (centers l) ^ 2) =
-      ∑ j : Fin N, ∑ v ∈ A j, dist (planarPoint (intPt (posZ v))) (centers j) ^ 2 := by
-    rw [Finset.sum_congr rfl fun v _ => (Classical.choose_spec (hexMin (posZ v))).symm,
-      ← Finset.sum_fiberwise_of_maps_to (g := assignV) (t := Finset.univ) (fun _ _ => Finset.mem_univ _)]
-    exact Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun v hv =>
-      congrArg (fun l => dist (planarPoint (intPt (posZ v))) (centers l) ^ 2) (Finset.mem_filter.mp hv).2
-  have hClause_part : ∑ c : Fin C, (⨅ l : Fin N, dist (planarPoint (intPt S.clauses[c.val])) (centers l) ^ 2) =
-      ∑ j : Fin N, ∑ c ∈ Q j, dist (planarPoint (intPt S.clauses[c.val])) (centers j) ^ 2 := by
-    rw [Finset.sum_congr rfl fun c _ => (Classical.choose_spec (hexMin S.clauses[c.val])).symm,
-      ← Finset.sum_fiberwise_of_maps_to (g := assignC) (t := Finset.univ) (fun _ _ => Finset.mem_univ _)]
-    exact Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun c hc =>
-      congrArg (fun l => dist (planarPoint (intPt S.clauses[c.val])) (centers l) ^ 2) (Finset.mem_filter.mp hc).2
+  have hPart : ∀ {α : Type} [Fintype α] [DecidableEq α] (g : α → Fin N) (f : α → Fin N → ℝ),
+      (∀ x, f x (g x) = ⨅ l, f x l) →
+      ∑ x : α, (⨅ l, f x l) = ∑ j : Fin N, ∑ x ∈ Finset.univ.filter (fun x => g x = j), f x j := by
+    intro α _ _ g f hfg
+    rw [Finset.sum_congr rfl fun x _ => (hfg x).symm,
+      ← Finset.sum_fiberwise_of_maps_to (g := g) (t := Finset.univ) (fun _ _ => Finset.mem_univ _)]
+    exact Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun x hx =>
+      congrArg (f x) (Finset.mem_filter.mp hx).2
+  have hHeavy_part := hPart assignV (fun v => dPt (posZ v)) (fun v => Classical.choose_spec (hexMin (posZ v)))
+  have hClause_part := hPart assignC (fun c => dPt S.clauses[c.val])
+    (fun c => Classical.choose_spec (hexMin S.clauses[c.val]))
   have hClusterCost : ∀ (B : Finset V) (c : EuclideanSpace ℝ (Fin 2)),
       (∑ v ∈ B, dist (planarPoint (intPt (posZ v))) c ^ 2) =
         finsetCost posR B (fun r => if r.val = 0 then c 0 else c 1) := fun B c => by
     unfold finsetCost sqDist; refine Finset.sum_congr rfl fun v _ => ?_
     rw [hDistInt, Fin.sum_univ_two]; simp [posR, ccPosR, posZ]
+  have hcost' : (M : ℝ) * ∑ v : V, (⨅ l : Fin N, dPt (posZ v) l) +
+      ∑ c : Fin C, (⨅ l : Fin N, dPt S.clauses[c.val] l) ≤ 2 * (M : ℝ) * (N : ℝ) + 49 * (C : ℝ) := hcost
   have hHeavyTotal_le : (M : ℝ) * ∑ j : Fin N, finsetCost posR (A j) (finsetCent posR (A j)) ≤
       2 * (M : ℝ) * (N : ℝ) + 49 * (C : ℝ) := by
-    have hC_nn : 0 ≤ ∑ c : Fin C, (⨅ l : Fin N, dist (planarPoint (intPt S.clauses[c.val])) (centers l) ^ 2) :=
+    have hC_nn : 0 ≤ ∑ c : Fin C, (⨅ l : Fin N, dPt S.clauses[c.val] l) :=
       Finset.sum_nonneg fun _ _ => le_ciInf fun _ => sq_nonneg _
     have hH_ge : ∑ j : Fin N, finsetCost posR (A j) (finsetCent posR (A j)) ≤
-        ∑ v : V, (⨅ l : Fin N, dist (planarPoint (intPt (posZ v))) (centers l) ^ 2) := by
+        ∑ v : V, (⨅ l : Fin N, dPt (posZ v) l) := by
       rw [hHeavy_part]
       exact Finset.sum_le_sum fun j _ => by rw [hClusterCost]; exact finsetCost_cent_le posR (A j) _
     have hm := mul_le_mul_of_nonneg_left hH_ge (Nat.cast_nonneg (α := ℝ) M)
-    have hcost' : (M : ℝ) * ∑ v : V, (⨅ l : Fin N, dist (planarPoint (intPt (posZ v))) (centers l) ^ 2) +
-        ∑ c : Fin C, (⨅ l : Fin N, dist (planarPoint (intPt S.clauses[c.val])) (centers l) ^ 2) ≤
-        2 * (M : ℝ) * (N : ℝ) + 49 * (C : ℝ) := hcost
     linarith only [hm, hC_nn, hcost']
   have hAllAdjPair := cc_sound_pairs S A hV_sum hHeavyTotal_le
   have hLoopPar := cc_loop_parity S assignV hAllAdjPair
@@ -1613,16 +1521,7 @@ theorem cycleClauseSystem_iff_planarKMeans (S : CycleClauseSystem) :
     have huv_ne : u ≠ v := fun h => hAdj_irrefl u (h ▸ huv_adj)
     obtain ⟨i, hi_par, hpair⟩ := hb_spec u.1 j u v hAj rfl
     let L := S.loops[u.1.val]; let p1 := L.pts[i.val]; let p2 := L.nextPt i
-    have hEdge4 : ((p1.1 : ℝ) - (p2.1 : ℝ)) ^ 2 + ((p1.2 : ℝ) - (p2.2 : ℝ)) ^ 2 = 4 := by
-      have h6 : 6 ≤ L.pts.length := L.len_ge_six; have hilt : i.val < L.pts.length := i.isLt
-      have hne_i : i ≠ ⟨(i.val + 1) % L.pts.length, Nat.mod_lt _ (by omega)⟩ := fun h => by
-        have hv := congrArg Fin.val h; dsimp at hv
-        by_cases hw : i.val + 1 = L.pts.length
-        · rw [hw, Nat.mod_self] at hv; omega
-        · rw [Nat.mod_eq_of_lt (by omega)] at hv; omega
-      have ha := L.adj_sqDist i ⟨(i.val + 1) % L.pts.length, Nat.mod_lt _ (by omega)⟩
-      simp only [hne_i, ↓reduceIte, true_or] at ha; unfold p1 p2 GridLoop.nextPt; unfold sqDistZ at ha
-      exact_mod_cast ha
+    have hEdge4 : ((p1.1 : ℝ) - (p2.1 : ℝ)) ^ 2 + ((p1.2 : ℝ) - (p2.2 : ℝ)) ^ 2 = 4 := gridLoop_edge_sq4 L i
     have hPairEq : (posZ u = p1 ∧ posZ v = p2) ∨ (posZ u = p2 ∧ posZ v = p1) := by
       have h1 : posZ u ∈ ({p1, p2} : Finset (ℤ × ℤ)) := hpair ▸ Finset.mem_insert_self _ _
       have h2 : posZ v ∈ ({p1, p2} : Finset (ℤ × ℤ)) := hpair ▸ Finset.mem_insert_of_mem (Finset.mem_singleton_self _)
@@ -1633,73 +1532,73 @@ theorem cycleClauseSystem_iff_planarKMeans (S : CycleClauseSystem) :
       rcases h1 with h1 | h1 <;> rcases h2 with h2 | h2 <;>
         first | exact absurd (h1.trans h2.symm) hne_z | exact Or.inl ⟨h1, h2⟩ | exact Or.inr ⟨h1, h2⟩
     let mx : ℝ := ((p1.1 : ℝ) + (p2.1 : ℝ)) / 2; let my : ℝ := ((p1.2 : ℝ) + (p2.2 : ℝ)) / 2
+    let cx := centers j 0; let cy := centers j 1
     have hHExp : ∑ v' ∈ A j, dist (planarPoint (intPt (posZ v'))) (centers j) ^ 2 =
-        2 + 2 * ((mx - centers j 0) ^ 2 + (my - centers j 1) ^ 2) := by
+        2 + 2 * ((mx - cx) ^ 2 + (my - cy) ^ 2) := by
       rw [hAj, Finset.sum_pair huv_ne, hDistInt, hDistInt]
-      rcases hPairEq with ⟨hu, hv⟩ | ⟨hu, hv⟩
-      · rw [hu, hv]; exact pair_center_cost_eq hEdge4
-      · rw [hu, hv, add_comm]; exact pair_center_cost_eq hEdge4
+      rcases hPairEq with ⟨hu, hv⟩ | ⟨hu, hv⟩ <;> [skip; rw [add_comm]] <;> rw [hu, hv] <;>
+        exact pair_center_cost_eq hEdge4
     rw [hHExp]; by_cases hQ0 : (Q j).card = 0
     · rw [Finset.card_eq_zero.mp hQ0, Finset.sum_empty, Finset.sum_empty, mul_zero, add_zero, add_zero]
       have hmul := mul_nonneg (Nat.cast_nonneg (α := ℝ) M)
-        (mul_nonneg (by norm_num : (0 : ℝ) ≤
-          2) (add_nonneg (sq_nonneg (mx - centers j 0)) (sq_nonneg (my - centers j 1))))
+        (mul_nonneg zero_le_two (add_nonneg (sq_nonneg (mx - cx)) (sq_nonneg (my - cy))))
       linarith only [hmul]
-    · have hQr_pos : (0 : ℝ) < ((Q j).card : ℝ) := Nat.cast_pos.mpr (by omega)
-      have hQr_le : ((Q j).card : ℝ) ≤ (C : ℝ) := by
-        exact_mod_cast (Finset.card_le_univ (Q j) |>.trans_eq (Fintype.card_fin C))
-      have hMr_pos : (0 : ℝ) < (M : ℝ) := Nat.cast_pos.mpr hM_pos; let α : ℝ := (2 * (M : ℝ)) / ((Q j).card : ℝ)
+    · let MR : ℝ := M; let CR : ℝ := C
+      have hQr_pos : (0 : ℝ) < ((Q j).card : ℝ) := Nat.cast_pos.mpr (by omega)
+      have hQr_le : ((Q j).card : ℝ) ≤ CR := by
+        dsimp only [CR]; exact_mod_cast (Finset.card_le_univ (Q j) |>.trans_eq (Fintype.card_fin C))
+      have hMr_pos : (0 : ℝ) < MR := Nat.cast_pos.mpr hM_pos; let α : ℝ := (2 * MR) / ((Q j).card : ℝ)
       have hFrac := alpha_frac_le hMr_pos hQr_pos hQr_le
-      have hM_split : (M : ℝ) * (2 * ((mx - centers j 0) ^ 2 + (my - centers j 1) ^ 2)) =
-          ∑ _c ∈ Q j, α * ((mx - centers j 0) ^ 2 + (my - centers j 1) ^ 2) := by
+      let dx := mx - cx; let dy := my - cy; let coef := (2 * MR) / (2 * MR + CR)
+      have hM_split : MR * (2 * (dx ^ 2 + dy ^ 2)) = ∑ _c ∈ Q j, α * (dx ^ 2 + dy ^ 2) := by
         rw [Finset.sum_const, nsmul_eq_mul]; exact alpha_split_eq hQr_pos
       have hsum := Finset.sum_le_sum fun c (_ : c ∈ Q j) =>
-        (show ((2 * (M : ℝ)) / (2 * (M : ℝ) + (C : ℝ))) * (if c = cBad then (53 : ℝ) else 49) ≤
-            α * ((mx - centers j 0) ^ 2 + (my - centers j 1) ^ 2) +
-              dist (planarPoint (intPt S.clauses[c.val])) (centers j) ^ 2 by
-          rw [hDistInt]
-          have hcs := pair_shift_cauchy_bound α (mx - centers j 0) (my - centers j 1)
-            ((S.clauses[c.val].1 : ℝ) - centers j 0) ((S.clauses[c.val].2 : ℝ) - centers j 1)
-            (div_pos (by positivity) hQr_pos)
-          have hsq : ((mx - centers j 0) - ((S.clauses[c.val].1 : ℝ) - centers j 0)) ^ 2 +
-              ((my - centers j 1) - ((S.clauses[c.val].2 : ℝ) - centers j 1)) ^ 2 =
-              (sqDist4x S.clauses[c.val] p1 p2 : ℝ) / 4 := by unfold sqDist4x; dsimp [mx, my]; push_cast; ring
+        (show coef * (if c = cBad then (53 : ℝ) else 49) ≤
+            α * (dx ^ 2 + dy ^ 2) + dist (planarPoint (intPt S.clauses[c.val])) (centers j) ^ 2 by
+          let q := S.clauses[c.val]; rw [hDistInt]
+          have hcs := pair_shift_cauchy_bound α dx dy ((q.1 : ℝ) - cx) ((q.2 : ℝ) - cy)
+            (div_pos (mul_pos two_pos hMr_pos) hQr_pos)
+          have hsq : (dx - ((q.1 : ℝ) - cx)) ^ 2 + (dy - ((q.2 : ℝ) - cy)) ^ 2 =
+              (sqDist4x q p1 p2 : ℝ) / 4 := by unfold sqDist4x; dsimp [dx, dy, mx, my, cx, cy]; push_cast; ring
           rw [hsq] at hcs; have hcm := S.clause_miss c u.1 i
-          have hbd : (if c = cBad then (53 : ℝ) else 49) ≤ (sqDist4x S.clauses[c.val] p1 p2 : ℝ) / 4 := by
-            by_cases hcb : c = cBad
-            · subst hcb; simp only [↓reduceIte]
-              have h212 : (212 : ℝ) ≤ (sqDist4x S.clauses[c.val] p1 p2 : ℝ) := by
-                exact_mod_cast hcm.2 (fun hm => hcBad _ hm hi_par.symm)
+          have hbd : (if c = cBad then (53 : ℝ) else 49) ≤ (sqDist4x q p1 p2 : ℝ) / 4 := by
+            split_ifs with hcb
+            · subst hcb; have h212 : (212 : ℝ) ≤ (sqDist4x q p1 p2 : ℝ) := by
+                exact_mod_cast hcm.2 fun hm => hcBad _ hm hi_par.symm
               linarith only [h212]
-            · simp only [hcb, ↓reduceIte]
-              have h196 : (196 : ℝ) ≤ (sqDist4x S.clauses[c.val] p1 p2 : ℝ) := by exact_mod_cast hcm.1
+            · have h196 : (196 : ℝ) ≤ (sqDist4x q p1 p2 : ℝ) := by exact_mod_cast hcm.1
               linarith only [h196]
-          have hsq_nn : 0 ≤ (sqDist4x S.clauses[c.val] p1 p2 : ℝ) / 4 := by unfold sqDist4x; push_cast; positivity
-          exact le_trans (mul_le_mul_of_nonneg_left hbd (by positivity))
+          have hsq_nn : 0 ≤ (sqDist4x q p1 p2 : ℝ) / 4 := by
+            unfold sqDist4x; push_cast; exact div_nonneg (add_nonneg (sq_nonneg _) (sq_nonneg _)) (by norm_num)
+          have hcoef_nn : 0 ≤ coef := div_nonneg (mul_pos two_pos hMr_pos).le
+            (add_nonneg (mul_pos two_pos hMr_pos).le (Nat.cast_nonneg C))
+          exact le_trans (mul_le_mul_of_nonneg_left hbd hcoef_nn)
             (le_trans (mul_le_mul_of_nonneg_right hFrac hsq_nn) hcs))
-      rw [Finset.sum_add_distrib, ← hM_split, ← Finset.mul_sum] at hsum; linarith only [hsum]
+      dsimp only [MR, CR] at hM_split hsum; rw [Finset.sum_add_distrib, ← hM_split, ← Finset.mul_sum] at hsum
+      linarith only [hsum]
   have hAll := Finset.sum_le_sum fun j (_ : j ∈ Finset.univ) => hPerJ j
-  have hConst : ∑ _j : Fin N, 2 * (M : ℝ) = 2 * (M : ℝ) * (N : ℝ) := by
+  let MR : ℝ := M; let CR : ℝ := C
+  have hConst : ∑ _j : Fin N, 2 * MR = 2 * MR * (N : ℝ) := by
     rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]; ring
-  have hM_pull : ∑ j : Fin N, (M : ℝ) * ∑ v ∈ A j, dist (planarPoint (intPt (posZ v))) (centers j) ^ 2 =
-      (M : ℝ) * ∑ j : Fin N, ∑ v ∈ A j, dist (planarPoint (intPt (posZ v))) (centers j) ^ 2 := (Finset.mul_sum ..).symm
-  have hSumQ : ∑ j : Fin N, ∑ c ∈ Q j, (if c = cBad then (53 : ℝ) else 49) = 49 * (C : ℝ) + 4 := by
+  have hM_pull : ∑ j : Fin N, MR * ∑ v ∈ A j, dist (planarPoint (intPt (posZ v))) (centers j) ^ 2 =
+      MR * ∑ j : Fin N, ∑ v ∈ A j, dist (planarPoint (intPt (posZ v))) (centers j) ^ 2 := (Finset.mul_sum ..).symm
+  have hSumQ : ∑ j : Fin N, ∑ c ∈ Q j, (if c = cBad then (53 : ℝ) else 49) = 49 * CR + 4 := by
     rw [Finset.sum_fiberwise_of_maps_to (g := assignC) (t := Finset.univ) (fun _ _ => Finset.mem_univ _),
       Finset.sum_congr rfl (fun c _ => show (if c = cBad then (53 : ℝ) else 49) = 49 + (if c = cBad then 4 else 0) by
         split_ifs <;> norm_num),
       Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, Finset.sum_ite_eq']
-    simp; ring
+    dsimp only [CR]; simp; ring
+  dsimp only [MR, CR] at hConst hM_pull hSumQ
   rw [Finset.sum_add_distrib, Finset.sum_add_distrib, hConst, ← Finset.mul_sum, hM_pull,
     ← hHeavy_part, ← hClause_part, hSumQ] at hAll
-  have hStrict : 49 * (C : ℝ) < ((2 * (M : ℝ)) / (2 * (M : ℝ) + (C : ℝ))) * (49 * (C : ℝ) + 4) := by
-    rw [div_mul_eq_mul_div, lt_div_iff₀ (by positivity)]
-    have h8Mr : 49 * (C : ℝ) ^ 2 < 8 * (M : ℝ) := by exact_mod_cast (show 49 * C ^ 2 < 8 * M by omega)
-    have hring : 49 * (C : ℝ) * (2 * (M : ℝ) + (C : ℝ)) = 2 * (M : ℝ) * (49 * (C : ℝ)) + 49 * (C : ℝ) ^ 2 := by ring
+  have hStrict : 49 * CR < ((2 * MR) / (2 * MR + CR)) * (49 * CR + 4) := by
+    have hden_pos : 0 < 2 * MR + CR :=
+      add_pos_of_pos_of_nonneg (mul_pos two_pos (Nat.cast_pos.mpr hM_pos)) (Nat.cast_nonneg C)
+    rw [div_mul_eq_mul_div, lt_div_iff₀ hden_pos]
+    have h8Mr : 49 * CR ^ 2 < 8 * MR := by dsimp only [MR, CR]; exact_mod_cast (show 49 * C ^ 2 < 8 * M by omega)
+    have hring : 49 * CR * (2 * MR + CR) = 2 * MR * (49 * CR) + 49 * CR ^ 2 := by ring
     linarith only [h8Mr, hring]
-  have hcost' : (M : ℝ) * ∑ v : V, (⨅ l : Fin N, dist (planarPoint (intPt (posZ v))) (centers l) ^ 2) +
-      ∑ c : Fin C, (⨅ l : Fin N, dist (planarPoint (intPt S.clauses[c.val])) (centers l) ^ 2) ≤
-      2 * (M : ℝ) * (N : ℝ) + 49 * (C : ℝ) := hcost
-  linarith only [hAll, hStrict, hcost']
+  dsimp only [MR, CR] at hStrict; linarith only [hAll, hStrict, hcost']
 
 /-! ### 2.3 Symbolic Rectangles, Five Verified `S = 114` Tiles, & `3-SAT → PlanarKMeansWanted` -/
 
@@ -1748,10 +1647,12 @@ private def passClauses : List ((ℤ × ℤ) × List (Fin 6 × Bool)) :=
   [ ((23, 31), [(0, false), (4, true)]), ((23, 33), [(0, true), (4, false)]),
     ((55, 33), [(4, false), (5, false)]), ((55, 31), [(4, true), (5, true)]),
     ((91, 33), [(5, false), (1, false)]), ((91, 31), [(5, true), (1, true)]) ]
-private def tapPosClauses : List ((ℤ × ℤ) × List (Fin 6 × Bool)) :=
-  passClauses ++ [((63, 91), [(5, false), (2, false)]), ((65, 91), [(5, true), (2, true)])]
-private def tapNegClauses : List ((ℤ × ℤ) × List (Fin 6 × Bool)) :=
-  passClauses ++ [((31, 91), [(4, false), (2, false)]), ((33, 91), [(4, true), (2, true)])]
+private def tapPosExtra : List ((ℤ × ℤ) × List (Fin 6 × Bool)) :=
+  [((63, 91), [(5, false), (2, false)]), ((65, 91), [(5, true), (2, true)])]
+private def tapNegExtra : List ((ℤ × ℤ) × List (Fin 6 × Bool)) :=
+  [((31, 91), [(4, false), (2, false)]), ((33, 91), [(4, true), (2, true)])]
+private def tapPosClauses : List ((ℤ × ℤ) × List (Fin 6 × Bool)) := passClauses ++ tapPosExtra
+private def tapNegClauses : List ((ℤ × ℤ) × List (Fin 6 × Bool)) := passClauses ++ tapNegExtra
 private def capClauses : List ((ℤ × ℤ) × List (Fin 8 × Bool)) :=
   [ ((25, 23), [(0, false), (3, false)]), ((27, 23), [(0, true), (3, true)]),
     ((25, 51), [(3, false), (6, false)]), ((27, 51), [(3, true), (6, true)]),
@@ -1767,6 +1668,15 @@ private def capRectSpec (k : Fin 8) : ℤ × ℤ × ℕ × ℕ :=
   match k.val with
   | 0 => (22, -16, 35, 16) | 1 => (136, -16, 35, 16) | 2 => (250, -16, 35, 16) | 3 => (24, 30, 28, 7)
   | 4 => (140, 30, 31, 12) | 5 => (262, 30, 28, 7) | 6 => (24, 58, 70, 8) | _ => (178, 58, 70, 8)
+private theorem tapRectSpec_ge_two (k : Fin 6) : 2 ≤ (tapRectSpec k).2.2.1 ∧ 2 ≤ (tapRectSpec k).2.2.2 := by
+  fin_cases k <;> decide
+private theorem capRectSpec_ge_two (k : Fin 8) : 2 ≤ (capRectSpec k).2.2.1 ∧ 2 ≤ (capRectSpec k).2.2.2 := by
+  fin_cases k <;> decide
+private theorem mkRectLoop_congr {x1 x2 y1 y2 : ℤ} {w h : ℕ}
+    {hw1 : 2 ≤ w} {hh1 : 2 ≤ h} {hw2 : 2 ≤ w} {hh2 : 2 ≤ h}
+    (hx : x1 = x2) (hy : y1 = y2) :
+    mkRectLoop x1 y1 w h hw1 hh1 = mkRectLoop x2 y2 w h hw2 hh2 := by
+  subst hx; subst hy; rfl
 private def xInnerH (k : Fin 5) : List (ℕ × ℕ) :=
   match k.val with | 0 => xAlH | 1 => xBeH | 2 => xGaH | 3 => xDeH | _ => xXiH
 private def xInnerLoop (k : Fin 5) : GridLoop :=
@@ -1781,7 +1691,7 @@ private theorem all_tiles_geometry_and_truth_tables :
     ((List.finRange 5).all fun k => let hs := xInnerH k; let lid : Fin 9 := ⟨k.val + 4, by omega⟩
       xClauses.all fun cl => checkClauseHalf cl.1 hs
         (cl.2.any fun lp => lp.1 == lid && lp.2 == false) (cl.2.any fun lp => lp.1 == lid && lp.2 == true)) = true ∧
-    ((passClauses ++ tapPosClauses ++ tapNegClauses).all fun cl => (List.finRange 6).all fun k =>
+    ((passClauses ++ tapPosExtra ++ tapNegExtra).all fun cl => (List.finRange 6).all fun k =>
       let s := tapRectSpec k
       rectClauseCheck s.1 s.2.1 s.2.2.1 s.2.2.2 cl.1
         (cl.2.any fun lp => lp.1 == k && lp.2 == false) (cl.2.any fun lp => lp.1 == k && lp.2 == true)) = true ∧
@@ -1789,7 +1699,7 @@ private theorem all_tiles_geometry_and_truth_tables :
       let s := capRectSpec k
       rectClauseCheck s.1 s.2.1 s.2.2.1 s.2.2.2 cl.1
         (cl.2.any fun lp => lp.1 == k && lp.2 == false) (cl.2.any fun lp => lp.1 == k && lp.2 == true)) = true ∧
-    ((passClauses ++ tapPosClauses ++ tapNegClauses).all fun cl =>
+    ((passClauses ++ tapPosExtra ++ tapNegExtra).all fun cl =>
       decide (23 ≤ cl.1.1 ∧ cl.1.1 ≤ 91 ∧ 23 ≤ cl.1.2 ∧ cl.1.2 ≤ 91) && cl.2.all fun x => x.1 != 3) = true ∧
     (passClauses.all fun cl => cl.2.all fun x => x.1 != 2) = true ∧
     (xClauses.all fun cl => decide (23 ≤ cl.1.1 ∧ cl.1.1 ≤ 91 ∧ 23 ≤ cl.1.2 ∧ cl.1.2 ≤ 91)) = true ∧
@@ -1801,6 +1711,23 @@ private def env8 (l0 l1 l2 p0 p1 p2 a0 a2 : Bool) (k : Fin 8) : Bool :=
   match k.val with | 0 => l0 | 1 => l1 | 2 => l2 | 3 => p0 | 4 => p1 | 5 => p2 | 6 => a0 | _ => a2
 private def env9 (a1 a2 b1 b2 al be ga de xi : Bool) (k : Fin 9) : Bool :=
   match k.val with | 0 => a1 | 1 => a2 | 2 => b1 | 3 => b2 | 4 => al | 5 => be | 6 => ga | 7 => de | _ => xi
+private theorem xClauses_unique (a1 a2 b1 b2 al be ga de xi : Bool) :
+    xClauses.all (fun cl => cl.2.any fun lp => env9 a1 a2 b1 b2 al be ga de xi lp.1 == lp.2) = true →
+    a2 = a1 ∧ b2 = b1 := by
+  intro h; let ev := env9 a1 a2 b1 b2 al be ga de xi
+  change xClauses.all (fun cl => cl.2.any fun lp => ev lp.1 == lp.2) = true at h
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8⟩ :
+      ev 0 = a1 ∧ ev 1 = a2 ∧ ev 2 = b1 ∧ ev 3 = b2 ∧ ev 4 = al ∧ ev 5 = be ∧ ev 6 = ga ∧ ev 7 = de ∧ ev 8 = xi :=
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  simp only [xClauses, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, List.any_cons,
+    List.any_nil, Bool.or_false, h0, h1, h2, h3, h4, h5, h6, h7, h8] at h
+  rcases h with ⟨c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17⟩
+  cases al <;> cases be <;> cases ga <;> cases de
+  all_goals first
+    | exact absurd c12 (by decide) | exact absurd c13 (by decide)
+    | exact absurd c14 (by decide) | exact absurd c15 (by decide)
+    | (cases xi <;> first | exact absurd c16 (by decide) | exact absurd c17 (by decide))
+    | (cases a1 <;> cases b1 <;> cases a2 <;> cases b2 <;> simp at c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 ⊢)
 private theorem all_tiles_truth_tables :
     (∀ a1 b1 : Bool, ∃ al be ga de xi : Bool,
       let env := env9 a1 a1 b1 b1 al be ga de xi
@@ -1826,9 +1753,35 @@ private theorem all_tiles_truth_tables :
         capClauses.all (fun cl => cl.2.any fun lp => env lp.1 == lp.2) = true) ∧
     (∀ l0 l1 l2 p0 p1 p2 a0 a2 : Bool,
       let env := env8 l0 l1 l2 p0 p1 p2 a0 a2
-      capClauses.all (fun cl => cl.2.any fun lp => env lp.1 == lp.2) = true → (l0 = true ∨ l1 = false ∨ l2 = true)) :=
-        by
-  decide
+      capClauses.all (fun cl => cl.2.any fun lp => env lp.1 == lp.2) = true →
+        (l0 = true ∨ l1 = false ∨ l2 = true)) := by
+  refine ⟨fun a1 b1 => ?_, xClauses_unique, fun b => by cases b <;> rfl,
+    fun b neg => by cases b <;> cases neg <;> rfl, by decide, fun l0 l1 l2 h => ?_,
+    fun l0 l1 l2 p0 p1 p2 a0 a2 => ?_⟩
+  · cases a1 <;> cases b1
+    · exact ⟨false, false, true, false, false, rfl⟩
+    · exact ⟨false, true, false, false, true, rfl⟩
+    · exact ⟨false, false, false, true, false, rfl⟩
+    · exact ⟨true, false, false, false, true, rfl⟩
+  · refine ⟨!l0, l1, l2, l0, !l2, ?_⟩
+    cases l0 <;> cases l1 <;> cases l2
+    all_goals first | exact absurd h (by decide) | decide
+  · dsimp only; intro h; cases l0
+    · cases l1
+      · exact Or.inr (Or.inl rfl)
+      · cases l2
+        · let ev := env8 false true false p0 p1 p2 a0 a2
+          change capClauses.all (fun cl => cl.2.any fun lp => ev lp.1 == lp.2) = true at h
+          obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7⟩ :
+              ev 0 = false ∧ ev 1 = true ∧ ev 2 = false ∧ ev 3 = p0 ∧ ev 4 = p1 ∧ ev 5 = p2 ∧ ev 6 = a0 ∧ ev 7 = a2 :=
+            ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+          simp only [capClauses, List.all_cons, List.all_nil, Bool.and_true, Bool.and_eq_true, List.any_cons,
+            List.any_nil, Bool.or_false, h0, h1, h2, h3, h4, h5, h6, h7] at h
+          rcases h with ⟨c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10⟩
+          cases p0 <;> simp at c0 c1; cases a0 <;> simp at c2 c3
+          cases p1 <;> simp at c4 c5; cases p2 <;> simp at c6 c7; cases a2 <;> simp at c8 c9 c10
+        · exact Or.inr (Or.inr rfl)
+    · exact Or.inl rfl
 private def colLit {n : ℕ} (φ : GJS3SAT n) (c : Fin (3 * φ.length)) : GJS2Lit n :=
   let cl := φ[c.val / 3]'(by omega)
   if c.val % 3 = 0 then cl.1 else if c.val % 3 = 1 then cl.2.1 else cl.2.2
@@ -1857,6 +1810,12 @@ private def tagBBox {n : ℕ} (m : ℕ) : GridLoopTag n m → ℤ × ℤ × ℤ 
     let dx : ℤ := 342 * (j.val : ℤ); let dy : ℤ := 114 * (n : ℤ)
     let s := capRectSpec ⟨k.val + 3, by omega⟩
     shiftBBox dx dy (s.1, s.1 + 2 * (s.2.2.1 : ℤ), s.2.1, s.2.1 + 2 * (s.2.2.2 : ℤ))
+private def outerBBox {n : ℕ} (m : ℕ) : GridLoopTag n m → ℤ × ℤ × ℤ × ℤ
+  | .hPort r c => shiftBBox (114 * (c.val : ℤ)) (114 * (r.val : ℤ)) (-16, 16, 22, 92)
+  | .vPort r c => shiftBBox (114 * (c.val : ℤ)) (114 * ((r.val + 1 : ℕ) : ℤ)) (22, 92, -16, 16)
+  | .tileTap r c _ => shiftBBox (114 * (c.val : ℤ)) (114 * (r.val : ℤ)) (30, 84, 30, 84)
+  | .tileCross r c _ => shiftBBox (114 * (c.val : ℤ)) (114 * (r.val : ℤ)) (22, 92, 30, 92)
+  | .cap j _ => shiftBBox (342 * (j.val : ℤ)) (114 * (n : ℤ)) (24, 318, 30, 74)
 private def tileLoopOfTag {n : ℕ} (m : ℕ) : GridLoopTag n m → GridLoop × (ℤ × ℤ × ℤ × ℤ)
   | t@(.hPort r c) =>
     (mkRectLoop (-16 + 114 * (c.val : ℤ)) (22 + 114 * (r.val : ℤ)) 16 35 (by omega) (by omega), tagBBox m t)
@@ -1871,9 +1830,9 @@ private def tileLoopOfTag {n : ℕ} (m : ℕ) : GridLoopTag n m → GridLoop × 
     ((xInnerLoop k).shift (114 * (c.val : ℤ)) (114 * (r.val : ℤ)), tagBBox m t)
   | t@(.cap j k) =>
     let dx : ℤ := 342 * (j.val : ℤ); let dy : ℤ := 114 * (n : ℤ)
-    let s := capRectSpec ⟨k.val + 3, by omega⟩
+    let k8 : Fin 8 := ⟨k.val + 3, by omega⟩; let s := capRectSpec k8
     (mkRectLoop (s.1 + dx) (s.2.1 + dy) s.2.2.1 s.2.2.2
-      (by fin_cases k <;> decide) (by fin_cases k <;> decide), tagBBox m t)
+      (capRectSpec_ge_two k8).1 (capRectSpec_ge_two k8).2, tagBBox m t)
 private theorem tileLoopOfTag_inBBox {n : ℕ} (m : ℕ) (t : GridLoopTag n m) :
     ∀ p ∈ (tileLoopOfTag m t).1.pts, inBBox p (tagBBox m t) := by
   have hsh : ∀ (dx dy : ℤ) (L : GridLoop) (bb : ℤ × ℤ × ℤ × ℤ),
@@ -1899,7 +1858,15 @@ private theorem tileLoopOfTag_inBBox {n : ℕ} (m : ℕ) (t : GridLoopTag n m) :
     · exact hsh _ _ _ _ (checkInBBoxH_sound _ 33 46 15 25 xInner_bboxes.2.2.1)
     · exact hsh _ _ _ _ (checkInBBoxH_sound _ 11 26 15 25 xInner_bboxes.2.2.2.1)
     · exact hsh _ _ _ _ (checkInBBoxH_sound _ 27 31 26 31 xInner_bboxes.2.2.2.2.1)
-  | cap j k => exact hrb _ _ _ _ _ _ (by fin_cases k <;> decide) (by fin_cases k <;> decide)
+  | cap j k => exact hrb _ _ _ _ _ _ (capRectSpec_ge_two _).1 (capRectSpec_ge_two _).2
+private theorem tileLoopOfTag_inOuterBBox {n : ℕ} (m : ℕ) (t : GridLoopTag n m) :
+    ∀ p ∈ (tileLoopOfTag m t).1.pts, inBBox p (outerBBox m t) := by
+  intro p hp; have h := tileLoopOfTag_inBBox m t p hp
+  cases t with
+  | hPort _ _ | vPort _ _ => exact h
+  | tileTap _ _ k | tileCross _ _ k =>
+    fin_cases k <;> (simp only [inBBox, tagBBox, outerBBox, shiftBBox] at h ⊢; omega)
+  | cap _ k => fin_cases k <;> (simp only [inBBox, tagBBox, outerBBox, capRectSpec, shiftBBox] at h ⊢; omega)
 private def activeTags {n : ℕ} (φ : GJS3SAT n) : List (GridLoopTag n φ.length) :=
   let m := φ.length
   ((List.finRange n).flatMap fun r => (List.finRange (3 * m + 1)).map fun c => GridLoopTag.hPort r c) ++
@@ -1914,32 +1881,21 @@ private def tagInActive {n : ℕ} (φ : GJS3SAT n) : GridLoopTag n φ.length →
   | .tileCross r c _ => (colLit φ c).var.val < r.val
 private theorem mem_activeTags_iff {n : ℕ} (φ : GJS3SAT n) (t : GridLoopTag n φ.length) :
     t ∈ activeTags φ ↔ tagInActive φ t := by
-  unfold activeTags tagInActive
+  unfold activeTags
   simp only [List.mem_append, List.mem_flatMap, List.mem_map, List.mem_finRange, true_and]
   cases t with
   | hPort r c => exact ⟨fun _ => trivial, fun _ => Or.inl (Or.inl (Or.inl ⟨r, c, rfl⟩))⟩
   | vPort r c => exact ⟨fun _ => trivial, fun _ => Or.inl (Or.inl (Or.inr ⟨r, c, rfl⟩))⟩
   | cap j k => exact ⟨fun _ => trivial, fun _ => Or.inr ⟨j, k, rfl⟩⟩
   | tileTap r c k =>
-    constructor
-    · rintro (((⟨_, _, h⟩ | ⟨_, _, h⟩) | ⟨r', c', h⟩) | ⟨_, _, h⟩)
-      · cases h
-      · cases h
-      · split_ifs at h with hle
-        · rcases List.mem_map.mp h with ⟨_, _, heq⟩; injection heq with hr hc _; subst hr; subst hc; exact hle
-        · rcases List.mem_map.mp h with ⟨_, _, heq⟩; cases heq
-      · cases h
-    · intro hle; exact Or.inl (Or.inr ⟨r, c, by simp [hle]⟩)
+    refine ⟨?_, fun hle => Or.inl (Or.inr ⟨r, c, by dsimp [tagInActive] at hle; simp [hle]⟩)⟩
+    rintro (((⟨_, _, h⟩ | ⟨_, _, h⟩) | ⟨r', c', h⟩) | ⟨_, _, h⟩) <;> first | cases h |
+      (split_ifs at h with hle <;> rcases List.mem_map.mp h with ⟨_, _, heq⟩ <;> cases heq; exact hle)
   | tileCross r c k =>
-    constructor
-    · rintro (((⟨_, _, h⟩ | ⟨_, _, h⟩) | ⟨r', c', h⟩) | ⟨_, _, h⟩)
-      · cases h
-      · cases h
-      · split_ifs at h with hle
-        · rcases List.mem_map.mp h with ⟨_, _, heq⟩; cases heq
-        · rcases List.mem_map.mp h with ⟨_, _, heq⟩; injection heq with hr hc _; subst hr; subst hc; omega
-      · cases h
-    · intro hgt; exact Or.inl (Or.inr ⟨r, c, by simp [show ¬ (r.val ≤ (colLit φ c).var.val) by omega]⟩)
+    refine ⟨?_, fun hgt => Or.inl (Or.inr ⟨r, c, by
+      dsimp [tagInActive] at hgt; simp [show ¬ (r.val ≤ (colLit φ c).var.val) by omega]⟩)⟩
+    rintro (((⟨_, _, h⟩ | ⟨_, _, h⟩) | ⟨r', c', h⟩) | ⟨_, _, h⟩) <;> first | cases h |
+      (split_ifs at h with hle <;> rcases List.mem_map.mp h with ⟨_, _, heq⟩ <;> cases heq; exact Nat.lt_of_not_le hle)
 private theorem activeTags_nodup {n : ℕ} (φ : GJS3SAT n) : (activeTags φ).Nodup := by
   have hfm : ∀ {α β : Type} (xs : List α) (g : α → List β),
       xs.Nodup → (∀ x ∈ xs, (g x).Nodup) →
@@ -1954,47 +1910,40 @@ private theorem activeTags_nodup {n : ℕ} (φ : GJS3SAT n) : (activeTags φ).No
           subst heq; rcases List.mem_flatMap.mp hb with ⟨y, hy, hay⟩
           exact hd x List.mem_cons_self y (List.mem_cons_of_mem _ hy) (fun h => hnd.1 (h ▸ hy)) a ha hay⟩
   unfold activeTags
+  have h2d : ∀ {α β γ : Type} (xs : List α) (ys : List β) (f : α → β → γ),
+      xs.Nodup → ys.Nodup → (∀ a₁ b₁ a₂ b₂, f a₁ b₁ = f a₂ b₂ → a₁ = a₂ ∧ b₁ = b₂) →
+      (xs.flatMap fun a => ys.map (f a)).Nodup := fun xs ys f hx hy hf =>
+    hfm _ _ hx (fun _ _ => hy.map fun _ _ h => (hf _ _ _ _ h).2)
+      (fun _ _ _ _ hne _ h1 h2 => by
+        rcases List.mem_map.mp h1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp h2 with ⟨_, _, h⟩
+        exact hne (hf _ _ _ _ h).1.symm)
   refine List.nodup_append.mpr ⟨List.nodup_append.mpr ⟨List.nodup_append.mpr ⟨?_, ?_, ?_⟩, ?_, ?_⟩, ?_, ?_⟩
-  · exact hfm _ _ (List.nodup_finRange n) (fun _ _ => (List.nodup_finRange _).map fun _ _ h => by injection h)
-      (fun _ _ _ _ hne _ h1 h2 =>
-        by rcases List.mem_map.mp h1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp h2 with ⟨_, _,
-          h⟩; injection h with hr; exact hne hr.symm)
-  · exact hfm _ _ (List.nodup_finRange n) (fun _ _ => (List.nodup_finRange _).map fun _ _ h => by injection h)
-      (fun _ _ _ _ hne _ h1 h2 =>
-        by rcases List.mem_map.mp h1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp h2 with ⟨_, _,
-          h⟩; injection h with hr; exact hne hr.symm)
-  · intro a h1 b h2 heq; subst heq; rcases List.mem_flatMap.mp h1 with ⟨_, _, hm1⟩
-    rcases List.mem_map.mp hm1 with ⟨_, _, rfl⟩
+  · exact h2d _ _ GridLoopTag.hPort (List.nodup_finRange n) (List.nodup_finRange _)
+      fun _ _ _ _ h => by injection h with h1 h2; exact ⟨h1, h2⟩
+  · exact h2d _ _ GridLoopTag.vPort (List.nodup_finRange n) (List.nodup_finRange _)
+      fun _ _ _ _ h => by injection h with h1 h2; exact ⟨h1, h2⟩
+  · intro a h1 b h2 heq; subst heq
+    rcases List.mem_flatMap.mp h1 with ⟨_, _, hm1⟩; rcases List.mem_map.mp hm1 with ⟨_, _, rfl⟩
     rcases List.mem_flatMap.mp h2 with ⟨_, _, hm2⟩; rcases List.mem_map.mp hm2 with ⟨_, _, h⟩; cases h
   · exact hfm _ _ (List.nodup_finRange n)
       (fun r _ => hfm _ _ (List.nodup_finRange _)
         (fun c _ => by split_ifs <;> exact (List.nodup_finRange _).map fun _ _ h => by injection h)
         (fun _ _ _ _ hne _ h1 h2 => by
-          split_ifs at h1 h2
-          · rcases List.mem_map.mp h1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp h2 with ⟨_, _, h⟩
-            injection h with _ hc _; exact hne hc.symm
-          · rcases List.mem_map.mp h1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp h2 with ⟨_, _, h⟩; cases h
-          · rcases List.mem_map.mp h1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp h2 with ⟨_, _, h⟩; cases h
-          · rcases List.mem_map.mp h1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp h2 with ⟨_, _, h⟩
-            injection h with _ hc _; exact hne hc.symm))
+          split_ifs at h1 h2 <;>
+            (rcases List.mem_map.mp h1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp h2 with ⟨_, _, h⟩;
+             first | contradiction | (injection h with _ hc _; exact hne hc.symm))))
       (fun _ _ _ _ hne _ h1 h2 => by
         rcases List.mem_flatMap.mp h1 with ⟨_, _, hm1⟩; rcases List.mem_flatMap.mp h2 with ⟨_, _, hm2⟩
-        split_ifs at hm1 hm2
-        · rcases List.mem_map.mp hm1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp hm2 with ⟨_, _, h⟩
-          injection h with hr _ _; exact hne hr.symm
-        · rcases List.mem_map.mp hm1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp hm2 with ⟨_, _, h⟩; cases h
-        · rcases List.mem_map.mp hm1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp hm2 with ⟨_, _, h⟩; cases h
-        · rcases List.mem_map.mp hm1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp hm2 with ⟨_, _, h⟩
-          injection h with hr _ _; exact hne hr.symm)
-  · intro a h1 b h2 heq; subst heq; rcases List.mem_flatMap.mp h2 with ⟨_, _, hm2⟩
-    rcases List.mem_flatMap.mp hm2 with ⟨_, _, hm3⟩
+        split_ifs at hm1 hm2 <;>
+          (rcases List.mem_map.mp hm1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp hm2 with ⟨_, _, h⟩;
+           first | contradiction | (injection h with hr _ _; exact hne hr.symm)))
+  · intro a h1 b h2 heq; subst heq
+    rcases List.mem_flatMap.mp h2 with ⟨_, _, hm2⟩; rcases List.mem_flatMap.mp hm2 with ⟨_, _, hm3⟩
     rcases List.mem_append.mp h1 with ha | ha <;>
       (rcases List.mem_flatMap.mp ha with ⟨_, _, h⟩; rcases List.mem_map.mp h with ⟨_, _, rfl⟩;
        split_ifs at hm3 <;> (rcases List.mem_map.mp hm3 with ⟨_, _, heq⟩; cases heq))
-  · exact hfm _ _ (List.nodup_finRange φ.length) (fun _ _ => (List.nodup_finRange 5).map fun _ _ h => by injection h)
-      (fun _ _ _ _ hne _ h1 h2 =>
-        by rcases List.mem_map.mp h1 with ⟨_, _, rfl⟩; rcases List.mem_map.mp h2 with ⟨_, _,
-          h⟩; injection h with hj; exact hne hj.symm)
+  · exact h2d _ _ GridLoopTag.cap (List.nodup_finRange φ.length) (List.nodup_finRange 5)
+      fun _ _ _ _ h => by injection h with h1 h2; exact ⟨h1, h2⟩
   · intro a h1 b h2 heq; subst heq; rcases List.mem_flatMap.mp h2 with ⟨_, _, hm2⟩
     rcases List.mem_map.mp hm2 with ⟨_, _, rfl⟩
     rcases List.mem_append.mp h1 with ha | hc
@@ -2002,91 +1951,93 @@ private theorem activeTags_nodup {n : ℕ} (φ : GJS3SAT n) : (activeTags φ).No
         (rcases List.mem_flatMap.mp h with ⟨_, _, hm⟩; rcases List.mem_map.mp hm with ⟨_, _, heq⟩; cases heq)
     · rcases List.mem_flatMap.mp hc with ⟨_, _, hm⟩; rcases List.mem_flatMap.mp hm with ⟨_, _, hm'⟩
       split_ifs at hm' <;> (rcases List.mem_map.mp hm' with ⟨_, _, heq⟩; cases heq)
+private theorem xInner_inter_sep {n m : ℕ} (r : Fin n) (c : Fin (3 * m)) (k₁ k₂ : Fin 5) (hne : k₁ ≠ k₂)
+    {p q : ℤ × ℤ} (hp : p ∈ (tileLoopOfTag m (.tileCross r c k₁)).1.pts)
+    (hq : q ∈ (tileLoopOfTag m (.tileCross r c k₂)).1.pts) : 8 ≤ sqDistZ p q := by
+  let tx (k : Fin 5) := tileLoopOfTag m (.tileCross r c k)
+  have h14 : ∀ {a b : ℤ × ℤ}, a ∈ (tx 1).1.pts → b ∈ (tx 4).1.pts → 8 ≤ sqDistZ a b := by
+    intro a b ha hb
+    change a ∈ ((xInnerLoop 1).shift _ _).pts at ha; change b ∈ ((xInnerLoop 4).shift _ _).pts at hb
+    rcases List.mem_map.mp ha with ⟨a0, ha0, rfl⟩; rcases List.mem_map.mp hb with ⟨b0, hb0, rfl⟩
+    rw [xInnerLoop_pts] at ha0 hb0
+    rcases List.mem_map.mp ha0 with ⟨ah, hah, rfl⟩; rcases List.mem_map.mp hb0 with ⟨bh, hbh, rfl⟩
+    rw [show sqDistZ ((liftHalf ah).1 + _, (liftHalf ah).2 + _)
+      ((liftHalf bh).1 + _, (liftHalf bh).2 + _) = sqDistZ (liftHalf ah) (liftHalf bh) by unfold sqDistZ; ring]
+    exact (sqDistZ_liftHalf_of_manh ah bh).2 (Nat.le_of_ble_eq_true
+      (List.all_eq_true.mp (List.all_eq_true.mp xInner_bboxes.2.2.2.2.2 ah hah) bh hbh))
+  fin_cases k₁ <;> fin_cases k₂
+  all_goals first
+    | exact absurd rfl hne
+    | exact sqDistZ_ge_of_bbox_gap (tileLoopOfTag_inBBox m (.tileCross r c _) p hp)
+        (tileLoopOfTag_inBBox m (.tileCross r c _) q hq) (by simp only [tagBBox, shiftBBox]; omega)
+    | exact h14 hp hq
+    | (have h := h14 hq hp; unfold sqDistZ at h ⊢; linarith)
+private theorem capInner_inter_sep {n m : ℕ} (j : Fin m) (k₁ k₂ : Fin 5) (hne : k₁ ≠ k₂)
+    {p q : ℤ × ℤ} (hp : p ∈ (tileLoopOfTag (n := n) m (.cap j k₁)).1.pts)
+    (hq : q ∈ (tileLoopOfTag (n := n) m (.cap j k₂)).1.pts) : 8 ≤ sqDistZ p q := by
+  have hb1 := tileLoopOfTag_inBBox m (.cap j k₁) p hp
+  have hb2 := tileLoopOfTag_inBBox m (.cap j k₂) q hq
+  refine sqDistZ_ge_of_bbox_gap hb1 hb2 ?_
+  fin_cases k₁ <;> fin_cases k₂
+  all_goals first
+    | exact absurd rfl hne
+    | (simp only [tagBBox, capRectSpec, shiftBBox]; omega)
 private theorem activeTags_inter_sep {n : ℕ} (φ : GJS3SAT n)
     (t₁ t₂ : GridLoopTag n φ.length) (h1 : tagInActive φ t₁) (h2 : tagInActive φ t₂) (hne : t₁ ≠ t₂) :
     ∀ p ∈ (tileLoopOfTag φ.length t₁).1.pts, ∀ q ∈ (tileLoopOfTag φ.length t₂).1.pts, 8 ≤ sqDistZ p q := by
-  intro p hp q hq; have hb1 := tileLoopOfTag_inBBox φ.length t₁ p hp
-  have hb2 := tileLoopOfTag_inBBox φ.length t₂ q hq; let go := @sqDistZ_ge_of_bbox_gap p q _ _ hb1 hb2
+  intro p hp q hq
+  let go := @sqDistZ_ge_of_bbox_gap p q _ _ (tileLoopOfTag_inOuterBBox φ.length t₁ p hp)
+    (tileLoopOfTag_inOuterBBox φ.length t₂ q hq)
+  have hf2 : ∀ {a b : ℕ} (x y : Fin a) (u v : Fin b), ¬ (x = y ∧ u = v) → x.val ≠ y.val ∨ u.val ≠ v.val :=
+    fun _ _ _ _ h => by_contra fun h' => h (by push Not at h'; exact ⟨Fin.ext h'.1, Fin.ext h'.2⟩)
   cases t₁ with
   | hPort r₁ c₁ => cases t₂ with
     | hPort r₂ c₂ =>
-      have h' : r₁.val ≠ r₂.val ∨ c₁.val ≠ c₂.val := by
-        by_contra h; push Not at h; exact hne (by rw [Fin.ext h.1, Fin.ext h.2])
-      exact go (by simp only [tagBBox, shiftBBox]; rcases h' with h | h <;> omega)
-    | vPort _ _ => exact go (by simp only [tagBBox, shiftBBox]; omega)
-    | tileTap _ _ k₂ => fin_cases k₂ <;> exact go (by simp only [tagBBox, shiftBBox]; omega)
-    | tileCross _ _ k₂ => fin_cases k₂ <;> exact go (by simp only [tagBBox, shiftBBox]; omega)
-    | cap _ k₂ => have := r₁.isLt; fin_cases k₂ <;> exact go (by simp only [tagBBox, capRectSpec, shiftBBox]; omega)
+      have h' := hf2 r₁ r₂ c₁ c₂ fun h => hne (by rcases h with ⟨rfl, rfl⟩; rfl)
+      exact go (by simp only [outerBBox, shiftBBox]; rcases h' with h | h <;> omega)
+    | cap _ _ => have := r₁.isLt; exact go (by simp only [outerBBox, shiftBBox]; omega)
+    | _ => exact go (by simp only [outerBBox, shiftBBox]; omega)
   | vPort r₁ c₁ => cases t₂ with
-    | hPort _ _ => exact go (by simp only [tagBBox, shiftBBox]; omega)
     | vPort r₂ c₂ =>
-      have h' : r₁.val ≠ r₂.val ∨ c₁.val ≠ c₂.val := by
-        by_contra h; push Not at h; exact hne (by rw [Fin.ext h.1, Fin.ext h.2])
-      exact go (by simp only [tagBBox, shiftBBox]; rcases h' with h | h <;> omega)
-    | tileTap _ _ k₂ => fin_cases k₂ <;> exact go (by simp only [tagBBox, shiftBBox]; omega)
-    | tileCross _ _ k₂ => fin_cases k₂ <;> exact go (by simp only [tagBBox, shiftBBox]; omega)
-    | cap _ k₂ => have := r₁.isLt; fin_cases k₂ <;> exact go (by simp only [tagBBox, capRectSpec, shiftBBox]; omega)
+      have h' := hf2 r₁ r₂ c₁ c₂ fun h => hne (by rcases h with ⟨rfl, rfl⟩; rfl)
+      exact go (by simp only [outerBBox, shiftBBox]; rcases h' with h | h <;> omega)
+    | cap _ _ => have := r₁.isLt; exact go (by simp only [outerBBox, shiftBBox]; omega)
+    | _ => exact go (by simp only [outerBBox, shiftBBox]; omega)
   | tileTap r₁ c₁ k₁ => cases t₂ with
-    | hPort _ _ => fin_cases k₁ <;> exact go (by simp only [tagBBox, shiftBBox]; omega)
-    | vPort _ _ => fin_cases k₁ <;> exact go (by simp only [tagBBox, shiftBBox]; omega)
     | tileTap r₂ c₂ k₂ =>
-      have h' : r₁.val ≠ r₂.val ∨ c₁.val ≠ c₂.val ∨ k₁.val ≠ k₂.val := by
-        by_contra h; push Not at h; exact hne (by rw [Fin.ext h.1, Fin.ext h.2.1, Fin.ext h.2.2])
-      fin_cases k₁ <;> fin_cases k₂ <;> exact go (by simp only [tagBBox, shiftBBox]; rcases h' with h | h | h <;> omega)
-    | tileCross r₂ c₂ k₂ =>
-      have h' : r₁.val ≠ r₂.val ∨ c₁.val ≠ c₂.val := by
-        by_contra h; push Not at h; have h1' : r₁.val ≤ (colLit φ c₁).var.val := h1
-        have h2' : (colLit φ c₂).var.val < r₂.val := h2; rw [Fin.ext h.2] at h1'; omega
-      fin_cases k₁ <;> fin_cases k₂ <;> exact go (by simp only [tagBBox, shiftBBox]; rcases h' with h | h <;> omega)
-    | cap _ k₂ =>
-      have := r₁.isLt
-      fin_cases k₁ <;> fin_cases k₂ <;> exact go (by simp only [tagBBox, capRectSpec, shiftBBox]; omega)
-  | tileCross r₁ c₁ k₁ => cases t₂ with
-    | hPort _ _ => fin_cases k₁ <;> exact go (by simp only [tagBBox, shiftBBox]; omega)
-    | vPort _ _ => fin_cases k₁ <;> exact go (by simp only [tagBBox, shiftBBox]; omega)
-    | tileTap r₂ c₂ k₂ =>
-      have h' : r₁.val ≠ r₂.val ∨ c₁.val ≠ c₂.val := by
-        by_contra h; push Not at h; have h1' : (colLit φ c₁).var.val < r₁.val := h1
-        have h2' : r₂.val ≤ (colLit φ c₂).var.val := h2; rw [Fin.ext h.2] at h1'; omega
-      fin_cases k₁ <;> fin_cases k₂ <;> exact go (by simp only [tagBBox, shiftBBox]; rcases h' with h | h <;> omega)
-    | tileCross r₂ c₂ k₂ =>
       by_cases hs : r₁ = r₂ ∧ c₁ = c₂
       · rcases hs with ⟨rfl, rfl⟩; have hk : k₁ ≠ k₂ := fun h => hne (by subst h; rfl)
-        fin_cases k₁ <;> fin_cases k₂
-        all_goals first
-          | exact absurd rfl hk | exact go (by simp only [tagBBox, shiftBBox]; omega)
-          | ( simp only [tileLoopOfTag, GridLoop.shift, xInnerLoop, xBeLoop, xXiLoop, mkHalfLoop] at hp hq
-              rcases List.mem_map.mp hp with ⟨p0, hp0, rfl⟩; rcases List.mem_map.mp hq with ⟨q0, hq0, rfl⟩
-              rcases List.mem_map.mp hp0 with ⟨ph, hph, rfl⟩; rcases List.mem_map.mp hq0 with ⟨qh, hqh, rfl⟩
-              have hsh : sqDistZ ((liftHalf ph).1 + 114 * (c₁.val : ℤ), (liftHalf ph).2 + 114 * (r₁.val : ℤ))
-                  ((liftHalf qh).1 + 114 * (c₁.val : ℤ), (liftHalf qh).2 + 114 * (r₁.val : ℤ)) =
-                  sqDistZ (liftHalf ph) (liftHalf qh) := by unfold sqDistZ; ring
-              rw [hsh]; first
-                | exact (sqDistZ_liftHalf_of_manh ph qh).2 (Nat.le_of_ble_eq_true
-                    (List.all_eq_true.mp (List.all_eq_true.mp xInner_bboxes.2.2.2.2.2 ph hph) qh hqh))
-                | ( have h := (sqDistZ_liftHalf_of_manh qh ph).2 (Nat.le_of_ble_eq_true
-                      (List.all_eq_true.mp (List.all_eq_true.mp xInner_bboxes.2.2.2.2.2 qh hqh) ph hph))
-                    unfold sqDistZ at h ⊢; linarith ) )
-      · have h' : r₁.val ≠ r₂.val ∨ c₁.val ≠ c₂.val := by
-          by_contra h; push Not at h; exact hs ⟨Fin.ext h.1, Fin.ext h.2⟩
-        fin_cases k₁ <;> fin_cases k₂ <;> exact go (by simp only [tagBBox, shiftBBox]; rcases h' with h | h <;> omega)
-    | cap _ k₂ =>
-      have := r₁.isLt
-      fin_cases k₁ <;> fin_cases k₂ <;> exact go (by simp only [tagBBox, capRectSpec, shiftBBox]; omega)
+        refine sqDistZ_ge_of_bbox_gap (tileLoopOfTag_inBBox φ.length (.tileTap r₁ c₁ k₁) p hp)
+          (tileLoopOfTag_inBBox φ.length (.tileTap r₁ c₁ k₂) q hq) ?_
+        fin_cases k₁ <;> fin_cases k₂ <;> first | exact absurd rfl hk | (simp only [tagBBox, shiftBBox]; omega)
+      · have h' := hf2 r₁ r₂ c₁ c₂ hs; exact go (by simp only [outerBBox, shiftBBox]; rcases h' with h | h <;> omega)
+    | tileCross r₂ c₂ _ =>
+      have h' := hf2 r₁ r₂ c₁ c₂ fun ⟨_, hc⟩ => by
+        have h1' : r₁.val ≤ (colLit φ c₁).var.val := h1
+        have h2' : (colLit φ c₂).var.val < r₂.val := h2; rw [hc] at h1'; omega
+      exact go (by simp only [outerBBox, shiftBBox]; rcases h' with h | h <;> omega)
+    | cap _ _ => have := r₁.isLt; exact go (by simp only [outerBBox, shiftBBox]; omega)
+    | _ => exact go (by simp only [outerBBox, shiftBBox]; omega)
+  | tileCross r₁ c₁ k₁ => cases t₂ with
+    | tileTap r₂ c₂ _ =>
+      have h' := hf2 r₁ r₂ c₁ c₂ fun ⟨_, hc⟩ => by
+        have h1' : (colLit φ c₁).var.val < r₁.val := h1
+        have h2' : r₂.val ≤ (colLit φ c₂).var.val := h2; rw [hc] at h1'; omega
+      exact go (by simp only [outerBBox, shiftBBox]; rcases h' with h | h <;> omega)
+    | tileCross r₂ c₂ k₂ =>
+      by_cases hs : r₁ = r₂ ∧ c₁ = c₂
+      · rcases hs with ⟨rfl, rfl⟩; exact xInner_inter_sep r₁ c₁ k₁ k₂ (fun h => hne (by subst h; rfl)) hp hq
+      · have h' := hf2 r₁ r₂ c₁ c₂ hs; exact go (by simp only [outerBBox, shiftBBox]; rcases h' with h | h <;> omega)
+    | cap _ _ => have := r₁.isLt; exact go (by simp only [outerBBox, shiftBBox]; omega)
+    | _ => exact go (by simp only [outerBBox, shiftBBox]; omega)
   | cap j₁ k₁ => cases t₂ with
-    | hPort r₂ _ => have := r₂.isLt; fin_cases k₁ <;> exact go (by simp only [tagBBox, capRectSpec, shiftBBox]; omega)
-    | vPort r₂ _ => have := r₂.isLt; fin_cases k₁ <;> exact go (by simp only [tagBBox, capRectSpec, shiftBBox]; omega)
-    | tileTap r₂ _ k₂ =>
-      have := r₂.isLt
-      fin_cases k₁ <;> fin_cases k₂ <;> exact go (by simp only [tagBBox, capRectSpec, shiftBBox]; omega)
-    | tileCross r₂ _ k₂ =>
-      have := r₂.isLt
-      fin_cases k₁ <;> fin_cases k₂ <;> exact go (by simp only [tagBBox, capRectSpec, shiftBBox]; omega)
     | cap j₂ k₂ =>
-      have h' : j₁.val ≠ j₂.val ∨ k₁.val ≠ k₂.val := by
-        by_contra h; push Not at h; exact hne (by rw [Fin.ext h.1, Fin.ext h.2])
-      fin_cases k₁ <;> fin_cases k₂ <;>
-        exact go (by simp only [tagBBox, capRectSpec, shiftBBox]; rcases h' with h | h <;> omega)
+      by_cases hs : j₁ = j₂
+      · subst hs; exact capInner_inter_sep j₁ k₁ k₂ (fun h => hne (by subst h; rfl)) hp hq
+      · have h' : j₁.val ≠ j₂.val := fun h => hs (Fin.ext h)
+        exact go (by simp only [outerBBox, shiftBBox]; omega)
+    | hPort r₂ _ | vPort r₂ _ | tileTap r₂ _ _ | tileCross r₂ _ _ =>
+      have := r₂.isLt; exact go (by simp only [outerBBox, shiftBBox]; omega)
 private def tileTapTag {n : ℕ} (φ : GJS3SAT n) (r : Fin n) (c : Fin (3 * φ.length)) (k : Fin 6) :
     GridLoopTag n φ.length :=
   match k with
@@ -2152,20 +2103,23 @@ private theorem shift_clause_incidence (dx dy : ℤ) (q0 : ℤ × ℤ) (L0 : Gri
            exact ⟨⟨i.val, hlen.symm ▸ i.isLt⟩, hp, by rw [hsq]; exact h196⟩,
          fun i => by rw [hsq i]; exact h0.2.2 ⟨i.val, hlen ▸ i.isLt⟩⟩
 
--- Unified local-loop identity lemmas using mkRectLoop_shift (zero boilerplate!)
+-- Unified local-loop identity lemmas using mkRectLoop_shift & mkRectLoop_congr
 private theorem tileTap_loop_eq {n : ℕ} (φ : GJS3SAT n) (r : Fin n) (c : Fin (3 * φ.length)) (k : Fin 6)
     (hk3 : k.val = 3 → 1 ≤ r.val) :
     (tileLoopOfTag φ.length (tileTapTag φ r c k)).1 =
       (mkRectLoop (tapRectSpec k).1 (tapRectSpec k).2.1 (tapRectSpec k).2.2.1 (tapRectSpec k).2.2.2
-        (by fin_cases k <;> decide) (by fin_cases k <;> decide)).shift (114 * (c.val : ℤ)) (114 * (r.val : ℤ)) := by
+        (tapRectSpec_ge_two k).1 (tapRectSpec_ge_two k).2).shift (114 * (c.val : ℤ)) (114 * (r.val : ℤ)) := by
   rw [mkRectLoop_shift]
   fin_cases k
   · rfl
-  · simp only [tileLoopOfTag, tileTapTag, tapRectSpec]; congr 1; push_cast; ring
-  · simp only [tileLoopOfTag, tileTapTag, tapRectSpec]; congr 1; push_cast; ring
+  · dsimp only [tileLoopOfTag, tileTapTag, tapRectSpec]
+    exact mkRectLoop_congr (by push_cast; ring) rfl
+  · dsimp only [tileLoopOfTag, tileTapTag, tapRectSpec]
+    exact mkRectLoop_congr rfl (by push_cast; ring)
   · have hr1 := hk3 rfl
     have hsub : ((r.val - 1 + 1 : ℕ) : ℤ) = (r.val : ℤ) := by exact_mod_cast (by omega : r.val - 1 + 1 = r.val)
-    simp only [tileLoopOfTag, tileTapTag, tapRectSpec]; congr 1; rw [hsub]
+    dsimp only [tileLoopOfTag, tileTapTag, tapRectSpec]
+    exact mkRectLoop_congr rfl (by rw [hsub]; rfl)
   · rfl
   · rfl
 private theorem tileCross_port_eq {n : ℕ} (φ : GJS3SAT n) (r : Fin n) (c : Fin (3 * φ.length))
@@ -2173,31 +2127,35 @@ private theorem tileCross_port_eq {n : ℕ} (φ : GJS3SAT n) (r : Fin n) (c : Fi
     (tileLoopOfTag φ.length (tileCrossTag φ r c ⟨p.val, by omega⟩)).1 =
       (mkRectLoop (tapRectSpec ⟨p.val, by omega⟩).1 (tapRectSpec ⟨p.val, by omega⟩).2.1
         (tapRectSpec ⟨p.val, by omega⟩).2.2.1 (tapRectSpec ⟨p.val, by omega⟩).2.2.2
-        (by fin_cases p <;> simp [tapRectSpec]) (by fin_cases p <;>
-          simp [tapRectSpec])).shift (114 * (c.val : ℤ)) (114 * (r.val : ℤ)) := by
+        (tapRectSpec_ge_two _).1 (tapRectSpec_ge_two _).2).shift (114 * (c.val : ℤ)) (114 * (r.val : ℤ)) := by
   have heq : tileCrossTag φ r c ⟨p.val, by omega⟩ = tileTapTag φ r c ⟨p.val, by omega⟩ := by fin_cases p <;> rfl
   rw [heq]; exact tileTap_loop_eq φ r c ⟨p.val, by omega⟩ (fun _ => hr1)
 private theorem cap_loop_eq {n : ℕ} (hn : 1 ≤ n) (φ : GJS3SAT n) (j : Fin φ.length) (k : Fin 8) :
     (tileLoopOfTag φ.length (capTag hn φ j k)).1 =
       (mkRectLoop (capRectSpec k).1 (capRectSpec k).2.1 (capRectSpec k).2.2.1 (capRectSpec k).2.2.2
-        (by fin_cases k <;> decide) (by fin_cases k <;> decide)).shift (342 * (j.val : ℤ)) (114 * (n : ℤ)) := by
+        (capRectSpec_ge_two k).1 (capRectSpec_ge_two k).2).shift (342 * (j.val : ℤ)) (114 * (n : ℤ)) := by
   rw [mkRectLoop_shift]
   have hn1 : ((n - 1 + 1 : ℕ) : ℤ) = (n : ℤ) := by exact_mod_cast (by omega : n - 1 + 1 = n)
   fin_cases k
-  · simp only [tileLoopOfTag, capTag, capRectSpec]; congr 1
-    · push_cast; ring
-    · rw [hn1]
-  · simp only [tileLoopOfTag, capTag, capRectSpec]; congr 1
-    · push_cast; ring
-    · rw [hn1]
-  · simp only [tileLoopOfTag, capTag, capRectSpec]; congr 1
-    · push_cast; ring
-    · rw [hn1]
+  · dsimp only [tileLoopOfTag, capTag, capRectSpec]; exact mkRectLoop_congr (by push_cast; ring) (by rw [hn1]; rfl)
+  · dsimp only [tileLoopOfTag, capTag, capRectSpec]; exact mkRectLoop_congr (by push_cast; ring) (by rw [hn1]; rfl)
+  · dsimp only [tileLoopOfTag, capTag, capRectSpec]; exact mkRectLoop_congr (by push_cast; ring) (by rw [hn1]; rfl)
   · rfl
   · rfl
   · rfl
   · rfl
   · rfl
+private theorem tapCellClauses_mem {n : ℕ} (φ : GJS3SAT n) (r : Fin n) (c : Fin (3 * φ.length))
+    {cl0 : (ℤ × ℤ) × List (Fin 6 × Bool)} (hcl0 : cl0 ∈ tapCellClauses φ r c) :
+    cl0 ∈ passClauses ++ tapPosExtra ++ tapNegExtra := by
+  unfold tapCellClauses at hcl0; split_ifs at hcl0
+  · exact List.mem_append_left _ (List.mem_append_left _ hcl0)
+  · rcases List.mem_append.mp hcl0 with h | h
+    · exact List.mem_append_left _ (List.mem_append_left _ h)
+    · exact List.mem_append_right _ h
+  · rcases List.mem_append.mp hcl0 with h | h
+    · exact List.mem_append_left _ (List.mem_append_left _ h)
+    · exact List.mem_append_left _ (List.mem_append_right _ h)
 
 -- Unified clause-incidence theorem for EVERY clause cl ∈ activeClauseSpecs and EVERY active tag t!
 private theorem activeClauseSpecs_valid_lits {n : ℕ} (hn : 1 ≤ n) (φ : GJS3SAT n) :
@@ -2212,8 +2170,6 @@ private theorem activeClauseSpecs_valid_lits {n : ℕ} (hn : 1 ≤ n) (φ : GJS3
       fin_cases k <;> simp [tileCrossTag, tagInActive, show (colLit φ c).var.val < r.val by omega]
   · rcases List.mem_flatMap.mp hc with ⟨j, _, hj⟩; rcases List.mem_map.mp hj with ⟨_, _, rfl⟩
     rcases List.mem_map.mp hlp with ⟨⟨k, _⟩, _, rfl⟩; fin_cases k <;> trivial
-private theorem tapRectSpec_ge_two (k : Fin 6) : 2 ≤ (tapRectSpec k).2.2.1 ∧ 2 ≤ (tapRectSpec k).2.2.2 := by
-  fin_cases k <;> decide
 private theorem clause_from_shift {n φ_len K : ℕ} (dx dy : ℤ) (q0 : ℤ × ℤ) (lits0 : List (Fin K × Bool))
     (tagOf : Fin K → GridLoopTag n φ_len) (k0 : Fin K) (L0 L : GridLoop)
     (t : GridLoopTag n φ_len) (cl : (ℤ × ℤ) × List (GridLoopTag n φ_len × Bool))
@@ -2241,18 +2197,15 @@ private theorem clause_from_shift {n φ_len K : ℕ} (dx dy : ℤ) (q0 : ℤ × 
     cases p1
     · exact hsh.1 hw
     · exact hsh.2.1 hw
-  · by_cases hp : i.val % 2 = 1
-    · simp only [hp, decide_true, ↓reduceIte]; rw [Bool.eq_false_iff]; intro ha
-      rcases List.any_eq_true.mp ha with ⟨⟨k1, p1⟩, hm1, heq⟩
-      simp only [Bool.and_eq_true, beq_iff_eq] at heq; rcases heq with ⟨rfl, rfl⟩
-      exact hnot (List.mem_map.mpr ⟨(k1, true), hm1, Prod.ext ht_eq.symm (by simp [hp])⟩)
-    · simp only [hp, decide_false, Bool.false_eq_true, ↓reduceIte]; rw [Bool.eq_false_iff]; intro ha
-      rcases List.any_eq_true.mp ha with ⟨⟨k1, p1⟩, hm1, heq⟩
-      simp only [Bool.and_eq_true, beq_iff_eq] at heq; rcases heq with ⟨rfl, rfl⟩
-      exact hnot (List.mem_map.mpr ⟨(k1, false), hm1, Prod.ext ht_eq.symm (by simp [hp])⟩)
-private theorem clause_from_bbox {n m : ℕ} (t : GridLoopTag n m) (cl : (ℤ × ℤ) × List (GridLoopTag n m × Bool))
-    (hgap : (tagBBox m t).2.1 + 8 ≤ cl.1.1 ∨ cl.1.1 + 8 ≤ (tagBBox m t).1 ∨
-      (tagBBox m t).2.2.2 + 8 ≤ cl.1.2 ∨ cl.1.2 + 8 ≤ (tagBBox m t).2.2.1)
+  · rw [Bool.eq_false_iff]; intro ha
+    have ha' : (lits0.any fun lp => lp.1 == k0 && lp.2 == decide (i.val % 2 = 1)) = true := by
+      cases h : decide (i.val % 2 = 1) <;> simpa [h] using ha
+    rcases List.any_eq_true.mp ha' with ⟨⟨k1, p1⟩, hm1, heq⟩
+    simp only [Bool.and_eq_true, beq_iff_eq] at heq; rcases heq with ⟨rfl, rfl⟩
+    exact hnot (List.mem_map.mpr ⟨(k1, _), hm1, Prod.ext ht_eq.symm rfl⟩)
+private theorem clause_from_outerBBox {n m : ℕ} (t : GridLoopTag n m) (cl : (ℤ × ℤ) × List (GridLoopTag n m × Bool))
+    (hgap : (outerBBox m t).2.1 + 8 ≤ cl.1.1 ∨ cl.1.1 + 8 ≤ (outerBBox m t).1 ∨
+      (outerBBox m t).2.2.2 + 8 ≤ cl.1.2 ∨ cl.1.2 + 8 ≤ (outerBBox m t).2.2.1)
     (hnm : ∀ par, (t, par) ∉ cl.2) :
     let L := (tileLoopOfTag m t).1
     (∀ par : Bool, (t, par) ∈ cl.2 → ∃ i : Fin L.pts.length, decide (i.val % 2 = 1) = par ∧
@@ -2260,11 +2213,11 @@ private theorem clause_from_bbox {n m : ℕ} (t : GridLoopTag n m) (cl : (ℤ ×
     (∀ i : Fin L.pts.length, 196 ≤ sqDist4x cl.1 L.pts[i.val] (L.nextPt i) ∧
       ((t, decide (i.val % 2 = 1)) ∉ cl.2 → 212 ≤ sqDist4x cl.1 L.pts[i.val] (L.nextPt i))) := by
   intro L; refine ⟨fun par hm => absurd hm (hnm par), fun i => ?_⟩
-  have h1 := tileLoopOfTag_inBBox m t L.pts[i.val] (List.getElem_mem i.isLt)
-  have h2 := tileLoopOfTag_inBBox m t (L.nextPt i) (List.getElem_mem _)
+  have h1 := tileLoopOfTag_inOuterBBox m t L.pts[i.val] (List.getElem_mem i.isLt)
+  have h2 := tileLoopOfTag_inOuterBBox m t (L.nextPt i) (List.getElem_mem _)
   have h212 := sqDist4x_ge_of_bbox_gap (q := cl.1) h1 h2 hgap; exact ⟨by omega, fun _ => h212⟩
 private theorem activeClauseSpecs_incidence_tap {n : ℕ} (φ : GJS3SAT n)
-    (r : Fin n) (col : Fin (3 * φ.length)) (hle : r.val ≤ (colLit φ col).var.val)
+    (r : Fin n) (col : Fin (3 * φ.length)) (_ : r.val ≤ (colLit φ col).var.val)
     (cl0 : (ℤ × ℤ) × List (Fin 6 × Bool)) (hcl0 : cl0 ∈ tapCellClauses φ r col)
     (t : GridLoopTag n φ.length) (ht : tagInActive φ t) :
     let cl := ((cl0.1.1 + 114 * (col.val : ℤ), cl0.1.2 + 114 * (r.val : ℤ)),
@@ -2275,11 +2228,7 @@ private theorem activeClauseSpecs_incidence_tap {n : ℕ} (φ : GJS3SAT n)
     (∀ i : Fin L.pts.length, 196 ≤ sqDist4x cl.1 L.pts[i.val] (L.nextPt i) ∧
       ((t, decide (i.val % 2 = 1)) ∉ cl.2 → 212 ≤ sqDist4x cl.1 L.pts[i.val] (L.nextPt i))) := by
   intro cl L
-  have hcl0_in : cl0 ∈ passClauses ++ tapPosClauses ++ tapNegClauses := by
-    unfold tapCellClauses at hcl0; split_ifs at hcl0
-    · exact List.mem_append_left _ (List.mem_append_left _ hcl0)
-    · exact List.mem_append_right _ hcl0
-    · exact List.mem_append_left _ (List.mem_append_right _ hcl0)
+  have hcl0_in := tapCellClauses_mem φ r col hcl0
   have hmeta := List.all_eq_true.mp all_tiles_geometry_and_truth_tables.2.2.2.2.1 cl0 hcl0_in
   simp only [Bool.and_eq_true, decide_eq_true_eq, List.all_eq_true, bne_iff_ne, ne_eq] at hmeta; have hqbox := hmeta.1
   by_cases hloc : ∃ k0 : Fin 6, t = tileTapTag φ r col k0 ∧ (k0.val = 3 → 1 ≤ r.val)
@@ -2294,31 +2243,31 @@ private theorem activeClauseSpecs_incidence_tap {n : ℕ} (φ : GJS3SAT n)
       · exact absurd rfl hk1ne3
     exact clause_from_shift _ _ cl0.1 cl0.2 (tileTapTag φ r col) k0 _ L t cl rfl hteq
       ((congrArg (fun x => (tileLoopOfTag φ.length x).1) hteq).trans (tileTap_loop_eq φ r col k0 hk3)) hinj hloc_s
-  · apply clause_from_bbox t cl
+  · apply clause_from_outerBBox t cl
     · dsimp only [cl]; cases t with
       | hPort r' c' =>
         have hne : r'.val ≠ r.val ∨ (c'.val ≠ col.val ∧ c'.val ≠ col.val + 1) := by
-          by_contra h; push Not at h; rcases (show c'.val = col.val ∨ c'.val = col.val + 1 by omega) with hc | hc <;>
-            [ exact hloc ⟨0, by simp [tileTapTag]; exact ⟨Fin.ext h.1, Fin.ext hc⟩, by omega⟩ ;
-              exact hloc ⟨1, by simp [tileTapTag]; exact ⟨Fin.ext h.1, Fin.ext hc⟩, by omega⟩ ]
-        simp only [tagBBox, shiftBBox]; rcases hne with h | ⟨h1, h2⟩ <;> omega
+          by_contra h; push Not at h; rcases (show c'.val = col.val ∨ c'.val = col.val + 1 by omega) with hc | hc
+          · exact hloc ⟨0, by simp [tileTapTag]; exact ⟨Fin.ext h.1, Fin.ext hc⟩, by omega⟩
+          · exact hloc ⟨1, by simp [tileTapTag]; exact ⟨Fin.ext h.1, Fin.ext hc⟩, by omega⟩
+        simp only [outerBBox, shiftBBox]; rcases hne with h | ⟨h1, h2⟩ <;> omega
       | vPort r' c' =>
         have hne : c'.val ≠ col.val ∨ (r'.val ≠ r.val ∧ r'.val + 1 ≠ r.val) := by
-          by_contra h; push Not at h; rcases (show r'.val = r.val ∨ r'.val + 1 = r.val by omega) with hr' | hr' <;>
-            [ exact hloc ⟨2, by simp [tileTapTag]; exact ⟨Fin.ext hr', Fin.ext h.1⟩, by omega⟩ ;
-              exact hloc ⟨3, by simp [tileTapTag]; exact ⟨Fin.ext (by dsimp; omega), Fin.ext h.1⟩, by omega⟩ ]
-        simp only [tagBBox, shiftBBox]; rcases hne with h | ⟨h1, h2⟩ <;> omega
+          by_contra h; push Not at h; rcases (show r'.val = r.val ∨ r'.val + 1 = r.val by omega) with hr' | hr'
+          · exact hloc ⟨2, by simp [tileTapTag]; exact ⟨Fin.ext hr', Fin.ext h.1⟩, by omega⟩
+          · exact hloc ⟨3, by simp [tileTapTag]; exact ⟨Fin.ext (by dsimp; omega), Fin.ext h.1⟩, by omega⟩
+        simp only [outerBBox, shiftBBox]; rcases hne with h | ⟨h1, h2⟩ <;> omega
       | tileTap r' c' k' =>
         have hne : r'.val ≠ r.val ∨ c'.val ≠ col.val := by
-          by_contra h; push Not at h; fin_cases k' <;>
-            [ exact hloc ⟨4, by simp [tileTapTag]; exact ⟨Fin.ext h.1, Fin.ext h.2⟩, by omega⟩ ;
-              exact hloc ⟨5, by simp [tileTapTag]; exact ⟨Fin.ext h.1, Fin.ext h.2⟩, by omega⟩ ]
-        fin_cases k' <;> (simp only [tagBBox, shiftBBox]; rcases hne with h | h <;> omega)
-      | tileCross r' c' k' =>
+          by_contra h; push Not at h; fin_cases k'
+          · exact hloc ⟨4, by simp [tileTapTag]; exact ⟨Fin.ext h.1, Fin.ext h.2⟩, by omega⟩
+          · exact hloc ⟨5, by simp [tileTapTag]; exact ⟨Fin.ext h.1, Fin.ext h.2⟩, by omega⟩
+        simp only [outerBBox, shiftBBox]; rcases hne with h | h <;> omega
+      | tileCross r' c' _ =>
         have hne : r'.val ≠ r.val ∨ c'.val ≠ col.val := by
           by_contra h; push Not at h; have hgt : (colLit φ c').var.val < r'.val := ht; rw [Fin.ext h.2] at hgt; omega
-        fin_cases k' <;> (simp only [tagBBox, shiftBBox]; rcases hne with h | h <;> omega)
-      | cap _ k' => have := r.isLt; fin_cases k' <;> (simp only [tagBBox, capRectSpec, shiftBBox]; omega)
+        simp only [outerBBox, shiftBBox]; rcases hne with h | h <;> omega
+      | cap _ _ => have := r.isLt; simp only [outerBBox, shiftBBox]; omega
     · intro par hmem; rcases List.mem_map.mp hmem with ⟨⟨k1, _⟩, hm1, hpair⟩; injection hpair with htag _
       exact hloc ⟨k1, htag.symm, fun h => absurd h (fun h' => hmeta.2 (k1, _) hm1 (Fin.ext h'))⟩
 private theorem activeClauseSpecs_incidence_cross {n : ℕ} (φ : GJS3SAT n)
@@ -2346,42 +2295,42 @@ private theorem activeClauseSpecs_incidence_cross {n : ℕ} (φ : GJS3SAT n)
       have hloc_s := rectClauseCheck_sound _ _ (tapRectSpec_ge_two ⟨p0.val, by omega⟩).1
         (tapRectSpec_ge_two ⟨p0.val, by omega⟩).2 cl0.1 _ _ hchk
       have hpid : (⟨p0.val, by omega⟩ : Fin 9) = k0 := Fin.ext rfl; rw [hpid] at hloc_s
-      have hteq' : t = tileCrossTag φ r col ⟨p0.val, by omega⟩ := hteq.trans (congrArg _ hpid.symm)
       exact clause_from_shift _ _ cl0.1 cl0.2 (tileCrossTag φ r col) k0 _ L t cl rfl hteq
-        ((congrArg (fun x => (tileLoopOfTag φ.length x).1) hteq').trans (tileCross_port_eq φ r col hr1 p0)) hinj hloc_s
+        ((congrArg (fun x => (tileLoopOfTag φ.length x).1)
+          (hteq.trans (congrArg _ hpid.symm))).trans (tileCross_port_eq φ r col hr1 p0)) hinj hloc_s
     · let q0 : Fin 5 := ⟨k0.val - 4, by omega⟩
       have hchk := List.all_eq_true.mp (List.all_eq_true.mp all_tiles_geometry_and_truth_tables.2.1 q0
         (List.mem_finRange q0)) cl0 hcl0
       have hloc_s := checkClauseHalf_sound cl0.1 (xInnerH q0) (xInnerLoop q0) (xInnerLoop_pts q0) _ _ hchk
       have hqid : (⟨q0.val + 4, by omega⟩ : Fin 9) = k0 := Fin.ext (by dsimp [q0]; omega); rw [hqid] at hloc_s
-      have hL_eq : L = (xInnerLoop q0).shift (114 * (col.val : ℤ)) (114 * (r.val : ℤ)) :=
-        (congrArg (fun x => (tileLoopOfTag φ.length x).1) hteq).trans (by
-          fin_cases k0; all_goals first | (exfalso; dsimp only at hk4; omega) | simp [tileCrossTag, tileLoopOfTag, q0])
-      exact clause_from_shift _ _ cl0.1 cl0.2 (tileCrossTag φ r col) k0 _ L t cl rfl hteq hL_eq hinj hloc_s
-  · apply clause_from_bbox t cl
+      exact clause_from_shift _ _ cl0.1 cl0.2 (tileCrossTag φ r col) k0 _ L t cl rfl hteq
+        ((congrArg (fun x => (tileLoopOfTag φ.length x).1) hteq).trans (by
+          fin_cases k0; all_goals first | (exfalso; dsimp only at hk4; omega) | simp [tileCrossTag, tileLoopOfTag, q0]))
+        hinj hloc_s
+  · apply clause_from_outerBBox t cl
     · dsimp only [cl]; cases t with
       | hPort r' c' =>
         have hne : r'.val ≠ r.val ∨ (c'.val ≠ col.val ∧ c'.val ≠ col.val + 1) := by
-          by_contra h; push Not at h; rcases (show c'.val = col.val ∨ c'.val = col.val + 1 by omega) with hc | hc <;>
-            [ exact hloc ⟨0, by simp [tileCrossTag]; exact ⟨Fin.ext h.1, Fin.ext hc⟩⟩ ;
-              exact hloc ⟨1, by simp [tileCrossTag]; exact ⟨Fin.ext h.1, Fin.ext hc⟩⟩ ]
-        simp only [tagBBox, shiftBBox]; rcases hne with h | ⟨h1, h2⟩ <;> omega
+          by_contra h; push Not at h; rcases (show c'.val = col.val ∨ c'.val = col.val + 1 by omega) with hc | hc
+          · exact hloc ⟨0, by simp [tileCrossTag]; exact ⟨Fin.ext h.1, Fin.ext hc⟩⟩
+          · exact hloc ⟨1, by simp [tileCrossTag]; exact ⟨Fin.ext h.1, Fin.ext hc⟩⟩
+        simp only [outerBBox, shiftBBox]; rcases hne with h | ⟨h1, h2⟩ <;> omega
       | vPort r' c' =>
         have hne : c'.val ≠ col.val ∨ (r'.val ≠ r.val ∧ r'.val + 1 ≠ r.val) := by
-          by_contra h; push Not at h; rcases (show r'.val = r.val ∨ r'.val + 1 = r.val by omega) with hr' | hr' <;>
-            [ exact hloc ⟨2, by simp [tileCrossTag]; exact ⟨Fin.ext hr', Fin.ext h.1⟩⟩ ;
-              exact hloc ⟨3, by simp [tileCrossTag]; exact ⟨Fin.ext (by dsimp; omega), Fin.ext h.1⟩⟩ ]
-        simp only [tagBBox, shiftBBox]; rcases hne with h | ⟨h1, h2⟩ <;> omega
-      | tileTap r' c' k' =>
+          by_contra h; push Not at h; rcases (show r'.val = r.val ∨ r'.val + 1 = r.val by omega) with hr' | hr'
+          · exact hloc ⟨2, by simp [tileCrossTag]; exact ⟨Fin.ext hr', Fin.ext h.1⟩⟩
+          · exact hloc ⟨3, by simp [tileCrossTag]; exact ⟨Fin.ext (by dsimp; omega), Fin.ext h.1⟩⟩
+        simp only [outerBBox, shiftBBox]; rcases hne with h | ⟨h1, h2⟩ <;> omega
+      | tileTap r' c' _ =>
         have hne : r'.val ≠ r.val ∨ c'.val ≠ col.val := by
           by_contra h; push Not at h; have hle' : r'.val ≤ (colLit φ c').var.val := ht; rw [Fin.ext h.2] at hle'; omega
-        fin_cases k' <;> (simp only [tagBBox, shiftBBox]; rcases hne with h | h <;> omega)
+        simp only [outerBBox, shiftBBox]; rcases hne with h | h <;> omega
       | tileCross r' c' k' =>
         have hne : r'.val ≠ r.val ∨ c'.val ≠ col.val := by
           by_contra h; push Not at h
           exact hloc ⟨⟨k'.val + 4, by omega⟩, by fin_cases k' <;> simp [tileCrossTag, Fin.ext h.1, Fin.ext h.2]⟩
-        fin_cases k' <;> (simp only [tagBBox, shiftBBox]; rcases hne with h | h <;> omega)
-      | cap _ k' => have := r.isLt; fin_cases k' <;> (simp only [tagBBox, capRectSpec, shiftBBox]; omega)
+        simp only [outerBBox, shiftBBox]; rcases hne with h | h <;> omega
+      | cap _ _ => have := r.isLt; simp only [outerBBox, shiftBBox]; omega
     · intro par hmem; rcases List.mem_map.mp hmem with ⟨⟨k1, _⟩, _, hpair⟩; injection hpair with htag _
       exact hloc ⟨k1, htag.symm⟩
 private theorem activeClauseSpecs_incidence_cap {n : ℕ} (hn : 1 ≤ n) (φ : GJS3SAT n)
@@ -2400,29 +2349,27 @@ private theorem activeClauseSpecs_incidence_cap {n : ℕ} (hn : 1 ≤ n) (φ : G
   · rcases hloc with ⟨k0, hteq⟩
     have hchk := List.all_eq_true.mp (List.all_eq_true.mp all_tiles_geometry_and_truth_tables.2.2.2.1 cl0 hcl0)
       k0 (List.mem_finRange k0)
-    have hloc_s := rectClauseCheck_sound _ _ (by fin_cases k0 <;> decide) (by fin_cases k0 <;> decide) cl0.1 _ _ hchk
+    have hloc_s := rectClauseCheck_sound _ _ (capRectSpec_ge_two k0).1 (capRectSpec_ge_two k0).2 cl0.1 _ _ hchk
     have hinj : ∀ k₁ p₁, (k₁, p₁) ∈ cl0.2 → capTag hn φ j k₁ = capTag hn φ j k0 → k₁ = k0 := by
       intro k₁ _ _ h; fin_cases k₁ <;> fin_cases k0 <;> simp [capTag] at h ⊢
     exact clause_from_shift _ _ cl0.1 cl0.2 (capTag hn φ j) k0 _ L t cl rfl hteq
       ((congrArg (fun x => (tileLoopOfTag φ.length x).1) hteq).trans (cap_loop_eq hn φ j k0)) hinj hloc_s
-  · apply clause_from_bbox t cl
+  · apply clause_from_outerBBox t cl
     · dsimp only [cl]; cases t with
-      | hPort r' _ => have := r'.isLt; simp only [tagBBox, shiftBBox]; omega
+      | hPort r' _ | tileTap r' _ _ | tileCross r' _ _ => have := r'.isLt; simp only [outerBBox, shiftBBox]; omega
       | vPort r' c' =>
         have hne : r'.val < n - 1 ∨ c'.val + 1 ≤ 3 * j.val ∨ 3 * j.val + 3 ≤ c'.val := by
           have := r'.isLt; by_contra h; push Not at h
           rcases (show c'.val = 3 * j.val ∨ c'.val = 3 * j.val + 1 ∨ c'.val = 3 * j.val + 2 by omega) with
-            hc | hc | hc <;>
-            [ exact hloc ⟨0, by simp [capTag]; exact ⟨Fin.ext (by dsimp; omega), Fin.ext hc⟩⟩ ;
-              exact hloc ⟨1, by simp [capTag]; exact ⟨Fin.ext (by dsimp; omega), Fin.ext hc⟩⟩ ;
-              exact hloc ⟨2, by simp [capTag]; exact ⟨Fin.ext (by dsimp; omega), Fin.ext hc⟩⟩ ]
-        simp only [tagBBox, shiftBBox]; rcases hne with h | h | h <;> omega
-      | tileTap r' _ k' => have := r'.isLt; fin_cases k' <;> (simp only [tagBBox, shiftBBox]; omega)
-      | tileCross r' _ k' => have := r'.isLt; fin_cases k' <;> (simp only [tagBBox, shiftBBox]; omega)
+            hc | hc | hc
+          · exact hloc ⟨0, by simp [capTag, Fin.ext_iff]; omega⟩
+          · exact hloc ⟨1, by simp [capTag, Fin.ext_iff]; omega⟩
+          · exact hloc ⟨2, by simp [capTag, Fin.ext_iff]; omega⟩
+        simp only [outerBBox, shiftBBox]; rcases hne with h | h | h <;> omega
       | cap j' k' =>
         have hjne : j'.val ≠ j.val := fun heq =>
           hloc ⟨⟨k'.val + 3, by omega⟩, by fin_cases k' <;> simp [capTag, Fin.ext heq]⟩
-        fin_cases k' <;> (simp only [tagBBox, capRectSpec, shiftBBox]; omega)
+        simp only [outerBBox, shiftBBox]; omega
     · intro par hmem; rcases List.mem_map.mp hmem with ⟨⟨k1, _⟩, _, hpair⟩; injection hpair with htag _
       exact hloc ⟨k1, htag.symm⟩
 private theorem activeClauseSpecs_incidence {n : ℕ} (hn : 1 ≤ n) (φ : GJS3SAT n)
@@ -2561,53 +2508,43 @@ private theorem buildTiledSystem_complete {n : ℕ} (hn : 1 ≤ n) (φ : GJS3SAT
     | .hPort r _ => a r
     | .vPort r c => if (colLit φ c).var.val ≤ r.val then vVal c else false
     | .tileTap r _ k => if k.val = 0 then a r else !(a r)
-    | .tileCross r c k => match k with
-      | ⟨0, _⟩ => (hXWit r c).choose | ⟨1, _⟩ => (hXWit r c).choose_spec.choose
-      | ⟨2, _⟩ => (hXWit r c).choose_spec.choose_spec.choose
-      | ⟨3, _⟩ => (hXWit r c).choose_spec.choose_spec.choose_spec.choose
-      | ⟨4, _⟩ => (hXWit r c).choose_spec.choose_spec.choose_spec.choose_spec.choose
-    | .cap j k => match k with
-      | ⟨0, _⟩ => (hCapWit j).choose | ⟨1, _⟩ => (hCapWit j).choose_spec.choose
-      | ⟨2, _⟩ => (hCapWit j).choose_spec.choose_spec.choose
-      | ⟨3, _⟩ => (hCapWit j).choose_spec.choose_spec.choose_spec.choose
-      | ⟨4, _⟩ => (hCapWit j).choose_spec.choose_spec.choose_spec.choose_spec.choose
+    | .tileCross r c 0 => (hXWit r c).choose
+    | .tileCross r c 1 => (hXWit r c).choose_spec.choose
+    | .tileCross r c 2 => (hXWit r c).choose_spec.choose_spec.choose
+    | .tileCross r c 3 => (hXWit r c).choose_spec.choose_spec.choose_spec.choose
+    | .tileCross r c 4 => (hXWit r c).choose_spec.choose_spec.choose_spec.choose_spec.choose
+    | .cap j 0 => (hCapWit j).choose
+    | .cap j 1 => (hCapWit j).choose_spec.choose
+    | .cap j 2 => (hCapWit j).choose_spec.choose_spec.choose
+    | .cap j 3 => (hCapWit j).choose_spec.choose_spec.choose_spec.choose
+    | .cap j 4 => (hCapWit j).choose_spec.choose_spec.choose_spec.choose_spec.choose
   refine ⟨val, fun cl hcl => ?_⟩; unfold activeClauseSpecs at hcl
   rcases List.mem_append.mp hcl with ht | hc
   · rcases List.mem_flatMap.mp ht with ⟨r, _, hr⟩; rcases List.mem_flatMap.mp hr with ⟨c, _, hc'⟩
     split_ifs at hc' with hle
     · rcases List.mem_map.mp hc' with ⟨cl0, hcl0, rfl⟩
-      by_cases hlt : r.val < (colLit φ c).var.val
-      · unfold tapCellClauses at hcl0; simp only [hlt, ↓reduceIte] at hcl0
-        rcases List.any_eq_true.mp (List.all_eq_true.mp (all_tiles_truth_tables.2.2.1 (a r)) cl0 hcl0) with
-          ⟨⟨k0, p0⟩, hm, hs⟩
-        have hs' := beq_iff_eq.mp hs; refine ⟨(tileTapTag φ r c k0, p0), List.mem_map.mpr ⟨(k0, p0), hm, rfl⟩, ?_⟩
-        fin_cases k0
-        · exact hs'
-        · exact hs'
-        · exfalso; have h2 := List.all_eq_true.mp
-            (List.all_eq_true.mp all_tiles_geometry_and_truth_tables.2.2.2.2.2.1 cl0 hcl0) (2, p0) hm; simp at h2
-        · exfalso; have h3 := List.all_eq_true.mp all_tiles_geometry_and_truth_tables.2.2.2.2.1 cl0
-            (List.mem_append_left _ (List.mem_append_left _ hcl0))
-          simp only [Bool.and_eq_true, List.all_eq_true, bne_iff_ne] at h3; exact h3.2 (3, p0) hm rfl
-        · simp only [val, tileTapTag, ↓reduceIte]; exact hs'
-        · simp only [val, tileTapTag]; exact hs'
-      · unfold tapCellClauses at hcl0; simp only [hlt, ↓reduceIte] at hcl0
-        have heq : (colLit φ c).var = r := Fin.ext (by omega)
-        rcases List.any_eq_true.mp (List.all_eq_true.mp (all_tiles_truth_tables.2.2.2.1 (a r) (colWantNeg φ c))
-          cl0 hcl0) with ⟨⟨k0, p0⟩, hm, hs⟩
-        have hs' := beq_iff_eq.mp hs; refine ⟨(tileTapTag φ r c k0, p0), List.mem_map.mpr ⟨(k0, p0), hm, rfl⟩, ?_⟩
-        fin_cases k0
-        · exact hs'
-        · exact hs'
-        · dsimp only [val, tileTapTag, vVal]; rw [heq]; simp only [le_refl, ↓reduceIte]; exact hs'
-        · exfalso; have hin : cl0 ∈ passClauses ++ tapPosClauses ++ tapNegClauses := by
-            split_ifs at hcl0
-            · exact List.mem_append_right _ hcl0
-            · exact List.mem_append_left _ (List.mem_append_right _ hcl0)
-          have h3 := List.all_eq_true.mp all_tiles_geometry_and_truth_tables.2.2.2.2.1 cl0 hin
-          simp only [Bool.and_eq_true, List.all_eq_true, bne_iff_ne] at h3; exact h3.2 (3, p0) hm rfl
-        · simp only [val, tileTapTag, ↓reduceIte]; exact hs'
-        · simp only [val, tileTapTag]; exact hs'
+      have hcl0_mem := tapCellClauses_mem φ r c hcl0
+      have hsat_t : ∃ lp ∈ cl0.2, val (tileTapTag φ r c lp.1) = lp.2 := by
+        have hne3 : ∀ k0 p0, (k0, p0) ∈ cl0.2 → k0 ≠ 3 := fun k0 p0 hm heq => by
+          have h3 := List.all_eq_true.mp all_tiles_geometry_and_truth_tables.2.2.2.2.1 cl0 hcl0_mem
+          simp only [Bool.and_eq_true, List.all_eq_true, bne_iff_ne] at h3; exact h3.2 (3, p0) (heq ▸ hm) rfl
+        by_cases hlt : r.val < (colLit φ c).var.val
+        · unfold tapCellClauses at hcl0; simp only [hlt, ↓reduceIte] at hcl0
+          rcases List.any_eq_true.mp (List.all_eq_true.mp (all_tiles_truth_tables.2.2.1 (a r)) cl0 hcl0) with
+            ⟨⟨k0, p0⟩, hm, hs⟩
+          refine ⟨(k0, p0), hm, ?_⟩; have hs' := beq_iff_eq.mp hs
+          fin_cases k0 <;> first | exact hs' | exact absurd rfl (hne3 _ _ hm) |
+            (have h2 := List.all_eq_true.mp
+               (List.all_eq_true.mp all_tiles_geometry_and_truth_tables.2.2.2.2.2.1 cl0 hcl0) (2, p0) hm
+             simp at h2)
+        · unfold tapCellClauses at hcl0; simp only [hlt, ↓reduceIte] at hcl0
+          have heq : (colLit φ c).var = r := Fin.ext (by omega)
+          rcases List.any_eq_true.mp (List.all_eq_true.mp (all_tiles_truth_tables.2.2.2.1 (a r) (colWantNeg φ c))
+            cl0 hcl0) with ⟨⟨k0, p0⟩, hm, hs⟩
+          refine ⟨(k0, p0), hm, ?_⟩; have hs' := beq_iff_eq.mp hs
+          fin_cases k0 <;> first | exact hs' | exact absurd rfl (hne3 _ _ hm) |
+            (dsimp only [val, tileTapTag, vVal]; rw [heq]; simp only [le_refl, ↓reduceIte]; exact hs')
+      obtain ⟨lp, hm, hs⟩ := hsat_t; exact ⟨(tileTapTag φ r c lp.1, lp.2), List.mem_map.mpr ⟨lp, hm, rfl⟩, hs⟩
     · rcases List.mem_map.mp hc' with ⟨cl0, hcl0, rfl⟩
       have hsat_x := (hXWit r c).choose_spec.choose_spec.choose_spec.choose_spec.choose_spec
       rcases List.any_eq_true.mp (List.all_eq_true.mp hsat_x cl0 hcl0) with ⟨⟨k0, p0⟩, hm, hs⟩
@@ -2615,20 +2552,18 @@ private theorem buildTiledSystem_complete {n : ℕ} (hn : 1 ≤ n) (φ : GJS3SAT
       fin_cases k0
       all_goals first
         | exact hs'
-        | (dsimp only [val, tileCrossTag]; simp only [show (colLit φ c).var.val ≤
-          r.val by omega, ↓reduceIte]; exact hs')
-        | (dsimp only [val, tileCrossTag]; simp only [show (colLit φ c).var.val ≤
-          r.val - 1 by omega, ↓reduceIte]; exact hs')
+        | (dsimp only [val, tileCrossTag]
+           simp only [show (colLit φ c).var.val ≤ r.val by omega, ↓reduceIte]; exact hs')
+        | (dsimp only [val, tileCrossTag]
+           simp only [show (colLit φ c).var.val ≤ r.val - 1 by omega, ↓reduceIte]; exact hs')
   · rcases List.mem_flatMap.mp hc with ⟨j, _, hj⟩; rcases List.mem_map.mp hj with ⟨cl0, hcl0, rfl⟩
     have hsat_c := (hCapWit j).choose_spec.choose_spec.choose_spec.choose_spec.choose_spec
     rcases List.any_eq_true.mp (List.all_eq_true.mp hsat_c cl0 hcl0) with ⟨⟨k0, p0⟩, hm, hs⟩
     have hs' := beq_iff_eq.mp hs; refine ⟨(capTag hn φ j k0, p0), List.mem_map.mpr ⟨(k0, p0), hm, rfl⟩, ?_⟩
-    fin_cases k0
-    all_goals first
-      | exact hs'
-      | (dsimp only [val, capTag]; split_ifs with hlt
-         · exact hs'
-         · exfalso; exact hlt (Nat.le_sub_one_of_lt (Fin.isLt _)))
+    fin_cases k0 <;> first | exact hs' |
+      (dsimp only [val, capTag]; split_ifs with hlt
+       · exact hs'
+       · exact absurd (Nat.le_sub_one_of_lt (Fin.isLt _)) hlt)
 private theorem buildTiledSystem_isSat_iff {n : ℕ} (hn : 1 ≤ n) (φ : GJS3SAT n) :
     IsSat3SAT φ ↔ (buildTiledSystem hn φ).IsSat := by
   classical
@@ -2657,97 +2592,87 @@ private theorem buildTiledSystem_isSat_iff {n : ℕ} (hn : 1 ≤ n) (φ : GJS3SA
       exact ⟨(⟨tags.idxOf lp0.1, hLlen.symm ▸ hlt⟩, lp0.2), List.mem_pmap.mpr ⟨lp0, hlp0, rfl⟩,
         by simp only [List.getElem_idxOf hlt]; exact hsat⟩
   rw [hSat_tag]; refine ⟨buildTiledSystem_complete hn φ, ?_⟩; rintro ⟨val, hval⟩
-  let a : Fin n → Bool := fun r => val (.hPort r ⟨0, by omega⟩)
+  let a : Fin n → Bool := fun r => val (.hPort r 0)
+  have hPull : ∀ {K : ℕ} (cl0 : (ℤ × ℤ) × List (Fin K × Bool)) (dx dy : ℤ)
+      (tagOf : Fin K → GridLoopTag n φ.length) (env : Fin K → Bool),
+      ((cl0.1.1 + dx, cl0.1.2 + dy), cl0.2.map fun lp => (tagOf lp.1, lp.2)) ∈ activeClauseSpecs hn φ →
+      (∀ lp ∈ cl0.2, val (tagOf lp.1) = env lp.1) → cl0.2.any (fun lp => env lp.1 == lp.2) = true := by
+    intro K cl0 dx dy tagOf env hmG hEnv
+    obtain ⟨lp, hlp, hs⟩ := hval _ hmG; rcases List.mem_map.mp hlp with ⟨⟨k0, p0⟩, hm0, rfl⟩
+    exact List.any_eq_true.mpr ⟨(k0, p0), hm0, beq_iff_eq.mpr ((hEnv _ hm0).symm.trans hs)⟩
+  let fval (c : Fin (3 * φ.length)) : Bool := if colWantNeg φ c then !(a (colLit φ c).var) else a (colLit φ c).var
   have hTapCon : ∀ (r : Fin n) (c : Fin (3 * φ.length)), r.val ≤ (colLit φ c).var.val →
       val (.hPort r ⟨c.val + 1, by omega⟩) = val (.hPort r ⟨c.val, by omega⟩) ∧
       (r.val = (colLit φ c).var.val → val (.vPort r c) =
         if colWantNeg φ c then !(val (.hPort r ⟨c.val, by omega⟩)) else val (.hPort r ⟨c.val, by omega⟩)) := by
     intro r c hle
-    have hsat_all : (tapCellClauses φ r c).all (fun cl0 => cl0.2.any fun lp =>
-        (env6 (val (.hPort r ⟨c.val, by omega⟩)) (val (.hPort r ⟨c.val + 1, by omega⟩)) (val (.vPort r c)) false
-          (val (.tileTap r c ⟨0, by omega⟩)) (val (.tileTap r c ⟨1, by omega⟩))) lp.1 == lp.2) = true := by
+    let p0 := val (.hPort r ⟨c.val, by omega⟩); let p1 := val (.hPort r ⟨c.val + 1, by omega⟩)
+    let v0 := val (.vPort r c); let t0 := val (.tileTap r c 0); let t1 := val (.tileTap r c 1)
+    have hsat_all : (tapCellClauses φ r c).all (fun cl0 =>
+        cl0.2.any fun lp => (env6 p0 p1 v0 false t0 t1) lp.1 == lp.2) = true := by
       rw [List.all_eq_true]; intro cl0 hcl0
-      have hmG : ((cl0.1.1 + 114 * (c.val : ℤ), cl0.1.2 + 114 * (r.val : ℤ)),
-          cl0.2.map fun lp => (tileTapTag φ r c lp.1, lp.2)) ∈ activeClauseSpecs hn φ :=
-        List.mem_append_left _ (List.mem_flatMap.mpr ⟨r, List.mem_finRange _, List.mem_flatMap.mpr ⟨c,
-          List.mem_finRange _,
-          by simp only [hle, ↓reduceIte]; exact List.mem_map.mpr ⟨cl0, hcl0, rfl⟩⟩⟩)
-      obtain ⟨lp, hlp, hs⟩ := hval _ hmG; rcases List.mem_map.mp hlp with ⟨⟨k0, p0⟩, hm0, rfl⟩
-      refine List.any_eq_true.mpr ⟨(k0, p0), hm0, beq_iff_eq.mpr ?_⟩
-      fin_cases k0 <;> try (simpa [tileTapTag, env6] using hs)
-      · exfalso; have hin : cl0 ∈ passClauses ++ tapPosClauses ++ tapNegClauses := by
-          unfold tapCellClauses at hcl0; split_ifs at hcl0
-          · exact List.mem_append_left _ (List.mem_append_left _ hcl0)
-          · exact List.mem_append_right _ hcl0
-          · exact List.mem_append_left _ (List.mem_append_right _ hcl0)
-        have h3 := List.all_eq_true.mp all_tiles_geometry_and_truth_tables.2.2.2.2.1 cl0 hin
-        simp only [Bool.and_eq_true, List.all_eq_true, bne_iff_ne] at h3; exact h3.2 (3, p0) hm0 rfl
-    have hTT := all_tiles_truth_tables.2.2.2.2.1 (val (.hPort r ⟨c.val, by omega⟩))
-      (val (.hPort r ⟨c.val + 1, by omega⟩)) (val (.vPort r c)) false
-      (val (.tileTap r c ⟨0, by omega⟩)) (val (.tileTap r c ⟨1, by omega⟩))
+      refine hPull cl0 (114 * (c.val : ℤ)) (114 * (r.val : ℤ)) (tileTapTag φ r c) _
+        (List.mem_append_left _ (List.mem_flatMap.mpr ⟨r, List.mem_finRange _, List.mem_flatMap.mpr
+          ⟨c, List.mem_finRange _, by simp only [hle, ↓reduceIte]; exact List.mem_map.mpr ⟨cl0, hcl0, rfl⟩⟩⟩))
+        fun ⟨k0, p0⟩ hlp => ?_
+      fin_cases k0 <;> try rfl
+      · exfalso; have h3 := List.all_eq_true.mp all_tiles_geometry_and_truth_tables.2.2.2.2.1 cl0
+          (tapCellClauses_mem φ r c hcl0)
+        simp only [Bool.and_eq_true, List.all_eq_true, bne_iff_ne] at h3; exact h3.2 (3, p0) hlp rfl
+    have hTT := all_tiles_truth_tables.2.2.2.2.1 p0 p1 v0 false t0 t1
     unfold tapCellClauses at hsat_all; split_ifs at hsat_all with hlt hwn
     · exact ⟨hTT.1 hsat_all, fun h => absurd h (Nat.ne_of_lt hlt)⟩
-    · have h := hTT.2.2 hsat_all; exact ⟨h.1, fun _ => by simp [hwn, h.2]⟩
-    · have h := hTT.2.1 hsat_all; exact ⟨h.1, fun _ => by simp [hwn, h.2]⟩
+    · have h := hTT.2.2 hsat_all; dsimp only [v0, p0] at h; exact ⟨h.1, fun _ => by simp [hwn, h.2]⟩
+    · have h := hTT.2.1 hsat_all; dsimp only [v0, p0] at h; exact ⟨h.1, fun _ => by simp [hwn, h.2]⟩
   have hCrossCon : ∀ (r : Fin n) (c : Fin (3 * φ.length)), (colLit φ c).var.val < r.val →
       val (.hPort r ⟨c.val + 1, by omega⟩) = val (.hPort r ⟨c.val, by omega⟩) ∧
       val (.vPort ⟨r.val - 1, by omega⟩ c) = val (.vPort r c) := by
     intro r c hgt
     refine all_tiles_truth_tables.2.1 (val (.hPort r ⟨c.val, by omega⟩)) (val (.hPort r ⟨c.val + 1, by omega⟩))
-      (val (.vPort r c)) (val (.vPort ⟨r.val - 1, by omega⟩ c)) (val (.tileCross r c ⟨0, by omega⟩))
-      (val (.tileCross r c ⟨1, by omega⟩)) (val (.tileCross r c ⟨2, by omega⟩))
-      (val (.tileCross r c ⟨3, by omega⟩)) (val (.tileCross r c ⟨4, by omega⟩)) ?_
+      (val (.vPort r c)) (val (.vPort ⟨r.val - 1, by omega⟩ c)) (val (.tileCross r c 0))
+      (val (.tileCross r c 1)) (val (.tileCross r c 2)) (val (.tileCross r c 3)) (val (.tileCross r c 4)) ?_
     rw [List.all_eq_true]; intro cl0 hcl0
-    have hmG : ((cl0.1.1 + 114 * (c.val : ℤ), cl0.1.2 + 114 * (r.val : ℤ)),
-        cl0.2.map fun lp => (tileCrossTag φ r c lp.1, lp.2)) ∈ activeClauseSpecs hn φ :=
-      List.mem_append_left _ (List.mem_flatMap.mpr ⟨r, List.mem_finRange _, List.mem_flatMap.mpr ⟨c,
-        List.mem_finRange _,
-        by simp only [show ¬ (r.val ≤ (colLit φ c).var.val) by omega, ↓reduceIte]
-           exact List.mem_map.mpr ⟨cl0, hcl0, rfl⟩⟩⟩)
-    obtain ⟨lp, hlp, hs⟩ := hval _ hmG; rcases List.mem_map.mp hlp with ⟨⟨k0, p0⟩, hm0, rfl⟩
-    refine List.any_eq_true.mpr ⟨(k0, p0), hm0, beq_iff_eq.mpr ?_⟩
-    fin_cases k0 <;> simpa [tileCrossTag, env9] using hs
+    exact hPull cl0 (114 * (c.val : ℤ)) (114 * (r.val : ℤ)) (tileCrossTag φ r c) _
+      (List.mem_append_left _ (List.mem_flatMap.mpr ⟨r, List.mem_finRange _, List.mem_flatMap.mpr
+        ⟨c, List.mem_finRange _, by simp only [show ¬ (r.val ≤ (colLit φ c).var.val) by omega, ↓reduceIte]
+                                    exact List.mem_map.mpr ⟨cl0, hcl0, rfl⟩⟩⟩))
+      fun ⟨k0, _⟩ _ => by fin_cases k0 <;> rfl
   have hHAll : ∀ (r : Fin n) (c : Fin (3 * φ.length + 1)), val (.hPort r c) = a r := by
     intro r ⟨cv, hcv⟩; induction cv with
     | zero => rfl
     | succ k ih =>
       have hstep : val (.hPort r ⟨k + 1, hcv⟩) = val (.hPort r ⟨k, by omega⟩) := by
-        by_cases hle : r.val ≤ (colLit φ ⟨k, by omega⟩).var.val
-        · exact (hTapCon r ⟨k, by omega⟩ hle).1
-        · exact (hCrossCon r ⟨k, by omega⟩ (by omega)).1
+        let col : Fin (3 * φ.length) := ⟨k, by omega⟩
+        by_cases hle : r.val ≤ (colLit φ col).var.val
+        · exact (hTapCon r col hle).1
+        · exact (hCrossCon r col (by omega)).1
       exact hstep.trans (ih (by omega))
   have hVAll : ∀ (c : Fin (3 * φ.length)) (r : ℕ) (hr : r < n), (colLit φ c).var.val ≤ r →
-      val (.vPort ⟨r, hr⟩ c) = if colWantNeg φ c then !(a (colLit φ c).var) else a (colLit φ c).var := by
+      val (.vPort ⟨r, hr⟩ c) = fval c := by
+    have hTapR : ∀ c (r : Fin n), (colLit φ c).var.val = r.val → val (.vPort r c) = fval c := fun c r hr => by
+      dsimp only [fval]; rw [show (colLit φ c).var = r from Fin.ext hr, (hTapCon r c (by omega)).2 hr.symm, hHAll]
     intro c r; induction r with
-    | zero => intro hr hle; rw [show (colLit φ c).var = ⟨0, hr⟩ from Fin.ext (by dsimp; omega),
-        (hTapCon ⟨0, hr⟩ c (by dsimp; omega)).2 (by dsimp; omega), hHAll]
+    | zero => intro hr hle; exact hTapR c ⟨0, hr⟩ (by dsimp; omega)
     | succ k ih =>
       intro hr hle; by_cases heq : (colLit φ c).var.val = k + 1
-      · rw [show (colLit φ c).var = ⟨k + 1, hr⟩ from Fin.ext heq,
-          (hTapCon ⟨k + 1, hr⟩ c (by dsimp; omega)).2 (by dsimp; omega), hHAll]
+      · exact hTapR c ⟨k + 1, hr⟩ heq
       · rw [← (hCrossCon ⟨k + 1, hr⟩ c (by dsimp; omega)).2]; exact ih (by omega) (by omega)
   refine ⟨a, fun cl hcl => ?_⟩; rcases List.mem_iff_getElem.mp hcl with ⟨j, hj, rfl⟩; let jf : Fin φ.length := ⟨j, hj⟩
+  let c0 : Fin (3 * φ.length) := ⟨3 * j, by omega⟩; let c1 : Fin (3 * φ.length) := ⟨3 * j + 1, by omega⟩
+  let c2 : Fin (3 * φ.length) := ⟨3 * j + 2, by omega⟩
   have hdisj := all_tiles_truth_tables.2.2.2.2.2.2
-    (val (.vPort ⟨n - 1, by omega⟩ ⟨3 * j, by omega⟩)) (val (.vPort ⟨n - 1, by omega⟩ ⟨3 * j + 1, by omega⟩))
-    (val (.vPort ⟨n - 1, by omega⟩ ⟨3 * j + 2, by omega⟩)) (val (.cap jf ⟨0, by omega⟩))
-    (val (.cap jf ⟨1, by omega⟩)) (val (.cap jf ⟨2, by omega⟩)) (val (.cap jf ⟨3, by omega⟩))
-    (val (.cap jf ⟨4, by omega⟩)) (by
+    (val (.vPort ⟨n - 1, by omega⟩ c0)) (val (.vPort ⟨n - 1, by omega⟩ c1)) (val (.vPort ⟨n - 1, by omega⟩ c2))
+    (val (.cap jf 0)) (val (.cap jf 1)) (val (.cap jf 2)) (val (.cap jf 3)) (val (.cap jf 4)) (by
       rw [List.all_eq_true]; intro cl0 hcl0
-      have hmG : ((cl0.1.1 + 342 * (j : ℤ), cl0.1.2 + 114 * (n : ℤ)),
-          cl0.2.map fun lp => (capTag hn φ jf lp.1, lp.2)) ∈ activeClauseSpecs hn φ :=
-        List.mem_append_right _ (List.mem_flatMap.mpr ⟨jf, List.mem_finRange _, List.mem_map.mpr ⟨cl0, hcl0, rfl⟩⟩)
-      obtain ⟨lp, hlp, hs⟩ := hval _ hmG; rcases List.mem_map.mp hlp with ⟨⟨k0, p0⟩, hm0, rfl⟩
-      refine List.any_eq_true.mpr ⟨(k0, p0), hm0, beq_iff_eq.mpr ?_⟩
-      fin_cases k0 <;> simpa [capTag, env8] using hs)
-  rw [hVAll ⟨3 * j, by omega⟩ (n - 1) (by omega) (Nat.le_sub_one_of_lt (Fin.isLt _)),
-      hVAll ⟨3 * j + 1, by omega⟩ (n - 1) (by omega) (Nat.le_sub_one_of_lt (Fin.isLt _)),
-      hVAll ⟨3 * j + 2, by omega⟩ (n - 1) (by omega) (Nat.le_sub_one_of_lt (Fin.isLt _))] at hdisj
+      exact hPull cl0 (342 * (j : ℤ)) (114 * (n : ℤ)) (capTag hn φ jf) _ (List.mem_append_right _
+        (List.mem_flatMap.mpr ⟨jf, List.mem_finRange _, List.mem_map.mpr ⟨cl0, hcl0, rfl⟩⟩))
+        fun ⟨k0, _⟩ _ => by fin_cases k0 <;> rfl)
+  have hvn : ∀ c, val (.vPort ⟨n - 1, by omega⟩ c) = fval c :=
+    fun c => hVAll c (n - 1) (by omega) (Nat.le_sub_one_of_lt (Fin.isLt _))
+  rw [hvn c0, hvn c1, hvn c2] at hdisj; dsimp only [fval] at hdisj
   rcases colLit_eval φ a jf with ⟨h0, h1, h2⟩; rw [h0, h1, h2] at hdisj; unfold evalGJS3Clause
-  rcases hdisj with h | h | h <;> dsimp only [jf] at h
-  · simp [h]
-  · have h1' : evalGJS2Lit a φ[j].2.1 = true := by simpa using h
-    simp [h1']
-  · simp [h]
+  have hnb : ∀ b : Bool, (!b) = false → b = true := by decide
+  rcases hdisj with h | h | h <;> dsimp only [jf] at h <;> first | (have h := hnb _ h; simp [h]) | simp [h]
 
 /-- End-to-end computable many-one reduction from `GJS3SAT n` to `PlanarKMeansInstance` matching
 `PlanarKMeansWanted.lean` (`facebookresearch/atlas-lean@fa4d5f05`). -/
@@ -2775,10 +2700,8 @@ theorem mnv12_planarKMeans_wanted_discharge :
   · simp only [hn, ↓reduceDIte]
     have h0 : n = 0 := by omega
     subst h0
-    refine ⟨⟨fun p hp => by
-        simp only [List.mem_singleton] at hp; subst hp
-        exact ⟨(intRatCode_val_and_den 0).2 ▸ Nat.zero_lt_one, (intRatCode_val_and_den 0).2 ▸ Nat.zero_lt_one⟩,
-      le_refl 1, (intRatCode_val_and_den 0).2 ▸ Nat.zero_lt_one⟩,
+    have h0d : 0 < (intRatCode 0).2 := (intRatCode_val_and_den 0).2 ▸ Nat.zero_lt_one
+    refine ⟨⟨fun p hp => by simp only [List.mem_singleton] at hp; subst hp; exact ⟨h0d, h0d⟩, le_refl 1, h0d⟩,
       ⟨fun _ => ⟨fun _ => !₂[0, 0], by
         simp only [List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
         rw [(intRatCode_val_and_den 0).1]
@@ -2816,16 +2739,15 @@ theorem acks15_jl_kmeans_cost_preservation {N d d' : ℕ} (P : Fin N → Vec d) 
         clusterCost (f ∘ P) Q (clusterCentroid (f ∘ P) Q) ∧
       clusterCost (f ∘ P) Q (clusterCentroid (f ∘ P) Q) ≤
         (1 + ε) * clusterCost P Q (clusterCentroid P Q) := fun Q hQ => by
+    let cP := clusterCost P Q (clusterCentroid P Q); let cfP := clusterCost (f ∘ P) Q (clusterCentroid (f ∘ P) Q)
     have hpos : (0 : ℝ) < 2 * (Q.card : ℝ) := by
       have : (0 : ℝ) < (Q.card : ℝ) := Nat.cast_pos.mpr (Finset.card_pos.mpr hQ); linarith
     have hP := clusterCost_eq_half_pairwise P Q hQ; have hfP := clusterCost_eq_half_pairwise (f ∘ P) Q hQ
-    have hlo : (1 - ε) * (2 * (Q.card : ℝ) * clusterCost P Q (clusterCentroid P Q)) ≤
-        2 * (Q.card : ℝ) * clusterCost (f ∘ P) Q (clusterCentroid (f ∘ P) Q) := by
-      rw [hP, hfP, Finset.mul_sum]
+    have hlo : (1 - ε) * (2 * (Q.card : ℝ) * cP) ≤ 2 * (Q.card : ℝ) * cfP := by
+      dsimp only [cP, cfP]; rw [hP, hfP, Finset.mul_sum]
       exact Finset.sum_le_sum fun i _ => by rw [Finset.mul_sum]; exact Finset.sum_le_sum fun j _ => (hJL i j).1
-    have hhi : 2 * (Q.card : ℝ) * clusterCost (f ∘ P) Q (clusterCentroid (f ∘ P) Q) ≤
-        (1 + ε) * (2 * (Q.card : ℝ) * clusterCost P Q (clusterCentroid P Q)) := by
-      rw [hP, hfP, Finset.mul_sum]
+    have hhi : 2 * (Q.card : ℝ) * cfP ≤ (1 + ε) * (2 * (Q.card : ℝ) * cP) := by
+      dsimp only [cP, cfP]; rw [hP, hfP, Finset.mul_sum]
       exact Finset.sum_le_sum fun i _ => by rw [Finset.mul_sum]; exact Finset.sum_le_sum fun j _ => (hJL i j).2
     exact ⟨le_of_mul_le_mul_left (by linarith) hpos, le_of_mul_le_mul_left (by linarith) hpos⟩
   refine ⟨hOne, fun k part => ?_⟩
@@ -2874,11 +2796,7 @@ private theorem lswSubDeg_sum {n : ℕ} (G : GJSGraph n) (S : Finset (Fin (order
     have hne : p.1 ≠ p.2 := fun h => by have := congrArg Fin.val h; omega
     have hsp : ∀ v : Fin n, (if p.1 = v ∨ p.2 = v then 1 else 0) =
         (if v = p.1 then 1 else 0) + (if v = p.2 then 1 else 0) := fun v => by
-      by_cases ha : v = p.1
-      · subst ha; simp [hne]
-      · by_cases hb : v = p.2
-        · subst hb; simp [ha]
-        · simp [ha, hb, Ne.symm]
+      by_cases ha : v = p.1 <;> by_cases hb : v = p.2 <;> simp_all [Ne.symm]
     rw [Finset.sum_congr rfl fun v _ => hsp v, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.sum_ite_eq']; simp
   rw [Finset.sum_congr rfl h2, Finset.sum_const, smul_eq_mul]; ring
 
@@ -2893,17 +2811,18 @@ theorem lsw_cluster_cost_eq {n : ℕ} (G : GJSGraph n)
   have hcoord : ∀ v : Fin n, ∑ k ∈ S,
       (lswEdgePoint G k v - (∑ j ∈ S, lswEdgePoint G j v) / (S.card : ℝ)) ^ 2 =
       (lswSubDeg G S v : ℝ) - (lswSubDeg G S v : ℝ) ^ 2 / (S.card : ℝ) := fun v => by
-    have hsum : ∑ k ∈ S, lswEdgePoint G k v = (lswSubDeg G S v : ℝ) := by
-      unfold lswEdgePoint lswSubDeg
+    let p (k : Fin (orderedEdges G).length) := lswEdgePoint G k v; let dv : ℝ := lswSubDeg G S v
+    have hsum : ∑ k ∈ S, p k = dv := by
+      dsimp only [p, dv]; unfold lswEdgePoint lswSubDeg
       have : ∀ k ∈ S, (if v = (lswEdgeAt G k).1 ∨ v = (lswEdgeAt G k).2 then (1 : ℝ) else 0) =
           if (lswEdgeAt G k).1 = v ∨ (lswEdgeAt G k).2 = v then 1 else 0 := fun _ _ => by
         congr 1; exact propext (or_congr eq_comm eq_comm)
       rw [Finset.sum_congr rfl this, ← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, mul_one]
-    have hsq : ∑ k ∈ S, (lswEdgePoint G k v) ^ 2 = (lswSubDeg G S v : ℝ) := by
-      rw [← hsum]; exact Finset.sum_congr rfl fun k _ => by unfold lswEdgePoint; split_ifs <;> norm_num
-    set μ : ℝ := (lswSubDeg G S v : ℝ) / (S.card : ℝ); rw [hsum]
-    rw [Finset.sum_congr rfl (fun k _ => show (lswEdgePoint G k v - μ) ^ 2 =
-          (lswEdgePoint G k v) ^ 2 - 2 * μ * lswEdgePoint G k v + μ ^ 2 by ring),
+    have hsq : ∑ k ∈ S, p k ^ 2 = dv := by
+      rw [← hsum]; exact Finset.sum_congr rfl fun k _ => by dsimp only [p]; unfold lswEdgePoint; split_ifs <;> norm_num
+    set μ : ℝ := dv / (S.card : ℝ)
+    change ∑ k ∈ S, (p k - (∑ j ∈ S, p j) / (S.card : ℝ)) ^ 2 = dv - dv ^ 2 / (S.card : ℝ); rw [hsum]
+    rw [Finset.sum_congr rfl (fun k _ => show (p k - μ) ^ 2 = p k ^ 2 - 2 * μ * p k + μ ^ 2 by ring),
       Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum, Finset.sum_const, nsmul_eq_mul, hsq, hsum]
     dsimp only [μ]; field_simp [hs0]; ring
   rw [Finset.sum_congr rfl fun v _ => hcoord v, Finset.sum_sub_distrib, ← Finset.sum_div,
@@ -2928,15 +2847,16 @@ private theorem lsw_star_cost {n : ℕ} (G : GJSGraph n) (A : Finset (Fin (order
     (hAne : A.Nonempty) (u : Fin n) (hu : ∀ e ∈ A, (lswEdgeAt G e).1 = u ∨ (lswEdgeAt G e).2 = u) :
     clusterCost (lswEdgePoint G) A (clusterCentroid (lswEdgePoint G) A) = (A.card : ℝ) - 1 := by
   rw [lsw_cluster_cost_eq G A hAne]
+  let E := Finset.univ.erase u
   have hdu : lswSubDeg G A u = A.card := by unfold lswSubDeg; rw [Finset.filter_true_of_mem fun e he => hu e he]
   have hsq : ∑ v : Fin n, (lswSubDeg G A v : ℝ) ^ 2 = (A.card : ℝ) ^ 2 + (A.card : ℝ) := by
     rw [← Finset.add_sum_erase _ _ (Finset.mem_univ u), hdu]
-    have h1 : ∑ v ∈ Finset.univ.erase u, (lswSubDeg G A v : ℝ) ^ 2 =
-        ∑ v ∈ Finset.univ.erase u, (lswSubDeg G A v : ℝ) := Finset.sum_congr rfl fun v hv => by
-      have := lswSubDeg_star_le_one G A u v (Finset.mem_erase.mp hv).1 hu; interval_cases lswSubDeg G A v <;> norm_num
+    have h1 : ∑ v ∈ E, (lswSubDeg G A v : ℝ) ^ 2 = ∑ v ∈ E, (lswSubDeg G A v : ℝ) :=
+      Finset.sum_congr rfl fun v hv => by
+        have := lswSubDeg_star_le_one G A u v (Finset.mem_erase.mp hv).1 hu; interval_cases lswSubDeg G A v <;> norm_num
     have h2 := lswSubDeg_sum G A; rw [← Finset.add_sum_erase _ _ (Finset.mem_univ u), hdu] at h2
-    have h2r : ∑ v ∈ Finset.univ.erase u, (lswSubDeg G A v : ℝ) = (A.card : ℝ) := by
-      exact_mod_cast (by omega : ∑ v ∈ Finset.univ.erase u, lswSubDeg G A v = A.card)
+    have h2r : ∑ v ∈ E, (lswSubDeg G A v : ℝ) = (A.card : ℝ) := by
+      exact_mod_cast (by dsimp only [E]; omega : ∑ v ∈ E, lswSubDeg G A v = A.card)
     rw [h1, h2r]
   have hA0 : (A.card : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Finset.card_pos.mpr hAne).ne'
   rw [hsq]; field_simp [hA0]; ring
@@ -2953,33 +2873,37 @@ theorem lsw17_triangleFree_cluster_vc_bound {n : ℕ} (G : GJSGraph n) (hTF : Is
         clusterCost (lswEdgePoint G) S (clusterCentroid (lswEdgePoint G) S) := by
   classical
   obtain ⟨k0, hk0⟩ := hS
-  have hVne : (Finset.univ : Finset (Fin n)).Nonempty := ⟨(lswEdgeAt G k0).1, Finset.mem_univ _⟩
-  obtain ⟨u, _, hu_max⟩ := Finset.exists_max_image Finset.univ (lswSubDeg G S) hVne
-  set s := S.card; set d₀ := lswSubDeg G S u; have hs1 : 1 ≤ s := Finset.card_pos.mpr ⟨k0, hk0⟩
+  let ea := lswEdgeAt G
+  have hVne : (Finset.univ : Finset (Fin n)).Nonempty := ⟨(ea k0).1, Finset.mem_univ _⟩
+  let dS := lswSubDeg G S
+  obtain ⟨u, _, hu_max⟩ := Finset.exists_max_image Finset.univ dS hVne
+  set s := S.card; set d₀ := dS u; have hs1 : 1 ≤ s := Finset.card_pos.mpr ⟨k0, hk0⟩
   have hd0_pos : 1 ≤ d₀ := le_trans (Finset.card_pos.mpr ⟨k0, Finset.mem_filter.mpr ⟨hk0, Or.inl rfl⟩⟩)
     (hu_max _ (Finset.mem_univ _))
   have hd0_le : d₀ ≤ s := Finset.card_le_card (Finset.filter_subset _ S)
   have hs_pos : (0 : ℝ) < (s : ℝ) := Nat.cast_pos.mpr (by omega)
   by_cases hd1 : d₀ = 1
-  · rw [lsw_cluster_cost_eq G S ⟨k0, hk0⟩]; let U : Finset (Fin n) := S.image fun k => (lswEdgeAt G k).1
+  · rw [lsw_cluster_cost_eq G S ⟨k0, hk0⟩]; let U : Finset (Fin n) := S.image fun k => (ea k).1
     refine ⟨U, ⟨_, Finset.mem_image.mpr ⟨k0, hk0, rfl⟩⟩, fun k hk => Or.inl (Finset.mem_image.mpr ⟨k, hk, rfl⟩), ?_⟩
     have hUle : (U.card : ℝ) ≤ (s : ℝ) := by exact_mod_cast Finset.card_image_le
-    have hsq : ∑ v : Fin n, (lswSubDeg G S v : ℝ) ^ 2 ≤ 2 * (s : ℝ) := by
-      have hsum : ∑ v : Fin n, (lswSubDeg G S v : ℝ) = 2 * (s : ℝ) := by exact_mod_cast lswSubDeg_sum G S
+    have hsq : ∑ v : Fin n, (dS v : ℝ) ^ 2 ≤ 2 * (s : ℝ) := by
+      have hsum : ∑ v : Fin n, (dS v : ℝ) = 2 * (s : ℝ) := by exact_mod_cast lswSubDeg_sum G S
       refine le_trans (Finset.sum_le_sum fun v _ => ?_) (le_of_eq hsum)
-      have hle : (lswSubDeg G S v : ℝ) ≤ 1 := by exact_mod_cast hd1 ▸ hu_max v (Finset.mem_univ _)
-      nlinarith [Nat.cast_nonneg (α := ℝ) (lswSubDeg G S v)]
-    have hdiv : (∑ v : Fin n, (lswSubDeg G S v : ℝ) ^ 2) / (s : ℝ) ≤ 2 := (div_le_iff₀ hs_pos).mpr (by linarith)
+      have hle : (dS v : ℝ) ≤ 1 := by exact_mod_cast hd1 ▸ hu_max v (Finset.mem_univ _)
+      rw [sq]; exact mul_le_of_le_one_left (Nat.cast_nonneg _) hle
+    have hdiv : (∑ v : Fin n, (lswSubDeg G S v : ℝ) ^ 2) / (s : ℝ) ≤ 2 :=
+      (div_le_iff₀ hs_pos).mpr (by dsimp only [dS] at hsq; linarith)
     have hs1r : (1 : ℝ) ≤ (s : ℝ) := by exact_mod_cast hs1
     linarith
   · by_cases hds : d₀ = s
-    · have hSstar : ∀ k ∈ S, (lswEdgeAt G k).1 = u ∨ (lswEdgeAt G k).2 = u := by
-        have hcle : S.card ≤ (S.filter fun k => (lswEdgeAt G k).1 = u ∨ (lswEdgeAt G k).2 = u).card := by
+    · have hSstar : ∀ k ∈ S, (ea k).1 = u ∨ (ea k).2 = u := by
+        have hcle : S.card ≤ (S.filter fun k => (ea k).1 = u ∨ (ea k).2 = u).card := by
           change s ≤ d₀; omega
         have heq := Finset.eq_of_subset_of_card_le (Finset.filter_subset
-          (fun k => (lswEdgeAt G k).1 = u ∨ (lswEdgeAt G k).2 = u) S) hcle
+          (fun k => (ea k).1 = u ∨ (ea k).2 = u) S) hcle
         intro k hk; rw [← heq] at hk; exact (Finset.mem_filter.mp hk).2
-      refine ⟨{u}, Finset.singleton_nonempty u, fun k hk => by simpa using hSstar k hk, ?_⟩
+      dsimp only [ea] at hSstar
+      refine ⟨{u}, Finset.singleton_nonempty u, fun k hk => by simp only [Finset.mem_singleton]; exact hSstar k hk, ?_⟩
       rw [lsw_star_cost G S ⟨k0, hk0⟩ u hSstar]
       simp only [Finset.card_singleton, Nat.cast_one, sub_self, mul_zero, add_zero]
       exact le_refl _
@@ -2987,15 +2911,13 @@ theorem lsw17_triangleFree_cluster_vc_bound {n : ℕ} (G : GJSGraph n) (hTF : Is
       let Iu := S.filter fun k => (lswEdgeAt G k).1 = u ∨ (lswEdgeAt G k).2 = u
       let R := S \ Iu; set r := R.card; have hIu_sub : Iu ⊆ S := Finset.filter_subset _ S
       have hr_eq : d₀ + r = s := by
-        have h1 : R.card = S.card - Iu.card := Finset.card_sdiff_of_subset hIu_sub
-        have h2 : Iu.card = d₀ := rfl
-        have h3 : S.card = s := rfl
-        omega
+        have h1 : r = s - d₀ := Finset.card_sdiff_of_subset hIu_sub
+        have h2 : d₀ ≤ s := Finset.card_le_card hIu_sub; omega
       have hR_ne : R.Nonempty := Finset.card_pos.mp (by omega)
-      have hR_no_u : ∀ k ∈ R, (lswEdgeAt G k).1 ≠ u ∧ (lswEdgeAt G k).2 ≠ u := fun k hk => by
-        have hni := (Finset.mem_sdiff.mp hk).2
-        exact ⟨fun h => hni (Finset.mem_filter.mpr ⟨(Finset.mem_sdiff.mp hk).1, Or.inl h⟩),
-               fun h => hni (Finset.mem_filter.mpr ⟨(Finset.mem_sdiff.mp hk).1, Or.inr h⟩)⟩
+      have hR_no_u : ∀ k ∈ R, (ea k).1 ≠ u ∧ (ea k).2 ≠ u := fun k hk => by
+        obtain ⟨hkS, hni⟩ := Finset.mem_sdiff.mp hk
+        exact ⟨fun h => hni (Finset.mem_filter.mpr ⟨hkS, Or.inl h⟩),
+               fun h => hni (Finset.mem_filter.mpr ⟨hkS, Or.inr h⟩)⟩
       have hdeg_add : ∀ v : Fin n, lswSubDeg G S v = lswSubDeg G Iu v + lswSubDeg G R v := fun v => by
         unfold lswSubDeg; rw [← Finset.card_union_of_disjoint (Finset.disjoint_filter_filter Finset.disjoint_sdiff),
           ← Finset.filter_union, Finset.union_sdiff_of_subset hIu_sub]
@@ -3009,28 +2931,24 @@ theorem lsw17_triangleFree_cluster_vc_bound {n : ℕ} (G : GJSGraph n) (hTF : Is
         · rw [← h1, ← h2, G.symm]; exact hadj
         · rw [← h1, ← h2]; exact hadj
         · exact absurd (h1.symm.trans h2) hvu
-      have hCross_le : ∑ v ∈ Finset.univ.erase u, lswSubDeg G Iu v * lswSubDeg G R v ≤ r := by
-        have h1 : ∀ v ∈ Finset.univ.erase u, lswSubDeg G Iu v * lswSubDeg G R v =
+      let E := Finset.univ.erase u
+      have hCross_le : ∑ v ∈ E, lswSubDeg G Iu v * lswSubDeg G R v ≤ r := by
+        have h1 : ∀ v ∈ E, lswSubDeg G Iu v * lswSubDeg G R v =
             ∑ k ∈ R, if (lswEdgeAt G k).1 = v ∨ (lswEdgeAt G k).2 = v then lswSubDeg G Iu v else 0 := fun v _ => by
           unfold lswSubDeg; rw [← Finset.sum_filter, Finset.sum_const, smul_eq_mul, Nat.mul_comm]
         rw [Finset.sum_congr rfl h1, Finset.sum_comm]
         refine le_trans (Finset.sum_le_sum (g := fun _ => 1) fun k hk => ?_) (by simp [r])
-        set p := lswEdgeAt G k with hp
-        have hlt : p.1.val < p.2.val := hp ▸ (lswEdgeAt_prop G k).1
+        set p := ea k with hp; have hlt : p.1.val < p.2.val := hp ▸ (lswEdgeAt_prop G k).1
         have hne : p.1 ≠ p.2 := fun h => by have := congrArg Fin.val h; omega
         have hnou : p.1 ≠ u ∧ p.2 ≠ u := hR_no_u k hk
-        have hsp : ∀ v ∈ Finset.univ.erase u,
+        have hsp : ∀ v ∈ E,
             (if p.1 = v ∨ p.2 = v then lswSubDeg G Iu v else 0) =
             (if v = p.1 then lswSubDeg G Iu v else 0) +
             (if v = p.2 then lswSubDeg G Iu v else 0) := fun v _ => by
-          by_cases ha : v = p.1
-          · subst ha; simp [hne]
-          · by_cases hb : v = p.2
-            · subst hb; simp [ha]
-            · simp [ha, hb, Ne.symm]
+          by_cases ha : v = p.1 <;> by_cases hb : v = p.2 <;> simp_all [Ne.symm]
         rw [Finset.sum_congr rfl hsp, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.sum_ite_eq']
-        have hm1 : p.1 ∈ Finset.univ.erase u := Finset.mem_erase.mpr ⟨hnou.1, Finset.mem_univ _⟩
-        have hm2 : p.2 ∈ Finset.univ.erase u := Finset.mem_erase.mpr ⟨hnou.2, Finset.mem_univ _⟩
+        have hm1 : p.1 ∈ E := Finset.mem_erase.mpr ⟨hnou.1, Finset.mem_univ _⟩
+        have hm2 : p.2 ∈ E := Finset.mem_erase.mpr ⟨hnou.2, Finset.mem_univ _⟩
         simp only [hm1, hm2, ↓reduceIte]
         have hb1 := hIu_le1 p.1 hnou.1; have hb2 := hIu_le1 p.2 hnou.2; by_contra hgt
         exact hTF u p.1 p.2 (hIu_adj p.1 hnou.1 (by omega)) (hp ▸ (lswEdgeAt_prop G k).2)
@@ -3042,83 +2960,89 @@ theorem lsw17_triangleFree_cluster_vc_bound {n : ℕ} (G : GJSGraph n) (hTF : Is
         exact le_trans (Finset.card_pos.mpr ⟨kr, Finset.mem_filter.mpr ⟨hkr, Or.inl rfl⟩⟩)
           (hw_max _ (Finset.mem_univ _))
       have hd1_le_r : d₁ ≤ r := Finset.card_le_card (Finset.filter_subset _ R)
-      have hd1_le_d0 : d₁ ≤ d₀ := le_trans (by rw [hdeg_add w]; omega) (hu_max w (Finset.mem_univ _))
+      have hd1_le_d0 : d₁ ≤ d₀ := by
+        have := hu_max w (Finset.mem_univ _); dsimp only [dS] at this; rw [hdeg_add w] at this; omega
       have hRu0 : lswSubDeg G R u = 0 := Finset.card_eq_zero.mpr (Finset.filter_eq_empty_iff.mpr fun k hk => by
         have := hR_no_u k hk; push Not; exact this)
       have hSumSq_le : ∑ v : Fin n, (lswSubDeg G S v : ℝ) ^ 2 ≤
           (d₀ : ℝ) ^ 2 + (d₀ : ℝ) + 2 * (r : ℝ) + 2 * (r : ℝ) * (d₁ : ℝ) := by
         rw [← Finset.add_sum_erase _ _ (Finset.mem_univ u)]
-        have hIu_u : lswSubDeg G Iu u = d₀ := by unfold lswSubDeg Iu; rw [Finset.filter_filter]; simp [d₀, lswSubDeg]
-        have hIu_rest : ∑ v ∈ Finset.univ.erase u, lswSubDeg G Iu v = d₀ := by
+        have hIu_u : lswSubDeg G Iu u = d₀ := by
+          dsimp only [d₀, dS]; unfold lswSubDeg Iu; rw [Finset.filter_filter]; simp
+        let dg := lswSubDeg G; let dI := dg Iu; let dR := dg R
+        have hSumBnd : ∀ (T : Finset (Fin (orderedEdges G).length)) (B : ℕ),
+            (∀ v ∈ E, dg T v ≤ B) →
+            ∑ v ∈ E, (dg T v : ℝ) ^ 2 ≤ (B : ℝ) * ∑ v ∈ E, (dg T v : ℝ) := fun T B hB =>
+          (Finset.sum_le_sum fun v hv => by
+            have hle : (dg T v : ℝ) ≤ B := by exact_mod_cast hB v hv
+            rw [sq]; exact mul_le_mul_of_nonneg_right hle (Nat.cast_nonneg _)).trans_eq (Finset.mul_sum ..).symm
+        have hIu_sq : ∑ v ∈ E, (dI v : ℝ) ^ 2 ≤ (d₀ : ℝ) := by
           have h := lswSubDeg_sum G Iu; rw [← Finset.add_sum_erase _ _ (Finset.mem_univ u), hIu_u] at h
-          have hc : Iu.card = d₀ := rfl; omega
-        have hIu_sq : ∑ v ∈ Finset.univ.erase u, (lswSubDeg G Iu v : ℝ) ^ 2 ≤ (d₀ : ℝ) := by
-          have hIur : ∑ v ∈ Finset.univ.erase u, (lswSubDeg G Iu v : ℝ) = (d₀ : ℝ) := by exact_mod_cast hIu_rest
-          refine le_trans (Finset.sum_le_sum fun v hv => ?_) (le_of_eq hIur)
-          have hle : (lswSubDeg G Iu v : ℝ) ≤ 1 := by exact_mod_cast hIu_le1 v (Finset.mem_erase.mp hv).1
-          nlinarith [Nat.cast_nonneg (α := ℝ) (lswSubDeg G Iu v)]
-        have hR_sq : ∑ v ∈ Finset.univ.erase u, (lswSubDeg G R v : ℝ) ^ 2 ≤ 2 * (r : ℝ) * (d₁ : ℝ) := by
+          have hIur : ∑ v ∈ E, (dI v : ℝ) = d₀ := by
+            exact_mod_cast (by
+              have hc : Iu.card = d₀ := rfl; dsimp only [E, dI, dg] at h ⊢; omega : ∑ v ∈ E, dI v = d₀)
+          have hb := hSumBnd Iu 1 (fun v hv => hIu_le1 v (Finset.mem_erase.mp hv).1)
+          rw [Nat.cast_one, one_mul] at hb; dsimp only [dI] at hIur ⊢; linarith only [hb, hIur]
+        have hR_sq : ∑ v ∈ E, (dR v : ℝ) ^ 2 ≤ 2 * (r : ℝ) * (d₁ : ℝ) := by
           have h := lswSubDeg_sum G R; rw [← Finset.add_sum_erase _ _ (Finset.mem_univ u), hRu0, zero_add] at h
-          have hr2 : ∑ v ∈ Finset.univ.erase u, (lswSubDeg G R v : ℝ) = 2 * (r : ℝ) := by exact_mod_cast h
-          calc _ ≤ ∑ v ∈ Finset.univ.erase u, (d₁ : ℝ) * (lswSubDeg G R v : ℝ) := Finset.sum_le_sum fun v _ => by
-                have hle : (lswSubDeg G R v : ℝ) ≤ (d₁ : ℝ) := by exact_mod_cast hw_max v (Finset.mem_univ _)
-                nlinarith [Nat.cast_nonneg (α := ℝ) (lswSubDeg G R v)]
-            _ = (d₁ : ℝ) * ∑ v ∈ Finset.univ.erase u, (lswSubDeg G R v : ℝ) := (Finset.mul_sum ..).symm
+          have hr2 : ∑ v ∈ E, (dR v : ℝ) = 2 * r := by exact_mod_cast h
+          calc _ ≤ (d₁ : ℝ) * ∑ v ∈ E, (dR v : ℝ) := hSumBnd R d₁ fun v _ => hw_max v (Finset.mem_univ _)
             _ = 2 * (r : ℝ) * (d₁ : ℝ) := by rw [hr2]; ring
-        have hexp : ∑ v ∈ Finset.univ.erase u, (lswSubDeg G S v : ℝ) ^ 2 =
-            (∑ v ∈ Finset.univ.erase u, (lswSubDeg G Iu v : ℝ) ^ 2) +
-            2 * (∑ v ∈ Finset.univ.erase u, (lswSubDeg G Iu v : ℝ) * (lswSubDeg G R v : ℝ)) +
-            (∑ v ∈ Finset.univ.erase u, (lswSubDeg G R v : ℝ) ^ 2) := by
+        have hexp : ∑ v ∈ E, (dg S v : ℝ) ^ 2 = (∑ v ∈ E, (dI v : ℝ) ^ 2) +
+            2 * (∑ v ∈ E, (dI v : ℝ) * (dR v : ℝ)) + ∑ v ∈ E, (dR v : ℝ) ^ 2 := by
           rw [Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-          exact Finset.sum_congr rfl fun v _ => by rw [hdeg_add v]; push_cast; ring
-        have hcr : ∑ v ∈ Finset.univ.erase u, (lswSubDeg G Iu v : ℝ) * (lswSubDeg G R v : ℝ) ≤ (r : ℝ) := by
-          exact_mod_cast hCross_le
+          exact Finset.sum_congr rfl fun v _ => by dsimp only [dg, dI, dR]; rw [hdeg_add v]; push_cast; ring
+        have hcr : ∑ v ∈ E, (dI v : ℝ) * (dR v : ℝ) ≤ (r : ℝ) := by exact_mod_cast hCross_le
         rw [hexp]; linarith
-      let Rrest := R.filter fun k => ¬ ((lswEdgeAt G k).1 = w ∨ (lswEdgeAt G k).2 = w)
-      let U : Finset (Fin n) := insert u (insert w (Rrest.image fun k => (lswEdgeAt G k).1))
+      let Rrest := R.filter fun k => ¬ ((ea k).1 = w ∨ (ea k).2 = w)
+      let I1 := Rrest.image fun k => (ea k).1; let U : Finset (Fin n) := insert u (insert w I1)
       refine ⟨U, ⟨u, Finset.mem_insert_self ..⟩, fun k hk => ?_, ?_⟩
       · by_cases hiu : k ∈ Iu
-        · rcases (Finset.mem_filter.mp hiu).2 with h | h
-          · exact Or.inl (by rw [h]; simp [U])
-          · exact Or.inr (by rw [h]; simp [U])
+        · rcases (Finset.mem_filter.mp hiu).2 with h | h <;>
+            [exact Or.inl (h ▸ Finset.mem_insert_self ..); exact Or.inr (h ▸ Finset.mem_insert_self ..)]
         · have hkr : k ∈ R := Finset.mem_sdiff.mpr ⟨hk, hiu⟩
-          by_cases hw : (lswEdgeAt G k).1 = w ∨ (lswEdgeAt G k).2 = w
-          · rcases hw with h | h
-            · exact Or.inl (by rw [h]; simp [U])
-            · exact Or.inr (by rw [h]; simp [U])
+          by_cases hw : (ea k).1 = w ∨ (ea k).2 = w
+          · rcases hw with h | h <;>
+              [exact Or.inl (h ▸ Finset.mem_insert_of_mem (Finset.mem_insert_self ..));
+               exact Or.inr (h ▸ Finset.mem_insert_of_mem (Finset.mem_insert_self ..))]
           · exact Or.inl (Finset.mem_insert_of_mem (Finset.mem_insert_of_mem
               (Finset.mem_image.mpr ⟨k, Finset.mem_filter.mpr ⟨hkr, hw⟩, rfl⟩)))
       · have hRrest : Rrest.card = r - d₁ := by
-          let Rw := R.filter fun k => (lswEdgeAt G k).1 = w ∨ (lswEdgeAt G k).2 = w
-          have hEq : Rrest = R \ Rw := by ext k; simp only [Rrest, Rw, Finset.mem_filter, Finset.mem_sdiff]; tauto
-          rw [hEq, Finset.card_sdiff_of_subset (Finset.filter_subset _ R)]; rfl
+          have := Finset.card_filter_add_card_filter_not
+            (fun k => (ea k).1 = w ∨ (ea k).2 = w) (s := R)
+          change d₁ + Rrest.card = r at this; omega
         have hU_le : U.card ≤ 2 + (r - d₁) := by
-          have h1 : U.card ≤ (insert w (Rrest.image fun k => (lswEdgeAt G k).1)).card + 1 :=
-            Finset.card_insert_le u _
-          have h2 : (insert w (Rrest.image fun k => (lswEdgeAt G k).1)).card ≤
-              (Rrest.image fun k => (lswEdgeAt G k).1).card + 1 := Finset.card_insert_le w _
-          have h3 : (Rrest.image fun k => (lswEdgeAt G k).1).card ≤ Rrest.card := Finset.card_image_le
+          have h1 : U.card ≤ (insert w I1).card + 1 := Finset.card_insert_le u _
+          have h2 := Finset.card_insert_le w I1; have h3 : I1.card ≤ Rrest.card := Finset.card_image_le
           omega
-        have hUr : (U.card : ℝ) ≤ 2 + (r : ℝ) - (d₁ : ℝ) := by
+        let d0R : ℝ := d₀; let d1R : ℝ := d₁; let rR : ℝ := r; let sR : ℝ := s
+        have hUr : (U.card : ℝ) ≤ 2 + rR - d1R := by
           have h1 : (U.card : ℝ) ≤ ((2 + (r - d₁) : ℕ) : ℝ) := by exact_mod_cast hU_le
           rw [Nat.cast_add, Nat.cast_sub hd1_le_r, Nat.cast_ofNat] at h1; linarith
-        have hsr : (s : ℝ) = (d₀ : ℝ) + (r : ℝ) := by exact_mod_cast hr_eq.symm
-        have hd0r : (2 : ℝ) ≤ (d₀ : ℝ) := by exact_mod_cast (show 2 ≤ d₀ by omega)
-        have hd1r : (1 : ℝ) ≤ (d₁ : ℝ) ∧ (d₁ : ℝ) ≤ (d₀ : ℝ) ∧ (d₁ : ℝ) ≤ (r : ℝ) :=
-          ⟨by exact_mod_cast hd1_pos, by exact_mod_cast hd1_le_d0, by exact_mod_cast hd1_le_r⟩
-        have hAlg : 0 ≤ (r : ℝ) * ((r : ℝ) + 3 * ((d₀ : ℝ) - (d₁ : ℝ)) - 3) + (d₀ : ℝ) * ((d₁ : ℝ) - 1) := by
-          by_cases h1 : r = 1
-          · have : d₁ = 1 := by omega
-            rw [h1, this]; push_cast; nlinarith
-          · by_cases h2 : r = 2
-            · rw [h2]; push_cast; nlinarith
-            · have hr3 : (3 : ℝ) ≤ (r : ℝ) := by exact_mod_cast (show 3 ≤ r by omega)
-              nlinarith
+        have hsr : sR = d0R + rR := by dsimp only [sR, d0R, rR]; exact_mod_cast hr_eq.symm
+        have hd0r : (2 : ℝ) ≤ d0R := by dsimp only [d0R]; exact_mod_cast (show 2 ≤ d₀ by omega)
+        have hd1r : (1 : ℝ) ≤ d1R ∧ d1R ≤ d0R ∧ d1R ≤ rR := by
+          dsimp only [d1R, d0R, rR]
+          exact ⟨by exact_mod_cast hd1_pos, by exact_mod_cast hd1_le_d0, by exact_mod_cast hd1_le_r⟩
+        have hAlg : 0 ≤ rR * (rR + 3 * (d0R - d1R) - 3) + d0R * (d1R - 1) := by
+          rcases (by omega : r = 1 ∨ r = 2 ∨ 3 ≤ r) with h1 | h2 | hr3
+          · have hd : d₁ = 1 := by omega
+            dsimp only [rR, d1R]; rw [h1, hd]; push_cast; linarith only [hd0r]
+          · rcases (show d₁ = 1 ∨ d₁ = 2 by omega) with hd | hd <;>
+              (dsimp only [rR, d1R]; rw [h2, hd]; push_cast; linarith only [hd0r])
+          · have hr3' : (3 : ℝ) ≤ rR := by dsimp only [rR]; exact_mod_cast hr3
+            exact add_nonneg (mul_nonneg (by linarith only [hr3']) (by linarith only [hr3', hd1r.2.1]))
+              (mul_nonneg (by linarith only [hd0r]) (by linarith only [hd1r.1]))
         have hDiv := div_le_div_of_nonneg_right hSumSq_le (le_of_lt hs_pos)
-        have hKey : ((d₀ : ℝ) ^ 2 + (d₀ : ℝ) + 2 * (r : ℝ) + 2 * (r : ℝ) * (d₁ : ℝ)) / (s : ℝ) ≤
-            2 * (s : ℝ) - (((s : ℝ) - 1) + (1 / 2 : ℝ) * (1 + (r : ℝ) - (d₁ : ℝ))) := by
-          rw [div_le_iff₀ hs_pos]; nlinarith [hsr, hAlg]
-        linarith
+        have hKey : (d0R ^ 2 + d0R + 2 * rR + 2 * rR * d1R) / sR ≤
+            2 * sR - ((sR - 1) + (1 / 2 : ℝ) * (1 + rR - d1R)) := by
+          rw [div_le_iff₀ hs_pos]
+          have hid : (2 * sR - ((sR - 1) + (1 / 2 : ℝ) * (1 + rR - d1R))) * sR -
+              (d0R ^ 2 + d0R + 2 * rR + 2 * rR * d1R) =
+              (rR * (rR + 3 * (d0R - d1R) - 3) + d0R * (d1R - 1)) / 2 := by
+            rw [hsr]; ring
+          linarith only [hid, hAlg]
+        linarith only [hDiv, hKey, hUr, hs1]
 
 /-- Concrete triangle-freeness guard (`K₃`) and `P₄`/`C₄` excess witnesses
 (`lsw_k3_guard_and_p4_c4_excess_witnesses`):
@@ -3141,7 +3065,7 @@ theorem lsw_k3_guard_and_p4_c4_excess_witnesses :
   have hP4len : (orderedEdges P4).length = 3 := by decide
   have hC4len : (orderedEdges C4).length = 4 := by decide
   refine ⟨⟨?_, fun U hU => ?_⟩, ⟨by unfold IsTriangleFree; decide, ?_⟩, ⟨by unfold IsTriangleFree; decide, ?_⟩⟩
-  · rw [lsw_cluster_cost_eq K3 Finset.univ (Finset.univ_nonempty_iff.mpr ⟨⟨0, by omega⟩⟩)]
+  · rw [lsw_cluster_cost_eq K3 Finset.univ ⟨⟨0, by omega⟩, Finset.mem_univ _⟩]
     have hd : ∀ v : Fin 3, lswSubDeg K3 Finset.univ v = 2 := by decide
     simp [hd, hK3len]; norm_num
   · by_contra hlt
@@ -3157,15 +3081,11 @@ theorem lsw_k3_guard_and_p4_c4_excess_witnesses :
     rcases List.mem_iff_getElem.mp ((mem_orderedEdges_iff K3 a b).mpr ⟨hab, hadj⟩) with ⟨idx, hidx, heq⟩
     have hcov := hU ⟨idx, hidx⟩ (Finset.mem_univ _); unfold lswEdgeAt at hcov
     rw [List.get_eq_getElem, heq] at hcov; exact hcov.elim ha hb
-  · rw [lsw_cluster_cost_eq P4 Finset.univ (Finset.univ_nonempty_iff.mpr ⟨⟨0, by omega⟩⟩)]
+  · rw [lsw_cluster_cost_eq P4 Finset.univ ⟨⟨0, by omega⟩, Finset.mem_univ _⟩]
     have hsum : ∑ v : Fin 4, (lswSubDeg P4 Finset.univ v : ℝ) ^ 2 = 10 := by
-      have h0 : lswSubDeg P4 Finset.univ 0 = 1 := by decide
-      have h1 : lswSubDeg P4 Finset.univ 1 = 2 := by decide
-      have h2 : lswSubDeg P4 Finset.univ 2 = 2 := by decide
-      have h3 : lswSubDeg P4 Finset.univ 3 = 1 := by decide
-      rw [Fin.sum_univ_four, h0, h1, h2, h3]; norm_num
+      exact_mod_cast (by decide : (∑ v : Fin 4, lswSubDeg P4 Finset.univ v ^ 2) = 10)
     rw [hsum, Finset.card_univ, Fintype.card_fin, hP4len]; norm_num
-  · rw [lsw_cluster_cost_eq C4 Finset.univ (Finset.univ_nonempty_iff.mpr ⟨⟨0, by omega⟩⟩)]
+  · rw [lsw_cluster_cost_eq C4 Finset.univ ⟨⟨0, by omega⟩, Finset.mem_univ _⟩]
     have hd : ∀ v : Fin 4, lswSubDeg C4 Finset.univ v = 2 := by decide
     simp [hd, hC4len]; norm_num
 
@@ -3187,49 +3107,36 @@ theorem lsw17_global_kmeans_vc_gap {n k : ℕ} (G : GJSGraph n) (hTF : IsTriangl
       (((orderedEdges G).length : ℝ) - (k : ℝ)) + (1 / 2 : ℝ) * ((vc : ℝ) - (k : ℝ)) ≤
         ∑ e : Fin (orderedEdges G).length, ⨅ j : Fin k, sqDist (lswEdgePoint G e) (c j)) := by
   classical
-  set m := (orderedEdges G).length; refine ⟨fun U hU hUk => ?_, fun vc hvc c => ?_⟩
+  set m := (orderedEdges G).length; let ea := lswEdgeAt G; let pt := lswEdgePoint G
+  refine ⟨fun U hU hUk => ?_, fun vc hvc c => ?_⟩
   · let F := U.powerset.filter (IsGraphVertexCover G)
-    obtain ⟨U', hU'mem, hU'min⟩ := Finset.exists_min_image F Finset.card
-      ⟨U, Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr (Finset.Subset.refl U), hU⟩⟩
+    have hUF : U ∈ F := Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr (Finset.Subset.refl U), hU⟩
+    obtain ⟨U', hU'mem, hU'min⟩ := Finset.exists_min_image F Finset.card ⟨U, hUF⟩
     have hU'vc : IsGraphVertexCover G U' := (Finset.mem_filter.mp hU'mem).2
-    have hU'le : U'.card ≤ k := le_trans (hU'min U (Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr
-      (Finset.Subset.refl U), hU⟩)) hUk
-    have hPriv : ∀ u ∈ U', ∃ e : Fin m, ((lswEdgeAt G e).1 = u ∧ (lswEdgeAt G e).2 ∉ U') ∨
-        ((lswEdgeAt G e).2 = u ∧ (lswEdgeAt G e).1 ∉ U') := fun u hu => by
+    have hU'le : U'.card ≤ k := le_trans (hU'min U hUF) hUk
+    have hPriv : ∀ u ∈ U', ∃ e : Fin m, ((ea e).1 = u ∧ (ea e).2 ∉ U') ∨ ((ea e).2 = u ∧ (ea e).1 ∉ U') :=
+      fun u hu => by
       by_contra hall; push Not at hall
       have hvc' : IsGraphVertexCover G (U'.erase u) := fun e _ => by
+        have hne_end : (ea e).1 ≠ (ea e).2 := fun h => by
+          dsimp only [ea] at h; have := (lswEdgeAt_prop G e).1; have := congrArg Fin.val h; omega
         rcases hU'vc e (Finset.mem_univ _) with h1 | h2
-        · by_cases h1u : (lswEdgeAt G e).1 = u
-          · have h2in : (lswEdgeAt G e).2 ∈ U' := (hall e).1 h1u
-            have hne : (lswEdgeAt G e).2 ≠ u := fun h => by
-              have := (lswEdgeAt_prop G e).1; have := congrArg Fin.val (h1u.trans h.symm); omega
-            exact Or.inr (Finset.mem_erase.mpr ⟨hne, h2in⟩)
+        · by_cases h1u : (ea e).1 = u
+          · exact Or.inr (Finset.mem_erase.mpr ⟨fun h => hne_end (h1u.trans h.symm), (hall e).1 h1u⟩)
           · exact Or.inl (Finset.mem_erase.mpr ⟨h1u, h1⟩)
-        · by_cases h2u : (lswEdgeAt G e).2 = u
-          · have h1in : (lswEdgeAt G e).1 ∈ U' := (hall e).2 h2u
-            have hne : (lswEdgeAt G e).1 ≠ u := fun h => by
-              have := (lswEdgeAt_prop G e).1; have := congrArg Fin.val (h.trans h2u.symm); omega
-            exact Or.inl (Finset.mem_erase.mpr ⟨hne, h1in⟩)
+        · by_cases h2u : (ea e).2 = u
+          · exact Or.inl (Finset.mem_erase.mpr ⟨fun h => hne_end (h.trans h2u.symm), (hall e).2 h2u⟩)
           · exact Or.inr (Finset.mem_erase.mpr ⟨h2u, h2⟩)
-      have hmem' : U'.erase u ∈ F := Finset.mem_filter.mpr
-        ⟨Finset.mem_powerset.mpr (Finset.Subset.trans (Finset.erase_subset ..)
-          (Finset.mem_powerset.mp (Finset.mem_filter.mp hU'mem).1)), hvc'⟩
-      have hle := hU'min _ hmem'; rw [Finset.card_erase_of_mem hu] at hle
-      have := Finset.card_pos.mpr ⟨u, hu⟩; omega
+      have hle := hU'min _ (Finset.mem_filter.mpr ⟨Finset.mem_powerset.mpr (Finset.Subset.trans
+        (Finset.erase_subset ..) (Finset.mem_powerset.mp (Finset.mem_filter.mp hU'mem).1)), hvc'⟩)
+      rw [Finset.card_erase_of_mem hu] at hle; have := Finset.card_pos.mpr ⟨u, hu⟩; omega
     let privE (u : Fin n) : Fin m := if hu : u ∈ U' then Classical.choose (hPriv u hu) else ⟨0, by omega⟩
     have hPriv_inj : Set.InjOn privE U' := fun u₁ hu₁ u₂ hu₂ heq => by
-      have hu₁' : u₁ ∈ U' := hu₁; have hu₂' : u₂ ∈ U' := hu₂
-      have h1 : ((lswEdgeAt G (privE u₁)).1 = u₁ ∧ (lswEdgeAt G (privE u₁)).2 ∉ U') ∨
-          ((lswEdgeAt G (privE u₁)).2 = u₁ ∧ (lswEdgeAt G (privE u₁)).1 ∉ U') := by
-        simp only [privE, hu₁', ↓reduceDIte]; exact Classical.choose_spec (hPriv u₁ hu₁')
-      have h2 : ((lswEdgeAt G (privE u₁)).1 = u₂ ∧ (lswEdgeAt G (privE u₁)).2 ∉ U') ∨
-          ((lswEdgeAt G (privE u₁)).2 = u₂ ∧ (lswEdgeAt G (privE u₁)).1 ∉ U') := by
-        rw [heq]; simp only [privE, hu₂', ↓reduceDIte]; exact Classical.choose_spec (hPriv u₂ hu₂')
-      rcases h1 with ⟨a1, b1⟩ | ⟨a1, b1⟩ <;> rcases h2 with ⟨a2, b2⟩ | ⟨a2, b2⟩
-      · exact a1.symm.trans a2
-      · exact absurd (a2 ▸ hu₂') b1
-      · exact absurd (a1.symm ▸ hu₁') b2
-      · exact a1.symm.trans a2
+      have hsp : ∀ u ∈ U', ((ea (privE u)).1 = u ∧ (ea (privE u)).2 ∉ U') ∨
+          ((ea (privE u)).2 = u ∧ (ea (privE u)).1 ∉ U') := fun u hu => by
+        simp only [privE, hu, ↓reduceDIte]; exact Classical.choose_spec (hPriv u hu)
+      rcases hsp u₁ hu₁ with ⟨a1, b1⟩ | ⟨a1, b1⟩ <;> rcases heq ▸ hsp u₂ hu₂ with ⟨a2, b2⟩ | ⟨a2, b2⟩ <;>
+        first | exact a1.symm.trans a2 | exact absurd (a2 ▸ hu₂) b1
     let Pcore := U'.image privE
     have hPcard : Pcore.card = U'.card := Finset.card_image_of_injOn hPriv_inj
     have hRestCard : k - U'.card ≤ (Finset.univ \ Pcore).card := by
@@ -3238,130 +3145,111 @@ theorem lsw17_global_kmeans_vc_gap {n k : ℕ} (G : GJSGraph n) (hTF : IsTriangl
     let uL := U'.toList; let tL := T.toList
     have huLen : uL.length = U'.card := Finset.length_toList U'
     have htLen : tL.length = k - U'.card := by rw [Finset.length_toList, hTcard]
-    have hPick : ∀ e : Fin m, ∃ j : Fin U'.card, (lswEdgeAt G e).1 = uL[j.val]'(by omega) ∨
-        (lswEdgeAt G e).2 = uL[j.val]'(by omega) := fun e => by
-      rcases hU'vc e (Finset.mem_univ _) with h | h
-      · rcases List.mem_iff_getElem.mp (Finset.mem_toList.mpr h) with ⟨idx, hidx, heq⟩
-        exact ⟨⟨idx, by change idx < uL.length at hidx; omega⟩, Or.inl heq.symm⟩
-      · rcases List.mem_iff_getElem.mp (Finset.mem_toList.mpr h) with ⟨idx, hidx, heq⟩
-        exact ⟨⟨idx, by change idx < uL.length at hidx; omega⟩, Or.inr heq.symm⟩
+    have hPick : ∀ e : Fin m, ∃ j : Fin U'.card, (ea e).1 = uL[j.val]'(by omega) ∨
+        (ea e).2 = uL[j.val]'(by omega) := fun e => by
+      rcases hU'vc e (Finset.mem_univ _) with h | h <;>
+        (rcases List.mem_iff_getElem.mp (Finset.mem_toList.mpr h) with ⟨idx, hidx, heq⟩
+         first | exact ⟨⟨idx, by change idx < uL.length at hidx; omega⟩, Or.inl heq.symm⟩
+               | exact ⟨⟨idx, by change idx < uL.length at hidx; omega⟩, Or.inr heq.symm⟩)
+    let ch (e : Fin m) := Classical.choose (hPick e)
     let part : Fin m → Fin k := fun e =>
       if hT : e ∈ T then ⟨U'.card + tL.idxOf e, by
         have hlt : tL.idxOf e < tL.length := List.idxOf_lt_length_iff.mpr (Finset.mem_toList.mpr hT); omega⟩
-      else ⟨(Classical.choose (hPick e)).val, by have := (Classical.choose (hPick e)).isLt; omega⟩
+      else ⟨(ch e).val, by have := (ch e).isLt; omega⟩
     refine ⟨part, ?_⟩
     have hClust : ∀ j : Fin k, (Finset.univ.filter fun e => part e = j).Nonempty ∧
         ∃ u : Fin n, ∀ e ∈ Finset.univ.filter fun e => part e = j,
-          (lswEdgeAt G e).1 = u ∨ (lswEdgeAt G e).2 = u := fun j => by
+          (ea e).1 = u ∨ (ea e).2 = u := fun j => by
       by_cases hj : j.val < U'.card
-      · let u := uL[j.val]'(by omega)
+      · let u := uL[j.val]'(by omega); let pe := privE u
         have hu : u ∈ U' := Finset.mem_toList.mp (List.getElem_mem _)
-        have hpe : privE u ∉ T := fun h => (Finset.mem_sdiff.mp (hTsub h)).2 (Finset.mem_image.mpr ⟨u, hu, rfl⟩)
-        have hpe_eq : part (privE u) = j := by
+        have hpe : pe ∉ T := fun h => (Finset.mem_sdiff.mp (hTsub h)).2 (Finset.mem_image.mpr ⟨u, hu, rfl⟩)
+        have hpe_eq : part pe = j := by
           dsimp only [part]; simp only [hpe, ↓reduceDIte]
-          have hsp := Classical.choose_spec (hPick (privE u))
-          have hp : ((lswEdgeAt G (privE u)).1 = u ∧ (lswEdgeAt G (privE u)).2 ∉ U') ∨
-              ((lswEdgeAt G (privE u)).2 = u ∧ (lswEdgeAt G (privE u)).1 ∉ U') := by
-            simp only [privE, hu, ↓reduceDIte]; exact Classical.choose_spec (hPriv u hu)
-          have hcj_u : uL[(Classical.choose (hPick (privE u))).val]'(by omega) = u := by
-            have hmem : uL[(Classical.choose (hPick (privE u))).val]'(by omega) ∈ U' :=
-              Finset.mem_toList.mp (List.getElem_mem _)
-            rcases hsp with hs | hs <;> rcases hp with ⟨a, b⟩ | ⟨a, b⟩
-            · exact hs.symm.trans a
-            · exact absurd (hs ▸ hmem) b
-            · exact absurd (hs ▸ hmem) b
-            · exact hs.symm.trans a
-          have hidx := (List.Nodup.getElem_inj_iff (Finset.nodup_toList U')).mp hcj_u; exact Fin.ext hidx
-        refine ⟨⟨privE u, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hpe_eq⟩⟩, u, fun e he => ?_⟩
+          have hsp := Classical.choose_spec (hPick pe)
+          have hp : ((ea pe).1 = u ∧ (ea pe).2 ∉ U') ∨ ((ea pe).2 = u ∧ (ea pe).1 ∉ U') := by
+            dsimp only [pe]; simp only [privE, hu, ↓reduceDIte]; exact Classical.choose_spec (hPriv u hu)
+          have hcj_u : uL[(ch pe).val]'(by omega) = u := by
+            have hmem : uL[(ch pe).val]'(by omega) ∈ U' := Finset.mem_toList.mp (List.getElem_mem _)
+            rcases hsp with hs | hs <;> rcases hp with ⟨a, b⟩ | ⟨a, b⟩ <;>
+              first | exact hs.symm.trans a | exact absurd (hs ▸ hmem) b
+          exact Fin.ext ((List.Nodup.getElem_inj_iff (Finset.nodup_toList U')).mp hcj_u)
+        refine ⟨⟨pe, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hpe_eq⟩⟩, u, fun e he => ?_⟩
         have hpe' := (Finset.mem_filter.mp he).2; dsimp only [part] at hpe'
         split_ifs at hpe' with hT'
         · have := congrArg Fin.val hpe'; dsimp at this; omega
-        · have hveq := congrArg Fin.val hpe'; dsimp at hveq
-          have hsp := Classical.choose_spec (hPick e)
-          rcases hsp with h | h <;> [exact Or.inl (by simpa [u, hveq] using h);
-            exact Or.inr (by simpa [u, hveq] using h)]
+        · have hveq := congrArg Fin.val hpe'; dsimp only [ch] at hveq
+          rcases Classical.choose_spec (hPick e) with h | h <;>
+            [exact Or.inl (by simpa [u, hveq] using h); exact Or.inr (by simpa [u, hveq] using h)]
       · let e0 := tL[j.val - U'.card]'(by omega)
         have he0 : e0 ∈ T := Finset.mem_toList.mp (List.getElem_mem _)
         have hpe0 : part e0 = j := by
           dsimp only [part]; simp only [he0, ↓reduceDIte]
           have hidx : tL.idxOf e0 = j.val - U'.card := List.Nodup.idxOf_getElem (Finset.nodup_toList T) _ _
           exact Fin.ext (by dsimp; omega)
-        refine ⟨⟨e0, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hpe0⟩⟩, (lswEdgeAt G e0).1, fun e he => ?_⟩
+        refine ⟨⟨e0, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hpe0⟩⟩, (ea e0).1, fun e he => ?_⟩
         have hpe' := (Finset.mem_filter.mp he).2; dsimp only [part] at hpe'
         split_ifs at hpe' with hT'
         · have hveq := congrArg Fin.val hpe'; dsimp at hveq
           have hlt := List.idxOf_lt_length_iff.mpr (Finset.mem_toList.mpr hT')
           have heq : e = e0 := by
-            have hget := List.getElem_idxOf hlt
             have hidx : tL.idxOf e = j.val - U'.card := by omega
-            have hget' : tL[j.val - U'.card]'(by omega) = e := by simp only [← hidx]; exact hget
-            exact hget'.symm
-          rw [heq]; exact Or.inl rfl
-        · have hveq := congrArg Fin.val hpe'; have hlt := (Classical.choose (hPick e)).isLt
-          dsimp at hveq; omega
-    have hsum_eq : ∑ j : Fin k, clusterCost (lswEdgePoint G) (Finset.univ.filter fun e => part e = j)
-        (clusterCentroid (lswEdgePoint G) (Finset.univ.filter fun e => part e = j)) =
-        ∑ j : Fin k, (((Finset.univ.filter fun e => part e = j).card : ℝ) - 1) :=
+            refine (List.getElem_idxOf hlt).symm.trans ?_; dsimp only [e0]; congr 1
+          exact Or.inl (heq ▸ rfl)
+        · have hveq := congrArg Fin.val hpe'; have hlt := (ch e).isLt; dsimp at hveq; omega
+    let C := fun j => Finset.univ.filter fun e => part e = j
+    have hsum_eq : ∑ j : Fin k, clusterCost pt (C j) (clusterCentroid pt (C j)) =
+        ∑ j : Fin k, (((C j).card : ℝ) - 1) :=
       Finset.sum_congr rfl fun j _ => by obtain ⟨hne, u, hu⟩ := hClust j; exact lsw_star_cost G _ hne u hu
-    have htot_nat : ∑ j : Fin k, (Finset.univ.filter fun e => part e = j).card = m := by
-      simpa [Fintype.card_fin] using Finset.sum_card_fiberwise_eq_card_filter
+    have htot_nat : ∑ j : Fin k, (C j).card = m := by
+      simpa [C, Fintype.card_fin] using Finset.sum_card_fiberwise_eq_card_filter
         (s := (Finset.univ : Finset (Fin m))) (t := Finset.univ) (g := part)
-    have htot : ∑ j : Fin k, ((Finset.univ.filter fun e => part e = j).card : ℝ) = (m : ℝ) := by
-      exact_mod_cast htot_nat
+    have htot : ∑ j : Fin k, ((C j).card : ℝ) = (m : ℝ) := by exact_mod_cast htot_nat
     rw [hsum_eq, Finset.sum_sub_distrib, htot, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
       nsmul_eq_mul, mul_one]
   · have : Nonempty (Fin k) := ⟨⟨0, by omega⟩⟩
-    have hex : ∀ e : Fin m, ∃ j : Fin k,
-        sqDist (lswEdgePoint G e) (c j) = ⨅ l, sqDist (lswEdgePoint G e) (c l) := fun e => by
-      obtain ⟨j, _, hj⟩ := Finset.exists_min_image Finset.univ (fun l => sqDist (lswEdgePoint G e) (c l))
+    have hex : ∀ e : Fin m, ∃ j : Fin k, sqDist (pt e) (c j) = ⨅ l, sqDist (pt e) (c l) := fun e => by
+      obtain ⟨j, _, hj⟩ := Finset.exists_min_image Finset.univ (fun l => sqDist (pt e) (c l))
         ⟨⟨0, by omega⟩, Finset.mem_univ _⟩
       exact ⟨j, le_antisymm (le_ciInf fun l => hj l (Finset.mem_univ l)) (ciInf_le (Set.finite_range _).bddBelow j)⟩
     let assign (e : Fin m) : Fin k := Classical.choose (hex e)
     let A (j : Fin k) : Finset (Fin m) := Finset.univ.filter fun e => assign e = j
     let NE := Finset.univ.filter fun j : Fin k => (A j).Nonempty
     have hNEsub : NE ⊆ Finset.univ := Finset.filter_subset _ _
-    have hPart : ∑ e : Fin m, (⨅ l : Fin k, sqDist (lswEdgePoint G e) (c l)) =
-        ∑ j ∈ NE, clusterCost (lswEdgePoint G) (A j) (c j) := by
+    have hPart : ∑ e : Fin m, (⨅ l : Fin k, sqDist (pt e) (c l)) = ∑ j ∈ NE, clusterCost pt (A j) (c j) := by
       rw [Finset.sum_congr rfl fun e _ => (Classical.choose_spec (hex e)).symm,
         ← Finset.sum_fiberwise_of_maps_to (g := assign) (t := Finset.univ) (fun _ _ => Finset.mem_univ _),
         ← Finset.sum_subset hNEsub]
       · exact Finset.sum_congr rfl fun j _ => Finset.sum_congr rfl fun e he => by
-          change sqDist (lswEdgePoint G e) (c (assign e)) = sqDist (lswEdgePoint G e) (c j)
-          rw [(Finset.mem_filter.mp he).2]
+          change sqDist (pt e) (c (assign e)) = sqDist (pt e) (c j); rw [(Finset.mem_filter.mp he).2]
       · intro j _ hne
-        have hne' : ¬ (A j).Nonempty := fun h => hne (Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩)
-        have hAe : A j = ∅ := Finset.not_nonempty_iff_eq_empty.mp hne'
+        have hAe := Finset.not_nonempty_iff_eq_empty.mp fun h => hne (Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩)
         change ∑ i ∈ A j, _ = 0; rw [hAe]; exact Finset.sum_empty
     have hBnd : ∀ j ∈ NE, ∃ Uj : Finset (Fin n), Uj.Nonempty ∧ IsEdgeSubsetVC G (A j) Uj ∧
-        (((A j).card : ℝ) - 1) + (1 / 2 : ℝ) * ((Uj.card : ℝ) - 1) ≤ clusterCost (lswEdgePoint G) (A j) (c j) := by
-      intro j hj; have hne := (Finset.mem_filter.mp hj).2
-      obtain ⟨Uj, hUne, hUvc, hUle⟩ := lsw17_triangleFree_cluster_vc_bound G hTF (A j) hne
-      exact ⟨Uj, hUne, hUvc, le_trans hUle (centroid_minimizes_clusterCost (lswEdgePoint G) (A j) hne (c j))⟩
+        (((A j).card : ℝ) - 1) + (1 / 2 : ℝ) * ((Uj.card : ℝ) - 1) ≤ clusterCost pt (A j) (c j) :=
+      fun j hj => let hne := (Finset.mem_filter.mp hj).2
+      let ⟨Uj, hUne, hUvc, hUle⟩ := lsw17_triangleFree_cluster_vc_bound G hTF (A j) hne
+      ⟨Uj, hUne, hUvc, le_trans hUle (centroid_minimizes_clusterCost pt (A j) hne (c j))⟩
     let Uj (j : Fin k) : Finset (Fin n) := if hj : j ∈ NE then Classical.choose (hBnd j hj) else ∅
+    have hUj : ∀ j (hj : j ∈ NE), Uj j = Classical.choose (hBnd j hj) := fun j hj => by simp only [Uj, hj, ↓reduceDIte]
     have hUall : IsGraphVertexCover G (NE.biUnion Uj) := fun e _ => by
       have hj : assign e ∈ NE := Finset.mem_filter.mpr
         ⟨Finset.mem_univ _, ⟨e, Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩⟩⟩
-      have hUj : Uj (assign e) = Classical.choose (hBnd (assign e) hj) := by simp only [Uj, hj, ↓reduceDIte]
-      rcases (Classical.choose_spec (hBnd (assign e) hj)).2.1 e
-          (Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩) with h | h
-      · exact Or.inl (Finset.mem_biUnion.mpr ⟨assign e, hj, hUj.symm ▸ h⟩)
-      · exact Or.inr (Finset.mem_biUnion.mpr ⟨assign e, hj, hUj.symm ▸ h⟩)
+      rcases (Classical.choose_spec (hBnd (assign e) hj)).2.1 e (Finset.mem_filter.mpr ⟨Finset.mem_univ _, rfl⟩) with
+        h | h <;> [exact Or.inl (Finset.mem_biUnion.mpr ⟨assign e, hj, (hUj _ hj).symm ▸ h⟩);
+                 exact Or.inr (Finset.mem_biUnion.mpr ⟨assign e, hj, (hUj _ hj).symm ▸ h⟩)]
     have hvc_le : (vc : ℝ) ≤ ∑ j ∈ NE, ((Uj j).card : ℝ) := by
       exact_mod_cast le_trans (hvc _ hUall) Finset.card_biUnion_le
     have hCard_sum : ∑ j ∈ NE, ((A j).card : ℝ) = (m : ℝ) := by
-      have h1 : ∑ j : Fin k, (A j).card = m := by
-        simpa [A, Fintype.card_fin] using Finset.sum_card_fiberwise_eq_card_filter
-          (s := (Finset.univ : Finset (Fin m))) (t := Finset.univ) (g := assign)
-      exact_mod_cast (Finset.sum_subset hNEsub fun j _ hne => by
-        have hne' : ¬ (A j).Nonempty := fun h => hne (Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩)
-        exact Finset.card_eq_zero.mpr (Finset.not_nonempty_iff_eq_empty.mp hne')).trans h1
+      have htot := Finset.sum_card_fiberwise_eq_card_filter
+        (s := (Finset.univ : Finset (Fin m))) (t := Finset.univ) (g := assign)
+      simp only [Finset.mem_univ, Finset.filter_true, Finset.card_univ, Fintype.card_fin] at htot
+      exact_mod_cast (Finset.sum_subset hNEsub fun j _ hne => Finset.card_eq_zero.mpr
+        (Finset.not_nonempty_iff_eq_empty.mp fun h => hne (Finset.mem_filter.mpr ⟨Finset.mem_univ _, h⟩))).trans htot
     have hNE_le : (NE.card : ℝ) ≤ (k : ℝ) := by exact_mod_cast (Finset.card_le_univ NE |>.trans_eq (Fintype.card_fin k))
     have hsum : ∑ j ∈ NE, ((((A j).card : ℝ) - 1) + (1 / 2 : ℝ) * (((Uj j).card : ℝ) - 1)) ≤
-        ∑ j ∈ NE, clusterCost (lswEdgePoint G) (A j) (c j) :=
-      Finset.sum_le_sum fun j hj => by
-        have hsp := (Classical.choose_spec (hBnd j hj)).2.2
-        have hUj : Uj j = Classical.choose (hBnd j hj) := by simp only [Uj, hj, ↓reduceDIte]
-        rw [hUj]; exact hsp
+        ∑ j ∈ NE, clusterCost pt (A j) (c j) :=
+      Finset.sum_le_sum fun j hj => by rw [hUj j hj]; exact (Classical.choose_spec (hBnd j hj)).2.2
     rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum, Finset.sum_sub_distrib,
       hCard_sum, Finset.sum_const, nsmul_eq_mul, mul_one] at hsum
     rw [hPart]; linarith
@@ -3405,7 +3293,7 @@ theorem lsw17_constant_apx_gap_1_0013 {n k d' : ℕ} (G : GJSGraph n) (hTF : IsT
     have hkr : (n : ℝ) ≤ 2 * (k : ℝ) := by exact_mod_cast hk_lo
     have hvr : (n : ℝ) ≤ 250 * ((vc : ℝ) - (k : ℝ)) := by
       have h1 : (n : ℝ) ≤ 250 * ((vc - k : ℕ) : ℝ) := by exact_mod_cast hvc_gap
-      rw [Nat.cast_sub hk_le_vc] at h1; exact h1
+      rwa [Nat.cast_sub hk_le_vc] at h1
     dsimp only [compUB, soundLB]; linarith
   · obtain ⟨part, hpart⟩ := hgap.1 U hU hUk
     exact ⟨part, le_trans (hjl k part).2 (mul_le_mul_of_nonneg_left hpart (by norm_num))⟩
@@ -3415,7 +3303,6 @@ theorem lsw17_constant_apx_gap_1_0013 {n k d' : ℕ} (G : GJSGraph n) (hTF : IsT
     refine le_trans (hgap.2 vc hvc c) ?_
     have : Nonempty (Fin k) := ⟨⟨0, by omega⟩⟩
     rw [← Finset.sum_fiberwise_of_maps_to (g := part) (t := Finset.univ) (fun _ _ => Finset.mem_univ _)]
-    exact Finset.sum_le_sum fun j _ => Finset.sum_le_sum fun e _ =>
-      ciInf_le (Set.finite_range _).bddBelow j
+    exact Finset.sum_le_sum fun j _ => Finset.sum_le_sum fun e _ => ciInf_le (Set.finite_range _).bddBelow j
 
 end PNP.MNV12ACKS15LSW17EuclideanKMeansHardCore

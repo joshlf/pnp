@@ -433,94 +433,48 @@ theorem normCrossings_length_le {F : Type} {n : Nat} (A : NormABP F n) :
   calc (normCrossings A).length ≤ E * (2 * E) := h1
     _ = 2 * E * E := by ring
 
+private theorem list_nodup_flatMap {α β : Type} {f : α → List β} :
+    ∀ {l : List α}, l.Nodup → (∀ a ∈ l, (f a).Nodup) →
+      (∀ a₁ ∈ l, ∀ a₂ ∈ l, ∀ x, x ∈ f a₁ → x ∈ f a₂ → a₁ = a₂) →
+      (l.flatMap f).Nodup
+  | [], _, _, _ => List.nodup_nil
+  | a :: as, hnd, hf, hdj => by
+      obtain ⟨ha, has⟩ := List.nodup_cons.mp hnd
+      rw [List.flatMap_cons, List.nodup_append]
+      refine ⟨hf a List.mem_cons_self,
+        list_nodup_flatMap has (fun x hx => hf x (List.mem_cons_of_mem a hx))
+          (fun a₁ h1 a₂ h2 => hdj a₁ (List.mem_cons_of_mem a h1) a₂ (List.mem_cons_of_mem a h2)),
+        fun x hx1 y hy2 heq => ?_⟩
+      subst heq
+      rcases List.mem_flatMap.mp hy2 with ⟨b, hb, hxb⟩
+      have hab := hdj a List.mem_cons_self b (List.mem_cons_of_mem a hb) x hx1 hxb
+      exact ha (hab ▸ hb)
+
 /-- Duplicate-freeness of `(normCrossings A)`. -/
 theorem normCrossings_nodup {F : Type} {n : Nat} (A : NormABP F n) :
     (normCrossings A).Nodup := by
-  let f : CrossDesc A.edges.length → Fin A.edges.length × Fin A.edges.length × Bool :=
-    fun c => (c.i, c.k, c.isDrop)
-  have hf : Function.Injective f := by
-    intro a b h
-    cases a; cases b; simp only [f, Prod.mk.injEq] at h
-    rcases h with ⟨rfl, rfl, rfl⟩; rfl
-  refine List.Nodup.of_map f ?_
+  let g (i k : Fin A.edges.length) : List (CrossDesc A.edges.length) :=
+    if hik : i.val < k.val then
+      ([false, true].filter fun (isDrop : Bool) =>
+        let xc := if isDrop then edgeXq A k else edgeXp A k
+        decide (edgeXp A i < xc ∧ xc < edgeXq A i)).map fun isDrop => ⟨i, k, isDrop, hik⟩
+    else []
+  have hg_nd : ∀ i k, (g i k).Nodup := fun i k => by
+    dsimp only [g]; split_ifs
+    · refine ((List.nodup_cons.mpr ⟨by simp, List.nodup_singleton _⟩).filter _).map ?_
+      intro a b h; cases h; rfl
+    · exact List.nodup_nil
+  have hg_mem : ∀ {i k c}, c ∈ g i k → c.i = i ∧ c.k = k := fun {i k c} hc => by
+    dsimp only [g] at hc; split_ifs at hc
+    · rcases List.mem_map.mp hc with ⟨_, _, rfl⟩; exact ⟨rfl, rfl⟩
+    · cases hc
   dsimp only [normCrossings]
-  have hnd : ∀ (is : List (Fin A.edges.length)), is.Nodup →
-      ((is.flatMap fun i =>
-        (List.finRange A.edges.length).flatMap fun k =>
-          if hik : i.val < k.val then
-            ([false, true].filter fun (isDrop : Bool) =>
-              let xc := if isDrop then edgeXq A k else edgeXp A k
-              decide (edgeXp A i < xc ∧ xc < edgeXq A i)).map fun isDrop =>
-                ⟨i, k, isDrop, hik⟩
-          else []).map f).Nodup := by
-    intro is his
-    induction is with
-    | nil => simp
-    | cons i is ih =>
-        obtain ⟨hi_nin, his_nd⟩ := List.nodup_cons.mp his
-        rw [List.flatMap_cons, List.map_append, List.nodup_append]
-        refine ⟨?_, ih his_nd, ?_⟩
-        · have hks : ∀ (ks : List (Fin A.edges.length)), ks.Nodup →
-              ((ks.flatMap fun k =>
-                if hik : i.val < k.val then
-                  ([false, true].filter fun (isDrop : Bool) =>
-                    let xc := if isDrop then edgeXq A k else edgeXp A k
-                    decide (edgeXp A i < xc ∧ xc < edgeXq A i)).map fun isDrop =>
-                      ⟨i, k, isDrop, hik⟩
-                else []).map f).Nodup := by
-            intro ks hks'
-            induction ks with
-            | nil => simp
-            | cons k ks ihk =>
-                obtain ⟨hk_nin, hks_nd⟩ := List.nodup_cons.mp hks'
-                rw [List.flatMap_cons, List.map_append, List.nodup_append]
-                refine ⟨?_, ihk hks_nd, ?_⟩
-                · split_ifs
-                  · rw [List.map_map]
-                    refine ((List.nodup_cons.mpr ⟨by simp, List.nodup_singleton _⟩).filter
-                      _).map ?_
-                    intro a b hab
-                    simp only [Function.comp_def, f, Prod.mk.injEq] at hab
-                    exact hab.2.2
-                  · simp
-                · intro p hp1 p hp2 heq
-                  subst heq
-                  rw [List.mem_map] at hp1 hp2
-                  rcases hp1 with ⟨c1, hc1, rfl⟩
-                  rcases hp2 with ⟨c2, hc2, heq'⟩
-                  have hk1 : c1.k = k := by
-                    split_ifs at hc1
-                    · rcases List.mem_map.mp hc1 with ⟨_, _, rfl⟩; rfl
-                    · cases hc1
-                  have hk2 : c2.k ∈ ks := by
-                    rcases List.mem_flatMap.mp hc2 with ⟨k', hk', hmem⟩
-                    split_ifs at hmem
-                    · rcases List.mem_map.mp hmem with ⟨_, _, rfl⟩; exact hk'
-                    · cases hmem
-                  have heqk : c1.k = c2.k := by
-                    simp only [f, Prod.mk.injEq] at heq'; exact heq'.2.1.symm
-                  exact hk_nin (hk1 ▸ heqk ▸ hk2)
-          exact hks (List.finRange _) (List.nodup_finRange _)
-        · intro p hp1 p hp2 heq
-          subst heq
-          rw [List.mem_map] at hp1 hp2
-          rcases hp1 with ⟨c1, hc1, rfl⟩
-          rcases hp2 with ⟨c2, hc2, heq'⟩
-          have hi1 : c1.i = i := by
-            rcases List.mem_flatMap.mp hc1 with ⟨k', _, hmem⟩
-            split_ifs at hmem
-            · rcases List.mem_map.mp hmem with ⟨_, _, rfl⟩; rfl
-            · cases hmem
-          have hi2 : c2.i ∈ is := by
-            rcases List.mem_flatMap.mp hc2 with ⟨i', hi', hmem⟩
-            rcases List.mem_flatMap.mp hmem with ⟨k', _, hmem2⟩
-            split_ifs at hmem2
-            · rcases List.mem_map.mp hmem2 with ⟨_, _, rfl⟩; exact hi'
-            · cases hmem2
-          have heqi : c1.i = c2.i := by
-            simp only [f, Prod.mk.injEq] at heq'; exact heq'.1.symm
-          exact hi_nin (hi1 ▸ heqi ▸ hi2)
-  exact hnd (List.finRange _) (List.nodup_finRange _)
+  refine list_nodup_flatMap (List.nodup_finRange _) (fun i _ => ?_) (fun i₁ _ i₂ _ c hc1 hc2 => ?_)
+  · refine list_nodup_flatMap (List.nodup_finRange _) (fun k _ => hg_nd i k)
+      (fun k₁ _ k₂ _ c hc1 hc2 => (hg_mem hc1).2.symm.trans (hg_mem hc2).2)
+  · rcases List.mem_flatMap.mp hc1 with ⟨k₁, _, h1⟩
+    rcases List.mem_flatMap.mp hc2 with ⟨k₂, _, h2⟩
+    exact (hg_mem h1).1.symm.trans (hg_mem h2).1
 
 /-- Canonical slot index identifying both the `m` B-vertices and `m` W-vertices of `abpToPlanarBip`.
 Each slot `s` pairs `(b_s, w_s)` at the exact same index in `Fin (V + 1 + 3 * C + 4 * E)`. -/
@@ -728,6 +682,16 @@ def abpBipEdges {F : Type} [CommRing F] {n : Nat} (A : NormABP F n)
       hsgn := e.hsgn
       label := e.label }
 
+private def hexCellEdges {F : Type} [CommRing F] {n V E C : Nat} (c : Fin C) :
+    List (RawBipEdge F n V E C) :=
+  [⟨.hex c 1, .hex c 0, 1, Or.inl rfl, .const 1⟩,
+   ⟨.hex c 2, .hex c 0, 1, Or.inl rfl, .const 1⟩,
+   ⟨.hex c 0, .hex c 1, 1, Or.inl rfl, .const 1⟩,
+   ⟨.hex c 2, .hex c 1, 1, Or.inl rfl, .const 1⟩,
+   ⟨.hex c 0, .hex c 2, 1, Or.inl rfl, .const 1⟩,
+   ⟨.hex c 1, .hex c 2, 1, Or.inl rfl, .const 1⟩,
+   ⟨.hex c 2, .hex c 2, -1, Or.inr rfl, .const (-1)⟩]
+
 /-- Polynomial edge-count upper bound on `abpBipEdges A (normCrossings A)`. -/
 theorem abpBipEdges_length_le {F : Type} [CommRing F] {n : Nat} (A : NormABP F n) :
     (abpBipEdges A (normCrossings A)).length ≤
@@ -741,29 +705,15 @@ theorem abpBipEdges_length_le {F : Type} [CommRing F] {n : Nat} (A : NormABP F n
           RawBipEdge F n A.V A.edges.length (normCrossings A).length)
       else none).length ≤ A.V :=
     (List.length_filterMap_le _ _).trans (by simp)
-  have hhex : ((List.finRange (normCrossings A).length).flatMap fun c =>
-      ([⟨.hex c 1, .hex c 0, 1, Or.inl rfl, .const 1⟩,
-        ⟨.hex c 2, .hex c 0, 1, Or.inl rfl, .const 1⟩,
-        ⟨.hex c 0, .hex c 1, 1, Or.inl rfl, .const 1⟩,
-        ⟨.hex c 2, .hex c 1, 1, Or.inl rfl, .const 1⟩,
-        ⟨.hex c 0, .hex c 2, 1, Or.inl rfl, .const 1⟩,
-        ⟨.hex c 1, .hex c 2, 1, Or.inl rfl, .const 1⟩,
-        ⟨.hex c 2, .hex c 2, -1, Or.inr rfl, .const (-1)⟩] :
-          List (RawBipEdge F n A.V A.edges.length (normCrossings A).length))).length =
+  have hhex : ((List.finRange (normCrossings A).length).flatMap
+      (hexCellEdges (F := F) (n := n) (V := A.V) (E := A.edges.length))).length =
       7 * (normCrossings A).length := by
     have haux : ∀ xs : List (Fin (normCrossings A).length),
-        (xs.flatMap fun c => ([⟨.hex c 1, .hex c 0, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 2, .hex c 0, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 0, .hex c 1, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 2, .hex c 1, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 0, .hex c 2, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 1, .hex c 2, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 2, .hex c 2, -1, Or.inr rfl, .const (-1)⟩] :
-            List (RawBipEdge F n A.V A.edges.length (normCrossings A).length))).length =
+        (xs.flatMap (hexCellEdges (F := F) (n := n) (V := A.V) (E := A.edges.length))).length =
           7 * xs.length := by
       intro xs; induction xs with
       | nil => simp
-      | cons _ _ ih => simp [List.flatMap_cons, ih]; omega
+      | cons _ _ ih => simp [List.flatMap_cons, hexCellEdges, ih]; omega
     rw [haux, List.length_finRange]
   have hchain : ∀ (pPort : Fin 3) (w0 : SideSlot A.V A.edges.length (normCrossings A).length)
       (ls : List (Fin (normCrossings A).length)),
@@ -798,6 +748,7 @@ theorem abpBipEdges_length_le {F : Type} [CommRing F] {n : Nat} (A : NormABP F n
   have hwire := hwire_aux (List.finRange A.edges.length)
   rw [List.length_finRange] at hwire
   simp only [List.length_cons, List.length_nil]
+  erw [hhex]
   omega
 
 /-- Horizontal coordinate `edgeXp A k` (when `isDrop = false`) or `edgeXq A k` (`true`). -/
@@ -832,51 +783,50 @@ theorem portX_bounds {F : Type} {n : Nat} (A : NormABP F n) (isDrop : Bool)
     rw [hmul]
     refine ⟨by omega, by omega, by omega⟩
 
+private theorem portX_lt_of_block_lt {F : Type} {n : Nat} (A : NormABP F n)
+    (d₁ d₂ : Bool) (k₁ k₂ : Fin A.edges.length)
+    (hlt : portBlock A d₁ k₁ < portBlock A d₂ k₂) :
+    portX A d₁ k₁ + 10 ≤ portX A d₂ k₂ := by
+  have hb₁ := (portX_bounds A d₁ k₁).2
+  have hb₂ := (portX_bounds A d₂ k₂).2
+  have hmul : (portBlock A d₁ k₁ + 1) * vertStride A.edges.length ≤
+      portBlock A d₂ k₂ * vertStride A.edges.length := Nat.mul_le_mul_right _ hlt
+  rw [Nat.add_mul, Nat.one_mul] at hmul
+  dsimp only [vertStride] at hb₁ hb₂ hmul
+  cases d₁ <;> cases d₂ <;> simp only [Bool.false_eq_true, ↓reduceIte] at hb₁ hb₂ <;> omega
+
 /-- Every distinct pair `(d₁, k₁) ≠ (d₂, k₂)` has `|portX A d₁ k₁ - portX A d₂ k₂| ≥ 10`. -/
 theorem portX_sep {F : Type} {n : Nat} (A : NormABP F n)
     (d₁ d₂ : Bool) (k₁ k₂ : Fin A.edges.length) (hne : (d₁, k₁) ≠ (d₂, k₂)) :
     portX A d₁ k₁ + 10 ≤ portX A d₂ k₂ ∨ portX A d₂ k₂ + 10 ≤ portX A d₁ k₁ := by
-  let E := A.edges.length
-  let S := vertStride E
   let b₁ := portBlock A d₁ k₁
   let b₂ := portBlock A d₂ k₂
-  have hb₁ := portX_bounds A d₁ k₁
-  have hb₂ := portX_bounds A d₂ k₂
-  dsimp only at hb₁ hb₂
-  dsimp only [vertStride] at hb₁ hb₂
   by_cases hlt : b₁ < b₂
-  · left
-    have hmul : (b₁ + 1) * S ≤ b₂ * S := Nat.mul_le_mul_right S hlt
-    rw [Nat.add_mul, Nat.one_mul] at hmul
-    dsimp only [b₁, b₂, S, E, vertStride] at hmul
-    cases d₁ <;> cases d₂ <;> simp only [Bool.false_eq_true, ↓reduceIte] at hb₁ hb₂ <;> omega
+  · exact Or.inl (portX_lt_of_block_lt A d₁ d₂ k₁ k₂ hlt)
   · by_cases hgt : b₂ < b₁
-    · right
-      have hmul : (b₂ + 1) * S ≤ b₁ * S := Nat.mul_le_mul_right S hgt
-      rw [Nat.add_mul, Nat.one_mul] at hmul
-      dsimp only [b₁, b₂, S, E, vertStride] at hmul
-      cases d₁ <;> cases d₂ <;> simp only [Bool.false_eq_true, ↓reduceIte] at hb₁ hb₂ <;> omega
-    · have hbeq : b₁ = b₂ := by omega
-      have hbeq' : portBlock A d₁ k₁ = portBlock A d₂ k₂ := hbeq
+    · exact Or.inr (portX_lt_of_block_lt A d₂ d₁ k₂ k₁ hgt)
+    · have hbeq : portBlock A d₁ k₁ = portBlock A d₂ k₂ := by omega
+      have hb₁ := (portX_bounds A d₁ k₁).2
+      have hb₂ := (portX_bounds A d₂ k₂).2
       have hmul_eq : portBlock A d₁ k₁ * vertStride A.edges.length =
-          portBlock A d₂ k₂ * vertStride A.edges.length := congrArg (· * vertStride A.edges.length) hbeq'
-      dsimp only [vertStride] at hmul_eq
+          portBlock A d₂ k₂ * vertStride A.edges.length := congrArg (· * vertStride A.edges.length) hbeq
+      dsimp only [vertStride] at hb₁ hb₂ hmul_eq
       rw [hmul_eq] at hb₁
       cases d₁ <;> cases d₂ <;> simp only [Bool.false_eq_true, ↓reduceIte] at hb₁ hb₂
       · have hkne : k₁.val ≠ k₂.val := fun h => hne (by ext <;> simp [Fin.ext h])
-        dsimp only [portBlock] at hbeq'
-        simp only [Bool.false_eq_true, ↓reduceIte] at hbeq'
+        dsimp only [portBlock] at hbeq
+        simp only [Bool.false_eq_true, ↓reduceIte] at hbeq
         dsimp only [portX, edgeXp]
         simp only [Bool.false_eq_true, ↓reduceIte]
-        rw [hbeq']
+        rw [hbeq]
         rcases lt_or_gt_of_ne hkne with hlt' | hgt'
         · left; omega
         · right; omega
       · left; omega
       · right; omega
       · have hkne : k₁.val ≠ k₂.val := fun h => hne (by ext <;> simp [Fin.ext h])
-        dsimp only [portBlock] at hbeq'
-        simp only [↓reduceIte] at hbeq'
+        dsimp only [portBlock] at hbeq
+        simp only [↓reduceIte] at hbeq
         have h1 := (A.wf A.edges[k₁.val] (List.getElem_mem k₁.isLt)).1
         have h2 := (A.wf A.edges[k₂.val] (List.getElem_mem k₂.isLt)).1
         have hkv : A.edges[k₁.val].v = A.edges[k₂.val].v := by omega
@@ -964,6 +914,35 @@ theorem slotPos_hex_box {F : Type} {n : Nat} (A : NormABP F n)
   dsimp only
   omega
 
+private def segLocalPt (xp xq yk : Int) (isW : Bool) (s : Nat) : GridPoint :=
+  match isW, s with
+  | false, 0 => ⟨xp, 10⟩
+  | false, 1 => ⟨xp, yk - 1⟩
+  | false, 2 => ⟨xq - 2, yk⟩
+  | false, _ => ⟨xq, 12⟩
+  | true, 0 => ⟨xp, 12⟩
+  | true, 1 => ⟨xp + 2, yk⟩
+  | true, 2 => ⟨xq, yk - 1⟩
+  | true, _ => ⟨xq, 10⟩
+
+private theorem segLocalPt_box (xp xq yk : Int) (hy : 40 ≤ yk) (isW : Bool) (s : Fin 4) :
+    let px : Int := if decide (s.val ≥ 2) then xq else xp
+    px - 2 ≤ (segLocalPt xp xq yk isW s.val).x ∧
+    (segLocalPt xp xq yk isW s.val).x ≤ px + 2 ∧
+    ((s.val = 0 ∨ s.val = 3) →
+      (segLocalPt xp xq yk isW s.val).y = 10 ∨ (segLocalPt xp xq yk isW s.val).y = 12) ∧
+    ((s.val = 1 ∨ s.val = 2) →
+      yk - 1 ≤ (segLocalPt xp xq yk isW s.val).y ∧ (segLocalPt xp xq yk isW s.val).y ≤ yk) ∧
+    10 ≤ (segLocalPt xp xq yk isW s.val).y := by
+  rcases s with ⟨sv, hs⟩
+  rcases (show sv = 0 ∨ sv = 1 ∨ sv = 2 ∨ sv = 3 by omega) with rfl | rfl | rfl | rfl <;>
+  cases isW <;> dsimp only <;>
+  (simp only [segLocalPt]; refine ⟨by simp; try omega, by simp; try omega,
+    fun h => ?_, fun h => ?_, by omega⟩) <;>
+  first
+  | (rcases h with h | h <;> cases h; done)
+  | (simp; try omega)
+
 /-- Bounding box and `y`-band coordinates for edge segment vertices `.seg k s`. -/
 theorem slotPos_seg_box {F : Type} {n : Nat} (A : NormABP F n)
     (cs : List (CrossDesc A.edges.length)) (isW : Bool) (k : Fin A.edges.length) (s : Fin 4) :
@@ -977,35 +956,107 @@ theorem slotPos_seg_box {F : Type} {n : Nat} (A : NormABP F n)
       (slotPos A cs isW (.seg k s)).y ≤ (edgeY k.val : Int)) ∧
     10 ≤ (slotPos A cs isW (.seg k s)).y := by
   have hky : 40 ≤ (edgeY k.val : Int) := by dsimp only [edgeY]; omega
-  dsimp only [slotPos, portX]
-  cases isW <;> fin_cases s <;> simp <;> omega
+  have hpx : portX A (decide (s.val ≥ 2)) k =
+      if decide (s.val ≥ 2) then (edgeXq A k : Int) else (edgeXp A k : Int) := by
+    dsimp only [portX]; split_ifs <;> rfl
+  have hs : slotPos A cs isW (.seg k s) =
+      segLocalPt (edgeXp A k) (edgeXq A k) (edgeY k.val) isW s.val := by
+    rcases s with ⟨sv, _⟩
+    rcases (show sv = 0 ∨ sv = 1 ∨ sv = 2 ∨ sv = 3 by omega) with rfl | rfl | rfl | rfl <;>
+    cases isW <;> rfl
+  dsimp only
+  rw [hpx, hs]
+  exact segLocalPt_box _ _ _ hky isW s
 
-private def segLocalPt (xp xq yk : Int) (isW : Bool) (s : Nat) : GridPoint :=
-  match isW, s with
-  | false, 0 => ⟨xp, 10⟩
-  | false, 1 => ⟨xp, yk - 1⟩
-  | false, 2 => ⟨xq - 2, yk⟩
-  | false, _ => ⟨xq, 12⟩
-  | true, 0 => ⟨xp, 12⟩
-  | true, 1 => ⟨xp + 2, yk⟩
-  | true, 2 => ⟨xq, yk - 1⟩
-  | true, _ => ⟨xq, 10⟩
+private def segYKey (isW : Bool) (s : Fin 4) : Fin 4 :=
+  match isW, s.val with
+  | false, 0 => 0
+  | false, 1 => 2
+  | false, 2 => 3
+  | false, _ => 1
+  | true, 0 => 1
+  | true, 1 => 3
+  | true, 2 => 2
+  | true, _ => 0
+
+private def segYVal (yk : Int) (k : Fin 4) : Int :=
+  match k.val with
+  | 0 => 10
+  | 1 => 12
+  | 2 => yk - 1
+  | _ => yk
+
+private theorem segYVal_inj (yk : Int) (hy : 40 ≤ yk) (k₁ k₂ : Fin 4)
+    (h : segYVal yk k₁ = segYVal yk k₂) : k₁ = k₂ := by
+  rcases k₁ with ⟨a, ha⟩; rcases k₂ with ⟨b, hb⟩
+  rcases (show a = 0 ∨ a = 1 ∨ a = 2 ∨ a = 3 by omega) with rfl | rfl | rfl | rfl <;>
+  rcases (show b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3 by omega) with rfl | rfl | rfl | rfl <;>
+  first | rfl | (simp only [segYVal] at h; omega)
+
+private theorem segLocalPt_x_right (xp xq yk : Int) (isW : Bool) (s : Fin 4) :
+    (s.val < 2 → (segLocalPt xp xq yk isW s.val).x ≤ xp + 2) ∧
+    (2 ≤ s.val → xq - 2 ≤ (segLocalPt xp xq yk isW s.val).x) := by
+  rcases s with ⟨sv, _⟩
+  rcases (show sv = 0 ∨ sv = 1 ∨ sv = 2 ∨ sv = 3 by omega) with rfl | rfl | rfl | rfl <;>
+  cases isW <;> simp only [segLocalPt] <;>
+  exact ⟨fun _ => by omega, fun _ => by omega⟩
+
+private theorem segLocalPt_y_eq (xp xq yk : Int) (isW : Bool) (s : Fin 4) :
+    (segLocalPt xp xq yk isW s.val).y = segYVal yk (segYKey isW s) := by
+  rcases s with ⟨sv, _⟩
+  rcases (show sv = 0 ∨ sv = 1 ∨ sv = 2 ∨ sv = 3 by omega) with rfl | rfl | rfl | rfl <;>
+  cases isW <;> rfl
+
+private theorem segKey_inj :
+    ∀ (w₁ w₂ : Bool) (s₁ s₂ : Fin 4),
+      decide (s₁.val < 2) = decide (s₂.val < 2) → segYKey w₁ s₁ = segYKey w₂ s₂ →
+      w₁ = w₂ ∧ s₁ = s₂ := by
+  decide
 
 private theorem segLocalPt_inj (xp xq yk : Int) (hx : xp + 10 ≤ xq) (hy : 40 ≤ yk)
     (isW₁ isW₂ : Bool) (s₁ s₂ : Fin 4)
     (h : segLocalPt xp xq yk isW₁ s₁.val = segLocalPt xp xq yk isW₂ s₂.val) :
     isW₁ = isW₂ ∧ s₁ = s₂ := by
-  rcases s₁ with ⟨s₁v, hs₁⟩; rcases s₂ with ⟨s₂v, hs₂⟩
-  rcases (show s₁v = 0 ∨ s₁v = 1 ∨ s₁v = 2 ∨ s₁v = 3 by omega) with rfl | rfl | rfl | rfl <;>
-  rcases (show s₂v = 0 ∨ s₂v = 1 ∨ s₂v = 2 ∨ s₂v = 3 by omega) with rfl | rfl | rfl | rfl <;>
-  cases isW₁ <;> cases isW₂ <;>
-    (simp only [segLocalPt, GridPoint.mk.injEq] at h
-     first | exact ⟨rfl, rfl⟩ | omega)
+  have hx_eq := congrArg GridPoint.x h
+  have hy_eq := congrArg GridPoint.y h
+  rw [segLocalPt_y_eq, segLocalPt_y_eq] at hy_eq
+  have hyk := segYVal_inj yk hy _ _ hy_eq
+  have h1 := segLocalPt_x_right xp xq yk isW₁ s₁
+  have h2 := segLocalPt_x_right xp xq yk isW₂ s₂
+  have hside : decide (s₁.val < 2) = decide (s₂.val < 2) := by
+    by_cases hs1 : s₁.val < 2 <;> by_cases hs2 : s₂.val < 2 <;>
+      simp only [hs1, hs2, decide_true, decide_false]
+    · exfalso; have := h1.1 hs1; have := h2.2 (by omega); omega
+    · exfalso; have := h1.2 (by omega); have := h2.1 hs2; omega
+  exact segKey_inj isW₁ isW₂ s₁ s₂ hside hyk
 
 /-- Identity `crossX A c = portX A c.isDrop c.k`. -/
 theorem crossX_eq_portX {F : Type} {n : Nat} (A : NormABP F n)
     (c : CrossDesc A.edges.length) :
     crossX A c = portX A c.isDrop c.k := rfl
+
+private theorem slotPos_hex_ne_seg {F : Type} {n : Nat} (A : NormABP F n)
+    (cs : List (CrossDesc A.edges.length)) (isW₁ isW₂ : Bool)
+    (c : Fin cs.length) (p : Fin 3) (k : Fin A.edges.length) (s : Fin 4)
+    (h : slotPos A cs isW₁ (.hex c p) = slotPos A cs isW₂ (.seg k s)) : False := by
+  have hb₁ := slotPos_hex_box A cs isW₁ c p
+  have hb₂ := slotPos_seg_box A cs isW₂ k s
+  dsimp only at hb₁ hb₂
+  rw [crossX_eq_portX] at hb₁
+  have hx := congrArg GridPoint.x h
+  have hy := congrArg GridPoint.y h
+  have hport_eq : (cs[c.val].isDrop, cs[c.val].k) = (decide (s.val ≥ 2), k) := by
+    by_contra hne
+    have hsep := portX_sep A cs[c.val].isDrop (decide (s.val ≥ 2)) cs[c.val].k k hne
+    omega
+  have hki : cs[c.val].k = k := (Prod.mk.inj hport_eq).2
+  have hik : cs[c.val].i.val < k.val := hki ▸ cs[c.val].hik
+  by_cases hs03 : s.val = 0 ∨ s.val = 3
+  · rcases hb₂.2.2.1 hs03 with h10 | h12 <;> omega
+  · have hs12 : s.val = 1 ∨ s.val = 2 := by omega
+    have hsegY := hb₂.2.2.2.1 hs12
+    dsimp only [crossY, edgeY] at hb₁ hsegY
+    omega
 
 /-- Injectivity of lattice embedding `slotPos` across `(isW, SideSlot)`. -/
 theorem slotPos_inj {F : Type} {n : Nat} (A : NormABP F n)
@@ -1025,17 +1076,20 @@ theorem slotPos_inj {F : Type} {n : Nat} (A : NormABP F n)
       cases s₂ with
       | v i₂ =>
           rw [hv_x, hv_x] at hx
+          have hv_lt : ∀ (w₁ w₂ : Bool) (a b : Fin A.V), a.val < b.val →
+              (a.val : Int) * vertStride A.edges.length + (if w₁ then 10 else 0) <
+              (b.val : Int) * vertStride A.edges.length + (if w₂ then 10 else 0) := by
+            intro w₁ w₂ a b hlt
+            have hm : ((a.val : Int) + 1) * (vertStride A.edges.length : Int) ≤
+                (b.val : Int) * (vertStride A.edges.length : Int) := by
+              exact_mod_cast Nat.mul_le_mul_right _ hlt
+            rw [add_mul, one_mul] at hm
+            cases w₁ <;> cases w₂ <;> simp only [Bool.false_eq_true, ↓reduceIte] <;> omega
           have hi : i₁ = i₂ := Fin.ext (by
             by_contra hne
             rcases lt_or_gt_of_ne hne with hlt | hgt
-            · have hm : (i₁.val + 1) * vertStride A.edges.length ≤
-                  i₂.val * vertStride A.edges.length := Nat.mul_le_mul_right _ hlt
-              rw [Nat.add_mul, Nat.one_mul] at hm
-              cases isW₁ <;> cases isW₂ <;> simp at hx <;> omega
-            · have hm : (i₂.val + 1) * vertStride A.edges.length ≤
-                  i₁.val * vertStride A.edges.length := Nat.mul_le_mul_right _ hgt
-              rw [Nat.add_mul, Nat.one_mul] at hm
-              cases isW₁ <;> cases isW₂ <;> simp at hx <;> omega)
+            · exact ne_of_lt (hv_lt isW₁ isW₂ i₁ i₂ hlt) hx
+            · exact ne_of_gt (hv_lt isW₂ isW₁ i₂ i₁ hgt) hx)
           subst hi
           cases isW₁ <;> cases isW₂ <;> simp at hx <;> exact ⟨rfl, rfl⟩
       | back => rw [hv_y, hbk_y] at hy; omega
@@ -1051,8 +1105,7 @@ theorem slotPos_inj {F : Type} {n : Nat} (A : NormABP F n)
       | back =>
           have hV := A.hV
           have hS1 : (1 : Int) ≤ ((A.V - 1 : Nat) : Int) * vertStride A.edges.length := by
-            have : 1 ≤ A.V - 1 := by omega
-            nlinarith
+            exact_mod_cast Nat.mul_pos (by omega) (by omega : 0 < vertStride A.edges.length)
           cases isW₁ <;> cases isW₂ <;> simp only [slotPos, Bool.false_eq_true, ↓reduceIte] at hx <;>
             first | exact ⟨rfl, rfl⟩ | omega
       | hex c₂ p₂ =>
@@ -1096,46 +1149,18 @@ theorem slotPos_inj {F : Type} {n : Nat} (A : NormABP F n)
             ext <;> omega
           obtain ⟨hw, hp⟩ := hexLocalPt_inj cs[c₁.val].isDrop isW₁ isW₂ p₁ p₂ hl
           exact ⟨hw, congrArg (SideSlot.hex c₁) hp⟩
-      | seg k₂ s₂ =>
-          have hb₂ := slotPos_seg_box A cs isW₂ k₂ s₂
-          dsimp only at hb₁ hb₂
-          rw [crossX_eq_portX] at hb₁
-          have hport_eq : (cs[c₁.val].isDrop, cs[c₁.val].k) = (decide (s₂.val ≥ 2), k₂) := by
-            by_contra hne
-            have hsep := portX_sep A cs[c₁.val].isDrop (decide (s₂.val ≥ 2)) cs[c₁.val].k k₂ hne
-            omega
-          have hki : cs[c₁.val].k = k₂ := (Prod.mk.inj hport_eq).2
-          have hik : cs[c₁.val].i.val < k₂.val := hki ▸ cs[c₁.val].hik
-          exfalso
-          by_cases hs03 : s₂.val = 0 ∨ s₂.val = 3
-          · rcases hb₂.2.2.1 hs03 with h10 | h12 <;> omega
-          · have hs12 : s₂.val = 1 ∨ s₂.val = 2 := by omega
-            have hsegY := hb₂.2.2.2.1 hs12
-            dsimp only [crossY, edgeY] at hb₁ hsegY
-            omega
+      | seg k₂ s₂ => exact absurd h (slotPos_hex_ne_seg A cs isW₁ isW₂ c₁ p₁ k₂ s₂)
   | seg k₁ s₁ =>
-      have hb₁ := slotPos_seg_box A cs isW₁ k₁ s₁
       cases s₂ with
-      | v i₂ => rw [hv_y] at hy; omega
-      | back => rw [hbk_y] at hy; omega
-      | hex c₂ p₂ =>
-          have hb₂ := slotPos_hex_box A cs isW₂ c₂ p₂
-          dsimp only at hb₁ hb₂
-          rw [crossX_eq_portX] at hb₂
-          have hport_eq : (decide (s₁.val ≥ 2), k₁) = (cs[c₂.val].isDrop, cs[c₂.val].k) := by
-            by_contra hne
-            have hsep := portX_sep A (decide (s₁.val ≥ 2)) cs[c₂.val].isDrop k₁ cs[c₂.val].k hne
-            omega
-          have hki : cs[c₂.val].k = k₁ := (Prod.mk.inj hport_eq).2.symm
-          have hik : cs[c₂.val].i.val < k₁.val := hki ▸ cs[c₂.val].hik
-          exfalso
-          by_cases hs03 : s₁.val = 0 ∨ s₁.val = 3
-          · rcases hb₁.2.2.1 hs03 with h10 | h12 <;> omega
-          · have hs12 : s₁.val = 1 ∨ s₁.val = 2 := by omega
-            have hsegY := hb₁.2.2.2.1 hs12
-            dsimp only [crossY, edgeY] at hb₂ hsegY
-            omega
+      | v i₂ =>
+          have hb₁ := (slotPos_seg_box A cs isW₁ k₁ s₁).2.2.2.2
+          rw [hv_y] at hy; omega
+      | back =>
+          have hb₁ := (slotPos_seg_box A cs isW₁ k₁ s₁).2.2.2.2
+          rw [hbk_y] at hy; omega
+      | hex c₂ p₂ => exact absurd h.symm (slotPos_hex_ne_seg A cs isW₂ isW₁ c₂ p₂ k₁ s₁)
       | seg k₂ s₂ =>
+          have hb₁ := slotPos_seg_box A cs isW₁ k₁ s₁
           have hb₂ := slotPos_seg_box A cs isW₂ k₂ s₂
           dsimp only at hb₁ hb₂
           have hport_eq : (decide (s₁.val ≥ 2), k₁) = (decide (s₂.val ≥ 2), k₂) := by
@@ -1205,23 +1230,6 @@ private theorem chainCrossings_pairs_nodup {F : Type} [CommRing F] {n V E C : Na
       have hcc' : c = c' := (SideSlot.hex.inj (Prod.mk.inj heq).1).1.symm
       exact hc (hcc' ▸ hc')
 
-private theorem list_nodup_flatMap {α β : Type} {f : α → List β} :
-    ∀ {l : List α}, l.Nodup → (∀ a ∈ l, (f a).Nodup) →
-      (∀ a₁ ∈ l, ∀ a₂ ∈ l, ∀ x, x ∈ f a₁ → x ∈ f a₂ → a₁ = a₂) →
-      (l.flatMap f).Nodup
-  | [], _, _, _ => List.nodup_nil
-  | a :: as, hnd, hf, hdj => by
-      obtain ⟨ha, has⟩ := List.nodup_cons.mp hnd
-      rw [List.flatMap_cons, List.nodup_append]
-      refine ⟨hf a List.mem_cons_self,
-        list_nodup_flatMap has (fun x hx => hf x (List.mem_cons_of_mem a hx))
-          (fun a₁ h1 a₂ h2 => hdj a₁ (List.mem_cons_of_mem a h1) a₂ (List.mem_cons_of_mem a h2)),
-        fun x hx1 y hy2 heq => ?_⟩
-      subst heq
-      rcases List.mem_flatMap.mp hy2 with ⟨b, hb, hxb⟩
-      have hab := hdj a List.mem_cons_self b (List.mem_cons_of_mem a hb) x hx1 hxb
-      exact ha (hab ▸ hb)
-
 private theorem riserCrossIdxs_nodup_mem {F : Type} {n : Nat} (A : NormABP F n)
     (cs : List (CrossDesc A.edges.length)) (k : Fin A.edges.length) :
     (riserCrossIdxs A cs k).Nodup ∧
@@ -1287,6 +1295,13 @@ private def edgeSectionTag {V E C : Nat} :
       if (p₁.val = 0 ∧ p₂.val = 0) ∨ (p₁.val = 1 ∧ p₂.val = 1) then 3 else 2
   | _ => 3
 
+private def wirePieceTag {V E : Nat} (cs : List (CrossDesc E)) :
+    SideSlot V E cs.length → Nat
+  | .seg _ s => s.val
+  | .v _ => 3
+  | .hex c p => if p.val = 0 then 4 else if cs[c.val].isDrop then 5 else 6
+  | .back => 7
+
 private theorem wireEdgesOfEdge_pairs_nodup {F : Type} [CommRing F] {n : Nat}
     (A : NormABP F n) (cs : List (CrossDesc A.edges.length)) (k : Fin A.edges.length) :
     ((wireEdgesOfEdge A cs k).map fun e => (e.u, e.v)).Nodup ∧
@@ -1317,31 +1332,21 @@ private theorem wireEdgesOfEdge_pairs_nodup {F : Type} [CommRing F] {n : Nat}
         (e.v = .seg k 2 ∨ ∃ c', e.v = .hex c' 1) := fun e he => by
     obtain ⟨c, hc, hu, hv, _⟩ := chainCrossings_mem_u 1 (.seg k 2) _ he
     exact ⟨c, hu, (hd.2 c hc).1, (hd.2 c hc).2, hv.elim (fun ⟨c', _, h⟩ => Or.inr ⟨c', h⟩) Or.inl⟩
-  have hdisj_of_u : ∀ {l₁ l₂ : List (RawBipEdge F n A.V A.edges.length cs.length)},
-      (l₁.map fun e => (e.u, e.v)).Nodup → (l₂.map fun e => (e.u, e.v)).Nodup →
-      (∀ e₁ ∈ l₁, ∀ e₂ ∈ l₂, e₁.u ≠ e₂.u) →
-      ((l₁ ++ l₂).map fun e => (e.u, e.v)).Nodup := by
-    intro l₁ l₂ h1 h2 hne
-    rw [List.map_append]
-    refine list_nodup_disjoint_of_append h1 h2 fun p hp1 hp2 => ?_
-    rcases List.mem_map.mp hp1 with ⟨e₁, he₁, rfl⟩
-    rcases List.mem_map.mp hp2 with ⟨e₂, he₂, heq⟩
-    exact hne e₁ he₁ e₂ he₂ (Prod.mk.inj heq).1.symm
   have hr2_ne : r1.2 ≠ .seg k 1 := by
-    rcases chainCrossings_end_mem (F := F) (n := n) 1 (.seg k 0) (riserCrossIdxs A cs k) with h | ⟨c, _, h⟩
-    · rw [h]; intro heq; exact absurd (SideSlot.seg.inj heq).2 (by decide)
-    · rw [h]; intro heq; cases heq
+    rcases chainCrossings_end_mem (F := F) (n := n) 1 (.seg k 0) (riserCrossIdxs A cs k) with
+      h | ⟨c, _, h⟩ <;> rw [h] <;> intro heq
+    · exact absurd (SideSlot.seg.inj heq).2 (by decide)
+    · cases heq
   have ht2_ne : t1.2 ≠ .seg k 2 := by
-    rcases chainCrossings_end_mem (F := F) (n := n) 0 (.seg k 1) (trackCrossIdxs A cs k) with h | ⟨c, _, h⟩
-    · rw [h]; intro heq; exact absurd (SideSlot.seg.inj heq).2 (by decide)
-    · rw [h]; intro heq; cases heq
+    rcases chainCrossings_end_mem (F := F) (n := n) 0 (.seg k 1) (trackCrossIdxs A cs k) with
+      h | ⟨c, _, h⟩ <;> rw [h] <;> intro heq
+    · exact absurd (SideSlot.seg.inj heq).2 (by decide)
+    · cases heq
   have hd2_ne : d1.2 ≠ .seg k 3 := by
-    rcases chainCrossings_end_mem (F := F) (n := n) 1 (.seg k 2) (dropCrossIdxs A cs k) with h | ⟨c, _, h⟩
-    · rw [h]; intro heq; exact absurd (SideSlot.seg.inj heq).2 (by decide)
-    · rw [h]; intro heq; cases heq
-  have hr_nd := chainCrossings_pairs_nodup (F := F) (n := n) (V := A.V) 1 (.seg k 0) _ hr.1
-  have ht_nd := chainCrossings_pairs_nodup (F := F) (n := n) (V := A.V) 0 (.seg k 1) _ ht.1
-  have hd_nd := chainCrossings_pairs_nodup (F := F) (n := n) (V := A.V) 1 (.seg k 2) _ hd.1
+    rcases chainCrossings_end_mem (F := F) (n := n) 1 (.seg k 2) (dropCrossIdxs A cs k) with
+      h | ⟨c, _, h⟩ <;> rw [h] <;> intro heq
+    · exact absurd (SideSlot.seg.inj heq).2 (by decide)
+    · cases heq
   have hu_pair : ∀ {a b c d : SideSlot A.V A.edges.length cs.length}, b ≠ d →
       List.Nodup (([⟨a, b, 1, Or.inl rfl, .const 1⟩, ⟨c, d, 1, Or.inl rfl, .const 1⟩] :
         List (RawBipEdge F n A.V A.edges.length cs.length)).map fun e => (e.u, e.v)) := by
@@ -1352,111 +1357,63 @@ private theorem wireEdgesOfEdge_pairs_nodup {F : Type} [CommRing F] {n : Nat}
   let vSrc : Fin A.V := ⟨A.edges[k.val].u,
     Nat.lt_trans (A.wf _ (List.getElem_mem k.isLt)).1 (A.wf _ (List.getElem_mem k.isLt)).2⟩
   let vDst : Fin A.V := ⟨A.edges[k.val].v, (A.wf _ (List.getElem_mem k.isLt)).2⟩
-  let b0L : List (RawBipEdge F n A.V A.edges.length cs.length) :=
-    [⟨.seg k 0, .v vSrc, 1, Or.inl rfl, A.edges[k.val].label⟩,
-     ⟨.seg k 0, .seg k 0, 1, Or.inl rfl, .const 1⟩]
-  let b1L : List (RawBipEdge F n A.V A.edges.length cs.length) :=
-    [⟨.seg k 1, r1.2, 1, Or.inl rfl, .const 1⟩, ⟨.seg k 1, .seg k 1, 1, Or.inl rfl, .const 1⟩]
-  let b2L : List (RawBipEdge F n A.V A.edges.length cs.length) :=
-    [⟨.seg k 2, t1.2, 1, Or.inl rfl, .const 1⟩, ⟨.seg k 2, .seg k 2, 1, Or.inl rfl, .const 1⟩]
-  let b3L : List (RawBipEdge F n A.V A.edges.length cs.length) :=
-    [⟨.seg k 3, d1.2, 1, Or.inl rfl, .const 1⟩, ⟨.seg k 3, .seg k 3, 1, Or.inl rfl, .const 1⟩,
-     ⟨.v vDst, .seg k 3, 1, Or.inl rfl, .const 1⟩]
-  have hb3_nd : (b3L.map fun e => (e.u, e.v)).Nodup := by
-    simp only [b3L, List.map_cons, List.map_nil, List.nodup_cons, List.mem_cons,
-      Prod.mk.injEq, List.not_mem_nil, or_false, not_and, not_or, not_false_eq_true,
-      List.nodup_nil, and_true]
-    exact ⟨⟨fun _ => hd2_ne, fun h => by cases h⟩, fun h => by cases h⟩
+  let pieceOf : Nat → List (RawBipEdge F n A.V A.edges.length cs.length)
+    | 0 => [⟨.seg k 0, .v vSrc, 1, Or.inl rfl, A.edges[k.val].label⟩,
+            ⟨.seg k 0, .seg k 0, 1, Or.inl rfl, .const 1⟩]
+    | 6 => r1.1
+    | 1 => [⟨.seg k 1, r1.2, 1, Or.inl rfl, .const 1⟩, ⟨.seg k 1, .seg k 1, 1, Or.inl rfl, .const 1⟩]
+    | 4 => t1.1
+    | 2 => [⟨.seg k 2, t1.2, 1, Or.inl rfl, .const 1⟩, ⟨.seg k 2, .seg k 2, 1, Or.inl rfl, .const 1⟩]
+    | 5 => d1.1
+    | _ => [⟨.seg k 3, d1.2, 1, Or.inl rfl, .const 1⟩, ⟨.seg k 3, .seg k 3, 1, Or.inl rfl, .const 1⟩,
+            ⟨.v vDst, .seg k 3, 1, Or.inl rfl, .const 1⟩]
+  have hpiece_nd : ∀ idx ∈ ([0, 6, 1, 4, 2, 5, 3] : List Nat),
+      ((pieceOf idx).map fun e => (e.u, e.v)).Nodup := by
+    intro idx hidx
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hidx
+    rcases hidx with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · exact hu_pair (fun h => by cases h)
+    · exact chainCrossings_pairs_nodup (F := F) (n := n) (V := A.V) 1 (.seg k 0) _ hr.1
+    · exact hu_pair hr2_ne
+    · exact chainCrossings_pairs_nodup (F := F) (n := n) (V := A.V) 0 (.seg k 1) _ ht.1
+    · exact hu_pair ht2_ne
+    · exact chainCrossings_pairs_nodup (F := F) (n := n) (V := A.V) 1 (.seg k 2) _ hd.1
+    · simp only [pieceOf, List.map_cons, List.map_nil, List.nodup_cons, List.mem_cons,
+        Prod.mk.injEq, List.not_mem_nil, or_false, not_and, not_or, not_false_eq_true,
+        List.nodup_nil, and_true]
+      exact ⟨⟨fun _ => hd2_ne, fun h => by cases h⟩, fun h => by cases h⟩
+  have hpiece_tag : ∀ idx ∈ ([0, 6, 1, 4, 2, 5, 3] : List Nat),
+      ∀ e ∈ pieceOf idx, wirePieceTag cs e.u = idx := by
+    intro idx hidx e he
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hidx
+    rcases hidx with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    · simp only [pieceOf, List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with rfl | rfl <;> rfl
+    · obtain ⟨c, hu, _, hdf, _⟩ := hr_u e he; rw [hu]; simp [wirePieceTag, hdf]
+    · simp only [pieceOf, List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with rfl | rfl <;> rfl
+    · obtain ⟨c, hu, _⟩ := ht_u e he; rw [hu]; rfl
+    · simp only [pieceOf, List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with rfl | rfl <;> rfl
+    · obtain ⟨c, hu, _, hdt, _⟩ := hd_u e he; rw [hu]; simp [wirePieceTag, hdt]
+    · simp only [pieceOf, List.mem_cons, List.not_mem_nil, or_false] at he
+      rcases he with rfl | rfl | rfl <;> rfl
   constructor
-  · have h6 : ((d1.1 ++ b3L).map fun e => (e.u, e.v)).Nodup := by
-      refine hdisj_of_u hd_nd hb3_nd fun e₁ he₁ e₂ he₂ heq => ?_
-      obtain ⟨c, hc, _⟩ := hd_u e₁ he₁
-      rw [hc] at heq
-      simp only [b3L, List.mem_cons, List.not_mem_nil, or_false] at he₂
-      rcases he₂ with rfl | rfl | rfl <;> cases heq
-    have h5 : ((b2L ++ (d1.1 ++ b3L)).map fun e => (e.u, e.v)).Nodup := by
-      refine hdisj_of_u (hu_pair ht2_ne) h6 fun e₁ he₁ e₂ he₂ heq => ?_
-      simp only [b2L, List.mem_cons, List.not_mem_nil, or_false] at he₁
-      have hu1 : e₁.u = .seg k 2 := by rcases he₁ with rfl | rfl <;> rfl
-      rw [hu1] at heq
-      rcases List.mem_append.mp he₂ with h₂ | h₂
-      · obtain ⟨c, hc, _⟩ := hd_u e₂ h₂; rw [hc] at heq; cases heq
-      · simp only [b3L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-        rcases h₂ with rfl | rfl | rfl
-        · exact absurd (SideSlot.seg.inj heq).2 (by decide)
-        · exact absurd (SideSlot.seg.inj heq).2 (by decide)
-        · cases heq
-    have h4 : ((t1.1 ++ (b2L ++ (d1.1 ++ b3L))).map fun e => (e.u, e.v)).Nodup := by
-      refine hdisj_of_u ht_nd h5 fun e₁ he₁ e₂ he₂ heq => ?_
-      obtain ⟨c, hc, _⟩ := ht_u e₁ he₁
-      rw [hc] at heq
-      rcases List.mem_append.mp he₂ with h₂ | h₂
-      · simp only [b2L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-        rcases h₂ with rfl | rfl <;> cases heq
-      · rcases List.mem_append.mp h₂ with h₂ | h₂
-        · obtain ⟨c', hc', _⟩ := hd_u e₂ h₂; rw [hc'] at heq
-          exact absurd (SideSlot.hex.inj heq).2 (by decide)
-        · simp only [b3L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-          rcases h₂ with rfl | rfl | rfl <;> cases heq
-    have h3 : ((b1L ++ (t1.1 ++ (b2L ++ (d1.1 ++ b3L)))).map fun e => (e.u, e.v)).Nodup := by
-      refine hdisj_of_u (hu_pair hr2_ne) h4 fun e₁ he₁ e₂ he₂ heq => ?_
-      simp only [b1L, List.mem_cons, List.not_mem_nil, or_false] at he₁
-      have hu1 : e₁.u = .seg k 1 := by rcases he₁ with rfl | rfl <;> rfl
-      rw [hu1] at heq
-      rcases List.mem_append.mp he₂ with h₂ | h₂
-      · obtain ⟨c, hc, _⟩ := ht_u e₂ h₂; rw [hc] at heq; cases heq
-      · rcases List.mem_append.mp h₂ with h₂ | h₂
-        · simp only [b2L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-          rcases h₂ with rfl | rfl <;> exact absurd (SideSlot.seg.inj heq).2 (by decide)
-        · rcases List.mem_append.mp h₂ with h₂ | h₂
-          · obtain ⟨c, hc, _⟩ := hd_u e₂ h₂; rw [hc] at heq; cases heq
-          · simp only [b3L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-            rcases h₂ with rfl | rfl | rfl
-            · exact absurd (SideSlot.seg.inj heq).2 (by decide)
-            · exact absurd (SideSlot.seg.inj heq).2 (by decide)
-            · cases heq
-    have h2 : ((r1.1 ++ (b1L ++ (t1.1 ++ (b2L ++ (d1.1 ++ b3L))))).map fun e => (e.u, e.v)).Nodup := by
-      refine hdisj_of_u hr_nd h3 fun e₁ he₁ e₂ he₂ heq => ?_
-      obtain ⟨c, hc, _, hd_f, _⟩ := hr_u e₁ he₁
-      rw [hc] at heq
-      rcases List.mem_append.mp he₂ with h₂ | h₂
-      · simp only [b1L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-        rcases h₂ with rfl | rfl <;> cases heq
-      · rcases List.mem_append.mp h₂ with h₂ | h₂
-        · obtain ⟨c', hc', _⟩ := ht_u e₂ h₂; rw [hc'] at heq
-          exact absurd (SideSlot.hex.inj heq).2 (by decide)
-        · rcases List.mem_append.mp h₂ with h₂ | h₂
-          · simp only [b2L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-            rcases h₂ with rfl | rfl <;> cases heq
-          · rcases List.mem_append.mp h₂ with h₂ | h₂
-            · obtain ⟨c', hc', _, hd_t, _⟩ := hd_u e₂ h₂; rw [hc'] at heq
-              have hcc := (SideSlot.hex.inj heq).1
-              rw [hcc, hd_t] at hd_f; cases hd_f
-            · simp only [b3L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-              rcases h₂ with rfl | rfl | rfl <;> cases heq
-    have hb0_nd : (b0L.map fun e => (e.u, e.v)).Nodup := hu_pair (fun h => by cases h)
-    have h1 := hdisj_of_u hb0_nd h2 fun e₁ he₁ e₂ he₂ heq => by
-      simp only [b0L, List.mem_cons, List.not_mem_nil, or_false] at he₁
-      have hu1 : e₁.u = .seg k 0 := by rcases he₁ with rfl | rfl <;> rfl
-      rw [hu1] at heq
-      rcases List.mem_append.mp he₂ with h₂ | h₂
-      · obtain ⟨c, hc, _⟩ := hr_u e₂ h₂; rw [hc] at heq; cases heq
-      · rcases List.mem_append.mp h₂ with h₂ | h₂
-        · simp only [b1L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-          rcases h₂ with rfl | rfl <;> exact absurd (SideSlot.seg.inj heq).2 (by decide)
-        · rcases List.mem_append.mp h₂ with h₂ | h₂
-          · obtain ⟨c, hc, _⟩ := ht_u e₂ h₂; rw [hc] at heq; cases heq
-          · rcases List.mem_append.mp h₂ with h₂ | h₂
-            · simp only [b2L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-              rcases h₂ with rfl | rfl <;> exact absurd (SideSlot.seg.inj heq).2 (by decide)
-            · rcases List.mem_append.mp h₂ with h₂ | h₂
-              · obtain ⟨c, hc, _⟩ := hd_u e₂ h₂; rw [hc] at heq; cases heq
-              · simp only [b3L, List.mem_cons, List.not_mem_nil, or_false] at h₂
-                rcases h₂ with rfl | rfl | rfl
-                · exact absurd (SideSlot.seg.inj heq).2 (by decide)
-                · exact absurd (SideSlot.seg.inj heq).2 (by decide)
-                · cases heq
-    simpa only [b0L, b1L, b2L, b3L, List.append_assoc] using h1
+  · have hflat : (([0, 6, 1, 4, 2, 5, 3] : List Nat).flatMap pieceOf).map (fun e => (e.u, e.v)) =
+        ((pieceOf 0 ++ r1.1 ++ pieceOf 1 ++ t1.1 ++ pieceOf 2 ++ d1.1 ++ pieceOf 3).map
+          fun e => (e.u, e.v)) := by
+      simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]; rfl
+    have hnd := list_nodup_flatMap (by decide : ([0, 6, 1, 4, 2, 5, 3] : List Nat).Nodup)
+      (fun idx hidx => hpiece_nd idx hidx)
+      (fun idx₁ h1 idx₂ h2 p hp1 hp2 => by
+        rcases List.mem_map.mp hp1 with ⟨e₁, he1, rfl⟩
+        rcases List.mem_map.mp hp2 with ⟨e₂, he2, heq⟩
+        have t1 := hpiece_tag idx₁ h1 e₁ he1
+        have t2 := hpiece_tag idx₂ h2 e₂ he2
+        rw [← (Prod.mk.inj heq).1] at t1
+        exact t1.symm.trans t2)
+    rw [← List.map_flatMap, hflat] at hnd
+    exact hnd
   · intro e he
     simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at he
     rcases he with ((((((rfl | rfl) | h_r) | (rfl | rfl)) | h_t) | (rfl | rfl)) | h_d) |
@@ -1465,104 +1422,111 @@ private theorem wireEdgesOfEdge_pairs_nodup {F : Type} [CommRing F] {n : Nat}
     · exact ⟨rfl, rfl⟩
     · obtain ⟨c, hu, hc, _, hv⟩ := hr_u e h_r
       rw [hu]; refine ⟨by simp [wireTag?, hc], ?_⟩
-      rcases hv with hv | ⟨c', hv⟩ <;> rw [hv] <;> simp [edgeSectionTag]
+      rcases hv with hv | ⟨c', hv⟩ <;> rw [hv]
+      · rfl
+      · dsimp only [edgeSectionTag]; decide
     · refine ⟨rfl, ?_⟩
       rcases chainCrossings_end_mem (F := F) (n := n) 1 (.seg k 0) (riserCrossIdxs A cs k) with
-        h | ⟨_, _, h⟩ <;> rw [h] <;> simp [edgeSectionTag]
+        h | ⟨_, _, h⟩ <;> rw [h] <;> dsimp only [edgeSectionTag]
     · exact ⟨rfl, rfl⟩
     · obtain ⟨c, hu, hc, hv⟩ := ht_u e h_t
       rw [hu]; refine ⟨by simp [wireTag?, hc], ?_⟩
-      rcases hv with hv | ⟨c', hv⟩ <;> rw [hv] <;> simp [edgeSectionTag]
+      rcases hv with hv | ⟨c', hv⟩ <;> rw [hv]
+      · rfl
+      · dsimp only [edgeSectionTag]; decide
     · refine ⟨rfl, ?_⟩
       rcases chainCrossings_end_mem (F := F) (n := n) 0 (.seg k 1) (trackCrossIdxs A cs k) with
-        h | ⟨_, _, h⟩ <;> rw [h] <;> simp [edgeSectionTag]
+        h | ⟨_, _, h⟩ <;> rw [h] <;> dsimp only [edgeSectionTag]
     · exact ⟨rfl, rfl⟩
     · obtain ⟨c, hu, hc, _, hv⟩ := hd_u e h_d
       rw [hu]; refine ⟨by simp [wireTag?, hc], ?_⟩
-      rcases hv with hv | ⟨c', hv⟩ <;> rw [hv] <;> simp [edgeSectionTag]
+      rcases hv with hv | ⟨c', hv⟩ <;> rw [hv]
+      · rfl
+      · dsimp only [edgeSectionTag]; decide
     · refine ⟨rfl, ?_⟩
       rcases chainCrossings_end_mem (F := F) (n := n) 1 (.seg k 2) (dropCrossIdxs A cs k) with
-        h | ⟨_, _, h⟩ <;> rw [h] <;> simp [edgeSectionTag]
+        h | ⟨_, _, h⟩ <;> rw [h] <;> dsimp only [edgeSectionTag]
     · exact ⟨rfl, rfl⟩
     · exact ⟨rfl, rfl⟩
+
+private theorem hexCellEdges_u {F : Type} [CommRing F] {n V E C : Nat} (c : Fin C)
+    (e : RawBipEdge F n V E C) (he : e ∈ hexCellEdges c) :
+    ∃ p : Fin 3, e.u = .hex c p := by
+  simp only [hexCellEdges, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨1, rfl⟩
+  · exact ⟨2, rfl⟩
+  · exact ⟨0, rfl⟩
+  · exact ⟨2, rfl⟩
+  · exact ⟨0, rfl⟩
+  · exact ⟨1, rfl⟩
+  · exact ⟨2, rfl⟩
+
+private theorem hexCellEdges_tag {F : Type} [CommRing F] {n V E C : Nat} (c : Fin C)
+    (e : RawBipEdge F n V E C) (he : e ∈ hexCellEdges c) :
+    edgeSectionTag (e.u, e.v) = 2 := by
+  simp only [hexCellEdges, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
 
 /-- Every crossing-resolved ABP graph `abpBipEdges A cs` is bipartite-simple (`BipEdgesSimple`). -/
 theorem abpBipEdges_simple {F : Type} [CommRing F] {n : Nat} (A : NormABP F n)
     (cs : List (CrossDesc A.edges.length)) :
     BipEdgesSimple (abpBipEdges A cs) := by
   have hraw : ((abpRawEdges A cs).map fun e => (e.u, e.v)).Nodup := by
-    dsimp only [abpRawEdges]
-    have hv_nd : (((List.finRange A.V).filterMap fun v =>
-        if 1 ≤ v.val ∧ v.val ≤ A.V - 2 then
-          some (⟨.v v, .v v, -1, Or.inr rfl, .const 1⟩ :
-            RawBipEdge F n A.V A.edges.length cs.length)
-        else none).map fun e => (e.u, e.v)).Nodup := by
+    let vloops : List (RawBipEdge F n A.V A.edges.length cs.length) :=
+      (List.finRange A.V).filterMap fun v =>
+        if 1 ≤ v.val ∧ v.val ≤ A.V - 2 then some ⟨.v v, .v v, -1, Or.inr rfl, .const 1⟩
+        else none
+    let backEdges : List (RawBipEdge F n A.V A.edges.length cs.length) :=
+      [⟨.back, .v ⟨A.V - 1, by have := A.hV; omega⟩,
+          if A.V % 2 = 0 then 1 else -1, by split_ifs <;> simp, .const 1⟩,
+       ⟨.back, .back, 1, Or.inl rfl, .const 1⟩,
+       ⟨.v ⟨0, by have := A.hV; omega⟩, .back, 1, Or.inl rfl, .const 1⟩]
+    let hexEdges : List (RawBipEdge F n A.V A.edges.length cs.length) :=
+      (List.finRange cs.length).flatMap
+        (hexCellEdges (F := F) (n := n) (V := A.V) (E := A.edges.length))
+    let wireEdges : List (RawBipEdge F n A.V A.edges.length cs.length) :=
+      (List.finRange A.edges.length).flatMap (wireEdgesOfEdge A cs)
+    let secOf : Nat → List (RawBipEdge F n A.V A.edges.length cs.length)
+      | 0 => vloops
+      | 1 => backEdges
+      | 2 => hexEdges
+      | _ => wireEdges
+    have hflat : abpRawEdges A cs = [0, 1, 2, 3].flatMap secOf := by
+      dsimp only [abpRawEdges, vloops, backEdges, hexEdges, wireEdges, secOf]
+      simp only [List.flatMap_cons, List.flatMap_nil, List.append_nil, List.append_assoc]; rfl
+    have hv_nd : (vloops.map fun e => (e.u, e.v)).Nodup := by
       have hfm := list_nodup_filterMap_of_inj (f := fun v : Fin A.V =>
         if 1 ≤ v.val ∧ v.val ≤ A.V - 2 then
           some (⟨.v v, .v v, -1, Or.inr rfl, .const 1⟩ :
             RawBipEdge F n A.V A.edges.length cs.length)
         else none) (fun a₁ a₂ b h1 h2 => by
           split_ifs at h1 h2
-          have heq := Option.some.inj (h1.trans h2.symm)
-          injection heq with hu
-          exact SideSlot.v.inj hu) (List.nodup_finRange A.V)
-      have hinj : ∀ e₁ ∈ ((List.finRange A.V).filterMap fun v =>
-            if 1 ≤ v.val ∧ v.val ≤ A.V - 2 then
-              some (⟨.v v, .v v, -1, Or.inr rfl, .const 1⟩ :
-                RawBipEdge F n A.V A.edges.length cs.length)
-            else none),
-          ∀ e₂ ∈ ((List.finRange A.V).filterMap fun v =>
-            if 1 ≤ v.val ∧ v.val ≤ A.V - 2 then
-              some (⟨.v v, .v v, -1, Or.inr rfl, .const 1⟩ :
-                RawBipEdge F n A.V A.edges.length cs.length)
-            else none),
-          (e₁.u, e₁.v) = (e₂.u, e₂.v) → e₁ = e₂ := by
-        intro e₁ he1 e₂ he2 heq
+          exact SideSlot.v.inj (by injection Option.some.inj (h1.trans h2.symm)))
+        (List.nodup_finRange A.V)
+      exact List.Nodup.map_on (fun e₁ he1 e₂ he2 heq => by
         rcases List.mem_filterMap.mp he1 with ⟨v₁, _, hv1⟩
         rcases List.mem_filterMap.mp he2 with ⟨v₂, _, hv2⟩
         split_ifs at hv1 hv2
         have h1 := Option.some.inj hv1; have h2 := Option.some.inj hv2
         subst h1; subst h2
-        have : v₁ = v₂ := SideSlot.v.inj (Prod.mk.inj heq).1
-        subst this; rfl
-      exact List.Nodup.map_on hinj hfm
-    have hbk_nd : List.Nodup (([⟨.back, .v ⟨A.V - 1, by have := A.hV; omega⟩,
-          if A.V % 2 = 0 then 1 else -1, by split_ifs <;> simp, .const 1⟩,
-        ⟨.back, .back, 1, Or.inl rfl, .const 1⟩,
-        ⟨.v ⟨0, by have := A.hV; omega⟩, .back, 1, Or.inl rfl, .const 1⟩] :
-        List (RawBipEdge F n A.V A.edges.length cs.length)).map fun e => (e.u, e.v)) := by
-      rw [List.map_cons, List.map_cons, List.map_cons, List.map_nil,
-        List.nodup_cons, List.nodup_cons, List.nodup_cons]
-      refine ⟨fun h => ?_, fun h => ?_, ?_, List.nodup_nil⟩
-      · simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at h
-        rcases h with ⟨_, h⟩ | ⟨h, _⟩ <;> cases h
-      · simp only [List.mem_cons, List.not_mem_nil, or_false, Prod.mk.injEq] at h
-        cases h.1
-      · simp only [List.not_mem_nil, not_false_eq_true]
-    have hhex_nd : (((List.finRange cs.length).flatMap fun c =>
-        ([⟨.hex c 1, .hex c 0, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 2, .hex c 0, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 0, .hex c 1, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 2, .hex c 1, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 0, .hex c 2, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 1, .hex c 2, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 2, .hex c 2, -1, Or.inr rfl, .const (-1)⟩] :
-            List (RawBipEdge F n A.V A.edges.length cs.length))).map
-          fun e => (e.u, e.v)).Nodup := by
+        exact (SideSlot.v.inj (Prod.mk.inj heq).1) ▸ rfl) hfm
+    have hhex_nd : (hexEdges.map fun e => (e.u, e.v)).Nodup := by
       rw [List.map_flatMap]
-      refine list_nodup_flatMap (List.nodup_finRange cs.length) (fun c _ => ?_) (fun c₁ _ c₂ _ p hx1 hx2 => by
-        rcases List.mem_map.mp hx1 with ⟨e₁, he1, rfl⟩
-        rcases List.mem_map.mp hx2 with ⟨e₂, he2, heq⟩
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at he1 he2
-        rcases he1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-        rcases he2 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-        exact (SideSlot.hex.inj (Prod.mk.inj heq).1).1.symm)
-      simp only [List.map_cons, List.map_nil, List.nodup_cons, List.mem_cons,
+      refine list_nodup_flatMap (List.nodup_finRange cs.length) (fun c _ => ?_)
+        (fun c₁ _ c₂ _ p hx1 hx2 => by
+          rcases List.mem_map.mp hx1 with ⟨e₁, he1, rfl⟩
+          rcases List.mem_map.mp hx2 with ⟨e₂, he2, heq⟩
+          obtain ⟨_, hu1⟩ := hexCellEdges_u c₁ e₁ he1
+          obtain ⟨_, hu2⟩ := hexCellEdges_u c₂ e₂ he2
+          have hu := (Prod.mk.inj heq).1
+          rw [hu1, hu2] at hu
+          exact (SideSlot.hex.inj hu).1.symm)
+      simp only [hexCellEdges, List.map_cons, List.map_nil, List.nodup_cons, List.mem_cons,
         Prod.mk.injEq, SideSlot.hex.injEq, List.not_mem_nil, or_false, not_and, not_or,
         List.nodup_nil, and_true]
       repeat' (constructor <;> try decide)
-    have hwire_nd : (((List.finRange A.edges.length).flatMap (wireEdgesOfEdge A cs)).map
-        fun e => (e.u, e.v)).Nodup := by
+    have hwire_nd : (wireEdges.map fun e => (e.u, e.v)).Nodup := by
       rw [List.map_flatMap]
       refine list_nodup_flatMap (List.nodup_finRange A.edges.length)
         (fun k _ => (wireEdgesOfEdge_pairs_nodup A cs k).1) fun k₁ _ k₂ _ p hp1 hp2 => by
@@ -1572,64 +1536,35 @@ theorem abpBipEdges_simple {F : Type} [CommRing F] {n : Nat} (A : NormABP F n)
           have h2 := (wireEdgesOfEdge_pairs_nodup A cs k₂).2 e₂ he2 |>.1
           rw [heq] at h2
           exact Option.some.inj (h1.symm.trans h2)
-    have htag0 : ∀ e ∈ ((List.finRange A.V).filterMap fun v =>
-        if 1 ≤ v.val ∧ v.val ≤ A.V - 2 then
-          some (⟨.v v, .v v, -1, Or.inr rfl, .const 1⟩ :
-            RawBipEdge F n A.V A.edges.length cs.length)
-        else none), edgeSectionTag (e.u, e.v) = 0 := by
-      intro e he; rcases List.mem_filterMap.mp he with ⟨v, _, hv⟩
-      split_ifs at hv; cases Option.some.inj hv; rfl
-    have htag1 : ∀ e ∈ ([⟨.back, .v ⟨A.V - 1, by have := A.hV; omega⟩,
-          if A.V % 2 = 0 then 1 else -1, by split_ifs <;> simp, .const 1⟩,
-        ⟨.back, .back, 1, Or.inl rfl, .const 1⟩,
-        ⟨.v ⟨0, by have := A.hV; omega⟩, .back, 1, Or.inl rfl, .const 1⟩] :
-        List (RawBipEdge F n A.V A.edges.length cs.length)), edgeSectionTag (e.u, e.v) = 1 := by
-      intro e he; simp only [List.mem_cons, List.not_mem_nil, or_false] at he
-      rcases he with rfl | rfl | rfl <;> rfl
-    have htag2 : ∀ e ∈ ((List.finRange cs.length).flatMap fun c =>
-        ([⟨.hex c 1, .hex c 0, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 2, .hex c 0, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 0, .hex c 1, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 2, .hex c 1, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 0, .hex c 2, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 1, .hex c 2, 1, Or.inl rfl, .const 1⟩,
-          ⟨.hex c 2, .hex c 2, -1, Or.inr rfl, .const (-1)⟩] :
-            List (RawBipEdge F n A.V A.edges.length cs.length))),
-        edgeSectionTag (e.u, e.v) = 2 := by
-      intro e he
-      rcases List.mem_flatMap.mp he with ⟨c, _, hc⟩
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-      rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
-    have htag3 : ∀ e ∈ ((List.finRange A.edges.length).flatMap (wireEdgesOfEdge A cs)),
-        edgeSectionTag (e.u, e.v) = 3 := by
-      intro e he
-      rcases List.mem_flatMap.mp he with ⟨k, _, hk⟩
-      exact (wireEdgesOfEdge_pairs_nodup A cs k).2 e hk |>.2
-    have hsec : ∀ {l₁ l₂ : List (RawBipEdge F n A.V A.edges.length cs.length)},
-        (l₁.map fun e => (e.u, e.v)).Nodup → (l₂.map fun e => (e.u, e.v)).Nodup →
-        (∀ e₁ ∈ l₁, ∀ e₂ ∈ l₂, edgeSectionTag (e₁.u, e₁.v) ≠ edgeSectionTag (e₂.u, e₂.v)) →
-        ((l₁ ++ l₂).map fun e => (e.u, e.v)).Nodup := by
-      intro l₁ l₂ h1 h2 hne
-      rw [List.map_append]
-      refine list_nodup_disjoint_of_append h1 h2 fun p hp1 hp2 => ?_
-      rcases List.mem_map.mp hp1 with ⟨e₁, he1, rfl⟩
-      rcases List.mem_map.mp hp2 with ⟨e₂, he2, heq⟩
-      have ha := hne e₁ he1 e₂ he2
-      rw [heq] at ha; exact ha rfl
-    have h01 := hsec hv_nd hbk_nd fun e₁ h1 e₂ h2 => by
-      rw [htag0 e₁ h1, htag1 e₂ h2]; decide
-    have h012 := hsec h01 hhex_nd fun e₁ h1 e₂ h2 => by
-      rw [htag2 e₂ h2]
-      rcases List.mem_append.mp h1 with h0 | h1'
-      · rw [htag0 e₁ h0]; decide
-      · rw [htag1 e₁ h1']; decide
-    exact hsec h012 hwire_nd fun e₁ h1 e₂ h2 => by
-      rw [htag3 e₂ h2]
-      rcases List.mem_append.mp h1 with h01' | h2'
-      · rcases List.mem_append.mp h01' with h0 | h1'
-        · rw [htag0 e₁ h0]; decide
-        · rw [htag1 e₁ h1']; decide
-      · rw [htag2 e₁ h2']; decide
+    have hsec_nd : ∀ idx ∈ [0, 1, 2, 3], ((secOf idx).map fun e => (e.u, e.v)).Nodup := by
+      intro idx hidx
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hidx
+      rcases hidx with rfl | rfl | rfl | rfl
+      · exact hv_nd
+      · simp [secOf, backEdges]
+      · exact hhex_nd
+      · exact hwire_nd
+    have hsec_tag : ∀ idx ∈ [0, 1, 2, 3], ∀ e ∈ secOf idx, edgeSectionTag (e.u, e.v) = idx := by
+      intro idx hidx e he
+      simp only [List.mem_cons, List.not_mem_nil, or_false] at hidx
+      rcases hidx with rfl | rfl | rfl | rfl
+      · rcases List.mem_filterMap.mp he with ⟨v, _, hv⟩
+        split_ifs at hv; cases Option.some.inj hv; rfl
+      · simp only [secOf, backEdges, List.mem_cons, List.not_mem_nil, or_false] at he
+        rcases he with rfl | rfl | rfl <;> rfl
+      · rcases List.mem_flatMap.mp he with ⟨c, _, hc⟩
+        exact hexCellEdges_tag c e hc
+      · rcases List.mem_flatMap.mp he with ⟨k, _, hk⟩
+        exact (wireEdgesOfEdge_pairs_nodup A cs k).2 e hk |>.2
+    have hnd := list_nodup_flatMap (by decide : ([0, 1, 2, 3] : List Nat).Nodup)
+      (fun idx hi => hsec_nd idx hi) fun i₁ hi1 i₂ hi2 p hp1 hp2 => by
+        rcases List.mem_map.mp hp1 with ⟨e₁, he1, rfl⟩
+        rcases List.mem_map.mp hp2 with ⟨e₂, he2, heq⟩
+        have ht1 := hsec_tag i₁ hi1 e₁ he1
+        have ht2 := hsec_tag i₂ hi2 e₂ he2
+        rw [heq] at ht2; exact ht1.symm.trans ht2
+    rw [← List.map_flatMap, ← hflat] at hnd
+    exact hnd
   dsimp only [BipEdgesSimple]
   have heq : (abpBipEdges A cs).map (fun e => (e.u, e.v)) =
       ((abpRawEdges A cs).map fun e => (e.u, e.v)).map
@@ -1648,61 +1583,55 @@ theorem abpBipEdges_simple {F : Type} [CommRing F] {n : Nat} (A : NormABP F n)
 def shiftPt (dx dy : Int) (p : GridPoint) : GridPoint :=
   ⟨dx + p.x, dy + p.y⟩
 
+private theorem int_add_le_iff (d a b : Int) : d + a ≤ d + b ↔ a ≤ b :=
+  ⟨Int.le_of_add_le_add_left, fun h => Int.add_le_add_left h d⟩
+
+private theorem min_add_left (d a b : Int) : min (d + a) (d + b) = d + min a b := by
+  change (if d + a ≤ d + b then d + a else d + b) = d + (if a ≤ b then a else b)
+  rcases Decidable.em (a ≤ b) with h | h
+  · have h' := Int.add_le_add_left h d; simp only [h, h', ↓reduceIte]
+  · have h' : ¬(d + a ≤ d + b) := fun hd => h (Int.le_of_add_le_add_left hd)
+    simp only [h, h', ↓reduceIte]
+
+private theorem max_add_left (d a b : Int) : max (d + a) (d + b) = d + max a b := by
+  change (if d + a ≤ d + b then d + b else d + a) = d + (if a ≤ b then b else a)
+  rcases Decidable.em (a ≤ b) with h | h
+  · have h' := Int.add_le_add_left h d; simp only [h, h', ↓reduceIte]
+  · have h' : ¬(d + a ≤ d + b) := fun hd => h (Int.le_of_add_le_add_left hd)
+    simp only [h, h', ↓reduceIte]
+
 /-- Translation invariance of `orient2` under integer grid shifts `(dx, dy)`. -/
 theorem orient2_shift (dx dy : Int) (a b c : GridPoint) :
     orient2 (shiftPt dx dy a) (shiftPt dx dy b) (shiftPt dx dy c) = orient2 a b c := by
   dsimp only [shiftPt, orient2]
-  have h1 : dx + b.x - (dx + a.x) = b.x - a.x := by omega
-  have h2 : dy + c.y - (dy + a.y) = c.y - a.y := by omega
-  have h3 : dy + b.y - (dy + a.y) = b.y - a.y := by omega
-  have h4 : dx + c.x - (dx + a.x) = c.x - a.x := by omega
-  rw [h1, h2, h3, h4]
+  rw [add_sub_add_left_eq_sub, add_sub_add_left_eq_sub,
+    add_sub_add_left_eq_sub, add_sub_add_left_eq_sub]
 
 /-- Translation invariance of `onClosedSeg` under integer grid shifts. -/
 theorem onClosedSeg_shift (dx dy : Int) (a b c : GridPoint) :
     onClosedSeg (shiftPt dx dy a) (shiftPt dx dy b) (shiftPt dx dy c) = onClosedSeg a b c := by
   dsimp only [onClosedSeg]
-  rw [decide_eq_decide, orient2_shift]
+  rw [orient2_shift]
   dsimp only [shiftPt]
-  constructor
-  · rintro ⟨ho, hx1, hx2, hy1, hy2⟩
-    exact ⟨ho, by omega, by omega, by omega, by omega⟩
-  · rintro ⟨ho, hx1, hx2, hy1, hy2⟩
-    exact ⟨ho, by omega, by omega, by omega, by omega⟩
+  simp only [min_add_left, max_add_left, int_add_le_iff]
 
 /-- Translation invariance of `segsOverlapAtShared` under shifts. -/
 theorem segsOverlapAtShared_shift (dx dy : Int) (s a b : GridPoint) :
     segsOverlapAtShared (shiftPt dx dy s) (shiftPt dx dy a) (shiftPt dx dy b) =
       segsOverlapAtShared s a b := by
   dsimp only [segsOverlapAtShared]
-  rw [decide_eq_decide, orient2_shift]
+  rw [orient2_shift]
   dsimp only [shiftPt]
-  have h1 : dx + a.x - (dx + s.x) = a.x - s.x := by omega
-  have h2 : dx + b.x - (dx + s.x) = b.x - s.x := by omega
-  have h3 : dy + a.y - (dy + s.y) = a.y - s.y := by omega
-  have h4 : dy + b.y - (dy + s.y) = b.y - s.y := by omega
-  rw [h1, h2, h3, h4]
+  simp only [add_sub_add_left_eq_sub]
 
 /-- Translation invariance of `disjointSegsIntersect` under shifts. -/
 theorem disjointSegsIntersect_shift (dx dy : Int) (p₁ q₁ p₂ q₂ : GridPoint) :
     disjointSegsIntersect (shiftPt dx dy p₁) (shiftPt dx dy q₁)
       (shiftPt dx dy p₂) (shiftPt dx dy q₂) = disjointSegsIntersect p₁ q₁ p₂ q₂ := by
   dsimp only [disjointSegsIntersect]
-  have hbox : decide (min (shiftPt dx dy p₁).x (shiftPt dx dy q₁).x ≤
-        max (shiftPt dx dy p₂).x (shiftPt dx dy q₂).x ∧
-      min (shiftPt dx dy p₂).x (shiftPt dx dy q₂).x ≤
-        max (shiftPt dx dy p₁).x (shiftPt dx dy q₁).x ∧
-      min (shiftPt dx dy p₁).y (shiftPt dx dy q₁).y ≤
-        max (shiftPt dx dy p₂).y (shiftPt dx dy q₂).y ∧
-      min (shiftPt dx dy p₂).y (shiftPt dx dy q₂).y ≤
-        max (shiftPt dx dy p₁).y (shiftPt dx dy q₁).y) =
-      decide (min p₁.x q₁.x ≤ max p₂.x q₂.x ∧ min p₂.x q₂.x ≤ max p₁.x q₁.x ∧
-      min p₁.y q₁.y ≤ max p₂.y q₂.y ∧ min p₂.y q₂.y ≤ max p₁.y q₁.y) := by
-    rw [decide_eq_decide]; dsimp only [shiftPt]; omega
-  rw [hbox]
-  split_ifs
-  · rfl
-  · simp only [orient2_shift, onClosedSeg_shift]
+  simp only [orient2_shift, onClosedSeg_shift]
+  dsimp only [shiftPt]
+  simp only [min_add_left, max_add_left, int_add_le_iff]
 
 /-- Six-vertex hexagonal crossover gadget bipartite graph. -/
 def hexGadgetGraph : GJSGraph 6 :=
@@ -1747,53 +1676,32 @@ theorem hexGadget_internal_no_hit (d : Bool) :
     (∀ u₁ v₁ w : Fin 6,
       hexGadgetGraph.adj u₁ v₁ = true → u₁.val < v₁.val → w ≠ u₁ → w ≠ v₁ →
       onClosedSeg (hexGadgetPos d u₁) (hexGadgetPos d v₁) (hexGadgetPos d w) = false) := by
-  cases d
-  · have hv := validDrawing_of_drawingValidBool _ _ hexGadget_valid_false
-    refine ⟨fun u₁ v₁ u₂ v₂ ha1 ha2 h1 h2 hne => ?_, fun u₁ v₁ w ha1 h1 hw1 hw2 => ?_⟩
-    · have hnd := PNP.GraphKColoringCNFCore.nodup_orderedEdges hexGadgetGraph
-      have hc := hv.2
-      dsimp only [crossingCount] at hc
-      rw [List.length_eq_zero_iff, List.filter_eq_nil_iff] at hc
-      have hm1 := (PNP.GraphKColoringCNFCore.mem_orderedEdges_iff hexGadgetGraph u₁ v₁).mpr ⟨h1, ha1⟩
-      have hm2 := (PNP.GraphKColoringCNFCore.mem_orderedEdges_iff hexGadgetGraph u₂ v₂).mpr ⟨h2, ha2⟩
-      have hsym : ∀ p₁ p₂ : Fin 6 × Fin 6, p₁.1 ≠ p₁.2 → p₂.1 ≠ p₂.2 →
-          edgesIntersect (hexGadgetPos false) p₁ p₂ =
-            edgesIntersect (hexGadgetPos false) p₂ p₁ := by
-        decide
-      rcases list_unorderedPair_mem hnd hm1 hm2 hne with h | h
-      · cases hb : edgesIntersect (hexGadgetPos false) (u₁, v₁) (u₂, v₂)
-        · rfl
-        · exact absurd hb (hc _ h)
-      · rw [hsym _ _ (Fin.ne_of_lt h1) (Fin.ne_of_lt h2)]
-        cases hb : edgesIntersect (hexGadgetPos false) (u₂, v₂) (u₁, v₁)
-        · rfl
-        · exact absurd hb (hc _ h)
-    · exact hv.1.2 (u₁, v₁)
-        ((PNP.GraphKColoringCNFCore.mem_orderedEdges_iff hexGadgetGraph u₁ v₁).mpr ⟨h1, ha1⟩)
-        w hw1 hw2
-  · have hv := validDrawing_of_drawingValidBool _ _ hexGadget_valid_true
-    refine ⟨fun u₁ v₁ u₂ v₂ ha1 ha2 h1 h2 hne => ?_, fun u₁ v₁ w ha1 h1 hw1 hw2 => ?_⟩
-    · have hnd := PNP.GraphKColoringCNFCore.nodup_orderedEdges hexGadgetGraph
-      have hc := hv.2
-      dsimp only [crossingCount] at hc
-      rw [List.length_eq_zero_iff, List.filter_eq_nil_iff] at hc
-      have hm1 := (PNP.GraphKColoringCNFCore.mem_orderedEdges_iff hexGadgetGraph u₁ v₁).mpr ⟨h1, ha1⟩
-      have hm2 := (PNP.GraphKColoringCNFCore.mem_orderedEdges_iff hexGadgetGraph u₂ v₂).mpr ⟨h2, ha2⟩
-      have hsym : ∀ p₁ p₂ : Fin 6 × Fin 6, p₁.1 ≠ p₁.2 → p₂.1 ≠ p₂.2 →
-          edgesIntersect (hexGadgetPos true) p₁ p₂ =
-            edgesIntersect (hexGadgetPos true) p₂ p₁ := by
-        decide
-      rcases list_unorderedPair_mem hnd hm1 hm2 hne with h | h
-      · cases hb : edgesIntersect (hexGadgetPos true) (u₁, v₁) (u₂, v₂)
-        · rfl
-        · exact absurd hb (hc _ h)
-      · rw [hsym _ _ (Fin.ne_of_lt h1) (Fin.ne_of_lt h2)]
-        cases hb : edgesIntersect (hexGadgetPos true) (u₂, v₂) (u₁, v₁)
-        · rfl
-        · exact absurd hb (hc _ h)
-    · exact hv.1.2 (u₁, v₁)
-        ((PNP.GraphKColoringCNFCore.mem_orderedEdges_iff hexGadgetGraph u₁ v₁).mpr ⟨h1, ha1⟩)
-        w hw1 hw2
+  have hv := validDrawing_of_drawingValidBool _ _ (by
+    cases d
+    · exact hexGadget_valid_false
+    · exact hexGadget_valid_true)
+  refine ⟨fun u₁ v₁ u₂ v₂ ha1 ha2 h1 h2 hne => ?_, fun u₁ v₁ w ha1 h1 hw1 hw2 => ?_⟩
+  · have hnd := PNP.GraphKColoringCNFCore.nodup_orderedEdges hexGadgetGraph
+    have hc := hv.2
+    dsimp only [crossingCount] at hc
+    rw [List.length_eq_zero_iff, List.filter_eq_nil_iff] at hc
+    have hm1 := (PNP.GraphKColoringCNFCore.mem_orderedEdges_iff hexGadgetGraph u₁ v₁).mpr ⟨h1, ha1⟩
+    have hm2 := (PNP.GraphKColoringCNFCore.mem_orderedEdges_iff hexGadgetGraph u₂ v₂).mpr ⟨h2, ha2⟩
+    have hsym : ∀ p₁ p₂ : Fin 6 × Fin 6, p₁.1 ≠ p₁.2 → p₂.1 ≠ p₂.2 →
+        edgesIntersect (hexGadgetPos d) p₁ p₂ =
+          edgesIntersect (hexGadgetPos d) p₂ p₁ := by
+      cases d <;> decide
+    rcases list_unorderedPair_mem hnd hm1 hm2 hne with h | h
+    · cases hb : edgesIntersect (hexGadgetPos d) (u₁, v₁) (u₂, v₂)
+      · rfl
+      · exact absurd hb (hc _ h)
+    · rw [hsym _ _ (Fin.ne_of_lt h1) (Fin.ne_of_lt h2)]
+      cases hb : edgesIntersect (hexGadgetPos d) (u₂, v₂) (u₁, v₁)
+      · rfl
+      · exact absurd hb (hc _ h)
+  · exact hv.1.2 (u₁, v₁)
+      ((PNP.GraphKColoringCNFCore.mem_orderedEdges_iff hexGadgetGraph u₁ v₁).mpr ⟨h1, ha1⟩)
+      w hw1 hw2
 
 /-- Characterization of `cr ∈ normCrossings A` via strict x-order. -/
 theorem mem_normCrossings_iff {F : Type} {n : Nat} (A : NormABP F n)
@@ -2002,7 +1910,10 @@ theorem disjointSegsIntersect_of_x_disjoint (p₁ q₁ p₂ q₂ : GridPoint)
   dsimp only [disjointSegsIntersect]
   have hf : decide (min p₁.x q₁.x ≤ max p₂.x q₂.x ∧ min p₂.x q₂.x ≤ max p₁.x q₁.x ∧
       min p₁.y q₁.y ≤ max p₂.y q₂.y ∧ min p₂.y q₂.y ≤ max p₁.y q₁.y) = false := by
-    rw [decide_eq_false_iff_not]; omega
+    rw [decide_eq_false_iff_not]
+    rcases hx with h | h
+    · exact fun hm => not_le_of_gt h hm.2.1
+    · exact fun hm => not_le_of_gt h hm.1
   rw [hf]; rfl
 
 /-- Y-interval separation implies `disjointSegsIntersect = false`. -/
@@ -2012,18 +1923,27 @@ theorem disjointSegsIntersect_of_y_disjoint (p₁ q₁ p₂ q₂ : GridPoint)
   dsimp only [disjointSegsIntersect]
   have hf : decide (min p₁.x q₁.x ≤ max p₂.x q₂.x ∧ min p₂.x q₂.x ≤ max p₁.x q₁.x ∧
       min p₁.y q₁.y ≤ max p₂.y q₂.y ∧ min p₂.y q₂.y ≤ max p₁.y q₁.y) = false := by
-    rw [decide_eq_false_iff_not]; omega
+    rw [decide_eq_false_iff_not]
+    rcases hy with h | h
+    · exact fun hm => not_le_of_gt h hm.2.2.2
+    · exact fun hm => not_le_of_gt h hm.2.2.1
   rw [hf]; rfl
 
 /-- X-out-of-bounds implies `onClosedSeg = false`. -/
 theorem onClosedSeg_of_x_out (a b c : GridPoint)
     (hx : c.x < min a.x b.x ∨ max a.x b.x < c.x) : onClosedSeg a b c = false := by
-  dsimp only [onClosedSeg]; rw [decide_eq_false_iff_not]; omega
+  dsimp only [onClosedSeg]; rw [decide_eq_false_iff_not]
+  rcases hx with h | h
+  · exact fun hm => not_le_of_gt h hm.2.1
+  · exact fun hm => not_le_of_gt h hm.2.2.1
 
 /-- Y-out-of-bounds implies `onClosedSeg = false`. -/
 theorem onClosedSeg_of_y_out (a b c : GridPoint)
     (hy : c.y < min a.y b.y ∨ max a.y b.y < c.y) : onClosedSeg a b c = false := by
-  dsimp only [onClosedSeg]; rw [decide_eq_false_iff_not]; omega
+  dsimp only [onClosedSeg]; rw [decide_eq_false_iff_not]
+  rcases hy with h | h
+  · exact fun hm => not_le_of_gt h hm.2.2.2.1
+  · exact fun hm => not_le_of_gt h hm.2.2.2.2
 
 /-- Non-collinearity (`orient2 ≠ 0`) implies `onClosedSeg = false`. -/
 theorem onClosedSeg_of_orient_ne (a b c : GridPoint)
@@ -2099,7 +2019,10 @@ theorem fanOut_seg0Self_no_hit (ux xp1 xp2 : Int) (hux : ux < xp1) (hne : xp1 �
               orient2 ⟨xp1, 10⟩ ⟨ux, 0⟩ ⟨xp2, 12⟩ < 0) ∨
             (orient2 ⟨xp1, 10⟩ ⟨ux, 0⟩ ⟨xp2, 10⟩ < 0 ∧
               orient2 ⟨xp1, 10⟩ ⟨ux, 0⟩ ⟨xp2, 12⟩ > 0))) = false := by
-          rw [decide_eq_false_iff_not]; omega
+          rw [decide_eq_false_iff_not]
+          rintro ⟨_, (⟨h, _⟩ | ⟨_, h⟩)⟩
+          · exact not_lt_of_gt hd3 h
+          · exact not_lt_of_gt hd4 h
         have ho1 : onClosedSeg ⟨xp2, 10⟩ ⟨xp2, 12⟩ ⟨xp1, 10⟩ = false :=
           onClosedSeg_of_x_out _ _ _ (Or.inr (by simp; omega))
         have ho2 : onClosedSeg ⟨xp2, 10⟩ ⟨xp2, 12⟩ ⟨ux, 0⟩ = false :=
@@ -2134,7 +2057,10 @@ theorem fanIn_seg3Self_no_hit (vx xq1 xq2 : Int) (hxv : xq1 < vx) (hne : xq1 ≠
               orient2 ⟨vx, 0⟩ ⟨xq1, 10⟩ ⟨xq2, 10⟩ < 0) ∨
             (orient2 ⟨vx, 0⟩ ⟨xq1, 10⟩ ⟨xq2, 12⟩ < 0 ∧
               orient2 ⟨vx, 0⟩ ⟨xq1, 10⟩ ⟨xq2, 10⟩ > 0))) = false := by
-          rw [decide_eq_false_iff_not]; omega
+          rw [decide_eq_false_iff_not]
+          rintro ⟨_, (⟨h, _⟩ | ⟨_, h⟩)⟩
+          · exact not_lt_of_gt hd3 h
+          · exact not_lt_of_gt hd4 h
         have ho1 : onClosedSeg ⟨xq2, 12⟩ ⟨xq2, 10⟩ ⟨vx, 0⟩ = false :=
           onClosedSeg_of_y_out _ _ _ (Or.inl (by simp))
         have ho2 : onClosedSeg ⟨xq2, 12⟩ ⟨xq2, 10⟩ ⟨xq1, 10⟩ = false :=
@@ -2241,6 +2167,109 @@ private theorem crossDesc_inj_of_k_drop_i {E : Nat} {cs : List (CrossDesc E)} (h
   dsimp only at hi hk hd
   subst hi; subst hk; subst hd; rfl
 
+private theorem slotPos_hex1_x {F : Type} {n : Nat} (A : NormABP F n)
+    (cs : List (CrossDesc A.edges.length)) (isW : Bool) (c : Fin cs.length) :
+    (slotPos A cs isW (.hex c 1)).x = portX A cs[c.val].isDrop cs[c.val].k := by
+  rw [slotPos_hex_eq_add, crossX_eq_portX]; cases isW <;> rfl
+
+private theorem slotPos_hex1_y_of {F : Type} {n : Nat} (A : NormABP F n)
+    (cs : List (CrossDesc A.edges.length)) (isW d : Bool) (c : Fin cs.length)
+    (hd : cs[c.val].isDrop = d) :
+    (slotPos A cs isW (.hex c 1)).y =
+      (crossY A cs[c.val] : Int) + if isW == d then -3 else 3 := by
+  rw [slotPos_hex_eq_add]
+  cases isW <;> cases d <;> simp [hexLocalPt, hd]
+
+private theorem slotPos_hex0_x {F : Type} {n : Nat} (A : NormABP F n)
+    (cs : List (CrossDesc A.edges.length)) (isW : Bool) (c : Fin cs.length) :
+    (slotPos A cs isW (.hex c 0)).x =
+      (crossX A cs[c.val] : Int) + if isW then 3 else -3 := by
+  rw [slotPos_hex_eq_add]; cases isW <;> rfl
+
+private theorem slotPos_hex0_y {F : Type} {n : Nat} (A : NormABP F n)
+    (cs : List (CrossDesc A.edges.length)) (isW : Bool) (c : Fin cs.length) :
+    (slotPos A cs isW (.hex c 0)).y = edgeY cs[c.val].i.val := by
+  rw [slotPos_hex_eq_add]; cases isW <;> rfl
+
+private theorem vertSeg_mk {F : Type} [CommRing F] {n : Nat}
+    (A : NormABP F n) (cs : List (CrossDesc A.edges.length)) (hnod : cs.Nodup)
+    (d : Bool) (k : Fin A.edges.length) (e : RawBipEdge F n A.V A.edges.length cs.length)
+    (yLo yHi : Int)
+    (hyLo : 12 ≤ yLo) (hgap : yLo + 4 ≤ yHi) (hyHi : yHi ≤ (edgeY k.val : Int) - 1)
+    (hlo : ((if d then e.u else e.v) = (if d then .seg k 3 else .seg k 0) ∧ yLo = 12) ∨
+      ∃ c0 : Fin cs.length, (if d then e.u else e.v) = .hex c0 1 ∧
+        cs[c0.val].k = k ∧ cs[c0.val].isDrop = d ∧ yLo = (crossY A cs[c0.val] : Int) + 3)
+    (hhi : ((if d then e.v else e.u) = (if d then .seg k 2 else .seg k 1) ∧
+        yHi = (edgeY k.val : Int) - 1) ∨
+      ∃ c1 : Fin cs.length, (if d then e.v else e.u) = .hex c1 1 ∧
+        cs[c1.val].k = k ∧ cs[c1.val].isDrop = d ∧ yHi = (crossY A cs[c1.val] : Int) - 3)
+    (hsk : ∀ c : Fin cs.length, cs[c.val].k = k → cs[c.val].isDrop = d →
+      (crossY A cs[c.val] : Int) + 3 ≤ yLo ∨ yHi ≤ (crossY A cs[c.val] : Int) - 3) :
+    VertSegInfo A cs e d k yLo yHi := by
+  have hx_lo : (slotPos A cs (!d) (if d then e.u else e.v)).x = portX A d k := by
+    rcases hlo with ⟨hl, _⟩ | ⟨c0, hl, hk0, hd0, _⟩
+    · rw [hl]; cases d <;> rfl
+    · rw [hl, slotPos_hex1_x, hk0, hd0]
+  have hy_lo : (slotPos A cs (!d) (if d then e.u else e.v)).y = yLo := by
+    rcases hlo with ⟨hl, hyl⟩ | ⟨c0, hl, _, hd0, hyl⟩
+    · rw [hl, hyl]; cases d <;> rfl
+    · rw [hl, hyl, slotPos_hex1_y_of A cs (!d) d c0 hd0]; cases d <;> rfl
+  have hx_hi : (slotPos A cs d (if d then e.v else e.u)).x = portX A d k := by
+    rcases hhi with ⟨hh, _⟩ | ⟨c1, hh, hk1, hd1, _⟩
+    · rw [hh]; cases d <;> rfl
+    · rw [hh, slotPos_hex1_x, hk1, hd1]
+  have hy_hi : (slotPos A cs d (if d then e.v else e.u)).y = yHi := by
+    rcases hhi with ⟨hh, hyh⟩ | ⟨c1, hh, _, hd1, hyh⟩
+    · rw [hh, hyh]; cases d <;> rfl
+    · rw [hh, hyh, slotPos_hex1_y_of A cs d d c1 hd1]
+      cases d <;> exact Int.add_neg_eq_sub
+  have hxy : (slotPos A cs false e.u).x = portX A d k ∧ (slotPos A cs true e.v).x = portX A d k ∧
+      (if d then (slotPos A cs false e.u).y = yLo ∧ (slotPos A cs true e.v).y = yHi
+       else (slotPos A cs true e.v).y = yLo ∧ (slotPos A cs false e.u).y = yHi) := by
+    cases d
+    · exact ⟨hx_hi, hx_lo, hy_lo, hy_hi⟩
+    · exact ⟨hx_lo, hx_hi, hy_lo, hy_hi⟩
+  have hseg_lo : (if d then e.u = .seg k 3 else e.v = .seg k 0) ↔
+      (if d then e.u else e.v) = (if d then .seg k 3 else .seg k 0) := by cases d <;> rfl
+  have hhex_lo : ∀ c, (if d then e.u = .hex c 1 else e.v = .hex c 1) ↔
+      (if d then e.u else e.v) = .hex c 1 := fun c => by cases d <;> rfl
+  have hseg_hi : (if d then e.v = .seg k 2 else e.u = .seg k 1) ↔
+      (if d then e.v else e.u) = (if d then .seg k 2 else .seg k 1) := by cases d <;> rfl
+  have hhex_hi : ∀ c, (if d then e.v = .hex c 1 else e.u = .hex c 1) ↔
+      (if d then e.v else e.u) = .hex c 1 := fun c => by cases d <;> rfl
+  refine ⟨hyLo, hgap, hyHi, hxy.1, hxy.2.1, hxy.2.2, hsk, ?_, ?_, ?_⟩
+  · intro y hy; subst hy
+    rw [hseg_lo]
+    rcases hlo with ⟨hl, hyl⟩ | ⟨c0, hl, hk0, hd0, hyl⟩
+    · refine ⟨⟨fun _ => hl, fun _ => hyl⟩, fun c _ _ heq => ?_⟩
+      exfalso; rw [hyl] at heq; dsimp only [crossY, edgeY] at heq; omega
+    · have hy40 : 40 ≤ (edgeY cs[c0.val].i.val : Int) := by dsimp only [edgeY]; omega
+      refine ⟨⟨fun heq => by exfalso; rw [hyl] at heq; dsimp only [crossY, edgeY] at heq; omega,
+          fun h => by rw [hl] at h; cases d <;> cases h⟩, fun c hc hd heq => ?_⟩
+      have hi : cs[c.val].i = cs[c0.val].i := by
+        rw [hyl] at heq; dsimp only [crossY, edgeY] at heq; exact Fin.ext (by omega)
+      have hc_eq := crossDesc_inj_of_k_drop_i hnod hi (hc.trans hk0.symm) (hd.trans hd0.symm)
+      subst hc_eq; exact (hhex_lo c).mpr hl
+  · intro y hy; subst hy
+    rw [hseg_hi]
+    rcases hhi with ⟨hh, hyh⟩ | ⟨c1, hh, hk1, hd1, hyh⟩
+    · refine ⟨⟨fun _ => hh, fun _ => hyh⟩, fun c hc _ heq => ?_⟩
+      exfalso
+      have hci' := cs[c.val].hik; rw [hc] at hci'
+      have hgap' := edgeY_lt_add_20 _ _ hci'
+      rw [hyh] at heq; dsimp only [crossY] at heq; omega
+    · have hci := cs[c1.val].hik; rw [hk1] at hci
+      have hyc1 := edgeY_lt_add_20 _ _ hci
+      refine ⟨⟨fun heq => by exfalso; rw [hyh] at heq; dsimp only [crossY, edgeY] at heq; omega,
+          fun h => by rw [hh] at h; cases d <;> cases h⟩, fun c hc hd heq => ?_⟩
+      have hi : cs[c.val].i = cs[c1.val].i := by
+        rw [hyh] at heq; dsimp only [crossY, edgeY] at heq; exact Fin.ext (by omega)
+      have hc_eq := crossDesc_inj_of_k_drop_i hnod hi (hc.trans hk1.symm) (hd.trans hd1.symm)
+      subst hc_eq; exact (hhex_hi c).mpr hh
+  · rcases hlo with ⟨_, hyl⟩ | ⟨c0, _, hk0, hd0, hyl⟩
+    · exact Or.inl hyl
+    · exact Or.inr ⟨c0, hk0, hd0, hyl⟩
+
 private theorem riser_chain_vertSeg {F : Type} [CommRing F] {n : Nat}
     (A : NormABP F n) (k : Fin A.edges.length)
     (cs : List (CrossDesc A.edges.length)) (hcs : cs = normCrossings A)
@@ -2261,65 +2290,26 @@ private theorem riser_chain_vertSeg {F : Type} [CommRing F] {n : Nat}
           1, Or.inl rfl, .const 1⟩],
       ∃ yLo yHi, VertSegInfo A cs e false k yLo yHi := by
   have hnod_cs : cs.Nodup := hcs ▸ normCrossings_nodup A
-  have hmem_cs : ∀ c : Fin cs.length,
-      edgeXp A cs[c.val].i < portX A cs[c.val].isDrop cs[c.val].k ∧
-      portX A cs[c.val].isDrop cs[c.val].k < edgeXq A cs[c.val].i := fun c => by
-    let cr := cs[c.val]
-    have hcr_mem : cr ∈ normCrossings A := hcs ▸ List.getElem_mem c.isLt
-    exact (mem_normCrossings_iff A cr).mp hcr_mem
   induction ls generalizing wStart yStart with
   | nil =>
       intro e he
       dsimp only [chainCrossings] at he; simp only [List.nil_append, List.mem_singleton] at he
       subst he
-      refine ⟨yStart, (edgeY k.val : Int) - 1, ?_⟩
-      rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, rfl, hk0, hd0, rfl, _⟩
-      · refine ⟨by omega, ?_, by omega, ?_, ?_, ?_, ?_, ?_, ?_, Or.inl rfl⟩
+      refine ⟨yStart, (edgeY k.val : Int) - 1, vertSeg_mk A cs hnod_cs false k _ _ _ ?_ ?_ le_rfl
+        (hwStart.imp (fun h => h) (fun ⟨c0, h1, h2, h3, h4, _⟩ => ⟨c0, h1, h2, h3, h4⟩))
+        (Or.inl ⟨rfl, rfl⟩) (fun c hc hd => ?_)⟩
+      · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, _, _, rfl, _⟩
+        · omega
+        · have : 40 ≤ (edgeY cs[c0.val].i.val : Int) := by dsimp only [edgeY]; omega
+          dsimp only [crossY]; omega
+      · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, hk0, _, rfl, _⟩
         · dsimp only [edgeY]; omega
-        · dsimp only [slotPos, portX]; simp
-        · dsimp only [slotPos, portX]; simp
-        · refine ⟨?_, ?_⟩ <;> [dsimp only [slotPos]; dsimp only [slotPos]] <;> simp
-        · intro c hc hd
-          rcases hskip c hc hd with hmemc | hle
-          · cases hmemc
-          · exact Or.inl hle
-        · intro y hy; subst hy
-          refine ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c hc hd heq => ?_⟩
-          exfalso; dsimp only [crossY, edgeY] at heq; omega
-        · intro y hy; subst hy
-          refine ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c hc hd heq => ?_⟩
-          exfalso; dsimp only [crossY, edgeY] at heq; omega
-      · have hci := cs[c0.val].hik
-        rw [hk0] at hci
-        have hyc0 := edgeY_lt_add_20 _ _ hci
-        have hy40 : 40 ≤ (edgeY cs[c0.val].i.val : Int) := by dsimp only [edgeY]; omega
-        refine ⟨by dsimp only [crossY]; omega, by dsimp only [crossY]; omega,
-          by omega, ?_, ?_, ?_, ?_, ?_, ?_, Or.inr ⟨c0, hk0, hd0, rfl⟩⟩
-        · dsimp only [slotPos, portX]; simp
-        · rw [slotPos_hex_eq_add]
-          dsimp only [hexLocalPt, Fin.val_one, Fin.val_zero]; simp [crossX_eq_portX, hk0, hd0]
-        · refine ⟨?_, ?_⟩
-          · rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossY, hd0]
-          · dsimp only [slotPos]; simp
-        · intro c hc hd
-          rcases hskip c hc hd with hmemc | hle
-          · cases hmemc
-          · exact Or.inl hle
-        · intro y hy; subst hy
-          refine ⟨⟨fun heq => by exfalso; dsimp only [crossY, edgeY] at heq; omega,
-              fun h => by cases h⟩, fun c hc hd heq => ?_⟩
-          have hi : cs[c.val].i = cs[c0.val].i := by
-            dsimp only [crossY, edgeY] at heq; exact Fin.ext (by omega)
-          have hc_eq : c = c0 :=
-            crossDesc_inj_of_k_drop_i hnod_cs hi (hc.trans hk0.symm) (hd.trans hd0.symm)
-          subst hc_eq; rfl
-        · intro y hy; subst hy
-          refine ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c hc hd heq => ?_⟩
-          exfalso
-          have hci' := cs[c.val].hik
-          rw [hc] at hci'
-          have hgap := edgeY_lt_add_20 _ _ hci'
-          dsimp only [crossY] at heq; omega
+        · have hci := cs[c0.val].hik; rw [hk0] at hci
+          have hyc0 := edgeY_lt_add_20 _ _ hci
+          dsimp only [crossY]; omega
+      · rcases hskip c hc hd with hm | hle
+        · cases hm
+        · exact Or.inl hle
   | cons c cs' ih =>
       intro e he
       rcases List.pairwise_cons.mp hpw with ⟨hc_pw, hcs'_pw⟩
@@ -2328,58 +2318,27 @@ private theorem riser_chain_vertSeg {F : Type} [CommRing F] {n : Nat}
       rcases he with rfl | he'
       · have hck := (hmem c List.mem_cons_self).1
         have hcd := (hmem c List.mem_cons_self).2
-        have hci := cs[c.val].hik
-        rw [hck] at hci
+        have hci := cs[c.val].hik; rw [hck] at hci
         have hyc := edgeY_lt_add_20 _ _ hci
         have hy40 : 40 ≤ (edgeY cs[c.val].i.val : Int) := by dsimp only [edgeY]; omega
-        refine ⟨yStart, (crossY A cs[c.val] : Int) - 3, ?_⟩
-        have hgap : yStart + 4 ≤ (crossY A cs[c.val] : Int) - 3 ∧
-            12 ≤ yStart ∧
-            (slotPos A cs true wStart).x = portX A false k ∧
-            (slotPos A cs true wStart).y = yStart := by
-          rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, rfl, hk0, hd0, rfl, hc0_lt⟩
-          · refine ⟨by dsimp only [crossY]; omega, by omega,
-              by dsimp only [slotPos, portX]; simp, by dsimp only [slotPos]; simp⟩
-          · have hc0_c := hc0_lt c List.mem_cons_self
-            have h0c := edgeY_lt_add_20 _ _ hc0_c
-            have hy040 : 40 ≤ (edgeY cs[c0.val].i.val : Int) := by
-              dsimp only [edgeY]; omega
-            refine ⟨by dsimp only [crossY]; omega, by dsimp only [crossY]; omega, ?_, ?_⟩
-            · rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossX_eq_portX, hk0, hd0]
-            · rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossY, hd0]
-        refine ⟨hgap.2.1, hgap.1, by dsimp only [crossY]; omega, ?_, hgap.2.2.1, ?_, ?_, ?_, ?_,
-          hwStart.elim (fun h => Or.inl h.2)
-            (fun ⟨c0, _, hk0, hd0, hy0, _⟩ => Or.inr ⟨c0, hk0, hd0, hy0⟩)⟩
-        · rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossX_eq_portX, hck, hcd]
-        · refine ⟨hgap.2.2.2, ?_⟩
-          rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossY, hcd]; omega
-        · intro d' hd'_k hd'_d
-          rcases hskip d' hd'_k hd'_d with hd'_mem | hd'_le
+        refine ⟨yStart, (crossY A cs[c.val] : Int) - 3,
+          vertSeg_mk A cs hnod_cs false k _ _ _ ?_ ?_ (by dsimp only [crossY]; omega)
+            (hwStart.imp (fun h => h) (fun ⟨c0, h1, h2, h3, h4, _⟩ => ⟨c0, h1, h2, h3, h4⟩))
+            (Or.inr ⟨c, rfl, hck, hcd, rfl⟩) (fun d' hd'_k hd'_d => ?_)⟩
+        · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, _, _, rfl, _⟩
+          · omega
+          · dsimp only [crossY, edgeY]; omega
+        · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, _, _, rfl, hc0_lt⟩
+          · dsimp only [crossY]; omega
+          · have h0c := edgeY_lt_add_20 _ _ (hc0_lt c List.mem_cons_self)
+            dsimp only [crossY]; omega
+        · rcases hskip d' hd'_k hd'_d with hd'_mem | hd'_le
           · simp only [List.mem_cons] at hd'_mem
             rcases hd'_mem with rfl | hd'_tl
             · exact Or.inr (le_refl _)
             · have hdy := edgeY_lt_add_20 _ _ (hc_pw d' hd'_tl)
               right; dsimp only [crossY]; omega
           · exact Or.inl hd'_le
-        · intro y hy; subst hy
-          rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, rfl, hk0, hd0, rfl, _⟩
-          · refine ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c' _ _ heq => ?_⟩
-            exfalso; dsimp only [crossY, edgeY] at heq; omega
-          · refine ⟨⟨fun heq => by exfalso; dsimp only [crossY, edgeY] at heq; omega,
-                fun h => by cases h⟩, fun c' hc' hd' heq => ?_⟩
-            have hi : cs[c'.val].i = cs[c0.val].i := by
-              dsimp only [crossY, edgeY] at heq; exact Fin.ext (by omega)
-            have hc_eq : c' = c0 :=
-              crossDesc_inj_of_k_drop_i hnod_cs hi (hc'.trans hk0.symm) (hd'.trans hd0.symm)
-            subst hc_eq; rfl
-        · intro y hy; subst hy
-          refine ⟨⟨fun heq => by exfalso; dsimp only [crossY] at heq; omega,
-              fun h => by cases h⟩, fun c' hc' hd' heq => ?_⟩
-          have hi : cs[c'.val].i = cs[c.val].i := by
-            dsimp only [crossY, edgeY] at heq; exact Fin.ext (by omega)
-          have hc_eq : c' = c :=
-            crossDesc_inj_of_k_drop_i hnod_cs hi (hc'.trans hck.symm) (hd'.trans hcd.symm)
-          subst hc_eq; rfl
       · refine ih (fun x hx => hmem x (List.mem_cons_of_mem c hx)) hcs'_pw
           (.hex c 1) ((crossY A cs[c.val] : Int) + 3) ?_ ?_ e he'
         · exact Or.inr ⟨c, rfl, (hmem c List.mem_cons_self).1, (hmem c List.mem_cons_self).2, rfl, hc_pw⟩
@@ -2387,13 +2346,14 @@ private theorem riser_chain_vertSeg {F : Type} [CommRing F] {n : Nat}
           rcases hskip d' hd'_k hd'_d with hd'_mem | hd'_le
           · simp only [List.mem_cons] at hd'_mem
             rcases hd'_mem with rfl | hd'_tl
-            · right; exact le_refl _
+            · exact Or.inr (le_refl _)
             · exact Or.inl hd'_tl
           · right
-            rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, _, _, _, rfl, hc0_lt⟩
+            rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, _, _, rfl, hc0_lt⟩
             · dsimp only [crossY, edgeY] at hd'_le ⊢; omega
             · have h0c := edgeY_lt_add_20 _ _ (hc0_lt c List.mem_cons_self)
               dsimp only [crossY] at hd'_le ⊢; omega
+
 
 private theorem drop_chain_vertSeg {F : Type} [CommRing F] {n : Nat}
     (A : NormABP F n) (k : Fin A.edges.length)
@@ -2415,60 +2375,26 @@ private theorem drop_chain_vertSeg {F : Type} [CommRing F] {n : Nat}
           1, Or.inl rfl, .const 1⟩],
       ∃ yLo yHi, VertSegInfo A cs e true k yLo yHi := by
   have hnod_cs : cs.Nodup := hcs ▸ normCrossings_nodup A
-  have hmem_cs : ∀ c : Fin cs.length,
-      edgeXp A cs[c.val].i < portX A cs[c.val].isDrop cs[c.val].k ∧
-      portX A cs[c.val].isDrop cs[c.val].k < edgeXq A cs[c.val].i := fun c => by
-    let cr := cs[c.val]
-    have hcr_mem : cr ∈ normCrossings A := hcs ▸ List.getElem_mem c.isLt
-    exact (mem_normCrossings_iff A cr).mp hcr_mem
   induction ls generalizing wStart yEnd with
   | nil =>
       intro e he
       dsimp only [chainCrossings] at he; simp only [List.nil_append, List.mem_singleton] at he
       subst he
-      refine ⟨12, yEnd, ?_⟩
-      rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, rfl, hk0, hd0, rfl, _⟩
-      · refine ⟨by omega, by dsimp only [edgeY]; omega, by omega, ?_, ?_, ?_, ?_, ?_, ?_, Or.inl rfl⟩
-        · dsimp only [slotPos, portX]; simp
-        · dsimp only [slotPos, portX]; simp
-        · refine ⟨by dsimp only [slotPos]; simp, by dsimp only [slotPos]; simp⟩
-        · intro c hc hd
-          rcases hskip c hc hd with hmemc | hle
-          · cases hmemc
-          · exact Or.inr hle
-        · intro y hy; subst hy
-          refine ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c _ _ heq => ?_⟩
-          exfalso; dsimp only [crossY, edgeY] at heq; omega
-        · intro y hy; subst hy
-          refine ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c hc hd heq => ?_⟩
-          exfalso
-          have hci' := cs[c.val].hik; rw [hc] at hci'
-          have hgap := edgeY_lt_add_20 _ _ hci'
-          dsimp only [crossY] at heq; omega
-      · have hci := cs[c0.val].hik; rw [hk0] at hci
-        have hyc0 := edgeY_lt_add_20 _ _ hci
-        have hy40 : 40 ≤ (edgeY cs[c0.val].i.val : Int) := by dsimp only [edgeY]; omega
-        refine ⟨by omega, by dsimp only [crossY]; omega, by dsimp only [crossY]; omega,
-          ?_, ?_, ?_, ?_, ?_, ?_, Or.inl rfl⟩
-        · dsimp only [slotPos, portX]; simp
-        · rw [slotPos_hex_eq_add]; dsimp only [hexLocalPt, Fin.val_one, Fin.val_zero]; simp [crossX_eq_portX, hk0, hd0]
-        · refine ⟨by dsimp only [slotPos]; simp, ?_⟩
-          rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossY, hd0]; omega
-        · intro c hc hd
-          rcases hskip c hc hd with hmemc | hle
-          · cases hmemc
-          · exact Or.inr hle
-        · intro y hy; subst hy
-          refine ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c _ _ heq => ?_⟩
-          exfalso; dsimp only [crossY, edgeY] at heq; omega
-        · intro y hy; subst hy
-          refine ⟨⟨fun heq => by exfalso; dsimp only [crossY] at heq; omega,
-              fun h => by cases h⟩, fun c hc hd heq => ?_⟩
-          have hi : cs[c.val].i = cs[c0.val].i := by
-            dsimp only [crossY, edgeY] at heq; exact Fin.ext (by omega)
-          have hc_eq : c = c0 :=
-            crossDesc_inj_of_k_drop_i hnod_cs hi (hc.trans hk0.symm) (hd.trans hd0.symm)
-          subst hc_eq; rfl
+      refine ⟨12, yEnd, vertSeg_mk A cs hnod_cs true k _ _ _ (by omega) ?_ ?_ (Or.inl ⟨rfl, rfl⟩)
+        (hwStart.imp (fun h => h) (fun ⟨c0, h1, h2, h3, h4, _⟩ => ⟨c0, h1, h2, h3, h4⟩))
+        (fun c hc hd => ?_)⟩
+      · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, _, _, rfl, _⟩
+        · dsimp only [edgeY]; omega
+        · have : 40 ≤ (edgeY cs[c0.val].i.val : Int) := by dsimp only [edgeY]; omega
+          dsimp only [crossY]; omega
+      · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, hk0, _, rfl, _⟩
+        · exact le_rfl
+        · have hci := cs[c0.val].hik; rw [hk0] at hci
+          have hyc0 := edgeY_lt_add_20 _ _ hci
+          dsimp only [crossY]; omega
+      · rcases hskip c hc hd with hm | hle
+        · cases hm
+        · exact Or.inr hle
   | cons c cs' ih =>
       intro e he
       rcases List.pairwise_cons.mp hpw with ⟨hc_pw, hcs'_pw⟩
@@ -2480,59 +2406,27 @@ private theorem drop_chain_vertSeg {F : Type} [CommRing F] {n : Nat}
         have hci := cs[c.val].hik; rw [hck] at hci
         have hyc := edgeY_lt_add_20 _ _ hci
         have hy40 : 40 ≤ (edgeY cs[c.val].i.val : Int) := by dsimp only [edgeY]; omega
-        refine ⟨(crossY A cs[c.val] : Int) + 3, yEnd, ?_⟩
-        have hgap : (crossY A cs[c.val] : Int) + 3 + 4 ≤ yEnd ∧
-            yEnd ≤ (edgeY k.val : Int) - 1 ∧
-            (slotPos A cs true wStart).x = portX A true k ∧
-            (slotPos A cs true wStart).y = yEnd := by
-          rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, rfl, hk0, hd0, rfl, hc0_gt⟩
-          · refine ⟨by dsimp only [crossY]; omega, le_refl _,
-              by dsimp only [slotPos, portX]; simp, by dsimp only [slotPos]; simp⟩
+        refine ⟨(crossY A cs[c.val] : Int) + 3, yEnd,
+          vertSeg_mk A cs hnod_cs true k _ _ _ (by dsimp only [crossY]; omega) ?_ ?_
+            (Or.inr ⟨c, rfl, hck, hcd, rfl⟩)
+            (hwStart.imp (fun h => h) (fun ⟨c0, h1, h2, h3, h4, _⟩ => ⟨c0, h1, h2, h3, h4⟩))
+            (fun d' hd'_k hd'_d => ?_)⟩
+        · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, _, _, rfl, hc0_gt⟩
+          · dsimp only [crossY]; omega
           · have hcc0 := edgeY_lt_add_20 _ _ (hc0_gt c List.mem_cons_self)
-            have hci0 := cs[c0.val].hik; rw [hk0] at hci0
+            dsimp only [crossY]; omega
+        · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, hk0, _, rfl, _⟩
+          · exact le_refl _
+          · have hci0 := cs[c0.val].hik; rw [hk0] at hci0
             have hyc0 := edgeY_lt_add_20 _ _ hci0
-            refine ⟨by dsimp only [crossY]; omega, by dsimp only [crossY]; omega, ?_, ?_⟩
-            · rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossX_eq_portX, hk0, hd0]
-            · rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossY, hd0]; omega
-        refine ⟨by dsimp only [crossY]; omega, hgap.1, hgap.2.1, ?_, hgap.2.2.1, ?_, ?_, ?_, ?_,
-          Or.inr ⟨c, hck, hcd, rfl⟩⟩
-        · rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossX_eq_portX, hck, hcd]
-        · refine ⟨?_, hgap.2.2.2⟩
-          rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossY, hcd]
-        · intro d' hd'_k hd'_d
-          rcases hskip d' hd'_k hd'_d with hd'_mem | hd'_ge
+            dsimp only [crossY]; omega
+        · rcases hskip d' hd'_k hd'_d with hd'_mem | hd'_ge
           · simp only [List.mem_cons] at hd'_mem
             rcases hd'_mem with rfl | hd'_tl
             · exact Or.inl (le_refl _)
             · have hdy := edgeY_lt_add_20 _ _ (hc_pw d' hd'_tl)
               left; dsimp only [crossY]; omega
           · exact Or.inr hd'_ge
-        · intro y hy; subst hy
-          refine ⟨⟨fun heq => by exfalso; dsimp only [crossY, edgeY] at heq; omega,
-              fun h => by cases h⟩, fun c' hc' hd' heq => ?_⟩
-          have hi : cs[c'.val].i = cs[c.val].i := by
-            dsimp only [crossY, edgeY] at heq; exact Fin.ext (by omega)
-          have hc_eq : c' = c :=
-            crossDesc_inj_of_k_drop_i hnod_cs hi (hc'.trans hck.symm) (hd'.trans hcd.symm)
-          subst hc_eq; rfl
-        · intro y hy; subst hy
-          rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, rfl, hk0, hd0, rfl, _⟩
-          · refine ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c' hc' _ heq => ?_⟩
-            exfalso
-            have hci' := cs[c'.val].hik; rw [hc'] at hci'
-            have hgap' := edgeY_lt_add_20 _ _ hci'
-            dsimp only [crossY] at heq; omega
-          · refine ⟨⟨fun heq => by
-                exfalso
-                have hci0 := cs[c0.val].hik; rw [hk0] at hci0
-                have hgap0 := edgeY_lt_add_20 _ _ hci0
-                dsimp only [crossY] at heq; omega,
-              fun h => by cases h⟩, fun c' hc' hd' heq => ?_⟩
-            have hi : cs[c'.val].i = cs[c0.val].i := by
-              dsimp only [crossY, edgeY] at heq; exact Fin.ext (by omega)
-            have hc_eq : c' = c0 :=
-              crossDesc_inj_of_k_drop_i hnod_cs hi (hc'.trans hk0.symm) (hd'.trans hd0.symm)
-            subst hc_eq; rfl
       · refine ih (fun x hx => hmem x (List.mem_cons_of_mem c hx)) hcs'_pw
           (.hex c 1) ((crossY A cs[c.val] : Int) - 3) ?_ ?_ e he'
         · exact Or.inr ⟨c, rfl, (hmem c List.mem_cons_self).1, (hmem c List.mem_cons_self).2, rfl, hc_pw⟩
@@ -2543,12 +2437,63 @@ private theorem drop_chain_vertSeg {F : Type} [CommRing F] {n : Nat}
             · exact Or.inr (le_refl _)
             · exact Or.inl hd'_tl
           · right
-            rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, _, _, _, rfl, hc0_gt⟩
+            rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, _, _, rfl, hc0_gt⟩
             · have hci := cs[c.val].hik; rw [(hmem c List.mem_cons_self).1] at hci
               have hgap := edgeY_lt_add_20 _ _ hci
               dsimp only [crossY] at hd'_ge ⊢; omega
             · have hcc0 := edgeY_lt_add_20 _ _ (hc0_gt c List.mem_cons_self)
               dsimp only [crossY] at hd'_ge ⊢; omega
+
+private theorem track_horizTrack_mk {F : Type} [CommRing F] {n : Nat}
+    (A : NormABP F n) (cs : List (CrossDesc A.edges.length))
+    (k : Fin A.edges.length) (e : RawBipEdge F n A.V A.edges.length cs.length)
+    (xLo xHi : Int)
+    (hcr_xsep : ∀ c : Fin cs.length, cs[c.val].i = k →
+      edgeXp A k + 10 ≤ crossX A cs[c.val] ∧ crossX A cs[c.val] + 10 ≤ edgeXq A k)
+    (hcx_inj : ∀ c₁ c₂ : Fin cs.length, cs[c₁.val].i = k → cs[c₂.val].i = k →
+      crossX A cs[c₁.val] = crossX A cs[c₂.val] → c₁ = c₂)
+    (hxLo : (edgeXp A k : Int) + 2 ≤ xLo) (hgap : xLo + 4 ≤ xHi) (hxHi : xHi ≤ (edgeXq A k : Int) - 2)
+    (hlo : (e.v = .seg k 1 ∧ xLo = (edgeXp A k : Int) + 2) ∨
+      ∃ c0 : Fin cs.length, e.v = .hex c0 0 ∧ cs[c0.val].i = k ∧
+        xLo = (crossX A cs[c0.val] : Int) + 3)
+    (hhi : (e.u = .seg k 2 ∧ xHi = (edgeXq A k : Int) - 2) ∨
+      ∃ c1 : Fin cs.length, e.u = .hex c1 0 ∧ cs[c1.val].i = k ∧
+        xHi = (crossX A cs[c1.val] : Int) - 3)
+    (hsk : ∀ c : Fin cs.length, cs[c.val].i = k →
+      (crossX A cs[c.val] : Int) + 3 ≤ xLo ∨ xHi ≤ (crossX A cs[c.val] : Int) - 3) :
+    HorizTrackInfo A cs e k xLo xHi := by
+  have hyu : (slotPos A cs false e.u).y = edgeY k.val := by
+    rcases hhi with ⟨hu, _⟩ | ⟨c1, hu, hi1, _⟩
+    · rw [hu]; dsimp only [slotPos]; simp
+    · rw [hu, slotPos_hex0_y, hi1]
+  have hyv : (slotPos A cs true e.v).y = edgeY k.val := by
+    rcases hlo with ⟨hv, _⟩ | ⟨c0, hv, hi0, _⟩
+    · rw [hv]; dsimp only [slotPos]; simp
+    · rw [hv, slotPos_hex0_y, hi0]
+  have hxv : (slotPos A cs true e.v).x = xLo := by
+    rcases hlo with ⟨hv, hxl⟩ | ⟨c0, hv, _, hxl⟩
+    · rw [hv, hxl]; dsimp only [slotPos]; simp
+    · rw [hv, hxl, slotPos_hex0_x]; simp
+  have hxu : (slotPos A cs false e.u).x = xHi := by
+    rcases hhi with ⟨hu, hxh⟩ | ⟨c1, hu, _, hxh⟩
+    · rw [hu, hxh]; dsimp only [slotPos]; simp
+    · rw [hu, hxh, slotPos_hex0_x]; simp; rfl
+  refine ⟨hxLo, hgap, hxHi, hyu, hyv, hxv, hxu, hsk, ?_, ?_, ?_⟩
+  · rcases hlo with ⟨hv, hxl⟩ | ⟨c0, hv, hi0, hxl⟩
+    · refine ⟨⟨fun _ => hv, fun _ => hxl⟩, fun c hc heq => ?_⟩
+      exfalso; rw [hxl] at heq; have hx := (hcr_xsep c hc).1; omega
+    · refine ⟨⟨fun heq => by exfalso; rw [hxl] at heq; have hx := (hcr_xsep c0 hi0).1; omega,
+          fun h => by rw [hv] at h; cases h⟩, fun c hc heq => ?_⟩
+      have hceq := hcx_inj c c0 hc hi0 (by rw [hxl] at heq; omega); subst hceq; exact hv
+  · rcases hhi with ⟨hu, hxh⟩ | ⟨c1, hu, hi1, hxh⟩
+    · refine ⟨⟨fun _ => hu, fun _ => hxh⟩, fun c hc heq => ?_⟩
+      exfalso; rw [hxh] at heq; have hx := (hcr_xsep c hc).2; omega
+    · refine ⟨⟨fun heq => by exfalso; rw [hxh] at heq; have hx := (hcr_xsep c1 hi1).2; omega,
+          fun h => by rw [hu] at h; cases h⟩, fun c hc heq => ?_⟩
+      have hceq := hcx_inj c c1 hc hi1 (by rw [hxh] at heq; omega); subst hceq; exact hu
+  · rcases hlo with ⟨_, hxl⟩ | ⟨c0, _, hi0, hxl⟩
+    · exact Or.inl hxl
+    · exact Or.inr ⟨c0, hi0, hxl⟩
 
 private theorem track_chain_horizTrack {F : Type} [CommRing F] {n : Nat}
     (A : NormABP F n) (k : Fin A.edges.length)
@@ -2581,20 +2526,13 @@ private theorem track_chain_horizTrack {F : Type} [CommRing F] {n : Nat}
       edgeXp A k + 10 ≤ crossX A cs[c.val] ∧
       crossX A cs[c.val] + 10 ≤ edgeXq A k := by
     intro c hci
-    have hm := hmem_cs c
-    rw [hci] at hm
-    have hne_f : (cs[c.val].isDrop, cs[c.val].k) ≠ (false, k) := by
-      intro heq
+    have hm := hmem_cs c; rw [hci] at hm
+    have hne : ∀ d : Bool, (cs[c.val].isDrop, cs[c.val].k) ≠ (d, k) := fun d heq => by
       have hkt := (Prod.mk.inj heq).2
       have hlt := cs[c.val].hik
       omega
-    have hne_t : (cs[c.val].isDrop, cs[c.val].k) ≠ (true, k) := by
-      intro heq
-      have hkt := (Prod.mk.inj heq).2
-      have hlt := cs[c.val].hik
-      omega
-    have h1 := portX_sep A _ false _ k hne_f
-    have h2 := portX_sep A _ true _ k hne_t
+    have h1 := portX_sep A _ false _ k (hne false)
+    have h2 := portX_sep A _ true _ k (hne true)
     dsimp only [crossX, portX] at hm h1 h2 ⊢
     simp only [Bool.false_eq_true, ↓reduceIte] at h1 h2
     omega
@@ -2604,7 +2542,7 @@ private theorem track_chain_horizTrack {F : Type} [CommRing F] {n : Nat}
     intro c₁ c₂ hi1 hi2 heqx
     by_contra hne
     have hcr_ne : cs[c₁.val] ≠ cs[c₂.val] := fun heq =>
-      hne ((List.nodup_iff_injective_getElem.mp (hnod_cs)) (a₁ := c₁) (a₂ := c₂) heq)
+      hne ((List.nodup_iff_injective_getElem.mp hnod_cs) (a₁ := c₁) (a₂ := c₂) heq)
     have hport_ne : (cs[c₁.val].isDrop, cs[c₁.val].k) ≠
         (cs[c₂.val].isDrop, cs[c₂.val].k) := by
       intro heq; apply hcr_ne
@@ -2622,30 +2560,19 @@ private theorem track_chain_horizTrack {F : Type} [CommRing F] {n : Nat}
       dsimp only [chainCrossings] at he; simp only [List.nil_append, List.mem_singleton] at he
       subst he
       have hexpq := edgeXp_lt_edgeXq A k
-      refine ⟨xStart, (edgeXq A k : Int) - 2, ?_⟩
-      rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, rfl, hi0, rfl, _⟩
-      · refine ⟨le_refl _, by omega, le_refl _,
-          by dsimp only [slotPos]; simp, by dsimp only [slotPos]; simp,
-          by dsimp only [slotPos]; simp, by dsimp only [slotPos]; simp,
-          ?_, ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c hc heq => ?_⟩,
-          ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c hc heq => ?_⟩, Or.inl rfl⟩
-        · intro c hc; rcases hskip c hc with hm | hl
-          · cases hm
-          · exact Or.inl hl
-        · have hx := (hcr_xsep c hc).1; omega
-        · have hx := (hcr_xsep c hc).2; omega
-      · have hx0 := hcr_xsep c0 hi0
-        refine ⟨by omega, by omega, le_refl _,
-          by dsimp only [slotPos]; simp, ?_, ?_, by dsimp only [slotPos]; simp,
-          ?_, ⟨⟨fun heq => by omega, fun h => by cases h⟩, fun c hc heq => ?_⟩,
-          ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c hc heq => ?_⟩, Or.inr ⟨c0, hi0, rfl⟩⟩
-        · rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossY, hi0]
-        · rw [slotPos_hex_eq_add]; simp [hexLocalPt]
-        · intro c hc; rcases hskip c hc with hm | hl
-          · cases hm
-          · exact Or.inl hl
-        · have hceq := hcx_inj c c0 hc hi0 (by omega); subst hceq; rfl
-        · have hx := (hcr_xsep c hc).2; omega
+      refine ⟨xStart, (edgeXq A k : Int) - 2,
+        track_horizTrack_mk A cs k _ _ _ hcr_xsep hcx_inj ?_ ?_ le_rfl
+          (hwStart.imp (fun h => h) (fun ⟨c0, h1, h2, h3, _⟩ => ⟨c0, h1, h2, h3⟩))
+          (Or.inl ⟨rfl, rfl⟩) (fun c hc => ?_)⟩
+      · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, hi0, rfl, _⟩
+        · exact le_refl _
+        · have := (hcr_xsep c0 hi0).1; omega
+      · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, hi0, rfl, _⟩
+        · omega
+        · have := (hcr_xsep c0 hi0).2; omega
+      · rcases hskip c hc with hm | hl
+        · cases hm
+        · exact Or.inl hl
   | cons c cs' ih =>
       intro e he
       rcases List.pairwise_cons.mp hpw with ⟨hc_pw, hcs'_pw⟩
@@ -2654,38 +2581,22 @@ private theorem track_chain_horizTrack {F : Type} [CommRing F] {n : Nat}
       rcases he with rfl | he'
       · have hci := hmem c List.mem_cons_self
         have hxc := hcr_xsep c hci
-        refine ⟨xStart, (crossX A cs[c.val] : Int) - 3, ?_⟩
-        have hgap : (edgeXp A k : Int) + 2 ≤ xStart ∧
-            xStart + 4 ≤ (crossX A cs[c.val] : Int) - 3 ∧
-            (slotPos A cs true wStart).y = edgeY k.val ∧
-            (slotPos A cs true wStart).x = xStart := by
-          rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, rfl, hi0, rfl, hc0_lt⟩
-          · refine ⟨le_refl _, by omega, by dsimp only [slotPos]; simp,
-              by dsimp only [slotPos]; simp⟩
-          · have hx0 := hcr_xsep c0 hi0
-            have h0c := hc0_lt c List.mem_cons_self
-            refine ⟨by omega, by omega, ?_, ?_⟩
-            · rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossY, hi0]
-            · rw [slotPos_hex_eq_add]; simp [hexLocalPt]
-        refine ⟨hgap.1, hgap.2.1, by omega, ?_, hgap.2.2.1, hgap.2.2.2, ?_, ?_, ?_, ?_,
-          hwStart.elim (fun h => Or.inl h.2) (fun ⟨c0, _, hi0, hx0, _⟩ => Or.inr ⟨c0, hi0, hx0⟩)⟩
-        · rw [slotPos_hex_eq_add]; simp [hexLocalPt, crossY, hci]
-        · rw [slotPos_hex_eq_add]; simp [hexLocalPt]; omega
-        · intro d' hd'_i
-          rcases hskip d' hd'_i with hd'_mem | hd'_le
+        refine ⟨xStart, (crossX A cs[c.val] : Int) - 3,
+          track_horizTrack_mk A cs k _ _ _ hcr_xsep hcx_inj ?_ ?_ (by omega)
+            (hwStart.imp (fun h => h) (fun ⟨c0, h1, h2, h3, _⟩ => ⟨c0, h1, h2, h3⟩))
+            (Or.inr ⟨c, rfl, hci, rfl⟩) (fun d' hd'_i => ?_)⟩
+        · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, hi0, rfl, _⟩
+          · exact le_refl _
+          · have := (hcr_xsep c0 hi0).1; omega
+        · rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, _, rfl, hc0_lt⟩
+          · omega
+          · have h0c := hc0_lt c List.mem_cons_self; omega
+        · rcases hskip d' hd'_i with hd'_mem | hd'_le
           · simp only [List.mem_cons] at hd'_mem
             rcases hd'_mem with rfl | hd'_tl
             · exact Or.inr (le_refl _)
             · have hlt := hc_pw d' hd'_tl; right; omega
           · exact Or.inl hd'_le
-        · rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, rfl, hi0, rfl, _⟩
-          · refine ⟨⟨fun _ => rfl, fun _ => rfl⟩, fun c' hc' heq => ?_⟩
-            exfalso; have hx := (hcr_xsep c' hc').1; omega
-          · refine ⟨⟨fun heq => by exfalso; have hx := (hcr_xsep c0 hi0).1; omega,
-                fun h => by cases h⟩, fun c' hc' heq => ?_⟩
-            have hceq := hcx_inj c' c0 hc' hi0 (by omega); subst hceq; rfl
-        · refine ⟨⟨fun heq => by omega, fun h => by cases h⟩, fun c' hc' heq => ?_⟩
-          have hceq := hcx_inj c' c hc' hci (by omega); subst hceq; rfl
       · refine ih (fun x hx => hmem x (List.mem_cons_of_mem c hx)) hcs'_pw
           (.hex c 0) ((crossX A cs[c.val] : Int) + 3) ?_ ?_ e he'
         · exact Or.inr ⟨c, rfl, hmem c List.mem_cons_self, rfl, hc_pw⟩
@@ -2693,12 +2604,53 @@ private theorem track_chain_horizTrack {F : Type} [CommRing F] {n : Nat}
           rcases hskip d' hd'_i with hd'_mem | hd'_le
           · simp only [List.mem_cons] at hd'_mem
             rcases hd'_mem with rfl | hd'_tl
-            · right; exact le_refl _
+            · exact Or.inr (le_refl _)
             · exact Or.inl hd'_tl
           · right
-            rcases hwStart with ⟨rfl, rfl⟩ | ⟨c0, _, _, rfl, hc0_lt⟩
+            rcases hwStart with ⟨_, rfl⟩ | ⟨c0, _, _, rfl, hc0_lt⟩
             · have hxc := hcr_xsep c (hmem c List.mem_cons_self); omega
             · have h0c := hc0_lt c List.mem_cons_self; omega
+
+private theorem riser_chain_of_mem {F : Type} [CommRing F] {n : Nat}
+    (A : NormABP F n) (k : Fin A.edges.length)
+    {cs : List (CrossDesc A.edges.length)} (hcs : cs = normCrossings A) :
+    ∀ e ∈ (chainCrossings (F := F) (n := n) (V := A.V) 1 (.seg k 0) (riserCrossIdxs A cs k)).1 ++
+        [⟨.seg k 1, (chainCrossings (F := F) (n := n) (V := A.V) 1 (.seg k 0)
+          (riserCrossIdxs A cs k)).2, 1, Or.inl rfl, .const 1⟩],
+      ∃ yLo yHi, VertSegInfo A cs e false k yLo yHi :=
+  riser_chain_vertSeg A k cs hcs (riserCrossIdxs A cs k) (riserCrossIdxs_nodup_mem A cs k).2
+    (by subst hcs; exact riserCrossIdxs_pairwise_i_lt A k) (.seg k 0) 12 (Or.inl ⟨rfl, rfl⟩)
+    (fun c hc hd => Or.inl (by
+      dsimp only [riserCrossIdxs]
+      exact List.mem_filter.mpr ⟨List.mem_finRange c, decide_eq_true ⟨hc, hd⟩⟩))
+
+private theorem track_chain_of_mem {F : Type} [CommRing F] {n : Nat}
+    (A : NormABP F n) (k : Fin A.edges.length)
+    {cs : List (CrossDesc A.edges.length)} (hcs : cs = normCrossings A) :
+    ∀ e ∈ (chainCrossings (F := F) (n := n) (V := A.V) 0 (.seg k 1) (trackCrossIdxs A cs k)).1 ++
+        [⟨.seg k 2, (chainCrossings (F := F) (n := n) (V := A.V) 0 (.seg k 1)
+          (trackCrossIdxs A cs k)).2, 1, Or.inl rfl, .const 1⟩],
+      ∃ xLo xHi, HorizTrackInfo A cs e k xLo xHi :=
+  track_chain_horizTrack A k cs hcs (trackCrossIdxs A cs k) (trackCrossIdxs_nodup_mem A cs k).2
+    (by subst hcs; exact trackCrossIdxs_pairwise_x_sep A k) (.seg k 1) ((edgeXp A k : Int) + 2)
+    (Or.inl ⟨rfl, rfl⟩) (fun c hc => Or.inl (by
+      dsimp only [trackCrossIdxs]
+      rw [List.mem_mergeSort, List.mem_filter]
+      exact ⟨List.mem_finRange c, decide_eq_true hc⟩))
+
+private theorem drop_chain_of_mem {F : Type} [CommRing F] {n : Nat}
+    (A : NormABP F n) (k : Fin A.edges.length)
+    {cs : List (CrossDesc A.edges.length)} (hcs : cs = normCrossings A) :
+    ∀ e ∈ (chainCrossings (F := F) (n := n) (V := A.V) 1 (.seg k 2) (dropCrossIdxs A cs k)).1 ++
+        [⟨.seg k 3, (chainCrossings (F := F) (n := n) (V := A.V) 1 (.seg k 2)
+          (dropCrossIdxs A cs k)).2, 1, Or.inl rfl, .const 1⟩],
+      ∃ yLo yHi, VertSegInfo A cs e true k yLo yHi :=
+  drop_chain_vertSeg A k cs hcs (dropCrossIdxs A cs k) (dropCrossIdxs_nodup_mem A cs k).2
+    (by subst hcs; exact dropCrossIdxs_pairwise_i_gt A k) (.seg k 2) ((edgeY k.val : Int) - 1)
+    (Or.inl ⟨rfl, rfl⟩) (fun c hc hd => Or.inl (by
+      dsimp only [dropCrossIdxs]
+      rw [List.mem_reverse, List.mem_filter]
+      exact ⟨List.mem_finRange c, decide_eq_true ⟨hc, hd⟩⟩))
 
 /-- Every edge in `abpRawEdges A cs` satisfies `RawEdgeGeom A cs e`. -/
 theorem rawEdgeGeom_of_mem {F : Type} [CommRing F] {n : Nat}
@@ -2738,87 +2690,22 @@ theorem rawEdgeGeom_of_mem {F : Type} [CommRing F] {n : Nat}
         (rfl | rfl | rfl)
     · exact RawEdgeGeom.fanOut k _ rfl ⟨rfl, rfl⟩
     · exact RawEdgeGeom.seg0Self k ⟨rfl, rfl⟩
-    · have hrs := riser_chain_vertSeg A k cs hcs (riserCrossIdxs A cs k)
-        (fun c hc => by
-          dsimp only [riserCrossIdxs] at hc
-          exact of_decide_eq_true (List.mem_filter.mp hc).2)
-        (by subst hcs; exact riserCrossIdxs_pairwise_i_lt A k)
-        (.seg k 0) 12 (Or.inl ⟨rfl, rfl⟩)
-        (fun c hc hd => Or.inl (by
-          dsimp only [riserCrossIdxs]
-          exact List.mem_filter.mpr ⟨List.mem_finRange c, decide_eq_true ⟨hc, hd⟩⟩))
-        e (List.mem_append_left _ h_r)
-      rcases hrs with ⟨yLo, yHi, hvs⟩
+    · rcases riser_chain_of_mem A k hcs e (List.mem_append_left _ h_r) with ⟨yLo, yHi, hvs⟩
       exact RawEdgeGeom.vertSeg false k yLo yHi hvs
-    · have hrs := riser_chain_vertSeg A k cs hcs (riserCrossIdxs A cs k)
-        (fun c hc => by
-          dsimp only [riserCrossIdxs] at hc
-          exact of_decide_eq_true (List.mem_filter.mp hc).2)
-        (by subst hcs; exact riserCrossIdxs_pairwise_i_lt A k)
-        (.seg k 0) 12 (Or.inl ⟨rfl, rfl⟩)
-        (fun c hc hd => Or.inl (by
-          dsimp only [riserCrossIdxs]
-          exact List.mem_filter.mpr ⟨List.mem_finRange c, decide_eq_true ⟨hc, hd⟩⟩))
-        _ (List.mem_append_right _ (List.mem_singleton.mpr rfl))
-      rcases hrs with ⟨yLo, yHi, hvs⟩
+    · rcases riser_chain_of_mem A k hcs _ (List.mem_append_right _ (List.mem_singleton.mpr rfl)) with
+        ⟨yLo, yHi, hvs⟩
       exact RawEdgeGeom.vertSeg false k yLo yHi hvs
     · exact RawEdgeGeom.seg1Self k ⟨rfl, rfl⟩
-    · have hts := track_chain_horizTrack A k cs hcs (trackCrossIdxs A cs k)
-        (fun c hc => by
-          dsimp only [trackCrossIdxs] at hc
-          rw [List.mem_mergeSort, List.mem_filter] at hc
-          exact of_decide_eq_true hc.2)
-        (by subst hcs; exact trackCrossIdxs_pairwise_x_sep A k)
-        (.seg k 1) ((edgeXp A k : Int) + 2) (Or.inl ⟨rfl, rfl⟩)
-        (fun c hc => Or.inl (by
-          dsimp only [trackCrossIdxs]
-          rw [List.mem_mergeSort, List.mem_filter]
-          exact ⟨List.mem_finRange c, decide_eq_true hc⟩))
-        e (List.mem_append_left _ h_t)
-      rcases hts with ⟨xLo, xHi, htr⟩
+    · rcases track_chain_of_mem A k hcs e (List.mem_append_left _ h_t) with ⟨xLo, xHi, htr⟩
       exact RawEdgeGeom.horizTrack k xLo xHi htr
-    · have hts := track_chain_horizTrack A k cs hcs (trackCrossIdxs A cs k)
-        (fun c hc => by
-          dsimp only [trackCrossIdxs] at hc
-          rw [List.mem_mergeSort, List.mem_filter] at hc
-          exact of_decide_eq_true hc.2)
-        (by subst hcs; exact trackCrossIdxs_pairwise_x_sep A k)
-        (.seg k 1) ((edgeXp A k : Int) + 2) (Or.inl ⟨rfl, rfl⟩)
-        (fun c hc => Or.inl (by
-          dsimp only [trackCrossIdxs]
-          rw [List.mem_mergeSort, List.mem_filter]
-          exact ⟨List.mem_finRange c, decide_eq_true hc⟩))
-        _ (List.mem_append_right _ (List.mem_singleton.mpr rfl))
-      rcases hts with ⟨xLo, xHi, htr⟩
+    · rcases track_chain_of_mem A k hcs _ (List.mem_append_right _ (List.mem_singleton.mpr rfl)) with
+        ⟨xLo, xHi, htr⟩
       exact RawEdgeGeom.horizTrack k xLo xHi htr
     · exact RawEdgeGeom.seg2Self k ⟨rfl, rfl⟩
-    · have hds := drop_chain_vertSeg A k cs hcs (dropCrossIdxs A cs k)
-        (fun c hc => by
-          dsimp only [dropCrossIdxs] at hc
-          rw [List.mem_reverse, List.mem_filter] at hc
-          exact of_decide_eq_true hc.2)
-        (by subst hcs; exact dropCrossIdxs_pairwise_i_gt A k)
-        (.seg k 2) ((edgeY k.val : Int) - 1) (Or.inl ⟨rfl, rfl⟩)
-        (fun c hc hd => Or.inl (by
-          dsimp only [dropCrossIdxs]
-          rw [List.mem_reverse, List.mem_filter]
-          exact ⟨List.mem_finRange c, decide_eq_true ⟨hc, hd⟩⟩))
-        e (List.mem_append_left _ h_d)
-      rcases hds with ⟨yLo, yHi, hvs⟩
+    · rcases drop_chain_of_mem A k hcs e (List.mem_append_left _ h_d) with ⟨yLo, yHi, hvs⟩
       exact RawEdgeGeom.vertSeg true k yLo yHi hvs
-    · have hds := drop_chain_vertSeg A k cs hcs (dropCrossIdxs A cs k)
-        (fun c hc => by
-          dsimp only [dropCrossIdxs] at hc
-          rw [List.mem_reverse, List.mem_filter] at hc
-          exact of_decide_eq_true hc.2)
-        (by subst hcs; exact dropCrossIdxs_pairwise_i_gt A k)
-        (.seg k 2) ((edgeY k.val : Int) - 1) (Or.inl ⟨rfl, rfl⟩)
-        (fun c hc hd => Or.inl (by
-          dsimp only [dropCrossIdxs]
-          rw [List.mem_reverse, List.mem_filter]
-          exact ⟨List.mem_finRange c, decide_eq_true ⟨hc, hd⟩⟩))
-        _ (List.mem_append_right _ (List.mem_singleton.mpr rfl))
-      rcases hds with ⟨yLo, yHi, hvs⟩
+    · rcases drop_chain_of_mem A k hcs _ (List.mem_append_right _ (List.mem_singleton.mpr rfl)) with
+        ⟨yLo, yHi, hvs⟩
       exact RawEdgeGeom.vertSeg true k yLo yHi hvs
     · exact RawEdgeGeom.seg3Self k ⟨rfl, rfl⟩
     · exact RawEdgeGeom.fanIn k _ rfl ⟨rfl, rfl⟩
@@ -3007,6 +2894,14 @@ private theorem nodup_map_inj_mem {α β : Type} {f : α → β} :
       · exact False.elim (ha (hxy.symm ▸ List.mem_map.mpr ⟨x, hx', rfl⟩))
       · exact nodup_map_inj_mem has x hx' y hy' hxy
 
+private theorem hexLocalPt_x_eq_zero :
+    ∀ d w (a : Fin 3), (hexLocalPt d w a).1 = 0 → a.val = 1 := by
+  decide
+
+private theorem hexLocalPt_y_eq_zero :
+    ∀ d w (a : Fin 3), (hexLocalPt d w a).2 = 0 → a.val = 0 := by
+  decide
+
 /-- Equal `x` with `portX` forces local `hex` slot `a = 0`. -/
 theorem hex_x_zero_of_eq_portX {F : Type} {n : Nat} (A : NormABP F n)
     (cs : List (CrossDesc A.edges.length)) (c : Fin cs.length) (a : Fin 3) (isW : Bool)
@@ -3025,12 +2920,62 @@ theorem hex_x_zero_of_eq_portX {F : Type} {n : Nat} (A : NormABP F n)
   rw [slotPos_hex_eq_add] at hx
   dsimp only at hx
   rw [crossX_eq_portX, hpx] at hx
-  have hl0 : (hexLocalPt cs[c.val].isDrop isW a).1 = 0 := by omega
-  rcases a with ⟨av, ha⟩
-  rcases (show av = 0 ∨ av = 1 ∨ av = 2 by omega) with rfl | rfl | rfl
-  · cases isW <;> simp [hexLocalPt] at hl0
-  · exact ⟨rfl, hk, hd⟩
-  · cases isW <;> simp [hexLocalPt] at hl0
+  exact ⟨hexLocalPt_x_eq_zero cs[c.val].isDrop isW a (by omega), hk, hd⟩
+
+private theorem hexCellEdges_ports {F : Type} [CommRing F] {n V E C : Nat}
+    (c : Fin C) (e : RawBipEdge F n V E C) (he : e ∈ hexCellEdges c) :
+    ∃ a b : Fin 3, e.u = .hex c a ∧ e.v = .hex c b ∧
+      ¬ (a.val = 1 ∧ b.val = 1) ∧ ¬ (a.val = 0 ∧ b.val = 0) := by
+  simp only [hexCellEdges, List.mem_cons, List.not_mem_nil, or_false] at he
+  rcases he with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · exact ⟨1, 0, rfl, rfl, by decide, by decide⟩
+  · exact ⟨2, 0, rfl, rfl, by decide, by decide⟩
+  · exact ⟨0, 1, rfl, rfl, by decide, by decide⟩
+  · exact ⟨2, 1, rfl, rfl, by decide, by decide⟩
+  · exact ⟨0, 2, rfl, rfl, by decide, by decide⟩
+  · exact ⟨1, 2, rfl, rfl, by decide, by decide⟩
+  · exact ⟨2, 2, rfl, rfl, by decide, by decide⟩
+
+private theorem abpRawEdges_mem_wire_of_y_ge_12 {F : Type} [CommRing F] {n : Nat}
+    (A : NormABP F n) (cs : List (CrossDesc A.edges.length))
+    {e : RawBipEdge F n A.V A.edges.length cs.length}
+    (he : e ∈ abpRawEdges A cs)
+    (hyu : 12 ≤ (slotPos A cs false e.u).y) (hyv : 12 ≤ (slotPos A cs true e.v).y)
+    (hnothex : ∀ c : Fin cs.length, e ∈ hexCellEdges c → False) :
+    ∃ k' : Fin A.edges.length, e ∈ wireEdgesOfEdge A cs k' := by
+  dsimp only [abpRawEdges] at he
+  simp only [List.mem_append, List.mem_filterMap, List.mem_finRange, true_and,
+    List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap] at he
+  rcases he with (((⟨v, hv'⟩ | (rfl | rfl | rfl)) | ⟨c, hc⟩) | ⟨k', hk'⟩)
+  · split_ifs at hv'; cases Option.some.inj hv'; simp [slotPos] at hyu; try omega
+  · simp [slotPos] at hyu
+  · simp [slotPos] at hyu
+  · simp [slotPos] at hyu
+  · exact False.elim (hnothex c (by simpa [hexCellEdges] using hc))
+  · exact ⟨k', hk'⟩
+
+private theorem portX_inj {F : Type} {n : Nat} (A : NormABP F n)
+    (d₁ d₂ : Bool) (k₁ k₂ : Fin A.edges.length)
+    (h : (portX A d₁ k₁ : Int) = portX A d₂ k₂) : d₁ = d₂ ∧ k₁ = k₂ := by
+  by_contra hne
+  have hsep := portX_sep A d₁ d₂ k₁ k₂ (fun hp => hne ⟨congrArg Prod.fst hp, congrArg Prod.snd hp⟩)
+  omega
+
+private theorem portX_add_two_ne {F : Type} {n : Nat} (A : NormABP F n)
+    (d₂ : Bool) (k₁ k₂ : Fin A.edges.length) :
+    (portX A false k₁ : Int) + 2 ≠ portX A d₂ k₂ := fun h => by
+  by_cases heq : (false, k₁) = (d₂, k₂)
+  · have := Prod.mk.inj heq
+    rw [this.2] at h; cases this.1; omega
+  · have := portX_sep A false d₂ k₁ k₂ heq; omega
+
+private theorem portX_sub_two_ne {F : Type} {n : Nat} (A : NormABP F n)
+    (d₂ : Bool) (k₁ k₂ : Fin A.edges.length) :
+    (portX A true k₁ : Int) - 2 ≠ portX A d₂ k₂ := fun h => by
+  by_cases heq : (true, k₁) = (d₂, k₂)
+  · have := Prod.mk.inj heq
+    rw [this.2] at h; cases this.1; omega
+  · have := portX_sep A true d₂ k₁ k₂ heq; omega
 
 private theorem mem_riserChain_of_vertSeg {F : Type} [CommRing F] {n : Nat}
     (A : NormABP F n) (cs : List (CrossDesc A.edges.length))
@@ -3039,74 +2984,41 @@ private theorem mem_riserChain_of_vertSeg {F : Type} [CommRing F] {n : Nat}
     e ∈ (chainCrossings (F := F) (n := n) 1 (.seg k 0) (riserCrossIdxs A cs k)).1 ++
       [⟨.seg k 1, (chainCrossings (F := F) (n := n) 1 (.seg k 0) (riserCrossIdxs A cs k)).2,
         1, Or.inl rfl, .const 1⟩] := by
-  obtain ⟨hyLo, hy4, hyHi, hxu, hxv, hyuv, _⟩ := hv
+  obtain ⟨hyLo, hy4, _, hxu, hxv, hyuv, _⟩ := hv
   simp only [Bool.false_eq_true, ↓reduceIte] at hyuv
-  have hxk_eq : ∀ d k₁, portX A d k₁ = portX A false k → d = false ∧ k₁ = k := fun d k₁ h => by
-    by_contra hne
-    have hsep := portX_sep A d false k₁ k (fun hp => hne ⟨congrArg Prod.fst hp, congrArg Prod.snd hp⟩)
-    omega
-  have hxk_p2 : ∀ k₁, (portX A false k₁ : Int) + 2 ≠ portX A false k := fun k₁ h => by
-    by_cases heq : (false, k₁) = (false, k)
-    · rw [(Prod.mk.inj heq).2] at h; omega
-    · have hsep := portX_sep A false false k₁ k heq; omega
-  have hxk_m2 : ∀ k₁, (portX A true k₁ : Int) - 2 ≠ portX A false k := fun k₁ h => by
-    have hsep := portX_sep A true false k₁ k (fun hp => absurd (Prod.mk.inj hp).1 (by decide))
-    omega
-  dsimp only [abpRawEdges] at he
-  simp only [List.mem_append, List.mem_filterMap, List.mem_finRange, true_and,
-    List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap] at he
-  rcases he with (((⟨v, hv'⟩ | (rfl | rfl | rfl)) | ⟨c, hc⟩) | ⟨k', hk'⟩)
-  · split_ifs at hv'
-    cases Option.some.inj hv'
-    simp [slotPos] at hyuv; omega
-  · simp [slotPos] at hyuv; omega
-  · simp [slotPos] at hyuv; omega
-  · simp [slotPos] at hyuv; omega
-  · rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    (dsimp only at hxu hxv
-     obtain ⟨ha, _⟩ := hex_x_zero_of_eq_portX A cs c _ false false k hxu
-     obtain ⟨hb, _⟩ := hex_x_zero_of_eq_portX A cs c _ true false k hxv
-     omega)
-  · dsimp only [wireEdgesOfEdge] at hk'
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hk'
-    rcases hk' with ((((((rfl | rfl) | h_r) | (rfl | rfl)) | h_t) | (rfl | rfl)) | h_d) |
-        (rfl | rfl | rfl)
-    · simp [slotPos] at hyuv; omega
-    · simp [slotPos] at hyuv; omega
-    · obtain ⟨c, hc, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 0) _ h_r
-      rw [hu] at hxu
-      obtain ⟨_, hck, _⟩ := hex_x_zero_of_eq_portX A cs c _ false false k hxu
-      have hck' := ((riserCrossIdxs_nodup_mem A cs k').2 c hc).1
-      have hk_eq : k' = k := hck'.symm.trans hck
-      subst hk_eq; exact List.mem_append_left _ h_r
-    · dsimp only [slotPos, portX] at hxu
-      have hk_eq := (hxk_eq false k' (by simpa [portX] using hxu)).2
-      subst hk_eq; exact List.mem_append_right _ (List.mem_singleton.mpr rfl)
-    · dsimp only [slotPos] at hxv
-      exact False.elim (hxk_p2 k' (by simpa [portX] using hxv))
-    · obtain ⟨c, _, hu, _⟩ := chainCrossings_mem_u 0 (.seg k' 1) _ h_t
-      rw [hu] at hxu
-      obtain ⟨h01, _⟩ := hex_x_zero_of_eq_portX A cs c _ false false k hxu
-      simp at h01
-    · dsimp only [slotPos] at hxu
-      exact False.elim (hxk_m2 k' (by simpa [portX] using hxu))
-    · dsimp only [slotPos] at hxv
-      have hf := hxk_eq true k' (by simpa [portX] using hxv)
-      exact absurd hf.1 (by decide)
-    · obtain ⟨c, hc, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 2) _ h_d
-      rw [hu] at hxu
-      obtain ⟨_, _, hcd⟩ := hex_x_zero_of_eq_portX A cs c _ false false k hxu
-      have hcd' := ((dropCrossIdxs_nodup_mem A cs k').2 c hc).2
-      rw [hcd'] at hcd; cases hcd
-    · dsimp only [slotPos] at hxu
-      have hf := hxk_eq true k' (by simpa [portX] using hxu)
-      exact absurd hf.1 (by decide)
-    · dsimp only [slotPos] at hxu
-      have hf := hxk_eq true k' (by simpa [portX] using hxu)
-      exact absurd hf.1 (by decide)
-    · dsimp only [slotPos] at hxv
-      have hf := hxk_eq true k' (by simpa [portX] using hxv)
-      exact absurd hf.1 (by decide)
+  obtain ⟨k', hk'⟩ := abpRawEdges_mem_wire_of_y_ge_12 A cs he (by omega) (by omega)
+    fun c hc => by
+      obtain ⟨a, b, hua, hvb, hne1, _⟩ := hexCellEdges_ports c e hc
+      rw [hua] at hxu; rw [hvb] at hxv
+      exact hne1 ⟨(hex_x_zero_of_eq_portX A cs c a false false k hxu).1,
+        (hex_x_zero_of_eq_portX A cs c b true false k hxv).1⟩
+  dsimp only [wireEdgesOfEdge] at hk'
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hk'
+  rcases hk' with ((((((rfl | rfl) | h_r) | (rfl | rfl)) | h_t) | (rfl | rfl)) | h_d) |
+      (rfl | rfl | rfl)
+  · change _ ∧ (10 : Int) = _ at hyuv; omega
+  · change _ ∧ (10 : Int) = _ at hyuv; omega
+  · obtain ⟨c, hc, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 0) _ h_r
+    rw [hu] at hxu
+    obtain ⟨_, hck, _⟩ := hex_x_zero_of_eq_portX A cs c _ false false k hxu
+    have hk_eq : k' = k := ((riserCrossIdxs_nodup_mem A cs k').2 c hc).1.symm.trans hck
+    subst hk_eq; exact List.mem_append_left _ h_r
+  · have hk_eq := (portX_inj A false false k' k hxu).2
+    subst hk_eq; exact List.mem_append_right _ (List.mem_singleton.mpr rfl)
+  · exact False.elim (portX_add_two_ne A false k' k hxv)
+  · obtain ⟨c, _, hu, _⟩ := chainCrossings_mem_u 0 (.seg k' 1) _ h_t
+    rw [hu] at hxu
+    cases (hex_x_zero_of_eq_portX A cs c _ false false k hxu).1
+  · exact False.elim (portX_sub_two_ne A false k' k hxu)
+  · exact absurd (portX_inj A true false k' k hxv).1 (by decide)
+  · obtain ⟨c, hc, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 2) _ h_d
+    rw [hu] at hxu
+    have hcd := (hex_x_zero_of_eq_portX A cs c _ false false k hxu).2.2
+    have hcd' := ((dropCrossIdxs_nodup_mem A cs k').2 c hc).2
+    rw [hcd'] at hcd; cases hcd
+  · exact absurd (portX_inj A true false k' k hxu).1 (by decide)
+  · exact absurd (portX_inj A true false k' k hxu).1 (by decide)
+  · exact absurd (portX_inj A true false k' k hxv).1 (by decide)
 
 private theorem mem_dropChain_of_vertSeg {F : Type} [CommRing F] {n : Nat}
     (A : NormABP F n) (cs : List (CrossDesc A.edges.length))
@@ -3115,70 +3027,41 @@ private theorem mem_dropChain_of_vertSeg {F : Type} [CommRing F] {n : Nat}
     e ∈ (chainCrossings (F := F) (n := n) 1 (.seg k 2) (dropCrossIdxs A cs k)).1 ++
       [⟨.seg k 3, (chainCrossings (F := F) (n := n) 1 (.seg k 2) (dropCrossIdxs A cs k)).2,
         1, Or.inl rfl, .const 1⟩] := by
-  obtain ⟨hyLo, hy4, hyHi, hxu, hxv, hyuv, _⟩ := hv
+  obtain ⟨hyLo, hy4, _, hxu, hxv, hyuv, _⟩ := hv
   simp only [↓reduceIte] at hyuv
-  have hxk_eq : ∀ d k₁, portX A d k₁ = portX A true k → d = true ∧ k₁ = k := fun d k₁ h => by
-    by_contra hne
-    have hsep := portX_sep A d true k₁ k (fun hp => hne ⟨congrArg Prod.fst hp, congrArg Prod.snd hp⟩)
-    omega
-  have hxk_m2 : ∀ k₁, (portX A true k₁ : Int) - 2 ≠ portX A true k := fun k₁ h => by
-    by_cases heq : (true, k₁) = (true, k)
-    · rw [(Prod.mk.inj heq).2] at h; omega
-    · have hsep := portX_sep A true true k₁ k heq; omega
-  have hxk_p2 : ∀ k₁, (portX A false k₁ : Int) + 2 ≠ portX A true k := fun k₁ h => by
-    have hsep := portX_sep A false true k₁ k (fun hp => absurd (Prod.mk.inj hp).1 (by decide))
-    omega
-  dsimp only [abpRawEdges] at he
-  simp only [List.mem_append, List.mem_filterMap, List.mem_finRange, true_and,
-    List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap] at he
-  rcases he with (((⟨v, hv'⟩ | (rfl | rfl | rfl)) | ⟨c, hc⟩) | ⟨k', hk'⟩)
-  · split_ifs at hv'
-    cases Option.some.inj hv'
-    simp [slotPos] at hyuv; omega
-  · simp [slotPos] at hyuv; omega
-  · simp [slotPos] at hyuv; omega
-  · simp [slotPos] at hyuv; omega
-  · rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    (dsimp only at hxu hxv
-     obtain ⟨ha, _⟩ := hex_x_zero_of_eq_portX A cs c _ false true k hxu
-     obtain ⟨hb, _⟩ := hex_x_zero_of_eq_portX A cs c _ true true k hxv
-     omega)
-  · dsimp only [wireEdgesOfEdge] at hk'
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hk'
-    rcases hk' with ((((((rfl | rfl) | h_r) | (rfl | rfl)) | h_t) | (rfl | rfl)) | h_d) |
-        (rfl | rfl | rfl)
-    · dsimp only [slotPos] at hxu
-      exact absurd (hxk_eq false k' (by simpa [portX] using hxu)).1 (by decide)
-    · dsimp only [slotPos] at hxu
-      exact absurd (hxk_eq false k' (by simpa [portX] using hxu)).1 (by decide)
-    · obtain ⟨c, hc, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 0) _ h_r
-      rw [hu] at hxu
-      obtain ⟨_, _, hcd⟩ := hex_x_zero_of_eq_portX A cs c _ false true k hxu
-      have hcd' := ((riserCrossIdxs_nodup_mem A cs k').2 c hc).2
-      rw [hcd'] at hcd; cases hcd
-    · dsimp only [slotPos] at hxu
-      exact absurd (hxk_eq false k' (by simpa [portX] using hxu)).1 (by decide)
-    · dsimp only [slotPos] at hxv
-      exact False.elim (hxk_p2 k' (by simpa [portX] using hxv))
-    · obtain ⟨c, _, hu, _⟩ := chainCrossings_mem_u 0 (.seg k' 1) _ h_t
-      rw [hu] at hxu
-      obtain ⟨h01, _⟩ := hex_x_zero_of_eq_portX A cs c _ false true k hxu
-      simp at h01
-    · dsimp only [slotPos] at hxu
-      exact False.elim (hxk_m2 k' (by simpa [portX] using hxu))
-    · dsimp only [slotPos] at hxu
-      exact False.elim (hxk_m2 k' (by simpa [portX] using hxu))
-    · obtain ⟨c, hc, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 2) _ h_d
-      rw [hu] at hxu
-      obtain ⟨_, hck, _⟩ := hex_x_zero_of_eq_portX A cs c _ false true k hxu
-      have hck' := ((dropCrossIdxs_nodup_mem A cs k').2 c hc).1
-      have hk_eq : k' = k := hck'.symm.trans hck
-      subst hk_eq; exact List.mem_append_left _ h_d
-    · dsimp only [slotPos] at hxu
-      have hk_eq := (hxk_eq true k' (by simpa [portX] using hxu)).2
-      subst hk_eq; exact List.mem_append_right _ (List.mem_singleton.mpr rfl)
-    · simp [slotPos] at hyuv; omega
-    · simp [slotPos] at hyuv; omega
+  obtain ⟨k', hk'⟩ := abpRawEdges_mem_wire_of_y_ge_12 A cs he (by omega) (by omega)
+    fun c hc => by
+      obtain ⟨a, b, hua, hvb, hne1, _⟩ := hexCellEdges_ports c e hc
+      rw [hua] at hxu; rw [hvb] at hxv
+      exact hne1 ⟨(hex_x_zero_of_eq_portX A cs c a false true k hxu).1,
+        (hex_x_zero_of_eq_portX A cs c b true true k hxv).1⟩
+  dsimp only [wireEdgesOfEdge] at hk'
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hk'
+  rcases hk' with ((((((rfl | rfl) | h_r) | (rfl | rfl)) | h_t) | (rfl | rfl)) | h_d) |
+      (rfl | rfl | rfl)
+  · exact absurd (portX_inj A false true k' k hxu).1 (by decide)
+  · exact absurd (portX_inj A false true k' k hxu).1 (by decide)
+  · obtain ⟨c, hc, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 0) _ h_r
+    rw [hu] at hxu
+    have hcd := (hex_x_zero_of_eq_portX A cs c _ false true k hxu).2.2
+    have hcd' := ((riserCrossIdxs_nodup_mem A cs k').2 c hc).2
+    rw [hcd'] at hcd; cases hcd
+  · exact absurd (portX_inj A false true k' k hxu).1 (by decide)
+  · exact False.elim (portX_add_two_ne A true k' k hxv)
+  · obtain ⟨c, _, hu, _⟩ := chainCrossings_mem_u 0 (.seg k' 1) _ h_t
+    rw [hu] at hxu
+    cases (hex_x_zero_of_eq_portX A cs c _ false true k hxu).1
+  · exact False.elim (portX_sub_two_ne A true k' k hxu)
+  · exact False.elim (portX_sub_two_ne A true k' k hxu)
+  · obtain ⟨c, hc, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 2) _ h_d
+    rw [hu] at hxu
+    obtain ⟨_, hck, _⟩ := hex_x_zero_of_eq_portX A cs c _ false true k hxu
+    have hk_eq : k' = k := ((dropCrossIdxs_nodup_mem A cs k').2 c hc).1.symm.trans hck
+    subst hk_eq; exact List.mem_append_left _ h_d
+  · have hk_eq := (portX_inj A true true k' k hxu).2
+    subst hk_eq; exact List.mem_append_right _ (List.mem_singleton.mpr rfl)
+  · change _ ∧ (10 : Int) = _ at hyuv; omega
+  · change _ ∧ (10 : Int) = _ at hyuv; omega
 
 /-- Equal `y` with `edgeY` forces local `hex` slot `a = 0`. -/
 theorem hex_y_zero_of_eq_edgeY {F : Type} {n : Nat} (A : NormABP F n)
@@ -3193,12 +3076,7 @@ theorem hex_y_zero_of_eq_edgeY {F : Type} {n : Nat} (A : NormABP F n)
   rw [slotPos_hex_eq_add] at hy
   dsimp only [crossY] at hy
   rw [hi] at hy
-  have hl0 : (hexLocalPt cs[c.val].isDrop isW a).2 = 0 := by omega
-  rcases a with ⟨av, ha⟩
-  rcases (show av = 0 ∨ av = 1 ∨ av = 2 by omega) with rfl | rfl | rfl
-  · exact ⟨rfl, hi⟩
-  · cases isW <;> cases hd' : cs[c.val].isDrop <;> simp [hexLocalPt, hd'] at hl0
-  · cases isW <;> cases hd' : cs[c.val].isDrop <;> simp [hexLocalPt, hd'] at hl0
+  exact ⟨hexLocalPt_y_eq_zero cs[c.val].isDrop isW a (by omega), hi⟩
 
 private theorem mem_trackChain_of_horizTrack {F : Type} [CommRing F] {n : Nat}
     (A : NormABP F n) (cs : List (CrossDesc A.edges.length))
@@ -3209,48 +3087,62 @@ private theorem mem_trackChain_of_horizTrack {F : Type} [CommRing F] {n : Nat}
         1, Or.inl rfl, .const 1⟩] := by
   obtain ⟨_, _, _, hyu, hyv, _⟩ := ht
   have hyk : 40 ≤ (edgeY k.val : Int) := by dsimp only [edgeY]; omega
-  dsimp only [abpRawEdges] at he
-  simp only [List.mem_append, List.mem_filterMap, List.mem_finRange, true_and,
-    List.mem_cons, List.not_mem_nil, or_false, List.mem_flatMap] at he
-  rcases he with (((⟨v, hv'⟩ | (rfl | rfl | rfl)) | ⟨c, hc⟩) | ⟨k', hk'⟩)
-  · split_ifs at hv'; cases Option.some.inj hv'; simp [slotPos] at hyu; omega
-  · simp [slotPos] at hyu
-  · simp [slotPos] at hyu
-  · simp [slotPos] at hyu; omega
-  · rcases hc with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-    (dsimp only at hyu hyv
-     obtain ⟨ha, _⟩ := hex_y_zero_of_eq_edgeY A cs c _ false k hyu
-     obtain ⟨hb, _⟩ := hex_y_zero_of_eq_edgeY A cs c _ true k hyv
-     omega)
-  · dsimp only [wireEdgesOfEdge] at hk'
-    simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hk'
-    rcases hk' with ((((((rfl | rfl) | h_r) | (rfl | rfl)) | h_t) | (rfl | rfl)) | h_d) |
-        (rfl | rfl | rfl)
-    · simp [slotPos, edgeY] at hyu; omega
-    · simp [slotPos, edgeY] at hyu; omega
-    · obtain ⟨c, _, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 0) _ h_r
-      rw [hu] at hyu
-      obtain ⟨h10, _⟩ := hex_y_zero_of_eq_edgeY A cs c _ false k hyu
-      simp at h10
-    · simp [slotPos, edgeY] at hyu; omega
-    · simp [slotPos, edgeY] at hyu; omega
-    · obtain ⟨c, hc, hu, _⟩ := chainCrossings_mem_u 0 (.seg k' 1) _ h_t
-      rw [hu] at hyu
-      obtain ⟨_, hci⟩ := hex_y_zero_of_eq_edgeY A cs c _ false k hyu
-      have hci' := (trackCrossIdxs_nodup_mem A cs k').2 c hc
-      have hk_eq : k' = k := hci'.symm.trans hci
-      subst hk_eq; exact List.mem_append_left _ h_t
-    · simp [slotPos, edgeY] at hyu
-      have hk_eq : k' = k := Fin.ext (by omega)
-      subst hk_eq; exact List.mem_append_right _ (List.mem_singleton.mpr rfl)
-    · simp [slotPos, edgeY] at hyv; omega
-    · obtain ⟨c, _, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 2) _ h_d
-      rw [hu] at hyu
-      obtain ⟨h10, _⟩ := hex_y_zero_of_eq_edgeY A cs c _ false k hyu
-      simp at h10
-    · simp [slotPos, edgeY] at hyu; omega
-    · simp [slotPos, edgeY] at hyu; omega
-    · simp [slotPos, edgeY] at hyv; omega
+  obtain ⟨k', hk'⟩ := abpRawEdges_mem_wire_of_y_ge_12 A cs he (by omega) (by omega)
+    fun c hc => by
+      obtain ⟨a, b, hua, hvb, _, hne0⟩ := hexCellEdges_ports c e hc
+      rw [hua] at hyu; rw [hvb] at hyv
+      exact hne0 ⟨(hex_y_zero_of_eq_edgeY A cs c a false k hyu).1,
+        (hex_y_zero_of_eq_edgeY A cs c b true k hyv).1⟩
+  dsimp only [wireEdgesOfEdge] at hk'
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hk'
+  rcases hk' with ((((((rfl | rfl) | h_r) | (rfl | rfl)) | h_t) | (rfl | rfl)) | h_d) |
+      (rfl | rfl | rfl)
+  · change (10 : Int) = _ at hyu; omega
+  · change (10 : Int) = _ at hyu; omega
+  · obtain ⟨c, _, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 0) _ h_r
+    rw [hu] at hyu
+    cases (hex_y_zero_of_eq_edgeY A cs c _ false k hyu).1
+  · change (edgeY k'.val : Int) - 1 = _ at hyu; dsimp only [edgeY] at hyu hyk; omega
+  · change (edgeY k'.val : Int) - 1 = _ at hyu; dsimp only [edgeY] at hyu hyk; omega
+  · obtain ⟨c, hc, hu, _⟩ := chainCrossings_mem_u 0 (.seg k' 1) _ h_t
+    rw [hu] at hyu
+    obtain ⟨_, hci⟩ := hex_y_zero_of_eq_edgeY A cs c _ false k hyu
+    have hk_eq : k' = k := (trackCrossIdxs_nodup_mem A cs k').2 c hc |>.symm.trans hci
+    subst hk_eq; exact List.mem_append_left _ h_t
+  · change (edgeY k'.val : Int) = edgeY k.val at hyu
+    have hk_eq : k' = k := Fin.ext (by dsimp only [edgeY] at hyu; omega)
+    subst hk_eq; exact List.mem_append_right _ (List.mem_singleton.mpr rfl)
+  · change (edgeY k'.val : Int) - 1 = _ at hyv; dsimp only [edgeY] at hyv hyk; omega
+  · obtain ⟨c, _, hu, _⟩ := chainCrossings_mem_u 1 (.seg k' 2) _ h_d
+    rw [hu] at hyu
+    cases (hex_y_zero_of_eq_edgeY A cs c _ false k hyu).1
+  · change (12 : Int) = _ at hyu; omega
+  · change (12 : Int) = _ at hyu; omega
+  · change (10 : Int) = _ at hyv; omega
+
+private theorem chainCrossings_v_nodup {F : Type} [CommRing F] {n V E C : Nat}
+    (pPort : Fin 3) (endU : SideSlot V E C) {k : Fin E} {s : Fin 4}
+    {ls : List (Fin C)} (hls : ls.Nodup) :
+    (((chainCrossings (F := F) (n := n) pPort (.seg k s) ls).1 ++
+      [(⟨endU, (chainCrossings (F := F) (n := n) pPort (.seg k s) ls).2,
+        1, Or.inl rfl, .const 1⟩ : RawBipEdge F n V E C)]).map
+        fun e : RawBipEdge F n V E C => e.v).Nodup := by
+  rw [chainCrossings_v_map, List.nodup_cons]
+  refine ⟨fun hm => ?_, hls.map fun a b h => (SideSlot.hex.inj h).1⟩
+  rcases List.mem_map.mp hm with ⟨_, _, hm'⟩; cases hm'
+
+private theorem chainCrossings_u_nodup {F : Type} [CommRing F] {n V E C : Nat}
+    (pPort : Fin 3) (w0 : SideSlot V E C) {k : Fin E} {s : Fin 4}
+    {ls : List (Fin C)} (hls : ls.Nodup) :
+    (((chainCrossings (F := F) (n := n) pPort w0 ls).1 ++
+      [(⟨.seg k s, (chainCrossings (F := F) (n := n) pPort w0 ls).2,
+        1, Or.inl rfl, .const 1⟩ : RawBipEdge F n V E C)]).map
+        fun e : RawBipEdge F n V E C => e.u).Nodup := by
+  rw [chainCrossings_u_map, List.nodup_append]
+  refine ⟨hls.map fun a b h => (SideSlot.hex.inj h).1, List.nodup_singleton _, fun x hx y hy heq => ?_⟩
+  rw [List.mem_singleton] at hy; subst hy
+  rcases List.mem_map.mp hx with ⟨_, _, hx'⟩
+  rw [← hx'] at heq; cases heq
 
 /-- Disjointness of distinct vertical segments at `(d, k)`. -/
 theorem vertSeg_disjoint_of_ne {F : Type} [CommRing F] {n : Nat}
@@ -3260,61 +3152,41 @@ theorem vertSeg_disjoint_of_ne {F : Type} [CommRing F] {n : Nat}
     (he1 : e₁ ∈ abpRawEdges A cs) (he2 : e₂ ∈ abpRawEdges A cs) (hne : (e₁.u, e₁.v) ≠ (e₂.u, e₂.v))
     (hv1 : VertSegInfo A cs e₁ d k yLo₁ yHi₁) (hv2 : VertSegInfo A cs e₂ d k yLo₂ yHi₂) :
     yHi₁ < yLo₂ ∨ yHi₂ < yLo₁ := by
-  obtain ⟨ha1, hb1, hc1, hxu1, hxv1, hyuv1, hsk1, hLo1, hHi1, hCase1⟩ := hv1
-  obtain ⟨ha2, hb2, hc2, hxu2, hxv2, hyuv2, hsk2, hLo2, hHi2, hCase2⟩ := hv2
   have hne_y : yLo₁ ≠ yLo₂ := by
     intro heq
     subst heq
     rcases d with _ | _
     · have hv_eq : e₁.v = e₂.v := by
-        rcases hCase1 with h12 | ⟨c, hck, hcd, hyc⟩
-        · exact ((hLo1 yLo₁ rfl).1.mp h12).trans ((hLo2 yLo₁ rfl).1.mp h12).symm
-        · exact ((hLo1 yLo₁ rfl).2 c hck hcd hyc).trans
-            ((hLo2 yLo₁ rfl).2 c hck hcd hyc).symm
-      have hr1 := mem_riserChain_of_vertSeg A cs e₁ k yLo₁ yHi₁ he1
-        ⟨ha1, hb1, hc1, hxu1, hxv1, hyuv1, hsk1, hLo1, hHi1, hCase1⟩
-      have hr2 := mem_riserChain_of_vertSeg A cs e₂ k yLo₁ yHi₂ he2
-        ⟨ha2, hb2, hc2, hxu2, hxv2, hyuv2, hsk2, hLo2, hHi2, hCase2⟩
-      have hnd : (((chainCrossings (F := F) (n := n) 1 (.seg k 0) (riserCrossIdxs A cs k)).1 ++
-          [(⟨.seg k 1, (chainCrossings (F := F) (n := n) 1 (.seg k 0) (riserCrossIdxs A cs k)).2,
-            1, Or.inl rfl, .const 1⟩ : RawBipEdge F n A.V A.edges.length cs.length)]).map
-            fun x : RawBipEdge F n A.V A.edges.length cs.length => x.v).Nodup := by
-        rw [chainCrossings_v_map, List.nodup_cons]
-        refine ⟨fun hm => ?_, (riserCrossIdxs_nodup_mem A cs k).1.map
-          fun a b h => (SideSlot.hex.inj h).1⟩
-        rcases List.mem_map.mp hm with ⟨_, _, hm'⟩; cases hm'
-      have heeq := nodup_map_inj_mem hnd e₁ hr1 e₂ hr2 hv_eq
+        rcases hv1.2.2.2.2.2.2.2.2.2 with h12 | ⟨c, hck, hcd, hyc⟩
+        · exact ((hv1.2.2.2.2.2.2.2.1 yLo₁ rfl).1.mp h12).trans
+            ((hv2.2.2.2.2.2.2.2.1 yLo₁ rfl).1.mp h12).symm
+        · exact ((hv1.2.2.2.2.2.2.2.1 yLo₁ rfl).2 c hck hcd hyc).trans
+            ((hv2.2.2.2.2.2.2.2.1 yLo₁ rfl).2 c hck hcd hyc).symm
+      have heeq := nodup_map_inj_mem
+        (chainCrossings_v_nodup (F := F) (n := n) 1 (.seg k 1) (riserCrossIdxs_nodup_mem A cs k).1)
+        e₁ (mem_riserChain_of_vertSeg A cs e₁ k yLo₁ yHi₁ he1 hv1)
+        e₂ (mem_riserChain_of_vertSeg A cs e₂ k yLo₁ yHi₂ he2 hv2) hv_eq
       exact hne (by rw [heeq])
     · have hu_eq : e₁.u = e₂.u := by
-        rcases hCase1 with h12 | ⟨c, hck, hcd, hyc⟩
-        · exact ((hLo1 yLo₁ rfl).1.mp h12).trans ((hLo2 yLo₁ rfl).1.mp h12).symm
-        · exact ((hLo1 yLo₁ rfl).2 c hck hcd hyc).trans
-            ((hLo2 yLo₁ rfl).2 c hck hcd hyc).symm
-      have hd1 := mem_dropChain_of_vertSeg A cs e₁ k yLo₁ yHi₁ he1
-        ⟨ha1, hb1, hc1, hxu1, hxv1, hyuv1, hsk1, hLo1, hHi1, hCase1⟩
-      have hd2 := mem_dropChain_of_vertSeg A cs e₂ k yLo₁ yHi₂ he2
-        ⟨ha2, hb2, hc2, hxu2, hxv2, hyuv2, hsk2, hLo2, hHi2, hCase2⟩
-      have hnd : (((chainCrossings (F := F) (n := n) 1 (.seg k 2) (dropCrossIdxs A cs k)).1 ++
-          [(⟨.seg k 3, (chainCrossings (F := F) (n := n) 1 (.seg k 2) (dropCrossIdxs A cs k)).2,
-            1, Or.inl rfl, .const 1⟩ : RawBipEdge F n A.V A.edges.length cs.length)]).map
-            fun x : RawBipEdge F n A.V A.edges.length cs.length => x.u).Nodup := by
-        rw [chainCrossings_u_map, List.nodup_append]
-        refine ⟨(dropCrossIdxs_nodup_mem A cs k).1.map fun a b h => (SideSlot.hex.inj h).1,
-          List.nodup_singleton _, fun x hx y hy heq => ?_⟩
-        rw [List.mem_singleton] at hy; subst hy
-        rcases List.mem_map.mp hx with ⟨_, _, hx'⟩
-        rw [← hx'] at heq; cases heq
-      have heeq := nodup_map_inj_mem hnd e₁ hd1 e₂ hd2 hu_eq
+        rcases hv1.2.2.2.2.2.2.2.2.2 with h12 | ⟨c, hck, hcd, hyc⟩
+        · exact ((hv1.2.2.2.2.2.2.2.1 yLo₁ rfl).1.mp h12).trans
+            ((hv2.2.2.2.2.2.2.2.1 yLo₁ rfl).1.mp h12).symm
+        · exact ((hv1.2.2.2.2.2.2.2.1 yLo₁ rfl).2 c hck hcd hyc).trans
+            ((hv2.2.2.2.2.2.2.2.1 yLo₁ rfl).2 c hck hcd hyc).symm
+      have heeq := nodup_map_inj_mem
+        (chainCrossings_u_nodup (F := F) (n := n) 1 (.seg k 2) (dropCrossIdxs_nodup_mem A cs k).1)
+        e₁ (mem_dropChain_of_vertSeg A cs e₁ k yLo₁ yHi₁ he1 hv1)
+        e₂ (mem_dropChain_of_vertSeg A cs e₂ k yLo₁ yHi₂ he2 hv2) hu_eq
       exact hne (by rw [heeq])
   rcases lt_or_gt_of_ne hne_y with hlt | hgt
   · left
-    rcases hCase2 with h12 | ⟨c, hck, hcd, hyc⟩
-    · omega
-    · rcases hsk1 c hck hcd with hc1 | hc2 <;> omega
+    rcases hv2.2.2.2.2.2.2.2.2.2 with h12 | ⟨c, hck, hcd, hyc⟩
+    · have := hv1.1; omega
+    · rcases hv1.2.2.2.2.2.2.1 c hck hcd with hc1 | hc2 <;> omega
   · right
-    rcases hCase1 with h12 | ⟨c, hck, hcd, hyc⟩
-    · omega
-    · rcases hsk2 c hck hcd with hc1 | hc2 <;> omega
+    rcases hv1.2.2.2.2.2.2.2.2.2 with h12 | ⟨c, hck, hcd, hyc⟩
+    · have := hv2.1; omega
+    · rcases hv2.2.2.2.2.2.2.1 c hck hcd with hc1 | hc2 <;> omega
 
 /-- Disjointness of distinct horizontal tracks on edge `k`. -/
 theorem horizTrack_disjoint_of_ne {F : Type} [CommRing F] {n : Nat}
@@ -3324,38 +3196,27 @@ theorem horizTrack_disjoint_of_ne {F : Type} [CommRing F] {n : Nat}
     (he1 : e₁ ∈ abpRawEdges A cs) (he2 : e₂ ∈ abpRawEdges A cs) (hne : (e₁.u, e₁.v) ≠ (e₂.u, e₂.v))
     (ht1 : HorizTrackInfo A cs e₁ k xLo₁ xHi₁) (ht2 : HorizTrackInfo A cs e₂ k xLo₂ xHi₂) :
     xHi₁ < xLo₂ ∨ xHi₂ < xLo₁ := by
-  obtain ⟨ha1, hb1, hc1, hyu1, hyv1, hxv1, hxu1, hsk1, hLo1, hHi1, hCase1⟩ := ht1
-  obtain ⟨ha2, hb2, hc2, hyu2, hyv2, hxv2, hxu2, hsk2, hLo2, hHi2, hCase2⟩ := ht2
   have hne_x : xLo₁ ≠ xLo₂ := by
     intro heq
     subst heq
     have hv_eq : e₁.v = e₂.v := by
-      rcases hCase1 with hxp | ⟨c, hci, hxc⟩
-      · exact (hLo1.1.mp hxp).trans (hLo2.1.mp hxp).symm
-      · exact (hLo1.2 c hci hxc).trans (hLo2.2 c hci hxc).symm
-    have htr1 := mem_trackChain_of_horizTrack A cs e₁ k xLo₁ xHi₁ he1
-      ⟨ha1, hb1, hc1, hyu1, hyv1, hxv1, hxu1, hsk1, hLo1, hHi1, hCase1⟩
-    have htr2 := mem_trackChain_of_horizTrack A cs e₂ k xLo₁ xHi₂ he2
-      ⟨ha2, hb2, hc2, hyu2, hyv2, hxv2, hxu2, hsk2, hLo2, hHi2, hCase2⟩
-    have hnd : (((chainCrossings (F := F) (n := n) 0 (.seg k 1) (trackCrossIdxs A cs k)).1 ++
-        [(⟨.seg k 2, (chainCrossings (F := F) (n := n) 0 (.seg k 1) (trackCrossIdxs A cs k)).2,
-          1, Or.inl rfl, .const 1⟩ : RawBipEdge F n A.V A.edges.length cs.length)]).map
-          fun x : RawBipEdge F n A.V A.edges.length cs.length => x.v).Nodup := by
-      rw [chainCrossings_v_map, List.nodup_cons]
-      refine ⟨fun hm => ?_, (trackCrossIdxs_nodup_mem A cs k).1.map
-        fun a b h => (SideSlot.hex.inj h).1⟩
-      rcases List.mem_map.mp hm with ⟨_, _, hm'⟩; cases hm'
-    have heeq := nodup_map_inj_mem hnd e₁ htr1 e₂ htr2 hv_eq
+      rcases ht1.2.2.2.2.2.2.2.2.2.2 with hxp | ⟨c, hci, hxc⟩
+      · exact (ht1.2.2.2.2.2.2.2.2.1.1.mp hxp).trans (ht2.2.2.2.2.2.2.2.2.1.1.mp hxp).symm
+      · exact (ht1.2.2.2.2.2.2.2.2.1.2 c hci hxc).trans (ht2.2.2.2.2.2.2.2.2.1.2 c hci hxc).symm
+    have heeq := nodup_map_inj_mem
+      (chainCrossings_v_nodup (F := F) (n := n) 0 (.seg k 2) (trackCrossIdxs_nodup_mem A cs k).1)
+      e₁ (mem_trackChain_of_horizTrack A cs e₁ k xLo₁ xHi₁ he1 ht1)
+      e₂ (mem_trackChain_of_horizTrack A cs e₂ k xLo₁ xHi₂ he2 ht2) hv_eq
     exact hne (by rw [heeq])
   rcases lt_or_gt_of_ne hne_x with hlt | hgt
   · left
-    rcases hCase2 with hxp | ⟨c, hci, hxc⟩
-    · omega
-    · rcases hsk1 c hci with hc1 | hc2 <;> omega
+    rcases ht2.2.2.2.2.2.2.2.2.2.2 with hxp | ⟨c, hci, hxc⟩
+    · have := ht1.1; omega
+    · rcases ht1.2.2.2.2.2.2.2.1 c hci with hc1 | hc2 <;> omega
   · right
-    rcases hCase1 with hxp | ⟨c, hci, hxc⟩
-    · omega
-    · rcases hsk2 c hci with hc1 | hc2 <;> omega
+    rcases ht1.2.2.2.2.2.2.2.2.2.2 with hxp | ⟨c, hci, hxc⟩
+    · have := ht2.1; omega
+    · rcases ht2.2.2.2.2.2.2.2.1 c hci with hc1 | hc2 <;> omega
 
 /-- Disjointness of any vertical segment and horizontal track. -/
 theorem vertSeg_horizTrack_disjoint {F : Type} [CommRing F] {n : Nat}
