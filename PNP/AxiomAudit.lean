@@ -479,6 +479,7 @@ import PNP.BH95LowDensityAndLogAdviceCore
 import PNP.BH95SharpnessAndWitnessTheorem
 import PNP.BH95SuperSparseCollapseCore
 import PNP.BHHILR21GrammarApproxLowerBoundCore
+import PNP.BHJ08SeriesParallelRegWRTIVariableExtCore
 import PNP.BHKK07CDLMNOPSW16SubsetSETHCore
 import PNP.BHKKMPPlantedCliqueGraphMatrixSoSCore
 import PNP.BHL95SharpnessAndWitnessTheorem
@@ -954,6 +955,7 @@ import PNP.BussThapenDeletionCollapseAndPolyProofs
 import PNP.BussThapenPRToSPRDiscrepancy
 import PNP.BussThapenRATNoDeletionLowerBound
 import PNP.BussTreeContractionFormulaEval
+import PNP.BussYolcuRegularResEffSimCore
 import PNP.BuyAtBulkNetworkDesignAtlas
 import PNP.BuyAtBulkSubadditiveAndTreeRedCore
 import PNP.BvM99BucketCompilerCore
@@ -1062,6 +1064,7 @@ import PNP.CRPWAtomicDescentConeWidthCore
 import PNP.CRT05SublinearMSTComponentCore
 import PNP.CRT05SublinearMSTQueryLBCore
 import PNP.CRTPITAndPrimalityAgrawalBiswas03Atlas
+import PNP.CRTY23IteratedHSGAndCircuitLB
 import PNP.CS63ChomskySchutzenbergerTheorem
 import PNP.CS63DyckAndCFGCore
 import PNP.CS63ParseTreeBracketEncodingCore
@@ -1320,6 +1323,7 @@ import PNP.DM02KnowledgeCompilationMapCore
 import PNP.DNFLearningPTFKS04Atlas
 import PNP.DPDADecidabilityAndBinaryDCFLAtlas
 import PNP.DPFacetsComplexityPY84Atlas
+import PNP.DPTW25CatalyticDerandBPL
 import PNP.DRMNPRMonotoneLiftingKRWCore
 import PNP.DRNVRealCommRoundLifting
 import PNP.DS07Depth3PITAndSharpnessTheorem
@@ -1416,6 +1420,7 @@ import PNP.DivisionEliminationStrassenAtlas
 import PNP.DobzinskiTaxationCommunicationEquivCore
 import PNP.DominatingSetConstantFPTInapproxCore
 import PNP.DonohoStarkMissingBandL1RecoveryCore
+import PNP.DoronTell23MinimalMemoryDerand
 import PNP.DoublyEfficientIPAndUniformDerandAtlas
 import PNP.DovalNonObligatoryPandoraTwoThresholdCore
 import PNP.DownwardCollapsePHHHH98Atlas
@@ -2563,6 +2568,7 @@ import PNP.Lipton91AvgToWorstPermCore
 import PNP.Lipton91PermAverageCaseHardTheorem
 import PNP.Lipton91PermRandomSelfRedCore
 import PNP.ListDecodingPRGSTV01Atlas
+import PNP.LiuPass23LeakageResilientDerand
 import PNP.LocalCommNCFormulaIPSCore
 import PNP.LocalCorrectness
 import PNP.LocalImprovementBoundedArithAtlas
@@ -3561,6 +3567,7 @@ import PNP.RegisterMachineBlock
 import PNP.RegularArithmeticFormulasKSSAtlas
 import PNP.RegularMatroidsTUAndProofRankAtlas
 import PNP.RegularResAndROBP
+import PNP.RegularResNonClosureAndAutomHardnessTheorem
 import PNP.RegularVsDAGResolution
 import PNP.ReichardtTwoReflectionsUpperBound
 import PNP.ReifiedPartrec
@@ -3855,6 +3862,7 @@ import PNP.Shokrollahi06RaptorPrecodeLinearCore
 import PNP.Shor04ChannelAdditivityEquivCore
 import PNP.ShortAdviceDerandGoldreichWigderson02Atlas
 import PNP.ShortCycleSpectralSketchesAtlas
+import PNP.ShortLemmaPHPAndEffectiveResSimAtlas
 import PNP.ShpilkaWigdersonDepth3CircuitCore
 import PNP.ShpilkaWigdersonQuadraticDepth3LB
 import PNP.ShrinkageExponentHastad98Atlas
