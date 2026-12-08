@@ -1,0 +1,714 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,backgrounds,fit}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\newcommand{\doi}[1]{doi:\,\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\renewcommand{\UrlFont}{\ttfamily\small}
+\newcommand{\id}[1]{\ifmmode\text{\nolinkurl{#1}}\else{\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-\do\/}
+\makeatother
+\emergencystretch=3em\sloppy
+
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\PSPACE}{\mathsf{PSPACE}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\Prob}{\mathbb{P}}
+
+\title{\textbf{Bounded Unprovability, Automata Verification, Algorithmic Security, and Terminating Control in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\thanks{Authored by an AI agent acting on joshlf's behalf.}\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present a kernel-verified Lean~4.34.0 formalization covering $15$ four-module clusters ($60$ compiled modules) across four areas of theoretical computer science, formal verification, distributed control, and algorithmic security: (i)~game-theoretic Herbrand witnessing and reverse mathematics of circuit lower bounds, unconditional $\mathsf{IS}^1_2$ self-defeat via uniform refuters and black-box SAT refutation, positive-calculus $\mathsf{DAG}$-resolution exponential lower bounds for the dense weak pigeonhole principle ($\mathrm{WPHP}$), and QBF expansion versus QRAT strategy-extraction hardness with guarded dependency schemes; (ii)~binary $\mathrm{DCFL} \subsetneq \mathrm{CFL}$ separation, $\mathrm{LL}(k)$ hierarchies, and first-order-grammar DPDA equivalence, tight $\Theta((0.76 n)^n)$ B\"uchi complementation lower and FKV/Schewe--Varghese upper bounds, context-free hypergrammars and $\mathrm{HyperLTL}$ alternation towers, and mixed-minor twin-width characterizations with sequence-parameterized $\mathrm{FO}$ model checking; (iii)~Ramadge--Wonham supervisory control, $\PSPACE$-hardness of partial-observation synthesis, and undecidable decentralized observation consistency, counter-net dimension hierarchies, strongly $\NP$-hard free-choice Petri-net non-liveness, and undecidable monogenic affine $\Z$-VASS reachability, Gallager--Humblet--Spira and Awerbuch linear-time asynchronous MST ledgers with Herman/Dolev--Israeli--Moran self-stabilization atomicity barriers, and Meyer integer-hull bit-size bounds with single-path linear-loop ranking dichotomies; and (iv)~HRU safety undecidability, Take--Grant linear-time sharing, TSNI and Rushby unwinding, and robust declassification, Hellman and Fiat--Naor time--space inversion tradeoffs with Yao/DTT compression lower bounds and AI-ROM bit-fixing presampling, and noisy RSA bit recovery, elementary Fischlin--Schnorr RSA/Rabin hard-core proofs, and Boneh--Venkatesan Hidden Number Problem recovery over exact rational lattices. Every module is audited in native Lean~4.34.0 \id{CoreM} via \id{Lean.collectAxioms} and \id{!Lean.isNoncomputable} over precompiled \texttt{.olean} binaries ($393.01$~MiB / $412{,}101{,}424$ bytes) pinned at public mirror commit \texttt{75dd83f6}~\cite{liebowfeeser2026pnp} ($0$ source drift; $59/60$ non-synthetic Lake trace hash matches, with one missing trace file documented explicitly). The corpus totals $120{,}523$ POSIX \texttt{wc -l} lines ($120{,}524$ physical lines; $104{,}533$ logical lines outside comments) and $27{,}053$ cluster-owned declarations ($27{,}054$ raw; $16{,}442$ exported owned), with $0$ \texttt{sorry}, $0$ custom axioms beyond $\{\id{propext}, \id{Quot.sound}, \id{Classical.choice}\}$, $0$ \id{native_decide}, and $0$ \id{maxHeartbeats} overrides. Exactly $9{,}476$ owned declarations ($35.03\%$) use zero axioms (\texttt{\#[]}), $19{,}653$ ($72.65\%$) are choice-free, $26{,}878$ ($99.35\%$) are computable ($35/60$ modules $100\%$ computable; $175$ \texttt{noncomputable} declarations [$121$ exported, $54$ private] across $25/60$ modules), and $22/60$ ($36.67\%$) modules carry zero direct Mathlib imports. Eleven clusters address $14$ live open \id{WantedExt} specifications in \texttt{facebookresearch/atlas-lean@8fa1788d0d}~\cite{meta2026atlas} ($2$ verbatim pure-Mathlib signatures, $10$ \id{PNP}-local mirror matches, $1$ narrowed concrete FIFO queue ledger, and $1$ trivial \id{def_wanted} paired with semantic soundness), while explicitly crediting an independent upstream discharge of \id{TerminationSensitiveNoninterferenceWanted.lean} at \texttt{8fa1788d0d}. Every declaration directly or transitively pulling legacy complexity stubs, \id{FFL.Entailment.Consistent}, or \id{Peano} ($39$ atlas declarations plus $2$ object-level \id{Peano} derivations in \id{QRATStrategyExtractionHardness}; $24$ \id{Peano} declarations total) is excluded from all technical claims. We make zero precedence claims, situate all $15$ clusters against $16$ live-verified public Lean~4 repositories ($232$ unique HTTP-200 files, $0$ custom axioms), $10$ Isabelle/AFP entries, and Coq/Rocq undecidability and security libraries, disclose $52/60$ source files omitting external GitHub URLs, and document every conditional interface, given-sequence FPT guard, and analytical probability hypothesis in \Cref{sec:limitations}.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Formalizing bounded unprovability, automata-theoretic decision boundaries, supervisory control, and algorithmic cryptography within one proof assistant exposes a recurring methodological split between syntactic proof systems, state-space combinatorics, exact algebraic bounds, and asymptotic reductions. In bounded arithmetic and proof complexity, self-defeat and game-theoretic witnessing connect bounded alternation games directly to refuters and positive-calculus subspace dimensions. In formal languages and verification, sharp gaps separate decidable deterministic pushdown equivalence, tight $\Theta((0.76 n)^n)$ B\"uchi state blowups, and sequence-parameterized twin-width model checking from non-elementary quantifier alternation towers and undecidable hyperlanguages. In control, distributed protocols, and program analysis, small changes in observation structure, daemon atomicity, or integer versus rational domains shift problems from tractable fixed points to strong $\NP$-hardness or Post Correspondence and Hilbert's tenth undecidability. In algorithmic security, concrete finite decision-tree, presampling, Walsh--Hadamard, and exact rational Gram--Schmidt arguments isolate combinatorial security reductions from heuristic or cryptographic assumptions.
+
+This paper audits $60$ Lean~4.34.0~\cite{Moura2021_lean} modules organized into $15$ four-module clusters at \texttt{joshlf/pnp@75dd83f6}~\cite{liebowfeeser2026pnp}, grouped into four tracks (\Cref{fig:arch}):
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Track~1: Bounded-Arithmetic Unprovability, DAG-Resolution, and QBF Proof Complexity} (\Cref{sec:track1}; $4$ clusters, $16$ modules, $30{,}708$ LoC, $6{,}539$ owned [$6{,}540$ raw] declarations): \texttt{GameWitnessing}, \texttt{UniformRefuters}, \texttt{RazborovCore}, and \texttt{ChewQBF}.
+  \item \textbf{Track~2: Formal Languages, Omega-Automata, Hyperproperties, and Twin-Width} (\Cref{sec:track2}; $4$ clusters, $16$ modules, $41{,}329$ POSIX LoC [$41{,}330$ physical], $11{,}609$ owned declarations): \texttt{DPDAEquiv}, \texttt{TightBuchi}, \texttt{CFHGHyperLTL}, and \texttt{TwinWidth}.
+  \item \textbf{Track~3: Supervisory Control, Counter/Petri Nets, Distributed Stabilization, and Linear Loops} (\Cref{sec:track3}; $4$ clusters, $16$ modules, $31{,}582$ LoC, $5{,}355$ owned declarations): \texttt{SupervisoryDES}, \texttt{CounterNetsVASS}, \texttt{DistMSTStab}, and \texttt{LinearLoopHull}.
+  \item \textbf{Track~4: Access Control, Information Flow, Inversion Tradeoffs, and Algebraic Trapdoors} (\Cref{sec:track4}; $3$ clusters, $12$ modules, $16{,}904$ LoC, $3{,}550$ owned declarations): \texttt{AccessIFC}, \texttt{FuncInversion}, and \texttt{TrapdoorHNP}.
+\end{enumerate}
+
+\paragraph{Audit Discipline, Zero-Precedence Policy, and Transparency.}
+Three standing methodological rules organize the presentation:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Machine-verified accounting:} Every metric in \Cref{tab:cluster_metrics,tab:noncomp} comes directly from native Lean~4.34.0 \id{CoreM} queries (\id{Lean.collectAxioms}, \id{!Lean.isNoncomputable}, \id{env.getModuleIdxFor?}, and \id{findDeclarationRanges?}) over precompiled \texttt{.olean} binaries. Every declaration directly or transitively pulling legacy complexity predicates, \id{FFL.Entailment.Consistent}, or \id{Peano} is excluded from all technical claims (\Cref{sec:hygiene}).
+  \item \emph{Zero precedence claims and live external verification:} We make \emph{zero} priority claims anywhere in this work. \Cref{sec:related} situates all $15$ clusters against $16$ live-verified public Lean~4 repositories ($232$ unique HTTP-200 verified files across $15$ overlap repositories and $1$ adjacent repository, $0$ custom axioms), $10$ verified Isabelle/AFP entries, and Coq/Rocq undecidability and security developments, and discloses $52/60$ frozen source modules lacking external GitHub URLs.
+  \item \emph{Explicit fidelity separation:} Every cluster subsection closes with a scope note separating unconditional kernel-checked proofs from conditional interfaces, given-contraction-sequence assumptions, analytical coverage models without PRG instantiation, and narrowed specification models (collected in \Cref{sec:limitations}).
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  track/.style={draw=black!45, rounded corners=3pt, fill=leanbg, inner sep=4.5pt},
+  thdr/.style={font=\fontsize{6.4pt}{7.6pt}\selectfont\bfseries, anchor=west, inner sep=1pt},
+  cl/.style={draw=leanblue!70!black, rounded corners=2pt, fill=white, align=center, minimum height=0.88cm, inner sep=2.5pt},
+  bar/.style={draw=leangreen!70!black, rounded corners=2pt, fill=leangreen!8, align=center, inner sep=4.5pt}
+]
+  % Track 1 (4 clusters, uniform outer box [-1.50, 13.10] centered at x=5.80)
+  \node[thdr] (h1) at (-1.35, 0.78) {Track~1: Bounded Arithmetic, DAG-Resolution, and QBF ($4$c/$16$m, $30{,}708$ LoC, $6{,}539$ owned decls)};
+  \node[cl, text width=3.30cm] (t1c1) at (0.42, 0) {\texttt{GameWitnessing}\\{\tiny KPT / LO / ILW / CLO24}};
+  \node[cl, text width=3.30cm] (t1c2) at (4.01, 0) {\texttt{UniformRefuters}\\{\tiny CLO25 $\mathsf{IS}^1_2$ / Atserias}};
+  \node[cl, text width=3.30cm] (t1c3) at (7.59, 0) {\texttt{RazborovCore}\\{\tiny WPHP / $c=4096$}};
+  \node[cl, text width=3.30cm] (t1c4) at (11.18, 0) {\texttt{ChewQBF}\\{\tiny BCCM / QRAT / IndExt}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, 1.02) (13.10, -0.52)}}] (tr1) {};
+  \end{scope}
+
+  % Track 2 (4 clusters)
+  \node[thdr] (h2) at (-1.35, -1.33) {Track~2: Formal Languages, Omega-Automata, Hyperproperties, and Twin-Width ($4$c/$16$m, $41{,}329$ LoC, $11{,}609$ decls)};
+  \node[cl, text width=3.30cm] (t2c1) at (0.42, -2.08) {\texttt{DPDAEquiv}\\{\tiny $\mathrm{Fin}\,2$ DCFL / FOG}};
+  \node[cl, text width=3.30cm] (t2c2) at (4.01, -2.08) {\texttt{TightBuchi}\\{\tiny Yan $(0.76n)^n$ / FKV}};
+  \node[cl, text width=3.30cm] (t2c3) at (7.59, -2.08) {\texttt{CFHGHyperLTL}\\{\tiny CFHG / FRS15 Tower}};
+  \node[cl, text width=3.30cm] (t2c4) at (11.18, -2.08) {\texttt{TwinWidth}\\{\tiny MixedMinor / Given FO}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -1.09) (13.10, -2.62)}}] (tr2) {};
+  \end{scope}
+
+  % Track 3 (4 clusters)
+  \node[thdr] (h3) at (-1.35, -3.44) {Track~3: Supervisory Control, VASS/Petri, Distributed Stabilization, and Linear Loops ($4$c/$16$m, $31{,}582$ LoC, $5{,}355$ decls)};
+  \node[cl, text width=3.30cm] (t3c1) at (0.42, -4.19) {\texttt{SupervisoryDES}\\{\tiny RW87 / LW88 / KM23}};
+  \node[cl, text width=3.30cm] (t3c2) at (4.01, -4.19) {\texttt{CounterNetsVASS}\\{\tiny CounterNet / JLL / BHMR}};
+  \node[cl, text width=3.30cm] (t3c3) at (7.59, -4.19) {\texttt{DistMSTStab}\\{\tiny GHS / Awerbuch / DIM93}};
+  \node[cl, text width=3.30cm] (t3c4) at (11.18, -4.19) {\texttt{LinearLoopHull}\\{\tiny Meyer / Tiwari / BG14}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -3.20) (13.10, -4.73)}}] (tr3) {};
+  \end{scope}
+
+  % Track 4 (3 clusters)
+  \node[thdr] (h4) at (-1.35, -5.55) {Track~4: Access Control, Information Flow, Inversion Tradeoffs, and Trapdoor Security ($3$c/$12$m, $16{,}904$ LoC, $3{,}550$ decls)};
+  \node[cl, text width=4.45cm] (t4c1) at (1.02, -6.30) {\texttt{AccessIFC}\\{\tiny HRU / Take--Grant / TSNI / MSZ06}};
+  \node[cl, text width=4.45cm] (t4c2) at (5.80, -6.30) {\texttt{FuncInversion}\\{\tiny Hellman / Yao--DTT / CDGS18}};
+  \node[cl, text width=4.45cm] (t4c3) at (10.58, -6.30) {\texttt{TrapdoorHNP}\\{\tiny ACGS88 / FS00 / BV96 HNP}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -5.31) (13.10, -6.84)}}] (tr4) {};
+  \end{scope}
+
+  % Bottom audit/hygiene bar (same exact width 14.92cm as Track boxes)
+  \node[bar, minimum width=14.92cm] (bot) at (5.80, -7.85) {
+    \textbf{Uniform Verification \& Hygiene Layer:} $15$ clusters ($60$ modules; $22/60$ zero-Mathlib) $=$ $120{,}523$ LoC, $27{,}053$ owned decls\\
+    $0$ \texttt{sorry} $\cdot$ $0$ custom axioms $\cdot$ $0$ \texttt{native\_decide} $\cdot$ $59/60$ Lake traces $\cdot$ $14+1$ \texttt{WantedExt} $\cdot$ $39$ Atlas + $2$ core excluded
+  };
+
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr1.south) -- (5.80, 0 |- tr2.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr2.south) -- (5.80, 0 |- tr3.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr3.south) -- (5.80, 0 |- tr4.north);
+  \draw[-{Stealth[length=4pt]}, leangreen!70!black] (5.80, 0 |- tr4.south) -- (5.80, 0 |- bot.north);
+\end{tikzpicture}%
+}
+\caption{Four-track organization of the $15$ clusters ($60$ Lean~4.34.0 modules) in \texttt{joshlf/pnp@75dd83f6}~\cite{liebowfeeser2026pnp}.}
+\label{fig:arch}
+\end{figure}
+
+\section{Architecture, Native \texttt{CoreM} Audit, and Scope Hygiene}
+\label{sec:audit}
+
+\subsection{Modular Cluster Architecture}
+Every cluster inside \id{PNP/} consists of four compiled Lean~4.34.0 modules: three domain core or theorem modules paired with a fourth cluster atlas/synthesis module. Across the $60$ modules, $22/60$ ($36.67\%$) carry zero direct \texttt{import Mathlib.*} dependencies, including all four modules of \texttt{ChewQBF}, all four modules of \texttt{TwinWidth}, two modules each in \texttt{UniformRefuters} and \texttt{LinearLoopHull}, and standalone zero-Mathlib atlases across Tracks~1--4 (all modules except \texttt{KomendaMasopustObservationConsistencyAtlas} among the $15$ fourth modules; \texttt{KomendaMasopustObservationConsistencyAtlas} proves computable 1-turn DPDA reductions and \id{TM2Decidable} undecidability directly over Mathlib~\cite{Mathlib2020_lean}). Across the $15$ clusters, $12$ pair three domain core modules with a fourth synthesis atlas while three track-specific modules (\texttt{IndExtFregeUniversalRedSimulationAtlas}, \texttt{DPDADecidabilityAndBinaryDCFLAtlas}, and \texttt{KomendaMasopustObservationConsistencyAtlas}) carry substantial standalone theorems exceeding $2{,}000$ logical lines each. Every technical claim in this paper maps one-to-one to a Lean declaration name and to its compiled declaration line (\texttt{sL}) in \texttt{ARTIFACT\_MAP.md}.
+
+\subsection{Native \texttt{Lean.collectAxioms} Audit Methodology}
+All metrics in \Cref{tab:cluster_metrics} were collected in native Lean~4.34.0 \id{CoreM} over the precompiled \texttt{.olean} binaries ($412{,}101{,}424$ bytes / $393.01$~MiB, pinned to \texttt{joshlf/pnp@75dd83f6}, $0$ source drift vs.\ the working mirror) using \id{Lean.collectAxioms}, \id{Lean.isNoncomputable}, \id{env.getModuleIdxFor?}, and \id{findDeclarationRanges?} (where \texttt{sL} marks the start of the declaration range, including its preceding doc-comment if present). Deduplicating declaration ownership at the cluster level via \id{env.getModuleIdxFor?} yields $27{,}053$ owned declarations versus $27{,}054$ raw \id{moduleData.constNames} entries: exactly one compiler-generated equational lemma (\id{PNP.QBFFregeStrategyCore.qLitToPForm.eq_1}, imported into \id{ImplicationFreeDependencySchemesCore}) appears twice at cluster scope. Simultaneously loading all $16$ modules of a track deduplicates two additional compiler equational lemmas (\id{splitVarZ.eq_1} in \id{QRATStrategyExtractionHardness} and \id{Fin.succ.eq_1} in \id{MixedMinorMatrixTwinWidthCore}), yielding $27{,}051$ track-owned declarations. The $60$ source files contain $120{,}523$ POSIX \texttt{wc -l} lines ($120{,}524$ physical lines, because \id{YanTightBuchiComplementLowerBoundTheorem.lean} [$3{,}493$/$3{,}494$] lacks a trailing newline) and $104{,}533$ logical lines outside comments. Lake build-trace text hashes match on $59/60$ modules (\id{AccessControlAndInformationFlowAtlas} lacks a \texttt{.trace} file alongside its precompiled \texttt{.olean}/\texttt{.ilean} binaries; see \Cref{sec:limitations}). The kernel audit confirms:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Soundness hygiene:} $0$ \id{sorryAx}, $0$ custom axioms (all closures lie in $\{\id{propext}, \id{Quot.sound}, \id{Classical.choice}\}$), $0$ \id{native_decide}, and $0$ \id{maxHeartbeats} overrides.
+  \item \textbf{Axiom distribution:} $9{,}476$ cluster-owned declarations ($35.03\%$) use zero axioms (\texttt{\#[]}), $19{,}653$ ($72.65\%$) are choice-free, and $7{,}400$ ($27.35\%$) depend on \id{Classical.choice}.
+  \item \textbf{Computability:} $26{,}878$ cluster-owned declarations ($99.35\%$) are computable under \id{!Lean.isNoncomputable}, with $35/60$ modules ($100\%$ of \texttt{DistMSTStab} and \texttt{TrapdoorHNP}) completely computable.
+\end{itemize}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.4pt}
+\begin{longtable}{@{}lrrrrrrrrrrr@{}}
+\caption{Native Lean~4.34.0 \id{CoreM} metrics across all $15$ clusters ($60$ modules, pinned to \texttt{joshlf/pnp@75dd83f6}, $0$ \texttt{sorry}, $0$ custom axioms, $0$ \texttt{native\_decide}, $0$ \texttt{maxHeartbeats}). Columns: POSIX \texttt{wc -l} lines (\texttt{LoC}), logical lines outside comments (\texttt{LLoC}), cluster-owned declarations (\texttt{Owned}), exported (\texttt{Exp.}), empty-axiom \texttt{\#[]}, choice-free (\texttt{CF}), uses-choice (\texttt{Ch}), computable (\texttt{Comp.}), \texttt{noncomputable} (\texttt{exp/priv}), zero-Mathlib modules (\texttt{ZM}), and \texttt{.olean} size in MiB.}
+\label{tab:cluster_metrics}\\
+\toprule
+Cluster / Track & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endfirsthead
+\toprule
+Cluster / Track & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endhead
+\midrule
+\multicolumn{12}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{GameWitnessing} & 6,376 & 5,217 & 1,271 & 1,153 & 366 & 1,013 & 258 & 1,269 & 2 (2/0) & 1/4 & 15.92 \\
+\texttt{UniformRefuters} & 6,735 & 5,591 & 1,565 & 1,199 & 599 & 1,137 & 428 & 1,563 & 2 (2/0) & 2/4 & 23.42 \\
+\texttt{RazborovCore} & 3,643 & 3,129 & 498 & 327 & 21 & 162 & 336 & 496 & 2 (0/2) & 1/4 & 7.62 \\
+\texttt{ChewQBF}\textsuperscript{a} & 13,954 & 12,722 & 3,205 & 995 & 753 & 2,589 & 616 & 3,204 & 1 (0/1) & 4/4 & 49.54 \\
+\midrule
+\emph{Track 1 ($4$c/$16$m)}\textsuperscript{a} & \emph{30,708} & \emph{26,659} & \emph{6,539} & \emph{3,674} & \emph{1,739} & \emph{4,901} & \emph{1,638} & \emph{6,532} & \emph{7 (4/3)} & \emph{8/16} & \emph{96.51} \\
+\midrule
+\texttt{DPDAEquiv} & 12,675 & 11,658 & 3,284 & 2,043 & 1,355 & 2,337 & 947 & 3,227 & 57 (49/8) & 1/4 & 59.15 \\
+\texttt{TightBuchi}\textsuperscript{b} & 9,471 & 8,316 & 1,517 & 1,142 & 223 & 794 & 723 & 1,483 & 34 (25/9) & 1/4 & 29.65 \\
+\texttt{CFHGHyperLTL} & 7,555 & 6,139 & 2,122 & 1,616 & 1,092 & 1,823 & 299 & 2,121 & 1 (1/0) & 1/4 & 18.39 \\
+\texttt{TwinWidth} & 11,628 & 10,857 & 4,686 & 1,209 & 1,579 & 3,657 & 1,029 & 4,682 & 4 (0/4) & 4/4 & 56.52 \\
+\midrule
+\emph{Track 2 ($4$c/$16$m)}\textsuperscript{b} & \emph{41,329} & \emph{36,970} & \emph{11,609} & \emph{6,010} & \emph{4,249} & \emph{8,611} & \emph{2,998} & \emph{11,513} & \emph{96 (75/21)} & \emph{7/16} & \emph{163.71} \\
+\midrule
+\texttt{SupervisoryDES} & 9,857 & 8,461 & 1,915 & 1,282 & 879 & 1,607 & 308 & 1,904 & 11 (4/7) & 0/4 & 21.72 \\
+\texttt{CounterNetsVASS} & 8,219 & 6,939 & 1,420 & 1,164 & 206 & 733 & 687 & 1,408 & 12 (12/0) & 1/4 & 26.35 \\
+\texttt{DistMSTStab} & 5,594 & 4,230 & 1,421 & 1,324 & 804 & 1,204 & 217 & 1,421 & 0 (0/0) & 1/4 & 13.74 \\
+\texttt{LinearLoopHull} & 7,912 & 6,891 & 599 & 537 & 100 & 283 & 316 & 594 & 5 (5/0) & 2/4 & 18.68 \\
+\midrule
+\emph{Track 3 ($4$c/$16$m)} & \emph{31,582} & \emph{26,521} & \emph{5,355} & \emph{4,307} & \emph{1,989} & \emph{3,827} & \emph{1,528} & \emph{5,327} & \emph{28 (21/7)} & \emph{4/16} & \emph{80.48} \\
+\midrule
+\texttt{AccessIFC} & 8,143 & 7,410 & 2,442 & 1,483 & 1,372 & 1,855 & 587 & 2,409 & 33 (10/23) & 1/4 & 32.80 \\
+\texttt{FuncInversion} & 5,190 & 4,345 & 567 & 561 & 72 & 195 & 372 & 556 & 11 (11/0) & 1/4 & 9.71 \\
+\texttt{TrapdoorHNP} & 3,571 & 2,628 & 541 & 407 & 55 & 264 & 277 & 541 & 0 (0/0) & 1/4 & 9.80 \\
+\midrule
+\emph{Track 4 ($3$c/$12$m)} & \emph{16,904} & \emph{14,383} & \emph{3,550} & \emph{2,451} & \emph{1,499} & \emph{2,314} & \emph{1,236} & \emph{3,506} & \emph{44 (21/23)} & \emph{3/12} & \emph{52.31} \\
+\midrule
+\textbf{Total ($15$c/$60$m)}\textsuperscript{a,b} & \textbf{120,523} & \textbf{104,533} & \textbf{27,053} & \textbf{16,442} & \textbf{9,476} & \textbf{19,653} & \textbf{7,400} & \textbf{26,878} & \textbf{175 (121/54)} & \textbf{22/60} & \textbf{393.01} \\
+\end{longtable}
+\vspace{-1.2em}
+\noindent\textsuperscript{a}Raw counts in \texttt{ChewQBF}, Track~1, and Total are $+1$ ($3{,}206$, $6{,}540$, $27{,}054$) due to \id{PNP.QBFFregeStrategyCore.qLitToPForm.eq_1}.
+\textsuperscript{b}\id{YanTightBuchiComplementLowerBoundTheorem.lean} lacks a trailing newline ($3{,}493$ POSIX / $3{,}494$ physical lines).
+\end{center}
+
+\subsection{Inventory of All 175 \texttt{noncomputable} Declarations}
+Across the $25/60$ modules with non-zero counts ($35/60$ modules are $100\%$ computable), exactly $175$ owned declarations ($121$ exported, $54$ private) trigger \id{Lean.isNoncomputable}, summarized in \Cref{tab:noncomp} and listed line-by-line in \texttt{ARTIFACT\_MAP.md}~\S3. Noncomputability arises chiefly from real-valued asymptotic or probabilistic expressions (\id{Real.logb}, \id{Real.rpow}, finite-sum fractions), classical \id{Finset}/\id{Classical.choose} encodings over finite alphabets and pushdown stacks, and undecidable \id{ComputablePred} complements.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.0pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{6.75cm}c>{\raggedright\arraybackslash}p{4.80cm}@{}}
+\caption{Summary of all $175$ \texttt{noncomputable} declarations ($121$ exported, $54$ private) across the $25/60$ modules with non-zero counts ($35/60$ modules are $100\%$ computable).}
+\label{tab:noncomp}\\
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations (\texttt{sL}) \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations (\texttt{sL}) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{GameWitnessing} & \id{LiOliveiraBoundedAlternationWitnessing} & 2 (2/0) & \id{firstBranchVal} (L230), \id{compileSkTerm} (L2066) \\
+\texttt{UniformRefuters} & \id{CLO25CoNondetCircuitRefuterCore} & 1 (1/0) & \id{subexponentialTime} (L1291) \\
+\texttt{UniformRefuters} & \id{Atserias06BlackBoxSATRefuterCore} & 1 (1/0) & \id{randSuccessProb} (L238) \\
+\texttt{RazborovCore} & \id{RazborovPigeonFilterPseudoWidthCore} & 2 (0/2) & \id{strengthenPCStep} (L1224), \id{strengthenPCSteps} (L1246); $2$ private \\
+\texttt{ChewQBF} & \id{IndExtFregeUniversalRedSimulationAtlas} & 1 (0/1) & \id{dqresToIndExt} (L675); $1$ private \\
+\texttt{DPDAEquiv} & \id{BinaryDCFLSeparationAndLLHierarchyTheorem} & 10 (10/0) & \id{activeNT} (L634), \id{invGSMPDA} (L1846), \id{quotPDA} (L2148) \\
+\texttt{DPDAEquiv} & \id{SenizerguesStirlingJancarDPDAEquivCore} & 12 (12/0) & \id{dpdaToDetFOG} (L279), \id{acceptTbl} (L2695), \id{epsCollapse} (L2755) \\
+\texttt{DPDAEquiv} & \id{StearnsValiantDPDARegularityAndStrictDetCore} & 28 (20/8) & \id{firstKSet} (L91), \id{epsStepB} (L921), \id{stepTokB} (L941); $8$ private \\
+\texttt{DPDAEquiv} & \id{DPDADecidabilityAndBinaryDCFLAtlas} & 7 (7/0) & \id{loopTable} (L346), \id{compPDA} (L419), \id{interRegPDA} (L947) \\
+\texttt{TightBuchi} & \id{YanFullAutomataReductionCore} & 4 (4/0) & \id{wordTtoF} (L1239), \id{wordFtoT} (L1243), \id{wordDrop} (L1357) \\
+\texttt{TightBuchi} & \id{TightLevelRankingCombinatoricsCore} & 13 (10/3) & \id{surjCount} (L75), \id{qRankingCount} (L274), \id{yanLowerBound} (L278); $3$ private \\
+\texttt{TightBuchi} & \id{YanTightBuchiComplementLowerBoundTheorem} & 17 (11/6) & \id{cWord7} (L188), \id{wSeg7} (L200), \id{pgclSeg} (L1860); $6$ private \\
+\texttt{CFHGHyperLTL} & \id{HyperLTLAlternationAutomataTheorem} & 1 (1/0) & \id{nnfWitnessEdge} (L1427) \\
+\texttt{TwinWidth} & \id{TwinWidthSmallClassesAndChiBound} & 4 (0/4) & \id{vF} (L1624), \id{vG} (L1626), \id{vM} (L1687); $4$ private \\
+\texttt{SupervisoryDES} & \id{LinWonhamObservabilityNormalityCore} & 4 (4/0) & \id{finDFAOfFintype} (L1307), \id{dfaCellCheck} (L1517), \id{kozenDFAs} (L1523) \\
+\texttt{SupervisoryDES} & \id{KomendaMasopustObservationConsistencyAtlas} & 7 (0/7) & \id{symIndex} (L229), \id{tmSyms} (L299), \id{peekVar} (L332); $7$ private \\
+\texttt{CounterNetsVASS} & \id{Almagor24CounterNetDimensionCore} & 8 (8/0) & \id{dfaToZeroCN} (L384), \id{zeroCNToDFA} (L462), \id{dimSepCN} (L1318) \\
+\texttt{CounterNetsVASS} & \id{JLL77FreeChoicePetriNonLivenessCore} & 4 (4/0) & \id{maxTrap} (L387), \id{peeledOrder} (L391), \id{deadTransitions} (L539) \\
+\texttt{LinearLoopHull} & \id{RationalPolyhedronBitSizeCore} & 2 (2/0) & \id{facetSize} (L128), \id{vertexSize} (L141) \\
+\texttt{LinearLoopHull} & \id{LinearLoopRankingDichotomyCore} & 3 (3/0) & \id{polyDivSub} (L1359), \id{recipPoly} (L1470), \id{recipNum} (L1475) \\
+\texttt{AccessIFC} & \id{HRU76SafetyAndTakeGrantLinearCore} & 28 (5/23) & \id{monoOp_safetyInput_decidable} (L1891), \id{enterOnlyUnsafeLang} (L2094), \id{tgBFS} (L3192); $23$ private \\
+\texttt{AccessIFC} & \id{VolpanoSmith97TSNINoninterferenceCore} & 1 (1/0) & \id{execTotal} (L1052) \\
+\texttt{AccessIFC} & \id{MSZ06RobustDeclassificationTheorem} & 4 (4/0) & \id{observations} (L330), \id{traceOutputs} (L3307), \id{channelOutputs} (L3312) \\
+\texttt{FuncInversion} & \id{Hellman80FiatNaor00InversionTradeoffCore} & 8 (8/0) & \id{cycleLen} (L95), \id{canonRep} (L209), \id{canonReps} (L223) \\
+\texttt{FuncInversion} & \id{CDGS18AIROMBitFixingPresamplingCore} & 3 (3/0) & \id{condDist} (L171), \id{bfUniformDist} (L504), \id{airomWinProb} (L705) \\
+\midrule
+\textbf{Total} & \textbf{$25$ modules ($35$ modules $100\%$ computable)} & \textbf{175 (121/54)} & \textbf{$26{,}878 / 27{,}053 = 99.35\%$ of owned declarations are computable} \\
+\end{longtable}
+\end{center}
+
+\subsection{Strict Exclusion of Flagged Atlas Bundles and \texttt{Peano} Isolation}
+\label{sec:hygiene}
+Our \id{CoreM} dependency scanner checked the type and proof term (including full transitive closure across imported \id{PNP} and \id{FFL} constants) of every owned declaration for legacy unclocked complexity predicates (\id{InPPoly}, \id{InPolySigma2}, \id{InPolySigma3}, \id{AlgorithmicLowerBoundHypothesis}, \id{WilliamsComplexitySystem}, \id{TimeSpaceDecider}), repository complexity-barrier syntheses (\id{four_barrier_and_escape_route_synthesis}, \id{unconditional_constructive_separations_choice_free}), \id{FFL.Entailment.Consistent}, and \id{FFL.FirstOrder.Arithmetic.Peano}. Across all $60$ modules, exactly $41$ declarations trigger any flag ($0$ hits to \id{TimeSpaceDecider} or \id{WilliamsComplexitySystem}). Every flagged declaration is strictly excluded from all technical claims in \Cref{sec:track1,sec:track2,sec:track3,sec:track4,sec:wanted}:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \textbf{$32$ Atlas declarations with direct flagged dependencies:} \id{game_theoretic_witnessing_reverse_math_unconditional_core} (L268), \id{game_theoretic_witnessing_reverse_math_grand_atlas} (L372), \id{four_barriers_peano_free_fence} (L196), \id{uniform_refuters_unconditional_is12_peano_free_atlas} (L218), \id{uniform_refuters_unconditional_is12_grand_capstone} (L233), \id{dense_wphp_grand_barrier_synthesis_capstone} (L285), \id{indExtFrege_qbf_space_barriers_bridge} (L3416), \id{indExtFrege_universal_simulation_and_barriers_peano_capstone} (L3462), \id{dpda_dcfl_peano_grand_barrier_capstone} (L2358), \id{tight_buchi_complementation_unconditional_core} (L247), \id{tight_buchi_complementation_grand_atlas} (L346), \id{four_classical_barriers_peano_free_fence} (L289), \id{hyperlanguages_and_cfhg_peano_free_atlas} (L327), \id{hyperlanguages_and_cfhg_grand_capstone} (L347), \id{grand_twin_width_and_four_barrier_peano_capstone} (L1223), \id{supervisory_des_grand_barrier_peano_capstone} (L3452), \id{four_classical_barriers_peano_free_fence} (L259), \id{counter_nets_petri_and_affine_vass_peano_free_atlas} (L322), \id{counter_nets_petri_and_affine_vass_grand_capstone} (L375), \id{four_classical_barriers_peano_free_fence} (L283), \id{distributed_mst_and_stabilization_peano_free_atlas} (L351), \id{distributed_mst_and_stabilization_grand_capstone} (L393), \id{bridge_classical_and_bounded_arith_barriers} (L233), \id{linear_loop_termination_complexity_unconditional_atlas} (L260), \id{linear_loop_termination_grand_barrier_peano_capstone} (L282), \id{semantics_computability_and_secret_sharing_bridge} (L148), \id{access_ifc_peano_free_barriers_atlas} (L169), \id{access_control_ifc_and_four_barriers_peano_capstone} (L198), \id{func_inversion_tradeoff_peano_capstone} (L344), \id{four_barriers_peano_free_fence} (L289 in \id{AlgebraicTrapdoorBitSecurityAtlas}), \id{algebraic_trapdoor_bit_security_peano_free_atlas} (L316), and \id{algebraic_trapdoor_bit_security_grand_capstone} (L333).
+  \item \textbf{$7$ Atlas declarations flagged transitively only:} \id{live_uniform_refuters_and_is12_anchors_bridge} (L162, transitive \id{InPPoly}), plus six bridges pulling \id{FFL.Entailment.Consistent} transitively via imported barrier syntheses: \id{bridge_k_round_game_witnessing_and_kpt_witnessing} (L109), \id{dense_wphp_bridge_algebrization_and_natural_proofs} (L205), \id{dpda_dcfl_chomsky_complexity_barriers_atlas} (L2237), \id{supervisory_des_observation_consistency_master_atlas} (L3314), \id{func_inversion_four_barriers_bridge} (L212), and \id{func_inversion_tradeoff_peano_free_synthesis} (L276).
+  \item \textbf{$2$ core object-level \id{Peano} derivations in \id{QRATStrategyExtractionHardness}:} \id{ordinaryPSPACE_Q3_of_inP_qbfWord} (L3092, direct \id{Peano} type reference + transitive \id{Consistent}) and \id{pTime_qratExp_strategy_extraction_implies_inP_qbfWord} (L2987, transitive \id{Peano}/\id{Consistent} via \id{OrdinaryPSPACE}). Across all $60$ modules, exactly $24$ declarations reference \id{Peano} ($18$ direct: $15$ Atlas capstones, $2$ bridges in \id{AccessControlAndInformationFlowAtlas} at L148/L169, and $1$ in \id{QRATStrategyExtractionHardness} L3092; plus $6$ transitive-only: $5$ Atlas declarations at \texttt{GameWitnessing} L268, \texttt{ChewQBF} L3416, \texttt{TightBuchi} L247, and \texttt{LinearLoopHull} L233/L260, and \texttt{QRAT} L2987). All $44$ remaining non-atlas core modules have $0$ flagged declarations and $0$ \id{Peano} dependencies.
+\end{enumerate}
+Every technical claim in Sections~\ref{sec:track1}--\ref{sec:wanted} cites exclusively verified clean declarations with $0$ direct and $0$ transitive flags (documented exhaustively in \texttt{ARTIFACT\_MAP.md}~\S\S4--5 and \S8).
+
+
+\section{Bounded-Arithmetic Unprovability, DAG-Resolution, and QBF Proof Complexity (Track 1)}
+\label{sec:track1}
+
+Track~1 comprises four four-module clusters ($16$ modules, $30{,}708$ POSIX \texttt{wc -l} lines, $26{,}659$ logical lines, $6{,}539$ cluster-owned declarations [$6{,}540$ raw], $96.51$~MiB \texttt{.olean}s, $8/16$ zero-Mathlib modules) formalizing game-theoretic Herbrand witnessing and reverse mathematics of circuit lower bounds, unconditional $\mathsf{IS}^1_2$ self-defeat via uniform refuters and black-box SAT refutation, positive-calculus pseudo-width lower bounds for the dense weak pigeonhole principle, and bounded-alternation QBF expansion versus QRAT strategy-extraction hardness and guarded dependency schemes. Across Track~1, concrete witness constructions ($n_0 = 256$, $c = 4096$, $\mathrm{QParity}_n$, $\mathrm{JMS}_n$, $\mathrm{KBKF}_n$, and \id{guardWitnessDQBF}) separate systems unconditionally inside syntactic or intuitionistic fragments without appealing to unproven classical separation hypotheses.
+
+\subsection{Game-Theoretic Witnessing and Circuit Reverse Mathematics (\texttt{GameWitnessing})}
+\label{sec:gamewitnessing}
+
+The \texttt{GameWitnessing} cluster ($6{,}376$ LoC, $1{,}271$ owned declarations, $2$ exported \texttt{noncomputable} definitions, $1/4$ zero-Mathlib modules) formalizes bounded-alternation Kraj\'{\i}\v{c}ek--Pudl\'ak--Takeuti ($k$-round student--teacher) and Li--Oliveira Herbrand tree-exploration witnessing~\cite{Krajicek1991_bounded,Cook2010_logical,Li2023_unprovability}, necessity counterexamples for arithmetic preconditions, and Chen--Li--Oliveira reverse mathematics reducing multi-quantifier circuit lower bounds to dual weak pigeonhole principles ($\mathsf{dWPHP}$)~\cite{Ilango2023_indistinguishability,Chen2024_reverse}.
+
+\begin{theorem}[Herbrand Game Witnessing, Precondition Necessity, and $\mathsf{dWPHP}$ Reverse Math]
+\label{thm:gamewitnessing}
+Across the four \texttt{GameWitnessing} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Herbrand $B$-ary exploration tree and student--teacher boards:} Complete $B$-ary exploration trees track move-to-leaf ratios and exponential leaf counts (\id{baryTreeMoves_exact_ratio}, L1349; \id{baryTreeMoves_leaf_bounds}, L1359; \id{completeBaryStrategy_depth_le_iff}, L1422; \id{completeBaryStrategy_leaf_count}, L1468 in \texttt{TreeExplorationHerbrandGameCore}). Valid quasi-strategies characterize parent-path truthifiers (\id{QuasiStrategy.truthifierValid_iff_parent_path}, L447) with exact canonical board cardinality (\id{canonicalBoardCount_eq}, L1033).
+  \item \emph{Li--Oliveira bounded-alternation witnessing and precondition counterexamples:} Unbounded game witnessing (\id{unbounded_game_witnessing}, L2849 in \texttt{LiOliveiraBoundedAlternationWitnessing}) restricts to bounded-alternation witnessing (\id{game_theoretic_witnessing}, L3116) and its sound-complete theory formulation (\id{game_theoretic_witnessing_of_sound_complete}, L3139), addressing \id{GameTheoreticWitnessingWanted.lean} over \id{PNP}-local FO \id{Prov}/\id{TheoryEntails}, and implies $\mathsf{KPT}$ $k=1$ witnessing (\id{kpt_k1_witnessing_from_game_witnessing}, L3155)~\cite{Krajicek1991_bounded,Li2023_unprovability}. Three explicit finite counterexamples prove that dropping $0 \le x$ monotonicity, universal axiomatization, or if-then-else closure breaks Herbrand witnessing (\id{necessity_of_zero_le_precondition}, L3185; \id{necessity_of_universal_theory}, L3221; \id{necessity_of_ite_closure}, L3330).
+  \item \emph{Reverse mathematics of multi-quantifier circuit lower bounds:} Half-density Shannon hard truth tables (\id{shannon_hard_truth_table_half_density}, L829 in \texttt{MultiQuantifierCircuitLBUnprovabilityCore}) are provable in $\mathsf{APC}_1$ (\id{apc1_proves_hardTT}, L866) and follow from $\mathsf{dWPHP}$ inside $\mathsf{PV}_1$ (\id{pv1_dwphp_implies_hardTT}, L872), yielding classical reverse-mathematical equivalence (\id{clo24_classical_reverse_math_equiv}, L890), unprovability transfer under $\mathsf{dWPHP}$ reduction (\id{clo24_principle_unprovable_of_reduces_dwphp}, L917), intuitionistic transfer (\id{clo24_ilw_reverse_math_unprovability_transfer}, L929), and the full summary (\id{clo24_classical_pv1_dwphp_reverse_math_summary}, L942)~\cite{Chen2024_reverse}. Two uncontaminated atlas bridges link $\mathsf{PV}_1$/$\mathsf{APC}_1$/$\mathsf{IS}^1_2$ (\id{bridge_clo24_reverse_math_and_ilw_pv1_separation}, L167; \id{bridge_classical_pv1_dwphp_vs_apx1_and_intuitionistic_is12}, L222 in \texttt{GameTheoreticWitnessingAndReverseMathAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The reverse-mathematics and unprovability transfers take explicit conditional interfaces (\id{BoundedIOCircuitLBSpec}, \id{GameRefutationAdversary}, and soundness-completeness hypotheses \id{hSC}); no unconditional $\mathsf{PV}_1 \nvdash \NP \not\subseteq \mathsf{P}/\mathrm{poly}$, $\mathsf{PV}_1 \nvdash \mathsf{dWPHP}$, or $\mathsf{P} \neq \NP$ is claimed, and all flagged atlas declarations are excluded per \Cref{sec:hygiene}.
+
+\subsection{Uniform Refuters and Unconditional \texorpdfstring{$\mathsf{IS}^1_2$}{IS12} Self-Defeat (\texttt{UniformRefuters})}
+\label{sec:uniformrefuters}
+
+The \texttt{UniformRefuters} cluster ($6{,}735$ LoC, $1{,}565$ owned declarations, $2$ exported \texttt{noncomputable} definitions, $2/4$ zero-Mathlib modules) formalizes Chen--Li--Oliveira's unconditional unprovability of polynomial co-nondeterministic circuit lower bounds in intuitionistic $\mathsf{IS}^1_2$ via self-defeating refuters~\cite{Chen2025_unprovability}, alongside Atserias's black-box SAT refuter framework~\cite{Atserias2006_distinguishing}.
+
+\begin{theorem}[Uniform Refuters, Unconditional $\mathsf{IS}^1_2$ Unprovability, and Black-Box SAT Refutation]
+\label{thm:uniformrefuters}
+Across the four \texttt{UniformRefuters} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Co-nondeterministic circuits and $\mathsf{IS}^1_2$ refuter extraction:} $\NP$-verifiers, deterministic programs, and oracle circuits compile to co-nondeterministic circuits preserving language complements (\id{npVerifierToCoCircuit_eval_eq_not_lang}, L1025; \id{detProgramToCoCircuit_eval}, L1086; \id{oracleCircuitToCoCircuit_eval}, L1416 in \texttt{CLO25CoNondetCircuitRefuterCore}), lifting co-circuit refuters to oracle-circuit refuters (\id{coCircuit_refuter_deduces_oracleCircuit_refuter}, L1488). From any $\mathsf{IS}^1_2$ derivation of an $\NP$ co-circuit lower bound, witnessing extracts a $\mathsf{PV}_1$ refuter and bounded-margin refuter (\id{is12_derivation_extracts_pv1_refuter}, L1505; \id{is12_coCircuit_lb_extracts_bm_refuter}, L1552).
+  \item \emph{Concrete $n_0 = 256$ self-defeat and unconditional $\mathsf{IS}^1_2$ unprovability:} Explicit arithmetic verifies the cubic self-defeat threshold at $n_0 = 256$ (\id{self_defeat_threshold_256_exact}, L351; \id{self_defeat_256_cubic_witness}, L401 in \texttt{CLO25UniformRefuterSubexpNPTheorem}), paired with evaluation of \id{selfDefeatCoCircuit} (\id{selfDefeatCoCircuit_eval}, L2405) and subexponential $\NP$ simulation from uniform refuters (\id{uniform_refuters_imply_np_subexponential_time}, L609, addressing \id{UniformRefutersWanted.lean}). Self-defeat yields unconditional unprovability in the formalized intuitionistic $\mathsf{IS}^1_2$ calculus for both superpolynomial and fixed-polynomial bounds (\id{clo25_thm11_is12_unconditional_unprovability}, L2805; \id{clo25_thm12_is12_poly_unconditional_unprovability}, L3101), summarized in \id{clo25_unconditional_is12_unprovability_atlas} (L83 in \texttt{UniformRefutersUnconditionalIS12Atlas})~\cite{Chen2025_unprovability}.
+  \item \emph{Adaptive vs.\ non-adaptive black-box SAT refuters:} Adaptive decision-tree refuters collapse to non-adaptive ones on local defect instances (\id{adaptive_decision_refuter_collapses_to_nonadaptive}, L201; \id{findLocalDefect_sound_of_false_positive}, L451; \id{pointDefect_nonadaptive_lower_bounds}, L574 in \texttt{Atserias06BlackBoxSATRefuterCore}), certifying an adaptive-vs.-non-adaptive separation (\id{atserias06_adaptive_vs_nonadaptive_certified_separation}, L915), learn-or-refute duality (\id{atserias06_blackbox_learn_or_refute}, L1313), black-box refuters when $\mathrm{SAT} \notin \mathrm{MAJ}[C]$ (\id{atserias06_sat_not_in_maj_class_implies_blackbox_refuter}, L1423), uniform SAT refuters (\id{atserias06_deduces_uniform_sat_refuter}, L1476), and $\mathrm{KAB01}$/$\mathrm{CTW23}$ consequences (\id{atserias06_deduces_kab01_and_ctw23_refutation}, L1497; \id{atserias06_blackbox_sat_refuter_atlas}, L128)~\cite{Atserias2006_distinguishing}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} All unconditional unprovability bounds in \id{clo25_thm11_is12_unconditional_unprovability} and \id{clo25_thm12_is12_poly_unconditional_unprovability} apply strictly to the formalized intuitionistic $\mathsf{IS}^1_2$ calculus (with no cryptographic assumptions); classical $\mathsf{PV}_1$/$\mathsf{S}^1_2$ circuit unprovability remains conditional, and remaining flagged atlas syntheses are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+\subsection{Dense Weak Pigeonhole Principle in Positive Calculus and DAG-Resolution (\texttt{RazborovCore})}
+\label{sec:razborovcore}
+
+The \texttt{RazborovCore} cluster ($3{,}643$ LoC, $498$ owned declarations, $2$ private \texttt{noncomputable} definitions, $1/4$ zero-Mathlib modules) formalizes Razborov's positive-calculus normal form, pigeon-filter pseudo-width, and rational tensor-subspace dimension argument~\cite{Razborov2003_resolution,Razborov2004_resolution}, unconditionally discharging \id{RazborovCoreBound}~$4096$ for $\mathsf{DAG}$-resolution refutations of the dense functional weak pigeonhole principle.
+
+\begin{theorem}[Positive Calculus, Pseudo-Width, Tensor Dimension, and Unconditional $c=4096$ WPHP Bound]
+\label{thm:razborov}
+Across the four \texttt{RazborovCore} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Positive calculus and $\mathsf{FPHP}$ normal form:} Zero-restriction of $\mathrm{fwphpOn}$ yields $\mathrm{fwphpCNF}$ (\id{fwphpOn_zero_restrict_to_fwphpCNF}, L210 in \texttt{PositiveCalculusFPHPNormalFormCore}), with exact axiom characterization (\id{isFPHPPCAxiom_iff}, L259), positive-calculus soundness (\id{pcProof_sound}, L384), and clause-to-$\theta$ translation (\id{thetaClause_fwphpCNF_axiom}, L516; \id{thetaClause_resolve}, L527).
+  \item \emph{Pigeon filter and low pseudo-width reduction:} Combinatorial pigeon-filter extraction (\id{pigeon_filter_nat}, L981 in \texttt{RazborovPigeonFilterPseudoWidthCore}) and heavy-column restriction (\id{restrictPClause_heavy_eq}, L1192) reduce any small $\mathrm{FPHP}$ positive-calculus proof to low pseudo-width (\id{fphp_pc_filter_to_low_pseudowidth}, L1479).
+  \item \emph{Rational tensor-subspace bound and unconditional discharge:} Over $\Q$-tensor spaces of local dimensions $\mathrm{dims}(i) = n - d(i) + \lfloor\delta/2\rfloor$, every $\mathrm{FPHP}$ base axiom spans $\bot$ (\id{fphpPCAxiom_subspace_bot}, L396 in \texttt{RazborovMatroidTensorCoreBoundTheorem}) while each $w_0$-regular cut axiom satisfies $\dim_\Q(\cdot) \cdot (n+\lfloor\delta/2\rfloor)^{w_0} \le \dim_\Q(V) \cdot n^{w_0}$ (\id{cutAxiom_finrank_le}, L447), forcing $(n+\lfloor\delta/2\rfloor)^{w_0} \le |A|\cdot n^{w_0}$ (\id{fphp_pc_pseudowidth_lower_bound}, L832). Defining $\id{razborovDenseCoreConst} := 4096$ (L895) yields an unconditional proof of $\id{RazborovCoreBound}\ \id{razborovDenseCoreConst}$ (\id{razborovCoreBound_proved}, L946)~\cite{Razborov2003_resolution}.
+  \item \emph{Dense $\mathrm{WPHP}$ separations and bridges:} Ten clean theorems in \texttt{DenseWeakPHPUnconditionalDAGResAtlas} certify $c \ge 4096$ (\id{dense_wphp_core_const_ge_4096}, L89), $m$-independent exponential $\mathsf{DAG}$-resolution lower bounds (\id{razborov_m_independent_unconditional}, L95; \id{raz_razborov_wphp_dagRes_exp_lb_unconditional}, L102), separations against $\mathrm{Res}(\log)$ and regular resolution (\id{dagRes_vs_resLog_wphpSq_unconditional}, L113; \id{dagRes_strictly_qp_below_rLogVar_unconditional}, L138; \id{weak_pigeonhole_rLog_wphpSq_separation_unconditional}, L146; \id{regularRes_wphp_arbitrary_m_lb_unconditional}, L157; \id{weak_pigeonhole_subexp_res_unconditional_sandwich}, L168), pairing with odd perfect matching~\cite{Razborov2004_resolution} (\id{dense_wphp_vs_completeOddPM_dagRes_atlas}, L186), and bounded-arithmetic unprovability bridges (\id{dense_wphp_bridge_pich_bounded_arith_unprovability}, L244).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{razborovCoreBound_proved} discharges the dense $\mathrm{WPHP}$ $\mathsf{DAG}$-resolution lower bound unconditionally over duplicate-free pigeon lists (\texttt{U : List (Fin m)} with \texttt{n + 1 <= U.length}); flagged barrier syntheses in \texttt{DenseWeakPHPUnconditionalDAGResAtlas} are excluded per \Cref{sec:hygiene}.
+
+\subsection{Bounded-Alternation QBF Expansion, QRAT Hardness, and Guarded Dependency Schemes (\texttt{ChewQBF})}
+\label{sec:chewqbf}
+
+The \texttt{ChewQBF} cluster ($13{,}954$ LoC, $3{,}205$ owned [$3{,}206$ raw] declarations, $1$ private \texttt{noncomputable} definition, $4/4$ zero-Mathlib modules) formalizes Beyersdorff--Chew--Clymo--Mahajan bounded-alternation $\mathrm{Q}\text{-}\mathrm{Res}$ versus $\forall\mathrm{Exp}+\mathrm{Res}$ simulations~\cite{Beyersdorff2019_short}, Chew--Clymo QRAT strategy-extraction hardness~\cite{Chew2020_how}, and Chew--Peitl guarded indicator-extension Extended Frege ($\mathrm{IndExtFrege}+\forall\text{-red}$) nine-way simulations over dependency schemes~\cite{Beyersdorff2020_strong,Beyersdorff2024_strong,Chew2025_better}.
+
+\begin{theorem}[Bounded-Alternation Simulations, QRAT Extraction Hardness, and Nine-Way $\mathrm{IndExtFrege}$ Atlas]
+\label{thm:chewqbf}
+Across the four \texttt{ChewQBF} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Bounded-alternation versus unbounded-alternation $\mathrm{QBF}$ simulations:} At quantifier prefix classes $\Sigma_2$, $\Pi_2$, and $\Pi_3$, $\mathrm{Q}\text{-}\mathrm{Res}$ and $\forall\mathrm{Exp}+\mathrm{Res}$ mutually $p$-simulate each other (\id{pi3_qRes_forallExp_mutual_p_sim}, L2706; \id{sigma2_qRes_forallExp_mutual_p_sim}, L2715; \id{pi2_qRes_forallExp_mutual_p_sim}, L2721 in \texttt{BoundedAltQResExpansionSimulation}). At $\Sigma_3$, $\mathrm{QParity}_n$ admits $O(n)$ ($\le 18n + 4$) $\forall\mathrm{Exp}+\mathrm{Res}$ refutations vs.\ superpolynomial $\mathrm{Q}\text{-}\mathrm{Res}$ lower bounds despite quadratic $(\pi.\mathrm{size}+1)^2$ forward simulation (\id{sigma3_asymmetry_via_qparity}, L3434). Tree-like $\mathrm{Tree}\text{-}\mathrm{Q}\text{-}\mathrm{Res}$ unconditionally $p$-simulates into $\mathrm{Tree}\text{-}\forall\mathrm{Exp}+\mathrm{Res}$ preserving leaf count and Strahler rank (\id{treeQRes_unconditional_to_forallExpRes}, L3449), while unbounded-alternation families $\mathrm{JMS}_n$ and $\mathrm{KBKF}_n$ force $\ge 2^n$ vs.\ $\le 7n+1$ / $\le 13n+5$ exponential gaps (\id{boundedAlt_vs_unboundedAlt_synthesis}, L3459)~\cite{Beyersdorff2019_short}.
+  \item \emph{$\mathrm{QRAT} + \forall\mathrm{Exp}$ soundness, completeness, and strategy-extraction hardness:} Expansion-augmented $\mathrm{QRAT}$ and interleaved $\mathrm{QRAT}$ are sound and complete (\id{qratExpProof_sound}, L817; \id{interleavedQRATExpProof_sound}, L996; \id{qratExpProof_complete}, L1025 in \texttt{QRATStrategyExtractionHardness}). Splitting universal variables to $\Sigma_3$ breaks strategy extraction (\id{univStrategy_splitToSigma3_separates}, L1808; full contrast against $\forall\mathrm{Exp}+\mathrm{Res}$ and $\mathrm{IR}\text{-}\mathrm{calc}$ in \id{qrat_strategy_extraction_hardness_synthesis}, L3103)~\cite{Chew2020_how}.
+  \item \emph{Mandatory $u=b$ guard necessity and nine-way $\mathrm{IndExtFrege}+\forall\text{-red}$ simulations:} Guarded indicator-extension Extended Frege is sound on $\mathrm{DQBF}$ and $\mathrm{PCNF}$ (\id{indExtFrege_sound}, L1589; \id{indExtFrege_pcnf_sound}, L1602 in \texttt{ImplicationFreeDependencySchemesCore}), while removing the $u=b$ conditioning guard falsely refutes the true formula \id{guardWitnessDQBF} (\id{guardWitnessDQBF_true}, L1658; \id{chewPeitl_guard_necessity}, L3252), and $\mathrm{QEF}$ embeds with exact $1\times$ symbol size (\id{qef_p_simulated_by_indExtFrege}, L3480). In \texttt{IndExtFregeUniversalRedSimulationAtlas}, all eight remaining calculi $p$-simulate constructively into $\mathrm{IndExtFrege}+\forall\text{-red}$ with explicit polynomial size bounds: $\mathrm{DQ}\text{-}\mathrm{Res}$ (\id{dqRes_p_simulated_by_indExtFrege}, L694) and $\mathrm{DQU}\text{-}\mathrm{Res}$ (\id{dquRes_p_simulated_by_indExtFrege}, L701) in $\le 4\cdot 10^{14} s^7 + 1$; $\mathrm{Q}\text{-}\mathrm{Res}$ (\id{qRes_p_simulated_by_indExtFrege}, L766) and $\mathrm{QU}\text{-}\mathrm{Res}$ (\id{quRes_p_simulated_by_indExtFrege}, L776) in $\le 4\cdot 10^{14} s^7 + 1$; $\mathrm{DQ}\text{-}\forall\mathrm{Exp}+\mathrm{Res}$ (\id{dqForallExpRes_p_simulated_by_indExtFrege}, L1095) and $\forall\mathrm{Exp}+\mathrm{Res}$ (\id{forallExpRes_p_simulated_by_indExtFrege}, L1172) in $\le 3\cdot 10^{16} s^8 + 1$; $\mathrm{IR}\text{-}\mathrm{calc}$ (\id{irCalc_p_simulated_by_indExtFrege}, L1776) in $\le 10^{30} s^{12}$; and $\mathrm{ExtQRAT}$ (\id{extQRAT_p_simulated_by_indExtFrege}, L3296) and $\mathrm{QRAT}$ (\id{qrat_p_simulated_by_indExtFrege}, L3358) in $\le 10^{60} s^{19}$, unified with $\mathcal{D}^{\mathrm{imp}} \subsetneq \mathcal{D}^{\mathrm{rrs}} \subsetneq \mathcal{D}^{\mathrm{std}}$ in \id{indExtFrege_nine_way_simulation_atlas} (L3368)~\cite{Beyersdorff2020_strong,Beyersdorff2024_strong,Chew2025_better}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The two object-level \id{Peano} codec-reduction theorems in \texttt{QRATStrategyExtractionHardness} and both barrier bridges in \texttt{IndExtFregeUniversalRedSimulationAtlas} are excluded under \Cref{sec:hygiene}; \id{IndExtFrege} models Henkin-guarded propositional \id{PForm} extensions, and no unconditional $\PSPACE \neq \mathsf{P}$ claim is made (\Cref{sec:limitations}).
+
+
+\section{Formal Languages, Omega-Automata, Hyperproperties, and Twin-Width (Track 2)}
+\label{sec:track2}
+
+Track~2 comprises four four-module clusters ($16$ modules, $41{,}329$ POSIX lines [$41{,}330$ physical], $36{,}970$ logical lines, $11{,}609$ owned declarations, $163.71$~MiB \texttt{.olean}s, $7/16$ zero-Mathlib modules) formalizing binary $\mathrm{DCFL}$ separation and $\mathrm{DPDA}$ equivalence, Yan's tight B\"uchi complementation lower bounds, context-free hypergrammars and $\mathrm{HyperLTL}$ alternation towers, and mixed-minor twin-width characterizations with sequence-parameterized $\mathrm{FO}$ model checking. Together these four clusters isolate exact syntactic parameters (binary alphabet size $|\Sigma|=2$ vs.\ $|\Sigma|\ge 3$, 7-letter alphabet B\"uchi witnesses, $k$-safety trace cardinality, and given contraction sequences) governing automata-theoretic decidability and state complexity.
+
+\subsection{Binary DCFL Separation, \texorpdfstring{$\mathrm{LL}(k)$}{LL(k)} Hierarchies, and DPDA Equivalence (\texttt{DPDAEquiv})}
+\label{sec:dpda}
+
+The \texttt{DPDAEquiv} cluster ($12{,}675$ LoC, $3{,}284$ owned declarations, $57$ \texttt{noncomputable} definitions [$49$ exported, $8$ private], $1/4$ zero-Mathlib modules) formalizes Ginsburg--Greibach deterministic context-free closure and binary separation~\cite{Ginsburg1966_deterministic}, Rosenkrantz--Stearns $\mathrm{LL}(k)$ strict hierarchies~\cite{Rosenkrantz1970_properties}, Harrison--Havel strict deterministic grammars~\cite{Harrison1973_strict}, Stearns--Valiant regularity and bounded-turn equivalences~\cite{Stearns1967_regularity,Valiant1974_equivalence,Valiant1975_regularity}, and S\'enizergues--Stirling--Jan\v{c}ar first-order-grammar equivalence with $\mathsf{TOWER}$-vs.-Ackermann separation~\cite{Senizergues2001_lalb,Stirling2001_decidability,Stirling2002_deciding,Jancar2012_decidability,Jancar2014_equivalences,Jancar2019_bisimulation}.
+
+\begin{theorem}[Binary $\mathrm{DCFL} \subsetneq \mathrm{CFL}$, $\mathrm{LL}(k)$ Hierarchies, Strict Determinism, and First-Order Grammars]
+\label{thm:dpda}
+Across the four \texttt{DPDAEquiv} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Binary alphabet $\mathrm{DCFL} \subsetneq \mathrm{CFL}$ and strict $\mathrm{LL}(k)$ hierarchy:} Over the binary alphabet \id{Fin}~$2$, \id{PNP.BinaryDCFL.exists_isContextFree_not_isDeterministicContextFree} (L1749 in \texttt{BinaryDCFLSeparationAndLLHierarchyTheorem}) constructs the binary witness $L_{n2n} = \{0^n 1^n\} \cup \{0^n 1^{2n}\}$ (and even-length palindromes $L_{\mathrm{evenPal}}$) in $\mathrm{CFL} \setminus \mathrm{DCFL}$, discharging \id{DeterministicCFLSeparationWanted.lean} without ternary markers~\cite{Ginsburg1966_deterministic}. Every $k \ge 0$ satisfies Kurki-Suonio's strict grammar hierarchy (\id{PNP.BinaryDCFL.kurkiSuonio_hierarchy}, L2970), while $L_{\mathrm{sep}}(m)$ lies in $\mathrm{DCFL} = \mathrm{LR}(1)$ outside every $\mathrm{LL}(K)$ (\id{PNP.BinaryDCFL.not_llk_L_sep}, L3274; \id{PNP.BinaryDCFL.union_llk_strict_subset_dcfl}, L3473; \id{PNP.BinaryDCFL.rosenkrantz_stearns_70_ll_hierarchy}, L3477)~\cite{Rosenkrantz1970_properties}.
+  \item \emph{Circuit-value $\mathsf{P}$-hardness, bisimulation separation, and $\mathsf{TOWER}$ vs.\ Ackermann:} Linear compilation of Boolean circuits reduces circuit evaluation to DPDA equivalence (\id{cvp_eval_iff_dpda_equiv}, L2302 in \texttt{SenizerguesStirlingJancarDPDAEquivCore}). Strong bisimulation implies language equality (\id{strongBisim_imp_lang_eq}, L2453), whereas \id{nfogChoice} and \id{nfogBranch} accept $\{[0,0],[0,1]\}$ while failing depth-2 bisimulation (\id{nfog_langEq_not_strongBisim}, L2484)~\cite{Senizergues2001_lalb,Stirling2001_decidability,Jancar2012_decidability}. Primitive-recursive \id{tower} ($\id{tower}\ 4\ 1 = 65{,}536 > 2^{2^3} = 256$) strictly separates from non-primitive-recursive Ackermann (\id{tower_vs_ackermann_separation}, L2566)~\cite{Stirling2002_deciding,Jancar2019_bisimulation}, and rank-acyclic normalization equates Mathlib-style and Knuth-style DPDA classes (\id{atlasDCFL_subset_knuthDCFL}, L3336; \id{knuthDCFL_iff_atlasDCFL}, L1099 in \texttt{DPDADecidabilityAndBinaryDCFLAtlas}).
+  \item \emph{Cutoff decidability, strict deterministic equivalence, and one-counter hierarchies:} Language-preserving DFA-to-DPDA embedding (\id{PNP.StearnsValiantStrictDet.dfaToKnuthDPDA_language_eq}, L1294 in \texttt{StearnsValiantDPDARegularityAndStrictDetCore}) yields cutoff-certified decidability procedures for regularity, $\mathrm{DFA}$ equivalence, $\mathrm{LL}(k)$ equivalence, one-counter equivalence, and $k$-turn equivalence (\id{PNP.StearnsValiantStrictDet.dpda_regularity_decidable_of_bound}, L1336; \id{PNP.StearnsValiantStrictDet.dpda_equiv_dfa_decidable_of_cutoff}, L1319; \id{PNP.StearnsValiantStrictDet.dpda_equiv_llk_decidable_of_cutoff}, L1354; \id{PNP.StearnsValiantStrictDet.dpda_equiv_oneCounter_decidable_of_cutoff}, L1924; \id{PNP.StearnsValiantStrictDet.kTurn_equiv_decidable_of_cutoff}, L2474), alongside strict inclusions $\mathrm{OC} \subsetneq \mathrm{DCFL}$, $k\text{-turn} \subseteq \mathrm{DCFL}$, and Harrison--Havel's empty-stack equivalence (\id{PNP.StearnsValiantStrictDet.oneCounter_subset_dcfl}, L1915; \id{PNP.StearnsValiantStrictDet.kTurn_subset_dcfl}, L2000; \id{PNP.StearnsValiantStrictDet.L_kTurn_one_not_regular}, L2450; \id{PNP.StearnsValiantStrictDet.harrison_havel_73_strictDet_iff_emptyStack_dpda}, L3435)~\cite{Stearns1967_regularity,Harrison1973_strict,Valiant1974_equivalence,Valiant1975_regularity}. Four atlas theorems separate $a^n b^n$, $w c w^R$, and $k$-turn one-counter hierarchies (\id{L_anbn_oneCounter_not_regular}, L1258; \id{L_wcwR_dcfl_not_oneCounter}, L1990; \id{oneCounter_strict_hierarchy}, L2212; \id{atlas_deterministic_cfl_separation_binary}, L2230 in \texttt{DPDADecidabilityAndBinaryDCFLAtlas})~\cite{Jancar2014_equivalences}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The five cutoff-certified decidability procedures in \texttt{StearnsValiantDPDARegularityAndStrictDetCore} accept explicit cutoff/fuel normalization certificates (\id{hCut}, \id{hNorm}) without deriving Stirling's primitive-recursive \id{tower} cutoff internally, and flagged barrier declarations in \texttt{DPDADecidabilityAndBinaryDCFLAtlas} are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+\subsection{Tight B\"uchi Complementation Lower and Upper Bounds (\texttt{TightBuchi})}
+\label{sec:tightbuchi}
+
+The \texttt{TightBuchi} cluster ($9{,}471$ POSIX LoC [$9{,}472$ physical], $1{,}517$ owned declarations, $34$ \texttt{noncomputable} definitions [$25$ exported, $9$ private], $1/4$ zero-Mathlib modules) formalizes B\"uchi complementation~\cite{Buchi1966_symposium,Buchi1990_decision,Safra1988_complexity,Piterman2006_nondeterministic}, Friedgut--Kupferman--Vardi tight $O((0.97 n)^n)$ level-ranking upper bounds~\cite{FRIEDGUT2006_bchi}, Yan's tight $\Theta((0.76 n)^n)$ full-automata lower bound for both NBW and NGBW complementation~\cite{Yan2008_lower}, and Schewe--Varghese generalized rank complementation~\cite{Schewe2012_tight}.
+
+\begin{theorem}[Yan Tight Lower Bound, FKV/Schewe--Varghese Upper Bounds, and Generalized B\"uchi Separation]
+\label{thm:tightbuchi}
+Across the four \texttt{TightBuchi} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Full automata and 7-letter separation words:} Full NBW pullback preservation (\id{fullNBW_pullback_eq}, L124 in \texttt{YanFullAutomataReductionCore}) pairs with permutation and block-relation word constructions over \id{Fin}~$7$ that avoid unsafe main transitions (\id{yanSevenNBW_mainSafe_no_hit}, L1436; \id{exists_word_perm}, L1747; \id{exists_word_blockRel}, L1930)~\cite{Yan2008_lower}.
+  \item \emph{Tight level-ranking combinatorics and FKV $O((0.97n)^n)$ complementation:} Exact $\Theta$-asymptotics of Yan's ranking counts (\id{yanAsymptoticLB_le}, L1492; \id{yanAsymptoticLB_isTheta}, L1496 in \texttt{TightLevelRankingCombinatoricsCore}) accompany upper bounds on tight $Q$-rankings (\id{qRankingCount_upper_bound}, L1798; \id{totalQRankingCount_upper_bound}, L1858) and verified FKV complementation (\id{fkvComplement_lang}, L2296; \id{fkvComplement_states_le}, L3096; \id{eventually_fkvComplement_states_le}, L3297 proving $|(\id{fkvComplement}~A).\mathrm{states}| \le (0.97n)^n$ eventually)~\cite{FRIEDGUT2006_bchi}.
+  \item \emph{Exact NBW/NGBW tight lower bounds and clean atlas bridges:} Over \id{Fin}~$7$, \id{yan_buchi_complement_lower_bound_exact} (L879 in \texttt{YanTightBuchiComplementLowerBoundTheorem}) and \id{yan_buchi_complement_lower_bound_discharged} (L895) discharge \id{BuchiComplementLowerBoundWanted.lean} with exact lower bound $\Theta((0.76n)^n)$, extended to nondeterministic generalized B\"uchi automata via conflict sets and PGCL segments (\id{conflictSet_ngbw_complement_lower_bound}, L1305; \id{yan_ngbw_complement_lower_bound}, L2411; \id{exists_ngbw_complement_lower_bound}, L2478; \id{ngbwRankComplement_lang}, L2685; \id{ngbwRankComplement_states_le}, L3475)~\cite{Yan2008_lower,Schewe2012_tight} and bridged in \texttt{TightBuchiComplementationBoundsAtlas} (\id{bridge_yan_full_automata_and_tight_nbw_lower_bound}, L117; \id{bridge_fkv_tight_complementation_and_buchi62_ramsey}, L164; \id{bridge_ngbw_tight_complementation_bounds}, L212).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} Lower-bound constructions target explicit finite automata over a 7-letter alphabet \id{Fin}~$7$ (matching Yan~\cite{Yan2008_lower}); \id{YanTightBuchiComplementLowerBoundTheorem.lean} lacks a trailing newline ($3{,}493$/$3{,}494$ lines), and both \id{Peano}-pulling syntheses in \texttt{TightBuchiComplementationBoundsAtlas} are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+\subsection{Context-Free Hypergrammars and HyperLTL Alternation Towers (\texttt{CFHGHyperLTL})}
+\label{sec:cfhghyperltl}
+
+The \texttt{CFHGHyperLTL} cluster ($7{,}555$ LoC, $2{,}122$ owned declarations, $1$ exported \texttt{noncomputable} definition, $1/4$ zero-Mathlib modules) formalizes Frenkel--Sheinvald context-free hypergrammars~\cite{Frenkel2022_realizable}, Alpern--Schneider and Clarkson--Schneider topological hypersafety/hyperliveness decompositions~\cite{Alpern1985_defining,Clarkson2010_hyperproperties}, and Clarkson--Finkbeiner--Koleini--Micinski--Rabe--S\'anchez $\mathrm{HyperLTL}$ synchronous alternating/B\"uchi model checking with non-elementary quantifier-alternation towers~\cite{Chandra1981_alternation,Miyano1984_alternating,Kupferman2000_automatatheoretic,Clarkson2014_temporal,Finkbeiner2015_algorithms}.
+
+\begin{theorem}[CFHG $\exists^*$ Polynomial Decider vs.\ $\forall\exists$/$\exists\forall$ Undecidability, $k$-Safety Hierarchy, and HyperLTL Towers]
+\label{thm:cfhg}
+Across the four \texttt{CFHGHyperLTL} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Context-free hypergrammar decidability boundary:} Respecting the $k=0$ nullability versus $k \ge 1$ productivity split, the $\exists^*$ fragment admits an explicit $12(|x|+1)^4$ step-counted polynomial decider (\id{decideExistsStarCounted_correct}, L1668; \id{decideExistsStarCounted_steps_le}, L1674; \id{exists_star_nonempty_in_P}, L1729 in \texttt{ContextFreeHypergrammarCore}, discharging \id{ContextFreeHypergrammarWanted.lean}). Conversely, compiling $2$-tag halting via CFG intersection (\id{tagHaltsFrom_iff_cfg_inter_nonempty}, L2992) proves both $\forall\exists$ and $\exists\forall$ nonemptiness undecidable (\id{forall_exists_cfhg_nonempty_undecidable}, L3411; \id{exists_forall_cfhg_nonempty_undecidable}, L3433; concrete halting/loop witnesses at \id{witness_2tag_cfhg_halting_vs_loop}, L3455)~\cite{Frenkel2022_realizable}.
+  \item \emph{Topological hypersafety, hyperliveness, and strict $k$-safety hierarchy:} Characterization of hypersafety via closure (\id{isHypersafety_iff_cl_eq}, L252 in \texttt{HyperpropertySafetyLivenessCore}), hyperliveness via dense closure (\id{isHyperliveness_iff_cl_eq_univ}, L275; trivial intersection \id{isHypersafety_and_isHyperliveness_iff_univ}, L328), strictness of the $k$-safety hierarchy (\id{kSafety_strict_hierarchy}, L677; \id{hypersafety_strictly_above_all_kSafety}, L948), separations for observational determinism and generalized noninterference (\id{obsDet_not_one_safety_and_not_traceProp}, L771; \id{gni_is_hyperliveness}, L802; \id{gni_not_hypersafety_and_not_traceProp}, L811), and explicit $4$-trace systems $\{t_{00},t_{11}\} \notin \mathrm{GNI}$ vs.\ $\{t_{00},t_{01},t_{10},t_{11}\} \in \mathrm{GNI}$ (\id{four_trace_hyperproperty_separations}, L995)~\cite{Alpern1985_defining,Clarkson2010_hyperproperties}.
+  \item \emph{$\mathrm{HyperLTL}$ synchronous automata and alternation towers:} Translation from LTL to alternating B\"uchi words (\id{ltlToABW_accepts_iff}, L1712 in \texttt{HyperLTLAlternationAutomataTheorem}) drives synchronous $\mathrm{HyperLTL}$ model checking over finite left-total Kripke structures (\id{frs15_sync_automata_model_check_iff}, L2091; \id{decideHyperLTLViaNBW_iff}, L2126; polynomial alternation-free fragment at \id{frs15_zero_alt_poly_in_kripke}, L2342), with exact complementation-call tower bounds (\id{frs15_alternation_tower_bounds}, L2544; concrete $0$/$1$/$2$-alternation witnesses at \id{witness_hyperltl_alternation_depths}, L2595)~\cite{Clarkson2014_temporal,Finkbeiner2015_algorithms}. Five clean atlas syntheses unify the track in \texttt{HyperlanguagesAndCFHGAtlas}: \id{fs22_cfhg_complexity_and_undecidability_atlas} (L82), \id{cs10_hyperproperty_safety_liveness_atlas} (L126), \id{cfkmrs14_frs15_hyperltl_alternation_atlas} (L166), \id{hyperltl_security_topology_bridge} (L217), and \id{live_greib65_ogden68_minsky61_buchi62_bridge} (L244).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} $\mathrm{HyperLTL}$ model checking is formalized over finite left-total Kripke structures \id{FinKripke}, and \id{exists_star_nonempty_in_P} implements a \id{PNP}-local \id{PolyTimeDeciderWitness}; flagged barrier declarations in \texttt{HyperlanguagesAndCFHGAtlas} are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+\subsection{Twin-Width, Mixed Minors, Given-Sequence FPT Model Checking, and Ordered Dichotomies (\texttt{TwinWidth})}
+\label{sec:twinwidth}
+
+The \texttt{TwinWidth} cluster ($11{,}628$ LoC, $4{,}686$ owned declarations, $4$ private \texttt{noncomputable} definitions, $4/4$ zero-Mathlib modules) formalizes Bonnet--Kim--Thomass\'e--Watrigant's mixed-minor matrix characterization via Marcus--Tardos permutation avoidance~\cite{Marcus2004_excluded,Bonnet2022_twinwidth}, contraction-sequence $\mathrm{FO}$ model checking and $k$-subset DP~\cite{Bonnet2022_twinwidth,Bonnet2024_twinwidth}, small-class growth, Bilu--Linial $2$-lifts, and $\chi$-boundedness~\cite{Bilu2006_lifts,Bonnet2021_twinwidth,Bonnet2022_twinwidth_2,Pilipczuk2023_graphs,Bourneuf2025_romain}, and ordered-graph five-way equivalence~\cite{Bonnet2024_twinwidth_2}.
+
+\begin{theorem}[Mixed Minors, Given-Sequence FO Model Checking, Small Classes, and Ordered Twin-Width]
+\label{thm:twinwidth}
+Across the four \texttt{TwinWidth} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Mixed minors and Marcus--Tardos permutation avoidance:} Red-degree correspondence (\id{step_red_iff_mixed_part}, L283 in \texttt{MixedMinorMatrixTwinWidthCore}) and grid Marcus--Tardos permutation avoidance (\id{marcus_tardos_perm_avoidance}, L1081) yield bidirectional equivalence between bounded twin-width and mixed-minor freeness (\id{hasTwinWidthLe_implies_mixedMinorFree}, L1613; \id{mixedMinorFree_implies_hasTwinWidthLe}, L3481; \id{tww_bounded_iff_mixedMinorFree}, L3488)~\cite{Marcus2004_excluded,Bonnet2022_twinwidth}.
+  \item \emph{Sequence-parameterized FPT DP and explicit search guard:} Given an explicit contraction sequence \id{seq} of width $\le d$ ($2n-1$ tree nodes, red degree $\le d$), tree-based dynamic programming solves $k$-Independent Set, $k$-Clique, $k$-Dominating Set, and $r$-Scattered $k$-Set (\id{seqKIndepSetDP_iff}, L2667; \id{seqKCliqueDP_iff}, L2864; \id{seqKDomSetDP_iff}, L3083; \id{seqRScatteredDP_iff}, L3332 in \texttt{ContractionSequenceFOModelCheck}). Explicit scope guards separate parameterized DP from unparameterized MIS NP-hardness (\id{seq_param_fpt_vs_unparam_mis_guard}, L3353) and record explicitly that general unordered $\mathrm{FO}$ model checking takes \id{seq} as an input witness (\id{given_contraction_seq_vs_search_guard}, L3372)~\cite{Bonnet2024_twinwidth}.
+  \item \emph{Small classes, $\chi$-boundedness, and ordered five-way dichotomy:} Bounded twin-width classes are small (\id{bgktw21_bounded_twin_width_small_class}, L1074 in \texttt{TwinWidthSmallClassesAndChiBound}), subdivision twin-width exhibits a $\log n$ versus sub-logarithmic threshold (\id{kns_subdiv_log_upper_bound}, L1517; \id{kns_subdiv_sublog_lower_bound}, L1839), $K_\omega$-free graphs satisfy $(d+2)^{\omega-2}$ coloring vs.\ exact $\omega-1$ coloring at $tww=0$ and dominate every fixed polynomial (\id{bgktw24_exp_chi_bound}, L3317; \id{bgktw24_exp_vs_bt25_poly_chi_bound_sep}, L3347), and $K_{n,n}$ separates $tww=0$ from treewidth $\ge n-1$ (\id{ps23_k_nn_tww_zero_vs_unbounded_tw}, L3443)~\cite{Bonnet2021_twinwidth,Bonnet2022_twinwidth_2,Pilipczuk2023_graphs,Bourneuf2025_romain}. On ordered graphs, \id{bgodmstt24_ordered_five_way_equivalence} (L217 in \texttt{OrderedGraphTwinWidthDichotomyAtlas}) establishes the five-way characterization (including FPT ordered sequence construction), contrasted with unordered separation (\id{bgodmstt24_ordered_vs_unordered_separation}, L813), $2$-grid width (\id{grid2Simple_tww_le_vs_tw_exact}, L1070), and the clean atlas (\id{grand_twin_width_and_structural_width_atlas}, L1082)~\cite{Bonnet2024_twinwidth_2}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} As enforced by \id{given_contraction_seq_vs_search_guard} (L3372), unordered FPT model checking and DP assume a given width-$d$ contraction sequence \id{seq}; polynomial-time approximation on arbitrary unordered graphs is not formalized, whereas ordered mixed-minor-free classes construct contraction sequences constructively via \id{orderedFPTSeqFinder} (\Cref{sec:limitations}).
+
+
+\section{Supervisory Control, Counter Nets, Distributed Stabilization, and Linear Loops (Track 3)}
+\label{sec:track3}
+
+Track~3 comprises four four-module clusters ($16$ modules, $31{,}582$ POSIX lines, $26{,}521$ logical lines, $5{,}355$ owned declarations, $80.48$~MiB \texttt{.olean}s, $4/16$ zero-Mathlib modules) covering discrete-event supervisory control, counter nets and affine VASS/Petri undecidability, asynchronous distributed MST and self-stabilization atomicity, and polyhedral bit-size bounds with single-path linear-loop ranking dichotomies. Across these four clusters, small semantic shifts---partial versus decentralized observation, dimension~$2$ deterministic versus nondeterministic counter nets, composite vs.\ read/write daemon atomicity, and rational vs.\ integer polyhedra---delineate exact decidability and complexity boundaries.
+
+\subsection{Supervisory Control, Partial Observation, and Observation Consistency (\texttt{SupervisoryDES})}
+\label{sec:supervisorydes}
+
+The \texttt{SupervisoryDES} cluster ($9{,}857$ LoC, $1{,}915$ owned declarations, $11$ \texttt{noncomputable} definitions [$4$ exported, $7$ private], $0/4$ zero-Mathlib modules) formalizes Ramadge--Wonham controllability and supremal controllable sublanguages~\cite{Ramadge1987_supervisory}, Lin--Wonham observability/normality and Tsitsiklis $\PSPACE$-hardness~\cite{Kozen1977_lower,Lin1988_observability,Tsitsiklis1989_control}, Rudie--Wonham co-observability and Tripakis undecidability~\cite{Rudie1992_think,Tripakis2004_undecidable}, and Komenda--Masopust undecidable observation consistency~\cite{Komenda2023_hierarchical}.
+
+\begin{theorem}[Supervisory Controllability, $\PSPACE$-Hard Observability, and Undecidable Observation Consistency]
+\label{thm:supervisorydes}
+Across the four \texttt{SupervisoryDES} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Ramadge--Wonham controllability and greatest fixed point:} Prefix-closed controllability (\id{isControllable_iff_concat_inter_subset}, L423 in \texttt{RamadgeWonhamControllabilityCore}) characterizes centralized supervisor existence (\id{rw87_optimal_supervisor_prefixClosed}, L816) with greatest-fixed-point $\sup \mathcal{C}$ construction (\id{supC_eq_greatest_fixedPoint}, L777), concrete uncontrollable shrinkage witness (\id{rw87_concrete_uncontrollable_supC_witness}, L932), and core synthesis (\id{ramadge_wonham87_core_synthesis}, L988)~\cite{Ramadge1987_supervisory}.
+  \item \emph{Partial observation, normality, and $\PSPACE$-hardness:} Space-bounded Turing machine halting reduces in polynomial automaton state count $2 + (6(s+1)+1) + s((s+1)|\mathrm{CellSym}|^4+1)$ to $k$-DFA intersection (\id{kozen77_space_tm_iff_dfa_inter}, L2034 in \texttt{LinWonhamObservabilityNormalityCore}) and to nonblocking partial-observation supervisor existence (\id{tsitsiklis89_dfa_inter_iff_nonblocking_po_supervisor}, L822; \id{tsitsiklis89_pspace_hardness_po_supervisor}, L2163; \id{lin_wonham88_tsitsiklis89_synthesis}, L2191)~\cite{Kozen1977_lower,Lin1988_observability,Tsitsiklis1989_control}.
+  \item \emph{Decentralized undecidability and observation consistency:} Reduction from binary Post Correspondence (\id{pcp_bool_undecidable}, L2035 in \texttt{RudieWonhamTripakisDecentralizedControl}) proves both regular joint observability and decentralized nonblocking control undecidable (\id{tripakis04_joint_observability_iff_not_pcp}, L2499; \id{tripakis04_decentralized_control_iff_not_pcp}, L2738; \id{tripakis04_regular_joint_observability_undecidable}, L3087; \id{tripakis04_regular_decentralized_control_undecidable}, L3099; \id{rudie_wonham92_tripakis04_synthesis}, L3120)~\cite{Rudie1992_think,Tripakis2004_undecidable}. Compiling binary PCP instances to deterministic $1$-turn pushdown automata (\id{km23EncodeInstance_isValid}, L1538; \id{km23_observationConsistent_iff_not_pcp}, L2380 in \texttt{KomendaMasopustObservationConsistencyAtlas}) proves \id{not_tm2Decidable_observationConsistent} (L2988, addressing \id{ObservationConsistencyUndecidableWanted.lean}) alongside Appendix~E solvable/unsolvable separation witnesses separating $\mathrm{OC}$ from $\mathrm{MOC}$ (\id{oc_not_moc_solvable_pcp_witness}, L3058; \id{km23_appendixE_oc_not_moc_unsolvable_pcp}, L3192)~\cite{Komenda2023_hierarchical}.
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{not_tm2Decidable_observationConsistent} operates over \id{PNP}-local \id{TM2Decidable}/\id{EncodedInstance} predicates; the consistent-barrier bridge and Peano capstone in \texttt{KomendaMasopustObservationConsistencyAtlas} are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+\subsection{Counter Nets, Free-Choice Petri Nets, and Monogenic Affine VASS (\texttt{CounterNetsVASS})}
+\label{sec:counternets}
+
+The \texttt{CounterNetsVASS} cluster ($8{,}219$ LoC, $1{,}420$ owned declarations, $12$ exported \texttt{noncomputable} definitions, $1/4$ zero-Mathlib modules) formalizes Almagor--Avni--Sinclair-Banks--Yeshurun counter-net dimension primality~\cite{Almagor2024_dimensionminimality}, Commoner's theorem and Jones--Landweber--Lien strong $\NP$-hardness of free-choice Petri-net non-liveness~\cite{Jones1977_complexity,Murata1989_petri}, and Blondin--Haase--Mazowiecki--Raskin undecidability of monogenic affine integer VASS reachability via Minsky $2$-counter and quadratic Diophantine encodings~\cite{Blondin2021_affine}.
+
+\begin{theorem}[Counter-Net Dimension Primality, Free-Choice Non-Liveness, and Monogenic Affine VASS Undecidability]
+\label{thm:counternets}
+Across the four \texttt{CounterNetsVASS} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Zero-dimensional regularity and dimension primality:} Regular languages coincide with languages accepted by $0$-counter nets (\id{isRegular_iff_exists_zeroCN_language}, L519 in \texttt{Almagor24CounterNetDimensionCore}, discharging \id{CounterNetsWanted.lean}). A finite-state prime language separates deterministic $2$-counter nets from general $2$-counter nets (\id{primeTwoLang_isDimPrime}, L2474; \id{twoDCN_ssubset_twoCN}, L2515; \id{almagor24_counter_net_dimension_core_main}, L2527)~\cite{Almagor2024_dimensionminimality}.
+  \item \emph{Commoner's theorem and strongly $\NP$-hard free-choice non-liveness:} Every free-choice Petri net (\id{PetriNet.isFreeChoice_iff_card_one_or_disjoint}, L171 in \texttt{JLL77FreeChoicePetriNonLivenessCore}) is live iff every minimal siphon contains an initially marked trap (\id{PetriNet.commoner_theorem_free_choice}, L980)~\cite{Murata1989_petri}. A polynomial $3\text{-SAT}$ structural reduction with $\le 2$ token bounds proves free-choice non-liveness strongly $\NP$-hard (\id{jll77_3sat_to_fcNonLive_iff}, L1676; \id{jll77_fcNonLive_isStronglyNPHard}, L1724; \id{jll77_murata89_free_choice_nonliveness_main}, L1752, structurally addressing \id{NonLivenessOfFreeChoicePetriNetsWanted.lean})~\cite{Jones1977_complexity}.
+  \item \emph{Monogenic affine integer VASS undecidability:} Encoding Minsky $2$-counter machine halting via quadratic Diophantine equations (\id{PNP.BHMR21AffineIntVASSUndecidability.minsky2CM_halting_dioph}, L3199 in \texttt{BHMR21AffineIntVASSUndecidabilityTheorem}) yields fixed-degree Hilbert-10 undecidability (\id{PNP.BHMR21AffineIntVASSUndecidability.hilbert10_fixed_poly_undecidable}, L3405) and undecidability of monogenic affine $\Z$-VASS reachability under Mathlib's \id{ComputablePred} (\id{PNP.BHMR21AffineIntVASSUndecidability.monogenic_reachability_undecidable}, L3429; \id{PNP.BHMR21AffineIntVASSUndecidability.bhmr21_monogenic_affine_vass_undecidability_main}, L3452, structurally addressing \id{MonogenicAffineIntVASSReachabilityWanted.lean})~\cite{Blondin2021_affine}. Four clean atlas theorems in \texttt{CounterNetsPetriAndAffineVASSAtlas} assemble the hierarchy: \id{almagor24_counter_net_dimension_atlas} (L88), \id{jll77_murata89_petri_nonliveness_atlas} (L111), \id{bhmr21_monogenic_affine_vass_atlas} (L149), and \id{live_vas_petri_minsky_spectrum_bridge} (L177).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{jll77_fcNonLive_isStronglyNPHard} proves a structural $3\text{-SAT}$ many-one reduction (no bitstring \id{CookLevin.PolyManyOneRed} Turing-machine tape encoding), \id{monogenic_reachability_undecidable} proves $\neg\,\id{ComputablePred}$ instead of \id{TM2Decidable}, and flagged barrier syntheses in \texttt{CounterNetsPetriAndAffineVASSAtlas} are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+\subsection{Distributed MST Ledgers and Self-Stabilization Atomicity Barriers (\texttt{DistMSTStab})}
+\label{sec:distmst}
+
+The \texttt{DistMSTStab} cluster ($5{,}594$ LoC, $1{,}421$ owned declarations, $0$ \texttt{noncomputable} definitions [$100\%$ computable!], $1/4$ zero-Mathlib modules) formalizes Gallager--Humblet--Spira (GHS) asynchronous FIFO refinement~\cite{Gallager1983_distributed}, Awerbuch's $O(N)$-round asynchronous MST, counting, and leader-election ledger~\cite{Awerbuch1987_optimal}, Dijkstra's and Ghosh's $4$-state array stabilization~\cite{Dijkstra1974_selfstabilizing,Ghosh1993_alternative}, Burns--Pachl composite-ring impossibility~\cite{Burns1989_uniform}, Herman's odd-ring randomized stabilization~\cite{Herman1990_probabilistic}, and Dolev--Israeli--Moran read/write atomicity counterexamples~\cite{Dolev1993_selfstabilization}.
+
+\begin{theorem}[GHS FIFO Refinement, Awerbuch $O(N)$ Rounds, Herman Parity, and DIM93 Atomicity Failure]
+\label{thm:distmst}
+Across the four \texttt{DistMSTStab} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Narrowed GHS asynchronous FIFO refinement and ledger bounds:} Exponential level-to-fragment growth (\id{ghs_fragment_size_ge_two_pow_level}, L1252 in \texttt{GHS83AsyncFIFORefinementCore}), $5N\log_2 N + 2E$ message bounds (\id{ghs_message_complexity_5NlogN_plus_2E}, L1310), and $5N\log_2 N$ synchronous-awakening round bounds (\id{ghs_sync_awakening_rounds_le_5N_log2_N}, L1373) compose into \id{ghs83_async_fifo_refinement_theorem} (L1386), addressing a narrowed FIFO ledger slice of \id{GallagerHumbletSpiraWanted.lean}~\cite{Gallager1983_distributed}.
+  \item \emph{Awerbuch $O(N)$-round MST vs.\ GHS and low-diameter CONGEST reconciliation:} Explicit witness families separate GHS's $\Omega(N \log N)$ unbalanced chains from linear bounds (\id{ghs83_exceeds_any_linear_bound}, L122 in \texttt{Awerbuch87LinearTimeMSTTheorem}), while Awerbuch's two-stage schedule achieves $\le 37 N$ rounds ($9{,}472 < 10{,}240$ at $N=256$ and $>2.16\times$ speedup at $N=65{,}536$) and $\le 11 N(\log_2 N + 1) + 2E$ messages (\id{awerbuch87_optimal_mst_time_and_messages}, L358). Convergecast and downcast add $\le 2 T.\mathrm{height} < 2N$ rounds for $39 N$-round counting and leader election (\id{awerbuch87_mst_counting_and_leader_election_optimal}, L476; consistency with low-diameter $D+\sqrt{N}$ CONGEST lower bounds at \id{awerbuch87_consistent_with_low_diam_congest_lb}, L498; summary \id{awerbuch87_linear_time_mst_master_theorem}, L525)~\cite{Awerbuch1987_optimal}.
+  \item \emph{Herman $9$-ring separation and Dolev--Israeli--Moran read/write cycles:} Herman's odd-ring drift achieves $(2/3)n^2$ expected stabilization (\id{herman90_expected_time_le_two_thirds_n_sq}, L2946 in \texttt{SelfStabilizingDaemonAtomicityCore}), breaking deterministic Burns--Pachl impossibility on the composite ring $n = 9 = 3 \times 3$ with expected bound $(2/3)\cdot 9^2 = 54$ (\id{witness_herman90_breaks_burns_pachl89_at_n9}, L2955)~\cite{Burns1989_uniform,Herman1990_probabilistic}. Conversely, under link-register read/write atomicity on a $3$-node ring at $K = n = 3$, explicit $18$- and $36$-step fair closed cycles keep every process reading and writing while avoiding all $18$ single-token legitimate states (\id{dim93_rw_atomicity_fails_at_K3_18_and_36_cycle}, L3106; infinite periodic fair execution at \id{dim93_infinite_fair_nonstabilizing_exec_K3}, L3127; master summary \id{self_stabilizing_daemon_atomicity_core_theorem}, L3182)~\cite{Dijkstra1974_selfstabilizing,Ghosh1993_alternative,Dolev1993_selfstabilization}, bridged cleanly in \texttt{DistributedMSTAndStabilizationAtlas} via \id{ghs83_awerbuch87_distributed_mst_atlas} (L100), \id{self_stabilizing_daemon_atomicity_atlas} (L146), and \id{live_congest_crt05_popprot_bridge} (L211).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{ghs83_async_fifo_refinement_theorem} proves narrowed concrete FIFO queue and ledger bounds instead of universal \texttt{Protocol~D~Q~M} verification in \id{GallagerHumbletSpiraWanted.lean}; Awerbuch's $O(N)$ bound applies to general-topology asynchronous MST ledgers (consistent with $D + \sqrt{N}$ CONGEST lower bounds on small diameter); flagged barrier declarations in \texttt{DistributedMSTAndStabilizationAtlas} are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+\subsection{Polyhedral Bit-Size Bounds and Linear-Loop Ranking Dichotomy (\texttt{LinearLoopHull})}
+\label{sec:linearloop}
+
+The \texttt{LinearLoopHull} cluster ($7{,}912$ LoC, $599$ owned declarations, $5$ exported \texttt{noncomputable} definitions, $2/4$ zero-Mathlib modules) formalizes rational Farkas/Weyl--Minkowski polyhedral bit-size bounds over $\Q^n$~\cite{Meyer1974_existence}, Meyer's quantitative integer-hull vertex-size theorem, and single-path linear-loop ranking dichotomies across Podelski--Rybalchenko, Tiwari, Braverman, and Ben-Amram--Genaim~\cite{Podelski2004_complete,Tiwari2004_termination,Braverman2006_termination,BenAmram2014_ranking}.
+
+\begin{theorem}[Rational/Integer Polyhedron Bit Sizes, Meyer's Theorem, and Single-Path Ranking Dichotomies]
+\label{thm:linearloop}
+Across the four \texttt{LinearLoopHull} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Farkas lemmas and Schrijver $4 n^2 \varphi$ H-to-V and V-to-H bounds:} Homogeneous and affine Farkas lemmas (\id{farkas_homogeneous_iff}, L930; \id{farkas_affine_iff}, L1014 in \texttt{RationalPolyhedronBitSizeCore}) yield quantitative Weyl--Minkowski vertex and ray generators of bit size $\le 4n^2\varphi$ (\id{polyhedron_hrep_to_vrep_bounded}, L2132; \id{schrijver_rational_vrep_bitSize_bound}, L2497; converse V-to-H facet bound $\le 4n^2\psi$ in \id{schrijver_vrep_to_hrep_bitSize_bound}, L2652).
+  \item \emph{Meyer's quantitative integer-hull theorem:} Every rational polyhedron over $\Q^n$ admits a rational integer hull whose vertices and rays satisfy exact minimal bit-size bounds (\id{meyer74_integerHull_vrep_bounded}, L325; \id{isIntegerPolyhedron_integerHull}, L723; \id{schrijver_vertexSize_bounds}, L849; \id{isRationalPolyhedron_integerHull_and_isLeast_sizes}, L883; \id{meyer74_quantitative_integer_hull_synthesis}, L911 in \texttt{IntegerHullBitSizeAndMeyerTheorem}), discharging \id{IntegerHullBitSizeWanted.lean} verbatim over Mathlib convex/conic types and \id{PNP}-local bit-size predicates~\cite{Meyer1974_existence}.
+  \item \emph{ZLRF coNP dichotomy, real-eigenvector witness, and Braverman integer scaling:} Integer linear ranking function non-existence has a polynomial certificate (\id{bg14_not_hasZLRF_iff_poly_cert}, L608) paired with CNF UNSAT reduction (\id{hasZLRF_cnfToLinearLoop_iff_unsat}, L1212 in \texttt{LinearLoopRankingDichotomyCore})~\cite{Podelski2004_complete,BenAmram2014_ranking}. Single-path loop nontermination coincides with an eventual positive real eigenvector (\id{nonterminating_iff_exists_real_eigenvector}, L3272, discharging \id{LinearLoopEigenvectorWanted.lean} cleanly), contrasted with Jordan-block sharpness (\id{tiwari04_jordan_block_boundary_sharpness}, L3295), homogeneous integer scaling equivalence (\id{braverman06_homogeneous_integer_scaling_equiv}, L3369), and \id{linear_loop_ranking_dichotomy_synthesis} (L3442)~\cite{Tiwari2004_termination,Braverman2006_termination}. Seven clean syntheses in \texttt{LinearLoopTerminationComplexityAtlas} connect polyhedral bit sizes, integer hulls, and Hoffman--Kruskal total unimodularity: \id{rational_polyhedron_bitsize_synthesis} (L78), \id{integer_hull_meyer74_synthesis} (L100), \id{linear_loop_ranking_and_termination_synthesis} (L122), \id{hoffman_kruskal_vertex_mem_integerPoints} (L155), \id{bridge_tu_hoffman_kruskal_integrality} (L170), \id{bridge_bghmp_chvatal_gomory_protection} (L193), and \id{bridge_py84_facets_and_bg14_conp} (L210).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} All polyhedral bounds in \texttt{IntegerHullBitSizeAndMeyerTheorem} operate over exact $\Q^n$; Tiwari/Braverman termination models single-path affine transitions without multipath branching; and all three \id{Peano}-pulling barrier syntheses in \texttt{LinearLoopTerminationComplexityAtlas} are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+
+\section{Access Control, Information Flow, Inversion Tradeoffs, and Trapdoor Security (Track 4)}
+\label{sec:track4}
+
+Track~4 comprises three four-module clusters ($12$ modules, $16{,}904$ POSIX lines, $14{,}383$ logical lines, $3{,}550$ owned declarations, $52.31$~MiB \texttt{.olean}s, $3/12$ zero-Mathlib modules) formalizing access-control safety and information-flow noninterference, time--space function-inversion tradeoffs and AI-ROM presampling, and noisy RSA/Rabin bit security with exact rational lattice recovery for the Hidden Number Problem. All three clusters pair asymptotic or information-theoretic bounds directly with concrete arithmetic and lattice witnesses verified inside Lean's kernel.
+
+\subsection{HRU Undecidability, Take--Grant Linear Sharing, TSNI, and Robust Declassification (\texttt{AccessIFC})}
+\label{sec:accessifc}
+
+The \texttt{AccessIFC} cluster ($8{,}143$ LoC, $2{,}442$ owned declarations, $33$ \texttt{noncomputable} definitions [$10$ exported, $23$ private], $1/4$ zero-Mathlib modules) formalizes Harrison--Ruzzo--Ullman undecidability and decidable mono-operational/enter-only fragments~\cite{Harrison1976_protection}, Lipton--Snyder and Bishop Take--Grant linear graph traversal alongside Bell--LaPadula and RBAC0~\cite{Lipton1977_linear,Snyder1981_formal,Bishop1995_theft,Bishop1996_conspiracy}, Volpano--Smith termination-sensitive noninterference (TSNI) and Rushby unwinding~\cite{Volpano1996_sound,Volpano1997_eliminating,Sabelfeld2003_languagebased}, and Myers--Sabelfeld--Zdancewic robust declassification alongside delimited and gradual release~\cite{Chong2004_security,Zdancewic2001_robust,Myers2006_enforcing,Askarov2007_gradual}.
+
+\begin{theorem}[HRU Safety, Take--Grant BFS, Poset/TSNI Unwinding, and Product-Lattice Robust Declassification]
+\label{thm:accessifc}
+Across the four \texttt{AccessIFC} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{HRU undecidability, decidable fragments, Take--Grant, BLP, and RBAC0:} Matrix protection-system safety is \id{TM2Decidable}-undecidable (\id{not_tm2Decidable_safety}, L1524 in \texttt{HRU76SafetyAndTakeGrantLinearCore}, addressing \id{HRUSafetyUndecidabilityWanted.lean}), whereas mono-operational systems reduce to finite domains (\id{monoOp_unsafe_iff_finite_domain}, L1830) and enter-only systems enjoy bounded reachability (\id{enterOnly_bounded_reach}, L1943)~\cite{Harrison1976_protection}. In Take--Grant with \id{create}, \id{canShare} is characterized by island bridges and linear BFS (\id{ProtectionGraph.canShare_iff_islandBridge}, L3068; \id{ProtectionGraph.subjectGraph_canShare_iff_tgBFS}, L3380), paired with Bell--LaPadula tranquility (\id{blp_tranquility_safety}, L3469) and choice-free RBAC0 soundness (\id{rbac0_session_access_sound}, L3494)~\cite{Lipton1977_linear,Snyder1981_formal,Bishop1995_theft,Bishop1996_conspiracy}.
+  \item \emph{TSNI, poset TINI, explicit separation witnesses, and Rushby unwinding:} Well-typed programs satisfy TSNI (\id{TerminationSensitive.termination_sensitive_noninterference}, L495 in \texttt{VolpanoSmith97TSNINoninterferenceCore}) and poset-lattice termination-insensitive noninterference (\id{poset_tini_sound}, L749)~\cite{Volpano1996_sound,Volpano1997_eliminating}. Concrete counterexamples separate TINI from TSNI (\id{loopLeakProg_tini_not_tsni}, L844; \id{branchLoopLeakProg_tini_not_tsni}, L915), and TSNI induces an exact bidirectional equivalence with Rushby unwinding (\id{DomainMachine.rushby_unwinding}, L1023; \id{tsni_induces_unwinding_equiv}, L1059).
+  \item \emph{Robust declassification, delimited release, gradual release, and observational determinism:} Pairing the \id{def_wanted} witness \id{robustDeclassification} (L354 in \texttt{MSZ06RobustDeclassificationTheorem}, addressing \id{RobustDeclassificationWanted.lean}) with product-lattice type soundness proves genuine semantic enforcement (\id{robust_of_typed}, L2605) and an explicit laundering counterexample (\id{expr_laundering_not_robust}, L2641)~\cite{Zdancewic2001_robust,Myers2006_enforcing}. Companion theorems separate delimited release from noninterference (\id{DelimitedRelease.delimitedRelease_separates_noninterference}, L2919), prove gradual release prefix monotonicity (\id{AttackerKnowledge.gradual_release_prefix_knowledge}, L3215), and relate high-stutter trace compatibility and observational determinism (\id{LocationTraceCompatibility.locationTraceCompatible_of_highStutter}, L3265; \id{ObservationalDeterminism.obsDeterministic_of_weakIndist}, L3296)~\cite{Chong2004_security,Askarov2007_gradual,Sabelfeld2003_languagebased}, bundled in \id{access_control_hru_takegrant_models_atlas} (L53) and \id{information_flow_tsni_and_robust_declassification_atlas} (L98 in \texttt{AccessControlAndInformationFlowAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{TerminationSensitiveNoninterferenceWanted.lean} was discharged upstream in \texttt{facebookresearch/atlas-lean@8fa1788d0d} (\id{CSLibExt/ComputerScience/TerminationSensitiveNoninterference.lean}) and is not counted as an open-stub discharge; \id{robustDeclassification} (L354) uses \id{Iff.rfl} to inhabit \id{def_wanted} while \id{robust_of_typed} (L2605) carries semantic soundness; \id{Peano}-dependent syntheses in \texttt{AccessControlAndInformationFlowAtlas} are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+\subsection{Time--Space Function Inversion and AI-ROM Presampling (\texttt{FuncInversion})}
+\label{sec:funcinversion}
+
+The \texttt{FuncInversion} cluster ($5{,}190$ LoC, $567$ owned declarations, $11$ exported \texttt{noncomputable} definitions, $1/4$ zero-Mathlib modules) formalizes Hellman permutation checkpointing and multi-table amplification plus Fiat--Naor heavy splitting and $S^3 T = 8 N^3$ bounds~\cite{Hellman1980_cryptanalytic,Fiat2000_rigorous,Oechslin2003_making}, Yao and De--Trevisan--Tulsiani compression lower bounds for permutations and random functions~\cite{Yao1990_coherent,De2010_time}, and Coretti--Dodis--Guo--Steinberger dense bit-fixing presampling reductions~\cite{Coretti2018_random}.
+
+\begin{theorem}[Hellman/Fiat--Naor Tradeoffs, Yao/DTT Compression Bounds, and AI-ROM Bit-Fixing Presampling]
+\label{thm:funcinversion}
+Across the four \texttt{FuncInversion} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Permutation checkpoint inversion, analytical multi-table coverage, and $S^3 T = 8N^3$:} Every finite permutation on \id{Fin}~$N$ admits deterministic checkpoint inversion achieving $S T = \Theta(N)$ (\id{hellman80_perm_exact_inversion_tradeoff}, L538 in \texttt{Hellman80FiatNaor00InversionTradeoffCore}). For general functions under analytical random-table coverage and independent-table amplification hypotheses, single-table coverage gives $p \ge m t/(2N)$ and multi-table amplification yields $S^2 T = N^2$ (\id{hellman80_single_table_expected_coverage_lb}, L895; \id{hellman80_multitable_amplification_S2T_eq_N2}, L989; balanced separation at \id{hellman80_perm_vs_func_balanced_separation}, L1029)~\cite{Hellman1980_cryptanalytic}. Pairwise-independent hash families bound collision sums by $(B-1)/N$, giving Fiat--Naor's heavy-splitting balance $S^3 T = 8N^3$ (\id{fiat_naor_pairwise_indep_collision_bound}, L1149; \id{fiat_naor_S3T_eq_8N3_tradeoff}, L1213; explicit $8\times$ cut witness at \id{fiat_naor_heavy_splitting_8x_collision_cut_witness}, L1413)~\cite{Fiat2000_rigorous,Oechslin2003_making}.
+  \item \emph{Yao/DTT compression lower bounds and Cauchy--Schwarz bridge:} Randomized compression lower bounds (\id{dtt10_randomized_compression_bitlen_lb}, L126 in \texttt{Yao90DTT10CompressionInversionLB}) establish non-uniform permutation inversion $\delta \cdot k! \le 2^S$ for $2k(T+1) \le m$ (\id{yao90_nonuniform_perm_inversion_lb}, L1457) with exact constants $\varepsilon N / 4 \le ST$ at $k=2$, $\varepsilon N / 2 \le ST$ for all $k \ge 4$, and real-vs.-integer threshold sharpness at $k=3$ ($3! = 6 < 2^3$) (\id{yao90_exact_compression_constants}, L1516)~\cite{Yao1990_coherent}. Sequential $k$-phase splitting yields random-function image-inversion bounds $|GoodFns|\cdot k! \le N^N$ for $k(T+1)\le m$ (\id{dtt10_random_function_image_inversion_lb}, L2160) linked to input inversion via Cauchy--Schwarz (\id{dtt10_input_to_image_cauchy_schwarz_bridge}, L2264)~\cite{De2010_time}.
+  \item \emph{CDGS18 AI-ROM presampling, salted collision separation, and clean atlas syntheses:} Dense bit-fixing decomposition (\id{cdgs18_dense_bitfixing_decomposition}, L285 in \texttt{CDGS18AIROMBitFixingPresamplingCore}) transfers every $P$-bit-fixing bound $\varepsilon_{\mathrm{BF}}$ to auxiliary-input ROM security $\rho^T \varepsilon_{\mathrm{BF}} + \gamma$ (\id{cdgs18_airom_to_bfrom_presampling_theorem}, L712), specialized at factor $2$ when $T(S+\log_2(1/\gamma)) \le P+1$ (\id{cdgs18_airom_presampling_factor_two}, L921), OWF pre-planting $\le P/N + P/M$ (\id{cdgs18_bfrom_owf_fixed_hit_bound}, L981), and $P=2, T=0$ salted ($\le 1/K$) vs.\ unsalted ($=1$) collision separation (\id{cdgs18_unsalted_vs_salted_collision_separation_witness}, L1026)~\cite{Coretti2018_random}. Four clean syntheses in \texttt{FunctionInversionTradeoffAndPresamplingAtlas} consolidate these bounds: \id{perm_inversion_tight_ST_theta_N_window} (L73), \id{three_regime_inversion_hierarchy_synthesis} (L107), \id{airom_presampling_and_inversion_synthesis} (L135), and \id{func_inversion_valiant_impagliazzo_bridge} (L173).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} While \id{hellman80_perm_exact_inversion_tradeoff}, all Yao/DTT bounds, and all CDGS18 presampling theorems execute over explicit finite permutations/trees/oracles, \id{hellman80_multitable_amplification_S2T_eq_N2} and \id{fiat_naor_S3T_eq_8N3_tradeoff} prove analytical coverage, pairwise-independent collision, and algebraic parameter bounds without PRG/$k$-wise independent hash runtime instantiation; the remaining barrier bridges and capstone in \texttt{FunctionInversionTradeoffAndPresamplingAtlas} are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+\subsection{Noisy RSA/Rabin Bit Security and Hidden Number Problem Lattice Recovery (\texttt{TrapdoorHNP})}
+\label{sec:trapdoorhnp}
+
+The \texttt{TrapdoorHNP} cluster ($3{,}571$ LoC, $541$ owned declarations, $0$ \texttt{noncomputable} definitions [$100\%$ computable!], $1/4$ zero-Mathlib modules) formalizes Ben-Or--Chor--Shamir and Alexi--Chor--Goldreich--Schnorr noisy $(1/2 + \varepsilon)$ RSA bit inversion~\cite{BenOr1983_cryptographic,Alexi1988_rsa}, Fischlin--Schnorr $O(1/\varepsilon^2)$ elementary RSA/Rabin hard-core proofs via Walsh--Hadamard Parseval~\cite{Fischlin2000_stronger}, and Boneh--Venkatesan Hidden Number Problem recovery via exact rational Gram--Schmidt, Babai nearest-plane bounds, and an end-to-end $p=257$ LLL-reduced witness~\cite{Lenstra1982_factoring,Babai1986_lovsz,Boneh1996_hardness}.
+
+\begin{theorem}[Noisy RSA Inversion, Walsh--Hadamard Simultaneous Bits, Blum-Rabin Factoring, and HNP Recovery]
+\label{thm:trapdoorhnp}
+Across the four \texttt{TrapdoorHNP} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Noisy ACGS88 affine-probe majority recovery:} Exact \id{lsb}/\id{half} equivalence under doubling modulo odd $N$ (\id{bcs83_lsb_double_iff_half}, L190; \id{bcs83_half_invTwo_iff_lsb}, L215 in \texttt{ACGS88NoisyRSABitInversionCore})~\cite{BenOr1983_cryptographic} combines with pairwise-independent Chebyshev amplification and multi-step union bounds (\id{acgs88_pairwise_majority_error_bound}, L652; \id{acgs88_noisy_multistep_union_bound}, L710; \id{acgs88_masked_vote_correct_iff}, L799), verified concretely on $N=143$ (\id{rsa143_bcs83_witness}, L827) and $p=71$ with oracle accuracy $48/71$ where $81/5041$ total seeds ($58/4970 = 29/2485$ nonzero seeds) err against vacuous unamplified union bounds $>1$ (\id{acgs88_p71_noisy_witness}, L1181)~\cite{Alexi1988_rsa}.
+  \item \emph{Elementary Fischlin--Schnorr $O(1/\varepsilon^2)$ query improvement and Blum-Rabin factoring:} Walsh--Hadamard Parseval (\id{fs00_walsh_parseval}, L374 in \texttt{FS00ElementaryRSARabinHardCore}) yields simultaneous $k$-bit XOR bias bounds (\id{fs00_simultaneous_k_bits_xor_lemma}, L418; sharp $k=2$ witness \id{dist2Bit} achieving exact equality $3(1/3)^2 = 1/3$ at \id{fs00_two_bit_xor_lemma_tight_witness}, L756), improving per-bit query factor from $1/\varepsilon^4$ to $1/\varepsilon^2$ (\id{fs00_vs_acgs88_query_complexity_gap}, L548)~\cite{Fischlin2000_stronger}. Over Blum moduli, multiplicative blinding (\id{fs00_rabin_qr_blinding}, L571) and QR-root $\id{lsb}\leftrightarrow\id{half}$ equivalence (\id{fs00_rabin_qr_lsb_double_iff_half}, L613) imply non-trivial factoring from QR square-root inversion (\id{fs00_rabin_qr_inverter_factors_blum}, L627; $N=77=7\cdot 11$ splitting witness at \id{fs00_blum77_rabin_witness}, L670).
+  \item \emph{Exact rational Gram--Schmidt, Babai nearest-plane, $p=257$ HNP witness, and atlas syntheses:} Exact rational LLL step and geometric bounds (\id{bv96_lll_gs_step_bound}, L382; \id{bv96_lll_gs_geometric_bound}, L396 in \texttt{BV96HiddenNumberProblemLatticeCore}) ensure exact lattice-vector recovery whenever the target error lies in the Gram--Schmidt fundamental parallelepiped (\id{bv96_babai_residual_in_box}, L636)~\cite{Lenstra1982_factoring,Babai1986_lovsz}. Reducing Diffie--Hellman MSB leaks to HNP (\id{bv96_hnp_centered_target_distance}, L739; \id{bv96_hnp_secret_from_hidden_vec}, L783; \id{bv96_spurious_collision_card_le}, L793; \id{bv96_dh_msb_reduces_to_hnp}, L861) culminates in an end-to-end $p=257$, $\alpha=173$, $d=4$ recovery via kernel-verified LLL-reduced \id{hnp257RedBasis} (\id{bv96_p257_hnp_end_to_end_witness}, L1143)~\cite{Boneh1996_hardness}. Four clean syntheses in \texttt{AlgebraicTrapdoorBitSecurityAtlas} unify the cluster: \id{acgs88_bcs83_noisy_rsa_atlas} (L116), \id{fs00_elementary_rsa_rabin_atlas} (L166), \id{bv96_hnp_lattice_recovery_atlas} (L211), and \id{live_crypto_lattice_anchors_bridge} (L253).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \texttt{BV96HiddenNumberProblemLatticeCore} formalizes exact rational Gram--Schmidt and Babai nearest-plane bounds over $\Q^n$ and kernel-verifies LLL-reducedness of \id{hnp257RedBasis} directly without proving a polynomial-time clocked runtime bound for the LLL reduction loop itself; flagged barrier declarations in \texttt{AlgebraicTrapdoorBitSecurityAtlas} are excluded under \Cref{sec:hygiene} (\Cref{sec:limitations}).
+
+
+\section{\texttt{WantedExt} Ledger and Cross-Module Bridges}
+\label{sec:wanted}
+
+\subsection{Alignment with \texttt{facebookresearch/atlas-lean@8fa1788d0d} \texttt{WantedExt} Targets}
+Live read-only verification against \texttt{facebookresearch/atlas-lean} at commit \texttt{8fa1788d0d} confirms $14$ live open \id{WantedExt} specification files addressed structurally across $11$ clusters (\Cref{tab:wanted}), plus one former target (\id{WantedExt/ComputerScience/TerminationSensitiveNoninterferenceWanted.lean}) that returns \texttt{HTTP 404} at \texttt{8fa1788d0d} because upstream commit \texttt{c4bc389698} discharged it independently in \id{CSLibExt/ComputerScience/TerminationSensitiveNoninterference.lean} ($287$~L, $0$ \texttt{sorry}, $0$ custom axioms). None of the $14$ modules compile directly against \texttt{atlas-lean}'s \id{MetaMathlibExt}/\id{Cslib} environment: $2$ (\id{IntegerHullBitSizeWanted}, \id{LinearLoopEigenvectorWanted}) match formulas over Mathlib convex/eigenvalue primitives alongside \id{PNP}-local bit-size/termination structures, $10$ match names and statements over \id{PNP}-local interfaces or \id{TM2Decidable}/\id{PartrecCode} predicates, $1$ (\id{GallagerHumbletSpiraWanted}) proves a narrowed concrete FIFO queue refinement instead of universal \texttt{Protocol~D~Q~M} verification, and $1$ (\id{RobustDeclassificationWanted}) inhabits a \id{def_wanted} subtype via \id{Iff.rfl} alongside semantic product-lattice soundness \id{robust_of_typed}. Three adjacent open \id{WantedExt} files (\id{MarcusTardosWanted.lean}, \id{RSAHalfPredicateInversionWanted.lean}, \id{RainbowTableInversionWanted.lean}) are not counted as discharges.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{1.8pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{4.80cm}cl>{\raggedright\arraybackslash}p{5.20cm}@{}}
+\caption{Live-verified \id{WantedExt} mapping against \texttt{facebookresearch/atlas-lean@8fa1788d0d} ($14$ live open stubs [$0$ \texttt{sorry} in stub bodies beyond \texttt{theorem\_wanted}/\texttt{def\_wanted}], $1$ independent upstream discharge noted separately). \emph{Mode:} \textbf{M} = Mathlib formula + \id{PNP}-local auxiliary types; \textbf{L} = \id{PNP}-local mirror interface; \textbf{S} = structural \id{3-SAT}/\id{PartrecCode} mirror without \id{TM2}/\id{CookLevin} tape types; \textbf{N} = narrowed concrete FIFO refinement; \textbf{D} = \id{def\_wanted} witness paired with core soundness.}
+\label{tab:wanted}\\
+\toprule
+Cluster & External \id{WantedExt} File (\texttt{8fa1788d0d}) & Lines & Mode & Discharging Declaration(s) (\texttt{sL}) \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & External \id{WantedExt} File (\texttt{8fa1788d0d}) & Lines & Mode & Discharging Declaration(s) (\texttt{sL}) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{GameWitnessing} & \texttt{GameTheoretic\-Witnessing\-Wanted.lean} & 243 & L & \id{game_theoretic_witnessing} (L3116), \id{game_theoretic_witnessing_of_sound_complete} (L3139) \\
+\texttt{UniformRefuters} & \texttt{UniformRefuters\-Wanted.lean} & 126 & L & \id{uniform_refuters_imply_np_subexponential_time} (L609) \\
+\texttt{DPDAEquiv} & \texttt{DeterministicCFL\-SeparationWanted.lean} & 48 & L & \id{PNP.BinaryDCFL.exists_isContextFree_not_isDeterministicContextFree} (L1749) \\
+\texttt{TightBuchi} & \texttt{BuchiComplement\-LowerBoundWanted.lean} & 58 & L & \id{yan_buchi_complement_lower_bound_discharged} (L895) \\
+\texttt{CFHGHyperLTL} & \texttt{ContextFree\-HypergrammarWanted.lean} & 43 & L\textsuperscript{d} & \id{exists_star_nonempty_in_P} (L1729), \id{decideExistsStarCounted_correct} (L1668) \\
+\texttt{SupervisoryDES} & \texttt{ObservationConsistency\-UndecidableWanted.lean} & 169 & L & \id{not_tm2Decidable_observationConsistent} (L2988) \\
+\texttt{CounterNetsVASS} & \texttt{CounterNets\-Wanted.lean} & 108 & L & \id{isRegular_iff_exists_zeroCN_language} (L519) \\
+\texttt{CounterNetsVASS} & \texttt{NonLivenessOfFree\-ChoicePetriNetsWanted.lean} & 69 & S & \id{jll77_3sat_to_fcNonLive_iff} (L1676), \id{jll77_fcNonLive_isStronglyNPHard} (L1724) \\
+\texttt{CounterNetsVASS} & \texttt{MonogenicAffineInt\-VASSReachabilityWanted.lean} & 71 & S & \id{PNP.BHMR21AffineIntVASSUndecidability.monogenic_reachability_undecidable} (L3429) \\
+\texttt{DistMSTStab} & \texttt{GallagerHumblet\-SpiraWanted.lean} & 165 & N & \id{ghs83_async_fifo_refinement_theorem} (L1386) \\
+\texttt{LinearLoopHull} & \texttt{IntegerHullBitSize\-Wanted.lean} & 150 & M & \id{isRationalPolyhedron_integerHull_and_isLeast_sizes} (L883) \\
+\texttt{LinearLoopHull} & \texttt{LinearLoop\-EigenvectorWanted.lean} & 53 & M & \id{nonterminating_iff_exists_real_eigenvector} (L3272) \\
+\texttt{AccessIFC} & \texttt{HRUSafety\-UndecidabilityWanted.lean} & 95 & L & \id{not_tm2Decidable_safety} (L1524) \\
+\texttt{AccessIFC} & \texttt{RobustDeclassification\-Wanted.lean} & 192 & D\textsuperscript{d} & \id{robustDeclassification} (L354), \id{robust_of_typed} (L2605) \\
+\midrule
+\textbf{Total open} & \textbf{$14$ open \texttt{WantedExt} files} & \textbf{1,590} & \textbf{5 modes} & \textbf{All verified in \id{CoreM} ($0$ \texttt{sorry}, $0$ custom axioms)} \\
+\end{longtable}
+\vspace{-1.2em}
+\noindent\textsuperscript{d}Uses \id{def_wanted} instead of \id{theorem_wanted} in \texttt{atlas-lean@8fa1788d0d}. Independent upstream discharge: \id{TerminationSensitiveNoninterferenceWanted.lean} (removed at \texttt{c4bc389698} into \id{CSLibExt/ComputerScience/TerminationSensitiveNoninterference.lean}).
+\end{center}
+
+\subsection{Genuine Cross-Module Links Versus Synthesis Conjunctions}
+
+We distinguish structural cross-module links (reusing data representations, reductions, or barrier machinery from outside each cluster) from terminal atlas conjunctions:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Bounded-arithmetic and proof-complexity cross-module reuse:} \texttt{UniformRefuters} extracts $\mathsf{PV}_1$ refuters directly from $\mathsf{IS}^1_2$ co-circuit lower bounds via bounded-arithmetic witnessing. \texttt{RazborovCore} discharges \id{RazborovCoreBound}~$4096$ directly and pairs it with odd perfect matching lower bounds (\id{dense_wphp_vs_completeOddPM_dagRes_atlas}, L186) and Pich's bounded-arithmetic unprovability bridge (\id{dense_wphp_bridge_pich_bounded_arith_unprovability}, L244).
+  \item \emph{Automata, undecidability, and polyhedral cross-module reuse:} \texttt{CFHGHyperLTL} compiles $2$-tag halting systems from \id{Minsky61PostTagUndecidabilityTheorem} directly into CFHG nonemptiness undecidability (\id{tagHaltsFrom_iff_cfg_inter_nonempty}, L2992) and pairs classical Greibach/Ogden/Minsky/B\"uchi theorems (\id{live_greib65_ogden68_minsky61_buchi62_bridge}, L244). \texttt{LinearLoopHull} connects rational polyhedron bit sizes directly to Hoffman--Kruskal total unimodularity (\id{bridge_tu_hoffman_kruskal_integrality}, L170), Chv\'atal--Gomory protection (\id{bridge_bghmp_chvatal_gomory_protection}, L193), and $\mathrm{BG14}$ $\mathrm{coNP}$ ranking certificates (\id{bridge_py84_facets_and_bg14_conp}, L210). \texttt{FuncInversion} links time--space inversion lower bounds to Valiant/Impagliazzo barriers (\id{func_inversion_valiant_impagliazzo_bridge}, L173).
+  \item \emph{Excluded legacy and consistency bundles:} As documented in \Cref{sec:hygiene}, all $39$ Atlas declarations touching \id{InPPoly}, \id{InPolySigma2}, \id{InPolySigma3}, \id{AlgorithmicLowerBoundHypothesis}, \id{FFL.Entailment.Consistent}, or \id{Peano} (together with $2$ object-level \id{Peano} codec theorems in \id{QRATStrategyExtractionHardness}) are excluded from technical claims and replaced exclusively by verified zero-flag declarations.
+\end{itemize}
+
+
+\section{Related Work and External Lean~4 Landscape}
+\label{sec:related}
+
+To situate all $15$ clusters accurately without precedence claims, we performed a live read-only audit of pinned public Lean~4 repositories via \texttt{raw.githubusercontent.com}, verifying $232$ unique HTTP-200 \texttt{.lean} files across $16$ repositories ($187$ direct overlaps across $15$ overlap repositories, $24$ adjacent developments, $6$ name-collision false friends, $14$ open \id{WantedExt} stubs, and $1$ upstream-discharged \id{WantedExt} file; $228/232$ contain $0$ \texttt{sorry}, while $4/232$ contain \texttt{sorry} [$3$ in \texttt{ruplet/formalization-of-bounded-arithmetic} and $1$ (\id{AC0pFrege.lean}) in \texttt{astrogirlnim/SATurday}], and $232/232$ contain $0$ custom axioms). Note that \texttt{cslib-community/complexitylib} was renamed upstream back to \texttt{cslib-community/cslib-frontier}~\cite{ext_cslib_frontier} (pinned here at \texttt{2d18179470}).
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{1.8pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{10.25cm}>{\raggedright\arraybackslash}p{3.00cm}@{}}
+\caption{Cluster-by-cluster mapping to live-verified external Lean~4 overlap and adjacent repositories ($16$ pinned repositories across $232$ unique HTTP-200 files, $0$ custom axioms) plus Isabelle/AFP and Coq/Rocq literature. Zero precedence claims are made.}
+\label{tab:related}\\
+\toprule
+Cluster & Live-Verified External Lean~4 Overlaps \& Adjacent Developments (Pinned Commits) & Non-Lean Proof Assistants \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Live-Verified External Lean~4 Overlaps \& Adjacent Developments (Pinned Commits) & Non-Lean Proof Assistants \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{GameWitnessing} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{FOLHerbrand}, \id{GameTheoreticWitnessingWanted}); \texttt{formal-papers}~\cite{ext_formal_papers} (\id{HerbrandWitnessing}, \id{GentzenCutHerbrandCraig}); \texttt{LeanPool}~\cite{ext_lean_pool} ($21/21$ \id{FormalizationOfBoundedArithmetic/*}, \id{ComplexityBarriers/CircuitLowerBounds}); \texttt{Foundation}~\cite{ext_foundation} (\id{FirstOrder/Arithmetic/Basic}, \id{FixedPoint}); \texttt{ruplet}~\cite{ext_ruplet_bounded_arith} (\id{Extraction} [\texttt{sorry}], \id{VTC0} [\texttt{sorry}]); \texttt{lean-complexity-theory}~\cite{ext_lean_complexity} (\id{CircuitLowerBound}, adj.\ \id{AlgebrizationBarrier}); adj.\ \texttt{tcslib}~\cite{ext_tcslib} (\id{DAGCircuit}). & --- \\
+\texttt{UniformRefuters} & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{Refuter4n}, \id{ProofSystem/Optimal}); \texttt{atlas-lean}~\cite{meta2026atlas} (\id{UniformRefutersWanted}, \id{NaturalProofs}); \texttt{formal-papers}~\cite{ext_formal_papers} (\id{RefutationSystem}); \texttt{LeanPool}~\cite{ext_lean_pool} (\id{MetaBarriers}, \id{FormalizationOfBoundedArithmetic/*}); \texttt{ruplet}~\cite{ext_ruplet_bounded_arith} (\id{Complexity} [\texttt{sorry}]); \texttt{TauCeti}~\cite{ext_tauceti} (\id{Resolution}); \texttt{lean-complexity-theory}~\cite{ext_lean_complexity} (\id{ProofComplexity}, \id{ImpagliazzoHardcore}); adj.\ \texttt{pequalnp-proofs}~\cite{ext_pequalnp_proofs} (\id{CircuitLowerBounds}), \texttt{tcslib}~\cite{ext_tcslib} (\id{DAGCircuit}). & --- \\
+\texttt{RazborovCore} & \texttt{formal-papers}~\cite{ext_formal_papers} (\id{FregePigeonhole}, \id{PigeonholeDesign}, \id{GraphPigeonhole}, \id{ResolutionSizeWidth}); \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{ProofSystem/Razborov}); \texttt{SATurday}~\cite{ext_saturday} ($10$ \texttt{0}-sorry DAG/PHP files incl.\ \id{BraunDag}, \id{BraunBitPHPTransfer}, \id{ResDag}, \id{ResLinDag}, \id{PHPFrege}, \id{PHP}; adj.\ \id{ARBound}, \id{AC0pFrege} [\texttt{sorry}]); \texttt{LeanPool}~\cite{ext_lean_pool} (\id{ProofComplexity}); \texttt{TauCeti}~\cite{ext_tauceti} (\id{Pigeonhole}); \texttt{lean-complexity-theory}~\cite{ext_lean_complexity} (\id{ProofComplexity}); adj.\ \texttt{pequalnp-proofs}~\cite{ext_pequalnp_proofs} (\id{ProofComplexity}). & --- \\
+\texttt{ChewQBF} & \texttt{formal-papers}~\cite{ext_formal_papers} (\id{ExtendedFregeQBF}, \id{QResolution}, \id{QBFGame}, \id{QCDCL}, \id{QNPResolution}, \id{Sigma2QBF/Completeness}, \id{DecisionTreeSearchCNFRefutationQBFGameBridge}); \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{QBF}, \id{QBF/QResolution}, \id{QBF/Arithmetization}); \texttt{qu-check}~\cite{ext_qu_check} (\id{QRes}, \id{Semantics}, \id{QbfLean/Syntax}, \id{QbfLean/CNF}, \id{QlrupChecker/Check}, \id{QlrupChecker/Derive}); \texttt{tcslib}~\cite{ext_tcslib} (\id{Formulas/QBF}, \id{QBFEncoding}); \texttt{tcs-formalizations}~\cite{ext_tcs_formalizations} (\id{QBF}). & Isabelle AFP~\cite{Bergstrom2024_afp_qbf,MacKenzie2022_reimagining} (QBF solving) \\
+\texttt{DPDAEquiv} & \texttt{nielstron/langlib}~\cite{ext_langlib} ($12$ files incl.\ \id{OneTurnDPDA}, \id{DeterministicPushdown/Definition}, \id{DPDAToLR}, \id{StrictPushdown}, \id{DeterministicContextFree/*}, binary \id{Regular/Inclusion} \& \id{DetLinear/Inclusion}); \texttt{formal-papers}~\cite{ext_formal_papers} (\id{PushdownAutomata}, \id{GreibachNormalForm}); \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{DPDA/Basic}, \id{Machines/Memory/DPDA}); \texttt{atlas-lean}~\cite{meta2026atlas} (\id{DeterministicCFLSeparationWanted}). & Isabelle AFP~\cite{Nipkow2025_afp_cfg} (CFGs) \\
+\texttt{TightBuchi} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{BuchiEmptiness}, \id{BuchiKosarajuEmptiness}, \id{BuchiProjection}, \id{BuchiRankComplement}, \id{BuchiMichel}, \id{GeneralizedBuchi}, \id{RabinStreett}, \id{BuchiDeterminism}, \id{BuchiComplementLowerBoundWanted}); \texttt{leanprover/cslib}~\cite{ext_cslib} (\id{BuchiEquiv}, \id{BuchiInter}, \id{SafraConstruction/DeepLeft}, \id{DA/Buchi}, \id{DA/RabinPair}, \id{BuchiCongruence}, \id{OmegaRegularLanguage}); \texttt{ctchou/AutomataTheory}~\cite{ext_automata_theory} (\id{BuchiCongr}); \texttt{formal-papers}~\cite{ext_formal_papers} (\id{BuchiComplementation}, \id{BuchiAutomaton}, \id{LimitDeterministicBuchi}, \id{RabinAutomaton}, \id{SafraTree}, \id{WordMSOAutomata}); \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{OmegaHierarchy}, \id{BuchiOmega}, adj.\ \id{ParityGameDeterminacy}); \texttt{LeanPool}~\cite{ext_lean_pool} (\id{ABWNBW}, \id{LTLNBW*}). & Isabelle AFP~\cite{Brunner2017_afp_buchi,Brunner2017_afp_tsa,Dittmann2015_afp_parity} (B\"uchi complementation, parity games) \\
+\texttt{CFHGHyperLTL} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{Hyperproperties}, \id{ContextFreeHypergrammar}, \id{LTL/BuchiSize}, \id{FragmentBuchi}, \id{FullBuchi}, \id{ContextFreeHypergrammarWanted}); \texttt{LeanPool}~\cite{ext_lean_pool} (\id{ABW}, \id{SafetyLivenessDecomposition}). & Isabelle AFP~\cite{Schimpf2014_afp_ltl,Esparza2014_afp_cava} (LTL-to-GBA, CAVA) \\
+\texttt{TwinWidth} & \texttt{formal-papers}~\cite{ext_formal_papers} (\id{TwinWidth}, \id{TrigraphTwinWidth}, \id{FOTransductionTww}, \id{BinaryMatrixMinor}, \id{BinaryMatrix}); adj.\ \texttt{atlas-lean}~\cite{meta2026atlas} (\id{MarcusTardosWanted}). & --- \\
+\texttt{SupervisoryDES} & \texttt{formal-papers}~\cite{ext_formal_papers} (\id{DiscreteEventSystem}, adj.\ \id{KalmanObservability/RankSupport}); \texttt{tcs-formalizations}~\cite{ext_tcs_formalizations} (\id{PCP}); \texttt{atlas-lean}~\cite{meta2026atlas} (\id{PCPUniversality}, \id{ObservationConsistencyUndecidableWanted}). & Coq synthetic undecidability~\cite{Forster2019_synthetic} \\
+\texttt{CounterNetsVASS} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{CounterMachineEquivalence}, \id{VASSMarkov}, $3$ \id{WantedExt} files); \texttt{formal-papers}~\cite{ext_formal_papers} (\id{OneCounter}, adj.\ \id{PetriNet/Dynamics}). & Coq Minsky/Hilbert-10~\cite{Forster2019_certified,LarcheyWendling2022_hilberts}; AFP~\cite{Felgenhauer2018_afp_minsky} \\
+\texttt{DistMSTStab} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{SelfStabilization}, \id{TokenRingConvergence}, \id{GallagerHumbletSpiraWanted}); \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{MinimumSpanningTree/GHS}, \id{SelfStabilization/Basic}, \id{DijkstraRing}). & --- \\
+\texttt{LinearLoopHull} & \texttt{formal-papers}~\cite{ext_formal_papers} (\id{IntegerHull/MinkowskiWeyl}, \id{IntegerHull/ConeDuality}, \id{ChvatalGomory}, \id{ChvatalRank}, \id{AlternativesConicFarkas}); \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{Matrix/Farkas}); adj.\ \texttt{atlas-lean}~\cite{meta2026atlas} (\id{MultipathTransitions}), $2$ \id{WantedExt} files (\id{IntegerHullBitSizeWanted}, \id{LinearLoopEigenvectorWanted}). & Isabelle AFP~\cite{Bottesch2019_afp_farkas} (Farkas' lemma) \\
+\texttt{AccessIFC} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{HRU/Basic}, \id{TakeGrant}, \id{BellLaPadula}, \id{RBAC0}, \id{LatticeBased}, \id{TerminationSensitiveNoninterference}, \id{Noninterference/Basic}, \id{Noninterference/Typing}, \id{Noninterference/Soundness}, \id{Noninterference/PosetSoundness}, \id{Unwinding}, \id{DelimitedRelease}, \id{AttackerKnowledge}, \id{ObservationalDeterminism}, $2$ \id{WantedExt} files). & --- \\
+\texttt{FuncInversion} & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{Crypto/Game/Inversion}, \id{RepeatedInversion}, \id{SlotBound}, \id{Probabilistic/Presample}, \id{CryptoHardness/Inversion}, \id{OneWayInversion}; $5$ boolean NOT-gate \id{Inversion/*} \& \id{MarkovInversion} false friends); adj.\ \texttt{formal-papers}~\cite{ext_formal_papers} (\id{OneWayFunctions/Selman}), \texttt{atlas-lean}~\cite{meta2026atlas} (\id{RainbowTableInversionWanted}). & --- \\
+\texttt{TrapdoorHNP} & \texttt{atlas-lean}~\cite{meta2026atlas} (\id{RSA/HalfPredicate}, \id{UnitPreimage}, \id{OneWayAndUnpredictability}, \id{RSAInsecurity}, \id{Rabin}, \id{HalfModulusBitDecoding}, \id{BabaiNearestPlane}, adj.\ \id{FermatFactoring}, \id{GapSVPAndSIVP}, \id{RSAHalfPredicateInversionWanted}); \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{LLL}, \id{Babai}, \id{NearestPlane}, \id{RationalGramSchmidt}, \id{Potential}, \id{Reduced}, \id{RSAHalfPredicate}, \id{RSALeastSignificantBit}, \id{RabinFactoring}, \id{RSATrapdoor}, \id{RSAUnitInversion}, \id{HardCore/NoUniversal}, adj.\ \id{GIVP*}, \id{ShortestVector}, \id{MR07Shorten}); \texttt{mcmorrod-web}~\cite{ext_lean_complexity} (\id{GoldreichLevin}); \texttt{cslib}~\cite{ext_cslib} (adj.\ \id{DiffieHellman/Basic}); \texttt{tcslib}~\cite{ext_tcslib} (adj.\ \id{SchnorrProtocol}; false friend \id{Cryptography/RSA}). & Isabelle AFP~\cite{Bottesch2018_afp_lll} (verified LLL) \\
+\end{longtable}
+\end{center}
+
+\subsection{Key Overlap, Distinction, and Cross-Prover Highlights}
+
+Four domain groups benefit from direct architectural comparison against external Lean~4 and multi-prover work:
+\begin{itemize}[leftmargin=1.5em]\raggedright
+  \item \emph{Bounded arithmetic, proof complexity, and QBF:} \texttt{google-deepmind/formal-papers}~\cite{ext_formal_papers} formalizes \id{HerbrandWitnessing}, \id{RefutationSystem}, \id{ResolutionSizeWidth}, \id{FregePigeonhole}, \id{ExtendedFregeQBF}, and \id{QResolution}; \texttt{LeanPool/lean-pool}~\cite{ext_lean_pool} provides \id{ProofComplexity}, \id{CircuitLowerBounds}, \id{MetaBarriers}, and all $21$ zero-\texttt{sorry} files of \id{FormalizationOfBoundedArithmetic}; \texttt{fslivovsky/qu-check}~\cite{ext_qu_check} verifies $\mathrm{Q}\text{-}\mathrm{Res}$ and QLRUP checking; \texttt{cslib-community/cslib-frontier}~\cite{ext_cslib_frontier} contains \id{Refuter4n}, \id{QBF/QResolution}, and \id{ProofSystem/Razborov} and \id{ProofSystem/Optimal}; \texttt{astrogirlnim/SATurday}~\cite{ext_saturday} proves $10$ zero-\texttt{sorry} DAG/PHP modules; \texttt{Shilun-Allan-Li/tcslib}~\cite{ext_tcslib} provides \id{Formulas/QBF} and \id{Formulas/QBFEncoding}; and \texttt{FormalizedFormalLogic/Foundation}~\cite{ext_foundation} builds first-order Peano arithmetic foundations. In Isabelle/HOL, Bergstr\"om--Weber~\cite{Bergstrom2024_afp_qbf} verify QBF solving. Complementary to those efforts, Track~1 combines unconditional $\mathsf{IS}^1_2$ self-defeat at $n_0=256$, unconditional $c=4096$ positive-calculus $\mathrm{WPHP}$ tensor dimension bounds, and the nine-way $\mathrm{IndExtFrege}+\forall\text{-red}$ simulation atlas with Chew--Peitl $u=b$ guard necessity.
+  \item \emph{Formal languages, $\omega$-automata, and counter/Petri systems:} While \texttt{nielstron/langlib}~\cite{ext_langlib} establishes $\mathrm{DPDA.Class} \subset \mathrm{PDA.Class}$ and $\mathrm{DCF} \subset \mathrm{CF}$ (\id{StrictPushdown}, \id{StrictContextFree}) over $|\Sigma| \ge 3$, it already proves $\mathrm{RG} \subset \mathrm{DCF}$ (\id{StrictDeterministicContextFree}) and $\mathrm{DetLinear} \subset \mathrm{DCF}$ (\id{DetLinear_strict_subclass_DCF_bool}) over binary alphabets ($|\Sigma| \ge 2$), alongside \id{OneTurnDPDA}. \texttt{atlas-lean}~\cite{meta2026atlas}, \texttt{leanprover/cslib}~\cite{ext_cslib}, \texttt{ctchou/AutomataTheory}~\cite{ext_automata_theory}, \texttt{cslib-frontier}~\cite{ext_cslib_frontier}, \texttt{formal-papers}~\cite{ext_formal_papers}, \texttt{LeanPool/lean-pool}~\cite{ext_lean_pool}, and Isabelle AFP~\cite{Brunner2017_afp_buchi,Schimpf2014_afp_ltl,Esparza2014_afp_cava,Nipkow2025_afp_cfg} formalize B\"uchi congruences, Safra trees, word MSO automata, complementation, LTL-to-automata translation, and CFGs. Coq's undecidability library~\cite{Forster2019_certified,Forster2019_synthetic,LarcheyWendling2022_hilberts} establishes Minsky-machine, PCP, and Hilbert-10 reductions synthetically. Our Track~2--3 modules pair binary $|\Sigma|=2$ $\mathrm{DCFL} \subsetneq \mathrm{CFL}$ separation and $\mathrm{LL}(k)$ strictness with Yan's exact $\Theta((0.76 n)^n)$ 7-letter lower bound, $\mathrm{HyperLTL}$ alternation towers, and $1$-turn DPDA observation-consistency undecidability.
+  \item \emph{Access control, information flow, and algorithmic security:} \texttt{facebookresearch/atlas-lean}~\cite{meta2026atlas} formalizes HRU, Take--Grant, BLP, RBAC0, Unwinding, Poset TINI soundness, Delimited Release, Attacker Knowledge, Observational Determinism, and independently discharged \id{TerminationSensitiveNoninterferenceWanted.lean} via \id{TerminationSensitiveNoninterference.lean}, alongside RSA half-predicate/Rabin/\id{OneWayAndUnpredictability} lemmas and \id{BabaiNearestPlane.lean}. \texttt{cslib-frontier}~\cite{ext_cslib_frontier} implements \id{LLL}, \id{Babai}, \id{NearestPlane}, \id{RationalGramSchmidt}, \id{Potential}, \id{Reduced}, RSA/Rabin trapdoors, \id{Crypto/Game/RepeatedInversion}, \id{Presample}, and \id{CryptoHardness/OneWayInversion}, and \texttt{mcmorrod-web/lean-complexity-theory}~\cite{ext_lean_complexity} proves \id{GoldreichLevin}, while Isabelle AFP~\cite{Bottesch2018_afp_lll,Bottesch2019_afp_farkas} verifies executable LLL reduction and Farkas' lemma. Our Track~4 clusters add noisy $(1/2+\varepsilon)$ ACGS88 majority recovery, Fischlin--Schnorr Walsh--Hadamard simultaneous-bit bounds, Yao/DTT factorial compression bounds, CDGS18 bit-fixing presampling, and a complete $p=257$ Babai HNP secret-recovery witness.
+  \item \emph{Verified name-collision false friends ($6$ files):} Six live-verified external files share surface terminology with Track~4 while formalizing unrelated topics: five files in \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{Inversion/LowerBound.lean}, \id{Inversion/UpperBound.lean}, \id{Inversion/Basic.lean}, \id{Inversion/Markov.lean}, and \id{Entries/MarkovInversion.lean}) study Markov's Boolean circuit NOT-gate complexity as opposed to cryptographic function inversion, and \id{Cryptography/RSA.lean} in \texttt{Shilun-Allan-Li/tcslib}~\cite{ext_tcslib} contains \id{TimeM}/sorting definitions without RSA bit predicates.
+\end{itemize}
+
+
+\section{Threats to Validity, Scope Boundaries, and Limitations}
+\label{sec:limitations}
+
+An honest empirical report must record every respect in which formal definitions are narrower than textbook statements, conditional on abstract interfaces, or incomplete relative to algorithmic runtime bounds. We group all limitations into six categories.
+
+\paragraph{1. Zero Precedence Claims and Source-Header URL Omissions.}
+{\raggedright We make zero priority or precedence claims relative to any Lean~4, Isabelle/AFP, or Coq/Rocq formalization. Live read-only inspection confirms $16$ pinned public Lean~4 repositories containing $232$ unique HTTP-200 \texttt{.lean} files across all $15$ clusters ($187$ direct overlaps across $15$ overlap repositories, $24$ adjacent, $6$ false friends, $14$ open \id{WantedExt} stubs, $1$ upstream discharge; $0$ custom axioms; $4$ files with \texttt{sorry} in external bounded-arithmetic/SAT repos). Across our $60$ frozen source modules at \texttt{joshlf/pnp@75dd83f6}, $52/60$ ($86.67\%$) contain zero external \texttt{https://github.com/...} URLs anywhere in the file ($53/60$ [$88.33\%$] omit external URLs from module headers; only \id{GameTheoreticWitnessingAndReverseMathAtlas}, \id{ImplicationFreeDependencySchemesCore}, \id{IndExtFregeUniversalRedSimulationAtlas}, \id{BinaryDCFLSeparationAndLLHierarchyTheorem}, \id{TightBuchiComplementationBoundsAtlas}, \id{MixedMinorMatrixTwinWidthCore}, \id{ContractionSequenceFOModelCheck}, and \id{LinearLoopRankingDichotomyCore} [outside the header at L2512] include URLs). This paper and \texttt{ARTIFACT\_MAP.md}~\S7 supply the live-verified external citations absent from those frozen source files.\par}
+
+\paragraph{2. Conditional Interfaces, Narrowed Specifications, and Non-Algorithmic Bounds.}
+Direct inspection of theorem signatures surfaces exact modeling boundaries across all four tracks:
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Bounded-arithmetic and proof-complexity interfaces (Track~1):} \texttt{GameWitnessing} conditions reverse-math and witnessing transfers on explicit \id{BoundedIOCircuitLBSpec}, \id{GameRefutationAdversary}, and soundness-completeness (\id{hSC}) assumptions without claiming $\mathsf{PV}_1 \nvdash \mathsf{dWPHP}$ or $\mathsf{P} \neq \NP$. \texttt{UniformRefuters} proves self-defeat unconditionally inside formalized intuitionistic $\mathsf{IS}^1_2$, not classical $\mathsf{PV}_1$/$\mathsf{S}^1_2$. \texttt{ChewQBF} proves conditional strategy-extraction hardness without claiming $\PSPACE \neq \mathsf{P}$.
+  \item \emph{Automata, cutoffs, and given contraction sequences (Track~2):} In \texttt{DPDAEquiv}, \id{StearnsValiantDPDARegularityAndStrictDetCore} parameterizes cutoff decidability over explicit normalization and cutoff certificates (\id{hNorm}, \id{hCut}) instead of formalizing Stirling's primitive-recursive bound inside \id{DetFOG}; \id{TightBuchi} instantiates Yan's lower bound over a finite 7-letter alphabet \id{Fin}~$7$; \texttt{CFHGHyperLTL} models finite left-total Kripke structures \id{FinKripke}; and \texttt{TwinWidth} explicitly guards its general unordered FPT DP and FO model-checking theorems behind a \emph{given} width-$d$ contraction sequence \id{seq} (\id{given_contraction_seq_vs_search_guard}, L3372).
+  \item \emph{Narrowed distributed/VASS specifications and single-path loops (Track~3):} In \texttt{SupervisoryDES}, \id{not_tm2Decidable_observationConsistent} uses \id{PNP}-local \id{TM2Decidable} over 1-turn DPDAs. In \texttt{CounterNetsVASS}, \id{jll77_fcNonLive_isStronglyNPHard} proves a structural $3\text{-SAT}$ reduction (without bitstring \id{CookLevin.PolyManyOneRed}) and \id{monogenic_reachability_undecidable} proves $\neg\,\id{ComputablePred}$ instead of \id{TM2Decidable}. In \texttt{DistMSTStab}, \id{ghs83_async_fifo_refinement_theorem} proves concrete FIFO ledger invariants instead of quantifying universally over all \texttt{Protocol~D~Q~M} instances, and Awerbuch's $O(N)$ bound applies to general asynchronous ledgers (not $D + \sqrt{N}$ CONGEST). In \texttt{LinearLoopHull}, integer-hull bounds work over exact $\Q^n$ and termination dichotomies model single-path affine loops without multipath branching.
+  \item \emph{Security models, analytical tradeoffs, and exact rational LLL (Track~4):} In \texttt{AccessIFC}, \id{TerminationSensitiveNoninterferenceWanted.lean} is discharged upstream at \texttt{8fa1788d0d}, and \id{robustDeclassification} (L354) is a \id{def_wanted} subtype witness using \id{Iff.rfl} while genuine semantic soundness sits in \id{robust_of_typed} (L2605). In \texttt{FuncInversion}, Hellman multi-table amplification and Fiat--Naor's $S^3 T = 8N^3$ prove analytical coverage, pairwise-independent collision, and parameter balance bounds without PRG/k-wise independent hash runtime instantiation, while permutation checkpointing, Yao/DTT compression, and CDGS18 presampling operate directly over explicit finite maps and decision trees. In \texttt{TrapdoorHNP}, \id{BV96HiddenNumberProblemLatticeCore} operates over exact $\Q^n$ Gram--Schmidt/Babai planes and verifies LLL-reducedness of \id{hnp257RedBasis} directly without a clocked polynomial-time LLL runtime proof.
+\end{itemize}
+
+\paragraph{3. Fidelity Boundaries on \texttt{WantedExt} Discharges.}
+None of the $14$ addressed open \id{WantedExt} targets in \texttt{atlas-lean@8fa1788d0d} (\Cref{tab:wanted}) import-compile directly against \texttt{atlas-lean}'s \id{MetaMathlibExt}/\id{Cslib} namespace: $2$ match formulas over Mathlib types plus \id{PNP}-local auxiliary predicates, $10$ rely on \id{PNP}-local mirror structures, $1$ proves a narrowed FIFO ledger slice, $1$ inhabits a \id{def_wanted} record trivially via \id{Iff.rfl} alongside a separate soundness theorem, and \id{TerminationSensitiveNoninterferenceWanted.lean} was discharged independently upstream prior to publication.
+
+\paragraph{4. Excluded Legacy Complexity Bundles, \texttt{Peano} Isolation, and Newline Accounting.}
+All $39$ Atlas declarations touching \id{InPPoly}, \id{InPolySigma2}, \id{InPolySigma3}, \id{AlgorithmicLowerBoundHypothesis}, \id{FFL.Entailment.Consistent}, or \id{Peano}, together with the $2$ object-level \id{Peano} derivations in \id{QRATStrategyExtractionHardness} ($24$ \id{Peano}-referencing declarations across all $60$ modules; $41$ excluded declarations total), are strictly excluded from all technical claims and cataloged in \texttt{ARTIFACT\_MAP.md}~\S\S4--5. One frozen source file (\id{YanTightBuchiComplementLowerBoundTheorem.lean}) lacks a trailing newline ($3{,}493$ POSIX \texttt{wc -l} lines vs.\ $3{,}494$ physical lines), accounting for $120{,}523$ POSIX versus $120{,}524$ physical lines overall.
+
+\paragraph{5. Live Bibliographic Verification.}
+All $103$ peer-reviewed DOI entries ($102$ Crossref + $1$ DataCite), $10$ Isabelle/AFP \texttt{@article} entries, and $17$ commit-pinned Lean~4 \texttt{@misc} entries in \texttt{references.bib} ($130$ entries total; $0$ preprints; years $1966$--$2025$ for peer-reviewed literature) were verified live, normalizing uppercase author surnames, spurious trailing markers, and author-prefix title glitches directly from publisher metadata.
+
+\paragraph{6. Kernel Audit Scope and Lake Trace Accounting.}
+Our axiom and computability audit runs inside native Lean~4.34.0 \id{CoreM} over precompiled \texttt{.olean} binaries ($60/60$ present, $0$ source drift at \texttt{joshlf/pnp@75dd83f6}). Non-synthetic Lake build-trace text hashes match on $59/60$ modules; \id{AccessControlAndInformationFlowAtlas} lacks a \texttt{.trace} file alongside its precompiled \texttt{.olean} and \texttt{.ilean} binaries. We did not run an external kernel checker (such as \id{lean4checker}), so all soundness claims rely on the Lean~4.34.0 kernel.
+
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have audited and documented $60$ compiled Lean~4.34.0 modules ($15$ clusters across four tracks, $120{,}523$ POSIX \texttt{wc -l} lines [$120{,}524$ physical lines], $104{,}533$ logical lines, $27{,}053$ cluster-owned declarations [$27{,}054$ raw], $0$ \texttt{sorry}, $0$ custom axioms, $0$ \id{native_decide}, $0$ \id{maxHeartbeats}, $99.35\%$ computable, $72.65\%$ choice-free, $22/60$ zero-Mathlib) covering bounded-arithmetic witnessing, $\mathsf{IS}^1_2$ uniform refuters, dense $\mathrm{WPHP}$ positive-calculus $\mathsf{DAG}$-resolution bounds, QBF expansion/QRAT/$\mathrm{IndExtFrege}$ simulations, binary $\mathrm{DCFL}$ separation and DPDA equivalence, Yan's tight B\"uchi complementation lower bound, CFHGs and $\mathrm{HyperLTL}$ towers, mixed-minor twin-width and given-sequence FO model checking, supervisory control and undecidable observation consistency, counter-net dimension primality and monogenic affine VASS undecidability, asynchronous MST ledgers and read/write self-stabilization cycles, Meyer integer hulls and linear-loop termination, HRU/Take--Grant/TSNI/robust declassification, Hellman/Yao/DTT/CDGS18 function inversion, and ACGS88/FS00/BV96 algebraic trapdoor security.
+
+Four concrete open directions follow directly from the scope audit in \Cref{sec:limitations}: (i)~embedding \id{TM2Decidable} and \id{CookLevin.PolyManyOneRed} tape reductions into the structural $3\text{-SAT}$ and \id{PartrecCode} reductions of \texttt{CounterNetsVASS} and \texttt{SupervisoryDES}; (ii)~instantiating \id{StearnsValiantDPDARegularityAndStrictDetCore} cutoff certificates directly from primitive-recursive \id{DetFOG} normalization and replacing the narrowed FIFO ledger in \id{GHS83AsyncFIFORefinementCore} with universal \texttt{Protocol~D~Q~M} verification; (iii)~connecting \id{Hellman80FiatNaor00InversionTradeoffCore} analytical multi-table coverage and pairwise-independent collision bounds to explicit executable $k$-wise independent PRG constructions and proving a polynomial-time clocked LLL reduction loop in \id{BV96HiddenNumberProblemLatticeCore}; and (iv)~eliminating the remaining \id{Peano}/\id{Consistent} dependencies from atlas barrier bridges while preserving uncontaminated synthesis statements. Complete per-module native \id{CoreM} metrics, all $175$ \id{noncomputable} declarations, all $41$ excluded flagged declarations, the full $24$-row \id{Peano} ledger, all $14+1$ \id{WantedExt} comparisons, all $16$ live-verified external Lean~4 repositories ($232$ unique HTTP-200 files), and the one-to-one claim-to-declaration table appear in \texttt{ARTIFACT\_MAP.md} alongside the public repository~\cite{liebowfeeser2026pnp}.
+
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
