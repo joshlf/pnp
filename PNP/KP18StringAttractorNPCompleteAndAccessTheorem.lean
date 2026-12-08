@@ -5,15 +5,7 @@ Licensed under either of Apache License, Version 2.0 or MIT license at your opti
 import PNP.KNP23SubstringComplexityDeltaCore
 import PNP.SS82BidirectionalMacroAndKP18UniversalityCore
 import PNP.GJ78ThreePartitionReductionCore
-import Mathlib.Logic.Relation
-import Mathlib.Data.Finset.Card
-import Mathlib.Data.Finset.Image
 import Mathlib.Data.Finset.Sort
-import Mathlib.Data.Nat.Log
-import Mathlib.Algebra.BigOperators.Group.Finset.Basic
-import Mathlib.Algebra.Order.BigOperators.Group.Finset
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Ring
 
 /-!
 # Kempa–Prezza (2018) Block-Tree Random Access and Attractor / Macro `NP`-Completeness
@@ -144,18 +136,13 @@ export PNP.KNP23SubstringComplexityDeltaCore (
 Both languages possess polynomially bounded (`Γ ⊆ Finset.range T.length`) witnesses verified by
 polynomial-time Boolean checkers. -/
 theorem minimumStringAttractor_np_verifier_characterization (inst : MinimumStringAttractorInstance) :
-    MinimumStringAttractorFeasible inst ↔
-      ∃ Γ : Finset ℕ, Γ ⊆ Finset.range inst.1.length ∧
-        verifyMinimumStringAttractorBool inst Γ = true := by
+    MinimumStringAttractorFeasible inst ↔ ∃ Γ : Finset ℕ,
+      Γ ⊆ Finset.range inst.1.length ∧ verifyMinimumStringAttractorBool inst Γ = true := by
   constructor
-  · rintro ⟨Γ, hΓ, hcard⟩
-    refine ⟨Γ, fun x hx => Finset.mem_range.mpr (hΓ.1 x hx),
+  · rintro ⟨Γ, hΓ, hcard⟩; refine ⟨Γ, fun x hx => Finset.mem_range.mpr (hΓ.1 x hx),
       (verifyMinimumStringAttractorBool_eq_true_iff inst Γ).mpr ⟨hΓ, hcard⟩⟩
-  · rintro ⟨Γ, _, hv⟩
-    exact ⟨Γ, (verifyMinimumStringAttractorBool_eq_true_iff inst Γ).mp hv⟩
-
+  · rintro ⟨Γ, _, hv⟩; exact ⟨Γ, (verifyMinimumStringAttractorBool_eq_true_iff inst Γ).mp hv⟩
 /-! ### `3DM ≤_p k-ATTRACTOR` Simultaneously for Every `k ≥ 2` (and Full Attractor) -/
-
 export PNP.KNP23SubstringComplexityDeltaCore (
   attr3DMBlock attr3DMString length_attr3DMString getElem_attr3DMString_last
   attr3DMChar getElem_attr3DMString_body getElem_attr3DMString_block
@@ -167,21 +154,19 @@ When `inst.m = 0` it emits the trivial YES-instance `([], 0)`. When `inst.m > 0`
 `([0, 1], 1)` (whose minimum `k`-attractor size is `2 > 1` for every `k ≥ 1`). Otherwise it emits
 `(attr3DMString inst, 4 * inst.triples.length + inst.m + 1)`. -/
 def reduce3DMToAttractor (inst : ThreeDMInst) : MinimumStringAttractorInstance :=
-  if inst.m = 0 then
-    ([], 0)
+  if inst.m = 0 then ([], 0)
   else if threeDMCovered inst = true ∧ 0 < inst.triples.length then
     (attr3DMString inst, 4 * inst.triples.length + inst.m + 1)
-  else
-    ([0, 1], 1)
+  else ([0, 1], 1)
 
 /-- The canonical NO-instance `([0, 1], 1)` has no `k`-attractor of size `≤ 1` for any `k ≥ 1`. -/
 theorem canonicalNoAttractor_not_feasible {k : ℕ} (hk : 1 ≤ k) :
     ¬ KStringAttractorFeasible k ([0, 1], 1) := by
   rintro ⟨Γ, hΓ, hcard⟩
-  have h0 : 0 ∈ Γ := mem_kAttractor_of_unique_char hΓ hk (p := 0) (by decide) fun q hq heq =>
-    match q, hq, heq with | 0, _, _ => rfl | 1, _, h => by simp at h
-  have h1 : 1 ∈ Γ := mem_kAttractor_of_unique_char hΓ hk (p := 1) (by decide) fun q hq heq =>
-    match q, hq, heq with | 0, _, h => by simp at h | 1, _, _ => rfl
+  have h0 : 0 ∈ Γ := mem_kAttractor_of_unique_char hΓ hk (p := 0) (by simp) fun q hq heq => by
+    simp at hq; rcases (by omega : q = 0 ∨ q = 1) with rfl | rfl <;> [rfl; cases heq]
+  have h1 : 1 ∈ Γ := mem_kAttractor_of_unique_char hΓ hk (p := 1) (by simp) fun q hq heq => by
+    simp at hq; rcases (by omega : q = 0 ∨ q = 1) with rfl | rfl <;> [cases heq; rfl]
   have hsub : ({0, 1} : Finset ℕ) ⊆ Γ := Finset.insert_subset_iff.mpr ⟨h0, Finset.singleton_subset_iff.mpr h1⟩
   have := Finset.card_le_card hsub; simp at this; omega
 
@@ -204,6 +189,128 @@ theorem reduce3DMToAttractor_forward {inst : ThreeDMInst}
     simp only [reduce3DMToAttractor, hm0, hcond, and_self, ↓reduceIte,
       MinimumStringAttractorFeasible]
     exact exists_attr3DM_attractor_of_yes hm0 hYes
+private theorem triple_lt {m : ℕ} (t : Fin m × Fin m × Fin m) :
+    t.1.1 < m ∧ t.2.1.1 < m ∧ t.2.2.1 < m := ⟨t.1.2, t.2.1.2, t.2.2.2⟩
+private theorem attr3DM_char_cases (inst : ThreeDMInst) {q : ℕ} (hq : q < (attr3DMString inst).length) :
+    (q = 8 * inst.triples.length ∧ (attr3DMString inst)[q] = 3 * inst.m + 2 * inst.triples.length) ∨
+    (∃ j : Fin inst.triples.length, q / 8 = j.1 ∧
+      ((q % 8 = 0 ∧ (attr3DMString inst)[q] = 3 * inst.m + inst.triples.length + j.1) ∨
+       ((q % 8 = 1 ∨ q % 8 = 2 ∨ q % 8 = 4 ∨ q % 8 = 6) ∧
+         (attr3DMString inst)[q] = 3 * inst.m + j.1) ∨
+       (q % 8 = 3 ∧ (attr3DMString inst)[q] = (inst.triples[j.1]).1.1) ∨
+       (q % 8 = 5 ∧ (attr3DMString inst)[q] = inst.m + (inst.triples[j.1]).2.1.1) ∨
+       (q % 8 = 7 ∧ (attr3DMString inst)[q] = 2 * inst.m + (inst.triples[j.1]).2.2.1))) := by
+  have hlen : (attr3DMString inst).length = 8 * inst.triples.length + 1 := length_attr3DMString inst
+  by_cases hlast : q = 8 * inst.triples.length
+  · exact Or.inl ⟨hlast, by subst hlast; exact getElem_attr3DMString_last inst⟩
+  · have hqdiv : q / 8 < inst.triples.length := by omega
+    refine Or.inr ⟨⟨q / 8, hqdiv⟩, rfl, ?_⟩
+    have hTq := getElem_attr3DMString_body inst (p := q) (by omega)
+    rcases (by omega : q % 8 = 0 ∨ q % 8 = 1 ∨ q % 8 = 2 ∨ q % 8 = 3 ∨
+        q % 8 = 4 ∨ q % 8 = 5 ∨ q % 8 = 6 ∨ q % 8 = 7) with hm | hm | hm | hm | hm | hm | hm | hm <;>
+      simp [hTq, hm, attr3DMChar]
+
+private theorem attr3DM_S_bounds {inst : ThreeDMInst} {k : ℕ} (hk : 2 ≤ k) {Γ : Finset ℕ}
+    (hΓ : IsKStringAttractor (attr3DMString inst) k Γ) (j : Fin inst.triples.length) :
+    let Sj := Γ.filter fun p => 8 * j.1 + 1 ≤ p ∧ p ≤ 8 * j.1 + 7
+    3 ≤ Sj.card ∧ ((8 * j.1 + 3 ∈ Γ ∨ 8 * j.1 + 5 ∈ Γ ∨ 8 * j.1 + 7 ∈ Γ) → 4 ≤ Sj.card) := by
+  intro Sj
+  have hlen := length_attr3DMString inst
+  have hz : ∀ {q : ℕ} (hq : q < (attr3DMString inst).length), (attr3DMString inst)[q] = 3 * inst.m + j.1 →
+      q / 8 = j.1 ∧ (q % 8 = 1 ∨ q % 8 = 2 ∨ q % 8 = 4 ∨ q % 8 = 6) := fun {q} hq heq => by
+    rcases attr3DM_char_cases inst hq with ⟨_, _⟩ | ⟨j', _, hcls⟩; · omega
+    · have := triple_lt inst.triples[j'.1]
+      rcases hcls with ⟨_, _⟩ | ⟨hm, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> first | exact ⟨by omega, hm⟩ | omega
+  have hband : ∀ {q : ℕ} (hq : q < (attr3DMString inst).length),
+      ((attr3DMString inst)[q] < inst.m → q % 8 = 3) ∧
+      (inst.m ≤ (attr3DMString inst)[q] ∧ (attr3DMString inst)[q] < 2 * inst.m → q % 8 = 5) ∧
+      (2 * inst.m ≤ (attr3DMString inst)[q] ∧ (attr3DMString inst)[q] < 3 * inst.m → q % 8 = 7) := fun {q} hq => by
+    rcases attr3DM_char_cases inst hq with ⟨_, _⟩ | ⟨j', _, hcls⟩
+    · exact ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega⟩
+    · have := triple_lt inst.triples[j'.1]
+      rcases hcls with ⟨_, _⟩ | ⟨_, _⟩ | ⟨hm, _⟩ | ⟨hm, _⟩ | ⟨hm, _⟩ <;>
+        refine ⟨fun _ => ?_, fun _ => ?_, fun _ => ?_⟩ <;> first | exact hm | omega
+  let ind : ℕ → ℕ := fun d => if 8 * j.1 + d ∈ Γ then 1 else 0
+  have hsum_le : ind 1 + ind 2 + ind 3 + ind 4 + ind 5 + ind 6 + ind 7 ≤ Sj.card := by
+    have hsub : ((Finset.Icc 1 7).filter fun d => 8 * j.1 + d ∈ Γ).image (fun d => 8 * j.1 + d) ⊆ Sj := fun x hx => by
+      rcases Finset.mem_image.mp hx with ⟨d, hd, rfl⟩; rcases Finset.mem_filter.mp hd with ⟨hI, hG⟩
+      rcases Finset.mem_Icc.mp hI with ⟨_, _⟩; exact Finset.mem_filter.mpr ⟨hG, by omega, by omega⟩
+    have hexp : ∑ d ∈ Finset.Icc 1 7, ind d = ind 1 + ind 2 + ind 3 + ind 4 + ind 5 + ind 6 + ind 7 := by
+      rw [show Finset.Icc 1 7 = {1, 2, 3, 4, 5, 6, 7} by decide]
+      simp [Finset.sum_insert, Finset.sum_singleton]; omega
+    rw [← hexp, ← Finset.card_filter]
+    exact (Finset.card_image_of_injective _ (fun _ _ h => by omega)).symm.le.trans (Finset.card_le_card hsub)
+  have hpair : ∀ d : Fin 6, 1 ≤ ind (d.1 + 1) + ind (d.1 + 2) := fun ⟨d, hd6⟩ => by
+    have hhit : 8 * j.1 + (d + 1) ∈ Γ ∨ 8 * j.1 + (d + 1) + 1 ∈ Γ := by
+      apply mem_kAttractor_pair_of_unique_len2 hΓ hk (by omega)
+      intro q hq he0 he1
+      have h0eq := getElem_attr3DMString_block inst j (show d + 1 < 8 by omega)
+      have h1eq : (attr3DMString inst)[8 * j.1 + (d + 1) + 1]'(by omega) = attr3DMChar inst j (d + 2) := by
+        simpa [Nat.add_assoc] using getElem_attr3DMString_block inst j (show d + 2 < 8 by omega)
+      rw [h0eq] at he0; rw [h1eq] at he1
+      have := triple_lt inst.triples[j.1]
+      have h01 := hband (by omega : q < (attr3DMString inst).length); have h02 := hband hq
+      rcases (by omega : d = 0 ∨ d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 4 ∨ d = 5) with rfl | rfl | rfl | rfl | rfl | rfl <;>
+        simp only [attr3DMChar] at he0 he1
+      · have := hz (by omega) he0; have := hz hq he1; omega
+      · have := hz (by omega) he0; have := h02.1 (by omega); omega
+      · have := hz hq he1; have := h01.1 (by omega); omega
+      · have := hz (by omega) he0; have := h02.2.1 (by omega); omega
+      · have := hz hq he1; have := h01.2.1 (by omega); omega
+      · have := hz (by omega) he0; have := h02.2.2 (by omega); omega
+    rcases hhit with h | h <;>
+      simp only [ind, show 8 * j.1 + (d + 2) = 8 * j.1 + (d + 1) + 1 from by omega, h, ↓reduceIte] <;> omega
+  have hbnd : ∀ d, ind d ≤ 1 := fun d => by dsimp only [ind]; split_ifs <;> omega
+  have hp0 := hpair 0; have hp1 := hpair 1; have hp2 := hpair 2
+  have hp3 := hpair 3; have hp4 := hpair 4; have hp5 := hpair 5
+  dsimp at hp0 hp1 hp2 hp3 hp4 hp5
+  have := hbnd 1; have := hbnd 2; have := hbnd 3; have := hbnd 4
+  have := hbnd 5; have := hbnd 6; have := hbnd 7
+  refine ⟨by omega, fun helem => ?_⟩
+  have h357 : 1 ≤ ind 3 + ind 5 + ind 7 := by rcases helem with h | h | h <;> simp only [ind, h, ↓reduceIte] <;> omega
+  omega
+private theorem attr3DM_hit_char {T : List ℕ} {k : ℕ} (hk : 1 ≤ k) {Γ : Finset ℕ}
+    (hΓ : IsKStringAttractor T k Γ) {p : ℕ} (hp : p < T.length) :
+    ∃ x ∈ Γ, ∃ hx : x < T.length, T[x]'hx = T[p]'hp := by
+  rcases hΓ.2 p p (le_refl _) hp (by omega) with ⟨i', j', hi'j', hj'lt, hsub, x, hxΓ, hi'x, hxj'⟩
+  have hlen := congrArg List.length hsub
+  rw [length_substringInclusive hi'j' hj'lt, length_substringInclusive (le_refl _) hp] at hlen
+  have hget := getElem?_eq_of_subslice_eq (S := T) (T := T) (i := x) (j := p) (k := 1) (t := 0)
+    (by simpa [substringInclusive_eq_subslice, show i' = x by omega, show j' = x by omega] using hsub) (by omega)
+  simp only [Nat.add_zero] at hget
+  rw [List.getElem?_eq_getElem (by omega : x < T.length), List.getElem?_eq_getElem hp, Option.some.injEq] at hget
+  exact ⟨x, hxΓ, by omega, hget⟩
+private theorem attr3DM_match_slot {inst : ThreeDMInst} {k : ℕ} (hk : 2 ≤ k) {Γ : Finset ℕ}
+    (hΓ : IsKStringAttractor (attr3DMString inst) k Γ)
+    (j₀ : Fin inst.triples.length) {d val : ℕ}
+    (hd : (d = 3 ∧ val < inst.m) ∨ (d = 5 ∧ inst.m ≤ val ∧ val < 2 * inst.m) ∨
+      (d = 7 ∧ 2 * inst.m ≤ val ∧ val < 3 * inst.m))
+    (hval : attr3DMChar inst j₀ d = val) :
+    ∃ jF : Fin inst.triples.length,
+      (8 * jF.1 + 3 ∈ Γ ∨ 8 * jF.1 + 5 ∈ Γ ∨ 8 * jF.1 + 7 ∈ Γ) ∧
+      (d = 3 → (inst.triples[jF.1]).1.1 = val) ∧
+      (d = 5 → inst.m + (inst.triples[jF.1]).2.1.1 = val) ∧
+      (d = 7 → 2 * inst.m + (inst.triples[jF.1]).2.2.1 = val) := by
+  have hTlen := length_attr3DMString inst
+  have hlt : 8 * j₀.1 + d < (attr3DMString inst).length := by rcases hd with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> omega
+  rcases attr3DM_hit_char (by omega) hΓ hlt with ⟨x, hxΓ, hxlt, hget⟩
+  rw [show (attr3DMString inst)[8 * j₀.1 + d] = attr3DMChar inst j₀ d from
+    getElem_attr3DMString_block inst j₀ (by rcases hd with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> omega),
+    hval] at hget
+  rcases attr3DM_char_cases inst hxlt with ⟨_, _⟩ | ⟨jF, _, hcls⟩
+  · rcases hd with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> omega
+  · have := triple_lt inst.triples[jF.1]
+    rcases hcls with ⟨_, _⟩ | ⟨_, _⟩ | ⟨hm, hv⟩ | ⟨hm, hv⟩ | ⟨hm, hv⟩ <;>
+      rcases hd with ⟨rfl, _⟩ | ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> try omega
+    · exact ⟨jF, Or.inl (by rwa [show 8 * jF.1 + 3 = x by omega]),
+        fun _ => by omega, fun h => absurd h (by decide), fun h => absurd h (by decide)⟩
+    · exact ⟨jF, Or.inr (Or.inl (by rwa [show 8 * jF.1 + 5 = x by omega])),
+        fun h => absurd h (by decide), fun _ => by omega, fun h => absurd h (by decide)⟩
+    · exact ⟨jF, Or.inr (Or.inr (by rwa [show 8 * jF.1 + 7 = x by omega])),
+        fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => by omega⟩
+
+private theorem threeDMYes_of_m_eq_zero {inst : ThreeDMInst} (h : inst.m = 0) : ThreeDMYes inst :=
+  ⟨id, id, Function.bijective_id, Function.bijective_id, fun w => by have := w.2; omega⟩
 
 /-- Backward direction of `3DM → k-ATTRACTOR`: for **every** `k ≥ 2`, if
 `reduce3DMToAttractor inst` has a `k`-attractor of size `≤ p`, then `ThreeDMYes inst`! -/
@@ -211,213 +318,105 @@ theorem reduce3DMToAttractor_backward {inst : ThreeDMInst} {k : ℕ} (hk : 2 ≤
     (hFeas : KStringAttractorFeasible k (reduce3DMToAttractor inst)) :
     ThreeDMYes inst := by
   by_cases hm0 : inst.m = 0
-  · exact ⟨id, id, Function.bijective_id, Function.bijective_id, fun w => absurd w.2 (by omega)⟩
+  · exact threeDMYes_of_m_eq_zero hm0
   · by_cases hcond : threeDMCovered inst = true ∧ 0 < inst.triples.length
     · simp only [reduce3DMToAttractor, hm0, hcond, and_self, ↓reduceIte, KStringAttractorFeasible] at hFeas
       rcases hFeas with ⟨Γ, hΓ, hΓcard⟩
-      set m := inst.m; set t := inst.triples.length; set T := attr3DMString inst
-      have hTlen : T.length = 8 * t + 1 := length_attr3DMString inst
-      have hT_case : ∀ (q : ℕ) (hq : q < T.length),
-          (q = 8 * t ∧ T[q] = 3 * m + 2 * t) ∨
-          (∃ (j : Fin t), q / 8 = j.1 ∧
-            ((q % 8 = 0 ∧ T[q] = 3 * m + t + j.1) ∨
-             ((q % 8 = 1 ∨ q % 8 = 2 ∨ q % 8 = 4 ∨ q % 8 = 6) ∧ T[q] = 3 * m + j.1) ∨
-             (q % 8 = 3 ∧ T[q] = (inst.triples[j.1]).1.1) ∨
-             (q % 8 = 5 ∧ T[q] = m + (inst.triples[j.1]).2.1.1) ∨
-             (q % 8 = 7 ∧ T[q] = 2 * m + (inst.triples[j.1]).2.2.1))) := fun q hq => by
-        by_cases hq_last : q = 8 * t
-        · exact Or.inl ⟨hq_last, by subst hq_last; exact getElem_attr3DMString_last inst⟩
-        · have hqdiv : q / 8 < t := by omega
-          refine Or.inr ⟨⟨q / 8, hqdiv⟩, rfl, ?_⟩
-          have hTq : T[q] = attr3DMChar inst ⟨q / 8, hqdiv⟩ (q % 8) := getElem_attr3DMString_body inst (by omega)
-          rcases (by omega : q % 8 = 0 ∨ q % 8 = 1 ∨ q % 8 = 2 ∨ q % 8 = 3 ∨
-              q % 8 = 4 ∨ q % 8 = 5 ∨ q % 8 = 6 ∨ q % 8 = 7) with hm | hm | hm | hm | hm | hm | hm | hm <;>
-            simp [hTq, hm, attr3DMChar, m, t]
-      have hsent_in : ∀ r ≤ t, 8 * r ∈ Γ := fun r hr => by
-        apply mem_kAttractor_of_unique_char hΓ (by omega) (by omega)
-        intro q hq heq
-        have h8r : T[8 * r]'(by omega) = 3 * m + t + r := by
-          by_cases hrt : r = t
-          · subst hrt; rw [show T[8 * t]'(by omega) = _ from getElem_attr3DMString_last inst]; omega
-          · rw [show T[8 * r]'(by omega) = _ from getElem_attr3DMString_body inst (by omega)]
-            simp [show (8 * r) / 8 = r by omega, show (8 * r) % 8 = 0 by omega, attr3DMChar, m, t]
-        rw [h8r] at heq; rcases hT_case q hq with ⟨_, _⟩ | ⟨j, _, hcls⟩
-        · omega
-        · have := (inst.triples[j.1]).1.2; have := (inst.triples[j.1]).2.1.2; have := (inst.triples[j.1]).2.2.2
-          rcases hcls with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> omega
-      have hz_only : ∀ (j : Fin t) (q : ℕ) (hq : q < T.length),
-          T[q] = 3 * m + j.1 → q / 8 = j.1 ∧ (q % 8 = 1 ∨ q % 8 = 2 ∨ q % 8 = 4 ∨ q % 8 = 6) := fun j q hq heq => by
-        rcases hT_case q hq with ⟨_, _⟩ | ⟨j', _, hcls⟩
-        · omega
-        · have := (inst.triples[j'.1]).1.2; have := (inst.triples[j'.1]).2.1.2; have := (inst.triples[j'.1]).2.2.2
-          rcases hcls with ⟨_, _⟩ | ⟨hm, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> first | exact ⟨by omega, hm⟩ | omega
-      have hband : ∀ {q : ℕ} (hq : q < T.length),
-          (T[q] < m → q % 8 = 3) ∧ (m ≤ T[q] ∧ T[q] < 2 * m → q % 8 = 5) ∧
-          (2 * m ≤ T[q] ∧ T[q] < 3 * m → q % 8 = 7) := fun hq => by
-        rcases hT_case _ hq with ⟨_, _⟩ | ⟨j', _, hcls⟩
-        · exact ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega⟩
-        · have := (inst.triples[j'.1]).1.2; have := (inst.triples[j'.1]).2.1.2; have := (inst.triples[j'.1]).2.2.2
-          rcases hcls with ⟨_, _⟩ | ⟨_, _⟩ | ⟨hm, _⟩ | ⟨hm, _⟩ | ⟨hm, _⟩ <;>
-            refine ⟨fun _ => ?_, fun _ => ?_, fun _ => ?_⟩ <;> first | exact hm | omega
-      have hpair_hit : ∀ (j : Fin t) (d : ℕ), 1 ≤ d → d ≤ 6 → 8 * j.1 + d ∈ Γ ∨ 8 * j.1 + d + 1 ∈ Γ :=
-        fun j d hd1 hd6 => by
-          apply mem_kAttractor_pair_of_unique_len2 hΓ hk (by omega)
-          intro q hq he0 he1
-          have hblk : ∀ c (hc : c < 8), T[8 * j.1 + c]'(by omega) = attr3DMChar inst j c :=
-            fun c hc => getElem_attr3DMString_block inst j hc
-          have := (inst.triples[j.1]).1.2; have := (inst.triples[j.1]).2.1.2; have := (inst.triples[j.1]).2.2.2
-          rcases (by omega : d = 1 ∨ d = 2 ∨ d = 3 ∨ d = 4 ∨ d = 5 ∨ d = 6) with rfl | rfl | rfl | rfl | rfl | rfl
-          · rw [hblk 1 (by decide)] at he0; rw [hblk 2 (by decide)] at he1; simp only [attr3DMChar] at he0 he1
-            have := hz_only j q (by omega) he0; have := hz_only j (q + 1) hq he1; omega
-          · rw [hblk 2 (by decide)] at he0; rw [hblk 3 (by decide)] at he1; simp only [attr3DMChar] at he0 he1
-            have := hz_only j q (by omega) he0; have := (hband hq).1 (by omega); omega
-          · rw [hblk 3 (by decide)] at he0; rw [hblk 4 (by decide)] at he1; simp only [attr3DMChar] at he0 he1
-            have := hz_only j (q + 1) hq he1; have := (hband (by omega : q < T.length)).1 (by omega); omega
-          · rw [hblk 4 (by decide)] at he0; rw [hblk 5 (by decide)] at he1; simp only [attr3DMChar] at he0 he1
-            have := hz_only j q (by omega) he0; have := (hband hq).2.1 (by omega); omega
-          · rw [hblk 5 (by decide)] at he0; rw [hblk 6 (by decide)] at he1; simp only [attr3DMChar] at he0 he1
-            have := hz_only j (q + 1) hq he1; have := (hband (by omega : q < T.length)).2.1 (by omega); omega
-          · rw [hblk 6 (by decide)] at he0; rw [hblk 7 (by decide)] at he1; simp only [attr3DMChar] at he0 he1
-            have := hz_only j q (by omega) he0; have := (hband hq).2.2 (by omega); omega
-      let S : Fin t → Finset ℕ := fun j => Γ.filter fun p => 8 * j.1 + 1 ≤ p ∧ p ≤ 8 * j.1 + 7
-      have hS_bounds : ∀ j : Fin t, 3 ≤ (S j).card ∧
-          ((8 * j.1 + 3 ∈ Γ ∨ 8 * j.1 + 5 ∈ Γ ∨ 8 * j.1 + 7 ∈ Γ) → 4 ≤ (S j).card) := fun j => by
-        let ind : ℕ → ℕ := fun d => if 8 * j.1 + d ∈ Γ then 1 else 0
-        have hsum_le : ind 1 + ind 2 + ind 3 + ind 4 + ind 5 + ind 6 + ind 7 ≤ (S j).card := by
-          let f : ℕ → ℕ := fun d => 8 * j.1 + d
-          have hsub : ((Finset.Icc 1 7).filter fun d => 8 * j.1 + d ∈ Γ).image f ⊆ S j := fun x hx => by
-            rcases Finset.mem_image.mp hx with ⟨d, hd, rfl⟩; rcases Finset.mem_filter.mp hd with ⟨hI, hG⟩
-            rcases Finset.mem_Icc.mp hI with ⟨_, _⟩
-            exact Finset.mem_filter.mpr ⟨hG, by dsimp [f]; omega, by dsimp [f]; omega⟩
-          have hexp : ∑ d ∈ Finset.Icc 1 7, ind d = ind 1 + ind 2 + ind 3 + ind 4 + ind 5 + ind 6 + ind 7 := by
-            rw [show Finset.Icc 1 7 = {1, 2, 3, 4, 5, 6, 7} by decide]
-            simp only [Finset.sum_insert, Finset.mem_insert, Finset.mem_singleton,
-              Finset.sum_singleton, or_self, not_false_eq_true, Nat.reduceEqDiff]; omega
-          rw [← hexp, ← Finset.card_filter, ← Finset.card_image_of_injective ((Finset.Icc 1 7).filter _)
-            (f := f) (fun a b h => by dsimp [f] at h; omega)]
-          exact Finset.card_le_card hsub
-        have hpair' : ∀ d, 1 ≤ d → d ≤ 6 → 1 ≤ ind d + ind (d + 1) := fun d h1 h6 => by
-          rcases hpair_hit j d h1 h6 with h | h <;>
-            simp only [ind, show 8 * j.1 + (d + 1) = 8 * j.1 + d + 1 from by omega, h, ↓reduceIte] <;> omega
-        have hbnd : ∀ d, ind d ≤ 1 := fun d => by dsimp only [ind]; split_ifs <;> omega
-        have hp1 : 1 ≤ ind 1 + ind 2 := hpair' 1 (by decide) (by decide)
-        have hp2 : 1 ≤ ind 2 + ind 3 := hpair' 2 (by decide) (by decide)
-        have hp3 : 1 ≤ ind 3 + ind 4 := hpair' 3 (by decide) (by decide)
-        have hp4 : 1 ≤ ind 4 + ind 5 := hpair' 4 (by decide) (by decide)
-        have hp5 : 1 ≤ ind 5 + ind 6 := hpair' 5 (by decide) (by decide)
-        have hp6 : 1 ≤ ind 6 + ind 7 := hpair' 6 (by decide) (by decide)
-        have hb1 := hbnd 1; have hb2 := hbnd 2; have hb3 := hbnd 3; have hb4 := hbnd 4
-        have hb5 := hbnd 5; have hb6 := hbnd 6; have hb7 := hbnd 7
-        refine ⟨by omega, fun helem => ?_⟩
-        have h357 : 1 ≤ ind 3 + ind 5 + ind 7 := by
-          rcases helem with h | h | h <;> simp only [ind, h, ↓reduceIte] <;> omega
-        omega
-      let Midx : Finset (Fin t) := Finset.univ.filter fun j => 4 ≤ (S j).card
-      have hMidx_le : Midx.card ≤ m := by
-        let sentSet : Finset ℕ := (Finset.range (t + 1)).image (fun r => 8 * r)
-        have hdisjS : ∀ j₁ j₂ : Fin t, j₁ ≠ j₂ → Disjoint (S j₁) (S j₂) := fun j₁ j₂ hne =>
+      have hTlen : (attr3DMString inst).length = 8 * inst.triples.length + 1 := length_attr3DMString inst
+      let S : Fin inst.triples.length → Finset ℕ :=
+        fun j => Γ.filter fun p => 8 * j.1 + 1 ≤ p ∧ p ≤ 8 * j.1 + 7
+      let Midx : Finset (Fin inst.triples.length) := Finset.univ.filter fun j => 4 ≤ (S j).card
+      have hMidx_le : Midx.card ≤ inst.m := by
+        let sentSet : Finset ℕ := (Finset.range (inst.triples.length + 1)).image (fun r => 8 * r)
+        have hdisjS : ∀ j₁ j₂ : Fin inst.triples.length, j₁ ≠ j₂ → Disjoint (S j₁) (S j₂) := fun j₁ j₂ hne =>
           Finset.disjoint_left.mpr fun p hp1 hp2 => by
             rcases Finset.mem_filter.mp hp1 with ⟨_, _, _⟩; rcases Finset.mem_filter.mp hp2 with ⟨_, _, _⟩
             exact hne (Fin.ext (by omega))
-        have hdisjSent : Disjoint sentSet ((Finset.univ : Finset (Fin t)).biUnion S) :=
+        let U : Finset (Fin inst.triples.length) := Finset.univ
+        have hdisjSent : Disjoint sentSet (U.biUnion S) :=
           Finset.disjoint_left.mpr fun p hp1 hp2 => by
             rcases Finset.mem_image.mp hp1 with ⟨_, _, rfl⟩; rcases Finset.mem_biUnion.mp hp2 with ⟨_, _, hj⟩
             rcases Finset.mem_filter.mp hj with ⟨_, _, _⟩; omega
-        have hsub : sentSet ∪ (Finset.univ : Finset (Fin t)).biUnion S ⊆ Γ := fun p hp => by
+        have hsub : sentSet ∪ U.biUnion S ⊆ Γ := fun p hp => by
           rcases Finset.mem_union.mp hp with hs | hb
           · rcases Finset.mem_image.mp hs with ⟨r, hr, rfl⟩
-            exact hsent_in r (by have := Finset.mem_range.mp hr; omega)
+            have hrle : r ≤ inst.triples.length := by have := Finset.mem_range.mp hr; omega
+            apply mem_kAttractor_of_unique_char hΓ (by omega) (by omega)
+            intro q hq heq
+            have h8r : (attr3DMString inst)[8 * r]'(by omega) = 3 * inst.m + inst.triples.length + r := by
+              by_cases hrt : r = inst.triples.length
+              · subst hrt; rw [show (attr3DMString inst)[8 * inst.triples.length]'(by omega) = _ from
+                  getElem_attr3DMString_last inst]; omega
+              · rw [show (attr3DMString inst)[8 * r]'(by omega) = _ from getElem_attr3DMString_body inst (by omega)]
+                simp [show (8 * r) / 8 = r by omega, show (8 * r) % 8 = 0 by omega, attr3DMChar]
+            rw [h8r] at heq; rcases attr3DM_char_cases inst hq with ⟨_, _⟩ | ⟨j, _, hcls⟩; · omega
+            · have := triple_lt inst.triples[j.1]
+              rcases hcls with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> omega
           · rcases Finset.mem_biUnion.mp hb with ⟨_, _, hj⟩; exact (Finset.mem_filter.mp hj).1
-        have hsentCard : sentSet.card = t + 1 := by
+        have hsentCard : sentSet.card = inst.triples.length + 1 := by
           rw [Finset.card_image_of_injective _ (fun _ _ h => by omega), Finset.card_range]
-        have hbiCard : ((Finset.univ : Finset (Fin t)).biUnion S).card = ∑ j : Fin t, (S j).card :=
+        have hbiCard : (U.biUnion S).card = ∑ j : Fin inst.triples.length, (S j).card :=
           Finset.card_biUnion fun j₁ _ j₂ _ hne => hdisjS j₁ j₂ hne
-        have hsum_ge : 3 * t + Midx.card ≤ ∑ j : Fin t, (S j).card :=
-          calc 3 * t + Midx.card = ∑ j : Fin t, (3 + if j ∈ Midx then 1 else 0) := by
+        have hsum_ge : 3 * inst.triples.length + Midx.card ≤ ∑ j : Fin inst.triples.length, (S j).card :=
+          calc 3 * inst.triples.length + Midx.card
+              = ∑ j : Fin inst.triples.length, (3 + if j ∈ Midx then 1 else 0) := by
                 rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul,
                   Nat.mul_comm, Finset.sum_boole, Finset.filter_mem_eq_inter, Finset.univ_inter, Nat.cast_id]
-            _ ≤ ∑ j : Fin t, (S j).card := Finset.sum_le_sum fun j _ => by
+            _ ≤ ∑ j : Fin inst.triples.length, (S j).card := Finset.sum_le_sum fun j _ => by
                 by_cases hjm : j ∈ Midx <;> simp only [hjm, ↓reduceIte]
                 · exact (Finset.mem_filter.mp hjm).2
-                · exact (hS_bounds j).1
-        have htot : (t + 1) + (3 * t + Midx.card) ≤ Γ.card := by
+                · exact (attr3DM_S_bounds hk hΓ j).1
+        have htot : (inst.triples.length + 1) + (3 * inst.triples.length + Midx.card) ≤ Γ.card := by
           have := (Finset.card_union_of_disjoint hdisjSent).symm.le.trans (Finset.card_le_card hsub); omega
         omega
       have hcov_all := (decide_eq_true_eq.mp hcond.1)
-      have hhit_char : ∀ p (hp : p < T.length), ∃ x ∈ Γ, ∃ hx : x < T.length, T[x]'hx = T[p]'hp := fun p hp => by
-        rcases hΓ.2 p p (le_refl _) hp (by omega) with ⟨i', j', hi'j', hj'lt, hsub, x, hxΓ, hi'x, hxj'⟩
-        have hlen := congrArg List.length hsub
-        rw [length_substringInclusive hi'j' hj'lt, length_substringInclusive (le_refl _) hp] at hlen
-        have hi' : i' = x := by omega
-        have hj' : j' = x := by omega
-        subst i'; subst j'
-        have hget := getElem?_eq_of_subslice_eq (S := T) (T := T) (i := x) (j := p) (k := 1) (t := 0)
-          (by simpa [substringInclusive_eq_subslice] using hsub) (by decide)
-        simp only [Nat.add_zero, List.getElem?_eq_getElem hj'lt, List.getElem?_eq_getElem hp, Option.some.injEq] at hget
-        exact ⟨x, hxΓ, hj'lt, hget⟩
-      have hcover1 : ∀ w : Fin m, ∃ j ∈ Midx, (inst.triples[j.1]).1 = w := fun w => by
+      have hM : ∀ {j₀ d val}, (d = 3 ∧ val < inst.m) ∨ (d = 5 ∧ inst.m ≤ val ∧ val < 2 * inst.m) ∨
+          (d = 7 ∧ 2 * inst.m ≤ val ∧ val < 3 * inst.m) → attr3DMChar inst j₀ d = val →
+          ∃ jF ∈ Midx, (d = 3 → (inst.triples[jF.1]).1.1 = val) ∧
+            (d = 5 → inst.m + (inst.triples[jF.1]).2.1.1 = val) ∧
+            (d = 7 → 2 * inst.m + (inst.triples[jF.1]).2.2.1 = val) := fun hd hval => by
+        rcases attr3DM_match_slot hk hΓ _ hd hval with ⟨jF, hmem, p1, p2, p3⟩
+        exact ⟨jF, Finset.mem_filter.mpr ⟨Finset.mem_univ _, (attr3DM_S_bounds hk hΓ jF).2 hmem⟩, p1, p2, p3⟩
+      have hcover1 : ∀ w : Fin inst.m, ∃ j ∈ Midx, (inst.triples[j.1]).1 = w := fun w => by
         rcases (hcov_all w).1 with ⟨j₀, hj₀⟩
-        rcases hhit_char (8 * j₀.1 + 3) (by omega) with ⟨x, hxΓ, hxlt, hget⟩
-        rw [show T[8 * j₀.1 + 3]'(by omega) = attr3DMChar inst j₀ 3 from
-          getElem_attr3DMString_block inst j₀ (by decide)] at hget
-        rcases hT_case x hxlt with ⟨_, _⟩ | ⟨jF, _, hcls⟩ <;> simp only [attr3DMChar] at hget
-        · have := (inst.triples[j₀.1]).1.2; omega
-        · have := (inst.triples[j₀.1]).1.2; have := (inst.triples[jF.1]).1.2
-          have := (inst.triples[jF.1]).2.1.2; have := (inst.triples[jF.1]).2.2.2
-          rcases hcls with ⟨_, _⟩ | ⟨_, _⟩ | ⟨hm, hv⟩ | ⟨_, _⟩ | ⟨_, _⟩ <;> try omega
-          exact ⟨jF, Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hS_bounds jF).2
-            (Or.inl (by rwa [show 8 * jF.1 + 3 = x by omega]))⟩, Fin.ext (by rw [← hj₀]; omega)⟩
-      have hcover2 : ∀ a : Fin m, ∃ j ∈ Midx, (inst.triples[j.1]).2.1 = a := fun a => by
+        rcases hM (d := 3) (val := w.1) (Or.inl ⟨rfl, w.2⟩)
+          (by simp only [attr3DMChar]; exact Fin.ext_iff.mp hj₀) with ⟨jF, hjF, h1, _, _⟩
+        exact ⟨jF, hjF, Fin.ext (h1 rfl)⟩
+      have hcover2 : ∀ a : Fin inst.m, ∃ j ∈ Midx, (inst.triples[j.1]).2.1 = a := fun a => by
         rcases (hcov_all a).2.1 with ⟨j₀, hj₀⟩
-        rcases hhit_char (8 * j₀.1 + 5) (by omega) with ⟨x, hxΓ, hxlt, hget⟩
-        rw [show T[8 * j₀.1 + 5]'(by omega) = attr3DMChar inst j₀ 5 from
-          getElem_attr3DMString_block inst j₀ (by decide)] at hget
-        rcases hT_case x hxlt with ⟨_, _⟩ | ⟨jF, _, hcls⟩ <;> simp only [attr3DMChar] at hget
-        · have := (inst.triples[j₀.1]).2.1.2; omega
-        · have := (inst.triples[j₀.1]).2.1.2; have := (inst.triples[jF.1]).1.2
-          have := (inst.triples[jF.1]).2.1.2; have := (inst.triples[jF.1]).2.2.2
-          rcases hcls with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨hm, hv⟩ | ⟨_, _⟩ <;> try omega
-          exact ⟨jF, Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hS_bounds jF).2
-            (Or.inr (Or.inl (by rwa [show 8 * jF.1 + 5 = x by omega])))⟩, Fin.ext (by rw [← hj₀]; omega)⟩
-      have hcover3 : ∀ c : Fin m, ∃ j ∈ Midx, (inst.triples[j.1]).2.2 = c := fun c => by
+        rcases hM (d := 5) (val := inst.m + a.1) (Or.inr (Or.inl ⟨rfl, by omega, by omega⟩))
+          (by simp only [attr3DMChar]; rw [Fin.ext_iff.mp hj₀]) with ⟨jF, hjF, _, h2, _⟩
+        exact ⟨jF, hjF, Fin.ext (by have := h2 rfl; omega)⟩
+      have hcover3 : ∀ c : Fin inst.m, ∃ j ∈ Midx, (inst.triples[j.1]).2.2 = c := fun c => by
         rcases (hcov_all c).2.2 with ⟨j₀, hj₀⟩
-        rcases hhit_char (8 * j₀.1 + 7) (by omega) with ⟨x, hxΓ, hxlt, hget⟩
-        rw [show T[8 * j₀.1 + 7]'(by omega) = attr3DMChar inst j₀ 7 from
-          getElem_attr3DMString_block inst j₀ (by decide)] at hget
-        rcases hT_case x hxlt with ⟨_, _⟩ | ⟨jF, _, hcls⟩ <;> simp only [attr3DMChar] at hget
-        · have := (inst.triples[j₀.1]).2.2.2; omega
-        · have := (inst.triples[j₀.1]).2.2.2; have := (inst.triples[jF.1]).1.2
-          have := (inst.triples[jF.1]).2.1.2; have := (inst.triples[jF.1]).2.2.2
-          rcases hcls with ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨_, _⟩ | ⟨hm, hv⟩ <;> try omega
-          exact ⟨jF, Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hS_bounds jF).2 (Or.inr (Or.inr (by
-            rwa [show 8 * jF.1 + 7 = x by omega])))⟩, Fin.ext (by rw [← hj₀]; omega)⟩
-      have himg1 : Midx.image (fun j : Fin t => (inst.triples[j.1]).1) = Finset.univ := by
-        ext w; simp only [Finset.mem_image, Finset.mem_univ, iff_true]; exact hcover1 w
-      have hMidx_eq : Midx.card = m := by
-        have : m ≤ Midx.card := calc m = (Finset.univ : Finset (Fin m)).card := by simp
-          _ = (Midx.image (fun j : Fin t => (inst.triples[j.1]).1)).card := by rw [himg1]
+        rcases hM (d := 7) (val := 2 * inst.m + c.1) (Or.inr (Or.inr ⟨rfl, by omega, by omega⟩))
+          (by simp only [attr3DMChar]; rw [Fin.ext_iff.mp hj₀]) with ⟨jF, hjF, _, _, h3⟩
+        exact ⟨jF, hjF, Fin.ext (by have := h3 rfl; omega)⟩
+      let tr : Fin inst.triples.length → Fin inst.m × Fin inst.m × Fin inst.m := fun j => inst.triples[j.1]
+      have himgEq : ∀ {f : Fin inst.m × Fin inst.m × Fin inst.m → Fin inst.m},
+          (∀ a : Fin inst.m, ∃ j ∈ Midx, f (tr j) = a) → Midx.image (fun j => f (tr j)) = Finset.univ :=
+        fun hcov => Finset.eq_univ_iff_forall.mpr fun a => by
+          rcases hcov a with ⟨j, hj, hjEq⟩; exact Finset.mem_image.mpr ⟨j, hj, hjEq⟩
+      have hMidx_eq : Midx.card = inst.m := by
+        have : inst.m ≤ Midx.card := calc inst.m = (Finset.univ : Finset (Fin inst.m)).card := by simp
+          _ = (Midx.image (fun j => (tr j).1)).card := by rw [himgEq hcover1]
           _ ≤ Midx.card := Finset.card_image_le
         omega
-      have hinjOfSurj : ∀ (proj : Fin t → Fin m), (∀ a : Fin m, ∃ j ∈ Midx, proj j = a) →
-          ∀ j₁ ∈ Midx, ∀ j₂ ∈ Midx, proj j₁ = proj j₂ → j₁ = j₂ := fun proj hsurj =>
-        Finset.injOn_of_card_image_eq (by
-          rw [show Midx.image proj = Finset.univ by ext a; simp [hsurj a], Finset.card_fin, hMidx_eq])
-      have hinj1 := hinjOfSurj (fun j => (inst.triples[j.1]).1) hcover1
-      have hinj2 := hinjOfSurj (fun j => (inst.triples[j.1]).2.1) hcover2
-      have hinj3 := hinjOfSurj (fun j => (inst.triples[j.1]).2.2) hcover3
+      have himgInj : ∀ {f : Fin inst.m × Fin inst.m × Fin inst.m → Fin inst.m},
+          (∀ a : Fin inst.m, ∃ j ∈ Midx, f (tr j) = a) → Set.InjOn (fun j => f (tr j)) Midx := fun hcov =>
+        Finset.injOn_of_card_image_eq (by rw [himgEq hcov, Finset.card_fin, hMidx_eq])
+      have hProjEq : ∀ {f : Fin inst.m × Fin inst.m × Fin inst.m → Fin inst.m},
+          (∀ a : Fin inst.m, ∃ j ∈ Midx, f (tr j) = a) →
+          ∀ t₁ ∈ Midx.image tr, ∀ t₂ ∈ Midx.image tr, f t₁ = f t₂ → t₁ = t₂ := fun hcov _ h1 _ h2 h => by
+        rcases Finset.mem_image.mp h1 with ⟨j₁, hj₁, rfl⟩
+        rcases Finset.mem_image.mp h2 with ⟨j₂, hj₂, rfl⟩
+        rw [himgInj hcov hj₁ hj₂ h]
       rw [threeDMYes_iff_finset]
-      refine ⟨Midx.image (fun j : Fin t => inst.triples[j.1]),
-        by rw [Finset.card_image_of_injOn (fun j₁ h1 j₂ h2 h => hinj1 j₁ h1 j₂ h2 (congrArg Prod.fst h)), hMidx_eq],
+      refine ⟨Midx.image tr,
+        by rw [Finset.card_image_of_injOn (fun j₁ h1 j₂ h2 h => himgInj hcover1 h1 h2 (congrArg Prod.fst h)),
+            hMidx_eq],
         fun _ htr => by rcases Finset.mem_image.mp htr with ⟨_, _, rfl⟩; exact List.getElem_mem _,
-        fun _ h1 _ h2 h => by
-          rcases Finset.mem_image.mp h1 with ⟨j₁, hj₁, rfl⟩
-          rcases Finset.mem_image.mp h2 with ⟨j₂, hj₂, rfl⟩; rw [hinj1 j₁ hj₁ j₂ hj₂ h],
-        fun _ h1 _ h2 h => by
-          rcases Finset.mem_image.mp h1 with ⟨j₁, hj₁, rfl⟩
-          rcases Finset.mem_image.mp h2 with ⟨j₂, hj₂, rfl⟩; rw [hinj2 j₁ hj₁ j₂ hj₂ h],
-        fun _ h1 _ h2 h => by
-          rcases Finset.mem_image.mp h1 with ⟨j₁, hj₁, rfl⟩
-          rcases Finset.mem_image.mp h2 with ⟨j₂, hj₂, rfl⟩; rw [hinj3 j₁ hj₁ j₂ hj₂ h]⟩
+        hProjEq hcover1, hProjEq hcover2, hProjEq hcover3⟩
     · simp only [reduce3DMToAttractor, hm0, hcond, ↓reduceIte] at hFeas
       exact absurd hFeas (canonicalNoAttractor_not_feasible (by omega))
 
@@ -448,10 +447,8 @@ For every `3-CNF` formula `φ`:
    `Satisfiable3SAT φ ↔ KStringAttractorFeasible k (reduce3SATToMinimumStringAttractor φ)`,
 3. Output string length `≤ 64 · φ.size ^ 4 + 2` and budget `≤ 34 · φ.size ^ 4 + 1` (polynomial). -/
 theorem kp18_3sat_to_k_attractor_and_minimum_attractor (φ : Formula3SAT) :
-    (Satisfiable3SAT φ ↔
-      MinimumStringAttractorFeasible (reduce3SATToMinimumStringAttractor φ)) ∧
-    (∀ k ≥ 2, Satisfiable3SAT φ ↔
-      KStringAttractorFeasible k (reduce3SATToMinimumStringAttractor φ)) ∧
+    (Satisfiable3SAT φ ↔ MinimumStringAttractorFeasible (reduce3SATToMinimumStringAttractor φ)) ∧
+    (∀ k ≥ 2, Satisfiable3SAT φ ↔ KStringAttractorFeasible k (reduce3SATToMinimumStringAttractor φ)) ∧
     (reduce3SATToMinimumStringAttractor φ).1.length ≤ 64 * φ.size ^ 4 + 2 ∧
     (reduce3SATToMinimumStringAttractor φ).2 ≤ 34 * φ.size ^ 4 + 1 := by
   have h1 : Satisfiable3SAT φ ↔ ThreeDMYes (reduce3SATTo3DM φ) := reduce3SATTo3DM_iff φ
@@ -459,15 +456,10 @@ theorem kp18_3sat_to_k_attractor_and_minimum_attractor (φ : Formula3SAT) :
   have hs1 : 1 ≤ φ.size := by simp [Formula3SAT.size]
   have h24 : φ.size ^ 2 ≤ φ.size ^ 4 := Nat.pow_le_pow_right hs1 (by decide)
   have hpow4 : 1 ≤ φ.size ^ 4 := Nat.one_le_pow 4 _ hs1
-  refine ⟨h1.trans (reduce3DMToAttractor_iff _),
-    fun k hk => h1.trans (reduce3DMToAttractor_k_iff _ hk), ?_, ?_⟩
-  · unfold reduce3SATToMinimumStringAttractor reduce3DMToAttractor
-    (split_ifs <;> simp [length_attr3DMString]); omega
-  · unfold reduce3SATToMinimumStringAttractor reduce3DMToAttractor
-    (split_ifs <;> simp); omega
-
+  refine ⟨h1.trans (reduce3DMToAttractor_iff _), fun k hk => h1.trans (reduce3DMToAttractor_k_iff _ hk), ?_, ?_⟩
+  · unfold reduce3SATToMinimumStringAttractor reduce3DMToAttractor; (split_ifs <;> simp [length_attr3DMString]); omega
+  · unfold reduce3SATToMinimumStringAttractor reduce3DMToAttractor; (split_ifs <;> simp); omega
 /-! ## Section 3: External and Internal Macro Data Compression `NP`-Completeness ([SR22] & [SR23]) -/
-
 /-! ### Part 3A: Exact Macro-Compression Specifications, Expansion Algebra, and `NP` Verifiers -/
 
 /-- Exact instance type of `EXTERNAL MACRO DATA COMPRESSION` ([SR22]) and
@@ -509,13 +501,8 @@ def isOverBool (k m : ℕ) (u : List MacroSymbol) : Bool :=
 theorem isOverBool_eq_true_iff (k m : ℕ) (u : List MacroSymbol) :
     isOverBool k m u = true ↔ IsOver k m u := by
   simp only [isOverBool, IsOver, List.all_eq_true]
-  constructor <;> intro h c hc
-  · cases c with
-    | inl a => simpa using h (Sum.inl a) hc
-    | inr p => simpa using h (Sum.inr p) hc
-  · cases c with
-    | inl a => simpa using h (Sum.inl a) hc
-    | inr p => simpa using h (Sum.inr p) hc
+  constructor <;> intro h c hc <;>
+    (cases c with | inl a => simpa using h (Sum.inl a) hc | inr p => simpa using h (Sum.inr p) hc)
 
 /-- Shared acyclic DAG-expansion Boolean certificate check for `EMDCP` and `IMDCP`. -/
 def verifyDAGCertBool (k : ℕ) (s : List ℕ) (D C : List MacroSymbol)
@@ -612,34 +599,26 @@ theorem verifyDAGCert_iff (k : ℕ) (s : List ℕ) (D C : List MacroSymbol)
 `verifyIMDCPBool` for `EXTERNAL MACRO DATA COMPRESSION` ([SR22]) and `INTERNAL MACRO DATA
 COMPRESSION` ([SR23]). -/
 theorem macro_compression_mem_NP (inst : ExternalMacroDataCompressionInstance) :
-    (ExternalMacroDataCompressionFeasible inst ↔
-      ∃ cert, verifyEMDCPBool inst cert = true) ∧
-    (InternalMacroDataCompressionFeasible inst ↔
-      ∃ cert, verifyIMDCPBool inst cert = true) := by
+    (ExternalMacroDataCompressionFeasible inst ↔ ∃ cert, verifyEMDCPBool inst cert = true) ∧
+    (InternalMacroDataCompressionFeasible inst ↔ ∃ cert, verifyIMDCPBool inst cert = true) := by
   refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩
   · rintro ⟨D, C, hD, hC, hcost, σ, hσ, hrt⟩
-    rcases (verifyDAGCert_iff inst.1 inst.2.1 D C hD).mp ⟨hC, σ, hσ, hrt⟩ with
-      ⟨table, expList, rank, hdag⟩
-    refine ⟨(D, C, table, expList, rank), ?_⟩
-    simp [verifyEMDCPBool, verifyMacroCertBool, isOverBool_eq_true_iff, hD, hdag, hcost]
+    rcases (verifyDAGCert_iff inst.1 inst.2.1 D C hD).mp ⟨hC, σ, hσ, hrt⟩ with ⟨table, expList, rank, hdag⟩
+    exact ⟨(D, C, table, expList, rank), by
+      simp [verifyEMDCPBool, verifyMacroCertBool, isOverBool_eq_true_iff, hD, hdag, hcost]⟩
   · rintro ⟨⟨D, C, table, expList, rank⟩, hv⟩
     simp only [verifyEMDCPBool, verifyMacroCertBool, Bool.and_eq_true,
       isOverBool_eq_true_iff, decide_eq_true_eq, Bool.and_assoc] at hv
     rcases hv with ⟨hD, hdag, hcost⟩
-    rcases (verifyDAGCert_iff inst.1 inst.2.1 D C hD).mpr ⟨table, expList, rank, hdag⟩ with
-      ⟨hC, σ, hσ, hrt⟩
+    rcases (verifyDAGCert_iff inst.1 inst.2.1 D C hD).mpr ⟨table, expList, rank, hdag⟩ with ⟨hC, σ, hσ, hrt⟩
     exact ⟨D, C, hD, hC, hcost, σ, hσ, hrt⟩
   · rintro ⟨C, hC, hcost, σ, hσ, hrt⟩
-    rcases (verifyDAGCert_iff inst.1 inst.2.1 C C hC).mp ⟨hC, σ, hσ, hrt⟩ with
-      ⟨table, expList, rank, hdag⟩
-    refine ⟨(C, table, expList, rank), ?_⟩
-    simp [verifyIMDCPBool, hdag, hcost]
+    rcases (verifyDAGCert_iff inst.1 inst.2.1 C C hC).mp ⟨hC, σ, hσ, hrt⟩ with ⟨table, expList, rank, hdag⟩
+    exact ⟨(C, table, expList, rank), by simp [verifyIMDCPBool, hdag, hcost]⟩
   · rintro ⟨⟨C, table, expList, rank⟩, hv⟩
-    simp only [verifyIMDCPBool, Bool.and_eq_true, decide_eq_true_eq] at hv
-    have hv1 := hv.1
+    simp only [verifyIMDCPBool, Bool.and_eq_true, decide_eq_true_eq] at hv; have hv1 := hv.1
     simp only [verifyDAGCertBool, Bool.and_eq_true, isOverBool_eq_true_iff, Bool.and_assoc] at hv1
-    rcases (verifyDAGCert_iff inst.1 inst.2.1 C C hv1.1).mpr ⟨table, expList, rank, hv.1⟩ with
-      ⟨_, σ, hσ, hrt⟩
+    rcases (verifyDAGCert_iff inst.1 inst.2.1 C C hv1.1).mpr ⟨table, expList, rank, hv.1⟩ with ⟨_, σ, hσ, hrt⟩
     exact ⟨C, hv1.1, hv.2, σ, hσ, hrt⟩
 
 export PNP.KNP23SubstringComplexityDeltaCore (
@@ -701,6 +680,12 @@ theorem wordCost_eq_wordWt_add_zCoinSum {m : ℕ} {σ : ℕ → List MacroSymbol
         rw [← htp, hEq, wordWt_elem_and_triple.2.2.1 y hy]; simp [zCoin, hnotX]
     omega
 
+private theorem derivesIn_pure {σ : ℕ → List MacroSymbol} {u : List MacroSymbol} {t : List ℕ} {k : ℕ}
+    (hno : ∀ p, Sum.inr p ∉ u) (hd : DerivesIn σ u t k) : u = t.map Sum.inl := by
+  induction hd with
+  | nil => rfl
+  | inl _ ih => simp [ih (fun p hp => hno p (List.mem_cons_of_mem _ hp))]
+  | inr _ _ _ _ => exact absurd List.mem_cons_self (hno _)
 /-- Length-3 element-block trichotomy: any macro word `w` over element pointers deriving a
 length-3 block `b` is either a single pointer `[Sum.inr p]` (`τ p = b`) or pure literals
 `b.map Sum.inl`. -/
@@ -741,30 +726,36 @@ theorem elem_len3_cases {m : ℕ} {σ : ℕ → List MacroSymbol} {τ : ℕ → 
       cases hdx; cases hdy
       simp only [List.nil_append, List.append_nil] at hsplit
       exact Or.inl ⟨p, rfl, (hτ p tp kp hdp).trans hsplit.symm⟩
-  · right
-    have hpure : ∀ {u t ku}, (∀ p, Sum.inr p ∉ u) → DerivesIn σ u t ku → u = t.map Sum.inl := by
-      intro u t ku hno hd; induction hd with
-      | nil => rfl
-      | inl _ ih => simp [ih (fun p hp => hno p (List.mem_cons_of_mem _ hp))]
-      | inr _ _ _ _ => exact absurd List.mem_cons_self (hno _)
-    exact hpure (fun p hp => hptr ⟨p, hp⟩) hder
-
+  · exact Or.inr (derivesIn_pure (fun p hp => hptr ⟨p, hp⟩) hder)
 /-- Excess flank-coin contribution of block `w` deriving `b` above the mandatory `1` coin on each
 `M_x` block. -/
 noncomputable def blockExtraCoin (m : ℕ) (τ : ℕ → List ℕ) (b : List ℕ) (w : List MacroSymbol) : ℕ :=
   zCoinSum m τ w - if ∃ x < m, b = mWordX m x then 1 else 0
-
+private theorem mul_add_lt_mul {a m r R : ℕ} (ha : a < m) (hr : r < R) : a * R + r < m * R :=
+  calc a * R + r < a * R + R := Nat.add_lt_add_left hr _
+    _ = (a + 1) * R := (Nat.succ_mul a R).symm
+    _ ≤ m * R := Nat.mul_le_mul_right R ha
+private theorem mul_two_eq_add (a b : ℕ) : 2 * a * b = a * b + a * b := by rw [Nat.two_mul, Nat.add_mul]
+private theorem mul_three_eq_add (a b : ℕ) : 3 * a * b = a * b + a * b + a * b := by
+  rw [show 3 * a = a + a + a by omega, Nat.add_mul, Nat.add_mul]
 /-- Exact index lookup for the four block regions of `macro3DMBlocks inst`. -/
 theorem macro3DMBlocks_getElem_regions (inst : ThreeDMInst) :
     (∀ (w : Fin inst.m) (r : Fin (macroReps inst.m)),
       (macro3DMBlocks inst)[w.1 * macroReps inst.m + r.1]'(by
-        rw [length_macro3DMBlocks]; nlinarith [w.2, r.2]) = mWordW inst.m w.1) ∧
+        rw [length_macro3DMBlocks]
+        have := mul_add_lt_mul w.2 r.2
+        have := mul_three_eq_add inst.m (macroReps inst.m); omega) = mWordW inst.m w.1) ∧
     (∀ (x : Fin inst.m) (r : Fin (macroReps inst.m)),
       (macro3DMBlocks inst)[inst.m * macroReps inst.m + x.1 * macroReps inst.m + r.1]'(by
-        rw [length_macro3DMBlocks]; nlinarith [x.2, r.2]) = mWordX inst.m x.1) ∧
+        rw [length_macro3DMBlocks]
+        have := mul_add_lt_mul x.2 r.2
+        have := mul_three_eq_add inst.m (macroReps inst.m); omega) = mWordX inst.m x.1) ∧
     (∀ (y : Fin inst.m) (r : Fin (macroReps inst.m)),
       (macro3DMBlocks inst)[2 * inst.m * macroReps inst.m + y.1 * macroReps inst.m + r.1]'(by
-        rw [length_macro3DMBlocks]; nlinarith [y.2, r.2]) = mWordY inst.m y.1) ∧
+        rw [length_macro3DMBlocks]
+        have := mul_add_lt_mul y.2 r.2
+        have := mul_two_eq_add inst.m (macroReps inst.m)
+        have := mul_three_eq_add inst.m (macroReps inst.m); omega) = mWordY inst.m y.1) ∧
     (∀ (j : Fin inst.triples.length),
       (macro3DMBlocks inst)[3 * inst.m * macroReps inst.m + j.1]'(by
         rw [length_macro3DMBlocks]; omega) = mWordT inst.m (inst.triples[j.1])) := by
@@ -773,20 +764,23 @@ theorem macro3DMBlocks_getElem_regions (inst : ThreeDMInst) :
         inst.m * macroReps inst.m := fun f => length_finRange_flatMap_replicate _ _ _
   have hL1 := hL (fun w => mWordW inst.m w.1); have hL2 := hL (fun x => mWordX inst.m x.1)
   have hL3 := hL (fun y => mWordY inst.m y.1); set B := inst.m * macroReps inst.m
-  have h2B : 2 * inst.m * macroReps inst.m = B + B := by dsimp only [B]; ring
-  have h3B : 3 * inst.m * macroReps inst.m = B + B + B := by dsimp only [B]; ring
+  have h2B : 2 * inst.m * macroReps inst.m = B + B := mul_two_eq_add _ _
+  have h3B : 3 * inst.m * macroReps inst.m = B + B + B := mul_three_eq_add _ _
   refine ⟨fun w r => ?_, fun x r => ?_, fun y r => ?_, fun j => ?_⟩ <;> unfold macro3DMBlocks
-  · rw [List.getElem_append_left (by simp only [List.length_append, hL1, hL2, hL3]; nlinarith [w.2, r.2]),
-      List.getElem_append_left (by simp only [List.length_append, hL1, hL2]; nlinarith [w.2, r.2]),
-      List.getElem_append_left (by rw [hL1]; nlinarith [w.2, r.2])]
+  · have hlt := mul_add_lt_mul w.2 r.2
+    rw [List.getElem_append_left (by simp only [List.length_append, hL1, hL2, hL3]; omega),
+      List.getElem_append_left (by simp only [List.length_append, hL1, hL2]; omega),
+      List.getElem_append_left (by rw [hL1]; exact hlt)]
     exact getElem_finRange_flatMap_replicate (fun w => mWordW inst.m w.1) w r
-  · rw [List.getElem_append_left (by simp only [List.length_append, hL1, hL2, hL3]; nlinarith [x.2, r.2]),
-      List.getElem_append_left (by simp only [List.length_append, hL1, hL2]; nlinarith [x.2, r.2]),
+  · have hlt := mul_add_lt_mul x.2 r.2
+    rw [List.getElem_append_left (by simp only [List.length_append, hL1, hL2, hL3]; omega),
+      List.getElem_append_left (by simp only [List.length_append, hL1, hL2]; omega),
       List.getElem_append_right (by rw [hL1]; omega)]
     simpa [hL1, B, show inst.m * macroReps inst.m + x.1 * macroReps inst.m + r.1 - B =
       x.1 * macroReps inst.m + r.1 by dsimp only [B]; omega] using
         getElem_finRange_flatMap_replicate (fun x => mWordX inst.m x.1) x r
-  · rw [List.getElem_append_left (by simp only [List.length_append, hL1, hL2, hL3]; nlinarith [y.2, r.2]),
+  · have hlt := mul_add_lt_mul y.2 r.2
+    rw [List.getElem_append_left (by simp only [List.length_append, hL1, hL2, hL3]; rw [h2B]; omega),
       List.getElem_append_right (by simp only [List.length_append, hL1, hL2]; rw [h2B]; omega)]
     simpa [List.length_append, hL1, hL2, B, show 2 * inst.m * macroReps inst.m + y.1 * macroReps inst.m + r.1 -
       (B + B) = y.1 * macroReps inst.m + r.1 by rw [h2B]; omega] using
@@ -805,8 +799,8 @@ theorem macro3DMBlocks_count_mWordX (inst : ThreeDMInst) :
   have hRpos : 0 < macroReps inst.m := by unfold macroReps; omega
   have hblen := length_macro3DMBlocks inst
   set B := inst.m * macroReps inst.m
-  have h2B : 2 * inst.m * macroReps inst.m = B + B := by dsimp only [B]; ring
-  have h3B : 3 * inst.m * macroReps inst.m = B + B + B := by dsimp only [B]; ring
+  have h2B : 2 * inst.m * macroReps inst.m = B + B := mul_two_eq_add _ _
+  have h3B : 3 * inst.m * macroReps inst.m = B + B + B := mul_three_eq_add _ _
   have hdm : ∀ k, (k / macroReps inst.m) * macroReps inst.m + k % macroReps inst.m = k :=
     fun k => by rw [Nat.mul_comm]; exact Nat.div_add_mod k (macroReps inst.m)
   have hmx_iff : ∀ i : Fin (macro3DMBlocks inst).length,
@@ -821,26 +815,22 @@ theorem macro3DMBlocks_count_mWordX (inst : ThreeDMInst) :
         simp only [hdm] at hW; rw [hW] at hEq
         have h0 := congrArg List.head? hEq; simp [mWordW, mWordX] at h0; omega
       · by_cases h3 : i.1 < 3 * inst.m * macroReps inst.m
-        · have hy : (i.1 - (B + B)) / macroReps inst.m < inst.m :=
-            (Nat.div_lt_iff_lt_mul hRpos).mpr (by omega)
+        · have hy : (i.1 - (B + B)) / macroReps inst.m < inst.m := (Nat.div_lt_iff_lt_mul hRpos).mpr (by omega)
           have hY := hreg.2.2.1 ⟨(i.1 - (B + B)) / macroReps inst.m, hy⟩
             ⟨(i.1 - (B + B)) % macroReps inst.m, Nat.mod_lt _ hRpos⟩
           have hidx : 2 * inst.m * macroReps inst.m + ((i.1 - (B + B)) / macroReps inst.m) * macroReps inst.m +
               (i.1 - (B + B)) % macroReps inst.m = i.1 := by rw [h2B, Nat.add_assoc, hdm]; omega
-          simp only [hidx] at hY
-          rw [hY] at hEq; have h0 := congrArg List.head? hEq; simp [mWordY, mWordX] at h0
+          simp only [hidx] at hY; rw [hY] at hEq; have h0 := congrArg List.head? hEq; simp [mWordY, mWordX] at h0
         · have hT := hreg.2.2.2 ⟨i.1 - (B + B + B), by omega⟩
           have hidx : 3 * inst.m * macroReps inst.m + (i.1 - (B + B + B)) = i.1 := by rw [h3B]; omega
-          simp only [hidx] at hT
-          rw [hT] at hEq; have hl := congrArg List.length hEq; simp [mWordT, mWordX] at hl
+          simp only [hidx] at hT; rw [hT] at hEq; have hl := congrArg List.length hEq; simp [mWordT, mWordX] at hl
     · rintro ⟨hlo, hhi⟩
       have hx : (i.1 - B) / macroReps inst.m < inst.m :=
         (Nat.div_lt_iff_lt_mul hRpos).mpr (by change i.1 - B < B; omega)
       have hX := hreg.2.1 ⟨(i.1 - B) / macroReps inst.m, hx⟩ ⟨(i.1 - B) % macroReps inst.m, Nat.mod_lt _ hRpos⟩
       have hidx : inst.m * macroReps inst.m + ((i.1 - B) / macroReps inst.m) * macroReps inst.m +
           (i.1 - B) % macroReps inst.m = i.1 := by change B + _ + _ = i.1; rw [Nat.add_assoc, hdm]; omega
-      simp only [hidx] at hX
-      exact ⟨(i.1 - B) / macroReps inst.m, hx, hX⟩
+      simp only [hidx] at hX; exact ⟨(i.1 - B) / macroReps inst.m, hx, hX⟩
   let f : Fin B → Fin (macro3DMBlocks inst).length := fun k => ⟨B + k.1, by have := k.2; omega⟩
   have h1 : (∑ i : Fin (macro3DMBlocks inst).length,
         if ∃ x < inst.m, (macro3DMBlocks inst)[i.1] = mWordX inst.m x then 1 else 0) =
@@ -931,6 +921,14 @@ theorem reduce3DMToIMDCP_wellFormed (inst : ThreeDMInst) :
     rw [length_macro3DMBlocks] at hlt
     exact hlt
 
+private theorem three_mul_lt_macro3DMString_length (inst' : ThreeDMInst) (hm : 0 < inst'.m) :
+    3 * inst'.m < (macro3DMString inst').length := by
+  rw [length_macro3DMString]
+  have hR : 0 < macroReps inst'.m := by unfold macroReps; omega
+  have hle : 3 * inst'.m ≤ 3 * inst'.m * macroReps inst'.m := Nat.le_mul_of_pos_right _ hR
+  have h4 : 12 * inst'.m * macroReps inst'.m = 4 * (3 * inst'.m * macroReps inst'.m) := by
+    rw [show 12 * inst'.m = 4 * (3 * inst'.m) by omega, Nat.mul_assoc]
+  rw [h4]; omega
 /-- Forward `3DM → IMDCP` construction: any `ThreeDMYes inst'` (`3 ≤ inst'.m`) admits an internal
 macro scheme `C` of `macro3DMString inst'` with `wordCost 2 C = macro3DMBase inst' + 2 * inst'.m`
 whose pointers all satisfy `p < 3 * inst'.m` (used by both `IMDCP` and `EMDCP` forward). -/
@@ -976,19 +974,17 @@ theorem exists_imdcp_of_threeDMYes {inst' : ThreeDMInst} (hm3 : 3 ≤ inst'.m)
   have hL2 : xBlocks.length = inst'.m * macroReps inst'.m := length_finRange_flatMap_replicate _ _ _
   have hL3 : yBlocks.length = inst'.m * macroReps inst'.m := length_finRange_flatMap_replicate _ _ _
   have hwsLen : ws.length = (macro3DMBlocks inst').length := by
-    rw [length_macro3DMBlocks]; simp [ws, tBlocks, hL1, hL2, hL3]; ring
-  have h3m_lt : 3 * inst'.m < (macro3DMString inst').length := by
-    rw [length_macro3DMString]; unfold macroReps; nlinarith
+    rw [length_macro3DMBlocks, mul_three_eq_add]; simp [ws, tBlocks, hL1, hL2, hL3]; omega
+  have h3m_lt : 3 * inst'.m < (macro3DMString inst').length :=
+    three_mul_lt_macro3DMString_length inst' (by omega)
   have hPtrLt : ∀ p, Sum.inr p ∈ C → p < 3 * inst'.m := fun p hp => by
     have hgen : ∀ {base L}, Sum.inr p ∈ joinMacroWithSentinels base L → ∃ u ∈ L, Sum.inr p ∈ u := by
       intro base L; induction L generalizing base with
       | nil => simp [joinMacroWithSentinels]
       | cons u _ ih =>
-        intro h; simp only [joinMacroWithSentinels, List.mem_cons, List.mem_append] at h
-        rcases h with h0 | hu | htail
-        · cases h0
-        · exact ⟨u, List.mem_cons_self, hu⟩
-        · rcases ih htail with ⟨v, hv, hvp⟩; exact ⟨v, List.mem_cons_of_mem _ hv, hvp⟩
+        intro h; rcases List.mem_cons.mp h with h0 | h1; · cases h0
+        · rcases List.mem_append.mp h1 with hu | ht; · exact ⟨u, List.mem_cons_self, hu⟩
+          · rcases ih ht with ⟨v, hv, hvp⟩; exact ⟨v, List.mem_cons_of_mem _ hv, hvp⟩
     rcases hgen hp with ⟨u, hu, hpu⟩
     simp only [ws, wBlocks, xBlocks, yBlocks, tBlocks, List.mem_append, List.mem_flatMap,
       List.mem_finRange, true_and, List.mem_replicate, List.mem_map] at hu
@@ -997,10 +993,8 @@ theorem exists_imdcp_of_threeDMYes {inst' : ThreeDMInst} (hm3 : 3 ≤ inst'.m)
     · simp only [List.mem_singleton, Sum.inr.injEq] at hpu; have := x.2; omega
     · simp only [List.mem_singleton, Sum.inr.injEq] at hpu; have := y.2; omega
     · dsimp only [tBlock] at hpu; have := (inst'.triples[j.1]).1.2; have := (inst'.triples[j.1]).2.2.2
-      split_ifs at hpu
-      · rcases List.mem_map.mp hpu with ⟨_, _, hEq⟩; cases hEq
-      · simp only [List.mem_cons, List.not_mem_nil, or_false] at hpu
-        rcases hpu with h | h | h <;> cases h <;> omega
+      split_ifs at hpu; · cases (List.mem_map.mp hpu).choose_spec.2
+      · simp at hpu; rcases hpu with h | h <;> omega
   have hOver : IsOver (macro3DMAlpha inst') (macro3DMString inst').length C := by
     apply isOver_joinMacroWithSentinels
     · intro u hu c hc; cases c with
@@ -1018,15 +1012,14 @@ theorem exists_imdcp_of_threeDMYes {inst' : ThreeDMInst} (hm3 : 3 ≤ inst'.m)
           have ha'' := (macro3DMBlocks_props inst' _
             (List.mem_append_right _ (List.mem_map.mpr ⟨_, List.getElem_mem j.2, rfl⟩))).1 a ha'
           dsimp only [Sum.elim, macro3DMAlpha]; omega
-        · simp only [List.mem_cons, List.not_mem_nil, or_false] at hc; rcases hc with h | h | h <;> cases h
-          have := (inst'.triples[j.1]).2.1.2; dsimp only [Sum.elim, macro3DMAlpha]; omega
+        · simp at hc; subst hc; have := (inst'.triples[j.1]).2.1.2; dsimp only [Sum.elim, macro3DMAlpha]; omega
     · rw [hwsLen, length_macro3DMBlocks]; dsimp only [macro3DMAlpha]; omega
   have hCost : wordCost 2 C = macro3DMBase inst' + 2 * inst'.m := by
     rw [wordCost_joinMacroWithSentinels, hwsLen, length_macro3DMBlocks]
     simp only [ws, List.map_append, List.sum_append]
-    have hRepCost : ∀ (fn : Fin inst'.m → ℕ),
-        (((List.finRange inst'.m).flatMap fun a => List.replicate (macroReps inst'.m) [Sum.inr (fn a)]).map
-          (wordCost 2)).sum = inst'.m * macroReps inst'.m * 2 := fun fn => by
+    have hRepCost : ∀ (fn : Fin inst'.m → ℕ), (((List.finRange inst'.m).flatMap fun a =>
+        List.replicate (macroReps inst'.m) [Sum.inr (fn a)]).map (wordCost 2)).sum =
+        inst'.m * macroReps inst'.m * 2 := fun fn => by
       rw [sum_map_const _ _ 2 (fun _ hu => by
         rcases List.mem_flatMap.mp hu with ⟨_, _, ha⟩; rw [List.eq_of_mem_replicate ha]; simp [wordCost, symCost]),
         length_finRange_flatMap_replicate]
@@ -1041,19 +1034,18 @@ theorem exists_imdcp_of_threeDMYes {inst' : ThreeDMInst} (hm3 : 3 ≤ inst'.m)
             dsimp only [tBlock]; split_ifs <;> simp [mWordT, wordCost, symCost]
       rw [h1, Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul,
         Finset.sum_ite, Finset.sum_const, Finset.sum_const_zero, Nat.add_zero, Finset.filter_mem_eq_inter,
-        Finset.univ_inter, smul_eq_mul, hMcard]; ring
+        Finset.univ_inter, smul_eq_mul, hMcard]; omega
     rw [hRepCost (fun w => w.1), hRepCost (fun x => inst'.m + x.1), hRepCost (fun y => 2 * inst'.m + y.1), hT]
-    unfold macro3DMBase; ring
+    unfold macro3DMBase; rw [Nat.mul_assoc 3, Nat.mul_assoc 9]; omega
   set B := inst'.m * macroReps inst'.m
-  have h2B : 2 * inst'.m * macroReps inst'.m = B + B := by dsimp only [B]; ring
-  have h3B : 3 * inst'.m * macroReps inst'.m = B + B + B := by dsimp only [B]; ring
+  have h2B := mul_two_eq_add inst'.m (macroReps inst'.m); have h3B := mul_three_eq_add inst'.m (macroReps inst'.m)
   have hT_in_C : ∀ w : Fin inst'.m, (mWordT inst'.m (w, f w, g w)).map Sum.inl <:+: C := fun w => by
     let j := idx w; have hjm : j ∈ Midx := Finset.mem_image.mpr ⟨w, Finset.mem_univ w, rfl⟩
     have hj_idx : 3 * inst'.m * macroReps inst'.m + j.1 < ws.length := by rw [hwsLen, length_macro3DMBlocks]; omega
     have hget := getElem_infix_joinMacroWithSentinels (5 * inst'.m + 2) ws
       ⟨3 * inst'.m * macroReps inst'.m + j.1, hj_idx⟩
     have hpreLen : (wBlocks ++ xBlocks ++ yBlocks).length = 3 * inst'.m * macroReps inst'.m := by
-      simp only [List.length_append, hL1, hL2, hL3]; ring
+      simp only [List.length_append, hL1, hL2, hL3, h3B, B]
     have hwsEq : ws[3 * inst'.m * macroReps inst'.m + j.1]'hj_idx = (mWordT inst'.m (w, f w, g w)).map Sum.inl := by
       dsimp only [ws]; rw [List.getElem_append_right (by rw [hpreLen]; omega)]
       simp only [show 3 * inst'.m * macroReps inst'.m + j.1 - (wBlocks ++ xBlocks ++ yBlocks).length = j.1 by
@@ -1065,22 +1057,21 @@ theorem exists_imdcp_of_threeDMYes {inst' : ThreeDMInst} (hm3 : 3 ≤ inst'.m)
     · exact List.IsInfix.trans ⟨[], [2 * inst'.m + (f ⟨p, h1⟩).1, 5 * inst'.m + 1, 3 * inst'.m + 2 * (g ⟨p, h1⟩).1,
         3 * inst'.m + 2 * (g ⟨p, h1⟩).1 + 1].map Sum.inl, by simp [mWordW, mWordT]⟩ (hT_in_C ⟨p, h1⟩)
     · rcases hf.2 ⟨p - inst'.m, by omega⟩ with ⟨w, hw⟩
-      exact List.IsInfix.trans ⟨[2 * w.1, 2 * w.1 + 1].map Sum.inl,
-        [3 * inst'.m + 2 * (g w).1, 3 * inst'.m + 2 * (g w).1 + 1].map Sum.inl,
-        by simp [mWordX, mWordT, hw]⟩ (hT_in_C w)
+      exact List.IsInfix.trans ⟨[2 * w.1, 2 * w.1 + 1].map Sum.inl, [3 * inst'.m + 2 * (g w).1,
+        3 * inst'.m + 2 * (g w).1 + 1].map Sum.inl, by simp [mWordX, mWordT, hw]⟩ (hT_in_C w)
     · rcases hg.2 ⟨p - 2 * inst'.m, by omega⟩ with ⟨w, hw⟩
       exact List.IsInfix.trans ⟨[2 * w.1, 2 * w.1 + 1, 5 * inst'.m, 2 * inst'.m + (f w).1].map Sum.inl, [],
         by simp [mWordY, mWordT, hw]⟩ (hT_in_C w)
     · exact List.nil_infix
-  have hσ_derW : ∀ w < inst'.m, DerivesIn σ [Sum.inr w] (mWordW inst'.m w) 1 := fun w hw => by
-    have h0 : σ w = (mWordW inst'.m w).map Sum.inl := by simp [σ, hw]
+  have hσ_der : ∀ p : ℕ, ∀ w : List ℕ, p < 3 * inst'.m → σ p = w.map Sum.inl →
+      DerivesIn σ [Sum.inr p] w 1 := fun p w _ h0 => by
     simpa [List.append_nil] using DerivesIn.inr (by rw [h0]; exact derivesIn_map_inl σ _) DerivesIn.nil
-  have hσ_derX : ∀ x < inst'.m, DerivesIn σ [Sum.inr (inst'.m + x)] (mWordX inst'.m x) 1 := fun x hx => by
-    have h0 : σ (inst'.m + x) = (mWordX inst'.m x).map Sum.inl := by dsimp [σ]; split_ifs <;> first | omega | simp
-    simpa [List.append_nil] using DerivesIn.inr (by rw [h0]; exact derivesIn_map_inl σ _) DerivesIn.nil
-  have hσ_derY : ∀ y < inst'.m, DerivesIn σ [Sum.inr (2 * inst'.m + y)] (mWordY inst'.m y) 1 := fun y hy => by
-    have h0 : σ (2 * inst'.m + y) = (mWordY inst'.m y).map Sum.inl := by dsimp [σ]; split_ifs <;> first | omega | simp
-    simpa [List.append_nil] using DerivesIn.inr (by rw [h0]; exact derivesIn_map_inl σ _) DerivesIn.nil
+  have hderW : ∀ w < inst'.m, DerivesIn σ [Sum.inr w] (mWordW inst'.m w) 1 :=
+    fun w hw => hσ_der w _ (by omega) (by simp [σ, hw])
+  have hderX : ∀ x < inst'.m, DerivesIn σ [Sum.inr (inst'.m + x)] (mWordX inst'.m x) 1 :=
+    fun x hx => hσ_der (inst'.m + x) _ (by omega) (by dsimp [σ]; split_ifs <;> first | omega | simp)
+  have hderY : ∀ y < inst'.m, DerivesIn σ [Sum.inr (2 * inst'.m + y)] (mWordY inst'.m y) 1 :=
+    fun y hy => hσ_der (2 * inst'.m + y) _ (by omega) (by dsimp [σ]; split_ifs <;> first | omega | simp)
   have hder : ∃ k, DerivesIn σ C (macro3DMString inst') k := by
     apply derivesIn_joinMacroWithSentinels (5 * inst'.m + 2) ws (macro3DMBlocks inst') hwsLen; intro i
     have hreg := macro3DMBlocks_getElem_regions inst'
@@ -1099,7 +1090,7 @@ theorem exists_imdcp_of_threeDMYes {inst' : ThreeDMInst} (hm3 : 3 ≤ inst'.m)
           List.getElem_append_left (by simp [hL1, hL2]; omega), List.getElem_append_left (by rw [hL1]; exact h1)]
         simpa [hdm] using getElem_finRange_flatMap_replicate (fun w : Fin inst'.m => [Sum.inr w.1])
           ⟨i.1 / macroReps inst'.m, hw⟩ ⟨i.1 % macroReps inst'.m, Nat.mod_lt _ hRpos⟩
-      rw [hB, hW]; exact ⟨1, hσ_derW _ hw⟩
+      rw [hB, hW]; exact ⟨1, hderW _ hw⟩
     · by_cases h2 : i.1 < 2 * inst'.m * macroReps inst'.m
       · have hx : (i.1 - B) / macroReps inst'.m < inst'.m :=
           (Nat.div_lt_iff_lt_mul hRpos).mpr (by change i.1 - B < B; omega)
@@ -1110,10 +1101,10 @@ theorem exists_imdcp_of_threeDMYes {inst' : ThreeDMInst} (hm3 : 3 ≤ inst'.m)
         have hW : ws[i.1]'hiws = [Sum.inr (inst'.m + (i.1 - B) / macroReps inst'.m)] := by
           dsimp only [ws]; rw [List.getElem_append_left (by simp [hL1, hL2, hL3]; omega),
             List.getElem_append_left (by simp [hL1, hL2]; omega), List.getElem_append_right (by rw [hL1]; omega)]
-          simpa [hL1, B, hdm] using
-            getElem_finRange_flatMap_replicate (fun x : Fin inst'.m => [Sum.inr (inst'.m + x.1)])
+          simpa [hL1, B, hdm] using getElem_finRange_flatMap_replicate
+            (fun x : Fin inst'.m => [Sum.inr (inst'.m + x.1)])
             ⟨(i.1 - B) / macroReps inst'.m, hx⟩ ⟨(i.1 - B) % macroReps inst'.m, Nat.mod_lt _ hRpos⟩
-        rw [hB, hW]; exact ⟨1, hσ_derX _ hx⟩
+        rw [hB, hW]; exact ⟨1, hderX _ hx⟩
       · by_cases h3 : i.1 < 3 * inst'.m * macroReps inst'.m
         · have hy : (i.1 - (B + B)) / macroReps inst'.m < inst'.m :=
             (Nat.div_lt_iff_lt_mul hRpos).mpr (by change i.1 - (B + B) < B; omega)
@@ -1127,7 +1118,7 @@ theorem exists_imdcp_of_threeDMYes {inst' : ThreeDMInst} (hm3 : 3 ≤ inst'.m)
             simpa [List.length_append, hL1, hL2, B, hdm] using getElem_finRange_flatMap_replicate
               (fun y : Fin inst'.m => [Sum.inr (2 * inst'.m + y.1)])
               ⟨(i.1 - (B + B)) / macroReps inst'.m, hy⟩ ⟨(i.1 - (B + B)) % macroReps inst'.m, Nat.mod_lt _ hRpos⟩
-          rw [hB, hW]; exact ⟨1, hσ_derY _ hy⟩
+          rw [hB, hW]; exact ⟨1, hderY _ hy⟩
         · have hj : i.1 - 3 * inst'.m * macroReps inst'.m < inst'.triples.length := by omega
           have hB := hreg.2.2.2 ⟨i.1 - 3 * inst'.m * macroReps inst'.m, hj⟩
           simp only [show 3 * inst'.m * macroReps inst'.m + (i.1 - 3 * inst'.m * macroReps inst'.m) = i.1 by omega]
@@ -1140,9 +1131,9 @@ theorem exists_imdcp_of_threeDMYes {inst' : ThreeDMInst} (hm3 : 3 ≤ inst'.m)
           · exact ⟨0, derivesIn_map_inl σ _⟩
           · set tr := inst'.triples[i.1 - 3 * inst'.m * macroReps inst'.m]
             refine ⟨2, ?_⟩
-            simpa [mWordT, mWordW, mWordY, List.append_assoc] using derivesIn_append (hσ_derW tr.1.1 tr.1.2)
+            simpa [mWordT, mWordW, mWordY, List.append_assoc] using derivesIn_append (hderW tr.1.1 tr.1.2)
               (derivesIn_append (DerivesIn.inl DerivesIn.nil (a := 2 * inst'.m + tr.2.1.1))
-                (hσ_derY tr.2.2.1 tr.2.2.2))
+                (hderY tr.2.2.1 tr.2.2.2))
   exact ⟨C, σ, hOver, hPtrLt, hCost, hσ_inf, hder⟩
 
 /-- Forward direction of `3DM → IMDCP`: every YES-instance of `3DM` maps to a feasible `IMDCP`
@@ -1195,42 +1186,68 @@ theorem pigeonhole_elem_ptrs_of_extra_lt (inst' : ThreeDMInst) {σ : ℕ → Lis
           blockExtraCoin inst'.m τ (macro3DMBlocks inst')[i.1] (ws[i.1]'(by omega))) (fun a _ b _ h => hinj h)]
       exact Finset.sum_le_univ_sum_of_nonneg fun _ => Nat.zero_le _
     omega
-  refine ⟨fun w => ?_, fun x => ?_, fun y => ?_⟩
-  · let fn : Fin (macroReps inst'.m) → Fin (macro3DMBlocks inst').length := fun r =>
-      ⟨w.1 * macroReps inst'.m + r.1, by rw [length_macro3DMBlocks]; nlinarith [w.2, r.2]⟩
+  have h2B := mul_two_eq_add inst'.m (macroReps inst'.m)
+  have h3B := mul_three_eq_add inst'.m (macroReps inst'.m)
+  have hSlot : ∀ (off : ℕ) (w0 : ℕ → List ℕ) (_ : off ≤ 2 * inst'.m * macroReps inst'.m)
+      (_ : ∀ a : Fin inst'.m, (w0 a.1).length = 3)
+      (_ : ∀ (a : Fin inst'.m) (r : Fin (macroReps inst'.m)),
+        (macro3DMBlocks inst')[off + a.1 * macroReps inst'.m + r.1]'(by
+          rw [length_macro3DMBlocks]; have := mul_add_lt_mul a.2 r.2; omega) = w0 a.1)
+      (_ : ∀ a : Fin inst'.m, blockExtraCoin inst'.m τ (w0 a.1) ((w0 a.1).map Sum.inl) = 0 → False),
+      ∀ a : Fin inst'.m, ∃ i : Fin (macro3DMBlocks inst').length,
+        ∃ p, ws[i.1]'(by omega) = [Sum.inr p] ∧ τ p = w0 a.1 := fun off w0 hoff hLen hReg hFail a => by
+    let fn : Fin (macroReps inst'.m) → Fin (macro3DMBlocks inst').length := fun r =>
+      ⟨off + a.1 * macroReps inst'.m + r.1, by rw [length_macro3DMBlocks]; have := mul_add_lt_mul a.2 r.2; omega⟩
     rcases hPigeon fn (fun _ _ h => Fin.ext (by have := congrArg Fin.val h; dsimp [fn] at this; omega)) with ⟨r, hr0⟩
-    rcases hwsDer (fn r) with ⟨_, hdi⟩; dsimp only [fn] at hdi hr0; rw [hreg.1 w r] at hdi hr0
-    rcases elem_len3_cases hτ rfl (hwsElem _ (List.getElem_mem _)) hdi with ⟨p, hwEq, hτp⟩ | hwEq
+    rcases hwsDer (fn r) with ⟨_, hdi⟩; dsimp only [fn] at hdi hr0; rw [hReg a r] at hdi hr0
+    rcases elem_len3_cases hτ (hLen a) (hwsElem _ (List.getElem_mem _)) hdi with ⟨p, hwEq, hτp⟩ | hwEq
     · exact ⟨fn r, p, hwEq, hτp⟩
-    · have := w.2; have hnotX : ¬ ∃ x < inst'.m, mWordW inst'.m w.1 = mWordX inst'.m x := by
-        rintro ⟨x, _, hEq⟩; have h0 := congrArg List.head? hEq; simp [mWordW, mWordX] at h0; omega
-      rw [hwEq, blockExtraCoin] at hr0; simp only [hnotX, ↓reduceIte] at hr0
-      simp [mWordW, zCoinSum, zCoin, show 2 * w.1 ≠ 5 * inst'.m by omega,
-        show 2 * w.1 ≠ 5 * inst'.m + 1 by omega, show 2 * w.1 + 1 ≠ 5 * inst'.m by omega] at hr0
-  · let fn : Fin (macroReps inst'.m) → Fin (macro3DMBlocks inst').length := fun r =>
-      ⟨inst'.m * macroReps inst'.m + x.1 * macroReps inst'.m + r.1,
-        by rw [length_macro3DMBlocks]; nlinarith [x.2, r.2]⟩
-    rcases hPigeon fn (fun _ _ h => Fin.ext (by have := congrArg Fin.val h; dsimp [fn] at this; omega)) with ⟨r, hr0⟩
-    rcases hwsDer (fn r) with ⟨_, hdi⟩; dsimp only [fn] at hdi hr0; rw [hreg.2.1 x r] at hdi hr0
-    rcases elem_len3_cases hτ rfl (hwsElem _ (List.getElem_mem _)) hdi with ⟨p, hwEq, hτp⟩ | hwEq
-    · exact ⟨fn r, p, hwEq, hτp⟩
-    · have := x.2; have hisX : ∃ x' < inst'.m, mWordX inst'.m x.1 = mWordX inst'.m x' := ⟨x.1, x.2, rfl⟩
-      rw [hwEq, blockExtraCoin] at hr0; simp only [hisX, ↓reduceIte] at hr0
-      simp [mWordX, zCoinSum, zCoin, show 2 * inst'.m + x.1 ≠ 5 * inst'.m by omega,
-        show 2 * inst'.m + x.1 ≠ 5 * inst'.m + 1 by omega] at hr0
-  · let fn : Fin (macroReps inst'.m) → Fin (macro3DMBlocks inst').length := fun r =>
-      ⟨2 * inst'.m * macroReps inst'.m + y.1 * macroReps inst'.m + r.1,
-        by rw [length_macro3DMBlocks]; nlinarith [y.2, r.2]⟩
-    rcases hPigeon fn (fun _ _ h => Fin.ext (by have := congrArg Fin.val h; dsimp [fn] at this; omega)) with ⟨r, hr0⟩
-    rcases hwsDer (fn r) with ⟨_, hdi⟩; dsimp only [fn] at hdi hr0; rw [hreg.2.2.1 y r] at hdi hr0
-    rcases elem_len3_cases hτ rfl (hwsElem _ (List.getElem_mem _)) hdi with ⟨p, hwEq, hτp⟩ | hwEq
-    · exact ⟨fn r, p, hwEq, hτp⟩
-    · have := y.2; have hnotX : ¬ ∃ x < inst'.m, mWordY inst'.m y.1 = mWordX inst'.m x := by
-        rintro ⟨x, _, hEq⟩; have h0 := congrArg List.head? hEq; simp [mWordY, mWordX] at h0
-      rw [hwEq, blockExtraCoin] at hr0; simp only [hnotX, ↓reduceIte] at hr0
-      simp [mWordY, zCoinSum, zCoin, show 3 * inst'.m + 2 * y.1 ≠ 5 * inst'.m by omega,
-        show 3 * inst'.m + 2 * y.1 ≠ 5 * inst'.m + 1 by omega,
-        show 3 * inst'.m + 2 * y.1 + 1 ≠ 5 * inst'.m by omega] at hr0
+    · exact absurd (hwEq ▸ hr0) (hFail a)
+  have hZero : ∀ w0 : List ℕ, w0.head? ≠ some (5 * inst'.m) →
+      (if ∃ x < inst'.m, w0 = mWordX inst'.m x then 1 else 0) = 0 := fun w0 hne => by
+    split_ifs with h; { exact absurd h fun ⟨x, _, e⟩ => hne (by rw [e]; rfl) }; rfl
+  refine ⟨hSlot 0 (mWordW inst'.m) (Nat.zero_le _) (fun _ => rfl) (fun w r => by simpa using hreg.1 w r) fun w h => by
+      have := w.2; rw [blockExtraCoin, hZero _ (by simp [mWordW]; omega)] at h
+      simp [mWordW, zCoinSum, zCoin] at h,
+    hSlot (inst'.m * macroReps inst'.m) (mWordX inst'.m) (by omega) (fun _ => rfl)
+      (fun x r => by simpa [Nat.add_assoc] using hreg.2.1 x r) fun x h => by
+      rw [blockExtraCoin, show (if ∃ x' < inst'.m, mWordX inst'.m x.1 = mWordX inst'.m x' then 1 else 0) = 1 from by
+        split_ifs with h1; { rfl }; exact absurd ⟨x.1, x.2, rfl⟩ h1] at h
+      simp [mWordX, zCoinSum, zCoin] at h,
+    hSlot (2 * inst'.m * macroReps inst'.m) (mWordY inst'.m) (le_refl _) (fun _ => rfl)
+      (fun y r => by simpa [Nat.add_assoc] using hreg.2.2.1 y r) fun y h => by
+      have := y.2; rw [blockExtraCoin, hZero _ (by simp [mWordY])] at h
+      simp [mWordY, zCoinSum, zCoin] at h⟩
+private theorem mWordT_char_class {m : ℕ} {tr : Fin m × Fin m × Fin m} {a : ℕ}
+    (ha : a ∈ mWordT m tr) :
+    (a < 2 * m → a / 2 = tr.1.1) ∧
+    (2 * m ≤ a ∧ a < 3 * m → a = 2 * m + tr.2.1.1) ∧
+    (3 * m ≤ a ∧ a < 5 * m → (a - 3 * m) / 2 = tr.2.2.1) := by
+  have := tr.1.2; have := tr.2.1.2; have := tr.2.2.2
+  simp only [mWordT, List.mem_cons, List.not_mem_nil, or_false] at ha
+  rcases ha with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+    exact ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega⟩
+
+private theorem macro3DMBlocks_char_pair {inst' : ThreeDMInst} {i : Fin (macro3DMBlocks inst').length}
+    {a₁ a₂ : ℕ} (h1 : a₁ ∈ (macro3DMBlocks inst')[i.1]) (h2 : a₂ ∈ (macro3DMBlocks inst')[i.1]) :
+    ((a₁ < 2 * inst'.m ∧ a₂ < 2 * inst'.m) → a₁ / 2 = a₂ / 2) ∧
+    ((2 * inst'.m ≤ a₁ ∧ a₁ < 3 * inst'.m ∧ 2 * inst'.m ≤ a₂ ∧ a₂ < 3 * inst'.m) → a₁ = a₂) ∧
+    ((3 * inst'.m ≤ a₁ ∧ a₁ < 5 * inst'.m ∧ 3 * inst'.m ≤ a₂ ∧ a₂ < 5 * inst'.m) →
+      (a₁ - 3 * inst'.m) / 2 = (a₂ - 3 * inst'.m) / 2) := by
+  let blk := (macro3DMBlocks inst')[i.1]
+  have hmem : blk ∈ macro3DMBlocks inst' := List.getElem_mem i.2
+  simp only [macro3DMBlocks, List.mem_append, List.mem_flatMap, List.mem_finRange, true_and,
+    List.mem_replicate, List.mem_map] at hmem
+  change a₁ ∈ blk at h1; change a₂ ∈ blk at h2
+  rcases hmem with ((⟨w, _, hb⟩ | ⟨x, _, hb⟩) | ⟨y, _, hb⟩) | ⟨tr, _, hb⟩
+  · rw [hb] at h1 h2; simp [mWordW] at h1 h2; exact ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega⟩
+  · rw [hb] at h1 h2; simp [mWordX] at h1 h2; exact ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega⟩
+  · rw [hb] at h1 h2; simp [mWordY] at h1 h2; exact ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega⟩
+  · rw [← hb] at h1 h2
+    have c1 := mWordT_char_class h1; have c2 := mWordT_char_class h2
+    exact ⟨fun ⟨l1, l2⟩ => (c1.1 l1).trans (c2.1 l2).symm,
+      fun ⟨l1, l2, r1, r2⟩ => (c1.2.1 ⟨l1, l2⟩).trans (c2.2.1 ⟨r1, r2⟩).symm,
+      fun ⟨l1, l2, r1, r2⟩ => (c1.2.2 ⟨l1, l2⟩).trans (c2.2.2 ⟨r1, r2⟩).symm⟩
 
 /-- Core `IMDCP` matching extraction: if an element-pointer block decomposition `ws` of
 `macro3DMString inst'` has total `blockExtraCoin ≤ 2 * inst'.m` and contains literal copies of
@@ -1251,58 +1268,34 @@ theorem threeDMYes_of_macro3DM_block_lits (inst' : ThreeDMInst) {σ : ℕ → Li
       (mWordY inst'.m y.1).map Sum.inl <:+: ws[i.1]'(by omega)) :
     ThreeDMYes inst' := by
   classical
-  let iW : Fin inst'.m → Fin (macro3DMBlocks inst').length := fun w => Classical.choose (hLitW w)
-  let iX : Fin inst'.m → Fin (macro3DMBlocks inst').length := fun x => Classical.choose (hLitX x)
-  let iY : Fin inst'.m → Fin (macro3DMBlocks inst').length := fun y => Classical.choose (hLitY y)
+  let Idx := Fin (macro3DMBlocks inst').length
+  let iW : Fin inst'.m → Idx := fun w => Classical.choose (hLitW w)
+  let iX : Fin inst'.m → Idx := fun x => Classical.choose (hLitX x)
+  let iY : Fin inst'.m → Idx := fun y => Classical.choose (hLitY y)
   have hiW : ∀ w, (mWordW inst'.m w.1).map Sum.inl <:+: ws[(iW w).1]'(by omega) :=
     fun w => Classical.choose_spec (hLitW w)
   have hiX : ∀ x, (mWordX inst'.m x.1).map Sum.inl <:+: ws[(iX x).1]'(by omega) :=
     fun x => Classical.choose_spec (hLitX x)
   have hiY : ∀ y, (mWordY inst'.m y.1).map Sum.inl <:+: ws[(iY y).1]'(by omega) :=
     fun y => Classical.choose_spec (hLitY y)
-  have hMem_bs : ∀ (i : Fin (macro3DMBlocks inst').length) (a : ℕ),
-      Sum.inl a ∈ ws[i.1]'(by omega) → a ∈ (macro3DMBlocks inst')[i.1] := fun i a ha => by
-    rcases hwsDer i with ⟨_, hdi⟩; exact derivesIn_inl_mem hdi ha
-  have hBlockChar : ∀ {i : Fin (macro3DMBlocks inst').length} {a₁ a₂},
-      a₁ ∈ (macro3DMBlocks inst')[i.1] → a₂ ∈ (macro3DMBlocks inst')[i.1] →
-      ((a₁ < 2 * inst'.m ∧ a₂ < 2 * inst'.m) → a₁ / 2 = a₂ / 2) ∧
-      ((2 * inst'.m ≤ a₁ ∧ a₁ < 3 * inst'.m ∧ 2 * inst'.m ≤ a₂ ∧ a₂ < 3 * inst'.m) → a₁ = a₂) ∧
-      ((3 * inst'.m ≤ a₁ ∧ a₁ < 5 * inst'.m ∧ 3 * inst'.m ≤ a₂ ∧ a₂ < 5 * inst'.m) →
-        (a₁ - 3 * inst'.m) / 2 = (a₂ - 3 * inst'.m) / 2) := fun {i a₁ a₂} h1 h2 => by
-    let blk := (macro3DMBlocks inst')[i.1]
-    have hmem : blk ∈ macro3DMBlocks inst' := List.getElem_mem i.2
-    simp only [macro3DMBlocks, List.mem_append, List.mem_flatMap, List.mem_finRange, true_and,
-      List.mem_replicate, List.mem_map] at hmem
-    change a₁ ∈ blk at h1; change a₂ ∈ blk at h2
-    rcases hmem with ((⟨w, _, hb⟩ | ⟨x, _, hb⟩) | ⟨y, _, hb⟩) | ⟨tr, _, hb⟩
-    · rw [hb] at h1 h2; simp [mWordW] at h1 h2; exact ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega⟩
-    · rw [hb] at h1 h2; simp [mWordX] at h1 h2; exact ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega⟩
-    · rw [hb] at h1 h2; simp [mWordY] at h1 h2; exact ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega⟩
-    · have := tr.1.2; have := tr.2.1.2; have := tr.2.2.2; rw [← hb] at h1 h2
-      simp only [mWordT, List.mem_cons, List.not_mem_nil, or_false] at h1 h2
-      refine ⟨fun ⟨_, _⟩ => ?_, fun ⟨_, _, _, _⟩ => ?_, fun ⟨_, _, _, _⟩ => ?_⟩ <;>
-        (rcases h1 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
-          rcases h2 with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> omega)
+  have hMem_bs : ∀ (i : Idx) (a : ℕ), Sum.inl a ∈ ws[i.1]'(by omega) → a ∈ (macro3DMBlocks inst')[i.1] :=
+    fun i a ha => by rcases hwsDer i with ⟨_, hdi⟩; exact derivesIn_inl_mem hdi ha
   have hiW_inj : Function.Injective iW := fun w1 w2 hEq => Fin.ext (by
     have h1 := hMem_bs (iW w1) (2 * w1.1) ((hiW w1).subset (by simp [mWordW]))
     have h2 := hEq ▸ hMem_bs (iW w2) (2 * w2.1) ((hiW w2).subset (by simp [mWordW]))
-    have := (hBlockChar h1 h2).1 ⟨by omega, by omega⟩; omega)
+    have := (macro3DMBlocks_char_pair h1 h2).1 ⟨by omega, by omega⟩; omega)
   have hiX_inj : Function.Injective iX := fun x1 x2 hEq => Fin.ext (by
     have h1 := hMem_bs (iX x1) (2 * inst'.m + x1.1) ((hiX x1).subset (by simp [mWordX]))
     have h2 := hEq ▸ hMem_bs (iX x2) (2 * inst'.m + x2.1) ((hiX x2).subset (by simp [mWordX]))
-    have := (hBlockChar h1 h2).2.1 ⟨by omega, by omega, by omega, by omega⟩; omega)
+    have := (macro3DMBlocks_char_pair h1 h2).2.1 ⟨by omega, by omega, by omega, by omega⟩; omega)
   have hiY_inj : Function.Injective iY := fun y1 y2 hEq => Fin.ext (by
     have h1 := hMem_bs (iY y1) (3 * inst'.m + 2 * y1.1) ((hiY y1).subset (by simp [mWordY]))
     have h2 := hEq ▸ hMem_bs (iY y2) (3 * inst'.m + 2 * y2.1) ((hiY y2).subset (by simp [mWordY]))
-    have := (hBlockChar h1 h2).2.2 ⟨by omega, by omega, by omega, by omega⟩; omega)
-  let isMx : Fin (macro3DMBlocks inst').length → Prop :=
-    fun i => ∃ x < inst'.m, (macro3DMBlocks inst')[i.1] = mWordX inst'.m x
-  let hasZL : Fin (macro3DMBlocks inst').length → ℕ :=
-    fun i => if Sum.inl (5 * inst'.m) ∈ ws[i.1]'(by omega) ∧ ¬ isMx i then 1 else 0
-  let hasZR : Fin (macro3DMBlocks inst').length → ℕ :=
-    fun i => if Sum.inl (5 * inst'.m + 1) ∈ ws[i.1]'(by omega) ∧ ¬ isMx i then 1 else 0
-  let isLitMx : Fin (macro3DMBlocks inst').length → ℕ :=
-    fun i => if isMx i ∧ Sum.inl (5 * inst'.m) ∈ ws[i.1]'(by omega) then 1 else 0
+    have := (macro3DMBlocks_char_pair h1 h2).2.2 ⟨by omega, by omega, by omega, by omega⟩; omega)
+  let isMx : Idx → Prop := fun i => ∃ x < inst'.m, (macro3DMBlocks inst')[i.1] = mWordX inst'.m x
+  let hasZL : Idx → ℕ := fun i => if Sum.inl (5 * inst'.m) ∈ ws[i.1]'(by omega) ∧ ¬ isMx i then 1 else 0
+  let hasZR : Idx → ℕ := fun i => if Sum.inl (5 * inst'.m + 1) ∈ ws[i.1]'(by omega) ∧ ¬ isMx i then 1 else 0
+  let isLitMx : Idx → ℕ := fun i => if isMx i ∧ Sum.inl (5 * inst'.m) ∈ ws[i.1]'(by omega) then 1 else 0
   have hzCoin_one : ∀ (u : List MacroSymbol) (a : ℕ), (a = 5 * inst'.m ∨ a = 5 * inst'.m + 1) →
       Sum.inl a ∈ u → 1 ≤ zCoinSum inst'.m τ u := fun u a ha hmem => by
     rcases List.append_of_mem hmem with ⟨_, _, rfl⟩; rw [zCoinSum_append]; simp [zCoinSum, zCoin, ha]; omega
@@ -1317,7 +1310,7 @@ theorem threeDMYes_of_macro3DM_block_lits (inst' : ThreeDMInst) {σ : ℕ → Li
       · have := hzCoin_one u' (5 * inst'.m + 1) (Or.inr rfl) hR'; simp [zCoin] at *; omega
       · subst hEq; have := hzCoin_one u' (5 * inst'.m) (Or.inl rfl) hL'; simp [zCoin] at *; omega
       · have := ih hL' hR'; omega
-  have hpt_le : ∀ i : Fin (macro3DMBlocks inst').length,
+  have hpt_le : ∀ i : Idx,
       hasZL i + hasZR i + isLitMx i ≤
         blockExtraCoin inst'.m τ (macro3DMBlocks inst')[i.1] (ws[i.1]'(by omega)) := fun i => by
     dsimp only [hasZL, hasZR, isLitMx, blockExtraCoin]
@@ -1328,8 +1321,7 @@ theorem threeDMYes_of_macro3DM_block_lits (inst' : ThreeDMInst) {σ : ℕ → Li
       · rcases hmx' with ⟨x, hx, hX⟩; rcases hwsDer i with ⟨_, hdi⟩; rw [hX] at hdi
         rcases elem_len3_cases hτ rfl (hwsElem _ (List.getElem_mem _)) hdi with ⟨_, hwEq, _⟩ | hwEq
         · rw [hwEq] at hL; simp at hL
-        · rw [hwEq]; simp [mWordX, zCoinSum, zCoin, show 2 * inst'.m + x ≠ 5 * inst'.m by omega,
-            show 2 * inst'.m + x ≠ 5 * inst'.m + 1 by omega]
+        · rw [hwEq]; simp [mWordX, zCoinSum, zCoin]
       · omega
     · have hmx' : ¬ ∃ x < inst'.m, (macro3DMBlocks inst')[i.1] = mWordX inst'.m x := hmx
       simp only [hmx, hmx', not_false_eq_true, and_true, false_and, ↓reduceIte, Nat.add_zero, Nat.sub_zero]
@@ -1351,7 +1343,7 @@ theorem threeDMYes_of_macro3DM_block_lits (inst' : ThreeDMInst) {σ : ℕ → Li
       have h2y := hMem_bs (iY y) (3 * inst'.m + 2 * y.1) ((hiY y).subset (by simp [mWordY]))
       rw [hX] at h2y; simp [mWordX] at h2y; have := y.2; omega
     simp [hasZR, hR, hnot]
-  have hGeImg : ∀ (fn : Fin inst'.m → Fin (macro3DMBlocks inst').length) (g : Fin (macro3DMBlocks inst').length → ℕ),
+  have hGeImg : ∀ (fn : Fin inst'.m → Idx) (g : Idx → ℕ),
       Function.Injective fn → (∀ a, g (fn a) = 1) → inst'.m ≤ ∑ i, g i := fun fn g hinj h1 => by
     have hle := Finset.sum_le_univ_sum_of_nonneg (s := Finset.univ.image fn) (f := g) (fun _ => Nat.zero_le _)
     rwa [Finset.sum_congr (g := fun _ => 1) rfl
@@ -1364,13 +1356,13 @@ theorem threeDMYes_of_macro3DM_block_lits (inst' : ThreeDMInst) {σ : ℕ → Li
   have hZL_eq : ∑ i, hasZL i = inst'.m := by omega
   have hZR_eq : ∑ i, hasZR i = inst'.m := by omega
   have hMx_zero : ∑ i, isLitMx i = 0 := by omega
-  have hEqImg : ∀ (fn : Fin inst'.m → Fin (macro3DMBlocks inst').length) (g : Fin (macro3DMBlocks inst').length → ℕ),
-      Function.Injective fn → (∀ a, g (fn a) = 1) → (∀ i, g i = 0 ∨ g i = 1) → ∑ i, g i = inst'.m →
+  have hEqImg : ∀ (fn : Fin inst'.m → Idx) (g : Idx → ℕ), Function.Injective fn → (∀ a, g (fn a) = 1) →
+      (∀ i, g i = 0 ∨ g i = 1) → ∑ i, g i = inst'.m →
       Finset.univ.filter (fun i => g i = 1) = Finset.univ.image fn := fun fn g hinj h1 h01 hsum => by
     refine (Finset.eq_of_subset_of_card_le (fun i hi => by
       rcases Finset.mem_image.mp hi with ⟨a, _, rfl⟩; exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, h1 a⟩) ?_).symm
     rw [Finset.card_image_of_injective _ hinj, Finset.card_fin, Finset.card_filter]
-    have : ∑ i : Fin (macro3DMBlocks inst').length, (if g i = 1 then 1 else 0) = ∑ i, g i :=
+    have : ∑ i : Idx, (if g i = 1 then 1 else 0) = ∑ i, g i :=
       Finset.sum_congr rfl fun i _ => by rcases h01 i with h | h <;> simp [h]
     omega
   have hZL_filter := hEqImg iW hasZL hiW_inj hiW_hasZL (fun i => by dsimp [hasZL]; split_ifs <;> simp) hZL_eq
@@ -1399,11 +1391,11 @@ theorem threeDMYes_of_macro3DM_block_lits (inst' : ThreeDMInst) {σ : ℕ → Li
     · rw [hb] at h2x; simp [mWordW] at h2x; omega
     · exact absurd ⟨x0.1, x0.2, hb⟩ hnotMx
     · rw [hb] at h2x; simp [mWordY] at h2x; omega
-    · have := tr.1.2; have := tr.2.1.2; have := tr.2.2.2; rw [← hb] at h2w h2x h2y
-      simp only [mWordT, List.mem_cons, List.not_mem_nil, or_false] at h2w h2x h2y
-      have hwEq' : w.1 = tr.1.1 := by rcases h2w with h | h | h | h | h | h | h <;> omega
-      have hxEq' : x.1 = tr.2.1.1 := by rcases h2x with h | h | h | h | h | h | h <;> omega
-      have hyEq' : y.1 = tr.2.2.1 := by rcases h2y with h | h | h | h | h | h | h <;> omega
+    · have := triple_lt tr; rw [← hb] at h2w h2x h2y
+      have cW := mWordT_char_class h2w; have cX := mWordT_char_class h2x; have cY := mWordT_char_class h2y
+      have hwEq' : w.1 = tr.1.1 := by have := cW.1 (by omega); omega
+      have hxEq' : x.1 = tr.2.1.1 := by have := cX.2.1 ⟨by omega, by omega⟩; omega
+      have hyEq' : y.1 = tr.2.2.1 := by have := cY.2.2 ⟨by omega, by omega⟩; omega
       exact ⟨w, y, hwEq.symm, hyEq.symm,
         (show (w, x, y) = tr from Prod.ext (Fin.ext hwEq') (Prod.ext (Fin.ext hxEq') (Fin.ext hyEq'))) ▸ htr⟩
   let wOf : Fin inst'.m → Fin inst'.m := fun x => Classical.choose (hMatchX x)
@@ -1416,8 +1408,9 @@ theorem threeDMYes_of_macro3DM_block_lits (inst' : ThreeDMInst) {σ : ℕ → Li
     hiX_inj ((hSpec x1).2.1.trans ((congrArg iY hEq).trans (hSpec x2).2.1.symm))
   let f : Fin inst'.m → Fin inst'.m := fun w => Classical.choose (hwOf_bij.2 w)
   have hf_val : ∀ w, wOf (f w) = w := fun w => Classical.choose_spec (hwOf_bij.2 w)
-  exact ⟨f, fun w => yOf (f w), fin_bijective_of_injective fun w1 w2 hEq => by rw [← hf_val w1, ← hf_val w2, hEq],
-    hyOf_bij.comp (fin_bijective_of_injective fun w1 w2 hEq => by rw [← hf_val w1, ← hf_val w2, hEq]),
+  have hf_bij : Function.Bijective f := fin_bijective_of_injective fun w1 w2 hEq => by
+    rw [← hf_val w1, ← hf_val w2, hEq]
+  exact ⟨f, fun w => yOf (f w), hf_bij, hyOf_bij.comp hf_bij,
     fun w => by have h := (hSpec (f w)).2.2; rwa [hf_val w] at h⟩
 
 /-- Any word `v` of length `≥ 3` occurring twice disjointly inside `macro3DMString inst'` (for
@@ -1465,20 +1458,18 @@ private theorem literal_triple_in_D_of_used_ptr {sLen : ℕ} {D₁ : List MacroS
   have hσ₂ : ∀ q < sLen, σ₂ q <:+: D₁ := fun q hq => by dsimp only [σ₂]; split_ifs; exact hσ₁ q hq; exact hσ₁ p0 hp0lt
   have hagree : ∀ {v : List MacroSymbol} {tv : List ℕ} {kv : ℕ},
       (∀ r, Sum.inr r ∈ v → Sum.inr r ∈ D₁) → (DerivesIn σ₁ v tv kv ↔ DerivesIn σ₂ v tv kv) := fun hvD => by
-    constructor
-    · intro hd; induction hd with
-      | nil => exact .nil | inl _ ih => exact .inl (ih fun r hr => hvD r (List.mem_cons_of_mem _ hr))
-      | @inr q _ _ _ _ _ _ _ ihq ihu =>
-        have hqD : Sum.inr q ∈ D₁ := hvD q List.mem_cons_self
-        refine .inr (by simp only [σ₂, hqD, true_or, ↓reduceIte]; exact ihq fun r hr =>
-          (hσ₁ q (hPtrInD1 q hqD).1).subset hr) (ihu fun r hr => hvD r (List.mem_cons_of_mem _ hr))
-    · intro hd; induction hd with
-      | nil => exact .nil | inl _ ih => exact .inl (ih fun r hr => hvD r (List.mem_cons_of_mem _ hr))
-      | @inr q _ _ _ _ _ _ _ ihq ihu =>
-        have hqD : Sum.inr q ∈ D₁ := hvD q List.mem_cons_self
-        simp only [σ₂, hqD, true_or, ↓reduceIte] at ihq
-        exact .inr (ihq fun r hr => (hσ₁ q (hPtrInD1 q hqD).1).subset hr)
-          (ihu fun r hr => hvD r (List.mem_cons_of_mem _ hr))
+    have hsub : ∀ {sa sb : ℕ → List MacroSymbol}, (∀ q, Sum.inr q ∈ D₁ → sa q = σ₁ q ∧ sa q = sb q) →
+        ∀ {v tv kv}, (∀ r, Sum.inr r ∈ v → Sum.inr r ∈ D₁) → DerivesIn sa v tv kv → DerivesIn sb v tv kv :=
+      fun heq _ _ _ hv hd => by
+        induction hd with
+        | nil => exact .nil | inl _ ih => exact .inl (ih fun r hr => hv r (List.mem_cons_of_mem _ hr))
+        | @inr q _ _ _ _ _ _ _ ihq ihu =>
+          have hqD : Sum.inr q ∈ D₁ := hv q List.mem_cons_self
+          exact .inr ((heq q hqD).2 ▸ ihq fun r hr =>
+              (hσ₁ q (hPtrInD1 q hqD).1).subset ((heq q hqD).1 ▸ hr))
+            (ihu fun r hr => hv r (List.mem_cons_of_mem _ hr))
+    exact ⟨hsub (fun q hq => ⟨rfl, by simp [σ₂, hq]⟩) hvD,
+      hsub (fun q hq => by simp [σ₂, hq]) hvD⟩
   have hlen3_σ₂ : ∀ q < sLen, ∀ tq kq, DerivesIn σ₂ (σ₂ q) tq kq → 3 ≤ tq.length := fun q hq tq kq hdq => by
     dsimp only [σ₂] at hdq; split_ifs at hdq with hcond
     · rcases hcond with hqD | hqp
@@ -1490,24 +1481,46 @@ private theorem literal_triple_in_D_of_used_ptr {sLen : ℕ} {D₁ : List MacroS
     simp only [σ₂, or_true, ↓reduceIte]; exact (hagree (fun r hr => (hσ₁ p0 hp0lt).subset hr)).mp hdp0
   exact literal_triple_in_D hOverD1 hσ₂ hlen3_σ₂ hu3 ⟨p0, hp0lt, kp0, hdp0₂⟩
 
+private noncomputable def chooseDerivesTarget (σ : ℕ → List MacroSymbol) (p : ℕ) : List ℕ :=
+  letI := Classical.propDecidable
+  if h : ∃ tp kp, DerivesIn σ (σ p) tp kp then Classical.choose h else []
+
+private theorem chooseDerivesTarget_eq (σ : ℕ → List MacroSymbol) :
+    ∀ p tp kp, DerivesIn σ (σ p) tp kp → chooseDerivesTarget σ p = tp := fun p tp kp hdp => by
+  classical
+  have hh : ∃ tp kp, DerivesIn σ (σ p) tp kp := ⟨tp, kp, hdp⟩
+  simp only [chooseDerivesTarget, hh, ↓reduceDIte]
+  exact (derivesIn_unique (Classical.choose_spec (Classical.choose_spec hh)) hdp).1
+
+private theorem mem_flattenSmall_inr {τ : ℕ → List ℕ} {u : List MacroSymbol} {p : ℕ}
+    (hp : Sum.inr p ∈ flattenSmall τ 2 u) : Sum.inr p ∈ u := by
+  rcases List.mem_flatMap.mp hp with ⟨c0, hc0, hc'⟩
+  cases c0 with
+  | inl _ => simp at hc'
+  | inr q =>
+    dsimp only at hc'; split_ifs at hc'
+    · rcases List.mem_map.mp hc' with ⟨_, _, hEq⟩; cases hEq
+    · simp only [List.mem_singleton, Sum.inr.injEq] at hc'; subst hc'; exact hc0
+
+private theorem isElemWord_lt {m : ℕ} {u : List ℕ} (hEl : IsElemWord m u) :
+    ∀ a ∈ u, a < 5 * m + 2 := fun a ha => by
+  rcases hEl with ⟨w, _, rfl⟩ | ⟨x, _, rfl⟩ | ⟨y, _, rfl⟩ <;>
+    (simp [mWordW, mWordX, mWordY] at ha; rcases ha with rfl | rfl | rfl <;> omega)
+
 /-- Backward direction of `3DM → IMDCP`: any feasible `reduce3DMToIMDCP inst` forces
 `ThreeDMYes inst`. -/
 theorem reduce3DMToIMDCP_backward {inst : ThreeDMInst}
     (hFeas : InternalMacroDataCompressionFeasible (reduce3DMToIMDCP inst)) :
     ThreeDMYes inst := by
   by_cases hm0 : inst.m = 0
-  · exact ⟨id, id, Function.bijective_id, Function.bijective_id, fun w => absurd w.2 (by omega)⟩
+  · exact threeDMYes_of_m_eq_zero hm0
   · simp only [reduce3DMToIMDCP, hm0, ↓reduceIte, InternalMacroDataCompressionFeasible] at hFeas
     rcases hFeas with ⟨C, hOver, hcost, σ, hσ, hrt⟩
     rcases reflTransGen_replaceStep_iff_derivesIn.mp hrt with ⟨steps, hder⟩
-    let inst' := linearize3DM inst; have hlin : IsLinear3DM inst' := linearize3DM_linear inst; classical
-    let τ : ℕ → List ℕ := fun p => if h : ∃ tp kp, DerivesIn σ (σ p) tp kp then Classical.choose h else []
-    have hτ_orig : ∀ p tp kp, DerivesIn σ (σ p) tp kp → τ p = tp := fun p tp kp hdp => by
-      have hh : ∃ tp kp, DerivesIn σ (σ p) tp kp := ⟨tp, kp, hdp⟩
-      simp only [τ, hh, ↓reduceDIte]
-      exact (derivesIn_unique (Classical.choose_spec (Classical.choose_spec hh)) hdp).1
-    let C₁ := flattenSmall τ 2 C
-    let σ₁ : ℕ → List MacroSymbol := fun p => flattenSmall τ 2 (σ p)
+    let inst' := linearize3DM inst; have hlin : IsLinear3DM inst' := linearize3DM_linear inst
+    let τ := chooseDerivesTarget σ
+    have hτ_orig : ∀ p tp kp, DerivesIn σ (σ p) tp kp → τ p = tp := chooseDerivesTarget_eq σ
+    let C₁ := flattenSmall τ 2 C; let σ₁ : ℕ → List MacroSymbol := fun p => flattenSmall τ 2 (σ p)
     have hOver₁ : IsOver (macro3DMAlpha inst') (macro3DMString inst').length C₁ := fun c hc => by
       rcases List.mem_flatMap.mp hc with ⟨c0, hc0, hc'⟩; cases c0 with
       | inl a => simp only [List.mem_singleton] at hc'; subst hc'; exact hOver (Sum.inl a) hc0
@@ -1525,33 +1538,19 @@ theorem reduce3DMToIMDCP_backward {inst : ThreeDMInst}
     have hσ₁ : ∀ p < (macro3DMString inst').length, σ₁ p <:+: C₁ :=
       fun p hp => isInfix_flattenSmall τ 2 (hσ p hp)
     rcases derivesIn_flattenSmall 2 hτ_orig hder with ⟨steps₁, _, hder₁⟩
-    let τ₁ : ℕ → List ℕ := fun p =>
-      if h : ∃ tp kp, DerivesIn σ₁ (σ₁ p) tp kp then Classical.choose h else []
-    have hτ₁ : ∀ p tp kp, DerivesIn σ₁ (σ₁ p) tp kp → τ₁ p = tp := fun p tp kp hdp => by
-      have hh : ∃ tp kp, DerivesIn σ₁ (σ₁ p) tp kp := ⟨tp, kp, hdp⟩
-      simp only [τ₁, hh, ↓reduceDIte]
-      exact (derivesIn_unique (Classical.choose_spec (Classical.choose_spec hh)) hdp).1
-    have hElLt : ∀ {u : List ℕ}, IsElemWord inst'.m u → ∀ a ∈ u, a < 5 * inst'.m + 2 := fun {u} hEl a ha => by
-      rcases hEl with ⟨w, _, rfl⟩ | ⟨x, _, rfl⟩ | ⟨y, _, rfl⟩ <;>
-        (simp [mWordW, mWordX, mWordY] at ha; rcases ha with rfl | rfl | rfl <;> omega)
+    let τ₁ := chooseDerivesTarget σ₁
+    have hτ₁ : ∀ p tp kp, DerivesIn σ₁ (σ₁ p) tp kp → τ₁ p = tp := chooseDerivesTarget_eq σ₁
     have hptr_props : ∀ p, Sum.inr p ∈ C₁ →
         3 ≤ (τ₁ p).length ∧ (∀ a ∈ τ₁ p, a < 5 * inst'.m + 2) ∧ IsElemWord inst'.m (τ₁ p) := fun p hp => by
       have hplt := hOver₁ (Sum.inr p) hp; have hlen_τ := gt_of_mem_flattenSmall hp
-      have hp_orig : Sum.inr p ∈ C := by
-        rcases List.mem_flatMap.mp hp with ⟨c0, hc0, hc'⟩; cases c0 with
-        | inl _ => simp at hc'
-        | inr q =>
-          dsimp only at hc'; split_ifs at hc'
-          · rcases List.mem_map.mp hc' with ⟨_, _, hEq⟩; cases hEq
-          · simp only [List.mem_singleton, Sum.inr.injEq] at hc'; subst hc'; exact hc0
-      rcases derivesIn_ptr_mem hder hp_orig with ⟨tp0, kp0, _, hdp0, _⟩
+      rcases derivesIn_ptr_mem hder (mem_flattenSmall_inr hp) with ⟨tp0, kp0, _, hdp0, _⟩
       rcases derivesIn_flattenSmall 2 hτ_orig hdp0 with ⟨kp0', _, hdp0'⟩
       have hlen3 : 3 ≤ (τ₁ p).length := by
         rw [(hτ₁ p tp0 kp0' hdp0').trans (hτ_orig p tp0 kp0 hdp0).symm]; omega
       rcases imdcp_ptr_two_occ (hσ₁ p hplt) hp hder₁ with ⟨tp, kp, hdp₁, x, y, z, htwo⟩
       rw [← hτ₁ p tp kp hdp₁] at htwo
       have hEl := macro3DM_two_occ_isElem hlin hlen3 ⟨x, y, z, htwo⟩
-      exact ⟨hlen3, hElLt hEl, hEl⟩
+      exact ⟨hlen3, isElemWord_lt hEl, hEl⟩
     rcases derivesIn_joinWithSentinels_decomp hτ₁ (fun b hb => (macro3DMBlocks_props inst' b hb).1)
         (fun p hp => ⟨(hptr_props p hp).1, (hptr_props p hp).2.1⟩) hder₁ with ⟨ws, hwsLen, hC1Eq, hwsDer⟩
     have hwsElem : ∀ w ∈ ws, ∀ p, Sum.inr p ∈ w → IsElemWord inst'.m (τ₁ p) := fun w hw p hp => by
@@ -1561,7 +1560,8 @@ theorem reduce3DMToIMDCP_backward {inst : ThreeDMInst}
     have hCostEq := wordCost_macro3DM_elem_eq inst' hτ₁ hwsLen hwsDer hwsElem
     rw [← hC1Eq] at hCostEq
     have hExtraLe : ∑ i : Fin (macro3DMBlocks inst').length,
-        blockExtraCoin inst'.m τ₁ (macro3DMBlocks inst')[i.1] (ws[i.1]'(by omega)) ≤ 2 * inst'.m := by omega
+        blockExtraCoin inst'.m τ₁ (macro3DMBlocks inst')[i.1] (ws[i.1]'(by omega)) ≤ 2 * inst'.m :=
+      Nat.add_le_add_iff_left.mp (hCostEq.symm.le.trans hcost₁)
     have hExtraLt : ∑ i : Fin (macro3DMBlocks inst').length,
         blockExtraCoin inst'.m τ₁ (macro3DMBlocks inst')[i.1] (ws[i.1]'(by omega)) < macroReps inst'.m := by
       unfold macroReps; omega
@@ -1582,9 +1582,9 @@ theorem reduce3DMToIMDCP_backward {inst : ThreeDMInst}
         hult hinfC with ⟨j, hj⟩; exact ⟨⟨j.1, by omega⟩, hj⟩
     rcases pigeonhole_elem_ptrs_of_extra_lt inst' hτ₁ hwsLen hwsDer hwsElem hExtraLt with ⟨hPW, hPX, hPY⟩
     have hYes' : ThreeDMYes inst' := threeDMYes_of_macro3DM_block_lits inst' hτ₁ hwsLen hwsDer hwsElem hExtraLe
-      (fun w => hLitBlockOfPtr rfl (hElLt (Or.inl ⟨w.1, w.2, rfl⟩)) (hPW w))
-      (fun x => hLitBlockOfPtr rfl (hElLt (Or.inr (Or.inl ⟨x.1, x.2, rfl⟩))) (hPX x))
-      (fun y => hLitBlockOfPtr rfl (hElLt (Or.inr (Or.inr ⟨y.1, y.2, rfl⟩))) (hPY y))
+      (fun w => hLitBlockOfPtr rfl (isElemWord_lt (Or.inl ⟨w.1, w.2, rfl⟩)) (hPW w))
+      (fun x => hLitBlockOfPtr rfl (isElemWord_lt (Or.inr (Or.inl ⟨x.1, x.2, rfl⟩))) (hPX x))
+      (fun y => hLitBlockOfPtr rfl (isElemWord_lt (Or.inr (Or.inr ⟨y.1, y.2, rfl⟩))) (hPY y))
     exact (threeDMYes_linearize3DM_iff inst).mpr hYes'
 
 /-- **Exact `3DM ≤_p INTERNAL MACRO DATA COMPRESSION` ([SR23]) Equivalence:** -/
@@ -1689,9 +1689,9 @@ theorem mem_expandEvents_prop {σ : ℕ → List MacroSymbol} (P : ℕ → Bool)
     · rcases List.mem_cons.mp hq with rfl | hrest
       · exact ⟨hP, List.mem_cons_self⟩
       · rcases List.mem_append.mp hrest with h1 | h2
-        · rcases ihp h1 with ⟨hPq, hm⟩; exact ⟨hPq, List.mem_cons_of_mem _ (List.mem_append_left _ hm)⟩
-        · rcases ihu h2 with ⟨hPq, hm⟩; exact ⟨hPq, List.mem_cons_of_mem _ (List.mem_append_right _ hm)⟩
-    · rcases ihu hq with ⟨hPq, hm⟩; exact ⟨hPq, List.mem_cons_of_mem _ (List.mem_append_right _ hm)⟩
+        · rcases ihp h1 with ⟨hPq, hm⟩; exact ⟨hPq, by simp [hm]⟩
+        · rcases ihu h2 with ⟨hPq, hm⟩; exact ⟨hPq, by simp [hm]⟩
+    · rcases ihu hq with ⟨hPq, hm⟩; exact ⟨hPq, by simp [hm]⟩
 
 /-- `partialExpand` derives the exact same target string `t`. -/
 theorem derivesIn_partialExpand {σ : ℕ → List MacroSymbol} (P : ℕ → Bool)
@@ -1719,11 +1719,11 @@ theorem ptr_of_mem_partialExpand {σ : ℕ → List MacroSymbol} (P : ℕ → Bo
     intro hq; rcases partialExpand_inr_eq P hp hu with ⟨huEq, _, hpEq⟩; rw [hpEq] at hq; rw [huEq]
     split_ifs at hq with hP
     · rcases List.mem_append.mp hq with h1 | h2
-      · rcases ihp h1 with ⟨hf, hm⟩; exact ⟨hf, List.mem_cons_of_mem _ (List.mem_append_left _ hm)⟩
-      · rcases ihu h2 with ⟨hf, hm⟩; exact ⟨hf, List.mem_cons_of_mem _ (List.mem_append_right _ hm)⟩
+      · rcases ihp h1 with ⟨hf, hm⟩; exact ⟨hf, by simp [hm]⟩
+      · rcases ihu h2 with ⟨hf, hm⟩; exact ⟨hf, by simp [hm]⟩
     · rcases List.mem_cons.mp hq with h0 | h2
       · cases h0; exact ⟨Bool.eq_false_iff.mpr hP, List.mem_cons_self⟩
-      · rcases ihu h2 with ⟨hf, hm⟩; exact ⟨hf, List.mem_cons_of_mem _ (List.mem_append_right _ hm)⟩
+      · rcases ihu h2 with ⟨hf, hm⟩; exact ⟨hf, by simp [hm]⟩
 
 /-- Exact cost-telescoping identity for `partialExpand` at pointer cost `h = 2`. -/
 theorem wordCost_partialExpand_add {σ : ℕ → List MacroSymbol} (P : ℕ → Bool)
@@ -1828,7 +1828,7 @@ theorem exists_top_ptr_step_ge {σ : ℕ → List MacroSymbol} {q : ℕ} {tq : L
     · rcases List.mem_append.mp hrest with h1 | h2
       · rcases usedPtrs_spec hp h1 with ⟨_, _, _, hdq', _⟩; rcases derivesIn_unique hdq hdq' with ⟨_, _⟩
         exact ⟨p, List.mem_cons_self, tp, kp, hp, by omega⟩
-      · rcases ihu h2 with ⟨r, hr, tr, kr, hdr, hle⟩; exact ⟨r, List.mem_cons_of_mem _ hr, tr, kr, hdr, hle⟩
+      · rcases ihu h2 with ⟨r, hr, tr, kr, hdr, hle⟩; exact ⟨r, by simp [hr], tr, kr, hdr, hle⟩
 
 /-- **Shared-Infix Two-Occurrence Lemma (`two_occ_of_two_distinct_usedPtrs`):**
 If two distinct pointers `p₁ ≠ p₂` both appear in `usedPtrs σ k u` and share a common dictionary
@@ -1915,63 +1915,72 @@ noncomputable def wordExtra2Aux (m : ℕ) : Bool → List MacroSymbol → ℕ
   | _, [] => 0
   | seen, c :: rest => symExtra2 m seen c rest.head? + wordExtra2Aux m (nextNonX m seen c) rest
 
+private theorem symExtra2_mono (m : ℕ) (c : MacroSymbol) (next : Option MacroSymbol) :
+    symExtra2 m false c next ≤ symExtra2 m true c next := by
+  cases c with
+  | inr _ => exact le_refl _
+  | inl a =>
+    dsimp only [symExtra2]
+    by_cases h1 : a = 5 * m
+    · simp only [h1, ↓reduceIte]; decide
+    · by_cases h2 : a = 5 * m + 1 <;> simp only [h1, h2, ↓reduceIte]
+      · simp only [Bool.false_eq_true, false_or, true_or]; split_ifs <;> omega
+      · exact le_refl _
+
 /-- Monotonicity of `wordExtra2Aux` in the initial `seen` flag (`false ≤ seen`). -/
-theorem wordExtra2Aux_mono (m : ℕ) :
-    ∀ (seen : Bool) (u : List MacroSymbol), wordExtra2Aux m false u ≤ wordExtra2Aux m seen u
-  | false, _ => le_refl _
-  | true, [] => le_refl _
-  | true, c :: rest => by
-      have hs : symExtra2 m false c rest.head? ≤ symExtra2 m true c rest.head? := by
-        cases c with
-        | inr _ => exact le_refl _
-        | inl a =>
-          dsimp only [symExtra2]
-          by_cases h1 : a = 5 * m
-          · simp only [h1, ↓reduceIte]; decide
-          · by_cases h2 : a = 5 * m + 1 <;> simp only [h1, h2, ↓reduceIte]
-            · simp only [Bool.false_eq_true, false_or, true_or]; split_ifs <;> omega
-            · exact le_refl _
+theorem wordExtra2Aux_mono (m : ℕ) (seen : Bool) (u : List MacroSymbol) :
+    wordExtra2Aux m false u ≤ wordExtra2Aux m seen u := by
+  induction u generalizing seen with
+  | nil => exact le_refl _
+  | cons c rest ih =>
+    cases seen with
+    | false => exact le_refl _
+    | true =>
+      simp only [wordExtra2Aux]
+      have hs := symExtra2_mono m c rest.head?
       have hnext : nextNonX m false c = true → nextNonX m true c = true := by
         cases c with | inr _ => simp [nextNonX] | inl _ => simp only [nextNonX]; split_ifs <;> simp
       have ht : wordExtra2Aux m (nextNonX m false c) rest ≤ wordExtra2Aux m (nextNonX m true c) rest := by
         cases h : nextNonX m false c
-        · exact wordExtra2Aux_mono m _ rest
+        · exact ih _
         · rw [hnext h]
-      simp only [wordExtra2Aux]; omega
+      omega
+
+private theorem symExtra2_none_le (m : ℕ) (seen : Bool) (c : MacroSymbol) (next : Option MacroSymbol) :
+    symExtra2 m seen c none ≤ symExtra2 m seen c next := by
+  cases c with
+  | inr _ => exact le_refl _
+  | inl a =>
+    dsimp only [symExtra2]
+    by_cases h1 : a = 5 * m
+    · simp only [h1, ↓reduceIte]; exact le_refl _
+    · by_cases h2 : a = 5 * m + 1 <;> simp only [h1, h2, ↓reduceIte]
+      · cases seen <;> simp; split_ifs <;> omega
+      · exact le_refl _
 
 /-- Superadditivity of `wordExtra2Aux` under list concatenation. -/
-theorem wordExtra2Aux_append_ge (m : ℕ) :
-    ∀ (seen : Bool) (u v : List MacroSymbol),
-      wordExtra2Aux m seen u + wordExtra2Aux m false v ≤ wordExtra2Aux m seen (u ++ v)
-  | seen, [], v => by simp only [wordExtra2Aux, List.nil_append, Nat.zero_add]; exact wordExtra2Aux_mono m seen v
-  | seen, [c], v => by
+theorem wordExtra2Aux_append_ge (m : ℕ) (seen : Bool) (u v : List MacroSymbol) :
+    wordExtra2Aux m seen u + wordExtra2Aux m false v ≤ wordExtra2Aux m seen (u ++ v) := by
+  induction u generalizing seen with
+  | nil => simp only [wordExtra2Aux, List.nil_append, Nat.zero_add]; exact wordExtra2Aux_mono m seen v
+  | cons c u' ih =>
+    cases u' with
+    | nil =>
       simp only [List.singleton_append, wordExtra2Aux, List.head?_nil, Nat.add_zero]
-      have hs : symExtra2 m seen c none ≤ symExtra2 m seen c v.head? := by
-        cases c with
-        | inr _ => exact le_refl _
-        | inl a =>
-          dsimp only [symExtra2]
-          by_cases h1 : a = 5 * m; · simp only [h1, ↓reduceIte]; exact le_refl _
-          · by_cases h2 : a = 5 * m + 1 <;> simp only [h1, h2, ↓reduceIte]
-            · by_cases hseen : seen = true <;> simp [hseen]; split_ifs <;> omega
-            · exact le_refl _
-      have := wordExtra2Aux_mono m (nextNonX m seen c) v; omega
-  | seen, c₁ :: c₂ :: u', v => by
-      change symExtra2 m seen c₁ (some c₂) + wordExtra2Aux m (nextNonX m seen c₁) (c₂ :: u') +
-        wordExtra2Aux m false v ≤ symExtra2 m seen c₁ (some c₂) +
-          wordExtra2Aux m (nextNonX m seen c₁) ((c₂ :: u') ++ v)
-      have ih := wordExtra2Aux_append_ge m (nextNonX m seen c₁) (c₂ :: u') v; omega
+      have hs := symExtra2_none_le m seen c v.head?
+      have hm := wordExtra2Aux_mono m (nextNonX m seen c) v; omega
+    | cons c2 u'' =>
+      have ih' := ih (nextNonX m seen c)
+      change symExtra2 m seen c (some c2) + wordExtra2Aux m (nextNonX m seen c) (c2 :: u'') +
+        wordExtra2Aux m false v ≤ symExtra2 m seen c (some c2) +
+          wordExtra2Aux m (nextNonX m seen c) ((c2 :: u'') ++ v)
+      omega
 
 /-- Exact head preservation of `partialExpand` on leading literals. -/
 theorem partialExpand_head_inl {σ : ℕ → List MacroSymbol} (P : ℕ → Bool) {a : ℕ}
     {u : List MacroSymbol} {k : ℕ} (hh : u.head? = some (Sum.inl a)) :
     (partialExpand σ P k u).head? = some (Sum.inl a) := by
-  cases u with
-  | nil => cases hh
-  | cons c u' =>
-    cases c with
-    | inl b => simp only [List.head?_cons, Option.some.injEq, Sum.inl.injEq] at hh; subst hh; simp [partialExpand]
-    | inr _ => simp at hh
+  rcases u with _ | ⟨b | _, _⟩ <;> simp at hh; subst hh; simp [partialExpand]
 
 /-- Superadditivity of `wordExtra2Aux` across `partialExpand` and all expanded `σ p` slices. -/
 theorem wordExtra2Aux_partialExpand (m : ℕ) {σ : ℕ → List MacroSymbol} (P : ℕ → Bool)
@@ -2229,19 +2238,29 @@ private theorem subslice_isInfix_of_le (D₁ : List MacroSymbol) {l1 r1 l2 r2 : 
           have : (List.take (r2 - l2) (List.drop l2 D₁)).length = r2 - l2 := hL2; omega
   · rw [show r2 - l2 = 0 by omega]; simp [subslice]
 
-/-- Every index in `emdcpUnion l r` lies in `Finset.range D₁.length`. -/
+private abbrev ovSlice {K : ℕ} (D₁ : List MacroSymbol) (l r : Fin K → ℕ) (j : Fin (K - 1)) : List MacroSymbol :=
+  subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)
+
+private noncomputable abbrev emdcpScore {K : ℕ} (m : ℕ) (D₁ : List MacroSymbol) (l r : Fin K → ℕ) (i : ℕ) : ℕ :=
+  emdcpUScore m D₁ l r i + emdcpGapBonus D₁ l r i
+
+private structure EmdcpIntv {K : ℕ} (m : ℕ) (D₁ : List MacroSymbol) (l r : Fin K → ℕ) : Prop where
+  hl : ∀ a b : Fin K, a.1 < b.1 → l a < l b
+  hr : ∀ a b : Fin K, a.1 < b.1 → r a < r b
+  hlr : ∀ a : Fin K, l a ≤ r a ∧ r a ≤ D₁.length
+  hOv : ∀ j : Fin (K - 1), wordCost 2 (ovSlice D₁ l r j) ≤ 3 ∧
+    (wordCost 2 (ovSlice D₁ l r j) = 3 → ∃ v, IsElemWord m v ∧ ovSlice D₁ l r j = v.map Sum.inl)
+
 private theorem emdcp_union_subset_range {K : ℕ} {D₁ : List MacroSymbol} {l r : Fin K → ℕ}
     (hlr : ∀ a : Fin K, l a ≤ r a ∧ r a ≤ D₁.length) : emdcpUnion l r ⊆ Finset.range D₁.length := fun i hi => by
   rcases Finset.mem_biUnion.mp hi with ⟨a, _, ha⟩
   exact Finset.mem_range.mpr (lt_of_lt_of_le (mem_finInterval.mp ha).2 (hlr a).2)
 
-/-- Uncovered dictionary positions carry `emdcpUScore ≥ 2`. -/
 private theorem emdcp_uScore_ge_two_of_not_mem {K m : ℕ} {D₁ : List MacroSymbol} {l r : Fin K → ℕ}
     {i : ℕ} (hnot : i ∉ emdcpUnion l r) : 2 ≤ emdcpUScore m D₁ l r i := by
   simp only [emdcpUScore]; split_ifs
   cases D₁[i]?.getD (Sum.inr 0) <;> simp [symCost]
 
-/-- Indices strictly before `l ⟨0, _⟩` do not lie in `emdcpUnion l r`. -/
 private theorem emdcp_not_mem_union_lt_l0 {K : ℕ} {l r : Fin K → ℕ}
     (hl : ∀ a b : Fin K, a.1 < b.1 → l a < l b) {a : Fin K} (ha0 : a.1 = 0) {i : ℕ} (hlt : i < l a) :
     i ∉ emdcpUnion l r := fun hm => by
@@ -2250,35 +2269,23 @@ private theorem emdcp_not_mem_union_lt_l0 {K : ℕ} {l r : Fin K → ℕ}
     else le_of_lt (hl a b (by omega))
   omega
 
-/-- Length-`3` overlap characterization from `hOv`: yields `r j = l (j+1) + 3` and element characters. -/
 private theorem emdcp_ov3_spec {K m : ℕ} {D₁ : List MacroSymbol} {l r : Fin K → ℕ}
-    (hlr : ∀ a : Fin K, l a ≤ r a ∧ r a ≤ D₁.length)
-    (hOv : ∀ j : Fin (K - 1),
-      let O := subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)
-      wordCost 2 O ≤ 3 ∧ (wordCost 2 O = 3 → ∃ v, IsElemWord m v ∧ O = v.map Sum.inl))
-    {j : Fin (K - 1)}
-    (h3 : wordCost 2 (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) = 3) :
-    r ⟨j.1, by omega⟩ = l ⟨j.1 + 1, by omega⟩ + 3 ∧
-      ∃ v, IsElemWord m v ∧ ∃ hv3 : v.length = 3,
-        ∀ t (ht : t < 3), D₁[l ⟨j.1 + 1, by omega⟩ + t]? = some (Sum.inl (v[t]'(by omega))) := by
-  rcases (hOv j).2 h3 with ⟨v, hv, hOeq⟩
+    (hi : EmdcpIntv m D₁ l r) {j : Fin (K - 1)} (h3 : wordCost 2 (ovSlice D₁ l r j) = 3) :
+    r ⟨j.1, by omega⟩ = l ⟨j.1 + 1, by omega⟩ + 3 ∧ ∃ v, IsElemWord m v ∧ ∃ hv3 : v.length = 3,
+      ∀ t (ht : t < 3), D₁[l ⟨j.1 + 1, by omega⟩ + t]? = some (Sum.inl (v[t]'(by omega))) := by
+  rcases (hi.hOv j).2 h3 with ⟨v, hv, hOeq⟩
   have hv3 : v.length = 3 := by rcases hv with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;> rfl
   have hlen := congrArg List.length hOeq
-  simp only [subslice, List.length_take, List.length_drop, List.length_map, hv3] at hlen
-  have hrl := (hlr ⟨j.1, by omega⟩).2; have hrEq : r ⟨j.1, by omega⟩ = l ⟨j.1 + 1, by omega⟩ + 3 := by omega
+  simp only [ovSlice, subslice, List.length_take, List.length_drop, List.length_map, hv3] at hlen
+  have hrl := (hi.hlr ⟨j.1, by omega⟩).2; have hrEq : r ⟨j.1, by omega⟩ = l ⟨j.1 + 1, by omega⟩ + 3 := by omega
   refine ⟨hrEq, v, hv, hv3, fun t ht => ?_⟩
   have hget := congrArg (fun L => L[t]?) hOeq
-  simp only [subslice, List.getElem?_take_of_lt (show t < r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩ by omega),
+  simp only [ovSlice, subslice, List.getElem?_take_of_lt (show t < r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩ by omega),
     List.getElem?_drop, List.getElem?_map, List.getElem?_eq_getElem (by omega : t < v.length), Option.map_some] at hget
   exact hget
 
-/-- If the previous interval ends at `≤ i`, `ovDeduct` for interval `a` vanishes at `i`. -/
 private theorem emdcp_ovDeduct_eq_zero_of_prev_le {K m : ℕ} {D₁ : List MacroSymbol} {l r : Fin K → ℕ}
-    (hlr : ∀ a : Fin K, l a ≤ r a ∧ r a ≤ D₁.length)
-    (hOv : ∀ j : Fin (K - 1),
-      let O := subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)
-      wordCost 2 O ≤ 3 ∧ (wordCost 2 O = 3 → ∃ v, IsElemWord m v ∧ O = v.map Sum.inl))
-    {a : Fin K} {i : ℕ} (hprev : ∀ h : 0 < a.1, r ⟨a.1 - 1, by omega⟩ ≤ i) :
+    (hi : EmdcpIntv m D₁ l r) {a : Fin K} {i : ℕ} (hprev : ∀ h : 0 < a.1, r ⟨a.1 - 1, by omega⟩ ≤ i) :
     ovDeduct m D₁ l r a i = 0 := by
   unfold ovDeduct
   by_cases hpos : 0 < a.1
@@ -2287,22 +2294,14 @@ private theorem emdcp_ovDeduct_eq_zero_of_prev_le {K m : ℕ} {D₁ : List Macro
     · simp only [h3, ↓reduceIte]
       let j0 : Fin (K - 1) := ⟨a.1 - 1, by omega⟩
       have haEq : (⟨j0.1 + 1, by omega⟩ : Fin K) = a := Fin.ext (by dsimp only [j0]; omega)
-      have h3' : wordCost 2 (subslice D₁ (l ⟨j0.1 + 1, by omega⟩)
-          (r ⟨j0.1, by omega⟩ - l ⟨j0.1 + 1, by omega⟩)) = 3 := by simpa only [haEq] using h3
-      have hrj0 := (emdcp_ov3_spec hlr hOv h3').1; simp only [haEq] at hrj0
-      have hrj0' : r ⟨a.1 - 1, by omega⟩ = l a + 3 := hrj0
-      have := hprev hpos; split_ifs <;> omega
+      have h3' : wordCost 2 (ovSlice D₁ l r j0) = 3 := by simpa only [ovSlice, haEq] using h3
+      have hrj0 := (emdcp_ov3_spec hi h3').1; simp only [haEq] at hrj0
+      have hrj0' : r ⟨a.1 - 1, by omega⟩ = l a + 3 := hrj0; have := hprev hpos; split_ifs <;> omega
     · simp only [h3, ↓reduceIte]
   · simp only [hpos, ↓reduceDIte]
 
-/-- Minimal covering interval `a0` for `i ∈ emdcpUnion l r`, automatically satisfying `ovDeduct = 0`. -/
 private theorem emdcp_first_cover {K m : ℕ} {D₁ : List MacroSymbol} {l r : Fin K → ℕ}
-    (hl : ∀ a b : Fin K, a.1 < b.1 → l a < l b)
-    (hlr : ∀ a : Fin K, l a ≤ r a ∧ r a ≤ D₁.length)
-    (hOv : ∀ j : Fin (K - 1),
-      let O := subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)
-      wordCost 2 O ≤ 3 ∧ (wordCost 2 O = 3 → ∃ v, IsElemWord m v ∧ O = v.map Sum.inl))
-    {i : ℕ} (hiU : i ∈ emdcpUnion l r) :
+    (hi : EmdcpIntv m D₁ l r) {i : ℕ} (hiU : i ∈ emdcpUnion l r) :
     ∃ a0 : Fin K, l a0 ≤ i ∧ i < r a0 ∧
       (∀ b : Fin K, b.1 < a0.1 → ¬ (l b ≤ i ∧ i < r b)) ∧ ovDeduct m D₁ l r a0 i = 0 := by
   classical
@@ -2312,22 +2311,18 @@ private theorem emdcp_first_cover {K m : ℕ} {D₁ : List MacroSymbol} {l r : F
   rcases Nat.find_spec hex with ⟨hn0, hlo, hhi⟩
   let a0 : Fin K := ⟨n0, hn0⟩
   have hmin : ∀ b : Fin K, b.1 < a0.1 → ¬ (l b ≤ i ∧ i < r b) := fun b hb h => Nat.find_min hex hb ⟨b.2, h⟩
-  refine ⟨a0, hlo, hhi, hmin, emdcp_ovDeduct_eq_zero_of_prev_le hlr hOv fun hpos => ?_⟩
+  refine ⟨a0, hlo, hhi, hmin, emdcp_ovDeduct_eq_zero_of_prev_le hi fun hpos => ?_⟩
   have hpos0 : 0 < n0 := hpos
-  have hpl := hl ⟨a0.1 - 1, by omega⟩ a0 (by dsimp only [a0]; omega)
+  have hpl := hi.hl ⟨a0.1 - 1, by omega⟩ a0 (by dsimp only [a0]; omega)
   have hni := hmin ⟨a0.1 - 1, by omega⟩ (by dsimp only [a0]; omega)
   change l a0 ≤ i at hlo; omega
 
-/-- Any `5*m` or `5*m + 1` position in `D₁` contributes `≥ 1` to `emdcpUScore`. -/
 private theorem emdcp_uScore_pos_of_Z {K m : ℕ} {D₁ : List MacroSymbol} {l r : Fin K → ℕ}
-    (hl : ∀ a b : Fin K, a.1 < b.1 → l a < l b) (hlr : ∀ a : Fin K, l a ≤ r a ∧ r a ≤ D₁.length)
-    (hOv : ∀ j : Fin (K - 1),
-      let O := subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)
-      wordCost 2 O ≤ 3 ∧ (wordCost 2 O = 3 → ∃ v, IsElemWord m v ∧ O = v.map Sum.inl))
-    {i : ℕ} (hch : D₁[i]? = some (Sum.inl (5 * m)) ∨ D₁[i]? = some (Sum.inl (5 * m + 1))) :
+    (hi : EmdcpIntv m D₁ l r) {i : ℕ}
+    (hch : D₁[i]? = some (Sum.inl (5 * m)) ∨ D₁[i]? = some (Sum.inl (5 * m + 1))) :
     1 ≤ emdcpUScore m D₁ l r i := by
   by_cases hiU : i ∈ emdcpUnion l r
-  · rcases emdcp_first_cover hl hlr hOv hiU with ⟨a0, hlo, hhi, _, hded0⟩
+  · rcases emdcp_first_cover hi hiU with ⟨a0, hlo, hhi, _, hded0⟩
     have hloc1 : 1 ≤ localExtra2 m D₁ (l a0) (r a0) i := by
       simp only [localExtra2, hlo, hhi, and_self, ↓reduceIte]
       rcases hch with h | h <;> simp [h, symExtra2] <;> split_ifs <;> omega
@@ -2335,51 +2330,53 @@ private theorem emdcp_uScore_pos_of_Z {K m : ℕ} {D₁ : List MacroSymbol} {l r
     have := Finset.single_le_sum (f := fun b : Fin K => localExtra2 m D₁ (l b) (r b) i - ovDeduct m D₁ l r b i)
       (fun _ _ => Nat.zero_le _) (Finset.mem_univ a0); omega
   · have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) hiU; omega
-
-/-- Single-term lower bound for `emdcpGapBonus` at `l (j + 1)` when `wordCost 2 O_j ≤ 1`. -/
+private theorem emdcp_pair_le_uScore {K m : ℕ} {D₁ : List MacroSymbol} {l r : Fin K → ℕ}
+    {p : ℕ} {b1 b2 : Fin K} (hpU : p ∈ emdcpUnion l r) (hne : b1 ≠ b2) :
+    (localExtra2 m D₁ (l b1) (r b1) p - ovDeduct m D₁ l r b1 p) +
+      (localExtra2 m D₁ (l b2) (r b2) p - ovDeduct m D₁ l r b2 p) ≤ emdcpUScore m D₁ l r p := by
+  simp only [emdcpUScore, hpU, not_true_eq_false, ↓reduceIte]
+  rw [Finset.sum_pair (f := fun b => localExtra2 m D₁ (l b) (r b) p - ovDeduct m D₁ l r b p) hne |>.symm]
+  exact Finset.sum_le_sum_of_subset (Finset.subset_univ _)
 private theorem emdcp_gapBonus_ge {K : ℕ} {D₁ : List MacroSymbol} {l r : Fin K → ℕ} (j : Fin (K - 1))
-    (hw : wordCost 2 (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) ≤ 1) :
-    4 - 2 * wordCost 2 (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) ≤
-      emdcpGapBonus D₁ l r (l ⟨j.1 + 1, by omega⟩) := by
+    (hw : wordCost 2 (ovSlice D₁ l r j) ≤ 1) :
+    4 - 2 * wordCost 2 (ovSlice D₁ l r j) ≤ emdcpGapBonus D₁ l r (l ⟨j.1 + 1, by omega⟩) := by
   unfold emdcpGapBonus
-  have h1 := Finset.single_le_sum
-    (f := fun j' : Fin (K - 1) =>
-      if l ⟨j'.1 + 1, by omega⟩ = l ⟨j.1 + 1, by omega⟩ ∧
-        wordCost 2 (subslice D₁ (l ⟨j'.1 + 1, by omega⟩) (r ⟨j'.1, by omega⟩ - l ⟨j'.1 + 1, by omega⟩)) ≤ 1
-      then 4 - 2 * wordCost 2 (subslice D₁ (l ⟨j'.1 + 1, by omega⟩) (r ⟨j'.1, by omega⟩ - l ⟨j'.1 + 1, by omega⟩))
-      else 0)
+  have h1 := Finset.single_le_sum (f := fun j' : Fin (K - 1) =>
+      if l ⟨j'.1 + 1, by omega⟩ = l ⟨j.1 + 1, by omega⟩ ∧ wordCost 2 (ovSlice D₁ l r j') ≤ 1
+      then 4 - 2 * wordCost 2 (ovSlice D₁ l r j') else 0)
     (fun _ _ => Nat.zero_le _) (Finset.mem_univ j)
-  simpa [hw] using h1
+  simpa [ovSlice, hw] using h1
 
-/-- If `r a = p` and `p ∈ emdcpUnion l r`, the very next interval `a + 1` covers `p`. -/
+private theorem emdcp_gapBonus_zero_ov {K : ℕ} {D₁ : List MacroSymbol} {l r : Fin K → ℕ}
+    (b : Fin K) (hb0 : 0 < b.1) (hle : r ⟨b.1 - 1, by omega⟩ ≤ l b) : 4 ≤ emdcpGapBonus D₁ l r (l b) := by
+  let j : Fin (K - 1) := ⟨b.1 - 1, by omega⟩
+  have hbEq : (⟨j.1 + 1, by omega⟩ : Fin K) = b := Fin.ext (by dsimp only [j]; omega)
+  have hw0 : wordCost 2 (ovSlice D₁ l r j) = 0 := by
+    simp [ovSlice, hbEq, show r ⟨j.1, by omega⟩ - l b = 0 by dsimp only [j]; omega, subslice, wordCost]
+  have hgb := emdcp_gapBonus_ge (D₁ := D₁) (l := l) (r := r) j (hw0 ▸ Nat.zero_le 1)
+  rwa [hw0, hbEq] at hgb
+
 private theorem emdcp_next_cover {K m : ℕ} {D₁ : List MacroSymbol} {l r : Fin K → ℕ}
-    (hl : ∀ a b : Fin K, a.1 < b.1 → l a < l b) (hr : ∀ a b : Fin K, a.1 < b.1 → r a < r b)
-    (hlr : ∀ a : Fin K, l a ≤ r a ∧ r a ≤ D₁.length)
-    (hOv : ∀ j : Fin (K - 1),
-      let O := subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)
-      wordCost 2 O ≤ 3 ∧ (wordCost 2 O = 3 → ∃ v, IsElemWord m v ∧ O = v.map Sum.inl))
-    {a : Fin K} {p : ℕ} (hra : r a = p) (hpU : p ∈ emdcpUnion l r) :
+    (hi : EmdcpIntv m D₁ l r) {a : Fin K} {p : ℕ} (hra : r a = p) (hpU : p ∈ emdcpUnion l r) :
     ∃ h : a.1 + 1 < K, l ⟨a.1 + 1, h⟩ ≤ p ∧ p < r ⟨a.1 + 1, h⟩ := by
-  rcases emdcp_first_cover hl hlr hOv hpU with ⟨b, hlb, hrb, hmin, _⟩
+  rcases emdcp_first_cover hi hpU with ⟨b, hlb, hrb, hmin, _⟩
   have hab : a.1 < b.1 := by
     by_contra hle; by_cases heq : b.1 = a.1
     · have : b = a := Fin.ext heq; subst this; omega
-    · have := hr b a (by omega); omega
+    · have := hi.hr b a (by omega); omega
   have hba1 : b.1 = a.1 + 1 := by
     by_contra hne; have ha1b : a.1 + 1 < b.1 := by omega
-    have := hr a ⟨a.1 + 1, by omega⟩ (by simp); have := hl ⟨a.1 + 1, by omega⟩ b ha1b
+    have := hi.hr a ⟨a.1 + 1, by omega⟩ (by simp); have := hi.hl ⟨a.1 + 1, by omega⟩ b ha1b
     exact hmin ⟨a.1 + 1, by omega⟩ ha1b ⟨by omega, by omega⟩
   have hEq : (⟨a.1 + 1, by omega⟩ : Fin K) = b := Fin.ext hba1.symm
   exact ⟨by omega, hEq ▸ hlb, hEq ▸ hrb⟩
 
-/-- Short subslice `wordCost 2` evaluators for literal lengths `1` and `2`. -/
 private theorem wordCost_subslice_lit1 {D₁ : List MacroSymbol} {p a : ℕ}
     (hp : D₁[p]? = some (Sum.inl a)) : wordCost 2 (subslice D₁ p 1) = 1 := by
   have hlt : p < D₁.length := by by_contra hge; rw [List.getElem?_eq_none (by omega)] at hp; cases hp
   have hd : D₁[p]'hlt = Sum.inl a := by rw [List.getElem?_eq_getElem hlt, Option.some.injEq] at hp; exact hp
   simp [subslice, List.drop_eq_getElem_cons hlt, hd, wordCost, symCost]
 
-/-- Short subslice `wordCost 2` evaluator for two consecutive literals. -/
 private theorem wordCost_subslice_lit2 {D₁ : List MacroSymbol} {p a b : ℕ}
     (hp0 : D₁[p]? = some (Sum.inl a)) (hp1 : D₁[p + 1]? = some (Sum.inl b)) :
     wordCost 2 (subslice D₁ p 2) = 2 := by
@@ -2411,44 +2408,41 @@ theorem emdcp_uScore_budget_le {K m : ℕ} (hK : 1 ≤ K) (D₁ : List MacroSymb
       wordCost 2 (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) = 3).card ≤
       8 * m) := by
   classical
-  let O_of : Fin (K - 1) → List MacroSymbol := fun j =>
-    subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)
+  let hi : EmdcpIntv m D₁ l r := ⟨hl, hr, hlr, hOv⟩
   have hUsub : emdcpUnion l r ⊆ Finset.range D₁.length := emdcp_union_subset_range hlr
   have hDedLe : ∀ (a : Fin K) (i : ℕ), ovDeduct m D₁ l r a i ≤ localExtra2 m D₁ (l a) (r a) i := fun a i => by
     unfold ovDeduct; by_cases hpos : 0 < a.1 <;> simp only [hpos, ↓reduceDIte]
-    · by_cases h3 : wordCost 2 (subslice D₁ (l a) (r ⟨a.1 - 1, by omega⟩ - l a)) = 3 <;>
-        simp only [h3, ↓reduceIte]
+    · by_cases h3 : wordCost 2 (subslice D₁ (l a) (r ⟨a.1 - 1, by omega⟩ - l a)) = 3 <;> simp only [h3, ↓reduceIte]
       · let j : Fin (K - 1) := ⟨a.1 - 1, by omega⟩
         have haEq : (⟨j.1 + 1, by omega⟩ : Fin K) = a := Fin.ext (by dsimp only [j]; omega)
-        have h3' : wordCost 2 (O_of j) = 3 := by simpa only [O_of, haEq] using h3
-        rcases emdcp_ov3_spec hlr hOv h3' with ⟨hrj, v, hv, _, hget⟩
-        simp only [haEq] at hrj hget
+        have h3' : wordCost 2 (ovSlice D₁ l r j) = 3 := by simpa only [ovSlice, haEq] using h3
+        rcases emdcp_ov3_spec hi h3' with ⟨hrj, v, hv, _, hget⟩; simp only [haEq] at hrj hget
         have hra : l a + 3 < r a := by have := hr ⟨j.1, by omega⟩ a (by dsimp only [j]; omega); omega
-        have hget0 := hget 0 (by decide); simp only [Nat.add_zero] at hget0
-        have hget1 := hget 1 (by decide); have hget2 := hget 2 (by decide)
+        have hget0 := hget 0 (by omega); simp only [Nat.add_zero] at hget0
+        have hget1 := hget 1 (by omega); have hget2 := hget 2 (by omega)
         rcases hv with ⟨w, _, rfl⟩ | ⟨x, _, rfl⟩ | ⟨y, hy, rfl⟩
         · simp only [mWordW, List.getElem_cons_zero, List.getElem_cons_succ] at hget0 hget1 hget2
           simp only [hget0, Option.some.injEq, Sum.inl.injEq, show 2 * w ≠ 5 * m by omega,
             show 2 * w ≠ 5 * m + 1 by omega, ↓reduceIte]
-          split_ifs with hi
-          · subst hi
+          split_ifs with h_eq
+          · subst h_eq
             have hs0 : seenBefore m D₁ (l a) 2 = true := by
               simp only [seenBefore, Nat.add_zero, hget0, hget1, Option.getD_some, nextNonX,
                 show ¬ 5 * m + 2 ≤ 2 * w by omega, show ¬ 5 * m + 2 ≤ 2 * w + 1 by omega,
                 show isNonXChar m (2 * w + 1) = true by simp [isNonXChar]; omega, Bool.or_true, ↓reduceIte]
-            simp [localExtra2, show l a ≤ l a + 2 ∧ l a + 2 < r a by omega, hs0, hget2, symExtra2]
+            simp [localExtra2, (by omega : l a ≤ l a + 2 ∧ l a + 2 < r a), hs0, hget2, symExtra2]
           · exact Nat.zero_le _
         · simp only [mWordX, List.getElem_cons_zero, List.getElem_cons_succ] at hget0 hget1 hget2
-          simp only [hget0, ↓reduceIte]; split_ifs with hi
-          · rcases hi with rfl | rfl
-            · simp [localExtra2, show l a ≤ l a ∧ l a < r a by omega, hget0, symExtra2]; split_ifs <;> omega
-            · simp [localExtra2, show l a ≤ l a + 2 ∧ l a + 2 < r a by omega, hget2, symExtra2]; split_ifs <;> omega
+          simp only [hget0, ↓reduceIte]; split_ifs with h_eq
+          · rcases h_eq with rfl | rfl
+            · simp [localExtra2, hlr_lt a, hget0, symExtra2]; split_ifs <;> omega
+            · simp [localExtra2, (by omega : l a ≤ l a + 2 ∧ l a + 2 < r a), hget2, symExtra2]; split_ifs <;> omega
           · exact Nat.zero_le _
         · simp only [mWordY, List.getElem_cons_zero, List.getElem_cons_succ] at hget0 hget1 hget2
           simp only [hget0, Option.some.injEq, Sum.inl.injEq, show 5 * m + 1 ≠ 5 * m by omega, ↓reduceIte]
-          split_ifs with hi
-          · subst hi; simp [localExtra2, show l a ≤ l a ∧ l a < r a by omega,
-              show l a + 1 < r a by omega, hget0, hget1, symExtra2, hy]
+          split_ifs with h_eq
+          · subst h_eq
+            simp [localExtra2, hlr_lt a, (by omega : l a + 1 < r a), hget0, hget1, symExtra2, hy]
           · exact Nat.zero_le _
       · exact Nat.zero_le _
     · exact Nat.zero_le _
@@ -2458,24 +2452,23 @@ theorem emdcp_uScore_budget_le {K m : ℕ} (hK : 1 ≤ K) (D₁ : List MacroSymb
       unfold ovDeduct; by_cases hpos : 0 < a.1
       · simp only [hpos, ↓reduceDIte, ↓reduceIte]
         by_cases h3 : wordCost 2 (subslice D₁ (l a) (r ⟨a.1 - 1, by omega⟩ - l a)) = 3
-        · simp only [h3, ↓reduceIte]
-          let j : Fin (K - 1) := ⟨a.1 - 1, by omega⟩
+        · simp only [h3, ↓reduceIte]; let j : Fin (K - 1) := ⟨a.1 - 1, by omega⟩
           have haEq : (⟨j.1 + 1, by omega⟩ : Fin K) = a := Fin.ext (by dsimp only [j]; omega)
-          have h3' : wordCost 2 (O_of j) = 3 := by simpa only [O_of, haEq] using h3
-          have hrj := (emdcp_ov3_spec hlr hOv h3').1; simp only [haEq] at hrj
+          have h3' : wordCost 2 (ovSlice D₁ l r j) = 3 := by simpa only [ovSlice, haEq] using h3
+          have hrj := (emdcp_ov3_spec hi h3').1; simp only [haEq] at hrj
           have hla2 : l a + 2 < D₁.length := by
             have := hr ⟨j.1, by omega⟩ a (by dsimp only [j]; omega); have := (hlr a).2; omega
           split_ifs
           · have hpair : (Finset.range D₁.length).filter (fun i => i = l a ∨ i = l a + 2) = {l a, l a + 2} := by
               ext i; simp only [Finset.mem_filter, Finset.mem_range, Finset.mem_insert, Finset.mem_singleton]; omega
-            rw [Finset.sum_ite, Finset.sum_const_zero, Nat.add_zero, hpair, Finset.sum_const]
-            rw [smul_eq_mul, Nat.mul_one, Finset.card_pair (by omega)]
+            rw [Finset.sum_ite, Finset.sum_const_zero, Nat.add_zero, hpair, Finset.sum_const,
+              smul_eq_mul, Nat.mul_one, Finset.card_pair (by omega)]
           · simp [Finset.mem_range, show l a < D₁.length by omega]
           · simp [Finset.mem_range, hla2]
         · simp only [h3, ↓reduceIte, Finset.sum_const_zero]
       · simp only [hpos, ↓reduceDIte, ↓reduceIte, Finset.sum_const_zero]
   have hDedTot : ∑ a : Fin K, ∑ i ∈ Finset.range D₁.length, ovDeduct m D₁ l r a i =
-      ∑ j : Fin (K - 1), if wordCost 2 (O_of j) = 3 then 2 else 0 := by
+      ∑ j : Fin (K - 1), if wordCost 2 (ovSlice D₁ l r j) = 3 then 2 else 0 := by
     simp only [hDedSum]; rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun a : Fin K => 0 < a.1)]
     have hz : ∑ a ∈ Finset.univ.filter (fun a : Fin K => ¬ 0 < a.1),
         (if 0 < a.1 then if wordCost 2 (subslice D₁ (l a) (r ⟨a.1 - 1, by omega⟩ - l a)) = 3 then 2 else 0
@@ -2489,9 +2482,9 @@ theorem emdcp_uScore_budget_le {K m : ℕ} (hK : 1 ≤ K) (D₁ : List MacroSymb
       (fun a ha => by
         have hpa : 0 < a.1 := (Finset.mem_filter.mp ha).2
         have hEq : (⟨a.1 - 1 + 1, by omega⟩ : Fin K) = a := Fin.ext (by dsimp only; omega)
-        simp only [O_of, hEq, hpa, ↓reduceIte])
+        simp only [ovSlice, hEq, hpa, ↓reduceIte])
   have hUSum : (∑ i ∈ Finset.range D₁.length, emdcpUScore m D₁ l r i) +
-      (∑ j : Fin (K - 1), if wordCost 2 (O_of j) = 3 then 2 else 0) =
+      (∑ j : Fin (K - 1), if wordCost 2 (ovSlice D₁ l r j) = 3 then 2 else 0) =
       2 * (∑ i ∈ (Finset.range D₁.length) \ emdcpUnion l r, symCost 2 (D₁[i]?.getD (Sum.inr 0))) +
       ∑ a : Fin K, ∑ i ∈ finInterval (l a) (r a), localExtra2 m D₁ (l a) (r a) i := by
     have hsp := Finset.sum_sdiff hUsub (f := emdcpUScore m D₁ l r)
@@ -2500,16 +2493,14 @@ theorem emdcp_uScore_budget_le {K m : ℕ} (hK : 1 ≤ K) (D₁ : List MacroSymb
       rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun i hi => by simp [emdcpUScore, (Finset.mem_sdiff.mp hi).2]
     have hIn : ∑ i ∈ emdcpUnion l r, emdcpUScore m D₁ l r i = ∑ i ∈ Finset.range D₁.length,
         ∑ a : Fin K, (localExtra2 m D₁ (l a) (r a) i - ovDeduct m D₁ l r a i) := by
-      rw [Finset.sum_congr rfl
-        (g := fun i => ∑ a : Fin K, (localExtra2 m D₁ (l a) (r a) i - ovDeduct m D₁ l r a i))
+      rw [Finset.sum_congr rfl (g := fun i => ∑ a, (localExtra2 m D₁ (l a) (r a) i - ovDeduct m D₁ l r a i))
         fun i hi => by simp [emdcpUScore, hi]]
       refine Finset.sum_subset hUsub fun i _ hnot => Finset.sum_eq_zero fun a _ => ?_
       have hni : ¬ (l a ≤ i ∧ i < r a) :=
         fun h => hnot (Finset.mem_biUnion.mpr ⟨a, Finset.mem_univ a, mem_finInterval.mpr h⟩)
       have h0 : localExtra2 m D₁ (l a) (r a) i = 0 := by simp [localExtra2, hni]
       have := hDedLe a i; omega
-    have hSwap : (∑ i ∈ Finset.range D₁.length, ∑ a : Fin K,
-          (localExtra2 m D₁ (l a) (r a) i - ovDeduct m D₁ l r a i)) +
+    have hSwap : (∑ i ∈ Finset.range D₁.length, ∑ a : Fin K, (localExtra2 m D₁ (l a) (r a) i - ovDeduct m D₁ l r a i)) +
         ∑ a : Fin K, ∑ i ∈ Finset.range D₁.length, ovDeduct m D₁ l r a i =
         ∑ a : Fin K, ∑ i ∈ finInterval (l a) (r a), localExtra2 m D₁ (l a) (r a) i := by
       rw [Finset.sum_comm, ← Finset.sum_add_distrib]
@@ -2519,52 +2510,53 @@ theorem emdcp_uScore_budget_le {K m : ℕ} (hK : 1 ≤ K) (D₁ : List MacroSymb
         (hlr a).2)) fun i _ hnot => by simp only [mem_finInterval] at hnot; simp [localExtra2, hnot]
     rw [← hsp, hOut, hIn, ← hDedTot]; omega
   have hGapSum : ∑ i ∈ Finset.range D₁.length, emdcpGapBonus D₁ l r i =
-      ∑ j : Fin (K - 1), if wordCost 2 (O_of j) ≤ 1 then 4 - 2 * wordCost 2 (O_of j) else 0 := by
+      ∑ j : Fin (K - 1), if wordCost 2 (ovSlice D₁ l r j) ≤ 1 then 4 - 2 * wordCost 2 (ovSlice D₁ l r j) else 0 := by
     unfold emdcpGapBonus; rw [Finset.sum_comm]; refine Finset.sum_congr rfl fun j _ => ?_
     have hlt := lt_of_lt_of_le (hlr_lt ⟨j.1 + 1, by omega⟩) (hlr ⟨j.1 + 1, by omega⟩).2
-    change ∑ x ∈ Finset.range D₁.length,
-      (if l ⟨j.1 + 1, by omega⟩ = x ∧ wordCost 2 (O_of j) ≤ 1 then 4 - 2 * wordCost 2 (O_of j) else 0) = _
+    change ∑ x ∈ Finset.range D₁.length, (if l ⟨j.1 + 1, by omega⟩ = x ∧ wordCost 2 (ovSlice D₁ l r j) ≤ 1 then
+      4 - 2 * wordCost 2 (ovSlice D₁ l r j) else 0) = _
     split_ifs with hw <;> simp [hw, Finset.mem_range, hlt]
-  have hGapId : (∑ j : Fin (K - 1), if wordCost 2 (O_of j) ≤ 1 then 4 - 2 * wordCost 2 (O_of j) else 0) +
-      2 * (∑ j : Fin (K - 1), wordCost 2 (O_of j)) =
-      4 * (K - 1) + ∑ j : Fin (K - 1), if wordCost 2 (O_of j) = 3 then 2 else 0 := by
+  have hGapId : (∑ j : Fin (K - 1),
+        if wordCost 2 (ovSlice D₁ l r j) ≤ 1 then 4 - 2 * wordCost 2 (ovSlice D₁ l r j) else 0) +
+      2 * (∑ j : Fin (K - 1), wordCost 2 (ovSlice D₁ l r j)) =
+      4 * (K - 1) + ∑ j : Fin (K - 1), if wordCost 2 (ovSlice D₁ l r j) = 3 then 2 else 0 := by
     rw [Finset.mul_sum, ← Finset.sum_add_distrib, show 4 * (K - 1) = ∑ _j : Fin (K - 1), 4 by simp [Nat.mul_comm],
       ← Finset.sum_add_distrib]
-    exact Finset.sum_congr rfl fun j _ => by have : wordCost 2 (O_of j) ≤ 3 := (hOv j).1; split_ifs <;> omega
-  have hMainLe : ∑ i ∈ Finset.range D₁.length, (emdcpUScore m D₁ l r i + emdcpGapBonus D₁ l r i) ≤ 4 * m := by
-    rw [Finset.sum_add_distrib]; dsimp only [O_of] at hUSum hGapSum hGapId; omega
+    exact Finset.sum_congr rfl fun j _ => by have : wordCost 2 (ovSlice D₁ l r j) ≤ 3 := (hOv j).1; split_ifs <;> omega
+  let sc := emdcpScore m D₁ l r
+  have hMainLe : ∑ i ∈ Finset.range D₁.length, sc i ≤ 4 * m := by
+    change ∑ i ∈ Finset.range D₁.length, (emdcpUScore m D₁ l r i + emdcpGapBonus D₁ l r i) ≤ 4 * m
+    rw [Finset.sum_add_distrib]; dsimp only [ovSlice] at hUSum hGapSum hGapId; omega
   refine ⟨hDedLe, hMainLe, ?_⟩
-  set badOv := Finset.univ.filter fun j : Fin (K - 1) => wordCost 2 (O_of j) = 3
-  let bSet (d : ℕ) := badOv.filter fun j =>
-    l ⟨j.1 + 1, by omega⟩ + d < D₁.length ∧ 1 ≤ emdcpUScore m D₁ l r (l ⟨j.1 + 1, by omega⟩ + d)
+  set badOv := Finset.univ.filter fun j : Fin (K - 1) => wordCost 2 (ovSlice D₁ l r j) = 3
+  let pos (d : ℕ) (j : Fin (K - 1)) := l ⟨j.1 + 1, by omega⟩ + d
+  let bSet (d : ℕ) := badOv.filter fun j => pos d j < D₁.length ∧ 1 ≤ emdcpUScore m D₁ l r (pos d j)
   have hCardB : ∀ d : ℕ, (bSet d).card ≤ 4 * m := fun d => by
-    have hInj : Set.InjOn (fun j : Fin (K - 1) => l ⟨j.1 + 1, by omega⟩ + d) (bSet d : Set (Fin (K - 1))) := by
-      intro a _ b _ hEq; dsimp only at hEq; by_contra hne
+    have hInj : Set.InjOn (pos d) (bSet d : Set (Fin (K - 1))) := by
+      intro a _ b _ hEq; dsimp only [pos] at hEq; by_contra hne
       rcases Nat.lt_or_gt_of_ne (Fin.val_ne_of_ne hne) with hlt | hgt
       · have := hl ⟨a.1 + 1, by omega⟩ ⟨b.1 + 1, by omega⟩ (by dsimp; omega); omega
       · have := hl ⟨b.1 + 1, by omega⟩ ⟨a.1 + 1, by omega⟩ (by dsimp; omega); omega
-    calc (bSet d).card = ((bSet d).image fun j => l ⟨j.1 + 1, by omega⟩ + d).card :=
-          (Finset.card_image_of_injOn hInj).symm
-      _ ≤ ∑ i ∈ (bSet d).image (fun j => l ⟨j.1 + 1, by omega⟩ + d),
-            (emdcpUScore m D₁ l r i + emdcpGapBonus D₁ l r i) := by
+    calc (bSet d).card = ((bSet d).image (pos d)).card := (Finset.card_image_of_injOn hInj).symm
+      _ ≤ ∑ i ∈ (bSet d).image (pos d), sc i := by
           rw [← Nat.mul_one (Finset.card _), ← smul_eq_mul, ← Finset.sum_const]
-          exact Finset.sum_le_sum fun i hi => by
-            rcases Finset.mem_image.mp hi with ⟨j, hj, rfl⟩; have := (Finset.mem_filter.mp hj).2.2; omega
-      _ ≤ ∑ i ∈ Finset.range D₁.length, (emdcpUScore m D₁ l r i + emdcpGapBonus D₁ l r i) :=
-          Finset.sum_le_sum_of_subset fun i hi => by
-            rcases Finset.mem_image.mp hi with ⟨j, hj, rfl⟩; exact Finset.mem_range.mpr (Finset.mem_filter.mp hj).2.1
+          exact Finset.sum_le_sum fun i h_i => by
+            rcases Finset.mem_image.mp h_i with ⟨j, hj, rfl⟩
+            have := (Finset.mem_filter.mp hj).2.2; dsimp only [sc, emdcpScore]; omega
+      _ ≤ ∑ i ∈ Finset.range D₁.length, sc i := Finset.sum_le_sum_of_subset fun i h_i => by
+          rcases Finset.mem_image.mp h_i with ⟨j, hj, rfl⟩; exact Finset.mem_range.mpr (Finset.mem_filter.mp hj).2.1
       _ ≤ 4 * m := hMainLe
   have hcov : badOv ⊆ bSet 0 ∪ bSet 2 := fun j hj => by
-    rcases emdcp_ov3_spec hlr hOv (Finset.mem_filter.mp hj).2 with ⟨hrj, v, hv, _, hget⟩
+    rcases emdcp_ov3_spec hi (Finset.mem_filter.mp hj).2 with ⟨hrj, v, hv, _, hget⟩
     have := hr ⟨j.1, by omega⟩ ⟨j.1 + 1, by omega⟩ (by simp); have := (hlr ⟨j.1 + 1, by omega⟩).2
-    have hget0 := hget 0 (by decide); have hget2 := hget 2 (by decide)
+    have hget0 := hget 0 (by omega); have hget2 := hget 2 (by omega)
+    have hp : ∀ d ≤ 2, (D₁[pos d j]? = some (Sum.inl (5 * m)) ∨ D₁[pos d j]? = some (Sum.inl (5 * m + 1))) →
+        j ∈ bSet d := fun d hd h =>
+      Finset.mem_filter.mpr ⟨hj, by dsimp only [pos]; omega, emdcp_uScore_pos_of_Z hi h⟩
     rcases hv with ⟨w, _, rfl⟩ | ⟨x, _, rfl⟩ | ⟨y, _, rfl⟩
-    · exact Finset.mem_union_right _ (Finset.mem_filter.mpr
-        ⟨hj, by omega, emdcp_uScore_pos_of_Z hl hlr hOv (Or.inl hget2)⟩)
-    · exact Finset.mem_union_left _ (Finset.mem_filter.mpr
-        ⟨hj, by omega, emdcp_uScore_pos_of_Z hl hlr hOv (Or.inl hget0)⟩)
-    · exact Finset.mem_union_left _ (Finset.mem_filter.mpr
-        ⟨hj, by omega, emdcp_uScore_pos_of_Z hl hlr hOv (Or.inr hget0)⟩)
+    · exact Finset.mem_union_right _ (hp 2 (le_refl _) (Or.inl hget2))
+    · exact Finset.mem_union_left _ (hp 0 (Nat.zero_le _) (Or.inl hget0))
+    · exact Finset.mem_union_left _ (hp 0 (Nat.zero_le _) (Or.inr hget0))
   have := Finset.card_le_card hcov; have := Finset.card_union_le (bSet 0) (bSet 2)
   have := hCardB 0; have := hCardB 2; omega
 
@@ -2596,7 +2588,10 @@ theorem emdcp_window_saturation {K m : ℕ} (D₁ : List MacroSymbol) (l r : Fin
         (emdcpUScore m D₁ l r (kX x + 2) + emdcpGapBonus D₁ l r (kX x + 2) +
           (emdcpUScore m D₁ l r (kX x + 3) + emdcpGapBonus D₁ l r (kX x + 3)) ≤ 2) := by
   classical
-  let sc : ℕ → ℕ := fun i => emdcpUScore m D₁ l r i + emdcpGapBonus D₁ l r i
+  let hi : EmdcpIntv m D₁ l r := ⟨hl, hr, hlr, hOv⟩
+  let sc := emdcpScore m D₁ l r
+  have hNotU : ∀ {i : ℕ}, i ∉ emdcpUnion l r → 2 ≤ sc i := fun h =>
+    (emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) h).trans (Nat.le_add_right _ _)
   have hInfixPos : ∀ {u : List ℕ}, u.map Sum.inl <:+: D₁ →
       ∃ p, p + u.length ≤ D₁.length ∧ ∀ t (ht : t < u.length), D₁[p + t]? = some (Sum.inl u[t]) :=
     fun {u} ⟨pre, _, hEq⟩ => ⟨pre.length,
@@ -2614,111 +2609,101 @@ theorem emdcp_window_saturation {K m : ℕ} (D₁ : List MacroSymbol) (l r : Fin
   let iW : Fin m → ℕ := fun w => Classical.choose (hInfixPos (hLitW w))
   let kX : Fin m → ℕ := fun x => Classical.choose (hInfixPos (hLitX x))
   let jY : Fin m → ℕ := fun y => Classical.choose (hInfixPos (hLitY y))
-  have hiW : ∀ w : Fin m, iW w + 3 ≤ D₁.length ∧
-      D₁[iW w]? = some (Sum.inl (2 * w.1)) ∧ D₁[iW w + 1]? = some (Sum.inl (2 * w.1 + 1)) ∧
-      D₁[iW w + 2]? = some (Sum.inl (5 * m)) := fun w => by simpa [iW, mWordW] using hInfix3 (hLitW w) rfl
-  have hkX : ∀ x : Fin m, kX x + 3 ≤ D₁.length ∧
-      D₁[kX x]? = some (Sum.inl (5 * m)) ∧ D₁[kX x + 1]? = some (Sum.inl (2 * m + x.1)) ∧
-      D₁[kX x + 2]? = some (Sum.inl (5 * m + 1)) := fun x => by simpa [kX, mWordX] using hInfix3 (hLitX x) rfl
-  have hjY : ∀ y : Fin m, jY y + 3 ≤ D₁.length ∧
-      D₁[jY y]? = some (Sum.inl (5 * m + 1)) ∧ D₁[jY y + 1]? = some (Sum.inl (3 * m + 2 * y.1)) ∧
-      D₁[jY y + 2]? = some (Sum.inl (3 * m + 2 * y.1 + 1)) :=
+  have hiW : ∀ w : Fin m, iW w + 3 ≤ D₁.length ∧ D₁[iW w]? = some (Sum.inl (2 * w.1)) ∧
+      D₁[iW w + 1]? = some (Sum.inl (2 * w.1 + 1)) ∧ D₁[iW w + 2]? = some (Sum.inl (5 * m)) :=
+    fun w => by simpa [iW, mWordW] using hInfix3 (hLitW w) rfl
+  have hkX : ∀ x : Fin m, kX x + 3 ≤ D₁.length ∧ D₁[kX x]? = some (Sum.inl (5 * m)) ∧
+      D₁[kX x + 1]? = some (Sum.inl (2 * m + x.1)) ∧ D₁[kX x + 2]? = some (Sum.inl (5 * m + 1)) :=
+    fun x => by simpa [kX, mWordX] using hInfix3 (hLitX x) rfl
+  have hjY : ∀ y : Fin m, jY y + 3 ≤ D₁.length ∧ D₁[jY y]? = some (Sum.inl (5 * m + 1)) ∧
+      D₁[jY y + 1]? = some (Sum.inl (3 * m + 2 * y.1)) ∧ D₁[jY y + 2]? = some (Sum.inl (3 * m + 2 * y.1 + 1)) :=
     fun y => by simpa [jY, mWordY] using hInfix3 (hLitY y) rfl
+  have hSingle : ∀ {p} (a : Fin K), p ∈ emdcpUnion l r →
+      localExtra2 m D₁ (l a) (r a) p - ovDeduct m D₁ l r a p ≤ sc p := fun {p} a hpU => by
+    dsimp only [sc, emdcpScore]
+    refine le_trans (b := emdcpUScore m D₁ l r p) ?_ (Nat.le_add_right _ _)
+    simp only [emdcpUScore, hpU, not_true_eq_false, ↓reduceIte]
+    exact Finset.single_le_sum (f := fun b : Fin K => localExtra2 m D₁ (l b) (r b) p - ovDeduct m D₁ l r b p)
+      (fun _ _ => Nat.zero_le _) (Finset.mem_univ a)
   have hW_ge2 : ∀ w : Fin m, 2 ≤ sc (iW w) + sc (iW w + 1) + sc (iW w + 2) := fun w => by
     rcases hiW w with ⟨_, _, h1, h2⟩
     by_cases hU2 : iW w + 2 ∈ emdcpUnion l r
-    · rcases emdcp_first_cover hl hlr hOv hU2 with ⟨a, hla, hra, hmin, hded0⟩
+    · rcases emdcp_first_cover hi hU2 with ⟨a, hla, hra, hmin, hded0⟩
       by_cases hlt : l a ≤ iW w + 1
       · have hs : seenBefore m D₁ (l a) (iW w + 2 - l a) = true := by
           rw [show iW w + 2 - l a = (iW w + 1 - l a) + 1 by omega, seenBefore,
             show l a + (iW w + 1 - l a) = iW w + 1 by omega, h1, Option.getD_some, nextNonX]
           have := w.2; simp [show ¬ 5 * m + 2 ≤ 2 * w.1 + 1 by omega, isNonXChar]; omega
         have hloc2 : localExtra2 m D₁ (l a) (r a) (iW w + 2) = 2 := by simp [localExtra2, hla, hra, hs, h2, symExtra2]
-        have hu := Finset.single_le_sum (f := fun b : Fin K => localExtra2 m D₁ (l b) (r b) (iW w + 2) -
-          ovDeduct m D₁ l r b (iW w + 2)) (fun _ _ => Nat.zero_le _) (Finset.mem_univ a)
-        simp only [sc, emdcpUScore, hU2, not_true_eq_false, ↓reduceIte] at *; omega
+        have hu := hSingle a hU2; omega
       · have hlaEq : l a = iW w + 2 := by omega
         by_cases ha0 : a.1 = 0
-        · have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁)
-            (emdcp_not_mem_union_lt_l0 (r := r) hl ha0 (i := iW w + 1) (by omega))
-          dsimp only [sc]; omega
-        · let j : Fin (K - 1) := ⟨a.1 - 1, by omega⟩
-          have haEq : (⟨j.1 + 1, by omega⟩ : Fin K) = a := Fin.ext (by dsimp only [j]; omega)
-          have := hl ⟨j.1, by omega⟩ a (by dsimp only [j]; omega)
-          have := hmin ⟨j.1, by omega⟩ (by dsimp only [j]; omega)
-          have hw0 : wordCost 2
-              (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) = 0 := by
-            simp [haEq, show r ⟨j.1, by omega⟩ - l a = 0 by omega, subslice, wordCost]
-          have hgb := emdcp_gapBonus_ge j (by rw [hw0]; decide); rw [hw0, haEq, hlaEq] at hgb; dsimp only [sc]; omega
-    · have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) hU2; dsimp only [sc]; omega
+        · have := hNotU (emdcp_not_mem_union_lt_l0 (r := r) hl ha0 (i := iW w + 1) (by omega)); omega
+        · have := hl ⟨a.1 - 1, by omega⟩ a (by dsimp; omega); have := hmin ⟨a.1 - 1, by omega⟩ (by dsimp; omega)
+          have hgb := emdcp_gapBonus_zero_ov (D₁ := D₁) (l := l) (r := r) a (by omega) (by omega)
+          rw [hlaEq] at hgb; dsimp only [sc, emdcpScore]; omega
+    · have := hNotU hU2; omega
   have hY_ge2 : ∀ y : Fin m, 2 ≤ sc (jY y) + sc (jY y + 1) + sc (jY y + 2) := fun y => by
     rcases hjY y with ⟨_, h0, h1, _⟩
     by_cases hU0 : jY y ∈ emdcpUnion l r
-    · rcases emdcp_first_cover hl hlr hOv hU0 with ⟨a, hla, hra, _, hded0⟩
+    · rcases emdcp_first_cover hi hU0 with ⟨a, hla, hra, _, hded0⟩
       by_cases hlt : jY y + 1 < r a
       · have hloc2 : localExtra2 m D₁ (l a) (r a) (jY y) = 2 := by
           simp [localExtra2, hla, hra, hlt, h0, h1, symExtra2, y.2]
-        have hu := Finset.single_le_sum (f := fun b : Fin K => localExtra2 m D₁ (l b) (r b) (jY y) -
-          ovDeduct m D₁ l r b (jY y)) (fun _ _ => Nat.zero_le _) (Finset.mem_univ a)
-        simp only [sc, emdcpUScore, hU0, not_true_eq_false, ↓reduceIte] at *; omega
+        have hu := hSingle a hU0; omega
       · have hraEq : r a = jY y + 1 := by omega
         by_cases hU1 : jY y + 1 ∈ emdcpUnion l r
-        · rcases emdcp_next_cover hl hr hlr hOv hraEq hU1 with ⟨ha1, hla1, hra1⟩
+        · rcases emdcp_next_cover hi hraEq hU1 with ⟨ha1, hla1, hra1⟩
           let j : Fin (K - 1) := ⟨a.1, by omega⟩; have hja : (⟨j.1, by omega⟩ : Fin K) = a := Fin.ext rfl
           have hl1 : l ⟨j.1 + 1, by omega⟩ ≤ jY y + 1 := hla1; have hr1 : jY y + 1 < r ⟨j.1 + 1, by omega⟩ := hra1
           by_cases heq0 : l ⟨j.1 + 1, by omega⟩ = jY y + 1
-          · have hw0 : wordCost 2
-                (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) = 0 := by
-              simp [hja, hraEq, heq0, subslice, wordCost]
-            have hgb := emdcp_gapBonus_ge j (by rw [hw0]; decide); rw [hw0, heq0] at hgb; dsimp only [sc]; omega
+          · have hgb := emdcp_gapBonus_zero_ov (D₁ := D₁) (l := l) (r := r) ⟨j.1 + 1, by omega⟩ (by simp)
+              (by simpa [hja, hraEq] using le_of_eq heq0.symm)
+            rw [heq0] at hgb; dsimp only [sc, emdcpScore]; omega
           · by_cases heq1 : l ⟨j.1 + 1, by omega⟩ = jY y
-            · have hw1 : wordCost 2
-                  (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) = 1 := by
-                rw [hja, hraEq, heq1, show jY y + 1 - jY y = 1 by omega]; exact wordCost_subslice_lit1 h0
-              have hgb := emdcp_gapBonus_ge j (by rw [hw1]); rw [hw1, heq1] at hgb; dsimp only [sc]; omega
+            · have hw1 : wordCost 2 (ovSlice D₁ l r j) = 1 := by
+                rw [ovSlice, hja, hraEq, heq1, show jY y + 1 - jY y = 1 by omega]; exact wordCost_subslice_lit1 h0
+              have hgb := emdcp_gapBonus_ge j (le_of_eq hw1); rw [hw1, heq1] at hgb
+              dsimp only [sc, emdcpScore]; omega
             · have hl_lt : l ⟨j.1 + 1, by omega⟩ < jY y := by omega
               have hlocA1 : 1 ≤ localExtra2 m D₁ (l a) (r a) (jY y) := by
                 simp only [localExtra2, hla, hra, and_self, ↓reduceIte, h0, Option.getD_some, symExtra2,
                   show 5 * m + 1 ≠ 5 * m by omega, ↓reduceIte]; split_ifs <;> omega
-              have hlocNext2 : localExtra2 m D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1 + 1, by omega⟩) (jY y) = 2 := by
-                simp [localExtra2, show l ⟨j.1 + 1, by omega⟩ ≤ jY y ∧ jY y < r ⟨j.1 + 1, by omega⟩ by omega,
-                  hr1, h0, h1, symExtra2, y.2]
+              have hlocNext2 : localExtra2 m D₁ (l ⟨j.1 + 1, ha1⟩) (r ⟨j.1 + 1, ha1⟩) (jY y) = 2 := by
+                simp [localExtra2, (by omega : l ⟨j.1 + 1, ha1⟩ ≤ jY y),
+                  (by omega : jY y < r ⟨j.1 + 1, ha1⟩), hr1, h0, h1, symExtra2, y.2]
               have hDedLe1 : ovDeduct m D₁ l r ⟨j.1 + 1, by omega⟩ (jY y) ≤ 1 := by
-                have hposj : 0 < (⟨j.1 + 1, by omega⟩ : Fin K).1 := by dsimp; omega
-                by_cases hw3 : wordCost 2 (subslice D₁ (l ⟨j.1 + 1, by omega⟩)
-                    (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) = 3
-                · rcases emdcp_ov3_spec hlr hOv hw3 with ⟨hrj, v, hv, _, hget⟩; rw [hja, hraEq] at hrj
+                have hposj := j.1.succ_pos
+                by_cases hw3 : wordCost 2 (ovSlice D₁ l r j) = 3
+                · rcases emdcp_ov3_spec hi hw3 with ⟨hrj, v, hv, _, hget⟩; rw [hja, hraEq] at hrj
                   have hlc : l ⟨j.1 + 1, by omega⟩ = jY y - 2 := by omega
-                  have hget0 := hget 0 (by decide : 0 < 3); have hget2 := hget 2 (by decide : 2 < 3)
+                  have hget0 := hget 0 (by omega); have hget2 := hget 2 (by omega)
                   simp only [Nat.add_zero] at hget0
                   have hget2' := hget2; rw [hlc, show jY y - 2 + 2 = jY y by omega, h0] at hget2'
                   rcases hv with ⟨w', _, rfl⟩ | ⟨x', _, rfl⟩ | ⟨y', hy', rfl⟩
                   · simp [mWordW] at hget2'
                   · simp [mWordX] at hget0; unfold ovDeduct
-                    simp only [hposj, ↓reduceDIte, Nat.add_sub_cancel, hw3, ↓reduceIte, hget0]; split_ifs <;> omega
+                    simp only [hposj, ↓reduceDIte, Nat.add_sub_cancel]
+                    change (if wordCost 2 (ovSlice D₁ l r j) = 3 then _ else 0) ≤ 1
+                    simp only [hw3, ↓reduceIte, hget0]; split_ifs <;> omega
                   · simp [mWordY] at hget2'; have := hy'; omega
-                · unfold ovDeduct; simp only [hposj, ↓reduceDIte, Nat.add_sub_cancel, hw3, ↓reduceIte]
-                  exact Nat.zero_le _
-              have hne_a : a ≠ ⟨j.1 + 1, by omega⟩ := fun h => by
-                have := congrArg Fin.val h; dsimp only [j] at this; omega
-              have hu2 : (localExtra2 m D₁ (l a) (r a) (jY y) - ovDeduct m D₁ l r a (jY y)) +
-                  (localExtra2 m D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1 + 1, by omega⟩) (jY y) -
-                    ovDeduct m D₁ l r ⟨j.1 + 1, by omega⟩ (jY y)) ≤ emdcpUScore m D₁ l r (jY y) := by
-                simp only [emdcpUScore, hU0, not_true_eq_false, ↓reduceIte]
-                rw [Finset.sum_pair (f := fun b : Fin K => localExtra2 m D₁ (l b) (r b) (jY y) -
-                  ovDeduct m D₁ l r b (jY y)) hne_a |>.symm]
-                exact Finset.sum_le_sum_of_subset (Finset.subset_univ _)
-              dsimp only [sc]; omega
-        · have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) hU1; dsimp only [sc]; omega
-    · have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) hU0; dsimp only [sc]; omega
+                · unfold ovDeduct; simp only [hposj, ↓reduceDIte, Nat.add_sub_cancel]
+                  change (if wordCost 2 (ovSlice D₁ l r j) = 3 then _ else 0) ≤ 1; simp [hw3]
+              have hu2 := emdcp_pair_le_uScore (m := m) (D₁ := D₁) (l := l) (r := r)
+                (b1 := a) (b2 := ⟨j.1 + 1, by omega⟩) hU0
+                (fun h => by have := congrArg Fin.val h; dsimp only [j] at this; omega)
+              dsimp only [sc, emdcpScore]; omega
+        · have := hNotU hU1; omega
+    · have := hNotU hU0; omega
   let winW : Fin m → Finset ℕ := fun w => {iW w, iW w + 1, iW w + 2}
   let winY : Fin m → Finset ℕ := fun y => {jY y, jY y + 1, jY y + 2}
   have hWinDisj : ∀ {p1 p2 c0 c1 c2 d0 d1 d2 : ℕ},
       D₁[p1]? = some (Sum.inl c0) → D₁[p1 + 1]? = some (Sum.inl c1) → D₁[p1 + 2]? = some (Sum.inl c2) →
       D₁[p2]? = some (Sum.inl d0) → D₁[p2 + 1]? = some (Sum.inl d1) → D₁[p2 + 2]? = some (Sum.inl d2) →
-      (p1 = p2 → False) → c0 ≠ d1 → c0 ≠ d2 → c1 ≠ d0 → c1 ≠ d2 → c2 ≠ d0 → c2 ≠ d1 →
+      (p1 = p2 → False) →
+      (c0 ≠ d1 ∧ c0 ≠ d2 ∧ c1 ≠ d0 ∧ c1 ≠ d2 ∧ c2 ≠ d0 ∧ c2 ≠ d1) →
       Disjoint ({p1, p1 + 1, p1 + 2} : Finset ℕ) {p2, p2 + 1, p2 + 2} := by
-    intro p1 p2 c0 c1 c2 d0 d1 d2 a0 a1 a2 b0 b1 b2 hp n01 n02 n10 n12 n20 n21
+    intro p1 p2 c0 c1 c2 d0 d1 d2 a0 a1 a2 b0 b1 b2 hp ⟨n01, n02, n10, n12, n20, n21⟩
     rw [Finset.disjoint_left]; intro q h1 h2; simp only [Finset.mem_insert, Finset.mem_singleton] at h1 h2
     have hEq : ∀ {i1 i2 x y : ℕ}, i1 = i2 → D₁[i1]? = some (Sum.inl x) → D₁[i2]? = some (Sum.inl y) → x = y :=
       fun hi hx hy => by rw [hi] at hx; rw [hx] at hy; simp only [Option.some.injEq, Sum.inl.injEq] at hy; exact hy
@@ -2734,21 +2719,19 @@ theorem emdcp_window_saturation {K m : ℕ} (D₁ : List MacroSymbol) (l r : Fin
     · exact hp (by omega)
   have hDisjW : ∀ w1 w2 : Fin m, w1 ≠ w2 → Disjoint (winW w1) (winW w2) := fun w1 w2 hne => by
     rcases hiW w1 with ⟨_, a0, a1, a2⟩; rcases hiW w2 with ⟨_, b0, b1, b2⟩
-    have := w1.2; have := w2.2; have := Fin.val_ne_of_ne hne
-    exact hWinDisj a0 a1 a2 b0 b1 b2 (fun h => by rw [h] at a0; rw [a0] at b0; simp at b0; omega)
-      (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
+    have := w1.2; have := w2.2; have := Fin.ext_iff.not.mp hne
+    exact hWinDisj a0 a1 a2 b0 b1 b2 (fun h => by rw [h] at a0; rw [a0] at b0; simp at b0; omega) (by omega)
   have hDisjY : ∀ y1 y2 : Fin m, y1 ≠ y2 → Disjoint (winY y1) (winY y2) := fun y1 y2 hne => by
     rcases hjY y1 with ⟨_, a0, a1, a2⟩; rcases hjY y2 with ⟨_, b0, b1, b2⟩
-    have := y1.2; have := y2.2; have := Fin.val_ne_of_ne hne
-    exact hWinDisj a0 a1 a2 b0 b1 b2 (fun h => by rw [h] at a1; rw [a1] at b1; simp at b1; omega)
-      (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
+    have := y1.2; have := y2.2; have := Fin.ext_iff.not.mp hne
+    exact hWinDisj a0 a1 a2 b0 b1 b2 (fun h => by rw [h] at a1; rw [a1] at b1; simp at b1; omega) (by omega)
   have hDisjWY : ∀ w y : Fin m, Disjoint (winW w) (winY y) := fun w y => by
     rcases hiW w with ⟨_, a0, a1, a2⟩; rcases hjY y with ⟨_, b0, b1, b2⟩; have := w.2; have := y.2
-    exact hWinDisj a0 a1 a2 b0 b1 b2 (fun h => by rw [h] at a0; rw [a0] at b0; simp at b0; omega)
-      (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
+    exact hWinDisj a0 a1 a2 b0 b1 b2 (fun h => by rw [h] at a0; rw [a0] at b0; simp at b0; omega) (by omega)
   set AllW : Finset ℕ := Finset.univ.biUnion winW; set AllY : Finset ℕ := Finset.univ.biUnion winY
-  have hDisjAll : Disjoint AllW AllY := by
-    rw [Finset.disjoint_biUnion_left]; intro w _; rw [Finset.disjoint_biUnion_right]; intro y _; exact hDisjWY w y
+  have hDisjAll : Disjoint AllW AllY := Finset.disjoint_left.mpr fun p hw hy => by
+    rcases Finset.mem_biUnion.mp hw with ⟨w, _, hpw⟩; rcases Finset.mem_biUnion.mp hy with ⟨y, _, hpy⟩
+    exact (Finset.disjoint_left.mp (hDisjWY w y)) hpw hpy
   have hAllSub : AllW ∪ AllY ⊆ Finset.range D₁.length := fun p hp => by
     rcases Finset.mem_union.mp hp with hw | hy
     · rcases Finset.mem_biUnion.mp hw with ⟨w, _, hpw⟩; have := (hiW w).1
@@ -2761,12 +2744,10 @@ theorem emdcp_window_saturation {K m : ℕ} (D₁ : List MacroSymbol) (l r : Fin
     rw [Finset.sum_biUnion fun a _ b _ h => hDisjW a b h]; exact Finset.sum_congr rfl fun w _ => hSum3 (iW w)
   have hSumAllY : ∑ p ∈ AllY, sc p = ∑ y : Fin m, (sc (jY y) + sc (jY y + 1) + sc (jY y + 2)) := by
     rw [Finset.sum_biUnion fun a _ b _ h => hDisjY a b h]; exact Finset.sum_congr rfl fun y _ => hSum3 (jY y)
-  have hAllW_ge : 2 * m ≤ ∑ p ∈ AllW, sc p := by
-    rw [hSumAllW]; calc 2 * m = ∑ _w : Fin m, 2 := by simp [Nat.mul_comm]
-      _ ≤ _ := Finset.sum_le_sum fun w _ => hW_ge2 w
-  have hAllY_ge : 2 * m ≤ ∑ p ∈ AllY, sc p := by
-    rw [hSumAllY]; calc 2 * m = ∑ _y : Fin m, 2 := by simp [Nat.mul_comm]
-      _ ≤ _ := Finset.sum_le_sum fun y _ => hY_ge2 y
+  have hAllW_ge : 2 * m ≤ ∑ p ∈ AllW, sc p :=
+    hSumAllW ▸ (show 2 * m = ∑ _w : Fin m, 2 by simp [Nat.mul_comm]) ▸ Finset.sum_le_sum fun w _ => hW_ge2 w
+  have hAllY_ge : 2 * m ≤ ∑ p ∈ AllY, sc p :=
+    hSumAllY ▸ (show 2 * m = ∑ _y : Fin m, 2 by simp [Nat.mul_comm]) ▸ Finset.sum_le_sum fun y _ => hY_ge2 y
   change ∑ i ∈ Finset.range D₁.length, sc i ≤ 4 * m at hMainLe
   have hSplitTot := Finset.sum_sdiff hAllSub (f := sc); rw [Finset.sum_union hDisjAll] at hSplitTot
   have hOutZero : ∀ p < D₁.length, p ∉ AllW → p ∉ AllY → sc p = 0 := fun p hp hnw hny =>
@@ -2786,36 +2767,32 @@ theorem emdcp_window_saturation {K m : ℕ} (D₁ : List MacroSymbol) (l r : Fin
     rcases Finset.mem_biUnion.mp hm with ⟨w, _, hpw⟩; rcases hiW w with ⟨_, a0, a1, a2⟩; have := w.2
     simp only [winW, Finset.mem_insert, Finset.mem_singleton] at hpw
     rcases hpw with rfl | rfl | rfl
-    · rw [a0] at hc; simp at hc; exact Or.inl (by omega)
-    · rw [a1] at hc; simp at hc; exact Or.inl (by omega)
-    · rw [a2] at hc; simp at hc; exact Or.inr ⟨w, rfl, hc.symm⟩
+    · rw [hc] at a0; cases a0; exact Or.inl (by omega)
+    · rw [hc] at a1; cases a1; exact Or.inl (by omega)
+    · rw [hc] at a2; cases a2; exact Or.inr ⟨w, rfl, rfl⟩
   have hMemY_char : ∀ {p c}, p ∈ AllY → D₁[p]? = some (Sum.inl c) →
       (3 * m ≤ c ∧ c < 5 * m) ∨ (∃ y : Fin m, p = jY y ∧ c = 5 * m + 1) := fun {p c} hm hc => by
     rcases Finset.mem_biUnion.mp hm with ⟨y, _, hpy⟩; rcases hjY y with ⟨_, b0, b1, b2⟩; have := y.2
     simp only [winY, Finset.mem_insert, Finset.mem_singleton] at hpy
     rcases hpy with rfl | rfl | rfl
-    · rw [b0] at hc; simp at hc; exact Or.inr ⟨y, rfl, hc.symm⟩
-    · rw [b1] at hc; simp at hc; exact Or.inl (by omega)
-    · rw [b2] at hc; simp at hc; exact Or.inl (by omega)
+    · rw [hc] at b0; cases b0; exact Or.inr ⟨y, rfl, rfl⟩
+    · rw [hc] at b1; cases b1; exact Or.inl (by omega)
+    · rw [hc] at b2; cases b2; exact Or.inl (by omega)
   have hMatchW : ∀ x : Fin m, ∃ w : Fin m, kX x = iW w + 2 := fun x => by
     rcases hkX x with ⟨hlenx, h0, _, _⟩
-    have hsc : 1 ≤ sc (kX x) := by have := emdcp_uScore_pos_of_Z hl hlr hOv (Or.inl h0); dsimp only [sc]; omega
+    have hsc : 1 ≤ sc (kX x) := by have := emdcp_uScore_pos_of_Z hi (Or.inl h0); dsimp only [sc, emdcpScore]; omega
     by_contra hnot
     have hnw : kX x ∉ AllW := fun hm => by
-      rcases hMemW_char hm h0 with hlt | ⟨w, heq, _⟩
-      · omega
-      · exact hnot ⟨w, heq⟩
+      rcases hMemW_char hm h0 with hlt | ⟨w, heq, _⟩; { omega }; exact hnot ⟨w, heq⟩
     have hny : kX x ∉ AllY := fun hm => by rcases hMemY_char hm h0 with ⟨_, _⟩ | ⟨_, _, heq⟩ <;> omega
     have := hOutZero (kX x) (by omega) hnw hny; omega
   have hMatchY : ∀ x : Fin m, ∃ y : Fin m, kX x + 2 = jY y := fun x => by
     rcases hkX x with ⟨hlenx, _, _, h2⟩
-    have hsc : 1 ≤ sc (kX x + 2) := by have := emdcp_uScore_pos_of_Z hl hlr hOv (Or.inr h2); dsimp only [sc]; omega
+    have hsc : 1 ≤ sc (kX x + 2) := by have := emdcp_uScore_pos_of_Z hi (Or.inr h2); dsimp only [sc, emdcpScore]; omega
     by_contra hnot
     have hnw : kX x + 2 ∉ AllW := fun hm => by rcases hMemW_char hm h2 with hlt | ⟨_, _, heq⟩ <;> omega
     have hny : kX x + 2 ∉ AllY := fun hm => by
-      rcases hMemY_char hm h2 with ⟨_, _⟩ | ⟨y, heq, _⟩
-      · omega
-      · exact hnot ⟨y, heq⟩
+      rcases hMemY_char hm h2 with ⟨_, _⟩ | ⟨y, heq, _⟩; { omega }; exact hnot ⟨y, heq⟩
     have := hOutZero (kX x + 2) (by omega) hnw hny; omega
   let wOf : Fin m → Fin m := fun x => Classical.choose (hMatchW x)
   let yOf : Fin m → Fin m := fun x => Classical.choose (hMatchY x)
@@ -2834,7 +2811,7 @@ theorem emdcp_window_saturation {K m : ℕ} (D₁ : List MacroSymbol) (l r : Fin
     apply hOutZero (kX x + 1) (by omega)
     · intro hm; rcases hMemW_char hm hx1 with hlt | ⟨_, _, heq⟩ <;> have := x.2 <;> omega
     · intro hm; rcases hMemY_char hm hx1 with ⟨_, _⟩ | ⟨_, _, heq⟩ <;> have := x.2 <;> omega
-  dsimp only [sc] at hW2 hY2 hsc_mid
+  dsimp only [sc, emdcpScore] at hW2 hY2 hsc_mid
   exact ⟨by omega, by omega, hw1, hx0, hx1, hx2, hy1, hsc_mid, by omega, by omega⟩
 
 /-- Helper lemma (2 of 2) for `EMDCP` extraction: for a single saturated triple position `k` with
@@ -2859,126 +2836,110 @@ theorem emdcp_window_containment {K m : ℕ} (D₁ : List MacroSymbol) (l r : Fi
       [2 * w.1 + 1, 5 * m, 2 * m + x.1, 5 * m + 1, 3 * m + 2 * y.1].map Sum.inl <:+:
         subslice D₁ (l a) (r a - l a) := by
   classical
-  let O_of : Fin (K - 1) → List MacroSymbol := fun j =>
-    subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)
-  have hSubLen : ∀ j : Fin (K - 1), r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩ ≤ wordCost 2 (O_of j) := fun j => by
-    have hlen : (O_of j).length = r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩ := by
-      simp only [O_of, subslice, List.length_take, List.length_drop]; have := (hlr ⟨j.1, by omega⟩).2; omega
-    have hwc : ∀ u : List MacroSymbol, u.length ≤ wordCost 2 u := fun u => by
-      induction u with
-      | nil => exact le_refl _
-      | cons c u' ih =>
-        rw [wordCost, List.map_cons, List.sum_cons]; change u'.length + 1 ≤ symCost 2 c + wordCost 2 u'
-        cases c <;> simp [symCost] <;> omega
-    rw [← hlen]; exact hwc _
-  have hgb_of : ∀ (j : Fin (K - 1)), wordCost 2 (O_of j) ≤ 1 →
-      4 - 2 * wordCost 2 (O_of j) ≤ emdcpGapBonus D₁ l r (l ⟨j.1 + 1, by omega⟩) := fun j hw => emdcp_gapBonus_ge j hw
+  let hi : EmdcpIntv m D₁ l r := ⟨hl, hr, hlr, hOv⟩
+  have hNotU : ∀ {i : ℕ}, i ∉ emdcpUnion l r → 2 ≤ emdcpUScore m D₁ l r i := fun h =>
+    emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) h
+  have hSubLen : ∀ j : Fin (K - 1), r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩ ≤ wordCost 2 (ovSlice D₁ l r j) :=
+    fun j => by
+      have hlen : (ovSlice D₁ l r j).length = r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩ := by
+        simp only [ovSlice, subslice, List.length_take, List.length_drop]; have := (hlr ⟨j.1, by omega⟩).2; omega
+      have hwc : ∀ u : List MacroSymbol, u.length ≤ wordCost 2 u := fun u => by
+        induction u with | nil => exact le_refl _ | cons c u' ih =>
+          rw [wordCost, List.map_cons, List.sum_cons]; change u'.length + 1 ≤ symCost 2 c + wordCost 2 u'
+          cases c <;> simp [symCost] <;> omega
+      rw [← hlen]; exact hwc _
   have hLeftGap : ∀ b : Fin K, 0 < b.1 → r ⟨b.1 - 1, by omega⟩ ≤ l b → 4 ≤ emdcpGapBonus D₁ l r (l b) :=
-    fun b hb0 hle => by
-      let j : Fin (K - 1) := ⟨b.1 - 1, by omega⟩
-      have hbEq : (⟨j.1 + 1, by omega⟩ : Fin K) = b := Fin.ext (by dsimp only [j]; omega)
-      have hw0 : wordCost 2 (O_of j) = 0 := by
-        simp [O_of, hbEq, show r ⟨j.1, by omega⟩ - l b = 0 by dsimp only [j]; omega, subslice, wordCost]
-      have hgb := hgb_of j (by omega); rwa [hw0, hbEq] at hgb
-  have huPosK : 1 ≤ emdcpUScore m D₁ l r k := emdcp_uScore_pos_of_Z hl hlr hOv (Or.inl hx0)
-  have hU_mid : k + 1 ∈ emdcpUnion l r := by
-    by_contra hnot; have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) hnot; omega
-  rcases emdcp_first_cover hl hlr hOv hU_mid with ⟨a, hla_mid, hra_mid, hmin_mid, _⟩
+    emdcp_gapBonus_zero_ov
+  have huPosK : 1 ≤ emdcpUScore m D₁ l r k := emdcp_uScore_pos_of_Z hi (Or.inl hx0)
+  have hU_mid : k + 1 ∈ emdcpUnion l r := by by_contra hnot; have := hNotU hnot; omega
+  rcases emdcp_first_cover hi hU_mid with ⟨a, hla_mid, hra_mid, hmin_mid, _⟩
   have hP1 : l a ≤ k := by
     by_contra hgt; have hlaEq : l a = k + 1 := by omega
     by_cases ha0 : a.1 = 0
-    · have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁)
-        (emdcp_not_mem_union_lt_l0 (r := r) hl ha0 (i := k) (by omega))
-      have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁)
-        (emdcp_not_mem_union_lt_l0 (r := r) hl ha0 (i := k - 1) (by omega)); omega
-    · have hlt := hl ⟨a.1 - 1, by omega⟩ a (by dsimp; omega)
-      have hmin := hmin_mid ⟨a.1 - 1, by omega⟩ (by dsimp; omega)
+    · have := hNotU (emdcp_not_mem_union_lt_l0 (r := r) hl ha0 (i := k) (by omega))
+      have := hNotU (emdcp_not_mem_union_lt_l0 (r := r) hl ha0 (i := k - 1) (by omega)); omega
+    · have := hl ⟨a.1 - 1, by omega⟩ a (by dsimp; omega); have hmin := hmin_mid ⟨a.1 - 1, by omega⟩ (by dsimp; omega)
       have hrle : r ⟨a.1 - 1, by omega⟩ ≤ l a := by by_contra hgt; exact hmin ⟨by omega, by omega⟩
       have hgb := hLeftGap a (by omega) hrle; rw [hlaEq] at hgb; omega
   have hP2 : l a ≤ k - 1 := by
     by_contra hgt; have hlaEq : l a = k := by omega
     by_cases ha0 : a.1 = 0
-    · have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁)
-        (emdcp_not_mem_union_lt_l0 (r := r) hl ha0 (i := k - 1) (by omega)); omega
+    · have := hNotU (emdcp_not_mem_union_lt_l0 (r := r) hl ha0 (i := k - 1) (by omega)); omega
     · let j : Fin (K - 1) := ⟨a.1 - 1, by omega⟩
       have haEq : (⟨j.1 + 1, by omega⟩ : Fin K) = a := Fin.ext (by dsimp only [j]; omega)
       have := hl ⟨j.1, by omega⟩ a (by dsimp only [j]; omega)
       have := hmin_mid ⟨j.1, by omega⟩ (by dsimp only [j]; omega)
-      have hwle1 : wordCost 2 (O_of j) ≤ 1 := by
+      have hwle1 : wordCost 2 (ovSlice D₁ l r j) ≤ 1 := by
         by_cases h0 : r ⟨j.1, by omega⟩ ≤ l a
-        · simp [O_of, haEq, show r ⟨j.1, by omega⟩ - l a = 0 by omega, subslice, wordCost]
-        · rw [show O_of j = subslice D₁ k 1 by simp [O_of, haEq, hlaEq, show r ⟨j.1, by omega⟩ - k = 1 by omega],
-            wordCost_subslice_lit1 hx0]
-      have hgb := hgb_of j hwle1; rw [haEq, hlaEq] at hgb; omega
+        · simp [ovSlice, haEq, show r ⟨j.1, by omega⟩ - l a = 0 by omega, subslice, wordCost]
+        · rw [show ovSlice D₁ l r j = subslice D₁ k 1 by
+              simp [ovSlice, haEq, hlaEq, show r ⟨j.1, by omega⟩ - k = 1 by omega], wordCost_subslice_lit1 hx0]
+      have hgb := emdcp_gapBonus_ge j hwle1; rw [haEq, hlaEq] at hgb; omega
   have hSeenK : ∀ l0 ≤ k - 1, seenBefore m D₁ l0 (k - l0) = true := fun l0 hl0 => by
     rw [show k - l0 = (k - 1 - l0) + 1 by omega, seenBefore, show l0 + (k - 1 - l0) = k - 1 by omega,
       hw1, Option.getD_some, nextNonX]
     have := w.2; simp [show ¬ 5 * m + 2 ≤ 2 * w.1 + 1 by omega, isNonXChar]; omega
+  have hInU : ∀ (b : Fin K) (p : ℕ), l b ≤ p → p < r b → p ∈ emdcpUnion l r := fun b p h1 h2 =>
+    Finset.mem_biUnion.mpr ⟨b, Finset.mem_univ b, mem_finInterval.mpr ⟨h1, h2⟩⟩
   have hPairU : ∀ {p : ℕ} {b1 b2 : Fin K}, p ∈ emdcpUnion l r → b1 ≠ b2 →
       (localExtra2 m D₁ (l b1) (r b1) p - ovDeduct m D₁ l r b1 p) +
-        (localExtra2 m D₁ (l b2) (r b2) p - ovDeduct m D₁ l r b2 p) ≤ emdcpUScore m D₁ l r p := fun hpU hne => by
-    simp only [emdcpUScore, hpU, not_true_eq_false, ↓reduceIte]
-    rw [Finset.sum_pair (f := fun b : Fin K => localExtra2 m D₁ (l b) (r b) _ - ovDeduct m D₁ l r b _) hne |>.symm]
-    exact Finset.sum_le_sum_of_subset (Finset.subset_univ _)
+        (localExtra2 m D₁ (l b2) (r b2) p - ovDeduct m D₁ l r b2 p) ≤ emdcpUScore m D₁ l r p :=
+    emdcp_pair_le_uScore
   have hP3 : k + 2 < r a := by
     by_contra hle; have hraEq : r a = k + 2 := by omega
     by_cases hU2 : k + 2 ∈ emdcpUnion l r
-    · rcases emdcp_next_cover hl hr hlr hOv hraEq hU2 with ⟨ha1, hla1, hra1⟩
+    · rcases emdcp_next_cover hi hraEq hU2 with ⟨ha1, hla1, hra1⟩
       let j : Fin (K - 1) := ⟨a.1, by omega⟩; have hja : (⟨j.1, by omega⟩ : Fin K) = a := Fin.ext rfl
       have hl1 : l ⟨j.1 + 1, by omega⟩ ≤ k + 2 := hla1; have hr1 : k + 2 < r ⟨j.1 + 1, by omega⟩ := hra1
       by_cases hc0 : l ⟨j.1 + 1, by omega⟩ = k + 2
       · have hgb := hLeftGap ⟨j.1 + 1, by omega⟩ (by simp) (by simpa [hja, hraEq] using le_of_eq hc0.symm)
         rw [hc0] at hgb; omega
       · by_cases hc1 : l ⟨j.1 + 1, by omega⟩ = k + 1
-        · have hw1' : wordCost 2 (O_of j) = 1 := by
-            rw [show O_of j = subslice D₁ (k + 1) 1 by simp [O_of, hja, hraEq, hc1]]; exact wordCost_subslice_lit1 hx1
-          have hgb := hgb_of j (by omega); rw [hw1', hc1] at hgb; omega
+        · have hw1' : wordCost 2 (ovSlice D₁ l r j) = 1 := by
+            rw [show ovSlice D₁ l r j = subslice D₁ (k + 1) 1 by simp [ovSlice, hja, hraEq, hc1]]
+            exact wordCost_subslice_lit1 hx1
+          have hgb := emdcp_gapBonus_ge j (le_of_eq hw1'); rw [hw1', hc1] at hgb; omega
         · by_cases hc2 : l ⟨j.1 + 1, by omega⟩ = k
-          · have hw2' : wordCost 2 (O_of j) = 2 := by
-              rw [show O_of j = subslice D₁ k 2 by simp [O_of, hja, hraEq, hc2]]; exact wordCost_subslice_lit2 hx0 hx1
-            have hUk : k ∈ emdcpUnion l r :=
-              Finset.mem_biUnion.mpr ⟨a, Finset.mem_univ a, mem_finInterval.mpr ⟨hP1, by omega⟩⟩
-            rcases emdcp_first_cover hl hlr hOv hUk with ⟨a0, hla0, hra0, hmin0, hded0⟩
+          · have hw2' : wordCost 2 (ovSlice D₁ l r j) = 2 := by
+              rw [show ovSlice D₁ l r j = subslice D₁ k 2 by simp [ovSlice, hja, hraEq, hc2]]
+              exact wordCost_subslice_lit2 hx0 hx1
+            have hUk : k ∈ emdcpUnion l r := hInU a k hP1 (by omega)
+            rcases emdcp_first_cover hi hUk with ⟨a0, hla0, hra0, hmin0, hded0⟩
             have ha0le : a0.1 ≤ a.1 := by by_contra hgt; exact hmin0 a (by omega) ⟨hP1, by omega⟩
             have hla0_le : l a0 ≤ k - 1 := by
-              by_cases heq : a0.1 = a.1
-              · rw [Fin.ext heq]; exact hP2
-              · have := hl a0 a (by omega); omega
+              by_cases heq : a0.1 = a.1; { rw [Fin.ext heq]; exact hP2 }; have := hl a0 a (by omega); omega
             have hloc0 : localExtra2 m D₁ (l a0) (r a0) k = 2 := by
               simp [localExtra2, hla0, hra0, hSeenK (l a0) hla0_le, hx0, symExtra2]
             have hded_next : ovDeduct m D₁ l r ⟨j.1 + 1, by omega⟩ k = 0 := by
-              unfold ovDeduct; simp only [show 0 < j.1 + 1 by omega, ↓reduceDIte, Nat.add_sub_cancel]
-              change (if wordCost 2 (O_of j) = 3 then _ else 0) = 0; rw [hw2']; simp
+              unfold ovDeduct; simp only [j.1.succ_pos, ↓reduceDIte, Nat.add_sub_cancel]
+              change (if wordCost 2 (ovSlice D₁ l r j) = 3 then _ else 0) = 0; rw [hw2']; simp
             have hloc_next : 1 ≤ localExtra2 m D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1 + 1, by omega⟩) k := by
               simp [localExtra2, hc2, show k < r ⟨j.1 + 1, by omega⟩ by omega, hx0, symExtra2]; split_ifs <;> omega
-            have hne0 : a0 ≠ ⟨j.1 + 1, by omega⟩ := fun h => by
-              have := congrArg Fin.val h; dsimp only [j] at this; omega
+            have hne0 : a0 ≠ ⟨j.1 + 1, by omega⟩ :=
+              fun h => by have := congrArg Fin.val h; dsimp only [j] at this; omega
             have := hPairU hUk hne0; omega
-          · have hw3 : wordCost 2 (O_of j) = 3 := by
-              have h1 : wordCost 2 (O_of j) ≤ 3 := (hOv j).1; have h2 := hSubLen j; rw [hja, hraEq] at h2; omega
-            rcases emdcp_ov3_spec hlr hOv hw3 with ⟨hrj, v, hv, _, hget⟩
+          · have hw3 : wordCost 2 (ovSlice D₁ l r j) = 3 := by
+              have h1 := (hOv j).1; have h2 := hSubLen j; dsimp only [ovSlice] at h1 h2; rw [hja, hraEq] at h1 h2
+              dsimp only [ovSlice]; rw [hja, hraEq]; omega
+            rcases emdcp_ov3_spec hi hw3 with ⟨hrj, v, hv, _, hget⟩
             rw [hja, hraEq] at hrj; have hlc : l ⟨j.1 + 1, by omega⟩ = k - 1 := by omega
-            have hget0 := hget 0 (by decide); have hget2 := hget 2 (by decide)
+            have hget0 := hget 0 (by omega); have hget2 := hget 2 (by omega)
             simp only [hlc, Nat.add_zero, show k - 1 + 2 = k + 1 by omega, hw1, hx1] at hget0 hget2
             rcases hv with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩
             · simp [mWordW] at hget2; have := x.2; omega
             · simp [mWordX] at hget0; have := w.2; omega
             · simp [mWordY] at hget0; have := w.2; omega
     · by_cases hU3 : k + 3 ∈ emdcpUnion l r
-      · rcases emdcp_first_cover hl hlr hOv hU3 with ⟨b, hlb, _, hminb, _⟩
+      · rcases emdcp_first_cover hi hU3 with ⟨b, hlb, _, hminb, _⟩
         have hba : a.1 < b.1 := by
           by_contra hle; by_cases heq : b.1 = a.1
           · have : b = a := Fin.ext heq; subst this; omega
           · have := hr b a (by omega); omega
-        have hlbEq : l b = k + 3 := by
-          by_contra hne
-          exact hU2 (Finset.mem_biUnion.mpr ⟨b, Finset.mem_univ b, mem_finInterval.mpr ⟨by omega, by omega⟩⟩)
-        have hlt := hl ⟨b.1 - 1, by omega⟩ b (by dsimp; omega); have hmin := hminb ⟨b.1 - 1, by omega⟩ (by dsimp; omega)
+        have hlbEq : l b = k + 3 := by by_contra hne; exact hU2 (hInU b (k + 2) (by omega) (by omega))
+        have := hl ⟨b.1 - 1, by omega⟩ b (by dsimp; omega); have hmin := hminb ⟨b.1 - 1, by omega⟩ (by dsimp; omega)
         have hrle : r ⟨b.1 - 1, by omega⟩ ≤ l b := by by_contra hgt; exact hmin ⟨by omega, by omega⟩
-        have hgb := hLeftGap b (by omega) hrle; rw [hlbEq] at hgb
-        have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) hU2; omega
-      · have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) hU2
-        have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) hU3; omega
+        have hgb := hLeftGap b (by omega) hrle; rw [hlbEq] at hgb; have := hNotU hU2; omega
+      · have := hNotU hU2; have := hNotU hU3; omega
   have hP4 : k + 3 < r a := by
     by_contra hle; have hraEq : r a = k + 3 := by omega
     have hLocA_k2 : localExtra2 m D₁ (l a) (r a) (k + 2) = 2 := by
@@ -2990,52 +2951,51 @@ theorem emdcp_window_containment {K m : ℕ} (D₁ : List MacroSymbol) (l r : Fi
         rw [show k + 2 - l a = (k + 1 - l a) + 1 by omega, seenBefore, hs1,
           show l a + (k + 1 - l a) = k + 1 by omega, hx1, Option.getD_some, nextNonX]
         simp [show ¬ 5 * m + 2 ≤ 2 * m + x.1 by have := x.2; omega]
-      simp [localExtra2, show l a ≤ k + 2 ∧ k + 2 < r a by omega, hs2, hx2, symExtra2]
-    have hA_ded_k2 : ovDeduct m D₁ l r a (k + 2) = 0 :=
-      emdcp_ovDeduct_eq_zero_of_prev_le hlr hOv fun hpos => by
-        have := hl ⟨a.1 - 1, by omega⟩ a (by dsimp; omega)
-        have := hmin_mid ⟨a.1 - 1, by omega⟩ (by dsimp; omega); omega
-    have hUk2 : k + 2 ∈ emdcpUnion l r :=
-      Finset.mem_biUnion.mpr ⟨a, Finset.mem_univ a, mem_finInterval.mpr ⟨by omega, hP3⟩⟩
+      simp [localExtra2, (by omega : l a ≤ k + 2), hP3, hs2, hx2, symExtra2]
+    have hA_ded_k2 : ovDeduct m D₁ l r a (k + 2) = 0 := emdcp_ovDeduct_eq_zero_of_prev_le hi fun hpos => by
+      have := hl ⟨a.1 - 1, by omega⟩ a (by dsimp; omega); have := hmin_mid ⟨a.1 - 1, by omega⟩ (by dsimp; omega); omega
+    have hUk2 : k + 2 ∈ emdcpUnion l r := hInU a (k + 2) (by omega) hP3
     have hu2_ge2 : 2 ≤ emdcpUScore m D₁ l r (k + 2) := by
       simp only [emdcpUScore, hUk2, not_true_eq_false, ↓reduceIte]
-      have := Finset.single_le_sum
-        (f := fun b : Fin K => localExtra2 m D₁ (l b) (r b) (k + 2) - ovDeduct m D₁ l r b (k + 2))
+      have := Finset.single_le_sum (f := fun b => localExtra2 m D₁ (l b) (r b) (k + 2) - ovDeduct m D₁ l r b (k + 2))
         (fun _ _ => Nat.zero_le _) (Finset.mem_univ a); omega
     by_cases hU3 : k + 3 ∈ emdcpUnion l r
-    · rcases emdcp_next_cover hl hr hlr hOv hraEq hU3 with ⟨ha1, hla1, hra1⟩
+    · rcases emdcp_next_cover hi hraEq hU3 with ⟨ha1, hla1, hra1⟩
       let j : Fin (K - 1) := ⟨a.1, by omega⟩; have hja : (⟨j.1, by omega⟩ : Fin K) = a := Fin.ext rfl
       have hl1 : l ⟨j.1 + 1, by omega⟩ ≤ k + 3 := hla1; have hr1 : k + 3 < r ⟨j.1 + 1, by omega⟩ := hra1
       by_cases hc0 : l ⟨j.1 + 1, by omega⟩ = k + 3
       · have hgb := hLeftGap ⟨j.1 + 1, by omega⟩ (by simp) (by simpa [hja, hraEq] using le_of_eq hc0.symm)
         rw [hc0] at hgb; omega
       · by_cases hc1 : l ⟨j.1 + 1, by omega⟩ = k + 2
-        · have hw1' : wordCost 2 (O_of j) = 1 := by
-            rw [show O_of j = subslice D₁ (k + 2) 1 by simp [O_of, hja, hraEq, hc1]]; exact wordCost_subslice_lit1 hx2
-          have hgb := hgb_of j (by omega); rw [hw1', hc1] at hgb; omega
-        · have hLocNext2 : localExtra2 m D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1 + 1, by omega⟩) (k + 2) = 2 := by
-            simp [localExtra2, show l ⟨j.1 + 1, by omega⟩ ≤ k + 2 ∧ k + 2 < r ⟨j.1 + 1, by omega⟩ by omega,
-              hr1, hx2, hy1, symExtra2, y.2]
+        · have hw1' : wordCost 2 (ovSlice D₁ l r j) = 1 := by
+            rw [show ovSlice D₁ l r j = subslice D₁ (k + 2) 1 by simp [ovSlice, hja, hraEq, hc1]]
+            exact wordCost_subslice_lit1 hx2
+          have hgb := emdcp_gapBonus_ge j (le_of_eq hw1'); rw [hw1', hc1] at hgb; omega
+        · have hLocNext2 : localExtra2 m D₁ (l ⟨j.1 + 1, ha1⟩) (r ⟨j.1 + 1, ha1⟩) (k + 2) = 2 := by
+            simp [localExtra2, (by omega : l ⟨j.1 + 1, ha1⟩ ≤ k + 2),
+              (by omega : k + 2 < r ⟨j.1 + 1, ha1⟩), hr1, hx2, hy1, symExtra2, y.2]
           have hDedNextLe1 : ovDeduct m D₁ l r ⟨j.1 + 1, by omega⟩ (k + 2) ≤ 1 := by
             by_cases hc2 : l ⟨j.1 + 1, by omega⟩ = k + 1
-            · have hw2' : wordCost 2 (O_of j) = 2 := by
-                rw [show O_of j = subslice D₁ (k + 1) 2 by simp [O_of, hja, hraEq, hc2]]
+            · have hw2' : wordCost 2 (ovSlice D₁ l r j) = 2 := by
+                rw [show ovSlice D₁ l r j = subslice D₁ (k + 1) 2 by simp [ovSlice, hja, hraEq, hc2]]
                 exact wordCost_subslice_lit2 hx1 hx2
-              unfold ovDeduct; simp only [show 0 < j.1 + 1 by omega, ↓reduceDIte, Nat.add_sub_cancel]
-              change (if wordCost 2 (O_of j) = 3 then _ else 0) ≤ 1; rw [hw2']; simp
+              unfold ovDeduct; simp only [j.1.succ_pos, ↓reduceDIte, Nat.add_sub_cancel]
+              change (if wordCost 2 (ovSlice D₁ l r j) = 3 then _ else 0) ≤ 1; rw [hw2']; simp
             · have hlc : l ⟨j.1 + 1, by omega⟩ = k := by
-                have h1 : wordCost 2 (O_of j) ≤ 3 := (hOv j).1; have h2 := hSubLen j; rw [hja, hraEq] at h2; omega
-              unfold ovDeduct; simp only [show 0 < j.1 + 1 by omega, ↓reduceDIte, Nat.add_sub_cancel, hlc, hx0]
+                have h1 := (hOv j).1; have h2 := hSubLen j
+                dsimp only [ovSlice] at h1 h2; rw [hja, hraEq] at h1 h2; omega
+              unfold ovDeduct; simp only [j.1.succ_pos, ↓reduceDIte, Nat.add_sub_cancel, hlc, hx0]
               split_ifs <;> omega
-          have hne_a : a ≠ ⟨j.1 + 1, by omega⟩ := fun h => by have := congrArg Fin.val h; dsimp only [j] at this; omega
+          have hne_a : a ≠ ⟨j.1 + 1, by omega⟩ :=
+            fun h => by have := congrArg Fin.val h; dsimp only [j] at this; omega
           have := hPairU hUk2 hne_a; omega
-    · have := emdcp_uScore_ge_two_of_not_mem (m := m) (D₁ := D₁) hU3; omega
+    · have := hNotU hU3; omega
   refine ⟨a, ?_⟩
   let w5 : List ℕ := [2 * w.1 + 1, 5 * m, 2 * m + x.1, 5 * m + 1, 3 * m + 2 * y.1]
   have h5_eq : subslice D₁ (k - 1) 5 = w5.map Sum.inl := by
     apply List.ext_getElem
-    · simp only [subslice, List.length_take, List.length_drop, List.length_map, w5, List.length_cons,
-        List.length_nil]; have := (hlr a).2; omega
+    · simp only [subslice, List.length_take, List.length_drop, List.length_map, w5, List.length_cons, List.length_nil]
+      have := (hlr a).2; omega
     · intro t ht1 ht2; have ht5 : t < 5 := by simpa [w5] using ht2
       have hget : (subslice D₁ (k - 1) 5)[t]? = some (w5.map Sum.inl)[t] := by
         simp only [subslice, List.getElem?_take_of_lt ht5, List.getElem?_drop]
@@ -3082,8 +3042,8 @@ theorem reduce3DMToEMDCP_forward {inst : ThreeDMInst} (hYes : ThreeDMYes inst) :
     have hm3 : 3 ≤ (linearize3DM inst).m := by rw [linearize3DM_m]; omega
     rcases exists_imdcp_of_threeDMYes hm3 hYes' with ⟨C, σ, hOver, hPtrLt, hCost, hσ, k, hder⟩
     set inst' := linearize3DM inst
-    have h3m_lt : 3 * inst'.m < (macro3DMString inst').length := by
-      rw [length_macro3DMString]; unfold macroReps; nlinarith
+    have h3m_lt : 3 * inst'.m < (macro3DMString inst').length :=
+      three_mul_lt_macro3DMString_length inst' (by omega)
     let σ' : ℕ → List MacroSymbol := fun p => if p = 3 * inst'.m then C else σ p
     have hOverC : IsOver (macro3DMAlpha inst') (macro3DMString inst').length [Sum.inr (3 * inst'.m)] := by
       intro c hc; simp only [List.mem_singleton] at hc; subst hc; exact h3m_lt
@@ -3116,26 +3076,355 @@ theorem reduce3DMToEMDCP_forward {inst : ThreeDMInst} (hYes : ThreeDMYes inst) :
     · exact List.infix_refl C
     · exact hσ p hp
 
+private theorem emdcp_build_intervals {inst' : ThreeDMInst} (hlin : IsLinear3DM inst')
+    {D₁ C₁ : List MacroSymbol} {σ₁ : ℕ → List MacroSymbol} {τ₁ : ℕ → List ℕ} {P : ℕ → Bool} {steps₁ : ℕ}
+    (hP : ∀ p, P p = true ↔ ¬ IsElemWord inst'.m (τ₁ p))
+    (hσ₁ : ∀ p < (macro3DMString inst').length, σ₁ p <:+: D₁)
+    (hτ₁ : ∀ p tp kp, DerivesIn σ₁ (σ₁ p) tp kp → τ₁ p = tp)
+    (hPtrInD1 : ∀ p, Sum.inr p ∈ D₁ → 3 ≤ (τ₁ p).length ∧ ∃ kp, DerivesIn σ₁ (σ₁ p) (τ₁ p) kp)
+    (hPtrUsed : ∀ p ∈ usedPtrs σ₁ steps₁ C₁, p < (macro3DMString inst').length ∧ 3 ≤ (τ₁ p).length)
+    (hder₁ : DerivesIn σ₁ C₁ (macro3DMString inst') steps₁)
+    (hEvNodup : (expandEvents σ₁ P steps₁ C₁).Nodup) :
+    ∃ (l r pOf : Fin (expandEvents σ₁ P steps₁ C₁).length → ℕ),
+      EmdcpIntv inst'.m D₁ l r ∧ (∀ a, l a < r a) ∧
+      (∀ a, subslice D₁ (l a) (r a - l a) = σ₁ (pOf a)) ∧
+      (∀ a, pOf a ∈ expandEvents σ₁ P steps₁ C₁) ∧
+      (∀ g : ℕ → ℕ, ((expandEvents σ₁ P steps₁ C₁).map g).sum = ∑ a, g (pOf a)) := by
+  classical
+  let ev := expandEvents σ₁ P steps₁ C₁; let K := ev.length
+  have hWit : ∀ p ∈ ev, ∃ l0, l0 + (σ₁ p).length ≤ D₁.length ∧ subslice D₁ l0 (σ₁ p).length = σ₁ p :=
+    fun p hp => by
+      rcases hσ₁ p (hPtrUsed p (mem_expandEvents_prop P hder₁ hp).2).1 with ⟨pre, _, hEq⟩
+      exact ⟨pre.length, by rw [← hEq]; simp [List.length_append],
+        by rw [← hEq, subslice, List.append_assoc, List.drop_left, List.take_left]⟩
+  let wL : ℕ → ℕ := fun p => if hp : p ∈ ev then Classical.choose (hWit p hp) else 0
+  let wR : ℕ → ℕ := fun p => wL p + (σ₁ p).length
+  have hwSpec : ∀ p ∈ ev, wR p ≤ D₁.length ∧ subslice D₁ (wL p) (wR p - wL p) = σ₁ p := fun p hp => by
+    simp only [wL, wR, hp, ↓reduceDIte, Nat.add_sub_cancel_left]; exact Classical.choose_spec (hWit p hp)
+  have hNoInc : ∀ p1 ∈ ev, ∀ p2 ∈ ev, p1 ≠ p2 → ¬ (σ₁ p1 <:+: σ₁ p2) := fun p1 hp1 p2 hp2 hne hinf => by
+    have hP1 : ¬ IsElemWord inst'.m (τ₁ p1) := (hP p1).mp (mem_expandEvents_prop P hder₁ hp1).1
+    have hu1 := (mem_expandEvents_prop P hder₁ hp1).2; have hu2 := (mem_expandEvents_prop P hder₁ hp2).2
+    rcases usedPtrs_spec hder₁ hu1 with ⟨tp1, kp1, _, hdp1, _⟩
+    have htwo := two_occ_of_two_distinct_usedPtrs hne (List.infix_refl _) hinf hdp1 hder₁ hu1 hu2
+    rw [← hτ₁ p1 tp1 kp1 hdp1] at htwo; exact hP1 (macro3DM_two_occ_isElem hlin (hPtrUsed p1 hu1).2 htwo)
+  have hwL_inj : Set.InjOn wL (ev.toFinset : Set ℕ) := fun p1 hp1 p2 hp2 hEq => by
+    by_contra hne; have hp1' := List.mem_toFinset.mp hp1; have hp2' := List.mem_toFinset.mp hp2
+    rcases hwSpec p1 hp1' with ⟨hr1, hs1⟩; rcases hwSpec p2 hp2' with ⟨hr2, hs2⟩
+    rcases le_total (wR p1) (wR p2) with hle | hle
+    · exact hNoInc p1 hp1' p2 hp2' hne
+        (by rw [← hs1, ← hs2]; exact subslice_isInfix_of_le D₁ (le_of_eq hEq.symm) hle hr2)
+    · exact hNoInc p2 hp2' p1 hp1' (Ne.symm hne)
+        (by rw [← hs1, ← hs2]; exact subslice_isInfix_of_le D₁ (le_of_eq hEq) hle hr1)
+  set S : Finset ℕ := ev.toFinset.image wL
+  have hScard : S.card = K := by rw [Finset.card_image_of_injOn hwL_inj, List.toFinset_card_of_nodup hEvNodup]
+  let emb : Fin K ↪o ℕ := S.orderEmbOfFin hScard
+  have hpOfEx : ∀ a : Fin K, ∃ p ∈ ev, wL p = emb a := fun a => by
+    rcases Finset.mem_image.mp (S.orderEmbOfFin_mem hScard a) with ⟨p, hp, hEq⟩
+    exact ⟨p, List.mem_toFinset.mp hp, hEq⟩
+  let pOf : Fin K → ℕ := fun a => Classical.choose (hpOfEx a)
+  have hpOf_mem : ∀ a : Fin K, pOf a ∈ ev := fun a => (Classical.choose_spec (hpOfEx a)).1
+  have hpOf_L : ∀ a : Fin K, wL (pOf a) = emb a := fun a => (Classical.choose_spec (hpOfEx a)).2
+  have hpOf_inj : Function.Injective pOf := fun a b hEq =>
+    emb.injective ((hpOf_L a).symm.trans ((congrArg wL hEq).trans (hpOf_L b)))
+  let l : Fin K → ℕ := fun a => emb a; let r : Fin K → ℕ := fun a => wR (pOf a)
+  have hl : ∀ a b : Fin K, a.1 < b.1 → l a < l b := fun _ _ hab => emb.strictMono hab
+  have hlr : ∀ a : Fin K, l a ≤ r a ∧ r a ≤ D₁.length := fun a =>
+    ⟨by dsimp only [l, r]; rw [← hpOf_L a]; simp [wR], (hwSpec (pOf a) (hpOf_mem a)).1⟩
+  have hlr_lt : ∀ a : Fin K, l a < r a := fun a => by
+    have hu_a := (mem_expandEvents_prop P hder₁ (hpOf_mem a)).2; have hlen3 := (hPtrUsed (pOf a) hu_a).2
+    rcases usedPtrs_spec hder₁ hu_a with ⟨tp, kp, _, hdp, _⟩
+    have hpos : 0 < (σ₁ (pOf a)).length := by
+      cases hEq : σ₁ (pOf a) with
+      | nil =>
+        rw [hEq] at hdp; cases hdp
+        rw [hτ₁ (pOf a) [] 0 (by rw [hEq]; exact DerivesIn.nil)] at hlen3; simp at hlen3
+      | cons _ _ => simp
+    dsimp only [l, r]; rw [← hpOf_L a]; simp only [wR]; omega
+  have hsubEq : ∀ a : Fin K, subslice D₁ (l a) (r a - l a) = σ₁ (pOf a) := fun a => by
+    dsimp only [l, r]; rw [← hpOf_L a]; exact (hwSpec (pOf a) (hpOf_mem a)).2
+  have hr : ∀ a b : Fin K, a.1 < b.1 → r a < r b := fun a b hab => by
+    by_contra hle; have hne : pOf b ≠ pOf a := fun h => by have := congrArg Fin.val (hpOf_inj h); omega
+    exact hNoInc (pOf b) (hpOf_mem b) (pOf a) (hpOf_mem a) hne
+      (by rw [← hsubEq b, ← hsubEq a]; exact subslice_isInfix_of_le D₁ (le_of_lt (hl a b hab)) (by omega) (hlr a).2)
+  have hEvSum : ∀ (g : ℕ → ℕ), (ev.map g).sum = ∑ a : Fin K, g (pOf a) := fun g => by
+    rw [← List.sum_toFinset _ hEvNodup]
+    refine (Finset.sum_bij (fun a _ => pOf a) (fun a _ => List.mem_toFinset.mpr (hpOf_mem a))
+      (fun _ _ _ _ h => hpOf_inj h) (fun p hp => ?_) (fun _ _ => rfl)).symm
+    have hmem := (S.range_orderEmbOfFin hScard).symm ▸ Finset.mem_coe.mpr (Finset.mem_image.mpr ⟨p, hp, rfl⟩)
+    rcases (hmem : wL p ∈ Set.range emb) with ⟨a, ha⟩
+    exact ⟨a, Finset.mem_univ a, hwL_inj (Finset.mem_coe.mpr (List.mem_toFinset.mpr (hpOf_mem a)))
+      (Finset.mem_coe.mpr hp) ((hpOf_L a).trans ha)⟩
+  have hSubDer : ∀ {u : List MacroSymbol}, (∀ c ∈ u, c ∈ D₁) → ∃ tu ku, DerivesIn σ₁ u tu ku ∧
+      wordCost 2 u ≤ tu.length ∧ ((∃ q, Sum.inr q ∈ u) → wordCost 2 u + 1 ≤ tu.length) := by
+    intro u; induction u with
+    | nil => intro _; exact ⟨[], 0, DerivesIn.nil, le_refl _, fun ⟨_, h⟩ => by cases h⟩
+    | cons c u' ih =>
+      intro hu; rcases ih (fun x hx => hu x (List.mem_cons_of_mem _ hx)) with ⟨tu', ku', hd', hle', hstr'⟩
+      cases c with
+      | inl a =>
+        have hw : wordCost 2 (Sum.inl a :: u') = 1 + wordCost 2 u' := by simp [wordCost, symCost]
+        refine ⟨a :: tu', ku', DerivesIn.inl hd', by rw [hw, List.length_cons]; omega, fun ⟨q, hq⟩ => ?_⟩
+        rcases List.mem_cons.mp hq with h0 | h1; { cases h0 }; have := hstr' ⟨q, h1⟩; rw [hw, List.length_cons]; omega
+      | inr q =>
+        have hw : wordCost 2 (Sum.inr q :: u') = 2 + wordCost 2 u' := by simp [wordCost, symCost]
+        rcases hPtrInD1 q (hu _ List.mem_cons_self) with ⟨_, kq, hdq⟩
+        exact ⟨τ₁ q ++ tu', kq + 1 + ku', DerivesIn.inr hdq hd', by rw [hw, List.length_append]; omega,
+          fun _ => by rw [hw, List.length_append]; omega⟩
+  have hOv : ∀ j : Fin (K - 1), wordCost 2 (ovSlice D₁ l r j) ≤ 3 ∧
+      (wordCost 2 (ovSlice D₁ l r j) = 3 → ∃ v, IsElemWord inst'.m v ∧ ovSlice D₁ l r j = v.map Sum.inl) := fun j => by
+    set O := ovSlice D₁ l r j
+    let j0 : Fin K := ⟨j.1, by omega⟩; let j1 : Fin K := ⟨j.1 + 1, by omega⟩
+    rcases hSubDer (u := O) (fun c hc => List.mem_of_mem_drop (List.mem_of_mem_take hc)) with ⟨tO, kO, hdO, hleO, hstrO⟩
+    have hO1 : O <:+: σ₁ (pOf j0) := by
+      rw [← hsubEq j0]; exact subslice_isInfix_of_le D₁ (hl j0 j1 (by simp [j0, j1])).le (le_refl _) (hlr _).2
+    have hO2 : O <:+: σ₁ (pOf j1) := by
+      rw [← hsubEq j1]; exact subslice_isInfix_of_le D₁ (le_refl _) (hr j0 j1 (by simp [j0, j1])).le (hlr _).2
+    have hne : pOf j0 ≠ pOf j1 := fun h => by have := congrArg Fin.val (hpOf_inj h); simp [j0, j1] at this
+    have htwo := two_occ_of_two_distinct_usedPtrs hne hO1 hO2 hdO hder₁
+      (mem_expandEvents_prop P hder₁ (hpOf_mem j0)).2 (mem_expandEvents_prop P hder₁ (hpOf_mem j1)).2
+    have htO_le3 : tO.length ≤ 3 := by
+      by_cases h3 : 3 ≤ tO.length
+      · rcases macro3DM_two_occ_isElem hlin h3 htwo with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;>
+          simp [mWordW, mWordX, mWordY]
+      · omega
+    refine ⟨by omega, fun hw3 => ?_⟩
+    have hnoPtr : ∀ q, Sum.inr q ∉ O := fun q hq => by have := hstrO ⟨q, hq⟩; omega
+    exact ⟨tO, macro3DM_two_occ_isElem hlin (by omega) htwo, derivesIn_pure hnoPtr hdO⟩
+  exact ⟨l, r, pOf, ⟨hl, hr, hlr, hOv⟩, hlr_lt, hsubEq, hpOf_mem, hEvSum⟩
+
+private theorem emdcp_triple_of_sat_window {inst' : ThreeDMInst}
+    {D₁ C₁ : List MacroSymbol} {σ₁ : ℕ → List MacroSymbol} {P : ℕ → Bool} {steps₁ K : ℕ}
+    {l r pOf : Fin K → ℕ} (hi : EmdcpIntv inst'.m D₁ l r)
+    (hder₁ : DerivesIn σ₁ C₁ (macro3DMString inst') steps₁)
+    (hsubEq : ∀ a : Fin K, subslice D₁ (l a) (r a - l a) = σ₁ (pOf a))
+    (hpOf_mem : ∀ a : Fin K, pOf a ∈ expandEvents σ₁ P steps₁ C₁)
+    {k : ℕ} {w x y : Fin inst'.m} (hk2 : 2 ≤ k) (hkLen : k + 4 < D₁.length)
+    (hw1 : D₁[k - 1]? = some (Sum.inl (2 * w.1 + 1))) (hx0 : D₁[k]? = some (Sum.inl (5 * inst'.m)))
+    (hx1 : D₁[k + 1]? = some (Sum.inl (2 * inst'.m + x.1))) (hx2 : D₁[k + 2]? = some (Sum.inl (5 * inst'.m + 1)))
+    (hy1 : D₁[k + 3]? = some (Sum.inl (3 * inst'.m + 2 * y.1)))
+    (hsc_mid : emdcpScore inst'.m D₁ l r (k + 1) = 0)
+    (hW2 : emdcpScore inst'.m D₁ l r (k - 1) + emdcpScore inst'.m D₁ l r k ≤ 2)
+    (hY2 : emdcpScore inst'.m D₁ l r (k + 2) + emdcpScore inst'.m D₁ l r (k + 3) ≤ 2) :
+    (w, x, y) ∈ inst'.triples := by
+  rcases emdcp_window_containment D₁ l r hi.hl hi.hr hi.hlr hi.hOv hk2 hkLen hw1 hx0 hx1 hx2 hy1 hsc_mid hW2 hY2 with
+    ⟨a, hinf5⟩
+  rw [hsubEq a] at hinf5
+  rcases usedPtrs_spec hder₁ (mem_expandEvents_prop P hder₁ (hpOf_mem a)).2 with ⟨_, _, _, hda, hinf_ta⟩
+  rcases hinf5 with ⟨_, suf, hEq⟩; rw [← hEq] at hda
+  rcases derivesIn_split hda with ⟨_, tsuf, _, _, rfl, _, hd1, _⟩
+  rcases derivesIn_split hd1 with ⟨tpre, _, _, _, rfl, _, _, hd5⟩
+  rcases derivesIn_unique hd5 (derivesIn_map_inl σ₁ _) with ⟨rfl, _⟩
+  have hlt5 : ∀ c ∈ [2 * w.1 + 1, 5 * inst'.m, 2 * inst'.m + x.1, 5 * inst'.m + 1, 3 * inst'.m + 2 * y.1],
+      c < 5 * inst'.m + 2 := fun c hc => by
+    have := w.2; have := x.2; have := y.2; simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
+    rcases hc with rfl | rfl | rfl | rfl | rfl <;> omega
+  rcases infix_block_of_no_sent (5 * inst'.m + 2) (macro3DMBlocks inst')
+      (fun b hb => (macro3DMBlocks_props inst' b hb).1) (by simp) hlt5
+      (List.IsInfix.trans ⟨tpre, tsuf, by simp [List.append_assoc]⟩ hinf_ta) with ⟨idx, hinf_b⟩
+  have hb_mem : (macro3DMBlocks inst')[idx.1] ∈ macro3DMBlocks inst' := List.getElem_mem idx.2
+  dsimp only [macro3DMBlocks] at hinf_b hb_mem
+  simp only [List.mem_append, List.mem_flatMap, List.mem_finRange, true_and, List.mem_replicate, List.mem_map] at hb_mem
+  rcases hb_mem with ((⟨_, _, hbEq⟩ | ⟨_, _, hbEq⟩) | ⟨_, _, hbEq⟩) | ⟨tr, htr, hbEq⟩
+  · rw [hbEq] at hinf_b; have := hinf_b.length_le; simp [mWordW] at this
+  · rw [hbEq] at hinf_b; have := hinf_b.length_le; simp [mWordX] at this
+  · rw [hbEq] at hinf_b; have := hinf_b.length_le; simp [mWordY] at this
+  · rw [← hbEq] at hinf_b
+    have hmemW := mWordT_char_class (hinf_b.subset (by simp : 2 * w.1 + 1 ∈ _))
+    have hmemX := mWordT_char_class (hinf_b.subset (by simp : 2 * inst'.m + x.1 ∈ _))
+    have hmemY := mWordT_char_class (hinf_b.subset (by simp : 3 * inst'.m + 2 * y.1 ∈ _))
+    have := w.2; have := x.2; have := y.2
+    have hwEq : w.1 = tr.1.1 := by have := hmemW.1 (by omega); omega
+    have hxEq : x.1 = tr.2.1.1 := by have := hmemX.2.1 ⟨by omega, by omega⟩; omega
+    have hyEq : y.1 = tr.2.2.1 := by have := hmemY.2.2 ⟨by omega, by omega⟩; omega
+    exact (show (w, x, y) = tr from Prod.ext (Fin.ext hwEq) (Prod.ext (Fin.ext hxEq) (Fin.ext hyEq))) ▸ htr
+
+private theorem emdcp_threeDMYes_of_flattened (inst : ThreeDMInst) {inst' : ThreeDMInst}
+    (hinst' : inst' = linearize3DM inst) (hm3 : 3 ≤ inst'.m) (hlin : IsLinear3DM inst')
+    {D C D₁ C₁ : List MacroSymbol} {σ σ₁ : ℕ → List MacroSymbol} {τ τ₁ : ℕ → List ℕ} {steps₁ : ℕ}
+    (hOverD : IsOver (macro3DMAlpha inst') (macro3DMString inst').length D)
+    (hOverC : IsOver (macro3DMAlpha inst') (macro3DMString inst').length C)
+    (hτ_orig : ∀ p tp kp, DerivesIn σ (σ p) tp kp → τ p = tp)
+    (hτ_nil : ∀ p, (¬ ∃ tp kp, DerivesIn σ (σ p) tp kp) → τ p = [])
+    (hD₁ : D₁ = flattenSmall τ 2 D) (hC₁ : C₁ = flattenSmall τ 2 C)
+    (hσ₁_eq : ∀ p, σ₁ p = flattenSmall τ 2 (σ p))
+    (hcost₁ : wordCost 2 D₁ + wordCost 2 C₁ ≤ macro3DMBase inst' + 2 * inst'.m + 2)
+    (hσ₁ : ∀ p < (macro3DMString inst').length, σ₁ p <:+: D₁)
+    (hder₁ : DerivesIn σ₁ C₁ (macro3DMString inst') steps₁)
+    (hτ₁ : ∀ p tp kp, DerivesIn σ₁ (σ₁ p) tp kp → τ₁ p = tp) :
+    ThreeDMYes inst := by
+  classical
+  have hTauGe3 : ∀ {p : ℕ}, 2 < (τ p).length → 3 ≤ (τ₁ p).length ∧ ∃ kp, DerivesIn σ₁ (σ₁ p) (τ₁ p) kp :=
+    fun {p} hlen2 => by
+      have hex : ∃ tp kp, DerivesIn σ (σ p) tp kp := by
+        by_contra hno; rw [hτ_nil p hno] at hlen2; simp at hlen2
+      rcases hex with ⟨tp, kp, hdp⟩; rcases derivesIn_flattenSmall 2 hτ_orig hdp with ⟨kp', _, hdp'⟩
+      have hdp₁ : DerivesIn σ₁ (σ₁ p) tp kp' := by simpa only [← hσ₁_eq] using hdp'
+      have hτEq : τ₁ p = τ p := (hτ₁ p tp kp' hdp₁).trans (hτ_orig p tp kp hdp).symm
+      exact ⟨by rw [hτEq]; omega, kp', hτ₁ p tp kp' hdp₁ ▸ hdp₁⟩
+  have hPtrInD1 : ∀ p, Sum.inr p ∈ D₁ →
+      p < (macro3DMString inst').length ∧ 3 ≤ (τ₁ p).length ∧ ∃ kp, DerivesIn σ₁ (σ₁ p) (τ₁ p) kp :=
+    fun p hp => ⟨hOverD (Sum.inr p) (mem_flattenSmall_inr (hD₁ ▸ hp)),
+      hTauGe3 (gt_of_mem_flattenSmall (hD₁ ▸ hp))⟩
+  have hPtrUsed : ∀ p ∈ usedPtrs σ₁ steps₁ C₁, p < (macro3DMString inst').length ∧ 3 ≤ (τ₁ p).length := by
+    have hgen : ∀ {u t k}, DerivesIn σ₁ u t k →
+        (∀ q, Sum.inr q ∈ u → q < (macro3DMString inst').length ∧ 2 < (τ q).length) →
+        ∀ p ∈ usedPtrs σ₁ k u, p < (macro3DMString inst').length ∧ 2 < (τ p).length := by
+      intro u t k d; induction d with
+      | nil => intro _ p hm; simp [usedPtrs] at hm
+      | inl _ ih =>
+        intro hu p hm; simp only [usedPtrs] at hm; exact ih (fun q hq => hu q (List.mem_cons_of_mem _ hq)) p hm
+      | @inr q _ _ _ _ _ hq hu ihq ihu =>
+        intro hU p hm; rcases hU q List.mem_cons_self with ⟨hqlt, hq2⟩
+        rw [(partialExpand_inr_eq (fun _ => false) hq hu).1] at hm
+        rcases List.mem_cons.mp hm with rfl | hrest
+        · exact ⟨hqlt, hq2⟩
+        · rcases List.mem_append.mp hrest with h1 | h2
+          · exact ihq (fun r hr => hOverD (Sum.inr r) (mem_flattenSmall_inr (hD₁ ▸ (hσ₁ q hqlt).subset hr)) |>
+              fun hlt => ⟨hlt, gt_of_mem_flattenSmall (hD₁ ▸ (hσ₁ q hqlt).subset hr)⟩) p h1
+          · exact ihu (fun r hr => hU r (List.mem_cons_of_mem _ hr)) p h2
+    intro p hp
+    rcases hgen hder₁ (fun r hr => ⟨hOverC (Sum.inr r) (mem_flattenSmall_inr (hC₁ ▸ hr)),
+      gt_of_mem_flattenSmall (hC₁ ▸ hr)⟩) p hp with ⟨hplt, hτ2⟩
+    exact ⟨hplt, (hTauGe3 hτ2).1⟩
+  let P : ℕ → Bool := fun p => decide (¬ IsElemWord inst'.m (τ₁ p))
+  have hP : ∀ p, P p = true ↔ ¬ IsElemWord inst'.m (τ₁ p) := fun p => by simp [P]
+  rcases derivesIn_partialExpand P hder₁ with ⟨k_elem, hder_elem⟩
+  have hC_elem_ptrs : ∀ p, Sum.inr p ∈ partialExpand σ₁ P steps₁ C₁ →
+      3 ≤ (τ₁ p).length ∧ (∀ a ∈ τ₁ p, a < 5 * inst'.m + 2) ∧ IsElemWord inst'.m (τ₁ p) := fun p hp => by
+    rcases ptr_of_mem_partialExpand P hder₁ hp with ⟨hPf, hmem⟩
+    have hEl : IsElemWord inst'.m (τ₁ p) := by simpa [P] using hPf
+    exact ⟨(hPtrUsed p hmem).2, isElemWord_lt hEl, hEl⟩
+  rcases derivesIn_joinWithSentinels_decomp hτ₁ (fun b hb => (macro3DMBlocks_props inst' b hb).1)
+      (fun p hp => ⟨(hC_elem_ptrs p hp).1, (hC_elem_ptrs p hp).2.1⟩) hder_elem with
+    ⟨ws, hwsLen, hC_elemEq, hwsDer⟩
+  have hwsElem : ∀ w ∈ ws, ∀ p, Sum.inr p ∈ w → IsElemWord inst'.m (τ₁ p) := fun w hw p hp => by
+    rcases List.getElem_of_mem hw with ⟨idx, hidx, rfl⟩
+    have hinf := getElem_infix_joinMacroWithSentinels (5 * inst'.m + 2) ws ⟨idx, hidx⟩
+    rw [← hC_elemEq] at hinf; exact (hC_elem_ptrs p (hinf.subset hp)).2.2
+  have hCostElem := wordCost_macro3DM_elem_eq inst' hτ₁ hwsLen hwsDer hwsElem
+  rw [← hC_elemEq] at hCostElem
+  have hTele := wordCost_partialExpand_add P hder₁
+  set ev := expandEvents σ₁ P steps₁ C₁; set K := ev.length
+  have hEvNodup : ev.Nodup := by
+    rw [List.nodup_iff_count_le_one]; intro p; by_contra hgt
+    have h2e : 2 ≤ ev.count p := by omega
+    have h2u : 2 ≤ (usedPtrs σ₁ steps₁ C₁).count p := le_trans h2e (count_expandEvents_le_usedPtrs P p hder₁)
+    have hmem : p ∈ ev := List.count_pos_iff.mp (by omega)
+    have hPtrue : ¬ IsElemWord inst'.m (τ₁ p) := (hP p).mp (mem_expandEvents_prop P hder₁ hmem).1
+    rcases two_occ_of_two_usedPtrs hder₁ h2u with ⟨tp, kp, hdp, htwo⟩
+    rw [← hτ₁ p tp kp hdp] at htwo
+    exact hPtrue (macro3DM_two_occ_isElem hlin (hPtrUsed p (mem_expandEvents_prop P hder₁ hmem).2).2 htwo)
+  have hLitInD1 : ∀ {u : List ℕ}, u.length = 3 →
+      (∃ i : Fin (macro3DMBlocks inst').length, ∃ p, ws[i.1]'(by rw [hwsLen]; exact i.2) = [Sum.inr p] ∧ τ₁ p = u) →
+      u.map Sum.inl <:+: D₁ := by
+    rintro u hu3 ⟨i, p0, hwEq, hp0eq⟩
+    have hp0used := (ptr_of_mem_partialExpand P hder₁ ((hC_elemEq ▸ getElem_infix_joinMacroWithSentinels
+      (5 * inst'.m + 2) ws ⟨i.1, by rw [hwsLen]; exact i.2⟩).subset
+        (by rw [hwEq]; exact List.mem_singleton_self _))).2
+    rcases usedPtrs_spec hder₁ hp0used with ⟨tp0, kp0, _, hdp0, _⟩
+    have htp0 : tp0 = u := (hτ₁ p0 tp0 kp0 hdp0).symm.trans hp0eq; subst htp0
+    exact literal_triple_in_D_of_used_ptr hσ₁ hτ₁ (fun p hp => ⟨(hPtrInD1 p hp).1, (hPtrInD1 p hp).2.1⟩)
+      (hPtrUsed p0 hp0used).1 hu3 hdp0
+  have hK : 1 ≤ K := by
+    by_contra hK0
+    have hevNil : expandEvents σ₁ P steps₁ C₁ = [] :=
+      List.eq_nil_of_length_eq_zero (by dsimp only [K, ev] at hK0; omega)
+    dsimp only [ev, K] at hTele
+    rw [hevNil] at hTele; simp only [List.length_nil, List.map_nil, List.sum_nil, Nat.mul_zero, Nat.add_zero] at hTele
+    have hExtraLt : ∑ i : Fin (macro3DMBlocks inst').length, blockExtraCoin inst'.m τ₁
+        (macro3DMBlocks inst')[i.1] (ws[i.1]'(by rw [hwsLen]; exact i.2)) < macroReps inst'.m := by
+      unfold macroReps; omega
+    rcases pigeonhole_elem_ptrs_of_extra_lt inst' hτ₁ hwsLen hwsDer hwsElem hExtraLt with ⟨hPW, hPX, hPY⟩
+    have hcard : 5 * inst'.m ≤ D₁.length :=
+      calc 5 * inst'.m = ((Finset.range (5 * inst'.m)).image Sum.inl).card := by
+            rw [Finset.card_image_of_injective _ (fun _ _ h => Sum.inl.inj h), Finset.card_range]
+        _ ≤ D₁.toFinset.card := Finset.card_le_card fun c hc => by
+            rcases Finset.mem_image.mp hc with ⟨a, ha, rfl⟩
+            have hlt5 := Finset.mem_range.mp ha; refine List.mem_toFinset.mpr ?_
+            by_cases c1 : a < 2 * inst'.m
+            · exact (hLitInD1 rfl (hPW ⟨a / 2, by omega⟩)).subset (by simp [mWordW]; omega)
+            · by_cases c2 : a < 3 * inst'.m
+              · exact (hLitInD1 rfl (hPX ⟨a - 2 * inst'.m, by omega⟩)).subset (by simp [mWordX]; omega)
+              · exact (hLitInD1 rfl (hPY ⟨(a - 3 * inst'.m) / 2, by omega⟩)).subset (by simp [mWordY]; omega)
+        _ ≤ D₁.length := List.toFinset_card_le D₁
+    have := wordCost_eq_length_add (by omega : 1 ≤ 2) D₁; omega
+  rcases emdcp_build_intervals hlin hP hσ₁ hτ₁ (fun p hp => (hPtrInD1 p hp).2) hPtrUsed hder₁ hEvNodup with
+    ⟨l, r, pOf, hi, hlr_lt, hsubEq, hpOf_mem, hEvSum⟩
+  have hSumCostEv : (ev.map fun p => wordCost 2 (σ₁ p)).sum =
+      (∑ i ∈ emdcpUnion l r, symCost 2 (D₁[i]?.getD (Sum.inr 0))) +
+      ∑ j : Fin (K - 1), wordCost 2 (ovSlice D₁ l r j) := by
+    rw [hEvSum, Finset.sum_congr rfl (g := fun a => ∑ i ∈ finInterval (l a) (r a), symCost 2 (D₁[i]?.getD (Sum.inr 0)))
+        fun a _ => by rw [← hsubEq a, ← sum_symCost_eq_wordCost_subslice D₁ (hi.hlr a).1 (hi.hlr a).2],
+      proper_interval_sum_eq l r (fun i => symCost 2 (D₁[i]?.getD (Sum.inr 0))) hi.hl hi.hr (fun a => (hi.hlr a).1)]
+    congr 1; refine Finset.sum_congr rfl fun j _ => ?_
+    by_cases hle : l ⟨j.1 + 1, by omega⟩ ≤ r ⟨j.1, by omega⟩
+    · exact sum_symCost_eq_wordCost_subslice D₁ hle (hi.hlr _).2
+    · have hempty : finInterval (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩) = ∅ := by
+        ext i; simp only [mem_finInterval, Finset.notMem_empty, iff_false]; omega
+      rw [hempty]; simp [ovSlice, show r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩ = 0 by omega, subslice, wordCost]
+  have hD1Split : wordCost 2 D₁ =
+      (∑ i ∈ (Finset.range D₁.length) \ emdcpUnion l r, symCost 2 (D₁[i]?.getD (Sum.inr 0))) +
+      ∑ i ∈ emdcpUnion l r, symCost 2 (D₁[i]?.getD (Sum.inr 0)) := by
+    have h0 := sum_symCost_eq_wordCost_subslice D₁ (l := 0) (r := D₁.length) (Nat.zero_le _) (le_refl _)
+    rw [show finInterval 0 D₁.length = Finset.range D₁.length by ext i; simp [mem_finInterval]] at h0
+    rw [show wordCost 2 D₁ = ∑ i ∈ Finset.range D₁.length, symCost 2 (D₁[i]?.getD (Sum.inr 0)) by
+      simpa [subslice] using h0.symm, ← Finset.sum_sdiff (emdcp_union_subset_range hi.hlr)]
+  set extraCoin := ∑ i : Fin (macro3DMBlocks inst').length,
+    blockExtraCoin inst'.m τ₁ (macro3DMBlocks inst')[i.1] (ws[i.1]'(by rw [hwsLen]; exact i.2))
+  have hCoreIneq : (∑ i ∈ (Finset.range D₁.length) \ emdcpUnion l r, symCost 2 (D₁[i]?.getD (Sum.inr 0))) +
+      extraCoin + 2 * (K - 1) ≤ 2 * inst'.m + ∑ j : Fin (K - 1), wordCost 2 (ovSlice D₁ l r j) := by
+    have : 2 * K = 2 + 2 * (K - 1) := by omega
+    omega
+  have hLocLe : ∑ a : Fin K, ∑ i ∈ finInterval (l a) (r a), localExtra2 inst'.m D₁ (l a) (r a) i ≤ 2 * extraCoin := by
+    have h1 : ∑ a, ∑ i ∈ finInterval (l a) (r a), localExtra2 inst'.m D₁ (l a) (r a) i =
+        (ev.map fun p => wordExtra2Aux inst'.m false (σ₁ p)).sum := by
+      rw [hEvSum]; exact Finset.sum_congr rfl fun a _ => by
+        rw [sum_localExtra2_eq_wordExtra2Aux _ _ (hi.hlr a).1 (hi.hlr a).2, hsubEq a]
+    have hpe := wordExtra2Aux_partialExpand inst'.m P hder₁ false
+    have hje := wordExtra2Aux_joinMacroWithSentinels_le inst' hτ₁ hwsLen hwsDer hwsElem
+    rw [h1]; rw [← hC_elemEq] at hje; exact le_trans (Nat.le_add_left _ _ |>.trans hpe) hje
+  rcases emdcp_uScore_budget_le hK D₁ l r hi.hl hi.hr hi.hlr hlr_lt hi.hOv
+      (by dsimp only [ovSlice] at hCoreIneq; omega) with ⟨_, hMainLe, hBadLe⟩
+  have hOvBound : ∑ j : Fin (K - 1), wordCost 2 (ovSlice D₁ l r j) ≤ 2 * (K - 1) +
+      (Finset.univ.filter fun j : Fin (K - 1) => wordCost 2 (ovSlice D₁ l r j) = 3).card := by
+    rw [Finset.card_filter, show 2 * (K - 1) = ∑ _j : Fin (K - 1), 2 by simp [Nat.mul_comm],
+      ← Finset.sum_add_distrib]
+    exact Finset.sum_le_sum fun j _ => by have := (hi.hOv j).1; split_ifs <;> omega
+  have hExtraLt : extraCoin < macroReps inst'.m := by
+    unfold macroReps; dsimp only [ovSlice] at hCoreIneq hOvBound; omega
+  rcases pigeonhole_elem_ptrs_of_extra_lt inst' hτ₁ hwsLen hwsDer hwsElem hExtraLt with ⟨hPW, hPX, hPY⟩
+  rcases emdcp_window_saturation D₁ l r hi.hl hi.hr hi.hlr hi.hOv hMainLe
+      (fun w => hLitInD1 rfl (hPW w)) (fun x => hLitInD1 rfl (hPX x)) (fun y => hLitInD1 rfl (hPY y)) with
+    ⟨kX, wOf, yOf, hwInj, hyInj, hSat⟩
+  have hTriple : ∀ x : Fin inst'.m, (wOf x, x, yOf x) ∈ inst'.triples := fun x => by
+    rcases hSat x with ⟨hk2, hkLen, hw1, hx0, hx1, hx2, hy1, hsc_mid, hW2, hY2⟩
+    exact emdcp_triple_of_sat_window hi hder₁ hsubEq hpOf_mem hk2 hkLen hw1 hx0 hx1 hx2 hy1 hsc_mid hW2 hY2
+  have hwBij := fin_bijective_of_injective hwInj; have hyBij := fin_bijective_of_injective hyInj
+  let f : Fin inst'.m → Fin inst'.m := fun w => Classical.choose (hwBij.2 w)
+  have hf_val : ∀ w : Fin inst'.m, wOf (f w) = w := fun w => Classical.choose_spec (hwBij.2 w)
+  have hfInj : Function.Injective f := fun w1 w2 hEq => by rw [← hf_val w1, ← hf_val w2, hEq]
+  exact (threeDMYes_linearize3DM_iff inst).mpr (hinst' ▸ ⟨f, fun w => yOf (f w),
+    fin_bijective_of_injective hfInj, hyBij.comp (fin_bijective_of_injective hfInj),
+    fun w => by have h := hTriple (f w); rwa [hf_val w] at h⟩)
+
 /-- Backward direction of `3DM → EMDCP`: any feasible external macro scheme for
 `reduce3DMToEMDCP inst` at budget `macro3DMBase inst' + 2 * inst'.m + 2` forces `ThreeDMYes inst`. -/
 theorem reduce3DMToEMDCP_backward {inst : ThreeDMInst}
     (hFeas : ExternalMacroDataCompressionFeasible (reduce3DMToEMDCP inst)) :
     ThreeDMYes inst := by
   by_cases hm0 : inst.m = 0
-  · exact ⟨id, id, Function.bijective_id, Function.bijective_id, fun w => absurd w.2 (by omega)⟩
+  · exact threeDMYes_of_m_eq_zero hm0
   · simp only [reduce3DMToEMDCP, hm0, ↓reduceIte, ExternalMacroDataCompressionFeasible, Compresses] at hFeas
     rcases hFeas with ⟨D, C, hOverD, hOverC, hcost, σ, hσ, hrt⟩
     rcases reflTransGen_replaceStep_iff_derivesIn.mp hrt with ⟨steps, hder⟩
     set inst' := linearize3DM inst
     have hm3 : 3 ≤ inst'.m := by dsimp only [inst']; rw [linearize3DM_m]; omega
     have hlin : IsLinear3DM inst' := linearize3DM_linear inst
-    classical
-    let τ : ℕ → List ℕ := fun p =>
-      if h : ∃ tp kp, DerivesIn σ (σ p) tp kp then Classical.choose h else []
-    have hτ_orig : ∀ p tp kp, DerivesIn σ (σ p) tp kp → τ p = tp := fun p tp kp hdp => by
-      have hh : ∃ tp kp, DerivesIn σ (σ p) tp kp := ⟨tp, kp, hdp⟩
-      simp only [τ, hh, ↓reduceDIte]
-      exact (derivesIn_unique (Classical.choose_spec (Classical.choose_spec hh)) hdp).1
+    let τ := chooseDerivesTarget σ
+    have hτ_orig := chooseDerivesTarget_eq σ
+    have hτ_nil : ∀ p, (¬ ∃ tp kp, DerivesIn σ (σ p) tp kp) → τ p = [] := fun p hno => by
+      let := Classical.propDecidable
+      simp only [τ, chooseDerivesTarget, hno, ↓reduceDIte]
     let D₁ := flattenSmall τ 2 D; let C₁ := flattenSmall τ 2 C
     let σ₁ : ℕ → List MacroSymbol := fun p => flattenSmall τ 2 (σ p)
     have hcost₁ : wordCost 2 D₁ + wordCost 2 C₁ ≤ macro3DMBase inst' + 2 * inst'.m + 2 := by
@@ -3146,330 +3435,8 @@ theorem reduce3DMToEMDCP_backward {inst : ThreeDMInst}
     have hσ₁ : ∀ p < (macro3DMString inst').length, σ₁ p <:+: D₁ :=
       fun p hp => isInfix_flattenSmall τ 2 (hσ p hp)
     rcases derivesIn_flattenSmall 2 hτ_orig hder with ⟨steps₁, _, hder₁⟩
-    change DerivesIn σ₁ C₁ (macro3DMString inst') steps₁ at hder₁
-    let τ₁ : ℕ → List ℕ := fun p =>
-      if h : ∃ tp kp, DerivesIn σ₁ (σ₁ p) tp kp then Classical.choose h else []
-    have hτ₁ : ∀ p tp kp, DerivesIn σ₁ (σ₁ p) tp kp → τ₁ p = tp := fun p tp kp hdp => by
-      have hh : ∃ tp kp, DerivesIn σ₁ (σ₁ p) tp kp := ⟨tp, kp, hdp⟩
-      simp only [τ₁, hh, ↓reduceDIte]
-      exact (derivesIn_unique (Classical.choose_spec (Classical.choose_spec hh)) hdp).1
-    have hUnflat : ∀ {u : List MacroSymbol} {p : ℕ}, Sum.inr p ∈ flattenSmall τ 2 u → Sum.inr p ∈ u := by
-      intro u p hp; rcases List.mem_flatMap.mp hp with ⟨c0, hc0, hc'⟩
-      cases c0 with
-      | inl _ => simp at hc'
-      | inr q =>
-        dsimp only at hc'; split_ifs at hc'
-        · rcases List.mem_map.mp hc' with ⟨_, _, hEq⟩; cases hEq
-        · simp only [List.mem_singleton, Sum.inr.injEq] at hc'; subst hc'; exact hc0
-    have hTauGe3 : ∀ {p : ℕ}, 2 < (τ p).length → 3 ≤ (τ₁ p).length ∧ ∃ kp, DerivesIn σ₁ (σ₁ p) (τ₁ p) kp :=
-      fun {p} hlen2 => by
-        have hex : ∃ tp kp, DerivesIn σ (σ p) tp kp := by
-          by_contra hno; simp only [τ, hno, ↓reduceDIte, List.length_nil] at hlen2; omega
-        rcases hex with ⟨tp, kp, hdp⟩; rcases derivesIn_flattenSmall 2 hτ_orig hdp with ⟨kp', _, hdp'⟩
-        have hτEq : τ₁ p = τ p := (hτ₁ p tp kp' hdp').trans (hτ_orig p tp kp hdp).symm
-        exact ⟨by rw [hτEq]; omega, kp', hτ₁ p tp kp' hdp' ▸ hdp'⟩
-    have hPtrInD1 : ∀ p, Sum.inr p ∈ D₁ →
-        p < (macro3DMString inst').length ∧ 3 ≤ (τ₁ p).length ∧ ∃ kp, DerivesIn σ₁ (σ₁ p) (τ₁ p) kp :=
-      fun p hp => ⟨hOverD (Sum.inr p) (hUnflat hp), hTauGe3 (gt_of_mem_flattenSmall hp)⟩
-    have hPtrUsed : ∀ p ∈ usedPtrs σ₁ steps₁ C₁, p < (macro3DMString inst').length ∧ 3 ≤ (τ₁ p).length := fun p hp => by
-      have hgen : ∀ {u t k}, DerivesIn σ₁ u t k →
-          (∀ q, Sum.inr q ∈ u → q < (macro3DMString inst').length ∧ 2 < (τ q).length) →
-          p ∈ usedPtrs σ₁ k u → p < (macro3DMString inst').length ∧ 2 < (τ p).length := by
-        intro u t k d; induction d with
-        | nil => intro _ hm; simp [usedPtrs] at hm
-        | inl _ ih =>
-          intro hu hm; simp only [usedPtrs] at hm; exact ih (fun q hq => hu q (List.mem_cons_of_mem _ hq)) hm
-        | @inr q _ _ _ _ _ hq hu ihq ihu =>
-          intro hU hm; rcases hU q List.mem_cons_self with ⟨hqlt, hq2⟩
-          rw [(partialExpand_inr_eq (fun _ => false) hq hu).1] at hm
-          rcases List.mem_cons.mp hm with rfl | hrest
-          · exact ⟨hqlt, hq2⟩
-          · rcases List.mem_append.mp hrest with h1 | h2
-            · exact ihq (fun r hr => ⟨(hPtrInD1 r ((hσ₁ q hqlt).subset hr)).1,
-                gt_of_mem_flattenSmall ((hσ₁ q hqlt).subset hr)⟩) h1
-            · exact ihu (fun r hr => hU r (List.mem_cons_of_mem _ hr)) h2
-      rcases hgen hder₁ (fun q hq => ⟨hOverC (Sum.inr q) (hUnflat hq), gt_of_mem_flattenSmall hq⟩) hp with ⟨hplt, hτ2⟩
-      exact ⟨hplt, (hTauGe3 hτ2).1⟩
-    let P : ℕ → Bool := fun p => decide (¬ IsElemWord inst'.m (τ₁ p))
-    let C_elem := partialExpand σ₁ P steps₁ C₁; let ev := expandEvents σ₁ P steps₁ C₁
-    rcases derivesIn_partialExpand P hder₁ with ⟨k_elem, hder_elem⟩
-    have hC_elem_ptrs : ∀ p, Sum.inr p ∈ C_elem →
-        3 ≤ (τ₁ p).length ∧ (∀ a ∈ τ₁ p, a < 5 * inst'.m + 2) ∧ IsElemWord inst'.m (τ₁ p) := fun p hp => by
-      rcases ptr_of_mem_partialExpand P hder₁ hp with ⟨hPf, hmem⟩
-      have hEl : IsElemWord inst'.m (τ₁ p) := by simpa [P] using hPf
-      have hlt : ∀ a ∈ τ₁ p, a < 5 * inst'.m + 2 := by
-        rcases hEl with ⟨w, _, hEq⟩ | ⟨x, _, hEq⟩ | ⟨y, _, hEq⟩ <;>
-          (rw [hEq]; intro a ha; simp [mWordW, mWordX, mWordY] at ha; rcases ha with rfl | rfl | rfl <;> omega)
-      exact ⟨(hPtrUsed p hmem).2, hlt, hEl⟩
-    rcases derivesIn_joinWithSentinels_decomp hτ₁ (fun b hb => (macro3DMBlocks_props inst' b hb).1)
-        (fun p hp => ⟨(hC_elem_ptrs p hp).1, (hC_elem_ptrs p hp).2.1⟩) hder_elem with
-      ⟨ws, hwsLen, hC_elemEq, hwsDer⟩
-    have hwsElem : ∀ w ∈ ws, ∀ p, Sum.inr p ∈ w → IsElemWord inst'.m (τ₁ p) := fun w hw p hp => by
-      rcases List.getElem_of_mem hw with ⟨idx, hidx, rfl⟩
-      have hinf := getElem_infix_joinMacroWithSentinels (5 * inst'.m + 2) ws ⟨idx, hidx⟩
-      rw [← hC_elemEq] at hinf; exact (hC_elem_ptrs p (hinf.subset hp)).2.2
-    have hCostElem := wordCost_macro3DM_elem_eq inst' hτ₁ hwsLen hwsDer hwsElem
-    rw [← hC_elemEq] at hCostElem; have hTele := wordCost_partialExpand_add P hder₁
-    have hEvNodup : ev.Nodup := by
-      rw [List.nodup_iff_count_le_one]; intro p; by_contra hgt
-      have h2e : 2 ≤ (expandEvents σ₁ P steps₁ C₁).count p := by dsimp only [ev] at hgt; omega
-      have h2u : 2 ≤ (usedPtrs σ₁ steps₁ C₁).count p := le_trans h2e (count_expandEvents_le_usedPtrs P p hder₁)
-      have hmem : p ∈ ev := List.count_pos_iff.mp (by omega)
-      have hPtrue : ¬ IsElemWord inst'.m (τ₁ p) := by simpa [P] using (mem_expandEvents_prop P hder₁ hmem).1
-      rcases two_occ_of_two_usedPtrs hder₁ h2u with ⟨tp, kp, hdp, htwo⟩
-      rw [← hτ₁ p tp kp hdp] at htwo
-      exact hPtrue (macro3DM_two_occ_isElem hlin (hPtrUsed p (mem_expandEvents_prop P hder₁ hmem).2).2 htwo)
-    have hLitInD1 : ∀ {u : List ℕ}, u.length = 3 →
-        (∃ i : Fin (macro3DMBlocks inst').length, ∃ p, ws[i.1]'(by rw [hwsLen]; exact i.2) = [Sum.inr p] ∧ τ₁ p = u) →
-        u.map Sum.inl <:+: D₁ := by
-      rintro u hu3 ⟨i, p0, hwEq, hp0eq⟩
-      have hp0mem : Sum.inr p0 ∈ C_elem := by
-        have hinf := getElem_infix_joinMacroWithSentinels (5 * inst'.m + 2) ws ⟨i.1, by rw [hwsLen]; exact i.2⟩
-        rw [← hC_elemEq] at hinf; exact hinf.subset (by rw [hwEq]; exact List.mem_singleton_self _)
-      have hp0used := (ptr_of_mem_partialExpand P hder₁ hp0mem).2
-      rcases usedPtrs_spec hder₁ hp0used with ⟨tp0, kp0, _, hdp0, _⟩
-      have htp0 : tp0 = u := (hτ₁ p0 tp0 kp0 hdp0).symm.trans hp0eq; subst htp0
-      exact literal_triple_in_D_of_used_ptr hσ₁ hτ₁ (fun p hp => ⟨(hPtrInD1 p hp).1, (hPtrInD1 p hp).2.1⟩)
-        (hPtrUsed p0 hp0used).1 hu3 hdp0
-    by_cases hK0 : ev.length = 0
-    · have hevNil : ev = [] := List.eq_nil_of_length_eq_zero hK0
-      change wordCost 2 C_elem + 2 * ev.length = wordCost 2 C₁ + (ev.map fun p => wordCost 2 (σ₁ p)).sum at hTele
-      rw [hevNil] at hTele
-      simp only [List.length_nil, List.map_nil, List.sum_nil, Nat.mul_zero, Nat.add_zero] at hTele
-      have hExtraLt : ∑ i : Fin (macro3DMBlocks inst').length,
-          blockExtraCoin inst'.m τ₁ (macro3DMBlocks inst')[i.1] (ws[i.1]'(by rw [hwsLen]; exact i.2)) <
-          macroReps inst'.m := by unfold macroReps; omega
-      rcases pigeonhole_elem_ptrs_of_extra_lt inst' hτ₁ hwsLen hwsDer hwsElem hExtraLt with ⟨hPW, hPX, hPY⟩
-      have hAll5m : ∀ a < 5 * inst'.m, Sum.inl a ∈ D₁ := fun a ha => by
-        by_cases c1 : a < 2 * inst'.m
-        · exact (hLitInD1 rfl (hPW ⟨a / 2, by omega⟩)).subset (by simp [mWordW]; omega)
-        · by_cases c2 : a < 3 * inst'.m
-          · exact (hLitInD1 rfl (hPX ⟨a - 2 * inst'.m, by omega⟩)).subset (by simp [mWordX]; omega)
-          · exact (hLitInD1 rfl (hPY ⟨(a - 3 * inst'.m) / 2, by omega⟩)).subset (by simp [mWordY]; omega)
-      have hcard : 5 * inst'.m ≤ D₁.length :=
-        calc 5 * inst'.m = ((Finset.range (5 * inst'.m)).image Sum.inl).card := by
-              rw [Finset.card_image_of_injective _ (fun _ _ h => Sum.inl.inj h), Finset.card_range]
-          _ ≤ D₁.toFinset.card := Finset.card_le_card fun c hc => by
-              rcases Finset.mem_image.mp hc with ⟨a, ha, rfl⟩
-              exact List.mem_toFinset.mpr (hAll5m a (Finset.mem_range.mp ha))
-          _ ≤ D₁.length := List.toFinset_card_le D₁
-      have := wordCost_eq_length_add (by decide : 1 ≤ 2) D₁; omega
-    · have hK : 1 ≤ ev.length := by omega
-      set K := ev.length
-      have hWit : ∀ p ∈ ev, ∃ l0, l0 + (σ₁ p).length ≤ D₁.length ∧ subslice D₁ l0 (σ₁ p).length = σ₁ p := fun p hp => by
-        rcases hσ₁ p (hPtrUsed p (mem_expandEvents_prop P hder₁ hp).2).1 with ⟨pre, _, hEq⟩
-        exact ⟨pre.length, by rw [← hEq]; simp [List.length_append],
-          by rw [← hEq, subslice, List.append_assoc, List.drop_left, List.take_left]⟩
-      let wL : ℕ → ℕ := fun p => if hp : p ∈ ev then Classical.choose (hWit p hp) else 0
-      let wR : ℕ → ℕ := fun p => wL p + (σ₁ p).length
-      have hwSpec : ∀ p ∈ ev, wR p ≤ D₁.length ∧ subslice D₁ (wL p) (wR p - wL p) = σ₁ p := fun p hp => by
-        simp only [wL, wR, hp, ↓reduceDIte, Nat.add_sub_cancel_left]; exact Classical.choose_spec (hWit p hp)
-      have hSubDer : ∀ {u : List MacroSymbol}, (∀ c ∈ u, c ∈ D₁) →
-          ∃ tu ku, DerivesIn σ₁ u tu ku ∧ wordCost 2 u ≤ tu.length ∧
-            ((∃ q, Sum.inr q ∈ u) → wordCost 2 u + 1 ≤ tu.length) := by
-        intro u; induction u with
-        | nil => intro _; exact ⟨[], 0, DerivesIn.nil, le_refl _, fun ⟨_, h⟩ => by cases h⟩
-        | cons c u' ih =>
-          intro hu; rcases ih (fun x hx => hu x (List.mem_cons_of_mem _ hx)) with ⟨tu', ku', hd', hle', hstr'⟩
-          cases c with
-          | inl a =>
-            have hw : wordCost 2 (Sum.inl a :: u') = 1 + wordCost 2 u' := by
-              rw [wordCost, List.map_cons, List.sum_cons]; rfl
-            refine ⟨a :: tu', ku', DerivesIn.inl hd', by rw [hw, List.length_cons]; omega, ?_⟩
-            rintro ⟨q, hq⟩; rcases List.mem_cons.mp hq with h0 | h1
-            · cases h0
-            · have := hstr' ⟨q, h1⟩; rw [hw, List.length_cons]; omega
-          | inr q =>
-            have hw : wordCost 2 (Sum.inr q :: u') = 2 + wordCost 2 u' := by
-              rw [wordCost, List.map_cons, List.sum_cons]; rfl
-            rcases hPtrInD1 q (hu _ List.mem_cons_self) with ⟨_, _, kq, hdq⟩
-            exact ⟨τ₁ q ++ tu', kq + 1 + ku', DerivesIn.inr hdq hd', by rw [hw, List.length_append]; omega,
-              fun _ => by rw [hw, List.length_append]; omega⟩
-      have hNoInc : ∀ p1 ∈ ev, ∀ p2 ∈ ev, p1 ≠ p2 → ¬ (σ₁ p1 <:+: σ₁ p2) := fun p1 hp1 p2 hp2 hne hinf => by
-        have hP1 : ¬ IsElemWord inst'.m (τ₁ p1) := by simpa [P] using (mem_expandEvents_prop P hder₁ hp1).1
-        have hu1 := (mem_expandEvents_prop P hder₁ hp1).2; have hu2 := (mem_expandEvents_prop P hder₁ hp2).2
-        rcases usedPtrs_spec hder₁ hu1 with ⟨tp1, kp1, _, hdp1, _⟩
-        have htwo := two_occ_of_two_distinct_usedPtrs hne (List.infix_refl _) hinf hdp1 hder₁ hu1 hu2
-        rw [← hτ₁ p1 tp1 kp1 hdp1] at htwo; exact hP1 (macro3DM_two_occ_isElem hlin (hPtrUsed p1 hu1).2 htwo)
-      have hwL_inj : Set.InjOn wL (ev.toFinset : Set ℕ) := fun p1 hp1 p2 hp2 hEq => by
-        by_contra hne; have hp1' := List.mem_toFinset.mp hp1; have hp2' := List.mem_toFinset.mp hp2
-        rcases hwSpec p1 hp1' with ⟨hr1, hs1⟩; rcases hwSpec p2 hp2' with ⟨hr2, hs2⟩
-        rcases le_total (wR p1) (wR p2) with hle | hle
-        · exact hNoInc p1 hp1' p2 hp2' hne
-            (by rw [← hs1, ← hs2]; exact subslice_isInfix_of_le D₁ (le_of_eq hEq.symm) hle hr2)
-        · exact hNoInc p2 hp2' p1 hp1' (Ne.symm hne)
-            (by rw [← hs1, ← hs2]; exact subslice_isInfix_of_le D₁ (le_of_eq hEq) hle hr1)
-      set S : Finset ℕ := ev.toFinset.image wL
-      have hScard : S.card = K := by rw [Finset.card_image_of_injOn hwL_inj, List.toFinset_card_of_nodup hEvNodup]
-      let emb : Fin K ↪o ℕ := S.orderEmbOfFin hScard
-      have hpOfEx : ∀ a : Fin K, ∃ p ∈ ev, wL p = emb a := fun a => by
-        rcases Finset.mem_image.mp (S.orderEmbOfFin_mem hScard a) with ⟨p, hp, hEq⟩
-        exact ⟨p, List.mem_toFinset.mp hp, hEq⟩
-      let pOf : Fin K → ℕ := fun a => Classical.choose (hpOfEx a)
-      have hpOf_mem : ∀ a : Fin K, pOf a ∈ ev := fun a => (Classical.choose_spec (hpOfEx a)).1
-      have hpOf_L : ∀ a : Fin K, wL (pOf a) = emb a := fun a => (Classical.choose_spec (hpOfEx a)).2
-      have hpOf_inj : Function.Injective pOf := fun a b hEq =>
-        emb.injective ((hpOf_L a).symm.trans ((congrArg wL hEq).trans (hpOf_L b)))
-      let l : Fin K → ℕ := fun a => emb a; let r : Fin K → ℕ := fun a => wR (pOf a)
-      have hl : ∀ a b : Fin K, a.1 < b.1 → l a < l b := fun _ _ hab => emb.strictMono hab
-      have hlr : ∀ a : Fin K, l a ≤ r a ∧ r a ≤ D₁.length := fun a =>
-        ⟨by dsimp only [l, r]; rw [← hpOf_L a]; simp [wR], (hwSpec (pOf a) (hpOf_mem a)).1⟩
-      have hlr_lt : ∀ a : Fin K, l a < r a := fun a => by
-        have hu_a := (mem_expandEvents_prop P hder₁ (hpOf_mem a)).2; have hlen3 := (hPtrUsed (pOf a) hu_a).2
-        rcases usedPtrs_spec hder₁ hu_a with ⟨tp, kp, _, hdp, _⟩
-        have hpos : 0 < (σ₁ (pOf a)).length := by
-          cases hEq : σ₁ (pOf a) with
-          | nil =>
-            rw [hEq] at hdp; cases hdp
-            rw [hτ₁ (pOf a) [] 0 (by rw [hEq]; exact DerivesIn.nil)] at hlen3; simp at hlen3
-          | cons _ _ => simp
-        dsimp only [l, r]; rw [← hpOf_L a]; simp only [wR]; omega
-      have hsubEq : ∀ a : Fin K, subslice D₁ (l a) (r a - l a) = σ₁ (pOf a) := fun a => by
-        dsimp only [l, r]; rw [← hpOf_L a]; exact (hwSpec (pOf a) (hpOf_mem a)).2
-      have hr : ∀ a b : Fin K, a.1 < b.1 → r a < r b := fun a b hab => by
-        by_contra hle; have hne : pOf b ≠ pOf a := fun h => by have := congrArg Fin.val (hpOf_inj h); omega
-        exact hNoInc (pOf b) (hpOf_mem b) (pOf a) (hpOf_mem a) hne
-          (by rw [← hsubEq b, ← hsubEq a]; exact subslice_isInfix_of_le D₁ (le_of_lt (hl a b hab)) (by omega) (hlr a).2)
-      have hOv : ∀ j : Fin (K - 1),
-          let O := subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)
-          wordCost 2 O ≤ 3 ∧ (wordCost 2 O = 3 → ∃ v, IsElemWord inst'.m v ∧ O = v.map Sum.inl) := fun j => by
-        set O := subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)
-        rcases hSubDer (u := O) (fun c hc => List.mem_of_mem_drop (List.mem_of_mem_take hc)) with
-          ⟨tO, kO, hdO, hleO, hstrO⟩
-        have hO1 : O <:+: σ₁ (pOf ⟨j.1, by omega⟩) := by
-          rw [← hsubEq ⟨j.1, by omega⟩]; exact subslice_isInfix_of_le D₁
-            (le_of_lt (hl ⟨j.1, by omega⟩ ⟨j.1 + 1, by omega⟩ (by simp))) (le_refl _) (hlr _).2
-        have hO2 : O <:+: σ₁ (pOf ⟨j.1 + 1, by omega⟩) := by
-          rw [← hsubEq ⟨j.1 + 1, by omega⟩]; exact subslice_isInfix_of_le D₁ (le_refl _)
-            (le_of_lt (hr ⟨j.1, by omega⟩ ⟨j.1 + 1, by omega⟩ (by simp))) (hlr _).2
-        have hne : pOf ⟨j.1, by omega⟩ ≠ pOf ⟨j.1 + 1, by omega⟩ := fun h => by
-          have := congrArg Fin.val (hpOf_inj h); simp at this
-        have htwo := two_occ_of_two_distinct_usedPtrs hne hO1 hO2 hdO hder₁
-          (mem_expandEvents_prop P hder₁ (hpOf_mem ⟨j.1, by omega⟩)).2
-          (mem_expandEvents_prop P hder₁ (hpOf_mem ⟨j.1 + 1, by omega⟩)).2
-        have htO_le3 : tO.length ≤ 3 := by
-          by_cases h3 : 3 ≤ tO.length
-          · rcases macro3DM_two_occ_isElem hlin h3 htwo with ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ | ⟨_, _, rfl⟩ <;>
-              simp [mWordW, mWordX, mWordY]
-          · omega
-        refine ⟨by omega, fun hw3 => ?_⟩
-        have hnoPtr : ∀ q, Sum.inr q ∉ O := fun q hq => by have := hstrO ⟨q, hq⟩; omega
-        have hpure : ∀ {u t ku}, (∀ q, Sum.inr q ∉ u) → DerivesIn σ₁ u t ku → u = t.map Sum.inl := by
-          intro u t ku hnp hd; induction hd with
-          | nil => rfl
-          | inl _ ih => simp [ih fun q hq => hnp q (List.mem_cons_of_mem _ hq)]
-          | @inr q _ _ _ _ _ _ _ _ _ => exact (hnp q List.mem_cons_self).elim
-        exact ⟨tO, macro3DM_two_occ_isElem hlin (by omega) htwo, hpure hnoPtr hdO⟩
-      have hEvSum : ∀ (g : ℕ → ℕ), (ev.map g).sum = ∑ a : Fin K, g (pOf a) := fun g => by
-        rw [← List.sum_toFinset _ hEvNodup]
-        refine (Finset.sum_bij (fun a _ => pOf a) (fun a _ => List.mem_toFinset.mpr (hpOf_mem a))
-          (fun _ _ _ _ h => hpOf_inj h) (fun p hp => ?_) (fun _ _ => rfl)).symm
-        have hmem := (S.range_orderEmbOfFin hScard).symm ▸ Finset.mem_coe.mpr (Finset.mem_image.mpr ⟨p, hp, rfl⟩)
-        rcases (hmem : wL p ∈ Set.range emb) with ⟨a, ha⟩
-        exact ⟨a, Finset.mem_univ a, hwL_inj (Finset.mem_coe.mpr (List.mem_toFinset.mpr (hpOf_mem a)))
-          (Finset.mem_coe.mpr hp) ((hpOf_L a).trans ha)⟩
-      have hSumCostEv : (ev.map fun p => wordCost 2 (σ₁ p)).sum =
-          (∑ i ∈ emdcpUnion l r, symCost 2 (D₁[i]?.getD (Sum.inr 0))) +
-          ∑ j : Fin (K - 1),
-            wordCost 2 (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) := by
-        rw [hEvSum, Finset.sum_congr rfl
-            (g := fun a : Fin K => ∑ i ∈ finInterval (l a) (r a), symCost 2 (D₁[i]?.getD (Sum.inr 0)))
-            fun a _ => by rw [← hsubEq a, ← sum_symCost_eq_wordCost_subslice D₁ (hlr a).1 (hlr a).2],
-          proper_interval_sum_eq l r (fun i => symCost 2 (D₁[i]?.getD (Sum.inr 0))) hl hr (fun a => (hlr a).1)]
-        congr 1; refine Finset.sum_congr rfl fun j _ => ?_
-        by_cases hle : l ⟨j.1 + 1, by omega⟩ ≤ r ⟨j.1, by omega⟩
-        · exact sum_symCost_eq_wordCost_subslice D₁ hle (hlr _).2
-        · have hempty : finInterval (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩) = ∅ := by
-            ext i; simp only [mem_finInterval, Finset.notMem_empty, iff_false]; omega
-          rw [hempty]; simp [show r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩ = 0 by omega, subslice, wordCost]
-      have hD1Split : wordCost 2 D₁ =
-          (∑ i ∈ (Finset.range D₁.length) \ emdcpUnion l r, symCost 2 (D₁[i]?.getD (Sum.inr 0))) +
-          ∑ i ∈ emdcpUnion l r, symCost 2 (D₁[i]?.getD (Sum.inr 0)) := by
-        have h0 := sum_symCost_eq_wordCost_subslice D₁ (l := 0) (r := D₁.length) (Nat.zero_le _) (le_refl _)
-        have hf0 : finInterval 0 D₁.length = Finset.range D₁.length := by ext i; simp [mem_finInterval]
-        rw [hf0] at h0
-        rw [show wordCost 2 D₁ = ∑ i ∈ Finset.range D₁.length, symCost 2 (D₁[i]?.getD (Sum.inr 0)) by
-          simpa [subslice] using h0.symm, ← Finset.sum_sdiff (emdcp_union_subset_range hlr)]
-      set extraCoin := ∑ i : Fin (macro3DMBlocks inst').length,
-        blockExtraCoin inst'.m τ₁ (macro3DMBlocks inst')[i.1] (ws[i.1]'(by rw [hwsLen]; exact i.2))
-      have hCoreIneq : (∑ i ∈ (Finset.range D₁.length) \ emdcpUnion l r, symCost 2 (D₁[i]?.getD (Sum.inr 0))) +
-          extraCoin + 2 * (K - 1) ≤
-          2 * inst'.m + ∑ j : Fin (K - 1),
-            wordCost 2 (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) := by
-        change wordCost 2 C_elem + 2 * K = wordCost 2 C₁ + (ev.map fun p => wordCost 2 (σ₁ p)).sum at hTele
-        change wordCost 2 C_elem = macro3DMBase inst' + extraCoin at hCostElem
-        have : 2 * K = 2 + 2 * (K - 1) := by omega
-        omega
-      have hLocLe : ∑ a : Fin K, ∑ i ∈ finInterval (l a) (r a), localExtra2 inst'.m D₁ (l a) (r a) i ≤
-          2 * extraCoin :=
-        calc ∑ a : Fin K, ∑ i ∈ finInterval (l a) (r a), localExtra2 inst'.m D₁ (l a) (r a) i
-            = ∑ a : Fin K, wordExtra2Aux inst'.m false (σ₁ (pOf a)) := Finset.sum_congr rfl fun a _ => by
-                rw [sum_localExtra2_eq_wordExtra2Aux _ _ (hlr a).1 (hlr a).2, hsubEq a]
-          _ = (ev.map fun p => wordExtra2Aux inst'.m false (σ₁ p)).sum :=
-              (hEvSum (fun p => wordExtra2Aux inst'.m false (σ₁ p))).symm
-          _ ≤ wordExtra2Aux inst'.m false C_elem := by
-              have hpe := wordExtra2Aux_partialExpand inst'.m P hder₁ false
-              change wordExtra2Aux inst'.m false C₁ + (ev.map fun p => wordExtra2Aux inst'.m false (σ₁ p)).sum ≤
-                wordExtra2Aux inst'.m false C_elem at hpe; omega
-          _ ≤ 2 * extraCoin := by
-              rw [hC_elemEq]; exact wordExtra2Aux_joinMacroWithSentinels_le inst' hτ₁ hwsLen hwsDer hwsElem
-      rcases emdcp_uScore_budget_le hK D₁ l r hl hr hlr hlr_lt hOv (by omega) with ⟨_, hMainLe, hBadLe⟩
-      have hOvBound : ∑ j : Fin (K - 1),
-          wordCost 2 (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) ≤
-          2 * (K - 1) + (Finset.univ.filter fun j : Fin (K - 1) =>
-            wordCost 2 (subslice D₁ (l ⟨j.1 + 1, by omega⟩) (r ⟨j.1, by omega⟩ - l ⟨j.1 + 1, by omega⟩)) = 3).card := by
-        rw [Finset.card_filter, show 2 * (K - 1) = ∑ _j : Fin (K - 1), 2 by simp [Nat.mul_comm],
-          ← Finset.sum_add_distrib]
-        exact Finset.sum_le_sum fun j _ => by have := (hOv j).1; split_ifs <;> omega
-      have hExtraLt : extraCoin < macroReps inst'.m := by unfold macroReps; omega
-      rcases pigeonhole_elem_ptrs_of_extra_lt inst' hτ₁ hwsLen hwsDer hwsElem hExtraLt with ⟨hPW, hPX, hPY⟩
-      rcases emdcp_window_saturation D₁ l r hl hr hlr hOv hMainLe
-          (fun w => hLitInD1 rfl (hPW w)) (fun x => hLitInD1 rfl (hPX x)) (fun y => hLitInD1 rfl (hPY y)) with
-        ⟨kX, wOf, yOf, hwInj, hyInj, hSat⟩
-      have hTriple : ∀ x : Fin inst'.m, (wOf x, x, yOf x) ∈ inst'.triples := fun x => by
-        rcases hSat x with ⟨hk2, hkLen, hw1, hx0, hx1, hx2, hy1, hsc_mid, hW2, hY2⟩
-        rcases emdcp_window_containment D₁ l r hl hr hlr hOv hk2 hkLen hw1 hx0 hx1 hx2 hy1 hsc_mid hW2 hY2 with
-          ⟨a, hinf5⟩
-        rw [hsubEq a] at hinf5
-        rcases usedPtrs_spec hder₁ (mem_expandEvents_prop P hder₁ (hpOf_mem a)).2 with ⟨_, _, _, hda, hinf_ta⟩
-        rcases hinf5 with ⟨_, suf, hEq⟩; rw [← hEq] at hda
-        rcases derivesIn_split hda with ⟨_, tsuf, _, _, rfl, _, hd1, _⟩
-        rcases derivesIn_split hd1 with ⟨tpre, _, _, _, rfl, _, _, hd5⟩
-        rcases derivesIn_unique hd5 (derivesIn_map_inl σ₁ _) with ⟨rfl, _⟩
-        have hlt5 : ∀ c ∈ [2 * (wOf x).1 + 1, 5 * inst'.m, 2 * inst'.m + x.1, 5 * inst'.m + 1,
-            3 * inst'.m + 2 * (yOf x).1], c < 5 * inst'.m + 2 := fun c hc => by
-          have := (wOf x).2; have := x.2; have := (yOf x).2
-          simp only [List.mem_cons, List.not_mem_nil, or_false] at hc
-          rcases hc with rfl | rfl | rfl | rfl | rfl <;> omega
-        rcases infix_block_of_no_sent (5 * inst'.m + 2) (macro3DMBlocks inst')
-            (fun b hb => (macro3DMBlocks_props inst' b hb).1) (by simp) hlt5
-            (List.IsInfix.trans ⟨tpre, tsuf, by simp [List.append_assoc]⟩ hinf_ta) with ⟨idx, hinf_b⟩
-        have hb_mem : (macro3DMBlocks inst')[idx.1] ∈ macro3DMBlocks inst' := List.getElem_mem idx.2
-        dsimp only [macro3DMBlocks] at hinf_b hb_mem
-        simp only [List.mem_append, List.mem_flatMap, List.mem_finRange, true_and,
-          List.mem_replicate, List.mem_map] at hb_mem
-        rcases hb_mem with ((⟨_, _, hbEq⟩ | ⟨_, _, hbEq⟩) | ⟨_, _, hbEq⟩) | ⟨tr, htr, hbEq⟩
-        · rw [hbEq] at hinf_b; have := hinf_b.length_le; simp [mWordW] at this
-        · rw [hbEq] at hinf_b; have := hinf_b.length_le; simp [mWordX] at this
-        · rw [hbEq] at hinf_b; have := hinf_b.length_le; simp [mWordY] at this
-        · rw [← hbEq] at hinf_b
-          have hmemW : 2 * (wOf x).1 + 1 ∈ mWordT inst'.m tr := hinf_b.subset (by simp)
-          have hmemX : 2 * inst'.m + x.1 ∈ mWordT inst'.m tr := hinf_b.subset (by simp)
-          have hmemY : 3 * inst'.m + 2 * (yOf x).1 ∈ mWordT inst'.m tr := hinf_b.subset (by simp)
-          have := (wOf x).2; have := x.2; have := (yOf x).2; have := tr.1.2; have := tr.2.1.2; have := tr.2.2.2
-          simp only [mWordT, List.mem_cons, List.not_mem_nil, or_false] at hmemW hmemX hmemY
-          have hwEq : (wOf x).1 = tr.1.1 := by rcases hmemW with h | h | h | h | h | h | h <;> omega
-          have hxEq : x.1 = tr.2.1.1 := by rcases hmemX with h | h | h | h | h | h | h <;> omega
-          have hyEq : (yOf x).1 = tr.2.2.1 := by rcases hmemY with h | h | h | h | h | h | h <;> omega
-          exact (show (wOf x, x, yOf x) = tr from
-            Prod.ext (Fin.ext hwEq) (Prod.ext (Fin.ext hxEq) (Fin.ext hyEq))) ▸ htr
-      have hwBij := fin_bijective_of_injective hwInj; have hyBij := fin_bijective_of_injective hyInj
-      let f : Fin inst'.m → Fin inst'.m := fun w => Classical.choose (hwBij.2 w)
-      have hf_val : ∀ w : Fin inst'.m, wOf (f w) = w := fun w => Classical.choose_spec (hwBij.2 w)
-      exact (threeDMYes_linearize3DM_iff inst).mpr ⟨f, fun w => yOf (f w),
-        fin_bijective_of_injective fun w1 w2 hEq => by rw [← hf_val w1, ← hf_val w2, hEq],
-        hyBij.comp (fin_bijective_of_injective fun w1 w2 hEq => by rw [← hf_val w1, ← hf_val w2, hEq]),
-        fun w => by have h := hTriple (f w); rwa [hf_val w] at h⟩
+    exact emdcp_threeDMYes_of_flattened inst rfl hm3 hlin hOverD hOverC hτ_orig hτ_nil rfl rfl
+      (fun _ => rfl) hcost₁ hσ₁ hder₁ (chooseDerivesTarget_eq σ₁)
 
 /-- **Exact `3DM ≤_p EXTERNAL MACRO DATA COMPRESSION` ([SR22]) Equivalence:** -/
 theorem reduce3DMToEMDCP_iff (inst : ThreeDMInst) :
