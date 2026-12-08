@@ -8,7 +8,6 @@ import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Mathlib.Algebra.Order.Floor.Ring
 import Mathlib.Data.Finset.Card
 import Mathlib.Data.Finset.Lattice.Fold
-import Mathlib.Data.List.FinRange
 import Mathlib.Analysis.Real.Sqrt
 import Mathlib.Tactic.FieldSimp
 import Mathlib.Tactic.Linarith
@@ -82,6 +81,39 @@ set_option autoImplicit false
 namespace PNP.Kanungo04KMeansLocalSearchNineGapCore
 
 open scoped BigOperators
+
+private theorem abs_sq_ge {R : Type*} [CommRing R] [LinearOrder R] [IsStrictOrderedRing R]
+    {x c : R} (hc : 0 ≤ c) (h : c ≤ x ∨ x ≤ -c) : c ^ 2 ≤ x ^ 2 := by
+  rw [sq_le_sq, abs_of_nonneg hc]
+  rcases h with h | h
+  · rwa [abs_of_nonneg (le_trans hc h)]
+  · rwa [abs_of_nonpos (le_trans h (neg_nonpos.mpr hc)), le_neg]
+
+private theorem real_sq_ge_of_abs {x c m : ℝ} (hc : 0 ≤ c) (hm : m ≤ c ^ 2)
+    (h : c ≤ x ∨ x ≤ -c) : m ≤ x ^ 2 :=
+  le_trans hm (abs_sq_ge hc h)
+
+private theorem sq_lt_bounds {a b : ℝ} (hb : 0 ≤ b) (h : a ^ 2 < b ^ 2) : -b < a ∧ a < b :=
+  abs_lt_of_sq_lt_sq' h hb
+
+private theorem le_of_sq_le_sq_nonneg {a b : ℝ} (hb : 0 ≤ b) (h : a ^ 2 ≤ b ^ 2) : a ≤ b :=
+  (abs_le_of_sq_le_sq' h hb).2
+
+private theorem nat_abs_diff_sq (a b : ℕ) :
+    (((a - b) + (b - a) : ℕ) : ℤ) ^ 2 = ((a : ℤ) - (b : ℤ)) ^ 2 := by
+  rcases le_total a b with h | h
+  · rw [Nat.sub_eq_zero_of_le h, zero_add, Nat.cast_sub h, ← neg_sq, neg_sub]
+  · rw [Nat.sub_eq_zero_of_le h, add_zero, Nat.cast_sub h]
+
+private theorem sum_fiber_filter {n : ℕ} {α : Type*} [DecidableEq α]
+    (A : Finset α) (f : Fin n → α) (g : Fin n → ℝ) :
+    ∑ a ∈ A, ∑ i ∈ Finset.univ.filter (fun i => f i = a), g i =
+      ∑ i ∈ Finset.univ.filter (fun i => f i ∈ A), g i := by
+  rw [← Finset.sum_biUnion]
+  · congr 1; ext i; simp only [Finset.mem_biUnion, Finset.mem_filter, Finset.mem_univ, true_and]
+    exact ⟨fun ⟨_, ha, heq⟩ => heq ▸ ha, fun hi => ⟨f i, hi, rfl⟩⟩
+  · intro a₁ _ a₂ _ hne; change Disjoint _ _; rw [Finset.disjoint_left]
+    intro i h1 h2; simp only [Finset.mem_filter] at h1 h2; exact hne (h1.2.symm.trans h2.2)
 
 /-! ## Section 1: Euclidean `ℝ^d` Geometry, Bias-Variance Centroid Identity, & `p`-Swap Local Optimality -/
 
@@ -189,8 +221,7 @@ theorem eucDist_triangle {d : ℕ} (u v w : Vec d) :
         exact hcs
       have hprod_nn : 0 ≤ eucDist u v * eucDist v w :=
         mul_nonneg (eucDist_nonneg u v) (eucDist_nonneg v w)
-      nlinarith [sq_abs (dot (fun r => u r - v r) (fun r => v r - w r)),
-        le_abs_self (dot (fun r => u r - v r) (fun r => v r - w r))]
+      exact le_of_sq_le_sq_nonneg hprod_nn h1
     rw [sqDist_expand u w v, add_sq, eucDist_sq, eucDist_sq]
     unfold dot at hdot_le
     linarith
@@ -496,39 +527,22 @@ theorem kanungo04_weighted_swap_sum {n d p : ℕ} (hp : 1 ≤ p) (P : Fin n → 
     rw [← (hCur i).2] at hle
     linarith
   have hSumA : ∑ o ∈ O, A o = ∑ i : Fin n, (sqDist (P i) (optOf i) - sqDist (P i) (curOf i)) := by
-    unfold A
-    rw [← Finset.sum_biUnion]
-    · congr 1
-      ext i
-      simp [hOpt i]
-    · intro o₁ _ o₂ _ hne
-      change Disjoint _ _; rw [Finset.disjoint_left]
-      intro i hi1 hi2
-      rw [Finset.mem_filter] at hi1 hi2
-      exact hne (hi1.2.symm.trans hi2.2)
+    unfold A; rw [sum_fiber_filter]; congr 1; ext i; simp [hOpt i]
   have hSumB : ∑ s ∈ S, B s =
       ∑ i : Fin n, (sqDist (P i) (capt (optOf i)) - sqDist (P i) (curOf i)) := by
-    unfold B
-    rw [← Finset.sum_biUnion]
-    · congr 1
-      ext i
-      simp [(hCur i).1]
-    · intro s₁ _ s₂ _ hne
-      change Disjoint _ _; rw [Finset.disjoint_left]
-      intro i hi1 hi2
-      rw [Finset.mem_filter] at hi1 hi2
-      exact hne (hi1.2.symm.trans hi2.2)
+    unfold B; rw [sum_fiber_filter]; congr 1; ext i; simp [(hCur i).1]
+  have hCapDisj : (S : Set (Vec d)).PairwiseDisjoint capSet := by
+    intro s₁ _ s₂ _ hne; change Disjoint _ _; rw [Finset.disjoint_left]
+    intro o ho1 ho2; simp only [capSet, Finset.mem_filter] at ho1 ho2
+    exact hne (ho1.2.symm.trans ho2.2)
+  have hCapBi : S.biUnion capSet = O := by
+    ext o; simp only [Finset.mem_biUnion, capSet, Finset.mem_filter]
+    exact ⟨fun ⟨_, _, ho, _⟩ => ho, fun ho => ⟨capt o, hCapt o ho, ho, rfl⟩⟩
   have hSumCap : ∑ s ∈ S, (capSet s).card = O.card := by
-    rw [← Finset.card_biUnion]
-    · congr 1
-      ext o
-      simp only [Finset.mem_biUnion, capSet, Finset.mem_filter]
-      exact ⟨fun ⟨_, _, ho, _⟩ => ho, fun ho => ⟨capt o, hCapt o ho, ho, rfl⟩⟩
-    · intro s₁ _ s₂ _ hne
-      change Disjoint _ _; rw [Finset.disjoint_left]
-      intro o ho1 ho2
-      simp only [capSet, Finset.mem_filter] at ho1 ho2
-      exact hne (ho1.2.symm.trans ho2.2)
+    rw [← Finset.card_biUnion hCapDisj, hCapBi]
+  have hfac : (1 : ℝ) ≤ 1 + 1 / (p : ℝ) := by
+    have : (0 : ℝ) ≤ 1 / (p : ℝ) := by positivity
+    linarith
   have hPartS : S = S₀ ∪ (S₁ ∪ Sheavy) := by
     ext s
     simp only [S₀, S₁, Sheavy, Finset.mem_union, Finset.mem_filter]
@@ -587,24 +601,10 @@ theorem kanungo04_weighted_swap_sum {n d p : ℕ} (hp : 1 ≤ p) (P : Fin n → 
       hSub hCard hLeP hClosed
     have hAeq : ∑ o ∈ O_in, A o =
         ∑ i ∈ Finset.univ.filter (fun i => optOf i ∈ O_in),
-          (sqDist (P i) (optOf i) - sqDist (P i) (curOf i)) := by
-      unfold A
-      rw [← Finset.sum_biUnion]
-      · congr 1; ext i; simp
-      · intro o₁ _ o₂ _ hne
-        change Disjoint _ _; rw [Finset.disjoint_left]
-        intro i h1 h2; simp only [Finset.mem_filter] at h1 h2
-        exact hne (h1.2.symm.trans h2.2)
+          (sqDist (P i) (optOf i) - sqDist (P i) (curOf i)) := sum_fiber_filter ..
     have hBeq : ∑ s ∈ S_out, B s =
         ∑ i ∈ Finset.univ.filter (fun i => curOf i ∈ S_out),
-          (sqDist (P i) (capt (optOf i)) - sqDist (P i) (curOf i)) := by
-      unfold B
-      rw [← Finset.sum_biUnion]
-      · congr 1; ext i; simp
-      · intro s₁ _ s₂ _ hne
-        change Disjoint _ _; rw [Finset.disjoint_left]
-        intro i h1 h2; simp only [Finset.mem_filter] at h1 h2
-        exact hne (h1.2.symm.trans h2.2)
+          (sqDist (P i) (capt (optOf i)) - sqDist (P i) (curOf i)) := sum_fiber_filter ..
     rw [hAeq, hBeq]
     exact hraw
   have hS1_bound : ∀ s ∈ S₁, 0 ≤ (∑ o ∈ capSet s, A o) + B s := by
@@ -646,11 +646,9 @@ theorem kanungo04_weighted_swap_sum {n d p : ℕ} (hp : 1 ≤ p) (P : Fin n → 
       have hBsplit : ∑ s' ∈ S_out, B s' = B s + ∑ s' ∈ blk s, B s' :=
         Finset.sum_insert hs_not_blk
       rw [hBsplit] at h
-      have hsum_nn : 0 ≤ ∑ s' ∈ blk s, B s' := Finset.sum_nonneg fun s' _ => hB_nn s'
-      have hfac : (1 : ℝ) ≤ 1 + 1 / (p : ℝ) := by
-        have : (0 : ℝ) ≤ 1 / (p : ℝ) := by positivity
-        linarith
-      nlinarith
+      have hmul : ∑ s' ∈ blk s, B s' ≤ (1 + 1 / (p : ℝ)) * ∑ s' ∈ blk s, B s' :=
+        le_mul_of_one_le_left (Finset.sum_nonneg fun s' _ => hB_nn s') hfac
+      linarith
     · push Not at hlep
       have h1sw : ∀ o ∈ capSet s, ∀ s' ∈ blk s, 0 ≤ A o + B s' := by
         intro o ho s' hs'
@@ -704,8 +702,9 @@ theorem kanungo04_weighted_swap_sum {n d p : ℕ} (hp : 1 ≤ p) (P : Fin n → 
           one_div_le_one_div_of_le hp_pos hple
         linarith
       have hsum_nn : 0 ≤ ∑ s' ∈ blk s, B s' := Finset.sum_nonneg fun s' _ => hB_nn s'
+      have hmul := mul_le_mul_of_nonneg_right hratio hsum_nn
       have hBs_nn : 0 ≤ B s := hB_nn s
-      nlinarith
+      linarith
   have hTot1 : 0 ≤ ∑ s ∈ S₁, ((∑ o ∈ capSet s, A o) + B s) :=
     Finset.sum_nonneg hS1_bound
   have hTotH : 0 ≤ ∑ s ∈ Sheavy, ((∑ o ∈ capSet s, A o) + B s +
@@ -718,15 +717,7 @@ theorem kanungo04_weighted_swap_sum {n d p : ℕ} (hp : 1 ≤ p) (P : Fin n → 
       have hce : capSet s = ∅ := Finset.card_eq_zero.mp (Finset.mem_filter.mp hs).2
       simp [hce]
     have hall : ∑ s ∈ S, ∑ o ∈ capSet s, A o = ∑ o ∈ O, A o := by
-      rw [← Finset.sum_biUnion]
-      · congr 1
-        ext o
-        simp only [Finset.mem_biUnion, capSet, Finset.mem_filter]
-        exact ⟨fun ⟨_, _, ho, _⟩ => ho, fun ho => ⟨capt o, hCapt o ho, ho, rfl⟩⟩
-      · intro s₁ _ s₂ _ hne
-        change Disjoint _ _; rw [Finset.disjoint_left]
-        intro o h1 h2; simp only [capSet, Finset.mem_filter] at h1 h2
-        exact hne (h1.2.symm.trans h2.2)
+      rw [← Finset.sum_biUnion hCapDisj, hCapBi]
     rw [← hall]
     conv_rhs => rw [hPartS]
     rw [Finset.sum_union hDisj01, Finset.sum_union hDisj12, h0, zero_add]
@@ -738,21 +729,22 @@ theorem kanungo04_weighted_swap_sum {n d p : ℕ} (hp : 1 ≤ p) (P : Fin n → 
     exact (hblk_spec s hs).1 hmem
   have hAllB : (∑ s ∈ S₁, B s) + (∑ s ∈ Sheavy, B s) +
       (1 + 1 / (p : ℝ)) * (∑ s ∈ S₀, B s) ≤ (1 + 1 / (p : ℝ)) * ∑ s ∈ S, B s := by
-    have hfac : (1 : ℝ) ≤ 1 + 1 / (p : ℝ) := by
-      have : (0 : ℝ) ≤ 1 / (p : ℝ) := by positivity
-      linarith
     have hS1_nn : 0 ≤ ∑ s ∈ S₁, B s := Finset.sum_nonneg fun s _ => hB_nn s
     have hSh_nn : 0 ≤ ∑ s ∈ Sheavy, B s := Finset.sum_nonneg fun s _ => hB_nn s
     have hBsplit : ∑ s ∈ S, B s = (∑ s ∈ S₀, B s) + ((∑ s ∈ S₁, B s) + (∑ s ∈ Sheavy, B s)) := by
       conv_lhs => rw [hPartS]
       rw [Finset.sum_union hDisj01, Finset.sum_union hDisj12]
-    rw [hBsplit]
-    nlinarith
+    have hmul_s : (∑ s ∈ S₁, B s) + (∑ s ∈ Sheavy, B s) ≤
+        (1 + 1 / (p : ℝ)) * ((∑ s ∈ S₁, B s) + (∑ s ∈ Sheavy, B s)) :=
+      le_mul_of_one_le_left (add_nonneg hS1_nn hSh_nn) hfac
+    rw [hBsplit, mul_add]
+    linarith
   have hfac_nn : 0 ≤ (1 + 1 / (p : ℝ)) := by positivity
+  have hBlk_mul := mul_le_mul_of_nonneg_left hBlkSum hfac_nn
   rw [Finset.sum_add_distrib] at hTot1
   rw [Finset.sum_add_distrib, Finset.sum_add_distrib, ← Finset.mul_sum] at hTotH
   rw [← hSumA, ← hSumB]
-  nlinarith
+  linarith
 
 /-- **Centroid-Orthogonality Reassignment Bound (`kanungo04_centroid_reassignment_bound`):**
 If `optOf` is a centroid-optimal clustering (`o = centroid(optOf⁻¹(o))`) and `capt o ∈ S` is
@@ -875,8 +867,7 @@ theorem kanungo04_p_swap_approx_ratio {n d p : ℕ} (hp : 1 ≤ p) (P : Fin n �
       rw [mul_pow, Real.sq_sqrt (kmeansCost_nonneg P O hO),
         Real.sq_sqrt (kmeansCost_nonneg P S hS)]
       exact hsq
-    nlinarith [sq_abs (∑ i : Fin n, eucDist (P i) (optOf i) * eucDist (P i) (curOf i)),
-      le_abs_self (∑ i : Fin n, eucDist (P i) (optOf i) * eucDist (P i) (curOf i))]
+    exact le_of_sq_le_sq_nonneg hrhs_nn hsq'
   let sR := Real.sqrt (kmeansCost P S hS)
   let oR := Real.sqrt (kmeansCost P O hO)
   have hsR_nn : 0 ≤ sR := Real.sqrt_nonneg _
@@ -909,7 +900,8 @@ theorem kanungo04_p_swap_approx_ratio {n d p : ℕ} (hp : 1 ≤ p) (P : Fin n �
       have ho0 : oR = 0 := by linarith
       rw [hs0, ho0, mul_zero]
     · have hsum_pos : 0 < sR + oR := lt_of_le_of_ne (add_nonneg hsR_nn hoR_nn) (Ne.symm hsum0)
-      nlinarith
+      have hle0 : sR - (1 + 2 * t) * oR ≤ 0 := nonpos_of_mul_nonpos_left hFactor hsum_pos
+      linarith
   have hFinal : sR ^ 2 ≤ ((3 + 2 / (p : ℝ)) * oR) ^ 2 :=
     pow_le_pow_left₀ hsR_nn hLin 2
   rw [mul_pow, hsR_sq, hoR_sq] at hFinal
@@ -994,9 +986,11 @@ theorem kanungo1D_voronoi_exact {k : ℕ} (i : Fin (2 * k)) (l : Fin k) :
     have hlt_or : l.val + 1 ≤ i.val / 2 ∨ i.val / 2 + 1 ≤ l.val := by omega
     rcases hlt_or with h1 | h2
     · have h1r : (l.val : ℝ) + 1 ≤ ((i.val / 2 : ℕ) : ℝ) := by exact_mod_cast h1
-      split_ifs <;> push_cast <;> nlinarith
+      refine real_sq_ge_of_abs (c := 5) (by norm_num) (by norm_num) (Or.inl ?_)
+      split_ifs <;> push_cast <;> linarith
     · have h2r : ((i.val / 2 : ℕ) : ℝ) + 1 ≤ (l.val : ℝ) := by exact_mod_cast h2
-      split_ifs <;> push_cast <;> nlinarith
+      refine real_sq_ge_of_abs (c := 5) (by norm_num) (by norm_num) (Or.inr ?_)
+      split_ifs <;> push_cast <;> linarith
 
 /-- **Interior Lloyd Fixed-Point Exactness (`kanungo1D_interior_lloyd_fixed_point`):**
 For every `k ≥ 1`, every center `s_l = 8 l + 5` uniquely captures the 2-point Voronoi cell
@@ -1049,100 +1043,49 @@ theorem kanungo1D_opt_cost_le {k : ℕ} (hk : 2 ≤ k) :
       ∑ i : Fin (2 * k), (kanungo1DPoint k i - kanungo1DOptCenter k (assign i)) ^ 2 :=
     Finset.sum_le_sum fun i _ => Finset.inf'_le _ (Finset.mem_univ (assign i))
   refine le_trans hle ?_
-  have hval : ∀ i : Fin (2 * k),
-      (kanungo1DPoint k i - kanungo1DOptCenter k (assign i)) ^ 2 =
-        if i.val = 0 then 16
-        else if i.val = 1 then 4
-        else if i.val = 2 then 16
-        else if i.val = 2 * k - 1 then 0
-        else 1 := by
-    intro i
-    dsimp only [assign]
-    unfold kanungo1DPoint kanungo1DOptCenter
-    by_cases h0 : i.val = 0
-    · simp [h0]; norm_num
-    · by_cases h1 : i.val = 1
-      · simp [h1]; norm_num
-      · by_cases h2 : i.val = 2
-        · simp [h2]; norm_num
-        · have hgt2 : ¬ i.val ≤ 2 := by omega
-          by_cases hlast : i.val = 2 * k - 1
-          · have ha : (if h0 : i.val ≤ 2 then (⟨0, hk0⟩ : Fin k)
-                else if hlast : i.val = 2 * k - 1 then ⟨k - 1, by omega⟩
-                else ⟨(i.val - 1) / 2, by omega⟩) = ⟨k - 1, by omega⟩ := by
-              simp only [hgt2, ↓reduceDIte]
-              simp only [hlast, ↓reduceDIte]
-            rw [ha]
-            have hodd : i.val % 2 ≠ 0 := by omega
-            have hdiv : i.val / 2 = k - 1 := by omega
-            have hkm1 : k - 1 ≠ 0 := by omega
-            have hnlt : ¬ (k - 1 + 1 < k) := by omega
-            have hnat : 8 * (k - 1) + 8 = 8 * k := by omega
-            simp only [h0, h1, h2, hodd, hdiv, ↓reduceIte, hkm1, hnlt]
-            simp only [hlast, ↓reduceIte, hnat]
-            ring
-          · have hlt_k : (i.val - 1) / 2 + 1 < k := by omega
-            have hne0 : (i.val - 1) / 2 ≠ 0 := by omega
-            simp only [h0, h1, h2, hgt2, hlast, hlt_k, hne0, ↓reduceDIte, ↓reduceIte]
-            by_cases hev : i.val % 2 = 0
-            · have hq : (i.val - 1) / 2 + 1 = i.val / 2 := by omega
-              simp only [hev, ↓reduceIte, hq]
-              push_cast
-              ring
-            · have hq : (i.val - 1) / 2 = i.val / 2 := by omega
-              simp only [hev, ↓reduceIte, hq]
-              push_cast
-              ring
-  simp_rw [hval]
   let i0 : Fin (2 * k) := ⟨0, by omega⟩
   let i1 : Fin (2 * k) := ⟨1, by omega⟩
   let i2 : Fin (2 * k) := ⟨2, by omega⟩
   let il : Fin (2 * k) := ⟨2 * k - 1, by omega⟩
-  have hsum :
-      (∑ i : Fin (2 * k),
-        (if i.val = 0 then (16 : ℝ)
-         else if i.val = 1 then 4
-         else if i.val = 2 then 16
-         else if i.val = 2 * k - 1 then 0
-         else 1)) = 2 * (k : ℝ) + 32 := by
-    have hsplit : ∀ i : Fin (2 * k),
-        (if i.val = 0 then (16 : ℝ)
-         else if i.val = 1 then 4
-         else if i.val = 2 then 16
-         else if i.val = 2 * k - 1 then 0
-         else 1) =
+  have hsplit : ∀ i : Fin (2 * k),
+      (kanungo1DPoint k i - kanungo1DOptCenter k (assign i)) ^ 2 =
         1 + (if i = i0 then (15 : ℝ) else 0) + (if i = i1 then 3 else 0) +
             (if i = i2 then 15 else 0) + (if i = il then -1 else 0) := by
-      intro i
-      by_cases c0 : i = i0
-      · subst c0
-        have hne_0l : i0 ≠ il := fun h => by have := congrArg Fin.val h; dsimp [i0, il] at this; omega
-        simp [i0, i1, i2, hne_0l]; norm_num
-      · by_cases c1 : i = i1
-        · subst c1
-          have hne_1l : i1 ≠ il := fun h => by have := congrArg Fin.val h; dsimp [i1, il] at this; omega
-          simp [i0, i1, i2, hne_1l]; norm_num
-        · by_cases c2 : i = i2
-          · subst c2
-            have hne_l : (2 : ℕ) ≠ 2 * k - 1 := by omega
-            have hne_il : i2 ≠ il := fun h => hne_l (congrArg Fin.val h)
-            simp [i0, i1, i2, hne_il]; norm_num
-          · by_cases cl : i = il
-            · subst cl
-              have hne0 : 2 * k - 1 ≠ 0 := by omega
-              have hne1 : 2 * k - 1 ≠ 1 := by omega
-              have hne2 : 2 * k - 1 ≠ 2 := by omega
-              simp [i0, i1, i2, il, hne0, hne1, hne2]
-            · have hv0 : i.val ≠ 0 := fun h => c0 (Fin.ext h)
-              have hv1 : i.val ≠ 1 := fun h => c1 (Fin.ext h)
-              have hv2 : i.val ≠ 2 := fun h => c2 (Fin.ext h)
-              have hvl : i.val ≠ 2 * k - 1 := fun h => cl (Fin.ext h)
-              simp [hv0, hv1, hv2, hvl, c0, c1, c2, cl]
-    simp only [hsplit, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte,
-      Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-    push_cast
-    ring
-  linarith
+    intro i; unfold kanungo1DPoint kanungo1DOptCenter; simp only [Fin.ext_iff, i0, i1, i2, il]
+    by_cases h0 : i.val = 0
+    · simp only [assign, h0, Nat.zero_le, ↓reduceDIte, ↓reduceIte, Nat.zero_mod, Nat.zero_div,
+        Nat.reduceEqDiff, show (0 : ℕ) ≠ 2 * k - 1 by omega]
+      norm_num
+    · by_cases h1 : i.val = 1
+      · simp only [assign, h1, show (1 : ℕ) ≤ 2 by omega, ↓reduceDIte, ↓reduceIte,
+          show (1 : ℕ) % 2 ≠ 0 by omega, show (1 : ℕ) / 2 = 0 by omega,
+          Nat.reduceEqDiff, show (1 : ℕ) ≠ 2 * k - 1 by omega]
+        norm_num
+      · by_cases h2 : i.val = 2
+        · simp only [assign, h2, le_refl, ↓reduceDIte, ↓reduceIte, show (2 : ℕ) % 2 = 0 by omega,
+            show (2 : ℕ) / 2 = 1 by omega, Nat.reduceEqDiff, show (2 : ℕ) ≠ 2 * k - 1 by omega]
+          norm_num
+        · have hgt2 : ¬ i.val ≤ 2 := by omega
+          by_cases hlast : i.val = 2 * k - 1
+          · have hass : assign i = ⟨k - 1, by omega⟩ := by
+              dsimp only [assign]; split_ifs; exact rfl
+            rw [hass]
+            simp only [hlast, show 2 * k - 1 ≠ 0 by omega, show 2 * k - 1 ≠ 1 by omega,
+              show 2 * k - 1 ≠ 2 by omega, show (2 * k - 1) % 2 ≠ 0 by omega,
+              show (2 * k - 1) / 2 = k - 1 by omega, show k - 1 ≠ 0 by omega,
+              show ¬ (k - 1 + 1 < k) by omega, show 8 * (k - 1) + 8 = 8 * k by omega,
+              ↓reduceIte]
+            ring
+          · simp only [assign, hgt2, hlast, ↓reduceDIte, ↓reduceIte, h0, h1, h2,
+              show (i.val - 1) / 2 ≠ 0 by omega, show (i.val - 1) / 2 + 1 < k by omega]
+            by_cases hev : i.val % 2 = 0
+            · simp only [hev, ↓reduceIte, show (i.val - 1) / 2 + 1 = i.val / 2 by omega]
+              push_cast; ring
+            · simp only [hev, ↓reduceIte, show (i.val - 1) / 2 = i.val / 2 by omega]
+              push_cast; ring
+  simp only [hsplit, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte,
+    Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+  push_cast; ring_nf; exact le_rfl
 
 /-- **Universal Global `1`-Swap Local Optimality Over ALL `x ∈ ℝ` (`kanungo1D_is_one_swap_local_opt`):**
 For EVERY `k ≥ 2`, EVERY dropped center `idx : Fin k`, and EVERY replacement point `x : ℝ`,
@@ -1159,25 +1102,15 @@ theorem kanungo1D_is_one_swap_local_opt {k : ℕ} (hk : 2 ≤ k) (idx : Fin k) (
   have hf_ge : ∀ i : Fin (2 * k),
       (i.val / 2 ≠ idx.val → min 9 ((kanungo1DPoint k i - x) ^ 2) ≤ f i) ∧
       (i.val / 2 = idx.val → min 25 ((kanungo1DPoint k i - x) ^ 2) ≤ f i) := by
-    intro i
-    constructor
-    · intro hne
-      refine (Finset.le_inf'_iff _ _).2 fun l _ => ?_
-      dsimp only [c']
+    intro i; refine ⟨fun _ => ?_, fun heq => ?_⟩ <;>
+    · refine (Finset.le_inf'_iff _ _).2 fun l _ => ?_; dsimp only [c']
       by_cases hl : l = idx
       · subst hl; simp only [Function.update_self]; exact min_le_right _ _
       · simp only [Function.update_of_ne hl]
         by_cases hli : l.val = i.val / 2
-        · rw [(kanungo1D_voronoi_exact i l).1 hli]; exact min_le_left _ _
+        · first | (rw [(kanungo1D_voronoi_exact i l).1 hli]; exact min_le_left _ _) |
+            exact absurd (Fin.ext (hli.trans heq)) hl
         · exact le_trans (min_le_left _ _) (by linarith [(kanungo1D_voronoi_exact i l).2 hli])
-    · intro heq
-      refine (Finset.le_inf'_iff _ _).2 fun l _ => ?_
-      dsimp only [c']
-      by_cases hl : l = idx
-      · subst hl; simp only [Function.update_self]; exact min_le_right _ _
-      · simp only [Function.update_of_ne hl]
-        have hli : l.val ≠ i.val / 2 := fun h => hl (Fin.ext (h.trans heq))
-        exact le_trans (min_le_left _ _) ((kanungo1D_voronoi_exact i l).2 hli)
   let pL : Fin (2 * k) := ⟨2 * idx.val, by omega⟩
   let pR : Fin (2 * k) := ⟨2 * idx.val + 1, by omega⟩
   have hpL_val : kanungo1DPoint k pL = (8 * idx.val + 2 : ℕ) := by
@@ -1197,9 +1130,11 @@ theorem kanungo1D_is_one_swap_local_opt {k : ℕ} (hk : 2 ≤ k) (idx : Fin k) (
   rw [h18k]
   -- Case 1: x is close to BOTH dropped points pL and pR: (pL - x)^2 < 25 and (pR - x)^2 < 25
   by_cases hMid : (kanungo1DPoint k pL - x) ^ 2 < 25 ∧ (kanungo1DPoint k pR - x) ^ 2 < 25
-  · have hx_bounds : (8 * (idx.val : ℝ) + 3) < x ∧ x < (8 * (idx.val : ℝ) + 7) := by
-      rw [hpL_val] at hMid; rw [hpR_val] at hMid; push_cast at hMid
-      constructor <;> nlinarith
+  · have hL5 := sq_lt_bounds (a := kanungo1DPoint k pL - x) (b := 5) (by norm_num) (by linarith [hMid.1])
+    have hR5 := sq_lt_bounds (a := kanungo1DPoint k pR - x) (b := 5) (by norm_num) (by linarith [hMid.2])
+    rw [hpL_val] at hL5; rw [hpR_val] at hR5; push_cast at hL5 hR5
+    have hx_bounds : (8 * (idx.val : ℝ) + 3) < x ∧ x < (8 * (idx.val : ℝ) + 7) :=
+      ⟨by linarith, by linarith⟩
     have hOther : ∀ i : Fin (2 * k), i ≠ pL → i ≠ pR → (9 : ℝ) ≤ f i := by
       intro i hneL hneR
       have hdiv_ne : i.val / 2 ≠ idx.val := by
@@ -1213,16 +1148,20 @@ theorem kanungo1D_is_one_swap_local_opt {k : ℕ} (hk : 2 ≤ k) (idx : Fin k) (
       have hlt_or : i.val / 2 + 1 ≤ idx.val ∨ idx.val + 1 ≤ i.val / 2 := by omega
       rcases hlt_or with h1 | h2
       · have h1r : ((i.val / 2 : ℕ) : ℝ) + 1 ≤ (idx.val : ℝ) := by exact_mod_cast h1
-        split_ifs <;> push_cast <;> nlinarith
+        refine real_sq_ge_of_abs (c := 3) (by norm_num) (by norm_num) (Or.inr ?_)
+        split_ifs <;> push_cast <;> linarith
       · have h2r : (idx.val : ℝ) + 1 ≤ ((i.val / 2 : ℕ) : ℝ) := by exact_mod_cast h2
-        split_ifs <;> push_cast <;> nlinarith
+        refine real_sq_ge_of_abs (c := 3) (by norm_num) (by norm_num) (Or.inl ?_)
+        split_ifs <;> push_cast <;> linarith
     have hLR : (18 : ℝ) ≤ f pL + f pR := by
       have hL := (hf_ge pL).2 (by dsimp [pL]; omega)
       have hR := (hf_ge pR).2 (by dsimp [pR]; omega)
       rw [min_eq_right (le_of_lt hMid.1)] at hL
       rw [min_eq_right (le_of_lt hMid.2)] at hR
       rw [hpL_val] at hL; rw [hpR_val] at hR; push_cast at hL hR
-      nlinarith [sq_nonneg (x - (8 * (idx.val : ℝ) + 5))]
+      have hid : (8 * (idx.val : ℝ) + 2 - x) ^ 2 + (8 * (idx.val : ℝ) + 8 - x) ^ 2 =
+          2 * (x - (8 * (idx.val : ℝ) + 5)) ^ 2 + 18 := by ring
+      linarith [sq_nonneg (x - (8 * (idx.val : ℝ) + 5))]
     have hneLR : pL ≠ pR := fun h => by have := congrArg Fin.val h; dsimp [pL, pR] at this; omega
     have hsum_split :
         ∀ g : Fin (2 * k) → ℝ,
@@ -1268,67 +1207,29 @@ theorem kanungo1D_is_one_swap_local_opt {k : ℕ} (hk : 2 ≤ k) (idx : Fin k) (
       have hclose_diff : ∀ i ∈ S_close, ∀ j ∈ S_close,
           |kanungo1DPoint k i - kanungo1DPoint k j| < 6 := by
         intro i hi j hj
-        have hi9 := (Finset.mem_filter.mp hi).2
-        have hj9 := (Finset.mem_filter.mp hj).2
-        have hi3 : |kanungo1DPoint k i - x| < 3 := by
-          rw [abs_lt]; constructor <;> nlinarith
-        have hj3 : |kanungo1DPoint k j - x| < 3 := by
-          rw [abs_lt]; constructor <;> nlinarith
-        calc |kanungo1DPoint k i - kanungo1DPoint k j|
-            = |(kanungo1DPoint k i - x) - (kanungo1DPoint k j - x)| := by ring_nf
-          _ ≤ |kanungo1DPoint k i - x| + |kanungo1DPoint k j - x| := abs_sub _ _
-          _ < 3 + 3 := add_lt_add hi3 hj3
-          _ = 6 := by norm_num
+        have hi3 : |kanungo1DPoint k i - x| < 3 := abs_lt.mpr <|
+          sq_lt_bounds (by norm_num) (by linarith [(Finset.mem_filter.mp hi).2])
+        have hj3 : |kanungo1DPoint k j - x| < 3 := abs_lt.mpr <|
+          sq_lt_bounds (by norm_num) (by linarith [(Finset.mem_filter.mp hj).2])
+        have htri := abs_sub (kanungo1DPoint k i - x) (kanungo1DPoint k j - x)
+        rw [show (kanungo1DPoint k i - x) - (kanungo1DPoint k j - x) =
+            kanungo1DPoint k i - kanungo1DPoint k j by ring] at htri
+        linarith
       have hpair_gap : ∀ i j : Fin (2 * k), i ≠ j →
           |kanungo1DPoint k i - kanungo1DPoint k j| < 6 →
           |kanungo1DPoint k i - kanungo1DPoint k j| = 2 ∧
           (i.val + 1 = j.val ∨ j.val + 1 = i.val) := by
         intro i j hne hlt6
-        unfold kanungo1DPoint at hlt6 ⊢
-        by_cases hi : i.val % 2 = 0 <;> by_cases hj : j.val % 2 = 0 <;>
-          simp only [hi, hj, ↓reduceIte] at hlt6 ⊢
-        · have hne_d : i.val / 2 ≠ j.val / 2 := fun h => hne (Fin.ext (by omega))
-          have hgap : (8 : ℝ) ≤ |((8 * (i.val / 2) + 2 : ℕ) : ℝ) - ((8 * (j.val / 2) + 2 : ℕ) : ℝ)| := by
-            rcases (by omega : i.val / 2 + 1 ≤ j.val / 2 ∨ j.val / 2 + 1 ≤ i.val / 2) with h1 | h2
-            · have h1r : ((i.val / 2 : ℕ) : ℝ) + 1 ≤ ((j.val / 2 : ℕ) : ℝ) := by exact_mod_cast h1
-              push_cast; rw [abs_of_neg (by linarith)]; linarith
-            · have h2r : ((j.val / 2 : ℕ) : ℝ) + 1 ≤ ((i.val / 2 : ℕ) : ℝ) := by exact_mod_cast h2
-              push_cast; rw [abs_of_pos (by linarith)]; linarith
-          linarith
-        · have hcase : i.val / 2 = j.val / 2 + 1 := by
-            by_contra hnc
-            rcases (by omega : i.val / 2 ≤ j.val / 2 ∨ j.val / 2 + 2 ≤ i.val / 2) with h1 | h2
-            · have h1r : ((i.val / 2 : ℕ) : ℝ) ≤ ((j.val / 2 : ℕ) : ℝ) := by exact_mod_cast h1
-              push_cast at hlt6; rw [abs_lt] at hlt6; linarith
-            · have h2r : ((j.val / 2 : ℕ) : ℝ) + 2 ≤ ((i.val / 2 : ℕ) : ℝ) := by exact_mod_cast h2
-              push_cast at hlt6; rw [abs_lt] at hlt6; linarith
-          constructor
-          · rw [hcase]
-            have hEq2 : ((8 * (j.val / 2 + 1) + 2 : ℕ) : ℝ) - ((8 * (j.val / 2) + 8 : ℕ) : ℝ) = 2 := by
-              push_cast; ring
-            rw [hEq2]; norm_num
-          · right; omega
-        · have hcase : j.val / 2 = i.val / 2 + 1 := by
-            by_contra hnc
-            rcases (by omega : j.val / 2 ≤ i.val / 2 ∨ i.val / 2 + 2 ≤ j.val / 2) with h1 | h2
-            · have h1r : ((j.val / 2 : ℕ) : ℝ) ≤ ((i.val / 2 : ℕ) : ℝ) := by exact_mod_cast h1
-              push_cast at hlt6; rw [abs_lt] at hlt6; linarith
-            · have h2r : ((i.val / 2 : ℕ) : ℝ) + 2 ≤ ((j.val / 2 : ℕ) : ℝ) := by exact_mod_cast h2
-              push_cast at hlt6; rw [abs_lt] at hlt6; linarith
-          constructor
-          · rw [hcase]
-            have hEq2 : ((8 * (i.val / 2) + 8 : ℕ) : ℝ) - ((8 * (i.val / 2 + 1) + 2 : ℕ) : ℝ) = -2 := by
-              push_cast; ring
-            rw [hEq2]; norm_num
-          · left; omega
-        · have hne_d : i.val / 2 ≠ j.val / 2 := fun h => hne (Fin.ext (by omega))
-          have hgap : (8 : ℝ) ≤ |((8 * (i.val / 2) + 8 : ℕ) : ℝ) - ((8 * (j.val / 2) + 8 : ℕ) : ℝ)| := by
-            rcases (by omega : i.val / 2 + 1 ≤ j.val / 2 ∨ j.val / 2 + 1 ≤ i.val / 2) with h1 | h2
-            · have h1r : ((i.val / 2 : ℕ) : ℝ) + 1 ≤ ((j.val / 2 : ℕ) : ℝ) := by exact_mod_cast h1
-              push_cast; rw [abs_of_neg (by linarith)]; linarith
-            · have h2r : ((j.val / 2 : ℕ) : ℝ) + 1 ≤ ((i.val / 2 : ℕ) : ℝ) := by exact_mod_cast h2
-              push_cast; rw [abs_of_pos (by linarith)]; linarith
-          linarith
+        let pZ (t : Fin (2 * k)) : ℤ :=
+          if t.val % 2 = 0 then 8 * (t.val / 2 : ℤ) + 2 else 8 * (t.val / 2 : ℤ) + 8
+        have hpZ : ∀ t : Fin (2 * k), kanungo1DPoint k t = (pZ t : ℝ) := fun t => by
+          unfold kanungo1DPoint; dsimp only [pZ]; split_ifs <;> push_cast <;> rfl
+        rw [hpZ i, hpZ j, ← Int.cast_sub, ← Int.cast_abs] at hlt6 ⊢
+        have hltZ := abs_lt.mp (by exact_mod_cast hlt6 : |pZ i - pZ j| < 6)
+        have hneV : i.val ≠ j.val := fun h => hne (Fin.ext h)
+        have hd : (pZ i - pZ j = 2 ∨ pZ i - pZ j = -2) ∧ (i.val + 1 = j.val ∨ j.val + 1 = i.val) := by
+          dsimp only [pZ] at hltZ ⊢; split_ifs at hltZ ⊢ <;> omega
+        exact ⟨by rcases hd.1 with h | h <;> rw [h] <;> norm_num, hd.2⟩
       have hcard_le2 : S_close.card ≤ 2 := by
         by_contra hgt2
         push Not at hgt2
@@ -1341,7 +1242,7 @@ theorem kanungo1D_is_one_swap_local_opt {k : ℕ} (hk : 2 ≤ k) (idx : Fin k) (
       · rw [Finset.card_eq_zero.mp h0]; norm_num
       · obtain ⟨a, ha⟩ := Finset.card_eq_one.mp h1
         rw [ha, Finset.sum_singleton]
-        nlinarith [sq_nonneg (kanungo1DPoint k a - x)]
+        linarith [sq_nonneg (kanungo1DPoint k a - x)]
       · obtain ⟨a, b, hab, hS2⟩ := Finset.card_eq_two.mp h2
         rw [hS2, Finset.sum_pair hab]
         have ha : a ∈ S_close := hS2 ▸ Finset.mem_insert_self a {b}
@@ -1353,7 +1254,7 @@ theorem kanungo1D_is_one_swap_local_opt {k : ℕ} (hk : 2 ≤ k) (idx : Fin k) (
           have hid : 2 * ((kanungo1DPoint k a - x) ^ 2 + (kanungo1DPoint k b - x) ^ 2) =
               (kanungo1DPoint k a - kanungo1DPoint k b) ^ 2 +
               (kanungo1DPoint k a + kanungo1DPoint k b - 2 * x) ^ 2 := by ring
-          nlinarith [sq_nonneg (kanungo1DPoint k a + kanungo1DPoint k b - 2 * x)]
+          linarith [sq_nonneg (kanungo1DPoint k a + kanungo1DPoint k b - 2 * x)]
         linarith
     have hsplit : ∀ g : Fin (2 * k) → ℝ,
         ∑ i : Fin (2 * k), g i = g q + ∑ i ∈ Finset.univ.erase q, g i :=
@@ -1364,19 +1265,13 @@ theorem kanungo1D_is_one_swap_local_opt {k : ℕ} (hk : 2 ≤ k) (idx : Fin k) (
       rw [← Finset.sum_sub_distrib]
       have hterm : ∀ i ∈ Finset.univ.erase q,
           9 - f i ≤ if (kanungo1DPoint k i - x) ^ 2 < 9 then 9 - (kanungo1DPoint k i - x) ^ 2
-            else 0 := by
-        intro i _
+            else 0 := fun i _ => by
         have hm := hAll_min i
         split_ifs with hlt
         · rw [min_eq_right (le_of_lt hlt)] at hm; linarith
         · push Not at hlt; rw [min_eq_left hlt] at hm; linarith
-      calc ∑ i ∈ Finset.univ.erase q, (9 - f i)
-          ≤ ∑ i ∈ Finset.univ.erase q,
-              (if (kanungo1DPoint k i - x) ^ 2 < 9 then 9 - (kanungo1DPoint k i - x) ^ 2
-               else 0) := Finset.sum_le_sum hterm
-        _ = ∑ i ∈ S_close, (9 - (kanungo1DPoint k i - x) ^ 2) := by
-              rw [← Finset.sum_filter]
-        _ ≤ 16 := hClose_gain
+      refine le_trans (Finset.sum_le_sum hterm) ?_
+      rw [← Finset.sum_filter]; exact hClose_gain
     linarith
 
 /-- **Asymptotic `18 k / (2 k + 32) → 9` Theorem (`kanungo1D_ratio_tendsto_nine`):**
@@ -1394,11 +1289,10 @@ theorem kanungo1D_ratio_tendsto_nine {ε : ℝ} (hε : 0 < ε) :
   refine ⟨k, hk2, ?_⟩
   have hden : 0 < 2 * (k : ℝ) + 32 := by positivity
   rw [lt_div_iff₀ hden]
-  have hmul : 144 < ε * (k : ℝ) := by
-    have := mul_lt_mul_of_pos_left hk_gt hε
-    field_simp [ne_of_gt hε] at this
-    linarith
-  nlinarith
+  have hmul : 144 < (k : ℝ) * ε := (div_lt_iff₀ hε).mp hk_gt
+  have h1 : 0 < 32 * ε := by positivity
+  have h2 : (9 - ε) * (2 * (k : ℝ) + 32) = 18 * (k : ℝ) + (288 - 2 * ((k : ℝ) * ε) - 32 * ε) := by ring
+  linarith
 
 /-- **Exact `D`-Spacing Adjacent `1`-Swap Delta (`kanungo1D_spacing_swap_delta`):**
 In the `1D` pair chain with pair width `2` and center-to-point distance `D`, dropping an interior
@@ -1439,95 +1333,48 @@ theorem kanungo1D_two_swap_improves_by_16 {k : ℕ} (hk : 4 ≤ k) :
       ∑ i : Fin (2 * k), (kanungo1DPoint k i - c2 (assign i)) ^ 2 :=
     Finset.sum_le_sum fun i _ => Finset.inf'_le _ (Finset.mem_univ (assign i))
   refine le_trans hle ?_
-  have hval : ∀ i : Fin (2 * k),
-      (kanungo1DPoint k i - c2 (assign i)) ^ 2 =
-        if i.val = 5 then 25
-        else if i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨ i.val = 4 then 1
-        else 9 := by
-    intro i
-    dsimp only [assign, c2]
-    unfold kanungo1DPoint kanungo1DLocalCenter
-    by_cases h5 : i.val = 5
-    · have hne32 : (⟨3, by omega⟩ : Fin k) ≠ ⟨2, by omega⟩ := fun h => by
-        have := congrArg Fin.val h; dsimp at this; omega
-      have hne31 : (⟨3, by omega⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by
-        have := congrArg Fin.val h; dsimp at this; omega
-      simp only [h5, ↓reduceIte, Function.update_of_ne hne32, Function.update_of_ne hne31]
-      norm_num
-    · by_cases h12 : i.val = 1 ∨ i.val = 2
-      · have hne12 : (⟨1, by omega⟩ : Fin k) ≠ ⟨2, by omega⟩ := fun h => by
-          have := congrArg Fin.val h; dsimp at this; omega
-        have h1234 : i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨ i.val = 4 := by omega
-        have hc : (if i.val = 5 then (⟨3, by omega⟩ : Fin k)
-            else if i.val = 1 ∨ i.val = 2 then ⟨1, by omega⟩
-            else if i.val = 3 ∨ i.val = 4 then ⟨2, by omega⟩
-            else ⟨i.val / 2, by omega⟩) = ⟨1, by omega⟩ := by
-          simp only [h5, h12, ↓reduceIte]
-        rw [hc]
-        simp only [h5, h1234, ↓reduceIte, Function.update_of_ne hne12, Function.update_self]
-        rcases h12 with h1 | h2
-        · simp only [h1]; norm_num
-        · simp only [h2]; norm_num
-      · by_cases h34 : i.val = 3 ∨ i.val = 4
-        · have h1234 : i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨ i.val = 4 := by omega
-          have hc : (if i.val = 5 then (⟨3, by omega⟩ : Fin k)
-              else if i.val = 1 ∨ i.val = 2 then ⟨1, by omega⟩
-              else if i.val = 3 ∨ i.val = 4 then ⟨2, by omega⟩
-              else ⟨i.val / 2, by omega⟩) = ⟨2, by omega⟩ := by
-            simp only [h5, h12, h34, ↓reduceIte]
-          rw [hc]
-          simp only [h5, h1234, ↓reduceIte, Function.update_self]
-          rcases h34 with h3 | h4
-          · simp only [h3]; norm_num
-          · simp only [h4]; norm_num
-        · have hne2 : (⟨i.val / 2, by omega⟩ : Fin k) ≠ ⟨2, by omega⟩ := fun h => by
-            have := congrArg Fin.val h; dsimp at this; omega
-          have hne1 : (⟨i.val / 2, by omega⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by
-            have := congrArg Fin.val h; dsimp at this; omega
-          have hnot1234 : ¬ (i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨ i.val = 4) := by omega
-          have hc : (if i.val = 5 then (⟨3, by omega⟩ : Fin k)
-              else if i.val = 1 ∨ i.val = 2 then ⟨1, by omega⟩
-              else if i.val = 3 ∨ i.val = 4 then ⟨2, by omega⟩
-              else ⟨i.val / 2, by omega⟩) = ⟨i.val / 2, by omega⟩ := by
-            simp only [h5, h12, h34, ↓reduceIte]
-          rw [hc]
-          simp only [h5, hnot1234, ↓reduceIte, Function.update_of_ne hne2,
-            Function.update_of_ne hne1]
-          split_ifs <;> push_cast <;> ring
-  simp_rw [hval]
   let f1 : Fin (2 * k) := ⟨1, by omega⟩
   let f2 : Fin (2 * k) := ⟨2, by omega⟩
   let f3 : Fin (2 * k) := ⟨3, by omega⟩
   let f4 : Fin (2 * k) := ⟨4, by omega⟩
   let f5 : Fin (2 * k) := ⟨5, by omega⟩
   have hsplit : ∀ i : Fin (2 * k),
-      (if i.val = 5 then (25 : ℝ)
-       else if i.val = 1 ∨ i.val = 2 ∨ i.val = 3 ∨ i.val = 4 then 1
-       else 9) =
-      9 + (if i = f5 then (16 : ℝ) else 0) + (if i = f1 then -8 else 0) +
-          (if i = f2 then -8 else 0) + (if i = f3 then -8 else 0) +
-          (if i = f4 then -8 else 0) := by
+      (kanungo1DPoint k i - c2 (assign i)) ^ 2 =
+        9 + (if i = f5 then (16 : ℝ) else 0) + (if i = f1 then -8 else 0) +
+            (if i = f2 then -8 else 0) + (if i = f3 then -8 else 0) +
+            (if i = f4 then -8 else 0) := by
     intro i
-    by_cases c5i : i = f5
-    · subst c5i; simp [f1, f2, f3, f4, f5]; norm_num
-    · by_cases c1i : i = f1
-      · subst c1i; simp [f1, f2, f3, f4, f5]; norm_num
-      · by_cases c2i : i = f2
-        · subst c2i; simp [f1, f2, f3, f4, f5]; norm_num
-        · by_cases c3i : i = f3
-          · subst c3i; simp [f1, f2, f3, f4, f5]; norm_num
-          · by_cases c4i : i = f4
-            · subst c4i; simp [f1, f2, f3, f4, f5]; norm_num
-            · have hv1 : i.val ≠ 1 := fun h => c1i (Fin.ext h)
-              have hv2 : i.val ≠ 2 := fun h => c2i (Fin.ext h)
-              have hv3 : i.val ≠ 3 := fun h => c3i (Fin.ext h)
-              have hv4 : i.val ≠ 4 := fun h => c4i (Fin.ext h)
-              have hv5 : i.val ≠ 5 := fun h => c5i (Fin.ext h)
-              simp [hv1, hv2, hv3, hv4, hv5, c1i, c2i, c3i, c4i, c5i]
+    have hneK : ∀ {a b : ℕ} (ha : a < k) (hb : b < k), a ≠ b →
+        (⟨a, ha⟩ : Fin k) ≠ ⟨b, hb⟩ := fun _ _ hab h => hab (congrArg Fin.val h)
+    dsimp only [c2]; unfold kanungo1DPoint kanungo1DLocalCenter
+    simp only [Fin.ext_iff, f1, f2, f3, f4, f5]
+    by_cases h5 : i.val = 5
+    · simp only [assign, h5, Nat.reduceEqDiff, ↓reduceIte,
+        Function.update_of_ne (hneK _ _ (by omega : 3 ≠ 2)),
+        Function.update_of_ne (hneK _ _ (by omega : 3 ≠ 1)),
+        show (5 : ℕ) % 2 ≠ 0 by omega, show (5 : ℕ) / 2 = 2 by omega]
+      norm_num
+    · by_cases h12 : i.val = 1 ∨ i.val = 2
+      · have hass : assign i = ⟨1, by omega⟩ := by simp only [assign, h5, h12, ↓reduceIte]
+        rw [hass]; simp only [Function.update_of_ne (hneK _ _ (by omega : 1 ≠ 2)), Function.update_self]
+        rcases h12 with h | h <;> simp only [h, Nat.reduceEqDiff, ↓reduceIte] <;> norm_num
+      · by_cases h34 : i.val = 3 ∨ i.val = 4
+        · have hass : assign i = ⟨2, by omega⟩ := by simp only [assign, h5, h12, h34, ↓reduceIte]
+          rw [hass]; simp only [Function.update_self]
+          rcases h34 with h | h <;> simp only [h, Nat.reduceEqDiff, ↓reduceIte] <;> norm_num
+        · have hne2 : (⟨i.val / 2, by omega⟩ : Fin k) ≠ ⟨2, by omega⟩ := fun h => by
+            have := congrArg Fin.val h; dsimp at this; omega
+          have hne1 : (⟨i.val / 2, by omega⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by
+            have := congrArg Fin.val h; dsimp at this; omega
+          have hass : assign i = ⟨i.val / 2, by omega⟩ := by
+            simp only [assign, h5, h12, h34, ↓reduceIte]
+          have ⟨c1, c2', c3, c4⟩ : i.val ≠ 1 ∧ i.val ≠ 2 ∧ i.val ≠ 3 ∧ i.val ≠ 4 := by omega
+          rw [hass]; simp only [h5, c1, c2', c3, c4, ↓reduceIte,
+            Function.update_of_ne hne2, Function.update_of_ne hne1]
+          split_ifs <;> push_cast <;> ring
   simp only [hsplit, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte,
     Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-  push_cast
-  linarith
+  push_cast; linarith
 
 /-- **High-Girth `r`-Regular Bipartite Metric `p`-Swap Exact-`9` Barrier
 (`metric_high_girth_p_swap_exact_nine`):**
@@ -1561,65 +1408,36 @@ theorem metric_high_girth_p_swap_exact_nine {k r p : ℕ} (hr : 4 ≤ r)
   let E_pen : Finset (Fin k × Fin k) := edges.filter fun e => e.2 ∉ O_in ∧ e.1 ∈ S_out
   let E_same : Finset (Fin k × Fin k) := edges.filter fun e => e.2 ∉ O_in ∧ e.1 ∉ S_out
   have hEin_card : E_in.card = O_in.card * r := by
-    have hbij : E_in = O_in.biUnion (fun o =>
-        (Finset.univ.filter fun s => adj s o = true).map
-          ⟨fun s => (s, o), fun _ _ h => by injection h⟩) := by
-      ext ⟨s, o⟩
-      simp only [E_in, edges, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_biUnion,
-        Finset.mem_map]
-      exact ⟨fun ⟨hadj, ho⟩ => ⟨o, ho, s, hadj, rfl⟩,
-        fun ⟨_, ho, _, hadj, hpair⟩ => by
-          cases hpair
-          exact ⟨hadj, ho⟩⟩
-    rw [hbij, Finset.card_biUnion]
-    · simp only [Finset.card_map, hRegO, Finset.sum_const, smul_eq_mul]
-    · intro o₁ _ o₂ _ hne
-      change Disjoint _ _; rw [Finset.disjoint_left]
-      intro e h1 h2
-      simp only [Finset.mem_map] at h1 h2
-      rcases h1 with ⟨_, _, rfl⟩
-      rcases h2 with ⟨_, _, h⟩
-      exact hne (congrArg Prod.snd h).symm
+    simp only [E_in, edges, Finset.card_filter]
+    rw [Finset.sum_filter, Fintype.sum_prod_type, Finset.sum_comm]
+    have hrow : ∀ o : Fin k, (∑ s : Fin k, if adj s o = true then if o ∈ O_in then 1 else 0 else 0) =
+        if o ∈ O_in then r else 0 := fun o => by
+      by_cases ho : o ∈ O_in
+      · simp only [ho, ↓reduceIte]; simpa only [Finset.card_filter] using hRegO o
+      · simp only [ho, ↓reduceIte, ite_self, Finset.sum_const_zero]
+    simp_rw [hrow, Finset.sum_ite_mem, Finset.univ_inter, Finset.sum_const, smul_eq_mul]
   have hEout_card : (edges.filter fun e => e.1 ∈ S_out).card = S_out.card * r := by
-    have hbij : (edges.filter fun e => e.1 ∈ S_out) = S_out.biUnion (fun s =>
-        (Finset.univ.filter fun o => adj s o = true).map
-          ⟨fun o => (s, o), fun _ _ h => by injection h⟩) := by
-      ext ⟨s, o⟩
-      simp only [edges, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_biUnion,
-        Finset.mem_map]
-      exact ⟨fun ⟨hadj, hs⟩ => ⟨s, hs, o, hadj, rfl⟩,
-        fun ⟨_, hs, _, hadj, hpair⟩ => by
-          cases hpair
-          exact ⟨hadj, hs⟩⟩
-    rw [hbij, Finset.card_biUnion]
-    · simp only [Finset.card_map, hRegS, Finset.sum_const, smul_eq_mul]
-    · intro s₁ _ s₂ _ hne
-      change Disjoint _ _; rw [Finset.disjoint_left]
-      intro e h1 h2
-      simp only [Finset.mem_map] at h1 h2
-      rcases h1 with ⟨_, _, rfl⟩
-      rcases h2 with ⟨_, _, h⟩
-      exact hne (congrArg Prod.fst h).symm
+    simp only [edges, Finset.card_filter]
+    rw [Finset.sum_filter, Fintype.sum_prod_type]
+    have hrow : ∀ s : Fin k, (∑ o : Fin k, if adj s o = true then if s ∈ S_out then 1 else 0 else 0) =
+        if s ∈ S_out then r else 0 := fun s => by
+      by_cases hs : s ∈ S_out
+      · simp only [hs, ↓reduceIte]; simpa only [Finset.card_filter] using hRegS s
+      · simp only [hs, ↓reduceIte, ite_self, Finset.sum_const_zero]
+    simp_rw [hrow, Finset.sum_ite_mem, Finset.univ_inter, Finset.sum_const, smul_eq_mul]
   have hBoth_card : (edges.filter fun e => e.1 ∈ S_out ∧ e.2 ∈ O_in).card = m := by
-    have hbij : (edges.filter fun e => e.1 ∈ S_out ∧ e.2 ∈ O_in) = S_out.biUnion (fun s =>
-        (O_in.filter fun o => adj s o = true).map
-          ⟨fun o => (s, o), fun _ _ h => by injection h⟩) := by
-      ext ⟨s, o⟩
-      simp only [edges, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_biUnion,
-        Finset.mem_map]
-      exact ⟨fun ⟨hadj, hs, ho⟩ => ⟨s, hs, o, ⟨ho, hadj⟩, rfl⟩,
-        fun ⟨_, hs, _, ⟨ho, hadj⟩, hpair⟩ => by
-          cases hpair
-          exact ⟨hadj, hs, ho⟩⟩
-    rw [hbij, Finset.card_biUnion]
-    · simp only [Finset.card_map, m]
-    · intro s₁ _ s₂ _ hne
-      change Disjoint _ _; rw [Finset.disjoint_left]
-      intro e h1 h2
-      simp only [Finset.mem_map] at h1 h2
-      rcases h1 with ⟨_, _, rfl⟩
-      rcases h2 with ⟨_, _, h⟩
-      exact hne (congrArg Prod.fst h).symm
+    simp only [edges, Finset.card_filter]
+    rw [Finset.sum_filter, Fintype.sum_prod_type]
+    have hrow : ∀ s : Fin k,
+        (∑ o : Fin k, if adj s o = true then if s ∈ S_out ∧ o ∈ O_in then 1 else 0 else 0) =
+        if s ∈ S_out then (O_in.filter fun o => adj s o = true).card else 0 := fun s => by
+      by_cases hs : s ∈ S_out
+      · simp only [hs, true_and, ↓reduceIte, Finset.card_filter]
+        trans ∑ o : Fin k, if o ∈ O_in then (if adj s o = true then 1 else 0) else 0
+        · exact Finset.sum_congr rfl fun o _ => by split_ifs <;> rfl
+        · rw [Finset.sum_ite_mem, Finset.univ_inter]
+      · simp only [hs, false_and, ↓reduceIte, ite_self, Finset.sum_const_zero]
+    simp_rw [hrow, Finset.sum_ite_mem, Finset.univ_inter]; rfl
   have hEpen_card : E_pen.card + m = S_out.card * r := by
     rw [← hBoth_card, ← hEout_card]
     have hdisj : Disjoint E_pen (edges.filter fun e => e.1 ∈ S_out ∧ e.2 ∈ O_in) := by
@@ -1655,29 +1473,17 @@ theorem metric_high_girth_p_swap_exact_nine {k r p : ℕ} (hr : 4 ≤ r)
         E_in.card * 1 + E_pen.card * 25 + E_same.card * 9 := by
     conv_lhs => rw [hPartE]
     rw [Finset.sum_union hD1, Finset.sum_union hD2]
-    have h1 : ∑ e ∈ E_in, (if e.2 ∈ O_in then (1 : ℕ) else if e.1 ∈ S_out then 25 else 9) =
-        E_in.card * 1 := by
-      have : ∀ e ∈ E_in, (if e.2 ∈ O_in then (1 : ℕ) else if e.1 ∈ S_out then 25 else 9) = 1 :=
-        fun e he => by simp [(Finset.mem_filter.mp he).2]
-      rw [Finset.sum_congr rfl this, Finset.sum_const, smul_eq_mul]
-    have h2 : ∑ e ∈ E_pen, (if e.2 ∈ O_in then (1 : ℕ) else if e.1 ∈ S_out then 25 else 9) =
-        E_pen.card * 25 := by
-      have : ∀ e ∈ E_pen, (if e.2 ∈ O_in then (1 : ℕ) else if e.1 ∈ S_out then 25 else 9) = 25 :=
-        fun e he => by
-          have ⟨_, hno, hs⟩ := Finset.mem_filter.mp he
-          simp [hno, hs]
-      rw [Finset.sum_congr rfl this, Finset.sum_const, smul_eq_mul]
-    have h3 : ∑ e ∈ E_same, (if e.2 ∈ O_in then (1 : ℕ) else if e.1 ∈ S_out then 25 else 9) =
-        E_same.card * 9 := by
-      have : ∀ e ∈ E_same, (if e.2 ∈ O_in then (1 : ℕ) else if e.1 ∈ S_out then 25 else 9) = 9 :=
-        fun e he => by
-          have ⟨_, hno, hns⟩ := Finset.mem_filter.mp he
-          simp [hno, hns]
-      rw [Finset.sum_congr rfl this, Finset.sum_const, smul_eq_mul]
-    rw [h1, h2, h3]
+    have hconst : ∀ (F : Finset (Fin k × Fin k)) (c : ℕ),
+        (∀ e ∈ F, (if e.2 ∈ O_in then 1 else if e.1 ∈ S_out then 25 else 9) = c) →
+        ∑ e ∈ F, (if e.2 ∈ O_in then 1 else if e.1 ∈ S_out then 25 else 9) = F.card * c :=
+      fun F c hc => by rw [Finset.sum_congr rfl hc, Finset.sum_const, smul_eq_mul]
+    rw [hconst E_in 1 fun e he => by simp [(Finset.mem_filter.mp he).2],
+      hconst E_pen 25 fun e he => by have ⟨_, hno, hs⟩ := Finset.mem_filter.mp he; simp [hno, hs],
+      hconst E_same 9 fun e he => by have ⟨_, hno, hns⟩ := Finset.mem_filter.mp he; simp [hno, hns]]
     omega
   rw [hSum, hCards, hEin_card, ← hqEq]
-  have hr4 : 4 * S_out.card ≤ S_out.card * r := by nlinarith
+  have hr4 : 4 * S_out.card ≤ S_out.card * r :=
+    Nat.mul_comm 4 S_out.card ▸ Nat.mul_le_mul_left S_out.card hr
   omega
 
 /-- The `13` canonical points/lines of the projective plane `PG(2, 3)` over `𝔽₃` (`(x, y, z) ∈ 𝔽₃³ \ {0}`
@@ -1832,36 +1638,26 @@ theorem adk09_d2_sampling_cluster_expectation {n d : ℕ} (P : Fin n → Vec d)
     have hstep : ∀ c ∈ Q,
         (Q.card : ℝ) * (distToSetSq S hS (P c) *
           (∑ y ∈ Q, min (distToSetSq S hS (P y)) (sqDist (P y) (P c)))) ≤
-        2 * Φ * clusterCost P Q (P c) + 2 * Φ * clusterCost P Q (P c) := by
+        4 * Φ * clusterCost P Q (P c) := by
       intro c hc
       let M_c : ℝ := ∑ y ∈ Q, min (distToSetSq S hS (P y)) (sqDist (P y) (P c))
       have hM_nn : 0 ≤ M_c := Finset.sum_nonneg fun y _ =>
         le_min (distToSetSq_nonneg S hS (P y)) (sqDist_nonneg _ _)
-      have hM_le_cost : M_c ≤ clusterCost P Q (P c) :=
-        Finset.sum_le_sum fun y _ => min_le_right _ _
-      have hM_le_Phi : M_c ≤ Φ :=
-        Finset.sum_le_sum fun y _ => min_le_left _ _
-      have hcost_nn : 0 ≤ clusterCost P Q (P c) :=
-        Finset.sum_nonneg fun y _ => sqDist_nonneg _ _
+      have hM_cost : M_c ≤ clusterCost P Q (P c) := Finset.sum_le_sum fun y _ => min_le_right _ _
+      have hM_Phi : M_c ≤ Φ := Finset.sum_le_sum fun y _ => min_le_left _ _
+      have hcost_nn : 0 ≤ clusterCost P Q (P c) := Finset.sum_nonneg fun y _ => sqDist_nonneg _ _
       have hmul := mul_le_mul_of_nonneg_right (hd2_avg c hc) hM_nn
-      calc (Q.card : ℝ) * (distToSetSq S hS (P c) * M_c)
-          = ((Q.card : ℝ) * distToSetSq S hS (P c)) * M_c := by ring
-        _ ≤ (2 * Φ + 2 * clusterCost P Q (P c)) * M_c := hmul
-        _ = 2 * Φ * M_c + 2 * clusterCost P Q (P c) * M_c := by ring
-        _ ≤ 2 * Φ * clusterCost P Q (P c) + 2 * clusterCost P Q (P c) * Φ := by
-              nlinarith [le_of_lt hPhi]
-        _ = 2 * Φ * clusterCost P Q (P c) + 2 * Φ * clusterCost P Q (P c) := by ring
+      have h1 := mul_le_mul_of_nonneg_left hM_cost (show 0 ≤ 2 * Φ by positivity)
+      have h2 := mul_le_mul_of_nonneg_left hM_Phi (show 0 ≤ 2 * clusterCost P Q (P c) by positivity)
+      linarith
     have htot := Finset.sum_le_sum hstep
     have hsumC : ∑ c ∈ Q, clusterCost P Q (P c) =
         2 * (Q.card : ℝ) * clusterCost P Q (clusterCentroid P Q) := by
       have h := adk09_uniform_first_center_expectation P Q hQ
-      field_simp [hcard_ne] at h
-      linarith
-    have hRHS :
-        ∑ c ∈ Q, (2 * Φ * clusterCost P Q (P c) + 2 * Φ * clusterCost P Q (P c)) =
-          8 * (Q.card : ℝ) * Φ * clusterCost P Q (clusterCentroid P Q) := by
-      rw [Finset.sum_add_distrib, ← Finset.mul_sum, hsumC]
-      ring
+      rw [div_eq_iff hcard_ne] at h; linarith
+    have hRHS : ∑ c ∈ Q, 4 * Φ * clusterCost P Q (P c) =
+        8 * (Q.card : ℝ) * Φ * clusterCost P Q (clusterCentroid P Q) := by
+      rw [← Finset.mul_sum, hsumC]; ring
     linarith
   have hLHS :
       ∑ c ∈ Q, (distToSetSq S hS (P c) / Φ) *
@@ -1869,12 +1665,12 @@ theorem adk09_d2_sampling_cluster_expectation {n d : ℕ} (P : Fin n → Vec d)
       (∑ c ∈ Q, distToSetSq S hS (P c) *
         (∑ y ∈ Q, min (distToSetSq S hS (P y)) (sqDist (P y) (P c)))) / Φ := by
     rw [div_eq_mul_inv, Finset.sum_mul]
-    refine Finset.sum_congr rfl fun c _ => ?_
-    ring
+    exact Finset.sum_congr rfl fun _ _ => by ring
   change (∑ c ∈ Q, (distToSetSq S hS (P c) / Φ) *
       (∑ y ∈ Q, min (distToSetSq S hS (P y)) (sqDist (P y) (P c)))) ≤ _
   rw [hLHS, div_le_iff₀ hPhi]
-  nlinarith
+  refine le_of_mul_le_mul_left ?_ hcard_pos
+  linarith
 
 /-- **Matoušek (2000) `ε`-Approximate Centroid Set Reduction (`matousek00_approx_centroid_set_ptas`):**
 If a finite candidate center set `C` contains, for every nonempty subset `Q ⊆ Fin n`, a center
@@ -1965,7 +1761,8 @@ theorem matousek00_approx_centroid_set_ptas {n d : ℕ} (hn : 0 < n) (P : Fin n 
       field_simp [hcard_ne]
     linarith
   have hcent_le := centroid_minimizes_clusterCost P (Qof o) hQne o
-  nlinarith
+  have hcent_mul := mul_le_mul_of_nonneg_left hcent_le hε
+  linarith
 
 /-- **Matoušek (2000) `d`-Dimensional Grid-Net Covering Lemma (`matousek00_grid_net_cover`):**
 Rounding any point `x ∈ ℝ^d` coordinatewise to the nearest integer multiple of grid mesh `δ > 0`
@@ -1984,13 +1781,15 @@ theorem matousek00_grid_net_cover {d : ℕ} (x : Vec d) {δ : ℝ} (hδ : 0 < δ
         have hhi : x r / δ - (z r : ℝ) ≤ 1 / 2 := by dsimp [z]; linarith
         have hscaled_lo : -(δ / 2) ≤ x r - (z r : ℝ) * δ := by
           have := mul_le_mul_of_nonneg_right hlo (le_of_lt hδ)
-          field_simp [ne_of_gt hδ] at this
+          rw [sub_mul, div_mul_cancel₀ _ (ne_of_gt hδ)] at this
           linarith
         have hscaled_hi : x r - (z r : ℝ) * δ ≤ δ / 2 := by
           have := mul_le_mul_of_nonneg_right hhi (le_of_lt hδ)
-          field_simp [ne_of_gt hδ] at this
+          rw [sub_mul, div_mul_cancel₀ _ (ne_of_gt hδ)] at this
           linarith
-        nlinarith
+        exact sq_le_sq.mpr (by
+          rw [abs_of_nonneg (div_nonneg (le_of_lt hδ) (by norm_num))]
+          exact abs_le.mpr ⟨hscaled_lo, hscaled_hi⟩)
     _ = (d : ℝ) * (δ / 2) ^ 2 := by
         simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
 
@@ -2154,6 +1953,19 @@ def GridLoop.shift (dx dy : ℤ) (L : GridLoop) : GridLoop where
         unfold sqDistZ; ring
       rw [hsh]; exact hL
 
+private theorem sq_sum_ge_of_fst {a b c m : ℤ} (hc : 0 ≤ c) (hm : m ≤ c ^ 2)
+    (ha : c ≤ a ∨ a ≤ -c) : m ≤ a ^ 2 + b ^ 2 :=
+  le_trans hm (le_add_of_le_of_nonneg (abs_sq_ge hc ha) (sq_nonneg b))
+
+private theorem sq_sum_ge_of_snd {a b c m : ℤ} (hc : 0 ≤ c) (hm : m ≤ c ^ 2)
+    (hb : c ≤ b ∨ b ≤ -c) : m ≤ a ^ 2 + b ^ 2 :=
+  le_trans hm (le_add_of_nonneg_of_le (sq_nonneg a) (abs_sq_ge hc hb))
+
+private theorem sq_sum_ge_of_both {a b c d m : ℤ} (hc : 0 ≤ c) (hd : 0 ≤ d)
+    (hm : m ≤ c ^ 2 + d ^ 2) (ha : c ≤ a ∨ a ≤ -c) (hb : d ≤ b ∨ b ≤ -d) :
+    m ≤ a ^ 2 + b ^ 2 :=
+  le_trans hm (add_le_add (abs_sq_ge hc ha) (abs_sq_ge hd hb))
+
 /-- Bounding-box separation implies integer squared distance at least `8`. -/
 theorem sqDistZ_ge_of_bbox_gap {p q : ℤ × ℤ} {b₁ b₂ : ℤ × ℤ × ℤ × ℤ}
     (hp : inBBox p b₁) (hq : inBBox q b₂)
@@ -2161,7 +1973,20 @@ theorem sqDistZ_ge_of_bbox_gap {p q : ℤ × ℤ} {b₁ b₂ : ℤ × ℤ × ℤ
             ((b₁.2.1 + 2 ≤ b₂.1 ∨ b₂.2.1 + 2 ≤ b₁.1) ∧ (b₁.2.2.2 + 2 ≤ b₂.2.2.1 ∨ b₂.2.2.2 + 2 ≤ b₁.2.2.1))) :
     8 ≤ sqDistZ p q := by
   unfold sqDistZ; unfold inBBox at hp hq
-  rcases hgap with (h | h | h | h) | ⟨h1 | h1, h2 | h2⟩ <;> nlinarith
+  rcases hgap with (h | h | h | h) | ⟨h1, h2⟩
+  · exact sq_sum_ge_of_fst (c := 3) (by decide) (by decide) (Or.inr (by omega))
+  · exact sq_sum_ge_of_fst (c := 3) (by decide) (by decide) (Or.inl (by omega))
+  · exact sq_sum_ge_of_snd (c := 3) (by decide) (by decide) (Or.inr (by omega))
+  · exact sq_sum_ge_of_snd (c := 3) (by decide) (by decide) (Or.inl (by omega))
+  · refine sq_sum_ge_of_both (c := 2) (d := 2) (by decide) (by decide) (by decide) ?_ ?_
+    · rcases h1 with h1 | h1 <;> [exact Or.inr (by omega); exact Or.inl (by omega)]
+    · rcases h2 with h2 | h2 <;> [exact Or.inr (by omega); exact Or.inl (by omega)]
+
+private theorem sq212_fst {a b : ℤ} (h : 16 ≤ a ∨ a ≤ -16) : 212 ≤ a ^ 2 + b ^ 2 :=
+  sq_sum_ge_of_fst (c := 16) (by decide) (by decide) h
+
+private theorem sq212_snd {a b : ℤ} (h : 16 ≤ b ∨ b ≤ -16) : 212 ≤ a ^ 2 + b ^ 2 :=
+  sq_sum_ge_of_snd (c := 16) (by decide) (by decide) h
 
 /-- Bounding-box separation by `8` implies `4×` midpoint squared distance at least `212`. -/
 theorem sqDist4x_ge_of_bbox_gap {q p₁ p₂ : ℤ × ℤ} {bb : ℤ × ℤ × ℤ × ℤ}
@@ -2169,31 +1994,90 @@ theorem sqDist4x_ge_of_bbox_gap {q p₁ p₂ : ℤ × ℤ} {bb : ℤ × ℤ × �
     (hgap : bb.2.1 + 8 ≤ q.1 ∨ q.1 + 8 ≤ bb.1 ∨ bb.2.2.2 + 8 ≤ q.2 ∨ q.2 + 8 ≤ bb.2.2.1) :
     212 ≤ sqDist4x q p₁ p₂ := by
   unfold sqDist4x; unfold inBBox at h1 h2
-  rcases hgap with h | h | h | h <;> nlinarith
+  rcases hgap with h | h | h | h
+  · exact sq212_fst (Or.inl (by omega))
+  · exact sq212_fst (Or.inr (by omega))
+  · exact sq212_snd (Or.inl (by omega))
+  · exact sq212_snd (Or.inr (by omega))
 
 /-- Every vertex of `rectPts x0 y0 w h` lies inside `[x0, x0 + 2w] × [y0, y0 + 2h]`. -/
 theorem rectPts_inBBox (x0 y0 : ℤ) (w h : ℕ) :
     ∀ p ∈ rectPts x0 y0 w h, inBBox p (x0, x0 + 2 * (w : ℤ), y0, y0 + 2 * (h : ℤ)) := by
   intro p hp; rcases List.mem_map.mp hp with ⟨i, hi, rfl⟩
   have hilt := List.mem_range.mp hi
-  unfold rectPt inBBox; split_ifs <;> dsimp only <;> exact ⟨by omega, by omega, by omega, by omega⟩
+  unfold rectPt inBBox; dsimp only; split_ifs <;> exact ⟨by omega, by omega, by omega, by omega⟩
+
+private def rectN (w h i : ℕ) : ℕ × ℕ :=
+  if i < w then (i, 0)
+  else if i < w + h then (w, i - w)
+  else if i < 2 * w + h then (2 * w + h - i, h)
+  else (0, 2 * w + 2 * h - i)
+
+private theorem rectPt_eq_rectN (x0 y0 : ℤ) (w h i : ℕ) :
+    rectPt x0 y0 w h i = (x0 + 2 * ((rectN w h i).1 : ℤ), y0 + 2 * ((rectN w h i).2 : ℤ)) := by
+  unfold rectPt rectN; split_ifs <;> simp only [Int.natCast_zero, mul_zero, add_zero]
+
+/-- Manhattan (`L¹`) distance between two half-grid natural-number points. -/
+def manhH (p q : ℕ × ℕ) : ℕ :=
+  (p.1 - q.1) + (q.1 - p.1) + (p.2 - q.2) + (q.2 - p.2)
+
+private theorem sqDistZ_shift_nat (x0 y0 : ℤ) (p q : ℕ × ℕ) :
+    sqDistZ (x0 + 2 * (p.1 : ℤ), y0 + 2 * (p.2 : ℤ)) (x0 + 2 * (q.1 : ℤ), y0 + 2 * (q.2 : ℤ)) =
+      4 * ((((p.1 - q.1) + (q.1 - p.1) : ℕ) : ℤ) ^ 2 +
+           (((p.2 - q.2) + (q.2 - p.2) : ℕ) : ℤ) ^ 2) := by
+  unfold sqDistZ; dsimp only
+  have : (x0 + 2 * (p.1 : ℤ) - (x0 + 2 * (q.1 : ℤ))) ^ 2 +
+      (y0 + 2 * (p.2 : ℤ) - (y0 + 2 * (q.2 : ℤ))) ^ 2 =
+      4 * (((p.1 : ℤ) - (q.1 : ℤ)) ^ 2 + ((p.2 : ℤ) - (q.2 : ℤ)) ^ 2) := by ring
+  rw [this, ← nat_abs_diff_sq p.1 q.1, ← nat_abs_diff_sq p.2 q.2]
+
+private theorem sqDistZ_shift_nat_spec (x0 y0 : ℤ) (p q : ℕ × ℕ) :
+    (manhH p q = 1 → sqDistZ (x0 + 2 * (p.1 : ℤ), y0 + 2 * (p.2 : ℤ))
+      (x0 + 2 * (q.1 : ℤ), y0 + 2 * (q.2 : ℤ)) = 4) ∧
+    (2 ≤ manhH p q → 8 ≤ sqDistZ (x0 + 2 * (p.1 : ℤ), y0 + 2 * (p.2 : ℤ))
+      (x0 + 2 * (q.1 : ℤ), y0 + 2 * (q.2 : ℤ))) := by
+  rw [sqDistZ_shift_nat]; unfold manhH
+  refine ⟨fun h1 => ?_, fun h2 => ?_⟩
+  · rcases (show ((p.1 - q.1) + (q.1 - p.1) = 1 ∧ (p.2 - q.2) + (q.2 - p.2) = 0) ∨
+        ((p.1 - q.1) + (q.1 - p.1) = 0 ∧ (p.2 - q.2) + (q.2 - p.2) = 1) by omega) with
+      ⟨hdx, hdy⟩ | ⟨hdx, hdy⟩ <;> rw [hdx, hdy] <;> decide
+  · set dx := (p.1 - q.1) + (q.1 - p.1); set dy := (p.2 - q.2) + (q.2 - p.2)
+    have h2z : (2 : ℤ) ≤ (dx : ℤ) + (dy : ℤ) := by
+      exact_mod_cast (show 2 ≤ dx + dy by simpa only [dx, dy, Nat.add_assoc] using h2)
+    have hid : 2 * ((dx : ℤ) ^ 2 + (dy : ℤ) ^ 2) =
+        ((dx : ℤ) + (dy : ℤ)) ^ 2 + ((dx : ℤ) - (dy : ℤ)) ^ 2 := by ring
+    have h4 : (4 : ℤ) ≤ ((dx : ℤ) + (dy : ℤ)) ^ 2 := abs_sq_ge (by decide) (Or.inl h2z)
+    have hd := sq_nonneg ((dx : ℤ) - (dy : ℤ))
+    change 8 ≤ 4 * ((dx : ℤ) ^ 2 + (dy : ℤ) ^ 2); linarith
+
+private theorem rectN_step_manh {w h : ℕ} (hw : 2 ≤ w) (hh : 2 ≤ h)
+    (a : ℕ) (ha : a < 2 * (w + h)) :
+    manhH (rectN w h a) (rectN w h ((a + 1) % (2 * (w + h)))) = 1 := by
+  unfold manhH rectN
+  by_cases hwrap : a + 1 = 2 * (w + h)
+  · rw [hwrap, Nat.mod_self]; split_ifs <;> omega
+  · rw [Nat.mod_eq_of_lt (by omega)]; split_ifs <;> omega
+
+private theorem rectN_manh_le_one {w h : ℕ} (hw : 2 ≤ w) (hh : 2 ≤ h) {i j : ℕ}
+    (hi : i < 2 * (w + h)) (hj : j < 2 * (w + h))
+    (hm : manhH (rectN w h i) (rectN w h j) ≤ 1) :
+    i = j ∨ (i + 1) % (2 * (w + h)) = j ∨ (j + 1) % (2 * (w + h)) = i := by
+  have hraw : i = j ∨ i + 1 = j ∨ j + 1 = i ∨
+      (i = 0 ∧ j + 1 = 2 * (w + h)) ∨ (j = 0 ∧ i + 1 = 2 * (w + h)) := by
+    unfold manhH rectN at hm; split_ifs at hm <;> omega
+  rcases hraw with rfl | rfl | rfl | ⟨rfl, hw'⟩ | ⟨rfl, hw'⟩
+  · exact Or.inl rfl
+  · exact Or.inr (Or.inl (Nat.mod_eq_of_lt hj))
+  · exact Or.inr (Or.inr (Nat.mod_eq_of_lt hi))
+  · exact Or.inr (Or.inr (by rw [hw', Nat.mod_self]))
+  · exact Or.inr (Or.inl (by rw [hw', Nat.mod_self]))
+
 private theorem rectPt_step_sqDist (x0 y0 : ℤ) {w h : ℕ} (hw : 2 ≤ w) (hh : 2 ≤ h)
     (a : ℕ) (ha : a < 2 * (w + h)) :
     sqDistZ (rectPt x0 y0 w h a) (rectPt x0 y0 w h ((a + 1) % (2 * (w + h)))) = 4 := by
-  unfold rectPt sqDistZ; by_cases hwrap : a + 1 = 2 * (w + h)
-  · rw [hwrap, Nat.mod_self]; split_ifs <;> dsimp only <;> try omega
-    rw [show 2 * w + 2 * h - a = 1 by omega]; ring
-  · rw [Nat.mod_eq_of_lt (by omega)]; split_ifs <;> dsimp only <;> try omega
-    · rw [show (x0 + 2 * (a : ℤ)) - (x0 + 2 * ((a + 1 : ℕ) : ℤ)) = -2 by omega]; ring
-    · rw [show (x0 + 2 * (a : ℤ)) - (x0 + 2 * (w : ℤ)) = -2 by omega, show a + 1 - w = 0 by omega]; ring
-    · rw [show (y0 + 2 * ((a - w : ℕ) : ℤ)) - (y0 + 2 * ((a + 1 - w : ℕ) : ℤ)) = -2 by omega]; ring
-    · rw [show (x0 + 2 * (w : ℤ)) - (x0 + 2 * ((2 * w + h - (a + 1) : ℕ) : ℤ)) = 0 by omega,
-          show (y0 + 2 * ((a - w : ℕ) : ℤ)) - (y0 + 2 * (h : ℤ)) = -2 by omega]; ring
-    · rw [show (x0 + 2 * ((2 * w + h - a : ℕ) : ℤ)) - (x0 + 2 * ((2 * w + h - (a + 1) : ℕ) : ℤ)) = 2 by omega]; ring
-    · rw [show (x0 + 2 * ((2 * w + h - a : ℕ) : ℤ)) - x0 = 2 by omega,
-          show (y0 + 2 * (h : ℤ)) - (y0 + 2 * ((2 * w + 2 * h - (a + 1) : ℕ) : ℤ)) = 0 by omega]; ring
-    · rw [show (y0 + 2 * ((2 * w + 2 * h - a : ℕ) : ℤ)) -
-          (y0 + 2 * ((2 * w + 2 * h - (a + 1) : ℕ) : ℤ)) = 2 by omega]; ring
+  rw [rectPt_eq_rectN, rectPt_eq_rectN]
+  exact (sqDistZ_shift_nat_spec x0 y0 _ _).1 (rectN_step_manh hw hh a ha)
+
 private theorem rectPt_adj_sqDist (x0 y0 : ℤ) {w h : ℕ} (hw : 2 ≤ w) (hh : 2 ≤ h)
     (i j : Fin (2 * (w + h))) :
     if i = j then True
@@ -2202,42 +2086,18 @@ private theorem rectPt_adj_sqDist (x0 y0 : ℤ) {w h : ℕ} (hw : 2 ≤ w) (hh :
     else 8 ≤ sqDistZ (rectPt x0 y0 w h i.val) (rectPt x0 y0 w h j.val) := by
   by_cases hij : i = j
   · simp [hij]
-  · simp only [hij, ↓reduceIte]; have hne : i.val ≠ j.val := fun h => hij (Fin.ext h)
+  · simp only [hij, ↓reduceIte]
     by_cases hadj : (i.val + 1) % (2 * (w + h)) = j.val ∨ (j.val + 1) % (2 * (w + h)) = i.val
     · simp only [hadj, ↓reduceIte]; rcases hadj with h1 | h2
       · rw [← h1]; exact rectPt_step_sqDist x0 y0 hw hh i.val i.isLt
       · have hs := rectPt_step_sqDist x0 y0 hw hh j.val j.isLt; rw [h2] at hs; unfold sqDistZ at hs ⊢; linarith
-    · simp only [hadj, ↓reduceIte]
-      have hna : ¬ (i.val + 1 = j.val) ∧ ¬ (j.val + 1 = i.val) ∧
-          ¬ (i.val = 2 * (w + h) - 1 ∧ j.val = 0) ∧ ¬ (j.val = 2 * (w + h) - 1 ∧ i.val = 0) :=
-        ⟨fun h => hadj (Or.inl (by rw [h, Nat.mod_eq_of_lt j.isLt])),
-         fun h => hadj (Or.inr (by rw [h, Nat.mod_eq_of_lt i.isLt])),
-         fun ⟨_, h2⟩ => hadj (Or.inl (by rw [show i.val + 1 = 2 * (w + h) by omega, Nat.mod_self, h2])),
-         fun ⟨_, h2⟩ => hadj (Or.inr (by rw [show j.val + 1 = 2 * (w + h) by omega, Nat.mod_self, h2]))⟩
-      have htwo : ∀ dx dy : ℤ, dx % 2 = 0 → dy % 2 = 0 → ¬ (dx = 0 ∧ dy = 0) →
-          ¬ ((dx = 2 ∧ dy = 0) ∨ (dx = -2 ∧ dy = 0) ∨ (dx = 0 ∧ dy = 2) ∨ (dx = 0 ∧ dy = -2)) →
-          8 ≤ dx ^ 2 + dy ^ 2 := fun dx dy hx hy hnz hn4 => by
-        set a := dx / 2; set b := dy / 2
-        have hdx : dx = 2 * a := by omega
-        have hdy : dy = 2 * b := by omega
-        rw [hdx, hdy, show (2 * a) ^ 2 + (2 * b) ^ 2 = 4 * (a ^ 2 + b ^ 2) by ring]
-        suffices 2 ≤ a ^ 2 + b ^ 2 by omega
-        by_contra hlt
-        have ha0 : 0 ≤ a ^ 2 := sq_nonneg a; have hb0 : 0 ≤ b ^ 2 := sq_nonneg b
-        have : a ^ 2 + b ^ 2 = 0 ∨ a ^ 2 + b ^ 2 = 1 := by omega
-        rcases this with h0 | h1
-        · exact hnz ⟨by nlinarith [ha0, hb0, h0, hdx], by nlinarith [ha0, hb0, h0, hdy]⟩
-        · have ha1 : a = -1 ∨ a = 0 ∨ a = 1 := by
-            have : -1 ≤ a := by nlinarith
-            have : a ≤ 1 := by nlinarith
-            omega
-          have hb1 : b = -1 ∨ b = 0 ∨ b = 1 := by
-            have : -1 ≤ b := by nlinarith
-            have : b ≤ 1 := by nlinarith
-            omega
-          rcases ha1 with ha | ha | ha <;> rcases hb1 with hb | hb | hb <;>
-            first | exact hn4 (by omega) | (rw [ha, hb] at h1; norm_num at h1)
-      unfold rectPt sqDistZ; split_ifs <;> dsimp only <;> apply htwo <;> omega
+    · simp only [hadj, ↓reduceIte, rectPt_eq_rectN]
+      refine (sqDistZ_shift_nat_spec x0 y0 _ _).2 ?_
+      by_contra hm
+      rcases rectN_manh_le_one hw hh i.isLt j.isLt (by omega) with heq | h1 | h2
+      · exact hij (Fin.ext heq)
+      · exact hadj (Or.inl h1)
+      · exact hadj (Or.inr h2)
 
 /-- Constructs a verified `GridLoop` for any rectangle `[x0, x0 + 2w] × [y0, y0 + 2h]` (`w, h ≥ 2`). -/
 def mkRectLoop (x0 y0 : ℤ) (w h : ℕ) (hw : 2 ≤ w) (hh : 2 ≤ h) : GridLoop where
@@ -2264,6 +2124,7 @@ theorem mkRectLoop_shift (x0 y0 dx dy : ℤ) {w h : ℕ} (hw : 2 ≤ w) (hh : 2 
   apply GridLoop.ext; simp only [GridLoop.shift, mkRectLoop, rectPts, List.map_map]
   refine List.map_congr_left fun i _ => ?_
   dsimp only [Function.comp, rectPt]; split_ifs <;> exact Prod.ext (by ring) (by ring)
+
 private theorem rectPt_edge_sum (x0 y0 : ℤ) {w h : ℕ} (hw : 2 ≤ w) (hh : 2 ≤ h)
     (i : ℕ) (hi : i < 2 * (w + h)) :
     let p1 := rectPt x0 y0 w h i; let p2 := rectPt x0 y0 w h ((i + 1) % (2 * (w + h)))
@@ -2273,19 +2134,53 @@ private theorem rectPt_edge_sum (x0 y0 : ℤ) {w h : ℕ} (hw : 2 ≤ w) (hh : 2
     (w + h ≤ i ∧ i < 2 * w + h →
       p1.1 + p2.1 = 2 * x0 + 4 * ((2 * w + h - i : ℕ) : ℤ) - 2 ∧ p1.2 + p2.2 = 2 * y0 + 4 * (h : ℤ)) ∧
     (2 * w + h ≤ i → p1.1 + p2.1 = 2 * x0 ∧ p1.2 + p2.2 = 2 * y0 + 4 * ((2 * w + 2 * h - i : ℕ) : ℤ) - 2) := by
-  refine ⟨fun h1 => ?_, fun ⟨h1, h2⟩ => ?_, fun ⟨h1, h2⟩ => ?_, fun h1 => ?_⟩
-  · rw [Nat.mod_eq_of_lt (by omega)]; unfold rectPt; split_ifs <;> dsimp only <;> omega
-  · rw [Nat.mod_eq_of_lt (by omega)]; unfold rectPt; split_ifs <;> dsimp only <;> omega
-  · rw [Nat.mod_eq_of_lt (by omega)]; unfold rectPt; split_ifs <;> dsimp only <;> omega
-  · by_cases hw' : i + 1 = 2 * (w + h)
-    · rw [hw', Nat.mod_self]; unfold rectPt; split_ifs <;> dsimp only <;> omega
-    · rw [Nat.mod_eq_of_lt (by omega)]; unfold rectPt; split_ifs <;> dsimp only <;> omega
-private theorem sq_add_sq_ge_212 {a b : ℤ}
-    (h : (16 ≤ a ∨ a ≤ -16 ∨ 16 ≤ b ∨ b ≤ -16) ∨
-         ((14 ≤ a ∨ a ≤ -14) ∧ (4 ≤ b ∨ b ≤ -4)) ∨
-         ((4 ≤ a ∨ a ≤ -4) ∧ (14 ≤ b ∨ b ≤ -14))) :
-    212 ≤ a ^ 2 + b ^ 2 := by
-  rcases h with (h | h | h | h) | ⟨h1 | h1, h2 | h2⟩ | ⟨h1 | h1, h2 | h2⟩ <;> nlinarith
+  dsimp only; simp only [rectPt_eq_rectN, rectN]
+  by_cases hwrap : i + 1 = 2 * (w + h)
+  · rw [hwrap, Nat.mod_self]; refine ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega, fun _ => ?_⟩
+    simp only [show ¬ i < w by omega, show ¬ i < w + h by omega, show ¬ i < 2 * w + h by omega,
+      show 0 < w by omega, ↓reduceIte]; exact ⟨by omega, by omega⟩
+  · rw [Nat.mod_eq_of_lt (by omega)]
+    refine ⟨fun h1 => ?_, fun ⟨h1, h2⟩ => ?_, fun ⟨h1, h2⟩ => ?_, fun h1 => ?_⟩ <;>
+      split_ifs <;> exact ⟨by omega, by omega⟩
+
+private theorem rectPt_edge_sum_side (x0 y0 : ℤ) {w h : ℕ} (hw : 2 ≤ w) (hh : 2 ≤ h)
+    (i : ℕ) (hi : i < 2 * (w + h)) :
+    let sx := (rectPt x0 y0 w h i).1 + (rectPt x0 y0 w h ((i + 1) % (2 * (w + h)))).1
+    let sy := (rectPt x0 y0 w h i).2 + (rectPt x0 y0 w h ((i + 1) % (2 * (w + h)))).2
+    (¬ 2 * w + h ≤ i → 2 * x0 + 2 ≤ sx) ∧
+    (¬ (w ≤ i ∧ i < w + h) → sx ≤ 2 * x0 + 4 * (w : ℤ) - 2) ∧
+    (¬ i < w → 2 * y0 + 2 ≤ sy) ∧
+    (¬ (w + h ≤ i ∧ i < 2 * w + h) → sy ≤ 2 * y0 + 4 * (h : ℤ) - 2) := by
+  have he := rectPt_edge_sum x0 y0 hw hh i hi
+  by_cases c1 : i < w
+  · rcases he.1 c1 with ⟨hx, hy⟩; exact ⟨fun _ => by omega, fun _ => by omega, fun h => by omega, fun _ => by omega⟩
+  · by_cases c2 : i < w + h
+    · rcases he.2.1 ⟨by omega, c2⟩ with ⟨hx, hy⟩
+      exact ⟨fun _ => by omega, fun h => by omega, fun _ => by omega, fun _ => by omega⟩
+    · by_cases c3 : i < 2 * w + h
+      · rcases he.2.2.1 ⟨by omega, c3⟩ with ⟨hx, hy⟩
+        exact ⟨fun _ => by omega, fun _ => by omega, fun _ => by omega, fun h => by omega⟩
+      · rcases he.2.2.2 (by omega) with ⟨hx, hy⟩
+        exact ⟨fun h => by omega, fun _ => by omega, fun _ => by omega, fun _ => by omega⟩
+
+private theorem gap_miss4 {q l r p1 p2 : ℤ} (hq : q ≤ l - 1 ∨ r + 1 ≤ q)
+    (hs : 2 * l + 2 ≤ p1 + p2 ∧ p1 + p2 ≤ 2 * r - 2) :
+    4 ≤ 2 * q - p1 - p2 ∨ 2 * q - p1 - p2 ≤ -4 := by omega
+
+private theorem gap_hit4 {q p1 p2 x0 : ℤ} {a b : ℕ} (hq : q = x0 + 2 * (a : ℤ) + 1)
+    (hs : p1 + p2 = 2 * x0 + 4 * (b : ℤ) + 2) (hne : b ≠ a) :
+    4 ≤ 2 * q - p1 - p2 ∨ 2 * q - p1 - p2 ≤ -4 := by omega
+
+private theorem gap_hit4m {q p1 p2 x0 : ℤ} {a b : ℕ} (hq : q = x0 + 2 * (a : ℤ) - 1)
+    (hs : p1 + p2 = 2 * x0 + 4 * (b : ℤ) - 2) (hne : a ≠ b) :
+    4 ≤ 2 * q - p1 - p2 ∨ 2 * q - p1 - p2 ≤ -4 := by omega
+
+private theorem sq212_edge {a b s : ℤ} (hs : s = -14 ∨ s = 14) (ha : a = s)
+    (hb : 4 ≤ b ∨ b ≤ -4) : 212 ≤ a ^ 2 + b ^ 2 := by
+  rcases hs with rfl | rfl <;>
+    exact sq_sum_ge_of_both (m := 212) (c := 14) (d := 4) (by decide) (by decide) (by decide)
+      (by rw [ha]; decide) hb
+
 private theorem rectLoop_clause_dispatch (x0 y0 : ℤ) {w h : ℕ} (hw : 2 ≤ w) (hh : 2 ≤ h)
     (q : ℤ × ℤ) (wantF wantT : Bool)
     (hspec :
@@ -2309,26 +2204,54 @@ private theorem rectLoop_clause_dispatch (x0 y0 : ℤ) {w h : ℕ} (hw : 2 ≤ w
       196 ≤ sqDist4x q L.pts[i.val] (L.nextPt i) ∧
       ((if decide (i.val % 2 = 1) then wantT else wantF) = false → 212 ≤ sqDist4x q L.pts[i.val] (L.nextPt i))) := by
   intro L; have hlen : L.pts.length = 2 * (w + h) := by simp [L, mkRectLoop, rectPts]
-  have hd4_eq : ∀ i : Fin L.pts.length, sqDist4x q L.pts[i.val] (L.nextPt i) =
-      (2 * q.1 - ((rectPt x0 y0 w h i.val).1 + (rectPt x0 y0 w h ((i.val + 1) % (2 * (w + h)))).1)) ^ 2 +
-      (2 * q.2 - ((rectPt x0 y0 w h i.val).2 + (rectPt x0 y0 w h ((i.val + 1) % (2 * (w + h)))).2)) ^ 2 := fun i => by
-    unfold sqDist4x GridLoop.nextPt L mkRectLoop
-    simp only [rectPts, List.getElem_map, List.getElem_range, List.length_map, List.length_range]; ring
+  have hpts_eq : ∀ i : Fin L.pts.length,
+      sqDist4x q L.pts[i.val] (L.nextPt i) =
+        sqDist4x q (rectPt x0 y0 w h i.val) (rectPt x0 y0 w h ((i.val + 1) % (2 * (w + h)))) := fun i => by
+    unfold GridLoop.nextPt L mkRectLoop
+    simp only [rectPts, List.getElem_map, List.getElem_range, List.length_map, List.length_range]
   rcases hspec with ⟨rfl, rfl, hmiss⟩ | ⟨i₀, hi₀, rfl, rfl, hhit⟩
   · refine ⟨fun h => (by cases h), fun h => (by cases h), fun i => ?_⟩
-    have he := rectPt_edge_sum x0 y0 hw hh i.val (hlen ▸ i.isLt)
+    have hi : i.val < 2 * (w + h) := hlen ▸ i.isLt
+    have he := rectPt_edge_sum x0 y0 hw hh i.val hi
+    have hs := rectPt_edge_sum_side x0 y0 hw hh i.val hi
     have h212 : 212 ≤ sqDist4x q L.pts[i.val] (L.nextPt i) := by
-      rw [hd4_eq i]; by_cases c1 : i.val < w
-      · rcases he.1 c1 with ⟨hx, hy⟩; rw [hx, hy]; apply sq_add_sq_ge_212; omega
-      · by_cases c2 : i.val < w + h
-        · rcases he.2.1 ⟨by omega, c2⟩ with ⟨hx, hy⟩; rw [hx, hy]; apply sq_add_sq_ge_212; omega
-        · by_cases c3 : i.val < 2 * w + h
-          · rcases he.2.2.1 ⟨by omega, c3⟩ with ⟨hx, hy⟩; rw [hx, hy]; apply sq_add_sq_ge_212; omega
-          · rcases he.2.2.2 (by omega) with ⟨hx, hy⟩; rw [hx, hy]; apply sq_add_sq_ge_212; omega
+      rw [hpts_eq i]; unfold sqDist4x
+      rcases hmiss with hbox | ⟨hqx, hqy⟩ | ⟨hqx, hqy⟩ | ⟨hqy, hqx⟩ | ⟨hqy, hqx⟩
+      · exact sqDist4x_ge_of_bbox_gap
+          (rectPts_inBBox x0 y0 w h _ (List.mem_map.mpr ⟨i.val, List.mem_range.mpr hi, rfl⟩))
+          (rectPts_inBBox x0 y0 w h _ (List.mem_map.mpr ⟨_, List.mem_range.mpr (Nat.mod_lt _ (by omega)), rfl⟩))
+          (by rcases hbox with h | h | h | h
+              · exact Or.inr (Or.inl h)
+              · exact Or.inl h
+              · exact Or.inr (Or.inr (Or.inr h))
+              · exact Or.inr (Or.inr (Or.inl h)))
+      · by_cases hsL : 2 * w + h ≤ i.val
+        · rcases he.2.2.2 hsL with ⟨hx, hy⟩
+          exact sq212_edge (Or.inl rfl) (by linarith only [hqx, hx])
+            (gap_miss4 hqy ⟨by omega, by omega⟩)
+        · exact sq212_fst (Or.inr (by linarith only [hqx, hs.1 hsL]))
+      · by_cases hsR : w ≤ i.val ∧ i.val < w + h
+        · rcases he.2.1 hsR with ⟨hx, hy⟩
+          exact sq212_edge (Or.inr rfl) (by linarith only [hqx, hx])
+            (gap_miss4 hqy ⟨by omega, by omega⟩)
+        · exact sq212_fst (Or.inl (by linarith only [hqx, hs.2.1 hsR]))
+      · by_cases hsB : i.val < w
+        · rcases he.1 hsB with ⟨hx, hy⟩; rw [add_comm]
+          exact sq212_edge (Or.inl rfl) (by linarith only [hqy, hy])
+            (gap_miss4 hqx ⟨by omega, by omega⟩)
+        · exact sq212_snd (Or.inr (by linarith only [hqy, hs.2.2.1 hsB]))
+      · by_cases hsT : w + h ≤ i.val ∧ i.val < 2 * w + h
+        · rcases he.2.2.1 hsT with ⟨hx, hy⟩; rw [add_comm]
+          exact sq212_edge (Or.inr rfl) (by linarith only [hqy, hy])
+            (gap_miss4 hqx ⟨by omega, by omega⟩)
+        · exact sq212_snd (Or.inl (by linarith only [hqy, hs.2.2.2 hsT]))
     exact ⟨by omega, fun _ => h212⟩
   · let i₀F : Fin L.pts.length := ⟨i₀, hlen.symm ▸ hi₀⟩
     have h196 : sqDist4x q L.pts[i₀F.val] (L.nextPt i₀F) = 196 := by
-      have he₀ := rectPt_edge_sum x0 y0 hw hh i₀ hi₀; rw [hd4_eq i₀F]; dsimp [i₀F]
+      have he₀ := rectPt_edge_sum x0 y0 hw hh i₀ hi₀
+      rw [hpts_eq i₀F]; dsimp [i₀F]; unfold sqDist4x
+      have hsub : ∀ u v w : ℤ, 2 * u - v - w = 2 * u - (v + w) := fun _ _ _ => by ring
+      rw [hsub, hsub]
       rcases hhit with ⟨hqy, h1, hqx⟩ | ⟨hqx, h1, h2, hqy⟩ | ⟨hqy, h1, h2, hqx⟩ | ⟨hqx, h1, hqy⟩
       · rcases he₀.1 h1 with ⟨hx, hy⟩; rw [hx, hy, hqx, hqy]; ring
       · rcases he₀.2.1 ⟨h1, h2⟩ with ⟨hx, hy⟩; rw [hx, hy, hqx, hqy]; ring
@@ -2340,15 +2263,32 @@ private theorem rectLoop_clause_dispatch (x0 y0 : ℤ) {w h : ℕ} (hw : 2 ≤ w
     · have hf : i = i₀F := Fin.ext heq; rw [hf, h196]; refine ⟨by omega, fun hfal => ?_⟩
       exfalso; dsimp only [i₀F] at hfal
       by_cases hm : i₀ % 2 = 1 <;> simp [hm, show i₀ % 2 ≠ 1 → i₀ % 2 = 0 by omega] at hfal
-    · have he := rectPt_edge_sum x0 y0 hw hh i.val (hlen ▸ i.isLt)
+    · have hi : i.val < 2 * (w + h) := hlen ▸ i.isLt
+      have he := rectPt_edge_sum x0 y0 hw hh i.val hi
+      have hs := rectPt_edge_sum_side x0 y0 hw hh i.val hi
       have h212 : 212 ≤ sqDist4x q L.pts[i.val] (L.nextPt i) := by
-        rw [hd4_eq i]; by_cases c1 : i.val < w
-        · rcases he.1 c1 with ⟨hx, hy⟩; rw [hx, hy]; apply sq_add_sq_ge_212; omega
-        · by_cases c2 : i.val < w + h
-          · rcases he.2.1 ⟨by omega, c2⟩ with ⟨hx, hy⟩; rw [hx, hy]; apply sq_add_sq_ge_212; omega
-          · by_cases c3 : i.val < 2 * w + h
-            · rcases he.2.2.1 ⟨by omega, c3⟩ with ⟨hx, hy⟩; rw [hx, hy]; apply sq_add_sq_ge_212; omega
-            · rcases he.2.2.2 (by omega) with ⟨hx, hy⟩; rw [hx, hy]; apply sq_add_sq_ge_212; omega
+        rw [hpts_eq i]; unfold sqDist4x
+        rcases hhit with ⟨hqy, _, hqx⟩ | ⟨hqx, _, _, hqy⟩ | ⟨hqy, _, _, hqx⟩ | ⟨hqx, _, hqy⟩
+        · by_cases hsB : i.val < w
+          · rcases he.1 hsB with ⟨hx, hy⟩; rw [add_comm]
+            exact sq212_edge (Or.inl rfl) (by linarith only [hqy, hy])
+              (gap_hit4 hqx hx heq)
+          · exact sq212_snd (Or.inr (by linarith only [hqy, hs.2.2.1 hsB]))
+        · by_cases hsR : w ≤ i.val ∧ i.val < w + h
+          · rcases he.2.1 hsR with ⟨hx, hy⟩
+            exact sq212_edge (Or.inr rfl) (by linarith only [hqx, hx])
+              (gap_hit4 hqy hy (by omega))
+          · exact sq212_fst (Or.inl (by linarith only [hqx, hs.2.1 hsR]))
+        · by_cases hsT : w + h ≤ i.val ∧ i.val < 2 * w + h
+          · rcases he.2.2.1 hsT with ⟨hx, hy⟩; rw [add_comm]
+            exact sq212_edge (Or.inr rfl) (by linarith only [hqy, hy])
+              (gap_hit4m hqx hx (by omega))
+          · exact sq212_snd (Or.inl (by linarith only [hqy, hs.2.2.2 hsT]))
+        · by_cases hsL : 2 * w + h ≤ i.val
+          · rcases he.2.2.2 hsL with ⟨hx, hy⟩
+            exact sq212_edge (Or.inl rfl) (by linarith only [hqx, hx])
+              (gap_hit4m hqy hy (by omega))
+          · exact sq212_fst (Or.inr (by linarith only [hqx, hs.1 hsL]))
       exact ⟨by omega, fun _ => h212⟩
 
 /-- Computable checker certifying clause-point distances to all midpoints of a rectangle loop. -/
@@ -2409,10 +2349,6 @@ theorem rectClauseCheck_sound (x0 y0 : ℤ) {w h : ℕ} (hw : 2 ≤ w) (hh : 2 �
 
 -- Fast pure-Nat half-grid generator & checker for the 5 small crossover inner loops
 
-/-- Manhattan (`L¹`) distance between two half-grid natural-number points. -/
-def manhH (p q : ℕ × ℕ) : ℕ :=
-  (p.1 - q.1) + (q.1 - p.1) + (p.2 - q.2) + (q.2 - p.2)
-
 /-- Lifts a half-grid point `(x, y) : ℕ × ℕ` to the even integer lattice `(2x, 2y)`. -/
 def liftHalf (p : ℕ × ℕ) : ℤ × ℤ := (2 * (p.1 : ℤ), 2 * (p.2 : ℤ))
 
@@ -2420,28 +2356,10 @@ def liftHalf (p : ℕ × ℕ) : ℤ × ℤ := (2 * (p.1 : ℤ), 2 * (p.2 : ℤ))
 theorem sqDistZ_liftHalf_of_manh (p q : ℕ × ℕ) :
     (manhH p q = 1 → sqDistZ (liftHalf p) (liftHalf q) = 4) ∧
     (2 ≤ manhH p q → 8 ≤ sqDistZ (liftHalf p) (liftHalf q)) := by
-  let dx : ℕ := (p.1 - q.1) + (q.1 - p.1); let dy : ℕ := (p.2 - q.2) + (q.2 - p.2)
-  have hx : ((p.1 : ℤ) - (q.1 : ℤ)) ^ 2 = (dx : ℤ) ^ 2 := by
-    dsimp only [dx]; rcases le_total p.1 q.1 with h | h
-    · rw [Nat.sub_eq_zero_of_le h, zero_add, Nat.cast_sub h]; try ring
-    · rw [Nat.sub_eq_zero_of_le h, add_zero, Nat.cast_sub h]; try ring
-  have hy : ((p.2 : ℤ) - (q.2 : ℤ)) ^ 2 = (dy : ℤ) ^ 2 := by
-    dsimp only [dy]; rcases le_total p.2 q.2 with h | h
-    · rw [Nat.sub_eq_zero_of_le h, zero_add, Nat.cast_sub h]; try ring
-    · rw [Nat.sub_eq_zero_of_le h, add_zero, Nat.cast_sub h]; try ring
-  have hsq : sqDistZ (liftHalf p) (liftHalf q) = 4 * ((dx : ℤ) ^ 2 + (dy : ℤ) ^ 2) := by
-    unfold sqDistZ liftHalf; dsimp only
-    have : (2 * (p.1 : ℤ) - 2 * (q.1 : ℤ)) ^ 2 + (2 * (p.2 : ℤ) - 2 * (q.2 : ℤ)) ^ 2 =
-        4 * (((p.1 : ℤ) - (q.1 : ℤ)) ^ 2 + ((p.2 : ℤ) - (q.2 : ℤ)) ^ 2) := by ring
-    rw [this, hx, hy]
-  have hm : manhH p q = dx + dy := by unfold manhH; dsimp only [dx, dy]; omega
-  rw [hsq, hm]; constructor
-  · intro h1
-    rcases (show (dx = 1 ∧ dy = 0) ∨ (dx = 0 ∧ dy = 1) by omega) with ⟨hdx, hdy⟩ | ⟨hdx, hdy⟩ <;>
-      rw [hdx, hdy] <;> norm_num
-  · intro h2
-    have h2z : (2 : ℤ) ≤ (dx : ℤ) + (dy : ℤ) := by exact_mod_cast h2
-    nlinarith [sq_nonneg ((dx : ℤ) - (dy : ℤ))]
+  have hs := sqDistZ_shift_nat_spec 0 0 p q
+  have hl : ∀ r : ℕ × ℕ, liftHalf r = (0 + 2 * (r.1 : ℤ), 0 + 2 * (r.2 : ℤ)) := fun r => by
+    unfold liftHalf; simp only [zero_add]
+  simpa only [manhH, hl] using hs
 private def segPtsH (x1 y1 x2 y2 : ℕ) : ℕ → List (ℕ × ℕ)
   | 0 => []
   | k + 1 =>
@@ -2565,18 +2483,13 @@ private def sqDist4xH (qx qy : ℕ) (p1 p2 : ℕ × ℕ) : ℕ :=
   dx * dx + dy * dy
 private theorem sqDist4xH_eq (q : ℤ × ℤ) (hqx : 0 ≤ q.1) (hqy : 0 ≤ q.2) (p1 p2 : ℕ × ℕ) :
     (sqDist4xH q.1.toNat q.2.toNat p1 p2 : ℤ) = sqDist4x q (liftHalf p1) (liftHalf p2) := by
-  unfold sqDist4xH sqDist4x liftHalf; dsimp only; set ax := 2 * q.1.toNat; set bx := 2 * (p1.1 + p2.1)
+  unfold sqDist4xH sqDist4x liftHalf; dsimp only
+  set ax := 2 * q.1.toNat; set bx := 2 * (p1.1 + p2.1)
   set ay := 2 * q.2.toNat; set by_ := 2 * (p1.2 + p2.2)
   have hdx : (((ax - bx) + (bx - ax) : ℕ) : ℤ) ^ 2 = (2 * q.1 - 2 * (p1.1 : ℤ) - 2 * (p2.1 : ℤ)) ^ 2 := by
-    have hq1 : (q.1.toNat : ℤ) = q.1 := Int.toNat_of_nonneg hqx
-    rcases le_total ax bx with h | h
-    · simp only [Nat.sub_eq_zero_of_le h, zero_add, Nat.cast_sub h]; dsimp only [ax, bx]; push_cast; rw [hq1]; ring
-    · simp only [Nat.sub_eq_zero_of_le h, add_zero, Nat.cast_sub h]; dsimp only [ax, bx]; push_cast; rw [hq1]; ring
+    rw [nat_abs_diff_sq]; dsimp only [ax, bx]; push_cast; rw [Int.toNat_of_nonneg hqx]; ring
   have hdy : (((ay - by_) + (by_ - ay) : ℕ) : ℤ) ^ 2 = (2 * q.2 - 2 * (p1.2 : ℤ) - 2 * (p2.2 : ℤ)) ^ 2 := by
-    have hq2 : (q.2.toNat : ℤ) = q.2 := Int.toNat_of_nonneg hqy
-    rcases le_total ay by_ with h | h
-    · simp only [Nat.sub_eq_zero_of_le h, zero_add, Nat.cast_sub h]; dsimp only [ay, by_]; push_cast; rw [hq2]; ring
-    · simp only [Nat.sub_eq_zero_of_le h, add_zero, Nat.cast_sub h]; dsimp only [ay, by_]; push_cast; rw [hq2]; ring
+    rw [nat_abs_diff_sq]; dsimp only [ay, by_]; push_cast; rw [Int.toNat_of_nonneg hqy]; ring
   have hcast : ((((ax - bx) + (bx - ax)) * ((ax - bx) + (bx - ax)) +
       ((ay - by_) + (by_ - ay)) * ((ay - by_) + (by_ - ay)) : ℕ) : ℤ) =
       (((ax - bx) + (bx - ax) : ℕ) : ℤ) ^ 2 + (((ay - by_) + (by_ - ay) : ℕ) : ℤ) ^ 2 := by
@@ -2639,12 +2552,10 @@ theorem checkClauseHalf_sound (q : ℤ × ℤ) (hs : List (ℕ × ℕ)) (L : Gri
     refine ⟨by exact_mod_cast Nat.le_of_ble_eq_true hok.1, fun hfal => by
       have h212 := hok.2.resolve_left fun halw => by
         by_cases hm : i.val % 2 = 0
-        · simp only [hm, ↓reduceIte] at halw
-          simp only [show i.val % 2 ≠ 1 by omega, decide_false, Bool.false_eq_true, ↓reduceIte] at hfal
-          rw [halw] at hfal; cases hfal
-        · simp only [hm, ↓reduceIte] at halw
-          simp only [show i.val % 2 = 1 by omega, decide_true, ↓reduceIte] at hfal
-          rw [halw] at hfal; cases hfal
+        · simp [hm] at halw hfal
+          exact absurd (halw.symm.trans hfal) (by decide)
+        · simp [show i.val % 2 = 1 by omega] at halw hfal
+          exact absurd (halw.symm.trans hfal) (by decide)
       exact_mod_cast Nat.le_of_ble_eq_true h212⟩
 
 
