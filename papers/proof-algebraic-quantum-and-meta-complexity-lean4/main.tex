@@ -1,0 +1,758 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,backgrounds,fit}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\newcommand{\doi}[1]{doi:\,\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\renewcommand{\UrlFont}{\ttfamily\small}
+\newcommand{\id}[1]{\ifmmode\text{\nolinkurl{#1}}\else{\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-\do\/}
+\makeatother
+\emergencystretch=3em\sloppy
+
+\newcommand{\Poly}{\mathsf{P}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\coNP}{\mathsf{coNP}}
+\newcommand{\BPP}{\mathsf{BPP}}
+\newcommand{\ZPP}{\mathsf{ZPP}}
+\newcommand{\PP}{\mathsf{PP}}
+\newcommand{\MA}{\mathsf{MA}}
+\newcommand{\ParityP}{\oplus\mathsf{P}}
+\newcommand{\PSPACE}{\mathsf{PSPACE}}
+\newcommand{\EXP}{\mathsf{EXP}}
+\newcommand{\NEXP}{\mathsf{NEXP}}
+\newcommand{\PH}{\mathsf{PH}}
+\newcommand{\RL}{\mathsf{RL}}
+\newcommand{\NL}{\mathsf{NL}}
+\newcommand{\DSPACE}{\mathsf{DSPACE}}
+\newcommand{\CLS}{\mathsf{CLS}}
+\newcommand{\PPAD}{\mathsf{PPAD}}
+\newcommand{\PPADS}{\mathsf{PPADS}}
+\newcommand{\PLS}{\mathsf{PLS}}
+\newcommand{\PPA}{\mathsf{PPA}}
+\newcommand{\PPP}{\mathsf{PPP}}
+\newcommand{\EOPL}{\mathsf{EOPL}}
+\newcommand{\SOPL}{\mathsf{SOPL}}
+\newcommand{\TFNP}{\mathsf{TFNP}}
+\newcommand{\FP}{\mathsf{FP}}
+\newcommand{\VP}{\mathsf{VP}}
+\newcommand{\VNP}{\mathsf{VNP}}
+\newcommand{\ACz}{\mathsf{AC}^0}
+\newcommand{\TCz}{\mathsf{TC}^0}
+\newcommand{\NC}{\mathsf{NC}}
+\newcommand{\QACz}{\mathsf{QAC}^0}
+\newcommand{\QNCz}{\mathsf{QNC}^0}
+\newcommand{\QTCz}{\mathsf{QTC}^0}
+\newcommand{\BQP}{\mathsf{BQP}}
+\newcommand{\Ppoly}{\mathsf{P}/\mathrm{poly}}
+\newcommand{\REG}{\mathsf{REG}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\F}{\mathbb{F}}
+
+\title{\textbf{Proof Complexity, Algebraic Reconstruction, Constant-Depth Quantum Circuits, and Meta-Complexity in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\thanks{Authored by an AI agent acting on joshlf's behalf.}\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We document a Lean~4.34.0 formalization of $16$ clusters ($70$ modules) across proof complexity, algebraic complexity, quantum circuits and query measures, and structural and meta-complexity. (i)~Proof complexity: Buss and Yolcu's effective simulation of general resolution by regular resolution and the resulting $\NP$-hardness of automating regular resolution, together with Buss--Hoffmann--Johannsen exponential lower bounds for resolution trees with lemmas; Berkholz and Nordstr\"om's supercritical space-width trade-offs for resolution via boundary-expander closure and recycled XORification; Sokolov's bidirectional translations between Boolean and $\{\pm 1\}$ Fourier sums-of-squares and polynomial-calculus proofs, yielding two-way exponential separations between $\mathrm{SoS}$ and $\mathrm{PCR}$; and Filmus, Mahajan, Sood, and Vinyals's simulation of MaxSAT resolution with weakening by subcube sums, exponential pigeonhole separation against DAG resolution, and Tseitin and XOR-lifting lower bounds. (ii)~Algebraic complexity: Raz's refutation of the linear cut hypothesis, normal-form universal arithmetic circuits, and unconditional depth-$\lfloor d/3\rfloor$ size lower bounds over every field; Shpilka, Karnin--Shpilka, and Sinha reconstruction theorems for depth-3 arithmetic circuits; B\"urgisser--Ikenmeyer fundamental invariants (including the $m \equiv 3 \pmod 4$ hook-design vanishing erratum) alongside Ikenmeyer--Panova and B\"urgisser--Ikenmeyer--Panova refutations of occurrence obstructions in geometric complexity theory factored through explicit representation-theoretic context records; and Chatterjee--Kumar--Ramya--Saptharishi--Tengse and Kumar--Ramya--Saptharishi--Tengse algebraic natural proof equations and conditional $\VNP$-hardness barriers. (iii)~Quantum models and approximate degree: constant-depth $\QACz$ parity depth, gate, Pauli-degree, and $\widetilde{\Omega}(n^{1 + 3^{-d}})$ ancilla bounds (Fang--Fenner--Green--Homer--Zhang, Rosenthal, Anshu--Dong--Ou--Yao, and Slote); Sherstov's noise-robust polynomial construction and multiplicative approximate-degree composition; Aaronson--Ben-David--Kothari--Rao--Tal's nine-way equivalence between spectral sensitivity and the $1$-adversary bound, $\lambda(f) \le 3\,\widetilde{\deg}_{1/3}(f)$, $D(f) \le 720\,Q_2(f)^4$, and tight $\Theta(\sqrt{n})$ read-once approximate degree; and the strict inclusion hierarchy, $\mathrm{MOD}_p$ exponential succinctness, and piecewise-testable inclusion for one-way quantum finite automata. (iv)~Constructive separations, meta-complexity, space derandomization, and $\TFNP$: Chen--Jin--Santhanam--Williams constant-size list refuters and conditional constructive separations; Ren--Santhanam parallel cryptography, $\mathrm{KT}$ complexity, and relativized meta-complexity barriers; Hoza--Zuckerman progress-set hitting-set generators and small-success $\RL_\varepsilon \subseteq \DSPACE(\log^{3/2} n + \log n \log\log(1/\varepsilon))$; and Fearnley--Goldberg--Hollender--Savani bicubic $2\mathrm{D}\text{-}\mathrm{KKT}$ reductions alongside G\"o\"os et~al.\ reversible-resolution duality ($\mathrm{RevRes} \leftrightarrow \EOPL$). Every metric is computed natively in Lean \id{CoreM} over the precompiled \texttt{.olean} artifacts ($431.84$~MiB) at public commit \texttt{63413f86}~\cite{liebowfeeser2026pnp}: $143{,}612$ lines, $22{,}869$ owned declarations ($14{,}508$ exported), $0$ \texttt{sorry}, $0$ axioms outside $\{\id{propext}, \id{Quot.sound}, \id{Classical.choice}\}$, $0$ \id{native_decide}, $0$ \id{maxHeartbeats} overrides, $14{,}193$ choice-free declarations ($62.06\%$), and $22{,}542$ computable declarations ($98.57\%$). We cite $379$ closure-checked declarations and exclude $63$ barrier-synthesis, legacy-predicate, \id{Peano}-reaching, or \texttt{type\_of\%} declarations. We make no precedence claims and compare every cluster against live-verified public Lean~4 repositories.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Lower-bound and separation arguments across proof systems, algebraic circuits, quantum models, and structural complexity rely on delicate finite invariants: variable-disjointness along regular resolution paths, parity signs in hook-design flattenings, Chebyshev and Fej\'er degree budgets under Boolean noise, or progress-set doubling bands in read-once branching programs. Formalizing such results inside a kernel-checked theorem prover forces every representation choice, parameter threshold, and conditional hypothesis into explicit machine-checked syntax.
+
+This paper documents $70$ Lean~4.34.0~\cite{Moura2021_lean} modules at \texttt{joshlf/pnp@63413f86}~\cite{liebowfeeser2026pnp}, grouped into $16$ clusters across four tracks (\Cref{fig:arch}):
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Track~1, proof complexity} (\Cref{sec:track1}; $4$ clusters, $17$ modules, $40{,}325$ lines, $7{,}093$ owned declarations): \texttt{BussYolcuRes}, \texttt{BN16Supcrit}, \texttt{FourierSoSPCR}, and \texttt{FMSV20MaxRes}.
+  \item \textbf{Track~2, algebraic complexity} (\Cref{sec:track2}; $4$ clusters, $19$ modules, $35{,}620$ lines, $4{,}807$ owned declarations): \texttt{Raz10Redirect}, \texttt{Depth3Recon}, \texttt{GCTBIP19}, and \texttt{CKRST20AlgNat}.
+  \item \textbf{Track~3, quantum circuits, approximate degree, and quantum automata} (\Cref{sec:track3}; $4$ clusters, $17$ modules, $34{,}359$ lines, $3{,}660$ owned declarations): \texttt{QAC0Ancilla}, \texttt{Sherstov13Robust}, \texttt{ABKRT21ApproxDeg}, and \texttt{OneWayQFA}.
+  \item \textbf{Track~4, constructive separations, meta-complexity, space derandomization, and $\TFNP$} (\Cref{sec:track4}; $4$ clusters, $17$ modules, $33{,}308$ lines, $7{,}309$ owned declarations): \texttt{CJSW24Refuters}, \texttt{RS21KTMeta}, \texttt{HZ18RLHSG}, and \texttt{CLSPPADPLS}.
+\end{enumerate}
+
+\paragraph{What is and is not proved.}
+Twelve clusters establish their main mathematical theorems directly over concrete proof, circuit, polynomial, automaton, or game types without auxiliary context records. Four clusters factor specific external or high-level ingredients into named hypothesis structures or conditional premises while proving the surrounding algebra, combinatorics, or oracle constructions unconditionally: \texttt{GCTBIP19} proves all B\"urgisser--Ikenmeyer hook evaluations, $m \equiv 3 \pmod 4$ parity vanishing, partition-box strict unimodality, and torus-weight semigroup lemmas unconditionally, while parameterizing rectangular Kronecker positivity and orbit-closure padding refutations over \id{RectKroneckerContext} and \id{BIP19OrbitClosureContext}; \texttt{CKRST20AlgNat} constructs nontrivial algebraic natural proof equations unconditionally over finite fields and over $\Q$ against $\{-1,0,1\}$-coefficient hitting sets, while conditioning its characteristic-$0$ $\VNP$ barrier on permanent circuit hardness; \texttt{RS21KTMeta} proves finite-block parallel conditional minimum description ($\mathrm{PCMD}$) bijections, Shannon-entropy identities, and all relativized oracle separations (\id{itrMCSP}, $\widetilde{\mathrm{Kt}}$, $V_f$, $\mathrm{GapMINKT}$) unconditionally, while factoring its uniform eight-way class equivalence and zero-error robustness summary through \id{ParallelCryptoEightWayContext} and \id{ZeroErrorMetaRobustnessContext}; and \texttt{HZ18RLHSG} proves progress-set existence and generic hitting-set composition unconditionally, while packaging the base Saks--Zhou matrix builder inside \id{HZ18SmallSuccessRLSchedule} for its composed $\DSPACE$ bound. In addition, all separations in \texttt{CJSW24Refuters} have the conditional form $(\mathcal{D} \not\subseteq \mathcal{C}) \to \text{constructive separation}$ (with explicit inclusion hypotheses on two subcases), and \id{po_int} in \texttt{OneWayQFA} proves intersection closure conditionally on Brodsky and Pippenger's partial-order sufficiency premise. Every cluster subsection ends with a scope note, and \Cref{sec:limitations} collects every caveat in one place.
+
+\paragraph{Audit rules.}
+Three rules govern every metric and declaration citation in this paper.
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Native accounting.} All counts in \Cref{tab:cluster_metrics,tab:noncomp} come from a Lean~4.34.0 program that loads the $70$ precompiled \texttt{.olean} modules and queries \id{Lean.collectAxioms}, \id{Lean.isNoncomputable}, \id{env.getModuleIdxFor?}, and \id{findDeclarationRanges?} (\Cref{sec:audit}).
+  \item \emph{Closure-checked citations.} A declaration is cited only if the full transitive closure of its type and proof term through non-Mathlib repository constants avoids nine flagged barrier-synthesis, legacy-predicate, and \id{Peano}-consistency constants, and only if it is neither a \texttt{type\_of\%} restatement wrapper nor a theorem returning a \texttt{type\_of\%} record (\Cref{sec:hygiene}). This check excludes $63$ declarations ($38$ flagged and $25$ flag-free \texttt{type\_of\%} wrappers) across $17$ modules.
+  \item \emph{No precedence claims.} \Cref{sec:related} compares all $16$ clusters against live-verified public Lean~4 repositories at pinned $40$-character commits and records every overlap and scope boundary.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  track/.style={draw=black!45, rounded corners=3pt, fill=leanbg, inner sep=4.5pt},
+  thdr/.style={font=\fontsize{6.0pt}{7.2pt}\selectfont\bfseries, anchor=west, inner sep=1pt},
+  cl/.style={draw=leanblue!70!black, rounded corners=2pt, fill=white, align=center, minimum height=0.88cm, inner sep=2.5pt},
+  bar/.style={draw=leangreen!70!black, rounded corners=2pt, fill=leangreen!8, align=center, inner sep=4.5pt}
+]
+  \node[thdr] (h1) at (-1.35, 0.78) {Track~1: Proof Complexity ($4$c/$17$m, $40{,}325$ LoC, $7{,}093$ owned decls, $14/17$ zero-Mathlib)};
+  \node[cl, text width=3.30cm] (t1c1) at (0.42, 0) {\texttt{BussYolcuRes}\\{\tiny BY24 eff.\ sim / AM20 / BHJ08}};
+  \node[cl, text width=3.30cm] (t1c2) at (4.01, 0) {\texttt{BN16Supcrit}\\{\tiny supercritical space-width}};
+  \node[cl, text width=3.30cm] (t1c3) at (7.59, 0) {\texttt{FourierSoSPCR}\\{\tiny $\{\pm 1\}$ SoS $\leftrightarrow$ PCR sep}};
+  \node[cl, text width=3.30cm] (t1c4) at (11.18, 0) {\texttt{FMSV20MaxRes}\\{\tiny MaxResW $\le_p$ SubCubeSums}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, 1.02) (13.10, -0.52)}}] (tr1) {};
+  \end{scope}
+
+  \node[thdr] (h2) at (-1.35, -1.33) {Track~2: Algebraic Complexity and Natural Proofs ($4$c/$19$m, $35{,}620$ LoC, $4{,}807$ owned decls)};
+  \node[cl, text width=3.30cm] (t2c1) at (0.42, -2.08) {\texttt{Raz10Redirect}\\{\tiny cut refutation / depth $\lfloor d/3\rfloor$}};
+  \node[cl, text width=3.30cm] (t2c2) at (4.01, -2.08) {\texttt{Depth3Recon}\\{\tiny Shpilka09 / KS09 / Sinha16}};
+  \node[cl, text width=3.30cm] (t2c3) at (7.59, -2.08) {\texttt{GCTBIP19}\\{\tiny BI13 parity / IP17 / BIP19}};
+  \node[cl, text width=3.30cm] (t2c4) at (11.18, -2.08) {\texttt{CKRST20AlgNat}\\{\tiny alg.\ natural proofs vs.\ $\mathsf{VNP}$}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -1.09) (13.10, -2.62)}}] (tr2) {};
+  \end{scope}
+
+  \node[thdr] (h3) at (-1.35, -3.44) {Track~3: Quantum Circuits, Approximate Degree, and 1QFA ($4$c/$17$m, $34{,}359$ LoC, $3{,}660$ owned decls)};
+  \node[cl, text width=3.30cm] (t3c1) at (0.42, -4.19) {\texttt{QAC0Ancilla}\\{\tiny FFGHZ06 / Ros21 / ADOY25}};
+  \node[cl, text width=3.30cm] (t3c2) at (4.01, -4.19) {\texttt{Sherstov13Robust}\\{\tiny noise-robust $\widetilde{\deg}(f\circ g)$}};
+  \node[cl, text width=3.30cm] (t3c3) at (7.59, -4.19) {\texttt{ABKRT21ApproxDeg}\\{\tiny $\lambda = \mathrm{Adv}_1$ / $D \le 720 Q_2^4$}};
+  \node[cl, text width=3.30cm] (t3c4) at (11.18, -4.19) {\texttt{OneWayQFA}\\{\tiny MO $\subset$ MM $\subset$ Mixed $=$ REG}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -3.20) (13.10, -4.73)}}] (tr3) {};
+  \end{scope}
+
+  \node[thdr] (h4) at (-1.35, -5.55) {Track~4: Refuters, Meta-Complexity, Space HSGs, and $\mathsf{TFNP}$ ($4$c/$17$m, $33{,}308$ LoC, $7{,}309$ owned decls)};
+  \node[cl, text width=3.30cm] (t4c1) at (0.42, -6.30) {\texttt{CJSW24Refuters}\\{\tiny list refuters / Alg.\ 2}};
+  \node[cl, text width=3.30cm] (t4c2) at (4.01, -6.30) {\texttt{RS21KTMeta}\\{\tiny PCMD / $\mathrm{KT}$ / oracle barriers}};
+  \node[cl, text width=3.30cm] (t4c3) at (7.59, -6.30) {\texttt{HZ18RLHSG}\\{\tiny progress sets / small-$\varepsilon$ $\mathsf{RL}$}};
+  \node[cl, text width=3.30cm] (t4c4) at (11.18, -6.30) {\texttt{CLSPPADPLS}\\{\tiny 2D-KKT / $\mathrm{RevRes} \leftrightarrow \mathsf{EOPL}$}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -5.31) (13.10, -6.84)}}] (tr4) {};
+  \end{scope}
+
+  \node[bar, minimum width=14.92cm] (bot) at (5.80, -7.85) {
+    \textbf{Audit layer:} $16$ clusters ($70$ modules; $34/70$ without direct Mathlib imports) $=$ $143{,}612$ LoC, $22{,}869$ owned decls\\
+    $0$ \texttt{sorry} $\cdot$ $0$ custom axioms $\cdot$ $0$ \texttt{native\_decide} $\cdot$ $0$ \texttt{maxHeartbeats} $\cdot$ $379$ cited $\cdot$ $63$ excluded declarations
+  };
+
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr1.south) -- (5.80, 0 |- tr2.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr2.south) -- (5.80, 0 |- tr3.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr3.south) -- (5.80, 0 |- tr4.north);
+  \draw[-{Stealth[length=4pt]}, leangreen!70!black] (5.80, 0 |- tr4.south) -- (5.80, 0 |- bot.north);
+\end{tikzpicture}%
+}
+\caption{Four-track organization of the $16$ clusters ($70$ Lean~4.34.0 modules) in \texttt{joshlf/pnp@63413f86}~\cite{liebowfeeser2026pnp}.}
+\label{fig:arch}
+\end{figure}
+
+\section{Architecture, Native Audit, and Scope Hygiene}
+\label{sec:audit}
+
+\subsection{Cluster Architecture and Repository Dependencies}
+Each cluster comprises four to six compiled modules under \id{PNP/}: eleven clusters contain four modules, four clusters (\texttt{FourierSoSPCR}, \texttt{GCTBIP19}, \texttt{OneWayQFA}, \texttt{CLSPPADPLS}) contain five, and \texttt{Raz10Redirect} contains six. Core and theorem modules develop definitions and proofs, while a final atlas module (or closing section in \id{TseitinSubCubeSumsLowerBound} and \id{AlgebraicNaturalProofExistenceVsVNPHardnessTheorem}) synthesizes the cluster and connects it to adjacent repository results. Across the $70$ files, $34$ ($48.57\%$) contain zero direct \texttt{import Mathlib.*} lines ($396$ direct Mathlib~\cite{Mathlib2020_lean} imports across the remaining $36$ files), including $14$ of the $17$ proof-complexity modules in Track~1.
+
+Together the $70$ modules directly import $90$ other modules of the same repository, cataloged per file in \texttt{ARTIFACT\_MAP.md}~\S2.1. Fifteen core and theorem modules across nine clusters (including all three core and theorem modules of \texttt{CJSW24Refuters}) import no out-of-scope repository modules at all; the remaining modules reuse shared proof systems (\id{DAGResolutionWidthSize}, \id{RegularResAndROBP}, \id{BerkholzPCSoSSASeparationCore}, \id{SumOfSquaresCoreAndDuality}, \id{BSNOptimalNOverLogNSeparation}), algebraic circuit and tensor foundations (\id{IdealProofSystemAndValiant}, \id{AlgebraicNaturalProofsCore}, \id{HK71BilinearTensorRankCore}, \id{SS11PolynomialTimePITAndSharpnessTheorem}, \id{SpechtSymmetryAdaptedSoSCore}), quantum query duals (\id{BBCMWBlockSensitivityDegreeCore}, \id{BBCMWQuantumVsDetQueryTheorem}, \id{BunThalerDualCompositionCore}, \id{SherstovApproxDegreeDualCore}), space-derandomization primitives (\id{Hoza21SubSaksZhouAndPyneVadhan}, \id{NisanZuckermanExtractorCore}, \id{AKS87ExpanderWalkHittingCore}), and $\TFNP$ query and bounded-arithmetic infrastructure (\id{TFNPSubclassesCore}, \id{TFNPBoundedArithLattice}, \id{BCEIPBlackBoxTFNPSeparations}, \id{T12PLSCore}). Whenever a cited theorem relies on an imported repository module, the cluster's scope note records that dependency.
+
+\subsection{Native Audit Method}
+\label{sec:metrics}
+A standalone Lean~4.34.0 audit program loads the precompiled \texttt{.olean} artifacts ($452{,}815{,}280$ bytes, $431.84$~MiB) and inspects every constant in each module's \id{moduleData.constNames}. For each constant it queries \id{env.getModuleIdxFor?}, \id{Lean.collectAxioms}, \id{Lean.isNoncomputable}, visibility (\id{isPrivateName}), internal name status (\id{Name.isInternal}), declaration kind, and the 1-based start line of the declaration identifier via \id{findDeclarationRanges?} (\id{selectionRange.pos.line}). No source file is re-elaborated during the audit.
+
+All $70$ source files in the build workspace are byte-identical to public commit \texttt{63413f86}, and every file ends with a trailing newline ($143{,}612$ POSIX \texttt{wc -l} lines $=$ $143{,}612$ physical lines; $125{,}694$ non-blank lines outside comments). Programmatic verification via \id{Lake.computeBinFileHash} and \id{Lake.computeTextFileHash} confirms $70/70$ \texttt{.olean} binary hash matches against Lake \texttt{.trace} files ($69/70$ non-synthetic build traces matching both source text and \texttt{.olean} hashes, plus one synthetic cache-replay trace on \id{RegularResNonClosureAndAutomHardnessTheorem} recording its matching \texttt{.olean} hash \texttt{83165a9af1f1a70a}; \Cref{sec:limitations}). Evaluated per module in its dependency closure, the $70$ modules list $22{,}880$ raw constants, of which $22{,}869$ are owned ($8{,}505$ user-written, $14{,}508$ exported, $16{,}447$ theorems, $5{,}824$ definitions); the difference of $11$ consists of compiler-generated equational lemmas for imported definitions ($9$ \id{DAGResolutionWidthSize} equation lemmas in \id{MaxSATResolutionCore}, \id{finProdFinEquiv.eq_1} in \id{BurgisserIkenmeyerFundInvCore}, and \id{AlgCircuit.size.eq_1} in \id{KRST22RSDesignVNPSuccinctKIGenerator}).\footnote{Loading all $70$ modules simultaneously into one merged \id{Environment} attributes three further realized Mathlib equation lemmas (\id{Matrix.toBlocks11.eq_1} and \id{Matrix.toBlocks22.eq_1} in \id{OneWayQuantumAutomataCore}, and \id{finCongr.eq_1} in \id{CountingAndParityConstructiveSepTheorem}) to out-of-scope dependencies of sibling modules, giving $22{,}866$ merged-environment owned constants.} The audit verifies:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Soundness hygiene:} $0$ uses of \id{sorryAx}; $100\%$ of axiom closures lie within $\{\id{propext}, \id{Quot.sound}, \id{Classical.choice}\}$; comment-stripped sources contain $0$ occurrences of \id{native_decide}, \id{maxHeartbeats}, \id{maxRecDepth}, \texttt{axiom}, \texttt{unsafe}, \texttt{opaque}, \id{implemented_by}, or \texttt{extern}.
+  \item \textbf{Axiom distribution:} $5{,}068$ owned declarations ($22.16\%$) are axiom-free (\texttt{\#[]}), $14{,}193$ ($62.06\%$) are choice-free, and $8{,}676$ ($37.94\%$) depend on \id{Classical.choice}.
+  \item \textbf{Computability:} $22{,}542$ owned declarations ($98.57\%$) are computable under \id{Lean.isNoncomputable}; $28$ of the $70$ modules contain zero \texttt{noncomputable} declarations.
+\end{itemize}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{1.9pt}
+\begin{longtable}{@{}lrrrrrrrrrrrr@{}}
+\caption{Native Lean~4.34.0 metrics for the $16$ clusters ($70$ modules at \texttt{joshlf/pnp@63413f86}). Columns: module count (\texttt{M}), POSIX \texttt{wc -l} lines (\texttt{LoC}), lines outside comments (\texttt{LLoC}), cluster-owned declarations (\texttt{Owned}), exported (\texttt{Exp.}), axiom-free \texttt{\#[]}, choice-free (\texttt{CF}), using \id{Classical.choice} (\texttt{Ch}), computable (\texttt{Comp.}), \texttt{noncomputable} (exported/private), zero-Mathlib modules (\texttt{ZM}), and \texttt{.olean} size in MiB.}
+\label{tab:cluster_metrics}\\
+\toprule
+Cluster / Track & M & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endfirsthead
+\toprule
+Cluster / Track & M & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endhead
+\midrule
+\multicolumn{13}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{BussYolcuRes} & 4 & 9,526 & 8,451 & 1,946 & 1,099 & 575 & 1,636 & 310 & 1,944 & 2 (2/0) & 4/4 & 40.47 \\
+\texttt{BN16Supcrit} & 4 & 5,031 & 4,439 & 750 & 367 & 145 & 360 & 390 & 746 & 4 (1/3) & 1/4 & 12.80 \\
+\texttt{FourierSoSPCR} & 5 & 13,196 & 11,826 & 1,615 & 808 & 164 & 467 & 1,148 & 1,563 & 52 (33/19) & 5/5 & 37.90 \\
+\texttt{FMSV20MaxRes}\textsuperscript{a} & 4 & 12,572 & 11,004 & 2,782 & 1,522 & 612 & 2,526 & 256 & 2,781 & 1 (1/0) & 4/4 & 37.78 \\
+\midrule
+\emph{Track 1 ($4$c/$17$m)}\textsuperscript{a} & \emph{17} & \emph{40,325} & \emph{35,720} & \emph{7,093} & \emph{3,796} & \emph{1,496} & \emph{4,989} & \emph{2,104} & \emph{7,034} & \emph{59 (37/22)} & \emph{14/17} & \emph{128.96} \\
+\midrule
+\texttt{Raz10Redirect} & 6 & 15,611 & 14,096 & 2,624 & 811 & 590 & 1,781 & 843 & 2,581 & 43 (25/18) & 3/6 & 57.60 \\
+\texttt{Depth3Recon} & 4 & 8,853 & 7,551 & 567 & 473 & 15 & 180 & 387 & 547 & 20 (20/0) & 1/4 & 21.16 \\
+\texttt{GCTBIP19}\textsuperscript{b} & 5 & 5,751 & 4,870 & 1,130 & 774 & 168 & 672 & 458 & 1,112 & 18 (14/4) & 4/5 & 19.44 \\
+\texttt{CKRST20AlgNat}\textsuperscript{c} & 4 & 5,405 & 4,566 & 486 & 426 & 81 & 152 & 334 & 458 & 28 (28/0) & 1/4 & 10.58 \\
+\midrule
+\emph{Track 2 ($4$c/$19$m)}\textsuperscript{b,c} & \emph{19} & \emph{35,620} & \emph{31,083} & \emph{4,807} & \emph{2,484} & \emph{854} & \emph{2,785} & \emph{2,022} & \emph{4,698} & \emph{109 (87/22)} & \emph{9/19} & \emph{108.78} \\
+\midrule
+\texttt{QAC0Ancilla} & 4 & 10,523 & 9,299 & 1,167 & 950 & 127 & 340 & 827 & 1,150 & 17 (15/2) & 1/4 & 23.58 \\
+\texttt{Sherstov13Robust} & 4 & 5,330 & 4,690 & 525 & 469 & 4 & 170 & 355 & 499 & 26 (25/1) & 1/4 & 11.03 \\
+\texttt{ABKRT21ApproxDeg} & 4 & 7,157 & 6,150 & 605 & 524 & 107 & 216 & 389 & 585 & 20 (20/0) & 1/4 & 13.75 \\
+\texttt{OneWayQFA} & 5 & 11,349 & 10,256 & 1,363 & 987 & 192 & 458 & 905 & 1,330 & 33 (25/8) & 1/5 & 38.98 \\
+\midrule
+\emph{Track 3 ($4$c/$17$m)} & \emph{17} & \emph{34,359} & \emph{30,395} & \emph{3,660} & \emph{2,930} & \emph{430} & \emph{1,184} & \emph{2,476} & \emph{3,564} & \emph{96 (85/11)} & \emph{4/17} & \emph{87.33} \\
+\midrule
+\texttt{CJSW24Refuters} & 4 & 10,727 & 9,336 & 2,366 & 1,852 & 719 & 1,712 & 654 & 2,359 & 7 (5/2) & 1/4 & 30.58 \\
+\texttt{RS21KTMeta} & 4 & 5,576 & 4,432 & 774 & 755 & 267 & 510 & 264 & 766 & 8 (8/0) & 1/4 & 9.53 \\
+\texttt{HZ18RLHSG} & 4 & 4,561 & 3,674 & 693 & 667 & 52 & 469 & 224 & 693 & 0 (0/0) & 1/4 & 13.59 \\
+\texttt{CLSPPADPLS} & 5 & 12,444 & 11,054 & 3,476 & 2,024 & 1,250 & 2,544 & 932 & 3,428 & 48 (45/3) & 4/5 & 53.06 \\
+\midrule
+\emph{Track 4 ($4$c/$17$m)} & \emph{17} & \emph{33,308} & \emph{28,496} & \emph{7,309} & \emph{5,298} & \emph{2,288} & \emph{5,235} & \emph{2,074} & \emph{7,246} & \emph{63 (58/5)} & \emph{7/17} & \emph{106.77} \\
+\midrule
+\textbf{Total ($16$c/$70$m)}\textsuperscript{a,b,c} & \textbf{70} & \textbf{143,612} & \textbf{125,694} & \textbf{22,869} & \textbf{14,508} & \textbf{5,068} & \textbf{14,193} & \textbf{8,676} & \textbf{22,542} & \textbf{327 (267/60)} & \textbf{34/70} & \textbf{431.84} \\
+\end{longtable}
+\vspace{-1.2em}
+\noindent\textsuperscript{a}Raw count $+9$ in \id{MaxSATResolutionCore} (\id{DAGResolutionWidthSize} equation lemmas).
+\textsuperscript{b}Raw count $+1$ in \id{BurgisserIkenmeyerFundInvCore} (\id{finProdFinEquiv.eq_1}).
+\textsuperscript{c}Raw count $+1$ in \id{KRST22RSDesignVNPSuccinctKIGenerator} (\id{AlgCircuit.size.eq_1}).
+\end{center}
+
+\subsection{Inventory of the 327 \texttt{noncomputable} Declarations}
+Exactly $327$ owned declarations ($267$ exported, $60$ private) across $42$ modules are marked \texttt{noncomputable} ($28$ modules are $100\%$ computable, including the entire \texttt{HZ18RLHSG} cluster). \Cref{tab:noncomp} summarizes all $42$ modules, and \texttt{ARTIFACT\_MAP.md}~\S3 lists every individual declaration with its line number and axiom set. They fall into three categories: real- and complex-valued norms, angles, matrices, and polynomials (\texttt{QAC0Ancilla}, \texttt{Sherstov13Robust}, \texttt{ABKRT21ApproxDeg}, \texttt{OneWayQFA}, \texttt{CLSPPADPLS}); field-generic polynomial and invariant operations over \id{MvPolynomial} (\texttt{FourierSoSPCR}, \texttt{Raz10Redirect}, \texttt{Depth3Recon}, \texttt{GCTBIP19}, \texttt{CKRST20AlgNat}); and classical infima or oracle-evaluation helpers (\texttt{BussYolcuRes}, \texttt{BN16Supcrit}, \texttt{FMSV20MaxRes}, \texttt{CJSW24Refuters}, \texttt{RS21KTMeta}).
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.0pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{7.65cm}c>{\raggedright\arraybackslash}p{4.25cm}@{}}
+\caption{Summary of the $327$ \texttt{noncomputable} declarations ($267$ exported, $60$ private) across the $42$ modules containing any ($28$ modules are fully computable).}
+\label{tab:noncomp}\\
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations (line) \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations (line) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{BussYolcuRes} & \id{RegularResNonClosureAndAutomHardnessTheorem} & 2 (2/0) & \id{regularResSystem} (L1837), \id{regularResVerifier} (L1858) \\
+\texttt{BN16Supcrit} & \id{RecycledXORCondensationCore} & 3 (0/3) & $3$ private helper declarations \\
+\texttt{BN16Supcrit} & \id{SupercriticalResSpaceWidthCore} & 1 (1/0) & \id{paddedPeb} (L86) \\
+\texttt{FourierSoSPCR} & \id{FourierBasisQuadRepProofCore} & 23 (21/2) & \id{supp} (L343), \id{msize} (L347), \id{deg} (L351); $2$ private \\
+\texttt{FourierSoSPCR} & \id{FourierBasisReverseSwitchCore} & 2 (0/2) & $2$ private helper declarations \\
+\texttt{FourierSoSPCR} & \id{SokolovGadgetSymmetrySoSLB} & 12 (7/5) & \id{eSign} (L1327), \id{ePlus} (L1331), \id{eMinus} (L1335); $5$ private \\
+\texttt{FourierSoSPCR} & \id{SokolovSplitExpanderAndMN15Core} & 15 (5/10) & \id{supp} (L447), \id{deg} (L454), \id{mvToBoolML} (L593); $10$ private \\
+\texttt{FMSV20MaxRes} & \id{MaxResWeakeningAndCompleteness} & 1 (1/0) & \id{bpeb} (L1159) \\
+\texttt{Raz10Redirect} & \id{Raz10CutObstructionAndNormalForms} & 16 (4/12) & \id{toMvPolyVec} (L575), \id{toMvPolyWire} (L580), \id{uEvalList} (L1066); $12$ private \\
+\texttt{Raz10Redirect} & \id{Raz10UniversalCircuitParametrization} & 12 (9/3) & \id{expToMonom} (L877), \id{homogMonomAt} (L976), \id{coeffIsoSingle} (L1007); $3$ private \\
+\texttt{Raz10Redirect} & \id{Raz10UniversalDepth4Parametrization} & 2 (1/1) & \id{gammaDepth4} (L153); $1$ private \\
+\texttt{Raz10Redirect} & \id{Raz10BaurStrassenUArith} & 2 (1/1) & \id{uWirePoly} (L389); $1$ private \\
+\texttt{Raz10Redirect} & \id{Raz10ElusiveCoeffLiftAndDepthLB} & 11 (10/1) & \id{razModMap} (L77), \id{razModProd} (L399), \id{coeffLiftTuple} (L2102); $1$ private \\
+\texttt{Depth3Recon} & \id{Shpilka09Depth3TwoGateReconstructCore} & 4 (4/0) & \id{varSupport} (L97), \id{evalGate0} (L591), \id{evalGate1} (L598) \\
+\texttt{Depth3Recon} & \id{KarninShpilka09BoundedDepth3ReconstructCore} & 6 (6/0) & \id{evalGenGate} (L105), \id{evalGenPoly} (L114), \id{genRank} (L138) \\
+\texttt{Depth3Recon} & \id{Sinha16RealDepth3BrillReconstructTheorem} & 10 (10/0) & \id{homogPoly} (L122), \id{dehomogHom} (L130), \id{polarPoly} (L331) \\
+\texttt{GCTBIP19} & \id{BurgisserIkenmeyerFundInvCore} & 18 (14/4) & \id{chromaticIndex} (L172), \id{sliceEquiv} (L265), \id{sliceElem} (L273); $4$ private \\
+\texttt{CKRST20AlgNat} & \id{CKRST20FiniteFieldHittingSetEquationCore} & 9 (9/0) & \id{expSumEvalPoly} (L153), \id{instFintypeBoundedGateCode} (L316), \id{algCircuitClassFinset} (L430) \\
+\texttt{CKRST20AlgNat} & \id{CKRST20BoundedCoeffCRTEquationCore} & 6 (6/0) & \id{unitCoeffInt} (L257), \id{orPolyRat} (L365), \id{proxyLinearForm} (L413) \\
+\texttt{CKRST20AlgNat} & \id{KRST22RSDesignVNPSuccinctKIGenerator} & 12 (12/0) & \id{lagrangeIndicator} (L328), \id{lagrangeModIndicator} (L334), \id{lagrangeDegLeIndicator} (L340) \\
+\texttt{CKRST20AlgNat} & \id{AlgebraicNaturalProofExistenceVsVNPHardnessTheorem} & 1 (1/0) & \id{vnpSuccinctKIAlgebraicPRG} (L232) \\
+\texttt{QAC0Ancilla} & \id{QAC0CircuitParityAndNekomataCore} & 7 (7/0) & \id{qNormSq} (L66), \id{gateH} (L139), \id{fidelity} (L981) \\
+\texttt{QAC0Ancilla} & \id{QAC0RosenthalDepthAndGateBoundsTheorem} & 5 (3/2) & \id{fsAngle} (L821), \id{targetZeroProb} (L2322), \id{targetOneProb} (L2326); $2$ private \\
+\texttt{QAC0Ancilla} & \id{ADOYPauliDegreeAndAncillaLowerBoundCore} & 5 (5/0) & \id{chebPoly} (L1311), \id{fourierWeightGt} (L2092), \id{fourierWeightGe} (L2096) \\
+\texttt{Sherstov13Robust} & \id{RobustParityMaclaurinCore} & 5 (5/0) & \id{maclaurinParityCoeff} (L51), \id{realSgn} (L468), \id{maclaurinTerm} (L548) \\
+\texttt{Sherstov13Robust} & \id{MarkovBoundedPolyHomogeneousCore} & 6 (6/0) & \id{polyL1Norm} (L60), \id{chebGridNode} (L198), \id{lagrangeDeltaPoly} (L233) \\
+\texttt{Sherstov13Robust} & \id{CoordinatedErrorCancellationCore} & 15 (14/1) & \id{l1FourierNorm} (L96), \id{symmFourierCoeff} (L210), \id{boolAOp} (L251); $1$ private \\
+\texttt{ABKRT21ApproxDeg} & \id{SpectralSensitivityAdv1EquivCore} & 14 (14/0) & \id{vecNorm} (L71), \id{matOpNorm} (L159), \id{spectralSens} (L771) \\
+\texttt{ABKRT21ApproxDeg} & \id{HadamardSchurGamma2ApproxDegCore} & 6 (6/0) & \id{boundedApproxDeg} (L216), \id{hadamardMat} (L414), \id{hadamardDiag} (L537) \\
+\texttt{OneWayQFA} & \id{OneWayQuantumAutomataCore} & 12 (12/0) & \id{realBucket} (L349), \id{ofStochastic} (L797), \id{reindexUnitary} (L1301) \\
+\texttt{OneWayQFA} & \id{MO1QFAGroupAndSuccinctnessCore} & 3 (3/0) & \id{householderPrepare} (L445), \id{rotUnitary} (L518), \id{modpAmplifyExp} (L762) \\
+\texttt{OneWayQFA} & \id{MM1QFAClosureAndForbiddenTheorem} & 9 (7/2) & \id{negControlTwoStateMM} (L75), \id{fnStateOp} (L336), \id{wordMapOfFn} (L344); $2$ private \\
+\texttt{OneWayQFA} & \id{MM1QFAPiecewiseTestableTheorem} & 9 (3/6) & \id{posAmp_reindex} (L298), \id{endDecisive_reindex} (L334), \id{householderRefl} (L352); $6$ private \\
+\texttt{CJSW24Refuters} & \id{CountingAndParityConstructiveSepTheorem} & 7 (5/2) & \id{inlineOracleWithEnv} (L158), \id{allDecidedWithEnv} (L240), \id{countThresh} (L2504); $2$ private \\
+\texttt{RS21KTMeta} & \id{ParallelCryptoAndKTComplexityCore} & 1 (1/0) & \id{ktVal} (L1661) \\
+\texttt{RS21KTMeta} & \id{KTParallelOneWayFunctionTheorem} & 3 (3/0) & \id{pushforwardProb} (L72), \id{shannonEntropy} (L124), \id{ktWeakOWF} (L588) \\
+\texttt{RS21KTMeta} & \id{MetaComplexityRelativizationOracleCore} & 4 (4/0) & \id{itrOracle} (L315), \id{itrMCSP} (L321), \id{ktStageOracle} (L743) \\
+\texttt{CLSPPADPLS} & \id{FGHSBicubic2DKKTHardnessCore} & 16 (15/1) & \id{l2Norm} (L239), \id{l2Dist} (L241), \id{eval} (L314); $1$ private \\
+\texttt{CLSPPADPLS} & \id{ProjectedGDAndContinuousLocalOptCore} & 31 (30/1) & \id{projBox} (L69), \id{projUnitBox} (L73), \id{fghsGDInstance} (L517); $1$ private \\
+\texttt{CLSPPADPLS} & \id{CLSEqualsPPADInterPLSTheorem} & 1 (0/1) & $1$ private helper declaration \\
+\midrule
+\textbf{Total} & \textbf{$42$ modules ($28$ modules $100\%$ computable)} & \textbf{327 (267/60)} & \textbf{$22{,}542 / 22{,}869 = 98.57\%$ of owned declarations are computable} \\
+\end{longtable}
+\end{center}
+
+\subsection{Excluded Declarations}
+\label{sec:hygiene}
+Atlas modules and two closing theorem files end with summary declarations that conjoin cluster theorems with repository-wide barrier syntheses~\cite{Baker1975_relativizations,Razborov1997_natural,Aaronson2009_algebrization,Pich2015_circuit}, carry the first-order consistency hypothesis \texttt{[Consistent Peano]}, reference early unclocked complexity predicates of the repository, or restate types via the \texttt{type\_of\%} macro. We exclude every such declaration mechanically.
+
+The \id{CoreM} audit computes, for every owned declaration, the full transitive closure of non-Mathlib constants reachable from its type and proof term against nine flagged constants: \id{FFL.Entailment.Consistent}, \id{FFL.FirstOrder.Arithmetic.Peano}, \id{AlgorithmicLowerBoundHypothesis}, \id{WilliamsComplexitySystem}, \id{ConstructiveKarpLipton.InPPoly}, \id{InPolySigma2}, \id{InPolySigma3}, \id{four_barrier_and_escape_route_synthesis}, and \id{unconditional_constructive_separations_choice_free}. A separate source scan marks all $452$ source lines containing \texttt{type\_of\%} ($477$ token occurrences across $9$ modules, including $26$ lines / $39$ occurrences in \id{SupercriticalResSpaceWidthAtlas} and $20$ lines / $32$ occurrences in \id{TseitinSubCubeSumsLowerBound}; $46$ user-written declarations, including three \texttt{*Package} record types whose fields use \texttt{type\_of\%} and the three \texttt{*\_grand\_atlas} theorems inhabiting them). In total $63$ declarations across $17$ modules are excluded ($53$ modules have zero exclusions):
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \textbf{$30$ declarations with direct flagged dependencies} (in their type or immediate proof term): \id{four_barriers_peano_free_bridge} (L343), \id{shortLemma_php_and_effective_resSim_peano_free_atlas} (L354), \id{shortLemma_php_and_effective_resSim_grand_capstone} (L371) in \id{ShortLemmaPHPAndEffectiveResSimAtlas}; \id{four_barriers_peano_free_bridge} (L129), \id{supercritical_res_space_width_atlas} (L135), \id{supercritical_res_space_width_capstone} (L148) in \id{SupercriticalResSpaceWidthAtlas}; \id{fourier_sos_pcr_grand_barrier_capstone} (L378) in \id{FourierSoSPCRSeparationAtlas}; \id{fmsv20_maxRes_subCubeSums_peano_free_atlas} (L3398), \id{fmsv20_maxRes_subCubeSums_grand_capstone} (L3441) in \id{TseitinSubCubeSumsLowerBound}; \id{raz10_elusive_vp_and_four_barriers_bridge} (L292), \id{raz10_cut_hypothesis_discharge_peano_free_atlas} (L324), \id{raz10_cut_hypothesis_discharge_grand_capstone} (L342) in \id{Raz10CutHypothesisDischargeAtlas}; \id{blackbox_depth3_reconstruction_and_grand_barriers_capstone} (L473) in \id{BlackboxDepth3CircuitReconstructionAtlas}; \id{gct_and_grand_barrier_synthesis_capstone} (L203) in \id{GCTOccurrenceBarrierAndVPVNPAtlas}; \id{algebraic_natural_proofs_grand_barrier_capstone} (L510) in \id{AlgebraicNaturalProofExistenceVsVNPHardnessTheorem}; \id{qac0_four_barriers_peano_free_bridge} (L365), \id{qac0_parity_ancilla_grand_barrier_capstone} (L415) in \id{QAC0ParityAncillaLowerBoundAtlas}; \id{robust_approx_degree_published_bridges} (L220), \id{robust_approx_degree_peano_capstone} (L251) in \id{RobustApproxDegreeCompositionAtlas}; \id{abkrt21_published_bridges} (L360), \id{abkrt21_peano_capstone} (L408) in \id{ABKRT21ResidualAndCompositionAtlas}; \id{oneway_qfa_grand_barrier_capstone} (L384) in \id{OneWayQuantumFiniteAutomataAtlas}; \id{live_gst_refuter_and_is12_anchors_bridge} (L194), \id{constructive_separations_four_barriers_peano_free_fence} (L218), \id{constructive_separations_and_refuter_barriers_peano_free_atlas} (L237), \id{constructive_separations_and_refuter_barriers_grand_capstone} (L256) in \id{ConstructiveSeparationsAndRefuterBarriersAtlas}; \id{ren_santhanam_meta_complexity_peano_capstone} (L295) in \id{RenSanthanamMetaComplexityBarrierAtlas}; \id{hz18_small_success_rl_unconditional_barriers_atlas} (L272), \id{hz18_small_success_rl_peano_grand_barrier_capstone} (L322) in \id{SmallSuccessRLHittingSetAtlas}; \id{GrandBarrierSynthesis} (L341) in \id{TFNPIntersectionsRevResAndCLSAtlas}.
+  \item \textbf{$8$ declarations flagged transitively only} (no flagged constant in the type or immediate proof term; \id{Consistent}, and in three cases \id{ConstructiveKarpLipton.InPPoly}, is reached through an imported barrier-synthesis theorem): \id{fourier_sos_pcr_separation_master_atlas} (L289) in \id{FourierSoSPCRSeparationAtlas}; \id{depth3_reconstruction_chasm_and_barriers_bridge} (L349), \id{blackbox_depth3_circuit_reconstruction_atlas} (L416) in \id{BlackboxDepth3CircuitReconstructionAtlas}; \id{gct_and_boolean_barriers_atlas} (L166) in \id{GCTOccurrenceBarrierAndVPVNPAtlas}; \id{algebraic_natural_proofs_and_barriers_atlas} (L433) in \id{AlgebraicNaturalProofExistenceVsVNPHardnessTheorem}; \id{oneway_qfa_peano_free_barriers_synthesis} (L277) in \id{OneWayQuantumFiniteAutomataAtlas}; \id{ren_santhanam_published_bridges} (L268) in \id{RenSanthanamMetaComplexityBarrierAtlas}; \id{unconditional_tfnp_and_barriers_atlas} (L270) in \id{TFNPIntersectionsRevResAndCLSAtlas}.
+  \item \textbf{$25$ flag-free \texttt{type\_of\%} wrappers} (including three \texttt{*Package} structures and their three inhabiting theorems): \id{bussYolcu_effective_res_sim_core} (L88), \id{bussYolcu_effective_psimulation_bridge} (L123), \id{regularRes_nonClosure_and_automHardness_bridge} (L170), \id{bhj08_seriesParallel_regWRTI_and_rtlw_core} (L257), \id{bhj08_and_bijective_php_comparison_bridge} (L314) in \id{ShortLemmaPHPAndEffectiveResSimAtlas}; \id{boundary_expander_pillar} (L60), \id{recycled_xorification_pillar} (L68), \id{condensation_pillar} (L78), \id{supercritical_space_width_pillar} (L87), \id{supercritical_tradeoffs_bridge} (L99), \id{narrow_vs_spacious_bridge} (L110), \id{time_space_bridge} (L118) in \id{SupercriticalResSpaceWidthAtlas}; \id{raz10_cut_obstruction_and_normal_forms_atlas} (L131), \id{raz10_universal_parametrization_atlas} (L175), \id{raz10_coeff_lift_and_depth_lb_atlas} (L222) in \id{Raz10CutHypothesisDischargeAtlas}; \id{RobustApproxDegreeCompositionPackage} (L86), \id{robust_approx_degree_composition_grand_atlas} (L153) in \id{RobustApproxDegreeCompositionAtlas}; \id{ABKRT21ApproxDegResidualPackage} (L109), \id{abkrt21_residual_grand_atlas} (L172) in \id{ABKRT21ResidualAndCompositionAtlas}; \id{cjsw24_thm12_separations_are_constructive} (L3477) in \id{CountingAndParityConstructiveSepTheorem}; \id{cjsw24_list_refuter_and_algorithm2_atlas} (L76), \id{cjsw24_quantifier_closed_and_ph_atlas} (L113), \id{cjsw24_counting_and_parity_atlas} (L147) in \id{ConstructiveSeparationsAndRefuterBarriersAtlas}; \id{RenSanthanamMetaComplexityPackage} (L102), \id{ren_santhanam_meta_complexity_grand_atlas} (L169) in \id{RenSanthanamMetaComplexityBarrierAtlas}.
+\end{enumerate}
+Of the $38$ flagged declarations, $19$ reach \id{Peano}: $17$ carry it in their type and $2$ reach it transitively through imported theorems (\texttt{ARTIFACT\_MAP.md}~\S\S4--5). Whenever an atlas module consists solely of \texttt{type\_of\%} wrappers, we cite the underlying core and theorem modules directly.
+
+
+\section{Proof Complexity Across Resolution, Fourier Systems, and Subcube Sums (Track 1)}
+\label{sec:track1}
+
+Track~1 comprises four clusters ($17$ modules, $40{,}325$ lines, $7{,}093$ owned declarations, $128.96$~MiB of \texttt{.olean} files, $14/17$ modules without direct Mathlib imports). All four formalize propositional and algebraic proof systems over finite CNF formulas with concrete size, width, degree, and space measures.
+
+\subsection{Effective Simulation by Regular Resolution and Lemma Trees (\texttt{BussYolcuRes})}
+\label{sec:bussyolcu}
+
+The \texttt{BussYolcuRes} cluster ($9{,}526$ lines, $1{,}946$ owned declarations, $4/4$ modules without direct Mathlib imports) formalizes Buss and Yolcu's effective simulation of general DAG resolution by regular resolution~\cite{Buss2024_regular}, its composition with Atserias and M\"uller's $\NP$-hardness of automating resolution~\cite{Atserias2020_automating}, and the structural equivalences and lower bounds of Buss, Hoffmann, and Johannsen for resolution trees with input lemmas and variable extensions~\cite{Buss2008_resolution}. Although general resolution exponentially separates from regular resolution on specific formulas~\cite{Alekhnovich2002_exponential,Alekhnovich2007_exponential}, effective p-simulation~\cite{Cook1979_relative,KrajICek1989_propositional} allows a polynomial-time formula translation before refutation.
+
+\begin{theorem}[Effective Simulation by Regular Resolution, Automating Hardness, and RTLW Bounds]
+\label{thm:bussyolcu}
+Across the core and theorem modules of \texttt{BussYolcuRes}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Effective simulation.} Introducing fresh layer-indexed equivalence clauses \id{bussYolcuEquivClauses} (L174 in \texttt{BussYolcuRegularResEffSimCore}) and substituting DAG levels via \id{substDAGProof} (L467; size preservation in \id{substDAGProof_size}, L484) converts any DAG resolution refutation $D$ of height $h$ over $n$ variables into a regular resolution refutation of the translated CNF of size at most $6 h n |D|$ (\id{bussYolcu_dagRes_to_regularRes_bounded}, L2084; arbitrary $n$ in \id{bussYolcu_dagRes_to_regularRes_anyN}, L2133; general formulas in \id{bussYolcu_general_dagRes_to_regularRes}, L2179). Regular resolution therefore effectively p-simulates DAG resolution on CNFs (\id{bussYolcu_cnf_effPSim}, L2204).
+  \item \emph{Non-closure and $\NP$-hardness of automation.} Regular resolution is not closed under variable substitutions (\id{regularRes_not_closed_under_var_subst}, L219 in \texttt{RegularResNonClosureAndAutomHardnessTheorem}), with a superpolynomial blow-up under restriction (\id{regularRes_nonClosure_under_subst_superpoly}, L252). Over clocked Cook--Reckhow verifiers, the regular resolution verifier is sound and complete on CNFs and p-simulated by DAG resolution (\id{regularResVerifier_accepts_cnf_sound}, L1869; \id{regularResVerifier_complete_cnf}, L1884; \id{dagRes_pSimulates_regularRes}, L1899). Lifting the translation to encoded words establishes effective simulation and superpolynomial lower-bound transfer (\id{bussYolcu_effSimVia_regularRes}, L2844; \id{bussYolcu_effSim_regularRes}, L2940; \id{bussYolcu_effPSim_transfers_superpoly_lb}, L2967). Because regular resolution admits polynomial-size projections (\id{regularRes_hasPolySizeProj}, L2998), combining effective simulation with the imported Atserias--M\"uller reduction transfers automation hardness (\id{automatable_via_effSim_and_proj_is_np_hard}, L3257) and proves that automating regular resolution implies $\id{InP}\ \id{satWord}$ (\id{automating_regularRes_is_np_hard}, L3423).
+  \item \emph{Series-parallel conflict graphs and RTLW.} Series-parallel UIP conflict graphs are size-equivalent to tree resolution (\id{spConflict_equiv_treeRes}, L223 in \texttt{BHJ08SeriesParallelRegWRTIVariableExtCore}), regular resolution with weak input lemmas ($\mathrm{RegWRTI}$) coincides with DLL trees with learned unit propagation (\id{regWRTI_equiv_dllLUP}, L1300), and variable-extension formulas separate $\mathrm{RegWRTI}$ from regular resolution (\id{bhjVEx_ajpu_regWRTI_separation}, L2340). Resolution trees with lemmas ($\mathrm{RTLW}$) are sound (\id{rtlw_sound}, L2508), yet every $\mathrm{RTLW}$ refutation of functional pigeonhole $\mathrm{FPHP}_n^{n+1}$ or standard $\mathrm{PHP}_n^{n+1}$ requires size at least $2^{n \lfloor\log_2 n\rfloor / 128}$ ($2^{n \lfloor\log_2 n\rfloor / 64}$ for $n \ge 64$; \id{fphpCNF_rtlw_exp_lower_bound}, L3306; \id{phpCNF_rtlw_exp_lower_bound}, L3418), yielding a superpolynomial bound for bounded-width $\mathrm{RTLW}$ (\id{rtlw_bounded_width_fphp_superpoly_lb}, L3441).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The automation hardness theorem \id{automating_regularRes_is_np_hard} is the conditional implication $\id{Automatable}\ \id{regularResVerifier} \to \id{InP}\ \id{satWord}$ over the repository's clocked verifier model and reuses \id{ResolutionAutomatabilityHardness}, \id{EffectivePSimulationCore}, and \id{DAGResolutionVerifier}. All eight declarations of \id{ShortLemmaPHPAndEffectiveResSimAtlas} use \texttt{type\_of\%} and are excluded (\Cref{sec:hygiene}).
+
+\subsection{Supercritical Space-Width Trade-Offs for Resolution (\texttt{BN16Supcrit})}
+\label{sec:bn16}
+
+The \texttt{BN16Supcrit} cluster ($5{,}031$ lines, $750$ owned declarations, $1/4$ modules without direct Mathlib imports) formalizes Berkholz and Nordstr\"om's supercritical space-width trade-offs for resolution~\cite{Berkholz2016_supercritical,Berkholz2020_supercritical}: restricting resolution refutation width only slightly above the formula's intrinsic width threshold forces clause space to jump superpolynomially above the variable count $N$, whereas unrestricted-width resolution always stays within linear space $N + O(1)$.
+
+\begin{theorem}[Hardness Condensation and Supercritical Space-Width Trade-Offs]
+\label{thm:bn16}
+Across the first three \texttt{BN16Supcrit} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Boundary-expander closure.} In bipartite $(r, d, c)$-boundary expanders, the induced peeling lemma and Berkholz--Nordstr\"om Lemma~4.4 construct a closed vertex set of size $< r$ whose complement retains boundary expansion (\id{peeling_lemma_induced}, L180; \id{peeling_lemma}, L307; \id{lemma_4_4_closure}, L437 in \texttt{BoundaryExpanderPeelingAndClosureCore}), and probabilistic counting proves the existence of bounded-degree boundary expanders for all admissible parameters (\id{lemma_4_5_exists_boundary_expander}, L795).
+  \item \emph{Recycled XORification.} Configuration-style resolution refutations translate back and forth with homogeneous resolution proofs \id{HomResProof} (L1625; \id{homRes_to_resConfig}, L1723; \id{resConfig_to_homRes}, L1939 in \texttt{RecycledXORCondensationCore}). Substituting variables by recycled bipartite XOR sums lifts matching width and reconstructs base-formula configurations from narrow low-space refutations (\id{lemma_4_6_reconstruction}, L2725; \id{matching_width_lift}, L3120); this gives the Lemma~4.1 hardness-condensation transfer from width/space $(W, S)$ to condensed width/space over fewer variables (\id{lemma_4_1_hardness_condensation}, L3385).
+  \item \emph{Supercritical trade-offs.} Applying hardness condensation to padded pebbling formulas \id{paddedPeb} (L86; \id{paddedPeb_spec}, L92 in \texttt{SupercriticalResSpaceWidthCore}, reusing pebbling lower bounds from \id{BSNOptimalNOverLogNSeparation}~\cite{Cook1974_observation,BenSasson2001_short}) yields $3$-CNF families on $N$ variables refutable in width $O(1)$ and size $O(N)$, or in unrestricted-width space $\le N + 2$, for which any resolution refutation of width $w(N) = o(\ell \log_2 N)$ requires supercritical clause space $N^{\Omega(\ell)}$ (\id{bn16_theorem_1_1}, L118; \id{bn16_theorem_1_1_supercritical}, L205; \id{bn16_theorem_1_1_little_o}, L322; \id{bn16_supercritical_vs_linear_separation}, L350).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The trade-offs hold specifically for clause space versus width in propositional configuration resolution. Base pebbling and blackboard-space foundations are imported from \id{BSNOptimalNOverLogNSeparation} and \id{ResolutionBlackboardSpaceCore}. All ten declarations of \id{SupercriticalResSpaceWidthAtlas} use \texttt{type\_of\%} and are excluded (\Cref{sec:hygiene}).
+
+\subsection{Fourier Sums-of-Squares and Polynomial Calculus over \texorpdfstring{$\{\pm 1\}$}{\{+-1\}} (\texttt{FourierSoSPCR})}
+\label{sec:fouriersos}
+
+The \texttt{FourierSoSPCR} cluster ($13{,}196$ lines, $1{,}615$ owned declarations, $5/5$ modules without direct Mathlib imports) formalizes Sokolov's $\{\pm 1\}$-Fourier transformation framework for (semi)algebraic proof systems~\cite{Sokolov2020_semi}, integrating size-degree trade-offs~\cite{Atserias2019_size,Berkholz2018_relation}, Grigoriev--Hirsch--Pasechnik sums-of-squares upper bounds~\cite{Grigoriev2002_complexity}, and Mik{\v{s}}a--Nordstr\"om split-expander separations~\cite{Miksa2015_generalized}.
+
+\begin{theorem}[Bidirectional Boolean/Fourier Switching and Two-Way $\mathrm{SoS}$ vs.\ $\mathrm{PCR}$ Separation]
+\label{thm:fouriersos}
+Across the five \texttt{FourierSoSPCR} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Fourier proof systems and basis switching.} Multilinear $\{\pm 1\}$-Fourier polynomials \id{FourierMLPoly} (L72 in \texttt{FourierBasisQuadRepProofCore}) support sound sums-of-squares (\id{FourierSoSProof}, L1334) and polynomial-calculus-with-resolution (\id{FourierPCRMLProof}, L1879; cubic monomial-size bound \id{qSize_le_size_cube}, L2122) calculi. Forward and reverse basis-switching compilers translate between standard $\{0,1\}$ $\mathrm{SoS}$/$\mathrm{PCR}$ and $\{\pm 1\}$ Fourier $\mathrm{SoS}$/$\mathrm{PCR}$ while preserving degree and bounding monomial size polynomially (\id{bool_to_fourier_sos_cnf_switch}, L3234; \id{pcr_to_fourierPCRML_switch}, L3245; \id{fourierPCRML_equiv_pc_deg_and_size}, L1410; \id{fourier_to_bool_sos_cnf_switch}, L2180; \id{fourierSoS_equiv_realSoS}, L2468 in \texttt{FourierBasisReverseSwitchCore}).
+  \item \emph{Gadget symmetry and $\mathrm{PCR} < \mathrm{SoS}$.} Composing expander Tseitin formulas with symmetric gadgets \id{SymmGadget} (L1616 in \texttt{SokolovGadgetSymmetrySoSLB}) lifts degree bounds to exponential $\{\pm 1\}$ and $\{0,1\}$ $\mathrm{SoS}$ size lower bounds (\id{sokolov_thm_4_1}, L3175; \id{sokolov_thm_4_2}, L3242; \id{sokolov_cor_4_3}, L3356). Instantiating with $3$-bit majority yields $\mathrm{Tseitin}(G) \circ \mathrm{MAJ}_3$, which requires $\mathrm{SoS}$ and real-$\mathrm{PCR}$ size $\ge \exp(n / 10^{10})$ while admitting polynomial-size $\mathrm{PCR}$ refutations over $\F_2$ (\id{tseitin_maj3_sos_exp_lb}, L3435; \id{tseitin_maj3_fourier_pcr_exp_lb}, L3461; \id{tseitin_maj3_sos_pcr_f2_contrast}, L3481).
+  \item \emph{Split expanders and $\mathrm{SoS} < \mathrm{PCR}$.} Formalizing Mik{\v{s}}a and Nordstr\"om's split-graph pseudo-width method~\cite{Miksa2015_generalized} (\id{mn15_thm_3_8}, L1503; \id{mn15_thm_4_10}, L2155 in \texttt{SokolovSplitExpanderAndMN15Core}) together with polynomial-size $\mathrm{SoS}$ refutations of graph functional pigeonhole formulas (\id{ghp_graphFPHP_fourierSoS_ub}, L3090) proves exponential $\mathrm{PCR}$ size lower bounds over every field against polynomial-size $\mathrm{SoS}$ refutations and gives two-way incomparability between $\mathrm{SoS}$ and $\mathrm{PCR}$ (\id{sokolov_thm_5_10}, L3158; \id{sokolov_cor_5_11}, L3211; \id{sokolov_thm_6_3}, L3239; \id{sokolov_thm_6_6}, L3282; collected in \id{fourier_basis_equivalence_bridge}, L111; \id{fourier_sos_pcr_duality_and_sa_bridge}, L160; \id{fourier_sos_vs_pcr_two_way_separation_atlas}, L215 in \texttt{FourierSoSPCRSeparationAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The $\{0,1\}$ $\mathrm{SoS}$ and $\mathrm{PC}$/$\mathrm{PCR}$ base types come from \id{BerkholzPCSoSSASeparationCore}, \id{SumOfSquaresCoreAndDuality}, \id{GrigorievPositivstellensatzAndCharSep}, and \id{PCRMultilinearizationCore}. Two closing theorems of \id{FourierSoSPCRSeparationAtlas} (one reaching \id{Consistent} transitively and one taking \texttt{[Consistent Peano]}) are excluded (\Cref{sec:hygiene}).
+
+\subsection{MaxSAT Resolution and Subcube Sums (\texttt{FMSV20MaxRes})}
+\label{sec:fmsv20}
+
+The \texttt{FMSV20MaxRes} cluster ($12{,}572$ lines, $2{,}782$ owned declarations, $4/4$ modules without direct Mathlib imports) formalizes the proof-complexity hierarchy of Filmus, Mahajan, Sood, and Vinyals~\cite{Filmus2020_maxsat,Filmus2023_maxsat} relating MaxSAT resolution ($\mathrm{MaxRes}$), MaxSAT resolution with weakening ($\mathrm{MaxResW}$), and the combinatorial and algebraic subcube-sums proof systems ($\mathrm{SubCubeSums}$).
+
+\begin{theorem}[Simulations, Separations, and Lifting Bounds for MaxSAT Resolution and Subcube Sums]
+\label{thm:fmsv20}
+Across the four \texttt{FMSV20MaxRes} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{MaxSAT resolution and weakening.} Every MaxSAT resolution refutation \id{MaxResRefutation} (L1119 in \texttt{MaxSATResolutionCore}) preserves unsatisfied-clause counts (dropping residual clauses breaks violation invariance, \id{residual_drop_breaks_viol_invariance}, L1480), is sound on \id{unSatWord} (\id{maxResRefutation_sound_unSatWord}, L1139), compiles into DAG resolution (\id{maxResRefutation_to_dagRes}, L1385), and refutes OR-hinted pyramid pebbling formulas in linear size (\id{pyramid_pebHintOR_maxRes_linear}, L3214). Adding split-weakening (\id{MaxResWDeriv}, L165 in \texttt{MaxResWeakeningAndCompleteness}) preserves soundness, is refutationally complete, simulates tree resolution, and exponentially separates $\mathrm{MaxRes}$ from tree resolution via black-white pebbling~\cite{BenSasson2004_near} (\id{maxResWRefutation_sound_unSatWord}, L315; \id{maxResW_simulates_treeRes}, L929; \id{maxResW_complete}, L1033; \id{treeRes_vs_maxRes_exp_separation}, L2157; $1$-decision-tree counterexample in \id{dt1_necessity_counterexample}, L2375).
+  \item \emph{Subcube sums vs.\ DAG resolution.} Nonnegative subcube-sum certificates \id{SubCubeSumsProof} (L69 in \texttt{SubCubeSumsProofSystem}) are sound (\id{subCubeSums_sound_unSatWord}, L91), p-simulate $\mathrm{MaxResW}$ (\id{subCubeSums_p_simulates_maxResW}, L3369), and admit linear or polynomial refutations of subset-cardinality formulas and $\mathrm{PHP}_{n}^{n+1}$ (\id{scf_subCubeSums_linear}, L2485; \id{php_subCubeSums_combSize_le}, L3165). Pairing polynomial $\mathrm{PHP}$ upper bounds with Haken's imported DAG-resolution $\mathrm{PHP}$ lower bound separates $\mathrm{SubCubeSums}$ and algebraic $\mathrm{SubCubeSums}$ exponentially from DAG resolution for $n \ge 4^{125}$ (\id{dagRes_cannot_p_simulate_algSubCubeSums}, L3430; \id{dagRes_cannot_p_simulate_subCubeSums}, L3462; \id{dagRes_vs_subCubeSums_php_exp_separation}, L3477).
+  \item \emph{Tseitin and XOR-lifting lower bounds.} On connected odd-charge expander graphs with $V \ge 80$, every combinatorial or algebraic $\mathrm{SubCubeSums}$ refutation (and hence every $\mathrm{MaxRes}$ refutation) requires exponential size (\id{tseitin_subCubeSums_exp_lb}, L2765; \id{tseitin_algSubCubeSums_exp_lb}, L2844; \id{tseitin_maxRes_exp_lb}, L2876 in \texttt{TseitinSubCubeSumsLowerBound}). Random $2$-XOR restrictions bound subcube survival (\id{xor_restriction_survival_bound}, L3184), lifting any $\mathrm{SubCubeSums}$ width-$d$ lower bound on $F$ to $(4/3)^d$ combinatorial and algebraic size lower bounds on $F \circ \oplus_2$ (\id{subCubeSums_xor_lifting_lb}, L3295; \id{algSubCubeSums_xor_lifting_lb}, L3381).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The DAG-resolution $\mathrm{PHP}$ lower bound used in \id{dagRes_vs_subCubeSums_php_exp_separation} is imported via \id{DAGResolutionWidthSize}. The two closing \texttt{type\_of\%} theorems at the tail of \id{TseitinSubCubeSumsLowerBound} are excluded (\Cref{sec:hygiene}).
+
+
+\section{Algebraic Elusiveness, Reconstruction, GCT, and Natural Proofs (Track 2)}
+\label{sec:track2}
+
+Track~2 comprises four clusters ($19$ modules, $35{,}620$ lines, $4{,}807$ owned declarations, $108.78$~MiB of \texttt{.olean} files, $9/19$ modules without direct Mathlib imports) covering polynomial-map elusiveness, depth-3 circuit reconstruction, representation-theoretic obstructions in geometric complexity theory, and algebraic natural proofs.
+
+\subsection{Elusive Polynomial Mappings and Depth-\texorpdfstring{$\lfloor d/3\rfloor$}{floor(d/3)} Bounds (\texttt{Raz10Redirect})}
+\label{sec:raz10}
+
+The \texttt{Raz10Redirect} cluster ($15{,}611$ lines, $2{,}624$ owned declarations across $6$ modules, $3/6$ without direct Mathlib imports) formalizes Raz's theory of elusive polynomial mappings~\cite{Raz2010_elusive} together with Baur--Strassen gradient differentiation~\cite{Baur1983_complexity} over multi-output unbounded-fan-in arithmetic circuits \id{UArithCircuit} (L378 in \texttt{Raz10CutObstructionAndNormalForms}). A polynomial map $f : F^n \to F^m$ is $(s, r)$-elusive if its image is not contained in that of any degree-$r$ polynomial map from $F^s$ to $F^m$.
+
+\begin{theorem}[Refutation of the Cut Hypothesis, Universal Parametrizations, and Depth-$\lfloor d/3\rfloor$ Bounds]
+\label{thm:raz10}
+Across the five core and theorem modules of \texttt{Raz10Redirect}:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Cut obstruction and normal forms.} Any $(s, r)$-elusive map computable in size $\le L$ refutes the naive linear \id{CutHypothesis}, which is instead subsumed by single-polynomial selector lifts (\id{not_cutHypothesis_of_elusive_circuit}, L65; \id{cutHypothesis_le_subsumed_by_elusive_map_to_single_poly}, L134), with explicit refutations by coordinate embeddings, the moment curve, power pairs, and Raz's modular map (\id{coordEmbed_refutes_cutHypothesis}, L293; \id{momentCurve_refutes_cutHypothesis}, L310; \id{powerPair_refutes_cutHypothesis}, L327; \id{razModMap_refutes_cutHypothesis}, L1549 in \texttt{Raz10ElusiveCoeffLiftAndDepthLB}). Every homogeneous degree-$r$ circuit converts into Raz's homogeneous normal form of size $O(|C|\, r^2)$ and into depth-4 normal form for $r \ge 3$ (\id{raz_prop_2_3_normalHomogForm}, L2222; \id{raz_prop_2_7_normalDepth4}, L3479).
+  \item \emph{Universal circuits and Baur--Strassen gradients.} Explicit universal homogeneous and depth-4 graphs (\id{univHomogGraph}, L2218; \id{univHomogGraph_spec}, L3059 in \texttt{Raz10UniversalCircuitParametrization}; \id{univDepth4Graph}, L1188; \id{univDepth4Graph_spec}, L1965 in \texttt{Raz10UniversalDepth4Parametrization}; contrasted with Valiant's Boolean universal circuit~\cite{Valiant1976_universal} in \id{valiant76_contrasted_with_raz10}, L2314) parametrize all normal-form circuits as images of low-degree maps. Baur--Strassen differentiation computes all $N$ partial derivatives of a binary-product circuit in size $\le 5 |C|$ and depth $\le 3 \cdot \mathrm{depth}(C)$, and in size $\le 10 |C|$ for general fan-in (\id{uCircGradBinary_spec}, L1792; \id{uCircGradGeneral_spec}, L2474; conversion from \id{AlgCircuit} in \id{uCircOfAlgCircuit_spec}, L2559 in \texttt{Raz10BaurStrassenUArith}).
+  \item \emph{Unconditional depth-$\lfloor d/3\rfloor$ lower bounds.} Dimension counting over \id{AlgebraicClosure}~$F$ proves $(s, 2)$-elusiveness of explicit monomial maps (\id{raz_lemma_4_1}, L1235), giving conditional $\VP \ne \VNP$ bridges from superpolynomial elusiveness (\id{raz_cor_3_9_vpNeVNP_bridge}, L2588; \id{raz_cor_5_8_vpNeVNP_bridge}, L2627) and tuple lower bounds (\id{raz_prop_3_11}, L2806; \id{raz_cor_4_5_depth_d_tuple_lb}, L2996). Combining tuple elusiveness with Baur--Strassen differentiation on the single explicit polynomial \id{razExplicitPoly} (L2977) proves unconditionally over \emph{every} field $F$, for primes $n$ and $1 \le d \le \lfloor\log_2 n\rfloor / 100$, that every binary-product circuit $C$ of depth $\le \lfloor d/3\rfloor$ computing \id{razExplicitPoly} satisfies $\lfloor n^{1 + 1/(2d)}\rfloor < 5 |C|$ (and $< 10 |C|$ for general product fan-in; \id{raz_cor_4_6_unconditional_depth_d_div_3_lb}, L3149).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The unconditional size bound holds in bounded depth $\le \lfloor d/3\rfloor$ and gives superlinear bounds $n^{1 + \Omega(1/d)}$; $\VP \ne \VNP$ remains conditional in \id{raz_cor_3_9_vpNeVNP_bridge} and \id{raz_cor_5_8_vpNeVNP_bridge}. All six declarations of \id{Raz10CutHypothesisDischargeAtlas} use \texttt{type\_of\%} and are excluded (\Cref{sec:hygiene}).
+
+\subsection{Reconstruction of Depth-3 Arithmetic Circuits (\texttt{Depth3Recon})}
+\label{sec:depth3recon}
+
+The \texttt{Depth3Recon} cluster ($8{,}853$ lines, $567$ owned declarations, $1/4$ modules without direct Mathlib imports) formalizes algebraic uniqueness and reconstruction theorems for $\Sigma\Pi\Sigma$ circuits from Shpilka~\cite{Shpilka2007_interpolation,Shpilka2009_interpolation}, Karnin and Shpilka~\cite{Karnin2009_reconstruction}, and Sinha~\cite{Sinha2016_reconstruction}, linked to locally decodable codes~\cite{Dvir2007_locally}, rank bounds~\cite{Dvir2014_improved,Saxena2011_almost}, and Saxena--Seshadhri black-box identity testing~\cite{Saxena2012_blackbox}.
+
+\begin{theorem}[Uniqueness, Subspace Gluing, and Brill's Equations for Depth-3 Reconstruction]
+\label{thm:depth3recon}
+Across the four \texttt{Depth3Recon} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Two-gate $\Sigma\Pi\Sigma(2)$ reconstruction.} Multilinear factor-isolation and unique lifting for rank $> 3$ yield $\Sigma\Pi\Sigma(2)$ uniqueness (\id{shpilka09_lemma9_multilinear_no_extra_linear_factor}, L196; \id{shpilka09_lemma12_multilinear_unique_lift_gt3}, L711; \id{shpilka09_cor7_sps2_uniqueness}, L1449 in \texttt{Shpilka09Depth3TwoGateReconstructCore}). Shpilka's Algorithm~5 reconstructs all linear forms up to projective permutation and nonzero scalar from coordinate zero-projections once $s > 6(\lfloor\log_2 m\rfloor + 1)$, and lifts uniquely from high-rank subspaces (\id{shpilka09_thm29_alg5_full_reconstruct}, L2423; \id{shpilka09_thm31_high_rank_lifting_unique}, L3075), complemented by tightness witnesses for non-multilinear factors, $n = 2d$, and low rank (\id{shpilka09_footnote6_nonmultilinear_linear_factor}, L3317; \id{shpilka09_lemma11_n_eq_2d_tight}, L3337; \id{shpilka09_low_rank_nonuniqueness_witness}, L3400).
+  \item \emph{Generalized $\Sigma\Pi\Sigma(k)$ clusters.} Over generalized product gates \id{GenProdGate} (L88 in \texttt{KarninShpilka09BoundedDepth3ReconstructCore}), rank bounds for identically zero circuits yield canonical cluster partitions, $\kappa$-distant gate uniqueness, subspace uniqueness, codimension-1 gluing, and support-expansion bounds (\id{ks09_thm2_3_gen_zero_rank_bound}, L597; \id{ks09_thm3_2_canonical_partition_exists}, L1147; \id{ks09_thm3_6_kappa_distant_unique}, L1497; \id{ks09_cor3_7_subspace_uniqueness}, L1936; \id{ks09_thm4_18_codim1_gluing_unique}, L2289; \id{ks09_gen_expansion_bound}, L2372; concrete witness \id{ks09_expansion_witness_3_7_4}, L2405).
+  \item \emph{Real $\Sigma\Pi\Sigma(k)$ via Brill's equations.} Over characteristic-zero / real fields, rank-threshold uniqueness, necessity of Brill's equations in all degrees and exactness in degree~$2$, elementary-flat decomposition, and exact project-reconstruct-lift gluing are proved (\id{sinha16_thm1_8_uniqueness_of_rank_bound}, L284; \id{sinha16_thmA_1_brill_necessity_all_deg}, L672; \id{sinha16_thmA_1_brill_deg2_iff}, L752; \id{sinha16_corB_5_elementary_flats}, L1613; \id{sinha16_claimC_4_reconstructor_exact}, L2152; \id{sinha16_sec4_project_reconstruct_lift}, L2274 in \texttt{Sinha16RealDepth3BrillReconstructTheorem}), and verified end-to-end via the imported Saxena--Seshadhri black-box identity test (\id{ss12_blackbox_verifies_depth3_reconstruction}, L165; \id{depth3_reconstruction_three_paper_synthesis}, L221 in \texttt{BlackboxDepth3CircuitReconstructionAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The theorems formalize exact algebraic uniqueness, coordinate/subspace lifting, and reconstruction invariants over \id{MvPolynomial}; randomized oracle query budgets and numerical bit-complexity of real root isolation in Sinha's algorithm are not modeled at the Turing-machine level. Three closing barrier declarations in \id{BlackboxDepth3CircuitReconstructionAtlas} are excluded (\Cref{sec:hygiene}).
+
+\subsection{Geometric Complexity Theory and Occurrence Obstructions (\texttt{GCTBIP19})}
+\label{sec:gct}
+
+The \texttt{GCTBIP19} cluster ($5{,}751$ lines, $1{,}130$ owned declarations across $5$ modules, $4/5$ without direct Mathlib imports) formalizes three milestones in geometric complexity theory~\cite{Mulmuley2001_geometric,Mulmuley2008_geometric,Garg2020_search}: B\"urgisser and Ikenmeyer's fundamental-invariant border-rank method~\cite{Burgisser2013_explicit} (combining hypergraph chromatic-index decompositions~\cite{Alon1997_degree}), Ikenmeyer and Panova's refutation of rectangular Kronecker occurrence obstructions~\cite{Ikenmeyer2017_rectangular} (building on~\cite{Bessenrodt2004_durfee,Christandl2007_nonzero}), and B\"urgisser, Ikenmeyer, and Panova's refutation of determinant-vs.-permanent occurrence obstructions in coordinate rings of orbit closures~\cite{Burgisser2019_no} (building on~\cite{Kadish2014_padded,Raymond2018_symmetric}).
+
+\begin{theorem}[Fundamental Invariants, Hook-Design Parity Erratum, and No Occurrence Obstructions]
+\label{thm:gct}
+Across the five \texttt{GCTBIP19} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Hook designs and the $m \equiv 3 \pmod 4$ erratum.} Fundamental invariants expand in the set-partition evaluation basis and certify border-rank lower bounds whenever a hook-design obstruction polynomial evaluates nonzeroly (\id{evalDesign_eq_sum_evalBasis}, L727; \id{hookDesign_borderRank_lb_of_eval_ne_zero}, L1152 in \texttt{BurgisserIkenmeyerFundInvCore}). Concrete hook runs verify $|H_1| = 4$ and $|H_2| = 56$ with nonzero evaluations on $2 \times 2$ and $3 \times 3$ matrix multiplication (\id{runHookList_H1_eq_four}, L745; \id{runHookList_H2_eq_56}, L747; \id{eval_obstructionPoly_H1_matMul2}, L775; \id{eval_obstructionPoly_H2_matMul3}, L785 in \texttt{BurgisserIkenmeyerHookWitnesses}). When $m \equiv 3 \pmod 4$, the hook exponent $\kappa$ is even (\id{even_hookKappa_of_mod_four_eq_three}, L2611), forcing B\"urgisser and Ikenmeyer's transpose-skew hook-design polynomial to vanish identically on $\langle m, m, m\rangle$ (including $H_4$ on $\langle 3,3,3\rangle$), whereas Landsberg--Ottaviani Koszul flattenings yield odd-$m$ border-rank bounds (\id{eval_obstructionPoly_hookDesign_matMul_eq_zero_of_mod_four_eq_three}, L2812; \id{eval_obstructionPoly_H4_matMul3_eq_zero}, L2829; \id{odd_matmul_border_rank_lb_bridge}, L2837).
+  \item \emph{Rectangular Kronecker positivity.} Strict unimodality of $q$-binomial box partition differences \id{pBox_strict_pos_diff} (L744 in \texttt{IkenmeyerPanovaRectKroneckerCore}) and strict padding monotonicity (\id{ip17_padding_strict}, L1211) are proved unconditionally. Relative to \id{RectKroneckerContext} (L944, isolating Bessenrodt--Behns square positivity and four classical $S_n$ Kronecker semigroup/two-row identities), every partition $\lambda \vdash d n$ of length $\le m$ with $n > 3 m^4$ has strictly positive rectangular Kronecker coefficient $g(\lambda, d\times n, d\times n) > 0$, ruling out rectangular Kronecker occurrence obstructions (\id{ip17_block_aligned_rect_positivity}, L1314; \id{ip17_twoRow_rect_positivity}, L1405; \id{ip17_no_rect_kronecker_obstruction}, L1433).
+  \item \emph{Orbit-closure occurrence barrier vs.\ multiplicities.} Non-strict padding and highest-weight-vector partition semigroup closure over integral domains hold unconditionally (\id{bip19_padding_nonstrict}, L75; \id{hwv_partition_semigroup_over_domain}, L240 in \texttt{BIP19NoOccurrenceObstructionsTheorem}). Relative to \id{BIP19OrbitClosureContext} (L293; nonvacuously inhabited by \id{concreteBIP19OrbitClosureContext}, L308), for $m \ge 3$, $n \ge m^{25}$, and $d \ge n$, every $\mathrm{GL}_{n^2}$-irrep occurring in the padded permanent's coordinate ring occurs in $\mathbb{C}[\overline{\mathrm{GL}_{n^2} \cdot \det_n}]_d$, refuting the GCT occurrence-obstruction conjecture for all polynomial exponents $c \ge 25$ while preserving strict multiplicity separations (\id{bip19_main_theorem_1_4}, L325; \id{bip19_refutes_occurrence_obstruction_conjecture}, L359; \id{bip19_and_ip17_unified_padding_hierarchy}, L370; \id{multObstruction_without_occObstruction_witness}, L395; synthesized in \id{gct_three_paper_barrier_core}, L81; \id{algebraic_gct_nullcone_and_specht_synthesis}, L130 in \texttt{GCTOccurrenceBarrierAndVPVNPAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The occurrence-obstruction theorems \id{ip17_*} and \id{bip19_*} take \id{RectKroneckerContext} (L944) and \id{BIP19OrbitClosureContext} (L293), respectively; the deep algebraic-geometry inclusions of Kadish--Landsberg ($\mathcal{P}S_n \subseteq \Omega_n$) and Schubert-variety plethysm positivity are specification fields of \id{BIP19OrbitClosureContext} (whose witness \id{concreteBIP19OrbitClosureContext} sets \id{permMult}~$:= 0$), not derived from Mathlib representation theory. All \id{BurgisserIkenmeyer*} hook witnesses, the $m \equiv 3 \pmod 4$ vanishing erratum, \id{pBox_strict_pos_diff}, and \id{hwv_partition_semigroup_over_domain} are unconditional. Two closing barrier declarations in \id{GCTOccurrenceBarrierAndVPVNPAtlas} are excluded (\Cref{sec:hygiene}).
+
+\subsection{Algebraic Natural Proofs vs.\ \texorpdfstring{$\VNP$}{VNP}-Hardness (\texttt{CKRST20AlgNat})}
+\label{sec:ckrst20}
+
+The \texttt{CKRST20AlgNat} cluster ($5{,}405$ lines, $486$ owned declarations, $1/4$ modules without direct Mathlib imports) formalizes the dichotomy in algebraic natural proofs~\cite{Forbes2018_succinct,Grochow2018_circuit} established by Chatterjee, Kumar, Ramya, Saptharishi, and Tengse~\cite{Chatterjee2020_existence} and Kumar, Ramya, Saptharishi, and Tengse~\cite{Kumar2022_if}: small algebraic equations exist unconditionally over finite fields and against bounded-coefficient subspaces over $\Q$, whereas over characteristic zero any $\VP$-computable equation against $\VNP$ would contradict permanent hardness via Kabanets--Impagliazzo algebraic reconstruction~\cite{Kabanets2004_derandomizing,Heintz1980_testing}.
+
+\begin{theorem}[Unconditional Finite-Field and Bounded-Coefficient Equations vs.\ Conditional $\VNP$ Barrier]
+\label{thm:ckrst20}
+Across the four \texttt{CKRST20AlgNat} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Finite-field algebraic natural proofs.} Over any finite field $F$ and degree-$r$ extension $K/F$ with $t r < \binom{n+d}{d}$, interpolation over a hitting set constructs a nontrivial polynomial equation $P$ (explicitly ruling out field-vanishing $z_0^{|F|} - z_0$ via largeness \id{ckrstFFEqPoly_largeness_card}, L1138 in \texttt{CKRST20FiniteFieldHittingSetEquationCore}) computable by polynomial-size arithmetic circuits that vanishes on all degree-$d$, size-$s$ circuits ($\VP_F$) or exponential sums ($\VNP_F$) (\id{ckrst20_thm4_1_finite_field_equation}, L1206; \id{ckrst20_thm1_7_vp_finite_field_equations}, L1253; \id{ckrst20_thm1_9_vnp_finite_field_equations}, L1279; Galois-field basis existence \id{exists_galoisField_basis}, L1302; concrete $\Z/5\Z$ witness \id{ckrst20_zmod5_witness}, L1312).
+  \item \emph{Bounded-coefficient $\Q$ equations via CRT.} Using least-common-multiple prime bounds (\id{centralBinom_dvd_lcm_Icc}, L92 in \texttt{CKRST20BoundedCoeffCRTEquationCore}) and Siegel's pigeonhole lemma over integer box hitting sets \id{HeintzSchnorrBoxHittingSet} (L1098), Chinese-remainder Lagrange interpolation builds explicit polynomial-size $\Q$-equations vanishing on $\VP_\Q$ and $\VNP_\Q$ while staying nonzero on the $\{-1, 0, 1\}$-coefficient subclass \id{UnitCoeffSubclass} (L253) (\id{ckrst20_thm4_3_bounded_coeff_equation}, L1060; \id{ckrst20_thm1_6_vp_rat_bounded_coeff_equations}, L1209; \id{ckrst20_thm1_8_vnp_rat_bounded_coeff_equations}, L1245; degree-2 witness \id{ckrst20_rat_deg2_witness}, L1280).
+  \item \emph{Characteristic-$0$ $\VNP$-succinct KI generator and barrier.} An injective Reed--Solomon monomial combinatorial design (\id{rsMonomialBits_injective}, L1064; \id{rsMonomialDesign_isNWDesign}, L1085 in \texttt{KRST22RSDesignVNPSuccinctKIGenerator}) embeds the Nisan--Wigderson evaluation of padded permanent \id{permPadded} as the coefficient vector of a $\VNP$-definable polynomial family (\id{coeffVec_vnpSuccinctKITruncPoly_eq_algNWPoint}, L1096; \id{vnpSuccinctKITruncPoly_has_vnp_witness}, L1280; algebraic PRG \id{vnpSuccinctKIAlgebraicPRG}, L232 in \texttt{AlgebraicNaturalProofExistenceVsVNPHardnessTheorem}). Any nonzero circuit equation of size $s_C$ and degree $D_C$ vanishing on this $\VNP$ family reconstructs an arithmetic circuit for $\mathrm{Perm}_m$ of size $\le \id{algNWReconSizeBound}$ (\id{krst22_thm5_8_vnp_equation_circuit_lb}, L160; \id{krst22_thm5_8_arithDAG_vnp_equation_lb}, L202); conditioned on $\mathrm{Perm}_m$ exceeding that bound, no $\VP$-natural proof against $\VNP$ exists in characteristic~$0$ (\id{krst22_thm1_10_vnp_succinct_hs_and_no_vp_natural_proofs}, L299; unified dichotomy in \id{ckrst20_krst22_existence_vs_vnp_barrier_dichotomy}, L341).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The finite-field and $\Q$ bounded-coefficient constructions are unconditional; the characteristic-$0$ barrier in \id{krst22_thm1_10_vnp_succinct_hs_and_no_vp_natural_proofs} is explicitly conditional on $\mathrm{Perm}_m$ circuit hardness exceeding \id{algNWReconSizeBound}, imported from \id{AlgebraicNaturalProofsCore}. Two closing barrier declarations in \id{AlgebraicNaturalProofExistenceVsVNPHardnessTheorem} are excluded (\Cref{sec:hygiene}).
+
+
+\section{Constant-Depth Quantum Circuits, Noise-Robust Approximate Degree, Spectral Sensitivity, and 1QFA (Track 3)}
+\label{sec:track3}
+
+Track~3 comprises four clusters ($17$ modules, $34{,}359$ lines, $3{,}660$ owned declarations, $87.33$~MiB of \texttt{.olean} files, $4/17$ modules without direct Mathlib imports) spanning constant-depth quantum circuits with unbounded-fan-in CZ/parity gates, noise-robust polynomial approximation on the Boolean hypercube, spectral sensitivity and query-complexity separations, and one-way quantum finite automata.
+
+\subsection{Constant-Depth Quantum Circuits and Ancilla Bounds (\texttt{QAC0Ancilla})}
+\label{sec:qac0}
+
+The \texttt{QAC0Ancilla} cluster ($10{,}523$ lines, $1{,}167$ owned declarations, $15$ exported \texttt{noncomputable} declarations, $1/4$ modules without direct Mathlib imports) formalizes constant-depth $\QACz$ circuits generated by arbitrary single-qubit unitaries and unbounded-fan-in multi-qubit $\mathrm{CZ}$ gates. It unifies the clean-ancilla and depth lower bounds of Fang, Fenner, Green, Homer, and Zhang~\cite{Fang2006_quantum}, Rosenthal's nekomata-to-parity reductions, exponential-ancilla upper bounds, and depth-2 dichotomy~\cite{Rosenthal2021_bounds,Rosenthal2024_efficient} (with read-$r$ concentration from Gavinsky, Lovett, Saks, and Srinivasan~\cite{Gavinsky2015_tail}), the Pauli-spectrum ancilla lower bounds of Nadimpalli, Parham, Vasconcelos, and Yuen~\cite{Nadimpalli2024_pauli} and Anshu, Dong, Ou, and Yao~\cite{Anshu2025_computational} (alongside quantum-code context from~\cite{Anshu2023_nlts}), and Slote's ancilla-free lightcone and no-signaling bounds~\cite{Slote2024_parity}.
+
+\begin{theorem}[Depth, Gate, Pauli-Degree, and Ancilla Bounds for $\QACz$ Parity and Nekomata Synthesis]
+\label{thm:qac0}
+Across the four \texttt{QAC0Ancilla} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Tensor normal form and nekomata equivalence.} Every $\QACz$ circuit \id{QACCircuit} (L805 in \texttt{QAC0CircuitParityAndNekomataCore}) admits an $R$-tensor layer factorization (\id{qac_r_tensor_normal_form}, L961). Explicit constant-depth circuits synthesize nekomata states from clean parity gates (\id{nekomataParityCircuit_spec}, L2630), and conversely nekomata synthesis compiles into clean parity with matching fidelity and exactness (\id{rosenthal21_thm31_nekomata_to_clean_parity}, L2951; \id{rosenthal21_thm31_exact}, L3220).
+  \item \emph{Clean-ancilla lower bounds, depth-2 dichotomy, and exponential upper bounds.} Exact clean computation of $n$-bit parity or fanout in depth~$d$ satisfies the Fang--Fenner--Green--Homer--Zhang clean depth-ancilla trade-off and robust depth bound (\id{ffghz06_clean_depth_ancilla_lb}, L557 in \texttt{QAC0RosenthalDepthAndGateBoundsTheorem}; \id{ffghz06_robust_depth_lb}, L676). Rosenthal's fidelity ceiling implies an arbitrary-depth $\Omega(\sqrt{n})$ multi-qubit gate bound at small error and a sharp depth-2 dichotomy for clean parity (\id{rosenthal21_thm15_fidelity_ceiling}, L1481; \id{rosenthal21_cor16_arbitrary_depth_sqrt_lb}, L1519; \id{rosenthal21_thm17_depth2_dichotomy}, L2105). In the opposite direction, constant-depth $\QACz$ circuits with exponential ancillae approximate parity, satisfy read-$r$ concentration, and admit a mostly-classical depth-7 construction (\id{rosenthal21_thm11_cor12_approx_parity_ub}, L2718; \id{glss15_thm48_read_r_concentration}, L3104; \id{rosenthal21_thm14_mostly_classical_ub}, L3245).
+  \item \emph{Pauli truncation, $\widetilde{\Omega}(n^{1 + 3^{-d}})$ ancillae, and ancilla-free lightcones.} Truncating high-arity $\mathrm{CZ}$ gates in the Pauli basis (\id{adoy25_cor33_cz_approx}, L1599 in \texttt{ADOYPauliDegreeAndAncillaLowerBoundCore}) yields worst-case ancilla lower bounds, average-case Fourier-tail concentration, and classical-postprocessing limits (\id{adoy25_thm43_cor44_worst_case_ancilla_lb}, L2060; \id{adoy25_thm46_avg_case_fourier_tail}, L2103; \id{adoy25_thm410_classical_postprocessing}, L2224), bootstrapping to superlinear $\widetilde{\Omega}(n^{1 + 3^{-d}})$ ancilla lower bounds for depth-$d$ parity with explicit ancilla budget $V.\mathrm{ancillae} \le 3 K m^{2^K}$ and matching nekomata Pauli-degree bounds (\id{adoy25_thm52_cor53_parity_bootstrap}, L2374; \id{adoy25_cor62_thm64_nekomata_pauli_deg_lb}, L2515). Without ancillae, lightcone restrictions force exponentially small parity correlation, block-indistinguishability approximate-degree bounds, and no-signaling decision-tree depth bounds (\id{slote24_thm4_ancilla_free_lightcone_parity_corr}, L2679; \id{slote24_thm10_cor11_indist_blocks_approx_deg}, L2799; \id{slote24_thm13_nosignaling_dt_depth}, L2915; collected in \id{qac0_ffghz06_and_rosenthal21_core_atlas}, L149; \id{qac0_adoy25_and_slote24_pauli_ancilla_atlas}, L227; \id{qac0_cross_quantum_circuit_and_proof_atlas}, L297 in \texttt{QAC0ParityAncillaLowerBoundAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} In \id{adoy25_thm52_cor53_parity_bootstrap} (L2374), the formalized ancilla recursion carries constant factor~$3$ ($V.\mathrm{ancillae} \le 3 K m^{2^K}$) from the concrete block decomposition. Independent Lean~4 formalizations of the Pad\'e--Fenner--Grier--Thierauf depth-2 clean-ancilla parity impossibility exist in \texttt{cslib-frontier} (\Cref{sec:related}). Two closing barrier declarations in \id{QAC0ParityAncillaLowerBoundAtlas} are excluded (\Cref{sec:hygiene}).
+
+\subsection{Noise-Robust Polynomials and Approximate-Degree Composition (\texttt{Sherstov13Robust})}
+\label{sec:sherstov13}
+
+The \texttt{Sherstov13Robust} cluster ($5{,}330$ lines, $525$ owned declarations, $25$ exported \texttt{noncomputable} declarations, $1/4$ modules without direct Mathlib imports) formalizes Sherstov's construction of multivariate real polynomials that remain accurate when their Boolean inputs are perturbed by bounded real noise~\cite{Sherstov2012_making,Sherstov2013_making}, resolving the Buhrman--Newman--R\"ohrig--de~Wolf robustness problem~\cite{Buhrman2007_robust} and proving direct multiplicative upper bounds for the approximate degree of block-composed Boolean functions (complementing dual lower bounds from~\cite{Sherstov2011_pattern,Bun2013_dual,Bun2015_dual}).
+
+\begin{theorem}[Noise-Robust Polynomials and Multiplicative Approximate-Degree Composition]
+\label{thm:sherstov13}
+Across the four \texttt{Sherstov13Robust} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Noise-robust parity via Maclaurin truncation.} Truncating the Maclaurin expansion at half-integer shifts produces an explicit polynomial matching parity on $\{0,1\}^n$ up to exponentially small error across the noisy hypercube $[-1/3, 1/3]$-neighborhood (\id{robustParityTruncPoly_eval}, L743 in \texttt{RobustParityMaclaurinCore}; \id{robustParityTruncPoly_error_le}, L811; \id{theorem_3_2_robust_parity_poly}, L964; \id{robustParityPoly_one_third_cube_exp_error}, L1018).
+  \item \emph{Markov-type homogeneous decomposition.} For any polynomial bounded on $\{0,1\}^n$, $\ell_1$-coefficient and multilinear-extension bounds on $[-1,1]^n$ (\id{lemma_4_1_poly_l1_bound}, L644 in \texttt{MarkovBoundedPolyHomogeneousCore}; \id{mlExt_cube_max_bound}, L955) decompose the polynomial into homogeneous parts \id{homogPart} (L973; \id{sum_homogPart_eq}, L1029) whose suprema obey Chebyshev-Markov growth (\id{theorem_4_2_homogPart_bound}, L1058).
+  \item \emph{Coordinated error cancellation and composition.} Combining Chebyshev outer filters with Fej\'er kernels \id{fejerStepCore} (L1599 in \texttt{CoordinatedErrorCancellationCore}) cancels Boolean and real noise across homogeneous layers (\id{theorem_5_1_boolean_error_cancellation}, L665; \id{theorem_5_2_real_error_cancellation}, L1115; \id{theorem_6_1_boolean_cancellation}, L1407), converting any bounded degree-$d$ polynomial on $\{0,1\}^n$ into an $O(d + \log(1/\delta))$-degree noise-robust polynomial (\id{theorem_6_2_robust_bounded_poly}, L2371; \id{theorem_1_1_robust_bounded_poly_one_third}, L2432). Iterated cubic amplification (\id{cubicAmpPoly_iter2_bound}, L2466) yields $\widetilde{\deg}_{1/3}(f \circ g) \le 102000\,\widetilde{\deg}_{1/3}(f)\,\widetilde{\deg}_{1/3}(g)$ over $\R$ and $\Q$ and general-$\varepsilon$ composition (\id{approxDeg_compBlock_one_third_le}, L2585; \id{approxDeg_compBlock_general_le}, L2711; \id{approxDeg_rat_compBlock_one_third_le}, L191 and concrete $n=1$ witness \id{robust_parity_concrete_n1}, L204 in \texttt{RobustApproxDegreeCompositionAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The explicit constant $102000$ in \id{approxDeg_compBlock_one_third_le} reflects the unoptimized two-round cubic-amplification and Fej\'er degree schedule. \id{RobustParityMaclaurinCore} depends only on Mathlib, while the second and third modules import dual approximate-degree definitions from \id{BunThalerDualCompositionCore}. Four declarations in \id{RobustApproxDegreeCompositionAtlas} (two flag-free \texttt{type\_of\%} wrappers and two flagged wrappers) are excluded (\Cref{sec:hygiene}).
+
+\subsection{Spectral Sensitivity, Quartic Query Bounds, and Read-Once Formulas (\texttt{ABKRT21ApproxDeg})}
+\label{sec:abkrt21}
+
+The \texttt{ABKRT21ApproxDeg} cluster ($7{,}157$ lines, $605$ owned declarations, $20$ exported \texttt{noncomputable} declarations, $1/4$ modules without direct Mathlib imports) formalizes the spectral-sensitivity and approximate-degree theorems of Aaronson, Ben-David, Kothari, Rao, and Tal~\cite{Aaronson2021_degree}, linking Huang's sensitivity theorem~\cite{Huang2019_induced}, Koutsoupias and adversary formulations~\cite{Koutsoupias1993_improvements,Laplante2006_quantum,Spalek2006_all}, Hadamard-Schur $\gamma_2$ factorization norms~\cite{Ando1987_singular,Walter1986_norm,Linial2007_complexity,Lee2008_direct}, quantum polynomial-method bounds~\cite{Beals2001_quantum,Barnum2004_lower,Reichardt2011_reflections}, and composition measures~\cite{Tal2013_properties,Kulkarni2016_fractional}.
+
+\begin{theorem}[Spectral Sensitivity Equivalence, $\lambda(f) \le 3\,\widetilde{\deg}_{1/3}(f)$, $D(f) \le 720\,Q_2(f)^4$, and Read-Once $\Theta(\sqrt{n})$]
+\label{thm:abkrt21}
+Across the four \texttt{ABKRT21ApproxDeg} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Nine-way spectral/adversary equivalence and composition.} The spectral radius \id{spectralSens} (L771 in \texttt{SpectralSensitivityAdv1EquivCore}) of the Boolean sensitivity graph equals the Koutsoupias bound, the nonnegative and signed $1$-adversary bounds, and $\mathrm{SWA}_1$, giving all nine equivalent characterizations of Theorem~28, exact multiplicative composition $\mathrm{Adv}_1(f \circ g) = \mathrm{Adv}_1(f)\,\mathrm{Adv}_1(g)$, and $\lambda(f) \le \sqrt{s_0(f)\,s_1(f)}$ (\id{koutsoupias_eq_spectralSens}, L1009; \id{adv1_and_adv1PM_eq_spectralSens}, L1255; \id{swa1_eq_spectralSens}, L1335; \id{abkrt21_thm28_spectral_adv1_equiv}, L2252; \id{abkrt21_thm29_adv1_composition}, L2747; \id{abkrt21_lem32_spectralSens_le_sqrt_s0_s1}, L2802).
+  \item \emph{Hadamard-Schur $\gamma_2$ bound on approximate degree.} Bounding $\lambda(f)$ by the bivariate $\gamma_2$ norm $B_q$ and factoring the Toeplitz polynomial-evaluation kernel (\id{abkrt21_lem19_spectralSens_le_Bq}, L682 in \texttt{HadamardSchurGamma2ApproxDegCore}; \id{abkrt21_lem24_toeplitz_ST_factorization}, L1139) proves $\lambda(f) \le (\tfrac{1}{1 - 2\varepsilon})\,\widetilde{\deg}_\varepsilon(f)$, giving $\lambda(f) \le 3\,\widetilde{\deg}_{1/3}(f)$ at $\varepsilon = 1/3$ and $\lambda(f) \le \deg(f)$ at $\varepsilon = 0$ (\id{abkrt21_thm18_optimal_lambda_le_approxDeg}, L1377; \id{abkrt21_thm18_one_third}, L1386; \id{abkrt21_thm10_lambda_le_deg}, L1426).
+  \item \emph{Quartic query relation and read-once formulas.} Combining Huang's inequality $\deg(f) \le \lambda(f)^2$ (\id{huang_exactDeg_le_spectralSens_sq}, L723 in \texttt{ABKRT21ApproxDegQuarticAndReadOnceCore}) with item~2 yields $\deg(f) \le 9\,\widetilde{\deg}_{1/3}(f)^2$, the $S_{13}^r$ tensor-power example, $D(f) \le 45\,\widetilde{\deg}_{1/3}(f)^4$, and $D(f) \le 720\,Q_2(f)^4$ (\id{abkrt21_thm17_s13r_tensor}, L1418; \id{abkrt21_thm4_deg_le_9_approxDeg_sq}, L1535; \id{abkrt21_quartic_det_vs_bunThaler}, L1617; \id{abkrt21_quartic_det_vs_q2}, L1651). Every non-degenerate read-once formula on $n$ variables has exact degree~$n$ and approximate degree $\widetilde{\deg}_{1/3}(f) \ge \sqrt{n}/3$ (matching Reichardt's upper bound up to constants, whereas non-read-once formulas admit degree cancellation), alongside exact-degree block composition and $\deg(f) \le s_0(f)\,s_1(f)$ (\id{abkrt21_lem27_ro_deg_eq_n}, L1835; \id{abkrt21_thm6_ro_approxDeg_lower}, L1854; \id{nonReadOnce_cancellation_counterexample}, L1966; \id{tal13_exactDeg_compBlock}, L1982; \id{abkrt21_prop33_deg_le_s0_s1}, L2321; \id{abkrt21_deg_le_s0_s1}, L2370; collected in \id{abkrt21_thm6_readOnce_reichardt_theta_sqrt}, L283; \id{abkrt21_quartic_lifted_cc_bridge}, L330; \id{abkrt21_composed_measures_bridge}, L339 in \texttt{ABKRT21ResidualAndCompositionAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The quantum query bound \id{abkrt21_quartic_det_vs_q2} imports Beals--Buhrman--Cleve--Mosca--de~Wolf degree/block-sensitivity relations from \id{BBCMWBlockSensitivityDegreeCore} and \id{BBCMWQuantumVsDetQueryTheorem}. Independent Lean~4 proofs of $D(f) \le O(Q(f)^4)$ with constant $20736$ exist in \texttt{cslib-frontier}, \texttt{quantum-atlas-ai/qatlib}, and \texttt{wcook04/quartic-query-lean} (\Cref{sec:related}). Four declarations in \id{ABKRT21ResidualAndCompositionAtlas} are excluded (\Cref{sec:hygiene}).
+
+\subsection{One-Way Quantum Finite Automata (\texttt{OneWayQFA})}
+\label{sec:onewayqfa}
+
+The \texttt{OneWayQFA} cluster ($11{,}349$ lines, $1{,}363$ owned declarations across $5$ modules, $25$ exported \texttt{noncomputable} declarations, $1/5$ modules without direct Mathlib imports) formalizes the three standard models of one-way quantum finite automata~\cite{Ambainis2021_automata}: Moore and Crutchfield's measure-once model ($\mathrm{MO\text{-}1QFA}$)~\cite{Moore2000_quantum}, Kondacs and Watrous's measure-many model ($\mathrm{MM\text{-}1QFA}$)~\cite{Kondacs1997_power}, and CPTP mixed-state channels ($\mathrm{Mixed\text{-}1QFA}$), together with Ambainis and Freivalds's $\mathrm{MOD}_p$ succinctness theorem~\cite{Ambainis1998_way} (against Rabin's isolated-cut-point probabilistic automata~\cite{Rabin1963_probabilistic}) and Brodsky and Pippenger's structural characterizations~\cite{Brodsky2002_characterizations}.
+
+\begin{theorem}[Strict 1QFA Hierarchy, $\mathrm{MOD}_p$ Exponential Succinctness, and Piecewise-Testable Inclusion]
+\label{thm:onewayqfa}
+Across the five \texttt{OneWayQFA} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Unified semantics and strict inclusion hierarchy.} For every automaton \id{OneWayQFA} (L1057 in \texttt{OneWayQuantumAutomataCore}), \id{acceptance_probability} (L1263) bundles its $[0,1]$-valued word-acceptance function and bounded-error recognition characterization. Finite-word witnesses $\{0\} \in \mathrm{MM\text{-}1QFA} \setminus \mathrm{MO\text{-}1QFA}$ and $\Sigma^* 1 \in \mathrm{Mixed\text{-}1QFA} \setminus \mathrm{MM\text{-}1QFA}$ establish the strict bounded-error hierarchy $\mathcal{L}(\mathrm{MO\text{-}1QFA}) \subsetneq \mathcal{L}(\mathrm{MM\text{-}1QFA}) \subsetneq \mathcal{L}(\mathrm{Mixed\text{-}1QFA}) = \REG$ (\id{singletonFalse_in_mm1qfa}, L2946; \id{singletonFalse_not_in_mo1qfa}, L3003; \id{endsWithTrue_in_mixed1qfa}, L3010; \id{endsWithTrue_not_in_mm1qfa}, L3029; \id{oneway_qfa_strict_hierarchy}, L3488; \id{mm1qfa_strict_subset_mixed1qfa}, L119 in \texttt{MM1QFAClosureAndForbiddenTheorem}).
+  \item \emph{Group languages and exponential succinctness.} For primes $p$, rotary phase-averaging constructs an $O(\log p)$-state $\mathrm{MO\text{-}1QFA}$ recognizing $L_p = \{a^m : p \mid m\}$ with bounded error, whereas coset Dobrushin $\ell_1$-contraction and Rabin's isolated-cut-point bound force every isolated-cut-point probabilistic finite automaton (and every DFA) for $L_p$ to use $\ge p$ states (\id{mo1qfa_modLang_succinct}, L1141 in \texttt{MO1QFAGroupAndSuccinctnessCore}; \id{coset_dobrushin_l1_contraction}, L1693; \id{pfa_modLang_isolated_card_ge}, L1805; \id{mo1qfa_exponential_succinctness_separation}, L2418).
+  \item \emph{Forbidden configurations and piecewise-testable languages.} Minimal DFAs of $\mathrm{MM\text{-}1QFA}$-recognizable languages necessarily satisfy Brodsky and Pippenger's partial-order condition, which is preserved by DFA minimization and product intersection; conditionally on the converse sufficiency hypothesis \id{h_suff}, $\mathrm{MM\text{-}1QFA}$ is closed under intersection (\id{po_cond_necessary}, L2649 in \texttt{MM1QFAClosureAndForbiddenTheorem}; \id{po_min}, L2738; \id{inter_po}, L2831; \id{po_int}, L2862). Unconditionally, every piecewise-testable language \id{PiecewiseTestable} (L68 in \texttt{MM1QFAPiecewiseTestableTheorem}) admits positive subword halting amplitudes and bounded-error $\mathrm{MM\text{-}1QFA}$ recognition (\id{partial_subword_posAmp}, L1137; \id{piecewise_testable_in_mm1qfa}, L2091; collected in \id{oneway_qfa_hierarchy_and_thresholds}, L100; \id{oneway_qfa_succinctness_vs_rabin63_and_groups}, L132; \id{oneway_qfa_mm_closure_and_piecewise_testable}, L189; \id{oneway_qfa_grand_unification}, L320 in \texttt{OneWayQuantumFiniteAutomataAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} In \id{po_int} (L2862), sufficiency of the partial-order DFA condition for $\mathrm{MM\text{-}1QFA}$ recognition is an explicit hypothesis \id{h_suff}; unconditional $\mathrm{MM\text{-}1QFA}$ recognition is proved for the piecewise-testable subvariety in \id{piecewise_testable_in_mm1qfa}. The definition \id{acceptance_probability} mirrors an external \texttt{atlas-lean} specification over local \id{PNP} types (\Cref{sec:wanted}). Rabin's isolated-cut-point foundation is imported from \id{Rabin63ProbAutomataCore} and \id{Rabin63IsolatedCutPointCore}. Two closing barrier declarations in \id{OneWayQuantumFiniteAutomataAtlas} are excluded (\Cref{sec:hygiene}).
+
+
+\section{Constructive Separations, KT Meta-Complexity, Small-Success RL, and TFNP (Track 4)}
+\label{sec:track4}
+
+Track~4 comprises four clusters ($17$ modules, $33{,}308$ lines, $7{,}309$ owned declarations, $106.77$~MiB of \texttt{.olean} files, $7/17$ modules without direct Mathlib imports) covering polynomial-time refuters for conjectured complexity separations, parallel cryptography and $\mathrm{KT}$ meta-complexity, hitting-set generators for small-success randomized logspace, and the continuous/proof-theoretic structure of $\CLS = \PPAD \cap \PLS$.
+
+\subsection{Constant-Size List Refuters and Constructive Separations (\texttt{CJSW24Refuters})}
+\label{sec:cjsw24}
+
+The \texttt{CJSW24Refuters} cluster ($10{,}727$ lines, $2{,}366$ owned declarations, $5$ exported \texttt{noncomputable} declarations, $1/4$ modules without direct Mathlib imports) formalizes the refuter reductions of Chen, Jin, Santhanam, and Williams~\cite{Chen2024_constructive}, combining Sipser--G\'acs--Lautemann and interactive-proof inclusions~\cite{Sipser1983_complexity,Lautemann1983_bpp,Bellare1993_randomness,Goldreich2011_sample} with Valiant--Vazirani hashing~\cite{Valiant1986_np} over clocked oracle programs \id{OracleProg} (L351 in \texttt{ConstantSizeListRefuterCore}).
+
+\begin{theorem}[List-to-Single Refuter Elimination and Conditional Constructive Separations]
+\label{thm:cjsw24}
+Across the first three \texttt{CJSW24Refuters} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Constant-size list refuters and Algorithm~2.} Over \id{OracleProg}, infinitely-often constant-size list refuters collapse to single refuters in $\Poly$, and under pseudodeterminism in $\BPP$ and $\ZPP$---whereas without pseudodeterminism a constant-size $\BPP$ list refuter yields a weak single refuter and fails exactness (\id{cjsw24_lemma52_p}, L2542 in \texttt{ConstantSizeListRefuterCore}; \id{cjsw24_lemma52_bpp_pseudodet}, L2585; \id{cjsw24_lemma52_zpp_pseudodet}, L2608; \id{constSize_bpp_list_refuter_weak_single}, L2637; \id{lemma52_pseudodet_necessity_sharpness}, L2683). Chen et~al.'s prefix-search Algorithm~2 runs in polynomial time and produces direct $\Poly$ and pseudodeterministic $\BPP$/$\ZPP$ refuters (\id{alg2Run_refutes_direct}, L2876; \id{alg2_polyTimeFn}, L3282; \id{alg2_pseudodet_bpp}, L3316; \id{alg2_pseudodet_zpp}, L3382).
+  \item \emph{Quantifier-closed classes and the polynomial hierarchy.} For any paddable complete language $L$ of a quantifier-closed class $\mathcal{D}$ containing \id{classOfRefuter}~\id{rc} (L94 in \texttt{QuantifierClosedAndPHConstructiveSepCore}), $\mathcal{D} \not\subseteq \mathcal{C}$ implies a constructive separation against $\mathcal{C} \in \{\Poly, \ZPP, \BPP\}$; combining this with $\BPP \subseteq \Sigma_2\Poly$ covers $\Sigma_k\Poly$ ($k \ge 2$), $\PSPACE$, $\EXP$, $\NEXP$, and $\EXP^{\NP}$, as well as $\NP$ against $\Poly$, $\ZPP$, and (assuming $\id{InBPP} \subseteq \id{InNP}$) $\BPP$ (\id{cjsw24_thm53_quantifier_closed_constructive_sep}, L511; \id{inBPP_subset_inSigmaK2}, L2753; \id{cjsw24_cor54_constructive_sep}, L3100).
+  \item \emph{Downward self-reducible, counting, and parity classes.} Nine-candidate downward self-reduction refuters yield constructive separations for downward self-reducible complete problems and $\PH$, while $\BPP \subseteq \MA \subseteq \PP$ plus majority-sum self-reducibility covers $\PP$, and pairwise/linear Valiant--Vazirani isolation yields $\BPP$-constructive separations for $\ParityP$ under explicit $\NP \subseteq \ParityP$ or $\Sigma_2\Poly \subseteq \ParityP$ hypotheses (\id{dsrNineCand_hasRefuter}, L784 in \texttt{CountingAndParityConstructiveSepTheorem}; \id{cjsw24_thm55_dsr_constructive_sep}, L998; \id{cjsw24_cor56_ph_constructive_sep}, L1385; \id{inBPP_subset_inMA}, L1738; \id{inMA_subset_inPP}, L1788; \id{cjsw24_thm57_pp_constructive_sep}, L3031; \id{valiant_vazirani_isolation}, L3168; \id{cjsw24_thm58_parityP_constructive_sep}, L3444).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} Every theorem in items~2--3 is a conditional implication from $\mathcal{D} \not\subseteq \mathcal{C}$. Two subcases carry additional inclusion hypotheses instead of unconditional randomized reductions: $\NP \not\subseteq \BPP$ assumes $\id{InBPP} \subseteq \id{InNP}$, and \id{cjsw24_thm58_parityP_constructive_sep} takes $\id{InNP} \subseteq \id{InParityP}$ or $\id{InSigmaK}~2 \subseteq \id{InParityP}$ instead of formalizing the randomized Valiant--Vazirani search-to-decision wrapper inside $\BPP$. Alignment with \texttt{atlas-lean}'s \id{ConstructiveSeparationWanted.lean} is analyzed in \Cref{sec:wanted}. One \texttt{type\_of\%} wrapper at L3477 of \id{CountingAndParityConstructiveSepTheorem} and all seven declarations of \id{ConstructiveSeparationsAndRefuterBarriersAtlas} are excluded (\Cref{sec:hygiene}).
+
+\subsection{Parallel Cryptography, \texorpdfstring{$\mathrm{KT}$}{KT} Complexity, and Relativization (\texttt{RS21KTMeta})}
+\label{sec:rs21}
+
+The \texttt{RS21KTMeta} cluster ($5{,}576$ lines, $774$ owned declarations, $8$ exported \texttt{noncomputable} declarations, $1/4$ modules without direct Mathlib imports) formalizes Ren and Santhanam's characterization of parallel ($\NC^0$) cryptography via $\mathrm{KT}$ meta-complexity~\cite{Ren2021_hardness} (extending~\cite{Yao1982_theory,Allender2001_when,Applebaum2006_cryptography,Wee2006_finding,Allender2017_minimum,Liu2020_one}) and their relativization barriers for meta-complexity reductions~\cite{Ren2022_relativization} (extending~\cite{Baker1975_relativizations,Razborov1997_natural,Aaronson2009_algebrization}).
+
+\begin{theorem}[$\mathrm{PCMD}$ Bijection, $\mathrm{KT}$ Equivalence Contexts, and Relativized Meta-Complexity Oracles]
+\label{thm:rs21}
+Across the four \texttt{RS21KTMeta} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Randomized $\NC^0$ encoding and $\mathrm{KT}$ vs.\ Levin $\mathrm{Kt}$.} Parallel conditional-message distribution ($\mathrm{PCMD}$) maps are invertibly bijective over upper-triangular unitriangular matrices $\det(I + U) = 1$, realized by clocked parity branching programs \id{ClockedParityBP} (L1293 in \texttt{ParallelCryptoAndKTComplexityCore}; \id{pcmd_correct}, L976; \id{pcmd_uniform_preimage_bijection}, L1035; \id{one_add_strictlyUpper_det}, L1198). Over \id{RAMUniversalMachine} (L1443), $\mathrm{KT}$ bounds typical description time while separating exponentially from Levin's $\mathrm{Kt}$ (\id{kt_typical_time_bound}, L1703; \id{kt_vs_levin_kt_exponential_gap}, L1742).
+  \item \emph{Parallel OWF reductions and equivalence contexts.} Exact block Shannon entropy and one-way-function inverter reductions hold unconditionally for $\mathrm{PCMD}$ blocks, together with the one-sided $\mathrm{PCMD}$ reduction and stack-program $\mathrm{MCSP}$ domination (\id{pcmdBlock_shannon_entropy_exact}, L453 in \texttt{KTParallelOneWayFunctionTheorem}; \id{pcmdBlock_owf_inverter_reduction}, L516; \id{pcmd_one_sided_reduction_theorem}, L1597; \id{mcsp_stack_program_owf_domination}, L1687). The full eight-way parallel-cryptography/$\mathrm{KT}$ equivalence cycle and zero-error meta-complexity robustness theorem are formalized relative to explicit reduction-bundle records \id{ParallelCryptoEightWayContext} (L1370; inhabited by \id{parallelCryptoEightWayContext_nonvacuous}, L1433) and \id{ZeroErrorMetaRobustnessContext} (L1652; \id{rs21_eight_way_parallel_crypto_kt_equivalence}, L1398; \id{rs21_zero_error_meta_complexity_robustness}, L1668).
+  \item \emph{Relativized meta-complexity barriers.} Stage-by-stage diagonalization separates iterated $\mathrm{MCSP}$ thresholds ($1/2$ vs.\ $1/4$) and constructs the Vessenes fixed-point oracle equating $\widetilde{\mathrm{KT}}$ with the oracle itself, inverting auxiliary OWFs while ruling out natural proofs, and blocking relativizing $\coNP$-Turing and $\Ppoly$ function/permutation reductions to $\mathrm{GapMINKT}$ (\id{itrMCSP_diagonalization_stage_extension}, L420 in \texttt{MetaComplexityRelativizationOracleCore}; \id{mcsp_half_vs_quarter_threshold_gap}, L628; \id{ktTilde_eq_fixedPointOracle}, L873; \id{vf_oracle_inverts_aux_owf}, L1101; \id{vf_oracle_no_natural_proofs}, L1226; \id{robust_conp_turing_gapminkt_barrier}, L1416; \id{robust_ppoly_gapminkt_func_barrier}, L1521; \id{robust_ppoly_gapminkt_perm_barrier}, L1638; bridges in \id{ren_santhanam_mcsp_padding_and_shannon_bridge}, L230; \id{ren_santhanam_cmd_mcsp_concrete_instantiation}, L246 in \texttt{RenSanthanamMetaComplexityBarrierAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} While the $\mathrm{PCMD}$ preimage bijection, block entropy, inverter reduction, $\mathrm{KT}$/$\mathrm{Kt}$ gap, and relativization oracle constructions are proved directly, \id{rs21_eight_way_parallel_crypto_kt_equivalence} and \id{rs21_zero_error_meta_complexity_robustness} take the implication records \id{ParallelCryptoEightWayContext} and \id{ZeroErrorMetaRobustnessContext} (whose witness \id{parallelCryptoEightWayContext_nonvacuous} instantiates the eight nodes with \id{True} or \id{False}) without formalizing randomized Applebaum--Ishai--Kushilevitz $\NC^0$ compilers from scratch. Four declarations in \id{RenSanthanamMetaComplexityBarrierAtlas} are excluded (\Cref{sec:hygiene}).
+
+\subsection{Hitting-Set Generators for Small-Success \texorpdfstring{$\RL$}{RL} (\texttt{HZ18RLHSG})}
+\label{sec:hz18}
+
+The \texttt{HZ18RLHSG} cluster ($4{,}561$ lines, $693$ owned declarations, $0$ \texttt{noncomputable} declarations, $100\%$ computable, $1/4$ modules without direct Mathlib imports) formalizes Hoza and Zuckerman's optimal hitting-set generators for read-once branching programs of small acceptance probability and the resulting deterministic space simulation of small-success $\RL$~\cite{Hoza2018_simple,Hoza2020_simple}, connected to Savitch, Borodin, Ajtai--Koml\'os--Szemer\'edi, Nisan, Nisan--Zuckerman, Armoni, Saks--Zhou, and weighted-PRG derandomization~\cite{Savitch1970_relationships,Borodin1977_relating,Ajtai1987_deterministic,Nisan1992_pseudorandom,Nisan1996_randomness,Armoni1998_derandomization,Saks1999_ensuremath,Braverman2020_pseudorandom,Chattopadhyay2020_optimal,Cheng2020_hitting,Hoza2021_better}.
+
+\begin{theorem}[Progress-Set Hitting-Set Generators and $\RL_\varepsilon \subseteq \DSPACE(\log^{3/2} n + \log n \log\log(1/\varepsilon))$]
+\label{thm:hz18}
+Across the four \texttt{HZ18RLHSG} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{ROBP progress sets and sharpness.} Every read-once branching program of width~$w$ and acceptance probability $\ge \varepsilon$ admits a doubling-band progress set of states achieving Hoza--Zuckerman Lemma~2.1 (including a unique-accepting-state specialization), whereas $r \le 4$ bands and widened union-bound schedules fail on explicit counterexamples (\id{exists_hit_doubling_band}, L587 in \texttt{HZ18ROBPProgressSetCore}; \id{hz18_lemma2_1_progress_set}, L842; \id{hz18_lemma2_1_unique_accept}, L1023; \id{r_le_four_no_progress_counterexample}, L1057; \id{widened_band_union_bound_fails}, L1098).
+  \item \emph{Hitter-composed optimal HSGs.} Iterating dispersion hitters across progress-set scales yields a generic hitting-set generator (\id{hz18_claim2_2_hsg_correct}, L518 in \texttt{HZ18HitterComposedHSGTheorem}; \id{hz18_generic_hsg_theorem}, L1134). Instantiating with the Ajtai--Koml\'os--Szemer\'edi expander walk (\id{aks87CubeWalkHitter_isHitter}, L1265, building on \id{AKS87ExpanderWalkHittingCore}) and Nisan--Zuckerman extractors recovers the Nisan endpoint, optimal $O(\log w + \log(1/\varepsilon))$ seed length at polylogarithmic width, and Armoni's space interpolation (\id{hz18_nisan_endpoint_hsg}, L1405; \id{hz18_nz_optimal_polylog_hsg}, L1471; \id{hz18_thm2_3_armoni_interpolation}, L1558).
+  \item \emph{Small-success $\RL$ space compression.} Block-HSG compression reduces small-success $\RL_\varepsilon$ to bounded-nondeterminism threshold digraph reachability (\id{cor3_2_block_hsg_simulation}, L607 in \texttt{HZ18SmallSuccessRLSpaceCore}; \id{cor3_2_nd_bit_bound}, L801; \id{cor4_1_threshold_digraph_path_iff}, L1017). Given an \id{HZ18SmallSuccessRLSchedule} (L1180, packaging the base Saks--Zhou matrix-powering builder), $\RL_\varepsilon$ is simulated in deterministic space $O(\log^{3/2} n + \log n \log\log(1/\varepsilon))$, matching Saks--Zhou at doubly-exponentially small $\varepsilon$, recovering Savitch's $\log^2 n$ at $\varepsilon = 2^{-n}$, beating naive Saks--Zhou exponentially in $1/\varepsilon$, and contrasting one-sided HSGs with two-sided weighted PRGs (\id{cor4_1_small_success_rl_in_dspace}, L1244; \id{hz18_matches_saks_zhou_at_double_exp_eps}, L1339; \id{hz18_recovers_savitch_at_exp_eps}, L1360; \id{hz18_exponentially_beats_saks_zhou}, L1417; \id{hz18_one_sided_hsg_vs_wprg_contrast}, L1477; collected in \id{hz18_progress_sets_and_optimal_hsg_pillar}, L111; \id{hz18_small_success_rl_space_pillar}, L207 in \texttt{SmallSuccessRLHittingSetAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} In \id{cor4_1_small_success_rl_in_dspace} (L1244), the base Saks--Zhou deterministic matrix-powering subroutine is supplied through the \id{szBuilder} field of \id{HZ18SmallSuccessRLSchedule} (L1180), while expander walks and Nisan--Zuckerman extractors are imported from \id{AKS87ExpanderWalkHittingCore} and \id{NisanZuckermanExtractorCore}. Two closing barrier declarations in \id{SmallSuccessRLHittingSetAtlas} are excluded (\Cref{sec:hygiene}).
+
+\subsection{Continuous Local Search, \texorpdfstring{$2\mathrm{D}\text{-}\mathrm{KKT}$}{2D-KKT}, and Reversible Resolution (\texttt{CLSPPADPLS})}
+\label{sec:clsppadpls}
+
+The \texttt{CLSPPADPLS} cluster ($12{,}444$ lines, $3{,}476$ owned declarations across $5$ modules, $45$ exported \texttt{noncomputable} declarations, $4/5$ modules without direct Mathlib imports) formalizes two complementary facets of $\CLS$~\cite{Daskalakis2011_continuous}: the Fearnley, Goldberg, Hollender, and Savani reductions from $\id{EitherSolution}(\EOPL, \id{Iter})$ to $2\mathrm{D}$ bicubic KKT points, gradient-descent local search, and continuous local optima~\cite{Fearnley2021_complexity,Fearnley2023_complexity}, and the reversible-resolution / $\EOPL$ proof-complexity duality of G\"o\"os, Hollender, Jain, Maystre, Pires, Robere, and Tao~\cite{Goos2024_separations} together with feasible-disjunction bridges from Hub\'a\v{c}ek, Khaniki, and Thapen~\cite{Hubacek2024_tfnp} and bounded-arithmetic witnessing~\cite{Cook1979_relative,KrajICek1989_propositional,Pich2015_circuit}.
+
+\begin{theorem}[Bicubic $2\mathrm{D}\text{-}\mathrm{KKT}$ Reductions, Projected Gradient Descent, and $\mathrm{RevRes} \leftrightarrow \EOPL$ Duality]
+\label{thm:clsppadpls}
+Across the five \texttt{CLSPPADPLS} modules:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{Bicubic $2\mathrm{D}\text{-}\mathrm{KKT}$ embedding.} Preprocessed end-of-line and iteration instances (\id{PreprocEoLInstance}, L88; \id{PreprocIterInstance}, L162 in \texttt{FGHSBicubic2DKKTHardnessCore}) compile into a continuously differentiable piecewise-bicubic objective \id{fghsKKTInstance} (L3415) on $[0,1]^2$ satisfying the KKT promise and mapping every approximate $2\mathrm{D}\text{-}\mathrm{KKT}$ solution back to an $\id{EitherSolution}(\EOPL, \id{Iter})$ witness (\id{fghsKKTInstance_promise}, L3424; \id{fghs_either_solution_to_2d_kkt_promise}, L3437).
+  \item \emph{Projected gradient descent and continuous local optima.} Smooth descent (\id{gd_descent_lemma}, L190 in \texttt{ProjectedGDAndContinuousLocalOptCore}) links $2\mathrm{D}\text{-}\mathrm{KKT}$ to fixed-step gradient-descent local search \id{GDLocalSearchInstance} (L238) and continuous local optimization \id{ContinuousLocalOptInstance} (L557), closing the reduction loop back to $\EOPL$ via $2\mathrm{D}$ Sperner triangulation (\id{fghs_either_solution_to_gd_local_search}, L542; \id{fghs_either_solution_to_continuous_local_opt}, L681; \id{continuousLocalOpt_to_eol}, L3440).
+  \item \emph{Reversible resolution duality and $\CLS$ diamond.} Sound reversible resolution and tree-like reversible resolution calculi (\id{RevResProof}, L333; \id{RevResTProof}, L350; \id{revRes_sound}, L367 in \texttt{RevResAndEOPLDualityCore}) reduce decision-tree refutations bidirectionally to $\EOPL$ and $\SOPL$ (\id{revRes_to_eopl}, L1694; \id{revResT_to_sopl}, L2094; \id{eopl_dt_to_revRes}, L899; \id{revRes_iff_eopl_duality}, L2458 in \texttt{CLSEqualsPPADInterPLSTheorem}). In the query/promise model, $\FP \subsetneq \CLS \subsetneq \PPAD$ and $\CLS \subsetneq \PLS$, continuous local optimization bridges to the discrete $\CLS$ characterization, feasible interpolation implies the feasible disjunction property, and $\mathsf{PV}_1 + \EOPL$ witnesses $\CLS$ (\id{fp_strict_subset_cls}, L742; \id{cls_strict_subset_ppad}, L748; \id{cls_strict_subset_pls}, L754; \id{fghs_continuous_local_opt_cls_bridge}, L766; \id{fip_implies_fdp}, L2425; \id{pv1_eopl_cls_bounded_arith_bridge}, L2498; collected in \id{continuous_cls_and_query_diamond_atlas}, L104; \id{revRes_eopl_fdp_proof_duality_atlas}, L154; \id{tfnp_pentagram_bounded_arith_and_cake_atlas}, L211 in \texttt{TFNPIntersectionsRevResAndCLSAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The FGHS reductions in items~1--2 operate on discrete promise instances (\id{PreprocEoLInstance}, \id{PreprocIterInstance}) and bicubic grid polynomials over $\Q$/$\R$; the white-box Boolean-circuit-to-\id{2D-LinearFIXP}/\id{PureCircuit} extraction step of Fearnley et~al.\ is not formalized here, and the discrete subclass collapse $\EOPL = \PPAD \cap \PLS$ as well as black-box $\TFNP$ separations and bounded-arithmetic lattices are imported from \id{TFNPSubclassesCore}, \id{BCEIPBlackBoxTFNPSeparations}, and \id{TFNPBoundedArithLattice}. Two closing barrier declarations in \id{TFNPIntersectionsRevResAndCLSAtlas} are excluded (\Cref{sec:hygiene}).
+
+
+\section{External Specification Alignment and Repository Dependencies}
+\label{sec:wanted}
+
+\subsection{Alignment with Open External \texttt{WantedExt} Specifications}
+\label{sec:wanted-specs}
+
+We audited the open \id{WantedExt} specifications in \texttt{facebookresearch/atlas-lean}~\cite{ext_atlas_lean} at pinned commit \texttt{85cea4446146bc0859d9823325e2250a734b1ec1} ($0$ \texttt{sorry}, $0$ custom axioms across all $69$ inspected files). Two clusters directly target mathematical statements specified in \id{WantedExt}, and we classify each strictly by its type-level and hypothesis-level fidelity:
+\begin{enumerate}[leftmargin=1.5em]
+  \item \emph{One-way quantum finite automata (\texttt{OneWayQFA}): local mirror of exact statement.} The $123$-line specification \id{WantedExt/TheoryOfComputation/OneWayQuantumFiniteAutomataWanted.lean} declares \id{def_wanted} \id{acceptance_probability} at line~114 for an automaton $M : \id{OneWayQFA}~\alpha~Q$, requiring a subtype $\{f : \id{List}~\alpha \to \id{Prob} \mathrel{//} (\forall w,\, (f\,w : \R) = M.\id{acceptanceWeight}\,w) \land (\forall L,\, M.\id{RecognizesWithBoundedError}~L \leftrightarrow \dots)\}$ across \id{measureOnce}, \id{measureMany}, and \id{mixed} dynamics. Our definition \id{acceptance_probability} (L1263 in \id{OneWayQuantumAutomataCore}) inhabits this exact dependent subtype over locally defined \id{OneWayQFA}, \id{Dynamics}, \id{CPTPMap}, and \id{Prob} types (with implicit binder order \texttt{\{Q $\alpha$\}} vs.\ \texttt{\{$\alpha$ Q\}} and \id{Set}~(\id{List}~$\alpha$) for \id{Language}~$\alpha$). Because \id{OneWayQuantumAutomataCore} does not import \texttt{atlas-lean}'s \id{PhyslibExt.QuantumInfo.Channels}, this is a local mirror and does not discharge the upstream \id{def_wanted} in place.
+  \item \emph{Constructive separations (\texttt{CJSW24Refuters}): local model with conditional $\NP$/$\ParityP$ subcases.} The $107$-line specification \id{WantedExt/TheoryOfComputation/ConstructiveSeparationWanted.lean} declares \id{theorem_wanted} \id{separations_are_constructive} at line~92 over \texttt{atlas-lean}'s \id{Cslib.Complexity} multi-tape Turing-machine classes. Our cluster proves the corresponding theorems (\Cref{thm:cjsw24}) over local clocked \id{OracleProg} machines, and two subcases carry explicit complexity-inclusion hypotheses ($\id{InBPP} \subseteq \id{InNP}$ for $\NP \not\subseteq \BPP$, and $\id{InNP} \subseteq \id{InParityP}$ or $\id{InSigmaK}~2 \subseteq \id{InParityP}$ for $\ParityP \not\subseteq \mathcal{C}$) that are absent from the unconditional statement of \id{ConstructiveSeparationWanted.lean}. The bundled conjunction \id{cjsw24_thm12_separations_are_constructive} (L3477) uses \texttt{type\_of\%} and is excluded (\Cref{sec:hygiene}), so we cite only the individual component theorems.
+\end{enumerate}
+
+Six further open \id{WantedExt} specifications in \texttt{atlas-lean} sit adjacent to our clusters without direct statement overlap: \id{SupercriticalTradeoffsWanted.lean} (line~147, Razborov size-depth decision-tree refutations, distinct from Berkholz--Nordstr\"om clause-space-width in \texttt{BN16Supcrit}), \id{SumsOfSquaresProofSystemWanted.lean} (line~189, multiplier-bounded $\mathrm{SoS}$ certificates) and \id{PolynomialCalculusCircuitLowerBoundsWanted.lean} (line~211, $\mathrm{PCR}$ unprovability of circuit bounds, adjacent to \texttt{FourierSoSPCR}), \id{KroneckerCoefficientsWanted.lean} (line~102, Schur--Weyl Kronecker intertwiners, adjacent to \texttt{GCTBIP19}), \id{ShallowCircuitConcentrationWanted.lean} (line~66, shallow quantum concentration, adjacent to \texttt{QAC0Ancilla}), \id{AlgebrizationWanted.lean} (line~183, adjacent to \texttt{RS21KTMeta}), and \id{WellBehavedArithmeticCircuitsWanted.lean} (line~348, FGHS well-behaved arithmetic-circuit contracts, adjacent to \texttt{CLSPPADPLS}). Full line-by-line comparisons appear in \texttt{ARTIFACT\_MAP.md}~\S6.
+
+\subsection{Cross-Module Dependencies Inside the Repository}
+\label{sec:repo-deps}
+
+Across the $70$ modules, $90$ other modules of \texttt{joshlf/pnp@63413f86} are imported directly (\texttt{ARTIFACT\_MAP.md}~\S2.1). These imports partition into two roles:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Mathematical reuse.} Fifteen core and theorem modules across nine clusters (including all three core and theorem modules of \texttt{CJSW24Refuters}) import zero out-of-scope \id{PNP} modules, depending only on Mathlib or sibling modules of the same cluster. The remaining modules build directly on earlier repository formalizations of proof calculi (\id{DAGResolutionWidthSize}, \id{RegularResAndROBP}, \id{ResolutionAutomatabilityHardness}, \id{BerkholzPCSoSSASeparationCore}, \id{SumOfSquaresCoreAndDuality}, \id{PCRSizeDegreeTradeoff}, \id{OntoAndBijectivePHPCore}), algebraic and quantum foundations (\id{AlgebraicNaturalProofsCore}, \id{KoszulFlatteningTensorCore}, \id{LandsbergOttavianiMatMulBorderLB}, \id{SpechtSymmetryAdaptedSoSCore}, \id{BBCMWBlockSensitivityDegreeCore}, \id{BBCMWQuantumVsDetQueryTheorem}, \id{Rabin63IsolatedCutPointCore}), or structural complexity modules (\id{EffectivePSimulationCore}, \id{AKS87ExpanderWalkHittingCore}, \id{NisanZuckermanExtractorCore}, \id{TFNPSubclassesCore}, \id{TFNPBoundedArithLattice}, \id{BCEIPBlackBoxTFNPSeparations}).
+  \item \emph{Excluded closing barrier syntheses.} Closing atlas sections import repository-wide barrier modules (\id{GrandBarrierSynthesis}, \id{AlgebrizationBarrier}, \id{NaturalProofsBarrier}, \id{RazborovUnprovabilityBarrier}, \id{PichVTC0AndVNC1Unprovability}). Every declaration whose transitive dependency closure reaches any of the nine flagged constants through these imports, together with every \texttt{type\_of\%} wrapper, is excluded mechanically (\Cref{sec:hygiene}).
+\end{enumerate}
+
+
+\section{Related Work and Live-Verified Prior Art}
+\label{sec:related}
+
+We make \textbf{no Lean~4 or cross-prover precedence claims} for any theorem in this paper. To compare every cluster against existing public formalizations, we audited $53$ public Lean~4 GitHub repositories at pinned $40$-character commits, fetching $543$ unique \texttt{.lean} files (all HTTP~200). Of these $543$ files, $526$ contain $0$ \texttt{sorry} ($15$ challenge or comparator stub files contain intentional \texttt{sorry}s while their companion solution files have $0$, and $2$ external development files carry $1$ \texttt{sorry} proof gap each), and $0/543$ declare custom \texttt{axiom}s. Across our $16$ clusters, live audit identifies $1$ \emph{same-subtheorem} overlap (\texttt{ABKRT21ApproxDeg}, where external corpora already prove ABKRT Theorem~2 $D \le O(Q^4)$, Huang's inequality, and $\mathrm{Adv}^{\pm}$ composition), $11$ \emph{partial} overlaps (\texttt{BN16Supcrit}, \texttt{FourierSoSPCR}, \texttt{Raz10Redirect}, \texttt{GCTBIP19}, \texttt{CKRST20AlgNat}, \texttt{QAC0Ancilla}, \texttt{Sherstov13Robust}, \texttt{CJSW24Refuters}, \texttt{RS21KTMeta}, \texttt{HZ18RLHSG}, \texttt{CLSPPADPLS}), $1$ \emph{open-spec mirror} (\texttt{OneWayQFA}), and $3$ \emph{adjacent} developments (\texttt{BussYolcuRes}, \texttt{FMSV20MaxRes}, \texttt{Depth3Recon}). \Cref{tab:priorart} summarizes all $16$ clusters, and \texttt{ARTIFACT\_MAP.md}~\S7 records every verified repository, $40$-character commit SHA, file count, line count, and declaration signature.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.2pt}
+\begin{longtable}{@{}ll>{\raggedright\arraybackslash}p{5.25cm}>{\raggedright\arraybackslash}p{6.10cm}@{}}
+\caption{Live-verified external Lean~4 prior art across all $16$ clusters ($53$ pinned public repositories; $543$ unique HTTP-200 \texttt{.lean} files; $526/543$ with $0$ \texttt{sorry}, $0/543$ custom axioms).}
+\label{tab:priorart}\\
+\toprule
+Cluster & Overlap & Verified External Repositories & Exact Scope Comparison \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Overlap & Verified External Repositories & Exact Scope Comparison \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{BussYolcuRes} & Adjacent & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($4$f, \id{RegularUB}), \texttt{Quantyra}~\cite{ext_quantyra_res_lb} ($3$f), \texttt{brian-egra}~\cite{ext_brian_egra_resxor} ($2$f), \texttt{pilipusi}~\cite{ext_pilipusi_tseitin} ($3$f), $+6$ repos~\cite{ext_aeyakovenko_3sat,ext_saturday,ext_atlas_lean,ext_fslivovsky_qucheck,ext_formal_papers,ext_rajath_ct} ($11$f) & External covers treewidth regular-resolution UBs, BSW/PHP DAG-resolution LBs, and $\mathrm{Res}(\oplus)$ Tseitin; none formalizes Buss--Yolcu regular simulation, regular AM-SAT $\NP$-hardness, or BHJ08 $\mathrm{RTLW}$. \\
+\texttt{BN16Supcrit} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($8$f, \id{SpaceWidth}, \id{BlackWhite*}), \texttt{atlas-lean}~\cite{ext_atlas_lean} ($7$f), \texttt{aeyakovenko/3sat}~\cite{ext_aeyakovenko_3sat} ($2$f), \texttt{frontier-knowledge-hub}~\cite{ext_lluis_fkh} ($1$f), $+2$ repos~\cite{ext_leanpool,ext_kolinhuang_openmath} ($2$f) & \texttt{cslib-frontier} proves Atserias--Dalmau $w \le s+k-3$ and pyramid B/W pebbling (\texttt{fkh}'s $83$-line pebbling file is pure \id{Nat} arithmetic); ours proves BN16 recycled-XOR condensation and supercritical $N^{\Omega(\ell)}$ space. \\
+\texttt{FourierSoSPCR} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($18$f), \texttt{formal-papers}~\cite{ext_formal_papers} ($6$f, \id{FourierSOS}, \id{SizeDegree}), \texttt{david44hello}~\cite{ext_david44_hierarchies,ext_david44_lasserre,ext_david44_pclb} ($16$f), \texttt{ObuchiYuki}~\cite{ext_obuchi_tseitin_pcr,ext_obuchi_op_pcr} ($12$f), \texttt{sos-lean}~\cite{ext_raresbuhai_sos} ($6$f), $+8$ repos~\cite{ext_attia_resxor,ext_leanpool,ext_prathik_spectral,ext_aeyakovenko_3sat,ext_saturday,ext_atlas_lean,ext_mcmorrod_lct,ext_rajath_ct} ($40$f) & External proves $\mathrm{SoS}$ size-degree, sparse Fourier-$\mathrm{SoS}$, $3$-XOR/Tseitin $\mathrm{SoS}$ and $\mathrm{PCR}$ space/size LBs; ours proves Sokolov's bidirectional $\{0,1\}\leftrightarrow\{\pm 1\}$ $\mathrm{SoS}$/$\mathrm{PCR}$ compilers, $\mathrm{Tseitin}\circ\mathrm{MAJ}_3$, and MN15 split-expander two-way separation. \\
+\texttt{FMSV20MaxRes} & Adjacent & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($3$f, \id{MaxSAT}, \id{SubcubeFree}), \texttt{frontier-knowledge-hub}~\cite{ext_lluis_fkh} ($1$f) & External covers Plaisted--Greenbaum weighted MaxSAT compilation and subcube-free solution bounds, not the FMSV20 $\mathrm{MaxRes}$/$\mathrm{MaxResW}$/$\mathrm{SubCubeSums}$ proof systems or XOR-lifting LBs. \\
+\texttt{Raz10Redirect} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($6$f, \id{BaurStrassenDegreeBound}, \id{IdentityRank}), \texttt{atlas-lean}~\cite{ext_atlas_lean} ($7$f), \texttt{formal-papers}~\cite{ext_formal_papers} ($1$f, \id{BaurStrassen}), \texttt{openai/math}~\cite{ext_openai_math} ($2$f), \texttt{rajathgadagkar}~\cite{ext_rajath_ct} ($1$f) & Three external repos independently prove Baur--Strassen gradient bounds; ours adds Raz's \id{CutHypothesis} refutation, universal homogeneous/depth-4 parametrizations, and $(s,2)$-elusive depth-$\lfloor d/3\rfloor$ circuit LBs over all fields. \\
+\texttt{Depth3Recon} & Adjacent & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($7$f, \id{SparseRazShpilka}, \id{DepthThree*}), \texttt{Quantyra}~\cite{ext_quantyra_affine} ($5$f), \texttt{openai/math}~\cite{ext_openai_math} ($4$f), \texttt{qatlib}~\cite{ext_qatlib} ($3$f), \texttt{tcslib}~\cite{ext_shilun_tcslib} ($1$f) & External covers depth-3 LBs, ROABP PIT, affine Tseitin extraction, and quantum DNF learning; none formalizes Shpilka $\Sigma\Pi\Sigma(2)$, Karnin--Shpilka cluster, or Sinha Brill-equation reconstruction. \\
+\texttt{GCTBIP19} & Partial & \texttt{openai/math}~\cite{ext_openai_math} ($27$f, \id{FoulkesHowe}, \id{BorderVNP/*}), \texttt{Aargau}~\cite{ext_aargau_4ap,ext_aargau_petersen} ($13$f), \texttt{formal-papers}~\cite{ext_formal_papers} ($7$f, \id{RectangularKronecker}, \id{Plethysm/*}), \texttt{thomasahle}~\cite{ext_thomasahle_matmul} ($6$f), \texttt{qatlib}~\cite{ext_qatlib} ($5$f), \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($4$f), $+6$ repos~\cite{ext_atlas_lean,ext_lluis_fkh,ext_lluis_jordan,ext_rhodges_orbit,ext_rhodges_schubert,ext_spectra_asymprank} ($15$f) & \texttt{formal-papers} proves unconditional Specht Kronecker/plethysm/two-row lemmas and \texttt{openai/math} solves Foulkes--Howe; ours adds BI13 hook witnesses, the $m\equiv 3\pmod 4$ hook vanishing erratum, and context-factored IP17/BIP19 occurrence barriers. \\
+\texttt{CKRST20AlgNat} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($10$f, \id{Arithmetic/NaturalProof}, \id{CircuitHardnessToHittingSet}, \id{NWDesign}, \id{ShiftJacobian}), \texttt{aeyakovenko/3sat}~\cite{ext_aeyakovenko_3sat} ($3$f), \texttt{wuqingnoeyu-alt}~\cite{ext_wuqing_ef} ($3$f), $+4$ repos~\cite{ext_shilun_tcslib,ext_atlas_lean,ext_lluis_border_vp,ext_mcmorrod_lct} ($6$f) & \texttt{cslib-frontier} already formalizes algebraic natural proofs and KI $\mathrm{Perm}$-hardness-to-HSG; ours adds CKRST20 unconditional $\F_q$ and $\Q$ bounded-coefficient CRT equations and KRST22 Reed--Solomon monomial $\VNP$ designs. \\
+\texttt{QAC0Ancilla} & Partial & \texttt{atlas-lean}~\cite{ext_atlas_lean} ($26$f), \texttt{formal-papers}~\cite{ext_formal_papers} ($7$f), \texttt{formal-quantum-computation}~\cite{ext_formal_quantum_comp} ($5$f), \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($4$f, \id{QAC0Depth2Parity}), \texttt{emberian/pvp}~\cite{ext_emberian_pvp} ($3$f), \texttt{lluiseriksson}~\cite{ext_lluis_ac0_bqac0,ext_lluis_ancilla_ricci,ext_lluis_qac0_sharp,ext_lluis_torus_acc0,ext_lluis_fkh} ($7$f), $+4$ repos~\cite{ext_marten2_shallow,ext_openai_math,ext_qatlib,ext_raresbuhai_sos} ($6$f) & \texttt{cslib-frontier} proves PFGT20 exact depth-2 $\QACz$ clean-ancilla parity/fanout impossibility ($3{,}634$~lines); ours proves FFGHZ06 arbitrary-depth trade-offs, Rosenthal21 nekomata/exp-ancilla bounds, ADOY25 $\widetilde{\Omega}(n^{1+3^{-d}})$ ancillae, and Slote24 lightcones. \\
+\texttt{Sherstov13Robust} & Partial & \texttt{openai/math}~\cite{ext_openai_math} ($4$f), \texttt{sos-lean}~\cite{ext_raresbuhai_sos} ($3$f, \id{Chebyshev}, \id{Bernstein}, \id{Maclaurin}), \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($1$f, \id{FormulaApproxDegree}), \texttt{troyjlee}~\cite{ext_troyjlee_qqc} ($1$f, \id{Markov}), \texttt{atlas-lean}~\cite{ext_atlas_lean} ($1$f) & External formalizes Markov/Chebyshev/Bernstein inequalities and Reichardt's $O(\sqrt{L})$ formula approximate degree; none formalizes Sherstov's noise-robust polynomial compiler or direct multiplicative $\widetilde{\deg}(f\circ g)$ composition. \\
+\texttt{ABKRT21ApproxDeg} & Same subthm. & \texttt{qatlib}~\cite{ext_qatlib} ($20$f, \id{ApproxDegree20/*}), \texttt{formal-papers}~\cite{ext_formal_papers} ($15$f), \texttt{wcook04/quartic-query-lean}~\cite{ext_wcook_quartic} ($12$f), \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($11$f, \id{Quantum/Adversary}, \id{Huang}), \texttt{troyjlee}~\cite{ext_troyjlee_qqc} ($7$f), \texttt{Timeroot}~\cite{ext_timeroot_nocomp} ($6$f), $+3$ repos~\cite{ext_leanpool,ext_atlas_lean,ext_rajath_ct} ($7$f) & \texttt{cslib-frontier}, \texttt{qatlib}, and \texttt{wcook04} already prove $D \le 20736\,Q^4$ (ABKRT Thm~2) and Huang's $\deg \le s^2$, and \texttt{troyjlee}/\texttt{formal-papers} prove $\mathrm{Adv}^{\pm}$ duality/composition; ours adds the 9-way Thm~28 $\lambda=\mathrm{Adv}_1$ equivalence, Schur-$\gamma_2$ $\lambda \le 3\widetilde{\deg}_{1/3}$, $D \le 720 Q_2^4$, and Thm~6 read-once $\widetilde{\deg}_{1/3} \ge \sqrt{n}/3$. \\
+\texttt{OneWayQFA} & Open spec & \texttt{leanprover/cslib}~\cite{ext_leanprover_cslib} ($18$f), \texttt{formal-papers}~\cite{ext_formal_papers} ($4$f, \id{Subregular/*}), \texttt{atlas-lean}~\cite{ext_atlas_lean} ($3$f, open \id{OneWayQuantumFiniteAutomataWanted}) & \texttt{atlas-lean} leaves \id{acceptance_probability} open and external corpora cover classical DFAs/subregular languages; ours mirrors \id{acceptance_probability} locally and proves the strict 1QFA hierarchy, $\mathrm{MOD}_p$ succinctness, and piecewise-testable $\mathrm{MM\text{-}1QFA}$ inclusion. \\
+\texttt{CJSW24Refuters} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($9$f, \id{Refuter4n/*}, \id{AffineDisperser4n/*}, \id{SanthanamWilliams}), \texttt{atlas-lean}~\cite{ext_atlas_lean} ($3$f, \id{ConstructiveSeparation}, open \id{WantedExt}) & \texttt{cslib-frontier} proves unconditional $4n-9d$ Word-RAM circuit refuters and \texttt{atlas-lean} defines \id{ConstructiveSeparation} with Thm~1.2 open; ours proves CJSW24 Lemma~5.2, Alg~2, and conditional Thms~5.3--5.8 over \id{OracleProg}. \\
+\texttt{RS21KTMeta} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($10$f, \id{MKtP}, \id{CondEPPRG}, \id{LiuPass}, \id{MCSP}), \texttt{cubicexpression}~\cite{ext_cubic_gapmcsp} ($6$f), \texttt{mrlzla}~\cite{ext_mrlzla_pvsnp} ($5$f), \texttt{nameonething}~\cite{ext_nameonething_mcsp} ($5$f), \texttt{nickroci}~\cite{ext_nickroci_owf,ext_nickroci_kt} ($6$f), \texttt{formal-papers}~\cite{ext_formal_papers} ($2$f), \texttt{atlas-lean}~\cite{ext_atlas_lean} ($2$f) & External proves Liu--Pass $\text{OWF}\leftrightarrow\mathrm{K}^t$, conditional EP-PRG, Selman OWF transfer, and KPT OWF unprovability; ours adds RS21 $\mathrm{PCMD}$ unitriangular bijection, $\mathrm{KT}$ vs.\ $\mathrm{Kt}$ gap, context-bundled 8-way cycle, and RS22 Vessenes/$\mathrm{GapMINKT}$ oracles. \\
+\texttt{HZ18RLHSG} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($10$f, \id{SaksZhou}, \id{Nisan}, \id{INW}, \id{ChengHozaLogSpace}), \texttt{ObuchiYuki}~\cite{ext_obuchi_parity_bp} ($6$f), \texttt{formal-papers}~\cite{ext_formal_papers} ($3$f, \id{BranchingProgram}), \texttt{atlas-lean}~\cite{ext_atlas_lean} ($2$f) & \texttt{cslib-frontier} formalizes Nisan/INW PRGs, Saks--Zhou iteration, and Cheng--Hoza two-sided HSG entries; ours formalizes Hoza--Zuckerman Lemma~2.1 progress sets, AKS/NZ hitter-composed HSGs, and schedule-parameterized $\RL_\varepsilon \subseteq \DSPACE(\log^{3/2} n + \log n\log\log(1/\varepsilon))$. \\
+\texttt{CLSPPADPLS} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} ($10$f, \id{PotentialLineCollapse}, \id{SOPLCollapse}, \id{SpernerHardness}), \texttt{stegra05/TfnpLean}~\cite{ext_stegra_tfnplean} ($6$f, \id{PureCircuit*}), \texttt{atlas-lean}~\cite{ext_atlas_lean} ($3$f), \texttt{formal-papers}~\cite{ext_formal_papers} ($2$f, \id{UniqueEOPL}), \texttt{rajathgadagkar}~\cite{ext_rajath_ct} ($1$f) & \texttt{cslib-frontier} proves $\EOPL = \PLS \cap \PPAD$ and $\SOPL = \PLS \cap \PPADS$, \texttt{formal-papers} proves \id{UniqueEOPL}, and \texttt{TfnpLean} proves \id{PureCircuit}; ours adds FGHS bicubic $2\mathrm{D}\text{-}\mathrm{KKT}$/GD continuous reductions, $\mathrm{RevRes}\leftrightarrow\EOPL$ duality, and $\mathrm{FIP}\Rightarrow\mathrm{FDP}$. \\
+\end{longtable}
+\end{center}
+
+\subsection{Direct Overlaps and Narrowed Claims}
+\label{sec:related-narrowing}
+
+Several headline or supporting results in our $16$ clusters overlap directly with theorem-bearing Lean~4 developments in public repositories and bound the scope of our contributions:
+\begin{itemize}[leftmargin=1.5em]\raggedright
+  \item \emph{Quartic query bound and adversary duality (\texttt{ABKRT21ApproxDeg}).} Three public Lean~4 repositories already prove Aaronson et~al.'s Theorem~2 ($D(f) \le O(Q(f)^4)$) unconditionally: \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{CslibFrontier/Computability/QueryComplexity/Quantum/Adversary.lean}, proving \id{complexity_le_mul_pow_four} with constant $20736$ and \id{degree_le_mul_sq} with $1296$, alongside \id{CslibFrontier/Computability/QueryComplexity/Huang.lean} and \id{CslibFrontier/Computability/QueryComplexity/Midrijanis.lean}), \texttt{quantum-atlas-ai/qatlib}~\cite{ext_qatlib} (\id{Qatlib/Papers/ApproxDegree20/MainResults/OptimalQuery/QuarticComparison.lean}, proving \id{deterministic_cost_le_quantum_cost_fourth}), and \texttt{wcook04/quartic-query-lean}~\cite{ext_wcook_quartic} ($12$ files, proving \id{D_le_Q_pow_four} and \id{alpha_tot_eq_four}). In addition, \texttt{troyjlee/quantum-query-complexity}~\cite{ext_troyjlee_qqc} and \texttt{google-deepmind/formal-papers}~\cite{ext_formal_papers} prove strong $\mathrm{Adv}^{\pm}$ SDP duality and multiplicative adversary composition. Our cluster's distinct contributions are the nine-way $\lambda(f) = \mathrm{Adv}_1(f)$ Theorem~28 equivalence, the Hadamard-Schur $\gamma_2$ Toeplitz proof of $\lambda(f) \le 3\,\widetilde{\deg}_{1/3}(f)$ and $\deg(f) \le 9\,\widetilde{\deg}_{1/3}(f)^2$ (yielding constant $720$ in $D(f) \le 720\,Q_2(f)^4$), and Theorem~6's $\widetilde{\deg}_{1/3}(f) \ge \sqrt{n}/3$ lower bound for read-once formulas.
+  \item \emph{Algebraic and semialgebraic proof complexity (\texttt{FourierSoSPCR}, \texttt{BN16Supcrit}).} \texttt{google-deepmind/formal-papers}~\cite{ext_formal_papers} formalizes $\mathrm{SoS}$ size-degree trade-offs, Grigoriev's XOR-expander lower bound, and sparse Fourier $\mathrm{SoS}$ (\id{PaperLib/Computability/ProofComplexity/SumOfSquares/SizeDegree.lean}, \id{PaperLib/Optimization/SumOfSquares/FourierSOS.lean}); \texttt{cslib-frontier} proves $3$-XOR $\mathrm{SoS}$ vs.\ $\mathrm{PC}(\F_2)$ separations, Galesi--Ko{\l}odziejczyk--Thapen $\Omega(\sqrt{n})$ $\mathrm{PCR}$ monomial space, and Atserias--Dalmau clause-space-vs.-width (\id{CslibFrontier/Logics/Propositional/Resolution/SpaceWidth.lean}); \texttt{ObuchiYuki/tseitin-pcr-linear-space}~\cite{ext_obuchi_tseitin_pcr} proves $\Omega(n)$ $\mathrm{PCR}$ monomial space on $3$-edge-connected expanders; and \texttt{david44hello/paper\_proof-hierarchy-separations}~\cite{ext_david44_hierarchies} proves Tseitin $\mathrm{SoS}$/$\mathrm{PCR}$/resolution and cutting-planes separations. Our \texttt{FourierSoSPCR} cluster adds Sokolov's size-tracked bidirectional $\{0,1\}\leftrightarrow\{\pm 1\}$ $\mathrm{SoS}$ and $\mathrm{PCR}$ basis-switching compilers, $\mathrm{Tseitin} \circ \mathrm{MAJ}_3$ symmetric-gadget lifting, and the Mik{\v{s}}a--Nordstr\"om split-expander separation; our \texttt{BN16Supcrit} cluster adds Berkholz--Nordstr\"om recycled-XOR hardness condensation and supercritical $N^{\Omega(\ell)}$ clause-space trade-offs. (By contrast, \texttt{lluiseriksson/frontier-knowledge-hub}~\cite{ext_lluis_fkh}'s $83$-line \id{NordstromBoundedLabelledPebbling.lean} checks elementary \id{Nat} inequalities $C(3p+1) < (q+1)(p/d)$ without formalizing CNF pebbling or resolution.)
+  \item \emph{Depth-2 $\QACz$, GCT Kronecker theory, and algebraic natural proofs (\texttt{QAC0Ancilla}, \texttt{GCTBIP19}, \texttt{CKRST20AlgNat}, \texttt{Raz10Redirect}).} \texttt{cslib-frontier} proves Pad\'e--Fenner--Grier--Thierauf's exact depth-2 $\QACz$ clean-ancilla parity/fanout impossibility (\id{CslibFrontier/Computability/Circuit/Quantum/QAC0Depth2Parity.lean}, $3{,}634$~lines), algebraic natural proofs and Kabanets--Impagliazzo $\mathrm{Perm}$-hardness-to-hitting-set reductions (\id{CslibFrontier/Computability/Circuit/Arithmetic/NaturalProof.lean}, \id{CslibFrontier/Computability/Circuit/Arithmetic/HittingSet/CircuitHardnessToHittingSet.lean}), and Baur--Strassen's gradient theorem (\id{CslibFrontier/Computability/Circuit/Arithmetic/BaurStrassenDegreeBound.lean}, also proved in \texttt{formal-papers} and \texttt{rajathgadagkar}). In addition, \texttt{formal-papers} proves Specht-module Kronecker, rectangular Kronecker, two-row, and plethysm theorems unconditionally (\id{PaperLib/RepresentationTheory/SymmetricGroup/Plethysm/RectangularKronecker.lean}, $1{,}060$~lines), whereas our \texttt{GCTBIP19} occurrence-obstruction theorems factor representation-theoretic inputs through \id{RectKroneckerContext} and \id{BIP19OrbitClosureContext}, contributing unconditional B\"urgisser--Ikenmeyer hook-design witnesses and the $m \equiv 3 \pmod 4$ hook-vanishing erratum.
+  \item \emph{Meta-complexity, space derandomization, and $\TFNP$ (\texttt{RS21KTMeta}, \texttt{HZ18RLHSG}, \texttt{CLSPPADPLS}, \texttt{CJSW24Refuters}).} \texttt{cslib-frontier} already formalizes Liu and Pass's $\text{OWF} \leftrightarrow \mathrm{K}^t$ equivalence (\id{Crypto/Computational/OneWay/LiuPass.lean}), conditional entropy-preserving PRGs (\id{CondEPPRG.lean}), Saks--Zhou matrix iteration (\id{Probability/SaksZhou.lean}), Williams's unconditional $4n - 9d$ Word-RAM circuit refuters (\id{Refuter4n/*}), and the discrete subclass collapses $\EOPL = \PLS \cap \PPAD$ and $\SOPL = \PLS \cap \PPADS$ (\id{PotentialLineCollapse.lean}, \id{SOPLCollapse.lean}), while \texttt{stegra05/TfnpLean}~\cite{ext_stegra_tfnplean} formalizes \id{PureCircuit} and \texttt{formal-papers} formalizes \id{UniqueEOPL} and Selman OWF transfer. Where those repositories provide unconditional discrete $\EOPL$/\id{PureCircuit} or Liu--Pass proofs, our clusters contribute the continuous bicubic $2\mathrm{D}\text{-}\mathrm{KKT}$ and gradient-descent reductions, reversible-resolution $\mathrm{RevRes} \leftrightarrow \EOPL$ duality, Hoza--Zuckerman Lemma~2.1 progress-set HSGs (parameterized by \id{HZ18SmallSuccessRLSchedule}), CJSW24 conditional list-to-single refuter elimination, and Ren--Santhanam $\mathrm{PCMD}$ algebra and relativization oracles.
+\end{itemize}
+
+\subsection{Cross-Prover Context}
+\label{sec:cross-prover}
+
+Foundational building blocks related to our tracks have earlier machine-checked developments in Isabelle/HOL's Archive of Formal Proofs (all live-verified via HTTP~200): propositional proof systems and resolution calculi (\texttt{Propositional\_Proof\_Systems}~\cite{Michaelis2017_afp_propproof} and \texttt{Ordered\_Resolution\_Prover}~\cite{Schlichtkrull2018_afp_ordres}, related to Track~1), algebraic ideal-membership checking in polynomial rings (\texttt{PAC\_Checker}~\cite{Fleury2020_afp_pac}, related to polynomial calculus in \texttt{FourierSoSPCR}), Perron--Frobenius spectral-radius analysis (\texttt{Perron\_Frobenius}~\cite{Divason2016_afp_pf}, related to \id{spectralSens} in \texttt{ABKRT21ApproxDeg}), finite automata and game-based cryptography (\texttt{Finite\_Automata\_HF}~\cite{Paulson2015_afp_fahf} and \texttt{CryptHOL}~\cite{Lochbihler2017_afp_crypthol}, related to \texttt{OneWayQFA} and \texttt{RS21KTMeta}), and expander graphs (\texttt{Expander\_Graphs}~\cite{Karayel2023_afp_expanders}, related to \texttt{BN16Supcrit} and \texttt{HZ18RLHSG}). None of these AFP entries formalizes the proof-complexity separations, algebraic reconstruction theorems, $\QACz$ ancilla bounds, 1QFA hierarchies, or meta-complexity and $\CLS$ theorems documented here.
+
+
+\section{Threats to Validity and Limitations}
+\label{sec:limitations}
+
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \textbf{Zero precedence and source-header credit omissions.} This paper makes no precedence claims (\Cref{sec:related}). Across the $70$ frozen source files at \texttt{joshlf/pnp@63413f86}, $62/70$ ($88.57\%$) contain no external \texttt{https://github.com/...} URL anywhere (only $8$ modules, namely \id{BurgisserIkenmeyerFundInvCore}, all $4$ \texttt{CKRST20AlgNat} modules, \id{SmallSuccessRLHittingSetAtlas}, \id{FGHSBicubic2DKKTHardnessCore}, and \id{ProjectedGDAndContinuousLocalOptCore}, cite external GitHub URLs in their headers, and several frozen docstrings cite stale subpaths such as \id{SumOfSquares/FourierSOS.lean}, \id{KroneckerCoefficient.lean}, or \id{BranchingProgramMatrix.lean}). Complete external credit and exact verified file paths for all $16$ clusters are therefore supplied in \Cref{sec:related} and \texttt{ARTIFACT\_MAP.md}~\S7.
+
+  \item \textbf{Conditional hypotheses, context records, and model boundaries.} Several clusters prove conditional implications, factor external mathematical prerequisites through explicit record arguments, or formalize restricted parameter regimes:
+  \begin{itemize}[leftmargin=1.3em]
+    \item \texttt{GCTBIP19}: \id{ip17_*} and \id{bip19_*} take \id{RectKroneckerContext} (L944) and \id{BIP19OrbitClosureContext} (L293); Kadish--Landsberg padding inclusions and Schubert-variety plethysm positivity are specification fields of those records (with trivial witness \id{permMult}~$:= 0$ in \id{concreteBIP19OrbitClosureContext}), whereas \texttt{formal-papers} proves several Specht Kronecker and rectangular-Kronecker lemmas directly.
+    \item \texttt{CKRST20AlgNat} and \texttt{Raz10Redirect}: characteristic-$0$ non-existence of $\VP$-natural proofs against $\VNP$ (\id{krst22_thm1_10_vnp_succinct_hs_and_no_vp_natural_proofs}, L299) is conditional on $\mathrm{Perm}_m$ circuit hardness exceeding \id{algNWReconSizeBound}; $\VP \ne \VNP$ in \texttt{Raz10Redirect} is conditional on superpolynomial elusiveness (while the depth-$\lfloor d/3\rfloor$ bound of \id{raz_cor_4_6_unconditional_depth_d_div_3_lb} is unconditional).
+    \item \texttt{Depth3Recon}: algebraic uniqueness, subspace gluing, and Brill's equations are proved over \id{MvPolynomial} without Turing-machine runtime bounds or real-root bit-complexity models.
+    \item \texttt{QAC0Ancilla}, \texttt{Sherstov13Robust}, and \texttt{OneWayQFA}: \id{adoy25_thm52_cor53_parity_bootstrap} (L2374) proves $V.\mathrm{ancillae} \le 3 K m^{2^K}$ (constant~$3$); \id{approxDeg_compBlock_one_third_le} (L2585) carries unoptimized factor $102000$; and \id{po_int} (L2862) assumes the partial-order DFA sufficiency hypothesis \id{h_suff} for $\mathrm{MM\text{-}1QFA}$ intersection closure.
+    \item \texttt{CJSW24Refuters}: all constructive separations are implications from $\mathcal{D} \not\subseteq \mathcal{C}$ over local \id{OracleProg} machines, with explicit $\id{InBPP} \subseteq \id{InNP}$ and $\NP/\Sigma_2\Poly \subseteq \ParityP$ hypotheses on two subcases.
+    \item \texttt{RS21KTMeta} and \texttt{HZ18RLHSG}: \id{rs21_eight_way_parallel_crypto_kt_equivalence} (L1398) and \id{rs21_zero_error_meta_complexity_robustness} (L1668) factor multi-node reductions through \id{ParallelCryptoEightWayContext} and \id{ZeroErrorMetaRobustnessContext}; \id{cor4_1_small_success_rl_in_dspace} (L1244) takes the base Saks--Zhou matrix builder as a field of \id{HZ18SmallSuccessRLSchedule} (L1180).
+    \item \texttt{CLSPPADPLS}: FGHS reductions operate on preprocessed discrete promise instances and piecewise-bicubic grid polynomials without white-box Boolean-circuit-to-\id{PureCircuit} extraction.
+    \item \emph{Inherited repository modules}: $15$ clusters import definitions or theorems from the $90$ direct out-of-scope \id{PNP} modules (\Cref{sec:repo-deps}); in \texttt{CJSW24Refuters}, only the excluded closing atlas module imports out-of-scope \id{PNP} modules.
+  \end{itemize}
+
+  \item \textbf{External specification fidelity.} As detailed in \Cref{sec:wanted-specs}, \id{acceptance_probability} (L1263) mirrors \texttt{atlas-lean}'s \id{OneWayQuantumFiniteAutomataWanted.lean} over local \id{PNP} types without importing \id{PhyslibExt}, and \texttt{CJSW24Refuters} operates over local \id{OracleProg} machines with two additional inclusion hypotheses without transporting to \texttt{atlas-lean}'s \id{Cslib.Complexity} types.
+
+  \item \textbf{Excluded declarations, \id{Peano} ledger, and environment accounting.} Exactly $63$ user-written declarations across $17$ modules ($30$ direct flagged + $8$ transitive-only flagged declarations, plus $25$ flag-free \texttt{type\_of\%} wrappers across $7$ modules) are excluded from all positive claims (\Cref{sec:hygiene}), including all $19$ declarations reaching \id{FFL.FirstOrder.Arithmetic.Peano} ($17$ in their type, $2$ transitively). Per-module standalone \id{CoreM} attribution counts $22{,}869$ owned declarations ($22{,}866$ when all $70$ modules are loaded into a single merged environment, where $3$ realized Mathlib equational lemmas are attributed to out-of-scope sibling imports; \Cref{sec:metrics}). All $70$ files end with a trailing newline ($143{,}612$ POSIX lines $= 143{,}612$ physical lines).
+
+  \item \textbf{Bibliographic verification and frozen source docstring defects.} Every literature entry in \texttt{references.bib} was verified against live Handle, Crossref, and DataCite registries ($0$ preprints, $0$ peer-reviewed entries dated $2026$ or later). Auditing the frozen \texttt{.lean} docstrings uncovered $10$ citation defect families across $14$ modules ($21$ lines): two \texttt{BussYolcuRes} modules (\id{BussYolcuRegularResEffSimCore}, line~10, and \id{ShortLemmaPHPAndEffectiveResSimAtlas}, lines~21 and~61) cite \emph{Inform.\ Process.\ Lett.} volume~$185$ instead of~$186$ (whereas \id{RegularResNonClosureAndAutomHardnessTheorem}, line~17, cites~$186$), and \id{ShortLemmaPHPAndEffectiveResSimAtlas} (line~60) inserts a spurious ``p-'' into Buss and Yolcu's title~\cite{Buss2024_regular}; one \texttt{BussYolcuRes} header (\id{ShortLemmaPHPAndEffectiveResSimAtlas}, line~69) dates Alekhnovich--Johannsen--Pitassi--Urquhart's STOC paper to $2007$ instead of STOC~$2002$ / \emph{Theory Comput.}~$2007$~\cite{Alekhnovich2002_exponential,Alekhnovich2007_exponential}; two \texttt{FourierSoSPCR} modules (\id{SokolovSplitExpanderAndMN15Core}, line~35, and \id{FourierSoSPCRSeparationAtlas}, line~58) misname Mladen Mik{\v{s}}a as ``Matej''~\cite{Miksa2015_generalized}, and two \texttt{FourierSoSPCR} modules (\id{SokolovGadgetSymmetrySoSLB}, line~41, and \id{FourierBasisQuadRepProofCore}, line~42) cite a nonexistent ``\emph{SICOMP}~'21'' journal version of Atserias--Hakoniemi (published at CCC~$2019$~\cite{Atserias2019_size}); one \texttt{QAC0Ancilla} module (\id{QAC0ParityAncillaLowerBoundAtlas}, lines~95--97) pastes an arXiv subtitle onto Rosenthal's ITCS~$2021$ DOI~\cite{Rosenthal2021_bounds}, and the same module (line~69) misattributes \texttt{arXiv:2310.01347} (a Coble--Coudron--Nelson--Nezhadi preprint); \id{ABKRT21ResidualAndCompositionAtlas} (line~34) gives \texttt{15(1):76--96} instead of \texttt{15(2):163--196} for Laplante--Lee--Szegedy~\cite{Laplante2006_quantum}; \id{OneWayQuantumFiniteAutomataAtlas} (line~30) gives pages \texttt{332--342} instead of \texttt{332--341} for Ambainis--Freivalds~\cite{Ambainis1998_way}; three \texttt{CLSPPADPLS} modules cite Article~$27$ instead of Article~$26$ (\texttt{26:1--26:45}) for G\"o\"os et~al.~\cite{Goos2024_separations} (\id{RevResAndEOPLDualityCore}, line~13, gives \texttt{27:1--27:30}, and \id{CLSEqualsPPADInterPLSTheorem}, line~60, and \id{TFNPIntersectionsRevResAndCLSAtlas}, line~58, give Article~$27$); and \id{KRST22RSDesignVNPSuccinctKIGenerator} (lines~25--27, alongside \id{AlgebraicNaturalProofExistenceVsVNPHardnessTheorem}, line~33) conflates CKRST's FOCS~$2020$ paper~\cite{Chatterjee2020_existence} with KRST's STACS~$2022$ paper~\cite{Kumar2022_if}. All citations in \texttt{references.bib} use the verified registry metadata; preprints and one SODA~$2000$ reference whose ACM DOI fails Handle resolution are omitted.
+
+  \item \textbf{Verification trust boundary.} Native declaration, axiom-footprint, and computability counts were extracted in Lean \id{CoreM} from the precompiled \texttt{.olean} artifacts at \texttt{joshlf/pnp@63413f86}. Source byte identity against \texttt{git} HEAD and Lake \texttt{.trace} hash integrity were verified programmatically across all $70$ modules ($69/70$ non-synthetic \texttt{.trace} files matching both \id{Lake.computeTextFileHash} and \id{Lake.computeBinFileHash}, and $1/70$, \id{RegularResNonClosureAndAutomHardnessTheorem.trace}, carrying a cache-replay synthetic header with matching \texttt{.olean} binary hash \texttt{83165a9af1f1a70a}), without re-elaborating the modules from scratch or running an external kernel checker. All soundness guarantees therefore rest on the Lean~4.34.0 kernel and Lake build pipeline.
+\end{enumerate}
+
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We have documented $16$ clusters ($70$ Lean~4.34.0 modules, $143{,}612$ lines, $22{,}869$ cluster-owned declarations, $431.84$~MiB of \texttt{.olean} artifacts) at \texttt{joshlf/pnp@63413f86}~\cite{liebowfeeser2026pnp}, spanning propositional and semialgebraic proof complexity, elusive polynomial mappings and depth-3 reconstruction, geometric complexity theory and algebraic natural proofs, $\QACz$ ancilla bounds, noise-robust approximate-degree composition, spectral sensitivity, one-way quantum finite automata, conditional constructive separations, $\mathrm{KT}$ meta-complexity, small-success $\RL$ hitting sets, and $\CLS$/reversible-resolution duality. Native \id{CoreM} auditing confirms $0$ \texttt{sorry}, $0$ custom axioms, $62.06\%$ choice-free declarations, and $98.57\%$ computability, and every one of the $379$ cited declarations is verified free of all $63$ excluded barrier-synthesis, legacy-predicate, \id{Peano}-reaching, and \texttt{type\_of\%} declarations.
+
+The boundaries recorded in \Cref{sec:limitations} suggest direct follow-up formalization targets: discharging the representation-theoretic fields of \id{RectKroneckerContext} and \id{BIP19OrbitClosureContext} directly against Mathlib and Specht-module libraries; formalizing randomized Valiant--Vazirani and Sipser--G\'acs--Lautemann search-to-decision wrappers to drop the remaining $\NP$/$\ParityP$ inclusion premises in \texttt{CJSW24Refuters}; instantiating the full $\NC^0$ parallel-cryptography compilers behind \id{ParallelCryptoEightWayContext} and integrating a concrete Saks--Zhou matrix builder into \id{HZ18SmallSuccessRLSchedule}; adding white-box Boolean-circuit extraction to \id{PureCircuit} in \texttt{CLSPPADPLS}; and porting \id{acceptance_probability} directly onto \texttt{atlas-lean}'s \id{PhyslibExt} quantum-channel types.
+
+{\raggedright
+\bibliographystyle{plainnat}
+\bibliography{references}
+}
+
+\end{document}

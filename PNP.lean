@@ -163,6 +163,10 @@ import PNP.AS94DependencyOrderAndSharpnessTheorem
 import PNP.AS94OrderMartingaleAndPMeasureCore
 import PNP.AS94PMeasureUnionAndConservationCore
 import PNP.AS94SparseBPPAndBorelCantelliCore
+import PNP.AT25APC1HittingSetsAndPITCore
+import PNP.AT25ConstructiveSchwartzZippelCoding
+import PNP.AT25ConstructiveUnivariateFTAS12Core
+import PNP.AT25HittingSetsDWPHPEquivAndAPEPPAtlas
 import PNP.AV18KasteleynPlanarNCMatchingCore
 import PNP.AW85IteratedSimplificationCore
 import PNP.AW85KWiseRestrictionCore
@@ -997,6 +1001,10 @@ import PNP.CDKPT24ConstantFactorL1TreeFitAtlas
 import PNP.CEGARModelCheckCGJLV00Atlas
 import PNP.CEIDegreeBoundedGroebnerAlg
 import PNP.CEIResWidthToPCDegreeAndAutom
+import PNP.CELS18BaseCase
+import PNP.CELS18Case1Downward
+import PNP.CELS18SeriesParallelMultilinearCore
+import PNP.CELS18SuperconstantDepthHierarchy
 import PNP.CEMPTernarySemantic1NBPLowerBound
 import PNP.CES86FixedPointLabelingCore
 import PNP.CES86KripkeAndCTLSemanticsCore
@@ -1057,6 +1065,8 @@ import PNP.CLO25CoNondetCircuitRefuterCore
 import PNP.CLO25UniformRefuterSubexpNPTheorem
 import PNP.CLORS23IOPolyPseudodeterministicPrimesTheorem
 import PNP.CLSEqualsPPADInterPLSTheorem
+import PNP.CLSIMM2LowerBoundsAndSeparation
+import PNP.CLSIMM2MultilinearFormulaLB
 import PNP.CM81LookingBackDiagonalizationCore
 import PNP.CM81MachineAndRedModelCore
 import PNP.CM81SharpnessAndWitnessTheorem
@@ -1499,6 +1509,7 @@ import PNP.EM65CompositionAndNivatCore
 import PNP.EM65DecidabilityAndSharpnessTheorem
 import PNP.EM65FiniteTransducerCore
 import PNP.EMPFourInvertibleTreeEval1NBPLB
+import PNP.ERPLSSimulatesG1Theorem
 import PNP.Earley70ChartItemsCore
 import PNP.Earley70CompletenessAndSoundnessCore
 import PNP.Earley70CubicAndUnambiguousBoundsTheorem
@@ -2607,6 +2618,7 @@ import PNP.LinWonhamObservabilityNormalityCore
 import PNP.LinearAlgebraProofSystemCore
 import PNP.LinearAndInputResSeparations
 import PNP.LinearBoundedAutomataKuroda64Atlas
+import PNP.LinearDominanceG1Equivalence
 import PNP.LinearLoopRankingDichotomyCore
 import PNP.LinearLoopTerminationComplexityAtlas
 import PNP.LinearNonLinearBenton95Atlas
@@ -2875,6 +2887,7 @@ import PNP.MultigradedSyzygyAndSignedBarcodeCore
 import PNP.MultilinearAlgFregeSimulation
 import PNP.MultilinearAlgebraicProofAtlas
 import PNP.MultilinearCircuitVsFormulaAtlas
+import PNP.MultilinearDepthHierarchyAtlas
 import PNP.MultilinearFormulaAndLogProdCore
 import PNP.MultilinearTseitinAndSeparations
 import PNP.MultioracleInstanceHidingBF90Atlas
@@ -3388,6 +3401,8 @@ import PNP.PropositionalLiarGamesCore
 import PNP.PropositionalProofLengthsBussAtlas
 import PNP.PropositionalRamseyCore
 import PNP.ProppWilsonMonotoneCFTPCore
+import PNP.PseudoBooleanCPCompilerCore
+import PNP.PseudoBooleanDominanceCore
 import PNP.PseudodeterministicSubexpOS17Atlas
 import PNP.PseudorandomLiftingCKLM19Atlas
 import PNP.PseudorandomRestrictionsGMRTV12Atlas
@@ -4464,6 +4479,7 @@ import PNP.Watanabe87PolyReducibilityCore
 import PNP.Watanabe87RedHierarchyAndSharpnessTheorem
 import PNP.Watrous02QSZKAndAllenderDasMCSP
 import PNP.WeakAutomatabilityAndReflectionCore
+import PNP.WeakDominanceAndSymmetryERAtlas
 import PNP.WeakPSelectiveKo83Atlas
 import PNP.WeakPigeonholeCompositionCore
 import PNP.WeakPigeonholeRLogAtlas
