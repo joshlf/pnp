@@ -613,6 +613,7 @@ import PNP.BMS13JacobianFaithfulMapCore
 import PNP.BNS92CylinderIntersectionsAndDiscrepancyCore
 import PNP.BNS92GIPLowerBoundAndBranchingTradeoffCore
 import PNP.BNS92SharpnessAndWitnessTheorem
+import PNP.BOPSpecialDegreeLowerBound
 import PNP.BPSLovaszSchrijverLowerBounds
 import PNP.BPSNOFDiscrepancyAndGIPBounds
 import PNP.BPTParityGameLowerBoundsAndHierarchy
@@ -1803,10 +1804,13 @@ import PNP.Fortune79SparseCoNPGraphCore
 import PNP.Fortune79TreePruningCollapseCore
 import PNP.FossTweedieBackwardSRSAndAntiCFTPCore
 import PNP.FotakisOnlineFacilityPrimalDualCore
+import PNP.FourierBasisBOPCore
 import PNP.FourierBasisQuadRepProofCore
 import PNP.FourierBasisReverseSwitchCore
 import PNP.FourierGrowthPRGAtlas
 import PNP.FourierSoSPCRSeparationAtlas
+import PNP.FourierSplitQuadDegreeCore
+import PNP.FourierVsBooleanPCAtlas
 import PNP.FractionalCoversKKNAtlas
 import PNP.FractionalRectangleCoverCore
 import PNP.FramedCallCandidate
