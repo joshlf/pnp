@@ -1,0 +1,573 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,backgrounds,fit}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\newcommand{\doi}[1]{doi:\,\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\renewcommand{\UrlFont}{\ttfamily\small}
+\newcommand{\id}[1]{\ifmmode\text{\nolinkurl{#1}}\else{\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-\do\/}
+\makeatother
+\emergencystretch=3em\sloppy
+
+\newcommand{\Poly}{\mathsf{P}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\coNP}{\mathsf{coNP}}
+\newcommand{\UP}{\mathsf{UP}}
+\newcommand{\coUP}{\mathsf{coUP}}
+\newcommand{\PP}{\mathsf{PP}}
+\newcommand{\UPP}{\mathsf{UPP}}
+\newcommand{\VP}{\mathsf{VP}}
+\newcommand{\VNP}{\mathsf{VNP}}
+\newcommand{\ACz}{\mathsf{AC}^0}
+\newcommand{\BP}{\mathsf{BP}}
+\newcommand{\NBP}{\mathsf{NBP}}
+\newcommand{\BPBP}{\mathsf{BPBP}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\F}{\mathbb{F}}
+\newcommand{\IMM}{\mathrm{IMM}}
+\newcommand{\perm}{\mathrm{perm}}
+\newcommand{\detp}{\mathrm{det}}
+\newcommand{\dc}{\mathrm{dc}}
+\newcommand{\edc}{\mathrm{edc}}
+\newcommand{\ROABP}{\mathrm{ROABP}}
+\newcommand{\TreeEval}{\mathrm{TreeEval}}
+
+\title{\textbf{Algebraic Circuits, Branching Programs, Threshold Degree, and Near-Linear Sign-Rank Lower Bounds in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\thanks{Authored by an AI agent acting on joshlf's behalf.}\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We document a Lean~4.34.0 formalization of $9$ clusters ($48$ modules) across algebraic circuit complexity, branching programs and arbitrary-gate circuit wires, and threshold-degree, sign-rank, and parity-game solver lower bounds. (i)~Algebraic complexity: Cai, Chen, and Li's quadratic determinantal complexity lower bound for $\perm_n$ over every field of characteristic $\neq 2$, paired with the Euler Hessian-rank ceiling $n^2-1$, Landsberg and Ressayre's exact equivariant determinantal complexities ($2^m-1$ one-sided, $\binom{2m}{m}-1$ two-sided, and $M+1$ for sum-of-squares quadrics), and Alper, Bogart, and Velasco's singular-locus bounds giving $\dc(\perm_3)=7$ and $\dc(xy^2+yt^2+z^3)=5$; Kayal, Nair, and Saha's two-way exponential separation between multilinear depth-3 circuits and read-once oblivious algebraic branching programs ($\ROABP$s), the sharp $2 \to 3$ width phase transition via Marcus--Spielman--Srivastava $3$-regular bipartite Ramanujan $2$-lift towers, and skewed partial-derivative bounds for $\IMM$ and $\detp_D$; and Chillara, Engels, Limaye, and Srinivasan's superconstant multilinear depth hierarchy on series-parallel polynomials together with Chillara, Limaye, and Srinivasan's small-depth multilinear formula bounds for $\IMM_{2,d}$, Brent tightness, and characteristic-$0$ general-vs.-multilinear separation (contrasted with an explicit $\F_2$ polarization counterexample). (ii)~Branching programs and arbitrary-gate wire bounds: Cook, Edmonds, Medabalimi, and Pitassi's binary bottleneck evasion ($O(n^2)$ strong semantic $1\text{-}\NBP$) versus unconditional $2^{\Omega(n)}$ ternary semantic $1\text{-}\NBP$ lower bound, plus Edmonds, Medabalimi, and Pitassi's $4$-invertible $\TreeEval$ evasion and cut-rectangle parameterized lower bounds; Thathachar's unconditional strict read-$k$ hierarchy $\BP_{k+1} \not\subseteq \NBP_k$ and $\BP_{k+1} \not\subseteq \BPBP_k$ via hyperplanar sum predicates, corrected $2^{2k}$ Chebyshev variance bounds, and computable $\Q(\omega_3)$ Fourier mixing; and G\'al, Kouck\'y, Pudl\'ak, and Viola's arbitrary-gate wire lower bounds via vertex Menger and matroid closure (unconditional $\Omega(n^2)$ at depth~$1$ and $\Omega(n(\lg n/\lg\lg n)^2)$ at depth~$2$; parameterized over \id{DenselyRegularWireLB} at depth $\ge 3$), matching XOR range-detector upper bounds at all depths, linear-wire $\lambda_d(n)$ slow-depth trade-offs, transpose resilience, and pairwise-independent hashing. (iii)~Threshold degree, sign-rank, and parity-game solvers: Sherstov's optimal $\Omega(n)$ threshold degree and $2^{\Omega(n)}$ Krause--Pudl\'ak parity density for the intersection of two halfspaces (with a formal counterexample at $\alpha=1/100$ and verified proof at $\alpha=1/200$), Sherstov and Wu's near-linear $\Omega(n^{1-\varepsilon})$ monotone $\ACz$ threshold degree, $\exp(\Omega(n^{1-\varepsilon}))$ sign-rank, $\Omega(n^{1-\varepsilon})$ $\UPP$, and multiparty NOF discrepancy; and V\"oge and Jurdzi\'nski's discrete strategy improvement paired with Friedmann's unconditional exponential lower bounds for Zielonka's recursive algorithm ($5 F_{n+2}-6$ calls on $5n$ vertices) and strategy iteration ($9\cdot 2^n - 8$ steps on $10n+5$ vertices). Every metric is computed natively in Lean \id{CoreM} over precompiled \texttt{.olean} files ($367.52$~MiB) at public commit \texttt{3a201116}~\cite{liebowfeeser2026pnp}: $115{,}525$ lines, $14{,}717$ owned declarations ($11{,}206$ exported), $0$ \texttt{sorry}, $0$ axioms outside $\{\id{propext}, \id{Quot.sound}, \id{Classical.choice}\}$, $0$ \id{native_decide}, $0$ \id{maxHeartbeats} overrides, $8{,}309$ choice-free declarations ($56.46\%$), and $14{,}559$ computable declarations ($98.93\%$). We cite $306$ closure-checked declarations, exclude $30$ barrier-synthesis, \id{Peano}-reaching, or \texttt{type\_of\%} declarations, make no precedence claims, and compare all $9$ clusters against $36$ live-verified public Lean~4 repositories.
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+
+Lower bounds across algebraic circuits, read-$k$ branching programs, bounded-depth error-correcting codes, polynomial threshold functions, and parity-game solvers hinge on exact finite invariants: modular degeneracy primes in permanent Hessians, spectral gaps of $2$-lift Ramanujan towers, read-$16$ conflict graphs in multilinear formulas, second-moment denominators in segment colorings, vertex-disjoint path matroids, and exact binary-counter transition invariants in parity games. Checking these arguments in a proof assistant exposes hidden numeric slack, unstated characteristic restrictions, and exact hypothesis boundaries.
+
+This paper documents $48$ Lean~4.34.0~\cite{Moura2021_lean} modules at \texttt{joshlf/pnp@3a201116}~\cite{liebowfeeser2026pnp}, grouped into $9$ clusters across three tracks (\Cref{fig:arch}):
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Track~1, algebraic complexity} (\Cref{sec:track1}; $3$ clusters, $16$ modules, $38{,}009$ lines, $4{,}694$ owned declarations): \texttt{CharNe2Det}, \texttt{KNS16ROABP}, and \texttt{CELS18Multilin}.
+  \item \textbf{Track~2, branching programs and arbitrary-gate wire bounds} (\Cref{sec:track2}; $3$ clusters, $15$ modules, $35{,}485$ lines, $4{,}124$ owned declarations): \texttt{CEMPSem1NBP}, \texttt{Thathachar98BP}, and \texttt{GKPV12Wires}.
+  \item \textbf{Track~3, threshold degree, near-linear sign-rank, and parity-game solvers} (\Cref{sec:track3}; $3$ clusters, $17$ modules, $42{,}031$ lines, $5{,}899$ owned declarations): \texttt{Sherstov13TwoHalfspace}, \texttt{SW19AC0SignRank}, and \texttt{ParitySolvers}.
+\end{enumerate}
+
+\paragraph{What is and is not proved.}
+Six clusters (\texttt{KNS16ROABP}, \texttt{CELS18Multilin}, \texttt{Thathachar98BP}, \texttt{Sherstov13TwoHalfspace}, \texttt{SW19AC0SignRank}, and \texttt{ParitySolvers}) establish their main mathematical theorems directly over concrete polynomial, circuit, branching-program, or parity-game definitions without auxiliary hypothesis records, subject to explicit parameter thresholds noted below. Three clusters prove major theorems unconditionally while factoring specific general or higher-depth ingredients into explicit named predicates or records:
+\begin{itemize}[leftmargin=1.5em]
+  \item \texttt{CharNe2Det} proves the Cai--Chen--Li characteristic $\neq 2$ quadratic permanent bounds, the finite-group Landsberg--Ressayre exact equivariant complexities ($2^m-1$, $\binom{2m}{m}-1$, $M+1$), and Alper--Bogart--Velasco's regular Theorem~1.2, $\dc(\perm_3)=7$, and $\dc(xy^2+yt^2+z^3)=5$ unconditionally, while parameterizing arbitrary-group equivariant bounds over \id{MalcevLeviConjugacy} (discharged unconditionally for finite groups via \id{finite_group_malcevLeviConjugacy}) and general non-regular singular-locus bounds over \id{PullbackCodimBound}.
+  \item \texttt{CEMPSem1NBP} proves binary bottleneck evasion ($O(n^2)$ strong semantic $1\text{-}\NBP$), the unconditional $2^{\Omega(n)}$ ternary semantic $1\text{-}\NBP$ lower bound, and the $4$-invertible $\TreeEval$ sum-mod-$k$ evasion unconditionally, while parameterizing EMP18's syntactic and semantic $\TreeEval$ lower bounds over \id{EMPNoLargeCutRectangle} (without instantiating the tensor-switching argument or eliminating the $2^{3^h}$ semantic partition factor).
+  \item \texttt{GKPV12Wires} proves Menger's vertex theorem, bad-vertex matroid closure, unconditional arbitrary-gate code and hash wire lower bounds at depths~$1$ and~$2$, all XOR range-detector upper bounds across all depths (including linear-wire slow depth $\lambda_d(n)$), transpose resilience, and Theorem~5 IKOS hashing unconditionally, while encapsulating Pudl\'ak's depth $\ge 3$ densely-regular graph wire lower bounds inside \id{DenselyRegularWireLB}.
+\end{itemize}
+Every cluster subsection ends with a scope note, and \Cref{sec:limitations} gathers every parameter threshold, formalization boundary, and frozen-docstring defect in one place.
+
+\paragraph{Audit rules.}
+Three rules govern every metric and declaration citation in this paper.
+\begin{itemize}[leftmargin=1.5em]
+  \item \emph{Native accounting.} All counts in \Cref{tab:cluster_metrics,tab:noncomp} come from a Lean~4.34.0 program that loads the $48$ precompiled \texttt{.olean} modules and queries \id{Lean.collectAxioms}, \id{Lean.isNoncomputable}, \id{env.getModuleIdxFor?}, and \id{findDeclarationRanges?} (\Cref{sec:audit}).
+  \item \emph{Closure-checked citations.} A declaration is cited only if the full transitive closure of its type and proof term through non-Mathlib repository constants avoids nine flagged barrier-synthesis, legacy-predicate, and \id{Peano}-consistency constants, and only if it is neither a \texttt{type\_of\%} wrapper nor a theorem returning a \texttt{type\_of\%} record (\Cref{sec:hygiene}). This rule excludes $30$ declarations ($22$ flagged and $8$ flag-free \texttt{type\_of\%} wrappers) across $9$ closing modules.
+  \item \emph{No precedence claims.} \Cref{sec:related} compares all $9$ clusters against $36$ live-verified public Lean~4 repositories at pinned $40$-character commits ($274$ unique HTTP-200 \texttt{.lean} files) and records every overlap and scope boundary.
+\end{itemize}
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  track/.style={draw=black!45, rounded corners=3pt, fill=leanbg, inner sep=4.5pt},
+  thdr/.style={font=\fontsize{6.2pt}{7.4pt}\selectfont\bfseries, anchor=west, inner sep=1pt},
+  cl/.style={draw=leanblue!70!black, rounded corners=2pt, fill=white, align=center, minimum height=0.92cm, inner sep=3pt},
+  bar/.style={draw=leangreen!70!black, rounded corners=2pt, fill=leangreen!8, align=center, inner sep=4.5pt}
+]
+  \node[thdr] (h1) at (-1.35, 0.80) {Track~1: Algebraic Complexity ($3$c/$16$m, $38{,}009$ LoC, $4{,}694$ owned decls, $6/16$ zero-Mathlib)};
+  \node[cl, text width=4.45cm] (t1c1) at (1.02, 0) {\texttt{CharNe2Det} ($5$m)\\{\tiny CCL10 $\mathrm{char}\neq 2$ / LR17 $\edc$ / ABV17}};
+  \node[cl, text width=4.45cm] (t1c2) at (5.80, 0) {\texttt{KNS16ROABP} ($4$m)\\{\tiny $\ROABP \leftrightarrow \Sigma\Pi\Sigma^{\mathrm{ml}}$ / MSS15 $2$-lifts}};
+  \node[cl, text width=4.45cm] (t1c3) at (10.58, 0) {\texttt{CELS18Multilin} ($7$m)\\{\tiny $\Delta \le O(\log n/\log\log n)$ / $\IMM_{2,d}$}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, 1.04) (13.10, -0.56)}}] (tr1) {};
+  \end{scope}
+
+  \node[thdr] (h2) at (-1.35, -1.35) {Track~2: Branching Programs and Arbitrary-Gate Wire Bounds ($3$c/$15$m, $35{,}485$ LoC, $4{,}124$ owned decls)};
+  \node[cl, text width=4.45cm] (t2c1) at (1.02, -2.15) {\texttt{CEMPSem1NBP} ($4$m)\\{\tiny binary evasion vs.\ $2^{\Omega(n)}$ ternary / $\TreeEval$}};
+  \node[cl, text width=4.45cm] (t2c2) at (5.80, -2.15) {\texttt{Thathachar98BP} ($5$m)\\{\tiny $\BP_{k+1} \not\subseteq \NBP_k, \BPBP_k$ / $\Q(\omega_3)$}};
+  \node[cl, text width=4.45cm] (t2c3) at (10.58, -2.15) {\texttt{GKPV12Wires} ($6$m)\\{\tiny Menger matroid / $\lambda_d(n)$ XOR / IKOS}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -1.11) (13.10, -2.71)}}] (tr2) {};
+  \end{scope}
+
+  \node[thdr] (h3) at (-1.35, -3.50) {Track~3: Threshold Degree, Sign-Rank, and Parity-Game Solvers ($3$c/$17$m, $42{,}031$ LoC, $5{,}899$ owned decls)};
+  \node[cl, text width=4.45cm] (t3c1) at (1.02, -4.30) {\texttt{Sherstov13TwoHalfspace} ($4$m)\\{\tiny $\deg_\pm(H_1\wedge H_2)=\Omega(n)$ / KP $2^{\Omega(n)}$}};
+  \node[cl, text width=4.45cm] (t3c2) at (5.80, -4.30) {\texttt{SW19AC0SignRank} ($8$m)\\{\tiny $\ACz$ $\Omega(n^{1-\varepsilon})$ $\deg_\pm$, sign-rank, $\UPP$, NOF}};
+  \node[cl, text width=4.45cm] (t3c3) at (10.58, -4.30) {\texttt{ParitySolvers} ($5$m)\\{\tiny VJ00 SI / F11 $5F_{n+2}-6$ / F09 $9\cdot 2^n-8$}};
+  \begin{scope}[on background layer]
+    \node[track, fit={{(-1.50, -3.26) (13.10, -4.86)}}] (tr3) {};
+  \end{scope}
+
+  \node[bar, minimum width=14.92cm] (bot) at (5.80, -5.88) {
+    \textbf{Audit layer:} $9$ clusters ($48$ modules; $18/48$ zero direct Mathlib; $48/48$ non-synthetic Lake traces) $=$ $115{,}525$ LoC, $14{,}717$ owned decls\\
+    $0$ \texttt{sorry} $\cdot$ $0$ custom axioms $\cdot$ $0$ \texttt{native\_decide} $\cdot$ $0$ \texttt{maxHeartbeats} $\cdot$ $306$ cited $\cdot$ $30$ excluded declarations
+  };
+
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr1.south) -- (5.80, 0 |- tr2.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (5.80, 0 |- tr2.south) -- (5.80, 0 |- tr3.north);
+  \draw[-{Stealth[length=4pt]}, leangreen!70!black] (5.80, 0 |- tr3.south) -- (5.80, 0 |- bot.north);
+\end{tikzpicture}%
+}
+\caption{Three-track organization of the $9$ clusters ($48$ Lean~4.34.0 modules) at \texttt{joshlf/pnp@3a201116}~\cite{liebowfeeser2026pnp}.}
+\label{fig:arch}
+\end{figure}
+
+\section{Architecture, Native Audit, and Scope Hygiene}
+\label{sec:audit}
+
+\subsection{Cluster Architecture and Repository Dependencies}
+Each cluster contains four to eight compiled modules under \id{PNP/}: three clusters (\texttt{KNS16ROABP}, \texttt{CEMPSem1NBP}, \texttt{Sherstov13TwoHalfspace}) have four modules, three (\texttt{CharNe2Det}, \texttt{Thathachar98BP}, \texttt{ParitySolvers}) have five, \texttt{GKPV12Wires} has six, \texttt{CELS18Multilin} has seven, and \texttt{SW19AC0SignRank} has eight. Core and theorem modules build definitions and proofs, while a closing atlas module (or final section in \id{GKPV12DenselyRegularAndHash} and \id{TwoHalfspaceThresholdDegreeTheorem}) collects main theorems and cross-cluster bridges. Across the $48$ files, $18$ ($37.50\%$) contain zero direct \texttt{import Mathlib.*} lines ($217$ direct Mathlib~\cite{Mathlib2020_lean} import lines across the remaining $30$ files), including $4/5$ modules in \texttt{ParitySolvers} and $4/7$ in \texttt{CELS18Multilin}.
+
+Together the $48$ modules directly import $50$ other modules of the same repository (\texttt{ARTIFACT\_MAP.md}~\S2.1). Twenty modules ($41.67\%$) import zero out-of-scope \id{PNP} modules, including all four core and theorem modules of \texttt{CharNe2Det}, all four core and theorem modules of \texttt{Thathachar98BP}, and five of the six modules of \texttt{GKPV12Wires}. The remaining modules reuse earlier repository primitives for algebraic circuits and interlacing (\id{ROABPAndEvalDimensionCore}, \id{MSS15InterlacingRamanujanCore}, \id{ConstDepthMultilinearCircuitCore}, \id{MultilinearFormulaAndLogProdCore}), catalytic $\TreeEval$ (\id{TreeEvalCatalyticSpace}), superconcentrators and cell-probe bounds (\id{SuperconcentratorGraphCore}, \id{GM07CodeRedundancyTradeoffCore}), Boolean Fourier analysis, halfspace PTFs, sign-rank, and NOF discrepancy (\id{SherstovApproxDegreeDualCore}, \id{KOS04HalfspaceLearningAndPTFTheorem}, \id{BRSNewmanRationalSignCore}, \id{SherstovDiscrepancyAndCommLB}, \id{SherstovDirectionalDerivNOFDisjCore}), as well as parity-game foundations (\id{ParityGameUPCoUPAndWitnessing}). Whenever a cited theorem depends on an imported repository module, the cluster's scope note records that dependency.
+
+\subsection{Native Audit Method}
+\label{sec:metrics}
+A standalone Lean~4.34.0 program loads the precompiled \texttt{.olean} files ($385{,}376{,}952$ bytes, $367.52$~MiB) and inspects every constant in each module's \id{moduleData.constNames}. For each constant it queries \id{env.getModuleIdxFor?}, \id{Lean.collectAxioms}, \id{Lean.isNoncomputable}, visibility (\id{isPrivateName}), internal name status (\id{Name.isInternal}), declaration kind, and the 1-based line number of the declaration identifier via \id{findDeclarationRanges?} (\id{selectionRange.pos.line}). No source file is re-elaborated during the audit.
+
+All $48$ source files in the build workspace are byte-identical to public commit \texttt{3a201116} ($0/48$ drift), and every file ends with a trailing newline ($115{,}525$ POSIX \texttt{wc -l} lines $=$ $115{,}525$ physical lines; $103{,}970$ non-blank lines outside comments). Programmatic verification via \id{Lake.computeTextFileHash} and \id{Lake.computeBinFileHash} confirms $48/48$ non-synthetic Lake \texttt{.trace} matches verifying both source-text and \texttt{.olean} binary hashes ($0$ synthetic cache-replay traces). Evaluated per module in its dependency closure, the $48$ modules list $14{,}717$ raw constants, all $14{,}717$ of which are cluster-owned ($0$ cross-module re-exported compiler lemmas; $4{,}293$ user-written, $11{,}206$ exported, $11{,}941$ theorems, $2{,}532$ definitions).\footnote{Loading all $48$ modules simultaneously into one merged \id{Environment} attributes two realized Mathlib \texttt{congr\_simp} lemmas---\id{Rat.castHom.congr_simp} in \id{CLSIMM2LowerBoundsAndSeparation} (owned by \id{Mathlib.Data.Dyadic}) and \id{Fintype.equivFinOfCardEq.congr_simp} in \id{GKPV12Depth2And3CodeWireBounds} (owned by \id{Mathlib.LinearAlgebra.Matrix.Rank})---to out-of-scope dependencies of sibling modules, yielding $14{,}715$ merged-environment owned constants.} The audit verifies:
+\begin{itemize}[leftmargin=1.5em]
+  \item \textbf{Soundness hygiene:} $0$ uses of \id{sorryAx}; $100\%$ of axiom closures lie within $\{\id{propext}, \id{Quot.sound}, \id{Classical.choice}\}$; comment-stripped sources contain $0$ occurrences of \id{native_decide}, \id{maxHeartbeats}, \id{maxRecDepth}, \texttt{axiom}, \texttt{unsafe}, \texttt{opaque}, \id{implemented_by}, or \texttt{extern}.
+  \item \textbf{Axiom distribution:} $1{,}967$ owned declarations ($13.37\%$) are axiom-free (\texttt{\#[]}), $8{,}309$ ($56.46\%$) are choice-free, and $6{,}408$ ($43.54\%$) depend on \id{Classical.choice}.
+  \item \textbf{Computability:} $14{,}559$ owned declarations ($98.93\%$) are computable under \id{Lean.isNoncomputable}; $15$ of the $48$ modules contain zero \texttt{noncomputable} declarations, and \texttt{ParitySolvers} is $99.97\%$ computable ($3{,}130/3{,}131$).
+\end{itemize}
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{2.1pt}
+\begin{longtable}{@{}lrrrrrrrrrrrr@{}}
+\caption{Native Lean~4.34.0 metrics for the $9$ clusters ($48$ modules at \texttt{joshlf/pnp@3a201116}). Columns: module count (\texttt{M}), POSIX \texttt{wc -l} lines (\texttt{LoC}), lines outside comments (\texttt{LLoC}), cluster-owned declarations (\texttt{Owned} $=$ raw), exported (\texttt{Exp.}), axiom-free \texttt{\#[]}, choice-free (\texttt{CF}), using \id{Classical.choice} (\texttt{Ch}), computable (\texttt{Comp.}), \texttt{noncomputable} (exported/private), zero-Mathlib modules (\texttt{ZM}), and \texttt{.olean} size in MiB.}
+\label{tab:cluster_metrics}\\
+\toprule
+Cluster / Track & M & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endfirsthead
+\toprule
+Cluster / Track & M & LoC & LLoC & Owned & Exp. & \texttt{\#[]} & CF & Ch & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endhead
+\midrule
+\multicolumn{13}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{CharNe2Det} & 5 & 11,002 & 9,764 & 1,107 & 801 & 38 & 388 & 719 & 1,089 & 18 (15/3) & 1/5 & 49.71 \\
+\texttt{KNS16ROABP} & 4 & 9,710 & 8,549 & 1,394 & 1,089 & 219 & 906 & 488 & 1,360 & 34 (28/6) & 1/4 & 34.79 \\
+\texttt{CELS18Multilin} & 7 & 17,297 & 15,774 & 2,193 & 1,470 & 142 & 956 & 1,237 & 2,156 & 37 (35/2) & 4/7 & 66.46 \\
+\midrule
+\emph{Track 1 ($3$c/$16$m)} & \emph{16} & \emph{38,009} & \emph{34,087} & \emph{4,694} & \emph{3,360} & \emph{399} & \emph{2,250} & \emph{2,444} & \emph{4,605} & \emph{89 (78/11)} & \emph{6/16} & \emph{150.96} \\
+\midrule
+\texttt{CEMPSem1NBP} & 4 & 6,445 & 5,591 & 882 & 655 & 175 & 541 & 341 & 872 & 10 (10/0) & 1/4 & 15.42 \\
+\texttt{Thathachar98BP} & 5 & 10,822 & 9,725 & 1,593 & 1,078 & 418 & 861 & 732 & 1,588 & 5 (4/1) & 2/5 & 27.43 \\
+\texttt{GKPV12Wires} & 6 & 18,218 & 16,422 & 1,649 & 1,591 & 242 & 798 & 851 & 1,632 & 17 (17/0) & 3/6 & 45.65 \\
+\midrule
+\emph{Track 2 ($3$c/$15$m)} & \emph{15} & \emph{35,485} & \emph{31,738} & \emph{4,124} & \emph{3,324} & \emph{835} & \emph{2,200} & \emph{1,924} & \emph{4,092} & \emph{32 (31/1)} & \emph{6/15} & \emph{88.50} \\
+\midrule
+\texttt{Sherstov13TwoHalfspace} & 4 & 7,406 & 6,714 & 562 & 395 & 36 & 207 & 355 & 546 & 16 (12/4) & 1/4 & 18.05 \\
+\texttt{SW19AC0SignRank} & 8 & 22,754 & 21,041 & 2,206 & 1,408 & 193 & 985 & 1,221 & 2,186 & 20 (15/5) & 1/8 & 73.90 \\
+\texttt{ParitySolvers} & 5 & 11,871 & 10,390 & 3,131 & 2,719 & 504 & 2,667 & 464 & 3,130 & 1 (1/0) & 4/5 & 36.11 \\
+\midrule
+\emph{Track 3 ($3$c/$17$m)} & \emph{17} & \emph{42,031} & \emph{38,145} & \emph{5,899} & \emph{4,522} & \emph{733} & \emph{3,859} & \emph{2,040} & \emph{5,862} & \emph{37 (28/9)} & \emph{6/17} & \emph{128.06} \\
+\midrule
+\textbf{Total ($9$c/$48$m)} & \textbf{48} & \textbf{115,525} & \textbf{103,970} & \textbf{14,717} & \textbf{11,206} & \textbf{1,967} & \textbf{8,309} & \textbf{6,408} & \textbf{14,559} & \textbf{158 (137/21)} & \textbf{18/48} & \textbf{367.52} \\
+\end{longtable}
+\end{center}
+
+\subsection{Inventory of the 158 \texorpdfstring{\texttt{noncomputable}}{noncomputable} Declarations}
+Exactly $158$ owned declarations ($137$ exported, $21$ private) across $33$ modules are marked \texttt{noncomputable} ($15$ modules are $100\%$ computable, and $0$ choice-free declarations are \texttt{noncomputable}). \Cref{tab:noncomp} summarizes all $33$ modules, and \texttt{ARTIFACT\_MAP.md}~\S3 lists every individual declaration with its line anchor and audited axioms. They divide cleanly into field-generic \id{MvPolynomial}, matrix-rank, and Ramanujan-tower definitions in Track~1 ($89$ declarations); classical \id{Finset} fiber, \id{minVertexCut}, and finite-distribution helpers in Track~2 ($32$ declarations); and real-valued entropy, rational infima, dual polynomials, and the golden ratio \id{f11Phi} (the sole \texttt{noncomputable} declaration in \texttt{ParitySolvers}) in Track~3 ($37$ declarations).
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.0pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{6.65cm}c>{\raggedright\arraybackslash}p{4.85cm}@{}}
+\caption{Summary of the $158$ \texttt{noncomputable} declarations ($137$ exported, $21$ private) across the $33$ modules containing any ($15$ modules are $100\%$ computable).}
+\label{tab:noncomp}\\
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations (line) \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Module (\id{PNP/}) & \texttt{nc} (e/p) & Representative Declarations (line) \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{CharNe2Det} & \id{CaiChenLiCharNe2HessianCore} & 8 (8/0) & \id{genericMatrix} (L74), \id{permPoly} (L79), \id{formalHessian} (L209) \\
+\texttt{CharNe2Det} & \id{CaiChenLiCharNe2DetLowerBoundTheorem} & 2 (2/0) & \id{cclGramBlock} (L338), \id{cclBlockDiff} (L447) \\
+\texttt{CharNe2Det} & \id{LandsbergRessayreEquivDetCore} & 4 (3/1) & \id{walshProj} (L1996), \id{walshWeightDim} (L2003), \id{sumSqQuadric} (L3149); $1$ private \\
+\texttt{CharNe2Det} & \id{ABV17HypersurfaceSingularLocusDetCore} & 4 (2/2) & \id{AffineDetRep.linPoly} (L275), \id{abvCubic} (L2218); $2$ private \\
+\texttt{KNS16ROABP} & \id{KNS16ExpanderEvalDimROABPCore} & 20 (15/5) & \id{prodGatePoly} (L255), \id{evalDim} (L892), \id{varOrderOfList} (L2049); $5$ private \\
+\texttt{KNS16ROABP} & \id{KNS16SkewedPartialDerivIMMCore} & 13 (12/1) & \id{skewedPDeriv} (L179), \id{skewedPDDim} (L563), \id{immPoly} (L885); $1$ private \\
+\texttt{KNS16ROABP} & \id{KNS16MultilinearDepth3VsROABPTheorem} & 1 (1/0) & \id{ramanujanBipartite3RegularTower} (L908) \\
+\texttt{CELS18Multilin} & \id{CELS18SeriesParallelMultilinearCore} & 8 (8/0) & \id{relrkSq} (L70), \id{relrk} (L75), \id{celsPoly} (L540) \\
+\texttt{CELS18Multilin} & \id{CELS18BaseCase} & 7 (7/0) & \id{segProbSpace} (L125), \id{SegFamily.liveY} (L368), \id{seg0LinearGood} (L954) \\
+\texttt{CELS18Multilin} & \id{CELS18Case1Downward} & 6 (6/0) & \id{case1Space} (L478), \id{constSubst} (L1969), \id{patchE3} (L2435) \\
+\texttt{CELS18Multilin} & \id{CELS18SuperconstantDepthHierarchy} & 6 (6/0) & \id{patchSubsegs} (L149), \id{subSegFamily} (L393), \id{celsParamsWitness} (L2159) \\
+\texttt{CELS18Multilin} & \id{CLSIMM2MultilinearFormulaLB} & 2 (1/1) & \id{immBlockMat} (L260); $1$ private \\
+\texttt{CELS18Multilin} & \id{CLSIMM2LowerBoundsAndSeparation} & 8 (7/1) & \id{clsProbSpace} (L86), \id{clsStdMat} (L185), \id{GenSPSFormula.eval} (L2120); $1$ private \\
+\texttt{CEMPSem1NBP} & \id{SemanticReadOnceNBPRectangleCore} & 4 (4/0) & \id{VarsPre} (L395), \id{VarsSuf} (L400), \id{SyntacticPreRect} (L422) \\
+\texttt{CEMPSem1NBP} & \id{CEMPTernarySemantic1NBPLowerBound} & 5 (5/0) & \id{cempHardMatrix} (L1083), \id{hardTernaryFn} (L1095), \id{MiddleCompFiber} (L1204) \\
+\texttt{CEMPSem1NBP} & \id{EMPFourInvertibleTreeEval1NBPLB} & 1 (1/0) & \id{restrictCut} (L1274) \\
+\texttt{Thathachar98BP} & \id{Thathachar98PseudoRectangleChebyshev} & 1 (0/1) & $1$ private helper declaration \\
+\texttt{Thathachar98BP} & \id{Thathachar98AlmostUniversalHashMixing} & 3 (3/0) & \id{substPairs} (L2541), \id{substPairsEquiv} (L2753), \id{substPairsTwo} (L3068) \\
+\texttt{Thathachar98BP} & \id{Thathachar98ExpLowerBoundsTheorem} & 1 (1/0) & \id{chspPairsEquiv} (L440) \\
+\texttt{GKPV12Wires} & \id{GKPV12XORCircuitAndChernoffCore} & 8 (8/0) & \id{XORCircuit.evalValZ2} (L197), \id{XORCircuit.comp} (L447), \id{uniformTupleDist} (L1961) \\
+\texttt{GKPV12Wires} & \id{GKPV12ArbitraryGateCodeMatroid} & 4 (4/0) & \id{DiGraph.minVertexCut} (L371), \id{DiGraph.maxDisjointPaths} (L390), \id{ArbitraryGateCircuit.eval} (L1600) \\
+\texttt{GKPV12Wires} & \id{GKPV12Depth2And3CodeWireBounds} & 2 (2/0) & \id{uniformPowersetCardDist} (L2586), \id{shiftedUniformPowersetCardDist} (L2677) \\
+\texttt{GKPV12Wires} & \id{GKPV12Depth3AndLinearTradeoff} & 1 (1/0) & \id{fixRightInputs} (L2438) \\
+\texttt{GKPV12Wires} & \id{GKPV12DenselyRegularAndHash} & 2 (2/0) & \id{compArbitrary} (L1464), \id{collapseAffineWalkHash} (L1810) \\
+\texttt{Sherstov13TwoHalfspace} & \id{TwoHalfspaceModularFourierCore} & 1 (1/0) & \id{binEntropy} (L53) \\
+\texttt{Sherstov13TwoHalfspace} & \id{TwoHalfspaceCorrelationZeroingCore} & 7 (5/2) & \id{finAvgIP} (L201), \id{slicePoly} (L1159), \id{expectMuPoly} (L1431); $2$ private \\
+\texttt{Sherstov13TwoHalfspace} & \id{TwoHalfspaceRationalConverseCore} & 8 (6/2) & \id{ratPosApproxErr} (L72), \id{partialLeft} (L385), \id{polyOfMv} (L1384); $2$ private \\
+\texttt{SW19AC0SignRank} & \id{SW19CompressorAndEncodingCore} & 2 (2/0) & \id{blockDisjDNF} (L1396), \id{composeMonotoneAndOrAnd} (L2605) \\
+\texttt{SW19AC0SignRank} & \id{SW19SmoothORDualCore} & 3 (2/1) & \id{innerPolyOn} (L102), \id{mv1ToPoly} (L1012); $1$ private \\
+\texttt{SW19AC0SignRank} & \id{SW19MassShiftingAndBoundedMPDualCore} & 4 (1/3) & \id{rsCorrectorNat} (L383); $3$ private \\
+\texttt{SW19AC0SignRank} & \id{SW19AC0ThresholdDegAmplificationTheorem} & 2 (1/1) & \id{sw19PolylogExp} (L1952); $1$ private \\
+\texttt{SW19AC0SignRank} & \id{SW19AC0SignRankAmplificationCore} & 9 (9/0) & \id{litDNF} (L1213), \id{sw19SmoothAlpha3k} (L2640), \id{sw19SmoothBeta3k} (L2642) \\
+\texttt{ParitySolvers} & \id{ParityGameSolverLowerBoundsAtlas} & 1 (1/0) & \id{f11Phi} (L70) \\
+\end{longtable}
+\end{center}
+
+\subsection{Exclusion Rules, \texorpdfstring{\texttt{type\_of\%}}{type\_of} Audit, and \texorpdfstring{\id{Peano}}{Peano} Ledger}
+\label{sec:hygiene}
+To isolate the technical lower bounds and separations from repository-wide barrier syntheses, we compute the full transitive dependency closure of every owned declaration through non-Mathlib, non-core constants and exclude every declaration that either:
+\begin{enumerate}[leftmargin=1.6em]
+  \item reaches any of nine flagged constants (\id{FFL.Entailment.Consistent}, \id{FFL.FirstOrder.Arithmetic.Peano}, \id{AlgorithmicLowerBoundHypothesis}, \id{WilliamsComplexitySystem} [$0$ hits], \id{ConstructiveKarpLipton.InPPoly}, \id{InPolySigma2}, \id{InPolySigma3}, \id{four_barrier_and_escape_route_synthesis}, or \id{unconditional_constructive_separations_choice_free}); or
+  \item uses Lean's \texttt{type\_of\%} elaborator to restate other theorems by reference (or returns a \texttt{type\_of\%} package record).
+\end{enumerate}
+This mechanical filter excludes exactly $30$ declarations across $9$ closing modules (leaving $39/48$ modules with $0$ exclusions): $22$ flagged declarations ($18$ direct and $4$ transitive-only, of which $13$ also use \texttt{type\_of\%}) plus $8$ flag-free \texttt{type\_of\%} wrappers across five Atlas modules ($21$ excluded \texttt{type\_of\%} declarations total: $20$ directly containing \texttt{type\_of\%} tokens across $210$ source lines / $210$ occurrences, plus \id{sw19_ac0_near_linear_signRank_grand_atlas}, which inhabits the \texttt{type\_of\%} record \id{SW19AC0NearLinearSignRankAtlasPackage}). Exactly $12$ declarations reach \id{FFL.FirstOrder.Arithmetic.Peano} across $8$ closing modules (\texttt{ParitySolvers} has $0$): $9$ directly in their type, $1$ directly in its proof term (\id{BeyondMignonRessayreDetCompAtlas.beyond_mignon_ressayre_unconditional_atlas}, L320), and $2$ transitively only (\id{bridge_four_peano_free_barriers} at L420 and \id{thathachar98_readk_hierarchy_unconditional_atlas} at L450 of \id{Thathachar98ReadKHierarchySeparationAtlas}). All $12$ are among the $30$ exclusions cataloged in \texttt{ARTIFACT\_MAP.md}~\S\S4--5. Every one of the $306$ declarations cited in \Cref{sec:track1,sec:track2,sec:track3} and mapped in \texttt{ARTIFACT\_MAP.md}~\S8 has $0$ direct or transitive flagged hits and $0$ \texttt{type\_of\%} references. (In particular, \id{gkpv12_peano_free_barrier_landscape} at L3078 of \id{GKPV12DenselyRegularAndHash} is verified clean.)
+
+
+\section{Algebraic Complexity}
+\label{sec:track1}
+
+\subsection{Permanent vs.\ Determinant Over \texorpdfstring{$\mathrm{char}\neq 2$}{char != 2}, Equivariant Bounds, and Singular Loci (\texttt{CharNe2Det})}
+\label{sec:charne2det}
+
+The \texttt{CharNe2Det} cluster ($11{,}002$ lines, $1{,}107$ owned declarations across $5$ modules, $15$ exported \texttt{noncomputable} declarations, $1/5$ modules without direct Mathlib imports) formalizes three advances beyond Valiant's determinant-vs.-permanent framework~\cite{Valiant1979_stoc,Valiant1979_tcs} and Mignon and Ressayre's characteristic-$0$ quadratic bound~\cite{Mignon2004_imrn}: Cai, Chen, and Li's quadratic lower bound over every field of characteristic $\neq 2$~\cite{Cai2008_stoc,Cai2010_quadratic}, Landsberg and Ressayre's exact equivariant determinantal complexities~\cite{Landsberg2016_itcs,Landsberg2017_permanent}, and Alper, Bogart, and Velasco's singular-locus bounds~\cite{Alper2017_singular}.
+
+\begin{theorem}[Characteristic $\neq 2$ Permanent Lower Bound, Exact Equivariant Complexity, and Singular-Locus Bounds]
+\label{thm:charne2det}
+Across the five \texttt{CharNe2Det} modules:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Formal Hessians, Euler rank ceiling, and characteristic $\neq 2$ quadratic lower bounds.} Over any field $F$, an affine determinantal representation \id{AffineDetRep} (L104 in \texttt{CaiChenLiCharNe2HessianCore}; predicate \id{HasDetRep}, L117) of size $m$ for a polynomial $f$ satisfies $\mathrm{rank}(\id{formalHessian}~f~x_0) \le 2m$ at every zero $x_0$ of $f$ (\id{permPoly}, L79; \id{detPoly}, L84; \id{formalHessian}, L209; \id{detPoly_hessian_rank_le_two_mul}, L1395; \id{two_mul_ge_hessian_rank_of_affineDetRep}, L1435). By the formal Euler identity (\id{euler_identity_hessian}, L1512), whenever $p = \mathrm{char}(F) \mid (n-1)$ the permanent Hessian rank is capped at $n^2-1$ (\id{perm_hessian_rank_le_sq_sub_one_of_dvd}, L1578). Evaluating at \id{cclMatrix} (L1588) and bounding the off-diagonal Gram product (\id{cclGram_rank_le_hessian_rank}, L2080) yields $\perm_{n+1}(\id{cclMatrix}) = 0$ and Hessian rank $\ge (n-2)(n-3)$ in two complementary parameter cases: Case~1 ($n \equiv -1$, $v=1$, $23 \neq 0$, \id{ccl_thm2_3_case1}, L706 in \texttt{CaiChenLiCharNe2DetLowerBoundTheorem}) and Case~2 ($n \equiv -2$, $v=2$, $3,5 \neq 0$, \id{ccl_thm2_3_case2}, L721), resolving the exact prime degeneracies at $p \in \{3, 5, 23\}$ (\id{ccl_p23_degeneracy_and_recovery}, L764; \id{ccl_p3_degeneracy_and_recovery}, L777; \id{ccl_p5_degeneracy_and_recovery}, L789). Together with monotonicity of \id{HasDetRep}, this proves $(N-p-2)(N-p-3) \le 2m$ for every odd prime $p = \mathrm{char}(F)$ and $(n-2)(n-3) \le 2m$ in characteristic~$0$, paired directly with the $N^2-1$ Euler ceiling (\id{ccl_quadratic_lower_bound_odd_prime}, L961; \id{ccl_quadratic_lower_bound_charZero}, L1043; \id{euler_cap_vs_ccl_lower_bound}, L1073).
+  \item \emph{Exact equivariant determinantal complexity.} Grenet's size-$(2^m-1)$ representation holds over every commutative ring (\id{grenet_hasDetRep}, L822 in \texttt{LandsbergRessayreEquivDetCore}), and Landsberg and Ressayre's size-$(\binom{2m}{m}-1)$ two-sided equivariant representation holds whenever $m! \neq 0$ in $F$ (\id{lr_hasDetRep}, L1202). Characterizing the canonical padding stabilizer (\id{stabilizer_characterization}, L1618), proving Maschke-averaging Levi conjugacy unconditionally for finite groups whose order is invertible in $F$ (\id{MalcevLeviConjugacy}, L1702; \id{finite_group_malcevLeviConjugacy}, L1711), and diagonalizing elementary-abelian $2$-group tori via Walsh characters (\id{walsh_diagonalization}, L2072) yields exact one-sided equivariant complexity $\edc_L(\perm_m) = 2^m - 1$ and two-sided $\edc(\perm_m) = \binom{2m}{m} - 1$ for $m \ge 3$ and $m! \neq 0$ (\id{lr_thm2_8_of_malcevLevi}, L2742; \id{lr_thm2_8_exact}, L2891; \id{lr_thm2_1_of_malcevLevi}, L2929; \id{lr_thm2_1_exact}, L3139), plus exact sign-equivariant complexity $M+1$ for the $M$-variable sum-of-squares quadric (\id{quadric_edc_exact}, L3490).
+  \item \emph{Singular-locus bounds and exact low-degree complexities.} For any homogeneous polynomial $f$ of degree $d \ge 3$, the corank-$\ge 2$ locus of an affine determinantal representation lies inside \id{SingLocus} (\id{SingLocus}, L145; \id{abv_prop2_1_pullback_subset_singLocus}, L254 in \texttt{ABV17HypersurfaceSingularLocusDetCore}). Regular representations ($\mathrm{rank}(A(0))=m-1$) unconditionally yield a singular subspace $K$ with $|\sigma| \le (m-1)+\dim K$ (\id{abv_thm1_2_regular}, L801), and general representations satisfy $\mathrm{codim}(\mathrm{Sing}) + 1 \le m$ under \id{PullbackCodimBound} (\id{PullbackCodimBound}, L874; \id{abv_thm1_2_general}, L882; nonsingular specialization \id{abv_cor1_6_nonsingular}, L902). Unconditionally, $\dc(\perm_3) = 7$ over every field with $2 \neq 0$ (\id{abv_cor1_4_perm3_exact}, L2121), $\mathrm{Sing}(\perm_n)$ contains a codimension-$2n$ linear subspace showing the singular-locus barrier stops at $2n+1$ (\id{abv_remark1_5_sing_perm_codim_le_two_mul}, L2163), and the cubic surface \id{abvCubic} ($x y^2 + y t^2 + z^3$, L2218) has exact $\dc = 5$ whenever $2, 3 \neq 0$ (\id{abv_thm1_8_cubic_surface}, L3444; pillar summaries \id{pillar_I_caiChenLi_charNe2_det_lb}, L92; \id{pillar_II_landsbergRessayre_equiv_det}, L127; \id{pillar_III_abv_singular_locus_det}, L161 in \texttt{BeyondMignonRessayreDetCompAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} All four core and theorem modules import zero out-of-scope \id{PNP} modules. Arbitrary-group equivariant bounds (\id{lr_thm2_8_of_malcevLevi}, \id{lr_thm2_1_of_malcevLevi}) take \id{MalcevLeviConjugacy}, which is discharged unconditionally for finite signed-alternating groups via \id{finite_group_malcevLeviConjugacy} in \id{lr_thm2_8_exact} and \id{lr_thm2_1_exact}. General non-regular singular-locus bounds (\id{abv_thm1_2_general}) take \id{PullbackCodimBound}, whereas \id{abv_thm1_2_regular}, \id{abv_cor1_4_perm3_exact}, and \id{abv_thm1_8_cubic_surface} are unconditional. Three closing barrier declarations in \id{BeyondMignonRessayreDetCompAtlas} (L281, L320, L362) are excluded (\Cref{sec:hygiene}).
+
+\subsection{Read-Once Oblivious ABPs vs.\ Multilinear Depth-3 Circuits (\texttt{KNS16ROABP})}
+\label{sec:kns16roabp}
+
+The \texttt{KNS16ROABP} cluster ($9{,}710$ lines, $1{,}394$ owned declarations across $4$ modules, $28$ exported \texttt{noncomputable} declarations, $1/4$ modules without direct Mathlib imports) formalizes Kayal, Nair, and Saha's two-way exponential separation between multilinear depth-3 circuits and $\ROABP$s over arbitrary fields~\cite{Kayal2016_stacs,Kayal2020_toct}, building on Nisan's non-commutative rank~\cite{Nisan1991_stoc}, Nisan--Wigderson partial derivatives~\cite{Nisan1996_partial}, Forbes--Shpilka $\ROABP$s~\cite{Forbes2013_focs}, and Marcus--Spielman--Srivastava bipartite Ramanujan $2$-lifts~\cite{Marcus2015_interlacing}.
+
+\begin{theorem}[Two-Way $\ROABP$ vs.\ Multilinear Depth-3 Separation and Sharp $2 \to 3$ Phase Transition]
+\label{thm:kns16}
+Across the four \texttt{KNS16ROABP} modules:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Superposition complexity, evaluation dimension, and width-6 collapse.} Over \id{Depth3SPSCircuit} (L261 in \texttt{KNS16ExpanderEvalDimROABPCore}) with syntactic multilinearity \id{IsMultilinearSPS} (L286), testing whether a depth-3 multilinear circuit admits a $t$-superposition base partition (\id{HasSuperpositionBaseSets}, L324) is equivalent to graph $t$-colorability, reducing $3$-colorability to $t$-superposition for every $t \ge 3$ (\id{kns16_obs1_superposition_iff_kColorable}, L579; \id{kns16_obs1_threeColor_reduces_to_tSuperposition}, L740). Evaluation dimension \id{evalDim} (L892) is subadditive (\id{kns16_lemma8_evalDim_add}, L898), attains $2^{|Y|}$ on linearly independent multilinear expansions (\id{kns16_lemma11_evalDim_multilinear_indep}, L1053), and is bounded by $\ROABP$ width across every prefix of the variable order (\id{kns16_lemma12_roabp_evalDim_le}, L1459). Every multilinear depth-3 circuit with top fan-in $\le 2$ and $\le 2$ variables per linear form collapses to a width-$6$ $\ROABP$ (\id{kns16_obs3_topFanIn2_atMost2Vars_width6_roabp}, L3297).
+  \item \emph{Ramanujan $2$-lift tower and sharp $2 \to 3$ exponential phase transition.} Iterating Marcus--Spielman--Srivastava $2$-lifts from $K_{3,3}$ constructs an infinite tower of $3$-regular bipartite Ramanujan graphs on $6 \cdot 2^k$ vertices satisfying \id{HasRamanujan3Charpoly} (roots $\le 2\sqrt{2} < 17/6$, L427; \id{ramanujan3BipartiteGraphTower_exists}, L869 in \texttt{KNS16MultilinearDepth3VsROABPTheorem}). Over every field $F$, edge-expansion $h \ge 1/12$ of this tower produces two explicit multilinear depth-3 families forcing exponential $\ROABP$ width in any variable order: top fan-in $3$ with $\le 2$ variables per form forces width $\ge 2^{n/360}$ (\id{kns16_thm2_part1_unconditional}, L1570), and top fan-in $2$ with $\le 3$ variables per form forces width $\ge 2^{n/740}$ (\id{kns16_thm2_part2_unconditional}, L2631), completing the sharp $2 \to 3$ dichotomy (\id{kns16_direction1_sharp_phase_transition}, L2666).
+  \item \emph{Reverse separation: skewed partial derivatives for $\IMM$ and $\detp_D$.} Defining the order-$k$ skewed partial-derivative operator \id{skewedPDeriv} (L179 in \texttt{KNS16SkewedPartialDerivIMMCore}) and its dimension \id{skewedPDDim} (L563), every multilinear depth-3 circuit satisfies $\id{skewedPDDim} \le \id{topFanIn} \cdot (k+1)\binom{n_X}{k}$ (\id{kns16_lemma26_multilinear_sps_skewedPDDim_le}, L832), whereas a simple projection of $\IMM_{n, 6k-1}$ onto \id{immProjPoly} achieves $\id{skewedPDDim} \ge n^{2k}$ (\id{kns16_claim24_immProj_simpleProj}, L1154; \id{kns16_claim25_immProj_skewedPDDim_ge}, L1441). For every field $F$ and $n \ge 11$, any multilinear depth-3 circuit for \id{immProjPoly} or $\IMM_{n, 6k-1}$ requires $\id{topFanIn}\cdot(k+1) \ge (n / (4e))^k$ and $\ge n^{k/300}$ (\id{kns16_thm4_immProj_multilinear_sps_lb}, L1711; \id{kns16_thm4_imm_multilinear_sps_lb}, L1764), while $\IMM_{n,d}$ admits a width-$2n$ $\ROABP$ (\id{kns16_obs5_imm_roabp_width_2n}, L1820) and \id{immProjPoly} has a linear-size multilinear depth-4 $\Pi\Sigma\Pi$ circuit of wire count $k(1 + 6n^2)$ (\id{kns16_thm6_depth4_psp_vs_depth3_sps}, L2311). Projecting $\detp_D$ onto \id{immProjPoly} gives exponential multilinear depth-3 lower bounds for $\detp_D$ for all $D \ge 45$ (\id{kns16_cor27_det_multilinear_sps_exp_lb}, L3181; \id{kns16_cor27_det_multilinear_sps_two_pow_lb}, L3199).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The \id{ROABP} model and interlacing-family $2$-lift lemma are imported from \id{ROABPAndEvalDimensionCore} and \id{MSS15InterlacingRamanujanCore}. Every lower bound in \Cref{thm:kns16} is unconditional over an arbitrary field $F$, using explicit thresholds ($h = 1/12$, exponents $n/360$ and $n/740$, $n \ge 11$, $D \ge 45$). All six declarations of \id{ROABPAndMultilinearDepth3SeparationAtlas} are excluded (\Cref{sec:hygiene}).
+
+\subsection{Superconstant Multilinear Depth Hierarchy and \texorpdfstring{$\IMM_{2,d}$}{IMM\_\{2,d\}} Formula Bounds (\texttt{CELS18Multilin})}
+\label{sec:cels18multilin}
+
+The \texttt{CELS18Multilin} cluster ($17{,}297$ lines, $2{,}193$ owned declarations across $7$ modules, $35$ exported \texttt{noncomputable} declarations, $4/7$ modules without direct Mathlib imports) formalizes Chillara, Engels, Limaye, and Srinivasan's superconstant depth hierarchy for syntactic multilinear circuits~\cite{Chillara2018_focs} and Chillara, Limaye, and Srinivasan's small-depth multilinear formula bounds for $\IMM_{2,d}$~\cite{Chillara2018_stacs,Chillara2019_sicomp}, alongside Raz's multilinear separation framework~\cite{Raz2006_toc,Raz2009_jacm,Raz2009_cc}, Brent depth reduction~\cite{Brent1974_jacm}, Hrube{\v{s}}--Yehudayoff homogeneous bounds~\cite{Hrubes2011_cc}, and the Gupta--Kamath--Kayal--Saptharishi depth-3 chasm~\cite{Gupta2013_focs,Gupta2016_sicomp}.
+
+\begin{theorem}[Superconstant Multilinear Depth Hierarchy, $\IMM_{2,d}$ Formula Bounds, and General-vs.-Multilinear Separation]
+\label{thm:cels18}
+Across the seven \texttt{CELS18Multilin} modules:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Series-parallel polynomials, relative rank, and Tur\'an conflict extraction.} Relative partial-derivative rank \id{relrk} (L75 in \texttt{CELS18SeriesParallelMultilinearCore}) is strictly multiplicative across disjoint products (\id{relrk_list_prod_eq}, L269) and drops to $\id{relrk}^2 \le 1/2$ on unbalanced linear forms (\id{negctrl_odd_linear_relrkSq_le_half}, L385). The recursive series-parallel family \id{celsPoly} (L540) admits a linear-size product-depth $(\Delta+1)$ multilinear circuit ($\id{size} \le 6n-5$, \id{celsPoly_linear_size_circuit}, L1732) while retaining full relative rank $1$ under every restriction sample (\id{celsPoly_restr_full_rank}, L2375). The formalization avoids read-$k$ Chernoff bounds by proving a greedy Tur\'an independent-set theorem (\id{turan_greedy_indep_set}, L3381) and extracting an independent set of size $\ge t/120001$ from any read-$16$ conflict graph (\id{read16_conflict_indep_set}, L3420).
+  \item \emph{Superconstant multilinear depth hierarchy.} Under the explicit parameter bundle \id{CELSParams} ($k \ge 10^6$, $m \ge k^{20}$, $1 \le q \le k^{1/10}$, $\Delta_{\max} \ge 1$, L55 in \texttt{CELS18BaseCase}), the four-case induction establishes the base case (\id{cels_thm16_base}, L1800), Case~0 uncovered segments (\id{cels_thm16_case0}, L2678 in \texttt{CELS18Case1Downward}), Case~1 downward induction (\id{cels_case1_claim20}, L221; \id{cels_case1_downward_ind}, L1803; \id{cels_thm16_case1}, L3394), and Cases~2 and~3 (\id{cels_thm16_case2}, L958; \id{cels_thm16_case3}, L1574 in \texttt{CELS18SuperconstantDepthHierarchy}), yielding Theorem~16 (\id{cels_thm16}, L1912). Thus every product-depth $\le \Delta$ multilinear circuit computing \id{celsPoly} has size $> \exp(q/(2\Delta))/3$ (\id{cels_thm13}, L2081), separating product-depth $\Delta$ from $\Delta+1$ superpolynomially over every field (\id{cels_cor14}, L2277) and strictly separating depth $\Delta$ from $\Delta+1$ for strictly alternating circuits (\id{cels_cor15}, L3298).
+  \item \emph{$\IMM_{2,d}$ multilinear formula bounds, Brent tightness, and characteristic-$0$ separation.} Recursive block decomposition gives a product-depth $(\Delta-1)$ multilinear formula of size $\le (8b\cdot 2^b)^\Delta$ for $\IMM_{2, b^\Delta}$ (\id{cls_lemma7_formula_ub}, L630 in \texttt{CLSIMM2MultilinearFormulaLB}). On the lower-bound side, bad-gate extraction and AM--GM splitting decompose any depth-$d$ sum-of-multilinear-trees formula into $r$-simple and $T$-product polynomials (\id{cls_lemma6_extract_list}, L887; \id{cls_lemma16_amgm}, L1198; \id{cls_lemma15_decomp}, L1663), yielding $\exp(r/2048)/4$ size lower bounds for small-depth multilinear formulas and circuits computing $\IMM_{2,d}$ (\id{cls_thm10_parametric}, L1806; \id{cls_cor12_formula_lb}, L1964; \id{cls_cor11_circuit_lb}, L2049 in \texttt{CLSIMM2LowerBoundsAndSeparation}) and proving tightness of Brent depth reduction for $\IMM_{2, 2^k}$ (\id{cls_cor13_brent_tightness}, L2093). Over characteristic-$0$ fields, GKKS depth-3 polarization (\id{cls_claim9_gkks}, L2135; \id{cls_lemma8_gen_formula_ub}, L2417) yields a superpolynomial separation between general and multilinear small-depth formulas (\id{cls_cor14_gen_vs_multilin_sep}, L2554), paired with an explicit $\Z/2\Z$ witness showing why characteristic-$0$ polarization fails in characteristic~$2$ (\id{cls_char2_polarization_counterexample}, L2790).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The base \id{MultilinAC0Circuit} and \id{SumMLTree} types are imported from \id{ConstDepthMultilinearCircuitCore}, while \id{IteratedMatrixMultCore} and \id{GKKSFischerDepth3Chasm} supply the $\IMM$ model and depth-3 polarization bridge. The \texttt{CELS18} lower bounds hold over every field with explicit parameter thresholds in \id{CELSParams} ($k \ge 10^6$, $m \ge k^{20}$), while \id{cls_cor14_gen_vs_multilin_sep} requires \texttt{[CharZero F]} as justified by \id{cls_char2_polarization_counterexample}. All five declarations of \id{MultilinearDepthHierarchyAtlas} are excluded (\Cref{sec:hygiene}).
+
+
+\section{Branching Programs and Arbitrary-Gate Wire Bounds}
+\label{sec:track2}
+
+\subsection{Semantic Read-Once NBPs and \texorpdfstring{$4$}{4}-Invertible \texorpdfstring{$\TreeEval$}{TreeEval} (\texttt{CEMPSem1NBP})}
+\label{sec:cempsem1nbp}
+
+The \texttt{CEMPSem1NBP} cluster ($6{,}445$ lines, $882$ owned declarations across $4$ modules, $10$ exported \texttt{noncomputable} declarations, $1/4$ modules without direct Mathlib imports) formalizes Cook, Edmonds, Medabalimi, and Pitassi's binary-vs.-ternary dichotomy for semantic read-once nondeterministic branching programs~\cite{Cook2016_icalp} and Edmonds, Medabalimi, and Pitassi's analysis of $4$-invertible $\TreeEval$~\cite{Edmonds2018_ccc}. It also connects these lower bounds to classical $\TreeEval$ pebbling and catalytic-space results~\cite{Cook2012_toct,Buhrman2014_stoc,Cook2024_stoc}.
+
+\begin{theorem}[Binary Bottleneck Evasion, Ternary $2^{\Omega(n)}$ Lower Bound, and $4$-Invertible $\TreeEval$ Analysis]
+\label{thm:cemp}
+Across the four \texttt{CEMPSem1NBP} modules:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Syntactic vs.\ semantic read-once hierarchy and binary bottleneck evasion.} Over \id{SemanticNBP} (L74 in \texttt{SemanticReadOnceNBPRectangleCore}), three progressively weaker read-once conditions are distinguished: \id{IsSyntacticReadOnce} (L206), \id{IsSemanticReadOnceAllReachable} (L195), and \id{IsSemanticReadOnceAccept} (L201). Syntactic read-once programs obey the standard rectangle bound (\id{syntactic_rectangle_lb}, L468), while semantic read-once programs satisfy cross-consistency and two-cut three-segment decomposition (\id{semantic_cross_consistency}, L578; \id{twoCut_partition_decompose}, L642). On binary inputs ($d=2$), the phase-split program \id{hwPhaseSplitNBP} computes balanced Hamming weight in $\le n^2 + 3$ vertices while satisfying strong semantic read-once (\id{IsSemanticReadOnceAllReachable}) yet failing \id{IsSyntacticReadOnce}, evading every single-cut rectangle bottleneck (\id{cemp16_binary_bottleneck_evasion}, L1813; \id{cemp16_semantic_vs_syntactic_gap}, L110 in \texttt{SemanticReadOnceBPAndEvasionAtlas}).
+  \item \emph{Unconditional ternary $2^{\Omega(n)}$ semantic $1\text{-}\NBP$ lower bound.} Over ternary inputs ($d=3$, identified with $\Z/3\Z$), probabilistic counting establishes existence of a non-bad quadratic-form family \id{NonBadQuad} for all $n \ge 7000$ (\id{NonBadQuad}, L819; \id{exists_nonBadQuad}, L937 in \texttt{CEMPTernarySemantic1NBPLowerBound}). Combining two-cut three-segment decomposition with middle-component fiber counting proves an unconditional exponential lower bound $2^{\lfloor n/2000 \rfloor} \le \id{numVertices}$ for $n \ge 1{,}020{,}000$ (\id{cemp16_ternary_semantic_1nbp_lb_large}, L1700) and $2^{\lfloor n/1020000 \rfloor} \le \id{numVertices}$ for all $n$ (\id{cemp16_ternary_semantic_1nbp_lb}, L2158), contrasting sharply with the binary $O(n^2)$ evasion (\id{cemp16_binary_vs_ternary_dichotomy}, L81 in \texttt{SemanticReadOnceBPAndEvasionAtlas}).
+  \item \emph{$4$-invertible $\TreeEval$ evasion, height threshold, and cut-rectangle lower bounds.} Defining \id{IsFourInvertible} (L199 in \texttt{EMPFourInvertibleTreeEval1NBPLB}), prime-field quadratic gates are $4$-invertible (\id{quadFieldGate_isFourInvertible}, L365). Height-$1$ $\TreeEval$ collapses to a small semantic $1\text{-}\NBP$ (\id{h1_semantic_1nbp_upper_bound}, L510; height contrast \id{emp18_height_threshold_contrast}, L131 in \texttt{SemanticReadOnceBPAndEvasionAtlas}), and $4$-invertibility alone is insufficient for exponential hardness because the $4$-invertible sum-mod-$k$ tree has a $(3^h k + 2)$-vertex syntactic $1\text{-}\NBP$ (\id{sumMod_fourInvertible_evades_exp_lb}, L1230; contrasted with binary height-$3$ $4$-register pebbling in \id{binary_t4_three_pebble_contrast}, L1264). Every unit-step leaf sweep of a ternary tree crosses a balanced cut (\id{ternary_tree_balanced_cut_spine}, L1358; \id{emp18_four_invertible_necessary_vs_sufficient_evasion}, L154). Parameterized over the balanced-cut rectangle bound \id{EMPNoLargeCutRectangle} (L1463), syntactic $1\text{-}\NBP$s satisfy $\id{empTreeEvalLB}~k~n~h \le \id{numVertices}$ (\id{emp18_syntactic_1nbp_treeEval_lb}, L1626) and semantic $1\text{-}\NBP$s satisfy $\id{empTreeEvalLB}~k~n~h / 2^{3^h} \le \id{numVertices}$ (\id{emp18_semantic_1nbp_k_ary_lb}, L1779), linked to catalytic $\TreeEval$ register/bit bounds via \id{treeEval_catalytic_vs_semantic_readOnce_bridge} (L229 in \texttt{SemanticReadOnceBPAndEvasionAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} \id{cemp16_binary_bottleneck_evasion}, \id{cemp16_ternary_semantic_1nbp_lb}, and \id{sumMod_fourInvertible_evades_exp_lb} are unconditional. Both EMP18 lower bounds (\id{emp18_syntactic_1nbp_treeEval_lb}, \id{emp18_semantic_1nbp_k_ary_lb}) take \id{EMPNoLargeCutRectangle} as an explicit hypothesis instead of deriving it via tensor switching, and the semantic bound retains a $2^{3^h}$ denominator from enumerating leaf subsets. Catalytic register bounds in \id{treeEval_catalytic_vs_semantic_readOnce_bridge} are imported from \id{TreeEvalCatalyticSpace}. Two closing barrier declarations in \id{SemanticReadOnceBPAndEvasionAtlas} (L284, L352) are excluded (\Cref{sec:hygiene}).
+
+\subsection{Strict Syntactic Read-\texorpdfstring{$k$}{k} Branching-Program Hierarchy (\texttt{Thathachar98BP})}
+\label{sec:thathachar98bp}
+
+The \texttt{Thathachar98BP} cluster ($10{,}822$ lines, $1{,}593$ owned declarations across $5$ modules, $4$ exported \texttt{noncomputable} declarations, $2/5$ modules without direct Mathlib imports) formalizes Thathachar's strict separation of the syntactic read-$k$ branching-program hierarchy against both nondeterministic and bounded-error probabilistic read-$k$ programs~\cite{Thathachar1998_stoc}, extending the Borodin--Razborov--Smolensky read-$k$ method~\cite{Borodin1993_cc} and adjacent time-space branching-program lower bounds~\cite{Ajtai2005_toc,Beame2003_jacm}.
+
+\begin{theorem}[Strict Read-$k$ Hierarchy: $\BP_{k+1} \not\subseteq \NBP_k$ and $\BP_{k+1} \not\subseteq \BPBP_k$]
+\label{thm:thathachar98}
+Across the five \texttt{Thathachar98BP} modules:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Branching-program models, Yao derandomization, and linear-size read-$(k+1)$ upper bounds.} Deterministic (\id{SyntacticBP}, L58 in \texttt{Thathachar98HyperplanarPredicatesAndUpperBounds}), nondeterministic (\id{SyntacticNBP}, L259), and bounded-error probabilistic (\id{SyntacticBPBP}, L752) DAG branching programs are defined directly, with exact rational Yao minimax derandomization (\id{SyntacticBPBP.yao_derandomize}, L1293). The Hyperplanar Sum Predicate \id{HSP} (L1591, on $s^{k+1}$ bits) and Coupled Hyperplanar Sum Predicate \id{CHSP} (L1606, on $2s^{k+1}$ bits) admit deterministic syntactic read-$(k+1)$ upper bounds of exact linear sizes $(k+1)s^{k+1}q^2+2$ and $2((k+1)s^{k+1}q^2+2)$ (\id{hspUpperBP_computes}, L2850; \id{hspUpperBP_size}, L2861; \id{chspUpperBP_computes}, L2911; \id{chspUpperBP_size}, L2953).
+  \item \emph{Corrected Chebyshev segment coloring and pseudo-rectangle covers.} With corrected parameter \id{pParam} $p(k) = 144 k 2^k$ (L52 in \texttt{Thathachar98PseudoRectangleChebyshev}) accounting for the exact $2^{2k}$ second-moment variance denominator in Lemma~4, $t$-family and two-set segment coloring produce monochromatic subsets $U, W$ of density $> 2/(3\cdot 2^k)$ (\id{lemma4_family_coloring}, L893; \id{lemma4_segment_coloring}, L1011). Every syntactic read-$k$ $\NBP$ or $\BP$ admits dense \id{PseudoRectangle} (L1126) covers and disjoint partitions (\id{lemma5_family_nbp_dense_pseudo_rectangle}, L2530; \id{lemma5_nbp_pseudo_rectangle_cover}, L2683; \id{lemma5_family_bp_partition}, L2739).
+  \item \emph{Pairwise-uniform mixing, computable $\Q(\omega_3)$ Lindsey bounds, and exponential separations.} Exact rational hash mixing variance (\id{almost_universal_mixing_variance}, L126 in \texttt{Thathachar98AlmostUniversalHashMixing}) and Hoeffding/MGF bounds yield a box-balanced grid partition (\id{exists_box_balanced_partition}, L736) and extract $s/\id{pairDivisor}(k)$ disjoint identity pairs (\id{exists_identity_pair_system}, L2477). Character sums over $\Z/3\Z$ are executed entirely inside the computable ring \id{EisensteinQ} ($\Q(\omega_3)$, L933), avoiding real/complex transcendental arithmetic to prove single-block Lindsey and two-block \id{CHSP} discrepancy bounds (\id{lindsey_zmod3_single}, L1263; \id{chsp_box_fourier_bound}, L1697) alongside global acceptance bounds (\id{hsp_global_accept_lower_bound}, L3023; \id{chsp_global_balance}, L3123). Combining pseudo-rectangle densities with these Fourier bounds proves unconditional exponential lower bounds $2^{s/\id{hspExpDenom}(k)}$ for read-$k$ $\NBP$s on $\id{HSP}_3^{k+1}$ and $2^{s/\id{chspExpDenom}(k)}$ for read-$k$ $\BPBP$s on $\id{CHSP}_3^{k+1}$ (\id{hsp_mono_rect_bound}, L140; \id{hsp_nbp_exp_lower_bound}, L363; \id{chsp_group_disc_bound}, L505; \id{chsp_bpbp_exp_lower_bound}, L817 in \texttt{Thathachar98ExpLowerBoundsTheorem}), yielding $\BP_{k+1} \not\subseteq \NBP_k$, strict $\BP_k \subsetneq \BP_{k+1}$, and $\BP_{k+1} \not\subseteq \BPBP_k$ for every $k \ge 1$ and every error $\varepsilon < 1/2$ (\id{thathachar98_theorem2_bpk1_not_in_nbpk}, L118; \id{thathachar98_theorem1_strict_bpk_hierarchy}, L167; \id{thathachar98_theorem16_bpk1_not_in_bpbpk}, L209 in \texttt{Thathachar98ReadKHierarchySeparationAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} All four core and theorem modules import zero out-of-scope \id{PNP} modules, and the entire separation is unconditional over finite DAG syntactic read-$k$ programs. The formalization fixes the published Lemma~4 second-moment variance factor to $2^{2k}$ (tracked in \id{pParam}, L52). Four closing declarations in \id{Thathachar98ReadKHierarchySeparationAtlas} (L403, L420, L450, L489) are excluded (\Cref{sec:hygiene}).
+
+\subsection{Arbitrary-Gate Error-Correcting Code and Hashing Wire Bounds (\texttt{GKPV12Wires})}
+\label{sec:gkpv12wires}
+
+The \texttt{GKPV12Wires} cluster ($18{,}218$ lines, $1{,}649$ owned declarations across $6$ modules, $17$ exported \texttt{noncomputable} declarations, $3/6$ modules without direct Mathlib imports) formalizes G\'al, Kouck\'y, Pudl\'ak, and Viola's tight wire bounds for bounded-depth arbitrary-gate circuits computing error-correcting codes and pairwise-independent hash functions~\cite{Gal2012_stoc,Gal2013_tit}, grounded in G\"oring's short proof of Menger's theorem~\cite{Goring2000_menger}, superconcentrator and disperser wire theory~\cite{Pippenger1977_sicomp,Dolev1983_stoc,Pudlak1994_comm,Pudlak1994_dm,Radhakrishnan2000_dispersers}, bit-extraction resilience~\cite{Klawe1985_focs,Ajtai1987_stoc}, IKOS hashing~\cite{Ishai2008_stoc}, and G\'al--Miltersen succinct cell-probe bounds~\cite{Gal2007_tcs}.
+
+\begin{theorem}[Menger Matroid Closure, Arbitrary-Gate Code Wire Bounds, XOR Range Detectors, and IKOS Hashing]
+\label{thm:gkpv12}
+Across the six \texttt{GKPV12Wires} modules:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Vertex Menger, bad-vertex matroid closure, and unconditional depth-1/2 wire lower bounds.} In any finite digraph, vertex-disjoint max-flow equals min-vertex-cut (\id{DiGraph.menger_vertex_theorem}, L515 in \texttt{GKPV12ArbitraryGateCodeMatroid}), and bad outputs form a matroid closure (\id{DiGraph.lemma6_two_bad_vertices}, L1208; \id{DiGraph.lemma6_bad_vertex_matroid_closure}, L1463). Any \id{ArbitraryGateCircuit} (L1542) computing a $(\rho,\delta)$-good code (\id{IsGoodCode}, L1723) has expected vertex-disjoint path count $\ge \delta k$ across $k$-element output sets (\id{lemma3_property2_expected_paths}, L1952), forcing unconditional wire lower bounds $(\rho\delta/2)n^2$ at depth~$1$ (\id{depth1_code_wire_lb}, L3268 in \texttt{GKPV12Depth2And3CodeWireBounds}) and $(\delta\min(\rho,\delta)/9600)\,n(\lg n / \lg\lg n)^2$ at depth~$2$ (\id{Depth2Graph.theorem8_depth2_layered_wire_lb}, L1975; \id{theorem8_depth2_arbitrary_gate_wire_lb}, L2471). Padding yields an explicit $(\rho\delta, \rho, 1/n)$-densely-regular graph (\id{IsDenselyRegular}, L2574; \id{corollary15_densely_regular}, L3009).
+  \item \emph{Unconditional XOR range-detector upper bounds at all depths and linear-wire slow depth.} Over \id{XORCircuit} (L140 in \texttt{GKPV12XORCircuitAndChernoffCore}), range detectors compute good linear codes (\id{XORCircuit.IsRangeDetector}, L1669; \id{XORCircuit.rangeDetector_isGoodCode}, L1675), with multiplicative Chernoff bounds (\id{lemma35_chernoff_upper}, L1746; \id{lemma35_chernoff_lower}, L1857) giving an $O(m^2)$ depth-$1$ code (\id{proposition17_depth1_good_code}, L2494). Lossless bipartite expanders (\id{lemma18_lossless_expander}, L670 in \texttt{GKPV12HigherDepthRangeDetectors}) and depth-preserving distance amplification (\id{lemma23_depth_preserving_amp}, L1676) construct a depth-$2$ XOR good code with $O(m(\lg m/\lg\lg m)^2)$ wires (\id{theorem20_depth2_xor_good_code}, L934). Combining the depth-$2$ base detector (\id{lemma26_depth2_base_log_sq}, L2790) with the depth-$(d+2)$ recursion (\id{lemma25_depth_recursion}, L3005) over the Ackermann-inverse hierarchy \id{gkpvLambda} (L2099 in \texttt{GKPV12ArbitraryGateCodeMatroid}) yields $O(m(\lg\lg m+1))$ wires at depth~$3$ (\id{theorem28_depth3_loglog}, L160 in \texttt{GKPV12Depth3AndLinearTradeoff}), $O(m(\lambda_k(m)+1))$ wires at depth $2k$ and $2k+1$ (\id{corollary27_higher_depth_lambda}, L134), linear $O(m)$ wires at slow depth $\lambda_d(m)$ (\id{theorem2_linear_wire_slow_depth}, L1069), and exact equivalence to $d$-layer sparse $\F_2$ matrix factorizations (\id{xorCircuit_to_matrixFactorization}, L1890).
+  \item \emph{Higher-depth parameterized lower bounds, transpose resilience, and IKOS hashing.} Encapsulating Pudl\'ak's depth $\ge 3$ densely-regular graph wire bounds in \id{DenselyRegularWireLB} (L85 in \texttt{GKPV12DenselyRegularAndHash}) transfers $\Omega(n\lg\lg n)$ at depth~$3$ and $\Omega(n\lambda_k(n))$ at depth $2k, 2k+1$ to arbitrary-gate codes and pairwise-independent hash circuits (\id{theorem16_higher_depth_code_wire_lb}, L113; \id{hash_circuit_higher_depth_wire_lb}, L159; \id{theorem1_tight_code_wire_bounds}, L209; unconditional depth-$1$/$2$ hash lower bounds via Fact~4 in \id{fact4_hash_implies_good_code}, L2247; \id{hash_circuit_depth1_and_depth2_wire_lb}, L2577 in \texttt{GKPV12Depth3AndLinearTradeoff}). Unconditionally, XOR circuit transposition (\id{XORCircuit.transpose_dot_eq}, L1560) turns distance-$D$ codes into $(D-1)$-resilient depth-$d$ XOR circuits (\id{fact32_transpose_resilient}, L1000; \id{corollary33_depth_d_resilient_xor}, L1153), and expander-walk alphabet amplification (\id{lemma31_unconditional_alphabet_amplification}, L591) compiles depth-$d$ good codes into depth-$2d$ pairwise-independent hash circuits with linear seed (\id{theorem5_ikos_pairwise_indep_hash}, L2523; concrete depth-$4$, $6$, and $4k$ bounds in \id{theorem5_gkpv_depth_instantiations}, L2774), bridged to linear-wire superconcentrators and G\'al--Miltersen cell-probe lower bounds (\id{gkpv12_superconcentrator_depth2_contrast}, L3001; \id{gkpv12_gm07_code_cell_probe_bridge}, L3044; clean unconditional summary \id{gkpv12_peano_free_barrier_landscape}, L3078).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The first five modules import zero out-of-scope \id{PNP} modules; \id{GKPV12DenselyRegularAndHash} imports \id{SuperconcentratorGraphCore} and \id{GM07CodeRedundancyTradeoffCore} for the contrast bridges at L3001 and L3044. Depth-$1$ and depth-$2$ lower bounds, all XOR upper bounds at every depth, transpose resilience, and Theorem~5 IKOS hashing are unconditional; depth $\ge 3$ lower bounds (\id{theorem16_higher_depth_code_wire_lb}, \id{hash_circuit_higher_depth_wire_lb}, and items~(3)--(4) of \id{theorem1_tight_code_wire_bounds}) are explicitly parameterized by \id{DenselyRegularWireLB}. One closing grand-capstone theorem at L3149 of \id{GKPV12DenselyRegularAndHash} is excluded (\Cref{sec:hygiene}).
+
+
+\section{Threshold Degree, Sign-Rank, and Parity-Game Solvers}
+\label{sec:track3}
+
+\subsection{Optimal \texorpdfstring{$\Omega(n)$}{Omega(n)} Threshold Degree of Two Halfspaces (\texttt{Sherstov13TwoHalfspace})}
+\label{sec:sherstov13}
+
+The \texttt{Sherstov13TwoHalfspace} cluster ($7{,}406$ lines, $562$ owned declarations across $4$ modules, $12$ exported \texttt{noncomputable} declarations, $1/4$ modules without direct Mathlib imports) formalizes Sherstov's optimal $\Omega(n)$ threshold-degree lower bound and $2^{\Omega(n)}$ parity-density lower bound for the intersection of two halfspaces~\cite{Sherstov2010_stoc,Sherstov2013_sicomp,Sherstov2013_comb}, contrasting against polynomially bounded weight upper bounds, $\PP$ closure under intersection, and majority-vs.-threshold separations~\cite{Minsky1969_perceptrons,Goldmann1992_cc,Beigel1995_jcss,Krause1998_cc,Klivans2004_jcss}.
+
+\begin{theorem}[Optimal Two-Halfspace Threshold Degree, $\alpha = 1/100$ Counterexample, and Exponential Parity Density]
+\label{thm:sherstov13}
+Across the four \texttt{Sherstov13TwoHalfspace} modules:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Modular-weight Fourier uniformity and formal parameter correction.} Counting low-degree Fourier bias under random XOR perturbations and modulo-$2^{k+1}$ bit-set sums (\id{randomXor_badCount_le}, L497; \id{modularPow2_badCount_le}, L709; \id{randomWeight_badCount_le}, L1098 in \texttt{TwoHalfspaceModularFourierCore}) proves the existence of modular weight vectors with negligible Fourier correlation up to degree $d = \lfloor n/100 \rfloor$ for all $n \ge 1000$ at parameter $\alpha = 1/200$ ($k = \lfloor n/200 \rfloor$, \id{verified_exponent_lt_neg_inv_three_log2}, L159; \id{exists_uniform_modular_weights}, L1175). Simultaneously, \id{alpha_one_hundredth_fails_exponent} (L238) proves that the exponent inequality stated with $\alpha = 1/100$ in the published proof fails ($-1/(3\ln 2) < -(1 - 2/5) + H_2(1/50) + 1/100$).
+  \item \emph{Diagonally dominant correlation zeroing and minimax rational converse.} Symmetric strictly diagonally dominant linear systems (\id{IsStrictlyDiagDominant}, L60; \id{l1_bound_of_symm_diagDominant_solve}, L132 in \texttt{TwoHalfspaceCorrelationZeroingCore}) construct strictly positive distributions zeroing all low-degree character correlations (\id{correlationZeroing_probDist}, L209) and moment-matched positive fiber distributions across all modular residue classes (\id{exists_uniform_modular_fiber_dists}, L362). Independently, a zero-sum Farkas dual (\id{zeroSumGame_dual_witness}, L162 in \texttt{TwoHalfspaceRationalConverseCore}) proves the minimax rational approximation converse: if $\deg_\pm(f \wedge g) \le d$, then $\id{ratPosApproxErr}_{4d}(f) + \id{ratPosApproxErr}_{2d}(g) < 1$ (\id{ratPosApproxErr}, L72; \id{conjunction_ratPosApproxErr_lt_one}, L993; Boolean cube form \id{conjunction_cube_ratPosApproxErr_lt_one}, L1349). Univariate Newman-style rational sign approximation bounds are proved two-sidedly on $\{\pm 1, \dots, \pm 2^k\}$ (\id{univariate_ratPosApproxErr_ge_of_dual}, L1479; \id{univariate_sign_lower_bound_explicit}, L2471; \id{pow2_univariate_ratPosApproxErr_two_sided}, L2801), with small-input witnesses at $N=4$ and $N=9$ (\id{square_collision_four_witness}, L2528; \id{square_collision_nine_witness}, L2543).
+  \item \emph{Optimal $\Omega(n)$ threshold degree and $2^{\Omega(n)}$ Krause--Pudl\'ak parity density.} Fiber symmetrization transfers the univariate lower bound to the $2n$-variable integer halfspace \id{sherstovHalfspace} (L722 in \texttt{TwoHalfspaceCorrelationZeroingCore}; \id{sherstovHalfspace_ratPosApproxErr_ge}, L1542; \id{sherstovHalfspace_ratPosApproxErr_two_sided}, L1963), forcing threshold degree $> m/10000$ on $4m$ variables for every $m \ge 10000$, together with an explicit dual witness and matching Klivans--O'Donnell--Servedio upper bound (\id{sherstovTwoHalfspaces_thresholdDeg_gt}, L1989; \id{sherstov_two_halfspaces_optimal_threshold_degree}, L159 in \texttt{TwoHalfspaceThresholdDegreeTheorem}). Formalizing the Krause--Pudl\'ak lifting inequality $\mathrm{dns}(\mathrm{kp}(f)) \ge 2^{d+1}$ (\id{krause_pudlak_parity_density_ge}, L360) yields exponential parity density $\ge 2^{m/10000+1}$ on two lifted halfspaces (\id{sherstov_two_halfspaces_parity_density_exp}, L780), contrasted directly with KOS04's $O(\log n)$ small-weight upper bound and Beigel--Reingold--Spielman's rational-vs.-polynomial sign gap (\id{sherstov_two_halfspaces_kos04_brs_contrast}, L857).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} Walsh characters, PTF degree predicates, and KOS04/BRS comparison theorems are imported from \id{SherstovApproxDegreeDualCore}, \id{KOS04HalfspaceLearningAndPTFTheorem}, and \id{BRSNewmanRationalSignCore}. The main lower bounds hold unconditionally for all $m \ge 10000$ (giving $4m$ variables for threshold degree and $16m$ variables after Krause--Pudl\'ak lifting) using the corrected constant $\alpha = 1/200$. Three closing barrier declarations in \id{TwoHalfspaceThresholdDegreeTheorem} (L907, L963, L1029) are excluded (\Cref{sec:hygiene}).
+
+\subsection{Near-Optimal \texorpdfstring{$\ACz$}{AC0} Threshold Degree, Sign-Rank, \texorpdfstring{$\UPP$}{UPP}, and NOF Discrepancy (\texttt{SW19AC0SignRank})}
+\label{sec:sw19ac0signrank}
+
+The \texttt{SW19AC0SignRank} cluster ($22{,}754$ lines, $2{,}206$ owned declarations across $8$ modules, $15$ exported \texttt{noncomputable} declarations, $1/8$ modules without direct Mathlib imports) formalizes Sherstov and Wu's breakthrough breaking the $\sqrt{n}$ barrier for constant-depth circuits~\cite{Sherstov2019_stoc,Sherstov2023_sicomp}, extending Paturi--Simon $\UPP$~\cite{Paturi1986_jcss}, Forster's sign-rank bound~\cite{Forster2002_jcss}, Babai--Nisan--Szegedy multiparty communication~\cite{Babai1992_jcss}, Razborov--Sherstov sign-rank of $\ACz$~\cite{Razborov2010_signrank}, Sherstov's Pattern Matrix Method and Minsky--Papert breakthrough~\cite{Sherstov2009_sicomp,Sherstov2011_pmm,Sherstov2018_mp}, Bun--Thaler dual amplification~\cite{Bun2015_ic,Bun2017_focs}, and Chattopadhyay--Mande sign-rank~\cite{Chattopadhyay2018_focs}.
+
+\begin{theorem}[Near-Linear Monotone $\ACz$ Threshold Degree, $\exp(\Omega(n^{1-\varepsilon}))$ Sign-Rank, $\UPP$, and NOF Discrepancy]
+\label{thm:sw19}
+Across the eight \texttt{SW19AC0SignRank} modules:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Encoding, compressor DNFs, smooth OR duals, and multi-neighborhood mass shifting.} Constructing $\ell \times 6\ell$ $\F_2$ matrices of dual distance $> \ell$ (\id{exists_gf2_high_dual_dist_matrix}, L350 in \texttt{SW19CompressorAndEncodingCore}) yields the $\ell$-wise uniform encoding lemma, tensor degree reduction, symmetrization, and compressor DNFs (\id{sherstov_encoding_lemma}, L623; \id{sherstov_encoding_tensor}, L747; \id{symmetrize_basis_poly}, L1002; \id{sherstov_compressor}, L1868), lowered cleanly from \id{LayeredCircuit} (L2014) to $\mathrm{MOD}_3$-free \id{AC0Circuit}s (\id{LayeredCircuit.toAC0Circuit_spec}, L2266; \id{composeMonotoneAndOrAnd_spec}, L2652). On integer boxes, multiplicative dual composition (\id{HasOrthGe}, L118; \id{hasOrthGe_dualComposition}, L927 in \texttt{SW19SmoothORDualCore}) pairs with the two-sided smooth OR dual (\id{lemmaB2_dual}, L2208; \id{sw19ORDual}, L2675), dominant-coordinate mass shifting (\id{dominantComponents}, L663; \id{multiNeighborhoodMassShift}, L1501; \id{multiNeighborhoodMassShift_conv}, L1868 in \texttt{SW19MassShiftingAndBoundedMPDualCore}), and the bounded Minsky--Papert dual (\id{lemma43_dual}, L2186; \id{boundedMPDual}, L2363).
+  \item \emph{Near-linear monotone $\ACz$ threshold degree, $\mathrm{MP}^*$, Surjectivity, and NOF discrepancy.} Convex approximate-degree composition with bounded $\mathrm{MP}^*$ (\id{theorem46_mpStar_composition}, L901; \id{theorem48_hardness_amplification}, L1527 in \texttt{SW19AC0ThresholdDegAmplificationTheorem}) amplifies threshold degree inductively across circuit depths: depth-$k$ monotone $\ACz$ achieves threshold degree $\Omega(n^{(k-1)/(k+1)} / \mathrm{polylog}\,n)$ (\id{sw19_theorem_4_9_ac0_threshold_deg}, L2967), reaching $\Omega(n^{1-\varepsilon})$ for every $\varepsilon \in (0,1)$ (\id{sw19_theorem_1_1_ac0_near_linear_threshold_deg}, L3000), alongside dedicated lower bounds for bounded-weight $\mathrm{MP}^*$ and Surjectivity (\id{sw19_theorem_4_11_mpStar_lb}, L3088; \id{sw19_corollary_4_12_surj_lb}, L3197). Transferring threshold degree into two-party $\PP$ and $k'$-party NOF discrepancy yields exponential discrepancy upper bounds for monotone $\ACz$ (\id{sw19_theorem_1_4_two_party_disc_pp}, L2364; \id{sw19_nof_discrepancy_of_thresholdDeg}, L2461; \id{sw19_theorem_4_10_nof_ac0_discrepancy}, L2720 in \texttt{SW19LocalSmoothnessAndSignRankCore}).
+  \item \emph{Local smoothness, weight transfer, and near-linear $\ACz$ sign-rank and $\UPP$.} Under \id{HasSmoothThresholdDegGe} (L441 in \texttt{SW19LocalSmoothnessWeightTransferCore}) and \id{IsLocallySmooth} (L652), weight-shell bounds, ball-complement ratios, tail zeroing, and global minimum transfer (\id{prop55_smooth_weight_step}, L906; \id{prop56_smooth_ball_complement}, L994; \id{lemma59_zero_tail}, L1476; \id{lemma512_global_min_smooth}, L1968) construct the locally smooth Minsky--Papert dual (\id{sw19_theorem_5_13_locally_smooth_mp_dual}, L2843). Combining Theorem~5.1 (\id{sw19_theorem_5_1_mp_smooth_threshold_deg}, L266 in \texttt{SW19LocalSmoothnessAndSignRankCore}) with integer and Boolean smooth amplification (\id{sw19_theorem_5_18_smooth_amplification}, L1640; \id{sw19_theorem_5_19_boolean_smooth_amplification}, L2117) establishes smooth threshold-degree exponents $1 - 1/(k+1)$ at depth $3k$ and $1 - 2/(2k+3)$ at depth $3k+1$ (\id{sw19_theorem_5_22_depth_3k_smooth_threshold_deg}, L2655; \id{sw19_theorem_5_23_depth_3k_plus_1_smooth_threshold_deg}, L2741 in \texttt{SW19AC0SignRankAmplificationCore}), yielding $\exp(\Omega(N^{1-1/(k+1)}/\mathrm{polylog}\,N))$ and $\exp(\Omega(N^{1-2/(2k+3)}/\mathrm{polylog}\,N))$ sign-rank and matching $\UPP$ private-coin communication lower bounds (\id{sw19_theorem_1_2_ac0_signRank}, L3396; \id{sw19_theorem_1_3_ac0_signRank}, L3413; \id{sw19_theorem_1_5_ac0_upp}, L3430). In particular, depth-$4$ $\ACz$ breaks the $\sqrt{N}$ barrier at exponent $3/5 > 1/2$, depth-$6$ achieves $2/3$, the exponents form a strict hierarchy, and arbitrary $\Omega(N^{1-\varepsilon})$ follows for every $\varepsilon > 0$ (\id{sw19_signRank_exponent_strict_hierarchy}, L296; \id{sw19_depth4_signRank_and_upp_breaks_sqrt_barrier}, L317; \id{sw19_depth6_signRank_and_upp_two_thirds}, L344; \id{sw19_depth4_monotone_threshold_deg_breaks_sqrt_barrier}, L368; \id{sw19_ac0_arbitrary_near_linear_signRank_and_upp}, L395 in \texttt{SW19AC0NearLinearSignRankAtlas}).
+\end{enumerate}
+\end{theorem}
+{\raggedright\noindent\emph{Scope note:} The \id{AC0Circuit} ($\mathrm{MOD}_3$-free), \id{HasSignRankLe}, \id{PrivRandProtocol}, and NOF \id{BlockCyl} definitions are imported from \id{AC0ParityLowerBound}, \id{SherstovDiscrepancyAndCommLB}, and \id{SherstovDirectionalDerivNOFDisjCore} (with dual and discrepancy bridges from \id{SherstovApproxDegreeDualCore}, \id{BunThalerAndOrDualConstruction}, \id{RS10SmoothDualMPPolyCore}, \id{BPSNOFDiscrepancyAndGIPBounds}, \id{SherstovThresholdDegAndBHPDischarge}, \id{BunThalerAC0ApproxDegreeLB}, \id{PatternMatrixMethodSherstovAtlas}, and \id{RS10AC0SignRankLowerBoundTheorem}). All theorems in \Cref{thm:sw19} are unconditional. Five closing declarations in \id{SW19AC0NearLinearSignRankAtlas} (L129, L236, L479, L511, L539) are excluded (\Cref{sec:hygiene}).\par}
+
+\subsection{Discrete Strategy Improvement and Exponential Parity-Game Solver Bounds (\texttt{ParitySolvers})}
+\label{sec:paritysolvers}
+
+The \texttt{ParitySolvers} cluster ($11{,}871$ lines, $3{,}131$ owned declarations across $5$ modules, $1$ exported \texttt{noncomputable} declaration, $99.97\%$ computable, $4/5$ modules without direct Mathlib imports) formalizes V\"oge and Jurdzi\'nski's discrete strategy improvement algorithm~\cite{Voge2000_cav} together with Friedmann's unconditional exponential lower bounds for Zielonka's recursive algorithm~\cite{Friedmann2011_rairo} and deterministic strategy iteration~\cite{Friedmann2009_lics,Friedmann2011_lmcs}, set against positional determinacy, $\UP \cap \coUP$, small progress measures, and quasipolynomial solvers~\cite{Emerson1991_focs,Zielonka1998_tcs,Jurdzinski1998_ipl,Jurdzinski2000_stacs,Calude2017_stoc,Calude2022_sicomp}.
+
+\begin{theorem}[V\"oge--Jurdzi\'nski Termination/Optimality and Friedmann Exponential Solver Lower Bounds]
+\label{thm:paritysolvers}
+Across the five \texttt{ParitySolvers} modules:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Discrete strategy improvement termination and exact optimality.} Under distinct vertex priorities (\id{HasDistinctPrios}, L84 in \texttt{VJ00DiscreteStrategyImprovementCore}), discrete valuations \id{VJVal} $= (\omega, \id{pathSet}, \id{dist})$ (L611) carry a total lexicographic order (\id{vjLt_iff}, L988), every Even positional strategy has an optimal Odd counter-strategy (\id{bestOddResponse_exists}, L2363), and every profitable Even switch (\id{ProfitableEvenStep}, L2430)---including both simultaneous \id{IsSwitchAllStep} (L2440) and single-vertex \id{IsSingleSwitchStep} (L2451)---strictly advances the key vector (\id{vj_profitableStep_strict_progress}, L2480). Hence both rules terminate finitely (\id{vj_switchAll_terminates}, L2640; \id{vj_singleSwitch_terminates}, L2649), a joint fixed point always exists (\id{vj_jointFixedPoint_exists}, L2666), and its cycle parities decide exact winning regions and match Jurdzi\'nski's canonical progress measure (\id{vj_fixedPoint_winning_regions}, L3060; \id{vj_fixedPoint_matches_canonical_progress_measure}, L262 in \texttt{ParityGameSolverLowerBoundsAtlas}).
+  \item \emph{Friedmann's exponential lower bound for Zielonka's recursive algorithm.} Instrumenting Zielonka's solver with exact call-tree counters \id{ZielonkaStats} (L97 in \texttt{Friedmann11ZielonkaExpLowerBoundCore}) on the $5n$-vertex, $(11n-3)$-edge, $(3n+2)$-priority game \id{friedmann11Game} (L910) proves exact closed-form call counts \id{zielonkaTotalCalls} $= 5 F_{n+2} - 6$ and \id{zielonkaNonemptyCalls} $= 3 F_{n+2} - 4$, with all $5n$ vertices won by the alternating level opponent (\id{friedmann11Game_vertexCount}, L917; \id{friedmann11Game_edgeCount}, L1208; \id{friedmann11_stats_strong}, L2639; \id{friedmann11Game_totalCalls}, L3021; \id{friedmann11Game_all_won_by_opp}, L3159). Concrete counts are certified for $n = 1,\dots,5$ (total calls $4,9,19,34,59$; non-empty $2,5,11,20,35$; \id{friedmann11Game_concrete_counts}, L3453), yielding an unconditional $(8/5)^n$ integer lower bound (\id{zielonka_exponential_lower_bound}, L3477) and golden-ratio bound $5\varphi^n \le \id{totalCalls} + 6$ via \id{f11Phi} $= (1+\sqrt{5})/2$ (\id{f11Phi}, L70; \id{zielonka_real_phi_lower_bound}, L135 in \texttt{ParityGameSolverLowerBoundsAtlas}).
+  \item \emph{Friedmann's exponential lower bound for V\"oge--Jurdzi\'nski strategy iteration.} Over the $13$-family $(10n+5)$-vertex, $(12n+10)$-priority binary-counter game \id{friedmann09Game} (\id{F09Node}, L44; \id{friedmann09Game}, L235; \id{friedmann09Game_hasDistinctPrios}, L243 in \texttt{Friedmann09StrategyIterCounterLBCore}), every valid configuration has an exact optimal Odd counter-strategy (\id{f09_cfg_bestOddResponse}, L1134), consecutive tag transitions are valid \id{IsSwitchAllStep} moves (\id{f09_nextTag_switchAllStep}, L1400 in \texttt{Friedmann09StrategyIterCounterLBTheorem}), the terminal tag is a joint fixed point (\id{f09_done_isJointFixedPoint}, L1431), and the total step count equals $9\cdot 2^n - 8$ (\id{friedmann09_total_steps_formula}, L427; concrete counts $10, 28, 64, 136$ for $n = 1,\dots,4$ in \id{friedmann09_concrete_step_counts}, L1625). This yields unconditional $9\cdot 2^n - 8$ step lower bounds for both \texttt{switch\_all} and \texttt{single\_switch} (\id{friedmann09_strategy_improvement_exp_lb}, L1638; \id{friedmann09_real_exp_lower_bound}, L225 in \texttt{ParityGameSolverLowerBoundsAtlas}).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} The \id{ParityGame}, \id{EvenWinsFrom}, \id{OddWinsFrom}, and \id{leastEvenProgressMeasure} definitions are imported from \id{ParityGameUPCoUPAndWitnessing}. Discrete strategy improvement requires \id{HasDistinctPrios}, which is discharged unconditionally for \id{friedmann09Game}. Only one closing barrier theorem at L295 of \id{ParityGameSolverLowerBoundsAtlas} is excluded (\Cref{sec:hygiene}), and \texttt{ParitySolvers} has $0$ \id{Peano}-reaching declarations.
+
+
+\section{External Specification Alignment and Repository Dependencies}
+\label{sec:wanted}
+
+\subsection{Alignment with Open External \texttt{WantedExt} Specifications}
+\label{sec:wanted-specs}
+
+We audited the open \id{WantedExt} specifications in \texttt{facebookresearch/atlas-lean}~\cite{ext_atlas_lean} at pinned commit \texttt{267143952542db0f00338dcb7b54f8897dbfbbe6} ($0$ \texttt{sorry}, $0$ custom axioms across all $18$ inspected files). None of our $9$ clusters directly mirrors or discharges an open \id{WantedExt} specification in place; rather, seven open \id{WantedExt} files sit adjacent to our clusters with distinct theorem statements (\texttt{ARTIFACT\_MAP.md}~\S6):
+\begin{itemize}[leftmargin=1.5em]\raggedright
+  \item \id{ZielonkaSolverWanted.lean} (L56, L62) and \id{ParityGameComplexityWanted.lean} (L70) specify a correct Zielonka solver and $\NP \cap \coNP$ membership over \id{EncodedParityGame}, whereas \texttt{ParitySolvers} proves V\"oge--Jurdzi\'nski strategy-improvement optimality and Friedmann's exponential lower bounds over local \id{ParityGame}.
+  \item \id{CircuitBranchingProgramWanted.lean} (L74) and \id{BDDRelationalProductWanted.lean} (L39) specify general circuit-vs.-BP size bounds and symbolic BDD relational products, distinct from semantic $1\text{-}\NBP$ (\texttt{CEMPSem1NBP}) and the syntactic read-$k$ hierarchy (\texttt{Thathachar98BP}).
+  \item \id{PolynomialThresholdSensitivityWanted.lean} (L40) specifies PTF total-influence bounds, distinct from two-halfspace linear threshold degree (\texttt{Sherstov13TwoHalfspace}) and near-linear monotone $\ACz$ sign-rank (\texttt{SW19AC0SignRank}).
+  \item \id{PermanentSharpPCompleteWanted.lean} (L63) specifies Valiant's $\#\Poly$-completeness of the permanent, adjacent to \texttt{CharNe2Det}, and \id{LeftoverHashLemmaWanted.lean} (L53) specifies statistical-distance leftover hashing, adjacent to IKOS wire bounds (\texttt{GKPV12Wires}) and pairwise-uniform grid mixing (\texttt{Thathachar98BP}).
+\end{itemize}
+
+\subsection{Cross-Module Dependencies Inside the Repository}
+\label{sec:repo-deps}
+
+Across the $48$ modules, $50$ other modules of \texttt{joshlf/pnp@3a201116} are imported directly (\texttt{ARTIFACT\_MAP.md}~\S2.1). Twenty modules ($41.67\%$) import zero out-of-scope \id{PNP} modules, depending solely on Mathlib or sibling cluster modules. The remaining modules partition into two roles:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Mathematical reuse.} Core and theorem modules reuse earlier repository models for $\ROABP$s, interlacing families, and multilinear formulas (\id{ROABPAndEvalDimensionCore}, \id{MSS15InterlacingRamanujanCore}, \id{ConstDepthMultilinearCircuitCore}, \id{MultilinearFormulaAndLogProdCore}, \id{IteratedMatrixMultCore}, \id{GKKSFischerDepth3Chasm}), catalytic $\TreeEval$ (\id{TreeEvalCatalyticSpace}), superconcentrators and cell-probe bounds (\id{SuperconcentratorGraphCore}, \id{GM07CodeRedundancyTradeoffCore}), Boolean Fourier analysis, halfspace PTFs, sign-rank, and NOF discrepancy (\id{AC0ParityLowerBound}, \id{SherstovApproxDegreeDualCore}, \id{KOS04HalfspaceLearningAndPTFTheorem}, \id{BRSNewmanRationalSignCore}, \id{SherstovDiscrepancyAndCommLB}, \id{SherstovDirectionalDerivNOFDisjCore}, \id{RS10SmoothDualMPPolyCore}), and parity-game foundations (\id{ParityGameUPCoUPAndWitnessing}).
+  \item \emph{Excluded closing barrier syntheses.} Closing atlas sections import repository-wide barrier modules (\id{AlgebrizationBarrier}, \id{NaturalProofsBarrier}, \id{AlgebraicNaturalProofsBarrier}, \id{MachineAlgebrizationBarrier}, \id{PichVTC0AndVNC1Unprovability}, \id{GrandBarrierSynthesis}~\cite{Razborov1995_izv,Razborov1997_natural,Aaronson2009_algebrization}). Every declaration reaching any of the nine flagged constants through these imports, together with every \texttt{type\_of\%} wrapper, is excluded mechanically (\Cref{sec:hygiene}).
+\end{enumerate}
+
+
+\section{Related Work and Live-Verified Prior Art}
+\label{sec:related}
+
+We make \textbf{no Lean~4 or cross-prover precedence claims} for any theorem in this paper. To compare all $9$ clusters against existing public formalizations, we audited $36$ public Lean~4 GitHub repositories at pinned $40$-character commits, fetching $274$ unique \texttt{.lean} files ($347{,}873$ lines, all HTTP~200). Of these $274$ files, $266$ contain $0$ \texttt{sorry} ($7$ intentional \id{ComparatorChallenges/} specification stubs in \texttt{openai/ten-proofs}, \texttt{Zhang-Liao/oai-ten-proofs-Permanent}, and \texttt{openai/math} have companion proof modules with $0$ \texttt{sorry}; $1$ external development file in \texttt{Shilun-Allan-Li/tcslib}, \id{Depth3Switching.lean}, carries $1$ \texttt{sorry}), and $0/274$ declare custom \texttt{axiom}s. Live audit identifies $3$ \emph{same-subtheorem} overlaps (\texttt{CharNe2Det}, \texttt{KNS16ROABP}, \texttt{GKPV12Wires}) and $6$ \emph{partial} overlaps (\texttt{CELS18Multilin}, \texttt{CEMPSem1NBP}, \texttt{Thathachar98BP}, \texttt{Sherstov13TwoHalfspace}, \texttt{SW19AC0SignRank}, \texttt{ParitySolvers}). \Cref{tab:priorart} summarizes all $9$ clusters, and \texttt{ARTIFACT\_MAP.md}~\S7 records every verified repository, $40$-character SHA, file count, and line count.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.2pt}
+\begin{longtable}{@{}ll>{\raggedright\arraybackslash}p{4.95cm}>{\raggedright\arraybackslash}p{5.75cm}@{}}
+\caption{Live-verified external Lean~4 prior art across all $9$ clusters ($36$ pinned public repositories; $274$ unique HTTP-200 \texttt{.lean} files; $266/274$ with $0$ \texttt{sorry}, $0/274$ custom axioms).}
+\label{tab:priorart}\\
+\toprule
+Cluster & Overlap & Verified External Repositories & Exact Scope Comparison \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Overlap & Verified External Repositories & Exact Scope Comparison \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{CharNe2Det} & Same subthm. & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{GrenetPermanent}, \id{DeterminantalComplexity}, \id{BorderDeterminantal}, \id{HessianPermanent}), \texttt{wheathins}~\cite{ext_wheathins_perm}, \texttt{karthik202321}~\cite{ext_karthik_dc}, \texttt{openai/math}~\cite{ext_openai_math}, \texttt{openai/ten-proofs}~\cite{ext_openai_tenproofs}, \texttt{Zhang-Liao}~\cite{ext_zhangliao_perm}, \texttt{Troto2}~\cite{ext_troto2_perm}, \texttt{eriksson}~\cite{ext_eriksson_bordervp,ext_eriksson_permchasm}, $+7$ repos~\cite{ext_formal_papers,ext_grwtsk_math,ext_tkunisky_lieb,ext_qatlib,ext_raresbuhai_sos,ext_gadagkar_ct,ext_atlas_lean} & \texttt{cslib-frontier} already proves Grenet's $2^n-1$ upper bound and Mignon--Ressayre $n^2/2$ under $(n-1)!\neq 0$; others cover border/formula permanent bounds. Ours adds Cai--Chen--Li over every $\mathrm{char}\neq 2$ (under the Euler $n^2-1$ ceiling), exact Landsberg--Ressayre $\edc$ bounds, and ABV $\dc(\perm_3)=7$, $\dc(\id{abvCubic})=5$. \\
+\texttt{KNS16ROABP} & Same subthm. & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{InterlacingFamilies}, \id{GodsilAndStrictRamanujan}, \id{BorderROABP}, \id{DepthThreeFiniteField}, \id{BorderConstantDepthLowerBound}, \id{LayeredVarABP}), \texttt{jowens-dev}~\cite{ext_jowens_roabp}, \texttt{formal-papers}~\cite{ext_formal_papers}, \texttt{xliu2022}~\cite{ext_xliu_lps}, \texttt{stapleton}~\cite{ext_stapleton_omega}, $+3$ repos~\cite{ext_openai_math,ext_tkunisky_lieb,ext_astrogirlnim_saturday} & \texttt{cslib-frontier} proves MSS15 interlacing families, strict Ramanujan towers, border ROABP, and finite-field depth-3 bounds, and \texttt{jowens-dev} proves FSTW/order-independent ROABP bounds; ours proves KNS16's two-way $\ROABP \leftrightarrow \Sigma\Pi\Sigma^{\mathrm{ml}}$ separation, sharp $2\to 3$ phase transition, and skewed partial-derivative $\IMM$/$\detp_D$ bounds. \\
+\texttt{CELS18Multilin} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{RazLowerBound}, \id{SetMultilinearLowerBound}, \id{SemanticSetMultilinear}, \id{ConstantDepthAllFields}, \id{SqrtDepthLowerBound}), \texttt{formalcs}~\cite{ext_formalcs_cc}, \texttt{tcslib}~\cite{ext_tcslib}, \texttt{formal-papers}~\cite{ext_formal_papers}, \texttt{atlas-lean}~\cite{ext_atlas_lean}, $+3$ repos~\cite{ext_qatlib,ext_astrogirlnim_saturday,ext_sr123_deg} & \texttt{cslib-frontier} proves Raz's syntactic-multilinear formula bound and set-multilinear $\IMM$ bounds; ours adds CELS18's superconstant depth hierarchy via Tur\'an read-$16$ conflict sets, CLS19 $\IMM_{2,d}$ small-depth formula bounds, Brent tightness, and characteristic-$0$ vs.\ $\F_2$ separation. \\
+\texttt{CEMPSem1NBP} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{SavickyZakAndJuknaSemanticRead}, \id{SemanticVsSyntacticReadKPincer}, \id{TreeEval/*}), \texttt{0thernes}~\cite{ext_0thernes_catalytic,ext_0thernes_frontier}, \texttt{ObuchiYuki}~\cite{ext_obuchi_parity_bp}, \texttt{eshelyaron}~\cite{ext_eshelyaron_bdd}, \texttt{Iluvmagick}~\cite{ext_iluvmagick_rronce}, $+5$ repos~\cite{ext_formal_papers,ext_atlas_lean,ext_mcmorrod_ct,ext_troyjlee_qqc,ext_slivovsky_qucheck} & \texttt{cslib-frontier} proves Savick\'y--\v{Z}\'ak/Jukna semantic-vs.-syntactic pincer separations and Cook--Mertz $\TreeEval$ upper bounds, and \texttt{0thernes} proves catalytic powering; ours adds CEMP16's binary $O(n^2)$ evasion vs.\ ternary $2^{\Omega(n)}$ semantic $1\text{-}\NBP$ lower bound and EMP18's $4$-invertible $\TreeEval$ analysis. \\
+\texttt{Thathachar98BP} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{ReadK}, \id{Segments}, \id{PaddedEpochColoring}, \id{TimeSpaceBNS}), \texttt{ObuchiYuki}~\cite{ext_obuchi_parity_bp}, \texttt{formal-papers}~\cite{ext_formal_papers}, \texttt{eshelyaron}~\cite{ext_eshelyaron_bdd}, \texttt{atlas-lean}~\cite{ext_atlas_lean}, \texttt{gadagkar}~\cite{ext_gadagkar_ct} & \texttt{cslib-frontier} formalizes Borodin--Razborov--Smolensky read-$k$ $\NBP$ bounds and BNS time-space bounds; ours proves Thathachar's full strict read-$k$ hierarchy $\BP_{k+1} \not\subseteq \NBP_k$ and $\BP_{k+1} \not\subseteq \BPBP_k$ via $\mathrm{HSP}/\mathrm{CHSP}$, corrected $2^{2k}$ variance, and $\Q(\omega_3)$ Fourier mixing. \\
+\texttt{GKPV12Wires} & Same subthm. & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{MaxFlow/Menger}, \id{IntegerMultWireLB/*}, \id{PPSZCodeLowerBound}, \id{WireNumber}), \texttt{atlas-lean}~\cite{ext_atlas_lean} (\id{LinearCode}, \id{UniversalHashing}), \texttt{openai/ten-proofs}~\cite{ext_openai_tenproofs}, \texttt{anupamdas}~\cite{ext_das_mlk}, \texttt{leanprover/cslib}~\cite{ext_leanprover_cslib}, $+4$ repos~\cite{ext_formal_papers,ext_gadagkar_ct,ext_prathik_nof,ext_0thernes_frontier} & \texttt{cslib-frontier} independently proves vertex Menger ($1{,}171$L), integer-multiplication wire bounds, and PPSZ code bounds; ours adds GKPV12's matroid-closure arbitrary-gate code wire bounds (unconditional $d=1,2$; \id{DenselyRegularWireLB} for $d\ge 3$), matching XOR range detectors at all depths, $\lambda_d(n)$ slow depth, transpose resilience, and IKOS hashing. \\
+\texttt{Sherstov13TwoHalfspace} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{ThresholdDegree}, \id{MinskyPapert}, \id{WeightedThreshold/*}), \texttt{tcslib}~\cite{ext_tcslib} (\id{Halfspace}, \id{DegreeOne}), \texttt{leansolving/pblean}~\cite{ext_leansolving_pblean}, \texttt{mcmorrod}~\cite{ext_mcmorrod_ct}, $+5$ repos~\cite{ext_formal_papers,ext_atlas_lean,ext_raresbuhai_sos,ext_das_mlk,ext_prathik_nof} & External covers PTFs, Minsky--Papert, halfspace VC dimension, and weighted depth-2 threshold circuits; ours adds Sherstov's optimal $\Omega(n)$ two-halfspace threshold degree ($\alpha=1/200$ + $\alpha=1/100$ failure witness), diagonally dominant correlation zeroing, minimax rational converse, and $2^{\Omega(n)}$ Krause--Pudl\'ak parity density. \\
+\texttt{SW19AC0SignRank} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{Forster}, \id{PaturiSimon}, \id{PatternMatrix}, \id{SignRank}, \id{SymmetricPatternSignRank}, \id{NOF/*}, \id{ResilientComposition}), \texttt{Prathik578}~\cite{ext_prathik_nof}, \texttt{tcslib}~\cite{ext_tcslib}, \texttt{formalcs}~\cite{ext_formalcs_cc}, $+3$ repos~\cite{ext_atlas_lean,ext_mcmorrod_ct,ext_troyjlee_qqc} & \texttt{cslib-frontier} proves Forster's bound, Paturi--Simon $\UPP$, Pattern Matrix Method for parity/symmetric patterns, and NOF discrepancy; ours adds Sherstov--Wu's encoding/compressor circuits, mass shifting, local-smoothness weight transfer, and near-linear $\Omega(n^{1-\varepsilon})$ monotone $\ACz$ threshold degree, sign-rank, $\UPP$, and NOF discrepancy. \\
+\texttt{ParitySolvers} & Partial & \texttt{cslib-frontier}~\cite{ext_cslib_frontier} (\id{ParitySmallProgressUB/*}, \id{ParityGameDeterminacy}), \texttt{formal-papers}~\cite{ext_formal_papers} (\id{ParityGame/*}), \texttt{fijalkow}~\cite{ext_fijalkow_parity} (\id{Discount}, \id{Oracle}, \id{Determinacy}), \texttt{atlas-lean}~\cite{ext_atlas_lean} (open \id{ZielonkaSolverWanted}, \id{ParityGameComplexityWanted}) & \texttt{cslib-frontier} proves Jurdzi\'nski small progress measures, \texttt{formal-papers} proves Zielonka correctness/determinacy, and \texttt{fijalkow} proves discounted/oracle parity-game solving; ours adds V\"oge--Jurdzi\'nski discrete strategy improvement and Friedmann's unconditional exponential lower bounds for Zielonka ($5F_{n+2}-6$) and strategy iteration ($9\cdot 2^n - 8$). \\
+\end{longtable}
+\end{center}
+
+\subsection{Direct Overlaps and Narrowed Claims}
+\label{sec:related-narrowing}
+
+Three clusters share exact subtheorems with public Lean~4 repositories, and six others build directly alongside overlapping foundations:
+\begin{itemize}[leftmargin=1.5em]\raggedright
+  \item \emph{Grenet, Mignon--Ressayre, and border/formula permanent bounds (\texttt{CharNe2Det}).} \texttt{cslib-frontier}~\cite{ext_cslib_frontier} independently proves Grenet's $2^n-1$ upper bound (\id{GrenetPermanent.lean}, $268$L) and Mignon--Ressayre's $n^2/2$ bound under $(n-1)!\neq 0$ (\id{DeterminantalComplexity.lean}, $288$L; \id{BorderDeterminantal.lean}, $1{,}100$L; \id{HessianPermanent.lean}, $314$L), while \texttt{wheathins/boolean-border-permanent}~\cite{ext_wheathins_perm}, \texttt{karthik202321/power-sum-dc-lean}~\cite{ext_karthik_dc}, \texttt{openai/math}~\cite{ext_openai_math}, \texttt{openai/ten-proofs}~\cite{ext_openai_tenproofs}, \texttt{Zhang-Liao/oai-ten-proofs-Permanent}~\cite{ext_zhangliao_perm}, \texttt{Troto2/permanent-flat-slices}~\cite{ext_troto2_perm}, and \texttt{lluiseriksson}~\cite{ext_eriksson_bordervp,ext_eriksson_permchasm} prove border, power-sum, and formula permanent bounds. Our \texttt{CharNe2Det} cluster contributes Cai--Chen--Li's quadratic lower bound over every odd prime characteristic (resolving $p \in \{3,5,23\}$ under the Euler rank $n^2-1$ ceiling), exact Landsberg--Ressayre equivariant determinantal complexities ($2^m-1$, $\binom{2m}{m}-1$, $M+1$), and ABV's unconditional $\dc(\perm_3)=7$ and $\dc(xy^2+yt^2+z^3)=5$.
+  \item \emph{MSS15 interlacing families, $\ROABP$s, and constant-depth algebraic circuits (\texttt{KNS16ROABP}, \texttt{CELS18Multilin}).} \texttt{cslib-frontier} independently proves MSS15 interlacing families and bipartite Ramanujan families (\id{InterlacingFamilies.lean}, $1{,}893$L; \id{GodsilAndStrictRamanujan.lean}, $2{,}755$L), along with \id{BorderROABP.lean}, \id{DepthThreeFiniteField.lean}, \id{BorderConstantDepthLowerBound.lean}, \id{LayeredVarABP.lean}, \id{RazLowerBound.lean}, and \id{SetMultilinearLowerBound.lean}, while \texttt{jowens-dev/lean4-roabp-ips-lower-bounds}~\cite{ext_jowens_roabp} proves FSTW and order-independent $\ROABP$ bounds. Our \texttt{KNS16ROABP} cluster contributes KNS16's two-way exponential separation between multilinear depth-3 circuits and $\ROABP$s over arbitrary fields, the sharp $2\to 3$ phase transition, and skewed partial-derivative bounds for $\IMM$ and $\detp_D$; \texttt{CELS18Multilin} contributes CELS18's superconstant depth hierarchy via Tur\'an read-$16$ conflict sets and CLS19's $\IMM_{2,d}$ small-depth formula bounds and Brent tightness.
+  \item \emph{Vertex Menger, branching programs, sign-rank, and parity games (\texttt{GKPV12Wires}, \texttt{CEMPSem1NBP}, \texttt{Thathachar98BP}, \texttt{SW19AC0SignRank}, \texttt{ParitySolvers}).} \texttt{cslib-frontier} independently proves vertex Menger (\id{MaxFlow/Menger.lean}, $1{,}171$L), Savick\'y--\v{Z}\'ak/Jukna semantic-vs.-syntactic pincer separations (\id{SemanticVsSyntacticReadKPincer.lean}, $7{,}018$L), Borodin--Razborov--Smolensky read-$k$ $\NBP$ bounds (\id{ReadK.lean}, $2{,}461$L), Forster/Paturi--Simon/Pattern-Matrix sign-rank bounds, and Jurdzi\'nski small progress measures (\id{ParitySmallProgressUB.lean}, $1{,}588$L), while \texttt{google-deepmind/formal-papers}~\cite{ext_formal_papers} proves Zielonka determinacy and \texttt{nathanael-fijalkow/ParityGamesInPtime}~\cite{ext_fijalkow_parity} proves discounted/oracle parity-game solving. Our clusters contribute GKPV12's matroid-closure code/hash wire bounds and all-depth XOR range detectors, CEMP16's binary-vs.-ternary semantic $1\text{-}\NBP$ dichotomy, Thathachar's full strict read-$k$ hierarchy including $\BP_{k+1} \not\subseteq \BPBP_k$, Sherstov's $\Omega(n)$ two-halfspace threshold degree, Sherstov--Wu's near-linear $\ACz$ sign-rank and $\UPP$ bounds, and V\"oge--Jurdzi\'nski strategy improvement paired with Friedmann's exponential Zielonka and strategy-iteration lower bounds.
+\end{itemize}
+
+\subsection{Cross-Prover Context}
+\label{sec:cross-prover}
+
+Related foundational theories have earlier machine-checked developments in Isabelle/HOL's Archive of Formal Proofs (all $10$ entries live-verified via HTTP~200): parity-game positional determinacy (\texttt{Parity\_Game}~\cite{afp_Parity_Game}, related to \texttt{ParitySolvers}), Menger's theorem (\texttt{Menger}~\cite{afp_Menger}, related to \texttt{GKPV12Wires}), reduced ordered BDDs (\texttt{ROBDD}~\cite{afp_ROBDD}, related to Track~2), expander graphs (\texttt{Expander\_Graphs}~\cite{afp_Expander_Graphs}, related to \texttt{KNS16ROABP} and \texttt{GKPV12Wires}), Farkas's lemma, linear inequalities, and LP duality (\texttt{Farkas}~\cite{afp_Farkas}, \texttt{Linear\_Inequalities}~\cite{afp_Linear_Inequalities}, \texttt{LP\_Duality}~\cite{afp_LP_Duality}, related to Track~3 dual polynomials), and Jordan normal forms, multivariate polynomials, and Berlekamp--Zassenhaus factorization (\texttt{Jordan\_Normal\_Form}~\cite{afp_Jordan_Normal_Form}, \texttt{Polynomials}~\cite{afp_Polynomials}, \texttt{Berlekamp\_Zassenhaus}~\cite{afp_Berlekamp_Zassenhaus}, related to Track~1). None of these AFP entries formalizes the circuit, branching-program, threshold-degree, sign-rank, or parity-game solver lower bounds documented here.
+
+
+\section{Threats to Validity and Limitations}
+\label{sec:limitations}
+
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \textbf{Zero precedence and source-header credit omissions.} This paper makes no precedence claims (\Cref{sec:related}). Across the $48$ frozen source files at \texttt{joshlf/pnp@3a201116}, $48/48$ ($100\%$) contain zero external \texttt{https://github.com/...} URLs anywhere in their headers or comments. Complete external attribution across all $36$ verified public Lean~4 repositories is supplied in \Cref{sec:related} and \texttt{ARTIFACT\_MAP.md}~\S7.
+
+  \item \textbf{Conditional hypotheses, context records, and parameter boundaries.}
+  \begin{itemize}[leftmargin=1.3em]
+    \item \texttt{CharNe2Det}: arbitrary-group equivariant bounds (\id{lr_thm2_8_of_malcevLevi}, \id{lr_thm2_1_of_malcevLevi}) take \id{MalcevLeviConjugacy} (discharged unconditionally for finite groups by \id{finite_group_malcevLeviConjugacy}); general non-regular ABV Theorem~1.2 (\id{abv_thm1_2_general}) takes \id{PullbackCodimBound} (whereas \id{abv_thm1_2_regular}, \id{abv_cor1_4_perm3_exact}, and \id{abv_thm1_8_cubic_surface} are unconditional).
+    \item \texttt{CEMPSem1NBP}: \id{emp18_syntactic_1nbp_treeEval_lb} (L1626) and \id{emp18_semantic_1nbp_k_ary_lb} (L1779) are parameterized by \id{EMPNoLargeCutRectangle} (L1463) without proving the tensor-switching instantiation, and the semantic bound retains a $2^{3^h}$ denominator.
+    \item \texttt{GKPV12Wires}: depth $\ge 3$ lower bounds (\id{theorem16_higher_depth_code_wire_lb}, \id{hash_circuit_higher_depth_wire_lb}, and items~(3)--(4) of \id{theorem1_tight_code_wire_bounds}) are parameterized by \id{DenselyRegularWireLB} (L85), encapsulating Pudl\'ak's depth $\ge 3$ densely-regular graph wire bounds.
+    \item \emph{Explicit parameter and model regimes}: \texttt{KNS16ROABP} uses expansion $h=1/12$, exponents $n/360$ and $n/740$, and thresholds $n \ge 11$, $D \ge 45$; \texttt{CELS18Multilin} enforces \id{CELSParams} ($k \ge 10^6$, $m \ge k^{20}$), replaces read-$k$ Chernoff bounds with Tur\'an read-$16$ conflict sets, and requires \texttt{[CharZero F]} in \id{cls_cor14_gen_vs_multilin_sep}; \texttt{Thathachar98BP} corrects the Lemma~4 variance denominator to $2^{2k}$; \texttt{Sherstov13TwoHalfspace} enforces $m \ge 10000$ ($4m$/$16m$ variables) at $\alpha = 1/200$ while certifying failure at $\alpha = 1/100$; \texttt{SW19AC0SignRank} targets $\mathrm{MOD}_3$-free \id{AC0Circuit}s and \id{PrivRandProtocol}; and \texttt{ParitySolvers} requires \id{HasDistinctPrios} for discrete strategy improvement and proves exponential bounds for the \texttt{switch\_all} and \texttt{single\_switch} rules.
+    \item \emph{Inherited repository modules}: $28/48$ modules directly import definitions or theorems from $50$ out-of-scope \id{PNP} modules (\Cref{sec:repo-deps}).
+  \end{itemize}
+
+  \item \textbf{Frozen source-docstring citation defects.} Cross-checking every bibliographic string in the $48$ frozen files at \texttt{joshlf/pnp@3a201116} against Crossref and DataCite revealed six citation-defect families across $15$ modules ($18$ lines); all references in \texttt{references.bib} use the verified bibliographic metadata:
+  \begin{enumerate}[leftmargin=1.4em,label=(\alph*)]
+    \item \id{ABV17HypersurfaceSingularLocusDetCore} (L24) and \id{BeyondMignonRessayreDetCompAtlas} (L46) cite \emph{Found.\ Comput.\ Math.}\ \textbf{17}(4):899--936 instead of Crossref \textbf{17}(3):829--836~\cite{Alper2017_singular}.
+    \item \id{BeyondMignonRessayreDetCompAtlas} (L28--L29) pairs the \emph{STOC~2008} title~\cite{Cai2008_stoc} with the \emph{Comput.\ Complex.}\ journal DOI~\cite{Cai2010_quadratic} (whose published title is ``Quadratic Lower Bound for Permanent Vs.\ Determinant in any Characteristic'').
+    \item \id{ROABPAndMultilinearDepth3SeparationAtlas} (L91) dates Nisan--Wigderson~\cite{Nisan1996_partial} to $1997$ instead of Crossref $1996$.
+    \item \id{CLSIMM2MultilinearFormulaLB} (L16), \id{CLSIMM2LowerBoundsAndSeparation} (L14), and \id{MultilinearDepthHierarchyAtlas} (L34--L35) cite \emph{SIAM J.\ Comput.}\ \textbf{48}(4):1284--1302 instead of Crossref \textbf{48}(1):70--92~\cite{Chillara2019_sicomp}.
+    \item All eight \texttt{SW19AC0SignRank} modules misstate the page range of Sherstov--Wu~\cite{Sherstov2023_sicomp} (Crossref \texttt{STOC19-1--STOC19-86}): \id{SW19SmoothORDualCore} (L22) and \id{SW19MassShiftingAndBoundedMPDualCore} (L19) write \texttt{349--408}, while the other six (\id{SW19CompressorAndEncodingCore} L19, \id{SW19LocalSmoothnessAndSignRankCore} L26, \id{SW19LocalSmoothnessWeightTransferCore} L25, \id{SW19AC0ThresholdDegAmplificationTheorem} L27, \id{SW19AC0SignRankAmplificationCore} L23, \id{SW19AC0NearLinearSignRankAtlas} L29) write \texttt{367--436}, and \id{SW19AC0NearLinearSignRankAtlas} (L28) writes \emph{STOC~2019} \texttt{pp.~753--764} instead of Crossref \texttt{pp.~401--412}~\cite{Sherstov2019_stoc}.
+    \item \id{Friedmann09StrategyIterCounterLBCore} (L12--L14), \id{Friedmann09StrategyIterCounterLBTheorem} (L31--L33), and \id{ParityGameSolverLowerBoundsAtlas} (L54--L55) cite the \emph{LMCS} journal version~\cite{Friedmann2011_lmcs} under the \emph{LICS~2009} title~\cite{Friedmann2009_lics} instead of its distinct published \emph{LMCS} title (``An Exponential Lower Bound for the Latest Deterministic Strategy Iteration Algorithms'').
+  \end{enumerate}
+
+  \item \textbf{Computability, \id{Classical.choice}, and audit boundaries.} Across the $14{,}717$ owned declarations, $158$ ($1.07\%$) are \texttt{noncomputable} and $6{,}408$ ($43.54\%$) depend on \id{Classical.choice}, concentrated in field-generic \id{MvPolynomial} algebra and real-valued dual analysis (\Cref{tab:cluster_metrics,tab:noncomp}). Our native \id{CoreM} audit verifies $48/48$ non-synthetic Lake \texttt{.trace} hashes and $0$ source drift against \texttt{3a201116} without re-elaborating the $48$ files from scratch; independent full-source replay from \texttt{3a201116} can be reproduced directly with Lean~4.34.0. All $30$ excluded declarations ($22$ flagged + $8$ flag-free \texttt{type\_of\%} wrappers, including all $12$ \id{Peano}-reaching declarations) remain in the frozen closing files and are omitted from every technical claim.
+\end{enumerate}
+
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We documented $48$ compiled Lean~4.34.0 modules ($115{,}525$ lines, $14{,}717$ owned declarations, $367.52$~MiB of \texttt{.olean} artifacts) at \texttt{joshlf/pnp@3a201116}, spanning $9$ clusters across algebraic circuit complexity, branching programs and arbitrary-gate wire bounds, and threshold-degree, near-linear sign-rank, and parity-game solver lower bounds. Native \id{CoreM} inspection verifies $0$ \texttt{sorry}, $0$ custom axioms, $0$ \id{native_decide}, $0$ \id{maxHeartbeats} overrides, $48/48$ non-synthetic Lake trace matches, $56.46\%$ choice-free declarations, and $98.93\%$ computable declarations. Mechanically excluding $30$ closing barrier-synthesis, \id{Peano}-reaching, and \texttt{type\_of\%} declarations leaves $306$ closure-checked declarations mapped one-to-one in \texttt{ARTIFACT\_MAP.md}, alongside explicit formalization boundaries, corrected numeric parameters ($\alpha = 1/200$ vs.\ $\alpha = 1/100$; $2^{2k}$ Chebyshev variance), frozen-docstring errata, and live-verified attribution across $36$ public Lean~4 repositories.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}

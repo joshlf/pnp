@@ -141,6 +141,7 @@ import PNP.AMORelWPHPDNFRefutationLB
 import PNP.AMORelWPHPSwitchingLemma
 import PNP.AMRSSVMerminPeresQuantumIsoCore
 import PNP.ANDDistillationDrucker15Atlas
+import PNP.ANDFunctionLogRankAndLiftingAtlas
 import PNP.ANFCompilationFSDF93Atlas
 import PNP.AO96GapLAndDeterminantEquivCore
 import PNP.AO96HierarchySharpnessAndWitnessTheorem
@@ -1195,15 +1196,19 @@ import PNP.ClockedAlternationKannan
 import PNP.ClockedAlternationPureTables
 import PNP.ClockedAlternationSelfReduce
 import PNP.ClockedAlternationSigma3
+import PNP.ClockedBFNWPublishableProofsRepairCore
 import PNP.ClockedClassRefutationAndKernelCore
 import PNP.ClockedClassSoundnessRepairStage1Atlas
+import PNP.ClockedClassSoundnessStage2cAtlas
 import PNP.ClockedDiagonal
+import PNP.ClockedFR96TruthTableClosureRepairCore
 import PNP.ClockedFortune79AndPSPACEPolyRepair
 import PNP.ClockedFortune79RepairCore
 import PNP.ClockedGSTListRefuter
 import PNP.ClockedGSTRefuter
 import PNP.ClockedGSTRefuterCore
 import PNP.ClockedGSTTableauEmitter
+import PNP.ClockedGW14QuantifiedDerandRepairCore
 import PNP.ClockedMW18CW19CLW20HierarchyRepair
 import PNP.ClockedNTimeHierarchyCore
 import PNP.ClockedOracle
@@ -1366,6 +1371,9 @@ import PNP.DFKO07BoundedFourierTailCore
 import PNP.DFKO07FourierTailJuntaTheorem
 import PNP.DFKO07LowDegreeJuntaApproxCore
 import PNP.DGGMSpernerStabbingDepthCore
+import PNP.DGIJL24FixedParamWaringDeborderingTheorem
+import PNP.DGIJL24GADLinearIndepAndSplitCore
+import PNP.DGIJL24LocalBorderWaringCore
 import PNP.DHMTW14SharpETHSparsificationTutteCore
 import PNP.DIL07RetroactiveBridgeAndCheckpointingCore
 import PNP.DKLM10PlanarUniformSPLAndMatchingCore
@@ -2301,6 +2309,9 @@ import PNP.KF82SharpnessAndWitnessTheorem
 import PNP.KKM13XorGraphSketchConnectivityCore
 import PNP.KKNDirectSumAndIntegralityGapCore
 import PNP.KKNFormulaSizeDualityAndBounds
+import PNP.KLMY21ANDLogRankAndLiftingTheorem
+import PNP.KLMY21MonomialHittingSetLPAndMBS
+import PNP.KLMY21SparsityMBSAndNonBoolExtensions
 import PNP.KLNRSLDPtoSQEquivalenceCore
 import PNP.KLPSS16AlphaBDDAndJacobiInverseCore
 import PNP.KLPSS16ConnectionLaplacianBDDCore
@@ -4505,6 +4516,7 @@ import PNP.Wagner79WadgeReductionCore
 import PNP.Wagner87BinarySearchAndLogQueriesCore
 import PNP.Wagner87CompletenessAndSharpnessTheorem
 import PNP.Wagner87ParallelQueryAndTheta2Core
+import PNP.WaringRankFixedParamDeborderingAtlas
 import PNP.Wat92CollapseAndExpSeparationCore
 import PNP.Wat92OneTTSparseAndLeftSetCore
 import PNP.Wat92SharpnessAndWitnessTheorem
