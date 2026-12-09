@@ -398,6 +398,9 @@ import PNP.BCKLS14TransparentRegisterCore
 import PNP.BCMMRandomGraphKColorLB
 import PNP.BCMMSubcriticalColoringWidthLB
 import PNP.BCMPMulticlassInsensitivityCore
+import PNP.BCMS16QBFCPHierarchySeparations
+import PNP.BCMS16QBFCPMonotoneInterpolation
+import PNP.BCMS16QBFExtendedCPForallRed
 import PNP.BCO93DiffHierarchyOverPHCore
 import PNP.BCO93HardStringInductionCore
 import PNP.BCO93RelativizedCollapseAndSharpnessTheorem
@@ -503,6 +506,7 @@ import PNP.BHHILR21GrammarApproxLowerBoundCore
 import PNP.BHJ08SeriesParallelRegWRTIVariableExtCore
 import PNP.BHKK07CDLMNOPSW16SubsetSETHCore
 import PNP.BHKKMPPlantedCliqueGraphMatrixSoSCore
+import PNP.BHKS24QBFPolyCalculusPDL
 import PNP.BHL95SharpnessAndWitnessTheorem
 import PNP.BHL95SparseConjTallyTheoremCore
 import PNP.BHL95SparseTallyAndCRTHashingCore
@@ -1193,12 +1197,19 @@ import PNP.ClockedAlternationKannan
 import PNP.ClockedAlternationPureTables
 import PNP.ClockedAlternationSelfReduce
 import PNP.ClockedAlternationSigma3
+import PNP.ClockedClassRefutationAndKernelCore
+import PNP.ClockedClassSoundnessRepairStage1Atlas
 import PNP.ClockedDiagonal
+import PNP.ClockedFortune79AndPSPACEPolyRepair
+import PNP.ClockedFortune79RepairCore
 import PNP.ClockedGSTListRefuter
 import PNP.ClockedGSTRefuter
 import PNP.ClockedGSTRefuterCore
 import PNP.ClockedGSTTableauEmitter
+import PNP.ClockedMW18CW19CLW20HierarchyRepair
+import PNP.ClockedNTimeHierarchyCore
 import PNP.ClockedOracle
+import PNP.ClockedPathSumTapeATMCore
 import PNP.ClockedSearch
 import PNP.CloseParameters
 import PNP.CoNPInAMCollapseBHZ87Atlas
@@ -3452,6 +3463,9 @@ import PNP.QBFKBKFAndIRCalcBounds
 import PNP.QBFKBKFLqCore
 import PNP.QBFKBKFLqLowerBound
 import PNP.QBFLatticeCompleteSeparations
+import PNP.QBFPolyCalculusAndExtendedCPAtlas
+import PNP.QBFPolynomialCalculusDegreeCore
+import PNP.QBFPolynomialCalculusDegreeLB
 import PNP.QBFProofComplexityCore
 import PNP.QBFProofSpaceGrandAtlas
 import PNP.QBFQuantifierGatedSpaceLB
