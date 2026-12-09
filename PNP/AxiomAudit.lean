@@ -364,6 +364,9 @@ import PNP.AvoidDualGoldwasserSipserAMCore
 import PNP.AvoidInAMIntersectCoAMTheorem
 import PNP.Awerbuch87LinearTimeMSTTheorem
 import PNP.AxiomaticComplexityBlum67Atlas
+import PNP.BB19AbortMinimaxDirectSumCore
+import PNP.BB19DirectSumQueryAndCommCore
+import PNP.BB19ResilientPtrSeparationCore
 import PNP.BB92ChemicalSolutionCore
 import PNP.BB92HeatingCoolingReactionCore
 import PNP.BB92ProcessCalculusEquivTheorem
@@ -495,6 +498,10 @@ import PNP.BGIKSExpanderRIP1Core
 import PNP.BGIPBinomialExpansionDegreeLB
 import PNP.BGIPBinomialIdealAndModPTseitinCore
 import PNP.BGIPDistinctPrimesLinearGapAndSizeLB
+import PNP.BGKW20NoisyCompositionAtlas
+import PNP.BGKW20NoisyQueryCore
+import PNP.BGKW20PostBPPXorGapMajSep
+import PNP.BGKW20WAPPOrGapOrSep
 import PNP.BGM23HigherOrderMDSSingletonCore
 import PNP.BGO89NondetBoundedQueryModelCore
 import PNP.BGO89NonspeedupAndCardinalityCore
@@ -3703,6 +3710,7 @@ import PNP.RandomizedGeneralizedCachingAndHardnessTheorem
 import PNP.RandomizedLiftingGPW20Atlas
 import PNP.RandomizedMatchingKarpRabin87Atlas
 import PNP.RandomizedQueryAndCommCore
+import PNP.RandomizedQuerySepAndDirectSumAtlas
 import PNP.RandomizedSwapRoundingChernoffCore
 import PNP.RandomizedTreapAndHistoryIndepAtlas
 import PNP.RangeAvoidanceAndNktAsymmetry
