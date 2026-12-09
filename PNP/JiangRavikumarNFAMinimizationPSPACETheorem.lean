@@ -16,10 +16,6 @@ import Mathlib.Data.Nat.ModEq
 import Mathlib.Data.Nat.Prime.Basic
 import Mathlib.Data.ZMod.Basic
 import Mathlib.LinearAlgebra.Matrix.Charpoly.Coeff
-import Mathlib.Tactic.FinCases
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.Ring
 import PNP.Brzoz64DoubleReversalMinTheorem
 import PNP.MS72RegexSquaringExpSpaceTheorem
 import PNP.AJMRSparseAndPlusMinusRegularNCPIT
@@ -75,9 +71,9 @@ theorem le_dsc_of_exists_and_forall {α : Type} {L : Language α} {m : ℕ}
   le_csInf ⟨Fintype.card σ₀, σ₀, iF₀, iD₀, D₀, hD₀, rfl⟩ fun _ ⟨σ, _, _, D, hD, h⟩ => h ▸ hmin σ D hD
 /-- For every regular language witnessed by a `FinDFA`, `nsc L ≤ dsc L`. -/
 theorem nsc_le_dsc {α : Type} {L : Language α}
-    (hex : ∃ (σ : Type) (_ : Fintype σ) (_ : DecidableEq σ) (D : FinDFA α σ), D.accepts = L) : nsc L ≤ dsc L := by
-  obtain ⟨σ₀, iF₀, iD₀, D₀, hD₀⟩ := hex
-  exact le_csInf ⟨Fintype.card σ₀, σ₀, iF₀, iD₀, D₀, hD₀, rfl⟩ fun _ ⟨_, _, _, D, hD, h⟩ =>
+    (hex : ∃ (σ : Type) (_ : Fintype σ) (_ : DecidableEq σ) (D : FinDFA α σ), D.accepts = L) : nsc L ≤ dsc L :=
+  let ⟨σ₀, iF₀, iD₀, D₀, hD₀⟩ := hex
+  le_csInf ⟨Fintype.card σ₀, σ₀, iF₀, iD₀, D₀, hD₀, rfl⟩ fun _ ⟨_, _, _, D, hD, h⟩ =>
     h ▸ nsc_le_of_finNFA D.toFinNFA (by rw [FinDFA.toFinNFA_accepts, hD])
 /-- Midpoint decomposition of `FinNFA.evalFrom` across concatenated words `u ++ v`. -/
 theorem finNFA_mem_evalFrom_append_iff {α σ : Type} [DecidableEq σ] (N : FinNFA α σ)
@@ -87,10 +83,8 @@ theorem finNFA_mem_evalFrom_append_iff {α σ : Type} [DecidableEq σ] (N : FinN
 theorem finNFA_mem_accepts_append_iff {α σ : Type} [DecidableEq σ] (N : FinNFA α σ) (u v : List α) :
     u ++ v ∈ N.accepts ↔ ∃ s ∈ N.evalFrom N.start u, (N.evalFrom {s} v ∩ N.accept).Nonempty := by
   rw [FinNFA.accepts, FinNFA.acceptsFrom]; change (N.evalFrom N.start (u ++ v) ∩ N.accept).Nonempty ↔ _
-  simp only [Finset.Nonempty, Finset.mem_inter]; constructor
-  · rintro ⟨q, hq, hqa⟩; obtain ⟨s, hs, hsq⟩ := (finNFA_mem_evalFrom_append_iff N N.start u v q).mp hq
-    exact ⟨s, hs, q, hsq, hqa⟩
-  · rintro ⟨s, hs, q, hsq, hqa⟩; exact ⟨q, (finNFA_mem_evalFrom_append_iff N N.start u v q).mpr ⟨s, hs, hsq⟩, hqa⟩
+  simp only [Finset.Nonempty, Finset.mem_inter, finNFA_mem_evalFrom_append_iff]
+  exact ⟨fun ⟨q, ⟨s, hs, hsq⟩, hqa⟩ => ⟨s, hs, q, hsq, hqa⟩, fun ⟨s, hs, q, hsq, hqa⟩ => ⟨q, ⟨s, hs, hsq⟩, hqa⟩⟩
 /-- Left-step decomposition of `FinDFA.evalFrom` across `u ++ v`. -/
 theorem finDFA_evalFrom_append {α σ : Type} (D : FinDFA α σ) (q : σ) (u v : List α) :
     D.evalFrom q (u ++ v) = D.evalFrom (D.evalFrom q u) v := by
@@ -331,7 +325,8 @@ private def jrBStateEquiv (W B S : ℕ) :
 instance instFintypeJRBState (W B S : ℕ) : Fintype (JRBState W B S) := Fintype.ofEquiv _ (jrBStateEquiv W B S).symm
 /-- Exact state cardinality of skipped `JRBState` (`2 * W + S * B + S * S * B`). -/
 theorem card_jrBState (W B S : ℕ) : Fintype.card (JRBState W B S) = 2 * W + S * B + S * S * B := by
-  rw [Fintype.card_congr (jrBStateEquiv W B S)]; simp only [Fintype.card_sum, Fintype.card_prod, Fintype.card_fin]; ring
+  rw [Fintype.card_congr (jrBStateEquiv W B S)]
+  simp only [Fintype.card_sum, Fintype.card_prod, Fintype.card_fin, Nat.mul_assoc]; omega
 /-- Full state type of `jrReductionDFA`: `none` is dead, `inl` active, `inr` skipped. -/
 abbrev JRState (W B S K_pad : ℕ) (KW : Type) : Type := Option (JRFState W B K_pad KW ⊕ JRBState W B S)
 /-- Bit-width `B ≥ 2` with `|TapeSym Q Γ| < 2 ^ B`. -/
@@ -514,18 +509,18 @@ theorem withFreshStart_qStart_ne_qAccept {Q Γ : Type} (M : ExpSpaceTM Q Γ) :
 private def liftFreshConfig {Q Γ : Type} {L : ℕ} (c : Config Q Γ L) : Config (Option Q) Γ L :=
   ⟨some c.state, c.head, c.tape⟩
 private theorem withFreshStart_runConfig_succ {Q Γ : Type} (M : ExpSpaceTM Q Γ) {L : ℕ} (hL : 0 < L) (x : List Γ) :
-    ∀ t : ℕ, (withFreshStart M).runConfig hL x (t + 1) = liftFreshConfig (M.runConfig hL x t)
-  | 0 => by
+    ∀ t : ℕ, (withFreshStart M).runConfig hL x (t + 1) = liftFreshConfig (M.runConfig hL x t) := by
+  intro t; induction t with
+  | zero =>
       change (withFreshStart M).stepConfig ((withFreshStart M).initConfig hL x) = liftFreshConfig (M.initConfig hL x)
       dsimp only [ExpSpaceTM.stepConfig, ExpSpaceTM.initConfig, withFreshStart, liftFreshConfig]
       congr 1; funext i; split_ifs with h <;> simp [h]
-  | t + 1 => by
+  | succ t ih =>
       change (withFreshStart M).stepConfig ((withFreshStart M).runConfig hL x (t + 1)) =
         liftFreshConfig (M.stepConfig (M.runConfig hL x t))
-      rw [withFreshStart_runConfig_succ M hL x t]
-      cases hd : (M.step (M.runConfig hL x t).state ((M.runConfig hL x t).tape (M.runConfig hL x t).head)).2.2 <;>
-        simp [ExpSpaceTM.stepConfig, withFreshStart, liftFreshConfig, hd] <;>
-        try (split_ifs with h1 <;> simp [h1])
+      rw [ih]; cases hd : (M.step (M.runConfig hL x t).state ((M.runConfig hL x t).tape
+        (M.runConfig hL x t).head)).2.2 <;>
+        simp [ExpSpaceTM.stepConfig, withFreshStart, liftFreshConfig, hd] <;> try (split_ifs with h1 <;> simp [h1])
 /-- `withFreshStart M` preserves space-bounded acceptance iff `M` accepts. -/
 theorem withFreshStart_acceptsInSpace_iff {Q Γ : Type} (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) :
     (withFreshStart M).acceptsInSpace x L ↔ M.acceptsInSpace x L := by
@@ -547,8 +542,8 @@ private def jrStarChainEquiv (W B K_pad : ℕ) (KW : Type) :
   toFun s := match h : s.1 with
     | .qTag .star => .inl () | .pre .star r => .inr (.inl r) | .accTop => .inr (.inr ())
     | .qStart | .qTag .noAcc | .qTag .start | .qTag (.win _ _) | .pre .noAcc _
-    | .pre .start _ | .pre (.win _ _) _ | .qEndAcc | .noAcc _ | .winMod _ _ | .winWT _ _ => by
-        exfalso; have hp := s.2; simp [h, jrIsStarChain] at hp
+    | .pre .start _ | .pre (.win _ _) _ | .qEndAcc | .noAcc _ | .winMod _ _ | .winWT _ _ =>
+        by exact absurd s.2 (by simp [h, jrIsStarChain])
   invFun | .inl () => ⟨.qTag .star, rfl⟩ | .inr (.inl r) => ⟨.pre .star r, rfl⟩ | .inr (.inr ()) => ⟨.accTop, rfl⟩
   left_inv s := by
     rcases s with ⟨q, hq⟩; cases q with
@@ -612,15 +607,16 @@ private theorem jr_evalFrom_dollars {Q Γ : Type} [Fintype Q] [Fintype Γ] [Deci
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L) (br : JRBranch (L + 2) (jrBits Q Γ)) :
     ∀ (r : ℕ) (hr : r < jrKPad (L + 2) (jrBits Q Γ) (2 ^ jrBits Q Γ)),
       (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.pre br ⟨r, hr⟩)))
-        (List.replicate (r + 1) .dollar) = some (jrBranchTarget M L hL br)
-  | 0, hr => by
-      rw [show List.replicate 1 JRAlph.dollar = [.dollar] from rfl, finDFA_evalFrom_cons, finDFA_evalFrom_nil]
-      dsimp only [jrReductionDFA, jrStep]; simp
-  | r + 1, hr => by
-      rw [List.replicate_succ, finDFA_evalFrom_cons]
+        (List.replicate (r + 1) .dollar) = some (jrBranchTarget M L hL br) := by
+  intro r; induction r with
+  | zero =>
+      intro hr; rw [show List.replicate 1 JRAlph.dollar = [.dollar] from rfl, finDFA_evalFrom_cons,
+        finDFA_evalFrom_nil]; dsimp only [jrReductionDFA, jrStep]; simp
+  | succ r ih =>
+      intro hr; rw [List.replicate_succ, finDFA_evalFrom_cons]
       have hstep : (jrReductionDFA M x L hL hx).step (some (.inl (.pre br ⟨r + 1, hr⟩))) .dollar =
           some (.inl (.pre br ⟨r, by omega⟩)) := by dsimp only [jrReductionDFA, jrStep]; simp
-      rw [hstep]; exact jr_evalFrom_dollars M x L hL hx br r (by omega)
+      rw [hstep]; exact ih (by omega)
 private theorem jr_evalFrom_qTag_dollars {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L) (br : JRBranch (L + 2) (jrBits Q Γ)) :
     (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.qTag br)))
@@ -633,15 +629,15 @@ private theorem jr_evalFrom_accRem_syms {Q Γ : Type} [Fintype Q] [Fintype Γ] [
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L) :
     ∀ (u : List (Fin (2 ^ jrBits Q Γ))) (r : ℕ) (hr : r < L + 2), r ≤ u.length →
       (jrReductionDFA M x L hL hx).evalFrom (some (.inr (.accRem ⟨r, hr⟩)))
-        (u.map .sym ++ [.hash]) = some (.inl .qEndAcc)
-  | [], 0, hr, _ => by rw [List.map_nil, List.nil_append, finDFA_evalFrom_cons, finDFA_evalFrom_nil]; rfl
-  | [], r + 1, hr, hle => by simp at hle
-  | s :: u, r, hr, hle => by
-      rw [List.map_cons, List.cons_append, finDFA_evalFrom_cons]
+        (u.map .sym ++ [.hash]) = some (.inl .qEndAcc) := by
+  intro u; induction u with
+  | nil => intro r hr hle; obtain rfl := Nat.le_zero.mp hle
+           rw [List.map_nil, List.nil_append, finDFA_evalFrom_cons, finDFA_evalFrom_nil]; rfl
+  | cons s u ih =>
+      intro r hr hle; rw [List.map_cons, List.cons_append, finDFA_evalFrom_cons]
       have hstep : (jrReductionDFA M x L hL hx).step (some (.inr (.accRem ⟨r, hr⟩))) (.sym s) =
           some (.inr (.accRem ⟨if r = 0 then 0 else r - 1, by split_ifs <;> omega⟩)) := rfl
-      rw [hstep]; exact jr_evalFrom_accRem_syms M x L hL hx u _ (by split_ifs <;> omega)
-        (by simp only [List.length_cons] at hle; split_ifs <;> omega)
+      rw [hstep]; exact ih _ (by split_ifs <;> omega) (by simp only [List.length_cons] at hle; split_ifs <;> omega)
 private theorem jr_evalFrom_accTop_syms {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L)
     {u : List (Fin (2 ^ jrBits Q Γ))} (hu : L + 2 ≤ u.length) :
@@ -650,22 +646,22 @@ private theorem jr_evalFrom_accTop_syms {Q Γ : Type} [Fintype Q] [Fintype Γ] [
   | nil => simp at hu
   | cons s u =>
       rw [List.map_cons, List.cons_append, finDFA_evalFrom_cons]
-      exact jr_evalFrom_accRem_syms M x L hL hx u (L + 2 - 1) (by omega)
-        (by simp only [List.length_cons] at hu; omega)
+      exact jr_evalFrom_accRem_syms M x L hL hx u (L + 2 - 1) (by omega) (by simp only [List.length_cons] at hu; omega)
 private theorem jr_evalFrom_noAcc_syms {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L) :
     ∀ (u : List (Fin (2 ^ jrBits Q Γ))) (r : ℕ) (hr : r ≤ L + 2), r ≤ u.length → (∀ s ∈ u, jrIsAccFin M s = false) →
       (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.noAcc ⟨r, by omega⟩)))
-        (u.map .sym ++ [.hash]) = some (.inl .qEndAcc)
-  | [], 0, hr, _, _ => by rw [List.map_nil, List.nil_append, finDFA_evalFrom_cons, finDFA_evalFrom_nil]; rfl
-  | [], r + 1, hr, hle, _ => by simp at hle
-  | s :: u, r, hr, hle, hacc => by
-      rw [List.map_cons, List.cons_append, finDFA_evalFrom_cons]; have hs := hacc s List.mem_cons_self
+        (u.map .sym ++ [.hash]) = some (.inl .qEndAcc) := by
+  intro u; induction u with
+  | nil => intro r hr hle _; obtain rfl := Nat.le_zero.mp hle
+           rw [List.map_nil, List.nil_append, finDFA_evalFrom_cons, finDFA_evalFrom_nil]; rfl
+  | cons s u ih =>
+      intro r hr hle hacc; rw [List.map_cons, List.cons_append, finDFA_evalFrom_cons]
+      have hs := hacc s List.mem_cons_self
       have hstep : (jrReductionDFA M x L hL hx).step (some (.inl (.noAcc ⟨r, by omega⟩))) (.sym s) =
           some (.inl (.noAcc ⟨if r = 0 then 0 else r - 1, by split_ifs <;> omega⟩)) := by
         dsimp only [jrReductionDFA, jrStep]; simp [hs]
-      rw [hstep]; exact jr_evalFrom_noAcc_syms M x L hL hx u _ (by split_ifs <;> omega)
-        (by simp only [List.length_cons] at hle; split_ifs <;> omega)
+      rw [hstep]; exact ih _ (by split_ifs <;> omega) (by simp only [List.length_cons] at hle; split_ifs <;> omega)
         fun t ht => hacc t (List.mem_cons_of_mem s ht)
 private def jrTailMinLen (W : ℕ) {B K_pad S : ℕ} {KW : Type} : JRFState W B K_pad KW ⊕ JRBState W B S → Option ℕ
   | .inl .accTop => some W | .inr (.accRem r) => some r.1 | .inl (.noAcc r) => some r.1
@@ -708,38 +704,42 @@ private theorem jr_tail_shape {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableE
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L) : ∀ (v : List (JRAlphM Q Γ L))
       (q : JRFStateM M L ⊕ JRBStateM Q Γ L) (req : ℕ), jrTailMinLen (L + 2) q = some req → q ≠ .inl .qEndAcc →
       (jrReductionDFA M x L hL hx).evalFrom (some q) v = some (.inl .qEndAcc) →
-      ∃ u : List (Fin (2 ^ jrBits Q Γ)), req ≤ u.length ∧ v = u.map .sym ++ [.hash]
-  | [], _, _, _, hne, h => by rw [finDFA_evalFrom_nil] at h; cases h; exact absurd rfl hne
-  | a :: v, q, req, hmin, _, h => by rw [finDFA_evalFrom_cons] at h; cases a with
-      | dollar =>
-          have hnone : (jrReductionDFA M x L hL hx).step (some q) .dollar = none := by
-            rcases q with qf | qb <;> [cases qf; cases qb] <;> simp [jrTailMinLen] at hmin <;> rfl
-          rw [hnone, jrDFA_evalFrom_none] at h; cases h
-      | tag t =>
-          have hnone : (jrReductionDFA M x L hL hx).step (some q) (.tag t) = none := by
-            rcases q with qf | qb <;> [cases qf; cases qb] <;> simp [jrTailMinLen] at hmin <;> rfl
-          rw [hnone, jrDFA_evalFrom_none] at h; cases h
+      ∃ u : List (Fin (2 ^ jrBits Q Γ)), req ≤ u.length ∧ v = u.map .sym ++ [.hash] := by
+  have hnone : ∀ q {req} (a : JRAlphM Q Γ L), jrTailMinLen (L + 2) q = some req →
+      (∀ s, a ≠ .sym s) → a ≠ .hash → (jrReductionDFA M x L hL hx).step (some q) a = none :=
+    fun q {req} a hmin ha hh => by
+    cases a with
+    | hash => exact absurd rfl hh | sym s => exact absurd rfl (ha s)
+    | dollar | tag _ => rcases q with qf | qb <;> [cases qf; cases qb] <;> simp [jrTailMinLen] at hmin <;> rfl
+  have hhash : ∀ q {req} q', jrTailMinLen (L + 2) q = some req →
+      (jrReductionDFA M x L hL hx).step (some q) .hash = some q' →
+      q' = .inl .qEndAcc ∧ req = 0 := fun q {req} q' hmin hs => by
+    rcases q with qf | qb
+    · cases qf with
+      | noAcc rem => by_cases h0 : rem.1 = 0 <;> simp [jrReductionDFA, jrStep, h0] at hs
+                     cases hs; simp [jrTailMinLen] at hmin; exact ⟨rfl, by omega⟩
+      | _ => simp [jrReductionDFA, jrStep] at hs
+    · cases qb with
+      | accRem rem => by_cases h0 : rem.1 = 0 <;> simp [jrReductionDFA, jrStep, h0] at hs
+                      cases hs; simp [jrTailMinLen] at hmin; exact ⟨rfl, by omega⟩
+      | _ => simp [jrReductionDFA, jrStep] at hs
+  intro v; induction v with
+  | nil => intro _ _ _ hne h; rw [finDFA_evalFrom_nil] at h; cases h; exact absurd rfl hne
+  | cons a v ih =>
+      intro q req hmin _ h; rw [finDFA_evalFrom_cons] at h; cases a with
+      | dollar | tag _ => rw [hnone q _ hmin (by simp) (by simp), jrDFA_evalFrom_none] at h; cases h
       | hash =>
-          have hhash : ∀ q', (jrReductionDFA M x L hL hx).step (some q) .hash = some q' →
-              q' = .inl .qEndAcc ∧ req = 0 := fun q' hs => by
-            rcases q with qf | qb
-            · cases qf with
-              | noAcc rem => by_cases h0 : rem.1 = 0 <;> simp [jrReductionDFA, jrStep, h0] at hs; cases hs
-                             simp [jrTailMinLen] at hmin; exact ⟨rfl, by omega⟩
-              | qTag _ | pre _ _ => simp [jrTailMinLen] at hmin | _ => simp [jrReductionDFA, jrStep] at hs
-            · cases qb with
-              | accRem rem => by_cases h0 : rem.1 = 0 <;> simp [jrReductionDFA, jrStep, h0] at hs; cases hs
-                              simp [jrTailMinLen] at hmin; exact ⟨rfl, by omega⟩
-              | startQ _ | winGA _ _ | winGAB _ _ _ => simp [jrReductionDFA, jrStep] at hs
           cases hst : (jrReductionDFA M x L hL hx).step (some q) .hash with
           | none => rw [hst, jrDFA_evalFrom_none] at h; cases h
-          | some q' => obtain ⟨rfl, rfl⟩ := hhash q' hst; rw [hst] at h; cases v with
+          | some q' =>
+              obtain ⟨rfl, rfl⟩ := hhash q q' hmin hst; rw [hst] at h; cases v with
               | nil => exact ⟨[], le_refl 0, rfl⟩ | cons _ _ => rw [jrDFA_evalFrom_qEndAcc_cons] at h; cases h
-      | sym s => cases hst : (jrReductionDFA M x L hL hx).step (some q) (.sym s) with
+      | sym s =>
+          cases hst : (jrReductionDFA M x L hL hx).step (some q) (.sym s) with
           | none => rw [hst, jrDFA_evalFrom_none] at h; cases h
           | some q' =>
-              obtain ⟨req', hmin', hne', _⟩ := jrStep_sym_tailMinLen M x L hL hx q q' s hmin hst; rw [hst] at h
-              obtain ⟨u, _, rfl⟩ := jr_tail_shape M x L hL hx v q' req' hmin' hne' h
+              obtain ⟨req', hmin', hne', _⟩ := jrStep_sym_tailMinLen M x L hL hx q q' s hmin hst
+              rw [hst] at h; obtain ⟨u, _, rfl⟩ := ih q' req' hmin' hne' h
               exact ⟨s :: u, by simp only [List.length_cons]; omega, rfl⟩
 private theorem jr_branchTarget_shape {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L)
@@ -762,19 +762,22 @@ private theorem jr_qTag_exact_dollars {Q Γ : Type} [Fintype Q] [Fintype Γ] [De
       (v : List (JRAlphM Q Γ L)),
       (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.pre br ⟨r, hr⟩))) v = some (.inl .qEndAcc) →
       ∃ suf, v = List.replicate (r + 1) .dollar ++ suf ∧
-        (jrReductionDFA M x L hL hx).evalFrom (some (jrBranchTarget M L hL br)) suf = some (.inl .qEndAcc)
-  | _, _, _, [], h => by rw [finDFA_evalFrom_nil] at h; cases h
-  | br, 0, hr, a :: v, h => by rw [finDFA_evalFrom_cons] at h; cases a with
-      | dollar => exact ⟨v, rfl, by simpa [jrReductionDFA, jrStep] using h⟩
-      | _ => rw [jrStep_pre_ne_dollar M x L hL hx br _ _ (by simp), jrDFA_evalFrom_none] at h; cases h
-  | br, r + 1, hr, a :: v, h => by rw [finDFA_evalFrom_cons] at h; cases a with
-      | dollar =>
-          have hr' : r < jrKPad (L + 2) (jrBits Q Γ) (2 ^ jrBits Q Γ) := Nat.lt_of_succ_lt hr
-          have hstep : (jrReductionDFA M x L hL hx).step (some (.inl (.pre br ⟨r + 1, hr⟩))) .dollar =
-              some (.inl (.pre br ⟨r, hr'⟩)) := by dsimp only [jrReductionDFA, jrStep]; simp
-          rw [hstep] at h; obtain ⟨suf, rfl, hsuf⟩ := jr_qTag_exact_dollars M x L hL hx br r hr' v h
-          exact ⟨suf, rfl, hsuf⟩
-      | _ => rw [jrStep_pre_ne_dollar M x L hL hx br _ _ (by simp), jrDFA_evalFrom_none] at h; cases h
+        (jrReductionDFA M x L hL hx).evalFrom (some (jrBranchTarget M L hL br)) suf = some (.inl .qEndAcc) := by
+  intro br r; induction r with
+  | zero => intro hr v h; cases v with
+      | nil => rw [finDFA_evalFrom_nil] at h; cases h
+      | cons a v => rw [finDFA_evalFrom_cons] at h; cases a with
+          | dollar => exact ⟨v, rfl, by simpa [jrReductionDFA, jrStep] using h⟩
+          | _ => rw [jrStep_pre_ne_dollar M x L hL hx br _ _ (by simp), jrDFA_evalFrom_none] at h; cases h
+  | succ r ih => intro hr v h; cases v with
+      | nil => rw [finDFA_evalFrom_nil] at h; cases h
+      | cons a v => rw [finDFA_evalFrom_cons] at h; cases a with
+          | dollar =>
+              have hr' : r < jrKPad (L + 2) (jrBits Q Γ) (2 ^ jrBits Q Γ) := Nat.lt_of_succ_lt hr
+              have hstep : (jrReductionDFA M x L hL hx).step (some (.inl (.pre br ⟨r + 1, hr⟩))) .dollar =
+                  some (.inl (.pre br ⟨r, hr'⟩)) := by dsimp only [jrReductionDFA, jrStep]; simp
+              rw [hstep] at h; obtain ⟨suf, rfl, hsuf⟩ := ih hr' v h; exact ⟨suf, rfl, hsuf⟩
+          | _ => rw [jrStep_pre_ne_dollar M x L hL hx br _ _ (by simp), jrDFA_evalFrom_none] at h; cases h
 private theorem jr_qTag_accept_shape {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L)
     (br : JRBranch (L + 2) (jrBits Q Γ)) (v : List (JRAlphM Q Γ L))
@@ -803,11 +806,13 @@ private theorem jrSmall_to_dfa {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decidable
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L) : ∀ (v : List (JRAlphM Q Γ L))
       (q : JRSmallStateM M L),
       q ≠ .inl ⟨.qStart, rfl⟩ → (.inl ⟨.qEndAcc, rfl⟩) ∈ (jrSmallNFA M x L hL hx).evalFrom {q} v →
-      (jrReductionDFA M x L hL hx).evalFrom (some (jrFromSmall q)) v = some (.inl .qEndAcc)
-  | [], q, _, hmem => by simp only [FinNFA.evalFrom, Finset.mem_singleton] at hmem; subst hmem; rfl
-  | a :: v, q, hns, hmem => by
-      rw [FinNFA.evalFrom, FinNFA.mem_evalFrom_iff] at hmem; obtain ⟨q', hq'step, hq'mem⟩ := hmem
-      have hq'st : (jrSmallNFA M x L hL hx).step q a = jrToSmall M L (jrStep M x L hL hx (some (jrFromSmall q)) a) := by
+      (jrReductionDFA M x L hL hx).evalFrom (some (jrFromSmall q)) v = some (.inl .qEndAcc) := by
+  intro v; induction v with
+  | nil => intro q _ hmem; simp only [FinNFA.evalFrom, Finset.mem_singleton] at hmem; subst hmem; rfl
+  | cons a v ih =>
+      intro q hns hmem; rw [FinNFA.evalFrom, FinNFA.mem_evalFrom_iff] at hmem; obtain ⟨q', hq'step, hq'mem⟩ := hmem
+      have hq'st : (jrSmallNFA M x L hL hx).step q a =
+          jrToSmall M L (jrStep M x L hL hx (some (jrFromSmall q)) a) := by
         rcases q with ⟨q0, _⟩ | _
         · have hne : q0 ≠ .qStart := fun h => hns (congrArg Sum.inl (Subtype.ext h))
           cases q0 with | qStart => exact absurd rfl hne | _ => rfl
@@ -822,8 +827,7 @@ private theorem jrSmall_to_dfa {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decidable
             · simp only [jrToSmall, Finset.mem_singleton] at hq'step; rw [hq'step]; rfl
       have hq'ne : q' ≠ .inl ⟨.qStart, rfl⟩ := fun he =>
         jrStep_never_qStart M x L hL hx (jrFromSmall q) a (hfrom.symm.trans (by subst he; rfl))
-      rw [finDFA_evalFrom_cons]; dsimp only [jrReductionDFA]; rw [← hfrom]
-      exact jrSmall_to_dfa M x L hL hx v q' hq'ne hq'mem
+      rw [finDFA_evalFrom_cons]; dsimp only [jrReductionDFA]; rw [← hfrom]; exact ih q' hq'ne hq'mem
 private theorem jrStep_not_starChain {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L) (q : JRSmallStateM M L)
     (hns : q ≠ .inl ⟨.qStart, rfl⟩) (a : JRAlphM Q Γ L) {q1 : JRFStateM M L}
@@ -851,18 +855,19 @@ private theorem jrStep_not_starChain {Q Γ : Type} [Fintype Q] [Fintype Γ] [Dec
 private theorem jr_evalFrom_no_star {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L) : ∀ (v : List (JRAlphM Q Γ L))
       (q : JRSmallStateM M L), (jrReductionDFA M x L hL hx).evalFrom (some (jrFromSmall q)) v = some (.inl .qEndAcc) →
-      q ≠ .inl ⟨.qStart, rfl⟩ → (.inl ⟨.qEndAcc, rfl⟩) ∈ (jrSmallNFA M x L hL hx).evalFrom {q} v
-  | [], q, h, _ => by
-      rw [finDFA_evalFrom_nil] at h; have hqeq : q = .inl ⟨.qEndAcc, rfl⟩ := by
+      q ≠ .inl ⟨.qStart, rfl⟩ → (.inl ⟨.qEndAcc, rfl⟩) ∈ (jrSmallNFA M x L hL hx).evalFrom {q} v := by
+  intro v; induction v with
+  | nil =>
+      intro q h _; rw [finDFA_evalFrom_nil] at h; have hqeq : q = .inl ⟨.qEndAcc, rfl⟩ := by
         rcases q with ⟨q, hq⟩ | b
         · simp only [jrFromSmall, Option.some.injEq, Sum.inl.injEq] at h; exact congrArg Sum.inl (Subtype.ext h)
         · simp [jrFromSmall] at h
       subst hqeq; simp [FinNFA.evalFrom]
-  | a :: v, q, h, hns => by
-      rw [finDFA_evalFrom_cons] at h
-      change (jrReductionDFA M x L hL hx).evalFrom (jrStep M x L hL hx (some (jrFromSmall q)) a) v =
-        some (.inl .qEndAcc) at h
-      cases hst : jrStep M x L hL hx (some (jrFromSmall q)) a with
+  | cons a v ih =>
+      intro q h hns; rw [finDFA_evalFrom_cons] at h
+      have hstep_eq : (jrReductionDFA M x L hL hx).step (some (jrFromSmall q)) a =
+          jrStep M x L hL hx (some (jrFromSmall q)) a := rfl
+      rw [hstep_eq] at h; cases hst : jrStep M x L hL hx (some (jrFromSmall q)) a with
       | none => rw [hst, jrDFA_evalFrom_none] at h; cases h
       | some st =>
           rw [hst] at h; have hns_st : ∀ q1, st = .inl q1 → jrIsStarChain q1 = false := fun q1 h1 =>
@@ -881,8 +886,8 @@ private theorem jr_evalFrom_no_star {Q Γ : Type} [Fintype Q] [Fintype Γ] [Deci
             | inl q1 => simp [jrToSmall, q', hns_st q1 rfl] | inr b1 => simp [jrToSmall, q']
           have hq'ns : q' ≠ .inl ⟨.qStart, rfl⟩ := fun he =>
             jrStep_never_qStart M x L hL hx (jrFromSmall q) a (hst.trans (hfrom'.symm.trans (by rw [he]; rfl)))
-          rw [FinNFA.evalFrom, FinNFA.mem_evalFrom_iff]; refine ⟨q', by simpa [FinNFA.stepSet] using hstep',
-            jr_evalFrom_no_star M x L hL hx v q' (by rwa [hfrom']) hq'ns⟩
+          rw [FinNFA.evalFrom, FinNFA.mem_evalFrom_iff]
+          exact ⟨q', by simpa [FinNFA.stepSet] using hstep', ih q' (by rwa [hfrom']) hq'ns⟩
 private theorem list_take_cons_drop {α : Type*} (l : List α) (i : ℕ) (hi : i < l.length) :
     l.take i ++ (l[i] :: l.drop (i + 1)) = l := by rw [← List.drop_eq_getElem_cons hi, List.take_append_drop]
 private theorem jrDFA_start {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
@@ -974,12 +979,15 @@ private theorem jr_evalFrom_winGA_defect {Q Γ : Type} [Fintype Q] [Fintype Γ] 
           (u[m * (L + 2) + 2]'(by rw [Nat.succ_mul] at hu; omega))) bb →
       (jrReductionDFA M x L hL hx).evalFrom (some (.inr (.winGA (u[0]'(by
           have : L + 2 ≤ (m + 1) * (L + 2) := Nat.le_mul_of_pos_left _ (by omega); omega)) bb)))
-        ((u.drop 1).map .sym ++ [.hash]) = some (.inl .qEndAcc)
-  | 0, u, hu, hmis => by
+        ((u.drop 1).map .sym ++ [.hash]) = some (.inl .qEndAcc) := by
+  intro m; induction m with
+  | zero =>
+      intro u hu hmis
       rw [jr_winGA_advance_block M x L hL hx bb u (by simpa using hu)]; split_ifs with hcond
       · exact jr_evalFrom_accRem_syms M x L hL hx (u.drop (L + 3)) 0 (by omega) (Nat.zero_le _)
       · exact absurd (by simpa using hmis) hcond
-  | m + 1, u, hu, hmis => by
+  | succ m ih =>
+      intro u hu hmis
       have hwlen : L + 2 < u.length := by
         have : L + 2 ≤ (m + 1 + 1) * (L + 2) := Nat.le_mul_of_pos_left _ (by omega); omega
       rw [jr_winGA_advance_block M x L hL hx bb u hwlen]; split_ifs with hnow
@@ -988,7 +996,7 @@ private theorem jr_evalFrom_winGA_defect {Q Γ : Type} [Fintype Q] [Fintype Γ] 
         have hu'0 : u'[0]'(by rw [List.length_drop]; omega) = u[L + 2] := by simp [u']
         have hu'drop1 : u.drop (L + 3) = u'.drop 1 := by simp [u', List.drop_drop]
         rw [← hu'0, hu'drop1]
-        apply jr_evalFrom_winGA_defect M x L hL hx bb m u' (by rw [List.length_drop]; rw [Nat.succ_mul] at hu; omega)
+        apply ih u' (by rw [List.length_drop]; rw [Nat.succ_mul] at hu; omega)
         simp only [u', List.getElem_drop]
         simpa [Nat.succ_mul, Nat.add_assoc, Nat.add_left_comm, Nat.add_comm] using hmis
 private theorem jr_evalFrom_winMod_defect {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
@@ -1105,15 +1113,14 @@ theorem jrReduction_small_nfa_accepts {Q Γ : Type} [Fintype Q] [Fintype Γ] [De
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L) (hnot : ¬ M.acceptsInSpace x L) :
     (jrSmallNFA M x L hL hx).accepts = (jrReductionDFA M x L hL hx).accepts := by
   ext w; rw [FinNFA.mem_accepts_iff, finDFA_mem_accepts_iff, finDFA_eval_eq]
-  simp only [jrSmallNFA, Finset.mem_singleton, exists_eq_left]; cases w with
-  | nil => simp [jrReductionDFA, FinNFA.evalFrom]; rintro ⟨⟩
+  dsimp only [jrSmallNFA]
+  rw [show ∀ q, (jrReductionDFA M x L hL hx).accept q = decide (q = some (.inl .qEndAcc)) from fun _ => rfl,
+    decide_eq_true_eq, jrDFA_start]
+  simp only [Finset.mem_singleton, exists_eq_left]; cases w with
+  | nil => simp [FinNFA.evalFrom]; rintro ⟨⟩
   | cons a v =>
-      rw [FinNFA.evalFrom, FinNFA.mem_evalFrom_iff, finDFA_evalFrom_cons]; dsimp only [jrReductionDFA]
-      change (∃ q' ∈ (jrSmallNFA M x L hL hx).stepSet {.inl ⟨.qStart, rfl⟩} a,
-          (.inl ⟨.qEndAcc, rfl⟩) ∈ (jrSmallNFA M x L hL hx).evalFrom {q'} v) ↔
-        decide ((jrReductionDFA M x L hL hx).evalFrom
-          (jrStep M x L hL hx (some (.inl .qStart)) a) v = some (.inl .qEndAcc)) = true
-      rw [decide_eq_true_eq]; have h_nonstar : ∀ (br : JRBranch (L + 2) (jrBits Q Γ)), br ≠ .star →
+      rw [FinNFA.evalFrom, FinNFA.mem_evalFrom_iff, finDFA_evalFrom_cons]
+      have h_nonstar : ∀ br : JRBranch (L + 2) (jrBits Q Γ), br ≠ .star →
           ((∃ q' ∈ (jrSmallNFA M x L hL hx).stepSet {.inl ⟨.qStart, rfl⟩} (.tag br),
               (.inl ⟨.qEndAcc, rfl⟩) ∈ (jrSmallNFA M x L hL hx).evalFrom {q'} v) ↔
             (jrReductionDFA M x L hL hx).evalFrom
@@ -1124,20 +1131,23 @@ theorem jrReduction_small_nfa_accepts {Q Γ : Type} [Fintype Q] [Fintype Γ] [De
         have hstep_nfa : (jrSmallNFA M x L hL hx).stepSet {.inl ⟨.qStart, rfl⟩} (.tag br) =
             { .inl ⟨.qTag br, hbrns⟩ } := by
           cases br with | star => exact absurd rfl hne | _ => simp [FinNFA.stepSet]; rfl
-        rw [hstep_nfa]; simp only [Finset.mem_singleton, exists_eq_left]
-        rw [show jrStep M x L hL hx (some (.inl .qStart)) (.tag br) = some (.inl (.qTag br)) by cases br <;> rfl]
+        rw [hstep_nfa, show jrStep M x L hL hx (some (.inl .qStart)) (.tag br) = some (.inl (.qTag br)) by
+          cases br <;> rfl]; simp only [Finset.mem_singleton, exists_eq_left]
         exact ⟨fun hm => jrSmall_to_dfa M x L hL hx v _ (fun h => by cases h) hm,
           fun hd => jr_evalFrom_no_star M x L hL hx v _ hd (fun h => by cases h)⟩
       cases a with
-      | dollar | hash | sym _ => simp [FinNFA.stepSet, jrSmallNFA, jrFromSmall, jrToSmall, jrStep, jrDFA_evalFrom_none]
+      | dollar | hash | sym _ =>
+          rw [show (jrReductionDFA M x L hL hx).step (some (.inl .qStart)) _ = none from rfl, jrDFA_evalFrom_none,
+            FinNFA.stepSet, Finset.singleton_biUnion]
+          simp [jrFromSmall, jrToSmall, jrStep]
       | tag br =>
           by_cases hstar : br = .star
-          · subst hstar; simp only [FinNFA.stepSet, Finset.singleton_biUnion, jrSmallNFA, Finset.mem_union,
+          · subst hstar; simp only [FinNFA.stepSet, Finset.singleton_biUnion, Finset.mem_union,
               Finset.mem_insert, Finset.mem_singleton, Finset.mem_image, Finset.mem_univ, true_and, Prod.exists]
-            constructor
+            have hst_star : (jrReductionDFA M x L hL hx).step (some (.inl .qStart)) (.tag .star) =
+                some (.inl (.qTag .star)) := rfl; constructor
             · rintro ⟨q', hq', hmem⟩
-              have hq'ne : q' ≠ .inl ⟨.qStart, rfl⟩ := by rcases hq' with (rfl | rfl) | ⟨ph, bb, rfl⟩ <;> intro h <;>
-                cases h
+              have hq'ne : q' ≠ .inl ⟨.qStart, rfl⟩ := by rintro rfl; rcases hq' with (h | h) | ⟨_, _, h⟩ <;> cases h
               have hev := jrSmall_to_dfa M x L hL hx v q' hq'ne hmem
               obtain ⟨br', hbr'⟩ : ∃ br' : JRBranch (L + 2) (jrBits Q Γ),
                   (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.qTag br'))) v = some (.inl .qEndAcc) := by
@@ -1145,12 +1155,9 @@ theorem jrReduction_small_nfa_accepts {Q Γ : Type} [Fintype Q] [Fintype Γ] [De
                 exacts [⟨.noAcc, hev⟩, ⟨.start, hev⟩, ⟨.win ph bb, by rwa [← hq'] at hev⟩]
               obtain ⟨suf, rfl, hsuf⟩ := jr_qTag_accept_shape M x L hL hx br' v hbr'
               obtain ⟨syms, hlen, rfl⟩ := jr_branchTarget_shape M x L hL hx br' suf hsuf
-              rw [show jrStep M x L hL hx (some (.inl .qStart)) (.tag .star) = some (.inl (.qTag .star)) from rfl,
-                finDFA_evalFrom_append, jr_evalFrom_qTag_dollars]
-              exact jr_evalFrom_accTop_syms M x L hL hx hlen
-            · intro hev
-              rw [show jrStep M x L hL hx (some (.inl .qStart)) (.tag .star) = some (.inl (.qTag .star)) from rfl]
-                at hev
+              rw [hst_star, finDFA_evalFrom_append, jr_evalFrom_qTag_dollars]; exact jr_evalFrom_accTop_syms M x L hL hx
+                hlen
+            · intro hev; rw [hst_star] at hev
               obtain ⟨suf, rfl, hsuf⟩ := jr_qTag_accept_shape M x L hL hx .star v hev
               obtain ⟨syms, hlen, rfl⟩ := jr_branchTarget_shape M x L hL hx .star suf hsuf
               obtain ⟨br', hbr'ne, hbr'ev⟩ := jr_defective_syms_accepted_by_nonStar M x L hL hx hnot syms hlen
@@ -1173,8 +1180,7 @@ private noncomputable def jrReach {Q Γ : Type} [Fintype Q] [Fintype Γ] (M : Ex
       ((M.historyWord (L := L) (by omega) x T).map jrEncSym).map .sym ++ [.hash]
   | .noAcc rem => [.tag .noAcc] ++ List.replicate (jrKPad (L + 2) (jrBits Q Γ) (2 ^ jrBits Q Γ) + 1) .dollar ++
       List.replicate ((L + 2) - rem.1) (.sym ⟨0, Nat.one_le_pow _ _ (by omega)⟩)
-  | .winMod rem bb => [.tag (.win rem bb)] ++
-      List.replicate (jrKPad (L + 2) (jrBits Q Γ) (2 ^ jrBits Q Γ) + 1) .dollar
+  | .winMod rem bb => [.tag (.win rem bb)] ++ List.replicate (jrKPad (L + 2) (jrBits Q Γ) (2 ^ jrBits Q Γ) + 1) .dollar
   | .winWT k w => [.tag (.win ⟨0, by omega⟩ w.1.2)] ++
       List.replicate (jrKPad (L + 2) (jrBits Q Γ) (2 ^ jrBits Q Γ) + 1) .dollar ++
       [.sym (Classical.choose w.2), .sym (Classical.choose (Classical.choose_spec w.2)),
@@ -1206,13 +1212,14 @@ private theorem jr_evalFrom_winWT_adv {Q Γ : Type} [Fintype Q] [Fintype Γ] [De
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L)
     (s : Fin (2 ^ jrBits Q Γ)) (w : jrWinWTKey M) : ∀ (k0 m : ℕ) (hk0 : k0 < L) (hm : k0 + m ≤ L - 1),
       (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.winWT ⟨k0, hk0⟩ w)))
-        (List.replicate m (.sym s)) = some (.inl (.winWT ⟨k0 + m, by omega⟩ w))
-  | _, 0, _, _ => rfl
-  | k0, m + 1, hk0, hm => by
+        (List.replicate m (.sym s)) = some (.inl (.winWT ⟨k0 + m, by omega⟩ w)) := by
+  intro k0 m; induction m with
+  | zero => intro _ _; rfl
+  | succ m ih =>
+      intro hk0 hm
       rw [show List.replicate (m + 1) (JRAlph.sym s) = List.replicate m (.sym s) ++ [.sym s] by
           rw [List.replicate_add]; rfl,
-        finDFA_evalFrom_append, jr_evalFrom_winWT_adv M x L hL hx s w k0 m hk0 (by omega),
-        finDFA_evalFrom_cons, finDFA_evalFrom_nil]
+        finDFA_evalFrom_append, ih hk0 (by omega), finDFA_evalFrom_cons, finDFA_evalFrom_nil]
       dsimp only [jrReductionDFA, jrStep]; simp only [show k0 + m + 1 < L + 2 - 2 by omega, ↓reduceDIte]; congr 3
 private theorem jrReach_eval {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L) (T : ℕ) (q : JRFStateM M L) :
@@ -1225,28 +1232,25 @@ private theorem jrReach_eval {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq
           (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.pre br ⟨K - 1, Nat.sub_lt hK (by omega)⟩)))
             (List.replicate m .dollar) = some (.inl (.pre br ⟨K - 1 - m, by omega⟩)) := fun m => by
         induction m with | zero => intro _; rfl | succ m ih =>
-          intro hm; rw [show List.replicate (m + 1) JRAlph.dollar = List.replicate m .dollar ++ [.dollar] by
-              rw [List.replicate_add]; rfl,
-            finDFA_evalFrom_append, ih (by omega), finDFA_evalFrom_cons, finDFA_evalFrom_nil]
+          intro hm; rw [List.replicate_succ', finDFA_evalFrom_append, ih (by omega), finDFA_evalFrom_cons,
+            finDFA_evalFrom_nil]
           dsimp only [jrReductionDFA, jrStep]
           simp [show K - 1 - m ≠ 0 by omega, show K - 1 - m - 1 = K - 1 - (m + 1) by omega]
       dsimp only [jrReach]; rw [finDFA_eval_eq, jrDFA_start, show K - r.1 = 1 + (K - 1 - r.1) by omega,
-        List.replicate_add, ← List.append_assoc, finDFA_evalFrom_append]
-      rw [show (jrReductionDFA M x L hL hx).evalFrom (some (.inl .qStart)) ([.tag br] ++ List.replicate 1 .dollar) =
-        some (.inl (.pre br ⟨K - 1, Nat.sub_lt hK (by omega)⟩)) from rfl]
+        List.replicate_add, ← List.append_assoc, finDFA_evalFrom_append,
+        show (jrReductionDFA M x L hL hx).evalFrom (some (.inl .qStart)) ([.tag br] ++ List.replicate 1 .dollar) =
+          some (.inl (.pre br ⟨K - 1, Nat.sub_lt hK (by omega)⟩)) from rfl]
       simpa [show K - 1 - (K - 1 - r.1) = r.1 by omega] using hrep (K - 1 - r.1) (by omega)
-  | accTop =>
-      dsimp only [jrReach]; rw [finDFA_eval_eq, jrDFA_start, finDFA_evalFrom_append]
-      exact jr_evalFrom_qTag_dollars M x L hL hx .star
+  | accTop => dsimp only [jrReach]; rw [finDFA_eval_eq, jrDFA_start, finDFA_evalFrom_append]; exact
+      jr_evalFrom_qTag_dollars M x L hL hx .star
   | qEndAcc =>
-      dsimp only [jrReach]; rw [finDFA_eval_eq, jrDFA_start, List.append_assoc, finDFA_evalFrom_append]
-      have hpre : (jrReductionDFA M x L hL hx).evalFrom (some (.inl .qStart))
+      have hp : (jrReductionDFA M x L hL hx).evalFrom (some (.inl .qStart))
           ([.tag .star] ++ List.replicate (K + 1) .dollar) = some (.inl .accTop) := by
         rw [finDFA_evalFrom_append]; exact jr_evalFrom_qTag_dollars M x L hL hx .star
-      change (jrReductionDFA M x L hL hx).evalFrom ((jrReductionDFA M x L hL hx).evalFrom
-          (some (.inl .qStart)) ([.tag .star] ++ List.replicate (K + 1) .dollar)) _ = _
-      rw [hpre]; apply jr_evalFrom_accTop_syms; rw [List.length_map, ExpSpaceTM.historyWord_length]
-      have : L + 1 ≤ (T + 1) * (L + 1) := Nat.le_mul_of_pos_left _ (by omega); omega
+      dsimp only [jrReach]; rw [finDFA_eval_eq, jrDFA_start, List.append_assoc, finDFA_evalFrom_append, hp]
+      apply jr_evalFrom_accTop_syms
+      rw [List.length_map, ExpSpaceTM.historyWord_length]
+      have := Nat.le_mul_of_pos_left (L + 1) (show 0 < T + 1 by omega); omega
   | noAcc rem =>
       dsimp only [jrReach]; rw [finDFA_eval_eq, jrDFA_start, finDFA_evalFrom_append, finDFA_evalFrom_append,
         show (jrReductionDFA M x L hL hx).evalFrom (some (.inl .qStart)) [.tag .noAcc] = some (.inl (.qTag .noAcc))
@@ -1256,28 +1260,20 @@ private theorem jrReach_eval {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq
           (List.replicate m (.sym ⟨0, Nat.one_le_pow _ _ (by omega)⟩)) = some (.inl (.noAcc ⟨L + 2 - m, by omega⟩)) :=
         fun m => by
         induction m with | zero => intro _; rfl | succ m ihm =>
-          intro hm; rw [show List.replicate (m + 1) _ = List.replicate m _ ++ [_] by rw [List.replicate_add]; rfl,
-            finDFA_evalFrom_append, ihm (by omega), finDFA_evalFrom_cons, finDFA_evalFrom_nil]
+          intro hm; rw [List.replicate_succ', finDFA_evalFrom_append, ihm (by omega), finDFA_evalFrom_cons,
+            finDFA_evalFrom_nil]
           have hacc0 : jrIsAccFin M 0 = false := by simp [jrIsAccFin, jrDecSym]
           dsimp only [jrReductionDFA, jrStep]; simp [hacc0, show L + 2 - m ≠ 0 by omega,
             show L + 2 - m - 1 = L + 2 - (m + 1) by omega]
       dsimp only [jrBranchTarget]
       simpa [show L + 2 - (L + 2 - rem.1) = rem.1 by omega] using hstep (L + 2 - rem.1) (by omega)
-  | winMod rem bb =>
-      dsimp only [jrReach]; rw [finDFA_eval_eq, jrDFA_start, finDFA_evalFrom_append]
-      exact jr_evalFrom_qTag_dollars M x L hL hx (.win rem bb)
+  | winMod rem bb => dsimp only [jrReach]; rw [finDFA_eval_eq, jrDFA_start, finDFA_evalFrom_append]; exact
+      jr_evalFrom_qTag_dollars M x L hL hx (.win rem bb)
   | winWT k w =>
-      rw [finDFA_eval_eq, jrDFA_start, show jrReach M x L hL T (.winWT k w) =
-          ([.tag (.win ⟨0, by omega⟩ w.1.2)] ++ List.replicate (K + 1) .dollar) ++
-          ([.sym (Classical.choose w.2), .sym (Classical.choose (Classical.choose_spec w.2)),
-            .sym (Classical.choose (Classical.choose_spec (Classical.choose_spec w.2)))] ++
-           List.replicate k.1 (.sym ⟨0, Nat.one_le_pow _ _ (by omega)⟩)) by simp [jrReach, K, List.append_assoc],
-        finDFA_evalFrom_append,
-        show (jrReductionDFA M x L hL hx).evalFrom (some (.inl .qStart))
-            ([.tag (.win ⟨0, by omega⟩ w.1.2)] ++ List.replicate (K + 1) .dollar) =
-          some (.inl (.winMod ⟨0, by omega⟩ w.1.2)) by
-            rw [finDFA_evalFrom_append]; exact jr_evalFrom_qTag_dollars M x L hL hx (.win ⟨0, by omega⟩ w.1.2),
-        finDFA_evalFrom_append]
+      dsimp only [jrReach]; rw [finDFA_eval_eq, jrDFA_start, finDFA_evalFrom_append, finDFA_evalFrom_append,
+        finDFA_evalFrom_append, show (jrReductionDFA M x L hL hx).evalFrom (some (.inl .qStart))
+          [.tag (.win ⟨0, by omega⟩ w.1.2)] = some (.inl (.qTag (.win ⟨0, by omega⟩ w.1.2))) from rfl,
+        jr_evalFrom_qTag_dollars]
       have habc : (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.winMod ⟨0, by omega⟩ w.1.2)))
           [.sym (Classical.choose w.2), .sym (Classical.choose (Classical.choose_spec w.2)),
            .sym (Classical.choose (Classical.choose_spec (Classical.choose_spec w.2)))] =
@@ -1286,20 +1282,22 @@ private theorem jrReach_eval {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq
         dsimp only [jrReductionDFA, jrStep]; simp only [↓reduceDIte]
         exact congrArg (fun u : jrWinWTKey M => some (Sum.inl (JRFState.winWT ⟨0, by omega⟩ u)))
           (Subtype.ext (Prod.ext (Classical.choose_spec (Classical.choose_spec (Classical.choose_spec w.2))) rfl))
-      rw [habc]; simpa using jr_evalFrom_winWT_adv M x L hL hx
+      dsimp only [jrBranchTarget]; erw [habc]; simpa using jr_evalFrom_winWT_adv M x L hL hx
         ⟨0, Nat.one_le_pow _ _ (by omega)⟩ w 0 k.1 (by omega) (by omega)
 private theorem jrNoAcc_rejects_has_accFin {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L)
     (s0 : Fin (2 ^ jrBits Q Γ)) (hs0 : jrIsAccFin M s0 = true) : ∀ (v : List (JRAlphM Q Γ L)) (rem : Fin (L + 3)),
-      JRAlph.sym s0 ∈ v → (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.noAcc rem))) v ≠ some (.inl .qEndAcc)
-  | [], _, hmem => by simp at hmem
-  | a :: v, rem, hmem => by
-      rw [finDFA_evalFrom_cons]
-      change (jrReductionDFA M x L hL hx).evalFrom (jrStep M x L hL hx (some (.inl (.noAcc rem))) a) v ≠
-        some (.inl .qEndAcc)
-      cases a with
-      | dollar | tag _ => rw [show jrStep M x L hL hx (some (.inl (.noAcc rem))) _ = none from rfl,
-          jrDFA_evalFrom_none]; simp
+      JRAlph.sym s0 ∈ v →
+      (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.noAcc rem))) v ≠ some (.inl .qEndAcc) := by
+  intro v; induction v with
+  | nil => intro _ hmem; simp at hmem
+  | cons a v ih =>
+      intro rem hmem; rw [finDFA_evalFrom_cons]
+      have hst : (jrReductionDFA M x L hL hx).step (some (.inl (.noAcc rem))) a =
+          jrStep M x L hL hx (some (.inl (.noAcc rem))) a := rfl
+      rw [hst]; cases a with
+      | dollar | tag _ =>
+          rw [show jrStep M x L hL hx (some (.inl (.noAcc rem))) _ = none from rfl, jrDFA_evalFrom_none]; simp
       | hash =>
           dsimp only [jrStep]; split_ifs
           · cases v with
@@ -1312,8 +1310,7 @@ private theorem jrNoAcc_rejects_has_accFin {Q Γ : Type} [Fintype Q] [Fintype Γ
               rcases List.mem_cons.mp hmem with heq | hv
               · rw [JRAlph.sym.injEq] at heq; exact absurd heq (fun h => hacc (h ▸ hs0))
               · exact hv
-            simp only [jrStep, hacc, Bool.false_eq_true, ↓reduceIte]
-            exact jrNoAcc_rejects_has_accFin M x L hL hx s0 hs0 v _ hmem'
+            simp only [jrStep, hacc, Bool.false_eq_true, ↓reduceIte]; exact ih _ hmem'
 private theorem jrStartQ_rejects_initBlock {Q Γ : Type} [Fintype Q] [Fintype Γ] [DecidableEq Q]
     (M : ExpSpaceTM Q Γ) (x : List Γ) (L : ℕ) (hL : 1 ≤ L) (hx : x.length ≤ L)
     (u : List (Fin (2 ^ jrBits Q Γ))) (hu : L + 2 ≤ u.length) (hmatch : ∀ (j : ℕ) (hj : j < L + 2),
@@ -1403,19 +1400,18 @@ private theorem jrWinMod_rejects_winTail_samePh_diffBb {Q Γ : Type} [Fintype Q]
   have hsub0 : (⟨ph.1 - ph.1, by omega⟩ : Fin (L + 2)) = ⟨0, by omega⟩ := Fin.ext (Nat.sub_self ph.1)
   dsimp only [jrTailOf]; simp only [List.append_assoc]; rw [finDFA_evalFrom_append, hskip ph.1 (le_refl _), hsub0]
   have hln : jrBit (jrLocalNextFin M qs z z) bb₁ = false := by
-    have h := congrArg (fun t => jrBit t bb₁) (jrLocalNextFin_delim M qs z); simpa [z, jrBit] using h
+    simpa [z, jrBit] using congrArg (fun t => jrBit t bb₁) (jrLocalNextFin_delim M qs z)
   let wk : jrWinWTKey M := ⟨(false, bb₁), ⟨qs, z, z, hln⟩⟩
   have h1 : (jrReductionDFA M x L hL hx).evalFrom (some (.inl (.winMod ⟨0, by omega⟩ bb₁)))
       [.sym qs, .sym z, .sym z] = some (.inl (.winWT ⟨0, by omega⟩ wk)) := by
     rw [finDFA_evalFrom_cons, finDFA_evalFrom_cons, finDFA_evalFrom_cons, finDFA_evalFrom_nil]
     dsimp only [jrReductionDFA, jrStep]
-    exact congrArg (fun u : jrWinWTKey M => some (Sum.inl (JRFState.winWT ⟨0, by omega⟩ u))) (Subtype.ext (Prod.ext hln
-      rfl))
+    exact congrArg (fun u : jrWinWTKey M => some (Sum.inl (JRFState.winWT ⟨0, by omega⟩ u)))
+      (Subtype.ext (Prod.ext hln rfl))
   have hadv := jr_evalFrom_winWT_adv M x L hL hx z wk 0 (L - 1) (by omega) (by omega)
-  rw [finDFA_evalFrom_append, h1, finDFA_evalFrom_append, hadv,
-    finDFA_evalFrom_cons, finDFA_evalFrom_cons, finDFA_evalFrom_nil]
-  dsimp only [jrReductionDFA, jrStep]; have hbb : ¬ (bb₁.1 = bb₂.1) := fun h => hne (Fin.ext h)
-  simp [wk, show ¬ (L - 1 + 1 < L) by omega, hbb]
+  rw [finDFA_evalFrom_append, h1, finDFA_evalFrom_append, hadv, finDFA_evalFrom_cons, finDFA_evalFrom_cons,
+    finDFA_evalFrom_nil]; dsimp only [jrReductionDFA, jrStep]
+  have hbb : ¬ (bb₁.1 = bb₂.1) := fun h => hne (Fin.ext h); simp [wk, show ¬ (L - 1 + 1 < L) by omega, hbb]
 private theorem jr_winWT_tournament {B : ℕ} (w₁ w₂ : Bool × Fin B) (hne : w₁ ≠ w₂) :
     jrBit (if w₂.1 then jrVecT B w₂.2 else jrVecF B w₂.2) w₁.2 = w₁.1 ∨
     jrBit (if w₁.1 then jrVecT B w₁.2 else jrVecF B w₁.2) w₂.2 = w₂.1 := by
@@ -1438,31 +1434,29 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
   let qaccSym : Fin S := jrEncSym (.cell M.blank (some M.qAccept))
   let w0Syms : List (Fin S) := (M.historyWord hLpos x T).map jrEncSym; have hw0len : W ≤ w0Syms.length := by
     rw [List.length_map, ExpSpaceTM.historyWord_length]
-    have : L + 1 ≤ (T + 1) * (L + 1) := Nat.le_mul_of_pos_left _ (by omega); omega
-  have hacc_sym_mem : ∃ s0 : Fin S, jrIsAccFin M s0 = true ∧ JRAlph.sym s0 ∈ jrTailOf M x L hL T .star := by
+    have := Nat.le_mul_of_pos_left (L + 1) (show 0 < T + 1 by omega); omega
+  obtain ⟨sAccW0, hsAccW0, hmemW0⟩ : ∃ s0 : Fin S,
+      jrIsAccFin M s0 = true ∧ JRAlph.sym s0 ∈ jrTailOf M x L hL T .star := by
     let jAcc := T * (L + 1) + 1 + (M.runConfig hLpos x T).head.val; have hhd := (M.runConfig hLpos x T).head.isLt
-    have hj_lt : jAcc < (M.historyWord hLpos x T).length := by
-      rw [ExpSpaceTM.historyWord_length]; have hmul : (T + 1) * (L + 1) = T * (L + 1) + L + 1 := by ring
-      omega
+    have hj_lt : jAcc < (M.historyWord hLpos x T).length := by rw [ExpSpaceTM.historyWord_length, Nat.succ_mul]; omega
     have htrace_eq : (M.historyWord hLpos x T)[jAcc]'hj_lt =
         .cell ((M.runConfig hLpos x T).tape (M.runConfig hLpos x T).head) (some M.qAccept) := by
       rw [ExpSpaceTM.historyWord_getElem]
-      have h1 : jAcc = (1 + (M.runConfig hLpos x T).head.val) + (L + 1) * T := by dsimp [jAcc]; ring
-      have hdiv : jAcc / (L + 1) = T := by
-        rw [h1, Nat.add_mul_div_left _ _ (by omega), Nat.div_eq_of_lt (by omega), Nat.zero_add]
-      have hmod : jAcc % (L + 1) = 1 + (M.runConfig hLpos x T).head.val := by
-        rw [h1, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
-      simp [ExpSpaceTM.trace, hdiv, hmod, cellSym, hT]
+      have h1 : jAcc = (1 + (M.runConfig hLpos x T).head.val) + (L + 1) * T := by
+        dsimp [jAcc]; rw [Nat.mul_comm T _]; omega
+      have hdiv : ((1 + (M.runConfig hLpos x T).head.val) + (L + 1) * T) / (L + 1) = T := by
+        rw [Nat.add_mul_div_left _ _ (by omega), Nat.div_eq_of_lt (by omega), Nat.zero_add]
+      have hmod : ((1 + (M.runConfig hLpos x T).head.val) + (L + 1) * T) % (L + 1) =
+          1 + (M.runConfig hLpos x T).head.val := by rw [Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega)]
+      simp [ExpSpaceTM.trace, h1, hdiv, hmod, cellSym, hT]
     exact ⟨jrEncSym ((M.historyWord hLpos x T)[jAcc]'hj_lt), by rw [htrace_eq]; simp [jrIsAccFin, jrDecSym_encSym],
       List.mem_append_left _ (List.mem_map_of_mem (List.mem_map_of_mem (List.getElem_mem hj_lt)))⟩
-  obtain ⟨sAccW0, hsAccW0, hmemW0⟩ := hacc_sym_mem
-  have hsAccBlank : jrIsAccFin M qaccSym = true := (by simp [qaccSym, jrIsAccFin, jrDecSym_encSym])
+  have hsAccBlank : jrIsAccFin M qaccSym = true := by simp [qaccSym, jrIsAccFin, jrDecSym_encSym]
   have hmemStart : JRAlph.sym qaccSym ∈ jrTailOf M x L hL T .start := by simp [jrTailOf]; omega
-  have hmemWin : ∀ ph bb, JRAlph.sym qaccSym ∈ jrTailOf M x L hL T (.win ph bb) := fun _ _ => by
-    simp [jrTailOf, qaccSym]
+  have hmemWin : ∀ p b, JRAlph.sym qaccSym ∈ jrTailOf M x L hL T (.win p b) := fun _ _ => by simp [jrTailOf, qaccSym]
   have hw0_match_init : ∀ j (hj : j < W),
-      w0Syms[j]'(by omega) = jrEncSym ((initBlock M x L)[j]'(by rw [initBlock_length M x hLpos hx]; exact hj)) := by
-    intro j hj; rw [List.getElem_map, ExpSpaceTM.historyWord_getElem, initBlock_getElem_eq_trace M x hLpos hx j hj]
+      w0Syms[j]'(by omega) = jrEncSym ((initBlock M x L)[j]'(by rw [initBlock_length M x hLpos hx]; exact hj)) :=
+    fun j hj => by rw [List.getElem_map, ExpSpaceTM.historyWord_getElem, initBlock_getElem_eq_trace M x hLpos hx j hj]
   have hw0_ok : ∀ idx (hidx : idx + W < w0Syms.length), w0Syms[idx + W]'hidx =
       jrLocalNextFin M (w0Syms[idx]'(by omega)) (w0Syms[idx + 1]'(by omega)) (w0Syms[idx + 2]'(by omega)) :=
     fun idx hidx => by
@@ -1470,53 +1464,49 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
     simpa [W, show idx + (L + 2) = (idx + 1) + (L + 1) by omega, show idx + 1 - 1 = idx by omega,
       show idx + 1 + 1 = idx + 2 by omega] using M.trace_shift_eq_localNext hLpos x (p := idx + 1) (by omega)
   have hnoAcc_init : ∀ s ∈ (initBlock M x L).map jrEncSym, jrIsAccFin M s = false := fun s hs => by
-    rw [List.mem_map] at hs; obtain ⟨t, ht, rfl⟩ := hs; obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp ht
+    obtain ⟨t, ht, rfl⟩ := List.mem_map.mp hs; obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp ht
     rw [initBlock_getElem_eq_trace M x hLpos hx j (by rw [initBlock_length M x hLpos hx] at hj; exact hj)]
-    unfold ExpSpaceTM.trace; dsimp only; split_ifs with h0
-    · simp [jrIsAccFin, jrDecSym_encSym]
+    unfold ExpSpaceTM.trace; dsimp only; split_ifs with h0; · simp [jrIsAccFin, jrDecSym_encSym]
     · have hj1 : j < L + 1 := by
-        rw [initBlock_length M x hLpos hx] at hj; have : j ≠ L + 1 := fun he => by subst he; simp at h0
-        omega
-      rw [Nat.div_eq_of_lt hj1]; dsimp only [cellSym, ExpSpaceTM.runConfig, ExpSpaceTM.initConfig, jrIsAccFin]
-      rw [jrDecSym_encSym]; split_ifs <;> simp [hne_sa]
+        rw [initBlock_length M x hLpos hx] at hj; have : j ≠ L + 1 := fun he => (by subst he; simp at h0); omega
+      rw [Nat.div_eq_of_lt hj1]
+      simp only [cellSym, ExpSpaceTM.runConfig, ExpSpaceTM.initConfig, jrIsAccFin, jrDecSym_encSym]
+      split_ifs with h1 <;> [simp [h1, hne_sa]; simp [h1]]
   have htail_acc : ∀ br : JRBranch W B,
-      D.evalFrom (some (jrBranchTarget M L hL br)) (jrTailOf M x L hL T br) = some (.inl .qEndAcc) := by
-    intro br; cases br with
+      D.evalFrom (some (jrBranchTarget M L hL br)) (jrTailOf M x L hL T br) = some (.inl .qEndAcc) := fun br => by
+    cases br with
     | star => exact jr_evalFrom_accTop_syms M x L hL hx hw0len
     | noAcc =>
         exact jr_evalFrom_noAcc_syms M x L hL hx _ W (le_refl _)
           (by rw [List.length_map, initBlock_length M x hLpos hx]) hnoAcc_init
     | start =>
-        have hne0 : qaccSym ≠ jrEncSym ((initBlock M x L)[0]'(by rw [initBlock_length M x hLpos hx]; omega)) := fun h =>
-          by have := jrEncSym_injective h; cases x <;> simp [initBlock, headPrefix] at this
-        dsimp only [jrBranchTarget, jrTailOf]; rw [show List.replicate (L + 2) (JRAlph.sym qaccSym) =
-            .sym qaccSym :: List.replicate (L + 1) (.sym qaccSym) from by
-            rw [show L + 2 = 1 + (L + 1) by omega, List.replicate_add]; rfl,
-          List.cons_append, finDFA_evalFrom_cons, show (jrReductionDFA M x L hL hx).step
-            (some (.inr (.startQ ⟨0, by omega⟩))) (.sym qaccSym) = some (.inr (.accRem ⟨L + 1, by omega⟩)) by
-            simp [jrReductionDFA, jrStep, hne0]]
+        have hne0 : qaccSym ≠ jrEncSym ((initBlock M x L)[0]'(by rw [initBlock_length M x hLpos hx]; omega)) :=
+          fun h => by have := jrEncSym_injective h; cases x <;> simp [initBlock, headPrefix] at this
+        dsimp only [jrBranchTarget, jrTailOf]
+        rw [List.replicate_succ, List.cons_append, finDFA_evalFrom_cons, show
+            D.step (some (.inr (.startQ ⟨0, by omega⟩))) (.sym qaccSym) = some (.inr (.accRem ⟨L + 1, by omega⟩)) by
+            simp [D, jrReductionDFA, jrStep, hne0]]
         simpa [List.map_replicate] using
           jr_evalFrom_accRem_syms M x L hL hx (List.replicate (L + 1) qaccSym) (L + 1) (by omega) (by simp)
     | win ph bb =>
         dsimp only [jrBranchTarget, jrTailOf]; let suf := [qaccSym, z, z] ++ List.replicate (L - 1) z ++ [jrOneBit B bb]
         let u := List.replicate ph.1 z ++ suf
-        have hmap : u.map (@JRAlph.sym (L + 2) (jrBits Q Γ) (2 ^ jrBits Q Γ)) ++ [JRAlph.hash] =
-            List.replicate ph.1 (.sym z) ++ [.sym qaccSym, .sym z, .sym z] ++ List.replicate (L - 1) (.sym z) ++
-              [.sym (jrOneBit B bb), .hash] := by
-          simp [u, suf, List.map_append, List.map_replicate, List.append_assoc, z, qaccSym]
-        rw [← hmap]; have hidx_lt : ph.1 + (L + 2) < u.length := (by simp [u, suf]; omega)
-        have hu_get : ∀ j (hj : j < suf.length), u[ph.1 + j]'(by simp [u]; omega) = suf[j]'hj := fun j hj => by
-          simp only [u, List.getElem_append, List.length_replicate, show ¬ (ph.1 + j < ph.1) by omega, ↓reduceDIte,
-            Nat.add_sub_cancel_left]
-        have hmis : jrBit (u[ph.1 + (L + 2)]'hidx_lt) bb ≠
+        have hmap : u.map (@JRAlph.sym W B S) ++ [.hash] = List.replicate ph.1 (.sym z) ++
+            [.sym qaccSym, .sym z, .sym z] ++ List.replicate (L - 1) (.sym z) ++ [.sym (jrOneBit B bb), .hash] := by
+          simp [u, suf, List.map_append, List.map_replicate, List.append_assoc, z, qaccSym, W, B, S]
+        rw [← hmap]; have hidx_lt : ph.1 + W < u.length := by simp [u, suf, W]; omega
+        have hu_get : ∀ j (hj : j < suf.length), u[ph.1 + j]'(by simp [u]; omega) = suf[j]'hj :=
+          fun _ _ => by rw [List.getElem_append_right (by simp)]; simp
+        have hmis : jrBit (u[ph.1 + W]'hidx_lt) bb ≠
             jrBit (jrLocalNextFin M (u[ph.1]'(by omega)) (u[ph.1 + 1]'(by omega)) (u[ph.1 + 2]'(by omega))) bb := by
-          rw [show u[ph.1]'(by omega) = qaccSym by simpa [suf] using hu_get 0 (by simp [suf]),
-            show u[ph.1 + 1]'(by omega) = z by simpa [suf] using hu_get 1 (by simp [suf]),
-            show u[ph.1 + 2]'(by omega) = z by simpa [suf] using hu_get 2 (by simp [suf]),
-            show u[ph.1 + (L + 2)]'hidx_lt = jrOneBit B bb from (hu_get (L + 2) (by simp [suf]; omega)).trans (by
-              dsimp only [suf]; rw [List.getElem_append_right (by simp; omega)]; simp),
-            jrLocalNextFin_delim M qaccSym z, jrBit_jrOneBit]; simp [jrBit]
-        rw [show ph = ⟨ph.1 % (L + 2), Nat.mod_lt _ (by omega)⟩ from Fin.ext (Nat.mod_eq_of_lt ph.isLt).symm]
+          have hW : u[ph.1 + W] = jrOneBit B bb := by
+            rw [hu_get W (by simp [suf, W]; omega)]; dsimp only [suf]
+            rw [List.getElem_append_right (by simp [W]; omega)]; simp
+          have h0 := hu_get 0 (by simp [suf]); simp only [Nat.add_zero] at h0
+          rw [h0, hu_get 1 (by simp [suf]), hu_get 2 (by simp [suf]), hW]
+          simp only [suf, List.getElem_cons_zero, List.getElem_cons_succ, List.cons_append]
+          rw [jrLocalNextFin_delim M qaccSym z, jrBit_jrOneBit]; simp [jrBit]
+        rw [show ph = ⟨ph.1 % W, Nat.mod_lt _ (by omega)⟩ from Fin.ext (Nat.mod_eq_of_lt ph.isLt).symm]
         exact jr_evalFrom_winMod_defect M x L hL hx u hidx_lt bb hmis
   have hwt_self : ∀ (k : Fin L) (w : jrWinWTKey M),
       D.evalFrom (some (.inl (.winWT k w))) (jrWitness M x L hL T (.winWT k w)) = some (.inl .qEndAcc) := fun k w => by
@@ -1524,10 +1514,10 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
     have hadv := jr_evalFrom_winWT_adv M x L hL hx (jrAllOnes (jrBits Q Γ)) w k.1 (L - 1 - k.1) k.isLt (by omega)
     simp only [Fin.eta] at hadv; cases htb : w.1.1 <;> simp only [Bool.true_eq_false, ↓reduceIte] <;>
       rw [finDFA_evalFrom_append, hadv, finDFA_evalFrom_cons, finDFA_evalFrom_cons]
-    · rw [finDFA_evalFrom_nil]
-      simp [jrReductionDFA, jrStep, show ¬ ((k.1 + (L - 1 - k.1)) + 1 < L) by omega, jrBit_jrVecF, htb]
-    · rw [finDFA_evalFrom_cons, finDFA_evalFrom_nil]
-      simp [jrReductionDFA, jrStep, show ¬ ((k.1 + (L - 1 - k.1)) + 1 < L) by omega, jrBit_jrVecT, htb]
+    · rw [finDFA_evalFrom_nil]; simp [jrReductionDFA, jrStep, show ¬ (k.1 + (L - 1 - k.1) + 1 < L) by omega,
+        jrBit_jrVecF, htb]
+    · rw [finDFA_evalFrom_cons, finDFA_evalFrom_nil]; simp [jrReductionDFA, jrStep,
+        show ¬ (k.1 + (L - 1 - k.1) + 1 < L) by omega, jrBit_jrVecT, htb]
   let e := Fintype.equivFin (JRFState W B K (jrWinWTKey M))
   have hfeval : ∀ u v, D.eval (u ++ v) = D.evalFrom (D.eval u) v := fun u v => finDFA_evalFrom_append D D.start u v
   refine le_efsNum_of_finNFA D.toFinNFA D.toFinNFA_accepts
@@ -1544,11 +1534,11 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
         show D.evalFrom (some (.inl .qStart)) [.tag .star] = some (.inl (.qTag .star)) from rfl,
           jr_evalFrom_qTag_dollars]; exact htail_acc .star
     | noAcc rem =>
-        simpa [jrWitness, List.map_replicate, z] using
-          jr_evalFrom_noAcc_syms M x L hL hx (List.replicate rem.1 z) rem.1 (by omega) (by simp)
-            fun s hs => by simp only [List.mem_replicate] at hs; rcases hs with ⟨_, rfl⟩; simp [jrIsAccFin, jrDecSym, z]
-  · rw [finDFA_mem_accepts_iff, finDFA_mem_accepts_iff, hfeval, hfeval, jrReach_eval, jrReach_eval]
-    rw [show D.accept = fun q => decide (q = some (.inl .qEndAcc)) from rfl]; simp only [decide_eq_true_eq]
+        simpa [jrWitness, List.map_replicate, z] using jr_evalFrom_noAcc_syms M x L hL hx
+          (List.replicate rem.1 z) rem.1 (by omega) (by simp) fun s hs => by
+            simp only [List.mem_replicate] at hs; rcases hs with ⟨_, rfl⟩; simp [jrIsAccFin, jrDecSym, z]
+  · rw [finDFA_mem_accepts_iff, finDFA_mem_accepts_iff, hfeval, hfeval, jrReach_eval, jrReach_eval,
+      show D.accept = fun q => decide (q = some (.inl .qEndAcc)) from rfl]; simp only [decide_eq_true_eq]
     have hne : e.symm i₁ ≠ e.symm i₂ := fun h => hij (e.symm.injective h)
     generalize e.symm i₁ = q₁ at *; generalize e.symm i₂ = q₂ at *
     have htail_shape : ∀ br : JRBranch W B, ∃ u : List (Fin S), jrTailOf M x L hL T br = u.map .sym ++ [.hash]
@@ -1560,10 +1550,10 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
         jrTailOf M x L hL T br = List.replicate (d + 1) .dollar ++ suf → False := fun br d suf h => by
       obtain ⟨u, hu⟩ := htail_shape br; rw [hu, List.replicate_succ] at h; cases u <;> simp at h
     have hlen_rej : ∀ (q : JRFState W B K (jrWinWTKey M) ⊕ JRBState W B S) (req : ℕ) (v : List (JRAlph W B S)),
-        jrTailMinLen W q = some req → v.length < req + 1 →
-        D.evalFrom (some q) v ≠ some (.inl .qEndAcc) := fun q req v hmin hvlen heq => by
-      obtain ⟨u, hulen, rfl⟩ := jr_tail_shape M x L hL hx v q req hmin (fun h => by subst h; cases hmin) heq
-      simp only [List.length_append, List.length_map, List.length_cons, List.length_nil] at hvlen; omega
+        jrTailMinLen W q = some req → v.length < req + 1 → D.evalFrom (some q) v ≠ some (.inl .qEndAcc) :=
+      fun q req v hmin hvlen heq => by
+        obtain ⟨u, _, rfl⟩ := jr_tail_shape M x L hL hx v q req hmin (fun h => by subst h; cases hmin) heq
+        simp at hvlen; omega
     let brRank : JRBranch W B → ℕ | .star => 0 | .noAcc => 1 | .start => 2 | .win _ _ => 3
     have hbr_ord : ∀ br₁ br₂ : JRBranch W B, brRank br₁ ≤ brRank br₂ → br₁ ≠ br₂ →
         D.evalFrom (some (jrBranchTarget M L hL br₁)) (jrTailOf M x L hL T br₂) ≠ some (.inl .qEndAcc) ∨
@@ -1571,10 +1561,10 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
       fun br₁ br₂ hle hbrne => by
       cases br₁ <;> cases br₂ <;> simp [brRank] at hle
       exacts [absurd rfl hbrne, Or.inr (jrNoAcc_rejects_has_accFin M x L hL hx _ hsAccW0 _ _ hmemW0),
-        (by right; dsimp only [jrBranchTarget, jrTailOf]
-            rw [jrStartQ_rejects_initBlock M x L hL hx w0Syms hw0len hw0_match_init]; simp),
-        (by right; dsimp only [jrBranchTarget, jrTailOf]
-            rw [jrWin_rejects_no_defect M x L hL hx w0Syms hw0_ok _ _]; simp),
+        (by right; dsimp only [jrBranchTarget, jrTailOf]; rw [jrStartQ_rejects_initBlock M x L hL hx w0Syms hw0len
+            hw0_match_init]; simp),
+        (by right; dsimp only [jrBranchTarget, jrTailOf]; rw [jrWin_rejects_no_defect M x L hL hx w0Syms hw0_ok _ _];
+            simp),
         absurd rfl hbrne, Or.inl (jrNoAcc_rejects_has_accFin M x L hL hx _ hsAccBlank _ _ hmemStart),
         Or.inl (jrNoAcc_rejects_has_accFin M x L hL hx _ hsAccBlank _ _ (hmemWin _ _)), absurd rfl hbrne,
         (by rename_i ph _; exact Or.inr (hlen_rej _ (ph.1 + W + 1) _ rfl (by simp [jrTailOf, W]))),
@@ -1616,14 +1606,16 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
           · by_cases hlt : rem.1 < L - k.1
             · exact Or.inr (hlen_rej _ (W - 2 - k.1) _ rfl (by simp [jrWitness, W]; omega))
             · right; dsimp only [jrWitness]
-              rw [show rem.1 = (L - 1 - k.1) + 1 by omega, show List.replicate (L - 1 - k.1 + 1) (JRAlph.sym z) ++
-                [JRAlph.hash] = List.replicate (L - 1 - k.1) (JRAlph.sym z) ++ [JRAlph.sym z, JRAlph.hash] from
-                by rw [List.replicate_add, List.append_assoc]; rfl]
+              rw [show rem.1 = (L - 1 - k.1) + 1 by omega, List.replicate_succ', List.append_assoc]
               have hadv := jr_evalFrom_winWT_adv M x L hL hx z w k.1 (L - 1 - k.1) k.isLt (by omega)
               simp only [Fin.eta] at hadv
-              rw [finDFA_evalFrom_append, hadv, finDFA_evalFrom_cons, finDFA_evalFrom_cons, finDFA_evalFrom_nil]
-              simp [D, jrReductionDFA, jrStep, show ¬ (k.1 + (L - 1 - k.1) + 1 < L) by omega,
-                show jrBit z w.1.2 = false by simp [jrBit, z], htb]
+              have hst : D.step (some (.inl (.winWT ⟨k.1 + (L - 1 - k.1), by omega⟩ w))) (.sym z) =
+                  some (.inr (.winGA z w.1.2)) := by
+                dsimp only [D, jrReductionDFA, jrStep]
+                rw [dite_eq_right (fun h => absurd h (by omega)),
+                  ite_eq_right (fun h => absurd (by simp [jrBit, z, htb] : jrBit z w.1.2 = w.1.1) h)]
+              rw [finDFA_evalFrom_append, hadv, List.singleton_append, finDFA_evalFrom_cons, hst,
+                finDFA_evalFrom_cons, finDFA_evalFrom_nil]; intro h; cases h
     have hwt_bit_rej : ∀ (k : Fin L) (w w' : jrWinWTKey M),
         jrBit (if w'.1.1 then jrVecT B w'.1.2 else jrVecF B w'.1.2) w.1.2 = w.1.1 →
         D.evalFrom (some (.inl (.winWT k w))) (jrWitness M x L hL T (.winWT k w')) ≠ some (.inl .qEndAcc) :=
@@ -1635,51 +1627,68 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
           ⟨k.1 + (L - 1 - k.1), by omega⟩ w))) (.sym v0) = some (.inr (.winGA v0 w.1.2)) := fun v0 hv => by
         dsimp only [D, jrReductionDFA, jrStep]
         rw [dite_eq_right (fun h => absurd h (by omega)), ite_eq_right (fun h => absurd hv h)]
-      cases htb' : w'.1.1 <;> simp only [Bool.true_eq_false, ↓reduceIte] <;>
-        rw [finDFA_evalFrom_append, hadvF, finDFA_evalFrom_cons, finDFA_evalFrom_cons]
-      · rw [finDFA_evalFrom_nil, hstep_ga _ (by simpa only [htb', Bool.false_eq_true, ↓reduceIte] using hbit)]
-        intro h; cases h
-      · rw [finDFA_evalFrom_cons, finDFA_evalFrom_nil, hstep_ga _ (by simpa only [htb', ↓reduceIte] using hbit)]
-        intro h; cases h
+      cases htb' : w'.1.1
+      · simp only [↓reduceIte]
+        rw [finDFA_evalFrom_append, hadvF, finDFA_evalFrom_cons, finDFA_evalFrom_cons, finDFA_evalFrom_nil,
+          hstep_ga _ (by simpa only [htb', Bool.false_eq_true, ↓reduceIte] using hbit)]; intro h; cases h
+      · simp only [Bool.true_eq_false, ↓reduceIte]
+        rw [finDFA_evalFrom_append, hadvF, finDFA_evalFrom_cons, finDFA_evalFrom_cons, finDFA_evalFrom_cons,
+          finDFA_evalFrom_nil, hstep_ga _ (by simpa only [htb', ↓reduceIte] using hbit)]; intro h; cases h
     let symRank : JRFState W B K (jrWinWTKey M) → ℕ | .accTop => 0 | .noAcc _ => 1 | .winMod _ _ => 2 | _ => 3
     have hsym_ord : ∀ q₁ q₂ : JRFState W B K (jrWinWTKey M), symRank q₁ ≤ symRank q₂ → q₁ ≠ q₂ →
         isSymQ q₁ = true → isSymQ q₂ = true →
         D.evalFrom (some (.inl q₁)) (jrWitness M x L hL T q₂) ≠ some (.inl .qEndAcc) ∨
         D.evalFrom (some (.inl q₂)) (jrWitness M x L hL T q₁) ≠ some (.inl .qEndAcc) := fun q₁ q₂ hle hne h1 h2 => by
-      cases q₁ <;> cases q₂ <;> simp [symRank, isSymQ] at hle h1 h2
-      · exact absurd rfl hne
-      · exact Or.inr (jrNoAcc_rejects_has_accFin M x L hL hx _ hsAccW0 _ _ hmemW0)
-      · exact hbr_cross .star (.win _ _) (by simp)
-      · rename_i k w; exact Or.inl (hlen_rej _ W _ rfl (by have := (hwit_len_wt k w).1; simp [W]; omega))
-      · rename_i rem₁ rem₂; rcases Nat.lt_or_gt_of_ne fun h => hne (by congr 1; exact Fin.ext h) with h | h <;>
-          [exact Or.inr (hlen_rej _ rem₂.1 _ rfl (by simp [jrWitness]; omega));
-           exact Or.inl (hlen_rej _ rem₁.1 _ rfl (by simp [jrWitness]; omega))]
-      · exact Or.inl (jrNoAcc_rejects_has_accFin M x L hL hx _ hsAccBlank _ _ (hmemWin _ _))
-      · exact hnoAcc_wt _ _ _
-      · exact hbr_cross (.win _ _) (.win _ _) (fun h => hne (by cases h; rfl))
-      · rename_i ph _ k w; exact Or.inl (hlen_rej _ (ph.1 + W + 1) _ rfl
-          (by have := (hwit_len_wt k w).1; simp [W]; omega))
-      · rename_i k₁ w₁ k₂ w₂; by_cases hk : k₁ = k₂
-        · subst hk; rcases jr_winWT_tournament w₁.1 w₂.1 (fun h => hne (by congr 1; exact Subtype.ext h)) with h | h <;>
-            [exact Or.inl (hwt_bit_rej k₁ w₁ w₂ h); exact Or.inr (hwt_bit_rej k₁ w₂ w₁ h)]
-        · have hk_diff : ∀ (ka kb : Fin L) (wa wb : jrWinWTKey M), ka.1 < kb.1 →
-              D.evalFrom (some (.inl (.winWT ka wa))) (jrWitness M x L hL T (.winWT kb wb)) ≠ some (.inl .qEndAcc) ∨
-              D.evalFrom (some (.inl (.winWT kb wb))) (jrWitness M x L hL T (.winWT ka wa)) ≠ some (.inl .qEndAcc) :=
-                fun ka kb wa wb hkab => by
-            cases htb : wb.1.1
-            · exact Or.inl (hlen_rej _ (W - 2 - ka.1) _ rfl (by have := (hwit_len_wt kb wb).2 htb; simp [W]; omega))
-            · right; dsimp only [jrWitness]
-              have hadv_kb := jr_evalFrom_winWT_adv M x L hL hx (jrAllOnes B) wb kb.1 (L - 1 - kb.1) kb.isLt (by omega)
-              simp only [Fin.eta] at hadv_kb; split_ifs <;> intro hsub <;>
-                (rw [show L - 1 - ka.1 = (L - 1 - kb.1) + (1 + (kb.1 - ka.1 - 1)) by omega, List.replicate_add,
-                  List.replicate_add, List.replicate_one, List.append_assoc, List.append_assoc, finDFA_evalFrom_append,
-                  hadv_kb, List.singleton_append, finDFA_evalFrom_cons,
-                  show D.step (some (.inl (.winWT ⟨kb.1 + (L - 1 - kb.1), by omega⟩ wb))) (.sym (jrAllOnes B)) =
-                    some (.inr (.winGA (jrAllOnes B) wb.1.2)) by
-                      simp [D, jrReductionDFA, jrStep, B, show ¬ (kb.1 + (L - 1 - kb.1) + 1 < L) by omega, htb]]
-                  at hsub; exact hlen_rej _ W _ rfl (by simp [W]; omega) hsub)
-          rcases Nat.lt_or_gt_of_ne (fun h => hk (Fin.ext h)) with h | h <;>
-            [exact hk_diff k₁ k₂ w₁ w₂ h; exact (hk_diff k₂ k₁ w₂ w₁ h).symm]
+      cases q₁ with
+      | qStart | qTag _ | pre _ _ | qEndAcc => simp [isSymQ] at h1
+      | accTop =>
+        cases q₂ with
+        | qStart | qTag _ | pre _ _ | qEndAcc => simp [isSymQ] at h2 | accTop => exact absurd rfl hne
+        | noAcc _ => exact Or.inr (jrNoAcc_rejects_has_accFin M x L hL hx _ hsAccW0 _ _ hmemW0)
+        | winMod _ _ => exact hbr_cross .star (.win _ _) (by simp)
+        | winWT k w => exact Or.inl (hlen_rej _ W _ rfl (by have := (hwit_len_wt k w).1; simp [W]; omega))
+      | noAcc rem₁ =>
+        cases q₂ with
+        | qStart | qTag _ | pre _ _ | qEndAcc => simp [isSymQ] at h2 | accTop => simp [symRank] at hle
+        | noAcc rem₂ => rcases Nat.lt_or_gt_of_ne fun h => hne (by congr 1; exact Fin.ext h) with h | h <;>
+            [exact Or.inr (hlen_rej _ rem₂.1 _ rfl (by simp [jrWitness]; omega));
+             exact Or.inl (hlen_rej _ rem₁.1 _ rfl (by simp [jrWitness]; omega))]
+        | winMod _ _ => exact Or.inl (jrNoAcc_rejects_has_accFin M x L hL hx _ hsAccBlank _ _ (hmemWin _ _))
+        | winWT _ _ => exact hnoAcc_wt _ _ _
+      | winMod ph _ =>
+        cases q₂ with
+        | qStart | qTag _ | pre _ _ | qEndAcc => simp [isSymQ] at h2 | accTop | noAcc _ => simp [symRank] at hle
+        | winMod _ _ => exact hbr_cross (.win _ _) (.win _ _) (fun h => hne (by cases h; rfl))
+        | winWT k w => exact Or.inl (hlen_rej _ (ph.1 + W + 1) _ rfl (by have := (hwit_len_wt k w).1; simp [W]; omega))
+      | winWT k₁ w₁ =>
+        cases q₂ with
+        | qStart | qTag _ | pre _ _ | qEndAcc => simp [isSymQ] at h2
+        | accTop | noAcc _ | winMod _ _ => simp [symRank] at hle
+        | winWT k₂ w₂ =>
+          by_cases hk : k₁ = k₂
+          · subst hk
+            rcases jr_winWT_tournament w₁.1 w₂.1 (fun h => hne (by congr 1; exact Subtype.ext h)) with h | h <;>
+              [exact Or.inl (hwt_bit_rej k₁ w₁ w₂ h); exact Or.inr (hwt_bit_rej k₁ w₂ w₁ h)]
+          · have hk_diff : ∀ (ka kb : Fin L) (wa wb : jrWinWTKey M), ka.1 < kb.1 →
+                D.evalFrom (some (.inl (.winWT ka wa))) (jrWitness M x L hL T (.winWT kb wb)) ≠ some (.inl .qEndAcc) ∨
+                D.evalFrom (some (.inl (.winWT kb wb))) (jrWitness M x L hL T (.winWT ka wa)) ≠
+                  some (.inl .qEndAcc) := fun ka kb wa wb hkab => by
+              cases htb : wb.1.1
+              · exact Or.inl (hlen_rej _ (W - 2 - ka.1) _ rfl (by have := (hwit_len_wt kb wb).2 htb; simp [W]; omega))
+              · right; dsimp only [jrWitness]
+                have hadv_kb := jr_evalFrom_winWT_adv M x L hL hx (jrAllOnes B) wb kb.1 (L - 1 - kb.1)
+                  kb.isLt (by omega)
+                simp only [Fin.eta] at hadv_kb
+                have hk_split : L - 1 - ka.1 = (L - 1 - kb.1) + (1 + (kb.1 - ka.1 - 1)) := by omega
+                split_ifs <;> intro hsub <;>
+                  (rw [hk_split, List.replicate_add, List.replicate_add, List.replicate_one, List.append_assoc,
+                    List.append_assoc, finDFA_evalFrom_append, hadv_kb, List.singleton_append, finDFA_evalFrom_cons,
+                    show D.step (some (.inl (.winWT ⟨kb.1 + (L - 1 - kb.1), by omega⟩ wb))) (.sym (jrAllOnes B)) =
+                      some (.inr (.winGA (jrAllOnes B) wb.1.2)) by
+                        simp [D, jrReductionDFA, jrStep, B, show ¬ (kb.1 + (L - 1 - kb.1) + 1 < L) by omega, htb]]
+                    at hsub; exact hlen_rej _ W _ rfl (by simp [W]; omega) hsub)
+            rcases Nat.lt_or_gt_of_ne (fun h => hk (Fin.ext h)) with h | h <;>
+              [exact hk_diff k₁ k₂ w₁ w₂ h; exact (hk_diff k₂ k₁ w₂ w₁ h).symm]
     have hsym_cross : ∀ q₁ q₂ : JRFState W B K (jrWinWTKey M), q₁ ≠ q₂ → isSymQ q₁ = true → isSymQ q₂ = true →
         D.evalFrom (some (.inl q₁)) (jrWitness M x L hL T q₂) ≠ some (.inl .qEndAcc) ∨
         D.evalFrom (some (.inl q₂)) (jrWitness M x L hL T q₁) ≠ some (.inl .qEndAcc) := fun q₁ q₂ h h1 h2 =>
@@ -1692,12 +1701,10 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
         (∀ v, D.evalFrom (some (.inl q)) v = some (.inl .qEndAcc) → ∃ suf, v = List.replicate (dlen q) .dollar ++ suf ∧
             D.evalFrom (some (jrBranchTarget M L hL (brOf q))) suf = some (.inl .qEndAcc)) := fun q hpos => by
       cases q with
-      | qTag br => dsimp only [dlen, brOf, K, W, B, S] at hpos ⊢; exact ⟨fun _ => by
-          rw [finDFA_evalFrom_append, jr_evalFrom_qTag_dollars],
-          fun _ hv => by simpa [K, W, B, S] using jr_qTag_accept_shape M x L hL hx br _ hv⟩
-      | pre br r => dsimp only [dlen, brOf] at hpos ⊢; exact ⟨fun _ => by
-          rw [finDFA_evalFrom_append, jr_evalFrom_dollars],
-          fun _ hv => jr_qTag_exact_dollars M x L hL hx br r.1 r.isLt _ hv⟩
+      | qTag br => dsimp only [dlen, brOf, K, W, B, S] at hpos ⊢; exact ⟨fun _ => by rw [finDFA_evalFrom_append,
+          jr_evalFrom_qTag_dollars], fun _ hv => by simpa [K, W, B, S] using jr_qTag_accept_shape M x L hL hx br _ hv⟩
+      | pre br r => dsimp only [dlen, brOf] at hpos ⊢; exact ⟨fun _ => by rw [finDFA_evalFrom_append,
+          jr_evalFrom_dollars], fun _ hv => jr_qTag_exact_dollars M x L hL hx br r.1 r.isLt _ hv⟩
       | _ => simp [dlen] at hpos
     have hpre_wit : ∀ q, 0 < dlen q →
         jrWitness M x L hL T q = List.replicate (dlen q) .dollar ++ jrTailOf M x L hL T (brOf q) :=
@@ -1712,23 +1719,22 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
     have hnot_qStart : ∀ q, q ≠ .qStart → q ≠ .qEndAcc →
         D.evalFrom (some (.inl .qStart)) (jrWitness M x L hL T q) ≠ some (.inl .qEndAcc) := fun q h1 h2 => by
       cases q with
-      | qStart => exact absurd rfl h1 | qEndAcc => exact absurd rfl h2
+      | qStart => exact absurd rfl h1 | qEndAcc => exact absurd rfl h2 | accTop | noAcc _ | winMod _ _
+      | winWT _ _ => exact hsym_q _ rfl
       | qTag _ | pre _ _ => dsimp only [jrWitness]; rw [List.replicate_succ, List.cons_append, finDFA_evalFrom_cons]
                             change D.evalFrom none _ ≠ _; rw [jrDFA_evalFrom_none]; simp
-      | accTop | noAcc _ | winMod _ _ | winWT _ _ => exact hsym_q _ rfl
     have hdsym : ∀ qa qb, 0 < dlen qa → isSymQ qb = true →
         D.evalFrom (some (.inl qa)) (jrWitness M x L hL T qb) ≠ some (.inl .qEndAcc) := fun qa qb ha hbs heq => by
       obtain ⟨u, hu⟩ := hwit_sym_shape qb hbs; obtain ⟨suf, hsuf, _⟩ := (hdlen_pos qa ha).2 _ (hu ▸ heq)
-      rw [show List.replicate (dlen qa) JRAlph.dollar = .dollar :: List.replicate (dlen qa - 1) .dollar from
-        by cases hdl : dlen qa with | zero => omega | succ _ => exact List.replicate_succ] at hsuf
-      cases u <;> simp at hsuf
+      have hdl : dlen qa = (dlen qa - 1) + 1 := by omega
+      rw [hdl, List.replicate_succ, List.cons_append] at hsuf; cases u <;> simp at hsuf
     by_cases h1s : q₁ = .qStart; · subst h1s; exact Or.inl (hnot_qStart q₂ hne.symm h2e)
     by_cases h2s : q₂ = .qStart; · subst h2s; exact Or.inr (hnot_qStart q₁ hne h1e)
     by_cases h1d : 0 < dlen q₁ <;> by_cases h2d : 0 < dlen q₂
     · by_cases hdeq : dlen q₁ = dlen q₂
       · have hbrne : brOf q₁ ≠ brOf q₂ := fun hbeq => hne (by
-          cases q₁ <;> cases q₂ <;> simp [dlen, brOf] at h1d h2d hdeq hbeq ⊢ <;>
-            first | exact hbeq | (exfalso; omega) | exact ⟨hbeq, Fin.ext (by omega)⟩)
+          cases q₁ <;> cases q₂ <;> simp only [dlen, brOf] at h1d h2d hdeq hbeq <;>
+            first | omega | exact congrArg _ hbeq | (rw [hbeq]; exact congrArg _ (Fin.ext (by omega))))
         rw [hpre_wit q₁ h1d, hpre_wit q₂ h2d, ← hdeq, (hdlen_pos q₁ h1d).1 (jrTailOf M x L hL T (brOf q₂)), hdeq,
           (hdlen_pos q₂ h2d).1 (jrTailOf M x L hL T (brOf q₁))]; exact hbr_cross (brOf q₁) (brOf q₂) hbrne
       · have hlt_dlen : ∀ qa qb, 0 < dlen qa → 0 < dlen qb → dlen qa < dlen qb →
@@ -1736,10 +1742,9 @@ theorem jr_witness_isExtFoolingSet {Q Γ : Type} [Fintype Q] [Fintype Γ] [Decid
           fun qa qb ha hb hlt heq => by
           obtain ⟨suf, hsuf, _⟩ := (hdlen_pos qb hb).2 _ heq; rw [hpre_wit qa ha] at hsuf
           have hdrop := congrArg (List.drop (dlen qa)) hsuf
-          rw [List.drop_left' List.length_replicate, show List.replicate (dlen qb) JRAlph.dollar =
-              List.replicate (dlen qa) .dollar ++ List.replicate (dlen qb - dlen qa) .dollar from
-              by rw [← List.replicate_add]; congr 1; omega, List.append_assoc, List.drop_left' List.length_replicate,
-            show dlen qb - dlen qa = (dlen qb - dlen qa - 1) + 1 by omega] at hdrop
+          have heq_dl : dlen qb = dlen qa + ((dlen qb - dlen qa - 1) + 1) := by omega
+          rw [List.drop_left' List.length_replicate, heq_dl, List.replicate_add, List.append_assoc,
+            List.drop_left' List.length_replicate] at hdrop
           exact htail_hd_ne_dollar (brOf qa) _ suf hdrop
         rcases Nat.lt_or_gt_of_ne hdeq with hlt | hlt <;> [right; left] <;> exact hlt_dlen _ _ ‹_› ‹_› hlt
     · exact Or.inl (hdsym q₁ q₂ h1d (by cases q₂ <;> simp [dlen, isSymQ] at h2e h2s h2d ⊢))
@@ -1778,41 +1783,44 @@ theorem jrReduction_stateCard_poly {Q Γ : Type} [Fintype Q] [Fintype Γ] (M : E
   classical
   let B := jrBits Q Γ; let S := 2 ^ B; let C_K := 2 + S * B + S * S * B
   refine ⟨(5 + B + S) + (4 + (3 + B) * (1 + C_K) + 4 + 3 * B + C_K), fun L hL => ?_⟩
-  dsimp only; let W := L + 2; let K := jrKPad W B S; have hW : 3 ≤ W := (by dsimp [W]; omega)
+  dsimp only; let W := L + 2; let K := jrKPad W B S
+  have h1W : 1 ≤ W := le_trans hL (Nat.le_add_right L 2); have h1W2 : 1 ≤ W ^ 2 := Nat.one_le_pow 2 W h1W
+  have hWW2 : W ≤ W ^ 2 := Nat.le_self_pow (by omega) W
   have hK : K ≤ C_K * W := by
-    have : S * B + S * S * B ≤ (S * B + S * S * B) * W := Nat.le_mul_of_pos_right _ (by omega)
-    dsimp [K, jrKPad, C_K]; nlinarith
+    have h1 := Nat.le_mul_of_pos_right (S * B) h1W; have h2 := Nat.le_mul_of_pos_right (S * S * B) h1W
+    simp only [K, jrKPad, C_K, Nat.add_mul, Nat.mul_comm 2 W]; omega
   have hbr : Fintype.card (JRBranch W B) = 3 + W * B := by
-    rw [Fintype.card_congr (jrBranchEquiv W B)]
-    simp only [Fintype.card_sum, Fintype.card_unit, Fintype.card_prod, Fintype.card_fin]; omega
-  have hbr_le : Fintype.card (JRBranch W B) ≤ (3 + B) * W := (by rw [hbr]; nlinarith)
+    rw [Fintype.card_congr (jrBranchEquiv W B)]; simp [Fintype.card_sum]; omega
+  have hbr_le : Fintype.card (JRBranch W B) ≤ (3 + B) * W := by
+    rw [hbr, Nat.add_mul 3 B W]; exact Nat.add_le_add (Nat.le_mul_of_pos_right 3 h1W) (Nat.mul_comm W B).le
   have halph : Fintype.card (JRAlph W B S) = 2 + Fintype.card (JRBranch W B) + S := by
-    rw [Fintype.card_congr (jrAlphEquiv W B S)]
-    simp only [Fintype.card_sum, Fintype.card_unit, Fintype.card_fin]; omega
+    rw [Fintype.card_congr (jrAlphEquiv W B S)]; simp [Fintype.card_sum]; omega
   have hkw : Fintype.card (jrWinWTKey M) ≤ 2 * B := by
-    have hinj : Function.Injective (fun w : jrWinWTKey M => w.1) := fun _ _ h => Subtype.ext h
-    simpa [Fintype.card_prod, Fintype.card_bool, Fintype.card_fin] using Fintype.card_le_of_injective _ hinj
+    simpa [Fintype.card_prod, Fintype.card_bool, Fintype.card_fin] using
+      Fintype.card_le_of_injective (fun w : jrWinWTKey M => w.1) fun _ _ h => Subtype.ext h
   have hfstate : Fintype.card (JRFState W B K (jrWinWTKey M)) ≤
       3 + Fintype.card (JRBranch W B) * (1 + K) + (W + 1) + W * B + W * (2 * B) := by
-    rw [Fintype.card_congr (jrFStateEquiv W B K (jrWinWTKey M))]
-    simp only [Fintype.card_sum, Fintype.card_unit, Fintype.card_prod, Fintype.card_fin]
-    have hmul : (W - 2) * Fintype.card (jrWinWTKey M) ≤ W * (2 * B) := Nat.mul_le_mul (by omega) hkw
-    have hmulK : Fintype.card (JRBranch W B) + Fintype.card (JRBranch W B) * K =
-        Fintype.card (JRBranch W B) * (1 + K) := (by ring); linarith
+    rw [Fintype.card_congr (jrFStateEquiv W B K (jrWinWTKey M))]; simp [Fintype.card_sum]
+    have := Nat.mul_le_mul (by omega : W - 2 ≤ W) hkw; rw [Nat.mul_add, Nat.mul_one] at *; omega
   have halph_le : Fintype.card (JRAlph W B S) ≤ (5 + B + S) * W ^ 2 := by
-    have h1W : 1 ≤ W ^ 2 := (by nlinarith); have hWW : W ≤ W ^ 2 := (by nlinarith)
-    have hS : S ≤ S * W ^ 2 := Nat.le_mul_of_pos_right _ (by omega)
-    have hWB : W * B ≤ B * W ^ 2 := Nat.mul_le_mul_right _ hWW |>.trans_eq (Nat.mul_comm _ _)
-    rw [halph, hbr]; nlinarith
+    have h5 := Nat.le_mul_of_pos_right 5 h1W2; have hS := Nat.le_mul_of_pos_right S h1W2
+    have hB := (Nat.mul_le_mul_right B hWW2).trans_eq (Nat.mul_comm _ _)
+    simp only [Nat.add_mul]; rw [halph, hbr]; omega
   have hstate : Fintype.card (JRState W B S K (jrWinWTKey M)) =
       1 + Fintype.card (JRFState W B K (jrWinWTKey M)) + K := by
     unfold JRState; rw [Fintype.card_option, Fintype.card_sum, card_jrBState]; dsimp [K, jrKPad]; omega
   have hst_le : Fintype.card (JRState W B S K (jrWinWTKey M)) ≤
       (4 + (3 + B) * (1 + C_K) + 4 + 3 * B + C_K) * W ^ 2 := by
-    have h1K : 1 + K ≤ (1 + C_K) * W := by nlinarith
-    rw [hstate]; have hbrK : Fintype.card (JRBranch W B) * (1 + K) ≤ (3 + B) * (1 + C_K) * W ^ 2 :=
-      (Nat.mul_le_mul hbr_le h1K).trans_eq (by ring)
-    nlinarith
+    have h1K : 1 + K ≤ (1 + C_K) * W := by rw [Nat.add_mul, Nat.one_mul]; exact Nat.add_le_add h1W hK
+    have hbrK : Fintype.card (JRBranch W B) * (1 + K) ≤ (3 + B) * (1 + C_K) * W ^ 2 :=
+      (Nat.mul_le_mul hbr_le h1K).trans_eq
+        (by rw [Nat.mul_assoc, Nat.mul_left_comm W, ← Nat.pow_two, ← Nat.mul_assoc])
+    have h7 := Nat.le_mul_of_pos_right 7 h1W2
+    have h3B : W * B + W * (2 * B) ≤ (3 * B) * W ^ 2 := by
+      rw [Nat.mul_comm W B, Nat.mul_comm W (2 * B), ← Nat.add_mul, show B + 2 * B = 3 * B by omega]
+      exact Nat.mul_le_mul_left (3 * B) hWW2
+    have hK2 := hK.trans (Nat.mul_le_mul_left C_K hWW2)
+    simp only [Nat.add_mul] at hbrK ⊢; rw [hstate]; omega
   rw [show (L + 2) ^ 2 = W ^ 2 from rfl]
   exact le_trans (Nat.add_le_add halph_le hst_le) (le_of_eq (Nat.add_mul _ _ _).symm)
 /-- Shared polynomial-size `ExpSpaceTM → FinDFA` reduction bundle with trichotomy gap. -/
@@ -1839,10 +1847,11 @@ theorem jr_poly_reduction_pack {Γ Q : Type} [Fintype Γ] [DecidableEq Γ]
       (jrKPad (p x.length + 2) (jrBits Q Γ) (2 ^ jrBits Q Γ)) (jrWinWTKey M')),
     fun x => ?_, fun x => ?_, fun x => ?_⟩
   · have hpow : 1 ≤ (x.length + 1) ^ d := Nat.one_le_pow d _ (by omega)
-    have hfac : p x.length + 2 ≤ (c + 2) * (x.length + 1) ^ d := (by have := hp x.length; nlinarith)
+    have hfac : p x.length + 2 ≤ (c + 2) * (x.length + 1) ^ d := by
+      have := hp x.length; rw [Nat.add_mul]; omega
     have hsq : C₀ * (p x.length + 2) ^ 2 ≤ (C₀ * (c + 2) ^ 2) * (x.length + 1) ^ (2 * d) :=
       (Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hfac 2)).trans_eq
-        (by rw [mul_pow, ← pow_mul, Nat.mul_comm d 2]; ring)
+        (by rw [mul_pow, ← pow_mul, Nat.mul_comm d 2, Nat.mul_assoc])
     exact le_trans (hC₀ (p x.length) (h1 x)) hsq
   · have ht := jrReduction_efs_dep_nsc_iff M' x (p x.length) (h1 x) (hx x) hne; exact ⟨ht.1, ht.2.1⟩
   · have ht := jrReduction_efs_dep_nsc_iff M' x (p x.length) (h1 x) (hx x) hne
@@ -1859,25 +1868,23 @@ noncomputable def nfaPairReach {α σ₁ σ₂ : Type} [Fintype α] [DecidableEq
 /-- Exact correctness of `nfaPairReach`. -/
 theorem nfaPairReach_iff {α σ₁ σ₂ : Type} [Fintype α] [DecidableEq σ₁] [DecidableEq σ₂]
     (N₁ : FinNFA α σ₁) (N₂ : FinNFA α σ₂) : ∀ (k : ℕ) (p₁ p₂ : Finset σ₁ × Finset σ₂),
-      nfaPairReach N₁ N₂ k p₁ p₂ = true ↔ ∃ w : List α, w.length ≤ 2 ^ k ∧ (N₁.evalFrom p₁.1 w, N₂.evalFrom p₁.2 w) = p₂
-  | 0, p₁, p₂ => by
-      classical
-      simp only [nfaPairReach, Bool.or_eq_true, decide_eq_true_eq, pow_zero]; constructor
-      · rintro (rfl | ⟨a, ha⟩)
-        · exact ⟨[], by simp, rfl⟩
-        · exact ⟨[a], by simp, ha⟩
+      nfaPairReach N₁ N₂ k p₁ p₂ = true ↔
+        ∃ w : List α, w.length ≤ 2 ^ k ∧ (N₁.evalFrom p₁.1 w, N₂.evalFrom p₁.2 w) = p₂ := by
+  classical
+  intro k; induction k with
+  | zero =>
+      intro p₁ p₂; simp only [nfaPairReach, Bool.or_eq_true, decide_eq_true_eq, pow_zero]; constructor
+      · rintro (rfl | ⟨a, ha⟩); exacts [⟨[], by simp, rfl⟩, ⟨[a], by simp, ha⟩]
       · rintro ⟨w, hlen, hrun⟩; cases w with
         | nil => exact Or.inl hrun | cons a tl => cases tl with
           | nil => exact Or.inr ⟨a, hrun⟩ | cons _ _ => simp at hlen
-  | k + 1, p₁, p₂ => by
-      classical
-      simp only [nfaPairReach, decide_eq_true_eq]; constructor
-      · rintro ⟨m, h1, h2⟩; obtain ⟨w₁, hl1, hr1⟩ := (nfaPairReach_iff N₁ N₂ k p₁ m).mp h1
-        obtain ⟨w₂, hl2, hr2⟩ := (nfaPairReach_iff N₁ N₂ k m p₂).mp h2
+  | succ k ih =>
+      intro p₁ p₂; simp only [nfaPairReach, decide_eq_true_eq]; constructor
+      · rintro ⟨m, h1, h2⟩; obtain ⟨w₁, hl1, hr1⟩ := (ih p₁ m).mp h1; obtain ⟨w₂, hl2, hr2⟩ := (ih m p₂).mp h2
         refine ⟨w₁ ++ w₂, by simp only [List.length_append, pow_succ]; omega, ?_⟩
         simp only [FinNFA.evalFrom_append, Prod.ext_iff] at hr1 hr2 ⊢; exact ⟨hr1.1 ▸ hr2.1, hr1.2 ▸ hr2.2⟩
-      · rintro ⟨w, hlen, hrun⟩; exact ⟨_, (nfaPairReach_iff N₁ N₂ k p₁ _).mpr ⟨w.take (2 ^ k), by simp, rfl⟩,
-          (nfaPairReach_iff N₁ N₂ k _ p₂).mpr ⟨w.drop (2 ^ k), by simp; rw [pow_succ] at hlen; omega,
+      · rintro ⟨w, hlen, hrun⟩; exact ⟨_, (ih p₁ _).mpr ⟨w.take (2 ^ k), by simp, rfl⟩,
+          (ih _ p₂).mpr ⟨w.drop (2 ^ k), by simp; rw [pow_succ] at hlen; omega,
             by simpa [← FinNFA.evalFrom_append, List.take_append_drop] using hrun⟩⟩
 private theorem nfaPair_short_reach {α σ₁ σ₂ : Type} [Fintype σ₁] [Fintype σ₂]
     [DecidableEq σ₁] [DecidableEq σ₂] (N₁ : FinNFA α σ₁) (N₂ : FinNFA α σ₂) (w : List α) :
@@ -1941,11 +1948,14 @@ def jrMinNFASavitchSpaceBits (αCard σCard k : ℕ) : ℕ :=
 /-- Polynomial bound `≤ 6 * (αCard + σCard + 1) ^ 2` on `jrMinNFASavitchSpaceBits` when `k ≤ σCard`. -/
 theorem jrMinNFASavitchSpaceBits_le {αCard σCard k : ℕ} (hk : k ≤ σCard) :
     jrMinNFASavitchSpaceBits αCard σCard k ≤ 12 * (αCard + σCard + 1) ^ 3 := by
-  unfold jrMinNFASavitchSpaceBits; have h1 : σCard + k + 1 ≤ 2 * (αCard + σCard + 1) := (by omega)
-  have h2 : 2 * (σCard + k) ≤ 4 * (αCard + σCard + 1) := (by omega); have h3 : k + 1 ≤ αCard + σCard + 1 := (by omega)
-  nlinarith [Nat.mul_le_mul h1 h2, Nat.mul_le_mul_left αCard (Nat.mul_le_mul h3 h3),
-    show 1 ≤ αCard + σCard + 1 by omega, show (αCard + σCard + 1) ≤ (αCard + σCard + 1) ^ 3 by
-      have : 1 ≤ (αCard + σCard + 1) ^ 2 := Nat.one_le_pow _ _ (by omega); nlinarith]
+  unfold jrMinNFASavitchSpaceBits; let N := αCard + σCard + 1; have hN1 : 1 ≤ N := by omega
+  have hN13 : N ≤ N ^ 3 := Nat.le_self_pow (by omega) N
+  have hp1 := (Nat.mul_le_mul (by omega : σCard + k + 1 ≤ 2 * N) (by omega : 2 * (σCard + k) ≤ 4 * N)).trans_eq
+    (by rw [Nat.pow_two, Nat.mul_assoc 2 N, Nat.mul_left_comm N 4 N, ← Nat.mul_assoc 2 4])
+    |>.trans (Nat.mul_le_mul_left 8 (Nat.pow_le_pow_right hN1 (show 2 ≤ 3 by omega)))
+  have hp2 : αCard * (k + 1) ^ 2 ≤ N ^ 3 :=
+    (Nat.mul_le_mul (by omega) (Nat.pow_le_pow_left (by omega) 2)).trans_eq (Nat.mul_comm N _)
+  change _ ≤ 12 * N ^ 3; omega
 /-- **JR '93 Thm 2.1 (`DFA → min-NFA` `PSPACE`-c):** quadratic Savitch check `↔ nsc D ≤ k`, plus `InPSpace` hardness. -/
 theorem jr93_dfa_min_nfa_pspace_complete :
     (∀ (α σ : Type) [Fintype α] [Fintype σ] [DecidableEq σ] (D : FinDFA α σ) (k : ℕ),
@@ -1971,9 +1981,10 @@ theorem jr93_dfa_min_nfa_pspace_complete :
       (jrKPad (p x.length + 2) (jrBits (Option Q) Γ) (2 ^ jrBits (Option Q) Γ)) (jrWinWTKey M')) - 1,
     fun x => ?_, fun x => ?_, fun x => ?_⟩
   · have h1pow : 1 ≤ (x.length + 1) ^ d := Nat.one_le_pow _ _ (by omega)
-    have hfac : p x.length + 2 ≤ (c + 2) * (x.length + 1) ^ d := (by nlinarith [hp x.length])
+    have hfac : p x.length + 2 ≤ (c + 2) * (x.length + 1) ^ d := by
+      have := hp x.length; rw [Nat.add_mul]; omega
     exact (hC₀ (p x.length) (h1 x)).trans ((Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hfac 2)).trans_eq
-      (by rw [mul_pow, ← pow_mul, Nat.mul_comm d 2]; ring))
+      (by rw [mul_pow, ← pow_mul, Nat.mul_comm d 2, Nat.mul_assoc]))
   · have ht := jrReduction_efs_dep_nsc_iff M' x (p x.length) (h1 x) (hx x) hne; dsimp only; exact ⟨by omega, by omega⟩
   · have hnot : L x ↔ ¬ M'.acceptsInSpace x (p x.length) :=
       (hdec.not_flipAccept_iff x).symm.trans (not_congr (withFreshStart_acceptsInSpace_iff M.flipAccept x (p
@@ -2055,7 +2066,7 @@ theorem unaryClauseMod_spec (n : ℕ) (c : Clause3 n) : 1 ≤ unaryClauseMod n c
   have hb3 := hs.2.2.1 c.l3.var.castSucc; unfold unaryClauseMod; dsimp only
   have hle_b : ∀ a b₁ b₂, a ≤ 16 * (n + 2) ^ 2 → b₁ ≤ 16 * (n + 2) ^ 2 → b₂ ≤ 16 * (n + 2) ^ 2 →
       a * b₁ * b₂ ≤ (16 * (n + 2) ^ 2) ^ 3 := fun _ _ _ ha hb hc =>
-    (Nat.mul_le_mul (Nat.mul_le_mul ha hb) hc).trans_eq (by ring)
+    (Nat.mul_le_mul (Nat.mul_le_mul ha hb) hc).trans_eq (by rw [← Nat.pow_two, ← Nat.pow_succ])
   refine ⟨by split_ifs <;> exact Nat.mul_pos (Nat.mul_pos (by omega) (by omega)) (by omega),
     by split_ifs <;> refine hle_b _ _ _ hb1 ?_ ?_ <;> first | exact hb2 | exact hb3 | omega,
     dvd_mul_of_dvd_left (dvd_mul_right _ _) _, ?_, ?_⟩
@@ -2095,12 +2106,13 @@ def unarySatGuardNFA (φ : Formula3SAT) : FinNFA Unit (Unit ⊕
 private theorem unarySatGuardNFA_evalFrom_pos (φ : Formula3SAT) : ∀ (k : ℕ), 1 ≤ k →
       (unarySatGuardNFA φ).evalFrom {.inl ()} (List.replicate k ()) =
         (Finset.univ.image fun i => .inr (.inl (i, unaryPFin φ.numVars k i))) ∪
-        (Finset.univ.image fun j => .inr (.inr (j, unaryCFin φ k j)))
-  | 0, hk => by omega
-  | 1, _ => by simp only [List.replicate_one, FinNFA.evalFrom, FinNFA.stepSet, Finset.singleton_biUnion]; rfl
-  | k + 2, _ => by
-      rw [List.replicate_succ', FinNFA.evalFrom_append, unarySatGuardNFA_evalFrom_pos φ (k + 1) (by omega),
-        FinNFA.evalFrom, FinNFA.evalFrom, FinNFA.stepSet, Finset.union_biUnion]
+        (Finset.univ.image fun j => .inr (.inr (j, unaryCFin φ k j))) := by
+  intro k hk; cases k with | zero => omega | succ m => induction m with
+  | zero => rw [show (0 : ℕ) + 1 = 1 from rfl, List.replicate_one, FinNFA.evalFrom, FinNFA.stepSet,
+      Finset.singleton_biUnion]; rfl
+  | succ m ih =>
+      rw [List.replicate_succ', FinNFA.evalFrom_append, ih (by omega), FinNFA.evalFrom, FinNFA.evalFrom, FinNFA.stepSet,
+        Finset.union_biUnion]
       ext q; simp only [Finset.mem_union, Finset.mem_biUnion, Finset.mem_image, Finset.mem_univ, true_and]; constructor
       · rintro (⟨_, ⟨i, rfl⟩, hq⟩ | ⟨_, ⟨j, rfl⟩, hq⟩) <;>
           simp only [unarySatGuardNFA, Finset.mem_singleton] at hq <;> subst hq
@@ -2238,7 +2250,7 @@ theorem nfaRunCountFrom_step_sum {α σ : Type} [Fintype σ] [DecidableEq σ]
     intro q; rw [Finset.mul_sum]
     have hswap : (∑ q' : σ, (if q' ∈ N.step q a then μ q else 0) * nfaRunCountFrom N q' v) =
         ∑ q' : σ, if q' ∈ N.step q a then μ q * nfaRunCountFrom N q' v else 0 :=
-      Finset.sum_congr rfl fun q' _ => by split_ifs <;> ring
+      Finset.sum_congr rfl fun q' _ => by split_ifs <;> simp
     rw [hswap, Finset.sum_ite_mem, Finset.univ_inter]
   simp_rw [h1, Finset.sum_mul]; exact Finset.sum_comm
 /-- Exact midpoint factorization of accepting-run counts across `u ++ v`. -/
@@ -2444,8 +2456,8 @@ theorem ufaCheckBool_iff {α σ : Type} [Fintype α] [Fintype σ] [DecidableEq �
         · obtain ⟨q, hqS, hq2⟩ := hex; obtain ⟨u, v, q₁, q₂, rfl, hne, hu1, hu2, hv1, hv2⟩ := ih (N.step q a) hq2
           have hsub : N.step q a ⊆ N.evalFrom S [a] := fun x hx =>
             by rw [FinNFA.evalFrom, FinNFA.stepSet]; exact Finset.mem_biUnion.mpr ⟨q, hqS, hx⟩
-          have hev_mono : ∀ {A B : Finset σ} (u : List α), A ⊆ B → N.evalFrom A u ⊆ N.evalFrom B u := by
-            intro A B u; induction u generalizing A B with | nil => exact id | cons _ _ ihu =>
+          have hev_mono : ∀ (u : List α) {A B : Finset σ}, A ⊆ B → N.evalFrom A u ⊆ N.evalFrom B u := fun u => by
+            induction u with | nil => exact id | cons _ _ ihu =>
               exact fun hAB => ihu (Finset.biUnion_subset_biUnion_of_subset_left _ hAB)
           exact ⟨a :: u, v, q₁, q₂, rfl, hne, hev_mono u hsub hu1, hev_mono u hsub hu2, hv1, hv2⟩
         · push Not at hex
@@ -2527,35 +2539,35 @@ def nfaTransMat {α σ : Type} [Fintype α] [DecidableEq σ] (N : FinNFA α σ) 
 /-- Word-sum of `nfaRunCountFrom N q` over `Fin ℓ → α` equals `∑ q', (nfaTransMat N ^ ℓ) q q' * [q' ∈ N.accept]`. -/
 theorem sum_nfaRunCountFrom_eq_matPow {α σ : Type} [Fintype α] [Fintype σ] [DecidableEq σ] (N : FinNFA α σ) :
     ∀ (ℓ : ℕ) (q : σ), (∑ w : Fin ℓ → α, (nfaRunCountFrom N q (List.ofFn w) : ℤ)) =
-        ∑ q' : σ, (nfaTransMat N ^ ℓ) q q' * (if q' ∈ N.accept then 1 else 0)
-  | 0, q => by
-      simp only [pow_zero, Matrix.one_apply, mul_ite, mul_one, mul_zero]
+        ∑ q' : σ, (nfaTransMat N ^ ℓ) q q' * (if q' ∈ N.accept then 1 else 0) := by
+  intro ℓ; induction ℓ with
+  | zero =>
+      intro q; simp only [pow_zero, Matrix.one_apply, mul_ite, mul_one, mul_zero]
       rw [Finset.sum_eq_single q (fun _ _ hne => by simp [hne.symm]) (fun h => absurd (Finset.mem_univ _) h)]
       simp [nfaRunCountFrom]
-  | ℓ + 1, q => by
-      let e : (Fin (ℓ + 1) → α) ≃ α × (Fin ℓ → α) :=
-        { toFun := fun w => (w 0, fun i => w i.succ)
-          invFun := fun p => Fin.cons p.1 p.2
+  | succ ℓ ih =>
+      intro q; let e : (Fin (ℓ + 1) → α) ≃ α × (Fin ℓ → α) :=
+        { toFun := fun w => (w 0, fun i => w i.succ), invFun := fun p => Fin.cons p.1 p.2
           left_inv := fun w => by ext i; exact Fin.cases rfl (fun _ => rfl) i
           right_inv := fun ⟨_, _⟩ => by ext <;> simp }
       rw [Fintype.sum_equiv e _ (fun p => (nfaRunCountFrom N q (p.1 :: List.ofFn p.2) : ℤ))
         (fun w => by simp [e, List.ofFn_succ]), Fintype.sum_prod_type]
       simp_rw [nfaRunCountFrom, Nat.cast_sum]
       have hmid : ∀ a : α, (∑ x : Fin ℓ → α, ∑ q' ∈ N.step q a, (nfaRunCountFrom N q' (List.ofFn x) : ℤ)) =
-          ∑ q' ∈ N.step q a, ∑ t : σ, (nfaTransMat N ^ ℓ) q' t * (if t ∈ N.accept then 1 else 0) := by
-        intro a; rw [Finset.sum_comm]; exact Finset.sum_congr rfl fun q' _ => sum_nfaRunCountFrom_eq_matPow N ℓ q'
+          ∑ q' ∈ N.step q a, ∑ t : σ, (nfaTransMat N ^ ℓ) q' t * (if t ∈ N.accept then 1 else 0) := fun a => by
+        rw [Finset.sum_comm]; exact Finset.sum_congr rfl fun q' _ => ih q'
       simp_rw [hmid]
       have hswap : (∑ a : α, ∑ q' ∈ N.step q a, ∑ t : σ, (nfaTransMat N ^ ℓ) q' t * (if t ∈ N.accept then 1 else 0)) =
           ∑ q' : σ, nfaTransMat N q q' * ∑ t : σ, (nfaTransMat N ^ ℓ) q' t * (if t ∈ N.accept then 1 else 0) := by
         have hstep : ∀ a : α, (∑ q' ∈ N.step q a, ∑ t : σ, (nfaTransMat N ^ ℓ) q' t * (if t ∈ N.accept then 1 else 0)) =
             ∑ q' : σ, (if q' ∈ N.step q a then (1 : ℤ) else 0) *
-              ∑ t : σ, (nfaTransMat N ^ ℓ) q' t * (if t ∈ N.accept then 1 else 0) := by
-          intro a; symm; simp only [ite_mul, one_mul, zero_mul]; rw [Finset.sum_ite_mem, Finset.univ_inter]
+              ∑ t : σ, (nfaTransMat N ^ ℓ) q' t * (if t ∈ N.accept then 1 else 0) := fun a => by
+          symm; simp only [ite_mul, one_mul, zero_mul]; rw [Finset.sum_ite_mem, Finset.univ_inter]
         simp_rw [hstep]; rw [Finset.sum_comm]; simp_rw [← Finset.sum_mul]
         refine Finset.sum_congr rfl fun q' _ => ?_; congr 1; simp only [nfaTransMat, Matrix.of_apply, Finset.sum_boole]
-      rw [hswap, pow_succ']; simp only [Matrix.mul_apply, Finset.sum_mul]
-      rw [Finset.sum_comm]; refine Finset.sum_congr rfl fun q' _ => ?_
-      rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun t _ => by ring
+      rw [hswap, pow_succ']; simp only [Matrix.mul_apply, Finset.sum_mul]; rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun q' _ => ?_; rw [Finset.mul_sum]
+      exact Finset.sum_congr rfl fun t _ => (mul_assoc _ _ _).symm
 /-- **RI '89 / SH '85 Poly-Time `UFA ≡ DFA` Decider:** checks `U ⊆ D` and exact word counts up to `|σ₁| + |σ₂|`. -/
 def ufaEquivDFACheck {α σ₁ σ₂ : Type} [Fintype α] [Fintype σ₁] [Fintype σ₂]
     [DecidableEq σ₁] [DecidableEq σ₂] (U : FinNFA α σ₁) (D : FinDFA α σ₂) : Bool :=
@@ -2603,20 +2615,14 @@ theorem ufaEquivDFACheck_iff {α σ₁ σ₂ : Type} [Fintype α] [Fintype σ₁
       have hdiff : ∀ ℓ : ℕ, (∑ x : σ₁ ⊕ σ₂, ∑ y : σ₁ ⊕ σ₂, uVec x * (M ^ ℓ) x y * vVec y) =
           (∑ s ∈ U.start, ∑ q : σ₁, (nfaTransMat U ^ ℓ) s q * (if q ∈ U.accept then 1 else 0)) -
           ∑ q : σ₂, (nfaTransMat D.toFinNFA ^ ℓ) D.start q * (if D.accept q then 1 else 0) := fun ℓ => by
-        rw [hpow_block ℓ]; simp only [Fintype.sum_sum_type, uVec, vVec, Matrix.fromBlocks_apply₁₁,
-          Matrix.fromBlocks_apply₁₂, Matrix.fromBlocks_apply₂₁, Matrix.fromBlocks_apply₂₂,
+        rw [hpow_block ℓ]; simp only [Fintype.sum_sum_type, uVec, vVec, Sum.elim_inl, Sum.elim_inr,
+          Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₁₂, Matrix.fromBlocks_apply₂₁, Matrix.fromBlocks_apply₂₂,
           Matrix.zero_apply, mul_zero, zero_mul, Finset.sum_const_zero, add_zero, zero_add]
-        have hL : (∑ x : σ₁, ∑ y : σ₁, (if x ∈ U.start then (1 : ℤ) else 0) * (nfaTransMat U ^ ℓ) x y *
-            (if y ∈ U.accept then 1 else 0)) = ∑ s ∈ U.start, ∑ q : σ₁, (nfaTransMat U ^ ℓ) s q *
-              (if q ∈ U.accept then 1 else 0) := by
-          rw [← Finset.sum_subset (Finset.subset_univ U.start) (fun x _ hx => by simp [hx])]
-          exact Finset.sum_congr rfl fun s hs => by simp [hs]
-        have hR : (∑ x : σ₂, ∑ y : σ₂, (if x = D.start then (-1 : ℤ) else 0) * (nfaTransMat D.toFinNFA ^ ℓ) x y *
-            (if D.accept y then 1 else 0)) = - ∑ q : σ₂, (nfaTransMat D.toFinNFA ^ ℓ) D.start q *
-              (if D.accept q then 1 else 0) := by
-          rw [Finset.sum_eq_single D.start (fun _ _ hx => by simp [hx]) (fun h => absurd (Finset.mem_univ _) h)]
-          simp only [↓reduceIte, neg_one_mul, ← Finset.sum_neg_distrib]; congr 1; ext q; ring
-        erw [hL, hR]; ring
+        rw [← Finset.sum_subset (Finset.subset_univ U.start) (fun x _ hx => by simp [hx]),
+          Finset.sum_eq_single D.start (fun _ _ hx => by simp [hx]) (fun h => absurd (Finset.mem_univ _) h)]
+        simp only [↓reduceIte, neg_one_mul, sub_eq_add_neg]; congr 1
+        · exact Finset.sum_congr rfl fun s hs => by simp only [hs, ite_true, one_mul]
+        · rw [← Finset.sum_neg_distrib]; exact Finset.sum_congr rfl fun q _ => neg_mul _ _
       let d := Fintype.card σ₁ + Fintype.card σ₂
       have hdeg : M.charpoly.natDegree = d := (Matrix.charpoly_natDegree_eq_dim M).trans (by simp [Fintype.card_sum, d])
       have hlead : M.charpoly.coeff d = 1 := by
@@ -2641,7 +2647,8 @@ theorem ufaEquivDFACheck_iff {α σ₁ σ₂ : Type} [Fintype α] [Fintype σ₁
             have h0 : (- M.charpoly.coeff i * ∑ x : σ₁ ⊕ σ₂, ∑ y : σ₁ ⊕ σ₂,
                 uVec x * (M ^ ((ℓ - d) + i)) x y * vVec y) = 0 := by rw [hprev, mul_zero]
             rw [← h0, Finset.mul_sum]; refine Finset.sum_congr rfl fun _ _ => ?_
-            rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun _ _ => by ring
+            rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun _ _ => by
+              simp only [neg_mul, mul_neg, mul_assoc, mul_left_comm]
       exact fun ℓ => sub_eq_zero.mp ((hdiff ℓ).symm.trans (hzero ℓ))
     ext w; have hcard_eq : (Finset.univ.filter fun u : Fin w.length → α => List.ofFn u ∈ U.accepts).card =
         (Finset.univ.filter fun u : Fin w.length → α => List.ofFn u ∈ D.accepts).card := by
@@ -2669,23 +2676,20 @@ theorem ri89_ufa_vs_dfa_exponential_separation (n : ℕ) :
   have hrun_from : ∀ (k : ℕ) (hk : 1 ≤ k ∧ k ≤ n + 1) (w : List Bool),
       nfaRunCountFrom (riSepUFA n) ⟨k, by omega⟩ w = if w.length = n + 1 - k then 1 else 0 := fun k hk w => by
     induction w generalizing k with
-    | nil => simp only [nfaRunCountFrom, riSepUFA, Finset.mem_singleton, Fin.ext_iff, List.length_nil]
-             split_ifs <;> first | rfl | omega
+    | nil => have hf : (⟨k, by omega⟩ : Fin (n + 2)) = ⟨n + 1, Nat.lt_succ_self _⟩ ↔ k = n + 1 := Fin.ext_iff
+             simp [nfaRunCountFrom, riSepUFA, hf]; split_ifs <;> omega
     | cons b w ih =>
         by_cases hkn : k ≤ n
-        · simp only [nfaRunCountFrom, show (riSepUFA n).step ⟨k, by omega⟩ b = {⟨k + 1, by omega⟩} by
-            simp [riSepUFA, show k ≠ 0 by omega, hkn], Finset.sum_singleton, ih (k + 1) ⟨by omega, by omega⟩,
-            List.length_cons]; split_ifs <;> first | rfl | omega
-        · simp only [nfaRunCountFrom, show (riSepUFA n).step ⟨k, by omega⟩ b = ∅ by
-            simp [riSepUFA, show k ≠ 0 by omega, hkn], Finset.sum_empty, List.length_cons]
-          split_ifs <;> first | rfl | omega
+        · simp [nfaRunCountFrom, show (riSepUFA n).step ⟨k, by omega⟩ b = {⟨k + 1, by omega⟩} by
+            simp [riSepUFA, show k ≠ 0 by omega, hkn], ih (k + 1) ⟨by omega, by omega⟩]; split_ifs <;> omega
+        · simp [nfaRunCountFrom, show (riSepUFA n).step ⟨k, by omega⟩ b = ∅ by
+            simp [riSepUFA, show k ≠ 0 by omega, hkn]]; omega
   let P (w : List Bool) : Bool := if h : n + 1 ≤ w.length then w[w.length - 1 - n] else false
   have hP_lt : ∀ w : List Bool, ¬ n + 1 ≤ w.length → P w = false := fun w hw => by
     dsimp [P]; rw [dite_eq_right_iff]; exact fun h => absurd h hw
   have hP_cons_ge : ∀ b (w : List Bool), n + 1 ≤ w.length → P (b :: w) = P w := fun b w hw => by
-    dsimp [P]; rw [dite_eq_left_of_eq_true (eq_true (by simp; omega)), dite_eq_left_of_eq_true (eq_true hw)]
-    exact (fun k hk heq => by subst heq; rfl :
-      ∀ k hk, k = (w.length - 1 - n) + 1 → (b :: w)[k]'hk = w[w.length - 1 - n]'(by omega)) _ _ (by omega)
+    simp only [P, List.length_cons, Nat.le_succ_of_le hw, hw, ↓reduceDIte,
+      show w.length + 1 - 1 - n = (w.length - 1 - n) + 1 by omega, List.getElem_cons_succ]
   have hP_cons_eq : ∀ b (w : List Bool), w.length = n → P (b :: w) = b := fun b w hwn => by simp [P, hwn]
   have hrun0 : ∀ w : List Bool,
       nfaRunCountFrom (riSepUFA n) ⟨0, Nat.zero_lt_succ _⟩ w = if P w then 1 else 0 := fun w => by
@@ -2697,7 +2701,7 @@ theorem ri89_ufa_vs_dfa_exponential_separation (n : ℕ) :
         by_cases hw : n + 1 ≤ w.length; · rw [hP_cons_ge false w hw]
         · by_cases hwn : w.length = n <;>
             [rw [hP_cons_eq false w hwn, hP_lt w hw]; rw [hP_lt (false :: w) (by simp; omega), hP_lt w hw]]
-      · have hne01 : (⟨0, Nat.zero_lt_succ (n + 1)⟩ : Fin (n + 2)) ≠ ⟨1, by omega⟩ := fun h => by cases Fin.ext_iff.mp h
+      · have hne01 : (⟨0, Nat.zero_lt_succ (n + 1)⟩ : Fin (n + 2)) ≠ ⟨1, by omega⟩ := by simp
         simp only [↓reduceIte, Finset.sum_pair hne01, ih, hrun_from 1 ⟨le_refl _, by omega⟩ w, Nat.add_sub_cancel]
         by_cases hwn : w.length = n; · rw [hP_cons_eq true w hwn, hP_lt w (by omega)]; simp [hwn]
         · by_cases hw : n + 1 ≤ w.length <;>
@@ -2719,10 +2723,10 @@ theorem ri89_ufa_vs_dfa_exponential_separation (n : ℕ) :
       conv_lhs => rw [← List.take_append_drop (w.length - 1 - n) w, hdrop]
       simp [List.append_assoc]
     · rintro ⟨u, v, hv, rfl⟩; have hPt : P (u ++ true :: v) = true := by
-        dsimp [P]; rw [dite_eq_left_of_eq_true (eq_true (by simp [hv]))]
-        exact (fun k hk heq => by subst heq; simp : ∀ k (hk : k < (u ++ true :: v).length),
-          k = u.length → (u ++ true :: v)[k]'hk = true) _ _ (by simp [List.length_append, List.length_cons, hv])
-      rw [(by simpa [List.append_assoc] using hPt : P (u ++ [true] ++ v) = true)]; simp
+        simp only [P, List.length_append, List.length_cons, hv, show n + 1 ≤ u.length + (n + 1) by omega, ↓reduceDIte,
+          show u.length + (n + 1) - 1 - n = u.length by omega, List.getElem_append_right (le_refl _), Nat.sub_self,
+          List.getElem_cons_zero]
+      simp [hPt]
   refine ⟨by simpa [Fintype.card_fin] using usc_le_of_finNFA (riSepUFA n) hacc hu,
     le_dsc_of_exists_and_forall ⟨_, inferInstance, inferInstance, reachDet (riSepUFA n), by rw [reachDet_accepts, hacc]⟩
       fun σ _ _ D hD => ?_⟩
@@ -2747,7 +2751,12 @@ theorem ri89_ufa_vs_dfa_exponential_separation (n : ℕ) :
     have hsame : List.ofFn g₁ ++ suf ∈ riSepLang n ↔ List.ofFn g₂ ++ suf ∈ riSepLang n := by
       rw [← hD, finDFA_mem_accepts_iff, finDFA_mem_accepts_iff, finDFA_eval_append, finDFA_eval_append]
       change D.accept (D.evalFrom (f g₁) suf) = true ↔ D.accept (D.evalFrom (f g₂) suf) = true; rw [heq]
-    rw [h_iff g₁, h_iff g₂] at hsame; cases hg1 : g₁ i <;> cases hg2 : g₂ i <;> simp_all
+    rw [h_iff g₁, h_iff g₂] at hsame
+    cases hg1 : g₁ i <;> cases hg2 : g₂ i <;> simp only [hg1, hg2, Bool.false_eq_true] at hsame
+    · exact absurd (hg1.trans hg2.symm) hi
+    · exact absurd hsame.symm (by decide)
+    · exact absurd hsame (by decide)
+    · exact absurd (hg1.trans hg2.symm) hi
   simpa [Fintype.card_fun, Fintype.card_bool, Fintype.card_fin] using Fintype.card_le_of_injective f hinj
 /-- Relabeling preserves `nfaRunCount` and unambiguity (`IsUnambiguousNFA`). -/
 theorem relabelFinNFA_isUnambiguous {α τ : Type} [DecidableEq τ] {m k : ℕ} (N : FinNFA α τ)
@@ -2822,6 +2831,10 @@ def threeSATToVC (φ : Formula3SAT) : FinGraph (ThreeSATVCVert φ) where
   symm u v := by
     rcases u with ⟨v₁, b₁⟩ | ⟨j₁, t₁⟩ | _ <;> rcases v with ⟨v₂, b₂⟩ | ⟨j₂, t₂⟩ | _ <;> simp [threeSATVCAdj, eq_comm]
   loopless u := by rcases u with ⟨v, b⟩ | ⟨j, t⟩ | _ <;> simp [threeSATVCAdj]
+private theorem fin_sum_const_eq {ι : Type} [Fintype ι] (f : ι → ℕ) (lb : ℕ)
+    (hlb : ∀ x, lb ≤ f x) (hle : (∑ x : ι, f x) ≤ Fintype.card ι * lb) (x : ι) : f x = lb :=
+  ((Finset.sum_eq_sum_iff_of_le fun y (_ : y ∈ Finset.univ) => hlb y).mp (le_antisymm
+    (Finset.sum_le_sum fun y _ => hlb y) (by simpa [Finset.sum_const] using hle)) x (Finset.mem_univ x)).symm
 /-- Correctness of `threeSATToVC`: `Satisfiable3SAT φ ↔ HasVertexCover (threeSATToVC φ) (n + 2 * m)`. -/
 theorem threeSATToVC_iff (φ : Formula3SAT) :
     Satisfiable3SAT φ ↔ HasVertexCover (threeSATToVC φ) (φ.numVars + 2 * φ.clauses.length) := by
@@ -2848,17 +2861,22 @@ theorem threeSATToVC_iff (φ : Formula3SAT) :
     rcases u with ⟨v₁, b₁⟩ | ⟨j₁, t₁⟩ | ⟨⟩ <;> rcases v with ⟨v₂, b₂⟩ | ⟨j₂, t₂⟩ | ⟨⟩ <;>
       simp only [threeSATToVC, threeSATVCAdj, decide_eq_true_eq] at huv <;>
         first | exact absurd huv Bool.false_ne_true | skip
-    · rcases huv with ⟨rfl, _⟩; cases hb : b₁ <;> cases hb2 : b₂ <;> cases ha : a v₁ <;> simp_all [SV]
+    · rcases huv with ⟨rfl, hne⟩; by_cases hb : a v₁ = b₁
+      · exact Or.inl (Finset.mem_union_left _ (Finset.mem_image.mpr ⟨v₁, Finset.mem_univ _, by rw [hb]⟩))
+      · have hb2 : a v₁ = b₂ := by revert hb hne; cases a v₁ <;> cases b₁ <;> cases b₂ <;> decide
+        exact Or.inr (Finset.mem_union_left _ (Finset.mem_image.mpr ⟨v₁, Finset.mem_univ _, by rw [hb2]⟩))
     · exact h_vc v₁ b₁ j₂ t₂ huv.1 huv.2
     · exact (h_vc v₂ b₂ j₁ t₁ huv.1 huv.2).symm
     · rcases huv with ⟨rfl, hne⟩; by_cases ht1 : t₁ = winIdx j₁ <;> [right; left] <;>
-        exact Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨j₁, Finset.mem_univ _,
-          Finset.mem_image.mpr ⟨_, Finset.mem_erase.mpr ⟨by first | exact ht1 | exact fun h => hne (ht1.trans h.symm),
-            Finset.mem_univ _⟩, rfl⟩⟩)
+        exact Finset.mem_union_right _ (Finset.mem_biUnion.mpr ⟨j₁, Finset.mem_univ _, Finset.mem_image.mpr
+          ⟨_, Finset.mem_erase.mpr ⟨by first | exact ht1 | exact fun h => hne (ht1.trans h.symm), Finset.mem_univ _⟩,
+            rfl⟩⟩)
   · rintro ⟨S, hcard, hcov⟩
     let pair (v : Fin φ.numVars) : Finset (ThreeSATVCVert φ) := {Sum.inl (v, false), Sum.inl (v, true)}
     let tri (j : Fin φ.clauses.length) : Finset (ThreeSATVCVert φ) :=
       {Sum.inr (.inl (j, 0)), Sum.inr (.inl (j, 1)), Sum.inr (.inl (j, 2))}
+    have htri_mem : ∀ j (t : Fin 3), Sum.inr (.inl (j, t)) ∈ tri j := fun j => fun
+      | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ => by simp [tri]
     have hp1 : ∀ v, 1 ≤ (S ∩ pair v).card := fun v => Finset.one_le_card.mpr <| by
       rcases hcov (.inl (v, false)) (.inl (v, true)) (by simp [threeSATToVC, threeSATVCAdj]) with h | h <;>
         exact ⟨_, Finset.mem_inter.mpr ⟨h, by simp [pair]⟩⟩
@@ -2866,55 +2884,48 @@ theorem threeSATToVC_iff (φ : Formula3SAT) :
       by_contra hlt; push Not at hlt
       have hall : ∀ t₁ t₂ : Fin 3, t₁ ≠ t₂ → Sum.inr (.inl (j, t₁)) ∈ S ∨ Sum.inr (.inl (j, t₂)) ∈ S :=
         fun t₁ t₂ hne => hcov _ _ (by simp [threeSATToVC, threeSATVCAdj, hne])
-      have hge2 : ∀ t₁ t₂ : Fin 3, t₁ ≠ t₂ →
-          Sum.inr (.inl (j, t₁)) ∈ S → Sum.inr (.inl (j, t₂)) ∈ S → False := fun t₁ t₂ hne h1 h2 => by
-        have := Finset.card_le_card (show ({Sum.inr (.inl (j, t₁)), Sum.inr (.inl (j, t₂))} : Finset _) ⊆ S ∩ tri j by
-          intro z hz; rcases Finset.mem_insert.mp hz with rfl | hz <;>
-            [exact Finset.mem_inter.mpr ⟨h1, by fin_cases t₁ <;> simp [tri]⟩;
-             (rw [Finset.mem_singleton.mp hz]; exact Finset.mem_inter.mpr ⟨h2, by fin_cases t₂ <;> simp [tri]⟩)])
-        rw [Finset.card_pair (by simp [hne])] at this; omega
+      have hge2 : ∀ t₁ t₂ : Fin 3, t₁ ≠ t₂ → Sum.inr (.inl (j, t₁)) ∈ S → Sum.inr (.inl (j, t₂)) ∈ S → False :=
+        fun t₁ t₂ hne h1 h2 => by
+          have := Finset.card_le_card (show ({Sum.inr (.inl (j, t₁)), Sum.inr (.inl (j, t₂))} : Finset _) ⊆ S ∩ tri j
+            from fun z hz => by rcases Finset.mem_insert.mp hz with rfl | hz <;>
+              [exact Finset.mem_inter.mpr ⟨h1, htri_mem j t₁⟩;
+               exact (Finset.mem_singleton.mp hz) ▸ Finset.mem_inter.mpr ⟨h2, htri_mem j t₂⟩])
+          rw [Finset.card_pair (by simp [hne])] at this; omega
       rcases hall 0 1 (by decide) with h0 | h1 <;>
-        [rcases hall 1 2 (by decide) with h1 | h2; rcases hall 0 2 (by decide) with h0 | h2] <;> first
-        | exact hge2 0 1 (by decide) h0 h1 | exact hge2 0 2 (by decide) h0 h2 | exact hge2 1 2 (by decide) h1 h2
+        [rcases hall 1 2 (by decide) with h1 | h2; rcases hall 0 2 (by decide) with h0 | h2] <;>
+        first | exact hge2 0 1 (by decide) h0 h1 | exact hge2 0 2 (by decide) h0 h2 | exact hge2 1 2 (by decide) h1 h2
     let U1 := Finset.univ.biUnion fun v => S ∩ pair v; let U2 := Finset.univ.biUnion fun j => S ∩ tri j
     have hU1 : U1.card = ∑ v : Fin φ.numVars, (S ∩ pair v).card := Finset.card_biUnion fun _ _ _ _ hne =>
-      Finset.disjoint_left.mpr fun _ h1 _ => by
-        rcases Finset.mem_insert.mp (Finset.mem_inter.mp h1).2 with rfl | _ <;> simp_all [pair]
+      Finset.disjoint_left.mpr fun _ h1 h2 => by
+        have a1 := (Finset.mem_inter.mp h1).2; have a2 := (Finset.mem_inter.mp h2).2
+        simp only [pair, Finset.mem_insert, Finset.mem_singleton] at a1 a2
+        rcases a1 with rfl | rfl <;> rcases a2 with h | h <;> cases h <;> exact hne rfl
     have hU2 : U2.card = ∑ j : Fin φ.clauses.length, (S ∩ tri j).card := Finset.card_biUnion fun _ _ _ _ hne =>
       Finset.disjoint_left.mpr fun _ h1 h2 => by
         have a1 := (Finset.mem_inter.mp h1).2; have a2 := (Finset.mem_inter.mp h2).2
-        simp only [tri, Finset.mem_insert, Finset.mem_singleton] at a1 a2; rcases a1 with rfl | rfl | rfl <;> simp_all
+        simp only [tri, Finset.mem_insert, Finset.mem_singleton] at a1 a2
+        rcases a1 with rfl | rfl | rfl <;> rcases a2 with h | h | h <;> cases h <;> exact hne rfl
     have hdisj : Disjoint U1 U2 := Finset.disjoint_left.mpr fun _ hx1 hx2 => by
       obtain ⟨_, _, hv⟩ := Finset.mem_biUnion.mp hx1; obtain ⟨_, _, hj⟩ := Finset.mem_biUnion.mp hx2
       have a1 := (Finset.mem_inter.mp hv).2; have a2 := (Finset.mem_inter.mp hj).2
-      simp only [pair, tri, Finset.mem_insert, Finset.mem_singleton] at a1 a2; rcases a1 with rfl | rfl <;> simp_all
+      simp only [pair, tri, Finset.mem_insert, Finset.mem_singleton] at a1 a2
+      rcases a1 with rfl | rfl <;> rcases a2 with h | h | h <;> cases h
     have hsum_le : U1.card + U2.card ≤ φ.numVars + 2 * φ.clauses.length :=
       (Finset.card_union_of_disjoint hdisj).symm.trans_le ((Finset.card_le_card (Finset.union_subset
         (Finset.biUnion_subset.mpr fun _ _ => Finset.inter_subset_left)
         (Finset.biUnion_subset.mpr fun _ _ => Finset.inter_subset_left))).trans hcard)
-    have hp_ge : φ.numVars ≤ U1.card := by
-      have h := Finset.sum_le_sum fun v (_ : v ∈ Finset.univ) => hp1 v; simp at h; omega
+    have hp_ge : φ.numVars ≤ U1.card := by simpa [hU1] using Finset.sum_le_sum fun v (_ : v ∈ Finset.univ) => hp1 v
     have ht_ge : 2 * φ.clauses.length ≤ U2.card := by
       have h := Finset.sum_le_sum fun j (_ : j ∈ Finset.univ) => ht2 j; simp [Nat.mul_comm] at h; omega
-    have hsum_const : ∀ {ι : Type} [Fintype ι] [DecidableEq ι] (f : ι → ℕ) (lb : ℕ), (∀ x, lb ≤ f x) →
-        (∑ x : ι, f x) ≤ Fintype.card ι * lb → ∀ x, f x = lb := @fun ι _ _ f lb hlb hle x => by
-      by_contra hne; have hgt : lb + 1 ≤ f x := by have := hlb x; omega
-      have hs := Nat.add_le_add (Finset.sum_le_sum (s := Finset.univ.erase x) fun y _ => hlb y) hgt
-      rw [Finset.sum_const, Finset.card_erase_of_mem (Finset.mem_univ x), Finset.card_univ, smul_eq_mul] at hs
-      have hsum := (Finset.add_sum_erase Finset.univ f (Finset.mem_univ x)).symm.trans (add_comm _ _)
-      have : 0 < Fintype.card ι := Fintype.card_pos_iff.mpr ⟨x⟩
-      have : (Fintype.card ι - 1) * lb + lb = Fintype.card ι * lb := by
-        cases hc : Fintype.card ι <;> simp_all [Nat.succ_mul]
-      omega
-    have hp_eq : ∀ v, (S ∩ pair v).card = 1 := hsum_const _ 1 hp1 (by rw [← hU1]; simp; omega)
-    have ht_eq : ∀ j, (S ∩ tri j).card = 2 := hsum_const _ 2 ht2 (by rw [← hU2]; simp [Nat.mul_comm]; omega)
+    have hp_eq : ∀ v, (S ∩ pair v).card = 1 := fin_sum_const_eq _ 1 hp1 (by rw [← hU1]; simp; omega)
+    have ht_eq : ∀ j, (S ∩ tri j).card = 2 := fin_sum_const_eq _ 2 ht2 (by rw [← hU2]; simp [Nat.mul_comm]; omega)
     refine ⟨fun v => decide (Sum.inl (v, true) ∈ S), fun c hc => ?_⟩; obtain ⟨j, hj, rfl⟩ := List.mem_iff_getElem.mp hc
     let j' : Fin φ.clauses.length := ⟨j, hj⟩; have hex_out : ∃ t : Fin 3, Sum.inr (.inl (j', t)) ∉ S := by
       by_contra hall; push Not at hall; have hsub3 : tri j' ⊆ S ∩ tri j' := fun x hx => Finset.mem_inter.mpr
         ⟨by simp only [tri, Finset.mem_insert, Finset.mem_singleton] at hx
             rcases hx with rfl | rfl | rfl <;> exact hall _, hx⟩
-      have hcard3 : (tri j').card = 3 := by simp [tri, Finset.card_insert_of_notMem]
-      have := (ht_eq j') ▸ (hcard3 ▸ Finset.card_le_card hsub3); omega
+      have := (ht_eq j') ▸ ((by simp [tri, Finset.card_insert_of_notMem] : (tri j').card = 3) ▸
+        Finset.card_le_card hsub3); omega
     obtain ⟨t, ht⟩ := hex_out; let l := threeSATClauseLit φ j' t
     have hl_in : Sum.inl (l.var, l.pos) ∈ S := (hcov _ _ (by simp [threeSATToVC, threeSATVCAdj, l])).resolve_right ht
     have hsat_l : evalLit3 (fun v => decide (Sum.inl (v, true) ∈ S)) l = true := by
@@ -2923,11 +2934,13 @@ theorem threeSATToVC_iff (φ : Formula3SAT) :
       | false => rw [decide_eq_false_iff_not]; intro htrue
                  have hsub2 : pair l.var ⊆ S ∩ pair l.var := fun x hx => Finset.mem_inter.mpr
                    ⟨by rcases Finset.mem_insert.mp hx with rfl | h <;> [simpa [hpos] using hl_in;
-                     (rw [Finset.mem_singleton.mp h]; exact htrue)], hx⟩
+                     exact (Finset.mem_singleton.mp h) ▸ htrue], hx⟩
                  have := (hp_eq l.var) ▸ ((Finset.card_pair (by simp) : (pair l.var).card = 2) ▸
                    Finset.card_le_card hsub2); omega
-    rw [evalClause3_eq_true_iff]
-    fin_cases t <;> [exact Or.inl hsat_l; exact Or.inr (Or.inl hsat_l); exact Or.inr (Or.inr hsat_l)]
+    rw [evalClause3_eq_true_iff]; match ht_val : t with
+    | ⟨0, _⟩ => exact Or.inl (by simpa [l, threeSATClauseLit, ht_val] using hsat_l)
+    | ⟨1, _⟩ => exact Or.inr (Or.inl (by simpa [l, threeSATClauseLit, ht_val] using hsat_l))
+    | ⟨2, _⟩ => exact Or.inr (Or.inr (by simpa [l, threeSATClauseLit, ht_val] using hsat_l))
 /-- Disjoint biclique partition (`bp_disjoint(M) ≤ K`): `K` all-`1` rectangles partitioning all `1`-entries of `M`. -/
 def HasDisjointBicliquePart {R C : Type} (M : R → C → Bool) (K : ℕ) : Prop :=
   ∃ (A : Fin K → Finset R) (B : Fin K → Finset C), (∀ i r c, r ∈ A i → c ∈ B i → M r c = true) ∧
@@ -2981,6 +2994,48 @@ private def vcEdgeCols (j c : Fin 4) : Bool :=
 private theorem vcEdge_exists_unique : ∀ (inS1 : Bool) (r : Fin 5) (c : Fin 4), vcEdgeMat54 r c = true →
       ∃ jw : Fin 4, (vcEdgeRows inS1 jw r = true ∧ vcEdgeCols jw c = true) ∧
         ∀ j' : Fin 4, vcEdgeRows inS1 j' r = true → vcEdgeCols j' c = true → j' = jw := by decide
+private theorem vcEdgeRows_spec : ∀ (inS1 : Bool) (j : Fin 4), vcEdgeRows inS1 j j.castSucc = true ∧
+    (∀ rk : Fin 5, rk.1 < 4 → vcEdgeRows inS1 j rk = true → j.1 = rk.1) ∧
+    (∀ rk : Fin 5, vcEdgeRows inS1 j rk = true → (inS1 = true ∧ j = 2 → rk = 2) ∧
+      (inS1 = true ∧ j = 3 → rk = 3) ∧ (inS1 = false ∧ j = 0 → rk = 0) ∧ (inS1 = false ∧ j = 1 → rk = 1) ∧
+      ∀ c : Fin 4, vcEdgeCols j c = true → vcEdgeMat54 rk c = true) := by decide
+private theorem vcBipMat_eq_vcEdgeMat54 {V : Type} [Fintype V] [DecidableEq V] (G : FinGraph V)
+    (ei : Fin (graphEdges G).length) (rk : Fin 5) (cj : Fin 4) :
+    vcBipMat G (.inr (ei, rk)) (.inr (ei, cj)) = vcEdgeMat54 rk cj := by
+  simp only [vcBipMat, ne_eq, not_true_eq_false, ↓reduceIte]; revert rk cj; decide
+private theorem vcBipMat_inr_inl_eq {V : Type} [Fintype V] [DecidableEq V] (G : FinGraph V)
+    (ei : Fin (graphEdges G).length) (rk : Fin 5) (v : V) (b : Bool) :
+    vcBipMat G (.inr (ei, rk)) (.inl (v, b)) = true ↔
+      (rk = 0 ∧ v = (graphEdges G)[ei].1 ∧ b = false) ∨ (rk = 1 ∧ v = (graphEdges G)[ei].1 ∧ b = true) ∨
+      (rk = 2 ∧ v = (graphEdges G)[ei].2 ∧ b = false) ∨ (rk = 3 ∧ v = (graphEdges G)[ei].2 ∧ b = true) := by
+  match rk with | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ | ⟨4, _⟩ => simp [vcBipMat, Fin.ext_iff]
+private def vcEdgeRectA {V : Type} [DecidableEq V] (E : ℕ) (inS1 : Bool) (ei : Fin E) (j : Fin 4) :
+    Finset (V ⊕ (Fin E × Fin 5)) :=
+  (Finset.univ.filter fun rk : Fin 5 => vcEdgeRows inS1 j rk).image fun rk => .inr (ei, rk)
+private def vcEdgeRectB {V : Type} [DecidableEq V] (E : ℕ) (inS1 inS2 : Bool) (u v : V) (ei : Fin E) (j : Fin 4) :
+    Finset ((V × Bool) ⊕ (Fin E × Fin 4)) :=
+  (if !inS1 && j == 0 then {.inl (u, false)} else if !inS1 && j == 1 then {.inl (u, true)}
+    else if inS1 && !inS2 && j == 2 then {.inl (v, false)} else if inS1 && !inS2 && j == 3 then {.inl (v, true)}
+    else ∅) ∪ ((Finset.univ.filter fun c : Fin 4 => vcEdgeCols j c).image fun c => .inr (ei, c))
+private theorem mem_vcEdgeRectA_iff {V : Type} [DecidableEq V] (E : ℕ) (inS1 : Bool) (ei : Fin E) (j : Fin 4)
+    (r : V ⊕ (Fin E × Fin 5)) :
+    r ∈ vcEdgeRectA E inS1 ei j ↔ ∃ rk : Fin 5, r = .inr (ei, rk) ∧ vcEdgeRows inS1 j rk = true := by
+  simp only [vcEdgeRectA, Finset.mem_image, Finset.mem_filter, Finset.mem_univ, true_and]
+  exact ⟨fun ⟨rk, hrk, h⟩ => ⟨rk, h.symm, hrk⟩, fun ⟨rk, h, hrk⟩ => ⟨rk, hrk, h.symm⟩⟩
+private theorem mem_vcEdgeRectB_inr_iff {V : Type} [DecidableEq V] (E : ℕ) (inS1 inS2 : Bool) (u v : V)
+    (ei ei' : Fin E) (j c : Fin 4) :
+    (.inr (ei', c) : (V × Bool) ⊕ (Fin E × Fin 4)) ∈ vcEdgeRectB E inS1 inS2 u v ei j ↔
+      ei' = ei ∧ vcEdgeCols j c = true := by
+  simp only [vcEdgeRectB, Finset.mem_union, Finset.mem_image, Finset.mem_filter, Finset.mem_univ, true_and]
+  split_ifs <;> simp only [Finset.mem_singleton, Finset.notMem_empty, reduceCtorEq, false_or, Sum.inr.injEq,
+    Prod.mk.injEq] <;> exact ⟨fun ⟨c', hc', h1, h2⟩ => ⟨h1.symm, h2 ▸ hc'⟩, fun ⟨h1, hc⟩ => ⟨c, hc, h1.symm, rfl⟩⟩
+private theorem mem_vcEdgeRectB_inl_iff {V : Type} [DecidableEq V] (E : ℕ) (inS1 inS2 : Bool) (u v w : V) (b : Bool)
+    (ei : Fin E) (j : Fin 4) :
+    (.inl (w, b) : (V × Bool) ⊕ (Fin E × Fin 4)) ∈ vcEdgeRectB E inS1 inS2 u v ei j ↔
+      (inS1 = false ∧ j = 0 ∧ w = u ∧ b = false) ∨ (inS1 = false ∧ j = 1 ∧ w = u ∧ b = true) ∨
+      (inS1 = true ∧ inS2 = false ∧ j = 2 ∧ w = v ∧ b = false) ∨
+      (inS1 = true ∧ inS2 = false ∧ j = 3 ∧ w = v ∧ b = true) := by
+  cases inS1 <;> cases inS2 <;> match j with | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ => simp [vcEdgeRectB]
 /-- Exact equivalence between `Vertex Cover` on `G` and `Disjoint Biclique Partition` on `vcBipMat G`. -/
 theorem vc_iff_hasDisjointBicliquePart {V : Type} [Fintype V] [DecidableEq V] (G : FinGraph V) (k : ℕ) :
     HasVertexCover G k ↔ HasDisjointBicliquePart (vcBipMat G) (Fintype.card V + 4 * (graphEdges G).length + k) := by
@@ -3002,22 +3057,12 @@ theorem vc_iff_hasDisjointBicliquePart {V : Type} [Fintype V] [DecidableEq V] (G
       | .inl (.inl iv) => if eV iv ∈ S then Finset.univ.filter fun r => vcBipMat G r (.inl (eV iv, false)) = true
           else {.inl (eV iv)}
       | .inr is => Finset.univ.filter fun r => vcBipMat G r (.inl ((eS.symm is).1, true)) = true
-      | .inl (.inr (ei, j)) => if (graphEdges G)[ei].1 ∈ S then match j with
-          | 0 => {.inr (ei, 0), .inr (ei, 4)} | 1 => {.inr (ei, 1), .inr (ei, 4)}
-          | 2 => {.inr (ei, 2)} | 3 => {.inr (ei, 3)}
-        else match j with
-          | 0 => {.inr (ei, 0)} | 1 => {.inr (ei, 1)}
-          | 2 => {.inr (ei, 2), .inr (ei, 4)} | 3 => {.inr (ei, 3), .inr (ei, 4)}
+      | .inl (.inr (ei, j)) => vcEdgeRectA E (decide ((graphEdges G)[ei].1 ∈ S)) ei j
     let rectB : (Fin N ⊕ (Fin E × Fin 4)) ⊕ Fin S.card → Finset C
       | .inl (.inl iv) => if eV iv ∈ S then {.inl (eV iv, false)} else {.inl (eV iv, false), .inl (eV iv, true)}
       | .inr is => {.inl ((eS.symm is).1, true)}
-      | .inl (.inr (ei, j)) => let ed := (graphEdges G)[ei]; if ed.1 ∈ S then match j with
-          | 0 => {.inr (ei, 0), .inr (ei, 1)} | 1 => {.inr (ei, 2), .inr (ei, 3)}
-          | 2 => if ed.2 ∈ S then {.inr (ei, 0), .inr (ei, 2)} else {.inl (ed.2, false), .inr (ei, 0), .inr (ei, 2)}
-          | 3 => if ed.2 ∈ S then {.inr (ei, 1), .inr (ei, 3)} else {.inl (ed.2, true), .inr (ei, 1), .inr (ei, 3)}
-        else match j with
-          | 0 => {.inl (ed.1, false), .inr (ei, 0), .inr (ei, 1)} | 1 => {.inl (ed.1, true), .inr (ei, 2), .inr (ei, 3)}
-          | 2 => {.inr (ei, 0), .inr (ei, 2)} | 3 => {.inr (ei, 1), .inr (ei, 3)}
+      | .inl (.inr (ei, j)) => vcEdgeRectB E (decide ((graphEdges G)[ei].1 ∈ S)) (decide ((graphEdges G)[ei].2 ∈ S))
+          (graphEdges G)[ei].1 (graphEdges G)[ei].2 ei j
     let emb : Fin (N + 4 * E + S.card) → Fin (N + 4 * E + k) := fun x => ⟨x.1, by omega⟩
     let A (m : Fin (N + 4 * E + k)) : Finset R :=
       if hm : m.1 < N + 4 * E + S.card then rectA (idxEquiv.symm ⟨m.1, hm⟩) else ∅
@@ -3028,64 +3073,50 @@ theorem vc_iff_hasDisjointBicliquePart {V : Type} [Fintype V] [DecidableEq V] (G
       · dsimp only [A, B] at hr hc; simp only [hm, ↓reduceDIte] at hr hc
         generalize idxEquiv.symm ⟨m.1, hm⟩ = t at hr hc; rcases t with (iv | ⟨ei, j⟩) | is
         · dsimp only [rectA, rectB] at hr hc; split_ifs at hr hc <;>
-            [ (simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton] at hr hc; subst hc;
-               exact hr) ;
-              (simp only [Finset.mem_singleton, Finset.mem_insert] at hr hc; subst hr
-               rcases hc with rfl | rfl <;> simp [vcBipMat]) ]
-        · dsimp only [rectA, rectB] at hr hc; split_ifs at hr hc <;> fin_cases j <;> simp only [Finset.mem_insert,
-            Finset.mem_singleton] at hr hc <;> rcases hr with rfl | rfl <;> rcases hc with rfl | rfl | rfl <;>
-            simp [vcBipMat]
+            [(simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton] at hr hc; subst hc;
+              exact hr);
+             (simp only [Finset.mem_singleton, Finset.mem_insert] at hr hc; subst hr
+              rcases hc with rfl | rfl <;> simp [vcBipMat])]
+        · dsimp only [rectA, rectB] at hr hc; rw [mem_vcEdgeRectA_iff] at hr; obtain ⟨rk, rfl, hrk⟩ := hr
+          rcases c with ⟨v, b⟩ | ⟨ei', cj⟩
+          · rw [mem_vcEdgeRectB_inl_iff] at hc
+            rcases hc with ⟨h1, rfl, rfl, rfl⟩ | ⟨h1, rfl, rfl, rfl⟩ | ⟨h1, _, rfl, rfl, rfl⟩ | ⟨h1, _, rfl, rfl, rfl⟩
+            · have := ((vcEdgeRows_spec _ 0).2.2 rk hrk).2.2.1 ⟨h1, rfl⟩; subst this; simp [vcBipMat]
+            · have := ((vcEdgeRows_spec _ 1).2.2 rk hrk).2.2.2.1 ⟨h1, rfl⟩; subst this; simp [vcBipMat]
+            · have := ((vcEdgeRows_spec _ 2).2.2 rk hrk).1 ⟨h1, rfl⟩; subst this; simp [vcBipMat]
+            · have := ((vcEdgeRows_spec _ 3).2.2 rk hrk).2.1 ⟨h1, rfl⟩; subst this; simp [vcBipMat]
+          · rw [mem_vcEdgeRectB_inr_iff] at hc; obtain ⟨rfl, hcj⟩ := hc
+            rw [vcBipMat_eq_vcEdgeMat54]; exact ((vcEdgeRows_spec _ j).2.2 rk hrk).2.2.2.2 cj hcj
         · simp only [rectA, rectB, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton] at hr hc
           subst hc; exact hr
       · dsimp only [A] at hr; simp [hm] at hr
-    · have hrectA_rk : ∀ (ei ei' : Fin E) (rk : Fin 5) (_hrk : rk.1 < 4) (j' : Fin 4),
-          .inr (ei, rk) ∈ rectA (.inl (.inr (ei', j'))) → ei' = ei ∧ j'.1 = rk.1 := fun ei ei' rk hrk j' hA => by
-        dsimp only [rectA] at hA; split_ifs at hA <;> fin_cases j' <;>
-          simp only [Finset.mem_insert, Finset.mem_singleton] at hA <;>
-          first | (rcases hA with h | h <;> cases h <;> first | exact ⟨rfl, rfl⟩ | simp at hrk)
-                | (cases hA; exact ⟨rfl, rfl⟩)
-      have hB_not_edge : ∀ {v : V} {b : Bool} {ei' : Fin E} {j' : Fin 4},
+    · have hB_not_edge : ∀ {v : V} {b : Bool} {ei' : Fin E} {j' : Fin 4},
           v ∈ S → .inl (v, b) ∉ rectB (.inl (.inr (ei', j'))) := fun {v b ei' j'} hvS hB => by
-        dsimp only [rectB] at hB; split_ifs at hB <;> fin_cases j' <;>
-          simp only [Finset.mem_insert, Finset.mem_singleton] at hB <;>
-          rcases hB with h | h | h <;> cases h <;> contradiction
+        dsimp only [rectB] at hB; rw [mem_vcEdgeRectB_inl_iff] at hB
+        rcases hB with ⟨hS, _, rfl, _⟩ | ⟨hS, _, rfl, _⟩ | ⟨_, hS, _, rfl, _⟩ | ⟨_, hS, _, rfl, _⟩ <;>
+          exact absurd hvS (decide_eq_false_iff_not.mp hS)
       have hrc_of_t : ∃! t, r ∈ rectA t ∧ c ∈ rectB t := by
-        have huniq_vb : ∀ v b, vcBipMat G r (.inl (v, b)) = true →
-            ∃! t, r ∈ rectA t ∧ .inl (v, b) ∈ rectB t := fun v b hvb => by
-          by_cases hv : v ∈ S
-          · cases b
-            · refine ⟨.inl (.inl (eV.symm v)), ⟨by simp [rectA, hv, hvb], by simp [rectB, hv]⟩, fun t ⟨_, hB⟩ => ?_⟩
+        rcases c with ⟨v, b⟩ | ⟨ei, cj⟩
+        · by_cases hv : v ∈ S
+          · have hnot_iv : ∀ iv' b₀, .inl (v, b₀) ∈ rectB (.inl (.inl iv')) → b₀ = false ∧ eV iv' = v := by
+              intro iv' b₀ hB; dsimp only [rectB] at hB; split_ifs at hB with hv'
+              · rw [Finset.mem_singleton] at hB; cases Sum.inl.inj hB; exact ⟨rfl, rfl⟩
+              · simp only [Finset.mem_insert, Finset.mem_singleton] at hB
+                rcases hB with hB | hB <;> exact absurd ((Prod.mk.inj (Sum.inl.inj hB)).1 ▸ hv) hv'
+            cases b
+            · refine ⟨.inl (.inl (eV.symm v)), ⟨by simp [rectA, hv, hrc], by simp [rectB, hv]⟩, fun t ⟨_, hB⟩ => ?_⟩
               rcases t with (iv' | ⟨ei', j'⟩) | is'
-              · dsimp only [rectB] at hB; split_ifs at hB with hv'
-                · rw [Finset.mem_singleton] at hB; exact congrArg (fun x => Sum.inl (Sum.inl x))
-                    ((eV.symm_apply_eq.mpr (Prod.mk.inj (Sum.inl.inj hB)).1).symm)
-                · simp only [Finset.mem_insert, Finset.mem_singleton] at hB
-                  rcases hB with hB | hB <;> have hB' := Prod.mk.inj (Sum.inl.inj hB)
-                  · exact absurd (hB'.1 ▸ hv) hv'
-                  · cases hB'.2
-              exacts [absurd hB (hB_not_edge hv), (by simp only [rectB, Finset.mem_singleton] at hB; cases hB)]
-            · refine ⟨.inr (eS ⟨v, hv⟩), ⟨by simp [rectA, hvb], by simp [rectB]⟩, fun t ⟨_, hB⟩ => ?_⟩
+              · exact congrArg (fun x => Sum.inl (Sum.inl x)) (eV.eq_symm_apply.mpr (hnot_iv iv' false hB).2)
+              · exact absurd hB (hB_not_edge hv)
+              · simp only [rectB, Finset.mem_singleton] at hB; cases hB
+            · refine ⟨.inr (eS ⟨v, hv⟩), ⟨by simp [rectA, hrc], by simp [rectB]⟩, fun t ⟨_, hB⟩ => ?_⟩
               rcases t with (iv' | ⟨ei', j'⟩) | is'
-              · dsimp only [rectB] at hB; split_ifs at hB with hv'
-                · rw [Finset.mem_singleton] at hB; cases (Prod.mk.inj (Sum.inl.inj hB)).2
-                · simp only [Finset.mem_insert, Finset.mem_singleton] at hB
-                  rcases hB with hB | hB <;> have hB' := Prod.mk.inj (Sum.inl.inj hB)
-                  · cases hB'.2
-                  · exact absurd (hB'.1 ▸ hv) hv'
+              · cases (hnot_iv iv' true hB).1
               · exact absurd hB (hB_not_edge hv)
               · simp only [rectB, Finset.mem_singleton] at hB
                 exact congrArg Sum.inr (eS.symm_apply_eq.mp (Subtype.ext (Prod.mk.inj (Sum.inl.inj hB)).1.symm))
-          · have hnot_other : ∀ t (ei : Fin E) (rk : Fin 5), .inr (ei, rk) ∈ rectA t → .inl (v, b) ∈ rectB t →
-                ∃ ei' j', t = .inl (.inr (ei', j')) := fun t ei rk hA hB => by
-              rcases t with (iv' | ⟨ei', j'⟩) | is'
-              · dsimp only [rectB] at hB; split_ifs at hB with hv'
-                · rw [Finset.mem_singleton] at hB; exact absurd ((Prod.mk.inj (Sum.inl.inj hB)).1.symm ▸ hv') hv
-                · simp [rectA, hv'] at hA
-              · exact ⟨ei', j', rfl⟩
-              · simp only [rectB, Finset.mem_singleton] at hB
-                exact absurd ((Prod.mk.inj (Sum.inl.inj hB)).1.symm ▸ (eS.symm is').2) hv
-            rcases r with v' | ⟨ei, rk⟩
-            · simp only [vcBipMat, decide_eq_true_eq] at hvb; subst hvb
+          · rcases r with v' | ⟨ei, rk⟩
+            · simp only [vcBipMat, decide_eq_true_eq] at hrc; subst hrc
               refine ⟨.inl (.inl (eV.symm v')),
                 ⟨by simp [rectA, hv], by cases b <;> simp [rectB, hv]⟩, fun t ⟨hA, hB⟩ => ?_⟩
               rcases t with (iv' | ⟨ei', j'⟩) | is'
@@ -3094,79 +3125,54 @@ theorem vc_iff_hasDisjointBicliquePart {V : Type} [Fintype V] [DecidableEq V] (G
                   exact absurd ((Prod.mk.inj (Sum.inl.inj hB)).1.symm ▸ hv') hv
                 · simp only [Finset.mem_singleton] at hA
                   exact congrArg (fun x => Sum.inl (Sum.inl x)) ((eV.symm_apply_eq.mpr (Sum.inl.inj hA)).symm)
-              · dsimp only [rectA] at hA; split_ifs at hA <;> fin_cases j' <;> simp at hA
+              · dsimp only [rectA] at hA; rw [mem_vcEdgeRectA_iff] at hA; obtain ⟨_, heq, _⟩ := hA; cases heq
               · simp only [rectB, Finset.mem_singleton] at hB
                 exact absurd ((Prod.mk.inj (Sum.inl.inj hB)).1.symm ▸ (eS.symm is').2) hv
-            · have hed : (graphEdges G)[ei].1 = v ∧ rk = (if b then 1 else 0) ∨
-                  (graphEdges G)[ei].2 = v ∧ rk = (if b then 3 else 2) := by
-                fin_cases rk <;> cases b <;> simp [vcBipMat] at hvb <;>
-                  [left; left; right; right] <;> exact ⟨hvb.symm, rfl⟩
-              have hunq : ∀ (j₀ : Fin 4) (rk' : Fin 5) (hrk : rk'.1 < 4), (j₀.1 = rk'.1) →
-                  (.inr (ei, rk') ∈ rectA (.inl (.inr (ei, j₀))) ∧ .inl (v, b) ∈ rectB (.inl (.inr (ei, j₀)))) →
-                  ∃! t, .inr (ei, rk') ∈ rectA t ∧ .inl (v, b) ∈ rectB t := fun j₀ rk' hrk hj₀ hmem =>
-                ⟨.inl (.inr (ei, j₀)), hmem, fun t ⟨hA, hB⟩ => by
-                  obtain ⟨ei', j', rfl⟩ := hnot_other t ei rk' hA hB
-                  obtain ⟨hei_eq, hj⟩ := hrectA_rk ei ei' rk' hrk j' hA
-                  exact congrArg (fun x => Sum.inl (Sum.inr x)) (Prod.ext hei_eq (Fin.ext (hj.trans hj₀.symm)))⟩
-              rcases hed with ⟨hev, rfl⟩ | ⟨hev, rfl⟩
-              · have hv1 : (graphEdges G)[ei].1 ∉ S := hev ▸ hv
-                refine hunq (if b then 1 else 0) _ (by cases b <;> decide) (by cases b <;> rfl)
-                  ⟨by cases b <;> dsimp only [rectA] <;> split_ifs <;> simp,
-                    by cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, rectB] <;>
-                        split_ifs with hS <;> first | exact absurd hS hv1 | (rw [hev]; simp)⟩
-              · have hv2 : (graphEdges G)[ei].2 ∉ S := hev ▸ hv
-                have hu1 : (graphEdges G)[ei].1 ∈ S := (hedge_cov ei).resolve_right hv2
-                refine hunq (if b then 3 else 2) _ (by cases b <;> decide) (by cases b <;> rfl)
-                  ⟨by cases b <;> dsimp only [rectA] <;> split_ifs <;> simp,
-                    by cases b <;> simp only [Bool.false_eq_true, ↓reduceIte, rectB] <;>
-                        (by_cases hS1 : (graphEdges G)[ei].1 ∈ S <;>
-                        [(simp only [hS1, ↓reduceIte]; split_ifs with hS2 <;>
-                          [exact absurd hS2 hv2; (rw [hev]; simp)]); exact absurd hu1 hS1])⟩
-        rcases c with ⟨v, b⟩ | ⟨ei, cj⟩
-        · exact huniq_vb v b hrc
+            · have hunq : ∀ (j₀ : Fin 4) (hrk : rk.1 < 4) (hj₀ : j₀.1 = rk.1),
+                  .inl (v, b) ∈ vcEdgeRectB E (decide ((graphEdges G)[ei].1 ∈ S))
+                    (decide ((graphEdges G)[ei].2 ∈ S)) (graphEdges G)[ei].1 (graphEdges G)[ei].2 ei j₀ →
+                  ∃! t, .inr (ei, rk) ∈ rectA t ∧ .inl (v, b) ∈ rectB t := fun j₀ hrk hj₀ hB0 =>
+                ⟨.inl (.inr (ei, j₀)), ⟨by dsimp only [rectA]; rw [mem_vcEdgeRectA_iff]; exact ⟨j₀.castSucc,
+                    congrArg Sum.inr (Prod.ext rfl (Fin.ext hj₀.symm)), (vcEdgeRows_spec _ j₀).1⟩, hB0⟩,
+                  fun t ⟨hA, hB⟩ => by
+                    rcases t with (iv' | ⟨ei', j'⟩) | is'
+                    · dsimp only [rectB] at hB; split_ifs at hB with hv'
+                      · rw [Finset.mem_singleton] at hB; exact absurd ((Prod.mk.inj (Sum.inl.inj hB)).1.symm ▸ hv') hv
+                      · simp [rectA, hv'] at hA
+                    · dsimp only [rectA] at hA; rw [mem_vcEdgeRectA_iff] at hA; obtain ⟨rk'', heq, hrk''⟩ := hA
+                      cases heq; exact congrArg (fun x => Sum.inl (Sum.inr x)) (Prod.ext rfl
+                        (Fin.ext (((vcEdgeRows_spec _ j').2.1 rk hrk hrk'').trans hj₀.symm)))
+                    · simp only [rectB, Finset.mem_singleton] at hB
+                      exact absurd ((Prod.mk.inj (Sum.inl.inj hB)).1.symm ▸ (eS.symm is').2) hv⟩
+              rcases (vcBipMat_inr_inl_eq G ei rk v b).mp hrc with
+                ⟨rfl, hev, rfl⟩ | ⟨rfl, hev, rfl⟩ | ⟨rfl, hev, rfl⟩ | ⟨rfl, hev, rfl⟩
+              · exact hunq 0 (by decide) rfl ((mem_vcEdgeRectB_inl_iff ..).mpr
+                  (Or.inl ⟨decide_eq_false_iff_not.mpr (hev ▸ hv), rfl, hev, rfl⟩))
+              · exact hunq 1 (by decide) rfl ((mem_vcEdgeRectB_inl_iff ..).mpr
+                  (Or.inr (Or.inl ⟨decide_eq_false_iff_not.mpr (hev ▸ hv), rfl, hev, rfl⟩)))
+              · exact hunq 2 (by decide) rfl ((mem_vcEdgeRectB_inl_iff ..).mpr (Or.inr (Or.inr (Or.inl
+                  ⟨decide_eq_true_eq.mpr ((hedge_cov ei).resolve_right (hev ▸ hv)),
+                    decide_eq_false_iff_not.mpr (hev ▸ hv), rfl, hev, rfl⟩))))
+              · exact hunq 3 (by decide) rfl ((mem_vcEdgeRectB_inl_iff ..).mpr (Or.inr (Or.inr (Or.inr
+                  ⟨decide_eq_true_eq.mpr ((hedge_cov ei).resolve_right (hev ▸ hv)),
+                    decide_eq_false_iff_not.mpr (hev ▸ hv), rfl, hev, rfl⟩))))
         · rcases r with _ | ⟨ei', rk⟩; · simp [vcBipMat] at hrc
           · have hee : ei' = ei := by
               by_contra hne; have : vcBipMat G (.inr (ei', rk)) (.inr (ei, cj)) = false := by simp [vcBipMat, hne]
               rw [this] at hrc; cases hrc
             subst hee
-            have hrow2 : ∀ (x : Fin E) (r' a b : Fin 5), (.inr (x, r') : R) ∈
-                ({.inr (x, a), .inr (x, b)} : Finset R) ↔ (r' == a || r' == b) = true := fun _ _ _ _ => by
-              simp [beq_iff_eq]
-            have hrow1 : ∀ (x : Fin E) (r' a : Fin 5), (.inr (x, r') : R) ∈ ({.inr (x, a)} : Finset R) ↔
-                (r' == a) = true := fun _ _ _ => by simp [beq_iff_eq]
-            have hrow_iff : ∀ (j' : Fin 4) (r' : Fin 5), .inr (ei', r') ∈ rectA (.inl (.inr (ei', j'))) ↔
-                vcEdgeRows (decide ((graphEdges G)[ei'].1 ∈ S)) j' r' = true := fun j' r' => by
-              dsimp only [rectA]; by_cases hS1 : (graphEdges G)[ei'].1 ∈ S <;>
-                simp only [hS1, ↓reduceIte, decide_true, decide_false] <;> fin_cases j' <;>
-                first | (rw [hrow2]; rfl) | (rw [hrow1]; rfl)
-            have hcol2 : ∀ (x : Fin E) (a b c' : Fin 4), (.inr (x, c') : C) ∈
-                ({.inr (x, a), .inr (x, b)} : Finset C) ↔ (c' == a || c' == b) = true := fun _ _ _ _ => by
-              simp [beq_iff_eq]
-            have hcol3 : ∀ (v : V) (vb : Bool) (x : Fin E) (a b c' : Fin 4), (.inr (x, c') : C) ∈
-                ({.inl (v, vb), .inr (x, a), .inr (x, b)} : Finset C) ↔ (c' == a || c' == b) = true :=
-              fun _ _ _ _ _ _ => by simp [beq_iff_eq]
-            have hcol_iff : ∀ (j' c' : Fin 4),
-                .inr (ei', c') ∈ rectB (.inl (.inr (ei', j'))) ↔ vcEdgeCols j' c' = true := fun j' c' => by
-              dsimp only [rectB]; fin_cases j' <;> split_ifs <;> first | (rw [hcol2]; rfl) | (rw [hcol3]; rfl)
-            have hmat54 : vcEdgeMat54 rk cj = true := by
-              have hmeq : vcBipMat G (.inr (ei', rk)) (.inr (ei', cj)) = vcEdgeMat54 rk cj := by
-                fin_cases rk <;> fin_cases cj <;> simp [vcBipMat, vcEdgeMat54]
-              exact hmeq ▸ hrc
-            obtain ⟨jw, ⟨hjwA, hjwB⟩, hjw_uniq⟩ :=
-              vcEdge_exists_unique (decide ((graphEdges G)[ei'].1 ∈ S)) rk cj hmat54
-            refine ⟨.inl (.inr (ei', jw)), ⟨(hrow_iff jw rk).mpr hjwA, (hcol_iff jw cj).mpr hjwB⟩, ?_⟩
+            obtain ⟨jw, ⟨hjwA, hjwB⟩, hjw_uniq⟩ := vcEdge_exists_unique
+              (decide ((graphEdges G)[ei'].1 ∈ S)) rk cj ((vcBipMat_eq_vcEdgeMat54 G ei' rk cj) ▸ hrc)
+            refine ⟨.inl (.inr (ei', jw)), ⟨by dsimp only [rectA]; rw [mem_vcEdgeRectA_iff]; exact ⟨rk, rfl, hjwA⟩,
+              by dsimp only [rectB]; rw [mem_vcEdgeRectB_inr_iff]; exact ⟨rfl, hjwB⟩⟩, ?_⟩
             rintro ((iv' | ⟨ei'', j'⟩) | is') ⟨hA, hB⟩
             · dsimp only [rectB] at hB; split_ifs at hB <;> simp at hB
-            · have hei : ei'' = ei' := by
-                dsimp only [rectA] at hA; split_ifs at hA <;> fin_cases j' <;>
-                  simp only [Finset.mem_insert, Finset.mem_singleton] at hA <;>
-                  first | (rcases hA with h | h <;> cases h <;> rfl) | (cases hA; rfl)
-              rw [hei] at hA hB; have hj' := hjw_uniq j' ((hrow_iff j' rk).mp hA) ((hcol_iff j' cj).mp hB)
-              exact congrArg (fun x => Sum.inl (Sum.inr x)) (Prod.ext hei hj')
+            · dsimp only [rectA, rectB] at hA hB; rw [mem_vcEdgeRectA_iff] at hA; obtain ⟨rk', heq, hrk'⟩ := hA
+              cases heq; rw [mem_vcEdgeRectB_inr_iff] at hB
+              exact congrArg (fun x => Sum.inl (Sum.inr x)) (Prod.ext rfl (hjw_uniq j' hrk' hB.2))
             · dsimp only [rectB] at hB; simp at hB
       obtain ⟨t, ⟨hAt, hBt⟩, huniq⟩ := hrc_of_t
-      have heq_t : idxEquiv.symm ⟨(idxEquiv t).1, (idxEquiv t).isLt⟩ = t := by
-        rw [show (⟨(idxEquiv t).1, (idxEquiv t).isLt⟩ : Fin _) = idxEquiv t from Fin.ext rfl, idxEquiv.symm_apply_apply]
+      have heq_t : idxEquiv.symm ⟨(idxEquiv t).1, (idxEquiv t).isLt⟩ = t := idxEquiv.symm_apply_apply t
       refine ⟨emb (idxEquiv t), ⟨by simpa [A, emb, (idxEquiv t).isLt, heq_t] using hAt,
         by simpa [B, emb, (idxEquiv t).isLt, heq_t] using hBt⟩, fun m ⟨hmA, hmB⟩ => by
         by_cases hm : m.1 < N + 4 * E + S.card
@@ -3181,13 +3187,12 @@ theorem vc_iff_hasDisjointBicliquePart {V : Type} [Fintype V] [DecidableEq V] (G
       Finset.disjoint_left.mpr fun _ h1 h2 => by
         simp only [IV, Finset.mem_filter, Finset.mem_univ, true_and] at h1 h2; obtain ⟨c, hc⟩ := h1.2.1
         rcases h1.2.2 c hc with rfl | rfl <;> rcases h2.2.2 _ hc with h | h <;> cases h <;> exact hne rfl
-    have hIE_disj : ∀ ei₁ ei₂, ei₁ ≠ ei₂ → Disjoint (IE ei₁) (IE ei₂) := fun _ _ hne =>
+    have hIE_disj : ∀ ei₁ ei₂, ei₁ ≠ ei₂ → Disjoint (IE ei₁) (IE ei₂) := fun ei₁ ei₂ hne =>
       Finset.disjoint_left.mpr fun i h1 h2 => by
       simp only [IE, Finset.mem_filter, Finset.mem_univ, true_and] at h1 h2; obtain ⟨r, hr⟩ := h1.1
       obtain ⟨_, hj₁⟩ := h1.2; obtain ⟨_, hj₂⟩ := h2.2; have p1 := hrect i r _ hr hj₁; have p2 := hrect i r _ hr hj₂
       rcases r with _ | ⟨ei, _⟩; · simp [vcBipMat] at p1
-      · exact hne ((by by_contra hn; simp [vcBipMat, hn] at p1 : ei = _).symm.trans
-          (by by_contra hn; simp [vcBipMat, hn] at p2 : ei = _))
+      · by_cases h1 : ei = ei₁ <;> [(subst h1; simp [vcBipMat, hne] at p2); simp [vcBipMat, h1] at p1]
     have hIVE_disj : ∀ v ei, Disjoint (IV v) (IE ei) := fun _ _ => Finset.disjoint_left.mpr fun _ h1 h2 => by
       simp only [IV, IE, Finset.mem_filter, Finset.mem_univ, true_and] at h1 h2
       obtain ⟨_, hj⟩ := h2.2; rcases h1.2.2 _ hj with h | h <;> cases h
@@ -3200,22 +3205,21 @@ theorem vc_iff_hasDisjointBicliquePart {V : Type} [Fintype V] [DecidableEq V] (G
       obtain ⟨i, ⟨hAi, hBi⟩, _⟩ := hcov (.inl v) (.inl (v, false)) (by simp [vcBipMat])
       exact Finset.card_pos.mpr ⟨i, hIV_of_v_mem v false i hAi hBi⟩
     have hIE_ge4 : ∀ ei : Fin E, 4 ≤ (IE ei).card := fun ei => by
-      have hvc_sub : ∀ (r c : Fin 4), vcBipMat G (.inr (ei, r.castSucc)) (.inr (ei, c)) = vcSubMat r c :=
-        fun r c => by fin_cases r <;> fin_cases c <;> simp [vcBipMat, vcSubMat]
+      have hsub : ∀ r c : Fin 4, vcSubMat r c = vcEdgeMat54 r.castSucc c := by decide
       let S8 : Finset (Fin 4 × Fin 4) := Finset.univ.filter fun p => vcSubMat p.1 p.2 = true
       have hS8_sub : S8 ⊆ (IE ei).biUnion fun i =>
           S8.filter fun p => .inr (ei, p.1.castSucc) ∈ A i ∧ .inr (ei, p.2) ∈ B i := fun p hp => by
-        obtain ⟨i, ⟨hA, hB⟩, _⟩ := hcov _ _ (hvc_sub p.1 p.2 ▸ (Finset.mem_filter.mp hp).2)
+        obtain ⟨i, ⟨hA, hB⟩, _⟩ := hcov _ _
+          (((vcBipMat_eq_vcEdgeMat54 G ei p.1.castSucc p.2).trans (hsub p.1 p.2).symm) ▸ (Finset.mem_filter.mp hp).2)
         exact Finset.mem_biUnion.mpr
           ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ _, ⟨_, hA⟩, ⟨p.2, hB⟩⟩, Finset.mem_filter.mpr ⟨hp, hA, hB⟩⟩
-      have hle2 : ∀ i ∈ IE ei,
-          (S8.filter fun p => .inr (ei, p.1.castSucc) ∈ A i ∧ .inr (ei, p.2) ∈ B i).card ≤ 2 := fun i _ =>
-        (Finset.card_le_card fun p hp => Finset.mem_product.mpr
+      have hle2 : ∀ i ∈ IE ei, (S8.filter fun p => .inr (ei, p.1.castSucc) ∈ A i ∧ .inr (ei, p.2) ∈ B i).card ≤ 2 :=
+        fun i _ => (Finset.card_le_card fun p hp => Finset.mem_product.mpr
           ⟨Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hp).2.1⟩,
            Finset.mem_filter.mpr ⟨Finset.mem_univ _, (Finset.mem_filter.mp hp).2.2⟩⟩).trans
           (vcSubMat_rect_le_two _ _ fun r hr c hc => by
             simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hr hc
-            rw [← hvc_sub r c]; exact hrect i _ _ hr hc)
+            rw [hsub, ← vcBipMat_eq_vcEdgeMat54 G ei r.castSucc c]; exact hrect i _ _ hr hc)
       have h8 := (by decide : 8 ≤ S8.card).trans ((Finset.card_le_card hS8_sub).trans Finset.card_biUnion_le)
       have hsum2 := (Finset.sum_le_sum hle2).trans_eq (by simp [Nat.mul_comm] : (∑ _ ∈ IE ei, 2) = 2 * (IE ei).card)
       omega
@@ -3224,70 +3228,66 @@ theorem vc_iff_hasDisjointBicliquePart {V : Type} [Fintype V] [DecidableEq V] (G
       intro ei hu hw; let u := (graphEdges G)[ei].1; let w := (graphEdges G)[ei].2; have huw : u ≠ w := hedge_ne ei
       have h_in_IE : ∀ (rk : Fin 5) (v : V) (b : Bool), v ∉ S → vcBipMat G (.inr (ei, rk)) (.inl (v, b)) = true →
           ∀ i, .inr (ei, rk) ∈ A i → .inl (v, b) ∈ B i → i ∈ IE ei := fun rk v b hv hmat i hAi hBi => by
-        by_contra hnot; have hno_edge : ∀ j : Fin 4, .inr (ei, j) ∉ B i := fun j hj =>
-          hnot (Finset.mem_filter.mpr ⟨Finset.mem_univ _, ⟨_, hAi⟩, j, hj⟩)
-        have hiV : i ∈ IV v := Finset.mem_filter.mpr ⟨Finset.mem_univ _, ⟨_, hAi⟩, ⟨_, hBi⟩, fun c hc => by
+        by_contra hnot; have hiV : i ∈ IV v := Finset.mem_filter.mpr ⟨Finset.mem_univ _, ⟨_, hAi⟩, ⟨_, hBi⟩,
+          fun c hc => by
           have hm := hrect i _ _ hAi hc; rcases c with ⟨v', b'⟩ | ⟨ei', j'⟩
-          · fin_cases rk <;> cases b <;> cases b' <;> simp [vcBipMat] at hmat hm <;>
-              [left; right; left; right] <;> simp [← hmat, hm]
+          · have : v' = v := by match rk with
+              | ⟨4, _⟩ => simp [vcBipMat] at hmat
+              | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ => simp [vcBipMat] at hmat hm; exact hm.1.trans hmat.1.symm
+            subst this; cases b' <;> simp
           · have hee : ei' = ei := by
               by_contra hn; simp only [vcBipMat] at hm; split_ifs at hm with h; exact h fun heq => hn heq.symm
-            exact absurd hc (hee ▸ hno_edge j')⟩
-        obtain ⟨iu0, ⟨hAu0, hBu0⟩, _⟩ := hcov (.inl v) (.inl (v, false)) (by simp [vcBipMat])
-        obtain ⟨iu1, ⟨hAu1, hBu1⟩, _⟩ := hcov (.inl v) (.inl (v, true)) (by simp [vcBipMat])
+            exact absurd (Finset.mem_filter.mpr ⟨Finset.mem_univ _, ⟨_, hAi⟩, j', hee ▸ hc⟩) hnot⟩
+        obtain ⟨iu, ⟨hAu, hBu⟩, _⟩ := hcov (.inl v) (.inl (v, !b)) (by simp [vcBipMat])
         have hle1 : (IV v).card ≤ 1 := by simp only [S, Finset.mem_filter, Finset.mem_univ, true_and] at hv; omega
-        have hfalse := hrect i (.inr (ei, rk)) (.inl (v, false)) hAi
-          (Finset.card_le_one.mp hle1 i hiV iu0 (hIV_of_v_mem v false iu0 hAu0 hBu0) ▸ hBu0)
-        have htrue := hrect i (.inr (ei, rk)) (.inl (v, true)) hAi
-          (Finset.card_le_one.mp hle1 i hiV iu1 (hIV_of_v_mem v true iu1 hAu1 hBu1) ▸ hBu1)
-        fin_cases rk <;> simp [vcBipMat] at hfalse htrue
-      let r5 : Fin 5 → R := ![.inr (ei, 0), .inr (ei, 1), .inr (ei, 2), .inr (ei, 3), .inr (ei, 4)]
-      let c5 : Fin 5 → C := ![.inl (u, false), .inl (u, true), .inl (w, false), .inl (w, true), .inr (ei, 0)]
-      have hm5 : ∀ a : Fin 5, vcBipMat G (r5 a) (c5 a) = true := fun a => by
-        fin_cases a <;> simp [r5, c5, vcBipMat, u, w]
+        have hother := hrect i (.inr (ei, rk)) (.inl (v, !b)) hAi
+          (Finset.card_le_one.mp hle1 i hiV iu (hIV_of_v_mem v (!b) iu hAu hBu) ▸ hBu)
+        cases b <;> match rk with | ⟨0, _⟩ | ⟨1, _⟩ | ⟨2, _⟩ | ⟨3, _⟩ | ⟨4, _⟩ => simp [vcBipMat] at hmat hother
+      let r5 : Fin 5 → R := fun a => .inr (ei, a)
+      let c5 : Fin 5 → C := fun
+        | 0 => .inl (u, false) | 1 => .inl (u, true) | 2 => .inl (w, false) | 3 => .inl (w, true) | 4 => .inr (ei, 0)
+      have hm5 : ∀ a : Fin 5, vcBipMat G (r5 a) (c5 a) = true := fun
+        | ⟨0, _⟩ | ⟨1, _⟩ => by simp [r5, c5, vcBipMat, u] | ⟨2, _⟩ | ⟨3, _⟩ => by simp [r5, c5, vcBipMat, w]
+        | ⟨4, _⟩ => by simp [r5, c5, vcBipMat]
       let i5 : Fin 5 → Fin K := fun a => (hcov (r5 a) (c5 a) (hm5 a)).choose
       have hi5_mem : ∀ a : Fin 5, r5 a ∈ A (i5 a) ∧ c5 a ∈ B (i5 a) := fun a => (hcov _ _ (hm5 a)).choose_spec.1
-      have hnot_both : ∀ a b : Fin 5, a ≠ b →
-          vcBipMat G (r5 a) (c5 b) = false ∨ vcBipMat G (r5 b) (c5 a) = false := fun a b hne => by
-        fin_cases a <;> fin_cases b <;> first
-          | exact absurd rfl hne
-          | (left; simp [r5, c5, vcBipMat, u, w] <;> (first | exact huw | exact huw.symm))
-          | (right; simp [r5, c5, vcBipMat, u, w])
+      have hnot_both : ∀ a b : Fin 5, a ≠ b → vcBipMat G (r5 a) (c5 b) = false ∨ vcBipMat G (r5 b) (c5 a) = false :=
+        fun ⟨a, ha⟩ ⟨b, hb⟩ hne => by
+          rcases (by omega : a = 0 ∨ a = 1 ∨ a = 2 ∨ a = 3 ∨ a = 4) with rfl | rfl | rfl | rfl | rfl <;>
+            rcases (by omega : b = 0 ∨ b = 1 ∨ b = 2 ∨ b = 3 ∨ b = 4) with rfl | rfl | rfl | rfl | rfl <;>
+            first | exact absurd (Fin.ext rfl) hne | exact Or.inl rfl | exact Or.inr rfl |
+              exact Or.inl (by simp [r5, c5, vcBipMat, u, w]; try first | exact huw | exact huw.symm)
       have hinj5 : Function.Injective i5 := fun a b hab => by
         by_contra hne; rcases hnot_both a b hne with hfa | hfb <;>
           [have heq := hrect (i5 b) (r5 a) (c5 b) (hab ▸ (hi5_mem a).1) (hi5_mem b).2;
            have heq := hrect (i5 a) (r5 b) (c5 a) (hab.symm ▸ (hi5_mem b).1) (hi5_mem a).2] <;>
           cases (by first | exact hfa.symm.trans heq | exact hfb.symm.trans heq : false = true)
       have hsub5 : Finset.univ.image i5 ⊆ IE ei := Finset.image_subset_iff.mpr fun a _ => by
-        rcases hi5_mem a with ⟨hA, hB⟩; fin_cases a
-        · exact h_in_IE 0 u false hu (by simp [vcBipMat, u]) _ hA hB
-        · exact h_in_IE 1 u true hu (by simp [vcBipMat, u]) _ hA hB
-        · exact h_in_IE 2 w false hw (by simp [vcBipMat, w]) _ hA hB
-        · exact h_in_IE 3 w true hw (by simp [vcBipMat, w]) _ hA hB
-        · exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, ⟨_, hA⟩, 0, hB⟩
+        rcases hi5_mem a with ⟨hA, hB⟩; match a with
+        | ⟨0, _⟩ => exact h_in_IE 0 u false hu (by simp [vcBipMat, u]) _ hA hB | ⟨1, _⟩ =>
+          exact h_in_IE 1 u true hu (by simp [vcBipMat, u]) _ hA hB | ⟨2, _⟩ =>
+          exact h_in_IE 2 w false hw (by simp [vcBipMat, w]) _ hA hB | ⟨3, _⟩ =>
+          exact h_in_IE 3 w true hw (by simp [vcBipMat, w]) _ hA hB
+        | ⟨4, _⟩ => exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, ⟨_, hA⟩, 0, hB⟩
       simpa [Finset.card_image_of_injective Finset.univ hinj5] using Finset.card_le_card hsub5
     let uncovE : Finset (Fin E) := Finset.univ.filter fun ei => (graphEdges G)[ei].1 ∉ S ∧ (graphEdges G)[ei].2 ∉ S
     let cov : Finset V := S ∪ uncovE.image fun ei => (graphEdges G)[ei].1; refine ⟨cov, ?_, ?_⟩
-    · have hD : Disjoint (Finset.univ.biUnion IV) (Finset.univ.biUnion IE) := Finset.disjoint_left.mpr fun i h1 h2 => by
-        obtain ⟨v, _, hv⟩ := Finset.mem_biUnion.mp h1; obtain ⟨ei, _, hei⟩ := Finset.mem_biUnion.mp h2
-        exact Finset.disjoint_left.mp (hIVE_disj v ei) hv hei
+    · have hD : Disjoint (Finset.univ.biUnion IV) (Finset.univ.biUnion IE) := Finset.disjoint_left.mpr fun _ h1 h2 =>
+        let ⟨v, _, hv⟩ := Finset.mem_biUnion.mp h1; let ⟨ei, _, hei⟩ := Finset.mem_biUnion.mp h2
+        Finset.disjoint_left.mp (hIVE_disj v ei) hv hei
       have htot : (∑ v : V, (IV v).card) + (∑ ei : Fin E, (IE ei).card) ≤ K := by
         rw [← Finset.card_biUnion fun v₁ _ v₂ _ h => hIV_disj v₁ v₂ h,
           ← Finset.card_biUnion fun e₁ _ e₂ _ h => hIE_disj e₁ e₂ h, ← Finset.card_union_of_disjoint hD]
         exact (Finset.card_le_card (Finset.subset_univ _)).trans (by simp [K])
-      have hV_lb : N + S.card ≤ ∑ v : V, (IV v).card := le_of_eq_of_le (by
-          rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, smul_eq_mul, mul_one,
-            Finset.sum_boole, Finset.filter_mem_eq_inter, Finset.univ_inter]; rfl :
-          N + S.card = ∑ v : V, (1 + if v ∈ S then 1 else 0)) (Finset.sum_le_sum fun v _ => by
-          by_cases hv : v ∈ S <;> [ (simp only [hv, ↓reduceIte]; exact (Finset.mem_filter.mp hv).2);
-            (simp only [hv, ↓reduceIte, add_zero]; exact hIV_ge1 v) ])
-      have hE_lb : 4 * E + uncovE.card ≤ ∑ ei : Fin E, (IE ei).card := le_of_eq_of_le (by
-          rw [Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, smul_eq_mul,
-            Finset.sum_boole, Finset.filter_mem_eq_inter, Finset.univ_inter, Nat.mul_comm]; rfl :
-          4 * E + uncovE.card = ∑ ei : Fin E, (4 + if ei ∈ uncovE then 1 else 0)) (Finset.sum_le_sum fun ei _ => by
-          by_cases hei : ei ∈ uncovE
-          · simp only [hei, ↓reduceIte]; exact hIE_ge5 ei (Finset.mem_filter.mp hei).2.1 (Finset.mem_filter.mp hei).2.2
-          · simp only [hei, ↓reduceIte, add_zero]; exact hIE_ge4 ei)
+      have hV_lb : N + S.card ≤ ∑ v : V, (IV v).card := by
+        rw [show N + S.card = ∑ v : V, (1 + if v ∈ S then 1 else 0) by simp [Finset.sum_add_distrib, N]]
+        exact Finset.sum_le_sum fun v _ => by split_ifs with hv <;> [exact (Finset.mem_filter.mp hv).2; exact hIV_ge1 v]
+      have hE_lb : 4 * E + uncovE.card ≤ ∑ ei : Fin E, (IE ei).card := by
+        rw [show 4 * E + uncovE.card = ∑ ei : Fin E, (4 + if ei ∈ uncovE then 1 else 0) by
+          simp [Finset.sum_add_distrib, Nat.mul_comm]]
+        exact Finset.sum_le_sum fun ei _ => by
+          split_ifs with hei <;> [exact hIE_ge5 ei (Finset.mem_filter.mp hei).2.1 (Finset.mem_filter.mp hei).2.2;
+            exact hIE_ge4 ei]
       have hcov_card : cov.card ≤ S.card + uncovE.card :=
         (Finset.card_union_le _ _).trans (Nat.add_le_add_left Finset.card_image_le _)
       omega
@@ -3364,15 +3364,17 @@ theorem usc_bipartiteMatrixDFA_iff {R C : Type} [Fintype R] [Fintype C] [Decidab
               rw [nfaRunCountFrom, hstU, Finset.sum_image (by intro _ _ _ _ h; cases h; rfl)]
               have hrow : ∀ i : Fin K, nfaRunCountFrom U (.inr (.inl i)) [.inr c] = if c ∈ B i then 1 else 0 :=
                 fun i => by rw [nfaRunCountFrom]; dsimp only [U]; split_ifs <;> simp [nfaRunCountFrom]
-              simp_rw [hrow]; rw [Finset.sum_filter]
+              simp_rw [hrow, Finset.sum_filter]
               exact Finset.sum_congr rfl fun i _ => by by_cases r ∈ A i <;> by_cases c ∈ B i <;> simp [*]
-      · simp; cases a with | inr _ => simp [nfaRunCountFrom, U] | inl r =>
-          rw [nfaRunCountFrom]; apply Finset.sum_eq_zero; intro q' hq'; obtain ⟨_, _, rfl⟩ := Finset.mem_image.mp hq'
-          cases b with | inl _ => simp [nfaRunCountFrom, U] | inr c =>
-            rw [nfaRunCountFrom]; dsimp only [U]; split_ifs <;> simp [nfaRunCountFrom]
+      · cases a with | inr _ => simp [nfaRunCountFrom, U] | inl r =>
+          rw [nfaRunCountFrom]; trans (0 : ℕ)
+          · refine Finset.sum_eq_zero fun q' hq' => ?_
+            obtain ⟨_, _, rfl⟩ := Finset.mem_image.mp hq'
+            cases b with | inl _ => simp [nfaRunCountFrom, U] | inr c =>
+              rw [nfaRunCountFrom]; dsimp only [U]; split_ifs <;> simp [nfaRunCountFrom]
+          · symm; exact Finset.sum_eq_zero fun _ _ => by cases b <;> rfl
     have hz : ∀ r c, M r c ≠ true → (∑ i : Fin K, if r ∈ A i ∧ c ∈ B i then 1 else 0) = 0 := fun r c hm =>
-      Finset.sum_eq_zero fun i _ => by
-        simp only [ite_eq_right_iff]; exact fun ⟨hr, hc⟩ => absurd (hrect i r c hr hc) hm
+      Finset.sum_eq_zero fun i _ => by simp only [ite_eq_right_iff]; exact fun ⟨hr, hc⟩ => absurd (hrect i r c hr hc) hm
     have hu : IsUnambiguousNFA U := fun w => by
       rw [hcnt w]; rcases w with _ | ⟨a, _ | ⟨b, _ | ⟨c', w'⟩⟩⟩ <;> try simp
       cases a with | inr _ => simp | inl r => cases b with | inl _ => simp | inr c =>
@@ -3386,11 +3388,10 @@ theorem usc_bipartiteMatrixDFA_iff {R C : Type} [Fintype R] [Fintype C] [Decidab
       ext w; rw [← nfaRunCount_pos_iff_mem_accepts, bipartiteMatrixDFA_accepts_iff, hcnt w]
       rcases w with _ | ⟨a, _ | ⟨b, _ | ⟨c', w'⟩⟩⟩ <;> try simp
       cases a with | inr _ => simp | inl r => cases b with | inl _ => simp | inr c =>
-        dsimp only; refine ⟨fun _ => ?_, fun ⟨_, _, hm, hr, hc⟩ => ?_⟩
+        dsimp only; refine ⟨fun _ => ?_, fun ⟨_, _, hm, rfl, rfl⟩ => ?_⟩
         · by_contra hno; have h0 := hz r c fun h => hno ⟨r, c, h, rfl, rfl⟩; omega
-        · cases hr; cases hc; obtain ⟨i₀, hi₀, _⟩ := hcov r c hm; exact (by simp [hi₀] : 1 ≤ _).trans
-            (Finset.single_le_sum (f := fun i => if r ∈ A i ∧ c ∈ B i then 1 else 0) (fun _ _ => Nat.zero_le _)
-              (Finset.mem_univ i₀))
+        · obtain ⟨i₀, hi₀, _⟩ := hcov r c hm
+          exact (by simp [hi₀] : 1 ≤ _).trans (Finset.single_le_sum (fun _ _ => Nat.zero_le _) (Finset.mem_univ i₀))
     exact le_trans (usc_le_of_finNFA U hacc hu) (by simp [Fintype.card_sum, Fintype.card_fin]; omega)
   · intro husc; obtain ⟨r₀, c₀, hr₀c₀⟩ := hne
     have hne_set : { m : ℕ | ∃ (τ : Type) (_ : Fintype τ) (_ : DecidableEq τ) (N : FinNFA (R ⊕ C) τ),
@@ -3398,11 +3399,11 @@ theorem usc_bipartiteMatrixDFA_iff {R C : Type} [Fintype R] [Fintype C] [Decidab
       ⟨Fintype.card (Option (Unit ⊕ R ⊕ Unit)), Option (Unit ⊕ R ⊕ Unit), inferInstance, inferInstance,
         (bipartiteMatrixDFA M).toFinNFA, (bipartiteMatrixDFA M).toFinNFA_accepts, finDFA_isUnambiguousNFA _, rfl⟩
     obtain ⟨τ, _, _, N, hN, hu, hcard⟩ := Nat.sInf_mem hne_set
-    have hcard_le : Fintype.card τ ≤ K + 2 := by rw [hcard]; exact husc
-    have hlen_acc : ∀ s qf, s ∈ N.start → qf ∈ N.accept → ∀ w, qf ∈ N.evalFrom {s} w → w.length = 2 := fun s qf hs
-        hqf w hw => by
-      obtain ⟨r, c, _, rfl⟩ := (bipartiteMatrixDFA_accepts_iff M w).mp (hN ▸ (FinNFA.mem_accepts_iff _ _).mpr
-        ⟨s, hs, qf, hqf, hw⟩); rfl
+    have hcard_le : Fintype.card τ ≤ K + 2 := hcard ▸ husc
+    have hlen_acc : ∀ s qf, s ∈ N.start → qf ∈ N.accept → ∀ w, qf ∈ N.evalFrom {s} w → w.length = 2 :=
+      fun s qf hs hqf w hw => by
+        obtain ⟨r, c, _, rfl⟩ := (bipartiteMatrixDFA_accepts_iff M w).mp
+          (hN ▸ (FinNFA.mem_accepts_iff _ _).mpr ⟨s, hs, qf, hqf, hw⟩); rfl
     let S1 : Finset τ := Finset.univ.filter fun q =>
       (∃ r : R, q ∈ N.stepSet N.start (.inl r)) ∧ (∃ c : C, (N.step q (.inr c) ∩ N.accept).Nonempty)
     have hdisj_sa : Disjoint N.start N.accept := Finset.disjoint_left.mpr fun q hs ha =>
@@ -3416,10 +3417,8 @@ theorem usc_bipartiteMatrixDFA_iff {R C : Type} [Fintype R] [Fintype C] [Decidab
     obtain ⟨s₀, hs₀, qf₀, hqf₀, _⟩ :=
       (FinNFA.mem_accepts_iff _ _).mp (hN ▸ (bipartiteMatrixDFA_accepts_iff M _).mpr ⟨r₀, c₀, hr₀c₀, rfl⟩)
     have hS1_card : S1.card ≤ K := by
-      have h1 : 1 ≤ N.start.card := Finset.card_pos.mpr ⟨s₀, hs₀⟩
-      have h2 : 1 ≤ N.accept.card := Finset.card_pos.mpr ⟨qf₀, hqf₀⟩
-      have hu1 := (Finset.card_le_card (Finset.subset_univ (S1 ∪ (N.start ∪ N.accept)))).trans
-        (by simp : _ ≤ Fintype.card τ)
+      have h1 := Finset.card_pos.mpr ⟨s₀, hs₀⟩; have h2 := Finset.card_pos.mpr ⟨qf₀, hqf₀⟩
+      have hu1 := (Finset.card_le_card (Finset.subset_univ (S1 ∪ (N.start ∪ N.accept)))).trans_eq Finset.card_univ
       rw [Finset.card_union_of_disjoint (Finset.disjoint_union_right.mpr ⟨hdisj_s1s, hdisj_s1a⟩),
         Finset.card_union_of_disjoint hdisj_sa] at hu1; omega
     let eS : S1 ≃ Fin S1.card := (Fintype.equivFin S1).trans (Fin.castOrderIso (Fintype.card_coe S1)).toEquiv
@@ -3429,21 +3428,20 @@ theorem usc_bipartiteMatrixDFA_iff {R C : Type} [Fintype R] [Fintype C] [Decidab
       Finset.univ.filter fun c => (N.step (eS.symm ⟨i.1, hi⟩).1 (.inr c) ∩ N.accept).Nonempty else ∅
     have hsplit : ∀ r c, nfaRunCount N [.inl r, .inr c] = ∑ q : τ,
         (∑ s ∈ N.start, if q ∈ N.step s (.inl r) then 1 else 0) * (N.step q (.inr c) ∩ N.accept).card := fun r c => by
-      unfold nfaRunCount; have h1 : ∀ s,
-          nfaRunCountFrom N s [.inl r, .inr c] = ∑ q ∈ N.step s (.inl r), (N.step q (.inr c) ∩ N.accept).card :=
+      unfold nfaRunCount
+      have h1 : ∀ s, nfaRunCountFrom N s [.inl r, .inr c] =
+          ∑ q ∈ N.step s (.inl r), (N.step q (.inr c) ∩ N.accept).card :=
         fun s => by
           rw [nfaRunCountFrom]; refine Finset.sum_congr rfl fun q _ => ?_
-          rw [nfaRunCountFrom]; simp_rw [nfaRunCountFrom]
-          rw [Finset.sum_boole, Finset.filter_mem_eq_inter, Nat.cast_id]
+          rw [nfaRunCountFrom]; simp_rw [nfaRunCountFrom, Finset.sum_boole, Finset.filter_mem_eq_inter, Nat.cast_id]
       have h2 : ∀ s, (∑ q ∈ N.step s (.inl r), (N.step q (.inr c) ∩ N.accept).card) =
           ∑ q : τ, (if q ∈ N.step s (.inl r) then 1 else 0) * (N.step q (.inr c) ∩ N.accept).card := fun s => by
         symm; simp_rw [ite_mul, one_mul, zero_mul, ← Finset.sum_filter, Finset.filter_mem_eq_inter, Finset.univ_inter]
       simp_rw [h1, h2]; rw [Finset.sum_comm]; simp_rw [← Finset.sum_mul]
     refine ⟨A, B, fun i r c hr hc => ?_, fun r c hrc => ?_⟩
-    · by_cases hi : i.1 < S1.card <;> [skip; (dsimp only [A] at hr; simp [hi] at hr)]
+    · by_cases hi : i.1 < S1.card; swap; · simp [A, hi] at hr
       dsimp only [A, B] at hr hc; simp only [hi, ↓reduceDIte, Finset.mem_filter, Finset.mem_univ, true_and] at hr hc
-      rw [FinNFA.stepSet, Finset.mem_biUnion] at hr; obtain ⟨s, hs, hsq⟩ := hr; obtain ⟨qf, hqf⟩ := hc
-      rw [Finset.mem_inter] at hqf
+      obtain ⟨s, hs, hsq⟩ := Finset.mem_biUnion.mp hr; obtain ⟨qf, hqf⟩ := hc; rw [Finset.mem_inter] at hqf
       have hw : [.inl r, .inr c] ∈ N.accepts := (FinNFA.mem_accepts_iff _ _).mpr ⟨s, hs, qf, hqf.2, by
         rw [FinNFA.evalFrom, FinNFA.mem_evalFrom_iff]; exact ⟨_, by simpa [FinNFA.stepSet] using hsq,
           by simpa [FinNFA.evalFrom, FinNFA.stepSet] using hqf.1⟩⟩
@@ -3452,15 +3450,15 @@ theorem usc_bipartiteMatrixDFA_iff {R C : Type} [Fintype R] [Fintype C] [Decidab
         ((nfaRunCount_pos_iff_mem_accepts N _).mpr (by rw [hN, bipartiteMatrixDFA_accepts_iff]; exact ⟨r, c, hrc, rfl⟩))
       rw [hsplit] at heq1; obtain ⟨q₀, hq₀⟩ : ∃ q : τ,
           1 ≤ (∑ s ∈ N.start, if q ∈ N.step s (.inl r) then 1 else 0) * (N.step q (.inr c) ∩ N.accept).card := by
-        by_contra hall; push Not at hall; have h0 : ∑ q : τ, (∑ s ∈ N.start, if q ∈ N.step s (.inl r) then 1 else 0) *
+        by_contra hall; push Not at hall
+        have h0 : ∑ q : τ, (∑ s ∈ N.start, if q ∈ N.step s (.inl r) then 1 else 0) *
             (N.step q (.inr c) ∩ N.accept).card = 0 := Finset.sum_eq_zero fun q _ => by have := hall q; omega
         omega
       have huniq_q : ∀ q : τ, 1 ≤ (∑ s ∈ N.start, if q ∈ N.step s (.inl r) then 1 else 0) *
           (N.step q (.inr c) ∩ N.accept).card → q = q₀ := fun q hq => by
-        by_contra hne; have h2 := Finset.sum_le_sum_of_subset (f := fun x =>
-            (∑ s ∈ N.start, if x ∈ N.step s (.inl r) then 1 else 0) * (N.step x (.inr c) ∩ N.accept).card)
-          (Finset.subset_univ ({q, q₀} : Finset τ))
-        rw [Finset.sum_pair hne] at h2; omega
+        by_contra hne; have h2 := Finset.sum_le_sum_of_subset (f := fun x => (∑ s ∈ N.start,
+          if x ∈ N.step s (.inl r) then 1 else 0) * (N.step x (.inr c) ∩ N.accept).card)
+          (Finset.subset_univ ({q, q₀} : Finset τ)); rw [Finset.sum_pair hne] at h2; omega
       have hm1 : q₀ ∈ N.stepSet N.start (.inl r) := by
         by_contra hn; have h0 : (∑ s ∈ N.start, if q₀ ∈ N.step s (.inl r) then 1 else 0) = 0 :=
           Finset.sum_eq_zero fun s hs => by
@@ -3473,7 +3471,7 @@ theorem usc_bipartiteMatrixDFA_iff {R C : Type} [Fintype R] [Fintype C] [Decidab
       have he : eS.symm ⟨(eS ⟨q₀, hq₀_S1⟩).1, hilt⟩ = ⟨q₀, hq₀_S1⟩ := eS.symm_apply_eq.mpr (Fin.ext rfl)
       refine ⟨i₀, ⟨by simpa [A, i₀, hilt, he] using hm1, by simpa [B, i₀, hilt, he] using hacc_q₀⟩,
           fun i ⟨hiA, hiB⟩ => by
-        by_cases hi : i.1 < S1.card <;> [skip; (dsimp only [A] at hiA; simp [hi] at hiA)]
+        by_cases hi : i.1 < S1.card; swap; · simp [A, hi] at hiA
         dsimp only [A, B] at hiA hiB
         simp only [hi, ↓reduceDIte, Finset.mem_filter, Finset.mem_univ, true_and] at hiA hiB
         obtain ⟨s, hs, hsq⟩ := Finset.mem_biUnion.mp hiA
