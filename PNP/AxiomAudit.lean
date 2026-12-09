@@ -1792,6 +1792,12 @@ import PNP.GKKRWOneWayQuantumSeparation
 import PNP.GKKSDepth4ChasmFrontier
 import PNP.GKKSFischerDepth3Chasm
 import PNP.GKMPDagLiftingAndRRefLB
+import PNP.GKPV12ArbitraryGateCodeMatroid
+import PNP.GKPV12DenselyRegularAndHash
+import PNP.GKPV12Depth2And3CodeWireBounds
+import PNP.GKPV12Depth3AndLinearTradeoff
+import PNP.GKPV12HigherDepthRangeDetectors
+import PNP.GKPV12XORCircuitAndChernoffCore
 import PNP.GKRSMonotoneCircuitFromTFNP
 import PNP.GKRSTFNPBlackBoxAndMonotoneSeps
 import PNP.GL91DisjunctiveStableModelCore
@@ -2283,6 +2289,9 @@ import PNP.KMR89SharpnessAndWitnessTheorem
 import PNP.KMSTLagrangeanAndMinExcessCore
 import PNP.KMixedStronglyTwoDepCore
 import PNP.KNP23SubstringComplexityDeltaCore
+import PNP.KNS16ExpanderEvalDimROABPCore
+import PNP.KNS16MultilinearDepth3VsROABPTheorem
+import PNP.KNS16SkewedPartialDerivIMMCore
 import PNP.KNTConservationAndVTC0Search
 import PNP.KOS04HalfspaceLearningAndPTFTheorem
 import PNP.KOS04IntersectionSpectralTailCore
@@ -3481,6 +3490,7 @@ import PNP.RAMTimeEquivCookReckhow73Atlas
 import PNP.RD06MLNGroundingGibbsCore
 import PNP.RGGCliqueChromaticAndERSeparationCore
 import PNP.ROABPAndEvalDimensionCore
+import PNP.ROABPAndMultilinearDepth3SeparationAtlas
 import PNP.ROBDDCanonicityBryant86Atlas
 import PNP.RRRConstantRoundSpaceIPCore
 import PNP.RRefExponentialLowerBound
