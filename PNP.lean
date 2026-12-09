@@ -1227,6 +1227,8 @@ import PNP.ClockedClassSoundnessRepairStage1Atlas
 import PNP.ClockedClassSoundnessRepairStage2bAtlas
 import PNP.ClockedClassSoundnessRepairStage2dAtlas
 import PNP.ClockedClassSoundnessRepairStage2eAtlas
+import PNP.ClockedClassSoundnessRepairStage2iAtlas
+import PNP.ClockedClassSoundnessRepairStage2jAtlas
 import PNP.ClockedClassSoundnessStage2cAtlas
 import PNP.ClockedDerandCRTYAndLiuPassRepair
 import PNP.ClockedDiagonal
@@ -1247,9 +1249,11 @@ import PNP.ClockedNTimeHierarchyCore
 import PNP.ClockedOracle
 import PNP.ClockedPathSumTapeATMCore
 import PNP.ClockedPratt75PrimalityRepair
+import PNP.ClockedResXorSETHRepairCore
 import PNP.ClockedSearch
 import PNP.ClockedSpaceDoronTellAndDPTW25Repair
 import PNP.ClockedStage2eRefutationsAndCatalyticCore
+import PNP.ClockedSymVNPRepairCore
 import PNP.CloseParameters
 import PNP.CoNPInAMCollapseBHZ87Atlas
 import PNP.CoNPQuestionsAndKPT
@@ -1413,6 +1417,10 @@ import PNP.DGIJL24LocalBorderWaringCore
 import PNP.DHMTW14SharpETHSparsificationTutteCore
 import PNP.DIL07RetroactiveBridgeAndCheckpointingCore
 import PNP.DKLM10PlanarUniformSPLAndMatchingCore
+import PNP.DKP23ConstantDepthSortingAtlas
+import PNP.DKP23Depth3CubesAndExactArityCore
+import PNP.DKP23Depth4CubeUpperAndSecondCubesCore
+import PNP.DKP23KComparatorNetAndAccessCore
 import PNP.DLVW20FactoredAverageCountingAtlas
 import PNP.DM02KnowledgeCompilationMapCore
 import PNP.DNFLearningPTFKS04Atlas
