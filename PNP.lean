@@ -2198,6 +2198,10 @@ import PNP.Hop71NLogNComplexityTheorem
 import PNP.Hop71PartitionRefinementCore
 import PNP.Hop71SmallerHalfWorklistCore
 import PNP.Hoza21SubSaksZhouAndPyneVadhan
+import PNP.HozaLv25INWIncomparabilityCore
+import PNP.HozaLv25SumOfINWAtlas
+import PNP.HozaLv25SumOfINWRobustCore
+import PNP.HozaLv25SumsetSmallBiasBarrier
 import PNP.HrubesModalFregeLowerBounds
 import PNP.HrubesPudlakRandomCNFCPLB
 import PNP.HrubesTzameretArithProofCore
@@ -2414,6 +2418,10 @@ import PNP.KS04DNFPtFDegreeNOneThirdCore
 import PNP.KS07ChineseRemainderRankBoundCore
 import PNP.KS07Depth3CircuitCRTCore
 import PNP.KS07DeterministicDepth3PITTheorem
+import PNP.KS22ClubbingAndBinomialCore
+import PNP.KS22NWSetMultilinearCore
+import PNP.KS22SetMultilinearFormulaLBTheorem
+import PNP.KS22SetMultilinearSharpnessAtlas
 import PNP.KS85CircuitAdviceAndLowHierarchyCore
 import PNP.KS85CircuitSizeLownessCore
 import PNP.KS85SharpnessAndWitnessTheorem
