@@ -1068,6 +1068,9 @@ import PNP.CH90FewPInParityPAndClosureCore
 import PNP.CH90HierarchyApplicationsAndSharpnessTheorem
 import PNP.CH90LucasBinomialAndModPCore
 import PNP.CH90OracleSimulatorCore
+import PNP.CHHS23FourierFourthMomentCore
+import PNP.CHHS23Gamma2AndEqOracleSeparationTheorem
+import PNP.CHHS23PointLineCRTProtocolCore
 import PNP.CK96BooleanHierarchyOverPHCore
 import PNP.CK96HardEasySequenceCollapseCore
 import PNP.CK96PHToBHSigma2AndSharpnessTheorem
@@ -1724,6 +1727,7 @@ import PNP.FW65ThueMorseAndAvoidabilityTheorem
 import PNP.FW65WordPeriodicityCore
 import PNP.FaberManteuffelShortRecurrenceBarrierCore
 import PNP.FactoringAndModularRootsAtlas
+import PNP.FactorizationNormVsRandomizedCommAtlas
 import PNP.FalconOfflineRegressionEpochCore
 import PNP.FeasibleClosuresOgiwaraHemachandra91Atlas
 import PNP.FeasibleDisjunctionAndConstructiveProofAtlas
@@ -2049,6 +2053,11 @@ import PNP.HNOS96SelfCheckingCoNPAndSigma2CollapseCore
 import PNP.HPV08ExpGreedyExistenceAndSharpnessTheorem
 import PNP.HPV08HonestReductionsAndNPCompletenessCore
 import PNP.HPV08PartialBiImmunityAndHeuristicsCore
+import PNP.HPV24GeneralROBPsAndPRGLowerBounds
+import PNP.HPV24INWSpectralLimitationsAtlas
+import PNP.HPV24ReversibleBacktrackingAndSpectralNorm
+import PNP.HPV24SpectralINWLowerBoundCore
+import PNP.HPV24WidthHSGAndOptimalINWExistence
 import PNP.HPV77ComputationDAGPebbleCore
 import PNP.HPV77SublinearPebbleStrategyCore
 import PNP.HPV77TimeSpaceSimulationTheorem
