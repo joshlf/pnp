@@ -86,6 +86,10 @@ import PNP.AETimeHierarchyGeskeHuynhSeiferas91Atlas
 import PNP.AFK89InstanceHidingModelCore
 import PNP.AFK89NoNPHardHidingAndPHCollapseCore
 import PNP.AFK89SharpnessAndWitnessTheorem
+import PNP.AFS24ParityDTLiftingAndLogRankTheorem
+import PNP.AFS24ParityDecisionTreeCore
+import PNP.AFS24RandomizedCommDichotomyTheorem
+import PNP.AFS24TreeAndConjunctionDichotomyCore
 import PNP.AFTBoundedTreeWidthAndRestartBounds
 import PNP.AFTBoundedWidthCDCLSimulation
 import PNP.AFTExplicitOrderThreeTensorRank
@@ -1101,6 +1105,9 @@ import PNP.CH90OracleSimulatorCore
 import PNP.CHHS23FourierFourthMomentCore
 import PNP.CHHS23Gamma2AndEqOracleSeparationTheorem
 import PNP.CHHS23PointLineCRTProtocolCore
+import PNP.CJZ18GeneralizedFlatteningMultiplicativity
+import PNP.CJZ18TensorDegenerationAndDeborderingCore
+import PNP.CJZ18TensorRankNonMultiplicativity
 import PNP.CK96BooleanHierarchyOverPHCore
 import PNP.CK96HardEasySequenceCollapseCore
 import PNP.CK96PHToBHSigma2AndSharpnessTheorem
@@ -2003,6 +2010,8 @@ import PNP.GPWRandomizedSeparationsAndBounds
 import PNP.GR00BenOrSharpnessAndWitnessTheorem
 import PNP.GR00Depth3RankSupportAndDegreeCore
 import PNP.GR00SmolenskyTailAndExponentialLBCore
+import PNP.GR20ComparatorCircuitLowerBoundsCore
+import PNP.GR20NechiporukLowerBoundsAndModelsCore
 import PNP.GR62CFGLeastFixedPointCore
 import PNP.GR62LanguageEquationSystemCore
 import PNP.GR62SequentialVsDefinableTheorem
@@ -2017,6 +2026,11 @@ import PNP.GS88HonestOneWayAndUPCore
 import PNP.GS88PEqUPIffNoOneWayCore
 import PNP.GS88PublicKeyAndSharpnessTheorem
 import PNP.GSV99EntropyApproxNISZKCore
+import PNP.GT24DetRestrRandom3CNFFregeLB
+import PNP.GT24ForcedSemanticCompilation
+import PNP.GT24FormulaAssignmentsCore
+import PNP.GT24FregeUnificationAndShoenfield
+import PNP.GT24WeakExpanderClosureCore
 import PNP.GUV09CondenserAndExtractorTheorem
 import PNP.GUV09ParvareshVardyCodeCore
 import PNP.GUV09UnbalancedExpanderCore
@@ -2144,6 +2158,10 @@ import PNP.HH76TwoSidedOracleIndependence
 import PNP.HHH98EasyHardTranslationAndCollapseCore
 import PNP.HHH98QueryHierAndPHModelCore
 import PNP.HHH98SharpnessAndWitnessTheorem
+import PNP.HHL20SignRankThreeHardDistCore
+import PNP.HHL20SignRankVsDiscrepancyAtlas
+import PNP.HHL20SignRankVsDiscrepancyTheorem
+import PNP.HHL20ZpExponentialSumCore
 import PNP.HHLAffineSubspaceFourierCore
 import PNP.HHLMonochromaticSubspaceDischarge
 import PNP.HHLXORProtocolToPDTReduction
@@ -2183,6 +2201,11 @@ import PNP.HPV24WidthHSGAndOptimalINWExistence
 import PNP.HPV77ComputationDAGPebbleCore
 import PNP.HPV77SublinearPebbleStrategyCore
 import PNP.HPV77TimeSpaceSimulationTheorem
+import PNP.HR15CrossModelBridgesTheorem
+import PNP.HR15Depth2AndFormulaLBTheorem
+import PNP.HR15MediumFanInAtlas
+import PNP.HR15MediumFanInCore
+import PNP.HR15MediumFanInNOFTheorem
 import PNP.HRST17AverageCaseDepthHierarchyTheorem
 import PNP.HRST17ProjectionSwitchingCore
 import PNP.HRST17SipserFunctionCore
@@ -3202,6 +3225,7 @@ import PNP.NonCommutativeFormulaAndABPCore
 import PNP.NonCommutativeFormulaIPSAndEFSim
 import PNP.NonConvexLangevinLSIConvergence
 import PNP.NonHermitianSubspaceIterationCore
+import PNP.NonMonotoneComparatorCircuitsAtlas
 import PNP.NonObligatoryPandoraPTASAndNPHardnessTheorem
 import PNP.NonShannonConesAndComplexityAtlas
 import PNP.NonStreamingHypothesisRefutationsCore
@@ -4473,6 +4497,10 @@ import PNP.TW14GST19BoundedGenusULTheorem
 import PNP.TW68RankedTreeAutomataCore
 import PNP.TW68TreeDecisionAndWS2STheorem
 import PNP.TW68TreeMyhillNerodeAndPumpingCore
+import PNP.TZ24FlowMatrixCalculusCore
+import PNP.TZ24SumModDFoolingAndBiasTheorem
+import PNP.TZ24UnbalancedExpanderAtlas
+import PNP.TZ24UnbalancedExpanderConfinementCore
 import PNP.Tait67ComputabilityMethodCore
 import PNP.Tait67StrongNormalizationTheorem
 import PNP.Tait67SystemTAndReductionCore
@@ -4490,6 +4518,7 @@ import PNP.TemporalLogicProgramsPnueli77Atlas
 import PNP.TensorCodeRobustTestabilityDELMCore
 import PNP.TensorLossyCountingPseudoWidthCore
 import PNP.TensorRankArithmeticFormulaLBTheorem
+import PNP.TensorRankNonMultiplicativityCJZ18Atlas
 import PNP.TensorSliceAndPartitionRankCore
 import PNP.TermRewritingHuet80Atlas
 import PNP.TermTerminationDershowitz82Atlas
