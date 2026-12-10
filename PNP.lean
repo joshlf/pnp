@@ -1938,6 +1938,10 @@ import PNP.GMRTV12ROCNFFoolingTheorem
 import PNP.GP02AlphaEquivAndAbstractionCore
 import PNP.GP02FreshnessInductionAndSharpnessTheorem
 import PNP.GP02NominalSetAndSupportCore
+import PNP.GPPST24LocalEnumAndMajorityLBTheorem
+import PNP.GPPST24LocalEnumMajorityAtlas
+import PNP.GPPST24MonotoneAndFullnessRecurrence
+import PNP.GPPST24TransversalTreeCore
 import PNP.GPT22AverageCaseAndRegularResXorCore
 import PNP.GPT22DirectionalAffineExtractorCore
 import PNP.GPT22FullBPAndRefutationCore
@@ -2437,6 +2441,11 @@ import PNP.KNTConservationAndVTC0Search
 import PNP.KOS04HalfspaceLearningAndPTFTheorem
 import PNP.KOS04IntersectionSpectralTailCore
 import PNP.KOS04PeresHalfspaceNoiseCore
+import PNP.KOS19DepthDeltaReductionCore
+import PNP.KOS19EdgeFrontierBase
+import PNP.KOS19EdgeFrontierQuotientCore
+import PNP.KOS19MultilinearDepthReductionAtlas
+import PNP.KOS19RightHeavyMultiKicBalanceCore
 import PNP.KP18StringAttractorNPCompleteAndAccessTheorem
 import PNP.KP20TurnstileROBPSeparationCore
 import PNP.KPRHomomorphismSeparationsCore
