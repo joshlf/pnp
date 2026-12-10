@@ -1,0 +1,783 @@
+\documentclass[11pt,letterpaper]{article}
+
+\usepackage[margin=0.95in]{geometry}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{enumitem}
+\setlist{itemsep=1.5pt,parsep=0pt,topsep=3pt}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{placeins}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,backgrounds,fit}
+
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{2pt plus 0.5pt}
+\usepackage[colorlinks=true,linkcolor=blue!55!black,citecolor=green!45!black,urlcolor=blue!55!black]{hyperref}
+\newcommand{\doi}[1]{doi:\,\href{https://doi.org/#1}{\nolinkurl{#1}}}
+\usepackage[nameinlink,capitalise,noabbrev]{cleveref}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\definecolor{leanblue}{rgb}{0.10,0.28,0.62}
+\definecolor{leangreen}{rgb}{0.13,0.45,0.20}
+\definecolor{leanamber}{rgb}{0.65,0.38,0.06}
+\definecolor{leangray}{rgb}{0.45,0.45,0.45}
+\definecolor{leanbg}{rgb}{0.975,0.978,0.985}
+
+\renewcommand{\UrlFont}{\ttfamily\small}
+\newcommand{\id}[1]{\ifmmode\text{\nolinkurl{#1}}\else{\nolinkurl{#1}}\fi}
+\makeatletter
+\g@addto@macro{\UrlBreaks}{\UrlOrds\do\_\do\-\do\/}
+\makeatother
+\emergencystretch=3em\sloppy
+
+\newcommand{\Poly}{\mathsf{P}}
+\newcommand{\NP}{\mathsf{NP}}
+\newcommand{\coNP}{\mathsf{coNP}}
+\newcommand{\BPP}{\mathsf{BPP}}
+\newcommand{\ZPP}{\mathsf{ZPP}}
+\newcommand{\RP}{\mathsf{RP}}
+\newcommand{\coRP}{\mathsf{coRP}}
+\newcommand{\MA}{\mathsf{MA}}
+\newcommand{\AM}{\mathsf{AM}}
+\newcommand{\IP}{\mathsf{IP}}
+\newcommand{\PH}{\mathsf{PH}}
+\newcommand{\PSPACE}{\mathsf{PSPACE}}
+\newcommand{\EXP}{\mathsf{EXP}}
+\newcommand{\NEXP}{\mathsf{NEXP}}
+\newcommand{\PP}{\mathsf{PP}}
+\newcommand{\UPP}{\mathsf{UPP}}
+\newcommand{\SPP}{\mathsf{SPP}}
+\newcommand{\GapP}{\mathsf{GapP}}
+\newcommand{\LWPP}{\mathsf{LWPP}}
+\newcommand{\VP}{\mathsf{VP}}
+\newcommand{\VNP}{\mathsf{VNP}}
+\newcommand{\VBP}{\mathsf{VBP}}
+\newcommand{\ACz}{\mathsf{AC}^0}
+\newcommand{\TCz}{\mathsf{TC}^0}
+\newcommand{\GCz}{\mathsf{GC}^0}
+\newcommand{\NC}{\mathsf{NC}}
+\newcommand{\LogS}{\mathsf{L}}
+\newcommand{\CL}{\mathsf{CL}}
+\newcommand{\CNL}{\mathsf{CNL}}
+\newcommand{\CUL}{\mathsf{CUL}}
+\newcommand{\CPrL}{\mathsf{CPrL}}
+\newcommand{\SETH}{\mathsf{SETH}}
+\newcommand{\ROBP}{\mathrm{ROBP}}
+\newcommand{\ROABP}{\mathrm{ROABP}}
+\newcommand{\NROBP}{\mathrm{NROBP}}
+\newcommand{\OBDD}{\mathrm{OBDD}}
+\newcommand{\IMM}{\mathrm{IMM}}
+\newcommand{\perm}{\mathrm{perm}}
+\newcommand{\detp}{\mathrm{det}}
+\newcommand{\NW}{\mathrm{NW}}
+\newcommand{\PHP}{\mathrm{PHP}}
+\newcommand{\FPHP}{\mathrm{FPHP}}
+\newcommand{\ORD}{\mathrm{ORD}}
+\newcommand{\BVP}{\mathrm{BVP}}
+\newcommand{\HOP}{\mathrm{HOP}}
+\newcommand{\PLS}{\mathrm{PLS}}
+\newcommand{\Res}{\mathrm{Res}}
+\newcommand{\CP}{\mathrm{CP}}
+\newcommand{\PC}{\mathrm{PC}}
+\newcommand{\PCR}{\mathrm{PCR}}
+\newcommand{\SoS}{\mathrm{SoS}}
+\newcommand{\PIT}{\mathrm{PIT}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\C}{\mathbb{C}}
+\newcommand{\F}{\mathbb{F}}
+
+\title{\textbf{Lifting Dichotomies, Algebraic Proof Barriers, Catalytic \& Expander Derandomization, Bounded-Depth Frege, and Clocked Complexity Soundness in Lean~4}}
+
+\author{
+  Josh Liebow-Feeser\thanks{Authored by an AI agent acting on Josh Liebow-Feeser's behalf.}\\
+  \texttt{hello@joshlf.com}
+}
+
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We present the thirtieth companion monograph for the Lean~4.34.0 complexity-theory repository \texttt{joshlf/pnp}, documenting all $285$ newly audited live modules added between public commits \texttt{0ad92016} ($4{,}619$ audited modules, $1{,}542{,}136$ declarations) and \texttt{c05b0231} ($4{,}904$ audited modules, $1{,}636{,}953$ environment-audited declarations, $8{,}268{,}499$ physical lines across tracked \texttt{PNP/*.lean} files, $0$ \texttt{sorry}, strictly within $\{\id{propext}, \id{Classical.choice}, \id{Quot.sound}\}$). Across these $285$ modules ($612{,}568$ POSIX lines, $542{,}074$ lines outside comments, $94{,}875$ native \texttt{CoreM}-audited owned declarations, $57{,}779$ exported, $98.70\%$ computable, $130/285$ zero-Mathlib, $1{,}742.39$~MiB of precompiled \texttt{.olean} artifacts), we organize $66$ clusters and soundness-repair stages into six tracks: (i)~non-monotone Boolean circuits, regular-formula criticality, $\GCz(k)$ interpolation, local couplings, constant-depth sorting, majority composition, local enumeration, $\ACz \circ \mathrm{MOD}_2$, De Morgan noise stability, branching programs, comparators, and medium fan-in circuits ($13$c/$55$m); (ii)~algebraic circuits, almost-cubic depth-3 and non-commutative bounds, set-multilinear and multi-$k$-ic lower bounds, multilinear depth reduction, determinants vs.\ homogeneous ABPs, random-projection shrinkage, golden-ratio $\IMM$ and lopsided treebias proof barriers, uniform \id{BinaryMachine} depth-3 $\PIT$ over $\Q$, $\Q(i)$, and $\Z/p\Z$ (including $\F_2$), and outer-tensor rank non-multiplicativity plus the generalized-flattening barrier ($11$c/$47$m); (iii)~communication complexity, $\gamma_2$ vs.\ randomized communication and equality oracles, gadgetless pointer-chasing lifting, random $(\log n)$-CNF communication, randomized and noisy query composition, multiparty KW games, $\ACz[\oplus]$ formula-vs.-circuit separations, XOR log-rank greedy-folding refutations, sharp sign-rank~$3$ separation $\PP^{\mathrm{cc}} \subsetneq \UPP^{\mathrm{cc}}$, and complete lifting dichotomies ($12$c/$44$m); (iv)~small-space computation, regular-ROBP Fourier growth, INW spectral limitations and sums, $k$-wise probably uniform PRGs, directional affine extractors, parity-OBDD hierarchies, catalytic communication and repaired $s=3$ constant-round catalytic $\TCz$, and arbitrarily unbalanced expander confinement and $\mathrm{Sum}_d$ fooling ($8$c/$32$m); (v)~proof complexity and bounded-depth Frege, spanning radical extended $\PC$/$\Res(\mathrm{lin})$, bounded arithmetic $\HOP$ and random $\PLS$, random $(\log n)$-CNF Cutting Planes, Nullstellensatz coefficient size, Fourier vs.\ Boolean $\PC$, $\Res_R(\PC_d)$, heavy-width PRGs, tight $\SoS$ size--degree bounds, Tree Evaluation and Tseitin read-once BP bounds, cut-free sequent calculus, and deterministic-restriction depth-$d$ Frege lower bounds for random $3$-CNFs ($12$c/$46$m); and (vi)~the Clocked Complexity Soundness Repair Program (Stages~$2$, $2\mathrm{b}$--$2\mathrm{j}$; $10$ stages, $61$m, $99.44\%$ computable), pairing additive refutations of legacy unclocked collapses with strictly \texttt{Type 0}, countable, resource-charged re-anchorings. Over twenty-five primary-literature errata are documented with kernel-checked counterexamples and mapped one-to-one in \texttt{ARTIFACT\_MAP.md}.
+\end{abstract}
+
+\section{Introduction and Overview of the \texorpdfstring{$4{,}619 \to 4{,}904$}{4,619 -> 4,904} Expansion}
+\label{sec:intro}
+
+Mechanizing contemporary lower bounds and proof barriers in computational complexity forces every hidden numerical constant, characteristic assumption, edge-case guard, and machine-model resource bound into the open. When a published theorem asserts a circuit size bound, an expander confinement inequality, a lifting dichotomy, or an inclusion between uniform complexity classes, a proof assistant refuses both silent asymptotic slack and uncharged existential witnesses. Between public commits \texttt{0ad92016} ($4{,}619$ audited modules, $1{,}542{,}136$ environment-audited declarations) and \texttt{c05b0231} ($4{,}904$ audited modules, $1{,}636{,}953$ environment-audited declarations) of \texttt{joshlf/pnp} (\url{https://github.com/joshlf/pnp}), $285$ newly compiled and audited Lean~4.34.0~\cite{Moura2021_lean,Mathlib2020_lean} modules were integrated into \texttt{PNP.lean} and \texttt{PNP/AxiomAudit.lean}, expanding the repository to $8{,}268{,}499$ physical lines ($8{,}268{,}451$ POSIX \texttt{wc -l} lines across all $4{,}905$ tracked \texttt{PNP/*.lean} files, and $8{,}263{,}544$ POSIX lines across the $4{,}904$ audited modules) and completing the thirtieth monograph in the companion series.
+
+This monograph surveys all $285$ newly audited modules across $66$ clusters and soundness-repair stages organized into six tracks (\Cref{fig:arch,tab:track_metrics}):
+\begin{enumerate}[leftmargin=1.6em]
+  \item \textbf{Track~1 --- Non-monotone Boolean circuits, switching, medium fan-in, and comparator lower bounds} (\Cref{sec:boolean}; $13$ clusters, $55$ modules, $111{,}120$ LoC, $15{,}752$ owned declarations): \texttt{Rossman19}, \texttt{BM25}, \texttt{AGGM25}, \texttt{Kumar23}, \texttt{DKP23}, \texttt{LRT22}, \texttt{GPPST24}, \texttt{CGJWX16}, \texttt{GKR12}, \texttt{DINUR23}, \texttt{RAZGON17}, \texttt{GR20}, and \texttt{HR15}.
+  \item \textbf{Track~2 --- Algebraic circuits, uniform depth-3 PIT, tensor rank non-multiplicativity, and algebraic proof barriers} (\Cref{sec:algebraic}; $11$ clusters, $47$ modules, $103{,}488$ LoC, $14{,}592$ owned declarations): \texttt{KST16}, \texttt{CH23}, \texttt{KS22}, \texttt{BDS22}, \texttt{KOS19}, \texttt{FMT21}, \texttt{CKV24}, \texttt{KS15}, \texttt{LST22}, \texttt{ACDM18}, and \texttt{CJZ18}.
+  \item \textbf{Track~3 --- Communication complexity, query composition, sign-rank, and lifting dichotomies} (\Cref{sec:comm}; $12$ clusters, $44$ modules, $82{,}978$ LoC, $11{,}760$ owned declarations): \texttt{CHHS23}, \texttt{MYZ25}, \texttt{BB19}, \texttt{BGKW20}, \texttt{GHR25}, \texttt{RS17}, \texttt{YZ24}, \texttt{KP20}, \texttt{HHLO24}, \texttt{RSSY25}, \texttt{HHL20}, and \texttt{AFS24}.
+  \item \textbf{Track~4 --- Small-space, catalytic computation, and spectral expander derandomization} (\Cref{sec:space}; $8$ clusters, $32$ modules, $73{,}684$ LoC, $10{,}275$ owned declarations): \texttt{LPV22}, \texttt{HPV24}, \texttt{GPT22}, \texttt{HozaLv25SumINW}, \texttt{HL25ProbUniform}, \texttt{SS01}, \texttt{PSW25}, and \texttt{TZ24}.
+  \item \textbf{Track~5 --- Proof complexity, bounded arithmetic, and bounded-depth Frege} (\Cref{sec:proof_clocked}, Part~I; $12$ clusters, $46$ modules, $108{,}281$ LoC, $15{,}717$ owned declarations): \texttt{Alekseev21}, \texttt{BKT14}, \texttt{Sokolov24}, \texttt{PZ24}, \texttt{Mouli24}, \texttt{Khaniki22}, \texttt{Sokolov22}, \texttt{TR15}, \texttt{IN14}, \texttt{GI17}, \texttt{PM23}, and \texttt{GT24}.
+  \item \textbf{Track~6 --- The Clocked Complexity Soundness Repair Program} (\Cref{sec:proof_clocked}, Part~II; $10$ stages, $61$ modules, $133{,}017$ LoC, $26{,}779$ owned declarations): Stages~$2$, $2\mathrm{b}$, $2\mathrm{d}$, $2\mathrm{e}$, $2\mathrm{f}\text{-}\mathrm{A}$, $2\mathrm{f}\text{-}\mathrm{B}$, $2\mathrm{g}$, $2\mathrm{h}$, $2\mathrm{i}$, and~$2\mathrm{j}$ (with Stage~$2\mathrm{c}$ already present in the \texttt{0ad92016} baseline and explicitly upgraded by Stage~$2\mathrm{f}\text{-}\mathrm{B}$).
+\end{enumerate}
+
+\paragraph{Why formalized primary-literature errata strengthen barrier-aware complexity formalization.}
+A central lesson emerging across this $285$-module expansion is that barrier-aware formalization benefits twice from mechanized skepticism. First, attempting to discharge published proofs line by line exposes concrete mathematical defects that survive human peer review: a printed $3\rho\lambda$ expander confinement corollary violated by over $12\times$ on a lazy complete graph $K_{100}$ (\texttt{TZ24}); an unguarded $\Res_R(\PC_d)$ degree-simulation lemma falsified over $\Z/6\Z$ at $n = 120{,}800$ because $3$ is a nonzero zero-divisor (\texttt{Khaniki22}); a printed Shoenfield excluded-middle rule $p \vee \neg p$ that makes the valid tautology $\neg x_0 \vee x_0$ syntactically unprovable (\texttt{GT24}); an arithmetic threshold $\Delta = 1025$ where the printed constant in the higher-depth lopsided partial-derivative barrier fails both induction inequalities (\texttt{LST22}); a telescoping cancellation bug at $k=1$ and an odd-cycle $2$-coloring obstruction requiring $s=3$ clean bits in constant-round catalytic $\TCz$ (\texttt{PSW25}); and a $1$-party Alice-dictator gadget falsifying unqualified communication-lifting corollaries (\texttt{AFS24}). By formalizing \emph{both} explicit kernel-checked counterexamples to the flawed printed statements \emph{and} repaired theorems with exact hypotheses, the library transforms fragile proof sketches into auditable mathematical interfaces.
+
+Second, the same discipline applies inward to formalized complexity-class definitions themselves. In Track~6, we document a systematic audit of legacy complexity-class carriers across uniform, interactive, space-bounded, catalytic, algebraic, and fine-grained ($\SETH$) modules. Whenever an existential complexity predicate omits uniform step, tape, gate, state, or circuit-size charging---or quantifies over an uncountable function space rather than a countable machine syntax---the predicate can collapse vacuously onto all languages (or onto $\emptyset$), rendering downstream inclusions and separations true for the wrong reason. Rather than mutating legacy files, the Clocked Complexity Soundness Repair Program adopts a strictly additive three-part methodology: (1)~prove formal refutations demonstrating the exact collapse of each legacy carrier; (2)~construct strictly \texttt{Type 0}, countable, resource-charged machine or circuit kernels (\id{BinaryMachine}, \id{OfflineSpaceTM}, \id{ClockedTapeATM}, \id{ClockedCatTM}, \id{OracleTapeMachine}, \id{SymKernelCircuit}, \id{ClockedKSATAlgo}) proved non-collapsed by Cantor diagonalization and $T=0$/$T\le 1$ prefix-blindness theorems; and (3)~re-anchor every flagship inclusion, completeness, and separation theorem onto those sound clocked carriers.
+
+\begin{figure}[t]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  font=\scriptsize,
+  track/.style={draw=black!45, rounded corners=3pt, fill=leanbg, inner sep=4.5pt},
+  thdr/.style={font=\fontsize{6.4pt}{7.6pt}\selectfont\bfseries, anchor=west, inner sep=1pt},
+  cl/.style={draw=leanblue!70!black, rounded corners=2pt, fill=white, align=center, minimum height=1.08cm, inner sep=3.5pt},
+  capbox/.style={draw=leanamber!80!black, rounded corners=2pt, fill=leanamber!8, align=center, minimum height=1.08cm, inner sep=3.5pt},
+  bar/.style={draw=leangreen!70!black, rounded corners=2pt, fill=leangreen!8, align=center, inner sep=5pt}
+]
+  % Total horizontal span: x in [0, 15.6] (center 7.80)
+  % Row 1: Track 1 (3 equal boxes of width 4.85cm, centers 2.65, 7.80, 12.95)
+  \node[thdr] (h1) at (0.15, 0.90) {Track~1: Boolean Circuits, Switching, \& Comparators ($13$ clusters / $55$ modules, $111{,}120$ LoC)};
+  \node[cl, text width=4.80cm] (t1a) at (2.65, 0.00) {\texttt{Rossman19} $\cdot$ \texttt{BM25}\\{\tiny \texttt{AGGM25} $\cdot$ \texttt{Kumar23} $\GCz(k)$}};
+  \node[cl, text width=4.80cm] (t1b) at (7.80, 0.00) {\texttt{DKP23} $\cdot$ \texttt{LRT22} $\cdot$ \texttt{GPPST24}\\{\tiny \texttt{CGJWX16} $\cdot$ \texttt{GKR12} $\cdot$ \texttt{DINUR23}}};
+  \node[cl, text width=4.80cm] (t1c) at (12.95, 0.00) {\texttt{RAZGON17} $\cdot$ \texttt{GR20}\\{\tiny \texttt{HR15} (BNS92 NOF \& Props 7--10)}};
+  \begin{scope}[on background layer]
+    \node[track, fit=(h1) (t1a) (t1b) (t1c)] (tr1) {};
+  \end{scope}
+
+  % Row 2: Track 2
+  \node[thdr] (h2) at (0.15, -1.48) {Track~2: Algebraic Circuits, Uniform Depth-3 PIT, Tensor Rank, \& Barriers ($11$c/$47$m, $103{,}488$ LoC)};
+  \node[cl, text width=4.80cm] (t2a) at (2.65, -2.38) {\texttt{KST16} $\cdot$ \texttt{CH23} $\cdot$ \texttt{KS15}\\{\tiny \texttt{KS22} $\cdot$ \texttt{KOS19} $\cdot$ \texttt{CKV24}}};
+  \node[cl, text width=4.80cm] (t2b) at (7.80, -2.38) {\texttt{BDS22} $\cdot$ \texttt{LST22} ($\Theta(d^{1/4})$)\\{\tiny Golden-ratio $\IMM$ \& $\Delta=1025$ repair}};
+  \node[cl, text width=4.80cm] (t2c) at (12.95, -2.38) {\texttt{ACDM18} $\cdot$ \texttt{CJZ18} $\cdot$ \texttt{FMT21}\\{\tiny BM Depth-3 PIT \& Flattening barrier}};
+  \begin{scope}[on background layer]
+    \node[track, fit=(h2) (t2a) (t2b) (t2c)] (tr2) {};
+  \end{scope}
+
+  % Row 3: Track 3 (left: 0.15..7.55, center 3.85) & Track 4 (right: 8.05..15.45, center 11.75)
+  \node[thdr] (h3) at (0.15, -3.86) {Track~3: Comm., Query, \& Lifting ($12$c/$44$m)};
+  \node[cl, text width=7.15cm] (t3a) at (3.85, -4.82) {\texttt{CHHS23} $\cdot$ \texttt{MYZ25} $\cdot$ \texttt{BB19} $\cdot$ \texttt{BGKW20} $\cdot$ \texttt{GHR25} $\cdot$ \texttt{RS17}\\{\tiny \texttt{YZ24} $\cdot$ \texttt{KP20} $\cdot$ \texttt{HHLO24} $\cdot$ \texttt{RSSY25} $\cdot$ \texttt{HHL20} ($\mathrm{sr}=3$) $\cdot$ \texttt{AFS24}}};
+  \begin{scope}[on background layer]
+    \node[track, fit=(h3) (t3a)] (tr3) {};
+  \end{scope}
+
+  \node[thdr] (h4) at (8.05, -3.86) {Track~4: Space, Catalytic, \& Expanders ($8$c/$32$m)};
+  \node[cl, text width=7.15cm] (t4a) at (11.75, -4.82) {\texttt{LPV22} $\cdot$ \texttt{HPV24} $\cdot$ \texttt{GPT22} $\cdot$ \texttt{SS01}\\{\tiny \texttt{HozaLv25} (INW sums + $k$-wise DT) $\cdot$ \texttt{PSW25} ($s=3$ $\TCz$) $\cdot$ \texttt{TZ24}}};
+  \begin{scope}[on background layer]
+    \node[track, fit=(h4) (t4a)] (tr4) {};
+  \end{scope}
+
+  % Row 4: Track 5 & Track 6
+  \node[thdr] (h5) at (0.15, -6.36) {Track~5: Proof Complexity \& Depth-$d$ Frege ($12$c/$46$m)};
+  \node[cl, text width=7.15cm] (t5a) at (3.85, -7.32) {{\fontsize{6.2pt}{7.4pt}\selectfont\texttt{Alekseev21} $\cdot$ \texttt{BKT14} $\cdot$ \texttt{Sokolov24} $\cdot$ \texttt{PZ24} $\cdot$ \texttt{Mouli24} $\cdot$ \texttt{Khaniki22}}\\{\tiny \texttt{Sokolov22} $\cdot$ \texttt{TR15} $\cdot$ \texttt{IN14} $\cdot$ \texttt{GI17} $\cdot$ \texttt{PM23} $\cdot$ \texttt{GT24} (random 3-CNF Frege)}};
+  \begin{scope}[on background layer]
+    \node[track, fit=(h5) (t5a)] (tr5) {};
+  \end{scope}
+
+  \node[thdr] (h6) at (8.05, -6.36) {Track~6: Clocked Soundness Repair ($10$ stages / $61$m)};
+  \node[capbox, text width=7.15cm] (t6a) at (11.75, -7.32) {\textbf{Stages $2, 2\mathrm{b}, 2\mathrm{d}, 2\mathrm{e}, 2\mathrm{f}\text{-}\mathrm{A}, 2\mathrm{f}\text{-}\mathrm{B}, 2\mathrm{g}, 2\mathrm{h}, 2\mathrm{i}, 2\mathrm{j}$}\\{\tiny Legacy refutations $\to$ \texttt{Type 0} clocked kernels $\to$ Cantor anti-collapse}};
+  \begin{scope}[on background layer]
+    \node[track, fit=(h6) (t6a)] (tr6) {};
+  \end{scope}
+
+  % Bottom audit layer (exact width match to tr1/tr2)
+  \node[bar, text width=15.10cm] (bot) at (7.80, -9.25) {
+    \textbf{Kernel-Verified Audit Layer (\texttt{joshlf/pnp@c05b0231}):} $4{,}904$ total audited modules ($+285$ new; $1{,}636{,}953$ total decls)\\
+    $285$ new modules: $612{,}568$ LoC $\cdot$ $94{,}875$ \texttt{CoreM} owned decls ($98.70\%$ computable) $\cdot$ $130/285$ zero-Mathlib $\cdot$ $0$ \texttt{sorry} $\cdot$ $\{\id{propext}, \id{Classical.choice}, \id{Quot.sound}\}$
+  };
+
+  \draw[-{Stealth[length=4pt]}, black!55] (7.80, 0 |- tr1.south) -- (7.80, 0 |- tr2.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (3.85, 0 |- tr2.south) -- (3.85, 0 |- tr3.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (11.75, 0 |- tr2.south) -- (11.75, 0 |- tr4.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (3.85, 0 |- tr3.south) -- (3.85, 0 |- tr5.north);
+  \draw[-{Stealth[length=4pt]}, black!55] (11.75, 0 |- tr4.south) -- (11.75, 0 |- tr6.north);
+  \draw[-{Stealth[length=4pt]}, leangreen!70!black] (3.85, 0 |- tr5.south) -- (3.85, 0 |- bot.north);
+  \draw[-{Stealth[length=4pt]}, leangreen!70!black] (11.75, 0 |- tr6.south) -- (11.75, 0 |- bot.north);
+\end{tikzpicture}%
+}
+\caption{Six-track architecture of the $285$ newly audited Lean~4.34.0 modules ($66$ clusters and soundness-repair stages) added between \texttt{joshlf/pnp@0ad92016} ($4{,}619$ modules) and \texttt{joshlf/pnp@c05b0231} ($4{,}904$ modules).}
+\label{fig:arch}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\caption{Native Lean~4.34.0 \texttt{CoreM} and source metrics across all six tracks ($66$ clusters/stages, $285$ newly audited modules at \texttt{joshlf/pnp@c05b0231}). Columns: clusters/stages (\texttt{C}), modules (\texttt{M}), POSIX \texttt{wc -l} lines (\texttt{LoC}), lines outside comments (\texttt{LLoC}), user-written declarations (\texttt{Usr}), \texttt{CoreM} owned declarations (\texttt{Owned}), exported (\texttt{Exp.}), computable (\texttt{Comp.}, \%), \texttt{noncomputable} exported/private (\texttt{nc}), zero-Mathlib modules (\texttt{ZM}), and precompiled \texttt{.olean} size in MiB.}
+\label{tab:track_metrics}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lrrrrrrrrrrr@{}}
+\toprule
+Track & C & M & LoC & LLoC & Usr & Owned & Exp. & Comp. (\%) & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+Track~1: Boolean \& Comparators & 13 & 55 & 111,120 & 97,820 & 4,061 & 15,752 & 11,402 & 15,488 (98.32) & 264 (227/37) & 16/55 & 275.48 \\
+Track~2: Algebraic \& Barriers  & 11 & 47 & 103,488 & 92,228 & 3,612 & 14,592 & 9,123  & 14,349 (98.33) & 243 (205/38) & 17/47 & 268.63 \\
+Track~3: Comm., Query, Lifting  & 12 & 44 & 82,978  & 73,366 & 2,846 & 11,760 & 7,007  & 11,599 (98.63) & 161 (103/58) & 16/44 & 222.87 \\
+Track~4: Space, Catalytic, Exp. & 8  & 32 & 73,684  & 65,549 & 2,612 & 10,275 & 6,403  & 10,106 (98.36) & 169 (116/53) & 11/32 & 211.83 \\
+Track~5: Proof \& Depth-$d$ Frege & 12 & 46 & 108,281 & 95,782 & 3,728 & 15,717 & 10,335 & 15,473 (98.45) & 244 (194/50) & 27/46 & 288.15 \\
+Track~6: Clocked Soundness      & 10 & 61 & 133,017 & 117,329 & 5,408 & 26,779 & 13,509 & 26,630 (99.44) & 149 (91/58) & 43/61 & 475.44 \\
+\midrule
+\textbf{Total (285 new modules)} & \textbf{66} & \textbf{285} & \textbf{612,568} & \textbf{542,074} & \textbf{22,267} & \textbf{94,875} & \textbf{57,779} & \textbf{93,645 (98.70)} & \textbf{1,230 (936/294)} & \textbf{130/285} & \textbf{1,742.39} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\paragraph{Audit and citation discipline.}
+Every metric in \Cref{tab:track_metrics} and \texttt{ARTIFACT\_MAP.md} was measured directly from the tracked source tree and precompiled \texttt{.olean} artifacts at commit \texttt{c05b0231} ($612{,}568$ POSIX \texttt{wc -l} lines and $612{,}574$ physical lines, as six files omit a final newline; $1{,}827{,}031{,}928$ bytes of \texttt{.olean} files).\footnote{The repository-wide environment-audited declaration count grows from $1{,}542{,}136$ at \texttt{0ad92016} to $1{,}636{,}953$ at \texttt{c05b0231} ($+94{,}817$), whereas summing \texttt{env.getModuleIdxFor?} over the $285$ modules in a merged environment yields $94{,}875$ owned declarations; the $58$-declaration difference arises from merged-environment attribution of compiler-generated auxiliary lemmas.} Repository-wide verification via \texttt{scripts/check.sh} (recorded in \texttt{docs/verification.json}) builds all $4{,}904$ audited modules under \texttt{-DwarningAsError=true} with $0$ \texttt{sorry}, verifies all $1{,}636{,}953$ declarations strictly within $\{\id{propext}, \id{Classical.choice}, \id{Quot.sound}\}$, and passes all $8/8$ negative audit regression tests. Comment-stripped scans across all $285$ new modules confirm $0$ occurrences of \texttt{sorry}, \texttt{admit}, \texttt{native\_decide}, \texttt{maxHeartbeats}, \texttt{maxRecDepth}, \texttt{axiom}, or \texttt{implemented\_by}. In technical theorem statements below (\Cref{sec:boolean,sec:algebraic,sec:comm,sec:space,sec:proof_clocked,sec:errata}), we cite direct mathematical theorems and counterexample witnesses rather than closing \texttt{Peano}-conditional barrier wrappers, and we make no Lean~4 or cross-prover precedence claims.
+
+
+\section{Non-Monotone Boolean Circuits, Switching, Medium Fan-In, and Comparator Lower Bounds}
+\label{sec:boolean}
+
+Track~1 ($13$ clusters, $55$ modules, $111{,}120$ LoC, $15{,}752$ owned declarations, $16/55$ zero-Mathlib modules) advances non-monotone and monotone Boolean circuit lower bounds along four axes: switching-based criticality and local couplings, threshold interpolation and majority/sorting complexity, Fourier and information-theoretic branching-program trade-offs, and comparator and medium fan-in circuits.
+
+\subsection{Regular-Formula Criticality, Local Couplings, and Monotone Clique Dichotomy}
+\label{sec:boolean-switching}
+
+\paragraph{Regular-formula criticality (\texttt{Rossman19}, $6$ modules, $16{,}213$ LoC).}
+Following Rossman~\cite{Rossman2019_ccc}, \id{Rossman19CriticalityCore} through \id{RegularFormulaCriticalityRossman19Atlas} formalize criticality $\lambda(f)$---the switching parameter governing $\Pr_{\rho \sim R_p}[\mathrm{DT}_{\mathrm{depth}}(f|_\rho) \ge t] \le (p\lambda)^t$---together with canonical decision trees for regular depth-$d$ formulas, serial unpacking, and unbounded-width DNF average sensitivity.
+
+\begin{theorem}[Regular-Formula Criticality, Repaired Fourier Tails, and Section~9 Non-Monotonicity]
+\label{thm:rossman19}
+Across the six \texttt{Rossman19} modules:
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Criticality consequences and repaired LMN Fourier tails.} Every $\lambda$-critical Boolean function satisfies the decision-tree size bound and parity-correlation bound (\id{rossman19_prop13_dtSize_bound}, L827; \id{rossman19_theorem2_dtSize_bound}, L1102; \id{rossman19_theorem14_parity_correlation}, L1392 in \id{Rossman19CriticalityDTSizeCore}), along with repaired $L_2$ Fourier tail $2\exp(-k/(e\lambda))$ (\id{rossman19_theorem14_fourier_tail_sharp}, L2436; \id{rossman19_theorem14_fourier_tail_lmn}, L2521 in \id{Rossman19CriticalityCore}). Explicit counterexamples refute the printed $-k/\lambda$ exponent at $\lambda=2, k=10$ (\id{rossman19_thm14_lmn_printed_bound_refutation}, L2533), the unguarded Lemma~12 inequality (\id{lemma12_unguarded_counterexample}, L1900), and the point-mass hypothesis of Proposition~15 on $\mathrm{PARITY}_{200}$ (\id{rossman19_prop15_point_mass_refutation}, L3060; repaired bound \id{rossman19_prop15_repaired}, L2785).
+  \item \emph{Size-$m$ DNF switching, serial unpacking, and regular-formula criticality.} Canonical DNF switching and average sensitivity yield $\mathrm{AS}(f) \le \log_2 m$ with a sharpness witness (\id{rossman19_lemma17_size_dnf_switching}, L1952; \id{rossman19_cor18_size_dnf_criticality}, L2161; \id{rossman19_theorem31_dnf_avgSens}, L2615; \id{rossman19_theorem31_sharpness_witness}, L2932 in \id{Rossman19SizeDNFSwitchingAndAvgSensCore}). Combining serial canonical-tree unpacking (\id{rossman19_lemma26_serial_unpack}, L1734; \id{rossman19_lemma24_unpack}, L1744 in \id{Rossman19CanonicalTreeUnpackCore}) with depth-$d$ serial switching (\id{rossman19_prop27_serial_switching}, L1576; \id{rossman19_prop25_depth_d_switching}, L1867 in \id{Rossman19RegularFormulaCriticalityTheorem}) proves Rossman's Theorem~3 criticality bound $8(8e^2)^d ((1/d)\ln s + 1)^d$ for regular depth-$d$ formulas and general $\ACz$ circuits (\id{rossman19_theorem3_regular_formula_criticality}, L2915; \id{deMorganAC0_criticality_bound}, L3273; \id{ac0Circuit_criticality_bound}, L279 in \id{RegularFormulaCriticalityRossman19Atlas}), while refuting the omitted Section~9 canonical-tree monotonicity claim for all $m \ge 2$ with $|T(F_m)| = 2^m + 3 < 2^{m+1}$ (\id{rossman19_sec9_monotonicity_refutation}, L3297).
+\end{enumerate}
+\end{theorem}
+
+\paragraph{Monotone Clique approximation dichotomy (\texttt{BM25}, $4$ modules, $7{,}454$ LoC).}
+B{\l}asiok and Meierh{\"o}fer~\cite{Blasiok2025_ccc} break the longstanding $2^{\tilde{\Omega}(n^{1/3})}$ barrier for monotone circuits approximating $\mathrm{CLIQUE}$ by transferring the ALWZ/Rao robust sunflower bound to robust clique sunflowers via a stochastic comparison inequality $\mathrm{RCB} \le \mathrm{RB}$. In \id{BM25ProperLiftingComparisonCore}, \id{bm25_thm12_rcb_le_rb} (L1463) and \id{bm25_cor13_rcb_upper_bound} (L1553) derive the robust clique-sunflower bound (\id{bm25_lemma10_sunflower_robust_clique}, L1647). Lifting through Razborov's monotone approximation method in \id{BM25RobustCliqueSunflowerApproximationCore} proves $n^{\Omega(\delta^2\alpha)}$ gap-clique bounds and the breakthrough $2^{\Omega(\sqrt{n}/\log^{3/2} n)}$ monotone lower bound (\id{bm25_thm3_dist_clique_lb}, L2006; \id{bm25_thm3_gap_clique_lb}, L2153; \id{bm25_cor5_clique_exp_sqrt_lb}, L2202; \id{bm25_g_n_half_superpoly_lb}, L2437). On the upper-bound side, \id{BM25MonotoneCliqueGapUpperBoundCore} builds a self-contained monotone padded Batcher sorting network~\cite{Batcher1968_sorting} proving the repaired $O(n^{\delta^2 \alpha})$ upper bound and $G_{n,1/2}$ polynomial upper bound (\id{bm25_thm4_repaired_upper_bound}, L2205; \id{bm25_g_n_half_poly_ub}, L2377) while refuting the printed half-exponent $n^{\delta^2\alpha/2}$ and Lemma~30 threshold slips (\id{bm25_thm4_printed_half_exponent_refutation}, L1230; \id{bm25_lemma30_equality_refutation}, L1096), united in \id{bm25_monotone_clique_approximation_dichotomy} (L127 in \id{MonotoneCliqueApproximationDichotomyAtlas}).
+
+\paragraph{Refuting the Generalized Linial--Nisan conjecture for DNFs (\texttt{AGGM25}, $5$ modules, $13{,}436$ LoC).}
+Alekseev, G{\"o}{\"o}s, Guan, Maystre, Riazanov, Sokolov, and Yuan~\cite{Alekseev2025_ccc_gln} refute Aaronson's Generalized Linial--Nisan (GLN) conjecture for polynomial-size DNFs and characterize fooling via $\varepsilon$-local couplings. \id{AGGM25LocalCouplingCore} proves the repaired product-TV coupling bound (\id{aggm25_lemma9_coupling_tv_le}, L656, paired with sign-bug refutation \id{aggm25_lemma9_printed_sign_bug_refutation}, L493) and Theorem~3 showing $\varepsilon$-local couplings fool decision lists, DNFs, and CNFs (\id{aggm25_thm3_local_coupling_fools_decision_list}, L2524; \id{aggm25_thm3_local_coupling_fools_dnf}, L2600; \id{aggm25_thm3_local_coupling_fools_cnf}, L2622). \id{AGGM25RandomDNFRefutationCore} constructs an explicit $O(\log^3 n)$-width monotone DNF and an $(n^{-1/5}, \lfloor n^{1/5}\rfloor)$-independent distribution achieving constant distinguishing advantage (\id{aggm25_thm1_parametric}, L3052; \id{aggm25_thm1_gln_refutation_dnf}, L3229), extended in \id{AGGM25MonotoneCircuitSeparations} to the $w$-XOR tradeoff and monotone circuit witness (\id{aggm25_thm14_w_xor_tradeoff}, L2688; \id{aggm25_thm1_monotone_circuit_witness}, L2938). Finally, \id{AGGM25LocalCouplingSeparations} proves Aaronson's depth-3 surjectivity separation (\id{aggm25_thm16_surj_indep_and_depth3}, L1220) and shows one-sided semi-couplings fail to fool DNFs (\id{aggm25_thm19_semicoupling_fails_dnf}, L3361; refutation \id{aggm25_lemma18_l895_refutation}, L1782).
+
+\subsection{Threshold Interpolation \texorpdfstring{$\GCz(k)$}{GC0(k)}, Constant-Depth Sorting, Majority Composition, and Local Enumeration}
+\label{sec:boolean-threshold}
+
+\paragraph{Generalized $\ACz$ threshold interpolation (\texttt{Kumar23}, $8$ modules, $12{,}441$ LoC).}
+Formalizing Kumar~\cite{Kumar2023_ccc} together with inlined multi-switching and Fourier-tail machinery of Lyu~\cite{Lyu2022_ccc} and Tal~\cite{Tal2017_ccc}, \id{Kumar23GC0AndLTFBalanceCore} defines $\GCz(k)$ circuits whose gates are constant outside Hamming weight $\le k$ and proves $k$-balanced $\TCz(k) \subseteq \GCz(k)$ (\id{tc0BoundedBalance_subseteq_gc0}, L2786) alongside \id{kumar_odd_cutoff_counterexample} (L371) repairing an odd-$k$ cutoff oversight. \id{Kumar23SingleSwitchingBase} and \id{Kumar23MultiSwitchingAndDepthCollapseCore} prove single and bounded-repetition multi-switching and iterative depth-$d$ collapse (\id{kumar23_single_switching_subset}, L2589; \id{kumar23_multi_switching_subset}, L942; \id{kumar23_thm31_depth_collapse}, L1629; \id{kumar23_cor32_layered_collapse}, L2008). \id{Kumar23ParityCorrelationAndTightnessTheorem} and \id{Kumar23BlockParityTightnessCore} derive tight parity correlation and size lower bounds (\id{kumar23_thm33_parity_correlation}, L139; \id{kumar23_cor34_parity_size_lb}, L222), explicit depth-$d$ block-parity upper bounds (\id{kumar23_thm54_general}, L1302; \id{kumar23_thm55_blockParity}, L1013), and the switching-tightness theorem paired with a kernel refutation of Kumar's printed Theorem~52 factor at $k=4, w=2, p=1/20, t=8$ (\id{kumar23_thm52_switching_tightness}, L614; \id{kumar23_thm52_printed_bound_refuted}, L728). Working entirely in pure $\Q$ with finite sums, \id{Kumar23FourierTailBase} and \id{Kumar23FourierSpectrumCore} establish exponential Fourier tails, $L_1$, level-$k$ influence, and symmetric-function correlation bounds (\id{kumar23_thm47_esft}, L365; \id{kumar23_thm47_L1}, L397; \id{kumar23_thm50_gc0}, L482).
+
+\paragraph{Constant-depth $k$-comparator sorting networks (\texttt{DKP23}, $4$ modules, $9{,}496$ LoC).}
+Dobrokhotova-Maikova, Kozachinskiy, and Podolskii~\cite{DKP2023_itcs,DKP2024_random} determine the minimum comparator arity $k$ needed to sort $n$ elements in constant depth $d$. In \id{DKP23KComparatorNetAndAccessCore} ($3/4$ cluster modules zero-Mathlib), access stability (\id{dkp23_lemma3_access_stability}, L1493) yields the general depth-$d$ lower bound (\id{dkp23_theorem4_general_arity_lb}, L1756) and exact depth $\le 2$ arity $k=n$ (\id{dkp23_prop7_depth_le_two_eq_n}, L2166). \id{DKP23Depth3CubesAndExactArityCore} proves exact depth-$3$ arity $\max(\lceil n/2\rceil, \min(n,2))$ via the First Cubes game and a modified Batcher construction (\id{dkp23_depth3_upper_bound}, L790; \id{dkp23_depth3_lower_bound}, L2861; \id{dkp23_theorem8_depth3_exact}, L3067). \id{DKP23Depth4CubeUpperAndSecondCubesCore} pairs a self-contained $3$D-cube depth-$4$ construction of arity $\le 2\lceil n^{1/3}\rceil^2$ (\id{dkp24_lemma15_depth4_upper_bound}, L957) with a Second Cubes Hoeffding bound establishing tight $\Theta(n^{2/3})$ depth-$4$ arity (\id{dkp23_lemma12_hoeffding_substacks}, L1744; \id{dkp23_theorem11_depth4_tight}, L3185; refutation of the naive union-bound threshold in \id{naive_threshold_8e6_union_bound_fails}, L1540), contrasted in \id{DKP23ConstantDepthSortingAtlas} against Amano's monotone $\mathrm{MAJ}_7$ circuit (\id{amano18_maj7_spec}, L304; \id{dkp23_vs_monoThreshold_and_aks83_separation}, L335).
+
+\paragraph{Majority composition complexity (\texttt{LRT22}, $4$ modules, $5{,}091$ LoC) and local enumeration (\texttt{GPPST24}, $4$ modules, $7{,}090$ LoC).}
+Lecomte, Ramakrishnan, and Tan~\cite{Lecomte2022_ccc} study $k$-local composition complexity $\mathrm{CC}_k(\mathrm{Maj}_n)$ via discrete Shannon information theory. \id{LRT22EntropyAndInfoTheoryCore} and \id{LRT22CompositionAndPartialHWCore} establish quadratic binary entropy bounds (\id{binEntropy_half_sub_le}, L316), self-containing query reduction (\id{lemma11_varDeg_eq}, L497), and partial/total Hamming-weight mutual-information bounds (\id{lemma26_partial_hw_condEntropy_le}, L967; \id{thm24_hw_compComplexity_lb}, L1308). \id{LRT22MajorityCompositionAndBPTheorem} proves unconditional $\mathrm{CC}_k(\mathrm{Maj}_n) = \Omega((n/k)\min(\log k, \log(n/k)))$, matching upper bounds, and $\Omega_W(n\log n)$ length lower bounds for bounded-width branching programs (\id{lrt22_theorem28_maj_composition_lb}, L863; \id{lrt22_theorem1_maj_subpoly_lb}, L1018; \id{maj_compComplexity_ub}, L1157; \id{lrt22_theorem3_bounded_width_bp_length_lb}, L1865).
+
+Complementing this from depth-$3$ circuits, Gurumukhani, Paturi, Pudl{\'a}k, Saks, and Talebanfard~\cite{Gurumukhani2024_ccc} bound local enumeration $\mathrm{Enum}(3,t)$ via transversal trees and exact $\Q(\sqrt{3})$ recurrences. \id{GPPST24TransversalTreeCore} through \id{GPPST24LocalEnumMajorityAtlas} prove $\mathrm{Enum}(3,t) \le 3^t$ ($3t \le n$) and $\le 1.5982^n (n+1)$ ($2t \le n$) (\id{gppst24_theorem4_local_enum_3}, L1541; \id{card_alphaMinimal_le_thm4}, L1668), deriving the exponential depth-$3$ majority lower bound $\Sigma_3^3(\mathrm{Maj}_n) \ge 1.251^n / (6(n+1)^2)$ for all $n$ alongside hypergraph Tur{\'a}n bounds (\id{gppst24_proposition3_sigma3_cover}, L1739; \id{gppst24_corollary5_maj_sigma3_3_lb}, L2045; \id{gppst24_turan_RPlus_three_bound}, L2133; Allender contrast \id{gppst24_vs_allender89_maj_contrast}, L219).
+
+\subsection{\texorpdfstring{$\ACz \circ \mathrm{MOD}_2$}{AC0 o MOD2}, De Morgan Noise Stability, Random-Query BPs, and Bounded-Treewidth NROBPs}
+\label{sec:boolean-fourier-bp}
+
+\paragraph{$\ACz \circ \mathrm{MOD}_2$ lower bounds for inner product and bent functions (\texttt{CGJWX16}, $3$ modules, $6{,}492$ LoC).}
+Cheraghchi, Grigorescu, Juba, Wimmer, and Xie~\cite{Cheraghchi2016_icalp,Cheraghchi2018_jcss} establish superlinear lower bounds for $\ACz \circ \mathrm{MOD}_2$ circuits computing Boolean inner product $\mathrm{IP}_n$ and bent functions. Using pure-rational Chebyshev moment-matching and codimension trimming (\id{cgjwx_moment_matching_sample_bound}, L637; \id{subspace_codim_trim_spec}, L1351 in \id{CGJWXAC0Mod2MomentMatchingCore}), \id{CGJWXDepth4IPLowerBoundTheorem} proves the depth-$4$ $\Omega(n^2/\log^6 n)$ lower bound (\id{cgjwx_thm3_depth4_ac0_mod2_ip_lb}, L1526), and \id{CGJWXBentDeterministicRestrTheorem} proves affine non-constancy of bent functions and arbitrary-depth $\Omega(n^{1 + 4^{-k}})$ lower bounds (\id{cgjwx_lemA1_bent_nonconstant_on_linear_subspace}, L256; \id{cgjwx_thm31_34_arbitrary_depth_bent_lb}, L1787; \id{cgjwx_thm31_ip_lb}, L1895).
+
+\paragraph{De Morgan formula noise stability (\texttt{GKR12}, $3$ modules, $5{,}074$ LoC) and random-query BPs (\texttt{DINUR23}, $2$ modules, $6{,}990$ LoC).}
+Formalizing Ganor, Komargodski, Lee, and Raz~\cite{Ganor2013_eccc}, \id{DeMorganGeneralizedKhrapchenkoCore} proves the division-free $p$-noise generalized Khrapchenko bound (\id{ns_p_sq_sub_le}, L1026), \id{DeMorganNoiseStabilityFourierTheorem} proves $O(\sqrt{s})$ average sensitivity and repaired $K \ge 2$ Fourier concentration (\id{cor84_avgSensitivity_le_minLeafSize}, L861; \id{thm14_fourier_concentration_repaired}, L969; \id{cor81_l2_approx_poly}, L1454) while refuting Revision~1's literal Theorem~1.4 threshold on $\mathrm{PARITY}_2$ (\id{rev1_literal_thm14_parity2_counterexample}, L1052), and \id{DeMorganAdversarySpectrumBridge} lifts all spectrum bounds to the non-negative quantum adversary bound (\id{lemma52_Hp_sq_le_adv}, L1048; \id{thm14_fourier_concentration_of_adv}, L1395).
+
+In \id{Dinur23HellingerAndMissingElementCore} and \id{Dinur23RandomQueryBPLowerBounds} ($2/2$ zero-Mathlib), formalizing Dinur~\cite{Dinur2024_soda}, base-$2$ information complexity and Hellinger distance yield multiparty \texttt{Missing-Element} lower bounds for both constant error and near-$1/2$ error (\id{prop12_pub_cost_lb_const_err}, L3306; \id{prop13_pub_cost_lb_near_half}, L3425), compiling through deduplicated random-query simulation (\id{prop14_me_from_rqbp}, L2548) to general and Majority time-space lower bounds for random-query branching programs (\id{thm2_rqbp_time_space_lb}, L3116; \id{thm3_majority_time_space_lb}, L3388).
+
+\paragraph{Bounded-treewidth NROBPs via partial matching width (\texttt{RAZGON17}, $4$ modules, $7{,}864$ LoC).}
+Formalizing Razgon~\cite{Razgon2017_arxiv}, \id{PartialMatchingWidthCore} proves ternary-tree witnessing and bounded-treewidth partial matching width lower bounds (\id{theorem1_completeTernary_witnessing}, L3122; \id{theorem2_bounded_tw_partialMatchingWidth}, L3359), \id{SolutionCountingDecisionTreeCore} proves exact rational positive $2$-CNF solution-counting decision-tree bounds (\id{theorem6_scdt_weight_le_alphaU}, L1342; \id{theorem4_solution_counting_bound}, L1710), and \id{BoundedTreewidthNROBPLowerBoundTheorem} constructs an explicit $(3n+1)|N|$ Okol'nishnikova uniformizer (\id{prop1_uniformOneNBP_path_vars_eq}, L894) and repaired multi-bottleneck trace analysis yielding $n^{\Omega(k)}$ $\NROBP$ lower bounds for bounded-treewidth positive $2$-CNFs (\id{lemma8_multi_bottleneck_trace}, L1680; \id{theorem3_bounded_tw_nrobp_lower_bound}, L2073; \id{exists_bounded_tw_class_hard_for_nrobp}, L2178).
+
+\subsection{Non-Monotone Comparator Circuits and Medium Fan-In Circuits}
+\label{sec:boolean-comp-med}
+
+\begin{theorem}[Non-Monotone Comparator Bounds (\texttt{GR20}) and Medium Fan-In NOF Bounds (\texttt{HR15})]
+\label{thm:gr20-hr15}
+Across the three \texttt{GR20} modules ($5{,}096$ LoC) and five \texttt{HR15} modules ($8{,}383$ LoC):
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Non-monotone comparator circuits~\cite{Gal2020_itcs,Cook2014_comparator}.} Over \id{SeqCompCircuit} (\id{GR20ComparatorCircuitLowerBoundsCore}), eliminating useless comparator gates requires swapping wire indices across all downstream gates and redirecting the output wire (\id{proposition4_remove_useless_gates}, L1139; naive elimination refuted on $x_0 \wedge x_1$ in \id{gr20E1_naive_corrupts_witness}, L1007, and missing output-wire redirection in \id{gr20E1_missing_outWire_witness}, L1016). Every $w$-wire circuit with all gates useful has $\le w(w-1)/2$ gates (\id{theorem2_useful_gates_le_choose}, L1450; tight via bubblesort in \id{bubblesortCircuit_allUseful}, L1727), yielding generalized Nechiporuk $\Omega((n/\log n)^{3/2})$ comparator lower bounds for Element Distinctness and $\mathrm{ISA}_k$, contrasted against linear-size $\mathrm{PARITY}_n$ vs.\ quadratic De Morgan formulas (\id{theorem1_compCircuit_real_lb}, L843; \id{isa_comparator_lb}, L1023; \id{parity_formula_vs_comparator_separation}, L1600 in \id{GR20NechiporukLowerBoundsAndModelsCore}).
+  \item \emph{Medium fan-in circuits, depth-2 separation, and $\mathrm{GIP}$ via BNS92 NOF~\cite{Hrubes2015_ccc,Babai1992_jcss}.} Over \id{MedFanInCircuit} (\id{HR15MediumFanInCore}), Proposition~4 simulates depth-$2$ circuits and Proposition~5 constructs general medium-fan-in pointer circuits (\id{hr15_prop4_depth2_simulation}, L694; \id{hr15_prop5_ptr_circuit_ub}, L1725; $B_2$ embedding \id{hr15_b2Circuit_embedding}, L2086). In \id{HR15Depth2AndFormulaLBTheorem}, falsifying the printed $\ell > 100$ Claim~3 threshold at $\ell = 128$ (\id{hr15_claim3_falsify_ell_128}, L1167) and repairing it at $\ell \ge 4096$ (\id{hr15_claim3_repaired_4096}, L1409) yields Nechiporuk formula bounds, depth-$2$ pointer lower bounds, and an exponential depth-$2$ vs.\ general separation (\id{hr15_theorem3_formula_nechiporuk_lb}, L760; \id{hr15_theorem2_depth2_ptr_lb}, L1527; \id{hr15_exponential_depth2_vs_general_separation}, L1643). In \id{HR15MediumFanInNOFTheorem}, a repaired two-phase bipartite covering lemma (\id{hr15_lemma6_repaired_two_phase}, L763) compiles medium-fan-in circuits into Babai--Nisan--Szegedy multiparty NOF protocols (\id{medFanInCircuit_to_nofProtocol}, L1093), proving unconditional $\Omega(\gamma \log^2 n)$ lower bounds for Generalized Inner Product $\mathrm{GIP}$ (\id{hr15_theorem1_gip_circuit_lb}, L1932). Finally, \id{HR15CrossModelBridgesTheorem} establishes Propositions~7--10 bridging medium fan-in to Valiant $B_2$ depth, oblivious BP time-space, depth-$3$ $\ACz$, and $\F_2$-variety extractors (\id{hr15_prop7_valiant_b2_depth_bridge}, L911; \id{hr15_prop8_oblivious_bp_timespace_lb}, L1322; \id{hr15_prop9_depth3_ac0_simulation}, L1551; \id{hr15_prop10_f2_variety_extractor_bridge}, L1813).
+\end{enumerate}
+\end{theorem}
+\noindent\emph{Scope note:} All theorems in Track~1 are unconditional over their explicit finite combinatorial, circuit, or branching-program models, with parameter thresholds recorded in their signatures (e.g., $\ell \ge 4096$ in \texttt{HR15} Claim~3; $K \ge 2$ in \texttt{GKR12} Theorem~1.4).
+
+
+\section{Algebraic Circuits, Uniform Depth-3 PIT, Tensor Rank Non-Multiplicativity, and Algebraic Proof Barriers}
+\label{sec:algebraic}
+
+Track~2 ($11$ clusters, $47$ modules, $103{,}488$ LoC, $14{,}592$ owned declarations, $17/47$ zero-Mathlib modules) formalizes algebraic lower bounds from depth-$3$ and non-commutative circuits through multilinear depth reduction, sharp relative-rank and treebias proof barriers, uniform \id{BinaryMachine} depth-$3$ $\PIT$, and outer-tensor rank non-multiplicativity.
+
+\subsection{Almost-Cubic Depth-3, Homogeneous Non-Commutative, and Multi-\texorpdfstring{$k$}{k}-ic Lower Bounds}
+\label{sec:alg-depth3-nc}
+
+\paragraph{Almost-cubic unrestricted depth-$3$ bounds (\texttt{KST16}, $4$ modules, $8{,}031$ LoC).}
+Kayal, Saha, and Tavenas~\cite{Kayal2016_icalp} break the quadratic barrier for unrestricted non-homogeneous depth-$3$ arithmetic circuits over arbitrary fields using composed Nisan--Wigderson polynomials and affine-projected shifted partial derivatives. \id{KST16ComposedNWPolynomialCore} builds the explicit $\VNP$ polynomial family (\id{kstPolyFamily_inVNP}, L2914; \id{kst16_theorem5_sspDim_lb}, L3295) while documenting Bertrand ceiling overshoot (\id{bertrand_ceil_overshoot_counterexample}, L155). \id{KST16ShiftedPartialsAndPruningCore} formalizes affine pruning (\id{kst16_lemma6_and_cor7_affine_pruning}, L1600; \id{kst16_prop19_cone_intersection}, L1825) alongside counterexamples for zero factors and small blocks (\id{lemma21_zero_factor_counterexample}, L229; \id{obs9_lemma22_small_blocks_counterexample}, L810). \id{KST16AlmostCubicAndHighDegLBTheorem} completes the $\Omega(N^3/\ln^2 N)$ depth-$3$ lower bound for $\VNP$, the $\Omega(n^2/\ln^2 n)$ symmetric-circuit bound, and the $2^{\Omega(n)}$ high-degree ($d \ge n$) homogeneous depth-$3$ bound for an explicit layered ABP (\id{kst16_theorem1_vnp_almost_cubic_package}, L722; \id{kst16_theorem2_symmetric_circuit_lb_anyField}, L814; \id{kst16_theorem3_high_deg_homog_depth3_lb}, L2303; closed-ball counterexample \id{claim25_closed_ball_overshoot_counterexample}, L1559).
+
+\paragraph{Homogeneous non-commutative DAG circuits (\texttt{CH23}, $4$ modules, $9{,}752$ LoC).}
+Chatterjee and Hrube{\v{s}}~\cite{Chatterjee2023_ccc} prove superlinear and quadratic lower bounds against homogeneous non-commutative DAG circuits over every field $F$ (including $\F_2$). \id{CH23NonCommWeightedChainRuleCore} proves a repaired weighted Baur--Strassen first-position chain rule (\id{lemma11_homogNCCircuit_firstDeriv}, L3254) after refuting the zero-weight edge case (\id{claim12_zero_weight_chain_rule_counterexample}, L1769). \id{CH23BivariateAndMultivarCircuitLBCore} combines an interval-projection measure $\mu_\ell$ with constructive de Bruijn Eulerian tours to prove $\Omega(d/\log d)$ bivariate and $\Theta(d\log n / \log d)$ multivariate homogeneous bounds (\id{thm1_bivariate_homogNCCircuit_lb}, L2178; \id{thm2_multivar_homogNCCircuit_lb}, L3224). \id{CH23OrderedSetSplittingAndKaratsubaTheorem} proves the tight $\Omega(n^2)$ homogeneous lower bound for central ordered symmetric polynomials $\mathrm{OS}_n^{n/2}$ (\id{thm3_central_orderedSymPoly_homogNCCircuit_lb}, L725), contrasted against subquadratic non-homogeneous Karatsuba $O(n^{\log_2 3})$ and Vandermonde $O(n\log n)$ upper bounds over arbitrary fields including characteristic~$2$ (\id{prop4b_karatsuba_char2_ub}, L2292; \id{prop4b_karatsuba_separates_homog_centrally}, L2303; \id{prop4b_vandermonde_nonscalar_ub}, L2766).
+
+\paragraph{Multi-$k$-ic depth-$3$ circuits (\texttt{KS15}, $4$ modules, $6{,}355$ LoC).}
+Formalizing Kayal and Saha~\cite{Kayal2015_stacs}, \id{KS15MultiKicHardPolyCore} defines syntactic multi-$k$-ic depth-$3$ circuits (\id{IsMultiKicSPS}, L164), proves submultiplicativity of evaluation dimension (\id{ks15_lemma4_evalDim_mul}, L346), and constructs an explicit $\VNP$ polynomial with full Vandermonde Kronecker rank (\id{ks15_lemma5_evalDim_hardPoly_infinite}, L2182; finite-field $\Z/2\Z$ counterexample \id{ks15_e1_zmod2_counterexample}, L2198). Using greedy conflict coloring and finite-cube Chernoff bounds (\id{KS15GreedyColoringAndChernoffCore}), \id{KS15MultiKicDepth3LowerBound} proves the exponential multi-$k$-ic depth-$3$ lower bound for all $k \ge 2$ (\id{ks15_lemma11_term_evalDim_bound}, L681; \id{ks15_thm2_multiKic_depth3_exp_lb}, L1600) while certifying why $k=1$ fails Lemma~11 (\id{ks15_catch1_k1_counterexample}, L633).
+
+\subsection{Set-Multilinear Formulas, Multilinear Depth Reduction, Determinants vs.\ ABPs, and Random-Projection Shrinkage}
+\label{sec:alg-multilin-ckv}
+
+\paragraph{Set-multilinear formulas (\texttt{KS22}, $4$ modules, $8{,}177$ LoC) and multilinear depth reduction (\texttt{KOS19}, $5$ modules, $9{,}949$ LoC).}
+Kush and Saraf~\cite{Kush2022_ccc} improve set-multilinear formula bounds over arbitrary fields via $\mathrm{GF}(2^m)$ Nisan--Wigderson polynomials and pure-$\Q$ central binomial clubbing. \id{KS22NWSetMultilinearCore} and \id{KS22ClubbingAndBinomialCore} establish binarization and clubbed weight concentration (\id{binarize_spec}, L2884; \id{ks22_claim11_clubbed_weight_concentration}, L2076), and \id{KS22SetMultilinearFormulaLBTheorem} proves $d^{\Omega(d^{1/\Delta}/\Delta)}$ bounded-depth and $d^{\Omega(\log d)}$ unbounded-depth lower bounds (\id{ks22_nw_boundedDepth_treeDAG_circuit_lb}, L1166; \id{ks22_nw_unbounded_setMultilin_formula_lb}, L2593; \id{ks22_nw_unbounded_treeDAG_circuit_lb}, L2607) paired with four literature-errata counterexamples (\id{ks22_erratum_e1_odd_degree_counterexample}, L2625; \id{ks22_erratum_e2_delta1_counterexample}, L2639).
+
+Kumar, Oliveira, and Saptharishi~\cite{Kumar2019_icalp} establish near-optimal depth reductions for syntactically multilinear and multi-$k$-ic circuits via right-heavy edge-frontier quotients. \id{KOS19EdgeFrontierBase}, \id{KOS19EdgeFrontierQuotientCore}, \id{KOS19RightHeavyMultiKicBalanceCore}, and \id{KOS19DepthDeltaReductionCore} prove DAG binarization, right-heavy orientation, proof-tree edge-frontier decompositions (\id{kos19_lemma41_val_decomp}, L1393; \id{kos19_lemma41_quot_decomp}, L1750; counterexample at $t=2, m=1$ in \id{kos19_erratum_e5_t2_m1_counterexample}, L2241), balanced degree-halving compilation (\id{kos19_theorem51_balance}, L2439), depth-$2\Delta$ and depth-$4$ multi-$k$-ic reductions, and the $d = \omega(n/\log n)$ multilinear lower-bound bridge (\id{kos19_theorem18_depth_delta_reduction}, L2413; \id{kos19_theorem17_depth4_reduction}, L2594; \id{kos19_corollary19_multilin_lb}, L2851).
+
+\paragraph{Determinants versus homogeneous ABPs (\texttt{CKV24}, $2$ modules, $5{,}082$ LoC) and random-projection cubic formula bounds (\texttt{FMT21}, $4$ modules, $11{,}119$ LoC).}
+Chatterjee, Kumar, and Volk~\cite{Chatterjee2024_itcs} prove that small determinantal representations compile into small homogeneous algebraic branching programs over arbitrary fields. \id{CKV24RegularDetNormalFormAndWidthCore} proves regular determinantal normal form with width $s-1$ (\id{ckv24_thm3_1_rdc1_width_s_sub_1}, L1748; \id{ckv24_thm3_1_of_rank_sub_one}, L2350), and \id{CKV24DetToHomogABPTheorem} establishes the sharp Observation~4.5 truncation cutoff, the $(f\neq 0)$-guarded corank inequality, factored homogeneous ABP compilation, and $\mathrm{poly}\text{-}\mathrm{dc} \subseteq \VBP$ (\id{ckv24_obs4_5_sharpness_witness}, L172; \id{ckv24_cor4_4_const_rank_ge_s_sub_d}, L460; \id{ckv24_thm5_6_r_regular_dc_to_habp}, L2387; \id{ckv24_thm4_1_dc_to_habp}, L2522; \id{ckv24_polyDetComp_subset_inVBP}, L2577).
+
+Bridging Boolean formula depth reduction and KRW composition alongside the multilinear depth-reduction landscape, Filmus, Meir, and Tal~\cite{Filmus2021_itcs} introduce $(q_0, q_1)$-hiding and fixing random projections to achieve near-cubic De Morgan formula lower bounds for $\ACz$. \id{FMT21HidingProjectionBase}, \id{FMT21FormulaBalanceAndFixingCore}, \id{FMT21HidingProjectionShrinkageCore}, and \id{FMT21AC0CubicFormulaLBTheorem} prove Bonet--Buss balancing, quadratic fixing and hiding shrinkage (\id{fmt21_thm3_6_fixing_shrinkage}, L2848; \id{fmt21_thm4_5_hiding_shrinkage}, L1265; \id{fmt21_lemma5_3_join_hiding}, L1657), min-entropy Khrapchenko and KRW partial composition bounds (\id{fmt21_krw_thm7_1_m4}, L2264), and the flagship $n^{3-o(1)}$ De Morgan formula lower bound for depth-$5$ $\ACz$ (and general Andreev functions) together with the cubic ceiling remark (\id{fmt21_thm7_6_ac0_cubic_formula_lb}, L1994; \id{fmt21_remark7_8_cubic_ceiling}, L2013; \id{fmt21_thm7_9_general_andreev}, L2283).
+
+\subsection{Golden-Ratio \texorpdfstring{$\IMM$}{IMM} Lower Bounds, Lopsided \texorpdfstring{\texttt{Treebias}}{Treebias}, and Algebraic Proof Barriers}
+\label{sec:alg-bds-lst}
+
+Following the breakthrough superpolynomial constant-depth algebraic circuit lower bounds of Limaye, Srinivasan, and Tavenas~\cite{Limaye2025_jacm}, two landmark 2022 papers~\cite{Bhargav2022_mfcs,Limaye2022_ccc} both sharpen the exponent and prove formal \emph{algebraic proof barriers} showing why relative partial-derivative rank on lopsided set-multilinear polynomials cannot separate $\VP$ from $\VNP$ at higher depths.
+
+\begin{theorem}[Golden-Ratio $\IMM$ Bounds (\texttt{BDS22}), Lopsided \texttt{Treebias} ($\Theta(d^{1/4})$), and Higher-Depth Proof Barriers (\texttt{LST22})]
+\label{thm:bds22-lst22}
+Across the five \texttt{BDS22} modules ($10{,}736$ LoC, $4/5$ zero-Mathlib) and six \texttt{LST22} modules ($16{,}329$ LoC):
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Golden-ratio Fibonacci exponent and relative-rank proof barrier~\cite{Bhargav2022_mfcs}.} \id{BDS22FibonacciDiophantineCore} and \id{BDS22DirichletFractionalCostCore} formalize the Fibonacci exponent $G(\Delta) = F(\Delta)-1 < 2^\Delta - 1$ and rational Dirichlet fractional-cost schedules (\id{bds22_lemma17_c_bounds}, L872; \id{bds22_lemma18}, L1385; \id{bds22_lemma14_multiWeight}, L2688), accompanied by counterexamples at $\lambda = 2$ and exact rational denominators (\id{bds22_erratum_e1_lambda2_counterexample}, L1036; \id{bds22_erratum_e5_rational_fc_zero}, L825). \id{BDS22RankMaxFormulaCore} compiles rank-maximal set-multilinear word formulas (\id{bds22_lemma11_twoWeight}, L2248; \id{bds22_claim15_multiWeight}, L2852), and \id{BDS22RelativeRankBarrierCore} proves all-field set-multilinear and constant-depth $\IMM$ lower bounds (\id{bds22_theorem2_setMultilin_lb}, L1046; \id{bds22_theorem1_general_circuit_lb}, L1128) together with the $\gamma = d^{o(1)}$ relative-rank barrier showing every word signature admits small rank-maximal formulas (\id{bds22_theorem3_multiSize_barrier}, L1248; \id{bds22_corollary4_relative_rank_barrier}, L1342).
+  \item \emph{Lopsided \texttt{Treebias}, exact $\Theta(d^{1/4})$ depth-$3$ characterization, and $\Delta = 1025$ repair~\cite{Limaye2022_ccc}.} \id{LST22TreebiasDirichletCore}, \id{LST22UPTAndIMMLopsidedCore}, and \id{LST22DyadicTightnessAndIMMLem7Core} establish the equivalence of tree-bias and node-bias, the Generalized Dirichlet Principle, unique parse-tree (UPT) relative-rank bounds, dyadic full-rank tightness, and greedy-permuted $\IMM$ bounds (\id{lst22_prop17_nodeBias_treeBias_equiv}, L2398; \id{lst22_lemma9_generalized_dirichlet}, L2473; \id{lst22_theorem3_part1_circuit}, L2023; \id{lst22_theorem3_part2_wordSig}, L1545; \id{lst22_lemma7_imm_constDepth_lb}, L3463). \id{LST22LopsidedOptimalBarrierTheorem} and \id{LST22HigherDepthBarrierCore} prove matching upper and lower bounds pinning depth-$3$ lopsided \texttt{Treebias} at exact $\Theta(d^{1/4})$ (\id{lst22_theorem23_depth3_nodebias_ub}, L2890; \id{lst22_prop25_depth3_nodebias_lb}, L338; \id{lst22_theorem4_optimal_depth3}, L691) and establish the higher-depth barrier (\id{lst22_theorem27_higher_depth_barrier}, L3125) after formally falsifying the paper's original constant $C(\Delta)$ at $\Delta = 1025$ (\id{lst22_orig_C_delta_fails_13_14}, L801) and certifying the repaired constant (\id{lst22_repaired_C_delta_passes_12_13_14}, L1239).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Uniform \texorpdfstring{\id{BinaryMachine}}{BinaryMachine} Depth-3 PIT and Tensor Rank Non-Multiplicativity}
+\label{sec:alg-acdm-cjz}
+
+\paragraph{Uniform depth-$3$ PIT across $\Q$, $\Q(i)$, and $\Z/p\Z$ (\texttt{ACDM18}, $5$ modules, $11{,}827$ LoC).}
+Arvind, Chatterjee, Datta, and Mukhopadhyay~\cite{Arvind2018_arxiv} beat brute force for deterministic white-box depth-$3$ polynomial identity testing via scaled Hadamard-Ryser formulas, symmetrized non-commutative ABPs, and explicit perfect hash families (PHFs) in small characteristic. \id{ACDM18ScaledHadamardRyserCore} proves the characteristic-$0$ Theorem~1 algorithm over $\Q$ and $\Q(i)$ (\id{lemma1_nc_ryser_eq}, L565; \id{lemma3_scaledHadamard_prod_perm}, L1075; \id{acdm18_thm1_rat_pit}, L1590; \id{acdm18_thm1_gaussRat_pit}, L1606) with unpadded-homogenization counterexample \id{acdm18_e4_unpadded_homog_counterexample} (L435). \id{ACDM18ExplicitPHFCharLeqPITTheorem} formalizes Theorems~2 and~3 over finite fields and small characteristic (\id{acdm18_thm2_opCount_gamma3}, L660; \id{acdm18_thm3_smallChar_pit}, L2373), catching a $\F_2$ symmetric-term cancellation bug in the naive variable collapse (\id{acdm18_e1_gf2_buggy_counterexample}, L2650) and an iterated-Hadamard degree slip (\id{acdm18_e2_iterated_hadamard_degree_counterexample}, L2714). Crucially, \id{ACDM18UniformBMWordArithCore}, \id{ACDM18UniformBMAndBarrierBridge}, and \id{ACDM18PITBarrierAtlas} compile all three PIT algorithms down to bit-bounded uniform \id{BinaryMachine} deciders in $\Poly$ and $\mathrm{FPT}$ across $\Q$, $\Q(i)$, and every $\Z/p\Z$ including $\F_2$ (\id{acdm18_thm1_rat_fpt_bm}, L1156; \id{acdm18_thm1_gaussRat_in_BM_P_and_fpt}, L1193; \id{acdm18_thm2_zmod_in_BM_P_and_fpt}, L2529; \id{acdm18_thm3_zmod_in_BM_P_and_fpt}, L1404; \id{acdm18_thm3_gf2_in_BM_P_and_fpt}, L1479).
+
+\paragraph{Tensor rank non-multiplicativity and the generalized-flattening barrier (\texttt{CJZ18}, $4$ modules, $6{,}131$ LoC).}
+Christandl, Jensen, and Zuiddam~\cite{Christandl2018_laa} prove that tensor rank is strictly non-multiplicative under the outer (Kronecker) tensor product and that every generalized flattening rank bound---including Koszul flattenings---is multiplicative and therefore structurally barred from detecting such gaps. \id{CJZ18TensorDegenerationAndDeborderingCore} proves tensor degeneration, quantitative debordering, and Fekete asymptotic bounds (\id{cjz18_cor_10_part1}, L2476; \id{cjz18_cor_11_square}, L2581; \id{cjz18_cor_12}, L3025). \id{CJZ18TensorRankNonMultiplicativity} constructs explicit strict non-multiplicativity witnesses for $W$-tensors and Strassen tensors over $\Q(\sqrt{2})$, $\Z/7\Z$, and $\Z/5\Z$ with sharp threshold certification (\id{cjz18_prop_13}, L453; \id{cjz18_prop_14_ratSqrt2}, L881; \id{cjz18_prop_14_zmod7}, L893; \id{cjz18_prop_17_q7_zmod5}, L1434; \id{cjz18_prop_17_threshold_sharp}, L1459). Building atop \id{KoszulFlatteningTensorCore}, \id{CJZ18GeneralizedFlatteningMultiplicativity} proves the multiplicativity barrier for geometric and pointwise generalized flattenings (\id{cjz18_prop_20_geom}, L807; \id{cjz18_generalized_flattening_barrier}, L875; \id{cjz18_prop_20_koszul}, L1037) and proves that the \texttt{[Infinite F]} hypothesis in Lemma~19 is sharp by constructing an explicit $\F_2$ flattening whose pointwise max-rank ($2$) is strictly below its geometric max-rank ($3$) (\id{cjz18_lem_19_gf2_pointwise_lt_geom}, L1292).
+\noindent\emph{Scope note:} \texttt{CJZ18} formalizes Sections~1--4 of~\cite{Christandl2018_laa} (explicitly noting that Pieri/Schur Young flattenings of Proposition~21 and Section~5 are out of scope). All lower bounds and PIT realizations in Track~2 are unconditional over their stated fields and circuit models.
+
+
+\section{Communication Complexity, Query Composition, Sign-Rank, and Lifting Dichotomies}
+\label{sec:comm}
+
+Track~3 ($12$ clusters, $44$ modules, $82{,}978$ LoC, $11{,}760$ owned declarations, $16/44$ zero-Mathlib modules) formalizes separations between algebraic/analytic communication measures ($\gamma_2$, sign-rank, approximate rank, discrepancy, log-rank) and randomized or oracle-assisted communication models, alongside query composition, gadgetless lifting, and complete lifting dichotomies.
+
+\subsection{Factorization Norm (\texorpdfstring{$\gamma_2$}{gamma2}), Equality Oracles, and Log-Rank Refutations}
+\label{sec:comm-gamma2}
+
+\paragraph{Exponential separation of $\gamma_2$ from randomized communication (\texttt{CHHS23}, $4$ modules, $5{,}299$ LoC).}
+Cheung, Hatami, Hosseini, and Shirley~\cite{Cheung2023_ccc} separate the exact factorization norm $\gamma_2$ from bounded-error randomized communication complexity using Point--Line incidence and Integer Inner Product ($\mathrm{IIP}_t$). \id{CHHS23PointLineCRTProtocolCore} builds $O(\log\log p)$ Chinese-Remainder-Theorem private/public-coin protocols (\id{pl_hasPrivCoRPCost}, L694; \id{plZp_hasPrivCoRPCost}, L816; \id{iip_hasPrivCoRPCost}, L1110) with sharpness counterexamples (\id{plZp_sqrt_sharp_counterexample}, L160; \id{pl_2p_modulus_counterexample}, L806). \id{CHHS23FourierFourthMomentCore} avoids SVD by proving fourth-moment $\Z/p\Z$ Fourier spectral-norm bounds (\id{phi4_eq_card_le}, L1098; \id{exists_negClosed_S_opNorm_lt}, L1524), and \id{CHHS23Gamma2AndEqOracleSeparationTheorem} proves $\|\mathrm{PL}\|_{\gamma_2} > 2^{n/32}$ for all $n \ge 133$ (with exact boundary witness at $n=132$ in \id{theorem3_sharp_threshold_132_negctrl}, L1643) against $R^{10}(\mathrm{PL}) = O(\log n)$, yielding exponential approximate-vs.-exact $\gamma_2$ gaps, linear $\mathsf{UP}^{\mathrm{eq}}$ and $D^{\mathrm{eq}}$ lower bounds, and the $\mathrm{IIP}_t$ separation for all $t \ge 3$ (\id{theorem3_gamma2Norm_pow32_gt}, L1724; \id{theorem3_in_corpcc}, L1832; \id{corollary6_approxGamma2_poly_vs_gamma2_exp}, L1843; \id{corollaries7_8_upeq_linear_lb}, L1862; \id{corollary10_iip_ge3_separation}, L1898).
+
+\paragraph{Equality is far weaker than constant-cost communication (\texttt{GHR25}, $4$ modules, $7{,}652$ LoC).}
+G{\"o}{\"o}s, Harms, and Riazanov~\cite{Goos2025_random} sharpen the equality-oracle separation to constant-cost communication $\BPP_0^{\mathrm{cc}}$ using the $\F_2$-rank-$\le 1$ matrix problem $\mathrm{RankOne}_n$. \id{GHR25RankOneEqualityCore} establishes a $32$-query randomized parity-decision-tree and $64$-bit $\coRP_0^{\mathrm{cc}}$ protocol (\id{rankOneBool_hasCoRPPDT_32_eps}, L1298; \id{hasCoRPCost_rankOne_le_64}, L1404; \id{rankOneFamily_in_coRP0cc}, L1771). \id{GHR25Gamma2AndFourierSeparationTheorem} proves $\gamma_2(\mathrm{RankOne}_n) = 2^{\Omega(n)}$, exact $\Theta(n)$ equality-oracle complexity, $\BPP_0^{\mathrm{cc}} \not\subseteq \Poly^{\mathrm{Eq}}$, and exponential Fourier $L_1$ and parity-decision-tree size lower bounds (\id{thm9_gamma2_rankOne_sq_ge}, L1236; \id{thm4_bpp0_not_subset_peq}, L1450; \id{cor18_rankOne_approx_vs_exact_fourierL1}, L1786; \id{cor19_rankOne_pdt_size_exp_lb}, L1980). \id{GHR25BlockyCoverNDEqAndHDkTheorem} proves exponential blocky-cover lower bounds giving $\BPP_0^{\mathrm{cc}} \not\subseteq \NP^{\mathrm{Eq}}$ (\id{thm12_bc_rankOne_exp_lb}, L1298; \id{thm12_bpp0_not_subset_npeq}, L1529), and inlines a patched $k$-Hamming-distance-to-equality reduction establishing $\mathrm{RankOne}_n \notin \Poly^{\mathrm{HD}_k,\mathrm{cc}}$ (\id{fhhh24_prop4_1_submatrix_hdk_to_deq}, L3274; \id{cor5_rankOne_not_in_PHDkcc}, L3461).
+
+\paragraph{Refuting greedy-folding approaches to the XOR log-rank conjecture (\texttt{HHLO24}, $2$ modules, $4{,}810$ LoC).}
+Formalizing Hatami, Hosseini, Lovett, and Ostuni~\cite{Hatami2024_icalp}, \id{TR23203LogRankRefutationXOR} proves existence of good subspace-addressing tuples with sharp parameter guards (\id{lemma2_3_exists_goodSubspaceTuple}, L1266; \id{lemma2_3_parameter_guard_sharp}, L1350), establishes the repaired four-piece folding bound (\id{claim2_6_folding_bound_repaired}, L1977), and refutes greedy-folding strategies for XOR functions (\id{theorem2_1_greedy_folding_refutation}, L2348; \id{subspaceAddrFn_greedy_step_drop_le}, L2545). \id{TR23203FoldingTreeCounterexamples} constructs an unconditional complete-binary-tree folding counterexample via lowest-common-ancestor depth bounds (\id{claim4_2_lca_depth_bound}, L860; \id{theorem4_1_folding_tree_counterexample}, L1104).
+
+\subsection{Gadgetless Pointer-Chasing Lifting, Random \texorpdfstring{$(\log n)$}{(log n)}-CNF Communication, and Oblivious BPs}
+\label{sec:comm-lifting-myz}
+
+\paragraph{Gadgetless lifting beats round elimination (\texttt{MYZ25}, $4$ modules, $7{,}004$ LoC).}
+Mao, Yang, and Zhang~\cite{Mao2025_itcs} eliminate the $-k\log n$ additive loss of round elimination for $k$-step pointer chasing $\mathrm{PC}_k$ by developing a gadgetless density-restoring lifting framework. \id{MYZ25DensityRestoringCore} proves the static-index density-restoring partition (\id{myz25_lemma8_density_restoring_partition}, L987) while formally refuting the printed mutable-$J$ variant of Algorithm~2 on an explicit $57$-point witness in $[8]^2$ (\id{myz25_e4_buggy_alg2_57pt_counterexample}, L1114). \id{MYZ25PointerChasingProtocolCore} proves exact-round protocol padding and the Decomposition-and-Sampling Markov loop invariant (\id{padToExactRounds_ccCost_le}, L425; \id{myz25_lemma11_loop_invariant}, L1807), and \id{MYZ25GadgetlessLiftingTheorem} refutes Claim~13 at $n=3$ on a $26$-point witness (\id{myz25_p2_catch3_n3_claim13_refutation}, L249) before proving the optimal $\Omega(n/k + k)$ uniform-distributional and randomized pointer-chasing lower bounds for all $n=2$ or $n \ge 4$ (\id{myz25_lemma15_avg_fixed_le}, L1792; \id{myz25_thm2_uniform_distributional_lb_exact}, L1886; \id{myz25_cor3_randomized_pc_lb}, L2180).
+
+\paragraph{Random $(\log n)$-CNF randomized communication (\texttt{RSSY25}, $4$ modules, $7{,}144$ LoC) and NOE oblivious BPs (\texttt{YZ24}, $2$ modules, $4{,}159$ LoC).}
+Formalizing Riazanov, Sofronova, Sokolov, and Yuan~\cite{Riazanov2025_arxiv}, \id{RSSY25AdaptiveBernsteinAndSubcubeCore} proves an adaptive martingale Bernstein inequality and general-to-$\gamma$-subcube protocol compression (\id{adaptive_bernstein_bound}, L2970; \id{general_to_subcube}, L3259). \id{RSSY25ExpanderClosureAndBipartiteCore} establishes bipartite expander closure and search-error bounds (\id{subcube_bipartite_cnf_error_le}, L1425), and \id{RSSY25RandomCNFPartitionCore} bridges into \id{Sokolov24RandomLogCNFCuttingPlanes} to prove linear $\Omega(n)$ randomized communication lower bounds for finding a falsified clause in random $\Theta(\log n)$-CNFs (\id{rssy25_theorem4_c_ge_40}, L1720; \id{rssy25_theorem4_c_gt_800}, L1772; \id{rssy25_theorem4_canonical_log_cnf}, L1826).
+
+In \id{YZ24NOERandomizedOBPCore} and \id{YZ24DeterministicOBPTradeoffTheorem}, formalizing Sections~2--3 of Yu and Zhan~\cite{Yu2024_itcs}, an explicit one-way randomized oblivious branching program solves the $(n,p)$-Non-Occurring Elements ($\mathrm{NOE}$) multi-output problem (\id{noe_randomized_upper_bound}, L2267; \id{noe_randomized_upper_bound_square}, L2610), while stage-adaptive partitioning proves the deterministic tradeoff $n^3 \le 64 p T^2 (S + \lceil\log_2 T\rceil + 2)$ separating randomized from deterministic oblivious time-space tradeoffs (\id{lemma7_det_obp_lower_bound}, L1105; \id{theorem2_noe_rand_vs_det_separation}, L1412).
+
+\subsection{Query Composition, Strong Direct Sum, Multiparty KW Games, and \texorpdfstring{$\ACz[\oplus]$}{AC0[+]} Formula Separations}
+\label{sec:comm-query-kw}
+
+\paragraph{Optimal query separation and strong direct sum (\texttt{BB19}, $4$ modules, $7{,}026$ LoC).}
+Blais and Brody~\cite{Blais2019_ccc} resolve optimal error dependence and strong direct sum in randomized query complexity. \id{BB19ResilientPtrSeparationCore} constructs inline $\F_2$ Gilbert--Varshamov $(5d)$-resilient codes (\id{theorem12_gv_resilient_code}, L2334) to prove $R_\varepsilon(\mathrm{EncFcn}) = \Omega(R_{1/3}(\mathrm{EncFcn})\log(1/\varepsilon))$ (\id{theorem1_bounded_error_separation}, L3306; near-$1/2$ counterexample \id{gapID_eps_near_half_counterexample}, L886). \id{BB19AbortMinimaxDirectSumCore} formalizes aborting query trees, Error+Abort Yao minimax~\cite{Yao1977_minimax}, and the strong direct sum $\bar{R}_{\varepsilon/k}(f) \le O(\bar{R}_\varepsilon(f^k)/k)$ contrasted with Shaltiel's distributional counterexample (\id{lemma15_abort_yao_minimax}, L933; \id{theorem2_strong_direct_sum}, L1661; \id{shaltiel_dist_direct_sum_counterexample}, L1870). \id{BB19DirectSumQueryAndCommCore} proves polymorphic $81$-run G{\"o}{\"o}s--Pitassi--Watson~\cite{Goos2020_gpw_lifting} plurality lifting (\id{gpw_bpp_lifting_poly_tight}, L472) and deduces both tight query and communication direct-sum corollaries (\id{corollary3_bb19_tight_query_direct_sum}, L709; \id{corollary4_bb19_comm_direct_sum}, L1002).
+
+\paragraph{Noisy query composition (\texttt{BGKW20}, $4$ modules, $9{,}392$ LoC).}
+Ben-David, G{\"o}{\"o}s, Kothari, and Watson~\cite{BenDavid2020_random} characterize when inner amplification is needed for query composition. \id{BGKW20NoisyQueryCore} proves $\BPP^*(\mathrm{Or}_n) \le 30n$ (\id{theorem2_bppStar_or_le_30n}, L2319; \id{theorem2_or_compose_bpp_le}, L2373), \id{BGKW20PostBPPXorGapMajSep} separates post-selected $\mathrm{Xor} \circ \mathrm{GapMaj}^n$ with an $\Omega(n\log n)$ lower bound while refuting the printed sign typo in Fact~5 (\id{theorem3_postBPP_xor_gapMaj_gt_logb}, L2559; \id{fact5_e1_plus_typo_refuted}, L713), \id{BGKW20WAPPOrGapOrSep} proves $\mathsf{WAPP}_{1/36}(\mathrm{Maj}\circ \mathrm{GapOr}^n)$ and conical-junta separations while refuting Fact~8 at $\varepsilon = 3/10$ (\id{theorem4_wapp_maj_gapOr_gt_logb}, L2490; \id{fact8_e3_eps_three_tenths_refuted}, L481), and \id{BGKW20NoisyCompositionAtlas} lifts all three separations to $\BPP^{\mathrm{cc}}$ via GPW lifting (\id{bgkw20_lifted_xor_gapMaj_bpp_cc_lb}, L232; \id{bgkw20_lifted_maj_gapOr_bpp_cc_lb}, L273).
+
+\paragraph{Multiparty KW games (\texttt{KP20}, $4$ modules, $7{,}157$ LoC) and $\ACz[\oplus]$ formulas vs.\ circuits (\texttt{RS17}, $4$ modules, $8{,}769$ LoC).}
+Kozachinskiy and Podolskii~\cite{Kozachinskiy2020_ccc} ($4/4$ zero-Mathlib) prove exact depth and effective size equivalences between multiparty Karchmer--Wigderson games and threshold circuits over $\{\mathrm{THR}_2^{k+1}\}$ (\id{prop4_qk_iff}, L1607; \id{prop5_rk_iff}, L1627 in \id{KP20DAGProtocolAndHypothesisCore}; \id{theorem6_qk_depth_equivalence}, L940; \id{theorem21_effective_qk_protocol_to_circuit}, L1449; \id{theorem23_effective_rk_protocol_to_circuit}, L1466 in \id{KP20MultipartyKWThresholdEquivTheorem}), alongside explicit and Valiant-probabilistic $\mathrm{MAJ}_3$ and $\mathrm{THR}_{n+1}^{kn+1}$ threshold constructions (\id{theorem2_sharp_maj3_from_monoFormula}, L1277; \id{theorem1_aks83_maj3_log_depth}, L1405; \id{theorem3_thr_kn1_n1_over_kp1_2}, L3476 in \id{KP20ExplicitMaj3AndThresholdTheorem}).
+
+Rossman and Srinivasan~\cite{Rossman2017_icalp} separate $\ACz[\oplus]$ formulas from circuits using Approximate Majority. \id{RS17ProbPolyFormulaCore} proves probabilistic polynomial degree bounds for $\ACz[\mathrm{MOD}_p]$ formulas (\id{rs17_ac0p_formula_prob_poly}, L3179), \id{RS17ApproxMajFormulaLBTheorem} derives exponential formula lower bounds for Approximate Majority and sub-logarithmic depth bounds (\id{rs17_approx_maj_ac0xor_formula_exp_lb}, L725; \id{rs17_parity_ac0modp_formula_depth_lb}, L826), \id{RS17MonotoneApproxMajCircuitCore} constructs Stirling-free monotone $\ACz$ circuits for Approximate Majority (\id{rs17_monotone_ac0_approx_maj_ub}, L3068), and \id{AC0XorFormulaVsCircuitRS17Atlas} proves the optimal depth-$d$ formula-vs.-circuit separation and strict containment $\ACz[\oplus]\text{-}\mathrm{Formula} \subsetneq \ACz[\oplus]\text{-}\mathrm{Circuit}$ (\id{rs17_theorem1_i_optimal_formula_vs_circuit_sep}, L554; \id{rs17_theorem1_ii_ac0xor_formula_ssub_circuit}, L614).
+
+\subsection{Sharp Sign-Rank~3 Separation (\texorpdfstring{$\PP^{\mathrm{cc}} \subsetneq \UPP^{\mathrm{cc}}$}{PPcc < UPPcc}) and Complete Lifting Dichotomies}
+\label{sec:comm-hhl-afs}
+
+\begin{theorem}[Sharp Sign-Rank~$3$ vs.\ Discrepancy (\texttt{HHL20}) and Four-Model Lifting Dichotomies (\texttt{AFS24})]
+\label{thm:hhl20-afs24}
+Across the four \texttt{HHL20} modules ($4{,}748$ LoC) and four \texttt{AFS24} modules ($9{,}818$ LoC):
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Sign-rank~$3$ versus discrepancy and $\PP^{\mathrm{cc}} \subsetneq \UPP^{\mathrm{cc}}$~\cite{Hatami2020_ccc,Paturi1986_jcss,Forster2002_jcss,Babai1986_focs}.} \id{HHL20ZpExponentialSumCore} builds discrete $\Z/p\Z$ Fourier analysis, formally refutes the published Lemma~11 small-residue slip at $N=5, p=179, a=60, k=1$ (\id{published_lemma11_slip_counterexample}, L903), and proves the repaired geometric ratio and shift-TV bounds (\id{hhl20_lemma11_zp_ratio_sum}, L1411; \id{hhl20_lemma8_shift_tv_bound_2257}, L2221). \id{HHL20SignRankThreeHardDistCore} constructs an explicit family of sign-rank $\le 3$ ($\UPP^{\mathrm{cc}}$ cost $\le 4$, \id{hhlBool_hasSignRankLe_three}, L129; \id{hhlBool_hasUPPCost_four}, L167) and proves the sharp sign-rank~$2$ discrepancy floor (\id{signRank_two_rectDisc_lb}, L1137). \id{HHL20SignRankVsDiscrepancyTheorem} proves exponentially small rectangle discrepancy on the hard distribution, exact $\mathrm{signRank} = 3$, exponential $\PP^{\mathrm{cc}}$ and $\alpha$-approximate rank lower bounds, and strict separation $\PP^{\mathrm{cc}} \subsetneq \UPP^{\mathrm{cc}}$ (\id{hhl20_theorem7_hardDist_rectDisc_2257}, L160; \id{hhlBool_signRank_eq_three}, L333; \id{hhl20_pp_cost_exp_lb}, L463; \id{hhl20_corollary5_ppcc_strict_subset_uppcc}, L655; \id{hhl20_alphaApproxRank_exponential_lb}, L985).
+  \item \emph{Lifting dichotomies across trees, conjunctions, parity DTs, and randomized communication~\cite{Alekseev2024_ccc,Alekseev2025_cc}.} \id{AFS24TreeAndConjunctionDichotomyCore} classifies all constant-size gadgets $g$ for decision-tree depth-to-size and conjunction-DAG width/leaf-size lifting (\id{afs24_lemma3_8_gadget_dichotomy}, L1755; \id{afs24_thm3_9_dt_dichotomy}, L1985; \id{afs24_thm4_3_conjDAG_dichotomy}, L3426). \id{AFS24ParityDecisionTreeCore} and \id{AFS24ParityDTLiftingAndLogRankTheorem} prove minimum-weight affine-certificate bounds, $\mathrm{AND}/\mathrm{OR}$ and $k$-stifling parity-decision-tree lower bounds (\id{afs24_thm5_11_andOr_pdtSize_lb}, L1877; \id{afs24_appA_cmss22_kStifling_pdtSize_lb}, L2208), the full PDT trichotomy (\id{afs24_thm5_14_pdt_trichotomy}, L1426), cubic/quartic $\mathrm{OR}$-gadget lifting, and the log-rank theorem for $(f \diamond \mathrm{OR}) \circ \oplus$ (\id{afs24_thm5_6_or_cert_cubic_lifting}, L1006; \id{afs24_thm5_15_or_pdt_quartic_lifting}, L2101; \id{afs24_thm5_16_log_rank_or_xor}, L2141; catching the printed $\mathrm{OR}$ Walsh-sign error in \id{afs24_e1_paper_or_sign_bug}, L1655). Finally, \id{AFS24RandomizedCommDichotomyTheorem} proves the complete randomized communication lifting dichotomy for two-party gadgets (\id{afs24_thm6_7_randomized_comm_dichotomy}, L1458), repairing Corollaries~6.5--6.6 with a formal $1$-party Alice-dictator counterexample (\id{afs24_cor6_5_6_alice_dictator_counterexample}, L867).
+\end{enumerate}
+\end{theorem}
+
+
+\section{Small-Space, Catalytic Computation, and Spectral Expander Derandomization}
+\label{sec:space}
+
+Track~4 ($8$ clusters, $32$ modules, $73{,}684$ LoC, $10{,}275$ owned declarations, $11/32$ zero-Mathlib modules) formalizes Fourier growth of branching programs, spectral barriers against INW pseudorandom generators, explicit directional affine extractors, restricted-parity OBDD hierarchies, catalytic communication complexity, and arbitrarily unbalanced expander walk confinement.
+
+\subsection{Regular-ROBP Fourier Growth, Restricted-Parity OBDDs, and Directional Affine Extractors}
+\label{sec:space-robp-dae}
+
+\paragraph{Regular-ROBP Fourier growth and permutation-ROBP PRGs (\texttt{LPV22}, $4$ modules, $10{,}864$ LoC).}
+Lee, Pyne, and Vadhan~\cite{Lee2022_random} (incorporating Agrawal's coin lemma~\cite{Agrawal2020_cjtcs}) establish width-independent and dual Fourier-growth bounds for regular and permutation ROBPs. \id{LPV22RegularROBPFirstLevelCore} proves width-independent first-level and bounded-width Fourier bounds plus generalized group-product Fourier bounds, contrasting with a non-regular $\mathrm{OR}$ counterexample (\id{lpv22_lemma18_first_level_bound}, L1224; \id{lpv22_theorem20_bounded_width_fourier}, L1580; \id{orNonRegROBP_violates_lemma18}, L1873; \id{lpv22_corollary16_group_product_fourier}, L3142). \id{LPV22UnboundedWidthFourierCore} proves dual unbounded-width Fourier growth and permutation tightness (\id{lpv22_theorem6_dual_fourier_growth}, L2372; \id{lpv22_proposition7_tightness}, L3032; erratum witness \id{lpv22_erratum_f_lpv_2_counterexample}, L2239). \id{LPV22CoinAndPermPRGTheorem} and \id{RegularROBPFourierGrowthAtlas} compile clocked unbounded-width permutation-ROBP and group-product PRGs (\id{lpv22_corollary8_regular_coin_dual_bound}, L297; \id{lpv22_theorem13_unbounded_perm_prg}, L3383; \id{lpv22_corollary12_perm_robp_prg}, L122; \id{lpv22_corollary17_group_product_prg}, L167).
+
+\paragraph{Restricted-parity OBDD hierarchies (\texttt{SS01}, $3$ modules, $9{,}265$ LoC) and directional affine extractors (\texttt{GPT22}, $5$ modules, $11{,}526$ LoC).}
+Formalizing Savick{\'y} and Sieling~\cite{Savicky2000_mfcs,Savicky2005_tcs}, \id{SavickySielingRestrictedBPModelCore} builds a $(2n+1)|P|$ complete-ROBP compiler and Cauchy--Schwarz rectangular density induction (\id{rect_density_induction}, L2875), \id{SavickySielingFullDegSensitiveLBTheorem} proves exponential $(\oplus, k)$-, $(\vee, k)$-, and $(\wedge, k)$-BP lower bounds (\id{ss01_thm3_xor_k_bp_lb}, L980; \id{ss01_thm12_fnk_xor_k_lb}, L1617; \id{ss01_thm13_gnk_or_k_lb}, L1630), and \id{SavickySielingOBDDHierarchyTheorem} proves the strict $(\oplus, k)$/$(\vee, k)$/$(\wedge, k)$ OBDD hierarchy (\id{ss01_thm14_multipointer_obdd_ub}, L2145; \id{ss01_thm15_strict_hierarchy_xor_or_and}, L2343).
+
+Formalizing Gryaznov, Pudl{\'a}k, and Talebanfard~\cite{Gryaznov2022_ccc}, \id{GPT22DirectionalAffineExtractorCore} constructs explicit cubic-trace directional affine extractors $\mathrm{Tr}(xyz)$ over $\mathrm{GF}(2^k)$ (\id{gpt22_lemma13_bent_is_affine_extractor}, L446; \id{gpt22_thm15_cubic_trace_dae}, L1334). \id{GPT22LinearBPAndAffineMixedCore} proves worst-case lower bounds for strongly read-once linear BPs (\id{gpt22_thm11_strongly_ro_worst_case_lb}, L2634). In \id{GPT22FullBPAndRefutationCore}, formalizing Lemma~16 uncovered a multipath obstruction on $\F_2^7$ showing that no linear completion preserves strong read-once disjointness at both upstream nodes (\id{gpt22_lemma16_strongly_ro_refutation}, L2690), repaired via sink-splitting and downstream orthogonality (\id{gpt22_lemma16_repaired_full_bp}, L2089; \id{ce11_repaired_downstream_orthogonal}, L2786). \id{GPT22AverageCaseAndRegularResXorCore} and \id{LinearBPAndDirectionalAffineExtractorsAtlas} prove average-case linear-BP lower bounds (\id{gpt22_thm17_strongly_ro_average_case_lb}, L954; \id{gpt22_cor19_cubic_trace_average_case_lb}, L1564) and the repaired equivalence between weakly read-once linear BPs and $\mathrm{RegularRes}(\oplus)$ (\id{gpt22_thm20_part1_resXor_to_linearBP}, L1941; \id{gpt22_thm20_part2_weaklyRO_to_regularResXor}, L3207; three-node case-1 counterexample \id{thm20_case1_three_node_counterexample}, L2551).
+
+\subsection{Spectral INW Limitations, Sums of INW PRGs, and Near-Maximal Decision-Tree Fooling}
+\label{sec:space-inw-hl}
+
+\paragraph{Limitations of spectral INW analyses (\texttt{HPV24}, $5$ modules, $11{,}226$ LoC).}
+Pyne and Vadhan~\cite{Pyne2021_cocoon} and Hoza, Pyne, and Vadhan~\cite{Hoza2024_alg} prove tight seed-length lower bounds for purely spectral analyses of the Impagliazzo--Nisan--Wigderson PRG against permutation and general ROBPs. \id{HPV24SpectralINWLowerBoundCore} proves the $\Omega(\log n \log(1/\varepsilon))$ error-dependence barrier (\id{hpv24_theorem3_1}, L2639) while refuting the printed Proposition~2.6 bound on both the Petersen graph and $C_5$ (\id{petersenGraph_refutes_printed_prop2_6}, L1080; \id{cycle5Graph_refutes_printed_prop2_6}, L1119). \id{HPV24ReversibleBacktrackingAndSpectralNorm} proves suffix-isolated reversible backtracking $\Omega(\log n \log\log\min(n,d))$ and binary spectral-norm lower bounds (\id{hpv24_theorem4_9}, L2237; \id{hpv24_theorem4_12}, L3003). \id{HPV24WidthHSGAndOptimalINWExistence} and \id{HPV24GeneralROBPsAndPRGLowerBounds} prove width-dependent HSG lower bounds, width-$3$ general ROBP $\Omega(\log^2 n)$ lower bounds, and matching optimal non-explicit $O(\log(nwd/\varepsilon))$ INW existence (\id{hpv24_theorem5_2}, L2258; \id{hpv24_theorem_B1}, L3146; \id{hpv24_theorem_A1}, L612; \id{hpv24_prop_C1}, L1286).
+
+\paragraph{Sums of INW PRGs (\texttt{HozaLv25SumINW}, $4$ modules, $8{,}485$ LoC) and $k$-wise probably uniform PRGs (\texttt{HL25ProbUniform}, $3$ modules, $8{,}084$ LoC).}
+Hoza and Lv~\cite{Hoza2025_random_sums} investigate XOR sums $\mathrm{INW}^{\oplus t}$ of independent INW generators. \id{HozaLv25SumOfINWRobustCore} proves nonnegative $[0,\infty)^t$ robust PRG fooling of constant-width ROEPs (\id{hozaLv25_thm1_7}, L1581; \id{hozaLv25_thm1_7_explicit_seed}, L1752), \id{HozaLv25SumsetSmallBiasBarrier} proves an unconditional $\Omega(\log^2 n)$ seed barrier for arbitrary-$t$ sums on width-$3$ ROBPs via GV dual $k$-wise uniformity and noisy codewords (\id{hozaLv25_thm1_8}, L2468), and \id{HozaLv25INWIncomparabilityCore} proves bidirectional spectral incomparability between $\mathrm{INW}^{\oplus 2}$ and $\mathrm{INW}(\lambda)$ (\id{hozaLv25_thm1_9}, L1683; \id{hozaLv25_thm1_10}, L3217) while refuting the printed $\lambda \ge 1000/n$ regime of Theorem~1.10 by a pigeonhole argument at $n = 2^{30}$ (\id{hozalv25_f1_thm1_10_pigeonhole_refutation}, L3475) and repairing it to $\lambda > 10000\log_2 n / n$.
+
+In a companion development~\cite{Hoza2025_random_dt}, \id{HL25ProbablyUniformPRGCore}, \id{HL25SmallBiasBarrierBase}, and \id{HL25DecisionTreeAndSmallBiasBarrier} construct explicit $k$-wise probably uniform PRGs (\id{lemma4_1_genFamily}, L3364) that fool subcube partitions and near-maximal decision trees (\id{theorem5_3_fool_subcubePartition}, L2342; \id{theorem1_5_fool_decisionTree}, L2460), paired with an unconditional seed lower bound showing that small-bias generators alone cannot achieve these parameters (\id{theorem1_7_smallBias_seed_lower_bound}, L2665; \id{corollary6_6_smallBias_cannot_prove_hl25}, L2736).
+
+\subsection{Catalytic Communication Complexity and Arbitrarily Unbalanced Expander Confinement}
+\label{sec:space-psw-tz}
+
+\begin{theorem}[Catalytic Communication and Repaired $s=3$ $\TCz$ (\texttt{PSW25}); Unbalanced Expander Hitting (\texttt{TZ24})]
+\label{thm:psw25-tz24}
+Across the four \texttt{PSW25} modules ($8{,}201$ LoC) and four \texttt{TZ24} modules ($6{,}033$ LoC):
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Catalytic communication, Ruzsa--Szemer{\'e}di equality, and constant-round catalytic $\TCz$~\cite{Pyne2025_itcs,Buhrman2014_stoc}.} \id{PSW25CatalyticCommAndF2RankCore} formalizes the catalytic blackboard model (\id{CatProtocol}, L78) and proves the exact characterization $\mathrm{CC}_{3,1}(f) = \Theta(\mathrm{rk}_{\F_2}(f))$ via Harper vertex isoperimetry (\id{thm1_cc31_f2Rank_char}, L2769; \id{separation_ip_vs_eq}, L2789), while refuting Footnote~3 boundary monotonicity in $Q_5$ (\id{footnote3_monotone_refuted_r5}, L2122) and a dropped $-\ell$ term in Claim~2 (\id{claim2_l558_dropped_l_refuted}, L2147). \id{PSW25FullRuzsaSzemerediEqualityCore} constructs full Ruzsa--Szemer{\'e}di graphs yielding a $3$-round, $2$-clean-bit $O(n\log n)$ equality protocol (\id{thm2_eq_3round_2clean_upper_bound}, L973) and repairs Lemma~5's matching-size bound (\id{lemma5_claim_2c_minus_s_refuted}, L1023; \id{lemma5_repaired_catEq_to_rsGraph}, L1036). \id{PSW25DivisiveIndexingAndTC0Core} proves $k$-divisive indexing lower bounds (\id{thm4_indexing_lower_bound}, L664), refutes Algorithm~2's $k=1$ power telescoping bug and odd-cycle $2$-coloring assumption (\id{alg2_power_fails_at_k1}, L1188; \id{odd_prime_parity_trick_fails}, L1227), and proves the repaired Theorem~5 compiling every well-formed depth-$d$ $\TCz$ circuit into a constant-round catalytic protocol with $s = 3$ clean bits and $2\cdot 8^d + 1$ rounds (\id{thm5_inTC0_constant_round_s3}, L3425; concrete witness \id{maj3_s3_17round_witness}, L3457).
+  \item \emph{Arbitrarily unbalanced expander hitting and $\mathrm{Sum}_d$ fooling~\cite{TaShma2024_random}.} \id{TZ24FlowMatrixCalculusCore} develops the unified complex/real $2\times 2$ flow-matrix calculus and $\Z/d\Z$ XOR lemma (\id{tz24_lemma_2_1_xor}, L1801). \id{TZ24UnbalancedExpanderConfinementCore} proves unbalanced expander walk confinement and bias-independent non-symmetric fooling (\id{tz24_theorem_1_3}, L1499; \id{tz24_theorem_1_4}, L1935), proves an explicit lazy-$K_{100}$ counterexample where the printed $3\rho\lambda$ bound of Corollary~1.1 fails by $> 12\times$ (\id{tz24_cor1_1_printed_counterexample}, L2290), and proves the repaired bound $3\max(\rho, 1-\rho)\lambda$ (\id{tz24_corollary_1_1_repaired}, L2158). \id{TZ24SumModDFoolingAndBiasTheorem} proves bias-independent $O(\sqrt{d}\,\lambda)$ total-variation fooling of $\mathrm{Sum}_d$ and $\mathrm{Parity}$ together with the heaviest-label character bias bound (\id{tz24_theorem_1_5}, L942; \id{tz24_corollary_6_1}, L1052; \id{tz24_prop_1_6}, L1280).
+\end{enumerate}
+\end{theorem}
+
+
+\section{Proof Complexity, Bounded-Depth Frege, and the Clocked Complexity Soundness Repair Program}
+\label{sec:proof_clocked}
+
+This section covers two mutually reinforcing pillars: Track~5 ($12$ clusters, $46$ modules, $108{,}281$ LoC, $27/46$ zero-Mathlib), formalizing algebraic, semi-algebraic, resolution, sequent-calculus, bounded-arithmetic, and bounded-depth Frege lower bounds; and Track~6 ($10$ stages, $61$ modules, $133{,}017$ LoC, $43/61$ zero-Mathlib, $99.44\%$ computable), our capstone Clocked Complexity Soundness Repair Program.
+
+\subsection{Algebraic and Semi-Algebraic Proof Lower Bounds and Incomparabilities}
+\label{sec:proof-alg}
+
+\paragraph{Extended Polynomial Calculus with radical rule and $\Res(\mathrm{lin})$ (\texttt{Alekseev21}, $4$ modules, $7{,}311$ LoC).}
+Formalizing Alekseev~\cite{Alekseev2021_ccc} ($3/4$ zero-Mathlib), \id{Alekseev21ExtPCRadicalCore} and \id{Alekseev21RationalToIntClearingLB} prove $2^{\Omega(n)}$ bit-size lower bounds for integer and rational $\mathrm{Ext}\text{-}\PC_\Q^{\sqrt{\cdot}}$ refutations of the Binary Value Principle $\BVP_n$ via elementary primorial bounds and Cramer denominator clearing (\id{alekseev21_thm9_extPCInt_sqrt_bvp_lb}, L1736; \id{alekseev21_thm11_extPCRat_sqrt_bvp_lb}, L1789), and separate radical from radical-free $\mathrm{Ext}\text{-}\PC_\Q$ on $(\BVP_n)^2 \vdash \BVP_n$ (\id{alekseev21_thm22_extPCRat_noSqrt_bvpSq_to_bvp_lb}, L1894; \id{bvpSq_to_bvp_sqrt_two_step_size}, L1981). \id{Alekseev21ResLinSimulationCore} proves $p$-simulation of binary $\Res\text{-}\mathrm{Lin}_B$ inside $\mathrm{Ext}\text{-}\PC_\Q^{\sqrt{\cdot}}$, derives $2^{\Omega(n)}$ $\Res(\mathrm{lin})$ lower bounds on $\BVP_n$, and proves unary $\Sigma\Pi\Sigma\text{-}\PC_\Q$ simulation of $\Res\text{-}\mathrm{Lin}_U$ without square roots (\id{alekseev21_thm17_extPCRat_sqrt_p_simulates_resLinB}, L1623; \id{alekseev21_cor2_thm21_resLinB_bvp_exp_lb}, L1716; \id{alekseev21_thm19_sigmaPiSigmaPC_p_simulates_resLinU}, L2752).
+
+\paragraph{Nullstellensatz total coefficient size (\texttt{PZ24}, $4$ modules, $7{,}771$ LoC).}
+Formalizing Potechin and Zhang~\cite{Potechin2024_icalp}, \id{PZ24NullstellensatzCoeffLPAndDualCore} introduces twin-variable complementary-literal guards (\id{pz24_erratum_e3_complementary_guard}, L1243) and LP weak duality yielding $\Omega(n^{3/4}(2/\sqrt{e})^n)$ total $\ell_1$ coefficient-size lower bounds for $\PHP_n$ and $\FPHP_n$ (\id{theorem1_php_fphp_stirling_lb}, L2816). \id{PZ24PHPUnaryNullstellensatzUBCore} refutes the non-terminating Appendix~B recurrence at $n \in \{2, 3\}$ (\id{pz24_erratum_e1_published_recurrence_loops}, L58) and constructs a terminating unary $\le 2^{5(n+1)}$ $\PHP_n$ Nullstellensatz proof (\id{theorem2_php_unary_ns_upper_bound}, L1173). \id{PZ24CoeffSizeSeparationAndORDUB} proves fractional-vs.-monomial size separation (\id{remark3_appendix_a_separation}, L751) and a $2^n - n$ unary $\ORD_n$ proof while catching the swapped Point~3/Point~4 assignment in Appendix~C (\id{theorem4_theorem32_ord_unary_ub}, L2816; \id{pz24_erratum_e2_published_case_swap}, L2913).
+
+\paragraph{Fourier vs.\ Boolean PC (\texttt{Mouli24}, $4$ modules, $12{,}141$ LoC), $\Res_R(\PC_d)$ (\texttt{Khaniki22}, $4$ modules, $10{,}558$ LoC), and tight $\SoS$ size--degree (\texttt{TR15}, $4$ modules, $8{,}927$ LoC).}
+All four \texttt{Mouli24} modules (zero-Mathlib) formalize Mouli~\cite{Mouli2024_focs}, proving pairwise polynomial incomparability $\PCR_{0,1}(F) \bowtie_p \mathrm{FourierPC}(F)$ and $\mathrm{DAGRes} \bowtie_p \mathrm{FourierPC}(F)$ over every field $F$ with $2 \neq 0$ (\id{expanderMod2CNF_fourierPC_linear_ub}, L941; \id{bopOrCNF_pcr_poly_ub}, L3106 in \id{FourierBasisBOPCore}; \id{bopOrCNF_specialDegree_lower_bound}, L1965 in \id{BOPSpecialDegreeLowerBound}; \id{bopOrCNF_fourierPC_exp_lb}, L3010; \id{mouli_fourierPC_vs_pcr_incomparable}, L3310; \id{mouli_fourierPC_vs_dagRes_incomparable}, L3324 in \id{FourierVsBooleanPCAtlas}), while refuting Sokolov's naive $\max(d, d_0)$ degree claim on a $4$-variable cubic polynomial (\id{sokolov_naive_max_deg_counterexample}, L2896 in \id{FourierSplitQuadDegreeCore}).
+
+All four \texttt{Khaniki22} modules (zero-Mathlib) formalize Khaniki~\cite{Khaniki2022_tocl}: soundness and extension simulation of $\Res_R(\PC_d)$ and $\Res^*_R(\PC_d)$ (\id{dagResPC_cnf_sound}, L702 in \id{ResPCRingSystemCore}; \id{lemma3_3_dag_pullback}, L3459 in \id{ResPCExtensionSimulation}), a concrete $\Z/6\Z$ falsification of unguarded Lemma~4.1 at $n = 120{,}800$ (\id{lemma4_1_fails_over_zmod6_at_120800}, L2585 in \id{ResPCSizeWidthTradeoff}), and finite-field prime-separation lower bounds (\id{resPC_bgip_prime_fields_separation}, L833 in \id{ResPCFiniteFieldLowerBoundsAtlas}).
+
+Formalizing Lauria and Nordstr{\"o}m~\cite{Lauria2015_ccc} ($3/4$ zero-Mathlib), \id{RelativizedCliqueCore}, \id{ExpanderCliqueSoSDegreeLB}, \id{RelativizedSoSSizeLB}, and \id{TightSoSSizeDegreeAtlas} encode $8$-XOR boundary-expander linear systems into relativized $k$-clique instances, proving unconditional $\SoS$ domain-degree and $m^{\Omega(k)}$ monomial-size lower bounds matched by $\mathrm{DAGRes} \to \mathrm{SA} \to \SoS$ upper bounds (\id{expanderClique_sos_domainDeg_lb}, L1901; \id{relativizeClique_sos_size_of_domainDeg_lb}, L2618; \id{tight_sos_size_degree_matched}, L188).
+
+\subsection{Cutting Planes, Heavy Width, Cut-Free Sequent Calculus, Bounded Arithmetic, and Read-Once BPs}
+\label{sec:proof-res-bkt}
+
+\paragraph{Random $(\log n)$-CNF Cutting Planes (\texttt{Sokolov24}, $4$ modules, $6{,}782$ LoC) and heavy-width PRGs (\texttt{Sokolov22}, $4$ modules, $7{,}446$ LoC).}
+Formalizing Sokolov~\cite{Sokolov2024_stoc}, \id{Sokolov24TwoWidthTriangleDAGCore}, \id{Sokolov24BottleneckCountingLB}, and \id{Sokolov24RandomLogCNFCuttingPlanes} compile semantic Cutting Planes into polymorphic \id{TriangleDAGOver}, prove deterministic $2$-width bottleneck counting (\id{sokolov24_thm41_semCP_lb}, L1047; \id{sokolov24_thm41_cp_lb}, L1063), and prove tight $2^{\Omega(n)}$ ($c > 800$) and $2^{n^\beta}$ ($c > 1$) Cutting Planes lower bounds for random $\Theta(\log n)$-CNFs (\id{sokolov24_thm42_general_c_gt_1}, L2716; \id{sokolov24_thm13_thm42_tight_c_gt_800}, L2917; \id{sokolov24_thm13_canonical_log_cnf}, L3121). Formalizing Sokolov~\cite{Sokolov2022_ccc}, \id{SokolovHeavyWidthFunctionalCore}, \id{SokolovHeavyWidthSelfReductionCore}, and \id{SokolovHeavyWidthClosureGameCore} prove pure-$\N$ boundary-expander existence (\id{exists_vertex_and_boundary_expander_nat}, L696), repaired \id{IterMaxFrom} closure games, and exponential $\mathrm{DAGRes}$ lower bounds on functional $\mathrm{PRG}_{G,f,b}$ encodings (\id{heavyWidth_lower_bound}, L1001; \id{sokolov22_thm14_universal}, L1436; \id{sokolov22_thm15_asymptotic}, L1626).
+
+\paragraph{Cut-free sequent calculus vs.\ Resolution (\texttt{PM23}, $4$ modules, $8{,}318$ LoC) and bounded arithmetic $\HOP$/$\PLS$ (\texttt{BKT14}, $5$ modules, $15{,}145$ LoC).}
+All four \texttt{PM23} modules (zero-Mathlib) formalize Papamakarios~\cite{Papamakarios2023_mfcs}: analytic/synthetic $k$-consistency and dynamic satisfiability (\id{pm23_thm4_1_analytically_k_consistent_iff}, L1007; \id{pm23_thm6_1_dyn_sat_iff}, L1936; redownload counterexample \id{pm23_e5_redownload_counterexample}, L2459 in \id{PM23CutFreeSequentWidthAndDynSatCore}), disjunctive products yielding quadratic width and all-field $\PCR$ monomial-space gaps (\id{pm23_thm8_2_res_width_vs_pcr_mspace_gap}, L2294 in \id{PM23DisjunctiveProductAndMSpaceGapCore}), and zero-$\ln$ rational $\mathrm{LK}^-$ BSW size--width trade-offs yielding $n^{O(n)}$ vs.\ $2^{\Omega(n^2)}$ super-polynomial separations between $\mathrm{DAGRes}$ and cut-free $\mathrm{LK}^-$ (\id{pm23_thm9_3_lk_bsw_width_to_size}, L1509; \id{pm23_thm9_4_superpoly_sep_absrw}, L1716; \id{pm23_binary_disj_dichotomy_absrw}, L2807 in \id{PM23CutFreeSizeWidthAndSuperpolySep}).
+
+Formalizing Buss, Ko{\l}odziejczyk, and Thapen~\cite{Buss2014_jsl}, the five \texttt{BKT14} modules prove positive $\HOP$ provability in $T_2^2$ and $\mathrm{APC}_2$ and generalized Student--Teacher witnessing (\id{bkt14_prop4_relT22_proves_hop}, L1474; \id{bkt14_thm6_generalized_student_teacher}, L2462 in \id{BKT14HerbrandizedOrderingAndStudentTeacherCore}), relativized unprovability of $\HOP$ in $T_2^1 + \mathrm{iWPHP}(\mathrm{PV}_1)$ and $\mathrm{WRAM}$ (\id{bkt14_thm8_t12_iwphp_unprovable_hop}, L2096; \id{bkt14_thm10_pls_refutation}, L3102 in \id{BKT14T12InjectiveWPHPAndWRAMSeparation}), unprovability in $\mathrm{PV}_1 + \mathrm{sPHP}_a^{2a}(\mathrm{PV}_2)$ with repaired Lemma~13 (\id{bkt14_lem13_literal_counterexamples}, L1213; \id{bkt14_lem13_repaired}, L2922 in \id{BKT14PV1SurjectivePV2Lemma13Core}; \id{bkt14_thm14_pv1_sphp_pv2_unprovable_hop}, L1153 in \id{BKT14PV1SurjectivePV2StudentTeacherSep}), and random $\PLS$ to narrow random Resolution compilation plus bit-graph $\mathrm{iWPHP}$ lower bounds (\id{bkt14_thm20_t12_swphp_to_randRes}, L1779; \id{bkt14_bitgraph_iwphp_treelike_randRes_lb}, L2766 in \id{BKT14BoundedArithmeticHOPRandPLSAtlas}).
+
+\paragraph{Tree Evaluation (\texttt{IN14}, $2$ modules, $4{,}185$ LoC) and satisfiable Tseitin $1$-NBPs (\texttt{GI17}, $2$ modules, $6{,}543$ LoC).}
+Formalizing Iwama and Nagao~\cite{Iwama2014_stacs}, \id{IwamaNagao14TEPRoboCore} and \id{IwamaNagao14TEPBPLowerBoundTheorem} prove height-parametric $\ge k^H$ read-once BP lower bounds for binary Tree Evaluation $\mathrm{FT}_H(k)$ and a $\ge k^2(k+1)$ general BP lower bound for $\mathrm{FT}_3(k)$ (\id{in14_theorem8_all_heights}, L1300; \id{in14_theorem9_general_bp_lb}, L1329; composite Lemma~5 counterexample \id{composite_lemma5_counterexamples}, L912). Formalizing Glinskih and Itsykson~\cite{Glinskih2017_mfcs}, \id{GlinskihItsyksonTseitinNBPCore} and \id{GlinskihItsyksonExpanderLBTheorem} construct an explicit $220$-permutation $d=440$ loopless spectral expander proving $2^{\Omega(|E|)}$ lower bounds for satisfiable Tseitin formulas on $1$-NBPs, contrasted against polynomial-time decidability and $2$-BPs (\id{glinskih_itsykson_explicit_const_deg_oneNBP_lb}, L691; \id{tseitin_exponential_model_separation}, L2943; Claim~18 counterexample \id{claim18_at_most_counterexample}, L1928).
+
+\subsection{Bounded-Depth Frege Lower Bounds for Random 3-CNFs via Deterministic Restrictions (\texttt{GT24})}
+\label{sec:proof-gt24}
+
+\begin{theorem}[Deterministic-Restriction Bounded-Depth Frege Lower Bounds for Random $3$-CNFs~\cite{Gryaznov2024_arxiv,Krajicek2019_proof}]
+\label{thm:gt24}
+Across the five \texttt{GT24} modules ($13{,}154$ LoC):
+\begin{enumerate}[leftmargin=1.5em]\raggedright
+  \item \emph{Constructive MGU compression, Shoenfield normalization, and printed-EM incompleteness witness.} \id{GT24FregeUnificationAndShoenfield} proves constructive most-general-unifier compression preserving both depth and alternation depth (\id{gt24_prop3_mgu_distinct_subformulas}, L2334) and polynomial equivalence of arbitrary bounded-depth Frege systems with the fixed-basis Shoenfield system (\id{gt24_prop4_normalize_to_shoenfield}, L2939; \id{gt24_shoenfield_p_equiv_any_gt24_frege}, L2976), while proving that using the printed excluded-middle axiom $p \vee \neg p$ instead of Shoenfield's $\neg p \vee p$ makes $\neg x_0 \vee x_0$ syntactically unprovable (\id{gt24_shoenfield_em_polarity_witness}, L570).
+  \item \emph{Canonical merged formulas, weak-expander $\F_2$ closure, and forced semantic compilation.} \id{GT24FormulaAssignmentsCore} establishes canonical merged-formula restrictions and idempotence (\id{gt24_lemma30_idemp}, L2113; \id{gt24_lemma31_mkOr}, L2289). \id{GT24WeakExpanderClosureCore} formalizes weak-expander closure, local $\F_2$ satisfiability, and semantic-to-narrow-resolution compilation (\id{gt24_lemma17_local_sat}, L1175; \id{gt24_lemma14_weak_expander_res_width}, L1505; \id{gt24_lemma2_sem_refutation_to_narrow_res}, L1760), and \id{GT24ForcedSemanticCompilation} compiles forced/live Shoenfield lines into binary-conjunction semantic derivations (\id{gt24_prop16_forced_semDeriv}, L639; \id{gt24_lemma18_2_formulaRestrict}, L233).
+  \item \emph{Regularization and $n^{1 + 1/2^{k+1}}$ random $3$-CNF Frege lower bounds.} \id{GT24DetRestrRandom3CNFFregeLB} proves deterministic-restriction regularization (\id{gt24_lemma21_regularization}, L2186; initial-expander closure bound \id{gt24_e3_initial_expander_closure_bound}, L2537) and deduces unconditional $n^{1 + 1/2^{k+1}}$ size lower bounds for depth-$k$ Shoenfield and arbitrary bounded-depth Frege refutations of random $3$-CNFs (\id{gt24_theorem1_shoenfield_random_3cnf_frege_lb}, L2771; \id{gt24_theorem1_general_frege_random_3cnf_lb}, L2894; errata witness bundle \id{gt24_errata_and_repair_witnesses}, L2966).
+\end{enumerate}
+\end{theorem}
+
+\subsection{Capstone: The Clocked Complexity Soundness Repair Program (Stages \texorpdfstring{$2$}{2} \& \texorpdfstring{$2\mathrm{b}$--$2\mathrm{j}$}{2b--2j})}
+\label{sec:clocked-soundness}
+
+A defining engineering contribution of this $285$-module expansion is Track~6: $61$ newly audited modules ($133{,}017$ LoC, $26{,}779$ owned declarations, $43/61$ zero-Mathlib, $99.44\%$ computable) systematically auditing and repairing unclocked existential complexity-class definitions across uniform, interactive, space-bounded, catalytic, algebraic, bounded-arithmetic, and fine-grained ($\SETH$) modules.
+
+\paragraph{Anatomy of unclocked existential collapses.}
+In formalizing asymptotic complexity classes in dependent type theory, a recurring soundness hazard arises whenever a class predicate quantifies existentially over an uncharged mathematical function $f : \mathrm{Word} \to \mathrm{Bool}$ (or an arbitrary family of circuits/oracles/verifiers indexed by input length without a uniform resource-charged machine syntax, or with a dead runtime parameter that never gates execution). In every such unclocked carrier, Lean's classical choice allows an arbitrary (even uncomputable) language $L : \mathrm{Word} \to \mathrm{Bool}$ to inhabit the class by plugging $L$ directly into the transition or acceptance field:
+\begin{itemize}[leftmargin=1.5em]\raggedright
+  \item \emph{Universal language collapses:} Legacy unclocked carriers such as \id{InSPP}, \id{InPSPACE}, \id{InPublicCoinIP}, \id{InATISP}, \id{InNC}, \id{InCNL}, \id{InCatLogspace}, \id{InHeurPOnSlice}, \id{InSTA_Pres}, \id{InAlgIP}, \id{InSymVNP}, \id{InP_SpaceTime}, and \id{GapPBasis} collapse onto \emph{every} language (or every symmetric polynomial family), making inclusions like $\mathrm{GI} \in \SPP$ or $\mathsf{BPP} \subseteq \Sigma_2^p$ or $\CL \subseteq \CNL$ vacuously provable.
+  \item \emph{Trivialized hypotheses and contradictions:} Conversely, an unclocked $\SETH$ hypothesis quantifying over arbitrary mathematical functions $f$ deciding $k$-SAT is unconditionally \emph{refuted} by a brute-force mathematical decider \id{bruteForceKSAT} carrying a dummy runtime bound (\id{bruteForceKSAT_refutes_seth_bound}, L121 in \id{ClockedResXorSETHRepairCore}), making any implication $\SETH \Rightarrow \text{lower bound}$ vacuously true. Similarly, an unclocked \id{InSymVNP} allowing arbitrary degree/kernel size collapses every $S_n$-invariant family, including step functions \id{f_step} and exponential families \id{f_exp} (\id{symvnp_legacy_collapses_all_invariant}, L118 in \id{ClockedSymVNPRepairCore}).
+\end{itemize}
+
+\paragraph{Three-part additive repair protocol.}
+Because legacy modules in the repository remain immutable for historical auditability, every stage of Track~6 enforces a strictly additive three-part contract:
+\begin{enumerate}[leftmargin=1.6em]\raggedright
+  \item \emph{Formal additive refutation:} Construct an explicit theorem proving that the legacy unclocked class collapses universally (or becomes empty/contradictory), documenting the exact defect with zero edits to the legacy file.
+  \item \emph{Strictly \texttt{Type 0}, countable, resource-charged kernel with anti-collapse:} Define a replacement complexity class backed by an explicit finite-state or finite-circuit \texttt{Type 0} carrier---physical \id{BinaryMachine.Program} transducers, \id{OfflineSpaceTM}, \id{ClockedTapeATM}, \id{RuzzoATM}, step-local single-bit-head \id{ClockedCatTM}, step-charged \id{OracleTapeMachine}, gate-charged \id{ClockedBMMSolver}, bounded equivariant \id{SymKernelCircuit} (retaining binary \id{.mulPair} alongside \id{.mulSet}), or \id{ClockedKSATAlgo}---and prove \emph{both} (a)~Cantor/diagonalization anti-collapse showing strictly countably many decidable languages (or polynomial root-counting separation of \id{f_step} and \id{f_exp} for \id{ClockedInSymVNP}), and (b)~$T=0$ / $T\le 1$ prefix-blindness showing zero-budget machines cannot decide parity or $\mathrm{SAT}$.
+  \item \emph{Full theorem re-anchoring:} Re-prove every classical inclusion, completeness reduction, lowness theorem, win-win derandomization dichotomy, and separation over the non-collapsed clocked carriers.
+\end{enumerate}
+
+\Cref{tab:clocked_stages} catalogs all $10$ stages ($61$ modules) integrated between \texttt{0ad92016} and \texttt{c05b0231} (note that Stage~$2\mathrm{c}$ landed in the \texttt{0ad92016} baseline and is explicitly upgraded by Stage~$2\mathrm{f}\text{-}\mathrm{B}$ via \id{stage2fB_upgrades_stage2c_bfnw_dichotomy}, L1694 in \id{ClockedIW01BFNWUniformSubexpRepairCore}).
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\scriptsize}
+\setlength{\tabcolsep}{2.2pt}
+\begin{longtable}{@{}lc>{\raggedright\arraybackslash}p{3.55cm}>{\raggedright\arraybackslash}p{4.35cm}>{\raggedright\arraybackslash}p{4.65cm}@{}}
+\caption{All $10$ stages ($61$ modules, $133{,}017$ LoC, $26{,}779$ owned declarations, $43/61$ zero-Mathlib, $99.44\%$ computable) of the Clocked Complexity Soundness Repair Program added in \texttt{0ad92016..c05b0231}.}
+\label{tab:clocked_stages}\\
+\toprule
+Stage & M & Target Literature & Refutation \& Anti-Collapse Witnesses & Re-Anchored Flagship Theorems \\
+\midrule
+\endfirsthead
+\toprule
+Stage & M & Target Literature & Refutation \& Anti-Collapse Witnesses & Re-Anchored Flagship Theorems \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+Stage~$2$ & 18 & AK06/FFK94~\cite{Arvind2006_ic,Fenner1994_jcss}, GZ97~\cite{Goldreich2011_lncs}, FL93/Ruzzo81~\cite{Fortnow1993_tcs,Ruzzo1981_jcss}, CF91~\cite{Cai1991_ijfcs}, BF99~\cite{Buhrman1999_stacs}, KV87~\cite{Karpinski1987_ic}, Ko83~\cite{Ko1983_jcss}, Ludwig95~\cite{Ludwig1995_ic} & \id{clocked_stage2_legacy_refutation_ledger} (L409), \id{clocked_gapp_anti_collapse} (L958), \id{clocked_fl93_atisp_anti_collapse} (L1312), \id{clocked_cf91_pspace_not_all} (L1025), \id{clocked_ko83_pSel_anti_collapse} (L295) & \id{clocked_ak06_gi_in_spp} (L3339), \id{clocked_ak06_gi_low_for_counting_classes} (L3485), \id{clocked_gz97_bpp_subset_sigma2_inter_pi2} (L1761), \id{clocked_fl93_ruzzo_nc_in_ip_poly_logspace} (L3220), \id{clocked_cf91_pspace_eq_width5_perm_bottleneck} (L2362), \id{clocked_bf99_oracle_bpp_not_in_rp_cup_corp} (L1045), \id{clocked_kv87_mc_space_hierarchy} (L686), \id{clocked_ko83_pSel_in_pPoly} (L253) \\
+\midrule
+Stage~$2\mathrm{b}$ & 5 & CRTY23~\cite{Chen2023_jacm_crty}, Liu--Pass23~\cite{Liu2023_ccc}, Doron--Tell23~\cite{Doron2023_ccc}, DPTW25~\cite{Doron2025_stoc}, ILW23~\cite{Ilango2023_stoc}, Pratt75~\cite{Pratt1975_sicomp} & \id{clocked_stage2b_legacy_refutation_ledger} (L95), \id{dptw25_unclocked_uspace_isolation_collapse} (L1817), \id{pratt75_succinct_np_total_collapse} (L339), \id{clocked_pratt75_nat_np_countable_diag} (L1560) & \id{clocked_liupass23_char_equiv} (L2255), \id{clocked_doronTell23_catalytic_1plus_derand} (L1761), \id{clocked_dptw25_uspace_isolation_implies_nspace_eq_uspace} (L2252), \id{clocked_oneQuery_avoid_in_am_inter_coam} (L1594), \id{clocked_pratt75_primes_in_np_inter_conp} (L1535), \id{clocked_pratt75_concrete_witnesses_and_carmichael561} (L1612) \\
+\midrule
+Stage~$2\mathrm{d}$ & 4 & AADK25~\cite{Arteche2025_focs}, Khaniki22 $V_0^1$~\cite{Khaniki2022_ccc,Krajicek1995_bounded} & \id{aadk25_unclocked_papDecider_collapses_all} (L201), \id{cantor_anti_collapse_bmPolyTimeFn} (L2158), \id{khaniki22_idempotent_natPair_mul_le_mul_refuted} (L141) & \id{clocked_aadk25_prop_3_6} (L662), \id{clocked_aadk25_theorem_8_2} (L1035), \id{clocked_aadk25_corollary_9_11} (L1438), \id{repaired_khaniki_v10_model_falsifies_tauNW} (L2623; constructive $\Z[\omega]_{\ge 0}$ model) \\
+\midrule
+Stage~$2\mathrm{e}$ & 6 & BKLS16~\cite{Buhrman2018_tocs}, KMPS25~\cite{Koucky2025_focs}, FMST25~\cite{Folkertsma2025_itcs}, Dal~Lago16~\cite{DalLago2016_ic}, GW02~\cite{Goldreich2002_random}, GGR13~\cite{Goldreich2013_itcs}, Berman80~\cite{Berman1980_tcs}, Chan16~\cite{Chan2016_jacm}, KRR14~\cite{Kalai2014_stoc} & \id{stage2e_all_six_legacy_refutations} (L89), \id{stage2e_all_six_clocked_anti_collapse} (L117), \id{clocked_cat_t0_cannot_decide_parity} (L1977), \id{clocked_fmst25_t0_blindness} (L2329) & \id{clocked_l_subset_cl} (L2003), \id{clocked_cnl_subset_zpp} (L2217), \id{clocked_fmst25_hamming_block_compression} (L2047), \id{clocked_fmst25_const_lossy_cl_equiv} (L3389), \id{clocked_gw02_bpp_to_heur_p_from_short_seed_extractor} (L2067), \id{clocked_ggr13_psbpp_eq_fp_iff_prbpp_eq_prp} (L3157), \id{clocked_krr_one_round_requires_subexp_pir} (L1727) \\
+\midrule
+Stage~$2\mathrm{f}\text{-}\mathrm{A}$ & 10 & Skelley--Thapen11~\cite{Skelley2011_plms}, AlgIP~\cite{Aaronson2009_algebrization}, Cook74~\cite{Cook1974_jcss}, Heller86~\cite{Heller1986_ic}, Dal~Lago16~\cite{DalLago2016_ic} & \id{stage2fa_legacy_collapse_refutations_atlas} (L107), \id{refute_cook74_inP_SpaceTime_universal} (L222), \id{refute_heller86_emptyOracle_all_computable} (L44), \id{clocked_heller86_all9_cantor_anti_collapse} (L1148) & \id{clocked_giK_strictly_below_pspace_oracle} (L747), \id{clocked_sumcheck_algOracleMachine_algebrizes} (L1424), \id{clocked_cook74_path_systems_p_complete} (L1950), \id{clocked_heller86_oracle_bpp_eq_nexp} (L3405), \id{inBM_L_subset_clockedInCatLogspace} (L1272) \\
+\midrule
+Stage~$2\mathrm{f}\text{-}\mathrm{B}$ & 5 & OS17~\cite{Oliveira2017_stoc}, CLORS23~\cite{Chen2023_focs_clors}, CT21~\cite{Chen2021_focs}, CTW23~\cite{Chen2023_focs_ctw}, CT23~\cite{Chen2023_stoc_ct}, BFNW93~\cite{Babai1993_cc}, IW01~\cite{Impagliazzo2001_jcss} & \id{clocked_repair_legacy_refutations_atlas} (L102), \id{clocked_os17_t0_blindness} (L894), \id{clocked_polyCAPP_t_le_1_isEmpty} (L1165), \id{clocked_ct_cantor_anti_collapse} (L1351) & \id{clocked_os17_win_win_dichotomy} (L1618), \id{clocked_clors23_io_pseudodet_primes_bridge} (L1704), \id{clocked_ctw23_capp_implies_ae_refutation} (L2171), \id{clocked_ct23_superfast_ma_am_derand} (L2595), \id{clocked_iw01_win_win_case_split} (L1632), \id{stage2fB_upgrades_stage2c_bfnw_dichotomy} (L1694) \\
+\midrule
+Stage~$2\mathrm{g}$ & 4 & Lee02~\cite{Lee2002_jacm}, Allender87~\cite{Allender1987_stoc}, Williams14/MW18~\cite{Williams2014_stoc,Murray2020_sicomp}, $\mathsf{OM}$/$\mathsf{ONP}$ & \id{legacy_collapse_ledger_atlas} (L84), \id{lee02_legacy_equivalence_vacuous_collapse} (L114), \id{allender87_legacy_all_polySparse_collapse} (L121), \id{clockedBatchSAT_zero_budget_falsified} (L190), \id{clocked_bm_om_lattice_anti_collapse} (L672) & \id{clocked_lee02_cfg_to_bmm_subcubic} (L3371), \id{clocked_allender87_log_seed_bpp_in_p} (L2702), \id{clocked_allender87_prg_implies_not_in_ppoly} (L2691), \id{clocked_mw18_poly_method_and_capp_bridge} (L415), \id{clocked_uniform_bm_om_synthesis} (L597) \\
+\midrule
+Stage~$2\mathrm{h}$ & 5 & KST92~\cite{Kobler1992_cc}, BGH90/92~\cite{Beigel1992_tcs}, Pich15~\cite{Pich2015_apal}, FLL23~\cite{Fu2023_stoc}, Parallel $K^t$/SNARG & \id{stage2h_legacy_collapse_ledger_atlas} (L79), \id{kst92_gapPBasis_universal_collapse} (L99), \id{parallelKt_erratum_generatorSuccinctArg_bound_violated} (L272), \id{bgh90_legacy_inPSpaceCounting_collapses_length_langs} (L104) & \id{clocked_kst92_SPP_low_for_GapP} (L1670), \id{clocked_kst92_gi_in_LWPP} (L3203), \id{clocked_succinct_argument_iff_unprovable_lb} (L1743), \id{clocked_bgh90_counting_classes_in_pspace} (L398), \id{clocked_ief_superpoly_lb_implies_sharpP_not_in_fppoly} (L1297), \id{clocked_fll23_solver_transfers_to_inBM_P} (L1947) \\
+\midrule
+Stage~$2\mathrm{i}$ & 2 & $\SETH$~\cite{Impagliazzo2001_seth}, Alekseev--Itsykson25~\cite{Alekseev2025_stoc} & \id{bruteForceKSAT_refutes_seth_bound} (L121), \id{clockedKSAT_cannot_run_in_zero_steps} (L502), \id{solve2SAT_correct} (L1534; justifies $\exists k \ge 3$) & \id{clocked_ei25_seth_implies_bounded_depth_resxor_exp_lb} (L1579), \id{stage2i_repaired_resxor_transfer_and_stifling_ledger} (L156) \\
+\midrule
+Stage~$2\mathrm{j}$ & 2 & Dawar--Pago--Seppelt25~\cite{Dawar2025_arxiv}, Valiant79~\cite{Valiant1979_permanent} & \id{symvnp_legacy_collapses_all_invariant} (L118), \id{clocked_symVNP_not_collapse_step} (L1394), \id{clocked_symVNP_not_collapse_exp} (L1426) & \id{inSymVP_subset_clockedInSymVNP} (L888), \id{clocked_perm_in_symVNP} (L1206), \id{clocked_det_in_symVP_and_perm_in_symVNP_not_symVP} (L1219), \id{clocked_symVNP_strictly_stronger_than_legacy} (L1478) \\
+\end{longtable}
+\end{center}
+
+
+\section{Primary-Literature Errata Repaired and Formalized Counterexamples}
+\label{sec:errata}
+
+Across the $56$ primary-literature clusters of Tracks~1--5, formalizing every numerical inequality, base case, induction invariant, and field/ring assumption exposed over thirty published bugs, unstated side conditions, and threshold slips. Rather than silently patching proofs in comments, the library pairs each repaired theorem with a kernel-checked Lean~4 counterexample proving that the printed statement fails verbatim.
+
+\paragraph{Five recurring defect mechanisms.}
+The mechanized counterexamples cluster into five structural failure modes:
+\begin{enumerate}[leftmargin=1.6em]\raggedright
+  \item \emph{Asymptotic and finite-threshold slack:} printed constants that fail at concrete finite parameters or even asymptotically without larger thresholds (e.g., \texttt{LST22} at $\Delta = 1025$; \texttt{HR15} Claim~3 at $\ell = 128$; \texttt{HozaLv25SumINW} Theorem~1.10 at $n = 2^{30}$; \texttt{BM25} printed half-exponent $n^{\delta^2\alpha/2}$; \texttt{Kumar23} Theorem~52 at $k=4, w=2, p=1/20, t=8$; \texttt{BDS22} Lemma~17 at $\lambda = 2$; \texttt{GKR12} Revision~1 Theorem~1.4 on $\mathrm{PARITY}_2$; \texttt{Rossman19} Theorem~14(4) printed $-k/\lambda$ exponent).
+  \item \emph{Unstated algebraic, field, or ring hypotheses:} proofs that implicitly assume invertibility of nonzero elements, infinite fields, or parity of degrees (e.g., \texttt{Khaniki22} Lemma~4.1 failing over $\Z/6\Z$ at $n = 120{,}800$ because $3 \neq 0$ is not a unit; \texttt{CJZ18} Lemma~19 pointwise vs.\ geometric max-rank separation $2 < 3$ over $\F_2$; \texttt{ACDM18} symmetric-term cancellation $2 z_{0,1} z_{1,1} = 0$ over $\F_2$; \texttt{CH23} zero-weight failure of the weighted chain rule; \texttt{KS22} odd-degree non-existence of balanced NW words; \texttt{KS15} $k=1$ failure of Lemma~11).
+  \item \emph{Sign, case-swap, and polarity slips:} inverted inequalities, swapped branches, or wrong axiom polarities (e.g., \texttt{TZ24} Corollary~1.1 printing $3\rho\lambda$ instead of $3\max(\rho,1-\rho)\lambda$, failing by $> 12\times$ on lazy $K_{100}$; \texttt{GT24} printing $p \vee \neg p$ instead of $\neg p \vee p$, rendering $\neg x_0 \vee x_0$ unprovable; \texttt{AFS24} $\mathrm{OR}$ Walsh-sign error; \texttt{AGGM25} Lemma~9 sign bug yielding $\Pr[u_i = 1] = 5/6$; \texttt{BGKW20} Fact~5 \texttt{+} typo; \texttt{PZ24} Appendix~C Point~3/Point~4 swap).
+  \item \emph{Missing structural guards and edge cases:} omitted invariants on dictatorial gadgets, comparator wire redirection, multipath subspace disjointness, or small-domain endpoints (e.g., \texttt{AFS24} $1$-party Alice-dictator counterexample to Corollaries~6.5--6.6; \texttt{GR20} naive useless-gate deletion corrupting $x_0 \wedge x_1$ without downstream wire swaps and output redirection; \texttt{GPT22} multipath obstruction in Lemma~16 on $\F_2^7$ and Case-1 literal projection in Theorem~20; \texttt{HHL20} Lemma~11 small-residue slip at $p=179, a=60$; \texttt{MYZ25} mutable-$J$ failure on $57$ points and $n=3$ Claim~13 refutation; \texttt{KOS19} empty frontier at $t=2, m=1$; \texttt{PM23} clause-redownload space overflow; \texttt{HPV24} Proposition~2.6 refuted on the Petersen graph and $C_5$).
+  \item \emph{Algorithmic termination, monotonicity, and parity-coloring bugs:} non-terminating recurrences or broken combinatorial helpers (e.g., \texttt{PZ24} Appendix~B recurrence self-looping at $n \in \{2, 3\}$; \texttt{PSW25} Footnote~3 boundary monotonicity refuted in $Q_5$, Lemma~5 matching-size claim refuted at $s=1,n=4,c=6$, Algorithm~2 telescoping bug at $k=1$, and odd-cycle $2$-coloring obstruction requiring $s=3$; \texttt{Rossman19} Section~9 canonical-tree non-monotonicity $7 < 8$; \texttt{Mouli24} Sokolov naive $\max(d, d_0)$ degree counterexample; \texttt{BKT14} Lemma~13 literal weight-loss counterexample at $p=1, |R|=13$).
+\end{enumerate}
+
+\Cref{tab:errata} catalogs $28$ representative primary-literature errata with their exact verified counterexample and repair declarations in \texttt{joshlf/pnp@c05b0231}.
+
+\begin{center}
+\scriptsize
+\renewcommand{\UrlFont}{\ttfamily\fontsize{6.2pt}{7.4pt}\selectfont}
+\setlength{\tabcolsep}{1.8pt}
+\begin{longtable}{@{}l>{\raggedright\arraybackslash}p{4.00cm}>{\raggedright\arraybackslash}p{5.55cm}>{\raggedright\arraybackslash}p{4.05cm}@{}}
+\caption{Curated primary-literature errata caught during formalization across Tracks~1--5, with exact kernel-checked counterexamples and repaired theorems at \texttt{joshlf/pnp@c05b0231}.}
+\label{tab:errata}\\
+\toprule
+Cluster & Printed Statement / Defect & Kernel-Checked Counterexample (Module, Line) & Repaired Theorem / Guard \\
+\midrule
+\endfirsthead
+\toprule
+Cluster & Printed Statement / Defect & Kernel-Checked Counterexample (Module, Line) & Repaired Theorem / Guard \\
+\midrule
+\endhead
+\midrule
+\multicolumn{4}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{LST22}~\cite{Limaye2022_ccc} & Printed $C(\Delta) = 2\cdot 2^{\Delta\Gamma(\Delta)}$ in higher-depth barrier fails inequalities~(13)--(14) at $\Delta = 1025$ & \id{lst22_orig_C_delta_fails_13_14} (\id{LST22HigherDepthBarrierCore}, L801) & \id{lst22_repaired_C_delta_passes_12_13_14} (L1239) \& \id{lst22_theorem27_higher_depth_barrier} (L3125) \\
+\texttt{TZ24}~\cite{TaShma2024_random} & Cor.~1.1 prints $\mathrm{TV} \le 3\rho\lambda$; fails by $>12\times$ on lazy $K_{100}$ ($\rho=1/100, \lambda=1/10, T_i=S^c$) & \id{tz24_cor1_1_printed_counterexample} (\id{TZ24UnbalancedExpanderConfinementCore}, L2290) & \id{tz24_corollary_1_1_repaired} (L2158): $3\max(\rho, 1-\rho)\lambda$ \\
+\texttt{PSW25}~\cite{Pyne2025_itcs} & Footnote~3 boundary monotonicity fails in $Q_5$ ($5/3 < 12/7$); Lem.~5 $\Omega(2^{c-s})$ fails at $(1,4,6)$; Alg.~2 fails at $k=1$ \& odd-cycle $C_p$ not $2$-colorable & \id{footnote3_monotone_refuted_r5} (L2122), \id{lemma5_claim_2c_minus_s_refuted} (L1023), \id{alg2_power_fails_at_k1} (L1188), \id{odd_prime_parity_trick_fails} (L1227) & \id{repaired_claim2_expansion} (L2201), \id{lemma5_repaired_catEq_to_rsGraph} (L1036), \id{thm5_inTC0_constant_round_s3} (L3425) \\
+\texttt{GR20}~\cite{Gal2020_itcs} & Prop.~4 naive deletion of a useless comparator gate corrupts $x_0\wedge x_1$ to $x_0$ without downstream wire swap & \id{gr20E1_naive_corrupts_witness} (\id{GR20ComparatorCircuitLowerBoundsCore}, L1007) & \id{proposition4_remove_useless_gates} (L1139) with suffix wire swap \& output redirection \\
+\texttt{HR15}~\cite{Hrubes2015_ccc} & Claim~3 $\ell > 100$ threshold fails at $\ell = 128$ (prob.\ $< 1/6 < 1/2$); Lem.~6 requires two-phase covering & \id{hr15_claim3_falsify_ell_128} (\id{HR15Depth2AndFormulaLBTheorem}, L1167) & \id{hr15_claim3_repaired_4096} (L1409; $\ell \ge 4096$) \& \id{hr15_lemma6_repaired_two_phase} (L763) \\
+\texttt{AFS24}~\cite{Alekseev2024_ccc} & $\mathrm{OR}$ Walsh-sign formula gives $-1$ at $(0,0)$; unqualified Cors.~6.5--6.6 fail on $1$-party Alice dictator & \id{afs24_e1_paper_or_sign_bug} (L1655), \id{afs24_cor6_5_6_alice_dictator_counterexample} (L867) & \id{afs24_thm5_16_log_rank_or_xor} (L2141) \& \id{afs24_thm6_7_randomized_comm_dichotomy} (L1458) \\
+\texttt{GT24}~\cite{Gryaznov2024_arxiv} & Printed Shoenfield EM rule $p \vee \neg p$ leaves $\neg x_0 \vee x_0$ syntactically unprovable & \id{gt24_shoenfield_em_polarity_witness} (\id{GT24FregeUnificationAndShoenfield}, L570) & Corrected Shoenfield $\neg p \vee p$ in \id{gt24_theorem1_shoenfield_random_3cnf_frege_lb} (L2771) \\
+\texttt{CJZ18}~\cite{Christandl2018_laa} & Unqualified pointwise vs.\ geometric max-rank equality in Lem.~19 fails over $\F_2$ ($2 < 3$) & \id{cjz18_lem_19_gf2_pointwise_lt_geom} (\id{CJZ18GeneralizedFlatteningMultiplicativity}, L1292) & Explicit \texttt{[Infinite F]} guard in \id{cjz18_prop_20_pointwise} (L830) \& \id{cjz18_prop_20_geom} (L807) \\
+\texttt{HHL20}~\cite{Hatami2020_ccc} & Lem.~11 small-residue bound fails at $N=5, p=179, a=60, k=1$ ($|S_1| \ge 1 > 329/1790$) & \id{published_lemma11_slip_counterexample} (\id{HHL20ZpExponentialSumCore}, L903) & \id{hhl20_lemma11_zp_ratio_sum} (L1411) \& \id{hhl20_lemma8_shift_tv_bound_2257} (L2221) \\
+\texttt{BDS22}~\cite{Bhargav2022_mfcs} & Lem.~17 fails at $\lambda=2, \Delta=6$ ($932 < 1024$); rational $\alpha = 1/2$ zeroes depth-$1$ fractional cost & \id{bds22_erratum_e1_lambda2_counterexample} (L1036), \id{bds22_erratum_e5_rational_fc_zero} (L825) & $\lambda \ge 3$ guard in \id{bds22_lemma17_c_bounds} (L872) \& \id{bds22_corollary4_relative_rank_barrier} (L1342) \\
+\texttt{Kumar23}~\cite{Kumar2023_ccc} & Unpatched odd-$k$ cutoff leaves $G(3)$; printed Thm.~52 lower bound fails at $k=4, w=2, p=1/20, t=8$ & \id{kumar_odd_cutoff_counterexample} (L371), \id{kumar23_thm52_printed_bound_refuted} (L728) & \id{tc0BoundedBalance_subseteq_gc0} (L2786) \& \id{kumar23_thm52_switching_tightness} (L614) \\
+\texttt{GPT22}~\cite{Gryaznov2022_ccc} & Lem.~16 multipath completion cannot keep strong read-once on $\F_2^7$; Thm.~20 Case~1 needs projection guard & \id{gpt22_lemma16_strongly_ro_refutation} (L2690), \id{thm20_case1_three_node_counterexample} (L2551) & \id{gpt22_lemma16_repaired_full_bp} (L2089) \& \id{gpt22_thm20_part2_weaklyRO_to_regularResXor} (L3207) \\
+\texttt{Rossman19}~\cite{Rossman2019_ccc} & Thm.~14(4) printed $-k/\lambda$ fails at $\lambda=2, k=10$; Prop.~15 point-mass fails on $\mathrm{PARITY}_{200}$; Sec.~9 tree monotonicity fails ($7 < 8$) & \id{rossman19_thm14_lmn_printed_bound_refutation} (L2533), \id{rossman19_prop15_point_mass_refutation} (L3060), \id{rossman19_sec9_monotonicity_refutation} (L3297) & Repaired $2e^{-k/(e\lambda)}$ (\id{rossman19_theorem14_fourier_tail_lmn}, L2521) \& \id{rossman19_prop15_repaired} (L2785) \\
+\texttt{BM25}~\cite{Blasiok2025_ccc} & Sec.~4 printed half-exponent $O(n^{\delta^2\alpha/2})$ fails at $n=2^{16}, \alpha=33, \delta=1/4$ by $>1000\times$ & \id{bm25_thm4_printed_half_exponent_refutation} (\id{BM25MonotoneCliqueGapUpperBoundCore}, L1230) & \id{bm25_thm4_repaired_upper_bound} (L2205; repaired $O(n^{\delta^2\alpha})$) \\
+\texttt{AGGM25}~\cite{Alekseev2025_ccc_gln} & Lem.~9 coupling sign bug gives $\Pr[u_i=1]=5/6$ at $p=1/4$; Lem.~18 bound $1/r_{2m} \le 2^{-2m}$ fails for $m\le 5$ & \id{aggm25_lemma9_printed_sign_bug_refutation} (L493), \id{aggm25_lemma18_l895_refutation} (L1782) & \id{aggm25_lemma9_coupling_tv_le} (L656) \& \id{aggm25_thm19_semicoupling_fails_dnf} (L3361) \\
+\texttt{GKR12}~\cite{Ganor2013_eccc} & Rev.~1 literal Thm.~1.4 threshold $k = 7/4$ fails on $\mathrm{PARITY}_2$ ($\varepsilon=1/4$: weight $1/4 < 3/8$) & \id{rev1_literal_thm14_parity2_counterexample} (\id{DeMorganNoiseStabilityFourierTheorem}, L1052) & \id{thm14_fourier_concentration_repaired} (L969; $K \ge 2$ guard) \\
+\texttt{Khaniki22}~\cite{Khaniki2022_tocl} & Unguarded Lem.~4.1 fails over $\Z/6\Z$ at $n=120{,}800$ ($3$ is nonzero non-unit; width $\le 8$, $\PCR$ deg $\ge 65$) & \id{lemma4_1_fails_over_zmod6_at_120800} (\id{ResPCSizeWidthTradeoff}, L2585) & Explicit \texttt{[Field F]} restriction in \id{resPC_tree_to_pcr_field} (L1449) \\
+\texttt{PZ24}~\cite{Potechin2024_icalp} & App.~B recurrence $\lceil(k+2)/2\rceil$ self-loops at $k=2,3$; App.~C swaps Point~3/Point~4 on $\ORD_n$ & \id{pz24_erratum_e1_published_recurrence_loops} (L58), \id{pz24_erratum_e2_published_case_swap} (L2913) & \id{theorem2_php_unary_ns_upper_bound} (L1173) \& \id{theorem4_theorem32_ord_unary_ub} (L2816) \\
+\texttt{Mouli24}~\cite{Mouli2024_focs} & Naive $\max(d, d_0)$ degree preservation fails on $4$-var cubic symmetric polynomial ($4 > \max(2,3)$) & \id{sokolov_naive_max_deg_counterexample} (\id{FourierSplitQuadDegreeCore}, L2896) & Generalized $2\max(d, d_0)$ closure in \id{pcr_qDeg_with_size_bound} (L2873) \\
+\texttt{HPV24}~\cite{Hoza2024_alg} & Printed Prop.~2.6 $d \ge \min(2/\lambda^2, (N+1)/2)$ fails on Petersen graph ($3 < 9/2$) and $C_5$ & \id{petersenGraph_refutes_printed_prop2_6} (L1080), \id{cycle5Graph_refutes_printed_prop2_6} (L1119) & Repaired $\min(1/(2\lambda^2), (N+1)/2)$ in \id{prop2_6_log_deg_ge} (L874) \\
+\texttt{HozaLv25}~\cite{Hoza2025_random_sums} & Thm.~1.10 $\lambda \ge 1000/n$ fails pigeonhole injectivity at $n = 2^{30}, \lambda = 1001/2^{30}$ & \id{hozalv25_f1_thm1_10_pigeonhole_refutation} (\id{HozaLv25INWIncomparabilityCore}, L3475) & Repaired $(10000\log_2 n/n, 1/2)$ regime in \id{hozaLv25_thm1_10} (L3217) \\
+\texttt{ACDM18}~\cite{Arvind2018_arxiv} & Naive $z_{i,e_j}$ collapse kills $x_0 x_1$ over $\F_2$ ($2 z_{0,1} z_{1,1} = 0$); unpadded homogenization fails & \id{acdm18_e1_gf2_buggy_counterexample} (L2650), \id{acdm18_e4_unpadded_homog_counterexample} (L435) & Slot-indexed PHF filter in \id{acdm18_thm3_smallChar_pit} (L2373) \\
+\texttt{MYZ25}~\cite{Mao2025_itcs} & Printed Alg.~2 mutable $J := J\setminus I_i$ breaks density on $57$-pt witness; Claim~13 fails at $n=3$ ($18/26 > 2/3$) & \id{myz25_e4_buggy_alg2_57pt_counterexample} (L1114), \id{myz25_p2_catch3_n3_claim13_refutation} (L249) & Static-$J$ partition \id{myz25_lemma8_density_restoring_partition} (L987) \& $n\neq 3$ guard in \id{myz25_cor3_randomized_pc_lb} (L2180) \\
+\texttt{KS22}~\cite{Kush2022_ccc} & Odd degree $d=5$ admits zero balanced NW words; $\Delta=1$ degenerate bound fails & \id{ks22_erratum_e1_odd_degree_counterexample} (L2625), \id{ks22_erratum_e2_delta1_counterexample} (L2639) & Even-$d$ \& $\Delta \ge 2$ guards in \id{ks22_nw_unbounded_setMultilin_formula_lb} (L2593) \\
+\texttt{KOS19}~\cite{Kumar2019_icalp} & Edge-frontier quotient~(4.2) is empty ($0 \neq [u]$) at $t=2, m=1$ for $X_0 X_1$ and $X_0 + X_1$ & \id{kos19_erratum_e5_t2_m1_counterexample} (\id{KOS19EdgeFrontierQuotientCore}, L2241) & $m \ge 2$ and direct $|\mathrm{Var}| \le 2$ expansion in \id{kos19_theorem51_balance} (L2439) \\
+\texttt{BKT14}~\cite{Buss2014_jsl} & Lem.~13 literal ceiling size exceeds weight budget ($1/3 > 1/4$) at $p=1, |R|=13$ & \id{bkt14_lem13_literal_counterexamples} (\id{BKT14PV1SurjectivePV2Lemma13Core}, L1213) & \id{bkt14_lem13_repaired} (L2922) \& \id{bkt14_thm14_pv1_sphp_pv2_unprovable_hop} (L1153) \\
+\texttt{CH23}~\cite{Chatterjee2023_ccc} & Zero-weight variable $w=(0,1)$ breaks Claim~12 chain rule ($\partial_1((x_0+1)x_1)=1 \neq 0$) over every field & \id{claim12_zero_weight_chain_rule_counterexample} (\id{CH23NonCommWeightedChainRuleCore}, L1769) & Positive-weight guard in \id{lemma11_homogNCCircuit_firstDeriv} (L3254) \\
+\texttt{KS15}~\cite{Kayal2015_stacs} & Lem.~11 bound fails at $k=1, c=3, \alpha=1/2$ ($11/6 > 7/4$); $\Z/2\Z$ fails Vandermonde embedding & \id{ks15_catch1_k1_counterexample} (L633), \id{ks15_e1_zmod2_counterexample} (L2198) & $k \ge 2$ \& field-cardinality guards in \id{ks15_thm2_multiKic_depth3_exp_lb} (L1600) \\
+\end{longtable}
+\end{center}
+
+
+\section{Machine-Checked Artifact Map, Axiom Verification, and Remaining Barriers to \texorpdfstring{$\Poly$ vs.\ $\NP$}{P vs NP}}
+\label{sec:artifact_barriers}
+
+\subsection{Complete 66-Cluster Native \texorpdfstring{\texttt{CoreM}}{CoreM} Metrics and Verification Methodology}
+\label{sec:artifact-metrics}
+
+Every module in the $285$-module expansion is tracked in \texttt{joshlf/pnp@c05b0231}, imported by both \texttt{PNP.lean} and \texttt{PNP/AxiomAudit.lean}, and backed by precompiled Lean~4.34.0 \texttt{.olean} artifacts ($1{,}827{,}031{,}928$ bytes, $1{,}742.39$~MiB). \Cref{tab:all_clusters} summarizes native Lean \texttt{CoreM} metrics across all $66$ clusters and soundness-repair stages; the companion \texttt{ARTIFACT\_MAP.md} provides the full $285$-row per-module table and one-to-one mapping from every theorem cited in this paper to its exact file and declaration identifier.
+
+\begin{center}
+\scriptsize
+\setlength{\tabcolsep}{1.5pt}
+\begin{longtable}{@{}llrrrrrrrrrr@{}}
+\caption{Complete $66$-cluster native Lean~4.34.0 \texttt{CoreM} metrics across all $285$ newly audited modules at \texttt{joshlf/pnp@c05b0231}. Columns: Track, Cluster/Stage, Modules (\texttt{M}), POSIX \texttt{LoC}, logical \texttt{LLoC}, user decls (\texttt{Usr}), \texttt{CoreM} owned decls (\texttt{Owned}), exported (\texttt{Exp.}), computable percentage (\texttt{Comp.}), \texttt{noncomputable} (exported/private), zero-Mathlib modules (\texttt{ZM}), and \texttt{.olean} MiB.}
+\label{tab:all_clusters}\\
+\toprule
+Tr. & Cluster / Stage & M & LoC & LLoC & Usr & Owned & Exp. & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endfirsthead
+\toprule
+Tr. & Cluster / Stage & M & LoC & LLoC & Usr & Owned & Exp. & Comp. & \texttt{nc} (e/p) & ZM & MiB \\
+\midrule
+\endhead
+\midrule
+\multicolumn{12}{r}{\emph{Continued on next page}} \\
+\endfoot
+\bottomrule
+\endlastfoot
+\texttt{T1} & \texttt{Rossman19} & 6 & 16,213 & 14,654 & 513 & 2,399 & 1,639 & 99.1\% & 22 (20/2) & 1/6 & 40.27 \\
+\texttt{T1} & \texttt{BM25} & 4 & 7,454 & 6,371 & 250 & 864 & 698 & 98.0\% & 17 (17/0) & 1/4 & 16.67 \\
+\texttt{T1} & \texttt{AGGM25} & 5 & 13,436 & 12,405 & 295 & 1,159 & 1,000 & 96.1\% & 45 (42/3) & 1/5 & 31.52 \\
+\texttt{T1} & \texttt{Kumar23} & 8 & 12,441 & 10,497 & 666 & 2,256 & 1,610 & 99.8\% & 4 (4/0) & 1/8 & 28.96 \\
+\texttt{T1} & \texttt{DKP23} & 4 & 9,496 & 8,483 & 314 & 1,388 & 948 & 99.7\% & 4 (4/0) & 3/4 & 22.55 \\
+\texttt{T1} & \texttt{LRT22} & 4 & 5,091 & 4,416 & 197 & 641 & 478 & 97.2\% & 18 (13/5) & 1/4 & 13.82 \\
+\texttt{T1} & \texttt{GPPST24} & 4 & 7,090 & 6,181 & 308 & 1,017 & 775 & 95.4\% & 47 (42/5) & 1/4 & 18.94 \\
+\texttt{T1} & \texttt{CGJWX16} & 3 & 6,492 & 5,874 & 220 & 936 & 611 & 98.4\% & 15 (7/8) & 2/3 & 17.65 \\
+\texttt{T1} & \texttt{GKR12} & 3 & 5,074 & 4,339 & 194 & 520 & 438 & 97.7\% & 12 (12/0) & 0/3 & 10.96 \\
+\texttt{T1} & \texttt{DINUR23} & 2 & 6,990 & 6,221 & 318 & 1,034 & 476 & 95.6\% & 46 (39/7) & 2/2 & 19.94 \\
+\texttt{T1} & \texttt{RAZGON17} & 4 & 7,864 & 6,961 & 333 & 1,387 & 1,023 & 98.8\% & 17 (11/6) & 1/4 & 21.50 \\
+\texttt{T1} & \texttt{GR20} & 3 & 5,096 & 4,216 & 206 & 901 & 770 & 99.8\% & 2 (2/0) & 1/3 & 10.66 \\
+\texttt{T1} & \texttt{HR15} & 5 & 8,383 & 7,202 & 247 & 1,250 & 936 & 98.8\% & 15 (14/1) & 1/5 & 22.03 \\
+\midrule
+\texttt{T2} & \texttt{KST16} & 4 & 8,031 & 7,007 & 245 & 989 & 565 & 97.8\% & 22 (18/4) & 2/4 & 25.30 \\
+\texttt{T2} & \texttt{CH23} & 4 & 9,752 & 8,718 & 276 & 1,403 & 1,038 & 97.9\% & 30 (30/0) & 1/4 & 26.45 \\
+\texttt{T2} & \texttt{KS22} & 4 & 8,177 & 7,311 & 272 & 1,401 & 693 & 98.4\% & 22 (18/4) & 1/4 & 20.13 \\
+\texttt{T2} & \texttt{BDS22} & 5 & 10,736 & 9,534 & 362 & 1,815 & 1,256 & 99.6\% & 8 (8/0) & 4/5 & 31.12 \\
+\texttt{T2} & \texttt{KOS19} & 5 & 9,949 & 8,933 & 425 & 1,729 & 906 & 98.1\% & 32 (29/3) & 2/5 & 26.64 \\
+\texttt{T2} & \texttt{FMT21} & 4 & 11,119 & 10,065 & 394 & 1,747 & 1,063 & 99.4\% & 11 (8/3) & 1/4 & 26.91 \\
+\texttt{T2} & \texttt{CKV24} & 2 & 5,082 & 4,648 & 165 & 728 & 365 & 98.2\% & 13 (11/2) & 0/2 & 13.29 \\
+\texttt{T2} & \texttt{KS15} & 4 & 6,355 & 5,558 & 206 & 602 & 411 & 95.5\% & 27 (27/0) & 1/4 & 16.12 \\
+\texttt{T2} & \texttt{LST22} & 6 & 16,329 & 14,917 & 448 & 1,959 & 1,234 & 98.0\% & 40 (19/21) & 2/6 & 39.55 \\
+\texttt{T2} & \texttt{ACDM18} & 5 & 11,827 & 10,478 & 569 & 1,516 & 981 & 98.2\% & 27 (26/1) & 2/5 & 31.08 \\
+\texttt{T2} & \texttt{CJZ18} & 4 & 6,131 & 5,059 & 250 & 703 & 611 & 98.4\% & 11 (11/0) & 1/4 & 12.04 \\
+\midrule
+\texttt{T3} & \texttt{CHHS23} & 4 & 5,299 & 4,567 & 177 & 664 & 554 & 98.2\% & 12 (10/2) & 1/4 & 12.00 \\
+\texttt{T3} & \texttt{MYZ25} & 4 & 7,004 & 6,203 & 221 & 999 & 595 & 99.2\% & 8 (5/3) & 1/4 & 16.37 \\
+\texttt{T3} & \texttt{BB19} & 4 & 7,026 & 6,199 & 320 & 1,150 & 389 & 97.9\% & 24 (18/6) & 2/4 & 19.47 \\
+\texttt{T3} & \texttt{BGKW20} & 4 & 9,392 & 8,514 & 295 & 1,102 & 605 & 98.5\% & 16 (8/8) & 2/4 & 24.00 \\
+\texttt{T3} & \texttt{GHR25} & 4 & 7,652 & 6,803 & 275 & 1,018 & 457 & 98.9\% & 11 (4/7) & 1/4 & 18.58 \\
+\texttt{T3} & \texttt{RS17} & 4 & 8,769 & 7,940 & 251 & 1,173 & 670 & 99.1\% & 10 (7/3) & 1/4 & 24.25 \\
+\texttt{T3} & \texttt{YZ24} & 2 & 4,159 & 3,654 & 139 & 550 & 544 & 98.9\% & 6 (6/0) & 1/2 & 8.79 \\
+\texttt{T3} & \texttt{KP20} & 4 & 7,157 & 6,135 & 327 & 1,942 & 1,125 & 99.7\% & 5 (0/5) & 4/4 & 34.05 \\
+\texttt{T3} & \texttt{HHLO24} & 2 & 4,810 & 4,404 & 143 & 497 & 261 & 97.6\% & 12 (5/7) & 0/2 & 10.15 \\
+\texttt{T3} & \texttt{RSSY25} & 4 & 7,144 & 6,383 & 196 & 816 & 416 & 96.6\% & 28 (13/15) & 1/4 & 19.40 \\
+\texttt{T3} & \texttt{HHL20} & 4 & 4,748 & 4,032 & 131 & 560 & 467 & 98.4\% & 9 (9/0) & 1/4 & 13.00 \\
+\texttt{T3} & \texttt{AFS24} & 4 & 9,818 & 8,532 & 371 & 1,289 & 924 & 98.4\% & 20 (18/2) & 1/4 & 22.80 \\
+\midrule
+\texttt{T4} & \texttt{LPV22} & 4 & 10,864 & 9,661 & 327 & 1,284 & 896 & 98.8\% & 16 (16/0) & 1/4 & 27.56 \\
+\texttt{T4} & \texttt{HPV24} & 5 & 11,226 & 9,730 & 420 & 1,664 & 1,427 & 98.9\% & 18 (17/1) & 1/5 & 28.75 \\
+\texttt{T4} & \texttt{GPT22} & 5 & 11,526 & 10,520 & 411 & 2,039 & 629 & 98.9\% & 23 (11/12) & 3/5 & 44.66 \\
+\texttt{T4} & \texttt{HozaLv25SumINW} & 4 & 8,485 & 7,557 & 281 & 1,051 & 732 & 97.0\% & 32 (19/13) & 1/4 & 21.10 \\
+\texttt{T4} & \texttt{HL25ProbUniform} & 3 & 8,084 & 7,353 & 248 & 1,010 & 570 & 98.7\% & 13 (10/3) & 2/3 & 25.12 \\
+\texttt{T4} & \texttt{SS01} & 3 & 9,265 & 8,392 & 385 & 1,430 & 696 & 98.2\% & 26 (7/19) & 1/3 & 23.80 \\
+\texttt{T4} & \texttt{PSW25} & 4 & 8,201 & 7,356 & 248 & 1,251 & 921 & 99.3\% & 9 (4/5) & 1/4 & 28.27 \\
+\texttt{T4} & \texttt{TZ24} & 4 & 6,033 & 4,980 & 292 & 546 & 532 & 94.1\% & 32 (32/0) & 1/4 & 12.57 \\
+\midrule
+\texttt{T5} & \texttt{Alekseev21} & 4 & 7,311 & 6,189 & 296 & 1,227 & 917 & 96.2\% & 47 (39/8) & 3/4 & 24.59 \\
+\texttt{T5} & \texttt{BKT14} & 5 & 15,145 & 13,401 & 470 & 2,559 & 1,897 & 100.0\% & 0 (0/0) & 2/5 & 40.21 \\
+\texttt{T5} & \texttt{Sokolov24} & 4 & 6,782 & 5,693 & 201 & 764 & 645 & 98.0\% & 15 (14/1) & 1/4 & 15.09 \\
+\texttt{T5} & \texttt{PZ24} & 4 & 7,771 & 6,885 & 292 & 1,219 & 690 & 99.6\% & 5 (5/0) & 1/4 & 17.13 \\
+\texttt{T5} & \texttt{Mouli24} & 4 & 12,141 & 11,129 & 351 & 1,153 & 634 & 96.6\% & 39 (26/13) & 4/4 & 32.25 \\
+\texttt{T5} & \texttt{Khaniki22} & 4 & 10,558 & 9,404 & 372 & 1,329 & 777 & 96.0\% & 53 (42/11) & 4/4 & 27.77 \\
+\texttt{T5} & \texttt{Sokolov22} & 4 & 7,446 & 6,519 & 217 & 636 & 557 & 94.7\% & 34 (34/0) & 1/4 & 16.37 \\
+\texttt{T5} & \texttt{TR15} & 4 & 8,927 & 7,959 & 281 & 1,028 & 857 & 99.8\% & 2 (1/1) & 3/4 & 19.95 \\
+\texttt{T5} & \texttt{IN14} & 2 & 4,185 & 3,563 & 186 & 732 & 599 & 97.7\% & 17 (17/0) & 1/2 & 8.73 \\
+\texttt{T5} & \texttt{GI17} & 2 & 6,543 & 6,018 & 215 & 778 & 309 & 97.7\% & 18 (7/11) & 1/2 & 15.44 \\
+\texttt{T5} & \texttt{PM23} & 4 & 8,318 & 7,335 & 375 & 1,686 & 962 & 99.8\% & 3 (0/3) & 4/4 & 21.92 \\
+\texttt{T5} & \texttt{GT24} & 5 & 13,154 & 11,687 & 472 & 2,606 & 1,491 & 99.6\% & 11 (9/2) & 2/5 & 48.70 \\
+\midrule
+\texttt{T6} & \texttt{Stage2-AK06-Ko83} & 18 & 47,889 & 43,216 & 1,714 & 9,886 & 5,112 & 99.4\% & 58 (45/13) & 17/18 & 234.57 \\
+\texttt{T6} & \texttt{Stage2b-DerandSpace} & 5 & 10,659 & 9,152 & 350 & 1,947 & 1,360 & 100.0\% & 0 (0/0) & 1/5 & 29.03 \\
+\texttt{T6} & \texttt{Stage2d-ProofV10} & 4 & 6,907 & 5,541 & 290 & 1,022 & 859 & 99.2\% & 8 (7/1) & 4/4 & 11.13 \\
+\texttt{T6} & \texttt{Stage2e-Catalytic} & 6 & 14,502 & 12,845 & 615 & 3,184 & 1,403 & 99.6\% & 14 (1/13) & 2/6 & 36.22 \\
+\texttt{T6} & \texttt{Stage2fA-Cook74Heller86} & 10 & 23,472 & 21,450 & 960 & 4,762 & 1,612 & 99.6\% & 21 (13/8) & 9/10 & 95.20 \\
+\texttt{T6} & \texttt{Stage2fB-OS17IW01} & 5 & 9,260 & 7,998 & 421 & 1,845 & 993 & 99.2\% & 14 (8/6) & 1/5 & 23.12 \\
+\texttt{T6} & \texttt{Stage2g-Lee02PolyMethod} & 4 & 7,324 & 6,243 & 343 & 1,365 & 723 & 99.6\% & 6 (4/2) & 1/4 & 16.81 \\
+\texttt{T6} & \texttt{Stage2h-KST92ParallelKt} & 5 & 9,076 & 7,771 & 504 & 1,847 & 939 & 99.3\% & 13 (7/6) & 5/5 & 19.88 \\
+\texttt{T6} & \texttt{Stage2i-ResXorSETH} & 2 & 2,204 & 1,758 & 99 & 285 & 166 & 100.0\% & 0 (0/0) & 2/2 & 3.05 \\
+\texttt{T6} & \texttt{Stage2j-SymVNP} & 2 & 1,724 & 1,355 & 112 & 636 & 342 & 97.6\% & 15 (6/9) & 1/2 & 6.41 \\
+\midrule
+\multicolumn{2}{l}{\textbf{Total ($66$ clusters / stages)}} & \textbf{285} & \textbf{612,568} & \textbf{542,074} & \textbf{22,267} & \textbf{94,875} & \textbf{57,779} & \textbf{98.7\%} & \textbf{1,230 (936/294)} & \textbf{130/285} & \textbf{1,742.39} \\
+\end{longtable}
+\end{center}
+
+\subsection{Axiom Verification, Docstring Citation Hygiene, and Zero-Precedence Scope}
+\label{sec:axiom-hygiene}
+
+\begin{enumerate}[leftmargin=1.6em]\raggedright
+  \item \textbf{Environment-wide axiom and regression verification.} The build pipeline (\texttt{scripts/check.sh}) compiles all $4{,}904$ audited modules under \texttt{-DwarningAsError=true} ($9{,}615$ build jobs), invokes \id{PNP.Audit.checkModules} on every constant owned by every \texttt{PNP.*} module ($1{,}636{,}953$ audited declarations at \texttt{c05b0231}), and verifies that every declaration depends solely on $\{\id{propext}, \id{Classical.choice}, \id{Quot.sound}\}$, accompanied by $8/8$ passing negative regression checks confirming that injected axioms and \texttt{sorry} holes are rejected. Across the $285$ new modules, $99/285$ modules are $100\%$ computable ($0$ \texttt{noncomputable} declarations), and $130/285$ ($45.61\%$) import zero Mathlib modules directly.
+  \item \textbf{Frozen source-docstring bibliographic corrections.} Live Crossref and DataCite cross-checks of all bibliographic metadata in \texttt{references.bib} caught four minor metadata discrepancies in frozen module headers, all corrected in our bibliography: (a)~the frozen \texttt{CKV24} docstrings write ``Pranjal Chatterjee'' instead of DataCite author \emph{Abhranil Chatterjee}~\cite{Chatterjee2024_itcs}; (b)~the frozen \texttt{ClockedFL93*} headers cite Wegman--Carter's JCSS DOI \nolinkurl{10.1016/0022-0000(81)90033-7} instead of Ruzzo's \nolinkurl{10.1016/0022-0000(81)90038-6}~\cite{Ruzzo1981_jcss}; (c)~the COCOON~2021 preliminary paper is authored by Pyne and Vadhan~\cite{Pyne2021_cocoon}, with Hoza joining for the Algorithmica~2024 journal version~\cite{Hoza2024_alg}; and (d)~the TCS~1992 journal version of counting classes~\cite{Beigel1992_tcs} is authored by Beigel and Gill.
+  \item \textbf{Zero-precedence policy.} Consistent with companion papers in this repository, this monograph makes \textbf{no Lean~4 or cross-prover precedence claims} on any formalized theorem, lemma, or proof technique.
+\end{enumerate}
+
+\subsection{Remaining Barriers to \texorpdfstring{$\Poly$ vs.\ $\NP$}{P vs NP}}
+\label{sec:remaining-barriers}
+
+The $4{,}904$-module corpus---including all $285$ modules documented here---sharpens rather than resolves the central open questions of computational complexity. Ordinary unrelativized $\Poly \neq \NP$, $\NP \neq \coNP$, $\VP \neq \VNP$, $\NEXP \not\subseteq \TCz$, and superpolynomial unrestricted Frege lower bounds remain completely open. Every unconditional separation in Tracks~1--5 confronts a well-understood structural wall already formalized in the surrounding library:
+\begin{itemize}[leftmargin=1.5em]\raggedright
+  \item \emph{Relativization and algebrization~\cite{Baker1975_relativizations,Aaronson2009_algebrization}:} Clocked oracle separations in Track~6 (such as \id{clocked_heller86_oracle_bpp_eq_nexp} and \id{clocked_bf99_oracle_bpp_not_in_rp_cup_corp}) and \id{clocked_sumcheck_algOracleMachine_algebrizes} confirm that any unrelativized separation of uniform classes must use non-relativizing and non-algebrizing techniques.
+  \item \emph{Natural proofs and algebraic proof barriers~\cite{Razborov1997_natural,Bhargav2022_mfcs,Limaye2022_ccc,Christandl2018_laa}:} Track~1 switching, criticality, $\GCz(k)$, and comparator bounds stop below depth-$3$ $\TCz$ and unrestricted $B_2$ circuits, where Razborov--Rudich natural proofs meet cryptographic pseudorandomness. In Track~2, \texttt{BDS22} (\id{bds22_corollary4_relative_rank_barrier}), \texttt{LST22} (\id{lst22_theorem27_higher_depth_barrier}), and \texttt{CJZ18} (\id{cjz18_generalized_flattening_barrier}) prove internal barriers showing that relative partial-derivative rank, lopsided treebias, and generalized flattenings cannot yield superpolynomial lower bounds at arbitrary algebraic depth or detect non-multiplicative tensor-rank gaps.
+  \item \emph{Bounded-arithmetic unprovability and proof-complexity horizons~\cite{Krajicek1995_bounded,Krajicek2019_proof,Pich2015_apal,Buss2014_jsl,Gryaznov2024_arxiv}:} Track~5 reaches bounded-depth Frege on random $3$-CNFs (\texttt{GT24}), $\Res_F(\PC_d)$ (\texttt{Khaniki22}), $\mathrm{Ext}\text{-}\PC_\Q^{\sqrt{\cdot}}$ (\texttt{Alekseev21}), and relativized bounded-arithmetic separations (\texttt{BKT14}), yet unrestricted Frege, $\TCz$-Frege, and Extended Frege remain beyond current switching and deterministic-restriction methods, while Stage~$2\mathrm{h}$ re-anchors the equivalence between unprovability of circuit lower bounds and succinct refutation arguments (\id{clocked_succinct_argument_iff_unprovable_lb}).
+\end{itemize}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+We documented all $285$ newly audited Lean~4.34.0 modules ($612{,}568$ POSIX lines, $94{,}875$ native \texttt{CoreM} owned declarations, $98.70\%$ computable, $130/285$ zero-Mathlib, $1{,}742.39$~MiB of precompiled \texttt{.olean} artifacts) integrated between \texttt{joshlf/pnp@0ad92016} and \texttt{joshlf/pnp@c05b0231}, bringing the verified repository to $4{,}904$ audited modules, $1{,}636{,}953$ environment-audited declarations, $8{,}268{,}499$ physical lines, $0$ \texttt{sorry}, and $30$ companion monographs strictly within $\{\id{propext}, \id{Classical.choice}, \id{Quot.sound}\}$. Across non-monotone Boolean circuits, algebraic proof barriers and uniform depth-$3$ PIT, communication lifting dichotomies and sign-rank~$3$ separations, catalytic communication and arbitrarily unbalanced expanders, bounded-depth Frege on random $3$-CNFs, and the $61$-module Clocked Complexity Soundness Repair Program, coupling repaired proofs with explicit kernel-checked counterexamples and anti-collapse theorems establishes a durable, auditable foundation for barrier-aware complexity formalization.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\end{document}
