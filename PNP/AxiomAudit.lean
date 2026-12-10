@@ -2664,6 +2664,10 @@ import PNP.LPV22CoinAndPermPRGTheorem
 import PNP.LPV22RegularROBPFirstLevelCore
 import PNP.LPV22UnboundedWidthFourierCore
 import PNP.LRSSDPExtendedFormulationLB
+import PNP.LRT22CompositionAndPartialHWCore
+import PNP.LRT22EntropyAndInfoTheoryCore
+import PNP.LRT22MajorityCompositionAndBPTheorem
+import PNP.LRT22MajorityCompositionAtlas
 import PNP.LRkParsingKnuth65Atlas
 import PNP.LS86SparsePHCollapseRelCore
 import PNP.LS86SparseTableOraclePHCore
