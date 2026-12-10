@@ -1055,6 +1055,10 @@ import PNP.CDCLWidthAndRestartsAtlas
 import PNP.CDD09DeterministicL2InstanceGapCore
 import PNP.CDGS18AIROMBitFixingPresamplingCore
 import PNP.CDKPT24ConstantFactorL1TreeFitAtlas
+import PNP.CDM13TamenessAndUnboundedInputCore
+import PNP.CDM13TensorContractionCore
+import PNP.CDM13VPCaptureCore
+import PNP.CDM13VectorDichotomyCore
 import PNP.CEGARModelCheckCGJLV00Atlas
 import PNP.CEIDegreeBoundedGroebnerAlg
 import PNP.CEIResWidthToPCDegreeAndAutom
@@ -1170,6 +1174,11 @@ import PNP.CS63DyckAndCFGCore
 import PNP.CS63ParseTreeBracketEncodingCore
 import PNP.CSPProofComplexityCore
 import PNP.CSPProofComplexityDichotomyAtlas
+import PNP.CSS16Depth2AndABFRCore
+import PNP.CSS16DepthDWireCorrelationTheorem
+import PNP.CSS16LTFRegularAntiConcCore
+import PNP.CSS16ThresholdCircuitWireLBAtlas
+import PNP.CSS16ThresholdNoiseCore
 import PNP.CSV84AC0ReducibilityCore
 import PNP.CSV84CarrySaveMajorityEquivCore
 import PNP.CSV84CompleteAC0HierarchyTheorem
@@ -2566,6 +2575,10 @@ import PNP.KP20ThresholdKWAtlas
 import PNP.KP20TurnstileROBPSeparationCore
 import PNP.KPRHomomorphismSeparationsCore
 import PNP.KPRTernaryTreeSeparationCore
+import PNP.KPSY23DegreeAndNonnegReductionCore
+import PNP.KPSY23DisjToMaxCSPLowerBoundCore
+import PNP.KPSY23ExactCSPStreamingAtlas
+import PNP.KPSY23MultiPassMaxCutAndDichotomyTheorem
 import PNP.KPT05WireLinearAC0LowerBoundCore
 import PNP.KPTStudentTeacherAndT12PLS
 import PNP.KPTStudentTeacherCore
@@ -2828,6 +2841,10 @@ import PNP.LY90FineTimeReducibilityCore
 import PNP.LY90PhaseDiagonalizerCore
 import PNP.LY90SharpnessAndWitnessTheorem
 import PNP.LY90UnconditionalESpeedupCore
+import PNP.LZ23BoundedPolyFractionalCertAtlas
+import PNP.LZ23FractionalCertificateIntegralityCore
+import PNP.LZ23SmoothCoverAndBlockMarkovCore
+import PNP.LZ23TalagrandAndSmallSensitiveBlockTheorem
 import PNP.LachishRaz45nUnateGateElimCore
 import PNP.LambdaMuCalculusParigot92Atlas
 import PNP.LaminarWitnessConstantAtspCore
@@ -4564,6 +4581,7 @@ import PNP.Tell19ModularPolyQuantifiedDerand
 import PNP.TemporalActionsLamport94Atlas
 import PNP.TemporalLogicProgramsPnueli77Atlas
 import PNP.TensorCodeRobustTestabilityDELMCore
+import PNP.TensorContractionVPCharAtlas
 import PNP.TensorLossyCountingPseudoWidthCore
 import PNP.TensorRankArithmeticFormulaLBTheorem
 import PNP.TensorRankNonMultiplicativityCJZ18Atlas
@@ -4923,7 +4941,11 @@ import PNP.XORCommFourierSparsityCore
 import PNP.XORProtocolsHHLAtlas
 import PNP.YDSCriticalIntervalSpeedScalingCore
 import PNP.YZ24DeterministicOBPTradeoffTheorem
+import PNP.YZ24DisjointSetSamplingCommLBCore
+import PNP.YZ24FlowerSmallKernelCore
 import PNP.YZ24NOERandomizedOBPCore
+import PNP.YZ24PermutationAndAdaptiveSamplingTheorem
+import PNP.YZ24SamplingFlowersCellProbeAtlas
 import PNP.YanFullAutomataReductionCore
 import PNP.YanTightBuchiComplementLowerBoundTheorem
 import PNP.Yao81LubiwRacz91GeomDecisionTreeLBCore
