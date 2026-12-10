@@ -1513,6 +1513,9 @@ import PNP.DavenportSchinzelHigherOrderPettieCore
 import PNP.DavenportSchinzelOrder3HartSharirCore
 import PNP.DawarPagoSeppeltSymVPCore
 import PNP.DawarPagoSeppeltSymVPOrbitCore
+import PNP.DeMorganAdversarySpectrumBridge
+import PNP.DeMorganGeneralizedKhrapchenkoCore
+import PNP.DeMorganNoiseStabilityFourierTheorem
 import PNP.DeanGoemansVondrakStochasticKnapsackCore
 import PNP.DecisionTreeAndBPProofComplexityAtlas
 import PNP.DecisionVsSearchBellareGoldwasser94Atlas
@@ -1557,6 +1560,8 @@ import PNP.DiffHierarchyPHCollapseBCO93Atlas
 import PNP.Dijkstra75CompletenessAndDemonicTheorem
 import PNP.Dijkstra75GuardedCommandCore
 import PNP.Dijkstra75WPHealthinessCore
+import PNP.Dinur23HellingerAndMissingElementCore
+import PNP.Dinur23RandomQueryBPLowerBounds
 import PNP.DinurMeirTopDownFormulaDepth
 import PNP.DiophantineNPHardnessAtlas
 import PNP.DiscreteConvexityAndTropicalMatroidAtlas
@@ -2488,6 +2493,10 @@ import PNP.KOS19EdgeFrontierQuotientCore
 import PNP.KOS19MultilinearDepthReductionAtlas
 import PNP.KOS19RightHeavyMultiKicBalanceCore
 import PNP.KP18StringAttractorNPCompleteAndAccessTheorem
+import PNP.KP20DAGProtocolAndHypothesisCore
+import PNP.KP20ExplicitMaj3AndThresholdTheorem
+import PNP.KP20MultipartyKWThresholdEquivTheorem
+import PNP.KP20ThresholdKWAtlas
 import PNP.KP20TurnstileROBPSeparationCore
 import PNP.KPRHomomorphismSeparationsCore
 import PNP.KPRTernaryTreeSeparationCore
@@ -4102,6 +4111,9 @@ import PNP.SantaClausConfigLPAndBasicGapCore
 import PNP.SanthanamMA1LowerBound
 import PNP.SasakiHajekJerrumLocalMCMCBarrier
 import PNP.SatisfiableDPLLLowerBoundsAHI05Atlas
+import PNP.SavickySielingFullDegSensitiveLBTheorem
+import PNP.SavickySielingOBDDHierarchyTheorem
+import PNP.SavickySielingRestrictedBPModelCore
 import PNP.SaxenaDiagonalDualityPITCore
 import PNP.Sch82RecPresentableClassesCore
 import PNP.Sch82SharpnessAndWitnessTheorem
@@ -4422,6 +4434,8 @@ import PNP.TI2DClassicalNExpTilingCore
 import PNP.TO92CountingOperatorsAndAmplificationCore
 import PNP.TO92MainCountingHierarchyAndSharpnessTheorem
 import PNP.TO92UnifiedIsolationAndPHCollapseCore
+import PNP.TR23203FoldingTreeCounterexamples
+import PNP.TR23203LogRankRefutationXOR
 import PNP.TT97RegionEffectSyntaxCore
 import PNP.TT97RegionStoreSemanticsCore
 import PNP.TT97TypeSafetyDeallocTheorem
