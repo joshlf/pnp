@@ -949,6 +949,7 @@ import PNP.BoundedSubdeterminantAndCGRankFrontierCore
 import PNP.BoundedTranslation
 import PNP.BoundedTreewidthCircuitBalancingCore
 import PNP.BoundedTreewidthCircuitBalancingTheorem
+import PNP.BoundedTreewidthNROBPLowerBoundTheorem
 import PNP.BoundedTruthTableSparseOW91Atlas
 import PNP.BoundedValenceGILuks82Atlas
 import PNP.BoundedWidthCSPResolutionAndSA
@@ -1445,6 +1446,7 @@ import PNP.CuckooTwoCoreAndRetrievalAtlas
 import PNP.Curien86CCLEquivAndCAMTheorem
 import PNP.Curien86CatCombinatorCore
 import PNP.Curien86LambdaCompilationCore
+import PNP.CutFreeSequentVsResolutionSepAtlas
 import PNP.CuttingPlanesAutomatabilityHardness
 import PNP.CuttingPlanesFirstOrderDOMAtlas
 import PNP.CuttingPlanesFixedDivisorCore
@@ -2525,6 +2527,10 @@ import PNP.KS04DNFPtFDegreeNOneThirdCore
 import PNP.KS07ChineseRemainderRankBoundCore
 import PNP.KS07Depth3CircuitCRTCore
 import PNP.KS07DeterministicDepth3PITTheorem
+import PNP.KS15GreedyColoringAndChernoffCore
+import PNP.KS15MultiKicDepth3Atlas
+import PNP.KS15MultiKicDepth3LowerBound
+import PNP.KS15MultiKicHardPolyCore
 import PNP.KS22ClubbingAndBinomialCore
 import PNP.KS22NWSetMultilinearCore
 import PNP.KS22SetMultilinearFormulaLBTheorem
@@ -3356,6 +3362,9 @@ import PNP.PIHUnderETHAndWalshHadamardPCPPCore
 import PNP.PITBootstrappingAndAlgebraicHardnessAtlas
 import PNP.PITDerandomizationBarrierAtlas
 import PNP.PKFregeToFregeCompiler
+import PNP.PM23CutFreeSequentWidthAndDynSatCore
+import PNP.PM23CutFreeSizeWidthAndSuperpolySep
+import PNP.PM23DisjunctiveProductAndMSpaceGapCore
 import PNP.PMeasureAndBPPAllenderStrauss94Atlas
 import PNP.PP03AlgebraicOpAndGenericEffectCore
 import PNP.PP03FreeModelAndHandlerCore
@@ -3453,6 +3462,8 @@ import PNP.PartialBiImmunityHPV08Atlas
 import PNP.PartialDerivMatrixRankBounds
 import PNP.PartialDerivativeDepth3BarrierAtlas
 import PNP.PartialDerivativeLBArithNW97Atlas
+import PNP.PartialMatchingWidthCore
+import PNP.PartialMatchingWidthNROBPAtlas
 import PNP.PartialMonitoringFourTierMinimaxCore
 import PNP.PartialOrderRedPeled93Atlas
 import PNP.ParvareshVardyExtractorGUV09Atlas
@@ -4290,6 +4301,7 @@ import PNP.SokolovHeavyWidthPRGAtlas
 import PNP.SokolovHeavyWidthSelfReductionCore
 import PNP.SokolovSplitExpanderAndMN15Core
 import PNP.Solomon16LevelHierarchyMaximalMatchingCore
+import PNP.SolutionCountingDecisionTreeCore
 import PNP.SortingNetworkAKS83Atlas
 import PNP.SpaceBoundedPRGNisanZuckermanAtlas
 import PNP.SpaceBoundedPRGsAndDerandSquaringAtlas
