@@ -1131,6 +1131,13 @@ import PNP.CGW05DEFI06GeneralCorrClustMulticutAtlas
 import PNP.CGW89BoxNormConstructiveMachine
 import PNP.CGW89BoxNormLargenessCore
 import PNP.CGW89FourCycleQuasirandomCore
+import PNP.CH22GQuantifierRulesCore
+import PNP.CH22GSimulatesEURAndQRATTheorem
+import PNP.CH22GSimulatesFullQRATTheorem
+import PNP.CH22GSimulatesQRATRulesCore
+import PNP.CH22GSimulatesQRATUCore
+import PNP.CH22QRATAndQuantifiedSequentGAtlas
+import PNP.CH22QRATAndResPathIndependenceCore
 import PNP.CH23BivariateAndMultivarCircuitLBCore
 import PNP.CH23NonCommWeightedChainRuleCore
 import PNP.CH23OrderedSetSplittingAndKaratsubaTheorem
@@ -1305,6 +1312,7 @@ import PNP.CircuitTreewidthAndGridMinorAtlas
 import PNP.CircularProofsAtseriasLauriaAtlas
 import PNP.CircularResolutionFlowCore
 import PNP.CircularResolutionToSheraliAdams
+import PNP.ClarkFiniteImageNullstellensatzCore
 import PNP.ClassicalControlGriffin90Atlas
 import PNP.ClassicalEmbedding
 import PNP.ClassicalFregeAndBussTranslation
@@ -1586,6 +1594,10 @@ import PNP.DalLagoSchoeppLogspaceGoICore
 import PNP.DalmauJonssonTreewidthDichotomyCore
 import PNP.DanosRegnierReversibleIAMCore
 import PNP.DantchevMartinRhodesWeightedGameLB
+import PNP.DarkKonrad20AugBiIndexCommCore
+import PNP.DarkKonrad20DynamicGraphStreamAtlas
+import PNP.DarkKonrad20DynamicMatchingStreamingLB
+import PNP.DarkKonrad20DynamicVertexCoverStreamingLB
 import PNP.Dasgupta16HierCostAndNPHardnessCore
 import PNP.DashLSPlusSDPInterpolation
 import PNP.DataTypesAsLatticesScott76Atlas
@@ -1946,7 +1958,9 @@ import PNP.FiniteDiagonal
 import PNP.FiniteDimBakryEmeryLichnerowiczCore
 import PNP.FiniteDomainIncompletenessAtlas
 import PNP.FiniteDomainIncompletenessConjecturesCore
+import PNP.FiniteFieldEffectiveNullstellensatzCore
 import PNP.FiniteFieldKakeyaDvir09Atlas
+import PNP.FiniteFieldNullstellensatzTightnessAtlas
 import PNP.FiniteMonoidsNC1BT88Atlas
 import PNP.FiniteObstruction
 import PNP.FiniteOracleStages
